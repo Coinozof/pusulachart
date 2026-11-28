@@ -8,11 +8,17 @@ const digest = value => createHash('sha256').update(value).digest();
 const ok = data => Response.json(data);
 const fail = (error, status) => Response.json({error}, {status});
 const store = env => env.ALARMS.get(env.ALARMS.idFromName('pusulachart'));
+const actions = ['config','sync','remove','channels','telegram-link','test'];
+const discordHook = /^https:\/\/(?:discord|discordapp)\.com\/api\/webhooks\/\d{15,25}\/[A-Za-z0-9_-]{20,120}$/;
+const stamp = time => new Date(time).toLocaleTimeString('tr-TR',{timeZone:'Europe/Istanbul',hour:'2-digit',minute:'2-digit'});
+const post = (url, body) => fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),redirect:'manual',signal:AbortSignal.timeout(5000)});
+const chat = m => '🔔 ' + m.title + '\n' + m.body + '\n' + stamp(m.time) + ' (TSİ)';
+const channelList = (sub, ch, env) => ({push:!!sub, telegram:!!(ch.tg && env.TELEGRAM_BOT_TOKEN), discord:!!ch.dc});
 
 export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
-    if (!['config','sync','remove'].some(action => path === prefix + action)) return fail('Bulunamadı.',404);
+    if (!actions.some(action => path === prefix + action)) return fail('Bulunamadı.',404);
     const client = request.headers.get('Origin');
     if (client !== origin && (client || request.method !== 'GET')) return fail('Geçersiz kaynak.',403);
     let response;
@@ -47,6 +53,8 @@ export class AlarmStore {
     this.sql = ctx.storage.sql;
     this.sql.exec('CREATE TABLE IF NOT EXISTS devices (id TEXT PRIMARY KEY, sub TEXT, rules TEXT, state TEXT)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS settings (id TEXT PRIMARY KEY, value TEXT)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS links (code TEXT PRIMARY KEY, device TEXT, expires INTEGER)');
+    try { this.sql.exec('ALTER TABLE devices ADD COLUMN ch TEXT'); } catch { /* column exists */ }
     const saved = [...this.sql.exec("SELECT value FROM settings WHERE id='vapid'")][0];
     this.keys = saved ? JSON.parse(saved.value) : webPush.generateVAPIDKeys();
     if (!saved) this.sql.exec("INSERT INTO settings VALUES ('vapid',?)",JSON.stringify(this.keys));
@@ -60,7 +68,7 @@ export class AlarmStore {
     }
     const health = [...this.sql.exec("SELECT value FROM settings WHERE id='tick'")][0];
     const feedOnline = Date.now() - Number(health?.value) < 150000;
-    if (path.endsWith('/config')) return ok({publicKey:this.keys.publicKey,enrollmentRequired:true,feedOnline});
+    if (path.endsWith('/config')) return ok({publicKey:this.keys.publicKey,enrollmentRequired:true,feedOnline,telegram:!!this.env.TELEGRAM_BOT_TOKEN});
     const bearer = req.headers.get('Authorization');
     const token = bearer?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
     if (bearer && !token) return fail('Geçersiz cihaz anahtarı.',401);
@@ -70,9 +78,11 @@ export class AlarmStore {
       this.sql.exec('DELETE FROM devices WHERE id=?',id);
       return ok({});
     }
+    if (/\/(channels|telegram-link|test)$/.test(path)) return this.channelAction(path.split('/').pop(), token, id, req);
     if (!token && (!this.env.DEVICE_ENROLLMENT_KEY || this.env.DEVICE_ENROLLMENT_KEY.length < 32 ||
       !timingSafeEqual(digest(req.headers.get('X-Pusula-Enrollment') || ''),digest(this.env.DEVICE_ENROLLMENT_KEY))))
       return fail('Cihaz kayıt kodu geçersiz.',401);
+    const old = [...this.sql.exec('SELECT * FROM devices WHERE id=?',id)][0];
     let rules, sub;
     try {
       const reader = req.body.getReader(), chunks = [];
@@ -85,9 +95,8 @@ export class AlarmStore {
       }
       const input = JSON.parse(Buffer.concat(chunks).toString());
       rules = normalizeRules(input.alarms);
-      sub = JSON.stringify(subscription(input.subscription));
+      sub = input.subscription ? JSON.stringify(subscription(input.subscription)) : old?.sub || '';
     } catch { return fail('Abonelik veya alarm geçersiz.',400); }
-    const old = [...this.sql.exec('SELECT * FROM devices WHERE id=?',id)][0];
     if (token && !old) return fail('Aboneliği yeniden etkinleştir.',410);
     if (!old && [...this.sql.exec('SELECT count(*) AS n FROM devices')][0].n >= 50) return fail('Cihaz sınırı doldu.',429);
     const issued = token || randomBytes(32).toString('hex');
@@ -95,11 +104,80 @@ export class AlarmStore {
     for (const r of rules) state[r.id] = previous[r.id]?.sig === ruleSignature(r) ? previous[r.id] : {sig:ruleSignature(r)};
     const serialized = JSON.stringify(rules);
     if (!old || old.sub !== sub || old.rules !== serialized)
-      this.sql.exec('INSERT OR REPLACE INTO devices VALUES(?,?,?,?)',digest(issued).toString('hex'),sub,serialized,JSON.stringify(state));
-    return ok({token:issued,count:rules.length,feedOnline,completed:rules.filter(r => r.trigger === 'once' && state[r.id].last).map(r => r.id)});
+      this.sql.exec('INSERT OR REPLACE INTO devices (id,sub,rules,state,ch) VALUES(?,?,?,?,?)',digest(issued).toString('hex'),sub,serialized,JSON.stringify(state),old?.ch || null);
+    return ok({token:issued,count:rules.length,feedOnline,channels:channelList(sub,JSON.parse(old?.ch || '{}'),this.env),completed:rules.filter(r => r.trigger === 'once' && state[r.id].last).map(r => r.id)});
+  }
+  kinds(sub, ch) { return [sub && 'push', ch.tg && this.env.TELEGRAM_BOT_TOKEN && 'tg', ch.dc && 'dc'].filter(Boolean); }
+  send(kind, sub, ch, m) {
+    if (kind === 'push') {
+      const details = webPush.generateRequestDetails(JSON.parse(sub),JSON.stringify({id:m.id,title:m.title,body:m.body,symbol:m.symbol,price:m.price,sound:m.sound,once:m.once}),{TTL:3600,urgency:'high',vapidDetails:{...this.keys,subject:'https://coinozof.github.io/pusulachart/'}});
+      const headers = new Headers(details.headers);
+      headers.delete('Content-Length');
+      return fetch(details.endpoint,{method:'POST',headers,body:details.body,redirect:'manual',signal:AbortSignal.timeout(5000)});
+    }
+    if (kind === 'tg') return post('https://api.telegram.org/bot'+this.env.TELEGRAM_BOT_TOKEN+'/sendMessage',{chat_id:ch.tg,text:chat(m),disable_notification:m.sound === false});
+    return post(ch.dc,{content:chat(m)});
+  }
+  async channelAction(action, token, id, req) {
+    if (!token) return fail('Cihaz anahtarı gerekli.',401);
+    const dev = [...this.sql.exec('SELECT * FROM devices WHERE id=?',id)][0];
+    if (!dev) return fail('Aboneliği yeniden etkinleştir.',410);
+    const ch = JSON.parse(dev.ch || '{}');
+    if (action === 'test') {
+      const kinds = this.kinds(dev.sub,ch);
+      if (!kinds.length) return fail('Bildirim kanalı bağlı değil.',409);
+      const m = {id:'test',title:'PusulaChart test',body:'Alarm sunucusu bu cihaza ulaşabiliyor.',symbol:'',price:0,sound:true,once:false,time:Date.now()};
+      const results = await Promise.all(kinds.map(kind => this.send(kind,dev.sub,ch,m).then(res => [kind,res.ok], () => [kind,false])));
+      return ok({results:Object.fromEntries(results)});
+    }
+    if (action === 'telegram-link') {
+      if (!this.env.TELEGRAM_BOT_TOKEN) return fail('Alarm sunucusunda Telegram botu kurulu değil.',501);
+      const saved = [...this.sql.exec("SELECT value FROM settings WHERE id='tgbot'")][0];
+      let bot = saved?.value;
+      if (!bot) {
+        bot = (await (await fetch('https://api.telegram.org/bot'+this.env.TELEGRAM_BOT_TOKEN+'/getMe',{signal:AbortSignal.timeout(5000)})).json().catch(() => ({}))).result?.username;
+        if (!bot) return fail('Telegram botuna ulaşılamadı.',502);
+        this.sql.exec("INSERT OR REPLACE INTO settings VALUES ('tgbot',?)",bot);
+      }
+      const code = randomBytes(12).toString('hex');
+      this.sql.exec('DELETE FROM links WHERE device=?',id);
+      this.sql.exec('INSERT INTO links VALUES(?,?,?)',code,id,Date.now() + 600000);
+      return ok({url:'https://t.me/' + bot + '?start=' + code});
+    }
+    let input = {};
+    try { input = await req.json(); } catch { return fail('İstek geçersiz.',400); }
+    if (input.telegram === false) delete ch.tg;
+    if ('discord' in input) {
+      if (!input.discord) delete ch.dc;
+      else if (typeof input.discord === 'string' && discordHook.test(input.discord)) ch.dc = input.discord;
+      else return fail('Geçersiz Discord webhook adresi.',400);
+    }
+    this.sql.exec('UPDATE devices SET ch=? WHERE id=?',JSON.stringify(ch),id);
+    return ok({channels:channelList(dev.sub,ch,this.env)});
+  }
+  async telegramPoll() {
+    const bot = this.env.TELEGRAM_BOT_TOKEN, now = Date.now();
+    if (!bot) return;
+    this.sql.exec('DELETE FROM links WHERE expires < ?',now);
+    if (![...this.sql.exec('SELECT 1 FROM links LIMIT 1')].length) return;
+    const offset = Number([...this.sql.exec("SELECT value FROM settings WHERE id='tgoffset'")][0]?.value || 0);
+    const response = await fetch('https://api.telegram.org/bot' + bot + '/getUpdates?timeout=0&limit=50' + (offset ? '&offset=' + offset : ''),{signal:AbortSignal.timeout(8000)});
+    if (!response.ok) return;
+    for (const update of (await response.json()).result || []) {
+      this.sql.exec("INSERT OR REPLACE INTO settings VALUES ('tgoffset',?)",String(update.update_id + 1));
+      const message = update.message, code = message?.text?.match(/^\/start ([A-Za-z0-9]{10,32})$/)?.[1];
+      if (!code || message.chat?.type !== 'private') continue;
+      const link = [...this.sql.exec('SELECT device FROM links WHERE code=? AND expires>=?',code,now)][0];
+      const dev = link && [...this.sql.exec('SELECT ch FROM devices WHERE id=?',link.device)][0];
+      if (!dev) continue;
+      this.sql.exec('UPDATE devices SET ch=? WHERE id=?',JSON.stringify({...JSON.parse(dev.ch || '{}'),tg:message.chat.id}),link.device);
+      this.sql.exec('DELETE FROM links WHERE code=?',code);
+      await post('https://api.telegram.org/bot' + bot + '/sendMessage',{chat_id:message.chat.id,text:'✅ PusulaChart alarmları bu sohbete gelecek.'}).catch(() => {});
+    }
   }
   async tick() {
     const now = Date.now();
+    await this.telegramPoll().catch(error => console.error('Telegram bağlantı denetimi başarısız.',error.name));
     const active = () => [...this.sql.exec('SELECT * FROM devices')].map(row => ({...row,rules:JSON.parse(row.rules),state:JSON.parse(row.state)}));
     const needed = (r,s) => (!r.expires || r.expires > now) && !(r.trigger === 'once' && s.last);
     const symbols = new Set(active().flatMap(d => d.rules.filter(r => needed(r,d.state[r.id])).map(r => r.symbol)));
@@ -123,28 +201,31 @@ export class AlarmStore {
     const pending = active().flatMap(d => d.rules.filter(r => d.state[r.id].pending && needed(r,d.state[r.id])).map(r => ({d,r})));
     pending.sort((a,b) => (a.d.state[a.r.id].attempt || 0) - (b.d.state[b.r.id].attempt || 0));
     for (const {d,r} of pending.slice(0,35)) {
-      const current = () => [...this.sql.exec('SELECT state,sub FROM devices WHERE id=?',d.id)][0];
+      const current = () => [...this.sql.exec('SELECT state,sub,ch FROM devices WHERE id=?',d.id)][0];
       const row = current(), state = JSON.parse(row?.state || '{}'), s = state[r.id];
       if (s?.sig !== ruleSignature(r) || !s.pending || row.sub !== d.sub) continue;
-      const {price,time} = s.pending;
+      const {price,time} = s.pending, ch = JSON.parse(row.ch || '{}');
+      const kinds = this.kinds(row.sub,ch).filter(kind => !s.sent?.[kind]);
       s.attempt = now;
       this.sql.exec('UPDATE devices SET state=? WHERE id=?',JSON.stringify(state),d.id);
-      let response;
-      try {
-        const details = webPush.generateRequestDetails(JSON.parse(row.sub),JSON.stringify({id:r.id,title:r.name,body:r.symbol+' · Fiyat '+price,symbol:r.symbol,price,sound:r.sound,once:r.trigger==='once'}),{TTL:60,urgency:'high',vapidDetails:{...this.keys,subject:'https://coinozof.github.io/pusulachart/'}});
-        const headers = new Headers(details.headers);
-        headers.delete('Content-Length');
-        response = await fetch(details.endpoint,{method:'POST',headers,body:details.body,redirect:'manual',signal:AbortSignal.timeout(5000)});
-      } catch (error) { console.error('Push isteği oluşturulamadı veya gönderilemedi.',error.name); continue; }
+      const message = {id:r.id,title:r.name,body:r.symbol+' · Fiyat '+price+' · '+stamp(time),symbol:r.symbol,price,sound:r.sound,once:r.trigger==='once',time};
+      const results = await Promise.all(kinds.map(kind => this.send(kind,row.sub,ch,message).then(res => [kind,res.status], error => { console.error('Bildirim gönderilemedi.',kind,error.name); return [kind,0]; })));
       const latest = current();
       if (!latest || latest.sub !== row.sub) continue;
-      if ([404,410].includes(response.status)) { this.sql.exec('DELETE FROM devices WHERE id=?',d.id); continue; }
-      const after = JSON.parse(latest.state);
-      if (response.ok && after[r.id]?.sig === s.sig && after[r.id]?.pending?.time === time) {
-        delete after[r.id].pending;
-        after[r.id].last = time;
-        this.sql.exec('UPDATE devices SET state=? WHERE id=?',JSON.stringify(after),d.id);
+      const after = JSON.parse(latest.state), mine = after[r.id];
+      if (mine?.sig !== s.sig || mine?.pending?.time !== time) continue;
+      let sub = latest.sub;
+      const channels = JSON.parse(latest.ch || '{}');
+      mine.sent = {...mine.sent};
+      for (const [kind,status] of results) {
+        if (status >= 200 && status < 300) mine.sent[kind] = 1;
+        else if (kind === 'push' && [404,410].includes(status)) sub = '';
+        else if (kind === 'tg' && [400,403].includes(status)) delete channels.tg;
+        else if (kind === 'dc' && [401,403,404].includes(status)) delete channels.dc;
       }
+      if (!sub && !channels.tg && !channels.dc) { this.sql.exec('DELETE FROM devices WHERE id=?',d.id); continue; }
+      if (this.kinds(sub,channels).every(kind => mine.sent[kind])) { delete mine.pending; delete mine.sent; mine.last = time; }
+      this.sql.exec('UPDATE devices SET state=?,sub=?,ch=? WHERE id=?',JSON.stringify(after),sub,JSON.stringify(channels),d.id);
     }
   }
 }
