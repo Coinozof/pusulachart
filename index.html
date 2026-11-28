@@ -796,6 +796,9 @@ td{padding:4.5px 7px;border-bottom:1px solid var(--line)}
 }
 .push-controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:7px 9px;border-bottom:1px solid var(--line)}
 .push-controls small{flex-basis:100%;color:var(--muted)}
+#pushConnection{flex-basis:100%}
+#pushConnection summary{cursor:pointer;color:var(--muted)}
+#pushServerForm{display:grid;gap:4px;margin:6px 0}
 </style>
 </head>
 <body>
@@ -1102,6 +1105,16 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
           <div class="push-controls">
             <button id="pushToggle" class="btn line" type="button">Arka planı aç</button>
             <button id="pushTest" class="btn line" type="button">Ses ve bildirim testi</button>
+            <details id="pushConnection">
+              <summary>Alarm sunucusu ayarları</summary>
+              <form id="pushServerForm">
+                <label for="pushServerUrl">Sunucu HTTPS adresi</label>
+                <input id="pushServerUrl" type="url" class="inp" placeholder="https://alarm.ornek.com" autocomplete="off">
+                <button class="btn line" type="submit">Bağlantıyı kaydet</button>
+              </form>
+              <label id="pushCodeLabel" for="pushCode" hidden>Cihaz kayıt kodu</label>
+              <input id="pushCode" class="inp" type="password" autocomplete="new-password" hidden>
+            </details>
             <small id="pushStatus" role="status">Bildirim desteği kontrol ediliyor…</small>
           </div>
           <div id="alPaneAlarms" style="display:flex;flex-direction:column;flex:1;min-height:0">
@@ -8488,6 +8501,13 @@ window.addEventListener('keydown', unlockAlarmAudio, {passive:true});
 /* Web Push is optional. The standalone HTML keeps local alarm delivery. */
 const pushStatus = $('#pushStatus');
 const pushButton = $('#pushToggle');
+const pushServerUrl = $('#pushServerUrl');
+const pushConnection = $('#pushConnection');
+const pushCode = $('#pushCode');
+let pushOrigin = '';
+try { pushOrigin = localStorage.getItem('pusula.push.origin') || ''; } catch (_) {}
+if (!pushOrigin && location.hostname === 'coinozof.github.io') pushOrigin = 'https://pusula-alarm.coinozof.workers.dev';
+pushServerUrl.value = pushOrigin;
 const pushAvailable = window.isSecureContext && /^https?:$/.test(location.protocol) &&
   'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 let pushToken = '';
@@ -8507,12 +8527,14 @@ function showPushStatus(message) {
   pushStatus.textContent = message;
   pushButton.textContent = pushToken ? 'Arka planı kapat' : 'Arka planı aç';
 }
-async function pushApi(action, body) {
-  const response = await fetch(new URL('./api/alert-push/' + action, location.href), {
-    method:body ? 'POST' : 'GET',
-    headers:body ? {'Content-Type':'application/json', ...(pushToken ? {Authorization:'Bearer '+pushToken} : {})} : {},
-    body:body && JSON.stringify(body),
-    signal:AbortSignal.timeout(10000)
+async function pushApi(action, body, code = '') {
+  const endpoint = new URL('/api/alert-push/' + action, pushOrigin || location.href);
+  const headers = body ? {'Content-Type':'application/json'} : {};
+  if (body && pushToken) headers.Authorization = 'Bearer ' + pushToken;
+  if (code) headers['X-Pusula-Enrollment'] = code;
+  const response = await fetch(endpoint, {
+    method:body ? 'POST' : 'GET', headers, credentials:'omit',
+    redirect:'error', body:body && JSON.stringify(body), signal:AbortSignal.timeout(10000)
   });
   if (!response.ok) {
     const detail = await response.json().catch(() => ({}));
@@ -8552,11 +8574,15 @@ async function syncPushRules(force = false) {
       const alarm = state.alarms.find(a => a.id === id && a.status === 'active' && a.trigger === 'once');
       if (alarm) { alarm.status = 'done'; pushedRules.delete(id); saveState(); renderAlarms(); sched(); }
     }
-    showPushStatus(result.count + ' alarm eşitlendi. ' + (pushMarketOnline ? 'Binance akışı bağlı.' : 'Binance akışı bekleniyor.'));
+    showPushStatus(result.count + ' alarm eşitlendi. ' + (pushMarketOnline ? 'Son fiyat kontrolü başarılı.' : 'İlk fiyat kontrolü bekleniyor.'));
   } catch (error) {
     pushedRules.clear();
     pushMarketOnline = false;
-    if (error.status === 410) pushTokenSave('');
+    if (error.status === 410) {
+      pushTokenSave('');
+      for (const field of [pushCode,$('#pushCodeLabel')]) field.hidden = !pushConfig?.enrollmentRequired;
+      pushConnection.open = true;
+    }
     showPushStatus(error.message);
   } finally {
     pushSyncing = false;
@@ -8586,17 +8612,47 @@ function requestAlarmPermission() {
   return 'Notification' in window ? Notification.requestPermission() : Promise.resolve('unsupported');
 }
 async function configurePush() {
+  pushConfig = null;
+  if (!pushAvailable) {
+    showPushStatus('Arka plan bildirimi için HTTPS ve uyumlu bir tarayıcı gerekir.');
+    return;
+  }
   try {
-    if (!pushAvailable) throw new Error('Arka plan bildirimi için HTTPS ve uyumlu bir tarayıcı gerekir.');
+    const registration = await navigator.serviceWorker.register('./alert-sw.js');
+    if (!registration.active) {
+      pushRegistration = await Promise.race([navigator.serviceWorker.ready,
+        new Promise((_, reject) => setTimeout(() => reject(new Error('Bildirim servisi başlatılamadı.')),8000))]);
+    } else pushRegistration = registration;
+    if (!pushOrigin && location.hostname.endsWith('.github.io')) {
+      showPushStatus('Arka plan bildirimleri için alarm sunucusunun HTTPS adresini kaydet.');
+      return;
+    }
     const config = await pushApi('config');
     if (typeof config.publicKey !== 'string') throw new Error('Alarm sunucusu bulunamadı.');
     pushConfig = config;
-    await navigator.serviceWorker.register('./alert-sw.js');
-    pushRegistration = await navigator.serviceWorker.ready;
+    for (const field of [pushCode,$('#pushCodeLabel')]) field.hidden = !config.enrollmentRequired || !!pushToken;
     if (pushToken) await syncPushRules(true);
-    else showPushStatus('Binance Spot fiyat alarmlarını bu cihaza gönder.');
-  } catch (_) { showPushStatus('Arka plan için HTTPS üzerinden çalışan alarm sunucusu gerekir.'); }
+    else {
+      if (config.enrollmentRequired) pushConnection.open = true;
+      showPushStatus(config.enrollmentRequired ? 'Cihaz kayıt kodunu girip arka planı aç.' : 'Arka plan bildirimlerini bu cihazda aç.');
+    }
+  } catch (error) {
+    showPushStatus(error.message === 'Failed to fetch' ? 'Alarm sunucusuna ulaşılamadı. HTTPS adresini ve sunucu bağlantısını kontrol et.' : error.message);
+  }
 }
+$('#pushServerForm').onsubmit = event => {
+  event.preventDefault();
+  try {
+    const input = new URL(pushServerUrl.value.trim());
+    if (input.protocol !== 'https:' || input.username || input.password || input.search || input.hash || input.pathname !== '/') {
+      throw new Error('Sunucunun yalnızca HTTPS ana adresini gir.');
+    }
+    if (pushToken && input.origin !== pushOrigin) throw new Error('Sunucu değiştirmeden önce arka planı kapat.');
+    localStorage.setItem('pusula.push.origin',input.origin);
+    pushOrigin = input.origin;
+    void configurePush();
+  } catch (error) { showPushStatus(error instanceof TypeError ? 'Geçerli bir HTTPS adresi gir.' : error.message); }
+};
 pushButton.onclick = async () => {
   if (pushToken) {
     pushButton.disabled = true;
@@ -8605,24 +8661,35 @@ pushButton.onclick = async () => {
       pushTokenSave(''); pushedRules.clear(); pushMarketOnline = false;
       const subscription = await pushRegistration?.pushManager.getSubscription();
       await subscription?.unsubscribe();
+      for (const field of [pushCode,$('#pushCodeLabel')]) field.hidden = !pushConfig?.enrollmentRequired;
       showPushStatus('Bu cihazda arka plan bildirimi kapalı.');
     } catch (error) { showPushStatus(error.message); }
     finally { pushButton.disabled = false; }
     return;
   }
-  if (!pushRegistration || !pushConfig) { await configurePush(); if (!pushRegistration) return; toast('Arka plan bildirimi için düğmeye tekrar dokun.'); return; }
+  if (!pushRegistration || !pushConfig) { await configurePush(); if (!pushConfig) { pushConnection.open = true; return; } toast('Arka plan bildirimi için düğmeye tekrar dokun.'); return; }
+  const code = pushCode.value.trim();
+  if (pushConfig.enrollmentRequired && !code) { pushConnection.open = true; pushCode.focus(); return; }
   pushButton.disabled = true;
   try {
     if (await requestAlarmPermission() !== 'granted') throw new Error('Bu cihaz bildirim izni vermedi.');
     const key = pushConfig.publicKey.replace(/-/g,'+').replace(/_/g,'/');
     const bytes = Uint8Array.from(atob(key.padEnd(Math.ceil(key.length/4)*4,'=')), c => c.charCodeAt(0));
-    const subscription = await pushRegistration.pushManager.getSubscription() ||
-      await pushRegistration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes});
-    const rules = backgroundRules(), result = await pushApi('sync',{subscription,alarms:rules});
+    let subscription = await pushRegistration.pushManager.getSubscription();
+    const existingKey = subscription?.options.applicationServerKey;
+    if (subscription && existingKey && (existingKey.byteLength !== bytes.length ||
+        new Uint8Array(existingKey).some((value,i) => value !== bytes[i]))) {
+      await subscription.unsubscribe();
+      subscription = null;
+    }
+    subscription ||= await pushRegistration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes});
+    const rules = backgroundRules(), result = await pushApi('sync',{subscription,alarms:rules},code);
+    pushCode.value = '';
+    pushCode.hidden = $('#pushCodeLabel').hidden = true;
     pushTokenSave(result.token);
     pushedRules = new Map(rules.map(rule => [rule.id,JSON.stringify(rule)]));
     pushMarketOnline = result.feedOnline;
-    showPushStatus(result.count + ' alarm eşitlendi. ' + (pushMarketOnline ? 'Binance akışı bağlı.' : 'Binance akışı bekleniyor.'));
+    showPushStatus(result.count + ' alarm eşitlendi. ' + (pushMarketOnline ? 'Son fiyat kontrolü başarılı.' : 'İlk fiyat kontrolü bekleniyor.'));
   } catch (error) { showPushStatus(error.message); }
   finally { pushButton.disabled = false; }
 };
