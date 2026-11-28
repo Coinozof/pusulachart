@@ -796,6 +796,7 @@ td{padding:4.5px 7px;border-bottom:1px solid var(--line)}
 }
 .push-controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:7px 9px;border-bottom:1px solid var(--line)}
 .push-controls small{flex-basis:100%;color:var(--muted)}
+#pushChannels{flex-basis:100%}#pushChannels summary{cursor:pointer;color:var(--muted)}#pushChannels .ch-box{display:grid;gap:5px;margin:6px 0}
 #pushConnection{flex-basis:100%}
 #pushConnection summary{cursor:pointer;color:var(--muted)}
 #pushServerForm{display:grid;gap:4px;margin:6px 0}
@@ -1114,6 +1115,19 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
               </form>
               <label id="pushCodeLabel" for="pushCode" hidden>Cihaz kayıt kodu</label>
               <input id="pushCode" class="inp" type="password" autocomplete="new-password" hidden>
+            </details>
+            <details id="pushChannels">
+              <summary>Telegram ve Discord bildirimi</summary>
+              <div class="ch-box">
+                <small>Tarayıcı kapalıyken ve telefon yeniden açıldığında da mesaj olarak ulaşır.</small>
+                <button id="tgLink" class="btn line" type="button">Telegram’ı bağla</button>
+                <a id="tgOpen" class="btn line" target="_blank" rel="noopener" hidden>Telegram’ı aç ve Başlat’a dokun</a>
+                <label for="dcUrl">Discord webhook adresi</label>
+                <input id="dcUrl" class="inp" type="password" placeholder="https://discord.com/api/webhooks/…" autocomplete="off">
+                <button id="dcSave" class="btn line" type="button">Discord’u kaydet</button>
+                <button id="chTest" class="btn line" type="button">Sunucudan test bildirimi gönder</button>
+                <small id="chStatus" role="status">Kanallar: henüz bağlı değil</small>
+              </div>
             </details>
             <small id="pushStatus" role="status">Bildirim desteği kontrol ediliyor…</small>
           </div>
@@ -8513,7 +8527,7 @@ const pushAvailable = window.isSecureContext && /^https?:$/.test(location.protoc
 let pushToken = '';
 try { pushToken = localStorage.getItem('pusula.push.token') || ''; } catch (_) {}
 let pushConfig = null, pushRegistration = null, pushSyncTimer, pushSyncing = false, pushSyncAgain = false;
-let pushedRules = new Map(), pushMarketOnline = false;
+let pushedRules = new Map(), pushMarketOnline = false, pushChannels = {};
 const backgroundOperators = new Set(['crossing','crossing_up','crossing_down','greater','less']);
 
 function pushTokenSave(token) {
@@ -8553,23 +8567,23 @@ function backgroundRule(a) {
 }
 function backgroundRules() { return state.alarms.map(backgroundRule).filter(Boolean).slice(0,60); }
 function queuePushRules() {
-  if (!pushToken || !pushRegistration) return;
+  if (!pushToken) return;
   clearTimeout(pushSyncTimer);
   pushSyncTimer = setTimeout(syncPushRules, 500);
 }
 onAlarmStateSaved = queuePushRules;
 async function syncPushRules(force = false) {
-  if (!pushToken || !pushRegistration) return;
+  if (!pushToken) return;
   if (pushSyncing) { pushSyncAgain = true; return; }
   const rules = backgroundRules();
   if (!force && rules.length === pushedRules.size && rules.every(rule => pushedRules.get(rule.id) === JSON.stringify(rule))) return;
   pushSyncing = true;
   try {
-    const subscription = await pushRegistration.pushManager.getSubscription();
-    if (!subscription) throw Object.assign(new Error('Aboneliği yeniden etkinleştir.'), {status:410});
-    const result = await pushApi('sync',{subscription,alarms:rules});
+    const subscription = await pushRegistration?.pushManager.getSubscription();
+    const result = await pushApi('sync',{...(subscription ? {subscription} : {}),alarms:rules});
     pushedRules = new Map(rules.map(rule => [rule.id,JSON.stringify(rule)]));
     pushMarketOnline = result.feedOnline;
+    pushChannels = result.channels || {}; showChannels();
     for (const id of result.completed) {
       const alarm = state.alarms.find(a => a.id === id && a.status === 'active' && a.trigger === 'once');
       if (alarm) { alarm.status = 'done'; pushedRules.delete(id); saveState(); renderAlarms(); sched(); }
@@ -8590,7 +8604,7 @@ async function syncPushRules(force = false) {
   }
 }
 function serverMonitorsAlarm(alarm) {
-  if (!pushMarketOnline || !pushedRules.has(alarm.id)) return false;
+  if (!pushMarketOnline || !pushChannels.push || !pushedRules.has(alarm.id)) return false;
   const matching = backgroundRule(alarm);
   return matching && pushedRules.get(alarm.id) === JSON.stringify(matching);
 }
@@ -8613,16 +8627,14 @@ function requestAlarmPermission() {
 }
 async function configurePush() {
   pushConfig = null;
-  if (!pushAvailable) {
-    showPushStatus('Arka plan bildirimi için HTTPS ve uyumlu bir tarayıcı gerekir.');
-    return;
-  }
   try {
-    const registration = await navigator.serviceWorker.register('./alert-sw.js');
-    if (!registration.active) {
-      pushRegistration = await Promise.race([navigator.serviceWorker.ready,
-        new Promise((_, reject) => setTimeout(() => reject(new Error('Bildirim servisi başlatılamadı.')),8000))]);
-    } else pushRegistration = registration;
+    if (pushAvailable) {
+      const registration = await navigator.serviceWorker.register('./alert-sw.js');
+      if (!registration.active) {
+        pushRegistration = await Promise.race([navigator.serviceWorker.ready,
+          new Promise((_, reject) => setTimeout(() => reject(new Error('Bildirim servisi başlatılamadı.')),8000))]);
+      } else pushRegistration = registration;
+    }
     if (!pushOrigin && location.hostname.endsWith('.github.io')) {
       showPushStatus('Arka plan bildirimleri için alarm sunucusunun HTTPS adresini kaydet.');
       return;
@@ -8636,6 +8648,7 @@ async function configurePush() {
       if (config.enrollmentRequired) pushConnection.open = true;
       showPushStatus(config.enrollmentRequired ? 'Cihaz kayıt kodunu girip arka planı aç.' : 'Arka plan bildirimlerini bu cihazda aç.');
     }
+    if (!pushAvailable) showPushStatus('Bu tarayıcıda sistem bildirimi yok; Telegram veya Discord kanalını kullan.');
   } catch (error) {
     showPushStatus(error.message === 'Failed to fetch' ? 'Alarm sunucusuna ulaşılamadı. HTTPS adresini ve sunucu bağlantısını kontrol et.' : error.message);
   }
@@ -8658,7 +8671,7 @@ pushButton.onclick = async () => {
     pushButton.disabled = true;
     try {
       await pushApi('remove',{});
-      pushTokenSave(''); pushedRules.clear(); pushMarketOnline = false;
+      pushTokenSave(''); pushedRules.clear(); pushMarketOnline = false; pushChannels = {}; showChannels();
       const subscription = await pushRegistration?.pushManager.getSubscription();
       await subscription?.unsubscribe();
       for (const field of [pushCode,$('#pushCodeLabel')]) field.hidden = !pushConfig?.enrollmentRequired;
@@ -8689,6 +8702,7 @@ pushButton.onclick = async () => {
     pushTokenSave(result.token);
     pushedRules = new Map(rules.map(rule => [rule.id,JSON.stringify(rule)]));
     pushMarketOnline = result.feedOnline;
+    pushChannels = result.channels || {}; showChannels();
     showPushStatus(result.count + ' alarm eşitlendi. ' + (pushMarketOnline ? 'Son fiyat kontrolü başarılı.' : 'İlk fiyat kontrolü bekleniyor.'));
   } catch (error) { showPushStatus(error.message); }
   finally { pushButton.disabled = false; }
@@ -8697,6 +8711,57 @@ $('#pushTest').onclick = async () => {
   playAlarmSound('ding',1,true);
   if (await requestAlarmPermission() !== 'granted') { toast('Bu cihazda sistem bildirimi izni gerekli.'); return; }
   await systemAlarmNotification('PusulaChart test alarmı','Ses ve sistem bildirimini kontrol et.',{id:'pusula-test',sym:curSym.s});
+};
+const chStatus = $('#chStatus');
+function showChannels() {
+  const on = value => value ? '✓' : '—';
+  chStatus.textContent = 'Kanallar: Tarayıcı ' + on(pushChannels.push) + ' · Telegram ' + on(pushChannels.telegram) + ' · Discord ' + on(pushChannels.discord);
+  $('#tgLink').textContent = pushChannels.telegram ? 'Telegram bağlantısını kaldır' : 'Telegram’ı bağla';
+  if (pushChannels.telegram) $('#tgOpen').hidden = true;
+}
+async function ensureDevice() {
+  if (pushToken) return;
+  if (!pushConfig) await configurePush();
+  if (!pushConfig) { pushConnection.open = true; throw new Error('Alarm sunucusuna ulaşılamadı.'); }
+  const code = pushCode.value.trim();
+  if (pushConfig.enrollmentRequired && !code) {
+    pushConnection.open = true; pushCode.hidden = $('#pushCodeLabel').hidden = false; pushCode.focus();
+    throw new Error('Önce cihaz kayıt kodunu gir.');
+  }
+  const rules = backgroundRules(), result = await pushApi('sync',{alarms:rules},code);
+  pushCode.value = ''; pushCode.hidden = $('#pushCodeLabel').hidden = true;
+  pushTokenSave(result.token);
+  pushedRules = new Map(rules.map(rule => [rule.id,JSON.stringify(rule)]));
+  pushMarketOnline = result.feedOnline; pushChannels = result.channels || {}; showChannels();
+}
+$('#tgLink').onclick = async () => {
+  const button = $('#tgLink'); button.disabled = true;
+  try {
+    if (pushChannels.telegram) { pushChannels = (await pushApi('channels',{telegram:false})).channels; showChannels(); return; }
+    await ensureDevice();
+    if (!pushConfig?.telegram) throw new Error('Alarm sunucusunda Telegram botu kurulu değil.');
+    const link = await pushApi('telegram-link',{});
+    $('#tgOpen').href = link.url; $('#tgOpen').hidden = false;
+    chStatus.textContent = 'Telegram’ı aç, botta Başlat’a dokun. Bağlantı en geç 1 dakikada tamamlanır.';
+    for (let i = 0; i < 24 && !pushChannels.telegram; i++) { await new Promise(done => setTimeout(done,5000)); await syncPushRules(true); }
+    showChannels();
+  } catch (error) { chStatus.textContent = error.message; }
+  finally { button.disabled = false; }
+};
+$('#dcSave').onclick = async () => {
+  try {
+    await ensureDevice();
+    const url = $('#dcUrl').value.trim();
+    pushChannels = (await pushApi('channels',{discord:url || null})).channels;
+    $('#dcUrl').value = ''; showChannels();
+  } catch (error) { chStatus.textContent = error.message; }
+};
+$('#chTest').onclick = async () => {
+  try {
+    if (!pushToken) throw new Error('Önce bir kanal bağla.');
+    const names = {push:'Tarayıcı',tg:'Telegram',dc:'Discord'};
+    chStatus.textContent = 'Test: ' + Object.entries((await pushApi('test',{})).results).map(([kind,okay]) => names[kind] + (okay ? ' ✓' : ' ✕')).join(' · ');
+  } catch (error) { chStatus.textContent = error.message; }
 };
 if (pushAvailable) {
   navigator.serviceWorker.addEventListener('message', event => {
@@ -8710,8 +8775,8 @@ if (pushAvailable) {
     }
   });
   void configurePush();
-  setInterval(() => { if (pushToken && pushRegistration) void syncPushRules(true); },30000);
-} else showPushStatus('Sistem bildirimi için HTTPS ve uyumlu tarayıcı gerekir.');
+} else void configurePush();
+setInterval(() => { if (pushToken) void syncPushRules(true); },30000);
 
 /* ======================== MAIN LOOP & INIT ======================== */
 function updateLiveClock() {

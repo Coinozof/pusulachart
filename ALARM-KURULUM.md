@@ -24,3 +24,26 @@ npx wrangler secret put DEVICE_ENROLLMENT_KEY
 PusulaChart’ı açın. Alarm bölümündeki cihaz kayıt kodunu girin, **Arka planı aç** düğmesine dokunun ve bildirim izni verin. iPhone veya iPad’de siteyi Ana Ekran’a ekleyip uygulamayı oradan açın. Her cihaz kendi alarm listesini eşitler. Bir Binance Spot sembolü için sabit fiyat alarmı kurun ve sistem bildirimi seçeneğini açın. Eşitlenen alarm sayısını kontrol edin. Yerel test düğmesi yalnızca o cihazdaki ses ve bildirimi sınar. Uçtan uca doğrulama için sayfa kapalıyken kurulmuş bir fiyat alarmının gerçekleşmesi gerekir.
 
 Dakika içinde gerçekleşip geri dönen geçişler kaçabilir. İlk örnek başlangıç fiyatını belirler. Arka plan sesi cihazın bildirim ayarlarına bağlıdır. Geçici teslim hataları yeniden denenir. Tarayıcı aboneliğini iptal ettiğinde cihaz kaydı silinir.
+
+## Telegram ve Discord bildirimi (ücretsiz, tarayıcıdan bağımsız)
+
+Tarayıcı bildirimi telefon kapalıyken en fazla 1 saat bekler ve iPhone’da ana ekrana eklenmiş uygulama ister. Telegram ve Discord mesajları ise telefon yeniden açılınca da ulaşır, tarayıcı gerekmez.
+
+**Telegram**
+
+1. Telegram’da @BotFather’a `/newbot` yazın, bot adını belirleyin ve verdiği bot kodunu kopyalayın.
+2. Cloudflare → pusula-alarm → Settings → Variables and Secrets altında `TELEGRAM_BOT_TOKEN` adlı bir Secret ekleyin, yeni sürümü dağıtın. (Komut satırı: `npx wrangler secret put TELEGRAM_BOT_TOKEN`)
+3. PusulaChart → Alarm → **Telegram ve Discord bildirimi** → **Telegram’ı bağla**. Açılan bağlantıda botta **Başlat**’a dokunun. Bağlantı en geç 1 dakikada tamamlanır.
+
+**Discord**
+
+1. Sunucunuzda kanal ayarları → Entegrasyonlar → Webhooklar → Yeni webhook → URL’yi kopyalayın.
+2. PusulaChart → Alarm → **Discord webhook adresi** alanına yapıştırıp **Discord’u kaydet**’e basın.
+
+Kanalları denemek için **Sunucudan test bildirimi gönder** düğmesini kullanın. Cihaz kayıt kodu bu kanallar için de ilk bağlantıda bir kez istenir. Alarm kurarken **Sistem bildirimi** seçeneği açık olmalı; arka plan alarmı olarak yalnızca bu seçenek açık alarmlar sunucuya gider.
+
+## Sınırlar
+
+- Sunucu fiyatı dakikada bir kontrol eder. Bir dakika içinde seviyeyi geçip geri dönen hareketler kaçabilir.
+- Şu an yalnızca Binance Spot fiyat alarmları sunucuda çalışır. Gösterge, çizim ve Pine alarmları sayfa açıkken çalışmaya devam eder.
+- Bir alarm için tüm kanallar denenir; ulaşmayan kanal sonraki dakikalarda yeniden denenir. Telegram’da bot engellenirse, Discord’da webhook silinirse o kanal otomatik kaldırılır.
