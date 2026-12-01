@@ -14,7 +14,9 @@ self.addEventListener('push', event => {
     self.clients.matchAll({ type: 'window' }).then(clients => {
       clients.forEach(client => client.postMessage({
         type:'pusula-push-fired', id:message.id, price:message.price, once:message.once,
-        shared:message.shared, eventId:message.eventId, eventTime:message.eventTime
+        shared:message.shared, eventId:message.eventId, eventTime:message.eventTime,
+        symbol:message.symbol, tf:message.tf, title:message.title, body:message.body,
+        sound:message.sound, tone:message.tone, duration:message.duration, pop:message.pop
       }));
     })
   ]));

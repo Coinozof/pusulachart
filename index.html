@@ -15937,12 +15937,39 @@ let sharedOperation = Promise.resolve();
 let sharedRefreshPending = false;
 let sharedCodeTimer;
 let sharedEditorRevision = null;
+let sharedSoundSince = Date.now();
+let sharedSnapshotReceived = false;
+const playedSharedEvents = new Set();
+
+function signalSharedEvent(event) {
+  const id = event.eventId;
+  const time = event.eventTime ?? event.t;
+  if (document.visibilityState !== 'visible' || typeof id !== 'string' ||
+      !Number.isFinite(time) || time < sharedSoundSince || Date.now()-time>90_000 || playedSharedEvents.has(id)) return;
+  playedSharedEvents.add(id);
+  if (playedSharedEvents.size > 100) playedSharedEvents.delete(playedSharedEvents.values().next().value);
+  const alarm = state.alarms.find(item=>item.id===event.id && item.sharedGroup);
+  if (event.sound !== false && alarm?.notify?.sound !== false)
+    playAlarmSound(event.tone || alarm?.notify?.tone,event.duration || alarm?.notify?.dur);
+  if ((event.pop ?? alarm?.notify?.pop) !== false) {
+    const sym = event.symbol || event.sym || alarm?.sym;
+    showAlertPop({
+      mode:'tv-alarm',badge:'⏰ ALARM TETİKLENDİ',badgeBg:'rgba(250,204,21,.22)',badgeCol:'#facc15',
+      meta:[sym,event.tf || alarm?.tf].filter(Boolean).join(' · '),title:event.title || alarm?.name || 'Ortak alarm',
+      sub:esc(event.body || ''),durationMs:5000,blinkClass:'pop-blink-buy',
+      actionLbl:'Grafikte aç →',payload:{sym}
+    });
+  } else {
+    unreadAl++; updateAlBadge();
+  }
+}
 
 function toSharedRule(alarm) {
   if (alarm.notify?.hook) return null;
   const rule = backgroundRule({...alarm,status:'active',openEnded:true});
   return rule ? {...rule,expires:alarm.openEnded ? 0 : alarm.expiresAt || 0,
-    sound:alarm.notify.sound !== false,tf:alarm.tf,status:alarm.status,createdAt:alarm.createdAt,message:alarm.message} : null;
+    sound:alarm.notify.sound !== false,tf:alarm.tf,status:alarm.status,createdAt:alarm.createdAt,message:alarm.message,
+    tone:alarm.notify.tone,duration:alarm.notify.dur,pop:alarm.notify.pop} : null;
 }
 
 function fromSharedRule(rule,group) {
@@ -15950,7 +15977,8 @@ function fromSharedRule(rule,group) {
     id:rule.id,sym:rule.symbol,tf:ALL_TFS.some(tf=>tf.k===rule.tf) ? rule.tf : curTf.k,
     src:'price',srcLabel:'Fiyat',op:rule.op,targetMode:'value',val1:rule.level,val2:rule.level,price:rule.level,
     trigger:rule.trigger,openEnded:!rule.expires,expiresAt:rule.expires,name:rule.name,
-    message:rule.message || '{{ticker}} · Fiyat {{close}}',notify:{pop:false,sound:rule.sound,desktop:true,hook:false},
+    message:rule.message || '{{ticker}} · Fiyat {{close}}',
+    notify:{pop:rule.pop!==false,sound:rule.sound,tone:rule.tone || alarmToneDefault,dur:rule.duration || alarmDurationDefault,desktop:true,hook:false},
     status:rule.status,createdAt:rule.createdAt,fireCount:rule.fireCount,lastTriggeredAt:rule.lastTriggeredAt,
     sharedGroup:group,sharedRev:rule.rev
   };
@@ -15965,8 +15993,12 @@ function updateSharedControls(snapshot) {
   $('#sharedAlarmImport').hidden = Boolean(sharedGroup);
   $('#sharedLeave').hidden = !sharedGroup;
   if (snapshot) {
+    const active = snapshot.alarms.some(alarm=>alarm.status==='active' && (!alarm.expires || alarm.expires>Date.now()));
+    const health = snapshot.feedOnline ? ' · Fiyat kontrolü çalışıyor' : active && snapshot.cronOnline===false
+      ? ' · Sunucunun zamanlayıcı kontrolü bekleniyor' : active && snapshot.cronOnline===true
+      ? ' · Zamanlayıcı açık, fiyat verisi bekleniyor' : '';
     sharedStatus.textContent = snapshot.group
-      ? snapshot.devices+' bağlı cihaz · '+snapshot.alarms.length+' ortak alarm'
+      ? snapshot.devices+' bağlı cihaz · '+snapshot.alarms.length+' ortak alarm'+health
       : available ? 'Cihaz eşleştirmeye hazır.' : 'Bu cihazda önce arka plan bildirimini aç.';
   } else if (!available) sharedStatus.textContent = 'Bu cihazda önce arka plan bildirimini aç.';
 }
@@ -15984,7 +16016,10 @@ function applySharedSnapshot(snapshot) {
     state.alarms = [...rows,...detached,...local];
     for (const row of previous) { alarmPrevVal.delete(row.id); alarmLastBarTs.delete(row.id); }
   }
-  for (const event of snapshot.events) {
+  const audible = sharedSnapshotReceived;
+  sharedSnapshotReceived = Boolean(snapshot.group);
+  for (const event of [...snapshot.events].reverse()) {
+    if (audible && !state.alarmHistory.some(row=>row.eventId===event.eventId)) signalSharedEvent(event);
     if (event.t <= (state.alarmHistoryClearedAt || 0)) continue;
     changed = rememberAlarmTrigger({eventId:event.eventId,t:event.t,sym:event.sym,
       tf:event.tf,price:event.price,title:event.title,msg:event.body}) || changed;
@@ -16099,7 +16134,10 @@ $('#sharedLeave').onclick = async event=>{
 };
 
 document.addEventListener('visibilitychange',()=>{
-  if (document.visibilityState === 'visible') refreshSharedAlarms();
+  if (document.visibilityState === 'visible') {
+    sharedSoundSince = Date.now();
+    refreshSharedAlarms();
+  }
 });
 setInterval(()=>{ if (!document.hidden) refreshSharedAlarms(); },10000);
 
@@ -16107,7 +16145,11 @@ if (pushAvailable) {
   navigator.serviceWorker.addEventListener('message', event => {
     const {type,id,symbol,price,eventId,eventTime,shared} = event.data || {};
     if (type === 'pusula-push-fired') {
-      if (shared) { refreshSharedAlarms(); return; }
+      if (shared || state.alarms.some(item=>item.id===id && item.sharedGroup)) {
+        signalSharedEvent(event.data);
+        refreshSharedAlarms();
+        return;
+      }
       if (pushedRules.has(id) && document.visibilityState === 'visible') {
         const alarm = state.alarms.find(a => a.id === id && a.status === 'active');
         if (alarm && Number.isFinite(price)) fireTvAlarm(alarm,price,{systemDelivered:true,deliveryPrice:price,eventId,eventTime});

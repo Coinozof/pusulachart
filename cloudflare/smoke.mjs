@@ -8,12 +8,18 @@ const sub = {endpoint:'https://fcm.googleapis.com/fcm/send/test',keys:{p256dh:ke
 const rule = {id:'al_test',symbol:'BTCUSDT',level:100,op:'crossing_up',trigger:'once',expires:0};
 let price=90, deliveries=0, attempts=0, updates=[], sent=[], hooks=[];
 const sharedDeliveries = [];
+let failPrimaryFeed = false, fallbackChecks = 0;
 const hook='https://discord.com/api/webhooks/123456789012345678/'+'a'.repeat(68);
 const mf = new Miniflare({modules:true,scriptPath:'dist/worker.js',compatibilityDate:'2026-03-01',
   compatibilityFlags:['nodejs_compat'],durableObjects:{ALARMS:{className:'AlarmStore',useSQLite:true}},
   bindings:{DEVICE_ENROLLMENT_KEY:code,TELEGRAM_BOT_TOKEN:'1:test'},outboundService:async req => {
     const host = new URL(req.url).hostname;
-    if (host==='data-api.binance.vision') return Response.json([{symbol:'BTCUSDT',price}]);
+    if (host==='data-api.binance.vision') return failPrimaryFeed
+      ? new Response(null,{status:503}) : Response.json([{symbol:'BTCUSDT',price}]);
+    if (host==='api-gcp.binance.com') {
+      fallbackChecks++;
+      return Response.json([{symbol:'BTCUSDT',price}]);
+    }
     if (host==='api.telegram.org') {
       if (req.url.endsWith('/getMe')) return Response.json({ok:true,result:{username:'pusula_test_bot'}});
       if (req.url.includes('/getUpdates')) return Response.json({ok:true,result:updates.splice(0)});
@@ -138,6 +144,24 @@ try {
   const leftover = await sharedCall('list',desktop);
   assert.deepEqual(leftover.alarms,[]);
   assert.equal(leftover.events.length,1);
+  // A once-only threshold must ring even if the price is already past the level on its first check.
+  const threshold = {...sharedRule,id:'al_threshold',op:'greater',level:300,tone:'siren',duration:5,pop:false};
+  const pending = await sharedCall('save',desktop,{group:invite.group,changes:[{id:threshold.id,rev:0,rule:threshold}]});
+  assert.equal(pending.alarms[0].status,'active');
+  const previousPushes = sharedDeliveries.length;
+  failPrimaryFeed = true;
+  await worker.scheduled();
+  failPrimaryFeed = false;
+  assert.equal(fallbackChecks,1);
+  const thresholdResult = await sharedCall('list',phone);
+  assert.equal(thresholdResult.alarms[0].status,'done');
+  const notification = thresholdResult.events.find(event=>event.id===threshold.id);
+  assert.equal(notification.tone,'siren');
+  assert.equal(notification.duration,5);
+  assert.equal(notification.pop,false);
+  assert.equal(thresholdResult.cronOnline,true);
+  assert.equal(thresholdResult.feedOnline,true);
+  assert.equal(sharedDeliveries.length,previousPushes+2);
   assert.equal((await sharedCall('leave',phone,{group:invite.group})).group,null);
   assert.equal((await sharedCall('list',desktop)).devices,1);
   console.log('Cloudflare fiyat geçişi, yeniden deneme, tek bildirim, cihaz silme, Telegram ve Discord kanalları başarılı.');

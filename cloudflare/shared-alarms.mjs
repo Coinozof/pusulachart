@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { normalizeRules, matchRule, ruleSignature } from './price-alerts.mjs';
+import { normalizeRules, matchPriceSample, ruleSignature } from './price-alerts.mjs';
 
 const hash = value => createHash('sha256').update(value).digest('hex');
 const ok = data => Response.json(data);
@@ -9,6 +9,7 @@ const alarmLimit = 60;
 const eventLimit = 80;
 const inviteLifetime = 5 * 60_000;
 const deliveryLifetime = 60 * 60_000;
+const tones = new Set(['ding','siren','beep','double','chime','sentinel','pulse','priority']);
 
 async function readBody(request) {
   const reader = request.body?.getReader();
@@ -47,10 +48,15 @@ export class SharedAlarms {
   }
   snapshot(device) {
     const group = this.group(device);
-    if (!group) return {group:null,devices:0,alarms:[],events:[]};
+    const now = Date.now();
+    const lastSchedule = Number(this.one("SELECT value FROM settings WHERE id='alarm-cron'")?.value);
+    const lastPriceCheck = Number(this.one("SELECT value FROM settings WHERE id='tick'")?.value);
+    const cronOnline = Number.isFinite(lastSchedule) && now-lastSchedule<150_000;
+    const feedOnline = Number.isFinite(lastPriceCheck) && now-lastPriceCheck<150_000;
+    if (!group) return {group:null,devices:0,alarms:[],events:[],cronOnline,feedOnline};
     const alarms = [...this.sql.exec("SELECT rule,status,rev,state FROM alarm_shared WHERE group_id=? AND status<>'deleted'",group)];
     const events = [...this.sql.exec('SELECT message FROM alarm_events WHERE group_id=? ORDER BY time DESC LIMIT ?',group,eventLimit)];
-    return {group,devices:this.members(group).length,
+    return {group,devices:this.members(group).length,cronOnline,feedOnline,
       alarms:alarms.map(row=>{
         const rule = JSON.parse(row.rule), progress = JSON.parse(row.state);
         return {...rule,status:row.status,rev:row.rev,lastTriggeredAt:progress.last || 0,fireCount:progress.count || 0};
@@ -100,7 +106,10 @@ export class SharedAlarms {
     const tf = typeof raw.tf === 'string' && /^\d{1,3}[dsGHA]$/u.test(raw.tf) ? raw.tf : '';
     const createdAt = Number.isSafeInteger(raw.createdAt) && raw.createdAt > 0 ? Math.min(raw.createdAt,Date.now()) : Date.now();
     const message = typeof raw.message === 'string' ? raw.message.slice(0,300) : '';
-    return {...rule,tf,createdAt,message};
+    return {...rule,tf,createdAt,message,
+      tone:tones.has(raw.tone) ? raw.tone : 'double',
+      duration:[1,5,10].includes(raw.duration) ? raw.duration : 10,
+      pop:raw.pop !== false};
   }
 
   put(group, raw, previous = null, migrated = null) {
@@ -216,13 +225,14 @@ export class SharedAlarms {
         if (!Number.isFinite(price) || price <= 0 || (rule.expires && rule.expires <= now)) continue;
         const state = JSON.parse(row.state);
         let status = 'active';
-        if (now - state.sample < 150_000 && matchRule(rule,state.price,price,now,state.last)) {
+        if (matchPriceSample(rule,state,price,now)) {
           const eventId = randomBytes(16).toString('hex');
           const fields = {ticker:rule.symbol,interval:rule.tf,close:price,time:new Date(now).toISOString()};
           const body = rule.message ? rule.message.replace(/\{\{(ticker|interval|close|time)\}\}/g,(_,field)=>fields[field])
             : rule.symbol+' · Fiyat '+price;
           const message = {id:rule.id,eventId,eventTime:now,t:now,tf:rule.tf,title:rule.name,
-            symbol:rule.symbol,sym:rule.symbol,price,sound:rule.sound,once:rule.trigger==='once',
+            symbol:rule.symbol,sym:rule.symbol,price,sound:rule.sound,tone:rule.tone,duration:rule.duration,
+            pop:rule.pop!==false,once:rule.trigger==='once',
             body,shared:true};
           const serialized = JSON.stringify(message);
           this.sql.exec('INSERT INTO alarm_events VALUES(?,?,?,?)',row.group_id,eventId,now,serialized);

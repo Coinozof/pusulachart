@@ -30,6 +30,14 @@ export function matchRule(rule, previous, current, now, last) {
   return operations[rule.op](previous,current,rule.level);
 }
 
+export function matchPriceSample(rule, state, price, now) {
+  if (!Number.isFinite(price) || price <= 0 || (rule.expires && rule.expires <= now)) return false;
+  if (now - state.sample < 150_000) return matchRule(rule,state.price,price,now,state.last);
+  // Threshold alarms can already be satisfied when armed. Crossings need two recent observations.
+  return !state.sample && !state.last &&
+    (rule.op === 'greater' && price > rule.level || rule.op === 'less' && price < rule.level);
+}
+
 export function ruleSignature(rule) {
   return JSON.stringify([rule.symbol,rule.op,rule.trigger,rule.level,rule.expires]);
 }

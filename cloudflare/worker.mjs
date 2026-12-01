@@ -1,6 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import webPush from 'web-push';
-import { normalizeRules, matchRule, ruleSignature } from './price-alerts.mjs';
+import { normalizeRules, matchPriceSample, ruleSignature } from './price-alerts.mjs';
 import { SharedAlarms } from './shared-alarms.mjs';
 
 const origin = 'https://coinozof.github.io';
@@ -16,6 +16,30 @@ const stamp = time => new Date(time).toLocaleTimeString('tr-TR',{timeZone:'Europ
 const post = (url, body) => fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),redirect:'manual',signal:AbortSignal.timeout(5000)});
 const chat = m => '🔔 ' + m.title + '\n' + m.body + '\n' + stamp(m.time) + ' (TSİ)';
 const channelList = (sub, ch, env) => ({push:!!sub, telegram:!!(ch.tg && env.TELEGRAM_BOT_TOKEN), discord:!!ch.dc});
+const spotPriceEndpoints = [
+  'https://data-api.binance.vision/api/v3/ticker/price',
+  'https://api-gcp.binance.com/api/v3/ticker/price'
+];
+
+async function readSpotPrices(symbols) {
+  const failures = [];
+  for (const endpoint of spotPriceEndpoints) {
+    try {
+      const response = await fetch(endpoint,{signal:AbortSignal.timeout(5000)});
+      if (!response.ok) { failures.push('HTTP '+response.status); continue; }
+      const rows = await response.json();
+      if (!Array.isArray(rows)) { failures.push('geçersiz yanıt'); continue; }
+      const prices = new Map();
+      for (const row of rows) {
+        const price = Number(row?.price);
+        if (symbols.has(row?.symbol) && Number.isFinite(price) && price > 0) prices.set(row.symbol,price);
+      }
+      if (prices.size) return prices;
+      failures.push('sembol fiyatı yok');
+    } catch (error) { failures.push(error.name); }
+  }
+  throw Error('Binance Spot fiyat kontrolü başarısız ('+failures.join(', ')+').');
+}
 
 export default {
   async fetch(request, env) {
@@ -123,7 +147,7 @@ export class AlarmStore {
   send(kind, sub, ch, m) {
     if (kind === 'push') {
       const payload = {id:m.id,title:m.title,body:m.body,symbol:m.symbol,price:m.price,sound:m.sound,once:m.once,
-        eventId:m.eventId,eventTime:m.eventTime,tf:m.tf,shared:m.shared};
+        eventId:m.eventId,eventTime:m.eventTime,tf:m.tf,shared:m.shared,tone:m.tone,duration:m.duration,pop:m.pop};
       const details = webPush.generateRequestDetails(JSON.parse(sub),JSON.stringify(payload),{TTL:3600,urgency:'high',vapidDetails:{...this.keys,subject:'https://coinozof.github.io/pusulachart/'}});
       const headers = new Headers(details.headers);
       headers.delete('Content-Length');
@@ -191,19 +215,17 @@ export class AlarmStore {
   }
   async tick() {
     const now = Date.now();
+    this.sql.exec("INSERT OR REPLACE INTO settings VALUES ('alarm-cron',?)",String(now));
     await this.telegramPoll().catch(error => console.error('Telegram bağlantı denetimi başarısız.',error.name));
     const sendShared = (sub,message)=>this.send('push',sub,{},message);
     const active = () => [...this.sql.exec('SELECT * FROM devices')].map(row => ({...row,rules:JSON.parse(row.rules),state:JSON.parse(row.state)}));
-    const needed = (r,s) => (!r.expires || r.expires > now) && !(r.trigger === 'once' && s.last);
+    const needed = (r,s) => (!r.expires || r.expires > now) && !(r.trigger === 'once' && s?.last);
     const symbols = new Set(active().flatMap(d => d.rules.filter(r => needed(r,d.state[r.id])).map(r => r.symbol)));
     for (const symbol of this.shared.symbols(now)) symbols.add(symbol);
     if (!symbols.size) return this.shared.deliver(sendShared,now);
     let prices;
     try {
-      const market = await fetch('https://data-api.binance.vision/api/v3/ticker/price',{signal:AbortSignal.timeout(10000)});
-      if (!market.ok) throw Error('Binance HTTP '+market.status);
-      prices = new Map((await market.json()).filter(p => symbols.has(p.symbol)).map(p => [p.symbol,Number(p.price)]));
-      if (!prices.size) throw Error('Fiyat verisi bulunamadı.');
+      prices = await readSpotPrices(symbols);
     } catch (error) {
       await this.shared.deliver(sendShared,now);
       throw error;
@@ -214,15 +236,16 @@ export class AlarmStore {
     for (const d of active()) {
       let dirty = false;
       for (const r of d.rules) {
-        const s = d.state[r.id], price = prices.get(r.symbol);
+        const s = d.state[r.id] ||= {sig:ruleSignature(r)};
+        const price = prices.get(r.symbol);
         if (!needed(r,s) || !Number.isFinite(price) || price <= 0) continue;
-        if (!s.pending && now - s.sample < 150000 && matchRule(r,s.price,price,now,s.last)) s.pending = {price,time:now};
+        if (!s.pending && matchPriceSample(r,s,price,now)) s.pending = {price,time:now};
         s.price = price; s.sample = now; dirty = true;
       }
       if (dirty) this.sql.exec('UPDATE devices SET state=? WHERE id=?',JSON.stringify(d.state),d.id);
     }
     // Keep a durable pending event until the push provider accepts it.
-    const pending = active().flatMap(d => d.rules.filter(r => d.state[r.id].pending && needed(r,d.state[r.id])).map(r => ({d,r})));
+    const pending = active().flatMap(d => d.rules.filter(r => d.state[r.id]?.pending && needed(r,d.state[r.id])).map(r => ({d,r})));
     pending.sort((a,b) => (a.d.state[a.r.id].attempt || 0) - (b.d.state[b.r.id].attempt || 0));
     for (const {d,r} of pending.slice(0,35)) {
       const current = () => [...this.sql.exec('SELECT state,sub,ch FROM devices WHERE id=?',d.id)][0];
