@@ -25,6 +25,16 @@ PusulaChart’ı açın. Alarm bölümündeki cihaz kayıt kodunu girin, **Arka 
 
 Dakika içinde gerçekleşip geri dönen geçişler kaçabilir. İlk örnek başlangıç fiyatını belirler. Arka plan sesi cihazın bildirim ayarlarına bağlıdır. Geçici teslim hataları yeniden denenir. Tarayıcı aboneliğini iptal ettiğinde cihaz kaydı silinir.
 
+## Bir alarmı telefon ve bilgisayarda kullanma
+
+1. Her iki cihazda aynı GitHub Pages adresini açın ve **Alarm → Ayarlar → Arka planı aç** ile tarayıcı bildirimlerini kaydedin.
+2. Bilgisayarda **Alarm → Ayarlar → Cihaz eşleştir → Eşleştirme kodu oluştur** seçeneğini kullanın. Mevcut etkin sabit fiyat alarmlarını taşımak için aktarım kutusunu işaretli bırakın.
+3. Diğer cihazda **Cihaz eşleştir** bölümüne kodu girin. Kod tek kullanımlıktır ve beş dakika geçerlidir. Eşleştirmeden sonra iki cihazda **2 bağlı cihaz** görünür.
+4. Sistem bildirimi açık Binance Spot sabit fiyat alarmını bir cihazda kurun. Diğer cihazın **Alarmlar** listesinde **Ortak** etiketini kontrol edin. Eklemeler, düzenlemeler, durdurmalar ve silmeler liste açılınca veya sayfa görünürken en geç bir sonraki eşitlemede yansır.
+5. Fiyat koşulu tetiklendiğinde eşleştirilmiş cihazların tarayıcılarına bildirim gönderilir. Aynı tetiklenmeyi her cihazda **Kayıtlar** sekmesinde görebilirsiniz.
+
+**Bu cihazı ayır** seçeneği o cihazı ortak listeden çıkarır. Grupta başka cihaz kalmadığında son cihaz ortak alarmların bir kopyasını kendi yerel listesinde alır. Ortak alarmların bildirim kanalı tarayıcıdır. Mevcut Telegram ve Discord bağlantıları cihazdaki diğer uyumlu fiyat alarmları için kullanılabilir.
+
 ## Telegram ve Discord bildirimi (ücretsiz, tarayıcıdan bağımsız)
 
 Tarayıcı bildirimi telefon kapalıyken en fazla 1 saat bekler ve iPhone’da ana ekrana eklenmiş uygulama ister. Telegram ve Discord mesajları ise telefon yeniden açılınca da ulaşır, tarayıcı gerekmez.

@@ -1,6 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import webPush from 'web-push';
 import { normalizeRules, matchRule, ruleSignature } from './price-alerts.mjs';
+import { SharedAlarms } from './shared-alarms.mjs';
 
 const origin = 'https://coinozof.github.io';
 const prefix = '/api/alert-push/';
@@ -8,7 +9,8 @@ const digest = value => createHash('sha256').update(value).digest();
 const ok = data => Response.json(data);
 const fail = (error, status) => Response.json({error}, {status});
 const store = env => env.ALARMS.get(env.ALARMS.idFromName('pusulachart'));
-const actions = ['config','sync','remove','channels','telegram-link','test'];
+const actions = ['config','sync','remove','channels','telegram-link','test',
+  'shared-list','shared-invite','shared-join','shared-save','shared-leave'];
 const discordHook = /^https:\/\/(?:discord|discordapp)\.com\/api\/webhooks\/\d{15,25}\/[A-Za-z0-9_-]{20,120}$/;
 const stamp = time => new Date(time).toLocaleTimeString('tr-TR',{timeZone:'Europe/Istanbul',hour:'2-digit',minute:'2-digit'});
 const post = (url, body) => fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),redirect:'manual',signal:AbortSignal.timeout(5000)});
@@ -58,6 +60,7 @@ export class AlarmStore {
     const saved = [...this.sql.exec("SELECT value FROM settings WHERE id='vapid'")][0];
     this.keys = saved ? JSON.parse(saved.value) : webPush.generateVAPIDKeys();
     if (!saved) this.sql.exec("INSERT INTO settings VALUES ('vapid',?)",JSON.stringify(this.keys));
+    this.shared = new SharedAlarms(ctx.storage);
   }
   async fetch(req) {
     const path = new URL(req.url).pathname;
@@ -68,15 +71,24 @@ export class AlarmStore {
     }
     const health = [...this.sql.exec("SELECT value FROM settings WHERE id='tick'")][0];
     const feedOnline = Date.now() - Number(health?.value) < 150000;
-    if (path.endsWith('/config')) return ok({publicKey:this.keys.publicKey,enrollmentRequired:true,feedOnline,telegram:!!this.env.TELEGRAM_BOT_TOKEN});
+    if (path.endsWith('/config')) return ok({publicKey:this.keys.publicKey,enrollmentRequired:true,feedOnline,telegram:!!this.env.TELEGRAM_BOT_TOKEN,sharedAlarms:true});
     const bearer = req.headers.get('Authorization');
     const token = bearer?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
     if (bearer && !token) return fail('Geçersiz cihaz anahtarı.',401);
     const id = digest(token || randomBytes(32)).toString('hex');
+    const action = path.slice(prefix.length);
+    if (action.startsWith('shared-')) {
+      if (!token) return fail('Cihaz anahtarı gerekli.',401);
+      return this.shared.route(action,id,req);
+    }
     if (path.endsWith('/remove')) {
       if (!token) return fail('Cihaz anahtarı gerekli.',401);
-      this.sql.exec('DELETE FROM devices WHERE id=?',id);
-      return ok({});
+      const detached = this.shared.storage.transactionSync(()=>{
+        const alarms = this.shared.leave(id);
+        this.sql.exec('DELETE FROM devices WHERE id=?',id);
+        return alarms;
+      });
+      return ok({detached});
     }
     if (/\/(channels|telegram-link|test)$/.test(path)) return this.channelAction(path.split('/').pop(), token, id, req);
     if (!token && (!this.env.DEVICE_ENROLLMENT_KEY || this.env.DEVICE_ENROLLMENT_KEY.length < 32 ||
@@ -94,7 +106,7 @@ export class AlarmStore {
         chunks.push(value);
       }
       const input = JSON.parse(Buffer.concat(chunks).toString());
-      rules = normalizeRules(input.alarms);
+      rules = this.shared.excludeLegacy(id,normalizeRules(input.alarms));
       sub = input.subscription ? JSON.stringify(subscription(input.subscription)) : old?.sub || '';
     } catch { return fail('Abonelik veya alarm geçersiz.',400); }
     if (token && !old) return fail('Aboneliği yeniden etkinleştir.',410);
@@ -110,7 +122,9 @@ export class AlarmStore {
   kinds(sub, ch) { return [sub && 'push', ch.tg && this.env.TELEGRAM_BOT_TOKEN && 'tg', ch.dc && 'dc'].filter(Boolean); }
   send(kind, sub, ch, m) {
     if (kind === 'push') {
-      const details = webPush.generateRequestDetails(JSON.parse(sub),JSON.stringify({id:m.id,title:m.title,body:m.body,symbol:m.symbol,price:m.price,sound:m.sound,once:m.once}),{TTL:3600,urgency:'high',vapidDetails:{...this.keys,subject:'https://coinozof.github.io/pusulachart/'}});
+      const payload = {id:m.id,title:m.title,body:m.body,symbol:m.symbol,price:m.price,sound:m.sound,once:m.once,
+        eventId:m.eventId,eventTime:m.eventTime,tf:m.tf,shared:m.shared};
+      const details = webPush.generateRequestDetails(JSON.parse(sub),JSON.stringify(payload),{TTL:3600,urgency:'high',vapidDetails:{...this.keys,subject:'https://coinozof.github.io/pusulachart/'}});
       const headers = new Headers(details.headers);
       headers.delete('Content-Length');
       return fetch(details.endpoint,{method:'POST',headers,body:details.body,redirect:'manual',signal:AbortSignal.timeout(5000)});
@@ -178,15 +192,25 @@ export class AlarmStore {
   async tick() {
     const now = Date.now();
     await this.telegramPoll().catch(error => console.error('Telegram bağlantı denetimi başarısız.',error.name));
+    const sendShared = (sub,message)=>this.send('push',sub,{},message);
     const active = () => [...this.sql.exec('SELECT * FROM devices')].map(row => ({...row,rules:JSON.parse(row.rules),state:JSON.parse(row.state)}));
     const needed = (r,s) => (!r.expires || r.expires > now) && !(r.trigger === 'once' && s.last);
     const symbols = new Set(active().flatMap(d => d.rules.filter(r => needed(r,d.state[r.id])).map(r => r.symbol)));
-    if (!symbols.size) return;
-    const market = await fetch('https://data-api.binance.vision/api/v3/ticker/price',{signal:AbortSignal.timeout(10000)});
-    if (!market.ok) throw Error('Binance HTTP '+market.status);
-    const prices = new Map((await market.json()).filter(p => symbols.has(p.symbol)).map(p => [p.symbol,Number(p.price)]));
-    if (!prices.size) throw Error('Fiyat verisi bulunamadı.');
+    for (const symbol of this.shared.symbols(now)) symbols.add(symbol);
+    if (!symbols.size) return this.shared.deliver(sendShared,now);
+    let prices;
+    try {
+      const market = await fetch('https://data-api.binance.vision/api/v3/ticker/price',{signal:AbortSignal.timeout(10000)});
+      if (!market.ok) throw Error('Binance HTTP '+market.status);
+      prices = new Map((await market.json()).filter(p => symbols.has(p.symbol)).map(p => [p.symbol,Number(p.price)]));
+      if (!prices.size) throw Error('Fiyat verisi bulunamadı.');
+    } catch (error) {
+      await this.shared.deliver(sendShared,now);
+      throw error;
+    }
     this.sql.exec("INSERT OR REPLACE INTO settings VALUES ('tick',?)",String(now));
+    this.shared.sample(prices,now);
+    await this.shared.deliver(sendShared,now);
     for (const d of active()) {
       let dirty = false;
       for (const r of d.rules) {
@@ -223,7 +247,7 @@ export class AlarmStore {
         else if (kind === 'tg' && [400,403].includes(status)) delete channels.tg;
         else if (kind === 'dc' && [401,403,404].includes(status)) delete channels.dc;
       }
-      if (!sub && !channels.tg && !channels.dc) { this.sql.exec('DELETE FROM devices WHERE id=?',d.id); continue; }
+      if (!sub && !channels.tg && !channels.dc && !this.shared.group(d.id)) { this.sql.exec('DELETE FROM devices WHERE id=?',d.id); continue; }
       if (this.kinds(sub,channels).every(kind => mine.sent[kind])) { delete mine.pending; delete mine.sent; mine.last = time; }
       this.sql.exec('UPDATE devices SET state=?,sub=?,ch=? WHERE id=?',JSON.stringify(after),sub,JSON.stringify(channels),d.id);
     }

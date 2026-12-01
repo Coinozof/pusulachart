@@ -1581,6 +1581,16 @@ input.settings-color-swatch[type=color]:focus-visible,
   #mobileNewsCalendar .side-scroll{overscroll-behavior:contain}
   #mobileNewsClose{min-width:30px;height:27px;padding:0;justify-content:center;font-size:19px;color:var(--muted)}
 }
+
+#sharedAlarmSettings{flex-basis:100%}
+#sharedAlarmSettings summary{color:var(--muted);cursor:pointer}
+#sharedAlarmSettings :is(.shared-settings-fields,form,label[data-import]){display:grid;gap:6px}
+#sharedAlarmSettings .shared-settings-fields{padding:7px 0}
+#sharedAlarmSettings label[data-import]{grid-template-columns:auto 1fr;align-items:center}
+#sharedAlarmSettings input{width:100%}
+#sharedAlarmSettings input[type=checkbox]{width:auto}
+#sharedAlarmSettings #sharedInviteValue{font:600 14px var(--mono);letter-spacing:.05em}
+.shared-alarm-mark{font-size:10px;color:var(--accent);white-space:nowrap}
 </style>
 </head>
 <body>
@@ -2274,6 +2284,25 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
               </form>
               <label id="pushCodeLabel" for="pushCode" hidden>Cihaz kayıt kodu</label>
               <input id="pushCode" class="inp" type="password" autocomplete="new-password" hidden>
+            </details>
+            <details id="sharedAlarmSettings" hidden>
+              <summary>Cihaz eşleştir</summary>
+              <div class="shared-settings-fields">
+                <small id="sharedAlarmStatus" role="status">Bu cihazda önce arka plan bildirimini aç.</small>
+                <small>Eşleştirme açıkken sistem bildirimli Binance Spot sabit fiyat alarmları bağlı cihazların ortak listesine eklenir.</small>
+                <label id="sharedAlarmImport" data-import><input id="sharedImportCheck" type="checkbox" checked> Etkin Binance Spot fiyat alarmlarını ortak listeye aktar</label>
+                <button id="sharedInvite" class="btn line" type="button" disabled>Eşleştirme kodu oluştur</button>
+                <div id="sharedInviteCode" hidden>
+                  <label for="sharedInviteValue">Tek kullanımlık kod · 5 dakika geçerli</label>
+                  <input id="sharedInviteValue" class="inp" readonly autocomplete="off" spellcheck="false">
+                </div>
+                <form id="sharedJoinForm">
+                  <label for="sharedJoinCode">Diğer cihazdaki eşleştirme kodu</label>
+                  <input id="sharedJoinCode" class="inp" maxlength="16" required autocomplete="off" autocapitalize="none" spellcheck="false">
+                  <button id="sharedJoin" class="btn line" type="submit" disabled>Cihazı eşleştir</button>
+                </form>
+                <button id="sharedLeave" class="btn line" type="button" hidden>Bu cihazı ayır</button>
+              </div>
             </details>
             <details id="pushChannels">
               <summary>Telegram ve Discord bildirimi</summary>
@@ -6235,6 +6264,7 @@ cv.addEventListener('pointerdown', (e) => {
 
   const alarmHit = p.y < L.mainH && isChartCursor() ? hitPriceAlarm(p.y,e.pointerType === 'touch' ? 12 : 7) : null;
   if (alarmHit) {
+    if (alarmHit.alarm.sharedGroup) { activateChartAlarm(alarmHit); return; }
     drag = {mode:'alarm',id:alarmHit.alarm.id,vi:alarmHit.index,x:p.x,y:p.y,moved:false};
     cv.style.cursor = 'ns-resize'; sched(); return;
   }
@@ -11886,6 +11916,8 @@ function commitTvAlarm(alarm,editId = null,remember = false) {
   const index = editId ? state.alarms.findIndex(item => item.id === editId) : -1;
   if (editId && index < 0) return false;
   const previous = state.alarms[index], previousDefaults = state.alarmDefaults;
+  if (previous?.sharedGroup || (!previous && sharedGroup && toSharedRule(alarm)))
+    return sharedChange(previous,alarm);
   if (previous) {
     alarm.createdAt = previous.createdAt;
     alarm.fireCount = previous.fireCount;
@@ -11914,6 +11946,7 @@ function commitTvAlarm(alarm,editId = null,remember = false) {
 function deleteTvAlarm(id) {
   const index = state.alarms.findIndex(a => a.id === id);
   if (index < 0) return false;
+  if (state.alarms[index].sharedGroup) return sharedChange(state.alarms[index],null);
   const [alarm] = state.alarms.splice(index,1);
   if (!saveState()) {
     state.alarms.splice(index,0,alarm);
@@ -11938,7 +11971,7 @@ function createQuickPriceAlarm(price) {
   };
   quickAlarmFocus = alarm.id;
   if (!commitTvAlarm(alarm)) { quickAlarmFocus = null; return; }
-  toast(`${alarmPriceText(price)} seviyesine alarm kuruldu.`);
+  if (!(sharedGroup && toSharedRule(alarm))) toast(`${alarmPriceText(price)} seviyesine alarm kuruldu.`);
 }
 
 function migrateAlarms() {
@@ -12428,7 +12461,7 @@ function renderAlarms() {
       <div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:6px">
         <div class="row" style="gap:6px;min-width:0;flex-wrap:nowrap">
           <span class="tva-dot ${a.status}" title="${stLbl}"></span>
-          <b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px">${esc(a.name || a.sym)}</b>
+          <b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px">${esc(a.name || a.sym)}</b>${a.sharedGroup ? '<span class="shared-alarm-mark">Ortak</span>' : ''}
         </div>
         <div class="tva-actions">
           <button class="tva-btn" data-alact="toggle" data-alid="${a.id}" title="${a.status==='active'?'Duraklat':'Başlat / Yeniden Aktifleştir'}">${a.status==='active'?'⏸':'▶'}</button>
@@ -12474,6 +12507,7 @@ function selectAlarmCenterTab(tab) {
   for (const panel of alarmCenterPanels) panel.hidden = panel.dataset.alarmCenterView!==tab;
   alarmCenter.querySelector('.alarm-center-action').hidden = tab!=='alarms';
   if (tab==='alarms') renderAlarms();
+  refreshSharedAlarms();
   if (tab==='history') { clearAlUnread(); renderAlarmHistory(); void syncBackgroundAlarmHistory(); }
 }
 
@@ -12666,6 +12700,7 @@ function openTvAlarmModal(preset = {}) {
   const isEdit = !!preset.editId;
   const existing = isEdit ? state.alarms.find(x => x.id === preset.editId) : null;
   editAlarmId = existing ? existing.id : null;
+  sharedEditorRevision = existing?.sharedRev ?? null;
   const symKey = existing ? existing.sym : (preset.sym || curSym.s);
   const sObj = resolveSym(symKey);
   const liveP = (T[sObj.s] && T[sObj.s].live) ? T[sObj.s].price : (bars.length ? bars[bars.length-1].c : sObj.p || 100);
@@ -12840,8 +12875,17 @@ $('#tvaSaveBtn').onclick = () => {
     },
     status: 'active', createdAt: Date.now(), lastTriggeredAt: 0, fireCount: 0
   };
+  const isShared = editAlarmId
+    ? state.alarms.some(item=>item.id===editAlarmId && item.sharedGroup)
+    : Boolean(sharedGroup && toSharedRule(obj));
+  if (editAlarmId && sharedEditorRevision!==null &&
+      state.alarms.find(item=>item.id===editAlarmId)?.sharedRev!==sharedEditorRevision) {
+    toast('Bu alarm başka bir cihazda değişti. Ayarları yeniden aç.');
+    return;
+  }
   if (!commitTvAlarm(obj,editAlarmId,true)) return;
   closeAlarmEditor();
+  if (isShared) return;
   toast(editAlarmId ? '⏰ Alarm güncellendi.' : `⏰ Alarm oluşturuldu: ${obj.name}`);
 };
 
@@ -12850,11 +12894,17 @@ $('#alStatusSel').onchange = renderAlarms;
 $('#alSortSel').onchange = renderAlarms;
 $('#alPauseAllBtn').onclick = () => {
   const hasAct = state.alarms.some(a => a.status === 'active');
-  state.alarms.forEach(a => { if (hasAct && a.status === 'active') a.status = 'paused'; else if (!hasAct && a.status === 'paused') a.status = 'active'; });
+  const next = hasAct ? 'paused' : 'active', previous = hasAct ? 'active' : 'paused';
+  sharedBulk(item=>item.status===previous,item=>({...item,status:next}));
+  state.alarms.forEach(a => { if (!a.sharedGroup && a.status===previous) a.status=next; });
   $('#alPauseAllBtn').textContent = hasAct ? '▶ Tümünü Başlat' : '⏸ Tümünü Durdur';
   saveState(); renderAlarms(); sched();
 };
-$('#alClearDoneBtn').onclick = () => { state.alarms = state.alarms.filter(a => a.status !== 'done'); saveState(); renderAlarms(); sched(); toast('Tamamlanan alarmlar temizlendi.'); };
+$('#alClearDoneBtn').onclick = () => {
+  sharedBulk(item=>item.status==='done',()=>null);
+  state.alarms = state.alarms.filter(a=>a.sharedGroup || a.status!=='done');
+  saveState(); renderAlarms(); sched();
+};
 $('#alList').addEventListener('click', (e) => {
   const act = e.target.closest('[data-alact]');
   if (act) {
@@ -12862,12 +12912,17 @@ $('#alList').addEventListener('click', (e) => {
     const id = act.dataset.alid, op = act.dataset.alact;
     const idx = state.alarms.findIndex(x => x.id === id); if (idx < 0) return;
     if (op === 'del') deleteTvAlarm(id);
-    else if (op === 'toggle') { state.alarms[idx].status = state.alarms[idx].status === 'active' ? 'paused' : 'active'; alarmPrevVal.delete(id); saveState(); renderAlarms(); sched(); }
+    else if (op === 'toggle') {
+      const alarm = state.alarms[idx], status = alarm.status === 'active' ? 'paused' : 'active';
+      if (alarm.sharedGroup) sharedChange(alarm,{...alarm,status});
+      else { alarm.status = status; alarmPrevVal.delete(id); saveState(); renderAlarms(); sched(); }
+    }
     else if (op === 'edit') { openTvAlarmModal({ editId: id }); }
     else if (op === 'clone') {
       const cp = JSON.parse(JSON.stringify(state.alarms[idx]));
       cp.id = 'al_' + Date.now().toString(36); cp.name = (cp.name || cp.sym) + ' (Kopya)'; cp.status = 'active'; cp.fireCount = 0; cp.createdAt = Date.now();
-      state.alarms.unshift(cp); saveState(); renderAlarms(); sched(); toast('Alarm kopyalandı.');
+      delete cp.sharedGroup; delete cp.sharedRev; cp.lastTriggeredAt = 0;
+      if (commitTvAlarm(cp) && !(sharedGroup && toSharedRule(cp))) toast('Alarm kopyalandı.');
     }
     return;
   }
@@ -15648,7 +15703,7 @@ function pushTokenSave(token) {
 }
 function showPushStatus(message) {
   pushStatus.textContent = message;
-  pushButton.textContent = pushToken ? 'Arka planı kapat' : 'Arka planı aç';
+  pushButton.textContent = pushChannels.push ? 'Arka planı kapat' : 'Arka planı aç';
 }
 async function pushApi(action, body, code = '') {
   const endpoint = new URL('/api/alert-push/' + action, pushOrigin || location.href);
@@ -15674,7 +15729,7 @@ function backgroundRule(a) {
   return {id:a.id,symbol:symbol.id,op:a.op,trigger:a.trigger,level:a.val1,expires:a.openEnded ? 0 : a.expiresAt || 0,
     name:a.name,sound:a.notify.sound !== false && (csSnap?.set || state.set).alarmSound !== false};
 }
-function backgroundRules() { return state.alarms.map(backgroundRule).filter(Boolean).slice(0,60); }
+function backgroundRules() { return state.alarms.filter(alarm=>!alarm.sharedGroup).map(backgroundRule).filter(Boolean).slice(0,60); }
 function queuePushRules() {
   if (!pushToken) return;
   clearTimeout(pushSyncTimer);
@@ -15692,17 +15747,18 @@ async function syncPushRules(force = false) {
     const result = await pushApi('sync',{...(subscription ? {subscription} : {}),alarms:rules});
     pushedRules = new Map(rules.map(rule => [rule.id,JSON.stringify(rule)]));
     pushMarketOnline = result.feedOnline;
-    pushChannels = result.channels || {}; showChannels();
+    pushChannels = result.channels || {}; showChannels(); refreshSharedAlarms();
     for (const id of result.completed) {
       const alarm = state.alarms.find(a => a.id === id && a.status === 'active' && a.trigger === 'once');
       if (alarm) { alarm.status = 'done'; pushedRules.delete(id); saveState(); renderAlarms(); sched(); }
     }
-    showPushStatus(result.count + ' alarm eşitlendi. ' + (pushMarketOnline ? 'Son fiyat kontrolü başarılı.' : 'İlk fiyat kontrolü bekleniyor.'));
+    showPushStatus(result.count + ' cihaz alarmı eşitlendi. ' + (pushMarketOnline ? 'Son fiyat kontrolü başarılı.' : 'İlk fiyat kontrolü bekleniyor.'));
   } catch (error) {
     pushedRules.clear();
     pushMarketOnline = false;
     if (error.status === 410) {
       pushTokenSave('');
+      resetSharedAlarms();
       for (const field of [pushCode,$('#pushCodeLabel')]) field.hidden = !pushConfig?.enrollmentRequired;
       pushConnection.open = true;
     }
@@ -15713,6 +15769,7 @@ async function syncPushRules(force = false) {
   }
 }
 function serverMonitorsAlarm(alarm) {
+  if (alarm.sharedGroup) return true;
   if (!pushMarketOnline || !pushChannels.push || !pushedRules.has(alarm.id)) return false;
   const matching = backgroundRule(alarm);
   return matching && pushedRules.get(alarm.id) === JSON.stringify(matching);
@@ -15751,6 +15808,7 @@ async function configurePush() {
     const config = await pushApi('config');
     if (typeof config.publicKey !== 'string') throw new Error('Alarm sunucusu bulunamadı.');
     pushConfig = config;
+    updateSharedControls();
     for (const field of [pushCode,$('#pushCodeLabel')]) field.hidden = !config.enrollmentRequired || !!pushToken;
     if (pushToken) await syncPushRules(true);
     else {
@@ -15776,11 +15834,11 @@ $('#pushServerForm').onsubmit = event => {
   } catch (error) { showPushStatus(error instanceof TypeError ? 'Geçerli bir HTTPS adresi gir.' : error.message); }
 };
 pushButton.onclick = async () => {
-  if (pushToken) {
+  if (pushToken && pushChannels.push) {
     pushButton.disabled = true;
     try {
-      await pushApi('remove',{});
-      pushTokenSave(''); pushedRules.clear(); pushMarketOnline = false; pushChannels = {}; showChannels();
+      const result = await pushApi('remove',{});
+      pushTokenSave(''); pushedRules.clear(); pushMarketOnline = false; pushChannels = {}; showChannels(); resetSharedAlarms(result.detached);
       const subscription = await pushRegistration?.pushManager.getSubscription();
       await subscription?.unsubscribe();
       for (const field of [pushCode,$('#pushCodeLabel')]) field.hidden = !pushConfig?.enrollmentRequired;
@@ -15791,7 +15849,7 @@ pushButton.onclick = async () => {
   }
   if (!pushRegistration || !pushConfig) { await configurePush(); if (!pushConfig) { pushConnection.open = true; return; } toast('Arka plan bildirimi için düğmeye tekrar dokun.'); return; }
   const code = pushCode.value.trim();
-  if (pushConfig.enrollmentRequired && !code) { pushConnection.open = true; pushCode.focus(); return; }
+  if (!pushToken && pushConfig.enrollmentRequired && !code) { pushConnection.open = true; pushCode.focus(); return; }
   pushButton.disabled = true;
   try {
     if (await requestAlarmPermission() !== 'granted') throw new Error('Bu cihaz bildirim izni vermedi.');
@@ -15811,8 +15869,8 @@ pushButton.onclick = async () => {
     pushTokenSave(result.token);
     pushedRules = new Map(rules.map(rule => [rule.id,JSON.stringify(rule)]));
     pushMarketOnline = result.feedOnline;
-    pushChannels = result.channels || {}; showChannels();
-    showPushStatus(result.count + ' alarm eşitlendi. ' + (pushMarketOnline ? 'Son fiyat kontrolü başarılı.' : 'İlk fiyat kontrolü bekleniyor.'));
+    pushChannels = result.channels || {}; showChannels(); refreshSharedAlarms();
+    showPushStatus(result.count + ' cihaz alarmı eşitlendi. ' + (pushMarketOnline ? 'Son fiyat kontrolü başarılı.' : 'İlk fiyat kontrolü bekleniyor.'));
   } catch (error) { showPushStatus(error.message); }
   finally { pushButton.disabled = false; }
 };
@@ -15872,10 +15930,184 @@ $('#chTest').onclick = async () => {
     chStatus.textContent = 'Test: ' + Object.entries((await pushApi('test',{})).results).map(([kind,okay]) => names[kind] + (okay ? ' ✓' : ' ✕')).join(' · ');
   } catch (error) { chStatus.textContent = error.message; }
 };
+const sharedPanel = $('#sharedAlarmSettings');
+const sharedStatus = $('#sharedAlarmStatus');
+let sharedGroup = null;
+let sharedOperation = Promise.resolve();
+let sharedRefreshPending = false;
+let sharedCodeTimer;
+let sharedEditorRevision = null;
+
+function toSharedRule(alarm) {
+  if (alarm.notify?.hook) return null;
+  const rule = backgroundRule({...alarm,status:'active',openEnded:true});
+  return rule ? {...rule,expires:alarm.openEnded ? 0 : alarm.expiresAt || 0,
+    sound:alarm.notify.sound !== false,tf:alarm.tf,status:alarm.status,createdAt:alarm.createdAt,message:alarm.message} : null;
+}
+
+function fromSharedRule(rule,group) {
+  return {
+    id:rule.id,sym:rule.symbol,tf:ALL_TFS.some(tf=>tf.k===rule.tf) ? rule.tf : curTf.k,
+    src:'price',srcLabel:'Fiyat',op:rule.op,targetMode:'value',val1:rule.level,val2:rule.level,price:rule.level,
+    trigger:rule.trigger,openEnded:!rule.expires,expiresAt:rule.expires,name:rule.name,
+    message:rule.message || '{{ticker}} · Fiyat {{close}}',notify:{pop:false,sound:rule.sound,desktop:true,hook:false},
+    status:rule.status,createdAt:rule.createdAt,fireCount:rule.fireCount,lastTriggeredAt:rule.lastTriggeredAt,
+    sharedGroup:group,sharedRev:rule.rev
+  };
+}
+
+function updateSharedControls(snapshot) {
+  const available = Boolean(pushConfig?.sharedAlarms && pushToken && pushChannels.push);
+  sharedPanel.hidden = !pushConfig?.sharedAlarms;
+  $('#sharedInvite').disabled = !available;
+  $('#sharedJoin').disabled = !available;
+  $('#sharedJoinForm').hidden = Boolean(sharedGroup);
+  $('#sharedAlarmImport').hidden = Boolean(sharedGroup);
+  $('#sharedLeave').hidden = !sharedGroup;
+  if (snapshot) {
+    sharedStatus.textContent = snapshot.group
+      ? snapshot.devices+' bağlı cihaz · '+snapshot.alarms.length+' ortak alarm'
+      : available ? 'Cihaz eşleştirmeye hazır.' : 'Bu cihazda önce arka plan bildirimini aç.';
+  } else if (!available) sharedStatus.textContent = 'Bu cihazda önce arka plan bildirimini aç.';
+}
+
+function applySharedSnapshot(snapshot) {
+  sharedGroup = snapshot.group;
+  const rows = snapshot.alarms.map(rule=>fromSharedRule(rule,sharedGroup));
+  const ids = new Set(rows.map(row=>row.id));
+  const detached = (snapshot.detached || []).map(rule=>fromSharedRule(rule,null));
+  const detachedIds = new Set(detached.map(rule=>rule.id));
+  const local = state.alarms.filter(alarm=>!alarm.sharedGroup && !ids.has(alarm.id) && !detachedIds.has(alarm.id));
+  const previous = state.alarms.filter(alarm=>alarm.sharedGroup || ids.has(alarm.id));
+  let changed = Boolean(detached.length) || JSON.stringify(previous) !== JSON.stringify(rows);
+  if (changed) {
+    state.alarms = [...rows,...detached,...local];
+    for (const row of previous) { alarmPrevVal.delete(row.id); alarmLastBarTs.delete(row.id); }
+  }
+  for (const event of snapshot.events) {
+    if (event.t <= (state.alarmHistoryClearedAt || 0)) continue;
+    changed = rememberAlarmTrigger({eventId:event.eventId,t:event.t,sym:event.sym,
+      tf:event.tf,price:event.price,title:event.title,msg:event.body}) || changed;
+  }
+  if (changed) {
+    saveState(); renderAlarms(); sched();
+    if (alarmCenter.open && activeAlarmCenterTab === 'history') renderAlarmHistory();
+  }
+  updateSharedControls(snapshot);
+}
+
+function resetSharedAlarms(detached=[]) {
+  clearTimeout(sharedCodeTimer);
+  $('#sharedInviteCode').hidden = true;
+  $('#sharedInviteValue').value = '';
+  applySharedSnapshot({group:null,alarms:[],events:[],detached});
+}
+
+function sharedRequest(action,body) {
+  const token = pushToken;
+  const origin = pushOrigin;
+  const task = sharedOperation.then(async()=>{
+    if (!token || token !== pushToken || origin !== pushOrigin) throw new Error('Cihaz bağlantısı değişti.');
+    const result = await pushApi(action,body);
+    if (token !== pushToken || origin !== pushOrigin) throw new Error('Cihaz bağlantısı değişti.');
+    applySharedSnapshot(result);
+    return result;
+  });
+  sharedOperation = task.catch(()=>{});
+  return task;
+}
+
+function refreshSharedAlarms() {
+  updateSharedControls();
+  if (!pushConfig?.sharedAlarms || !pushToken || sharedRefreshPending) return;
+  sharedRefreshPending = true;
+  void sharedRequest('shared-list',{}).catch(error=>{ sharedStatus.textContent = error.message; })
+    .finally(()=>{ sharedRefreshPending = false; });
+}
+
+function sharedChanges(changes) {
+  if (!sharedGroup) { toast('Ortak alarm bağlantısı bekleniyor. Tekrar dene.'); return false; }
+  sharedStatus.textContent = 'Ortak alarmlar eşitleniyor…';
+  void sharedRequest('shared-save',{group:sharedGroup,changes}).then(()=>{
+    toast('Ortak alarm listesi güncellendi.');
+  }).catch(error=>{
+    refreshSharedAlarms();
+    toast(error.message);
+  });
+  return true;
+}
+
+function sharedChange(old,alarm) {
+  const rule = alarm && toSharedRule(alarm);
+  if (alarm && !rule) {
+    toast('Ortak alarmlar için sistem bildirimi açık bir Binance Spot sabit fiyat koşulu seç.');
+    return false;
+  }
+  return sharedChanges([{id:(alarm || old).id,rev:old?.sharedRev || 0,rule}]);
+}
+
+function sharedBulk(filter,rewrite) {
+  const changes = state.alarms.filter(item=>item.sharedGroup && filter(item)).map(item=>{
+    const next = rewrite(item);
+    return {id:item.id,rev:item.sharedRev,rule:next && toSharedRule(next)};
+  });
+  if (changes.length) sharedChanges(changes);
+}
+
+$('#sharedInvite').onclick = async event=>{
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    const alarms = !sharedGroup && $('#sharedImportCheck').checked
+      ? state.alarms.filter(alarm=>!alarm.sharedGroup && alarm.status==='active' &&
+          (alarm.openEnded || !alarm.expiresAt || alarm.expiresAt>Date.now()))
+        .map(toSharedRule).filter(Boolean)
+      : [];
+    const result = await sharedRequest('shared-invite',{alarms});
+    clearTimeout(sharedCodeTimer);
+    $('#sharedInviteValue').value = result.code;
+    $('#sharedInviteCode').hidden = false;
+    sharedCodeTimer = setTimeout(()=>{
+      $('#sharedInviteCode').hidden = true;
+      $('#sharedInviteValue').value = '';
+    },Math.max(0,result.expires-Date.now()));
+  } catch (error) { sharedStatus.textContent = error.message; }
+  finally { updateSharedControls(); }
+};
+
+$('#sharedJoinForm').onsubmit = async event=>{
+  event.preventDefault();
+  const button = $('#sharedJoin');
+  button.disabled = true;
+  try {
+    await sharedRequest('shared-join',{code:$('#sharedJoinCode').value.trim()});
+    $('#sharedJoinCode').value = '';
+    toast('Cihaz eşleştirildi.');
+  } catch (error) { sharedStatus.textContent = error.message; }
+  finally { updateSharedControls(); }
+};
+
+$('#sharedLeave').onclick = async event=>{
+  if (!sharedGroup || !confirm('Bu cihazı ortak alarm listesinden ayırmak istiyor musun?')) return;
+  event.currentTarget.disabled = true;
+  try {
+    await sharedRequest('shared-leave',{group:sharedGroup});
+    resetSharedAlarms();
+    toast('Bu cihaz eşleştirmeden çıkarıldı.');
+  } catch (error) { sharedStatus.textContent = error.message; }
+  finally { $('#sharedLeave').disabled = false; }
+};
+
+document.addEventListener('visibilitychange',()=>{
+  if (document.visibilityState === 'visible') refreshSharedAlarms();
+});
+setInterval(()=>{ if (!document.hidden) refreshSharedAlarms(); },10000);
+
 if (pushAvailable) {
   navigator.serviceWorker.addEventListener('message', event => {
-    const {type,id,symbol,price,eventId,eventTime} = event.data || {};
+    const {type,id,symbol,price,eventId,eventTime,shared} = event.data || {};
     if (type === 'pusula-push-fired') {
+      if (shared) { refreshSharedAlarms(); return; }
       if (pushedRules.has(id) && document.visibilityState === 'visible') {
         const alarm = state.alarms.find(a => a.id === id && a.status === 'active');
         if (alarm && Number.isFinite(price)) fireTvAlarm(alarm,price,{systemDelivered:true,deliveryPrice:price,eventId,eventTime});

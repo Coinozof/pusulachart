@@ -6,13 +6,16 @@ self.addEventListener('push', event => {
   event.waitUntil(Promise.all([
     self.registration.showNotification(message.title || 'PusulaChart', {
       body: message.body || '',
-      tag: message.id,
-      renotify: true,
+      tag: message.shared && message.eventId ? message.eventId : message.id,
+      renotify: !message.shared,
       silent: message.sound === false,
       data: { symbol: message.symbol }
     }),
     self.clients.matchAll({ type: 'window' }).then(clients => {
-      clients.forEach(client => client.postMessage({ type:'pusula-push-fired', id:message.id, price:message.price, once:message.once }));
+      clients.forEach(client => client.postMessage({
+        type:'pusula-push-fired', id:message.id, price:message.price, once:message.once,
+        shared:message.shared, eventId:message.eventId, eventTime:message.eventTime
+      }));
     })
   ]));
 });

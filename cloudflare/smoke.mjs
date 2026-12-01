@@ -7,6 +7,7 @@ const keys = createECDH('prime256v1');
 const sub = {endpoint:'https://fcm.googleapis.com/fcm/send/test',keys:{p256dh:keys.generateKeys().toString('base64url'),auth:randomBytes(16).toString('base64url')}};
 const rule = {id:'al_test',symbol:'BTCUSDT',level:100,op:'crossing_up',trigger:'once',expires:0};
 let price=90, deliveries=0, attempts=0, updates=[], sent=[], hooks=[];
+const sharedDeliveries = [];
 const hook='https://discord.com/api/webhooks/123456789012345678/'+'a'.repeat(68);
 const mf = new Miniflare({modules:true,scriptPath:'dist/worker.js',compatibilityDate:'2026-03-01',
   compatibilityFlags:['nodejs_compat'],durableObjects:{ALARMS:{className:'AlarmStore',useSQLite:true}},
@@ -20,6 +21,13 @@ const mf = new Miniflare({modules:true,scriptPath:'dist/worker.js',compatibility
       return Response.json({ok:true});
     }
     if (host==='discord.com') { hooks.push(await req.json()); return new Response(null,{status:204}); }
+    if (/^https:\/\/fcm\.googleapis\.com\/fcm\/send\/(desktop|phone)$/.test(req.url)) {
+      assert.ok(req.headers.get('Authorization').startsWith('vapid '));
+      assert.equal(req.headers.get('Content-Encoding'),'aes128gcm');
+      assert.ok((await req.arrayBuffer()).byteLength > 100);
+      sharedDeliveries.push(new URL(req.url).pathname.split('/').at(-1));
+      return new Response(null,{status:201});
+    }
     assert.equal(req.url,sub.endpoint);
     assert.ok(req.headers.get('Authorization').startsWith('vapid '));
     assert.equal(req.headers.get('Content-Encoding'),'aes128gcm');
@@ -79,5 +87,59 @@ try {
   await worker.scheduled();
   assert.equal(sent.length,1);
   assert.deepEqual((await (await call('sync',auth2,body2)).json()).completed,['al_two']);
+  const sharedRule = {...rule,id:'al_shared_test',level:300,tf:'4s',status:'active',name:'Ortak test'};
+  const signup = async (device,alarms=[])=>{
+    const subscription = {...sub,endpoint:'https://fcm.googleapis.com/fcm/send/'+device};
+    const res = await call('sync',{'X-Pusula-Enrollment':code},{alarms,subscription});
+    assert.equal(res.status,200);
+    return {authorization:'Bearer '+(await res.json()).token};
+  };
+  const desktop = await signup('desktop',[sharedRule]);
+  const phone = await signup('phone');
+  const outsider = await signup('other');
+  assert.equal((await call('shared-list',{},{})).status,401);
+  price=290;
+  await worker.scheduled();
+  const sharedCall = async (action,headers,body={},expected=200)=>{
+    const res = await call('shared-'+action,headers,body);
+    const data = await res.json();
+    assert.equal(res.status,expected,JSON.stringify(data));
+    return data;
+  };
+  const invite = await sharedCall('invite',desktop,{alarms:[sharedRule]});
+  assert.match(invite.code,/^[A-Za-z0-9_-]{16}$/);
+  assert.equal(invite.alarms[0].tf,'4s');
+  assert.equal(invite.devices,1);
+  assert.equal((await sharedCall('list',outsider)).group,null);
+  assert.equal((await (await call('sync',desktop,{alarms:[sharedRule]})).json()).count,0,'Legacy alarm must not be delivered twice');
+  const joined = await sharedCall('join',phone,{code:invite.code});
+  assert.equal(joined.devices,2);
+  assert.deepEqual(joined.alarms,invite.alarms);
+  await sharedCall('join',outsider,{code:invite.code},404);
+  await sharedCall('save',outsider,{group:invite.group,changes:[{id:sharedRule.id,rev:1,rule:null}]},409);
+  const edit = {...sharedRule,name:'Telefondan düzenlendi'};
+  const saved = await sharedCall('save',phone,{group:invite.group,changes:[{id:edit.id,rev:1,rule:edit}]});
+  assert.equal(saved.alarms[0].rev,2);
+  assert.equal((await sharedCall('list',desktop)).alarms[0].name,edit.name);
+  await sharedCall('save',desktop,{group:invite.group,changes:[{id:edit.id,rev:1,rule:null}]},409);
+  price=310;
+  await worker.scheduled();
+  await worker.scheduled();
+  assert.deepEqual(sharedDeliveries.sort(),['desktop','phone'],'One push per device for a single qualifying event');
+  const desktopAfter = await sharedCall('list',desktop);
+  const phoneAfter = await sharedCall('list',phone);
+  assert.equal(desktopAfter.alarms[0].status,'done');
+  assert.equal(desktopAfter.alarms[0].fireCount,1);
+  assert.equal(phoneAfter.alarms[0].status,'done');
+  assert.deepEqual(desktopAfter.events,phoneAfter.events);
+  assert.equal(desktopAfter.events.length,1);
+  const remove = {group:invite.group,changes:[{id:edit.id,rev:desktopAfter.alarms[0].rev,rule:null}]};
+  assert.deepEqual((await sharedCall('save',phone,remove)).alarms,[]);
+  const leftover = await sharedCall('list',desktop);
+  assert.deepEqual(leftover.alarms,[]);
+  assert.equal(leftover.events.length,1);
+  assert.equal((await sharedCall('leave',phone,{group:invite.group})).group,null);
+  assert.equal((await sharedCall('list',desktop)).devices,1);
   console.log('Cloudflare fiyat geçişi, yeniden deneme, tek bildirim, cihaz silme, Telegram ve Discord kanalları başarılı.');
+  console.log('Ortak liste, tek kullanımlık kod, yetkilendirme, düzenleme, iki cihaza tek bildirim ve ayırma başarılı.');
 } finally { await mf.dispose(); }
