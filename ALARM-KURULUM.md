@@ -57,3 +57,9 @@ Kanalları denemek için **Sunucudan test bildirimi gönder** düğmesini kullan
 - Sunucu fiyatı dakikada bir kontrol eder. Bir dakika içinde seviyeyi geçip geri dönen hareketler kaçabilir.
 - Şu an yalnızca Binance Spot fiyat alarmları sunucuda çalışır. Gösterge, çizim ve Pine alarmları sayfa açıkken çalışmaya devam eder.
 - Bir alarm için tüm kanallar denenir; ulaşmayan kanal sonraki dakikalarda yeniden denenir. Telegram’da bot engellenirse, Discord’da webhook silinirse o kanal otomatik kaldırılır.
+
+## Gösterge alarmı kanalları
+
+Gösterge ve çizgi karşılaştırma alarmlarını açık PusulaChart sekmesi değerlendirir. Telefon ve masaüstü için cihazları Alarm Merkezi’nde eşleştirip her cihazda arka planı açın. Cihaz türü, güncel HTML ile sunucu eşitlemesinde kaydedilir. Telegram ve Discord, alarmı kurduğunuz cihazda mevcut bağlantıları kullanır. Webhook, alarmda belirtilen HTTPS adresini kullanır.
+
+İsteğe bağlı e-posta için alarm Worker’ında RESEND_API_KEY, doğrulanmış gönderici adresi ALARM_EMAIL_FROM ve belirlenmiş alıcı adresi ALARM_EMAIL_TO ayarlanır. Bu değişkenler olmadan E-posta bağlı görünmez. Değerleri GitHub’a eklemeyin.

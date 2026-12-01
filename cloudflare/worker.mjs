@@ -9,13 +9,14 @@ const digest = value => createHash('sha256').update(value).digest();
 const ok = data => Response.json(data);
 const fail = (error, status) => Response.json({error}, {status});
 const store = env => env.ALARMS.get(env.ALARMS.idFromName('pusulachart'));
-const actions = ['config','sync','remove','channels','telegram-link','test',
+const actions = ['config','sync','remove','channels','telegram-link','test','deliver',
   'shared-list','shared-invite','shared-join','shared-save','shared-leave'];
 const discordHook = /^https:\/\/(?:discord|discordapp)\.com\/api\/webhooks\/\d{15,25}\/[A-Za-z0-9_-]{20,120}$/;
 const stamp = time => new Date(time).toLocaleTimeString('tr-TR',{timeZone:'Europe/Istanbul',hour:'2-digit',minute:'2-digit'});
 const post = (url, body) => fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),redirect:'manual',signal:AbortSignal.timeout(5000)});
 const chat = m => '🔔 ' + m.title + '\n' + m.body + '\n' + stamp(m.time) + ' (TSİ)';
 const channelList = (sub, ch, env) => ({push:!!sub, telegram:!!(ch.tg && env.TELEGRAM_BOT_TOKEN), discord:!!ch.dc});
+const configuredAlarmEmail = env => Boolean(env.RESEND_API_KEY && /^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(env.ALARM_EMAIL_FROM || '') && /^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(env.ALARM_EMAIL_TO || ''));
 const spotPriceEndpoints = [
   'https://data-api.binance.vision/api/v3/ticker/price',
   'https://api-gcp.binance.com/api/v3/ticker/price'
@@ -95,7 +96,7 @@ export class AlarmStore {
     }
     const health = [...this.sql.exec("SELECT value FROM settings WHERE id='tick'")][0];
     const feedOnline = Date.now() - Number(health?.value) < 150000;
-    if (path.endsWith('/config')) return ok({publicKey:this.keys.publicKey,enrollmentRequired:true,feedOnline,telegram:!!this.env.TELEGRAM_BOT_TOKEN,sharedAlarms:true});
+    if (path.endsWith('/config')) return ok({publicKey:this.keys.publicKey,enrollmentRequired:true,feedOnline,telegram:!!this.env.TELEGRAM_BOT_TOKEN,sharedAlarms:true,routedAlarms:true});
     const bearer = req.headers.get('Authorization');
     const token = bearer?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
     if (bearer && !token) return fail('Geçersiz cihaz anahtarı.',401);
@@ -110,16 +111,17 @@ export class AlarmStore {
       const detached = this.shared.storage.transactionSync(()=>{
         const alarms = this.shared.leave(id);
         this.sql.exec('DELETE FROM devices WHERE id=?',id);
+        this.sql.exec('DELETE FROM settings WHERE id=?','relay:'+id);
         return alarms;
       });
       return ok({detached});
     }
-    if (/\/(channels|telegram-link|test)$/.test(path)) return this.channelAction(path.split('/').pop(), token, id, req);
+    if (/\/(channels|telegram-link|test|deliver)$/.test(path)) return this.channelAction(path.split('/').pop(), token, id, req);
     if (!token && (!this.env.DEVICE_ENROLLMENT_KEY || this.env.DEVICE_ENROLLMENT_KEY.length < 32 ||
       !timingSafeEqual(digest(req.headers.get('X-Pusula-Enrollment') || ''),digest(this.env.DEVICE_ENROLLMENT_KEY))))
       return fail('Cihaz kayıt kodu geçersiz.',401);
     const old = [...this.sql.exec('SELECT * FROM devices WHERE id=?',id)][0];
-    let rules, sub;
+    let rules, sub, deviceKind;
     try {
       const reader = req.body.getReader(), chunks = [];
       let size = 0;
@@ -130,6 +132,7 @@ export class AlarmStore {
         chunks.push(value);
       }
       const input = JSON.parse(Buffer.concat(chunks).toString());
+      deviceKind = ['phone','desktop'].includes(input.deviceKind) ? input.deviceKind : null;
       rules = this.shared.excludeLegacy(id,normalizeRules(input.alarms));
       sub = input.subscription ? JSON.stringify(subscription(input.subscription)) : old?.sub || '';
     } catch { return fail('Abonelik veya alarm geçersiz.',400); }
@@ -139,9 +142,13 @@ export class AlarmStore {
     const previous = JSON.parse(old?.state || '{}'), state = {};
     for (const r of rules) state[r.id] = previous[r.id]?.sig === ruleSignature(r) ? previous[r.id] : {sig:ruleSignature(r)};
     const serialized = JSON.stringify(rules);
-    if (!old || old.sub !== sub || old.rules !== serialized)
-      this.sql.exec('INSERT OR REPLACE INTO devices (id,sub,rules,state,ch) VALUES(?,?,?,?,?)',digest(issued).toString('hex'),sub,serialized,JSON.stringify(state),old?.ch || null);
-    return ok({token:issued,count:rules.length,feedOnline,channels:channelList(sub,JSON.parse(old?.ch || '{}'),this.env),completed:rules.filter(r => r.trigger === 'once' && state[r.id].last).map(r => r.id)});
+    const deviceId=digest(issued).toString('hex');
+    const ch=JSON.parse(old?.ch || '{}');
+    const kindChanged=Boolean(deviceKind && ch.deviceKind!==deviceKind);
+    if (kindChanged) ch.deviceKind=deviceKind;
+    if (!old || old.sub !== sub || old.rules !== serialized || kindChanged)
+      this.sql.exec('INSERT OR REPLACE INTO devices (id,sub,rules,state,ch) VALUES(?,?,?,?,?)',deviceId,sub,serialized,JSON.stringify(state),JSON.stringify(ch));
+    return ok({token:issued,count:rules.length,feedOnline,channels:this.deviceChannels({id:deviceId,sub},ch),completed:rules.filter(r => r.trigger === 'once' && state[r.id].last).map(r => r.id)});
   }
   kinds(sub, ch) { return [sub && 'push', ch.tg && this.env.TELEGRAM_BOT_TOKEN && 'tg', ch.dc && 'dc'].filter(Boolean); }
   send(kind, sub, ch, m) {
@@ -154,13 +161,79 @@ export class AlarmStore {
       return fetch(details.endpoint,{method:'POST',headers,body:details.body,redirect:'manual',signal:AbortSignal.timeout(5000)});
     }
     if (kind === 'tg') return post('https://api.telegram.org/bot'+this.env.TELEGRAM_BOT_TOKEN+'/sendMessage',{chat_id:ch.tg,text:chat(m),disable_notification:m.sound === false});
+    if (kind==='email') return fetch('https://api.resend.com/emails',{method:'POST',redirect:'error',signal:AbortSignal.timeout(5000),
+      headers:{'Content-Type':'application/json',Authorization:'Bearer '+this.env.RESEND_API_KEY},
+      body:JSON.stringify({from:this.env.ALARM_EMAIL_FROM,to:[this.env.ALARM_EMAIL_TO],subject:m.title,text:chat(m)})});
     return post(ch.dc,{content:chat(m)});
   }
+  deviceChannels(dev,ch) {
+    const existing = channelList(dev.sub,ch,this.env);
+    const email = configuredAlarmEmail(this.env);
+    if (!ch.deviceKind && !email) return existing;
+    const group = this.shared.group(dev.id);
+    const members = group ? this.shared.members(group) : [dev];
+    const types = new Set(members.filter(member=>member.sub).map(member=>{
+      if (member.id===dev.id) return ch.deviceKind;
+      const row=[...this.sql.exec('SELECT ch FROM devices WHERE id=?',member.id)][0];
+      return JSON.parse(row?.ch || '{}').deviceKind;
+    }));
+    return {...existing,phone:types.has('phone'),desktop:types.has('desktop'),email};
+  }
+  async routeIndicatorDelivery(dev,ch,req) {
+    let payload;
+    try {
+      const reader=req.body.getReader(), chunks=[];
+      let size=0;
+      for (;;) {
+        const {done,value}=await reader.read();
+        if (done) break;
+        size+=value.length;
+        if (size>7500) {await reader.cancel();return fail('Bildirim isteği çok büyük.',413);}
+        chunks.push(value);
+      }
+      payload=JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    } catch { return fail('Bildirim verisi geçersiz.',400); }
+    const {alarmId,title,body,symbol,tf,channels,eventTime} = payload ?? {};
+    const now=Date.now();
+    if (!/^al_[a-z0-9_]{1,60}$/i.test(alarmId || '') || typeof title!=='string' || !title.trim() || title.length>100 ||
+        typeof body!=='string' || !body.trim() || body.length>1250 || !/^[A-Z0-9._=^:/-]{1,35}$/i.test(symbol || '') ||
+        typeof tf!=='string' || !/^\d{1,2}[dsGHA]$/.test(tf) || !Number.isFinite(eventTime) || Math.abs(now-eventTime)>120000 ||
+        !Array.isArray(channels) || !channels.length || channels.length>5 ||
+        channels.some(channel=>!['phone','desktop','telegram','discord','email'].includes(channel))) return fail('Bildirim verisi geçersiz.',400);
+    const requested=new Set(channels), deliveries=[];
+    if (requested.has('telegram') && ch.tg && this.env.TELEGRAM_BOT_TOKEN) deliveries.push({kind:'tg',sub:null,ch});
+    if (requested.has('discord') && ch.dc) deliveries.push({kind:'dc',sub:null,ch});
+    if (requested.has('email') && configuredAlarmEmail(this.env)) deliveries.push({kind:'email',sub:null,ch});
+    const group=this.shared.group(dev.id);
+    if (group && (requested.has('phone') || requested.has('desktop'))) {
+      for (const member of this.shared.members(group)) {
+        if (member.id===dev.id || !member.sub) continue;
+        const row=[...this.sql.exec('SELECT ch FROM devices WHERE id=?',member.id)][0];
+        const linked=JSON.parse(row?.ch || '{}');
+        if (requested.has(linked.deviceKind)) deliveries.push({kind:'push',sub:member.sub,ch:linked});
+      }
+    }
+    if (!deliveries.length) return fail('Seçilen bildirim kanalı bağlı değil.',409);
+    const relayKey='relay:'+dev.id, minute=Math.floor(now/60000);
+    const recent=JSON.parse([...this.sql.exec('SELECT value FROM settings WHERE id=?',relayKey)][0]?.value || '{}');
+    const events=recent.minute===minute ? recent.events || [] : [];
+    const eventId=alarmId+':'+eventTime;
+    if (events.includes(eventId)) return ok({sent:0,failed:0,duplicate:true});
+    if (events.length>=12) return fail('Bildirim gönderim sınırına ulaşıldı.',429);
+    this.sql.exec('INSERT OR REPLACE INTO settings VALUES (?,?)',relayKey,JSON.stringify({minute,events:[...events,eventId]}));
+    const message={id:alarmId,title,body,symbol,price:Number.isFinite(payload.price)?payload.price:0,
+      sound:payload.sound===true,once:false,time:eventTime,eventTime,tf};
+    const results=await Promise.allSettled(deliveries.map(delivery=>this.send(delivery.kind,delivery.sub,delivery.ch,message)));
+    const sent=results.filter(result=>result.status==='fulfilled' && result.value.ok).length;
+    return ok({sent,failed:results.length-sent});
+  }
+
   async channelAction(action, token, id, req) {
     if (!token) return fail('Cihaz anahtarı gerekli.',401);
     const dev = [...this.sql.exec('SELECT * FROM devices WHERE id=?',id)][0];
     if (!dev) return fail('Aboneliği yeniden etkinleştir.',410);
     const ch = JSON.parse(dev.ch || '{}');
+    if (action === 'deliver') return this.routeIndicatorDelivery(dev,ch,req);
     if (action === 'test') {
       const kinds = this.kinds(dev.sub,ch);
       if (!kinds.length) return fail('Bildirim kanalı bağlı değil.',409);
@@ -191,7 +264,7 @@ export class AlarmStore {
       else return fail('Geçersiz Discord webhook adresi.',400);
     }
     this.sql.exec('UPDATE devices SET ch=? WHERE id=?',JSON.stringify(ch),id);
-    return ok({channels:channelList(dev.sub,ch,this.env)});
+    return ok({channels:this.deviceChannels(dev,ch)});
   }
   async telegramPoll() {
     const bot = this.env.TELEGRAM_BOT_TOKEN, now = Date.now();

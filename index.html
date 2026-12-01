@@ -493,18 +493,88 @@ td{padding:4.5px 7px;border-bottom:1px solid var(--line)}
 .fib-row{display:flex;align-items:center;gap:5px;font-size:11px}
 
 
-.lib-modal{width:min(780px,96vw);height:min(580px,90vh)}
-.lib-search{padding:8px 14px;border-bottom:1px solid var(--line)}.lib-search .inp{width:100%}
-.lib-body{display:flex;flex:1;min-height:0}#libCats{width:176px;border-right:1px solid var(--line);padding:8px;overflow:auto;display:flex;flex-direction:column;gap:2px}
-.lib-cat{display:flex;justify-content:space-between;align-items:center;background:none;border:1px solid transparent;color:var(--fg);padding:7px 10px;border-radius:8px;cursor:pointer;font:inherit}
-.lib-cat small{color:var(--muted)}.lib-cat.on{background:var(--panel2);border-color:var(--line);box-shadow:inset 3px 0 0 var(--accent)}
-#libMain{flex:1;overflow:auto;padding:6px 8px}.lib-gt{font:600 10.5px var(--font);letter-spacing:.08em;color:var(--muted);padding:8px 6px;display:flex;align-items:center;gap:8px}
-.lib-row{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:8px;cursor:pointer}.lib-row:hover{background:var(--panel2)}
-.lib-star{font-style:normal;color:var(--muted);cursor:pointer;width:18px}.lib-star.on{color:#f5b53d}.lib-nm{flex:1}.lib-ok{color:var(--accent)}
-.lib-new{font-style:normal;font-size:9px;font-weight:700;background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:1px 5px;color:var(--accent)}
-.lib-bd{font-size:9.5px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:1px 5px}.lib-ic{height:22px;padding:0 6px}
-.lib-actions{position:sticky;bottom:-6px;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;padding:10px 8px;margin:4px -8px -6px;background:var(--panel);border-top:1px solid var(--line);z-index:2}
-.lib-foot{padding:9px 14px;border-top:1px solid var(--line);background:var(--panel2)}.lib-form{display:flex;flex-direction:column;gap:9px;padding:6px 8px}.lib-form label{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--muted)}
+
+#libModal .lib-modal{width:min(530px,100%);height:min(565px,85dvh);max-width:none;min-width:0}
+#libModal .modal-hdr{gap:12px;font-size:14px}
+.lib-search{padding:8px 12px;border-bottom:1px solid var(--line)}
+.lib-search .inp{width:100%;height:35px;font-size:13px}
+.lib-body{display:flex;flex:1;min-height:0}
+#libCats{flex:0 0 117.333px;min-width:0;border-right:1px solid var(--line);padding:6px;overflow:auto;background:var(--panel2)}
+.lib-cat{display:flex;width:100%;align-items:center;justify-content:space-between;gap:4px;min-height:35px;border:0;border-radius:5px;background:none;color:var(--fg);padding:4px 6px;text-align:left;font:600 12px var(--font);cursor:pointer}
+.lib-cat:hover,.lib-control:hover,.lib-row:hover{background:var(--sel)}
+.lib-cat.on{background:var(--sel);color:var(--accent)}
+.lib-cat svg{flex:none;transition:transform .15s}
+.lib-cat[aria-expanded="true"] svg{transform:rotate(180deg)}
+.lib-submenu{padding-left:3px;margin:0 0 3px 5px;border-left:1px solid var(--line)}
+.lib-submenu .lib-cat{font-weight:500;min-height:32px}
+#libMain{flex:1;min-width:0;overflow:auto;padding:4px 8px;overscroll-behavior:contain}
+.lib-row{display:grid;grid-template-columns:32px minmax(0,1fr) repeat(3,32px);align-items:stretch;gap:3px;min-height:43px;border-bottom:1px solid var(--line)}
+.lib-row:last-child{border-bottom:0}
+.lib-control{display:grid;place-items:center;min-width:0;border:0;border-radius:5px;background:transparent;color:var(--muted);padding:0;cursor:pointer}
+.lib-control:hover{color:var(--fg)}
+.lib-control.lib-star[aria-pressed="true"]{color:var(--accent)}
+.lib-star[aria-pressed="true"] svg{fill:currentColor}
+.lib-control[data-del]:hover{color:var(--down)}
+.lib-row .lib-nm{min-width:0;padding:3px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+.lib-row .lib-nm[aria-pressed="true"]{color:var(--accent)}
+.lib-row button:focus-visible,.lib-cat:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.lib-rename{grid-column:2/-1;display:grid;grid-template-columns:minmax(0,1fr) 32px 32px;align-items:stretch;gap:4px}
+.lib-rename .inp{width:100%;min-width:0;align-self:center;padding:5px 6px;font-size:16px}
+.lib-empty{margin:12px 4px;color:var(--muted);font-size:12px}
+.lib-foot{padding:7px 12px;border-top:1px solid var(--line);background:var(--panel2)}
+#libAdd{min-height:32px}
+@media(max-width:480px){
+  #libModal{padding:6px}
+  #libModal .lib-modal{height:min(570px,89dvh)}
+  .lib-search{padding:6px 8px}
+  .lib-search .inp{font-size:16px}
+  #libCats{flex-basis:clamp(96px,28vw,110px);padding:4px}
+  .lib-cat{min-height:41px;padding-inline:4px;font-size:11px;gap:3px}
+  .lib-cat svg{width:12px;height:12px}
+  .lib-submenu{margin-left:3px;padding-left:2px}
+  .lib-submenu .lib-cat{min-height:37px}
+  #libMain{padding-inline:4px}
+  .lib-row{grid-template-columns:28px minmax(0,1fr) repeat(3,28px);min-height:46px;gap:2px}
+  .lib-rename{grid-template-columns:minmax(0,1fr) 28px 28px}
+}
+
+#libModal .lib-modal{width:min(344px,100%)}
+.lib-row{min-height:24px;gap:2px;grid-template-columns:24px minmax(0,1fr) repeat(3,24px)}
+.lib-row .lib-nm{font-size:12px;padding:2px;line-height:1.2}
+.lib-control svg{width:13px;height:13px}
+.lib-custom-nav{display:grid;grid-template-columns:minmax(0,1fr) 22px;align-items:center}
+.lib-custom-nav .lib-cat{min-width:0;overflow-wrap:anywhere}
+.lib-custom-nav .lib-control{height:25px}
+#libAddList{margin-top:4px;border:1px solid var(--line);min-height:30px;color:var(--accent)}
+.lib-submenu .lib-cat{min-height:30px}
+.lib-list-tool{display:flex;gap:4px;padding:5px 0 7px}
+.lib-list-tool button{min-width:0;font-size:11px;flex:1;height:auto;min-height:26px;white-space:normal;padding:3px 4px}
+#tvAlarmModal .modal{width:min(448px,100%);max-width:448px}
+#tvAlarmModal .modal-hdr{min-height:34px}
+#tvaTabs button{padding:5px 8px}
+#tvaBody{padding:7px 10px!important}
+#tvAlarmModal .modal-ftr{min-height:37px;padding:4px 8px;gap:4px}
+#tvAlarmModal .modal-ftr .btn,#tvAlarmModal .tva-compact{height:25px;padding:0 7px!important;font-size:11px}
+#tvaPane-settings .sel,#tvaPane-settings .inp{height:26px}
+.tva-inline{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px}
+.tva-field select,.tva-field input,.tva-inline>*{min-width:0}
+.tva-mode{display:grid;grid-template-columns:1fr 1fr;gap:3px}
+.tva-mode button[aria-pressed="true"]{background:var(--sel);color:var(--accent)}
+.tva-channel{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:7px;align-items:center;padding:3px 5px;border-bottom:1px solid var(--line);min-height:29px}
+.tva-channel label{display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer}
+.tva-channel small{color:var(--muted);font-size:10px}
+.tva-channel button{min-width:0}
+#tvaThresholds{display:flex;gap:4px;flex-wrap:wrap}
+#tvaRelayStatus,#tvaFrameStatus{margin:0}
+#chartIndicatorCells .ind-al-btn{font-size:9px;margin-left:1px}
+@media(max-width:480px){
+  #libModal .lib-modal{width:100%}
+  .lib-row{min-height:26px}
+  .lib-row .lib-nm{font-size:11px}
+  #tvAlarmModal{padding:6px}
+  #tvaBody{max-height:70dvh!important}
+}
+
 .ind-pill i{font-style:normal;cursor:pointer;margin-left:6px;color:var(--muted)}.ind-pill i:hover{color:var(--fg)}
 
 /* === TRADINGVIEW FULL ALARM PACKAGE === */
@@ -2275,7 +2345,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
         <div class="push-controls">
             <button id="pushToggle" class="btn line" type="button">Arka planı aç</button>
             <button id="pushTest" class="btn line" type="button">Ses ve bildirim testi</button>
-            <details id="pushConnection">
+            <button type="button" id="tvaReturnFromConnections" class="btn line" hidden>Alarma dön</button><details id="pushConnection">
               <summary>Alarm sunucusu ayarları</summary>
               <form id="pushServerForm">
                 <label for="pushServerUrl">Sunucu HTTPS adresi</label>
@@ -2339,18 +2409,21 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
       <div id="tvaPane-settings" style="display:flex;flex-direction:column;gap:10px">
         <div class="row" style="gap:6px;flex-wrap:nowrap">
           <div class="tva-field" style="flex:1;min-width:0">
-            <label>Sembol</label>
-            <input id="tvaSymIn" class="inp mono" style="width:100%;font-weight:600;text-transform:uppercase" readonly>
+            <label for="tvaSymIn">Parite</label>
+            <input id="tvaSymIn" class="inp mono" aria-label="Parite" list="tvaSymbolHints" autocomplete="off" style="width:100%;font-weight:600;text-transform:uppercase">
           </div>
           <div class="tva-field" style="width:118px">
             <label>Zaman Dilimi</label>
-            <select id="tvaTfSel" class="sel" style="width:100%"></select>
+            <select id="tvaTfSel" aria-label="Zaman dilimi" class="sel" style="width:100%"></select>
           </div>
         </div>
 
         <div class="tva-field">
-          <label>Koşul</label>
-          <select id="tvaSrcSel" class="sel" style="width:100%"></select>
+<div class="tva-mode" id="tvaLibraryModes"><button type="button" class="btn line tva-compact" data-alarm-study-mode="builtin">Gösterge</button><button type="button" class="btn line tva-compact" data-alarm-study-mode="custom">Kendi indikatörüm</button></div>
+          <datalist id="tvaSymbolHints"></datalist>
+          <label for="tvaStudySel">Gösterge / strateji</label><select id="tvaStudySel" class="sel"></select>
+          <label for="tvaSrcSel">Sinyal veya çizgi</label><select id="tvaSrcSel" class="sel"></select>
+          <label id="tvaOpLabel" for="tvaOpSel">Koşul</label>
           <select id="tvaOpSel" class="sel" style="width:100%;margin-top:4px">
             <option value="crossing">Kesiyor</option>
             <option value="crossing_up">Yukarı kesiyor</option>
@@ -2386,11 +2459,12 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
               <option value="value">Sabit Değer</option>
               <option value="series">Gösterge / Çizim</option>
             </select>
-            <input id="tvaVal1" class="inp mono" type="number" step="any" style="flex:1;min-width:0" placeholder="Hedef fiyat...">
-            <select id="tvaTargetSer" class="sel hidden" style="flex:1;min-width:0"></select>
+            <input id="tvaVal1" aria-label="Eşik değeri" class="inp mono" type="number" step="any" style="flex:1;min-width:0" placeholder="Hedef fiyat...">
+            <select id="tvaTargetSer" aria-label="Karşılaştırma çizgisi" class="sel hidden" style="flex:1;min-width:0"></select>
           </div>
         </div>
 
+        <div id="tvaThresholds"></div><p id="tvaFrameStatus" class="note" role="status"></p>
         <div id="tvaChanRow" class="tva-field hidden">
           <label>Kanal Sınırları (Üst / Alt)</label>
           <div class="row" style="gap:6px;flex-wrap:nowrap">
@@ -2409,8 +2483,8 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
         </div>
 
         <div class="tva-field">
-          <label>Tetikleme</label>
-          <div class="tva-trig-grid" id="tvaTrigGrid">
+          <div class="tva-inline"><button type="button" class="btn line tva-compact" id="tvaNotifyShortcut">Haber verme yolu</button><select id="tvaFrequency" class="sel" aria-label="Sıklık"><option value="once">Yalnızca bir kez</option><option value="bar">Mum başına bir</option><option value="bar_close">Mum kapanışında bir</option><option value="minute">Dakika başına bir</option><option value="every">Fiyat her geldiğinde</option></select></div>
+          <div class="tva-trig-grid hidden" id="tvaTrigGrid">
             <button type="button" class="tva-trig-btn on" data-tvatrig="once"><b>Yalnızca bir kez</b>Tetiklenince alarm durur</button>
             <button type="button" class="tva-trig-btn" data-tvatrig="bar"><b>Bar başına bir kez</b>Her mumda en fazla 1 kez</button>
             <button type="button" class="tva-trig-btn" data-tvatrig="bar_close"><b>Bar kapanışında bir kez</b>Yalnızca mum kapanışında</button>
@@ -2500,25 +2574,23 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
               <option value="5">5 sn</option>
               <option value="10" selected>10 sn</option>
             </select>
-            <button type="button" id="tvaSoundTestBtn" class="btn line" style="height:28px;padding:0 8px;color:var(--accent)">▶ Test</button>
+            <button type="button" id="tvaSoundTestBtn" class="btn line tva-compact" style="height:28px;padding:0 8px;color:var(--accent)">▶ Test</button>
           </div>
         </div>
 
-        <label class="pop-item" style="background:var(--panel2);border:1px solid var(--line)">
-          <span><b>Bu cihazda sistem bildirimi</b><small style="display:block;color:var(--muted);font-size:10.5px">İzin verildiğinde telefon veya bilgisayarda bildirim gösterir</small></span>
-          <input id="tvaNotifDesk" type="checkbox">
-        </label>
-
-        <div style="padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);display:flex;flex-direction:column;gap:6px">
-          <label class="row" style="justify-content:space-between;cursor:pointer">
-            <b>Webhook URL (JSON POST)</b>
-            <input id="tvaNotifHook" type="checkbox">
-          </label>
+<div class="tva-channel" data-alarm-channel="phone"><label><input id="tvaNotifPhone" type="checkbox"> Telefon</label><small>Bağlı değil</small><button type="button" class="btn line tva-compact" data-channel-connect="phone" aria-label="Telefon bağlantısı">Bağla</button></div>
+<div class="tva-channel" data-alarm-channel="desktop"><label><input id="tvaNotifDesk" type="checkbox"> Masaüstü</label><small>Bağlı değil</small><button type="button" class="btn line tva-compact" data-channel-connect="desktop" aria-label="Masaüstü bağlantısı">Bağla</button></div>
+<div class="tva-channel" data-alarm-channel="telegram"><label><input id="tvaNotifTelegram" type="checkbox"> Telegram</label><small>Bağlı değil</small><button type="button" class="btn line tva-compact" data-channel-connect="telegram" aria-label="Telegram bağlantısı">Bağla</button></div>
+<div class="tva-channel" data-alarm-channel="email"><label><input id="tvaNotifEmail" type="checkbox"> E-posta</label><small>Bağlı değil</small><button type="button" class="btn line tva-compact" data-channel-connect="email" aria-label="E-posta bağlantısı">Bağla</button></div>
+<div class="tva-channel" data-alarm-channel="discord"><label><input id="tvaNotifDiscord" type="checkbox"> Discord</label><small>Bağlı değil</small><button type="button" class="btn line tva-compact" data-channel-connect="discord" aria-label="Discord bağlantısı">Bağla</button></div>
+<div class="tva-channel" data-alarm-channel="hook"><label><input id="tvaNotifHook" type="checkbox"> Webhook</label><small>Bağlı değil</small><button type="button" class="btn line tva-compact" data-channel-connect="hook" aria-label="Webhook bağlantısı">Bağla</button></div>
+<div id="tvaConnectionHelp" hidden tabindex="-1"><button type="button" class="btn line tva-compact" id="tvaOpenChannels">Alarm merkezi ayarlarını aç</button></div><p class="note" role="status" id="tvaRelayStatus"></p>
+        <div class="tva-field">
           <div class="row" style="gap:5px;flex-wrap:nowrap">
             <input id="tvaHookUrl" class="inp mono" type="url" placeholder="https://ornek.com/webhook" style="flex:1;min-width:0;font-size:11px">
-            <button type="button" id="tvaHookTestBtn" class="btn line" style="height:28px;padding:0 8px;font-size:11px;color:var(--up);flex-shrink:0">🚀 Test Et</button>
+            <button type="button" id="tvaHookTestBtn" class="btn line tva-compact" style="height:28px;padding:0 8px;font-size:11px;color:var(--up);flex-shrink:0">🚀 Test Et</button>
           </div>
-          <p class="note" style="margin:0">Cloudflare Worker (/webhook) üzerinden CORS engeline takılmadan JSON POST olarak güvenle iletilir.</p>
+          <p class="note" style="margin:0">Webhook adresine JSON gönderilir.</p>
         </div>
       </div>
     </div>
@@ -2569,12 +2641,14 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
 </div>
 
 <!-- PINE GÖSTERGE KÜTÜPHANESİ -->
-<div id="libModal" class="modal-bg hidden"><div class="modal lib-modal">
-  <div class="modal-hdr"><span>Gösterge Kütüphanesi</span><button id="libClose" class="btn" style="width:26px;height:26px;padding:0">✕</button></div>
-  <div class="lib-search"><input id="libQ" class="inp" placeholder="Gösterge ara"></div>
-  <div class="lib-body"><nav id="libCats"></nav><div id="libMain"></div></div>
-  <div class="lib-foot"><button id="libAdd" class="btn line">+ Yeni Pine kaydı</button></div>
+<div id="libModal" class="modal-bg hidden"><div class="modal lib-modal" role="dialog" aria-modal="true" aria-labelledby="libTitle">
+  <div class="modal-hdr"><span id="libTitle">Gösterge kütüphanesi</span><button type="button" id="libClose" class="btn" aria-label="Kütüphaneyi kapat" style="width:30px;height:30px;padding:0">✕</button></div>
+  <div class="lib-search"><input id="libQ" class="inp" type="search" autocomplete="off" aria-label="Gösterge veya strateji ara" placeholder="Gösterge veya strateji ara"></div>
+  <div class="lib-body"><nav id="libCats" aria-label="Kütüphane bölümleri"></nav><div id="libMain"></div></div>
+  <div class="lib-foot"><button type="button" id="libAdd" class="btn line">+ Pine komutu</button></div>
 </div></div>
+
+<dialog id="libListMembers" class="indicator-dialog" aria-labelledby="libListMembersTitle"><form method="dialog"><header class="indicator-dialog-header"><h2 id="libListMembersTitle"></h2></header><div id="libListMembersRows" style="overflow:auto;max-height:55dvh;padding:6px"></div><div class="modal-ftr"><button value="cancel" class="btn line">İptal</button><button value="save" class="btn solid">Kaydet</button></div></form></dialog>
 
 <dialog id="indModal" class="indicator-dialog" aria-labelledby="indTitle">
   <form id="indForm" novalidate>
@@ -4425,7 +4499,7 @@ const DEF_STATE = {
   favTfs: ['5d','30d','4s','1G','1H'], binanceSymbols: [], binanceContracts: {},
   wlCols: ['sym','sig','price','pct','funding','vol30m','vol4h','vol1d','oi30m','oi4h','oi1d'],
   wlSort: {},
-  draw: {}, alarms: [], alarmHistory: [], alarmHistoryClearedAt: 0, alarmDefaults: {}, alarmTemplates: [], sigLogs: [], journal: [], journalSize: 1000, journalIndicator: '', pine: [], lib: { fav: [], user: [], act: [], edits: {}, deleted: [], group: 'tumu' },
+  draw: {}, alarms: [], alarmHistory: [], alarmHistoryClearedAt: 0, alarmDefaults: {}, alarmTemplates: [], sigLogs: [], journal: [], journalSize: 1000, journalIndicator: '', pine: [], lib: { fav: [], user: [], act: [], edits: {}, deleted: [], group: 'gostergeler' },
   profile: { name:'PusulaChart Trader', email:'' }, compareSymbols: [],
   marketScanner: {},
   calPrefs: { countries:['USD','EUR','CNY','TRY','JPY'], inds:['rates','inflation','jobs','gdp','pmi','trade','sentiment'], alerts:{} },
@@ -4767,7 +4841,7 @@ function iToT(i) {
 
 const indicatorPills = new Map();
 const nativeChartIndicators = [
-  {key:'volume',name:'Hacim',settings:true},
+  {key:'volume',name:'Hacim',alarm:'ind:volume',settings:true},
   {key:'czf',name:'CZF-MAKİNE',color:'var(--up)',alarm:'ind:czf',settings:true},
   {key:'ma',name:'MA',alarm:'ind:ma',settings:true},
   {key:'ema',name:'EMA',alarm:'ind:ema',settings:true},
@@ -4868,13 +4942,12 @@ function renderChartIndicators(values,pineList,legacyList,hov) {
   const entries = nativeChartIndicators.filter(entry => isIndicatorEnabled(entry.key)).map(entry => {
     const sample = values[entry.key] || {};
     const native = libraryNativeByKey.get(entry.key);
-    const name = native && state.lib.edits?.[native.id]?.name;
-    return {...entry,...sample,...(name ? {name} : {})};
+    const name = (native && libraryItem(native.id)?.shortName) || libraryShortName(entry.name);
+    return {...entry,...sample,name};
   });
   const scripts = new Map(pineList.map(x => [x.a.uid,x.out]));
-  const library = new Map(libItems().map(item => [item.id,item]));
   for (const a of state.lib.act) {
-    const out = scripts.get(a.uid), item = library.get(a.id);
+    const out = scripts.get(a.uid), item = libraryItem(a.id);
     if (!item) continue;
     const plot = out && !out.err ? out.plots.find(p => !p.hidden) : null;
     const oiSample = item.id===OPEN_INTEREST_ID ? out?.candles.findLast(candle=>candle.i===hov)?.c ??
@@ -4888,13 +4961,11 @@ function renderChartIndicators(values,pineList,legacyList,hov) {
       const value = a.inputs?.[field.key] ?? field.def;
       return field.type === 'time' && Number.isFinite(value) ? fAxisCalendar.format(value) : String(value);
     }).join(' · ') : '';
-    const priorName = indicatorPills.get('pine:'+a.uid)?.name.textContent;
-    const renamed = !libraryDefaultById.has(a.id) || state.lib.edits?.[a.id];
-    const name = renamed ? item.name : out?.displayTitle || priorName || item.name;
+    const name = item.shortName;
     const details = out && isOriginalArsi(item) ? arsiLegend(out,a,hov,precision) : '';
     entries.push({key:'pine:'+a.uid,pine:a.uid,name,value,inputs,details,color:'var(--accent)',settings:true});
   }
-  for (const {p,key,v} of legacyList) entries.push({key,name:p.name || `${String(p.kind || 'ema').toUpperCase()} ${p.n}`,
+  for (const {p,key,v} of legacyList) entries.push({key,name:libraryShortName(p.name || `${String(p.kind || 'ema').toUpperCase()} ${p.n}`),
     value:Number.isFinite(v?.[hov]) ? fmt(v[hov],indicatorPrecision(p.appearance,2)) : '',color:p.color,settings:true});
 
   const row = $('#chartIndicatorCells'), active = new Set(entries.map(entry => entry.key));
@@ -9158,7 +9229,7 @@ function indicatorDraft(key) {
     const inputs = out.inputs.map(field => ({...field,path:['config',field.key],alpha:true,
       options:field.type === 'source' ? Object.entries(indicatorSourceNames) : field.options}));
     return {
-      key,kind:'pine',inst,title:out.displayTitle || out.meta.title || item.name,out,inputs,config:structuredClone(inst.inputs || {}),
+      key,kind:'pine',inst,title:item.shortName,out,inputs,config:structuredClone(inst.inputs || {}),
       appearance:structuredClone(inst.appearance || {})
     };
   }
@@ -9170,7 +9241,7 @@ function indicatorDraft(key) {
   if (legacy) delete config.appearance;
   if (key === 'spotTaker') config.venues = Object.fromEntries(Object.keys(SPOT_TAKER).map(id => [id,state.flowVenues.includes(id)]));
   return {
-    key,kind:legacy ? 'legacy' : 'native',legacy,fromModule,title:legacy ? legacy.name || 'Hareketli Ortalama' : state.lib.edits?.[libraryNativeByKey.get(key)?.id]?.name || native.name, config,
+    key,kind:legacy ? 'legacy' : 'native',legacy,fromModule,title:legacy ? libraryShortName(legacy.name || 'Ort.') : libraryItem(libraryNativeByKey.get(key)?.id)?.shortName || libraryShortName(native.name), config,
     appearance:structuredClone(legacy?.appearance || state.indAppearance[key] || {}),...nativeIndicatorFields(legacy ? 'legacy' : key,config)
   };
 }
@@ -9885,7 +9956,32 @@ const NATIVES = [
   { id:'n_tpo', native:'tpo', name:'TPO / Market Profile', group:'birlesik', desc:'30dk TPO harfleri, POC, değer alanı, IB, single print', isNew:true }
 ];
 const GRP_PICK = PINE_GROUPS.filter(group => group !== 'tumu' && group !== 'fav');
-let libQ = '';
+const LIB_GROUPS = {priceaction:'PriceAction',trend:'Trend',momentum:'Momentum',hacim:'Hacim',volatilite:'Volatilite'};
+const LIB_GROUP_BY_ID = {
+  n_czf:'priceaction',[CZF_PINE_ID]:'priceaction',[OPEN_INTEREST_ID]:'metrics', [FLOW_TREND_ID]:'metrics', n_tpo:'metrics',
+  k_sma:'trend',k_ema:'trend',k_wma:'trend',k_ichi:'trend',k_sar:'trend',k_st:'trend',
+  k_vwma:'hacim',k_vwap:'hacim',k_obv:'hacim',k_mfi:'hacim',
+  k_rsi:'momentum',k_macd:'momentum',k_stoch:'momentum',k_cci:'momentum',k_wpr:'momentum',k_mom:'momentum',k_adx:'trend',
+  k_bb:'volatilite',k_kc:'volatilite',k_atr:'volatilite'
+};
+const LIB_SHORT_NAMES = {
+  n_czf:'CZF RBB',n_volume:'Hacim',n_cme:'CME Gap',n_sess:'Seans',n_spot_taker:'Spot Taker',n_tpo:'TPO',
+  [OPEN_INTEREST_ID]:'OI',[FLOW_TREND_ID]:'OI+Spot',[PLUS_ONE_R_ID]:'OI+Spot 1R',[ARSI_MTF_ID]:'ARSI MTF',
+  k_sma:'SMA',k_ema:'EMA',k_wma:'WMA',k_vwma:'VWMA',k_bb:'Bollinger',k_kc:'Keltner',k_ichi:'Ichimoku',
+  k_sar:'SAR',k_st:'Supertrend',k_vwap:'VWAP',k_rsi:'RSI',k_macd:'MACD',k_stoch:'Stokastik',k_cci:'CCI',
+  k_wpr:'Williams R',k_mom:'Momentum',k_adx:'ADX / DMI',k_atr:'ATR',k_obv:'OBV',k_mfi:'MFI',
+  t_adaptive_supertrend:'Adapt. ST',p_fvg:'FVG',p_ob:'OrderBlock',p_math:'Math Ind',p_keylv:'Key Levels',
+  p_sess:'Sessions',p_pivot:'Pivot',p_sep:'Periyot',p_disp:'Displace',b_cme_fut:'CME Baz',b_seans:'Seans UTC',b_brk:'Zirve',
+  [CZF_PINE_ID]:'CZF VWAP',s_czf_makine_rbb_vwap:'CZF Strat',s_ema:'EMA Kesiş',s_rsi:'RSI Strat'
+};
+const LIB_NAME_LIMIT = 10;
+const libGraphemes = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('tr',{granularity:'grapheme'}) : null;
+function libraryShortName(value) {
+  const name = String(value ?? '').trim().replace(/\s+/g,' ').normalize('NFC');
+  const chars = libGraphemes ? Array.from(libGraphemes.segment(name),part => part.segment) : Array.from(name);
+  return chars.slice(0,LIB_NAME_LIMIT).join('');
+}
+let libQ = '', libRenaming = null, libGroupsOpen = null;
 const libraryDefaults = [].concat(NATIVES,PINE_CATALOG);
 const libraryDefaultById = new Map(libraryDefaults.map(item => [item.id,item]));
 const libraryNativeByKey = new Map(NATIVES.map(item => [item.native,item]));
@@ -9898,7 +9994,9 @@ function libraryItem(id) {
   const base = libraryDefaultById.get(id);
   const item = base ? {...base,...state.lib.edits?.[id]} : state.lib.user.find(script => script.id === id);
   if (!item) return null;
-  return {...item,group:GRP_PICK.includes(item.group) ? item.group : 'benim'};
+  const preferred = !base || item.name !== base.name ? item.name : LIB_SHORT_NAMES[id] || item.name;
+  const shortName = libraryShortName(item.shortName) || libraryShortName(preferred) || 'Pine';
+  return {...item,shortName,group:GRP_PICK.includes(item.group) ? item.group : 'benim'};
 }
 function libItems() { return [...libraryDefaults,...state.lib.user].map(item => libraryItem(item.id)).filter(Boolean); }
 function isAct(item) { return item.native ? isIndicatorEnabled(item.native) : state.lib.act.some(active => active.id === item.id); }
@@ -9923,7 +10021,7 @@ function isIndicatorEnabled(id) {
   return id === 'volume' ? state.set.vol === true : !!state.ind[id];
 }
 function libraryActiveKeys(item) {
-  return new Set(state.lib.act.filter(active => active.id === item.id).map(active => 'pine:'+active.uid));
+  return new Set(['pine:lib@'+item.id,...state.lib.act.filter(active => active.id === item.id).map(active => 'pine:'+active.uid)]);
 }
 function libraryAlarmLinks(item,keys) {
   const nativeSources = {
@@ -9974,6 +10072,7 @@ function deleteLibraryItem(id) {
   delete edits[id];
   const update = {
     lib:{...state.lib,edits,deleted:[...(state.lib.deleted || []),id],
+      lists:libraryCustomLists().map(list=>({...list,items:list.items.filter(key=>key!==id)})),
       user:state.lib.user.filter(script => script.id !== id), act:state.lib.act.filter(active => active.id !== id),
       fav:state.lib.fav.filter(favorite => favorite !== id)},
     hiddenIndicators:state.hiddenIndicators.filter(key => !keys.has(key)),
@@ -10153,12 +10252,12 @@ function migrateArsiMtf() {
   if (state.indAppearance?.arsiMtf) inst.appearance ||= state.indAppearance.arsiMtf;
   if (state.wlEngOff?.includes('arsiMtf')) state.wlEngOff = state.wlEngOff.map(value => value === 'arsiMtf' ? key : value);
 }
-function arsiAlarmPlots(sourceBars, inst = activeArsiMtf()) {
+function arsiAlarmPlots(sourceBars, inst = activeArsiMtf(), frame = curTf) {
   if (!inst) return [];
   const item = libraryItem(inst.id);
   if (!item) return [];
   const out = PusulaPine.run(item.code,sourceBars,{
-    compatV6:true, tf:tfPine(curTf), inputs:{...inst.inputs,[ARSI_CHART_VISIBLE]:true}, ext:()=>[],
+    compatV6:true, tf:tfPine(frame), inputs:{...inst.inputs,[ARSI_CHART_VISIBLE]:true}, ext:()=>[],
     strictMtf:true
   });
   return out.err ? [] : out.plots;
@@ -11074,7 +11173,7 @@ function pineRunInst(inst,viewport) {
   const original = libraryDefaultById.get(it.id);
   out.paneBounds = isOriginalArsi(it) ? [0,100] : original?.code === it.code ? original.paneBounds : undefined;
   out.libName = it.name;
-  out.displayTitle = (!libraryDefaultById.has(it.id) || state.lib.edits?.[it.id]) ? it.name : out.meta.title;
+  out.displayTitle = it.shortName;
   cache.set(inst.uid, {sig,out,sourceBars:isolated ? bars : null,code:isolated ? it.code : null,
     oiRequests:options.oiRequests ? [...options.oiRequests.values()] : null});
   if (isolated && cache.size>24) cache.delete(cache.keys().next().value);
@@ -11085,24 +11184,163 @@ if (state.ind.arsiMtf) { migrateArsiMtf(); saveState(); }
 (function () { const m = { ma:'k_sma', ema:'k_ema', bb:'k_bb', vwap:'k_vwap', rsi:'k_rsi' };
   Object.keys(m).forEach(k => { if (state.ind[k]) { const len = state.indCfg[k] && state.indCfg[k].len; ensureAct(m[k], len ? { 'Uzunluk': len } : {}); state.ind[k] = false; } }); })();
 
-function openLib() { $('#libModal').classList.remove('hidden'); renderLib(); }
-function renderLib() {
-  const items = libItems(), grp = state.lib.group || 'tumu';
-  const cnt = g => g === 'tumu' ? items.length : g === 'fav' ? items.filter(i => state.lib.fav.includes(i.id)).length : items.filter(i => i.group === g).length;
-  $('#libCats').innerHTML = PINE_GROUPS.map(g => `<button class="lib-cat ${g === grp ? 'on' : ''}" data-g="${g}"><span>${PINE_GROUP_NAMES[g]}</span><small>${cnt(g)}</small></button>`).join('');
-  const main = $('#libMain');
-  const q = normTr(libQ.trim());
-  let list = items.filter(i => grp === 'tumu' || (grp === 'fav' ? state.lib.fav.includes(i.id) : i.group === grp));
-  if (q) list = items.filter(i => normTr(i.name + ' ' + (i.desc || '')).includes(q));
-  main.innerHTML = `<div class="lib-gt">${esc((PINE_GROUP_NAMES[grp] || '').toUpperCase())}</div>` + (list.length ? list.map(it => `
-    <div class="lib-row" data-id="${esc(it.id)}">
-      <i class="lib-star ${state.lib.fav.includes(it.id) ? 'on' : ''}" data-fav="${esc(it.id)}">${state.lib.fav.includes(it.id) ? '★' : '☆'}</i>
-      <button type="button" class="lib-nm indicator-library-name" aria-pressed="${isAct(it)}" title="${esc(it.desc || '')}">${esc(it.name)}${isAct(it) ? ' <b class="lib-ok" aria-hidden="true">✓</b>' : ''}${it.isNew ? ' <em class="lib-new">YENİ</em>' : ''}</button>
-      <span class="lib-bd">${it.native ? 'yerel' : it.id === CZF_PINE_ID ? 'Pine v6' : 'Pine'}</span>
-      <button type="button" class="btn line lib-ic" data-edit="${esc(it.id)}" title="Alt panelde aç" aria-label="${esc(it.name)} · Alt panelde aç">✎</button>
-      <button type="button" class="btn line lib-ic" data-del="${esc(it.id)}" title="Kütüphaneden kalıcı sil" aria-label="${esc(it.name)} · Kalıcı sil">🗑</button>
-    </div>`).join('') : `<p class="note" style="padding:14px">Bu grupta henüz gösterge yok. “Yeni Pine kaydı” ile Pine kodu ekleyebilirsiniz.</p>`);
+function librarySection(group) {
+  if (group === 'birlesik' || group === 'cblab') return 'data';
+  if (group === 'klasik') return 'trend';
+  if (group === 'data' || group === 'metrics' || libraryCustomLists().some(list => list.id === group)) return group;
+  if (group === 'tumu') return 'gostergeler';
+  return ['fav','benim','gostergeler','strateji'].includes(group) || Object.hasOwn(LIB_GROUPS,group) ? group : 'gostergeler';
 }
+
+function libraryItemSection(item) {
+  const stored = libraryDefaultById.get(item.id);
+  if (stored?.group === item.group && LIB_GROUP_BY_ID[item.id]) return LIB_GROUP_BY_ID[item.id];
+  if (item.group === 'benim' && item.code && /(?:^|\n)\s*strategy\s*\(/.test(item.code)) return 'strateji';
+  return librarySection(item.group);
+}
+
+function openLib() {
+  $('#libModal').classList.remove('hidden');
+  renderLib();
+}
+
+const libIcons = {
+  star:'<path d="m12 2 3 6.6 7 .8-5.2 4.8 1.4 7L12 17.7l-6.2 3.5 1.4-7L2 9.4l7-.8z"/>',
+  rename:'<path d="M2.5 18 7 6l4.5 12M4 14h6m10.5 4v-5a3 3 0 0 0-6 0m6 1h-4a2 2 0 0 0 0 4h4"/>',
+  pencil:'<path d="M12 20h9M16 4a2.1 2.1 0 0 1 3 3L9 17l-5 1 1-5 11-9zm-2 2 3 3"/>',
+  trash:'<path d="M3 6h18M8 6V3h8v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>',
+  chevron:'<path d="m6 9 6 6 6-6"/>',
+  save:'<path d="m5 12 4 4L19 6"/>',
+  cancel:'<path d="m6 6 12 12M18 6 6 18"/>'
+};
+function libraryIcon(name) {
+  return '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+libIcons[name]+'</svg>';
+}
+
+function libraryCustomLists() {
+  return Array.isArray(state.lib.lists) ? state.lib.lists : [];
+}
+
+function renderCustomListMenu(itemButton) {
+  return libraryCustomLists().map(list => '<div class="lib-custom-nav">'+itemButton(esc(list.id),esc(list.name))+
+    '<button type="button" class="lib-control" data-lib-list-delete="'+esc(list.id)+'" aria-label="'+esc(list.name)+' listesini kaldır">'+libraryIcon('trash')+'</button></div>').join('')+
+    '<button type="button" class="lib-cat" id="libAddList">Liste Ekle</button>';
+}
+
+function changeLibraryLists(lists,group) {
+  if (!commitLibraryChange({lib:{...state.lib,lists,group}})) { toast('Liste kaydedilemedi.'); return; }
+  renderLib();
+}
+
+function editLibraryList(list,rename=false) {
+  const label = rename ? 'Liste adı' : 'Liste adı (en fazla 24 karakter)';
+  const name = prompt(label,list?.name || '')?.trim().slice(0,24).trim();
+  if (!name) return;
+  const lists = libraryCustomLists();
+  if (lists.some(entry => entry.id !== list?.id && normTr(entry.name) === normTr(name)) ||
+      ['Favoriler','Komutlarım','Göstergeler','Data','Metrikler','Stratejiler'].some(title=>normTr(title)===normTr(name))) {
+    toast('Bu liste adı zaten kullanılıyor.'); return;
+  }
+  const next = list ? {...list,name} : {id:pineEditorKey('list_'),name,items:[]};
+  changeLibraryLists(list ? lists.map(entry=>entry.id===list.id?next:entry) : [...lists,next],next.id);
+}
+
+function editLibraryListMembership(list) {
+  const dialog = $('#libListMembers'), previous = new Set(list.items);
+  $('#libListMembersTitle').textContent = list.name;
+  $('#libListMembersRows').innerHTML = libItems().map(item =>
+    '<label class="tva-channel"><span>'+esc(item.shortName)+'</span><input type="checkbox" value="'+esc(item.id)+'"'+
+    (previous.has(item.id) ? ' checked' : '')+' aria-label="'+esc(item.shortName)+'"></label>').join('');
+  dialog.onclose = () => {
+    if (dialog.returnValue !== 'save') return;
+    const items = [...$('#libListMembersRows').querySelectorAll('input:checked')].map(input=>input.value);
+    changeLibraryLists(libraryCustomLists().map(entry=>entry.id===list.id?{...entry,items}:entry),list.id);
+  };
+  dialog.returnValue = '';
+  if (!dialog.open) dialog.showModal();
+}
+
+$('#libCats').addEventListener('click',event => {
+  if (event.target.closest('#libAddList')) { editLibraryList(); return; }
+  const id = event.target.closest('[data-lib-list-delete]')?.dataset.libListDelete;
+  const list = libraryCustomLists().find(entry=>entry.id===id);
+  if (list && confirm('“'+list.name+'” listesi kaldırılsın mı?')) {
+    changeLibraryLists(libraryCustomLists().filter(entry=>entry.id!==id),state.lib.group===id?'gostergeler':state.lib.group);
+  }
+});
+$('#libMain').addEventListener('click',event => {
+  const action = event.target.closest('[data-lib-list-action]')?.dataset.libListAction;
+  if (!action) return;
+  const list = libraryCustomLists().find(entry=>entry.id===state.lib.group);
+  if (!list) return;
+  if (action === 'rename') editLibraryList(list,true);
+  else editLibraryListMembership(list);
+});
+
+function renderLib() {
+  const grp = librarySection(state.lib.group);
+  libGroupsOpen ??= Object.hasOwn(LIB_GROUPS,grp);
+  const itemButton = (id,label,extra='') => {
+    const active = id === grp;
+    return '<button type="button" class="lib-cat'+(active ? ' on' : '')+'" data-g="'+id+'"'+(active ? ' aria-current="true"' : '')+extra+'>'+label+'</button>';
+  };
+  const label = 'Göstergeler'+libraryIcon('chevron');
+  const submenu = Object.entries(LIB_GROUPS).map(([id,name]) => itemButton(id,name)).join('');
+  $('#libCats').innerHTML = itemButton('fav','Favoriler')+itemButton('benim','Komutlarım')+
+    itemButton('gostergeler',label,' aria-expanded="'+libGroupsOpen+'" aria-controls="libSubmenu"')+
+    '<div id="libSubmenu" class="lib-submenu"'+(libGroupsOpen ? '' : ' hidden')+'>'+submenu+'</div>'+
+    itemButton('data','Data')+itemButton('metrics','Metrikler')+itemButton('strateji','Stratejiler')+renderCustomListMenu(itemButton);
+
+  const q = normTr(libQ.trim());
+  const favorites = new Set(state.lib.fav);
+  const custom = libraryCustomLists().find(list => list.id === grp);
+  const list = libItems().filter(item => {
+    const section = libraryItemSection(item);
+    const visible = custom ? custom.items.includes(item.id) : grp === 'fav' ? favorites.has(item.id) : grp === 'benim' ? !libraryDefaultById.has(item.id) || section === 'benim'
+      : grp === 'gostergeler' ? Object.hasOwn(LIB_GROUPS,section) : section === grp;
+    return visible && (!q || normTr([item.shortName,item.name,item.desc].filter(Boolean).join(' ')).includes(q));
+  });
+  $('#libMain').innerHTML = (custom ? '<div class="lib-list-tool"><button class="btn line" data-lib-list-action="members">Kayıt seç</button><button class="btn line" data-lib-list-action="rename">Adı düzenle</button></div>' : '') + (list.length ? list.map(item => renderLibraryRow(item,favorites.has(item.id))).join('')
+    : '<p class="lib-empty">'+(q ? 'Sonuç bulunamadı.' : grp === 'fav' ? 'Favori eklemek için yıldıza dokun.' : 'Bu bölümde kayıt yok.')+'</p>');
+}
+
+function renderLibraryRow(item,favorite) {
+  const id = esc(item.id), shortName = esc(item.shortName), title = esc(item.name);
+  const control = (action,icon,label,attributes='') => '<button type="button" class="lib-control'+(action === 'fav' ? ' lib-star' : '')+
+    '" data-'+action+'="'+id+'" title="'+label+'" aria-label="'+label+'"'+attributes+'>'+libraryIcon(icon)+'</button>';
+  const star = control('fav','star',shortName+(favorite ? ' favorilerden çıkar' : ' favorilere ekle'),' aria-pressed="'+favorite+'"');
+  let body;
+  if (item.id === libRenaming) {
+    body = '<form class="lib-rename"><input class="inp" name="shortName" aria-label="Kısa ad (en fazla 10 karakter)" value="'+shortName+'" required autocomplete="off">'+
+      '<button type="submit" class="lib-control" title="Kısa adı kaydet" aria-label="Kısa adı kaydet">'+libraryIcon('save')+'</button>'+
+      control('cancel','cancel','İptal')+'</form>';
+  } else {
+    body = '<button type="button" class="lib-nm indicator-library-name" aria-pressed="'+isAct(item)+'" title="'+title+'">'+shortName+'</button>'+
+      control('rename','rename',shortName+' kısa adını düzenle')+
+      control('edit','pencil',shortName+' · Pine düzenleyicide aç')+
+      control('del','trash',shortName+' · Kütüphaneden sil');
+  }
+  return '<div class="lib-row" data-id="'+id+'">'+star+body+'</div>';
+}
+
+function saveLibraryShortName(item,name) {
+  const lib = {...state.lib};
+  if (libraryDefaultById.has(item.id)) lib.edits = {...lib.edits,[item.id]:{...lib.edits[item.id],shortName:name}};
+  else lib.user = lib.user.map(entry => entry.id === item.id ? {...entry,shortName:name} : entry);
+  return commitLibraryChange({lib});
+}
+
+function focusLibraryControl(action,id) {
+  $('#libMain').querySelector('[data-'+action+'="'+CSS.escape(id)+'"]')?.focus({preventScroll:true});
+}
+
+function closeLibraryRename(id,changed=false) {
+  libRenaming = null;
+  if (changed) refreshLibrary();
+  else renderLib();
+  focusLibraryControl('rename',id);
+}
+
 function pineLibColor(value) {
   const hex = /^#([\da-f]{6})([\da-f]{2})?$/i.exec(String(value));
   if (hex) return { hex:'#' + hex[1], opacity:hex[2] ? Math.round(parseInt(hex[2], 16) * 100 / 255) : 100 };
@@ -11111,34 +11349,75 @@ function pineLibColor(value) {
   return { hex:'#' + rgb.slice(1,4).map(x => Math.min(255,Number(x)).toString(16).padStart(2, '0')).join(''), opacity:rgb[4] == null ? 100 : Math.round(Number(rgb[4])*100) };
 }
 
-$('#libClose').onclick = () => $('#libModal').classList.add('hidden');
-$('#libAdd').onclick = () => openPineEditor(null);
-$('#libQ').oninput = event => { libQ = event.target.value; renderLib(); };
+$('#libClose').onclick = () => { libRenaming = null; $('#libModal').classList.add('hidden'); };
+$('#libAdd').onclick = () => { libRenaming = null; openPineEditor(null); };
+$('#libQ').oninput = event => { libQ = event.target.value; libRenaming = null; renderLib(); };
 $('#libCats').addEventListener('click',event => {
   const button = event.target.closest('[data-g]');
   if (!button) return;
-  state.lib.group = button.dataset.g;
+  const group = button.dataset.g;
+  if (group === 'gostergeler') libGroupsOpen = !libGroupsOpen;
+  libRenaming = null;
+  state.lib.group = group;
   saveState();
   renderLib();
+  $('#libMain').scrollTop = 0;
+  $('#libCats').querySelector('[data-g="'+group+'"]')?.focus({preventScroll:true});
 });
-$('#libMain').addEventListener('click',event => {
-  const target = event.target;
-  const edit = target.closest('[data-edit]');
-  if (edit) { openPineEditor(edit.dataset.edit); return; }
-  const remove = target.closest('[data-del]');
-  if (remove) { deleteLibraryItem(remove.dataset.del); return; }
-  const favorite = target.closest('[data-fav]');
-  if (favorite) {
-    const id = favorite.dataset.fav;
+
+const libMain = $('#libMain');
+libMain.addEventListener('click',event => {
+  const button = event.target.closest('button');
+  const item = button && libraryItem(button.closest('[data-id]')?.dataset.id);
+  if (!item) return;
+  if (button.hasAttribute('data-edit')) { libRenaming = null; openPineEditor(item.id); return; }
+  if (button.hasAttribute('data-del')) { deleteLibraryItem(item.id); return; }
+  if (button.hasAttribute('data-fav')) {
     const selection = state.lib.fav;
-    state.lib.fav = selection.includes(id) ? selection.filter(key => key !== id) : [...selection,id];
-    saveState();
+    const fav = selection.includes(item.id) ? selection.filter(id => id !== item.id) : [...selection,item.id];
+    if (!commitLibraryChange({lib:{...state.lib,fav}})) { toast('Favori kaydedilemedi.'); return; }
     renderLib();
+    focusLibraryControl('fav',item.id);
     return;
   }
-  const row = target.closest('[data-id]');
-  const item = row && libraryItem(row.dataset.id);
-  if (item) { libToggle(item); renderLib(); refreshPineEditorActions(); }
+  if (button.hasAttribute('data-rename')) {
+    libRenaming = item.id;
+    renderLib();
+    const input = libMain.querySelector('.lib-rename input');
+    input.focus();
+    input.select();
+    return;
+  }
+  if (button.hasAttribute('data-cancel')) { closeLibraryRename(item.id); return; }
+  if (!button.classList.contains('lib-nm')) return;
+  if (!isAct(item)) libToggle(item);
+  button.setAttribute('aria-pressed',String(isAct(item)));
+});
+
+function limitLibraryNameInput(event) {
+  if (event.isComposing || event.target.name !== 'shortName') return;
+  const input = event.target;
+  const chars = libGraphemes ? Array.from(libGraphemes.segment(input.value),part => part.segment) : Array.from(input.value);
+  if (chars.length > LIB_NAME_LIMIT) input.value = chars.slice(0,LIB_NAME_LIMIT).join('');
+  input.setCustomValidity('');
+}
+libMain.addEventListener('input',limitLibraryNameInput);
+libMain.addEventListener('compositionend',limitLibraryNameInput);
+libMain.addEventListener('keydown',event => {
+  if (event.key !== 'Escape' || !libRenaming || !event.target.closest('.lib-rename')) return;
+  event.stopPropagation();
+  closeLibraryRename(libRenaming);
+});
+libMain.addEventListener('submit',event => {
+  const form = event.target.closest('.lib-rename');
+  if (!form) return;
+  event.preventDefault();
+  const item = libraryItem(form.closest('[data-id]').dataset.id);
+  if (!item) return;
+  const input = form.elements.shortName, name = libraryShortName(input.value);
+  if (!name) { input.setCustomValidity('Kısa ad gir.'); input.reportValidity(); return; }
+  if (!saveLibraryShortName(item,name)) { toast('Kısa ad kaydedilemedi.'); return; }
+  closeLibraryRename(item.id,true);
 });
 $('#legend').addEventListener('click', (e) => {
   const x = e.target.closest('[data-pine-off]'); if (x) { setChartIndicatorHidden('pine:'+x.dataset.pineOff,false); state.lib.act = state.lib.act.filter(a => a.uid !== x.dataset.pineOff); saveState(); sched(); refreshPineEditorActions(); wlSignals.clear(); scanWatchlistSignals(true); }
@@ -12054,28 +12333,31 @@ function clearAlUnread() { unreadAl = 0; $('#topAlarmBtn').classList.remove('al-
 
 function isPineEventSrc(src) {
   const s = String(src||'');
-  return s.startsWith('pine_ac:') || s.startsWith('pine_al:') || s.startsWith('pine_ord:') || s.startsWith('pine_ord_buy:') || s.startsWith('pine_ord_sell:') || s.startsWith('ev:');
+  return s.startsWith('pine_sig:') || s.startsWith('pine_ac:') || s.startsWith('pine_al:') || s.startsWith('pine_ord:') || s.startsWith('pine_ord_buy:') || s.startsWith('pine_ord_sell:') || s.startsWith('ev:');
 }
 
-function getAvailableAlertSources(symKey) {
+function getAvailableAlertSources(symKey, selected = null) {
   const opts = [{ id:'price', group:'price', label:`${symKey} · Fiyat` }];
+
+  if (isIndicatorEnabled('volume')) opts.push({id:'ind:volume',group:'series',label:'Hacim'});
 
   // Built-in Indicator Alarm Functions (Event-based)
   if (state.ind.czf) {
-    opts.push({ id:'ev:czf_any', group:'fn', label:'🔔 CZF-MAKİNE · AL / SAT Sinyali', defaultMsg:'{{ticker}} ({{interval}}) · CZF-MAKİNE yeni sinyal üretti ({{close}})' });
-    opts.push({ id:'ev:czf_buy', group:'fn', label:'🔔 CZF-MAKİNE · Sadece AL (Long) Sinyali', defaultMsg:'{{ticker}} ({{interval}}) · CZF-MAKİNE AL (Long) sinyali ({{close}})' });
-    opts.push({ id:'ev:czf_sell', group:'fn', label:'🔔 CZF-MAKİNE · Sadece SAT (Short) Sinyali', defaultMsg:'{{ticker}} ({{interval}}) · CZF-MAKİNE SAT (Short) sinyali ({{close}})' });
+    opts.push({ id:'ev:czf_any', group:'fn',study:'ind:czf',studyName:'CZF RBB', label:'AL veya SAT (tek alarm)', defaultMsg:'{{ticker}} ({{interval}}) · CZF-MAKİNE yeni sinyal üretti ({{close}})' });
+    opts.push({ id:'ev:czf_buy', group:'fn',study:'ind:czf',studyName:'CZF RBB', label:'AL', defaultMsg:'{{ticker}} ({{interval}}) · CZF-MAKİNE AL (Long) sinyali ({{close}})' });
+    opts.push({ id:'ev:czf_sell', group:'fn',study:'ind:czf',studyName:'CZF RBB', label:'SAT', defaultMsg:'{{ticker}} ({{interval}}) · CZF-MAKİNE SAT (Short) sinyali ({{close}})' });
   }
   if (activeArsiMtf()) {
-    opts.push({ id:'ev:arsi_up', group:'fn', label:'🔔 ARSI MTF · Yükseliş Dönüşü (Yukarı Kesişim)', defaultMsg:'{{ticker}} ({{interval}}) · ARSI MTF yukarı kesişim ({{close}})' });
-    opts.push({ id:'ev:arsi_down', group:'fn', label:'🔔 ARSI MTF · Düşüş Dönüşü (Aşağı Kesişim)', defaultMsg:'{{ticker}} ({{interval}}) · ARSI MTF aşağı kesişim ({{close}})' });
+    opts.push({ id:'ev:arsi_up', group:'fn',study:'ind:arsi',studyName:'ARSI MTF', label:'🔔 ARSI MTF · Yükseliş Dönüşü (Yukarı Kesişim)', defaultMsg:'{{ticker}} ({{interval}}) · ARSI MTF yukarı kesişim ({{close}})' });
+    opts.push({ id:'ev:arsi_down', group:'fn',study:'ind:arsi',studyName:'ARSI MTF', label:'🔔 ARSI MTF · Düşüş Dönüşü (Aşağı Kesişim)', defaultMsg:'{{ticker}} ({{interval}}) · ARSI MTF aşağı kesişim ({{close}})' });
   }
   if (state.ind.cme) {
-    opts.push({ id:'ev:cme_fill', group:'fn', label:'🔔 CME Gaps · Açık CME Boşluğu Dolumu', defaultMsg:'{{ticker}} ({{interval}}) · Açık CME Gap bölgesi doldu ({{close}})' });
+    opts.push({ id:'ev:cme_fill', group:'fn',study:'ev:cme_fill',studyName:'CME Gap', label:'🔔 CME Gaps · Açık CME Boşluğu Dolumu', defaultMsg:'{{ticker}} ({{interval}}) · Açık CME Gap bölgesi doldu ({{close}})' });
   }
 
   // Active Pine Script Library Indicators & Strategies (Alarm Functions first, then Plot series)
   (state.lib && state.lib.act || []).forEach(inst => {
+    if (selected && !selected.has('pine:'+inst.uid)) return;
     const out = pineRunInst(inst);
     if (!out || out.err) return;
     const nm = out.displayTitle || out.libName || 'Pine';
@@ -12097,16 +12379,16 @@ function getAvailableAlertSources(symKey) {
   });
 
   // Built-in Indicator Numeric Series
-  if (state.ind.czf) opts.push({ id:'ind:czf', group:'series', label:'CZF-MAKİNE · Yön Değeri (1 / -1)' });
-  if (activeArsiMtf()) opts.push({ id:'ind:arsi', group:'series', label:'ARSI MTF · Grafik ARSI' });
+  if (state.ind.czf) opts.push({ id:'ind:czf', group:'series',study:'ind:czf',studyName:'CZF RBB', label:'CZF-MAKİNE · Yön Değeri (1 / -1)' });
+  if (activeArsiMtf()) opts.push({ id:'ind:arsi', group:'series',study:'ind:arsi',studyName:'ARSI MTF', label:'ARSI MTF · Grafik ARSI' });
   if (state.ind.ma) opts.push({ id:'ind:ma', group:'series', label:`MA (${state.indCfg.ma.len||20})` });
   if (state.ind.ema) opts.push({ id:'ind:ema', group:'series', label:`EMA (${state.indCfg.ema.len||50})` });
   if (state.ind.rsi) opts.push({ id:'ind:rsi', group:'series', label:`RSI (${state.indCfg.rsi.len||14})` });
   if (state.ind.vwap) opts.push({ id:'ind:vwap', group:'series', label:'Günlük VWAP' });
   if (state.ind.tpo && MODS.tpo.days.length) {
-    opts.push({ id:'ind:tpo_poc', group:'series', label:'TPO · POC (Kontrol Noktası)' });
-    opts.push({ id:'ind:tpo_vah', group:'series', label:'TPO · VAH (Değer Alanı Üst)' });
-    opts.push({ id:'ind:tpo_val', group:'series', label:'TPO · VAL (Değer Alanı Alt)' });
+    opts.push({ id:'ind:tpo_poc', group:'series',study:'ind:tpo_poc',studyName:'TPO', label:'TPO · POC (Kontrol Noktası)' });
+    opts.push({ id:'ind:tpo_vah', group:'series',study:'ind:tpo_poc',studyName:'TPO', label:'TPO · VAH (Değer Alanı Üst)' });
+    opts.push({ id:'ind:tpo_val', group:'series',study:'ind:tpo_poc',studyName:'TPO', label:'TPO · VAL (Değer Alanı Alt)' });
   }
 
   // ALL Drawings on this symbol
@@ -12255,7 +12537,7 @@ function fireTvAlarm(a, curVal, evMeta = null, eventBar = null) {
   } else {
     unreadAl++; updateAlBadge();
   }
-  if (nf.desktop && !evMeta?.systemDelivered) void systemAlarmNotification(a.name || a.sym, renderedMsg, a);
+  deliverIndicatorAlarm(a,renderedMsg,priceNow,now,evMeta);
   if (nf.hook && nf.hookUrl && /^https?:\/\//.test(nf.hookUrl)) {
     const body = { ticker:a.sym, interval:a.tf, price:priceNow, name:a.name, message:renderedMsg, time:new Date(now).toISOString(), ...(evMeta ? { order: evMeta } : {}) };
     sendWebhookPayload(nf.hookUrl, body).catch(() => {});
@@ -12271,11 +12553,12 @@ function closedPineAlarmInstance(src) {
 
 function checkClosedPineAlarms() {
   if (!bars.length || isLoading || !marketFeedOnline || replay.active || state.paused) return;
+  runIndicatorAlarms(curSym,curTf,bars);
   const now = Date.now(), lastIndex = bars.length - 1;
   const confirmedIndex = pineBarConfirmed(bars[lastIndex], curTf) ? lastIndex : lastIndex - 1;
 
   for (const alarm of state.alarms) {
-    if (alarm.sym !== curSym.s || (alarm.tf && alarm.tf !== curTf.k) || alarm.status !== 'active' || serverMonitorsAlarm(alarm)) continue;
+    if (alarm.indicatorMonitor || alarm.sym !== curSym.s || (alarm.tf && alarm.tf !== curTf.k) || alarm.status !== 'active' || serverMonitorsAlarm(alarm)) continue;
     const inst = closedPineAlarmInstance(alarm.src);
     if (!inst) continue;
     if (!alarm.openEnded && alarm.expiresAt && now > alarm.expiresAt) {
@@ -12313,7 +12596,7 @@ function checkPriceAlarms(s, prevTick, curTick) {
   const barArr = (s === curSym.s && bars.length) ? bars : (barsCache.get(s + '_' + curTf.k) || null);
   const lastBarTs = barArr && barArr.length ? barArr[barArr.length-1].t : Math.floor(now / curTf.ms) * curTf.ms;
   state.alarms.forEach(a => {
-    if (a.sym !== s || a.status !== 'active' || serverMonitorsAlarm(a) || closedPineAlarmInstance(a.src)) return;
+    if (a.indicatorMonitor || a.sym !== s || a.status !== 'active' || serverMonitorsAlarm(a) || closedPineAlarmInstance(a.src)) return;
     if (!a.openEnded && a.expiresAt && now > a.expiresAt) { a.status = 'done'; saveState(); renderAlarms(); return; }
     if (a.trigger === 'minute' && a.lastTriggeredAt && (now - a.lastTriggeredAt) < 60000) return;
     if (a.trigger === 'bar' && a.lastBarFired === lastBarTs) return;
@@ -12629,6 +12912,400 @@ $('#alarmCenterHistory').addEventListener('click',event=>{
   if (row.dataset.logtf && row.dataset.logtf!==curTf.k) setTimeframe(row.dataset.logtf);
 });
 
+const tvaLibraryModes = $('#tvaLibraryModes');
+let tvaStudy = '', tvaStudyMode = 'builtin', tvaStudyChoices = [], tvaStudySources = [];
+const alarmFrameGroups = new Map();
+const indicatorAlertRange = new Set(['enter_channel','exit_channel','inside_channel','outside_channel']);
+
+function alarmPineInstance(uid) {
+  if (uid?.startsWith('lib@')) {
+    const id = uid.slice(4);
+    if (libraryItem(id)?.code) return {id,uid,inputs:state.indicatorDefaults?.[id]?.inputs || {}};
+  }
+  return state.lib.act.find(instance=>instance.uid===uid);
+}
+
+function alarmDirection(value) {
+  const words = normTr(value);
+  const buy = /(?:^|[^A-Z])(?:AL|BUY|LONG)(?=[^A-Z]|$)/.test(words);
+  const sell = /(?:^|[^A-Z])(?:SAT|SELL|SHORT)(?=[^A-Z]|$)/.test(words);
+  return buy === sell ? '' : buy ? 'buy' : 'sell';
+}
+
+function indicatorAlarmOutput(instance,symbol,frame,sourceBars) {
+  const item = libraryItem(instance?.id);
+  if (!item?.code || !sourceBars.length) return null;
+  if (sourceBars === bars && symbol.s === curSym.s && frame.k === curTf.k && !instance.uid.startsWith('lib@')) return pineRunInst(instance);
+  const options = czfPineOptions(item,symbol,frame,instance.inputs,sourceBars);
+  return PusulaPine.run(item.code,sourceBars,{ext:modsExt,...options,lastConfirmed:options.lastConfirmed ?? pineBarConfirmed(sourceBars.at(-1),frame)});
+}
+
+function studyAlarmOptions(key,symbol,sourceRows,allSources) {
+  if (!key.startsWith('pine:')) return {
+    options:allSources.filter(option=>option.study===key || option.id===key),
+    thresholds:key==='ind:rsi' ? [[30,'Aşırı satım'],[70,'Aşırı alım']] : []
+  };
+  const uid = key.slice(5), inst = alarmPineInstance(uid), item = libraryItem(inst?.id);
+  if (!inst || !item) return {options:[],thresholds:[]};
+  const sample = {t:Date.now()-curTf.ms,c:100,o:100,h:101,l:99,v:1,confirmed:true};
+  const out = indicatorAlarmOutput(inst,symbol,curTf,sourceRows.length ? sourceRows : [sample]);
+  if (!out || out.err) return {options:[],thresholds:[]};
+  const conditions = out.alertConds || [];
+  const base = 'pine_sig:'+uid+':';
+  const options = [], directions = new Set(conditions.map(condition=>alarmDirection(condition.title) || alarmDirection(condition.message)));
+  const code = item.code.split('\n').filter(line=>!line.trimStart().startsWith('//')).join('\n');
+  for (const match of code.matchAll(/\balert\s*\(\s*(['"])(.*?)\1/g)) {
+    const direction = alarmDirection(match[2]);
+    if (direction) directions.add(direction);
+  }
+  const add = (id,label,group='fn',defaultMsg='')=>options.push({id,label,group,defaultMsg});
+  if (directions.has('buy')) add(base+'buy','AL');
+  if (directions.has('sell')) add(base+'sell','SAT');
+  if (directions.has('buy') && directions.has('sell')) add(base+'either','AL veya SAT (tek alarm)');
+  conditions.forEach(condition=>add('pine_ac:'+uid+':'+condition.id,condition.title,'fn',condition.message));
+  if (out.alertMeta?.hasAlertFn) add('pine_al:'+uid,'Herhangi bir alert() çağrısı');
+  if (out.alertMeta?.hasStratOrders) {
+    add('pine_ord:'+uid,'Tüm emir dolumları');
+    add('pine_ord_buy:'+uid,'AL emirleri');
+    add('pine_ord_sell:'+uid,'SAT emirleri');
+  }
+  const ichimokuNames = {Tenkan:'Dönüşüm çizgisi',Kijun:'Taban çizgisi','Senkou A':'Öncü A','Senkou B':'Öncü B',Chikou:'Gecikme çizgisi'};
+  out.plots.forEach((plot,index)=>{
+    if (!plot.hidden) add('pine:'+uid+':'+index,(item.id==='k_ichi' && ichimokuNames[plot.title]) || plot.title,'series');
+  });
+  const thresholds = (out.hl || []).filter(line=>Number.isFinite(line.price)).map(line=>[line.price,line.title || String(line.price)]);
+  for (const field of out.inputs || []) {
+    const label = normTr(field.title || field.key);
+    const value = inst.inputs?.[field.key] ?? field.def;
+    if (Number.isFinite(value) && /ESIK|THRESHOLD|OVERBOUGHT|OVERSOLD|ASIRI|UPPER (?:LEVEL|BAND)|LOWER (?:LEVEL|BAND)/.test(label)) thresholds.push([value,field.title || field.key]);
+  }
+  if (item.id==='k_rsi') thresholds.push([30,'Aşırı satım'],[70,'Aşırı alım']);
+  return {options,thresholds:[...new Map(thresholds.map(level=>[level[0],level])).values()]};
+}
+
+function alarmSourceStudy(src) {
+  return /^pine[^\s:]*:/.test(src) ? 'pine:'+src.split(':')[1]
+    : /^(?:ev:czf_|ind:czf)/.test(src) ? 'ind:czf'
+    : /^(?:ev:arsi_|ind:arsi)/.test(src) ? 'ind:arsi'
+    : /^ind:tpo_/.test(src) ? 'ind:tpo_poc' : src;
+}
+
+function refreshTvaStudy(requested='', target='') {
+  const symbol = resolveSym($('#tvaSymIn').value.trim()) || curSym;
+  const sourceRows = symbol.s===curSym.s ? bars : [];
+  const all = getAvailableAlertSources(symbol.s,target || $('#tvaTargetMode').value==='series' ? null : new Set([tvaStudy]));
+  const chartEntries = [...new Map(all.filter(option=>!option.id.startsWith('pine')).map(option=>{
+    const key=option.study || alarmSourceStudy(option.id);
+    return [key,{key,label:option.studyName || option.label}];
+  })).values()];
+  tvaStudyChoices = chartEntries.map(entry=>({...entry,mode:'builtin'}));
+  for (const item of libItems().filter(entry=>entry.code)) {
+    const instances = state.lib.act.filter(instance=>instance.id===item.id);
+    const uidList = instances.length ? instances.map(instance=>instance.uid) : ['lib@'+item.id];
+    for (const uid of uidList) tvaStudyChoices.push({
+      key:'pine:'+uid,label:item.shortName,mode:libraryDefaultById.has(item.id) && !state.lib.edits?.[item.id]?.code ? 'builtin' : 'custom'
+    });
+  }
+  const picker = $('#tvaStudySel'), choices = tvaStudyChoices.filter(entry=>entry.mode===tvaStudyMode);
+  if (!choices.some(entry=>entry.key===tvaStudy)) tvaStudy=choices[0]?.key || '';
+  picker.innerHTML = choices.length ? choices.map(entry=>'<option value="'+esc(entry.key)+'">'+esc(entry.label)+'</option>').join('') : '<option value="">Kayıt yok</option>';
+  picker.value = tvaStudy;
+  tvaLibraryModes.querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.alarmStudyMode===tvaStudyMode)));
+  const {options,thresholds} = studyAlarmOptions(tvaStudy,symbol,sourceRows,all);
+  tvaStudySources = options;
+  const source = $('#tvaSrcSel'), targetSeries = $('#tvaTargetSer');
+  source.innerHTML = options.length ? renderGroupedSourceOptions(options) : '<option value="">Alarm koşulu bulunamadı</option>';
+  if (options.some(option=>option.id===requested)) source.value=requested;
+  const targets = [...new Map([...options,...all].filter(option=>option.group!=='fn').map(option=>[option.id,option])).values()];
+  targetSeries.innerHTML = renderGroupedSourceOptions(targets,true);
+  if (targets.some(option=>option.id===target)) targetSeries.value=target;
+  $('#tvaThresholds').innerHTML = thresholds.map(([value,label])=>'<button type="button" class="tva-var-chip" data-alarm-level="'+esc(String(value))+'">'+esc(label)+' · '+esc(String(value))+'</button>').join('');
+  $('#tvaSaveBtn').disabled = !source.value;
+  updateAlarmFrameStatus();
+}
+
+function updateAlarmFrameStatus() {
+  $('#tvaFrameStatus').textContent = $('#tvaSrcSel').value === 'price' ? '' :
+    'Gösterge hesaplaması PusulaChart açıkken izlenir.';
+}
+
+function defaultStudyThreshold() {
+  const level = $('#tvaThresholds [data-alarm-level]');
+  if (level && !isPineEventSrc($('#tvaSrcSel').value)) $('#tvaVal1').value=level.dataset.alarmLevel;
+}
+
+function indicatorAlarmBarValue(src, index, frame, symbol, rows, out) {
+  if (index < 0) return null;
+  const [,uid,plot] = src.split(':');
+  if (src.startsWith('pine:')) {
+    const line = out(uid)?.plots[Number(plot)];
+    return line?.v[index];
+  }
+  if (src === 'price') return rows[index].c;
+  if (src === 'ind:volume') return rows[index].v;
+  if (src === 'ind:czf') return computeCzfSignals(rows).pos[index];
+  if (src === 'ind:arsi') return arsiAlarmPlots(rows,activeArsiMtf(),frame)[0]?.v[index];
+  if (src.startsWith('drawing:')) return getDrawingPriceAt(symbol.s,src.slice(8),rows[index].t);
+  if (src.startsWith('ind:tpo_') && (symbol.s!==curSym.s || frame.k!==curTf.k)) return null;
+  return evalAlertSeriesValue({sym:symbol.s,src},rows.slice(0,index+1));
+}
+
+function indicatorAlarmHit(alarm,index,frame,symbol,rows,out) {
+  const [kind,uid,tag] = alarm.src.split(':');
+  if (kind === 'ev') return nativeIndicatorAlarmHit(alarm.src,index,frame,symbol,rows);
+  if (isPineEventSrc(alarm.src)) {
+    const result=out(uid);
+    if (!result || result.err || result.waitingForFeeds) return null;
+    const condition=(result.alertConds || []).find(entry=>kind==='pine_ac' && entry.id===tag && entry.bars.includes(index) ||
+      kind==='pine_sig' && entry.bars.includes(index) && signalMatches(alarmDirection(entry.title) || alarmDirection(entry.message),tag));
+    if (condition) return {overrideMsg:alarm.message || condition.message || condition.title,action:alarmDirection(condition.title)};
+    if (kind==='pine_al' || kind==='pine_sig') {
+      const hit=(result.alerts || []).findLast(entry=>entry.i===index && (kind==='pine_al' || signalMatches(alarmDirection(entry.message),tag)));
+      return hit ? {overrideMsg:hit.message || alarm.message,action:alarmDirection(hit.message)} : null;
+    }
+    if (kind.startsWith('pine_ord')) return (result.orderAlerts || []).findLast(entry=>entry.i===index &&
+      (kind==='pine_ord' || (kind==='pine_ord_buy' ? entry.action==='buy' : entry.action==='sell'))) || null;
+    return null;
+  }
+  const value = (src,at)=>indicatorAlarmBarValue(src,at,frame,symbol,rows,out);
+  const target = at=>alarm.targetMode==='series' ? value(alarm.targetSer,at) : alarm.val1;
+  const drawing = alarm.src.startsWith('drawing:');
+  const cur = value(drawing?'price':alarm.src,index), goal = drawing ? value(alarm.src,index) : target(index);
+  const previous = value(drawing?'price':alarm.src,index-1), previousGoal = drawing ? value(alarm.src,index-1) : target(index-1);
+  const sampleKey = rows[index].t;
+  const live = alarm.trigger!=='bar_close' && !pineBarConfirmed(rows[index],frame);
+  const sample = live ? alarmPrevVal.get(alarm.id) : null;
+  if (live && Number.isFinite(cur) && Number.isFinite(goal)) alarmPrevVal.set(alarm.id,{cur,goal,t:sampleKey});
+  const before = sample?.t===sampleKey ? sample.cur : previous;
+  const beforeGoal = sample?.t===sampleKey ? sample.goal : previousGoal;
+  if (!Number.isFinite(cur)) return null;
+  if (indicatorAlertRange.has(alarm.op)) {
+    const low=Math.min(alarm.val1,alarm.val2), high=Math.max(alarm.val1,alarm.val2);
+    const inside=cur>=low && cur<=high, wasInside=before>=low && before<=high;
+    const hit={inside_channel:inside,outside_channel:!inside,enter_channel:Number.isFinite(before)&&!wasInside&&inside,
+      exit_channel:Number.isFinite(before)&&wasInside&&!inside};
+    return hit[alarm.op] ? {} : null;
+  }
+  if (alarm.op.startsWith('moving_')) {
+    const ref=value(alarm.src,index-(alarm.moveBars || 1));
+    if (!Number.isFinite(ref) || (alarm.op.endsWith('_pct') && !ref)) return null;
+    const delta=(cur-ref)*(alarm.op.includes('_down')?-1:1);
+    return (alarm.op.endsWith('_pct') ? 100*delta/Math.abs(ref) : delta) >= alarm.moveVal ? {} : null;
+  }
+  if (!Number.isFinite(goal)) return null;
+  if (alarm.op==='greater' || alarm.op==='less') return (alarm.op==='greater'?cur>goal:cur<goal) ? {} : null;
+  if (!Number.isFinite(before) || !Number.isFinite(beforeGoal)) return null;
+  const up=(before<beforeGoal && cur>=goal)||(before===beforeGoal && cur>goal);
+  const down=(before>beforeGoal && cur<=goal)||(before===beforeGoal && cur<goal);
+  return (alarm.op==='crossing_up'?up:alarm.op==='crossing_down'?down:up||down) ? {} : null;
+}
+
+function signalMatches(direction,tag) { return !!direction && (tag==='either' || tag===direction); }
+
+function nativeIndicatorAlarmHit(src,index,frame,symbol,rows) {
+  if (src.startsWith('ev:czf_')) {
+    const signal=computeCzfSignals(rows).signals.find(entry=>entry.i===index);
+    const direction=signal?.type==='LONG'?'buy':signal?.type==='SHORT'?'sell':'';
+    return signalMatches(direction,src==='ev:czf_any'?'either':src.slice(7)) ? {action:direction} : null;
+  }
+  if (src.startsWith('ev:arsi_')) {
+    const [plot,avg]=arsiAlarmPlots(rows,activeArsiMtf(),frame);
+    const last=plot?.v[index-1], previous=avg?.v[index-1], now=plot?.v[index], average=avg?.v[index];
+    if (![last,previous,now,average].every(Number.isFinite)) return null;
+    return (src==='ev:arsi_up' ? last<=previous && now>average : last>=previous && now<average) ? {} : null;
+  }
+  if (src==='ev:cme_fill' && symbol.s===curSym.s && MODS.cme?.gaps.some(gap=>
+    !gap.filled && rows[index].h>=Math.min(gap.lo,gap.hi) && rows[index].l<=Math.max(gap.lo,gap.hi))) return {};
+  return null;
+}
+
+function runIndicatorAlarms(symbol,frame,rows) {
+  if (replay.active || state.paused || !rows.length) return;
+  const now=Date.now(), latest=rows.length-1, confirmed=pineBarConfirmed(rows[latest],frame)?latest:latest-1;
+  const outputs = new Map();
+  const out = uid=>{
+    if (!outputs.has(uid)) outputs.set(uid,indicatorAlarmOutput(alarmPineInstance(uid),symbol,frame,rows));
+    return outputs.get(uid);
+  };
+  for (const alarm of state.alarms) {
+    if (!alarm.indicatorMonitor || alarm.sym!==symbol.s || alarm.tf!==frame.k || alarm.status!=='active') continue;
+    if (!alarm.openEnded && alarm.expiresAt && now>alarm.expiresAt) {alarm.status='done';saveState();renderAlarms();continue;}
+    if (alarm.trigger==='minute' && now-(alarm.lastTriggeredAt||0)<60000) continue;
+    const index=alarm.trigger==='bar_close'?confirmed:latest, bar=rows[index];
+    if (!bar || pineBarCloseTime(bar,frame)<=(alarm.createdAt || 0) ||
+      (alarm.lastBarFired===bar.t && (isPineEventSrc(alarm.src)||['bar','bar_close'].includes(alarm.trigger)))) continue;
+    const hit=indicatorAlarmHit(alarm,index,frame,symbol,rows,out);
+    if (hit) {
+      alarm.lastBarFired=bar.t;
+      const price=hit.price ?? bar.c;
+      fireTvAlarm(alarm,price,{...hit,deliveryPrice:price},bar);
+    }
+  }
+}
+
+async function pollIndicatorAlarms() {
+  if (replay.active || state.paused) return;
+  const groups=new Map();
+  for (const alarm of state.alarms) {
+    if (!alarm.indicatorMonitor || alarm.status!=='active') continue;
+    const symbol=resolveSym(alarm.sym), frame=ALL_TFS.find(entry=>entry.k===alarm.tf);
+    if (symbol && frame) groups.set(symbol.s+'|'+frame.k,{symbol,frame});
+  }
+  for (const key of alarmFrameGroups.keys()) if (!groups.has(key)) alarmFrameGroups.delete(key);
+  await Promise.all([...groups].map(async ([key,{symbol,frame}])=>{
+    if (symbol.s===curSym.s && frame.k===curTf.k && !isLoading && marketFeedOnline && bars.length) {
+      runIndicatorAlarms(symbol,frame,bars); return;
+    }
+    if (Date.now()-(alarmFrameGroups.get(key)||0)<19000) return;
+    alarmFrameGroups.set(key,Date.now());
+    try { runIndicatorAlarms(symbol,frame,await fetchBarsFor(symbol,frame,500)); } catch (_) {}
+  }));
+}
+
+setInterval(pollIndicatorAlarms,20000);
+
+function alarmDeviceKind() {
+  return navigator.userAgentData?.mobile || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1) ? 'phone' : 'desktop';
+}
+const routedAlarmChannels = ['phone','desktop','telegram','email','discord'];
+const channelNode = {phone:'#tvaNotifPhone',desktop:'#tvaNotifDesk',telegram:'#tvaNotifTelegram',email:'#tvaNotifEmail',discord:'#tvaNotifDiscord'};
+let explicitAlarmRoutes = false;
+
+function selectTvaAlarmStudy(src='price',target='') {
+  tvaStudy=alarmSourceStudy(src);
+  const instance=tvaStudy.startsWith('pine:') ? alarmPineInstance(tvaStudy.slice(5)) : null;
+  tvaStudyMode=instance && (!libraryDefaultById.has(instance.id) || state.lib.edits?.[instance.id]?.code) ? 'custom' : 'builtin';
+  refreshTvaStudy(src,target);
+  if (src && $('#tvaSrcSel').value!==src && editAlarmId) {
+    $('#tvaSrcSel').add(new Option('Önceki koşul mevcut değil','',true,true));
+    $('#tvaSaveBtn').disabled=true;
+  }
+}
+
+function readAlarmRoutes() {
+  return explicitAlarmRoutes ? routedAlarmChannels.filter(channel=>$(channelNode[channel]).checked) : undefined;
+}
+
+function setAlarmRoutes(notify) {
+  explicitAlarmRoutes = Array.isArray(notify.routes);
+  for (const channel of routedAlarmChannels) $(channelNode[channel]).checked = explicitAlarmRoutes
+    ? notify.routes.includes(channel) : Boolean(notify.desktop && channel === alarmDeviceKind());
+  renderTvaChannelStatus();
+}
+
+function renderTvaChannelStatus() {
+  if (typeof pushChannels === 'undefined') return;
+  const current = alarmDeviceKind(), local = typeof Notification!=='undefined' && Notification.permission==='granted';
+  const linked = {phone:pushChannels.phone || current==='phone' && local,desktop:pushChannels.desktop || current==='desktop' && local,
+    telegram:pushChannels.telegram,email:pushChannels.email,discord:pushChannels.discord,hook:!!validAlarmWebhook($('#tvaHookUrl').value)};
+  for (const line of $$('#tvaPane-notify [data-alarm-channel]')) {
+    const key = line.dataset.alarmChannel;
+    line.querySelector('small').textContent = linked[key] ? 'Bağlı' : 'Bağlı değil';
+    line.querySelector('button').textContent = linked[key] ? 'Ayarla' : 'Bağla';
+  }
+}
+
+function validAlarmWebhook(raw) {
+  try { const url=new URL(raw); return url.protocol==='https:' && !url.username && !url.password ? url.href : ''; }
+  catch (_) { return ''; }
+}
+
+function connectTvaChannel(channel) {
+  if (channel==='hook') { $('#tvaHookUrl').focus(); return; }
+  if (channel==='email') {
+    $('#tvaRelayStatus').textContent='E-posta için alarm Worker’ında RESEND_API_KEY, ALARM_EMAIL_FROM ve ALARM_EMAIL_TO ayarlanır.';
+    return;
+  }
+  if ((channel==='phone' || channel==='desktop') && channel===alarmDeviceKind() && typeof Notification!=='undefined' && Notification.permission==='default') {
+    void requestAlarmPermission().then(renderTvaChannelStatus);
+    return;
+  }
+  const settings = $('#tvaConnectionHelp');
+  settings.hidden = !settings.hidden;
+  if (!settings.hidden) settings.focus();
+}
+
+$('#tvaPane-notify').addEventListener('click',event=>{
+  const button=event.target.closest('[data-channel-connect]');
+  if (button) connectTvaChannel(button.dataset.channelConnect);
+});
+for (const channel of routedAlarmChannels) $(channelNode[channel]).addEventListener('change',event=>{
+  explicitAlarmRoutes = true;
+  if (event.target.checked && channel===alarmDeviceKind() && typeof Notification!=='undefined' && Notification.permission==='default') {
+    void requestAlarmPermission().then(renderTvaChannelStatus);
+  }
+});
+$('#tvaHookUrl').addEventListener('input',renderTvaChannelStatus);
+$('#tvaOpenChannels').onclick = () => {
+  closeAlarmEditor();
+  openAlarmCenter('settings');
+  const back = $('#tvaReturnFromConnections');
+  back.hidden=false;
+  back.focus();
+};
+$('#tvaReturnFromConnections').onclick = event => {
+  event.target.hidden=true;
+  renderTvaChannelStatus();
+  showAlarmEditor();
+};
+$('#tvaNotifyShortcut').onclick = () => switchTvaTab('notify');
+tvaLibraryModes.onclick = event => {
+  const button = event.target.closest('[data-alarm-study-mode]');
+  if (!button) return;
+  tvaStudyMode = button.dataset.alarmStudyMode;
+  refreshTvaStudy();
+  defaultStudyThreshold();
+  $('#tvaSrcSel').onchange();
+};
+$('#tvaStudySel').onchange = event => {
+  tvaStudy=event.target.value;
+  refreshTvaStudy();
+  defaultStudyThreshold();
+  $('#tvaSrcSel').onchange();
+};
+$('#tvaSymIn').onchange = event => {
+  const symbol=resolveSym(event.target.value.trim());
+  if (!symbol) { event.target.setCustomValidity('Geçerli bir parite gir.');event.target.reportValidity();return; }
+  event.target.setCustomValidity('');
+  event.target.value=symbol.s;
+  refreshTvaStudy($('#tvaSrcSel').value,$('#tvaTargetSer').value);
+  syncTvaOpRows();
+};
+$('#tvaThresholds').onclick = event=>{
+  const chip=event.target.closest('[data-alarm-level]');
+  if (!chip) return;
+  $('#tvaTargetMode').value='value';
+  $('#tvaVal1').value=chip.dataset.alarmLevel;
+  syncTvaOpRows();
+};
+$('#tvaFrequency').onchange = event=>{
+  $$('#tvaTrigGrid .tva-trig-btn').forEach(button=>button.classList.toggle('on',button.dataset.tvatrig===event.target.value));
+};
+function syncTvaFrequency() {
+  $('#tvaFrequency option[value=every]').disabled = $('#tvaSrcSel').value !== 'price';
+  $('#tvaFrequency').value = $('#tvaTrigGrid .tva-trig-btn.on')?.dataset.tvatrig || 'once';
+}
+
+function deliverIndicatorAlarm(alarm,body,price,now,meta) {
+  const notify = alarm.notify || {}, routes = notify.routes;
+  if (!Array.isArray(routes)) {
+    if (notify.desktop && !meta?.systemDelivered) void systemAlarmNotification(alarm.name || alarm.sym,body,alarm);
+    return;
+  }
+  const device = alarmDeviceKind();
+  if (meta?.systemDelivered) return;
+  const local = !meta?.systemDelivered && routes.includes(device);
+  if (local) void systemAlarmNotification(alarm.name || alarm.sym,body,alarm);
+  if (!routes.length || !pushToken || !pushConfig?.routedAlarms) return;
+  const channels = routes.filter(channel=>['telegram','email','discord'].includes(channel) || sharedGroup && ['phone','desktop'].includes(channel));
+  if (!channels.length) return;
+  void pushApi('deliver',{channels,title:alarm.name || alarm.sym,body,symbol:alarm.sym,tf:alarm.tf,price,
+    sound:notify.sound !== false && state.set.alarmSound !== false,alarmId:alarm.id,eventTime:now}).then(result=>{
+    if (result.failed) showPushStatus('Bazı alarm bildirimleri iletilemedi.');
+  }).catch(error=>showPushStatus(error.message));
+}
+
 function syncTvaOpRows() {
   const srcV = $('#tvaSrcSel').value;
   const everyBtn = $('#tvaEveryTrig');
@@ -12643,6 +13320,9 @@ function syncTvaOpRows() {
   const isPineEv = isPineEventSrc(srcV);
   const isDrawSrc = String(srcV).startsWith('drawing:');
   $('#tvaOpSel').classList.toggle('hidden', isPineEv);
+  $('#tvaOpLabel').classList.toggle('hidden', isPineEv);
+  $('#tvaThresholds').classList.toggle('hidden',isPineEv);
+  syncTvaFrequency();
   $('#tvaPineEventNote').classList.toggle('hidden', !isPineEv);
   const op = $('#tvaOpSel').value;
   const isChan = !isPineEv && !isDrawSrc && ['enter_channel','exit_channel','inside_channel','outside_channel'].includes(op);
@@ -12666,7 +13346,7 @@ function readTvaTemplate() {
     trigger: trigBtn ? trigBtn.dataset.tvatrig : 'once', openEnded: $('#tvaOpenEnded').checked,
     expiresIn: isFinite(exp) ? Math.max(0, exp - Date.now()) : 30 * 864e5,
     alarmName: $('#tvaNameIn').value, message: $('#tvaMsgIn').value,
-    notify: { pop:$('#tvaNotifPop').checked, sound:$('#tvaNotifSound').checked, tone:$('#tvaSoundTone').value, dur:$('#tvaSoundDur').value, desktop:$('#tvaNotifDesk').checked, hook:$('#tvaNotifHook').checked, hookUrl:$('#tvaHookUrl').value }
+    notify: { routes:readAlarmRoutes(),pop:$('#tvaNotifPop').checked, sound:$('#tvaNotifSound').checked, tone:$('#tvaSoundTone').value, dur:$('#tvaSoundDur').value, desktop:$('#tvaNotifDesk').checked, hook:$('#tvaNotifHook').checked, hookUrl:$('#tvaHookUrl').value }
   };
 }
 function renderTvaTemplates(selected = '') {
@@ -12678,6 +13358,7 @@ function renderTvaTemplates(selected = '') {
 function applyTvaTemplate(id) {
   const tpl = (state.alarmTemplates || []).find(t => t.id === id); if (!tpl) return;
   const setIfPresent = (selId, value) => { const el = $(selId); if ([...el.options].some(o => o.value === value)) el.value = value; };
+  selectTvaAlarmStudy(tpl.src,tpl.targetSer);
   setIfPresent('#tvaTfSel', tpl.tf); setIfPresent('#tvaSrcSel', tpl.src); setIfPresent('#tvaOpSel', tpl.op); setIfPresent('#tvaTargetMode', tpl.targetMode); syncTvaOpRows();
   setIfPresent('#tvaTargetSer', tpl.targetSer);
   $('#tvaVal1').value = tpl.val1 ?? ''; $('#tvaChanLo').value = tpl.val2 ?? ''; $('#tvaChanUp').value = tpl.val1 ?? '';
@@ -12689,10 +13370,12 @@ function applyTvaTemplate(id) {
   $('#tvaNameIn').value = tpl.alarmName || ''; $('#tvaMsgIn').value = tpl.message || '';
   const nf = tpl.notify || {}; $('#tvaNotifPop').checked = nf.pop !== false; $('#tvaNotifSound').checked = nf.sound !== false;
   $('#tvaSoundTone').value = Object.hasOwn(alarmTonePatterns,nf.tone) ? nf.tone : alarmToneDefault; $('#tvaSoundDur').value = String(nf.dur || 1); $('#tvaNotifDesk').checked = !!nf.desktop; $('#tvaNotifHook').checked = !!nf.hook; $('#tvaHookUrl').value = nf.hookUrl || '';
+  setAlarmRoutes(nf); syncTvaFrequency();
   $('#tvaTplName').value = tpl.label || '';
 }
 function switchTvaTab(tab) {
   tvaActiveTab = tab;
+  if (tab==='notify') renderTvaChannelStatus();
   $$('#tvaTabs button').forEach(b => b.classList.toggle('on', b.dataset.tvatab === tab));
   ['settings','message','notify'].forEach(k => $('#tvaPane-'+k).classList.toggle('hidden', k !== tab));
 }
@@ -12708,14 +13391,13 @@ function openTvAlarmModal(preset = {}) {
   $('#tvaModalTitle').textContent = existing ? '⏰ Alarmı Düzenle' : `⏰ Alarm Oluştur · ${symKey}`;
   $('#tvaSaveBtn').textContent = existing ? 'Kaydet' : 'Oluştur';
   $('#tvaSymIn').value = symKey;
+  $('#tvaTargetMode').value=existing?.targetMode || 'value';
   $('#tvaTfSel').innerHTML = ALL_TFS.map(tf => `<option value="${tf.k}" ${(existing?existing.tf:curTf.k)===tf.k?'selected':''}>${tf.lbl} (${tf.k})</option>`).join('');
 
-  const srcs = getAvailableAlertSources(symKey);
-  $('#tvaSrcSel').innerHTML = renderGroupedSourceOptions(srcs, false);
-  $('#tvaTargetSer').innerHTML = renderGroupedSourceOptions(srcs, true);
-
   const initSrc = existing ? existing.src : (preset.src || 'price');
-  if (srcs.some(x => x.id === initSrc)) $('#tvaSrcSel').value = initSrc;
+  $('#tvaSymbolHints').innerHTML = SYMS.map(symbol=>'<option value="'+esc(symbol.s)+'">'+esc(symbol.n)+'</option>').join('');
+  selectTvaAlarmStudy(initSrc,existing?.targetSer);
+  const srcs=tvaStudySources;
   const defaults = state.alarmDefaults?.[isPineEventSrc(initSrc) ? 'event' : initSrc.startsWith('drawing:') ? 'drawing' : 'series'] || {};
   const op = existing?.op || preset.op || defaults.op || 'crossing';
   $('#tvaOpSel').value = Object.hasOwn(TVA_OPS,op) ? op : 'crossing';
@@ -12733,7 +13415,8 @@ function openTvAlarmModal(preset = {}) {
   $('#tvaMoveVal').value = existing?.moveVal || defaults.moveVal || 1;
   $('#tvaMoveBars').value = existing?.moveBars || defaults.moveBars || 1;
 
-  const trig = existing?.trigger || defaults.trigger || 'once';
+  if (!existing && preset.val1==null && initSrc!=='price') defaultStudyThreshold();
+  const trig = existing?.trigger || (initSrc!=='price' && defaults.trigger==='every' ? 'bar' : defaults.trigger) || (initSrc==='price' ? 'once' : 'bar');
   $$('#tvaTrigGrid .tva-trig-btn').forEach(b => b.classList.toggle('on', b.dataset.tvatrig === trig));
 
   const expTs = existing ? (existing.expiresAt || Date.now() + 30*864e5) : (Date.now() + 30*864e5);
@@ -12757,6 +13440,9 @@ function openTvAlarmModal(preset = {}) {
   $('#tvaNotifHook').checked = !!nf.hook;
   $('#tvaHookUrl').value = nf.hookUrl || '';
 
+  setAlarmRoutes(nf);
+  $('#tvaRelayStatus').textContent='';
+  $('#tvaConnectionHelp').hidden=true;
   switchTvaTab('settings');
   syncTvaOpRows();
   renderTvaTemplates();
@@ -12768,12 +13454,17 @@ $('#alCreateTopBtn').onclick = () => openTvAlarmModal();
 $('#tvaCloseBtn').onclick = $('#tvaCancelBtn').onclick = closeAlarmEditor;
 $('#tvaTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tvatab]'); if (b) switchTvaTab(b.dataset.tvatab); });
 $('#tvaOpSel').onchange = syncTvaOpRows;
-$('#tvaTargetMode').onchange = syncTvaOpRows;
+$('#tvaTargetMode').onchange = () => {
+  if ($('#tvaTargetMode').value==='series') refreshTvaStudy($('#tvaSrcSel').value,$('#tvaTargetSer').value);
+  syncTvaOpRows();
+};
 $('#tvaSrcSel').onchange = () => {
   syncTvaOpRows();
   const v = $('#tvaSrcSel').value;
-  const srcs = getAvailableAlertSources($('#tvaSymIn').value.trim() || curSym.s);
+  const srcs = tvaStudySources;
+  updateAlarmFrameStatus();
   const obj = srcs.find(x => x.id === v);
+  $('#tvaSaveBtn').disabled=!v;
   if (obj && !editAlarmId) $('#tvaNameIn').value = obj.label;
   if (v.startsWith('pine_ord')) {
     $('#tvaMsgIn').value = '{"ticker":"{{ticker}}","action":"{{strategy.order.action}}","qty":"{{strategy.order.contracts}}","price":"{{strategy.order.price}}","id":"{{strategy.order.id}}","msg":"{{strategy.order.alert_message}}"}';
@@ -12787,6 +13478,7 @@ $('#tvaOpenEnded').onchange = (e) => { $('#tvaExpIn').disabled = e.target.checke
 $('#tvaTrigGrid').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tvatrig]'); if (!b) return;
   $$('#tvaTrigGrid .tva-trig-btn').forEach(x => x.classList.toggle('on', x === b));
+  syncTvaFrequency();
 });
 $('#tvaTplSel').onchange = (e) => { if (e.target.value) applyTvaTemplate(e.target.value); };
 $('#tvaTplSave').onclick = () => {
@@ -12826,11 +13518,9 @@ $('#tvaHookTestBtn').onclick = async () => {
     toast('✕ Webhook hatası: ' + (e.message || e));
   }
 };
-$('#tvaNotifDesk').onchange = (e) => {
-  if (e.target.checked && 'Notification' in window && Notification.permission === 'default') void requestAlarmPermission();
-};
 $('#tvaTestFireBtn').onclick = () => {
   const sObj = resolveSym($('#tvaSymIn').value);
+  if (!sObj) {toast('Geçerli bir parite seç.');return;}
   const fake = {
     sym: sObj.s, tf: $('#tvaTfSel').value, op: $('#tvaOpSel').value,
     name: $('#tvaNameIn').value.trim() || `${sObj.s} Test Alarmı`,
@@ -12845,19 +13535,25 @@ $('#tvaTestFireBtn').onclick = () => {
   });
 };
 $('#tvaSaveBtn').onclick = () => {
-  const sym = $('#tvaSymIn').value.trim() || curSym.s;
+  const symbol = resolveSym($('#tvaSymIn').value.trim());
+  if (!symbol) {toast('Geçerli bir parite seç.');return;}
+  const sym = symbol.s;
   const srcV = $('#tvaSrcSel').value;
   const op = $('#tvaOpSel').value;
   const isChan = !isPineEventSrc(srcV) && !srcV.startsWith('drawing:') && ['enter_channel','exit_channel','inside_channel','outside_channel'].includes(op);
   const isMove = !isPineEventSrc(srcV) && !srcV.startsWith('drawing:') && String(op).startsWith('moving_');
   const val1 = isChan ? parseFloat($('#tvaChanUp').value) : parseFloat($('#tvaVal1').value);
   const val2 = isChan ? parseFloat($('#tvaChanLo').value) : val1;
+  if (!srcV || (isChan && !Number.isFinite(val2))) {toast('Geçerli bir koşul ve değer seç.');return;}
+  const hookUrl=validAlarmWebhook($('#tvaHookUrl').value.trim());
+  if ($('#tvaNotifHook').checked && !hookUrl) {toast('Geçerli bir HTTPS webhook adresi gir.');return;}
   if (!isPineEventSrc(srcV) && !srcV.startsWith('drawing:') && !isMove && $('#tvaTargetMode').value === 'value' && !isFinite(val1)) { toast('Lütfen geçerli bir hedef değer girin.'); return; }
   const trigBtn = $('#tvaTrigGrid .tva-trig-btn.on');
   const srcOpt = $('#tvaSrcSel').selectedOptions[0], tgtOpt = $('#tvaTargetSer').selectedOptions[0];
   const obj = {
     id: editAlarmId || newAlarmId(),
     sym, tf: $('#tvaTfSel').value,
+    indicatorMonitor:srcV!=='price' || $('#tvaTargetMode').value==='series',
     src: srcV, srcLabel: srcOpt ? srcOpt.textContent : 'Fiyat',
     op, targetMode: $('#tvaTargetMode').value,
     val1: isFinite(val1) ? val1 : 0, val2: isFinite(val2) ? val2 : 0, price: isFinite(val1) ? val1 : 0,
@@ -12871,10 +13567,14 @@ $('#tvaSaveBtn').onclick = () => {
     notify: {
       pop: $('#tvaNotifPop').checked, sound: $('#tvaNotifSound').checked,
       tone: $('#tvaSoundTone').value || alarmToneDefault, dur: +$('#tvaSoundDur').value || alarmDurationDefault,
-      desktop: $('#tvaNotifDesk').checked, hook: $('#tvaNotifHook').checked, hookUrl: $('#tvaHookUrl').value.trim()
+      desktop: readAlarmRoutes()?.includes('phone') || $('#tvaNotifDesk').checked || (!explicitAlarmRoutes && $('#tvaNotifPhone').checked),
+      routes:readAlarmRoutes(),hook:$('#tvaNotifHook').checked,hookUrl
     },
     status: 'active', createdAt: Date.now(), lastTriggeredAt: 0, fireCount: 0
   };
+  if (state.alarms.find(item=>item.id===editAlarmId)?.sharedGroup && (obj.notify.routes || obj.indicatorMonitor)) {
+    toast('Bu ortak fiyat alarmı için cihaz bildirimleri Alarm Merkezi üzerinden yönetilir.'); return;
+  }
   const isShared = editAlarmId
     ? state.alarms.some(item=>item.id===editAlarmId && item.sharedGroup)
     : Boolean(sharedGroup && toSharedRule(obj));
@@ -12884,6 +13584,7 @@ $('#tvaSaveBtn').onclick = () => {
     return;
   }
   if (!commitTvAlarm(obj,editAlarmId,true)) return;
+  if (obj.indicatorMonitor) void pollIndicatorAlarms();
   closeAlarmEditor();
   if (isShared) return;
   toast(editAlarmId ? '⏰ Alarm güncellendi.' : `⏰ Alarm oluşturuldu: ${obj.name}`);
@@ -13466,7 +14167,7 @@ function savePineEditor({toChart=false}={}) {
   if (!current?.native) value.code = fields.code;
 
   const lib = {...state.lib,edits:{...state.lib.edits},user:state.lib.user.slice(),act:state.lib.act.slice()};
-  if (libraryDefaultById.has(id)) lib.edits[id] = value;
+  if (libraryDefaultById.has(id)) lib.edits[id] = {...lib.edits[id],...value};
   else {
     const index = lib.user.findIndex(entry => entry.id === id);
     if (index === -1) lib.user.push(value);
@@ -15712,7 +16413,7 @@ async function pushApi(action, body, code = '') {
   if (code) headers['X-Pusula-Enrollment'] = code;
   const response = await fetch(endpoint, {
     method:body ? 'POST' : 'GET', headers, credentials:'omit',
-    redirect:'error', body:body && JSON.stringify(body), signal:AbortSignal.timeout(10000)
+    redirect:'error', body:body && JSON.stringify(action==='sync'?{...body,deviceKind:alarmDeviceKind()}:body), signal:AbortSignal.timeout(10000)
   });
   if (!response.ok) {
     const detail = await response.json().catch(() => ({}));
@@ -15722,7 +16423,7 @@ async function pushApi(action, body, code = '') {
 }
 function backgroundRule(a) {
   const symbol = resolveSym(a.sym);
-  if (a.status !== 'active' || a.expiresAt && !a.openEnded && a.expiresAt <= Date.now() || a.src !== 'price'
+  if (a.indicatorMonitor || Array.isArray(a.notify?.routes) || a.status !== 'active' || a.expiresAt && !a.openEnded && a.expiresAt <= Date.now() || a.src !== 'price'
       || !a.notify?.desktop || a.targetMode === 'series' || !backgroundOperators.has(a.op) ||
       !['once','minute','every'].includes(a.trigger) || symbol?.src !== 'bn' || !/^al_[a-z0-9_]{1,60}$/i.test(a.id)
       || !/^[A-Z0-9]{3,20}$/.test(symbol.id) || !Number.isFinite(a.val1) || a.val1 <= 0) return null;
@@ -15881,6 +16582,7 @@ $('#pushTest').onclick = async () => {
 };
 const chStatus = $('#chStatus');
 function showChannels() {
+  renderTvaChannelStatus();
   const on = value => value ? '✓' : '—';
   chStatus.textContent = 'Kanallar: Tarayıcı ' + on(pushChannels.push) + ' · Telegram ' + on(pushChannels.telegram) + ' · Discord ' + on(pushChannels.discord);
   $('#tgLink').textContent = pushChannels.telegram ? 'Telegram bağlantısını kaldır' : 'Telegram’ı bağla';
