@@ -3778,6 +3778,58 @@ var PINE_GROUP_NAMES={tumu:'Tümü',fav:'Favoriler',cblab:'CB Lab',birlesik:'Bir
 const CZF_PINE_ID = 'p_czf_makine_rbb_vwap';
 const OPEN_INTEREST_ID = 'p_open_interest';
 const OPEN_INTEREST_SOURCE = "//@version=5\nindicator(\"Open Interest\", \"OI\", format = format.volume)\n\nstring measure = input.string('USD', 'Measure', options = ['USD', 'COIN'])\nstring view = input.string('OI', 'View', options = ['OI', 'OI Change'])\nbool   binance = input.bool(true, \"Add Binance USD.P OI\")\nbool   overwriteBinance = input.bool(true, \"Override to Binance USDT.P\")\nbool   overwriteSymbol = input.bool(false, \"Override symbol\", inline = \"Override symbol\")\nstring ticker = input.symbol(\"\", \"\", inline = \"Override symbol\")\n\nbool   zShow = input.bool(true, 'Show Z-Score Highlight', group = \"Z-Score Settings\")\nint    zLength = input.int(200, \"Z Length\", minval=1, group=\"Z-Score Settings\")\nfloat  mult = input.float(3, \"Z Threshold\", minval=0.01, step=0.1, group=\"Z-Score Settings\")\n\n// --- YENİ EKLENEN: Supertrend Ayarları ---\nbool   showSt = input.bool(true, \"Show Supertrend\", group = \"Supertrend Settings\")\nint    atrPeriod = input.int(5, \"ATR Period\", minval=1, group=\"Supertrend Settings\")\nfloat  atrFactor = input.float(2.0, \"ATR Factor\", minval=0.1, step=0.1, group=\"Supertrend Settings\")\ncolor  upStColor = input.color(color.new(#00ff00, 0), \"Up Trend Color\", group=\"Supertrend Settings\")\ncolor  downStColor = input.color(color.new(#ff0000, 0), \"Down Trend Color\", group=\"Supertrend Settings\")\n\ncolor  upc = input.color(#00c482, \"Up Color\", group = \"Color Settings\")\ncolor  downc = input.color(#ff0000, \"Down Color\", group = \"Color Settings\")\n\nstring symbolOnly = syminfo.ticker(ticker)\nstring userSymbol = overwriteSymbol ? symbolOnly : overwriteBinance ? \"BINANCE\" + \":\" + string(syminfo.basecurrency) + \"USDT.P\" : syminfo.prefix + \":\" + syminfo.ticker\nstring openInterestTicker = str.format(\"{0}_OI\", userSymbol)\nstring timeframe = syminfo.type == \"futures\" and timeframe.isintraday ? \"1D\" : timeframe.period\n[oiOpen, oiHigh, oiLow, oiClose, oiColorCond] = request.security(openInterestTicker, timeframe, [open, high, low, close, close > close[1]], ignore_invalid_symbol = true)\n[oiHighb, oiLowb, oiCloseb] = request.security(\"BINANCE\" + \":\" + string(syminfo.basecurrency) + \"USD.P_OI\", timeframe.period, [high, low, close], ignore_invalid_symbol = true)\noiOpen := oiOpen ? oiOpen : na\noiHigh := oiHigh ? oiHigh : na\noiLow := oiLow ? oiLow : na\n\nvar float oiHighbc = na\nvar float oiLowbc = na\nvar float oiClosebc = na\n\nif syminfo.basecurrency == 'BTC'\n    oiHighbc := oiHighb * 100/close\n    oiLowbc := oiLowb * 100/close\n    oiClosebc := oiCloseb * 100/close\nelse\n    oiHighbc := oiHighb * 10/close\n    oiLowbc := oiLowb * 10/close\n    oiClosebc := oiCloseb * 10/close\n\nfloat oiHigha = oiHigh + (binance ? nz(oiHighbc, 0) : 0)\nfloat oiLowa = oiLow + (binance ? nz(oiLowbc, 0) : 0)\nfloat oiClosea = oiClose + (binance ? nz(oiClosebc, 0) : 0)\n\nfloat oiHighc = measure=='COIN' ? oiHigha : oiHigha * close\nfloat oiLowc = measure=='COIN' ? oiLowa : oiLowa * close\nfloat oiClosec = measure=='COIN' ? oiClosea : oiClosea * close\nfloat oiChange = measure=='COIN' ? oiClosea - oiClosea[1] : oiClosea * close - oiClosea[1] * close[1]\nfloat oiWickHigh = oiHighc - oiClosec[1]\nfloat oiWickLow = oiLowc - oiClosec[1]\n\nfloat z = (oiChange - ta.sma(oiChange, zLength)) / ta.stdev(oiChange, zLength)\n\n// --- YENİ EKLENEN: Custom Supertrend Hesaplaması ---\nfloat oiTr = na(oiClosec[1]) ? oiHighc - oiLowc : math.max(math.max(oiHighc - oiLowc, math.abs(oiHighc - oiClosec[1])), math.abs(oiLowc - oiClosec[1]))\nfloat oiAtr = ta.sma(oiTr, atrPeriod)\nfloat oiHl2 = (oiHighc + oiLowc) / 2\n\nfloat basicUp = oiHl2 - atrFactor * oiAtr\nfloat basicDn = oiHl2 + atrFactor * oiAtr\n\nvar float finalUp = 0.0\nvar float finalDn = 0.0\nvar int stDir = 1\n\nfinalUp := na(finalUp[1]) ? basicUp : (basicUp > finalUp[1] or nz(oiClosec[1]) < finalUp[1] ? basicUp : finalUp[1])\nfinalDn := na(finalDn[1]) ? basicDn : (basicDn < finalDn[1] or nz(oiClosec[1]) > finalDn[1] ? basicDn : finalDn[1])\n\nif stDir == -1 and oiClosec > nz(finalDn[1])\n    stDir := 1\nelse if stDir == 1 and oiClosec < nz(finalUp[1])\n    stDir := -1\n\nfloat stValue = stDir == 1 ? finalUp : finalDn\ncolor stColor = stDir == 1 ? upStColor : downStColor\n// --------------------------------------------------\n\nif barstate.islastconfirmedhistory and na(oiClose)\n    runtime.error(str.format(\"No Open Interest data found for the `{0}` symbol.\", userSymbol))\n\nfloat hasOHLC = ta.cum(oiOpen)\nbool  poi = view == \"OI\"\nbool  poic = view == \"OI Change\"\ncolor oiColorf = oiColorCond ? upc : downc\ncolor oiColor = oiClosec > oiClosec[1] ? upc : downc\n\nplotcandle(poi ? oiClosec[1] : na, poi ? oiHighc : na, poi ? oiLowc : na, poi ? oiClosec : na, \"Crypto Open Interest\", color = oiColor, wickcolor = oiColor, bordercolor = oiColor)\nbgcolor(zShow and z < -mult ? color.new(#ff0000, 85) : na, title=\"Z Down\")\nbgcolor(zShow and z > mult ? color.new(#00c482, 85) : na, title=\"Z Up\")\nplot(hasOHLC ? na : oiClose, \"Futures Open Interest\", oiColorf, style = plot.style_stepline, linewidth = 4)\n\n// --- YENİ EKLENEN: Supertrend Çizimi ve Bulut (Cloud) Efekti ---\np_st = plot(poi and showSt ? stValue : na, \"Supertrend\", color=stColor, style=plot.style_line, linewidth=2)\np_oi = plot(poi and showSt ? oiClosec : na, \"OI Close\", color=color.new(color.white, 100)) // Dolgu alanı için şeffaf OI seviyesi\nfill(p_st, p_oi, color=color.new(stColor, 85), title=\"Supertrend Cloud\")\n\nplot(poic ? oiChange : na, 'Open Interest Change', oiColor, style = plot.style_columns)\nplot(poic ? oiWickHigh : na, \"OI Wick High\", oiColor , style = plot.style_histogram)\nplot(poic ? oiWickLow : na, \"OI Wick Low\", oiColor , style = plot.style_histogram)";
+const SPOT_FUTURES_FLOW_ID = 'p_spot_futures_flow';
+const SPOT_FUTURES_FLOW_SOURCE = `//@version=5
+indicator("Spot–Vadeli Akış Ayrışması", shorttitle="Spot/Vad.", overlay=true)
+
+// Sentetik seri, aynı Binance işlem çiftinin kapanmış spot ve USD-M mumlarını eşler.
+// open ve high: spot ve vadeli net agresif hacim oranı (-1..1).
+// low: iki piyasada da kesintisiz pencere varsa 1, aksi halde 0.
+[spotFlow, futureFlow, ready] = request.security("PUSULA:SPOT_FUTURES_FLOW", timeframe.period, [open, high, low], gaps=barmerge.gaps_on, lookahead=barmerge.lookahead_off, ignore_invalid_symbol=true)
+
+fastLength = input.int(12, "Hızlı EMA", minval=2, maxval=100, group="Fiyat trendi")
+slowLength = input.int(26, "Yavaş EMA", minval=3, maxval=200, group="Fiyat trendi")
+flowLength = input.int(3, "Akış penceresi", minval=1, maxval=20, group="Akış")
+minFlow = input.float(5, "En az spot akışı (%)", minval=0.1, maxval=100, step=0.5, group="Akış") / 100
+showDivergence = input.bool(false, "Ayrışmayı göster", group="Görünüm")
+
+fast = ta.ema(close, fastLength)
+slow = ta.ema(close, slowLength)
+direction = fast > slow ? 1 : fast < slow ? -1 : 0
+priceUp = close > fast and close > close[1] and close > open and slow > slow[1]
+priceDown = close < fast and close < close[1] and close < open and slow < slow[1]
+priceDirection = direction == 1 and priceUp ? 1 : direction == -1 and priceDown ? -1 : 0
+spotAligned = priceDirection * spotFlow >= minFlow
+futureOpposes = priceDirection * futureFlow <= -minFlow
+futureAligned = priceDirection * futureFlow >= minFlow
+flowState = ready == 1 and barstate.isconfirmed and bar_index >= slowLength and fastLength < slowLength ? (priceDirection != 0 and spotAligned and not futureOpposes ? priceDirection : priceDirection != 0 and futureAligned and not spotAligned ? 2 : 0) : na
+plot(flowState, title="Akış durumu", display=display.none)
+
+var int marked = 0
+var int warned = 0
+bool buy = false
+bool sell = false
+bool diverges = false
+if barstate.isconfirmed and bar_index >= slowLength and fastLength < slowLength
+    if marked != direction
+        marked := 0
+    if warned != direction
+        warned := 0
+    if ready == 1 and priceDirection != 0
+        if marked == 0 and spotAligned and not futureOpposes
+            marked := priceDirection
+            buy := marked == 1
+            sell := marked == -1
+        if warned == 0 and futureAligned and not spotAligned
+            warned := priceDirection
+            diverges := true
+
+plotshape(buy, title="AL", style=shape.labelup, location=location.belowbar, color=#128060, text="AL", textcolor=color.white, size=size.small)
+plotshape(sell, title="SAT", style=shape.labeldown, location=location.abovebar, color=#c33550, text="SAT", textcolor=color.white, size=size.small)
+plotshape(showDivergence and diverges, title="Spot–vadeli ayrışması", style=shape.circle, location=location.abovebar, color=#e3a857, size=size.tiny)
+alertcondition(buy, title="Spot–Vadeli AL", message="Kapanışta yükseliş spot agresif akışıyla onaylandı.")
+alertcondition(sell, title="Spot–Vadeli SAT", message="Kapanışta düşüş spot agresif akışıyla onaylandı.")
+`;
 const FLOW_TREND_ID = 'p_oi_spot_trend';
 const FLOW_TREND_SOURCE = `//@version=5
 indicator("OI + Spot Trend", shorttitle="OI + Spot Trend", overlay=true)
@@ -3972,6 +4024,7 @@ var PINE_CATALOG=(function(){
 const H='//@version=5\n';
 const L=[];const add=(id,name,group,desc,code,extra)=>L.push(Object.assign({id,name,group,desc,code},extra||{}));
 add(OPEN_INTEREST_ID,'Open Interest','hacim','OI · Binance USDⓈ-M / COIN-M, OI değişimi, Z-Score ve Supertrend',OPEN_INTEREST_SOURCE,{compatV6:true,isNew:true});
+add(SPOT_FUTURES_FLOW_ID,'Spot–Vadeli Akış Ayrışması','birlesik','Deneysel gösterge. Binance USDT spot ve sürekli vadeli işlemlerinde agresif hacim dengesi. 30 dk ve 4 saatte kapanış teyidi.',SPOT_FUTURES_FLOW_SOURCE,{compatV6:true});
 add(FLOW_TREND_ID,'OI + Spot Trend','birlesik','Fiyat trendi; OI artışı, spot hacmi ve son üç kapanmış mumun agresif spot akışıyla onaylanır. Mum kapanışında AL / SAT.',FLOW_TREND_SOURCE,{compatV6:true,isNew:true});
 add(PLUS_ONE_R_ID,'OI + Spot Trend · +1R','strateji','OI + Spot Trend girişleri, teyitli pivot stopu ve +1R kapanışından sonra maliyet dahil başa baş koruması.',PLUS_ONE_R_SOURCE,{compatV6:true,isNew:true});
 const ma=(id,name,fn,desc)=>add(id,name,'klasik',desc,H+'indicator("'+name+'", overlay=true)\nlen = input.int(20, "Uzunluk", minval=1)\nsrc = input.source(close, "Kaynak")\nplot('+fn+'(src, len), "'+name+'", color=color.blue, linewidth=2)');
@@ -10271,7 +10324,7 @@ const NATIVES = [
 const GRP_PICK = PINE_GROUPS.filter(group => group !== 'tumu' && group !== 'fav');
 const LIB_GROUPS = {priceaction:'PriceAction',trend:'Trend',momentum:'Momentum',hacim:'Hacim',volatilite:'Volatilite'};
 const LIB_GROUP_BY_ID = {
-  n_czf:'priceaction',[CZF_PINE_ID]:'priceaction',[OPEN_INTEREST_ID]:'metrics', [FLOW_TREND_ID]:'metrics', n_tpo:'metrics',
+  n_czf:'priceaction',[CZF_PINE_ID]:'priceaction',[OPEN_INTEREST_ID]:'metrics', [FLOW_TREND_ID]:'metrics',[SPOT_FUTURES_FLOW_ID]:'metrics', n_tpo:'metrics',
   k_sma:'trend',k_ema:'trend',k_wma:'trend',k_ichi:'trend',k_sar:'trend',k_st:'trend',
   k_vwma:'hacim',k_vwap:'hacim',k_obv:'hacim',k_mfi:'hacim',
   k_rsi:'momentum',k_macd:'momentum',k_stoch:'momentum',k_cci:'momentum',k_wpr:'momentum',k_mom:'momentum',k_adx:'trend',
@@ -10279,7 +10332,7 @@ const LIB_GROUP_BY_ID = {
 };
 const LIB_SHORT_NAMES = {
   n_czf:'CZF RBB',n_volume:'Hacim',n_cme:'CME Gap',n_sess:'Seans',n_spot_taker:'Spot Taker',n_tpo:'TPO',
-  [OPEN_INTEREST_ID]:'OI',[FLOW_TREND_ID]:'OI+Spot',[PLUS_ONE_R_ID]:'OI+Spot 1R',[ARSI_MTF_ID]:'ARSI MTF',
+  [OPEN_INTEREST_ID]:'OI',[FLOW_TREND_ID]:'OI+Spot',[SPOT_FUTURES_FLOW_ID]:'Spot/Vad.',[PLUS_ONE_R_ID]:'OI+Spot 1R',[ARSI_MTF_ID]:'ARSI MTF',
   k_sma:'SMA',k_ema:'EMA',k_wma:'WMA',k_vwma:'VWMA',k_bb:'Bollinger',k_kc:'Keltner',k_ichi:'Ichimoku',
   k_sar:'SAR',k_st:'Supertrend',k_vwap:'VWAP',k_rsi:'RSI',k_macd:'MACD',k_stoch:'Stokastik',k_cci:'CCI',
   k_wpr:'Williams R',k_mom:'Momentum',k_adx:'ADX / DMI',k_atr:'ATR',k_obv:'OBV',k_mfi:'MFI',
@@ -11431,7 +11484,108 @@ function openInterestPineOptions(symbol,chartTf,inputs,sourceBars,background=fal
   };
 }
 
+const SPOT_FUTURES_FLOW_SYMBOL = 'PUSULA:SPOT_FUTURES_FLOW';
+
+function spotFuturesFlowRows(sourceBars, spot, futures, tf, length, now) {
+  const recent = [];
+  let spotNet = 0, spotVolume = 0, futureNet = 0, futureVolume = 0, priorEnd = 0;
+  const valid = (bar,t,end) => bar?.t===t && bar.closeTime===end &&
+    Number.isFinite(bar.v) && bar.v>0 && Number.isFinite(bar.takerNet) &&
+    Math.abs(bar.takerNet)<=bar.v;
+  return sourceBars.map(bar => {
+    const end = pineBarCloseTime(bar,tf);
+    const a = spot.get(bar.t), b = futures.get(bar.t);
+    const complete = end<=now && bar.confirmed!==false && valid(a,bar.t,end) && valid(b,bar.t,end);
+    if (!complete || priorEnd!==bar.t) {
+      recent.length=0;
+      spotNet=spotVolume=futureNet=futureVolume=0;
+    }
+    priorEnd=end;
+    if (complete) {
+      recent.push([a,b]);
+      spotNet+=a.takerNet;
+      spotVolume+=a.v;
+      futureNet+=b.takerNet;
+      futureVolume+=b.v;
+      if (recent.length>length) {
+        const [firstSpot,firstFuture] = recent.shift();
+        spotNet-=firstSpot.takerNet;
+        spotVolume-=firstSpot.v;
+        futureNet-=firstFuture.takerNet;
+        futureVolume-=firstFuture.v;
+      }
+    }
+    const ready = recent.length===length;
+    return {t:bar.t,closeTime:end,o:ready ? spotNet/spotVolume : NaN,
+      h:ready ? futureNet/futureVolume : NaN,l:ready ? 1 : 0,c:NaN,v:0};
+  });
+}
+
+function spotFuturesPineOptions(symbol,tf,inputs,sourceBars) {
+  const now = Date.now();
+  const options = {inputs,tf:tfPine(tf),sym:symbol.s,compatV6:true,strictMtf:true,
+    lastConfirmed:trendConfirmedBar(sourceBars.at(-1),tf),ext:()=>[]};
+  const supported = (symbol.src==='bn' || symbol.src==='bnf') && /^[A-Z0-9]{1,24}USDT$/.test(symbol.id);
+  if (!supported || !['30m','4h'].includes(tf.bi)) {
+    options.spotFuturesStatus = 'Binance USDT spot veya sürekli vadeli · 30 dk / 4 saat';
+    return options;
+  }
+  let last = sourceBars.length-1;
+  while (last>=0 && !trendConfirmedBar(sourceBars[last],tf)) last--;
+  if (last<0) {
+    options.spotFuturesStatus = 'Kapanmış mum bekleniyor';
+    return options;
+  }
+
+  const pageBars = 600, pageMs = pageBars*tf.ms;
+  const newest = sourceBars[last].t, newestPage = Math.floor(newest/pageMs)*pageMs;
+  const oldest = Math.max(sourceBars[0].t,newestPage-2*pageMs);
+  const spot = new Map(), futures = new Map(), status = [];
+  const derivative = {src:'bnf',id:symbol.id};
+  let pending = false;
+  for (let start=Math.floor(oldest/pageMs)*pageMs; start<=newestPage; start+=pageMs) {
+    const end = Math.min(newest,start+pageMs-tf.ms);
+    const count = (end-start)/tf.ms+1;
+    const key = ['spot-futures',symbol.id,tf.bi,start].join('|');
+    const data = readCzfFeed(key,-end,60*60e3,async()=>{
+      const [spotBars,futureBars] = await Promise.all([
+        bnKlines(symbol.id,tf.bi,count,end+tf.ms-1,start,true),
+        binanceFuturesKlines(derivative,tf.bi,count,end+tf.ms-1,start)
+      ]);
+      // When the exchange has not yet published the newest close, use the cache's retry interval.
+      if (!spotBars.some(bar=>bar.t===end) || !futureBars.some(bar=>bar.t===end)) {
+        throw new Error('Spot veya vadeli kapanış verisi eksik');
+      }
+      return {spotBars,futureBars};
+    });
+    const entry = czfFeedCache.get(key);
+    pending ||= entry.pending;
+    status.push([entry.from,entry.pending,data?.spotBars.at(-1)?.t,data?.futureBars.at(-1)?.t].join(':'));
+    for (const bar of data?.spotBars || []) spot.set(bar.t,bar);
+    for (const bar of data?.futureBars || []) futures.set(bar.t,bar);
+  }
+
+  const length = Math.max(1,Math.min(20,Math.trunc(Number(inputs?.['Akış / Akış penceresi'])||3)));
+  options.waitingForFeeds = pending;
+  options.spotFuturesStatus = pending ? 'Spot / vadeli verileri yükleniyor…' : 'Kapanışta spot veya vadeli veri eksik';
+  options.feedWindow = [pineFeedRevision,newest,length,...status].join('|');
+  let aligned;
+  options.ext = (ticker,frame) => {
+    if (ticker!==SPOT_FUTURES_FLOW_SYMBOL || frame!==options.tf) return [];
+    if (!aligned) {
+      aligned = spotFuturesFlowRows(sourceBars,spot,futures,tf,length,now);
+      const latest = aligned[last];
+      if (latest.l===1) {
+        options.spotFuturesStatus = 'Spot '+fmtPct(latest.o*100)+' · Vadeli '+fmtPct(latest.h*100);
+      }
+    }
+    return aligned;
+  };
+  return options;
+}
+
 function czfPineOptions(item, symbol, chartTf, input, sourceBars, viewport) {
+  if (item.id===SPOT_FUTURES_FLOW_ID) return spotFuturesPineOptions(symbol,chartTf,input,sourceBars);
   if (item.id===OPEN_INTEREST_ID) return openInterestPineOptions(symbol,chartTf,input,sourceBars);
   if (usesTrendFlow(item.id)) return flowTrendPineOptions(symbol,chartTf,input,sourceBars);
   if (isArsiMtf(item)) return arsiPineOptions(item,symbol,chartTf,input,sourceBars,viewport);
@@ -11479,6 +11633,12 @@ function pineRunInst(inst,viewport) {
     out.feedStatus = options.oiStatus.note || (!available && options.oiStatus.error ? 'Açık pozisyon verisi alınamadı.' : '');
   }
   if (trend) out.feedStatus = options.trendStatus;
+  if (it.id===SPOT_FUTURES_FLOW_ID) {
+    const statePlot = out.plots.find(plot=>plot.title==='Akış durumu');
+    const current = statePlot?.v[options.lastConfirmed ? bars.length-1 : bars.length-2];
+    const label = current===2 ? 'Ayrışma' : current===1 ? 'AL teyidi' : current===-1 ? 'SAT teyidi' : 'Nötr';
+    out.feedStatus = (Number.isFinite(current) ? label+' · ' : '')+options.spotFuturesStatus;
+  }
   out.waitingForFeeds = options.waitingForFeeds;
   out.behindChart = it.behindChart === true;
   out.singleBarFill = it.singleBarFill === true;
@@ -12190,7 +12350,7 @@ function evalIndsOnBars(b, symbol = curSym) {
   if (on('rsi')) { const r = rsiCalc(c, state.indCfg.rsi.len||14); if (r[n]!=null) { if (r[n]>=50) { buy++; det.push('RSI: AL'); } else { sell++; det.push('RSI: SAT'); } } }
   (state.lib && state.lib.act || []).forEach(inst => {
     const k = 'pine:' + inst.uid; if (off.includes(k)) return;
-    const it = libraryItem(inst.id); if (!it || (usesTrendFlow(it.id) && b!==bars)) return;
+    const it = libraryItem(inst.id); if (!it || (b!==bars && (usesTrendFlow(it.id) || it.id===SPOT_FUTURES_FLOW_ID))) return;
     if (isArsiMtf(it)) {
       const [arsi, average] = arsiAlarmPlots(b,inst);
       if (Number.isFinite(arsi?.v[n]) && Number.isFinite(average?.v[n])) {
@@ -15313,6 +15473,9 @@ function radarOutput(plan,market,frame,closed) {
   const opts=trend ? flowTrendPineOptions(market,frame,plan.inputs,closed,true)
     : study.item.id===OPEN_INTEREST_ID ? openInterestPineOptions(market,frame,plan.inputs,closed,true)
     : czfPineOptions(study.item,market,frame,plan.inputs,closed);
+  if (study.item.id===SPOT_FUTURES_FLOW_ID && opts.ext(SPOT_FUTURES_FLOW_SYMBOL,opts.tf).at(-1)?.l!==1) {
+    return opts.waitingForFeeds ? scannerPending : null;
+  }
   if(trend) {
     const flow=opts.ext('PUSULA:OI_SPOT_FLOW',opts.tf).at(-1);
     const hasData=flow && flow.o>=(Number(plan.inputs?.['Borsa verileri / En az OI kaynağı'])||1)
