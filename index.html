@@ -823,19 +823,19 @@ td{padding:4.5px 7px;border-bottom:1px solid var(--line)}
 }
 
 
-#chartIndicatorRow{display:flex;flex-wrap:nowrap;align-items:center;gap:5px;width:max-content;max-width:100%;padding:1px 2px 3px 0;pointer-events:auto}
+#chartIndicatorRow{--ind-box-height:21px;display:flex;flex-wrap:nowrap;align-items:center;gap:3px;width:max-content;max-width:100%;padding:0 2px 0 0;pointer-events:auto}
 #chartIndicatorListContent{display:flex;align-items:center;gap:5px;min-width:0;overflow-x:auto;scrollbar-width:thin;touch-action:pan-x}
 #chartIndicatorListContent[hidden],#chartIndicatorToggle [hidden]{display:none}
 #chartIndicatorCells,.staker-summary,.staker-venues{display:flex;flex:none;align-items:center;gap:5px}
 #chartIndicatorToggle{
-  display:grid;place-items:center;flex:none;width:24px;height:24px;padding:0;border:1px solid var(--line);
+  display:grid;place-items:center;flex:none;width:var(--ind-box-height);height:var(--ind-box-height);padding:0;border:1px solid var(--line);
   border-radius:4px;background:var(--panel);color:var(--fg);cursor:pointer;touch-action:manipulation;
   font:600 11px var(--mono);font-variant-numeric:tabular-nums;
 }
 #chartIndicatorToggle:hover,#chartIndicatorToggle:focus-visible{color:var(--accent);background:var(--panel2)}
 #chartIndicatorToggle span{color:inherit}
 .indicator-toggle-triangle{width:0;height:0;border-block:4px solid transparent;border-right:6px solid currentColor}
-#chartIndicatorRow .ind-pill{flex:none;gap:4px;min-height:20px;padding:0 5px;white-space:nowrap}
+#chartIndicatorRow .ind-pill{flex:none;gap:4px;height:var(--ind-box-height);padding:0 5px;white-space:nowrap}
 #chartIndicatorRow .ind-pill button{display:inline-flex;align-items:center;justify-content:center;min-width:18px;min-height:19px;margin:0}
 #chartIndicatorRow button:focus-visible{outline:2px solid var(--accent);outline-offset:-1px;border-radius:3px}
 #chartIndicatorRow .ind-is-hidden>b{opacity:.60}
@@ -849,7 +849,7 @@ td{padding:4.5px 7px;border-bottom:1px solid var(--line)}
 .staker-venue b{font-weight:600}
 @media(pointer:coarse){
   #chartIndicatorRow .ind-pill button{min-width:25px;min-height:26px}
-  #chartIndicatorToggle{width:32px;height:32px}
+  #chartIndicatorRow{--ind-box-height:28px}
 }
 
 
@@ -946,8 +946,9 @@ td{padding:4.5px 7px;border-bottom:1px solid var(--line)}
 .draw-flyout :is(.draw-fly-item,.draw-favorite-row button),.ctx-item{border-radius:0}
 .draw-flyout .draw-fly-hdr{margin:0;padding:6px 8px}
 .draw-favorite-row{gap:0}
-.chartwrap .legend{top:8px;gap:3px}
-.legend .st-row{order:-1;min-height:21px;font-variant-numeric:tabular-nums}
+.chartwrap .legend{top:1px;gap:1px}
+#comparisonLegend:empty{display:none}
+.legend .st-row{order:-1;min-height:18px;line-height:1.15;font-variant-numeric:tabular-nums}
 .legend .st-row .ls{font-size:14px;font-weight:700;letter-spacing:-.02em}
 #chartIndicatorRow .ind-pill{border-radius:4px;background:var(--panel);font:500 11px var(--font)}
 .chartwrap .banner{top:auto;bottom:67px;width:max-content;max-width:calc(100% - 26px);border-radius:5px;background:var(--panel);border-color:var(--line);color:var(--fg)}
@@ -971,17 +972,22 @@ td{padding:4.5px 7px;border-bottom:1px solid var(--line)}
 #chartPresetDialog::backdrop{background:#0009}
 .preset-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
 .preset-head h2{font-size:17px;margin:0}
-.preset-body{padding:16px}
+.preset-body{padding:10px 12px}
 .preset-body label{font-weight:600}
-#chartPresetKind{width:100%;height:36px;justify-content:start;margin-top:5px}
-.preset-name{display:flex;gap:6px;margin-top:5px}
-.preset-name input{flex:1;min-width:0;height:36px}
-.preset-name button{height:36px}
-.preset-hint,.preset-empty{color:var(--muted);line-height:1.45;margin:8px 0 14px}
+#chartPresetKind{width:100%;height:29px;margin-top:3px}
+.preset-name{display:flex;gap:5px;margin-top:3px}
+.preset-name input{flex:1;min-width:0;height:29px}
+.preset-name button{height:29px}
+.preset-hint,.preset-empty{color:var(--muted);line-height:1.35;margin:4px 0 8px}
+.preset-auto{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 8px;margin-top:9px;padding:7px 0;border-block:1px solid var(--line)}
+.preset-auto label{display:flex;align-items:center;gap:6px}
+.preset-auto input{margin:0;accent-color:var(--accent)}
+.preset-auto small{grid-column:1/-1;color:var(--muted)}
+.preset-auto button{min-height:25px}
 #chartPresetStatus{margin:6px 0;color:var(--accent)}
 #chartPresetStatus:empty{margin:0}
-#chartPresetList{margin:12px 0 0;padding:0;list-style:none}
-#chartPresetList li{display:flex;align-items:center;gap:5px;padding:8px 0;border-top:1px solid var(--line)}
+#chartPresetList{margin:4px 0 0;padding:0;list-style:none}
+#chartPresetList li{display:flex;align-items:center;gap:5px;padding:5px 0;border-bottom:1px solid var(--line)}
 #chartPresetList li>div{flex:1;min-width:0;overflow-wrap:anywhere}
 #chartPresetList small{display:block;color:var(--muted)}
 #favoriteDrawTools{position:absolute;z-index:11;inset:auto auto 33px 50%;transform:translateX(-50%);display:flex;max-width:70%;overflow:auto;gap:0;padding:0;background:var(--panel);border:1px solid var(--line);border-radius:5px}
@@ -2348,7 +2354,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
 
 <dialog id="chartPresetDialog" aria-labelledby="chartPresetTitle">
   <header class="preset-head">
-    <h2 id="chartPresetTitle">Grafik düzenleri</h2>
+    <h2 id="chartPresetTitle">Grafik kayıtları</h2>
     <button id="chartPresetClose" class="btn" type="button" aria-label="Kapat">✕</button>
   </header>
   <div class="preset-body">
@@ -2365,6 +2371,11 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
         <button class="btn solid" type="submit">Kaydet</button>
       </div>
     </form>
+    <div class="preset-auto">
+      <label><input id="chartPresetAutoEnabled" type="checkbox" aria-describedby="chartPresetAutoStatus">Otomatik kayıt</label>
+      <button id="chartPresetAutoLoad" type="button" class="btn line" disabled>Son kaydı aç</button>
+      <small id="chartPresetAutoStatus" role="status"></small>
+    </div>
     <p id="chartPresetStatus" role="status"></p>
     <p id="chartPresetEmpty" class="preset-empty">Henüz kayıt yok.</p>
     <ul id="chartPresetList" aria-label="Kayıtlar"></ul>
@@ -4844,10 +4855,11 @@ function normalizeFlowVenues(ids) {
   return selected.length ? selected : [...DEF_STATE.flowVenues];
 }
 const state = JSON.parse(JSON.stringify(DEF_STATE));
+const CHART_STATE_STORAGE = 'pusula_terminal_v5';
 let csSnap = null;
 let dsId = null, dsTab = 'style', dsBackup = null, dsSymbol = null;
 try {
-  const raw = localStorage.getItem('pusula_terminal_v5');
+  const raw = localStorage.getItem(CHART_STATE_STORAGE);
   if (raw) {
     const p = JSON.parse(raw);
     Object.keys(DEF_STATE).forEach(k => { if (p[k] !== undefined) state[k] = p[k]; });
@@ -4868,12 +4880,88 @@ try {
   }
 } catch (_) {}
 
+const CHART_PRESET_PREFIX = 'pusula.chart-preset.v1.';
+const CHART_AUTOSAVE_KEY = 'pusula.chart-autosave.v1';
+
+function validChartPreset(record) {
+  return record && (record.kind==='layout' || record.kind==='indicators') &&
+    typeof record.name==='string' && record.name.trim() && record.snapshot &&
+    typeof record.snapshot==='object' && !Array.isArray(record.snapshot);
+}
+
+function chartPresetKey({kind,name}) {
+  return CHART_PRESET_PREFIX+JSON.stringify([kind,name]);
+}
+
+function migrateChartPresets(entries) {
+  return entries.filter(record => {
+    if (!validChartPreset(record)) return false;
+    try {
+      const key=chartPresetKey(record);
+      const raw=localStorage.getItem(key);
+      if (raw==='null') return false;
+      let current;
+      try { current=JSON.parse(raw); } catch (_) {}
+      if (!validChartPreset(current) || chartPresetKey(current)!==key) {
+        localStorage.setItem(key,JSON.stringify(record));
+      }
+      return false;
+    } catch (_) {
+      // Keep the old copy if the browser cannot allocate space for the new record.
+      return true;
+    }
+  });
+}
+
+let legacyChartPresets=migrateChartPresets(state.chartPresets);
+
+function readChartPresets() {
+  const records = new Map(legacyChartPresets.map(record => [chartPresetKey(record),record]));
+  try {
+    for (let i=0;i<localStorage.length;i++) {
+      const key=localStorage.key(i);
+      if (!key?.startsWith(CHART_PRESET_PREFIX)) continue;
+      const raw=localStorage.getItem(key);
+      if (raw==='null') {
+        records.delete(key);
+        continue;
+      }
+      try {
+        const record=JSON.parse(raw);
+        if (validChartPreset(record) && chartPresetKey(record)===key) records.set(key,record);
+      } catch (_) {}
+    }
+  } catch (_) {}
+  return [...records.values()].sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+}
+
+function mergeChartPresetBackup(entries) {
+  if (!Array.isArray(entries)) return;
+  const known = new Set(readChartPresets().map(chartPresetKey));
+  for (const record of entries) {
+    if (!validChartPreset(record)) continue;
+    const key=chartPresetKey(record);
+    if (known.has(key)) continue;
+    known.add(key);
+    try { localStorage.setItem(key,JSON.stringify(record)); }
+    catch (_) { legacyChartPresets.push(record); }
+  }
+}
+
+function readChartAutosave() {
+  try {
+    const saved=JSON.parse(localStorage.getItem(CHART_AUTOSAVE_KEY));
+    if (saved && typeof saved==='object') return saved;
+  } catch (_) {}
+  return {enabled:false};
+}
+
 let onAlarmStateSaved = () => {};
 function saveState() {
   try {
     const snapshot = csSnap ? {...state,...csSnap} : state;
     const saved = dsBackup ? {...snapshot,draw:{...snapshot.draw,[dsSymbol]:dsBackup}} : snapshot;
-    localStorage.setItem('pusula_terminal_v5', JSON.stringify(saved));
+    localStorage.setItem(CHART_STATE_STORAGE, JSON.stringify({...saved,chartPresets:legacyChartPresets}));
     onAlarmStateSaved();
     return true;
   } catch (_) { return false; }
@@ -10543,16 +10631,6 @@ function refreshLibrary() {
   renderAlarms();
   sched();
 }
-function removeScriptFromPreset(preset,item) {
-  const snapshot = preset.kind === 'layout' ? preset.snapshot.indicators : preset.snapshot;
-  if (!snapshot) return preset;
-  const activeScripts = (snapshot.activeScripts || []).filter(active => active.id !== item.id);
-  const userScripts = (snapshot.userScripts || []).filter(script => script.id !== item.id);
-  const updated = {...snapshot,activeScripts,userScripts};
-  if (item.native === 'volume') updated.vol = false;
-  else if (item.native) updated.ind = {...snapshot.ind,[item.native]:false};
-  return {...preset,snapshot:preset.kind === 'layout' ? {...preset.snapshot,indicators:updated} : updated};
-}
 function deleteLibraryItem(id) {
   const item = libraryItem(id);
   if (!item) return;
@@ -10572,7 +10650,6 @@ function deleteLibraryItem(id) {
     indScale:Object.fromEntries(Object.entries(state.indScale).filter(([key]) => !keys.has(key))),
     paneHeights:Object.fromEntries(Object.entries(state.paneHeights || {}).filter(([key]) => !keys.has(key))),
     indicatorDefaults:Object.fromEntries(Object.entries(state.indicatorDefaults || {}).filter(([key]) => key !== id)),
-    chartPresets:state.chartPresets.map(preset => removeScriptFromPreset(preset,item)),
     alarms:state.alarms.map(alarm => alarms.has(alarm) ? {...alarm,status:'paused'} : alarm)
   };
   if (item.native === 'volume') update.set = {...state.set,vol:false};
@@ -15072,7 +15149,7 @@ $('#dlWorkerBtn').onclick = () => {
   toast('worker.js v2 indirildi (Cloudflare Workers için hazır).');
 };
 $('#exportJsonBtn').onclick = () => {
-  const blob = new Blob([JSON.stringify({ ...state, ...csSnap, worker: CFG.worker }, null, 2)], { type:'application/json' });
+  const blob = new Blob([JSON.stringify({ ...state, ...csSnap, worker:CFG.worker, chartPresets:readChartPresets(), chartAutosave:readChartAutosave() }, null, 2)], { type:'application/json' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'PusulaChart_Yedek.json'; a.click();
   toast('Tüm ayarlar ve listeler JSON olarak yedeklendi.');
 };
@@ -15088,12 +15165,19 @@ $('#importJsonFile').onchange = (e) => {
       for (const k of ['stat', 'trade', 'ev']) chart[k] = { ...DEF_STATE.set[k], ...d.set?.[k] };
       const worker = d.worker === '' || (typeof d.worker === 'string' && /^https:\/\//.test(d.worker)) ? cleanWorkerUrl(d.worker) : CFG.worker;
       if (csDialog.open) closeChartSettings(false);
-      Object.keys(DEF_STATE).forEach(k => { if (d[k] !== undefined) state[k] = d[k]; });
+      Object.keys(DEF_STATE).forEach(k => { if (k!=='chartPresets' && d[k]!==undefined) state[k]=d[k]; });
+      mergeChartPresetBackup(d.chartPresets);
+      const archived=d.chartAutosave;
+      const currentAutosave=readChartAutosave();
+      if (archived?.snapshot && Number.isFinite(archived.updatedAt) &&
+          (!currentAutosave.snapshot || archived.updatedAt>currentAutosave.updatedAt)) {
+        try { localStorage.setItem(CHART_AUTOSAVE_KEY,JSON.stringify({...archived,enabled:currentAutosave.enabled===true})); }
+        catch (_) {}
+      }
       state.set = chart;
       if (!Array.isArray(state.journal)) state.journal = [];
       normalizedJournalSize();
       state.lib = {...DEF_STATE.lib,...state.lib};
-      if (!Array.isArray(state.chartPresets)) state.chartPresets = [];
       state.flowVenues = normalizeFlowVenues(state.flowVenues);
       if (!state.indAppearance || typeof state.indAppearance !== 'object' || Array.isArray(state.indAppearance)) state.indAppearance = {};
       if (!state.modCfg || typeof state.modCfg !== 'object' || Array.isArray(state.modCfg)) state.modCfg = {};
@@ -17527,7 +17611,7 @@ function capturePreset(kind) {
   const settings = { ...state.set };
   for (const key of ['alarmSound','alarmPopup','alarmCol','alarmStyle','trade']) delete settings[key];
   return {
-    indicators, settings, symKey: curSym.s, tfKey: curTf.k, type: state.type,
+    indicators, settings, symKey:curSym.s, tfKey:curTf.k, type:state.type, theme:state.theme,
     splitLayout: state.splitLayout, splitPanes: state.splitPanes, splitActive: state.splitActive, showDraw: state.showDraw,
     indicatorPanesCollapsed: state.indicatorPanesCollapsed, paneHeights:state.paneHeights,
     drawings: state.draw[curSym.s] || [], compareSymbols: comparisonKeys()
@@ -17536,9 +17620,9 @@ function capturePreset(kind) {
 
 function restoreIndicators(snapshot) {
   for (const key of ['ind','indCfg','indScale','hiddenIndicators','arsiPaneHidden','hideInd','pine']) {
-    state[key] = snapshot[key];
+    if (Object.hasOwn(snapshot,key)) state[key]=snapshot[key];
   }
-  state.set.vol = snapshot.vol;
+  if (typeof snapshot.vol==='boolean') state.set.vol=snapshot.vol;
   state.indAppearance = snapshot.indAppearance || {};
   state.modCfg = snapshot.modCfg || state.modCfg;
   if (snapshot.flowVenues) state.flowVenues = normalizeFlowVenues(snapshot.flowVenues);
@@ -17572,9 +17656,10 @@ function restorePreset(preset) {
     const marketChanged = symbol.s !== curSym.s || timeframe.k !== curTf.k;
     Object.assign(state.set, snapshot.settings);
     state.compareSymbols = snapshot.compareSymbols || [];
-    restoreIndicators(snapshot.indicators);
-    state.type = snapshot.type;
-    state.showDraw = snapshot.showDraw;
+    restoreIndicators(snapshot.indicators || {});
+    if (snapshot.type) state.type=snapshot.type;
+    if (typeof snapshot.showDraw==='boolean') state.showDraw=snapshot.showDraw;
+    if (typeof snapshot.theme==='string') applyTheme(snapshot.theme,false);
     state.splitLayout = splitLayoutId(snapshot.splitLayout);
     state.splitPanes = Array.isArray(snapshot.splitPanes) ? snapshot.splitPanes.slice(0,8) : [];
     const count = SPLIT_LAYOUTS.get(state.splitLayout).tiles.length;
@@ -17583,7 +17668,8 @@ function restorePreset(preset) {
     if (typeof snapshot.indicatorPanesCollapsed === 'boolean') state.indicatorPanesCollapsed = snapshot.indicatorPanesCollapsed;
     if (snapshot.paneHeights) state.paneHeights = snapshot.paneHeights;
     const previousDrawings = Object.hasOwn(state.draw, symbol.s) ? state.draw[symbol.s] : [];
-    Object.defineProperty(state.draw, symbol.s, { value: snapshot.drawings, writable: true, configurable: true, enumerable: true });
+    const savedDrawings=Array.isArray(snapshot.drawings) ? snapshot.drawings : previousDrawings;
+    Object.defineProperty(state.draw,symbol.s,{value:savedDrawings,writable:true,configurable:true,enumerable:true});
     curTf = timeframe;
     state.tfKey = timeframe.k;
     Object.assign(view, { bw: 8, off: 6, manual: null });
@@ -17598,7 +17684,7 @@ function restorePreset(preset) {
     syncCtypeIcon();
     renderTfs();
     pickSym(symbol);
-    if (JSON.stringify(previousDrawings) !== JSON.stringify(snapshot.drawings)) pushDrawHist(previousDrawings);
+    if (JSON.stringify(previousDrawings)!==JSON.stringify(savedDrawings)) pushDrawHist(previousDrawings);
     renderSplitLayout();
     renderWlContext();
     syncCorner();
@@ -17607,96 +17693,182 @@ function restorePreset(preset) {
   scanWatchlistSignals(true);
 }
 
+const presetAutoToggle = $('#chartPresetAutoEnabled');
+const presetAutoLoad = $('#chartPresetAutoLoad');
+const presetAutoStatus = $('#chartPresetAutoStatus');
+let lastAutoFingerprint = null, autoStorageError = false;
+let chartWasVisible = document.visibilityState==='visible';
+
+function renderPresetAutosave() {
+  const saved=readChartAutosave();
+  presetAutoToggle.checked=saved.enabled===true;
+  presetAutoLoad.disabled=!saved.snapshot;
+  const stamp = new Date(saved.updatedAt);
+  presetAutoStatus.textContent = autoStorageError ? 'Tarayıcıya kaydedilemedi.'
+    : saved.snapshot && Number.isFinite(stamp.getTime())
+      ? 'Son kayıt '+new Intl.DateTimeFormat('tr-TR',{dateStyle:'short',timeStyle:'short'}).format(stamp)
+      : 'Açıkken değişiklikleri kaydeder.';
+}
+
+function saveAutomaticLayout(force=false) {
+  const previous=readChartAutosave();
+  if ((!previous.enabled && !force) || csSnap || dsBackup) return false;
+  try {
+    const snapshot=capturePreset('layout');
+    const fingerprint=JSON.stringify(snapshot);
+    if (!force && lastAutoFingerprint===fingerprint) return true;
+    if (!force && lastAutoFingerprint===null && previous.snapshot) {
+      lastAutoFingerprint=fingerprint;
+      return true;
+    }
+    localStorage.setItem(CHART_AUTOSAVE_KEY,JSON.stringify({enabled:true,snapshot,updatedAt:Date.now()}));
+    lastAutoFingerprint=fingerprint;
+    autoStorageError=false;
+  } catch (_) {
+    autoStorageError=true;
+    if (presetDialog.open) renderPresetAutosave();
+    return false;
+  }
+  if (presetDialog.open) renderPresetAutosave();
+  return true;
+}
+
+presetAutoToggle.onchange = () => {
+  if (presetAutoToggle.checked) {
+    saveAutomaticLayout(true);
+  } else {
+    try {
+      const previous=readChartAutosave();
+      localStorage.setItem(CHART_AUTOSAVE_KEY,JSON.stringify({...previous,enabled:false}));
+      autoStorageError=false;
+    } catch (_) { autoStorageError=true; }
+  }
+  renderPresetAutosave();
+};
+presetAutoLoad.onclick=()=>{
+  const saved=readChartAutosave();
+  if (saved.snapshot) loadChartPreset({kind:'layout',name:'Otomatik kayıt',snapshot:saved.snapshot});
+};
+
+setInterval(() => {
+  if (document.visibilityState==='visible') saveAutomaticLayout();
+},15000);
+document.addEventListener('visibilitychange',()=>{
+  if (chartWasVisible && document.visibilityState==='hidden') saveAutomaticLayout();
+  chartWasVisible=document.visibilityState==='visible';
+});
+window.addEventListener('pagehide',()=>{
+  if (chartWasVisible) saveAutomaticLayout();
+});
+
+window.addEventListener('storage',event=>{
+  if (event.key===CHART_STATE_STORAGE && event.newValue) {
+    try {
+      const legacy=JSON.parse(event.newValue).chartPresets;
+      if (Array.isArray(legacy) && legacy.length) {
+        const remaining=migrateChartPresets([...legacyChartPresets,...legacy]);
+        legacyChartPresets=[...new Map(remaining.map(item=>[chartPresetKey(item),item])).values()];
+        if (presetDialog.open) renderPresets();
+      }
+    } catch (_) {}
+    return;
+  }
+  if (event.key===CHART_AUTOSAVE_KEY) {
+    if (presetDialog.open) renderPresetAutosave();
+  } else if (event.key===null || event.key?.startsWith(CHART_PRESET_PREFIX)) {
+    if (presetDialog.open) renderPresets();
+  }
+});
+
 function renderPresets() {
   presetList.replaceChildren();
-  const presets = state.chartPresets.filter(item => item.kind === presetKind.value);
-  $('#chartPresetEmpty').hidden = presets.length > 0;
-  $('#chartPresetHint').textContent = presetKind.value === 'layout'
-    ? 'Sembol, zaman dilimi, görünüm, göstergeler ve o sembolün çizimleri kaydedilir. Düzeni açınca o sembolün çizimleri geri yüklenir. Bu değişikliği Geri al ile geri çevirebilirsin.'
-    : 'Etkin göstergeler, ayarları ve görünürlükleri kaydedilir. Şablonu herhangi bir sembolde kullanabilirsin.';
-  for (const item of presets) {
-    const row = document.createElement('li');
-    const label = document.createElement('div');
-    const title = document.createElement('strong');
-    title.textContent = item.name;
-    label.append(title);
-    if (item.kind === 'layout') {
-      const detail = document.createElement('small');
-      detail.textContent = [item.snapshot.symKey, item.snapshot.tfKey, CTYPE_NAMES[item.snapshot.type]].join(' · ');
-      label.append(detail);
-    }
+  const records=readChartPresets();
+  $('#chartPresetEmpty').hidden=records.length>0;
+  $('#chartPresetHint').textContent=presetKind.value==='layout' ? 'Parite, çizimler ve göstergeler.' : 'Göstergeler ve ayarları.';
+  for (const item of records) {
+    const row=document.createElement('li');
+    const label=document.createElement('div');
+    const title=document.createElement('strong');
+    const detail=document.createElement('small');
+    title.textContent=item.name;
+    detail.textContent=item.kind==='layout'
+      ? ['Düzen',item.snapshot.symKey,item.snapshot.tfKey].filter(Boolean).join(' · ')
+      : 'Gösterge şablonu';
+    label.append(title,detail);
     row.append(label);
-    for (const [action, title] of [['load','Yükle'],['delete','Sil']]) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'btn line';
-      button.textContent = title;
-      button.setAttribute('aria-label', item.name + ' · ' + title);
-      button.dataset.presetAction = action;
-      button.dataset.presetName = item.name;
+    for (const [action,text] of [['load','Yükle'],['delete','Sil']]) {
+      const button=document.createElement('button');
+      button.type='button';
+      button.className='btn line';
+      button.textContent=text;
+      button.setAttribute('aria-label',item.name+' · '+detail.textContent+' · '+text);
+      button.dataset.presetAction=action;
+      button.dataset.presetKey=chartPresetKey(item);
       row.append(button);
     }
     presetList.append(row);
   }
+  renderPresetAutosave();
 }
 
-function writePresets(next) {
-  const previous = state.chartPresets;
-  state.chartPresets = next;
-  if (!saveState()) {
-    state.chartPresets = previous;
-    presetStatus.textContent = 'Tarayıcıya kaydedilemedi. Depolama alanını veya izinlerini kontrol et.';
+function writeChartPreset(key,record) {
+  try {
+    // Keep a tombstone so old tabs cannot revive the deleted record.
+    localStorage.setItem(key,JSON.stringify(record));
+  } catch (_) {
+    presetStatus.textContent='Tarayıcıya kaydedilemedi.';
     return false;
   }
   renderPresets();
   return true;
 }
 
+function loadChartPreset(record) {
+  try {
+    restorePreset(record);
+    presetDialog.close();
+    toast('“'+record.name+'” yüklendi.');
+  } catch (error) {
+    presetStatus.textContent='Kayıt yüklenemedi. '+error.message;
+  }
+}
+
 $('#chartPresetBtn').onclick = () => {
   closeAllPops();
-  presetForm.reset();
-  presetStatus.textContent = '';
+  presetName.value='';
+  presetStatus.textContent='';
   renderPresets();
   presetDialog.showModal();
 };
 $('#chartPresetClose').onclick = () => presetDialog.close();
 presetKind.onchange = () => {
-  presetStatus.textContent = '';
-  renderPresets();
+  presetStatus.textContent='';
+  $('#chartPresetHint').textContent=presetKind.value==='layout' ? 'Parite, çizimler ve göstergeler.' : 'Göstergeler ve ayarları.';
 };
 presetForm.onsubmit = event => {
   event.preventDefault();
-  const kind = presetKind.value;
-  const name = presetName.value.trim();
-  if (!name) { presetStatus.textContent = 'Bir ad gir.'; presetName.focus(); return; }
-  if (state.chartPresets.some(item => item.kind === kind && item.name === name)
-      && !confirm('“' + name + '” kaydı güncellensin mi?')) return;
-  const entry = { kind, name, snapshot: structuredClone(capturePreset(kind)) };
-  const others = state.chartPresets.filter(item => item.kind !== kind || item.name !== name);
-  if (writePresets([entry, ...others])) {
-    presetName.value = '';
-    presetStatus.textContent = '“' + name + '” kaydedildi.';
+  const kind=presetKind.value, name=presetName.value.trim();
+  if (!name) { presetStatus.textContent='Bir ad girin.'; presetName.focus(); return; }
+  const key=chartPresetKey({kind,name});
+  if (readChartPresets().some(record=>chartPresetKey(record)===key) && !confirm('“'+name+'” güncellensin mi?')) return;
+  const snapshot=capturePreset(kind);
+  if (writeChartPreset(key,{kind,name,snapshot,updatedAt:Date.now()})) {
+    presetName.value='';
+    presetStatus.textContent='“'+name+'” kaydedildi.';
   }
 };
 presetList.onclick = event => {
-  const button = event.target.closest('[data-preset-action]');
+  const button=event.target.closest('[data-preset-action]');
   if (!button) return;
-  const item = state.chartPresets.find(entry => entry.kind === presetKind.value && entry.name === button.dataset.presetName);
-  if (!item) return;
-  if (button.dataset.presetAction === 'delete') {
-    if (confirm('“' + item.name + '” silinsin mi?') && writePresets(state.chartPresets.filter(entry => entry !== item))) {
-      presetStatus.textContent = '“' + item.name + '” silindi.';
+  const key=button.dataset.presetKey;
+  const record=readChartPresets().find(item=>chartPresetKey(item)===key);
+  if (!record) { renderPresets(); return; }
+  if (button.dataset.presetAction==='delete') {
+    if (confirm('“'+record.name+'” silinsin mi?') && writeChartPreset(key,null)) {
+      presetStatus.textContent='“'+record.name+'” silindi.';
       presetName.focus();
     }
-    return;
-  }
-  try {
-    restorePreset(item);
-    presetDialog.close();
-    toast('“' + item.name + '” yüklendi.');
-  } catch (error) {
-    presetStatus.textContent = 'Kayıt yüklenemedi. ' + error.message;
-  }
+  } else loadChartPreset(record);
 };
 
 function unlockAlarmAudio() {
@@ -18600,6 +18772,7 @@ loadBars();
 if (CFG.worker) {
   fetchJson(CFG.worker + '/ping', 7000).then(j => { if (j && j.ok) { conn.worker = 'bağlı'; updateLiveUI(); } }).catch(() => { conn.worker = 'hata'; updateLiveUI(); });
 }
+lastAutoFingerprint=JSON.stringify(capturePreset('layout'));
 setTimeout(() => { loadNews(true); loadCalendar(); refreshWlMetrics(); scanWatchlistSignals(true); loadBinanceExchangeInfo(); }, 1200);
 })();
 </script>
