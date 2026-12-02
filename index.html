@@ -1643,31 +1643,43 @@ input.settings-color-swatch[type=color]:focus-visible,
 
 #drawTools #btnObj.active{color:var(--accent);background:var(--sel)}
 #mobileChartToolsBtn,.mobile-tf-label{display:none}
-/* Compact chart event markers */
+
+/* Time-axis event strip */
 #chartEventOverlay{position:absolute;inset:0;z-index:8;pointer-events:none}
 #chartEventOverlay[hidden],#chartEventCard[hidden]{display:none}
+#chartEventOverlay::before{
+  content:'';position:absolute;left:var(--event-left,0px);right:var(--event-right,0px);bottom:17px;height:16px;
+  background:color-mix(in srgb,var(--panel) 55%,transparent);border-top:1px solid var(--line)
+}
 .chart-event-mark{
-  position:absolute;transform:translate(-50%,-50%);pointer-events:auto;display:grid;place-items:center;
-  width:21px;height:21px;padding:0;border:1px solid color-mix(in srgb,var(--event-ink) 58%,var(--line));
-  border-radius:50%;color:var(--event-ink);background:var(--panel);cursor:pointer
+  position:absolute;z-index:1;transform:translate(-50%,-50%);pointer-events:auto;display:grid;place-items:center;
+  width:15px;height:20px;padding:0;border:0;background:transparent;color:var(--event-ink);cursor:pointer;touch-action:manipulation
 }
-.chart-event-mark svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.chart-event-face{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;place-items:center;
+  width:15px;height:15px;pointer-events:none;border:1px solid color-mix(in srgb,var(--event-ink) 70%,var(--line));
+  border-radius:50%;background:var(--panel);transition:transform .12s ease
+}
+.chart-event-mark svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .chart-event-mark[data-kind=news] svg{fill:currentColor;stroke-width:1.2}
-.chart-event-mark:focus-visible,.chart-event-mark[aria-expanded=true]{outline:2px solid currentColor;outline-offset:1px}
-.chart-event-mark[data-count]:after{
-  content:attr(data-count);position:absolute;top:-5px;right:-6px;min-width:13px;padding:0 2px;border-radius:9px;
-  color:var(--fg);background:var(--panel2);border:1px solid var(--line);font:700 9px/12px var(--font)
+.chart-event-mark[data-layer=front]{z-index:2}
+.chart-event-mark:is(:hover,:focus-visible,[aria-expanded=true]){z-index:3}
+.chart-event-mark:is(:hover,:focus-visible,[aria-expanded=true]) .chart-event-face{transform:translate(-50%,-50%) scale(1.2)}
+.chart-event-mark:focus-visible{outline:none}
+.chart-event-mark:is(:focus-visible,[aria-expanded=true]) .chart-event-face{outline:1px solid currentColor;outline-offset:1px}
+.chart-event-mark[data-many] .chart-event-face::after{content:'';position:absolute;right:0;top:0;width:3px;height:3px;border-radius:50%;background:currentColor}
+.timeline-event-card{
+  position:absolute;z-index:5;transform:translateY(-100%);width:min(225px,calc(100% - 12px));
+  max-height:min(175px,calc(100% - 45px));overflow:auto;overscroll-behavior:contain;
+  display:grid;gap:6px;padding:8px 9px;border-radius:7px;border:1px solid var(--line);
+  background:var(--panel);color:var(--fg);box-shadow:0 5px 18px #0005;font:500 12px/1.35 var(--font)
 }
-#chartEventOverlay[data-placing=true] :is(.chart-event-mark,#chartEventCard){pointer-events:none}
-#chartEventCard{
-  position:absolute;width:min(286px,calc(100% - 16px));max-height:min(220px,calc(100% - 48px));overflow:auto;overscroll-behavior:contain;pointer-events:auto;
-  display:grid;gap:7px;padding:10px 12px;border-radius:9px;border:1px solid var(--line);
-  background:var(--panel);color:var(--fg);box-shadow:0 7px 24px #0005;font:500 13px/1.35 var(--font)
-}
-#chartEventCard[data-above=true]{transform:translateY(-100%)}
-#chartEventCard .event-meta{display:block;color:var(--muted);font-size:11px}
-#chartEventCard strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-#chartEventCard .event-detail{display:block;margin-top:2px;color:var(--muted);font-size:12px}
+#chartEventCard{pointer-events:auto;z-index:6}
+.timeline-event-card .event-meta{display:block;color:var(--muted);font-size:10px}
+.timeline-event-card strong{display:block;overflow-wrap:anywhere}
+.timeline-event-card .event-detail{display:block;margin-top:2px;color:var(--muted);font-size:11px}
+.timeline-event-auto{border-inline-start:2px solid var(--accent)}
+@media(prefers-reduced-motion:reduce){.chart-event-face{transition:none}}
 .chart-event-settings{display:grid;gap:8px}
 .chart-event-settings fieldset{border:1px solid var(--line);border-radius:7px;margin:0;padding:6px 8px;min-width:0;display:flex;flex-wrap:wrap;gap:6px 12px}
 .chart-event-settings legend{font-size:12px;padding:0 4px;color:var(--muted)}
@@ -1964,7 +1976,7 @@ html[data-workspace-look=story] .legend .st-row{
   border-radius:0 8px 8px 0;background:var(--panel);line-height:1.2
 }
 html[data-workspace-look=story] .legend .st-row .ls{font:600 18px/1.1 Georgia,serif;letter-spacing:-.015em}
-html[data-workspace-look=story] .chart-event-mark{border-radius:6px;box-shadow:0 2px 5px #0004}
+html[data-workspace-look=story] .chart-event-face{border-radius:4px}
 html[data-workspace-look=story] #chartEventCard{
   border-inline-start:3px solid var(--accent);border-radius:5px 11px 11px 5px;
 }
@@ -2059,6 +2071,61 @@ html[data-workspace-look=balanced] #mobDock .mob-btn{border-radius:7px}
   #mobDock .mob-btn span:first-of-type{font-size:8.5px}
   .workspace-look small{font-size:10.5px}
 }
+
+/* The open side panel contributes a compact group to the top toolbar. */
+.top #sideTopTools{
+  order:1;display:flex;align-items:center;justify-content:flex-start;gap:5px;flex:0 0 auto;
+  min-width:0;padding:0 5px;border-inline-start:1px solid var(--line);background:var(--panel)
+}
+.top .top-r{order:2}
+#sideTopTools[hidden],#sideTopTools .hidden{display:none!important}
+#sideTopTools .panel-header-tools{display:flex;align-items:center;gap:3px;flex:none;min-width:0}
+#sideTopTools .panel-tools-label{color:var(--muted);font:600 11px/1 var(--font);padding:0 4px;white-space:nowrap}
+#sideTopTools :is(.wl-ib,.btn,.sel){
+  min-height:25px;height:25px!important;min-width:0;max-width:100%;padding-inline:4px;
+  border:1px solid var(--line);border-radius:5px;background:var(--panel2);white-space:nowrap
+}
+#sideTopTools .btn,#sideTopTools #wlColsBtn{width:26px;justify-content:center;padding-inline:0}
+#sideTopTools .wl-ib:not(#wlColsBtn){width:auto;min-width:41px}
+#sideTopTools .sel{width:auto;font:600 11px/1 var(--font)}
+#sideTopTools .btn:hover,#sideTopTools .wl-ib:hover,#sideTopTools .wl-ib[aria-expanded=true]{background:var(--sel)}
+#sideTopTools :focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+#sideTopTools svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+#sideTopTools :is(#newsSetBtn,#calSetBtn){color:var(--accent)}
+#sidePanelTitle{flex:1;padding-inline:8px}
+@media(max-width:1099px){
+  .app:has(#sideTopTools:not([hidden])){--side-tools-row:33px}
+  .top:has(#sideTopTools:not([hidden])){
+    display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:var(--workspace-top) var(--side-tools-row);
+    height:calc(var(--workspace-top) + var(--side-tools-row))
+  }
+  .top:has(#sideTopTools:not([hidden])) .top-l{grid-row:1;grid-column:1}
+  .top:has(#sideTopTools:not([hidden])) .top-r{grid-row:1;grid-column:2}
+  .top #sideTopTools{grid-row:2;grid-column:1/-1;justify-content:flex-start;border-inline-start:0;border-top:1px solid var(--line)}
+}
+@media(max-width:767px){
+  .app:has(#sideTopTools:not([hidden])){--side-tools-row:34px;--workspace-top:calc(80px + env(safe-area-inset-top,0px))}
+  .top:has(#sideTopTools:not([hidden])){
+    grid-template-columns:minmax(0,1fr);grid-template-rows:46px var(--side-tools-row);height:var(--workspace-top)
+  }
+  .top #sideTopTools{gap:5px;padding-inline:5px}
+  #sideTopTools :is(.wl-ib,.btn,.sel){height:29px!important;min-height:29px}
+  #sideTopTools .btn,#sideTopTools #wlColsBtn{width:29px}
+  #sideTopTools .wl-ib:not(#wlColsBtn){min-width:48px}
+  #sideTopTools #newsFiltSel{width:76px}
+  #sideTopTools #calCurSel{width:55px}
+  #sideTopTools #calImpSel{width:51px}
+  #sideTopTools #calSetBtn{color:var(--teal)}
+  #sideTopTools #hdr-news:not(.hidden)+#hdr-cal:not(.hidden){border-inline-start:1px solid var(--line);padding-inline-start:4px}
+  #sideTopTools:has(#hdr-cal:not(.hidden)):has(#hdr-news:not(.hidden)) .panel-tools-label{display:none}
+  #mobileNewsCalendar .mobile-news-head{justify-content:space-between}
+}
+
+@media(max-width:360px){
+  #sideTopTools .panel-header-tools{gap:2px}
+  #sideTopTools .btn,#sideTopTools #wlColsBtn{width:26px}
+  #sideTopTools #newsFiltSel{width:68px}
+}
 </style>
 </head>
 <body>
@@ -2120,6 +2187,33 @@ html[data-workspace-look=balanced] #mobDock .mob-btn{border-radius:7px}
         <svg viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 00-2 2v3m18 0V5a2 2 0 00-2-2h-3m0 18h3a2 2 0 002-2v-3M3 16v3a2 2 0 002 2h3"/></svg>
       </button>
     </div>
+    <div id="sideTopTools" role="group" aria-label="Açık panel araçları" hidden>
+      <div id="hdr-watch" class="panel-header-tools hidden" role="group" aria-label="İzleme listesi araçları">
+          <span class="panel-tools-label">İzleme</span>
+          <button id="wlBtnLists" type="button" class="wl-ib c-up" title="İzleme listeleri" aria-label="İzleme listeleri" aria-controls="wlDD" aria-expanded="false"><span id="wlIcW" aria-hidden="true"></span><span class="wl-bd">0/0</span></button>
+          <button id="wlBtnMkts" type="button" class="wl-ib c-acc" title="Borsa türleri" aria-label="Borsa türleri" aria-controls="wlDD" aria-expanded="false"><span id="wlIcG" aria-hidden="true"></span><span class="wl-bd">0/0</span></button>
+          <button id="wlBtnEng" type="button" class="wl-ib c-warn" title="Karar motoru" aria-label="Karar motoru" aria-controls="wlDD" aria-expanded="false"><span id="wlIcE" aria-hidden="true"></span><span class="wl-bd">0/0</span></button>
+          <select id="wlSigFilter" class="hidden"><option value="all">Tümü</option><option value="AL">AL</option><option value="SAT">SAT</option></select>
+          <button id="wlColsBtn" type="button" class="wl-ib" title="İzleme listesi ayarları" aria-label="İzleme listesi ayarları" aria-controls="chartSetModal" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 6.5h8m4 0h5m-17 5.5h3m4 0h10m-17 5.5h11m4 0h2"/><circle cx="13.5" cy="6.5" r="2"/><circle cx="8.5" cy="12" r="2"/><circle cx="16.5" cy="17.5" r="2"/></svg>
+          </button>
+        </div>
+      <div id="hdr-news" class="panel-header-tools hidden" role="group" aria-label="Haber araçları">
+          <span class="panel-tools-label">Haber</span>
+          <select id="newsFiltSel" class="sel" aria-label="Haber filtresi"><option value="all">Tümü</option><option value="high">Çok önemli</option><option value="med">Önemli</option><option value="low">Normal</option><option value="breaking">Son Dakika</option><option value="crypto">Kripto</option><option value="macro">Makro</option></select>
+            <button id="newsSetBtn" type="button" class="btn" title="Haber ayarları" aria-label="Haber ayarları" aria-haspopup="dialog" aria-controls="chartSetModal"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#workspaceGearIcon"/></svg></button>
+            <button id="newsRefBtn" type="button" class="btn" title="Haber yenile" aria-label="Haber yenile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 9a7 7 0 1 0 .4 5M19 5v4h-4"/></svg></button>
+        </div>
+      <div id="hdr-cal" class="panel-header-tools hidden" role="group" aria-label="Takvim araçları">
+          <span class="panel-tools-label">Takvim</span>
+          <select id="calCurSel" class="sel" aria-label="Takvim ülkesi">
+              <option value="all">5 Ülke</option><option value="USD">ABD</option><option value="EUR">Avrupa</option><option value="CNY">Çin</option><option value="TRY">Türkiye</option><option value="JPY">Japonya</option>
+            </select>
+            <select id="calImpSel" class="sel" aria-label="Takvim önem düzeyi"><option value="all">Tümü</option><option value="high">Yüksek</option></select>
+            <button id="calSetBtn" type="button" class="btn" title="Takvim ayarları" aria-label="Takvim ayarları" aria-haspopup="dialog" aria-controls="chartSetModal"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#workspaceGearIcon"/></svg></button>
+            <button id="calRefBtn" type="button" class="btn" title="Takvim yenile" aria-label="Takvim yenile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 9a7 7 0 1 0 .4 5M19 5v4h-4"/></svg></button>
+        </div>
+    </div>
     <div class="top-r">
       <button id="liveStatusBtn" class="live-btn" title="Canlı veri durumu (Yenilemek için tıkla)" aria-label="Canlı veri durumunu yenile">
         <span id="liveDot" class="live-dot"></span>
@@ -2154,7 +2248,7 @@ html[data-workspace-look=balanced] #mobDock .mob-btn{border-radius:7px}
       <div class="chartwrap" id="cw" title="Bir grafik bölümünü tek başına görmek veya düzeni geri açmak için çift tıklayın">
         <canvas id="cv" aria-label="Canlı fiyat grafiği"></canvas>
         <div id="magnetTarget" aria-hidden="true" hidden><span class="magnet-price"></span></div>
-        <div id="chartEventOverlay" hidden><div id="chartEventMarks"></div><div id="chartEventCard" role="status" aria-live="polite" hidden></div></div>
+        <div id="chartEventOverlay" hidden><div id="chartEventMarks"></div><div id="chartEventCard" class="timeline-event-card" role="status" aria-live="polite" hidden></div></div>
         <div id="chartPaneDividers"></div>
         <button id="restoreChartPanes" type="button" class="btn hidden" aria-label="Grafik bölümlerini geri aç" title="Grafik bölümlerini geri aç (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="1.5"/><path d="M4 12h16"/></svg></button>
         <div class="legend" id="legend">
@@ -2367,39 +2461,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
 
       <!-- Dynamic 1st Row Header -->
       <div class="side-hdr">
-        <!-- Mode: Watchlist -->
-        <div id="hdr-watch" class="wl-bar" role="group" aria-label="İzleme listesi araçları">
-          <button id="wlBtnLists" type="button" class="wl-ib c-up" title="İzleme listeleri" aria-label="İzleme listeleri" aria-controls="wlDD" aria-expanded="false"><span id="wlIcW" aria-hidden="true"></span><span class="wl-bd">0/0</span></button>
-          <button id="wlBtnMkts" type="button" class="wl-ib c-acc" title="Borsa türleri" aria-label="Borsa türleri" aria-controls="wlDD" aria-expanded="false"><span id="wlIcG" aria-hidden="true"></span><span class="wl-bd">0/0</span></button>
-          <button id="wlBtnEng" type="button" class="wl-ib c-warn" title="Karar motoru" aria-label="Karar motoru" aria-controls="wlDD" aria-expanded="false"><span id="wlIcE" aria-hidden="true"></span><span class="wl-bd">0/0</span></button>
-          <select id="wlSigFilter" class="hidden"><option value="all">Tümü</option><option value="AL">AL</option><option value="SAT">SAT</option></select>
-          <button id="wlColsBtn" type="button" class="wl-ib" title="İzleme listesi ayarları" aria-label="İzleme listesi ayarları" aria-controls="chartSetModal" aria-haspopup="dialog">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 6.5h8m4 0h5m-17 5.5h3m4 0h10m-17 5.5h11m4 0h2"/><circle cx="13.5" cy="6.5" r="2"/><circle cx="8.5" cy="12" r="2"/><circle cx="16.5" cy="17.5" r="2"/></svg>
-          </button>
-        </div>
-
-        <!-- Mode: Calendar -->
-        <div id="hdr-cal" class="row hidden" style="flex:1;justify-content:space-between;flex-wrap:nowrap">
-          <span class="side-hdr-title" style="color:#2dd4bf">Veri Takvimi</span>
-          <div class="row" style="gap:4px;flex-wrap:nowrap">
-            <select id="calCurSel" class="sel" style="height:24px;font-size:10.5px">
-              <option value="all">5 Ülke</option><option value="USD">ABD</option><option value="EUR">Avrupa</option><option value="CNY">Çin</option><option value="TRY">Türkiye</option><option value="JPY">Japonya</option>
-            </select>
-            <select id="calImpSel" class="sel" style="height:24px;font-size:10.5px"><option value="all">Tümü</option><option value="high">Yüksek</option></select>
-            <button id="calSetBtn" class="btn line" style="height:24px;padding:0 6px" title="Temel Veri & Ülke Ayarları">⚙</button>
-            <button id="calRefBtn" class="btn line" style="height:24px;padding:0 6px" title="Canlı Yenile">↻</button>
-          </div>
-        </div>
-
-        <!-- Mode: News -->
-        <div id="hdr-news" class="row hidden" style="flex:1;justify-content:space-between;flex-wrap:nowrap">
-          <span class="side-hdr-title" style="color:#f87171">Canlı Haber (TR)</span>
-          <div class="row" style="gap:4px;flex-wrap:nowrap">
-            <select id="newsFiltSel" class="sel" style="height:24px;font-size:10.5px"><option value="all">Tümü</option><option value="high">Çok önemli</option><option value="med">Önemli</option><option value="low">Normal</option><option value="breaking">Son Dakika</option><option value="crypto">Kripto</option><option value="macro">Makro</option></select>
-            <button id="newsSetBtn" class="btn line" style="height:24px;padding:0 6px" title="Kaynak & Bildirim Ayarları">⚙</button>
-            <button id="newsRefBtn" class="btn line" style="height:24px;padding:0 6px" title="Yenile">↻</button>
-          </div>
-        </div>
+        <span id="sidePanelTitle" class="side-hdr-title">İzleme listesi</span>
 
         <!-- Mode: Objects -->
         <div id="hdr-obj" class="row hidden" style="flex:1;justify-content:space-between;flex-wrap:nowrap">
@@ -2446,7 +2508,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
         </div>
 
       </div>
-      <section id="mobileNewsCalendar" hidden aria-label="Haberler ve ekonomik takvim"><section data-news-pane="news" aria-label="Haberler"><div class="mobile-news-head"><button id="mobileNewsClose" class="btn" type="button" aria-label="Haberleri ve takvimi kapat">×</button></div></section><section data-news-pane="cal" aria-label="Ekonomik takvim"><div class="mobile-news-head"></div></section></section>
+      <section id="mobileNewsCalendar" hidden aria-label="Haberler ve ekonomik takvim"><section data-news-pane="news" aria-label="Haberler"><div class="mobile-news-head"><span class="side-hdr-title">Haberler</span><button id="mobileNewsClose" class="btn" type="button" aria-label="Haberleri ve takvimi kapat">×</button></div></section><section data-news-pane="cal" aria-label="Ekonomik takvim"><div class="mobile-news-head"><span class="side-hdr-title">Ekonomik takvim</span></div></section></section>
     </aside>
     <nav class="workspace-rail no-sb" id="workspaceRail" aria-label="Sağ araç çubuğu">
       <button id="btnWatch" class="ricon wl" title="İzleme listeleri ve canlı AL/SAT" aria-label="İzleme listesi" aria-controls="rightPanel" aria-expanded="false">
@@ -2651,7 +2713,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
               <button id="newsTestBtn" class="btn line" style="height:22px;padding:0 7px;font-size:10px;color:#f87171">🔔 Pop-up Test</button>
             </div>
             <div id="newsSrcGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:10.5px;margin-bottom:6px"></div>
-            <label class="row" style="justify-content:space-between;font-size:11px;cursor:pointer;margin-bottom:4px"><span>Yeni haberde 5 sn pop-up + 5 sn ikon</span><input id="newsPopChk" type="checkbox" checked></label>
+            <label class="row" style="justify-content:space-between;font-size:11px;cursor:pointer;margin-bottom:4px"><span>Yeni haber bildirimleri</span><input id="newsPopChk" type="checkbox" checked></label>
             <label class="row" style="justify-content:space-between;font-size:11px;cursor:pointer"><span>Başlıkları otomatik Türkçeye çevir</span><input id="newsTrChk" type="checkbox" checked></label>
           </div>
 </div>
@@ -6006,7 +6068,7 @@ function draw() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const css = getComputedStyle(document.documentElement), C = (k) => css.getPropertyValue(k).trim();
   refreshSpotTakerFeeds();
-  const n = bars.length, timeH = 17;
+  const n = bars.length, timeLabelH = 17, timeH = timeLabelH + (chartUsesEventAxis() ? 16 : 0);
   const digits = state.set.prec >= 0 ? state.set.prec : curSym.d;
   ctx.font = `${state.set.txtSize || 11}px "JetBrains Mono",ui-monospace,monospace`;
   const showIndicatorPanes = !state.indicatorPanesCollapsed;
@@ -6597,7 +6659,7 @@ function draw() {
 
   ctx.font = '10px "JetBrains Mono",ui-monospace,monospace';
   ctx.fillStyle = muted; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  for (const tick of timeTicks) ctx.fillText(tick.label, tick.x, mainH+totalSubH+timeH/2);
+  for (const tick of timeTicks) ctx.fillText(tick.label, tick.x, h-timeLabelH/2);
 
   /* CROSSHAIR */
   let hov = n - 1;
@@ -6627,8 +6689,8 @@ function draw() {
       }
       const lab2 = fFull.format(iToT(cursorIndex)), tw = ctx.measureText(lab2).width + 14, tx = Math.max(tw/2, Math.min(pw - tw/2, cx));
       ctx.fillStyle = C('--tag');
-      ctx.beginPath(); ctx.roundRect(tx-tw/2,mainH+totalSubH+1,tw,timeH-2,3); ctx.fill();
-      ctx.fillStyle = C('--tag-ink'); ctx.textAlign = 'center'; ctx.fillText(lab2,tx,mainH+totalSubH+timeH/2);
+      ctx.beginPath(); ctx.roundRect(tx-tw/2,h-timeLabelH+1,tw,timeLabelH-2,3); ctx.fill();
+      ctx.fillStyle = C('--tag-ink'); ctx.textAlign = 'center'; ctx.fillText(lab2,tx,h-timeLabelH/2);
     }
   }
   if (guideY !== null && guideY > 0 && guideY < mainH) {
@@ -8556,8 +8618,17 @@ function selectSideRail(tab) {
     $('#mobDock [data-mtab="'+name+'"]')?.setAttribute('aria-expanded',String(active));
   }
 }
+const sidePanels = {watch:'İzleme listesi',cal:'Ekonomik takvim',news:'Haberler'};
+const sideTopTools = $('#sideTopTools'), sidePanelTitle = $('#sidePanelTitle');
+function syncSideTopTools(tab,combined = false) {
+  sideTopTools.hidden = !Object.hasOwn(sidePanels,tab);
+  for (const key of Object.keys(sidePanels)) $('#hdr-'+key).classList.toggle('hidden',key!==tab && !(combined && key==='cal'));
+  sidePanelTitle.classList.toggle('hidden',sideTopTools.hidden);
+  sidePanelTitle.textContent = sidePanels[tab] || '';
+}
 function closeSidePanel() {
   wlCloseDD();
+  syncSideTopTools(null);
   mountMobileCalendarNews(false);
   $('#rightPanel').classList.add('hidden');
   state.sideOpen = false;
@@ -8578,9 +8649,10 @@ function openSideTab(tab, toggle = false) {
   state.sideTab = tab; state.sideOpen = true; rp.dataset.mobileTab=tab; rp.classList.remove('hidden'); saveState();
   ['watch','cal','news','obj'].forEach(k => {
     const hidden = k !== tab && !(combined && k === 'cal');
-    $('#hdr-'+k).classList.toggle('hidden',hidden);
     $('#card-'+k).classList.toggle('hidden',hidden);
   });
+  $('#hdr-obj').classList.toggle('hidden',tab!=='obj');
+  syncSideTopTools(tab,combined);
   selectSideRail(tab);
   if (window.innerWidth < 768 && !$('#dock').classList.contains('collapsed')) setDockPanel(dockTab(),false);
   if (tab === 'watch') { clearWlUnread(); renderWatchlist(); refreshWlMetrics(); }
@@ -8602,14 +8674,10 @@ const mobileDrawBack = $('#mobileDrawBack'), mobileDrawTitle = $('#mobileDrawTit
 const mobilePineButton = $('#mobilePineBtn'), mobilePineDialog = $('#mobilePineMenu');
 const mobileNewsCalendar = $('#mobileNewsCalendar');
 const mobileNewsPanels = ['news','cal'].map(key=>{
-  const sections = ['hdr','card'].map(prefix=>$('#'+prefix+'-'+key));
-  const homes = sections.map(node=>{
-    const anchor = document.createComment('Mobile '+node.id);
-    node.before(anchor);
-    return anchor;
-  });
+  const card = $('#card-'+key), home = document.createComment('Mobile '+card.id);
+  card.before(home);
   const target = mobileNewsCalendar.querySelector('[data-news-pane='+key+']');
-  return {sections,homes,target};
+  return {card,home,target};
 });
 const mobileDrawHome = document.createComment('Desktop drawing menu');
 drawMenu.before(mobileDrawHome);
@@ -8618,14 +8686,9 @@ let mobileDrawGroup = '';
 function mountMobileCalendarNews(combined) {
   const rightPanel = $('#rightPanel');
   if ((rightPanel.dataset.mobileCombined==='true')===combined) return;
-  for (const {sections:[heading,card],homes:[headingHome,cardHome],target} of mobileNewsPanels) {
-    if (combined) {
-      target.firstElementChild.prepend(heading);
-      target.append(card);
-    } else {
-      headingHome.after(heading);
-      cardHome.after(card);
-    }
+  for (const {card,home,target} of mobileNewsPanels) {
+    if (combined) target.append(card);
+    else home.after(card);
   }
   if (combined) rightPanel.dataset.mobileCombined='true';
   else delete rightPanel.dataset.mobileCombined;
@@ -9737,6 +9800,8 @@ function closeChartSettings(commit) {
   if (csDialog.contains($('#alertPop'))) finishAlertPop();
   csDialog.close();
   scheduleChartCalendar();
+  registerTimelineNews([],cachedNews);
+  scheduleChartNews();
   const focusTarget = csReturnFocus?.getClientRects().length ? csReturnFocus : $('#chartSetBtn');
   focusTarget.focus();
   if (!commit) return;
@@ -13132,11 +13197,11 @@ function fireCalPop(ev, mode, preMins, preview = false) {
   });
 }
 function checkCalAlerts() {
-  const now = Date.now();
+  const now = Date.now(), timelineIds = new Set(selectedCalendarChartEvents(csSnap || state).map(event=>event.chartId));
   calEvents.forEach(ev => {
     const cfg = getCalCfg(ev.id), diff = ev.ts - now;
     if (cfg.pre && !firedCalPre.has(ev.id) && diff <= cfg.mins*60000 && diff > 60000) { firedCalPre.add(ev.id); fireCalPop(ev, 'pre', cfg.mins); }
-    if (cfg.rel && !firedCalRel.has(ev.id) && ((diff <= 60000 && diff >= -180000) || (ev.actual && diff <= 300000 && diff >= -900000))) { firedCalRel.add(ev.id); fireCalPop(ev, 'release', 0); }
+    if (cfg.rel && !timelineIds.has(ev.chartId) && !firedCalRel.has(ev.id) && ((diff <= 60000 && diff >= -180000) || (ev.actual && diff <= 300000 && diff >= -900000))) { firedCalRel.add(ev.id); fireCalPop(ev, 'release', 0); }
   });
 }
 $('#calCurSel').onchange = $('#calImpSel').onchange = renderCalendar;
@@ -13224,9 +13289,11 @@ async function loadNews(bg = false) {
     newsInit = true; cachedNews = sorted;
     $('#newsSumTxt').textContent = `${ok} aktif kaynak · 20 sn canlı tarama`;
     $('#newsUpdTxt').textContent = fHMS.format(new Date());
-    if (fresh.length && state.newsPop) {
-      await translateNewsToTr([fresh[0]]);
-      showAlertPop({ mode:'news', badge:'SON DAKİKA', badgeBg:'rgba(239,95,107,.22)', badgeCol:'#f87171', meta:fresh[0].src, title: state.newsTr && fresh[0].tr ? fresh[0].tr : fresh[0].orig, url:fresh[0].url, sub: fHM.format(new Date(fresh[0].ts)), durationMs:5000, actionLbl:'Haberlerde aç →' });
+    registerTimelineNews(fresh,sorted);
+    const popupNews = fresh.find(item=>!newsOnChart(item,csSnap || state));
+    if (popupNews && (csSnap || state).newsPop) {
+      await translateNewsToTr([popupNews]);
+      showAlertPop({ mode:'news', badge:'SON DAKİKA', badgeBg:'rgba(239,95,107,.22)', badgeCol:'#f87171', meta:popupNews.src, title: state.newsTr && popupNews.tr ? popupNews.tr : popupNews.orig, url:popupNews.url, sub: fHM.format(new Date(popupNews.ts)), durationMs:5000, actionLbl:'Haberlerde aç →' });
     }
     renderNewsList();
     translateNewsToTr(cachedNews.slice(0, 25)).then(renderNewsList);
@@ -13267,10 +13334,8 @@ const eventIcons = {
   calendar:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="14" rx="3"/><path d="M8 4v5m8-5v5M4 11h16m-11 4h2m3 0h2"/></svg>',
   news:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m13 2-8 12h6l-1 8 9-12h-6l1-8Z"/></svg>'
 };
-let eventGroups = new Map(), eventChartWidth = 0, eventChartY = 0;
-let hoveredEventMark = null, focusedEventMark = null, tappedEventMark = null, eventCardKey = '';
-let hoverEventTimer, calendarChartTimer, calendarCardTimer, announcedCalendar = [], calendarDueAt = null;
-const firedChartCalendar = new Set();
+let eventGroups = new Map(), eventChartWidth = 0, tappedEventMark = null;
+function chartUsesEventAxis() { return Boolean(state.set.ev.econ || state.set.ev.news); }
 
 function newsPriority(title) {
   const subject = normTr(title);
@@ -13296,159 +13361,251 @@ function calendarChartItem(event) {
     meta:[event.cur,economicLevels[event.imp],fDM.format(event.ts),fHM.format(event.ts)].join(' · '),
     detail:parts.filter(([,value]) => value && value !== '--').map(([label,value]) => label+' '+value).join(' · ')};
 }
+
+function newsOnChart(news, settings = state) {
+  return settings.set.ev.news && (settings.set.ev.newsLevels || DEF_STATE.set.ev.newsLevels)[news.priority];
+}
+function newsChartItem(news) {
+  return {key:news.id,kind:'news',ts:news.ts,priority:news.priority,
+    title:state.newsTr && news.tr ? news.tr : news.orig,
+    meta:[news.src,newsLevels[news.priority],fDM.format(news.ts),fHM.format(news.ts)].join(' · ')};
+}
 function chartEventItems() {
-  const items = selectedCalendarChartEvents().map(calendarChartItem);
-  if (state.set.ev.news) {
-    for (const news of cachedNews) {
-      if (!(state.set.ev.newsLevels || DEF_STATE.set.ev.newsLevels)[news.priority]) continue;
-      items.push({key:news.id,kind:'news',ts:news.ts,priority:news.priority,
-        title:state.newsTr && news.tr ? news.tr : news.orig,
-        meta:[news.src,newsLevels[news.priority],fDM.format(news.ts),fHM.format(news.ts)].join(' · ')});
-    }
-  }
-  return items;
+  return selectedCalendarChartEvents().map(calendarChartItem).concat(cachedNews.filter(news=>newsOnChart(news)).map(newsChartItem));
+}
+const timelineId = item => item.kind+':'+item.key;
+function eventCardContents(card,items) {
+  const key = JSON.stringify(items);
+  if (card.eventKey === key) return;
+  card.eventKey = key;
+  card.innerHTML = items.map(item => '<div><span class="event-meta">'+esc(item.meta)+'</span><strong>'+esc(item.title)+'</strong>'+
+    (item.detail ? '<span class="event-detail">'+esc(item.detail)+'</span>' : '')+'</div>').join('');
+  card.scrollTop = 0;
+}
+function positionChartEventCard(card,x,y) {
+  const width = Math.min(225,eventChartWidth-12);
+  card.style.left = Math.max(6,Math.min(eventChartWidth-width-6,x-width/2))+'px';
+  card.style.top = (y-11)+'px';
 }
 function showChartEventCard() {
-  const active = focusedEventMark || hoveredEventMark || tappedEventMark;
-  const announcedIds = announcedCalendar.length ? new Set(selectedCalendarChartEvents(csSnap || state).map(event=>event.chartId)) : null;
-  const announcement = announcedCalendar.filter(item => announcedIds.has(item.key));
-  let group = active && eventGroups.get(active);
-  if (!group && announcement.length) {
-    const dueKeys = new Set(announcement.map(item => item.key));
-    const anchor = [...eventGroups.values()].find(entry => entry.items.some(item => item.kind === 'calendar' && dueKeys.has(item.key)));
-    group = {id:anchor?.id, x:anchor?.x ?? eventChartWidth - 22, y:anchor?.y ?? eventChartY, items:announcement};
+  const group = eventGroups.get(tappedEventMark);
+  for (const marker of eventGroups.values()) {
+    const expanded = String(marker.id === group?.id);
+    if (marker.button.getAttribute('aria-expanded') !== expanded) marker.button.setAttribute('aria-expanded',expanded);
   }
-  for (const item of eventGroups.values()) {
-    const expanded = String(item.id === group?.id);
-    if (item.button.getAttribute('aria-expanded') !== expanded) item.button.setAttribute('aria-expanded',expanded);
+  eventCard.hidden = !group || eventOverlay.hidden;
+  if (!eventCard.hidden) {
+    eventCardContents(eventCard,group.items);
+    positionChartEventCard(eventCard,group.x,group.y);
   }
-  const items = group?.items || [];
-  eventCard.hidden = !items.length || eventOverlay.hidden;
-  if (eventCard.hidden) return;
-  const key = JSON.stringify(items);
-  if (eventCardKey !== key) {
-    eventCardKey = key;
-    eventCard.innerHTML = items.map(item => '<div><span class="event-meta">'+esc(item.meta)+'</span><strong>'+esc(item.title)+'</strong>'+
-      (item.detail ? '<span class="event-detail">'+esc(item.detail)+'</span>' : '')+'</div>').join('');
-    eventCard.scrollTop = 0;
-  }
-  const width = Math.min(286,eventChartWidth - 16);
-  eventCard.style.left = Math.max(8,Math.min(eventChartWidth-width-8,group.x-width/2))+'px';
-  eventCard.dataset.above = String(group.y > eventOverlay.clientHeight / 2);
-  eventCard.style.top = (group.y+(eventCard.dataset.above === 'true' ? -14 : 14))+'px';
+}
+function closeChartEventCard(restoreFocus = false) {
+  const trigger = eventGroups.get(tappedEventMark)?.button;
+  tappedEventMark = null;
+  showChartEventCard();
+  if (restoreFocus) trigger?.focus({preventScroll:true});
 }
 function makeChartEventMark(id,kind) {
   const mark = document.createElement('button');
   mark.className = 'chart-event-mark';
   mark.type = 'button';
   mark.dataset.kind = kind;
-  mark.innerHTML = eventIcons[kind];
+  mark.innerHTML = '<span class="chart-event-face">'+eventIcons[kind]+'</span>';
   mark.setAttribute('aria-controls','chartEventCard');
-  mark.addEventListener('pointerenter',event => {
-    if (event.pointerType === 'touch') return;
-    clearTimeout(hoverEventTimer);
-    hoveredEventMark=id;
+  mark.addEventListener('click',() => {
+    tappedEventMark=tappedEventMark===id ? null : id;
     showChartEventCard();
-  });
-  mark.addEventListener('pointerleave',closeChartEventHover);
-  mark.addEventListener('focus',() => { if (mark.matches(':focus-visible')) { focusedEventMark=id; showChartEventCard(); } });
-  mark.addEventListener('blur',() => { if (focusedEventMark===id) { focusedEventMark=null; showChartEventCard(); } });
-  mark.addEventListener('click',() => { tappedEventMark=tappedEventMark===id ? null : id; showChartEventCard(); });
-  mark.addEventListener('keydown',event => {
-    if (event.key !== 'Escape') return;
-    event.stopPropagation();
-    focusedEventMark = hoveredEventMark = tappedEventMark = null;
-    showChartEventCard();
+    renderTimelineAnnouncements();
   });
   eventMarks.append(mark);
   return mark;
 }
+function groupTimelineEvents(items,width) {
+  const byCandle = new Map();
+  for (const item of items) {
+    const index = tToI(item.ts), x = xOf(index);
+    if (!Number.isFinite(x) || x < 0 || x >= width) continue;
+    const candle = Math.floor(index + 1e-8);
+    let period = byCandle.get(candle);
+    if (!period) {
+      period = {items:[],x:0};
+      byCandle.set(candle,period);
+    }
+    period.x = (period.x*period.items.length+x)/(period.items.length+1);
+    period.items.push(item);
+  }
+  const clusters = [];
+  for (const period of [...byCandle.values()].sort((a,b)=>a.x-b.x)) {
+    const group = clusters.at(-1);
+    if (group && period.x-group.x < 23) {
+      group.x = (group.x*group.items.length+period.x*period.items.length)/(group.items.length+period.items.length);
+      group.items.push(...period.items);
+    } else clusters.push(period);
+  }
+  return clusters;
+}
 chartEventRender = function renderChartEvents(layout) {
-  if (!layout || layout.pw < 45 || layout.h < 55 || (!state.set.ev.econ && !state.set.ev.news && !announcedCalendar.length)) {
+  if (!layout || layout.pw < 38 || layout.h < 60 || !chartUsesEventAxis()) {
     if (!eventOverlay.hidden) {
       eventOverlay.hidden = true;
       eventMarks.replaceChildren();
       eventGroups.clear();
-      hoveredEventMark = focusedEventMark = tappedEventMark = null;
+      tappedEventMark = null;
+      renderTimelineAnnouncements();
     }
     return;
   }
   eventOverlay.hidden = false;
-  eventOverlay.dataset.placing = String(Boolean(DE.TOOL_MAP[state.tool] || state.tool === 'measure'));
+  eventOverlay.style.setProperty('--event-left',layout.ox+'px');
+  eventOverlay.style.setProperty('--event-right',layout.rightW+'px');
   eventChartWidth = layout.w;
-  eventChartY = layout.h-layout.timeH-15;
-  const nextGroups = new Map();
-  for (const item of chartEventItems()) {
-    const x = xOf(tToI(item.ts));
-    if (!Number.isFinite(x) || x < 0 || x > layout.pw) continue;
-    const slot = item.kind+':'+Math.floor(x/27);
-    let group = nextGroups.get(slot);
-    if (!group) {
-      group = {kind:item.kind,items:[],x:0};
-      nextGroups.set(slot,group);
+  const y = layout.h - 25, activeGroups = new Map();
+  for (const cluster of groupTimelineEvents(chartEventItems(),layout.pw)) {
+    const items = cluster.items, clusterKey = items.map(timelineId).join('|');
+    const calendar = items.filter(item=>item.kind==='calendar'), news = items.filter(item=>item.kind==='news');
+    const paired = calendar.length > 0 && news.length > 0;
+    const inset = paired ? 14 : 8;
+    const center = layout.ox+Math.max(inset,Math.min(layout.pw-inset,cluster.x));
+    for (const [kind,events] of [['calendar',calendar],['news',news]]) {
+      if (!events.length) continue;
+      const id = kind+':'+events.map(item=>item.key).join('|');
+      const button = eventGroups.get(id)?.button || makeChartEventMark(id,kind);
+      const x = center+(paired ? (kind==='calendar' ? -5 : 5) : 0);
+      button.style.left = x+'px';
+      button.style.top = y+'px';
+      button.dataset.layer = paired && kind==='news' ? 'front' : 'back';
+      button.toggleAttribute('data-many',events.length>1);
+      const priority = events.some(item=>item.priority==='high') ? 'high' : events.some(item=>item.priority==='med') ? 'med' : 'low';
+      button.style.setProperty('--event-ink',kind==='calendar' ? (priority==='high' ? 'var(--down)' : 'var(--teal)') :
+        priority==='high' ? 'var(--warn,var(--accent))' : priority==='med' ? 'var(--accent)' : 'var(--muted)');
+      const label = (kind==='calendar' ? 'Ekonomik takvim' : 'Haber')+': '+events[0].title+(events.length>1 ? ' ve '+(events.length-1)+' olay' : '');
+      if (button.getAttribute('aria-label') !== label) button.setAttribute('aria-label',label);
+      activeGroups.set(id,{id,clusterKey,items:events,x,y,button});
     }
-    group.items.push(item);
-    group.x += x;
-  }
-  const activeGroups = new Map();
-  for (const group of nextGroups.values()) {
-    const {kind,items} = group;
-    const id = kind+':'+items.map(item=>item.key).join('|');
-    const old = eventGroups.get(id);
-    const button = old?.button || makeChartEventMark(id,kind);
-    const x = layout.ox+Math.max(11,Math.min(layout.pw-11,group.x/items.length));
-    const y = eventChartY-(kind==='news' && state.set.ev.econ ? 25 : 0);
-    button.style.left = x+'px';
-    button.style.top = y+'px';
-    const priority = items.some(item=>item.priority==='high') ? 'high' :
-      items.some(item=>item.priority==='med') ? 'med' : 'low';
-    button.style.setProperty('--event-ink',priority==='high' ? 'var(--down)' :
-      priority==='med' ? 'var(--accent)' : kind==='calendar' ? 'var(--teal)' : 'var(--muted)');
-    if (items.length > 1) button.dataset.count = items.length;
-    else button.removeAttribute('data-count');
-    const label = (kind==='calendar' ? 'Ekonomik takvim' : 'Haber')+': '+items[0].title+
-      (items.length>1 ? ' ve '+(items.length-1)+' olay' : '');
-    if (button.getAttribute('aria-label') !== label) button.setAttribute('aria-label',label);
-    activeGroups.set(id,{id,items,x,y,button});
   }
   for (const [id,group] of eventGroups) if (!activeGroups.has(id)) group.button.remove();
   eventGroups = activeGroups;
-  if (!eventGroups.has(hoveredEventMark)) hoveredEventMark = null;
-  if (!eventGroups.has(focusedEventMark)) focusedEventMark = null;
   if (!eventGroups.has(tappedEventMark)) tappedEventMark = null;
   showChartEventCard();
+  renderTimelineAnnouncements();
 };
-function closeChartEventHover() {
-  clearTimeout(hoverEventTimer);
-  hoverEventTimer = setTimeout(() => { hoveredEventMark=null; showChartEventCard(); },180);
-}
-eventCard.addEventListener('pointerenter',() => clearTimeout(hoverEventTimer));
-eventCard.addEventListener('pointerleave',closeChartEventHover);
 eventOverlay.addEventListener('dblclick',event => event.stopPropagation());
 document.addEventListener('pointerdown',event => {
-  if (tappedEventMark && !eventOverlay.contains(event.target)) { tappedEventMark=null; showChartEventCard(); }
+  if (tappedEventMark && !eventOverlay.contains(event.target)) closeChartEventCard();
 },true);
+eventOverlay.addEventListener('keydown',event => {
+  if (event.key === 'Escape' && tappedEventMark) {
+    event.stopPropagation();
+    closeChartEventCard(true);
+  }
+});
 
+const timelineAnnouncements = new Map(), announcementViews = new Map(), firedChartEvents = new Set();
+let announcementTimer, calendarChartTimer, newsChartTimer, calendarDueAt = null;
+const pendingChartNews = new Map();
+function renderTimelineAnnouncements() {
+  const dueByCluster = new Map(), now = Date.now();
+  const selected = eventGroups.get(tappedEventMark);
+  if (!eventOverlay.hidden) {
+    for (const group of eventGroups.values()) {
+      if (group.clusterKey===selected?.clusterKey) continue;
+      const due = group.items.map(timelineId).map(id=>timelineAnnouncements.get(id)).filter(entry=>entry?.until>now);
+      if (!due.length) continue;
+      let cluster = dueByCluster.get(group.clusterKey);
+      if (!cluster) {
+        cluster = {items:[],x:group.x,y:group.y,count:0};
+        dueByCluster.set(group.clusterKey,cluster);
+      }
+      cluster.x = (cluster.x*cluster.count+group.x)/(cluster.count+1);
+      cluster.count++;
+      cluster.items.push(...due.map(entry=>entry.item));
+    }
+  }
+  for (const [key,card] of announcementViews) {
+    if (!dueByCluster.has(key)) {
+      card.remove();
+      announcementViews.delete(key);
+    }
+  }
+  for (const [key,data] of dueByCluster) {
+    let card = announcementViews.get(key);
+    if (!card) {
+      card = document.createElement('div');
+      card.className = 'timeline-event-card timeline-event-auto';
+      card.setAttribute('role','status');
+      eventOverlay.append(card);
+      announcementViews.set(key,card);
+    }
+    eventCardContents(card,data.items);
+    positionChartEventCard(card,data.x,data.y);
+  }
+}
+function expireTimelineAnnouncements() {
+  clearTimeout(announcementTimer);
+  const now = Date.now();
+  let next = Infinity;
+  for (const [id,entry] of timelineAnnouncements) {
+    if (entry.until <= now) timelineAnnouncements.delete(id);
+    else next = Math.min(next,entry.until);
+  }
+  if (next !== Infinity) announcementTimer = setTimeout(expireTimelineAnnouncements,next-now);
+  sched();
+}
+function announceTimelineEvents(items) {
+  let shown = false;
+  for (const item of items) {
+    const id = timelineId(item);
+    if (firedChartEvents.has(id)) continue;
+    firedChartEvents.add(id);
+    timelineAnnouncements.set(id,{item,until:Date.now()+3000});
+    shown = true;
+  }
+  if (shown) expireTimelineAnnouncements();
+  return shown;
+}
 function scheduleChartCalendar() {
   clearTimeout(calendarChartTimer);
   const now = Date.now(), settings = csSnap || state;
-  const events = selectedCalendarChartEvents(settings).filter(event => !firedChartCalendar.has(event.chartId));
+  const events = selectedCalendarChartEvents(settings).filter(event => !firedChartEvents.has('calendar:'+event.chartId));
   if (calendarDueAt !== null && calendarDueAt <= now) {
     const due = events.filter(event => event.ts >= calendarDueAt && event.ts <= now && now-event.ts < 60_000);
-    if (due.length) {
-      for (const event of due) firedChartCalendar.add(event.chartId);
-      announcedCalendar = due.map(calendarChartItem);
-      hoveredEventMark = focusedEventMark = tappedEventMark = null;
-      sched();
+    if (announceTimelineEvents(due.map(calendarChartItem))) {
+      for (const event of due) firedCalRel.add(event.id);
       if (settings.set.ev.calendarSound !== false) playAlarmSound('calendar',3,true);
-      clearTimeout(calendarCardTimer);
-      calendarCardTimer = setTimeout(() => { announcedCalendar = []; sched(); },6000);
     }
   }
-  calendarDueAt = events.find(event => event.ts >= now && !firedChartCalendar.has(event.chartId))?.ts ?? null;
+  calendarDueAt = events.find(event=>event.ts>=now && !firedChartEvents.has('calendar:'+event.chartId))?.ts ?? null;
   if (calendarDueAt !== null) calendarChartTimer = setTimeout(scheduleChartCalendar,Math.min(2147483647,calendarDueAt-now));
 }
-document.addEventListener('visibilitychange',() => { if (!document.hidden) scheduleChartCalendar(); });
+function scheduleChartNews() {
+  clearTimeout(newsChartTimer);
+  const now = Date.now(), settings = csSnap || state, due = [];
+  let next = Infinity;
+  for (const [id,snapshot] of pendingChartNews) {
+    const current = cachedNews.find(item=>item.id===id) || snapshot;
+    if (!settings.newsPop || !newsOnChart(current,settings)) pendingChartNews.delete(id);
+    else if (current.ts<=now) {
+      due.push(newsChartItem(current));
+      pendingChartNews.delete(id);
+    } else next = Math.min(next,current.ts);
+  }
+  announceTimelineEvents(due);
+  if (next !== Infinity) newsChartTimer = setTimeout(scheduleChartNews,Math.min(2147483647,next-now));
+}
+function registerTimelineNews(fresh,sorted) {
+  const settings = csSnap || state, now = Date.now();
+  if (!settings.newsPop) return;
+  for (const news of fresh.filter(item=>now-item.ts<=120_000).concat(sorted.filter(item=>item.ts>now))) {
+    if (newsOnChart(news,settings) && !firedChartEvents.has('news:'+news.id)) pendingChartNews.set(news.id,news);
+  }
+  scheduleChartNews();
+}
+document.addEventListener('visibilitychange',() => {
+  if (!document.hidden) {
+    scheduleChartCalendar();
+    scheduleChartNews();
+  }
+});
 
 function renderChartCalendarChoices() {
   const box = $('#chartCalendarChoices'), prefs = state.set.ev;
