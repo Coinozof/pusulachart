@@ -55,11 +55,19 @@ Kanalları denemek için **Sunucudan test bildirimi gönder** düğmesini kullan
 ## Sınırlar
 
 - Sunucu fiyatı dakikada bir kontrol eder. Bir dakika içinde seviyeyi geçip geri dönen hareketler kaçabilir.
-- Şu an yalnızca Binance Spot fiyat alarmları sunucuda çalışır. Gösterge, çizim ve Pine alarmları sayfa açıkken çalışmaya devam eder.
+- Binance Spot fiyat alarmlarına ek olarak, RSI alarmı ortak sunucuya kaydedilebilir. Diğer gösterge ve çizim alarmları açık PusulaChart sekmesinde değerlendirilir.
 - Bir alarm için tüm kanallar denenir; ulaşmayan kanal sonraki dakikalarda yeniden denenir. Telegram’da bot engellenirse, Discord’da webhook silinirse o kanal otomatik kaldırılır.
 
 ## Gösterge alarmı kanalları
 
-Gösterge ve çizgi karşılaştırma alarmlarını açık PusulaChart sekmesi değerlendirir. Telefon ve masaüstü için cihazları Alarm Merkezi’nde eşleştirip her cihazda arka planı açın. Cihaz türü, güncel HTML ile sunucu eşitlemesinde kaydedilir. Telegram ve Discord, alarmı kurduğunuz cihazda mevcut bağlantıları kullanır. Webhook, alarmda belirtilen HTTPS adresini kullanır.
+Telefon ve masaüstü için cihazları Alarm Merkezi’nde eşleştirip her cihazda arka planı açın. Cihaz türü, güncel HTML ile sunucu eşitlemesinde kaydedilir. Telegram ve Discord, alarmı kurduğunuz cihazda mevcut bağlantıları kullanır. Yerel alarmda webhook, alarmda belirtilen HTTPS adresini kullanır.
+
+## Sunucu tarafında RSI
+
+Paketin içindeki index.html ve cloudflare dosyalarını GitHub deposuna, klasör yapısını koruyarak yükleyin. indicator-library.mjs sürümlü gösterge tanımlarını içerir. Kayıtlı RSI alarm ayarları bu güncellemeyle uyumludur. Worker’ın mevcut ALARMS bağlantısı ve dakikalık cron tetikleyicisi kullanılır. GitHub Pages ve Cloudflare dağıtımları tamamlanınca cihaz eşleştirmesini kontrol edin.
+
+Grafikte RSI alarmını açın. Binance Spot paritesini, zaman dilimini, koşulu ve eşiği seçin. Cihazlar kapalıyken sunucuda izle kutusunu işaretleyin, RSI uzunluğunu doğrulayın ve sıklığı Mum kapanışında bir veya Yalnızca bir kez seçin. Bildirim alacak eşleştirilmiş cihazları Bildirimler sekmesinden seçebilirsiniz. Kanal seçimini değiştirmezseniz sistem bildirimi varsayılan olarak eşleştirilmiş cihazlara gönderilir.
+
+İlk sürüm kapanış fiyatı RSI, 1–200 arası RSI uzunluğu, sabit 0–100 eşiği ve dakikadan haftaya kadar zaman dilimlerini destekler. CZF VWAP, özel Pine ve webhook bu sunucu seçeneğinin dışında kalır. Worker her çalıştırmada en fazla altı parite ve zaman dilimi grubunu işler. Aynı gruptaki alarmlar tek mum isteğini paylaşır ve kalan gruplar sonraki çalıştırmalara kalabilir.
 
 İsteğe bağlı e-posta için alarm Worker’ında RESEND_API_KEY, doğrulanmış gönderici adresi ALARM_EMAIL_FROM ve belirlenmiş alıcı adresi ALARM_EMAIL_TO ayarlanır. Bu değişkenler olmadan E-posta bağlı görünmez. Değerleri GitHub’a eklemeyin.

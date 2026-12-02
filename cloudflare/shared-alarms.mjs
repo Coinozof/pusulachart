@@ -1,5 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { normalizeRules, matchPriceSample, ruleSignature } from './price-alerts.mjs';
+import { IndicatorAlarms, indicatorRuleSignature, isIndicatorRule, normalizeIndicatorRule } from './indicator-alarms.mjs';
+
+const signature = rule => isIndicatorRule(rule) ? indicatorRuleSignature(rule) : ruleSignature(rule);
 
 const hash = value => createHash('sha256').update(value).digest('hex');
 const ok = data => Response.json(data);
@@ -39,6 +42,7 @@ export class SharedAlarms {
     this.sql.exec('CREATE TABLE IF NOT EXISTS alarm_events (group_id TEXT NOT NULL, id TEXT NOT NULL, time INTEGER NOT NULL, message TEXT NOT NULL, PRIMARY KEY(group_id,id))');
     this.sql.exec('CREATE TABLE IF NOT EXISTS alarm_delivery (device TEXT NOT NULL, event TEXT NOT NULL, time INTEGER NOT NULL, next_at INTEGER NOT NULL, message TEXT NOT NULL, PRIMARY KEY(device,event))');
     this.sql.exec('CREATE INDEX IF NOT EXISTS alarm_delivery_due ON alarm_delivery(next_at)');
+    this.indicators = new IndicatorAlarms(this);
   }
 
   one(query, ...args) { return [...this.sql.exec(query,...args)][0]; }
@@ -95,13 +99,15 @@ export class SharedAlarms {
     const detached = group && this.members(group).length === 1 ? this.snapshot(device).alarms : [];
     this.sql.exec('DELETE FROM alarm_invites WHERE device=?',device);
     this.sql.exec('DELETE FROM alarm_delivery WHERE device=?',device);
+    this.sql.exec('DELETE FROM alarm_indicator_delivery WHERE device=?',device);
     this.sql.exec('DELETE FROM alarm_members WHERE device=?',device);
     this.archiveGroup(group);
     return detached;
   }
 
-  validatedRule(raw) {
-    const [rule] = normalizeRules([raw]);
+  validatedRule(raw,device) {
+    if (!validId(raw?.id)) throw new Error('Geçersiz alarm kuralı.');
+    const rule = isIndicatorRule(raw) ? normalizeIndicatorRule(raw,device) : normalizeRules([raw])[0];
     if (!['active','paused','done'].includes(raw.status)) throw new Error('Alarm durumu geçersiz.');
     const tf = typeof raw.tf === 'string' && /^\d{1,3}[dsGHA]$/u.test(raw.tf) ? raw.tf : '';
     const createdAt = Number.isSafeInteger(raw.createdAt) && raw.createdAt > 0 ? Math.min(raw.createdAt,Date.now()) : Date.now();
@@ -112,16 +118,18 @@ export class SharedAlarms {
       pop:raw.pop !== false};
   }
 
-  put(group, raw, previous = null, migrated = null) {
-    const rule = this.validatedRule(raw);
+  put(group, raw, previous = null, migrated = null, device) {
     const old = previous && JSON.parse(previous.rule);
+    const retainedOwner=old?.channelOwner && this.group(old.channelOwner)===group ? old.channelOwner : device;
+    const rule = this.validatedRule(raw,retainedOwner);
     const progress = previous ? JSON.parse(previous.state) : migrated || {};
-    const unchanged = old && ruleSignature(old) === ruleSignature(rule);
+    const unchanged = old && signature(old) === signature(rule);
     const state = unchanged && previous.status === raw.status ? progress : {
       last:previous?.status === 'done' && raw.status === 'active' ? 0 : progress.last || 0,
       count:progress.count || 0
     };
     if (!previous && migrated) Object.assign(state,{price:migrated.price,sample:migrated.sample});
+    if (isIndicatorRule(rule) && (!unchanged || previous.status !== raw.status)) state.start=Date.now();
     const revision = (previous?.rev || 0) + 1;
     this.sql.exec('INSERT OR REPLACE INTO alarm_shared VALUES(?,?,?,?,?,?)',
       group,rule.id,JSON.stringify(rule),raw.status,revision,JSON.stringify(state));
@@ -144,7 +152,7 @@ export class SharedAlarms {
         if (action === 'shared-invite') {
           const seed = group ? [] : input.alarms || [];
           if (!Array.isArray(seed) || seed.length > alarmLimit) return fail('En fazla 60 alarm aktarılabilir.',400);
-          for (const raw of seed) this.validatedRule(raw);
+          for (const raw of seed) this.validatedRule(raw,device);
           const groupId = group || randomBytes(16).toString('hex');
           if (!group) {
             this.sql.exec('INSERT INTO alarm_members VALUES(?,?)',device,groupId);
@@ -153,7 +161,7 @@ export class SharedAlarms {
             for (const raw of seed) {
               const progress = state[raw.id];
               const matched = progress?.sig === ruleSignature(raw) ? progress : null;
-              this.put(groupId,{...raw,status:raw.trigger==='once' && matched?.last ? 'done' : raw.status},null,matched);
+              this.put(groupId,{...raw,status:raw.trigger==='once' && matched?.last ? 'done' : raw.status},null,matched,device);
             }
             this.removeLegacy(device);
           }
@@ -190,7 +198,7 @@ export class SharedAlarms {
             count--;
           } else {
             if (change.rule?.id !== change.id) return fail('Alarm kimliği uyuşmuyor.',400);
-            this.validatedRule(change.rule);
+            this.validatedRule(change.rule,device);
             if (!previous) count++;
           }
           rows.push({change,previous});
@@ -198,13 +206,13 @@ export class SharedAlarms {
         if (count > alarmLimit) return fail('En fazla 60 ortak alarm kaydedilebilir.',409);
         for (const {change,previous} of rows) {
           if (change.rule === null) this.sql.exec("UPDATE alarm_shared SET status='deleted',rev=rev+1 WHERE group_id=? AND id=?",group,change.id);
-          else this.put(group,change.rule,previous);
+          else this.put(group,change.rule,previous,null,device);
         }
         for (const member of this.members(group)) this.removeLegacy(member.id);
         return ok(this.snapshot(device));
       });
     } catch (error) {
-      if (error.message === 'Geçersiz alarm kuralı.' || error.message === 'Alarm durumu geçersiz.')
+      if (['Geçersiz alarm kuralı.','Geçersiz gösterge alarmı.','Alarm durumu geçersiz.'].includes(error.message))
         return fail(error.message,400);
       console.error('Ortak alarm işlemi başarısız.',action,error.name);
       return fail('Ortak alarm işlemi tamamlanamadı.',500);
@@ -213,7 +221,12 @@ export class SharedAlarms {
 
   symbols(now) {
     return [...this.sql.exec("SELECT rule FROM alarm_shared WHERE status='active'")]
-      .map(row=>JSON.parse(row.rule)).filter(rule=>!rule.expires || rule.expires>now).map(rule=>rule.symbol);
+      .map(row=>JSON.parse(row.rule)).filter(rule=>!isIndicatorRule(rule) && (!rule.expires || rule.expires>now)).map(rule=>rule.symbol);
+  }
+
+  recordEvent(group,eventId,time,message) {
+    this.sql.exec('INSERT INTO alarm_events VALUES(?,?,?,?)',group,eventId,time,message);
+    this.sql.exec('DELETE FROM alarm_events WHERE group_id=? AND id NOT IN (SELECT id FROM alarm_events WHERE group_id=? ORDER BY time DESC,id DESC LIMIT ?)',group,group,eventLimit);
   }
 
   sample(prices,now) {
@@ -221,6 +234,7 @@ export class SharedAlarms {
     this.storage.transactionSync(()=>{
       for (const row of active) {
         const rule = JSON.parse(row.rule);
+        if (isIndicatorRule(rule)) continue;
         const price = prices.get(rule.symbol);
         if (!Number.isFinite(price) || price <= 0 || (rule.expires && rule.expires <= now)) continue;
         const state = JSON.parse(row.state);
@@ -235,8 +249,7 @@ export class SharedAlarms {
             pop:rule.pop!==false,once:rule.trigger==='once',
             body,shared:true};
           const serialized = JSON.stringify(message);
-          this.sql.exec('INSERT INTO alarm_events VALUES(?,?,?,?)',row.group_id,eventId,now,serialized);
-          this.sql.exec('DELETE FROM alarm_events WHERE group_id=? AND id NOT IN (SELECT id FROM alarm_events WHERE group_id=? ORDER BY time DESC,id DESC LIMIT ?)',row.group_id,row.group_id,eventLimit);
+          this.recordEvent(row.group_id,eventId,now,serialized);
           for (const member of this.members(row.group_id)) {
             if (member.sub) this.sql.exec('INSERT INTO alarm_delivery VALUES(?,?,?,?,?)',member.id,eventId,now,now,serialized);
           }

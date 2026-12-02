@@ -96,7 +96,7 @@ export class AlarmStore {
     }
     const health = [...this.sql.exec("SELECT value FROM settings WHERE id='tick'")][0];
     const feedOnline = Date.now() - Number(health?.value) < 150000;
-    if (path.endsWith('/config')) return ok({publicKey:this.keys.publicKey,enrollmentRequired:true,feedOnline,telegram:!!this.env.TELEGRAM_BOT_TOKEN,sharedAlarms:true,routedAlarms:true});
+    if (path.endsWith('/config')) return ok({publicKey:this.keys.publicKey,enrollmentRequired:true,feedOnline,telegram:!!this.env.TELEGRAM_BOT_TOKEN,sharedAlarms:true,routedAlarms:true,serverIndicatorAlarms:true});
     const bearer = req.headers.get('Authorization');
     const token = bearer?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
     if (bearer && !token) return fail('Geçersiz cihaz anahtarı.',401);
@@ -287,7 +287,15 @@ export class AlarmStore {
     }
   }
   async tick() {
-    const now = Date.now();
+    const now=Date.now(), indicators=this.shared.indicators;
+    try {
+      await this.tickPrices(now);
+    } finally {
+      try { await indicators.sample(now); }
+      finally { await indicators.deliver((channel,sub,ch,message)=>this.send(channel,sub,ch,message),now); }
+    }
+  }
+  async tickPrices(now) {
     this.sql.exec("INSERT OR REPLACE INTO settings VALUES ('alarm-cron',?)",String(now));
     await this.telegramPoll().catch(error => console.error('Telegram bağlantı denetimi başarısız.',error.name));
     const sendShared = (sub,message)=>this.send('push',sub,{},message);
