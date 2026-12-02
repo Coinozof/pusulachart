@@ -4024,7 +4024,7 @@ var PINE_CATALOG=(function(){
 const H='//@version=5\n';
 const L=[];const add=(id,name,group,desc,code,extra)=>L.push(Object.assign({id,name,group,desc,code},extra||{}));
 add(OPEN_INTEREST_ID,'Open Interest','hacim','OI · Binance USDⓈ-M / COIN-M, OI değişimi, Z-Score ve Supertrend',OPEN_INTEREST_SOURCE,{compatV6:true,isNew:true});
-add(SPOT_FUTURES_FLOW_ID,'Spot–Vadeli Akış Ayrışması','birlesik','Deneysel gösterge. Binance USDT spot ve sürekli vadeli işlemlerinde agresif hacim dengesi. 30 dk ve 4 saatte kapanış teyidi.',SPOT_FUTURES_FLOW_SOURCE,{compatV6:true});
+add(SPOT_FUTURES_FLOW_ID,'Spot–Vadeli Akış Ayrışması','birlesik','Deneysel gösterge. Binance USDT spot ve sürekli vadeli işlemlerinde agresif hacim dengesi. 30 dk, 4 saat ve günlük mumlarda kapanış teyidi.',SPOT_FUTURES_FLOW_SOURCE,{compatV6:true});
 add(FLOW_TREND_ID,'OI + Spot Trend','birlesik','Fiyat trendi; OI artışı, spot hacmi ve son üç kapanmış mumun agresif spot akışıyla onaylanır. Mum kapanışında AL / SAT.',FLOW_TREND_SOURCE,{compatV6:true,isNew:true});
 add(PLUS_ONE_R_ID,'OI + Spot Trend · +1R','strateji','OI + Spot Trend girişleri, teyitli pivot stopu ve +1R kapanışından sonra maliyet dahil başa baş koruması.',PLUS_ONE_R_SOURCE,{compatV6:true,isNew:true});
 const ma=(id,name,fn,desc)=>add(id,name,'klasik',desc,H+'indicator("'+name+'", overlay=true)\nlen = input.int(20, "Uzunluk", minval=1)\nsrc = input.source(close, "Kaynak")\nplot('+fn+'(src, len), "'+name+'", color=color.blue, linewidth=2)');
@@ -11526,8 +11526,8 @@ function spotFuturesPineOptions(symbol,tf,inputs,sourceBars) {
   const options = {inputs,tf:tfPine(tf),sym:symbol.s,compatV6:true,strictMtf:true,
     lastConfirmed:trendConfirmedBar(sourceBars.at(-1),tf),ext:()=>[]};
   const supported = (symbol.src==='bn' || symbol.src==='bnf') && /^[A-Z0-9]{1,24}USDT$/.test(symbol.id);
-  if (!supported || !['30m','4h'].includes(tf.bi)) {
-    options.spotFuturesStatus = 'Binance USDT spot veya sürekli vadeli · 30 dk / 4 saat';
+  if (!supported || !['30m','4h','1d'].includes(tf.bi)) {
+    options.spotFuturesStatus = 'Binance USDT spot veya sürekli vadeli · 30 dk / 4 saat / 1 gün';
     return options;
   }
   let last = sourceBars.length-1;
