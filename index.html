@@ -1866,6 +1866,199 @@ input.settings-color-swatch[type=color]:focus-visible,
 #sharedAlarmSettings input[type=checkbox]{width:auto}
 #sharedAlarmSettings #sharedInviteValue{font:600 14px var(--mono);letter-spacing:.05em}
 .shared-alarm-mark{font-size:10px;color:var(--accent);white-space:nowrap}
+
+/* Workspace appearance */
+#workspaceAppearanceBtn{color:var(--fg)}
+#workspaceAppearanceBtn:hover,#workspaceAppearanceBtn:focus-visible{color:var(--accent)}
+.workspace-appearance-icon{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+[data-classic-workspace][hidden]{display:none!important}
+#workspaceClassicBtn{color:var(--accent)}
+.workspace-appearance{display:grid;gap:15px}
+.appearance-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-block:1px 8px;min-width:0}
+.appearance-heading h4{font-size:14px;line-height:1.25;margin:0;color:var(--fg)}
+.appearance-heading .btn{min-height:32px;padding:0 9px;border-radius:6px;white-space:nowrap}
+.workspace-look-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.workspace-look{
+  position:relative;display:grid;align-content:start;min-width:0;gap:4px;text-align:left;
+  padding:6px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--fg);cursor:pointer
+}
+.workspace-look:hover{border-color:var(--muted);background:var(--hover)}
+.workspace-look[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.workspace-look:focus-visible,.appearance-heading .btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.workspace-look b{padding-inline:2px;font:650 13px/1.3 var(--font)}
+.workspace-look small{padding-inline:2px;color:var(--muted);font:500 11px/1.25 var(--font)}
+.workspace-look[aria-pressed=true] b{color:var(--accent)}
+.workspace-look[aria-pressed=true]::after{
+  content:'✓';position:absolute;top:9px;right:9px;display:grid;place-items:center;width:17px;height:17px;
+  color:var(--accent-ink);background:var(--accent);border-radius:50%;font:700 11px/1 var(--font)
+}
+.look-preview{
+  position:relative;display:grid;grid-template-columns:8px minmax(0,1fr) 13px;grid-template-rows:9px 1fr 7px;
+  gap:2px;height:57px;padding:3px;min-width:0;overflow:hidden;border:1px solid var(--line);border-radius:6px;background:var(--bg)
+}
+.look-preview .look-top,.look-preview .look-base{grid-column:1/-1;background:var(--panel3)}
+.look-preview .look-left,.look-preview .look-right{background:var(--panel2)}
+.look-preview :is(.look-top,.look-base,.look-left,.look-right){
+  display:flex;align-items:center;justify-content:center;gap:3px
+}
+.look-preview :is(.look-left,.look-right){flex-direction:column}
+.look-preview :is(.look-top,.look-base,.look-left,.look-right) i{width:3px;height:3px;background:var(--muted);border-radius:1px;opacity:.82}
+.look-chart{
+  position:relative;display:flex;justify-content:center;align-items:flex-end;gap:6%;padding:0 12%;overflow:hidden;
+  background:repeating-linear-gradient(to bottom,var(--chart) 0 8px,var(--line) 8px 9px)
+}
+.look-chart i{position:relative;width:6%;height:var(--candle-height);margin-bottom:var(--candle-base);background:var(--up);border-radius:1px}
+.look-chart i:nth-child(3n){background:var(--down)}
+.look-chart i::after{content:'';position:absolute;inset:-2px auto -2px 50%;width:1px;background:inherit}
+.look-preview[data-preview=command] .look-top{margin-inline:15%;border-radius:10px;background:var(--sel)}
+.look-preview[data-preview=command] .look-chart{border-radius:7px}
+.look-preview[data-preview=command] .look-base{margin-inline:23%;border-radius:7px}
+.look-preview[data-preview=story] .look-chart{box-shadow:inset 2px 0 var(--accent);padding-bottom:4px}
+.look-preview[data-preview=story] .look-chart::after{content:'●   ●   ●';position:absolute;bottom:0;font:600 5px/6px var(--font);color:var(--accent);letter-spacing:2px}
+.look-preview[data-preview=story] .look-left{background:var(--sel)}
+.look-preview[data-preview=bento]{grid-template-columns:10px minmax(0,1fr) 21px;gap:3px;background:var(--bg)}
+.look-preview[data-preview=bento]>*{border-radius:4px;border:1px solid var(--line)}
+.look-preview[data-preview=bento] .look-right{background:repeating-linear-gradient(to bottom,var(--panel3) 0 8px,var(--bg) 8px 12px)}
+.look-preview[data-preview=airy]{padding:5px;gap:3px;grid-template-columns:6px minmax(0,1fr) 9px;background:var(--panel)}
+.look-preview[data-preview=airy] :is(.look-top,.look-base,.look-left,.look-right){background:transparent}
+.look-preview[data-preview=airy] .look-chart{background:var(--chart);border:1px solid var(--line);border-radius:3px}
+.look-preview[data-preview=balanced] .look-top{background:var(--panel2);border-bottom:1px solid var(--accent)}
+.look-preview[data-preview=balanced] :is(.look-left,.look-right,.look-base){border-radius:3px}
+.look-preview[data-preview=balanced] .look-right{background:var(--sel)}
+#workspaceThemeSection .th-card{min-height:36px}
+#workspaceThemeSection .th-group h4{margin-block:6px 3px}
+
+/* All looks use the same toolbars, side panels and chart. */
+html[data-workspace-look]:where(:not([data-workspace-look=classic])){
+  --workspace-frame:var(--line);--workspace-edge:var(--bg);--workspace-radius:7px;
+}
+html[data-workspace-look]:where(:not([data-workspace-look=classic])) .app{background:var(--workspace-edge)}
+html[data-workspace-look]:where(:not([data-workspace-look=classic])) .chartwrap .legend{right:11px}
+html[data-workspace-look]:where(:not([data-workspace-look=classic])) :is(.tools,.workspace-rail) button:focus-visible,
+html[data-workspace-look]:where(:not([data-workspace-look=classic])) #mobDock button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+html[data-workspace-look=command]{
+  --workspace-radius:16px;--workspace-frame:color-mix(in srgb,var(--accent) 22%,var(--line));
+  --workspace-edge:color-mix(in srgb,var(--panel) 62%,var(--bg))
+}
+html[data-workspace-look=command] .top{background:var(--workspace-edge);border-bottom-color:transparent}
+html[data-workspace-look=command] .top .symbox{background:var(--panel2);border-radius:16px;box-shadow:0 0 0 1px var(--workspace-frame);overflow:hidden}
+html[data-workspace-look=command] .top .symbox #symq{font-weight:720;letter-spacing:-.015em}
+html[data-workspace-look=command] .top :is(.tf-tools,.top-action,.ibtn,.ricon),
+html[data-workspace-look=command] :is(.tools,.workspace-rail) button{border-radius:9px}
+html[data-workspace-look=command] .chartwrap .legend{top:7px;gap:4px}
+html[data-workspace-look=command] .legend .st-row{
+  width:max-content;max-width:100%;padding:4px 8px;border:1px solid var(--workspace-frame);
+  border-radius:16px;background:var(--panel);line-height:1.15
+}
+html[data-workspace-look=command] .legend .st-row .ls{font-size:15px}
+html[data-workspace-look=command] #chartIndicatorRow .ind-pill{border-radius:10px}
+html[data-workspace-look=command] #mobDock .mob-btn{border-radius:12px}
+
+html[data-workspace-look=story]{
+  --workspace-radius:10px;--workspace-frame:color-mix(in srgb,var(--accent) 28%,var(--line))
+}
+html[data-workspace-look=story] .top{box-shadow:inset 0 -2px color-mix(in srgb,var(--accent) 26%,transparent)}
+html[data-workspace-look=story] .chartwrap .legend{top:6px;gap:4px}
+html[data-workspace-look=story] .legend .st-row{
+  width:max-content;max-width:100%;padding:3px 8px 4px;border-inline-start:2px solid var(--accent);
+  border-radius:0 8px 8px 0;background:var(--panel);line-height:1.2
+}
+html[data-workspace-look=story] .legend .st-row .ls{font:600 18px/1.1 Georgia,serif;letter-spacing:-.015em}
+html[data-workspace-look=story] .chart-event-mark{border-radius:6px;box-shadow:0 2px 5px #0004}
+html[data-workspace-look=story] #chartEventCard{
+  border-inline-start:3px solid var(--accent);border-radius:5px 11px 11px 5px;
+}
+html[data-workspace-look=story] #chartEventCard strong{font:600 15px/1.3 Georgia,serif}
+html[data-workspace-look=story] #rightPanel #newsList>a{border-inline-start:2px solid var(--accent)!important;border-radius:4px 10px 10px 4px!important}
+html[data-workspace-look=story] #mobDock .mob-btn[aria-expanded=true]{box-shadow:inset 0 -2px var(--accent)}
+
+html[data-workspace-look=bento]{--workspace-radius:13px;--workspace-edge:color-mix(in srgb,var(--bg) 82%,var(--panel3))}
+html[data-workspace-look=bento] .top{background:var(--workspace-edge)}
+html[data-workspace-look=bento] .top :is(.symbox,.tf-tools){border-radius:8px;border:1px solid var(--line);background:var(--panel2)}
+html[data-workspace-look=bento] .chartwrap .legend{top:6px;gap:4px}
+html[data-workspace-look=bento] .legend .st-row{
+  width:max-content;max-width:100%;padding:3px 5px;border:1px solid var(--line);border-radius:8px;background:var(--panel)
+}
+html[data-workspace-look=bento] .legend .st-row > span:not(.ls){
+  padding:2px 4px;border-radius:4px;background:var(--panel2)
+}
+html[data-workspace-look=bento] #chartIndicatorRow .ind-pill{border:1px solid var(--line);border-radius:8px}
+html[data-workspace-look=bento] :is(#mobileDrawMenu,#mobilePineMenu,#mobileChartToolsDialog) :is(.mobile-card,.mobile-chart-tools-grid button){
+  border:1px solid var(--line);border-radius:9px
+}
+html[data-workspace-look=bento] #mobDock .mob-btn{border:1px solid var(--line);border-radius:8px;background:var(--panel2)}
+html[data-workspace-look=bento] #mobDock .mob-btn[aria-expanded=true]{border-color:var(--accent);background:var(--sel)}
+
+html[data-workspace-look=airy]{--workspace-radius:6px;--workspace-edge:var(--panel)}
+html[data-workspace-look=airy] .top{background:var(--panel);border-bottom-color:var(--workspace-frame)}
+html[data-workspace-look=airy] .top .symbox{border-radius:6px;background:var(--panel)}
+html[data-workspace-look=airy] .top .symbox #symq{background:var(--panel)}
+html[data-workspace-look=airy] .chartwrap .legend{top:7px;gap:3px}
+html[data-workspace-look=airy] .legend .st-row{padding-block:2px}
+html[data-workspace-look=airy] #chartIndicatorRow .ind-pill{border-color:transparent}
+html[data-workspace-look=airy] #mobDock{background:var(--panel);border-top-color:var(--line)}
+html[data-workspace-look=airy] #mobDock .mob-btn{color:var(--fg)}
+
+html[data-workspace-look=balanced]{
+  --workspace-radius:8px;--workspace-edge:color-mix(in srgb,var(--panel) 75%,var(--bg))
+}
+html[data-workspace-look=balanced] .top{background:var(--workspace-edge)}
+html[data-workspace-look=balanced] .top :is(.tf-tools,.symbox){background:var(--panel2);border-radius:6px}
+html[data-workspace-look=balanced] :is(.tools,.workspace-rail) :is(.on,.active),html[data-workspace-look=balanced] #mobDock [aria-expanded=true]{
+  box-shadow:inset 0 -2px var(--accent)
+}
+html[data-workspace-look=balanced] .chartwrap .legend{top:3px;gap:3px}
+html[data-workspace-look=balanced] .legend .st-row .ls{letter-spacing:0}
+html[data-workspace-look=balanced] #mobDock .mob-btn{border-radius:7px}
+
+@media(min-width:768px){
+  html[data-workspace-look]:where(:not([data-workspace-look=classic])) .body{gap:5px;padding:5px}
+  html[data-workspace-look]:where(:not([data-workspace-look=classic])) .center{gap:5px}
+  html[data-workspace-look]:where(:not([data-workspace-look=classic])) :is(#chartViewport,#drawTools,#workspaceRail,#rightPanel,#dock){
+    border:1px solid var(--workspace-frame);border-radius:var(--workspace-radius)
+  }
+  html[data-workspace-look]:where(:not([data-workspace-look=classic])) :is(#chartViewport,#rightPanel,#dock){background:var(--panel)}
+  html[data-workspace-look]:where(:not([data-workspace-look=classic])) :is(#chartViewport,#dock){overflow:hidden}
+  html[data-workspace-look]:where(:not([data-workspace-look=classic])) :is(#drawTools,#workspaceRail){padding-block:3px}
+  html[data-workspace-look]:where(:not([data-workspace-look=classic])) .split-grid{border-radius:inherit}
+  html[data-workspace-look=command] .body{gap:7px;padding:5px 8px 8px}
+  html[data-workspace-look=command] .top{padding-inline:7px}
+  html[data-workspace-look=command] .top .symbox{margin-block:2px}
+  html[data-workspace-look=bento] .body,html[data-workspace-look=bento] .center{gap:8px}
+  html[data-workspace-look=bento] .body{padding:8px}
+  html[data-workspace-look=airy] .body{gap:7px;padding:8px}
+  html[data-workspace-look=airy] :is(#drawTools,#workspaceRail){border-color:transparent}
+  html[data-workspace-look=balanced] .body,html[data-workspace-look=balanced] .center{gap:4px}
+  html[data-workspace-look=balanced] .body{padding:4px}
+}
+@media(max-width:767px){
+  .workspace-look-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .workspace-look{padding:6px}
+  .workspace-look small{font-size:11px}
+  .look-preview{height:52px}
+  #mobDock:has([data-classic-workspace]:not([hidden])){grid-template-columns:repeat(7,minmax(0,1fr))}
+  #mobDock [data-classic-workspace]{color:var(--accent)}
+  #workspaceThemeSection .th-card{min-height:40px}
+  html[data-workspace-look]:where(:not([data-workspace-look=classic])) #mobDock{gap:2px}
+  html[data-workspace-look]:where(:not([data-workspace-look=classic])) #mobDock .mob-btn{padding-inline:1px}
+  html[data-workspace-look]:where(:not([data-workspace-look=classic])) #chartViewport{
+    border:1px solid var(--workspace-frame);border-radius:var(--workspace-radius);overflow:hidden
+  }
+  html[data-workspace-look=command] #chartViewport{margin:4px 4px 3px}
+  html[data-workspace-look=command] .top .symbox{margin-block:3px}
+  html[data-workspace-look=story] #chartViewport{margin:3px 3px 2px}
+  html[data-workspace-look=story] .legend .st-row .ls{font-size:16px}
+  html[data-workspace-look=bento] #chartViewport{margin:5px 4px 4px}
+  html[data-workspace-look=bento] #mobDock .mob-btn{min-height:44px;margin-block:3px}
+  html[data-workspace-look=bento] .top .symbox{min-width:0;margin-block:2px}
+  html[data-workspace-look=airy] #chartViewport{margin:3px 5px 4px}
+  html[data-workspace-look=balanced] #chartViewport{margin:2px}
+}
+@media(max-width:350px){
+  html[data-workspace-look]:where(:not([data-workspace-look=classic])) #mobDock{gap:1px;padding-inline:1px}
+  #mobDock .mob-btn span:first-of-type{font-size:8.5px}
+  .workspace-look small{font-size:10.5px}
+}
 </style>
 </head>
 <body>
@@ -2272,6 +2465,8 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
       <button type="button" class="ricon" data-dock="journal" aria-controls="dockBody" aria-expanded="false" title="İşlem günlüğü" aria-label="İşlem günlüğü"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h12a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm2 0v16m3-12h5m-5 4h5"/></svg></button>
       <button type="button" class="ricon" data-dock="position" aria-controls="dockBody" aria-expanded="false" title="Mevcut strateji işlemi" aria-label="Mevcut strateji işlemi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18h16M6 14l4-4 3 3 5-7m-4 0h4v4"/></svg></button>
       <button type="button" class="ricon" data-dock="scan" aria-controls="dockBody" aria-expanded="false" title="Piyasa tarayıcısı" aria-label="Piyasa tarayıcısı"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><path d="m12 12 6-6"/><circle cx="9" cy="16" r="1" fill="currentColor" stroke="none"/></svg></button>
+      <button id="workspaceAppearanceBtn" type="button" class="ricon" aria-haspopup="dialog" aria-controls="chartSetModal" aria-label="Arayüz ve tema" title="Arayüz ve tema"><svg class="workspace-appearance-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9h17m-11 0v10.5m9-6h-4m4 3h-4"/></svg></button>
+      <button id="workspaceClassicBtn" type="button" data-classic-workspace class="ricon" aria-label="Klasik düzene dön" title="Klasik düzene dön" hidden><svg class="workspace-appearance-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><path d="M3.5 8h17m-13 0v11m9.5-11v11"/></svg></button>
       <button id="chartSetBtn" type="button" class="ricon set" title="Grafik ayarları" aria-label="Grafik ayarları" aria-haspopup="dialog"><svg class="workspace-gear" viewBox="0 0 24 24" aria-hidden="true"><use href="#workspaceGearIcon"/></svg></button>
     </nav>
   </div>
@@ -2281,7 +2476,8 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
     <button type="button" class="mob-btn" data-mtab="news" aria-controls="mobileNewsCalendar" aria-expanded="false" title="Haberler ve ekonomik takvim" aria-label="Haberler ve ekonomik takvim"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20h14a2 2 0 0 0 2-2V4H8v13a3 3 0 1 1-6 0v-7h6m3-2h7m-7 4h7m-7 4h4"/></svg><span>Haber</span><span id="mobCalB" class="rbadge cal hidden">0</span></button>
     <button type="button" class="mob-btn" data-dock="scan" aria-controls="dockBody" aria-expanded="false" title="Piyasa tarayıcısı" aria-label="Piyasa tarayıcısı"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><path d="m12 12 6-6"/><circle cx="9" cy="16" r="1" fill="currentColor" stroke="none"/></svg><span>Radar</span></button>
     <button type="button" class="mob-btn" id="mobilePineBtn" aria-haspopup="dialog" aria-controls="mobilePineMenu" aria-expanded="false" title="Pine ve strateji" aria-label="Pine ve strateji"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 6-5 6 5 6m8-12 5 6-5 6m-2-14-4 16"/></svg><span>Pine</span></button>
-    <button type="button" class="mob-btn" data-forward="chartSetBtn" aria-haspopup="dialog" aria-controls="chartSetModal" title="Grafik ayarları" aria-label="Grafik ayarları"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#workspaceGearIcon"/></svg><span>Ayarlar</span></button>
+    <button type="button" class="mob-btn" data-forward="chartSetBtn" aria-haspopup="dialog" aria-controls="chartSetModal" title="Arayüz, tema ve grafik ayarları" aria-label="Arayüz, tema ve grafik ayarları"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#workspaceGearIcon"/></svg><span>Ayarlar</span></button>
+    <button type="button" class="mob-btn" data-classic-workspace aria-label="Klasik düzene dön" title="Klasik düzene dön" hidden><svg class="workspace-appearance-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><path d="M3.5 8h17m-13 0v11m9.5-11v11"/></svg><span>Klasik</span></button>
   </nav>
 </div>
 
@@ -2388,9 +2584,9 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
     <nav class="cs-nav" id="chartSetTabs" aria-label="Ayar bölümleri">
       <div class="cs-nav-group"><p>Grafik</p>
         <button data-cstab="symbol">Grafik ve mumlar</button>
-        <button data-cstab="status">Durum çizgisi</button>
+        <button data-cstab="status">Durum çizgisi ve görünüm</button>
         <button data-cstab="scales">Ölçekler ve çizgiler</button>
-        <button data-cstab="canvas">Görünüm ve tema</button>
+        <button data-cstab="appearance">Arayüz ve tema</button>
       </div>
       <div class="cs-nav-group"><p>Piyasa</p>
         <button data-cstab="venues">Veri kaynakları</button>
@@ -4798,7 +4994,7 @@ function isBinanceTicker(symbol) {
 const DEF_STATE = {
   favoriteDrawTools: [], mobileDrawFavorites: [], indicatorPanesCollapsed: false, paneHeights: {}, arsiPaneHidden: false, hiddenIndicators: [], chartPresets: [],
   symKey: 'BTCUSDT', tfKey: '1G', type: 'candle', tool: 'cross', paused: false, magnet: false, magnetMode: 'off', keepDraw: false, hideInd: false, emoji: '🚀', savedDrawDef: {}, showDraw: true,
-  theme: 'dark', splitLayout: '1', splitPanes: [], splitActive: 0, indScale: {}, sideTab: 'watch', sideOpen: false, sideWidth: 460,
+  theme: 'dark', workspaceLook: 'classic', splitLayout: '1', splitPanes: [], splitActive: 0, indScale: {}, sideTab: 'watch', sideOpen: false, sideWidth: 460,
   ind: { czf: true, arsiMtf: true, ma: false, ema: false, bb: false, vwap: false, rsi: false, spotTaker: false },
   indAppearance: {}, indicatorDefaults: {}, modCfg: {},
   indCfg: {
@@ -8708,6 +8904,7 @@ mobileDock.addEventListener('click',event=>{
     mobilePineDialog.showModal();
     button.setAttribute('aria-expanded','true');
   } else if (button.dataset.mtab) openSideTab(button.dataset.mtab,true);
+  else if (button.dataset.forward === 'chartSetBtn') openChartSetModal('appearance');
   else if (button.dataset.forward) $('#'+button.dataset.forward).click();
 });
 
@@ -9365,7 +9562,7 @@ const symModeOf = () => { const S = state.set, a = S.lblLast !== false, b = S.ln
 const prevModeOf = () => { const S = state.set; return S.lblPrev && S.lnPrev ? 'both' : S.lblPrev ? 'label' : S.lnPrev ? 'line' : 'hidden'; };
 const CSPECIAL = { symMode: symModeOf, prevMode: prevModeOf };
 const csv = (k) => CSPECIAL[k] ? CSPECIAL[k]() : k === 'type' ? state.type : csGet(state.set, k);
-const CS_PREVIEW_KEYS = ['set', 'type', 'theme', 'magnet', 'magnetMode', 'showDraw', 'wlCols', 'calPrefs', 'newsPop', 'newsTr', 'newsSourcesOff', 'flowVenues'];
+const CS_PREVIEW_KEYS = ['set', 'type', 'theme', 'workspaceLook', 'magnet', 'magnetMode', 'showDraw', 'wlCols', 'calPrefs', 'newsPop', 'newsTr', 'newsSourcesOff', 'flowVenues'];
 const csDialog = $('#chartSetModal');
 const csMobileTabs = $('#csMobileTabs');
 for (const tab of $$('#chartSetTabs [data-cstab]')) csMobileTabs.add(new Option(tab.textContent, tab.dataset.cstab));
@@ -9395,7 +9592,7 @@ function activateCsTab(tab) {
     b.classList.toggle('on', active);
     if (active) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
   });
-  $('#csTpl').classList.toggle('hidden', !['symbol','status','scales','canvas'].includes(tab));
+  $('#csTpl').classList.toggle('hidden', !['symbol','status','scales'].includes(tab));
   for (const [id, key] of [['csVenuePane','venues'],['csWatchPane','watch'],['csCalendarPane','alerts'],['csNewsPane','news'],['csProfilePane','profile']]) {
     $('#' + id).classList.toggle('hidden', tab !== key);
   }
@@ -9462,6 +9659,13 @@ function renderChartSetModal() {
       `<div class="cs-row"><label class="cs-ck"><input type="checkbox" data-cs="stat.title" ${csv('stat.title') ? 'checked' : ''}><i></i><span>Başlık</span></label><select class="sel" data-cs="stat.titleMode"><option value="name" ${csv('stat.titleMode') === 'name' ? 'selected' : ''}>Ad</option><option value="sym" ${csv('stat.titleMode') === 'sym' ? 'selected' : ''}>Kısaltma</option><option value="desc" ${csv('stat.titleMode') === 'desc' ? 'selected' : ''}>Açıklama</option></select></div>` +
       CK('Açık piyasa durumu', 'stat.market') + CK('Grafik değerleri (A·Y·D·K)', 'stat.vals') + CK('Çubuk değişim değeri', 'stat.chg') + CK('Hacim', 'stat.vol') + CK('Son gün değişim değerleri', 'stat.dayChg') + CK('Al/Sat tuşları', 'stat.buySell', 'Alış ve satış düğmelerini doğrudan grafikte gösterir (Risk Hesaplayıcı\'yı açar)') +
       SEC('Göstergeler') + CK('Başlıklar', 'stat.inds') + CK('Girdiler', 'stat.indInputs', '', 1) + CK('Değerler', 'stat.indVals') + CK('Üst sol gösterge etiketleri', 'showLegend');
+    h += SEC('Grafik görünümü') + `<div class="cs-row"><span>Arkaplan</span><span class="cs-cols"><select class="sel" data-cs="bgMode"><option value="solid" ${csv('bgMode') === 'solid' ? 'selected' : ''}>Katı</option><option value="grad" ${csv('bgMode') === 'grad' ? 'selected' : ''}>Gradyan</option></select>${CL('bgCol', '#0d1117')}</span></div>` +
+      CKC('Dikey ızgara çizgileri', 'vGrid', CL('gridCol', '#1f2733')) + CKC('Yatay ızgara çizgileri', 'hGrid', '') + CK('Izgara (ana anahtar)', 'grid') +
+      ROW('Bölme ayırıcıları', CL('sepCol', '#2a3342')) +
+      ROW('Artı işareti', `<select class="sel" data-cs="crossStyle" style="min-width:90px">${[['dashed', 'Kesikli'], ['dotted', 'Noktalı'], ['solid', 'Düz']].map(o => `<option value="${o[0]}" ${csv('crossStyle') === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>${CL('crossCol', '#8b93a7')}`) + CK('Artı imleci (crosshair)', 'cross') +
+      `<div class="cs-row"><span>Filigran</span><span class="cs-cols"><select class="sel" data-cs="wmMode"><option value="symbol" ${csv('wmMode') === 'symbol' ? 'selected' : ''}>Sembol</option><option value="off" ${csv('wmMode') === 'off' ? 'selected' : ''}>Gizli</option></select>${CL('wmCol', '#ffffff')}</span></div>` +
+      SEC('Ölçekler') + ROW('Metin', CL('txtCol', '#8b93a7') + `<select class="sel" data-cs="txtSize" data-num="1" style="min-width:64px">${[9, 10, 11, 12, 13, 14].map(n => `<option ${csv('txtSize') == n ? 'selected' : ''}>${n}</option>`).join('')}</select>`) + ROW('Çizgiler', CL('axisCol', '#2a3342')) +
+      SEC('Tuşlar') + SL('Navigasyon', 'navMode', VIS) + SL('Bölme', 'paneBtn', VIS);
   } else if (T === 'scales') {
     h = SEC('Fiyat ölçeği') + SL('Para birimi ve birim', 'curLabel', VIS) + SL('Skala modları (A ve L)', 'scaleBtns', VIS) +
       `<div class="cs-row"><label class="cs-ck"><input type="checkbox" data-cs="lockRatio" ${csv('lockRatio') ? 'checked' : ''}><i></i><span>Fiyat çubuk oranını sabitle</span></label></div>` +
@@ -9472,15 +9676,8 @@ function renderChartSetModal() {
       `<div class="cs-row"><span>Sembol</span><span class="cs-cols"><select class="sel" data-cs="symMode">${[['both', 'Değer, çizgi'], ['value', 'Değer'], ['line', 'Çizgi'], ['hidden', 'Gizli']].map(o => `<option value="${o[0]}" ${symModeOf() === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>${CL('lastCol', UP)}</span></div>` +
       `<div class="cs-row"><span>Önceki gün kapanışı</span><span class="cs-cols"><select class="sel" data-cs="prevMode">${[['hidden', 'Gizli'], ['both', 'Etiket ve çizgi'], ['line', 'Çizgi'], ['label', 'Etiket']].map(o => `<option value="${o[0]}" ${prevModeOf() === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>${CL('prevCol', '#9aa4b5')}</span></div>` +
       CK('Yüksek / düşük çizgileri', 'lnHiLo') + CK('Yüksek / düşük etiketleri', 'lblHiLo') + CK('Alarm fiyat etiketleri', 'lblAlarm');
-  } else if (T === 'canvas') {
-    h = SEC('Basit grafik stilleri') + `<div class="cs-row"><span>Arkaplan</span><span class="cs-cols"><select class="sel" data-cs="bgMode"><option value="solid" ${csv('bgMode') === 'solid' ? 'selected' : ''}>Katı</option><option value="grad" ${csv('bgMode') === 'grad' ? 'selected' : ''}>Gradyan</option></select>${CL('bgCol', '#0d1117')}</span></div>` +
-      CKC('Dikey ızgara çizgileri', 'vGrid', CL('gridCol', '#1f2733')) + CKC('Yatay ızgara çizgileri', 'hGrid', '') + CK('Izgara (ana anahtar)', 'grid') +
-      ROW('Bölme ayırıcıları', CL('sepCol', '#2a3342')) +
-      ROW('Artı işareti', `<select class="sel" data-cs="crossStyle" style="min-width:90px">${[['dashed', 'Kesikli'], ['dotted', 'Noktalı'], ['solid', 'Düz']].map(o => `<option value="${o[0]}" ${csv('crossStyle') === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>${CL('crossCol', '#8b93a7')}`) + CK('Artı imleci (crosshair)', 'cross') +
-      `<div class="cs-row"><span>Filigran</span><span class="cs-cols"><select class="sel" data-cs="wmMode"><option value="symbol" ${csv('wmMode') === 'symbol' ? 'selected' : ''}>Sembol</option><option value="off" ${csv('wmMode') === 'off' ? 'selected' : ''}>Gizli</option></select>${CL('wmCol', '#ffffff')}</span></div>` +
-      SEC('Ölçekler') + ROW('Metin', CL('txtCol', '#8b93a7') + `<select class="sel" data-cs="txtSize" data-num="1" style="min-width:64px">${[9, 10, 11, 12, 13, 14].map(n => `<option ${csv('txtSize') == n ? 'selected' : ''}>${n}</option>`).join('')}</select>`) + ROW('Çizgiler', CL('axisCol', '#2a3342')) +
-      SEC('Tuşlar') + SL('Navigasyon', 'navMode', VIS) + SL('Bölme', 'paneBtn', VIS) +
-      `<div class="cs-sec">Tema</div>${themePalette(state.theme)}`;
+  } else if (T === 'appearance') {
+    h = renderWorkspaceLooks();
   } else if (T === 'trade') {
     const tr = state.set.trade;
     h = SEC('Genel') + CK('Al/Sat tuşları', 'stat.buySell', 'Alış ve satış düğmelerini doğrudan grafikte gösterir') + CK('Tek tıkla işlem', 'trade.oneClick', 'Bu tercih tarayıcıda saklanır.') +
@@ -9530,6 +9727,7 @@ function closeChartSettings(commit) {
   const workerChanged = commit && CFG.worker !== worker;
   if (!commit) {
     Object.assign(state, csSnap);
+    applyWorkspaceLook(state.workspaceLook);
     applyTheme(state.theme, false);
     view.manual = null;
     rebuildFmt(); syncCtypeIcon(); syncCorner(); renderLeftTools(); sched();
@@ -9687,6 +9885,12 @@ function darkTheme(id, name, palette) {
 const THEMES = [
   { id:'dark',   name:'Klasik Koyu',      tone:'dark',  desc:'Orijinal PusulaChart koyu teması', sw:['#080b10','#0e1218','#e3a857','#2fb88a','#ef5f6b'] },
   { id:'light',  name:'Klasik Açık',      tone:'light', desc:'Orijinal açık tema', sw:['#e9edf3','#ffffff','#a8691a','#0f9d6e','#d6394a'] },
+  darkTheme('mist','Gece Sis',['#0A0D12','#11151D','#19202C','#293445','#38BDF8','#34D399','#FB7185']),
+  darkTheme('deep-ocean','Derin Okyanus',['#07101C','#0D1A2D','#172941','#2A4058','#60A5FA','#2DD4BF','#FDA4AF']),
+  darkTheme('coal-ink','Kömür Mürekkep',['#101010','#171717','#232323','#373737','#F59E0B','#4ADE80','#FB923C']),
+  {id:'morning-cloud',name:'Sabah Bulutu',tone:'light',p:{bg:'#F5F7FA',surface:'#FFFFFF',muted:'#EEF2F6',border:'#D6DFEA',text:'#0F172A',textMuted:'#526174',accent:'#0284C7',up:'#059669',down:'#E11D48',warning:'#A16207',info:'#2563EB'}},
+  {id:'glacier-air',name:'Buzul Havası',tone:'light',p:{bg:'#EDF4F8',surface:'#FFFFFF',muted:'#E7F0F5',border:'#C8DCE6',text:'#0B253A',textMuted:'#4E6B82',accent:'#0284C7',up:'#0D9488',down:'#E11D48',warning:'#A16207',info:'#1178A3'}},
+  {id:'warm-paper',name:'Sıcak E-Kâğıt',tone:'light',p:{bg:'#F6F3EC',surface:'#FFFEFA',muted:'#F1ECE2',border:'#DDD4C5',text:'#1C1917',textMuted:'#6B655E',accent:'#A85A06',up:'#15803D',down:'#DC2626',warning:'#A16207',info:'#476783'}},
   { id:'night',  name:'Gece Pudrası',     tone:'dark',  desc:'Düşük göz yorgunluklu gece teması', p:{bg:'#10161F',surface:'#18212C',muted:'#243140',border:'#304052',text:'#DCE5EF',textMuted:'#91A0B2',accent:'#9BB9D8',up:'#86C7B0',down:'#E6A0AA',warning:'#E9C28B',info:'#B9A8D5'} },
   { id:'ice',    name:'Buz Denimi',       tone:'light', desc:'Ferah, gündüz için temiz açık tema', p:{bg:'#F5F7FA',surface:'#FFFFFF',muted:'#EEF2F6',hover:'#E4EDF6',border:'#D5DEE8',text:'#263445',textMuted:'#6F7E90',accent:'#6F96BC',up:'#66AD91',down:'#D98791',warning:'#D4A858',info:'#9A87BE'} },
   { id:'oxygen', name:'Bol Oksijen',      tone:'light', desc:'Canlı yeşil, yüksek netlik ve kontrast', p:{bg:'#E8F6EC',surface:'#FBFFFC',muted:'#D5EEDC',hover:'#BFE2CA',border:'#86C39A',text:'#173B27',textMuted:'#4B725A',accent:'#2F8F5B',up:'#168B58',down:'#B94F5D',warning:'#B87A1F',info:'#417BB5'} },
@@ -9743,6 +9947,66 @@ function themePalette(current) {
     `<section class="th-group"><h4>${label}</h4><div class="th-palette">${THEMES.filter(theme => theme.tone === tone).map(card).join('')}</div></section>`
   ).join('')}<button type="button" class="th-card auto${current === 'auto' ? ' on' : ''}" title="Cihazın açık / koyu ayarını izler" aria-pressed="${current === 'auto'}" data-theme-pick="auto"><b>◐ Otomatik</b></button></div>`;
 }
+
+const workspaceLooks = {
+  classic: {name:'Klasik', description:'PusulaChart’ın mevcut düzeni'},
+  command: {name:'Komut', description:'Tek sıra, kapsül biçimli araçlar'},
+  story: {name:'Hikâye', description:'Belirgin başlık, haber ve takvim'},
+  bento: {name:'Bento', description:'Grafik ve araçlar ayrı kartlarda'},
+  airy: {name:'Ferah', description:'Daha geniş boşluk, ince çerçeveler'},
+  balanced: {name:'Dengeli', description:'Sıkı yerleşim, belirgin kontroller'}
+};
+function applyWorkspaceLook(key, save = false) {
+  const look = Object.hasOwn(workspaceLooks,key) ? key : 'classic';
+  state.workspaceLook = look;
+  document.documentElement.dataset.workspaceLook = look;
+  for (const button of $$('[data-classic-workspace]')) button.hidden = look === 'classic';
+  if (save) saveState();
+  sched();
+}
+function renderWorkspaceLooks() {
+  const candles = [[27,10],[45,17],[25,20],[42,24],[38,40],[43,48],[32,60]];
+  const toolbar = '<i></i><i></i><i></i><i></i>';
+  const preview = key => '<span class="look-preview" data-preview="'+key+'" aria-hidden="true"><span class="look-top">'+toolbar+
+    '</span><span class="look-left">'+toolbar+'</span><span class="look-chart">'+
+    candles.map(([height,base])=>'<i style="--candle-height:'+height+'%;--candle-base:'+base+'%"></i>').join('')+
+    '</span><span class="look-right">'+toolbar+'</span><span class="look-base">'+toolbar+'</span></span>';
+  const cards = Object.entries(workspaceLooks).map(([key,look])=>
+    '<button type="button" class="workspace-look" data-workspace-pick="'+key+'" aria-pressed="'+(state.workspaceLook===key)+'">'+
+    preview(key)+'<b>'+esc(look.name)+'</b><small>'+esc(look.description)+'</small></button>').join('');
+  return '<div class="workspace-appearance"><section id="workspaceLookSection" aria-labelledby="workspaceLookTitle">'+
+    '<div class="appearance-heading"><h4 id="workspaceLookTitle" tabindex="-1">Arayüz düzeni</h4><button type="button" class="btn line" data-appearance-jump="workspaceThemeTitle">Renk paletleri</button></div>'+
+    '<div class="workspace-look-grid">'+cards+'</div></section>'+
+    '<section id="workspaceThemeSection" aria-labelledby="workspaceThemeTitle">'+
+    '<div class="appearance-heading"><h4 id="workspaceThemeTitle" tabindex="-1">Renk paleti</h4><button type="button" class="btn line" data-appearance-jump="workspaceLookTitle">Arayüz düzeni</button></div>'+
+    themePalette(state.theme)+'</section></div>';
+}
+$('#workspaceAppearanceBtn').onclick = () => openChartSetModal('appearance');
+for (const button of $$('[data-classic-workspace]')) {
+  button.onclick = () => {
+    applyWorkspaceLook('classic',true);
+    const focusTarget = matchMedia('(max-width:767px)').matches ? $('#mobDock [data-forward=chartSetBtn]') : $('#workspaceAppearanceBtn');
+    focusTarget?.focus();
+  };
+}
+$('#chartSetBody').addEventListener('click', event => {
+  const appearance = event.target.closest('[data-workspace-pick]');
+  if (appearance) {
+    applyWorkspaceLook(appearance.dataset.workspacePick,true);
+    for (const card of $$('#chartSetBody [data-workspace-pick]')) {
+      card.setAttribute('aria-pressed',String(card===appearance));
+    }
+    return;
+  }
+  const jump = event.target.closest('[data-appearance-jump]');
+  if (jump) {
+    const heading = $('#'+jump.dataset.appearanceJump);
+    heading.focus({preventScroll:true});
+    heading.scrollIntoView({block:'start'});
+  }
+});
+applyWorkspaceLook(state.workspaceLook);
+
 applyTheme(state.theme || 'dark', false);
 $('#liveStatusBtn').onclick = () => { if (replay.active) exitReplay(); else { loadBars(); toast('Canlı veri akışı yenileniyor…'); } };
 /* ======================== 3-TAB INDICATOR SETTINGS MODAL ======================== */
@@ -15184,6 +15448,7 @@ $('#importJsonFile').onchange = (e) => {
       state.newsSourcesOff = Array.isArray(state.newsSourcesOff) ? state.newsSourcesOff : [];
       if (state.sideTab === 'prof') state.sideTab = 'watch';
       if (CFG.worker !== worker) updateWorkerSetting(worker);
+      applyWorkspaceLook(state.workspaceLook);
       applyTheme(state.theme, false); rebuildFmt(); syncCtypeIcon(); syncCorner(); renderLeftTools();
       saveState(); curSym = resolveSym(state.symKey)||SYMS[0]; curTf = ALL_TFS.find(x=>x.k===state.tfKey)||ALL_TFS[6];
       renderFavBar(); renderTfs(); renderWatchlist(); renderCalendar(); loadNews(false); loadCalendar(); loadBars(); toast('Yedek başarıyla geri yüklendi.');
