@@ -1636,7 +1636,45 @@ input.settings-color-swatch[type=color]:focus-visible,
 #magnetTarget[data-edge=top] .magnet-price{top:6px;bottom:auto}
 
 #drawTools #btnObj.active{color:var(--accent);background:var(--sel)}
-#mobileChartToolsBtn,.mobile-tf-icon{display:none}
+#mobileChartToolsBtn,.mobile-tf-label{display:none}
+/* Compact chart event markers */
+#chartEventOverlay{position:absolute;inset:0;z-index:8;pointer-events:none}
+#chartEventOverlay[hidden],#chartEventCard[hidden]{display:none}
+.chart-event-mark{
+  position:absolute;transform:translate(-50%,-50%);pointer-events:auto;display:grid;place-items:center;
+  width:21px;height:21px;padding:0;border:1px solid color-mix(in srgb,var(--event-ink) 58%,var(--line));
+  border-radius:50%;color:var(--event-ink);background:var(--panel);cursor:pointer
+}
+.chart-event-mark svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.chart-event-mark[data-kind=news] svg{fill:currentColor;stroke-width:1.2}
+.chart-event-mark:focus-visible,.chart-event-mark[aria-expanded=true]{outline:2px solid currentColor;outline-offset:1px}
+.chart-event-mark[data-count]:after{
+  content:attr(data-count);position:absolute;top:-5px;right:-6px;min-width:13px;padding:0 2px;border-radius:9px;
+  color:var(--fg);background:var(--panel2);border:1px solid var(--line);font:700 9px/12px var(--font)
+}
+#chartEventOverlay[data-placing=true] :is(.chart-event-mark,#chartEventCard){pointer-events:none}
+#chartEventCard{
+  position:absolute;width:min(286px,calc(100% - 16px));max-height:min(220px,calc(100% - 48px));overflow:auto;overscroll-behavior:contain;pointer-events:auto;
+  display:grid;gap:7px;padding:10px 12px;border-radius:9px;border:1px solid var(--line);
+  background:var(--panel);color:var(--fg);box-shadow:0 7px 24px #0005;font:500 13px/1.35 var(--font)
+}
+#chartEventCard[data-above=true]{transform:translateY(-100%)}
+#chartEventCard .event-meta{display:block;color:var(--muted);font-size:11px}
+#chartEventCard strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#chartEventCard .event-detail{display:block;margin-top:2px;color:var(--muted);font-size:12px}
+.chart-event-settings{display:grid;gap:8px}
+.chart-event-settings fieldset{border:1px solid var(--line);border-radius:7px;margin:0;padding:6px 8px;min-width:0;display:flex;flex-wrap:wrap;gap:6px 12px}
+.chart-event-settings legend{font-size:12px;padding:0 4px;color:var(--muted)}
+.chart-event-settings label{display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer}
+.chart-event-settings input[type=checkbox]{flex:none;accent-color:var(--accent)}
+#chartCalendarChoices{max-height:180px;overflow:auto;display:grid;gap:6px;padding:3px 2px}
+#chartCalendarChoices[hidden]{display:none}
+#chartCalendarChoices small{display:block;color:var(--muted)}
+.news-priority{font-weight:650;font-size:10px;white-space:nowrap}
+.news-priority[data-priority=high]{color:var(--down)}
+.news-priority[data-priority=med]{color:var(--accent)}
+.news-priority[data-priority=low]{color:var(--muted)}
+
 #mobileChartToolsDialog{
   position:fixed;inset:auto 0 max(var(--workspace-mobile,57px),env(safe-area-inset-bottom)) 0;
   box-sizing:border-box;width:min(520px,calc(100% - 16px));max-width:none;
@@ -1684,7 +1722,7 @@ input.settings-color-swatch[type=color]:focus-visible,
   .top .top-l > #mobileChartToolsBtn{display:inline-flex;color:var(--fg)}
   .top #mobileChartToolsBtn[aria-expanded=true]{color:var(--accent);background:var(--sel)}
   .top #tfAllBtn{width:100%;padding:0!important}
-  .mobile-tf-icon{display:block;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+  .mobile-tf-label{display:block;color:var(--fg);font:700 11px/1 var(--mono);white-space:nowrap}
   .top .symbox{
     flex:1 1 auto;min-width:0;width:auto;gap:1px;align-items:stretch;
     padding-inline-end:2px;background:var(--panel2);border-inline-end:1px solid var(--line)
@@ -1860,7 +1898,7 @@ input.settings-color-swatch[type=color]:focus-visible,
       <button id="compactFavBtn" type="button" class="top-action btn" aria-controls="compactFavPop" aria-expanded="false" title="Favori listeleri" aria-label="Favori listeleri"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1.1 6L12 17l-5.5 2.7 1.1-6-4.4-4.3 6.1-.9z"/></svg></button>
       <div class="tf-tools">
         <div id="tfs" class="seg only-md" role="group" aria-label="Zaman dilimi"></div>
-        <button id="tfAllBtn" class="btn line" style="height:26px;padding:0 5px" title="Tüm Zaman Dilimleri & Favori Seçimi" aria-label="Zaman dilimleri"><span class="desktop-tf-label"><span id="tfCompactLbl" class="mono" style="color:var(--accent)"></span>▾</span><svg class="mobile-tf-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></button>
+        <button id="tfAllBtn" class="btn line" style="height:26px;padding:0 5px" title="Tüm Zaman Dilimleri & Favori Seçimi" aria-label="Zaman dilimleri"><span class="desktop-tf-label"><span id="tfCompactLbl" class="mono" style="color:var(--accent)"></span>▾</span><span id="tfMobileLabel" class="mobile-tf-label" aria-hidden="true"></span></button>
       </div>
       <button id="ctypeBtn" class="btn line ibtn" aria-label="Mum ve grafik türü" title="Grafik Türü (Mumlar / Heikin Ashi / Çizgi / Alan)">
         <svg viewBox="0 0 24 24"><path d="M7 4v3m0 10v3M17 3v4m0 10v4"/><rect x="5" y="7" width="4" height="10" rx="1"/><rect x="15" y="7" width="4" height="10" rx="1" fill="currentColor" fill-opacity=".28"/></svg>
@@ -1917,6 +1955,7 @@ input.settings-color-swatch[type=color]:focus-visible,
       <div class="chartwrap" id="cw" title="Bir grafik bölümünü tek başına görmek veya düzeni geri açmak için çift tıklayın">
         <canvas id="cv" aria-label="Canlı fiyat grafiği"></canvas>
         <div id="magnetTarget" aria-hidden="true" hidden><span class="magnet-price"></span></div>
+        <div id="chartEventOverlay" hidden><div id="chartEventMarks"></div><div id="chartEventCard" role="status" aria-live="polite" hidden></div></div>
         <div id="chartPaneDividers"></div>
         <button id="restoreChartPanes" type="button" class="btn hidden" aria-label="Grafik bölümlerini geri aç" title="Grafik bölümlerini geri aç (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="1.5"/><path d="M4 12h16"/></svg></button>
         <div class="legend" id="legend">
@@ -2157,7 +2196,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
         <div id="hdr-news" class="row hidden" style="flex:1;justify-content:space-between;flex-wrap:nowrap">
           <span class="side-hdr-title" style="color:#f87171">Canlı Haber (TR)</span>
           <div class="row" style="gap:4px;flex-wrap:nowrap">
-            <select id="newsFiltSel" class="sel" style="height:24px;font-size:10.5px"><option value="all">Tümü</option><option value="breaking">Son Dakika</option><option value="crypto">Kripto</option><option value="macro">Makro</option></select>
+            <select id="newsFiltSel" class="sel" style="height:24px;font-size:10.5px"><option value="all">Tümü</option><option value="high">Çok önemli</option><option value="med">Önemli</option><option value="low">Normal</option><option value="breaking">Son Dakika</option><option value="crypto">Kripto</option><option value="macro">Makro</option></select>
             <button id="newsSetBtn" class="btn line" style="height:24px;padding:0 6px" title="Kaynak & Bildirim Ayarları">⚙</button>
             <button id="newsRefBtn" class="btn line" style="height:24px;padding:0 6px" title="Yenile">↻</button>
           </div>
@@ -2387,7 +2426,8 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
             <div id="wlColsGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:11px"></div>
           </div>
 </div>
-      <div id="csCalendarPane" class="hidden">          <div id="calSetPanel" class="cs-box">
+      <div id="csCalendarPane" class="hidden"><div class="cs-box chart-event-settings"><label><input type="checkbox" id="chartCalendarShow"> Ekonomik takvim işaretlerini grafikte göster</label><label for="chartCalendarMode">Olay seçimi <select class="sel" id="chartCalendarMode"><option value="filters">Ülke, veri türü ve öneme göre</option><option value="selected">Yalnızca seçtiğim olaylar</option></select></label><fieldset id="chartCalendarLevels"></fieldset><div id="chartCalendarChoices" hidden></div><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><label><input type="checkbox" id="chartCalendarSound"> Olay saatinde 3 sn özel ses</label><button class="btn line" type="button" id="chartCalendarToneTest">Sesi dene</button></div></div>
+          <div id="calSetPanel" class="cs-box">
             <div class="row" style="justify-content:space-between;margin-bottom:6px">
               <span style="font-size:10px;font-weight:600;color:var(--teal);text-transform:uppercase">5 Ülke Seçimi</span>
               <button id="calTestBtn" class="btn line" style="height:22px;padding:0 7px;font-size:10px;color:var(--teal)">🔔 Bildirim Test</button>
@@ -2397,7 +2437,8 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
             <div id="calIndsGrid" style="display:flex;flex-direction:column;gap:4px;font-size:11px"></div>
           </div>
 </div>
-      <div id="csNewsPane" class="hidden">          <div id="newsSetPanel" class="cs-box">
+      <div id="csNewsPane" class="hidden"><div class="cs-box chart-event-settings"><label><input type="checkbox" id="chartNewsShow"> Haberleri grafikte şimşekle göster</label><fieldset id="chartNewsLevels"></fieldset></div>
+          <div id="newsSetPanel" class="cs-box">
             <div class="row" style="justify-content:space-between;margin-bottom:6px">
               <span style="font-size:10px;font-weight:600;color:var(--muted);text-transform:uppercase">Canlı Haber Kaynakları</span>
               <button id="newsTestBtn" class="btn line" style="height:22px;padding:0 7px;font-size:10px;color:#f87171">🔔 Pop-up Test</button>
@@ -4766,7 +4807,8 @@ const DEF_STATE = {
     navMode: 'always', paneBtn: 'hover', scaleBtns: 'hover', curLabel: 'always', overlap: false, indLabels: 'value', symLabel: 'both',
     trade: { buySell: false, oneClick: false, fillSound: false, fillVol: 40, sound: 'clock', rejOnly: false, pos: true, flip: true, ctrl: 'hover', draft: false },
     alarmSound: true, alarmPopup: true, alarmCol: '#f59e0b', alarmStyle: 'dashed',
-    ev: { econ: false, news: false, earn: false, div: false, split: false } }, lockDraw: false, wlHiddenLists: [],
+    ev: { econ:false, news:false, earn:false, div:false, split:false, econMode:'filters',
+      econLevels:null, calendarIds:[], calendarSound:true, newsLevels:{high:true,med:true,low:true} } }, lockDraw: false, wlHiddenLists: [],
   favLists: [
     { id:'fl_kripto', name:'KRİPTO', pairs:['BTCUSDT','ETHUSDT','SOLUSDT','BNBUSDT','XRPUSDT','HUMAUSDT'] },
     { id:'fl_bist', name:'BIST', pairs:['ASELS.IS','MGROS.IS','THYAO.IS'] },
@@ -4992,10 +5034,12 @@ function computeCzfSignals(b) {
 /* ======================== CANVAS RENDERER ======================== */
 const cv = $('#cv'), ctx = cv.getContext('2d'), cw = $('#cw');
 const magnetTarget = $('#magnetTarget'), magnetPrice = magnetTarget.firstElementChild;
+let chartEventRender = () => {};
 let pendingDraw = false;
 function sched() { if (pendingDraw) return; pendingDraw = true; requestAnimationFrame(() => { pendingDraw = false; draw(); }); }
 function toI(x) { return bars.length - 1 + view.off + 0.5 - (L.pw - x) / view.bw; }
 function xOf(i) { return L.pw - (bars.length - 1 - i + view.off + 0.5) * view.bw; }
+function chartIndexAtX(x) { return Math.max(0,Math.round(toI(x))); }
 const DE = window.PusulaDrawEngine;
 function tfCatOf(tf) {
   if (!tf) return 'd';
@@ -5672,7 +5716,7 @@ function renderOiSpotBand({id,spotPair,spots,y0,height,i0,i1,xOf,bw,pw,muted,lin
 
 function draw() {
   const w = cv.clientWidth, h = cv.clientHeight;
-  if (!w || !h || !bars.length) { updateMagnetIndicator(null); return; }
+  if (!w || !h || !bars.length) { updateMagnetIndicator(null); chartEventRender(null); return; }
   const dpr = window.devicePixelRatio || 1;
   if (cv.width !== Math.round(w*dpr) || cv.height !== Math.round(h*dpr)) { cv.width = Math.round(w*dpr); cv.height = Math.round(h*dpr); }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -5730,7 +5774,7 @@ function draw() {
   $('#restoreChartPanes').classList.toggle('hidden',!focused && !state.indicatorPanesCollapsed);
   syncPaneHandles();
 
-  const bw = view.bw, i0 = Math.max(0, Math.floor(n - 1 + view.off + 0.5 - pw / bw) - 1), i1 = Math.min(n - 1, Math.ceil(n - 1 + view.off + 0.5));
+  const bw = view.bw, i0 = Math.min(n - 1, Math.max(0, Math.floor(toI(0)) - 1)), i1 = Math.min(n - 1, Math.ceil(toI(pw)));
   if (i0 > i1) { updateMagnetIndicator(null); return; }
 
   const d = digits, disp = state.type === 'ha' ? haSeries(bars) : bars, closes = bars.map(b => b.c);
@@ -5810,9 +5854,10 @@ function draw() {
   const cadence = [1,2,3,5,10,15,20,30,45,60,90,120,180,240,360,720,1440];
   const every = cadence.find(value => value >= target) ?? Math.ceil(target);
   const candidates = [];
-  let previousDay = bars[i0-1] ? fAxisCalendar.format(bars[i0-1].t) : '';
-  for (let i = i0; i <= i1; i++) {
-    const date = bars[i].t, day = fAxisCalendar.format(date), x = xOf(i);
+  const firstTick = Math.max(i0,Math.floor(toI(0))), lastTick = Math.floor(toI(pw));
+  let previousDay = firstTick ? fAxisCalendar.format(iToT(firstTick-1)) : '';
+  for (let i = firstTick; i <= lastTick; i++) {
+    const date = iToT(i), day = fAxisCalendar.format(date), x = xOf(i);
     const yearChanged = previousDay && day.slice(0,4) !== previousDay.slice(0,4);
     const monthChanged = previousDay && day.slice(0,7) !== previousDay.slice(0,7);
     if (x > 0 && x < pw) {
@@ -6261,7 +6306,7 @@ function draw() {
     if (state.set.countdown !== false) { const rem = Math.max(0, last.t + curTf.ms - Date.now()), sc2 = Math.floor(rem / 1000), hh2 = Math.floor(sc2 / 3600), mm2 = Math.floor(sc2 % 3600 / 60), ss2 = sc2 % 60, p2 = (v) => String(v).padStart(2, '0'), ct = hh2 ? hh2 + ':' + p2(mm2) + ':' + p2(ss2) : p2(mm2) + ':' + p2(ss2), cy = y(last.c) + 19;
       if (rem > 0 && rem <= 864e5 * 400) { ctx.fillStyle = lastCol; ctx.globalAlpha = .85; ctx.fillRect(axX + 1, cy - 8, axisW - 1, 16); ctx.globalAlpha = 1; ctx.fillStyle = '#fff'; ctx.font = '10px "JetBrains Mono",monospace'; ctx.fillText(ct,axX+4,cy,axisW-7); ctx.font = '11px "JetBrains Mono",ui-monospace,monospace'; } } }
   if (showMain) { const cl = state.set.curLabel || 'always'; if (cl === 'always' || (cl === 'hover' && mouse)) { const idq = String(curSym.id || curSym.s || ''), qc = (idq.match(/(USDT|USDC|BUSD|TRY|EUR|USD|BTC|JPY|GBP)$/) || [])[1] || (/\.IS$/.test(idq) ? 'TRY' : 'USD'); ctx.fillStyle = state.set.txtCol || muted; ctx.font = '9px "JetBrains Mono",monospace'; ctx.textAlign = 'left'; ctx.fillText(qc, axX + 8, 7); ctx.font = '11px "JetBrains Mono",ui-monospace,monospace'; } }
-  if (state.set.ev && state.set.ev.econ && typeof calEvents !== 'undefined') { const impOnly = state.set.evImp !== 'all'; calEvents.forEach(ev => { if (!ev.ts || (impOnly && ev.imp !== 'high') || !(state.calPrefs.countries || []).includes(ev.cur)) return; const xi = tToI(ev.ts), ex = xOf(xi); if (ex < 0 || ex > pw || ev.ts > bars[n - 1].t + curTf.ms * 40) return; const ey = mainH + totalSubH - 9; ctx.fillStyle = ev.imp === 'high' ? '#f59e0b' : '#7a8499'; ctx.beginPath(); ctx.arc(ex, ey, 6, 0, 7); ctx.fill(); ctx.fillStyle = '#111'; ctx.font = '700 8px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('E', ex, ey + .5); ctx.textAlign = 'left'; ctx.font = '11px "JetBrains Mono",ui-monospace,monospace'; }); }
+  chartEventRender(L);
   extraTags.forEach(a => { const yy = y(a.p); if (yy > 6 && yy < mainH - 6) drawTag(a.t, yy, a.c, '#fff'); });
   if (state.set.lblAlarm !== false) alarmTags.forEach(a => { if (quickAlarmPreview === null || Math.abs(a.y-guideY)>12) drawTag(compactAxisNumber(a.p,alarmPricePrecision()),a.y,C('--panel2'),state.set.alarmCol || '#f59e0b'); });
   drawAxisTags.forEach(a => { if (a.y >= 6 && a.y <= mainH - 6) drawTag(pf(a.p), a.y, a.c, '#ffffff'); });
@@ -6274,10 +6319,11 @@ function draw() {
   let hov = n - 1;
   const tracking = !compactChart.matches || touchTracking;
   if ((tracking || magneticCursor) && mouse && mouse.x >= 0 && mouse.x < pw && mouse.y < mainH + totalSubH) {
-    hov = magnet ? magnet.index : Math.max(0, Math.min(n - 1, Math.round(toI(mouse.x))));
+    const cursorIndex = magnet ? magnet.index : chartIndexAtX(mouse.x);
+    hov = Math.min(n - 1, cursorIndex);
     if (state.set.cross || magneticCursor) {
       const targetY = magnet ? magnet.y : mouse.y;
-      const targetX = magneticCursor && !magnet ? mouse.x : xOf(hov);
+      const targetX = magneticCursor && !magnet ? mouse.x : xOf(cursorIndex);
       const cx = Math.round(targetX) + 0.5, cy = Math.round(targetY) + 0.5;
       ctx.save();
       ctx.strokeStyle = magneticCursor ? (magnet ? accent : muted) : state.set.crossCol || muted;
@@ -6295,7 +6341,7 @@ function draw() {
         tagY.length = 0;
         drawTag(pf(magnet ? magnet.price : inv(targetY)),targetY,magnet ? accent : C('--tag'),magnet ? C('--accent-ink') : C('--tag-ink'));
       }
-      const lab2 = fFull.format(new Date(bars[hov].t)), tw = ctx.measureText(lab2).width + 14, tx = Math.max(tw/2, Math.min(pw - tw/2, cx));
+      const lab2 = fFull.format(iToT(cursorIndex)), tw = ctx.measureText(lab2).width + 14, tx = Math.max(tw/2, Math.min(pw - tw/2, cx));
       ctx.fillStyle = C('--tag');
       ctx.beginPath(); ctx.roundRect(tx-tw/2,mainH+totalSubH+1,tw,timeH-2,3); ctx.fill();
       ctx.fillStyle = C('--tag-ink'); ctx.textAlign = 'center'; ctx.fillText(lab2,tx,mainH+totalSubH+timeH/2);
@@ -6441,6 +6487,8 @@ function drawingMagnetActive() {
 function candleMagnetTarget(p, visibleOnly) {
   const reach = magnetReach[currentMagnetMode()];
   if (!bars.length || !scale.y || !reach) return null;
+  const indexAtPointer = chartIndexAtX(p.x);
+  if (indexAtPointer >= bars.length) return null;
   let left = 0, right = bars.length - 1;
   if (visibleOnly) {
     if (p.x < 0 || p.x >= L.pw || p.y < 0 || p.y >= L.mainH) return null;
@@ -6448,7 +6496,7 @@ function candleMagnetTarget(p, visibleOnly) {
     right = Math.min(right, Math.floor(toI(L.pw - 0.01)));
   }
   if (left > right) return null;
-  const index = Math.max(left,Math.min(right,Math.round(toI(p.x))));
+  const index = Math.max(left,Math.min(right,indexAtPointer));
   const bar = scale.candles[index];
   const x = xOf(index);
   let best = null, distance = Infinity;
@@ -6477,8 +6525,7 @@ function updateMagnetIndicator(target,digits) {
 function snapPoint(p) {
   const target = candleMagnetTarget(p,drawingMagnetActive());
   if (target) return { t:target.time, p:target.price };
-  const index = Math.max(0,Math.min(bars.length - 1,Math.round(toI(p.x))));
-  return { t:iToT(index), p:scale.inv(p.y) };
+  return { t:iToT(chartIndexAtX(p.x)), p:scale.inv(p.y) };
 }
 function hitDrawingAt(px, py) {
   if (!state.showDraw || !scale.y) return { id: null, handle: -1 };
@@ -6704,11 +6751,10 @@ cv.addEventListener('pointermove', (e) => {
   } else if (drag && drag.mode === 'body') {
     const o = drawingsOf().find(x => x.id === drag.id);
     if (o) {
-      const di = toI(p.x) - toI(drag.sx);
-      const dt = Math.round(di) * curTf.ms;
+      const shiftedBars = Math.round(toI(p.x) - toI(drag.sx));
       const pStart = scale.inv(drag.sy), pNow = scale.inv(p.y);
       const dp = pNow - pStart;
-      o.pts = drag.origPts.map(q => ({ t: q.t + dt, p: state.set.log && pStart > 0 && pNow > 0 ? q.p * (pNow / pStart) : q.p + dp }));
+      o.pts = drag.origPts.map(q => ({ t: shiftedBars ? iToT(tToI(q.t)+shiftedBars) : q.t, p: state.set.log && pStart > 0 && pNow > 0 ? q.p * (pNow / pStart) : q.p + dp }));
       drag.moved = true;
     }
   } else if (!DE.TOOL_MAP[state.tool] && state.tool !== 'measure' && state.tool !== 'zoomin' && p.y < L.mainH) {
@@ -9169,6 +9215,8 @@ function renderTfs() {
   state.favTfs = sortTfs(state.favTfs).slice(0, 5);
   $('#tfs').innerHTML = state.favTfs.map(k => `<button class="${curTf.k===k?'on':''}" data-tf="${k}">${k}</button>`).join('');
   $('#tfCompactLbl').textContent = curTf.k + ' ';
+  $('#tfMobileLabel').textContent = curTf.k.replace(/d$/,'DK').replace(/s$/,'S').replace(/^1([GHA])$/,'$1');
+  $('#tfAllBtn').setAttribute('aria-label','Zaman dilimleri · '+curTf.lbl);
 }
 $('#tfs').addEventListener('click', (e) => { const b = e.target.closest('[data-tf]'); if (b) setTimeframe(b.dataset.tf); });
 function setTimeframe(k) {
@@ -9267,6 +9315,7 @@ function activateCsTab(tab) {
   if (tab === 'watch') renderWlColsGrid();
   if (tab === 'alerts') renderCalSettings();
   if (tab === 'news') renderNewsSettings();
+  if (tab === 'alerts' || tab === 'news') renderChartEventSettings();
   renderChartSetModal();
   $('#csScroller').scrollTop = 0;
 }
@@ -9355,8 +9404,6 @@ function renderChartSetModal() {
       ROW('Alarm çizgi rengi', CL('alarmCol', '#f59e0b')) +
       SEC('Bildirimler') + CK('Alarm tetiklenince ses çal', 'alarmSound') + `<div class="cs-row"><span>Sesi dene</span><button class="btn line" data-cs-act="testSound" style="height:30px">▶ Çal</button></div>` +
       `<div class="cs-hint" style="margin-left:0">Alarm oluşturmak için Alt+A, fiyat eksenindeki + butonu veya çizim araçlarındaki ⏰ düğmesini kullanın.</div>`;
-    h += SEC('Takvim olayları') + CK('Ekonomik takvim işaretleri', 'ev.econ', 'Önemli makro olayları zaman ekseninde işaretler (Takvim panelindeki ülke / önem filtrelerini kullanır)') +
-      SL('Gösterilecek önem', 'evImp', [['high', 'Sadece yüksek'], ['all', 'Tümü']]);
   }
   body.innerHTML = h;
 }
@@ -9403,6 +9450,7 @@ function closeChartSettings(commit) {
   csSnap = null;
   if (csDialog.contains($('#alertPop'))) finishAlertPop();
   csDialog.close();
+  scheduleChartCalendar();
   const focusTarget = csReturnFocus?.getClientRects().length ? csReturnFocus : $('#chartSetBtn');
   focusTarget.focus();
   if (!commit) return;
@@ -12683,7 +12731,7 @@ function fallbackCalEvents() {
     { id:'us-clm', ts:mk(0,16,30), cur:'USD', imp:'high', title:'ABD Haftalık İşsizlik Başvuruları', fc:'220K', prev:'217K', actual:'' },
     { id:'us-pmi', ts:mk(0,17,45), cur:'USD', imp:'high', title:'ABD S&P Global Öncü PMI', fc:'54.8', prev:'54.9', actual:'' },
     { id:'us-pce', ts:mk(2,16,30), cur:'USD', imp:'high', title:'ABD Çekirdek PCE Fiyat Endeksi', fc:'3.1%', prev:'3.1%', actual:'' }
-  ].map(e => ({ ...e, ind: classifyCal(e.title) }));
+  ].map(e => ({ ...e, sample:true, ind:classifyCal(e.title) }));
 }
 async function loadCalendar() {
   const allowed = new Set(['USD','EUR','CNY','TRY','JPY']);
@@ -12698,14 +12746,18 @@ async function loadCalendar() {
   raw.forEach(ev => {
     const cur = String(ev.country||'').toUpperCase();
     if (!allowed.has(cur) || String(ev.impact||'').toLowerCase()==='holiday') return;
-    const ts = Date.parse(ev.date) || Date.now(), title = trCalTitle(ev.title);
-    list.push({ id:(cur+'_'+ts+'_'+title.slice(0,16)).replace(/[^a-zA-Z0-9_-]/g,''), ts, cur, imp:/high/i.test(ev.impact)?'high':/med/i.test(ev.impact)?'med':'low', title, fc:ev.forecast||'--', prev:ev.previous||'--', actual:ev.actual||'', ind:classifyCal(ev.title+' '+title) });
+    const ts = Date.parse(ev.date), title = trCalTitle(ev.title);
+    if (!Number.isFinite(ts) || !title.trim()) return;
+    const chartId = cur+'_'+ts+'_'+normTr(ev.title).replace(/[^A-Z0-9]+/g,' ').trim();
+    list.push({ id:(cur+'_'+ts+'_'+title.slice(0,16)).replace(/[^a-zA-Z0-9_-]/g,''), chartId, ts, cur, imp:/high/i.test(ev.impact)?'high':/med/i.test(ev.impact)?'med':'low', title, fc:ev.forecast||'--', prev:ev.previous||'--', actual:ev.actual||'', ind:classifyCal(ev.title+' '+title) });
   });
   const fb = fallbackCalEvents();
   if (!list.length) calEvents = fb;
   else { if (!list.some(x => x.cur==='TRY')) fb.filter(x=>x.cur==='TRY').forEach(x=>list.push(x)); calEvents = list.sort((a,b)=>a.ts-b.ts); }
-  $('#calUpdTxt').textContent = fHM.format(new Date());
-  renderCalendar(); checkCalAlerts();
+  calEvents.sort((a,b)=>a.ts-b.ts);
+  $('#calUpdTxt').textContent = list.some(event=>!event.sample) ? fHM.format(new Date()) : 'Örnek veriler';
+  renderCalendar(); checkCalAlerts(); scheduleChartCalendar(); sched();
+  if (csDialog.open && activeCsTab === 'alerts') renderChartCalendarChoices();
 }
 function renderCalSettings() {
   $('#calCountriesGrid').innerHTML = CAL_COUNTRIES.map(c => `<label style="display:flex;align-items:center;gap:4px;padding:3px 5px;border-radius:5px;background:var(--panel);border:1px solid var(--line);cursor:pointer"><input type="checkbox" data-cc="${c.cur}" ${state.calPrefs.countries.includes(c.cur)?'checked':''}><span>${c.fl} ${c.lbl}</span></label>`).join('');
@@ -12804,6 +12856,10 @@ async function translateNewsToTr(items) {
   }
   saveTrCache();
 }
+function newsTime(value) {
+  const iso = String(value || '').trim().replace(' ','T');
+  return Date.parse(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(iso) ? iso : iso+'Z');
+}
 async function loadNews(bg = false) {
   const merged = []; let ok = 0;
   const res = await Promise.allSettled(NEWS_SRCS.filter(s => !(csSnap || state).newsSourcesOff.includes(s.id)).map(async (s) => {
@@ -12812,14 +12868,15 @@ async function loadNews(bg = false) {
       if (j && Array.isArray(j.Data)) return j.Data.slice(0, 18).map(n => ({ id: normTr(n.title).replace(/[^A-Z0-9]/g,'').slice(0,50), orig: n.title, src: (n.source_info&&n.source_info.name)||'CryptoCompare', url: n.url||'#', ts: (n.published_on||0)*1000, cat: /breaking|fed|sec|etf|cpi|powell/i.test(n.title)?'breaking':'crypto' }));
     } else {
       const j = await fetchJson('https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(s.url), 4500);
-      if (j && j.status==='ok' && Array.isArray(j.items)) return j.items.slice(0, 8).map(it => ({ id: normTr(it.title).replace(/[^A-Z0-9]/g,'').slice(0,50), orig: (it.title||'').replace(/<[^>]+>/g,'').trim(), src: s.name, url: it.link||'#', ts: Date.parse((it.pubDate||'').replace(' ','T')+'Z')||Date.now(), cat: s.g==='macro'?'macro':'crypto' }));
+      if (j && j.status==='ok' && Array.isArray(j.items)) return j.items.slice(0, 8).map(it => ({ id: normTr(it.title).replace(/[^A-Z0-9]/g,'').slice(0,50), orig: (it.title||'').replace(/<[^>]+>/g,'').trim(), src: s.name, url: it.link||'#', ts: newsTime(it.pubDate), cat: s.g==='macro'?'macro':'crypto' }));
     }
     return [];
   }));
   res.forEach(r => { if (r.status==='fulfilled' && r.value.length) { ok++; merged.push(...r.value); } });
   if (merged.length) {
     const map = new Map(); merged.forEach(x => { if (x.id && (!map.has(x.id) || x.ts > map.get(x.id).ts)) map.set(x.id, x); });
-    const sorted = Array.from(map.values()).sort((a,b) => b.ts - a.ts).slice(0, 35);
+    const sorted = Array.from(map.values()).filter(item=>Number.isFinite(item.ts) && item.ts > 0)
+      .sort((a,b)=>b.ts-a.ts).slice(0,35).map(item=>({...item,priority:newsPriority(item.orig)}));
     const fresh = [];
     if (newsInit) sorted.forEach(it => { if (!seenNews.has(it.id)) { it.isNew = true; fresh.push(it); } });
     sorted.forEach(it => { seenNews.add(it.id); if (trCache[it.id]) it.tr = trCache[it.id]; });
@@ -12835,15 +12892,17 @@ async function loadNews(bg = false) {
   }
 }
 function renderNewsList() {
-  const f = $('#newsFiltSel').value, items = cachedNews.filter(x => f==='all' || x.cat===f);
+  const f = $('#newsFiltSel').value, items = cachedNews.filter(x => f==='all' || x.cat===f || x.priority===f);
   $('#newsList').innerHTML = items.length ? items.map(n => `
     <a href="${esc(n.url)}" target="_blank" rel="noopener noreferrer" style="display:block;padding:8px 10px;border-radius:8px;background:var(--panel2);border:1px solid ${n.isNew?'rgba(239,95,107,.6)':'var(--line)'};text-decoration:none;color:var(--fg)">
       <div class="row" style="justify-content:space-between;font-size:9.5px;margin-bottom:3px">
         <span style="padding:1px 5px;border-radius:4px;font-weight:700;background:${n.cat==='breaking'?'rgba(239,95,107,.2)':n.cat==='macro'?'rgba(90,162,255,.2)':'rgba(47,184,138,.18)'};color:${n.cat==='breaking'?'#f87171':n.cat==='macro'?'#5aa2ff':'#2fb88a'}">${n.cat==='breaking'?'SON DAKİKA':n.cat==='macro'?'MAKRO':'KRİPTO'}</span>
+        <span class="news-priority" data-priority="${n.priority}">${newsLevels[n.priority]}</span>
         <span class="mono" style="color:var(--muted)">${esc(n.src)} · ${fHM.format(new Date(n.ts))}</span>
       </div>
       <div style="font-weight:500;line-height:1.35" title="${esc(n.orig)}">${esc(state.newsTr && n.tr ? n.tr : n.orig)}</div>
     </a>`).join('') : '<div style="padding:14px;text-align:center;color:var(--muted)">Canlı haberler yükleniyor…</div>';
+  sched();
 }
 $('#newsFiltSel').onchange = renderNewsList;
 $('#newsRefBtn').onclick = () => { loadNews(false); toast('Canlı haberler yenileniyor…'); };
@@ -12859,6 +12918,260 @@ $('#newsTestBtn').onclick = () => {
   const s = cachedNews[0] || { orig:'Küresel piyasalarda son dakika volatilite artışı', tr:'Küresel piyasalarda son dakika volatilite artışı', src:'Canlı Akış', url:'#', ts:Date.now() };
   showAlertPop({ mode:'news', badge:'SON DAKİKA', badgeBg:'rgba(239,95,107,.22)', badgeCol:'#f87171', preview:true, meta:s.src, title:state.newsTr&&s.tr?s.tr:s.orig, url:s.url, sub:fHMS.format(new Date()), durationMs:5000, actionLbl:'Haberlerde aç →' });
 };
+
+const eventOverlay = $('#chartEventOverlay'), eventMarks = $('#chartEventMarks'), eventCard = $('#chartEventCard');
+const economicLevels = {high:'Yüksek',med:'Orta',low:'Düşük'};
+const newsLevels = {high:'Çok önemli',med:'Önemli',low:'Normal'};
+const eventIcons = {
+  calendar:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="14" rx="3"/><path d="M8 4v5m8-5v5M4 11h16m-11 4h2m3 0h2"/></svg>',
+  news:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m13 2-8 12h6l-1 8 9-12h-6l1-8Z"/></svg>'
+};
+let eventGroups = new Map(), eventChartWidth = 0, eventChartY = 0;
+let hoveredEventMark = null, focusedEventMark = null, tappedEventMark = null, eventCardKey = '';
+let hoverEventTimer, calendarChartTimer, calendarCardTimer, announcedCalendar = [], calendarDueAt = null;
+const firedChartCalendar = new Set();
+
+function newsPriority(title) {
+  const subject = normTr(title);
+  if (/\b(?:FOMC|NFP|NON.?FARM PAYROLLS|RATE DECISION|FAIZ KARARI|EMERGENCY RATE|TCMB PPK|FED (?:CUTS|RAISES|HOLDS)|CPI (?:DATA|REPORT|INFLATION)|(?:US|U S|EUROZONE) CPI|(?:ABD|EURO BOLGESI) TUFE|(?:SEC|SPK).{0,30}(?:APPROVES|REJECTS|ONAYLADI)|(?:EXCHANGE|BORSA).{0,30}(?:HACKED|HALTS TRADING))\b/.test(subject)) return 'high';
+  if (/\b(?:BREAKING|SON DAKIKA|FED|ECB|BOJ|TCMB|SEC|ETF|CPI|PPI|PCE|GDP|GSYIH|PMI|ENFLASYON|INFLATION|TARIFFS?|POWELL|BANKRUPTCY|UNEMPLOYMENT|PAYROLLS|HACK|RATE CUTS?)\b/.test(subject)) return 'med';
+  return 'low';
+}
+function selectedCalendarChartEvents(settings = state) {
+  const prefs = settings.set.ev;
+  if (!prefs.econ) return [];
+  if (prefs.econMode === 'selected') {
+    const chosen = new Set(Array.isArray(prefs.calendarIds) ? prefs.calendarIds : []);
+    return calEvents.filter(event => !event.sample && chosen.has(event.chartId));
+  }
+  const levels = prefs.econLevels || (settings.set.evImp === 'all' ? {high:true,med:true,low:true} : {high:true});
+  return calEvents.filter(event => !event.sample && levels[event.imp] &&
+    settings.calPrefs.countries.includes(event.cur) &&
+    (event.ind === 'other' || settings.calPrefs.inds.includes(event.ind)));
+}
+function calendarChartItem(event) {
+  const parts = [['Açıklanan',event.actual],['Beklenti',event.fc],['Önceki',event.prev]];
+  return {key:event.chartId,kind:'calendar',ts:event.ts,priority:event.imp,title:event.title,
+    meta:[event.cur,economicLevels[event.imp],fDM.format(event.ts),fHM.format(event.ts)].join(' · '),
+    detail:parts.filter(([,value]) => value && value !== '--').map(([label,value]) => label+' '+value).join(' · ')};
+}
+function chartEventItems() {
+  const items = selectedCalendarChartEvents().map(calendarChartItem);
+  if (state.set.ev.news) {
+    for (const news of cachedNews) {
+      if (!(state.set.ev.newsLevels || DEF_STATE.set.ev.newsLevels)[news.priority]) continue;
+      items.push({key:news.id,kind:'news',ts:news.ts,priority:news.priority,
+        title:state.newsTr && news.tr ? news.tr : news.orig,
+        meta:[news.src,newsLevels[news.priority],fDM.format(news.ts),fHM.format(news.ts)].join(' · ')});
+    }
+  }
+  return items;
+}
+function showChartEventCard() {
+  const active = focusedEventMark || hoveredEventMark || tappedEventMark;
+  const announcedIds = announcedCalendar.length ? new Set(selectedCalendarChartEvents(csSnap || state).map(event=>event.chartId)) : null;
+  const announcement = announcedCalendar.filter(item => announcedIds.has(item.key));
+  let group = active && eventGroups.get(active);
+  if (!group && announcement.length) {
+    const dueKeys = new Set(announcement.map(item => item.key));
+    const anchor = [...eventGroups.values()].find(entry => entry.items.some(item => item.kind === 'calendar' && dueKeys.has(item.key)));
+    group = {id:anchor?.id, x:anchor?.x ?? eventChartWidth - 22, y:anchor?.y ?? eventChartY, items:announcement};
+  }
+  for (const item of eventGroups.values()) {
+    const expanded = String(item.id === group?.id);
+    if (item.button.getAttribute('aria-expanded') !== expanded) item.button.setAttribute('aria-expanded',expanded);
+  }
+  const items = group?.items || [];
+  eventCard.hidden = !items.length || eventOverlay.hidden;
+  if (eventCard.hidden) return;
+  const key = JSON.stringify(items);
+  if (eventCardKey !== key) {
+    eventCardKey = key;
+    eventCard.innerHTML = items.map(item => '<div><span class="event-meta">'+esc(item.meta)+'</span><strong>'+esc(item.title)+'</strong>'+
+      (item.detail ? '<span class="event-detail">'+esc(item.detail)+'</span>' : '')+'</div>').join('');
+    eventCard.scrollTop = 0;
+  }
+  const width = Math.min(286,eventChartWidth - 16);
+  eventCard.style.left = Math.max(8,Math.min(eventChartWidth-width-8,group.x-width/2))+'px';
+  eventCard.dataset.above = String(group.y > eventOverlay.clientHeight / 2);
+  eventCard.style.top = (group.y+(eventCard.dataset.above === 'true' ? -14 : 14))+'px';
+}
+function makeChartEventMark(id,kind) {
+  const mark = document.createElement('button');
+  mark.className = 'chart-event-mark';
+  mark.type = 'button';
+  mark.dataset.kind = kind;
+  mark.innerHTML = eventIcons[kind];
+  mark.setAttribute('aria-controls','chartEventCard');
+  mark.addEventListener('pointerenter',event => {
+    if (event.pointerType === 'touch') return;
+    clearTimeout(hoverEventTimer);
+    hoveredEventMark=id;
+    showChartEventCard();
+  });
+  mark.addEventListener('pointerleave',closeChartEventHover);
+  mark.addEventListener('focus',() => { if (mark.matches(':focus-visible')) { focusedEventMark=id; showChartEventCard(); } });
+  mark.addEventListener('blur',() => { if (focusedEventMark===id) { focusedEventMark=null; showChartEventCard(); } });
+  mark.addEventListener('click',() => { tappedEventMark=tappedEventMark===id ? null : id; showChartEventCard(); });
+  mark.addEventListener('keydown',event => {
+    if (event.key !== 'Escape') return;
+    event.stopPropagation();
+    focusedEventMark = hoveredEventMark = tappedEventMark = null;
+    showChartEventCard();
+  });
+  eventMarks.append(mark);
+  return mark;
+}
+chartEventRender = function renderChartEvents(layout) {
+  if (!layout || layout.pw < 45 || layout.h < 55 || (!state.set.ev.econ && !state.set.ev.news && !announcedCalendar.length)) {
+    if (!eventOverlay.hidden) {
+      eventOverlay.hidden = true;
+      eventMarks.replaceChildren();
+      eventGroups.clear();
+      hoveredEventMark = focusedEventMark = tappedEventMark = null;
+    }
+    return;
+  }
+  eventOverlay.hidden = false;
+  eventOverlay.dataset.placing = String(Boolean(DE.TOOL_MAP[state.tool] || state.tool === 'measure'));
+  eventChartWidth = layout.w;
+  eventChartY = layout.h-layout.timeH-15;
+  const nextGroups = new Map();
+  for (const item of chartEventItems()) {
+    const x = xOf(tToI(item.ts));
+    if (!Number.isFinite(x) || x < 0 || x > layout.pw) continue;
+    const slot = item.kind+':'+Math.floor(x/27);
+    let group = nextGroups.get(slot);
+    if (!group) {
+      group = {kind:item.kind,items:[],x:0};
+      nextGroups.set(slot,group);
+    }
+    group.items.push(item);
+    group.x += x;
+  }
+  const activeGroups = new Map();
+  for (const group of nextGroups.values()) {
+    const {kind,items} = group;
+    const id = kind+':'+items.map(item=>item.key).join('|');
+    const old = eventGroups.get(id);
+    const button = old?.button || makeChartEventMark(id,kind);
+    const x = layout.ox+Math.max(11,Math.min(layout.pw-11,group.x/items.length));
+    const y = eventChartY-(kind==='news' && state.set.ev.econ ? 25 : 0);
+    button.style.left = x+'px';
+    button.style.top = y+'px';
+    const priority = items.some(item=>item.priority==='high') ? 'high' :
+      items.some(item=>item.priority==='med') ? 'med' : 'low';
+    button.style.setProperty('--event-ink',priority==='high' ? 'var(--down)' :
+      priority==='med' ? 'var(--accent)' : kind==='calendar' ? 'var(--teal)' : 'var(--muted)');
+    if (items.length > 1) button.dataset.count = items.length;
+    else button.removeAttribute('data-count');
+    const label = (kind==='calendar' ? 'Ekonomik takvim' : 'Haber')+': '+items[0].title+
+      (items.length>1 ? ' ve '+(items.length-1)+' olay' : '');
+    if (button.getAttribute('aria-label') !== label) button.setAttribute('aria-label',label);
+    activeGroups.set(id,{id,items,x,y,button});
+  }
+  for (const [id,group] of eventGroups) if (!activeGroups.has(id)) group.button.remove();
+  eventGroups = activeGroups;
+  if (!eventGroups.has(hoveredEventMark)) hoveredEventMark = null;
+  if (!eventGroups.has(focusedEventMark)) focusedEventMark = null;
+  if (!eventGroups.has(tappedEventMark)) tappedEventMark = null;
+  showChartEventCard();
+};
+function closeChartEventHover() {
+  clearTimeout(hoverEventTimer);
+  hoverEventTimer = setTimeout(() => { hoveredEventMark=null; showChartEventCard(); },180);
+}
+eventCard.addEventListener('pointerenter',() => clearTimeout(hoverEventTimer));
+eventCard.addEventListener('pointerleave',closeChartEventHover);
+eventOverlay.addEventListener('dblclick',event => event.stopPropagation());
+document.addEventListener('pointerdown',event => {
+  if (tappedEventMark && !eventOverlay.contains(event.target)) { tappedEventMark=null; showChartEventCard(); }
+},true);
+
+function scheduleChartCalendar() {
+  clearTimeout(calendarChartTimer);
+  const now = Date.now(), settings = csSnap || state;
+  const events = selectedCalendarChartEvents(settings).filter(event => !firedChartCalendar.has(event.chartId));
+  if (calendarDueAt !== null && calendarDueAt <= now) {
+    const due = events.filter(event => event.ts >= calendarDueAt && event.ts <= now && now-event.ts < 60_000);
+    if (due.length) {
+      for (const event of due) firedChartCalendar.add(event.chartId);
+      announcedCalendar = due.map(calendarChartItem);
+      hoveredEventMark = focusedEventMark = tappedEventMark = null;
+      sched();
+      if (settings.set.ev.calendarSound !== false) playAlarmSound('calendar',3,true);
+      clearTimeout(calendarCardTimer);
+      calendarCardTimer = setTimeout(() => { announcedCalendar = []; sched(); },6000);
+    }
+  }
+  calendarDueAt = events.find(event => event.ts >= now && !firedChartCalendar.has(event.chartId))?.ts ?? null;
+  if (calendarDueAt !== null) calendarChartTimer = setTimeout(scheduleChartCalendar,Math.min(2147483647,calendarDueAt-now));
+}
+document.addEventListener('visibilitychange',() => { if (!document.hidden) scheduleChartCalendar(); });
+
+function renderChartCalendarChoices() {
+  const box = $('#chartCalendarChoices'), prefs = state.set.ev;
+  $('#chartCalendarMode').value = prefs.econMode || 'filters';
+  box.hidden = prefs.econMode !== 'selected';
+  if (box.hidden) return;
+  const selected = new Set(Array.isArray(prefs.calendarIds) ? prefs.calendarIds : []);
+  const rows = calEvents.filter(event=>!event.sample && (event.ts>=Date.now()-864e5 || selected.has(event.chartId)));
+  const html = rows.map(event => '<label><input type="checkbox" data-chart-calendar="'+esc(event.chartId)+'"'+
+    (selected.has(event.chartId) ? ' checked' : '')+'><span>'+esc(event.title)+'<small>'+
+    esc([event.cur,economicLevels[event.imp],fDM.format(event.ts),fHM.format(event.ts)].join(' · '))+'</small></span></label>').join('') ||
+    '<span class="muted">Canlı takvimde seçilebilecek olay yok.</span>';
+  if (box.dataset.rendered !== html) { box.dataset.rendered=html; box.innerHTML=html; }
+}
+function renderChartEventSettings() {
+  const prefs = state.set.ev;
+  $('#chartCalendarShow').checked = Boolean(prefs.econ);
+  $('#chartCalendarSound').checked = prefs.calendarSound !== false;
+  $('#chartNewsShow').checked = Boolean(prefs.news);
+  const econ = prefs.econLevels || (state.set.evImp === 'all' ? {high:true,med:true,low:true} : {high:true});
+  $('#chartCalendarLevels').innerHTML = '<legend>Grafikteki önem düzeyleri</legend>'+
+    Object.entries(economicLevels).map(([id,label])=>'<label><input type="checkbox" data-econ-level="'+id+'"'+
+      (econ[id] ? ' checked' : '')+'> '+label+'</label>').join('');
+  $('#chartNewsLevels').innerHTML = '<legend>Grafikteki haber önemleri</legend>'+
+    Object.entries(newsLevels).map(([id,label])=>'<label><input type="checkbox" data-news-level="'+id+'"'+
+      ((prefs.newsLevels || DEF_STATE.set.ev.newsLevels)[id] ? ' checked' : '')+'> '+label+'</label>').join('');
+  renderChartCalendarChoices();
+}
+function updateChartEventSetting(change) {
+  change(state.set.ev);
+  saveState();
+  sched();
+}
+$('#chartCalendarShow').onchange = event => updateChartEventSetting(prefs => { prefs.econ=event.target.checked; });
+$('#chartCalendarSound').onchange = event => updateChartEventSetting(prefs => { prefs.calendarSound=event.target.checked; });
+$('#chartNewsShow').onchange = event => updateChartEventSetting(prefs => { prefs.news=event.target.checked; });
+$('#chartCalendarMode').onchange = event => {
+  updateChartEventSetting(prefs => { prefs.econMode=event.target.value; });
+  renderChartCalendarChoices();
+};
+$('#chartCalendarLevels').onchange = event => {
+  if (!event.target.matches('[data-econ-level]')) return;
+  updateChartEventSetting(prefs => {
+    const initial = state.set.evImp === 'all' ? {high:true,med:true,low:true} : {high:true,med:false,low:false};
+    prefs.econLevels = {...(prefs.econLevels || initial),[event.target.dataset.econLevel]:event.target.checked};
+  });
+};
+$('#chartNewsLevels').onchange = event => {
+  if (!event.target.matches('[data-news-level]')) return;
+  updateChartEventSetting(prefs => {
+    prefs.newsLevels = {...(prefs.newsLevels || DEF_STATE.set.ev.newsLevels),[event.target.dataset.newsLevel]:event.target.checked};
+  });
+};
+$('#chartCalendarChoices').onchange = event => {
+  if (!event.target.matches('[data-chart-calendar]')) return;
+  updateChartEventSetting(prefs => {
+    const ids = new Set(Array.isArray(prefs.calendarIds) ? prefs.calendarIds : []);
+    if (event.target.checked) ids.add(event.target.dataset.chartCalendar);
+    else ids.delete(event.target.dataset.chartCalendar);
+    prefs.calendarIds = [...ids];
+  });
+  event.currentTarget.dataset.rendered = '';
+};
+$('#chartCalendarToneTest').onclick = () => playAlarmSound('calendar',3,true);
 
 /* ======================== TRADINGVIEW 1:1 FULL ALARM PACKAGE ======================== */
 const TVA_OPS = {
@@ -12989,9 +13302,10 @@ const alarmTonePatterns = {
   chime:[[523.25,0,.2,'sine',.21],[659.25,.15,.2,'sine',.21],[783.99,.3,.4,'sine',.21]],
   sentinel:[[590,0,.2,'triangle',.24],[880,.23,.2,'triangle',.25],[1175,.46,.47,'triangle',.24]],
   pulse:[[440,0,.17,'triangle',.21],[660,.19,.17,'triangle',.22],[880,.38,.18,'triangle',.24],[1320,.57,.33,'triangle',.24]],
-  priority:[[950,0,.21,'square',.11],[740,.25,.22,'triangle',.24],[1150,.50,.21,'square',.11],[990,.74,.24,'triangle',.24]]
+  priority:[[950,0,.21,'square',.11],[740,.25,.22,'triangle',.24],[1150,.50,.21,'square',.11],[990,.74,.24,'triangle',.24]],
+  calendar:[[587.33,0,.28,'sine',.11],[739.99,.28,.31,'sine',.12],[880,.59,.44,'sine',.12]]
 };
-let playingAlarmSources = [];
+const playingAlarmSources = {alarm:[], calendar:[]};
 function playAlarmSound(tone = alarmToneDefault, durSec = alarmDurationDefault, force = false) {
   if (state.set?.alarmSound === false && !force) return;
   try {
@@ -12999,10 +13313,11 @@ function playAlarmSound(tone = alarmToneDefault, durSec = alarmDurationDefault, 
     if (!Context) return;
     if (!tvaAudioCtx) tvaAudioCtx = new Context();
     if (tvaAudioCtx.state !== 'running') tvaAudioCtx.resume().catch(() => {});
-    for (const source of playingAlarmSources) { try { source.stop(); } catch (_) {} }
-    playingAlarmSources = [];
+    const channel = tone === 'calendar' ? 'calendar' : 'alarm';
+    for (const source of playingAlarmSources[channel]) { try { source.stop(); } catch (_) {} }
+    playingAlarmSources[channel] = [];
     const notes = alarmTonePatterns[tone] || alarmTonePatterns[alarmToneDefault];
-    const duration = [1,5,10].includes(Number(durSec)) ? Number(durSec) : alarmDurationDefault;
+    const duration = tone === 'calendar' ? 3 : [1,5,10].includes(Number(durSec)) ? Number(durSec) : alarmDurationDefault;
     const phrase = Math.max(...notes.map(([,start,length])=>start+length));
     const repeats = duration === 1 ? 1 : Math.max(2,Math.floor((duration-phrase)/1.3)+1);
     const spacing = repeats > 1 ? (duration-phrase)/(repeats-1) : 0;
@@ -13020,7 +13335,7 @@ function playAlarmSound(tone = alarmToneDefault, durSec = alarmDurationDefault, 
         gain.connect(tvaAudioCtx.destination);
         oscillator.start(from);
         oscillator.stop(from+length);
-        playingAlarmSources.push(oscillator);
+        playingAlarmSources[channel].push(oscillator);
       }
     }
   } catch (_) {}
