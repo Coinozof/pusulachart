@@ -5786,8 +5786,7 @@ const compactChart = matchMedia('(max-width: 767px), (pointer: coarse)');
 function scaleSides(subId) {
   const settings = state.set;
   const primary = settings.axisLeft ? 'left' : 'right';
-  const parentId = subId?.startsWith('oiSpot@') ? 'pine:'+subId.slice(7) : subId;
-  const side = parentId ? settings.subAxisSide?.[parentId.startsWith('spotTaker@') ? 'spotTaker' : parentId] : null;
+  const side = subId ? settings.subAxisSide?.[subId.startsWith('spotTaker@') ? 'spotTaker' : subId] : null;
   const placement = side || (settings.axisBoth ? 'both' : primary);
   return compactChart.matches ? [primary]
     : placement === 'both' ? ['left','right'] : [placement];
@@ -6034,7 +6033,7 @@ function oiDerivativeValue(entry,bar,prior,config,pair) {
   return Number.isFinite(before) ? amount-before/multiplier*(coin ? 1 : prior.c) : undefined;
 }
 
-function drawOiBandLegend(title,entries,y,pw,muted) {
+function drawOiLegend(title,entries,y,pw,muted) {
   ctx.font='10px Inter, sans-serif'; ctx.textAlign='left'; ctx.textBaseline='middle';
   ctx.fillStyle=muted; ctx.fillText(title,8,y,Math.max(0,pw-16));
   let x = 8+ctx.measureText(title).width+11;
@@ -6045,56 +6044,6 @@ function drawOiBandLegend(title,entries,y,pw,muted) {
     ctx.fillStyle=muted; ctx.fillText(name,x+8,y);
     x+=width+18;
   }
-}
-
-function renderOiSpotBand({id,spotPair,spots,y0,height,i0,i1,xOf,bw,pw,muted,lineC,hover}) {
-  const label = 'Spot hacmi ('+spotPair.base+')';
-  const ready = spots.filter(entry=>entry.points.size);
-  const data = (bar)=>{
-    if (!bar) return [];
-    const end = spotTakerEnd(bar.t,curTf);
-    return ready.flatMap(entry=>{
-      const value = oiSpotAt(entry,bar.t,end);
-      return Number.isFinite(value) ? [{venue:entry.venue,value,quote:entry.quote}] : [];
-    });
-  };
-  const rows = [];
-  let max = 0;
-  for (let i=i0;i<=i1;i++) {
-    const row = data(bars[i]);
-    rows.push(row);
-    max = Math.max(max,row.reduce((total,item)=>total+item.value,0));
-  }
-  const latest = data(bars.at(-1));
-  const sum = latest.length ? latest.reduce((total,item)=>total+item.value,0) : undefined;
-  const scale = makePaneScale({id,label,y0,height,bounds:[0,max>0 ? max*1.12 : 1],
-    volume:true,seriesKey:[spotPair.key,curTf.k,spots.map(entry=>entry.venue).join(',')].join('|'),
-    appearance:{priceLabels:true},labels:[{value:sum,color:'#177787'}]});
-  subScales.push(scale);
-  ctx.strokeStyle=lineC; ctx.beginPath(); ctx.moveTo(0,y0+.5); ctx.lineTo(pw,y0+.5); ctx.stroke();
-  ctx.save(); ctx.beginPath(); ctx.rect(0,y0,pw,height); ctx.clip();
-  const width = Math.max(1,Math.min(11,bw*.68));
-  rows.forEach((row,index)=>{
-    let cumulative = 0, bottom = scale.y(0);
-    for (const {venue,value} of row) {
-      cumulative+=value;
-      const top = scale.y(cumulative);
-      ctx.fillStyle=oiVenueColors[venue]; ctx.globalAlpha=.78;
-      ctx.fillRect(xOf(i0+index)-width/2,top,width,bottom-top);
-      bottom=top;
-    }
-  });
-  ctx.globalAlpha=1;
-  drawOiBandLegend(label,ready,y0+10,pw,muted);
-  if (!max && height>=38) {
-    const message = spots.some(entry=>entry.initial) ? 'Spot hacmi yükleniyor…'
-      : ready.length ? 'Görünen mumlarda spot hacmi yok.' : 'Seçili borsalardan spot hacmi alınamadı.';
-    ctx.fillStyle=muted; ctx.textAlign='center'; ctx.fillText(message,pw/2,y0+height*.6,Math.max(0,pw-16));
-  }
-  ctx.restore();
-  if (!hover) return '';
-  const items = data(hover);
-  return [label,...items.map(item=>oiVenueName(item.venue)+' · '+spotPair.base+'/'+item.quote+' · '+fmt(item.value,4))].join('\n');
 }
 
 const chartSeries = new Map(), timeAxisDays = new Map();
@@ -6570,9 +6519,7 @@ function draw() {
     const out = x.out, y0 = curSubY, pineScaleId = 'pine:' + x.a.uid, rh = paneHeights.get(pineScaleId);
     const isOi = x.a.id===OPEN_INTEREST_ID;
     const config = x.a.inputs;
-    const feeds = isOi ? oiVenueBands(config) : null;
-    const spotHeight = feeds?.spotPair && rh>=64 ? Math.round(rh*.33) : 0;
-    const oiHeight = rh-spotHeight;
+    const feeds = isOi ? oiVenueData(config) : null;
     const hoverIndex = isOi && mouse && mouse.x>=0 && mouse.x<pw && mouse.y>=y0 && mouse.y<y0+rh
       ? Math.max(0,Math.min(n-1,Math.round(toI(mouse.x)))) : -1;
     const hover = bars[hoverIndex];
@@ -6610,13 +6557,13 @@ function draw() {
         labels.push({value,color:oiVenueColors[entry.venue]});
       }
     }
-    const sub = makePaneScale({id:pineScaleId,label:out.displayTitle || out.libName,y0,height:oiHeight,
+    const sub = makePaneScale({id:pineScaleId,label:out.displayTitle || out.libName,y0,height:rh,
       bounds:range,appearance,labels,seriesKey,volume:out.meta.raw?.format==='volume'});
     subScales.push(sub);
     ctx.strokeStyle = lineC; ctx.beginPath(); ctx.moveTo(0, y0 + 0.5); ctx.lineTo(w, y0 + 0.5); ctx.stroke();
-    ctx.save(); ctx.beginPath(); ctx.rect(0, y0, pw, oiHeight); ctx.clip();
+    ctx.save(); ctx.beginPath(); ctx.rect(0, y0, pw, rh); ctx.clip();
     if (isOi) ctx.lineCap = 'round';
-    PinePaint(ctx,out,{bars,xOf,y:sub.y,i0,i1,pw,bw,top:y0,bottom:y0+oiHeight,mode:'sub'});
+    PinePaint(ctx,out,{bars,xOf,y:sub.y,i0,i1,pw,bw,top:y0,bottom:y0+rh,mode:'sub'});
     extras.forEach((entry,j)=>{
       ctx.beginPath(); ctx.strokeStyle=oiVenueColors[entry.venue]; ctx.fillStyle=ctx.strokeStyle; ctx.lineWidth=1.4;
       let started = false;
@@ -6630,9 +6577,9 @@ function draw() {
       ctx.stroke();
     });
     const secondaryShown = values.some(row=>row.some(Number.isFinite));
-    if (isOi && oiHeight>=26) {
+    if (isOi && rh>=26) {
       const primary = !out.feedStatus && activeOiVenues().includes('binance') ? [{venue:'binance'}] : [];
-      drawOiBandLegend(config?.View==='OI Change' ? 'OI değişimi' : 'Açık pozisyon (OI)',[...primary,...extras],y0+10,pw,muted);
+      drawOiLegend(config?.View==='OI Change' ? 'OI değişimi' : 'Açık pozisyon (OI)',[...primary,...extras],y0+10,pw,muted);
     }
     const availability = isOi && !activeOiVenues().includes('binance')
       ? feeds.derivatives.some(entry=>entry.initial) ? 'Açık pozisyon verileri yükleniyor…' : 'Seçili borsalardan bu aralıkta OI yok.'
@@ -6641,10 +6588,10 @@ function draw() {
       ctx.fillStyle=muted;
       ctx.font='11px Inter, sans-serif';
       ctx.textAlign='center'; ctx.textBaseline='middle';
-      ctx.fillText(availability,pw/2,y0+oiHeight/2,Math.max(0,pw-20));
+      ctx.fillText(availability,pw/2,y0+rh/2,Math.max(0,pw-20));
     }
     ctx.restore();
-    if (hover && mouse.y<y0+oiHeight && feeds?.oiPair) {
+    if (hover && feeds?.oiPair) {
       const prior = bars[hoverIndex-1];
       const details = extras.flatMap(entry=>{
         const value = oiDerivativeValue(entry,hover,prior,config,feeds.oiPair);
@@ -6652,12 +6599,6 @@ function draw() {
       });
       if (details.length) oiHoverTip=['Açık pozisyon ('+(config?.Measure==='COIN' ? (feeds.oiPair.lot===1 ? feeds.oiPair.base : feeds.oiPair.lot+feeds.oiPair.base) : 'USD')+')',...details].join('\n');
     }
-    if (spotHeight) {
-      const tip = renderOiSpotBand({id:'oiSpot@'+x.a.uid,spotPair:feeds.spotPair,spots:feeds.spots,
-        y0:y0+oiHeight,height:spotHeight,i0,i1,xOf,bw,pw,muted,lineC,hover:hover && mouse.y>=y0+oiHeight ? hover : null});
-      if (tip) oiHoverTip=tip;
-    }
-
     curSubY += rh;
   });
 
@@ -11485,7 +11426,7 @@ const OI_HISTORY_DAYS = 220;
 const oiFeedCache = new Map(), oiPineCache = new Map();
 let oiFeedRevision = 0;
 
-/* Exchange data for the two bands of the Open Interest indicator. All quantities use base units. */
+/* Exchange feeds for Open Interest and trend indicators. Quantities use base units. */
 const oiVenueCache = new Map();
 const oiVenueColors = {binance:'#eab308',bybit:'#fb923c',okx:'#a78bfa',gate:'#818cf8',bitget:'#22d3ee',mexc:'#34d399',
   kucoin:'#2dd4bf',bingx:'#5c8eff',kraken:'#c084fc',whitebit:'#e5a734',coinbase:'#5892ff',bitfinex:'#84cc16',
@@ -12187,31 +12128,10 @@ function readOiVenue(venue,kind,pair,tf,refreshAfter=0) {
   return entry;
 }
 
-const oiAligned = new WeakMap();
-function oiSpotAt(entry,t,end) {
-  if (entry.step===curTf.ms) return entry.points.get(t);
-  // Finer candles are summed only when the full elapsed portion of the chart bar is available.
-  let aligned = oiAligned.get(entry.points);
-  if (!aligned) { aligned = new Map(); oiAligned.set(entry.points,aligned); }
-  if (aligned.has(t)) return aligned.get(t);
-  let volume = 0;
-  const stop = Math.min(end,Date.now());
-  if (stop<=t) return undefined;
-  for (let time=t;time<stop;time+=entry.step) {
-    const value = entry.points.get(time);
-    if (value===undefined) return undefined;
-    volume += value;
-  }
-  if (stop===end) aligned.set(t,volume);
-  return volume;
-}
-
-function oiVenueBands(config) {
-  const spotPair = oiMarketPair(curSym,config,true), oiPair = oiMarketPair(curSym,config,false);
-  const venues = activeOiVenues();
-  const derivatives = venues.map(id=>readOiVenue(id,'oi',oiPair,curTf)).filter(Boolean);
-  const spots = venues.map(id=>readOiVenue(id,'spot',spotPair,curTf)).filter(Boolean);
-  return {derivatives,spots,spotPair,oiPair};
+function oiVenueData(config) {
+  const oiPair = oiMarketPair(curSym,config,false);
+  const derivatives = activeOiVenues().map(id=>readOiVenue(id,'oi',oiPair,curTf)).filter(Boolean);
+  return {derivatives,oiPair};
 }
 
 function binanceOiContract(ticker,defaultExchange='BINANCE') {
