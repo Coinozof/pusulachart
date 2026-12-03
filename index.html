@@ -195,7 +195,9 @@ button{font:inherit;color:inherit}
 
 .center{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;position:relative}
 .chartwrap{position:relative;flex:1;min-height:180px;background:var(--chart)}
-#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#cv,#cvCursor{position:absolute;inset:0;width:100%;height:100%;display:block}
+#cv{touch-action:none}
+#cvCursor{pointer-events:none}
 #chartViewport{position:relative;flex:1;min-width:0;min-height:180px}
 #chartViewport>.chartwrap,.split-pane-main>.chartwrap{position:absolute;inset:0;min-height:0}
 .split-grid{
@@ -2247,6 +2249,7 @@ html[data-workspace-look=balanced] #mobDock .mob-btn{border-radius:7px}
       <div id="chartViewport">
       <div class="chartwrap" id="cw" title="Bir grafik bölümünü tek başına görmek veya düzeni geri açmak için çift tıklayın">
         <canvas id="cv" aria-label="Canlı fiyat grafiği"></canvas>
+        <canvas id="cvCursor" aria-hidden="true"></canvas>
         <div id="magnetTarget" aria-hidden="true" hidden><span class="magnet-price"></span></div>
         <div id="chartEventOverlay" hidden><div id="chartEventMarks"></div><div id="chartEventCard" class="timeline-event-card" role="status" aria-live="polite" hidden></div></div>
         <div id="chartPaneDividers"></div>
@@ -3197,7 +3200,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
 <div id="wlTip" class="tip-box hidden"><div id="wlTipT" style="font-weight:700;color:var(--accent)"></div><div id="wlTipD" style="color:var(--fg);margin-top:2px"></div></div>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<script>
+<script id="pineEngineSource">
 /* ===== PusulaPine — Pine Script v1–v6 → JS motoru (bar-bar, seri semantiği) ===== */
 var PusulaPine=(function(){
 'use strict';
@@ -5402,7 +5405,19 @@ function computeCzfSignals(b) {
 const cv = $('#cv'), ctx = cv.getContext('2d'), cw = $('#cw');
 const magnetTarget = $('#magnetTarget'), magnetPrice = magnetTarget.firstElementChild;
 let chartEventRender = () => {};
-let pendingDraw = false;
+const cursorCanvas = $('#cvCursor'), cursorInk = cursorCanvas.getContext('2d');
+let pendingDraw = false, cursorFrame = 0, repaintCursor = null;
+function scheduleChartCursor() {
+  if (!repaintCursor) { sched(); return; }
+  if (pendingDraw || cursorFrame) return;
+  cursorFrame=requestAnimationFrame(()=>{ cursorFrame=0; if (!pendingDraw) repaintCursor?.(); });
+}
+function clearChartCursor() {
+  if (cursorFrame) cancelAnimationFrame(cursorFrame);
+  cursorFrame=0; repaintCursor=null;
+  cursorInk.setTransform(1,0,0,1,0,0);
+  cursorInk.clearRect(0,0,cursorCanvas.width,cursorCanvas.height);
+}
 function sched() { if (pendingDraw) return; pendingDraw = true; requestAnimationFrame(() => { pendingDraw = false; draw(); }); }
 function toI(x) { return bars.length - 1 + view.off + 0.5 - (L.pw - x) / view.bw; }
 function xOf(i) { return L.pw - (bars.length - 1 - i + view.off + 0.5) * view.bw; }
@@ -6106,7 +6121,7 @@ function chartAxisDay(time) {
 }
 function draw() {
   const w = cv.clientWidth, h = cv.clientHeight;
-  if (!w || !h || !bars.length) { updateMagnetIndicator(null); chartEventRender(null); return; }
+  if (!w || !h || !bars.length) { clearChartCursor(); updateMagnetIndicator(null); chartEventRender(null); return; }
   const dpr = window.devicePixelRatio || 1;
   if (cv.width !== Math.round(w*dpr) || cv.height !== Math.round(h*dpr)) { cv.width = Math.round(w*dpr); cv.height = Math.round(h*dpr); }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -6128,7 +6143,7 @@ function draw() {
   const axisSamples = [recent.c,recent.h,recent.l,first.h,first.l,bars[n-1].c];
   if (view.manual && !view.manual.lg) axisSamples.push(view.manual.lo,view.manual.hi);
   if (axisMode !== 'normal') axisSamples.push(...axisSamples.slice().map(p=>p/first.c*100 - (axisMode === 'pct' ? 100 : 0)));
-  const pineList = state.lib.act.filter(a => chartIndicatorVisible('pine:'+a.uid)).map(a => ({a,out:pineChartOutput(pineRunInst(a,chartWindow),a.appearance)})).filter(x => x.out && !x.out.err);
+  const pineList = state.lib.act.filter(a => chartIndicatorVisible('pine:'+a.uid)).map(a => ({a,out:pineChartOutput(pineChartInstance(a,chartWindow),a.appearance)})).filter(x => x.out && !x.out.err);
   if (btPanelOpen()) renderStrat();
   const availablePine = showIndicatorPanes ? pineList.filter(x => !x.out.meta.overlay) : [];
   const availableSpotTaker = spotTakerEnabled();
@@ -6648,13 +6663,13 @@ function draw() {
 
   /* Price and indicator axes share the same gutters and time alignment. */
   const axisX = side => side === 'left' ? -axisW : pw;
-  const drawAxisLabel = (text,side,yy) => {
+  const drawAxisLabel = (text,side,yy,ink=ctx) => {
     const label = axisLabelForSide(text,side);
-    const tight = side === 'right' && /\d[.,]\d/.test(label) && 'letterSpacing' in ctx;
-    const spacing = ctx.letterSpacing;
-    if (tight) ctx.letterSpacing = '-0.25px';
-    ctx.fillText(label,axisX(side)+4,yy,axisW-7);
-    if (tight) ctx.letterSpacing = spacing;
+    const tight = side === 'right' && /\d[.,]\d/.test(label) && 'letterSpacing' in ink;
+    const spacing = ink.letterSpacing;
+    if (tight) ink.letterSpacing = '-0.25px';
+    ink.fillText(label,axisX(side)+4,yy,axisW-7);
+    if (tight) ink.letterSpacing = spacing;
   };
   ctx.fillStyle = state.set.bgCol || C('--chart');
   activeSides.forEach(side => ctx.fillRect(axisX(side), 0, axisW, h));
@@ -6705,14 +6720,14 @@ function draw() {
   });
   ctx.font = '11px "JetBrains Mono",ui-monospace,monospace';
   const tagY = []; 
-  const drawTag = (txt, yy, bg, ink) => {
+  const drawTag = (txt, yy, bg, ink, target=ctx) => {
     if (!state.set.overlap && tagY.some(v => Math.abs(v - yy) < 17)) return;
     tagY.push(yy);
     for (const side of mainSides) {
       const x = axisX(side);
-      ctx.fillStyle = bg;
-      ctx.beginPath(); ctx.roundRect(x + 3, yy - 9, axisW - 6, 18, 4); ctx.fill();
-      ctx.fillStyle = ink; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; drawAxisLabel(txt,side,yy);
+      target.fillStyle = bg;
+      target.beginPath(); target.roundRect(x + 3, yy - 9, axisW - 6, 18, 4); target.fill();
+      target.fillStyle = ink; target.textAlign = 'left'; target.textBaseline = 'middle'; drawAxisLabel(txt,side,yy,target);
     }
   };
   if (showMain && state.set.last !== false && state.set.lblLast !== false) { drawTag(pf(last.c), y(last.c), lastCol, '#fff');
@@ -6728,38 +6743,6 @@ function draw() {
   ctx.fillStyle = muted; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const tick of timeTicks) ctx.fillText(tick.label, tick.x, h-timeLabelH/2);
 
-  /* CROSSHAIR */
-  let hov = n - 1;
-  const tracking = !compactChart.matches || touchTracking;
-  if ((tracking || magneticCursor) && mouse && mouse.x >= 0 && mouse.x < pw && mouse.y < mainH + totalSubH) {
-    const cursorIndex = magnet ? magnet.index : chartIndexAtX(mouse.x);
-    hov = Math.min(n - 1, cursorIndex);
-    if (state.set.cross || magneticCursor) {
-      const targetY = magnet ? magnet.y : mouse.y;
-      const targetX = magneticCursor && !magnet ? mouse.x : xOf(cursorIndex);
-      const cx = Math.round(targetX) + 0.5, cy = Math.round(targetY) + 0.5;
-      ctx.save();
-      ctx.strokeStyle = magneticCursor ? (magnet ? accent : muted) : state.set.crossCol || muted;
-      ctx.globalAlpha = magneticCursor ? .52 : .65;
-      if (magneticCursor) {
-        ctx.lineWidth = .75;
-        ctx.lineCap = 'round';
-      }
-      ctx.setLineDash(magneticCursor ? [.2,3] : state.set.crossStyle === 'solid' ? [] : state.set.crossStyle === 'dotted' ? [1,3] : [4,4]);
-      ctx.beginPath();
-      ctx.moveTo(cx, 0); ctx.lineTo(cx, mainH + totalSubH);
-      if (targetY < mainH || subPaneAt(mouse)) { ctx.moveTo(0, cy); ctx.lineTo(pw, cy); }
-      ctx.stroke(); ctx.restore();
-      if (targetY < mainH) {
-        tagY.length = 0;
-        drawTag(pf(magnet ? magnet.price : inv(targetY)),targetY,magnet ? accent : C('--tag'),magnet ? C('--accent-ink') : C('--tag-ink'));
-      }
-      const lab2 = fFull.format(iToT(cursorIndex)), tw = ctx.measureText(lab2).width + 14, tx = Math.max(tw/2, Math.min(pw - tw/2, cx));
-      ctx.fillStyle = C('--tag');
-      ctx.beginPath(); ctx.roundRect(tx-tw/2,h-timeLabelH+1,tw,timeLabelH-2,3); ctx.fill();
-      ctx.fillStyle = C('--tag-ink'); ctx.textAlign = 'center'; ctx.fillText(lab2,tx,h-timeLabelH/2);
-    }
-  }
   if (guideY !== null && guideY > 0 && guideY < mainH) {
     tagY.length = 0; drawTag(compactAxisNumber(quickAlarmPreview,alarmPricePrecision()),guideY,'#b91c1c','#fff');
   } else if (showMain && state.set.lblAlarm !== false && quickAlarmFocus) {
@@ -6774,47 +6757,97 @@ function draw() {
     : mouse && onAxis(mouse) && (mouse.y<mainH || subScaleAt(mouse)) ? 'ns-resize'
     : mouse && subPaneAt(mouse) ? 'grab' : (state.tool === 'cursor' ? 'crosshair' : 'copy');
 
-  if (hasSpotTaker) renderSpotTakerLegend(bars[hov]);
-
-  const lastPos = czf?.pos[hov], rsiValue = rsiVals?.[hov];
-  const readout = (key,value,precision=d) => Number.isFinite(value) ? fmt(value,indicatorPrecision(state.indAppearance?.[key],precision)) : '';
-  const indicatorValues = {
-    volume:{value:fmtVol(bars[hov].v || 0)},
-    czf:{value:lastPos === 1 ? 'LONG' : lastPos === -1 ? 'SHORT' : '—'},
-    ma:{name:'MA '+state.indCfg.ma.len,color:state.indCfg.ma.col,value:readout('ma',S.ma?.[hov])},
-    ema:{name:'EMA '+state.indCfg.ema.len,color:state.indCfg.ema.col,value:readout('ema',S.ema?.[hov])},
-    bb:{value:readout('bb',S.bb?.mid[hov])},
-    vwap:{value:readout('vwap',S.vwap?.[hov])},
-    rsi:{name:'RSI '+state.indCfg.rsi.len,color:state.indCfg.rsi.col,value:readout('rsi',rsiValue,1)},
-    cme:{value:MODS.cme.gaps.length ? String(MODS.cme.gaps.length) : ''},
-    tpo:{value:readout('tpo',MODS.tpo.days.at(-1)?.poc)}
-  };
-  const haveIndicators = renderChartIndicators(indicatorValues,pineList,pineS,hov);
-  { const st = state.set.stat || {}, hb = bars[hov] || last, pb = bars[hov - 1] || hb, chg = hb.c - pb.c, chp = pb.c ? chg / pb.c * 100 : 0, cc = chg >= 0 ? 'var(--up)' : 'var(--down)';
-    const mk = marketFeedOnline && isSessionOpen(curSym);
-    const nm = st.titleMode === 'sym' ? curSym.s : st.titleMode === 'desc' ? ((curSym.n || curSym.s) + ' · ' + (curSym.cat || '')) : (curSym.n || curSym.s);
-    let sh = '';
-    if (st.logo) sh += `<span class="st-logo">${esc((curSym.s || '?').slice(0, 1))}</span>`;
-    if (st.title) {
-      sh += `<span class="ls">${esc(nm)}</span><span>· ${esc(curTf.k)}</span>`;
-      if (isBinanceFuture(curSym)) sh += `<span>· Binance ${binanceMarketLabel(curSym.src)}</span>`;
+  let previousCursorIndex, previousTracking, cursorTimeIndex, cursorTimeLabel;
+  repaintCursor = () => {
+    const ctx=cursorInk;
+    if (cursorCanvas.width!==cv.width || cursorCanvas.height!==cv.height) {
+      cursorCanvas.width=cv.width;
+      cursorCanvas.height=cv.height;
     }
-    if (st.market) sh += `<span class="st-mk" style="color:${mk ? 'var(--up)' : 'var(--muted)'}" title="${mk ? 'Piyasa açık / canlı' : 'Piyasa kapalı veya gecikmeli'}">●</span>`;
-    if (st.vals && tracking) sh += `<span>A <b style="color:${cc}">${fmt(hb.o, d)}</b></span><span>Y <b style="color:${cc}">${fmt(hb.h, d)}</b></span><span>D <b style="color:${cc}">${fmt(hb.l, d)}</b></span><span>K <b style="color:${cc}">${fmt(hb.c, d)}</b></span>`;
-    if (st.vals && !tracking) sh += `<span>K <b style="color:${cc}">${fmt(hb.c, d)}</b></span>`;
-    if (st.chg) sh += `<span style="color:${cc}">${chg >= 0 ? '+' : ''}${fmt(chg, d)} (${chp >= 0 ? '+' : ''}${chp.toFixed(2)}%)</span>`;
-    if (st.vol) sh += `<span>Hcm <b>${fmtVol(hb.v || 0)}</b></span>`;
-    if (st.dayChg) { const o0 = bars.slice(-Math.max(2, Math.round(864e5 / curTf.ms)))[0]; if (o0) { const dp = (last.c / o0.o - 1) * 100; sh += `<span style="color:${dp >= 0 ? 'var(--up)' : 'var(--down)'}">24s ${dp >= 0 ? '+' : ''}${dp.toFixed(2)}%</span>`; } }
-    if (st.buySell) sh += `<span class="st-bs sell" data-bs="sell">SAT ${fmt(last.c, d)}</span><span class="st-bs buy" data-bs="buy">AL ${fmt(last.c, d)}</span>`;
-    const lg2 = $('#legend'); lg2.classList.toggle('hide-pt', st.inds === false); lg2.classList.toggle('hide-pv', st.indVals === false || !tracking);
-    const showLegend = state.set.showLegend !== false;
-    lg2.classList.remove('hidden');
-    lg2.style.left = `${ox+12}px`; lg2.style.right = `${w-ox-pw+8}px`;
-    const statusRow = $('#chartStatusRow'), indRow = $('#chartIndicatorRow');
-    statusRow.classList.toggle('hidden',!showMain || !showLegend || !sh);
-    if (sh !== lastChartStatusHtml) { statusRow.innerHTML = sh; lastChartStatusHtml = sh; }
-    indRow.classList.toggle('hidden',!showLegend || !haveIndicators);
-  }
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.clearRect(0,0,w,h);
+    ctx.save(); ctx.translate(ox,0);
+    ctx.font='10px "JetBrains Mono",ui-monospace,monospace';
+    ctx.textBaseline='middle';
+    /* CROSSHAIR */
+    let hov = n - 1;
+    const tracking = !compactChart.matches || touchTracking;
+    if ((tracking || magneticCursor) && mouse && mouse.x >= 0 && mouse.x < pw && mouse.y < mainH + totalSubH) {
+      const cursorIndex = magnet ? magnet.index : chartIndexAtX(mouse.x);
+      hov = Math.min(n - 1, cursorIndex);
+      if (state.set.cross || magneticCursor) {
+        const targetY = magnet ? magnet.y : mouse.y;
+        const targetX = magneticCursor && !magnet ? mouse.x : xOf(cursorIndex);
+        const cx = Math.round(targetX) + 0.5, cy = Math.round(targetY) + 0.5;
+        ctx.save();
+        ctx.strokeStyle = magneticCursor ? (magnet ? accent : muted) : state.set.crossCol || muted;
+        ctx.globalAlpha = magneticCursor ? .52 : .65;
+        if (magneticCursor) {
+          ctx.lineWidth = .75;
+          ctx.lineCap = 'round';
+        }
+        ctx.setLineDash(magneticCursor ? [.2,3] : state.set.crossStyle === 'solid' ? [] : state.set.crossStyle === 'dotted' ? [1,3] : [4,4]);
+        ctx.beginPath();
+        ctx.moveTo(cx, 0); ctx.lineTo(cx, mainH + totalSubH);
+        if (targetY < mainH || subPaneAt(mouse)) { ctx.moveTo(0, cy); ctx.lineTo(pw, cy); }
+        ctx.stroke(); ctx.restore();
+        if (targetY < mainH) {
+          tagY.length = 0;
+          if (guideY === null || Math.abs(guideY-targetY)>17) drawTag(pf(magnet ? magnet.price : inv(targetY)),targetY,magnet ? accent : C('--tag'),magnet ? C('--accent-ink') : C('--tag-ink'),ctx);
+        }
+        if (cursorTimeIndex!==cursorIndex) { cursorTimeIndex=cursorIndex; cursorTimeLabel=fFull.format(iToT(cursorIndex)); }
+        const lab2 = cursorTimeLabel, tw = ctx.measureText(lab2).width + 14, tx = Math.max(tw/2, Math.min(pw - tw/2, cx));
+        ctx.fillStyle = C('--tag');
+        ctx.beginPath(); ctx.roundRect(tx-tw/2,h-timeLabelH+1,tw,timeLabelH-2,3); ctx.fill();
+        ctx.fillStyle = C('--tag-ink'); ctx.textAlign = 'center'; ctx.fillText(lab2,tx,h-timeLabelH/2);
+      }
+    }
+    ctx.restore();
+    if (hov===previousCursorIndex && tracking===previousTracking) return;
+    previousCursorIndex=hov; previousTracking=tracking;
+    if (hasSpotTaker) renderSpotTakerLegend(bars[hov]);
+  
+    const lastPos = czf?.pos[hov], rsiValue = rsiVals?.[hov];
+    const readout = (key,value,precision=d) => Number.isFinite(value) ? fmt(value,indicatorPrecision(state.indAppearance?.[key],precision)) : '';
+    const indicatorValues = {
+      volume:{value:fmtVol(bars[hov].v || 0)},
+      czf:{value:lastPos === 1 ? 'LONG' : lastPos === -1 ? 'SHORT' : '—'},
+      ma:{name:'MA '+state.indCfg.ma.len,color:state.indCfg.ma.col,value:readout('ma',S.ma?.[hov])},
+      ema:{name:'EMA '+state.indCfg.ema.len,color:state.indCfg.ema.col,value:readout('ema',S.ema?.[hov])},
+      bb:{value:readout('bb',S.bb?.mid[hov])},
+      vwap:{value:readout('vwap',S.vwap?.[hov])},
+      rsi:{name:'RSI '+state.indCfg.rsi.len,color:state.indCfg.rsi.col,value:readout('rsi',rsiValue,1)},
+      cme:{value:MODS.cme.gaps.length ? String(MODS.cme.gaps.length) : ''},
+      tpo:{value:readout('tpo',MODS.tpo.days.at(-1)?.poc)}
+    };
+    const haveIndicators = renderChartIndicators(indicatorValues,pineList,pineS,hov);
+    { const st = state.set.stat || {}, hb = bars[hov] || last, pb = bars[hov - 1] || hb, chg = hb.c - pb.c, chp = pb.c ? chg / pb.c * 100 : 0, cc = chg >= 0 ? 'var(--up)' : 'var(--down)';
+      const mk = marketFeedOnline && isSessionOpen(curSym);
+      const nm = st.titleMode === 'sym' ? curSym.s : st.titleMode === 'desc' ? ((curSym.n || curSym.s) + ' · ' + (curSym.cat || '')) : (curSym.n || curSym.s);
+      let sh = '';
+      if (st.logo) sh += `<span class="st-logo">${esc((curSym.s || '?').slice(0, 1))}</span>`;
+      if (st.title) {
+        sh += `<span class="ls">${esc(nm)}</span><span>· ${esc(curTf.k)}</span>`;
+        if (isBinanceFuture(curSym)) sh += `<span>· Binance ${binanceMarketLabel(curSym.src)}</span>`;
+      }
+      if (st.market) sh += `<span class="st-mk" style="color:${mk ? 'var(--up)' : 'var(--muted)'}" title="${mk ? 'Piyasa açık / canlı' : 'Piyasa kapalı veya gecikmeli'}">●</span>`;
+      if (st.vals && tracking) sh += `<span>A <b style="color:${cc}">${fmt(hb.o, d)}</b></span><span>Y <b style="color:${cc}">${fmt(hb.h, d)}</b></span><span>D <b style="color:${cc}">${fmt(hb.l, d)}</b></span><span>K <b style="color:${cc}">${fmt(hb.c, d)}</b></span>`;
+      if (st.vals && !tracking) sh += `<span>K <b style="color:${cc}">${fmt(hb.c, d)}</b></span>`;
+      if (st.chg) sh += `<span style="color:${cc}">${chg >= 0 ? '+' : ''}${fmt(chg, d)} (${chp >= 0 ? '+' : ''}${chp.toFixed(2)}%)</span>`;
+      if (st.vol) sh += `<span>Hcm <b>${fmtVol(hb.v || 0)}</b></span>`;
+      if (st.dayChg) { const o0 = bars.slice(-Math.max(2, Math.round(864e5 / curTf.ms)))[0]; if (o0) { const dp = (last.c / o0.o - 1) * 100; sh += `<span style="color:${dp >= 0 ? 'var(--up)' : 'var(--down)'}">24s ${dp >= 0 ? '+' : ''}${dp.toFixed(2)}%</span>`; } }
+      if (st.buySell) sh += `<span class="st-bs sell" data-bs="sell">SAT ${fmt(last.c, d)}</span><span class="st-bs buy" data-bs="buy">AL ${fmt(last.c, d)}</span>`;
+      const lg2 = $('#legend'); lg2.classList.toggle('hide-pt', st.inds === false); lg2.classList.toggle('hide-pv', st.indVals === false || !tracking);
+      const showLegend = state.set.showLegend !== false;
+      lg2.classList.remove('hidden');
+      lg2.style.left = `${ox+12}px`; lg2.style.right = `${w-ox-pw+8}px`;
+      const statusRow = $('#chartStatusRow'), indRow = $('#chartIndicatorRow');
+      statusRow.classList.toggle('hidden',!showMain || !showLegend || !sh);
+      if (sh !== lastChartStatusHtml) { statusRow.innerHTML = sh; lastChartStatusHtml = sh; }
+      indRow.classList.toggle('hidden',!showLegend || !haveIndicators);
+    }
+  };
+  repaintCursor();
   const _sb = $('#st-bars'); if (_sb) _sb.textContent = `${curSym.s} · ${curTf.k} · ${n} bar`;
 }
 
@@ -7100,7 +7133,8 @@ cv.addEventListener('pointerdown', (e) => {
 });
 
 cv.addEventListener('pointermove', (e) => {
-  const p = xy(e); mouse = p;
+  const p = xy(e), previousMouse=mouse, previousHover=hoveredDrawId;
+  mouse = p;
   if (drag && drag.mode === 'alarm') {
     const a = state.alarms.find(x => x.id === drag.id);
     if (a && (drag.moved || Math.abs(p.y-drag.y) > (e.pointerType === 'touch' ? 8 : 4))) {
@@ -7175,7 +7209,10 @@ cv.addEventListener('pointermove', (e) => {
     hoveredDrawId = hit.id;
     cv.style.cursor = hit.handle >= 0 ? 'grab' : hit.id ? 'move' : state.tool === 'eraser' ? 'not-allowed' : state.tool === 'arrow' ? 'default' : 'crosshair';
   }
-  sched();
+  const inPrice = point => point && point.x>=0 && point.x<L.pw && point.y>=0 && point.y<L.mainH;
+  if (!drag && !draft && !measureDraft && !replay.picking && !pinch && isChartCursor() &&
+      previousHover===hoveredDrawId && inPrice(p) && inPrice(previousMouse)) scheduleChartCursor();
+  else sched();
 });
 
 /* ---- Dokunmatik yakınlaştırma ---- */
@@ -9654,7 +9691,11 @@ function renderTfs() {
 $('#tfs').addEventListener('click', (e) => { const b = e.target.closest('[data-tf]'); if (b) setTimeframe(b.dataset.tf); });
 function setTimeframe(k) {
   const tf = ALL_TFS.find(x => x.k === k); if (!tf) return;
-  curTf = tf; state.tfKey = k; rememberSplitMarket(); saveState(); renderTfs(); clearChartRange(); closeAllPops(); const loading = loadBars(); scanWatchlistSignals(true); return loading;
+  if (curTf.k===k && (isLoading || bars.length)) { closeAllPops(); return; }
+  curTf = tf; state.tfKey = k; rememberSplitMarket(); saveState(); renderTfs(); clearChartRange(); closeAllPops(); const loading = loadBars();
+  const chartRequest=loadSeq;
+  loading.then(()=>{ if (chartRequest===loadSeq) scanWatchlistSignals(true); },()=>{});
+  return loading;
 }
 $('#tfAllBtn').onclick = (e) => {
   e.stopPropagation();
@@ -10019,6 +10060,7 @@ smenu.addEventListener('click', (e) => {
 });
 document.addEventListener('mousedown', (e) => { if (!smenu.classList.contains('hidden') && !e.target.closest('#scaleMenu, #scaleCorner')) toggleScaleMenu(false); });
 setInterval(() => { if (state.set.countdown !== false && !document.hidden) sched(); }, 1000);
+setInterval(() => { if (!document.hidden && !replay.active && arsiChartWorker && activeArsiMtf()) sched(); },6000);
 $('#legend').addEventListener('click', (e) => { if (e.target.closest('[data-bs]')) setDockPanel('risk',true); });
 rebuildFmt(); syncCorner();
 
@@ -11357,7 +11399,14 @@ function readArsiFeed(symbol, tf, window, warmup) {
       if (unchanged) result.data = before;
       entry.result = result;
       entry.next = window.to === null || !isBinanceMarket(symbol) ? Date.now() + 6000 : Infinity;
-      if (!unchanged) { pineFeedRevision++; pineCache.clear(); sched(); }
+      if (!unchanged) {
+        pineFeedRevision++;
+        for (const instance of state.lib.act) {
+          const item=libraryItem(instance.id);
+          if (item && isArsiMtf(item)) pineCache.delete(instance.uid);
+        }
+        sched();
+      }
     }).catch(() => {
       entry.next = Date.now() + 60e3;
       entry.retryAfter = entry.next;
@@ -12374,6 +12423,137 @@ function czfPineOptions(item, symbol, chartTf, input, sourceBars, viewport, stra
     return readCzfFeed(`price|${ticker}|${tf}`, 0, 60e3, () => fetchBarsFor(symbol, target, 1000)) || loaded || null;
   } };
 }
+
+let arsiChartWorker = null, arsiChartWorkerFailed = false, arsiChartWork = null;
+const arsiChartQueue = new Map(), arsiChartResults = new Map(), arsiSentFeeds = new Map();
+let arsiChartJob = 0;
+
+function getArsiChartWorker() {
+  if (arsiChartWorkerFailed || !window.Worker) return null;
+  if (arsiChartWorker) return arsiChartWorker;
+  const engine = $('#pineEngineSource').textContent.split('/* ===== Gösterge kataloğu:')[0];
+  const workerSource = engine + '\n' + arsiTfKey.toString() + '\n' + String.raw`
+    const feeds = new Map(), securitySeries = new WeakMap();
+    self.onmessage = ({data}) => {
+      const {id,code,bars,options,changes,frames} = data;
+      const visibleFeeds = new Set(frames);
+      for (const tf of feeds.keys()) if (!visibleFeeds.has(tf)) feeds.delete(tf);
+      for (const [tf,rows] of changes) feeds.set(tf,rows);
+      const inputsKey = JSON.stringify([options.inputs,options.tf,options.sym]);
+      function securityMemo(feed,id) {
+        let cache = securitySeries.get(feed);
+        if (!cache) securitySeries.set(feed,cache=new Map());
+        const key = id+inputsKey;
+        if (!cache.has(key)) {
+          if (cache.size >= 16) cache.delete(cache.keys().next().value);
+          cache.set(key,[]);
+        }
+        return cache.get(key);
+      }
+      try {
+        const out = PusulaPine.run(code,bars,{...options,normalizeTf:arsiTfKey,securityMemo,
+          ext:(symbol,tf)=>symbol!==options.sym ? [] : tf===options.tf ? bars : feeds.get(tf) ?? null
+        });
+        self.postMessage({id,out});
+      } catch (error) {
+        self.postMessage({id,error:String(error?.message || error)});
+      }
+    };
+  `;
+  let url;
+  try {
+    url = URL.createObjectURL(new Blob([workerSource],{type:'application/javascript'}));
+    arsiChartWorker = new Worker(url);
+    arsiChartWorker.onmessage = ({data}) => {
+      const job = arsiChartWork;
+      if (!job || data.id !== job.id) return;
+      arsiChartWork = null;
+      if (data.error) { stopArsiChartWorker(); return; }
+      const record = arsiChartResults.get(job.uid);
+      if (job.load===loadSeq && record?.scope===job.scope) {
+        const out = data.out;
+        out.libName = job.name;
+        out.displayTitle = job.displayTitle;
+        out.paneBounds = [0,100];
+        record.out = out;
+        sched();
+      }
+      runNextArsiChartJob();
+    };
+    arsiChartWorker.onerror = stopArsiChartWorker;
+    arsiChartWorker.onmessageerror = stopArsiChartWorker;
+  } catch (_) {
+    stopArsiChartWorker();
+  } finally {
+    if (url) URL.revokeObjectURL(url);
+  }
+  return arsiChartWorker;
+}
+function stopArsiChartWorker() {
+  arsiChartWorkerFailed = true;
+  resetArsiChartWorker();
+  sched();
+}
+function resetArsiChartWorker() {
+  arsiChartWorker?.terminate();
+  arsiChartWorker = arsiChartWork = null;
+  arsiChartQueue.clear();
+  arsiChartResults.clear();
+  arsiSentFeeds.clear();
+}
+function runNextArsiChartJob() {
+  if (arsiChartWork || !arsiChartQueue.size || !arsiChartWorker) return;
+  const [uid,job] = arsiChartQueue.entries().next().value;
+  arsiChartQueue.delete(uid);
+  if (job.load !== loadSeq || arsiChartResults.get(uid)?.scope !== job.scope) {
+    runNextArsiChartJob();
+    return;
+  }
+  arsiChartWork = job;
+  const changes = [];
+  for (const tf of arsiSentFeeds.keys()) if (!job.feeds.has(tf)) arsiSentFeeds.delete(tf);
+  for (const [tf,rows] of job.feeds) {
+    if (!arsiSentFeeds.has(tf) || arsiSentFeeds.get(tf) !== rows) changes.push([tf,rows]);
+    arsiSentFeeds.set(tf,rows);
+  }
+  try {
+    arsiChartWorker.postMessage({id:job.id,code:job.code,bars:job.bars,options:job.options,changes,frames:[...job.feeds.keys()]});
+  } catch (_) { stopArsiChartWorker(); }
+}
+function pineChartInstance(inst,viewport) {
+  const item=libraryItem(inst.id);
+  if (!item || !bars.length) return null;
+  if (!isOriginalArsi(item) || !getArsiChartWorker()) return pineRunInst(inst,viewport);
+  if (isLoading) return null;
+  const options=arsiPineOptions(item,curSym,curTf,inst.inputs,bars,viewport);
+  const inputs=inst.inputs || {};
+  const frames = [
+    inputs['Zaman dilimleri / Kısa zaman dilimi'] ?? '30',
+    inputs['Zaman dilimleri / Orta zaman dilimi'] ?? '240',
+    inputs['Zaman dilimleri / Uzun zaman dilimi'] ?? 'D'
+  ].map(arsiTfKey);
+  const feeds=new Map([...new Set(frames)].filter(tf=>tf!==options.tf).map(tf=>[tf,options.ext(options.sym,tf)]));
+  const last=bars.at(-1), count=bars.length, pair=loadSeq+'|'+curSym.s+'|'+curTf.k;
+  const scope=[pair,bars[0].t,JSON.stringify(inputs),replay.active].join('|');
+  let record=arsiChartResults.get(inst.uid);
+  if (!record || record.scope!==scope) {
+    record={scope,out:null};
+    arsiChartResults.set(inst.uid,record);
+    if (arsiChartResults.size>24) arsiChartResults.delete(arsiChartResults.keys().next().value);
+  }
+  const unchanged=record.source===bars && record.last===last && record.count===count &&
+    record.confirmed===options.lastConfirmed && record.feeds?.size===feeds.size &&
+    [...feeds].every(([key,rows])=>record.feeds.get(key)===rows);
+  if (!unchanged) {
+    Object.assign(record,{source:bars,last,count,confirmed:options.lastConfirmed,feeds});
+    const {ext,normalizeTf,securityMemo,...serializable}=options;
+    arsiChartQueue.set(inst.uid,{uid:inst.uid,id:++arsiChartJob,scope,load:loadSeq,code:item.code,name:item.name,displayTitle:item.shortName,
+      bars:bars.slice(),options:serializable,feeds});
+    runNextArsiChartJob();
+  }
+  return record.out;
+}
+
 function pineRunInst(inst,viewport) {
   const it = libraryItem(inst.id); if (!it || !bars.length) return null;
   const options = czfPineOptions(it, curSym, curTf, inst.inputs, bars, viewport);
@@ -17148,10 +17328,13 @@ $('#j-list').onclick=event=>{
 };
 
 /* ======================== LIVE STREAMING LAYER (BINANCE WS/REST + WORKER + FALLBACKS) ======================== */
-async function fetchJson(url, ms = 8500) {
-  const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms);
-  try { const r = await fetch(url, { signal: ac.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
-  finally { clearTimeout(t); }
+async function fetchJson(url, ms = 8500, parent) {
+  const ac = new AbortController(), stop = ()=>ac.abort();
+  if (parent?.aborted) stop();
+  else parent?.addEventListener('abort',stop,{once:true});
+  const t=setTimeout(stop,ms);
+  try { const r=await fetch(url,{signal:ac.signal}); if (!r.ok) throw Error('HTTP '+r.status); return await r.json(); }
+  finally { clearTimeout(t); parent?.removeEventListener('abort',stop); }
 }
 function spotBarNet(total, buy) {
   if (total == null || buy == null || total === '' || buy === '') return null;
@@ -17187,32 +17370,95 @@ function setPrice(s, price, open) {
 const FULL_HISTORY_LIMIT = Number.MAX_SAFE_INTEGER;
 const HISTORY_PAGE_SIZE = 1000;
 const historyState = new Map();
-async function bnKlines(id, interval, limit = 500, endTime = null, startTime = null, background = false) {
+
+let foregroundMarketLoad = null, preferredBinanceChartHost = BN_REST[0];
+const candleSessionKey = 'pusula.last-chart.v1';
+const candleSessionTTL = 15*60_000;
+function readChartSession(key) {
+  try {
+    const saved=JSON.parse(sessionStorage.getItem(candleSessionKey)||'null');
+    if (saved?.key!==key || Date.now()-saved.at>candleSessionTTL ||
+        !['bn','bnf','bnd','spot','worker'].includes(saved.feed) || !Array.isArray(saved.rows) || saved.rows.length>1000) return null;
+    const rows=sanitizeBars(saved.rows.map(([t,o,h,l,c,v,closeTime,confirmed,takerNet])=>({t,o,h,l,c,v,closeTime,confirmed,takerNet})));
+    return rows.length ? {bars:rows,feed:saved.feed,price:saved.price,prevClose:saved.prevClose} : null;
+  } catch (_) { return null; }
+}
+function rememberChartSession(key,series,seq) {
+  const write=()=>{
+    if (seq!==loadSeq) return;
+    try {
+      const rows=series.bars.slice(-1000).map(bar=>[
+        bar.t,bar.o,bar.h,bar.l,bar.c,bar.v,bar.closeTime,bar.confirmed,bar.takerNet
+      ]);
+      sessionStorage.setItem(candleSessionKey,JSON.stringify({key,at:Date.now(),rows,feed:series.feed,price:series.price,prevClose:series.prevClose}));
+    } catch (_) {}
+  };
+  if (window.requestIdleCallback) requestIdleCallback(write,{timeout:1200});
+  else setTimeout(write,0);
+}
+async function fetchForegroundBinance(query, parent, parse) {
+  const race = new AbortController();
+  const stop = () => race.abort();
+  parent?.addEventListener('abort',stop,{once:true});
+  if (parent?.aborted) stop();
+  const hosts=[preferredBinanceChartHost,...BN_REST.filter(host=>host!==preferredBinanceChartHost)];
+  const timers=[];
+  const pending=hosts.map((host,index)=>new Promise((resolve,reject)=>{
+    const cancelled=()=>reject(new Error('Grafik isteği iptal edildi'));
+    if (race.signal.aborted) { cancelled(); return; }
+    race.signal.addEventListener('abort',cancelled,{once:true});
+    const timer=setTimeout(()=>{
+      fetchJson(host+query,6500,race.signal).then(rows=>{
+        const candles=Array.isArray(rows) ? parse(rows) : [];
+        if (!candles.length) throw Error('Binance mum verisi boş');
+        resolve({host,candles});
+      }).catch(reject).finally(()=>race.signal.removeEventListener('abort',cancelled));
+    },index*380);
+    timers.push(timer);
+  }));
+  try {
+    const {host,candles}=await Promise.any(pending);
+    preferredBinanceChartHost=host;
+    return candles;
+  } finally {
+    stop();
+    timers.forEach(clearTimeout);
+    parent?.removeEventListener('abort',stop);
+  }
+}
+
+async function bnKlines(id, interval, limit = 500, endTime = null, startTime = null, background = false, signal) {
   const safeLimit = Math.max(1, Math.min(HISTORY_PAGE_SIZE, Number(limit) || HISTORY_PAGE_SIZE));
   const before = Number.isFinite(endTime) ? `&endTime=${Math.floor(endTime)}` : '';
   const bounded = Number.isFinite(startTime);
   const after = bounded ? `&startTime=${Math.floor(startTime)}` : '';
-  for (const h of BN_REST) {
+  const query = '/api/v3/klines?symbol='+encodeURIComponent(id)+'&interval='+interval+'&limit='+safeLimit+before+after;
+  const parse = rows=>sanitizeBars(rows.map(r=>({t:+r[0],o:+r[1],h:+r[2],l:+r[3],c:+r[4],v:+r[5],closeTime:+r[6]+1,takerNet:spotBarNet(r[5],r[9])})));
+  if (signal && !background && !bounded && !before) {
+    try { const rows=await fetchForegroundBinance(query,signal,parse); conn.rest='bağlı'; return rows; }
+    catch (error) { if (!signal.aborted) conn.rest='hata'; throw error; }
+  }
+  for (const h of [preferredBinanceChartHost,...BN_REST.filter(host=>host!==preferredBinanceChartHost)]) {
     try {
-      const a = await fetchJson(`${h}/api/v3/klines?symbol=${encodeURIComponent(id)}&interval=${interval}&limit=${safeLimit}${before}${after}`, 6500);
+      const a = await fetchJson(h+query,6500,signal);
       if (Array.isArray(a) && (a.length || bounded || background)) {
         if (!bounded && !background) conn.rest = 'bağlı';
-        return sanitizeBars(a.map(r => ({ t:+r[0], o:+r[1], h:+r[2], l:+r[3], c:+r[4], v:+r[5], closeTime:+r[6]+1, takerNet:spotBarNet(r[5],r[9]) })));
+        return parse(a);
       }
     } catch (_) {}
   }
   if (!bounded && !background) conn.rest = 'hata';
   throw new Error('Binance REST');
 }
-function binanceMarketKlines(market,interval,limit=500,endTime=null,startTime=null,background=false) {
-  if (market.src === 'bn') return bnKlines(market.id,interval,limit,endTime,startTime,background);
-  return binanceFuturesKlines(market,interval,limit,endTime,startTime);
+function binanceMarketKlines(market,interval,limit=500,endTime=null,startTime=null,background=false,signal) {
+  if (market.src === 'bn') return bnKlines(market.id,interval,limit,endTime,startTime,background,signal);
+  return binanceFuturesKlines(market,interval,limit,endTime,startTime,signal);
 }
-async function binanceFuturesKlines(market,interval,limit,endTime,startTime) {
+async function binanceFuturesKlines(market,interval,limit,endTime,startTime,signal) {
   const params = new URLSearchParams({symbol:market.id,interval,limit:String(Math.max(1,Math.min(HISTORY_PAGE_SIZE,limit)))});
   if (Number.isFinite(endTime)) params.set('endTime',String(Math.floor(endTime)));
   if (Number.isFinite(startTime)) params.set('startTime',String(Math.floor(startTime)));
-  const data = await fetchJson(binanceFutureApi[market.src]+'/klines?'+params,6500);
+  const data = await fetchJson(binanceFutureApi[market.src]+'/klines?'+params,6500,signal);
   if (!Array.isArray(data)) throw Error('Binance Vadeli mum verisi alınamadı');
   const coin = market.src === 'bnd';
   return sanitizeBars(data.map(row=>({
@@ -17246,12 +17492,12 @@ function workerTimeframeMatches(data,rows,timeframe) {
   const minGap = requested === '1wk' ? 4*864e5 : 23*864e5;
   return gaps.filter(gap=>gap>=minGap).length > gaps.length/2;
 }
-async function workerMarketBars(symbol,timeframe,before) {
+async function workerMarketBars(symbol,timeframe,before,signal) {
   const worker = CFG.worker;
   if (!worker) throw new Error('Worker adresi yok');
   const params = new URLSearchParams({symbol:symbol.id,interval:timeframe.yi,range:timeframe.yr});
   if (before !== null) params.set('before',String(before));
-  const data = await fetchJson(worker+'/chart?'+params,before === null ? 8500 : 15000);
+  const data = await fetchJson(worker+'/chart?'+params,before === null ? 8500 : 15000,signal);
   if (data.symbol && data.symbol.toUpperCase() !== symbol.id.toUpperCase()) throw new Error('Farklı sembol');
   let rows = sanitizeBars((data.bars || []).map(([t,o,h,l,c,v])=>({t,o,h,l,c,v})));
   if (before !== null) rows = rows.filter(row=>row.t<before);
@@ -17281,14 +17527,14 @@ function calendarSpotBars(rows,interval) {
   if (candles.length > 1 && candles[0].t !== rows[0].t) candles.shift();
   return candles;
 }
-async function spotMarketBars(symbol,timeframe,limit,before) {
+async function spotMarketBars(symbol,timeframe,limit,before,signal) {
   const id = symbol.src === 'spot' ? symbol.id : symbol.fx?.join('');
   if (!id || !/^[A-Z]{6}$/.test(id)) throw new Error('Spot sembolü yok');
   const aggregate = timeframe.bi === '1w' || timeframe.bi === '1M';
   const interval = aggregate ? '1d' : timeframe.bi;
   const params = new URLSearchParams({interval,limit:String(aggregate ? 500 : Math.min(1000,limit))});
   if (before !== null) params.set('to',new Date(before-1).toISOString());
-  const data = await fetchJson(spotFeedUrl+'/api/'+id+'/ohlc?'+params,6500);
+  const data = await fetchJson(spotFeedUrl+'/api/'+id+'/ohlc?'+params,6500,signal);
   if (data.symbol !== id || data.interval !== interval || !Array.isArray(data.bars)) throw new Error('Geçersiz spot verisi');
   const now = Date.now(), duration = aggregate ? 864e5 : timeframe.ms;
   let rows = sanitizeBars(data.bars.map(row=>{
@@ -17301,7 +17547,7 @@ async function spotMarketBars(symbol,timeframe,limit,before) {
   return {bars:rows,price:rows.at(-1)?.c};
 }
 
-async function loadMarketSeries(symbol,timeframe,limit,{before=null,feed='',background=false}={}) {
+async function loadMarketSeries(symbol,timeframe,limit,{before=null,feed='',background=false,signal}={}) {
   const feeds = feed ? [feed] : isBinanceMarket(symbol) || symbol.src === 'spot' ? [symbol.src]
     : [CFG.worker && 'worker',symbol.fx && 'spot'].filter(Boolean);
   for (const source of feeds) {
@@ -17309,15 +17555,15 @@ async function loadMarketSeries(symbol,timeframe,limit,{before=null,feed='',back
       let series;
       if (isBinanceMarket(symbol)) {
         const start = source === 'bnd' && before !== null ? before-200*864e5 : null;
-        series = {bars:await binanceMarketKlines(symbol,timeframe.bi,limit,before === null ? null : before-1,start,background || before !== null)};
+        series = {bars:await binanceMarketKlines(symbol,timeframe.bi,limit,before === null ? null : before-1,start,background || before !== null,signal)};
       } else if (source === 'spot') {
-        series = await spotMarketBars(symbol,timeframe,limit,before);
+        series = await spotMarketBars(symbol,timeframe,limit,before,signal);
       } else {
-        series = await workerMarketBars(symbol,timeframe,before);
+        series = await workerMarketBars(symbol,timeframe,before,signal);
       }
       if (series.bars.length || before !== null) return {...series,bars:series.bars.slice(-limit),feed:source};
     } catch (error) {
-      if (feed) throw error;
+      if (feed || signal?.aborted) throw error;
     }
   }
   throw new Error('Piyasa mumu alınamadı');
@@ -17509,6 +17755,7 @@ function showMarketChartStatus(message='') {
   updateLiveUI();
 }
 function clearMarketChart() {
+  clearChartCursor();
   updateMagnetIndicator(null);
   bars = [];
   mouse = drag = null;
@@ -17531,6 +17778,10 @@ function clearMarketChart() {
 }
 
 async function loadBars(paneView = null) {
+  foregroundMarketLoad?.abort();
+  if (arsiChartWork) resetArsiChartWorker();
+  const request = new AbortController();
+  foregroundMarketLoad = request;
   view.manual = null;
   if (replay.active) { stopReplayTimer(); replay.active = false; replay.picking = false; replay.full = []; updateReplayUI(); }
   const symbol = curSym, timeframe = curTf, seq = ++loadSeq;
@@ -17545,23 +17796,33 @@ async function loadBars(paneView = null) {
   activeMarketFeed = '';
   stopFeeds();
   clearMarketChart();
-  showMarketChartStatus(symbol.s+' · Piyasa verisi yükleniyor…');
+  const snapshot=marketSnapshots.get(key) || readChartSession(key);
+  if (snapshot) {
+    bars=snapshot.bars;
+    activeMarketFeed=snapshot.feed;
+    sched();
+  }
+  showMarketChartStatus(snapshot ? 'Son mumlar gösteriliyor · Canlı veri yenileniyor…' : symbol.s+' · Piyasa verisi yükleniyor…');
   syncSpotTaker();
-  let series;
-  try { series = await loadMarketSeries(symbol,timeframe,FULL_HISTORY_LIMIT); }
-  catch (_) { series = marketSnapshots.get(key); }
-  if (seq !== loadSeq) return;
-  isLoading = false;
+  let series, fresh=false;
+  try {
+    series=await loadMarketSeries(symbol,timeframe,FULL_HISTORY_LIMIT,{signal:request.signal});
+    fresh=true;
+  } catch (_) { series=snapshot; }
+  if (seq!==loadSeq) return;
+  foregroundMarketLoad=null;
+  isLoading=false;
   if (series) {
-    activeMarketFeed = series.feed;
-    marketFeedOnline = series !== marketSnapshots.get(key);
-    bars = series.bars;
-    if (marketFeedOnline) {
+    activeMarketFeed=series.feed;
+    marketFeedOnline=fresh;
+    bars=series.bars;
+    if (fresh) {
       rememberMarketSeries(symbol,timeframe,series);
+      rememberChartSession(key,series,seq);
       updateMarketQuote(symbol,series);
     }
     fillRisk(true);
-    draw();
+    sched();
     updateQuote();
   }
   showMarketChartStatus(marketFeedOnline ? '' : marketUnavailableMessage());
