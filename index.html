@@ -3590,7 +3590,7 @@ function makeRT(bars,opt){
   const pl={};
   const styleMap=new Map();
   const styleLayer=(kind,id,o,colors=[])=>{
-    const key=kind+':'+id;
+    const key=(kind==='shape' ? opt.shapeKeys?.[o.title] : undefined) ?? kind+':'+id;
     let layer=styleMap.get(key);
     if(!layer){
       layer={key,kind,title:o.title||'',editable:o.editable!==false,hidden:o.display==='none',colors:[],weight:o.linewidth||1,
@@ -3663,7 +3663,17 @@ function makeRT(bars,opt){
   $.plotarrow=noop;
   $.plotcandle=noop;
   const acMap={};
-  $.alertcondition=(id,...a)=>{const o=sig(['condition','title','message'],a);let ac=acMap[id];if(!ac){ac=acMap[id]={id:String(id),title:String(o.title||('Koşul '+(rt.out.alertConds.length+1))),message:String(o.message||''),bars:[]};rt.out.alertConds.push(ac)}if(o.condition&&!isn(o.condition))ac.bars.push(rt.i);return NaN};
+  $.alertcondition=(id,...a)=>{
+    const o=sig(['condition','title','message'],a);
+    const key=opt.alertConditionIds?.[o.title] ?? id;
+    let ac=acMap[key];
+    if (!ac) {
+      ac=acMap[key]={id:String(key),title:String(o.title||('Koşul '+(rt.out.alertConds.length+1))),message:String(o.message||''),bars:[]};
+      rt.out.alertConds.push(ac);
+    }
+    if (o.condition&&!isn(o.condition)) ac.bars.push(rt.i);
+    return NaN;
+  };
   const alFn=(...a)=>{const o=sig(['message','freq'],a);rt.out.alerts.push({i:rt.i,message:String(o.message||''),freq:String(o.freq||'once_per_bar')});return NaN};
   alFn.freq_all='all';alFn.freq_once_per_bar='once_per_bar';alFn.freq_once_per_bar_close='once_per_bar_close';
   $.alert=alFn;$.log=KP({info:noop,warning:noop,error:noop});$.table=KP({new:()=>({}),cell:noop,set_bgcolor:noop,delete:noop,clear:noop});$.runtime=KP({error:opt.runtimeError||noop});
@@ -4229,28 +4239,19 @@ alertcondition(buy, title="Spot–Vadeli AL", message="Kapanışta yükseliş sp
 alertcondition(sell, title="Spot–Vadeli SAT", message="Kapanışta düşüş spot agresif akışıyla onaylandı.")
 `;
 const FLOW_TREND_ID = 'p_oi_spot_trend';
-const FLOW_TREND_SOURCE = `//@version=5
-indicator("OI + Spot Trend", shorttitle="OI + Spot Trend", overlay=true)
-
-// PUSULA:OI_SPOT_FLOW, seçili borsaların kapanışa hizalanmış verileridir.
-// open: OI sağlayıcı sayısı · high: Spot sağlayıcı sayısı
-// close: OI değişimi (%) · low: Göreli spot hacmi (kat)
-// volume: Son üç kapanmış mumun net agresif spot hacmi
-[oiCount, spotCount, spotRatio, oiChange, spotTakerNet] = request.security("PUSULA:OI_SPOT_FLOW", timeframe.period, [open, high, low, close, volume], gaps=barmerge.gaps_on, lookahead=barmerge.lookahead_off, ignore_invalid_symbol=true)
-
-fastLength = input.int(12, "Hızlı EMA", minval=2, maxval=100, group="Fiyat trendi")
+const OI_TREND_SYMBOL = 'PUSULA:OI_TREND';
+const OI_SPOT_TREND_SYMBOL = 'PUSULA:OI_SPOT_FLOW';
+const trendInputs = `fastLength = input.int(12, "Hızlı EMA", minval=2, maxval=100, group="Fiyat trendi")
 slowLength = input.int(26, "Yavaş EMA", minval=3, maxval=300, group="Fiyat trendi")
-oiThreshold = input.float(0.05, "En az OI artışı (%)", minval=0, step=0.05, group="Borsa verileri")
-spotLength = input.int(20, "Spot hacim ortalaması", minval=3, maxval=200, group="Borsa verileri")
-spotThreshold = input.float(1.15, "En az spot hacim çarpanı", minval=0.1, step=0.05, group="Borsa verileri")
-minimumOi = input.int(1, "En az OI kaynağı", minval=1, maxval=18, group="Borsa verileri")
-minimumSpot = input.int(1, "En az spot kaynağı", minval=1, maxval=18, group="Borsa verileri")
-useSpotTaker = input.bool(true, "Spot yön filtresi", group="Spot alış/satış farkı", tooltip="Son üç kapanmış mumdaki net agresif spot hacmi AL için pozitif, SAT için negatif olmalı.")
+oiThreshold = input.float(0.05, "En az OI artışı (%)", minval=0, step=0.05, group="Borsa verileri")`;
+const minimumOiInput = 'minimumOi = input.int(1, "En az OI kaynağı", minval=1, maxval=18, group="Borsa verileri")';
+const oiTrendConfirmation = 'oiCount >= minimumOi and oiChange >= oiThreshold and oiChange > 0';
 
-fast = ta.ema(close, fastLength)
+function flowTrendSignals(confirmation,buyFilter='',sellFilter='') {
+  return `fast = ta.ema(close, fastLength)
 slow = ta.ema(close, slowLength)
 direction = fast > slow ? 1 : fast < slow ? -1 : 0
-flowReady = oiCount >= minimumOi and spotCount >= minimumSpot and oiChange >= oiThreshold and oiChange > 0 and spotRatio >= spotThreshold
+flowReady = ${confirmation}
 priceRising = close > fast and close > close[1] and close > open and slow > slow[1]
 priceFalling = close < fast and close < close[1] and close < open and slow < slow[1]
 
@@ -4261,21 +4262,47 @@ if barstate.isconfirmed and bar_index >= slowLength and fastLength < slowLength
     if markedTrend != direction
         markedTrend := 0
     if direction != 0 and markedTrend == 0 and flowReady
-        buy := direction == 1 and priceRising and (not useSpotTaker or spotTakerNet > 0)
-        sell := direction == -1 and priceFalling and (not useSpotTaker or spotTakerNet < 0)
+        buy := direction == 1 and priceRising${buyFilter}
+        sell := direction == -1 and priceFalling${sellFilter}
         if buy or sell
             markedTrend := direction
+`;
+}
 
+const FLOW_TREND_SOURCE = `//@version=5
+indicator("OI Trend", shorttitle="OI Trend", overlay=true)
+
+// Kapanışa hizalanmış OI sağlayıcı sayısı ve OI değişimi (%).
+[oiCount, oiChange] = request.security("${OI_TREND_SYMBOL}", timeframe.period, [open, close], gaps=barmerge.gaps_on, lookahead=barmerge.lookahead_off, ignore_invalid_symbol=true)
+
+${trendInputs}
+${minimumOiInput}
+
+${flowTrendSignals(oiTrendConfirmation)}
 plotshape(buy, title="AL", style=shape.labelup, location=location.belowbar, color=#128060, text="AL", textcolor=color.white, size=size.small)
 plotshape(sell, title="SAT", style=shape.labeldown, location=location.abovebar, color=#c33550, text="SAT", textcolor=color.white, size=size.small)
-alertcondition(buy, title="OI + Spot AL", message="Yükseliş trendi kapanışta OI ve spot hacmiyle onaylandı.")
-alertcondition(sell, title="OI + Spot SAT", message="Düşüş trendi kapanışta OI ve spot hacmiyle onaylandı.")
+alertcondition(buy, title="OI Trend AL", message="Yükseliş trendi kapanışta OI artışıyla onaylandı.")
+alertcondition(sell, title="OI Trend SAT", message="Düşüş trendi kapanışta OI artışıyla onaylandı.")
 `;
 const PLUS_ONE_R_ID = 's_oi_spot_plus_one_r';
-const PLUS_ONE_R_SOURCE = FLOW_TREND_SOURCE.slice(0,FLOW_TREND_SOURCE.indexOf('\nplotshape('))
-  .replace('indicator("OI + Spot Trend", shorttitle="OI + Spot Trend", overlay=true)',
-    'strategy("OI + Spot Trend · +1R", shorttitle="+1R", overlay=true, initial_capital=10000, commission_type=strategy.commission.percent, commission_value=0.04, slippage=1, process_orders_on_close=true)')
-  + `
+const PLUS_ONE_R_SOURCE = `//@version=5
+strategy("OI + Spot Trend · +1R", shorttitle="+1R", overlay=true, initial_capital=10000, commission_type=strategy.commission.percent, commission_value=0.04, slippage=1, process_orders_on_close=true)
+
+// PUSULA:OI_SPOT_FLOW, seçili borsaların kapanışa hizalanmış verileridir.
+// open: OI sağlayıcı sayısı · high: Spot sağlayıcı sayısı
+// close: OI değişimi (%) · low: Göreli spot hacmi (kat)
+// volume: Son üç kapanmış mumun net agresif spot hacmi
+[oiCount, spotCount, spotRatio, oiChange, spotTakerNet] = request.security("${OI_SPOT_TREND_SYMBOL}", timeframe.period, [open, high, low, close, volume], gaps=barmerge.gaps_on, lookahead=barmerge.lookahead_off, ignore_invalid_symbol=true)
+
+${trendInputs}
+spotLength = input.int(20, "Spot hacim ortalaması", minval=3, maxval=200, group="Borsa verileri")
+spotThreshold = input.float(1.15, "En az spot hacim çarpanı", minval=0.1, step=0.05, group="Borsa verileri")
+${minimumOiInput}
+minimumSpot = input.int(1, "En az spot kaynağı", minval=1, maxval=18, group="Borsa verileri")
+useSpotTaker = input.bool(true, "Spot yön filtresi", group="Spot alış/satış farkı", tooltip="Son üç kapanmış mumdaki net agresif spot hacmi AL için pozitif, SAT için negatif olmalı.")
+
+${flowTrendSignals('oiCount >= minimumOi and spotCount >= minimumSpot and oiChange >= oiThreshold and oiChange > 0 and spotRatio >= spotThreshold',
+  ' and (not useSpotTaker or spotTakerNet > 0)', ' and (not useSpotTaker or spotTakerNet < 0)')}
 // Stops update at the signal candle close and become executable from the next candle.
 pivotSize = input.int(3, "Pivot sol ve sağ mum", minval=1, maxval=30, group="Risk yönetimi")
 riskPct = input.float(1, "İşlem başına risk (%)", minval=0.01, maxval=10, step=0.1, group="Risk yönetimi")
@@ -4342,6 +4369,8 @@ if barstate.isconfirmed
 plot(strategy.position_size != 0 ? activeStop : na, "Koruyucu stop", color=color.orange, style=plot.style_linebr)
 `;
 const usesTrendFlow = id => id===FLOW_TREND_ID || id===PLUS_ONE_R_ID;
+const trendUsesSpotFeed = item => item?.id===PLUS_ONE_R_ID ||
+  (item?.id===FLOW_TREND_ID && item.code.includes(OI_SPOT_TREND_SYMBOL));
 const ARSI_MTF_ID = 'n_arsi';
 const ARSI_MTF_SOURCE = `//@version=5
 indicator("ARSI MTF - Sade", shorttitle="ARSI MTF", overlay=false)
@@ -4423,8 +4452,8 @@ const H='//@version=5\n';
 const L=[];const add=(id,name,group,desc,code,extra)=>L.push(Object.assign({id,name,group,desc,code},extra||{}));
 add(OPEN_INTEREST_ID,'Open Interest','hacim','OI · Binance USDⓈ-M / COIN-M, OI değişimi, Z-Score ve Supertrend',OPEN_INTEREST_SOURCE,{compatV6:true,isNew:true});
 add(SPOT_FUTURES_FLOW_ID,'Spot–Vadeli Akış Ayrışması','birlesik','Deneysel gösterge. Binance USDT spot ve sürekli vadeli işlemlerinde agresif hacim dengesi. 30 dk, 4 saat ve günlük mumlarda kapanış teyidi.',SPOT_FUTURES_FLOW_SOURCE,{compatV6:true});
-add(FLOW_TREND_ID,'OI + Spot Trend','birlesik','Fiyat trendi; OI artışı, spot hacmi ve son üç kapanmış mumun agresif spot akışıyla onaylanır. Mum kapanışında AL / SAT.',FLOW_TREND_SOURCE,{compatV6:true,isNew:true});
-add(PLUS_ONE_R_ID,'OI + Spot Trend · +1R','strateji','OI + Spot Trend girişleri, teyitli pivot stopu ve +1R kapanışından sonra maliyet dahil başa baş koruması.',PLUS_ONE_R_SOURCE,{compatV6:true,isNew:true});
+add(FLOW_TREND_ID,'OI Trend','birlesik','Fiyat trendi ve seçili borsalardaki açık pozisyon (OI) artışıyla mum kapanışında AL / SAT.',FLOW_TREND_SOURCE,{compatV6:true,isNew:true});
+add(PLUS_ONE_R_ID,'OI + Spot Trend · +1R','strateji','OI ve spot teyitli trend girişleri, teyitli pivot stopu ve +1R kapanışından sonra maliyet dahil başa baş koruması.',PLUS_ONE_R_SOURCE,{compatV6:true,isNew:true});
 const ma=(id,name,fn,desc)=>add(id,name,'klasik',desc,H+'indicator("'+name+'", overlay=true)\nlen = input.int(20, "Uzunluk", minval=1)\nsrc = input.source(close, "Kaynak")\nplot('+fn+'(src, len), "'+name+'", color=color.blue, linewidth=2)');
 add(ARSI_MTF_ID,'ARSI MTF - Sade','momentum','Grafik, kısa, orta ve uzun zaman dilimlerinde ARSI ve ortalaması',ARSI_MTF_SOURCE,{compatV6:true});
 ma('k_sma','SMA','ta.sma','Basit hareketli ortalama');
@@ -10957,7 +10986,7 @@ const LIB_GROUP_BY_ID = {
 };
 const LIB_SHORT_NAMES = {
   n_czf:'CZF RBB',n_volume:'Hacim',n_cme:'CME Gap',n_sess:'Seans',n_spot_taker:'Spot Taker',n_tpo:'TPO',n_hyper_liq:'HL Tasfiye',
-  [OPEN_INTEREST_ID]:'OI',[FLOW_TREND_ID]:'OI+Spot',[SPOT_FUTURES_FLOW_ID]:'Spot/Vad.',[PLUS_ONE_R_ID]:'OI+Spot 1R',[ALFA_ADAPTIVE_ID]:'ALFA.STG',[ARSI_MTF_ID]:'ARSI MTF',
+  [OPEN_INTEREST_ID]:'OI',[FLOW_TREND_ID]:'OI Trend',[SPOT_FUTURES_FLOW_ID]:'Spot/Vad.',[PLUS_ONE_R_ID]:'OI+Spot 1R',[ALFA_ADAPTIVE_ID]:'ALFA.STG',[ARSI_MTF_ID]:'ARSI MTF',
   k_sma:'SMA',k_ema:'EMA',k_wma:'WMA',k_vwma:'VWMA',k_bb:'Bollinger',k_kc:'Keltner',k_ichi:'Ichimoku',
   k_sar:'SAR',k_st:'Supertrend',k_vwap:'VWAP',k_rsi:'RSI',k_macd:'MACD',k_stoch:'Stokastik',k_cci:'CCI',
   k_wpr:'Williams R',k_mom:'Momentum',k_adx:'ADX / DMI',k_atr:'ATR',k_obv:'OBV',k_mfi:'MFI',
@@ -12002,18 +12031,30 @@ function flowBinanceContractCloses(rows) {
   return closes;
 }
 
-function flowTrendPineOptions(symbol,tf,inputs,sourceBars,background=false) {
+function flowTrendPineOptions(item,symbol,tf,inputs,sourceBars,background=false) {
   const last = sourceBars.at(-1);
   const lastConfirmed = trendConfirmedBar(last,tf);
   const selected = activeOiVenues();
+  const withSpot = trendUsesSpotFeed(item);
+  const takerOn = withSpot && flowTrendUsesTaker(inputs);
+  const trendSymbol = withSpot ? OI_SPOT_TREND_SYMBOL : OI_TREND_SYMBOL;
+  const minOi = Number(inputs?.['Borsa verileri / En az OI kaynağı'])||1;
+  const minSpot = Number(inputs?.['Borsa verileri / En az spot kaynağı'])||1;
+  const hasCoverage = row=>Boolean(row && row.o>=minOi && (!withSpot || row.h>=minSpot));
   const options = {inputs,tf:tfPine(tf),sym:symbol.s,pineVersion:5,compatV6:true,strictMtf:true,lastConfirmed,
-    trendStatus:tf.ms<OI_SAMPLE ? '5 dakika ve üzeri' : '',feedWindow:'',ext:()=>[]};
-  const pair = oiMarketPair(symbol,{},true);
+    trendStatus:tf.ms<OI_SAMPLE ? '5 dakika ve üzeri' : '',feedWindow:'',ext:()=>[],trendSymbol,
+    trendCoverage:row=>hasCoverage(row) && (!takerOn || row.takerSources>0)};
+  if (item.code===FLOW_TREND_SOURCE) {
+    // Removing Pine inputs shifts generated IDs. Keep the keys saved by existing alerts and styles.
+    options.shapeKeys = {'AL':'shape:12','SAT':'shape:13'};
+    options.alertConditionIds = {'OI Trend AL':'14','OI Trend SAT':'15'};
+  }
+  const pair = oiMarketPair(symbol,{},withSpot);
   if (!pair || !oiStableQuotes.includes(pair.quote)) {
-    options.trendStatus='Bu parite için ortak OI ve spot verisi yok';
+    options.trendStatus=withSpot ? 'Bu parite için ortak OI ve spot verisi yok' : 'Bu parite için OI verisi yok';
     return options;
   }
-  if (tf.ms<OI_SAMPLE || (!background && (sourceBars!==bars || !state.lib.act.some(inst=>usesTrendFlow(inst.id))))) return options;
+  if (tf.ms<OI_SAMPLE || (!background && (sourceBars!==bars || !state.lib.act.some(inst=>inst.id===item.id)))) return options;
   const closed = lastConfirmed ? last : sourceBars.at(-2);
   const closedTime = closed ? pineBarCloseTime(closed,tf) : 0;
   const refreshAfter = closedTime && Date.now()-closedTime<120e3 ? closedTime+FLOW_TREND_SETTLE_MS : 0;
@@ -12036,13 +12077,12 @@ function flowTrendPineOptions(symbol,tf,inputs,sourceBars,background=false) {
         pending ||= derivative.initial && derivative.pending;
       }
     }
-    const spot = readOiVenue(venue,'spot',pair,tf,refreshAfter);
+    const spot = withSpot ? readOiVenue(venue,'spot',pair,tf,refreshAfter) : null;
     if (spot) {
       spots.push(spot);
       pending ||= spot.initial && spot.pending;
     }
   }
-  const takerOn = flowTrendUsesTaker(inputs);
   const takerFeeds = takerOn && spotTakerPairKey===pair.key ? spotTakerFeeds : null;
   options.trendStatus = pending ? 'Borsa verileri yükleniyor…' : 'Kapanış verisi bekleniyor';
   options.waitingForFeeds = pending;
@@ -12050,17 +12090,15 @@ function flowTrendPineOptions(symbol,tf,inputs,sourceBars,background=false) {
     takerOn && Date.now()>=closedTime+FLOW_TREND_SETTLE_MS].join('|');
   let aligned;
   options.ext = (ticker,frame)=>{
-    if (ticker!=='PUSULA:OI_SPOT_FLOW' || frame!==options.tf) return [];
+    if (ticker!==trendSymbol || frame!==options.tf) return [];
     if (!aligned) {
-      const length = Math.max(3,Math.min(200,Math.trunc(Number(inputs?.['Borsa verileri / Spot hacim ortalaması'])||20)));
+      const length = withSpot ? Math.max(3,Math.min(200,Math.trunc(Number(inputs?.['Borsa verileri / Spot hacim ortalaması'])||20))) : 0;
       aligned = flowTrendMatrix(sourceBars,tf,derivatives,spots,length,takerOn ? takerFeeds || new Map() : null);
-      const minOi = Number(inputs?.['Borsa verileri / En az OI kaynağı'])||1;
-      const minSpot = Number(inputs?.['Borsa verileri / En az spot kaynağı'])||1;
       const current = aligned[lastConfirmed ? aligned.length-1 : aligned.length-2];
-      if (current && current.o>=minOi && current.h>=minSpot) {
-        options.trendStatus = takerOn && !current.takerSources ? 'Üç kapalı mumluk spot yön verisi bekleniyor' : '';
+      if (hasCoverage(current)) {
+        options.trendStatus = options.trendCoverage(current) ? '' : 'Üç kapalı mumluk spot yön verisi bekleniyor';
       }
-      else if (!pending && !aligned.some(row=>row.o>=minOi && row.h>=minSpot)) options.trendStatus='Yeterli OI ve spot geçmişi yok';
+      else if (!pending && !aligned.some(hasCoverage)) options.trendStatus=withSpot ? 'Yeterli OI ve spot geçmişi yok' : 'Yeterli OI geçmişi yok';
     }
     return aligned;
   };
@@ -12609,7 +12647,7 @@ function czfPineOptions(item, symbol, chartTf, input, sourceBars, viewport, stra
   if (item.id===ALFA_ADAPTIVE_ID) return alfaPineOptions(symbol,chartTf,input,sourceBars,strategyConfig);
   if (item.id===SPOT_FUTURES_FLOW_ID) return spotFuturesPineOptions(symbol,chartTf,input,sourceBars);
   if (item.id===OPEN_INTEREST_ID) return openInterestPineOptions(symbol,chartTf,input,sourceBars);
-  if (usesTrendFlow(item.id)) return flowTrendPineOptions(symbol,chartTf,input,sourceBars);
+  if (usesTrendFlow(item.id)) return flowTrendPineOptions(item,symbol,chartTf,input,sourceBars);
   if (isArsiMtf(item)) return arsiPineOptions(item,symbol,chartTf,input,sourceBars,viewport);
   const basic = { inputs:input, tf:tfPine(chartTf), sym:symbol.s, mintick:Math.pow(10, -(symbol.d || 2)) };
   if (!item.compatV6) return basic;
@@ -16465,12 +16503,9 @@ function calculateBacktest() {
   }
   let coverage='';
   if (usesTrendFlow(item.id)) {
-    const minOi=Number(inst.inputs?.['Borsa verileri / En az OI kaynağı'])||1;
-    const minSpot=Number(inst.inputs?.['Borsa verileri / En az spot kaynağı'])||1;
-    const flow=baseOptions.ext('PUSULA:OI_SPOT_FLOW',baseOptions.tf);
-    const covered=flow.slice(first,last+1).filter(bar=>bar.o>=minOi && bar.h>=minSpot &&
-      (!flowTrendUsesTaker(inst.inputs) || bar.takerSources>0)).length;
-    coverage=' · OI ve spot kapsamı '+covered+'/'+(last-first+1)+' mum';
+    const flow=baseOptions.ext(baseOptions.trendSymbol,baseOptions.tf);
+    const covered=flow.slice(first,last+1).filter(baseOptions.trendCoverage).length;
+    coverage=' · '+(baseOptions.trendSymbol===OI_SPOT_TREND_SYMBOL ? 'OI ve spot' : 'OI')+' kapsamı '+covered+'/'+(last-first+1)+' mum';
   }
   if (baseOptions.alfaResult) {
     const rows=baseOptions.alfaResult().rows;
@@ -17008,18 +17043,15 @@ function scannerComparison(condition,current,previous,reference,priorReference) 
 const scannerPending = Symbol('indicator data pending');
 function radarOutput(plan,market,frame,closed) {
   const {study}=plan, trend=usesTrendFlow(study.item.id);
-  const opts=trend ? flowTrendPineOptions(market,frame,plan.inputs,closed,true)
+  const opts=trend ? flowTrendPineOptions(study.item,market,frame,plan.inputs,closed,true)
     : study.item.id===OPEN_INTEREST_ID ? openInterestPineOptions(market,frame,plan.inputs,closed,true)
     : czfPineOptions(study.item,market,frame,plan.inputs,closed,undefined,plan.config);
   if (study.item.id===SPOT_FUTURES_FLOW_ID && opts.ext(SPOT_FUTURES_FLOW_SYMBOL,opts.tf).at(-1)?.l!==1) {
     return opts.waitingForFeeds ? scannerPending : null;
   }
   if(trend) {
-    const flow=opts.ext('PUSULA:OI_SPOT_FLOW',opts.tf).at(-1);
-    const hasData=flow && flow.o>=(Number(plan.inputs?.['Borsa verileri / En az OI kaynağı'])||1)
-      && flow.h>=(Number(plan.inputs?.['Borsa verileri / En az spot kaynağı'])||1)
-      && (!flowTrendUsesTaker(plan.inputs) || flow.takerSources>0);
-    if(!hasData) return opts.waitingForFeeds ? scannerPending : null;
+    const flow=opts.ext(opts.trendSymbol,opts.tf).at(-1);
+    if(!opts.trendCoverage(flow)) return opts.waitingForFeeds ? scannerPending : null;
   }
   const out=PusulaPine.run(study.item.code,closed,{...opts,strategyConfig:plan.config,lastConfirmed:true});
   if(out.err) return null;
@@ -18395,7 +18427,7 @@ async function loadPoloniexTakerCandles(feed) {
 }
 
 function flowTrendSpotTakerActive() {
-  return curTf.ms>=OI_SAMPLE && state.lib.act.some(inst=>usesTrendFlow(inst.id) && flowTrendUsesTaker(inst.inputs));
+  return curTf.ms>=OI_SAMPLE && state.lib.act.some(inst=>usesTrendFlow(inst.id) && flowTrendUsesTaker(inst.inputs) && trendUsesSpotFeed(libraryItem(inst.id)));
 }
 function refreshSpotTakerFeeds() {
   const trend = flowTrendSpotTakerActive();
