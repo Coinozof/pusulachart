@@ -12168,7 +12168,7 @@ function readOiVenue(venue,kind,pair,tf,refreshAfter=0) {
 
 function oiVenueData(config) {
   const oiPair = oiMarketPair(curSym,config,false);
-  const derivatives = activeOiVenues().map(id=>readOiVenue(id,'oi',oiPair,curTf)).filter(Boolean);
+  const derivatives = activeOiVenues().filter(id=>id!=='bybit').map(id=>readOiVenue(id,'oi',oiPair,curTf)).filter(Boolean);
   return {derivatives,oiPair};
 }
 
