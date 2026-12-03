@@ -42,7 +42,7 @@ export class LiquidationMaps {
       const url=new URL('https://api.ironflow.sh/v1/liquidations/map');
       url.search=new URLSearchParams({market:coin+'-PERP',range_pct:'30',side:'both'});
       const response=await fetch(url,{headers:{Authorization:'Bearer '+this.env.IRONFLOW_API_KEY},
-        redirect:'error',signal:AbortSignal.timeout(4500)});
+        redirect:'manual',signal:AbortSignal.timeout(4500)});
       if (!response.ok) throw new Error('Ironflow HTTP '+response.status);
       const data=mapForBrowser(await response.json(),coin);
       if (!data) throw new Error('Geçersiz veya eski harita');

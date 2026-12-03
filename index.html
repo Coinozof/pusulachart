@@ -11699,20 +11699,22 @@ async function refreshHyperIndex(session) {
   if (session.indexRetry>now) return;
   session.indexRetry=now+HYPER_INDEX_REFRESH;
   const coin=session.coin;
-  if (pushOrigin && ['BTC','ETH','SOL','HYPE'].includes(coin) && !(session.workerRetry>now)) {
-    const raw=await Promise.resolve().then(()=>{
-      const route=new URL('/api/market/liquidation-map',pushOrigin);
-      if (route.protocol!=='https:') return null;
+  if (['BTC','ETH','SOL','HYPE'].includes(coin)) {
+    for (const worker of [CFG.worker,pushOrigin]) {
+      if (!worker) continue;
+      let route;
+      try { route=new URL('/api/market/liquidation-map',worker); } catch (_) { continue; }
+      if (route.protocol!=='https:' || route.username || route.password || session.workerRetry.get(route.origin)>now) continue;
       route.searchParams.set('coin',coin);
-      return fetchJson(route.href,2600);
-    }).catch(()=>null);
-    if (hyperMap!==session) return;
-    const full=parseHyperIndexedMap(raw,coin,'both');
-    if (full?.range>10) {
-      session.indexed={...full,full:true};
-      return;
+      const raw=await fetchJson(route.href,2600).catch(()=>null);
+      if (hyperMap!==session) return;
+      const full=parseHyperIndexedMap(raw,coin,'both');
+      if (full?.range>10) {
+        session.indexed={...full,full:true};
+        return;
+      }
+      session.workerRetry.set(route.origin,now+10*60000);
     }
-    session.workerRetry=now+10*60000;
   }
 
   const previous=availableHyperIndex(session);
@@ -11781,7 +11783,7 @@ function syncHyperMap() {
   if ((hyperMap?.coin || '')!==coin) {
     closeHyperMap();
     if (coin) hyperMap={coin,activity:new Map(),positions:[],checked:0,sampleSize:0,
-      updated:0,lastAttempt:0,pending:false,socket:null,indexed:null,indexRetry:0,workerRetry:0};
+      updated:0,lastAttempt:0,pending:false,socket:null,indexed:null,indexRetry:0,workerRetry:new Map()};
   }
   if (hyperMap) void refreshHyperMap(hyperMap);
   return hyperMap;

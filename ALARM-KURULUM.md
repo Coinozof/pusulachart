@@ -74,6 +74,37 @@ Grafikte RSI alarmını açın. Binance Spot paritesini, zaman dilimini, koşulu
 
 ## Hyperliquid geniş tasfiye haritası
 
-Grafik, Ironflow'un açık uç noktasından long ve short fiyat aralıklarını alır. Geniş veri için `pusula-alarm` Worker'a `IRONFLOW_API_KEY` adlı bir Secret ekleyin ve bu dizindeki Worker sürümünü dağıtın. Anahtarı tarayıcıya veya GitHub'a yazmayın.
+Grafik önce ayarlardaki veri Worker’ını (`pusula-veri`), ardından alarm Worker’ını ve Ironflow’un açık haritasını dener. Geniş harita BTC, ETH, SOL ve HYPE için ±%30 fiyat aralığı ister. Sunucu her paritenin sonucunu on dakika saklar.
 
-Anahtarlı yol BTC, ETH, SOL ve HYPE için %30 fiyat aralığı ister ve her paritenin sonucunu on dakika önbellekte tutar. Worker adresi, PusulaChart Alarm Merkezi'ndeki alarm sunucusu adresidir.
+### `pusula-veri` kurulumu
+
+1. Bu dizindeki `market-worker-liquidations.mjs` ve `liquidation-map.mjs` dosyalarını `pusula-veri` kaynak koduna ekleyin. Mevcut giriş dosyasına aşağıdaki import ve export ifadelerini ekleyin.
+
+   ```js
+   import { marketLiquidationResponse } from './market-worker-liquidations.mjs';
+   export { MarketLiquidationStore } from './market-worker-liquidations.mjs';
+   ```
+
+2. Mevcut `fetch(request, env)` işleyicisinin başına aşağıdaki iki satırı ekleyin. Diğer istekler mevcut işleyicide devam eder.
+
+   ```js
+   const liquidation = await marketLiquidationResponse(request, env);
+   if (liquidation) return liquidation;
+   ```
+
+3. `pusula-veri` dağıtım yapılandırmasına `MARKET_LIQUIDATIONS` Durable Object bağlamasını ve `MarketLiquidationStore` için yeni bir SQLite geçişi ekleyin. Aşağıdaki geçiş etiketi bu Worker’daki diğer etiketlerden farklı olmalı.
+
+   ```toml
+   [[durable_objects.bindings]]
+   name = "MARKET_LIQUIDATIONS"
+   class_name = "MarketLiquidationStore"
+
+   [[migrations]]
+   tag = "market-liquidations-v1"
+   new_sqlite_classes = ["MarketLiquidationStore"]
+   ```
+
+4. `pusula-veri` → **Settings** → **Variables and Secrets** altında `IRONFLOW_API_KEY` adlı **Secret** ekleyin. `pusula-veri` yapılandırmasıyla dağıtın. Bu dizindeki `wrangler.toml` yalnızca `pusula-alarm` dağıtımı içindir.
+5. Dağıtımdan sonra `/ping` ve `/chart` isteklerini ve `/api/market/liquidation-map?coin=BTC` yanıtında `range_pct: 30` değerini kontrol edin.
+
+`pusula-alarm` yapılandırmasını kullanan mevcut kurulumlar aynı Secret ile çalışmaya devam eder.
