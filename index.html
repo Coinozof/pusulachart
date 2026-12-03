@@ -6824,7 +6824,7 @@ function draw() {
       cme:{value:MODS.cme.gaps.length ? String(MODS.cme.gaps.length) : ''},
       tpo:{value:readout('tpo',MODS.tpo.days.at(-1)?.poc)},
       hyperLiq:{value:isIndicatorEnabled('hyperLiq') ? hyperMapStatus(liquidationMap) : '',
-        details:'Hyperliquid’in herkese açık pozisyonlarından hesap örneklemi'}
+        details:'Hyperliquid açık pozisyonlarının tasfiye fiyat aralıkları'}
     };
     const haveIndicators = renderChartIndicators(indicatorValues,pineList,pineS,hov);
     { const st = state.set.stat || {}, hb = bars[hov] || last, pb = bars[hov - 1] || hb, chg = hb.c - pb.c, chp = pb.c ? chg / pb.c * 100 : 0, cc = chg >= 0 ? 'var(--up)' : 'var(--down)';
@@ -10252,8 +10252,8 @@ function nativeIndicatorFields(key, cfg) {
     tpo:{inputs:[n('days','Gösterilecek gün',3,1,10),n('rows','Fiyat satırı sayısı',45,15,180),n('va','Değer alanı (%)',70,50,95)],
       style:[b('letters','TPO harfleri'),b('ib','İlk denge (IB)'),b('single','Tekli baskılar'),b('lines','POC / VAH / VAL çizgileri'),
         c('pocCol','Kontrol noktası (POC)','#facc15'),c('vaCol','Değer alanı','#4f8cff'),c('ibCol','İlk denge','#fb923c')]},
-    hyperLiq:{inputs:[n('bucket','Seviye gruplama (%)',.2,.05,2,.05),n('levels','En fazla seviye',26,4,40)],
-      style:[n('width','Harita genişliği (%)',26,10,40),c('longColor','Long tasfiye rengi','#23bb77'),c('shortColor','Short tasfiye rengi','#ef761b')]},
+    hyperLiq:{inputs:[n('bucket','Hesap örneklemi gruplama (%)',.2,.05,2,.05),n('levels','En fazla seviye',64,4,120)],
+      style:[n('width','Harita genişliği (%)',26,10,40),c('longColor','Long tasfiye rengi','#19bd40'),c('shortColor','Short tasfiye rengi','#ed6813')]},
     spotTaker:{inputs:Object.keys(SPOT_TAKER).map(id => ({...b(id,FLOW_VENUES.find(venue => venue.id===id)?.name || id,false),path:['config','venues',id],group:'Veri kaynakları'})),
       style:[n('width','Çizgi kalınlığı',1.5,.5,5,.1),...Object.entries(SPOT_TAKER).map(([id,adapter]) =>
         ({...c(id,FLOW_VENUES.find(venue => venue.id===id)?.name || id,adapter.color),path:['config','colors',id],group:'Borsa renkleri'}))]},
@@ -10601,7 +10601,7 @@ function renderIndicatorSettings() {
   session.styleActions = [];
   $('#indTitle').textContent = session.title;
   const notice = session.key==='hyperLiq'
-    ? 'Canlı harita · Son işlemlerdeki en fazla 24 hesabın Hyperliquid tasfiye seviyeleri.'
+    ? 'Ironflow açık pozisyon haritası. Bağlantı kesilirse Hyperliquid hesap örneklemi kullanılır.'
     : session.out?.err || session.out?.feedStatus;
   const error = notice ? `<p class="indicator-note" role="status">${settingEsc(notice)}</p>` : '';
   indicatorPanels.inputs.innerHTML = error + (indicatorFieldGroups(session.inputs,'Gösterge girdileri') || '<p class="indicator-note">Bu göstergenin hesaplama girdisi yok.</p>');
@@ -10781,7 +10781,7 @@ const MOD_DEFAULTS = {
   cme:{showFilled:false,maxGaps:10,minPct:.03,extend:true,upCol:'#26a69a',dnCol:'#ef5350'},
   sess:{tz:'Europe/Istanbul',on:{syd:true,tok:true,lon:true,ny:true,bist:false},bands:true,boxes:true,hud:true},
   tpo:{days:3,rows:45,letters:true,va:70,ib:true,single:true,lines:true,pocCol:'#facc15',vaCol:'#4f8cff',ibCol:'#fb923c'},
-  hyperLiq:{bucket:.2,levels:26,width:26,longColor:'#23bb77',shortColor:'#ef761b'}
+  hyperLiq:{bucket:.2,levels:64,width:26,longColor:'#19bd40',shortColor:'#ed6813'}
 };
 function modCfg() {
   const current = state.modCfg || (state.modCfg = {});
@@ -11002,7 +11002,7 @@ const NATIVES = [
   { id:'n_cme', native:'cme', name:'CME Gaps (BTC / ETH vadeli)', group:'birlesik', desc:'CME vadeli hafta sonu boşlukları — açık / dolmuş, doluluk %', isNew:true },
   { id:'n_sess', native:'sess', name:'Seans Zamanlayıcı', group:'birlesik', desc:'Sidney · Tokyo · Londra · New York · BIST seans bantları + canlı geri sayım', isNew:true },
   { id:'n_spot_taker', native:'spotTaker', name:'Spot Taker Hacim Farkı', group:'birlesik', desc:'Her mumda borsa bazında spot taker alış eksi satış', isNew:true },
-  { id:'n_hyper_liq', native:'hyperLiq', name:'Hyperliquid Liquidation Map', group:'birlesik', desc:'Canlı Hyperliquid hesap örnekleminden long ve short tasfiye seviyeleri', isNew:true },
+  { id:'n_hyper_liq', native:'hyperLiq', name:'Hyperliquid Liquidation Map', group:'birlesik', desc:'Hyperliquid açık pozisyon haritası · sağ eksende long ve short tasfiye aralıkları', isNew:true },
   { id:'n_tpo', native:'tpo', name:'TPO / Market Profile', group:'birlesik', desc:'30dk TPO harfleri, POC, değer alanı, IB, single print', isNew:true }
 ];
 const GRP_PICK = PINE_GROUPS.filter(group => group !== 'tumu' && group !== 'fav');
@@ -11667,12 +11667,82 @@ function connectHyperMap(session) {
   } catch (_) {}
 }
 
+const HYPER_INDEX_MAX_AGE = 30*60000;
+const HYPER_INDEX_REFRESH = 2*60000;
+
+function parseHyperIndexedMap(data,coin,side) {
+  if (data?.market!==coin+'-PERP' || !Array.isArray(data.levels)) return null;
+  const time=Date.parse(data.snapshot?.time || data.as_of);
+  if (!Number.isFinite(time) || Date.now()-time>HYPER_INDEX_MAX_AGE || time>Date.now()+60000 ||
+      !Number.isFinite(data.range_pct) || data.range_pct<=0) return null;
+  const bands=[];
+  for (const row of data.levels) {
+    const lo=Number(row?.price_lo), hi=Number(row?.price_hi);
+    if (!(lo>0 && Number.isFinite(hi) && hi>lo)) continue;
+    for (const direction of side==='both' ? ['long','short'] : [side]) {
+      const value=Number(row[direction+'_usd']), count=Number(row[direction+'_positions']);
+      if (value>0 && Number.isFinite(value)) {
+        bands.push({side:direction,lo,hi,price:(lo+hi)/2,value,count:Number.isFinite(count) ? count : 0});
+      }
+    }
+  }
+  return {time,range:data.range_pct,bands,stale:data.stale===true};
+}
+
+function availableHyperIndex(session) {
+  const snapshot=session?.indexed;
+  return snapshot && Date.now()-snapshot.time<=HYPER_INDEX_MAX_AGE ? snapshot : null;
+}
+
+async function refreshHyperIndex(session) {
+  const now=Date.now();
+  if (session.indexRetry>now) return;
+  session.indexRetry=now+HYPER_INDEX_REFRESH;
+  const coin=session.coin;
+  if (pushOrigin && ['BTC','ETH','SOL','HYPE'].includes(coin) && !(session.workerRetry>now)) {
+    const raw=await Promise.resolve().then(()=>{
+      const route=new URL('/api/market/liquidation-map',pushOrigin);
+      if (route.protocol!=='https:') return null;
+      route.searchParams.set('coin',coin);
+      return fetchJson(route.href,2600);
+    }).catch(()=>null);
+    if (hyperMap!==session) return;
+    const full=parseHyperIndexedMap(raw,coin,'both');
+    if (full?.range>10) {
+      session.indexed={...full,full:true};
+      return;
+    }
+    session.workerRetry=now+10*60000;
+  }
+
+  const previous=availableHyperIndex(session);
+  if (previous?.full) return;
+  const results=await Promise.all(['long','short'].map(async side=>{
+    const query=new URLSearchParams({market:coin+'-PERP',range_pct:'10',side});
+    const data=await fetchJson('https://api.ironflow.sh/v1/liquidations/map?'+query,4500).catch(()=>null);
+    return parseHyperIndexedMap(data,coin,side);
+  }));
+  if (hyperMap!==session) return;
+  const latest=Math.max(...results.map(result=>result?.time ?? 0));
+  const current=results.filter(result=>result?.time===latest);
+  if (!current.length || latest<(previous?.time ?? 0) ||
+      (latest===previous?.time && current.length<previous.sides)) return;
+  session.indexed={time:latest,range:Math.min(...current.map(result=>result.range)),
+    bands:current.flatMap(result=>result.bands),sides:current.length,stale:current.some(result=>result.stale),full:false};
+}
+
 async function refreshHyperMap(session) {
   if (session.pending || Date.now()-session.lastAttempt<HYPER_MAP_REFRESH) return;
   session.pending=true;
   session.lastAttempt=Date.now();
-  connectHyperMap(session);
   try {
+    await refreshHyperIndex(session);
+    if (hyperMap!==session) return;
+    if (availableHyperIndex(session)) {
+      session.socket?.close();
+      return;
+    }
+    connectHyperMap(session);
     if (!session.activity.size || session.socket?.readyState!==1) {
       const latest=await oiHyperliquid({type:'recentTrades',coin:session.coin}).catch(()=>null);
       if (hyperMap!==session) return;
@@ -11711,7 +11781,7 @@ function syncHyperMap() {
   if ((hyperMap?.coin || '')!==coin) {
     closeHyperMap();
     if (coin) hyperMap={coin,activity:new Map(),positions:[],checked:0,sampleSize:0,
-      updated:0,lastAttempt:0,pending:false,socket:null};
+      updated:0,lastAttempt:0,pending:false,socket:null,indexed:null,indexRetry:0,workerRetry:0};
   }
   if (hyperMap) void refreshHyperMap(hyperMap);
   return hyperMap;
@@ -11720,6 +11790,11 @@ function syncHyperMap() {
 function hyperMapStatus(session) {
   if (replay.active) return 'Canlı grafikte kullanılabilir';
   if (!hyperMapCoin(curSym)) return 'Uyumlu Hyperliquid USD paritesi yok';
+  const indexed=availableHyperIndex(session);
+  if (indexed) {
+    return (indexed.full ? 'Geniş harita' : 'Açık harita')+' · ±'+indexed.range+'% · '+indexed.bands.length+' seviye'
+      +(indexed.stale ? ' · Son anlık görüntü' : '');
+  }
   if (session?.pending && !session.updated) return 'Hyperliquid verisi yükleniyor…';
   if (!session?.updated || Date.now()-session.updated>HYPER_MAP_MAX_AGE) return 'Güncel tasfiye verisi yok';
   const coverage='Örneklem · '+session.checked+'/'+session.sampleSize+' hesap';
@@ -11728,28 +11803,31 @@ function hyperMapStatus(session) {
 }
 
 function paintHyperMap(ctx,session,{pw,mainH,y,last}) {
-  if (!session?.updated || Date.now()-session.updated>HYPER_MAP_MAX_AGE || !session.positions.length) return [];
+  if (!session) return [];
   const cfg=modCfg().hyperLiq;
+  const limit=Math.max(4,Math.min(120,Math.round(Number(cfg.levels)||64)));
+  const indexed=availableHyperIndex(session);
+  const sampleFresh=session.updated && Date.now()-session.updated<=HYPER_MAP_MAX_AGE;
   const pct=Math.max(.05,Math.min(2,Number(cfg.bucket)||.2));
-  const limit=Math.max(4,Math.min(40,Math.round(Number(cfg.levels)||26)));
-  const bands=groupHyperMapLevels(session.positions,last.c,pct,limit);
-  const widest=bands[0]?.value;
+  const bands=indexed?.bands || (sampleFresh ? groupHyperMapLevels(session.positions,last.c,pct,limit) : []);
+  const visible=bands.map(band=>({...band,yy:y(band.price)}))
+    .filter(band=>Number.isFinite(band.yy) && band.yy>=2 && band.yy<=mainH-2)
+    .sort((a,b)=>b.value-a.value).slice(0,limit);
+  const widest=visible[0]?.value;
   if (!widest) return [];
   const maxWidth=pw*Math.max(10,Math.min(40,Number(cfg.width)||26))/100;
-  const right=pw-2, visible=[];
+  const right=pw-1;
   ctx.save();
   ctx.beginPath();
   ctx.rect(0,0,pw,mainH);
   ctx.clip();
-  ctx.globalAlpha=.82;
-  for (const band of bands) {
-    const yy=y(band.price);
-    if (!Number.isFinite(yy) || yy<2 || yy>mainH-2) continue;
-    const width=Math.max(5,maxWidth*Math.sqrt(band.value/widest));
-    const left=right-width;
+  ctx.globalAlpha=.9;
+  for (const band of visible) {
+    const width=Math.max(4,maxWidth*band.value/widest);
+    band.left=right-width;
+    band.right=right;
     ctx.fillStyle=band.side==='long' ? cfg.longColor : cfg.shortColor;
-    ctx.fillRect(left,Math.round(yy)-1,width,2);
-    visible.push({...band,yy,left,right});
+    ctx.fillRect(band.left,Math.round(band.yy),width,1.5);
   }
   ctx.restore();
   return visible;
@@ -11766,7 +11844,8 @@ function hyperMapTooltip(levels,mouse) {
   }
   if (!hit) return '';
   const side=hit.side==='long' ? 'Long tasfiyesi' : 'Short tasfiyesi';
-  return 'Hyperliquid · '+side+' · '+fmt(hit.price,curSym.d)+'\n≈ $'+fmtK(hit.value)+' · '+hit.count+' pozisyon';
+  const price=Number.isFinite(hit.lo) ? fmt(hit.lo,curSym.d)+' – '+fmt(hit.hi,curSym.d) : fmt(hit.price,curSym.d);
+  return 'Hyperliquid · '+side+' · '+price+'\n≈ $'+fmtK(hit.value)+' · '+hit.count+' pozisyon';
 }
 
 setInterval(()=>{ if (hyperMap || nativeIndicatorVisible('hyperLiq')) syncHyperMap(); },5000);
@@ -19737,7 +19816,10 @@ if (linkedSymbol && /^[A-Z0-9.=^_-]{1,24}$/.test(linkedSymbol)) {
   state.symKey = curSym.s;
 }
 if (linkedSymbol || linkedTimeframe) { rememberSplitMarket(); renderSplitLayout(); }
-if (linkedIndicator) ensureAct(linkedIndicator.id);
+if (linkedIndicator?.id==='n_hyper_liq') {
+  state.ind.hyperLiq=true;
+  setChartIndicatorHidden('hyperLiq',false);
+} else if (linkedIndicator) ensureAct(linkedIndicator.id);
 symq.value = curSym.s;
 updateTopSessionDot();
 renderFavBar();

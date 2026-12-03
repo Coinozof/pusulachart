@@ -2,9 +2,11 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import webPush from 'web-push';
 import { normalizeRules, matchPriceSample, ruleSignature } from './price-alerts.mjs';
 import { SharedAlarms } from './shared-alarms.mjs';
+import { LiquidationMaps } from './liquidation-map.mjs';
 
 const origin = 'https://coinozof.github.io';
 const prefix = '/api/alert-push/';
+const liquidationMapPath = '/api/market/liquidation-map';
 const digest = value => createHash('sha256').update(value).digest();
 const ok = data => Response.json(data);
 const fail = (error, status) => Response.json({error}, {status});
@@ -45,12 +47,13 @@ async function readSpotPrices(symbols) {
 export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
-    if (!actions.some(action => path === prefix + action)) return fail('Bulunamadı.',404);
+    const liquidationMap=path===liquidationMapPath;
+    if (!liquidationMap && !actions.some(action => path === prefix + action)) return fail('Bulunamadı.',404);
     const client = request.headers.get('Origin');
     if (client !== origin && (client || request.method !== 'GET')) return fail('Geçersiz kaynak.',403);
     let response;
     if (request.method === 'OPTIONS') response = new Response(null,{status:204});
-    else if (request.method !== (path === prefix+'config' ? 'GET' : 'POST')) response = fail('Geçersiz yöntem.',405);
+    else if (request.method !== (liquidationMap || path === prefix+'config' ? 'GET' : 'POST')) response = fail('Geçersiz yöntem.',405);
     else response = await store(env).fetch(request);
     const headers = new Headers(response.headers);
     headers.set('Access-Control-Allow-Origin',origin);
@@ -86,9 +89,12 @@ export class AlarmStore {
     this.keys = saved ? JSON.parse(saved.value) : webPush.generateVAPIDKeys();
     if (!saved) this.sql.exec("INSERT INTO settings VALUES ('vapid',?)",JSON.stringify(this.keys));
     this.shared = new SharedAlarms(ctx.storage);
+    this.liquidationMaps = new LiquidationMaps(ctx.storage,env);
   }
   async fetch(req) {
-    const path = new URL(req.url).pathname;
+    const url=new URL(req.url);
+    const path=url.pathname;
+    if (path===liquidationMapPath) return this.liquidationMaps.get(url.searchParams.get('coin'));
     if (path === '/tick') {
       this.running ||= this.tick().finally(() => { this.running = null; });
       await this.running;

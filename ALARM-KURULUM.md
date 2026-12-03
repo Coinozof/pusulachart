@@ -71,3 +71,9 @@ Grafikte RSI alarmını açın. Binance Spot paritesini, zaman dilimini, koşulu
 İlk sürüm kapanış fiyatı RSI, 1–200 arası RSI uzunluğu, sabit 0–100 eşiği ve dakikadan haftaya kadar zaman dilimlerini destekler. CZF VWAP, özel Pine ve webhook bu sunucu seçeneğinin dışında kalır. Worker her çalıştırmada en fazla altı parite ve zaman dilimi grubunu işler. Aynı gruptaki alarmlar tek mum isteğini paylaşır ve kalan gruplar sonraki çalıştırmalara kalabilir.
 
 İsteğe bağlı e-posta için alarm Worker’ında RESEND_API_KEY, doğrulanmış gönderici adresi ALARM_EMAIL_FROM ve belirlenmiş alıcı adresi ALARM_EMAIL_TO ayarlanır. Bu değişkenler olmadan E-posta bağlı görünmez. Değerleri GitHub’a eklemeyin.
+
+## Hyperliquid geniş tasfiye haritası
+
+Grafik, Ironflow'un açık uç noktasından long ve short fiyat aralıklarını alır. Geniş veri için `pusula-alarm` Worker'a `IRONFLOW_API_KEY` adlı bir Secret ekleyin ve bu dizindeki Worker sürümünü dağıtın. Anahtarı tarayıcıya veya GitHub'a yazmayın.
+
+Anahtarlı yol BTC, ETH, SOL ve HYPE için %30 fiyat aralığı ister ve her paritenin sonucunu on dakika önbellekte tutar. Worker adresi, PusulaChart Alarm Merkezi'ndeki alarm sunucusu adresidir.
