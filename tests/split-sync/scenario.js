@@ -41,7 +41,7 @@
     await initialChartReady;
     if (sessionStorage.getItem(key)==='reloaded') {
       equal(state.splitLayout,'2h','Saved layout did not reload');
-      equal(state.splitSync,{symbol:false,timeframe:true},'Sync preferences did not reload');
+      equal(state.splitSync,{symbol:false,timeframe:true,cursor:false,range:false},'Sync preferences did not reload');
       equal(pane(0).symbol,'SOLUSDT','Primary market was lost');
       equal(pane(1).symbol,'ETHUSDT','Secondary market was lost');
       equal(pane(0).tf,'4s','Primary timeframe was lost');
@@ -141,7 +141,7 @@
     await next();
     assert(view.bw>8,'Main chart did not zoom independently');
     const snapshot=capturePreset('layout');
-    equal(snapshot.splitSync,{symbol:false,timeframe:true},'Layout snapshot omitted sync options');
+    equal(snapshot.splitSync,{symbol:false,timeframe:true,cursor:false,range:false},'Layout snapshot omitted sync options');
     assert(snapshot.splitViewports[0].bw>8 && snapshot.splitViewports[1].bw>8,'Layout snapshot omitted independent zoom');
     restorePreset({kind:'layout',name:'İkili test',snapshot},{workspace:''});
     await wait(()=>!isLoading && checkMarket(1,'ETHUSDT','4s'),'Saved layout restore failed');

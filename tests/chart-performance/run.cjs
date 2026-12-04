@@ -83,6 +83,6 @@ const wake=ms=>new Promise(resolve=>setTimeout(resolve,ms));
       chrome.kill();
       await new Promise(resolve=>chrome.once('exit',resolve));
     }
-    rmSync(profile,{force:true,recursive:true});
+    rmSync(profile,{force:true,recursive:true,maxRetries:3,retryDelay:40});
   }
 })().catch(error=>{console.error(error);process.exitCode=1;});

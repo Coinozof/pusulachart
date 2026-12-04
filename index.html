@@ -216,7 +216,18 @@ button{font:inherit;color:inherit}
 .split-interactive .split-preview:active{cursor:grabbing}
 .split-interactive .split-preview:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .split-interactive .split-focus{inset:3px auto auto 3px;width:auto;height:auto;max-width:calc(100% - 6px);padding:0}
-.split-preview[hidden],.split-focus[hidden]{display:none}
+.split-preview[hidden],.split-focus[hidden],.split-expand[hidden],.split-time-guide[hidden],.split-range-notice[hidden]{display:none}
+.split-interactive .split-focus{max-width:calc(100% - 34px)}
+.split-expand{position:absolute;z-index:12;top:3px;right:3px;display:grid;place-items:center;width:24px;height:22px;padding:0;border:1px solid var(--line);border-radius:4px;background:var(--panel);color:var(--fg);cursor:pointer}
+.split-pane-main .split-expand{top:auto;bottom:19px;left:3px;right:auto}
+.split-expand:hover,.split-expand:focus-visible{color:var(--accent);border-color:var(--accent)}
+.split-grid[data-expanded]{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.split-grid[data-expanded]>.split-pane:not(.split-expanded){display:none}
+.split-grid[data-expanded]>.split-expanded{grid-area:1/1/2/2!important}
+.split-time-guide{position:absolute;z-index:11;left:0;width:1px;border-left:1px dashed var(--accent);pointer-events:none;opacity:.85}
+.split-time-guide span{position:absolute;top:100%;padding:2px 4px;border-radius:3px;background:var(--tag);color:var(--tag-ink);white-space:nowrap;font:9px var(--mono)}
+.split-range-notice{position:absolute;left:50%;top:50%;z-index:10;max-width:calc(100% - 12px);transform:translate(-50%,-50%);padding:4px 7px;background:var(--panel);color:var(--muted);border:1px solid var(--line);border-radius:4px;text-align:center;pointer-events:none}
+.split-range-unavailable :is(.split-preview,#cv,#cvCursor){opacity:.24}
 .split-focus:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .split-focus:hover .split-open-icon,.split-focus:focus-visible .split-open-icon{color:var(--accent);border-color:var(--accent)}
 .split-symbol,.split-open-icon{display:inline-flex;align-items:center;gap:4px;min-height:20px;border:1px solid var(--line);padding:2px 5px;border-radius:4px;background:var(--panel);font:600 9px var(--mono);white-space:nowrap}
@@ -5081,7 +5092,7 @@ const DEF_STATE = {
   favoriteDrawTools: [], mobileDrawFavorites: [], indicatorPanesCollapsed: false, paneHeights: {}, arsiPaneHidden: false, hiddenIndicators: [], chartPresets: [],
   symKey: 'BTCUSDT', tfKey: '1G', type: 'candle', tool: 'cross', paused: false, magnet: false, magnetMode: 'off', keepDraw: false, hideInd: false, emoji: '🚀', savedDrawDef: {}, showDraw: true,
   theme: 'dark', workspaceLook: 'classic', splitLayout: '1', splitPanes: [], splitActive: 0,
-  splitSync: {symbol:false,timeframe:false}, splitViewports: [], indScale: {}, sideTab: 'watch', sideOpen: false, sideWidth: 460,
+  splitSync: {symbol:false,timeframe:false,cursor:false,range:false}, splitTimeRange:null, splitViewports: [], indScale: {}, sideTab: 'watch', sideOpen: false, sideWidth: 460,
   ind: { czf: true, arsiMtf: true, ma: false, ema: false, bb: false, vwap: false, rsi: false, spotTaker: false, hyperLiq: false },
   indAppearance: {}, indicatorDefaults: {}, modCfg: {},
   indCfg: {
@@ -5655,8 +5666,9 @@ function drawingTimeIndex(bars,ms,t) {
   while (hi - lo > 1) { const m = (lo + hi) >> 1; if (bars[m].t <= t) lo = m; else hi = m; }
   return lo + (t - bars[lo].t) / Math.max(1, bars[hi].t - bars[lo].t);
 }
-function iToT(i) {
-  const n = bars.length, ms = curTf.ms;
+function iToT(i) { return drawingIndexTime(bars,curTf.ms,i); }
+function drawingIndexTime(bars,ms,i) {
+  const n=bars.length;
   if (!n) return Date.now();
   if (i >= n-1) return bars[n-1].t + (i - (n-1)) * ms;
   if (i <= 0) return bars[0].t + i * ms;
@@ -6204,7 +6216,9 @@ function draw() {
   const showIndicatorPanes = !state.indicatorPanesCollapsed;
   const availableRsi = showIndicatorPanes && nativeIndicatorVisible('rsi');
   const hasVolume = nativeIndicatorVisible('volume');
-  view.off = Math.max(1 - n, Math.min(Math.max(10, n - 5), view.off));
+  if (!state.splitSync.range || !state.splitTimeRange || !interactiveSplitLayout()) {
+    view.off=Math.max(1-n,Math.min(Math.max(10,n-5),view.off));
+  }
   const rightIndex = Math.min(n - 1, Math.max(0, Math.ceil(n - 0.5 + view.off)));
   const visibleBars = Math.ceil(w / view.bw) + 3;
   const chartWindow = {left:Math.max(0,rightIndex - visibleBars), right:rightIndex};
@@ -6250,6 +6264,7 @@ function draw() {
   $('#restoreChartPanes').classList.toggle('hidden',!focused && !state.indicatorPanesCollapsed);
   syncPaneHandles();
 
+  if (applySplitTimeRange(state.splitActive,bars,curTf,pw,view)) sched();
   const bw = view.bw, i0 = Math.min(n - 1, Math.max(0, Math.floor(toI(0)) - 1)), i1 = Math.min(n - 1, Math.ceil(toI(pw)));
   if (i0 > i1) { updateMagnetIndicator(null); return; }
 
@@ -6940,6 +6955,7 @@ function draw() {
   };
   repaintCursor();
   lastPaintedChart = {market:curSym.src+'|'+curSym.id,timeframe:curTf.k};
+  if (splitCursor) scheduleSplitCursor();
   const _sb = $('#st-bars'); if (_sb) _sb.textContent = `${curSym.s} · ${curTf.k} · ${n} bar`;
 }
 
@@ -7244,7 +7260,9 @@ cv.addEventListener('pointerdown', (e) => {
 
 cv.addEventListener('pointermove', (e) => {
   const p = xy(e), previousMouse=mouse, previousHover=hoveredDrawId;
+  const oldOff=view.off, oldWidth=view.bw;
   mouse = p;
+  if (state.splitSync.cursor) publishMainSplitCursor(p);
   if (drag && drag.mode === 'alarm') {
     const a = state.alarms.find(x => x.id === drag.id);
     if (a && (drag.moved || Math.abs(p.y-drag.y) > (e.pointerType === 'touch' ? 8 : 4))) {
@@ -7256,7 +7274,7 @@ cv.addEventListener('pointermove', (e) => {
     if (Math.abs(p.y - drag.y) > 6) drag.moved = true;
     if (drag.base && drag.moved) scaleZoom(Math.exp((p.y - drag.y) * 0.006), drag.base);
   } else if (drag && drag.mode === 'timeaxis') {
-    const next = Math.max(2, Math.min(40, drag.bw * Math.exp((p.x - drag.x) * .004)));
+    const next=boundedChartSpacing(drag.bw*Math.exp((p.x-drag.x)*.004),drag.bw);
     if (Math.abs(p.x - drag.x) > 3) clearChartRange();
     view.bw = next;
     view.off = drag.index - (bars.length - 1) - .5 + (L.pw - drag.anchor) / next;
@@ -7319,6 +7337,7 @@ cv.addEventListener('pointermove', (e) => {
     hoveredDrawId = hit.id;
     cv.style.cursor = hit.handle >= 0 ? 'grab' : hit.id ? 'move' : state.tool === 'eraser' ? 'not-allowed' : state.tool === 'arrow' ? 'default' : 'crosshair';
   }
+  if (state.splitSync.range && (oldOff!==view.off || oldWidth!==view.bw)) queueSplitRange();
   const inPrice = point => point && point.x>=0 && point.x<L.pw && point.y>=0 && point.y<L.mainH;
   if (!drag && !draft && !measureDraft && !replay.picking && !pinch && isChartCursor() &&
       previousHover===hoveredDrawId && inPrice(p) && inPrice(previousMouse)) scheduleChartCursor();
@@ -7406,7 +7425,7 @@ cv.addEventListener('pointerup', (e) => {
       view.bw = Math.max(2, Math.min(40, L.pw / span));
       view.off = i2 - (bars.length - 1) - 0.5 + 2;
     }
-    zoomBox = null; setTool('cursor'); drag = null; queueSplitViewSave(); sched(); return;
+    zoomBox = null; setTool('cursor'); drag = null; queueSplitViewSave(); queueSplitRange(); sched(); return;
   }
   if (drag && drag.mode === 'alarm') {
     const alarm = state.alarms.find(item => item.id === drag.id);
@@ -7433,7 +7452,17 @@ cv.addEventListener('pointerup', (e) => {
   if (['pan','axis','timeaxis','subpan','subaxis'].includes(drag?.mode)) queueSplitViewSave();
   drag = null; sched();
 });
-cv.addEventListener('pointerleave', () => { if (!drag) { mouse = null; hoveredDrawId = null; sched(); } });
+cv.addEventListener('pointerleave', () => {
+  clearSplitCursor(state.splitActive);
+  if (!drag) { mouse=null; hoveredDrawId=null; sched(); }
+});
+cv.addEventListener('pointerdown',event=>{
+  if (state.splitSync.cursor && event.pointerType==='touch') publishMainSplitCursor(xy(event));
+});
+cv.addEventListener('pointerup',event=>{
+  if (event.pointerType==='touch') clearSplitCursor(state.splitActive);
+});
+cv.addEventListener('pointercancel',()=>clearSplitCursor(state.splitActive));
 
 function isChartCursor() { return !state.tool || ['cursor','cross','dot','arrow'].includes(state.tool); }
 function restoreChartPanes() {
@@ -7527,12 +7556,17 @@ function applyChartWheel() {
     else if (onAxis(point) && point.y < L.mainH) scaleZoom(e.deltaY<0 ? .9 : 1.1);
     else if (zoomTimeView(e.deltaY<0 ? 1.12 : 1/1.12,Math.min(point.x,L.pw))) timeChanged = true;
   }
-  if (timeChanged) clearChartRange();
+  if (timeChanged) { clearChartRange(); queueSplitRange(); }
   if (view.bw < previousWidth) requestOlderHistory();
   queueSplitViewSave();
 }
+function boundedChartSpacing(value,before) {
+  const linked=state.splitSync.range && interactiveSplitLayout();
+  const min=linked ? .2 : Math.min(2,before), max=linked ? 4096 : Math.max(40,before);
+  return Math.max(min,Math.min(max,value));
+}
 function zoomTimeView(f,x) {
-  const nb = Math.max(2,Math.min(40,view.bw*f));
+  const nb=boundedChartSpacing(view.bw*f,view.bw);
   if (nb===view.bw) return false;
   const index = toI(x);
   if (state.set.lockRatio) {
@@ -7550,12 +7584,12 @@ function zoomAt(f,x) {
   if (!bars.length || !L.pw || !zoomTimeView(f,x)) return;
   clearChartRange();
   if (f<1) requestOlderHistory();
-  queueSplitViewSave();
+  queueSplitViewSave(); queueSplitRange();
   sched();
 }
 $('#zin').onclick = () => zoomAt(1.25, L.pw * 0.9);
 $('#zout').onclick = () => zoomAt(1/1.25, L.pw * 0.9);
-function resetTimeScale() { view.bw = 8; view.off = 6; queueSplitViewSave(); clearChartRange(); sched(); }
+function resetTimeScale() { view.bw=8; view.off=6; queueSplitViewSave(); clearChartRange(); queueSplitRange(); sched(); }
 $('#zreset').onclick = () => { view.manual = null; resetTimeScale(); };
 
 function takeScreenshot() {
@@ -8624,9 +8658,12 @@ function renderSplitMenu() {
       return '<div class="split-group" data-layout-count="'+count+'" role="group" aria-label="'+count+
         ' grafik"><span class="split-group-count" aria-hidden="true">'+count+'</span><div class="split-choices">'+buttons.join('')+'</div></div>';
     }).join('') + '<div class="split-sync" role="group" aria-label="Grafikleri eşitle"><span>Eşitle</span>'+
-    [['symbol','Parite'],['timeframe','Zaman dilimi']].map(([key,label])=>
-      '<label><input type="checkbox" data-split-sync="'+key+'" '+(state.splitSync[key]?'checked':'')+'>'+label+'</label>'
-    ).join('')+'</div>';
+    [['symbol','Parite'],['timeframe','Zaman dilimi'],['cursor','İmleç'],['range','Tarih aralığı']].map(([key,label])=>{
+      const disabled=(key==='cursor' || key==='range') && !interactiveSplitLayout();
+      return '<label'+(disabled?' title="İki, üç ve dört grafikli düzenlerde kullanılabilir"':'')+
+        '><input type="checkbox" data-split-sync="'+key+'" '+(state.splitSync[key]?'checked ':'')+
+        (disabled?'disabled':'')+'>'+label+'</label>';
+    }).join('')+'</div>';
 }
 
 const splitGrid = $('#splitGrid'), splitViewport = $('#chartViewport'), splitButton = $('#splitBtn');
@@ -8636,14 +8673,15 @@ splitMenu.setAttribute('role','group'); splitMenu.setAttribute('aria-labelledby'
 splitMenu.dataset.keepPop = '';
 document.body.appendChild(splitMenu);
 const splitFeeds = new Map();
+let expandedSplitPane=null;
 const defaultSplitViewport = {bw:8,off:6,manual:null};
 let splitViewSave = 0;
 
 function normalizedSplitSync(sync) {
-  return {symbol:sync?.symbol===true,timeframe:sync?.timeframe===true};
+  return {symbol:sync?.symbol===true,timeframe:sync?.timeframe===true,cursor:sync?.cursor===true,range:sync?.range===true};
 }
 function normalizedSplitViewport(saved) {
-  const bw=Number.isFinite(saved?.bw) ? Math.max(2,Math.min(40,saved.bw)) : defaultSplitViewport.bw;
+  const bw=Number.isFinite(saved?.bw) ? Math.max(.2,Math.min(4096,saved.bw)) : defaultSplitViewport.bw;
   const off=Number.isFinite(saved?.off) ? saved.off : defaultSplitViewport.off;
   const m=saved?.manual;
   const manual=Number.isFinite(m?.lo) && Number.isFinite(m.hi) && m.hi>m.lo ? {lo:m.lo,hi:m.hi,lg:m.lg===true} : null;
@@ -8656,8 +8694,9 @@ function normalizedSplitViewport(saved) {
 function normalizedSplitViewports(viewports) {
   return Array.isArray(viewports) ? viewports.slice(0,8).map(row=>row ? normalizedSplitViewport(row) : null) : [];
 }
-function dualChartLayout() {
-  return state.splitLayout==='2v' || state.splitLayout==='2h';
+function interactiveSplitLayout() {
+  const count=SPLIT_LAYOUTS.get(state.splitLayout)?.tiles.length;
+  return count>=2 && count<=4;
 }
 function splitViewportAt(index) {
   return state.splitViewports[index] ||= normalizedSplitViewport();
@@ -8670,11 +8709,11 @@ function resetSplitMarketViewport(index) {
 }
 function captureSplitViewports() {
   const result=state.splitViewports.slice();
-  if (dualChartLayout()) result[state.splitActive]=activeSplitViewport(committedChartState());
+  if (interactiveSplitLayout()) result[state.splitActive]=activeSplitViewport(committedChartState());
   return result;
 }
 function queueSplitViewSave(index=state.splitActive) {
-  if (!dualChartLayout()) return;
+  if (!interactiveSplitLayout()) return;
   if (index===state.splitActive) state.splitViewports[index]=activeSplitViewport();
   clearTimeout(splitViewSave);
   splitViewSave=setTimeout(()=>{
@@ -8761,8 +8800,19 @@ function buildSplitCells(layout) {
     label.append(market,' · ',timeframe); button.append(label,open); pane.append(canvas,button);
     button.addEventListener('click',() => activateSplitPane(index));
     const cell={pane,canvas,button,market,timeframe,geometry:null,gesture:null};
-    if (layout.tiles.length===2) bindSplitChart(cell,index);
-    else canvas.setAttribute('aria-hidden','true');
+    if (layout.tiles.length<=4) {
+      const expand=document.createElement('button');
+      expand.type='button'; expand.className='split-expand';
+      expand.addEventListener('click',()=>toggleExpandedPane(index));
+      const guide=document.createElement('div'), timeLabel=document.createElement('span');
+      guide.className='split-time-guide'; guide.hidden=true; guide.setAttribute('aria-hidden','true');
+      guide.append(timeLabel);
+      const notice=document.createElement('div');
+      notice.className='split-range-notice'; notice.hidden=true; notice.setAttribute('role','status');
+      Object.assign(cell,{expand,guide,timeLabel,notice});
+      pane.append(guide,notice,expand);
+      bindSplitChart(cell,index);
+    } else canvas.setAttribute('aria-hidden','true');
     return cell;
   });
   splitGrid.replaceChildren(...splitCells.map(cell => cell.pane));
@@ -8777,7 +8827,9 @@ function renderSplitLayout() {
   if (count === 1) {
     splitViewport.insertBefore(cw,splitGrid);
     splitGrid.classList.add('hidden'); splitGrid.replaceChildren();
-    delete splitGrid.dataset.layout; splitCells = [];
+    delete splitGrid.dataset.layout; delete splitGrid.dataset.expanded;
+    expandedSplitPane=null; splitCells=[];
+    clearSplitCursor();
     clearInterval(splitRefreshTimer); splitRefreshTimer = 0;
     sched(); return;
   }
@@ -8786,11 +8838,25 @@ function renderSplitLayout() {
   if (splitGrid.dataset.layout !== id) buildSplitCells(layout);
   splitGrid.dataset.layout = id;
   splitGrid.classList.remove('hidden');
-  splitCells.forEach(({pane,canvas,button,market,timeframe},index) => {
+  if (expandedSplitPane!==null && interactiveSplitLayout()) splitGrid.dataset.expanded=String(expandedSplitPane);
+  else delete splitGrid.dataset.expanded;
+  splitCells.forEach(({pane,canvas,button,market,timeframe,expand,notice},index) => {
+    if (notice && (!state.splitTimeRange || !state.splitSync.range)) {
+      notice.hidden=true;
+      pane.classList.remove('split-range-unavailable');
+    }
     const selected = index === state.splitActive, slot = splitSlot(index);
     pane.classList.toggle('split-pane-main',selected);
-    pane.classList.toggle('split-interactive',!selected && count===2);
-    if (count===2) canvas.setAttribute('aria-label',slot.symbol+' '+slot.tf+' grafik görünümü');
+    pane.classList.toggle('split-interactive',!selected && interactiveSplitLayout());
+    pane.classList.toggle('split-expanded',index===expandedSplitPane);
+    if (expand) {
+      const expanded=index===expandedSplitPane;
+      const title=expanded ? 'Çoklu düzene dön' : slot.symbol+' grafiğini büyüt';
+      expand.setAttribute('aria-label',title); expand.title=title;
+      expand.innerHTML=expanded ? '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor"><path d="M2 6h4V2m8 4h-4V2M2 10h4v4m8-4h-4v4"/></svg>'
+        : '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor"><path d="M6 2H2v4m8-4h4v4M2 10v4h4m8-4v4h-4"/></svg>';
+      canvas.setAttribute('aria-label',slot.symbol+' '+slot.tf+' grafik görünümü');
+    }
     pane.setAttribute('aria-label', `${slot.symbol} · ${slot.tf}${selected ? ', etkin grafik' : ''}`);
     canvas.hidden = button.hidden = selected;
     if (selected && cw.parentElement !== pane) pane.append(cw);
@@ -8804,12 +8870,13 @@ function renderSplitLayout() {
 
 function activateSplitPane(index) {
   if (index === state.splitActive || index < 0 || index >= 8) return;
+  clearSplitCursor();
   closeDrawingEdits();
   selectedDrawId = null;
   state.splitViewports[state.splitActive]=activeSplitViewport();
   const slot=splitSlot(index), next=normalizedSplitViewport(state.splitViewports[index]);
   const nextView={bw:next.bw,off:next.off,manual:next.manual};
-  if (dualChartLayout()) {
+  if (interactiveSplitLayout()) {
     state.indScale=structuredClone(next.indScale || {});
     state.paneHeights=structuredClone(next.paneHeights || {});
     Object.assign(state.set,next.priceScale);
@@ -8830,8 +8897,24 @@ function activateSplitPane(index) {
   syncCorner();
 }
 
+function toggleExpandedPane(index) {
+  if (!interactiveSplitLayout() || !splitCells[index]) return;
+  clearSplitCursor();
+  expandedSplitPane=expandedSplitPane===index ? null : index;
+  if (expandedSplitPane!==null && index!==state.splitActive) activateSplitPane(index);
+  else renderSplitLayout();
+}
+
+document.addEventListener('keydown',event=>{
+  if (event.key!=='Escape' || event.defaultPrevented || expandedSplitPane===null ||
+      document.querySelector('dialog[open]') || dsBackup || !splitMenu.classList.contains('hidden')) return;
+  toggleExpandedPane(expandedSplitPane);
+});
+
 function setSplitLayout(id) {
   if (!SPLIT_LAYOUTS.has(id)) return;
+  expandedSplitPane=null;
+  clearSplitCursor();
   const count = SPLIT_LAYOUTS.get(id).tiles.length;
   if (count > 1 && state.splitActive >= count) activateSplitPane(0);
   state.splitLayout = id;
@@ -8854,9 +8937,11 @@ function readSplitBars(slot) {
   const main=marketSnapshots.get(chartMarketKey(symbol,frame));
   const shared=main?.feed==='worker' && main.provenance?.endpoint!==CFG.worker ? null : main;
   const current=saved?.series;
-  const cached=current && (current.receivedAt >= (shared?.receivedAt || 0)) ? current : shared;
-  const detailed=dualChartLayout(), cadence=detailed ? 15000 : 30000;
-  if (!document.hidden && !state.paused && !saved?.pending && (!saved || now>=saved.next)) {
+  const historical=current && shared && current.feed===shared.feed && state.splitSync.range &&
+    state.splitTimeRange?.from<shared.bars[0].t && current.bars[0].t<shared.bars[0].t;
+  const cached=current && (historical || current.receivedAt >= (shared?.receivedAt || 0)) ? current : shared;
+  const detailed=interactiveSplitLayout(), cadence=detailed ? 15000 : 30000;
+  if (!document.hidden && !state.paused && !saved?.pending && !saved?.history && (!saved || now>=saved.next)) {
     const entry={series:cached,pending:true,next:now+cadence};
     splitFeeds.delete(key); splitFeeds.set(key,entry);
     if (splitFeeds.size>24) splitFeeds.delete(splitFeeds.keys().next().value);
@@ -8864,7 +8949,7 @@ function readSplitBars(slot) {
       const previous=entry.series;
       if (previous?.feed===series.feed && series.bars[0].t<=previous.bars.at(-1).t) {
         if (series.bars.at(-1).t<previous.bars.at(-1).t) return;
-        series.bars=sanitizeBars([...previous.bars,...series.bars]).slice(-1500);
+        series.bars=sanitizeBars([...previous.bars,...series.bars]).slice(-5000);
       }
       entry.series=series;
     }).catch(()=>{}).finally(()=>{
@@ -8874,6 +8959,147 @@ function readSplitBars(slot) {
   return cached?.bars || emptySplitBars;
 }
 
+let splitCursor=null, splitCursorFrame=0, splitRangeFrame=0, pendingSplitRange=null;
+const appliedSplitRanges=new Map(), splitRangeHistory=new Map();
+
+function normalizedSplitTimeRange(range) {
+  return Number.isFinite(range?.from) && Number.isFinite(range.to) && range.to>range.from
+    ? {from:range.from,to:range.to} : null;
+}
+
+function publishMainSplitCursor(point) {
+  if (bars.length && !isLoading && point.x>=0 && point.x<L.pw && point.y>=0 && point.y<L.h-L.timeH) {
+    publishSplitCursor(state.splitActive,iToT(Math.round(toI(point.x))));
+  } else clearSplitCursor(state.splitActive);
+}
+
+function publishSplitCursor(index,time) {
+  if (!state.splitSync.cursor || !interactiveSplitLayout() || !Number.isFinite(time)) return;
+  if (splitCursor?.index===index && splitCursor.time===time) return;
+  splitCursor={index,time};
+  scheduleSplitCursor();
+}
+function clearSplitCursor(index) {
+  if (!splitCursor || (index!==undefined && splitCursor.index!==index)) return;
+  splitCursor=null;
+  scheduleSplitCursor();
+}
+function scheduleSplitCursor() {
+  if (splitCursorFrame) return;
+  splitCursorFrame=requestAnimationFrame(()=>{
+    splitCursorFrame=0;
+    const cursor=state.splitSync.cursor ? splitCursor : null;
+    const label=cursor ? fFull.format(cursor.time) : '';
+    splitCells.forEach((cell,index)=>{
+      const {guide,timeLabel,geometry}=cell;
+      if (!guide) return;
+      guide.hidden=true;
+      if (!cursor || expandedSplitPane!==null || (index===cursor.index && index===state.splitActive)) return;
+      const active=index===state.splitActive;
+      if (active ? !bars.length || isLoading || !L.pw : !geometry) return;
+      const width=active ? L.pw : geometry.width;
+      const x=active ? xOf(tToI(cursor.time)) : geometry.timeX(cursor.time);
+      if (!Number.isFinite(x) || x<0 || x>=width) return;
+      const origin=active ? L.ox || 0 : 0;
+      const top=active ? 0 : geometry.top;
+      const bottom=active ? L.h-L.timeH : geometry.bottom;
+      guide.style.transform='translateX('+Math.round(origin+x)+'px)';
+      guide.style.top=top+'px';
+      guide.style.height=Math.max(0,bottom-top)+'px';
+      timeLabel.style.left=(Math.max(0,Math.min(width-112,x-56))-x)+'px';
+      timeLabel.textContent=label;
+      guide.hidden=false;
+    });
+  });
+}
+
+function queueSplitRange(index=state.splitActive) {
+  if (!state.splitSync.range || !interactiveSplitLayout() || replay.active) return;
+  pendingSplitRange=index;
+  if (splitRangeFrame) return;
+  splitRangeFrame=requestAnimationFrame(()=>{
+    splitRangeFrame=0;
+    const pane=pendingSplitRange;
+    pendingSplitRange=null;
+    if (!state.splitSync.range || !interactiveSplitLayout() || pane===null) return;
+    const active=pane===state.splitActive, g=splitCells[pane]?.geometry;
+    if (active ? isLoading || !L.pw || !bars.length : !g) return;
+    const data=active ? bars : g.data, frame=active ? curTf : g.frame;
+    const width=active ? L.pw : g.width, viewport=active ? view : splitViewportAt(pane);
+    const right=data.length-1+viewport.off+.5, left=right-width/viewport.bw;
+    const range=normalizedSplitTimeRange({from:drawingIndexTime(data,frame.ms,left),to:drawingIndexTime(data,frame.ms,right)});
+    if (!range) return;
+    state.splitTimeRange=range;
+    appliedSplitRanges.set(pane,{key:splitRangeSignature(pane,range,data,frame,width),bw:viewport.bw,off:viewport.off});
+    queueSplitViewSave(pane);
+    sched();
+    scheduleSplitPreview();
+  });
+}
+function splitRangeSignature(pane,range,data,frame,width) {
+  return [splitSlot(pane).symbol,range.from,range.to,frame.k,data.length,data[0].t,data.at(-1).t,width].join('|');
+}
+
+function applySplitTimeRange(pane,data,frame,width,viewport) {
+  const range=state.splitTimeRange;
+  if (!state.splitSync.range || !range || !interactiveSplitLayout() || !data.length ||
+      width<=0 || pendingSplitRange===pane || replay.active) return;
+  const key=splitRangeSignature(pane,range,data,frame,width), applied=appliedSplitRanges.get(pane);
+  const outside=range.to<data[0].t || range.from>data.at(-1).t+frame.ms;
+  const cell=splitCells[pane];
+  const history=range.from<data[0].t ? requestSplitRangeHistory(pane,data,frame,range) : null;
+  if (cell?.notice) {
+    const text=history?.pending && outside ? 'Geçmiş mumlar yükleniyor…' : outside ? 'Bu tarih aralığında mum bulunamadı.' : '';
+    cell.notice.hidden=!text;
+    if (cell.notice.textContent!==text) cell.notice.textContent=text;
+    cell.pane.classList.toggle('split-range-unavailable',outside);
+  }
+  if (outside || (applied?.key===key && viewport.bw===applied.bw && viewport.off===applied.off)) return;
+  const left=drawingTimeIndex(data,frame.ms,range.from), right=drawingTimeIndex(data,frame.ms,range.to);
+  const spacing=Math.max(.2,Math.min(4096,width/Math.max(1e-6,right-left)));
+  const offset=right-(data.length-.5);
+  const changed=viewport.bw!==spacing || viewport.off!==offset;
+  viewport.bw=spacing;
+  viewport.off=offset;
+  appliedSplitRanges.set(pane,{key,bw:spacing,off:offset});
+  return changed;
+}
+
+function requestSplitRangeHistory(pane,data,frame,range) {
+  if (document.hidden || state.paused) return null;
+  const active=pane===state.splitActive;
+  if (active && (isLoading || !activeMarketFeed)) return null;
+  const slot=splitSlot(pane), symbol=resolveSym(slot.symbol);
+  const key=splitFeedKey(symbol,frame), entry=splitFeeds.get(key);
+  if (!active && (!entry?.series || entry.pending)) return entry?.pending ? {pending:true} : null;
+  let job=splitRangeHistory.get(pane);
+  if (!job || job.range!==range || job.key!==key) {
+    job={range,key,pages:0,pending:null};
+    splitRangeHistory.set(pane,job);
+  }
+  if (job.pending || job.pages>=4) return job;
+  if (!active && entry.history) return {pending:true};
+  const first=data[0].t;
+  job.pages++;
+  const pending=active ? requestOlderHistory(true) : loadMarketSeries(symbol,frame,HISTORY_PAGE_SIZE,{
+    before:first,feed:entry.series.feed,background:true
+  }).then(series=>{
+    if (splitFeeds.get(key)!==entry) return;
+    const older=series.bars.filter(bar=>bar.t<entry.series.bars[0].t);
+    if (!older.length) { job.pages=4; return; }
+    entry.series={...entry.series,bars:sanitizeBars([...older,...entry.series.bars]).slice(-5000)};
+  });
+  if (!pending) return job;
+  if (!active) entry.history=pending;
+  job.pending=Promise.resolve(pending).catch(()=>{ job.pages=4; }).finally(()=>{
+    if (!active && entry.history===pending) entry.history=null;
+    if (active && (!bars.length || bars[0].t>=first)) job.pages=4;
+    job.pending=null;
+    if (state.splitTimeRange===range) { sched(); scheduleSplitPreview(); }
+  });
+  return job;
+}
+
 function splitChartPoint(canvas,event) {
   const rect=canvas.getBoundingClientRect();
   return {x:event.clientX-rect.left,y:event.clientY-rect.top};
@@ -8881,7 +9107,7 @@ function splitChartPoint(canvas,event) {
 
 function zoomSplitTime(pane,geometry,factor,x) {
   const viewport=splitViewportAt(pane);
-  const before=viewport.bw, after=Math.max(2,Math.min(40,before*factor));
+  const before=viewport.bw, after=boundedChartSpacing(before*factor,before);
   const anchor=Math.max(0,Math.min(geometry.width,x));
   viewport.bw=after;
   viewport.off+=(geometry.width-anchor)*(1/after-1/before);
@@ -8899,13 +9125,18 @@ function bindSplitChart(cell,index) {
   const {canvas}=cell, pointers=new Map();
   canvas.tabIndex=0;
   const geometry=()=>{
-    if (index===state.splitActive || !dualChartLayout()) return null;
+    if (index===state.splitActive || !interactiveSplitLayout()) return null;
     const current=splitSlot(index), g=cell.geometry;
     return g?.symbol===current.symbol && g.tf===current.tf ? g : null;
   };
-  const changed=()=>{
+  const changed=(timeChanged=false)=>{
     queueSplitViewSave(index);
     scheduleSplitPreview();
+    if (timeChanged) queueSplitRange(index);
+  };
+  const showCursor=(g,p)=>{
+    if (p.x>=0 && p.x<g.width && p.y>=g.top && p.y<g.bottom) publishSplitCursor(index,g.timeAt(p.x));
+    else clearSplitCursor(index);
   };
   canvas.addEventListener('wheel',event=>{
     const g=geometry();
@@ -8913,9 +9144,10 @@ function bindSplitChart(cell,index) {
     event.preventDefault();
     const {x,y}=splitChartPoint(canvas,event), viewport=splitViewportAt(index);
     const factor=event.deltaY<0 ? 1.12 : 1/1.12;
-    if (x>=g.width && y<g.bottom) zoomSplitPrice(viewport,viewport.manual || g.range,1/factor);
-    else zoomSplitTime(index,g,factor,x);
-    changed();
+    const timeChanged=x<g.width || y>=g.bottom;
+    if (timeChanged) zoomSplitTime(index,g,factor,x);
+    else zoomSplitPrice(viewport,viewport.manual || g.range,1/factor);
+    changed(timeChanged);
   },{passive:false});
   canvas.addEventListener('pointerdown',event=>{
     const g=geometry();
@@ -8924,6 +9156,7 @@ function bindSplitChart(cell,index) {
     canvas.focus({preventScroll:true});
     canvas.setPointerCapture(event.pointerId);
     const p=splitChartPoint(canvas,event), viewport=splitViewportAt(index);
+    if (state.splitSync.cursor) showCursor(g,p);
     pointers.set(event.pointerId,p);
     if (pointers.size===2) {
       const [first,second]=pointers.values();
@@ -8935,8 +9168,11 @@ function bindSplitChart(cell,index) {
   });
   canvas.addEventListener('pointermove',event=>{
     const g=geometry(), gesture=cell.gesture;
-    if (!g || !gesture || !pointers.has(event.pointerId)) return;
-    const p=splitChartPoint(canvas,event), viewport=splitViewportAt(index);
+    if (!g) return;
+    const p=splitChartPoint(canvas,event);
+    if (state.splitSync.cursor) showCursor(g,p);
+    if (!gesture || !pointers.has(event.pointerId)) return;
+    const viewport=splitViewportAt(index), beforeOff=viewport.off, beforeWidth=viewport.bw;
     pointers.set(event.pointerId,p);
     if (pointers.size===2 && gesture.pinch!==undefined) {
       const [first,second]=pointers.values();
@@ -8957,10 +9193,12 @@ function bindSplitChart(cell,index) {
         }
       }
     }
-    changed();
+    changed(viewport.off!==beforeOff || viewport.bw!==beforeWidth);
   });
+  canvas.addEventListener('pointerleave',()=>clearSplitCursor(index));
   const end=event=>{
     pointers.delete(event.pointerId);
+    if (event.pointerType==='touch' || event.type==='pointercancel') clearSplitCursor(index);
     if (!pointers.size || cell.gesture?.pinch!==undefined) cell.gesture=null;
   };
   canvas.addEventListener('pointerup',end);
@@ -8973,7 +9211,7 @@ function bindSplitChart(cell,index) {
     if (p.x>=g.width && p.y<g.bottom) viewport.manual=null;
     else if (p.y>=g.bottom) Object.assign(viewport,{bw:8,off:6});
     else return;
-    changed();
+    changed(p.y>=g.bottom);
   });
   canvas.addEventListener('keydown',event=>{
     if (event.key==='Enter') {
@@ -8985,7 +9223,7 @@ function bindSplitChart(cell,index) {
     if (event.key==='Home') Object.assign(viewport,defaultSplitViewport);
     else if (event.key==='ArrowLeft' || event.key==='ArrowRight') viewport.off+=event.key==='ArrowLeft' ? -8 : 8;
     else zoomSplitTime(index,g,event.key==='+' ? 1.25 : .8,g.width/2);
-    changed();
+    changed(true);
   });
 }
 
@@ -9004,15 +9242,19 @@ function paintSplitPreview(canvas, data, css, slot, pane) {
     const key=splitFeedKey(resolveSym(slot.symbol),ALL_TFS.find(item=>item.k===slot.tf));
     cx.fillText(splitFeeds.get(key)?.pending ? 'Veri yükleniyor…' : 'Veri alınamadı',w/2,h/2); return null;
   }
-  const detailed=dualChartLayout(), type=state.type;
+  const detailed=interactiveSplitLayout(), type=state.type;
   const source=type==='ha' ? haSeries(detailed ? data : data.slice(-180)) : data;
   const axisWidth=detailed ? Math.min(54,Math.max(35,Math.floor(w*.24))) : w>=145 ? 46 : 6;
   const plotWidth=Math.max(30,w-axisWidth), top=27, plotHeight=Math.max(12,h-49), bottom=top+plotHeight;
   const viewport=detailed ? splitViewportAt(pane) : {bw:plotWidth/(Math.min(90,Math.max(8,Math.floor(plotWidth/5)))+.4),off:-.1};
-  viewport.off=Math.max(1-source.length,Math.min(Math.max(1,Math.floor(plotWidth/viewport.bw)-2),viewport.off));
+  const frame=ALL_TFS.find(item=>item.k===slot.tf);
+  if (detailed) applySplitTimeRange(pane,data,frame,plotWidth,viewport);
+  if (!detailed || !state.splitSync.range || !state.splitTimeRange) {
+    viewport.off=Math.max(1-source.length,Math.min(Math.max(1,Math.floor(plotWidth/viewport.bw)-2),viewport.off));
+  }
   const step=viewport.bw, end=source.length-1+viewport.off+.5;
   const offset=Math.max(0,Math.min(source.length-1,Math.floor(end-plotWidth/step)));
-  const visible=source.slice(offset,Math.min(source.length,Math.ceil(end)+1));
+  const visible=source.slice(offset,Math.max(offset+1,Math.min(source.length,Math.ceil(end)+1)));
   const high=Math.max(...visible.map(bar=>bar.h)), low=Math.min(...visible.map(bar=>bar.l));
   const priceScale=detailed ? viewport.priceScale : {log:false,invert:false,scaleMode:'normal'};
   const lg=priceScale.log && low>0, value=lg ? Math.log : v=>v, fromValue=lg ? Math.exp : v=>v;
@@ -9024,7 +9266,11 @@ function paintSplitPreview(canvas, data, css, slot, pane) {
   const y=v=>top+(invert ? value(v)-range.lo : range.hi-value(v))*plotHeight/span;
   const price=py=>fromValue(invert ? range.lo+py*span/plotHeight : range.hi-py*span/plotHeight);
   const x=i=>plotWidth-(end-i-offset)*step;
-  const geometry={width:plotWidth,top,bottom,range,symbol:slot.symbol,tf:slot.tf};
+  const chartIndex=px=>end-(plotWidth-px)/step;
+  const geometry={width:plotWidth,top,bottom,range,symbol:slot.symbol,tf:slot.tf,data,frame,
+    timeX:t=>x(drawingTimeIndex(data,frame.ms,t)-offset),
+    timeAt:px=>drawingIndexTime(data,frame.ms,Math.round(chartIndex(px)))};
+
   cx.save(); cx.beginPath(); cx.rect(0,top,plotWidth,plotHeight); cx.clip();
   const styleColors = typeof chartStyleColors === 'function' ? chartStyleColors() : colors;
   const styleNumber = (key,min,max,fallback) => typeof chartStyleNumber === 'function' ? chartStyleNumber(key,min,max) : fallback;
@@ -9068,7 +9314,6 @@ function paintSplitPreview(canvas, data, css, slot, pane) {
   }
   const drawRows=state.showDraw ? confirmedDrawingRows(slot.symbol) : emptyDrawings;
   if (drawRows.length) {
-    const frame=ALL_TFS.find(item=>item.k===slot.tf);
     const category=tfCatOf(frame);
     const digits=resolveSym(slot.symbol)?.d ?? 2;
     const idx=t=>drawingTimeIndex(source,frame.ms,t), xi=i=>x(i-offset);
@@ -9105,7 +9350,6 @@ function paintSplitPreview(canvas, data, css, slot, pane) {
       if (lastLabel && Math.abs(top+pos-lastY)<13) continue;
       cx.fillText(labelPrice(price(pos)),w-3,top+pos,axisWidth-5);
     }
-    const frame=ALL_TFS.find(item=>item.k===slot.tf);
     cx.textAlign='center';
     const stride=Math.max(1,Math.ceil(66/step));
     let day='';
@@ -9134,13 +9378,15 @@ function syncSplitCanvases() {
     settings.tz,window.devicePixelRatio || 1].join('|');
   splitCells.forEach((cell,index) => {
     const {canvas}=cell;
-    if (index === state.splitActive) return;
+    if (index===state.splitActive || (expandedSplitPane!==null && index!==expandedSplitPane)) return;
     const slot = splitSlot(index), data = readSplitBars(slot), last = data.at(-1);
     const key=splitFeedKey(resolveSym(slot.symbol),ALL_TFS.find(item=>item.k===slot.tf));
-    const viewport=dualChartLayout() ? splitViewportAt(index) : null;
+    const viewport=interactiveSplitLayout() ? splitViewportAt(index) : null;
     const frame=[style,key,state.set.prec,canvas.clientWidth,canvas.clientHeight,data.length,
       state.showDraw,drawingRevision,state.drawWorkspace,viewport?.bw,viewport?.off,viewport?.manual?.lo,viewport?.manual?.hi,viewport?.manual?.lg,
-      viewport?.priceScale.log,viewport?.priceScale.invert,viewport?.priceScale.scaleMode,Boolean(!data.length && splitFeeds.get(key)?.pending)].join('|');
+      viewport?.priceScale.log,viewport?.priceScale.invert,viewport?.priceScale.scaleMode,
+      state.splitTimeRange?.from,state.splitTimeRange?.to,splitRangeHistory.get(index)?.pages,
+      Boolean(splitRangeHistory.get(index)?.pending),Boolean(splitFeeds.get(key)?.pending)].join('|');
     const previous = splitPreviewSnapshots.get(canvas);
     const drawings=confirmedDrawingRows(slot.symbol);
     if ((!data.length || cell.geometry) && previous?.frame===frame && previous.data===data &&
@@ -9148,6 +9394,7 @@ function syncSplitCanvases() {
     cell.geometry=paintSplitPreview(canvas,data,css,slot,index);
     splitPreviewSnapshots.set(canvas,{frame,data,last,drawings});
   });
+  if (splitCursor) scheduleSplitCursor();
 }
 
 function scheduleSplitPreview() {
@@ -9155,7 +9402,9 @@ function scheduleSplitPreview() {
   splitPreviewFrame = requestAnimationFrame(() => { splitPreviewFrame = 0; syncSplitCanvases(); });
 }
 
+if (window.ResizeObserver) new ResizeObserver(scheduleSplitPreview).observe(splitViewport);
 state.splitSync=normalizedSplitSync(state.splitSync);
+state.splitTimeRange=normalizedSplitTimeRange(state.splitTimeRange);
 state.splitViewports=normalizedSplitViewports(state.splitViewports);
 state.splitPanes = Array.isArray(state.splitPanes) ? state.splitPanes.slice(0,8) : [];
 state.splitActive = Number.isInteger(state.splitActive) && state.splitActive >= 0 && state.splitActive < 8 ? state.splitActive : 0;
@@ -9194,6 +9443,17 @@ splitMenu.addEventListener('change',event=>{
   const key=event.target.dataset.splitSync;
   if (!Object.hasOwn(state.splitSync,key)) return;
   state.splitSync[key]=event.target.checked;
+  if (key==='cursor' && !event.target.checked) clearSplitCursor();
+  if (key==='range') {
+    state.splitTimeRange=null;
+    appliedSplitRanges.clear();
+    splitRangeHistory.clear();
+    if (event.target.checked) queueSplitRange();
+    else for (const cell of splitCells) {
+      if (cell.notice) cell.notice.hidden=true;
+      cell.pane.classList.remove('split-range-unavailable');
+    }
+  }
   renderSplitLayout();
   if (!saveState()) toast('Grafik eşitlemesi tarayıcıya kaydedilemedi.');
 });
@@ -10045,6 +10305,7 @@ symq.addEventListener('keydown',event=>{
 
 function pickSym(x, paneView = null) {
   closeDrawingEdits();
+  clearSplitCursor();
   curSym = regSym(x); state.symKey = curSym.s; rememberSplitMarket(); syncSplitMarkets(); saveState(); clearChartRange(); ++chartRangeRequest;
   symq.value = curSym.s;
   updateTopSessionDot();
@@ -10170,6 +10431,7 @@ function setTimeframe(k) {
   const tf = ALL_TFS.find(x => x.k === k); if (!tf) return;
   if (curTf.k===k && (isLoading || bars.length)) { closeAllPops(); return; }
   closeDrawingEdits();
+  clearSplitCursor();
   curTf = tf; state.tfKey = k; rememberSplitMarket(); syncSplitMarkets(); saveState(); renderTfs(); clearChartRange(); closeAllPops(); const loading = loadBars();
   const chartRequest = loadSeq;
   loading.then(()=>{
@@ -16701,13 +16963,15 @@ $('#importJsonFile').onchange = (e) => {
       applyWorkspaceLook(state.workspaceLook);
       applyTheme(state.theme, false); rebuildFmt(); syncCtypeIcon(); syncCorner(); renderLeftTools();
       state.splitSync=normalizedSplitSync(state.splitSync);
+      state.splitTimeRange=normalizedSplitTimeRange(state.splitTimeRange);
+      expandedSplitPane=null; clearSplitCursor();
       state.splitViewports=normalizedSplitViewports(state.splitViewports);
       state.splitLayout=splitLayoutId(state.splitLayout);
       if (!Array.isArray(state.splitPanes)) state.splitPanes=[];
       normalizeWorkspacePane();
       curTf=ALL_TFS.find(x=>x.k===state.tfKey)||ALL_TFS[6];
       const {bw,off,manual}=normalizedSplitViewport(state.splitViewports[state.splitActive]);
-      pickSym(resolveSym(state.symKey)||SYMS[0],dualChartLayout() ? {bw,off,manual} : null);
+      pickSym(resolveSym(state.symKey)||SYMS[0],interactiveSplitLayout() ? {bw,off,manual} : null);
       renderSplitLayout(); renderFavBar(); renderTfs(); renderCalendar(); loadNews(false); loadCalendar();
       lastAutoFingerprint=JSON.stringify(capturePreset('layout'));
       toast(saveState() ? 'Yedek başarıyla geri yüklendi.' : 'Yedek açıldı ancak tarayıcıya kaydedilemedi.');
@@ -19405,7 +19669,7 @@ function capturePreset(kind) {
   for (const key of ['alarmSound','alarmPopup','alarmCol','alarmStyle','trade']) delete settings[key];
   const {type,theme,splitLayout,splitPanes,splitActive,showDraw,indicatorPanesCollapsed,paneHeights,drawWorkspace}=confirmed;
   return {indicators,settings,symKey:curSym.s,tfKey:curTf.k,type,theme,splitLayout,splitPanes,splitActive,
-    splitSync:confirmed.splitSync,splitViewports:captureSplitViewports(),showDraw,indicatorPanesCollapsed,paneHeights,drawWorkspace,
+    splitSync:confirmed.splitSync,splitTimeRange:confirmed.splitTimeRange,splitViewports:captureSplitViewports(),showDraw,indicatorPanesCollapsed,paneHeights,drawWorkspace,
     drawingsBySymbol:drawWorkspace ? confirmed.drawWorkspaces[drawWorkspace] : confirmed.draw,
     compareSymbols:comparisonKeys()};
 }
@@ -19506,6 +19770,8 @@ function restorePreset(preset, {workspace=chartPresetKey(preset),restoreDrawings
     state.splitActive=snapshot.splitActive;
     normalizeWorkspacePane();
     state.splitSync=normalizedSplitSync(snapshot.splitSync);
+    state.splitTimeRange=normalizedSplitTimeRange(snapshot.splitTimeRange);
+    expandedSplitPane=null; clearSplitCursor();
     state.splitViewports=normalizedSplitViewports(snapshot.splitViewports);
     if (typeof snapshot.indicatorPanesCollapsed === 'boolean') state.indicatorPanesCollapsed = snapshot.indicatorPanesCollapsed;
     if (snapshot.paneHeights) state.paneHeights = snapshot.paneHeights;
@@ -20371,6 +20637,7 @@ async function selectChartRange(key,button) {
   view.manual = null;
   clearChartRange();
   button.setAttribute('aria-pressed','true');
+  queueSplitRange();
   sched();
 }
 $('#chartRangeBar').addEventListener('click',event => {
@@ -20415,6 +20682,7 @@ $('#chartDateForm').onsubmit = async event => {
     view.manual = null;
     clearChartRange();
     chartDateDialog.close();
+    queueSplitRange();
     sched();
   } finally { submit.disabled = false; }
 };
@@ -20638,7 +20906,7 @@ if (state.sideOpen && window.innerWidth >= 768) openSideTab(state.sideTab || 'wa
 else $('#rightPanel').classList.add('hidden');
 setupMobilePanelHeights();
 const initialViewport=normalizedSplitViewport(state.splitViewports[state.splitActive]);
-const initialChartReady = loadBars(dualChartLayout() ? {bw:initialViewport.bw,off:initialViewport.off,manual:initialViewport.manual} : null);
+const initialChartReady = loadBars(interactiveSplitLayout() ? {bw:initialViewport.bw,off:initialViewport.off,manual:initialViewport.manual} : null);
 if (CFG.worker) {
   fetchJson(CFG.worker + '/ping', 7000).then(j => { if (j && j.ok) { conn.worker = 'bağlı'; updateLiveUI(); } }).catch(() => { conn.worker = 'hata'; updateLiveUI(); });
 }

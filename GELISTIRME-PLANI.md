@@ -51,7 +51,8 @@ Başarı ölçütleri örnek veri kümesine bağlanır. Kesintiden sonra doğrul
 - **Oturum 3, grafik akıcılığı.** Kütüphanedeki özgün CZF, OI, SMA ve RSI grafik hesapları arka planda çalışıyor. Aynı göstergeden bekleyen güncellemeler birikmeden son mum işleniyor. CZF ayrı bir iş parçacığı kullandığı için diğer göstergeler onun bitişini beklemiyor. Zaman dilimi değişirken fiyat grafiği önceki görüntüyü veri gelene kadar tutuyor. Ölçümler aşağıdadır.
 - **Oturum 4, çizim ve çalışma alanı.** Adlı düzenler bütün paritelerin çizimlerini saklar. Çizim ayarlarında kapsam aynı düzendeki parite veya tek panel olarak seçilebilir. Geri alma geçmişi düzen ve pariteye bağlıdır. Eski düzenler, otomatik kayıtlar ve JSON yedekleri test edildi.
 - **Oturum 5, çoklu grafik eşitlemesi.** Yan yana ve alt alta ikili düzende her fiyat grafiği kendi görünümünü, ölçeğini, paritesini ve zaman dilimini kullanır. Parite ve zaman dilimi eşitlemesi bağımsız açılır ve kapatılır. Görünümler ile eşitleme tercihleri düzen kayıtlarına ve JSON yedeğine dahil edilir.
-- **Sıradaki oturum.** Çoklu grafik imleç ve gezinme. İmleç, tarih aralığı ve panel büyütmesini sınayıp etkileşimi dört panele genişlet.
+- **Oturum 6, çoklu grafik imleç ve gezinme.** İki, üç ve dört grafikli düzenlerde paneller bağımsız kaydırılıp yakınlaştırılabilir. İmleç ve tarih aralığı eşitlemesi ayrı ayrı seçilir. Panel tek başına büyütülüp aynı düzene dönülebilir.
+- **Sıradaki oturum.** Pine ve MTF temeli. RSI, EMA, ARSI MTF, CZF ve OI için aynı OHLCV kesitiyle kapanış karşılaştırmaları ve desteklenmeyen Pine işlevleri için tanı mesajları.
 
 ### Oturum 2 ölçüm kaydı
 
@@ -113,4 +114,20 @@ node tests/chart-performance/run.cjs index.html tests/drawing-workspace/scenario
 
 ```sh
 node tests/chart-performance/run.cjs index.html tests/split-sync/scenario.js tests/split-sync/seed.js
+```
+
+### Oturum 6 dört grafik doğrulaması
+
+- **Grafik yerleşimi → Eşitle → İmleç** panellerin zaman işaretini aynı tarihte gösterir. Zaman etiketi, grafikte seçili saat dilimini kullanır. **Tarih aralığı** seçili olduğunda kaydırma ve yakınlaştırma, diğer panellerin görünür tarih aralığını eşitler. Panelin paritesi, zaman dilimi ve fiyat ölçeği kendi ayarlarında kalır. Eksik geçmiş için sağlayıcıdan en fazla dört sayfa istenir.
+- **Grafiği büyüt** düğmesi paneli çalışma alanına yayar. Aynı düğme veya **Esc** önceki yerleşimi açar. Gösterge ve çizim araçları etkin panelde kullanılır.
+- Test dört farklı parite ve zaman diliminde fareyle gezinme, fiyat grafiğini yeniden çizmeden imleç eşitleme, eksik geçmişi tamamlama, panel büyütme, görünür aralığın eşitlenmesi ve yenilemeyi kapsadı. Test verileri üretilmiş mumlardan oluşur. Göstergeler kapalıdır ve Chromium işlemciyi iki kat yavaşlatır. P95 sütunları yakınlaştırma sırasında ölçülen çizim çağrılarıdır. Arka plan sütunu üç fiyat panelinin toplu çizim süresidir.
+
+| Görünüm | Etkin grafik p95 | Diğer üç panel p95 |
+| --- | ---: | ---: |
+| 1366 × 768 | 5,5 ms | 2,8 ms |
+| 390 × 844 | 3,6 ms | 1,6 ms |
+| 320 × 640 | 2,1 ms | 1,4 ms |
+
+```sh
+node tests/chart-performance/run.cjs index.html tests/split-navigation/scenario.js tests/split-navigation/seed.js
 ```
