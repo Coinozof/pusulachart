@@ -47,4 +47,19 @@ Başarı ölçütleri örnek veri kümesine bağlanır. Kesintiden sonra doğrul
 ## İlerleme
 
 - **Oturum 1, ilk yayın.** Binance Spot akışında arada eksik mum veya bekleyen kapanış varsa yeni mum geçici olarak tutulur. REST'ten gelen ardışık mumlar eklenir ve canlı akışın son mumu kurtarma tamamlanınca gösterilir. Bağlantı durumu kullanıcıya iletilir. Birim testlerini `node --test tests/spot-recovery.test.mjs` ile çalıştırın. [Binance mum akışı](https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams)
-- **Sıradaki oturum.** Binance Spot, Binance vadeli ve Worker üzerinden açılan bir sembol için 5 dk, 30 dk, 4 sa ve 1 gün örnekleri oluştur. Kaynak, son kapanış, OHLCV farkı ve varsa gecikme ya da kapsama sınırını kaydet.
+- **Oturum 2, veri kaynağı ve tarihsel kapsam.** Günlük ve haftalık Worker istekleri doğrulanmış zaman aralığıyla açılıyor. Kaynağın mum aralığı yanlışsa yanıt reddediliyor. Veriye eklenen seans içi fiyat işaretleri ayrı mum olarak işlenmiyor. **Ayarlar → Veri kaynakları → Grafikteki veri** bölümü kaynak, durum, aralık, yüklenen geçmiş, mum başlangıcı ve sağlayıcının verdiği zaman bilgilerini gösteriyor. Birim testleri `node --test tests/*.test.mjs` ile çalışır.
+- **Sıradaki oturum.** Masaüstü ve 320/390 px genişliklerinde yükleme, tekerlek, kaydırma ve alt panel için aynı 1.000 mumla ölçüm al. En pahalı etkileşimi iyileştir ve önce/sonra sürelerini kaydet.
+
+### Oturum 2 ölçüm kaydı
+
+4 Aralık 2026 tarihli doğrudan sağlayıcı yanıtları, aynı yanıtı kullanan PusulaChart yükleme yoluyla karşılaştırıldı. Son mum örneğe alınmadı. Tablodaki sayılar karşılaştırılan mum adetleridir. Tüm karşılaştırmalarda maksimum açılış, yüksek, düşük, kapanış ve hacim farkı **0** çıktı.
+
+| Sağlayıcı ve sembol | 5 dk | 30 dk | 4 sa | 1 gün |
+| --- | ---: | ---: | ---: | ---: |
+| Binance Spot BTCUSDT | 119 | 119 | 119 | 119 |
+| Binance USDⓈ-M BTCUSDT.P | 119 | 119 | 119 | 119 |
+| Pusula Veri THYAO.IS | 120 | 120 | 120 | 120 |
+
+- THYAO.IS için 4 saatlik sonuç, sağlayıcının 60 dakikalık mumlarının mevcut UTC sınırlarında birleştirilmesiyle elde edildi. Ölçüm PusulaChart'taki bu birleştirmeyi ve ham değerleri doğrular. TradingView ile seans ve düzeltme ayarı eşleşen ayrı bir veri kesiti, sağlayıcılar arası karşılaştırma için gerekir.
+- Worker'ın `max` yanıtı THYAO.IS için aylık, AAPL için yaklaşık üç aylık aralığa geçti. Günlük ve haftalık ilk istekte beş yıllık aralık, geçmişi uzatma isteğinde on yıllık aralık denendi. AAPL aylık grafiğinde, doğrulanabilen on yıllık yanıt kullanıldı. Bu aralıklar kaynak sorgusunun sınırlarıdır. Gerçekte yüklenen ilk ve son mumun tarihleri ekranda gösterilir.
+- Worker örneklerinde kesin mum kapanış saati ve kaynak gecikmesi bilgisi bulunmuyordu. Arayüz, son mumun başlangıcını, kaynak fiyat saatini ve uygulamanın yanıtı alma saatini ayrı gösterir. [Binance piyasa verisi uçları](https://developers.binance.com/docs/binance-spot-api-docs/rest-api/market-data-endpoints)

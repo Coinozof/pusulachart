@@ -1127,6 +1127,9 @@ td{padding:4.5px 7px;border-bottom:1px solid var(--line)}
 .cs-ck{gap:6px}
 .cs-ck i{width:14px;height:14px;border-radius:3px}
 .cs-box{padding:6px 0;border:0;border-radius:0;border-bottom:1px solid var(--line);background:transparent;margin-bottom:6px}
+.chart-feed-details{display:grid;grid-template-columns:minmax(90px,auto) minmax(0,1fr);gap:5px 10px;margin:0 0 8px;font-size:11px}
+.chart-feed-details dt{color:var(--muted)}
+.chart-feed-details dd{margin:0;overflow-wrap:anywhere}
 .cs-ftr .sel{height:27px;border-radius:4px}
 @media(max-width:767px){
   #chartSetModal{width:calc(100vw - 14px)!important;height:min(570px,calc(100dvh - 14px))}
@@ -2634,6 +2637,8 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
       <h3 id="csTabTitle" tabindex="-1"></h3>
       <div id="chartSetBody"></div>
       <div id="csVenuePane" class="hidden">
+        <h4 class="cs-sec">Grafikteki veri</h4>
+        <dl id="chartFeedDetails" class="chart-feed-details"></dl>
         <p class="cs-detail">Borsa seçimi açık pozisyon ve spot alış/satış verilerinin kaynaklarını belirler. Bağlantısı hazırlanan borsalar da seçilebilir.</p>
         <div id="csVenueList"></div>
         <h4 class="cs-sec">Diğer piyasalar</h4>
@@ -16068,7 +16073,10 @@ export default { async fetch(req, env) {
 
 function renderConnectionTiles() {
   const rows = [['Binance REST', conn.rest], ['Binance WS', conn.ws], ['Worker', CFG.worker ? conn.worker : 'Adres yok']];
-  $('#connTiles').innerHTML = rows.map(([k,v]) => `<div class="tile"><small>${k}</small><b class="${v === 'bağlı' ? 'up' : (v === 'hata' || v === 'koptu') ? 'down' : ''}">${v}</b></div>`).join('');
+  const tiles = $('#connTiles');
+  const html = rows.map(([k,v]) => `<div class="tile"><small>${k}</small><b class="${v === 'bağlı' ? 'up' : (v === 'hata' || v === 'koptu') ? 'down' : ''}">${v}</b></div>`).join('');
+  if (tiles.innerHTML!==html) tiles.innerHTML = html;
+  renderChartFeedDetails();
 }
 function workerSettingValue() {
   const input = $('#cfUrlIn');
@@ -17666,8 +17674,10 @@ function readChartSession(key) {
     const saved=JSON.parse(sessionStorage.getItem(candleSessionKey)||'null');
     if (saved?.key!==key || Date.now()-saved.at>candleSessionTTL ||
         !['bn','bnf','bnd','spot','worker'].includes(saved.feed) || !Array.isArray(saved.rows) || saved.rows.length>1000) return null;
+    if (saved.feed==='worker' && saved.provenance?.endpoint!==CFG.worker) return null;
     const rows=sanitizeBars(saved.rows.map(([t,o,h,l,c,v,closeTime,confirmed,takerNet])=>({t,o,h,l,c,v,closeTime,confirmed,takerNet})));
-    return rows.length ? {bars:rows,feed:saved.feed,price:saved.price,prevClose:saved.prevClose} : null;
+    return rows.length ? {bars:rows,feed:saved.feed,price:saved.price,prevClose:saved.prevClose,
+      provenance:saved.provenance,receivedAt:saved.receivedAt || saved.at} : null;
   } catch (_) { return null; }
 }
 function rememberChartSession(key,series,seq) {
@@ -17677,7 +17687,8 @@ function rememberChartSession(key,series,seq) {
       const rows=series.bars.slice(-1000).map(bar=>[
         bar.t,bar.o,bar.h,bar.l,bar.c,bar.v,bar.closeTime,bar.confirmed,bar.takerNet
       ]);
-      sessionStorage.setItem(candleSessionKey,JSON.stringify({key,at:Date.now(),rows,feed:series.feed,price:series.price,prevClose:series.prevClose}));
+      sessionStorage.setItem(candleSessionKey,JSON.stringify({key,at:Date.now(),rows,feed:series.feed,price:series.price,
+        prevClose:series.prevClose,provenance:series.provenance,receivedAt:series.receivedAt}));
     } catch (_) {}
   };
   if (window.requestIdleCallback) requestIdleCallback(write,{timeout:1200});
@@ -17758,41 +17769,73 @@ async function binanceFuturesKlines(market,interval,limit,endTime,startTime,sign
 const marketSnapshots = new Map();
 let activeMarketFeed = '';
 let marketFeedOnline = false;
+let marketProvenance = null, marketReceivedAt = 0, marketIntervalMismatch = false;
 let pendingSpotBar = null, marketPollEpoch = 0;
 const chartMarketKey = (symbol,timeframe) => [symbol.src,symbol.id,timeframe.k].join('|');
 const workerIntervalMs = {'1m':60000,'5m':300000,'15m':900000,'30m':1800000,'60m':3600000,'1h':3600000};
+const workerCalendarCadence = {'1d':[20*36e5,28*36e5],'1wk':[5*864e5,9*864e5],'1mo':[23*864e5,36*864e5]};
 const spotFeedUrl = 'https://biquote.io';
 
-function workerTimeframeMatches(data,rows,timeframe) {
-  const requested = timeframe.yi;
-  if (data.interval) {
-    if (data.interval === requested) return true;
-    return !!workerIntervalMs[requested] && workerIntervalMs[data.interval] === workerIntervalMs[requested];
+function workerCadenceBand(interval) {
+  const step = workerIntervalMs[interval];
+  return step ? [step-1000,step+1000] : workerCalendarCadence[interval];
+}
+function workerCandleRows(data,interval) {
+  const rows = sanitizeBars(data.bars.filter(row=>Array.isArray(row) && row.length>=5)
+    .map(([t,o,h,l,c,v])=>({t,o,h,l,c,v})));
+  const tail = rows.at(-1), previous = rows.at(-2);
+  const quoteAt = Math.floor(Number(data.time)/1000)*1000;
+  const band = workerCadenceBand(interval);
+  if (tail && previous && band && Number.isFinite(quoteAt)) {
+    const intra = workerIntervalMs[interval];
+    const flatQuote = intra && tail.v===0 && tail.o===tail.h && tail.h===tail.l && tail.l===tail.c &&
+      (tail.t===quoteAt || (tail.c===Number(data.price) && tail.t<=quoteAt && quoteAt-tail.t<intra));
+    // Legacy responses may append a quote or today's candle to a weekly/monthly series.
+    const outOfPeriod = !intra && tail.t===quoteAt && tail.t-previous.t<band[0];
+    if (flatQuote || outOfPeriod) rows.pop();
   }
-  if (requested === '1d') return true;
-  const sample = rows.slice(-120);
-  const gaps = sample.slice(1).map((row,index) => row.t-sample[index].t).filter(gap=>gap>0);
-  if (!gaps.length) return false;
-  const interval = workerIntervalMs[requested];
-  if (interval) {
-    const intraday = gaps.filter(gap=>gap<12*3600000 && gap%interval<1000).length;
-    return intraday >= Math.min(2,gaps.length);
+  return rows;
+}
+function workerTimeframeEvidence(data,rows,interval) {
+  const declared = data.interval;
+  const aliases = {'1h':'60m','1w':'1wk','1M':'1mo'};
+  if (declared && (aliases[declared] || declared)!==(aliases[interval] || interval)) return null;
+  const band = workerCadenceBand(interval);
+  if (!band) return null;
+  const sample = rows.slice(-121);
+  if (sample.length<=1) return declared ? 'declared' : 'unverified';
+  const [low,high] = band;
+  let matches = 0, shorter = 0;
+  for (let i=1;i<sample.length;i++) {
+    const gap = sample[i].t-sample[i-1].t;
+    if (gap>=low && gap<=high) matches++;
+    else if (gap<low) shorter++;
   }
-  const minGap = requested === '1wk' ? 4*864e5 : 23*864e5;
-  return gaps.filter(gap=>gap>=minGap).length > gaps.length/2;
+  if (shorter*4>sample.length-1) return null;
+  if (matches>=Math.min(2,sample.length-1)) return declared ? 'declared' : 'observed';
+  return declared && sample.length===2 && !shorter ? 'declared' : null;
 }
 async function workerMarketBars(symbol,timeframe,before,signal) {
   const worker = CFG.worker;
   if (!worker) throw new Error('Worker adresi yok');
-  const params = new URLSearchParams({symbol:symbol.id,interval:timeframe.yi,range:timeframe.yr});
-  if (before !== null) params.set('before',String(before));
-  const data = await fetchJson(worker+'/chart?'+params,before === null ? 8500 : 15000,signal);
-  if (data.symbol && data.symbol.toUpperCase() !== symbol.id.toUpperCase()) throw new Error('Farklı sembol');
-  let rows = sanitizeBars((data.bars || []).map(([t,o,h,l,c,v])=>({t,o,h,l,c,v})));
-  if (before !== null) rows = rows.filter(row=>row.t<before);
-  if (rows.length && !workerTimeframeMatches(data,rows,timeframe)) throw new Error('Farklı zaman dilimi');
-  if (timeframe.agg) rows = aggregateBars(rows,timeframe.ms);
-  return {bars:rows,price:Number(data.price),prevClose:Number(data.prevClose)};
+  const interval = timeframe.yi;
+  const ranges = timeframe.yr!=='max' ? [timeframe.yr] : interval==='1mo' ? ['max','10y'] : [before===null ? '5y' : '10y'];
+  for (const range of ranges) {
+    const params = new URLSearchParams({symbol:symbol.id,interval,range});
+    if (before!==null) params.set('before',String(before));
+    const data = await fetchJson(worker+'/chart?'+params,before===null ? 8500 : 15000,signal);
+    if (data?.symbol && String(data.symbol).toUpperCase()!==symbol.id.toUpperCase()) throw new Error('Farklı sembol');
+    if (!Array.isArray(data?.bars)) throw new Error('Worker mum verisi alınamadı');
+    let rows = workerCandleRows(data,interval);
+    // Check the full response before applying the cutoff. Some Workers return the same page for every cutoff.
+    const evidence = workerTimeframeEvidence(data,rows,interval);
+    if (!evidence) continue;
+    if (before!==null) rows = rows.filter(row=>row.t<before);
+    if (timeframe.agg) rows = aggregateBars(rows,timeframe.ms);
+    return {bars:rows,price:Number(data.price),prevClose:Number(data.prevClose),
+      provenance:{endpoint:worker,interval,evidence,quoteAt:Number(data.time)}};
+  }
+  throw Object.assign(new Error('Veri kaynağı seçili zaman diliminde mum döndürmedi.'),{code:'worker_interval'});
 }
 function calendarSpotBars(rows,interval) {
   const week = interval === '1w';
@@ -17833,12 +17876,13 @@ async function spotMarketBars(symbol,timeframe,limit,before,signal) {
   }));
   if (aggregate) rows = calendarSpotBars(rows,timeframe.bi);
   if (before !== null) rows = rows.filter(row=>row.t<before);
-  return {bars:rows,price:rows.at(-1)?.c};
+  return {bars:rows,price:rows.at(-1)?.c,provenance:{symbol:id,interval,evidence:'declared'}};
 }
 
 async function loadMarketSeries(symbol,timeframe,limit,{before=null,feed='',background=false,signal}={}) {
   const feeds = feed ? [feed] : isBinanceMarket(symbol) || symbol.src === 'spot' ? [symbol.src]
     : [CFG.worker && 'worker',symbol.fx && 'spot'].filter(Boolean);
+  let intervalError;
   for (const source of feeds) {
     try {
       let series;
@@ -17850,12 +17894,13 @@ async function loadMarketSeries(symbol,timeframe,limit,{before=null,feed='',back
       } else {
         series = await workerMarketBars(symbol,timeframe,before,signal);
       }
-      if (series.bars.length || before !== null) return {...series,bars:series.bars.slice(-limit),feed:source};
+      if (series.bars.length || before !== null) return {...series,bars:series.bars.slice(-limit),feed:source,receivedAt:Date.now()};
     } catch (error) {
       if (feed || signal?.aborted) throw error;
+      if (error.code==='worker_interval') intervalError = error;
     }
   }
-  throw new Error('Piyasa mumu alınamadı');
+  throw intervalError || new Error('Piyasa mumu alınamadı');
 }
 async function fetchBarsFor(symbol,timeframe,limit=500) {
   return (await loadMarketSeries(symbol,timeframe,limit,{background:true})).bars;
@@ -17867,6 +17912,10 @@ function rememberMarketSeries(symbol,timeframe,series) {
   marketSnapshots.set(key,series);
   if (marketSnapshots.size > 25) marketSnapshots.delete(marketSnapshots.keys().next().value);
   barsCache.set(symbol.s+'_'+timeframe.k,series.bars);
+}
+function setMarketProvenance(series) {
+  marketProvenance = series?.provenance || null;
+  marketReceivedAt = series?.receivedAt || 0;
 }
 function updateMarketQuote(symbol,series) {
   const rows = series.bars;
@@ -17993,6 +18042,7 @@ function startWS() {
       if (!k || k.s!==curSym.id || k.i!==curTf.bi) return;
       const b = {t:k.t,o:+k.o,h:+k.h,l:+k.l,c:+k.c,v:+k.v,closeTime:k.T+1,confirmed:k.x===true,takerNet:spotBarNet(k.v,k.V)};
       if (![b.t,b.o,b.h,b.l,b.c,b.v,b.closeTime].every(Number.isFinite) || b.closeTime<=b.t || b.c<=0 || !acceptSpotBar(b)) return;
+      marketReceivedAt = Date.now();
       if (!marketFeedOnline) { marketFeedOnline = true; showMarketChartStatus(); }
       checkClosedPineAlarms();
       sched();
@@ -18031,7 +18081,10 @@ function startPoll() {
       activeMarketFeed = series.feed;
       marketFeedOnline = complete;
       if (complete) {
-        rememberMarketSeries(symbol,timeframe,{...series,bars});
+        const stored = {...series,bars,receivedAt:series.receivedAt || Date.now()};
+        setMarketProvenance(stored);
+        marketIntervalMismatch = false;
+        rememberMarketSeries(symbol,timeframe,stored);
         updateMarketQuote(symbol,requestedLast ? {feed,bars} : series);
       }
       if (first === undefined) fillRisk(true);
@@ -18040,9 +18093,10 @@ function startPoll() {
       checkClosedPineAlarms();
       updateQuote();
       sched();
-    } catch (_) {
+    } catch (error) {
       if (!currentPoll()) return;
       marketFeedOnline = false;
+      marketIntervalMismatch = error.code==='worker_interval';
       showMarketChartStatus(marketUnavailableMessage());
     }
   }
@@ -18158,7 +18212,8 @@ async function loadBars(paneView = null) {
   if (replay.active) { stopReplayTimer(); replay.active = false; replay.picking = false; replay.full = []; updateReplayUI(); }
   const symbol = curSym, timeframe = curTf, seq = ++loadSeq;
   const key = chartMarketKey(symbol,timeframe);
-  const snapshot = marketSnapshots.get(key) || readChartSession(key);
+  const cached = marketSnapshots.get(key);
+  const snapshot = (cached?.feed!=='worker' || cached.provenance?.endpoint===CFG.worker ? cached : null) || readChartSession(key);
   const previousFrame = lastPaintedChart?.market===symbol.src+'|'+symbol.id ? lastPaintedChart : null;
   for (const source of ['bn','bnf','bnd','spot','worker']) historyState.delete(key+'|'+source);
   czfLiveSince = Date.now();
@@ -18168,6 +18223,8 @@ async function loadBars(paneView = null) {
   isLoading = true;
   marketFeedOnline = false;
   activeMarketFeed = '';
+  marketIntervalMismatch = false;
+  setMarketProvenance(snapshot);
   stopFeeds();
   clearMarketChart(Boolean(previousFrame));
   if (snapshot) {
@@ -18185,7 +18242,10 @@ async function loadBars(paneView = null) {
   try {
     series=await loadMarketSeries(symbol,timeframe,FULL_HISTORY_LIMIT,{signal:request.signal});
     fresh=true;
-  } catch (_) { series=snapshot; }
+  } catch (error) {
+    series=snapshot;
+    if (seq===loadSeq) marketIntervalMismatch = error.code==='worker_interval';
+  }
   if (seq!==loadSeq) return;
   if (fresh && snapshot?.feed===series.feed && snapshot.bars[0].t<series.bars[0].t && snapshot.bars.at(-1).t>=series.bars[0].t) {
     const older = snapshot.bars.filter(bar=>bar.t<series.bars[0].t);
@@ -18196,6 +18256,7 @@ async function loadBars(paneView = null) {
   if (series) {
     activeMarketFeed=series.feed;
     marketFeedOnline=fresh;
+    setMarketProvenance(series);
     bars=series.bars;
     if (fresh) {
       rememberMarketSeries(symbol,timeframe,series);
@@ -18217,6 +18278,7 @@ async function loadBars(paneView = null) {
 
 function marketUnavailableMessage() {
   if (pendingSpotBar) return 'Binance Spot · Bağlantı sonrası eksik mumlar alınıyor…';
+  if (marketIntervalMismatch) return 'Veri kaynağı seçili zaman diliminde mum döndürmedi.'+(bars.length ? ' Son doğrulanan mumlar gösteriliyor.' : '');
   if (bars.length) return 'Bağlantı yenileniyor. Son alınan piyasa mumları gösteriliyor.';
   if (curSym.src === 'yf' && !CFG.worker && !curSym.fx) {
     return curSym.s+' · Veri için Ayarlar → Veri kaynakları bölümünden Worker adresi girin.';
@@ -18230,23 +18292,60 @@ function updateQuote() {
   const title = curSym.s+' '+fmt(tick.live ? tick.price : bars.at(-1).c,curSym.d)+' · PusulaChart';
   if (document.title !== title) document.title = title;
 }
+function chartFeedName() {
+  if (!activeMarketFeed) return '—';
+  if (isBinanceMarket(curSym)) return 'Binance '+binanceMarketLabel(curSym.src);
+  if (activeMarketFeed==='spot') return 'Biquote · Spot/CFD';
+  let host = '';
+  try { host = new URL(marketProvenance?.endpoint).hostname; } catch (_) {}
+  return host ? 'Worker · '+host : 'Piyasa veri Worker’ı';
+}
+function chartFeedStatus() {
+  if (isLoading) return 'Veri yükleniyor…';
+  if (replay.active) return 'Tekrar oynatma';
+  if (state.paused) return 'Akış duraklatıldı';
+  if (marketIntervalMismatch) return 'Kaynak bu zaman dilimini döndürmedi';
+  if (pendingSpotBar) return 'Eksik mumlar tamamlanıyor';
+  if (!bars.length) return 'Piyasa verisi yok';
+  if (!marketFeedOnline) return 'Son alınan piyasa verisi';
+  if (!isSessionOpen(curSym)) return 'Son seans';
+  if (activeMarketFeed==='bn' && conn.ws==='bağlı') return 'WebSocket';
+  return isBinanceMarket(curSym) ? 'REST · Periyodik' : 'REST · Kaynak gecikmesi bilinmiyor';
+}
+function renderChartFeedDetails() {
+  const time = value => Number.isFinite(value) && value>0 && value<8.64e15 ? fFull.format(value) : '—';
+  const first = bars[0], last = bars.at(-1);
+  const now = Date.now();
+  const closed = activeMarketFeed==='worker' ? null : bars.findLast(bar=>bar.confirmed===true ||
+    (bar.confirmed!==false && Number.isFinite(bar.closeTime) && bar.closeTime<=now));
+  const closeText = closed ? time(pineBarCloseTime(closed,curTf)) : last && activeMarketFeed==='worker' ? 'Kaynak kapanış saati vermiyor' : '—';
+  const provenance = marketProvenance;
+  const status = chartFeedStatus();
+  const interval = provenance?.interval || (isBinanceMarket(curSym) && activeMarketFeed ? curTf.bi : '');
+  const rangeMode = provenance?.evidence==='observed' ? ' · Zaman damgalarıyla doğrulandı'
+    : provenance?.evidence==='unverified' ? ' · Aralık doğrulanamadı' : '';
+  const exhausted = historyState.get(chartMarketKey(curSym,curTf)+'|'+activeMarketFeed)?.exhausted;
+  const facts = [
+    ['Sembol',curSym.s+' · '+(provenance?.symbol || curSym.id)],
+    ['Kaynak',chartFeedName()],['Durum',status],['Grafik aralığı',curTf.lbl],
+    ['Kaynak aralığı',interval ? interval+rangeMode : '—'],
+    ['Yüklenen geçmiş',first && last ? `${time(first.t)} – ${time(last.t)} · ${bars.length} mum` : '—'],
+    ['Son mum başlangıcı',time(last?.t)],
+    ['Son mum kapanışı',closeText],
+    ['Son veri alımı',replay.active ? '—' : time(marketReceivedAt)]
+  ];
+  if (!replay.active && provenance?.quoteAt>0) facts.push(['Kaynak fiyat saati',time(provenance.quoteAt)]);
+  if (exhausted) facts.push(['Geçmiş sınırı','Bu kaynaktan daha eski mum alınamadı']);
+  const target = $('#chartFeedDetails');
+  const html = facts.map(([key,value])=>`<dt>${esc(key)}</dt><dd>${esc(value)}</dd>`).join('');
+  if (target.innerHTML!==html) target.innerHTML = html;
+}
 function updateLiveUI() {
-  const dot = $('#liveDot'), st = $('#st-feed'), btn = $('#liveStatusBtn');
-  const source = isBinanceMarket(curSym) ? 'Binance '+binanceMarketLabel(curSym.src) : {worker:'Worker',spot:'Biquote · Spot/CFD'}[activeMarketFeed];
-  const open = isSessionOpen(curSym);
-  const live = !state.paused && !isLoading && marketFeedOnline && open;
+  const dot = $('#liveDot'), btn = $('#liveStatusBtn');
+  const live = !state.paused && !isLoading && !replay.active && marketFeedOnline && isSessionOpen(curSym);
   dot.className = 'live-dot' + (live ? ' ok' : '');
-  let msg;
-  if (isLoading) msg = 'Veri yükleniyor…';
-  else if (state.paused) msg = 'Akış duraklatıldı';
-  else if (!bars.length) msg = 'Piyasa verisi yok';
-  else if (!marketFeedOnline) msg = 'Son alınan piyasa verisi';
-  else if (!open) msg = source+' · Son seans';
-  else if (activeMarketFeed === 'bn') msg = source+(conn.ws==='bağlı'?' · WebSocket':' · REST');
-  else if (isBinanceFuture(curSym)) msg = source+' · REST';
-  else msg = source+' · Veri gecikebilir';
-  if (st) st.textContent = msg;
-  if (btn) btn.title = msg+' (Yenilemek için tıkla)';
+  const status = chartFeedStatus();
+  btn.title = (activeMarketFeed ? chartFeedName()+' · '+curTf.lbl+' · ' : '')+status+' (Yenilemek için tıkla)';
   if ($('#chartSetModal').open && activeCsTab === 'venues') renderConnectionTiles();
 }
 function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; $('#toasts').appendChild(t); setTimeout(() => t.remove(), 4200); }
