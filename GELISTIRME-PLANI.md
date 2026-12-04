@@ -49,7 +49,8 @@ Başarı ölçütleri örnek veri kümesine bağlanır. Kesintiden sonra doğrul
 - **Oturum 1, ilk yayın.** Binance Spot akışında arada eksik mum veya bekleyen kapanış varsa yeni mum geçici olarak tutulur. REST'ten gelen ardışık mumlar eklenir ve canlı akışın son mumu kurtarma tamamlanınca gösterilir. Bağlantı durumu kullanıcıya iletilir. Birim testlerini `node --test tests/spot-recovery.test.mjs` ile çalıştırın. [Binance mum akışı](https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams)
 - **Oturum 2, veri kaynağı ve tarihsel kapsam.** Günlük ve haftalık Worker istekleri doğrulanmış zaman aralığıyla açılıyor. Kaynağın mum aralığı yanlışsa yanıt reddediliyor. Veriye eklenen seans içi fiyat işaretleri ayrı mum olarak işlenmiyor. **Ayarlar → Veri kaynakları → Grafikteki veri** bölümü kaynak, durum, aralık, yüklenen geçmiş, mum başlangıcı ve sağlayıcının verdiği zaman bilgilerini gösteriyor. Birim testleri `node --test tests/*.test.mjs` ile çalışır.
 - **Oturum 3, grafik akıcılığı.** Kütüphanedeki özgün CZF, OI, SMA ve RSI grafik hesapları arka planda çalışıyor. Aynı göstergeden bekleyen güncellemeler birikmeden son mum işleniyor. CZF ayrı bir iş parçacığı kullandığı için diğer göstergeler onun bitişini beklemiyor. Zaman dilimi değişirken fiyat grafiği önceki görüntüyü veri gelene kadar tutuyor. Ölçümler aşağıdadır.
-- **Sıradaki oturum.** Çizim ve çalışma alanı. Sembol ve düzen sahipliğiyle birlikte geri almayı, otomatik kaydı ve eski yedeklerin geri yüklenmesini doğrula.
+- **Oturum 4, çizim ve çalışma alanı.** Adlı düzenler bütün paritelerin çizimlerini saklar. Çizim ayarlarında kapsam aynı düzendeki parite veya tek panel olarak seçilebilir. Geri alma geçmişi düzen ve pariteye bağlıdır. Eski düzenler, otomatik kayıtlar ve JSON yedekleri test edildi.
+- **Sıradaki oturum.** Çoklu grafik eşitlemesi. Birbirinden bağımsız iki etkileşimli grafik kur ve sembol ile zaman dilimi eşitlemesini ayrı ayrı sınayarak açıp kapat.
 
 ### Oturum 2 ölçüm kaydı
 
@@ -88,4 +89,17 @@ git show 57f55e9:index.html > /tmp/pusula-chart-before.html
 node tests/chart-performance/run.cjs /tmp/pusula-chart-before.html
 node tests/chart-performance/run.cjs
 node --test tests/*.test.mjs
+```
+
+### Oturum 4 çalışma alanı ve geri yükleme kaydı
+
+- Kayıt öncesi çizimler **Ana çalışma alanı** altında açılır. Yeni bir düzen kaydedildiğinde çalışma alanının çizimleri o düzene kopyalanır. **Aç** düzenin son onaylanan çizimlerini gösterir. **Kayda dön** düzendeki çizimler kayıt anından beri değiştiğinde görünür ve kaydedilmiş çizimleri geri getirir. Geri yükleme, açık paritedeki Geri Al işlemiyle tersine çevrilebilir.
+- **Çizim ayarları → Görünürlük → Grafik kapsamı** altında tek panel veya aynı düzendeki mevcut parite seçilir. Kapsam aktif grafikte ve pasif panel önizlemesinde uygulanır. Çizim alarmları çizimin oluşturulduğu çalışma alanındaki onaylanmış koordinatları okur.
+- Eski tek pariteli otomatik kayıt, kaydettiği pariteyi geri yükler ve diğer paritelerin çizimlerini korur. JSON yedeğinde eski çizimler ve yeni çalışma alanları birlikte geri yüklenebilir. Aktif çalışmanın yeri ve onaylanan çizimler yenilemede korunur. Geri al geçmişi açık oturumda tutulur. Cihaz eşitleme oturum 14 kapsamındadır.
+- Chromium, 1366 × 768, 390 × 844 ve 320 × 640 boyutlarında çizim oluşturma, yarım kalan sürüklemeyi iptal etme, eski düzen ve otomatik kayıt, panel kapsamı, pariteler arası geri alma, JSON geri yükleme ve yenileme senaryolarını geçti. 320 px performans tekrarında canlı çizim p95 değeri önceki sürümde 44,6 ms, bu sürümde 36,1 ms ölçüldü. Bu tekrarda 32 ms hedefinin üzerinde kalındı.
+
+Tarayıcı akışını tekrar çalıştırmak için depo kökünde aşağıdaki komutu kullanın.
+
+```sh
+node tests/chart-performance/run.cjs index.html tests/drawing-workspace/scenario.js tests/drawing-workspace/seed.js
 ```

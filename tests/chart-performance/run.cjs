@@ -13,8 +13,9 @@ const timeout=setTimeout(()=>{console.error('Chart benchmark timed out'); chrome
 const wake=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 (async()=>{
   const path=process.argv[2] ? resolve(process.argv[2]) : join(__dirname,'../../index.html');
-  const mock=readFileSync(join(__dirname,'feeds.js'),'utf8');
-  const main=readFileSync(join(__dirname,'scenario.js'),'utf8');
+  const seed=process.argv[4] ? readFileSync(resolve(process.argv[4]),'utf8')+'\n' : '';
+  const mock=seed+readFileSync(join(__dirname,'feeds.js'),'utf8');
+  const main=readFileSync(process.argv[3] ? resolve(process.argv[3]) : join(__dirname,'scenario.js'),'utf8');
   const html=readFileSync(path,'utf8').replace('</head>', '<script>'+mock+'</script></head>')
     .replace('})();\n</script>\n</body>',main+'\n})();\n</script>\n</body>');
   const server=createServer((request,response)=>{
@@ -54,13 +55,21 @@ const wake=ms=>new Promise(resolve=>setTimeout(resolve,ms));
     await cdp('Emulation.setCPUThrottlingRate',{rate:2});
     for(const [width,height] of (process.env.ONLY_320 ? [[320,640]] : [[1366,768],[390,844],[320,640]])){
       await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
-      await cdp('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/test?width='+width+(process.env.FALLBACK ? '&fallback=1' : '')});
+      const url='http://127.0.0.1:'+server.address().port+'/test?width='+width+(process.env.FALLBACK ? '&fallback=1' : '');
+      await cdp('Page.navigate',{url});
       let outcome;
       for(let tick=0;tick<600;tick++){
         await wake(100);
-        const result=await cdp('Runtime.evaluate',{expression:'document.documentElement?.dataset.perfResult',returnByValue:true});
-        outcome=result.result.value;
-        if(outcome) break;
+        try {
+          const result=await cdp('Runtime.evaluate',{
+            expression:'location.href==='+JSON.stringify(url)+' && document.documentElement?.dataset.perfResult',
+            returnByValue:true
+          });
+          outcome=result.result.value;
+          if(outcome) break;
+        } catch (error) {
+          if (!/navigated|context/i.test(error.message)) throw error;
+        }
       }
       console.log(width,outcome);
       if(!outcome) console.log(await cdp('Runtime.evaluate',{expression:`[location.href,document.readyState,document.title,!!document.getElementById("indModal"),document.scripts.length,typeof testRows]`,returnByValue:true}));

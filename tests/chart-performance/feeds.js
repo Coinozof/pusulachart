@@ -41,5 +41,5 @@ WebSocket=class {
 HTMLCanvasElement.prototype.setPointerCapture=function(){};
 if(new URL(location.href).searchParams.has('fallback')) window.Worker=undefined;
 const idList=['p_czf_makine_rbb_vwap','p_open_interest','k_sma','k_rsi'];
-localStorage.setItem('pusula_terminal_v5',JSON.stringify({symKey:'BTCUSDT',tfKey:'4s',sideOpen:false,favLists:[],flowVenues:['binance'],
+if (window.seedBenchmarkState!==false) localStorage.setItem('pusula_terminal_v5',JSON.stringify({symKey:'BTCUSDT',tfKey:'4s',sideOpen:false,favLists:[],flowVenues:['binance'],
   ind:{czf:false,arsiMtf:false}, lib:{act:idList.map(id=>({id,uid:id,inputs:{}}))}}));

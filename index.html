@@ -970,6 +970,9 @@ td{padding:4.5px 7px;border-bottom:1px solid var(--line)}
 .preset-head h2{font-size:17px;margin:0}
 .preset-body{padding:10px 12px}
 .preset-body label{font-weight:600}
+.preset-workspace{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
+.preset-workspace strong{min-width:0;overflow-wrap:anywhere}
+#chartWorkspaceHome[hidden]{display:none}
 #chartPresetKind{width:100%;height:29px;margin-top:3px}
 .preset-name{display:flex;gap:5px;margin-top:3px}
 .preset-name input{flex:1;min-width:0;height:29px}
@@ -2587,6 +2590,10 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
     <button id="chartPresetClose" class="btn" type="button" aria-label="Kapat">✕</button>
   </header>
   <div class="preset-body">
+    <div class="preset-workspace">
+      <strong id="chartWorkspaceName"></strong>
+      <button id="chartWorkspaceHome" class="btn line" type="button">Ana alana dön</button>
+    </div>
     <form id="chartPresetForm">
       <label for="chartPresetKind">Kayıt türü</label>
       <select id="chartPresetKind" class="sel" aria-describedby="chartPresetHint">
@@ -5097,7 +5104,7 @@ const DEF_STATE = {
   favTfs: ['5d','30d','4s','1G','1H'], binanceSymbols: [], binanceContracts: {},
   wlCols: ['sym','sig','price','pct','funding','vol30m','vol4h','vol1d','oi30m','oi4h','oi1d'],
   wlSort: {},
-  draw: {}, alarms: [], alarmHistory: [], alarmHistoryClearedAt: 0, alarmDefaults: {}, alarmTemplates: [], sigLogs: [], journal: [], journalSize: 1000, journalIndicator: '', pine: [], lib: { fav: [], user: [], act: [], edits: {}, deleted: [], group: 'gostergeler' },
+  draw: {}, drawWorkspace: '', drawWorkspaces: {}, mainWorkspace: null, alarms: [], alarmHistory: [], alarmHistoryClearedAt: 0, alarmDefaults: {}, alarmTemplates: [], sigLogs: [], journal: [], journalSize: 1000, journalIndicator: '', pine: [], lib: { fav: [], user: [], act: [], edits: {}, deleted: [], group: 'gostergeler' },
   profile: { name:'PusulaChart Trader', email:'' }, compareSymbols: [],
   marketScanner: {},
   calPrefs: { countries:['USD','EUR','CNY','TRY','JPY'], inds:['rates','inflation','jobs','gdp','pmi','trade','sentiment'], alerts:{} },
@@ -5125,6 +5132,7 @@ const state = JSON.parse(JSON.stringify(DEF_STATE));
 const CHART_STATE_STORAGE = 'pusula_terminal_v5';
 let csSnap = null;
 let dsId = null, dsTab = 'style', dsBackup = null, dsSymbol = null;
+let drawDragBackup = null;
 try {
   const raw = localStorage.getItem(CHART_STATE_STORAGE);
   if (raw) {
@@ -5180,6 +5188,49 @@ function migrateChartPresets(entries) {
   });
 }
 
+function isDrawingWorkspace(key) {
+  return typeof key==='string' && key.startsWith(CHART_PRESET_PREFIX+'["layout",');
+}
+
+function normalizedDrawingRows(rows) {
+  return rows.filter(item => {
+    if (!item || typeof item!=='object' || typeof item.type!=='string') return false;
+    const points = Array.isArray(item.pts) && item.pts.length ? item.pts : [item.p1,item.p2].filter(Boolean);
+    return points.length && points.every(point=>Number.isFinite(point?.t) && Number.isFinite(point.p ?? point.price));
+  });
+}
+
+function normalizedDrawingBook(book) {
+  return Object.fromEntries(Object.entries(book || {}).filter(([symbol,rows])=>
+    /^[A-Z0-9.^=_-]{1,35}$/i.test(symbol) && Array.isArray(rows))
+    .map(([symbol,rows])=>[symbol,normalizedDrawingRows(rows)]));
+}
+
+function normalizedDrawingWorkspaces(books) {
+  return Object.fromEntries(Object.entries(books || {}).filter(([key,book])=>
+    isDrawingWorkspace(key) && book && typeof book==='object' && !Array.isArray(book))
+    .map(([key,book])=>[key,normalizedDrawingBook(book)]));
+}
+
+function activeDrawingBook(workspace=state.drawWorkspace) {
+  return workspace ? state.drawWorkspaces[workspace] ?? {} : state.draw;
+}
+
+function setDrawingBook(book,workspace=state.drawWorkspace) {
+  if (workspace) state.drawWorkspaces[workspace]=book;
+  else state.draw=book;
+}
+
+const emptyDrawings=Object.freeze([]);
+function drawingsForSymbol(symbol,workspace=state.drawWorkspace) {
+  const book=activeDrawingBook(workspace);
+  return Object.hasOwn(book,symbol) ? book[symbol] : emptyDrawings;
+}
+
+state.draw=normalizedDrawingBook(state.draw);
+state.drawWorkspaces=normalizedDrawingWorkspaces(state.drawWorkspaces);
+if (!Object.hasOwn(state.drawWorkspaces,state.drawWorkspace)) state.drawWorkspace='';
+
 let legacyChartPresets=migrateChartPresets(state.chartPresets);
 
 function readChartPresets() {
@@ -5223,12 +5274,29 @@ function readChartAutosave() {
   return {enabled:false};
 }
 
+function pendingDrawingEdit() {
+  return dsBackup ? {workspace:state.drawWorkspace,symbol:dsSymbol,rows:dsBackup} : drawDragBackup;
+}
+
+function confirmedDrawingRows(symbol,workspace=state.drawWorkspace) {
+  const pending=pendingDrawingEdit();
+  return pending?.workspace===workspace && pending.symbol===symbol ? pending.rows : drawingsForSymbol(symbol,workspace);
+}
+
+function committedChartState() {
+  const snapshot=csSnap ? {...state,...csSnap} : state;
+  const pending=pendingDrawingEdit();
+  if (!pending) return snapshot;
+  const {workspace,symbol,rows}=pending;
+  const book={...activeDrawingBook(workspace),[symbol]:rows};
+  return workspace ? {...snapshot,drawWorkspaces:{...state.drawWorkspaces,[workspace]:book}}
+    : {...snapshot,draw:book};
+}
+
 let onAlarmStateSaved = () => {};
 function saveState() {
   try {
-    const snapshot = csSnap ? {...state,...csSnap} : state;
-    const saved = dsBackup ? {...snapshot,draw:{...snapshot.draw,[dsSymbol]:dsBackup}} : snapshot;
-    localStorage.setItem(CHART_STATE_STORAGE, JSON.stringify({...saved,chartPresets:legacyChartPresets}));
+    localStorage.setItem(CHART_STATE_STORAGE, JSON.stringify({...committedChartState(),chartPresets:legacyChartPresets}));
     onAlarmStateSaved();
     return true;
   } catch (_) { return false; }
@@ -5448,7 +5516,7 @@ function makeDrawStyle(type) {
   return sv ? Object.assign({}, base, sv, { vis: Object.assign({}, base.vis, sv.vis || {}) }) : base;
 }
 function migrateDrawing(o) {
-  if (o && Array.isArray(o.pts) && o.style) return o;
+  if (o.id && Array.isArray(o.pts) && o.style && o.pts.every(point=>Number.isFinite(point.p))) return o;
   const map = { trend:'trendline', extline:'extended', fib:'fibretr', arrow:'arrowline', channel:'parchannel' };
   const t = map[o.type] || (DE.TOOL_MAP[o.type] ? o.type : 'trendline');
   const pts = [];
@@ -5457,49 +5525,83 @@ function migrateDrawing(o) {
     if (o.p1) pts.push({ t: o.p1.t, p: o.p1.p != null ? o.p1.p : o.p1.price });
     if (o.p2 && ['hline','vline','hray','text','pricelabel'].indexOf(t) === -1) pts.push({ t: o.p2.t, p: o.p2.p != null ? o.p2.p : o.p2.price });
   }
-  const st = makeDrawStyle(t);
+  const st = {...makeDrawStyle(t),...o.style};
   if (o.text) st.text = o.text;
   if (o.col) st.color = o.col;
-  let nd = { id: o.id || DE.uid(), type: t, pts, style: st, locked: !!o.locked, hidden: !!o.hidden };
+  let nd = { ...o, id: o.id || DE.uid(), type: t, pts, style: st, locked: !!o.locked, hidden: !!o.hidden };
   if (t === 'longpos' || t === 'shortpos') nd = DE.completeDrawing(nd);
   return nd;
 }
+function drawingInPane(drawing,pane=state.splitActive) {
+  return !Number.isInteger(drawing.pane) || drawing.pane===pane;
+}
+
 function drawingsOf() {
-  if (!state.draw[curSym.s]) state.draw[curSym.s] = [];
-  const arr = state.draw[curSym.s];
-  for (let i = 0; i < arr.length; i++) {
-    if (!arr[i].pts || !arr[i].style) arr[i] = migrateDrawing(arr[i]);
+  const arr=drawingsForSymbol(curSym.s);
+  for (let i=0;i<arr.length;i++) {
+    if (!arr[i].id || !arr[i].pts || !arr[i].style || !Number.isFinite(arr[i].pts[0]?.p)) arr[i]=migrateDrawing(arr[i]);
     const drawing=arr[i];
-    if (DE.TOOL_MAP[drawing.type]?.pos && drawing.style.positionSizing && drawing.pts.length>=3
-        && $('#drawSetModal').classList.contains('hidden')) alignPositionDrawing(drawing);
+    if (drawingInPane(drawing) && DE.TOOL_MAP[drawing.type]?.pos && drawing.style.positionSizing &&
+        drawing.pts.length>=3 && $('#drawSetModal').classList.contains('hidden')) alignPositionDrawing(drawing);
   }
-  return arr;
+  return arr.filter(drawing=>drawingInPane(drawing));
 }
+
+function setSymbolDrawings(rows,symbol=curSym.s,workspace=state.drawWorkspace) {
+  setDrawingBook({...activeDrawingBook(workspace),[symbol]:rows},workspace);
+}
+
 let selectedDrawId = null, hoveredDrawId = null, zoomBox = null, measureDraft = null;
-const histPast = [], histFuture = [];
-function pushDrawHist(prevSnap) {
-  histPast.push(prevSnap);
-  if (histPast.length > 150) histPast.shift();
-  histFuture.length = 0;
-  renderLeftTools();
+const drawHistories = new Map();
+let drawingRevision=0;
+function drawHistory(symbol=curSym.s,workspace=state.drawWorkspace) {
+  const key=JSON.stringify([workspace,symbol]);
+  let history=drawHistories.get(key);
+  if (!history) {
+    history={past:[],future:[]};
+    drawHistories.set(key,history);
+    if (drawHistories.size>32) drawHistories.delete(drawHistories.keys().next().value);
+  }
+  return history;
 }
+function pushDrawHist(prevSnap,symbol) {
+  const {past,future}=drawHistory(symbol);
+  past.push(prevSnap);
+  if (past.length>150) past.shift();
+  future.length=0;
+}
+function commitDrawingChanges() {
+  drawingRevision++;
+  if (!saveState()) toast('Çizimler tarayıcıya kaydedilemedi.');
+  renderObjTree(); renderFloatBar(); renderLeftTools(); sched(); scheduleSplitPreview();
+}
+
 function applyDrawings(nextArr) {
-  pushDrawHist(JSON.parse(JSON.stringify(drawingsOf())));
-  state.draw[curSym.s] = nextArr;
-  saveState(); renderObjTree(); renderFloatBar(); renderLeftTools(); sched();
+  const current=drawingsForSymbol(curSym.s);
+  pushDrawHist(structuredClone(current));
+  // Replace only the current pane's drawings and keep the others in their original order.
+  let index=0;
+  const merged=current.flatMap(item=>{
+    if (!drawingInPane(item)) return [item];
+    return index<nextArr.length ? [nextArr[index++]] : [];
+  });
+  setSymbolDrawings([...merged,...nextArr.slice(index)]);
+  commitDrawingChanges();
 }
-function undoDraw() {
-  const prev = histPast.pop(); if (!prev) return;
-  histFuture.push(JSON.parse(JSON.stringify(drawingsOf())));
-  state.draw[curSym.s] = prev; selectedDrawId = null;
-  saveState(); renderObjTree(); renderFloatBar(); renderLeftTools(); sched();
+function moveDrawingHistory(undo) {
+  if (dsBackup || drawDragBackup) return;
+  const {past,future}=drawHistory();
+  const from=undo ? past : future, to=undo ? future : past;
+  const rows=from.pop();
+  if (!rows) return;
+  to.push(structuredClone(drawingsForSymbol(curSym.s)));
+  setSymbolDrawings(rows);
+  selectedDrawId=null;
+  commitDrawingChanges();
 }
-function redoDraw() {
-  const nxt = histFuture.pop(); if (!nxt) return;
-  histPast.push(JSON.parse(JSON.stringify(drawingsOf())));
-  state.draw[curSym.s] = nxt; selectedDrawId = null;
-  saveState(); renderObjTree(); renderFloatBar(); renderLeftTools(); sched();
-}
+function undoDraw() { moveDrawingHistory(true); }
+function redoDraw() { moveDrawingHistory(false); }
+
 function patchDrawing(id, fn) {
   applyDrawings(drawingsOf().map(d => d.id === id ? fn(JSON.parse(JSON.stringify(d))) : d));
 }
@@ -5534,8 +5636,9 @@ function getDrawEnv() {
     fmt: (p) => fmt(p, curSym.d)
   };
 }
-function tToI(t) {
-  const n = bars.length, ms = curTf.ms;
+function tToI(t) { return drawingTimeIndex(bars,curTf.ms,t); }
+function drawingTimeIndex(bars,ms,t) {
+  const n = bars.length;
   if (!n) return 0;
   if (t >= bars[n-1].t) return n - 1 + (t - bars[n-1].t) / ms;
   if (t <= bars[0].t) return (t - bars[0].t) / ms;
@@ -7109,11 +7212,11 @@ cv.addEventListener('pointerdown', (e) => {
       const o = drawingsOf().find(x => x.id === hit.id);
       renderFloatBar(); renderObjTree();
       if (o && !o.locked && !state.lockAll && !isTrackedPosition(o)) {
-        const snap = JSON.parse(JSON.stringify(drawingsOf()));
+        drawDragBackup={workspace:state.drawWorkspace,symbol:curSym.s,rows:structuredClone(drawingsForSymbol(curSym.s))};
         if (hit.handle >= 0) {
-          drag = { mode: 'handle', id: hit.id, hi: hit.handle, snap, moved: false };
+          drag = { mode: 'handle', id: hit.id, hi: hit.handle, moved: false };
         } else {
-          drag = { mode: 'body', id: hit.id, sx: p.x, sy: p.y, origPts: JSON.parse(JSON.stringify(o.pts)), snap, moved: false };
+          drag = { mode: 'body', id: hit.id, sx: p.x, sy: p.y, origPts: structuredClone(o.pts), moved: false };
         }
       }
       sched(); return;
@@ -7236,11 +7339,22 @@ cv.addEventListener('pointerup', e => {
   }
   cancelTouchHold();
 });
-cv.addEventListener('pointercancel', () => { cancelTouchHold(); drag = null; sched(); });
+function cancelDrawingDrag() {
+  if (!drawDragBackup) return;
+  const {symbol,workspace,rows}=drawDragBackup;
+  setSymbolDrawings(rows,symbol,workspace);
+  drawDragBackup=null;
+}
+function closeDrawingEdits() {
+  if (dsBackup) $('#drawSetCancel').click();
+  cancelDrawingDrag();
+  drag=draft=null;
+}
+cv.addEventListener('pointercancel', () => { cancelTouchHold(); cancelDrawingDrag(); drag = null; sched(); });
 window.addEventListener('pointerdown', (e) => {
   if (e.target !== cv || e.pointerType === 'mouse') return;
   ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) }; drag = null; e.stopImmediatePropagation(); }
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) }; cancelDrawingDrag(); drag = null; e.stopImmediatePropagation(); }
 }, true);
 window.addEventListener('pointermove', (e) => {
   if (!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -7291,8 +7405,13 @@ cv.addEventListener('pointerup', (e) => {
     saveState();
     if (drag.side !== 'right') toast('Gösterge ölçeği güncellendi.');
   }
-  if (drag && (drag.mode === 'handle' || drag.mode === 'body') && drag.moved) {
-    pushDrawHist(drag.snap); saveState(); renderObjTree();
+  if (drawDragBackup) {
+    const {rows}=drawDragBackup;
+    drawDragBackup=null;
+    if (drag?.moved) {
+      pushDrawHist(rows);
+      commitDrawingChanges();
+    }
   }
   if (drag && drag.mode === 'measure') { drag = null; sched(); return; }
   drag = null; sched();
@@ -7549,8 +7668,9 @@ function renderLeftTools() {
     `<button class="tbtn" data-fly="remove" aria-controls="drawFlyout" aria-expanded="false" title="Kaldırma seçenekleri">${svgIcon('trash',23,1.45)}</button>`;
   nav.insertBefore(layersButton,nav.querySelector('[data-fly=remove]'));
   syncDrawMenuButton();
-  $('#topUndoBtn').disabled = !histPast.length;
-  $('#topRedoBtn').disabled = !histFuture.length;
+  const {past,future}=drawHistory();
+  $('#topUndoBtn').disabled = !past.length;
+  $('#topRedoBtn').disabled = !future.length;
   for (const button of nav.querySelectorAll('button[title]')) button.setAttribute('aria-label',button.title);
 }
 
@@ -8036,7 +8156,8 @@ function journalQuote(symbol) {
     || (symbol.c==='bist'?'TRY':symbol.c==='abd'?'USD':symbol.c==='japonya'?'JPY':symbol.c==='cin'?(symbol.id.endsWith('.HK')?'HKD':'CNY'):'');
 }
 function positionSnapshot(drawingId, symbol=curSym.s) {
-  return Array.isArray(state.journal) ? state.journal.find(row=>row.source==='projection' && row.drawId===drawingId && row.sym===symbol) : null;
+  return Array.isArray(state.journal) ? state.journal.find(row=>row.source==='projection' &&
+    row.drawId===drawingId && row.sym===symbol && (row.drawWorkspace || '')===state.drawWorkspace) : null;
 }
 function isTrackedPosition(drawing) {
   return Boolean(DE.TOOL_MAP[drawing.type]?.pos && positionSnapshot(drawing.id));
@@ -8127,7 +8248,7 @@ function savePositionTicket(drawing) {
     return false;
   }
   const plan = { ...stats, anchor, source:'projection', sym:curSym.s, tf:existing?.tf || curTf.k,
-    drawId:drawing.id, side:drawing.type==='longpos'?'LONG':'SHORT', quote:journalQuote(curSym), status:'pending' };
+    drawId:drawing.id, drawWorkspace:state.drawWorkspace, side:drawing.type==='longpos'?'LONG':'SHORT', quote:journalQuote(curSym), status:'pending' };
   if (existing) {
     const changed = ['anchor','entry','stop','target','tf'].some(key=>plan[key]!==existing[key]);
     if (!changed) plan.checked = existing.checked;
@@ -8146,7 +8267,7 @@ function openDrawSettings(id, tab) {
   const d = drawingsOf().find(x => x.id === id); if (!d) return;
   const def = DE.TOOL_MAP[d.type] || {};
   dsSymbol = curSym.s;
-  dsId = id; dsTab = tab || (def.pos?'position':'style'); dsBackup = JSON.parse(JSON.stringify(drawingsOf()));
+  dsId = id; dsTab = tab || (def.pos?'position':'style'); dsBackup = structuredClone(drawingsForSymbol(curSym.s));
   $('#drawSetTitle').innerHTML = `${svgIcon(d.type,18)}<span>${esc(def.label || d.type)}</span>`;
   $('#drawSetModal').classList.remove('hidden');
   renderDrawSettings();
@@ -8232,7 +8353,10 @@ function renderDrawSettings() {
     }
   } else {
     const v = st.vis || { m:true, h:true, d:true, w:true };
-    body.innerHTML = '<p class="note" style="margin-bottom:8px">Çizimin hangi zaman dilimlerinde görüneceğini seçin:</p>' +
+    body.innerHTML = `<label class="set-row"><span>Grafik kapsamı</span><select class="sel" data-draw-scope>
+      <option value="symbol" ${!Number.isInteger(d.pane)?'selected':''}>Düzendeki aynı parite</option>
+      <option value="pane" ${Number.isInteger(d.pane)?'selected':''}>Bu panel</option>
+    </select></label>` +
       [['m','Dakikalar'],['h','Saatler'],['d','Günler'],['w','Haftalar']].map(([k,l]) =>
         `<div class="set-row"><span>${l}</span><input type="checkbox" data-dsvis="${k}" ${v[k]!==false?'checked':''}></div>`
       ).join('');
@@ -8276,6 +8400,11 @@ $('#drawSetBody').addEventListener('change', (e) => {
   const d = drawingsOf().find(x => x.id === dsId); if (!d) return;
   const el = e.target;
   if (el.dataset.fbon != null) { d.style.levels[+el.dataset.fbon].on = el.checked; sched(); return; }
+  if (el.hasAttribute('data-draw-scope')) {
+    if (el.value==='pane') d.pane=state.splitActive;
+    else delete d.pane;
+    sched();
+  }
   if (el.dataset.dsvis) { if (!d.style.vis) d.style.vis = { m:true, h:true, d:true, w:true }; d.style.vis[el.dataset.dsvis] = el.checked; sched(); return; }
 });
 $('#drawSetBody').addEventListener('click', (e) => {
@@ -8307,11 +8436,11 @@ $('#drawSetOk').onclick = () => {
   if (drawing && DE.TOOL_MAP[drawing.type]?.pos && !savePositionTicket(drawing)) return;
   if (dsBackup) pushDrawHist(dsBackup);
   dsBackup = null; dsId = null; dsSymbol = null; $('#drawSetModal').classList.add('hidden');
-  saveState(); renderObjTree(); renderFloatBar(); sched();
+  commitDrawingChanges();
   if (drawing && DE.TOOL_MAP[drawing.type]?.pos) updateTradeJournal();
 };
 $('#drawSetClose').onclick = $('#drawSetCancel').onclick = () => {
-  if (dsBackup) state.draw[dsSymbol] = dsBackup;
+  if (dsBackup) setSymbolDrawings(dsBackup,dsSymbol);
   dsBackup = null; dsId = null; dsSymbol = null; $('#drawSetModal').classList.add('hidden');
   renderObjTree(); renderFloatBar(); sched();
 };
@@ -8576,12 +8705,17 @@ function renderSplitLayout() {
 
 function activateSplitPane(index) {
   if (index === state.splitActive || index < 0 || index >= 8) return;
+  closeDrawingEdits();
+  selectedDrawId = null;
   splitViews.set(state.splitActive,{bw:view.bw, off:view.off, manual:view.manual ? {...view.manual} : null});
   const slot = splitSlot(index), nextView = splitViews.get(index) || {bw:8, off:6, manual:null};
   const symbol = resolveSym(slot.symbol), tf = ALL_TFS.find(row => row.k === slot.tf);
   state.splitActive = index;
   const unchanged = curSym.s === symbol.s && curTf.k === tf.k;
-  if (unchanged) { ++chartRangeRequest; clearChartRange(); Object.assign(view,nextView); saveState(); }
+  if (unchanged) {
+    ++chartRangeRequest; clearChartRange(); Object.assign(view,nextView); saveState();
+    renderObjTree(); renderFloatBar(); renderLeftTools();
+  }
   else {
     curTf = tf; state.tfKey = tf.k; renderTfs();
     pickSym(symbol,nextView);
@@ -8616,7 +8750,7 @@ function readSplitBars(slot) {
   return cached || emptySplitBars;
 }
 
-function paintSplitPreview(canvas, data, css, slot) {
+function paintSplitPreview(canvas, data, css, slot, pane) {
   const w = canvas.clientWidth, h = canvas.clientHeight;
   if (!w || !h) return;
   const dpr = window.devicePixelRatio || 1, width = Math.round(w*dpr), height = Math.round(h*dpr);
@@ -8677,6 +8811,24 @@ function paintSplitPreview(canvas, data, css, slot) {
       }
     });
   }
+  const drawRows=state.showDraw ? confirmedDrawingRows(slot.symbol) : emptyDrawings;
+  if (drawRows.length) {
+    const frame=ALL_TFS.find(item=>item.k===slot.tf);
+    const category=tfCatOf(frame);
+    const offset=source.length-visible.length, digits=resolveSym(slot.symbol)?.d ?? 2;
+    const idx=t=>drawingTimeIndex(source,frame.ms,t), xi=i=>x(i-offset);
+    const env={ctx:cx,W:plotWidth,H:plotHeight,toX:t=>xi(idx(t)),toY:p=>y(p)-top,
+      xi,idx,ix:px=>px/step-.6+offset,price:py=>head-py/plotHeight*(head-tail),
+      tf:frame.ms,candles:source,fmt:p=>fmt(p,digits)};
+    cx.save(); cx.translate(0,top);
+    cx.beginPath(); cx.rect(0,0,plotWidth,plotHeight); cx.clip();
+    for (const row of drawRows) {
+      if (!drawingInPane(row,pane) || row.hidden || row.style?.vis?.[category]===false) continue;
+      const drawing=migrateDrawing(row);
+      DE.paint(cx,DE.build(drawing,env),drawing,false);
+    }
+    cx.restore();
+  }
   const last = data.at(-1), previous = data.at(-2);
   const color = last.c >= (previous?.c ?? last.o) ? up : down;
   cx.textAlign = 'right'; cx.fillStyle = color;
@@ -8697,11 +8849,13 @@ function syncSplitCanvases() {
     const slot = splitSlot(index), data = readSplitBars(slot), last = data.at(-1);
     const key = slot.symbol+'_'+slot.tf;
     const frame = [style,key,state.set.prec,resolveSym(slot.symbol)?.d,canvas.clientWidth,canvas.clientHeight,data.length,
+      state.showDraw,drawingRevision,state.drawWorkspace,
       Boolean(!data.length && splitFeeds.get(key)?.pending)].join('|');
     const previous = splitPreviewSnapshots.get(canvas);
-    if (previous?.frame === frame && previous.data === data && previous.last === last) return;
-    paintSplitPreview(canvas,data,css,slot);
-    splitPreviewSnapshots.set(canvas,{frame,data,last});
+    const drawings=confirmedDrawingRows(slot.symbol);
+    if (previous?.frame === frame && previous.data === data && previous.last === last && previous.drawings===drawings) return;
+    paintSplitPreview(canvas,data,css,slot,index);
+    splitPreviewSnapshots.set(canvas,{frame,data,last,drawings});
   });
 }
 
@@ -9590,12 +9744,13 @@ symq.addEventListener('keydown',event=>{
 });
 
 function pickSym(x, paneView = null) {
+  closeDrawingEdits();
   curSym = regSym(x); state.symKey = curSym.s; rememberSplitMarket(); saveState(); clearChartRange(); ++chartRangeRequest;
   symq.value = curSym.s;
   updateTopSessionDot();
   closeAllPops();
   loadBars(paneView);
-  selectedDrawId = null; histPast.length = 0; histFuture.length = 0; renderFloatBar(); renderLeftTools(); renderWatchlist(); renderObjTree(); renderAlarms();
+  selectedDrawId = null; renderFloatBar(); renderLeftTools(); renderWatchlist(); renderObjTree(); renderAlarms();
 }
 function updateTopSessionDot() {
   const open = isSessionOpen(curSym);
@@ -9714,6 +9869,7 @@ $('#tfs').addEventListener('click', (e) => { const b = e.target.closest('[data-t
 function setTimeframe(k) {
   const tf = ALL_TFS.find(x => x.k === k); if (!tf) return;
   if (curTf.k===k && (isLoading || bars.length)) { closeAllPops(); return; }
+  closeDrawingEdits();
   curTf = tf; state.tfKey = k; rememberSplitMarket(); saveState(); renderTfs(); clearChartRange(); closeAllPops(); const loading = loadBars();
   const chartRequest = loadSeq;
   loading.then(()=>{
@@ -14471,7 +14627,7 @@ function isPineEventSrc(src) {
   return s.startsWith('pine_sig:') || s.startsWith('pine_ac:') || s.startsWith('pine_al:') || s.startsWith('pine_ord:') || s.startsWith('pine_ord_buy:') || s.startsWith('pine_ord_sell:') || s.startsWith('ev:');
 }
 
-function getAvailableAlertSources(symKey, selected = null) {
+function getAvailableAlertSources(symKey, selected = null, workspace=state.drawWorkspace) {
   const opts = [{ id:'price', group:'price', label:`${symKey} · Fiyat` }];
 
   if (isIndicatorEnabled('volume')) opts.push({id:'ind:volume',group:'series',label:'Hacim'});
@@ -14526,8 +14682,9 @@ function getAvailableAlertSources(symKey, selected = null) {
     opts.push({ id:'ind:tpo_val', group:'series',study:'ind:tpo_poc',studyName:'TPO', label:'TPO · VAL (Değer Alanı Alt)' });
   }
 
-  // ALL Drawings on this symbol
-  const drs = (state.draw[symKey] || []).map(migrateDrawing);
+  const drs = drawingsForSymbol(symKey,workspace).filter(d=>
+    workspace!==state.drawWorkspace || symKey!==curSym.s || drawingInPane(d) || editAlarmId
+  ).map(migrateDrawing);
   drs.forEach((d, idx) => {
     if (d.pts && d.pts.length) {
       const def = DE.TOOL_MAP[d.type] || {};
@@ -14552,8 +14709,9 @@ function renderGroupedSourceOptions(srcs, excludeEvents = false) {
   }).join('');
 }
 
-function getDrawingPriceAt(symKey, drawId, ts) {
-  const d = (state.draw[symKey] || []).map(migrateDrawing).find(x => x.id === drawId);
+function getDrawingPriceAt(symKey, drawId, ts, workspace='') {
+  const row=confirmedDrawingRows(symKey,workspace).find(item=>item.id===drawId);
+  const d=row && migrateDrawing(row);
   if (!d || !d.pts || !d.pts.length) return null;
   if (['hline','hray','crossline','pricelabel','flag','arrowup','arrowdown','text','note','comment','emoji'].includes(d.type)) return d.pts[0].p;
   if (d.pts.length >= 2) {
@@ -14572,7 +14730,7 @@ function evalAlertSeriesValue(a, barArr) {
   if (src === 'price') return liveP;
   if (src.startsWith('drawing:')) {
     const ts = barArr && barArr.length ? barArr[barArr.length-1].t : Date.now();
-    return getDrawingPriceAt(a.sym, src.slice(8), ts);
+    return getDrawingPriceAt(a.sym, src.slice(8), ts, a.drawWorkspace || '');
   }
   if (src.startsWith('ind:tpo_') && MODS.tpo.days.length) {
     const d0 = MODS.tpo.days[MODS.tpo.days.length - 1];
@@ -15129,7 +15287,10 @@ function alarmSourceStudy(src) {
 function refreshTvaStudy(requested='', target='') {
   const symbol = resolveSym($('#tvaSymIn').value.trim()) || curSym;
   const sourceRows = symbol.s===curSym.s ? bars : [];
-  const all = getAvailableAlertSources(symbol.s,target || $('#tvaTargetMode').value==='series' ? null : new Set([tvaStudy]));
+  const editing=state.alarms.find(item=>item.id===editAlarmId);
+  const workspace=editing && [editing.src,editing.targetSer].some(src=>src?.startsWith('drawing:'))
+    ? editing.drawWorkspace || '' : state.drawWorkspace;
+  const all = getAvailableAlertSources(symbol.s,target || $('#tvaTargetMode').value==='series' ? null : new Set([tvaStudy]),workspace);
   const chartEntries = [...new Map(all.filter(option=>!option.id.startsWith('pine')).map(option=>{
     const key=option.study || alarmSourceStudy(option.id);
     return [key,{key,label:option.studyName || option.label}];
@@ -15203,7 +15364,7 @@ function defaultStudyThreshold() {
   if (level && !isPineEventSrc($('#tvaSrcSel').value)) $('#tvaVal1').value=level.dataset.alarmLevel;
 }
 
-function indicatorAlarmBarValue(src, index, frame, symbol, rows, out) {
+function indicatorAlarmBarValue(src, index, frame, symbol, rows, out, workspace) {
   if (index < 0) return null;
   const [,uid,plot] = src.split(':');
   if (src.startsWith('pine:')) {
@@ -15214,7 +15375,7 @@ function indicatorAlarmBarValue(src, index, frame, symbol, rows, out) {
   if (src === 'ind:volume') return rows[index].v;
   if (src === 'ind:czf') return computeCzfSignals(rows).pos[index];
   if (src === 'ind:arsi') return arsiAlarmPlots(rows,activeArsiMtf(),frame)[0]?.v[index];
-  if (src.startsWith('drawing:')) return getDrawingPriceAt(symbol.s,src.slice(8),rows[index].t);
+  if (src.startsWith('drawing:')) return getDrawingPriceAt(symbol.s,src.slice(8),rows[index].t,workspace || '');
   if (src.startsWith('ind:tpo_') && (symbol.s!==curSym.s || frame.k!==curTf.k)) return null;
   return evalAlertSeriesValue({sym:symbol.s,src},rows.slice(0,index+1));
 }
@@ -15236,7 +15397,7 @@ function indicatorAlarmHit(alarm,index,frame,symbol,rows,out) {
       (kind==='pine_ord' || (kind==='pine_ord_buy' ? entry.action==='buy' : entry.action==='sell'))) || null;
     return null;
   }
-  const value = (src,at)=>indicatorAlarmBarValue(src,at,frame,symbol,rows,out);
+  const value = (src,at)=>indicatorAlarmBarValue(src,at,frame,symbol,rows,out,alarm.drawWorkspace);
   const target = at=>alarm.targetMode==='series' ? value(alarm.targetSer,at) : alarm.val1;
   const drawing = alarm.src.startsWith('drawing:');
   const cur = value(drawing?'price':alarm.src,index), goal = drawing ? value(alarm.src,index) : target(index);
@@ -15745,6 +15906,10 @@ $('#tvaSaveBtn').onclick = async () => {
     status: 'active', createdAt: Date.now(), lastTriggeredAt: 0, fireCount: 0
   };
   const previous=state.alarms.find(item=>item.id===editAlarmId);
+  if ([obj.src,obj.targetSer].some(src=>src?.startsWith('drawing:'))) {
+    obj.drawWorkspace=previous && [previous.src,previous.targetSer].some(src=>src?.startsWith('drawing:'))
+      ? previous.drawWorkspace || '' : state.drawWorkspace;
+  }
   if ($('#tvaServerEnabled').checked && !$('#tvaServerRsi').hidden) {
     const length=Number($('#tvaServerLength').value);
     if (!pushConfig?.serverIndicatorAlarms || !sharedGroup) {toast($('#tvaFrameStatus').textContent);return;}
@@ -16013,7 +16178,12 @@ $('#alList').addEventListener('click', (e) => {
   if (dHdr && !$('#dsAlarmQuick')) {
     const b = document.createElement('button'); b.id = 'dsAlarmQuick'; b.className = 'btn line'; b.style.cssText = 'height:24px;padding:0 7px;margin-left:auto;margin-right:6px;color:#facc15;font-size:11px';
     b.title = 'Bu çizimde alarm oluştur'; b.textContent = '⏰ Alarm';
-    b.onclick = () => { if (dsId) { $('#drawSetModal').classList.add('hidden'); openTvAlarmModal({ src: 'drawing:' + dsId }); } };
+    b.onclick = () => {
+      const id=dsId;
+      if (!id) return;
+      $('#drawSetCancel').click();
+      openTvAlarmModal({src:'drawing:'+id});
+    };
     dHdr.insertBefore(b, dHdr.lastElementChild);
   }
 })();
@@ -16023,16 +16193,16 @@ function renderObjTree() {
   $('#objCount').textContent = String(dr.length);
   $('#objList').innerHTML = dr.length ? dr.slice().reverse().map(d => {
     const def = DE.TOOL_MAP[d.type] || {}, st = d.style || {};
-    return `<div class="obj-row ${selectedDrawId===d.id?'sel':''}" data-oid="${d.id}">
-      <span style="width:8px;height:8px;border-radius:50%;background:${st.color||'#3d7bff'};flex-shrink:0"></span>
+    return `<div class="obj-row ${selectedDrawId===d.id?'sel':''}" data-oid="${esc(d.id)}">
+      <span style="width:8px;height:8px;border-radius:50%;background:${esc(st.color||'#3d7bff')};flex-shrink:0"></span>
       ${svgIcon(d.type, 15)}
-      <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;${d.hidden?'text-decoration:line-through;opacity:.5':''}">${esc(def.label||d.type)}</span>
-      <button class="obj-act" data-oact="alarm" data-oid="${d.id}" title="Bu çizimde alarm ekle" style="color:#facc15">⏰</button><button class="obj-act" data-oact="set" data-oid="${d.id}" title="Ayarlar">${svgIcon('settings',13)}</button>
-      <button class="obj-act ${d.locked?'on':''}" data-oact="lock" data-oid="${d.id}" title="Kilitle">${svgIcon(d.locked?'lock':'unlock',13)}</button>
-      <button class="obj-act ${d.hidden?'on':''}" data-oact="hide" data-oid="${d.id}" title="Gizle/Göster">${svgIcon(d.hidden?'eyeoff':'eye',13)}</button>
-      <button class="obj-act danger" data-oact="del" data-oid="${d.id}" title="Sil">${svgIcon('trash',13)}</button>
+      <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;${d.hidden?'text-decoration:line-through;opacity:.5':''}">${esc(def.label||d.type)}${Number.isInteger(d.pane)?' · Bu panel':''}</span>
+      <button class="obj-act" data-oact="alarm" data-oid="${esc(d.id)}" title="Bu çizimde alarm ekle" style="color:#facc15">⏰</button><button class="obj-act" data-oact="set" data-oid="${esc(d.id)}" title="Ayarlar">${svgIcon('settings',13)}</button>
+      <button class="obj-act ${d.locked?'on':''}" data-oact="lock" data-oid="${esc(d.id)}" title="Kilitle">${svgIcon(d.locked?'lock':'unlock',13)}</button>
+      <button class="obj-act ${d.hidden?'on':''}" data-oact="hide" data-oid="${esc(d.id)}" title="Gizle/Göster">${svgIcon(d.hidden?'eyeoff':'eye',13)}</button>
+      <button class="obj-act danger" data-oact="del" data-oid="${esc(d.id)}" title="Sil">${svgIcon('trash',13)}</button>
     </div>`;
-  }).join('') : '<p class="note" style="padding:8px">Bu paritede henüz çizim yok. Soldaki 64 araçlık çubuktan bir araç seçip grafiğe çizin.</p>';
+  }).join('') : '<p class="note" style="padding:8px">Bu grafikte çizim yok.</p>';
 }
 $('#objList').addEventListener('click', (e) => {
   const act = e.target.closest('[data-oact]');
@@ -16190,7 +16360,7 @@ $('#dlWorkerBtn').onclick = () => {
   toast('worker.js v2 indirildi (Cloudflare Workers için hazır).');
 };
 $('#exportJsonBtn').onclick = () => {
-  const blob = new Blob([JSON.stringify({ ...state, ...csSnap, worker:CFG.worker, chartPresets:readChartPresets(), chartAutosave:readChartAutosave() }, null, 2)], { type:'application/json' });
+  const blob = new Blob([JSON.stringify({ ...committedChartState(), worker:CFG.worker, chartPresets:readChartPresets(), chartAutosave:readChartAutosave() }, null, 2)], { type:'application/json' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'PusulaChart_Yedek.json'; a.click();
   toast('Tüm ayarlar ve listeler JSON olarak yedeklendi.');
 };
@@ -16206,7 +16376,10 @@ $('#importJsonFile').onchange = (e) => {
       for (const k of ['stat', 'trade', 'ev']) chart[k] = { ...DEF_STATE.set[k], ...d.set?.[k] };
       const worker = d.worker === '' || (typeof d.worker === 'string' && /^https:\/\//.test(d.worker)) ? cleanWorkerUrl(d.worker) : CFG.worker;
       if (csDialog.open) closeChartSettings(false);
-      Object.keys(DEF_STATE).forEach(k => { if (k!=='chartPresets' && d[k]!==undefined) state[k]=d[k]; });
+      closeDrawingEdits();
+      const workspaceFields=['chartPresets','draw','drawWorkspace','drawWorkspaces','mainWorkspace'];
+      Object.keys(DEF_STATE).forEach(k => { if (!workspaceFields.includes(k) && d[k]!==undefined) state[k]=d[k]; });
+      restoreDrawingBackup(d);
       mergeChartPresetBackup(d.chartPresets);
       const archived=d.chartAutosave;
       const currentAutosave=readChartAutosave();
@@ -16227,8 +16400,15 @@ $('#importJsonFile').onchange = (e) => {
       if (CFG.worker !== worker) updateWorkerSetting(worker);
       applyWorkspaceLook(state.workspaceLook);
       applyTheme(state.theme, false); rebuildFmt(); syncCtypeIcon(); syncCorner(); renderLeftTools();
-      saveState(); curSym = resolveSym(state.symKey)||SYMS[0]; curTf = ALL_TFS.find(x=>x.k===state.tfKey)||ALL_TFS[6];
-      renderFavBar(); renderTfs(); renderWatchlist(); renderCalendar(); loadNews(false); loadCalendar(); loadBars(); toast('Yedek başarıyla geri yüklendi.');
+      splitViews.clear();
+      state.splitLayout=splitLayoutId(state.splitLayout);
+      if (!Array.isArray(state.splitPanes)) state.splitPanes=[];
+      normalizeWorkspacePane();
+      curTf=ALL_TFS.find(x=>x.k===state.tfKey)||ALL_TFS[6];
+      pickSym(resolveSym(state.symKey)||SYMS[0]);
+      renderSplitLayout(); renderFavBar(); renderTfs(); renderCalendar(); loadNews(false); loadCalendar();
+      lastAutoFingerprint=JSON.stringify(capturePreset('layout'));
+      toast(saveState() ? 'Yedek başarıyla geri yüklendi.' : 'Yedek açıldı ancak tarayıcıya kaydedilemedi.');
     } catch (_) { toast('Geçersiz JSON dosyası.'); }
   };
   rd.readAsText(f); e.target.value = '';
@@ -18227,6 +18407,7 @@ function showMarketChartStatus(message='') {
 function clearMarketChart(keepImage=false) {
   clearChartCursor();
   updateMagnetIndicator(null);
+  cancelDrawingDrag();
   bars = [];
   mouse = drag = null;
   chartWheelInputs.length = 0;
@@ -18903,27 +19084,74 @@ const presetKind = $('#chartPresetKind');
 const presetList = $('#chartPresetList');
 const presetStatus = $('#chartPresetStatus');
 
-function captureIndicators() {
+function captureIndicators(source) {
   return {
-    ind: state.ind, indCfg: state.indCfg, indScale: state.indScale,
-    indAppearance:state.indAppearance, modCfg:state.modCfg, flowVenues:state.flowVenues,
-    hiddenIndicators: state.hiddenIndicators, arsiPaneHidden: state.arsiPaneHidden,
-    hideInd: state.hideInd, vol: state.set.vol, pine: state.pine, activeScripts: state.lib.act,
-    userScripts: state.lib.user.filter(script => state.lib.act.some(active => active.id === script.id))
+    ind:source.ind, indCfg:source.indCfg, indScale:source.indScale,
+    indAppearance:source.indAppearance, modCfg:source.modCfg, flowVenues:source.flowVenues,
+    hiddenIndicators:source.hiddenIndicators, arsiPaneHidden:source.arsiPaneHidden,
+    hideInd:source.hideInd, vol:source.set.vol, pine:source.pine, activeScripts:source.lib.act,
+    userScripts:source.lib.user.filter(script=>source.lib.act.some(active=>active.id===script.id))
   };
 }
 
 function capturePreset(kind) {
-  const indicators = captureIndicators();
-  if (kind === 'indicators') return indicators;
-  const settings = { ...state.set };
+  const confirmed=committedChartState();
+  const indicators=captureIndicators(confirmed);
+  if (kind==='indicators') return indicators;
+  const settings={...confirmed.set};
   for (const key of ['alarmSound','alarmPopup','alarmCol','alarmStyle','trade']) delete settings[key];
-  return {
-    indicators, settings, symKey:curSym.s, tfKey:curTf.k, type:state.type, theme:state.theme,
-    splitLayout: state.splitLayout, splitPanes: state.splitPanes, splitActive: state.splitActive, showDraw: state.showDraw,
-    indicatorPanesCollapsed: state.indicatorPanesCollapsed, paneHeights:state.paneHeights,
-    drawings: state.draw[curSym.s] || [], compareSymbols: comparisonKeys()
-  };
+  const {type,theme,splitLayout,splitPanes,splitActive,showDraw,indicatorPanesCollapsed,paneHeights,drawWorkspace}=confirmed;
+  return {indicators,settings,symKey:curSym.s,tfKey:curTf.k,type,theme,splitLayout,splitPanes,splitActive,
+    showDraw,indicatorPanesCollapsed,paneHeights,drawWorkspace,
+    drawingsBySymbol:drawWorkspace ? confirmed.drawWorkspaces[drawWorkspace] : confirmed.draw,
+    compareSymbols:comparisonKeys()};
+}
+
+function drawingBookFromPreset(snapshot,symbol) {
+  if (snapshot.drawingsBySymbol && typeof snapshot.drawingsBySymbol==='object' && !Array.isArray(snapshot.drawingsBySymbol)) {
+    return normalizedDrawingBook(snapshot.drawingsBySymbol);
+  }
+  if (Array.isArray(snapshot.drawings)) return {[symbol]:normalizedDrawingRows(snapshot.drawings)};
+  return null;
+}
+
+function restoreDrawingBackup(backup) {
+  if (Object.hasOwn(backup,'draw')) state.draw=normalizedDrawingBook(backup.draw);
+  Object.assign(state.drawWorkspaces,normalizedDrawingWorkspaces(backup.drawWorkspaces));
+  if (Object.hasOwn(backup,'drawWorkspace') || Object.hasOwn(backup,'draw')) {
+    state.drawWorkspace=Object.hasOwn(state.drawWorkspaces,backup.drawWorkspace) ? backup.drawWorkspace : '';
+  }
+  if (backup.mainWorkspace && typeof backup.mainWorkspace==='object') state.mainWorkspace=backup.mainWorkspace;
+  drawHistories.clear();
+  selectedDrawId=null;
+}
+
+function rememberMainWorkspace() {
+  const snapshot=structuredClone(capturePreset('layout'));
+  delete snapshot.drawingsBySymbol;
+  state.mainWorkspace=snapshot;
+}
+
+function openDrawingWorkspace(workspace,snapshot,symbol,restoreDrawings) {
+  if (workspace && !state.drawWorkspace) rememberMainWorkspace();
+  const before=activeDrawingBook(workspace);
+  const seed=drawingBookFromPreset(snapshot,symbol);
+  state.drawWorkspace=workspace;
+  if (!restoreDrawings && (!workspace || Object.hasOwn(state.drawWorkspaces,workspace))) return;
+  const book=seed ? (restoreDrawings && !snapshot.drawingsBySymbol ? {...before,...seed} : seed) : before;
+  if (restoreDrawings) {
+    for (const key of new Set([...Object.keys(before),...Object.keys(book)])) {
+      const rows=before[key] || [];
+      if (JSON.stringify(rows)!==JSON.stringify(book[key] || [])) pushDrawHist(rows,key);
+    }
+  }
+  setDrawingBook(book);
+}
+
+function normalizeWorkspacePane() {
+  const count=SPLIT_LAYOUTS.get(state.splitLayout).tiles.length;
+  const limit=count===1 ? 8 : count;
+  if (!Number.isInteger(state.splitActive) || state.splitActive<0 || state.splitActive>=limit) state.splitActive=0;
 }
 
 function restoreIndicators(snapshot) {
@@ -18948,7 +19176,7 @@ function restoreIndicators(snapshot) {
   wlSignals.clear();
 }
 
-function restorePreset(preset) {
+function restorePreset(preset, {workspace=chartPresetKey(preset),restoreDrawings=false}={}) {
   const snapshot = structuredClone(preset.snapshot);
   if (preset.kind === 'indicators') {
     restoreIndicators(snapshot);
@@ -18962,6 +19190,8 @@ function restorePreset(preset) {
     const timeframe = ALL_TFS.find(item => item.k === snapshot.tfKey);
     if (!symbol || !timeframe) throw new Error('Sembol veya zaman dilimi bulunamadı.');
     const marketChanged = symbol.s !== curSym.s || timeframe.k !== curTf.k;
+    closeDrawingEdits();
+    openDrawingWorkspace(workspace,snapshot,symbol.s,restoreDrawings);
     Object.assign(state.set, snapshot.settings);
     state.compareSymbols = snapshot.compareSymbols || [];
     restoreIndicators(snapshot.indicators || {});
@@ -18970,14 +19200,11 @@ function restorePreset(preset) {
     if (typeof snapshot.theme==='string') applyTheme(snapshot.theme,false);
     state.splitLayout = splitLayoutId(snapshot.splitLayout);
     state.splitPanes = Array.isArray(snapshot.splitPanes) ? snapshot.splitPanes.slice(0,8) : [];
-    const count = SPLIT_LAYOUTS.get(state.splitLayout).tiles.length;
-    state.splitActive = Number.isInteger(snapshot.splitActive) && snapshot.splitActive >= 0 && snapshot.splitActive < (count===1 ? 8 : count) ? snapshot.splitActive : 0;
+    state.splitActive=snapshot.splitActive;
+    normalizeWorkspacePane();
     splitViews.clear();
     if (typeof snapshot.indicatorPanesCollapsed === 'boolean') state.indicatorPanesCollapsed = snapshot.indicatorPanesCollapsed;
     if (snapshot.paneHeights) state.paneHeights = snapshot.paneHeights;
-    const previousDrawings = Object.hasOwn(state.draw, symbol.s) ? state.draw[symbol.s] : [];
-    const savedDrawings=Array.isArray(snapshot.drawings) ? snapshot.drawings : previousDrawings;
-    Object.defineProperty(state.draw,symbol.s,{value:savedDrawings,writable:true,configurable:true,enumerable:true});
     curTf = timeframe;
     state.tfKey = timeframe.k;
     Object.assign(view, { bw: 8, off: 6, manual: null });
@@ -18992,7 +19219,6 @@ function restorePreset(preset) {
     syncCtypeIcon();
     renderTfs();
     pickSym(symbol);
-    if (JSON.stringify(previousDrawings)!==JSON.stringify(savedDrawings)) pushDrawHist(previousDrawings);
     renderSplitLayout();
     renderWlContext();
     syncCorner();
@@ -19020,15 +19246,11 @@ function renderPresetAutosave() {
 
 function saveAutomaticLayout(force=false) {
   const previous=readChartAutosave();
-  if ((!previous.enabled && !force) || csSnap || dsBackup) return false;
+  if (!previous.enabled && !force) return false;
   try {
     const snapshot=capturePreset('layout');
     const fingerprint=JSON.stringify(snapshot);
     if (!force && lastAutoFingerprint===fingerprint) return true;
-    if (!force && lastAutoFingerprint===null && previous.snapshot) {
-      lastAutoFingerprint=fingerprint;
-      return true;
-    }
     localStorage.setItem(CHART_AUTOSAVE_KEY,JSON.stringify({enabled:true,snapshot,updatedAt:Date.now()}));
     lastAutoFingerprint=fingerprint;
     autoStorageError=false;
@@ -19055,7 +19277,13 @@ presetAutoToggle.onchange = () => {
 };
 presetAutoLoad.onclick=()=>{
   const saved=readChartAutosave();
-  if (saved.snapshot) loadChartPreset({kind:'layout',name:'Otomatik kayıt',snapshot:saved.snapshot});
+  if (!saved.snapshot) return;
+  const workspace=isDrawingWorkspace(saved.snapshot.drawWorkspace) ? saved.snapshot.drawWorkspace : '';
+  loadChartPreset({kind:'layout',name:'Otomatik kayıt',snapshot:saved.snapshot},{workspace,restoreDrawings:true});
+};
+$('#chartWorkspaceHome').onclick=()=>{
+  const snapshot=state.mainWorkspace || capturePreset('layout');
+  loadChartPreset({kind:'layout',name:'Ana çalışma alanı',snapshot},{workspace:''});
 };
 
 setInterval(() => {
@@ -19091,8 +19319,11 @@ window.addEventListener('storage',event=>{
 function renderPresets() {
   presetList.replaceChildren();
   const records=readChartPresets();
+  const active=records.find(item=>chartPresetKey(item)===state.drawWorkspace);
+  $('#chartWorkspaceName').textContent=active?.name || (state.drawWorkspace ? 'Açık çalışma alanı' : 'Ana çalışma alanı');
+  $('#chartWorkspaceHome').hidden=!state.drawWorkspace;
   $('#chartPresetEmpty').hidden=records.length>0;
-  $('#chartPresetHint').textContent=presetKind.value==='layout' ? 'Parite, çizimler ve göstergeler.' : 'Göstergeler ve ayarları.';
+  $('#chartPresetHint').textContent=presetKind.value==='layout' ? 'Pariteler, çizimler ve göstergeler bu düzende saklanır.' : 'Göstergeler ve ayarları.';
   for (const item of records) {
     const row=document.createElement('li');
     const label=document.createElement('div');
@@ -19102,16 +19333,28 @@ function renderPresets() {
     detail.textContent=item.kind==='layout'
       ? ['Düzen',item.snapshot.symKey,item.snapshot.tfKey].filter(Boolean).join(' · ')
       : 'Gösterge şablonu';
+    const key=chartPresetKey(item);
+    if (key===state.drawWorkspace) detail.textContent+=' · Açık';
     label.append(title,detail);
     row.append(label);
-    for (const [action,text] of [['load','Yükle'],['delete','Sil']]) {
+    const actions=[['load',item.kind==='layout'?'Aç':'Yükle']];
+    if (item.kind==='layout' && Object.hasOwn(state.drawWorkspaces,key)) {
+      const saved=drawingBookFromPreset(item.snapshot,item.snapshot.symKey);
+      const current=activeDrawingBook(key);
+      const changed=saved && (item.snapshot.drawingsBySymbol
+        ? JSON.stringify(saved)!==JSON.stringify(current)
+        : JSON.stringify(saved[item.snapshot.symKey])!==JSON.stringify(current[item.snapshot.symKey] || []));
+      if (changed) actions.push(['restore','Kayda dön']);
+    }
+    actions.push(['delete','Sil']);
+    for (const [action,text] of actions) {
       const button=document.createElement('button');
       button.type='button';
       button.className='btn line';
       button.textContent=text;
       button.setAttribute('aria-label',item.name+' · '+detail.textContent+' · '+text);
       button.dataset.presetAction=action;
-      button.dataset.presetKey=chartPresetKey(item);
+      button.dataset.presetKey=key;
       row.append(button);
     }
     presetList.append(row);
@@ -19131,9 +19374,9 @@ function writeChartPreset(key,record) {
   return true;
 }
 
-function loadChartPreset(record) {
+function loadChartPreset(record,options) {
   try {
-    restorePreset(record);
+    restorePreset(record,options);
     presetDialog.close();
     toast('“'+record.name+'” yüklendi.');
   } catch (error) {
@@ -19151,7 +19394,7 @@ $('#chartPresetBtn').onclick = () => {
 $('#chartPresetClose').onclick = () => presetDialog.close();
 presetKind.onchange = () => {
   presetStatus.textContent='';
-  $('#chartPresetHint').textContent=presetKind.value==='layout' ? 'Parite, çizimler ve göstergeler.' : 'Göstergeler ve ayarları.';
+  $('#chartPresetHint').textContent=presetKind.value==='layout' ? 'Pariteler, çizimler ve göstergeler bu düzende saklanır.' : 'Göstergeler ve ayarları.';
 };
 presetForm.onsubmit = event => {
   event.preventDefault();
@@ -19161,6 +19404,14 @@ presetForm.onsubmit = event => {
   if (readChartPresets().some(record=>chartPresetKey(record)===key) && !confirm('“'+name+'” güncellensin mi?')) return;
   const snapshot=capturePreset(kind);
   if (writeChartPreset(key,{kind,name,snapshot,updatedAt:Date.now()})) {
+    if (kind==='layout' && state.drawWorkspace!==key) {
+      if (!state.drawWorkspace) rememberMainWorkspace();
+      state.drawWorkspace=key;
+      setDrawingBook(structuredClone(snapshot.drawingsBySymbol));
+      for (const scope of drawHistories.keys()) if (JSON.parse(scope)[0]===key) drawHistories.delete(scope);
+      commitDrawingChanges();
+      renderPresets();
+    }
     presetName.value='';
     presetStatus.textContent='“'+name+'” kaydedildi.';
   }
@@ -19176,7 +19427,7 @@ presetList.onclick = event => {
       presetStatus.textContent='“'+record.name+'” silindi.';
       presetName.focus();
     }
-  } else loadChartPreset(record);
+  } else loadChartPreset(record,button.dataset.presetAction==='restore' ? {restoreDrawings:true} : undefined);
 };
 
 function unlockAlarmAudio() {
@@ -20075,6 +20326,7 @@ renderFavBar();
 renderTfs();
 renderAlarms();
 renderObjTree();
+if (readChartAutosave().snapshot) lastAutoFingerprint=JSON.stringify(capturePreset('layout'));
 if (state.sideTab === 'alarm') { state.sideTab = 'watch'; state.sideOpen = false; saveState(); }
 if (state.sideOpen && window.innerWidth >= 768) openSideTab(state.sideTab || 'watch', false);
 else $('#rightPanel').classList.add('hidden');
