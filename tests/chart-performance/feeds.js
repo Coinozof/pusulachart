@@ -13,6 +13,7 @@ window.mockBars=bars;
 window.fetch=async(input)=>{
   const u=new URL(input);
   if(u.pathname.endsWith('/klines')) {
+    if (window.mockMarketKlines) return window.mockMarketKlines(u);
     if(u.searchParams.get('symbol')==='BTCUSDT' && +u.searchParams.get('limit')===1000) await new Promise(r=>setTimeout(r,80));
     const limit=+u.searchParams.get('limit')||1000;
     const frame=u.searchParams.get('interval');

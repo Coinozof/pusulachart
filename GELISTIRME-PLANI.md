@@ -50,7 +50,8 @@ Başarı ölçütleri örnek veri kümesine bağlanır. Kesintiden sonra doğrul
 - **Oturum 2, veri kaynağı ve tarihsel kapsam.** Günlük ve haftalık Worker istekleri doğrulanmış zaman aralığıyla açılıyor. Kaynağın mum aralığı yanlışsa yanıt reddediliyor. Veriye eklenen seans içi fiyat işaretleri ayrı mum olarak işlenmiyor. **Ayarlar → Veri kaynakları → Grafikteki veri** bölümü kaynak, durum, aralık, yüklenen geçmiş, mum başlangıcı ve sağlayıcının verdiği zaman bilgilerini gösteriyor. Birim testleri `node --test tests/*.test.mjs` ile çalışır.
 - **Oturum 3, grafik akıcılığı.** Kütüphanedeki özgün CZF, OI, SMA ve RSI grafik hesapları arka planda çalışıyor. Aynı göstergeden bekleyen güncellemeler birikmeden son mum işleniyor. CZF ayrı bir iş parçacığı kullandığı için diğer göstergeler onun bitişini beklemiyor. Zaman dilimi değişirken fiyat grafiği önceki görüntüyü veri gelene kadar tutuyor. Ölçümler aşağıdadır.
 - **Oturum 4, çizim ve çalışma alanı.** Adlı düzenler bütün paritelerin çizimlerini saklar. Çizim ayarlarında kapsam aynı düzendeki parite veya tek panel olarak seçilebilir. Geri alma geçmişi düzen ve pariteye bağlıdır. Eski düzenler, otomatik kayıtlar ve JSON yedekleri test edildi.
-- **Sıradaki oturum.** Çoklu grafik eşitlemesi. Birbirinden bağımsız iki etkileşimli grafik kur ve sembol ile zaman dilimi eşitlemesini ayrı ayrı sınayarak açıp kapat.
+- **Oturum 5, çoklu grafik eşitlemesi.** Yan yana ve alt alta ikili düzende her fiyat grafiği kendi görünümünü, ölçeğini, paritesini ve zaman dilimini kullanır. Parite ve zaman dilimi eşitlemesi bağımsız açılır ve kapatılır. Görünümler ile eşitleme tercihleri düzen kayıtlarına ve JSON yedeğine dahil edilir.
+- **Sıradaki oturum.** Çoklu grafik imleç ve gezinme. İmleç, tarih aralığı ve panel büyütmesini sınayıp etkileşimi dört panele genişlet.
 
 ### Oturum 2 ölçüm kaydı
 
@@ -102,4 +103,14 @@ Tarayıcı akışını tekrar çalıştırmak için depo kökünde aşağıdaki 
 
 ```sh
 node tests/chart-performance/run.cjs index.html tests/drawing-workspace/scenario.js tests/drawing-workspace/seed.js
+```
+
+### Oturum 5 çoklu grafik doğrulaması
+
+- **Grafik yerleşimi → Eşitle** bölümünde **Parite** ve **Zaman dilimi** seçenekleri vardır. Bir seçenek açıldığında etkin panelin ilgili değeri diğer açık panellere uygulanır. Kapatıldığında o anda görünen değerler kalır ve sonraki değişiklikler bağımsız yapılır.
+- İkili düzende iki fiyat grafiğinde ayrı yakınlaştırma, kaydırma ve fiyat ölçeği vardır. Logaritmik ve yüzde ölçeği gibi tercihler de panel bazında saklanır. İkinci grafiğin fiyat eksenine çift tıklamak kendi ölçeğini sıfırlar. Panel başlığından etkinleştirilen grafik gösterge ve çizim araçlarını açar. Aktif olmayan farklı parite veya zaman dilimi yeni istekte en fazla 500 mumu gerçek piyasa kaynağından alır ve açıkken yaklaşık 15 saniyede bir yeniler.
+- Chromium'da 1366 × 768, 390 × 844 ve 320 × 640 boyutlarında ayrı BTC, ETH ve SOL verileri, her iki eşitleme anahtarı, geç dönen veri yanıtı, fare ve dokunma hareketleri, ölçekler, düzen geri yükleme ve yenileme sınandı. Önceki çizim ve çalışma alanı akışları da tekrar çalıştırıldı. Tek grafikte 320 px canlı çizim p95 tekrarı önceki sürümde 39,2 ms, bu sürümde 48,1 ms ölçüldü. Bu tekrar 32 ms hedefinin üzerinde kaldı.
+
+```sh
+node tests/chart-performance/run.cjs index.html tests/split-sync/scenario.js tests/split-sync/seed.js
 ```
