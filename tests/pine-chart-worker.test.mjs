@@ -1,0 +1,64 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { createContext, runInContext } from 'node:vm';
+
+const html = readFileSync(new URL('../index.html',import.meta.url),'utf8');
+function region(from,to) {
+  const start = html.indexOf(from);
+  const end = html.indexOf(to,start);
+  assert.ok(start>=0 && end>start);
+  return html.slice(start,end);
+}
+const engine = region('var PusulaPine','/* ===== Gösterge kataloğu:');
+const arsiTf = region('function arsiTfKey(','function arsiChartWindow(');
+const worker = region('function createPineChartRuntime()','function getPineChartWorker(');
+const day = 864e5;
+const start = Date.UTC(2026,8,1);
+const rows = (count,step)=>Array.from({length:count},(_,i)=>{
+  const c=100+Math.sin(i/10)*20+i/4;
+  return {t:start+i*step,closeTime:start+(i+1)*step,o:c-1,h:c+2,l:c-2,c,v:100};
+});
+function runtime() {
+  const context=createContext({});
+  runInContext(engine+arsiTf+worker,context);
+  return {engine:context.PusulaPine,run:context.createPineChartRuntime(),normalizeTf:context.arsiTfKey};
+}
+
+test('requests missing data and matches direct calculation with external and updated candles',()=>{
+  const {engine,run}=runtime();
+  const code=`//@version=5
+indicator("External prices")
+plot(request.security("TEST:FEED", "D", close), "External")
+plot(close, "Chart")`;
+  const chart=rows(40,day/4), feed=rows(10,day);
+  const options={compatV6:true,tf:'360',sym:'TEST:CHART',lastConfirmed:false,nowMs:chart.at(-1).t};
+  const job={id:1,code,chart,options,changes:[],frames:[],arsi:false};
+  assert.deepEqual(structuredClone(run(structuredClone(job))),{id:1,request:['TEST:FEED','D']});
+  const key='TEST:FEED|D';
+  const resolved={...job,id:2,chart:undefined,changes:[[key,feed]],frames:[key]};
+  const expected=bars=>engine.run(code,bars,{...options,ext:()=>feed});
+  assert.deepEqual(run(structuredClone(resolved)).out,expected(chart));
+  const last={...chart.at(-1),c:150,h:151};
+  const update={...resolved,id:3,last,changes:[]};
+  assert.deepEqual(run(structuredClone(update)).out,expected([...chart.slice(0,-1),last]));
+  const empty={...update,id:4,last:undefined,changes:[[key,[]]]};
+  const result=run(structuredClone(empty)).out;
+  assert.equal(result.need.length,0);
+  assert.ok(result.plots[0].v.every(Number.isNaN));
+});
+
+test('preserves the ARSI timeframe normalization and external series cache',()=>{
+  const {engine,run,normalizeTf}=runtime();
+  const code=`//@version=5
+indicator("Normalized MTF")
+plot(request.security(syminfo.tickerid, "D", ta.sma(close, 3)), "Daily average")
+plot(request.security(syminfo.tickerid, "240", close), "Chart")`;
+  const chart=rows(120,day/6), feed=rows(20,day);
+  const options={compatV6:true,tf:'240',sym:'TEST:CHART',strictMtf:true,lastConfirmed:true};
+  const ext=(symbol,tf)=>symbol===options.sym && normalizeTf(tf)==='1D' ? feed : null;
+  const direct=engine.run(code,chart,{...options,normalizeTf,ext});
+  const job={id:1,code,chart,options,changes:[['1D',feed]],frames:['1D'],arsi:true};
+  assert.deepEqual(run(structuredClone(job)).out,direct);
+  assert.deepEqual(run(structuredClone({...job,id:2,chart:undefined,changes:[]})).out,direct);
+});

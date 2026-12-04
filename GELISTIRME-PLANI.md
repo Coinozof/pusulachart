@@ -48,7 +48,8 @@ Başarı ölçütleri örnek veri kümesine bağlanır. Kesintiden sonra doğrul
 
 - **Oturum 1, ilk yayın.** Binance Spot akışında arada eksik mum veya bekleyen kapanış varsa yeni mum geçici olarak tutulur. REST'ten gelen ardışık mumlar eklenir ve canlı akışın son mumu kurtarma tamamlanınca gösterilir. Bağlantı durumu kullanıcıya iletilir. Birim testlerini `node --test tests/spot-recovery.test.mjs` ile çalıştırın. [Binance mum akışı](https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams)
 - **Oturum 2, veri kaynağı ve tarihsel kapsam.** Günlük ve haftalık Worker istekleri doğrulanmış zaman aralığıyla açılıyor. Kaynağın mum aralığı yanlışsa yanıt reddediliyor. Veriye eklenen seans içi fiyat işaretleri ayrı mum olarak işlenmiyor. **Ayarlar → Veri kaynakları → Grafikteki veri** bölümü kaynak, durum, aralık, yüklenen geçmiş, mum başlangıcı ve sağlayıcının verdiği zaman bilgilerini gösteriyor. Birim testleri `node --test tests/*.test.mjs` ile çalışır.
-- **Sıradaki oturum.** Masaüstü ve 320/390 px genişliklerinde yükleme, tekerlek, kaydırma ve alt panel için aynı 1.000 mumla ölçüm al. En pahalı etkileşimi iyileştir ve önce/sonra sürelerini kaydet.
+- **Oturum 3, grafik akıcılığı.** Kütüphanedeki özgün CZF, OI, SMA ve RSI grafik hesapları arka planda çalışıyor. Aynı göstergeden bekleyen güncellemeler birikmeden son mum işleniyor. CZF ayrı bir iş parçacığı kullandığı için diğer göstergeler onun bitişini beklemiyor. Zaman dilimi değişirken fiyat grafiği önceki görüntüyü veri gelene kadar tutuyor. Ölçümler aşağıdadır.
+- **Sıradaki oturum.** Çizim ve çalışma alanı. Sembol ve düzen sahipliğiyle birlikte geri almayı, otomatik kaydı ve eski yedeklerin geri yüklenmesini doğrula.
 
 ### Oturum 2 ölçüm kaydı
 
@@ -63,3 +64,28 @@ Başarı ölçütleri örnek veri kümesine bağlanır. Kesintiden sonra doğrul
 - THYAO.IS için 4 saatlik sonuç, sağlayıcının 60 dakikalık mumlarının mevcut UTC sınırlarında birleştirilmesiyle elde edildi. Ölçüm PusulaChart'taki bu birleştirmeyi ve ham değerleri doğrular. TradingView ile seans ve düzeltme ayarı eşleşen ayrı bir veri kesiti, sağlayıcılar arası karşılaştırma için gerekir.
 - Worker'ın `max` yanıtı THYAO.IS için aylık, AAPL için yaklaşık üç aylık aralığa geçti. Günlük ve haftalık ilk istekte beş yıllık aralık, geçmişi uzatma isteğinde on yıllık aralık denendi. AAPL aylık grafiğinde, doğrulanabilen on yıllık yanıt kullanıldı. Bu aralıklar kaynak sorgusunun sınırlarıdır. Gerçekte yüklenen ilk ve son mumun tarihleri ekranda gösterilir.
 - Worker örneklerinde kesin mum kapanış saati ve kaynak gecikmesi bilgisi bulunmuyordu. Arayüz, son mumun başlangıcını, kaynak fiyat saatini ve uygulamanın yanıtı alma saatini ayrı gösterir. [Binance piyasa verisi uçları](https://developers.binance.com/docs/binance-spot-api-docs/rest-api/market-data-endpoints)
+
+### Oturum 3 ölçüm kaydı
+
+Önceki sürüm `57f55e9` ve bu sürüm, Debian 13 üzerinde Chromium 156.0.8078.79 ile karşılaştırıldı. Test ortamı üç mantıksal işlemciye sahipti ve Chromium'da işlemci hızı iki kat yavaşlatıldı. Üç ekran boyutu da masaüstünde taklit edildi. Senaryo 1.000 üretilmiş BTCUSDT 4 saatlik mumu, CZF, OI, SMA, RSI ve 80 ms yapay ağ gecikmesi kullanır. Alarm ve backtest kapalıdır.
+
+Tabloda süreler milisaniyedir. İlk fiyat ve 4 saatten 30 dakikaya geçiş uçtan uca sürelerdir. Diğer sütunlar ana çizim çağrısının 95. yüzdeliğidir.
+
+| Görünüm | İlk fiyat | 4 sa → 30 dk | Yükleme p95 | Tekerlek p95 | Sürükleme p95 | Alt ölçek p95 | Canlı güncelleme p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1366 × 768 | 2324,4 → 541,0 | 1382,0 → 163,9 | 1752,2 → 71,8 | 106,9 → 15,3 | 10,4 → 10,3 | 7,6 → 7,5 | 1297,0 → 30,6 |
+| 390 × 844 | 1617,4 → 280,8 | 1441,9 → 140,7 | 1317,3 → 30,4 | 9,0 → 6,9 | 9,7 → 5,6 | 5,3 → 4,8 | 1327,9 → 11,0 |
+| 320 × 640 | 1635,7 → 283,6 | 1217,8 → 158,7 | 1343,9 → 25,5 | 6,3 → 8,3 | 5,5 → 5,9 | 6,3 → 5,0 | 1315,3 → 26,2 |
+
+- Tekerlek, sürükleme, alt ölçek ve canlı güncelleme üç görünümde de 32 ms hedefi içinde kaldı. Masaüstünde ilk yükleme sırasındaki çizim p95 değeri 71,8 ms ölçüldü.
+- İlk fiyat çiziminden sonra göstergeler arka planda tamamlandı. Testin başından tüm göstergelerin sonuçları hazır olana dek ölçülen süre 2,34–3,08 sn idi. Tarayıcı testi 22 fiyat güncellemesinden sonra dört göstergenin çıktısını ana Pine motoruyla karşılaştırır. OI örneğinde 173 gösterge mumu vardır.
+- Göstergelerin düzenlenmiş sürümleri, alarm ve strateji hesaplamaları mevcut yürütme yolunu kullanır. Web Worker kullanılamadığında özgün göstergeler de aynı yolu kullanır.
+
+Tekrar ölçmek için Chromium ve Node.js 24 ile depo kökünde aşağıdaki komutları çalıştırın. `CHROMIUM` değişkeni farklı bir Chromium konumu seçer.
+
+```sh
+git show 57f55e9:index.html > /tmp/pusula-chart-before.html
+node tests/chart-performance/run.cjs /tmp/pusula-chart-before.html
+node tests/chart-performance/run.cjs
+node --test tests/*.test.mjs
+```

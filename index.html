@@ -10086,7 +10086,7 @@ smenu.addEventListener('click', (e) => {
 });
 document.addEventListener('mousedown', (e) => { if (!smenu.classList.contains('hidden') && !e.target.closest('#scaleMenu, #scaleCorner')) toggleScaleMenu(false); });
 setInterval(() => { if (state.set.countdown !== false && !document.hidden) sched(); }, 1000);
-setInterval(() => { if (!document.hidden && !replay.active && arsiChartWorker && activeArsiMtf()) sched(); },6000);
+setInterval(() => { if (!document.hidden && !replay.active && pineChartLanes.regular.worker && activeArsiMtf()) sched(); },6000);
 $('#legend').addEventListener('click', (e) => { if (e.target.closest('[data-bs]')) setDockPanel('risk',true); });
 rebuildFmt(); syncCorner();
 
@@ -12723,134 +12723,197 @@ function czfPineOptions(item, symbol, chartTf, input, sourceBars, viewport, stra
   } };
 }
 
-let arsiChartWorker = null, arsiChartWorkerFailed = false, arsiChartWork = null;
-const arsiChartQueue = new Map(), arsiChartResults = new Map(), arsiSentFeeds = new Map();
-let arsiChartJob = 0;
+// Keep the costly CZF run from delaying the other chart studies.
+const pineChartLanes = Object.fromEntries(['czf','regular'].map(key=>[key,{
+  worker:null, failed:false, work:null, sentChart:null, queue:new Map(), feeds:new Map()
+}]));
+const pineChartResults = new Map();
+let pineChartWorkerSource;
+let pineChartJob = 0;
 
-function getArsiChartWorker() {
-  if (arsiChartWorkerFailed || !window.Worker) return null;
-  if (arsiChartWorker) return arsiChartWorker;
-  const engine = $('#pineEngineSource').textContent.split('/* ===== Gösterge kataloğu:')[0];
-  const workerSource = engine + '\n' + arsiTfKey.toString() + '\n' + String.raw`
-    const feeds = new Map(), securitySeries = new WeakMap();
-    self.onmessage = ({data}) => {
-      const {id,code,bars,options,changes,frames} = data;
-      const visibleFeeds = new Set(frames);
-      for (const tf of feeds.keys()) if (!visibleFeeds.has(tf)) feeds.delete(tf);
-      for (const [tf,rows] of changes) feeds.set(tf,rows);
-      const inputsKey = JSON.stringify([options.inputs,options.tf,options.sym]);
-      function securityMemo(feed,id) {
-        let cache = securitySeries.get(feed);
-        if (!cache) securitySeries.set(feed,cache=new Map());
-        const key = id+inputsKey;
-        if (!cache.has(key)) {
-          if (cache.size >= 16) cache.delete(cache.keys().next().value);
-          cache.set(key,[]);
-        }
-        return cache.get(key);
+function createPineChartRuntime() {
+  const feeds = new Map(), securitySeries = new WeakMap();
+  let bars;
+  return ({id,code,chart,last,options,changes,frames,arsi}) => {
+    if (chart) bars=chart;
+    else if (last) bars[bars.length-1]=last;
+    const visibleFeeds = new Set(frames);
+    for (const key of feeds.keys()) if (!visibleFeeds.has(key)) feeds.delete(key);
+    for (const [key,rows] of changes) feeds.set(key,rows);
+    const inputsKey = JSON.stringify([options.inputs,options.tf,options.sym]);
+    function securityMemo(feed,id) {
+      let cache = securitySeries.get(feed);
+      if (!cache) securitySeries.set(feed,cache=new Map());
+      const key = id+inputsKey;
+      if (!cache.has(key)) {
+        if (cache.size >= 16) cache.delete(cache.keys().next().value);
+        cache.set(key,[]);
       }
-      try {
-        const out = PusulaPine.run(code,bars,{...options,normalizeTf:arsiTfKey,securityMemo,
-          ext:(symbol,tf)=>symbol!==options.sym ? [] : tf===options.tf ? bars : feeds.get(tf) ?? null
-        });
-        self.postMessage({id,out});
-      } catch (error) {
-        self.postMessage({id,error:String(error?.message || error)});
+      return cache.get(key);
+    }
+    let request;
+    const ext = arsi ? (symbol,tf)=>{
+      if (symbol!==options.sym) return [];
+      const frame=arsiTfKey(tf);
+      return frame===options.tf ? bars : feeds.get(frame) ?? null;
+    } : (symbol,tf)=>{
+      const key = symbol+'|'+tf;
+      if (!feeds.has(key)) {
+        // Wait for the main thread to resolve the Pine request before replacing the plotted result.
+        request = [symbol,tf];
+        throw new Error('Chart data request');
       }
+      const rows = feeds.get(key);
+      return rows===true ? bars : rows;
     };
-  `;
+    try {
+      const out = PusulaPine.run(code,bars,{...options,ext,
+        ...(arsi ? {normalizeTf:arsiTfKey,securityMemo} : {})});
+      return request ? {id,request} : {id,out};
+    } catch (error) {
+      return {id,error:String(error?.message || error)};
+    }
+  };
+}
+
+function getPineChartWorker(lane) {
+  if (lane.failed || !window.Worker) return null;
+  if (lane.worker) return lane.worker;
+  if (!pineChartWorkerSource) {
+    const engine = $('#pineEngineSource').textContent.split('/* ===== Gösterge kataloğu:')[0];
+    pineChartWorkerSource = [engine,arsiTfKey.toString(),createPineChartRuntime.toString(),
+      'const runChartJob = createPineChartRuntime(); self.onmessage = ({data}) => self.postMessage(runChartJob(data));'].join('\n');
+  }
   let url;
   try {
-    url = URL.createObjectURL(new Blob([workerSource],{type:'application/javascript'}));
-    arsiChartWorker = new Worker(url);
-    arsiChartWorker.onmessage = ({data}) => {
-      const job = arsiChartWork;
+    url = URL.createObjectURL(new Blob([pineChartWorkerSource],{type:'application/javascript'}));
+    lane.worker = new Worker(url);
+    lane.worker.onmessage = ({data}) => {
+      const job = lane.work;
       if (!job || data.id !== job.id) return;
-      arsiChartWork = null;
-      if (data.error) { stopArsiChartWorker(); return; }
-      const record = arsiChartResults.get(job.uid);
-      if (job.load===loadSeq && record?.scope===job.scope) {
-        const out = data.out;
-        out.libName = job.name;
-        out.displayTitle = job.displayTitle;
-        out.paneBounds = [0,100];
-        record.out = out;
+      lane.work = null;
+      if (data.error) { stopPineChartWorker(lane); return; }
+      const record = pineChartResults.get(job.uid);
+      if (job.load===loadSeq && record===job.record && (!replay.active || job.bars.at(-1).t<=bars.at(-1)?.t)) {
+        if (data.request) {
+          record.requests.push(data.request);
+          lane.queue.delete(job.uid);
+        } else {
+          const out = data.out;
+          if (job.oiStatus) applyOiFeedStatus(out,job.oiStatus);
+          record.out = labelPineOutput(out,job.item);
+        }
         sched();
       }
-      runNextArsiChartJob();
+      runNextPineChartJob(lane);
     };
-    arsiChartWorker.onerror = stopArsiChartWorker;
-    arsiChartWorker.onmessageerror = stopArsiChartWorker;
+    lane.worker.onerror = () => stopPineChartWorker(lane);
+    lane.worker.onmessageerror = lane.worker.onerror;
   } catch (_) {
-    stopArsiChartWorker();
+    stopPineChartWorker(lane);
   } finally {
     if (url) URL.revokeObjectURL(url);
   }
-  return arsiChartWorker;
+  return lane.worker;
 }
-function stopArsiChartWorker() {
-  arsiChartWorkerFailed = true;
-  resetArsiChartWorker();
+function stopPineChartWorker(lane) {
+  lane.failed = true;
+  resetPineChartWorker(lane);
   sched();
 }
-function resetArsiChartWorker() {
-  arsiChartWorker?.terminate();
-  arsiChartWorker = arsiChartWork = null;
-  arsiChartQueue.clear();
-  arsiChartResults.clear();
-  arsiSentFeeds.clear();
+function resetPineChartWorker(lane) {
+  lane.worker?.terminate();
+  lane.worker = lane.work = lane.sentChart = null;
+  lane.queue.clear();
+  lane.feeds.clear();
 }
-function runNextArsiChartJob() {
-  if (arsiChartWork || !arsiChartQueue.size || !arsiChartWorker) return;
-  const [uid,job] = arsiChartQueue.entries().next().value;
-  arsiChartQueue.delete(uid);
-  if (job.load !== loadSeq || arsiChartResults.get(uid)?.scope !== job.scope) {
-    runNextArsiChartJob();
+function runNextPineChartJob(lane) {
+  if (lane.work || !lane.worker) return;
+  for (const [uid,job] of lane.queue) {
+    lane.queue.delete(uid);
+    if (job.load !== loadSeq || pineChartResults.get(uid)!==job.record) continue;
+    const changes = [];
+    for (const key of lane.feeds.keys()) if (!job.feeds.has(key)) lane.feeds.delete(key);
+    for (const [key,rows] of job.feeds) {
+      if (!lane.feeds.has(key) || lane.feeds.get(key) !== rows) changes.push([key,rows]);
+      lane.feeds.set(key,rows);
+    }
+    const next = {source:job.source,first:job.bars[0],length:job.bars.length,last:job.bars.at(-1)};
+    const sent = lane.sentChart;
+    // Updates to the same candle replace the tail; a different series sends a fresh snapshot.
+    const tailOnly = sent?.source===next.source && sent.first===next.first && sent.length===next.length;
+    lane.work = job;
+    lane.sentChart = next;
+    try {
+      lane.worker.postMessage({id:job.id,code:job.item.code,chart:tailOnly ? undefined : job.bars,
+        last:tailOnly && sent.last!==next.last ? next.last : undefined,options:job.options,
+        changes,frames:[...job.feeds.keys()],arsi:job.arsi});
+    } catch (_) { stopPineChartWorker(lane); }
     return;
   }
-  arsiChartWork = job;
-  const changes = [];
-  for (const tf of arsiSentFeeds.keys()) if (!job.feeds.has(tf)) arsiSentFeeds.delete(tf);
-  for (const [tf,rows] of job.feeds) {
-    if (!arsiSentFeeds.has(tf) || arsiSentFeeds.get(tf) !== rows) changes.push([tf,rows]);
-    arsiSentFeeds.set(tf,rows);
-  }
-  try {
-    arsiChartWorker.postMessage({id:job.id,code:job.code,bars:job.bars,options:job.options,changes,frames:[...job.feeds.keys()]});
-  } catch (_) { stopArsiChartWorker(); }
 }
+
+const EMPTY_CHART_FEED = [];
 function pineChartInstance(inst,viewport) {
   const item=libraryItem(inst.id);
   if (!item || !bars.length) return null;
-  if (!isOriginalArsi(item) || !getArsiChartWorker()) return pineRunInst(inst,viewport);
+  const arsi=isOriginalArsi(item);
+  const builtIn = [CZF_PINE_ID,OPEN_INTEREST_ID,'k_sma','k_rsi'].includes(item.id) &&
+    item.code===libraryDefaultById.get(item.id)?.code;
+  const lane = item.id===CZF_PINE_ID ? pineChartLanes.czf : pineChartLanes.regular;
+  if ((!arsi && !builtIn) || !getPineChartWorker(lane)) return pineRunInst(inst,viewport);
   if (isLoading) return null;
-  const options=arsiPineOptions(item,curSym,curTf,inst.inputs,bars,viewport);
+  const options=czfPineOptions(item,curSym,curTf,inst.inputs,bars,viewport);
   const inputs=inst.inputs || {};
-  const frames = [
-    inputs['Zaman dilimleri / Kısa zaman dilimi'] ?? '30',
-    inputs['Zaman dilimleri / Orta zaman dilimi'] ?? '240',
-    inputs['Zaman dilimleri / Uzun zaman dilimi'] ?? 'D'
-  ].map(arsiTfKey);
-  const feeds=new Map([...new Set(frames)].filter(tf=>tf!==options.tf).map(tf=>[tf,options.ext(options.sym,tf)]));
-  const last=bars.at(-1), count=bars.length, pair=loadSeq+'|'+curSym.s+'|'+curTf.k;
-  const scope=[pair,bars[0].t,JSON.stringify(inputs),replay.active].join('|');
-  let record=arsiChartResults.get(inst.uid);
-  if (!record || record.scope!==scope) {
-    record={scope,out:null};
-    arsiChartResults.set(inst.uid,record);
-    if (arsiChartResults.size>24) arsiChartResults.delete(arsiChartResults.keys().next().value);
+  const last=bars.at(-1), count=bars.length;
+  const scope=JSON.stringify([loadSeq,curSym.s,curTf.k,bars[0].t,inputs,replay.active]);
+  let record=pineChartResults.get(inst.uid);
+  if (!record || record.scope!==scope || record.code!==item.code || (replay.active && record.last?.t>last.t)) {
+    record={scope,code:item.code,out:null,requests:[]};
+    pineChartResults.set(inst.uid,record);
+    if (pineChartResults.size>24) pineChartResults.delete(pineChartResults.keys().next().value);
   }
+  const feeds=new Map();
+  if (arsi) {
+    const frames = [
+      inputs['Zaman dilimleri / Kısa zaman dilimi'] ?? '30',
+      inputs['Zaman dilimleri / Orta zaman dilimi'] ?? '240',
+      inputs['Zaman dilimleri / Uzun zaman dilimi'] ?? 'D'
+    ].map(arsiTfKey);
+    for (const tf of new Set(frames)) if (tf!==options.tf) feeds.set(tf,options.ext(options.sym,tf));
+  } else {
+    for (const [symbol,tf] of record.requests) {
+      const rows=options.ext(symbol,tf);
+      feeds.set(symbol+'|'+tf,rows===bars ? true : rows?.length===0 ? EMPTY_CHART_FEED : rows);
+    }
+  }
+  const note=options.oiStatus?.note;
   const unchanged=record.source===bars && record.last===last && record.count===count &&
-    record.confirmed===options.lastConfirmed && record.feeds?.size===feeds.size &&
+    record.confirmed===options.lastConfirmed && record.note===note && record.feeds?.size===feeds.size &&
     [...feeds].every(([key,rows])=>record.feeds.get(key)===rows);
   if (!unchanged) {
-    Object.assign(record,{source:bars,last,count,confirmed:options.lastConfirmed,feeds});
-    const {ext,normalizeTf,securityMemo,...serializable}=options;
-    arsiChartQueue.set(inst.uid,{uid:inst.uid,id:++arsiChartJob,scope,load:loadSeq,code:item.code,name:item.name,displayTitle:item.shortName,
-      bars:bars.slice(),options:serializable,feeds});
-    runNextArsiChartJob();
+    Object.assign(record,{source:bars,last,count,confirmed:options.lastConfirmed,feeds,note});
+    const {ext,normalizeTf,securityMemo,oiStatus,oiRequests,readOiRequest,runtimeError,...serializable}=options;
+    lane.queue.set(inst.uid,{uid:inst.uid,id:++pineChartJob,record,load:loadSeq,item,arsi,
+      source:bars,bars:bars.slice(),options:{...serializable,nowMs:Date.now()},feeds,oiStatus});
+    runNextPineChartJob(lane);
   }
   return record.out;
+}
+
+function applyOiFeedStatus(out,status) {
+  const available = out.candles.length || out.plots.some(plot=>plot.v.some(Number.isFinite));
+  out.feedStatus = status.note || (!available && status.error ? 'Açık pozisyon verisi alınamadı.' : '');
+}
+function labelPineOutput(out,item) {
+  out.behindChart = item.behindChart === true;
+  out.singleBarFill = item.singleBarFill === true;
+  out.overlayAutoscale = item.overlayAutoscale === true;
+  const original = libraryDefaultById.get(item.id);
+  out.paneBounds = isOriginalArsi(item) ? [0,100] : original?.code === item.code ? original.paneBounds : undefined;
+  out.libName = item.name;
+  out.displayTitle = item.shortName;
+  return out;
 }
 
 function pineRunInst(inst,viewport) {
@@ -12870,10 +12933,7 @@ function pineRunInst(inst,viewport) {
     return c.out;
   }
   const out = PusulaPine.run(it.code, bars, { ext:modsExt, ...options });
-  if (options.oiStatus) {
-    const available = out.candles.length || out.plots.some(plot=>plot.v.some(Number.isFinite));
-    out.feedStatus = options.oiStatus.note || (!available && options.oiStatus.error ? 'Açık pozisyon verisi alınamadı.' : '');
-  }
+  if (options.oiStatus) applyOiFeedStatus(out,options.oiStatus);
   if (trend) out.feedStatus = options.trendStatus;
   if (adaptive) {
     const {selected,tried,closedCount} = options.alfaResult();
@@ -12889,13 +12949,7 @@ function pineRunInst(inst,viewport) {
     out.feedStatus = (Number.isFinite(current) ? label+' · ' : '')+options.spotFuturesStatus;
   }
   out.waitingForFeeds = options.waitingForFeeds;
-  out.behindChart = it.behindChart === true;
-  out.singleBarFill = it.singleBarFill === true;
-  out.overlayAutoscale = it.overlayAutoscale === true;
-  const original = libraryDefaultById.get(it.id);
-  out.paneBounds = isOriginalArsi(it) ? [0,100] : original?.code === it.code ? original.paneBounds : undefined;
-  out.libName = it.name;
-  out.displayTitle = it.shortName;
+  labelPineOutput(out,it);
   cache.set(inst.uid, {sig,out,sourceBars:isolated ? bars : null,code:isolated ? it.code : null,
     oiRequests:options.oiRequests ? [...options.oiRequests.values()] : null});
   if (isolated && cache.size>24) cache.delete(cache.keys().next().value);
@@ -18205,7 +18259,7 @@ function clearMarketChart(keepImage=false) {
 async function loadBars(paneView = null) {
   foregroundMarketLoad?.abort();
   olderMarketLoad?.abort();
-  if (arsiChartWork) resetArsiChartWorker();
+  for (const lane of Object.values(pineChartLanes)) if (lane.work) resetPineChartWorker(lane);
   const request = new AbortController();
   foregroundMarketLoad = request;
   view.manual = null;
