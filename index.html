@@ -758,16 +758,14 @@ td{padding:4.5px 7px;border-bottom:1px solid var(--line)}
 .chart-pane-divider:hover::after,.chart-pane-divider.resizing::after,.chart-pane-divider:focus-visible::after{height:2px;background:var(--accent)}
 .chart-pane-divider:focus-visible{outline:0}
 
-.wl-bar{display:grid;grid-template-columns:repeat(3,minmax(0,54px)) minmax(var(--wl-action),1fr);flex:1;min-width:0}
-.wl-ib{min-width:0;min-height:var(--wl-action);padding:0 4px;display:flex;align-items:center;justify-content:center;gap:4px;border:0;border-inline-end:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer;font:inherit}
+.wl-ib{min-width:0;padding:0 4px;display:flex;align-items:center;justify-content:center;gap:3px;border:0;background:transparent;color:var(--fg);cursor:pointer;font:inherit}
 .wl-ib:hover{background:var(--hover)}
 .wl-ib[aria-expanded="true"]{background:var(--sel);box-shadow:inset 0 -2px var(--accent)}
 .wl-ib:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .wl-ib.c-up{color:var(--up)}.wl-ib.c-acc{color:var(--accent)}.wl-ib.c-warn{color:var(--warn,#f59e0b)}
 .wl-ib svg{display:block}.wl-ib>span[aria-hidden]{display:flex;flex:none}
 .wl-bd{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 10px var(--mono);color:var(--muted);letter-spacing:-.02em}.wl-bd.part{color:var(--warn,#f59e0b)}
-#wlColsBtn{justify-self:end;width:var(--wl-action);padding:0;border-inline-end:0}
-#wlColsBtn svg,#closeSideBtn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+#closeSideBtn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
 [data-tip]:hover::after{content:attr(data-tip);position:absolute;right:0;top:calc(100% + 7px);white-space:nowrap;padding:4px 8px;border-radius:6px;background:var(--tag);color:var(--tag-ink);font:500 11px var(--font);z-index:95;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.3)}
 .wl-dd{position:fixed;z-index:93;width:min(244px,calc(100vw - 16px));max-height:min(70dvh,460px);overflow:auto;padding:8px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 16px 44px rgba(0,0,0,.4)}
 .wl-dd.hidden{display:none}
@@ -928,12 +926,7 @@ td{padding:4.5px 7px;border-bottom:1px solid var(--line)}
 .side-hdr>.row{padding-inline:6px}
 #closeSideBtn{display:grid;place-items:center;width:30px;height:29px;flex:none;padding:0;border:0;border-radius:0;color:var(--muted)}
 #closeSideBtn:hover{color:var(--fg)}
-.side-hdr:has(#hdr-watch:not(.hidden)){--wl-action:32px;height:auto;align-items:stretch}
-.side-hdr:has(#hdr-watch:not(.hidden)) #closeSideBtn{width:var(--wl-action);height:auto;border-inline-start:1px solid var(--line)}
 #closeSideBtn:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-@media(max-width:767px),(pointer:coarse){
-  .side-hdr:has(#hdr-watch:not(.hidden)){--wl-action:40px}
-}
 .chartwrap .zoom,.float-dbar{padding:0;gap:0;border-radius:5px}
 .chartwrap .zoom button,.float-dbar .fd-btn,#favoriteDrawTools .tbtn{border:0;border-radius:0;background:transparent}
 .chartwrap .zoom button:hover,.float-dbar .fd-btn:hover{background:var(--hover)}
@@ -1821,15 +1814,9 @@ input.settings-color-swatch[type=color]:focus-visible,
   #rightPanel[data-mobile-combined=true]>#mobileNewsCalendar{
     display:grid;grid-template-rows:minmax(0,1fr) minmax(0,1fr);flex:1;min-width:0;min-height:0
   }
-  #mobileNewsCalendar section{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
-  #mobileNewsCalendar section+section{border-top:1px solid var(--line)}
-  #mobileNewsCalendar .mobile-news-head{
-    display:flex;align-items:center;gap:6px;padding:5px 8px;min-height:36px;
-    border-bottom:1px solid var(--line);background:var(--panel)
-  }
-  #mobileNewsCalendar .side-hdr-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #mobileNewsCalendar>[data-news-pane]{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
+  #mobileNewsCalendar>[data-news-pane]+[data-news-pane]{border-top:1px solid var(--line)}
   #mobileNewsCalendar .side-scroll{overscroll-behavior:contain}
-  #mobileNewsClose{min-width:30px;height:27px;padding:0;justify-content:center;font-size:19px;color:var(--muted)}
 }
 
 /* Mobile panels retain their own heights as a fraction of the usable screen. */
@@ -2075,59 +2062,41 @@ html[data-workspace-look=balanced] #mobDock .mob-btn{border-radius:7px}
   .workspace-look small{font-size:10.5px}
 }
 
-/* The open side panel contributes a compact group to the top toolbar. */
-.top #sideTopTools{
-  order:1;display:flex;align-items:center;justify-content:flex-start;gap:5px;flex:0 0 auto;
-  min-width:0;padding:0 5px;border-inline-start:1px solid var(--line);background:var(--panel)
+.side-card{display:flex;flex:1;flex-direction:column;min-width:0;min-height:0;container-type:inline-size}
+.side-card-head{
+  --panel-control:30px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px;
+  flex:none;height:38px;padding-inline:8px;border-bottom:1px solid var(--line);background:var(--panel)
 }
-.top .top-r{order:2}
-#sideTopTools[hidden],#sideTopTools .hidden{display:none!important}
-#sideTopTools .panel-header-tools{display:flex;align-items:center;gap:3px;flex:none;min-width:0}
-#sideTopTools .panel-tools-label{color:var(--muted);font:600 11px/1 var(--font);padding:0 4px;white-space:nowrap}
-#sideTopTools :is(.wl-ib,.btn,.sel){
-  min-height:25px;height:25px!important;min-width:0;max-width:100%;padding-inline:4px;
-  border:1px solid var(--line);border-radius:5px;background:var(--panel2);white-space:nowrap
+.side-card-head .side-hdr-title{display:block;margin:0}
+.side-card-head .side-title-short{display:none}
+.panel-header-tools{display:flex;align-items:center;gap:2px;min-width:0}
+.panel-header-tools :is(.wl-ib,.btn,.sel){
+  min-width:0;min-height:0;height:var(--panel-control);padding:0 4px;
+  border:1px solid transparent;border-radius:5px;background:transparent;white-space:nowrap
 }
-#sideTopTools .btn,#sideTopTools #wlColsBtn{width:26px;justify-content:center;padding-inline:0}
-#sideTopTools .wl-ib:not(#wlColsBtn){width:auto;min-width:41px}
-#sideTopTools .sel{width:auto;font:600 11px/1 var(--font)}
-#sideTopTools .btn:hover,#sideTopTools .wl-ib:hover,#sideTopTools .wl-ib[aria-expanded=true]{background:var(--sel)}
-#sideTopTools :focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-#sideTopTools svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
-#sideTopTools :is(#newsSetBtn,#calSetBtn){color:var(--accent)}
-#sidePanelTitle{flex:1;padding-inline:8px}
-@media(max-width:1099px){
-  .app:has(#sideTopTools:not([hidden])){--side-tools-row:33px}
-  .top:has(#sideTopTools:not([hidden])){
-    display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:var(--workspace-top) var(--side-tools-row);
-    height:calc(var(--workspace-top) + var(--side-tools-row))
-  }
-  .top:has(#sideTopTools:not([hidden])) .top-l{grid-row:1;grid-column:1}
-  .top:has(#sideTopTools:not([hidden])) .top-r{grid-row:1;grid-column:2}
-  .top #sideTopTools{grid-row:2;grid-column:1/-1;justify-content:flex-start;border-inline-start:0;border-top:1px solid var(--line)}
+.panel-header-tools :is(.btn,#wlColsBtn){width:var(--panel-control);justify-content:center;padding:0}
+.panel-header-tools .sel{font:600 11px var(--font);background:var(--panel2);border-color:var(--line)}
+.panel-header-tools :is(#calCurSel,#calImpSel){width:60px}
+.panel-header-tools :is(.btn,.wl-ib):hover,.panel-header-tools .wl-ib[aria-expanded=true]{background:var(--sel)}
+.panel-header-tools :focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.panel-header-tools svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:767px),(pointer:coarse){
+  .side-card-head{--panel-control:34px;height:44px}
 }
-@media(max-width:767px){
-  .app:has(#sideTopTools:not([hidden])){--side-tools-row:34px;--workspace-top:calc(80px + env(safe-area-inset-top,0px))}
-  .top:has(#sideTopTools:not([hidden])){
-    grid-template-columns:minmax(0,1fr);grid-template-rows:46px var(--side-tools-row);height:var(--workspace-top)
-  }
-  .top #sideTopTools{gap:5px;padding-inline:5px}
-  #sideTopTools :is(.wl-ib,.btn,.sel){height:29px!important;min-height:29px}
-  #sideTopTools .btn,#sideTopTools #wlColsBtn{width:29px}
-  #sideTopTools .wl-ib:not(#wlColsBtn){min-width:48px}
-  #sideTopTools #newsFiltSel{width:76px}
-  #sideTopTools #calCurSel{width:55px}
-  #sideTopTools #calImpSel{width:51px}
-  #sideTopTools #calSetBtn{color:var(--teal)}
-  #sideTopTools #hdr-news:not(.hidden)+#hdr-cal:not(.hidden){border-inline-start:1px solid var(--line);padding-inline-start:4px}
-  #sideTopTools:has(#hdr-cal:not(.hidden)):has(#hdr-news:not(.hidden)) .panel-tools-label{display:none}
-  #mobileNewsCalendar .mobile-news-head{justify-content:space-between}
+@container (max-width:330px){
+  .side-card-head{padding-inline:6px}
+  .panel-header-tools :is(#calCurSel,#calImpSel){width:53px;padding-inline:2px}
 }
-
-@media(max-width:360px){
-  #sideTopTools .panel-header-tools{gap:2px}
-  #sideTopTools .btn,#sideTopTools #wlColsBtn{width:26px}
-  #sideTopTools #newsFiltSel{width:68px}
+@container (max-width:300px){
+  #hdr-watch .wl-bd{display:none}
+}
+@container (max-width:280px){
+  #card-cal .side-card-head{--panel-control:28px}
+  .panel-header-tools :is(#calCurSel,#calImpSel){width:46px;font-size:10px}
+}
+@container (max-width:260px){
+  .side-card-head .side-title-full{display:none}
+  .side-card-head .side-title-short{display:inline}
 }
 </style>
 </head>
@@ -2189,33 +2158,6 @@ html[data-workspace-look=balanced] #mobDock .mob-btn{border-radius:7px}
       <button id="topFsBtn" class="ricon nt" title="Tam Ekran Yap / Çık">
         <svg viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 00-2 2v3m18 0V5a2 2 0 00-2-2h-3m0 18h3a2 2 0 002-2v-3M3 16v3a2 2 0 002 2h3"/></svg>
       </button>
-    </div>
-    <div id="sideTopTools" role="group" aria-label="Açık panel araçları" hidden>
-      <div id="hdr-watch" class="panel-header-tools hidden" role="group" aria-label="İzleme listesi araçları">
-          <span class="panel-tools-label">İzleme</span>
-          <button id="wlBtnLists" type="button" class="wl-ib c-up" title="İzleme listeleri" aria-label="İzleme listeleri" aria-controls="wlDD" aria-expanded="false"><span id="wlIcW" aria-hidden="true"></span><span class="wl-bd">0/0</span></button>
-          <button id="wlBtnMkts" type="button" class="wl-ib c-acc" title="Borsa türleri" aria-label="Borsa türleri" aria-controls="wlDD" aria-expanded="false"><span id="wlIcG" aria-hidden="true"></span><span class="wl-bd">0/0</span></button>
-          <button id="wlBtnEng" type="button" class="wl-ib c-warn" title="Karar motoru" aria-label="Karar motoru" aria-controls="wlDD" aria-expanded="false"><span id="wlIcE" aria-hidden="true"></span><span class="wl-bd">0/0</span></button>
-          <select id="wlSigFilter" class="hidden"><option value="all">Tümü</option><option value="AL">AL</option><option value="SAT">SAT</option></select>
-          <button id="wlColsBtn" type="button" class="wl-ib" title="İzleme listesi ayarları" aria-label="İzleme listesi ayarları" aria-controls="chartSetModal" aria-haspopup="dialog">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 6.5h8m4 0h5m-17 5.5h3m4 0h10m-17 5.5h11m4 0h2"/><circle cx="13.5" cy="6.5" r="2"/><circle cx="8.5" cy="12" r="2"/><circle cx="16.5" cy="17.5" r="2"/></svg>
-          </button>
-        </div>
-      <div id="hdr-news" class="panel-header-tools hidden" role="group" aria-label="Haber araçları">
-          <span class="panel-tools-label">Haber</span>
-          <select id="newsFiltSel" class="sel" aria-label="Haber filtresi"><option value="all">Tümü</option><option value="high">Çok önemli</option><option value="med">Önemli</option><option value="low">Normal</option><option value="breaking">Son Dakika</option><option value="crypto">Kripto</option><option value="macro">Makro</option></select>
-            <button id="newsSetBtn" type="button" class="btn" title="Haber ayarları" aria-label="Haber ayarları" aria-haspopup="dialog" aria-controls="chartSetModal"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#workspaceGearIcon"/></svg></button>
-            <button id="newsRefBtn" type="button" class="btn" title="Haber yenile" aria-label="Haber yenile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 9a7 7 0 1 0 .4 5M19 5v4h-4"/></svg></button>
-        </div>
-      <div id="hdr-cal" class="panel-header-tools hidden" role="group" aria-label="Takvim araçları">
-          <span class="panel-tools-label">Takvim</span>
-          <select id="calCurSel" class="sel" aria-label="Takvim ülkesi">
-              <option value="all">5 Ülke</option><option value="USD">ABD</option><option value="EUR">Avrupa</option><option value="CNY">Çin</option><option value="TRY">Türkiye</option><option value="JPY">Japonya</option>
-            </select>
-            <select id="calImpSel" class="sel" aria-label="Takvim önem düzeyi"><option value="all">Tümü</option><option value="high">Yüksek</option></select>
-            <button id="calSetBtn" type="button" class="btn" title="Takvim ayarları" aria-label="Takvim ayarları" aria-haspopup="dialog" aria-controls="chartSetModal"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#workspaceGearIcon"/></svg></button>
-            <button id="calRefBtn" type="button" class="btn" title="Takvim yenile" aria-label="Takvim yenile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 9a7 7 0 1 0 .4 5M19 5v4h-4"/></svg></button>
-        </div>
     </div>
     <div class="top-r">
       <button id="liveStatusBtn" class="live-btn" title="Canlı veri durumu (Yenilemek için tıkla)" aria-label="Canlı veri durumunu yenile">
@@ -2459,16 +2401,12 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
       </nav>
     </main>
 
-    <!-- RESIZABLE RIGHT PANEL (6 Dedicated Cards, Row 1 = Settings/Filter Bar) -->
-    <aside class="side" id="rightPanel">
+    <!-- Resizable right panel -->
+    <aside class="side hidden" id="rightPanel">
       <div class="side-resizer" id="sideResizer" title="Sürükleyerek genişliği ayarlayın (Çift tık: varsayılan)"></div>
 
-      <!-- Dynamic 1st Row Header -->
-      <div class="side-hdr">
-        <span id="sidePanelTitle" class="side-hdr-title">İzleme listesi</span>
-
-        <!-- Mode: Objects -->
-        <div id="hdr-obj" class="row hidden" style="flex:1;justify-content:space-between;flex-wrap:nowrap">
+      <div id="sideObjectHeader" class="side-hdr hidden">
+        <div class="row" style="flex:1;justify-content:space-between;flex-wrap:nowrap">
           <span class="side-hdr-title">Nesneler (<span id="objCount">0</span>)</span>
           <button id="objClearBtn" class="btn line" style="height:24px;padding:0 7px;color:var(--down)">Tümünü Sil</button>
         </div>
@@ -2478,7 +2416,19 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
 
       <div class="sidebody">
         <!-- 1. WATCHLIST CARD -->
-        <div id="card-watch" style="display:flex;flex-direction:column;flex:1;min-height:0">
+        <section id="card-watch" class="side-card" aria-labelledby="sideTitle-watch">
+          <header class="side-card-head">
+            <h2 id="sideTitle-watch" class="side-hdr-title">İzleme listesi</h2>
+            <div id="hdr-watch" class="panel-header-tools" role="group" aria-label="İzleme listesi araçları">
+              <button id="wlBtnLists" type="button" class="wl-ib c-up" title="İzleme listeleri" aria-label="İzleme listeleri" aria-controls="wlDD" aria-expanded="false"><span id="wlIcW" aria-hidden="true"></span><span class="wl-bd">0/0</span></button>
+              <button id="wlBtnMkts" type="button" class="wl-ib c-acc" title="Borsa türleri" aria-label="Borsa türleri" aria-controls="wlDD" aria-expanded="false"><span id="wlIcG" aria-hidden="true"></span><span class="wl-bd">0/0</span></button>
+              <button id="wlBtnEng" type="button" class="wl-ib c-warn" title="Karar motoru" aria-label="Karar motoru" aria-controls="wlDD" aria-expanded="false"><span id="wlIcE" aria-hidden="true"></span><span class="wl-bd">0/0</span></button>
+              <select id="wlSigFilter" class="hidden"><option value="all">Tümü</option><option value="AL">AL</option><option value="SAT">SAT</option></select>
+              <button id="wlColsBtn" type="button" class="wl-ib" title="İzleme listesi ayarları" aria-label="İzleme listesi ayarları" aria-controls="chartSetModal" aria-haspopup="dialog">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 6.5h8m4 0h5m-17 5.5h3m4 0h10m-17 5.5h11m4 0h2"/><circle cx="13.5" cy="6.5" r="2"/><circle cx="8.5" cy="12" r="2"/><circle cx="16.5" cy="17.5" r="2"/></svg>
+              </button>
+            </div>
+          </header>
           <div class="side-scroll">
             <table class="wl-table"><tbody id="wlBody"></tbody></table>
           </div>
@@ -2486,25 +2436,36 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
             <span id="wlCtxTxt" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">TF: 1G · CZF-MAKİNE, ARSI MTF</span>
             <span class="mono" style="flex-shrink:0">Canlı Akış</span>
           </div>
-        </div>
+        </section>
 
         <!-- 3. ECONOMIC CALENDAR CARD (5 Countries Only) -->
-        <div id="card-cal" class="hidden" style="display:flex;flex-direction:column;flex:1;min-height:0">
-          <div style="padding:4px 10px;border-bottom:1px solid var(--line);background:var(--panel2);font-size:10px;color:var(--muted);display:flex;justify-content:space-between">
-            <span id="calStatusTxt">ABD · Avrupa · Çin · Türkiye · Japonya</span>
-            <span id="calUpdTxt" class="mono">--:--</span>
-          </div>
+        <section id="card-cal" class="side-card hidden" aria-labelledby="sideTitle-cal">
+          <header class="side-card-head">
+            <h2 id="sideTitle-cal" class="side-hdr-title" aria-label="Ekonomik takvim"><span class="side-title-full">Ekonomik takvim</span><span class="side-title-short">Takvim</span></h2>
+            <div id="hdr-cal" class="panel-header-tools" role="group" aria-label="Takvim araçları">
+              <select id="calCurSel" class="sel" aria-label="Takvim ülkesi">
+                <option value="all">5 Ülke</option><option value="USD">ABD</option><option value="EUR">Avrupa</option><option value="CNY">Çin</option><option value="TRY">Türkiye</option><option value="JPY">Japonya</option>
+              </select>
+              <select id="calImpSel" class="sel" aria-label="Takvim önem düzeyi"><option value="all">Tümü</option><option value="high">Yüksek</option></select>
+              <button id="calSetBtn" type="button" class="btn" title="Takvim ayarları" aria-label="Takvim ayarları" aria-haspopup="dialog" aria-controls="chartSetModal"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#workspaceGearIcon"/></svg></button>
+              <button id="calRefBtn" type="button" class="btn" title="Takvim yenile" aria-label="Takvim yenile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 9a7 7 0 1 0 .4 5M19 5v4h-4"/></svg></button>
+            </div>
+          </header>
           <div id="calList" class="side-scroll" style="padding:8px;display:flex;flex-direction:column;gap:6px"></div>
-        </div>
+        </section>
 
         <!-- 4. LIVE BREAKING NEWS CARD (Auto Turkish) -->
-        <div id="card-news" class="hidden" style="display:flex;flex-direction:column;flex:1;min-height:0">
-          <div style="padding:4px 10px;border-bottom:1px solid var(--line);background:var(--panel2);font-size:10px;color:var(--muted);display:flex;justify-content:space-between">
-            <span id="newsSumTxt">Canlı çoklu kaynak · 20 sn tarama</span>
-            <span id="newsUpdTxt" class="mono">--:--:--</span>
-          </div>
+        <section id="card-news" class="side-card hidden" aria-labelledby="sideTitle-news">
+          <header class="side-card-head">
+            <h2 id="sideTitle-news" class="side-hdr-title">Haberler</h2>
+            <div id="hdr-news" class="panel-header-tools" role="group" aria-label="Haber araçları">
+              <select id="newsFiltSel" class="sel" aria-label="Haber filtresi"><option value="all">Tümü</option><option value="high">Çok önemli</option><option value="med">Önemli</option><option value="low">Normal</option><option value="breaking">Son Dakika</option><option value="crypto">Kripto</option><option value="macro">Makro</option></select>
+              <button id="newsSetBtn" type="button" class="btn" title="Haber ayarları" aria-label="Haber ayarları" aria-haspopup="dialog" aria-controls="chartSetModal"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#workspaceGearIcon"/></svg></button>
+              <button id="newsRefBtn" type="button" class="btn" title="Haber yenile" aria-label="Haber yenile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 9a7 7 0 1 0 .4 5M19 5v4h-4"/></svg></button>
+            </div>
+          </header>
           <div id="newsList" class="side-scroll" style="padding:8px;display:flex;flex-direction:column;gap:6px"></div>
-        </div>
+        </section>
 
         <!-- 5. OBJECT TREE CARD -->
         <div id="card-obj" class="hidden" style="display:flex;flex-direction:column;flex:1;min-height:0">
@@ -2512,7 +2473,10 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
         </div>
 
       </div>
-      <section id="mobileNewsCalendar" hidden aria-label="Haberler ve ekonomik takvim"><section data-news-pane="news" aria-label="Haberler"><div class="mobile-news-head"><span class="side-hdr-title">Haberler</span><button id="mobileNewsClose" class="btn" type="button" aria-label="Haberleri ve takvimi kapat">×</button></div></section><section data-news-pane="cal" aria-label="Ekonomik takvim"><div class="mobile-news-head"><span class="side-hdr-title">Ekonomik takvim</span></div></section></section>
+      <div id="mobileNewsCalendar" hidden role="group" aria-label="Haberler ve ekonomik takvim">
+        <div data-news-pane="news"></div>
+        <div data-news-pane="cal"></div>
+      </div>
     </aside>
     <nav class="workspace-rail no-sb" id="workspaceRail" aria-label="Sağ araç çubuğu">
       <button id="btnWatch" class="ricon wl" title="İzleme listeleri ve canlı AL/SAT" aria-label="İzleme listesi" aria-controls="rightPanel" aria-expanded="false">
@@ -8805,17 +8769,8 @@ function selectSideRail(tab) {
     $('#mobDock [data-mtab="'+name+'"]')?.setAttribute('aria-expanded',String(active));
   }
 }
-const sidePanels = {watch:'İzleme listesi',cal:'Ekonomik takvim',news:'Haberler'};
-const sideTopTools = $('#sideTopTools'), sidePanelTitle = $('#sidePanelTitle');
-function syncSideTopTools(tab,combined = false) {
-  sideTopTools.hidden = !Object.hasOwn(sidePanels,tab);
-  for (const key of Object.keys(sidePanels)) $('#hdr-'+key).classList.toggle('hidden',key!==tab && !(combined && key==='cal'));
-  sidePanelTitle.classList.toggle('hidden',sideTopTools.hidden);
-  sidePanelTitle.textContent = sidePanels[tab] || '';
-}
 function closeSidePanel() {
   wlCloseDD();
-  syncSideTopTools(null);
   mountMobileCalendarNews(false);
   $('#rightPanel').classList.add('hidden');
   state.sideOpen = false;
@@ -8838,8 +8793,7 @@ function openSideTab(tab, toggle = false) {
     const hidden = k !== tab && !(combined && k === 'cal');
     $('#card-'+k).classList.toggle('hidden',hidden);
   });
-  $('#hdr-obj').classList.toggle('hidden',tab!=='obj');
-  syncSideTopTools(tab,combined);
+  $('#sideObjectHeader').classList.toggle('hidden',tab!=='obj');
   selectSideRail(tab);
   if (window.innerWidth < 768 && !$('#dock').classList.contains('collapsed')) setDockPanel(dockTab(),false);
   if (tab === 'watch') { clearWlUnread(); renderWatchlist(); refreshWlMetrics(); }
@@ -9133,8 +9087,6 @@ mobileDrawDialog.addEventListener('close',()=>{
   showMobileDrawingGroups();
   mobileDrawButton.setAttribute('aria-expanded','false');
 });
-$('#mobileNewsClose').onclick = closeSidePanel;
-
 mobilePineDialog.addEventListener('click',event=>{
   const action = event.target.closest('[data-mobile-pine]')?.dataset.mobilePine;
   if (!action) return;
@@ -13771,7 +13723,6 @@ async function loadCalendar() {
   if (!list.length) calEvents = fb;
   else { if (!list.some(x => x.cur==='TRY')) fb.filter(x=>x.cur==='TRY').forEach(x=>list.push(x)); calEvents = list.sort((a,b)=>a.ts-b.ts); }
   calEvents.sort((a,b)=>a.ts-b.ts);
-  $('#calUpdTxt').textContent = list.some(event=>!event.sample) ? fHM.format(new Date()) : 'Örnek veriler';
   renderCalendar(); checkCalAlerts(); scheduleChartCalendar(); sched();
   if (csDialog.open && activeCsTab === 'alerts') renderChartCalendarChoices();
 }
@@ -13787,7 +13738,7 @@ function renderCalendar() {
     const dt = new Date(e.ts), tag = [cfg.pre?`-${cfg.mins}dk`:'', cfg.rel?'Anında':''].filter(Boolean).join('·');
     return `<div style="padding:7px 9px;border-radius:8px;background:var(--panel2);border:1px solid ${cnt?'rgba(45,212,191,.55)':'var(--line)'};display:flex;justify-content:space-between;align-items:center;gap:8px">
       <div style="min-width:0;flex:1">
-        <div class="row" style="gap:5px;font-size:10px;color:var(--muted)"><span class="mono">${fDM.format(dt)} ${fHM.format(dt)}</span><b style="color:var(--fg)">${ci.fl} ${ci.lbl}</b><span style="width:6px;height:6px;border-radius:50%;background:${e.imp==='high'?'var(--down)':'var(--accent)'}"></span>${tag?`<span class="mono" style="color:var(--teal)">${tag}</span>`:''}</div>
+        <div class="row" style="gap:5px;font-size:10px;color:var(--muted)"><span class="mono">${fDM.format(dt)} ${fHM.format(dt)}</span><b style="color:var(--fg)">${ci.fl} ${ci.lbl}</b><span style="width:6px;height:6px;border-radius:50%;background:${e.imp==='high'?'var(--down)':'var(--accent)'}"></span>${e.sample?'<span title="Örnek takvim verisi">Örnek</span>':''}${tag?`<span class="mono" style="color:var(--teal)">${tag}</span>`:''}</div>
         <div style="font-weight:500;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(e.title)}">${esc(e.title)}</div>
         <div class="mono" style="font-size:10px;color:var(--muted);margin-top:2px">${e.actual?`<b style="color:var(--teal)">Açık: ${esc(e.actual)}</b> · `:''}Bekl: ${esc(e.fc)} · Önc: ${esc(e.prev)}</div>
       </div>
@@ -13877,7 +13828,6 @@ function newsTime(value) {
   return Date.parse(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(iso) ? iso : iso+'Z');
 }
 async function loadNews(bg = false) {
-  const merged = []; let ok = 0;
   const res = await Promise.allSettled(NEWS_SRCS.filter(s => !(csSnap || state).newsSourcesOff.includes(s.id)).map(async (s) => {
     if (s.t === 'cc') {
       const j = await fetchJson(s.url, 4500);
@@ -13888,7 +13838,7 @@ async function loadNews(bg = false) {
     }
     return [];
   }));
-  res.forEach(r => { if (r.status==='fulfilled' && r.value.length) { ok++; merged.push(...r.value); } });
+  const merged = res.flatMap(result=>result.status==='fulfilled' ? result.value : []);
   if (merged.length) {
     const map = new Map(); merged.forEach(x => { if (x.id && (!map.has(x.id) || x.ts > map.get(x.id).ts)) map.set(x.id, x); });
     const sorted = Array.from(map.values()).filter(item=>Number.isFinite(item.ts) && item.ts > 0)
@@ -13897,8 +13847,6 @@ async function loadNews(bg = false) {
     if (newsInit) sorted.forEach(it => { if (!seenNews.has(it.id)) { it.isNew = true; fresh.push(it); } });
     sorted.forEach(it => { seenNews.add(it.id); if (trCache[it.id]) it.tr = trCache[it.id]; });
     newsInit = true; cachedNews = sorted;
-    $('#newsSumTxt').textContent = `${ok} aktif kaynak · 20 sn canlı tarama`;
-    $('#newsUpdTxt').textContent = fHMS.format(new Date());
     registerTimelineNews(fresh,sorted);
     const popupNews = fresh.find(item=>!newsOnChart(item,csSnap || state));
     if (popupNews && (csSnap || state).newsPop) {
