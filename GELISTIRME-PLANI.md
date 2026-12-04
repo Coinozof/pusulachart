@@ -1,0 +1,50 @@
+# PusulaChart gelişim planı
+
+Karşılaştırma tarihi 4 Aralık 2026. PusulaChart başlangıç sürümü `bfee66e`. TradingView tarafında Supercharts ve ilişkili resmî belgeler referans alındı.
+
+Hedef, PusulaChart'ta aynı grafik iş akışlarını güvenilir biçimde tamamlayabilmek. Kabul ölçüleri gerçek mum verisi, aynı girdiyle tekrarlanabilir sonuçlar, akıcı etkileşim, kalıcı çalışma alanı ve anlaşılır hata durumlarıdır. PusulaChart'ın kendi arayüzü, Türkçe akışı ve tek HTML teslim biçimi korunarak ilerlenir. TradingView'in tüm Pine dilini, veri kapsamını veya entegrasyonlarını kapsama iddiası ancak bunlara ait testler ve erişim koşulları sağlandığında değerlendirilir.
+
+## Karşılaştırma
+
+| Bölüm | PusulaChart bugün | TradingView referansı ve açığı kapatma hedefi |
+| --- | --- | --- |
+| Piyasa verisi | Binance Spot ve vadeli uçları, seçili spot/CFD ve Worker kaynakları, sayfalı geçmiş ve oturum önbelleği | Kaynak, seans, gecikme ve geçmiş kapsamı kullanıcıya açık olmalı. Aynı borsa, sözleşme, seans ve mum sınırlarıyla OHLCV karşılaştırılabilmeli. Hisse verisinin borsası ve seans kapsamı fiyatı değiştirebilir. [Veri kapsamı](https://www.tradingview.com/data-coverage/) |
+| Grafik ve çoklu düzen | Canvas, göstergeli alt paneller, yakınlaştırma ve kaydırma, bir etkileşimli ana grafik ve diğer bölümlerde önizlemeler | Bağımsız zaman aralığı, ölçek ve gösterge durumuna sahip paneller. Sembol, zaman dilimi, imleç ve tarih aralığı eşitlemesi ayrı ayrı seçilebilir olmalı. [Çoklu grafik eşitlemesi](https://www.tradingview.com/support/solutions/43000629992-how-to-sync-the-charts-of-my-layout/) |
+| Çizimler ve çalışma alanı | Çizim araçları, nesne listesi, şablon, otomatik kayıt ve JSON yedeği | Çizimin hangi grafikte, sembolde ve düzende görüneceği seçilebilmeli. Kayıt geri yükleme, cihazlar arası birleştirme ve çatışma senaryoları sınanmalı. [Düzenler ve çizimler](https://www.tradingview.com/support/solutions/43000746975-tradingview-layouts-a-quick-guide/) |
+| Göstergeler ve Pine | Yerel Pine yorumlayıcısı, düzenleyici, MTF göstergeler ve PusulaChart'a özel veri kaynakları | Canlı mum ve kapanış yürütme kuralları, üst/alt zaman dilimi, oturum boşlukları ve desteklenmeyen özellikler ölçülebilmeli. Uyumluluk, onaylanan yapı listesiyle gösterilmeli. [Pine yürütme modeli](https://www.tradingview.com/pine-script-docs/language/execution-model/) |
+| Bar Replay | Aktif grafikte yüklü mumlarla oynatma, hız ve tek adım | Tarihe gitme, eski veriyi sayfalama, oturumu sürdürme, birden fazla grafik ve gelecek verisini sızdırmayan MTF hesapları. [Bar Replay](https://www.tradingview.com/support/solutions/43000712747-bar-replay-how-and-why-to-test-a-strategy-in-the-past/) |
+| Strateji testi ve işlem günlüğü | Tarih filtresi, işlem listesi, başarı grafiği, ücret/kayma/fonlama ayarları, risk hesaplayıcı | Emir türü, fiyat boşluğu, kısmi çıkış, mum içi sıralama ve alt zaman dilimiyle gerçekleşme kuralları görünür ve doğrulanabilir olmalı. [Strateji ve broker emülatörü](https://www.tradingview.com/pine-script-docs/concepts/strategies/) |
+| Alarmlar | Cihaz eşleştirme, web push, Telegram/Discord, desteklenen sunucu fiyat ve RSI kuralları | Alarm türü ve değerlendirme yeri görünür olmalı. Mum kapanışı, yinelenen olaylar, teslimat geçmişi ve izleme listesi koşulları için sabit testler gerekli. [TradingView alarmları](https://www.tradingview.com/support/solutions/43000520149-introduction-to-tradingview-alerts/) |
+| Radar, listeler ve etkinlikler | Parite listeleri, göstergeye dayalı radar, haberler ve ekonomik takvim | Daha geniş ve belgelenmiş sembol evreni, sonradan açılabilen filtre setleri, eksik veri durumu, listeye aktarım ve CSV dışa aktarma. [TradingView tarayıcıları](https://www.tradingview.com/support/solutions/43000718885-tradingview-screeners-walkthrough/) |
+| İşlem simülasyonu | Risk hesaplayıcı, strateji çıktıları ve işlem günlüğü | Grafikten simülasyon emri, bekleyen emirler, pozisyon geçmişi ve işlem günlüğü birlikte çalışmalı. Gerçek aracı kurum bağlantısı ayrı ürün kararıdır. [Paper Trading ve broker akışı](https://www.tradingview.com/support/solutions/43000756695-how-to-trade-on-tradingview/) |
+
+## Beş saatlik çalışma oturumları
+
+Her satır bir oturum için üst kapsamı gösterir. Süreler planlama tahminidir, kredi kullanımı garantisi değildir. Önerilen dağılım 30 dk ölçüm ve kapsam, 150 dk uygulama, 80 dk test, 40 dk yayın ve sonraki oturum notları. Kredi azalırsa sıradaki davranışı başlatmadan önce son doğrulanan noktayı kaydet.
+
+| Sıra | Modül | Oturum sonunda doğrulanacak çıktı |
+| --- | --- | --- |
+| 1 | Binance Spot canlı mum bütünlüğü | Kesinti sonrası gerçek REST mumlarıyla boşluğu kapat. Kapanmamış mumun son değerini düzelt. Hatalı paket, eksik sayfa, yeniden bağlanma ve sembol değişimi testleri. |
+| 2 | Veri kaynağı ve tarihsel kapsam | Binance Spot, vadeli ve örnek bir Worker sembolü için aynı kaynakla OHLCV fark tablosu. Kaynak, gecikme ve geçmiş kapsamını göster. |
+| 3 | Grafik akıcılığı | 320 px, 390 px ve masaüstü için yükleme, tekerlek, kaydırma ve alt panel ölçüm senaryoları. Test cihazı ve veri sayısıyla önce/sonra değerlerini kaydet. |
+| 4 | Çizim ve çalışma alanı | Çizim sahibi, sembol ve düzen kurallarını belirle. Yenileme, geri al, yedekle ve eski sürümden geri yükleme senaryolarını doğrula. |
+| 5 | Çoklu grafik eşitlemesi | Önce iki etkileşimli grafik. Bir panel diğerinin verisini ve ölçeğini bozmadan çalışmalı. Sembol ve zaman dilimi eşitlemesi açılıp kapanabilmeli. |
+| 6 | Çoklu grafik imleç ve gezinme | Saat, imleç, tarih aralığı ve panel büyütmesini sınayıp dört panelin performansını ölç. |
+| 7 | Pine ve MTF temeli | RSI, EMA, ARSI MTF, CZF ve OI örneklerinde aynı OHLCV üzerinden kapanış sonuçlarını karşılaştır. Bilinmeyen işlevleri tanılayan hata ekle. |
+| 8 | Pine canlı yürütme | Yenileme sonrası sinyal tutarlılığı, açık mum değişiklikleri, boş seanslar ve alarm koşullarını doğrula. |
+| 9 | Replay ve tarih aralığı | Tarihten başlat, ilerlet, geri git ve oturumu sürdür. MTF verisi seçili kapanışın sonrasını kullanmamalı. |
+| 10 | Backtest emir kuralları | Piyasa, limit ve stop emirleri, açılış boşluğu, çift temas ve masraflar için beklenen dolum tablosu. Alt zaman dilimini ayrı kabul testiyle ekle. |
+| 11 | Backtest raporu ve günlük | Aynı strateji ve veri sürümünde yeniden çalıştırılabilir rapor, işlem listesi ve dışa aktarma. |
+| 12 | Sunucu alarmları | Desteklenen fiyat ve kapanış kuralları, tekrarları engelleme, teslimat kaydı, arka planda ve kilitli gerçek cihazda test. Ardından izleme listesi koşullarına genişlet. |
+| 13 | Radar, listeler ve etkinlikler | Kaydedilen filtreler, eksik veri satırları, izleme listesine aktarım ve filtrelerin masaüstü/mobil testi. |
+| 14 | Cihaz eşitleme | Kullanıcıya ait düzen ve listelerde sürüm, birleştirme, geri yükleme ve çevrimdışı değişiklik testleri. |
+| 15 | Simülasyon işlemleri | Grafikten deneme emri, pozisyon ve işlem geçmişinin günlüğe akması. Açık pozisyon ve gerçekleşen P&L kontrolü. |
+
+Piyasa verisi lisansı, abonelik/uygulama erişimi, gerçek broker entegrasyonu ve sunucuya yönelik yetki değişiklikleri ilgili oturumda ayrıca ele alınır. Her yayında gerçek sağlayıcı adları kullanılır, simülasyon ve canlı veri durumları ayırt edilir ve daha önce doğrulanan temel akışlar tekrar sınanır.
+
+Başarı ölçütleri örnek veri kümesine bağlanır. Kesintiden sonra doğrulanan Binance Spot serisinde eksik veya tekrar eden zaman damgası kalmamalı. Aynı sağlayıcı ve seansla yapılan OHLC karşılaştırmasında açık, yüksek, düşük ve kapanış farkı en fazla bir fiyat adımı olmalı. Hacim aynı birimde karşılaştırılmalı. Grafik performansı için 1.000 mum içeren referans senaryoda 95. yüzdelik çizim süresi hedefi 32 ms. Cihaz ve tarayıcı bilgisi ölçümle birlikte kaydedilir. Replay ve backtest'te aynı veri kesiti ve ayarlar aynı sinyal ve işlem listesini vermeli.
+
+## İlerleme
+
+- **Oturum 1, ilk yayın.** Binance Spot akışında arada eksik mum veya bekleyen kapanış varsa yeni mum geçici olarak tutulur. REST'ten gelen ardışık mumlar eklenir ve canlı akışın son mumu kurtarma tamamlanınca gösterilir. Bağlantı durumu kullanıcıya iletilir. Birim testlerini `node --test tests/spot-recovery.test.mjs` ile çalıştırın. [Binance mum akışı](https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams)
+- **Sıradaki oturum.** Binance Spot, Binance vadeli ve Worker üzerinden açılan bir sembol için 5 dk, 30 dk, 4 sa ve 1 gün örnekleri oluştur. Kaynak, son kapanış, OHLCV farkı ve varsa gecikme ya da kapsama sınırını kaydet.

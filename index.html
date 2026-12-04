@@ -17758,6 +17758,7 @@ async function binanceFuturesKlines(market,interval,limit,endTime,startTime,sign
 const marketSnapshots = new Map();
 let activeMarketFeed = '';
 let marketFeedOnline = false;
+let pendingSpotBar = null, marketPollEpoch = 0;
 const chartMarketKey = (symbol,timeframe) => [symbol.src,symbol.id,timeframe.k].join('|');
 const workerIntervalMs = {'1m':60000,'5m':300000,'15m':900000,'30m':1800000,'60m':3600000,'1h':3600000};
 const spotFeedUrl = 'https://biquote.io';
@@ -17907,72 +17908,140 @@ function requestOlderHistory(force=false) {
 }
 
 function stopFeeds() {
+  marketPollEpoch++;
+  pendingSpotBar = null;
   if (wsObj) { try { wsObj.onclose = null; wsObj.close(); } catch (_) {} wsObj = null; }
   clearTimeout(wsTimer); clearInterval(pollTimer);
 }
+function acceptSpotBar(bar) {
+  const last = bars.at(-1);
+  if (bar.t<last.t || (bar.t===last.t && last.confirmed && !bar.confirmed)) return false;
+  if (pendingSpotBar || (bar.t>last.t && (bar.t!==pineBarCloseTime(last,curTf) || last.confirmed===false))) {
+    if (!pendingSpotBar) {
+      pendingSpotBar = bar;
+      marketFeedOnline = false;
+      showMarketChartStatus(marketUnavailableMessage());
+    } else if (bar.t>pendingSpotBar.t || (bar.t===pendingSpotBar.t && (bar.confirmed || !pendingSpotBar.confirmed))) {
+      pendingSpotBar = bar;
+    }
+    return false;
+  }
+  if (bar.t===last.t) bars[bars.length-1] = bar;
+  else bars.push(bar);
+  return true;
+}
+
+function reconcileSpotTail(rows, requestedLast, timeframe) {
+  const current = bars.at(-1);
+  if (requestedLast===current && rows[0]?.t!==current.t) return false;
+  let last = current;
+  let matching = null;
+  const appended = [];
+  const buffered = pendingSpotBar;
+  let continuous = true;
+  for (const row of rows) {
+    if (row.t<current.t) continue;
+    if (row.t===current.t) {
+      matching = row;
+      // An in-flight REST snapshot must not overwrite a newer WebSocket update.
+      if (requestedLast===current || (buffered && pineBarCloseTime(row,timeframe)<=buffered.t)) {
+        last = current.confirmed || (buffered && pineBarCloseTime(row,timeframe)<=buffered.t) ? {...row,confirmed:true} : row;
+      }
+    } else if (row.t===pineBarCloseTime(last,timeframe)) {
+      last = buffered && pineBarCloseTime(row,timeframe)<=buffered.t ? {...row,confirmed:true} : row;
+      appended.push(last);
+    } else {
+      continuous = false;
+      break;
+    }
+  }
+  if (buffered && buffered.t===pineBarCloseTime(last,timeframe)) {
+    appended.push(buffered);
+    last = buffered;
+  } else if (buffered?.t===last.t) {
+    last = buffered;
+    if (appended.length) appended[appended.length-1] = last;
+  }
+  if (appended.length) {
+    // A later candle proves the previous candle is closed, and REST supplies its final values.
+    if (matching) bars[bars.length-1] = {...matching,confirmed:true};
+    bars.push(...appended);
+  } else if (last!==current) bars[bars.length-1] = last;
+  if (buffered?.t<=last.t) pendingSpotBar = null;
+  return continuous && !pendingSpotBar;
+}
+
 function startWS() {
   const seq = loadSeq, streams = ['!miniTicker@arr'];
-  if (curSym.src === 'bn') {
-    const id = curSym.id.toLowerCase();
-    streams.push(`${id}@kline_${curTf.bi}`);
-  }
+  const klineStream = curSym.src==='bn' ? curSym.id.toLowerCase()+'@kline_'+curTf.bi : '';
+  if (klineStream) streams.push(klineStream);
   const url = `${BN_WS[wsHost % BN_WS.length]}/stream?streams=${streams.join('/')}`;
   let ws; try { ws = new WebSocket(url); } catch (_) { conn.ws = 'hata'; return; }
   wsObj = ws; conn.ws = 'bağlanıyor';
-  ws.onopen = () => { conn.ws = 'bağlı'; updateLiveUI(); };
+  ws.onopen = () => { if (ws===wsObj && seq===loadSeq) { conn.ws = 'bağlı'; updateLiveUI(); } };
   ws.onmessage = (ev) => {
-    if (seq !== loadSeq || state.paused) return;
+    if (ws!==wsObj || seq!==loadSeq || state.paused) return;
     conn.lastMsg = Date.now();
     let m; try { m = JSON.parse(ev.data); } catch (_) { return; }
     const st = m.stream, d = m.data;
-    if (st === '!miniTicker@arr') {
+    if (st === '!miniTicker@arr' && Array.isArray(d)) {
       d.forEach(x => { const s = BYID[x.s]; if (!s || s.src !== 'bn') return; setPrice(s.s, +x.c, +x.o); T[s.s].q = +x.q; });
       return;
     }
-    if (/@kline_/.test(st) && bars.length) {
-      if (replay.active) return;
-      const k = d.k, b = { t:k.t, o:+k.o, h:+k.h, l:+k.l, c:+k.c, v:+k.v, closeTime:k.T+1, confirmed:k.x === true, takerNet:spotBarNet(k.v,k.V) }, last = bars[bars.length-1];
-      if (b.t === last.t) bars[bars.length-1] = b; else if (b.t > last.t) bars.push(b);
+    if (klineStream && st===klineStream && bars.length && !replay.active) {
+      const k = d?.k;
+      if (!k || k.s!==curSym.id || k.i!==curTf.bi) return;
+      const b = {t:k.t,o:+k.o,h:+k.h,l:+k.l,c:+k.c,v:+k.v,closeTime:k.T+1,confirmed:k.x===true,takerNet:spotBarNet(k.v,k.V)};
+      if (![b.t,b.o,b.h,b.l,b.c,b.v,b.closeTime].every(Number.isFinite) || b.closeTime<=b.t || b.c<=0 || !acceptSpotBar(b)) return;
       if (!marketFeedOnline) { marketFeedOnline = true; showMarketChartStatus(); }
       checkClosedPineAlarms();
       sched();
     }
   };
-  ws.onclose = () => { if (seq !== loadSeq) return; conn.ws = 'koptu'; wsHost++; wsTimer = setTimeout(() => { if (seq === loadSeq) startWS(); }, 2500); };
+  ws.onclose = () => { if (ws!==wsObj || seq!==loadSeq) return; conn.ws = 'koptu'; wsHost++; wsTimer = setTimeout(() => { if (ws===wsObj && seq===loadSeq) startWS(); }, 2500); };
   ws.onerror = () => { try { ws.close(); } catch (_) {} };
 }
 
 function startPoll() {
   clearInterval(pollTimer);
   const seq = loadSeq, symbol = curSym, timeframe = curTf;
+  const epoch = ++marketPollEpoch;
+  const currentPoll = () => seq===loadSeq && epoch===marketPollEpoch && !replay.active;
   let running = false, lastSpotPoll = Date.now(), lastMetalQuotes = 0, lastFuturesQuotes = 0;
   async function refreshChart() {
-    if (replay.active || (activeMarketFeed === 'bn' && conn.ws === 'bağlı' && marketFeedOnline)) return;
+    if (!currentPoll() || (activeMarketFeed==='bn' && conn.ws==='bağlı' && marketFeedOnline && !pendingSpotBar)) return;
     if (activeMarketFeed === 'spot' && Date.now()-lastSpotPoll < 15000) return;
     if (activeMarketFeed === 'spot' || symbol.src === 'spot') lastSpotPoll = Date.now();
     const feed = activeMarketFeed, recovery = !marketFeedOnline;
+    const requestedLast = feed==='bn' ? bars.at(-1) : null;
     try {
-      const series = await loadMarketSeries(symbol,timeframe,recovery ? FULL_HISTORY_LIMIT : 8,{feed:recovery ? '' : feed});
-      if (seq !== loadSeq || replay.active) return;
+      const series = requestedLast
+        ? {feed,bars:await bnKlines(symbol.id,timeframe.bi,HISTORY_PAGE_SIZE,null,requestedLast.t,true)}
+        : await loadMarketSeries(symbol,timeframe,recovery ? FULL_HISTORY_LIMIT : 8,{feed:recovery ? '' : feed});
+      if (!currentPoll()) return;
       const first = bars[0]?.t;
-      if (series.feed !== feed || first === undefined) {
+      let complete = true;
+      if (requestedLast) complete = reconcileSpotTail(series.bars,requestedLast,timeframe);
+      else if (series.feed !== feed || first === undefined) {
         bars = series.bars;
       } else if (series.bars.at(-1).t >= bars.at(-1).t) {
         const rows = series.bars.filter(row=>row.t>=first);
         if (rows.length) bars = sanitizeBars([...bars,...rows]);
       }
       activeMarketFeed = series.feed;
-      marketFeedOnline = true;
-      rememberMarketSeries(symbol,timeframe,{...series,bars});
-      updateMarketQuote(symbol,series);
+      marketFeedOnline = complete;
+      if (complete) {
+        rememberMarketSeries(symbol,timeframe,{...series,bars});
+        updateMarketQuote(symbol,requestedLast ? {feed,bars} : series);
+      }
       if (first === undefined) fillRisk(true);
-      showMarketChartStatus();
+      showMarketChartStatus(complete ? '' : marketUnavailableMessage());
       pineCache.clear();
       checkClosedPineAlarms();
       updateQuote();
       sched();
     } catch (_) {
-      if (seq !== loadSeq || replay.active) return;
+      if (!currentPoll()) return;
       marketFeedOnline = false;
       showMarketChartStatus(marketUnavailableMessage());
     }
@@ -18147,6 +18216,7 @@ async function loadBars(paneView = null) {
 }
 
 function marketUnavailableMessage() {
+  if (pendingSpotBar) return 'Binance Spot · Bağlantı sonrası eksik mumlar alınıyor…';
   if (bars.length) return 'Bağlantı yenileniyor. Son alınan piyasa mumları gösteriliyor.';
   if (curSym.src === 'yf' && !CFG.worker && !curSym.fx) {
     return curSym.s+' · Veri için Ayarlar → Veri kaynakları bölümünden Worker adresi girin.';
