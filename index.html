@@ -4630,8 +4630,8 @@ return {run,inspect,normalize,compile,detectVer,rgba,COL,resample,tfSec,groupStr
 if(typeof module!=='undefined')module.exports=PusulaPine;
 
 /* ===== Gösterge kataloğu: her giriş saf Pine Script kodudur ===== */
-var PINE_GROUPS=['tumu','fav','cblab','birlesik','priceaction','trend','momentum','hacim','volatilite','strateji','klasik','benim'];
-var PINE_GROUP_NAMES={tumu:'Tümü',fav:'Favoriler',cblab:'CB Lab',birlesik:'Birleşik veri',priceaction:'PriceAction',trend:'Trend',momentum:'Momentum',hacim:'Hacim',volatilite:'Volatilite',strateji:'Strateji',klasik:'Klasik',benim:'İndikatörlerim'};
+var PINE_GROUPS=['tumu','fav','cblab','birlesik','priceaction','trend','momentum','hacim','volatilite','elliott','strateji','klasik','benim'];
+var PINE_GROUP_NAMES={tumu:'Tümü',fav:'Favoriler',cblab:'CB Lab',birlesik:'Birleşik veri',priceaction:'PriceAction',trend:'Trend',momentum:'Momentum',hacim:'Hacim',volatilite:'Volatilite',elliott:'Elliott Dalga',strateji:'Strateji',klasik:'Klasik',benim:'İndikatörlerim'};
 const CZF_PINE_ID = 'p_czf_makine_rbb_vwap';
 const OPEN_INTEREST_ID = 'p_open_interest';
 const OPEN_INTEREST_SOURCE = "//@version=5\nindicator(\"Open Interest\", \"OI\", format = format.volume)\n\nstring measure = input.string('USD', 'Measure', options = ['USD', 'COIN'])\nstring view = input.string('OI', 'View', options = ['OI', 'OI Change'])\nbool   binance = input.bool(true, \"Add Binance USD.P OI\")\nbool   overwriteBinance = input.bool(true, \"Override to Binance USDT.P\")\nbool   overwriteSymbol = input.bool(false, \"Override symbol\", inline = \"Override symbol\")\nstring ticker = input.symbol(\"\", \"\", inline = \"Override symbol\")\n\nbool   zShow = input.bool(true, 'Show Z-Score Highlight', group = \"Z-Score Settings\")\nint    zLength = input.int(200, \"Z Length\", minval=1, group=\"Z-Score Settings\")\nfloat  mult = input.float(3, \"Z Threshold\", minval=0.01, step=0.1, group=\"Z-Score Settings\")\n\n// --- YENİ EKLENEN: Supertrend Ayarları ---\nbool   showSt = input.bool(true, \"Show Supertrend\", group = \"Supertrend Settings\")\nint    atrPeriod = input.int(5, \"ATR Period\", minval=1, group=\"Supertrend Settings\")\nfloat  atrFactor = input.float(2.0, \"ATR Factor\", minval=0.1, step=0.1, group=\"Supertrend Settings\")\ncolor  upStColor = input.color(color.new(#00ff00, 0), \"Up Trend Color\", group=\"Supertrend Settings\")\ncolor  downStColor = input.color(color.new(#ff0000, 0), \"Down Trend Color\", group=\"Supertrend Settings\")\n\ncolor  upc = input.color(#00c482, \"Up Color\", group = \"Color Settings\")\ncolor  downc = input.color(#ff0000, \"Down Color\", group = \"Color Settings\")\n\nstring symbolOnly = syminfo.ticker(ticker)\nstring userSymbol = overwriteSymbol ? symbolOnly : overwriteBinance ? \"BINANCE\" + \":\" + string(syminfo.basecurrency) + \"USDT.P\" : syminfo.prefix + \":\" + syminfo.ticker\nstring openInterestTicker = str.format(\"{0}_OI\", userSymbol)\nstring timeframe = syminfo.type == \"futures\" and timeframe.isintraday ? \"1D\" : timeframe.period\n[oiOpen, oiHigh, oiLow, oiClose, oiColorCond] = request.security(openInterestTicker, timeframe, [open, high, low, close, close > close[1]], ignore_invalid_symbol = true)\n[oiHighb, oiLowb, oiCloseb] = request.security(\"BINANCE\" + \":\" + string(syminfo.basecurrency) + \"USD.P_OI\", timeframe.period, [high, low, close], ignore_invalid_symbol = true)\noiOpen := oiOpen ? oiOpen : na\noiHigh := oiHigh ? oiHigh : na\noiLow := oiLow ? oiLow : na\n\nvar float oiHighbc = na\nvar float oiLowbc = na\nvar float oiClosebc = na\n\nif syminfo.basecurrency == 'BTC'\n    oiHighbc := oiHighb * 100/close\n    oiLowbc := oiLowb * 100/close\n    oiClosebc := oiCloseb * 100/close\nelse\n    oiHighbc := oiHighb * 10/close\n    oiLowbc := oiLowb * 10/close\n    oiClosebc := oiCloseb * 10/close\n\nfloat oiHigha = oiHigh + (binance ? nz(oiHighbc, 0) : 0)\nfloat oiLowa = oiLow + (binance ? nz(oiLowbc, 0) : 0)\nfloat oiClosea = oiClose + (binance ? nz(oiClosebc, 0) : 0)\n\nfloat oiHighc = measure=='COIN' ? oiHigha : oiHigha * close\nfloat oiLowc = measure=='COIN' ? oiLowa : oiLowa * close\nfloat oiClosec = measure=='COIN' ? oiClosea : oiClosea * close\nfloat oiChange = measure=='COIN' ? oiClosea - oiClosea[1] : oiClosea * close - oiClosea[1] * close[1]\nfloat oiWickHigh = oiHighc - oiClosec[1]\nfloat oiWickLow = oiLowc - oiClosec[1]\n\nfloat z = (oiChange - ta.sma(oiChange, zLength)) / ta.stdev(oiChange, zLength)\n\n// --- YENİ EKLENEN: Custom Supertrend Hesaplaması ---\nfloat oiTr = na(oiClosec[1]) ? oiHighc - oiLowc : math.max(math.max(oiHighc - oiLowc, math.abs(oiHighc - oiClosec[1])), math.abs(oiLowc - oiClosec[1]))\nfloat oiAtr = ta.sma(oiTr, atrPeriod)\nfloat oiHl2 = (oiHighc + oiLowc) / 2\n\nfloat basicUp = oiHl2 - atrFactor * oiAtr\nfloat basicDn = oiHl2 + atrFactor * oiAtr\n\nvar float finalUp = 0.0\nvar float finalDn = 0.0\nvar int stDir = 1\n\nfinalUp := na(finalUp[1]) ? basicUp : (basicUp > finalUp[1] or nz(oiClosec[1]) < finalUp[1] ? basicUp : finalUp[1])\nfinalDn := na(finalDn[1]) ? basicDn : (basicDn < finalDn[1] or nz(oiClosec[1]) > finalDn[1] ? basicDn : finalDn[1])\n\nif stDir == -1 and oiClosec > nz(finalDn[1])\n    stDir := 1\nelse if stDir == 1 and oiClosec < nz(finalUp[1])\n    stDir := -1\n\nfloat stValue = stDir == 1 ? finalUp : finalDn\ncolor stColor = stDir == 1 ? upStColor : downStColor\n// --------------------------------------------------\n\nif barstate.islastconfirmedhistory and na(oiClose)\n    runtime.error(str.format(\"No Open Interest data found for the `{0}` symbol.\", userSymbol))\n\nfloat hasOHLC = ta.cum(oiOpen)\nbool  poi = view == \"OI\"\nbool  poic = view == \"OI Change\"\ncolor oiColorf = oiColorCond ? upc : downc\ncolor oiColor = oiClosec > oiClosec[1] ? upc : downc\n\nplotcandle(poi ? oiClosec[1] : na, poi ? oiHighc : na, poi ? oiLowc : na, poi ? oiClosec : na, \"Crypto Open Interest\", color = oiColor, wickcolor = oiColor, bordercolor = oiColor)\nbgcolor(zShow and z < -mult ? color.new(#ff0000, 85) : na, title=\"Z Down\")\nbgcolor(zShow and z > mult ? color.new(#00c482, 85) : na, title=\"Z Up\")\nplot(hasOHLC ? na : oiClose, \"Futures Open Interest\", oiColorf, style = plot.style_stepline, linewidth = 4)\n\n// --- YENİ EKLENEN: Supertrend Çizimi ve Bulut (Cloud) Efekti ---\np_st = plot(poi and showSt ? stValue : na, \"Supertrend\", color=stColor, style=plot.style_line, linewidth=2)\np_oi = plot(poi and showSt ? oiClosec : na, \"OI Close\", color=color.new(color.white, 100)) // Dolgu alanı için şeffaf OI seviyesi\nfill(p_st, p_oi, color=color.new(stColor, 85), title=\"Supertrend Cloud\")\n\nplot(poic ? oiChange : na, 'Open Interest Change', oiColor, style = plot.style_columns)\nplot(poic ? oiWickHigh : na, \"OI Wick High\", oiColor , style = plot.style_histogram)\nplot(poic ? oiWickLow : na, \"OI Wick Low\", oiColor , style = plot.style_histogram)";
@@ -5655,7 +5655,7 @@ const DEF_STATE = {
   symKey: 'BTCUSDT', tfKey: '1G', type: 'candle', tool: 'cross', paused: false, magnet: false, magnetMode: 'off', keepDraw: false, hideInd: false, emoji: '🚀', savedDrawDef: {}, showDraw: true,
   theme: 'dark', workspaceLook: 'classic', splitLayout: '1', splitPanes: [], splitActive: 0,
   splitSync: {symbol:false,timeframe:false,cursor:false,range:false}, splitTimeRange:null, splitViewports: [], indScale: {}, sideTab: 'watch', sideOpen: false, sideWidth: 460,
-  ind: { czf: true, arsiMtf: true, ma: false, ema: false, bb: false, vwap: false, rsi: false, spotTaker: false, hyperLiq: false },
+  ind: { elliott: false, czf: true, arsiMtf: true, ma: false, ema: false, bb: false, vwap: false, rsi: false, spotTaker: false, hyperLiq: false },
   indAppearance: {}, indicatorDefaults: {}, modCfg: {},
   indCfg: {
     czf: { showVwap: false, showRbb: false, showStruct: false, showTrade: true, ma1: 17, ma2: 50, ma3: 100 },
@@ -6268,6 +6268,7 @@ function setChartAttribute(element,name,value) {
 }
 const nativeChartIndicators = [
   {key:'volume',name:'Hacim',alarm:'ind:volume',settings:true},
+  {key:'elliott',name:'Elliott',color:'var(--accent)',settings:true},
   {key:'czf',name:'CZF-MAKİNE',color:'var(--up)',alarm:'ind:czf',settings:true},
   {key:'ma',name:'MA',alarm:'ind:ma',settings:true},
   {key:'ema',name:'EMA',alarm:'ind:ema',settings:true},
@@ -6843,6 +6844,192 @@ function calculateChartTimeTicks(time,firstTick,lastTick,compact,bw,pw) {
   }
   return timeTicks;
 }
+function countElliottWaves(rows, {strength, mode}) {
+  if (rows.length < 10) return [];
+  const candidates = new Map();
+  const scales = [Math.max(1, Math.floor(strength * .6)), strength, strength * 2, strength * 3];
+  const fit = (value, ...targets) => 1 / (1 + Math.min(...targets.map(target => Math.abs(Math.log(value / target)))));
+  function save(points, pattern, direction, quality, labels) {
+    const key = pattern + ':' + points.map(point => point.i).join(',');
+    const span = points.at(-1).i - points[0].i;
+    const age = rows.length - 1 - points.at(-1).i;
+    const score = quality + .35 * Math.log1p(span / rows.length) - .65 * age / rows.length;
+    if (!(candidates.get(key)?.score >= score)) candidates.set(key,{points,pattern,direction,labels,score});
+  }
+
+  function pivots(radius) {
+    const turns = [];
+    for (let i=radius; i<rows.length-radius; i++) {
+      const {h,l}=rows[i];
+      if (!Number.isFinite(h) || !Number.isFinite(l)) continue;
+      let high=true, low=true;
+      for (let j=i-radius; j<=i+radius && (high || low); j++) {
+        if (j===i) continue;
+        if (rows[j].h>h || j>i && rows[j].h===h) high=false;
+        if (rows[j].l<l || j>i && rows[j].l===l) low=false;
+      }
+      // One outside bar cannot establish the order of two extremes.
+      if (high===low) continue;
+      const point={i,p:high?h:l,high};
+      const previous=turns.at(-1);
+      if (!previous || previous.high!==high) turns.push(point);
+      else if (high ? h>=previous.p : l<=previous.p) turns[turns.length-1]=point;
+    }
+    return turns;
+  }
+
+  function impulse(points,direction) {
+    const [a,b,c,d,e,f]=points.map(({p})=>p*direction);
+    const one=b-a, three=d-c, five=f-e;
+    // Test start, price overlap and relative motive-wave length before scoring.
+    if (!(one>0 && c>=a && c<b && d>b && e>b && e<d && f>d)) return null;
+    if (three<one && three<five) return null;
+    const extreme=i=>direction>0 ? rows[i].l : -rows[i].h;
+    for (let i=points[1].i+1; i<points[2].i; i++) if (extreme(i)<a) return null;
+    for (let i=points[3].i+1; i<points[4].i; i++) if (extreme(i)<=b) return null;
+    const two=(b-c)/one, four=(d-e)/three;
+    return (fit(two,.5,.618) + fit(three/one,1,1.618,2.618) +
+      fit(four,.236,.382,.5) + fit(five/one,.618,1,1.618)) / 4;
+  }
+
+  function correction(points,direction) {
+    const [a,b,c,d]=points.map(({p})=>p*direction);
+    const first=b-a, retracement=(b-c)/first;
+    if (!(first>0 && c<b && d>b)) return null;
+    const final=(d-c)/first;
+    if (retracement>=.9) {
+      // Regular and expanded flats, classified by the A-wave retracement.
+      return {pattern:'Yatay', quality:(fit(retracement,1,1.236)+fit(final,1,1.618))/2};
+    }
+    if (c>a) return {pattern:'Zigzag',quality:(fit(retracement,.382,.5,.618)+fit(final,.618,1,1.618))/2};
+    return null;
+  }
+
+  for (const radius of new Set(scales)) {
+    const turns=pivots(radius);
+    for (let i=0; i+3<turns.length; i++) {
+      const direction=turns[i].high ? -1 : 1;
+      let abc;
+      if (mode!=='impulse') {
+        const points=turns.slice(i,i+4);
+        abc=correction(points,direction);
+        if (abc) save(points,abc.pattern,direction,abc.quality,['','A','B','C']);
+      }
+      if (mode==='correction' || i+5>=turns.length) continue;
+      const points=turns.slice(i,i+6);
+      const quality=impulse(points,direction);
+      if (quality===null) continue;
+      save(points,'İtki',direction,quality,['','1','2','3','4','5']);
+      if (mode!=='auto' || i+8>=turns.length) continue;
+      const complete=turns.slice(i,i+9);
+      abc=correction(complete.slice(5),-direction);
+      if (abc) save(complete,'İtki + '+abc.pattern,direction,(quality+abc.quality)/2+.12,['','1','2','3','4','5','A','B','C']);
+    }
+  }
+  return [...candidates.values()].sort((a,b)=>b.score-a.score || b.points.at(-1).i-a.points.at(-1).i ||
+    a.points[0].i-b.points[0].i).slice(0,4);
+}
+
+let elliottWorker, elliottWorkerFailed=false, elliottPending, elliottRunning, elliottResult, elliottScheduled=false;
+function settleElliottCount(job, counts) {
+  if (elliottPending.scope===job.scope) elliottResult={job,counts};
+  elliottRunning=null;
+  if (job!==elliottPending) queueElliottCount();
+  sched();
+}
+function queueElliottCount() {
+  if (elliottRunning || elliottScheduled) return;
+  elliottScheduled=true;
+  // Leave cloning and worker startup outside the chart frame.
+  setTimeout(()=>{
+    elliottScheduled=false;
+    const job=elliottPending;
+    if (!job || job.load!==loadSeq || !nativeIndicatorVisible('elliott')) return;
+    const rows=job.source.slice(job.offset,job.end).map(({h,l})=>({h,l}));
+    elliottRunning=job;
+    if (!elliottWorkerFailed && window.Worker) {
+      try {
+        if (!elliottWorker) {
+          const text=countElliottWaves.toString()+'\nself.onmessage=({data})=>self.postMessage(countElliottWaves(data.rows,data.options));';
+          const url=URL.createObjectURL(new Blob([text],{type:'text/javascript'}));
+          try { elliottWorker=new Worker(url); }
+          finally { URL.revokeObjectURL(url); }
+          elliottWorker.onmessage=({data})=>settleElliottCount(elliottRunning,data);
+          elliottWorker.onerror=elliottWorker.onmessageerror=()=>{
+            elliottWorkerFailed=true;
+            elliottWorker.terminate();
+            elliottWorker=null;
+            elliottRunning=null;
+            queueElliottCount();
+          };
+        }
+        elliottWorker.postMessage({rows,options:job.options});
+        return;
+      } catch (_) {
+        elliottWorkerFailed=true;
+        elliottWorker?.terminate();
+        elliottWorker=null;
+      }
+    }
+    settleElliottCount(job,countElliottWaves(rows,job.options));
+  },0);
+}
+
+function elliottChartResult() {
+  const cfg=state.indCfg.elliott || {};
+  const integer=(value,fallback,min,max)=>Math.min(max,Math.max(min,Math.trunc(Number(value)) || fallback));
+  const strength=integer(cfg.strength,5,2,30), history=integer(cfg.history,500,100,1500);
+  const mode=['impulse','correction'].includes(cfg.mode) ? cfg.mode : 'auto';
+  const end=replay.active ? bars.length : latestConfirmedBarIndex(bars,curTf)+1;
+  const offset=Math.max(0,end-history);
+  const last=bars[end-1];
+  const scope=[loadSeq,curSym.s,curTf.k,strength,history,mode,replay.active].join('|');
+  const previous=elliottPending;
+  if (previous?.scope!==scope || previous.source!==bars || previous.first!==bars[offset] || previous.last!==last || previous.end!==end) {
+    elliottPending={scope,load:loadSeq,source:bars,first:bars[offset],last,end,offset,options:{strength,mode}};
+  }
+  const result=elliottResult?.job;
+  if (result!==elliottPending) queueElliottCount();
+  if (result?.scope!==scope || result.first!==bars[result.offset] || result.last?.t>last?.t) return {status:'Sayılıyor…'};
+  const {counts}=elliottResult;
+  const selected=integer(cfg.count,1,1,4);
+  return {count:counts[selected-1],offset:result.offset,
+    status:counts[selected-1] ? counts[selected-1].pattern+' · '+selected+'/'+counts.length
+      : counts.length ? selected+'. sayım yok · '+counts.length+' geçerli' : 'Geçerli sayım yok'};
+}
+
+function paintElliottCount(ctx, result, xOf, y, width, height) {
+  const cfg=state.indCfg.elliott || {};
+  const {points,labels,direction}=result.count;
+  const primary=direction>0 ? cfg.upCol || '#4f8cff' : cfg.dnCol || '#f59e0b';
+  const corrective=cfg.abcCol || '#b078ed';
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0,0,width,height); ctx.clip();
+  ctx.lineWidth=1.7;
+  ctx.lineJoin='round';
+  ctx.font='bold 11px system-ui,sans-serif';
+  ctx.textAlign='center';
+  ctx.textBaseline='middle';
+  const coords=points.map(({i,p})=>[xOf(i+result.offset),y(p)]);
+  for (let i=1; i<coords.length; i++) {
+    const [x0,y0]=coords[i-1], [x,y1]=coords[i];
+    if (![x0,y0,x,y1].every(Number.isFinite)) continue;
+    if (x<0 || x0>width) continue;
+    const abc=/[ABC]/.test(labels[i]);
+    const color=abc ? corrective : primary;
+    ctx.strokeStyle=color;
+    ctx.setLineDash(abc ? [5,3] : []);
+    ctx.beginPath(); ctx.moveTo(x0,y0); ctx.lineTo(x,y1); ctx.stroke();
+    if (cfg.labels===false || x<0 || x>width || y1<0 || y1>height) continue;
+    const anchor=Math.max(10,Math.min(height-10,y1+(points[i].high?-13:13)));
+    ctx.fillStyle=color;
+    ctx.beginPath(); ctx.arc(x,anchor,8,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#101319';
+    ctx.fillText(labels[i],x,anchor+.5);
+  }
+  ctx.restore();
+}
+
 function draw() {
   const w = cv.clientWidth, h = cv.clientHeight;
   if (!w || !h || !bars.length) { clearChartCursor(); updateMagnetIndicator(null); chartEventRender(null); return; }
@@ -6852,6 +7039,7 @@ function draw() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const css = getComputedStyle(document.documentElement), C = (k) => css.getPropertyValue(k).trim();
   const priceFirst = firstPricePaintSequence===loadSeq;
+  const elliott = !priceFirst && !isLoading && nativeIndicatorVisible('elliott') ? elliottChartResult() : null;
   if (!priceFirst && !isLoading) refreshSpotTakerFeeds();
   const n = bars.length, timeLabelH = 17, timeH = timeLabelH + (chartUsesEventAxis() ? 16 : 0);
   const digits = state.set.prec >= 0 ? state.set.prec : curSym.d;
@@ -7195,6 +7383,7 @@ function draw() {
 
   /* PINE: overlay=true → ana grafik; strateji işaretleri her zaman ana grafikte */
   for (const entry of pineList) if (!entry.out.behindChart) paintPineOnMain(entry);
+  if (elliott?.count) paintElliottCount(ctx,elliott,xOf,y,pw,mainH);
   if (['sess','tpo','cme'].some(nativeIndicatorVisible)) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, pw, mainH); ctx.clip(); modsPaint(ctx, { bars, xOf, y, i0, i1, pw, bw, mainH }); ctx.restore(); } else if (typeof hudTick === 'function') hudTick();
   paintPaperLevels(ctx,y,pw,mainH,C);
   /* TRADINGVIEW ALARMS & LAST LINE */
@@ -7538,6 +7727,7 @@ function draw() {
     const readout = (key,value,precision=d) => Number.isFinite(value) ? fmt(value,indicatorPrecision(state.indAppearance?.[key],precision)) : '';
     const indicatorValues = {
       volume:{value:fmtVol(bars[hov].v || 0)},
+      elliott:{value:elliott?.status},
       czf:{value:lastPos === 1 ? 'LONG' : lastPos === -1 ? 'SHORT' : '—'},
       ma:{name:'MA '+state.indCfg.ma.len,color:state.indCfg.ma.col,value:readout('ma',S.ma?.[hov])},
       ema:{name:'EMA '+state.indCfg.ema.len,color:state.indCfg.ema.col,value:readout('ema',S.ema?.[hov])},
@@ -11802,6 +11992,10 @@ function nativeIndicatorFields(key, cfg) {
   const n = settingNumber, b = settingSwitch, c = settingColor, s = settingChoice;
   const line = (defaultColor, width=1.4) => [c('col','Çizgi rengi',defaultColor), n('width','Çizgi kalınlığı',width,.5,5,.1)];
   const config = {
+    elliott:{inputs:[n('strength','Dönüş noktası hassasiyeti (küçük değer daha ayrıntılı)',5,2,30),n('history','İncelenecek kapalı mum sayısı',500,100,1500),
+      s('mode','Formasyon türü','auto',[['auto','Tümü'],['impulse','1–5 itki'],['correction','A–B–C düzeltme']]),
+      s('count','Grafikte gösterilen sayım','1',[['1','Birincil sayım'],['2','Alternatif 1'],['3','Alternatif 2'],['4','Alternatif 3']])],
+      style:[b('labels','Dalga etiketleri'),c('upCol','Yükselen itki','#4f8cff'),c('dnCol','Düşen itki','#f59e0b'),c('abcCol','Düzeltme','#b078ed')]},
     ma: {inputs:[n('len','Uzunluk',20,1,5000)],style:line('#e3a857')},
     ema:{inputs:[n('len','Uzunluk',50,1,5000)],style:line('#a78bfa')},
     bb:{inputs:[n('len','Uzunluk',20,1,500),n('deviation','Standart sapma',2,.1,10,.1)],
@@ -11947,7 +12141,7 @@ function indicatorLayerColors(layer, inst) {
 }
 function indicatorOutputFields(session) {
   const fields = [];
-  if (session.kind !== 'native' || !['sess','spotTaker','cme','volume','czf'].includes(session.key)) {
+  if (session.kind !== 'native' || !['elliott','sess','spotTaker','cme','volume','czf'].includes(session.key)) {
     fields.push({path:['appearance','precision'],title:'Ondalık basamak',type:'select',def:'',options:[['','Otomatik'],...Array.from({length:9},(_,number)=>[number,number])],convert:value=>value === '' ? '' : Number(value)});
   }
   if (session.kind !== 'native' || ['bb','vwap','ma','ema','rsi'].includes(session.key)) {
@@ -12587,6 +12781,7 @@ function replayPriceBars(ticker,tf,cutoff) {
 /* --- ayar penceresi --- */
 /* ======================== PINE GÖSTERGE KÜTÜPHANESİ ======================== */
 const NATIVES = [
+  { id:'n_elliott', native:'elliott', name:'Elliott Dalga Otomatik Sayım', group:'elliott', desc:'1–5 itki, A–B–C düzeltme ve alternatif sayımlar' },
   { id:'n_czf', native:'czf', name:'CZF-MAKİNE [RBB + VWAP]', group:'strateji', desc:'Stop-Flip LONG/SHORT & MIDAS AVWAP' },
   { id:'n_volume', native:'volume', name:'Hacim', group:'hacim', desc:'Fiyat grafiğinde mum başına işlem hacmi' },
   { id:'n_cme', native:'cme', name:'CME Gaps (BTC / ETH vadeli)', group:'birlesik', desc:'CME vadeli hafta sonu boşlukları — açık / dolmuş, doluluk %', isNew:true },
@@ -12605,7 +12800,7 @@ const LIB_GROUP_BY_ID = {
   k_bb:'volatilite',k_kc:'volatilite',k_atr:'volatilite'
 };
 const LIB_SHORT_NAMES = {
-  n_czf:'CZF RBB',n_volume:'Hacim',n_cme:'CME Gap',n_sess:'Seans',n_spot_taker:'Spot Taker',n_tpo:'TPO',n_hyper_liq:'HL Tasfiye',
+  n_elliott:'Elliott',n_czf:'CZF RBB',n_volume:'Hacim',n_cme:'CME Gap',n_sess:'Seans',n_spot_taker:'Spot Taker',n_tpo:'TPO',n_hyper_liq:'HL Tasfiye',
   [OPEN_INTEREST_ID]:'OI',[FLOW_TREND_ID]:'OI Trend',[SPOT_FUTURES_FLOW_ID]:'Spot/Vad.',[PLUS_ONE_R_ID]:'OI+Spot 1R',[ALFA_ADAPTIVE_ID]:'ALFA.STG',[ARSI_MTF_ID]:'ARSI MTF',
   k_sma:'SMA',k_ema:'EMA',k_wma:'WMA',k_vwma:'VWMA',k_bb:'Bollinger',k_kc:'Keltner',k_ichi:'Ichimoku',
   k_sar:'SAR',k_st:'Supertrend',k_vwap:'VWAP',k_rsi:'RSI',k_macd:'MACD',k_stoch:'Stokastik',k_cci:'CCI',
@@ -12739,6 +12934,7 @@ function setIndicatorEnabled(id,enabled,{scan = false} = {}) {
 }
 function libToggle(it) {
   if (it.native === 'spotTaker') { setSpotTakerEnabled(!state.ind.spotTaker); return; }
+  if (it.native === 'elliott') { setIndicatorEnabled('elliott',!isIndicatorEnabled('elliott')); return; }
   if (it.native) { setIndicatorEnabled(it.native,!isIndicatorEnabled(it.native),{scan:true}); return; }
   const k = state.lib.act.findIndex(a => a.id === it.id);
   if (k >= 0) { setChartIndicatorHidden('pine:'+state.lib.act[k].uid,false); state.lib.act.splice(k,1); } else ensureAct(it.id);
@@ -14645,7 +14841,7 @@ function librarySection(group) {
   if (group === 'klasik') return 'trend';
   if (group === 'data' || group === 'metrics' || libraryCustomLists().some(list => list.id === group)) return group;
   if (group === 'tumu') return 'gostergeler';
-  return ['fav','benim','gostergeler','strateji'].includes(group) || Object.hasOwn(LIB_GROUPS,group) ? group : 'gostergeler';
+  return ['fav','benim','gostergeler','strateji','elliott'].includes(group) || Object.hasOwn(LIB_GROUPS,group) ? group : 'gostergeler';
 }
 
 function libraryItemSection(item) {
@@ -14694,7 +14890,7 @@ function editLibraryList(list,rename=false) {
   if (!name) return;
   const lists = libraryCustomLists();
   if (lists.some(entry => entry.id !== list?.id && normTr(entry.name) === normTr(name)) ||
-      ['Favoriler','Komutlarım','Göstergeler','Data','Metrikler','Stratejiler'].some(title=>normTr(title)===normTr(name))) {
+      ['Favoriler','Komutlarım','Göstergeler','Data','Metrikler','Stratejiler','Elliott Dalga'].some(title=>normTr(title)===normTr(name))) {
     toast('Bu liste adı zaten kullanılıyor.'); return;
   }
   const next = list ? {...list,name} : {id:pineEditorKey('list_'),name,items:[]};
@@ -14745,7 +14941,7 @@ function renderLib() {
   $('#libCats').innerHTML = itemButton('fav','Favoriler')+itemButton('benim','Komutlarım')+
     itemButton('gostergeler',label,' aria-expanded="'+libGroupsOpen+'" aria-controls="libSubmenu"')+
     '<div id="libSubmenu" class="lib-submenu"'+(libGroupsOpen ? '' : ' hidden')+'>'+submenu+'</div>'+
-    itemButton('data','Data')+itemButton('metrics','Metrikler')+itemButton('strateji','Stratejiler')+renderCustomListMenu(itemButton);
+    itemButton('elliott','Elliott Dalga')+itemButton('data','Data')+itemButton('metrics','Metrikler')+itemButton('strateji','Stratejiler')+renderCustomListMenu(itemButton);
 
   const q = normTr(libQ.trim());
   const favorites = new Set(state.lib.fav);
