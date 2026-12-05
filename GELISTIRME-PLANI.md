@@ -53,7 +53,8 @@ Başarı ölçütleri örnek veri kümesine bağlanır. Kesintiden sonra doğrul
 - **Oturum 5, çoklu grafik eşitlemesi.** Yan yana ve alt alta ikili düzende her fiyat grafiği kendi görünümünü, ölçeğini, paritesini ve zaman dilimini kullanır. Parite ve zaman dilimi eşitlemesi bağımsız açılır ve kapatılır. Görünümler ile eşitleme tercihleri düzen kayıtlarına ve JSON yedeğine dahil edilir.
 - **Oturum 6, çoklu grafik imleç ve gezinme.** İki, üç ve dört grafikli düzenlerde paneller bağımsız kaydırılıp yakınlaştırılabilir. İmleç ve tarih aralığı eşitlemesi ayrı ayrı seçilir. Panel tek başına büyütülüp aynı düzene dönülebilir.
 - **Oturum 7, Pine ve MTF temeli.** Üst zaman dilimi verisi onaylandığı grafik mumunda görünür. Alt zaman dilimi istekleri ilgili grafik mumunun içindeki veriyi kullanır. Pine editörü bilinen destek dışı komutların adını ve satırını gösterir. Kapanış karşılaştırmalarının kapsamı aşağıdadır.
-- **Sıradaki oturum.** Pine canlı yürütme. Açık mum değişiklikleri, sayfa yenilendikten sonra kapanış sinyalleri, seans boşlukları ve alarm koşulları.
+- **Oturum 8, Pine canlı yürütme.** Açık mum değiştikçe Pine hesapları güncellenir. Kapanışa bağlı işaretler ve alarmlar onaylı mumla işlenir. Pine alarmı için son tetiklenen mum ve kayıt kimliği saklanır.
+- **Sıradaki oturum.** Replay ve tarih aralığı. Tarihten başlatma, adımlama, oturumu sürdürme ve MTF verisini seçili kapanışla sınırlama.
 
 ### Oturum 2 ölçüm kaydı
 
@@ -150,4 +151,17 @@ Chromium 1366, 390 ve 320 px genişlikte Pine editörünün hatalı satırı se�
 node --test tests/*.test.mjs
 node tests/chart-performance/run.cjs index.html tests/pine-editor/scenario.js tests/pine-editor/seed.js
 node tests/chart-performance/run.cjs
+```
+
+### Oturum 8 canlı Pine doğrulaması
+
+- Aynı açık mumun yeni fiyatları Pine hesaplarına uygulanır. ATR gibi türetilmiş değerler son mumun güncel yüksek, düşük ve önceki kapanışını kullanır. Normal seri değişkenleri son kapanmış durumdan yeniden hesaplanır. Açık mum, canlı kapanış ve tarihsel yükleme farklı çubuk durumları olarak işlenir. Mum içi güncellemeler arasında kalıcı `varip` değişkenleri için editör satır numarasıyla destek durumu gösterir. [Pine yürütme modeli](https://www.tradingview.com/pine-script-docs/language/execution-model/) · [Çubuk durumları](https://www.tradingview.com/pine-script-docs/concepts/bar-states/)
+- Pine oturum saatlerinde verilen saat dilimi, haftanın günleri ve gece yarısını geçen seanslar değerlendirilir. Veri kaynağı gerçek kapanış saatini sağladığında `time_close` bu saati kullanır. Satır bulunmayan hafta sonu aralıklarına mum eklenmez. Üst zaman diliminde boşluklu seriler ancak kaynak mum onaylandığında görünür. [Pine seansları](https://www.tradingview.com/pine-script-docs/concepts/sessions/)
+- Kapanışa ayarlı Pine alarmları mumun onaylanmasını bekler. Kayıt, kapanışın zamanını ve fiyatını kullanır. Önceki bir oturumda tetiklenen mumun tekrarlanması engellenir. Özel Pine kuralları açık PusulaChart oturumunda değerlendirilir. Yeniden bağlanmada son onaylanan mum değerlendirilir. Strateji emir alarmı simülasyonda gerçekleşen emirle tetiklenir. [Pine alarmları](https://www.tradingview.com/pine-script-docs/concepts/alerts/)
+- Sabit mum ve harici seri testleri intrabar geri çekilmeyi, kapanış ve tarihsel verinin uyumunu, kısa seansı ve kapanışa bağlı stratejiyi kapsadı. Chromium 1366, 390 ve 320 px genişliklerde açık mum paketi, geciken onay, tekrar gönderilen paket, yeni mum ve tam sayfa yenilemesi adımlarıyla iki Pine kuralını doğruladı.
+- Mevcut 1.000 mumluk grafik senaryosunda CZF, OI, SMA ve RSI ana işlem ile arka plan hesaplarında aynı çıktıları verdi. Canlı çizim p95 ölçümü üç genişlikte 50,8–60,5 ms aralığında kaldı. Bu tekrar plandaki 32 ms hedefinin üzerindedir.
+
+```sh
+node --test tests/*.test.mjs
+node tests/chart-performance/run.cjs index.html tests/pine-live/scenario.js tests/pine-live/seed.js
 ```

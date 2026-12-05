@@ -3252,8 +3252,8 @@ function logicalLines(code){
 
 /* ---------- 4) DERLEYİCİ ---------- */
 const STATEFUL=/^(ta\.|input$|input\.|plot$|plotshape$|plotchar$|plotarrow$|plotcandle$|hline$|bgcolor$|barcolor$|fill$|math\.sum$|fixnan$|request\.security(?:_lower_tf)?$|alertcondition$)/;
-const BSER=['open','high','low','close','volume','time','hl2','hlc3','ohlc4','hlcc4','bar_index','last_bar_index','dayofweek','hour','minute','month','year','dayofmonth','weekofyear'];
-const TFN=['time','dayofweek','hour','minute','month','year','dayofmonth','weekofyear'];
+const BSER=['open','high','low','close','volume','time','time_close','hl2','hlc3','ohlc4','hlcc4','bar_index','last_bar_index','dayofweek','hour','minute','month','year','dayofmonth','weekofyear'];
+const TFN=['time','time_close','dayofweek','hour','minute','month','year','dayofmonth','weekofyear'];
 const PRESER={'ta.tr':'$pre("tr")','ta.obv':'$pre("obv")','ta.vwap':'$pre("vwap")','ta.accdist':'$pre("ad")','ta.iii':'$pre("iii")','ta.nvi':'$pre("tr")','ta.pvt':'$pre("pvt")'};
 const KW={and:'&&',or:'||',not:'!',na:'NaN','true':'true','false':'false'};
 
@@ -3421,7 +3421,7 @@ function compile(code,compatV6=false){
       if(!sc.fn&&/^input\.source\s*\(/.test(rhs)){sourceInputs.add(n);return lhs+'=$rememberSource('+JSON.stringify(n)+','+rhsCode+');'}
       if(op.length===2&&op!==':=')return lhs+'='+lhs+op[0]+'('+rhsCode+');'+localStore;
       return (m[1]&&!sc.fn?'if(!$init['+JSON.stringify(n)+']||i===0){':'')+lhs+'='+rhsCode+';'+localStore+(m[1]&&!sc.fn?'}':'')}
-    return X(t,sc)+';';
+    return X(t,sc)+';'+(!sc.fn&&/^strategy\s*\(/.test(t)?'if(!$strategyStep())return;':'');
   }
   function genBody(){pos=0;fns.length=0;const sc={fn:0,loc:new Set(),srcName:1};let s='';while(pos<L.length){if(L[pos].ind>L[0].ind&&false){pos++;continue}s+=stmt(sc)}return s}
   genBody();if(compatV6)uid=0;pass=2;const main=genBody();
@@ -3439,18 +3439,23 @@ const timeframeEnd=(time,seconds)=>{
   if(seconds>=604800){const days=7*Math.round(seconds/604800);return ((Math.floor((time/864e5+3)/days)+1)*days-3)*864e5}
   return (Math.floor(time/(seconds*1000))+1)*seconds*1000;
 };
-const candleEnd=(bar,sec)=>bar.closeTime||timeframeEnd(bar.t,sec);
+const timeframeStart=(time,seconds)=>{
+  const period=bucket(time,seconds);
+  if(seconds>=2592000){const month=period*Math.round(seconds/2592000);return Date.UTC(Math.floor(month/12),month%12,1)}
+  if(seconds>=604800)return (period*7*Math.round(seconds/604800)-3)*864e5;
+  return period*seconds*1000;
+};
+const candleEnd=(bar,sec)=>bar.closeTime||(sec>=2592000?timeframeEnd(bar.t,sec):bar.t+sec*1000);
 const rsCache=new WeakMap();
 function resample(bars,sec){let m=rsCache.get(bars);if(!m){m={};rsCache.set(bars,m)}if(m[sec])return m[sec];
   const h=[],map=new Array(bars.length);let lk=null;
   bars.forEach((b,i)=>{const k=bucket(b.t,sec);if(k!==lk){h.push({t:b.t,closeTime:timeframeEnd(b.t,sec),o:b.o,h:b.h,l:b.l,c:b.c,v:b.v||0});lk=k}else{const x=h[h.length-1];x.h=Math.max(x.h,b.h);x.l=Math.min(x.l,b.l);x.c=b.c;x.v+=b.v||0}map[i]=h.length-1});
   return m[sec]={h,map}}
-const preC=new WeakMap();
-function pre(bars){let p=preC.get(bars);if(p)return p;p={tr:[],obv:[],vwap:[],ad:[],pvt:[],iii:[]};let o=0,pv=0,sv=0,sp=0,ld=-1,ad=0;
+function precomputeBars(bars){const p={tr:[],obv:[],vwap:[],ad:[],pvt:[],iii:[]};let o=0,pv=0,sv=0,sp=0,ld=-1,ad=0;
   bars.forEach((b,i)=>{const pc=i?bars[i-1].c:b.c;p.tr[i]=i?Math.max(b.h-b.l,Math.abs(b.h-pc),Math.abs(b.l-pc)):b.h-b.l;o+=i?Math.sign(b.c-pc)*(b.v||0):0;p.obv[i]=o;
     const d=Math.floor(b.t/86400000);if(d!==ld){sv=0;sp=0;ld=d}const tp=(b.h+b.l+b.c)/3;sv+=(b.v||0);sp+=tp*(b.v||0);p.vwap[i]=sv?sp/sv:tp;
     const r=b.h-b.l;ad+=r?((b.c-b.l)-(b.h-b.c))/r*(b.v||0):0;p.ad[i]=ad;pv+=i&&pc?(b.c-pc)/pc*(b.v||0):0;p.pvt[i]=pv});
-  preC.set(bars,p);return p}
+  return p}
 const sig=(names,a)=>{const o={},l=a[a.length-1],nm=l&&typeof l==='object'&&l.__n,pos=nm?a.slice(0,-1):a;names.forEach((n,k)=>o[n]=pos[k]);if(nm)Object.assign(o,l);delete o.__n;return o};
 const K=()=>new Proxy({},{get:(_,k)=>String(k)});
 const KP=(t)=>new Proxy(t,{get:(o,k)=>k in o?o[k]:String(k)});
@@ -3459,6 +3464,12 @@ const noop=function(){return NaN};
 function makeRT(bars,opt){
   const n=bars.length,out={meta:{kind:'indicator',title:'',overlay:false},inputs:[],plots:[],hl:[],fills:[],styles:[],bg:[],bc:[],shapes:[],lines:[],boxes:[],labels:[],sigs:[],alertConds:[],alerts:[],orderAlerts:[],strat:null,err:null};
   const rt={i:0,c:{bars,i:0,tag:''},ST:{},inp:opt.inputs||{},out,tf:opt.tf||'60'};
+  // A feed can replace or append candles in place between executions.
+  const derived=new WeakMap();
+  const pre=rows=>{
+    if(!derived.has(rows))derived.set(rows,precomputeBars(rows));
+    return derived.get(rows);
+  };
   const $={};const cb=()=>rt.c.bars[rt.c.i],ci=()=>rt.c.i;
   const compatV6=opt.compatV6===true;
   const def=(k,g)=>Object.defineProperty($,k,{get:g,configurable:true});
@@ -3469,8 +3480,7 @@ function makeRT(bars,opt){
   def('dayofweek',()=>dt().getUTCDay()+1);def('hour',()=>dt().getUTCHours());def('minute',()=>dt().getUTCMinutes());def('month',()=>dt().getUTCMonth()+1);def('year',()=>dt().getUTCFullYear());def('dayofmonth',()=>dt().getUTCDate());
   def('weekofyear',()=>Math.ceil(((dt()-Date.UTC(dt().getUTCFullYear(),0,1))/864e5+1)/7));
   $.dayofweek_f=t=>new Date(t).getUTCDay()+1;$.hour_f=t=>new Date(t).getUTCHours();$.minute_f=t=>new Date(t).getUTCMinutes();$.month_f=t=>new Date(t).getUTCMonth()+1;$.year_f=t=>new Date(t).getUTCFullYear();$.dayofmonth_f=t=>new Date(t).getUTCDate();$.weekofyear_f=t=>Math.ceil(((t-Date.UTC(new Date(t).getUTCFullYear(),0,1))/864e5+1)/7);
-  $.time_f=(tf,sess)=>{const b=cb();if(sess){const m=String(sess).match(/(\d{2})(\d{2})-(\d{2})(\d{2})(?::(\d+))?/);if(m){const d=new Date(b.t),mn=d.getUTCHours()*60+d.getUTCMinutes(),a=+m[1]*60+ +m[2],z=+m[3]*60+ +m[4],ok=a<=z?(mn>=a&&mn<z):(mn>=a||mn<z);const dw=d.getUTCDay()+1;if(m[5]&&!m[5].includes(String(dw)))return NaN;return ok?b.t:NaN}}const s=tfSec(tf);return s?Math.floor(b.t/1000/s)*s*1000:b.t};
-  $.H=(name,k)=>{const b=rt.c.bars[rt.c.i-k];if(!b)return NaN;return {open:b.o,high:b.h,low:b.l,close:b.c,volume:b.v||0,time:b.t,hl2:(b.h+b.l)/2,hlc3:(b.h+b.l+b.c)/3,ohlc4:(b.o+b.h+b.l+b.c)/4,hlcc4:(b.h+b.l+2*b.c)/4,bar_index:rt.c.i-k}[name]};
+  $.H=(name,k)=>{const b=rt.c.bars[rt.c.i-k];if(!b)return NaN;if(name==='time_close')return candleEnd(b,contextSeconds());return {open:b.o,high:b.h,low:b.l,close:b.c,volume:b.v||0,time:b.t,hl2:(b.h+b.l)/2,hlc3:(b.h+b.l+b.c)/3,ohlc4:(b.o+b.h+b.l+b.c)/4,hlcc4:(b.h+b.l+2*b.c)/4,bar_index:rt.c.i-k}[name]};
   $.$pre=k=>pre(rt.c.bars)[k][rt.c.i];
   $.isn=isn;
   $.$unequal=(a,b)=>!isn(a)&&!isn(b)&&a!==b;
@@ -3693,7 +3703,11 @@ function makeRT(bars,opt){
     if (o.condition&&!isn(o.condition)) ac.bars.push(rt.i);
     return NaN;
   };
-  const alFn=(...a)=>{const o=sig(['message','freq'],a);rt.out.alerts.push({i:rt.i,message:String(o.message||''),freq:String(o.freq||'once_per_bar')});return NaN};
+  const alFn=(...a)=>{
+    const o=sig(['message','freq'],a),freq=String(o.freq||'once_per_bar');
+    if(freq!=='once_per_bar_close'||$.barstate.isconfirmed)rt.out.alerts.push({i:rt.i,message:String(o.message||''),freq});
+    return NaN;
+  };
   alFn.freq_all='all';alFn.freq_once_per_bar='once_per_bar';alFn.freq_once_per_bar_close='once_per_bar_close';
   $.alert=alFn;$.log=KP({info:noop,warning:noop,error:noop});$.table=KP({new:()=>({}),cell:noop,set_bgcolor:noop,delete:noop,clear:noop});$.runtime=KP({error:opt.runtimeError||noop});
   ['extend','xloc','yloc','shape','location','size','display','format','scale','barmerge','position','text','font','order','session','currency','adjustment','backadjustment','settlement_as_close','dayofweek_c'].forEach(k=>$[k]=K());
@@ -3723,7 +3737,17 @@ function makeRT(bars,opt){
   $.format=K();
   $.syminfo={tickerid:opt.sym||'SYMBOL',ticker:opt.sym||'SYMBOL',basecurrency:opt.basecurrency||String(opt.sym||'').split(':').pop().replace(/(?:USDT|USDC|BUSD|USD|EUR|TRY)(?:\.P)?$/i,''),prefix:'',mintick:opt.mintick||0.01,pointvalue:1,currency:'USD',type:'crypto',timezone:'Etc/UTC',description:opt.sym||''};
   if(opt.symbolInfo)Object.assign($.syminfo,opt.symbolInfo);
-  $.barstate={get isfirst(){return rt.i===0},get islast(){return rt.i===n-1},get ishistory(){return rt.i<n-1||(compatV6&&opt.lastConfirmed!==false)},get isrealtime(){return rt.i===n-1&&(!compatV6||opt.lastConfirmed===false)},get isconfirmed(){return rt.i<n-1||opt.lastConfirmed!==false},get islastconfirmedhistory(){return rt.i===n-(compatV6&&opt.lastConfirmed!==false?1:2)}};
+  const lastHistory=n-1-(opt.lastConfirmed===false?1:0);
+  const confirmed=()=>rt.i<n-1||opt.lastConfirmed!==false;
+  const closingLive=()=>opt.realtimeClose!==undefined&&bars[rt.i]?.t===opt.realtimeClose;
+  $.barstate={
+    get isfirst(){return rt.i===0},get islast(){return rt.i===n-1},
+    get ishistory(){return confirmed()&&!closingLive()},get isrealtime(){return !confirmed()||closingLive()},
+    get isnew(){return this.ishistory||(!confirmed()&&opt.firstUpdate===true)},
+    get isconfirmed(){return confirmed()},
+    get islastconfirmedhistory(){return rt.i===lastHistory-(bars[lastHistory]?.t===opt.realtimeClose&&opt.realtimeClose!==undefined?1:0)}
+  };
+  $.$strategyStep=()=>confirmed()||rt.out.meta.raw?.calc_on_every_tick===true;
   /* ===== MOTOR GENİŞLETMELERİ (v2): HX, UDT, yöntemler, map/matrix, array, str, ta, zaman, tablo, mum ===== */
   $.HX=(id,v,k)=>{const s=S('hx'+id),i=rt.c.i;s.b[i]=v;k=k|0;if(k<0||k>i)return NaN;const r=s.b[i-k];return r===undefined?NaN:r};
   $.$new=(name,fields,a)=>{const o={__t:name};const l=a[a.length-1],nm=l&&typeof l==='object'&&l.__n;const ps=nm?a.slice(0,-1):a;fields.forEach(([n,d],k)=>{o[n]=nm&&n in l?l[n]:(k<ps.length?ps[k]:d())});return o};
@@ -3798,7 +3822,34 @@ function makeRT(bars,opt){
   $.timestamp=(...a)=>{let tz=null;if(typeof a[0]==='string'&&a.length>1&&isNaN(Date.parse(a[0])&&0)){tz=a.shift()}if(a.length===1&&typeof a[0]==='string'){const v=Date.parse(a[0]);return isNaN(v)?NaN:v}if(a.length===1&&typeof a[0]==='number')return a[0];const [y,mo,d,h,mi,s]=a;const u=Date.UTC(y,(mo||1)-1,d||1,h||0,mi||0,s||0);return tz?u-tzOffMin(y,mo||1,d||1,h||0,mi||0,tz):u};
   def('dayofweek',()=>tzParts(cb().t).dw);
   const dwc={sunday:1,monday:2,tuesday:3,wednesday:4,thursday:5,friday:6,saturday:7};
-  def('time_close',()=>cb().t+sec*1000);def('time_tradingday',()=>Math.floor(cb().t/864e5)*864e5);def('last_bar_time',()=>rt.c.bars[rt.c.bars.length-1].t);def('timenow',()=>Date.now());
+  const sessionWindows=new Map();
+  function inSession(time,spec,tz){
+    if(!sessionWindows.has(spec)){
+      const [hours,days='1234567']=String(spec).split(':');
+      const windows=hours==='24x7'?[[0,0]]:hours.split(',').flatMap(range=>{
+        const m=range.match(/^(\d{2})(\d{2})-(\d{2})(\d{2})$/);
+        return m?[[+m[1]*60 + +m[2],+m[3]*60 + +m[4]]]:[];
+      });
+      sessionWindows.set(spec,{windows,days});
+    }
+    const {windows,days}=sessionWindows.get(spec),{h,mi,dw}=tzParts(time,tz),minute=h*60+mi;
+    return windows.some(([start,end])=>{
+      const overnight=start>=end;
+      if(overnight?minute<start&&minute>=end:minute<start||minute>=end)return false;
+      return days.includes(String(overnight&&minute>=start&&start!==0?dw%7+1:dw));
+    });
+  }
+  $.time_f=(tf,session,tz)=>{
+    const bar=cb(),seconds=tfSec(tf)||contextSeconds();
+    if(session)return inSession(bar.t,session,tz)?bar.t:NaN;
+    return seconds===contextSeconds()?bar.t:timeframeStart(bar.t,seconds);
+  };
+  $.time_close_f=(tf,session,tz)=>{
+    const bar=cb(),seconds=tfSec(tf)||contextSeconds();
+    if(session&&!inSession(bar.t,session,tz))return NaN;
+    return seconds===contextSeconds()?candleEnd(bar,seconds):timeframeEnd(bar.t,seconds);
+  };
+  def('time_close',()=>candleEnd(cb(),contextSeconds()));def('time_tradingday',()=>Math.floor(cb().t/864e5)*864e5);def('last_bar_time',()=>rt.c.bars[rt.c.bars.length-1].t);def('timenow',()=>opt.nowMs??Date.now());
   def('second',()=>new Date(cb().t).getUTCSeconds());
   /* --- ta eklentileri --- */
   const sumA=a=>a.reduce((p,q)=>p+q,0);
@@ -3850,16 +3901,21 @@ function makeRT(bars,opt){
     if(!input)return NaN;
     const candle=cb(), time=candle.t, chartEnd=candleEnd(candle,chartSec);
     const realtime=chart.bars===bars&&rt.i===n-1&&opt.lastConfirmed===false;
+    const gaps=o.gaps==='gaps_on', developing=realtime&&!gaps;
     const lookahead=o.lookahead===true||o.lookahead==='lookahead_on';
     const evaluationTime=realtime?Math.max(time,Math.min(chartEnd-1,opt.nowMs??Date.now())):chartEnd-1;
     const lower=targetSec<chartSec;
     let target;
-    if(lower && lookahead && !realtime){
+    if(lower && lookahead && !developing){
       const first=idxAt(input,time-1)+1;
-      target=first<input.length&&input[first].t<chartEnd&&candleEnd(input[first],targetSec)<=chartEnd?first:-1;
+      target=first<input.length&&input[first].t<chartEnd&&input[first].confirmed!==false&&
+        candleEnd(input[first],targetSec)<=(realtime?evaluationTime:chartEnd)?first:-1;
     }else{
       target=idxAt(input,lookahead&&!realtime?time:evaluationTime);
-      if(!lookahead&&!realtime)while(target>=0&&candleEnd(input[target],targetSec)>chartEnd)target--;
+      if(!developing&&(!lookahead||realtime)){
+        const end=realtime?evaluationTime:chartEnd;
+        while(target>=0&&(input[target].confirmed===false||candleEnd(input[target],targetSec)>end))target--;
+      }
     }
     if(target<0 || (lower&&input[target].t<time))return NaN;
     if(opt.continuousMtf&&evaluationTime>=candleEnd(input.at(-1),targetSec)&&
@@ -3876,10 +3932,11 @@ function makeRT(bars,opt){
       for(let j=st.k+1;j<=target;j++){st.k=j;st.v=evaluate(j)}
       result=st.v;
     }
-    if(o.gaps==='gaps_on'&&!lower&&!realtime){
+    if(gaps&&!lower){
       const previous=chart.bars[chart.i-1];
-      const previousBoundary=lookahead?(previous?.t??time-1):(previous?candleEnd(previous,chartSec):time);
-      const boundary=lookahead?input[target].t:candleEnd(input[target],targetSec);
+      const historicLookahead=lookahead&&!realtime;
+      const previousBoundary=historicLookahead?(previous?.t??time-1):(previous?candleEnd(previous,chartSec):time);
+      const boundary=historicLookahead?input[target].t:candleEnd(input[target],targetSec);
       if(boundary<=previousBoundary)return NaN;
     }
     return result;
@@ -3896,7 +3953,7 @@ function makeRT(bars,opt){
       const candle=cb(), end=candleEnd(candle,chartSec), result=[];
       const last=chart.bars===bars&&rt.i===n-1&&opt.lastConfirmed===false ? Math.min(end,opt.nowMs??Date.now()) : end;
       for(let q=idxAt(data,candle.t-1)+1;q<data.length&&data[q].t<last;q++){
-        if(candleEnd(data[q],targetSec)<=last) result.push(
+        if(data[q].confirmed!==false&&candleEnd(data[q],targetSec)<=last) result.push(
           evalCtx(fn,data,q,'#L'+symbol+'|'+tf+'@'+id,targetSec,symbol,String(tf)));
       }
       return result;
@@ -4125,6 +4182,7 @@ function pineCallSites(code){
   const keywords=new Set(['if','else','for','while','switch','and','or','not']);
   for(const {txt,line,parts} of lines){
     if(/^import\s/.test(txt)){sites.push({feature:'import',line});continue}
+    if(/^varip\s/.test(txt))sites.push({feature:'varip',line});
     const tokens=tokenize(txt);
     for(let i=0;i<tokens.length-1;i++){
       const token=tokens[i],feature=token.v;
@@ -4139,7 +4197,7 @@ function checkPineSupport(sites,runtime){
   for(const site of sites){
     const {feature}=site, [head,...path]=feature.split('.');
     if(missingPineData.has(feature))return {...site,kind:'unsupported-data'};
-    if(feature==='import'||missingPineCommands.has(feature))return {...site,kind:'unsupported'};
+    if(feature==='import'||feature==='varip'||missingPineCommands.has(feature))return {...site,kind:'unsupported'};
     // Calls on script variables are resolved by the runtime method dispatcher.
     if(path.length && !Object.hasOwn(runtime,head))continue;
     const name=TFN.includes(feature)?feature+'_f':feature==='syminfo.ticker'?'ticker_f':head;
@@ -5467,6 +5525,7 @@ const BN_WS = ['wss://stream.binance.com:9443', 'wss://data-stream.binance.visio
 const conn = { rest:'—', ws:'—', worker: CFG.worker ? 'bağlanıyor' : 'adres yok', lastMsg:0, lastPoll:0 };
 let quickAlarmPreview = null, quickAlarmFocus = null, chartAlarmLevel = null, syncScaleAlarmOverlay = () => {}, activateChartAlarm = () => {};
 let bars = [], view = { bw:8, off:6, manual:null }, mouse = null, drag = null, draft = null, L = {}, scale = {}, subScales = [];
+let pineRealtimeClose, pineFirstUpdate;
 let wsObj = null, wsHost = 0, wsTimer = null, pollTimer = null;
 let loadSeq = 0, isLoading = true, activeSymCat = 'tumu', openFavId = null;
 const wlMetrics = new Map(), wlSignals = new Map(), prevWlSig = new Map(), barsCache = new Map();
@@ -8662,7 +8721,8 @@ function exitReplay() {
   stopReplayTimer();
   if (replay.active && replay.full.length) bars = replay.full.slice();
   replay.active = false; replay.picking = false; replay.full = [];
-  czfLiveSince = Date.now();
+  pineRealtimeClose = pineFirstUpdate = undefined;
+  pineAlarmResumeAt = Date.now();
   updateReplayUI(); draw(); startWS(); startPoll();
   toast('Canlı grafik akışına dönüldü.');
 }
@@ -11619,7 +11679,7 @@ $('#openIndModalBtn').onclick = () => openLib();
 
 
 /* ======================== BİRLEŞİK VERİ MODÜLLERİ: CME Gaps · Seans Zamanlayıcı · TPO Profili ======================== */
-const MODS = { cme:{ key:'', gaps:[], src:'', st:'', ts:0 }, tpo:{ key:'', days:[], bars:null, st:'', ts:0, tick:0 }, ext:new Map(), extBusy:new Set() };
+const MODS = { cme:{ key:'', gaps:[], src:'', st:'', ts:0 }, tpo:{ key:'', days:[], bars:null, st:'', ts:0, tick:0 } };
 (function modsCss(){ const s = document.createElement('style'); s.textContent = `
 #sessHud{position:absolute;left:10px;top:44px;z-index:6;background:rgba(13,17,23,.86);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-width:206px;font:11px/1.35 var(--mono,monospace);color:var(--text,#d1d4dc);backdrop-filter:blur(6px);pointer-events:auto}
 #sessHud .sh-t{display:flex;justify-content:space-between;align-items:center;font-weight:700;letter-spacing:.06em;font-size:10px;color:var(--muted,#8b93a7);margin-bottom:5px}
@@ -11843,11 +11903,14 @@ function modsPaint(ctx, X) {
   } catch (e) { console.warn('mods', e); }
 }
 function modsExt(sym, tf) {
-  const key = sym + '|' + tf, c = MODS.ext.get(key); if (c && c.bars) return c.bars; if (MODS.extBusy.has(key)) return null;
-  MODS.extBusy.add(key);
-  const sec = PusulaPine.tfSec(tf) * 1000, tfo = ALL_TFS.reduce((b, x) => Math.abs(x.ms - sec) < Math.abs(b.ms - sec) ? x : b, ALL_TFS[0]);
-  (async () => { try { const so = resolveSym(sym) || { s:sym, id:sym, src:'yf' }; const b = await fetchBarsFor(so, tfo, 1000); MODS.ext.set(key, { bars:b }); } catch (_) { MODS.ext.set(key, { bars:null }); MODS.extBusy.delete(key); setTimeout(() => MODS.ext.delete(key), 60e3); return; } pineFeedRevision++; pineCache.clear(); sched(); })();
-  return null;
+  const symbol=resolveSym(sym) || {s:sym,id:sym,src:'yf'};
+  const step=PusulaPine.tfSec(tf)*1000;
+  const frame=ALL_TFS.find(candidate=>candidate.ms===step);
+  const interval=isBinanceMarket(symbol) && ARSI_BINANCE_INTERVALS.get(arsiTfKey(tf));
+  const lifetime=Math.min(30000,Math.max(2000,step/4));
+  if (interval && !frame) return readCzfFeed('pine|'+sym+'|'+tf,0,lifetime,()=>binanceMarketKlines(symbol,interval,1000,null,null,true));
+  if (frame) return readCzfFeed('pine|'+sym+'|'+tf,0,lifetime,()=>fetchBarsFor(symbol,frame,1000));
+  return [];
 }
 /* --- ayar penceresi --- */
 /* ======================== PINE GÖSTERGE KÜTÜPHANESİ ======================== */
@@ -12022,6 +12085,7 @@ function readCzfFeed(key, from, lifetime, fetchBars) {
       entry.next = Date.now() + lifetime;
       pineFeedRevision++;
       pineCache.clear();
+      if (state.alarms.length) checkChartIndicatorAlarms();
       sched();
     }).catch(() => { entry.next = Date.now() + 60e3; }).finally(() => { entry.pending = false; });
   }
@@ -12098,8 +12162,14 @@ function pineBarCloseTime(bar, tf) {
   return bar.t + tf.ms;
 }
 
-function pineBarConfirmed(bar, tf) {
-  return bar.confirmed ?? (Date.now() >= pineBarCloseTime(bar, tf));
+function pineBarConfirmed(bar,tf,now=Date.now()) {
+  return Boolean(bar && (bar.confirmed ?? (now>=pineBarCloseTime(bar,tf))));
+}
+
+function latestConfirmedBarIndex(rows,frame,now=Date.now()) {
+  let index=rows.length-1;
+  while (index>=0 && !pineBarConfirmed(rows[index],frame,now)) index--;
+  return index;
 }
 
 const ARSI_CHART_VISIBLE = 'Görünüm / Grafik zaman dilimini göster';
@@ -12273,6 +12343,7 @@ function readArsiFeed(symbol, tf, window, warmup) {
           const item=libraryItem(instance.id);
           if (item && isArsiMtf(item)) pineCache.delete(instance.uid);
         }
+        if (state.alarms.length) checkChartIndicatorAlarms();
         sched();
       }
     }).catch(() => {
@@ -12326,7 +12397,7 @@ function arsiPineOptions(item, symbol, chartTf, inputs, sourceBars, viewport) {
     ext(sym,tf) {
       const target = arsiTfKey(tf);
       if (sym !== ticker && !original) return modsExt(sym,target);
-      if (sym !== ticker || sourceBars !== bars || isLoading) return [];
+      if (sym !== ticker || (sourceBars === bars && isLoading)) return [];
       if (target === chartTfKey) return sourceBars;
       return readArsiFeed(symbol,target,window,warmup);
     }
@@ -13044,7 +13115,7 @@ function readOiVenue(venue,kind,pair,tf,refreshAfter=0) {
       entry.next = Date.now()+(entry.points.size ? 60e3 : 300e3);
       entry.initial = false;
       entry.pending = false;
-      if (state.alarms.length) checkClosedPineAlarms();
+      if (state.alarms.length) checkChartIndicatorAlarms();
       sched();
     });
   }
@@ -13167,7 +13238,7 @@ function rebuildOiFeed(entry,tf,step) {
   })) return false;
   entry.bars = next;
   oiFeedRevision++;
-  if (state.alarms.length) checkClosedPineAlarms();
+  if (state.alarms.length) checkChartIndicatorAlarms();
   sched();
   return true;
 }
@@ -13529,6 +13600,15 @@ function alfaPineOptions(symbol,tf,inputs,sourceBars,config) {
 }
 
 function czfPineOptions(item, symbol, chartTf, input, sourceBars, viewport, strategyConfig) {
+  const options=studyPineOptions(item,symbol,chartTf,input,sourceBars,viewport,strategyConfig);
+  if (sourceBars===bars && !replay.active) {
+    options.realtimeClose=pineRealtimeClose;
+    options.firstUpdate=pineFirstUpdate!==undefined && sourceBars.at(-1)?.t===pineFirstUpdate;
+  }
+  return options;
+}
+
+function studyPineOptions(item, symbol, chartTf, input, sourceBars, viewport, strategyConfig) {
   if (item.id===ALFA_ADAPTIVE_ID) return alfaPineOptions(symbol,chartTf,input,sourceBars,strategyConfig);
   if (item.id===SPOT_FUTURES_FLOW_ID) return spotFuturesPineOptions(symbol,chartTf,input,sourceBars);
   if (item.id===OPEN_INTEREST_ID) return openInterestPineOptions(symbol,chartTf,input,sourceBars);
@@ -13673,10 +13753,10 @@ function runNextPineChartJob(lane) {
       if (!lane.feeds.has(key) || lane.feeds.get(key) !== rows) changes.push([key,rows]);
       lane.feeds.set(key,rows);
     }
-    const next = {source:job.source,first:job.bars[0],length:job.bars.length,last:job.bars.at(-1)};
+    const next = {source:job.source,first:job.bars[0],length:job.bars.length,last:job.bars.at(-1),prior:job.bars.at(-2)};
     const sent = lane.sentChart;
     // Updates to the same candle replace the tail; a different series sends a fresh snapshot.
-    const tailOnly = sent?.source===next.source && sent.first===next.first && sent.length===next.length;
+    const tailOnly = sent?.source===next.source && sent.first===next.first && sent.length===next.length && sent.prior===next.prior;
     lane.work = job;
     lane.sentChart = next;
     try {
@@ -13700,7 +13780,7 @@ function pineChartInstance(inst,viewport) {
   if (isLoading) return null;
   const options=czfPineOptions(item,curSym,curTf,inst.inputs,bars,viewport);
   const inputs=inst.inputs || {};
-  const last=bars.at(-1), count=bars.length;
+  const last=bars.at(-1), prior=bars.at(-2), count=bars.length;
   const scope=JSON.stringify([loadSeq,curSym.s,curTf.k,bars[0].t,inputs,replay.active]);
   let record=pineChartResults.get(inst.uid);
   if (!record || record.scope!==scope || record.code!==item.code || (replay.active && record.last?.t>last.t)) {
@@ -13723,11 +13803,13 @@ function pineChartInstance(inst,viewport) {
     }
   }
   const note=options.oiStatus?.note;
-  const unchanged=record.source===bars && record.last===last && record.count===count &&
-    record.confirmed===options.lastConfirmed && record.note===note && record.feeds?.size===feeds.size &&
+  const unchanged=record.source===bars && record.last===last && record.prior===prior && record.count===count &&
+    record.confirmed===options.lastConfirmed && record.realtimeClose===options.realtimeClose &&
+    record.firstUpdate===options.firstUpdate && record.note===note && record.feeds?.size===feeds.size &&
     [...feeds].every(([key,rows])=>record.feeds.get(key)===rows);
   if (!unchanged) {
-    Object.assign(record,{source:bars,last,count,confirmed:options.lastConfirmed,feeds,note});
+    Object.assign(record,{source:bars,last,prior,count,confirmed:options.lastConfirmed,
+      realtimeClose:options.realtimeClose,firstUpdate:options.firstUpdate,feeds,note});
     const {ext,normalizeTf,securityMemo,oiStatus,oiRequests,readOiRequest,runtimeError,...serializable}=options;
     lane.queue.set(inst.uid,{uid:inst.uid,id:++pineChartJob,record,load:loadSeq,item,arsi,
       source:bars,bars:bars.slice(),options:{...serializable,nowMs:Date.now()},feeds,oiStatus});
@@ -13758,12 +13840,13 @@ function pineRunInst(inst,viewport) {
   const trend = usesTrendFlow(it.id);
   const adaptive = Boolean(options.alfaResult);
   const l = (trend || adaptive) && !options.lastConfirmed ? bars.at(-2) : bars.at(-1);
-  const sig = [bars.length,bars[0].t,l?.t,l?.o,l?.c,l?.h,l?.l,l?.v,JSON.stringify(inst.inputs || {}),
-    curTf.k,curSym.s,it.code.length,options.lastConfirmed,feedMinute,trend && replay.active].join('|');
+  const prior=bars.at(-2);
+  const sig = [bars.length,bars[0].t,JSON.stringify(inst.inputs || {}),curTf.k,curSym.s,
+    options.lastConfirmed,options.realtimeClose,options.firstUpdate,feedMinute,pineFeedRevision,replay.active].join('|');
   const isolated = options.oiStatus || trend || adaptive;
   const cache = isolated ? oiPineCache : pineCache;
   const c = cache.get(inst.uid);
-  if (c?.sig===sig && (!isolated || (c.sourceBars===bars && c.code===it.code))) {
+  if (c?.sig===sig && c.sourceBars===bars && c.last===l && c.prior===prior && c.code===it.code) {
     for (const request of c.oiRequests || []) options.readOiRequest(...request);
     return c.out;
   }
@@ -13785,7 +13868,7 @@ function pineRunInst(inst,viewport) {
   }
   out.waitingForFeeds = options.waitingForFeeds;
   labelPineOutput(out,it);
-  cache.set(inst.uid, {sig,out,sourceBars:isolated ? bars : null,code:isolated ? it.code : null,
+  cache.set(inst.uid, {sig,out,sourceBars:bars,last:l,prior,code:it.code,
     oiRequests:options.oiRequests ? [...options.oiRequests.values()] : null});
   if (isolated && cache.size>24) cache.delete(cache.keys().next().value);
   return out;
@@ -15165,6 +15248,7 @@ function commitTvAlarm(alarm,editId = null,remember = false) {
   const previous = state.alarms[index], previousDefaults = state.alarmDefaults;
   if (previous?.sharedGroup || (!previous && sharedGroup && toSharedRule(alarm)))
     return sharedChange(previous,alarm);
+  if (localPineAlarm(alarm)) alarm.monitorFrom=Date.now();
   if (previous) {
     alarm.createdAt = previous.createdAt;
     alarm.fireCount = previous.fireCount;
@@ -15439,7 +15523,7 @@ function formatAlertMsg(a, curPrice, evMeta = null, eventBar = null) {
   const b = eventBar || ((a.sym === curSym.s && bars.length) ? bars[bars.length-1] : { o:curPrice, h:curPrice, l:curPrice, c:curPrice, v:0 });
   const map = {
     '{{ticker}}': a.sym,
-    '{{close}}': fmt(curPrice, sObj.d),
+    '{{close}}': fmt(eventBar?.c ?? curPrice, sObj.d),
     '{{open}}': fmt(b.o, sObj.d),
     '{{high}}': fmt(b.h, sObj.d),
     '{{low}}': fmt(b.l, sObj.d),
@@ -15481,13 +15565,13 @@ function fireTvAlarm(a, curVal, evMeta = null, eventBar = null) {
   const now = Date.now(), sObj = resolveSym(a.sym);
   const priceNow = evMeta?.deliveryPrice ?? (T[sObj.s]?.live ? T[sObj.s].price : curVal);
   const renderedMsg = formatAlertMsg(a, priceNow, evMeta, eventBar);
+  if (!rememberAlarmTrigger({
+    t: evMeta?.eventTime ?? now, sym: a.sym, tf: a.tf || curTf.k,
+    price: priceNow, title: a.name || (a.sym + ' Alarmı'), msg: renderedMsg, eventId: evMeta?.eventId
+  })) return;
   a.lastTriggeredAt = now;
   a.fireCount = (a.fireCount || 0) + 1;
   if (a.trigger === 'once') a.status = 'done';
-  rememberAlarmTrigger({
-    t: evMeta?.eventTime ?? now, sym: a.sym, tf: a.tf || curTf.k,
-    price: priceNow, title: a.name || (a.sym + ' Alarmı'), msg: renderedMsg, eventId: evMeta?.eventId
-  });
   saveState(); renderAlarms();
   if (alarmCenter.open && activeAlarmCenterTab === 'history') renderAlarmHistory();
   sched();
@@ -15516,51 +15600,14 @@ function fireTvAlarm(a, curVal, evMeta = null, eventBar = null) {
   }
 }
 
-let czfLiveSince = 0;
-function closedPineAlarmInstance(src) {
-  const [kind, uid] = String(src || '').split(':', 2);
-  if (kind !== 'pine_ac' && kind !== 'pine_al') return null;
-  return state.lib.act.find(inst => (inst.id===CZF_PINE_ID || inst.id===FLOW_TREND_ID) && inst.uid===uid);
+let pineAlarmResumeAt=Date.now();
+function localPineAlarm(alarm) {
+  return /^pine[:_]/.test(alarm.src) || (alarm.targetMode==='series' && /^pine:/.test(alarm.targetSer));
 }
 
-function checkClosedPineAlarms() {
+function checkChartIndicatorAlarms() {
   if (!bars.length || isLoading || !marketFeedOnline || replay.active || state.paused) return;
   runIndicatorAlarms(curSym,curTf,bars);
-  const now = Date.now(), lastIndex = bars.length - 1;
-  const confirmedIndex = pineBarConfirmed(bars[lastIndex], curTf) ? lastIndex : lastIndex - 1;
-
-  for (const alarm of state.alarms) {
-    if (alarm.indicatorMonitor || alarm.sym !== curSym.s || (alarm.tf && alarm.tf !== curTf.k) || alarm.status !== 'active' || serverMonitorsAlarm(alarm)) continue;
-    const inst = closedPineAlarmInstance(alarm.src);
-    if (!inst) continue;
-    if (!alarm.openEnded && alarm.expiresAt && now > alarm.expiresAt) {
-      alarm.status = 'done';
-      saveState();
-      renderAlarms();
-      continue;
-    }
-    if (alarm.trigger === 'minute' && now - (alarm.lastTriggeredAt || 0) < 60000) continue;
-
-    const [kind, , conditionId] = alarm.src.split(':');
-    const index = inst.id===FLOW_TREND_ID || kind==='pine_al' || alarm.trigger==='bar_close' ? confirmedIndex : lastIndex;
-    const bar = bars[index];
-    if (!bar || pineBarCloseTime(bar, curTf) <= Math.max(czfLiveSince, alarm.createdAt || 0) || alarm.lastBarFired === bar.t) continue;
-    const out = pineRunInst(inst);
-    if (!out || out.err) continue;
-
-    let message;
-    if (kind === 'pine_al') {
-      const event = out.alerts.findLast(hit => hit.i === index);
-      if (!event) continue;
-      message = event.message || alarm.message;
-    } else {
-      const condition = out.alertConds.find(entry => entry.id === conditionId);
-      if (!condition?.bars.includes(index)) continue;
-      message = alarm.message || condition.message || condition.title;
-    }
-    alarm.lastBarFired = bar.t;
-    fireTvAlarm(alarm, bar.c, { deliveryPrice:bar.c, overrideMsg:message }, bar);
-  }
 }
 
 function checkPriceAlarms(s, prevTick, curTick) {
@@ -15568,7 +15615,7 @@ function checkPriceAlarms(s, prevTick, curTick) {
   const barArr = (s === curSym.s && bars.length) ? bars : (barsCache.get(s + '_' + curTf.k) || null);
   const lastBarTs = barArr && barArr.length ? barArr[barArr.length-1].t : Math.floor(now / curTf.ms) * curTf.ms;
   state.alarms.forEach(a => {
-    if (a.indicatorMonitor || a.sym !== s || a.status !== 'active' || serverMonitorsAlarm(a) || closedPineAlarmInstance(a.src)) return;
+    if (a.indicatorMonitor || localPineAlarm(a) || a.sym !== s || a.status !== 'active' || serverMonitorsAlarm(a)) return;
     if (!a.openEnded && a.expiresAt && now > a.expiresAt) { a.status = 'done'; saveState(); renderAlarms(); return; }
     if (a.trigger === 'minute' && a.lastTriggeredAt && (now - a.lastTriggeredAt) < 60000) return;
     if (a.trigger === 'bar' && a.lastBarFired === lastBarTs) return;
@@ -15604,20 +15651,6 @@ function checkPriceAlarms(s, prevTick, curTick) {
         return;
       }
 
-      // Pine Script indicator / strategy alarm functions
-      const parts = a.src.split(':'), kind = parts[0], uid = parts[1];
-      const inst = (state.lib && state.lib.act || []).find(x => x.uid === uid); if (!inst) return;
-      const out = pineRunInst(inst); if (!out || out.err) return;
-      if (kind === 'pine_ac') {
-        const ac = (out.alertConds || []).find(x => String(x.id) === String(parts[2]));
-        if (ac && ac.bars.includes(targetBar)) { a.lastBarFired = lastBarTs; fireTvAlarm(a, curTick, { overrideMsg: a.message || ac.message || ac.title }); }
-      } else if (kind === 'pine_al') {
-        const hits = (out.alerts || []).filter(x => x.i === targetBar);
-        if (hits.length) { const h = hits[hits.length - 1]; a.lastBarFired = lastBarTs; fireTvAlarm(a, curTick, { overrideMsg: h.message || a.message }); }
-      } else if (kind === 'pine_ord' || kind === 'pine_ord_buy' || kind === 'pine_ord_sell') {
-        const fills = (out.orderAlerts || []).filter(x => x.i === targetBar && (kind === 'pine_ord' || (kind === 'pine_ord_buy' && x.action === 'buy') || (kind === 'pine_ord_sell' && x.action === 'sell')));
-        if (fills.length) { const fl = fills[fills.length - 1]; a.lastBarFired = lastBarTs; fireTvAlarm(a, fl.price || curTick, fl); }
-      }
       return;
     }
 
@@ -15887,6 +15920,7 @@ $('#alarmCenterHistory').addEventListener('click',event=>{
 const tvaLibraryModes = $('#tvaLibraryModes');
 let tvaStudy = '', tvaStudyMode = 'builtin', tvaStudyChoices = [], tvaStudySources = [];
 const alarmFrameGroups = new Map();
+const closedAlarmOutputs = new Map();
 const indicatorAlertRange = new Set(['enter_channel','exit_channel','inside_channel','outside_channel']);
 
 function alarmPineInstance(uid) {
@@ -15904,12 +15938,29 @@ function alarmDirection(value) {
   return buy === sell ? '' : buy ? 'buy' : 'sell';
 }
 
-function indicatorAlarmOutput(instance,symbol,frame,sourceBars) {
+function indicatorAlarmOutput(instance,symbol,frame,sourceBars,closeIndex=null) {
   const item = libraryItem(instance?.id);
   if (!item?.code || !sourceBars.length) return null;
-  if (sourceBars === bars && symbol.s === curSym.s && frame.k === curTf.k && !instance.uid.startsWith('lib@')) return pineRunInst(instance);
+  if (closeIndex===null && sourceBars===bars && symbol.s===curSym.s && frame.k===curTf.k && !instance.uid.startsWith('lib@')) return pineRunInst(instance);
   const options = czfPineOptions(item,symbol,frame,instance.inputs,sourceBars);
-  return PusulaPine.run(item.code,sourceBars,{ext:modsExt,...options,lastConfirmed:options.lastConfirmed ?? pineBarConfirmed(sourceBars.at(-1),frame)});
+  let cacheKey, stamp;
+  if (closeIndex!==null) {
+    cacheKey=[symbol.s,frame.k,instance.uid].join('|');
+    stamp=[item.code,sourceBars[0],sourceBars[closeIndex],sourceBars[closeIndex-1],closeIndex,
+      JSON.stringify(instance.inputs),options.feedWindow,pineFeedRevision,Boolean(options.waitingForFeeds)];
+    const cached=closedAlarmOutputs.get(cacheKey);
+    if (cached && stamp.every((value,i)=>value===cached.stamp[i])) return cached.out;
+    if (closeIndex<sourceBars.length-1) sourceBars=sourceBars.slice(0,closeIndex+1);
+    Object.assign(options,{lastConfirmed:true,realtimeClose:sourceBars.at(-1).t,firstUpdate:false});
+  }
+  const out=PusulaPine.run(item.code,sourceBars,{ext:modsExt,...options,
+    lastConfirmed:options.lastConfirmed ?? pineBarConfirmed(sourceBars.at(-1),frame)});
+  out.waitingForFeeds=options.waitingForFeeds;
+  if (cacheKey && !out.need.length && !out.waitingForFeeds) {
+    closedAlarmOutputs.set(cacheKey,{stamp,out});
+    if (closedAlarmOutputs.size>32) closedAlarmOutputs.delete(closedAlarmOutputs.keys().next().value);
+  }
+  return out;
 }
 
 function studyAlarmOptions(key,symbol,sourceRows,allSources) {
@@ -16047,7 +16098,8 @@ function indicatorAlarmBarValue(src, index, frame, symbol, rows, out, workspace)
   if (index < 0) return null;
   const [,uid,plot] = src.split(':');
   if (src.startsWith('pine:')) {
-    const line = out(uid)?.plots[Number(plot)];
+    const result=out(uid);
+    const line=!result?.err && !result?.waitingForFeeds && !result?.need?.length && result?.plots[Number(plot)];
     return line?.v[index];
   }
   if (src === 'price') return rows[index].c;
@@ -16064,15 +16116,15 @@ function indicatorAlarmHit(alarm,index,frame,symbol,rows,out) {
   if (kind === 'ev') return nativeIndicatorAlarmHit(alarm.src,index,frame,symbol,rows);
   if (isPineEventSrc(alarm.src)) {
     const result=out(uid);
-    if (!result || result.err || result.waitingForFeeds) return null;
+    if (!result || result.err || result.waitingForFeeds || result.need?.length) return null;
     const condition=(result.alertConds || []).find(entry=>kind==='pine_ac' && entry.id===tag && entry.bars.includes(index) ||
       kind==='pine_sig' && entry.bars.includes(index) && signalMatches(alarmDirection(entry.title) || alarmDirection(entry.message),tag));
     if (condition) return {overrideMsg:alarm.message || condition.message || condition.title,action:alarmDirection(condition.title)};
     if (kind==='pine_al' || kind==='pine_sig') {
-      const hit=(result.alerts || []).findLast(entry=>entry.i===index && (kind==='pine_al' || signalMatches(alarmDirection(entry.message),tag)));
+      const hit=(result.alerts || []).find(entry=>entry.i===index && (kind==='pine_al' || signalMatches(alarmDirection(entry.message),tag)));
       return hit ? {overrideMsg:hit.message || alarm.message,action:alarmDirection(hit.message)} : null;
     }
-    if (kind.startsWith('pine_ord')) return (result.orderAlerts || []).findLast(entry=>entry.i===index &&
+    if (kind.startsWith('pine_ord')) return (result.orderAlerts || []).findLast(entry=>!entry.pending && entry.i===index &&
       (kind==='pine_ord' || (kind==='pine_ord_buy' ? entry.action==='buy' : entry.action==='sell'))) || null;
     return null;
   }
@@ -16130,24 +16182,39 @@ function nativeIndicatorAlarmHit(src,index,frame,symbol,rows) {
 
 function runIndicatorAlarms(symbol,frame,rows) {
   if (replay.active || state.paused || !rows.length) return;
-  const now=Date.now(), latest=rows.length-1, confirmed=pineBarConfirmed(rows[latest],frame)?latest:latest-1;
+  const now=Date.now(), latest=rows.length-1, confirmed=latestConfirmedBarIndex(rows,frame,now);
   const outputs = new Map();
-  const out = uid=>{
-    if (!outputs.has(uid)) outputs.set(uid,indicatorAlarmOutput(alarmPineInstance(uid),symbol,frame,rows));
-    return outputs.get(uid);
+  const output = (uid,closing)=>{
+    const key=closing?'close|'+uid:uid;
+    if (!outputs.has(key)) outputs.set(key,indicatorAlarmOutput(alarmPineInstance(uid),symbol,frame,rows,closing?confirmed:null));
+    return outputs.get(key);
   };
   for (const alarm of state.alarms) {
-    if (alarm.sharedGroup || !alarm.indicatorMonitor || alarm.sym!==symbol.s || alarm.tf!==frame.k || alarm.status!=='active') continue;
+    const pine=localPineAlarm(alarm);
+    if (alarm.sharedGroup || (!alarm.indicatorMonitor && !pine) || alarm.sym!==symbol.s ||
+      (alarm.tf || curTf.k)!==frame.k || alarm.status!=='active') continue;
     if (!alarm.openEnded && alarm.expiresAt && now>alarm.expiresAt) {alarm.status='done';saveState();renderAlarms();continue;}
     if (alarm.trigger==='minute' && now-(alarm.lastTriggeredAt||0)<60000) continue;
-    const index=alarm.trigger==='bar_close'?confirmed:latest, bar=rows[index];
-    if (!bar || pineBarCloseTime(bar,frame)<=(alarm.createdAt || 0) ||
-      (alarm.lastBarFired===bar.t && (isPineEventSrc(alarm.src)||['bar','bar_close'].includes(alarm.trigger)))) continue;
-    const hit=indicatorAlarmHit(alarm,index,frame,symbol,rows,out);
-    if (hit) {
+    const [kind,uid]=alarm.src.split(':');
+    const event=isPineEventSrc(alarm.src);
+    const closeOnly=alarm.trigger==='bar_close' || (pine && event && alarmPineInstance(uid)?.id===FLOW_TREND_ID);
+    const checkClosingCall=pine && (kind==='pine_al'||kind==='pine_sig'||kind.startsWith('pine_ord'));
+    const candidates=closeOnly?[confirmed]:checkClosingCall&&confirmed>=0&&confirmed<latest?[confirmed,latest]:[latest];
+    const armedAt=pine?Math.max(pineAlarmResumeAt,alarm.monitorFrom||alarm.createdAt||0):(alarm.createdAt||0);
+    for (const index of candidates) {
+      const bar=rows[index], closing=index===confirmed;
+      if (!bar) continue;
+      const end=pineBarCloseTime(bar,frame);
+      const oncePerBar=event||alarm.trigger==='bar'||alarm.trigger==='bar_close';
+      if (end<=armedAt || (oncePerBar && bar.t<=(alarm.lastBarFired??-Infinity))) continue;
+      const hit=indicatorAlarmHit(alarm,index,frame,symbol,rows,id=>output(id,pine&&closing));
+      if (!hit) continue;
       alarm.lastBarFired=bar.t;
       const price=hit.price ?? bar.c;
-      fireTvAlarm(alarm,price,{...hit,deliveryPrice:price},bar);
+      const eventKey=pine&&oncePerBar?{eventId:['local-pine',alarm.id,alarm.monitorFrom||alarm.createdAt,bar.t].join(':')}:null;
+      const eventTime=closing&&pine?end:undefined;
+      fireTvAlarm(alarm,price,{...hit,...eventKey,eventTime,deliveryPrice:price},bar);
+      if (alarm.trigger==='once'||alarm.trigger==='minute') break;
     }
   }
 }
@@ -16156,8 +16223,8 @@ async function pollIndicatorAlarms() {
   if (replay.active || state.paused) return;
   const groups=new Map();
   for (const alarm of state.alarms) {
-    if (alarm.sharedGroup || !alarm.indicatorMonitor || alarm.status!=='active') continue;
-    const symbol=resolveSym(alarm.sym), frame=ALL_TFS.find(entry=>entry.k===alarm.tf);
+    if (alarm.sharedGroup || (!alarm.indicatorMonitor && !localPineAlarm(alarm)) || alarm.status!=='active') continue;
+    const symbol=resolveSym(alarm.sym), frame=ALL_TFS.find(entry=>entry.k===(alarm.tf||curTf.k));
     if (symbol && frame) groups.set(symbol.s+'|'+frame.k,{symbol,frame});
   }
   for (const key of alarmFrameGroups.keys()) if (!groups.has(key)) alarmFrameGroups.delete(key);
@@ -16625,7 +16692,7 @@ $('#tvaSaveBtn').onclick = async () => {
     return;
   }
   if (!commitTvAlarm(obj,editAlarmId,true)) return;
-  if (obj.indicatorMonitor) void pollIndicatorAlarms();
+  if (obj.indicatorMonitor || localPineAlarm(obj)) void pollIndicatorAlarms();
   closeAlarmEditor();
   if (isShared) return;
   toast(editAlarmId ? '⏰ Alarm güncellendi.' : `⏰ Alarm oluşturuldu: ${obj.name}`);
@@ -18654,7 +18721,9 @@ async function bnKlines(id, interval, limit = 500, endTime = null, startTime = n
   const bounded = Number.isFinite(startTime);
   const after = bounded ? `&startTime=${Math.floor(startTime)}` : '';
   const query = '/api/v3/klines?symbol='+encodeURIComponent(id)+'&interval='+interval+'&limit='+safeLimit+before+after;
-  const parse = rows=>sanitizeBars(rows.map(r=>({t:+r[0],o:+r[1],h:+r[2],l:+r[3],c:+r[4],v:+r[5],closeTime:+r[6]+1,takerNet:spotBarNet(r[5],r[9])})));
+  const requestedAt=Date.now();
+  const parse = rows=>sanitizeBars(rows.map((r,i)=>({t:+r[0],o:+r[1],h:+r[2],l:+r[3],c:+r[4],v:+r[5],
+    closeTime:+r[6]+1,confirmed:+r[6]+1<=Math.max(requestedAt,+rows[i+1]?.[0]||0),takerNet:spotBarNet(r[5],r[9])})));
   if (signal && !background && !bounded && !before) {
     try { const rows=await fetchForegroundBinance(query,signal,parse); conn.rest='bağlı'; return rows; }
     catch (error) { if (!signal.aborted) conn.rest='hata'; throw error; }
@@ -18680,11 +18749,13 @@ async function binanceFuturesKlines(market,interval,limit,endTime,startTime,sign
   const params = new URLSearchParams({symbol:market.id,interval,limit:String(Math.max(1,Math.min(HISTORY_PAGE_SIZE,limit)))});
   if (Number.isFinite(endTime)) params.set('endTime',String(Math.floor(endTime)));
   if (Number.isFinite(startTime)) params.set('startTime',String(Math.floor(startTime)));
+  const requestedAt=Date.now();
   const data = await fetchJson(binanceFutureApi[market.src]+'/klines?'+params,6500,signal);
   if (!Array.isArray(data)) throw Error('Binance Vadeli mum verisi alınamadı');
   const coin = market.src === 'bnd';
-  return sanitizeBars(data.map(row=>({
+  return sanitizeBars(data.map((row,i)=>({
     t:+row[0],o:+row[1],h:+row[2],l:+row[3],c:+row[4],closeTime:+row[6]+1,
+    confirmed:+row[6]+1<=Math.max(requestedAt,+data[i+1]?.[0]||0),
     v:+row[coin ? 7 : 5],takerNet:spotBarNet(row[coin ? 7 : 5],row[coin ? 10 : 9])
   })));
 }
@@ -18964,10 +19035,13 @@ function startWS() {
       const k = d?.k;
       if (!k || k.s!==curSym.id || k.i!==curTf.bi) return;
       const b = {t:k.t,o:+k.o,h:+k.h,l:+k.l,c:+k.c,v:+k.v,closeTime:k.T+1,confirmed:k.x===true,takerNet:spotBarNet(k.v,k.V)};
+      const previous=bars.at(-1);
       if (![b.t,b.o,b.h,b.l,b.c,b.v,b.closeTime].every(Number.isFinite) || b.closeTime<=b.t || b.c<=0 || !acceptSpotBar(b)) return;
+      pineFirstUpdate=!b.confirmed && b.t>previous.t ? b.t : undefined;
+      if (b.confirmed && (b.t>previous.t || !pineBarConfirmed(previous,curTf))) pineRealtimeClose=b.t;
       marketReceivedAt = Date.now();
       if (!marketFeedOnline) { marketFeedOnline = true; showMarketChartStatus(); }
-      checkClosedPineAlarms();
+      checkChartIndicatorAlarms();
       sched();
     }
   };
@@ -18992,6 +19066,8 @@ function startPoll() {
         ? {feed,bars:await bnKlines(symbol.id,timeframe.bi,HISTORY_PAGE_SIZE,null,requestedLast.t,true)}
         : await loadMarketSeries(symbol,timeframe,recovery ? FULL_HISTORY_LIMIT : 8,{feed:recovery ? '' : feed});
       if (!currentPoll()) return;
+      const before=latestConfirmedBarIndex(bars,timeframe);
+      const previous=bars[before]?.t;
       const first = bars[0]?.t;
       let complete = true;
       if (requestedLast) complete = reconcileSpotTail(series.bars,requestedLast,timeframe);
@@ -19004,6 +19080,11 @@ function startPoll() {
       activeMarketFeed = series.feed;
       marketFeedOnline = complete;
       if (complete) {
+        const closed=bars[latestConfirmedBarIndex(bars,timeframe)];
+        if (closed && (previous===undefined||closed.t>previous) && pineBarCloseTime(closed,timeframe)>pineAlarmResumeAt) {
+          pineRealtimeClose=closed.t;
+        }
+        pineFirstUpdate=undefined;
         const stored = {...series,bars,receivedAt:series.receivedAt || Date.now()};
         setMarketProvenance(stored);
         marketIntervalMismatch = false;
@@ -19013,7 +19094,7 @@ function startPoll() {
       if (first === undefined) fillRisk(true);
       showMarketChartStatus(complete ? '' : marketUnavailableMessage());
       pineCache.clear();
-      checkClosedPineAlarms();
+      checkChartIndicatorAlarms();
       updateQuote();
       sched();
     } catch (error) {
@@ -19141,7 +19222,7 @@ async function loadBars(paneView = null) {
     readChartSession(key) || splitCachedSeries(symbol,timeframe);
   const previousFrame = lastPaintedChart?.market===symbol.src+'|'+symbol.id ? lastPaintedChart : null;
   for (const source of ['bn','bnf','bnd','spot','worker']) historyState.delete(key+'|'+source);
-  czfLiveSince = Date.now();
+  pineRealtimeClose = pineFirstUpdate = undefined;
   view.off = 6;
   if (paneView) Object.assign(view,paneView);
   clearChartRange();
@@ -19187,6 +19268,7 @@ async function loadBars(paneView = null) {
       rememberMarketSeries(symbol,timeframe,series);
       rememberChartSession(key,series,seq);
       updateMarketQuote(symbol,series);
+      checkChartIndicatorAlarms();
     }
     fillRisk(true);
     sched();
@@ -19521,7 +19603,7 @@ function connectSpotTaker(feed) {
       }
       if (closedTrade || (previouslyCoveredTo<currentBar && feed.liveWindow?.to>=currentBar)) {
         spotTakerRevision++;
-        if (state.alarms.length) checkClosedPineAlarms();
+        if (state.alarms.length) checkChartIndicatorAlarms();
         sched();
       }
     };
@@ -19563,7 +19645,7 @@ async function loadSpotTakerRecent(feed,target,cutoff) {
       // The first returned trade can be in the middle of a candle and the last before the subscription.
       feed.windows.push({from:from+1,to:to+1});
       spotTakerRevision++;
-      if (state.alarms.length) checkClosedPineAlarms();
+      if (state.alarms.length) checkChartIndicatorAlarms();
       sched();
     }
   } catch (_) { /* Bars outside the available trade interval remain empty. */ }
