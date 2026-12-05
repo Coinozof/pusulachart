@@ -88,3 +88,41 @@ test('validates the cadence before filtering the longer history response',async(
   assert.ok(result.bars.every(row=>row.t<base+2*day));
   assert.equal(result.provenance.evidence,'observed');
 });
+
+function foregroundBinance(fetch) {
+  const hosts=['https://first.test','https://backup.test','https://last.test'];
+  const timers=new Map();
+  const context=createContext({AbortController,BN_REST:hosts,preferredBinanceChartHost:hosts[0],fetchJson:fetch,
+    setTimeout:callback=>{const key=Symbol();timers.set(key,callback);return key;},
+    clearTimeout:key=>timers.delete(key)});
+  runInContext(region('async function fetchForegroundBinance(','async function bnKlines('),context);
+  return {load:signal=>context.fetchForegroundBinance('/klines',signal,data=>data),hosts,timers};
+}
+
+test('tries the next Binance host without waiting for its timer when the first host rejects',async()=>{
+  const calls=[];
+  const {load,hosts,timers}=foregroundBinance(async url=>{
+    calls.push(new URL(url).origin);
+    if (calls.length===1) throw Error('HTTP 403');
+    return [42];
+  });
+  assert.deepEqual(await load(new AbortController().signal),[42]);
+  assert.deepEqual(calls,hosts.slice(0,2));
+  assert.equal(timers.size,0);
+});
+
+test('cancels backups and ignores late host failures after a symbol switch',async()=>{
+  let rejectFirst, calls=0;
+  const {load,timers}=foregroundBinance(()=>{
+    calls++;
+    return new Promise((_,reject)=>{rejectFirst=reject;});
+  });
+  const request=new AbortController();
+  const pending=load(request.signal);
+  request.abort();
+  await assert.rejects(pending,{name:'AggregateError'});
+  rejectFirst(Error('Host replied after being aborted'));
+  await Promise.resolve();
+  assert.equal(calls,1);
+  assert.equal(timers.size,0);
+});

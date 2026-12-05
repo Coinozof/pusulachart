@@ -43,6 +43,7 @@ Her satır bir oturum için üst kapsamı gösterir. Süreler planlama tahminidi
 | 17 | İlk fiyat çizimi | İlk fiyatı Pine hesaplarından önce göster. İzleme listesi rozetinin açılış maliyetini düşür. Geç kalan zaman dilimi yanıtlarını ve gösterge çıktılarını doğrula. |
 | 18 | Zaman ekseni ve mobil açılış | Tarih etiketlerini görünüm değişene kadar yeniden kullan. Zaman dilimi isteğini ayar kaydından önce başlat. İlk fiyat ve arka plan yükü ölçümlerini tekrarla. |
 | 19 | Özel Pine hesapları | Özel gösterge ve stratejileri grafik çiziminden çıkar. Çıktıları, canlı fiyat güncellemelerini, çoklu zaman dilimini ve Worker desteği olmayan tarayıcıyı doğrula. |
+| 20 | Parite geçişi ve bağlantı durumu | Açılış ve parite değişimi mesajını grafikten kaldır. Kayıtlı mumları bekletmeden kullan. Başarısız veri adresinden yedeğe geçişi ve parite doğruluğunu sına. |
 
 Piyasa verisi lisansı, abonelik/uygulama erişimi, gerçek broker entegrasyonu ve sunucuya yönelik yetki değişiklikleri ilgili oturumda ayrıca ele alınır. Her yayında gerçek sağlayıcı adları kullanılır, simülasyon ve canlı veri durumları ayırt edilir ve daha önce doğrulanan temel akışlar tekrar sınanır.
 
@@ -69,6 +70,7 @@ Başarı ölçütleri örnek veri kümesine bağlanır. Kesintiden sonra doğrul
 - **Oturum 17, ilk fiyat çizimi.** Piyasa veri isteği daha erken başlar. İlk fiyat Pine hesaplarından önce çizilir. İzleme listesi rozeti alarm ve strateji desteğini Pine kaynak kodundan belirler. Geç kalan istek yeni zaman diliminin grafiğine yazamaz.
 - **Oturum 18, zaman ekseni ve mobil açılış.** Aynı mumun fiyatı güncellenirken tarih etiketleri ve metin ölçüleri yeniden kullanılır. Yeni zaman dilimi isteği tarayıcı ayar kaydından önce başlar. Web sürümü HTML indirmesinde doğrudan sayfanın dosyasını kullanır.
 - **Oturum 19, özel Pine hesapları.** Grafik üzerindeki standart Pine gösterge ve stratejileri Worker’da çalışır. İzleme listesi de standart betiklerin sinyal hesabında Worker kullanır. Grafikten kaldırılan betiklerin hesap kayıtları temizlenir. İlk fiyat çizimi ve canlı mum çıktısı üç genişlikte sınandı.
+- **Oturum 20, parite geçişi ve bağlantı durumu.** Bağlantı durumu üstteki canlı veri simgesine taşındı. Mum isteği ayar kaydından önce başlar ve reddedilen istek yedek adrese hemen geçer. Kayıtlı fiyat çizildiyse canlı yanıt ek çizim beklemesine girmez.
 
 ### Oturum 2 ölçüm kaydı
 
@@ -371,4 +373,26 @@ FALLBACK=1 node tests/chart-performance/run.cjs /tmp/pusula-module19-baseline.ht
 node tests/chart-performance/run.cjs index.html tests/custom-pine-worker/scenario.js tests/custom-pine-worker/seed.js
 ONLY_320=1 FALLBACK=1 node tests/chart-performance/run.cjs index.html tests/custom-pine-worker/scenario.js tests/custom-pine-worker/seed.js
 node --test tests/*.test.mjs
+```
+
+
+### Oturum 20 parite geçişi ve bağlantı durumu
+
+- Açılış, canlı yenileme ve parite değişiminde bağlantı durumu canlı veri simgesinden ve veri kaynağı ayarlarından okunur. Kayıtlı mumlar yalnızca eşleşen parite ve zaman diliminde gösterilir. Yeni seçim geldikten sonra eski isteğin yanıtı grafiğe uygulanmaz.
+- Parite seçimi veri isteğini ayar kaydından önce başlatır. Tekli grafiğin Canvas öğesi geçiş sırasında yerinde kalır. İlk fiyat zaten çizildiyse güncel veri için ek çizim beklenmez. Kapanış serisi, kullanan bir gösterge etkin olduğunda hazırlanır.
+- Binance Spot adresi HTTP hatası veya boş mum listesi döndürdüğünde sonraki adres hemen denenir. Yanıt vermeyi sürdüren bir adres için gecikmeli yedek istek ve iptal mekanizması çalışır. Başarılı yanıttan doğrulanmış mumlar kullanılır.
+- `214b7ea` ile karşılaştırma Chromium 156’da iki kat işlemci yavaşlatmasıyla yapıldı. BTCUSDT açılışı kayıtlı 1.000 mum içerir. ETHUSDT ilk Binance Spot adresinde HTTP 403 alır ve yedek adres 65 ms gecikmeli geçerli yanıt verir. Açılış süresi tarayıcı senaryosunun başından veri yükleme işinin tamamlanmasına kadar ölçülür. Parite geçişi ETHUSDT seçimi ile ilk fiyat çizimi arasındaki süredir. Değerler milisaniyedir.
+
+| Genişlik | Kayıtlı açılış | ETHUSDT ilk fiyatı | İlk ve yedek istek arası |
+| --- | ---: | ---: | ---: |
+| 1366 px | 375,6 → 328,8 | 491,2 → 107,7 | 380,9 → 12,0 |
+| 390 px | 232,0 → 202,1 | 481,3 → 105,4 | 380,9 → 14,8 |
+| 320 px | 193,6 → 163,3 | 464,2 → 111,0 | 380,9 → 20,7 |
+
+- Standart dört göstergeli senaryoda Worker çıktıları doğrudan hesaplamayla eşleşti. Canlı çizimin p95 değeri üç genişlikte 7,4–16,0 ms aralığındaydı. Yükleme p95 değeri 46,2–162,6 ms aralığındaydı. 32 ms açılış hedefi açık kalır.
+
+```sh
+node --test tests/*.test.mjs
+node tests/chart-performance/run.cjs index.html tests/market-switch/scenario.js tests/market-switch/seed.js
+node tests/chart-performance/run.cjs index.html
 ```

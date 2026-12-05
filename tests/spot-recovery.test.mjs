@@ -15,8 +15,7 @@ function chart(last) {
   const state = createContext({
     bars:[last],curTf:{ms:step},pendingSpotBar:null,marketFeedOnline:true,
     pineBarCloseTime:bar=>bar.closeTime,
-    marketUnavailableMessage:()=> 'Eksik mumlar',
-    showMarketChartStatus:message=>{ state.status = message; }
+    updateLiveUI:()=>{}
   });
   runInContext(handlers,state);
   return state;
