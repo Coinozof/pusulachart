@@ -104,3 +104,13 @@ test('a ready candle job can run ahead of a deferred update and uses the latest 
   assert.deepEqual(sent.map(job=>job.id),[2,3]);
   assert.equal(sent.at(-1).last.c,210);
 });
+
+test('watchlist capabilities come from Pine calls rather than comments or quoted text',()=>{
+  const capability=runInContext(region('const watchlistPineCapabilities=','function wlEngItems()')+'\nwatchlistPineCapability',createContext({}));
+  assert.equal(capability('indicator("strategy() alert()")\n// alertcondition(true)\nplot(close)'),null);
+  assert.equal(capability("indicator('An escaped \\'alert()\\'')\nplot(close)"),null);
+  assert.equal(capability('indicator("Test")\nalertcondition\n(close>0,"AL","Al")'),'Alarm');
+  assert.equal(capability('strategy("Test")\nalert("close")'),'Strateji');
+  assert.equal(capability('indicator("Test")\ncustom.alert(close)'),null);
+  assert.equal(capability('study("Legacy")\nstrategy.exit("Long")'),'Strateji');
+});

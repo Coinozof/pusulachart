@@ -40,6 +40,7 @@ Her satır bir oturum için üst kapsamı gösterir. Süreler planlama tahminidi
 | 14 | Cihaz eşitleme | Kullanıcıya ait düzen ve listelerde sürüm, birleştirme, geri yükleme ve çevrimdışı değişiklik testleri. |
 | 15 | Simülasyon işlemleri | Grafikten deneme emri, pozisyon ve işlem geçmişinin günlüğe akması. Açık pozisyon ve gerçekleşen P&L kontrolü. |
 | 16 | Canlı grafik performansı | 1.000 mumluk senaryoda açık mum güncellemelerinin iş yükünü azalt. Canlı fiyat, tekerlek, sürükleme ve alt ölçek çizimlerinde 32 ms p95 hedefini yeniden doğrula. |
+| 17 | İlk fiyat çizimi | İlk fiyatı Pine hesaplarından önce göster. İzleme listesi rozetinin açılış maliyetini düşür. Geç kalan zaman dilimi yanıtlarını ve gösterge çıktılarını doğrula. |
 
 Piyasa verisi lisansı, abonelik/uygulama erişimi, gerçek broker entegrasyonu ve sunucuya yönelik yetki değişiklikleri ilgili oturumda ayrıca ele alınır. Her yayında gerçek sağlayıcı adları kullanılır, simülasyon ve canlı veri durumları ayırt edilir ve daha önce doğrulanan temel akışlar tekrar sınanır.
 
@@ -63,6 +64,7 @@ Başarı ölçütleri örnek veri kümesine bağlanır. Kesintiden sonra doğrul
 - **Oturum 14, cihaz eşitleme.** Adlı grafik düzenleri, çizimler ve izleme listeleri tek kullanımlık bir kodla bağlanan cihazlarda eşitlenir. Çevrimdışı düzenlemeler yeniden bağlanınca birleşir. Geçmiş bir sürüm geri yüklenebilir.
 - **Oturum 15, simülasyon işlemleri.** Grafikten piyasa, limit ve stop giriş emirleri verilebilir. Bekleyen emirler ve açık pozisyonlar İşlemler panelinden yönetilir. Kapanışlar ve net sonuçlar İşlem günlüğüne kaydedilir.
 - **Oturum 16, canlı grafik performansı.** Aynı açık mumdaki ara fiyat güncellemeleri gösterge iş sırasına birleştirilerek girer. Son mum ve gösterge değerlerinin doğruluğu denetlendi. Canlı çizim üç genişlikte de 32 ms hedefinin altında ölçüldü.
+- **Oturum 17, ilk fiyat çizimi.** Piyasa veri isteği daha erken başlar. İlk fiyat Pine hesaplarından önce çizilir. İzleme listesi rozeti alarm ve strateji desteğini Pine kaynak kodundan belirler. Geç kalan istek yeni zaman diliminin grafiğine yazamaz.
 
 ### Oturum 2 ölçüm kaydı
 
@@ -295,5 +297,27 @@ node tests/chart-performance/run.cjs index.html tests/paper-orders/scenario.js t
 git show 2e792fc:index.html > /tmp/pusula-perf-baseline.html
 node tests/chart-performance/run.cjs /tmp/pusula-perf-baseline.html
 node tests/chart-performance/run.cjs
+node --test tests/*.test.mjs
+```
+
+
+### Oturum 17 ilk fiyat çizimi
+
+- Önce piyasa verisi ve fiyat çizimi hazırlanır. Pine göstergeleri sonraki karelerde hesaplanır. İzleme listesindeki rozet alarm ve strateji desteğini betik kodundan okur. Sinyal değerleri çalıştırılan Pine motorundan gelir.
+- Chromium 156 ve iki kat işlemci yavaşlatmasıyla 1.000 adet 4 saatlik BTCUSDT mumu ve 80 ms sabit veri gecikmesi üzerinde `a184814` ile karşılaştırıldı. Karşılaştırılan iki sürüm de CZF hesaplarını arka plana taşıyan `a184814` güncellemesini içerir. İlk fiyatın görünme süresi senaryonun başlangıcından ölçülür. İlk çizim ve yükleme p95 sütunları yalnızca çizim çağrılarında geçen süreyi gösterir. Değerler milisaniyedir.
+
+| Genişlik | İlk fiyat görünene kadar | İlk çizim | Tüm göstergeler hazır olana kadar | Zaman dilimi değişince ilk fiyat | Yükleme çizimleri p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1366 px | 1.027,1 → 805,5 | 121,2 → 60,7 | 4.935,2 → 3.712,6 | 144,4 → 133,5 | 121,2 → 147,9 |
+| 390 px | 476,1 → 512,2 | 29,5 → 23,8 | 3.309,7 → 2.238,4 | 137,3 → 105,2 | 42,6 → 72,1 |
+| 320 px | 405,5 → 436,1 | 29,5 → 16,7 | 3.557,5 → 2.238,3 | 143,3 → 105,9 | 142,0 → 62,7 |
+
+- Bu ölçümde dört göstergenin arka plan çıktısı doğrudan Pine hesaplamasıyla eşleşti. İlk çizim iki mobil genişlikte 32 ms içinde tamamlandı. Mobil genişliklerde senaryo başlangıcından ilk fiyatın görünmesine kadar geçen süre arttı. Yükleme çizimleri için 32 ms p95 hedefi açık kalır.
+
+```sh
+git show a184814:index.html > /tmp/pusula-startup-baseline.html
+node tests/chart-performance/run.cjs /tmp/pusula-startup-baseline.html
+node tests/chart-performance/run.cjs index.html
+node tests/chart-performance/run.cjs index.html tests/chart-startup/scenario.js tests/chart-startup/seed.js
 node --test tests/*.test.mjs
 ```
