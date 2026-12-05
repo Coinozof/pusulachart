@@ -44,6 +44,7 @@ Her satır bir oturum için üst kapsamı gösterir. Süreler planlama tahminidi
 | 18 | Zaman ekseni ve mobil açılış | Tarih etiketlerini görünüm değişene kadar yeniden kullan. Zaman dilimi isteğini ayar kaydından önce başlat. İlk fiyat ve arka plan yükü ölçümlerini tekrarla. |
 | 19 | Özel Pine hesapları | Özel gösterge ve stratejileri grafik çiziminden çıkar. Çıktıları, canlı fiyat güncellemelerini, çoklu zaman dilimini ve Worker desteği olmayan tarayıcıyı doğrula. |
 | 20 | Parite geçişi ve bağlantı durumu | Açılış ve parite değişimi mesajını grafikten kaldır. Kayıtlı mumları bekletmeden kullan. Başarısız veri adresinden yedeğe geçişi ve parite doğruluğunu sına. |
+| 21 | Gösterge çizim yükü | Panel dışında kalan Pine nesnelerini çizimden çıkar. Gösterge mumlarını görünür aralıkta bul. Çizim sonucu ve imleç davranışını doğrula. |
 
 Piyasa verisi lisansı, abonelik/uygulama erişimi, gerçek broker entegrasyonu ve sunucuya yönelik yetki değişiklikleri ilgili oturumda ayrıca ele alınır. Her yayında gerçek sağlayıcı adları kullanılır, simülasyon ve canlı veri durumları ayırt edilir ve daha önce doğrulanan temel akışlar tekrar sınanır.
 
@@ -71,6 +72,7 @@ Başarı ölçütleri örnek veri kümesine bağlanır. Kesintiden sonra doğrul
 - **Oturum 18, zaman ekseni ve mobil açılış.** Aynı mumun fiyatı güncellenirken tarih etiketleri ve metin ölçüleri yeniden kullanılır. Yeni zaman dilimi isteği tarayıcı ayar kaydından önce başlar. Web sürümü HTML indirmesinde doğrudan sayfanın dosyasını kullanır.
 - **Oturum 19, özel Pine hesapları.** Grafik üzerindeki standart Pine gösterge ve stratejileri Worker’da çalışır. İzleme listesi de standart betiklerin sinyal hesabında Worker kullanır. Grafikten kaldırılan betiklerin hesap kayıtları temizlenir. İlk fiyat çizimi ve canlı mum çıktısı üç genişlikte sınandı.
 - **Oturum 20, parite geçişi ve bağlantı durumu.** Bağlantı durumu üstteki canlı veri simgesine taşındı. Mum isteği ayar kaydından önce başlar ve reddedilen istek yedek adrese hemen geçer. Kayıtlı fiyat çizildiyse canlı yanıt ek çizim beklemesine girmez.
+- **Oturum 21, gösterge çizim yükü.** Panelin tamamen dışında kalan kutular ve çizgi parçaları Canvas’a gönderilmez. Gösterge mumları ve seçili OI mumu sıralı aramayla bulunur. İmleç Canvas’ı yalnızca çizilmiş bir işaret temizleneceği zaman silinir.
 
 ### Oturum 2 ölçüm kaydı
 
@@ -395,4 +397,35 @@ node --test tests/*.test.mjs
 node --test tests/*.test.mjs
 node tests/chart-performance/run.cjs index.html tests/market-switch/scenario.js tests/market-switch/seed.js
 node tests/chart-performance/run.cjs index.html
+```
+
+
+### Oturum 21 gösterge çizim yükü
+
+- Göstergeli açılışın Chromium profil kaydında uzun kareler, CZF çizim nesneleri ve OI paneli ekranda belirdiğinde yoğunlaştı. Sabit 1.000 mumlu örnekte CZF çıktısı 468 kutu, 255 çizgi ve 230 etiket içeriyordu.
+- Çizim motoru panelin dışındaki kutuları kenarlık kalınlığını hesaba katarak atlar. Tamamen panel dışında kalan çizgi ve basamaklı çizgi parçaları atlanır. Alan dolgularının panelle kesişimi çizilmeye devam eder. Aralık hesaplaması ve OI durum satırı, gösterge mumlarını grafik sırasına göre arar.
+- 30.001 gösterge mumu, 424 kutu ve dar bir görünüm içeren sentetik sahnede çizilen piksellerin SHA-256 özeti önceki sürümle üç genişlikte eşleşti. Sahne sınırına değen kalın kenarlıklar, alan dolgusu ve aynı grafiğe ait iki gösterge mumu da karşılaştırmaya dahildir.
+
+| Sahne ölçüsü | 395d58c | Güncel sürüm |
+| --- | ---: | ---: |
+| Kutu metni için Canvas çağrısı | 424 | 4 |
+| Kutu ve mum kenarlığı çağrısı | 425 | 5 |
+| Mum konumu okuması (ölçek ve çizim) | 80.050 | 182 |
+
+- Sentetik panelin Canvas çağrısı süresi üç Chromium çalıştırmasında 21,3–24,8 ms’den 8,4–17,2 ms’ye indi. Aşağıdaki ayrı 1.000 mumluk CZF, OI, SMA ve RSI ölçümü Chromium 156 ve iki kat işlemci yavaşlatmasıyla alındı. Süreler milisaniyedir.
+
+| Genişlik | İlk fiyat görünene kadar | Tüm göstergeler hazır olana kadar | Yükleme çizimleri p95 | Canlı çizimler p95 |
+| --- | ---: | ---: | ---: | ---: |
+| 1366 px | 914,0 → 730,0 | 4.005,9 → 2.448,8 | 99,3 → 158,3 | 11,8 → 16,0 |
+| 390 px | 323,3 → 441,5 | 2.340,0 → 2.857,8 | 50,4 → 88,0 | 7,4 → 9,4 |
+| 320 px | 402,3 → 379,0 | 2.554,5 → 2.424,3 | 24,6 → 55,6 | 9,8 → 5,3 |
+
+- Dört göstergenin Worker çıktısı doğrudan Pine hesaplamasıyla eşleşti. Ters sırada ve sabit saatle tekrarlanan açılış ölçümünde yükleme p95 değerleri 1366, 390 ve 320 px için sırasıyla 161,6 → 69,7, 44,6 → 51,8 ve 39,1 → 42,6 ms oldu. Açılıştaki sonuç genişliğe ve çalıştırmaya göre değişti. 32 ms hedefi açık kaldı. İmleç çarpısı üç ekran genişliğinde çizildi ve ayrılırken Canvas bir kez temizlendi.
+
+```sh
+git show 395d58c:index.html > /tmp/pusula-module21-baseline.html
+node tests/chart-performance/run.cjs /tmp/pusula-module21-baseline.html
+node tests/chart-performance/run.cjs index.html
+node tests/chart-performance/run.cjs index.html tests/pine-rendering/scenario.js tests/pine-rendering/seed.js
+node --test tests/*.test.mjs
 ```

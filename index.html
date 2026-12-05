@@ -5066,6 +5066,21 @@ return L;})();
 
 
 /* ===== Pine çıktısını canvas'a çizen yardımcı (ana panel & alt panel) ===== */
+// plotcandle emits records in chart order, with more than one candle allowed on a bar.
+function pineCandleIndex(candles,index) {
+  let lo=0, hi=candles.length;
+  while (lo<hi) {
+    const mid=(lo+hi)>>>1;
+    if (candles[mid].i<index) lo=mid+1;
+    else hi=mid;
+  }
+  return lo;
+}
+function pineCandleAt(candles,index) {
+  if (!candles?.length) return undefined;
+  const candle=candles[pineCandleIndex(candles,index+1)-1];
+  return candle?.i===index ? candle : undefined;
+}
 function PinePaint(ctx,out,X){
   const bars=X.bars,xOf=X.xOf,y=X.y,i0=X.i0,i1=X.i1,bw=X.bw,pw=X.pw,mode=X.mode,top=X.top,bottom=X.bottom;
   const ok=v=>v!=null&&v===v,SZ={tiny:4,small:6,normal:8,large:11,huge:14,auto:6};
@@ -5160,6 +5175,9 @@ function PinePaint(ctx,out,X){
       const flush=()=>{
         if(run.length<2){run=[];return}
         const first=run[0],last=run.at(-1);
+        const margin=ctx.lineWidth+1, high=top-margin, low=bottom+margin;
+        if (p.style!=='area' && ((first.y<high && last.y<high && run.every(point=>point.y<high)) ||
+            (first.y>low && last.y>low && run.every(point=>point.y>low)))) {run=[];return;}
         ctx.beginPath();ctx.moveTo(first.x,first.y);
         for(let k=1;k<run.length;k++){
           if(p.style==='stepline')ctx.lineTo(run[k].x,run[k-1].y);
@@ -5188,7 +5206,10 @@ function PinePaint(ctx,out,X){
       const extension=String(b.extend),left=extension==='left'||extension==='both'?0:xOf(b.left)-bw/2;
       const right=extension==='right'||extension==='both'?pw:xOf(b.right)+bw/2;
       if(right<0||left>pw||right<=left)return;
-      const yt=y(b.top),yb=y(b.bottom),upper=Math.min(yt,yb),width=right-left,height=Math.abs(yb-yt);
+      const yt=y(b.top),yb=y(b.bottom),upper=Math.min(yt,yb),lower=Math.max(yt,yb);
+      const margin=Math.max(1,(b.border_width??1)/2)+1;
+      if (lower<top-margin || upper>bottom+margin) return;
+      const width=right-left,height=lower-upper;
       const fill=color(b.bgcolor),border=color(b.border_color),ink=color(b.text_color,'#fff');
       ctx.save();
       if(fill){ctx.fillStyle=fill;ctx.fillRect(left,upper,width,height)}
@@ -5265,7 +5286,15 @@ function PinePaint(ctx,out,X){
     });
   }
   if(mode!=='sig'){
-    (out.candles||[]).forEach(c=>{if(c.i<i0||c.i>i1)return;const x=xOf(c.i),up=c.c>=c.o,col=c.col||(up?'#26a69a':'#ef5350'),w=Math.max(1,bw*.7);ctx.strokeStyle=c.wick||col;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x,y(Math.max(c.o,c.h,c.l,c.c)));ctx.lineTo(x,y(Math.min(c.o,c.h,c.l,c.c)));ctx.stroke();ctx.fillStyle=col;const yo=y(c.o),yc=y(c.c);ctx.fillRect(x-w/2,Math.min(yo,yc),w,Math.max(1,Math.abs(yo-yc)));if(c.bord){ctx.strokeStyle=c.bord;ctx.strokeRect(x-w/2,Math.min(yo,yc),w,Math.max(1,Math.abs(yo-yc)))}});
+    const candles=out.candles || [], width=Math.max(1,bw*.7);
+    for (let at=pineCandleIndex(candles,i0);at<candles.length && candles[at].i<=i1;at++) {
+      const c=candles[at], x=xOf(c.i), candleColor=c.col||(c.c>=c.o?'#26a69a':'#ef5350');
+      ctx.strokeStyle=c.wick||candleColor; ctx.lineWidth=1; ctx.beginPath();
+      ctx.moveTo(x,y(Math.max(c.o,c.h,c.l,c.c))); ctx.lineTo(x,y(Math.min(c.o,c.h,c.l,c.c))); ctx.stroke();
+      const yo=y(c.o),yc=y(c.c),left=x-width/2,upper=Math.min(yo,yc),height=Math.max(1,Math.abs(yo-yc));
+      ctx.fillStyle=candleColor; ctx.fillRect(left,upper,width,height);
+      if (c.bord) {ctx.strokeStyle=c.bord;ctx.strokeRect(left,upper,width,height);}
+    }
     (out.arrows||[]).forEach(a=>{if(a.i<i0||a.i>i1||!bars[a.i])return;const b=bars[a.i],x=xOf(a.i),up=a.v>0,h=Math.max(a.minh,Math.min(a.maxh,Math.abs(a.v)*10));ctx.fillStyle=up?a.up:a.dn;ctx.beginPath();if(up){const yy=y(b.l)+4;ctx.moveTo(x,yy);ctx.lineTo(x+4,yy+6);ctx.lineTo(x-4,yy+6);ctx.closePath();ctx.fillRect(x-1,yy+6,2,Math.min(h,30)-6)}else{const yy=y(b.h)-4;ctx.moveTo(x,yy);ctx.lineTo(x+4,yy-6);ctx.lineTo(x-4,yy-6);ctx.closePath();ctx.fillRect(x-1,yy-Math.min(h,30),2,Math.min(h,30)-6)}ctx.fill()});
     (out.linefills||[]).forEach(f=>{if(f.d||!f.a||!f.b||f.a.d||f.b.d||!f.color)return;const xa=xOf(f.a.x1),xb=xOf(f.a.x2);ctx.fillStyle=f.color;ctx.beginPath();ctx.moveTo(xOf(f.a.x1),y(f.a.y1));ctx.lineTo(xOf(f.a.x2),y(f.a.y2));ctx.lineTo(xOf(f.b.x2),y(f.b.y2));ctx.lineTo(xOf(f.b.x1),y(f.b.y1));ctx.closePath();ctx.fill()});
   }
@@ -6028,7 +6057,7 @@ const cv = $('#cv'), ctx = cv.getContext('2d'), cw = $('#cw');
 const magnetTarget = $('#magnetTarget'), magnetPrice = magnetTarget.firstElementChild;
 let chartEventRender = () => {};
 const cursorCanvas = $('#cvCursor'), cursorInk = cursorCanvas.getContext('2d');
-let pendingDraw = false, cursorFrame = 0, repaintCursor = null;
+let pendingDraw = false, cursorFrame = 0, repaintCursor = null, cursorHasInk = false;
 let lastPaintedChart = null;
 let firstPricePaintSequence = -1;
 
@@ -6054,11 +6083,16 @@ function scheduleChartCursor() {
   if (pendingDraw || cursorFrame) return;
   cursorFrame=requestAnimationFrame(()=>{ cursorFrame=0; if (!pendingDraw) repaintCursor?.(); });
 }
+function clearCursorInk() {
+  if (!cursorHasInk) return;
+  cursorInk.setTransform(1,0,0,1,0,0);
+  cursorInk.clearRect(0,0,cursorCanvas.width,cursorCanvas.height);
+  cursorHasInk=false;
+}
 function clearChartCursor() {
   if (cursorFrame) cancelAnimationFrame(cursorFrame);
   cursorFrame=0; repaintCursor=null;
-  cursorInk.setTransform(1,0,0,1,0,0);
-  cursorInk.clearRect(0,0,cursorCanvas.width,cursorCanvas.height);
+  clearCursorInk();
 }
 function sched() {
   if (pendingDraw) return;
@@ -6343,7 +6377,7 @@ function renderChartIndicators(values,pineList,legacyList,hov) {
     const out = scripts.get(a.uid), item = libraryItem(a.id);
     if (!item) continue;
     const plot = out && !out.err ? out.plots.find(p => !p.hidden) : null;
-    const oiSample = item.id===OPEN_INTEREST_ID ? out?.candles.findLast(candle=>candle.i===hov)?.c ??
+    const oiSample = item.id===OPEN_INTEREST_ID ? pineCandleAt(out?.candles,hov)?.c ??
       out?.plots.find(p=>!p.hidden && p.title==='Open Interest Change')?.v[hov] : undefined;
     const sample = oiSample ?? plot?.v[hov-(plot.off | 0)];
     const strategy = out?.strat;
@@ -6669,8 +6703,9 @@ function pinePaneRange(out,first,last) {
     if (histogram && inView) include(Number.isFinite(plot.hb) ? plot.hb : 0);
   }
   for (const level of out.hl) if (!level.hidden) include(level.price);
-  for (const candle of out.candles || []) {
-    if (candle.i < first || candle.i > last) continue;
+  const candles=out.candles || [];
+  for (let at=pineCandleIndex(candles,first);at<candles.length && candles[at].i<=last;at++) {
+    const candle=candles[at];
     include(candle.l);
     include(candle.h);
     include(candle.o);
@@ -7274,7 +7309,7 @@ function draw() {
       return {value:plot.v[index],color:typeof source==='string' ? source : accent};
     }) : [];
     if (isOi && appearance.priceLabels) {
-      const candle = out.candles.findLast(item=>item.i===n-1);
+      const candle = pineCandleAt(out.candles,n-1);
       if (candle) labels.unshift({value:candle.c,color:candle.col || accent});
     }
     const seriesKey = isOi ? JSON.stringify([curSym.s,curTf.k,config?.Measure ?? 'USD',config?.View ?? 'OI',
@@ -7287,7 +7322,8 @@ function draw() {
     }));
     let range = pinePaneRange(out,i0,i1);
     if (extras.length) {
-      const hasOriginal = out.candles.some(candle=>candle.i>=i0 && candle.i<=i1) ||
+      const firstCandle = out.candles[pineCandleIndex(out.candles,i0)];
+      const hasOriginal = firstCandle?.i<=i1 ||
         out.plots.some(plot=>!plot.hidden && plot.v.slice(i0,i1+1).some(Number.isFinite));
       let low = hasOriginal ? range[0] : Infinity, high = hasOriginal ? range[1] : -Infinity;
       for (const row of values) for (const value of row) {
@@ -7450,15 +7486,7 @@ function draw() {
     const chartTooltip=hyperMapTooltip(liquidationLevels,mouse) || oiHoverTip;
     if (cv.title!==chartTooltip) cv.title=chartTooltip;
     const ctx=cursorInk;
-    if (cursorCanvas.width!==cv.width || cursorCanvas.height!==cv.height) {
-      cursorCanvas.width=cv.width;
-      cursorCanvas.height=cv.height;
-    }
-    ctx.setTransform(dpr,0,0,dpr,0,0);
-    ctx.clearRect(0,0,w,h);
-    ctx.save(); ctx.translate(ox,0);
-    ctx.font='10px "JetBrains Mono",ui-monospace,monospace';
-    ctx.textBaseline='middle';
+    clearCursorInk();
     /* CROSSHAIR */
     let hov = n - 1;
     const tracking = !compactChart.matches || touchTracking;
@@ -7466,6 +7494,14 @@ function draw() {
       const cursorIndex = magnet ? magnet.index : chartIndexAtX(mouse.x);
       hov = Math.min(n - 1, cursorIndex);
       if (state.set.cross || magneticCursor) {
+        if (cursorCanvas.width!==cv.width || cursorCanvas.height!==cv.height) {
+          cursorCanvas.width=cv.width;
+          cursorCanvas.height=cv.height;
+        }
+        ctx.setTransform(dpr,0,0,dpr,0,0);
+        ctx.save(); ctx.translate(ox,0);
+        ctx.font='10px "JetBrains Mono",ui-monospace,monospace';
+        ctx.textBaseline='middle';
         const targetY = magnet ? magnet.y : mouse.y;
         const targetX = magneticCursor && !magnet ? mouse.x : xOf(cursorIndex);
         const cx = Math.round(targetX) + 0.5, cy = Math.round(targetY) + 0.5;
@@ -7490,9 +7526,10 @@ function draw() {
         ctx.fillStyle = C('--tag');
         ctx.beginPath(); ctx.roundRect(tx-tw/2,h-timeLabelH+1,tw,timeLabelH-2,3); ctx.fill();
         ctx.fillStyle = C('--tag-ink'); ctx.textAlign = 'center'; ctx.fillText(lab2,tx,h-timeLabelH/2);
+        ctx.restore();
+        cursorHasInk=true;
       }
     }
-    ctx.restore();
     if (hov===previousCursorIndex && tracking===previousTracking) return;
     previousCursorIndex=hov; previousTracking=tracking;
     if (hasSpotTaker) renderSpotTakerLegend(bars[hov]);
