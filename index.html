@@ -1351,6 +1351,13 @@ td{padding:4.5px 7px;border-bottom:1px solid var(--line)}
 .bt-tabs{display:flex;gap:16px;border-bottom:1px solid var(--line)}
 .bt-tabs button{border:0;border-bottom:2px solid transparent;background:none;color:var(--muted);font:inherit;font-size:12px;padding:4px 0 6px;cursor:pointer}
 .bt-tabs .on{color:var(--fg);border-color:var(--accent)}
+.bt-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-block:6px}
+.bt-actions .btn{min-height:26px;padding:0 8px}
+.bt-version{margin:4px 0;color:var(--muted);font-size:11px;overflow-wrap:anywhere}
+.bt-trade-log{overflow:auto}
+.bt-trade-log table{width:100%;border-collapse:collapse;white-space:nowrap}
+.bt-trade-log :is(th,td){padding:6px 8px;border-bottom:1px solid var(--line);text-align:right}
+.bt-trade-log :is(th,td):first-child{text-align:left}
 .bt-metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:10px 0 7px}
 .bt-metrics div{min-width:0;display:grid;gap:3px}
 .bt-metrics small,.bt-range{color:var(--muted);font-size:10px}
@@ -2335,8 +2342,19 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                   </div>
                 </details>
               </form>
+              <div class="bt-actions">
+                <button type="button" class="btn line" id="bt-open-report">Rapor dosyası aç</button>
+                <input type="file" id="bt-report-file" accept=".json,application/json" hidden>
+              </div>
+              <p id="bt-file-status" class="bt-version" role="status" hidden></p>
               <p id="bt-status" class="note" role="status" aria-live="polite"></p>
               <div id="bt-result" hidden>
+                <div class="bt-actions">
+                  <button type="button" class="btn line" id="bt-save-report" disabled>Raporu indir</button>
+                  <button type="button" class="btn line" id="bt-export-csv" disabled>CSV indir</button>
+                  <button type="button" class="btn line" id="bt-save-journal" disabled>Günlüğe kaydet</button>
+                </div>
+                <p id="bt-version-info" class="bt-version"></p>
                 <div class="bt-tabs" aria-label="Backtest sonuçları">
                   <button type="button" data-bt-tab="curve" class="on" aria-pressed="true">Özkaynak</button>
                   <button type="button" data-bt-tab="stats" aria-pressed="false">Performans</button>
@@ -2349,7 +2367,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                   <div class="bt-range"><time id="bt-curve-start"></time><time id="bt-curve-end"></time></div>
                 </div>
                 <dl data-bt-view="stats" class="bt-stats" id="bt-stats" hidden></dl>
-                <div data-bt-view="trades" id="bt-trades" hidden></div>
+                <div data-bt-view="trades" id="bt-trades" class="bt-trade-log" hidden></div>
               </div>
             </section>
           </div>
@@ -2385,6 +2403,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                 <button type="button" data-j-view="all" aria-pressed="false">Birleşik</button>
                 <button type="button" data-j-view="projection" aria-pressed="false">Long/Short</button>
                 <button type="button" data-j-view="indicator" aria-pressed="false">Gösterge</button>
+                <button type="button" data-j-view="backtest" aria-pressed="false">Backtest</button>
                 <button type="button" data-j-view="risk" aria-controls="j-risk" aria-pressed="false">Risk Hesapla</button>
               </div>
             </div>
@@ -2403,6 +2422,11 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
               <label>Gösterge / strateji <select id="j-indicator" class="sel"></select></label>
               <label>İşlem tutarı <input id="j-ind-size" class="inp" type="number" step="any" min="0.00000001" value="1000"><span id="j-ind-unit"></span></label>
               <button type="button" class="btn solid" id="j-calculate">Hesapla</button>
+            </div>
+            <div id="j-bt-controls" class="journal-options" hidden>
+              <label>Backtest raporu <select id="j-bt-run" class="sel"></select></label>
+              <button type="button" class="btn line" id="j-bt-repeat" disabled>Yeniden çalıştır</button>
+              <button type="button" class="btn line" id="j-bt-export" disabled>CSV indir</button>
             </div>
             <div id="j-dashboard-controls" class="journal-dashboard-head">
               <div class="journal-dashboard-primary">
@@ -4331,7 +4355,8 @@ function makeRT(bars,opt){
     rt.out.strat={trades:tr,eq:SG.eq,ic:SG.ic,net,netPct:100*net/SG.ic,count:tr.length,
       win:tr.length?100*wins.length/tr.length:0,pf:grossLoss?grossWin/grossLoss:grossWin?Infinity:0,dd,ddPct,pos:SG.pos,open,
       realized:SG.cash-SG.ic,commission:tr.reduce((s,t)=>s+t.fees,0),funding:tr.reduce((s,t)=>s+t.funding,0),
-      slip:SG.slip,onClose:SG.onClose,limitTicks:SG.limitTicks,execution:SG.coverage,warnings:[...SG.warnings]};
+      slip:SG.slip,onClose:SG.onClose,limitTicks:SG.limitTicks,execution:SG.coverage,
+      commissionRate:SG.cm,commissionType:SG.cmt,fundingRate:SG.funding,warnings:[...SG.warnings]};
   };
   const flushPending=i=>{
     // Keep unfilled market intents available to the existing live alert UI.
@@ -17768,11 +17793,271 @@ $('#pineCopy').onclick = async () => {
 };
 resetPineEditor();
 
-const backtest = {choices:'', plan:null, job:0, loading:false, curve:[], capital:0, hover:-1};
+const backtestReportFormat='pusulachart-backtest-v1';
+const backtestEngineVersion='pine-broker-2';
+
+function backtestJSON(value) {
+  return JSON.stringify(value,(_,entry)=>typeof entry==='number'&&!Number.isFinite(entry)
+    ? {$number:String(entry)} : entry);
+}
+function parseBacktestJSON(text) {
+  return JSON.parse(text,(_,entry)=>{
+    if (entry && typeof entry==='object' && Object.keys(entry).length===1 && Object.hasOwn(entry,'$number')) {
+      if (entry.$number==='NaN') return NaN;
+      if (entry.$number==='Infinity') return Infinity;
+      if (entry.$number==='-Infinity') return -Infinity;
+    }
+    return entry;
+  });
+}
+async function backtestHash(value) {
+  const bytes=new TextEncoder().encode(backtestJSON(value));
+  const digest=await globalThis.crypto.subtle.digest('SHA-256',bytes);
+  return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+}
+const backtestDataKey=(symbol,frame)=>JSON.stringify([String(symbol),String(frame)]);
+function runBacktestSnapshot(code,report,readFeed) {
+  const feeds=new Map(report.data.external);
+  const {settings,range,data}=report;
+  const result=PusulaPine.run(code,data.candles,{
+    inputs:settings.inputs,tf:settings.tf,sym:settings.sym,basecurrency:settings.basecurrency,
+    symbolInfo:settings.symbolInfo,mintick:settings.mintick,compatV6:settings.compatV6,pineVersion:settings.pineVersion,
+    strictMtf:settings.strictMtf,continuousMtf:settings.continuousMtf,
+    normalizeTf:settings.normalization==='arsi'?arsiTfKey:undefined,
+    nowMs:settings.nowMs,replayUntil:settings.replayUntil,lastConfirmed:true,
+    strategyRange:{from:range.from,until:range.until},strategyConfig:settings.config,
+    intrabarFills:new Map(data.intrabars),
+    ext(symbol,frame) {
+      const key=backtestDataKey(symbol,frame);
+      if (!feeds.has(key)) {
+        const rows=readFeed?.(symbol,frame);
+        // Keep the source array stable after the chart refreshes its feed.
+        feeds.set(key,Array.isArray(rows)?structuredClone(rows):null);
+      }
+      return feeds.get(key);
+    }
+  });
+  if (readFeed) report.data.external=Array.from(feeds);
+  return result;
+}
+function backtestRunIdentity(report) {
+  const {format,engine,study,market,range,settings,dataId}=report;
+  return {format,engine,study,market,range,settings,dataId};
+}
+async function sealBacktestReport(report,code,result) {
+  const [codeHash,dataId,resultId]=await Promise.all([
+    backtestHash(code),backtestHash(report.data),backtestHash(result)
+  ]);
+  report.study.hash=codeHash;
+  report.dataId=dataId;
+  report.resultId=resultId;
+  report.runId=await backtestHash(backtestRunIdentity(report));
+  return report;
+}
+async function verifyBacktestReport(report) {
+  const array=Array.isArray, hash=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
+  const time=value=>Number.isFinite(value)&&Math.abs(value)<=8.64e15;
+  if (report?.format!==backtestReportFormat) throw Error('PusulaChart backtest rapor dosyası seçin.');
+  if (report.engine!==backtestEngineVersion) throw Error('Rapor farklı bir backtest motoru sürümüyle oluşturulmuş.');
+  const {market,study,range,settings,data}=report;
+  if (typeof study?.id!=='string' || typeof study.name!=='string' || !hash(study.hash) ||
+    typeof market?.symbol!=='string' || typeof market.frame!=='string' || typeof market.label!=='string' ||
+    typeof market.feed!=='string' || typeof market.quote!=='string' ||
+    !time(range?.from) || !time(range.until) || range.from>=range.until ||
+    !Number.isInteger(range.first) || range.first<0 ||
+    typeof settings?.tf!=='string' || typeof settings.sym!=='string' || !time(settings.nowMs) ||
+    !settings.config || !['ohlc','intrabar'].includes(settings.config.executionModel) ||
+    !array(data?.candles) || !data.candles[range.first] || !array(data.external) || !array(data.intrabars) ||
+    !hash(report.dataId) || !hash(report.resultId) || !hash(report.runId)) throw Error('Rapor alanları eksik veya geçersiz.');
+  if (data.candles.some((bar,index)=>!time(bar?.t) || ![bar.o,bar.h,bar.l,bar.c].every(Number.isFinite) ||
+      (index>0 && bar.t<=data.candles[index-1].t)) || data.candles[range.first].t<range.from ||
+      data.candles.at(-1).t>=range.until ||
+      data.external.some(entry=>!array(entry) || typeof entry[0]!=='string' || (entry[1]!==null && !array(entry[1]))) ||
+      data.intrabars.some(entry=>!array(entry) || !time(entry[0]) || !array(entry[1]))) throw Error('Rapordaki mum verisi geçersiz.');
+  const [dataId,runId]=await Promise.all([backtestHash(data),backtestHash(backtestRunIdentity(report))]);
+  if (report.dataId!==dataId || report.runId!==runId) throw Error('Raporun veri veya ayar doğrulaması başarısız.');
+}
+const backtestTradeReasons={stop:'Stop',limit:'Hedef',reverse:'Ters sinyal',close:'Piyasa kapanışı',order:'Pozisyon azaltma'};
+const backtestTradePhases={open:'Açılış',intrabar:'Mum içi',close:'Kapanış'};
+function backtestTradeRows(result,candles) {
+  return result.trades.map((trade,index)=>({
+    number:index+1,entryId:trade.id,direction:trade.q>0?'AL':'SAT',quantity:Math.abs(trade.q),
+    entryAt:trade.entryTime??candles[trade.e]?.t,entryPrice:trade.ep,entryPhase:trade.entryPhase,
+    exitAt:trade.exitTime??candles[trade.x]?.t,exitPrice:trade.xp,exitPhase:trade.exitPhase,
+    gross:trade.pnl+trade.fees+trade.funding,fees:trade.fees,funding:trade.funding,net:trade.pnl,
+    reason:trade.reason,comment:trade.comment
+  }));
+}
+function backtestCSVCell(value) {
+  if (value==null) return '';
+  if (typeof value==='number') return Number.isFinite(value)?String(value):'';
+  let text=String(value);
+  if (/^[\s\uFEFF]*[=+\-@]|^[\t\r\n]/u.test(text)) text="'"+text;
+  return '"'+text.replaceAll('"','""')+'"';
+}
+const backtestISOTime=time=>Number.isFinite(time)&&Math.abs(time)<=8.64e15?new Date(time).toISOString():'';
+function backtestTradesCSV(trades,report) {
+  const {study,market,runId,dataId}=report;
+  const columns=['Sıra','Strateji','Parite','Zaman dilimi','Para birimi','Giriş emri','Yön','Miktar','Giriş mumu (UTC)',
+    'Giriş fiyatı','Giriş anı','Çıkış mumu (UTC)','Çıkış fiyatı','Çıkış anı','Brüt K/Z','Komisyon','Tahmini fonlama',
+    'Net K/Z','Neden','Not','Veri kimliği','Rapor kimliği'];
+  const rows=trades.map(t=>[t.number,study.name,market.symbol,market.frame,market.quote,t.entryId,t.direction,t.quantity,
+    backtestISOTime(t.entryAt),t.entryPrice,backtestTradePhases[t.entryPhase],backtestISOTime(t.exitAt),t.exitPrice,
+    backtestTradePhases[t.exitPhase],t.gross,t.fees,t.funding,t.net,backtestTradeReasons[t.reason],t.comment,dataId,runId]);
+  return '\uFEFF'+[columns,...rows].map(row=>row.map(backtestCSVCell).join(',')).join('\r\n')+'\r\n';
+}
+
+const backtest = {choices:'', plan:null, job:0, loading:false, importing:false, report:null, curve:[], capital:0, hover:-1};
 const btDate = new Intl.DateTimeFormat('tr-TR',{dateStyle:'short',timeStyle:'short',timeZone:'UTC'});
 const btDay = 864e5;
 const btISO = t=>new Date(t).toISOString().slice(0,10);
 const btPanelOpen = ()=>dockTab()==='strat' && !$('#dock').classList.contains('collapsed');
+let backtestArchiveConnection;
+function openBacktestArchive() {
+  if (backtestArchiveConnection) return backtestArchiveConnection;
+  backtestArchiveConnection=new Promise((resolve,reject)=>{
+    const request=indexedDB.open('pusulachart-backtests',1);
+    request.onupgradeneeded=()=>{
+      request.result.createObjectStore('reports',{keyPath:'runId'});
+      request.result.createObjectStore('summaries',{keyPath:'runId'});
+    };
+    request.onsuccess=()=>resolve(request.result);
+    request.onerror=()=>reject(request.error);
+  }).catch(error=>{backtestArchiveConnection=null;throw error;});
+  return backtestArchiveConnection;
+}
+
+async function archiveBacktest(report) {
+  const db=await openBacktestArchive();
+  const {package:record,trades}=report, {runId,study,market,range}=record;
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction(['reports','summaries'],'readwrite');
+    tx.oncomplete=()=>resolve(runId);
+    tx.onabort=()=>reject(tx.error);
+    tx.objectStore('reports').put({runId,package:record,trades});
+    tx.objectStore('summaries').put({runId,name:study.name,symbol:market.symbol,label:market.label,
+      from:range.from,to:range.until-btDay,savedAt:Date.now(),count:trades.length});
+  });
+}
+async function readBacktestArchive(store,method,key) {
+  const db=await openBacktestArchive();
+  return new Promise((resolve,reject)=>{
+    const source=db.transaction(store,'readonly').objectStore(store);
+    const request=method==='all'?source.getAll():source.get(key);
+    request.onsuccess=()=>resolve(request.result);
+    request.onerror=()=>reject(request.error);
+  });
+}
+
+function downloadBacktestFile(data,report,extension,type) {
+  const filename='PusulaChart-'+report.market.symbol.replace(/[^A-Za-z0-9._-]/g,'_')+'-'+report.runId.slice(0,12);
+  const url=URL.createObjectURL(new Blob([data],{type}));
+  const link=document.createElement('a');
+  link.href=url; link.download=filename+'.'+extension; link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function exportBacktestCSV(report) {
+  downloadBacktestFile(backtestTradesCSV(report.trades,report.package),report.package,'csv','text/csv;charset=utf-8');
+}
+
+function backtestFileStatus(text) {
+  const status=$('#bt-file-status');
+  status.hidden=!text;
+  status.textContent=text;
+}
+function renderBacktestReportActions() {
+  const report=backtest.report;
+  const ready=Boolean(report?.package.runId);
+  $('#bt-save-report').disabled=!ready;
+  $('#bt-export-csv').disabled=!ready;
+  $('#bt-save-journal').disabled=!ready || report.saving || report.saved;
+  $('#bt-save-journal').textContent=report?.saved?'Günlüğe kaydedildi':'Günlüğe kaydet';
+  if (!report) return;
+  const {market,dataId,study,runId}=report.package;
+  $('#bt-version-info').textContent=ready
+    ? [market.feed,'Veri '+dataId.slice(0,12),'Kod '+study.hash.slice(0,12),'Rapor '+runId.slice(0,12)].join(' · ')
+    : 'Veri ve kod kimliği hesaplanıyor…';
+}
+function openBacktestResult(packageData,result,{imported=false,saved=false}={}) {
+  const tradeRows=backtestTradeRows(result,packageData.data.candles);
+  const report={package:packageData,trades:tradeRows,imported,saved};
+  backtest.report=report;
+  showBacktest(result,packageData.data.candles,packageData.range.first,tradeRows);
+  renderBacktestReportActions();
+  return report;
+}
+
+async function reopenBacktestReport(report,saved=false) {
+  if (backtest.importing || backtest.loading || backtest.plan?.feedTimer || backtest.plan?.intrabarController) return;
+  backtest.importing=true;
+  const message='Rapor verisi ve strateji doğrulanıyor…';
+  backtestFileStatus(message);
+  if (saved) journalBacktestReport.actionStatus=$('#j-status').textContent=message;
+  try {
+    await verifyBacktestReport(report);
+    // An imported file supplies data only. The strategy must already exist in the local library.
+    const item=libraryItem(report.study.id);
+    if (!isPineStrategy(item) || await backtestHash(item.code)!==report.study.hash) {
+      throw Error('Raporun kullandığı strateji sürümü kütüphanede bulunamadı.');
+    }
+    const out=runBacktestSnapshot(item.code,report);
+    if (out.err || !out.strat || await backtestHash(out.strat)!==report.resultId) {
+      throw Error('Bu veri ve ayarlarla kayıtlı sonuç doğrulanamadı.');
+    }
+    discardBacktestPlan();
+    openBacktestResult(report,out.strat,{imported:true,saved});
+    const prices=report.data.candles, {market,range}=report;
+    $('#bt-status').textContent=market.symbol+' · '+market.label+' · '+btISO(prices[range.first].t)+' – '+
+      btISO(prices.at(-1).t)+' UTC · '+out.strat.count+' kapalı işlem';
+    backtestFileStatus('Rapor aynı veriyle yeniden çalıştırıldı ve sonuç doğrulandı.');
+    if (saved) {
+      journalBacktestReport.actionStatus='';
+      setDockPanel('strat',true);
+    }
+  } catch (error) {
+    backtestFileStatus(error.message||'Rapor açılamadı.');
+    if (saved) journalBacktestReport.actionStatus=$('#j-status').textContent=error.message||'Rapor açılamadı.';
+  } finally { backtest.importing=false; }
+}
+
+$('#bt-open-report').onclick=()=>{
+  if (!backtest.importing) $('#bt-report-file').click();
+};
+$('#bt-report-file').onchange=async event=>{
+  const file=event.target.files[0];
+  event.target.value='';
+  if (!file) return;
+  try { await reopenBacktestReport(parseBacktestJSON(await file.text())); }
+  catch (_) { backtestFileStatus('Rapor dosyasındaki JSON okunamadı.'); }
+};
+$('#bt-save-report').onclick=()=>{
+  const report=backtest.report?.package;
+  if (report?.runId) downloadBacktestFile(backtestJSON(report),report,'json','application/json');
+};
+$('#bt-export-csv').onclick=()=>{
+  if (backtest.report?.package.runId) exportBacktestCSV(backtest.report);
+};
+$('#bt-save-journal').onclick=async()=>{
+  const report=backtest.report;
+  if (!report?.package.runId || report.saving || report.saved) return;
+  report.saving=true;
+  renderBacktestReportActions();
+  try {
+    const id=await archiveBacktest(report);
+    report.saved=true;
+    journalBacktestReport.id=id;
+    journalBacktestReport.catalog=null;
+    journalBacktestReport.error='';
+    if (backtest.report===report) backtestFileStatus('Rapor ve kapalı işlemler günlüğe kaydedildi.');
+  } catch (_) {
+    if (backtest.report===report) backtestFileStatus('Tarayıcıda kayıt yapılamadı. Rapor dosyasını indirebilirsin.');
+  } finally {
+    report.saving=false;
+    if (backtest.report===report) renderBacktestReportActions();
+    if (journalPanelOpen() && journalView==='backtest') renderJournal();
+  }
+};
+
 const backtestLowerFrames={'5d':'1d','15d':'5d','30d':'5d','1s':'15d','4s':'30d','1G':'1s','1H':'1G','1A':'1G'};
 const isPineStrategy = item=>Boolean(item && !item.native && /^\s*strategy\s*\(/m.test(item.code));
 const btStrategies = ()=>state.lib.act.flatMap(inst=>{
@@ -17781,6 +18066,7 @@ const btStrategies = ()=>state.lib.act.flatMap(inst=>{
 });
 
 function clearBacktest(message) {
+  backtest.report=null;
   backtest.curve=[];
   $('#bt-result').hidden=true;
   $('#bt-status').textContent=message;
@@ -17839,12 +18125,14 @@ function renderStrat() {
     for (const {inst,item} of eligible) picker.add(new Option(item.name,inst.uid));
     if (eligible.some(({inst})=>inst.uid===previous)) picker.value=previous;
     backtest.choices=choices;
-    if (eligible.length && !backtest.plan) clearBacktest('Grafikteki stratejiyi ve tarih aralığını seçin.');
+    if (eligible.length && !backtest.plan && !backtest.report?.imported) clearBacktest('Grafikteki stratejiyi ve tarih aralığını seçin.');
   }
   const run=$('#bt-run');
   const busy=backtest.loading || Boolean(backtest.plan?.feedTimer) || Boolean(backtest.plan?.intrabarController);
   run.disabled=!eligible.length || isLoading || !bars.length || busy;
   run.textContent=busy ? 'Hazırlanıyor…' : 'Test et';
+  $('#bt-open-report').disabled=busy;
+  if (backtest.report?.imported) return;
   if (!eligible.length) {
     if (backtest.plan) { discardBacktestPlan(); backtest.job++; backtest.loading=false; }
     clearBacktest('Gösterge Kütüphanesi → Strateji bölümünden bir stratejiyi grafiğe ekleyin.');
@@ -17890,7 +18178,7 @@ async function runBacktest(event) {
   event.preventDefault();
   const uid=$('#bt-strategy').value;
   const selected=btStrategies().find(({inst})=>inst.uid===uid);
-  if (backtest.loading || backtest.plan?.feedTimer || backtest.plan?.intrabarController) return;
+  if (backtest.importing || backtest.loading || backtest.plan?.feedTimer || backtest.plan?.intrabarController) return;
   if (!selected || isLoading || !bars.length) {
     clearBacktest(uid?'Test için grafik verilerinin yüklenmesini bekleyin.':'Grafiğe bir strateji ekleyin.');
     return;
@@ -17924,6 +18212,7 @@ async function runBacktest(event) {
   $('#bt-run').disabled=true;
   $('#bt-run').textContent='Hazırlanıyor…';
   clearBacktest(curSym.s+' · '+curTf.lbl+' · Mum geçmişi hazırlanıyor…');
+  backtestFileStatus('');
   try {
     if (!replay.active && from<=Date.now()) for (let page=0;page<18 && bars[0]?.t>warmFrom;page++) {
       if (backtest.job!==job || seq!==loadSeq) return;
@@ -17951,6 +18240,19 @@ async function runBacktest(event) {
   }
 }
 
+function waitForBacktestFeeds(plan) {
+  if (Date.now()>=plan.feedDeadline) return false;
+  $('#bt-status').textContent=plan.symbol+' · Strateji için borsa verileri yükleniyor…';
+  $('#bt-run').disabled=true;
+  $('#bt-open-report').disabled=true;
+  $('#bt-run').textContent='Hazırlanıyor…';
+  plan.feedTimer=setTimeout(()=>{
+    plan.feedTimer=0;
+    if (backtest.plan===plan) renderStrat();
+  },400);
+  return true;
+}
+
 function calculateBacktest() {
   const plan=backtest.plan;
   const inst=state.lib.act.find(instance=>instance.uid===plan.uid), item=inst && libraryItem(inst.id);
@@ -17974,6 +18276,7 @@ function calculateBacktest() {
       plan.intrabarController=controller;
       plan.intrabarLabel=lower.lbl;
       $('#bt-run').disabled=true;
+      $('#bt-open-report').disabled=true;
       $('#bt-run').textContent='Hazırlanıyor…';
       const current=()=>!signal.aborted && plan.seq===loadSeq && backtest.plan===plan;
       const meter=time=>{ if (current()) $('#bt-status').textContent='Alt mumlar yükleniyor · '+btISO(time); };
@@ -17991,19 +18294,21 @@ function calculateBacktest() {
   const baseOptions=item.id===ALFA_ADAPTIVE_ID
     ? czfPineOptions(item,curSym,curTf,inst.inputs,prepared,undefined,plan.config)
     : czfPineOptions(item,curSym,curTf,inst.inputs,bars);
-  if (baseOptions.waitingForFeeds && Date.now()<plan.feedDeadline) {
-    $('#bt-status').textContent=plan.symbol+' · Strateji için borsa verileri yükleniyor…';
-    $('#bt-run').disabled=true;
-    $('#bt-run').textContent='Hazırlanıyor…';
-    plan.feedTimer=setTimeout(()=>{
-      plan.feedTimer=0;
-      if (backtest.plan===plan) renderStrat();
-    },400);
-    return;
-  }
+  if (baseOptions.waitingForFeeds && waitForBacktestFeeds(plan)) return;
+  const {inputs,tf,sym,mintick,basecurrency,symbolInfo,compatV6,pineVersion,strictMtf,continuousMtf}=baseOptions;
+  const cutoff=pineBarCloseTime(prepared[last],curTf);
+  const packageData={
+    format:backtestReportFormat,engine:backtestEngineVersion,study:{id:item.id,name:item.name},
+    market:{symbol:curSym.s,frame:curTf.k,label:curTf.lbl,feed:chartFeedName(),quote:journalQuote(curSym)},
+    range:{from:plan.from,until:plan.until,first},
+    settings:{inputs:structuredClone(inputs || {}),tf,sym,mintick,basecurrency,symbolInfo,compatV6,pineVersion,strictMtf,continuousMtf,
+      normalization:baseOptions.normalizeTf===arsiTfKey?'arsi':undefined,nowMs:cutoff,
+      replayUntil:plan.replay?cutoff:undefined,config:plan.config},
+    data:{candles:prepared.map(row=>({...row})),external:[],intrabars:Array.from(plan.intrabarFills || [])}
+  };
+  const out=runBacktestSnapshot(item.code,packageData,baseOptions.ext || modsExt);
+  if (!out.err && out.need?.length && waitForBacktestFeeds(plan)) return;
   plan.finished=true;
-  const out=PusulaPine.run(item.code,prepared,{ext:modsExt,...baseOptions,lastConfirmed:true,
-    strategyRange:{from:plan.from,until:plan.until},strategyConfig:plan.config,intrabarFills:plan.intrabarFills});
   if (out.err || !out.strat) {
     clearBacktest(out.err ? 'Strateji çalıştırılamadı · '+out.err : 'Pine kodu bir strategy() bildirimi içermelidir.');
     return;
@@ -18028,10 +18333,36 @@ function calculateBacktest() {
       ' '+intrabar+' mum · OHLC '+ohlc+' mum';
   }
   if (out.strat.warnings.length) $('#bt-status').textContent+=' · Simülasyon sınırları · '+out.strat.warnings.join(', ');
-  showBacktest(out.strat,prepared,first);
+  if (out.need?.length) $('#bt-status').textContent+=' · Eksik kaynak isteği '+out.need.length;
+  const report=openBacktestResult(packageData,out.strat);
+  void sealBacktestReport(packageData,item.code,out.strat).then(()=>{
+    if (backtest.report===report) renderBacktestReportActions();
+  }).catch(()=>{
+    if (backtest.report===report) $('#bt-version-info').textContent='Bu tarayıcıda rapor kimliği oluşturulamadı.';
+  });
 }
 
-function showBacktest(result,prices,first) {
+function backtestTradeTable(trades) {
+  const values=(value,digits)=>Number.isFinite(value)?fmt(value,digits):'—';
+  const time=(stamp,phase)=>backtestISOTime(stamp)?btDate.format(stamp)+' '+(backtestTradePhases[phase]||''):'—';
+  const fields=['Sıra','Giriş emri','Yön','Miktar','Giriş mumu (UTC)','Giriş fiyatı','Çıkış mumu (UTC)','Çıkış fiyatı',
+    'Brüt K/Z','Komisyon','Tahmini fonlama','Net K/Z','Çıkış nedeni'];
+  if (!trades.length) return '<p class="note">Aralıkta kapanan işlem yok.</p>';
+  const rows=trades.slice().reverse().map(t=>{
+    const direction=t.direction==='AL'?'up':'down', color=t.net<0?'down':t.net>0?'up':'';
+    const reason=(backtestTradeReasons[t.reason]||'—')+(t.comment?' · '+t.comment:'');
+    return '<tr><td>'+t.number+'</td><td>'+esc(t.entryId)+'</td><td class="'+direction+'">'+esc(t.direction)+'</td>'+
+      '<td>'+values(t.quantity,8)+'</td><td>'+esc(time(t.entryAt,t.entryPhase))+'</td><td>'+values(t.entryPrice,8)+'</td>'+
+      '<td>'+esc(time(t.exitAt,t.exitPhase))+'</td><td>'+values(t.exitPrice,8)+'</td><td>'+values(t.gross,2)+'</td>'+
+      '<td>'+values(t.fees,2)+'</td><td>'+values(t.funding,2)+'</td><td class="'+color+'">'+values(t.net,2)+'</td>'+
+      '<td>'+esc(reason)+'</td></tr>';
+  });
+  return '<table aria-label="Kapalı backtest işlemleri"><thead><tr>'+fields.map(field=>'<th scope="col">'+field+'</th>').join('')+
+    '</tr></thead><tbody>'+rows.join('')+'</tbody></table>';
+}
+
+function showBacktest(result,prices,first,tradeRows) {
+  const {market,range}=backtest.report.package;
   const money=value=>(value>0?'+':'')+fmt(value,2);
   const tone=value=>value<0?'down':value>0?'up':'';
   const factor=result.pf===Infinity?'∞':result.pf?fmt(result.pf,2):'—';
@@ -18044,9 +18375,15 @@ function showBacktest(result,prices,first) {
   ];
   $('#bt-metrics').innerHTML=metrics.map(([label,value,color])=>`<div><small>${label}</small><b class="${color}">${value}</b></div>`).join('');
   const stats=[
+    ['Parite / zaman dilimi',esc(market.symbol+' · '+market.label+' · '+market.quote)],
+    ['İstenen tarih aralığı (UTC)',btISO(range.from)+' – '+btISO(range.until-btDay)],
+    ['Test mumları',String(prices.length-first)], ['Hazırlık mumları',String(first)],
     ['Başlangıç sermayesi',fmt(result.ic,2)], ['Gerçekleşen sonuç',money(result.realized)],
     ['Açık pozisyon',result.open ? (result.open.qty>0?'AL':'SAT')+' · '+money(result.open.pnl) : '—'],
     ['Kapalı işlem komisyonu',fmt(result.commission,2)],['Tahmini fonlama maliyeti',fmt(result.funding,2)],
+    ['Komisyon ayarı',result.commissionType==='percent'?'%'+fmt(result.commissionRate,4)+' / yön'
+      : fmt(result.commissionRate,4)+(result.commissionType==='cash_per_contract'?' / birim':' / emir')],
+    ['Tahmini fonlama ayarı','%'+fmt(result.fundingRate,4)+' / işlem'],
     ['Gerçekleşme modeli',result.onClose?'Piyasa emri kapanışta':'Piyasa emri sonraki açılışta'],
     ['Mum içi sıra',result.execution.intrabar
       ? (result.execution.ohlc?'Alt mum sırası ve OHLC':'Alt mum sırası'):'OHLC fiyat sırası'],
@@ -18054,14 +18391,7 @@ function showBacktest(result,prices,first) {
     ['Kayma',result.slip+' tik'],['Limit teyidi',result.limitTicks+' tik']
   ];
   $('#bt-stats').innerHTML=stats.map(([label,value])=>`<dt>${label}</dt><dd>${value}</dd>`).join('');
-  const rows=result.trades.slice().reverse().map(t=>`<tr><td class="${t.q>0?'up':'down'}">${t.q>0?'AL':'SAT'}</td>
-    <td>${btDate.format(t.entryTime ?? prices[t.e].t)}</td><td>${fmt(t.ep,4)}</td>
-    <td>${btDate.format(t.exitTime ?? prices[t.x].t)}</td><td>${fmt(t.xp,4)}</td>
-    <td class="${tone(t.pnl)}">${money(t.pnl)}</td>
-    <td>${esc(({stop:'Stop',limit:'Hedef',reverse:'Ters sinyal',close:'Kapanış',order:'Pozisyon azaltma'}[t.reason]||'—')+(t.comment?' · '+t.comment:''))}</td></tr>`);
-  $('#bt-trades').innerHTML=rows.length
-    ? '<table><thead><tr><th>Yön</th><th>Giriş mumu (UTC)</th><th>Fiyat</th><th>Çıkış mumu (UTC)</th><th>Fiyat</th><th>Net</th><th>Çıkış nedeni</th></tr></thead><tbody>'+rows.join('')+'</tbody></table>'
-    : '<p class="note">Aralıkta kapanan işlem yok.</p>';
+  $('#bt-trades').innerHTML=backtestTradeTable(tradeRows);
   backtest.capital=result.ic;
   backtest.curve=prices.slice(first).map((bar,index)=>({t:bar.t,value:result.eq[first+index]})).filter(point=>Number.isFinite(point.value));
   backtest.hover=-1;
@@ -18110,7 +18440,7 @@ function paintBacktestCurve() {
 }
 $('#bt-form').addEventListener('submit',runBacktest);
 $('#bt-strategy').onchange=()=>{
-  backtest.job++;backtest.loading=false;backtest.plan=null;
+  backtest.job++;backtest.loading=false;discardBacktestPlan();
   clearBacktest('Bu strateji için tarih aralığını seçip Test et düğmesine basın.');
   renderStrat();
 };
@@ -18990,9 +19320,77 @@ function renderJournalRows(trades) {
   });
   return journalTable(['Parite / Kaynak','Yön','Durum','Kâr / Zarar','Giriş','Stop','Hedef','Çıkış','Büyüklük','İşlem riski','Bakiye / Risk',...(journalView==='all'?['Not']:[])],rows);
 }
+const journalBacktestReport={catalog:null,id:'',record:null,pending:false,read:null,error:'',actionStatus:''};
+
+function writeJournalHtml(html) {
+  if (journalRenderedHtml===html) return;
+  const out=$('#j-list'), scroll=out.firstElementChild?.scrollLeft || 0;
+  out.innerHTML=html;
+  if (out.firstElementChild) out.firstElementChild.scrollLeft=scroll;
+  journalRenderedHtml=html;
+}
+function renderJournalBacktests() {
+  const archive=journalBacktestReport, picker=$('#j-bt-run');
+  if (!archive.catalog && !archive.pending && !archive.error) {
+    archive.pending=true;
+    void readBacktestArchive('summaries','all').then(rows=>{
+      archive.catalog=rows.sort((a,b)=>b.savedAt-a.savedAt || a.runId.localeCompare(b.runId));
+    }).catch(()=>{archive.error='Tarayıcıdaki backtest arşivi açılamadı.';}).finally(()=>{
+      archive.pending=false;
+      if (journalPanelOpen() && journalView==='backtest') renderJournal();
+    });
+  }
+  const list=archive.catalog || [];
+  if (archive.catalog && !list.some(entry=>entry.runId===archive.id)) archive.id=list[0]?.runId || '';
+  if (picker.dataset.list!==list.map(entry=>entry.runId).join('|')) {
+    picker.dataset.list=list.map(entry=>entry.runId).join('|');
+    picker.replaceChildren(...list.map(entry=>new Option(
+      entry.name+' · '+entry.symbol+' · '+entry.label+' · '+btISO(entry.from),entry.runId)));
+  }
+  if (!list.length && !picker.options.length) picker.add(new Option('Kayıtlı rapor yok',''));
+  if (picker.value!==archive.id) picker.value=archive.id;
+  picker.disabled=!list.length;
+  const record=archive.record?.runId===archive.id ? archive.record : null;
+  if (archive.id && !record && archive.read?.id!==archive.id && !archive.error) {
+    const id=archive.id;
+    const request=archive.read={id};
+    void readBacktestArchive('reports','get',id).then(entry=>{
+      if (archive.read!==request || archive.id!==id) return;
+      if (entry) archive.record=entry;
+      else archive.error='Seçilen rapor tarayıcı arşivinde bulunamadı.';
+    }).catch(()=>{
+      if (archive.read===request && archive.id===id) archive.error='Seçilen rapor okunamadı.';
+    }).finally(()=>{
+      if (archive.read===request) archive.read=null;
+      if (journalPanelOpen() && journalView==='backtest') renderJournal();
+    });
+  }
+  $('#j-bt-repeat').disabled=!record;
+  $('#j-bt-export').disabled=!record;
+  let message=archive.error || archive.actionStatus;
+  if (!message) message=record ? record.trades.length+' kapalı işlem · '+record.package.market.quote+' · Veri '+record.package.dataId.slice(0,12)
+    : archive.pending || archive.read ? 'Backtest raporu yükleniyor…' : 'Backtest panelinden bir raporu günlüğe kaydedin.';
+  if ($('#j-status').textContent!==message) $('#j-status').textContent=message;
+  writeJournalHtml(record?'<div class="bt-trade-log">'+backtestTradeTable(record.trades)+'</div>':'');
+}
+$('#j-bt-run').onchange=()=>{
+  Object.assign(journalBacktestReport,{id:$('#j-bt-run').value,error:'',actionStatus:''});
+  renderJournal();
+};
+$('#j-bt-repeat').onclick=()=>{
+  const {id,record}=journalBacktestReport;
+  if (record?.runId===id) void reopenBacktestReport(record.package,true);
+};
+$('#j-bt-export').onclick=()=>{
+  const {id,record}=journalBacktestReport;
+  if (record?.runId===id) exportBacktestCSV(record);
+};
+
 function renderJournal() {
   const dashboard=journalView==='dashboard', sourceView=journalView==='indicator', risk=journalView==='risk';
   $('#j-risk').hidden=!risk;
+  const archiveView=journalView==='backtest';
+  $('#j-bt-controls').hidden=!archiveView;
   $('#j-ind-controls').hidden=!sourceView;
   $('#j-dashboard-controls').hidden=!dashboard;
   $('#j-manual').hidden=journalView!=='all';
@@ -19000,6 +19398,7 @@ function renderJournal() {
   $('#j-list').hidden=risk;
   $('#dock').classList.toggle('journal-dashboard',dashboard && journalPanelOpen());
   if (risk) { calcRisk(); return; }
+  if (archiveView) { renderJournalBacktests(); return; }
   const projections=!sourceView ? state.journal.filter(row=>row.source==='projection') : [];
   const manual=dashboard || journalView==='all'
     ? state.journal.flatMap((row,index)=>row.source==='projection'?[]:[{...row,index,quote:'USD',source:'manual',status:'closed',reason:'manual'}]) : [];
@@ -19021,13 +19420,7 @@ function renderJournal() {
   if (status.textContent!==message) status.textContent=message;
   const rows=[...projections,...(snapshot?.rows || []),...manual];
   const text=dashboard ? renderJournalDashboard(rows) : renderJournalRows(rows);
-  const out=$('#j-list');
-  if (journalRenderedHtml!==text) {
-    const scroll=out.firstElementChild?.scrollLeft || 0;
-    out.innerHTML=text;
-    if (out.firstElementChild) out.firstElementChild.scrollLeft=scroll;
-    journalRenderedHtml=text;
-  }
+  writeJournalHtml(text);
 }
 function normalizedJournalSize() {
   if (!(Number.isFinite(state.journalSize) && state.journalSize>0)) state.journalSize=1000;

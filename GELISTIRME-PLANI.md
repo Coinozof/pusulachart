@@ -56,7 +56,8 @@ Başarı ölçütleri örnek veri kümesine bağlanır. Kesintiden sonra doğrul
 - **Oturum 8, Pine canlı yürütme.** Açık mum değiştikçe Pine hesapları güncellenir. Kapanışa bağlı işaretler ve alarmlar onaylı mumla işlenir. Pine alarmı için son tetiklenen mum ve kayıt kimliği saklanır.
 - **Oturum 9, Replay ve tarih aralığı.** Aktif zaman diliminde tarihe ve saate gidilebilir. Oynatma konumu ile hız tarayıcıda saklanır. Pine ve diğer grafiklerdeki fiyat önizlemeleri seçili kapanışla sınırlanır.
 - **Oturum 10, backtest emir kuralları.** Piyasa, limit, stop ve stop-limit emirleri kronolojik fiyat hareketiyle işlenir. Alt zaman dilimi seçeneği, kapsadığı mumları ve OHLC ile tamamlanan bölümü raporda gösterir.
-- **Sıradaki oturum.** Backtest raporu ve işlem günlüğü. Tekrarlanabilir test ayarları, işlem ayrıntıları ve dışa aktarma.
+- **Oturum 11, backtest raporu ve işlem günlüğü.** Rapor ve CSV indirilebilir. Aynı mumlar ve ayarlarla sonuç yeniden hesaplanıp doğrulanabilir. Kaydedilen testler günlüğün Backtest sekmesinden açılır.
+- **Sıradaki oturum.** Sunucu alarmları. Fiyat ve kapanış kuralları, yinelenen olaylar, teslimat geçmişi ve telefon kilitliyken bildirim.
 
 ### Oturum 2 ölçüm kaydı
 
@@ -202,4 +203,16 @@ Chromium'da 1366, 390 ve 320 px genişliklerde strateji panelinden iki gerçekle
 ```sh
 node --test tests/*.test.mjs
 node tests/chart-performance/run.cjs index.html tests/backtest-orders/scenario.js tests/backtest-orders/seed.js
+```
+
+### Oturum 11 rapor ve işlem günlüğü doğrulaması
+
+- **Strateji backtest → Raporu indir** bütün test girdilerini JSON olarak saklar. Pakette grafik mumları, mevcut alt mumlar, stratejinin kullandığı harici seriler, ayarlar ve veri kimliği bulunur. **Rapor dosyası aç** aynı veriyle işlemleri, özkaynağı ve diğer sonuçları yeniden hesaplayıp kayıtlı sonuç kimliğiyle karşılaştırır. Pine saati testte son seçili mum kapanışına sabitlenir. Rapor aynı motor sürümünü ve kütüphanedeki aynı strateji kodunu gerektirir.
+- **CSV indir** kapalı işlemlerin miktarını, giriş ve çıkış zamanlarını ve fiyatlarını, brüt ve net sonucu, komisyonu, tahmini fonlamayı ve çıkış nedenini verir. Saatler UTC olarak, sayılar tam hesaplanan değerleriyle yazılır. Birinci satır sütun adlarını içerir.
+- **Günlüğe kaydet** raporu o tarayıcıda saklar. **İşlem günlüğü → Backtest** sekmesinde kapalı işlemler ayrı görülür, rapor yeniden çalıştırılabilir ve CSV indirilebilir. Aynı rapor kimliği tek kayıt olarak saklanır. Ana Tablo ve Birleşik sekmelerinin bakiyelerine backtest işlemleri eklenmez.
+- Sabit verili Chromium senaryosu 1366, 390 ve 320 px genişliklerde JSON ve CSV dışa aktarmayı, değiştirilmiş veri ve strateji sürümünün reddini, tarayıcı arşivinde tekrar kaydı ve sayfa yenilendikten sonra değişen borsa verisine rağmen eski raporun aynı sonucu vermesini doğruladı. Alt mumlar ve eksik seri değerleri ayrı birim testlerinde sınandı.
+
+```sh
+node --test tests/*.test.mjs
+node tests/chart-performance/run.cjs index.html tests/backtest-report/scenario.js tests/backtest-report/seed.js
 ```
