@@ -58,7 +58,8 @@ Başarı ölçütleri örnek veri kümesine bağlanır. Kesintiden sonra doğrul
 - **Oturum 10, backtest emir kuralları.** Piyasa, limit, stop ve stop-limit emirleri kronolojik fiyat hareketiyle işlenir. Alt zaman dilimi seçeneği, kapsadığı mumları ve OHLC ile tamamlanan bölümü raporda gösterir.
 - **Oturum 11, backtest raporu ve işlem günlüğü.** Rapor ve CSV indirilebilir. Aynı mumlar ve ayarlarla sonuç yeniden hesaplanıp doğrulanabilir. Kaydedilen testler günlüğün Backtest sekmesinden açılır.
 - **Oturum 12, sunucu alarmları.** Binance Spot fiyat kapanışı ve izleme listesi kuralları, tekil olay kaydı, teslimat durumu ve gecikmeli kilit ekranı testi eklendi. Fiziksel iPhone doğrulaması bekliyor.
-- **Sıradaki modül.** Radar, listeler ve etkinlikler. Kaydedilen filtreler, eksik veri durumu ve izleme listesine aktarım.
+- **Oturum 13, radar, listeler ve etkinlikler.** Filtre setleri tarama listesi, piyasa ve zaman dilimiyle birlikte saklanır. Eşleşmeler seçilerek izleme listesine eklenebilir. Eşleşmeler ve eksik veri satırları CSV olarak indirilebilir. Takvim ülke ve önem seçimlerini saklar ve kaynak kesintisini gösterir.
+- **Sıradaki modül.** Cihaz eşitleme. Düzen ve listelerin sürümlenmesi, birleştirilmesi, geri yüklenmesi ve çevrimdışı değişiklikler.
 
 ### Oturum 2 ölçüm kaydı
 
@@ -232,3 +233,11 @@ cd ..
 node --test tests/*.test.mjs
 node tests/chart-performance/run.cjs index.html tests/server-alarms/scenario.js tests/server-alarms/seed.js
 ```
+
+
+### Oturum 13 Radar ve takvim doğrulaması
+
+- Radar, tarama listesi seçilmediğinde Binance Spot, USDⓈ-M ve COIN-M işlem kataloglarını ve PusulaChart'ta tanınan diğer piyasaları kullanır. **Kripto · tüm kaynaklar** seçeneği bu kapsamı kriptoya daraltır. İzleme listesi seçilince tarama o listenin piyasa filtresine uyan pariteleriyle sınırlanır. BIST, ABD, Avrupa, Japonya, Çin ve Hong Kong, maden ve Forex kapsamı PusulaChart'ta tanınan sembollerden ve izleme listelerinden gelir. Tam borsa listesi kapsamı Binance katalogları için geçerlidir. Erişilemeyen kataloglar tarama sonucunda belirtilir.
+- Tarama son kapanmış mumu kullanır. Bir koşulun karşılanmadığı doğrulanırsa parite elenir. Sonucu belirlemek için gereken mum, zaman dilimi veya gösterge verisi alınamazsa parite **Eksik veri** sekmesinde gerekçesiyle gösterilir. CSV açık sekmedeki satırları ve mevcutsa kaynağı, zaman dilimini ve UTC kapanış zamanını içerir.
+- İzleme listesine aktarım mevcut sırayı korur, daha önce eklenen pariteleri atlar ve listenin 25 paritelik sınırını uygular. Takvimde kaynak kesintisinde son alınan etkinlikler varsa uyarıyla birlikte gösterilir. Örnek olaylar yalnızca alarm önizlemesinde kullanılır.
+- Chromium'da 1366, 390 ve 320 piksel genişliklerde günlük tarama, çoklu filtre, kayıp mum ve hacim, CSV, seçili paritelerin aktarımı, takvim kesintisi ve sayfa yenilemesinden sonra filtrelerin korunması sabit sağlayıcı yanıtlarıyla doğrulandı. Tarayıcı testi `node tests/chart-performance/run.cjs index.html tests/market-radar/scenario.js tests/market-radar/seed.js` komutuyla çalışır.

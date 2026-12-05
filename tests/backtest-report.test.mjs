@@ -9,7 +9,7 @@ const engine=html.slice(html.indexOf('var PusulaPine'),html.indexOf('/* ===== GÃ
 const packageSource=html.slice(html.indexOf('const backtestReportFormat='),html.indexOf('const backtest = {choices:'));
 const api=runInContext(engine+packageSource+`
   ({backtestReportFormat,backtestEngineVersion,backtestJSON,parseBacktestJSON,backtestHash,
-    runBacktestSnapshot,sealBacktestReport,verifyBacktestReport,backtestTradeRows,backtestTradesCSV,backtestCSVCell})
+    runBacktestSnapshot,sealBacktestReport,verifyBacktestReport,backtestTradeRows,backtestTradesCSV,csvCell})
 `,context);
 
 const start=Date.UTC(2026,9,6), hour=3600e3;
@@ -104,7 +104,7 @@ test('trade exports preserve numbers, quote user text and neutralize spreadsheet
   assert.ok(csv.includes('"\''+'  @trade ""one""\nnot"'));
   assert.ok(csv.includes(new Date(start+hour).toISOString()));
   assert.ok(csv.includes(report.dataId));
-  assert.equal(api.backtestCSVCell(-7.25),'-7.25');
-  assert.equal(api.backtestCSVCell(NaN),'');
-  assert.equal(api.backtestCSVCell('\tfree'),'"\'\tfree"');
+  assert.equal(api.csvCell(-7.25),'-7.25');
+  assert.equal(api.csvCell(NaN),'');
+  assert.equal(api.csvCell('\tfree'),'"\'\tfree"');
 });

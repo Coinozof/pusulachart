@@ -1463,10 +1463,27 @@ td{padding:4.5px 7px;border-bottom:1px solid var(--line)}
 }
 #marketScanner [hidden]{display:none!important}
 .dock:has([data-panel="scan"]:not([hidden])):not(.collapsed){height:min(430px,58dvh)}
-#marketScanner .scan-sources{
+#marketScanner .scan-sources,#marketScanner .scan-set-form{
   display:grid;
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:10px;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:8px;
+}
+#marketScanner .scan-sets{margin-bottom:10px}
+#marketScanner .scan-sets summary{cursor:pointer;width:fit-content;padding:6px 0;font-size:12px}
+#marketScanner .scan-set-form{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;align-items:end}
+#marketScanner :is(.scan-set-form,.scan-view,.scan-transfer) .btn{height:34px;padding-inline:9px}
+#marketScanner .scan-view{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+#marketScanner .scan-view [aria-pressed="true"]{color:var(--accent);border-bottom:2px solid var(--accent)}
+#marketScanner #scanExport{margin-inline-start:auto}
+#marketScanner .scan-transfer{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px;margin:8px 0}
+#marketScanner .scan-transfer-msg{grid-column:1/-1;margin:0;color:var(--muted);font-size:11px}
+#marketScanner .scan-result-source{display:block;padding-inline:6px;color:var(--muted);font-size:10px}
+#marketScanner .scan-check{accent-color:var(--accent);vertical-align:middle;width:16px;height:16px;margin:0}
+#marketScanner [data-scan-missing-reason]{white-space:normal}
+@container market-scanner (max-width:380px){
+  #marketScanner .scan-sources{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #marketScanner .scan-set-form{grid-template-columns:minmax(0,1fr) auto}
+  #marketScanner .scan-set-form .scan-field:first-child{grid-column:1/-1}
 }
 #marketScanner .scan-field{display:grid;min-width:0;align-content:end;gap:4px}
 #marketScanner .scan-field label{color:var(--muted);font-size:11px;font-weight:600}
@@ -2375,9 +2392,18 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
 
           <div class="panel" data-panel="scan" hidden>
             <section id="marketScanner" aria-label="Piyasa tarayıcısı">
+              <details class="scan-sets">
+                <summary>Filtre setleri</summary>
+                <form id="scanSetForm" class="scan-set-form">
+                  <div class="scan-field"><label for="scanPreset">Kayıtlı set</label><select id="scanPreset" class="sel"></select></div>
+                  <div class="scan-field"><label for="scanPresetName">Set adı</label><input id="scanPresetName" class="inp" maxlength="48" required autocomplete="off" title="Aynı adla kayıt mevcut seti günceller"></div>
+                  <button id="scanSaveSet" type="submit" class="btn line">Kaydet</button>
+                </form>
+              </details>
               <div class="scan-sources">
-                <div class="scan-field"><label for="scanFavList">Favori listeler</label><select id="scanFavList" class="sel"><option value="">Seçiniz</option></select></div>
-                <div class="scan-field"><label for="scanExchange">Borsalar</label><select id="scanExchange" class="sel"></select></div>
+                <div class="scan-field"><label for="scanFavList">Tarama listesi</label><select id="scanFavList" class="sel"><option value="">Piyasa kataloğu</option></select></div>
+                <div class="scan-field"><label for="scanExchange">Borsa / piyasa</label><select id="scanExchange" class="sel"></select></div>
+                <div class="scan-field"><label for="scanFrame">Zaman dilimi</label><select id="scanFrame" class="sel"></select></div>
               </div>
               <div id="scanFilters" class="scan-filter-list" aria-label="Gösterge filtreleri"></div>
               <div class="scan-filter-actions">
@@ -2385,9 +2411,19 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                 <button id="scanRun" class="btn solid" type="button" disabled>Tara</button>
               </div>
               <p id="scanStatus" class="scan-status" role="status" aria-live="polite">Göstergeyi ve koşulu seçip taramayı başlatın.</p>
-              <div class="scan-results">
+              <div id="scanViews" class="scan-view" role="group" aria-label="Tarama sonuçları" hidden>
+                <button id="scanMatches" type="button" class="btn" aria-pressed="true">Eşleşenler</button>
+                <button id="scanMissing" type="button" class="btn" aria-pressed="false">Eksik veri</button>
+                <button id="scanExport" type="button" class="btn line" title="Görünen sonuç sekmesinin tamamını CSV olarak indir">CSV indir</button>
+              </div>
+              <div id="scanTransfer" class="scan-transfer" hidden>
+                <div class="scan-field"><label for="scanDestination">İzleme listesine aktar</label><select id="scanDestination" class="sel"></select></div>
+                <button id="scanAppend" type="button" class="btn line">Aktar</button>
+                <p id="scanTransferMsg" class="scan-transfer-msg" role="status" hidden></p>
+              </div>
+              <div id="scanResults" class="scan-results" hidden>
                 <table aria-label="Tarama sonuçları">
-                  <thead><tr><th scope="col">Sembol</th><th scope="col" class="tr">Fiyat</th><th scope="col" class="tr">Mum %</th><th scope="col" class="tr" id="scanResultValue">Gösterge değeri</th><th scope="col" class="tr">Hacim</th></tr></thead>
+                  <thead id="scanHead"></thead>
                   <tbody id="scanbody"></tbody>
                 </table>
               </div>
@@ -10674,16 +10710,8 @@ function attachSymbolSearch(input,list,{onSelect,category=()=> 'tumu',exclude=()
   }
   function choose(market) {
     if (!market) return false;
-    if (market.src === 'bn' && !isBinanceTicker(market.s) && !state.binanceSymbols.includes(market.s)) {
-      state.binanceSymbols.push(market.s);
-    }
-    if (isBinanceFuture(market)) {
-      const {s,id,n,c,src,base,quote,relatedChina,d} = market;
-      state.binanceContracts ||= {};
-      state.binanceContracts[s] = {s,id,n,c,src,base,quote,relatedChina,d};
-    }
     clear();
-    onSelect(regSym(market));
+    onSelect(rememberSelectedMarket(market));
     return true;
   }
   function submit() {
@@ -10893,7 +10921,7 @@ function updateTopSessionDot() {
 }
 
 /* ======================== FAVORITE LISTS ======================== */
-const MAX_FAVORITE_LISTS = 10;
+const MAX_FAVORITE_LISTS = 10, MAX_FAVORITE_PAIRS = 25;
 const favoriteSearchInput = $('#favSearchIn');
 const favoriteSymbolSearch = attachSymbolSearch(favoriteSearchInput,$('#favSearchSug'),{
   exclude:()=>state.favLists.find(list=>list.id===openFavId)?.pairs || [],
@@ -10906,14 +10934,14 @@ function renderFavBar() {
   $('#compactFavCount').textContent = count+'/'+MAX_FAVORITE_LISTS;
   $('#compactAddFavBtn').classList.toggle('hidden',count>=MAX_FAVORITE_LISTS);
   $('#compactFavItems').innerHTML = state.favLists.map(fl =>
-    '<button type="button" class="pop-item" data-cfl="'+esc(fl.id)+'"><span>'+esc(fl.name)+'</span><small class="mono">'+fl.pairs.length+'/25</small></button>'
+    '<button type="button" class="pop-item" data-cfl="'+esc(fl.id)+'"><span>'+esc(fl.name)+'</span><small class="mono">'+fl.pairs.length+ '/'+MAX_FAVORITE_PAIRS+'</small></button>'
   ).join('');
 }
 function renderFavPop() {
   const fl = state.favLists.find(x => x.id === openFavId);
   if (!fl) { $('#favPop').classList.add('hidden'); return; }
   $('#favNameIn').value = fl.name;
-  $('#favCntTxt').textContent = `${fl.pairs.length} / 25`;
+  $('#favCntTxt').textContent = `${fl.pairs.length} / ${MAX_FAVORITE_PAIRS}`;
   $('#favPairsList').innerHTML = fl.pairs.length ? fl.pairs.map(sym => {
     const sObj = resolveSym(sym), t = T[sObj.s];
     const pTxt = t && t.live ? fmt(t.price, sObj.d) : '--';
@@ -10927,6 +10955,17 @@ function renderFavPop() {
       </span>
     </div>`;
   }).join('') : '<div style="padding:10px;text-align:center;color:var(--muted)">Liste boş</div>';
+}
+function rememberSelectedMarket(market) {
+  if(market.src==='bn' && !isBinanceTicker(market.s) && !state.binanceSymbols.includes(market.s)) {
+    state.binanceSymbols.push(market.s);
+  }
+  if(isBinanceFuture(market)) {
+    const {s,id,n,c,src,base,quote,relatedChina,d}=market;
+    state.binanceContracts ||= {};
+    state.binanceContracts[s]={s,id,n,c,src,base,quote,relatedChina,d};
+  }
+  return regSym(market);
 }
 function openFavoriteList(id) {
   closeAllPops();
@@ -10960,7 +10999,7 @@ $('#favDelListBtn').onclick = () => {
 function addPairToFav(sObj) {
   const fl = state.favLists.find(x => x.id === openFavId); if (!fl) return;
   if (fl.pairs.includes(sObj.s)) { toast(sObj.s + ' zaten listede.'); return; }
-  if (fl.pairs.length >= 25) { toast('Bir listede en fazla 25 parite olabilir.'); return; }
+  if (fl.pairs.length >= MAX_FAVORITE_PAIRS) { toast('Bir listede en fazla '+MAX_FAVORITE_PAIRS+' parite olabilir.'); return; }
   fl.pairs.push(sObj.s); saveState(); favoriteSearchInput.value = ''; favoriteSymbolSearch.clear();
   renderFavPop(); renderWatchlist(); refreshWlMetrics();
 }
@@ -15074,6 +15113,7 @@ const CAL_INDS = [
   { id:'sentiment', lbl:'Tüketici Güveni & Konut', rx:/confidence|sentiment|michigan|housing|güven|konut/i }
 ];
 let calEvents = [], activeCalEvId = null;
+let calLoadId=0, calLoading=true, calSource='', calSourceKey='', calLoadFailed=false;
 const firedCalPre = new Set(), firedCalRel = new Set();
 
 function updateCalBadge() {
@@ -15104,15 +15144,38 @@ function fallbackCalEvents() {
 }
 async function loadCalendar() {
   const allowed = new Set(['USD','EUR','CNY','TRY','JPY']);
-  let raw = [];
-  if (CFG.worker) {
-    try { const j = await fetchJson(CFG.worker + '/calendar', 6000); if (j && Array.isArray(j.events)) raw = j.events; } catch (_) {}
+  const key=CFG.worker, job=++calLoadId;
+  if(calSourceKey!==key) {
+    calEvents=[];
+    calSource='';
+    calSourceKey=key;
   }
-  if (!raw.length) {
-    try { const r = await fetchJson('https://nfs.faireconomy.media/ff_calendar_thisweek.json', 5000); if (Array.isArray(r)) raw = r; } catch (_) {}
+  calLoading=true;
+  renderCalendar();
+  let raw=null, source='';
+  if (key) {
+    try {
+      const data=await fetchJson(key+'/calendar',6000);
+      if(Array.isArray(data?.events)) {raw=data.events;source='Pusula Veri';}
+    } catch (_) {}
   }
+  if(!raw?.length) {
+    try {
+      const data=await fetchJson('https://nfs.faireconomy.media/ff_calendar_thisweek.json',5000);
+      if(Array.isArray(data)) {raw=data;source='Forex Factory';}
+    } catch (_) {}
+  }
+  if(job!==calLoadId) return;
+  calLoading=false;
+  calLoadFailed=raw===null;
+  if(calLoadFailed) {
+    renderCalendar();
+    return;
+  }
+  calSource=source;
   const list = [];
   raw.forEach(ev => {
+    if(!ev || typeof ev!=='object') return;
     const cur = String(ev.country||'').toUpperCase();
     if (!allowed.has(cur) || String(ev.impact||'').toLowerCase()==='holiday') return;
     const ts = Date.parse(ev.date), title = trCalTitle(ev.title);
@@ -15120,10 +15183,7 @@ async function loadCalendar() {
     const chartId = cur+'_'+ts+'_'+normTr(ev.title).replace(/[^A-Z0-9]+/g,' ').trim();
     list.push({ id:(cur+'_'+ts+'_'+title.slice(0,16)).replace(/[^a-zA-Z0-9_-]/g,''), chartId, ts, cur, imp:/high/i.test(ev.impact)?'high':/med/i.test(ev.impact)?'med':'low', title, fc:ev.forecast||'--', prev:ev.previous||'--', actual:ev.actual||'', ind:classifyCal(ev.title+' '+title) });
   });
-  const fb = fallbackCalEvents();
-  if (!list.length) calEvents = fb;
-  else { if (!list.some(x => x.cur==='TRY')) fb.filter(x=>x.cur==='TRY').forEach(x=>list.push(x)); calEvents = list.sort((a,b)=>a.ts-b.ts); }
-  calEvents.sort((a,b)=>a.ts-b.ts);
+  calEvents=[...new Map(list.map(event=>[event.chartId,event])).values()].sort((a,b)=>a.ts-b.ts);
   renderCalendar(); checkCalAlerts(); scheduleChartCalendar(); sched();
   if (csDialog.open && activeCsTab === 'alerts') renderChartCalendarChoices();
 }
@@ -15132,20 +15192,27 @@ function renderCalSettings() {
   $('#calIndsGrid').innerHTML = CAL_INDS.map(i => `<label style="display:flex;align-items:center;gap:6px;padding:3px 6px;border-radius:5px;background:var(--panel);border:1px solid var(--line);cursor:pointer"><input type="checkbox" data-ci="${i.id}" ${state.calPrefs.inds.includes(i.id)?'checked':''}><span>${i.lbl}</span></label>`).join('');
 }
 function renderCalendar() {
-  const curF = $('#calCurSel').value, impF = $('#calImpSel').value;
+  const country=$('#calCurSel'), impact=$('#calImpSel');
+  country.value=CAL_COUNTRIES.some(item=>item.cur===state.calPrefs.countryFilter) ? state.calPrefs.countryFilter : 'all';
+  impact.value=state.calPrefs.impactFilter==='high' ? 'high' : 'all';
+  const curF=country.value, impF=impact.value;
   const rows = calEvents.filter(e => state.calPrefs.countries.includes(e.cur) && (curF==='all'||e.cur===curF) && (impF==='all'||e.imp==='high') && (e.ind==='other'||state.calPrefs.inds.includes(e.ind)));
-  $('#calList').innerHTML = rows.length ? rows.map(e => {
+  const message=calLoading ? 'Takvim yükleniyor…'
+    : calLoadFailed ? (calEvents.length?'Takvim kaynağına erişilemedi. Son alınan etkinlikler gösteriliyor.':'Takvim kaynağına erişilemedi.')
+    : !rows.length ? 'Seçili filtrelere uyan etkinlik yok.' : '';
+  const status=message ? '<p role="status" style="margin:4px;color:var(--muted)">'+esc(message)+'</p>' : '';
+  $('#calList').innerHTML = status + rows.map(e => {
     const ci = CAL_COUNTRIES.find(x => x.cur===e.cur) || { fl:'', lbl:e.cur }, cfg = getCalCfg(e.id), cnt = (cfg.pre?1:0)+(cfg.rel?1:0);
     const dt = new Date(e.ts), tag = [cfg.pre?`-${cfg.mins}dk`:'', cfg.rel?'Anında':''].filter(Boolean).join('·');
     return `<div style="padding:7px 9px;border-radius:8px;background:var(--panel2);border:1px solid ${cnt?'rgba(45,212,191,.55)':'var(--line)'};display:flex;justify-content:space-between;align-items:center;gap:8px">
       <div style="min-width:0;flex:1">
-        <div class="row" style="gap:5px;font-size:10px;color:var(--muted)"><span class="mono">${fDM.format(dt)} ${fHM.format(dt)}</span><b style="color:var(--fg)">${ci.fl} ${ci.lbl}</b><span style="width:6px;height:6px;border-radius:50%;background:${e.imp==='high'?'var(--down)':'var(--accent)'}"></span>${e.sample?'<span title="Örnek takvim verisi">Örnek</span>':''}${tag?`<span class="mono" style="color:var(--teal)">${tag}</span>`:''}</div>
+        <div class="row" style="gap:5px;font-size:10px;color:var(--muted)"><span class="mono" title="${esc(calSource)}">${fDM.format(dt)} ${fHM.format(dt)}</span><b style="color:var(--fg)">${ci.fl} ${ci.lbl}</b><span style="width:6px;height:6px;border-radius:50%;background:${e.imp==='high'?'var(--down)':'var(--accent)'}"></span>${tag?`<span class="mono" style="color:var(--teal)">${tag}</span>`:''}</div>
         <div style="font-weight:500;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(e.title)}">${esc(e.title)}</div>
         <div class="mono" style="font-size:10px;color:var(--muted);margin-top:2px">${e.actual?`<b style="color:var(--teal)">Açık: ${esc(e.actual)}</b> · `:''}Bekl: ${esc(e.fc)} · Önc: ${esc(e.prev)}</div>
       </div>
       <button data-cbell="${e.id}" class="btn line" style="position:relative;width:28px;height:28px;padding:0;color:${cnt?'var(--teal)':'var(--muted)'};border-color:${cnt?'var(--teal)':'var(--line)'}" title="2 Aşamalı Alarm Kur">🔔${cnt?`<span class="rbadge cal" style="background:var(--accent);color:var(--accent-ink);border:0">${cnt}</span>`:''}</button>
     </div>`;
-  }).join('') : '<div style="padding:14px;text-align:center;color:var(--muted)">Seçili filtrelere uygun veri yok.</div>';
+  }).join('');
 }
 function fireCalPop(ev, mode, preMins, preview = false) {
   const ci = CAL_COUNTRIES.find(x => x.cur===ev.cur) || { fl:'', lbl:ev.cur }, isPre = mode === 'pre';
@@ -15166,7 +15233,13 @@ function checkCalAlerts() {
     if (cfg.rel && !timelineIds.has(ev.chartId) && !firedCalRel.has(ev.id) && ((diff <= 60000 && diff >= -180000) || (ev.actual && diff <= 300000 && diff >= -900000))) { firedCalRel.add(ev.id); fireCalPop(ev, 'release', 0); }
   });
 }
-$('#calCurSel').onchange = $('#calImpSel').onchange = renderCalendar;
+for(const [id,key] of [['calCurSel','countryFilter'],['calImpSel','impactFilter']]) {
+  $('#'+id).addEventListener('change',event=>{
+    state.calPrefs[key]=event.currentTarget.value;
+    saveState();
+    renderCalendar();
+  });
+}
 $('#calRefBtn').onclick = () => { loadCalendar(); toast('Ekonomik takvim yenileniyor…'); };
 $('#calSetBtn').onclick = () => openChartSetModal('alerts');
 $('#calCountriesGrid').addEventListener('change', (e) => { const c = e.target.closest('[data-cc]'); if (!c) return; if (c.checked) { if (!state.calPrefs.countries.includes(c.dataset.cc)) state.calPrefs.countries.push(c.dataset.cc); } else state.calPrefs.countries = state.calPrefs.countries.filter(x=>x!==c.dataset.cc); saveState(); renderCalendar(); });
@@ -17957,7 +18030,7 @@ function backtestTradeRows(result,candles) {
     reason:trade.reason,comment:trade.comment
   }));
 }
-function backtestCSVCell(value) {
+function csvCell(value) {
   if (value==null) return '';
   if (typeof value==='number') return Number.isFinite(value)?String(value):'';
   let text=String(value);
@@ -17973,7 +18046,7 @@ function backtestTradesCSV(trades,report) {
   const rows=trades.map(t=>[t.number,study.name,market.symbol,market.frame,market.quote,t.entryId,t.direction,t.quantity,
     backtestISOTime(t.entryAt),t.entryPrice,backtestTradePhases[t.entryPhase],backtestISOTime(t.exitAt),t.exitPrice,
     backtestTradePhases[t.exitPhase],t.gross,t.fees,t.funding,t.net,backtestTradeReasons[t.reason],t.comment,dataId,runId]);
-  return '\uFEFF'+[columns,...rows].map(row=>row.map(backtestCSVCell).join(',')).join('\r\n')+'\r\n';
+  return '\uFEFF'+[columns,...rows].map(row=>row.map(csvCell).join(',')).join('\r\n')+'\r\n';
 }
 
 const backtest = {choices:'', plan:null, job:0, loading:false, importing:false, report:null, curve:[], capital:0, hover:-1};
@@ -18018,12 +18091,15 @@ async function readBacktestArchive(store,method,key) {
   });
 }
 
-function downloadBacktestFile(data,report,extension,type) {
-  const filename='PusulaChart-'+report.market.symbol.replace(/[^A-Za-z0-9._-]/g,'_')+'-'+report.runId.slice(0,12);
+function downloadFile(data,filename,type) {
   const url=URL.createObjectURL(new Blob([data],{type}));
   const link=document.createElement('a');
-  link.href=url; link.download=filename+'.'+extension; link.click();
+  link.href=url; link.download=filename; link.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function downloadBacktestFile(data,report,extension,type) {
+  const filename='PusulaChart-'+report.market.symbol.replace(/[^A-Za-z0-9._-]/g,'_')+'-'+report.runId.slice(0,12);
+  downloadFile(data,filename+'.'+extension,type);
 }
 function exportBacktestCSV(report) {
   downloadBacktestFile(backtestTradesCSV(report.trades,report.package),report.package,'csv','text/csv;charset=utf-8');
@@ -18543,6 +18619,7 @@ const scannerMarkets = [
   ['bn','Binance Spot',market=>market.src==='bn'],
   ['bnf','Binance USDⓈ-M',market=>market.src==='bnf'],
   ['bnd','Binance COIN-M',market=>market.src==='bnd'],
+  ['kripto','Kripto · tüm kaynaklar',market=>market.c==='kripto'],
   ['bist','Borsa İstanbul',market=>market.c==='bist'],
   ['abd','ABD borsaları',market=>market.c==='abd'],
   ['avrupa','Avrupa borsaları',market=>market.c==='avrupa'],
@@ -18557,10 +18634,15 @@ const scannerNative = [
 ];
 const scannerForm = {
   list:$('#scanFavList'), market:$('#scanExchange'), filters:$('#scanFilters'), add:$('#scanAdd'), run:$('#scanRun'),
-  status:$('#scanStatus'), body:$('#scanbody')
+  frame:$('#scanFrame'), preset:$('#scanPreset'), presetName:$('#scanPresetName'), saveSet:$('#scanSaveSet'),
+  status:$('#scanStatus'), body:$('#scanbody'), head:$('#scanHead'), table:$('#scanResults'),
+  views:$('#scanViews'), matches:$('#scanMatches'), missing:$('#scanMissing'), export:$('#scanExport'),
+  transfer:$('#scanTransfer'), destination:$('#scanDestination'), append:$('#scanAppend'), transferMsg:$('#scanTransferMsg')
 };
 const scannerData = new Map();
-let scannerRunId = 0, scannerBusy = false, scannerFrame = '';
+let scannerRunId = 0, scannerBusy = false, scannerFrame = '', scannerResult = null;
+let scannerView = 'matches';
+const scannerSelected = new Set();
 const scannerDescriptions=new Map();
 
 function scannerStudies() {
@@ -18636,6 +18718,15 @@ function scannerRows(prefs) {
       series:priceMode?'price':prefs.series || '0',mode:priceMode?'series:'+(prefs.series || '0'):'level',threshold:prefs.threshold}];
   }
   return prefs.filters;
+}
+
+function scannerPresets(prefs=scannerSaved()) {
+  if(!Array.isArray(prefs.presets)) prefs.presets=[];
+  return prefs.presets.filter(set=>set && typeof set.name==='string' && set.name && Array.isArray(set.filters) &&
+    set.filters.length && set.filters.length<=5 && set.filters.every(row=>row && typeof row==='object'));
+}
+function scannerTimeframe(prefs=scannerSaved()) {
+  return ALL_TFS.find(tf=>tf.k===prefs.frame) || curTf;
 }
 
 const radarComparisons = [
@@ -18731,7 +18822,9 @@ function renderRadarFilter(row,index,studies,info,count) {
   const id='scanF'+index, isSignal=info.signals.some(([key])=>key===row.condition);
   const field=(key,label,control,extra='')=>'<div class="scan-field '+extra+'"><label for="'+id+key+'">'+label+'</label>'+control+'</div>';
   const select=(key,values,selected)=>'<select id="'+id+key+'" class="sel" data-filter-key="'+key+'" title="'+esc(values.find(([value])=>value===selected)?.[1] || '')+'">'+scanOptions(values,selected)+'</select>';
-  const indicator=field('indicator','Gösterge',select('indicator',[['','Gösterge seçin'],...studies.map(item=>[item.id,item.name])],row.indicator));
+  const unavailable=row.indicator && !studies.some(item=>item.id===row.indicator);
+  const indicator=field('indicator','Gösterge',select('indicator',[['','Gösterge seçin'],
+    ...(unavailable?[[row.indicator,'Gösterge kütüphanede yok']]:[]),...studies.map(item=>[item.id,item.name])],row.indicator));
   const signal=info.signals.length ? field('signal','Hazır sinyal',select('signal',[
     ...info.signals,...(info.conditions.length ? [['','Çizgi veya değer karşılaştır']] : [])
   ],isSignal?row.condition:''),'scan-signal') : '';
@@ -18750,40 +18843,82 @@ function renderRadarFilter(row,index,studies,info,count) {
       (usesLevel ? field('threshold','Eşik değeri',limit,'scan-threshold') : '')+
       '</div>';
   } else if(row.indicator && !info.signals.length) {
-    comparison='<p class="scan-filter-note">'+(info.error?'Gösterge derlenemedi. '+esc(info.error):'Bu göstergede taranabilir çizgi veya sinyal bulunamadı.')+'</p>';
+    comparison='<p class="scan-filter-note">'+(unavailable?'Taramak için kütüphaneden bir gösterge seçin.':info.error?'Gösterge derlenemedi. '+esc(info.error):'Bu göstergede taranabilir çizgi veya sinyal bulunamadı.')+'</p>';
   }
   return '<div class="scan-filter" data-filter-index="'+index+'"><div class="scan-filter-head'+(signal?' has-signal':'')+(remove?' has-remove':'')+'">'+indicator+signal+remove+'</div>'+comparison+'</div>';
 }
 
 function renderScan() {
   const prefs=scannerSaved(), studies=scannerStudies(), rows=scannerRows(prefs);
-  if (scannerFrame && scannerFrame!==curTf.k) resetScannerResults('Zaman dilimi değişti. Yeni tarama başlatın.');
-  scannerFrame=curTf.k;
-  scannerSelect(scannerForm.list,[['','Seçiniz'],['all','Tüm favoriler'],...state.favLists.map(list=>[list.id,list.name])],prefs.list);
+  const frame=scannerTimeframe(prefs);
+  if(scannerFrame && scannerFrame!==frame.k) resetScannerResults('Zaman dilimi değişti. Yeni tarama başlatın.');
+  scannerFrame=frame.k;
+  scannerSelect(scannerForm.list,[['','Piyasa kataloğu'],['all','Tüm favoriler'],
+    ...state.favLists.map(list=>[list.id,list.name]),
+    ...(prefs.list && prefs.list!=='all' && !state.favLists.some(list=>list.id===prefs.list) ? [[prefs.list,'Liste bulunamadı']] : [])
+  ],prefs.list);
   scannerSelect(scannerForm.market,scannerMarkets.map(([id,label])=>[id,label]),prefs.market);
+  scannerSelect(scannerForm.frame,[['','Grafik · '+curTf.lbl],...ALL_TFS.map(tf=>[tf.k,tf.lbl])],prefs.frame);
+  scannerSelect(scannerForm.preset,[['','Set seçin'],...scannerPresets(prefs).map(set=>[set.name,set.name])],prefs.preset);
+  if(!scannerForm.presetName.dataset.ready) {
+    scannerForm.presetName.value=scannerForm.preset.value;
+    scannerForm.presetName.dataset.ready='true';
+  }
   const body=rows.map((row,index)=>{
     const study=studies.find(item=>item.id===row.indicator), info=radarInputs(study);
-    if(!study) row.indicator='';
-    normalizeRadarFilter(row,info);
+    if(study) normalizeRadarFilter(row,info);
     return renderRadarFilter(row,index,studies,info,rows.length);
   }).join('');
   if(scannerForm.filters.dataset.content!==body) {
     scannerForm.filters.dataset.content=body;
     scannerForm.filters.innerHTML=body;
   }
-  $('#scanResultValue').textContent=rows.length===1 ? studies.find(item=>item.id===rows[0].indicator)?.name || 'Gösterge' : 'Filtre değerleri';
+  const valid=rows.every(row=>row.condition && studies.some(item=>item.id===row.indicator));
   scannerForm.add.disabled=rows.length>=5;
-  scannerForm.run.disabled=!scannerBusy && rows.some(row=>!row.indicator || !row.condition);
+  scannerForm.run.disabled=!scannerBusy && !valid;
   scannerForm.run.textContent=scannerBusy?'Durdur':'Tara';
+  scannerForm.saveSet.disabled=!valid;
+  renderRadarTransfer();
 }
 
-function commitRadarFilters(focusIndex,focusKey) {
+scannerForm.preset.addEventListener('change',()=>{
+  const prefs=scannerSaved(), set=scannerPresets(prefs).find(item=>item.name===scannerForm.preset.value);
+  prefs.preset=set?.name || '';
+  scannerForm.presetName.value=prefs.preset;
+  if(!set) {saveState();return;}
+  Object.assign(prefs,{list:set.list,market:set.market,frame:set.frame,filters:set.filters.map(row=>({...row}))});
+  commitRadarFilters(undefined,undefined,true);
+});
+$('#scanSetForm').addEventListener('submit',event=>{
+  event.preventDefault();
+  const name=scannerForm.presetName.value.trim();
+  if(!name || scannerForm.saveSet.disabled) return;
+  const prefs=scannerSaved(), presets=scannerPresets(prefs);
+  const set={name,list:scannerForm.list.value,market:scannerForm.market.value,frame:scannerForm.frame.value,
+    filters:scannerRows(prefs).map(row=>({...row}))};
+  const previous=prefs.presets, selection=prefs.preset;
+  const edit=presets.findIndex(item=>item.name===name);
+  if(edit<0) presets.push(set);
+  else presets[edit]=set;
+  Object.assign(prefs,{presets,preset:name});
+  if(!saveState()) {
+    Object.assign(prefs,{presets:previous,preset:selection});
+    toast('Filtre seti kaydedilemedi.');
+    return;
+  }
+  scannerForm.presetName.value=name;
+  renderScan();
+  toast(edit<0?'Filtre seti kaydedildi.':'Filtre seti güncellendi.');
+});
+
+function commitRadarFilters(focusIndex,focusKey,loadedSet=false) {
+  if(!loadedSet) scannerSaved().preset='';
   resetScannerResults('Seçilen filtrelerle tarama başlatın.');
   renderScan();
   saveState();
   if(focusKey) scannerForm.filters.querySelector('[data-filter-index="'+focusIndex+'"] [data-filter-key="'+focusKey+'"]')?.focus({preventScroll:true});
 }
-for(const key of ['list','market']) scannerForm[key].addEventListener('change',event=>{
+for(const key of ['list','market','frame']) scannerForm[key].addEventListener('change',event=>{
   scannerSaved()[key]=event.currentTarget.value;
   commitRadarFilters();
 });
@@ -18803,6 +18938,8 @@ scannerForm.filters.addEventListener('change',event=>{
   }
   // The threshold stays attached until a button click has finished.
   if(key==='threshold') {
+    scannerSaved().preset=scannerForm.preset.value='';
+    delete scannerForm.filters.dataset.content;
     saveState();
     resetScannerResults('Seçilen filtrelerle tarama başlatın.');
     scannerForm.run.textContent='Tara';
@@ -18829,14 +18966,20 @@ scannerForm.filters.addEventListener('click',event=>{
 async function radarMarkets(venue,listKey) {
   if(listKey) {
     const lists=state.favLists.filter(item=>listKey==='all' || item.id===listKey);
-    return [...new Map(lists.flatMap(item=>item.pairs).map(resolveSym).filter(market=>market && venue[2](market)).map(market=>[market.s,market])).values()];
+    const markets=lists.flatMap(item=>item.pairs).map(resolveSym).filter(market=>market && venue[2](market));
+    return {markets:[...new Map(markets.map(market=>[market.s,market])).values()],unavailable:[]};
   }
   const key=venue[0];
-  const sources=key==='all' ? ['bn','bnf','bnd'] : ['bn','bnf','bnd'].includes(key) ? [key] : [];
+  const binance=['bn','bnf','bnd'];
+  const sources=key==='all' || key==='kripto' ? binance : binance.includes(key) ? [key] : [];
   const catalog=await Promise.all(sources.map(loadBinanceVenue));
-  if(sources.length && catalog.every(items=>!items?.length)) throw Error('Borsa parite listesi alınamadı. Tekrar dene.');
-  const markets=[...catalog.flatMap(items=>items || []),...(sources.length===1 ? [] : SYMS.filter(market=>!sources.includes(market.src)))];
-  return [...new Map(markets.filter(venue[2]).map(market=>[market.s,market])).values()];
+  if(sources.length===1 && !catalog[0]?.length) throw Error('Borsa parite listesi alınamadı. Tekrar deneyin.');
+  const unavailable=sources.filter((_,index)=>!catalog[index]?.length)
+    .map(source=>scannerMarkets.find(([id])=>id===source)[1]);
+  const listed=sources.length===1 ? [] : [...SYMS,...state.favLists.flatMap(list=>list.pairs).map(resolveSym).filter(Boolean)]
+    .filter(market=>!sources.includes(market.src));
+  const markets=[...catalog.flatMap(items=>items || []),...listed];
+  return {markets:[...new Map(markets.filter(venue[2]).map(market=>[market.s,market])).values()],unavailable};
 }
 
 function radarPlan(row,study) {
@@ -18844,54 +18987,70 @@ function radarPlan(row,study) {
     target:row.mode?.startsWith('series:') ? row.mode.slice(7) : '', threshold:row.mode?.startsWith('level:') ? Number(row.mode.slice(6)) : row.threshold==='' ? NaN : Number(row.threshold)};
 }
 
-const scannerMatchedMarkets=new Map();
+const radarSourceNames={bn:'Binance Spot',bnf:'Binance USDⓈ-M',bnd:'Binance COIN-M',worker:'Pusula Veri',spot:'Biquote'};
+const radarMissingReasons={
+  request:'Mum verisi alınamadı.',interval:'Kaynak bu zaman diliminde mum döndürmedi.',
+  candles:'En az iki kapanmış mum gerekli.',waiting:'Göstergenin ek veri kaynağı yanıt vermedi.',
+  indicator:'Göstergenin seçili çıktısı için veri yetersiz.'
+};
+
+function radarOutcome(values) {
+  if(values.some(value=>value && value!==scannerPending && !value.match)) return 'rejected';
+  if(values.includes(scannerPending)) return 'waiting';
+  return values.every(Boolean) ? 'matches' : 'indicator';
+}
+
+async function scanRadarMarket(market,frame,plans,active) {
+  let series;
+  try {series=await scannerCandles(market,frame);}
+  catch(error) {return {market,reason:error.code==='worker_interval'?'interval':'request'};}
+  const source=radarSourceNames[series.feed] || '';
+  const last=latestConfirmedBarIndex(series.bars,frame);
+  if(last<1) return {market,source,reason:'candles'};
+  const closed=series.bars.slice(0,last+1), candle=closed.at(-1), closeAt=pineBarCloseTime(candle,frame);
+  const cache=new Map(), deadline=performance.now()+8000;
+  const entry={market,source,closeAt};
+  while(active()) {
+    const values=plans.map(plan=>radarSample(plan,market,frame,closed,cache));
+    const outcome=radarOutcome(values);
+    if(outcome==='rejected') return null;
+    if(outcome==='matches') {
+      const previous=closed.at(-2).c;
+      return {...entry,values,candle,change:previous>0?(candle.c/previous-1)*100:NaN};
+    }
+    if(outcome==='indicator' || performance.now()>=deadline) return {...entry,reason:outcome};
+    await new Promise(resolve=>setTimeout(resolve,360));
+  }
+  return null;
+}
+
 async function runMarketScan() {
   if(scannerBusy) {resetScannerResults('Tarama durduruldu.');renderScan();return;}
   const studies=scannerStudies(), plans=scannerRows(scannerSaved()).map(row=>radarPlan(row,studies.find(item=>item.id===row.indicator) || {}));
   if(plans.some(plan=>!plan.study.id || !plan.condition)) return;
   if(plans.some(plan=>!plan.target && radarNeedsTarget(plan.condition) && !Number.isFinite(plan.threshold))) {
-    resetScannerResults('Her sabit karşılaştırma için sayısal bir eşik gir.');renderScan();return;
+    resetScannerResults('Her sabit karşılaştırma için sayısal bir eşik girin.');renderScan();return;
   }
   const venue=scannerMarkets.find(([id])=>id===scannerForm.market.value) || scannerMarkets[0];
-  const job=++scannerRunId, frame=curTf, matches=[];
-  const active=()=>job===scannerRunId && frame.k===curTf.k;
+  resetScannerResults('Parite listesi yükleniyor…');
+  const job=scannerRunId, frame=scannerTimeframe(), matches=[], missing=[];
+  const active=()=>job===scannerRunId && frame.k===scannerTimeframe().k;
   scannerBusy=true;renderScan();
-  scannerForm.status.textContent='Parite listesi yükleniyor…';
-  scannerForm.body.replaceChildren();
-  let markets;
-  try {markets=await radarMarkets(venue,scannerForm.list.value);}
+  let catalog;
+  try {catalog=await radarMarkets(venue,scannerForm.list.value);}
   catch(error) {if(active()){resetScannerResults(error.message);renderScan();}return;}
   if(!active()) return;
+  const {markets,unavailable}=catalog;
   if(!markets.length) {resetScannerResults('Seçilen liste ve borsa için parite bulunamadı.');renderScan();return;}
-  let cursor=0,done=0,missing=0;
+  let cursor=0,done=0;
   const scanNext=async()=>{
     while(active() && cursor<markets.length) {
       const market=markets[cursor++];
-      let sample=null;
-      try {
-        const candles=await scannerCandles(market,frame), deadline=Date.now()+8e3;
-        if(!active()) return;
-        let last=candles.length-1;
-        while(last>=0 && !pineBarConfirmed(candles[last],frame)) last--;
-        if(last>=1) {
-          const closed=candles.slice(0,last+1), cache=new Map();
-          do {
-            const values=[];
-            for (const plan of plans) {
-              const value=radarSample(plan,market,frame,closed,cache);
-              values.push(value);
-            }
-            if(!values.includes(scannerPending) || values.some(value=>value && value!==scannerPending && !value.match) || Date.now()>=deadline) {
-              sample=values.every(value=>value && value!==scannerPending) ? {matches:values.every(value=>value.match),values,closed} : null;
-              break;
-            }
-            await new Promise(resolve=>setTimeout(resolve,360));
-          } while(active());
-        }
-      } catch (_) {}
+      let result;
+      try {result=await scanRadarMarket(market,frame,plans,active);}
+      catch (_) {result={market,reason:'indicator'};}
       if(!active()) return;
-      if(!sample) missing++;
-      else if(sample.matches) matches.push({market,...sample});
+      if(result) (result.reason?missing:matches).push(result);
       done++;
       if(done%4===0 || done===markets.length) scannerForm.status.textContent='Taranıyor · '+done+'/'+markets.length+' · '+frame.lbl;
       if(markets.length>40 && cursor<markets.length) await new Promise(resolve=>setTimeout(resolve,160));
@@ -18899,32 +19058,124 @@ async function runMarketScan() {
   };
   await Promise.all(Array.from({length:Math.min(4,markets.length)},scanNext));
   if(!active()) return;
-  scannerBusy=false;renderScan();
-  scannerMatchedMarkets.clear();
-  for(const entry of matches) scannerMatchedMarkets.set(entry.market.s,entry.market);
-  scannerForm.status.textContent=matches.length+' eşleşme · '+(done-missing)+'/'+markets.length+' değerlendirildi · '+frame.lbl+
-    (missing?' · '+missing+' paritede veri yetersiz':'');
-  scannerForm.body.innerHTML=matches.sort((a,b)=>a.market.s.localeCompare(b.market.s,'tr')).map(({market,values,closed})=>{
-    const candle=closed.at(-1), previous=closed.at(-2).c, ch=previous>0 ? (candle.c/previous-1)*100 : NaN;
-    const show=values.map(({value})=>typeof value==='string'?value:Number.isFinite(value)?fmt(value,Math.abs(value)<1?6:2):'—').join(' · ');
-    return '<tr data-scsym="'+esc(market.s)+'"><td><button type="button" class="scan-symbol">'+esc(market.s)+'</button></td>'+
-      '<td class="tr mono">'+fmt(candle.c,market.d)+'</td><td class="tr mono '+(ch>=0?'up':'down')+'">'+(Number.isFinite(ch)?fmtPct(ch):'—')+
-      '</td><td class="tr mono">'+esc(show)+'</td><td class="tr mono">'+fmtK(candle.v)+'</td></tr>';
-  }).join('') || '<tr><td colspan="5" class="scan-empty">'+(missing===markets.length?'Değerlendirilebilen mum verisi yok.':'Tüm koşulları karşılayan parite bulunamadı.')+'</td></tr>';
+  const order=(a,b)=>a.market.s.localeCompare(b.market.s,'tr');
+  scannerBusy=false;
+  scannerResult={frame,plans,matches:matches.sort(order),missing:missing.sort(order)};
+  for(const {market} of matches) scannerSelected.add(market.s);
+  scannerView=matches.length || !missing.length ? 'matches' : 'missing';
+  scannerForm.status.textContent=matches.length+' eşleşme · '+(done-missing.length)+'/'+markets.length+' değerlendirildi · '+frame.lbl+
+    (unavailable.length?' · Erişilemeyen kataloglar · '+unavailable.join(', '):'');
+  renderRadarResult();
+  renderScan();
 }
 
 function resetScannerResults(message) {
   scannerRunId++;
   scannerBusy=false;
+  scannerResult=null;
+  scannerSelected.clear();
+  scannerForm.views.hidden=scannerForm.table.hidden=scannerForm.transfer.hidden=true;
+  scannerForm.transferMsg.hidden=true;
   scannerForm.status.textContent=message;
-  scannerForm.body.innerHTML='<tr><td colspan="5" class="scan-empty">'+esc(message)+'</td></tr>';
+  scannerForm.body.replaceChildren();
 }
+
+function renderRadarResult() {
+  const {frame,plans,matches,missing}=scannerResult;
+  const showMissing=scannerView==='missing', items=scannerResult[scannerView];
+  scannerForm.views.hidden=scannerForm.table.hidden=false;
+  scannerForm.matches.textContent='Eşleşenler ('+matches.length+')';
+  scannerForm.missing.textContent='Eksik veri ('+missing.length+')';
+  scannerForm.matches.setAttribute('aria-pressed',String(!showMissing));
+  scannerForm.missing.setAttribute('aria-pressed',String(showMissing));
+  scannerForm.export.disabled=!items.length;
+  const title=plans.length===1 ? plans[0].study.name : 'Filtre değerleri';
+  scannerForm.head.innerHTML=showMissing
+    ? '<tr><th scope="col">Sembol</th><th scope="col">Eksik veri nedeni</th><th scope="col">Zaman</th></tr>'
+    : '<tr><th scope="col"><input type="checkbox" class="scan-check" id="scanSelectAll" aria-label="Tüm eşleşmeleri seç"></th>'+
+      '<th scope="col">Sembol</th><th scope="col" class="tr">Kapanış</th><th scope="col" class="tr">Mum %</th>'+
+      '<th scope="col" class="tr">'+esc(title)+'</th><th scope="col" class="tr">Hacim</th></tr>';
+  scannerForm.body.innerHTML=items.map(({market,source,values,candle,change,closeAt,reason})=>{
+    const label='<td><button type="button" class="scan-symbol">'+esc(market.s)+'</button>'+
+      (source?'<span class="scan-result-source">'+esc(source)+'</span>':'')+'</td>';
+    const start='<tr data-scsym="'+esc(market.s)+'"'+(closeAt?' title="Mum kapanışı (UTC) '+esc(backtestISOTime(closeAt))+'"':'')+'>';
+    if(showMissing) return start+label+'<td data-scan-missing-reason>'+esc(radarMissingReasons[reason])+'</td><td>'+esc(frame.lbl)+'</td></tr>';
+    const show=values.map(({value})=>typeof value==='string'?value:Number.isFinite(value)?fmt(value,Math.abs(value)<1?6:2):'—').join(' · ');
+    return start+'<td><input class="scan-check" type="checkbox" data-scan-check aria-label="'+esc(market.s)+' seç"'+
+      (scannerSelected.has(market.s)?' checked':'')+'></td>'+label+
+      '<td class="tr mono">'+fmt(candle.c,market.d)+'</td><td class="tr mono '+(change>=0?'up':'down')+'">'+(Number.isFinite(change)?fmtPct(change):'—')+
+      '</td><td class="tr mono">'+esc(show)+'</td><td class="tr mono">'+(candle.vKnown===false?'—':fmtK(candle.v))+'</td></tr>';
+  }).join('') || '<tr><td colspan="'+(showMissing?3:6)+'" class="scan-empty">'+
+    (showMissing?'Taranan paritelerde eksik veri yok.':missing.length?'Değerlendirilebilen paritelerde eşleşme yok.':'Tüm koşulları karşılayan parite bulunamadı.')+'</td></tr>';
+  renderRadarTransfer();
+}
+
+function renderRadarTransfer() {
+  const all=$('#scanSelectAll'), total=scannerResult?.matches.length || 0;
+  if(all) {
+    all.disabled=!total;
+    all.checked=total>0 && scannerSelected.size===total;
+    all.indeterminate=scannerSelected.size>0 && scannerSelected.size<total;
+  }
+  scannerForm.transfer.hidden=scannerView!=='matches' || !total;
+  if(scannerForm.transfer.hidden) return;
+  scannerSelect(scannerForm.destination,[['','Liste seçin'],...state.favLists.map(list=>[list.id,list.name])],scannerForm.destination.value);
+  scannerForm.append.disabled=!scannerForm.destination.value || !scannerSelected.size;
+  scannerForm.append.textContent='Aktar ('+scannerSelected.size+')';
+}
+
+function transferRadarMatches() {
+  const list=state.favLists.find(item=>item.id===scannerForm.destination.value);
+  if(!list || !scannerResult || scannerView!=='matches' || !scannerSelected.size) return;
+  const selected=scannerResult.matches.filter(({market})=>scannerSelected.has(market.s));
+  const known=new Set(list.pairs.map(pair=>resolveSym(pair)?.s || pair));
+  const additions=selected.filter(({market})=>!known.has(market.s));
+  const accepted=additions.slice(0,Math.max(0,MAX_FAVORITE_PAIRS-list.pairs.length));
+  const previous=list.pairs;
+  const previousSymbols=state.binanceSymbols, previousContracts=state.binanceContracts;
+  if(accepted.length) {
+    state.binanceSymbols=previousSymbols.slice();
+    state.binanceContracts={...previousContracts};
+    list.pairs=[...previous,...accepted.map(({market})=>rememberSelectedMarket(market).s)];
+    if(!saveState()) {
+      Object.assign(state,{binanceSymbols:previousSymbols,binanceContracts:previousContracts});
+      list.pairs=previous;
+      scannerForm.transferMsg.textContent='İzleme listesi kaydedilemedi.';
+      scannerForm.transferMsg.hidden=false;
+      return;
+    }
+    renderFavBar(); renderFavPop(); renderWatchlist();
+  }
+  const duplicates=selected.length-additions.length, overflow=additions.length-accepted.length;
+  scannerForm.transferMsg.textContent=accepted.length+' eklendi'+(duplicates?' · '+duplicates+' zaten listede':'')+
+    (overflow?' · '+overflow+' parite sığmadı (en çok '+MAX_FAVORITE_PAIRS+')':'');
+  scannerForm.transferMsg.hidden=false;
+}
+
+function exportRadarCSV() {
+  const result=scannerResult;
+  if(!result?.[scannerView].length) return;
+  const missing=scannerView==='missing';
+  const fields=['Sembol','Kaynak','Zaman dilimi','Mum kapanışı (UTC)'];
+  const headers=missing?[...fields,'Eksik veri nedeni']:[...fields,'Kapanış','Mum %','Hacim',
+    ...result.plans.map((plan,index)=>(index+1)+'. '+plan.study.name)];
+  const rows=result[scannerView].map(({market,source,values,candle,change,closeAt,reason})=>{
+    const base=[market.s,source,result.frame.lbl,backtestISOTime(closeAt)];
+    return missing?[...base,radarMissingReasons[reason]]:[...base,candle.c,change,
+      candle.vKnown===false?null:candle.v,...values.map(({value})=>value)];
+  });
+  const csv='\uFEFF'+[headers,...rows].map(row=>row.map(csvCell).join(',')).join('\r\n')+'\r\n';
+  downloadFile(csv,'PusulaChart-Radar-'+(missing?'eksik-veri':'eslesmeler')+'.csv','text/csv;charset=utf-8');
+}
+
 async function scannerCandles(market,frame) {
   const cacheKey=chartMarketKey(market,frame);
-  if (market.s===curSym.s && frame.k===curTf.k && !isLoading && !replay.active && bars.length) return bars.slice(-700);
+  if (market.s===curSym.s && frame.k===curTf.k && activeMarketFeed && marketFeedOnline && !isLoading && !replay.active && bars.length) {
+    return {bars:bars.slice(-700),feed:activeMarketFeed};
+  }
   const cached=scannerData.get(cacheKey), now=Date.now();
   if (cached && now-cached.time<20e3) return cached.promise;
-  const pending=fetchBarsFor(market,frame,700).catch(error=>{
+  const pending=loadMarketSeries(market,frame,700,{background:true}).catch(error=>{
     if (scannerData.get(cacheKey)?.promise===pending) scannerData.delete(cacheKey);
     throw error;
   });
@@ -18968,8 +19219,8 @@ function radarOutput(plan,market,frame,closed) {
     if(!opts.trendCoverage(flow)) return opts.waitingForFeeds ? scannerPending : null;
   }
   const out=PusulaPine.run(study.item.code,closed,{...opts,strategyConfig:plan.config,lastConfirmed:true});
-  if(out.err) return null;
-  return opts.oiStatus?.pending || out.need?.length ? scannerPending : out;
+  if(opts.oiStatus?.pending || out.need?.length) return scannerPending;
+  return out.err || opts.oiStatus?.error ? null : out;
 }
 
 function radarSample(plan,market,frame,closed,cache) {
@@ -19004,6 +19255,8 @@ function radarSample(plan,market,frame,closed,cache) {
   }
   const valueAt=(series,at)=>{
     if(series==='price') return closed[at]?.c;
+    if(study.field==='v' && closed[at]?.vKnown===false) return null;
+    if(study.field==='takerNet' && market.src!=='bn') return null;
     if(study.field) return closed[at]?.[study.field];
     const plot=out.plots[Number(series)];
     return plot?.v[at-(plot.off || 0)];
@@ -19016,15 +19269,40 @@ function radarSample(plan,market,frame,closed,cache) {
 }
 
 scannerForm.run.addEventListener('click',runMarketScan);
-scannerForm.body.addEventListener('click',event=>{
-  const row=event.target.closest('[data-scsym]');
-  const market=row && scannerMatchedMarkets.get(row.dataset.scsym);
-  if (market) {
-    if (market.src==='bn' && !state.binanceSymbols.includes(market.s)) state.binanceSymbols.push(market.s);
-    pickSym(regSym(market));
-    if(mobileDockMedia.matches) setDockPanel('scan',false);
-  }
+for(const key of ['matches','missing']) scannerForm[key].addEventListener('click',()=>{
+  if(!scannerResult || scannerView===key) return;
+  scannerView=key;
+  renderRadarResult();
 });
+scannerForm.head.addEventListener('change',event=>{
+  if(event.target.id!=='scanSelectAll' || !scannerResult) return;
+  scannerSelected.clear();
+  for(const input of $$('#scanbody [data-scan-check]')) {
+    input.checked=event.target.checked;
+    if(input.checked) scannerSelected.add(input.closest('[data-scsym]').dataset.scsym);
+  }
+  renderRadarTransfer();
+});
+scannerForm.body.addEventListener('change',event=>{
+  if(!event.target.hasAttribute('data-scan-check')) return;
+  const symbol=event.target.closest('[data-scsym]').dataset.scsym;
+  if(event.target.checked) scannerSelected.add(symbol);
+  else scannerSelected.delete(symbol);
+  renderRadarTransfer();
+});
+scannerForm.body.addEventListener('click',event=>{
+  const symbol=event.target.closest('.scan-symbol')?.closest('[data-scsym]')?.dataset.scsym;
+  const entry=symbol && scannerResult?.[scannerView].find(({market})=>market.s===symbol);
+  if(!entry) return;
+  pickSym(rememberSelectedMarket(entry.market));
+  if(mobileDockMedia.matches) setDockPanel('scan',false);
+});
+scannerForm.destination.addEventListener('change',()=>{
+  scannerForm.transferMsg.hidden=true;
+  renderRadarTransfer();
+});
+scannerForm.append.addEventListener('click',transferRadarMatches);
+scannerForm.export.addEventListener('click',exportRadarCSV);
 
 /* Simulated trades use immutable journal snapshots once the drawing fills. */
 if (!Array.isArray(state.journal)) state.journal = [];
@@ -19568,6 +19846,7 @@ function sanitizeBars(arr) {
     if (!b || ![b.t,b.o,b.h,b.l,b.c].every(Number.isFinite) || b.c <= 0) return;
     const sec = Math.floor(b.t / 1000);
     m.set(sec,{t:sec*1000,o:b.o,h:Math.max(b.o,b.h,b.l,b.c),l:Math.min(b.o,b.h,b.l,b.c),c:b.c,v:b.v || 0,
+      ...(b.vKnown===false || !Number.isFinite(b.v) || b.v<0 ? {vKnown:false} : {}),
       closeTime:Number.isFinite(b.closeTime) && b.closeTime > b.t ? b.closeTime : undefined,
       ...(typeof b.confirmed === 'boolean' ? {confirmed:b.confirmed} : {}),
       takerNet:Number.isFinite(b.takerNet) ? b.takerNet : null});
@@ -19576,7 +19855,19 @@ function sanitizeBars(arr) {
 }
 function aggregateBars(b, ms) {
   const out = []; let cur = null;
-  b.forEach(x => { const k = Math.floor(x.t / ms) * ms; if (!cur || cur.t !== k) { cur = { t:k, o:x.o, h:x.h, l:x.l, c:x.c, v:x.v }; out.push(cur); } else { cur.h = Math.max(cur.h, x.h); cur.l = Math.min(cur.l, x.l); cur.c = x.c; cur.v += x.v; } });
+  for(const x of b) {
+    const t=Math.floor(x.t/ms)*ms;
+    if(!cur || cur.t!==t) {
+      cur={t,o:x.o,h:x.h,l:x.l,c:x.c,v:x.v};
+      out.push(cur);
+    } else {
+      cur.h=Math.max(cur.h,x.h);
+      cur.l=Math.min(cur.l,x.l);
+      cur.c=x.c;
+      cur.v+=x.v;
+    }
+    if(x.vKnown===false) cur.vKnown=false;
+  }
   return out;
 }
 function setPrice(s, price, open) {
@@ -19600,7 +19891,7 @@ function readChartSession(key) {
     if (saved?.key!==key || Date.now()-saved.at>candleSessionTTL ||
         !['bn','bnf','bnd','spot','worker'].includes(saved.feed) || !Array.isArray(saved.rows) || saved.rows.length>1000) return null;
     if (saved.feed==='worker' && saved.provenance?.endpoint!==CFG.worker) return null;
-    const rows=sanitizeBars(saved.rows.map(([t,o,h,l,c,v,closeTime,confirmed,takerNet])=>({t,o,h,l,c,v,closeTime,confirmed,takerNet})));
+    const rows=sanitizeBars(saved.rows.map(([t,o,h,l,c,v,closeTime,confirmed,takerNet,vKnown])=>({t,o,h,l,c,v,closeTime,confirmed,takerNet,vKnown})));
     return rows.length ? {bars:rows,feed:saved.feed,price:saved.price,prevClose:saved.prevClose,
       provenance:saved.provenance,receivedAt:saved.receivedAt || saved.at} : null;
   } catch (_) { return null; }
@@ -19610,7 +19901,7 @@ function rememberChartSession(key,series,seq) {
     if (seq!==loadSeq) return;
     try {
       const rows=series.bars.slice(-1000).map(bar=>[
-        bar.t,bar.o,bar.h,bar.l,bar.c,bar.v,bar.closeTime,bar.confirmed,bar.takerNet
+        bar.t,bar.o,bar.h,bar.l,bar.c,bar.v,bar.closeTime,bar.confirmed,bar.takerNet,bar.vKnown
       ]);
       sessionStorage.setItem(candleSessionKey,JSON.stringify({key,at:Date.now(),rows,feed:series.feed,price:series.price,
         prevClose:series.prevClose,provenance:series.provenance,receivedAt:series.receivedAt}));
@@ -19657,7 +19948,7 @@ async function bnKlines(id, interval, limit = 500, endTime = null, startTime = n
   const after = bounded ? `&startTime=${Math.floor(startTime)}` : '';
   const query = '/api/v3/klines?symbol='+encodeURIComponent(id)+'&interval='+interval+'&limit='+safeLimit+before+after;
   const requestedAt=Date.now();
-  const parse = rows=>sanitizeBars(rows.map((r,i)=>({t:+r[0],o:+r[1],h:+r[2],l:+r[3],c:+r[4],v:+r[5],
+  const parse = rows=>sanitizeBars(rows.map((r,i)=>({t:+r[0],o:+r[1],h:+r[2],l:+r[3],c:+r[4],v:r[5]==null || r[5]==='' ? NaN : +r[5],
     closeTime:+r[6]+1,confirmed:+r[6]+1<=Math.max(requestedAt,+rows[i+1]?.[0]||0),takerNet:spotBarNet(r[5],r[9])})));
   if (signal && !background && !bounded && !before) {
     try { const rows=await fetchForegroundBinance(query,signal,parse); conn.rest='bağlı'; return rows; }
@@ -19691,7 +19982,8 @@ async function binanceFuturesKlines(market,interval,limit,endTime,startTime,sign
   return sanitizeBars(data.map((row,i)=>({
     t:+row[0],o:+row[1],h:+row[2],l:+row[3],c:+row[4],closeTime:+row[6]+1,
     confirmed:+row[6]+1<=Math.max(requestedAt,+data[i+1]?.[0]||0),
-    v:+row[coin ? 7 : 5],takerNet:spotBarNet(row[coin ? 7 : 5],row[coin ? 10 : 9])
+    v:row[coin ? 7 : 5]==null || row[coin ? 7 : 5]==='' ? NaN : +row[coin ? 7 : 5],
+    takerNet:spotBarNet(row[coin ? 7 : 5],row[coin ? 10 : 9])
   })));
 }
 
@@ -19782,6 +20074,7 @@ function calendarSpotBars(rows,interval) {
       current.l = Math.min(current.l,row.l);
       current.c = row.c;
       current.v += row.v;
+      if(row.vKnown===false) current.vKnown=false;
     }
   }
   const candles = [...periods.values()];
