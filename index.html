@@ -715,7 +715,7 @@ td{padding:4.5px 7px;border-bottom:1px solid var(--line)}
 .legend .st-row{font:11.5px var(--mono);gap:4px 10px}.legend .st-row b{font-weight:600}
 .st-logo{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--accent);color:#fff;font:700 10px var(--font)}
 .st-mk{font-size:9px}
-.st-bs{pointer-events:auto;cursor:pointer;padding:1px 8px;border-radius:5px;font-weight:700;color:#fff!important}.st-bs.sell{background:var(--down)}.st-bs.buy{background:var(--up)}
+.st-bs{pointer-events:auto;cursor:pointer;border:0;font:inherit;padding:1px 8px;border-radius:5px;font-weight:700;color:#fff!important}.st-bs.sell{background:var(--down)}.st-bs.buy{background:var(--up)}
 .legend.hide-pt .ind-pill>b{display:none}.legend.hide-pv .ind-pill>span{display:none}
 
 /* === DUYARLI (RESPONSIVE) İYİLEŞTİRMELER === */
@@ -1272,7 +1272,27 @@ td{padding:4.5px 7px;border-bottom:1px solid var(--line)}
 .workspace-dialog output:empty,#comparisonList:empty{display:none}
 #comparisonList .row{justify-content:space-between;border-top:1px solid var(--line)}
 #chartTimezonePop label{display:block;padding-bottom:4px;font-weight:600}
-#activePosition table{width:100%}
+#activePosition table,#paperOrders table{width:100%}
+#paperTicket{width:min(402px,calc(100vw - 20px));max-height:calc(100dvh - 20px);overflow:auto}
+#paperTicket .paper-ticket-body{display:grid;gap:6px;padding:10px 13px}
+#paperTicket .paper-ticket-body label,#paperTicket .paper-estimate{
+  display:grid;align-items:center;grid-template-columns:minmax(0,1fr) minmax(0,140px);gap:8px;font-size:12px
+}
+#paperTicket [hidden]{display:none}
+#paperTicket :is(.sel,.inp){width:100%;height:34px;min-width:0}
+.paper-context,.paper-message{color:var(--muted);margin:2px 0;line-height:1.35;font-size:11.5px}
+.paper-message:empty{display:none}
+#paperFormStatus{color:var(--down)}
+.paper-estimate output{text-align:right;font:600 11px var(--mono)}
+.paper-toolbar{display:flex;justify-content:space-between;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:7px}
+.paper-toolbar strong{font-size:12px}
+.paper-toolbar .btn{min-height:29px}
+#paperPanelStatus{margin:6px 0}
+#paperOrders td small{display:block}
+.paper-trade-actions .btn{min-height:28px}
+.paper-strategy{margin-top:12px}
+.paper-strategy summary{width:fit-content;cursor:pointer;color:var(--muted);font-size:12px}
+#activePosition{margin-top:5px}
 #comparisonLegend{display:flex;gap:3px;pointer-events:auto}
 #comparisonLegend:empty{display:none}
 #comparisonLegend button{display:flex;flex:none;align-items:center;gap:4px;padding:1px 4px;border:0;background:var(--panel);cursor:pointer;font:500 11px var(--font)}
@@ -2442,7 +2462,21 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
           </div>
 
           <div class="panel" data-panel="position" hidden>
-            <div id="activePosition" aria-live="polite"></div>
+            <section aria-label="Deneme işlemleri">
+              <div class="paper-toolbar">
+                <strong id="paperCount">Deneme işlemleri</strong>
+                <div class="row">
+                  <button type="button" class="btn line" id="paperJournal">Günlük</button>
+                  <button type="button" class="btn solid" id="paperNew">Deneme emri</button>
+                </div>
+              </div>
+              <p class="paper-message" id="paperPanelStatus" role="status"></p>
+              <div id="paperOrders"></div>
+            </section>
+            <details class="paper-strategy" id="paperStrategyDetails">
+              <summary>Mevcut strateji işlemleri</summary>
+              <div id="activePosition"></div>
+            </details>
           </div>
           <section class="panel journal" data-panel="journal" aria-label="İşlem günlüğü" hidden>
             <div class="journal-toolbar">
@@ -2450,6 +2484,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                 <button type="button" data-j-view="dashboard" aria-pressed="true">Ana Tablo</button>
                 <button type="button" data-j-view="all" aria-pressed="false">Birleşik</button>
                 <button type="button" data-j-view="projection" aria-pressed="false">Long/Short</button>
+                <button type="button" data-j-view="paper" aria-pressed="false">Simülasyon</button>
                 <button type="button" data-j-view="indicator" aria-pressed="false">Gösterge</button>
                 <button type="button" data-j-view="backtest" aria-pressed="false">Backtest</button>
                 <button type="button" data-j-view="risk" aria-controls="j-risk" aria-pressed="false">Risk Hesapla</button>
@@ -2602,7 +2637,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
       <button type="button" class="ricon" data-dock="pine" aria-controls="dockBody" aria-expanded="false" title="Pine Script" aria-label="Pine Script"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 6-5 6 5 6m8-12 5 6-5 6m-2-14-4 16"/></svg></button>
       <button type="button" class="ricon" data-dock="strat" aria-controls="dockBody" aria-expanded="false" title="Strateji backtest" aria-label="Strateji backtest"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v15h16M7 15l4-4 3 2 5-6m-4 0h4v4"/></svg></button>
       <button type="button" class="ricon" data-dock="journal" aria-controls="dockBody" aria-expanded="false" title="İşlem günlüğü" aria-label="İşlem günlüğü"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h12a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm2 0v16m3-12h5m-5 4h5"/></svg></button>
-      <button type="button" class="ricon" data-dock="position" aria-controls="dockBody" aria-expanded="false" title="Mevcut strateji işlemi" aria-label="Mevcut strateji işlemi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18h16M6 14l4-4 3 3 5-7m-4 0h4v4"/></svg></button>
+      <button type="button" class="ricon" data-dock="position" aria-controls="dockBody" aria-expanded="false" title="İşlemler" aria-label="İşlemler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18h16M6 14l4-4 3 3 5-7m-4 0h4v4"/></svg></button>
       <button type="button" class="ricon" data-dock="scan" aria-controls="dockBody" aria-expanded="false" title="Piyasa tarayıcısı" aria-label="Piyasa tarayıcısı"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><path d="m12 12 6-6"/><circle cx="9" cy="16" r="1" fill="currentColor" stroke="none"/></svg></button>
       <button id="workspaceAppearanceBtn" type="button" class="ricon" aria-haspopup="dialog" aria-controls="chartSetModal" aria-label="Arayüz ve tema" title="Arayüz ve tema"><svg class="workspace-appearance-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9h17m-11 0v10.5m9-6h-4m4 3h-4"/></svg></button>
       <button id="workspaceClassicBtn" type="button" data-classic-workspace class="ricon" aria-label="Klasik düzene dön" title="Klasik düzene dön" hidden><svg class="workspace-appearance-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><path d="M3.5 8h17m-13 0v11m9.5-11v11"/></svg></button>
@@ -2620,7 +2655,30 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
   </nav>
 </div>
 
-<dialog id="mobileDrawMenu" class="mobile-bottom-sheet" data-keep-pop aria-labelledby="mobileDrawTitle"><header class="mobile-bottom-head"><button id="mobileDrawBack" type="button" aria-label="Çizim gruplarına dön" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button><h2 id="mobileDrawTitle">Çizim araçları</h2><button id="mobileDrawClose" type="button" aria-label="Çizim menüsünü kapat">×</button></header><div class="mobile-draw-body"><div id="mobileDrawGroups"></div><div id="mobileDrawContent" hidden></div></div></dialog><dialog id="mobilePineMenu" class="mobile-bottom-sheet" data-keep-pop aria-labelledby="mobilePineTitle"><header class="mobile-bottom-head"><h2 id="mobilePineTitle">Pine ve strateji</h2><button id="mobilePineClose" type="button" aria-label="Pine menüsünü kapat">×</button></header><div class="mobile-pine-body"><div class="mobile-card-set"><button class="mobile-card" type="button" data-mobile-pine="pine"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 6-5 6 5 6m8-12 5 6-5 6m-2-14-4 16"/></svg><span>Pine Script</span></button><button class="mobile-card" type="button" data-mobile-pine="strat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v15h16M7 15l4-4 3 2 5-6m-4 0h4v4"/></svg><span>Strateji backtest</span></button><button class="mobile-card" type="button" data-mobile-pine="journal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h12a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm2 0v16m3-12h5m-5 4h5"/></svg><span>İşlem günlüğü</span></button><button class="mobile-card" type="button" data-mobile-pine="position"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v15h16M7 15l4-4 3 2 5-6m-7-1h7v6"/></svg><span>Mevcut strateji işlemi</span></button></div></div></dialog>
+<dialog id="mobileDrawMenu" class="mobile-bottom-sheet" data-keep-pop aria-labelledby="mobileDrawTitle"><header class="mobile-bottom-head"><button id="mobileDrawBack" type="button" aria-label="Çizim gruplarına dön" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button><h2 id="mobileDrawTitle">Çizim araçları</h2><button id="mobileDrawClose" type="button" aria-label="Çizim menüsünü kapat">×</button></header><div class="mobile-draw-body"><div id="mobileDrawGroups"></div><div id="mobileDrawContent" hidden></div></div></dialog><dialog id="mobilePineMenu" class="mobile-bottom-sheet" data-keep-pop aria-labelledby="mobilePineTitle"><header class="mobile-bottom-head"><h2 id="mobilePineTitle">Pine ve strateji</h2><button id="mobilePineClose" type="button" aria-label="Pine menüsünü kapat">×</button></header><div class="mobile-pine-body"><div class="mobile-card-set"><button class="mobile-card" type="button" data-mobile-pine="pine"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 6-5 6 5 6m8-12 5 6-5 6m-2-14-4 16"/></svg><span>Pine Script</span></button><button class="mobile-card" type="button" data-mobile-pine="strat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v15h16M7 15l4-4 3 2 5-6m-4 0h4v4"/></svg><span>Strateji backtest</span></button><button class="mobile-card" type="button" data-mobile-pine="journal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h12a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm2 0v16m3-12h5m-5 4h5"/></svg><span>İşlem günlüğü</span></button><button class="mobile-card" type="button" data-mobile-pine="position"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v15h16M7 15l4-4 3 2 5-6m-7-1h7v6"/></svg><span>İşlemler</span></button></div></div></dialog>
+<dialog id="paperTicket" class="modal workspace-dialog" aria-labelledby="paperTicketTitle">
+  <form id="paperForm">
+    <header class="modal-hdr"><strong id="paperTicketTitle">Deneme emri</strong><button class="btn" type="button" id="paperTicketClose" aria-label="Kapat">×</button></header>
+    <div class="modal-body paper-ticket-body">
+      <p id="paperMarket" class="paper-context"></p>
+      <label>Yön <select class="sel" id="paperSide"><option value="LONG">AL · LONG</option><option value="SHORT">SAT · SHORT</option></select></label>
+      <label>Emir türü <select class="sel" id="paperType"><option value="market">Piyasa</option><option value="limit">Limit</option><option value="stop">Stop giriş</option></select></label>
+      <label id="paperPriceRow" hidden>Emir fiyatı <input class="inp mono" id="paperPrice" type="number" step="any" min="0" inputmode="decimal"></label>
+      <label>Miktar (adet) <input class="inp mono" id="paperQty" type="number" step="any" min="0" value="1" inputmode="decimal" required></label>
+      <label>Stop fiyatı <input class="inp mono" id="paperStop" type="number" step="any" min="0" inputmode="decimal" placeholder="İsteğe bağlı"></label>
+      <label>Hedef fiyatı <input class="inp mono" id="paperTarget" type="number" step="any" min="0" inputmode="decimal" placeholder="İsteğe bağlı"></label>
+      <label>Komisyon (%) <input class="inp mono" id="paperFee" type="number" step="any" min="0" max="100" value="0" inputmode="decimal" required></label>
+      <div class="paper-estimate"><span>İşlem tutarı</span><output id="paperValue">—</output></div>
+      <p class="paper-context" id="paperExecution"></p>
+      <p class="paper-message" id="paperFormStatus" role="status"></p>
+    </div>
+    <footer class="modal-ftr">
+      <button type="button" class="btn line" id="paperTicketCancel">İptal</button>
+      <button type="submit" class="btn solid" id="paperSubmit">Deneme emri ver</button>
+    </footer>
+  </form>
+</dialog>
+
 <dialog id="rpDateDialog" class="modal workspace-dialog" aria-labelledby="rpDateTitle">
   <form id="rpDateForm">
     <header class="modal-hdr"><strong id="rpDateTitle">Replay başlangıcı</strong><button class="btn" type="button" data-dialog-close="rpDateDialog" aria-label="Kapat">×</button></header>
@@ -7041,6 +7099,7 @@ function draw() {
   /* PINE: overlay=true → ana grafik; strateji işaretleri her zaman ana grafikte */
   for (const entry of pineList) if (!entry.out.behindChart) paintPineOnMain(entry);
   if (['sess','tpo','cme'].some(nativeIndicatorVisible)) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, pw, mainH); ctx.clip(); modsPaint(ctx, { bars, xOf, y, i0, i1, pw, bw, mainH }); ctx.restore(); } else if (typeof hudTick === 'function') hudTick();
+  paintPaperLevels(ctx,y,pw,mainH,C);
   /* TRADINGVIEW ALARMS & LAST LINE */
   state.alarms.forEach(a => {
     priceAlarmLevels(a).forEach((pv, vi) => {
@@ -7407,7 +7466,7 @@ function draw() {
       if (st.chg) sh += `<span style="color:${cc}">${chg >= 0 ? '+' : ''}${fmt(chg, d)} (${chp >= 0 ? '+' : ''}${chp.toFixed(2)}%)</span>`;
       if (st.vol) sh += `<span>Hcm <b>${fmtVol(hb.v || 0)}</b></span>`;
       if (st.dayChg) { const o0 = bars.slice(-Math.max(2, Math.round(864e5 / curTf.ms)))[0]; if (o0) { const dp = (last.c / o0.o - 1) * 100; sh += `<span style="color:${dp >= 0 ? 'var(--up)' : 'var(--down)'}">24s ${dp >= 0 ? '+' : ''}${dp.toFixed(2)}%</span>`; } }
-      if (st.buySell) sh += `<span class="st-bs sell" data-bs="sell">SAT ${fmt(last.c, d)}</span><span class="st-bs buy" data-bs="buy">AL ${fmt(last.c, d)}</span>`;
+      if (st.buySell) sh += `<button type="button" class="st-bs sell" data-bs="sell" aria-label="Sanal satış emri">SAT ${fmt(last.c, d)}</button><button type="button" class="st-bs buy" data-bs="buy" aria-label="Sanal alış emri">AL ${fmt(last.c, d)}</button>`;
       const lg2 = $('#legend'); lg2.classList.toggle('hide-pt', st.inds === false); lg2.classList.toggle('hide-pv', st.indVals === false || !tracking);
       const showLegend = state.set.showLegend !== false;
       lg2.classList.remove('hidden');
@@ -8613,6 +8672,7 @@ function openContextMenu(cx, cy, drawId, clickPrice = null, shortcutAnchor = nul
   } else {
     const pLbl = clickPrice != null ? fmt(clickPrice, curSym.d) : fmt(T[curSym.s].price, curSym.d);
     items = [
+      { id:'paper', icon:'longpos', lbl:'Deneme emri…', run:()=>openPaperTicket('LONG',clickPrice) },
       { id:'alprice', icon:'tfm', lbl:`${curSym.s} · ${pLbl} seviyesinde alarm ekle`, run: () => openTvAlarmModal({ src:'price', val1: clickPrice != null ? +clickPrice.toFixed(curSym.d) : T[curSym.s].price }) },
       'sep',
       { id:'reset', icon:'reset', lbl:'Görünümü sıfırla', run: () => { view.bw = 8; view.off = 6; sched(); } },
@@ -11454,7 +11514,10 @@ smenu.addEventListener('click', (e) => {
 document.addEventListener('mousedown', (e) => { if (!smenu.classList.contains('hidden') && !e.target.closest('#scaleMenu, #scaleCorner')) toggleScaleMenu(false); });
 setInterval(() => { if (state.set.countdown !== false && !document.hidden) sched(); }, 1000);
 setInterval(() => { if (!document.hidden && !replay.active && pineChartLanes.regular.worker && activeArsiMtf()) sched(); },6000);
-$('#legend').addEventListener('click', (e) => { if (e.target.closest('[data-bs]')) setDockPanel('risk',true); });
+$('#legend').addEventListener('click',event=>{
+  const action=event.target.closest('[data-bs]');
+  if(action) openPaperTicket(action.dataset.bs==='sell'?'SHORT':'LONG');
+});
 rebuildFmt(); syncCorner();
 
 
@@ -19344,7 +19407,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
 
 /* Simulated trades use immutable journal snapshots once the drawing fills. */
 if (!Array.isArray(state.journal)) state.journal = [];
-const journalLabels = {pending:'Giriş bekliyor',open:'Açık',target:'Hedef',stop:'Stop',reverse:'Ters sinyal',exit:'Strateji çıkışı',manual:'Elle kayıt'};
+const journalLabels = {pending:'Giriş bekliyor',open:'Açık',target:'Hedef',stop:'Stop',reverse:'Ters sinyal',exit:'Strateji çıkışı',manual:'Elle kayıt',cancelled:'İptal',paper_close:'Elle kapandı'};
 const journalBackground = new Map();
 let journalView = 'dashboard', journalLayout = 'calendar', journalMonth = '', journalUnit = '';
 let journalNetworkBusy = false, journalNextScan = 0;
@@ -19354,6 +19417,165 @@ const journalPanelOpen = ()=>dockTab()==='journal' && !$('#dock').classList.cont
 function journalPnl(trade, price) {
   return Number.isFinite(price) ? (price-trade.entry)*trade.qty*(trade.side==='LONG'?1:-1) : null;
 }
+const paperTypeNames={market:'Piyasa',limit:'Limit',stop:'Stop giriş'};
+const paperIsActive=trade=>trade?.source==='paper' && ['pending','open'].includes(trade.status);
+const paperHasContinuousFeed=trade=>['bn','bnf','bnd'].includes(trade.feed);
+const paperFillsEnabled=()=>!replay.active && !state.paused;
+const paperDirection=trade=>trade.side==='LONG'?1:-1;
+const paperFeeAt=(trade,price)=>price*trade.qty*(trade.feeRate/100);
+
+function makePaperTrade(values,market,bar,frame,at) {
+  const {kind,side,qty,feeRate,price,stop,target}=values;
+  const direction=side==='LONG'?1:-1, reference=kind==='market'?bar.c:price;
+  if(!Object.hasOwn(paperTypeNames,kind) || !['LONG','SHORT'].includes(side) ||
+      ![reference,qty,qty*reference].every(value=>Number.isFinite(value)&&value>0) ||
+      !Number.isFinite(feeRate) || feeRate<0 || feeRate>100) {
+    throw Error('Miktarı, fiyatı ve komisyonu kontrol edin.');
+  }
+  const relative=(reference-bar.c)*direction;
+  if((kind==='limit' && relative>=0) || (kind==='stop' && relative<=0)) {
+    const below=kind==='limit' ? direction>0 : direction<0;
+    throw Error('Bu emir için fiyat, güncel fiyatın '+(below?'altında':'üstünde')+' olmalı.');
+  }
+  if((stop!==null && (!Number.isFinite(stop) || stop<=0 || (reference-stop)*direction<=0)) ||
+      (target!==null && (!Number.isFinite(target) || target<=0 || (target-reference)*direction<=0))) {
+    throw Error('Stop ve hedef, işlem yönüne göre giriş fiyatının karşılıklı taraflarında olmalı.');
+  }
+  const trade={...market,kind,side,qty,feeRate,stop,target,source:'paper',price:reference,value:reference*qty,
+    status:'pending',submittedAt:at,anchor:bar.t,nextAt:pineBarCloseTime(bar,frame),mark:bar.c};
+  if(kind==='market') paperFillEntry(trade,reference,at,'quote');
+  return trade;
+}
+
+function paperFillEntry(trade,price,at,phase) {
+  const step=Number.isFinite(trade.stop) ? Math.max(0,(price-trade.stop)*paperDirection(trade)) : null;
+  Object.assign(trade,{status:'open',entry:price,entryAt:at,entryPhase:phase,mark:price,
+    value:price*trade.qty,entryFee:paperFeeAt(trade,price),
+    riskCash:step===null?null:step*trade.qty,tradeRisk:step===null?null:step/price*100});
+}
+
+function paperFillExit(trade,price,at,phase,reason) {
+  const gross=(price-trade.entry)*trade.qty*paperDirection(trade);
+  const fees=trade.entryFee+paperFeeAt(trade,price);
+  Object.assign(trade,{status:'closed',reason,exit:price,exitPhase:phase,t:at,gross,fees,pnl:gross-fees});
+}
+
+function paperTouch(from,to,level,rises) {
+  if(!Number.isFinite(level)) return null;
+  if(rises?from>=level:from<=level) return from;
+  return (rises?to>=level:to<=level)?level:null;
+}
+
+function paperFillSegment(trade,from,to,at,phase) {
+  const long=trade.side==='LONG';
+  if(trade.status==='pending') {
+    const entry=paperTouch(from,to,trade.price,trade.kind==='stop'?long:!long);
+    if(entry===null) return;
+    paperFillEntry(trade,entry,at,phase);
+    from=entry;
+  }
+  const stop=paperTouch(from,to,trade.stop,!long);
+  const target=paperTouch(from,to,trade.target,long);
+  if(stop===null && target===null) return;
+  if(stop!==null && (target===null || Math.abs(stop-from)<=Math.abs(target-from))) {
+    paperFillExit(trade,stop,at,phase,'stop');
+  } else {
+    paperFillExit(trade,target,at,phase,'target');
+  }
+}
+
+function scanPaperTrade(trade,candles,frame,now=Date.now()) {
+  const start=trade.checked ?? trade.anchor;
+  if(!candles.length || candles[0].t>start) return false;
+  let changed=false, lo=0, hi=candles.length;
+  while(lo<hi) {
+    const mid=(lo+hi)>>>1;
+    if(candles[mid].t<=start) lo=mid+1;
+    else hi=mid;
+  }
+  for(let i=lo;i<candles.length && paperIsActive(trade);i++) {
+    const bar=candles[i], close=pineBarCloseTime(bar,frame);
+    if(!pineBarConfirmed(bar,frame,now) || close>now || (paperHasContinuousFeed(trade) && bar.t!==trade.nextAt)) break;
+    trade.checked=bar.t;
+    trade.nextAt=close;
+    changed=true;
+    // No order may use the price range of a candle already in progress when it was sent.
+    if(bar.t<trade.submittedAt) continue;
+    paperFillSegment(trade,bar.o,bar.o,bar.t,'open');
+    const highDistance=bar.h-bar.o, lowDistance=bar.o-bar.l;
+    const highFirst=highDistance<lowDistance || highDistance===lowDistance && trade.side==='SHORT';
+    const path=highFirst?[bar.o,bar.h,bar.l,bar.c]:[bar.o,bar.l,bar.h,bar.c];
+    for(let j=1;j<path.length && paperIsActive(trade);j++) paperFillSegment(trade,path[j-1],path[j],close,'intrabar');
+    if(paperIsActive(trade)) trade.mark=bar.c;
+  }
+  return changed;
+}
+
+function paperHasHistoryGap(trade,candles,frame) {
+  if(!paperIsActive(trade)) return false;
+  const cursor=trade.checked ?? trade.anchor;
+  const lastClosed=candles[latestConfirmedBarIndex(candles,frame)];
+  return !candles.length || candles[0].t>cursor ||
+    Boolean(lastClosed && lastClosed.t>cursor && lastClosed.t>=trade.nextAt);
+}
+
+function paperFeedMatches(trade,feed,endpoint=CFG.worker) {
+  return trade.feed===feed && (feed!=='worker' || trade.endpoint===endpoint);
+}
+
+function paperChartQuote() {
+  const bar=bars.at(-1), now=Date.now();
+  if(!paperFillsEnabled() || isLoading || !marketFeedOnline || pendingSpotBar || !activeMarketFeed ||
+      !bar || !(bar.c>0) || now-marketReceivedAt>120_000 || pineBarCloseTime(bar,curTf)<now-120_000 ||
+      !isSessionOpen(curSym)) return null;
+  return bar;
+}
+
+function paperTradeMark(trade) {
+  if(trade.sym===curSym.s && paperFeedMatches(trade,activeMarketFeed,marketProvenance?.endpoint)) {
+    return paperChartQuote()?.c ?? trade.mark;
+  }
+  return trade.mark;
+}
+
+function paperOpenPnl(trade,mark) {
+  const gross=journalPnl(trade,mark);
+  return gross===null ? null : gross-trade.entryFee-paperFeeAt(trade,mark);
+}
+
+function paintPaperLevels(context,toY,width,height,getColor) {
+  if(replay.active || !Array.isArray(state.journal)) return;
+  const orders=state.journal.filter(trade=>paperIsActive(trade) && trade.sym===curSym.s &&
+    paperFeedMatches(trade,activeMarketFeed,marketProvenance?.endpoint)).slice(0,6);
+  if(!orders.length) return;
+  const lines=orders.map(trade=>[trade.status==='pending'?trade.price:trade.entry,
+    trade.status==='pending'?paperTypeNames[trade.kind]+' '+trade.side:'Açık '+trade.side,getColor('--accent'),trade.status==='pending']);
+  if(orders.length===1) {
+    lines.push([orders[0].stop,'Deneme stop',getColor('--down'),true],
+      [orders[0].target,'Deneme hedef',getColor('--up'),true]);
+  }
+  context.save();
+  context.beginPath();context.rect(0,0,width,height);context.clip();
+  context.textBaseline='middle';context.textAlign='left';context.font='10px '+getColor('--font');
+  const used=[];
+  for(const [price,label,color,dashed] of lines) {
+    if(!Number.isFinite(price)) continue;
+    const y=toY(price);
+    if(!Number.isFinite(y)||y<9||y>height-9) continue;
+    context.strokeStyle=color;context.globalAlpha=.75;
+    context.setLineDash(dashed?[4,4]:[]);
+    context.beginPath();context.moveTo(width*.25,y);context.lineTo(width,y);context.stroke();
+    if(used.some(other=>Math.abs(other-y)<17)) continue;
+    used.push(y);
+    const textWidth=context.measureText(label).width+13;
+    const x=Math.max(width*.25,width-textWidth-6);
+    context.globalAlpha=1;
+    context.fillStyle=getColor('--panel');context.fillRect(x,y-8,textWidth,16);
+    context.fillStyle=color;context.fillText(label,x+6,y);
+  }
+  context.restore();
+}
+
 function scanProjection(trade, candles, tf) {
   const start = trade.checked ?? trade.anchor;
   if (!candles.length || candles[0].t>start || candles.at(-1).t<=start) return false;
@@ -19393,66 +19615,278 @@ function scanProjection(trade, candles, tf) {
   }
   return changed;
 }
-function commitProjectionScans(trades, candles, tf) {
-  const before = trades.map(trade=>({...trade}));
-  let changed = false;
-  for (const trade of trades) changed = scanProjection(trade,candles,tf) || changed;
-  if (!changed || saveState()) return;
-  before.forEach((snapshot,i)=> {
-    for (const key of Object.keys(trades[i])) if (!Object.hasOwn(snapshot,key)) delete trades[i][key];
-    Object.assign(trades[i],snapshot);
-  });
+const journalTracks=trade=>trade?.source==='projection' && trade.status!=='closed' || paperIsActive(trade);
+const journalScanKey=trade=>[trade.sym,trade.tf,...(trade.source==='paper'?[trade.feed,trade.endpoint || '']:[])].join('|');
+const journalChartMatch=trade=>trade.sym===curSym.s && trade.tf===curTf.k &&
+  (trade.source!=='paper' || paperSameChart(trade));
+function journalNeedsHistory(trade,candles,frame) {
+  return trade.source==='paper' ? paperHasHistoryGap(trade,candles,frame)
+    : !(candles[0]?.t<=(trade.checked ?? trade.anchor));
 }
-async function journalScanOtherMarkets(trades, liveKey) {
-  if (!trades.length || journalNetworkBusy || Date.now()<journalNextScan) return;
-  journalNextScan = Date.now()+30000;
-  journalNetworkBusy = true;
+function restoreJournalRow(trade,snapshot) {
+  for(const key of Object.keys(trade)) if(!Object.hasOwn(snapshot,key)) delete trade[key];
+  Object.assign(trade,snapshot);
+}
+function commitJournalScans(trades, candles, tf) {
+  const before=trades.map(trade=>({...trade}));
+  let changed=false, paperChanged=false;
+  for(const trade of trades) {
+    const paper=trade.source==='paper';
+    const advanced=paper ? scanPaperTrade(trade,candles,tf) : scanProjection(trade,candles,tf);
+    changed ||= advanced;
+    paperChanged ||= advanced && paper;
+  }
+  if(!changed) return true;
+  if(!saveState()) {
+    before.forEach((snapshot,index)=>restoreJournalRow(trades[index],snapshot));
+    return false;
+  }
+  if(paperChanged) sched();
+  return true;
+}
+async function journalScanOtherMarkets(trades) {
+  if(!trades.length || journalNetworkBusy || Date.now()<journalNextScan) return;
+  journalNextScan=Date.now()+30000;
+  journalNetworkBusy=true;
   try {
-    const groups = new Map();
-    for (const trade of trades) {
-      const key=trade.sym+'|'+trade.tf;
-      if (!groups.has(key)) groups.set(key,[]);
+    const groups=new Map();
+    for(const trade of trades) {
+      const key=journalScanKey(trade);
+      if(!groups.has(key)) groups.set(key,[]);
       groups.get(key).push(trade);
     }
-    // Oldest attempt first so a large watchlist is scanned with bounded concurrency.
-    const targets = [...groups].sort(([a],[b])=>(journalBackground.get(a)?.at||0)-(journalBackground.get(b)?.at||0)).slice(0,3);
+    const targets=[...groups].sort(([a],[b])=>(journalBackground.get(a)?.at||0)-(journalBackground.get(b)?.at||0)).slice(0,3);
     await Promise.all(targets.map(async ([key,rows])=>{
-      const symbol=resolveSym(rows[0].sym), tf=ALL_TFS.find(item=>item.k===rows[0].tf);
-      if (!symbol || !tf) return;
+      const firstTrade=rows[0], symbol=resolveSym(firstTrade.sym), tf=ALL_TFS.find(item=>item.k===firstTrade.tf);
+      if(!symbol || !tf) return;
+      const feed=firstTrade.source==='paper'?firstTrade.feed:'';
       const attempt={at:Date.now(),problem:false};
       journalBackground.set(key,attempt);
+      if(feed==='worker' && firstTrade.endpoint!==CFG.worker) return;
       try {
-        const live = key===liveKey ? bars : [];
-        const first = Math.min(...rows.map(row=>row.checked ?? row.anchor));
-        const series = live.length ? {bars:live,feed:activeMarketFeed} : await loadMarketSeries(symbol,tf,400,{background:true});
+        const first=Math.min(...rows.map(row=>row.checked ?? row.anchor));
+        const series=await loadMarketSeries(symbol,tf,400,{feed,background:true});
+        if(feed==='worker' && series.provenance?.endpoint!==firstTrade.endpoint) return;
         let history=series.bars;
-        for (let page=0; page<8 && history.length && history[0].t>first; page++) {
+        for(let page=0;page<8 && history.length && history[0].t>first;page++) {
           const older=await loadMarketSeries(symbol,tf,400,{before:history[0].t,feed:series.feed,background:true});
+          if(feed==='worker' && older.provenance?.endpoint!==firstTrade.endpoint) return;
           const prior=older.bars.filter(bar=>bar.t<history[0].t);
-          if (!prior.length) break;
+          if(!prior.length) break;
           history=[...prior,...history];
         }
-        const current=rows.filter(row=>state.journal.includes(row) && row.status!=='closed');
-        if (!replay.active && !state.paused) commitProjectionScans(current,history,tf);
-        attempt.problem = current.some(row=>row.status!=='closed' && !(history[0]?.t<=(row.checked ?? row.anchor)));
-      } catch (_) { attempt.problem=true; }
+        const current=rows.filter(row=>state.journal.includes(row) && journalTracks(row));
+        if(!paperFillsEnabled() || feed==='worker' && CFG.worker!==firstTrade.endpoint) return;
+        const saved=commitJournalScans(current,history,tf);
+        attempt.problem=!saved || current.some(row=>journalTracks(row) && journalNeedsHistory(row,history,tf));
+      } catch (_) {attempt.problem=true;}
     }));
-  } finally { journalNetworkBusy=false; }
+  } finally {journalNetworkBusy=false;}
 }
 function updateTradeJournal() {
-  if (!replay.active && !state.paused) {
-    const tracked=state.journal.filter(row=>row.source==='projection' && row.status!=='closed');
-    if (tracked.length) {
-      const liveKey=curSym.s+'|'+curTf.k;
-      const live=tracked.filter(row=>row.sym+'|'+row.tf===liveKey);
-      if (marketFeedOnline && !isLoading && bars.length) commitProjectionScans(live,bars,curTf);
-      const usingChart=marketFeedOnline && !isLoading && bars.length ? liveKey : '';
-      const other=tracked.filter(row=>row.status!=='closed' && (row.sym+'|'+row.tf!==usingChart || bars[0].t>(row.checked ?? row.anchor)));
-      void journalScanOtherMarkets(other,usingChart);
+  if(paperFillsEnabled()) {
+    const tracked=state.journal.filter(journalTracks), chartReady=marketFeedOnline && !pendingSpotBar && !isLoading && bars.length;
+    const live=chartReady ? tracked.filter(journalChartMatch) : [];
+    if(live.length) {
+      const saved=commitJournalScans(live,bars,curTf);
+      if(saved) {
+        for(const row of live) {
+          const attempt=journalBackground.get(journalScanKey(row));
+          if(attempt && !journalNeedsHistory(row,bars,curTf)) attempt.problem=false;
+        }
+      }
     }
+    const other=tracked.filter(row=>journalTracks(row) &&
+      (!chartReady || !journalChartMatch(row) || journalNeedsHistory(row,bars,curTf)));
+    void journalScanOtherMarkets(other);
   }
-  if (journalPanelOpen() && journalView!=='risk') renderJournal();
+  if(journalPanelOpen() && journalView!=='risk') renderJournal();
+  if(paperTicket.open) renderPaperTicket();
 }
+
+const paperTicket=$('#paperTicket');
+const paperForm=$('#paperForm');
+let paperTicketMarket='', paperFormError='';
+const paperFormField=id=>$('#paper'+id);
+function paperInput(id,optional=false) {
+  const input=paperFormField(id);
+  if(input.validity.badInput) return NaN;
+  return optional && !input.value ? null : input.valueAsNumber;
+}
+function paperContextKey() {
+  return chartMarketKey(curSym,curTf)+'|'+activeMarketFeed+'|'+(activeMarketFeed==='worker'?marketProvenance?.endpoint:'');
+}
+function renderPaperTicket() {
+  const market=paperFormField('Type').value==='market';
+  const priceField=paperFormField('Price');
+  paperFormField('PriceRow').hidden=market;
+  priceField.disabled=market;
+  priceField.required=!market;
+  const bar=paperChartQuote();
+  const price=market?bar?.c:paperInput('Price'), qty=paperInput('Qty');
+  paperFormField('Value').textContent=journalMoney(price*qty,journalQuote(curSym));
+  paperFormField('Execution').textContent=(market?'Son geçerli grafik fiyatından simüle edilir. Stop ve hedef sonraki tam mumlardan izlenir.'
+    :'Emir, stop ve hedef sonraki tam mumlar kapanınca değerlendirilir.')+' Komisyon her dolumda uygulanır.';
+  const contextError=paperTicketMarket!==paperContextKey() ? 'Grafik değişti. Yeni bir emir kartı açın.'
+    : replay.active ? 'Replay sırasında deneme işlemleri duraklatılır.'
+    : !bar ? 'Emir vermek için açık seans ve güncel grafik verisi gerekli.' : '';
+  paperFormField('Submit').disabled=Boolean(contextError);
+  paperFormField('FormStatus').textContent=contextError || paperFormError;
+}
+function openPaperTicket(side='LONG',level=null) {
+  closeAllPops();
+  const bar=paperChartQuote(), seeded=Number.isFinite(level) && level>0 && bar;
+  paperTicketMarket=paperContextKey();
+  paperFormError='';
+  paperFormField('Side').value=side;
+  paperFormField('Type').value=seeded && level!==bar.c
+    ? (level-bar.c)*(side==='LONG'?1:-1)<0?'limit':'stop' : 'market';
+  paperFormField('Price').value=String(seeded?Number(level.toFixed(curSym.d)):bar?.c ?? '');
+  paperFormField('Stop').value='';
+  paperFormField('Target').value='';
+  paperFormField('Market').textContent=curSym.s+' · '+curTf.lbl+' · '+journalQuote(curSym);
+  renderPaperTicket();
+  if(!paperTicket.open) paperTicket.showModal();
+}
+for(const id of ['TicketClose','TicketCancel']) paperFormField(id).onclick=()=>paperTicket.close();
+paperForm.addEventListener('input',()=>{paperFormError='';renderPaperTicket();});
+paperForm.addEventListener('submit',event=>{
+  event.preventDefault();
+  const bar=paperChartQuote();
+  if(!bar || paperTicketMarket!==paperContextKey()) {renderPaperTicket();return;}
+  try {
+    const values={kind:paperFormField('Type').value,side:paperFormField('Side').value,qty:paperInput('Qty'),
+      price:paperInput('Price'),feeRate:paperInput('Fee'),stop:paperInput('Stop',true),target:paperInput('Target',true)};
+    const market={id:crypto.randomUUID?.() || 'paper_'+Date.now()+'_'+Math.random().toString(36).slice(2),
+      sym:curSym.s,tf:curTf.k,quote:journalQuote(curSym),feed:activeMarketFeed,
+      ...(activeMarketFeed==='worker'?{endpoint:marketProvenance?.endpoint || CFG.worker}:{})};
+    const trade=makePaperTrade(values,market,bar,curTf,Date.now());
+    state.journal.unshift(trade);
+    if(!saveState()) {
+      state.journal.shift();
+      throw Error('Emir tarayıcıya kaydedilemedi.');
+    }
+    paperTicket.close();
+    paperFormField('PanelStatus').textContent=trade.status==='open'?'Deneme pozisyonu açıldı.':'Deneme emri sıraya alındı.';
+    setDockPanel('position',true);
+  } catch(error) {
+    paperFormError=error.message;
+    renderPaperTicket();
+  }
+});
+
+const paperSameChart=trade=>trade.sym===curSym.s && trade.tf===curTf.k && paperFeedMatches(trade,activeMarketFeed,marketProvenance?.endpoint);
+function renderPaperPositions() {
+  const trades=state.journal.filter(paperIsActive);
+  const pending=trades.filter(trade=>trade.status==='pending').length;
+  const label=trades.length?(trades.length-pending)+' açık · '+pending+' bekleyen':'Deneme işlemleri';
+  if(paperFormField('Count').textContent!==label) paperFormField('Count').textContent=label;
+  const quote=paperChartQuote();
+  const controls=trade=>{
+    if(trade.sym!==curSym.s || trade.tf!==curTf.k) return ['chart','Grafiğe git',false];
+    const blocked=!quote || !paperSameChart(trade) || paperHasHistoryGap(trade,bars,curTf);
+    return trade.status==='pending'?['cancel','İptal et',blocked]:['close','Kapat',blocked];
+  };
+  const marks=new Map();
+  const rows=trades.map(trade=>{
+    const [action,text,disabled]=controls(trade), open=trade.status==='open';
+    const mark=paperTradeMark(trade), pnl=open?paperOpenPnl(trade,mark):null, unit=esc(trade.quote);
+    marks.set(String(trade.id),{mark:journalMoney(mark,unit),pnl:journalMoney(pnl,unit,true),
+      tone:pnl===null?'':pnl>=0?'up':'down'});
+    const incomplete=journalBackground.get(journalScanKey(trade))?.problem ||
+      quote && paperSameChart(trade) && paperHasHistoryGap(trade,bars,curTf);
+    const dataStatus=replay.active ? 'Replay duraklatıldı' : incomplete ? 'Mum geçmişi eksik'
+      : trade.feed==='worker' && trade.endpoint!==CFG.worker ? 'Veri kaynağı değişti' : '';
+    return '<tr data-paper-row="'+esc(trade.id)+'"><td><b>'+esc(trade.sym)+'</b><small>'+esc(trade.side)+' · '+esc(trade.tf)+'</small></td>'+
+      '<td class="paper-trade-actions"><button type="button" class="btn line" data-paper-action="'+action+'"'+
+      (disabled?' disabled title="Bu paritede güncel grafik verisi bekleniyor"':'')+'>'+text+'</button></td>'+
+      '<td class="j-amount" data-paper-pnl></td>'+
+      '<td>'+(open?'Açık':'Bekleyen')+'<small>'+esc(paperTypeNames[trade.kind])+'</small>'+
+      (dataStatus?'<small>'+dataStatus+'</small>':'')+'</td>'+
+      '<td>'+journalMoney(open?trade.entry:trade.price,unit)+'</td>'+
+      '<td data-paper-mark></td><td>'+journalMoney(trade.stop,unit)+'</td>'+
+      '<td>'+journalMoney(trade.target,unit)+'</td></tr>';
+  });
+  const out=paperFormField('Orders'), html=journalTable(['Parite','İşlem','Açık net K/Z','Durum','Emir / Giriş','Son fiyat','Stop','Hedef'],rows);
+  if(out.dataset.html!==html) {
+    const old=out.firstElementChild?.scrollLeft || 0;
+    const focused=document.activeElement?.closest('[data-paper-row]')?.dataset.paperRow;
+    out.innerHTML=html;
+    out.dataset.html=html;
+    if(out.firstElementChild) out.firstElementChild.scrollLeft=old;
+    if(focused) [...out.querySelectorAll('[data-paper-row]')].find(row=>row.dataset.paperRow===focused)
+      ?.querySelector('button:not(:disabled)')?.focus({preventScroll:true});
+  }
+  for(const row of out.querySelectorAll('[data-paper-row]')) {
+    const {mark,pnl,tone}=marks.get(row.dataset.paperRow);
+    const money=row.querySelector('[data-paper-pnl]'), last=row.querySelector('[data-paper-mark]');
+    if(money.textContent!==pnl) money.textContent=pnl;
+    if(last.textContent!==mark) last.textContent=mark;
+    money.classList.toggle('up',tone==='up');
+    money.classList.toggle('down',tone==='down');
+  }
+  if(paperTicket.open) renderPaperTicket();
+}
+
+async function goToPaperChart(trade) {
+  const market=resolveSym(trade.sym);
+  if(!market) return;
+  if(curTf.k!==trade.tf) {
+    if(curSym.s===market.s) {await setTimeframe(trade.tf);return;}
+    // Select both before loading to avoid two unrelated requests.
+    const frame=ALL_TFS.find(tf=>tf.k===trade.tf);
+    if(frame) {curTf=frame;state.tfKey=frame.k;renderTfs();}
+  }
+  if(curSym.s!==market.s) pickSym(market);
+}
+function managePaperTrade(trade,action) {
+  const report=paperFormField('PanelStatus');
+  if(action==='chart') {void goToPaperChart(trade);return;}
+  const quote=paperChartQuote();
+  if(!quote || !paperSameChart(trade)) {
+    report.textContent='Bu işlem için güncel grafik verisi bekleniyor.';
+    return;
+  }
+  if(!commitJournalScans([trade],bars,curTf)) {
+    report.textContent='İşlem tarayıcıya kaydedilemedi.';
+    return;
+  }
+  if(!paperIsActive(trade)) {report.textContent='Emir gerçekleşti. Sonucu günlükte görebilirsiniz.';return;}
+  if(paperHasHistoryGap(trade,bars,curTf)) {
+    report.textContent='Bu işlem için güncel ve eksiksiz grafik verisi bekleniyor.';
+    return;
+  }
+  if(action==='cancel' && trade.status!=='pending') {
+    report.textContent='Emir doldu. Açık pozisyonu Kapat düğmesiyle kapatabilirsiniz.';
+    return;
+  }
+  const snapshot={...trade};
+  if(action==='cancel') Object.assign(trade,{status:'cancelled',reason:'cancelled',t:Date.now()});
+  else if(action==='close' && trade.status==='open') paperFillExit(trade,quote.c,Date.now(),'quote','paper_close');
+  else return;
+  if(!saveState()) {
+    restoreJournalRow(trade,snapshot);
+    report.textContent='İşlem tarayıcıya kaydedilemedi.';
+  } else {
+    report.textContent=action==='cancel'?'Bekleyen emir iptal edildi.':'Pozisyon kapandı ve günlüğe kaydedildi.';
+  }
+  renderPaperPositions();
+  sched();
+}
+paperFormField('Orders').addEventListener('click',event=>{
+  const button=event.target.closest('[data-paper-action]');
+  const id=button?.closest('[data-paper-row]')?.dataset.paperRow;
+  const trade=id && state.journal.find(row=>paperIsActive(row) && row.id===id);
+  if(trade) managePaperTrade(trade,button.dataset.paperAction);
+});
+paperFormField('New').onclick=()=>openPaperTicket();
+paperFormField('Journal').onclick=()=>{
+  selectJournalView('paper');
+  setDockPanel('journal',true);
+};
+paperFormField('StrategyDetails').addEventListener('toggle',event=>{
+  if(event.currentTarget.open) renderActivePosition();
+});
 
 function signalDirection(value) {
   const text=String(value||'').toLocaleLowerCase('tr').normalize('NFD').replace(/\p{M}/gu,'').replaceAll('ı','i');
@@ -19683,27 +20117,33 @@ function renderJournalRows(trades) {
   function price(value,sym) {
     return Number.isFinite(value) ? fmt(value,resolveSym(sym)?.d ?? 4) : '—';
   }
-  const sorted=trades.slice().sort((a,b)=>(b.t ?? b.entryAt ?? b.anchor ?? 0)-(a.t ?? a.entryAt ?? a.anchor ?? 0));
+  const sortTime=trade=>trade.t ?? trade.entryAt ?? trade.submittedAt ?? trade.anchor ?? 0;
+  const sorted=trades.slice().sort((a,b)=>sortTime(b)-sortTime(a));
+  const hasPaper=trades.some(trade=>trade.source==='paper');
   const rows=sorted.map(trade=>{
     const onChart=trade.source==='projection' && trade.sym===curSym.s && trade.tf===curTf.k && !replay.active && !isLoading && marketFeedOnline;
-    const mark=onChart ? (bars.at(-1)?.c ?? trade.mark) : trade.mark;
-    const pnl=trade.status==='closed' ? trade.pnl : trade.status==='open' ? journalPnl(trade,mark) : null;
-    const source=trade.source==='indicator' ? trade.title : trade.source==='projection' ? 'Long/Short' : 'Elle kayıt';
-    const status=journalLabels[trade.reason || trade.status];
+    const paper=trade.source==='paper';
+    const mark=paper ? paperTradeMark(trade) : onChart ? (bars.at(-1)?.c ?? trade.mark) : trade.mark;
+    const pnl=trade.status==='closed' ? trade.pnl : trade.status==='open' ? (paper?paperOpenPnl(trade,mark):journalPnl(trade,mark)) : null;
+    const source=paper ? 'Deneme · '+paperTypeNames[trade.kind]
+      : trade.source==='indicator' ? trade.title : trade.source==='projection' ? 'Long/Short' : 'Elle kayıt';
+    const status=journalLabels[trade.reason || trade.status] || '—';
     const unit=esc(trade.quote);
     return `<tr><td><b>${esc(trade.sym)}</b><small>${esc(source)}${trade.tf?' · '+esc(trade.tf):''}</small></td>
       <td class="${trade.side==='LONG'?'up':'down'}">${esc(trade.side)}</td>
-      <td>${status}${trade.status==='closed'?`<small>${timestamp(trade.t)}</small>`:''}</td>
+      <td>${status}${trade.t?`<small>${timestamp(trade.t)}</small>`:''}</td>
       <td class="j-amount ${pnl==null?'':pnl>=0?'up':'down'}">${journalMoney(pnl,unit,true)}${trade.status==='open'?'<small>Gerçekleşmemiş</small>':''}</td>
-      <td>${price(trade.entry,trade.sym)}${trade.entryAt?`<small>${timestamp(trade.entryAt)}</small>`:''}</td>
+      <td>${price(trade.entry ?? trade.price,trade.sym)}${trade.entryAt?`<small>${timestamp(trade.entryAt)}</small>`:''}</td>
       <td>${price(trade.stop,trade.sym)}</td><td>${price(trade.target,trade.sym)}</td><td>${price(trade.exit,trade.sym)}</td>
+      ${hasPaper?`<td class="j-amount">${journalMoney(trade.fees ?? trade.entryFee,unit)}</td>`:''}
       <td class="j-amount">${journalMoney(trade.value,unit)}${Number.isFinite(trade.qty)?`<small>${fmt(trade.qty,8)} adet</small>`:''}</td>
       <td>${journalMoney(trade.riskCash,unit)}<small>${journalPercent(trade.tradeRisk)}</small></td>
       <td>${journalMoney(trade.account,unit)}<small>${journalPercent(trade.accountRisk)}</small></td>
       ${journalView==='all'?'<td>'+(trade.note?`<span class="journal-note-small" title="${esc(trade.note)}">${esc(trade.note)}</span>`:'')
         +(trade.source==='manual'?`<button type="button" class="btn" data-jdel="${trade.index}" aria-label="Elle işlem kaydını sil">✕</button>`:'')+'</td>':''}</tr>`;
   });
-  return journalTable(['Parite / Kaynak','Yön','Durum','Kâr / Zarar','Giriş','Stop','Hedef','Çıkış','Büyüklük','İşlem riski','Bakiye / Risk',...(journalView==='all'?['Not']:[])],rows);
+  return journalTable(['Parite / Kaynak','Yön','Durum','Kâr / Zarar','Emir / Giriş','Stop','Hedef','Çıkış',
+    ...(hasPaper?['Komisyon']:[]),'Büyüklük','İşlem riski','Bakiye / Risk',...(journalView==='all'?['Not']:[])],rows);
 }
 const journalBacktestReport={catalog:null,id:'',record:null,pending:false,read:null,error:'',actionStatus:''};
 
@@ -19784,26 +20224,29 @@ function renderJournal() {
   $('#dock').classList.toggle('journal-dashboard',dashboard && journalPanelOpen());
   if (risk) { calcRisk(); return; }
   if (archiveView) { renderJournalBacktests(); return; }
-  const projections=!sourceView ? state.journal.filter(row=>row.source==='projection') : [];
-  const manual=dashboard || journalView==='all'
-    ? state.journal.flatMap((row,index)=>row.source==='projection'?[]:[{...row,index,quote:'USD',source:'manual',status:'closed',reason:'manual'}]) : [];
-  const sources=journalView==='projection' ? [] : journalSources();
+  const paperView=journalView==='paper', drawingsView=journalView==='projection', combined=dashboard || journalView==='all';
+  const projections=drawingsView || combined ? state.journal.filter(row=>row.source==='projection') : [];
+  const paper=paperView || combined ? state.journal.filter(row=>row.source==='paper') : [];
+  const manual=combined
+    ? state.journal.flatMap((row,index)=>row.source==='projection'||row.source==='paper'?[]:[{...row,index,quote:'USD',source:'manual',status:'closed',reason:'manual'}]) : [];
+  const sources=drawingsView || paperView ? [] : journalSources();
   const source=journalSelection(sources);
   const context=journalContext(source);
   const busy=matchesJournalContext(journalRequest,context);
   const snapshot=matchesJournalContext(journalSnapshot,context) ? journalSnapshot : null;
-  const warning=projections.some(row=>row.status!=='closed' && journalBackground.get(row.sym+'|'+row.tf)?.problem);
+  const warning=[...projections,...paper].some(row=>journalTracks(row) && journalBackground.get(journalScanKey(row))?.problem);
   if (sourceView) renderJournalSourcePicker(sources,source,busy);
   const projectionsInfo='Sanal Long/Short işlemleri · Kapanmış mumlarla takip · Brüt sonuç';
   const indicatorInfo=busy ? 'Seçili kaynak hesaplanıyor…' : snapshot?.note ||
     (replay.active ? 'Tekrar oynatma sırasında gösterge günlüğü duraklatıldı.' : isLoading ? 'Grafik verileri yükleniyor…' :
       source ? 'Sonuçları görmek için Hesapla’ya basın.' : 'Hesaplamak için grafikteki bir göstergeyi veya stratejiyi seçin.');
-  const dataScope=snapshot?.rows.length ? source.name+' · Son hesaplama dahil' : 'Çizim ve elle kaydedilen işlemler';
-  const info=sourceView ? indicatorInfo : journalView==='projection' ? projectionsInfo : dataScope+(dashboard?' · '+state.set.tz:'');
-  const message=info+(warning?' · Bazı çizim işlemlerinin mum geçmişi eksik.':'');
+  const dataScope=snapshot?.rows.length ? source.name+' · Son hesaplama dahil' : 'Deneme, çizim ve elle kaydedilen işlemler';
+  const paperInfo='Deneme işlemleri · Komisyon sonrası sonuçlar';
+  const info=sourceView ? indicatorInfo : drawingsView ? projectionsInfo : paperView ? paperInfo : dataScope+(dashboard?' · '+state.set.tz:'');
+  const message=info+(warning?' · Bazı işlemlerin mum geçmişi eksik.':'');
   const status=$('#j-status');
   if (status.textContent!==message) status.textContent=message;
-  const rows=[...projections,...(snapshot?.rows || []),...manual];
+  const rows=[...projections,...paper,...(snapshot?.rows || []),...manual];
   const text=dashboard ? renderJournalDashboard(rows) : renderJournalRows(rows);
   writeJournalHtml(text);
 }
@@ -19858,7 +20301,7 @@ $('#j-list').onclick=event=>{
   const button=event.target.closest('[data-jdel]');
   if (!button) return;
   const i=Number(button.dataset.jdel);
-  if (!state.journal[i] || state.journal[i].source==='projection') return;
+  if (!state.journal[i] || ['projection','paper'].includes(state.journal[i].source)) return;
   state.journal.splice(i,1);
   saveState(); renderJournal();
 };
@@ -22572,6 +23015,8 @@ chartTimezone.onchange = () => {
 };
 
 function renderActivePosition() {
+  renderPaperPositions();
+  if(!paperFormField('StrategyDetails').open) return;
   const out = $('#activePosition');
   const positions = [];
   if (bars.length && !isLoading) {

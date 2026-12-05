@@ -60,7 +60,7 @@ Başarı ölçütleri örnek veri kümesine bağlanır. Kesintiden sonra doğrul
 - **Oturum 12, sunucu alarmları.** Binance Spot fiyat kapanışı ve izleme listesi kuralları, tekil olay kaydı, teslimat durumu ve gecikmeli kilit ekranı testi eklendi. Fiziksel iPhone doğrulaması bekliyor.
 - **Oturum 13, radar, listeler ve etkinlikler.** Filtre setleri tarama listesi, piyasa ve zaman dilimiyle birlikte saklanır. Eşleşmeler seçilerek izleme listesine eklenebilir. Eşleşmeler ve eksik veri satırları CSV olarak indirilebilir. Takvim ülke ve önem seçimlerini saklar ve kaynak kesintisini gösterir.
 - **Oturum 14, cihaz eşitleme.** Adlı grafik düzenleri, çizimler ve izleme listeleri tek kullanımlık bir kodla bağlanan cihazlarda eşitlenir. Çevrimdışı düzenlemeler yeniden bağlanınca birleşir. Geçmiş bir sürüm geri yüklenebilir.
-- **Sıradaki modül.** Simülasyon işlemleri. Grafikten deneme emirleri, açık pozisyonlar ve işlem günlüğü.
+- **Oturum 15, simülasyon işlemleri.** Grafikten piyasa, limit ve stop giriş emirleri verilebilir. Bekleyen emirler ve açık pozisyonlar İşlemler panelinden yönetilir. Kapanışlar ve net sonuçlar İşlem günlüğüne kaydedilir.
 
 ### Oturum 2 ölçüm kaydı
 
@@ -258,4 +258,18 @@ cd cloudflare
 npm test
 cd ..
 node tests/chart-performance/run.cjs index.html tests/workspace-sync/scenario.js tests/workspace-sync/seed.js
+```
+
+
+### Oturum 15 simülasyon işlemleri doğrulaması
+
+- **İşlemler → Deneme emri**, grafiğin sağ tık menüsü ve görünürse grafikteki **AL / SAT** düğmeleri aynı emir kartını açar. Sağ tıkla seçilen fiyat emir kartına gelir. Mobilde **Pine → İşlemler** bölümünden açılabilir.
+- Piyasa emri açık seans ve güncel grafik verisiyle son grafik fiyatından gerçekleşir. Limit, stop giriş, stop ve hedef, emrin verildiği zaman dilimindeki sonraki tam mumlar kapanınca değerlendirilir. Mevcut mumun emir öncesi fiyat aralığı kullanılmaz. Açılış boşluğunda aşılmış seviyeler açılış fiyatından işlenir. Mum içi sıra en yakın uçtan tahmin edilir. Eşit uzaklıkta pozisyonun aleyhindeki uç öne alınır.
+- Emir ve pozisyon, oluşturulduğu piyasa kaynağı ve zaman dilimine bağlıdır. Binance serisinde arada eksik mum varsa sonraki dolum bekletilir. Replay ve duraklatılmış akışta simülasyon ilerlemez. Piyasa fiyatı ve sonuçlar emir defteri, teminat ve sözleşme çarpanı içermeyen, adet bazlı bir simülasyondur.
+- **İşlemler** paneli bekleyen emirleri, açık pozisyonları, son izlenen fiyatı ve tahmini net kâr veya zararı gösterir. Komisyon her dolumda hesaplanır. Açık net sonuca tahmini kapanış komisyonu da dahildir. **İşlem günlüğü → Simülasyon** emir geçmişini, **Ana Tablo** kapanan pozisyonların net sonucunu gösterir. İptaller kâr ve zarar toplamına girmez. Emir ve pozisyon durumu tarayıcıda saklanır.
+- Motor testleri piyasa, limit ve stop girişini, açık mumların atlanmasını, çift temas sırasını, açılış boşluğunu, eksik mumları ve komisyonu doğrular. Chromium senaryosu 1366, 390 ve 320 piksel genişlikte emir kartını, grafik seviyesini, seçili olmayan paritede takip, iptal ve kapanışı, Replay kısıtını ve sayfa yenilemesi sonrasında günlük kaydını sınar.
+
+```sh
+node --test tests/*.test.mjs
+node tests/chart-performance/run.cjs index.html tests/paper-orders/scenario.js tests/paper-orders/seed.js
 ```
