@@ -52,7 +52,8 @@ Başarı ölçütleri örnek veri kümesine bağlanır. Kesintiden sonra doğrul
 - **Oturum 4, çizim ve çalışma alanı.** Adlı düzenler bütün paritelerin çizimlerini saklar. Çizim ayarlarında kapsam aynı düzendeki parite veya tek panel olarak seçilebilir. Geri alma geçmişi düzen ve pariteye bağlıdır. Eski düzenler, otomatik kayıtlar ve JSON yedekleri test edildi.
 - **Oturum 5, çoklu grafik eşitlemesi.** Yan yana ve alt alta ikili düzende her fiyat grafiği kendi görünümünü, ölçeğini, paritesini ve zaman dilimini kullanır. Parite ve zaman dilimi eşitlemesi bağımsız açılır ve kapatılır. Görünümler ile eşitleme tercihleri düzen kayıtlarına ve JSON yedeğine dahil edilir.
 - **Oturum 6, çoklu grafik imleç ve gezinme.** İki, üç ve dört grafikli düzenlerde paneller bağımsız kaydırılıp yakınlaştırılabilir. İmleç ve tarih aralığı eşitlemesi ayrı ayrı seçilir. Panel tek başına büyütülüp aynı düzene dönülebilir.
-- **Sıradaki oturum.** Pine ve MTF temeli. RSI, EMA, ARSI MTF, CZF ve OI için aynı OHLCV kesitiyle kapanış karşılaştırmaları ve desteklenmeyen Pine işlevleri için tanı mesajları.
+- **Oturum 7, Pine ve MTF temeli.** Üst zaman dilimi verisi onaylandığı grafik mumunda görünür. Alt zaman dilimi istekleri ilgili grafik mumunun içindeki veriyi kullanır. Pine editörü bilinen destek dışı komutların adını ve satırını gösterir. Kapanış karşılaştırmalarının kapsamı aşağıdadır.
+- **Sıradaki oturum.** Pine canlı yürütme. Açık mum değişiklikleri, sayfa yenilendikten sonra kapanış sinyalleri, seans boşlukları ve alarm koşulları.
 
 ### Oturum 2 ölçüm kaydı
 
@@ -130,4 +131,23 @@ node tests/chart-performance/run.cjs index.html tests/split-sync/scenario.js tes
 
 ```sh
 node tests/chart-performance/run.cjs index.html tests/split-navigation/scenario.js tests/split-navigation/seed.js
+```
+
+### Oturum 7 Pine kapanış doğrulaması
+
+Hesaplar sabit üretilmiş verilerde, aynı mumlar üzerinde çalışan bağımsız formüllerle karşılaştırıldı. Üst ve alt zaman dilimi eşlemesi, boşluklar, erken kapanan seanslar ve yalnızca çağrıldığında ilerleyen yerel seri geçmişi ayrıca sınandı. Canlı borsa akışındaki TradingView sinyal tarihleri bu karşılaştırmanın dışındadır. [Pine zaman dilimi istekleri](https://www.tradingview.com/pine-script-docs/concepts/other-timeframes-and-data/) · [Pine yürütme modeli](https://www.tradingview.com/pine-script-docs/language/execution-model/)
+
+| Gösterge | Grafik mumları | Karşılaştırılan sonuç |
+| --- | ---: | --- |
+| EMA ve RSI | 360 | EMA ve Wilder RSI değerleri |
+| ARSI MTF | 1.800 saatlik | ARSI ve sinyal ortalamasının grafik, 30 dk, 4 sa ve 1 gün serileri |
+| CZF | 360 adet 4 saatlik | Altı AVWAP çizgisi ve HH, LH, LL, HL pivot konumları |
+| OI | 280 | İki harici sözleşmenin miktar ve USD bazlı mumları ile açık pozisyon değişimi |
+
+Chromium 1366, 390 ve 320 px genişlikte Pine editörünün hatalı satırı seçmesini, geçersiz kodda kayıtlı göstergeyi korumasını ve kod düzeltilince grafiğin sonuç üretmesini doğruladı. Aynı genişliklerde arka plan ve ana Pine motorunun CZF, OI, SMA ve RSI çıktıları tekrar karşılaştırıldı.
+
+```sh
+node --test tests/*.test.mjs
+node tests/chart-performance/run.cjs index.html tests/pine-editor/scenario.js tests/pine-editor/seed.js
+node tests/chart-performance/run.cjs
 ```

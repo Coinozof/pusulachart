@@ -3230,11 +3230,11 @@ function tokenize(s){
   const t=[];let i=0,m;const R=[[/^(\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+)/,'n'],[/^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*/,'i'],[/^(==|!=|<=|>=|:=|=>|\+=|-=|\*=|\/=|%=)/,'o']];
   while(i<s.length){const ch=s[i];
     if(/\s/.test(ch)){i++;continue}
-    if(ch==='"'||ch==="'"){let j=i+1;while(j<s.length&&s[j]!==ch){if(s[j]==='\\')j++;j++}t.push({k:'s',v:JSON.stringify(s.slice(i+1,j).replace(/\\(.)/g,'$1'))});i=j+1;continue}
+    if(ch==='"'||ch==="'"){let j=i+1;while(j<s.length&&s[j]!==ch){if(s[j]==='\\')j++;j++}t.push({k:'s',v:JSON.stringify(s.slice(i+1,j).replace(/\\(.)/g,'$1')),at:i});i=j+1;continue}
     const rest=s.slice(i);
-    if(ch==='#'&&(m=rest.match(/^#[0-9a-fA-F]{3,8}/))){t.push({k:'s',v:JSON.stringify(m[0])});i+=m[0].length;continue}
-    let hit=false;for(const [re,k] of R){if(m=rest.match(re)){t.push({k,v:m[0]});i+=m[0].length;hit=true;break}}
-    if(!hit){t.push({k:'o',v:ch});i++}
+    if(ch==='#'&&(m=rest.match(/^#[0-9a-fA-F]{3,8}/))){t.push({k:'s',v:JSON.stringify(m[0]),at:i});i+=m[0].length;continue}
+    let hit=false;for(const [re,k] of R){if(m=rest.match(re)){t.push({k,v:m[0],at:i});i+=m[0].length;hit=true;break}}
+    if(!hit){t.push({k:'o',v:ch,at:i});i++}
   }return t;
 }
 
@@ -3243,9 +3243,9 @@ function logicalLines(code){
   const raw=code.replace(/\r/g,'').split('\n'),out=[];let buf=null;
   const strip=l=>{let q=null,o='';for(let i=0;i<l.length;i++){const c=l[i];if(q){o+=c;if(c==='\\'){o+=l[++i]||'';}else if(c===q)q=null}else if(c==='"'||c==="'"){q=c;o+=c}else if(c==='/'&&l[i+1]==='/')break;else o+=c}return o.replace(/\s+$/,'')};
   const depth=s=>{let d=0,q=null;for(let i=0;i<s.length;i++){const c=s[i];if(q){if(c==='\\')i++;else if(c===q)q=null}else if(c==='"'||c==="'")q=c;else if('([{'.includes(c))d++;else if(')]}'.includes(c))d--}return d};
-  for(const r0 of raw){const l=strip(r0);if(!l.trim()&&!buf)continue;
-    if(buf){buf.txt+=' '+l.trim();if(depth(buf.txt)<=0&&!/[,+\-*\/?:&|=<>(]\s*$|\b(and|or)\s*$/.test(buf.txt)){out.push(buf);buf=null}continue}
-    const ind=l.match(/^[ \t]*/)[0].replace(/\t/g,'    ').length;const o={ind,txt:l.trim()};
+  for(let i=0;i<raw.length;i++){const l=strip(raw[i]);if(!l.trim()&&!buf)continue;
+    if(buf){if(l.trim())buf.parts.push([buf.txt.length+1,i+1]);buf.txt+=' '+l.trim();if(depth(buf.txt)<=0&&!/[,+\-*\/?:&|=<>(]\s*$|\b(and|or)\s*$/.test(buf.txt)){out.push(buf);buf=null}continue}
+    const ind=l.match(/^[ \t]*/)[0].replace(/\t/g,'    ').length;const o={ind,txt:l.trim(),line:i+1,parts:[]};
     if(depth(o.txt)>0||/[,+\-*\/?:&|<>]\s*$|\b(and|or)\s*$|=>\s*$/.test(o.txt)&&!/=>\s*$/.test(o.txt)){buf=o}else out.push(o);
   }if(buf)out.push(buf);return out;
 }
@@ -3287,10 +3287,10 @@ function compile(code,compatV6=false){
         const head=v.split('.')[0];
         if(v.includes('.')&&NS.has(head)){o+=v+' ';continue}
         if(sc.loc.has(head)){
-          if(compatV6&&sc.fn&&nx&&nx.v==='['&&!v.includes('.')){sc.hist.add(v);o+='$localAt('+JSON.stringify(v)+',l_'+v+',(';fr.push({t:'hist',hx:1});p++;continue}
+          if(sc.fn&&nx&&nx.v==='['&&!v.includes('.')){sc.hist.add(v);o+='$localAt('+JSON.stringify(v)+',l_'+v+',(';fr.push({t:'hist',hx:1});p++;continue}
           o+='l_'+v+' ';continue
         }
-        if(compatV6&&sourceInputs.has(v)&&!(nx&&nx.v==='[')){o+='$contextSource('+JSON.stringify(v)+',v_'+v+'[i]) ';continue}
+        if(sourceInputs.has(v)&&!(nx&&nx.v==='[')){o+='$contextSource('+JSON.stringify(v)+',v_'+v+'[i]) ';continue}
         if(series.has(head)&&!BSER.includes(head)){
           if(nx&&nx.v==='['){o+='v_'+head+'[i-(';fr.push({t:'hist',u:1});p++;continue}
           o+='v_'+v.replace('.','.')+(v.includes('.')?'':'[i]')+' ';if(v.includes('.'))o=o.replace('v_'+v,'v_'+head+'[i]'+v.slice(head.length));continue}
@@ -3378,7 +3378,7 @@ function compile(code,compatV6=false){
       if(m[3]){st.push(stmtInlineRaw(m[3],f))}else{const bi=pos<L.length&&L[pos].ind>ln.ind?L[pos].ind:-1;if(bi>=0)while(pos<L.length&&L[pos].ind>=bi){if(L[pos].ind>bi){pos++;continue}st.push(stmtRaw(f))}}
       let last=st.length?st.pop():'';
       if(last&&typeof last==='object')last=(last.js||'')+(last.ret!==undefined?last.ret:'');
-      const tracked=compatV6?ps.filter(p=>f.hist.has(p)).map(p=>'$localPut('+JSON.stringify(p)+',l_'+p+');').join(''):'';
+      const tracked=ps.filter(p=>f.hist.has(p)).map(p=>'$localPut('+JSON.stringify(p)+',l_'+p+');').join('');
       fns.push('function f_'+m[1]+'('+ps.map(p=>'l_'+p).join(',')+'){'+(()=>{const ex=[...f.loc].filter(x=>!ps.includes(x)).map(x=>'l_'+x);return ex.length?'var '+ex.join(',')+';':''})()+tracked+st.map(x=>typeof x==='object'?(x.js||'')+(x.ex?x.ex+';':''):x).join('')+last+'}');
       return ''}
     if(/^switch\b/.test(t))return '{let $rs'+(++cu)+'=NaN;'+condGen(ln,sc,'$rs'+cu)+'}';
@@ -3416,9 +3416,9 @@ function compile(code,compatV6=false){
     if(m=t.match(/^(var\s+|varip\s+)?(?:(?:int|float|bool|string|color|line|box|label|table|series|simple|const|array<[^>]*>|map<[^>]*>|\w+\[\])\s+)*([A-Za-z_]\w*)\s*(:=|=(?!=)|\+=|-=|\*=|\/=|%=)\s*(.+)$/)){
       const n=m[2],op=m[3],rhs=m[4];if(!sc.fn){series.add(n);if(m[1])vars.add(n)}else sc.loc.add(n);
       const lhs=sc.fn?'l_'+n:'v_'+n+'[i]';
-      const localStore=compatV6&&sc.fn&&sc.hist.has(n)?'$localPut('+JSON.stringify(n)+','+lhs+');':'';
+      const localStore=sc.fn&&sc.hist.has(n)?'$localPut('+JSON.stringify(n)+','+lhs+');':'';
       const rhsCode=X(rhs,sc);
-      if(compatV6&&!sc.fn&&/^input\.source\s*\(/.test(rhs)){sourceInputs.add(n);return lhs+'=$rememberSource('+JSON.stringify(n)+','+rhsCode+');'}
+      if(!sc.fn&&/^input\.source\s*\(/.test(rhs)){sourceInputs.add(n);return lhs+'=$rememberSource('+JSON.stringify(n)+','+rhsCode+');'}
       if(op.length===2&&op!==':=')return lhs+'='+lhs+op[0]+'('+rhsCode+');'+localStore;
       return (m[1]&&!sc.fn?'if(!$init['+JSON.stringify(n)+']||i===0){':'')+lhs+'='+rhsCode+';'+localStore+(m[1]&&!sc.fn?'}':'')}
     return X(t,sc)+';';
@@ -3434,10 +3434,16 @@ function compile(code,compatV6=false){
 /* ---------- 5) ÇALIŞMA ZAMANI ---------- */
 const tfSec=s=>{s=String(s||'').trim();if(!s)return 0;const m=s.match(/^(\d*)([SDWMmh]?)$/i);if(!m)return 0;const k=+(m[1]||1),u=m[2];if(u==='S')return k;if(u==='D'||u==='d')return 86400*k;if(u==='W'||u==='w')return 604800*k;if(u==='M')return 2592000*k;if(u==='h'||u==='H')return 3600*k;return 60*k};
 const bucket=(t,sec)=>{if(sec>=2592000)return Math.floor((d=>d.getUTCFullYear()*12+d.getUTCMonth())(new Date(t))/Math.round(sec/2592000));if(sec>=604800)return Math.floor((t/86400000+3)/(7*Math.round(sec/604800)));if(sec>=86400)return Math.floor(t/86400000/Math.round(sec/86400));return Math.floor(t/1000/sec)};
+const timeframeEnd=(time,seconds)=>{
+  if(seconds>=2592000){const d=new Date(time),months=Math.round(seconds/2592000);const k=d.getUTCFullYear()*12+d.getUTCMonth();const next=Math.floor(k/months)*months+months;return Date.UTC(Math.floor(next/12),next%12,1)}
+  if(seconds>=604800){const days=7*Math.round(seconds/604800);return ((Math.floor((time/864e5+3)/days)+1)*days-3)*864e5}
+  return (Math.floor(time/(seconds*1000))+1)*seconds*1000;
+};
+const candleEnd=(bar,sec)=>bar.closeTime||timeframeEnd(bar.t,sec);
 const rsCache=new WeakMap();
 function resample(bars,sec){let m=rsCache.get(bars);if(!m){m={};rsCache.set(bars,m)}if(m[sec])return m[sec];
   const h=[],map=new Array(bars.length);let lk=null;
-  bars.forEach((b,i)=>{const k=bucket(b.t,sec);if(k!==lk){h.push({t:b.t,o:b.o,h:b.h,l:b.l,c:b.c,v:b.v||0});lk=k}else{const x=h[h.length-1];x.h=Math.max(x.h,b.h);x.l=Math.min(x.l,b.l);x.c=b.c;x.v+=b.v||0}map[i]=h.length-1});
+  bars.forEach((b,i)=>{const k=bucket(b.t,sec);if(k!==lk){h.push({t:b.t,closeTime:timeframeEnd(b.t,sec),o:b.o,h:b.h,l:b.l,c:b.c,v:b.v||0});lk=k}else{const x=h[h.length-1];x.h=Math.max(x.h,b.h);x.l=Math.min(x.l,b.l);x.c=b.c;x.v+=b.v||0}map[i]=h.length-1});
   return m[sec]={h,map}}
 const preC=new WeakMap();
 function pre(bars){let p=preC.get(bars);if(p)return p;p={tr:[],obv:[],vwap:[],ad:[],pvt:[],iii:[]};let o=0,pv=0,sv=0,sp=0,ld=-1,ad=0;
@@ -3474,10 +3480,11 @@ function makeRT(bars,opt){
   $.$localPut=(name,value)=>{const s=S('local:'+name),i=ci();if(s.i===i)s.b[s.b.length-1].value=value;else{s.i=i;s.b.push({i,value})}return value};
   $.$localAt=(name,value,offset)=>{
     if(offset===0)return value;
-    const history=S('local:'+name).b,target=ci()-offset;
-    let lo=0,hi=history.length-1,best=-1;
-    while(lo<=hi){const mid=(lo+hi)>>1;if(history[mid].i<=target){best=mid;lo=mid+1}else hi=mid-1}
-    return best===-1?NaN:history[best].value;
+    if(!Number.isInteger(offset)||offset<0)return NaN;
+    const history=S('local:'+name).b;
+    // A local scope commits a history sample only on bars where that scope executes.
+    const index=history.length-offset-(history.at(-1)?.i===ci()?1:0);
+    return history[index]?.value??NaN;
   };
   $.fixnan=(id,x)=>{const s=S(id);if(!isn(x))s.p=x;return s.p===undefined?NaN:s.p};
   /* --- math/str/color --- */
@@ -3491,7 +3498,18 @@ function makeRT(bars,opt){
   const T={};
   T.sma=(id,x,n)=>{const s=S(id);if(!compatV6||!isn(x))s.b.push(x);const w=win(s,n);return w?sum(w)/n:NaN};
   T.ema=(id,x,n)=>{const s=S(id);if(isn(x))return s.p===undefined?NaN:s.p;const a=2/(n+1);s.p=s.p===undefined?x:a*x+(1-a)*s.p;return s.p};
-  T.rma=(id,x,n)=>{const s=S(id);if(!compatV6||!isn(x))s.b.push(x);if(s.p===undefined){const w=win(s,n);if(!w||w.some(isn))return NaN;s.p=sum(w)/n;return s.p}if(isn(x))return s.p;s.p=(x+(n-1)*s.p)/n;return s.p};
+  T.rma=(id,x,n)=>{
+    const s=S(id);
+    if(isn(x))return s.p??NaN;
+    if(s.p===undefined){
+      s.b.push(x);
+      const w=win(s,n);
+      if(!w)return NaN;
+      s.p=sum(w)/n;
+      s.b=[];
+    }else s.p=(x+(n-1)*s.p)/n;
+    return s.p;
+  };
   T.wma=(id,x,n)=>{const s=S(id);s.b.push(x);const w=win(s,n);if(!w||w.some(isn))return NaN;let t=0;w.forEach((v,k)=>t+=v*(k+1));return t/(n*(n+1)/2)};
   T.vwma=(id,x,n)=>{const s=S(id);s.b.push(x*(cb().v||0));(s.v=s.v||[]).push(cb().v||0);const a=s.b.length-n;if(a<0)return NaN;const sv=s.v.slice(a).reduce((p,q)=>p+q,0);return sv?sum(s.b.slice(a))/sv:NaN};
   T.swma=(id,x)=>{const s=S(id);s.b.push(x);const w=win(s,4);return w?(w[0]+2*w[1]+2*w[2]+w[3])/6:NaN};
@@ -3517,7 +3535,12 @@ function makeRT(bars,opt){
   T.change=(id,x,n)=>{n=n||1;const s=S(id);s.b.push(x);const l=s.b.length;return l>n?x-s.b[l-1-n]:NaN};
   T.mom=T.change;T.roc=(id,x,n)=>{const s=S(id);s.b.push(x);const l=s.b.length;return l>n?100*(x-s.b[l-1-n])/s.b[l-1-n]:NaN};
   T.cum=(id,x)=>{const s=S(id);s.p=(s.p||0)+(isn(x)?0:x);return s.p};
-  T.rsi=(id,x,n)=>{const s=S(id),ch=s.l===undefined?NaN:x-s.l;s.l=x;const u=T.rma(id+'u',isn(ch)?NaN:Math.max(ch,0),n),d=T.rma(id+'d',isn(ch)?NaN:Math.max(-ch,0),n);return isn(u)||isn(d)?NaN:d===0?100:u===0?0:100-100/(1+u/d)};
+  T.rsi=(id,x,n)=>{
+    const s=S(id),ch=s.l===undefined||isn(x)?NaN:x-s.l;
+    if(!isn(x))s.l=x;
+    const u=T.rma(id+'u',Math.max(ch,0),n),d=T.rma(id+'d',Math.max(-ch,0),n);
+    return isn(u)||isn(d)?NaN:d===0?100:u===0?0:100-100/(1+u/d);
+  };
   T.atr=(id,n)=>T.rma(id,pre(rt.c.bars).tr[rt.c.i],n);
   T.crossover=(id,a,b)=>{const s=S(id),r=s.pa!==undefined&&s.pa<=s.pb&&a>b;s.pa=a;s.pb=b;return r};
   T.crossunder=(id,a,b)=>{const s=S(id),r=s.pa!==undefined&&s.pa>=s.pb&&a<b;s.pa=a;s.pb=b;return r};
@@ -3678,21 +3701,29 @@ function makeRT(bars,opt){
   /* --- çizim nesneleri --- */
   const cap=(arr,o)=>{arr.push(o);if(compatV6?arr.filter(q=>!q.d).length>500:arr.length>500){const d=arr.find(q=>!q.d);if(d)d.d=true;}return o};
   $.line=KP({new:(...a)=>{const o=sig(['x1','y1','x2','y2','xloc','extend','color','style','width'],a);o.t='line';return cap(rt.out.lines,o)},delete:l=>{if(l)l.d=true},set_x1:(l,x)=>{l.x1=x},set_x2:(l,x)=>{l.x2=x},set_y1:(l,y)=>{l.y1=y},set_y2:(l,y)=>{l.y2=y},set_xy1:(l,x,y)=>{l.x1=x;l.y1=y},set_xy2:(l,x,y)=>{l.x2=x;l.y2=y},set_color:(l,c)=>{l.color=c},set_style:(l,v)=>{l.style=v},set_width:(l,v)=>{l.width=v},set_extend:(l,e)=>{l.extend=e},get_y2:l=>l.y2,get_y1:l=>l.y1,get_x1:l=>l.x1,get_x2:l=>l.x2});
-  $.box=KP({new:(...a)=>{const o=sig(['left','top','right','bottom','border_color','border_width','border_style','extend','xloc','bgcolor','text','text_size','text_color'],a);o.t='box';return cap(rt.out.boxes,o)},delete:b=>{if(b)b.d=true},set_right:(b,x)=>{b.right=x},set_left:(b,x)=>{b.left=x},set_top:(b,y)=>{b.top=y},set_bottom:(b,y)=>{b.bottom=y},set_bgcolor:(b,c)=>{b.bgcolor=c},set_border_color:(b,c)=>{b.border_color=c},set_text_color:(b,c)=>{b.text_color=c},set_text:(b,t)=>{b.text=t},get_top:b=>b.top,get_bottom:b=>b.bottom,get_left:b=>b.left,get_right:b=>b.right});
+  $.box=KP({new:(...a)=>{const o=sig(['left','top','right','bottom','border_color','border_width','border_style','extend','xloc','bgcolor','text','text_size','text_color'],a);o.t='box';return cap(rt.out.boxes,o)},delete:b=>{if(b)b.d=true},set_right:(b,x)=>{b.right=x},set_left:(b,x)=>{b.left=x},set_extend:(b,value)=>{b.extend=value},set_top:(b,y)=>{b.top=y},set_bottom:(b,y)=>{b.bottom=y},set_bgcolor:(b,c)=>{b.bgcolor=c},set_border_color:(b,c)=>{b.border_color=c},set_text_color:(b,c)=>{b.text_color=c},set_text:(b,t)=>{b.text=t},get_top:b=>b.top,get_bottom:b=>b.bottom,get_left:b=>b.left,get_right:b=>b.right});
   $.label=KP({new:(...a)=>{const o=sig(['x','y','text','xloc','yloc','color','style','textcolor','size','textalign','tooltip'],a);o.t='label';o.barIndex=rt.i;o.signalText=o.text;return cap(rt.out.labels,o)},delete:l=>{if(l)l.d=true},set_xy:(l,x,y)=>{l.x=x;l.y=y},set_x:(l,x)=>{l.x=x},set_y:(l,y)=>{l.y=y},set_text:(l,t)=>{l.text=t},set_color:(l,c)=>{l.color=c},set_textcolor:(l,c)=>{l.textcolor=c},set_style:(l,v)=>{l.style=v},set_size:(l,v)=>{l.size=v},set_tooltip:(l,v)=>{l.tooltip=v}});
   /* --- array --- */
   const A=()=>[];$.array={new_float:A,new_int:A,new_bool:A,new_string:A,new_color:A,new_box:A,new_line:A,new_label:A,new:A,from:(...a)=>a,push:(a,v)=>{a.push(v)},pop:a=>a.pop(),shift:a=>a.shift(),unshift:(a,v)=>{a.unshift(v)},get:(a,k)=>k<0?a[a.length+k]:a[k],set:(a,k,v)=>{a[k]=v},size:a=>a.length,clear:a=>{a.length=0},remove:(a,k)=>a.splice(k,1)[0],first:a=>a[0],last:a=>a[a.length-1],sum:a=>a.reduce((p,q)=>p+q,0),min:a=>Math.min(...a),max:a=>Math.max(...a),avg:a=>a.reduce((p,q)=>p+q,0)/a.length,includes:(a,v)=>a.includes(v),indexof:(a,v)=>a.indexOf(v)};
   /* --- timeframe / syminfo / barstate --- */
   const sec=tfSec(rt.tf)||60;
-  $.timeframe={period:rt.tf,multiplier:Math.max(1,sec<86400?Math.round(sec/60):1),isintraday:sec<86400,isdaily:sec>=86400&&sec<604800,isweekly:sec>=604800&&sec<2592000,ismonthly:sec>=2592000,isseconds:false,in_seconds:tf=>tfSec(tf||rt.tf),from_seconds:s=>String(s/60),change:(tf)=>{const s=tfSec(tf)||sec,i=rt.c.i,B=rt.c.bars;return i===0||bucket(B[i].t,s)!==bucket(B[i-1].t,s)}};
+  const contextSeconds=()=>rt.c.seconds||sec;
+  $.timeframe={
+    get period(){return rt.c.frame||rt.tf},
+    get multiplier(){return Math.max(1,Math.round(contextSeconds()/(contextSeconds()<60?1:contextSeconds()<86400?60:contextSeconds()<604800?86400:contextSeconds()<2592000?604800:2592000)))},
+    get isintraday(){return contextSeconds()<86400},
+    get isdaily(){return contextSeconds()>=86400&&contextSeconds()<604800},
+    get isweekly(){return contextSeconds()>=604800&&contextSeconds()<2592000},
+    get ismonthly(){return contextSeconds()>=2592000},
+    get isseconds(){return contextSeconds()<60},
+    in_seconds:tf=>tfSec(tf||rt.c.frame||rt.tf),from_seconds:s=>String(s/60),
+    change:tf=>{const s=tfSec(tf)||contextSeconds(),i=rt.c.i,B=rt.c.bars;return i===0||bucket(B[i].t,s)!==bucket(B[i-1].t,s)}
+  };
   $.ticker_f=symbol=>String(symbol||opt.sym||'').split(':').at(-1);
   $.format=K();
   $.syminfo={tickerid:opt.sym||'SYMBOL',ticker:opt.sym||'SYMBOL',basecurrency:opt.basecurrency||String(opt.sym||'').split(':').pop().replace(/(?:USDT|USDC|BUSD|USD|EUR|TRY)(?:\.P)?$/i,''),prefix:'',mintick:opt.mintick||0.01,pointvalue:1,currency:'USD',type:'crypto',timezone:'Etc/UTC',description:opt.sym||''};
   if(opt.symbolInfo)Object.assign($.syminfo,opt.symbolInfo);
   $.barstate={get isfirst(){return rt.i===0},get islast(){return rt.i===n-1},get ishistory(){return rt.i<n-1||(compatV6&&opt.lastConfirmed!==false)},get isrealtime(){return rt.i===n-1&&(!compatV6||opt.lastConfirmed===false)},get isconfirmed(){return rt.i<n-1||opt.lastConfirmed!==false},get islastconfirmedhistory(){return rt.i===n-(compatV6&&opt.lastConfirmed!==false?1:2)}};
-  /* --- request.security (MTF) --- */
-  const request={security:(id,sym,tf,fn,...r)=>{const o=sig(['gaps','lookahead'],r);const s=tfSec(tf);if(typeof fn!=='function')return fn;if(!s||s===sec)return fn();const st=S(id),R=resample(bars,s),j=R.map[rt.i],target=(o.lookahead===true||o.lookahead==='lookahead_on')?j:j-1;if(st.k===undefined)st.k=-1;const save=rt.c;while(st.k<target){st.k++;rt.c={bars:R.h,i:st.k,tag:'#'+s};try{st.v=fn()}finally{rt.c=save}}return target<0?NaN:st.v},security_lower_tf:()=>NaN};
-  $.request=request;
   /* ===== MOTOR GENİŞLETMELERİ (v2): HX, UDT, yöntemler, map/matrix, array, str, ta, zaman, tablo, mum ===== */
   $.HX=(id,v,k)=>{const s=S('hx'+id),i=rt.c.i;s.b[i]=v;k=k|0;if(k<0||k>i)return NaN;const r=s.b[i-k];return r===undefined?NaN:r};
   $.$new=(name,fields,a)=>{const o={__t:name};const l=a[a.length-1],nm=l&&typeof l==='object'&&l.__n;const ps=nm?a.slice(0,-1):a;fields.forEach(([n,d],k)=>{o[n]=nm&&n in l?l[n]:(k<ps.length?ps[k]:d())});return o};
@@ -3790,64 +3821,86 @@ function makeRT(bars,opt){
   rt.out.need=[];const needSet=new Set();
   const extBars=(sym,tf)=>{if(!opt.ext)return null;const key=sym+'|'+tf;const b=opt.ext(sym,tf);if(!b&&!needSet.has(key)){needSet.add(key);rt.out.need.push({sym,tf})}return b};
   const idxAt=(h,t)=>{let lo=0,hi=h.length-1,r=-1;while(lo<=hi){const m=(lo+hi)>>1;if(h[m].t<=t){r=m;lo=m+1}else hi=m-1}return r};
-  const evalCtx=(fn,bs,k,tag)=>{const sv=rt.c;rt.c={bars:bs,i:k,tag};try{return fn()}finally{rt.c=sv}};
+  const evalCtx=(fn,bs,k,tag,seconds,symbol,frame)=>{
+    const sv=rt.c;rt.c={bars:bs,i:k,tag:sv.tag+tag,seconds,symbol,frame};
+    try{return fn()}finally{rt.c=sv}
+  };
   const requested=new Map();
-  const compatibleSecurity=(id,sym,tf,fn,o)=>{
-    const keyTf=String(tf||rt.tf),targetSec=tfSec(keyTf)||sec;
-    const keySym=String(sym||opt.sym||''),isChart=keySym===String(opt.sym||'');
-    const normalizeTf=opt.normalizeTf||((value)=>String(value).replace(/^([DWM])$/,'1$1'));
-    if(isChart&&(opt.strictMtf?normalizeTf(keyTf)===normalizeTf(rt.tf):targetSec===sec))return fn();
-    const requestKey=keySym+'|'+keyTf;
-    if(!requested.has(requestKey)){
-      const external=extBars(keySym,keyTf);
-      if(external&&external.length)requested.set(requestKey,external);
-      else if(!opt.strictMtf&&isChart&&targetSec>sec)requested.set(requestKey,resample(bars.slice(),targetSec).h);
-      else requested.set(requestKey,null);
+  const normalizeTf=opt.normalizeTf||((value)=>String(value).replace(/^([DWM])$/,'1$1'));
+  function requestedBars(symbol,tf,seconds,chart){
+    const key=symbol+'|'+tf+'|'+chart.tag;
+    if(!requested.has(key)){
+      const external=extBars(symbol,tf);
+      const sameSymbol=symbol===(chart.symbol||String(opt.sym||''));
+      const fallback=!opt.strictMtf&&sameSymbol&&seconds>(chart.seconds||sec)
+        ?()=>resample(chart.bars.slice(),seconds).h : ()=>null;
+      requested.set(key,external?.length ? external : fallback());
     }
-    const input=requested.get(requestKey);
+    return requested.get(key);
+  }
+  function security(id,sym,tf,fn,...r){
+    if(typeof fn!=='function')return fn;
+    const o=sig(['gaps','lookahead'],r), chart=rt.c, chartSec=chart.seconds||sec;
+    const keyTf=String(tf||chart.frame||rt.tf),targetSec=tfSec(keyTf);
+    const keySym=String(sym||opt.sym||''), chartSym=chart.symbol||String(opt.sym||'');
+    if(!targetSec)return NaN;
+    if(keySym===chartSym && (chart.seconds ? targetSec===chartSec
+      : opt.strictMtf ? normalizeTf(keyTf)===normalizeTf(rt.tf) : targetSec===chartSec))return fn();
+    const input=requestedBars(keySym,keyTf,targetSec,chart);
     if(!input)return NaN;
-    const timeframeEnd=(time,s)=>{
-      if(s>=2592000){const d=new Date(time),months=Math.round(s/2592000);return Date.UTC(d.getUTCFullYear(),Math.floor(d.getUTCMonth()/months)*months+months,1)}
-      if(s>=604800){const days=7*Math.round(s/604800);return ((Math.floor((time/864e5+3)/days)+1)*days-3)*864e5}
-      return (Math.floor(time/(s*1000))+1)*s*1000;
-    };
-    const realtime=rt.i===n-1&&opt.lastConfirmed===false;
+    const candle=cb(), time=candle.t, chartEnd=candleEnd(candle,chartSec);
+    const realtime=chart.bars===bars&&rt.i===n-1&&opt.lastConfirmed===false;
     const lookahead=o.lookahead===true||o.lookahead==='lookahead_on';
-    const chartBar=cb(),time=chartBar.t;
-    const chartEnd=chartBar.closeTime||timeframeEnd(time,sec);
     const evaluationTime=realtime?Math.max(time,Math.min(chartEnd-1,opt.nowMs??Date.now())):chartEnd-1;
-    let target=idxAt(input,lookahead&&!realtime?time:evaluationTime);
-    const closeTime=bar=>bar.closeTime||timeframeEnd(bar.t,targetSec);
-    if(!lookahead&&!realtime&&target>=0&&closeTime(input[target])>chartEnd)target--;
-    if(opt.continuousMtf&&evaluationTime>=closeTime(input.at(-1))&&
-        (targetSec<sec||evaluationTime>=closeTime(input.at(-1))+targetSec*1000))return NaN;
-    if(target<0)return NaN;
-    const st=S('request:'+id);
-    if(st.k===undefined)st.k=-1;
+    const lower=targetSec<chartSec;
+    let target;
+    if(lower && lookahead && !realtime){
+      const first=idxAt(input,time-1)+1;
+      target=first<input.length&&input[first].t<chartEnd&&candleEnd(input[first],targetSec)<=chartEnd?first:-1;
+    }else{
+      target=idxAt(input,lookahead&&!realtime?time:evaluationTime);
+      if(!lookahead&&!realtime)while(target>=0&&candleEnd(input[target],targetSec)>chartEnd)target--;
+    }
+    if(target<0 || (lower&&input[target].t<time))return NaN;
+    if(opt.continuousMtf&&evaluationTime>=candleEnd(input.at(-1),targetSec)&&
+        (lower||evaluationTime>=candleEnd(input.at(-1),targetSec)+targetSec*1000))return NaN;
+    const key=keySym+'|'+keyTf, st=S('request:'+id+'|'+key);
+    const evaluate=j=>evalCtx(fn,input,j,'#'+key+'@'+id,targetSec,keySym,keyTf);
+    let result;
     if(opt.securityMemo){
       const memo=opt.securityMemo(input,id);
-      if(!memo.length)for(let j=0;j<input.length;j++)memo.push(evalCtx(fn,input,j,'#'+requestKey+'@'+id));
-      return memo[target];
+      if(!memo.length)for(let j=0;j<input.length;j++)memo.push(evaluate(j));
+      result=memo[target];
+    }else{
+      if(st.k===undefined)st.k=-1;
+      for(let j=st.k+1;j<=target;j++){st.k=j;st.v=evaluate(j)}
+      result=st.v;
     }
-    for(let j=st.k+1;j<=target;j++){st.k=j;st.v=evalCtx(fn,input,j,'#'+requestKey+'@'+id)}
-    return st.v;
-  };
+    if(o.gaps==='gaps_on'&&!lower&&!realtime){
+      const previous=chart.bars[chart.i-1];
+      const previousBoundary=lookahead?(previous?.t??time-1):(previous?candleEnd(previous,chartSec):time);
+      const boundary=lookahead?input[target].t:candleEnd(input[target],targetSec);
+      if(boundary<=previousBoundary)return NaN;
+    }
+    return result;
+  }
   $.request={
-    security:(id,sym,tf,fn,...r)=>{const o=sig(['gaps','lookahead'],r);const s=tfSec(tf);if(typeof fn!=='function')return fn;
-      if(compatV6)return compatibleSecurity(id,sym,tf,fn,o);
-      const ext=sym&&String(sym)!==String(opt.sym||'')&&!/^(syminfo|NaN)/.test(String(sym))?String(sym):null;
-      const la=(o.lookahead===true||o.lookahead==='lookahead_on');
-      let base=bars,srcSec=sec;if(ext){base=extBars(ext,String(tf||rt.tf));if(!base)return NaN;srcSec=tfSec(tf)||sec}
-      if(!ext&&(!s||s===sec))return fn();
-      const st=S(id);let R;if(ext){R=s&&s!==sec?resample(base,s):{h:base,map:null}}else R=resample(base,s);
-      let j;if(ext){j=idxAt(R.h,cb().t);if(!la&&j>=0){/* son tamamlanmış bar */const per=(s||sec)*1000;if(R.h[j].t+per>cb().t+sec*1000)j--}}else{j=R.map[rt.i];if(!la)j--}
-      const target=j;if(st.k===undefined)st.k=-1;
-      while(st.k<target){st.k++;st.v=evalCtx(fn,R.h,st.k,'#'+(ext||'')+(s||''))}
-      return target<0?NaN:st.v},
-    security_lower_tf:(id,sym,tf,fn)=>{if(typeof fn!=='function')return [];const ext=sym&&String(sym)!==String(opt.sym||'')?String(sym):null;const s=tfSec(tf)||60;
-      const base=ext?extBars(ext,String(tf)):(opt.ext&&opt.ext(opt.sym,String(tf)));if(!base){if(!ext&&!needSet.has(opt.sym+'|'+tf)){needSet.add(opt.sym+'|'+tf);rt.out.need.push({sym:opt.sym,tf:String(tf)})}return []}
-      const st=S(id);if(st.k===undefined){st.k=-1;st.vals=[]}const t0=cb().t,t1=t0+sec*1000;const res=[];
-      let q=idxAt(base,t0-1)+1;while(q<base.length&&base[q].t<t1){res.push(evalCtx(fn,base,q,'#L'+s));q++}return res},
+    security,
+    security_lower_tf:(id,sym,tf,fn)=>{
+      if(typeof fn!=='function')return [];
+      const chart=rt.c, chartSec=chart.seconds||sec, targetSec=tfSec(tf);
+      if(!targetSec||targetSec>=chartSec)return [];
+      const symbol=String(sym||opt.sym||'');
+      const data=requestedBars(symbol,String(tf),targetSec,chart);
+      if(!data)return [];
+      const candle=cb(), end=candleEnd(candle,chartSec), result=[];
+      const last=chart.bars===bars&&rt.i===n-1&&opt.lastConfirmed===false ? Math.min(end,opt.nowMs??Date.now()) : end;
+      for(let q=idxAt(data,candle.t-1)+1;q<data.length&&data[q].t<last;q++){
+        if(candleEnd(data[q],targetSec)<=last) result.push(
+          evalCtx(fn,data,q,'#L'+symbol+'|'+tf+'@'+id,targetSec,symbol,String(tf)));
+      }
+      return result;
+    },
     dividends:KP({}),splits:KP({}),earnings:KP({}),economic:()=>NaN,financial:()=>NaN,quandl:()=>NaN,seed:()=>NaN,currency_rate:()=>1};
   /* --- chart.point / linefill / table / plotcandle / plotarrow --- */
   $.chart={point:{new:(t,i,p)=>({time:t,index:i,price:p}),from_index:(i,p)=>({index:i,price:p}),from_time:(t,p)=>({time:t,price:p}),now:(p)=>({index:rt.i,price:p===undefined?cb().c:p})},bg_color:'#0d1117',fg_color:'#e6edf3',is_standard:true};
@@ -4056,7 +4109,57 @@ function makeRT(bars,opt){
 
 /* ---------- 6) ÇALIŞTIR ---------- */
 const cache=new Map();
-function build(code,compatV6){const key=compatV6?'v6:'+code:code;let c=cache.get(key);if(c)return c;const nz=normalize(code),js=compile(nz.code,compatV6);c={ver:nz.ver,js,fac:null};cache.set(key,c);return c}
+const missingPineData=new Set(['request.dividends','request.splits','request.earnings','request.economic',
+  'request.financial','request.quandl','request.seed','request.currency_rate']);
+const missingPineCommands=new Set(['ta.pivot_point_levels','log.info','log.warning','log.error']);
+function pineCallSites(code){
+  const generic=code.replace(/\b(array|matrix|map)\.new<[^(]*?>\s*\(/g,'$1.new(');
+  const lines=logicalLines(generic), sites=[];
+  const declarations=new Set(), types=new Set();
+  for(const {txt} of lines){
+    const fn=txt.match(/^(?:export\s+|method\s+)?([A-Za-z_]\w*)\s*\(([^)]*)\)\s*=>/);
+    if(fn)declarations.add(fn[1]);
+    const type=txt.match(/^(?:export\s+)?type\s+([A-Za-z_]\w*)$/);
+    if(type)types.add(type[1]);
+  }
+  const keywords=new Set(['if','else','for','while','switch','and','or','not']);
+  for(const {txt,line,parts} of lines){
+    if(/^import\s/.test(txt)){sites.push({feature:'import',line});continue}
+    const tokens=tokenize(txt);
+    for(let i=0;i<tokens.length-1;i++){
+      const token=tokens[i],feature=token.v;
+      if(token.k!=='i'||tokens[i+1].v!=='('||keywords.has(feature)||declarations.has(feature))continue;
+      if(feature.endsWith('.new')&&types.has(feature.slice(0,-4)))continue;
+      sites.push({feature,line:parts.findLast(([offset])=>offset<=token.at)?.[1]??line});
+    }
+  }
+  return sites;
+}
+function checkPineSupport(sites,runtime){
+  for(const site of sites){
+    const {feature}=site, [head,...path]=feature.split('.');
+    if(missingPineData.has(feature))return {...site,kind:'unsupported-data'};
+    if(feature==='import'||missingPineCommands.has(feature))return {...site,kind:'unsupported'};
+    // Calls on script variables are resolved by the runtime method dispatcher.
+    if(path.length && !Object.hasOwn(runtime,head))continue;
+    const name=TFN.includes(feature)?feature+'_f':feature==='syminfo.ticker'?'ticker_f':head;
+    let entry=Object.getOwnPropertyDescriptor(runtime,name)?.value;
+    for(const key of name===head ? path : []){
+      entry=entry==null?undefined:Object.getOwnPropertyDescriptor(entry,key)?.value;
+    }
+    if(typeof entry!=='function')return {...site,kind:'unsupported'};
+  }
+  return null;
+}
+function build(code,compatV6){
+  const key=compatV6?'v6:'+code:code;
+  let entry=cache.get(key);
+  if(entry)return entry;
+  const nz=normalize(code);
+  entry={ver:nz.ver,code:nz.code,sites:pineCallSites(nz.code),fac:null};
+  cache.set(key,entry);
+  return entry;
+}
 function scanAlertMeta(code,out){
   const clean=String(code||'').replace(/\/\/[^\n]*/g,'');
   const hasAlertFn=/\balert\s*\(/.test(clean);
@@ -4083,17 +4186,28 @@ function scanAlertMeta(code,out){
 }
 function run(code,bars,opt){
   opt=opt||{};const R=makeRT(bars,opt);const out=R.rt.out;
-  try{const b=build(code,opt.compatV6);out.ver=b.ver;const f=b.fac||(b.fac=new Function('$','with($){'+b.js+'}'));const step=f(R.$);
-    for(let i=0;i<bars.length;i++){R.rt.i=i;R.rt.c={bars,i,tag:''};R.stratPre(i);step(i);R.stratPost(i)}
-    if(bars.length&&R.flushPending)R.flushPending(bars.length-1);
-    R.finish();
-  }catch(e){out.err=(e&&e.message||String(e))+' (bar '+R.rt.i+')'}
+  let built;
+  try{
+    built=build(code,opt.compatV6);out.ver=built.ver;
+    if(built.support===undefined)built.support=checkPineSupport(built.sites,R.$);
+    if(built.support){
+      out.diagnostic=built.support;
+      const {feature,line,kind}=built.support;
+      out.err='Satır '+line+' · '+(kind==='unsupported-data'?'Pine veri kaynağı desteklenmiyor':'Pine komutu desteklenmiyor')+' · '+feature;
+    }else{
+      const f=built.fac||=(new Function('$','with($){'+compile(built.code,opt.compatV6)+'}'));
+      const step=f(R.$);
+      for(let i=0;i<bars.length;i++){R.rt.i=i;R.rt.c={bars,i,tag:''};R.stratPre(i);step(i);R.stratPost(i)}
+      if(bars.length&&R.flushPending)R.flushPending(bars.length-1);
+      R.finish();
+    }
+  }catch(e){out.err=(e&&e.message||String(e))+' (mum '+(R.rt.i+1)+')'}
   if(!out.meta.title&&!out.err)out.meta.title='Gösterge';
   scanAlertMeta(code,out);
   return out;
 }
 /* meta/giriş bilgisini bar çalıştırmadan çıkarmak için küçük deneme */
-function inspect(code,bars,opt){const out=run(code,bars,opt);return {ver:out.ver||detectVer(code),kind:out.meta.kind,overlay:out.meta.overlay,title:out.meta.title,declared:!!out.meta.raw,inputs:out.inputs,err:out.err,plots:out.plots.length,alertConds:out.alertConds||[],alertMeta:out.alertMeta||{hasAlertFn:false,hasStratOrders:false,acCount:0}}}
+function inspect(code,bars,opt){const out=run(code,bars,opt);return {ver:out.ver||detectVer(code),kind:out.meta.kind,overlay:out.meta.overlay,title:out.meta.title,declared:!!out.meta.raw,inputs:out.inputs,err:out.err,diagnostic:out.diagnostic,plots:out.plots.length,alertConds:out.alertConds||[],alertMeta:out.alertMeta||{hasAlertFn:false,hasStratOrders:false,acCount:0}}}
 return {run,inspect,normalize,compile,detectVer,rgba,COL,resample,tfSec};
 })();
 if(typeof module!=='undefined')module.exports=PusulaPine;
@@ -5792,14 +5906,14 @@ function renderChartIndicators(values,pineList,legacyList,hov) {
     const sample = oiSample ?? plot?.v[hov-(plot.off | 0)];
     const strategy = out?.strat;
     const precision = indicatorPrecision(a.appearance,out?.meta?.raw?.precision ?? (Math.abs(sample) >= 100 ? 2 : 3));
-    const value = strategy ? (out.alfaSummary || `Net ${strategy.netPct >= 0 ? '+' : ''}${fmt(strategy.netPct,precision)}% · ${strategy.count} işlem · %${fmt(strategy.win,0)}`)
+    const value = out?.err ? 'Pine hatası' : strategy ? (out.alfaSummary || `Net ${strategy.netPct >= 0 ? '+' : ''}${fmt(strategy.netPct,precision)}% · ${strategy.count} işlem · %${fmt(strategy.win,0)}`)
       : out?.feedStatus || (Number.isFinite(sample) ? (out?.meta.raw?.format==='volume' && a.appearance?.precision==null ? fmtVol(sample) : fmt(sample,precision)) : '');
     const inputs = a.appearance?.statusInputs && out ? out.inputs.slice(0,4).map(field => {
       const value = a.inputs?.[field.key] ?? field.def;
       return field.type === 'time' && Number.isFinite(value) ? fAxisCalendar.format(value) : String(value);
     }).join(' · ') : '';
     const name = item.shortName;
-    const details = out && isOriginalArsi(item) ? arsiLegend(out,a,hov,precision) : '';
+    const details = out?.err || (out && isOriginalArsi(item) ? arsiLegend(out,a,hov,precision) : '');
     entries.push({key:'pine:'+a.uid,pine:a.uid,name,value,inputs,details,color:'var(--accent)',settings:true});
   }
   for (const {p,key,v} of legacyList) entries.push({key,name:libraryShortName(p.name || `${String(p.kind || 'ema').toUpperCase()} ${p.n}`),
@@ -6228,7 +6342,10 @@ function draw() {
   const axisSamples = [recent.c,recent.h,recent.l,first.h,first.l,bars[n-1].c];
   if (view.manual && !view.manual.lg) axisSamples.push(view.manual.lo,view.manual.hi);
   if (axisMode !== 'normal') axisSamples.push(...axisSamples.slice().map(p=>p/first.c*100 - (axisMode === 'pct' ? 100 : 0)));
-  const pineList = state.lib.act.filter(a => chartIndicatorVisible('pine:'+a.uid)).map(a => ({a,out:pineChartOutput(pineChartInstance(a,chartWindow),a.appearance)})).filter(x => x.out && !x.out.err);
+  const pineResults=state.lib.act.filter(a=>chartIndicatorVisible('pine:'+a.uid))
+    .map(a=>({a,out:pineChartOutput(pineChartInstance(a,chartWindow),a.appearance)}))
+    .filter(result=>result.out);
+  const pineList=pineResults.filter(result=>!result.out.err);
   if (btPanelOpen()) renderStrat();
   const availablePine = showIndicatorPanes ? pineList.filter(x => !x.out.meta.overlay) : [];
   const availableSpotTaker = spotTakerEnabled();
@@ -6926,7 +7043,7 @@ function draw() {
       hyperLiq:{value:isIndicatorEnabled('hyperLiq') ? hyperMapStatus(liquidationMap) : '',
         details:'Hyperliquid açık pozisyonlarının tasfiye fiyat aralıkları'}
     };
-    const haveIndicators = renderChartIndicators(indicatorValues,pineList,pineS,hov);
+    const haveIndicators = renderChartIndicators(indicatorValues,pineResults,pineS,hov);
     { const st = state.set.stat || {}, hb = bars[hov] || last, pb = bars[hov - 1] || hb, chg = hb.c - pb.c, chp = pb.c ? chg / pb.c * 100 : 0, cc = chg >= 0 ? 'var(--up)' : 'var(--down)';
       const mk = marketFeedOnline && isSessionOpen(curSym);
       const nm = st.titleMode === 'sym' ? curSym.s : st.titleMode === 'desc' ? ((curSym.n || curSym.s) + ' · ' + (curSym.cat || '')) : (curSym.n || curSym.s);
@@ -13417,13 +13534,13 @@ function czfPineOptions(item, symbol, chartTf, input, sourceBars, viewport, stra
   if (item.id===OPEN_INTEREST_ID) return openInterestPineOptions(symbol,chartTf,input,sourceBars);
   if (usesTrendFlow(item.id)) return flowTrendPineOptions(item,symbol,chartTf,input,sourceBars);
   if (isArsiMtf(item)) return arsiPineOptions(item,symbol,chartTf,input,sourceBars,viewport);
-  const basic = { inputs:input, tf:tfPine(chartTf), sym:symbol.s, mintick:Math.pow(10, -(symbol.d || 2)) };
+  const last=sourceBars.at(-1);
+  const lastConfirmed=!last || (replay.active && sourceBars===bars) || pineBarConfirmed(last,chartTf);
+  const basic={inputs:input,tf:tfPine(chartTf),sym:symbol.s,mintick:Math.pow(10,-(symbol.d || 2)),lastConfirmed};
   if (!item.compatV6) return basic;
   const ticker = isBinanceMarket(symbol) ? 'BINANCE:' + symbol.s : symbol.s;
   const basecurrency = symbol.base || (symbol.src === 'bn' ? symbol.id.replace(/(?:FDUSD|BUSD|USDT|USDC|TUSD|USDP|BTC|ETH|BNB|TRY|EUR)$/, '') : (symbol.fx?.[0] || ''));
-  const last = sourceBars.at(-1);
-  const lastConfirmed = !last || (replay.active && sourceBars === bars) || pineBarConfirmed(last, chartTf);
-  return { ...basic, compatV6:true, sym:ticker, basecurrency, lastConfirmed, ext(sym, tf) {
+  return { ...basic, compatV6:true, sym:ticker, basecurrency, ext(sym, tf) {
     const oi = /^BINANCE:([A-Z0-9]{1,24}(?:USDT|USDC))\.P_OI$/i.exec(sym);
     if (oi) return czfInterestBars(oi[1].toUpperCase(), tf, sourceBars);
     if (/\.P_OI$/i.test(sym) || sym !== ticker) return [];
@@ -17096,7 +17213,7 @@ function inspectLibraryScript(item,code) {
   const source = bars.length ? bars : [{t:Date.now(),o:100,h:102,l:98,c:101,v:1}];
   const active = item && state.lib.act.find(entry => entry.id === item.id);
   const options = czfPineOptions({...item,code},curSym,curTf,active?.inputs,source);
-  return PusulaPine.inspect(code,source,options);
+  return PusulaPine.inspect(code,source,{ext:modsExt,...options});
 }
 function savePineEditor({toChart=false}={}) {
   const current = libraryItem(pineEditorId);
@@ -17113,6 +17230,12 @@ function savePineEditor({toChart=false}={}) {
     catch (error) { pineEditorStatus('Pine kodu · '+error.message,true); return null; }
     if (info.err || !info.declared) {
       pineEditorStatus(info.err || 'Kodda indicator(), study() veya strategy() bildirimi bulunmalı.',true);
+      if (info.diagnostic?.line) {
+        const rows=pineSource.value.split('\n'), row=info.diagnostic.line-1;
+        const start=rows.slice(0,row).join('\n').length+(row ? 1 : 0);
+        pineSource.focus();
+        pineSource.setSelectionRange(start,start+(rows[row]?.length || 0));
+      }
       return null;
     }
   }
