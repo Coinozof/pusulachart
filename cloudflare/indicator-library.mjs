@@ -49,8 +49,20 @@ const rsi = {
   }
 };
 
+const closePrice = {
+  normalize({op,level}) {
+    if (!Object.hasOwn(comparisons,op) || !Number.isFinite(level) || level<=0) return null;
+    return {study:{id:'price-close',version:1,input:{}},op,level};
+  },
+  conditionKey: rsi.conditionKey,
+  calculate: candles=>candles.length>=2 ? candles.map(bar=>bar.close) : null,
+  matches: rsi.matches,
+  fields:()=>({}),
+  defaultMessage: (symbol,fields)=>symbol+' · Mum kapanışı '+fields.close
+};
+
 // Keep implementations for active versions so saved alarms retain their settings and behavior.
-const library = new Map([['rsi', new Map([[1, rsi]])]]);
+const library = new Map([['rsi', new Map([[1, rsi]])],['price-close', new Map([[1, closePrice]])]]);
 
 export function findIndicatorStudy(study) {
   return library.get(study?.id)?.get(study?.version);

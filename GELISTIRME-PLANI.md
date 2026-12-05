@@ -57,7 +57,8 @@ Başarı ölçütleri örnek veri kümesine bağlanır. Kesintiden sonra doğrul
 - **Oturum 9, Replay ve tarih aralığı.** Aktif zaman diliminde tarihe ve saate gidilebilir. Oynatma konumu ile hız tarayıcıda saklanır. Pine ve diğer grafiklerdeki fiyat önizlemeleri seçili kapanışla sınırlanır.
 - **Oturum 10, backtest emir kuralları.** Piyasa, limit, stop ve stop-limit emirleri kronolojik fiyat hareketiyle işlenir. Alt zaman dilimi seçeneği, kapsadığı mumları ve OHLC ile tamamlanan bölümü raporda gösterir.
 - **Oturum 11, backtest raporu ve işlem günlüğü.** Rapor ve CSV indirilebilir. Aynı mumlar ve ayarlarla sonuç yeniden hesaplanıp doğrulanabilir. Kaydedilen testler günlüğün Backtest sekmesinden açılır.
-- **Sıradaki oturum.** Sunucu alarmları. Fiyat ve kapanış kuralları, yinelenen olaylar, teslimat geçmişi ve telefon kilitliyken bildirim.
+- **Oturum 12, sunucu alarmları.** Binance Spot fiyat kapanışı ve izleme listesi kuralları, tekil olay kaydı, teslimat durumu ve gecikmeli kilit ekranı testi eklendi. Fiziksel iPhone doğrulaması bekliyor.
+- **Sıradaki modül.** Radar, listeler ve etkinlikler. Kaydedilen filtreler, eksik veri durumu ve izleme listesine aktarım.
 
 ### Oturum 2 ölçüm kaydı
 
@@ -215,4 +216,19 @@ node tests/chart-performance/run.cjs index.html tests/backtest-orders/scenario.j
 ```sh
 node --test tests/*.test.mjs
 node tests/chart-performance/run.cjs index.html tests/backtest-report/scenario.js tests/backtest-report/seed.js
+```
+
+### Oturum 12 sunucu alarmı doğrulaması
+
+- **Alarm → Ayarlar → Cihazlar kapalıyken sunucuda izle** aynı Binance Spot paritesinde 1 dakikadan 1 haftaya kadar fiyat kapanışını veya desteklenen RSI kuralını değerlendirir. **Parite kapsamı** seçeneği, seçilen izleme listesindeki benzersiz Binance Spot sembollerine aynı eşiği ayrı ayrı uygular. Kapanmamış mum atlanır. Yakın geçmişte eksik mum varsa kuralın imleci eksik veri tamamlanana kadar bekler.
+- **Kayıtlar** fiyatın veya mumun gerçekleştiği zamanı gösterir. Geçici gönderim hatası sonraki denetimde yeniden denenir. **Sağlayıcı kabul etti** sunucunun sağlayıcıdan başarılı yanıt aldığını, **Bu tarayıcıda gösterildi** servis çalışanının bildirimi yerel bildirim sistemine ilettiğini gösterir.
+- **Alarm → Ayarlar → Kilit ekranı testi** yalnızca testin istendiği tarayıcı aboneliğine bildirim kuyruklar. En az 45 saniye geçtikten sonraki dakika denetimiyle gönderilir. Miniflare testi sayfa istemcisi olmadan zamanlayıcıyı ve şifreli gönderim isteğini sınadı. Fiziksel telefonun kilit ekranında gösterilmesi cihaz ve işletim sistemi ayarlarıyla doğrulanır. [iOS ve iPadOS Web Push](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/)
+- Mevcut fiyat alarmı, Telegram ve Discord sağlayıcı yanıtı, iki cihazlı eşleştirme ve geçmiş senaryoları yalıtılmış ortamda tekrar sınandı. Ek senaryolar eksik kapanış, yeniden deneme, yinelenen zamanlayıcı ve zamanlı test kapsamını içerir.
+
+```sh
+cd cloudflare
+npm test
+cd ..
+node --test tests/*.test.mjs
+node tests/chart-performance/run.cjs index.html tests/server-alarms/scenario.js tests/server-alarms/seed.js
 ```

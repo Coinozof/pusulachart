@@ -12,11 +12,11 @@ const ok = data => Response.json(data);
 const fail = (error, status) => Response.json({error}, {status});
 const store = env => env.ALARMS.get(env.ALARMS.idFromName('pusulachart'));
 const actions = ['config','sync','remove','channels','telegram-link','test','deliver',
-  'shared-list','shared-invite','shared-join','shared-save','shared-leave'];
+  'shared-list','shared-start','shared-invite','shared-join','shared-save','shared-leave'];
 const discordHook = /^https:\/\/(?:discord|discordapp)\.com\/api\/webhooks\/\d{15,25}\/[A-Za-z0-9_-]{20,120}$/;
 const stamp = time => new Date(time).toLocaleTimeString('tr-TR',{timeZone:'Europe/Istanbul',hour:'2-digit',minute:'2-digit'});
 const post = (url, body) => fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),redirect:'manual',signal:AbortSignal.timeout(5000)});
-const chat = m => '🔔 ' + m.title + '\n' + m.body + '\n' + stamp(m.time) + ' (TSİ)';
+const chat = m => '🔔 ' + m.title + '\n' + m.body + '\n' + stamp(m.t ?? m.time ?? m.eventTime ?? Date.now()) + ' (TSİ)';
 const channelList = (sub, ch, env) => ({push:!!sub, telegram:!!(ch.tg && env.TELEGRAM_BOT_TOKEN), discord:!!ch.dc});
 const configuredAlarmEmail = env => Boolean(env.RESEND_API_KEY && /^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(env.ALARM_EMAIL_FROM || '') && /^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(env.ALARM_EMAIL_TO || ''));
 const spotPriceEndpoints = [
@@ -63,7 +63,8 @@ export default {
     return new Response(response.body,{status:response.status, headers});
   },
   async scheduled(controller,env) {
-    const response = await store(env).fetch('https://internal/tick',{method:'POST'});
+    const time=Number.isSafeInteger(controller.scheduledTime)?controller.scheduledTime:Date.now();
+    const response = await store(env).fetch('https://internal/tick?time='+time,{method:'POST'});
     if (!response.ok) throw new Error('Alarm denetimi başarısız.');
   }
 };
@@ -96,13 +97,15 @@ export class AlarmStore {
     const path=url.pathname;
     if (path===liquidationMapPath) return this.liquidationMaps.get(url.searchParams.get('coin'));
     if (path === '/tick') {
-      this.running ||= this.tick().finally(() => { this.running = null; });
+      const time=Number(url.searchParams.get('time'))||Date.now();
+      this.running ||= this.tick(time).finally(() => { this.running = null; });
       await this.running;
       return ok({});
     }
     const health = [...this.sql.exec("SELECT value FROM settings WHERE id='tick'")][0];
     const feedOnline = Date.now() - Number(health?.value) < 150000;
-    if (path.endsWith('/config')) return ok({publicKey:this.keys.publicKey,enrollmentRequired:true,feedOnline,telegram:!!this.env.TELEGRAM_BOT_TOKEN,sharedAlarms:true,routedAlarms:true,serverIndicatorAlarms:true});
+    if (path.endsWith('/config')) return ok({publicKey:this.keys.publicKey,enrollmentRequired:true,feedOnline,telegram:!!this.env.TELEGRAM_BOT_TOKEN,
+      sharedAlarms:true,routedAlarms:true,serverIndicatorAlarms:true,serverPriceCloseAlarms:true,deliveryHistory:true,lockScreenTest:true});
     const bearer = req.headers.get('Authorization');
     const token = bearer?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
     if (bearer && !token) return fail('Geçersiz cihaz anahtarı.',401);
@@ -117,7 +120,10 @@ export class AlarmStore {
       const detached = this.shared.storage.transactionSync(()=>{
         const alarms = this.shared.leave(id);
         this.sql.exec('DELETE FROM devices WHERE id=?',id);
+        this.sql.exec('DELETE FROM alarm_indicator_delivery WHERE device=?',id);
         this.sql.exec('DELETE FROM settings WHERE id=?','relay:'+id);
+        this.sql.exec('DELETE FROM alarm_events WHERE group_id=?',this.shared.privateScope(id));
+        this.sql.exec('DELETE FROM alarm_delivery_status WHERE scope=?',this.shared.privateScope(id));
         return alarms;
       });
       return ok({detached});
@@ -160,16 +166,20 @@ export class AlarmStore {
   send(kind, sub, ch, m) {
     if (kind === 'push') {
       const payload = {id:m.id,title:m.title,body:m.body,symbol:m.symbol,price:m.price,sound:m.sound,once:m.once,
-        eventId:m.eventId,eventTime:m.eventTime,tf:m.tf,shared:m.shared,tone:m.tone,duration:m.duration,pop:m.pop};
+        eventId:m.eventId,eventTime:m.eventTime,t:m.t,mode:m.mode,tf:m.tf,shared:m.shared,tone:m.tone,duration:m.duration,pop:m.pop};
       const details = webPush.generateRequestDetails(JSON.parse(sub),JSON.stringify(payload),{TTL:3600,urgency:'high',vapidDetails:{...this.keys,subject:'https://coinozof.github.io/pusulachart/'}});
       const headers = new Headers(details.headers);
       headers.delete('Content-Length');
       return fetch(details.endpoint,{method:'POST',headers,body:details.body,redirect:'manual',signal:AbortSignal.timeout(5000)});
     }
-    if (kind === 'tg') return post('https://api.telegram.org/bot'+this.env.TELEGRAM_BOT_TOKEN+'/sendMessage',{chat_id:ch.tg,text:chat(m),disable_notification:m.sound === false});
-    if (kind==='email') return fetch('https://api.resend.com/emails',{method:'POST',redirect:'error',signal:AbortSignal.timeout(5000),
-      headers:{'Content-Type':'application/json',Authorization:'Bearer '+this.env.RESEND_API_KEY},
-      body:JSON.stringify({from:this.env.ALARM_EMAIL_FROM,to:[this.env.ALARM_EMAIL_TO],subject:m.title,text:chat(m)})});
+    if (kind === 'tg') return this.env.TELEGRAM_BOT_TOKEN
+      ? post('https://api.telegram.org/bot'+this.env.TELEGRAM_BOT_TOKEN+'/sendMessage',{chat_id:ch.tg,text:chat(m),disable_notification:m.sound === false})
+      : Promise.resolve(new Response(null,{status:422}));
+    if (kind==='email') return configuredAlarmEmail(this.env)
+      ? fetch('https://api.resend.com/emails',{method:'POST',redirect:'error',signal:AbortSignal.timeout(5000),
+        headers:{'Content-Type':'application/json',Authorization:'Bearer '+this.env.RESEND_API_KEY},
+        body:JSON.stringify({from:this.env.ALARM_EMAIL_FROM,to:[this.env.ALARM_EMAIL_TO],subject:m.title,text:chat(m)})})
+      : Promise.resolve(new Response(null,{status:422}));
     return post(ch.dc,{content:chat(m)});
   }
   deviceChannels(dev,ch) {
@@ -241,6 +251,8 @@ export class AlarmStore {
     const ch = JSON.parse(dev.ch || '{}');
     if (action === 'deliver') return this.routeIndicatorDelivery(dev,ch,req);
     if (action === 'test') {
+      const input=await req.json().catch(()=>null);
+      if (input?.lockScreen===true) return this.scheduleLockTest(dev);
       const kinds = this.kinds(dev.sub,ch);
       if (!kinds.length) return fail('Bildirim kanalı bağlı değil.',409);
       const m = {id:'test',title:'PusulaChart test',body:'Alarm sunucusu bu cihaza ulaşabiliyor.',symbol:'',price:0,sound:true,once:false,time:Date.now()};
@@ -292,8 +304,22 @@ export class AlarmStore {
       await post('https://api.telegram.org/bot' + bot + '/sendMessage',{chat_id:message.chat.id,text:'✅ PusulaChart alarmları bu sohbete gelecek.'}).catch(() => {});
     }
   }
-  async tick() {
-    const now=Date.now(), indicators=this.shared.indicators;
+  scheduleLockTest(device) {
+    if (!device.sub) return fail('Bu cihazda önce arka plan bildirimini aç.',409);
+    const now=Date.now(), due=now+45_000, scope=this.shared.privateScope(device.id);
+    return this.shared.storage.transactionSync(()=>{
+      const pending=this.shared.one("SELECT next_at FROM alarm_indicator_delivery WHERE device=? AND event LIKE 'lock-test:%' LIMIT 1",device.id);
+      if (pending) return ok({scheduledAt:pending.next_at});
+      const eventId='lock-test:'+now;
+      const message={id:'lock-test',eventId,eventTime:due,t:now,time:due,title:'PusulaChart kilit ekranı testi',
+        body:'Bu bildirim sunucudan gönderildi.',symbol:'',sym:'',sound:true,once:false,shared:false,mode:'test'};
+      this.shared.recordEvent(scope,eventId,now,JSON.stringify(message));
+      this.shared.indicators.queue(scope,device.id,'push',message,now,due);
+      return ok({scheduledAt:due});
+    });
+  }
+  async tick(now) {
+    const indicators=this.shared.indicators;
     try {
       await this.tickPrices(now);
     } finally {
@@ -326,6 +352,13 @@ export class AlarmStore {
         const s = d.state[r.id] ||= {sig:ruleSignature(r)};
         const price = prices.get(r.symbol);
         if (!needed(r,s) || !Number.isFinite(price) || price <= 0) continue;
+        if (s.pending && s.pending.time+3_600_000<=now) {
+          const eventId=r.id+':'+s.pending.time;
+          for (const kind of this.kinds(d.sub,JSON.parse(d.ch || '{}')).filter(kind=>!s.sent?.[kind]))
+            this.shared.trackDelivery(this.shared.privateScope(d.id),d.id,eventId,kind,'expired',now);
+          s.last=s.pending.time;
+          delete s.pending; delete s.sent;
+        }
         if (!s.pending && matchPriceSample(r,s,price,now)) s.pending = {price,time:now};
         s.price = price; s.sample = now; dirty = true;
       }
@@ -342,7 +375,11 @@ export class AlarmStore {
       const kinds = this.kinds(row.sub,ch).filter(kind => !s.sent?.[kind]);
       s.attempt = now;
       this.sql.exec('UPDATE devices SET state=? WHERE id=?',JSON.stringify(state),d.id);
-      const message = {id:r.id,title:r.name,body:r.symbol+' · Fiyat '+price+' · '+stamp(time),symbol:r.symbol,price,sound:r.sound,once:r.trigger==='once',time};
+      const scope=this.shared.privateScope(d.id), eventId=r.id+':'+time;
+      const message = {id:r.id,eventId,eventTime:time,t:time,title:r.name,body:r.symbol+' · Fiyat '+price+' · '+stamp(time),
+        symbol:r.symbol,sym:r.symbol,price,sound:r.sound,once:r.trigger==='once',time,mode:'sample'};
+      this.shared.recordEvent(scope,eventId,time,JSON.stringify(message));
+      for (const kind of kinds) this.shared.trackDelivery(scope,d.id,eventId,kind,'pending',now,true);
       const results = await Promise.all(kinds.map(kind => this.send(kind,row.sub,ch,message).then(res => [kind,res.status], error => { console.error('Bildirim gönderilemedi.',kind,error.name); return [kind,0]; })));
       const latest = current();
       if (!latest || latest.sub !== row.sub) continue;
@@ -352,10 +389,12 @@ export class AlarmStore {
       const channels = JSON.parse(latest.ch || '{}');
       mine.sent = {...mine.sent};
       for (const [kind,status] of results) {
-        if (status >= 200 && status < 300) mine.sent[kind] = 1;
-        else if (kind === 'push' && [404,410].includes(status)) sub = '';
-        else if (kind === 'tg' && [400,403].includes(status)) delete channels.tg;
-        else if (kind === 'dc' && [401,403,404].includes(status)) delete channels.dc;
+        const accepted=status>=200&&status<300, terminal=[400,401,403,404,410,422].includes(status);
+        this.shared.trackDelivery(scope,d.id,eventId,kind,accepted?'accepted':terminal?'failed':'retry',now);
+        if (accepted || terminal) mine.sent[kind] = 1;
+        if (kind === 'push' && [404,410].includes(status)) sub = '';
+        if (kind === 'tg' && [400,403].includes(status)) delete channels.tg;
+        if (kind === 'dc' && [401,403,404].includes(status)) delete channels.dc;
       }
       if (!sub && !channels.tg && !channels.dc && !this.shared.group(d.id)) { this.sql.exec('DELETE FROM devices WHERE id=?',d.id); continue; }
       if (this.kinds(sub,channels).every(kind => mine.sent[kind])) { delete mine.pending; delete mine.sent; mine.last = time; }

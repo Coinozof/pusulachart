@@ -1629,6 +1629,7 @@ td{padding:4.5px 7px;border-bottom:1px solid var(--line)}
 #alClearLogsBtn{height:25px;font-size:11px;color:var(--down)}
 #alarmCenterHistory{display:grid;gap:6px;padding:8px}
 #alarmCenterHistory .tva-log-row{width:100%;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+.alarm-record-delivery{color:var(--muted);font-size:11px}
 #alarmCenterHistory .alarm-record-meta{display:flex;justify-content:space-between;gap:5px;flex-wrap:wrap;font-size:10px;color:var(--muted)}
 #alarmCenterHistory .alarm-record-name{display:block;margin:2px 0;font-weight:650;color:var(--fg)}
 #alarmCenterHistory .alarm-record-message{display:block;color:var(--muted);font-size:11px}
@@ -2841,6 +2842,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
         <div class="push-controls">
             <button id="pushToggle" class="btn line" type="button">Arka planı aç</button>
             <button id="pushTest" class="btn line" type="button">Ses ve bildirim testi</button>
+            <button id="pushLockTest" class="btn line" type="button" hidden>Kilit ekranı testi</button>
             <button type="button" id="tvaReturnFromConnections" class="btn line" hidden>Alarma dön</button><details id="pushConnection">
               <summary>Alarm sunucusu ayarları</summary>
               <form id="pushServerForm">
@@ -2963,8 +2965,11 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
         <div id="tvaThresholds"></div>
         <div id="tvaServerRsi" class="tva-field" hidden>
           <label><input id="tvaServerEnabled" type="checkbox"> Cihazlar kapalıyken sunucuda izle</label>
-          <label for="tvaServerLength">RSI uzunluğu</label>
+          <label id="tvaServerLengthLabel" for="tvaServerLength">RSI uzunluğu</label>
           <input id="tvaServerLength" class="inp" type="number" min="1" max="200" step="1" value="14">
+          <label id="tvaServerWatchLabel" for="tvaServerWatch" hidden>Parite kapsamı</label>
+          <select id="tvaServerWatch" class="sel" hidden></select>
+          <small id="tvaServerWatchInfo" class="note" hidden></small>
         </div>
         <p id="tvaFrameStatus" class="note" role="status"></p>
         <div id="tvaChanRow" class="tva-field hidden">
@@ -16274,6 +16279,17 @@ alarmCenter.addEventListener('close',()=>{
   $('#topAlarmBtn').focus({preventScroll:true});
 });
 
+const alarmDeliveryChannels={push:'Tarayıcı',tg:'Telegram',dc:'Discord',email:'E-posta'};
+const alarmDeliveryStates={pending:'Kuyrukta',retry:'Yeniden denenecek',accepted:'Sağlayıcı kabul etti',
+  failed:'Başarısız',unavailable:'Kanal kapalı',expired:'Süresi doldu'};
+function alarmDeliveryText(row) {
+  const status=(row.deliveries || []).flatMap(info=>{
+    const channel=alarmDeliveryChannels[info.channel], label=alarmDeliveryStates[info.status];
+    return channel && label ? [channel+' '+info.count+' · '+label] : [];
+  });
+  if (row.received) status.push('Bu tarayıcıda gösterildi');
+  return status.join(' · ');
+}
 function renderAlarmHistory() {
   const rows = Array.isArray(state.alarmHistory) ? state.alarmHistory.filter(row=>row && typeof row.sym==='string') : [];
   $('#alLogCountTxt').textContent = `${rows.length} kayıt`;
@@ -16281,17 +16297,28 @@ function renderAlarmHistory() {
   $('#alarmCenterHistory').innerHTML = rows.map(row=>{
     const timestamp=Number.isFinite(row.t)?fFull.format(new Date(row.t)):'';
     const price=Number.isFinite(row.price)?fmt(row.price):'';
+    const delivery=alarmDeliveryText(row);
     return `<button type="button" class="tva-log-row" data-logsym="${esc(row.sym)}" data-logtf="${esc(row.tf||'')}">
       <span class="alarm-record-meta"><span><b class="mono">${esc(row.sym)}</b> ${esc(row.tf||'')}</span><span>${esc(timestamp)}</span></span>
       <span class="alarm-record-name">${esc(row.title||'Alarm')}</span>
       <span class="alarm-record-message">${esc(row.msg||price)}</span>
+      ${delivery?'<span class="alarm-record-delivery">'+esc(delivery)+'</span>':''}
     </button>`;
   }).join('') || '<p class="note" style="padding:12px;text-align:center">Henüz tetiklenen alarm yok.</p>';
 }
 
 function rememberAlarmTrigger(row) {
   if (!Array.isArray(state.alarmHistory)) state.alarmHistory=[];
-  if (row.eventId && state.alarmHistory.some(entry=>entry?.eventId===row.eventId)) return false;
+  const existing=row.eventId && state.alarmHistory.find(entry=>entry?.eventId===row.eventId);
+  if (existing) {
+    let changed=false;
+    if (row.deliveries && JSON.stringify(row.deliveries)!==JSON.stringify(existing.deliveries)) {
+      existing.deliveries=row.deliveries;
+      changed=true;
+    }
+    if (row.received && !existing.received) { existing.received=true;changed=true; }
+    return changed;
+  }
   state.alarmHistory.unshift(row);
   state.alarmHistory.sort((a,b)=>(b?.t||0)-(a?.t||0));
   if (state.alarmHistory.length>80) state.alarmHistory.length=80;
@@ -16483,24 +16510,47 @@ function serverRsiInput(src) {
   return Number(instance.inputs?.['Uzunluk'] ?? 14);
 }
 
+function serverWatchlistSymbols() {
+  const list=state.favLists.find(item=>item.id===$('#tvaServerWatch').value);
+  return [...new Set((list?.pairs || []).map(value=>resolveSym(value))
+    .filter(item=>item?.src==='bn' && /^[A-Z0-9]{3,20}$/.test(item.id)).map(item=>item.id))];
+}
 function updateAlarmFrameStatus() {
   const src=$('#tvaSrcSel').value;
   const symbol=resolveSym($('#tvaSymIn').value.trim());
-  const available=serverRsiInput(src)!==null && symbol?.src==='bn';
+  const price=src==='price', ready=price ? pushConfig?.serverPriceCloseAlarms : pushConfig?.serverIndicatorAlarms;
+  const available=(price ? ready : serverRsiInput(src)!==null) && symbol?.src==='bn' && $('#tvaTfSel').value!=='1A';
   const editor=$('#tvaServerRsi'), toggle=$('#tvaServerEnabled');
   editor.hidden=!available;
   toggle.disabled=src==='server:rsi';
   if (src==='server:rsi') toggle.checked=true;
   if (!available) toggle.checked=false;
-  if (available && editor.dataset.source!==src && src!=='server:rsi') $('#tvaServerLength').value=serverRsiInput(src);
+  if (available && !price && editor.dataset.source!==src && src!=='server:rsi') $('#tvaServerLength').value=serverRsiInput(src);
   editor.dataset.source=src;
   $('#tvaServerLength').disabled=!toggle.checked;
-  $('#tvaFrameStatus').textContent=src==='price' ? '' : !available || !toggle.checked
+  $('#tvaServerLength').hidden=$('#tvaServerLengthLabel').hidden=price;
+  const picker=$('#tvaServerWatch'), info=$('#tvaServerWatchInfo'), batch=price&&available&&toggle.checked&&!editAlarmId;
+  picker.hidden=info.hidden=$('#tvaServerWatchLabel').hidden=!batch;
+  if (batch) {
+    const selected=picker.value;
+    const entries=state.favLists.filter(list=>list.pairs.length);
+    const signature=JSON.stringify(entries.map(list=>[list.id,list.name]));
+    if (picker.dataset.lists!==signature) {
+      picker.replaceChildren(new Option('Bu parite',''),...entries.map(list=>new Option(list.name,list.id)));
+      picker.dataset.lists=signature;
+      if (entries.some(list=>list.id===selected)) picker.value=selected;
+    }
+  }
+  if (!batch) picker.value='';
+  info.textContent=picker.value ? serverWatchlistSymbols().length+' Binance Spot paritesine aynı fiyat eşiği uygulanır.' : '';
+  $('#tvaFrameStatus').textContent=price && !toggle.checked ? '' : !available || !toggle.checked
     ? 'Gösterge hesaplaması PusulaChart açıkken izlenir.'
-    : !pushConfig?.serverIndicatorAlarms ? 'Sunucuda izlemek için alarm Worker’ı güncellenmeli.'
-    : !sharedGroup ? 'Sunucu alarmı için Alarm Merkezi’nde cihaz eşleştirmeyi başlat.'
-    : 'Binance Spot · RSI kapanan mumlarla sunucuda hesaplanır.';
+    : !ready ? 'Alarm sunucusu kapalı mum kurallarını desteklemiyor.'
+    : !pushToken ? 'Önce Alarm Merkezi’nde arka plan bildirimini aç.'
+    : 'Binance Spot · '+(price?'Fiyat':'RSI')+' kapanmış mumlarla sunucuda izlenir.';
 }
+$('#tvaServerWatch').onchange=updateAlarmFrameStatus;
+$('#tvaTfSel').addEventListener('change',updateAlarmFrameStatus);
 $('#tvaServerEnabled').onchange = () => {
   if ($('#tvaServerEnabled').checked && !['once','bar_close'].includes($('#tvaFrequency').value)) {
     $('#tvaFrequency').value='bar_close';
@@ -16889,7 +16939,8 @@ function openTvAlarmModal(preset = {}) {
   $('#tvaSymIn').value = symKey;
   $('#tvaServerRsi').dataset.source='';
   $('#tvaServerEnabled').checked=!!existing?.serverStudy;
-  $('#tvaServerLength').value=existing?.serverStudy?.input.length ?? 14;
+  $('#tvaServerLength').value=existing?.serverStudy?.input?.length ?? 14;
+  $('#tvaServerWatch').value='';
   $('#tvaTargetMode').value=existing?.targetMode || 'value';
   $('#tvaTfSel').innerHTML = ALL_TFS.map(tf => `<option value="${tf.k}" ${(existing?existing.tf:curTf.k)===tf.k?'selected':''}>${tf.lbl} (${tf.k})</option>`).join('');
 
@@ -17077,25 +17128,43 @@ $('#tvaSaveBtn').onclick = async () => {
       ? previous.drawWorkspace || '' : state.drawWorkspace;
   }
   if ($('#tvaServerEnabled').checked && !$('#tvaServerRsi').hidden) {
+    const price=srcV==='price';
     const length=Number($('#tvaServerLength').value);
-    if (!pushConfig?.serverIndicatorAlarms || !sharedGroup) {toast($('#tvaFrameStatus').textContent);return;}
+    const supported=price?pushConfig?.serverPriceCloseAlarms:pushConfig?.serverIndicatorAlarms;
+    if (!supported || !pushToken || (!sharedGroup && !pushConfig?.serverPriceCloseAlarms)) {toast($('#tvaFrameStatus').textContent);return;}
     const channels=obj.notify.routes ?? previous?.serverChannels ?? (obj.notify.desktop ? ['push'] : []);
-    if (!Number.isInteger(length) || length<1 || length>200 || obj.notify.hook ||
+    const validThreshold=Number.isFinite(val1) && (price ? val1>0 : val1>=0 && val1<=100);
+    if ((!price && (!Number.isInteger(length) || length<1 || length>200)) || obj.notify.hook ||
         !['once','bar_close'].includes(obj.trigger) || !['crossing','crossing_up','crossing_down','greater','less'].includes(op) ||
-        obj.targetMode!=='value' || val1<0 || val1>100 || !Number.isFinite(val1) || obj.tf==='1A') {
-      toast('Sunucu RSI için 1–200 uzunluk, 0–100 arası eşik ve mum kapanışı veya tek sefer seç. Webhook ve aylık mum desteklenmiyor.');return;
+        obj.targetMode!=='value' || !validThreshold || obj.tf==='1A') {
+      toast(price?'Sunucu fiyat alarmı için pozitif sabit eşik ve mum kapanışı veya tek sefer seç.'
+        :'Sunucu RSI için 1–200 uzunluk, 0–100 arası sabit eşik ve mum kapanışı veya tek sefer seç.');return;
     }
     if (previous?.sharedGroup && previous.sharedRev!==sharedEditorRevision) {
       toast('Bu alarm başka bir cihazda değişti. Ayarları yeniden aç.');return;
     }
-    obj.serverStudy={id:'rsi',version:1,input:{length,source:'close'}};
+    obj.serverStudy=price?{id:'price-close',version:1,input:{}}:{id:'rsi',version:1,input:{length,source:'close'}};
     obj.serverChannels=channels;
+    const isBatch=price && !previous && Boolean($('#tvaServerWatch').value);
+    const targets=isBatch?serverWatchlistSymbols():[sym];
+    if (!targets.length) {toast('Bu listede Binance Spot paritesi yok.');return;}
+    if (targets.length>60) {toast('Bir defada en fazla 60 ortak alarm kaydedilebilir.');return;}
+    const changes=targets.map(symbol=>{
+      const id=isBatch?newAlarmId():obj.id;
+      const name=isBatch?(obj.name.startsWith(sym+' · ') ? symbol+obj.name.slice(sym.length) : obj.name+' · '+symbol):obj.name;
+      return {id,rev:previous?.sharedRev || 0,rule:toSharedRule({...obj,id,sym:symbol,name})};
+    });
     const button=$('#tvaSaveBtn');
     button.disabled=true;
     try {
-      await sharedRequest('shared-save',{group:sharedGroup,changes:[{id:obj.id,rev:previous?.sharedRev || 0,rule:toSharedRule(obj)}]});
+      if (!sharedGroup) await sharedRequest('shared-start',{});
+      await sharedRequest('shared-save',{group:sharedGroup,changes});
+      if (previous && !previous.sharedGroup) {
+        state.alarms=state.alarms.filter(item=>item.id!==previous.id || item.sharedGroup);
+        saveState();
+      }
       closeAlarmEditor();
-      toast('Gösterge alarmı sunucuya kaydedildi.');
+      toast(isBatch?targets.length+' kapanış alarmı sunucuya kaydedildi.':'Kapanış alarmı sunucuya kaydedildi.');
     } catch(error) {toast(error.message);}
     finally {button.disabled=false;}
     return;
@@ -21311,11 +21380,22 @@ $('#pushTest').onclick = async () => {
 const chStatus = $('#chStatus');
 function showChannels() {
   renderTvaChannelStatus();
+  $('#pushLockTest').hidden=!pushConfig?.lockScreenTest || !pushChannels.push;
   const on = value => value ? '✓' : '—';
   chStatus.textContent = 'Kanallar: Tarayıcı ' + on(pushChannels.push) + ' · Telegram ' + on(pushChannels.telegram) + ' · Discord ' + on(pushChannels.discord);
   $('#tgLink').textContent = pushChannels.telegram ? 'Telegram bağlantısını kaldır' : 'Telegram’ı bağla';
   if (pushChannels.telegram) $('#tgOpen').hidden = true;
 }
+$('#pushLockTest').onclick=async event=>{
+  const button=event.currentTarget;
+  button.disabled=true;
+  try {
+    await pushApi('test',{lockScreen:true});
+    showPushStatus('Test kuyruğa alındı. Ekranı şimdi kilitle. Bildirim sonraki uygun sunucu kontrolünde gönderilir.');
+    refreshSharedAlarms();
+  } catch (error) { showPushStatus(error.message); }
+  finally { button.disabled=false; }
+};
 async function ensureDevice() {
   if (pushToken) return;
   if (!pushConfig) await configurePush();
@@ -21420,8 +21500,9 @@ function fromSharedRule(rule,group) {
     sharedGroup:group,sharedRev:rule.rev
   };
   if (rule.kind==='indicator') {
-    alarm.src='server:rsi';
-    alarm.srcLabel='RSI '+rule.study.input.length;
+    const price=rule.study.id==='price-close';
+    alarm.src=price?'price':'server:rsi';
+    alarm.srcLabel=price?'Fiyat kapanışı':'RSI '+rule.study.input.length;
     alarm.serverStudy=rule.study;
     alarm.serverChannels=rule.channels;
     alarm.notify.desktop=rule.channels.includes('push');
@@ -21441,7 +21522,7 @@ function updateSharedControls(snapshot) {
   $('#sharedLeave').hidden = !sharedGroup;
   if (snapshot) {
     const active = snapshot.alarms.some(alarm=>alarm.status==='active' && (!alarm.expires || alarm.expires>Date.now()));
-    const health = snapshot.feedOnline ? ' · Fiyat kontrolü çalışıyor' : active && snapshot.cronOnline===false
+    const health = snapshot.candleOnline ? ' · Mum kontrolü çalışıyor' : snapshot.feedOnline ? ' · Fiyat kontrolü çalışıyor' : active && snapshot.cronOnline===false
       ? ' · Sunucunun zamanlayıcı kontrolü bekleniyor' : active && snapshot.cronOnline===true
       ? ' · Zamanlayıcı açık, fiyat verisi bekleniyor' : '';
     sharedStatus.textContent = snapshot.group
@@ -21466,10 +21547,10 @@ function applySharedSnapshot(snapshot) {
   const audible = sharedSnapshotReceived;
   sharedSnapshotReceived = Boolean(snapshot.group);
   for (const event of [...snapshot.events].reverse()) {
-    if (audible && !state.alarmHistory.some(row=>row.eventId===event.eventId)) signalSharedEvent(event);
+    if (audible && event.shared && !state.alarmHistory.some(row=>row.eventId===event.eventId)) signalSharedEvent(event);
     if (event.t <= (state.alarmHistoryClearedAt || 0)) continue;
     changed = rememberAlarmTrigger({eventId:event.eventId,t:event.t,sym:event.sym,
-      tf:event.tf,price:event.price,title:event.title,msg:event.body}) || changed;
+      tf:event.tf,price:event.price,title:event.title,msg:event.body,mode:event.mode,deliveries:event.deliveries}) || changed;
   }
   if (changed) {
     saveState(); renderAlarms(); sched();
@@ -21590,10 +21671,11 @@ setInterval(()=>{ if (!document.hidden) refreshSharedAlarms(); },10000);
 
 if (pushAvailable) {
   navigator.serviceWorker.addEventListener('message', event => {
-    const {type,id,symbol,price,eventId,eventTime,shared} = event.data || {};
+    const {type,id,symbol,price,eventId,eventTime,shared,tf} = event.data || {};
     if (type === 'pusula-push-fired') {
       if (shared || state.alarms.some(item=>item.id===id && item.sharedGroup)) {
         signalSharedEvent(event.data);
+        void syncBackgroundAlarmHistory();
         refreshSharedAlarms();
         return;
       }
@@ -21602,9 +21684,12 @@ if (pushAvailable) {
         if (alarm && Number.isFinite(price)) fireTvAlarm(alarm,price,{systemDelivered:true,deliveryPrice:price,eventId,eventTime});
       }
       void syncBackgroundAlarmHistory();
+      refreshSharedAlarms();
     }
     if (type === 'pusula-open-symbol' && typeof symbol === 'string') {
-      const entry = resolveSym(symbol); if (entry) pickSym(entry);
+      const entry=resolveSym(symbol);
+      if (entry) pickSym(entry);
+      if (ALL_TFS.some(frame=>frame.k===tf) && curTf.k!==tf) setTimeframe(tf);
     }
   });
   void configurePush();

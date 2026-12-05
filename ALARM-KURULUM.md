@@ -70,6 +70,14 @@ Grafikte RSI alarmını açın. Binance Spot paritesini, zaman dilimini, koşulu
 
 İlk sürüm kapanış fiyatı RSI, 1–200 arası RSI uzunluğu, sabit 0–100 eşiği ve dakikadan haftaya kadar zaman dilimlerini destekler. CZF VWAP, özel Pine ve webhook bu sunucu seçeneğinin dışında kalır. Worker her çalıştırmada en fazla altı parite ve zaman dilimi grubunu işler. Aynı gruptaki alarmlar tek mum isteğini paylaşır ve kalan gruplar sonraki çalıştırmalara kalabilir.
 
+## Fiyat kapanışı ve izleme listesi
+
+Alarm ayarlarında **Fiyat** kaynağını, Binance Spot paritesini, zaman dilimini ve sabit eşiği seçin. **Cihazlar kapalıyken sunucuda izle** seçeneği fiyatı ilgili mum kapanışında değerlendirir. **Parite kapsamı** seçili bir izleme listesindeki Binance Spot paritelerine aynı eşiği uygular. Bir kez veya her uygun kapanışta tetikleme seçilebilir.
+
+## iPhone kilit ekranı testi
+
+PusulaChart’ı Safari’den Ana Ekran’a ekleyip simgesinden açın. Arka plan bildirimlerine izin verdikten sonra **Alarm → Ayarlar → Kilit ekranı testi** düğmesine dokunun ve telefonu kilitleyin. Test en az 45 saniye sonraki ilk dakika kontrolünde gönderilir. Telefon açıldığında **Kayıtlar** bölümünden sonucu inceleyebilirsiniz. Sağlayıcı kabulü sunucu teslimatını gösterir. Kilit ekranının bildirimi göstermesi iOS bildirim izinlerine, Odak moduna ve cihaz bağlantısına bağlıdır. [WebKit Web Push rehberi](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/)
+
 İsteğe bağlı e-posta için alarm Worker’ında RESEND_API_KEY, doğrulanmış gönderici adresi ALARM_EMAIL_FROM ve belirlenmiş alıcı adresi ALARM_EMAIL_TO ayarlanır. Bu değişkenler olmadan E-posta bağlı görünmez. Değerleri GitHub’a eklemeyin.
 
 ## Hyperliquid geniş tasfiye haritası

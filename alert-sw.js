@@ -1,37 +1,51 @@
 'use strict';
 
+const alarmHistoryCache='pusula-alarm-history-v1';
+async function rememberPush(message) {
+  if (!message.eventId || !Number.isFinite(message.t ?? message.eventTime)) return;
+  const cache=await caches.open(alarmHistoryCache);
+  const key=new URL('.alarm-history/'+encodeURIComponent(message.eventId),self.registration.scope);
+  await cache.put(key.href,Response.json({
+    eventId:message.eventId,t:message.t??message.eventTime,sym:message.symbol||'',tf:message.tf||'',
+    price:message.price,title:message.title,msg:message.body,mode:message.mode,received:true
+  }));
+  const keys=await cache.keys();
+  await Promise.all(keys.slice(0,Math.max(0,keys.length-80)).map(request=>cache.delete(request)));
+}
 self.addEventListener('push', event => {
-  const message = event.data?.json();
+  let message;
+  try { message=event.data?.json(); } catch (_) { return; }
   if (!message || typeof message.id !== 'string') return;
-  event.waitUntil(Promise.all([
-    self.registration.showNotification(message.title || 'PusulaChart', {
+  event.waitUntil((async()=>{
+    await self.registration.showNotification(message.title || 'PusulaChart', {
       body: message.body || '',
-      tag: message.shared && message.eventId ? message.eventId : message.id,
-      renotify: !message.shared,
+      tag: message.eventId || message.id,
+      renotify: !message.eventId,
       silent: message.sound === false,
-      data: { symbol: message.symbol }
-    }),
-    self.clients.matchAll({ type: 'window' }).then(clients => {
-      clients.forEach(client => client.postMessage({
+      data: { symbol: message.symbol, tf:message.tf }
+    });
+    await rememberPush(message).catch(()=>{});
+    const clients=await self.clients.matchAll({type:'window'});
+    for (const client of clients) client.postMessage({
         type:'pusula-push-fired', id:message.id, price:message.price, once:message.once,
-        shared:message.shared, eventId:message.eventId, eventTime:message.eventTime,
+        shared:message.shared, eventId:message.eventId, eventTime:message.eventTime,t:message.t,mode:message.mode,
         symbol:message.symbol, tf:message.tf, title:message.title, body:message.body,
         sound:message.sound, tone:message.tone, duration:message.duration, pop:message.pop
-      }));
-    })
-  ]));
+    });
+  })());
 });
 
 self.addEventListener('notificationclick', event => {
   event.notification.close();
   const target = new URL('./', self.registration.scope);
-  const symbol = event.notification.data?.symbol;
+  const {symbol,tf}=event.notification.data || {};
   if (symbol) target.searchParams.set('symbol', symbol);
+  if (typeof tf==='string' && /^\d{1,3}[dsGHA]$/.test(tf)) target.searchParams.set('tf',tf);
   event.waitUntil((async () => {
     const clients = await self.clients.matchAll({ type:'window' });
     const client = clients.find(candidate => new URL(candidate.url).pathname === target.pathname);
     if (client) {
-      client.postMessage({ type:'pusula-open-symbol', symbol });
+      client.postMessage({ type:'pusula-open-symbol', symbol, tf });
       return client.focus();
     }
     return self.clients.openWindow(target.href);

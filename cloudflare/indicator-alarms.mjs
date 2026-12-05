@@ -42,10 +42,10 @@ async function closedCandles(symbol,frame,now) {
       const rows=await response.json();
       if(!Array.isArray(rows)) continue;
       const candles=rows.filter(row=>Array.isArray(row)&&Number.isSafeInteger(row[0])&&Number.isSafeInteger(row[6])&&
-        row[6]+1-row[0]===step && row[6]+1<=now && Number.isFinite(Number(row[4])) && Number(row[4])>0)
+        row[6]+1-row[0]===step && row[6]+1<=now && [1,2,3,4].every(index=>Number(row[index])>0&&Number.isFinite(Number(row[index]))))
         .map(row=>({openTime:row[0],closeTime:row[6]+1,open:+row[1],high:+row[2],low:+row[3],close:+row[4],volume:+row[5]}))
         .sort((a,b)=>a.openTime-b.openTime);
-      if(candles.length) return contiguous(candles,step);
+      if(candles.length) return contiguous([...new Map(candles.map(bar=>[bar.openTime,bar])).values()],step);
     } catch { /* Try the next market data endpoint. */ }
   }
   return [];
@@ -80,6 +80,10 @@ export class IndicatorAlarms {
     await Promise.all(batch.map(async group=>{
       const candles=await closedCandles(group.symbol,group.tf,now);
       if(!candles.length) return;
+      const last=candles.at(-1);
+      const health=this.shared.one("SELECT value FROM settings WHERE id='candle-tick'");
+      if (now-last.closeTime<=frames.get(group.tf)[1]+60_000 && (!health || Number(health.value)<now))
+        this.sql.exec("INSERT OR REPLACE INTO settings VALUES ('candle-tick',?)",String(now));
       const calculated = new Map();
       for (const row of group.rules) {
         const key = JSON.stringify(row.rule.study);
@@ -108,6 +112,9 @@ export class IndicatorAlarms {
       const after=Math.max(state.bar || 0,state.start || rule.createdAt);
       const last=candles.at(-1);
       if(last.closeTime<=after) return;
+      const step=frames.get(rule.tf)[1];
+      // Wait for a recent missing boundary before advancing a rule's checkpoint.
+      if (last.closeTime-after<999*step && candles[0].closeTime>after) return;
       let status='active';
       for(let i=1;i<candles.length;i++) {
         const candle=candles[i];
@@ -117,10 +124,10 @@ export class IndicatorAlarms {
           volume:candle.volume,exchange:rule.exchange,time:new Date(candle.closeTime).toISOString(),...study.fields(values[i])};
         const body=rule.message ? rule.message.replace(/\{\{(\w+)\}\}/g,(token,key)=>Object.hasOwn(fields,key)?fields[key]:token)
           : study.defaultMessage(rule.symbol,fields);
-        const message={id:rule.id,eventId,eventTime:now,t:now,tf:rule.tf,title:rule.name,
+        const message={id:rule.id,eventId,eventTime:now,t:candle.closeTime,tf:rule.tf,title:rule.name,
           symbol:rule.symbol,sym:rule.symbol,price:candle.close,sound:rule.sound,tone:rule.tone,duration:rule.duration,
-          pop:rule.pop,once:rule.trigger==='once',body,shared:true};
-        this.shared.recordEvent(row.group_id,eventId,now,JSON.stringify(message));
+          pop:rule.pop,once:rule.trigger==='once',body,shared:true,mode:'candle'};
+        this.shared.recordEvent(row.group_id,eventId,candle.closeTime,JSON.stringify(message));
         this.enqueue(row.group_id,rule,message,now);
         state.last=now;
         state.count=(state.count||0)+1;
@@ -133,7 +140,7 @@ export class IndicatorAlarms {
   }
 
   enqueue(group,rule,message,now) {
-    const routes=new Set(rule.channels), members=this.shared.members(group);
+    const routes=new Set(rule.channels || ['push']), members=this.shared.members(group);
     for(const member of members) {
       const row=this.shared.one('SELECT ch FROM devices WHERE id=?',member.id);
       const ch=JSON.parse(row?.ch || '{}');
@@ -144,26 +151,42 @@ export class IndicatorAlarms {
         if(routes.has('discord') && ch.dc) channels.push('dc');
         if(routes.has('email')) channels.push('email');
       }
-      for(const channel of channels) this.sql.exec('INSERT INTO alarm_indicator_delivery VALUES(?,?,?,?,?,?)',
-        member.id,message.eventId,channel,now,now,JSON.stringify(message));
+      for(const channel of channels) this.queue(group,member.id,channel,message,now);
     }
   }
 
+  queue(group,device,channel,message,now,due=now) {
+    this.sql.exec('INSERT OR IGNORE INTO alarm_indicator_delivery VALUES(?,?,?,?,?,?)',
+      device,message.eventId,channel,now,due,JSON.stringify(message));
+    this.shared.trackDelivery(group,device,message.eventId,channel,'pending',now);
+  }
+
   async deliver(send,now) {
-    this.sql.exec('DELETE FROM alarm_indicator_delivery WHERE time<?',now-3_600_000);
+    this.shared.expireDeliveries(now);
+    this.sql.exec('DELETE FROM alarm_indicator_delivery WHERE time<=?',now-3_600_000);
     const pending=[...this.sql.exec('SELECT * FROM alarm_indicator_delivery WHERE next_at<=? ORDER BY next_at LIMIT 12',now)];
     for(const entry of pending) {
       const key=[entry.device,entry.event,entry.channel];
       const device=this.shared.one('SELECT sub,ch FROM devices WHERE id=?',entry.device);
+      const message=JSON.parse(entry.message);
+      const group=message.shared ? this.shared.group(entry.device) : this.shared.privateScope(entry.device);
+      if (!this.shared.one('SELECT event FROM alarm_indicator_delivery WHERE device=? AND event=? AND channel=?',...key)) continue;
       const ch=JSON.parse(device?.ch || '{}');
       if(!device || (entry.channel==='push' && !device.sub) || (entry.channel==='tg' && !ch.tg) || (entry.channel==='dc' && !ch.dc)) {
         this.sql.exec('DELETE FROM alarm_indicator_delivery WHERE device=? AND event=? AND channel=?',...key);
+        if(group) this.shared.trackDelivery(group,entry.device,entry.event,entry.channel,'unavailable',now);
         continue;
       }
       this.sql.exec('UPDATE alarm_indicator_delivery SET next_at=? WHERE device=? AND event=? AND channel=?',now+60_000,...key);
-      const response=await send(entry.channel,device.sub,ch,JSON.parse(entry.message)).catch(()=>null);
-      if(response?.ok || [400,401,403,404,410].includes(response?.status))
+      this.shared.trackDelivery(group,entry.device,entry.event,entry.channel,'pending',now,true);
+      const response=await send(entry.channel,device.sub,ch,message).catch(()=>null);
+      const terminal=[400,401,403,404,410,422].includes(response?.status);
+      if (!this.shared.one('SELECT event FROM alarm_indicator_delivery WHERE device=? AND event=? AND channel=?',...key)) continue;
+      if (group) this.shared.trackDelivery(group,entry.device,entry.event,entry.channel,response?.ok?'accepted':terminal?'failed':'retry',now);
+      if(response?.ok || terminal)
         this.sql.exec('DELETE FROM alarm_indicator_delivery WHERE device=? AND event=? AND channel=?',...key);
+      if (entry.channel==='push' && [404,410].includes(response?.status))
+        this.sql.exec("UPDATE devices SET sub='' WHERE id=? AND sub=?",entry.device,device.sub);
     }
   }
 }

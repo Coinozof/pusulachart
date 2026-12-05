@@ -42,11 +42,13 @@ export class SharedAlarms {
     this.sql.exec('CREATE TABLE IF NOT EXISTS alarm_events (group_id TEXT NOT NULL, id TEXT NOT NULL, time INTEGER NOT NULL, message TEXT NOT NULL, PRIMARY KEY(group_id,id))');
     this.sql.exec('CREATE TABLE IF NOT EXISTS alarm_delivery (device TEXT NOT NULL, event TEXT NOT NULL, time INTEGER NOT NULL, next_at INTEGER NOT NULL, message TEXT NOT NULL, PRIMARY KEY(device,event))');
     this.sql.exec('CREATE INDEX IF NOT EXISTS alarm_delivery_due ON alarm_delivery(next_at)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS alarm_delivery_status (scope TEXT NOT NULL,event TEXT NOT NULL,device TEXT NOT NULL,channel TEXT NOT NULL,status TEXT NOT NULL,time INTEGER NOT NULL,attempts INTEGER NOT NULL,PRIMARY KEY(scope,event,device,channel))');
     this.indicators = new IndicatorAlarms(this);
   }
 
   one(query, ...args) { return [...this.sql.exec(query,...args)][0]; }
   group(device) { return this.one('SELECT group_id FROM alarm_members WHERE device=?',device)?.group_id; }
+  privateScope(device) { return 'device:'+device; }
   members(group) {
     return [...this.sql.exec('SELECT d.id,d.sub FROM alarm_members m JOIN devices d ON d.id=m.device WHERE m.group_id=?',group)];
   }
@@ -55,17 +57,27 @@ export class SharedAlarms {
     const now = Date.now();
     const lastSchedule = Number(this.one("SELECT value FROM settings WHERE id='alarm-cron'")?.value);
     const lastPriceCheck = Number(this.one("SELECT value FROM settings WHERE id='tick'")?.value);
+    const lastCandleCheck = Number(this.one("SELECT value FROM settings WHERE id='candle-tick'")?.value);
     const cronOnline = Number.isFinite(lastSchedule) && now-lastSchedule<150_000;
     const feedOnline = Number.isFinite(lastPriceCheck) && now-lastPriceCheck<150_000;
-    if (!group) return {group:null,devices:0,alarms:[],events:[],cronOnline,feedOnline};
-    const alarms = [...this.sql.exec("SELECT rule,status,rev,state FROM alarm_shared WHERE group_id=? AND status<>'deleted'",group)];
-    const events = [...this.sql.exec('SELECT message FROM alarm_events WHERE group_id=? ORDER BY time DESC LIMIT ?',group,eventLimit)];
-    return {group,devices:this.members(group).length,cronOnline,feedOnline,
+    const candleOnline=Number.isFinite(lastCandleCheck) && now-lastCandleCheck<150_000;
+    const scope=this.privateScope(device);
+    const alarms = group ? [...this.sql.exec("SELECT rule,status,rev,state FROM alarm_shared WHERE group_id=? AND status<>'deleted'",group)] : [];
+    const events = [...this.sql.exec('SELECT message FROM alarm_events WHERE group_id IN (?,?) ORDER BY time DESC,id DESC LIMIT ?',group||'',scope,eventLimit)];
+    const deliveries=new Map();
+    for (const row of this.sql.exec('SELECT event,channel,status,count(*) AS count,sum(attempts) AS attempts FROM alarm_delivery_status WHERE scope IN (?,?) GROUP BY event,channel,status',group||'',scope)) {
+      if (!deliveries.has(row.event)) deliveries.set(row.event,[]);
+      deliveries.get(row.event).push({channel:row.channel,status:row.status,count:row.count,attempts:row.attempts});
+    }
+    return {group:group||null,devices:group?this.members(group).length:0,cronOnline,feedOnline,candleOnline,
       alarms:alarms.map(row=>{
         const rule = JSON.parse(row.rule), progress = JSON.parse(row.state);
         return {...rule,status:row.status,rev:row.rev,lastTriggeredAt:progress.last || 0,fireCount:progress.count || 0};
       }),
-      events:events.map(row=>JSON.parse(row.message))};
+      events:events.map(row=>{
+        const event=JSON.parse(row.message);
+        return {...event,deliveries:deliveries.get(event.eventId)||[]};
+      })};
   }
 
   excludeLegacy(device,rules) {
@@ -91,6 +103,7 @@ export class SharedAlarms {
     if (!group || this.members(group).length) return;
     this.sql.exec('DELETE FROM alarm_shared WHERE group_id=?',group);
     this.sql.exec('DELETE FROM alarm_events WHERE group_id=?',group);
+    this.sql.exec('DELETE FROM alarm_delivery_status WHERE scope=?',group);
     this.sql.exec('DELETE FROM alarm_invites WHERE group_id=?',group);
   }
 
@@ -99,7 +112,8 @@ export class SharedAlarms {
     const detached = group && this.members(group).length === 1 ? this.snapshot(device).alarms : [];
     this.sql.exec('DELETE FROM alarm_invites WHERE device=?',device);
     this.sql.exec('DELETE FROM alarm_delivery WHERE device=?',device);
-    this.sql.exec('DELETE FROM alarm_indicator_delivery WHERE device=?',device);
+    this.sql.exec("DELETE FROM alarm_indicator_delivery WHERE device=? AND event NOT LIKE 'lock-test:%'",device);
+    if (group) this.sql.exec("UPDATE alarm_delivery_status SET status='unavailable',time=? WHERE scope=? AND device=? AND status IN ('pending','retry')",Date.now(),group,device);
     this.sql.exec('DELETE FROM alarm_members WHERE device=?',device);
     this.archiveGroup(group);
     return detached;
@@ -144,6 +158,10 @@ export class SharedAlarms {
         const group = this.group(device);
         const now = Date.now();
         if (action === 'shared-list') return ok(this.snapshot(device));
+        if (action === 'shared-start') {
+          if (!group) this.sql.exec('INSERT INTO alarm_members VALUES(?,?)',device,randomBytes(16).toString('hex'));
+          return ok(this.snapshot(device));
+        }
         if (action === 'shared-leave') {
           if (input.group !== group) return fail('Eşleştirme değişti. Listeyi yenile.',409);
           const detached = this.leave(device);
@@ -225,8 +243,20 @@ export class SharedAlarms {
   }
 
   recordEvent(group,eventId,time,message) {
-    this.sql.exec('INSERT INTO alarm_events VALUES(?,?,?,?)',group,eventId,time,message);
+    this.sql.exec('INSERT OR IGNORE INTO alarm_events VALUES(?,?,?,?)',group,eventId,time,message);
     this.sql.exec('DELETE FROM alarm_events WHERE group_id=? AND id NOT IN (SELECT id FROM alarm_events WHERE group_id=? ORDER BY time DESC,id DESC LIMIT ?)',group,group,eventLimit);
+    this.sql.exec('DELETE FROM alarm_delivery_status WHERE scope=? AND event NOT IN (SELECT id FROM alarm_events WHERE group_id=?)',group,group);
+  }
+
+  trackDelivery(scope,device,event,channel,status,time,attempt=false) {
+    if (!scope) return;
+    this.sql.exec('INSERT INTO alarm_delivery_status VALUES(?,?,?,?,?,?,?) ON CONFLICT(scope,event,device,channel) DO UPDATE SET status=excluded.status,time=excluded.time,attempts=alarm_delivery_status.attempts+excluded.attempts',
+      scope,event,device,channel,status,time,attempt?1:0);
+  }
+
+  expireDeliveries(now) {
+    this.sql.exec("UPDATE alarm_delivery_status SET status='expired',time=? WHERE status IN ('pending','retry') AND time<=?",now,now-deliveryLifetime);
+    this.sql.exec("UPDATE alarm_delivery_status SET status='expired',time=? WHERE status IN ('pending','retry') AND EXISTS (SELECT 1 FROM alarm_indicator_delivery q WHERE q.device=alarm_delivery_status.device AND q.event=alarm_delivery_status.event AND q.channel=alarm_delivery_status.channel AND q.time<=?)",now,now-deliveryLifetime);
   }
 
   sample(prices,now) {
@@ -238,21 +268,20 @@ export class SharedAlarms {
         const price = prices.get(rule.symbol);
         if (!Number.isFinite(price) || price <= 0 || (rule.expires && rule.expires <= now)) continue;
         const state = JSON.parse(row.state);
+        if (state.sample>=now) continue;
         let status = 'active';
         if (matchPriceSample(rule,state,price,now)) {
-          const eventId = randomBytes(16).toString('hex');
+          const eventId = rule.id+':'+row.rev+':'+now;
           const fields = {ticker:rule.symbol,interval:rule.tf,close:price,time:new Date(now).toISOString()};
           const body = rule.message ? rule.message.replace(/\{\{(ticker|interval|close|time)\}\}/g,(_,field)=>fields[field])
             : rule.symbol+' · Fiyat '+price;
           const message = {id:rule.id,eventId,eventTime:now,t:now,tf:rule.tf,title:rule.name,
             symbol:rule.symbol,sym:rule.symbol,price,sound:rule.sound,tone:rule.tone,duration:rule.duration,
             pop:rule.pop!==false,once:rule.trigger==='once',
-            body,shared:true};
+            body,shared:true,mode:'sample'};
           const serialized = JSON.stringify(message);
           this.recordEvent(row.group_id,eventId,now,serialized);
-          for (const member of this.members(row.group_id)) {
-            if (member.sub) this.sql.exec('INSERT INTO alarm_delivery VALUES(?,?,?,?,?)',member.id,eventId,now,now,serialized);
-          }
+          this.indicators.enqueue(row.group_id,rule,message,now);
           state.last = now;
           state.count = (state.count || 0) + 1;
           if (message.once) status = 'done';
