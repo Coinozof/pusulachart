@@ -55,7 +55,8 @@ Başarı ölçütleri örnek veri kümesine bağlanır. Kesintiden sonra doğrul
 - **Oturum 7, Pine ve MTF temeli.** Üst zaman dilimi verisi onaylandığı grafik mumunda görünür. Alt zaman dilimi istekleri ilgili grafik mumunun içindeki veriyi kullanır. Pine editörü bilinen destek dışı komutların adını ve satırını gösterir. Kapanış karşılaştırmalarının kapsamı aşağıdadır.
 - **Oturum 8, Pine canlı yürütme.** Açık mum değiştikçe Pine hesapları güncellenir. Kapanışa bağlı işaretler ve alarmlar onaylı mumla işlenir. Pine alarmı için son tetiklenen mum ve kayıt kimliği saklanır.
 - **Oturum 9, Replay ve tarih aralığı.** Aktif zaman diliminde tarihe ve saate gidilebilir. Oynatma konumu ile hız tarayıcıda saklanır. Pine ve diğer grafiklerdeki fiyat önizlemeleri seçili kapanışla sınırlanır.
-- **Sıradaki oturum.** Backtest emir kuralları. Piyasa, limit ve stop emirleri, fiyat boşlukları, aynı mumda birden fazla seviyenin görülmesi ve işlem maliyetleri.
+- **Oturum 10, backtest emir kuralları.** Piyasa, limit, stop ve stop-limit emirleri kronolojik fiyat hareketiyle işlenir. Alt zaman dilimi seçeneği, kapsadığı mumları ve OHLC ile tamamlanan bölümü raporda gösterir.
+- **Sıradaki oturum.** Backtest raporu ve işlem günlüğü. Tekrarlanabilir test ayarları, işlem ayrıntıları ve dışa aktarma.
 
 ### Oturum 2 ölçüm kaydı
 
@@ -177,4 +178,28 @@ node tests/chart-performance/run.cjs index.html tests/pine-live/scenario.js test
 ```sh
 node --test tests/*.test.mjs
 node tests/chart-performance/run.cjs index.html tests/replay/scenario.js tests/replay/seed.js
+```
+
+### Oturum 10 backtest gerçekleşme doğrulaması
+
+**Strateji backtest → Emir gerçekleşmesi ve maliyetler** bölümünde **Grafik mumu (OHLC)** ve **Alt zaman dilimi** seçenekleri vardır. OHLC modelinde açılışa yakın uç önce ziyaret edilir. İki uç eşit uzaklıktaysa açık pozisyonun aleyhine olan uç önce gelir. Pozisyon yoksa düşük uç önce gelir. Stop ve hedefin sırası bu fiyat yoluna göre çıkar. Eski sonuçlar, iki seviyenin aynı mumda görülmesi veya stop-limit aktivasyonu gibi durumlarda değişebilir. [TradingView broker emülatörü](https://www.tradingview.com/pine-script-docs/concepts/strategies/)
+
+| Senaryo | Sabit veride doğrulanan gerçekleşme |
+| --- | --- |
+| Piyasa emri, kayma 2 tik ve fiyat adımı 0,25 | Sonraki açılış 108 ise alış 108,50. Kapanışta gerçekleşme etkin ve kapanış 103 ise alış 103,50. |
+| Uzun pozisyonun stopu 90, sonraki açılış 85 | İki tik kaymayla satış 84,50. |
+| Uzun pozisyonun hedefi 110, sonraki açılış 116 | Limit satış 116. Limit emrine kayma uygulanmaz. |
+| Alış stop-limit tetikleyicisi 106 ve limit 96 | Stop tetiklendikten sonra fiyat 96'ya dönerse aynı mumda alış yapılabilir. |
+| Alış limiti 100 ve teyit 2 tik | Fiyat 99,50'ye ulaşınca alış 100 fiyatından yazılır. |
+| Aynı mumda hedef 110 ve stop 90, açılış 105 | Örnek OHLC yolunda hedef 110 önce gelir. Doğrulanmış alt mum dizisinde fiyat önce 90'a indiğinde stop gerçekleşir. |
+
+Komisyon, kayma ve tahmini fonlama net sonuca yansır. Fonlama bu modelde açılış tutarına uygulanan işlem başına tahmindir. Ayrı kısmi çıkış emirleri miktar ayırabilir ve karşı yönlü `strategy.order()` mevcut pozisyonu miktarı kadar azaltabilir. Özel OCA grupları, Pine trailing emirleri ve mum içi Pine yeniden hesaplaması için rapor kapsam uyarısı gösterir.
+
+Alt mumlar aynı piyasa kaynağından sorgulanır. Bir alt mum dizisi ana mumun tamamını kesintisiz kapsadığında ve OHLC değerleri eşleştiğinde kullanılır. Diğer mumlar grafik OHLC modeliyle işlenir. Ayrıntılı geçmiş sorgusu en yakın 200.000 alt zaman dilimi aralığını kapsar. Gerçek kaynak kontrolünde 31 Aralık 2024 20:00 UTC Binance Spot BTCUSDT 4 saatlik mum, sekiz 30 dakikalık mumla eşleşti.
+
+Chromium'da 1366, 390 ve 320 px genişliklerde strateji panelinden iki gerçekleşme modeli, alt mum kapsam sayısı, maliyetli net sonuç ve işlem tablosu doğrulandı.
+
+```sh
+node --test tests/*.test.mjs
+node tests/chart-performance/run.cjs index.html tests/backtest-orders/scenario.js tests/backtest-orders/seed.js
 ```

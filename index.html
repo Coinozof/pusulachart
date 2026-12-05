@@ -1337,6 +1337,7 @@ td{padding:4.5px 7px;border-bottom:1px solid var(--line)}
 .bt-costs{grid-column:1/-1;color:var(--muted);font-size:11px}
 .bt-costs summary{cursor:pointer;width:max-content;min-height:22px}
 .bt-costs>div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding-top:4px}
+.bt-costs .bt-execution{grid-column:1/-1;max-width:260px}
 #bt-status{margin:3px 0 8px;min-height:14px;overflow-wrap:anywhere}
 @container(max-width:650px){
   #bt-form{grid-template-columns:repeat(2,minmax(0,1fr)) max-content;gap:6px}
@@ -2321,8 +2322,12 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                 <label>Bitiş (UTC)<input class="inp" id="bt-until" type="date" required></label>
                 <button class="btn solid" type="submit" id="bt-run">Test et</button>
                 <details class="bt-costs">
-                  <summary>Sermaye ve maliyetler</summary>
+                  <summary>Emir gerçekleşmesi ve maliyetler</summary>
                   <div>
+                    <label class="bt-execution">Emir gerçekleşmesi<select class="sel" id="bt-execution">
+                      <option value="ohlc">Grafik mumu (OHLC)</option>
+                      <option value="intrabar">Alt zaman dilimi</option>
+                    </select></label>
                     <label>Başlangıç sermayesi<input class="inp" id="bt-capital" type="number" min="1" max="1000000000000" step="0.01" placeholder="Koddan"></label>
                     <label>Komisyon / yön (%)<input class="inp" id="bt-fee" type="number" min="0" max="5" step="0.01" placeholder="Koddan"></label>
                     <label>Kayma (tik)<input class="inp" id="bt-slip" type="number" min="0" max="10000" step="1" placeholder="Koddan"></label>
@@ -3467,6 +3472,30 @@ const timeframeStart=(time,seconds)=>{
   return period*seconds*1000;
 };
 const candleEnd=(bar,sec)=>bar.closeTime||(sec>=2592000?timeframeEnd(bar.t,sec):bar.t+sec*1000);
+function groupStrategyIntrabars(parents,lower,parentSeconds,childSeconds,tick){
+  const verified=new Map(), tolerance=Math.max(1e-10,(Number.isFinite(tick)?tick:0)*1e-5);
+  if (childSeconds<=0 || childSeconds>=parentSeconds) return verified;
+  let cursor=0;
+  for (const bar of parents) {
+    const end=candleEnd(bar,parentSeconds);
+    while (cursor<lower.length && lower[cursor].t<bar.t) cursor++;
+    let nextTime=bar.t, high=-Infinity, low=Infinity, valid=true;
+    const start=cursor;
+    for (;cursor<lower.length && lower[cursor].t<end;cursor++) {
+      const child=lower[cursor], close=candleEnd(child,childSeconds);
+      if (child.t!==nextTime || close<=child.t || close>end || close-child.t>childSeconds*1000 || child.confirmed===false ||
+          ![child.o,child.h,child.l,child.c].every(Number.isFinite)) valid=false;
+      nextTime=close;
+      high=Math.max(high,child.h);
+      low=Math.min(low,child.l);
+    }
+    if (!valid || cursor===start || nextTime!==end) continue;
+    const lowerPrices=[lower[start].o,high,low,lower[cursor-1].c];
+    if ([bar.o,bar.h,bar.l,bar.c].some((value,index)=>Math.abs(value-lowerPrices[index])>tolerance)) continue;
+    verified.set(bar.t,lower.slice(start,cursor));
+  }
+  return verified;
+}
 const rsCache=new WeakMap();
 function resample(bars,sec){let m=rsCache.get(bars);if(!m){m={};rsCache.set(bars,m)}if(m[sec])return m[sec];
   const h=[],map=new Array(bars.length);let lk=null;
@@ -3632,7 +3661,9 @@ function makeRT(bars,opt){
     SG.slip=config.slippage ?? Math.max(0,o.slippage|0);
     SG.funding=config.funding ?? 0;
     SG.onClose=o.process_orders_on_close===true;
-    if (o.calc_on_every_tick || o.calc_on_order_fills || o.use_bar_magnifier) SG.warnings.add('Mum içi yeniden hesaplama');
+    SG.limitTicks=Math.max(0,o.backtest_fill_limits_assumption|0);
+    if (o.calc_on_every_tick || o.calc_on_order_fills) SG.warnings.add('Mum içi strateji yeniden hesaplaması');
+    if (o.use_bar_magnifier && !config.executionModel) SG.warnings.add('Alt zaman dilimini Backtest → Emir gerçekleşmesi menüsünden seçin');
     if (!SG.started) { SG.started=true; SG.cash=SG.ic; }
     return NaN;
   };
@@ -4020,12 +4051,14 @@ function makeRT(bars,opt){
     islastbar:{get(){const {i,bars:B}=rt.c;return !!B[i]&&(!B[i+1]||sessionDay(B[i])!==sessionDay(B[i+1]))}}
   });
   /* The strategy report and chart use the same candle-based broker. */
-  const SG={ic:10000,cash:10000,pyr:0,qt:'fixed',qv:1,cm:0,cmt:'percent',slip:0,funding:0,onClose:false,
-    pos:0,avg:0,pend:[],trades:[],eq:[],exits:new Map(),lastId:'',entryBar:0,entries:0,entryFees:0,started:false,warnings:new Set()};
+  const SG={ic:10000,cash:10000,pyr:0,qt:'fixed',qv:1,cm:0,cmt:'percent',slip:0,funding:0,onClose:false,limitTicks:0,
+    pos:0,avg:0,pend:[],lots:[],trades:[],eq:[],exits:new Map(),entryBar:0,entries:0,entryFees:0,started:false,
+    fillBar:null,phase:'',coverage:{intrabar:0,ohlc:0},warnings:new Set()};
   const inStrategyRange=b=>(!opt.strategyRange || (b.t>=opt.strategyRange.from && b.t<opt.strategyRange.until));
+  const tick=()=>$.syminfo.mintick;
   const fee=(qty,price)=>SG.cmt==='percent' ? qty*price*SG.cm/100
     : SG.cmt==='cash_per_contract' ? qty*SG.cm : SG.cm;
-  const slipped=(price,dir)=>Math.max($.syminfo.mintick,price+dir*SG.slip*$.syminfo.mintick);
+  const slipped=(price,dir)=>Math.max(tick(),price+dir*SG.slip*tick());
   const estimatedFunding=()=>Math.abs(SG.pos)*SG.avg*SG.funding/100;
   const openNet=price=>SG.pos ? (price-SG.avg)*SG.pos-SG.entryFees-fee(Math.abs(SG.pos),price)-estimatedFunding() : 0;
   const fillQty=(o,px)=>{
@@ -4034,121 +4067,245 @@ function makeRT(bars,opt){
     if (SG.qt==='cash') return SG.qv/px;
     return SG.qv;
   };
-  const closePos=(px,i,meta,reason)=>{
-    if (!SG.pos) return;
-    const q=Math.abs(SG.pos), dir=Math.sign(SG.pos), funding=estimatedFunding();
-    const fees=SG.entryFees+fee(q,px), pnl=(px-SG.avg)*SG.pos-fees-funding;
-    SG.cash+=pnl;
-    SG.trades.push({e:SG.entryBar,x:i,ep:SG.avg,xp:px,q:SG.pos,pnl,fees,funding,id:SG.lastId,reason,comment:meta?.comment || ''});
-    rt.out.sigs.push({i,k:'exit',p:px,dir});
-    rt.out.orderAlerts.push({i,action:dir===1?'sell':'buy',id:meta?.id||SG.lastId||'EXIT',qty:q,price:px,pos:'flat',comment:meta?.comment||'',alert_message:meta?.alert_message||''});
-    SG.exits.delete(SG.lastId);
-    SG.exits.delete('');
-    SG.pos=0; SG.avg=0; SG.entries=0; SG.entryFees=0;
-  };
-  const openPos=(dir,qty,px,i,order)=>{
+  function syncPosition() {
+    SG.lots=SG.lots.filter(lot=>lot.qty>1e-12);
+    let qty=0,cost=0,fees=0;
+    for (const lot of SG.lots) {
+      qty+=lot.qty;
+      cost+=lot.qty*lot.price;
+      fees+=lot.fee;
+    }
+    SG.pos=qty*(SG.lots[0]?.dir||0);
+    SG.avg=qty ? cost/qty : 0;
+    SG.entries=SG.lots.length;
+    SG.entryBar=SG.lots[0]?.index ?? 0;
+    SG.entryFees=fees;
+  }
+  const positionName=()=>SG.pos>0?'long':SG.pos<0?'short':'flat';
+  function noteOrder(i,dir,px,qty,order) {
+    if (order.disable_alert) return;
+    rt.out.orderAlerts.push({i,action:dir>0?'buy':'sell',id:order.id||'EXIT',qty,price:px,
+      time:SG.fillBar.t,phase:SG.phase,pos:positionName(),comment:order.comment||'',alert_message:order.alert_message||''});
+  }
+  const lotsFor=id=>SG.lots.filter(lot=>!id||lot.id===id);
+  const sizeOf=lots=>lots.reduce((total,lot)=>total+lot.qty,0);
+  function closeSize(order,available) {
+    const requested=Number.isFinite(order.qty)?order.qty
+      : Number.isFinite(order.qty_percent)?available*order.qty_percent/100:available;
+    return Math.max(0,Math.min(available,requested));
+  }
+  function allocate(lots,quantity,reserved=new Map()) {
+    const parts=[];
+    for (const lot of lots) {
+      const qty=Math.min(quantity,lot.qty-(reserved.get(lot)||0));
+      if (qty<=0) continue;
+      parts.push({lot,qty});
+      reserved.set(lot,(reserved.get(lot)||0)+qty);
+      quantity-=qty;
+      if (quantity<=1e-12) break;
+    }
+    return parts;
+  }
+  function closeLots(parts,price,index,order,reason,cost) {
+    const total=sizeOf(parts);
+    if (!total) return;
+    const dir=parts[0].lot.dir;
+    for (const {lot,qty} of parts) {
+      const entryFee=lot.fee*(qty/lot.qty);
+      const fees=entryFee+cost*qty/total, funding=qty*lot.price*SG.funding/100;
+      const pnl=(price-lot.price)*qty*dir-fees-funding;
+      SG.cash+=pnl;
+      SG.trades.push({e:lot.index,x:index,ep:lot.price,xp:price,q:qty*dir,pnl,fees,funding,id:lot.id,reason,
+        entryTime:lot.time,exitTime:SG.fillBar.t,entryPhase:lot.phase,exitPhase:SG.phase,comment:order.comment||''});
+      lot.qty-=qty;
+      lot.fee-=entryFee;
+    }
+    rt.out.sigs.push({i:index,k:'exit',p:price,dir});
+    syncPosition();
+  }
+  function addLot(order,qty,price,index,cost) {
+    if (!(qty>0)) return;
+    SG.lots.push({id:order.id,dir:order.dir,qty,price,index,fee:cost,time:SG.fillBar.t,phase:SG.phase});
+    syncPosition();
+    rt.out.sigs.push({i:index,k:'entry',p:price,dir:order.dir});
+  }
+  function pruneExits() {
+    for (const [id,exit] of SG.exits) {
+      if (exit.armed && !lotsFor(exit.from).length) SG.exits.delete(id);
+    }
+  }
+  function fillEntry(order,price,index) {
+    const opposite=SG.pos*order.dir<0;
+    if (order.t==='entry' && !opposite && SG.entries>SG.pyr) return;
+    const qty=fillQty(order,price);
     if (!(qty>0) || !Number.isFinite(qty)) return;
-    if (SG.pos) {
-      const total=Math.abs(SG.pos)+qty;
-      SG.avg=(SG.avg*Math.abs(SG.pos)+px*qty)/total;
-      SG.pos=dir*total;
-    } else {
-      SG.avg=px; SG.pos=dir*qty; SG.entryBar=i;
+    const closing=opposite ? (order.t==='order' ? Math.min(qty,Math.abs(SG.pos)) : Math.abs(SG.pos)) : 0;
+    const opening=order.t==='order'?qty-closing:qty;
+    const total=closing+opening, cost=fee(total,price);
+    if (closing) {
+      const reason=opening?'reverse':'order';
+      closeLots(allocate(SG.lots,closing),price,index,order,reason,cost*closing/total);
+      pruneExits();
     }
-    SG.entryFees+=fee(qty,px); SG.entries++;
-    SG.lastId=order.id;
-    rt.out.sigs.push({i,k:'entry',p:px,dir});
-    rt.out.orderAlerts.push({i,action:dir===1?'buy':'sell',id:order.id,qty,price:px,pos:dir===1?'long':'short',comment:order.comment||'',alert_message:order.alert_message||''});
-  };
-  const orderPrice=(order,b,onClose)=>{
-    const {dir,stop,limit} = order;
-    if (!Number.isFinite(stop) && !Number.isFinite(limit)) return slipped(onClose?b.c:b.o,dir);
-    if (onClose) return null;
-    if (Number.isFinite(stop) && !order.triggered) {
-      if (dir===1 ? b.h<stop : b.l>stop) return null;
-      order.triggered=true;
-      if (!Number.isFinite(limit)) return slipped(dir===1?Math.max(stop,b.o):Math.min(stop,b.o),dir);
-      return null;
+    addLot(order,opening,price,index,cost*opening/total);
+    noteOrder(index,order.dir,price,total,order);
+  }
+  function fillClose(parts,price,index,order,reason) {
+    const qty=sizeOf(parts);
+    if (!qty) return;
+    const dir=-parts[0].lot.dir;
+    closeLots(parts,price,index,order,reason,fee(qty,price));
+    noteOrder(index,dir,price,qty,order);
+    pruneExits();
+  }
+  function touch(from,to,level,up) {
+    if (!Number.isFinite(level)) return null;
+    const epsilon=tick()*1e-8;
+    if (up ? from>=level-epsilon : from<=level+epsilon) return from;
+    return (up ? to>=level-epsilon : to<=level+epsilon) ? level : null;
+  }
+  const limitTouch=(from,to,level,dir)=>touch(from,to,level-dir*SG.limitTicks*tick(),dir<0);
+  const limitFill=(at,level,dir)=>SG.limitTicks ? level : dir>0 ? Math.min(at,level) : Math.max(at,level);
+
+  function nextFill(from,to,marketTick) {
+    let nearest=null, distance=Infinity;
+    function offer(at,event) {
+      if (at===null) return;
+      const nextDistance=Math.abs(at-from);
+      if (nextDistance<distance) {
+        nearest={at,...event};
+        distance=nextDistance;
+      }
     }
-    if (dir===1 ? b.l>limit : b.h<limit) return null;
-    return dir===1?Math.min(limit,b.o):Math.max(limit,b.o);
-  };
-  const processOrders=(i,b,onClose)=>{
-    const retry=[];
+    // Price orders active from a previous calculation get first claim at the opening tick.
+    const reserved=new Map(), dir=-Math.sign(SG.pos);
+    for (const exit of SG.exits.values()) {
+      const lots=lotsFor(exit.from), available=sizeOf(lots);
+      if (!available) continue;
+      const avg=lots.reduce((sum,lot)=>sum+lot.qty*lot.price,0)/available;
+      exit.armed=true;
+      if (exit.quantity===undefined && (Number.isFinite(exit.qty)||Number.isFinite(exit.qty_percent))) {
+        exit.quantity=closeSize(exit,available);
+      }
+      const stop=Number.isFinite(exit.stop)?exit.stop:avg+dir*exit.loss*tick();
+      const limit=Number.isFinite(exit.limit)?exit.limit:avg-dir*exit.profit*tick();
+      if (!Number.isFinite(stop) && !Number.isFinite(limit)) continue;
+      const parts=allocate(lots,exit.quantity??Infinity,reserved);
+      if (!parts.length) continue;
+      const stopAt=touch(from,to,stop,dir>0), limitAt=limitTouch(from,to,limit,dir);
+      if (stopAt!==null) offer(stopAt,{exit,parts,price:slipped(stopAt,dir),reason:'stop'});
+      if (limitAt!==null) offer(limitAt,{exit,parts,price:limitFill(limitAt,limit,dir),reason:'limit'});
+    }
     for (const order of SG.pend) {
       if (order.t==='close') {
-        if (SG.pos && (!order.id || order.id===SG.lastId)) closePos(slipped(onClose?b.c:b.o,-Math.sign(SG.pos)),i,order,'close');
-        continue;
-      }
-      const price=orderPrice(order,b,onClose);
-      if (price===null) { retry.push(order); continue; }
-      const opposite=SG.pos && Math.sign(SG.pos)!==order.dir;
-      if (opposite) closePos(price,i,order,'reverse');
-      if (SG.entries<=SG.pyr) openPos(order.dir,fillQty(order,price),price,i,order);
+        if (marketTick) offer(from,{order});
+      } else if (Number.isFinite(order.stop) && !order.triggered) {
+        const at=touch(from,to,order.stop,order.dir>0);
+        if (at!==null) offer(at,Number.isFinite(order.limit) ? {order,activate:true}
+          : {order,price:slipped(at,order.dir)});
+      } else if (Number.isFinite(order.limit)) {
+        const at=limitTouch(from,to,order.limit,order.dir);
+        if (at!==null) offer(at,{order,price:limitFill(at,order.limit,order.dir)});
+      } else if (marketTick) offer(from,{order,price:slipped(from,order.dir)});
     }
-    SG.pend=retry;
-  };
+    return nearest;
+  }
+  function matchPath(index,from,to,marketTick=false) {
+    let fill;
+    while ((fill=nextFill(from,to,marketTick))) {
+      from=fill.at;
+      if (fill.activate) {
+        fill.order.triggered=true;
+      } else if (fill.exit) {
+        SG.exits.delete(fill.exit.id);
+        fillClose(fill.parts,fill.price,index,fill.exit,fill.reason);
+      } else {
+        const order=fill.order;
+        SG.pend.splice(SG.pend.indexOf(order),1);
+        if (order.t==='close') {
+          const lots=lotsFor(order.id);
+          const parts=allocate(lots,closeSize(order,sizeOf(lots)));
+          fillClose(parts,slipped(from,-Math.sign(SG.pos)),index,order,'close');
+        } else fillEntry(order,fill.price,index);
+      }
+    }
+  }
+  function walkCandle(index,bar) {
+    SG.fillBar=bar;
+    SG.phase='open';
+    matchPath(index,bar.o,bar.o,true);
+    const up=bar.h-bar.o, down=bar.o-bar.l;
+    // The closer extreme leads. On a tie the adverse side of an open position leads.
+    const highFirst=Math.abs(up-down)>tick()*1e-8 ? up<down : SG.pos<0;
+    const first=highFirst?bar.h:bar.l, second=highFirst?bar.l:bar.h;
+    SG.phase='intrabar';
+    matchPath(index,bar.o,first);
+    matchPath(index,first,second);
+    matchPath(index,second,bar.c);
+  }
   const stratPre=i=>{
     if (rt.out.meta.kind!=='strategy') return;
-    const b=rt.c.bars[i];
-    if (!inStrategyRange(b)) { SG.pend=[]; return; }
-    processOrders(i,b,false);
-    if (!SG.pos) return;
-    const exit=SG.exits.get(SG.lastId) || SG.exits.get('');
-    if (!exit) return;
-    const dir=Math.sign(SG.pos);
-    const stop=Number.isFinite(exit.stop) ? exit.stop : SG.avg-dir*exit.loss*$.syminfo.mintick;
-    const limit=Number.isFinite(exit.limit) ? exit.limit : SG.avg+dir*exit.profit*$.syminfo.mintick;
-    // A gapped price executes at the open. For two intrabar hits the stop has precedence.
-    if (Number.isFinite(stop) && (dir===1 ? b.o<=stop : b.o>=stop)) closePos(slipped(b.o,-dir),i,exit,'stop');
-    else if (Number.isFinite(limit) && (dir===1 ? b.o>=limit : b.o<=limit)) closePos(b.o,i,exit,'limit');
-    else if (Number.isFinite(stop) && (dir===1 ? b.l<=stop : b.h>=stop)) closePos(slipped(stop,-dir),i,exit,'stop');
-    else if (Number.isFinite(limit) && (dir===1 ? b.h>=limit : b.l<=limit)) closePos(limit,i,exit,'limit');
+    const bar=rt.c.bars[i];
+    if (!inStrategyRange(bar)) { SG.pend=[]; return; }
+    if (!SG.pend.length && (!SG.pos || !SG.exits.size)) return;
+    const children=opt.intrabarFills?.get(bar.t);
+    if (children?.length) for (const child of children) walkCandle(i,child);
+    else walkCandle(i,bar);
   };
   const stratPost=i=>{
     if (rt.out.meta.kind!=='strategy') return;
-    const b=rt.c.bars[i];
-    if (inStrategyRange(b) && SG.onClose && $.barstate.isconfirmed) processOrders(i,b,true);
-    SG.eq[i]=SG.cash+openNet(b.c);
+    const bar=rt.c.bars[i];
+    if (inStrategyRange(bar)) {
+      SG.coverage[opt.intrabarFills?.has(bar.t)?'intrabar':'ohlc']++;
+      if (SG.onClose && $.barstate.isconfirmed) {
+        SG.fillBar=bar; SG.phase='close';
+        matchPath(i,bar.c,bar.c,true);
+      }
+    }
+    SG.eq[i]=SG.cash+openNet(bar.c);
   };
   const strategy=stg;
-  const queue=(order)=>{
-    if (order.t==='entry') SG.pend=SG.pend.filter(p=>p.t!=='entry'||p.id!==order.id);
-    SG.pend.push(order);
-  };
+  function queueEntry(type,id,direction,args) {
+    const order=sig(['qty','limit','stop','oca_name','oca_type','comment','alert_message','when'],args);
+    if (order.when===false || !inStrategyRange(cb())) return;
+    if (order.oca_name) SG.warnings.add('Özel OCA emir grupları');
+    const next={t:type,id,dir:direction==='long'||direction==='strategy.long'?1:-1,...order};
+    const pending=SG.pend.findIndex(item=>item.t!=='close' && item.id===id);
+    if (pending>=0) {
+      const previous=SG.pend[pending];
+      next.triggered=previous.triggered && previous.stop===next.stop && previous.dir===next.dir;
+      SG.pend[pending]=next;
+    } else SG.pend.push(next);
+  }
   Object.assign(strategy,{long:'long',short:'short',fixed:'fixed',cash:'cash',percent_of_equity:'percent_of_equity',oca:KP({}),
     commission:KP({percent:'percent',cash_per_order:'cash_per_order',cash_per_contract:'cash_per_contract'}),
-    entry:(id,dir,...a)=>{
-      const o=sig(['qty','limit','stop','oca_name','oca_type','comment','alert_message','when'],a);
-      if (o.when===false || !inStrategyRange(cb())) return;
-      if (o.oca_name) SG.warnings.add('OCA emir grubu');
-      queue({t:'entry',id,dir:dir==='long'||dir==='strategy.long'?1:-1,...o});
+    entry:(id,dir,...args)=>queueEntry('entry',id,dir,args),
+    order:(id,dir,...args)=>queueEntry('order',id,dir,args),
+    close:(id,...args)=>{
+      const order={t:'close',id,...sig(['comment','qty','qty_percent','alert_message','immediately','when'],args)};
+      if (order.when===false || !inStrategyRange(cb())) return;
+      if (order.immediately || order.immediate) {
+        SG.fillBar=cb(); SG.phase='close';
+        const lots=lotsFor(id);
+        fillClose(allocate(lots,closeSize(order,sizeOf(lots))),slipped(cb().c,-Math.sign(SG.pos)),rt.i,order,'close');
+      } else SG.pend.push(order);
     },
-    order:(id,dir,...a)=>{
-      if (inStrategyRange(cb())) SG.warnings.add('strategy.order, strategy.entry kurallarıyla işlendi');
-      strategy.entry(id,dir,...a);
+    close_all:(...args)=>{
+      const o=sig(['comment','alert_message','immediately'],args);
+      strategy.close('',{__n:1,...o});
     },
-    close:(id,...a)=>{
-      const o=sig(['comment','qty','qty_percent','alert_message','immediate','when'],a);
-      if (o.when===false || !inStrategyRange(cb())) return;
-      if (Number.isFinite(o.qty) || (Number.isFinite(o.qty_percent) && o.qty_percent<100)) SG.warnings.add('Kısmi çıkış');
-      if (o.immediate && (!id || id===SG.lastId)) closePos(slipped(cb().c,-Math.sign(SG.pos)),rt.i,{id,...o},'close');
-      else queue({t:'close',id,...o});
-    },
-    close_all:(...a)=>{
-      const o=sig(['comment','alert_message','immediately'],a);
-      strategy.close('',{__n:1,comment:o.comment,alert_message:o.alert_message,immediate:o.immediately});
-    },
-    exit:(id,from,...a)=>{
-      const o=sig(['qty','qty_percent','profit','limit','loss','stop','trail_price','trail_points','trail_offset','comment','alert_message','when'],a);
-      if (o.when===false || !inStrategyRange(cb())) return;
-      if ([o.trail_points,o.trail_price,o.trail_offset].some(Number.isFinite)) SG.warnings.add('Pine trailing emri');
-      if (Number.isFinite(o.qty) || (Number.isFinite(o.qty_percent) && o.qty_percent<100)) SG.warnings.add('Kısmi çıkış');
-      SG.exits.set(from||'',{id,...o});
+    exit:(id,from,...args)=>{
+      if (from?.__n) { args.push(from); from=''; }
+      const exit=sig(['qty','qty_percent','profit','limit','loss','stop','trail_price','trail_points','trail_offset','comment','alert_message','when'],args);
+      if (exit.when===false || !inStrategyRange(cb())) return;
+      if ([exit.trail_points,exit.trail_price,exit.trail_offset].some(Number.isFinite)) SG.warnings.add('Pine trailing emirleri');
+      const prior=SG.exits.get(id), source=exit.from_entry||from||'';
+      const same=prior?.from===source && prior.qty===exit.qty && prior.qty_percent===exit.qty_percent;
+      SG.exits.set(id,{...exit,id,from:source,armed:same&&prior.armed,quantity:same?prior.quantity:undefined});
     },
     cancel:id=>{
-      SG.pend=SG.pend.filter(p=>p.id!==id);
-      for (const [key,exit] of SG.exits) if (exit.id===id) SG.exits.delete(key);
+      SG.pend=SG.pend.filter(order=>order.id!==id);
+      SG.exits.delete(id);
     },
     cancel_all:()=>{SG.pend=[];SG.exits.clear();}
   });
@@ -4174,7 +4331,7 @@ function makeRT(bars,opt){
     rt.out.strat={trades:tr,eq:SG.eq,ic:SG.ic,net,netPct:100*net/SG.ic,count:tr.length,
       win:tr.length?100*wins.length/tr.length:0,pf:grossLoss?grossWin/grossLoss:grossWin?Infinity:0,dd,ddPct,pos:SG.pos,open,
       realized:SG.cash-SG.ic,commission:tr.reduce((s,t)=>s+t.fees,0),funding:tr.reduce((s,t)=>s+t.funding,0),
-      slip:SG.slip,onClose:SG.onClose,warnings:[...SG.warnings]};
+      slip:SG.slip,onClose:SG.onClose,limitTicks:SG.limitTicks,execution:SG.coverage,warnings:[...SG.warnings]};
   };
   const flushPending=i=>{
     // Keep unfilled market intents available to the existing live alert UI.
@@ -4183,7 +4340,7 @@ function makeRT(bars,opt){
     for (const o of SG.pend) {
       if (Number.isFinite(o.limit)||Number.isFinite(o.stop)) continue;
       const dir=o.t==='close' ? -Math.sign(SG.pos) : o.dir;
-      const qty=o.t==='close' ? Math.abs(SG.pos) : fillQty(o,bar.c);
+      const qty=o.t==='close' ? closeSize(o,sizeOf(lotsFor(o.id))) : fillQty(o,bar.c);
       if (!dir || !(qty>0)) continue;
       rt.out.orderAlerts.push({i,action:dir===1?'buy':'sell',id:o.id,qty,price:bar.c,
         pos:o.t==='close'?'flat':dir===1?'long':'short',comment:o.comment||'',alert_message:o.alert_message||'',pending:true});
@@ -4294,7 +4451,7 @@ function run(code,bars,opt){
 }
 /* meta/giriş bilgisini bar çalıştırmadan çıkarmak için küçük deneme */
 function inspect(code,bars,opt){const out=run(code,bars,opt);return {ver:out.ver||detectVer(code),kind:out.meta.kind,overlay:out.meta.overlay,title:out.meta.title,declared:!!out.meta.raw,inputs:out.inputs,err:out.err,diagnostic:out.diagnostic,plots:out.plots.length,alertConds:out.alertConds||[],alertMeta:out.alertMeta||{hasAlertFn:false,hasStratOrders:false,acCount:0}}}
-return {run,inspect,normalize,compile,detectVer,rgba,COL,resample,tfSec};
+return {run,inspect,normalize,compile,detectVer,rgba,COL,resample,tfSec,groupStrategyIntrabars};
 })();
 if(typeof module!=='undefined')module.exports=PusulaPine;
 
@@ -17616,6 +17773,7 @@ const btDate = new Intl.DateTimeFormat('tr-TR',{dateStyle:'short',timeStyle:'sho
 const btDay = 864e5;
 const btISO = t=>new Date(t).toISOString().slice(0,10);
 const btPanelOpen = ()=>dockTab()==='strat' && !$('#dock').classList.contains('collapsed');
+const backtestLowerFrames={'5d':'1d','15d':'5d','30d':'5d','1s':'15d','4s':'30d','1G':'1s','1H':'1G','1A':'1G'};
 const isPineStrategy = item=>Boolean(item && !item.native && /^\s*strategy\s*\(/m.test(item.code));
 const btStrategies = ()=>state.lib.act.flatMap(inst=>{
   const item=libraryItem(inst.id);
@@ -17626,6 +17784,50 @@ function clearBacktest(message) {
   backtest.curve=[];
   $('#bt-result').hidden=true;
   $('#bt-status').textContent=message;
+}
+
+function discardBacktestPlan() {
+  backtest.plan?.intrabarController?.abort();
+  clearTimeout(backtest.plan?.feedTimer);
+  backtest.plan=null;
+}
+
+function backtestLowerFrame(symbol,frame) {
+  if (symbol.src==='bn' && frame.k==='1d') return {bi:'1s',ms:1000,lbl:'1 Saniye'};
+  return ALL_TFS.find(candidate=>candidate.k===backtestLowerFrames[frame.k]);
+}
+
+async function loadBacktestIntrabars(symbol,frame,feed,from,until,signal,meter) {
+  // The historical intrabar window is bounded to the most recent 200,000 source intervals.
+  const floor=Math.max(from,until-200000*frame.ms);
+  const pages=[];
+  if (!isBinanceMarket(symbol)) {
+    for (let before=until;before>floor&&!signal.aborted;) {
+      const page=await loadMarketSeries(symbol,frame,HISTORY_PAGE_SIZE,{before,feed,background:true,signal})
+        .then(result=>result.bars).catch(()=>[]);
+      const usable=page.filter(bar=>bar.t>=floor && bar.t<before);
+      if (!usable.length) break;
+      pages.push(usable);
+      before=usable[0].t;
+      meter(before);
+    }
+  } else {
+    const span=Math.min(HISTORY_PAGE_SIZE*frame.ms,symbol.src==='bnd'?200*btDay:Infinity);
+    for (let end=until;end>floor&&!signal.aborted;) {
+      const batch=[];
+      for (let i=0;i<3&&end>floor;i++) {
+        const start=Math.max(floor,end-span), before=end-1;
+        batch.push(binanceMarketKlines(symbol,frame.bi,HISTORY_PAGE_SIZE,before,start,true,signal)
+          .then(rows=>rows.filter(bar=>bar.t>=start && bar.t<=before)).catch(()=>[]));
+        end=start;
+      }
+      const fetched=await Promise.all(batch);
+      if (!fetched.some(rows=>rows.length)) break;
+      pages.push(...fetched);
+      meter(end);
+    }
+  }
+  return sanitizeBars(pages.flat());
 }
 
 function renderStrat() {
@@ -17640,11 +17842,11 @@ function renderStrat() {
     if (eligible.length && !backtest.plan) clearBacktest('Grafikteki stratejiyi ve tarih aralığını seçin.');
   }
   const run=$('#bt-run');
-  const busy=backtest.loading || Boolean(backtest.plan?.feedTimer);
+  const busy=backtest.loading || Boolean(backtest.plan?.feedTimer) || Boolean(backtest.plan?.intrabarController);
   run.disabled=!eligible.length || isLoading || !bars.length || busy;
   run.textContent=busy ? 'Hazırlanıyor…' : 'Test et';
   if (!eligible.length) {
-    if (backtest.plan) { backtest.plan=null; backtest.job++; backtest.loading=false; }
+    if (backtest.plan) { discardBacktestPlan(); backtest.job++; backtest.loading=false; }
     clearBacktest('Gösterge Kütüphanesi → Strateji bölümünden bir stratejiyi grafiğe ekleyin.');
     return;
   }
@@ -17660,21 +17862,21 @@ function renderStrat() {
   if (!backtest.loading && backtest.plan) {
     const {plan}=backtest;
     if (plan.uid!==picker.value || plan.seq!==loadSeq || plan.replay!==replay.active) {
-      backtest.plan=null;
+      discardBacktestPlan();
       clearBacktest('Aktif grafik değişti. Bu grafik için Test et düğmesine basın.');
       return;
     }
     const selected=eligible.find(({inst})=>inst.uid===plan.uid);
-    if (selected.item.code!==plan.code || JSON.stringify(selected.inst.inputs||{})!==plan.inputsKey) {
-      backtest.plan=null;
+    if (!selected || selected.item.code!==plan.code || JSON.stringify(selected.inst.inputs||{})!==plan.inputsKey) {
+      discardBacktestPlan();
       clearBacktest('Strateji ayarları değişti. Tekrar Test et düğmesine basın.');
       return;
     }
-    if (plan.finished || plan.feedTimer) return;
+    if (plan.finished || plan.feedTimer || plan.intrabarController) return;
     try {
       calculateBacktest();
     } catch (error) {
-      backtest.plan=null;
+      discardBacktestPlan();
       clearBacktest('Backtest hazırlanamadı. '+(error.message || 'Yeniden Test et düğmesine basın.'));
     }
   } else if (!backtest.loading && !$('#bt-status').textContent) clearBacktest('Grafikteki stratejiyi ve tarih aralığını seçin.');
@@ -17688,7 +17890,7 @@ async function runBacktest(event) {
   event.preventDefault();
   const uid=$('#bt-strategy').value;
   const selected=btStrategies().find(({inst})=>inst.uid===uid);
-  if (backtest.loading || backtest.plan?.feedTimer) return;
+  if (backtest.loading || backtest.plan?.feedTimer || backtest.plan?.intrabarController) return;
   if (!selected || isLoading || !bars.length) {
     clearBacktest(uid?'Test için grafik verilerinin yüklenmesini bekleyin.':'Grafiğe bir strateji ekleyin.');
     return;
@@ -17709,12 +17911,13 @@ async function runBacktest(event) {
     return;
   }
   const config={capital:backtestNumber('bt-capital'),commission:backtestNumber('bt-fee'),
-    slippage:backtestNumber('bt-slip'),funding:backtestNumber('bt-funding')};
+    slippage:backtestNumber('bt-slip'),funding:backtestNumber('bt-funding'),executionModel:$('#bt-execution').value};
   const job=++backtest.job;
   const settings=selected.item.id===ALFA_ADAPTIVE_ID ? alfaSettings(selected.inst.inputs) : null;
   const warmup=settings?.automatic ? settings.lookback+Math.max(...ALFA_PERIODS,settings.period)+settings.interval : 220;
   const seq=loadSeq, warmFrom=from-warmup*curTf.ms;
   const plan={uid,from,until,symbol:curSym.s,seq,replay:replay.active,config,limited:false,
+    asOf:bars[latestConfirmedBarIndex(bars,curTf)]?.t??-Infinity,
     code:selected.item.code,inputsKey:JSON.stringify(selected.inst.inputs||{})};
   backtest.plan=plan;
   backtest.loading=true;
@@ -17753,7 +17956,8 @@ function calculateBacktest() {
   const inst=state.lib.act.find(instance=>instance.uid===plan.uid), item=inst && libraryItem(inst.id);
   if (!isPineStrategy(item) || isLoading || !bars.length) return;
   let last=bars.length-1;
-  while (last>=0 && (!trendConfirmedBar(bars[last],curTf) || pineBarCloseTime(bars[last],curTf)>plan.until)) last--;
+  while (last>=0 && (bars[last].t>plan.asOf || !trendConfirmedBar(bars[last],curTf) ||
+    pineBarCloseTime(bars[last],curTf)>plan.until)) last--;
   const first=bars.findIndex((bar,index)=>index<=last && bar.t>=plan.from);
   if (first<0) {
     plan.finished=true;
@@ -17761,6 +17965,29 @@ function calculateBacktest() {
     return;
   }
   const prepared=bars.slice(0,last+1);
+  if (plan.config.executionModel==='intrabar' && !plan.intrabarFills) {
+    plan.intrabarFills=new Map();
+    const market=curSym, frame=curTf, feed=activeMarketFeed, lower=backtestLowerFrame(market,frame);
+    if (lower && feed) {
+      const controller=new AbortController(), {signal}=controller;
+      const close=pineBarCloseTime(prepared[last],frame);
+      plan.intrabarController=controller;
+      plan.intrabarLabel=lower.lbl;
+      $('#bt-run').disabled=true;
+      $('#bt-run').textContent='Hazırlanıyor…';
+      const current=()=>!signal.aborted && plan.seq===loadSeq && backtest.plan===plan;
+      const meter=time=>{ if (current()) $('#bt-status').textContent='Alt mumlar yükleniyor · '+btISO(time); };
+      meter(close);
+      void loadBacktestIntrabars(market,lower,feed,prepared[first].t,close,signal,meter).then(rows=>{
+        if (!current()) return;
+        plan.intrabarFills=PusulaPine.groupStrategyIntrabars(prepared.slice(first),rows,frame.ms/1000,lower.ms/1000,10**(-market.d));
+      }).catch(()=>{}).finally(()=>{
+        plan.intrabarController=null;
+        if (current()) renderStrat();
+      });
+      return;
+    }
+  }
   const baseOptions=item.id===ALFA_ADAPTIVE_ID
     ? czfPineOptions(item,curSym,curTf,inst.inputs,prepared,undefined,plan.config)
     : czfPineOptions(item,curSym,curTf,inst.inputs,bars);
@@ -17776,7 +18003,7 @@ function calculateBacktest() {
   }
   plan.finished=true;
   const out=PusulaPine.run(item.code,prepared,{ext:modsExt,...baseOptions,lastConfirmed:true,
-    strategyRange:{from:plan.from,until:plan.until},strategyConfig:plan.config});
+    strategyRange:{from:plan.from,until:plan.until},strategyConfig:plan.config,intrabarFills:plan.intrabarFills});
   if (out.err || !out.strat) {
     clearBacktest(out.err ? 'Strateji çalıştırılamadı · '+out.err : 'Pine kodu bir strategy() bildirimi içermelidir.');
     return;
@@ -17795,6 +18022,11 @@ function calculateBacktest() {
   const portion=bars[0].t>=plan.from+curTf.ms ? ' · Başlangıçtan sonraki mevcut mumlar kullanıldı' : '';
   $('#bt-status').textContent=curSym.s+' · '+curTf.lbl+' · '+btISO(prepared[first].t)+' – '+btISO(prepared[last].t)
     +' UTC · '+(last-first+1)+' mum'+coverage+portion+(plan.limited?' · Daha eski veri için yeniden Test et.':'');
+  if (plan.config.executionModel==='intrabar') {
+    const {intrabar,ohlc}=out.strat.execution;
+    $('#bt-status').textContent+=' · Alt zaman dilimi'+(plan.intrabarLabel?' ('+plan.intrabarLabel+')':'')+
+      ' '+intrabar+' mum · OHLC '+ohlc+' mum';
+  }
   if (out.strat.warnings.length) $('#bt-status').textContent+=' · Simülasyon sınırları · '+out.strat.warnings.join(', ');
   showBacktest(out.strat,prepared,first);
 }
@@ -17816,14 +18048,17 @@ function showBacktest(result,prices,first) {
     ['Açık pozisyon',result.open ? (result.open.qty>0?'AL':'SAT')+' · '+money(result.open.pnl) : '—'],
     ['Kapalı işlem komisyonu',fmt(result.commission,2)],['Tahmini fonlama maliyeti',fmt(result.funding,2)],
     ['Gerçekleşme modeli',result.onClose?'Piyasa emri kapanışta':'Piyasa emri sonraki açılışta'],
-    ['Kayma',result.slip+' tik'],['Aynı mumda stop ve hedef','Stop öncelikli']
+    ['Mum içi sıra',result.execution.intrabar
+      ? (result.execution.ohlc?'Alt mum sırası ve OHLC':'Alt mum sırası'):'OHLC fiyat sırası'],
+    ...(result.execution.ohlc ? [['OHLC varsayımı','Açılışa yakın uç önce · Eşitlikte pozisyona ters uç']] : []),
+    ['Kayma',result.slip+' tik'],['Limit teyidi',result.limitTicks+' tik']
   ];
   $('#bt-stats').innerHTML=stats.map(([label,value])=>`<dt>${label}</dt><dd>${value}</dd>`).join('');
   const rows=result.trades.slice().reverse().map(t=>`<tr><td class="${t.q>0?'up':'down'}">${t.q>0?'AL':'SAT'}</td>
-    <td>${btDate.format(prices[t.e].t)}</td><td>${fmt(t.ep,4)}</td>
-    <td>${btDate.format(prices[t.x].t)}</td><td>${fmt(t.xp,4)}</td>
+    <td>${btDate.format(t.entryTime ?? prices[t.e].t)}</td><td>${fmt(t.ep,4)}</td>
+    <td>${btDate.format(t.exitTime ?? prices[t.x].t)}</td><td>${fmt(t.xp,4)}</td>
     <td class="${tone(t.pnl)}">${money(t.pnl)}</td>
-    <td>${esc(t.comment||({stop:'Stop',limit:'Hedef',reverse:'Ters sinyal',close:'Kapanış'}[t.reason]||'—'))}</td></tr>`);
+    <td>${esc(({stop:'Stop',limit:'Hedef',reverse:'Ters sinyal',close:'Kapanış',order:'Pozisyon azaltma'}[t.reason]||'—')+(t.comment?' · '+t.comment:''))}</td></tr>`);
   $('#bt-trades').innerHTML=rows.length
     ? '<table><thead><tr><th>Yön</th><th>Giriş mumu (UTC)</th><th>Fiyat</th><th>Çıkış mumu (UTC)</th><th>Fiyat</th><th>Net</th><th>Çıkış nedeni</th></tr></thead><tbody>'+rows.join('')+'</tbody></table>'
     : '<p class="note">Aralıkta kapanan işlem yok.</p>';
@@ -19448,6 +19683,7 @@ function clearMarketChart(keepImage=false) {
 async function loadBars(paneView = null) {
   foregroundMarketLoad?.abort();
   olderMarketLoad?.abort();
+  backtest.plan?.intrabarController?.abort();
   for (const lane of Object.values(pineChartLanes)) if (lane.work) resetPineChartWorker(lane);
   const request = new AbortController();
   foregroundMarketLoad = request;
