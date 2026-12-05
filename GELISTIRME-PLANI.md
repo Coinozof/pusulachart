@@ -42,6 +42,7 @@ Her satır bir oturum için üst kapsamı gösterir. Süreler planlama tahminidi
 | 16 | Canlı grafik performansı | 1.000 mumluk senaryoda açık mum güncellemelerinin iş yükünü azalt. Canlı fiyat, tekerlek, sürükleme ve alt ölçek çizimlerinde 32 ms p95 hedefini yeniden doğrula. |
 | 17 | İlk fiyat çizimi | İlk fiyatı Pine hesaplarından önce göster. İzleme listesi rozetinin açılış maliyetini düşür. Geç kalan zaman dilimi yanıtlarını ve gösterge çıktılarını doğrula. |
 | 18 | Zaman ekseni ve mobil açılış | Tarih etiketlerini görünüm değişene kadar yeniden kullan. Zaman dilimi isteğini ayar kaydından önce başlat. İlk fiyat ve arka plan yükü ölçümlerini tekrarla. |
+| 19 | Özel Pine hesapları | Özel gösterge ve stratejileri grafik çiziminden çıkar. Çıktıları, canlı fiyat güncellemelerini, çoklu zaman dilimini ve Worker desteği olmayan tarayıcıyı doğrula. |
 
 Piyasa verisi lisansı, abonelik/uygulama erişimi, gerçek broker entegrasyonu ve sunucuya yönelik yetki değişiklikleri ilgili oturumda ayrıca ele alınır. Her yayında gerçek sağlayıcı adları kullanılır, simülasyon ve canlı veri durumları ayırt edilir ve daha önce doğrulanan temel akışlar tekrar sınanır.
 
@@ -67,6 +68,7 @@ Başarı ölçütleri örnek veri kümesine bağlanır. Kesintiden sonra doğrul
 - **Oturum 16, canlı grafik performansı.** Aynı açık mumdaki ara fiyat güncellemeleri gösterge iş sırasına birleştirilerek girer. Son mum ve gösterge değerlerinin doğruluğu denetlendi. Canlı çizim üç genişlikte de 32 ms hedefinin altında ölçüldü.
 - **Oturum 17, ilk fiyat çizimi.** Piyasa veri isteği daha erken başlar. İlk fiyat Pine hesaplarından önce çizilir. İzleme listesi rozeti alarm ve strateji desteğini Pine kaynak kodundan belirler. Geç kalan istek yeni zaman diliminin grafiğine yazamaz.
 - **Oturum 18, zaman ekseni ve mobil açılış.** Aynı mumun fiyatı güncellenirken tarih etiketleri ve metin ölçüleri yeniden kullanılır. Yeni zaman dilimi isteği tarayıcı ayar kaydından önce başlar. Web sürümü HTML indirmesinde doğrudan sayfanın dosyasını kullanır.
+- **Oturum 19, özel Pine hesapları.** Grafik üzerindeki standart Pine gösterge ve stratejileri Worker’da çalışır. İzleme listesi de standart betiklerin sinyal hesabında Worker kullanır. Grafikten kaldırılan betiklerin hesap kayıtları temizlenir. İlk fiyat çizimi ve canlı mum çıktısı üç genişlikte sınandı.
 
 ### Oturum 2 ölçüm kaydı
 
@@ -344,5 +346,29 @@ git show 29de1b2:index.html > /tmp/pusula-module18-baseline.html
 node tests/chart-performance/run.cjs /tmp/pusula-module18-baseline.html
 node tests/chart-performance/run.cjs index.html
 node tests/chart-performance/run.cjs index.html tests/chart-startup/scenario.js tests/chart-startup/seed.js
+node --test tests/*.test.mjs
+```
+
+
+### Oturum 19 özel Pine hesapları
+
+- Standart Pine betiklerinin grafik çıktısı ve izleme listesindeki AL/SAT değerlendirmesi arka planda çalışır. Betikler tarayıcıdaki mevcut Pine motorunu ve `request.security` veri kaynaklarını kullanır. Kütüphanedeki CZF stratejisi, CZF göstergesinin Worker sırasını kullanır.
+- ALFA.STG optimizasyonu, OI Trend, OI + Spot 1R, Spot/Vadeli Akışı ve özel veri eşlemesi kullanan düzenlenmiş OI/ARSI sürümleri kendi hesap yolunu kullanır. Performans ölçümü grafik çizimi üzerinde yapıldı. Worker kullanılamadığında grafik çıktısı doğrudan Pine motorundan gelir.
+- Chromium senaryosu 1.000 sentetik 4 saatlik BTCUSDT mumunda yerel bir hesap, günlük `request.security` çağrısı ve emir üreten stratejiyi aynı grafikte açar. Üç betiğin sonuçlarını doğrudan Pine hesaplamasıyla karşılaştırır. 12 canlı güncellemeyi, girdi değişikliğini, zaman dilimi geçişini ve 25 ek gösterge etkinleştirildiğinde mevcut kayıtların korunmasını denetler. Pine editörü senaryosu kayıtlı hatayı ve onarım sonrası ekranda görünen yeni değeri doğrular.
+- Aşağıdaki örnekte `5e288ef` ve güncel sürüm Chromium 156’da iki kat işlemci yavaşlatması ve 80 ms sabit mum isteği gecikmesiyle çalıştırıldı. Süreler milisaniyedir. Çizim tepe değerleri ölçülen en uzun Canvas çizim çağrısını gösterir.
+
+| Genişlik | İlk fiyat görünene kadar | Üç betik hazır olana kadar | Açılış çizimi en uzun | Canlı çizim en uzun |
+| --- | ---: | ---: | ---: | ---: |
+| 1366 px | 966,7 → 744,1 | 1.743,3 → 1.207,9 | 242,3 → 44,1 | 188,4 → 8,2 |
+| 390 px | 631,5 → 542,4 | 1.026,5 → 846,8 | 189,7 → 24,7 | 127,6 → 6,3 |
+| 320 px | 486,5 → 566,5 | 830,0 → 933,2 | 172,7 → 28,6 | 154,1 → 15,8 |
+
+- 320 px örneğinde ilk fiyat ve tüm betiklerin hazır olması daha uzun sürdü. Üç genişlikte de grafik çizimi sırasında ana iş parçacığındaki Pine çalıştırma sayısı 43’ten sıfıra indi. Dört standart göstergeyi kullanan önceki 1.000 mumluk senaryonun açılış p95 değerleri 1366, 390 ve 320 px için sırasıyla 69,3, 51,4 ve 134,0 ms ölçüldü. Bu senaryoda 32 ms açılış hedefi açık kalır.
+
+```sh
+git show 5e288ef:index.html > /tmp/pusula-module19-baseline.html
+FALLBACK=1 node tests/chart-performance/run.cjs /tmp/pusula-module19-baseline.html tests/custom-pine-worker/scenario.js tests/custom-pine-worker/seed.js
+node tests/chart-performance/run.cjs index.html tests/custom-pine-worker/scenario.js tests/custom-pine-worker/seed.js
+ONLY_320=1 FALLBACK=1 node tests/chart-performance/run.cjs index.html tests/custom-pine-worker/scenario.js tests/custom-pine-worker/seed.js
 node --test tests/*.test.mjs
 ```

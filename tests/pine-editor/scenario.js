@@ -1,12 +1,17 @@
 (async()=>{
   const check=(pass,message)=>{if(!pass)throw Error(message);};
-  const frames=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  const wait=async(condition,message)=>{
+    for(let i=0;i<150;i++){
+      if(condition()) return;
+      await new Promise(resolve=>setTimeout(resolve,40));
+    }
+    throw Error(message);
+  };
   try {
     await initialChartReady;
-    await frames();
-    const pill=$('[data-chart-indicator="pine:fixture-active"]');
+    const value=()=>$('[data-chart-indicator="pine:fixture-active"] .ind-value')?.textContent;
     const original=libraryItem('u_fixture').code;
-    check(pill?.textContent.includes('Pine hatası'),'Existing invalid indicator did not expose an error');
+    await wait(()=>value()==='Pine hatası','Existing invalid indicator did not expose an error');
     openPineEditor('u_fixture');
     const unsupported='//@version=6\nindicator("Tanı testi")\nplot(\n    ta.fictionalAverage(close))';
     pineSource.value=unsupported;
@@ -26,8 +31,7 @@
     pineSource.value=fixed;
     $('#pineApply').click();
     check($('#pinelog').dataset.error==='false' && libraryItem('u_fixture').code===fixed,'Corrected script did not save');
-    await frames();
-    check(!pill.textContent.includes('Pine hatası'),'Chart retained the error after repair');
+    await wait(()=>value()&&value()!=='Pine hatası','Chart did not show a value after repair');
     check(pineRunInst(state.lib.act.find(item=>item.uid==='fixture-active')).plots[0].v.some(Number.isFinite),
       'Corrected indicator did not calculate real values');
     document.documentElement.dataset.perfResult='PASS Pine diagnostics, source selection, save and chart recovery';

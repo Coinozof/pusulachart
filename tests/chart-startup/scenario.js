@@ -23,13 +23,17 @@
     await initialChartReady;
     await wait(()=>draws.length>0,'Initial candles did not paint');
     check(draws[0].frame==='4s'&&draws[0].pineCalls===0,'A saved custom Pine script ran before the first price paint');
-    await wait(()=>pineCalls>0,'The custom study did not resume after the first price paint');
+    if (window.Worker) {
+      await wait(()=>pineChartResults.get('startup-1')?.out?.plots.length,'The custom study did not arrive from the worker');
+      check(pineCalls===0,'The custom chart study ran on the main thread');
+    } else await wait(()=>pineCalls>0,'The custom study did not resume after the first price paint');
     const measured=pineCalls;
     renderWatchlist();
     check(pineCalls===measured,'The watchlist badge executed Pine');
     check($('#wlBtnEng .wl-bd').textContent==='1/1','The real alarm declaration disappeared from the engine badge');
     const signal=await evalIndsOnBars(bars,curSym,()=>true);
     check(signal?.side==='AL','A passive study blocked a later actionable alarm');
+    if (window.Worker) check(pineCalls===measured,'The watchlist evaluated the custom alert study on the main thread');
 
     chartTimeAxis=undefined;
     draw();

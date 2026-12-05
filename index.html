@@ -6844,9 +6844,7 @@ function draw() {
   const axisSamples = [recent.c,recent.h,recent.l,first.h,first.l,bars[n-1].c];
   if (view.manual && !view.manual.lg) axisSamples.push(view.manual.lo,view.manual.hi);
   if (axisMode !== 'normal') axisSamples.push(...axisSamples.slice().map(p=>p/first.c*100 - (axisMode === 'pct' ? 100 : 0)));
-  const pineResults=priceFirst || isLoading ? [] : state.lib.act.filter(a=>chartIndicatorVisible('pine:'+a.uid))
-    .map(a=>({a,out:pineChartOutput(pineChartInstance(a,chartWindow),a.appearance)}))
-    .filter(result=>result.out);
+  const pineResults=priceFirst || isLoading ? [] : chartPineOutputs(chartWindow);
   const pineList=pineResults.filter(result=>!result.out.err);
   if (!priceFirst && !isLoading && btPanelOpen()) renderStrat();
   const availablePine = showIndicatorPanes ? pineList.filter(x => !x.out.meta.overlay) : [];
@@ -14469,27 +14467,44 @@ function snapshotPineChart(source,last,prior) {
 const EMPTY_CHART_FEED = [];
 function isCzfChartStudy(item) {
   // Library copies and Pine Editor imports of CZF use the same worker as the original.
-  return item.id===CZF_PINE_ID || /^\s*indicator\s*\(\s*(['"])\[CZF-MAKİNE-RBB \+ VWAP\]İND\1/m.test(item.code?.slice(0,1024) || '');
+  return item.id===CZF_PINE_ID || item.id==='s_czf_makine_rbb_vwap' || /^\s*indicator\s*\(\s*(['"])\[CZF-MAKİNE-RBB \+ VWAP\]İND\1/m.test(item.code?.slice(0,1024) || '');
+}
+function standardWorkerPine(item) {
+  return Boolean(item.code && !item.native && item.id!==ARSI_MTF_ID && item.id!==OPEN_INTEREST_ID &&
+    item.id!==ALFA_ADAPTIVE_ID && item.id!==SPOT_FUTURES_FLOW_ID && !usesTrendFlow(item.id));
+}
+function chartPineOutputs(viewport) {
+  const active = new Set(state.lib.act.map(inst=>inst.uid));
+  for (const uid of pineChartResults.keys()) {
+    if (!active.has(uid)) pineChartResults.delete(uid);
+  }
+  const results = [];
+  for (const a of state.lib.act) {
+    if (!chartIndicatorVisible('pine:'+a.uid)) continue;
+    const out = pineChartOutput(pineChartInstance(a,viewport),a.appearance);
+    if (out) results.push({a,out});
+  }
+  return results;
 }
 function pineChartInstance(inst,viewport) {
   const item=libraryItem(inst.id);
   if (!item || !bars.length) return null;
   const arsi=isOriginalArsi(item);
+  const oi = item.id===OPEN_INTEREST_ID && item.code===libraryDefaultById.get(item.id)?.code;
   const czf=isCzfChartStudy(item);
-  const builtIn = [OPEN_INTEREST_ID,'k_sma','k_rsi'].includes(item.id) &&
-    item.code===libraryDefaultById.get(item.id)?.code;
+  const standard=standardWorkerPine(item);
   const lane = czf ? pineChartLanes.czf : pineChartLanes.regular;
-  if ((!czf && !arsi && !builtIn) || lane.failed || !window.Worker) return pineRunInst(inst,viewport);
+  if ((!standard && !arsi && !oi) || lane.failed || !window.Worker) return pineRunInst(inst,viewport);
   if (isLoading) return null;
   const options=czfPineOptions(item,curSym,curTf,inst.inputs,bars,viewport);
   const inputs=inst.inputs || {};
   const last=bars.at(-1), prior=bars.at(-2), count=bars.length;
-  const scope=JSON.stringify([loadSeq,curSym.s,curTf.k,bars[0].t,inputs,replay.active]);
+  const scope=JSON.stringify([loadSeq,curSym.s,curTf.k,bars[0].t,inputs,replay.active,
+    item.name,item.shortName,item.compatV6,item.behindChart,item.singleBarFill,item.overlayAutoscale]);
   let record=pineChartResults.get(inst.uid);
   if (!record || record.scope!==scope || record.code!==item.code || (replay.active && record.last?.t>last.t)) {
     record={scope,code:item.code,out:null,requests:[]};
     pineChartResults.set(inst.uid,record);
-    if (pineChartResults.size>24) pineChartResults.delete(pineChartResults.keys().next().value);
   }
   const feeds=new Map();
   if (arsi) {
@@ -14507,9 +14522,10 @@ function pineChartInstance(inst,viewport) {
     }
   }
   const note=options.oiStatus?.note;
+  const clockKey=standard && !czf && item.compatV6 ? Math.floor(Date.now()/60000) : undefined;
   const sameContext=record.source===bars && record.last?.t===last.t && record.prior===prior && record.count===count &&
     record.confirmed===options.lastConfirmed && record.realtimeClose===options.realtimeClose &&
-    record.firstUpdate===options.firstUpdate && record.note===note && record.feeds?.size===feeds.size &&
+    record.firstUpdate===options.firstUpdate && record.note===note && record.clockKey===clockKey && record.feeds?.size===feeds.size &&
     [...feeds].every(([key,rows])=>record.feeds.get(key)===rows);
   if (!sameContext || record.last!==last) {
     const now=performance.now(), queued=lane.queue.get(inst.uid);
@@ -14518,7 +14534,7 @@ function pineChartInstance(inst,viewport) {
     const deadline=trailing ? queued?.deadline ?? now+lane.maxWait : now;
     const readyAt=trailing ? Math.min(deadline,now+lane.quiet) : now;
     Object.assign(record,{source:bars,last,prior,count,confirmed:options.lastConfirmed,
-      realtimeClose:options.realtimeClose,firstUpdate:options.firstUpdate,feeds,note});
+      realtimeClose:options.realtimeClose,firstUpdate:options.firstUpdate,feeds,note,clockKey});
     const {ext,normalizeTf,securityMemo,oiStatus,oiRequests,readOiRequest,runtimeError,...serializable}=options;
     lane.queue.set(inst.uid,{uid:inst.uid,id:++pineChartJob,record,load:loadSeq,item,arsi,deadline,readyAt,viewport,
       source:bars,bars:snapshotPineChart(bars,last,prior),options:{nowMs:Date.now(),...serializable},feeds,oiStatus});
@@ -15285,48 +15301,48 @@ async function refreshWlMetrics() {
   renderWatchlist();
 }
 
-let czfWatchlistWorker, czfWatchlistFailed=false;
-const czfWatchlistJobs=new Map();
-function stopCzfWatchlistWorker() {
-  czfWatchlistFailed=true;
-  czfWatchlistWorker?.terminate();
-  czfWatchlistWorker=null;
-  for (const job of czfWatchlistJobs.values()) job.reject(new Error('Pine Watchlist Worker'));
-  czfWatchlistJobs.clear();
+let pineWatchlistWorker, pineWatchlistFailed=false;
+const pineWatchlistJobs=new Map();
+function stopPineWatchlistWorker() {
+  pineWatchlistFailed=true;
+  pineWatchlistWorker?.terminate();
+  pineWatchlistWorker=null;
+  for (const job of pineWatchlistJobs.values()) job.reject(new Error('Pine Watchlist Worker'));
+  pineWatchlistJobs.clear();
 }
-function czfWatchlistJob(job) {
+function pineWatchlistJob(job) {
   return new Promise((resolve,reject)=>{
     try {
-      if (!czfWatchlistWorker) {
-        czfWatchlistWorker=createPineChartWorker();
-        czfWatchlistWorker.onmessage=({data})=>{
-          const pending=czfWatchlistJobs.get(data.id);
+      if (!pineWatchlistWorker) {
+        pineWatchlistWorker=createPineChartWorker();
+        pineWatchlistWorker.onmessage=({data})=>{
+          const pending=pineWatchlistJobs.get(data.id);
           if (!pending) return;
-          czfWatchlistJobs.delete(data.id);
+          pineWatchlistJobs.delete(data.id);
           if (data.error) pending.reject(new Error(data.error));
           else pending.resolve(data);
         };
-        czfWatchlistWorker.onerror=czfWatchlistWorker.onmessageerror=stopCzfWatchlistWorker;
+        pineWatchlistWorker.onerror=pineWatchlistWorker.onmessageerror=stopPineWatchlistWorker;
       }
       const id=++pineChartJob;
-      czfWatchlistJobs.set(id,{resolve,reject});
-      czfWatchlistWorker.postMessage({...job,id});
+      pineWatchlistJobs.set(id,{resolve,reject});
+      pineWatchlistWorker.postMessage({...job,id});
     } catch (error) {
-      stopCzfWatchlistWorker();
+      stopPineWatchlistWorker();
       reject(error);
     }
   });
 }
-async function czfWatchlistOutput(inst,item,symbol,frame,source,current) {
+async function pineWatchlistOutput(inst,item,symbol,frame,source,current) {
   const chartOptions=item.compatV6 && source===bars;
   const fallback=()=>chartOptions ? pineRunInst(inst) : PusulaPine.run(item.code,source,czfPineOptions(item,symbol,frame,inst.inputs,source));
-  if (!window.Worker || czfWatchlistFailed) return fallback();
+  if (!window.Worker || pineWatchlistFailed) return fallback();
   const {ext, ...options}=czfPineOptions(item,symbol,frame,inst.inputs,source);
   const chart=source.slice(), feeds=new Map();
   const readFeed=ext || (chartOptions ? modsExt : null);
   try {
     while (current()) {
-      const result=await czfWatchlistJob({code:item.code,chart,options,changes:[...feeds],frames:[...feeds.keys()],
+      const result=await pineWatchlistJob({code:item.code,chart,options,changes:[...feeds],frames:[...feeds.keys()],
         noExternal:!readFeed,decisionOnly:true});
       if (!result.request) return chartOptions ? labelPineOutput(result.out,item) : result.out;
       if (!current()) return null;
@@ -15367,7 +15383,7 @@ async function evalIndsOnBars(b, symbol, current) {
     if (!watchlistPineCapability(it.code)) continue;
     let out;
     try {
-      if (isCzfChartStudy(it)) out = await czfWatchlistOutput(inst,it,symbol,curTf,b,current);
+      if (standardWorkerPine(it)) out = await pineWatchlistOutput(inst,it,symbol,curTf,b,current);
       else if (it.compatV6 && b === bars) out = pineRunInst(inst);
       else out = PusulaPine.run(it.code, b, czfPineOptions(it, symbol, curTf, inst.inputs, b));
     } catch (_) { continue; }
