@@ -5306,7 +5306,9 @@ function PinePaint(ctx,out,X){
 
 </script>
 <script>
-const __PRISTINE_HTML__ = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+// A local copy can be re-exported without fetching from file:// or other offline schemes.
+const offlineProjectHtml = location.protocol==='https:' || location.protocol==='http:'
+  ? null : '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
 
 /* === BUNDLED 64-TOOL PRO DRAWING ENGINE (draw.ts + tools.ts + types.ts + icons.tsx) === */
 var PusulaDrawEngine=(()=>{var __defProp=Object.defineProperty;var __getOwnPropDesc=Object.getOwnPropertyDescriptor;var __getOwnPropNames=Object.getOwnPropertyNames;var __hasOwnProp=Object.prototype.hasOwnProperty;var __export=(target,all)=>{for(var name in all)__defProp(target,name,{get:all[name],enumerable:!0})},__copyProps=(to,from,except,desc)=>{if(from&&typeof from=="object"||typeof from=="function")for(let key of __getOwnPropNames(from))!__hasOwnProp.call(to,key)&&key!==except&&__defProp(to,key,{get:()=>from[key],enumerable:!(desc=__getOwnPropDesc(from,key))||desc.enumerable});return to};var __toCommonJS=mod=>__copyProps(__defProp({},"__esModule",{value:!0}),mod);var entry_exports={};__export(entry_exports,{CURSORS:()=>CURSORS,EMOJIS:()=>EMOJIS,FIB_ARCS:()=>FIB_ARCS,FIB_CH:()=>FIB_CH,FIB_CIRC:()=>FIB_CIRC,FIB_EXT:()=>FIB_EXT,FIB_FAN:()=>FIB_FAN,FIB_RET:()=>FIB_RET,GROUPS:()=>GROUPS,ICONS:()=>ICONS,TOOLS:()=>TOOLS,TOOL_MAP:()=>TOOL_MAP,axisPrices:()=>axisPrices,build:()=>build,completeDrawing:()=>completeDrawing,defaultStyle:()=>defaultStyle,drawingCount:()=>drawingCount,fmtDur:()=>fmtDur,fontOf:()=>fontOf,handles:()=>handles,hitTest:()=>hitTest,paint:()=>paint,rgba:()=>rgba,uid:()=>uid});var uid=()=>Math.random().toString(36).slice(2,10);var GROUPS=[{id:"cursor",label:"\u0130mle\xE7ler"},{id:"lines",label:"Trend \xC7izgileri"},{id:"fib",label:"Fibonacci ve Gann"},{id:"pattern",label:"Formasyonlar"},{id:"forecast",label:"Tahmin ve \xD6l\xE7\xFCm"},{id:"shapes",label:"F\u0131r\xE7alar ve \u015Eekiller"},{id:"text",label:"Metin ve Notlar"},{id:"emoji",label:"\u0130konlar ve Emojiler"}],T=(id,label,group,section,pts,flags={})=>({id,label,group,section,pts,...flags}),TOOLS=[T("trendline","Trend \xC7izgisi","lines","\xC7\u0130ZG\u0130LER",2,{ext:!0,arrows:!0,text:!0,keys:"Alt+T"}),T("ray","I\u015F\u0131n","lines","\xC7\u0130ZG\u0130LER",2,{ext:!0,arrows:!0,text:!0}),T("infoline","Bilgi \xC7izgisi","lines","\xC7\u0130ZG\u0130LER",2,{ext:!0,arrows:!0,text:!0,stats:!0,keys:"Alt+I"}),T("extended","Uzat\u0131lm\u0131\u015F \xC7izgi","lines","\xC7\u0130ZG\u0130LER",2,{ext:!0,text:!0}),T("trendangle","Trend A\xE7\u0131s\u0131","lines","\xC7\u0130ZG\u0130LER",2,{ext:!0,text:!0}),T("hline","Yatay \xC7izgi","lines","\xC7\u0130ZG\u0130LER",1,{text:!0,keys:"Alt+H"}),T("hray","Yatay I\u015F\u0131n","lines","\xC7\u0130ZG\u0130LER",1,{text:!0,ext:!0,keys:"Alt+J"}),T("vline","Dikey \xC7izgi","lines","\xC7\u0130ZG\u0130LER",1,{text:!0,keys:"Alt+V"}),T("crossline","\xC7apraz \xC7izgi","lines","\xC7\u0130ZG\u0130LER",1,{text:!0,keys:"Alt+C"}),T("arrowline","Ok \xC7izgisi","lines","OKLAR",2,{ext:!0,arrows:!0,text:!0}),T("arrowshape","Ok \u0130\u015Fareti (Dolgulu)","lines","OKLAR",2,{fill:!0}),T("parchannel","Paralel Kanal","lines","KANALLAR",3,{fill:!0,ext:!0,mid:!0,keys:"Alt+L"}),T("regression","Regresyon Trendi","lines","KANALLAR",2,{fill:!0,ext:!0,mid:!0,devs:!0}),T("flattop","D\xFCz \xDCst/Alt","lines","KANALLAR",3,{fill:!0,ext:!0}),T("pitchfork","Andrews Dirgeni","lines","D\u0130RGENLER",3,{fill:!0,ext:!0,mid:!0}),T("schiff","Schiff Dirgeni","lines","D\u0130RGENLER",3,{fill:!0,ext:!0,mid:!0}),T("modschiff","De\u011Fi\u015Ftirilmi\u015F Schiff Dirgeni","lines","D\u0130RGENLER",3,{fill:!0,ext:!0,mid:!0}),T("fibretr","Fib D\xFCzeltme","fib","F\u0130BONACC\u0130",2,{fill:!0,levels:!0,ext:!0,keys:"Alt+F"}),T("fibext","Trend Bazl\u0131 Fib Uzant\u0131s\u0131","fib","F\u0130BONACC\u0130",3,{fill:!0,levels:!0,ext:!0}),T("fibchannel","Fib Kanal\u0131","fib","F\u0130BONACC\u0130",3,{fill:!0,levels:!0,ext:!0}),T("fibtimezone","Fib Zaman Dilimleri","fib","F\u0130BONACC\u0130",2,{}),T("fibfan","Fib Yelpazesi","fib","F\u0130BONACC\u0130",2,{levels:!0}),T("fibcircle","Fib \xC7emberleri","fib","F\u0130BONACC\u0130",2,{levels:!0}),T("fibspiral","Fib Spirali","fib","F\u0130BONACC\u0130",2,{}),T("fibarcs","Fib Diren\xE7 Yaylar\u0131","fib","F\u0130BONACC\u0130",2,{levels:!0}),T("gannbox","Gann Kutusu","fib","GANN",2,{fill:!0}),T("gannfan","Gann Yelpazesi","fib","GANN",2,{ext:!0}),T("cyclelines","D\xF6ng\xFC \xC7izgileri","fib","ZAMAN",2,{}),T("xabcd","XABCD Formasyonu","pattern","HARMON\u0130K",5,{fill:!0}),T("cypher","Cypher Formasyonu","pattern","HARMONİK",5,{fill:true,labels:["X","A","B","C","D"]}),
@@ -6744,8 +6746,8 @@ function drawOiLegend(title,entries,y,pw,muted) {
   }
 }
 
-const chartSeries = new Map(), timeAxisDays = new Map();
-let chartSeriesSource, chartSeriesLast, chartSeriesLength, timeAxisDayFormat;
+const chartSeries = new Map(), timeAxisDays = new Map(), timeAxisLabelWidths = new Map();
+let chartSeriesSource, chartSeriesLast, chartSeriesLength, timeAxisDayFormat, chartTimeAxis;
 function chartSeriesValue(key,calculate) {
   if (!chartSeries.has(key)) chartSeries.set(key,calculate());
   return chartSeries.get(key);
@@ -6766,6 +6768,53 @@ function chartAxisDay(time) {
   }
   if (!timeAxisDays.has(time)) timeAxisDays.set(time,fAxisCalendar.format(time));
   return timeAxisDays.get(time);
+}
+const timeAxisCadence = [1,2,3,5,10,15,20,30,45,60,90,120,180,240,360,720,1440];
+function timeAxisLabelWidth(label) {
+  const cached = timeAxisLabelWidths.get(label);
+  if (cached !== undefined) return cached;
+  const width = ctx.measureText(label).width;
+  if (timeAxisLabelWidths.size >= 1024) timeAxisLabelWidths.clear();
+  timeAxisLabelWidths.set(label,width);
+  return width;
+}
+function chartTimeTicks(time,i0,compact,bw,pw,dpr) {
+  const firstTick = Math.max(i0,Math.floor(toI(0))), lastTick = Math.floor(toI(pw));
+  const lastTime = bars.at(-1).t;
+  const key = [bars.length,lastTime,time,bw,pw,view.off,firstTick,lastTick,curTf.ms,dpr,compact].join('|');
+  // Live updates replace prices at the same timestamp. The dates and their positions are unchanged.
+  if (chartTimeAxis?.source===bars && chartTimeAxis.format===fAxisCalendar && chartTimeAxis.key===key) {
+    return chartTimeAxis.ticks;
+  }
+  const ticks = calculateChartTimeTicks(time,firstTick,lastTick,compact,bw,pw);
+  chartTimeAxis = {source:bars,format:fAxisCalendar,key,ticks};
+  return ticks;
+}
+function calculateChartTimeTicks(time,firstTick,lastTick,compact,bw,pw) {
+  const typical = curTf.ms < 864e5 ? fHM.format(time) : fDM.format(time);
+  const target = (timeAxisLabelWidth(typical) + (compact ? 13 : 18)) / bw;
+  const every = timeAxisCadence.find(value => value >= target) ?? Math.ceil(target);
+  const candidates = [];
+  let previousDay = firstTick ? chartAxisDay(iToT(firstTick-1)) : '';
+  for (let i = firstTick; i <= lastTick; i++) {
+    const date = iToT(i), day = chartAxisDay(date), x = xOf(i);
+    const yearChanged = previousDay && day.slice(0,4) !== previousDay.slice(0,4);
+    const monthChanged = previousDay && day.slice(0,7) !== previousDay.slice(0,7);
+    if (x > 0 && x < pw) {
+      if (yearChanged) candidates.push({x,label:day.slice(0,4),rank:3});
+      else if (monthChanged) candidates.push({x,label:fAxisMonth.format(date),rank:2});
+      else if (curTf.ms < 864e5 && previousDay && day !== previousDay) candidates.push({x,label:fDM.format(date),rank:1});
+      else if (i % every === 0) candidates.push({x,label:curTf.ms < 864e5 ? fHM.format(date) : fDM.format(date),rank:0});
+    }
+    previousDay = day;
+  }
+  const timeTicks = [];
+  for (const tick of candidates.sort((a,b) => b.rank-a.rank)) {
+    const half = timeAxisLabelWidth(tick.label)/2;
+    if (tick.x-half < 3 || tick.x+half > pw-3) continue;
+    if (timeTicks.every(other => Math.abs(other.x-tick.x) >= half+other.half+9)) timeTicks.push({...tick,half});
+  }
+  return timeTicks;
 }
 function draw() {
   const w = cv.clientWidth, h = cv.clientHeight;
@@ -6925,31 +6974,7 @@ function draw() {
   else { const tf = (p) => smode === 'pct' ? (p / sbase - 1) * 100 : p / sbase * 100, itf = (v) => smode === 'pct' ? sbase * (1 + v / 100) : sbase * v / 100;
     const a = tf(loP), b = tf(hiP), step = tpoNice((b - a) / Math.max(3, mainH / 58)); for (let k = Math.ceil(a/step)*step; k <= b; k += step) ticks.push(itf(k)); }
   ctx.font = '10px "JetBrains Mono",ui-monospace,monospace';
-  const typical = curTf.ms < 864e5 ? fHM.format(recent.t) : fDM.format(recent.t);
-  const target = (ctx.measureText(typical).width + (w < 520 ? 13 : 18)) / bw;
-  const cadence = [1,2,3,5,10,15,20,30,45,60,90,120,180,240,360,720,1440];
-  const every = cadence.find(value => value >= target) ?? Math.ceil(target);
-  const candidates = [];
-  const firstTick = Math.max(i0,Math.floor(toI(0))), lastTick = Math.floor(toI(pw));
-  let previousDay = firstTick ? chartAxisDay(iToT(firstTick-1)) : '';
-  for (let i = firstTick; i <= lastTick; i++) {
-    const date = iToT(i), day = chartAxisDay(date), x = xOf(i);
-    const yearChanged = previousDay && day.slice(0,4) !== previousDay.slice(0,4);
-    const monthChanged = previousDay && day.slice(0,7) !== previousDay.slice(0,7);
-    if (x > 0 && x < pw) {
-      if (yearChanged) candidates.push({x,label:day.slice(0,4),rank:3});
-      else if (monthChanged) candidates.push({x,label:fAxisMonth.format(date),rank:2});
-      else if (curTf.ms < 864e5 && previousDay && day !== previousDay) candidates.push({x,label:fDM.format(date),rank:1});
-      else if (i % every === 0) candidates.push({x,label:curTf.ms < 864e5 ? fHM.format(date) : fDM.format(date),rank:0});
-    }
-    previousDay = day;
-  }
-  const timeTicks = [];
-  for (const tick of candidates.sort((a,b) => b.rank-a.rank)) {
-    const half = ctx.measureText(tick.label).width/2;
-    if (tick.x-half < 3 || tick.x+half > pw-3) continue;
-    if (timeTicks.every(other => Math.abs(other.x-tick.x) >= half+other.half+9)) timeTicks.push({...tick,half});
-  }
+  const timeTicks = chartTimeTicks(recent.t,i0,w<520,bw,pw,dpr);
   ctx.font = '11px "JetBrains Mono",ui-monospace,monospace';
 
   ctx.lineWidth = 1; ctx.textBaseline = 'middle';
@@ -7524,7 +7549,11 @@ function draw() {
       indRow.classList.toggle('hidden',!showLegend || !haveIndicators);
     }
   };
-  if (!priceFirst) repaintCursor();
+  if (!priceFirst) {
+    const firstCachedFrame = isLoading && lastPaintedChart?.timeframe!==curTf.k;
+    if (firstCachedFrame) scheduleChartCursor();
+    else repaintCursor();
+  }
   lastPaintedChart = {market:curSym.src+'|'+curSym.id,timeframe:curTf.k};
   if (splitCursor) scheduleSplitCursor();
   const count = `${curSym.s} · ${curTf.k} · ${n} bar`;
@@ -8202,6 +8231,8 @@ document.addEventListener('keydown', (e) => {
 });
 new ResizeObserver(sched).observe(cw);
 document.fonts?.addEventListener('loadingdone',() => {
+  chartTimeAxis = undefined;
+  timeAxisLabelWidths.clear();
   splitPreviewSnapshots = new WeakMap();
   sched();
   scheduleSplitPreview();
@@ -11189,7 +11220,14 @@ function setTimeframe(k) {
   if (curTf.k===k && (isLoading || bars.length)) { closeAllPops(); return; }
   closeDrawingEdits();
   clearSplitCursor();
-  curTf = tf; state.tfKey = k; rememberSplitMarket(); syncSplitMarkets(); saveState(); renderTfs(); clearChartRange(); closeAllPops(); const loading = loadBars();
+  curTf = tf;
+  state.tfKey = k;
+  rememberSplitMarket();
+  syncSplitMarkets();
+  closeAllPops();
+  const loading = loadBars();
+  saveState();
+  renderTfs();
   const chartRequest = loadSeq;
   loading.then(()=>{
     const scan = () => { if (chartRequest===loadSeq) scanWatchlistSignals(true); };
@@ -17951,10 +17989,20 @@ $('#copyWorkerBtn').onclick = async () => {
   catch (_) { const ta = document.createElement('textarea'); ta.value = WORKER_V2_CODE; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); toast('worker.js v2 kodu panoya kopyalandı.'); } catch (__) {} ta.remove(); }
 };
 $('#dlIndexBtn').onclick = () => {
-  const blob = new Blob([__PRISTINE_HTML__], { type: 'text/html;charset=utf-8' });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'index.html';
-  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
-  toast('index.html indirildi (GitHub Pages için hazır).');
+  const link = document.createElement('a');
+  if (offlineProjectHtml) {
+    link.href = URL.createObjectURL(new Blob([offlineProjectHtml],{type:'text/html;charset=utf-8'}));
+    setTimeout(()=>URL.revokeObjectURL(link.href),500);
+  } else {
+    const url = new URL(location.href);
+    url.hash = '';
+    link.href = url.href;
+  }
+  link.download = 'index.html';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  toast('index.html indirmesi başlatıldı.');
 };
 $('#dlWorkerBtn').onclick = () => {
   const blob = new Blob([WORKER_V2_CODE], { type: 'application/javascript;charset=utf-8' });
@@ -21113,6 +21161,10 @@ function clearMarketChart(keepImage=false) {
 
 async function loadBars(paneView = null) {
   foregroundMarketLoad?.abort();
+  const request = new AbortController();
+  foregroundMarketLoad = request;
+  const symbol = curSym, timeframe = curTf, seq = ++loadSeq;
+  const pendingSeries=loadMarketSeries(symbol,timeframe,FULL_HISTORY_LIMIT,{signal:request.signal});
   olderMarketLoad?.abort();
   backtest.plan?.intrabarController?.abort();
   for (const lane of Object.values(pineChartLanes)) {
@@ -21121,10 +21173,7 @@ async function loadBars(paneView = null) {
   }
   pineChartSnapshot=undefined;
   pineChartResults.clear();
-  const request = new AbortController();
-  foregroundMarketLoad = request;
   view.manual = null;
-  const symbol = curSym, timeframe = curTf, seq = ++loadSeq;
   const key = chartMarketKey(symbol,timeframe);
   if (replay.active && replay.key!==key) {
     forgetReplaySession();
@@ -21148,7 +21197,6 @@ async function loadBars(paneView = null) {
   marketIntervalMismatch = false;
   setMarketProvenance(snapshot);
   stopFeeds();
-  const pendingSeries=loadMarketSeries(symbol,timeframe,FULL_HISTORY_LIMIT,{signal:request.signal});
   clearMarketChart(Boolean(previousFrame));
   if (snapshot && !savedReplay) {
     bars=snapshot.bars;

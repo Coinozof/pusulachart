@@ -41,6 +41,7 @@ Her satır bir oturum için üst kapsamı gösterir. Süreler planlama tahminidi
 | 15 | Simülasyon işlemleri | Grafikten deneme emri, pozisyon ve işlem geçmişinin günlüğe akması. Açık pozisyon ve gerçekleşen P&L kontrolü. |
 | 16 | Canlı grafik performansı | 1.000 mumluk senaryoda açık mum güncellemelerinin iş yükünü azalt. Canlı fiyat, tekerlek, sürükleme ve alt ölçek çizimlerinde 32 ms p95 hedefini yeniden doğrula. |
 | 17 | İlk fiyat çizimi | İlk fiyatı Pine hesaplarından önce göster. İzleme listesi rozetinin açılış maliyetini düşür. Geç kalan zaman dilimi yanıtlarını ve gösterge çıktılarını doğrula. |
+| 18 | Zaman ekseni ve mobil açılış | Tarih etiketlerini görünüm değişene kadar yeniden kullan. Zaman dilimi isteğini ayar kaydından önce başlat. İlk fiyat ve arka plan yükü ölçümlerini tekrarla. |
 
 Piyasa verisi lisansı, abonelik/uygulama erişimi, gerçek broker entegrasyonu ve sunucuya yönelik yetki değişiklikleri ilgili oturumda ayrıca ele alınır. Her yayında gerçek sağlayıcı adları kullanılır, simülasyon ve canlı veri durumları ayırt edilir ve daha önce doğrulanan temel akışlar tekrar sınanır.
 
@@ -65,6 +66,7 @@ Başarı ölçütleri örnek veri kümesine bağlanır. Kesintiden sonra doğrul
 - **Oturum 15, simülasyon işlemleri.** Grafikten piyasa, limit ve stop giriş emirleri verilebilir. Bekleyen emirler ve açık pozisyonlar İşlemler panelinden yönetilir. Kapanışlar ve net sonuçlar İşlem günlüğüne kaydedilir.
 - **Oturum 16, canlı grafik performansı.** Aynı açık mumdaki ara fiyat güncellemeleri gösterge iş sırasına birleştirilerek girer. Son mum ve gösterge değerlerinin doğruluğu denetlendi. Canlı çizim üç genişlikte de 32 ms hedefinin altında ölçüldü.
 - **Oturum 17, ilk fiyat çizimi.** Piyasa veri isteği daha erken başlar. İlk fiyat Pine hesaplarından önce çizilir. İzleme listesi rozeti alarm ve strateji desteğini Pine kaynak kodundan belirler. Geç kalan istek yeni zaman diliminin grafiğine yazamaz.
+- **Oturum 18, zaman ekseni ve mobil açılış.** Aynı mumun fiyatı güncellenirken tarih etiketleri ve metin ölçüleri yeniden kullanılır. Yeni zaman dilimi isteği tarayıcı ayar kaydından önce başlar. Web sürümü HTML indirmesinde doğrudan sayfanın dosyasını kullanır.
 
 ### Oturum 2 ölçüm kaydı
 
@@ -317,6 +319,29 @@ node --test tests/*.test.mjs
 ```sh
 git show a184814:index.html > /tmp/pusula-startup-baseline.html
 node tests/chart-performance/run.cjs /tmp/pusula-startup-baseline.html
+node tests/chart-performance/run.cjs index.html
+node tests/chart-performance/run.cjs index.html tests/chart-startup/scenario.js tests/chart-startup/seed.js
+node --test tests/*.test.mjs
+```
+
+
+### Oturum 18 zaman ekseni ve mobil açılış
+
+- Alt panel veya fiyat ölçeği değişikliği tarih etiketlerinin yatay alanını değiştirirse eksen yeniden hesaplanır. Yakınlaştırma, kaydırma, yeni mum, zaman dilimi, saat dilimi ve yazı tipi değişikliği de önbelleği geçersiz kılar. Aynı açık mumdaki fiyat güncellemeleri mevcut etiketleri kullanabilir.
+- Tarayıcıda aynı mumun fiyatı değiştikten sonra eksenin aynı kaldığı, yakınlaştırma ve saat dilimi değişince yenilendiği, HTML indirme bağlantısının orijinal dosyayı gösterdiği ve yeni zaman dilimi isteğinin ayar kaydından önce başladığı sınandı.
+- `29de1b2` ile karşılaştırmada Chromium 156, iki kat işlemci yavaşlatması ve 80 ms sabit veri gecikmesi kullanıldı. 1.000 sentetik 4 saatlik BTCUSDT mumu ile iki karşılaştırma ters sırada çalıştırıldı. Süreler iki çalıştırmanın ortalaması ve milisaniye cinsindendir. Metin ölçümleri 22 canlı fiyat güncellemesi boyunca ana Canvas üzerinde sayıldı.
+
+| Genişlik | İlk fiyat görünene kadar | İlk fiyat çizimi | Zaman dilimi değişince ilk fiyat | Yükleme çizimleri p95 | Canlı güncellemelerde metin ölçümü |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1366 px | 972,0 → 777,0 | 86,5 → 42,1 | 128,0 → 143,4 | 93,0 → 97,1 | 1.848 → 966 |
+| 390 px | 335,0 → 405,3 | 14,6 → 24,0 | 140,8 → 114,4 | 37,0 → 72,2 | 506–529 → 242 |
+| 320 px | 520,4 → 597,2 | 18,4 → 21,2 | 123,3 → 108,4 | 75,7 → 37,6 | 418 → 220 |
+
+- Dört göstergenin Worker çıktısı her çalıştırmada doğrudan Pine sonucu ile eşleşti. İki mobil genişlikte zaman dilimi geçişi hızlandı. Mobil ilk açılış süresi ortalamada arttı. Yükleme çizimlerinde 32 ms p95 hedefi açık kalır.
+
+```sh
+git show 29de1b2:index.html > /tmp/pusula-module18-baseline.html
+node tests/chart-performance/run.cjs /tmp/pusula-module18-baseline.html
 node tests/chart-performance/run.cjs index.html
 node tests/chart-performance/run.cjs index.html tests/chart-startup/scenario.js tests/chart-startup/seed.js
 node --test tests/*.test.mjs

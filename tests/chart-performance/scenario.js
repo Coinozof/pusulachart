@@ -1,6 +1,12 @@
 const benchSamples={load:[],wheel:[],pan:[],sub:[],live:[]}, benchPine=[], liveJobs={};
 let benchMode='load', firstRender=0, firstDrawCost=0, allStudiesReady=0, switchStart=0, firstSwitchPaint=0;
 const drawOnce=draw, engineRun=PusulaPine.run;
+const measureText=ctx.measureText;
+let liveTextMeasurements=0;
+ctx.measureText=function() {
+  if (benchMode==='live') liveTextMeasurements++;
+  return measureText.apply(this,arguments);
+};
 const runNext=typeof runNextPineChartJob==='function' ? runNextPineChartJob : null;
 draw=function() {
   const start=performance.now(), phase=benchMode;
@@ -112,7 +118,7 @@ PusulaPine.run=function(code) {
       const rows=benchPine.filter(row=>row[1]===length);
       return [length,{calls:rows.length,live:rows.filter(row=>row[0]==='live').length,p95:p95(rows.map(row=>row[2]))}];
     }));
-    document.documentElement.dataset.perfResult='PASS '+JSON.stringify({firstRender:+firstRender.toFixed(1),firstDrawCost:+firstDrawCost.toFixed(1),bars:bars.length,usedStudies,allStudiesReady:+allStudiesReady.toFixed(1),statistics,pine,parity,liveJobs,firstSwitchPaint:+firstSwitchPaint.toFixed(1),switchTime:+switchTime.toFixed(1)});
+    document.documentElement.dataset.perfResult='PASS '+JSON.stringify({firstRender:+firstRender.toFixed(1),firstDrawCost:+firstDrawCost.toFixed(1),bars:bars.length,usedStudies,allStudiesReady:+allStudiesReady.toFixed(1),statistics,pine,parity,liveJobs,liveTextMeasurements,firstSwitchPaint:+firstSwitchPaint.toFixed(1),switchTime:+switchTime.toFixed(1)});
   } catch(error) {
     document.documentElement.dataset.perfResult='FAIL '+error.stack;
   }
