@@ -70,6 +70,13 @@ button{font:inherit;color:inherit}
   font-size:11px;white-space:nowrap;
 }
 .replay-bar.hidden{display:none}
+#rpInfo{font:10.5px var(--mono);color:var(--muted);white-space:normal;text-align:center}
+.replay-bar button,.replay-bar select{height:26px}
+.replay-bar button:disabled{opacity:.45;cursor:default}
+#rpDateDialog .modal-body{display:grid;gap:10px}
+#rpDateDialog .replay-date-fields{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:10px}
+#rpDateDialog label{display:grid;gap:5px;min-width:0}
+#rpDateDialog input{width:100%;min-width:0}
 .wl-sec-bar{
   display:flex;align-items:center;gap:4px;padding:5px 8px;border-bottom:1px solid var(--line);
   background:var(--panel);overflow-x:auto;flex-shrink:0;
@@ -2245,15 +2252,15 @@ html[data-workspace-look=balanced] #mobDock .mob-btn{border-radius:7px}
         <div id="floatDrawBar" class="float-dbar hidden" role="toolbar"></div>
         <div id="drawHint" class="draw-hint hidden"></div>
         <div id="replayBar" class="replay-bar hidden">
-          <span style="font-weight:700;color:var(--blue)">⏪ Replay</span>
-          <button id="rpCutBtn" class="btn line" style="height:24px;padding:0 7px;font-size:10.5px" title="Grafikte kesim noktası seç">✂ Kesim Seç</button>
+          <button id="rpDateBtn" type="button" class="btn line" title="Replay başlangıç tarihi">Tarih</button>
+          <button id="rpCutBtn" class="btn line" style="height:24px;padding:0 7px;font-size:10.5px" title="Grafikte başlangıç mumu seç">Mum seç</button>
           <button id="rpPrevBtn" class="btn line" style="height:24px;padding:0 6px" title="1 Mum Geri">⏮</button>
           <button id="rpPlayBtn" class="btn solid" style="height:24px;padding:0 8px" title="Oynat / Duraklat">▶</button>
           <button id="rpNextBtn" class="btn line" style="height:24px;padding:0 6px" title="1 Mum İleri">⏭</button>
           <select id="rpSpeed" class="sel" style="height:24px;font-size:10.5px" title="Oynatma Hızı">
             <option value="1200">0.5x</option><option value="650" selected>1x</option><option value="320">2x</option><option value="140">5x</option><option value="60">10x</option>
           </select>
-          <span id="rpInfo" class="mono" style="font-size:10.5px;color:var(--muted)">--</span>
+          <span id="rpInfo" aria-live="off"></span>
           <button id="rpExitBtn" class="btn" style="height:24px;padding:0 6px;color:var(--down)" title="Replay Modundan Çık ve Canlıya Dön">✕</button>
         </div>
         <div class="zoom">
@@ -2537,6 +2544,20 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
 </div>
 
 <dialog id="mobileDrawMenu" class="mobile-bottom-sheet" data-keep-pop aria-labelledby="mobileDrawTitle"><header class="mobile-bottom-head"><button id="mobileDrawBack" type="button" aria-label="Çizim gruplarına dön" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button><h2 id="mobileDrawTitle">Çizim araçları</h2><button id="mobileDrawClose" type="button" aria-label="Çizim menüsünü kapat">×</button></header><div class="mobile-draw-body"><div id="mobileDrawGroups"></div><div id="mobileDrawContent" hidden></div></div></dialog><dialog id="mobilePineMenu" class="mobile-bottom-sheet" data-keep-pop aria-labelledby="mobilePineTitle"><header class="mobile-bottom-head"><h2 id="mobilePineTitle">Pine ve strateji</h2><button id="mobilePineClose" type="button" aria-label="Pine menüsünü kapat">×</button></header><div class="mobile-pine-body"><div class="mobile-card-set"><button class="mobile-card" type="button" data-mobile-pine="pine"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 6-5 6 5 6m8-12 5 6-5 6m-2-14-4 16"/></svg><span>Pine Script</span></button><button class="mobile-card" type="button" data-mobile-pine="strat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v15h16M7 15l4-4 3 2 5-6m-4 0h4v4"/></svg><span>Strateji backtest</span></button><button class="mobile-card" type="button" data-mobile-pine="journal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h12a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm2 0v16m3-12h5m-5 4h5"/></svg><span>İşlem günlüğü</span></button><button class="mobile-card" type="button" data-mobile-pine="position"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v15h16M7 15l4-4 3 2 5-6m-7-1h7v6"/></svg><span>Mevcut strateji işlemi</span></button></div></div></dialog>
+<dialog id="rpDateDialog" class="modal workspace-dialog" aria-labelledby="rpDateTitle">
+  <form id="rpDateForm">
+    <header class="modal-hdr"><strong id="rpDateTitle">Replay başlangıcı</strong><button class="btn" type="button" data-dialog-close="rpDateDialog" aria-label="Kapat">×</button></header>
+    <div class="modal-body">
+      <div class="replay-date-fields">
+        <label>Tarih<input class="inp" id="rpDateInput" type="date" required></label>
+        <label>Saat<input class="inp" id="rpTimeInput" type="time" value="00:00" required></label>
+      </div>
+      <span id="rpDateZone" class="note"></span>
+      <button class="btn solid" type="submit">Bu tarihten başlat</button>
+      <output id="rpDateStatus" class="note" role="status"></output>
+    </div>
+  </form>
+</dialog>
 <dialog id="chartDateDialog" class="modal workspace-dialog" aria-labelledby="chartDateTitle">
   <form id="chartDateForm">
     <header class="modal-hdr"><strong id="chartDateTitle">Tarihe git</strong><button class="btn" type="button" data-dialog-close="chartDateDialog" aria-label="Kapat">×</button></header>
@@ -3870,6 +3891,8 @@ function makeRT(bars,opt){
   T.pivot_point_levels=()=>NaN;
   /* --- request.* (harici sembol / MTF / alt zaman dilimi) --- */
   rt.out.need=[];const needSet=new Set();
+  const replaying=Number.isFinite(opt.replayUntil);
+  const availableAt=(bar,seconds)=>Math.max(candleEnd(bar,seconds),replaying?(bar.sampleTime||0):0);
   const extBars=(sym,tf)=>{if(!opt.ext)return null;const key=sym+'|'+tf;const b=opt.ext(sym,tf);if(!b&&!needSet.has(key)){needSet.add(key);rt.out.need.push({sym,tf})}return b};
   const idxAt=(h,t)=>{let lo=0,hi=h.length-1,r=-1;while(lo<=hi){const m=(lo+hi)>>1;if(h[m].t<=t){r=m;lo=m+1}else hi=m-1}return r};
   const evalCtx=(fn,bs,k,tag,seconds,symbol,frame)=>{
@@ -3881,7 +3904,11 @@ function makeRT(bars,opt){
   function requestedBars(symbol,tf,seconds,chart){
     const key=symbol+'|'+tf+'|'+chart.tag;
     if(!requested.has(key)){
-      const external=extBars(symbol,tf);
+      let external=extBars(symbol,tf);
+      if(replaying&&external?.length){
+        const closed=bar=>bar.confirmed!==false&&availableAt(bar,seconds)<=opt.replayUntil;
+        if(!external.every(closed))external=external.filter(closed);
+      }
       const sameSymbol=symbol===(chart.symbol||String(opt.sym||''));
       const fallback=!opt.strictMtf&&sameSymbol&&seconds>(chart.seconds||sec)
         ?()=>resample(chart.bars.slice(),seconds).h : ()=>null;
@@ -3902,19 +3929,20 @@ function makeRT(bars,opt){
     const candle=cb(), time=candle.t, chartEnd=candleEnd(candle,chartSec);
     const realtime=chart.bars===bars&&rt.i===n-1&&opt.lastConfirmed===false;
     const gaps=o.gaps==='gaps_on', developing=realtime&&!gaps;
-    const lookahead=o.lookahead===true||o.lookahead==='lookahead_on';
-    const evaluationTime=realtime?Math.max(time,Math.min(chartEnd-1,opt.nowMs??Date.now())):chartEnd-1;
     const lower=targetSec<chartSec;
+    // Replay only releases higher-timeframe data when that source candle closes.
+    const lookahead=(!replaying||lower)&&(o.lookahead===true||o.lookahead==='lookahead_on');
+    const evaluationTime=realtime?Math.max(time,Math.min(chartEnd-1,opt.nowMs??Date.now())):chartEnd-1;
     let target;
     if(lower && lookahead && !developing){
       const first=idxAt(input,time-1)+1;
       target=first<input.length&&input[first].t<chartEnd&&input[first].confirmed!==false&&
-        candleEnd(input[first],targetSec)<=(realtime?evaluationTime:chartEnd)?first:-1;
+        availableAt(input[first],targetSec)<=(realtime?evaluationTime:chartEnd)?first:-1;
     }else{
       target=idxAt(input,lookahead&&!realtime?time:evaluationTime);
       if(!developing&&(!lookahead||realtime)){
         const end=realtime?evaluationTime:chartEnd;
-        while(target>=0&&(input[target].confirmed===false||candleEnd(input[target],targetSec)>end))target--;
+        while(target>=0&&(input[target].confirmed===false||availableAt(input[target],targetSec)>end))target--;
       }
     }
     if(target<0 || (lower&&input[target].t<time))return NaN;
@@ -3936,7 +3964,7 @@ function makeRT(bars,opt){
       const previous=chart.bars[chart.i-1];
       const historicLookahead=lookahead&&!realtime;
       const previousBoundary=historicLookahead?(previous?.t??time-1):(previous?candleEnd(previous,chartSec):time);
-      const boundary=historicLookahead?input[target].t:candleEnd(input[target],targetSec);
+      const boundary=historicLookahead?input[target].t:availableAt(input[target],targetSec);
       if(boundary<=previousBoundary)return NaN;
     }
     return result;
@@ -3953,7 +3981,7 @@ function makeRT(bars,opt){
       const candle=cb(), end=candleEnd(candle,chartSec), result=[];
       const last=chart.bars===bars&&rt.i===n-1&&opt.lastConfirmed===false ? Math.min(end,opt.nowMs??Date.now()) : end;
       for(let q=idxAt(data,candle.t-1)+1;q<data.length&&data[q].t<last;q++){
-        if(data[q].confirmed!==false&&candleEnd(data[q],targetSec)<=last) result.push(
+        if(data[q].confirmed!==false&&availableAt(data[q],targetSec)<=last) result.push(
           evalCtx(fn,data,q,'#L'+symbol+'|'+tf+'@'+id,targetSec,symbol,String(tf)));
       }
       return result;
@@ -7097,14 +7125,14 @@ function draw() {
       bb:{value:readout('bb',S.bb?.mid[hov])},
       vwap:{value:readout('vwap',S.vwap?.[hov])},
       rsi:{name:'RSI '+state.indCfg.rsi.len,color:state.indCfg.rsi.col,value:readout('rsi',rsiValue,1)},
-      cme:{value:MODS.cme.gaps.length ? String(MODS.cme.gaps.length) : ''},
-      tpo:{value:readout('tpo',MODS.tpo.days.at(-1)?.poc)},
+      cme:{value:replay.active?'Canlı grafikte kullanılabilir':MODS.cme.gaps.length ? String(MODS.cme.gaps.length) : ''},
+      tpo:{value:replay.active?'Canlı grafikte kullanılabilir':readout('tpo',MODS.tpo.days.at(-1)?.poc)},
       hyperLiq:{value:isIndicatorEnabled('hyperLiq') ? hyperMapStatus(liquidationMap) : '',
         details:'Hyperliquid açık pozisyonlarının tasfiye fiyat aralıkları'}
     };
     const haveIndicators = renderChartIndicators(indicatorValues,pineResults,pineS,hov);
     { const st = state.set.stat || {}, hb = bars[hov] || last, pb = bars[hov - 1] || hb, chg = hb.c - pb.c, chp = pb.c ? chg / pb.c * 100 : 0, cc = chg >= 0 ? 'var(--up)' : 'var(--down)';
-      const mk = marketFeedOnline && isSessionOpen(curSym);
+      const mk = !replay.active && marketFeedOnline && isSessionOpen(curSym);
       const nm = st.titleMode === 'sym' ? curSym.s : st.titleMode === 'desc' ? ((curSym.n || curSym.s) + ' · ' + (curSym.cat || '')) : (curSym.n || curSym.s);
       let sh = '';
       if (st.logo) sh += `<span class="st-logo">${esc((curSym.s || '?').slice(0, 1))}</span>`;
@@ -7339,10 +7367,8 @@ cv.addEventListener('pointerdown', (e) => {
   if (scale.inv && onAxis(p) && p.y < L.mainH) { const m = ensureManual(); cv.setPointerCapture(e.pointerId); drag = { mode: 'axis', y: p.y, base: m ? { lo: m.lo, hi: m.hi, lg: m.lg } : null }; sched(); return; }
   if (p.x >= L.pw || p.x < 0 || !scale.inv) return;
   if (replay.picking && p.y < L.mainH) {
-    const cutIdx = Math.max(15, Math.min(replay.full.length - 2, Math.round(toI(p.x))));
-    replay.idx = cutIdx; replay.picking = false;
-    bars = replay.full.slice(0, replay.idx + 1);
-    view.off = 6; updateReplayUI(); draw(); toast('Replay kesim noktası ayarlandı. ▶ ile oynatabilirsiniz.');
+    const index=Math.max(0,Math.min(bars.length-1,Math.round(toI(p.x))));
+    setReplayCursor(replayBarAt(replay.full,bars[index].t),true);
     return;
   }
   cv.setPointerCapture(e.pointerId);
@@ -8696,56 +8722,229 @@ document.addEventListener('fullscreenchange', syncFsButtons);
 $('#topFsBtn').onclick = toggleFullscreen;
 
 /* ======================== BAR REPLAY (YENİDEN OYNAT) ======================== */
-const replay = { active: false, picking: false, playing: false, full: [], idx: 0, timer: null };
-function stopReplayTimer() { if (replay.timer) { clearInterval(replay.timer); replay.timer = null; } replay.playing = false; }
+const replayStore='pusulachart-replay-v1';
+const replay={active:false,picking:false,playing:false,key:'',full:[],idx:-1,timer:null,request:null};
+const replayDateDialog=$('#rpDateDialog');
+const replaySpeed=$('#rpSpeed');
+
+function replayBarAt(rows,time) {
+  let low=0, high=rows.length;
+  while (low<high) {
+    const mid=(low+high)>>>1;
+    if (rows[mid].t<time) low=mid+1;
+    else high=mid;
+  }
+  return low;
+}
+
+function replaySession(key) {
+  try {
+    const saved=JSON.parse(localStorage.getItem(replayStore));
+    return saved?.key===key && Number.isFinite(saved.cursor) && Number.isFinite(saved.first) &&
+      saved.first<=saved.cursor ? saved : null;
+  } catch (_) { return null; }
+}
+
+function saveReplaySession() {
+  const cursor=replay.full[replay.idx];
+  if (!cursor) return;
+  try {
+    localStorage.setItem(replayStore,JSON.stringify({
+      key:replay.key,first:replay.full[0].t,cursor:cursor.t,speed:replaySpeed.value
+    }));
+  } catch (_) { /* This tab can still play when browser storage is unavailable. */ }
+}
+
+function forgetReplaySession() {
+  try { localStorage.removeItem(replayStore); } catch (_) {}
+}
+
+function stopReplayTimer() {
+  clearInterval(replay.timer);
+  replay.timer=null;
+  replay.playing=false;
+}
+
 function updateReplayUI() {
   syncSpotTaker();
-  $('#replayBtn').classList.toggle('on', replay.active);
-  $('#replayBar').classList.toggle('hidden', !replay.active);
-  $('#rpCutBtn').classList.toggle('on', replay.picking);
-  $('#rpPlayBtn').textContent = replay.playing ? '⏸' : '▶';
-  if (replay.active && replay.full.length) {
-    const b = replay.full[Math.min(replay.idx, replay.full.length - 1)];
-    $('#rpInfo').textContent = `${replay.idx + 1}/${replay.full.length} · ${b ? fFull.format(new Date(b.t)) : ''}`;
+  const bar=replay.full[replay.idx];
+  $('#replayBtn').classList.toggle('on',replay.active);
+  $('#replayBtn').setAttribute('aria-pressed',String(replay.active));
+  $('#replayBar').classList.toggle('hidden',!replay.active);
+  $('#rpCutBtn').classList.toggle('on',replay.picking);
+  $('#rpCutBtn').setAttribute('aria-pressed',String(replay.picking));
+  $('#rpPlayBtn').textContent=replay.playing?'⏸':'▶';
+  $('#rpPlayBtn').setAttribute('aria-label',replay.playing?'Duraklat':'Oynat');
+  $('#rpPrevBtn').disabled=!bar || replay.idx===0;
+  $('#rpNextBtn').disabled=!bar || replay.idx===replay.full.length-1;
+  $('#rpPlayBtn').disabled=$('#rpNextBtn').disabled;
+  $('#rpInfo').textContent=bar ? fFull.format(new Date(pineBarCloseTime(bar,curTf)))+' · '+(replay.idx+1)+'/'+replay.full.length
+    : replay.picking ? 'Başlangıç mumu seçin' : 'Oturum yükleniyor…';
+}
+
+function setReplayCursor(index,jump=false) {
+  if (!replay.active || index<0 || index>=replay.full.length) return;
+  replay.idx=index;
+  replay.picking=false;
+  bars=replay.full.slice(0,index+1);
+  if (jump) {
+    view.off=6;
+    view.manual=null;
+    clearChartRange();
+    mouse=null;
   }
+  if (index===replay.full.length-1) stopReplayTimer();
+  saveReplaySession();
+  updateReplayUI();
+  updateQuote();
+  sched();
 }
+
 function enterReplay() {
-  if (!bars.length) { toast('Önce grafik verisi yüklenmeli.'); return; }
-  stopReplayTimer(); stopFeeds();
-  replay.active = true; replay.picking = true; replay.full = bars.slice();
-  replay.idx = Math.max(20, Math.floor(bars.length * 0.65));
-  updateReplayUI(); draw();
-  toast('Replay aktif: Grafikte kesim yapmak istediğiniz muma tıklayın.');
+  const last=latestConfirmedBarIndex(bars,curTf);
+  if (isLoading || last<0) { toast('Replay için kapanmış mum verisi gerekiyor.'); return; }
+  olderMarketLoad?.abort();
+  stopFeeds();
+  forgetReplaySession();
+  Object.assign(replay,{active:true,picking:true,idx:-1,key:chartMarketKey(curSym,curTf),full:bars.slice(0,last+1)});
+  bars=replay.full.slice();
+  showMarketChartStatus('');
+  updateReplayUI();
+  sched();
 }
-function exitReplay() {
+
+function resetReplay() {
   stopReplayTimer();
-  if (replay.active && replay.full.length) bars = replay.full.slice();
-  replay.active = false; replay.picking = false; replay.full = [];
-  pineRealtimeClose = pineFirstUpdate = undefined;
-  pineAlarmResumeAt = Date.now();
-  updateReplayUI(); draw(); startWS(); startPoll();
-  toast('Canlı grafik akışına dönüldü.');
+  replay.request?.abort();
+  if (replayDateDialog.open) replayDateDialog.close();
+  Object.assign(replay,{active:false,picking:false,idx:-1,key:'',full:[],request:null});
+  updateReplayUI();
 }
-function stepReplay(delta) {
-  if (!replay.active || !replay.full.length) return;
-  const nxt = Math.max(15, Math.min(replay.full.length - 1, replay.idx + delta));
-  replay.idx = nxt; bars = replay.full.slice(0, replay.idx + 1);
-  if (replay.idx >= replay.full.length - 1) { stopReplayTimer(); toast('Replay son muma ulaştı.'); }
-  updateReplayUI(); draw();
-}
-$('#replayBtn').onclick = () => { if (replay.active) exitReplay(); else enterReplay(); };
-$('#rpCutBtn').onclick = () => { stopReplayTimer(); replay.picking = !replay.picking; if (replay.picking) { bars = replay.full.slice(); } updateReplayUI(); draw(); };
-$('#rpPrevBtn').onclick = () => { stopReplayTimer(); replay.picking = false; stepReplay(-1); };
-$('#rpNextBtn').onclick = () => { stopReplayTimer(); replay.picking = false; stepReplay(1); };
-$('#rpPlayBtn').onclick = () => {
+
+function exitReplay() {
   if (!replay.active) return;
-  if (replay.picking) { replay.picking = false; bars = replay.full.slice(0, replay.idx + 1); }
-  if (replay.playing) { stopReplayTimer(); updateReplayUI(); return; }
-  replay.playing = true; updateReplayUI();
-  replay.timer = setInterval(() => stepReplay(1), +$('#rpSpeed').value || 650);
+  forgetReplaySession();
+  resetReplay();
+  pineAlarmResumeAt=Date.now();
+  void loadBars();
+  toast('Canlı grafik akışına dönülüyor…');
+}
+
+function stepReplay(delta) {
+  if (!replay.active || replay.idx<0) return;
+  const index=replay.idx+delta;
+  if (index>=0 && index<replay.full.length) setReplayCursor(index);
+}
+
+async function pageReplayHistory(rows,time,symbol,frame,feed,signal,update) {
+  while (rows[0] && rows[0].t>time && !signal.aborted) {
+    const first=rows[0].t;
+    update?.(first);
+    const page=await loadMarketSeries(symbol,frame,HISTORY_PAGE_SIZE,{before:first,feed,background:true,signal});
+    if (signal.aborted) break;
+    const older=page.bars.filter(bar=>bar.t<first);
+    if (!older.length) break;
+    rows=[...older,...rows];
+  }
+  return rows;
+}
+
+async function restoreReplay(saved,series,symbol,frame,signal) {
+  const last=latestConfirmedBarIndex(series.bars,frame);
+  if (last<0) return false;
+  let rows=series.bars.slice(0,last+1);
+  if (rows[0].t>saved.first) {
+    rows=await pageReplayHistory(rows,saved.first,symbol,frame,series.feed,signal);
+  }
+  if (signal.aborted) return false;
+  rows=rows.slice(replayBarAt(rows,saved.first));
+  const index=replayBarAt(rows,saved.cursor);
+  if (rows[index]?.t!==saved.cursor || rows[0]?.t!==saved.first) return false;
+  replay.full=rows;
+  if (Array.from(replaySpeed.options).some(option=>option.value===saved.speed)) replaySpeed.value=saved.speed;
+  setReplayCursor(index,true);
+  return true;
+}
+
+function openReplayDate() {
+  if (isLoading || !replay.full.length) return;
+  stopReplayTimer();
+  updateReplayUI();
+  const zone=state.set.tz || TZ;
+  const cursor=replay.full[replay.idx] || replay.full.at(-1);
+  const {y,mo,d,h,mi,s}=tzP(cursor.t,zone), pad=value=>String(value).padStart(2,'0');
+  const precise=curTf.ms<60000;
+  $('#rpDateZone').textContent=zone==='Europe/Istanbul'?'İstanbul saati':zone;
+  $('#rpDateInput').value=[y,pad(mo),pad(d)].join('-');
+  $('#rpTimeInput').step=precise?'1':'60';
+  $('#rpTimeInput').value=pad(h)+':'+pad(mi)+(precise?':'+pad(s):'');
+  $('#rpDateStatus').textContent='';
+  replayDateDialog.showModal();
+  $('#rpDateInput').focus();
+}
+
+$('#rpDateForm').onsubmit=async event=>{
+  event.preventDefault();
+  const local=$('#rpDateInput').valueAsNumber+$('#rpTimeInput').valueAsNumber;
+  if (!replay.active || !Number.isFinite(local)) return;
+  const zone=state.set.tz || TZ, approx=local-tzOff(local,zone);
+  const requested=local-tzOff(approx,zone);
+  const submit=event.submitter, status=$('#rpDateStatus');
+  const request=new AbortController();
+  replay.request?.abort();
+  replay.request=request;
+  const {signal}=request, symbol=curSym, frame=curTf, feed=activeMarketFeed;
+  submit.disabled=true;
+  status.textContent='Mumlar aranıyor…';
+  try {
+    const rows=await pageReplayHistory(replay.full,requested,symbol,frame,feed,signal,first=>{
+      status.textContent='Geçmiş yükleniyor · '+fFull.format(first);
+    });
+    if (signal.aborted || !replay.active) return;
+    const index=replayBarAt(rows,requested);
+    // An unavailable earlier date should not silently use the first candle of the source.
+    if (requested<rows[0].t-frame.ms || index===rows.length) {
+      status.textContent='Bu tarih için kapanmış mum bulunamadı.';
+      return;
+    }
+    replay.full=rows;
+    setReplayCursor(index,true);
+    replayDateDialog.close();
+  } catch (_) {
+    if (!signal.aborted) status.textContent='Geçmiş veri alınamadı. Tekrar deneyin.';
+  } finally {
+    if (replay.request===request) replay.request=null;
+    submit.disabled=false;
+  }
 };
-$('#rpSpeed').onchange = () => { if (replay.playing) { stopReplayTimer(); $('#rpPlayBtn').click(); } };
-$('#rpExitBtn').onclick = exitReplay;
+replayDateDialog.addEventListener('close',()=>replay.request?.abort());
+$('#replayBtn').onclick=()=>{ if (replay.active) exitReplay(); else enterReplay(); };
+$('#rpDateBtn').onclick=openReplayDate;
+$('#rpCutBtn').onclick=()=>{
+  if (replay.idx<0) return;
+  stopReplayTimer();
+  replay.picking=!replay.picking;
+  updateReplayUI();
+  sched();
+};
+$('#rpPrevBtn').onclick=()=>{stopReplayTimer();stepReplay(-1);};
+$('#rpNextBtn').onclick=()=>{stopReplayTimer();stepReplay(1);};
+function playReplay() {
+  if (!replay.active || replay.idx<0 || replay.idx>=replay.full.length-1) return;
+  replay.picking=false;
+  replay.playing=true;
+  replay.timer=setInterval(()=>stepReplay(1),Number(replaySpeed.value));
+}
+$('#rpPlayBtn').onclick=()=>{
+  if (replay.playing) stopReplayTimer();
+  else playReplay();
+  updateReplayUI();
+};
+replaySpeed.onchange=()=>{
+  if (replay.playing) {stopReplayTimer();playReplay();}
+  saveReplaySession();
+};
+$('#rpExitBtn').onclick=exitReplay;
 
 /* ======================== POPOVER & RIGHT PANEL ROUTING ======================== */
 function closeAllPops() {
@@ -9107,7 +9306,7 @@ function splitCachedSeries(symbol,timeframe) {
 }
 
 function readSplitBars(slot) {
-  if (slot.symbol===curSym.s && slot.tf===curTf.k && !isLoading && bars.length && !replay.active) return bars;
+  if (slot.symbol===curSym.s && slot.tf===curTf.k && !isLoading && bars.length) return bars;
   const symbol=resolveSym(slot.symbol), frame=ALL_TFS.find(item=>item.k===slot.tf);
   const key=splitFeedKey(symbol,frame), now=Date.now();
   const saved=splitFeeds.get(key);
@@ -9117,6 +9316,14 @@ function readSplitBars(slot) {
   const historical=current && shared && current.feed===shared.feed && state.splitSync.range &&
     state.splitTimeRange?.from<shared.bars[0].t && current.bars[0].t<shared.bars[0].t;
   const cached=current && (historical || current.receivedAt >= (shared?.receivedAt || 0)) ? current : shared;
+  if (replay.active) {
+    if (!bars.length) return emptySplitBars;
+    const cutoff=pineBarCloseTime(bars.at(-1),curTf);
+    let rows=cached?.bars || emptySplitBars;
+    if (!rows.length || rows[0].t>=cutoff || rows.at(-1).t<cutoff-2*frame.ms)
+      rows=replayPriceBars(slot.symbol,tfPine(frame),cutoff) || rows;
+    return rows.filter(row=>row.confirmed!==false && pineBarCloseTime(row,frame)<=cutoff);
+  }
   const detailed=interactiveSplitLayout(), cadence=detailed ? 15000 : 30000;
   if (!document.hidden && !state.paused && !saved?.pending && !saved?.history && (!saved || now>=saved.next)) {
     const entry={series:cached,pending:true,next:now+cadence};
@@ -9417,7 +9624,8 @@ function paintSplitPreview(canvas, data, css, slot, pane) {
   if (!data.length) {
     cx.fillStyle = theme('--muted'); cx.textAlign = 'center';
     const key=splitFeedKey(resolveSym(slot.symbol),ALL_TFS.find(item=>item.k===slot.tf));
-    cx.fillText(splitFeeds.get(key)?.pending ? 'Veri yükleniyor…' : 'Veri alınamadı',w/2,h/2); return null;
+    const status=replay.active?'Bu tarihte mum yok':splitFeeds.get(key)?.pending?'Veri yükleniyor…':'Veri alınamadı';
+    cx.fillText(status,w/2,h/2); return null;
   }
   const detailed=interactiveSplitLayout(), type=state.type;
   const source=type==='ha' ? haSeries(detailed ? data : data.slice(-180)) : data;
@@ -9425,7 +9633,7 @@ function paintSplitPreview(canvas, data, css, slot, pane) {
   const plotWidth=Math.max(30,w-axisWidth), top=27, plotHeight=Math.max(12,h-49), bottom=top+plotHeight;
   const viewport=detailed ? splitViewportAt(pane) : {bw:plotWidth/(Math.min(90,Math.max(8,Math.floor(plotWidth/5)))+.4),off:-.1};
   const frame=ALL_TFS.find(item=>item.k===slot.tf);
-  if (detailed) applySplitTimeRange(pane,data,frame,plotWidth,viewport);
+  if (detailed && !replay.active) applySplitTimeRange(pane,data,frame,plotWidth,viewport);
   if (!detailed || !state.splitSync.range || !state.splitTimeRange) {
     viewport.off=Math.max(1-source.length,Math.min(Math.max(1,Math.floor(plotWidth/viewport.bw)-2),viewport.off));
   }
@@ -11819,7 +12027,8 @@ function hudTick() {
   if (!on) { if (el) el.style.display = 'none'; return; }
   if (!el) { el = document.createElement('div'); el.id = 'sessHud'; const host = $('#cv').parentElement; if (getComputedStyle(host).position === 'static') host.style.position = 'relative'; host.appendChild(el); }
   el.style.display = '';
-  const now = Date.now(), pad = n => String(n).padStart(2, '0'), dur = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return pad(Math.floor(s / 3600)) + ':' + pad(Math.floor(s % 3600 / 60)) + ':' + pad(s % 60); };
+  const now = replay.active && bars.length ? pineBarCloseTime(bars.at(-1),curTf) : Date.now();
+  const pad = n => String(n).padStart(2, '0'), dur = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return pad(Math.floor(s / 3600)) + ':' + pad(Math.floor(s % 3600 / 60)) + ':' + pad(s % 60); };
   const act = SESS.filter(s => cfg.on[s.k]), open = [];
   let h = `<div class="sh-t"><span>SEANS ZAMANLAYICI</span><span>${hhmm(now, cfg.tz)}</span></div>`;
   act.forEach(S => { const color = cfg.colors?.[S.k] || S.col; const st = sessState(S, now); if (st.open) open.push(S.n);
@@ -11897,8 +12106,8 @@ function paintTpo(ctx, X) {
 function modsPaint(ctx, X) {
   try {
     if (nativeIndicatorVisible('sess')) paintSess(ctx, X);
-    if (nativeIndicatorVisible('tpo')) paintTpo(ctx, X);
-    if (nativeIndicatorVisible('cme')) paintCme(ctx, X);
+    if (!replay.active && nativeIndicatorVisible('tpo')) paintTpo(ctx, X);
+    if (!replay.active && nativeIndicatorVisible('cme')) paintCme(ctx, X);
     hudTick();
   } catch (e) { console.warn('mods', e); }
 }
@@ -11910,6 +12119,20 @@ function modsExt(sym, tf) {
   const lifetime=Math.min(30000,Math.max(2000,step/4));
   if (interval && !frame) return readCzfFeed('pine|'+sym+'|'+tf,0,lifetime,()=>binanceMarketKlines(symbol,interval,1000,null,null,true));
   if (frame) return readCzfFeed('pine|'+sym+'|'+tf,0,lifetime,()=>fetchBarsFor(symbol,frame,1000));
+  return [];
+}
+
+function replayPriceBars(ticker,tf,cutoff) {
+  const market=resolveSym(ticker), step=PusulaPine.tfSec(tf)*1000;
+  if (!market || !step) return [];
+  const frame=ALL_TFS.find(candidate=>candidate.ms===step);
+  const interval=isBinanceMarket(market) && ARSI_BINANCE_INTERVALS.get(arsiTfKey(tf));
+  const span=48*step, before=(Math.floor(cutoff/span)+1)*span;
+  const key='replay-price|'+ticker+'|'+tf+'|'+before+'|'+CFG.worker;
+  if (frame) return readCzfFeed(key,0,300000,async()=>
+    (await loadMarketSeries(market,frame,1000,{before,background:true})).bars);
+  if (interval) return readCzfFeed(key,0,300000,()=>binanceMarketKlines(market,interval,1000,before-1,
+    market.src==='bnd' ? before-200*864e5 : null,true));
   return [];
 }
 /* --- ayar penceresi --- */
@@ -12243,6 +12466,11 @@ function arsiChartWindow(sourceBars, chartTf, viewport) {
   const live = right >= last - 2 && !(replay.active && sourceBars === bars);
   const paddedRight = Math.min(last,Math.ceil((right + 1) / 24) * 24 - 1);
   const from = Math.floor(sourceBars[left].t / (24 * chartTf.ms)) * 24 * chartTf.ms;
+  if (replay.active && sourceBars===bars) {
+    const span=24*chartTf.ms;
+    const end=(Math.floor(sourceBars.at(-1).t/span)+1)*span;
+    return {from,to:end-1};
+  }
   return {from, to:live ? null : pineBarCloseTime(sourceBars[paddedRight],chartTf) - 1};
 }
 function arsiBinanceInterval(tf, step) {
@@ -13601,7 +13829,13 @@ function alfaPineOptions(symbol,tf,inputs,sourceBars,config) {
 
 function czfPineOptions(item, symbol, chartTf, input, sourceBars, viewport, strategyConfig) {
   const options=studyPineOptions(item,symbol,chartTf,input,sourceBars,viewport,strategyConfig);
-  if (sourceBars===bars && !replay.active) {
+  const last=sourceBars.at(-1);
+  if (replay.active && last && symbol.s===curSym.s && chartTf.k===curTf.k && last.t<=bars.at(-1)?.t) {
+    const cutoff=pineBarCloseTime(last,chartTf);
+    options.replayUntil=options.nowMs=cutoff;
+    options.lastConfirmed=true;
+    options.ext ||= (ticker,frame)=>replayPriceBars(ticker,frame,cutoff);
+  } else if (sourceBars===bars && !replay.active) {
     options.realtimeClose=pineRealtimeClose;
     options.firstUpdate=pineFirstUpdate!==undefined && sourceBars.at(-1)?.t===pineFirstUpdate;
   }
@@ -13623,9 +13857,12 @@ function studyPineOptions(item, symbol, chartTf, input, sourceBars, viewport, st
   return { ...basic, compatV6:true, sym:ticker, basecurrency, ext(sym, tf) {
     const oi = /^BINANCE:([A-Z0-9]{1,24}(?:USDT|USDC))\.P_OI$/i.exec(sym);
     if (oi) return czfInterestBars(oi[1].toUpperCase(), tf, sourceBars);
-    if (/\.P_OI$/i.test(sym) || sym !== ticker) return [];
+    if (/\.P_OI$/i.test(sym)) return [];
     const step = PusulaPine.tfSec(tf) * 1000;
-    if (step === chartTf.ms) return sourceBars;
+    if (sym===ticker && step===chartTf.ms) return sourceBars;
+    if (replay.active && last && symbol.s===curSym.s && chartTf.k===curTf.k)
+      return replayPriceBars(sym,tf,pineBarCloseTime(last,chartTf));
+    if (sym!==ticker) return [];
     const target = ALL_TFS.find(candidate => candidate.ms === step);
     if (!target && isBinanceMarket(symbol)) {
       const intervals = { '3':'3m', '120':'2h', '360':'6h', '480':'8h', '720':'12h', '3D':'3d' };
@@ -13812,7 +14049,7 @@ function pineChartInstance(inst,viewport) {
       realtimeClose:options.realtimeClose,firstUpdate:options.firstUpdate,feeds,note});
     const {ext,normalizeTf,securityMemo,oiStatus,oiRequests,readOiRequest,runtimeError,...serializable}=options;
     lane.queue.set(inst.uid,{uid:inst.uid,id:++pineChartJob,record,load:loadSeq,item,arsi,
-      source:bars,bars:bars.slice(),options:{...serializable,nowMs:Date.now()},feeds,oiStatus});
+      source:bars,bars:bars.slice(),options:{nowMs:Date.now(),...serializable},feeds,oiStatus});
     runNextPineChartJob(lane);
   }
   return record.out;
@@ -15611,6 +15848,7 @@ function checkChartIndicatorAlarms() {
 }
 
 function checkPriceAlarms(s, prevTick, curTick) {
+  if (replay.active) return;
   const now = Date.now();
   const barArr = (s === curSym.s && bars.length) ? bars : (barsCache.get(s + '_' + curTf.k) || null);
   const lastBarTs = barArr && barArr.length ? barArr[barArr.length-1].t : Math.floor(now / curTf.ms) * curTf.ms;
@@ -19214,9 +19452,15 @@ async function loadBars(paneView = null) {
   const request = new AbortController();
   foregroundMarketLoad = request;
   view.manual = null;
-  if (replay.active) { stopReplayTimer(); replay.active = false; replay.picking = false; replay.full = []; updateReplayUI(); }
   const symbol = curSym, timeframe = curTf, seq = ++loadSeq;
   const key = chartMarketKey(symbol,timeframe);
+  if (replay.active && replay.key!==key) {
+    forgetReplaySession();
+    pineAlarmResumeAt=Date.now();
+  }
+  if (replay.active) resetReplay();
+  const savedReplay=replaySession(key);
+  if (savedReplay) Object.assign(replay,{active:true,key});
   const cached = marketSnapshots.get(key);
   const snapshot = (cached?.feed!=='worker' || cached.provenance?.endpoint===CFG.worker ? cached : null) ||
     readChartSession(key) || splitCachedSeries(symbol,timeframe);
@@ -19233,12 +19477,12 @@ async function loadBars(paneView = null) {
   setMarketProvenance(snapshot);
   stopFeeds();
   clearMarketChart(Boolean(previousFrame));
-  if (snapshot) {
+  if (snapshot && !savedReplay) {
     bars=snapshot.bars;
     activeMarketFeed=snapshot.feed;
     sched();
   }
-  const status = snapshot ? 'Son mumlar gösteriliyor · Canlı veri yenileniyor…'
+  const status = savedReplay ? 'Replay oturumu yükleniyor…' : snapshot ? 'Son mumlar gösteriliyor · Canlı veri yenileniyor…'
     : previousFrame && previousFrame.timeframe!==timeframe.k
       ? previousFrame.timeframe+' gösteriliyor · '+timeframe.k+' yükleniyor…'
       : symbol.s+' · Piyasa verisi yükleniyor…';
@@ -19257,18 +19501,30 @@ async function loadBars(paneView = null) {
     const older = snapshot.bars.filter(bar=>bar.t<series.bars[0].t);
     series = {...series,bars:[...older,...series.bars]};
   }
+  let restored=false;
+  if (savedReplay) {
+    try { restored=series && await restoreReplay(savedReplay,series,symbol,timeframe,request.signal); }
+    catch (_) { /* The chart can still recover its live series. */ }
+    if (seq!==loadSeq || request.signal.aborted) return;
+    if (!restored) {
+      resetReplay();
+      toast('Replay oturumu için kayıtlı mumlar alınamadı.');
+    }
+  }
   foregroundMarketLoad=null;
   isLoading=false;
   if (series) {
     activeMarketFeed=series.feed;
     marketFeedOnline=fresh;
     setMarketProvenance(series);
-    bars=series.bars;
+    if (!restored) bars=series.bars;
     if (fresh) {
       rememberMarketSeries(symbol,timeframe,series);
       rememberChartSession(key,series,seq);
-      updateMarketQuote(symbol,series);
-      checkChartIndicatorAlarms();
+      if (!restored) {
+        updateMarketQuote(symbol,series);
+        checkChartIndicatorAlarms();
+      }
     }
     fillRisk(true);
     sched();
@@ -19277,10 +19533,12 @@ async function loadBars(paneView = null) {
     if (previousFrame) clearMarketChart();
     cv.removeAttribute('aria-busy');
   }
-  showMarketChartStatus(marketFeedOnline ? '' : marketUnavailableMessage());
+  showMarketChartStatus(marketFeedOnline || restored ? '' : marketUnavailableMessage());
   renderDock();
-  startWS();
-  startPoll();
+  if (!restored) {
+    startWS();
+    startPoll();
+  }
 }
 
 function marketUnavailableMessage() {
@@ -19296,7 +19554,7 @@ function marketUnavailableMessage() {
 function updateQuote() {
   const tick = T[curSym.s];
   if (!tick || !bars.length) return;
-  const title = curSym.s+' '+fmt(tick.live ? tick.price : bars.at(-1).c,curSym.d)+' · PusulaChart';
+  const title = curSym.s+' '+fmt(tick.live && !replay.active ? tick.price : bars.at(-1).c,curSym.d)+' · PusulaChart';
   if (document.title !== title) document.title = title;
 }
 function chartFeedName() {
@@ -20851,6 +21109,7 @@ $('#chartRangeBar').addEventListener('click',event => {
 });
 const chartDateDialog = $('#chartDateDialog'), chartDateInput = $('#chartDateInput');
 $('#chartDateBtn').onclick = () => {
+  if (replay.active) { openReplayDate(); return; }
   chartDateInput.max = new Date().toISOString().slice(0,10);
   chartDateInput.value = bars.length ? new Date(bars.at(-1).t).toISOString().slice(0,10) : chartDateInput.max;
   $('#chartDateStatus').textContent = '';

@@ -54,7 +54,8 @@ Başarı ölçütleri örnek veri kümesine bağlanır. Kesintiden sonra doğrul
 - **Oturum 6, çoklu grafik imleç ve gezinme.** İki, üç ve dört grafikli düzenlerde paneller bağımsız kaydırılıp yakınlaştırılabilir. İmleç ve tarih aralığı eşitlemesi ayrı ayrı seçilir. Panel tek başına büyütülüp aynı düzene dönülebilir.
 - **Oturum 7, Pine ve MTF temeli.** Üst zaman dilimi verisi onaylandığı grafik mumunda görünür. Alt zaman dilimi istekleri ilgili grafik mumunun içindeki veriyi kullanır. Pine editörü bilinen destek dışı komutların adını ve satırını gösterir. Kapanış karşılaştırmalarının kapsamı aşağıdadır.
 - **Oturum 8, Pine canlı yürütme.** Açık mum değiştikçe Pine hesapları güncellenir. Kapanışa bağlı işaretler ve alarmlar onaylı mumla işlenir. Pine alarmı için son tetiklenen mum ve kayıt kimliği saklanır.
-- **Sıradaki oturum.** Replay ve tarih aralığı. Tarihten başlatma, adımlama, oturumu sürdürme ve MTF verisini seçili kapanışla sınırlama.
+- **Oturum 9, Replay ve tarih aralığı.** Aktif zaman diliminde tarihe ve saate gidilebilir. Oynatma konumu ile hız tarayıcıda saklanır. Pine ve diğer grafiklerdeki fiyat önizlemeleri seçili kapanışla sınırlanır.
+- **Sıradaki oturum.** Backtest emir kuralları. Piyasa, limit ve stop emirleri, fiyat boşlukları, aynı mumda birden fazla seviyenin görülmesi ve işlem maliyetleri.
 
 ### Oturum 2 ölçüm kaydı
 
@@ -164,4 +165,16 @@ node tests/chart-performance/run.cjs
 ```sh
 node --test tests/*.test.mjs
 node tests/chart-performance/run.cjs index.html tests/pine-live/scenario.js tests/pine-live/seed.js
+```
+
+### Oturum 9 Replay doğrulaması
+
+- **Yeniden oynat → Tarih** ile grafikte ayarlı saat diliminden başlangıç seçilir. Mevcut sembol ve zaman dilimiyle yüklenen geçmiş sayfalanır. Kapalı seansa denk gelen bir seçimde kaynakta bulunan sonraki mum açılır. Veri kapsamı dışındaki seçimde tarih kartı hata gösterir. **Mum seç** ile grafikteki bir mum da başlangıç yapılabilir.
+- Oynatma imleci, hız ve gösterge hesabının yüklü ilk mumu tarayıcıda saklanır. Sayfa yenilendiğinde Replay aynı mumda duraklatılmış olarak açılır. Canlı akışa dönüldüğünde piyasa verileri yeniden yüklenir.
+- Pine üst zaman dilimi verisini kaynak mum kapanana kadar bekletir. Alt zaman dilimi dizileri yalnızca kapanmış aralıkları kullanır. Replay'de üst zaman diliminde `lookahead_on` da kaynak kapanışına bağlı çalışır. Diğer grafiklerin fiyat önizlemeleri ve Pine saati aynı kapanışa göre ilerler. TPO ve CME Gaps Replay sırasında canlı grafiğe ayrılır. [Bar Replay](https://www.tradingview.com/support/solutions/43000712747-bar-replay-how-and-why-to-test-a-strategy-in-the-past/) · [Pine veri istekleri](https://www.tradingview.com/pine-script-docs/concepts/other-timeframes-and-data/)
+- Sabit verilerle her iki Pine yürütme yolunda üst zaman dilimi, alt zaman dilimi ve gecikmeli örnekler sınandı. Chromium'da 1366, 390 ve 320 px genişliklerde eski sayfa yükleme, tek mum ilerleme ve geri alma, hız, otomatik oynatma, sayfa yenileme ve canlıya dönme doğrulandı. Ayrı bir gerçek kaynak sorgusunda Binance Spot BTCUSDT'nin 4 saatlik üç mumu 31 Aralık 2024 UTC sonu sınırı içinde ve sıralı geldi. Kullanılabilen tarih aralığını piyasa kaynağının geçmişi belirler.
+
+```sh
+node --test tests/*.test.mjs
+node tests/chart-performance/run.cjs index.html tests/replay/scenario.js tests/replay/seed.js
 ```
