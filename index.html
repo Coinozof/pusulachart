@@ -1009,6 +1009,17 @@ td{padding:4.5px 7px;border-bottom:1px solid var(--line)}
 .preset-auto input{margin:0;accent-color:var(--accent)}
 .preset-auto small{grid-column:1/-1;color:var(--muted)}
 .preset-auto button{min-height:25px}
+#workspaceSync{padding:7px 0;border-bottom:1px solid var(--line)}
+#workspaceSync [hidden]{display:none!important}
+#workspaceSync summary{width:fit-content;padding:5px 0;cursor:pointer;font-weight:600}
+#workspaceSync p{margin:3px 0 6px;color:var(--muted);overflow-wrap:anywhere}
+#workspaceSync .sync-actions{display:flex;flex-wrap:wrap;gap:5px;margin-block:6px}
+#workspaceSync .sync-field{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px;margin-block:6px}
+#workspaceSync :is(.btn,.inp){min-height:30px}
+#workspaceSync .inp{width:100%;min-width:0}
+#workspaceSync .sync-code{font:11px/1.4 var(--mono);overflow-wrap:anywhere;user-select:all}
+#workspaceSyncHistory{padding:0;margin:5px 0;list-style:none}
+#workspaceSyncHistory li{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 0;border-top:1px solid var(--line)}
 #chartPresetStatus{margin:6px 0;color:var(--accent)}
 #chartPresetStatus:empty{margin:0}
 #chartPresetList{margin:4px 0 0;padding:0;list-style:none}
@@ -2718,6 +2729,32 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
       <button id="chartPresetAutoLoad" type="button" class="btn line" disabled>Son kaydı aç</button>
       <small id="chartPresetAutoStatus" role="status"></small>
     </div>
+    <details id="workspaceSync">
+      <summary>Cihaz eşitleme</summary>
+      <p id="workspaceSyncStatus" role="status"></p>
+      <div id="workspaceSyncSetup">
+        <p>Adlı grafik düzenlerini, çizimlerini ve izleme listelerini bağladığınız cihazlarda kullanın.</p>
+        <button id="workspaceSyncCreate" type="button" class="btn line">Bu cihazda başlat</button>
+        <form id="workspaceSyncJoin" class="sync-field">
+          <input id="workspaceSyncJoinCode" class="inp" type="text" aria-label="Diğer cihazın bağlantı kodu" placeholder="Diğer cihazın kodu" maxlength="81" required autocomplete="off" autocapitalize="off" spellcheck="false">
+          <button type="submit" class="btn line">Bağlan</button>
+        </form>
+      </div>
+      <div id="workspaceSyncManage" hidden>
+        <div class="sync-actions">
+          <button id="workspaceSyncNow" type="button" class="btn line">Şimdi eşitle</button>
+          <button id="workspaceSyncInvite" type="button" class="btn line">Kod oluştur</button>
+          <button id="workspaceSyncVersions" type="button" class="btn line" aria-expanded="false" aria-controls="workspaceSyncHistory">Sürüm geçmişi</button>
+          <button id="workspaceSyncLeave" type="button" class="btn line">Bu cihazı ayır</button>
+        </div>
+        <div id="workspaceSyncInviteBox" hidden>
+          <p>Tek kullanımlık kod 5 dakika geçerli.</p>
+          <p id="workspaceSyncCode" class="sync-code"></p>
+          <button id="workspaceSyncCopy" type="button" class="btn line">Kodu kopyala</button>
+        </div>
+        <ul id="workspaceSyncHistory" aria-label="Eşitleme sürümleri" hidden></ul>
+      </div>
+    </details>
     <p id="chartPresetStatus" role="status"></p>
     <p id="chartPresetEmpty" class="preset-empty">Henüz kayıt yok.</p>
     <ul id="chartPresetList" aria-label="Kayıtlar"></ul>
@@ -5736,11 +5773,12 @@ function committedChartState() {
     : {...snapshot,draw:book};
 }
 
-let onAlarmStateSaved = () => {};
+let onAlarmStateSaved = () => {}, onWorkspaceStateSaved = () => {};
 function saveState() {
   try {
     localStorage.setItem(CHART_STATE_STORAGE, JSON.stringify({...committedChartState(),chartPresets:legacyChartPresets}));
     onAlarmStateSaved();
+    onWorkspaceStateSaved();
     return true;
   } catch (_) { return false; }
 }
@@ -21397,6 +21435,7 @@ function writeChartPreset(key,record) {
     return false;
   }
   renderPresets();
+  onWorkspaceStateSaved();
   return true;
 }
 
@@ -21415,6 +21454,7 @@ $('#chartPresetBtn').onclick = () => {
   presetName.value='';
   presetStatus.textContent='';
   renderPresets();
+  renderWorkspaceSync();
   presetDialog.showModal();
 };
 $('#chartPresetClose').onclick = () => presetDialog.close();
@@ -21455,6 +21495,362 @@ presetList.onclick = event => {
     }
   } else loadChartPreset(record,button.dataset.presetAction==='restore' ? {restoreDrawings:true} : undefined);
 };
+
+const workspaceSyncKey='pusula.workspace-sync.v1';
+let workspaceEndpoint=location.hostname==='coinozof.github.io'?'https://pusula-esitleme.coinozof.workers.dev':'';
+const workspaceSyncCard=$('#workspaceSync');
+const workspaceSyncStatus=$('#workspaceSyncStatus');
+const workspaceStamp=new Intl.DateTimeFormat('tr-TR',{dateStyle:'short',timeStyle:'short'});
+const emptyWorkspace=()=>({layouts:[],lists:[],spot:[]});
+let workspaceLink=null, workspaceBusy=false, workspaceApplying=false, workspaceTimer=0, workspacePeers=0;
+let workspaceInviteTimer=0;
+try {
+  const link=JSON.parse(localStorage.getItem(workspaceSyncKey));
+  if(link && /^[a-f0-9]{32}$/.test(link.room) && /^[a-f0-9]{64}$/.test(link.token)) workspaceLink=link;
+} catch (_) {}
+
+function workspaceHex(size) {
+  return [...crypto.getRandomValues(new Uint8Array(size))].map(byte=>byte.toString(16).padStart(2,'0')).join('');
+}
+const workspaceEqual=(a,b)=>a===b || JSON.stringify(a)===JSON.stringify(b);
+
+function workspaceSnapshot() {
+  const committed=committedChartState();
+  const layouts=readChartPresets().filter(record=>record.kind==='layout').map(record=>{
+    const {name,snapshot,updatedAt}=record;
+    const drawings=committed.drawWorkspaces[chartPresetKey(record)];
+    const saved=drawingBookFromPreset(snapshot,snapshot.symKey || '');
+    return {name,snapshot,updatedAt,...(drawings && !workspaceEqual(drawings,saved)?{drawings}:{})};
+  }).sort((a,b)=>a.name.localeCompare(b.name,'tr'));
+  const lists=state.favLists.map(({id,name,pairs})=>({id,name,pairs:[...new Set(pairs)]}));
+  const symbols=new Set(lists.flatMap(list=>list.pairs));
+  for(const {snapshot} of layouts) {
+    symbols.add(snapshot.symKey);
+    for(const pair of snapshot.compareSymbols || []) symbols.add(pair);
+    for(const pane of snapshot.splitPanes || []) symbols.add(pane.symKey);
+  }
+  return structuredClone({layouts,lists,spot:[...new Set(state.binanceSymbols.filter(pair=>symbols.has(pair)))].sort()});
+}
+
+function mergeWorkspaceList(base,local,remote,maxPairs=MAX_FAVORITE_PAIRS) {
+  const before=base?.pairs || [];
+  const keep=new Set([...remote.pairs,...local.pairs].filter(pair=>
+    !before.includes(pair) || (local.pairs.includes(pair) && remote.pairs.includes(pair))));
+  const baseOrder=before.filter(pair=>keep.has(pair));
+  const order=list=>list.pairs.filter(pair=>baseOrder.includes(pair));
+  const useLocal=!workspaceEqual(order(local),baseOrder) && workspaceEqual(order(remote),baseOrder);
+  const first=useLocal?local:remote, second=useLocal?remote:local;
+  const pairs=[...new Set([...first.pairs,...second.pairs])].filter(pair=>keep.has(pair));
+  const name=remote.name===base?.name?local.name:remote.name;
+  return pairs.length<=maxPairs?{id:remote.id,name,pairs}:null;
+}
+
+function mergeWorkspaceRecords(base,local,remote,kind) {
+  const key=kind==='layouts'?'name':'id';
+  const old=new Map(base.map(item=>[item[key],item]));
+  const here=new Map(local.map(item=>[item[key],item]));
+  const there=new Map(remote.map(item=>[item[key],item]));
+  const records=[], keys=new Set([...there.keys(),...here.keys()]);
+  let copies=0;
+  for(const id of [...keys]) {
+    const before=old.get(id), ours=here.get(id), theirs=there.get(id);
+    if(workspaceEqual(ours,theirs) || workspaceEqual(ours,before)) {
+      if(theirs) records.push(theirs);
+    } else if(workspaceEqual(theirs,before) || !theirs) {
+      if(ours) records.push(ours);
+    } else if(!ours) {
+      records.push(theirs);
+    } else {
+      const list=kind==='lists' && mergeWorkspaceList(before,ours,theirs);
+      if(list) {records.push(list);continue;}
+      records.push(theirs);
+      if(kind==='layouts') {
+        const prefix=ours.name.slice(0,36);
+        let name=prefix+' (yerel)', number=2;
+        while(keys.has(name)) {name=prefix+' (yerel '+number+')';number++;}
+        keys.add(name);
+        records.push({...ours,name});
+      } else {
+        records.push({...ours,id:'fl_'+workspaceHex(12),name:ours.name.slice(0,8)+' (yerel)'});
+      }
+      copies++;
+    }
+  }
+  return {records,copies};
+}
+
+function mergeWorkspaces(base,local,remote) {
+  const layouts=mergeWorkspaceRecords(base.layouts,local.layouts,remote.layouts,'layouts');
+  const lists=mergeWorkspaceRecords(base.lists,local.lists,remote.lists,'lists');
+  const spot=mergeWorkspaceList({pairs:base.spot},{pairs:local.spot},{pairs:remote.spot},Infinity).pairs;
+  const data={layouts:layouts.records.sort((a,b)=>a.name.localeCompare(b.name,'tr')),lists:lists.records,spot:spot.sort()};
+  if(data.lists.length>MAX_FAVORITE_LISTS || data.layouts.length>160 || data.spot.length>250
+      || new TextEncoder().encode(JSON.stringify(data)).byteLength>1000*1024) {
+    throw Error('Birleşen kayıtlar eşitleme sınırını aşıyor. Yerel kayıtlar ve sunucu sürümü korundu.');
+  }
+  return {data,copies:layouts.copies+lists.copies};
+}
+
+function setWorkspaceLink(link) {
+  if(link) localStorage.setItem(workspaceSyncKey,JSON.stringify(link));
+  else localStorage.removeItem(workspaceSyncKey);
+  workspaceLink=link;
+}
+
+function replaceWorkspaceData(previous,data,link) {
+  if(workspaceEqual(previous,data)) {setWorkspaceLink(link);return;}
+  const stateBefore=localStorage.getItem(CHART_STATE_STORAGE), linkBefore=localStorage.getItem(workspaceSyncKey);
+  const oldBooks=state.drawWorkspaces, oldLists=state.favLists, oldSymbols=state.binanceSymbols;
+  const keys=new Map(), books={...oldBooks};
+  workspaceApplying=true;
+  try {
+    const remote=new Map(data.layouts.map(item=>[item.name,item]));
+    for(const name of new Set([...previous.layouts.map(item=>item.name),...remote.keys()])) {
+      const current=previous.layouts.find(item=>item.name===name), next=remote.get(name);
+      if(workspaceEqual(current,next)) continue;
+      if(next && !validChartPreset({...next,kind:'layout'})) throw Error('Sunucudaki grafik düzeni geçersiz.');
+      const key=chartPresetKey({kind:'layout',name});
+      keys.set(key,localStorage.getItem(key));
+      if(next) {
+        const {drawings,...record}=next;
+        localStorage.setItem(key,JSON.stringify({...record,kind:'layout'}));
+        if(drawings) books[key]=normalizedDrawingBook(drawings);
+        else if(Object.hasOwn(books,key)) {
+          books[key]=drawingBookFromPreset(next.snapshot,next.snapshot.symKey || '') || {};
+        }
+      } else localStorage.setItem(key,'null');
+    }
+    state.drawWorkspaces=books;
+    state.favLists=data.lists.map(list=>({...list,pairs:list.pairs.slice()}));
+    state.binanceSymbols=[...new Set([...oldSymbols,...data.spot])];
+    if(!saveState()) throw Error('Birleşen kayıtlar tarayıcıya kaydedilemedi.');
+    setWorkspaceLink(link);
+  } catch(error) {
+    Object.assign(state,{drawWorkspaces:oldBooks,favLists:oldLists,binanceSymbols:oldSymbols});
+    for(const [key,value] of [...keys,[CHART_STATE_STORAGE,stateBefore],[workspaceSyncKey,linkBefore]]) {
+      if(value===null) localStorage.removeItem(key);
+      else localStorage.setItem(key,value);
+    }
+    throw error;
+  } finally {
+    workspaceApplying=false;
+  }
+  drawHistories.clear();
+  selectedDrawId=null;
+  drawingRevision++;
+  if(presetDialog.open) renderPresets();
+  renderFavBar();
+  renderFavPop();
+  renderWatchlist();
+  renderObjTree();
+  renderFloatBar();
+  if(dockTab()==='scan') renderScan();
+  sched();
+  scheduleSplitPreview();
+}
+
+async function workspaceRequest(action,values={}) {
+  const {room,token}=workspaceLink;
+  const response=await fetch(workspaceEndpoint+'/v1/workspace/'+room,{
+    method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
+    credentials:'omit',redirect:'error',signal:AbortSignal.timeout(10000),
+    body:JSON.stringify({action,...values})
+  });
+  const payload=await response.json();
+  if(!response.ok) throw Object.assign(Error(payload.error || 'Eşitleme isteği başarısız.'),{status:response.status});
+  return payload;
+}
+
+function renderWorkspaceSync(message) {
+  const ready=Boolean(workspaceLink && !workspaceLink.pending);
+  $('#workspaceSyncSetup').hidden=Boolean(workspaceLink);
+  $('#workspaceSyncManage').hidden=!workspaceLink;
+  for(const button of workspaceSyncCard.querySelectorAll('button')) button.disabled=workspaceBusy || !workspaceEndpoint;
+  for(const id of ['workspaceSyncInvite','workspaceSyncVersions']) $('#'+id).disabled ||= !ready;
+  if(message) workspaceSyncStatus.textContent=message;
+  else if(!workspaceEndpoint) workspaceSyncStatus.textContent='Cihaz eşitleme PusulaChart web sitesinde kullanılabilir.';
+  else if(!navigator.onLine) workspaceSyncStatus.textContent='Çevrimdışı · Değişiklikler bu cihazda saklanıyor.';
+  else if(ready) workspaceSyncStatus.textContent=(workspacePeers ? workspacePeers+' bağlı cihaz · ' : '')+
+    'Sürüm '+workspaceLink.revision+' · '+workspaceStamp.format(workspaceLink.at);
+  else workspaceSyncStatus.textContent=workspaceLink?'Bağlantı bekleniyor.':'';
+}
+
+const workspaceIdle=()=>!pendingDrawingEdit() && !wlDrag && !csDialog.open;
+function queueWorkspaceSync(delay=1800) {
+  if(!workspaceLink || !workspaceEndpoint || workspaceApplying || workspaceTimer || document.hidden) return;
+  workspaceTimer=setTimeout(()=>{
+    workspaceTimer=0;
+    synchronizeWorkspace();
+  },delay);
+}
+onWorkspaceStateSaved=queueWorkspaceSync;
+
+async function synchronizeWorkspace() {
+  if(!workspaceLink || workspaceBusy || !workspaceEndpoint) return;
+  clearTimeout(workspaceTimer);
+  workspaceTimer=0;
+  if(!navigator.onLine) {renderWorkspaceSync();return;}
+  if(!workspaceIdle()) {queueWorkspaceSync();return;}
+  workspaceBusy=true;
+  renderWorkspaceSync('Eşitleniyor…');
+  try {
+    const link=workspaceLink, begin=link.pending;
+    let received, seed;
+    if(begin?.action==='create') {
+      seed=workspaceSnapshot();
+      received=await workspaceRequest('create',{data:seed});
+    } else if(begin?.action==='join') received=await workspaceRequest('join',{code:begin.code});
+    else received=await workspaceRequest('get',{revision:link.revision});
+
+    workspacePeers=received.devices;
+    if(!workspaceIdle()) {queueWorkspaceSync();return;}
+    const remote=received.data || link.base;
+    const local=workspaceSnapshot();
+    const base=link.base || (workspaceEqual(seed,remote)?seed:emptyWorkspace());
+    const {data,copies}=mergeWorkspaces(base,local,remote);
+    replaceWorkspaceData(local,data,{room:link.room,token:link.token,revision:received.revision,at:received.at,base:remote});
+    if(!workspaceEqual(remote,data)) {
+      const saved=await workspaceRequest('save',{revision:received.revision,data});
+      workspacePeers=saved.devices;
+      setWorkspaceLink({...workspaceLink,revision:saved.revision,at:saved.at,base:data});
+    }
+    if(copies) toast(copies+' çakışan kayıt ayrı yerel kopya olarak saklandı.');
+    renderWorkspaceSync();
+  } catch(error) {
+    if(workspaceLink?.pending && [400,404,413].includes(error.status)) setWorkspaceLink(null);
+    if(error.status===409 && !workspaceLink?.pending) queueWorkspaceSync(300);
+    renderWorkspaceSync(error.status ? error.message : error instanceof TypeError || error.name==='TimeoutError'
+      ? 'Sunucuya erişilemedi. Değişiklikler bu cihazda saklanıyor.'
+      : error.message);
+  } finally {
+    workspaceBusy=false;
+    const message=workspaceSyncStatus.textContent;
+    renderWorkspaceSync(message);
+  }
+}
+
+function startWorkspaceLink(room,pending) {
+  try {
+    setWorkspaceLink({room,token:workspaceHex(32),pending});
+    synchronizeWorkspace();
+  } catch (_) {renderWorkspaceSync('Cihaz bağlantısı bu tarayıcıya kaydedilemedi.');}
+}
+
+$('#workspaceSyncCreate').onclick=()=>startWorkspaceLink(workspaceHex(16),{action:'create'});
+$('#workspaceSyncJoin').onsubmit=event=>{
+  event.preventDefault();
+  const input=$('#workspaceSyncJoinCode'), match=/^([a-f0-9]{32})\.([a-f0-9]{48})$/i.exec(input.value.trim());
+  if(!match) {renderWorkspaceSync('Bağlantı kodunu kontrol edin.');return;}
+  startWorkspaceLink(match[1].toLowerCase(),{action:'join',code:match[2].toLowerCase()});
+  input.value='';
+};
+
+async function workspaceControl(callback) {
+  if(!workspaceLink || workspaceBusy || !workspaceEndpoint) return;
+  workspaceBusy=true;
+  renderWorkspaceSync('İşleniyor…');
+  let message='';
+  try {message=await callback();}
+  catch(error) {message=error.status ? error.message : 'İşlem tamamlanamadı. Bağlantıyı kontrol edip tekrar deneyin.';}
+  finally {workspaceBusy=false;renderWorkspaceSync(message);}
+}
+
+$('#workspaceSyncNow').onclick=()=>synchronizeWorkspace();
+workspaceSyncCard.addEventListener('toggle',()=>{
+  if(workspaceSyncCard.open && workspaceLink) queueWorkspaceSync(250);
+});
+$('#workspaceSyncInvite').onclick=()=>workspaceControl(async()=>{
+  const {code,expires}=await workspaceRequest('invite');
+  $('#workspaceSyncCode').textContent=workspaceLink.room+'.'+code;
+  $('#workspaceSyncInviteBox').hidden=false;
+  clearTimeout(workspaceInviteTimer);
+  workspaceInviteTimer=setTimeout(()=>{
+    $('#workspaceSyncCode').textContent='';
+    $('#workspaceSyncInviteBox').hidden=true;
+    renderWorkspaceSync('Bağlantı kodunun süresi doldu.');
+  },Math.max(0,expires-Date.now()));
+  return 'Bağlantı kodu oluşturuldu.';
+});
+$('#workspaceSyncCopy').onclick=async()=>{
+  try {
+    await navigator.clipboard.writeText($('#workspaceSyncCode').textContent);
+    renderWorkspaceSync('Bağlantı kodu kopyalandı.');
+  } catch (_) {renderWorkspaceSync('Kodu seçerek kopyalayabilirsiniz.');}
+};
+
+function setWorkspaceHistoryOpen(open) {
+  $('#workspaceSyncHistory').hidden=!open;
+  $('#workspaceSyncVersions').setAttribute('aria-expanded',String(open));
+}
+
+$('#workspaceSyncVersions').onclick=()=>{
+  if(!$('#workspaceSyncHistory').hidden) {setWorkspaceHistoryOpen(false);return;}
+  workspaceControl(async()=>{
+    const {versions}=await workspaceRequest('history');
+    const history=$('#workspaceSyncHistory');
+    history.replaceChildren();
+    for(const version of versions) {
+      const row=document.createElement('li'), label=document.createElement('span');
+      label.textContent='Sürüm '+version.revision+' · '+workspaceStamp.format(version.at);
+      row.append(label);
+      if(version!==versions[0]) {
+        const button=document.createElement('button');
+        button.type='button';button.className='btn line';button.textContent='Geri yükle';
+        button.dataset.workspaceVersion=version.revision;
+        row.append(button);
+      }
+      history.append(row);
+    }
+    setWorkspaceHistoryOpen(true);
+  });
+};
+
+$('#workspaceSyncHistory').onclick=async event=>{
+  const button=event.target.closest('[data-workspace-version]');
+  if(!button || !confirm('Bu sürüm bağlı cihazlara geri yüklensin mi? Geçerli sürüm geçmişe alınacak.')) return;
+  await synchronizeWorkspace();
+  workspaceControl(async()=>{
+    if(!workspaceIdle() || !workspaceEqual(workspaceSnapshot(),workspaceLink.base)) {
+      return 'Önce bu cihazdaki değişiklikleri eşitleyin.';
+    }
+    const {revision,at,data}=await workspaceRequest('restore',{
+      version:Number(button.dataset.workspaceVersion),revision:workspaceLink.revision
+    });
+    if(!workspaceIdle()) {
+      queueWorkspaceSync();
+      return 'Sürüm sunucuda geri yüklendi. Açık düzenleme tamamlanınca bu cihaza gelecek.';
+    }
+    const local=workspaceSnapshot();
+    const merged=mergeWorkspaces(workspaceLink.base,local,data).data;
+    replaceWorkspaceData(local,merged,{...workspaceLink,revision,at,base:data});
+    setWorkspaceHistoryOpen(false);
+    queueWorkspaceSync();
+    return 'Sürüm '+revision+' olarak geri yüklendi.';
+  });
+};
+
+$('#workspaceSyncLeave').onclick=()=>{
+  if(!confirm('Bu cihaz ayrılsın mı? Yerel kayıtlar korunur. Son cihaz ayrıldığında sunucudaki sürüm geçmişi silinir.')) return;
+  workspaceControl(async()=>{
+    try {await workspaceRequest('leave');}
+    catch(error) {
+      if(error.status!==401 && !(workspaceLink?.pending && error.status===404)) throw error;
+    }
+    setWorkspaceLink(null);
+    workspacePeers=0;
+    clearTimeout(workspaceInviteTimer);
+    $('#workspaceSyncInviteBox').hidden=true;
+    $('#workspaceSyncCode').textContent='';
+    setWorkspaceHistoryOpen(false);
+    return 'Cihaz ayrıldı. Yerel kayıtlar korundu.';
+  });
+};
+
+window.addEventListener('online',()=>queueWorkspaceSync(50));
+window.addEventListener('offline',()=>renderWorkspaceSync());
+document.addEventListener('visibilitychange',()=>{if(!document.hidden) queueWorkspaceSync(50);});
+setInterval(()=>queueWorkspaceSync(0),45_000);
+queueWorkspaceSync(800);
 
 function unlockAlarmAudio() {
   const Audio = window.AudioContext || window.webkitAudioContext;

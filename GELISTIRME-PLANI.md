@@ -59,7 +59,8 @@ Başarı ölçütleri örnek veri kümesine bağlanır. Kesintiden sonra doğrul
 - **Oturum 11, backtest raporu ve işlem günlüğü.** Rapor ve CSV indirilebilir. Aynı mumlar ve ayarlarla sonuç yeniden hesaplanıp doğrulanabilir. Kaydedilen testler günlüğün Backtest sekmesinden açılır.
 - **Oturum 12, sunucu alarmları.** Binance Spot fiyat kapanışı ve izleme listesi kuralları, tekil olay kaydı, teslimat durumu ve gecikmeli kilit ekranı testi eklendi. Fiziksel iPhone doğrulaması bekliyor.
 - **Oturum 13, radar, listeler ve etkinlikler.** Filtre setleri tarama listesi, piyasa ve zaman dilimiyle birlikte saklanır. Eşleşmeler seçilerek izleme listesine eklenebilir. Eşleşmeler ve eksik veri satırları CSV olarak indirilebilir. Takvim ülke ve önem seçimlerini saklar ve kaynak kesintisini gösterir.
-- **Sıradaki modül.** Cihaz eşitleme. Düzen ve listelerin sürümlenmesi, birleştirilmesi, geri yüklenmesi ve çevrimdışı değişiklikler.
+- **Oturum 14, cihaz eşitleme.** Adlı grafik düzenleri, çizimler ve izleme listeleri tek kullanımlık bir kodla bağlanan cihazlarda eşitlenir. Çevrimdışı düzenlemeler yeniden bağlanınca birleşir. Geçmiş bir sürüm geri yüklenebilir.
+- **Sıradaki modül.** Simülasyon işlemleri. Grafikten deneme emirleri, açık pozisyonlar ve işlem günlüğü.
 
 ### Oturum 2 ölçüm kaydı
 
@@ -241,3 +242,20 @@ node tests/chart-performance/run.cjs index.html tests/server-alarms/scenario.js 
 - Tarama son kapanmış mumu kullanır. Bir koşulun karşılanmadığı doğrulanırsa parite elenir. Sonucu belirlemek için gereken mum, zaman dilimi veya gösterge verisi alınamazsa parite **Eksik veri** sekmesinde gerekçesiyle gösterilir. CSV açık sekmedeki satırları ve mevcutsa kaynağı, zaman dilimini ve UTC kapanış zamanını içerir.
 - İzleme listesine aktarım mevcut sırayı korur, daha önce eklenen pariteleri atlar ve listenin 25 paritelik sınırını uygular. Takvimde kaynak kesintisinde son alınan etkinlikler varsa uyarıyla birlikte gösterilir. Örnek olaylar yalnızca alarm önizlemesinde kullanılır.
 - Chromium'da 1366, 390 ve 320 piksel genişliklerde günlük tarama, çoklu filtre, kayıp mum ve hacim, CSV, seçili paritelerin aktarımı, takvim kesintisi ve sayfa yenilemesinden sonra filtrelerin korunması sabit sağlayıcı yanıtlarıyla doğrulandı. Tarayıcı testi `node tests/chart-performance/run.cjs index.html tests/market-radar/scenario.js tests/market-radar/seed.js` komutuyla çalışır.
+
+
+### Oturum 14 cihaz eşitleme doğrulaması
+
+- İlk cihazda **Grafik kayıtları → Cihaz eşitleme → Bu cihazda başlat → Kod oluştur** yolunu izleyin. İkinci cihazda kodu **Bağlan** düğmesiyle kullanın. Kod tek kullanımlıktır ve 5 dakika geçerlidir. Bir alana en çok 8 cihaz bağlanabilir.
+- Eşitleme, adlı grafik düzenlerini ve çizimlerini, düzenin kullandığı özel gösterge kodunu ve izleme listelerini kapsar. Ana çalışma alanını eşitlemek için bir adla kaydedin. Alarm bağlantısı ayrı yönetilir. Sayfa görünürken yaklaşık 45 saniyede bir ve yerel kayıt değişikliklerinden sonra eşitleme denetlenir.
+- Farklı kayıtlardaki değişiklikler birlikte uygulanır. Aynı izleme listesindeki eklemeler ve silmeler birleştirilir. Aynı grafik düzeninin iki cihazda farklı değişen sürümlerinden biri özgün adla, diğeri yerel kopya olarak korunur. Sınırı aşan birleşimde mevcut kayıtlar korunur. Sunucu eski bir sürüme dayanarak yazmayı engeller.
+- **Sürüm geçmişi** son 8 sürümü gösterir. Geri yükleme yeni bir sürüm oluşturur. **Bu cihazı ayır** yerel kayıtları korur. Son cihaz ayrıldığında sunucudaki sürüm geçmişi silinir.
+- GitHub Pages, Cloudflare’daki bağımsız `pusula-esitleme` Worker’ına bağlanır. Worker kaynağı `cloudflare/workspace-sync.mjs` ve dağıtım ayarı `cloudflare/wrangler.workspace.toml` dosyalarındadır.
+- Miniflare testinde davetin bir kez kullanılması, yetkisiz erişim, eşzamanlı yazma, sürüm sınırı ve geri yükleme doğrulandı. Chromium’da 1366, 390 ve 320 piksel genişliklerde çevrimdışı çizim ve liste değişiklikleri, çakışma kopyası, yeniden yükleme ve cihaz ayırma sınandı.
+
+```sh
+cd cloudflare
+npm test
+cd ..
+node tests/chart-performance/run.cjs index.html tests/workspace-sync/scenario.js tests/workspace-sync/seed.js
+```
