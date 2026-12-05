@@ -3614,7 +3614,9 @@ function compile(code,compatV6=false){
   const vs=[...series].map(n=>'v_'+n+'=[]').join(',');
   const persist=[...vars].map(n=>'v_'+n+'[i]=v_'+n+'[i-1];').join('');
   const initv=[...vars].map(n=>JSON.stringify(n)).join(',');
-  return 'const '+(vs||'$z=0')+';const $init={};let i=0;'+typeInit.join('')+fns.join('')+'$.$u={'+[...fnames].map(n=>n+':f_'+n).join(',')+'};return function($i){i=$i;if(i>0){'+persist+'}'+main.replace(/if\(!\$init\[("[^"]+")\]\|\|i===0\)\{/g,'if(i===0){')+'};';
+  // Bind stable Pine helpers once. Dynamic bar fields still read from the active context.
+  const helpers=['H','HX','na','nz','$unequal','$localAt','$localPut','$uf','$contextSource','$rememberSource','ta','math','array','box','line','color','plot','label','request','alertcondition','barstate'].filter(name=>!typeNames.has(name));
+  return 'const {'+helpers.join(',')+'}=$;const '+(vs||'$z=0')+';const $init={};let i=0;'+typeInit.join('')+fns.join('')+'$.$u={'+[...fnames].map(n=>n+':f_'+n).join(',')+'};return function($i){i=$i;if(i>0){'+persist+'}'+main.replace(/if\(!\$init\[("[^"]+")\]\|\|i===0\)\{/g,'if(i===0){')+'};';
 }
 
 /* ---------- 5) ÇALIŞMA ZAMANI ---------- */
@@ -3697,14 +3699,30 @@ function makeRT(bars,opt){
   /* --- genel --- */
   $.na=x=>isn(x);$.nz=(x,r)=>isn(x)?(r===undefined?0:r):x;$.iff=(c,a,b)=>c?a:b;$.int=x=>isn(x)?NaN:Math.trunc(x);$.float=x=>x;$.bool=x=>!!x;$.string=x=>String(x);
   const S=id=>{const k=id+rt.c.tag;return rt.ST[k]||(rt.ST[k]={b:[]})};
-  $.$localPut=(name,value)=>{const s=S('local:'+name),i=ci();if(s.i===i)s.b[s.b.length-1].value=value;else{s.i=i;s.b.push({i,value})}return value};
+  const localScopes = new Map();
+  let localScopeTag, localScope;
+  function localHistory(name) {
+    const tag=rt.c.tag;
+    if (tag!==localScopeTag) {
+      localScopeTag=tag;
+      localScope=localScopes.get(tag);
+      if (!localScope) localScopes.set(tag,localScope=Object.create(null));
+    }
+    return localScope[name] ||= {bar:-1,values:[]};
+  }
+  $.$localPut=(name,value)=>{
+    const history=localHistory(name), i=ci();
+    if (history.bar===i) history.values[history.values.length-1]=value;
+    else { history.bar=i; history.values.push(value); }
+    return value;
+  };
   $.$localAt=(name,value,offset)=>{
-    if(offset===0)return value;
-    if(!Number.isInteger(offset)||offset<0)return NaN;
-    const history=S('local:'+name).b;
-    // A local scope commits a history sample only on bars where that scope executes.
-    const index=history.length-offset-(history.at(-1)?.i===ci()?1:0);
-    return history[index]?.value??NaN;
+    if (offset===0) return value;
+    if (!Number.isInteger(offset)||offset<0) return NaN;
+    const history=localHistory(name);
+    // A local scope commits a sample only on bars where it executes.
+    const index=history.values.length-offset-(history.bar===ci()?1:0);
+    return history.values[index]??NaN;
   };
   $.fixnan=(id,x)=>{const s=S(id);if(!isn(x))s.p=x;return s.p===undefined?NaN:s.p};
   /* --- math/str/color --- */
@@ -3788,7 +3806,7 @@ function makeRT(bars,opt){
   T.vwap=(id)=>pre(rt.c.bars).vwap[rt.c.i];
   $.ta=T;
   /* --- input --- */
-  let lastSourceName=null;const sourceNames=Object.create(null);
+  let lastSourceName=null;const sourceNames=Object.create(null),inputKeys=new Set();
   const sourceValue=nm=>{const b=cb();return {open:b.o,high:b.h,low:b.l,close:b.c,volume:b.v||0,hl2:(b.h+b.l)/2,hlc3:(b.h+b.l+b.c)/3,ohlc4:(b.o+b.h+b.l+b.c)/4,hlcc4:(b.h+b.l+2*b.c)/4}[nm]};
   $.$rememberSource=(name,value)=>{sourceNames[name]=lastSourceName;return value};
   $.$contextSource=(name,value)=>sourceNames[name]?sourceValue(sourceNames[name]):value;
@@ -3796,7 +3814,10 @@ function makeRT(bars,opt){
     const title=compatV6&&o.title!==undefined?o.title:o.title||('girdi'+id);
     const key=compatV6&&o.group?o.group+' / '+(title||o.inline||'girdi')+(title?'':' / '+id):title;
     let v=Object.prototype.hasOwnProperty.call(rt.inp,key)?rt.inp[key]:o.defval;
-    if(!rt.out.inputs.some(q=>q.key===key))rt.out.inputs.push({key,title,type:t,def:o.defval,min:o.minval,max:o.maxval,step:o.step,options:Array.isArray(o.options)?o.options:null,group:o.group,inline:o.inline,tooltip:o.tooltip});
+    if (!inputKeys.has(key)) {
+      inputKeys.add(key);
+      rt.out.inputs.push({key,title,type:t,def:o.defval,min:o.minval,max:o.maxval,step:o.step,options:Array.isArray(o.options)?o.options:null,group:o.group,inline:o.inline,tooltip:o.tooltip});
+    }
     if(t==='source'){const nm=String(v);if(SRC.includes(nm)){lastSourceName=nm;return sourceValue(nm)}}
     if(t==='int'||t==='float'||t==='time')v=+v;if(t==='bool')v=v===true||v==='true';return v};
   const input=inFn('auto',['defval','title','type','minval','maxval','confirm','step','options']);
@@ -14229,7 +14250,7 @@ let pineChartJob = 0;
 function createPineChartRuntime() {
   const feeds = new Map(), securitySeries = new WeakMap();
   let bars;
-  return ({id,code,chart,last,options,changes,frames,arsi}) => {
+  return ({id,code,chart,last,options,changes,frames,arsi,noExternal,decisionOnly}) => {
     if (chart) bars=chart;
     else if (last) bars[bars.length-1]=last;
     const visibleFeeds = new Set(frames);
@@ -14262,27 +14283,33 @@ function createPineChartRuntime() {
       return rows===true ? bars : rows;
     };
     try {
-      const out = PusulaPine.run(code,bars,{...options,ext,
+      const out = PusulaPine.run(code,bars,{...options,ext:noExternal ? undefined : ext,
         ...(arsi ? {normalizeTf:arsiTfKey,securityMemo} : {})});
-      return request ? {id,request} : {id,out};
+      if (request) return {id,request};
+      if (!decisionOnly) return {id,out};
+      const {err,meta,alertMeta,alertConds,alerts,strat}=out;
+      return {id,out:{err,meta,alertMeta,alertConds,alerts,strat:strat && {pos:strat.pos}}};
     } catch (error) {
       return {id,error:String(error?.message || error)};
     }
   };
 }
 
-function getPineChartWorker(lane) {
-  if (lane.failed || !window.Worker) return null;
-  if (lane.worker) return lane.worker;
+function createPineChartWorker() {
   if (!pineChartWorkerSource) {
     const engine = $('#pineEngineSource').textContent.split('/* ===== Gösterge kataloğu:')[0];
     pineChartWorkerSource = [engine,arsiTfKey.toString(),createPineChartRuntime.toString(),
       'const runChartJob = createPineChartRuntime(); self.onmessage = ({data}) => self.postMessage(runChartJob(data));'].join('\n');
   }
-  let url;
+  const url=URL.createObjectURL(new Blob([pineChartWorkerSource],{type:'application/javascript'}));
+  try { return new Worker(url); }
+  finally { URL.revokeObjectURL(url); }
+}
+function getPineChartWorker(lane) {
+  if (lane.failed || !window.Worker) return null;
+  if (lane.worker) return lane.worker;
   try {
-    url = URL.createObjectURL(new Blob([pineChartWorkerSource],{type:'application/javascript'}));
-    lane.worker = new Worker(url);
+    lane.worker = createPineChartWorker();
     lane.worker.onmessage = ({data}) => {
       const job = lane.work;
       if (!job || data.id !== job.id) return;
@@ -14306,8 +14333,6 @@ function getPineChartWorker(lane) {
     lane.worker.onmessageerror = lane.worker.onerror;
   } catch (_) {
     stopPineChartWorker(lane);
-  } finally {
-    if (url) URL.revokeObjectURL(url);
   }
   return lane.worker;
 }
@@ -14382,14 +14407,19 @@ function snapshotPineChart(source,last,prior) {
 }
 
 const EMPTY_CHART_FEED = [];
+function isCzfChartStudy(item) {
+  // Library copies and Pine Editor imports of CZF use the same worker as the original.
+  return item.id===CZF_PINE_ID || /^\s*indicator\s*\(\s*(['"])\[CZF-MAKİNE-RBB \+ VWAP\]İND\1/m.test(item.code?.slice(0,1024) || '');
+}
 function pineChartInstance(inst,viewport) {
   const item=libraryItem(inst.id);
   if (!item || !bars.length) return null;
   const arsi=isOriginalArsi(item);
-  const builtIn = [CZF_PINE_ID,OPEN_INTEREST_ID,'k_sma','k_rsi'].includes(item.id) &&
+  const czf=isCzfChartStudy(item);
+  const builtIn = [OPEN_INTEREST_ID,'k_sma','k_rsi'].includes(item.id) &&
     item.code===libraryDefaultById.get(item.id)?.code;
-  const lane = item.id===CZF_PINE_ID ? pineChartLanes.czf : pineChartLanes.regular;
-  if ((!arsi && !builtIn) || lane.failed || !window.Worker) return pineRunInst(inst,viewport);
+  const lane = czf ? pineChartLanes.czf : pineChartLanes.regular;
+  if ((!czf && !arsi && !builtIn) || lane.failed || !window.Worker) return pineRunInst(inst,viewport);
   if (isLoading) return null;
   const options=czfPineOptions(item,curSym,curTf,inst.inputs,bars,viewport);
   const inputs=inst.inputs || {};
@@ -14410,8 +14440,9 @@ function pineChartInstance(inst,viewport) {
     ].map(arsiTfKey);
     for (const tf of new Set(frames)) if (tf!==options.tf) feeds.set(tf,options.ext(options.sym,tf));
   } else {
+    const readFeed=options.ext || modsExt;
     for (const [symbol,tf] of record.requests) {
-      const rows=options.ext(symbol,tf);
+      const rows=readFeed(symbol,tf);
       feeds.set(symbol+'|'+tf,rows===bars ? true : rows?.length===0 ? EMPTY_CHART_FEED : rows);
     }
   }
@@ -15175,7 +15206,62 @@ async function refreshWlMetrics() {
   renderWatchlist();
 }
 
-function evalIndsOnBars(b, symbol = curSym) {
+let czfWatchlistWorker, czfWatchlistFailed=false;
+const czfWatchlistJobs=new Map();
+function stopCzfWatchlistWorker() {
+  czfWatchlistFailed=true;
+  czfWatchlistWorker?.terminate();
+  czfWatchlistWorker=null;
+  for (const job of czfWatchlistJobs.values()) job.reject(new Error('Pine Watchlist Worker'));
+  czfWatchlistJobs.clear();
+}
+function czfWatchlistJob(job) {
+  return new Promise((resolve,reject)=>{
+    try {
+      if (!czfWatchlistWorker) {
+        czfWatchlistWorker=createPineChartWorker();
+        czfWatchlistWorker.onmessage=({data})=>{
+          const pending=czfWatchlistJobs.get(data.id);
+          if (!pending) return;
+          czfWatchlistJobs.delete(data.id);
+          if (data.error) pending.reject(new Error(data.error));
+          else pending.resolve(data);
+        };
+        czfWatchlistWorker.onerror=czfWatchlistWorker.onmessageerror=stopCzfWatchlistWorker;
+      }
+      const id=++pineChartJob;
+      czfWatchlistJobs.set(id,{resolve,reject});
+      czfWatchlistWorker.postMessage({...job,id});
+    } catch (error) {
+      stopCzfWatchlistWorker();
+      reject(error);
+    }
+  });
+}
+async function czfWatchlistOutput(inst,item,symbol,frame,source,current) {
+  const chartOptions=item.compatV6 && source===bars;
+  const fallback=()=>chartOptions ? pineRunInst(inst) : PusulaPine.run(item.code,source,czfPineOptions(item,symbol,frame,inst.inputs,source));
+  if (!window.Worker || czfWatchlistFailed) return fallback();
+  const {ext, ...options}=czfPineOptions(item,symbol,frame,inst.inputs,source);
+  const chart=source.slice(), feeds=new Map();
+  const readFeed=ext || (chartOptions ? modsExt : null);
+  try {
+    while (current()) {
+      const result=await czfWatchlistJob({code:item.code,chart,options,changes:[...feeds],frames:[...feeds.keys()],
+        noExternal:!readFeed,decisionOnly:true});
+      if (!result.request) return chartOptions ? labelPineOutput(result.out,item) : result.out;
+      if (!current()) return null;
+      const [ticker,tf]=result.request;
+      const rows=readFeed(ticker,tf);
+      feeds.set(ticker+'|'+tf,rows===source ? true : rows);
+    }
+  } catch (_) {
+    if (current()) return fallback();
+  }
+  return null;
+}
+
+async function evalIndsOnBars(b, symbol, current) {
   if (!b || b.length < 25) return null;
   const c = b.map(x => x.c), n = c.length - 1;
   let buy = 0, sell = 0; const det = [];
@@ -15187,34 +15273,45 @@ function evalIndsOnBars(b, symbol = curSym) {
   if (on('ma')) { const m = sma(c, state.indCfg.ma.len||20); if (m[n]!=null) { if (c[n]>=m[n]) { buy++; det.push('MA: AL'); } else { sell++; det.push('MA: SAT'); } } }
   if (on('ema')) { const e = ema(c, state.indCfg.ema.len||50); if (e[n]!=null) { if (c[n]>=e[n]) { buy++; det.push('EMA: AL'); } else { sell++; det.push('EMA: SAT'); } } }
   if (on('rsi')) { const r = rsiCalc(c, state.indCfg.rsi.len||14); if (r[n]!=null) { if (r[n]>=50) { buy++; det.push('RSI: AL'); } else { sell++; det.push('RSI: SAT'); } } }
-  (state.lib && state.lib.act || []).forEach(inst => {
-    const k = 'pine:' + inst.uid; if (off.includes(k)) return;
+  for (const inst of state.lib?.act || []) {
+    const k = 'pine:' + inst.uid; if (off.includes(k)) continue;
     const it = libraryItem(inst.id);
-    if (!it || (b!==bars && (usesTrendFlow(it.id) || it.id===SPOT_FUTURES_FLOW_ID || it.id===ALFA_ADAPTIVE_ID))) return;
+    if (!it || (b!==bars && (usesTrendFlow(it.id) || it.id===SPOT_FUTURES_FLOW_ID || it.id===ALFA_ADAPTIVE_ID))) continue;
     if (isArsiMtf(it)) {
       const [arsi, average] = arsiAlarmPlots(b,inst);
       if (Number.isFinite(arsi?.v[n]) && Number.isFinite(average?.v[n])) {
         if (arsi.v[n] >= average.v[n]) { buy++; det.push('ARSI: AL'); }
         else { sell++; det.push('ARSI: SAT'); }
       }
-      return;
+      continue;
     }
     let out;
     try {
-      if (it.compatV6 && b === bars) out = pineRunInst(inst);
+      if (isCzfChartStudy(it)) out = await czfWatchlistOutput(inst,it,symbol,curTf,b,current);
+      else if (it.compatV6 && b === bars) out = pineRunInst(inst);
       else out = PusulaPine.run(it.code, b, czfPineOptions(it, symbol, curTf, inst.inputs, b));
-    } catch (_) { return; }
-    if (!out || out.err) return;
-    if (!pineDecisionCap(out)) return;
+    } catch (_) { continue; }
+    if (!current()) return null;
+    if (!pineDecisionCap(out)) continue;
     const sd = pineSide(out), nm = (out.displayTitle || it.name || 'Pine').slice(0, 10);
     if (sd === 'AL') { buy++; det.push(nm + ': AL'); } else if (sd === 'SAT') { sell++; det.push(nm + ': SAT'); }
-  });
+  }
   const side = (buy>0 && sell===0) ? 'AL' : (sell>0 && buy===0) ? 'SAT' : (buy>0 && sell>0) ? (buy>sell?'AL':sell>buy?'SAT':'MIX') : null;
   return { side, b: buy, s: sell, det };
 }
 
-async function scanWatchlistSignals(resetSeed = false) {
-  const chartRequest = loadSeq;
+let activeWatchlistScan;
+function scanWatchlistSignals(resetSeed = false) {
+  if (!resetSeed && activeWatchlistScan?.load===loadSeq) return activeWatchlistScan.promise;
+  const scan={load:loadSeq};
+  activeWatchlistScan=scan;
+  const current=()=>activeWatchlistScan===scan && loadSeq===scan.load;
+  scan.promise=scanWatchlistPass(resetSeed,current).finally(()=>{
+    if (activeWatchlistScan===scan) activeWatchlistScan=null;
+  });
+  return scan.promise;
+}
+async function scanWatchlistPass(resetSeed,current) {
   const all = Array.from(new Set(state.favLists.flatMap(fl => fl.pairs)));
   const seedKey = curTf.k + '|' + JSON.stringify(state.ind) + '|' + (state.wlEngOff || []).join(',') + '|' + (state.lib && state.lib.act || []).map(a => a.uid + JSON.stringify(a.inputs || {})).join(',');
   const isSeed = resetSeed || wlSeedKey !== seedKey;
@@ -15224,11 +15321,12 @@ async function scanWatchlistSignals(resetSeed = false) {
     let b = (sObj.s === curSym.s && bars.length >= 25) ? bars : (barsCache.get(sObj.s + '_' + curTf.k) || null);
     if (!b) {
       try { b = await fetchBarsFor(sObj,curTf,120); } catch (_) {}
-      if (chartRequest!==loadSeq) return;
+      if (!current()) return;
       if (b?.length) barsCache.set(sObj.s+'_'+curTf.k,b);
     }
     if (!b || b.length < 25) continue;
-    const res = evalIndsOnBars(b, sObj);
+    const res = await evalIndsOnBars(b,sObj,current);
+    if (!current()) return;
     if (!res || !res.side) continue;
     wlSignals.set(sObj.s, { ...res, tip: `${sObj.s} (${curTf.k})\n` + res.det.join('\n') });
     const pk = sObj.s + '_' + curTf.k, prev = prevWlSig.get(pk);
