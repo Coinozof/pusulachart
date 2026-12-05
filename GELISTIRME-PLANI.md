@@ -39,6 +39,7 @@ Her satır bir oturum için üst kapsamı gösterir. Süreler planlama tahminidi
 | 13 | Radar, listeler ve etkinlikler | Kaydedilen filtreler, eksik veri satırları, izleme listesine aktarım ve filtrelerin masaüstü/mobil testi. |
 | 14 | Cihaz eşitleme | Kullanıcıya ait düzen ve listelerde sürüm, birleştirme, geri yükleme ve çevrimdışı değişiklik testleri. |
 | 15 | Simülasyon işlemleri | Grafikten deneme emri, pozisyon ve işlem geçmişinin günlüğe akması. Açık pozisyon ve gerçekleşen P&L kontrolü. |
+| 16 | Canlı grafik performansı | 1.000 mumluk senaryoda açık mum güncellemelerinin iş yükünü azalt. Canlı fiyat, tekerlek, sürükleme ve alt ölçek çizimlerinde 32 ms p95 hedefini yeniden doğrula. |
 
 Piyasa verisi lisansı, abonelik/uygulama erişimi, gerçek broker entegrasyonu ve sunucuya yönelik yetki değişiklikleri ilgili oturumda ayrıca ele alınır. Her yayında gerçek sağlayıcı adları kullanılır, simülasyon ve canlı veri durumları ayırt edilir ve daha önce doğrulanan temel akışlar tekrar sınanır.
 
@@ -61,6 +62,7 @@ Başarı ölçütleri örnek veri kümesine bağlanır. Kesintiden sonra doğrul
 - **Oturum 13, radar, listeler ve etkinlikler.** Filtre setleri tarama listesi, piyasa ve zaman dilimiyle birlikte saklanır. Eşleşmeler seçilerek izleme listesine eklenebilir. Eşleşmeler ve eksik veri satırları CSV olarak indirilebilir. Takvim ülke ve önem seçimlerini saklar ve kaynak kesintisini gösterir.
 - **Oturum 14, cihaz eşitleme.** Adlı grafik düzenleri, çizimler ve izleme listeleri tek kullanımlık bir kodla bağlanan cihazlarda eşitlenir. Çevrimdışı düzenlemeler yeniden bağlanınca birleşir. Geçmiş bir sürüm geri yüklenebilir.
 - **Oturum 15, simülasyon işlemleri.** Grafikten piyasa, limit ve stop giriş emirleri verilebilir. Bekleyen emirler ve açık pozisyonlar İşlemler panelinden yönetilir. Kapanışlar ve net sonuçlar İşlem günlüğüne kaydedilir.
+- **Oturum 16, canlı grafik performansı.** Aynı açık mumdaki ara fiyat güncellemeleri gösterge iş sırasına birleştirilerek girer. Son mum ve gösterge değerlerinin doğruluğu denetlendi. Canlı çizim üç genişlikte de 32 ms hedefinin altında ölçüldü.
 
 ### Oturum 2 ölçüm kaydı
 
@@ -272,4 +274,26 @@ node tests/chart-performance/run.cjs index.html tests/workspace-sync/scenario.js
 ```sh
 node --test tests/*.test.mjs
 node tests/chart-performance/run.cjs index.html tests/paper-orders/scenario.js tests/paper-orders/seed.js
+```
+
+
+### Oturum 16 canlı grafik performansı
+
+- CZF, OI, SMA, RSI ve özgün ARSI için açık mumdaki ara güncellemeler birleştirilir. Yeni mum, mum kapanışı, gösterge ayarı veya kaynak verisi değiştiğinde yeni hesap bekleme süresine takılmadan sıraya alınır. Gösterge hesapları hazırlanırken fiyat grafiği güncel mum verisinden çizilir. Sık güncellemelerde birleştirme bekleme sınırı normal gösterge sırası için 550 ms, CZF için 1.200 ms'dir. Gösterge hesaplama süresi buna eklenir.
+- 2e792fc sürümüyle karşılaştırma Debian 13 üzerinde Chromium 156.0.8078.79 ile yapıldı. Ortam 3 mantıksal işlemci gösteriyordu ve iki işlemciye eşdeğer bulut kotası vardı. Chromium 2 kat işlemci yavaşlatmasıyla çalıştırıldı. Aynı 1.000 mumluk sabit ağ senaryosunda 22 canlı fiyat güncellemesi uygulandı. Süreler milisaniyedir.
+
+| Genişlik | Canlı çizim p95 | Açık mum güncellemesinde başlatılan gösterge işleri | Zaman dilimi değişince ilk fiyat çizimi |
+| --- | ---: | ---: | ---: |
+| 1366 px | 80,9 → 17,1 | 21 → 3 | 142,8 → 134,0 |
+| 390 px | 103,4 → 10,7 | 16 → 3 | 122,2 → 124,0 |
+| 320 px | 26,5 → 20,7 | 15 → 3 | 154,1 → 181,4 |
+
+- Tekerlek, sürükleme ve alt ölçek çizimleri üç görünümde de bu tekrarda 32 ms altında kaldı. İlk yükleme sırasında ölçülen çizim p95 değerleri sırasıyla 127,0, 32,3 ve 51,2 ms idi. Soğuk yükleme çizimi için hedef açık kalır.
+- Dört göstergenin son çıktısı ana Pine motoruyla karşılaştırıldı. Grafik zaman dilimi değiştirilirken önceki görüntünün tutulması ve yeni zaman diliminin veri geldikten sonra çizilmesi test edildi.
+
+```sh
+git show 2e792fc:index.html > /tmp/pusula-perf-baseline.html
+node tests/chart-performance/run.cjs /tmp/pusula-perf-baseline.html
+node tests/chart-performance/run.cjs
+node --test tests/*.test.mjs
 ```

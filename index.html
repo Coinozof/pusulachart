@@ -6196,6 +6196,9 @@ function drawingIndexTime(bars,ms,i) {
 }
 
 const indicatorPills = new Map();
+function setChartAttribute(element,name,value) {
+  if (element.getAttribute(name)!==value) element.setAttribute(name,value);
+}
 const nativeChartIndicators = [
   {key:'volume',name:'Hacim',alarm:'ind:volume',settings:true},
   {key:'czf',name:'CZF-MAKİNE',color:'var(--up)',alarm:'ind:czf',settings:true},
@@ -6342,21 +6345,25 @@ function renderChartIndicators(values,pineList,legacyList,hov) {
     const tfVisible = indicatorTimeVisible(appearance);
     if (control.settings) {
       const label = entry.name + ' ayarları';
-      control.settings.title = label;
-      control.settings.setAttribute('aria-label',label);
+      if (control.settings.title!==label) control.settings.title = label;
+      setChartAttribute(control.settings,'aria-label',label);
     }
     const text = visible ? [entry.inputs,appearance?.statusValues === false ? '' : entry.value].filter(Boolean).join(' · ') : '';
     if (control.value.textContent !== text) control.value.textContent = text;
-    control.value.hidden = !text;
-    control.name.title = visible && appearance?.statusValues !== false ? entry.details || '' : '';
+    const hideValue = !text;
+    if (control.value.hidden!==hideValue) control.value.hidden = hideValue;
+    const title = visible && appearance?.statusValues !== false ? entry.details || '' : '';
+    if (control.name.title!==title) control.name.title=title;
     control.pill.classList.toggle('ind-is-hidden',!visible);
     if (control.eye.getAttribute('aria-pressed') !== String(visible)) {
       control.eye.setAttribute('aria-pressed',String(visible));
       control.eye.innerHTML = svgIcon(visible ? 'eye' : 'eyeoff',14);
     }
     const label = !tfVisible ? 'Bu zaman diliminde gizli' : visible ? `${entry.name} göstergesini gizle` : `${entry.name} göstergesini göster`;
-    control.eye.disabled = !tfVisible;
-    control.eye.title = label; control.eye.setAttribute('aria-label',label);
+    const disableEye = !tfVisible;
+    if (control.eye.disabled!==disableEye) control.eye.disabled = disableEye;
+    if (control.eye.title!==label) control.eye.title = label;
+    setChartAttribute(control.eye,'aria-label',label);
   }
   updateChartIndicatorToggle(entries.length,!chartIndicatorListContent.hidden);
   return entries.length > 0;
@@ -6502,9 +6509,9 @@ function syncPaneHandles() {
     if (handle !== beforeHandle) overlay.insertBefore(handle,beforeHandle);
     beforeHandle = handle.nextElementSibling;
     const before = L.panes[index-1]?.height ?? L.mainH;
-    handle.setAttribute('aria-valuemin',String(index ? L.minPane : L.minPrice));
-    handle.setAttribute('aria-valuemax',String(before+pane.height-L.minPane));
-    handle.setAttribute('aria-valuenow',String(before));
+    setChartAttribute(handle,'aria-valuemin',String(index ? L.minPane : L.minPrice));
+    setChartAttribute(handle,'aria-valuemax',String(before+pane.height-L.minPane));
+    setChartAttribute(handle,'aria-valuenow',String(before));
     handle.style.top = y+'px';
     y += pane.height;
   }
@@ -7480,7 +7487,8 @@ function draw() {
   repaintCursor();
   lastPaintedChart = {market:curSym.src+'|'+curSym.id,timeframe:curTf.k};
   if (splitCursor) scheduleSplitCursor();
-  const _sb = $('#st-bars'); if (_sb) _sb.textContent = `${curSym.s} · ${curTf.k} · ${n} bar`;
+  const count = `${curSym.s} · ${curTf.k} · ${n} bar`;
+  const _sb = $('#st-bars'); if (_sb && _sb.textContent!==count) _sb.textContent = count;
 }
 
 $('#legend').addEventListener('click', (e) => {
@@ -11438,7 +11446,8 @@ function syncCorner() {
   const logButton = corner.querySelector('[data-sc=log]');
   logButton.hidden = Boolean(L.focused);
   logButton.classList.toggle('on',!!S.log);
-  cw.dataset.nav = S.navMode || 'always';
+  const nav=S.navMode || 'always';
+  if (cw.dataset.nav!==nav) cw.dataset.nav=nav;
   if (smenu.classList.contains('hidden')) { smenu.style.right = S.axisLeft ? 'auto' : '6px'; smenu.style.left = S.axisLeft ? '6px' : 'auto'; }
 }
 function buildScaleMenu() {
@@ -12494,10 +12503,16 @@ const LIB_SHORT_NAMES = {
 };
 const LIB_NAME_LIMIT = 10;
 const libGraphemes = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('tr',{granularity:'grapheme'}) : null;
+const libShortNames = new Map();
 function libraryShortName(value) {
   const name = String(value ?? '').trim().replace(/\s+/g,' ').normalize('NFC');
+  const known=libShortNames.get(name);
+  if (known!==undefined) return known;
   const chars = libGraphemes ? Array.from(libGraphemes.segment(name),part => part.segment) : Array.from(name);
-  return chars.slice(0,LIB_NAME_LIMIT).join('');
+  const short=chars.slice(0,LIB_NAME_LIMIT).join('');
+  if (libShortNames.size>=160) libShortNames.delete(libShortNames.keys().next().value);
+  libShortNames.set(name,short);
+  return short;
 }
 let libQ = '', libRenaming = null, libGroupsOpen = null;
 const libraryDefaults = [].concat(NATIVES,PINE_CATALOG);
@@ -14203,11 +14218,12 @@ function studyPineOptions(item, symbol, chartTf, input, sourceBars, viewport, st
 }
 
 // Keep the costly CZF run from delaying the other chart studies.
-const pineChartLanes = Object.fromEntries(['czf','regular'].map(key=>[key,{
-  worker:null, failed:false, work:null, sentChart:null, queue:new Map(), feeds:new Map()
-}]));
+function makePineChartLane(quiet,maxWait) {
+  return {quiet,maxWait,worker:null,failed:false,work:null,sentChart:null,queue:new Map(),feeds:new Map(),timer:0,timerAt:0};
+}
+const pineChartLanes = {czf:makePineChartLane(380,1200),regular:makePineChartLane(170,550)};
 const pineChartResults = new Map();
-let pineChartWorkerSource;
+let pineChartWorkerSource, pineChartSnapshot;
 let pineChartJob = 0;
 
 function createPineChartRuntime() {
@@ -14284,7 +14300,7 @@ function getPineChartWorker(lane) {
         }
         sched();
       }
-      runNextPineChartJob(lane);
+      schedulePineChartJob(lane);
     };
     lane.worker.onerror = () => stopPineChartWorker(lane);
     lane.worker.onmessageerror = lane.worker.onerror;
@@ -14300,17 +14316,40 @@ function stopPineChartWorker(lane) {
   resetPineChartWorker(lane);
   sched();
 }
+function clearPineChartQueue(lane) {
+  clearTimeout(lane.timer);
+  lane.timer=0;
+  lane.queue.clear();
+}
 function resetPineChartWorker(lane) {
   lane.worker?.terminate();
   lane.worker = lane.work = lane.sentChart = null;
-  lane.queue.clear();
+  clearPineChartQueue(lane);
   lane.feeds.clear();
 }
+function schedulePineChartJob(lane) {
+  if (lane.work || !lane.queue.size) return;
+  let next=Infinity;
+  for (const job of lane.queue.values()) next=Math.min(next,job.readyAt);
+  if (lane.timer && lane.timerAt<=next) return;
+  clearTimeout(lane.timer);
+  lane.timerAt=next;
+  // Worker creation and structured cloning can run outside the price chart's paint callback.
+  lane.timer=setTimeout(()=>{
+    lane.timer=0;
+    runNextPineChartJob(lane);
+  },Math.max(0,Math.ceil(next-performance.now())));
+}
 function runNextPineChartJob(lane) {
-  if (lane.work || !lane.worker) return;
+  if (lane.work || !lane.queue.size || !getPineChartWorker(lane)) return;
+  const now=performance.now();
   for (const [uid,job] of lane.queue) {
+    if (job.load !== loadSeq || pineChartResults.get(uid)!==job.record) {
+      lane.queue.delete(uid);
+      continue;
+    }
+    if (job.readyAt>now) continue;
     lane.queue.delete(uid);
-    if (job.load !== loadSeq || pineChartResults.get(uid)!==job.record) continue;
     const changes = [];
     for (const key of lane.feeds.keys()) if (!job.feeds.has(key)) lane.feeds.delete(key);
     for (const [key,rows] of job.feeds) {
@@ -14330,6 +14369,16 @@ function runNextPineChartJob(lane) {
     } catch (_) { stopPineChartWorker(lane); }
     return;
   }
+  schedulePineChartJob(lane);
+}
+
+function snapshotPineChart(source,last,prior) {
+  const saved=pineChartSnapshot;
+  if (saved?.source===source && saved.last===last && saved.prior===prior &&
+      saved.rows.length===source.length && saved.rows[0]===source[0]) return saved.rows;
+  const rows=source.slice();
+  pineChartSnapshot={source,last,prior,rows};
+  return rows;
 }
 
 const EMPTY_CHART_FEED = [];
@@ -14340,7 +14389,7 @@ function pineChartInstance(inst,viewport) {
   const builtIn = [CZF_PINE_ID,OPEN_INTEREST_ID,'k_sma','k_rsi'].includes(item.id) &&
     item.code===libraryDefaultById.get(item.id)?.code;
   const lane = item.id===CZF_PINE_ID ? pineChartLanes.czf : pineChartLanes.regular;
-  if ((!arsi && !builtIn) || !getPineChartWorker(lane)) return pineRunInst(inst,viewport);
+  if ((!arsi && !builtIn) || lane.failed || !window.Worker) return pineRunInst(inst,viewport);
   if (isLoading) return null;
   const options=czfPineOptions(item,curSym,curTf,inst.inputs,bars,viewport);
   const inputs=inst.inputs || {};
@@ -14367,17 +14416,22 @@ function pineChartInstance(inst,viewport) {
     }
   }
   const note=options.oiStatus?.note;
-  const unchanged=record.source===bars && record.last===last && record.prior===prior && record.count===count &&
+  const sameContext=record.source===bars && record.last?.t===last.t && record.prior===prior && record.count===count &&
     record.confirmed===options.lastConfirmed && record.realtimeClose===options.realtimeClose &&
     record.firstUpdate===options.firstUpdate && record.note===note && record.feeds?.size===feeds.size &&
     [...feeds].every(([key,rows])=>record.feeds.get(key)===rows);
-  if (!unchanged) {
+  if (!sameContext || record.last!==last) {
+    const now=performance.now(), queued=lane.queue.get(inst.uid);
+    // Coalesce open-candle updates. New candles, closes and changed feeds are ready immediately.
+    const trailing=sameContext && Boolean(record.out) && !options.lastConfirmed;
+    const deadline=trailing ? queued?.deadline ?? now+lane.maxWait : now;
+    const readyAt=trailing ? Math.min(deadline,now+lane.quiet) : now;
     Object.assign(record,{source:bars,last,prior,count,confirmed:options.lastConfirmed,
       realtimeClose:options.realtimeClose,firstUpdate:options.firstUpdate,feeds,note});
     const {ext,normalizeTf,securityMemo,oiStatus,oiRequests,readOiRequest,runtimeError,...serializable}=options;
-    lane.queue.set(inst.uid,{uid:inst.uid,id:++pineChartJob,record,load:loadSeq,item,arsi,
-      source:bars,bars:bars.slice(),options:{nowMs:Date.now(),...serializable},feeds,oiStatus});
-    runNextPineChartJob(lane);
+    lane.queue.set(inst.uid,{uid:inst.uid,id:++pineChartJob,record,load:loadSeq,item,arsi,deadline,readyAt,
+      source:bars,bars:snapshotPineChart(bars,last,prior),options:{nowMs:Date.now(),...serializable},feeds,oiStatus});
+    schedulePineChartJob(lane);
   }
   return record.out;
 }
@@ -20920,7 +20974,11 @@ async function loadBars(paneView = null) {
   foregroundMarketLoad?.abort();
   olderMarketLoad?.abort();
   backtest.plan?.intrabarController?.abort();
-  for (const lane of Object.values(pineChartLanes)) if (lane.work) resetPineChartWorker(lane);
+  for (const lane of Object.values(pineChartLanes)) {
+    if (lane.work) resetPineChartWorker(lane);
+    else clearPineChartQueue(lane);
+  }
+  pineChartSnapshot=undefined;
   const request = new AbortController();
   foregroundMarketLoad = request;
   view.manual = null;

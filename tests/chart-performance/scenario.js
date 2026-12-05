@@ -1,14 +1,24 @@
-const benchSamples={load:[],wheel:[],pan:[],sub:[],live:[]}, benchPine=[];
-let benchMode='load', firstRender=0, allStudiesReady=0;
+const benchSamples={load:[],wheel:[],pan:[],sub:[],live:[]}, benchPine=[], liveJobs={};
+let benchMode='load', firstRender=0, allStudiesReady=0, switchStart=0, firstSwitchPaint=0;
 const drawOnce=draw, engineRun=PusulaPine.run;
+const runNext=typeof runNextPineChartJob==='function' ? runNextPineChartJob : null;
 draw=function() {
   const start=performance.now(), phase=benchMode;
   const result=drawOnce.apply(this,arguments);
   if (bars.length) {
     if(!firstRender) firstRender=performance.now()-window.perfClock;
     if(benchSamples[phase]) benchSamples[phase].push(performance.now()-start);
+    if(phase==='switch' && !firstSwitchPaint && !isLoading && lastPaintedChart?.timeframe==='30d') {
+      firstSwitchPaint=performance.now()-switchStart;
+    }
   }
   return result;
+};
+if (runNext) runNextPineChartJob=function(lane) {
+  const previous=lane.work;
+  runNext(lane);
+  const item=lane.work?.item;
+  if(benchMode==='live' && item && lane.work!==previous) liveJobs[item.id]=(liveJobs[item.id]||0)+1;
 };
 PusulaPine.run=function(code) {
   const phase=benchMode, start=performance.now();
@@ -76,14 +86,16 @@ PusulaPine.run=function(code) {
       }
       return [inst.id,workerOut.plots.length,workerOut.candles.length];
     });
-    const switchStart=performance.now();
+    await nextFrame();
+    benchMode='switch';
+    switchStart=performance.now();
     setTimeframe('30d');
     const retainedFrame=lastPaintedChart?.timeframe==='4s';
     await nextFrame();
     while(isLoading && performance.now()-switchStart<8000) await new Promise(resolve=>setTimeout(resolve,20));
     await nextFrame();
     const switchTime=performance.now()-switchStart;
-    if(isLoading || curTf.k!=='30d' || bars.length!==1000 || bars.at(-1).t-bars.at(-2).t!==18e5 || !retainedFrame)
+    if(isLoading || curTf.k!=='30d' || bars.length!==1000 || bars.at(-1).t-bars.at(-2).t!==18e5 || !retainedFrame || !firstSwitchPaint)
       throw Error('Timeframe transition did not retain the frame and load 30 minute candles');
     await waitForStudies();
     if (typeof pineChartResults!=='undefined' && window.Worker && !state.lib.act.every(inst=>{
@@ -97,7 +109,7 @@ PusulaPine.run=function(code) {
       const rows=benchPine.filter(row=>row[1]===length);
       return [length,{calls:rows.length,live:rows.filter(row=>row[0]==='live').length,p95:p95(rows.map(row=>row[2]))}];
     }));
-    document.documentElement.dataset.perfResult='PASS '+JSON.stringify({firstRender:+firstRender.toFixed(1),bars:bars.length,usedStudies,allStudiesReady:+allStudiesReady.toFixed(1),statistics,pine,parity,switchTime:+switchTime.toFixed(1)});
+    document.documentElement.dataset.perfResult='PASS '+JSON.stringify({firstRender:+firstRender.toFixed(1),bars:bars.length,usedStudies,allStudiesReady:+allStudiesReady.toFixed(1),statistics,pine,parity,liveJobs,firstSwitchPaint:+firstSwitchPaint.toFixed(1),switchTime:+switchTime.toFixed(1)});
   } catch(error) {
     document.documentElement.dataset.perfResult='FAIL '+error.stack;
   }

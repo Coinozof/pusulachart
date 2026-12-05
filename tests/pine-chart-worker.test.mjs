@@ -62,3 +62,45 @@ plot(request.security(syminfo.tickerid, "240", close), "Chart")`;
   assert.deepEqual(run(structuredClone(job)).out,direct);
   assert.deepEqual(run(structuredClone({...job,id:2,chart:undefined,changes:[]})).out,direct);
 });
+
+test('a ready candle job can run ahead of a deferred update and uses the latest queued snapshot',()=>{
+  let now=0, timerId=0;
+  const timers=new Map(), sent=[], pineChartResults=new Map();
+  const lane={worker:{postMessage:message=>sent.push(message)},work:null,queue:new Map(),feeds:new Map(),
+    sentChart:null,timer:0,timerAt:0};
+  const context=createContext({pineChartResults,loadSeq:1,performance:{now:()=>now},getPineChartWorker:lane=>lane.worker,
+    setTimeout:(callback,delay)=>{timers.set(++timerId,{at:now+delay,callback});return timerId;},
+    clearTimeout:id=>timers.delete(id)});
+  const schedule=runInContext(region('function clearPineChartQueue(','function snapshotPineChart(')+'\nschedulePineChartJob',context);
+  const advance=time=>{
+    now=time;
+    for(const [id,timer] of [...timers]) {
+      if(timer.at>now) continue;
+      timers.delete(id);
+      timer.callback();
+    }
+  };
+  const candles=rows(3,day), late={uid:'live',id:1,load:1,item:{code:'a'},readyAt:160,feeds:new Map(),
+    record:{},source:candles,bars:candles,options:{}};
+  pineChartResults.set(late.uid,late.record);
+  lane.queue.set(late.uid,late);
+  schedule(lane);
+  advance(40);
+  assert.equal(sent.length,0);
+  const close={...late,uid:'close',id:2,readyAt:40,record:{}};
+  pineChartResults.set(close.uid,close.record);
+  lane.queue.set(close.uid,close);
+  schedule(lane);
+  advance(40);
+  assert.deepEqual(sent.map(job=>job.id),[2]);
+
+  lane.work=null;
+  const last={...candles.at(-1),c:210}, latest={...late,id:3,readyAt:170,bars:[...candles.slice(0,-1),last]};
+  lane.queue.set(late.uid,latest);
+  schedule(lane);
+  advance(160);
+  assert.equal(sent.length,1);
+  advance(170);
+  assert.deepEqual(sent.map(job=>job.id),[2,3]);
+  assert.equal(sent.at(-1).last.c,210);
+});
