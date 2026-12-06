@@ -462,3 +462,9 @@ node --test tests/*.test.mjs
 - Temalar sekmesi ekli tasarımın altı koyu ve altı açık paletini, özel renkleri ve karşıtlığı içerir. Önceki paletler ve Klasik görünüm seçilebilir. Veri kaynakları, piyasa tarayıcısı, profil ve işlemler mevcut PusulaChart işlevlerini kullanır.
 - Yayın öncesi sürümün Git etiketi `pre-studio-2026-12-06`. Yayın geri alınırsa Stüdyo güncelleme commit’i `git revert` ile tersine çevrilir.
 - Stüdyo ayarları için tarayıcı testi `node tests/chart-performance/run.cjs index.html tests/workspace-studio/scenario.js` ile üç genişlikte çalışır.
+
+### Oturum 24 ekli arayüz paketinin uygulanması
+
+- Ekli paketin logo ve başlık grupları, sol çizim ve sağ işlev çubukları, mobil alt menüsü ve ayar gezinmesi ana arayüz oldu. Önceki görünüm seçicisi ve eski palet kartları kaldırıldı. Eski tema kimlikleri yakın yeni paletlere eşlenir.
+- Grafik ayarları Sembol, Durum çizgisi, Ölçekler ve çizgiler, Kanvas, İşlem, Alarmlar ve Olaylar olarak açılır. Referans ayrıntı ekranlarındaki düğmeler mevcut uygulama ayarlarına bağlıdır. Örnek piyasa ve işlem verileri pakete alınmadı.
+- Grafik hesapları, alarm yürütme ve veri bağlantıları mevcut uygulamadan gelir. Geri dönüş etiketi `pre-reference-shell-2026-12-06` önceki yayını işaretler.

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="tr" data-theme="dark">
+<html lang="tr" data-theme="dark-basalt">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -1951,199 +1951,6 @@ input.settings-color-swatch[type=color]:focus-visible,
 #sharedAlarmSettings #sharedInviteValue{font:600 14px var(--mono);letter-spacing:.05em}
 .shared-alarm-mark{font-size:10px;color:var(--accent);white-space:nowrap}
 
-/* Workspace appearance */
-#workspaceAppearanceBtn{color:var(--fg)}
-#workspaceAppearanceBtn:hover,#workspaceAppearanceBtn:focus-visible{color:var(--accent)}
-.workspace-appearance-icon{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-[data-classic-workspace][hidden]{display:none!important}
-#workspaceClassicBtn{color:var(--accent)}
-.workspace-appearance{display:grid;gap:15px}
-.appearance-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-block:1px 8px;min-width:0}
-.appearance-heading h4{font-size:14px;line-height:1.25;margin:0;color:var(--fg)}
-.appearance-heading .btn{min-height:32px;padding:0 9px;border-radius:6px;white-space:nowrap}
-.workspace-look-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.workspace-look{
-  position:relative;display:grid;align-content:start;min-width:0;gap:4px;text-align:left;
-  padding:6px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--fg);cursor:pointer
-}
-.workspace-look:hover{border-color:var(--muted);background:var(--hover)}
-.workspace-look[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
-.workspace-look:focus-visible,.appearance-heading .btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.workspace-look b{padding-inline:2px;font:650 13px/1.3 var(--font)}
-.workspace-look small{padding-inline:2px;color:var(--muted);font:500 11px/1.25 var(--font)}
-.workspace-look[aria-pressed=true] b{color:var(--accent)}
-.workspace-look[aria-pressed=true]::after{
-  content:'✓';position:absolute;top:9px;right:9px;display:grid;place-items:center;width:17px;height:17px;
-  color:var(--accent-ink);background:var(--accent);border-radius:50%;font:700 11px/1 var(--font)
-}
-.look-preview{
-  position:relative;display:grid;grid-template-columns:8px minmax(0,1fr) 13px;grid-template-rows:9px 1fr 7px;
-  gap:2px;height:57px;padding:3px;min-width:0;overflow:hidden;border:1px solid var(--line);border-radius:6px;background:var(--bg)
-}
-.look-preview .look-top,.look-preview .look-base{grid-column:1/-1;background:var(--panel3)}
-.look-preview .look-left,.look-preview .look-right{background:var(--panel2)}
-.look-preview :is(.look-top,.look-base,.look-left,.look-right){
-  display:flex;align-items:center;justify-content:center;gap:3px
-}
-.look-preview :is(.look-left,.look-right){flex-direction:column}
-.look-preview :is(.look-top,.look-base,.look-left,.look-right) i{width:3px;height:3px;background:var(--muted);border-radius:1px;opacity:.82}
-.look-chart{
-  position:relative;display:flex;justify-content:center;align-items:flex-end;gap:6%;padding:0 12%;overflow:hidden;
-  background:repeating-linear-gradient(to bottom,var(--chart) 0 8px,var(--line) 8px 9px)
-}
-.look-chart i{position:relative;width:6%;height:var(--candle-height);margin-bottom:var(--candle-base);background:var(--up);border-radius:1px}
-.look-chart i:nth-child(3n){background:var(--down)}
-.look-chart i::after{content:'';position:absolute;inset:-2px auto -2px 50%;width:1px;background:inherit}
-.look-preview[data-preview=command] .look-top{margin-inline:15%;border-radius:10px;background:var(--sel)}
-.look-preview[data-preview=command] .look-chart{border-radius:7px}
-.look-preview[data-preview=command] .look-base{margin-inline:23%;border-radius:7px}
-.look-preview[data-preview=story] .look-chart{box-shadow:inset 2px 0 var(--accent);padding-bottom:4px}
-.look-preview[data-preview=story] .look-chart::after{content:'●   ●   ●';position:absolute;bottom:0;font:600 5px/6px var(--font);color:var(--accent);letter-spacing:2px}
-.look-preview[data-preview=story] .look-left{background:var(--sel)}
-.look-preview[data-preview=bento]{grid-template-columns:10px minmax(0,1fr) 21px;gap:3px;background:var(--bg)}
-.look-preview[data-preview=bento]>*{border-radius:4px;border:1px solid var(--line)}
-.look-preview[data-preview=bento] .look-right{background:repeating-linear-gradient(to bottom,var(--panel3) 0 8px,var(--bg) 8px 12px)}
-.look-preview[data-preview=airy]{padding:5px;gap:3px;grid-template-columns:6px minmax(0,1fr) 9px;background:var(--panel)}
-.look-preview[data-preview=airy] :is(.look-top,.look-base,.look-left,.look-right){background:transparent}
-.look-preview[data-preview=airy] .look-chart{background:var(--chart);border:1px solid var(--line);border-radius:3px}
-.look-preview[data-preview=balanced] .look-top{background:var(--panel2);border-bottom:1px solid var(--accent)}
-.look-preview[data-preview=balanced] :is(.look-left,.look-right,.look-base){border-radius:3px}
-.look-preview[data-preview=balanced] .look-right{background:var(--sel)}
-#workspaceThemeSection .th-card{min-height:36px}
-#workspaceThemeSection .th-group h4{margin-block:6px 3px}
-
-/* All looks use the same toolbars, side panels and chart. */
-html[data-workspace-look]:where(:not([data-workspace-look=classic])){
-  --workspace-frame:var(--line);--workspace-edge:var(--bg);--workspace-radius:7px;
-}
-html[data-workspace-look]:where(:not([data-workspace-look=classic])) .app{background:var(--workspace-edge)}
-html[data-workspace-look]:where(:not([data-workspace-look=classic])) .chartwrap .legend{right:11px}
-html[data-workspace-look]:where(:not([data-workspace-look=classic])) :is(.tools,.workspace-rail) button:focus-visible,
-html[data-workspace-look]:where(:not([data-workspace-look=classic])) #mobDock button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-html[data-workspace-look=command]{
-  --workspace-radius:16px;--workspace-frame:color-mix(in srgb,var(--accent) 22%,var(--line));
-  --workspace-edge:color-mix(in srgb,var(--panel) 62%,var(--bg))
-}
-html[data-workspace-look=command] .top{background:var(--workspace-edge);border-bottom-color:transparent}
-html[data-workspace-look=command] .top .symbox{background:var(--panel2);border-radius:16px;box-shadow:0 0 0 1px var(--workspace-frame);overflow:hidden}
-html[data-workspace-look=command] .top .symbox #symq{font-weight:720;letter-spacing:-.015em}
-html[data-workspace-look=command] .top :is(.tf-tools,.top-action,.ibtn,.ricon),
-html[data-workspace-look=command] :is(.tools,.workspace-rail) button{border-radius:9px}
-html[data-workspace-look=command] .chartwrap .legend{top:7px;gap:4px}
-html[data-workspace-look=command] .legend .st-row{
-  width:max-content;max-width:100%;padding:4px 8px;border:1px solid var(--workspace-frame);
-  border-radius:16px;background:var(--panel);line-height:1.15
-}
-html[data-workspace-look=command] .legend .st-row .ls{font-size:15px}
-html[data-workspace-look=command] #chartIndicatorRow .ind-pill{border-radius:10px}
-html[data-workspace-look=command] #mobDock .mob-btn{border-radius:12px}
-
-html[data-workspace-look=story]{
-  --workspace-radius:10px;--workspace-frame:color-mix(in srgb,var(--accent) 28%,var(--line))
-}
-html[data-workspace-look=story] .top{box-shadow:inset 0 -2px color-mix(in srgb,var(--accent) 26%,transparent)}
-html[data-workspace-look=story] .chartwrap .legend{top:6px;gap:4px}
-html[data-workspace-look=story] .legend .st-row{
-  width:max-content;max-width:100%;padding:3px 8px 4px;border-inline-start:2px solid var(--accent);
-  border-radius:0 8px 8px 0;background:var(--panel);line-height:1.2
-}
-html[data-workspace-look=story] .legend .st-row .ls{font:600 18px/1.1 Georgia,serif;letter-spacing:-.015em}
-html[data-workspace-look=story] .chart-event-face{border-radius:4px}
-html[data-workspace-look=story] #chartEventCard{
-  border-inline-start:3px solid var(--accent);border-radius:5px 11px 11px 5px;
-}
-html[data-workspace-look=story] #chartEventCard strong{font:600 15px/1.3 Georgia,serif}
-html[data-workspace-look=story] #rightPanel #newsList>a{border-inline-start:2px solid var(--accent)!important;border-radius:4px 10px 10px 4px!important}
-html[data-workspace-look=story] #mobDock .mob-btn[aria-expanded=true]{box-shadow:inset 0 -2px var(--accent)}
-
-html[data-workspace-look=bento]{--workspace-radius:13px;--workspace-edge:color-mix(in srgb,var(--bg) 82%,var(--panel3))}
-html[data-workspace-look=bento] .top{background:var(--workspace-edge)}
-html[data-workspace-look=bento] .top :is(.symbox,.tf-tools){border-radius:8px;border:1px solid var(--line);background:var(--panel2)}
-html[data-workspace-look=bento] .chartwrap .legend{top:6px;gap:4px}
-html[data-workspace-look=bento] .legend .st-row{
-  width:max-content;max-width:100%;padding:3px 5px;border:1px solid var(--line);border-radius:8px;background:var(--panel)
-}
-html[data-workspace-look=bento] .legend .st-row > span:not(.ls){
-  padding:2px 4px;border-radius:4px;background:var(--panel2)
-}
-html[data-workspace-look=bento] #chartIndicatorRow .ind-pill{border:1px solid var(--line);border-radius:8px}
-html[data-workspace-look=bento] :is(#mobileDrawMenu,#mobilePineMenu,#mobileChartToolsDialog) :is(.mobile-card,.mobile-chart-tools-grid button){
-  border:1px solid var(--line);border-radius:9px
-}
-html[data-workspace-look=bento] #mobDock .mob-btn{border:1px solid var(--line);border-radius:8px;background:var(--panel2)}
-html[data-workspace-look=bento] #mobDock .mob-btn[aria-expanded=true]{border-color:var(--accent);background:var(--sel)}
-
-html[data-workspace-look=airy]{--workspace-radius:6px;--workspace-edge:var(--panel)}
-html[data-workspace-look=airy] .top{background:var(--panel);border-bottom-color:var(--workspace-frame)}
-html[data-workspace-look=airy] .top .symbox{border-radius:6px;background:var(--panel)}
-html[data-workspace-look=airy] .top .symbox #symq{background:var(--panel)}
-html[data-workspace-look=airy] .chartwrap .legend{top:7px;gap:3px}
-html[data-workspace-look=airy] .legend .st-row{padding-block:2px}
-html[data-workspace-look=airy] #chartIndicatorRow .ind-pill{border-color:transparent}
-html[data-workspace-look=airy] #mobDock{background:var(--panel);border-top-color:var(--line)}
-html[data-workspace-look=airy] #mobDock .mob-btn{color:var(--fg)}
-
-html[data-workspace-look=balanced]{
-  --workspace-radius:8px;--workspace-edge:color-mix(in srgb,var(--panel) 75%,var(--bg))
-}
-html[data-workspace-look=balanced] .top{background:var(--workspace-edge)}
-html[data-workspace-look=balanced] .top :is(.tf-tools,.symbox){background:var(--panel2);border-radius:6px}
-html[data-workspace-look=balanced] :is(.tools,.workspace-rail) :is(.on,.active),html[data-workspace-look=balanced] #mobDock [aria-expanded=true]{
-  box-shadow:inset 0 -2px var(--accent)
-}
-html[data-workspace-look=balanced] .chartwrap .legend{top:3px;gap:3px}
-html[data-workspace-look=balanced] .legend .st-row .ls{letter-spacing:0}
-html[data-workspace-look=balanced] #mobDock .mob-btn{border-radius:7px}
-
-@media(min-width:768px){
-  html[data-workspace-look]:where(:not([data-workspace-look=classic])) .body{gap:5px;padding:5px}
-  html[data-workspace-look]:where(:not([data-workspace-look=classic])) .center{gap:5px}
-  html[data-workspace-look]:where(:not([data-workspace-look=classic])) :is(#chartViewport,#drawTools,#workspaceRail,#rightPanel,#dock){
-    border:1px solid var(--workspace-frame);border-radius:var(--workspace-radius)
-  }
-  html[data-workspace-look]:where(:not([data-workspace-look=classic])) :is(#chartViewport,#rightPanel,#dock){background:var(--panel)}
-  html[data-workspace-look]:where(:not([data-workspace-look=classic])) :is(#chartViewport,#dock){overflow:hidden}
-  html[data-workspace-look]:where(:not([data-workspace-look=classic])) :is(#drawTools,#workspaceRail){padding-block:3px}
-  html[data-workspace-look]:where(:not([data-workspace-look=classic])) .split-grid{border-radius:inherit}
-  html[data-workspace-look=command] .body{gap:7px;padding:5px 8px 8px}
-  html[data-workspace-look=command] .top{padding-inline:7px}
-  html[data-workspace-look=command] .top .symbox{margin-block:2px}
-  html[data-workspace-look=bento] .body,html[data-workspace-look=bento] .center{gap:8px}
-  html[data-workspace-look=bento] .body{padding:8px}
-  html[data-workspace-look=airy] .body{gap:7px;padding:8px}
-  html[data-workspace-look=airy] :is(#drawTools,#workspaceRail){border-color:transparent}
-  html[data-workspace-look=balanced] .body,html[data-workspace-look=balanced] .center{gap:4px}
-  html[data-workspace-look=balanced] .body{padding:4px}
-}
-@media(max-width:767px){
-  .workspace-look-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
-  .workspace-look{padding:6px}
-  .workspace-look small{font-size:11px}
-  .look-preview{height:52px}
-  #mobDock:has([data-classic-workspace]:not([hidden])){grid-template-columns:repeat(7,minmax(0,1fr))}
-  #mobDock [data-classic-workspace]{color:var(--accent)}
-  #workspaceThemeSection .th-card{min-height:40px}
-  html[data-workspace-look]:where(:not([data-workspace-look=classic])) #mobDock{gap:2px}
-  html[data-workspace-look]:where(:not([data-workspace-look=classic])) #mobDock .mob-btn{padding-inline:1px}
-  html[data-workspace-look]:where(:not([data-workspace-look=classic])) #chartViewport{
-    border:1px solid var(--workspace-frame);border-radius:var(--workspace-radius);overflow:hidden
-  }
-  html[data-workspace-look=command] #chartViewport{margin:4px 4px 3px}
-  html[data-workspace-look=command] .top .symbox{margin-block:3px}
-  html[data-workspace-look=story] #chartViewport{margin:3px 3px 2px}
-  html[data-workspace-look=story] .legend .st-row .ls{font-size:16px}
-  html[data-workspace-look=bento] #chartViewport{margin:5px 4px 4px}
-  html[data-workspace-look=bento] #mobDock .mob-btn{min-height:44px;margin-block:3px}
-  html[data-workspace-look=bento] .top .symbox{min-width:0;margin-block:2px}
-  html[data-workspace-look=airy] #chartViewport{margin:3px 5px 4px}
-  html[data-workspace-look=balanced] #chartViewport{margin:2px}
-}
-@media(max-width:350px){
-  html[data-workspace-look]:where(:not([data-workspace-look=classic])) #mobDock{gap:1px;padding-inline:1px}
-  #mobDock .mob-btn span:first-of-type{font-size:8.5px}
-  .workspace-look small{font-size:10.5px}
-}
-
 .side-card{display:flex;flex:1;flex-direction:column;min-width:0;min-height:0;container-type:inline-size}
 .side-card-head{
   --panel-control:30px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px;
@@ -2180,47 +1987,123 @@ html[data-workspace-look=balanced] #mobDock .mob-btn{border-radius:7px}
   .side-card-head .side-title-full{display:none}
   .side-card-head .side-title-short{display:inline}
 }
-/* Studio workspace */
+/* Workspace shell from the reference package */
 [data-studio-hidden]{display:none!important}
-.studio-action,.studio-rail-action{display:none!important}
-html[data-workspace-look=studio] :is(.studio-action,.studio-rail-action):not([data-studio-hidden]),#studioSettings[data-studio-recovery]{display:inline-flex!important;align-items:center;justify-content:center}
-html[data-workspace-look=studio] .app{--workspace-edge:var(--panel);--workspace-radius:8px}
-html[data-workspace-look=studio] .top{background:var(--panel);gap:2px}
-html[data-workspace-look=studio] .top-l{gap:2px}
-html[data-workspace-look=studio] .top .symbox{border-radius:6px;background:var(--panel2);margin-block:3px}
-html[data-workspace-look=studio] :is(#drawTools,#workspaceRail){background:var(--panel);gap:1px}
-html[data-workspace-look=studio] :is(#drawTools,#workspaceRail) button{border-radius:5px}
-html[data-workspace-look=studio] #drawTools button svg{width:21px;height:21px}
-html[data-workspace-look=studio] #chartRangeBar{background:var(--panel);border-radius:6px}
-html[data-workspace-look=studio] #mobDock .mob-btn{border-radius:6px}
-html[data-workspace-look=studio] #chartSetModal{background:var(--panel);border-radius:13px}
-html[data-workspace-look=studio] #chartSetModal .cs-nav button{border-radius:7px}
-.look-preview[data-preview=studio] :is(.look-top,.look-base,.look-right,.look-left){border-radius:3px;background:var(--panel2)}
-.look-preview[data-preview=studio] .look-chart{border-radius:3px;box-shadow:inset 0 0 0 1px var(--line)}
-.studio-tools{display:grid;gap:1px;margin:8px 0}
-.studio-tool,.studio-option{min-height:37px;display:flex;align-items:center;gap:5px;padding:3px 8px;background:var(--bg);border-radius:6px}
-.studio-option{justify-content:space-between;margin-bottom:2px}
+:root{--font:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
+.app{--workspace-top:38px;--workspace-bottom:24px}
+.top{padding-inline:2px 6px;background:var(--panel);border-bottom:1px solid var(--line)}
+.top .top-l,.top .top-r{align-items:center;gap:4px}
+.top .top-r{border-inline-start:0}
+.top :is(.top-action,.ibtn,.ricon,#tfAllBtn){height:28px!important;min-width:28px;border:0;border-radius:6px;background:transparent}
+.top :is(.top-action,.ibtn,.ricon,#tfAllBtn):hover{background:var(--hover)}
+.top #chartBrand{display:flex;width:auto;min-width:0;align-items:center;gap:6px;padding:0 8px 0 0;border-inline-end:1px solid var(--line);background:transparent}
+#chartBrand svg{width:33px;height:33px}
+.chart-brand-word{color:var(--fg);font:700 13px var(--font);white-space:nowrap}
+.chart-brand-word span{font-weight:400;color:var(--up)}
+.top .symbox{min-width:88px;border:0;border-radius:6px;background:transparent}
+.top #symq{font:650 11.5px var(--font);letter-spacing:0}
+.top #tfs button{border-radius:5px}
+.top .ref-labelled{display:inline-flex;align-items:center;gap:5px;padding:0 8px;white-space:nowrap;font:600 11px var(--font)}
+.top :is(#studioMetrics,#studioData){background:var(--fg);color:var(--bg)}
+.top :is(#studioMetrics,#studioData):hover{background:var(--fg);color:var(--bg);opacity:.9}
+.top #studioProfile{display:grid;place-items:center;width:24px!important;min-width:24px;height:24px!important;border-radius:50%;background:var(--fg);color:var(--bg);font:750 11px var(--font)}
+.top #topAlarmBtn{color:var(--fg);box-shadow:none}
+@media(min-width:1051px){.top .ref-labelled{width:auto!important}.top .ref-labelled svg{width:16px!important;height:16px!important}}
+.body,.center{gap:0;padding:0}
+:is(#drawTools,#workspaceRail){width:38px;flex-basis:38px;background:var(--panel);border-radius:0;padding-block:4px;gap:2px;align-items:center}
+:is(#drawTools,#workspaceRail) button{width:34px;min-height:31px;border:0;border-radius:6px;color:var(--muted)}
+:is(#drawTools,#workspaceRail) button svg{width:21px;height:21px}
+:is(#drawTools,#workspaceRail) button:is(:hover,.active,.on){color:var(--fg);background:var(--hover)}
+#rightPanel,#chartViewport,#dock{border-radius:0}
+#chartRangeBar{border-top:1px solid var(--line);background:var(--panel)}
+#chartRangeBar .chart-ranges button,#scaleCorner button{border-radius:5px}
+#scaleCorner{background:var(--panel);border-inline-start:1px solid var(--line)}
+#scaleCorner button{color:var(--fg)}
+#scaleCorner button.on{background:var(--hover);color:var(--up)}
+#chartSetModal{width:min(680px,calc(100vw - 24px))!important;height:min(550px,88dvh);border-radius:16px;background:var(--panel2);border:1px solid var(--line);box-shadow:0 20px 60px #0005}
+#chartSetModal::backdrop{background:#0008}
+#chartSetModal .cs-hdr{min-height:44px;padding-inline:14px;background:var(--panel2)}
+#chartSetModal .cs-nav{display:flex;flex-direction:column;width:175px;padding:8px;gap:4px;background:var(--bg)}
+#chartSetModal .cs-nav button{display:flex;align-items:center;gap:8px;padding:8px 10px;border:0;border-radius:12px;background:var(--panel);color:var(--fg);font:550 11.5px var(--font);text-align:left;white-space:nowrap}
+#chartSetModal .cs-nav button.on{background:var(--fg);color:var(--bg);box-shadow:none}
+.ref-setting-icon{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+#chartSetModal .cs-body{padding:13px 15px}
+#chartSetModal #csTabTitle{margin:0 0 9px;font:680 13px var(--font)}
+#chartSetModal .cs-row{padding:6px 8px;border-radius:7px}
+#chartSetModal .cs-foot{background:var(--panel2)}
+#chartSetModal .cs-b{border-radius:8px}
+.ref-settings-list{display:grid;gap:5px}
+.ref-settings-card{display:flex;gap:10px;align-items:center;width:100%;padding:8px 9px;min-height:42px;text-align:left;border:1px solid var(--line);border-radius:11px;background:var(--bg);color:var(--fg);cursor:pointer}
+.ref-settings-card:hover,.ref-settings-card:focus-visible{background:var(--hover)}
+.ref-settings-card svg:last-child{margin-inline-start:auto}
+.ref-settings-card b,.ref-settings-card small{display:block}
+.ref-settings-card b{font-size:11.5px}.ref-settings-card small{margin-top:2px;color:var(--muted);font-size:10px}
+#csGraphBack{margin-bottom:8px}
+#csGraphBack[hidden]{display:none}
+#chartSetModal .th-card{background:var(--bg);border-radius:11px}
+#chartSetModal .th-palette{grid-template-columns:repeat(3,minmax(0,1fr))}
+#chartSetModal .th-sw{height:35px}
+#referenceMetrics .modal-body{display:grid;gap:8px}
+#referenceMetrics dl{margin:0;display:grid;gap:6px}
+#referenceMetrics dl div{display:flex;justify-content:space-between;gap:15px;padding:6px 8px;border-radius:6px;background:var(--bg)}
+#referenceMetrics dd{margin:0;font-family:var(--mono)}
+.studio-tools{display:grid;gap:5px;margin:8px 0}
+.studio-tool,.studio-option{min-height:38px;display:flex;align-items:center;gap:5px;padding:4px 9px;background:var(--bg);border:1px solid var(--line);border-radius:10px}
+.studio-option{justify-content:space-between;margin-bottom:4px}
 .studio-tool label{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:1;min-width:0}
-.studio-tool label span,.studio-option span{font-size:12px;color:var(--fg)}
-.studio-switch{appearance:none;width:29px;height:16px;border:1px solid var(--muted);border-radius:12px;background:var(--panel2);cursor:pointer;position:relative;flex:none;margin:0}
-.studio-switch::before{content:'';position:absolute;width:10px;height:10px;inset:2px auto auto 2px;background:var(--muted);border-radius:50%}
-.studio-switch:checked{background:var(--accent);border-color:var(--accent)}
-.studio-switch:checked::before{transform:translateX(13px);background:var(--accent-ink)}
-.studio-move{min-width:26px;height:27px;background:transparent;border:0;border-radius:5px;color:var(--fg);cursor:pointer}
-.studio-move:hover:not(:disabled){background:var(--panel2)}
+.studio-tool label span,.studio-option span{font-size:11.5px;color:var(--fg)}
+.studio-switch{appearance:none;width:31px;height:17px;border:1px solid var(--muted);border-radius:12px;background:var(--panel2);cursor:pointer;position:relative;flex:none;margin:0}
+.studio-switch::before{content:'';position:absolute;width:11px;height:11px;inset:2px auto auto 2px;background:var(--muted);border-radius:50%}
+.studio-switch:checked{background:var(--fg);border-color:var(--fg)}
+.studio-switch:checked::before{transform:translateX(14px);background:var(--bg)}
+.studio-move{min-width:26px;height:27px;background:var(--panel);border:0;border-radius:6px;color:var(--fg);cursor:pointer}
+.studio-move:hover:not(:disabled){background:var(--hover)}
 .studio-move:disabled{opacity:.28;cursor:default}
-.studio-colors{display:grid;grid-template-columns:repeat(auto-fit,minmax(87px,1fr));gap:5px;margin:8px 0}
-.studio-color{display:grid;justify-items:center;gap:4px;padding:8px 3px;background:var(--bg);border-radius:6px;color:var(--fg);font-size:11px}
+.studio-colors{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:5px;margin:8px 0}
+.studio-color{display:grid;justify-items:center;gap:4px;padding:8px 3px;background:var(--bg);border-radius:9px;color:var(--fg);font-size:11px}
 .studio-color input{background:transparent;border:0;width:36px;height:26px;padding:0;cursor:pointer}
 .studio-contrast input{min-width:45px;flex:1;accent-color:var(--accent)}
 .studio-contrast output{min-width:36px;text-align:right;font-variant-numeric:tabular-nums}
 .studio-reset{margin:6px 0}
-@media(min-width:768px){html[data-workspace-look=studio] .app{--workspace-top:38px}}
+@media(max-width:1050px){.top .ref-labelled span,.chart-brand-word{display:none}}
 @media(max-width:767px){
-  html[data-workspace-look=studio] .top{padding-inline:0;gap:0}
-  html[data-workspace-look=studio] .top-l{gap:0}
-  html[data-workspace-look=studio] .top .studio-action{display:none!important}
+  .app{--workspace-mobile:calc(48px + env(safe-area-inset-bottom,0px))}
+  .top .top-r,.top #chartBrand,.top .ref-desktop{display:none!important}
+  .top .top-l{gap:0}
+  .top .symbox{min-width:0}
+  #chartSetModal{width:calc(100vw - 14px)!important;height:min(610px,calc(100dvh - 14px));max-height:calc(100dvh - 14px)}
+  #chartSetModal .cs-nav{flex-direction:row;flex:none;width:100%;overflow:auto;padding:5px;gap:4px;border-right:0;border-bottom:1px solid var(--line)}
+  #chartSetModal .cs-main{flex-direction:column}
+  #chartSetModal .cs-nav button{flex:none;width:max-content;padding:7px 9px}
+  #chartSetModal .cs-nav .ref-setting-icon{display:block;width:13px;height:13px}
+  #chartSetModal .cs-body{padding:9px}
+  #mobDock{background:var(--panel);gap:4px;padding-inline:8px}
+  #mobDock .mob-btn{border-radius:10px}
+  #mobDock .mob-btn:is(.active,[aria-expanded=true]){background:var(--hover);color:var(--fg)}
 }
+@media(max-width:350px){#chartSetModal .th-palette{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Give existing market panels and settings sheets the same reference surfaces. */
+#rightPanel{background:var(--panel);border-inline-start:1px solid var(--line)}
+#rightPanel .side-card-head{background:var(--panel);min-height:36px;padding-inline:8px}
+#rightPanel .side-card-head button,#rightPanel .panel-header-tools .sel{border-radius:6px}
+#rightPanel :is(.wl-row,.row-watch):hover{background:var(--hover)}
+:is(#drawFlyout,#scaleMenu,#compactFavPop,#symPop,#tfPop,#ctypePop,#splitMenu,#chartContextMenu){
+  border:1px solid var(--line);border-radius:12px;background:var(--panel2);box-shadow:0 12px 32px #0004
+}
+:is(.indicator-dialog,#drawSetModal .modal,#tvAlarmModal .modal,.lib-modal,.workspace-dialog,#chartPresetDialog,.mobile-bottom-sheet){
+  border-radius:14px;background:var(--panel2);color:var(--fg)
+}
+:is(.indicator-dialog,#drawSetModal,#tvAlarmModal,.lib-modal) :is(.indicator-row,.set-row,.tva-row){border-radius:7px}
+:is(.indicator-dialog,#drawSetModal,#tvAlarmModal,.lib-modal) :is(.indicator-tabs,.tva-tabs){border-color:var(--line)}
+.reference-mobile-proxy{display:none!important}
+.ref-explore-list{display:grid;gap:5px;padding:8px}
+.ref-explore-list .btn{justify-content:flex-start;min-height:38px}
+#referenceMetrics{width:min(335px,calc(100vw - 20px))}
+.studio-move .ref-setting-icon{width:13px;height:13px;vertical-align:middle}
+.ref-toolbar-detail h4{margin:4px 0 8px;font-size:13px}
+.app :is(.top,.tools,.workspace-rail,#mobDock,#scaleCorner) [data-tool-emphasis=contrast]{color:var(--bg);background:var(--fg)}
+.app :is(.top,.tools,.workspace-rail,#mobDock,#scaleCorner) [data-tool-emphasis=minimal]{color:var(--muted);background:transparent}
+@media(max-width:767px){[data-compact-hidden]{display:none!important}}
 </style>
 </head>
 <body>
@@ -2241,14 +2124,37 @@ html[data-workspace-look=studio] #chartSetModal .cs-nav button{border-radius:7px
   <header class="top">
     <div class="top-l no-sb">
       <button id="chartBrand" type="button" title="PusulaChart · Grafiği yenile" aria-label="PusulaChart · Grafiği yenile">
-        <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false">
-          <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M4 4v23h24M2.5 10h3m-3 8h3m6 7.5v3m8-3v3" stroke-width="1.65"/>
-            <circle cx="17.5" cy="13.5" r="9" stroke-width="1.65"/>
-            <path d="M8.5 13.5h18M17.5 4.5c-2.6 2-3.8 5.1-3.8 9s1.2 7 3.8 9c2.6-2 3.8-5.1 3.8-9s-1.2-7-3.8-9Z" stroke-width="1.05" opacity=".65"/>
-          </g>
-          <path class="chart-brand-compass" d="m22.7 8.2-3.1 7.5-7.3 3.1 3.1-7.5Z"/>
-        </svg>
+        <svg viewBox="0 0 40 40" fill="none" aria-hidden="true">
+            <defs>
+              <clipPath id="pcGlobeClip">
+                <circle cx="20" cy="20" r="17.6"/>
+              </clipPath>
+              <linearGradient id="pcGrad" x1="14" y1="14" x2="26" y2="26" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#FDBA74"/>
+                <stop offset="45%" stop-color="#F97316"/>
+                <stop offset="100%" stop-color="#EA580C"/>
+              </linearGradient>
+            </defs>
+            <!-- Outer Globe Ring -->
+            <circle cx="20" cy="20" r="17.6" fill="currentColor" fill-opacity="0.05" stroke="currentColor" stroke-width="1.95" stroke-opacity="0.94"/>
+            <!-- Globe Meridians & Latitude Parallels -->
+            <g clip-path="url(#pcGlobeClip)" stroke="currentColor" stroke-opacity="0.26" stroke-width="1">
+              <ellipse cx="20" cy="20" rx="7.2" ry="17.6"/>
+              <ellipse cx="20" cy="20" rx="13.4" ry="17.6"/>
+              <path d="M2.4 20Q20 22.8 37.6 20"/>
+              <path d="M5.4 11.4Q20 14 34.6 11.4"/>
+              <path d="M5.4 28.6Q20 26 34.6 28.6"/>
+            </g>
+            <!-- Architectural Right-Angle L-Frame (Chart Axes / Sail Frame) -->
+            <path d="M32.45 7.55V32.45H7.55" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.94"/>
+            <!-- Diagonal Compass Needle Diamond (Top-Left to Bottom-Right Corner) -->
+            <path d="M7.55 32.45L13.8 13.8L32.45 7.55L26.2 26.2Z" fill="var(--bg)" fill-opacity="0.62" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-opacity="0.96"/>
+            <!-- Vivid Orange Core Orb Inside the Compass Diamond -->
+            <circle cx="20" cy="20" r="6.1" fill="url(#pcGrad)" stroke="currentColor" stroke-width="1.15" stroke-opacity="0.88"/>
+            <!-- Subtle Precision Inner Highlight -->
+            <path d="M16.8 17.2A4.4 4.4 0 0 1 22.4 16.4" stroke="#FFF7ED" stroke-opacity="0.55" stroke-width="1.1" stroke-linecap="round"/>
+          </svg>
+        <span class="chart-brand-word" aria-hidden="true">Pusula<span>Chart</span></span>
       </button>
       <div class="symbox">
         <input id="symq" type="text" value="BTCUSDT" autocomplete="off" spellcheck="false" aria-label="Parite ara" title="Parite ara" aria-controls="symPop" aria-expanded="false">
@@ -2264,30 +2170,31 @@ html[data-workspace-look=studio] #chartSetModal .cs-nav button{border-radius:7px
       <button id="ctypeBtn" class="btn line ibtn" aria-label="Mum ve grafik türü" title="Grafik Türü (Mumlar / Heikin Ashi / Çizgi / Alan)">
         <svg viewBox="0 0 24 24"><path d="M7 4v3m0 10v3M17 3v4m0 10v4"/><rect x="5" y="7" width="4" height="10" rx="1"/><rect x="15" y="7" width="4" height="10" rx="1" fill="currentColor" fill-opacity=".28"/></svg>
       </button>
-      <button type="button" class="top-action btn studio-action" id="studioMetrics" title="Metrikler" aria-label="Metrikler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M7 16v-5m5 5V6m5 10v-7"/></svg></button>
-      <button id="openIndModalBtn" type="button" class="top-action btn" title="Gösterge kütüphanesi" aria-label="Gösterge kütüphanesi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M6 16v-3m4 3V9m4 7v-5m4 5V6M5 9l5-5 4 3 4-4"/></svg></button>
-      <button type="button" class="top-action btn studio-action" id="studioData" title="Veri kaynakları" aria-label="Veri kaynakları"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 10h16M9 10v9"/></svg></button>
-      <button id="topAlarmBtn" type="button" class="top-action btn" title="Alarm merkezi" aria-label="Alarm merkezi" aria-haspopup="dialog" aria-controls="alarmCenter" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="12" r="7"/><path d="M11 8v4l2 1M4 3l-2 3m16-3 2 3m-3 12h6m-3-3v6"/></svg><span id="alBadge" class="rbadge al hidden" aria-hidden="true">0</span></button>
+      <button type="button" class="ref-labelled top-action btn ref-desktop" id="studioMetrics" title="Metrikler" aria-label="Metrikler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M7 16v-5m5 5V6m5 10v-7"/></svg><span>Metrikler</span></button>
+      <button id="openIndModalBtn" type="button" class="ref-labelled top-action btn" title="Gösterge kütüphanesi" aria-label="Gösterge kütüphanesi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M6 16v-3m4 3V9m4 7v-5m4 5V6M5 9l5-5 4 3 4-4"/></svg><span>Göstergeler</span></button>
+      <button type="button" class="ref-labelled top-action btn ref-desktop" id="studioData" title="Veri kaynakları" aria-label="Veri kaynakları"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 10h16M9 10v9"/></svg><span>Veriler</span></button>
+      <button id="topAlarmBtn" type="button" class="ref-labelled top-action btn" title="Alarm merkezi" aria-label="Alarm merkezi" aria-haspopup="dialog" aria-controls="alarmCenter" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="12" r="7"/><path d="M11 8v4l2 1M4 3l-2 3m16-3 2 3m-3 12h6m-3-3v6"/></svg><span>Alarm</span><span id="alBadge" class="rbadge al hidden" aria-hidden="true">0</span></button>
       <button id="replayBtn" class="btn line ibtn" title="Çubuk Yeniden Oynat (Bar Replay)">
         <svg viewBox="0 0 24 24"><polygon points="11 19 2 12 11 5 11 19"/><polygon points="22 19 13 12 22 5 22 19"/></svg>
       </button>
       <button id="topUndoBtn" type="button" class="top-action btn" title="Geri al" aria-label="Geri al"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5-5 5 5 5M3 10h10a6 6 0 0 1 6 6v2"/></svg></button>
       <button id="topRedoBtn" type="button" class="top-action btn" title="Yinele" aria-label="Yinele"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 5 5 5-5 5m5-5H11a6 6 0 0 0-6 6v2"/></svg></button>
-      <button id="splitBtn" type="button" class="ricon nt" aria-label="Grafik yerleşimi" aria-controls="splitMenu" aria-expanded="false" title="Grafik yerleşimi">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16M3 12h18"/></svg><span class="split-count" aria-hidden="true">1</span>
-      </button>
-      <button type="button" class="top-action btn studio-action" id="studioProfile" title="Profil" aria-label="Profil"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20v-2a4 4 0 0 1 4-4h1a4 4 0 0 1 4 4v2M15.5 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0Z"/></svg></button>
-      <button id="chartPresetBtn" type="button" class="top-action btn" title="Grafik düzeni veya şablonu kaydet" aria-label="Grafik düzeni veya şablonu kaydet" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h13l3 3v13H4zM8 4v5h8V4m-8 16v-6h8v6"/></svg></button>
       <button id="mobileChartToolsBtn" type="button" class="top-action btn" aria-haspopup="dialog" aria-controls="mobileChartToolsDialog" aria-expanded="false" aria-label="Grafik araçları" title="Grafik araçları">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><rect x="7" y="4" width="4" height="4" rx="1" fill="var(--panel)"/><rect x="14" y="10" width="4" height="4" rx="1" fill="var(--panel)"/><rect x="9" y="16" width="4" height="4" rx="1" fill="var(--panel)"/></svg>
       </button>
-      <button type="button" class="top-action btn studio-action" id="studioShot" title="Ekran görüntüsü" aria-label="Ekran görüntüsü"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h4l2-3h4l2 3h4v13H4zM15 13a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg></button>
-      <button type="button" class="top-action btn studio-action" id="studioSettings" title="Arayüz ve tema ayarları" aria-label="Arayüz ve tema ayarları"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16M8 4v4m8 2v4m-6 2v4"/></svg></button>
       <button id="topFsBtn" class="ricon nt" title="Tam Ekran Yap / Çık">
         <svg viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 00-2 2v3m18 0V5a2 2 0 00-2-2h-3m0 18h3a2 2 0 002-2v-3M3 16v3a2 2 0 002 2h3"/></svg>
       </button>
     </div>
     <div class="top-r">
+      <button type="button" id="referenceSearch" class="ricon" title="Hızlı parite arama" aria-label="Hızlı parite arama"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 1 0 0-13ZM15.5 15.5 21 21"/></svg></button>
+      <button id="splitBtn" type="button" class="ricon nt" aria-label="Grafik yerleşimi" aria-controls="splitMenu" aria-expanded="false" title="Grafik yerleşimi">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16M3 12h18"/></svg><span class="split-count" aria-hidden="true">1</span>
+      </button>
+      <button type="button" class="top-action btn ref-desktop" id="studioProfile" title="Profil" aria-label="Profil">C</button>
+      <button id="chartPresetBtn" type="button" class="top-action btn" title="Grafik düzeni veya şablonu kaydet" aria-label="Grafik düzeni veya şablonu kaydet" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h13l3 3v13H4zM8 4v5h8V4m-8 16v-6h8v6"/></svg></button>
+      <button type="button" class="top-action btn ref-desktop" id="studioShot" title="Ekran görüntüsü" aria-label="Ekran görüntüsü"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h4l2-3h4l2 3h4v13H4zM15 13a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg></button>
+      <button type="button" class="top-action btn ref-desktop" id="chartSetBtn" title="Arayüz ve tema ayarları" aria-label="Arayüz ve tema ayarları"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16M8 4v4m8 2v4m-6 2v4"/></svg></button>
       <button id="liveStatusBtn" class="live-btn" title="Canlı veri durumu (Yenilemek için tıkla)" aria-label="Canlı veri durumunu yenile">
         <span id="liveDot" class="live-dot"></span>
       </button>
@@ -2665,7 +2572,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
         <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="18.5" cy="18" r="2.2" fill="currentColor"/></svg>
         <span id="wlBadge" class="rbadge wl hidden">0</span>
       </button>
-      <button type="button" class="ricon studio-rail-action" id="studioAlerts" title="Alarmlar" aria-label="Alarmlar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16h14l-2-4V9a5 5 0 1 0-10 0v3zM10 19a2 2 0 0 0 4 0"/></svg></button>
+      <button type="button" class="ricon " id="studioAlerts" title="Alarmlar" aria-label="Alarmlar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16h14l-2-4V9a5 5 0 1 0-10 0v3zM10 19a2 2 0 0 0 4 0"/></svg></button>
       <button id="btnNews" class="ricon news" title="Canlı Haberler & Son Dakika (Türkçe)" aria-label="Haberler" aria-controls="rightPanel" aria-expanded="false">
         <svg viewBox="0 0 24 24"><path d="M4 22h16a2 2 0 002-2V4a2 2 0 00-2-2H8a2 2 0 00-2 2v16a2 2 0 01-2 2zm0 0a2 2 0 01-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M10 6h8M10 10h8M10 14h5"/></svg>
       </button>
@@ -2678,22 +2585,25 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
       <button type="button" class="ricon" data-dock="journal" aria-controls="dockBody" aria-expanded="false" title="İşlem günlüğü" aria-label="İşlem günlüğü"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h12a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm2 0v16m3-12h5m-5 4h5"/></svg></button>
       <button type="button" class="ricon" data-dock="position" aria-controls="dockBody" aria-expanded="false" title="İşlemler" aria-label="İşlemler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18h16M6 14l4-4 3 3 5-7m-4 0h4v4"/></svg></button>
       <button type="button" class="ricon" data-dock="scan" aria-controls="dockBody" aria-expanded="false" title="Piyasa tarayıcısı" aria-label="Piyasa tarayıcısı"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><path d="m12 12 6-6"/><circle cx="9" cy="16" r="1" fill="currentColor" stroke="none"/></svg></button>
-      <button id="workspaceAppearanceBtn" type="button" class="ricon" aria-haspopup="dialog" aria-controls="chartSetModal" aria-label="Arayüz ve tema" title="Arayüz ve tema"><svg class="workspace-appearance-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9h17m-11 0v10.5m9-6h-4m4 3h-4"/></svg></button>
-      <button id="workspaceClassicBtn" type="button" data-classic-workspace class="ricon" aria-label="Klasik düzene dön" title="Klasik düzene dön" hidden><svg class="workspace-appearance-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><path d="M3.5 8h17m-13 0v11m9.5-11v11"/></svg></button>
-      <button id="chartSetBtn" type="button" class="ricon set" title="Grafik ayarları" aria-label="Grafik ayarları" aria-haspopup="dialog"><svg class="workspace-gear" viewBox="0 0 24 24" aria-hidden="true"><use href="#workspaceGearIcon"/></svg></button>
+      <button type="button" id="referenceLibrary" class="ricon" title="Gösterge kütüphanesi" aria-label="Gösterge kütüphanesi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h7l2 2 2-2h7v14h-7l-2 2-2-2H3zM12 7v14"/></svg></button>
+      <button type="button" id="referenceShare" class="ricon" title="Sosyal bağlantı" aria-label="Sosyal bağlantı"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11l10-5M7 13l10 5M7 12a2 2 0 1 0-4 0 2 2 0 0 0 4 0ZM21 5a2 2 0 1 0-4 0 2 2 0 0 0 4 0ZM21 19a2 2 0 1 0-4 0 2 2 0 0 0 4 0"/></svg></button>
     </nav>
   </div>
   <nav class="mob-dock no-sb" id="mobDock" aria-label="Mobil araçlar">
-    <button type="button" class="mob-btn" data-mtab="watch" aria-controls="rightPanel" aria-expanded="false" title="İzleme listesi" aria-label="İzleme listesi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h9"/><circle cx="18.5" cy="18" r="2" fill="currentColor"/></svg><span>İzleme</span><span id="mobWlB" class="rbadge wl hidden">0</span></button>
+    <button id="referenceMobileChart" class="mob-btn" type="button" aria-label="Grafik"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16m10-16v16M5 7h4v8H5zm10 2h4v8h-4z"/></svg><span>Grafik</span></button>
     <button type="button" class="mob-btn" id="mobileDrawBtn" aria-haspopup="dialog" aria-controls="mobileDrawMenu" aria-expanded="false" title="Çizim araçları" aria-label="Çizim araçları"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 5-1L20 8l-4-4L5 15zM14 6l4 4"/></svg><span>Çizim</span></button>
-    <button type="button" class="mob-btn" data-mtab="news" aria-controls="mobileNewsCalendar" aria-expanded="false" title="Haberler ve ekonomik takvim" aria-label="Haberler ve ekonomik takvim"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20h14a2 2 0 0 0 2-2V4H8v13a3 3 0 1 1-6 0v-7h6m3-2h7m-7 4h7m-7 4h4"/></svg><span>Haber</span><span id="mobCalB" class="rbadge cal hidden">0</span></button>
-    <button type="button" class="mob-btn" data-dock="scan" aria-controls="dockBody" aria-expanded="false" title="Piyasa tarayıcısı" aria-label="Piyasa tarayıcısı"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><path d="m12 12 6-6"/><circle cx="9" cy="16" r="1" fill="currentColor" stroke="none"/></svg><span>Radar</span></button>
-    <button type="button" class="mob-btn" id="mobilePineBtn" aria-haspopup="dialog" aria-controls="mobilePineMenu" aria-expanded="false" title="Pine ve strateji" aria-label="Pine ve strateji"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 6-5 6 5 6m8-12 5 6-5 6m-2-14-4 16"/></svg><span>Pine</span></button>
-    <button type="button" class="mob-btn" data-forward="chartSetBtn" aria-haspopup="dialog" aria-controls="chartSetModal" title="Arayüz, tema ve grafik ayarları" aria-label="Arayüz, tema ve grafik ayarları"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#workspaceGearIcon"/></svg><span>Ayarlar</span></button>
-    <button type="button" class="mob-btn" data-classic-workspace aria-label="Klasik düzene dön" title="Klasik düzene dön" hidden><svg class="workspace-appearance-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><path d="M3.5 8h17m-13 0v11m9.5-11v11"/></svg><span>Klasik</span></button>
+    <button class="mob-btn" type="button" data-dock="position" aria-controls="dockBody" aria-expanded="false" aria-label="İşlem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v16m-4-4 4 4 4-4m4 4V4m-4 4 4-4 4 4"/></svg><span>İşlem</span></button>
+    <button type="button" class="mob-btn" data-mtab="watch" aria-controls="rightPanel" aria-expanded="false" title="İzleme listesi" aria-label="İzleme listesi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h9"/><circle cx="18.5" cy="18" r="2" fill="currentColor"/></svg><span>İzleme</span><span id="mobWlB" class="rbadge wl hidden">0</span></button>
+    <button id="referenceExploreBtn" class="mob-btn" type="button" aria-haspopup="dialog" aria-controls="referenceExplore" aria-label="Keşfet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM15.5 8.5l-2 5-5 2 2-5z"/></svg><span>Keşfet</span></button>
+    <button type="button" class="mob-btn reference-mobile-proxy" data-mtab="news" aria-controls="mobileNewsCalendar" aria-expanded="false" title="Haberler ve ekonomik takvim" aria-label="Haberler ve ekonomik takvim"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20h14a2 2 0 0 0 2-2V4H8v13a3 3 0 1 1-6 0v-7h6m3-2h7m-7 4h7m-7 4h4"/></svg><span>Haber</span><span id="mobCalB" class="rbadge cal hidden">0</span></button>
+    <button type="button" class="mob-btn reference-mobile-proxy" data-dock="scan" aria-controls="dockBody" aria-expanded="false" title="Piyasa tarayıcısı" aria-label="Piyasa tarayıcısı"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><path d="m12 12 6-6"/><circle cx="9" cy="16" r="1" fill="currentColor" stroke="none"/></svg><span>Radar</span></button>
+    <button type="button" class="mob-btn reference-mobile-proxy" id="mobilePineBtn" aria-haspopup="dialog" aria-controls="mobilePineMenu" aria-expanded="false" title="Pine ve strateji" aria-label="Pine ve strateji"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 6-5 6 5 6m8-12 5 6-5 6m-2-14-4 16"/></svg><span>Pine</span></button>
+    <button type="button" class="mob-btn reference-mobile-proxy" data-forward="chartSetBtn" aria-haspopup="dialog" aria-controls="chartSetModal" title="Arayüz, tema ve grafik ayarları" aria-label="Arayüz, tema ve grafik ayarları"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#workspaceGearIcon"/></svg><span>Ayarlar</span></button>
   </nav>
 </div>
 
+<dialog id="referenceExplore" class="mobile-bottom-sheet" aria-labelledby="referenceExploreTitle"><header class="mobile-bottom-head"><strong id="referenceExploreTitle">Keşfet</strong><button type="button" id="referenceExploreClose" aria-label="Kapat">×</button></header><div class="ref-explore-list"><button type="button" class="btn line" data-reference-action="#studioMetrics">Metrikler</button><button type="button" class="btn line" data-reference-action="#studioData">Veriler</button><button type="button" class="btn line" data-reference-action="#mobDock [data-mtab=news]">Haber ve takvim</button><button type="button" class="btn line" data-reference-action="#mobDock [data-dock=scan]">Piyasa radarı</button><button type="button" class="btn line" data-reference-action="#mobilePineBtn">Pine, strateji ve günlük</button><button type="button" class="btn line" data-reference-action="#studioAlerts">Alarmlar</button><button type="button" class="btn line" data-reference-action="#chartSetBtn">Ayarlar</button></div></dialog>
+<dialog id="referenceMetrics" class="modal workspace-dialog" aria-labelledby="referenceMetricsTitle"><header class="modal-hdr"><strong id="referenceMetricsTitle">Piyasa metrikleri</strong><button type="button" id="referenceMetricsClose" class="btn" aria-label="Kapat">×</button></header><div class="modal-body"><strong id="referenceMetricsSymbol"></strong><dl id="referenceMetricsRows"></dl></div></dialog>
 <dialog id="mobileDrawMenu" class="mobile-bottom-sheet" data-keep-pop aria-labelledby="mobileDrawTitle"><header class="mobile-bottom-head"><button id="mobileDrawBack" type="button" aria-label="Çizim gruplarına dön" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button><h2 id="mobileDrawTitle">Çizim araçları</h2><button id="mobileDrawClose" type="button" aria-label="Çizim menüsünü kapat">×</button></header><div class="mobile-draw-body"><div id="mobileDrawGroups"></div><div id="mobileDrawContent" hidden></div></div></dialog><dialog id="mobilePineMenu" class="mobile-bottom-sheet" data-keep-pop aria-labelledby="mobilePineTitle"><header class="mobile-bottom-head"><h2 id="mobilePineTitle">Pine ve strateji</h2><button id="mobilePineClose" type="button" aria-label="Pine menüsünü kapat">×</button></header><div class="mobile-pine-body"><div class="mobile-card-set"><button class="mobile-card" type="button" data-mobile-pine="pine"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 6-5 6 5 6m8-12 5 6-5 6m-2-14-4 16"/></svg><span>Pine Script</span></button><button class="mobile-card" type="button" data-mobile-pine="strat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v15h16M7 15l4-4 3 2 5-6m-4 0h4v4"/></svg><span>Strateji backtest</span></button><button class="mobile-card" type="button" data-mobile-pine="journal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h12a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm2 0v16m3-12h5m-5 4h5"/></svg><span>İşlem günlüğü</span></button><button class="mobile-card" type="button" data-mobile-pine="position"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v15h16M7 15l4-4 3 2 5-6m-7-1h7v6"/></svg><span>İşlemler</span></button></div></div></dialog>
 <dialog id="paperTicket" class="modal workspace-dialog" aria-labelledby="paperTicketTitle">
   <form id="paperForm">
@@ -2859,35 +2769,20 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
 </dialog>
 
 <dialog id="chartSetModal" class="modal cs-modal" aria-labelledby="chartSetTitle">
-  <header class="cs-hdr"><h2 id="chartSetTitle">PusulaChart Ayarları</h2><button id="chartSetClose" class="cs-x" type="button" aria-label="Kapat">✕</button></header>
+  <header class="cs-hdr"><h2 id="chartSetTitle">Ayarlar &amp; Arayüz Özelleştirme</h2><button id="chartSetClose" class="cs-x" type="button" aria-label="Kapat">✕</button></header>
   <div class="cs-main">
-    <nav class="cs-nav" id="chartSetTabs" aria-label="Ayar bölümleri">
-      <div class="cs-nav-group"><p>Grafik</p>
-        <button data-cstab="symbol">Grafik ve mumlar</button>
-        <button data-cstab="status">Durum çizgisi ve görünüm</button>
-        <button data-cstab="scales">Ölçekler ve çizgiler</button>
-        <button data-cstab="appearance">Arayüz düzeni</button>
-        <button data-cstab="themes">Temalar</button>
-      </div>
-      <div class="cs-nav-group"><p>Araç çubukları</p>
-        <button data-cstab="toolbar-top">Üst araç çubuğu</button>
-        <button data-cstab="toolbar-right">Sağ araç çubuğu</button>
-        <button data-cstab="toolbar-left">Sol araç çubuğu</button>
-        <button data-cstab="toolbar-bottom">Alt araç çubuğu</button>
-      </div>
-      <div class="cs-nav-group"><p>Piyasa</p>
-        <button data-cstab="venues">Veri kaynakları</button>
-        <button data-cstab="watch">İzleme listesi</button>
-        <button data-cstab="alerts">Alarmlar ve takvim</button>
-        <button data-cstab="news">Haberler</button>
-      </div>
-      <div class="cs-nav-group"><p>Uygulama</p>
-        <button data-cstab="profile">Profil ve yedekleme</button>
-        <button data-cstab="trade">İşlem tercihleri</button>
-      </div>
+    <nav class="cs-nav no-sb" id="chartSetTabs" aria-label="Ayar bölümleri">
+      <button type="button" data-cstab="chart"><svg class="ref-setting-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v18m10-18v18M5 7h4v8H5zm10 3h4v7h-4z"/></svg>Grafik Ayarları</button>
+      <button type="button" data-cstab="toolbar-top"><svg class="ref-setting-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM3 9h18"/></svg>Üst Araç Çubuğu</button>
+      <button type="button" data-cstab="toolbar-right"><svg class="ref-setting-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM16 4v16"/></svg>Sağ Araç Çubuğu</button>
+      <button type="button" data-cstab="toolbar-left"><svg class="ref-setting-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM8 4v16"/></svg>Sol Araç Çubuğu</button>
+      <button type="button" data-cstab="toolbar-bottom"><svg class="ref-setting-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM3 15h18"/></svg>Alt Araç Çubuğu</button>
+      <button type="button" data-cstab="themes"><svg class="ref-setting-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18h2a2 2 0 0 0 1-4c-1-1 0-3 2-3h2c2 0 3-2 2-4a9 9 0 0 0-9-7zM7 11h.01M10 7h.01M15 7h.01"/></svg>Temalar</button>
+      <button type="button" data-cstab="social"><svg class="ref-setting-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11l10-5M7 13l10 5M7 12a2 2 0 1 0-4 0 2 2 0 0 0 4 0ZM21 5a2 2 0 1 0-4 0 2 2 0 0 0 4 0ZM21 19a2 2 0 1 0-4 0 2 2 0 0 0 4 0"/></svg>Sosyal Bağlantı</button>
+      <button type="button" data-cstab="profile"><svg class="ref-setting-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z"/></svg>Profil Ayarları</button>
     </nav>
-    <div class="cs-mobile-nav"><select class="sel" id="csMobileTabs" aria-label="Ayar bölümü"></select></div>
     <section class="cs-body" aria-labelledby="csTabTitle" id="csScroller">
+      <button id="csGraphBack" type="button" class="btn line" hidden>← Geri</button>
       <h3 id="csTabTitle" tabindex="-1"></h3>
       <div id="chartSetBody"></div>
       <div id="csVenuePane" class="hidden">
@@ -5515,12 +5410,20 @@ let fAxisCalendar = new Intl.DateTimeFormat('sv-SE', { timeZone: TZ, year:'numer
 let fAxisMonth = new Intl.DateTimeFormat('tr-TR', { timeZone: TZ, month:'short' });
 let fFull = new Intl.DateTimeFormat('tr-TR', { timeZone: TZ, day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
 function rebuildFmt() { const z = (state && state.set && state.set.tz) || TZ;
-  fHM = new Intl.DateTimeFormat('tr-TR', { timeZone: z, hour: '2-digit', minute: '2-digit', hour12: false });
-  fHMS = new Intl.DateTimeFormat('tr-TR', { timeZone: z, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
-  fDM = new Intl.DateTimeFormat('tr-TR', { timeZone: z, day: '2-digit', month: 'short' });
+  const {clock12,axisDate,axisWeekday}=state?.set || {};
+  fHM = new Intl.DateTimeFormat('tr-TR', { timeZone: z, hour: '2-digit', minute: '2-digit', hour12: Boolean(clock12) });
+  fHMS = new Intl.DateTimeFormat('tr-TR', { timeZone: z, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: Boolean(clock12) });
+  const dateOptions={timeZone:z,day:'2-digit',month:axisDate==='text'||!axisDate||axisDate==='compact'?'short':'2-digit'};
+  if (axisDate && axisDate!=='compact') dateOptions.year=axisDate==='iso'?'numeric':'2-digit';
+  if (axisWeekday) dateOptions.weekday='short';
+  const dateFormat=new Intl.DateTimeFormat('tr-TR',dateOptions);
+  fDM=axisDate==='iso' ? {format:time=>{
+    const parts=Object.fromEntries(dateFormat.formatToParts(time).map(({type,value})=>[type,value]));
+    return (parts.weekday ? parts.weekday+' ' : '')+[parts.year,parts.month,parts.day].join('-');
+  }} : dateFormat;
   fAxisCalendar = new Intl.DateTimeFormat('sv-SE', {timeZone:z, year:'numeric', month:'2-digit', day:'2-digit'});
   fAxisMonth = new Intl.DateTimeFormat('tr-TR', {timeZone:z, month:'short'});
-  fFull = new Intl.DateTimeFormat('tr-TR', { timeZone: z, day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }); if (typeof updateLiveClock === 'function') updateLiveClock(); }
+  fFull = new Intl.DateTimeFormat('tr-TR', { timeZone: z, day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: Boolean(clock12) }); if (typeof updateLiveClock === 'function') updateLiveClock(); }
 const esc = (s) => String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const normTr = (s) => String(s || '').replace(/[İIıi]/g,'I').replace(/[Şş]/g,'S').replace(/[Ğğ]/g,'G').replace(/[Üü]/g,'U').replace(/[Öö]/g,'O').replace(/[Çç]/g,'C').toUpperCase();
 
@@ -5745,8 +5648,8 @@ function isBinanceTicker(symbol) {
 const DEF_STATE = {
   favoriteDrawTools: [], mobileDrawFavorites: [], indicatorPanesCollapsed: false, paneHeights: {}, arsiPaneHidden: false, hiddenIndicators: [], chartPresets: [],
   symKey: 'BTCUSDT', tfKey: '1G', type: 'candle', tool: 'cross', paused: false, magnet: false, magnetMode: 'off', keepDraw: false, hideInd: false, emoji: '🚀', savedDrawDef: {}, showDraw: true,
-  theme: 'dark', workspaceLook: 'classic', splitLayout: '1', splitPanes: [], splitActive: 0,
-  splitSync: {symbol:false,timeframe:false,cursor:false,range:false}, splitTimeRange:null, splitViewports: [], indScale: {}, sideTab: 'watch', sideOpen: false, sideWidth: 460,
+  theme: 'dark-basalt', studio: {}, splitLayout: '1', splitPanes: [], splitActive: 0,
+  splitSync: {symbol:false,timeframe:false,cursor:false,range:false}, splitTimeRange:null, splitViewports: [], indScale: {}, sideTab: 'watch', sideOpen: false, sideWidth: 280,
   ind: { elliott: false, czf: true, arsiMtf: true, ma: false, ema: false, bb: false, vwap: false, rsi: false, spotTaker: false, hyperLiq: false },
   indAppearance: {}, indicatorDefaults: {}, modCfg: {},
   indCfg: {
@@ -11050,7 +10953,7 @@ mobileDock.addEventListener('click',event=>{
     mobilePineDialog.showModal();
     button.setAttribute('aria-expanded','true');
   } else if (button.dataset.mtab) openSideTab(button.dataset.mtab,true);
-  else if (button.dataset.forward === 'chartSetBtn') openChartSetModal('appearance');
+  else if (button.dataset.forward === 'chartSetBtn') openChartSetModal('chart');
   else if (button.dataset.forward) $('#'+button.dataset.forward).click();
 });
 
@@ -11729,19 +11632,27 @@ $('#ctypePop').addEventListener('click', (e) => {
   state.type = b.dataset.ct; saveState(); syncCtypeIcon(); closeAllPops(); sched();
 });
 
-let activeCsTab = 'symbol', csReturnFocus = null;
+let activeCsTab = 'chart', csReturnFocus = null;
 const csGet = (o, p) => p.split('.').reduce((a, k) => (a == null ? a : a[k]), o);
 function csSet(o, p, v) { const ks = p.split('.'); let a = o; for (let i = 0; i < ks.length - 1; i++) a = a[ks[i]] = a[ks[i]] || {}; a[ks[ks.length - 1]] = v; }
 const symModeOf = () => { const S = state.set, a = S.lblLast !== false, b = S.lnLast !== false; return a && b ? 'both' : a ? 'value' : b ? 'line' : 'hidden'; };
 const prevModeOf = () => { const S = state.set; return S.lblPrev && S.lnPrev ? 'both' : S.lblPrev ? 'label' : S.lnPrev ? 'line' : 'hidden'; };
-const CSPECIAL = { symMode: symModeOf, prevMode: prevModeOf };
+const CSPECIAL = { symMode: symModeOf, prevMode: prevModeOf, clock12:()=>Boolean(state.set.clock12), axisDate:()=>state.set.axisDate || 'compact' };
 const csv = (k) => CSPECIAL[k] ? CSPECIAL[k]() : k === 'type' ? state.type : csGet(state.set, k);
-const CS_PREVIEW_KEYS = ['set', 'type', 'theme', 'workspaceLook', 'studio', 'sideWidth', 'magnet', 'magnetMode', 'showDraw', 'wlCols', 'calPrefs', 'newsPop', 'newsTr', 'newsSourcesOff', 'flowVenues'];
+const CS_PREVIEW_KEYS = ['set', 'type', 'theme', 'studio', 'sideWidth', 'magnet', 'magnetMode', 'showDraw', 'wlCols', 'calPrefs', 'newsPop', 'newsTr', 'newsSourcesOff', 'flowVenues'];
 const csDialog = $('#chartSetModal');
-const csMobileTabs = $('#csMobileTabs');
-for (const tab of $$('#chartSetTabs [data-cstab]')) csMobileTabs.add(new Option(tab.textContent, tab.dataset.cstab));
-csMobileTabs.addEventListener('change', () => activateCsTab(csMobileTabs.value));
-function openChartSetModal(tab = 'symbol') {
+const chartSettingSections = {
+  symbol:['Sembol','Mumlar, temel hat, kenarlıklar ve fitiller','M7 3v18m10-18v18M5 7h4v8H5zm10 3h4v7h-4z'],
+  status:['Durum çizgisi','Finansal araç, OHLC ve gösterge değerleri','M3 5h18M3 10h11M3 15h16M3 20h9'],
+  scales:['Ölçekler ve çizgiler','Fiyat ölçeği, zaman dilimi ve çizgiler','M6 3v18h15M6 7h4m-4 5h4m-4 5h4'],
+  canvas:['Kanvas','Arka plan, ızgara, filigran ve grafik tuşları','M3 4h18v16H3zM6 16l4-5 4 3 4-6'],
+  trade:['İşlem','Al/Sat tuşları, sesler, pozisyonlar ve emirler','M4 17l6-6 4 3 6-8M15 6h5v5'],
+  alerts:['Alarmlar','Alarm çizgileri, fiyat etiketleri ve bildirimler','M5 16h14l-2-4V9a5 5 0 1 0-10 0v3zM10 19a2 2 0 0 0 4 0'],
+  events:['Olaylar','Ekonomik takvim ve haber işaretleri','M3 6h18v15H3zM7 3v6m10-6v6M3 11h18']
+};
+const chartServiceSections={venues:'Veri kaynakları',watch:'İzleme listesi',calendar:'Ekonomik takvim',news:'Haberler'};
+const settingsIcon=path=>`<svg class="ref-setting-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
+function openChartSetModal(tab = 'chart') {
   if (!csDialog.open) {
     csReturnFocus = document.activeElement;
     closeAllPops();
@@ -11758,23 +11669,27 @@ function openChartSetModal(tab = 'symbol') {
   $('#csTabTitle').focus();
 }
 function activateCsTab(tab) {
-  activeCsTab = tab;
-  csMobileTabs.value = tab;
-  $('#csTabTitle').textContent = $(`#chartSetTabs [data-cstab="${tab}"]`).textContent;
-  $$('#chartSetTabs button').forEach(b => {
-    const active = b.dataset.cstab === tab;
-    b.classList.toggle('on', active);
-    if (active) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
-  });
+  const section=chartSettingSections[tab], service=chartServiceSections[tab];
+  const nav=$(`#chartSetTabs [data-cstab="${tab}"]`);
+  if (!section && !service && !nav) return;
+  activeCsTab=tab;
+  $('#csGraphBack').hidden=!section && !service;
+  $('#csTabTitle').textContent=section?.[0] || service || nav.textContent;
+  for (const button of $$('#chartSetTabs button')) {
+    const active=button===nav || (!nav && button.dataset.cstab==='chart');
+    button.classList.toggle('on',active);
+    if (active) button.setAttribute('aria-current','true');
+    else button.removeAttribute('aria-current');
+  }
   $('#csTpl').classList.toggle('hidden', !['symbol','status','scales'].includes(tab));
-  for (const [id, key] of [['csVenuePane','venues'],['csWatchPane','watch'],['csCalendarPane','alerts'],['csNewsPane','news'],['csProfilePane','profile']]) {
+  for (const [id, key] of [['csVenuePane','venues'],['csWatchPane','watch'],['csCalendarPane','calendar'],['csNewsPane','news'],['csProfilePane','profile']]) {
     $('#' + id).classList.toggle('hidden', tab !== key);
   }
   if (tab === 'venues') { renderFlowVenues(); renderConnectionTiles(); }
   if (tab === 'watch') renderWlColsGrid();
-  if (tab === 'alerts') renderCalSettings();
+  if (tab === 'calendar') renderCalSettings();
   if (tab === 'news') renderNewsSettings();
-  if (tab === 'alerts' || tab === 'news') renderChartEventSettings();
+  if (tab === 'calendar' || tab === 'news') renderChartEventSettings();
   renderChartSetModal();
   $('#csScroller').scrollTop = 0;
 }
@@ -11821,7 +11736,10 @@ function renderChartSetModal() {
   const ROW = (lab, inner) => `<div class="cs-row"><span>${lab}</span><span class="cs-cols">${inner}</span></div>`;
   const VIS = [['always', 'Her zaman görünür'], ['hover', 'Fare geldiğinde görünür'], ['never', 'Asla görünmez']];
   const T = activeCsTab; let h = '';
-  if (T === 'symbol') {
+  if (T === 'chart') {
+    h='<div class="ref-settings-list">'+Object.entries(chartSettingSections).map(([key,[label,detail,icon]])=>
+      `<button type="button" class="ref-settings-card" data-chart-section="${key}">${settingsIcon(icon)}<span><b>${label}</b><small>${detail}</small></span>${settingsIcon('m9 6 6 6-6 6')}</button>`).join('')+'</div>';
+  } else if (T === 'symbol') {
     h = SEC('Mumlar') + SL('Grafik tipi', 'type', Object.entries(CTYPE_NAMES)) + CK('Önceki kapanışa göre çubuk rengi', 'pcColor') +
       ROW('Yükselen / Düşen ana renk', CL('upCol', UP) + CL('dnCol', DN)) +
       CKC('Temel hat', 'bodyOn', CL('bodyUp', UP) + CL('bodyDn', DN)) + CKC('Kenarlar', 'borderOn', CL('borderUp', UP) + CL('borderDn', DN)) + CKC('Fitil', 'wickOn', CL('wickUp', UP) + CL('wickDn', DN)) +
@@ -11833,7 +11751,8 @@ function renderChartSetModal() {
       `<div class="cs-row"><label class="cs-ck"><input type="checkbox" data-cs="stat.title" ${csv('stat.title') ? 'checked' : ''}><i></i><span>Başlık</span></label><select class="sel" data-cs="stat.titleMode"><option value="name" ${csv('stat.titleMode') === 'name' ? 'selected' : ''}>Ad</option><option value="sym" ${csv('stat.titleMode') === 'sym' ? 'selected' : ''}>Kısaltma</option><option value="desc" ${csv('stat.titleMode') === 'desc' ? 'selected' : ''}>Açıklama</option></select></div>` +
       CK('Açık piyasa durumu', 'stat.market') + CK('Grafik değerleri (A·Y·D·K)', 'stat.vals') + CK('Çubuk değişim değeri', 'stat.chg') + CK('Hacim', 'stat.vol') + CK('Son gün değişim değerleri', 'stat.dayChg') + CK('Al/Sat tuşları', 'stat.buySell', 'Alış ve satış düğmelerini doğrudan grafikte gösterir (Risk Hesaplayıcı\'yı açar)') +
       SEC('Göstergeler') + CK('Başlıklar', 'stat.inds') + CK('Girdiler', 'stat.indInputs', '', 1) + CK('Değerler', 'stat.indVals') + CK('Üst sol gösterge etiketleri', 'showLegend');
-    h += SEC('Grafik görünümü') + `<div class="cs-row"><span>Arkaplan</span><span class="cs-cols"><select class="sel" data-cs="bgMode"><option value="solid" ${csv('bgMode') === 'solid' ? 'selected' : ''}>Katı</option><option value="grad" ${csv('bgMode') === 'grad' ? 'selected' : ''}>Gradyan</option></select>${CL('bgCol', '#0d1117')}</span></div>` +
+  } else if (T === 'canvas') {
+    h = SEC('Grafik görünümü') + `<div class="cs-row"><span>Arkaplan</span><span class="cs-cols"><select class="sel" data-cs="bgMode"><option value="solid" ${csv('bgMode') === 'solid' ? 'selected' : ''}>Katı</option><option value="grad" ${csv('bgMode') === 'grad' ? 'selected' : ''}>Gradyan</option></select>${CL('bgCol', '#0d1117')}</span></div>` +
       CKC('Dikey ızgara çizgileri', 'vGrid', CL('gridCol', '#1f2733')) + CKC('Yatay ızgara çizgileri', 'hGrid', '') + CK('Izgara (ana anahtar)', 'grid') +
       ROW('Bölme ayırıcıları', CL('sepCol', '#2a3342')) +
       ROW('Artı işareti', `<select class="sel" data-cs="crossStyle" style="min-width:90px">${[['dashed', 'Kesikli'], ['dotted', 'Noktalı'], ['solid', 'Düz']].map(o => `<option value="${o[0]}" ${csv('crossStyle') === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>${CL('crossCol', '#8b93a7')}`) + CK('Artı imleci (crosshair)', 'cross') +
@@ -11849,9 +11768,16 @@ function renderChartSetModal() {
       SEC('Fiyat etiketleri ve çizgileri') + CK('Örtüşen etiketleri göster', 'overlap') + CK('Artı butonu', 'plusBtn') + CK('Çubuğun kapanışına geri sayım', 'countdown') +
       `<div class="cs-row"><span>Sembol</span><span class="cs-cols"><select class="sel" data-cs="symMode">${[['both', 'Değer, çizgi'], ['value', 'Değer'], ['line', 'Çizgi'], ['hidden', 'Gizli']].map(o => `<option value="${o[0]}" ${symModeOf() === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>${CL('lastCol', UP)}</span></div>` +
       `<div class="cs-row"><span>Önceki gün kapanışı</span><span class="cs-cols"><select class="sel" data-cs="prevMode">${[['hidden', 'Gizli'], ['both', 'Etiket ve çizgi'], ['line', 'Çizgi'], ['label', 'Etiket']].map(o => `<option value="${o[0]}" ${prevModeOf() === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>${CL('prevCol', '#9aa4b5')}</span></div>` +
-      CK('Yüksek / düşük çizgileri', 'lnHiLo') + CK('Yüksek / düşük etiketleri', 'lblHiLo') + CK('Alarm fiyat etiketleri', 'lblAlarm');
-  } else if (T === 'appearance') {
-    h = renderWorkspaceLooks();
+      CK('Yüksek / düşük çizgileri', 'lnHiLo') + CK('Yüksek / düşük etiketleri', 'lblHiLo') + CK('Alarm fiyat etiketleri', 'lblAlarm') +
+      SEC('Zaman ölçeği')+CK('Haftanın günlerini göster','axisWeekday')+
+      SL('Tarih biçimi','axisDate',[['compact','05 Ara'],['numeric','05.12.26'],['text','05 Ara 26'],['iso','2026-12-05']])+
+      SL('Saat biçimi','clock12',[['false','24 saat'],['true','12 saat']]);
+  } else if (T === 'events') {
+    h=CK('Ekonomik takvim işaretleri','ev.econ')+CK('Haber işaretleri','ev.news')+
+      '<div class="ref-settings-list"><button type="button" class="ref-settings-card" data-chart-section="calendar">Takvim ayarları</button><button type="button" class="ref-settings-card" data-chart-section="news">Haber ayarları</button></div>';
+  } else if (T === 'social') {
+    h='<div class="ref-settings-list"><button type="button" class="ref-settings-card" id="referenceWorkspaceShare">Cihaz eşitleme ve davet kodu</button></div>';
+
   } else if (T === 'themes') {
     h=renderStudioPalette()+themePalette(state.theme);
   } else if (T.startsWith('toolbar-')) {
@@ -11878,8 +11804,9 @@ function csApply(k, val) {
   else if (k === 'showDraw') { state.showDraw = val; renderLeftTools(); }
   else if (k === 'symMode') { S.lblLast = val === 'both' || val === 'value'; S.lnLast = val === 'both' || val === 'line'; S.last = S.lblLast || S.lnLast; }
   else if (k === 'prevMode') { S.lblPrev = val === 'both' || val === 'label'; S.lnPrev = val === 'both' || val === 'line'; }
+  else if (k === 'clock12') { S.clock12=val===true || val==='true'; rebuildFmt(); }
   else if (k === 'axisLeft') S.axisLeft = val === true || val === 'true';
-  else { csSet(S, k, val); if (k === 'tz') rebuildFmt(); if (k === 'log' || k === 'invert' || k === 'scaleMode') view.manual = null; if (k === 'stat.buySell') { /* ortak anahtar */ } }
+  else { csSet(S, k, val); if (['tz','clock12','axisDate','axisWeekday'].includes(k)) rebuildFmt(); if (k === 'log' || k === 'invert' || k === 'scaleMode') view.manual = null; if (k === 'stat.buySell') { /* ortak anahtar */ } }
   saveState(); sched(); syncCorner();
 }
 function closeChartSettings(commit) {
@@ -11905,7 +11832,6 @@ function closeChartSettings(commit) {
   const workerChanged = commit && CFG.worker !== worker;
   if (!commit) {
     Object.assign(state, csSnap);
-    applyWorkspaceLook(state.workspaceLook);
     applyStudioToolbar();
     applyTheme(state.theme, false);
     view.manual = null;
@@ -11913,13 +11839,14 @@ function closeChartSettings(commit) {
     renderWatchlist(); renderCalendar(); renderNewsList();
   }
   csSnap = null;
+  syncReferenceAvatar();
   if (csDialog.contains($('#alertPop'))) finishAlertPop();
   csDialog.close();
   scheduleChartCalendar();
   registerTimelineNews([],cachedNews);
   scheduleChartNews();
   const focusTarget = csReturnFocus?.getClientRects().length ? csReturnFocus :
-    ['#chartSetBtn','#studioSettings','#mobDock [data-forward=chartSetBtn]'].map(selector=>$(selector)).find(button=>button.getClientRects().length);
+    ['#chartSetBtn','#referenceExploreBtn'].map(selector=>$(selector)).find(button=>button.getClientRects().length);
   focusTarget?.focus();
   if (!commit) return;
   syncSpotTaker();
@@ -11929,6 +11856,16 @@ function closeChartSettings(commit) {
   if (newsChanged) { renderNewsList(); loadNews(false); }
 }
 $('#chartSetBtn').onclick = () => openChartSetModal();
+$('#csGraphBack').onclick=()=>activateCsTab('chart');
+$('#chartSetBody').addEventListener('click',event=>{
+  const section=event.target.closest('[data-chart-section]');
+  if (section) { activateCsTab(section.dataset.chartSection); $('#csTabTitle').focus(); }
+  if (event.target.closest('#referenceWorkspaceShare')) {
+    closeChartSettings(false);
+    $('#chartPresetBtn').click();
+    $('#workspaceSync').open=true;
+  }
+});
 $('#chartSetClose').onclick = $('#chartSetCancel').onclick = () => closeChartSettings(false);
 $('#chartSetDone').onclick = () => closeChartSettings(true);
 csDialog.addEventListener('cancel', e => { e.preventDefault(); closeChartSettings(false); });
@@ -11950,14 +11887,14 @@ const CS_TPL = {
   reset: () => { state.set = JSON.parse(JSON.stringify(DEF_STATE.set)); state.type = 'candle'; },
   pro: () => { Object.assign(state.set, { bodyUp: '#26a69a', bodyDn: '#ef5350', borderUp: '#26a69a', borderDn: '#ef5350', wickUp: '#26a69a', wickDn: '#ef5350', upCol: '#26a69a', dnCol: '#ef5350', grid: true, hGrid: true, vGrid: false, vol: true, crossStyle: 'dashed', countdown: true, lnPrev: true, lblPrev: true }); state.set.stat = Object.assign({}, state.set.stat, { title: true, market: true, vals: true, chg: true }); },
   min: () => { Object.assign(state.set, { grid: false, vol: false, watermark: false, lnLast: true, lblLast: true, countdown: false }); state.set.stat = Object.assign({}, state.set.stat, { vals: false, chg: false, vol: false, dayChg: false }); },
-  dark: () => applyTheme('night', false),
-  light: () => applyTheme('ice', false)
+  dark: () => applyTheme('dark-basalt', false),
+  light: () => applyTheme('light-plaster', false)
 };
 $('#csTpl').onchange = (e) => { const f = CS_TPL[e.target.value]; e.target.value = ''; if (!f) return; f(); view.manual = null; rebuildFmt(); syncCtypeIcon(); saveState(); renderChartSetModal(); sched(); syncCorner(); toast('Şablon uygulandı.'); };
 
 /* ---- fiyat/zaman ekseni köşesi: A · L · ⚙ + ölçek menüsü ---- */
 const corner = document.createElement('div'); corner.id = 'scaleCorner';
-corner.innerHTML = '<button data-sc="auto" title="Otomatik ölçek (eksene çift tık)">A</button><button data-sc="log" title="Logaritmik ölçek (Alt+L)">L</button><button data-sc="menu" title="Grafik ayarları"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33h0a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51h0a1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82v0a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg></button>';
+corner.innerHTML = '<button data-sc="auto" title="Otomatik ölçek (eksene çift tık)">O</button><button data-sc="log" title="Logaritmik ölçek (Alt+L)">L</button><button data-sc="menu" title="Grafik ayarları"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33h0a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51h0a1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82v0a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg></button>';
 cw.appendChild(corner);
 const smenu = document.createElement('div'); smenu.id = 'scaleMenu'; smenu.className = 'hidden'; cw.appendChild(smenu);
 let smOpen = { lbl: false, ln: false };
@@ -12061,14 +11998,6 @@ rebuildFmt(); syncCorner();
 
 
 /* ======================== TEMA SİSTEMİ (pastel paletler) ======================== */
-function darkTheme(id, name, palette) {
-  const [bg,surface,muted,border,accent,up,down] = palette;
-  return {id,name,tone:'dark',p:{
-    bg,surface,muted,border,accent,up,down,text:'#F0F2F5',textMuted:'#ACB4C1',
-    warning:'#E9B76A',info:accent
-  }};
-}
-
 const THEMES = [
   {id:'dark-basalt',name:'Klasik Koyu',tone:'dark',p:{bg:'#07090E',surface:'#131926',muted:'#161D2C',border:'#161D2C',text:'#FFFFFF',textMuted:'#7E8BA3',accent:'#38BDF8',up:'#00E676',down:'#FF2E55',warning:'#FFC107',info:'#38BDF8',chart:'#07090E',grid:'rgba(255, 255, 255, 0.055)',line:'rgba(255, 255, 255, 0.14)',selection:'rgba(255, 255, 255, 0.11)'}},
   {id:'dark-indigo',name:'Gece Safiri',tone:'dark',p:{bg:'#050A18',surface:'#0F1C3C',muted:'#12224A',border:'#12224A',text:'#FFFFFF',textMuted:'#7693C9',accent:'#3B82F6',up:'#00F5A0',down:'#FF3366',warning:'#F472B6',info:'#60A5FA',chart:'#050A18',grid:'rgba(147, 197, 253, 0.065)',line:'rgba(147, 197, 253, 0.20)',selection:'rgba(96, 165, 250, 0.18)'}},
@@ -12082,33 +12011,6 @@ const THEMES = [
   {id:'light-sage',name:'Botanik Mermer',tone:'light',p:{bg:'#F4FDF8',surface:'#D4EDDE',muted:'#E3F5EA',border:'#E3F5EA',text:'#041A10',textMuted:'#4E7D68',accent:'#0D7A6E',up:'#048A5A',down:'#DC144C',warning:'#D97706',info:'#0D7A6E',chart:'#F4FDF8',grid:'rgba(6, 36, 23, 0.072)',line:'rgba(6, 36, 23, 0.16)',selection:'rgba(6, 36, 23, 0.10)'}},
   {id:'light-marble',name:'Porselen Lavanta',tone:'light',p:{bg:'#FBF9FF',surface:'#E3D9FA',muted:'#EFE8FC',border:'#EFE8FC',text:'#15092E',textMuted:'#755FA3',accent:'#6D28D9',up:'#009966',down:'#D81B60',warning:'#EA580C',info:'#7C3AED',chart:'#FBF9FF',grid:'rgba(28, 12, 62, 0.072)',line:'rgba(28, 12, 62, 0.16)',selection:'rgba(28, 12, 62, 0.10)'}},
   {id:'light-sunrise',name:'Gün Doğumu',tone:'light',p:{bg:'#FFFCF7',surface:'#F7E0CC',muted:'#FCEEE1',border:'#FCEEE1',text:'#1A0D06',textMuted:'#8C6850',accent:'#EA580C',up:'#129A3E',down:'#E01A4F',warning:'#1D4ED8',info:'#EA580C',chart:'#FFFCF7',grid:'rgba(34, 18, 9, 0.072)',line:'rgba(34, 18, 9, 0.16)',selection:'rgba(34, 18, 9, 0.10)'}},
-  { id:'dark',   name:'Klasik Koyu',      tone:'dark',  desc:'Orijinal PusulaChart koyu teması', sw:['#080b10','#0e1218','#e3a857','#2fb88a','#ef5f6b'] },
-  { id:'light',  name:'Klasik Açık',      tone:'light', desc:'Orijinal açık tema', sw:['#e9edf3','#ffffff','#a8691a','#0f9d6e','#d6394a'] },
-  darkTheme('mist','Gece Sis',['#0A0D12','#11151D','#19202C','#293445','#38BDF8','#34D399','#FB7185']),
-  darkTheme('deep-ocean','Derin Okyanus',['#07101C','#0D1A2D','#172941','#2A4058','#60A5FA','#2DD4BF','#FDA4AF']),
-  darkTheme('coal-ink','Kömür Mürekkep',['#101010','#171717','#232323','#373737','#F59E0B','#4ADE80','#FB923C']),
-  {id:'morning-cloud',name:'Sabah Bulutu',tone:'light',p:{bg:'#F5F7FA',surface:'#FFFFFF',muted:'#EEF2F6',border:'#D6DFEA',text:'#0F172A',textMuted:'#526174',accent:'#0284C7',up:'#059669',down:'#E11D48',warning:'#A16207',info:'#2563EB'}},
-  {id:'glacier-air',name:'Buzul Havası',tone:'light',p:{bg:'#EDF4F8',surface:'#FFFFFF',muted:'#E7F0F5',border:'#C8DCE6',text:'#0B253A',textMuted:'#4E6B82',accent:'#0284C7',up:'#0D9488',down:'#E11D48',warning:'#A16207',info:'#1178A3'}},
-  {id:'warm-paper',name:'Sıcak E-Kâğıt',tone:'light',p:{bg:'#F6F3EC',surface:'#FFFEFA',muted:'#F1ECE2',border:'#DDD4C5',text:'#1C1917',textMuted:'#6B655E',accent:'#A85A06',up:'#15803D',down:'#DC2626',warning:'#A16207',info:'#476783'}},
-  { id:'night',  name:'Gece Pudrası',     tone:'dark',  desc:'Düşük göz yorgunluklu gece teması', p:{bg:'#10161F',surface:'#18212C',muted:'#243140',border:'#304052',text:'#DCE5EF',textMuted:'#91A0B2',accent:'#9BB9D8',up:'#86C7B0',down:'#E6A0AA',warning:'#E9C28B',info:'#B9A8D5'} },
-  { id:'ice',    name:'Buz Denimi',       tone:'light', desc:'Ferah, gündüz için temiz açık tema', p:{bg:'#F5F7FA',surface:'#FFFFFF',muted:'#EEF2F6',hover:'#E4EDF6',border:'#D5DEE8',text:'#263445',textMuted:'#6F7E90',accent:'#6F96BC',up:'#66AD91',down:'#D98791',warning:'#D4A858',info:'#9A87BE'} },
-  { id:'oxygen', name:'Bol Oksijen',      tone:'light', desc:'Canlı yeşil, yüksek netlik ve kontrast', p:{bg:'#E8F6EC',surface:'#FBFFFC',muted:'#D5EEDC',hover:'#BFE2CA',border:'#86C39A',text:'#173B27',textMuted:'#4B725A',accent:'#2F8F5B',up:'#168B58',down:'#B94F5D',warning:'#B87A1F',info:'#417BB5'} },
-  { id:'autumn', name:'Pastel Sonbahar',  tone:'light', desc:'Daha sıcak, keskin tarçın ve zeytin paleti', p:{bg:'#F7EBDD',surface:'#FFFDF9',muted:'#F0D7BA',hover:'#E7C39A',border:'#D39A63',text:'#3B2419',textMuted:'#744836',accent:'#B96230',up:'#517E42',down:'#B53E4D',warning:'#AB6C00',info:'#715AA8'} },
-  { id:'ocean',  name:'Okyanus Gecesi',   tone:'dark',  desc:'Derin petrol mavisi koyu tema', p:{bg:'#0B1A20',surface:'#11252D',muted:'#1A333D',border:'#2A4652',text:'#D7E8EC',textMuted:'#86A3AD',accent:'#7FC4CF',up:'#7CCFAE',down:'#E49AA0',warning:'#E8C07F',info:'#B3A5D6'} },
-  { id:'amoled', name:'AMOLED Siyah',     tone:'dark',  desc:'Saf siyah zemin, OLED telefonlar için', p:{bg:'#000000',surface:'#0C0F14',muted:'#171C24',border:'#262E3A',text:'#E3EAF2',textMuted:'#8C99AA',accent:'#9BB9D8',up:'#86C7B0',down:'#E6A0AA',warning:'#E9C28B',info:'#B9A8D5'} },
-  { id:'paper',  name:'Kağıt & Mürekkep', tone:'light', desc:'Sıcak kağıt zemin, yüksek kontrast metin', p:{bg:'#F4F1EA',surface:'#FFFFFF',muted:'#ECE8DF',hover:'#E2DDD0',border:'#D6D0C2',text:'#1F2933',textMuted:'#667085',accent:'#3F6F8F',up:'#3F9A78',down:'#CB6A78',warning:'#C99A3A',info:'#8470B0'} },
-  darkTheme('classic-soft', 'Klasik - Yumuşak', ['#1B222A','#232C35','#2C3844','#414D59','#62B2A2','#40B75D','#E46664']),
-  darkTheme('red-rise', 'Kırmızı-Yükseliş', ['#1B1415','#24191D','#312128','#50313C','#F36C83','#F04764','#26AD96']),
-  darkTheme('mono', 'Monokrom', ['#101010','#191919','#242424','#414141','#D4D4D4','#F2F2F2','#858585']),
-  darkTheme('coral', 'Mercan', ['#191823','#242231','#302B3C','#51455D','#F8A379','#FFA871','#699DE8']),
-  darkTheme('sapphire', 'Safir', ['#101829','#161F33','#202D47','#354967','#629AFF','#397CFA','#F2759D']),
-  darkTheme('pomegranate', 'Nar Çiçeği', ['#1A1521','#241B2A','#32243A','#4D3559','#EC5D9F','#A9E136','#EC4F91']),
-  darkTheme('amber', 'Kehribar Terminal', ['#100C07','#1B140B','#292014','#4A3718','#F3AE25','#FFBA22','#F15C56']),
-  darkTheme('high-contrast', 'Yüksek Kontrast', ['#050505','#101010','#1D1D1D','#4D4D4D','#53BBFF','#39ACFF','#FFC52E']),
-  darkTheme('phosphor', 'Fosfor', ['#070D08','#0E1710','#18251A','#304D34','#45F553','#34EF4F','#E1E7E3']),
-  darkTheme('polar', 'Kutup Gecesi', ['#252B36','#2D3541','#374152','#4B566A','#A8C79A','#A7C39C','#CE8395']),
-  darkTheme('petrol', 'Petrol', ['#09232A','#0D2E36','#17404B','#2A5761','#54C2C0','#269F9D','#EE6661']),
-  darkTheme('coffee', 'Kahve', ['#1C150F','#271E17','#372920','#574135','#E9AD7C','#F4DCC4','#D5824D'])
 ];
 const THEME_MAP = Object.fromEntries(THEMES.map(t => [t.id, t]));
 const THEME_KEYS = ['--bg','--panel','--panel2','--panel3','--line','--fg','--muted','--accent','--accent-ink','--up','--down','--blue','--violet','--teal','--grid','--chart','--hover','--sel','--tag','--tag-ink','--warn'];
@@ -12122,7 +12024,17 @@ for (const t of THEMES) if (t.p) { const p = t.p, L = t.tone === 'light';
     '--accent': p.accent, '--accent-ink': _lum(p.accent) > .38 ? '#1b2430' : '#ffffff', '--up': p.up, '--down': p.down, '--blue': p.accent, '--violet': p.info, '--teal': p.up,
     '--grid': p.grid || _rgba(p.border, L ? .7 : .55), '--chart': p.chart || (L ? p.surface : p.bg), '--hover': L ? (p.hover || p.muted) : _rgba(p.text, .06), '--sel': p.selection || _rgba(p.accent, L ? .2 : .22),
     '--tag': L ? p.text : _mix(p.border, p.text, .12), '--tag-ink': L ? p.surface : p.text, '--warn': p.warning }; }
-function resolveThemeId(id) { return id === 'auto' ? (window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'ice' : 'night') : (THEME_MAP[id] ? id : 'dark'); }
+const formerThemes={
+  dark:'dark-basalt', light:'light-plaster', mist:'dark-basalt', 'deep-ocean':'dark-indigo', 'coal-ink':'dark-bronze',
+  'morning-cloud':'light-plaster','glacier-air':'light-glacier','warm-paper':'light-sand',night:'dark-titanium',
+  ice:'light-glacier',oxygen:'light-sage',autumn:'light-sunrise',ocean:'dark-pine',paper:'light-sand',
+  amoled:'dark-basalt',sapphire:'dark-indigo',pomegranate:'dark-plum',coral:'dark-bronze',coffee:'dark-bronze',
+  amber:'dark-bronze',polar:'dark-titanium',petrol:'dark-pine',phosphor:'dark-pine'
+};
+function resolveThemeId(id) {
+  if (id==='auto') return matchMedia('(prefers-color-scheme: light)').matches ? 'light-plaster' : 'dark-basalt';
+  return Object.hasOwn(THEME_MAP,id) ? id : Object.hasOwn(formerThemes,id) ? formerThemes[id] : 'dark-basalt';
+}
 function applyTheme(id, save = true) {
   const rid = resolveThemeId(id), T = THEME_MAP[rid], root = document.documentElement;
   THEME_KEYS.forEach(k => root.style.removeProperty(k));
@@ -12132,7 +12044,7 @@ function applyTheme(id, save = true) {
   readChartPalette();
   let mt = document.querySelector('meta[name=theme-color]'); if (!mt) { mt = document.createElement('meta'); mt.name = 'theme-color'; document.head.appendChild(mt); }
   mt.content = chartColor('--panel') || (T.tone === 'light' ? '#ffffff' : '#0e1218');
-  state.theme = id; if (save) saveState(); if (typeof sched === 'function') sched();
+  state.theme = id==='auto' ? id : rid; if (save) saveState(); if (typeof sched === 'function') sched();
 }
 if (window.matchMedia) matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (state.theme === 'auto') applyTheme('auto', false); });
 function themePalette(current) {
@@ -12149,67 +12061,9 @@ function themePalette(current) {
   ).join('')}<button type="button" class="th-card auto${current === 'auto' ? ' on' : ''}" title="Cihazın açık / koyu ayarını izler" aria-pressed="${current === 'auto'}" data-theme-pick="auto"><b>◐ Otomatik</b></button></div>`;
 }
 
-const workspaceLooks = {
-  studio: {name:'Stüdyo', description:'Kompakt ve kişiselleştirilebilir çalışma alanı'},
-  classic: {name:'Klasik', description:'PusulaChart’ın mevcut düzeni'},
-  command: {name:'Komut', description:'Tek sıra, kapsül biçimli araçlar'},
-  story: {name:'Hikâye', description:'Belirgin başlık, haber ve takvim'},
-  bento: {name:'Bento', description:'Grafik ve araçlar ayrı kartlarda'},
-  airy: {name:'Ferah', description:'Daha geniş boşluk, ince çerçeveler'},
-  balanced: {name:'Dengeli', description:'Sıkı yerleşim, belirgin kontroller'}
-};
-function applyWorkspaceLook(key, save = false) {
-  const look = Object.hasOwn(workspaceLooks,key) ? key : 'classic';
-  state.workspaceLook = look;
-  document.documentElement.dataset.workspaceLook = look;
-  for (const button of $$('[data-classic-workspace]')) button.hidden = look === 'classic';
-  if (save) saveState();
-  sched();
-}
-function renderWorkspaceLooks() {
-  const candles = [[27,10],[45,17],[25,20],[42,24],[38,40],[43,48],[32,60]];
-  const toolbar = '<i></i><i></i><i></i><i></i>';
-  const preview = key => '<span class="look-preview" data-preview="'+key+'" aria-hidden="true"><span class="look-top">'+toolbar+
-    '</span><span class="look-left">'+toolbar+'</span><span class="look-chart">'+
-    candles.map(([height,base])=>'<i style="--candle-height:'+height+'%;--candle-base:'+base+'%"></i>').join('')+
-    '</span><span class="look-right">'+toolbar+'</span><span class="look-base">'+toolbar+'</span></span>';
-  const cards = Object.entries(workspaceLooks).map(([key,look])=>
-    '<button type="button" class="workspace-look" data-workspace-pick="'+key+'" aria-pressed="'+(state.workspaceLook===key)+'">'+
-    preview(key)+'<b>'+esc(look.name)+'</b><small>'+esc(look.description)+'</small></button>').join('');
-  return '<div class="workspace-appearance"><section id="workspaceLookSection" aria-labelledby="workspaceLookTitle">'+
-    '<div class="appearance-heading"><h4 id="workspaceLookTitle" tabindex="-1">Arayüz düzeni</h4><button type="button" class="btn line" data-appearance-jump="workspaceThemeTitle">Renk paletleri</button></div>'+
-    '<div class="workspace-look-grid">'+cards+'</div></section>'+
-    '<section id="workspaceThemeSection" aria-labelledby="workspaceThemeTitle">'+
-    '<div class="appearance-heading"><h4 id="workspaceThemeTitle" tabindex="-1">Renk paleti</h4><button type="button" class="btn line" data-appearance-jump="workspaceLookTitle">Arayüz düzeni</button></div>'+
-    themePalette(state.theme)+'</section></div>';
-}
-$('#workspaceAppearanceBtn').onclick = () => openChartSetModal('appearance');
-for (const button of $$('[data-classic-workspace]')) {
-  button.onclick = () => {
-    applyWorkspaceLook('classic',true);
-    const focusTarget = matchMedia('(max-width:767px)').matches ? $('#mobDock [data-forward=chartSetBtn]') : $('#workspaceAppearanceBtn');
-    focusTarget?.focus();
-  };
-}
-$('#chartSetBody').addEventListener('click', event => {
-  const appearance = event.target.closest('[data-workspace-pick]');
-  if (appearance) {
-    applyWorkspaceLook(appearance.dataset.workspacePick,true);
-    for (const card of $$('#chartSetBody [data-workspace-pick]')) {
-      card.setAttribute('aria-pressed',String(card===appearance));
-    }
-    return;
-  }
-  const jump = event.target.closest('[data-appearance-jump]');
-  if (jump) {
-    const heading = $('#'+jump.dataset.appearanceJump);
-    heading.focus({preventScroll:true});
-    heading.scrollIntoView({block:'start'});
-  }
-});
 const studioToolbars = {
-  top:['#chartBrand','.symbox','#addChartSymbol','#compactFavBtn','.tf-tools','#ctypeBtn','#studioMetrics','#openIndModalBtn','#studioData','#topAlarmBtn','#replayBtn','#topUndoBtn','#topRedoBtn','#splitBtn','#studioProfile','#chartPresetBtn','#studioShot','#topFsBtn','#liveStatusBtn'],
-  right:['#btnWatch','#studioAlerts','#btnNews','#btnCal','#workspaceRail [data-dock=pine]','#workspaceRail [data-dock=strat]','#workspaceRail [data-dock=journal]','#workspaceRail [data-dock=position]','#workspaceRail [data-dock=scan]'],
+  top:['#chartBrand','.symbox','#addChartSymbol','#compactFavBtn','.tf-tools','#ctypeBtn','#studioMetrics','#openIndModalBtn','#studioData','#topAlarmBtn','#replayBtn','#topUndoBtn','#topRedoBtn','#referenceSearch','#splitBtn','#studioProfile','#chartPresetBtn','#studioShot','#topFsBtn','#liveStatusBtn'],
+  right:['#btnWatch','#workspaceRail [data-dock=scan]','#workspaceRail [data-dock=position]','#btnNews','#btnCal','#referenceLibrary','#referenceShare','#studioAlerts','#workspaceRail [data-dock=pine]','#workspaceRail [data-dock=strat]','#workspaceRail [data-dock=journal]'],
   left:['cursor','lines','fib','pattern','forecast','shapes','text','emoji'].map(id=>'#drawTools [data-ltg='+id+']').concat(
     ['measure','zoomin','zoomout'].map(id=>'#drawTools [data-lt='+id+']'),
     '#drawTools [data-fly=magnet]','#drawTools [data-lt=keep]','#drawTools [data-lt=lockAll]',
@@ -12243,9 +12097,22 @@ function applyStudioToolbar(group) {
     for (const selector of studioOrder(key)) {
       const element=$(selector);
       if (!element) continue;
-      element.toggleAttribute('data-studio-hidden',hidden[selector]===true);
-      const mobile=studioMobileTools[selector] && $(studioMobileTools[selector]);
-      mobile?.toggleAttribute('data-studio-hidden',hidden[selector]===true);
+      const options=prefs.tools?.[selector] || {};
+      const mobile=studioMobileTools[selector] ? $(studioMobileTools[selector]) : null;
+      for (const control of [element,mobile]) {
+        if (!control) continue;
+        control.toggleAttribute('data-studio-hidden',hidden[selector]===true);
+        control.toggleAttribute('data-compact-hidden',options.compact===false);
+        if (options.emphasis) control.dataset.toolEmphasis=options.emphasis;
+        else delete control.dataset.toolEmphasis;
+        if (options.tooltip===false && control.title) {
+          control.dataset.toolbarTitle=control.title;
+          control.removeAttribute('title');
+        } else if (options.tooltip!==false && control.dataset.toolbarTitle) {
+          control.title=control.dataset.toolbarTitle;
+          delete control.dataset.toolbarTitle;
+        }
+      }
       if (!parents.has(element.parentElement)) parents.set(element.parentElement,[]);
       parents.get(element.parentElement).push(element);
     }
@@ -12263,9 +12130,7 @@ function applyStudioToolbar(group) {
   }
   if (!group || group==='right') {
     $('#workspaceRail').toggleAttribute('data-studio-hidden',prefs.right===false);
-    // The desktop rail can be hidden while settings remain reachable from the header.
-    $('#studioSettings').toggleAttribute('data-studio-recovery',prefs.right===false);
-    const width=Number(state.sideWidth)||460;
+    const width=Number(state.sideWidth)||280;
     $('#rightPanel').style.width=Math.max(240,Math.min(width,innerWidth*.76,920))+'px';
   }
 }
@@ -12274,22 +12139,57 @@ function renderStudioToolbar(group) {
   const check=(label,key,value)=>`<label class="studio-option"><span>${label}</span><input type="checkbox" class="studio-switch" data-studio-option="${key}" ${value ? 'checked' : ''}></label>`;
   let controls=['left','right'].includes(group) ? check(studioGroupName[group]+' araç çubuğunu göster',group,prefs[group]!==false) : '';
   if (group==='right') {
-    controls+=`<label class="studio-option"><span>Panel genişliği</span><select class="sel" data-studio-option="width">${[['','Özel'],[280,'Dar'],[460,'Standart'],[640,'Geniş']].map(([value,label])=>`<option value="${value}" ${value===state.sideWidth ? 'selected' : ''}>${label}</option>`).join('')}</select></label>`;
+    controls+=`<label class="studio-option"><span>Panel genişliği</span><select class="sel" data-studio-option="width">${[['','Özel'],[240,'Dar'],[280,'Standart'],[460,'Geniş']].map(([value,label])=>`<option value="${value}" ${value===state.sideWidth ? 'selected' : ''}>${label}</option>`).join('')}</select></label>`;
   }
   if (group==='bottom') controls+=check('Tarih etiketleri','dates',prefs.dates!==false)+check('Saat etiketleri','times',prefs.times!==false)+
     check('Ekonomik takvim işaretleri','econ',state.set.ev.econ)+check('Haber işaretleri','news',state.set.ev.news);
   return controls+`<div class="studio-tools">${order.map((selector,index)=>{
     const node=$(selector);
     if (!node) return '';
-    const name=studioLabels[selector] || node.getAttribute('aria-label')?.split(' · ')[0] || node.title;
+    const name=studioLabels[selector] || node.getAttribute('aria-label')?.split(' · ')[0] || node.title || node.dataset.toolbarTitle;
     const move=(dir,arrow)=>{
       let next=index+dir;
       while (next>=0 && next<order.length && $(order[next])?.parentElement!==node.parentElement) next+=dir;
       return `<button type="button" class="studio-move" data-studio-move="${dir}" data-studio-target="${next}" data-studio-index="${index}" aria-label="${esc(name)} ${dir<0 ? 'yukarı' : 'aşağı'}" ${next<0||next>=order.length?'disabled':''}>${arrow}</button>`;
     };
-    return `<div class="studio-tool"><label><span>${esc(name)}</span><input type="checkbox" class="studio-switch" data-studio-tool="${esc(selector)}" ${hidden[selector]!==true?'checked':''}></label>${move(-1,'↑')}${move(1,'↓')}</div>`;
+    return `<div class="studio-tool"><label><span>${esc(name)}</span><input type="checkbox" class="studio-switch" data-studio-tool="${esc(selector)}" ${hidden[selector]!==true?'checked':''}></label><button type="button" class="studio-move" data-toolbar-detail="${esc(selector)}" aria-label="${esc(name)} ayarları">${settingsIcon('M12 8v8m-4-4h8M4 6h16v12H4z')}</button>${move(-1,'↑')}${move(1,'↓')}</div>`;
   }).join('')}</div><button type="button" class="btn line studio-reset" data-studio-reset>Bu çubuğu sıfırla</button>`;
 }
+function renderToolbarDetail(selector) {
+  const prefs=studioPrefs(), node=$(selector), opts=prefs.tools?.[selector] || {};
+  const label=studioLabels[selector] || node.getAttribute('aria-label')?.split(' · ')[0] || node.title || node.dataset.toolbarTitle;
+  const item=(key,text,checked)=>`<label class="studio-option"><span>${text}</span><input type="checkbox" class="studio-switch" data-tool-detail="${key}" ${checked?'checked':''}></label>`;
+  const target=esc(selector);
+  $('#chartSetBody').innerHTML=`<button type="button" class="btn line studio-reset" data-toolbar-back>← Geri</button>
+    <div class="ref-toolbar-detail" data-detail-target="${target}">
+    <h4>${esc(label)}</h4>${item('visible','Araç çubuğunda göster',prefs.hidden?.[selector]!==true)}
+    ${item('tooltip','Hızlı ipucunu göster',opts.tooltip!==false)}
+    ${item('compact','Kompakt görünümde koru',opts.compact!==false)}
+    <label class="studio-option"><span>Vurgu stili</span><select class="sel" data-tool-detail="emphasis">
+    ${[['theme','Tema vurgusu'],['contrast','Yüksek kontrast'],['minimal','Minimal']].map(([value,name])=>`<option value="${value}" ${opts.emphasis===value?'selected':''}>${name}</option>`).join('')}</select></label>
+    </div>`;
+}
+$('#chartSetBody').addEventListener('click',event=>{
+  const tool=event.target.closest('[data-toolbar-detail]');
+  if (tool) {
+    renderToolbarDetail(tool.dataset.toolbarDetail);
+    $('[data-toolbar-back]').focus();
+  }
+  if (event.target.closest('[data-toolbar-back]')) renderChartSetModal();
+});
+$('#chartSetBody').addEventListener('change',event=>{
+  const input=event.target.closest('[data-tool-detail]');
+  if (!input) return;
+  const selector=input.closest('[data-detail-target]').dataset.detailTarget;
+  const prefs=state.studio ||= {}, key=input.dataset.toolDetail;
+  if (key==='visible') (prefs.hidden ||= {})[selector]=!input.checked;
+  else {
+    const tools=prefs.tools ||= {};
+    (tools[selector] ||= {})[key]=input.type==='checkbox' ? input.checked : input.value;
+  }
+  applyStudioToolbar();
+  sched();
+});
 function renderStudioPalette() {
   const css=getComputedStyle(document.documentElement), palette=studioPrefs().colors || {};
   const colors=Object.entries(studioColors).map(([key,[label,variable]])=>{
@@ -12350,8 +12250,11 @@ studioBody.addEventListener('click',event=>{
       (prefs.order ||= {})[group]=order;
     } else {
       if (prefs.order) delete prefs.order[group];
-      for (const tool of order) if (prefs.hidden) delete prefs.hidden[tool];
-      if (group==='right') { delete prefs.right; state.sideWidth=460; }
+      for (const tool of order) {
+        if (prefs.hidden) delete prefs.hidden[tool];
+        if (prefs.tools) delete prefs.tools[tool];
+      }
+      if (group==='right') { delete prefs.right; state.sideWidth=280; }
       if (group==='left') delete prefs.left;
       if (group==='bottom') {
         delete prefs.dates; delete prefs.times;
@@ -12367,25 +12270,58 @@ studioBody.addEventListener('click',event=>{
     studioBody.querySelector(`[data-studio-index="${index}"][data-studio-move]:not(:disabled)`)?.focus();
   } else studioBody.querySelector('[data-studio-reset]')?.focus();
 });
-$('#studioSettings').onclick=()=>openChartSetModal('appearance');
-$('#studioMetrics').onclick=()=>setDockPanel('scan',true);
+$('#referenceSearch').onclick=()=>$('#symSearchBtn').click();
+$('#referenceLibrary').onclick=()=>$('#openIndModalBtn').click();
+$('#referenceShare').onclick=()=>openChartSetModal('social');
 $('#studioData').onclick=()=>openChartSetModal('venues');
 $('#studioProfile').onclick=()=>openChartSetModal('profile');
 $('#studioShot').onclick=takeScreenshot;
 $('#studioAlerts').onclick=()=>openAlarmCenter('alarms',true);
+const referenceMetrics=$('#referenceMetrics');
+$('#studioMetrics').onclick=()=>{
+  const last=bars.at(-1), quote=T[curSym.s];
+  const price=value=>Number.isFinite(value) ? fmt(value,curSym.d) : '—';
+  const rows=[
+    ['Son fiyat',price(last?.c)],['Açılış',price(last?.o)],['Yüksek',price(last?.h)],['Düşük',price(last?.l)],
+    ['Mum hacmi',Number.isFinite(last?.v) ? fmtVol(last.v) : '—'],
+    ['24 saatlik değişim',quote?.live && quote.open>0 && Number.isFinite(quote.price) ? ((quote.price/quote.open-1)*100).toFixed(2)+'%' : '—'],
+    ['Kaynak',chartFeedName()]
+  ];
+  $('#referenceMetricsSymbol').textContent=curSym.s+' · '+curTf.lbl;
+  $('#referenceMetricsRows').innerHTML=rows.map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+esc(value)+'</dd></div>').join('');
+  if (!referenceMetrics.open) referenceMetrics.showModal();
+};
+$('#referenceMetricsClose').onclick=()=>referenceMetrics.close();
+$('#referenceMobileChart').onclick=()=>{
+  if ($('#rightPanel').getClientRects().length) closeSidePanel();
+  if (!$('#dock').classList.contains('collapsed')) setDockPanel(dockTab(),false);
+  if (mobileDrawDialog.open) mobileDrawDialog.close();
+  if (mobilePineDialog.open) mobilePineDialog.close();
+  cv.focus({preventScroll:true});
+};
+const explore=$('#referenceExplore');
+$('#referenceExploreBtn').onclick=()=>explore.showModal();
+$('#referenceExploreClose').onclick=()=>explore.close();
+explore.addEventListener('click',event=>{
+  const action=event.target.closest('[data-reference-action]');
+  if (!action) return;
+  const target=$(action.dataset.referenceAction);
+  explore.close();
+  target?.click();
+});
+function syncReferenceAvatar() {
+  $('#studioProfile').textContent=Array.from((state.profile.name || 'Coinozof').trim())[0]?.toLocaleUpperCase('tr') || 'C';
+}
+syncReferenceAvatar();
+
 $('#drawTools').dataset.studioReady='';
-const studioMigrationNeeded=!state.studio;
-if (studioMigrationNeeded) {
-  state.studio={};
-  if (state.workspaceLook==='classic') {
-    state.workspaceLook='studio';
-    if (state.theme==='dark') state.theme='dark-basalt';
-  }
+if (!state.studio || typeof state.studio!=='object' || Array.isArray(state.studio)) state.studio={};
+if (state.studio.layoutVersion!==1) {
+  delete state.studio.order;
+  state.studio.layoutVersion=1;
 }
 applyStudioToolbar();
-applyWorkspaceLook(state.workspaceLook);
-
-applyTheme(state.theme || 'dark', false);
+applyTheme(state.theme || 'dark-basalt', false);
 $('#liveStatusBtn').onclick = () => { if (replay.active) exitReplay(); else { loadBars(); toast('Canlı veri akışı yenileniyor…'); } };
 /* ======================== 3-TAB INDICATOR SETTINGS MODAL ======================== */
 const indicatorDialog = $('#indModal');
@@ -16244,7 +16180,7 @@ for(const [id,key] of [['calCurSel','countryFilter'],['calImpSel','impactFilter'
   });
 }
 $('#calRefBtn').onclick = () => { loadCalendar(); toast('Ekonomik takvim yenileniyor…'); };
-$('#calSetBtn').onclick = () => openChartSetModal('alerts');
+$('#calSetBtn').onclick = () => openChartSetModal('calendar');
 $('#calCountriesGrid').addEventListener('change', (e) => { const c = e.target.closest('[data-cc]'); if (!c) return; if (c.checked) { if (!state.calPrefs.countries.includes(c.dataset.cc)) state.calPrefs.countries.push(c.dataset.cc); } else state.calPrefs.countries = state.calPrefs.countries.filter(x=>x!==c.dataset.cc); saveState(); renderCalendar(); });
 $('#calIndsGrid').addEventListener('change', (e) => { const c = e.target.closest('[data-ci]'); if (!c) return; if (c.checked) { if (!state.calPrefs.inds.includes(c.dataset.ci)) state.calPrefs.inds.push(c.dataset.ci); } else state.calPrefs.inds = state.calPrefs.inds.filter(x=>x!==c.dataset.ci); saveState(); renderCalendar(); });
 $('#calTestBtn').onclick = () => fireCalPop(calEvents[0] || fallbackCalEvents()[0], 'release', 0, true);
@@ -18719,8 +18655,7 @@ $('#importJsonFile').onchange = (e) => {
       state.newsSourcesOff = Array.isArray(state.newsSourcesOff) ? state.newsSourcesOff : [];
       if (state.sideTab === 'prof') state.sideTab = 'watch';
       if (CFG.worker !== worker) updateWorkerSetting(worker);
-      applyWorkspaceLook(state.workspaceLook);
-      applyTheme(state.theme, false); rebuildFmt(); syncCtypeIcon(); syncCorner(); renderLeftTools();
+        applyTheme(state.theme, false); rebuildFmt(); syncCtypeIcon(); syncCorner(); renderLeftTools();
       state.splitSync=normalizedSplitSync(state.splitSync);
       state.splitTimeRange=normalizedSplitTimeRange(state.splitTimeRange);
       expandedSplitPane=null; clearSplitCursor();
@@ -24135,7 +24070,6 @@ if (linkedIndicator?.id==='n_hyper_liq') {
 } else if (linkedIndicator) ensureAct(linkedIndicator.id);
 const initialViewport=normalizedSplitViewport(state.splitViewports[state.splitActive]);
 const initialChartReady = loadBars(interactiveSplitLayout() ? {bw:initialViewport.bw,off:initialViewport.off,manual:initialViewport.manual} : null);
-if (studioMigrationNeeded) initialChartReady.then(saveState,()=>{});
 symq.value = curSym.s;
 updateTopSessionDot();
 renderFavBar();

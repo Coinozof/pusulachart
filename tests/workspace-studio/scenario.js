@@ -9,8 +9,15 @@
   };
   try {
     await initialChartReady;
-    check(bars.length===1000 && state.workspaceLook==='studio','Studio did not initialize with real chart controls');
+    check(bars.length===1000 && !!$('#pcGlobeClip') && !$('[data-classic-workspace]'),'Studio did not initialize with real chart controls');
     check(THEMES.filter(theme=>/^(dark|light)-/.test(theme.id)).length===12,'Reference palettes missing');
+    openChartSetModal();
+    check(activeCsTab==='chart' && document.querySelectorAll('#chartSetBody [data-chart-section]').length===7,'Reference chart settings overview is incomplete');
+    $('[data-chart-section=canvas]').click();
+    check(activeCsTab==='canvas' && $('[data-cs=bgMode]'),'Canvas controls are disconnected');
+    $('#csGraphBack').click();
+    check(activeCsTab==='chart','Could not return to chart settings overview');
+    closeChartSettings(false);
     const originalWidth=state.sideWidth;
     openChartSetModal('toolbar-top');
     const compare=$('#ctypeBtn'), indicator=$('#openIndModalBtn');
@@ -20,6 +27,12 @@
       $('#chartSetBody').querySelector(`[data-studio-index="${index}"][data-studio-move="-1"]`).click();
     }
     check(compare.compareDocumentPosition(indicator)!==previous,'Real toolbar buttons were not moved');
+    document.querySelectorAll('[data-toolbar-detail]').forEach(button=>{
+      if(button.dataset.toolbarDetail==='#ctypeBtn') button.click();
+    });
+    change(d=>d.toolDetail==='tooltip',false);
+    check(!compare.title,'Toolbar tooltip setting did not reach the live button');
+    $('[data-toolbar-back]').click();
     change(d=>d.studioTool==='#ctypeBtn',false);
     check(getComputedStyle(compare).display==='none','Top tool did not hide');
     activateCsTab('toolbar-left');
@@ -27,10 +40,10 @@
     renderLeftTools();
     check($('#drawTools [data-ltg=fib]').hasAttribute('data-studio-hidden'),'Rebuilding the drawing bar lost the preference');
     activateCsTab('toolbar-right');
-    change(d=>d.studioOption==='width','640');
-    check(state.sideWidth===640,'Panel width did not update');
+    change(d=>d.studioOption==='width','460');
+    check(state.sideWidth===460,'Panel width did not update');
     change(d=>d.studioOption==='right',false);
-    check($('#workspaceRail').hasAttribute('data-studio-hidden') && $('#studioSettings').hasAttribute('data-studio-recovery'),'Right rail cannot be recovered');
+    check($('#workspaceRail').hasAttribute('data-studio-hidden') && !!$('#chartSetBtn'),'Right rail cannot be recovered');
     activateCsTab('toolbar-bottom');
     change(d=>d.studioTool==='#dockClock',false);
     check(getComputedStyle($('#dockClock')).display==='none','Bottom clock did not hide');
@@ -51,9 +64,16 @@
     check(saved.theme==='light-marble' && saved.studio.colors.inner==='#eeeeff' && saved.studio.times===false,'Save did not persist preferences');
     if(innerWidth>=768) {
       $('#studioMetrics').click();
-      check(dockTab()==='scan'&&!$('#dock').classList.contains('collapsed'),'Metrics shortcut did not open the live scanner');
+      check($('#referenceMetrics').open && $('#referenceMetricsRows').textContent.includes(chartFeedName()),'Metrics shortcut did not open real market data');
+      $('#referenceMetricsClose').click();
       $('#studioData').click();
       check(csDialog.open&&activeCsTab==='venues','Data shortcut did not open live source settings');
+      closeChartSettings(false);
+    } else {
+      $('#referenceExploreBtn').click();
+      check($('#referenceExplore').open,'Explore menu could not open on mobile');
+      $('#referenceExplore [data-reference-action="#chartSetBtn"]').click();
+      check(csDialog.open&&activeCsTab==='chart','Mobile Explore did not reach chart settings');
       closeChartSettings(false);
     }
     check(document.documentElement.scrollWidth<=innerWidth,'Workspace overflows horizontally');
