@@ -474,3 +474,9 @@ node --test tests/*.test.mjs
 - Sol çubuk referanstaki 18 simgeyi ve çizim menülerini kullanır. Referanstaki eşdeğer çizim türleri PusulaChart’ın kendi çizim motoruna bağlıdır. Akıllı analiz, son 50 kapanmış mumdan yatay seviyeler ve Fibonacci çizimi oluşturur.
 - Sağ çubuk referanstaki sekiz düğmeden oluşur. Pine, backtest ve günlük üstteki Grafik araçları menüsünden açılır. Mobilde Keşfet menüsü de bu ekranlara erişim sağlar.
 - Renk seçilen tüm ayar alanları referanstaki 80 rengi, altı başlangıç özel rengini ve HEX ile özel renk eklemeyi kullanır.
+
+### Oturum 26 izleme listesi kartı
+
+- Referansın liste başlığı, parite ekleme kartı, liste işlemleri, sütun menüsü, Karar Motoru ve panel ayarları sağ araç çubuğundaki İzleme Listeleri düğmesine bağlandı. Kayıtlı listeler ve piyasa verileri mevcut PusulaChart kaynaklarından gelir.
+- FR kadranı yayımlanmış fonlama oranlarının seçilen aralıktaki yüzde puan farkını, OI kadranı açık pozisyonun yüzdesel değişimini gösterir. Piyasa gözlemi eksikse değer boş kalır.
+- `node tests/chart-performance/run.cjs index.html tests/watchlist-reference/scenario.js` liste seçimi, liste ve bölüm işlemleri, ekleme, sütun seçimi, sağlayıcı OI hesabı, panel genişliği ve kaydı üç ekran genişliğinde dener.
