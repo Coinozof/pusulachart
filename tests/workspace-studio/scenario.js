@@ -32,6 +32,7 @@
     const colorInput=$('[data-studio-color=inner]');
     colorInput.click();
     check(settingsColorChoices.length===80 && settingsColorChoices[0].dataset.value==='#ffffff','Reference color matrix did not open');
+    check(customColorGrid.querySelector('.color-choice').getBoundingClientRect().width>=12,'Custom color swatches collapsed');
     settingsColorChoices[1].click();
     check(chartColor('--chart')==='#e5e7eb','Theme color did not use the shared matrix');
     closeChartSettings(false);
