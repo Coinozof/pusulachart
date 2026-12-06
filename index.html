@@ -2104,6 +2104,17 @@ input.settings-color-swatch[type=color]:focus-visible,
 .app :is(.top,.tools,.workspace-rail,#mobDock,#scaleCorner) [data-tool-emphasis=contrast]{color:var(--bg);background:var(--fg)}
 .app :is(.top,.tools,.workspace-rail,#mobDock,#scaleCorner) [data-tool-emphasis=minimal]{color:var(--muted);background:transparent}
 @media(max-width:767px){[data-compact-hidden]{display:none!important}}
+#favoriteDrawTools[hidden]{display:none}
+#workspaceRail .rrail-btn{height:34px;min-height:34px;padding:0}
+#drawTools .tbtn{min-height:32px}
+#mobileChartToolsBtn{display:inline-flex;align-items:center;justify-content:center}
+#settingsColorPalette .color-custom-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin-top:8px}
+#settingsColorPalette .color-custom-grid>div{display:flex;align-items:center;min-width:0}
+#settingsColorPalette .color-remove,#settingsColorPalette .color-add{border:0;border-radius:4px;background:var(--panel2);color:var(--fg);padding:2px 4px;cursor:pointer}
+#settingsColorPalette .color-custom-controls{display:flex;align-items:center;gap:5px;margin-top:5px}
+#settingsColorPalette .color-custom-controls label{display:flex;align-items:center;gap:4px;font-size:10px}
+#settingsColorPalette .color-hex{width:74px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:4px;font-family:var(--mono)}
+#settingsColorPalette .color-custom{width:auto;flex:1}
 </style>
 </head>
 <body>
@@ -2212,6 +2223,9 @@ input.settings-color-swatch[type=color]:focus-visible,
       <button type="button" data-mobile-chart-command="redo"><span>Yinele</span></button>
       <button type="button" data-mobile-chart-command="layout"><span>Grafik yerleşimi</span></button>
       <button type="button" data-mobile-chart-command="save"><span>Düzeni kaydet</span></button>
+      <button type="button" data-workspace-tool="pine">Pine Script</button>
+      <button type="button" data-workspace-tool="strat">Strateji backtest</button>
+      <button type="button" data-workspace-tool="journal">İşlem günlüğü</button>
     </div>
   </dialog>
 
@@ -2567,26 +2581,32 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
         <div data-news-pane="cal"></div>
       </div>
     </aside>
+    <!-- Right toolbar SVGs from Lucide 0.460.0.
+ISC License
+
+Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2022.
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+    -->
     <nav class="workspace-rail no-sb" id="workspaceRail" aria-label="Sağ araç çubuğu">
-      <button id="btnWatch" class="ricon wl" title="İzleme listeleri ve canlı AL/SAT" aria-label="İzleme listesi" aria-controls="rightPanel" aria-expanded="false">
-        <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="18.5" cy="18" r="2.2" fill="currentColor"/></svg>
-        <span id="wlBadge" class="rbadge wl hidden">0</span>
-      </button>
-      <button type="button" class="ricon " id="studioAlerts" title="Alarmlar" aria-label="Alarmlar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16h14l-2-4V9a5 5 0 1 0-10 0v3zM10 19a2 2 0 0 0 4 0"/></svg></button>
-      <button id="btnNews" class="ricon news" title="Canlı Haberler & Son Dakika (Türkçe)" aria-label="Haberler" aria-controls="rightPanel" aria-expanded="false">
-        <svg viewBox="0 0 24 24"><path d="M4 22h16a2 2 0 002-2V4a2 2 0 00-2-2H8a2 2 0 00-2 2v16a2 2 0 01-2 2zm0 0a2 2 0 01-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M10 6h8M10 10h8M10 14h5"/></svg>
-      </button>
-      <button id="btnCal" class="ricon cal" title="Canlı Ekonomik Veri Takvimi (5 Ülke)" aria-label="Ekonomik takvim" aria-controls="rightPanel" aria-expanded="false">
-        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2.5"/><path d="M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01"/></svg>
-        <span id="calBadge" class="rbadge cal hidden">0</span>
-      </button>
-      <button type="button" class="ricon" data-dock="pine" aria-controls="dockBody" aria-expanded="false" title="Pine Script" aria-label="Pine Script"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 6-5 6 5 6m8-12 5 6-5 6m-2-14-4 16"/></svg></button>
-      <button type="button" class="ricon" data-dock="strat" aria-controls="dockBody" aria-expanded="false" title="Strateji backtest" aria-label="Strateji backtest"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v15h16M7 15l4-4 3 2 5-6m-4 0h4v4"/></svg></button>
-      <button type="button" class="ricon" data-dock="journal" aria-controls="dockBody" aria-expanded="false" title="İşlem günlüğü" aria-label="İşlem günlüğü"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h12a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm2 0v16m3-12h5m-5 4h5"/></svg></button>
-      <button type="button" class="ricon" data-dock="position" aria-controls="dockBody" aria-expanded="false" title="İşlemler" aria-label="İşlemler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18h16M6 14l4-4 3 3 5-7m-4 0h4v4"/></svg></button>
-      <button type="button" class="ricon" data-dock="scan" aria-controls="dockBody" aria-expanded="false" title="Piyasa tarayıcısı" aria-label="Piyasa tarayıcısı"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><path d="m12 12 6-6"/><circle cx="9" cy="16" r="1" fill="currentColor" stroke="none"/></svg></button>
-      <button type="button" id="referenceLibrary" class="ricon" title="Gösterge kütüphanesi" aria-label="Gösterge kütüphanesi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h7l2 2 2-2h7v14h-7l-2 2-2-2H3zM12 7v14"/></svg></button>
-      <button type="button" id="referenceShare" class="ricon" title="Sosyal bağlantı" aria-label="Sosyal bağlantı"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11l10-5M7 13l10 5M7 12a2 2 0 1 0-4 0 2 2 0 0 0 4 0ZM21 5a2 2 0 1 0-4 0 2 2 0 0 0 4 0ZM21 19a2 2 0 1 0-4 0 2 2 0 0 0 4 0"/></svg></button>
+      <button type="button" class="ricon rrail-btn" data-rtab="watch" title="İzleme Listeleri" aria-label="İzleme Listeleri" id="btnWatch" aria-controls="rightPanel" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><svg class="lucide lucide-scroll-text" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M15 12h-5" /> <path d="M15 8h-5" /> <path d="M19 17V5a2 2 0 0 0-2-2H4" /> <path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3" /></svg><span id="wlBadge" class="rbadge wl hidden">0</span></button>
+      <button type="button" class="ricon rrail-btn" data-rtab="radar" title="Piyasa Radarı" aria-label="Piyasa Radarı" data-dock="scan" aria-controls="dockBody" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><svg class="lucide lucide-radar" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M19.07 4.93A10 10 0 0 0 6.99 3.34" /> <path d="M4 6h.01" /> <path d="M2.29 9.62A10 10 0 1 0 21.31 8.35" /> <path d="M16.24 7.76A6 6 0 1 0 8.23 16.67" /> <path d="M12 18h.01" /> <path d="M17.99 11.66A6 6 0 0 1 15.77 16.67" /> <circle cx="12" cy="12" r="2" /> <path d="m13.41 10.59 5.66-5.66" /></svg></button>
+      <button type="button" class="ricon rrail-btn" data-rtab="order" title="Emir ve İşlem" aria-label="Emir ve İşlem" data-dock="position" aria-controls="dockBody" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><svg class="lucide lucide-arrow-up-down" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="m21 16-4 4-4-4" /> <path d="M17 20V4" /> <path d="m3 8 4-4 4 4" /> <path d="M7 4v16" /></svg></button>
+      <button type="button" class="ricon rrail-btn" data-rtab="news" title="Piyasa Haberleri" aria-label="Piyasa Haberleri" id="btnNews" aria-controls="rightPanel" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><svg class="lucide lucide-newspaper" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2" /> <path d="M18 14h-8" /> <path d="M15 18h-5" /> <path d="M10 6h8v4h-8V6Z" /></svg></button>
+      <button type="button" class="ricon rrail-btn" data-rtab="calendar" title="Ekonomik Takvim" aria-label="Ekonomik Takvim" id="btnCal" aria-controls="rightPanel" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><svg class="lucide lucide-calendar" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M8 2v4" /> <path d="M16 2v4" /> <rect width="18" height="18" x="3" y="4" rx="2" /> <path d="M3 10h18" /></svg><span id="calBadge" class="rbadge cal hidden">0</span></button>
+      <button type="button" class="ricon rrail-btn" data-rtab="library" title="Kütüphane" aria-label="Kütüphane" id="referenceLibrary"><svg viewBox="0 0 24 24" aria-hidden="true"><svg class="lucide lucide-book-open" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M12 7v14" /> <path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" /></svg></button>
+      <button type="button" class="ricon rrail-btn" data-rtab="social" title="Sosyal Bağlantı" aria-label="Sosyal Bağlantı" id="referenceShare"><svg viewBox="0 0 24 24" aria-hidden="true"><svg class="lucide lucide-share-2" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <circle cx="18" cy="5" r="3" /> <circle cx="6" cy="12" r="3" /> <circle cx="18" cy="19" r="3" /> <line x1="8.59" x2="15.42" y1="13.51" y2="17.49" /> <line x1="15.41" x2="8.59" y1="6.51" y2="10.49" /></svg></button>
+      <button type="button" class="ricon rrail-btn" data-rtab="alerts" title="Alarmlar" aria-label="Alarmlar" id="studioAlerts"><svg viewBox="0 0 24 24" aria-hidden="true"><svg class="lucide lucide-bell" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /> <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></svg></button>
     </nav>
   </div>
   <nav class="mob-dock no-sb" id="mobDock" aria-label="Mobil araçlar">
@@ -5646,7 +5666,7 @@ function isBinanceTicker(symbol) {
 
 /* ======================== PERSISTENT STATE ======================== */
 const DEF_STATE = {
-  favoriteDrawTools: [], mobileDrawFavorites: [], indicatorPanesCollapsed: false, paneHeights: {}, arsiPaneHidden: false, hiddenIndicators: [], chartPresets: [],
+  favoriteDrawTools: [], hideFavoriteDrawTools: false, mobileDrawFavorites: [], indicatorPanesCollapsed: false, paneHeights: {}, arsiPaneHidden: false, hiddenIndicators: [], chartPresets: [],
   symKey: 'BTCUSDT', tfKey: '1G', type: 'candle', tool: 'cross', paused: false, magnet: false, magnetMode: 'off', keepDraw: false, hideInd: false, emoji: '🚀', savedDrawDef: {}, showDraw: true,
   theme: 'dark-basalt', studio: {}, splitLayout: '1', splitPanes: [], splitActive: 0,
   splitSync: {symbol:false,timeframe:false,cursor:false,range:false}, splitTimeRange:null, splitViewports: [], indScale: {}, sideTab: 'watch', sideOpen: false, sideWidth: 280,
@@ -8621,44 +8641,88 @@ function closeDrawMenu(cancelPending = true) {
   $('#drawFlyout').classList.add('hidden');
   syncDrawMenuButton();
 }
+const referenceDrawIcons = {
+  cursor:"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\"> <line x1=\"12\" y1=\"3.5\" x2=\"12\" y2=\"8.5\"/><line x1=\"12\" y1=\"15.5\" x2=\"12\" y2=\"20.5\"/> <line x1=\"3.5\" y1=\"12\" x2=\"8.5\" y2=\"12\"/><line x1=\"15.5\" y1=\"12\" x2=\"20.5\" y2=\"12\"/> <circle cx=\"12\" cy=\"12\" r=\"1.4\" fill=\"var(--up)\" stroke=\"none\"/> </svg>",
+  lines:"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\"> <line x1=\"6.8\" y1=\"17.2\" x2=\"17.2\" y2=\"6.8\"/> <circle cx=\"5.2\" cy=\"18.8\" r=\"2.1\" fill=\"var(--bg)\" stroke=\"var(--up)\" stroke-width=\"1.8\"/> <circle cx=\"18.8\" cy=\"5.2\" r=\"2.1\" fill=\"var(--bg)\" stroke=\"currentColor\" stroke-width=\"1.8\"/> </svg>",
+  fib:"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\"> <line x1=\"3.5\" y1=\"5.5\" x2=\"20.5\" y2=\"5.5\" stroke-opacity=\"0.72\"/> <line x1=\"3.5\" y1=\"9.8\" x2=\"16.2\" y2=\"9.8\"/> <line x1=\"3.5\" y1=\"14.2\" x2=\"20.5\" y2=\"14.2\" stroke-opacity=\"0.72\"/> <line x1=\"7.8\" y1=\"18.5\" x2=\"20.5\" y2=\"18.5\"/> <circle cx=\"18.2\" cy=\"9.8\" r=\"1.9\" fill=\"var(--bg)\" stroke=\"var(--up)\" stroke-width=\"1.8\"/> <circle cx=\"5.8\" cy=\"18.5\" r=\"1.9\" fill=\"var(--bg)\" stroke=\"currentColor\" stroke-width=\"1.8\"/> </svg>",
+  pattern:"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <path d=\"M5.5 18.5L8.2 7.2L12.2 12.2L16.5 7.8L19.2 17.5\"/> <path d=\"M5.5 18.5L12.2 12.2L19.2 17.5\" stroke-opacity=\"0.45\"/> <circle cx=\"5.5\" cy=\"18.5\" r=\"1.7\" fill=\"var(--bg)\"/> <circle cx=\"8.2\" cy=\"7.2\" r=\"1.7\" fill=\"var(--bg)\"/> <circle cx=\"12.2\" cy=\"12.2\" r=\"1.7\" fill=\"var(--bg)\" stroke=\"var(--up)\"/> <circle cx=\"16.5\" cy=\"7.8\" r=\"1.7\" fill=\"var(--bg)\"/> <circle cx=\"19.2\" cy=\"17.5\" r=\"1.7\" fill=\"var(--bg)\"/> </svg>",
+  forecast:"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\"> <line x1=\"7.5\" y1=\"6.5\" x2=\"20\" y2=\"6.5\" stroke=\"var(--up)\"/> <line x1=\"5\" y1=\"14.2\" x2=\"20\" y2=\"14.2\" stroke-opacity=\"0.65\"/> <line x1=\"7.5\" y1=\"18.2\" x2=\"20\" y2=\"18.2\"/> <circle cx=\"5.5\" cy=\"6.5\" r=\"1.7\" fill=\"var(--bg)\" stroke=\"var(--up)\"/> <circle cx=\"5.5\" cy=\"18.2\" r=\"1.7\" fill=\"var(--bg)\"/> <path d=\"M11 8.8V12.2H13.8\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linejoin=\"round\"/> </svg>",
+  shapes:"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <path d=\"M18.8 4.8L13.5 10.1\"/> <path d=\"M13.5 10.1C11.8 9.2 9.4 9.9 8.5 11.9C7.8 13.4 7.2 15.8 4.5 17.5C7.6 18.4 11.4 18.2 13.5 15.9C15.1 14.2 15 11.4 13.5 10.1Z\" fill=\"currentColor\" fill-opacity=\"0.14\"/> <circle cx=\"18.8\" cy=\"4.8\" r=\"1.2\" fill=\"var(--up)\" stroke=\"none\"/> </svg>",
+  text:"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.95\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <path d=\"M5.5 7.5V5.5H18.5V7.5\"/> <line x1=\"12\" y1=\"5.5\" x2=\"12\" y2=\"19\"/> <line x1=\"9\" y1=\"19\" x2=\"15\" y2=\"19\"/> </svg>",
+  emoji:"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <path d=\"M12 19.6C12 19.6 4.5 14.8 4.5 9.4C4.5 6.8 6.5 4.8 9 4.8C10.5 4.8 11.6 5.6 12 6.7C12.4 5.6 13.5 4.8 15 4.8C17.5 4.8 19.5 6.8 19.5 9.4C19.5 14.8 12 19.6 12 19.6Z\" fill=\"currentColor\" fill-opacity=\"0.1\"/> </svg>",
+  smart:"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <line x1=\"4.5\" y1=\"5\" x2=\"4.5\" y2=\"19\" stroke-opacity=\"0.72\"/> <line x1=\"19.5\" y1=\"5\" x2=\"19.5\" y2=\"19\" stroke-opacity=\"0.72\"/> <path d=\"M12 7.2L13.4 10.6L16.8 12L13.4 13.4L12 16.8L10.6 13.4L7.2 12L10.6 10.6Z\" fill=\"var(--up)\" fill-opacity=\"0.22\" stroke=\"var(--up)\"/> </svg>",
+  measure:"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <path d=\"M4.2 15.6L15.6 4.2L19.8 8.4L8.4 19.8Z\"/> <line x1=\"12.5\" y1=\"7.3\" x2=\"14.3\" y2=\"9.1\"/> <line x1=\"9.8\" y1=\"10\" x2=\"11.2\" y2=\"11.4\"/> <line x1=\"7.1\" y1=\"12.7\" x2=\"8.9\" y2=\"14.5\"/> </svg>",
+  zoom:"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\"> <circle cx=\"10.8\" cy=\"10.8\" r=\"6.2\"/> <line x1=\"15.5\" y1=\"15.5\" x2=\"19.8\" y2=\"19.8\"/> <line x1=\"8.3\" y1=\"10.8\" x2=\"13.3\" y2=\"10.8\"/> <line x1=\"10.8\" y1=\"8.3\" x2=\"10.8\" y2=\"13.3\"/> </svg>",
+  magnet:"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <path d=\"M6.5 14V10A5.5 5.5 0 0 1 17.5 10V14\"/> <path d=\"M9.8 14V10A2.2 2.2 0 0 1 14.2 10V14\"/> <line x1=\"6.5\" y1=\"14\" x2=\"9.8\" y2=\"14\"/><line x1=\"14.2\" y1=\"14\" x2=\"17.5\" y2=\"14\"/> <path d=\"M8.1 17L7.3 19L8.5 20.5\" stroke=\"var(--up)\" stroke-width=\"1.5\"/> <path d=\"M15.9 17L16.7 19L15.5 20.5\" stroke=\"var(--up)\" stroke-width=\"1.5\"/> </svg>",
+  keep:"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <path d=\"M14.2 4.8L17.2 7.8L8.4 16.6L4.6 17.4L5.4 13.6Z\"/> <rect x=\"13.2\" y=\"14.8\" width=\"6.2\" height=\"4.8\" rx=\"1.2\"/> <path d=\"M14.7 14.8V13.2A1.6 1.6 0 0 1 17.9 13.2V14.8\"/> </svg>",
+  lockAll:"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <rect x=\"5.5\" y=\"11\" width=\"13\" height=\"8.5\" rx=\"2.2\"/> <path d=\"M8.5 11V8.2A3.5 3.5 0 0 1 15.5 8.2\"/> <circle cx=\"12\" cy=\"15.2\" r=\"1.1\" fill=\"currentColor\" stroke=\"none\"/> </svg>",
+  hide:"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <path d=\"M3.5 11.5C5.6 7.8 8.6 6.2 12 6.2C15.4 6.2 18.4 7.8 20.5 11.5C18.4 15.2 15.4 16.8 12 16.8C8.6 16.8 5.6 15.2 3.5 11.5Z\"/> <circle cx=\"12\" cy=\"11.5\" r=\"2.4\"/> <path d=\"M16.2 18.5L19.8 15.2\" stroke=\"var(--up)\" stroke-width=\"1.7\"/> </svg>",
+  layers:"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <polygon points=\"12 4.2 20.2 9 12 13.8 3.8 9 12 4.2\" fill=\"currentColor\" fill-opacity=\"0.14\"/> <polyline points=\"3.8 13.5 12 18.3 20.2 13.5\"/> <polyline points=\"3.8 17.5 12 21 20.2 17.5\" stroke=\"var(--up)\" stroke-opacity=\"0.85\"/> </svg>",
+  trash:"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <polyline points=\"4.5 7 19.5 7\"/> <path d=\"M9.2 7V5.2A1.2 1.2 0 0 1 10.4 4H13.6A1.2 1.2 0 0 1 14.8 5.2V7\"/> <path d=\"M6.8 7L7.8 18.8A1.5 1.5 0 0 0 9.3 20H14.7A1.5 1.5 0 0 0 16.2 18.8L17.2 7\"/> </svg>",
+  favorites:"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <polygon points=\"12 3.8 14.6 9.1 20.4 9.9 16.2 14 17.2 19.8 12 17 6.8 19.8 7.8 14 3.6 9.9 9.4 9.1 12 3.8\"/> </svg>",
+};
+const referenceDrawingMenus = {
+  lines:[
+    ["ÇİZGİLER",[["trendline","Trend çizgisi"],["ray","Işın"],["infoline","Bilgi çizgisi"],["extended","Uzatılmış çizgi"],["trendangle","Trend açısı"],["hline","Yatay çizgi"],["hray","Yatay ışın"],["vline","Dikey çizgi"],["crossline","Kesişim çizgisi"]]],
+    ["KANALLAR",[["parchannel","Paralel kanal"],["regression","Regresyon trendi"],["flattop","Düz tepe/dip"]]],
+    ["DİRGENLER",[["pitchfork","Dirgen"],["schiff","Schiff dirgeni"],["modschiff","Modifiye Schiff dirgeni"]]],
+  ],
+  fib:[
+    ["FİBONACCİ",[["fibretr","Fib düzeltmesi"],["fibext","Trend temelli fib uzatması"],["fibchannel","Fib kanalı"],["fibtimezone","Fib zaman bölgesi"],["fibfan","Fib hız direnç fanı"],["fibcircle","Fib çemberleri"],["fibspiral","Fib sarmalı"],["fibarcs","Fib hız direnç yayları"],["pitchfork","Andrews çatalı"]]],
+    ["GANN",[["gannbox","Gann kutusu"],["gannfan","Gann fanı"]]],
+  ],
+  pattern:[
+    ["GRAFİK DESENLERİ",[["xabcd","XABCD deseni"],["cypher","Cypher formasyonu"],["hns","Omuz baş omuz"],["abcd","ABCD deseni"],["triangleptn","Üçgen deseni"],["threedrives","Üç basamak deseni"]]],
+    ["ELLİOTT DALGALARI",[["elliott5","Elliott dürtü dalgası (1·2·3·4·5)"],["elliott3","Elliott düzeltme dalgası (A·B·C)"],["elliotttri","Elliott üçgen dalgası (A·B·C·D·E)"],["elliottwxy","Elliott çift kombo dalga (W·X·Y)"],["elliottwxyxz","Elliott üçlü kombine dalgası (W·X·Y·X·Z)"]]],
+    ["DÖNGÜLER",[["cyclelines","Döngüsel çizgiler"],["timecycles","Zaman döngüleri"],["sinewave","Sinüs çizgisi"]]],
+  ],
+  forecast:[
+    ["TAHMİN",[["longpos","Uzun pozisyon"],["shortpos","Kısa pozisyon"],["forecast","Pozisyon tahmini"]]],
+    ["ÖLÇÜMLER",[["pricerange","Fiyat aralığı"],["daterange","Tarih aralığı"],["datepricerange","Tarih ve fiyat aralığı"]]],
+  ],
+  shapes:[
+    ["FIRÇALAR",[["brush","Fırça"],["highlighter","Vurgulayıcı"]]],
+    ["OKLAR",[["arrowshape","Ok işaretçisi"],["arrowline","Ok"],["arrowup","Yukarı ok işareti"],["arrowdown","Aşağı ok işareti"]]],
+    ["ŞEKİLLER",[["rect","Dikdörtgen"],["rotrect","Döndürülmüş dikdörtgen"],["path","Yol"],["circle","Daire"],["ellipse","Elips"],["polyline","Çoklu çizgi"],["triangle","Üçgen"],["arc","Yay"],["curve","Eğri"],["doublecurve","Çift eğri"]]],
+  ],
+  text:[
+    ["METİN VE NOTLAR",[["text","Metin"],["note","Not"],["pricelabel","Fiyat notu"],["emoji","İğne","📍"],["callout","Açıklama balonu"],["comment","Yorum"],["pricelabel","Fiyat etiketi"],["flag","Bayrak işareti"]]],
+  ],
+};
 function renderLeftTools() {
-  const nav = $('#drawTools'); if (!nav) return;
+  const nav = $('#drawTools');
   const ag = groupOfTool(state.tool);
   const mm = state.magnetMode || (state.magnet ? 'weak' : 'off');
-  const groupIcons = {
-    cursor:'<path d="M12 3v6m0 6v6M3 12h6m6 0h6"/><circle cx="12" cy="12" r="1.5"/>',
-    lines:'<path d="m6 18 12-12"/><circle cx="5" cy="19" r="1.8"/><circle cx="19" cy="5" r="1.8"/>',
-    fib:'<path d="M3 5h16M5 10h16M3 15h16m-14 5h16M8 3v4m7 1v4m-9 1v4m11 1v4"/>',
-    pattern:'<path d="m4 17 5-10 5 7 5-10"/><circle cx="4" cy="17" r="1.5"/><circle cx="9" cy="7" r="1.5"/><circle cx="14" cy="14" r="1.5"/><circle cx="19" cy="4" r="1.5"/>',
-    forecast:'<path d="M4 19h16M7 16v-5m5 5V7m5 9V4m-3 1 3-2 3 2"/>',
-    shapes:'<path d="M5 6h11l3 4-3 8H5z"/><path d="M4 5h2v2H4zm11 0h2v2h-2zm0 12h2v2h-2z"/>',
-    text:'<path d="M4 6h16M12 6v13m-4 0h8M4 6v2m16-2v2"/>',
-    emoji:'<circle cx="12" cy="12" r="8"/><path d="M9 14a3.5 3.5 0 0 0 6 0m-6-5v.1m6-.1v.1"/>'
-  };
   const gBtn = (gid) => {
     const grp = DE.GROUPS.find(x => x.id === gid), cur = lastToolByGroup[gid];
     const lbl = gid === 'cursor' ? (DE.CURSORS.find(c => c.id === cur)||{}).label : (DE.TOOL_MAP[cur]||{}).label;
     const on = ag === gid;
-    const icon = '<svg viewBox="0 0 24 24" aria-hidden="true">'+groupIcons[gid]+'</svg>';
+    const icon = referenceDrawIcons[gid];
     return `<button type="button" class="tbtn ${on?'on':''}" data-ltg="${gid}" data-fly="${gid}" aria-label="${esc(grp.label)} · ${esc(lbl||'')}" aria-controls="drawFlyout" aria-expanded="false">${icon}${gid==='emoji'&&on?`<span class="ebadge">${state.emoji||'🚀'}</span>`:''}</button>`;
   };
   const favorites = (Array.isArray(state.favoriteDrawTools) ? state.favoriteDrawTools : []).filter(id => DE.TOOL_MAP[id]);
   $('#favoriteDrawTools').innerHTML = favorites.map(id =>
     `<button type="button" class="tbtn ${state.tool===id?'on':''}" data-draw-favorite="${id}" title="${esc(DE.TOOL_MAP[id].label)}" aria-label="${esc(DE.TOOL_MAP[id].label)}">${svgIcon(id,16)}</button>`).join('');
   const layersButton = nav.querySelector('#btnObj');
+  layersButton.innerHTML=referenceDrawIcons.layers;
   nav.innerHTML =
     ['cursor','lines','fib','pattern','forecast','shapes','text','emoji'].map(gBtn).join('') +
     '<hr>' +
-    `<button class="tbtn ${state.tool==='measure'?'on':''}" data-lt="measure" title="Ölçü (Shift + sürükle)">${svgIcon('measure',18)}</button>` +
-    `<button class="tbtn ${state.tool==='zoomin'?'on':''}" data-lt="zoomin" title="Yakınlaştır (alan seç)">${svgIcon('zoomin',18)}</button>` +
-    `<button class="tbtn" data-lt="zoomout" title="Uzaklaştır">${svgIcon('zoomout',18)}</button>` +
+    `<button type="button" class="tbtn" data-fly="smart" title="Akıllı Desen ve Otomatik Analiz">${referenceDrawIcons.smart}</button>` +
+    `<button type="button" class="tbtn ${state.tool==='measure'?'on':''}" data-lt="measure" title="Ölçüm Aracı">${referenceDrawIcons.measure}</button>` +
+    `<button type="button" class="tbtn ${state.tool==='zoomin'?'on':''}" data-fly="zoom" title="Yakınlaştır / Görünüm">${referenceDrawIcons.zoom}</button>` +
     '<hr>' +
-    `<button class="tbtn ${mm!=='off'?'on':''}" data-fly="magnet" aria-controls="drawFlyout" aria-expanded="false" title="Mıknatıs modu">${svgIcon('magnet',23,1.45)}${mm==='strong'?'<span class="mbadge">G</span>':''}</button>` +
-    `<button class="tbtn ${state.keepDraw?'on':''}" data-lt="keep" title="Çizim modunda kal">${svgIcon('stay',18)}</button>` +
-    `<button class="tbtn ${state.lockAll?'on':''}" data-lt="lockAll" title="${state.lockAll?'Tüm çizimlerin kilidini aç':'Tüm çizimleri kilitle'}">${svgIcon(state.lockAll?'lock':'unlock',18)}</button>` +
-    `<button class="tbtn ${(!state.showDraw||state.hideInd)?'on':''}" data-fly="hide" aria-controls="drawFlyout" aria-expanded="false" title="Gizleme seçenekleri">${svgIcon(!state.showDraw||state.hideInd?'eyeoff':'eye',23,1.45)}</button>` +
-    '<hr>' +
-    `<button class="tbtn" data-fly="remove" aria-controls="drawFlyout" aria-expanded="false" title="Kaldırma seçenekleri">${svgIcon('trash',23,1.45)}</button>`;
+    `<button type="button" class="tbtn ${mm!=='off'?'on':''}" data-fly="magnet" title="Mıknatıs Modu">${referenceDrawIcons.magnet}</button>` +
+    `<button type="button" class="tbtn ${state.keepDraw?'on':''}" data-lt="keep" title="Çizim Modunda Kal">${referenceDrawIcons.keep}</button>` +
+    `<button type="button" class="tbtn ${state.lockAll?'on':''}" data-lt="lockAll" title="Tüm Çizimleri Kilitle">${referenceDrawIcons.lockAll}</button>` +
+    `<button type="button" class="tbtn ${(!state.showDraw||state.hideInd)?'on':''}" data-fly="hide" title="Çizimleri Gizle / Göster">${referenceDrawIcons.hide}</button>` +
+    `<button type="button" class="tbtn" data-fly="remove" title="Çizimleri Kaldır">${referenceDrawIcons.remove}</button>` +
+    `<button type="button" class="tbtn" data-lt="favorites" aria-pressed="${!state.hideFavoriteDrawTools}" title="Favori Araç Çubuğu">${referenceDrawIcons.favorites}</button>`;
+  $('#favoriteDrawTools').hidden=Boolean(state.hideFavoriteDrawTools);
+  for (const button of nav.querySelectorAll('[data-fly]')) {
+    button.setAttribute('aria-controls','drawFlyout');
+    button.setAttribute('aria-expanded','false');
+  }
   nav.insertBefore(layersButton,nav.querySelector('[data-fly=remove]'));
   syncDrawMenuButton();
   const {past,future}=drawHistory();
@@ -8691,6 +8755,12 @@ function openDrawFlyout(fid, anchorEl, fromHover = false) {
         `<button class="emoji-btn ${state.emoji===em?'on':''}" data-femoji="${esc(em)}">${em}</button>`
       ).join('')}</div>`
     ).join('');
+  } else if (fid === 'smart' || fid === 'zoom') {
+    const actions=fid==='smart'
+      ? [['support','Otomatik Destek / Direnç Ekle','hline'],['fib','Otomatik Fibonacci Çiz','fibretr']]
+      : [['zoomin','Yakınlaştır','zoomin'],['zoomout','Uzaklaştır','zoomout'],['reset','Görünümü Sıfırla','cursor']];
+    inner='<div class="draw-fly-sec">'+(fid==='smart'?'AKILLI ANALİZ':'GÖRÜNÜM & YAKINLAŞTIR')+'</div>'+
+      actions.map(([id,label,icon])=>`<button type="button" class="draw-fly-item" data-reference-draw="${id}">${svgIcon(icon,17)}<span>${label}</span></button>`).join('');
   } else if (fid === 'magnet') {
     const mm = state.magnetMode || (state.magnet ? 'weak' : 'off');
     inner = '<div class="draw-fly-sec">MIKNATIS MODU</div>' +
@@ -8708,12 +8778,9 @@ function openDrawFlyout(fid, anchorEl, fromHover = false) {
       `<button class="draw-fly-item" style="color:var(--down)" data-frem="ind">${svgIcon('indicators',17)}<span>Göstergeleri Kaldır</span></button>` +
       `<button class="draw-fly-item" style="color:var(--down)" data-frem="all">${svgIcon('trash',17)}<span>Tüm Çizim &amp; Göstergeleri Kaldır</span></button>`;
   } else {
-    const list = DE.TOOLS.filter(t => t.group === fid && !(fid === 'text' && t.id === 'emoji'));
-    const secs = []; list.forEach(t => { if (!secs.includes(t.section)) secs.push(t.section); });
-    inner = secs.map(s =>
-      `<div class="draw-fly-sec">${esc(s)}</div>` +
-      list.filter(t => t.section === s).map(t =>
-        `<button class="draw-fly-item ${state.tool===t.id?'on':''}" data-ftool="${t.id}">${svgIcon(t.id,17)}<span>${esc(t.label)}</span>${t.keys?`<span class="kshort">${esc(t.keys)}</span>`:''}</button>`
+    inner=(referenceDrawingMenus[fid] || []).map(([heading,items])=>
+      `<div class="draw-fly-sec">${heading}</div>`+items.map(([id,label,marker])=>
+        `<button type="button" class="draw-fly-item ${state.tool===id?'on':''}" ${marker ? `data-femoji="${marker}"` : `data-ftool="${id}"`}>${svgIcon(id,17)}<span>${esc(label)}</span></button>`
       ).join('')
     ).join('');
   }
@@ -8789,6 +8856,7 @@ drawRail.addEventListener('click',event => {
   }
   closeAllPops();
   const action = button.dataset.lt;
+  if (action === 'favorites') { state.hideFavoriteDrawTools=!state.hideFavoriteDrawTools; saveState(); renderLeftTools(); return; }
   if (action === 'measure') setTool(state.tool === 'measure' ? 'cursor' : 'measure');
   else if (action === 'zoomin') setTool(state.tool === 'zoomin' ? 'cursor' : 'zoomin');
   else if (action === 'zoomout') zoomAt(0.8,L.pw * 0.5);
@@ -8821,7 +8889,25 @@ drawMenu.addEventListener('keydown',event => {
   closeDrawMenu();
   drawRail.querySelector('[data-fly="'+group+'"]')?.focus();
 });
+function runReferenceDrawAction(action) {
+  if (action==='zoomin') { setTool('zoomin'); return; }
+  if (action==='zoomout') { zoomAt(.8,L.pw*.5); return; }
+  if (action==='reset') { $('#zreset').click(); return; }
+  const confirmed=bars.slice(0,latestConfirmedBarIndex(bars,curTf)+1).slice(-50);
+  if (confirmed.length<2) { toast('Bu araç için en az iki kapalı mum gerekiyor.'); return; }
+  const low=confirmed.reduce((best,bar)=>bar.l<best.l?bar:best), high=confirmed.reduce((best,bar)=>bar.h>best.h?bar:best);
+  const point=(bar,key)=>({t:bar.t,p:bar[key]});
+  const make=(type,pts)=>({id:DE.uid(),type,pts,pane:state.splitActive,style:DE.defaultStyle(type)});
+  const end=confirmed.at(-1);
+  const fibHigh=low===high ? confirmed.filter(bar=>bar!==low).reduce((best,bar)=>bar.h>best.h?bar:best) : high;
+  const drawings=action==='support'
+    ? [make('hline',[{t:end.t,p:low.l}]),make('hline',[{t:end.t,p:high.h}])]
+    : [make('fibretr',low.t<fibHigh.t?[point(low,'l'),point(fibHigh,'h')]:[point(fibHigh,'h'),point(low,'l')])];
+  applyDrawings([...drawingsOf(),...drawings]);
+}
 $('#drawFlyout').addEventListener('click', (e) => {
+  const action=e.target.closest('[data-reference-draw]')?.dataset.referenceDraw;
+  if (action) { runReferenceDrawAction(action); closeDrawMenu(); return; }
   const ft = e.target.closest('[data-ftool]'); if (ft) { setTool(ft.dataset.ftool); closeDrawMenu(); return; }
   const fe = e.target.closest('[data-femoji]'); if (fe) { state.emoji = fe.dataset.femoji; saveState(); setTool('emoji'); closeDrawMenu(); return; }
   const fm = e.target.closest('[data-fmag]'); if (fm) { state.magnetMode = fm.dataset.fmag; state.magnet = state.magnetMode !== 'off'; saveState(); renderLeftTools(); closeDrawMenu(); sched(); toast('Mıknatıs: ' + (fm.dataset.fmag==='off'?'Kapalı':fm.dataset.fmag==='weak'?'Zayıf':'Güçlü')); return; }
@@ -8852,39 +8938,69 @@ const COLOR_FIELD_NAMES = {
 };
 const SETTINGS_COLOR_COLUMNS = 10;
 const SETTINGS_COLORS = [
-  ['Vişne','#e91e63'], ['Kırmızı','#ff424f'], ['Turuncu','#ff6b23'], ['Kehribar','#ff9e0d'], ['Sarı','#ffd92d'],
-  ['Limon','#e3f44c'], ['Açık yeşil','#9bea3f'], ['Yeşil','#19d46c'], ['Zümrüt','#00b884'], ['Turkuaz','#19dac8'],
-  ['Camgöbeği','#10c7ec'], ['Gök mavisi','#3aa8ff'], ['Mavi','#4169ff'], ['Çivit','#6757ff'], ['Mor','#9d4cff'],
-  ['Leylak','#cb65ff'], ['Fuşya','#ed4dd6'], ['Pembe','#ff8ab5'], ['Mercan','#ff7b71'], ['Şeftali','#ffb48e'],
-  ['Gül','#ffa2aa'], ['Açık mercan','#ffc0b2'], ['Açık turuncu','#ffc879'], ['Altın','#f2c449'], ['Vanilya','#fff19c'],
-  ['Fıstık','#d4ef8f'], ['Nane','#8af3c2'], ['Buz yeşili','#9ef4e7'], ['Buz mavisi','#a6e9ff'], ['Açık mavi','#a4bcff'],
-  ['Lavanta','#c7b7ff'], ['Açık leylak','#e4b7ff'], ['Açık fuşya','#f3aded'], ['Açık pembe','#ffc1dc'], ['Nar çiçeği','#ff2d63'],
-  ['Yakut','#d51b38'], ['Pas','#c34b19'], ['Bakır','#a86119'], ['Hardal','#a38e1c'], ['Zeytin','#758719'],
-  ['Yaprak','#43b02a'], ['Orman','#168252'], ['Petrol yeşili','#117e75'], ['Deniz mavisi','#008ab0'], ['Kobalt','#1949c2'],
-  ['Lacivert','#262e8a'], ['Patlıcan','#652da6'], ['Erik','#94369e'], ['Koyu gül','#b83275'], ['Bordo','#8f2449'],
-  ['Beyaz','#ffffff'], ['Kırık beyaz','#f0f4fa'], ['Açık gri','#d5dcea'], ['Gri','#a1aec2'], ['Taş grisi','#8594a9'],
-  ['Kurşun','#66758b'], ['Arduvaz','#49576e'], ['Koyu gri','#303a4d'], ['Gece','#1b2230'], ['Siyah','#090c12']
+  '#ffffff','#e5e7eb','#cbd5e1','#94a3b8','#64748b','#475569','#334155','#1e293b','#0f172a','#000000',
+  '#ff3b5c','#ff7a00','#ffb800','#00d084','#00bfa5','#00b4d8','#2962ff','#6366f1','#9333ea','#ec4899',
+  '#ffe4e9','#ffedd5','#fef3c7','#d1fae5','#ccfbf1','#cffafe','#dbeafe','#e0e7ff','#f3e8ff','#fce7f3',
+  '#fda4af','#fdba74','#fde047','#6ee7b7','#5eead4','#67e8f9','#93c5fd','#a5b4fc','#d8b4fe','#f9a8d4',
+  '#fb7185','#fb923c','#facc15','#34d399','#2dd4bf','#22d3ee','#60a5fa','#818cf8','#c084fc','#f472b6',
+  '#f43f5e','#f97316','#eab308','#10b981','#14b8a6','#06b6d4','#3b82f6','#4f46e5','#a855f7','#db2777',
+  '#be123c','#c2410c','#b45309','#047857','#0f766e','#0e7490','#1d4ed8','#3730a3','#7e22ce','#9d174d',
+  '#4c0519','#431407','#451a03','#022c22','#042f2e','#083344','#172554','#1e1b4b','#3b0764','#500724',
 ];
+const defaultCustomColors = ['#00e5a0', '#38bdf8', '#f59e0b', '#ff4d6d', '#a855f7', '#14f195'];
 const settingsColorPalette = document.createElement('div');
 const supportsSettingsColorPalette = typeof settingsColorPalette.showPopover === 'function';
 settingsColorPalette.id = 'settingsColorPalette';
 settingsColorPalette.setAttribute('popover','manual');
 settingsColorPalette.setAttribute('role','dialog');
-settingsColorPalette.innerHTML = '<div class="color-grid" role="group" aria-label="Hazır renkler"></div>' +
-  '<button class="color-custom" type="button">Özel renk…</button>';
-const settingsColorGrid = settingsColorPalette.querySelector('.color-grid');
+settingsColorPalette.innerHTML = '<div class="color-grid" role="group" aria-label="Hazır renkler"></div>'+
+  '<div class="color-custom-grid" role="group" aria-label="Özel renkler"></div>'+
+  '<div class="color-custom-controls"><label>HEX <input class="color-hex" type="text" maxlength="7" autocomplete="off" spellcheck="false"></label>'+
+  '<button class="color-add" type="button" aria-label="Palete renk ekle">+</button><button class="color-custom" type="button">Renk seç…</button></div>';
+const settingsColorGrid=settingsColorPalette.querySelector('.color-grid');
+const customColorGrid=settingsColorPalette.querySelector('.color-custom-grid');
+const customColorHex=settingsColorPalette.querySelector('.color-hex');
+const customColorKey='pusulachart_custom_colors';
+const validPaletteColor=value=>typeof value==='string' && /^#[a-f0-9]{6}$/i.test(value);
+let customPaletteColors=defaultCustomColors.slice();
+try {
+  const colors=JSON.parse(localStorage.getItem(customColorKey));
+  if (Array.isArray(colors)) customPaletteColors=[...new Set(colors.filter(validPaletteColor).map(value=>value.toLowerCase()))];
+} catch (_) {}
+function setCustomPaletteColors(colors) {
+  customPaletteColors=colors;
+  try { localStorage.setItem(customColorKey,JSON.stringify(colors)); } catch (_) {}
+}
 settingsColorGrid.style.setProperty('--color-columns',SETTINGS_COLOR_COLUMNS);
-const settingsColorChoices = SETTINGS_COLORS.map(([name,value])=>{
-  const choice = document.createElement('button');
-  choice.type = 'button';
-  choice.className = 'color-choice';
-  choice.dataset.value = value;
+function makeSettingsColorChoice(value) {
+  const choice=document.createElement('button');
+  choice.type='button';
+  choice.className='color-choice';
+  choice.dataset.value=value;
   choice.style.setProperty('--swatch',value);
-  choice.setAttribute('aria-label',name+' '+value);
-  choice.title = name+' '+value;
+  choice.setAttribute('aria-label',value.toUpperCase());
+  choice.title=value.toUpperCase();
+  return choice;
+}
+const settingsColorChoices=SETTINGS_COLORS.map(value=>{
+  const choice=makeSettingsColorChoice(value);
   settingsColorGrid.append(choice);
   return choice;
 });
+function renderCustomColorChoices(active) {
+  customColorGrid.replaceChildren(...customPaletteColors.map(value=>{
+    const row=document.createElement('div'), remove=document.createElement('button');
+    const choice=makeSettingsColorChoice(value);
+    choice.setAttribute('aria-pressed',String(value===active));
+    remove.type='button';
+    remove.className='color-remove';
+    remove.dataset.removeColor=value;
+    remove.setAttribute('aria-label',value.toUpperCase()+' rengini kaldır');
+    remove.textContent='×';
+    row.append(choice,remove);
+    return row;
+  }));
+}
 let settingsColorInput = null, useNativeSettingsColor = false;
 
 function closeSettingsColorPalette(restoreFocus=false) {
@@ -8919,6 +9035,9 @@ function openSettingsColorPalette(input) {
   settingsColorPalette.setAttribute('aria-label',label+' paleti');
   const selected = settingsColorChoices.find(button=>button.dataset.value===input.value.toLowerCase());
   const initial = selected || settingsColorChoices[0];
+  customColorHex.value=input.value.toUpperCase();
+  customColorHex.setCustomValidity('');
+  renderCustomColorChoices(input.value.toLowerCase());
   for (const button of settingsColorChoices) {
     button.setAttribute('aria-pressed',String(button===selected));
     button.textContent = button===selected ? '✓' : '';
@@ -8935,7 +9054,7 @@ function openSettingsColorPalette(input) {
 }
 
 document.addEventListener('click',event=>{
-  const input = event.target.closest('.settings-color-swatch');
+  const input = event.target.closest('input[type=color]');
   if (!input || useNativeSettingsColor || !supportsSettingsColorPalette) return;
   event.preventDefault();
   openSettingsColorPalette(input);
@@ -8951,7 +9070,7 @@ document.addEventListener('scroll',event=>{
 },true);
 window.addEventListener('resize',()=>{ if (settingsColorInput) positionSettingsColorPalette(); });
 document.addEventListener('keydown',event=>{
-  const input = event.target.closest('.settings-color-swatch');
+  const input = event.target.closest('input[type=color]');
   if (supportsSettingsColorPalette && input && ['Enter',' ','ArrowDown'].includes(event.key)) {
     event.preventDefault();
     event.stopPropagation();
@@ -8973,23 +9092,53 @@ settingsColorPalette.addEventListener('keydown',event=>{
   settingsColorChoices[target].tabIndex = 0;
   settingsColorChoices[target].focus({preventScroll:true});
 });
+function applySettingsPaletteColor(input,value) {
+  if (input.value===value) return;
+  input.value=value;
+  input.dispatchEvent(new Event('input',{bubbles:true}));
+  input.dispatchEvent(new Event('change',{bubbles:true}));
+}
+customColorHex.addEventListener('input',()=>customColorHex.setCustomValidity(''));
+customColorHex.addEventListener('keydown',event=>{
+  if (event.key==='Enter') {
+    event.preventDefault();
+    settingsColorPalette.querySelector('.color-add').click();
+  }
+});
 settingsColorPalette.addEventListener('click',event=>{
-  const choice = event.target.closest('.color-choice');
-  const input = settingsColorInput;
+  const input=settingsColorInput;
   if (!input) return;
   event.stopPropagation();
-  closeSettingsColorPalette(true);
+  const remove=event.target.closest('[data-remove-color]');
+  if (remove) {
+    setCustomPaletteColors(customPaletteColors.filter(value=>value!==remove.dataset.removeColor));
+    renderCustomColorChoices(input.value);
+    customColorHex.focus();
+    return;
+  }
+  if (event.target.closest('.color-add')) {
+    const value=customColorHex.value.trim().toLowerCase();
+    if (!validPaletteColor(value)) {
+      customColorHex.setCustomValidity('Rengi #RRGGBB biçiminde girin.');
+      customColorHex.reportValidity();
+      return;
+    }
+    if (!customPaletteColors.includes(value)) setCustomPaletteColors([...customPaletteColors,value]);
+    closeSettingsColorPalette(true);
+    applySettingsPaletteColor(input,value);
+    return;
+  }
+  const choice=event.target.closest('.color-choice');
   if (choice) {
-    if (input.value===choice.dataset.value) return;
-    input.value = choice.dataset.value;
-    input.dispatchEvent(new Event('input',{bubbles:true}));
-    input.dispatchEvent(new Event('change',{bubbles:true}));
+    closeSettingsColorPalette(true);
+    applySettingsPaletteColor(input,choice.dataset.value);
     return;
   }
   if (!event.target.closest('.color-custom')) return;
+  closeSettingsColorPalette(true);
   try { input.showPicker(); } catch (_) {
-    useNativeSettingsColor = true;
-    try { input.click(); } finally { useNativeSettingsColor = false; }
+    useNativeSettingsColor=true;
+    try { input.click(); } finally { useNativeSettingsColor=false; }
   }
 });
 
@@ -10689,9 +10838,9 @@ const mobileDrawingCards = [
     ['forecast','Tahmin araçları'], ['shapes','Şekiller'], ['text','Metin'], ['emoji','Simgeler']
   ]],
   ['Çizim ayarları', [
-    ['measure','Ölçü'], ['zoomin','Yakınlaştır'], ['zoomout','Uzaklaştır'], ['magnet','Mıknatıs'],
+    ['smart','Akıllı analiz'], ['measure','Ölçü'], ['zoom','Yakınlaştır / Görünüm'], ['magnet','Mıknatıs'],
     ['keep','Çizim modunda kal'], ['lockAll','Çizimleri kilitle'], ['hide','Görünürlük'],
-    ['obj','Çizim katmanları'], ['remove','Kaldır']
+    ['obj','Çizim katmanları'], ['remove','Kaldır'], ['favorites','Favori Araç Çubuğu']
   ]]
 ];
 
@@ -10921,7 +11070,7 @@ mobileDrawGroups.addEventListener('click',event=>{
   }
 });
 mobileDrawContent.addEventListener('click',event=>{
-  if (event.target.closest('[data-ftool],[data-femoji],[data-fmag],[data-fhide],[data-frem]')) mobileDrawDialog.close();
+  if (event.target.closest('[data-ftool],[data-femoji],[data-fmag],[data-fhide],[data-frem],[data-reference-draw]')) mobileDrawDialog.close();
 });
 mobileDrawBack.onclick = ()=>showMobileDrawingGroups(true);
 $('#mobileDrawClose').onclick = ()=>mobileDrawDialog.close();
@@ -10938,7 +11087,7 @@ mobilePineDialog.addEventListener('click',event=>{
   const action = event.target.closest('[data-mobile-pine]')?.dataset.mobilePine;
   if (!action) return;
   mobilePineDialog.close();
-  $('#workspaceRail [data-dock="'+action+'"]').click();
+  setDockPanel(action,$('#dock').classList.contains('collapsed') || dockTab()!==action);
 });
 $('#mobilePineClose').onclick = ()=>mobilePineDialog.close();
 mobilePineDialog.addEventListener('close',()=>mobilePineButton.setAttribute('aria-expanded','false'));
@@ -12063,11 +12212,11 @@ function themePalette(current) {
 
 const studioToolbars = {
   top:['#chartBrand','.symbox','#addChartSymbol','#compactFavBtn','.tf-tools','#ctypeBtn','#studioMetrics','#openIndModalBtn','#studioData','#topAlarmBtn','#replayBtn','#topUndoBtn','#topRedoBtn','#referenceSearch','#splitBtn','#studioProfile','#chartPresetBtn','#studioShot','#topFsBtn','#liveStatusBtn'],
-  right:['#btnWatch','#workspaceRail [data-dock=scan]','#workspaceRail [data-dock=position]','#btnNews','#btnCal','#referenceLibrary','#referenceShare','#studioAlerts','#workspaceRail [data-dock=pine]','#workspaceRail [data-dock=strat]','#workspaceRail [data-dock=journal]'],
+  right:['#btnWatch','#workspaceRail [data-dock=scan]','#workspaceRail [data-dock=position]','#btnNews','#btnCal','#referenceLibrary','#referenceShare','#studioAlerts'],
   left:['cursor','lines','fib','pattern','forecast','shapes','text','emoji'].map(id=>'#drawTools [data-ltg='+id+']').concat(
-    ['measure','zoomin','zoomout'].map(id=>'#drawTools [data-lt='+id+']'),
+    '#drawTools [data-fly=smart]','#drawTools [data-lt=measure]','#drawTools [data-fly=zoom]',
     '#drawTools [data-fly=magnet]','#drawTools [data-lt=keep]','#drawTools [data-lt=lockAll]',
-    '#drawTools [data-fly=hide]','#btnObj','#drawTools [data-fly=remove]'),
+    '#drawTools [data-fly=hide]','#btnObj','#drawTools [data-fly=remove]','#drawTools [data-lt=favorites]'),
   bottom:['.chart-ranges','#dockClock','#scaleCorner [data-sc=auto]','#scaleCorner [data-sc=log]','#scaleCorner [data-sc=menu]']
 };
 const studioLabels = {
@@ -12079,9 +12228,6 @@ const studioMobileTools = {
   '#btnWatch':'#mobDock [data-mtab=watch]',
   '#btnNews':'#mobDock [data-mtab=news]',
   '#workspaceRail [data-dock=scan]':'#mobDock [data-dock=scan]',
-  '#workspaceRail [data-dock=pine]':'#mobilePineMenu [data-mobile-pine=pine]',
-  '#workspaceRail [data-dock=strat]':'#mobilePineMenu [data-mobile-pine=strat]',
-  '#workspaceRail [data-dock=journal]':'#mobilePineMenu [data-mobile-pine=journal]',
   '#workspaceRail [data-dock=position]':'#mobilePineMenu [data-mobile-pine=position]'
 };
 const studioGroupName = {top:'Üst',right:'Sağ',left:'Sol',bottom:'Alt'};
@@ -12316,9 +12462,9 @@ syncReferenceAvatar();
 
 $('#drawTools').dataset.studioReady='';
 if (!state.studio || typeof state.studio!=='object' || Array.isArray(state.studio)) state.studio={};
-if (state.studio.layoutVersion!==1) {
+if (state.studio.layoutVersion!==2) {
   delete state.studio.order;
-  state.studio.layoutVersion=1;
+  state.studio.layoutVersion=2;
 }
 applyStudioToolbar();
 applyTheme(state.theme || 'dark-basalt', false);
@@ -18687,7 +18833,7 @@ function setDockPanel(tab,expanded) {
   dock.classList.toggle('journal-open',expanded && tab === 'journal');
   dock.classList.toggle('journal-dashboard',expanded && tab === 'journal' && journalView==='dashboard');
   $('#dockToggle').setAttribute('aria-expanded',String(expanded));
-  $('#dockPanelTitle').textContent = $('#workspaceRail [data-dock="'+tab+'"]')?.title || 'Alt panel';
+  $('#dockPanelTitle').textContent = $('#workspaceRail [data-dock="'+tab+'"]')?.title || ({pine:'Pine Script',strat:'Strateji backtest',journal:'İşlem günlüğü'}[tab] || 'Alt panel');
   for (const button of $$('[data-dock]')) {
     const active = expanded && button.dataset.dock === tab;
     button.classList.toggle('active',active);
@@ -23734,6 +23880,8 @@ mobileChartToolsDialog.addEventListener('click',event=>{
     mobileChartToolsDialog.close();
     return;
   }
+  const workspace=event.target.closest('[data-workspace-tool]')?.dataset.workspaceTool;
+  if (workspace) { mobileChartToolsDialog.close(); setDockPanel(workspace,true); return; }
   if (!card) return;
   const command = card.dataset.mobileChartCommand;
   mobileChartToolsDialog.close();

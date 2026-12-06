@@ -468,3 +468,9 @@ node --test tests/*.test.mjs
 - Ekli paketin logo ve başlık grupları, sol çizim ve sağ işlev çubukları, mobil alt menüsü ve ayar gezinmesi ana arayüz oldu. Önceki görünüm seçicisi ve eski palet kartları kaldırıldı. Eski tema kimlikleri yakın yeni paletlere eşlenir.
 - Grafik ayarları Sembol, Durum çizgisi, Ölçekler ve çizgiler, Kanvas, İşlem, Alarmlar ve Olaylar olarak açılır. Referans ayrıntı ekranlarındaki düğmeler mevcut uygulama ayarlarına bağlıdır. Örnek piyasa ve işlem verileri pakete alınmadı.
 - Grafik hesapları, alarm yürütme ve veri bağlantıları mevcut uygulamadan gelir. Geri dönüş etiketi `pre-reference-shell-2026-12-06` önceki yayını işaretler.
+
+### Oturum 25 ekli çizim çubuğu, sağ çubuk ve renk paleti
+
+- Sol çubuk referanstaki 18 simgeyi ve çizim menülerini kullanır. Referanstaki eşdeğer çizim türleri PusulaChart’ın kendi çizim motoruna bağlıdır. Akıllı analiz, son 50 kapanmış mumdan yatay seviyeler ve Fibonacci çizimi oluşturur.
+- Sağ çubuk referanstaki sekiz düğmeden oluşur. Pine, backtest ve günlük üstteki Grafik araçları menüsünden açılır. Mobilde Keşfet menüsü de bu ekranlara erişim sağlar.
+- Renk seçilen tüm ayar alanları referanstaki 80 rengi, altı başlangıç özel rengini ve HEX ile özel renk eklemeyi kullanır.

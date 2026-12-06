@@ -13,7 +13,10 @@
     if (innerWidth<768) {
       $('#mobilePineBtn').click();
       $('#mobilePineMenu [data-mobile-pine="strat"]').click();
-    } else $('#workspaceRail [data-dock="strat"]').click();
+    } else {
+      $('#mobileChartToolsBtn').click();
+      $('[data-workspace-tool=strat]').click();
+    }
     check(btPanelOpen(),'Could not open the backtest panel');
     $('#bt-from').value='2026-10-05';
     $('#bt-until').value='2026-10-05';
