@@ -8,21 +8,27 @@
     throw Error(message);
   };
   const draws=[];
-  let pineCalls=0;
+  let pineCalls=0, openingSlice=false;
   const originalRun=PusulaPine.run, originalDraw=draw;
   PusulaPine.run=function(code) {
     if(code===startupPine) pineCalls++;
     return originalRun.apply(this,arguments);
   };
   draw=function() {
+    const previous=lastPaintedChart;
     const result=originalDraw.apply(this,arguments);
-    if(bars.length) draws.push({frame:lastPaintedChart?.timeframe,pineCalls});
+    if (stagedChart) {
+      openingSlice=true;
+      if(lastPaintedChart!==previous) throw Error('A partial opening frame was marked as painted');
+    }
+    if(bars.length && lastPaintedChart!==previous) draws.push({frame:lastPaintedChart?.timeframe,pineCalls});
     return result;
   };
   try {
     await initialChartReady;
     await wait(()=>draws.length>0,'Initial candles did not paint');
     check(draws[0].frame==='4s'&&draws[0].pineCalls===0,'A saved custom Pine script ran before the first price paint');
+    check(openingSlice,'The opening did not exercise the progressive renderer');
     if (window.Worker) {
       await wait(()=>pineChartResults.get('startup-1')?.out?.plots.length,'The custom study did not arrive from the worker');
       check(pineCalls===0,'The custom chart study ran on the main thread');

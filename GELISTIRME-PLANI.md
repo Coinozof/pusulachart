@@ -45,6 +45,7 @@ Her satır bir oturum için üst kapsamı gösterir. Süreler planlama tahminidi
 | 19 | Özel Pine hesapları | Özel gösterge ve stratejileri grafik çiziminden çıkar. Çıktıları, canlı fiyat güncellemelerini, çoklu zaman dilimini ve Worker desteği olmayan tarayıcıyı doğrula. |
 | 20 | Parite geçişi ve bağlantı durumu | Açılış ve parite değişimi mesajını grafikten kaldır. Kayıtlı mumları bekletmeden kullan. Başarısız veri adresinden yedeğe geçişi ve parite doğruluğunu sına. |
 | 21 | Gösterge çizim yükü | Panel dışında kalan Pine nesnelerini çizimden çıkar. Gösterge mumlarını görünür aralıkta bul. Çizim sonucu ve imleç davranışını doğrula. |
+| 22 | Göstergeli açılış | İlk fiyatı göster, açılış çizimini kısa adımlara yay ve Pine hesaplarının çizimle aynı anda oluşturduğu işlemci yükünü azalt. Referans senaryoda 32 ms p95 hedefini sına. |
 
 Piyasa verisi lisansı, abonelik/uygulama erişimi, gerçek broker entegrasyonu ve sunucuya yönelik yetki değişiklikleri ilgili oturumda ayrıca ele alınır. Her yayında gerçek sağlayıcı adları kullanılır, simülasyon ve canlı veri durumları ayırt edilir ve daha önce doğrulanan temel akışlar tekrar sınanır.
 
@@ -73,6 +74,7 @@ Başarı ölçütleri örnek veri kümesine bağlanır. Kesintiden sonra doğrul
 - **Oturum 19, özel Pine hesapları.** Grafik üzerindeki standart Pine gösterge ve stratejileri Worker’da çalışır. İzleme listesi de standart betiklerin sinyal hesabında Worker kullanır. Grafikten kaldırılan betiklerin hesap kayıtları temizlenir. İlk fiyat çizimi ve canlı mum çıktısı üç genişlikte sınandı.
 - **Oturum 20, parite geçişi ve bağlantı durumu.** Bağlantı durumu üstteki canlı veri simgesine taşındı. Mum isteği ayar kaydından önce başlar ve reddedilen istek yedek adrese hemen geçer. Kayıtlı fiyat çizildiyse canlı yanıt ek çizim beklemesine girmez.
 - **Oturum 21, gösterge çizim yükü.** Panelin tamamen dışında kalan kutular ve çizgi parçaları Canvas’a gönderilmez. Gösterge mumları ve seçili OI mumu sıralı aramayla bulunur. İmleç Canvas’ı yalnızca çizilmiş bir işaret temizleneceği zaman silinir.
+- **Oturum 22, göstergeli açılış.** Fiyat ve gösterge çizimleri açılışta adım adım hazırlanır. Tamamlanan görüntü ekrana tek seferde aktarılır. Pine işçileri açılış hesapları sırasında işlemciyi kısa aralıklarla bırakır.
 
 ### Oturum 2 ölçüm kaydı
 
@@ -427,5 +429,29 @@ git show 395d58c:index.html > /tmp/pusula-module21-baseline.html
 node tests/chart-performance/run.cjs /tmp/pusula-module21-baseline.html
 node tests/chart-performance/run.cjs index.html
 node tests/chart-performance/run.cjs index.html tests/pine-rendering/scenario.js tests/pine-rendering/seed.js
+node --test tests/*.test.mjs
+```
+
+### Oturum 22 göstergeli açılış kareleri
+
+- Bir grafik açılırken mumlar ve Pine çizimleri kısa adımlar halinde ayrı bir yüzeye hazırlanır. Tamamlanan görüntü ve grafik ölçekleri aynı karede ekrana aktarılır. Parite veya görünüm değişince kısmi kare iptal edilir. Kayıtlı mumların ilk görüntüsü, sürükleme, tekerlek, Replay ve çoklu grafik çizimleri tek adımda tamamlanır.
+- Açılıştaki Pine işçileri sekiz mumluk gruplar işler ve yaklaşık 4 ms çalıştıktan sonra işlemciyi kısa süre bırakır. Worker ile doğrudan Pine hesaplarının dört gösterge çıktısı eşleşti. Aynı piyasa verisi ve ayarlarla tamamlanmış açılış görüntüsü üç genişlikte doğrudan çizimle piksel düzeyinde eşleşti.
+- Aşağıdaki ölçüm, Chromium 156’da iki kat işlemci yavaşlatması, 1.000 adet dört saatlik BTCUSDT mumu ve CZF, OI, SMA, RSI ile alındı. Piyasa verisi test senaryosunda taklit edildi. Süreler milisaniyedir.
+
+| Genişlik | Önceki açılış p95 | Güncel açılış p95 | Güncel en uzun adım | İlk fiyat | Dört gösterge hazır |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1366 px | 88,4 | 27,5 | 32,8 | 718,0 → 928,1 | 3.012,6 → 4.528,4 |
+| 390 px | 119,3 | 11,9 | 25,3 | 333,7 → 369,3 | 2.617,5 → 2.516,9 |
+| 320 px | 39,0 | 8,0 | 9,5 | 428,4 → 403,5 | 2.038,5 → 2.780,1 |
+
+- 32 ms hedefi açılışta ölçülen çizim adımlarının p95 değerine uygulanır. Bu çalıştırmada 1366 px genişlikte 36 adımdan biri 32 ms’yi aştı. Canlı çizim p95 değerleri 11,8–15,4 ms aralığında ölçüldü. İlk fiyat ve dört göstergenin hazırlanması toplam süre olarak ayrı ölçüldü.
+- Test saati 5 Aralık 2026 09.00 UTC’ye sabitlendiğinde açılış p95 değerleri 1366, 390 ve 320 px için sırasıyla 10,6, 7,6 ve 7,5 ms oldu. Bu tekrarda en uzun adım 25,2 ms sürdü.
+- Kayıtlı mumların ilk görüntüsü kontrol edildikten sonra yapılan son çalıştırmada açılış p95 değerleri sırasıyla 16,6, 10,7 ve 7,2 ms oldu. Kayıtlı pariteye dönüş ve Worker desteği olmadan açılış üç genişlikte de doğrulandı.
+
+```sh
+git show 59e0962:index.html > /tmp/pusula-module22-baseline.html
+node tests/chart-performance/run.cjs /tmp/pusula-module22-baseline.html
+node tests/chart-performance/run.cjs index.html
+node tests/chart-performance/run.cjs index.html tests/chart-startup/scenario.js tests/chart-startup/seed.js
 node --test tests/*.test.mjs
 ```

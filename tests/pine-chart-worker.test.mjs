@@ -19,8 +19,8 @@ const rows = (count,step)=>Array.from({length:count},(_,i)=>{
   const c=100+Math.sin(i/10)*20+i/4;
   return {t:start+i*step,closeTime:start+(i+1)*step,o:c-1,h:c+2,l:c-2,c,v:100};
 });
-function runtime() {
-  const context=createContext({});
+function runtime(globals={}) {
+  const context=createContext(globals);
   runInContext(engine+arsiTf+worker,context);
   return {engine:context.PusulaPine,run:context.createPineChartRuntime(),normalizeTf:context.arsiTfKey};
 }
@@ -48,6 +48,30 @@ plot(close, "Chart")`;
   assert.ok(result.plots[0].v.every(Number.isNaN));
 });
 
+test('cooperative chart jobs yield and return the same MTF strategy result',async()=>{
+  let clock=0,yields=0;
+  const {engine,run}=runtime({
+    performance:{now:()=>clock+=4},
+    setTimeout:resume=>{yields++;queueMicrotask(resume);}
+  });
+  const code=`//@version=5
+strategy("Paced MTF")
+source = request.security("TEST:FEED", "D", close)
+if ta.crossover(close, ta.sma(close, 3))
+    strategy.entry("LONG", strategy.long)
+if ta.crossunder(close, ta.sma(close, 3))
+    strategy.close("LONG")
+plot(source, "Day")`;
+  const chart=rows(120,day/6), feed=rows(20,day);
+  const options={compatV6:true,tf:'240',sym:'TEST:CHART',lastConfirmed:true,nowMs:chart.at(-1).closeTime};
+  const job={id:1,code,chart,options,changes:[],frames:[],pace:true};
+  assert.deepEqual(structuredClone(await run(structuredClone(job))),{id:1,request:['TEST:FEED','D']});
+  const key='TEST:FEED|D';
+  const result=await run(structuredClone({...job,id:2,chart:undefined,changes:[[key,feed]],frames:[key]}));
+  assert.ok(yields>0);
+  assert.deepEqual(result.out,engine.run(code,chart,{...options,ext:()=>feed}));
+});
+
 test('preserves the ARSI timeframe normalization and external series cache',()=>{
   const {engine,run,normalizeTf}=runtime();
   const code=`//@version=5
@@ -68,7 +92,7 @@ test('a ready candle job can run ahead of a deferred update and uses the latest 
   const timers=new Map(), sent=[], pineChartResults=new Map();
   const lane={worker:{postMessage:message=>sent.push(message)},work:null,queue:new Map(),feeds:new Map(),
     sentChart:null,timer:0,timerAt:0};
-  const context=createContext({pineChartResults,loadSeq:1,performance:{now:()=>now},getPineChartWorker:lane=>lane.worker,
+  const context=createContext({pineChartResults,loadSeq:1,openingChart:1,performance:{now:()=>now},getPineChartWorker:lane=>lane.worker,
     setTimeout:(callback,delay)=>{timers.set(++timerId,{at:now+delay,callback});return timerId;},
     clearTimeout:id=>timers.delete(id)});
   const schedule=runInContext(region('function clearPineChartQueue(','function snapshotPineChart(')+'\nschedulePineChartJob',context);
@@ -93,7 +117,9 @@ test('a ready candle job can run ahead of a deferred update and uses the latest 
   schedule(lane);
   advance(40);
   assert.deepEqual(sent.map(job=>job.id),[2]);
+  assert.equal(sent[0].pace,true);
 
+  context.openingChart=-1;
   lane.work=null;
   const last={...candles.at(-1),c:210}, latest={...late,id:3,readyAt:170,bars:[...candles.slice(0,-1),last]};
   lane.queue.set(late.uid,latest);
@@ -103,6 +129,7 @@ test('a ready candle job can run ahead of a deferred update and uses the latest 
   advance(170);
   assert.deepEqual(sent.map(job=>job.id),[2,3]);
   assert.equal(sent.at(-1).last.c,210);
+  assert.equal(sent.at(-1).pace,false);
 });
 
 test('watchlist capabilities come from Pine calls rather than comments or quoted text',()=>{

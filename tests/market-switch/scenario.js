@@ -4,10 +4,11 @@
   const drawOnce=draw, waitForPaint=waitForFirstPricePaint;
   const frames=[];
   let waits=0;
-  waitForFirstPricePaint=function(){ waits++; return waitForPaint(); };
+  waitForFirstPricePaint=function(seq){ waits++; return waitForPaint(seq); };
   draw=function(){
+    const previous=lastPaintedChart;
     drawOnce();
-    if(bars.length) frames.push({market:lastPaintedChart?.market,cached:isLoading,price:bars.at(-1).c,at:performance.now()});
+    if(bars.length && lastPaintedChart!==previous) frames.push({market:lastPaintedChart?.market,cached:isLoading,price:bars.at(-1).c,at:performance.now()});
   };
   try {
     await initialChartReady;
