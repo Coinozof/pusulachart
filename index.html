@@ -2159,25 +2159,25 @@ html[data-tone=light] #wlDD.watch-overlay{background:var(--bg);box-shadow:0 16px
 html[data-tone=light] #wlDD{--watch-pill:color-mix(in srgb,var(--fg) 9.5%,transparent)}
 #wlDD.watch-overlay.hidden{display:none}
 #wlDD[data-watch-card=add]{width:var(--watch-add-width,280px)}
-#wlDD[data-watch-card=columns]{width:min(292px,calc(100vw - 12px));gap:3px;font-size:11.5px}
-#wlDD .wl-col-row{display:grid;grid-template-columns:47px minmax(0,1fr) auto 19px;gap:5px;min-height:32px;padding:3px 4px}
-#wlDD .wl-col-name{font-weight:600;cursor:pointer;white-space:nowrap}
-#wlDD .wl-col-order{display:flex;gap:2px;grid-column:1}
-#wlDD .wl-col-move{display:grid;place-items:center;width:22px;height:24px;padding:0;border:0;border-radius:5px;background:var(--watch-pill);color:var(--fg);cursor:pointer}
-#wlDD .wl-col-move svg{width:13px;height:13px}
-#wlDD .wl-col-move:disabled{background:transparent;opacity:.35;cursor:default}
-#wlDD .wl-col-move:enabled:hover{background:var(--hover)}
-#wlDD .wl-col-move:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+#wlDD[data-watch-card=columns]{gap:3px;font-size:11.5px}
+#wlDD .wl-col-row{display:grid;grid-template-columns:22px minmax(0,1fr) auto 19px;gap:4px;min-height:31px;padding:3px 4px}
+#wlDD .wl-col-name{grid-column:2;grid-row:1;font-weight:600;cursor:pointer;white-space:nowrap}
+#wlDD .wl-col-grip{grid-column:1;grid-row:1;justify-self:center;width:20px;height:23px;border-radius:5px;color:var(--muted)}
+#wlDD .wl-col-grip:is(:hover,:focus-visible){color:var(--fg);background:var(--watch-pill)}
+#wlDD .wl-col-grip:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+#wlDD .wl-col-row.wl-dragging{opacity:.55}
+#wlDD .wl-col-row.wl-drop-before{box-shadow:inset 0 2px var(--accent)}
+#wlDD .wl-col-row.wl-drop-after{box-shadow:inset 0 -2px var(--accent)}
 #wlDD .wl-col-row input{grid-column:4;grid-row:1;justify-self:center}
 #wlDD .wl-col-row input:disabled{width:12px;height:12px;justify-self:start;opacity:.65;cursor:default}
 #wlDD .wl-col-lock{grid-column:4;grid-row:1;justify-self:end;color:var(--muted);pointer-events:none}
 #wlDD .wl-col-lock svg{width:9px;height:12px}
-#wlDD .wl-col-row:has(input:disabled){grid-template-columns:47px minmax(0,1fr) auto 23px}
+#wlDD .wl-col-row:has(input:disabled){grid-template-columns:22px minmax(0,1fr) auto 23px}
+#wlDD .wl-col-row .wl-ref-times{grid-column:3;grid-row:1}
 #wlDD .wl-col-row .wl-ref-times button{font:650 10px var(--font)}
 @media(pointer:coarse){
-  #wlDD .wl-col-row{min-height:37px;grid-template-columns:59px minmax(0,1fr) auto 19px}
-  #wlDD .wl-col-row:has(input:disabled){grid-template-columns:59px minmax(0,1fr) auto 23px}
-  #wlDD .wl-col-move{width:28px;height:30px}
+  #wlDD .wl-col-row{min-height:36px}
+  #wlDD .wl-col-grip{height:29px}
 }
 #wlDD[data-watch-card=eng],#wlDD[data-watch-card=add]{gap:8px;font-size:11px}
 #card-watch.watch-menu-open .side-scroll{opacity:.14;pointer-events:none;transition:opacity .14s ease}
@@ -15862,12 +15862,6 @@ function watchListMenu() {
     watchRefButton('delete-mode','Liste sil',WATCH_REF_TRASH,'aria-pressed="'+watchDeleteMode+'"')+'</div>';
 }
 function watchColumnMenu() {
-  const arrow=(id,label,direction,limited)=>{
-    const name=label+' · '+(direction<0 ? 'Yukarı taşı' : 'Aşağı taşı');
-    const icon=watchIcon(direction<0 ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6');
-    return `<button type="button" class="wl-col-move" data-col-move="${direction}" data-col-id="${id}"
-      title="${name}" aria-label="${name}" ${limited?'disabled':''}>${icon}</button>`;
-  };
   const metric=(id,label)=>{
     if (id!=='funding' && id!=='oi') return '';
     const value=state.watchMetricPeriods?.[id] || (id==='oi' ? '4' : '');
@@ -15876,11 +15870,12 @@ function watchColumnMenu() {
         title="${name}" aria-label="${label} · ${name}" aria-pressed="${key===value}">${key}</button>`).join('')}</div>`;
   };
   const lock=watchIcon('M7 10h10v10H7zM9 10V7a3 3 0 0 1 6 0v3');
-  return watchRefHead('Sütunları Özelleştir')+state.wlColumnOrder.map((id,index,order)=>{
+  return watchRefHead('Sütunları Özelleştir')+state.wlColumnOrder.map(id=>{
     const {lbl}=watchColumnById.get(id);
     const fixed=id==='sym';
     return `<div class="wl-ref-row wl-col-row" data-column-row="${id}">
-      <div class="wl-col-order">${arrow(id,lbl,-1,index===0)}${arrow(id,lbl,1,index===order.length-1)}</div>
+      <button type="button" class="wl-grip wl-col-grip" aria-label="${lbl} sütununu taşı"
+        title="Sürükleyin veya yukarı/aşağı ok tuşlarını kullanın"><span aria-hidden="true">⠿</span></button>
       <label class="wl-col-name" for="wl-col-${id}">${lbl}</label>
       ${metric(id,lbl)}
       <input id="wl-col-${id}" type="checkbox" data-ref-col="${id}" ${state.wlCols.includes(id)?'checked':''}
@@ -15890,19 +15885,85 @@ function watchColumnMenu() {
   }).join('');
 }
 
-function moveWatchColumn(button) {
-  const {colId,colMove}=button.dataset;
-  const order=state.wlColumnOrder.slice();
-  const from=order.indexOf(colId), to=from+Number(colMove);
-  if (from<0 || to<0 || to>=order.length) return;
-  [order[from],order[to]]=[order[to],order[from]];
-  state.wlColumnOrder=order;
-  saveState();
+function moveWatchColumn(id, target, after) {
+  const previous=state.wlColumnOrder;
+  if (id===target || !previous.includes(id) || !previous.includes(target)) return;
+  const next=previous.filter(column=>column!==id);
+  next.splice(next.indexOf(target)+Number(after),0,id);
+  if (next.every((column,index)=>column===previous[index])) return;
+  state.wlColumnOrder=next;
+  if (!saveState()) {
+    state.wlColumnOrder=previous;
+    toast('Sütun sırası kaydedilemedi.');
+    return;
+  }
   renderWatchlist();
   watchRefreshMenu();
-  const controls=[...wlDD.querySelectorAll(`[data-col-id="${colId}"]:enabled`)];
-  (controls.find(control=>control.dataset.colMove===colMove) || controls[0])?.focus({preventScroll:true});
+  wlDD.querySelector('[data-column-row="'+id+'"] .wl-col-grip')?.focus();
 }
+
+let watchColumnDrag=null;
+function positionWatchColumnDrop(drag) {
+  const row=document.elementFromPoint(drag.x,drag.y)?.closest('[data-column-row]');
+  markWatchDrop(drag,row && wlDD.contains(row) ? row : null);
+}
+function scrollWatchColumnDrag(drag) {
+  drag.frame=0;
+  if (watchColumnDrag!==drag || !drag.moved) return;
+  const delta=watchDragScrollDelta(wlDD,drag);
+  if (!delta) return;
+  const previous=wlDD.scrollTop;
+  wlDD.scrollTop+=delta;
+  if (wlDD.scrollTop===previous) return;
+  positionWatchColumnDrop(drag);
+  drag.frame=requestAnimationFrame(()=>scrollWatchColumnDrag(drag));
+}
+function finishWatchColumnDrag(event, drop=false) {
+  const drag=watchColumnDrag;
+  if (!drag || event && drag.pointer!==event.pointerId) return;
+  if (drop && drag.moved) {
+    drag.x=event.clientX;
+    drag.y=event.clientY;
+    positionWatchColumnDrop(drag);
+  }
+  watchColumnDrag=null;
+  if (drag.frame) cancelAnimationFrame(drag.frame);
+  if (wlDD.hasPointerCapture(drag.pointer)) wlDD.releasePointerCapture(drag.pointer);
+  drag.row.classList.remove('wl-dragging');
+  drag.target?.classList.remove('wl-drop-before','wl-drop-after');
+  if (drop && drag.target) moveWatchColumn(drag.row.dataset.columnRow,drag.target.dataset.columnRow,drag.after);
+}
+wlDD.addEventListener('pointerdown',event=>{
+  const grip=event.target.closest('.wl-col-grip');
+  if (!grip || event.button!==0 || watchColumnDrag) return;
+  event.preventDefault();
+  grip.focus({preventScroll:true});
+  watchColumnDrag={pointer:event.pointerId,row:grip.closest('[data-column-row]'),y0:event.clientY};
+  wlDD.setPointerCapture(event.pointerId);
+});
+wlDD.addEventListener('pointermove',event=>{
+  const drag=watchColumnDrag;
+  if (!drag || drag.pointer!==event.pointerId || (!drag.moved && Math.abs(event.clientY-drag.y0)<4)) return;
+  drag.moved=true;
+  drag.x=event.clientX;
+  drag.y=event.clientY;
+  drag.row.classList.add('wl-dragging');
+  positionWatchColumnDrop(drag);
+  if (!drag.frame) drag.frame=requestAnimationFrame(()=>scrollWatchColumnDrag(drag));
+});
+wlDD.addEventListener('pointerup',event=>finishWatchColumnDrag(event,true));
+wlDD.addEventListener('pointercancel',event=>finishWatchColumnDrag(event));
+wlDD.addEventListener('lostpointercapture',event=>finishWatchColumnDrag(event));
+wlDD.addEventListener('keydown',event=>{
+  const grip=event.target.closest('.wl-col-grip');
+  if (!grip || watchColumnDrag || !['ArrowUp','ArrowDown'].includes(event.key)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const id=grip.closest('[data-column-row]').dataset.columnRow;
+  const down=event.key==='ArrowDown';
+  const target=state.wlColumnOrder[state.wlColumnOrder.indexOf(id)+(down?1:-1)];
+  if (target) moveWatchColumn(id,target,down);
+});
 
 function watchAddMenu() {
   const active=watchActiveList();
@@ -16068,6 +16129,7 @@ function wlOpenDD(kind, btn) {
 }
 function wlCloseDD() {
   if (wlDDKind === null) return;
+  finishWatchColumnDrag();
   wlDD.classList.add('hidden');
   $('#card-watch').classList.remove('watch-menu-open');
   wlDDKind = null;
@@ -16100,8 +16162,6 @@ document.addEventListener('keydown',event=>{
 document.addEventListener('click', e=>{ if (!e.composedPath().includes(wlDD) && !e.target.closest('.wl-ib')) wlCloseDD(); });
 wlDD.addEventListener('click', (e) => {
   const t = e.target;
-  const move=t.closest('[data-col-move]');
-  if (move) { moveWatchColumn(move); return; }
   if (t.closest('[data-watch-action]')) { dispatchWatchRefAction(e); return; }
   const metric=t.closest('[data-ref-metric]');
   if (metric) {
@@ -16237,23 +16297,29 @@ function moveWatchPair(listId, order, pair, anchor, after) {
   return true;
 }
 
+function markWatchDrop(drag,row) {
+  const target=row!==drag.row ? row : null;
+  const bounds=target?.getBoundingClientRect();
+  const after=Boolean(bounds && drag.y>=bounds.top+bounds.height/2);
+  if (drag.target===target && drag.after===after) return;
+  drag.target?.classList.remove('wl-drop-before','wl-drop-after');
+  drag.target=target;
+  drag.after=after;
+  target?.classList.add(after?'wl-drop-after':'wl-drop-before');
+}
+function watchDragScrollDelta(container,drag) {
+  const rect=container.getBoundingClientRect();
+  if (drag.x<rect.left || drag.x>rect.right || drag.y<rect.top || drag.y>rect.bottom) return 0;
+  return drag.y<rect.top+22 ? -8 : drag.y>rect.bottom-22 ? 8 : 0;
+}
 function positionWatchDrop(drag) {
   const row=document.elementFromPoint(drag.x,drag.y)?.closest('[data-wlist]');
-  const target=row?.dataset.wlist===drag.listId && row!==drag.row ? row : null;
-  if (drag.target) drag.target.classList.remove('wl-drop-before','wl-drop-after');
-  drag.target=target;
-  if (!target) return;
-  const bounds=target.getBoundingClientRect();
-  drag.after=drag.y>=bounds.top+bounds.height/2;
-  target.classList.add(drag.after?'wl-drop-after':'wl-drop-before');
+  markWatchDrop(drag,row?.dataset.wlist===drag.listId ? row : null);
 }
-
 function scrollWatchDrag(drag) {
   drag.frame=0;
   if (wlDrag!==drag || !drag.moved) return;
-  const rect=watchScroll.getBoundingClientRect();
-  if (drag.x<rect.left || drag.x>rect.right || drag.y<rect.top || drag.y>rect.bottom) return;
-  const delta=drag.y<rect.top+22 ? -8 : drag.y>rect.bottom-22 ? 8 : 0;
+  const delta=watchDragScrollDelta(watchScroll,drag);
   if (!delta) return;
   const before=watchScroll.scrollTop;
   watchScroll.scrollTop+=delta;
@@ -23554,7 +23620,7 @@ function renderWorkspaceSync(message) {
   else workspaceSyncStatus.textContent=workspaceLink?'Bağlantı bekleniyor.':'';
 }
 
-const workspaceIdle=()=>!pendingDrawingEdit() && !wlDrag && !csDialog.open;
+const workspaceIdle=()=>!pendingDrawingEdit() && !wlDrag && !watchColumnDrag && !csDialog.open;
 function queueWorkspaceSync(delay=1800) {
   if(!workspaceLink || !workspaceEndpoint || workspaceApplying || workspaceTimer || document.hidden) return;
   workspaceTimer=setTimeout(()=>{
