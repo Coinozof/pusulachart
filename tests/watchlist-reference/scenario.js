@@ -23,6 +23,20 @@
     $('#wlRefEdit').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
     const list=watchActiveList();
     check(list.name==='Test listesi' && list.pairs.length===0,'List should be created empty');
+    const priorWidth=state.sideWidth;
+    for (const width of [240,280,460]) {
+      state.sideWidth=width;
+      applyStudioToolbar('right');
+      click('#wlAddBtn');
+      const panel=$('#card-watch .side-card-head').getBoundingClientRect();
+      const card=menu().getBoundingClientRect();
+      const input=$('#wlRefSearch').getBoundingClientRect(), add=$('#wlRefAddForm button').getBoundingClientRect();
+      check(Math.abs(card.width-panel.width)<=1 && Math.abs(card.left-panel.left)<=1,'Add card does not match panel width');
+      check(input.width>0 && input.right<=add.left && add.right<=card.right-4,'Add button is clipped');
+      click('[data-watch-action=close]');
+    }
+    state.sideWidth=priorWidth;
+    applyStudioToolbar('right');
     click('#wlAddBtn');
     check($('#wlRefTarget').value===list.id,'Add card did not target the active list');
     click('[data-watch-symbol=BNBUSDT]');
@@ -55,12 +69,24 @@
     check(Math.abs(getWlVal('BNBUSDT','oi')-70)<1e-7,'Weekly open interest was not calculated from provider samples');
 
     click('#wlBtnEng');
-    check(menu().textContent.includes('Karar Motoru'),'Decision card did not open');
+    check($('[data-watch-view=overview]') && menu().dataset.watchCard==='eng','Decision card did not open');
     click('[data-watch-view=earnings]');
     check(menu().textContent.includes('doğrulanmış veri yok'),'Earnings show synthetic data');
-    click('#wlPanelBtn');
-    click('[data-watch-width="460"]');
-    check(state.sideWidth===460,'Panel width settings did not work');
+    check(!$('#wlPanelBtn')&&!$('#wlBtnMkts')&&!$('[data-watch-width]'),'Removed settings controls are still accessible');
+    const theme=state.theme;
+    const expectedColor=variable=>{
+      const paint=document.createElement('div');
+      paint.style.color=getComputedStyle(document.documentElement).getPropertyValue(variable);
+      document.body.appendChild(paint);
+      const color=getComputedStyle(paint).color;
+      paint.remove();
+      return color;
+    };
+    applyTheme('dark-basalt',false);
+    check(getComputedStyle(menu()).backgroundColor===expectedColor('--panel2'),'Dark watch menu should use the raised surface');
+    applyTheme('light-plaster',false);
+    check(getComputedStyle(menu()).backgroundColor===expectedColor('--bg'),'Light watch menu should use the theme background');
+    applyTheme(theme,false);
     click('#wlBtnLists');
     click('[data-watch-action=delete][data-watch-id="'+list.id+'"]');
     check(state.favLists.includes(list),'List was deleted before confirmation');

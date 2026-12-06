@@ -789,15 +789,7 @@ td{padding:4.5px 7px;border-bottom:1px solid var(--line)}
 [data-tip]:hover::after{content:attr(data-tip);position:absolute;right:0;top:calc(100% + 7px);white-space:nowrap;padding:4px 8px;border-radius:6px;background:var(--tag);color:var(--tag-ink);font:500 11px var(--font);z-index:95;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.3)}
 .wl-dd{position:fixed;z-index:93;width:min(244px,calc(100vw - 16px));max-height:min(70dvh,460px);overflow:auto;padding:8px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 16px 44px rgba(0,0,0,.4)}
 .wl-dd.hidden{display:none}
-.wl-ddh{font:700 10px var(--font);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:2px 6px 6px}
-.wl-ddr{display:flex;align-items:center;gap:9px;padding:7px 8px;border-radius:8px;cursor:pointer;font-size:12.5px}
-.wl-ddr:hover{background:var(--hover)}.wl-ddr span{flex:1}.wl-ddr small{color:var(--muted);font:10px var(--mono)}
-.wl-ddr input{accent-color:var(--accent);width:15px;height:15px;margin:0}
-.wl-x{border:0;background:none;color:var(--muted);cursor:pointer;font-size:11px;padding:0 3px}.wl-x:hover{color:var(--down)}
-.wl-add{display:flex;flex-direction:column;gap:5px;margin-top:6px;padding-top:8px;border-top:1px solid var(--line)}.wl-add .inp{width:100%;height:28px;font-size:11.5px}
-.wl-seg{display:flex;gap:4px;padding:0 4px 6px}.wl-seg button{flex:1;height:26px;border-radius:7px;border:1px solid var(--line);background:var(--panel2);color:var(--muted);cursor:pointer;font:600 11px var(--font)}
-.wl-seg button.on{background:var(--sel);border-color:var(--accent);color:var(--fg)}.wl-seg button.on.AL{color:var(--up);border-color:var(--up)}.wl-seg button.on.SAT{color:var(--down);border-color:var(--down)}
-.wl-note{font-size:11px;color:var(--muted);padding:6px 8px;margin:0}.wl-refresh{width:100%;margin-top:6px;height:28px}
+.wl-note{font-size:11px;color:var(--muted);padding:6px 8px;margin:0}
 
 #chartSetModal{position:fixed;inset:0;margin:auto;padding:0;color:var(--fg);width:min(820px,96vw)!important;height:min(660px,94dvh);max-height:100dvh}
 #chartSetModal:not([open]){display:none}
@@ -2150,32 +2142,62 @@ input.settings-color-swatch[type=color]:focus-visible,
 #card-watch .wl-section td{background:var(--hover);color:var(--muted);padding:3px 7px;font-size:10px;text-transform:uppercase;letter-spacing:.04em}
 #card-watch .wl-section button{float:right;cursor:pointer}
 #card-watch .wl-section .wl-section-grip{float:none;margin-inline-end:5px;border:0;background:transparent;color:var(--muted);cursor:grab}
-#wlDD.watch-overlay{display:grid;gap:5px;width:min(240px,calc(100vw - 12px));min-width:0;padding:9px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);box-shadow:0 20px 54px #0007;max-height:calc(100dvh - 58px);overflow:auto;font:11px var(--font);z-index:85}
+/* Reference watch cards use solid surfaces and tonal controls. */
+#wlDD.watch-overlay{
+  --watch-pill:color-mix(in srgb,var(--fg) 11%,transparent);
+  --watch-text-secondary:color-mix(in srgb,var(--fg) 72%,var(--muted));
+  display:grid;gap:6px;width:min(240px,calc(100vw - 12px));min-width:0;padding:10px;
+  border:0;border-radius:12px;background:var(--panel2);color:var(--fg);
+  box-shadow:0 20px 54px -6px rgb(0 0 0/.56),0 0 0 1px color-mix(in srgb,var(--fg) 14%,transparent);
+  max-height:calc(100dvh - 58px);overflow:auto;font:11.5px var(--font);z-index:85;
+}
+html[data-tone=light] #wlDD.watch-overlay{background:var(--bg);box-shadow:0 16px 40px -6px rgb(15 23 42/.22),0 0 0 1px color-mix(in srgb,var(--fg) 12%,transparent)}
+html[data-tone=light] #wlDD{--watch-pill:color-mix(in srgb,var(--fg) 9.5%,transparent)}
 #wlDD.watch-overlay.hidden{display:none}
-#wlDD :is(.wl-ref-head,.wl-ref-row,.wl-ref-footer,.wl-ref-form,.wl-ref-tabs){display:flex;align-items:center;gap:4px}
-#wlDD .wl-ref-head{justify-content:space-between;text-transform:uppercase;letter-spacing:.04em;font-size:9.5px;color:var(--muted);font-weight:700;padding-inline:3px}
-#wlDD :is(.wl-ref-row,.wl-ref-form){padding:4px 6px;border-radius:7px;background:color-mix(in srgb,var(--fg) 5%,var(--bg))}
-#wlDD .wl-ref-row.on{background:color-mix(in srgb,var(--fg) 13%,var(--bg))}
+#wlDD[data-watch-card=add]{width:var(--watch-add-width,280px)}
+#wlDD[data-watch-card=columns]{gap:4px;font-size:11px}
+#wlDD[data-watch-card=eng],#wlDD[data-watch-card=add]{gap:8px;font-size:11px}
+#card-watch.watch-menu-open .side-scroll{opacity:.14;pointer-events:none;transition:opacity .14s ease}
+#wlDD :is(.wl-ref-head,.wl-ref-row,.wl-ref-footer,.wl-ref-form,.wl-ref-tabs,.wl-ref-add-head,.wl-ref-decision-head,.wl-ref-quick){display:flex;align-items:center;gap:4px;min-width:0}
+#wlDD .wl-ref-head{justify-content:space-between;text-transform:uppercase;letter-spacing:.04em;font-size:9.5px;color:var(--muted);font-weight:700;padding-inline:4px}
+#wlDD .wl-ref-row{justify-content:space-between;gap:4px;padding:3px 6px;border-radius:8px}
+#wlDD[data-watch-card=lists] .wl-ref-row{background:color-mix(in srgb,var(--fg) 4%,var(--bg))}
+#wlDD[data-watch-card=lists] .wl-ref-row.on{background:color-mix(in srgb,var(--fg) 12%,var(--bg))}
+#wlDD[data-watch-card=columns] .wl-ref-row:hover{background:color-mix(in srgb,var(--fg) 5%,transparent)}
+#wlDD input[type=checkbox]{accent-color:var(--up);width:14px;height:14px;flex:none;cursor:pointer;border-radius:4px;margin:0}
+#wlDD input[type=text]{background:color-mix(in srgb,var(--fg) 9%,var(--bg));color:var(--fg);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--fg) 16%,transparent);border:0}
+#wlDD input::placeholder{color:var(--watch-text-secondary);opacity:.72}
+#wlDD .wl-ref-form{padding:8px;border-radius:8px;background:color-mix(in srgb,var(--fg) 6%,var(--bg))}
+#wlDD .wl-ref-confirm{background:color-mix(in srgb,var(--down) 22%,transparent);flex-wrap:wrap;justify-content:flex-end}
+#wlDD .wl-ref-confirm span{flex-basis:100%}
+#wlDD [data-watch-action=confirm]{background:var(--down);color:#fff}
 #wlDD .wl-ref-row>span:first-child,#wlDD .wl-ref-form input{flex:1;min-width:0}
-#wlDD .wl-ref-row .wl-ref-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:left;white-space:nowrap}
-#wlDD .wl-ref-footer{justify-content:space-around;padding-top:4px;border-top:1px solid var(--line)}
-#wlDD .wl-ref-footer>button{flex:1;height:31px;background:var(--panel);border-radius:7px}
-#wlDD .wl-ref-button{display:inline-grid;place-items:center;border:0;background:transparent;color:var(--fg);border-radius:5px;min-width:20px;min-height:22px;padding:2px 4px;cursor:pointer;font:inherit}
-#wlDD .wl-ref-button:is(:hover,.on){background:var(--hover)}
-#wlDD :is(.wl-ref-button.danger,.wl-ref-delete){color:var(--down)}
+#wlDD .wl-ref-footer{justify-content:space-around;gap:8px;padding-top:6px;margin-top:2px;box-shadow:0 -1px 0 color-mix(in srgb,var(--fg) 8%,transparent)}
+#wlDD .wl-ref-footer>button{flex:1;height:32px;border-radius:8px}
+#wlDD .wl-ref-button{display:inline-grid;place-items:center;border:0;background:transparent;color:var(--watch-text-secondary);border-radius:5px;min-width:20px;min-height:20px;padding:2px 4px;cursor:pointer;font:inherit}
+#wlDD .wl-ref-button:is(:hover,.on){background:var(--watch-pill);color:var(--fg)}
+#wlDD .wl-ref-button[data-tip]:hover::after{content:none}
 #wlDD .wl-ref-button:disabled{opacity:.4;cursor:default}
+#wlDD [data-watch-action=section]{color:var(--up)}
+#wlDD [data-watch-action=delete]{color:var(--down)}
 #wlDD .wl-ref-tabs{overflow:auto;white-space:nowrap}
-#wlDD .wl-ref-tabs button{background:var(--panel);white-space:nowrap}
-#wlDD .wl-ref-tabs button.on{background:var(--fg);color:var(--bg)}
-#wlDD .wl-ref-row .wl-ref-times{display:flex;gap:2px}
-#wlDD .wl-ref-times button{width:23px;height:22px;padding:0}
-#wlDD .wl-ref-times svg{width:17px;height:17px;stroke-width:1.5}
-#wlDD .wl-ref-times button.on{color:var(--accent);background:var(--sel)}
-#wlDD .wl-ref-add{display:grid;gap:6px}
-#wlDD .wl-ref-add select,#wlDD .wl-ref-add input{min-width:0}
-#wlDD .wl-ref-form .btn{white-space:nowrap}
-#wlDD .wl-ref-add select{flex:1}
-#wlDD .wl-ref-add .wl-ref-tabs{justify-content:space-between}
+#wlDD .wl-ref-tabs button,#wlDD .wl-ref-quick button{min-height:19px;padding:2px 7px;background:var(--watch-pill);white-space:nowrap;font-size:10px}
+#wlDD .wl-ref-tabs button.on{background:var(--fg);color:var(--bg);font-weight:650}
+#wlDD .wl-ref-modes{flex-wrap:wrap;overflow:visible}
+#wlDD .wl-ref-decision-head .wl-ref-tabs{flex:1;min-width:0}
+#wlDD .wl-ref-times{display:flex;gap:2px;margin-left:auto}
+#wlDD .wl-ref-times button{width:25px;height:23px;padding:0;background:var(--watch-pill);border-radius:6px}
+#wlDD .wl-ref-times svg{width:17px;height:17px;stroke-width:1.35}
+#wlDD .wl-ref-times button.on{color:var(--bg);background:var(--fg)}
+#wlDD .wl-ref-add{display:grid;gap:8px;min-width:0}
+#wlDD .wl-ref-add-head{gap:6px}
+#wlDD .wl-ref-add-head label,#wlDD .wl-ref-quick small{flex:none;color:var(--muted);font-size:10px}
+#wlDD .wl-ref-add-head select{flex:1;min-width:0;height:24px;font:600 11px var(--font)}
+#wlDD #wlRefAddForm{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:6px;margin:0;padding:0;background:transparent}
+#wlDD #wlRefSearch{width:100%;min-width:0;height:28px;font-size:11px;padding-inline:8px}
+#wlDD .wl-ref-primary{flex:none;min-width:0;white-space:nowrap;background:var(--up);color:var(--bg);border:0;border-radius:7px;padding-inline:10px;font:650 11px var(--font)}
+#wlDD #wlRefAddForm .wl-ref-primary{width:auto;height:28px}
+#wlDD .wl-ref-quick{flex-wrap:wrap}
 #wlDD .wl-ref-decision-values{display:grid;gap:4px;margin:0}
 #wlDD .wl-ref-decision-values div{display:flex;justify-content:space-between;gap:6px;padding:3px 5px;background:var(--bg);border-radius:5px}
 #wlDD .wl-ref-decision-values dd{margin:0;text-align:right}
@@ -2592,9 +2614,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
             <div id="hdr-watch" class="panel-header-tools" role="group" aria-label="İzleme listesi araçları">
               <button type="button" id="wlBtnEng" class="wl-ib watch-tool" title="Karar Motoru ve İndikatör Filtreleme" aria-label="Karar Motoru ve İndikatör Filtreleme" aria-controls="wlDD" aria-expanded="false" ><svg viewBox="0 0 24 24" aria-hidden="true"><svg class="lucide lucide-cpu" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <rect width="16" height="16" x="4" y="4" rx="2" /> <rect width="6" height="6" x="9" y="9" rx="1" /> <path d="M15 2v2" /> <path d="M15 20v2" /> <path d="M2 15h2" /> <path d="M2 9h2" /> <path d="M20 15h2" /> <path d="M20 9h2" /> <path d="M9 2v2" /> <path d="M9 20v2" /></svg><span class="wl-bd" hidden></span></button>
               <button type="button" id="wlColsBtn" class="wl-ib watch-tool" title="Liste ve Sütun Ayarları" aria-label="Liste ve Sütun Ayarları" aria-controls="wlDD" aria-expanded="false" ><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"> <line x1="4" y1="6" x2="20" y2="6"/><circle cx="14" cy="6" r="2.2" fill="var(--panel2)" stroke="currentColor"/> <line x1="4" y1="12" x2="20" y2="12"/><circle cx="9" cy="12" r="2.2" fill="var(--panel2)" stroke="currentColor"/> <line x1="4" y1="18" x2="20" y2="18"/><circle cx="15" cy="18" r="2.2" fill="var(--panel2)" stroke="currentColor"/> </svg></button>
-              <button type="button" id="wlPanelBtn" class="wl-ib watch-tool" title="Panel Ayarları" aria-label="Panel Ayarları" aria-controls="wlDD" aria-expanded="false" ><svg viewBox="0 0 24 24" aria-hidden="true"><svg class="lucide lucide-settings" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" /> <circle cx="12" cy="12" r="3" /></svg></button>
               <button type="button" id="wlPanelClose" class="wl-ib watch-tool" title="Paneli Kapat" aria-label="Paneli Kapat" aria-controls="rightPanel" ><svg viewBox="0 0 24 24" aria-hidden="true"><svg class="lucide lucide-x" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M18 6 6 18" /> <path d="m6 6 12 12" /></svg></button>
-              <button id="wlBtnMkts" type="button" hidden></button>
               <select id="wlSigFilter" hidden><option value="all">Tümü</option><option value="AL">AL</option><option value="SAT">SAT</option></select>
             </div>
           </header>
@@ -15732,18 +15752,11 @@ function getWlVal(sym, col) {
 function fmtCellPct(v, dec=1) { if (v==null||!isFinite(v)) return '<span style="color:var(--muted)">--</span>'; return `<span class="${v>=0?'up':'down'}">${v>=0?'+':''}${v.toFixed(dec)}%</span>`; }
 
 /* ======================== İZLEME LİSTESİ ÜST ÇUBUĞU (tek satır · açılır menüler) ======================== */
-const WL_MKTS = [
-  { id:'kripto', name:'Kripto', cats:['kripto'] }, { id:'abd', name:'ABD', cats:['abd'] }, { id:'asya', name:'Asya', cats:['japonya','cin'] },
-  { id:'tr', name:'Türkiye', cats:['bist'] }, { id:'forex', name:'Forex', cats:['forex'] }, { id:'avrupa', name:'Avrupa', cats:['avrupa'] },
-  { id:'emtia', name:'Altın & Emtia', cats:['maden'] }
-];
 const WL_ENG = [ { k:'czf', n:'CZF-MAKİNE' }, { k:'ma', n:'MA' }, { k:'ema', n:'EMA' }, { k:'rsi', n:'RSI' } ];
-function wlInit() { if (!Array.isArray(state.wlHiddenLists)) state.wlHiddenLists = []; if (!Array.isArray(state.wlMktOff)) state.wlMktOff = []; if (!Array.isArray(state.wlMktCustom)) state.wlMktCustom = []; if (!Array.isArray(state.wlEngOff)) state.wlEngOff = []; }
-function wlMktOf(sym) {
-  wlInit(); const c = state.wlMktCustom.find(m => m.syms.includes(sym)); if (c) return c.id;
-  const o = resolveSym(sym), cat = o && o.c, b = WL_MKTS.find(m => m.cats.includes(cat)); return b ? b.id : (cat === 'bn' ? 'kripto' : 'diger');
+function wlInit() {
+  if (!Array.isArray(state.wlHiddenLists)) state.wlHiddenLists=[];
+  if (!Array.isArray(state.wlEngOff)) state.wlEngOff=[];
 }
-function wlMktVisible(sym) { return !state.wlMktOff.includes(wlMktOf(sym)); }
 const wlDD = document.createElement('div'); wlDD.id = 'wlDD'; wlDD.className = 'pop wl-dd watch-overlay hidden'; document.body.appendChild(wlDD);
 const wlMenuButtons = $$('#card-watch [aria-controls="wlDD"]');
 let wlDDKind = null;
@@ -15796,7 +15809,7 @@ function watchActiveList() {
 }
 function watchSectionList(list) { const sections=state.watchSections?.[list.id]; return Array.isArray(sections) ? sections : []; }
 function watchRefButton(action,label,glyph,extra='') {
-  return `<button type="button" class="wl-ref-button" data-watch-action="${action}" aria-label="${label}" title="${label}" ${extra}>${glyph}</button>`;
+  return `<button type="button" class="wl-ref-button" data-watch-action="${action}" data-tip="${label}" aria-label="${label}" title="${label}" ${extra}>${glyph}</button>`;
 }
 const watchIcon=path=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
 const watchAddIcon=watchIcon('M12 4v16M4 12h16');
@@ -15820,10 +15833,10 @@ function watchListMenu() {
   let edit='';
   if (watchListEdit) {
     const {type,list}=watchListEdit;
-    if (type==='delete') edit=`<div class="wl-ref-form"><span>${esc(list.name)} silinsin mi?</span>${watchRefButton('confirm','Onayla ve sil','Sil')}${watchRefButton('cancel','Vazgeç','×')}</div>`;
+    if (type==='delete') edit=`<div class="wl-ref-form wl-ref-confirm"><span>${esc(list.name)} silinsin mi?</span>${watchRefButton('confirm','Onayla ve sil','Onayla ve Sil')}${watchRefButton('cancel','Vazgeç','×')}</div>`;
     else {
       const label={create:'Yeni boş liste',rename:'Liste adını düzenle',section:'Yeni bölüm'}[type];
-      edit=`<form id="wlRefEdit" class="wl-ref-form"><input id="wlRefName" class="inp" type="text" maxlength="32" required placeholder="${label}" aria-label="${label}" value="${type==='rename'?esc(list.name):''}"><button class="btn solid" type="submit">${type==='create'?'Oluştur':'Kaydet'}</button>${watchRefButton('cancel','Vazgeç','×')}</form>`;
+      edit=`<form id="wlRefEdit" class="wl-ref-form"><input id="wlRefName" class="inp" type="text" maxlength="32" required placeholder="${label}" aria-label="${label}" value="${type==='rename'?esc(list.name):''}"><button class="btn solid wl-ref-primary" type="submit">${type==='create'?'Oluştur':'Kaydet'}</button>${watchRefButton('cancel','Vazgeç','×')}</form>`;
     }
   }
   return watchRefHead('İzleme Listeleri')+(rows||'<p class="wl-note">Kayıtlı liste yok.</p>')+edit+
@@ -15841,17 +15854,19 @@ function watchColumnMenu() {
       return `<button type="button" class="wl-ref-button ${key===value?'on':''}" data-ref-metric="${id}" data-ref-period="${key}" title="${name}" aria-label="${label} · ${name}" aria-pressed="${key===value}">${icon}</button>`;
     }).join('')}</div>${check(id,label)}</div>`;
   }
+  const hasLegacyColumn=state.wlCols.some(id=>!['sym','price','change','pct','volume','funding','oi'].includes(id));
   return watchRefHead('Sütunları Özelleştir')+rows.map(([id,label])=>`<label class="wl-ref-row"><span>${label}</span>${check(id,label)}</label>`).join('')+
     metric('funding','FR %')+metric('oi','OI %')+
-    watchRefButton('advanced','Gelişmiş sütunlar','Gelişmiş sütunlar');
+    (hasLegacyColumn ? watchRefButton('advanced','Ek sütunlar','Ek sütunlar') : '');
 }
 function watchAddMenu() {
   const active=watchActiveList();
   if (!state.favLists.length) return watchRefHead('Parite Ekle')+watchRefButton('start-list','Önce bir liste oluştur','Yeni Liste');
-  return '<div class="wl-ref-add">'+watchRefHead('Parite Ekle')+`<label class="wl-ref-row"><span>Hedef Liste</span><select id="wlRefTarget" class="sel">${state.favLists.map(list=>`<option value="${esc(list.id)}" ${list===active?'selected':''}>${esc(list.name)}</option>`).join('')}</select></label>
-    <form id="wlRefAddForm" class="wl-ref-form"><input id="wlRefSearch" class="inp" type="text" autocomplete="off" aria-label="Parite ara" placeholder="Parite ekle…"><button type="submit" class="btn solid">+ Ekle</button></form>
+  return `<div class="wl-ref-add">
+    <div class="wl-ref-add-head"><label for="wlRefTarget">Hedef Liste:</label><select id="wlRefTarget" class="sel">${state.favLists.map(list=>`<option value="${esc(list.id)}" ${list===active?'selected':''}>${esc(list.name)}</option>`).join('')}</select>${watchRefButton('close','Kapat','✕')}</div>
+    <form id="wlRefAddForm" class="wl-ref-form"><input id="wlRefSearch" class="inp" type="text" autocomplete="off" aria-label="Parite ara" placeholder="Parite ekle (örn. AVAX, THYAO)…"><button type="submit" class="btn solid wl-ref-primary">+ Ekle</button></form>
     <div id="wlRefSug" class="fav-suggest hidden"></div>
-    <div class="wl-ref-tabs"><small>Hızlı Ekle</small>${[['AVAX','AVAXUSDT'],['BNB','BNBUSDT'],['XRP','XRPUSDT'],['SUI','SUIUSDT'],['THYAO','THYAO.IS']].map(([name,sym])=>watchRefButton('quick','Ekle '+name,name,'data-watch-symbol="'+sym+'"')).join('')}</div></div>`;
+    <div class="wl-ref-quick"><small>Hızlı Ekle:</small>${[['AVAX','AVAXUSDT'],['BNB','BNBUSDT'],['XRP','XRPUSDT'],['SUI','SUIUSDT'],['THYAO','THYAO.IS']].map(([name,sym])=>watchRefButton('quick','Ekle '+name,name,'data-watch-symbol="'+sym+'"')).join('')}</div></div>`;
 }
 function watchDecisionMenu() {
   const mark=(key,text,group,selected)=>watchRefButton(group,text,text,`data-watch-view="${key}" aria-pressed="${selected===key}"`).replace('class="wl-ref-button"','class="wl-ref-button'+(selected===key?' on':'')+'"');
@@ -15876,11 +15891,13 @@ function watchDecisionMenu() {
     '<div class="wl-ref-tabs">'+[['all','Tümü'],['AL','AL'],['SAT','SAT']].map(([v,label])=>`<button class="wl-ref-button ${$('#wlSigFilter').value===v?'on':''}" data-sigf="${v}">${label}</button>`).join('')+'</div>'+
     (signals.length?signals.map(entry=>`<label class="wl-ref-row"><span>${esc(entry.n)}</span><input type="checkbox" data-dd="eng" data-id="${esc(entry.k)}" ${state.wlEngOff.includes(entry.k)?'':'checked'}></label>`).join(''):'<p class="wl-note">Grafikte AL/SAT üreten açık gösterge yok.</p>')+
     watchRefButton('refresh','Sinyalleri yenile','↻ Yenile');
-  return watchRefHead('Karar Motoru')+'<div class="wl-ref-tabs">'+tabs.map(([key,label])=>mark(key,label,'tab',watchDecisionTab)).join('')+'</div>'+
-    '<div class="wl-ref-tabs">'+modes.map(([key,label])=>mark(key,label,'mode',watchDecisionMode)).join('')+'</div>'+details;
+  return '<div class="wl-ref-decision-head"><div class="wl-ref-tabs no-sb">'+tabs.map(([key,label])=>mark(key,label,'tab',watchDecisionTab)).join('')+
+    '</div>'+watchRefButton('close','Kapat','✕')+'</div>'+
+    '<div class="wl-ref-tabs wl-ref-modes">'+modes.map(([key,label])=>mark(key,label,'mode',watchDecisionMode)).join('')+'</div>'+details;
 }
 function watchRefreshMenu(focus=false) {
   wlDD.innerHTML=wlDDHtml(wlDDKind);
+  positionWatchOverlay();
   if (focus) $('#wlRefName')?.focus();
 }
 function watchAddPair(market) {
@@ -15934,10 +15951,9 @@ function dispatchWatchRefAction(event) {
   const action=button.dataset.watchAction;
   const list=state.favLists.find(entry=>entry.id===button.dataset.watchId);
   if (action==='close' || action==='open') { wlCloseDD(); return; }
-  if (action==='pick' || action==='all') {
-    state.watchActiveId=list?.id || 'all';
-    if (list) state.wlHiddenLists=state.wlHiddenLists.filter(id=>id!==list.id);
-    else state.wlHiddenLists=[];
+  if (action==='pick' && list) {
+    state.watchActiveId=list.id;
+    state.wlHiddenLists=state.wlHiddenLists.filter(id=>id!==list.id);
     saveState(); wlCloseDD(); renderWatchlist(); refreshWlMetrics(); return;
   }
   if (action==='start-list') { wlOpenDD('lists',$('#wlBtnLists')); watchListEdit={type:'create'}; watchRefreshMenu(true); return; }
@@ -15949,8 +15965,6 @@ function dispatchWatchRefAction(event) {
   if (action==='cancel') { watchListEdit=null; watchRefreshMenu(); return; }
   if (action==='quick') { watchAddPair(resolveSym(button.dataset.watchSymbol)); return; }
   if (action==='advanced') { wlCloseDD(); openChartSetModal('watch'); return; }
-  if (action==='settings') { wlCloseDD(); openChartSetModal('toolbar-right'); return; }
-  if (action==='markets') { wlOpenDD('mkts',$('#wlBtnMkts')); return; }
   if (action==='tab' || action==='mode') {
     if (action==='tab') watchDecisionTab=button.dataset.watchView;
     else watchDecisionMode=button.dataset.watchView;
@@ -15974,40 +15988,44 @@ function dispatchWatchRefAction(event) {
 }
 
 function wlDDHtml(kind) {
-  wlInit(); let h = '';
-  const row = (id, on, label, extra) => `<label class="wl-ddr"><input type="checkbox" data-dd="${kind}" data-id="${id}" ${on ? 'checked' : ''}><span>${label}</span>${extra || ''}</label>`;
   if (kind==='lists') return watchListMenu();
   if (kind==='add') return watchAddMenu();
   if (kind==='columns') return watchColumnMenu();
   if (kind==='eng') return watchDecisionMenu();
-  if (kind==='panel') return watchRefHead('Panel Ayarları')+
-    [['240','Dar'],['280','Standart'],['460','Geniş']].map(([width,label])=>`<button type="button" class="wl-ref-button ${String(state.sideWidth)===width?'on':''}" data-watch-width="${width}">${label}</button>`).join('')+
-    watchRefButton('markets','Borsa türleri','Borsa türleri')+watchRefButton('all','Tüm listeleri göster','Tüm listeleri göster')+watchRefButton('settings','Sağ araç çubuğu ayarları','Sağ araç çubuğu ayarları');
-  if (kind === 'mkts') {
-    const all = state.wlMktOff.length === 0;
-    h += `<div class="wl-ddh">Borsa türleri</div>` + row('__all', all, '<b>Tümü</b>') + WL_MKTS.map(m => row(m.id, !state.wlMktOff.includes(m.id), m.name)).join('')
-      + state.wlMktCustom.map(m => row(m.id, !state.wlMktOff.includes(m.id), esc(m.name), `<small>${m.syms.length}</small><button class="wl-x" data-delmkt="${m.id}" title="Sil">✕</button>`)).join('')
-      + row('diger', !state.wlMktOff.includes('diger'), 'Diğer')
-      + `<div class="wl-add"><input id="wlMktName" class="inp" placeholder="Yeni tür adı" maxlength="18"><input id="wlMktSyms" class="inp" placeholder="Semboller: ASELS.IS, BTCUSDT…"><button class="btn solid" id="wlMktAdd">+ Ekle</button></div>`;
-  }
-  return h;
+  return '';
 }
+function positionWatchOverlay() {
+  if (!wlDDKind || wlDD.classList.contains('hidden')) return;
+  const header=$('#card-watch .side-card-head').getBoundingClientRect();
+  const adding=wlDDKind==='add';
+  const width=adding ? header.width : wlDD.offsetWidth;
+  if (adding) wlDD.style.setProperty('--watch-add-width',width+'px');
+  const inset=adding ? 0 : 6;
+  wlDD.style.left=Math.max(inset,Math.min(innerWidth-width-inset,header.right-width))+'px';
+  wlDD.style.top=Math.max(6,Math.min(header.bottom,innerHeight-wlDD.offsetHeight-6))+'px';
+}
+const watchOverlayObserver=new ResizeObserver(positionWatchOverlay);
+watchOverlayObserver.observe($('#card-watch'));
+watchOverlayObserver.observe(wlDD);
+window.addEventListener('resize',positionWatchOverlay);
 function wlOpenDD(kind, btn) {
-  if (!wlDD.classList.contains('hidden') && wlDDKind === kind) { wlCloseDD(); return; }
+  if (!wlDD.classList.contains('hidden') && wlDDKind===kind) { wlCloseDD(); return; }
   closeAllPops();
   wlCloseDD();
-  wlDDKind = kind;
-  wlDD.innerHTML = wlDDHtml(kind);
+  wlInit();
+  wlDDKind=kind;
+  wlDD.dataset.watchCard=kind;
+  wlDD.innerHTML=wlDDHtml(kind);
   wlDD.classList.remove('hidden');
-  const header=$('#card-watch .side-card-head').getBoundingClientRect();
-  wlDD.style.left=Math.max(6,Math.min(innerWidth-wlDD.offsetWidth-6,header.right-wlDD.offsetWidth))+'px';
-  wlDD.style.top=Math.max(6,Math.min(header.bottom,innerHeight-wlDD.offsetHeight-6))+'px';
+  $('#card-watch').classList.add('watch-menu-open');
+  positionWatchOverlay();
   if (kind==='add') bindWatchAddSearch();
-  wlMenuButtons.forEach(button => button.setAttribute('aria-expanded', String(button === btn)));
+  wlMenuButtons.forEach(button=>button.setAttribute('aria-expanded',String(button===btn)));
 }
 function wlCloseDD() {
   if (wlDDKind === null) return;
   wlDD.classList.add('hidden');
+  $('#card-watch').classList.remove('watch-menu-open');
   wlDDKind = null;
   watchSymbolPicker?.clear(); watchSymbolPicker=null;
   watchListEdit=null; watchDeleteMode=false;
@@ -16018,10 +16036,8 @@ function wlRefreshBadges() {
   const en = wlEngItems(); set('#wlBtnEng', en.filter(e => !state.wlEngOff.includes(e.k)).length, en.length);
 }
 $('#wlBtnLists').onclick = (e) => { e.stopPropagation(); wlOpenDD('lists', e.currentTarget); };
-$('#wlBtnMkts').onclick = (e) => { e.stopPropagation(); wlOpenDD('mkts', e.currentTarget); };
 $('#wlBtnEng').onclick = (e) => { e.stopPropagation(); wlOpenDD('eng', e.currentTarget); };
 $('#wlAddBtn').onclick = e => { e.stopPropagation(); wlOpenDD('add',e.currentTarget); };
-$('#wlPanelBtn').onclick = e => { e.stopPropagation(); wlOpenDD('panel',e.currentTarget); };
 $('#wlPanelClose').onclick=closeSidePanel;
 wlDD.addEventListener('submit',event=>{
   event.preventDefault();
@@ -16041,21 +16057,12 @@ document.addEventListener('click', e=>{ if (!e.composedPath().includes(wlDD) && 
 wlDD.addEventListener('click', (e) => {
   const t = e.target;
   if (t.closest('[data-watch-action]')) { dispatchWatchRefAction(e); return; }
-  const width=t.closest('[data-watch-width]');
-  if (width) { state.sideWidth=+width.dataset.watchWidth; applyStudioToolbar('right'); saveState(); sched(); watchRefreshMenu(); return; }
   const metric=t.closest('[data-ref-metric]');
   if (metric) {
     (state.watchMetricPeriods ||= {})[metric.dataset.refMetric]=metric.dataset.refPeriod;
     saveState(); watchRefreshMenu(); renderWatchlist(); refreshWlMetrics(); return;
   }
-  const sf = t.closest('[data-sigf]'); if (sf) { $('#wlSigFilter').value = sf.dataset.sigf; renderWatchlist(); wlDD.innerHTML = wlDDHtml('eng'); return; }
-  const dm = t.closest('[data-delmkt]'); if (dm) { e.preventDefault(); state.wlMktCustom = state.wlMktCustom.filter(m => m.id !== dm.dataset.delmkt); state.wlMktOff = state.wlMktOff.filter(x => x !== dm.dataset.delmkt); saveState(); renderWatchlist(); wlDD.innerHTML = wlDDHtml('mkts'); return; }
-  if (t.id === 'wlRefreshBtn2') { refreshWlMetrics(); scanWatchlistSignals(false); toast('İzleme listesi ve AL/SAT sinyalleri yenileniyor…'); return; }
-  if (t.id === 'wlMktAdd') {
-    const nm = $('#wlMktName').value.trim(), syms = $('#wlMktSyms').value.split(/[,\s;]+/).map(x => x.trim()).filter(Boolean).map(x => { const o = resolveSym(x); return o ? o.s : null; }).filter(Boolean);
-    if (!nm) { toast('Tür adı girin.'); return; } if (!syms.length) { toast('En az bir sembol girin.'); return; }
-    state.wlMktCustom.push({ id: 'c_' + Date.now(), name: nm, syms: Array.from(new Set(syms)) }); saveState(); renderWatchlist(); wlDD.innerHTML = wlDDHtml('mkts'); return;
-  }
+  const sf = t.closest('[data-sigf]'); if (sf) { $('#wlSigFilter').value=sf.dataset.sigf; renderWatchlist(); watchRefreshMenu(); }
 });
 wlDD.addEventListener('change', (e) => {
   const col=e.target.closest('[data-ref-col]');
@@ -16069,10 +16076,10 @@ wlDD.addEventListener('change', (e) => {
     saveState(); renderWatchlist(); refreshWlMetrics(); return;
   }
   const cb = e.target.closest('[data-dd]'); if (!cb) return; wlInit();
-  const kind = cb.dataset.dd, id = cb.dataset.id, on = cb.checked;
-  if (kind === 'mkts') { const allIds = WL_MKTS.map(m => m.id).concat(state.wlMktCustom.map(m => m.id), 'diger'); if (id === '__all') state.wlMktOff = on ? [] : allIds; else state.wlMktOff = on ? state.wlMktOff.filter(x => x !== id) : state.wlMktOff.concat(id); }
-  else { state.wlEngOff = on ? state.wlEngOff.filter(x => x !== id) : state.wlEngOff.concat(id); wlSignals.clear(); }
-  saveState(); renderWatchlist(); wlDD.innerHTML = wlDDHtml(kind); if (kind === 'eng') scanWatchlistSignals(true);
+  const id=cb.dataset.id;
+  state.wlEngOff=cb.checked ? state.wlEngOff.filter(key=>key!==id) : [...new Set([...state.wlEngOff,id])];
+  wlSignals.clear();
+  saveState(); renderWatchlist(); watchRefreshMenu(); scanWatchlistSignals(true);
 });
 
 function renderWatchlist() {
@@ -16099,7 +16106,6 @@ function renderWatchlist() {
     }
     html += '</tr>';
     let pairs = fl.pairs.slice();
-    pairs = pairs.filter(wlMktVisible);
     if (filt !== 'all') pairs = pairs.filter(p => { const g = wlSignals.get(p); return g && g.side === filt; });
     if (sort && sort.col) {
       pairs.sort((a, b) => {
