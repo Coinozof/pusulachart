@@ -2180,6 +2180,47 @@ html[data-workspace-look=balanced] #mobDock .mob-btn{border-radius:7px}
   .side-card-head .side-title-full{display:none}
   .side-card-head .side-title-short{display:inline}
 }
+/* Studio workspace */
+[data-studio-hidden]{display:none!important}
+.studio-action,.studio-rail-action{display:none!important}
+html[data-workspace-look=studio] :is(.studio-action,.studio-rail-action):not([data-studio-hidden]),#studioSettings[data-studio-recovery]{display:inline-flex!important;align-items:center;justify-content:center}
+html[data-workspace-look=studio] .app{--workspace-edge:var(--panel);--workspace-radius:8px}
+html[data-workspace-look=studio] .top{background:var(--panel);gap:2px}
+html[data-workspace-look=studio] .top-l{gap:2px}
+html[data-workspace-look=studio] .top .symbox{border-radius:6px;background:var(--panel2);margin-block:3px}
+html[data-workspace-look=studio] :is(#drawTools,#workspaceRail){background:var(--panel);gap:1px}
+html[data-workspace-look=studio] :is(#drawTools,#workspaceRail) button{border-radius:5px}
+html[data-workspace-look=studio] #drawTools button svg{width:21px;height:21px}
+html[data-workspace-look=studio] #chartRangeBar{background:var(--panel);border-radius:6px}
+html[data-workspace-look=studio] #mobDock .mob-btn{border-radius:6px}
+html[data-workspace-look=studio] #chartSetModal{background:var(--panel);border-radius:13px}
+html[data-workspace-look=studio] #chartSetModal .cs-nav button{border-radius:7px}
+.look-preview[data-preview=studio] :is(.look-top,.look-base,.look-right,.look-left){border-radius:3px;background:var(--panel2)}
+.look-preview[data-preview=studio] .look-chart{border-radius:3px;box-shadow:inset 0 0 0 1px var(--line)}
+.studio-tools{display:grid;gap:1px;margin:8px 0}
+.studio-tool,.studio-option{min-height:37px;display:flex;align-items:center;gap:5px;padding:3px 8px;background:var(--bg);border-radius:6px}
+.studio-option{justify-content:space-between;margin-bottom:2px}
+.studio-tool label{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:1;min-width:0}
+.studio-tool label span,.studio-option span{font-size:12px;color:var(--fg)}
+.studio-switch{appearance:none;width:29px;height:16px;border:1px solid var(--muted);border-radius:12px;background:var(--panel2);cursor:pointer;position:relative;flex:none;margin:0}
+.studio-switch::before{content:'';position:absolute;width:10px;height:10px;inset:2px auto auto 2px;background:var(--muted);border-radius:50%}
+.studio-switch:checked{background:var(--accent);border-color:var(--accent)}
+.studio-switch:checked::before{transform:translateX(13px);background:var(--accent-ink)}
+.studio-move{min-width:26px;height:27px;background:transparent;border:0;border-radius:5px;color:var(--fg);cursor:pointer}
+.studio-move:hover:not(:disabled){background:var(--panel2)}
+.studio-move:disabled{opacity:.28;cursor:default}
+.studio-colors{display:grid;grid-template-columns:repeat(auto-fit,minmax(87px,1fr));gap:5px;margin:8px 0}
+.studio-color{display:grid;justify-items:center;gap:4px;padding:8px 3px;background:var(--bg);border-radius:6px;color:var(--fg);font-size:11px}
+.studio-color input{background:transparent;border:0;width:36px;height:26px;padding:0;cursor:pointer}
+.studio-contrast input{min-width:45px;flex:1;accent-color:var(--accent)}
+.studio-contrast output{min-width:36px;text-align:right;font-variant-numeric:tabular-nums}
+.studio-reset{margin:6px 0}
+@media(min-width:768px){html[data-workspace-look=studio] .app{--workspace-top:38px}}
+@media(max-width:767px){
+  html[data-workspace-look=studio] .top{padding-inline:0;gap:0}
+  html[data-workspace-look=studio] .top-l{gap:0}
+  html[data-workspace-look=studio] .top .studio-action{display:none!important}
+}
 </style>
 </head>
 <body>
@@ -2223,7 +2264,9 @@ html[data-workspace-look=balanced] #mobDock .mob-btn{border-radius:7px}
       <button id="ctypeBtn" class="btn line ibtn" aria-label="Mum ve grafik türü" title="Grafik Türü (Mumlar / Heikin Ashi / Çizgi / Alan)">
         <svg viewBox="0 0 24 24"><path d="M7 4v3m0 10v3M17 3v4m0 10v4"/><rect x="5" y="7" width="4" height="10" rx="1"/><rect x="15" y="7" width="4" height="10" rx="1" fill="currentColor" fill-opacity=".28"/></svg>
       </button>
+      <button type="button" class="top-action btn studio-action" id="studioMetrics" title="Metrikler" aria-label="Metrikler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M7 16v-5m5 5V6m5 10v-7"/></svg></button>
       <button id="openIndModalBtn" type="button" class="top-action btn" title="Gösterge kütüphanesi" aria-label="Gösterge kütüphanesi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M6 16v-3m4 3V9m4 7v-5m4 5V6M5 9l5-5 4 3 4-4"/></svg></button>
+      <button type="button" class="top-action btn studio-action" id="studioData" title="Veri kaynakları" aria-label="Veri kaynakları"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 10h16M9 10v9"/></svg></button>
       <button id="topAlarmBtn" type="button" class="top-action btn" title="Alarm merkezi" aria-label="Alarm merkezi" aria-haspopup="dialog" aria-controls="alarmCenter" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="12" r="7"/><path d="M11 8v4l2 1M4 3l-2 3m16-3 2 3m-3 12h6m-3-3v6"/></svg><span id="alBadge" class="rbadge al hidden" aria-hidden="true">0</span></button>
       <button id="replayBtn" class="btn line ibtn" title="Çubuk Yeniden Oynat (Bar Replay)">
         <svg viewBox="0 0 24 24"><polygon points="11 19 2 12 11 5 11 19"/><polygon points="22 19 13 12 22 5 22 19"/></svg>
@@ -2233,10 +2276,13 @@ html[data-workspace-look=balanced] #mobDock .mob-btn{border-radius:7px}
       <button id="splitBtn" type="button" class="ricon nt" aria-label="Grafik yerleşimi" aria-controls="splitMenu" aria-expanded="false" title="Grafik yerleşimi">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16M3 12h18"/></svg><span class="split-count" aria-hidden="true">1</span>
       </button>
+      <button type="button" class="top-action btn studio-action" id="studioProfile" title="Profil" aria-label="Profil"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20v-2a4 4 0 0 1 4-4h1a4 4 0 0 1 4 4v2M15.5 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0Z"/></svg></button>
       <button id="chartPresetBtn" type="button" class="top-action btn" title="Grafik düzeni veya şablonu kaydet" aria-label="Grafik düzeni veya şablonu kaydet" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h13l3 3v13H4zM8 4v5h8V4m-8 16v-6h8v6"/></svg></button>
       <button id="mobileChartToolsBtn" type="button" class="top-action btn" aria-haspopup="dialog" aria-controls="mobileChartToolsDialog" aria-expanded="false" aria-label="Grafik araçları" title="Grafik araçları">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><rect x="7" y="4" width="4" height="4" rx="1" fill="var(--panel)"/><rect x="14" y="10" width="4" height="4" rx="1" fill="var(--panel)"/><rect x="9" y="16" width="4" height="4" rx="1" fill="var(--panel)"/></svg>
       </button>
+      <button type="button" class="top-action btn studio-action" id="studioShot" title="Ekran görüntüsü" aria-label="Ekran görüntüsü"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h4l2-3h4l2 3h4v13H4zM15 13a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg></button>
+      <button type="button" class="top-action btn studio-action" id="studioSettings" title="Arayüz ve tema ayarları" aria-label="Arayüz ve tema ayarları"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16M8 4v4m8 2v4m-6 2v4"/></svg></button>
       <button id="topFsBtn" class="ricon nt" title="Tam Ekran Yap / Çık">
         <svg viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 00-2 2v3m18 0V5a2 2 0 00-2-2h-3m0 18h3a2 2 0 002-2v-3M3 16v3a2 2 0 002 2h3"/></svg>
       </button>
@@ -2619,6 +2665,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
         <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="18.5" cy="18" r="2.2" fill="currentColor"/></svg>
         <span id="wlBadge" class="rbadge wl hidden">0</span>
       </button>
+      <button type="button" class="ricon studio-rail-action" id="studioAlerts" title="Alarmlar" aria-label="Alarmlar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16h14l-2-4V9a5 5 0 1 0-10 0v3zM10 19a2 2 0 0 0 4 0"/></svg></button>
       <button id="btnNews" class="ricon news" title="Canlı Haberler & Son Dakika (Türkçe)" aria-label="Haberler" aria-controls="rightPanel" aria-expanded="false">
         <svg viewBox="0 0 24 24"><path d="M4 22h16a2 2 0 002-2V4a2 2 0 00-2-2H8a2 2 0 00-2 2v16a2 2 0 01-2 2zm0 0a2 2 0 01-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M10 6h8M10 10h8M10 14h5"/></svg>
       </button>
@@ -2819,7 +2866,14 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
         <button data-cstab="symbol">Grafik ve mumlar</button>
         <button data-cstab="status">Durum çizgisi ve görünüm</button>
         <button data-cstab="scales">Ölçekler ve çizgiler</button>
-        <button data-cstab="appearance">Arayüz ve tema</button>
+        <button data-cstab="appearance">Arayüz düzeni</button>
+        <button data-cstab="themes">Temalar</button>
+      </div>
+      <div class="cs-nav-group"><p>Araç çubukları</p>
+        <button data-cstab="toolbar-top">Üst araç çubuğu</button>
+        <button data-cstab="toolbar-right">Sağ araç çubuğu</button>
+        <button data-cstab="toolbar-left">Sol araç çubuğu</button>
+        <button data-cstab="toolbar-bottom">Alt araç çubuğu</button>
       </div>
       <div class="cs-nav-group"><p>Piyasa</p>
         <button data-cstab="venues">Veri kaynakları</button>
@@ -6954,7 +7008,7 @@ function calculateChartTimeTicks(time,firstTick,lastTick,compact,bw,pw) {
       if (yearChanged) candidates.push({x,label:day.slice(0,4),rank:3});
       else if (monthChanged) candidates.push({x,label:fAxisMonth.format(date),rank:2});
       else if (curTf.ms < 864e5 && previousDay && day !== previousDay) candidates.push({x,label:fDM.format(date),rank:1});
-      else if (i % every === 0) candidates.push({x,label:curTf.ms < 864e5 ? fHM.format(date) : fDM.format(date),rank:0});
+      else if (i % every === 0) candidates.push({x,label:curTf.ms < 864e5 ? fHM.format(date) : fDM.format(date),rank:0,clock:curTf.ms < 864e5});
     }
     previousDay = day;
   }
@@ -7805,7 +7859,10 @@ function* drawChart() {
 
   ctx.font = '10px "JetBrains Mono",ui-monospace,monospace';
   ctx.fillStyle = muted; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  for (const tick of timeTicks) ctx.fillText(tick.label, tick.x, h-timeLabelH/2);
+  const {dates,times}=state.studio || {};
+  for (const tick of timeTicks) {
+    if (tick.clock ? times!==false : dates!==false) ctx.fillText(tick.label,tick.x,h-timeLabelH/2);
+  }
 
   if (guideY !== null && guideY > 0 && guideY < mainH) {
     tagY.length = 0; drawTag(compactAxisNumber(quickAlarmPreview,alarmPricePrecision()),guideY,'#b91c1c','#fff');
@@ -8705,6 +8762,7 @@ function renderLeftTools() {
   $('#topUndoBtn').disabled = !past.length;
   $('#topRedoBtn').disabled = !future.length;
   for (const button of nav.querySelectorAll('button[title]')) button.setAttribute('aria-label',button.title);
+  if (nav.hasAttribute('data-studio-ready')) applyStudioToolbar('left');
 }
 
 $('#favoriteDrawTools').addEventListener('click', e => {
@@ -10585,6 +10643,7 @@ const compactTopFavoritesNext = compactTopFavorites.nextElementSibling;
 function arrangeMobileTop() {
   if (compactSplitToolbar.matches) $('.symbox').append(compactTopFavorites);
   else compactTopFavoritesHome.insertBefore(compactTopFavorites,compactTopFavoritesNext);
+  if ($('#drawTools').hasAttribute('data-studio-ready')) applyStudioToolbar('top');
   if (!splitMenu.classList.contains('hidden')) posPop(splitMenu,splitMenuAnchor());
 }
 compactSplitToolbar.addEventListener('change',arrangeMobileTop);
@@ -11014,7 +11073,7 @@ mobileDockMedia.addEventListener('change',()=>{
   if (state.sideWidth && window.innerWidth >= 768) setW(state.sideWidth, false);
   let on = false;
   h.addEventListener('pointerdown', (e) => { e.preventDefault(); on = true; h.classList.add('dragging'); document.body.style.cursor = 'col-resize'; });
-  window.addEventListener('pointermove', (e) => { if (!on) return; setW($('#workspaceRail').getBoundingClientRect().left - e.clientX, false); sched(); });
+  window.addEventListener('pointermove', (e) => { if (!on) return; setW(rp.getBoundingClientRect().right - e.clientX, false); sched(); });
   window.addEventListener('pointerup', () => { if (!on) return; on = false; h.classList.remove('dragging'); document.body.style.cursor = ''; setW(parseInt(rp.style.width,10)||460, true); sched(); });
   h.addEventListener('dblclick', () => { setW(460, true); sched(); });
 })();
@@ -11677,7 +11736,7 @@ const symModeOf = () => { const S = state.set, a = S.lblLast !== false, b = S.ln
 const prevModeOf = () => { const S = state.set; return S.lblPrev && S.lnPrev ? 'both' : S.lblPrev ? 'label' : S.lnPrev ? 'line' : 'hidden'; };
 const CSPECIAL = { symMode: symModeOf, prevMode: prevModeOf };
 const csv = (k) => CSPECIAL[k] ? CSPECIAL[k]() : k === 'type' ? state.type : csGet(state.set, k);
-const CS_PREVIEW_KEYS = ['set', 'type', 'theme', 'workspaceLook', 'magnet', 'magnetMode', 'showDraw', 'wlCols', 'calPrefs', 'newsPop', 'newsTr', 'newsSourcesOff', 'flowVenues'];
+const CS_PREVIEW_KEYS = ['set', 'type', 'theme', 'workspaceLook', 'studio', 'sideWidth', 'magnet', 'magnetMode', 'showDraw', 'wlCols', 'calPrefs', 'newsPop', 'newsTr', 'newsSourcesOff', 'flowVenues'];
 const csDialog = $('#chartSetModal');
 const csMobileTabs = $('#csMobileTabs');
 for (const tab of $$('#chartSetTabs [data-cstab]')) csMobileTabs.add(new Option(tab.textContent, tab.dataset.cstab));
@@ -11793,6 +11852,10 @@ function renderChartSetModal() {
       CK('Yüksek / düşük çizgileri', 'lnHiLo') + CK('Yüksek / düşük etiketleri', 'lblHiLo') + CK('Alarm fiyat etiketleri', 'lblAlarm');
   } else if (T === 'appearance') {
     h = renderWorkspaceLooks();
+  } else if (T === 'themes') {
+    h=renderStudioPalette()+themePalette(state.theme);
+  } else if (T.startsWith('toolbar-')) {
+    h=renderStudioToolbar(T.slice(8));
   } else if (T === 'trade') {
     const tr = state.set.trade;
     h = SEC('Genel') + CK('Al/Sat tuşları', 'stat.buySell', 'Alış ve satış düğmelerini doğrudan grafikte gösterir') + CK('Tek tıkla işlem', 'trade.oneClick', 'Bu tercih tarayıcıda saklanır.') +
@@ -11843,6 +11906,7 @@ function closeChartSettings(commit) {
   if (!commit) {
     Object.assign(state, csSnap);
     applyWorkspaceLook(state.workspaceLook);
+    applyStudioToolbar();
     applyTheme(state.theme, false);
     view.manual = null;
     rebuildFmt(); syncCtypeIcon(); syncCorner(); renderLeftTools(); sched();
@@ -11854,8 +11918,9 @@ function closeChartSettings(commit) {
   scheduleChartCalendar();
   registerTimelineNews([],cachedNews);
   scheduleChartNews();
-  const focusTarget = csReturnFocus?.getClientRects().length ? csReturnFocus : $('#chartSetBtn');
-  focusTarget.focus();
+  const focusTarget = csReturnFocus?.getClientRects().length ? csReturnFocus :
+    ['#chartSetBtn','#studioSettings','#mobDock [data-forward=chartSetBtn]'].map(selector=>$(selector)).find(button=>button.getClientRects().length);
+  focusTarget?.focus();
   if (!commit) return;
   syncSpotTaker();
   sched();
@@ -12005,6 +12070,18 @@ function darkTheme(id, name, palette) {
 }
 
 const THEMES = [
+  {id:'dark-basalt',name:'Klasik Koyu',tone:'dark',p:{bg:'#07090E',surface:'#131926',muted:'#161D2C',border:'#161D2C',text:'#FFFFFF',textMuted:'#7E8BA3',accent:'#38BDF8',up:'#00E676',down:'#FF2E55',warning:'#FFC107',info:'#38BDF8',chart:'#07090E',grid:'rgba(255, 255, 255, 0.055)',line:'rgba(255, 255, 255, 0.14)',selection:'rgba(255, 255, 255, 0.11)'}},
+  {id:'dark-indigo',name:'Gece Safiri',tone:'dark',p:{bg:'#050A18',surface:'#0F1C3C',muted:'#12224A',border:'#12224A',text:'#FFFFFF',textMuted:'#7693C9',accent:'#3B82F6',up:'#00F5A0',down:'#FF3366',warning:'#F472B6',info:'#60A5FA',chart:'#050A18',grid:'rgba(147, 197, 253, 0.065)',line:'rgba(147, 197, 253, 0.20)',selection:'rgba(96, 165, 250, 0.18)'}},
+  {id:'dark-bronze',name:'Kömür Kehribar',tone:'dark',p:{bg:'#0A0705',surface:'#22180F',muted:'#281C12',border:'#281C12',text:'#FFFBF2',textMuted:'#9E886B',accent:'#FFB000',up:'#10E875',down:'#FF385C',warning:'#FF7A00',info:'#FFC43D',chart:'#0A0705',grid:'rgba(251, 191, 36, 0.06)',line:'rgba(251, 191, 36, 0.20)',selection:'rgba(245, 158, 11, 0.18)'}},
+  {id:'dark-pine',name:'Kuzey Zümrütü',tone:'dark',p:{bg:'#040E0B',surface:'#0C261D',muted:'#103125',border:'#103125',text:'#F4FFFA',textMuted:'#6AA892',accent:'#14F1D9',up:'#00FFA3',down:'#FF477E',warning:'#FDE047',info:'#2DD4BF',chart:'#040E0B',grid:'rgba(52, 211, 153, 0.062)',line:'rgba(52, 211, 153, 0.20)',selection:'rgba(45, 212, 191, 0.18)'}},
+  {id:'dark-plum',name:'Siber Ametist',tone:'dark',p:{bg:'#080514',surface:'#1D123C',muted:'#23164A',border:'#23164A',text:'#FFFFFF',textMuted:'#957EC9',accent:'#B967FF',up:'#00E5B0',down:'#FF2A78',warning:'#38BDF8',info:'#C084FC',chart:'#080514',grid:'rgba(192, 132, 252, 0.068)',line:'rgba(192, 132, 252, 0.22)',selection:'rgba(168, 85, 247, 0.20)'}},
+  {id:'dark-titanium',name:'Titanyum Nordik',tone:'dark',p:{bg:'#0B0E14',surface:'#1E2430',muted:'#242B3A',border:'#242B3A',text:'#FFFFFF',textMuted:'#8490A4',accent:'#FF7A1A',up:'#00DC82',down:'#FF3B3B',warning:'#38BDF8',info:'#FF8C38',chart:'#0B0E14',grid:'rgba(255, 255, 255, 0.06)',line:'rgba(255, 255, 255, 0.16)',selection:'rgba(255, 255, 255, 0.12)'}},
+  {id:'light-plaster',name:'Klasik Açık',tone:'light',p:{bg:'#FFFFFF',surface:'#E2EAF4',muted:'#EEF3F9',border:'#EEF3F9',text:'#050810',textMuted:'#64748B',accent:'#1D4ED8',up:'#00A86B',down:'#E11D48',warning:'#D97706',info:'#2563EB',chart:'#FFFFFF',grid:'rgba(8, 15, 30, 0.075)',line:'rgba(8, 15, 30, 0.16)',selection:'rgba(8, 15, 30, 0.095)'}},
+  {id:'light-glacier',name:'İskandinav Buzul',tone:'light',p:{bg:'#F5FAFF',surface:'#D4E6F8',muted:'#E4F0FC',border:'#E4F0FC',text:'#061329',textMuted:'#54749C',accent:'#0284C7',up:'#00998C',down:'#D91448',warning:'#EA580C',info:'#0284C7',chart:'#F5FAFF',grid:'rgba(7, 25, 54, 0.075)',line:'rgba(7, 25, 54, 0.16)',selection:'rgba(7, 25, 54, 0.10)'}},
+  {id:'light-sand',name:'Sıcak Fildişi',tone:'light',p:{bg:'#FFFDF7',surface:'#EBE0CC',muted:'#F4EBDC',border:'#F4EBDC',text:'#140D08',textMuted:'#7D6854',accent:'#D97706',up:'#0F8A3E',down:'#D61F26',warning:'#1D4ED8',info:'#C26000',chart:'#FFFDF7',grid:'rgba(28, 19, 12, 0.072)',line:'rgba(28, 19, 12, 0.16)',selection:'rgba(28, 19, 12, 0.10)'}},
+  {id:'light-sage',name:'Botanik Mermer',tone:'light',p:{bg:'#F4FDF8',surface:'#D4EDDE',muted:'#E3F5EA',border:'#E3F5EA',text:'#041A10',textMuted:'#4E7D68',accent:'#0D7A6E',up:'#048A5A',down:'#DC144C',warning:'#D97706',info:'#0D7A6E',chart:'#F4FDF8',grid:'rgba(6, 36, 23, 0.072)',line:'rgba(6, 36, 23, 0.16)',selection:'rgba(6, 36, 23, 0.10)'}},
+  {id:'light-marble',name:'Porselen Lavanta',tone:'light',p:{bg:'#FBF9FF',surface:'#E3D9FA',muted:'#EFE8FC',border:'#EFE8FC',text:'#15092E',textMuted:'#755FA3',accent:'#6D28D9',up:'#009966',down:'#D81B60',warning:'#EA580C',info:'#7C3AED',chart:'#FBF9FF',grid:'rgba(28, 12, 62, 0.072)',line:'rgba(28, 12, 62, 0.16)',selection:'rgba(28, 12, 62, 0.10)'}},
+  {id:'light-sunrise',name:'Gün Doğumu',tone:'light',p:{bg:'#FFFCF7',surface:'#F7E0CC',muted:'#FCEEE1',border:'#FCEEE1',text:'#1A0D06',textMuted:'#8C6850',accent:'#EA580C',up:'#129A3E',down:'#E01A4F',warning:'#1D4ED8',info:'#EA580C',chart:'#FFFCF7',grid:'rgba(34, 18, 9, 0.072)',line:'rgba(34, 18, 9, 0.16)',selection:'rgba(34, 18, 9, 0.10)'}},
   { id:'dark',   name:'Klasik Koyu',      tone:'dark',  desc:'Orijinal PusulaChart koyu teması', sw:['#080b10','#0e1218','#e3a857','#2fb88a','#ef5f6b'] },
   { id:'light',  name:'Klasik Açık',      tone:'light', desc:'Orijinal açık tema', sw:['#e9edf3','#ffffff','#a8691a','#0f9d6e','#d6394a'] },
   darkTheme('mist','Gece Sis',['#0A0D12','#11151D','#19202C','#293445','#38BDF8','#34D399','#FB7185']),
@@ -12041,19 +12118,20 @@ const _lum = (h) => { const [r, g, b] = _h2r(h).map(v => { v /= 255; return v <=
 const _rgba = (h, a) => { const [r, g, b] = _h2r(h); return `rgba(${r},${g},${b},${a})`; };
 for (const t of THEMES) if (t.p) { const p = t.p, L = t.tone === 'light';
   t.sw = [p.bg, p.surface, p.accent, p.up, p.down];
-  t.vars = { '--bg': p.bg, '--panel': p.surface, '--panel2': p.muted, '--panel3': _mix(p.muted, p.border, .55), '--line': p.border, '--fg': p.text, '--muted': p.textMuted,
+  t.vars = { '--bg': p.bg, '--panel': p.surface, '--panel2': p.muted, '--panel3': _mix(p.muted, p.border, .55), '--line': p.line || p.border, '--fg': p.text, '--muted': p.textMuted,
     '--accent': p.accent, '--accent-ink': _lum(p.accent) > .38 ? '#1b2430' : '#ffffff', '--up': p.up, '--down': p.down, '--blue': p.accent, '--violet': p.info, '--teal': p.up,
-    '--grid': _rgba(p.border, L ? .7 : .55), '--chart': L ? p.surface : p.bg, '--hover': L ? (p.hover || p.muted) : _rgba(p.text, .06), '--sel': _rgba(p.accent, L ? .2 : .22),
+    '--grid': p.grid || _rgba(p.border, L ? .7 : .55), '--chart': p.chart || (L ? p.surface : p.bg), '--hover': L ? (p.hover || p.muted) : _rgba(p.text, .06), '--sel': p.selection || _rgba(p.accent, L ? .2 : .22),
     '--tag': L ? p.text : _mix(p.border, p.text, .12), '--tag-ink': L ? p.surface : p.text, '--warn': p.warning }; }
 function resolveThemeId(id) { return id === 'auto' ? (window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'ice' : 'night') : (THEME_MAP[id] ? id : 'dark'); }
 function applyTheme(id, save = true) {
   const rid = resolveThemeId(id), T = THEME_MAP[rid], root = document.documentElement;
   THEME_KEYS.forEach(k => root.style.removeProperty(k));
   if (T.vars) Object.entries(T.vars).forEach(([k, v]) => root.style.setProperty(k, v));
+  applyStudioPalette(root);
   root.setAttribute('data-theme', rid); root.setAttribute('data-tone', T.tone); root.style.colorScheme = T.tone;
   readChartPalette();
   let mt = document.querySelector('meta[name=theme-color]'); if (!mt) { mt = document.createElement('meta'); mt.name = 'theme-color'; document.head.appendChild(mt); }
-  mt.content = T.vars ? T.vars['--panel'] : (T.tone === 'light' ? '#ffffff' : '#0e1218');
+  mt.content = chartColor('--panel') || (T.tone === 'light' ? '#ffffff' : '#0e1218');
   state.theme = id; if (save) saveState(); if (typeof sched === 'function') sched();
 }
 if (window.matchMedia) matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (state.theme === 'auto') applyTheme('auto', false); });
@@ -12072,6 +12150,7 @@ function themePalette(current) {
 }
 
 const workspaceLooks = {
+  studio: {name:'Stüdyo', description:'Kompakt ve kişiselleştirilebilir çalışma alanı'},
   classic: {name:'Klasik', description:'PusulaChart’ın mevcut düzeni'},
   command: {name:'Komut', description:'Tek sıra, kapsül biçimli araçlar'},
   story: {name:'Hikâye', description:'Belirgin başlık, haber ve takvim'},
@@ -12128,6 +12207,182 @@ $('#chartSetBody').addEventListener('click', event => {
     heading.scrollIntoView({block:'start'});
   }
 });
+const studioToolbars = {
+  top:['#chartBrand','.symbox','#addChartSymbol','#compactFavBtn','.tf-tools','#ctypeBtn','#studioMetrics','#openIndModalBtn','#studioData','#topAlarmBtn','#replayBtn','#topUndoBtn','#topRedoBtn','#splitBtn','#studioProfile','#chartPresetBtn','#studioShot','#topFsBtn','#liveStatusBtn'],
+  right:['#btnWatch','#studioAlerts','#btnNews','#btnCal','#workspaceRail [data-dock=pine]','#workspaceRail [data-dock=strat]','#workspaceRail [data-dock=journal]','#workspaceRail [data-dock=position]','#workspaceRail [data-dock=scan]'],
+  left:['cursor','lines','fib','pattern','forecast','shapes','text','emoji'].map(id=>'#drawTools [data-ltg='+id+']').concat(
+    ['measure','zoomin','zoomout'].map(id=>'#drawTools [data-lt='+id+']'),
+    '#drawTools [data-fly=magnet]','#drawTools [data-lt=keep]','#drawTools [data-lt=lockAll]',
+    '#drawTools [data-fly=hide]','#btnObj','#drawTools [data-fly=remove]'),
+  bottom:['.chart-ranges','#dockClock','#scaleCorner [data-sc=auto]','#scaleCorner [data-sc=log]','#scaleCorner [data-sc=menu]']
+};
+const studioLabels = {
+  '.symbox':'Parite seçici','.tf-tools':'Zaman dilimleri','.chart-ranges':'Tarih aralığı kısayolları',
+  '#scaleCorner [data-sc=auto]':'Otomatik ölçek','#scaleCorner [data-sc=log]':'Logaritmik ölçek',
+  '#studioMetrics':'Metrikler','#studioData':'Veri kaynakları','#studioProfile':'Profil','#studioShot':'Ekran görüntüsü','#studioAlerts':'Alarmlar'
+};
+const studioMobileTools = {
+  '#btnWatch':'#mobDock [data-mtab=watch]',
+  '#btnNews':'#mobDock [data-mtab=news]',
+  '#workspaceRail [data-dock=scan]':'#mobDock [data-dock=scan]',
+  '#workspaceRail [data-dock=pine]':'#mobilePineMenu [data-mobile-pine=pine]',
+  '#workspaceRail [data-dock=strat]':'#mobilePineMenu [data-mobile-pine=strat]',
+  '#workspaceRail [data-dock=journal]':'#mobilePineMenu [data-mobile-pine=journal]',
+  '#workspaceRail [data-dock=position]':'#mobilePineMenu [data-mobile-pine=position]'
+};
+const studioGroupName = {top:'Üst',right:'Sağ',left:'Sol',bottom:'Alt'};
+function studioPrefs() { return state.studio || {}; }
+function studioOrder(group) {
+  const tools=studioToolbars[group], saved=studioPrefs().order?.[group];
+  return [...new Set([...(Array.isArray(saved) ? saved.filter(tool=>tools.includes(tool)) : []),...tools])];
+}
+function applyStudioToolbar(group) {
+  const parents=new Map(), prefs=studioPrefs(), hidden=prefs.hidden || {};
+  const groups=group ? [group] : Object.keys(studioToolbars);
+  for (const key of groups) {
+    for (const selector of studioOrder(key)) {
+      const element=$(selector);
+      if (!element) continue;
+      element.toggleAttribute('data-studio-hidden',hidden[selector]===true);
+      const mobile=studioMobileTools[selector] && $(studioMobileTools[selector]);
+      mobile?.toggleAttribute('data-studio-hidden',hidden[selector]===true);
+      if (!parents.has(element.parentElement)) parents.set(element.parentElement,[]);
+      parents.get(element.parentElement).push(element);
+    }
+  }
+  for (const [parent, ordered] of parents) {
+    const selected=new Set(ordered);
+    let index=0;
+    const children=Array.from(parent.children);
+    const target=children.map(child=>selected.has(child) ? ordered[index++] : child);
+    if (target.some((child,i)=>child!==children[i])) parent.replaceChildren(...target);
+  }
+  if (!group || group==='left') {
+    $('#drawTools').toggleAttribute('data-studio-hidden',prefs.left===false);
+    $('#mobileDrawBtn').toggleAttribute('data-studio-hidden',prefs.left===false);
+  }
+  if (!group || group==='right') {
+    $('#workspaceRail').toggleAttribute('data-studio-hidden',prefs.right===false);
+    // The desktop rail can be hidden while settings remain reachable from the header.
+    $('#studioSettings').toggleAttribute('data-studio-recovery',prefs.right===false);
+    const width=Number(state.sideWidth)||460;
+    $('#rightPanel').style.width=Math.max(240,Math.min(width,innerWidth*.76,920))+'px';
+  }
+}
+function renderStudioToolbar(group) {
+  const prefs=studioPrefs(), order=studioOrder(group), hidden=prefs.hidden || {};
+  const check=(label,key,value)=>`<label class="studio-option"><span>${label}</span><input type="checkbox" class="studio-switch" data-studio-option="${key}" ${value ? 'checked' : ''}></label>`;
+  let controls=['left','right'].includes(group) ? check(studioGroupName[group]+' araç çubuğunu göster',group,prefs[group]!==false) : '';
+  if (group==='right') {
+    controls+=`<label class="studio-option"><span>Panel genişliği</span><select class="sel" data-studio-option="width">${[['','Özel'],[280,'Dar'],[460,'Standart'],[640,'Geniş']].map(([value,label])=>`<option value="${value}" ${value===state.sideWidth ? 'selected' : ''}>${label}</option>`).join('')}</select></label>`;
+  }
+  if (group==='bottom') controls+=check('Tarih etiketleri','dates',prefs.dates!==false)+check('Saat etiketleri','times',prefs.times!==false)+
+    check('Ekonomik takvim işaretleri','econ',state.set.ev.econ)+check('Haber işaretleri','news',state.set.ev.news);
+  return controls+`<div class="studio-tools">${order.map((selector,index)=>{
+    const node=$(selector);
+    if (!node) return '';
+    const name=studioLabels[selector] || node.getAttribute('aria-label')?.split(' · ')[0] || node.title;
+    const move=(dir,arrow)=>{
+      let next=index+dir;
+      while (next>=0 && next<order.length && $(order[next])?.parentElement!==node.parentElement) next+=dir;
+      return `<button type="button" class="studio-move" data-studio-move="${dir}" data-studio-target="${next}" data-studio-index="${index}" aria-label="${esc(name)} ${dir<0 ? 'yukarı' : 'aşağı'}" ${next<0||next>=order.length?'disabled':''}>${arrow}</button>`;
+    };
+    return `<div class="studio-tool"><label><span>${esc(name)}</span><input type="checkbox" class="studio-switch" data-studio-tool="${esc(selector)}" ${hidden[selector]!==true?'checked':''}></label>${move(-1,'↑')}${move(1,'↓')}</div>`;
+  }).join('')}</div><button type="button" class="btn line studio-reset" data-studio-reset>Bu çubuğu sıfırla</button>`;
+}
+function renderStudioPalette() {
+  const css=getComputedStyle(document.documentElement), palette=studioPrefs().colors || {};
+  const colors=Object.entries(studioColors).map(([key,[label,variable]])=>{
+    const value=palette[key] || css.getPropertyValue(variable).trim();
+    return `<label class="studio-color"><input type="color" data-studio-color="${key}" value="${/^#[0-9a-f]{6}$/i.test(value)?value:'#69778d'}"><span>${label}</span></label>`;
+  }).join('');
+  const contrast=Number(studioPrefs().contrast)||100;
+  return `<div class="studio-colors">${colors}</div><label class="studio-option studio-contrast"><span>Karşıtlık</span><input type="range" min="85" max="135" value="${contrast}" data-studio-option="contrast"><output>%${contrast}</output></label><button type="button" class="btn line studio-reset" data-studio-reset>Renk ayarlarını sıfırla</button>`;
+}
+const studioColors = {outer:['Dış yüzey','--panel'],inner:['Grafik zemini','--chart'],up:['Yükseliş','--up'],down:['Düşüş','--down'],accent:['Vurgu','--accent']};
+function applyStudioPalette(root) {
+  const prefs=studioPrefs(), colors=prefs.colors || {};
+  for (const [key,[,variable]] of Object.entries(studioColors)) {
+    if (/^#[\da-f]{6}$/i.test(colors[key])) root.style.setProperty(variable,colors[key]);
+  }
+  if (/^#[\da-f]{6}$/i.test(colors.accent)) root.style.setProperty('--accent-ink',_lum(colors.accent)>.38?'#1b2430':'#ffffff');
+  const contrast=Math.max(.85,Math.min(1.35,(Number(prefs.contrast)||100)/100));
+  if (contrast===1) return;
+  const css=getComputedStyle(root);
+  const entries=['--fg','--muted','--up','--down','--accent','--grid'].map(name=>[name,css.getPropertyValue(name).trim()]);
+  for (const [name,value] of entries) {
+    if (!/^#[\da-f]{6}$/i.test(value)) continue;
+    const rgb=_h2r(value).map(channel=>Math.round(Math.max(0,Math.min(255,128+(channel-128)*contrast))));
+    root.style.setProperty(name,'#'+rgb.map(channel=>channel.toString(16).padStart(2,'0')).join(''));
+  }
+  const accent=root.style.getPropertyValue('--accent');
+  if (/^#[\da-f]{6}$/i.test(accent)) root.style.setProperty('--accent-ink',_lum(accent)>.38?'#1b2430':'#ffffff');
+}
+const studioBody=$('#chartSetBody');
+studioBody.addEventListener('change',event=>{
+  const target=event.target, {studioTool,studioOption,studioColor}=target.dataset;
+  if (!studioTool && !studioOption && !studioColor) return;
+  const prefs=state.studio ||= {};
+  if (studioTool) (prefs.hidden ||= {})[studioTool]=!target.checked;
+  else if (studioColor) (prefs.colors ||= {})[studioColor]=target.value;
+  else if (studioOption==='width') { if (Number(target.value)) state.sideWidth=Number(target.value); }
+  else if (studioOption==='contrast') {
+    prefs.contrast=Number(target.value);
+    target.parentElement.querySelector('output').textContent='%'+target.value;
+  } else if (['econ','news'].includes(studioOption)) state.set.ev[studioOption]=target.checked;
+  else prefs[studioOption]=target.checked;
+  if (studioColor || studioOption==='contrast') applyTheme(state.theme,false);
+  else { applyStudioToolbar(); sched(); }
+});
+studioBody.addEventListener('click',event=>{
+  const move=event.target.closest('[data-studio-move]'), reset=event.target.closest('[data-studio-reset]');
+  if (!move && !reset) return;
+  const prefs=state.studio ||= {}, group=activeCsTab.replace('toolbar-','');
+  if (group==='themes') {
+    delete prefs.colors;
+    delete prefs.contrast;
+    applyTheme(state.theme,false);
+  } else if (Object.hasOwn(studioToolbars,group)) {
+    const order=studioOrder(group);
+    if (move) {
+      const index=Number(move.dataset.studioIndex), next=Number(move.dataset.studioTarget);
+      [order[index],order[next]]=[order[next],order[index]];
+      (prefs.order ||= {})[group]=order;
+    } else {
+      if (prefs.order) delete prefs.order[group];
+      for (const tool of order) if (prefs.hidden) delete prefs.hidden[tool];
+      if (group==='right') { delete prefs.right; state.sideWidth=460; }
+      if (group==='left') delete prefs.left;
+      if (group==='bottom') {
+        delete prefs.dates; delete prefs.times;
+        for (const event of ['econ','news']) state.set.ev[event]=DEF_STATE.set.ev[event];
+      }
+    }
+    applyStudioToolbar();
+    sched();
+  }
+  renderChartSetModal();
+  if (move) {
+    const index=Number(move.dataset.studioTarget);
+    studioBody.querySelector(`[data-studio-index="${index}"][data-studio-move]:not(:disabled)`)?.focus();
+  } else studioBody.querySelector('[data-studio-reset]')?.focus();
+});
+$('#studioSettings').onclick=()=>openChartSetModal('appearance');
+$('#studioMetrics').onclick=()=>setDockPanel('scan',true);
+$('#studioData').onclick=()=>openChartSetModal('venues');
+$('#studioProfile').onclick=()=>openChartSetModal('profile');
+$('#studioShot').onclick=takeScreenshot;
+$('#studioAlerts').onclick=()=>openAlarmCenter('alarms',true);
+$('#drawTools').dataset.studioReady='';
+const studioMigrationNeeded=!state.studio;
+if (studioMigrationNeeded) {
+  state.studio={};
+  if (state.workspaceLook==='classic') {
+    state.workspaceLook='studio';
+    if (state.theme==='dark') state.theme='dark-basalt';
+  }
+}
+applyStudioToolbar();
 applyWorkspaceLook(state.workspaceLook);
 
 applyTheme(state.theme || 'dark', false);
@@ -23880,6 +24135,7 @@ if (linkedIndicator?.id==='n_hyper_liq') {
 } else if (linkedIndicator) ensureAct(linkedIndicator.id);
 const initialViewport=normalizedSplitViewport(state.splitViewports[state.splitActive]);
 const initialChartReady = loadBars(interactiveSplitLayout() ? {bw:initialViewport.bw,off:initialViewport.off,manual:initialViewport.manual} : null);
+if (studioMigrationNeeded) initialChartReady.then(saveState,()=>{});
 symq.value = curSym.s;
 updateTopSessionDot();
 renderFavBar();

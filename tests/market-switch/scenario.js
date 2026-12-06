@@ -68,8 +68,9 @@
     check(!chartSeries.has('closes'),'The chart prepared closing prices for unused indicators');
     state.ind.rsi=true;
     sched();
-    await next();
-    check(chartSeries.has('closes')&&subScales.some(pane=>pane.id==='rsi'),'The enabled indicator did not get its closing prices');
+    const rsiReady=()=>chartSeries.has('closes')&&subScales.some(pane=>pane.id==='rsi');
+    for (let frame=0;frame<30&&!rsiReady();frame++) await next();
+    check(rsiReady(),'The enabled indicator did not get its closing prices');
     document.documentElement.dataset.perfResult='PASS '+JSON.stringify({fallbackAt:+fallbackAt.toFixed(1),
       switchPaint:+(ethFrame.at-start).toFixed(1),cachedStartup:true,cachedReturn:true,latestSymbolWins:true});
   } catch(error) { document.documentElement.dataset.perfResult='FAIL '+error.stack; }

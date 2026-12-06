@@ -455,3 +455,10 @@ node tests/chart-performance/run.cjs index.html
 node tests/chart-performance/run.cjs index.html tests/chart-startup/scenario.js tests/chart-startup/seed.js
 node --test tests/*.test.mjs
 ```
+
+### Oturum 23 araç çubukları, ayarlar ve temalar
+
+- Stüdyo düzeni dört araç çubuğuna ve mobil alt menüye uygulanır. Ayarlardan çubuklardaki araçların görünürlüğü ve aynı gruptaki sırası düzenlenebilir. Sol ve sağ çubuk gizlenebilir. Sağ panelin genişliği ve alt eksen gösterimleri değiştirilebilir. Ayarlar Kaydet ile saklanır, İptal ile geri alınır.
+- Temalar sekmesi ekli tasarımın altı koyu ve altı açık paletini, özel renkleri ve karşıtlığı içerir. Önceki paletler ve Klasik görünüm seçilebilir. Veri kaynakları, piyasa tarayıcısı, profil ve işlemler mevcut PusulaChart işlevlerini kullanır.
+- Yayın öncesi sürümün Git etiketi `pre-studio-2026-12-06`. Yayın geri alınırsa Stüdyo güncelleme commit’i `git revert` ile tersine çevrilir.
+- Stüdyo ayarları için tarayıcı testi `node tests/chart-performance/run.cjs index.html tests/workspace-studio/scenario.js` ile üç genişlikte çalışır.

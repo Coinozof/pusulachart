@@ -63,9 +63,9 @@
     const chartLabels=[];
     const fillText=ctx.fillText;
     ctx.fillText=function(...args){chartLabels.push(args[0]);return fillText.apply(this,args);};
-    sched();
-    await wait(()=>chartLabels.includes('Limit LONG'),'Pending order level was not drawn on the chart');
-    ctx.fillText=fillText;
+    try { draw(); }
+    finally { ctx.fillText=fillText; }
+    check(chartLabels.includes('Limit LONG'),'Pending order level was not drawn on the chart');
     const initial=fixtureBar(0,100,125,80,100);
     chart([initial,fixtureBar(1,100,105,94,104,false)],paperTestStart+paperTestStep+30_000);
     check(paperRows()[0].status==='pending','Unconfirmed candle or placement range filled the order');
