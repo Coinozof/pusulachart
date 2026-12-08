@@ -3333,8 +3333,31 @@ header.top #tfs button[data-tf-trigger] .tf-chev{width:11px;height:11px;fill:non
   #pcMobLeftStack{
     left:6px!important;
     bottom:calc(var(--mob-bar-h) + 34px)!important;
-    gap:5px!important;
+    gap:0!important;
   }
+  #pcMobLeftStack .mob-undo-row{
+    position:fixed!important;
+    left:4px!important;
+    bottom:calc(var(--mob-bar-h) + 2px)!important;
+    z-index:64!important;
+    display:flex!important;
+    align-items:center!important;
+    gap:4px!important;
+    height:28px!important;
+  }
+  #pcMobUndoBtn,
+  #pcMobRedoBtn{
+    width:28px!important;
+    height:28px!important;
+    min-width:28px!important;
+    min-height:28px!important;
+  }
+  #pcMobUndoBtn svg,
+  #pcMobRedoBtn svg{
+    width:14px!important;
+    height:14px!important;
+  }
+  #pcMobTradeFab{opacity:.94!important}
   #pcMobSheetBackdrop{bottom:var(--mob-bar-h)!important;z-index:89!important}
   #pcMobSheet{
     bottom:var(--mob-bar-h)!important;
@@ -3372,35 +3395,66 @@ header.top #tfs button[data-tf-trigger] .tf-chev{width:11px;height:11px;fill:non
   #pcMobSideCloseBtn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;pointer-events:none}
 
   /* 1/3-Screen Mobile Drawing Sheet (#pcMobSheet.draw-mode): Fixed Row 1 + Free-Scroll Group Strip + Auto-Sized Tool Grid */
-  #pcMobSheet .ms-head-tools{display:none;align-items:center;gap:4px;flex:1 1 auto;min-width:0;margin:0 4px 0 8px}
+  #pcMobSheet .ms-head-tools{display:none;align-items:center;justify-content:space-between;gap:5px;flex:1 1 auto;min-width:0;margin:0 6px}
   #pcMobSheet.draw-mode{
     height:33.33dvh!important;min-height:220px!important;max-height:282px!important;
     padding-bottom:6px!important;overflow:hidden!important;
   }
   #pcMobSheet.draw-mode .ms-grip{display:none!important}
   #pcMobSheet.draw-mode .ms-head{
-    flex:0 0 auto;display:flex;align-items:center;justify-content:flex-start;gap:4px;
+    flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:6px;
     padding:7px 10px 6px!important;
     border-bottom:1px solid color-mix(in srgb,var(--fg) 10%,transparent);
   }
   #pcMobSheet.draw-mode .ms-title{font:800 13.5px/1 var(--font)!important;white-space:nowrap;flex:none}
   #pcMobSheet.draw-mode .ms-head-tools{display:flex}
   #pcMobSheet.draw-mode .dm-qbtn{
-    height:26px;padding:0 7px;border:1px solid color-mix(in srgb,var(--fg) 14%,transparent);
-    border-radius:7px;background:color-mix(in srgb,var(--fg) 6%,var(--bg));
-    color:var(--fg);font:650 10px/1 var(--font);
-    display:inline-flex;align-items:center;justify-content:center;gap:3.5px;
-    cursor:pointer;white-space:nowrap;flex:0 1 auto;min-width:0;
+    height:28px;padding:0 6px;border:1px solid color-mix(in srgb,var(--fg) 16%,transparent);
+    border-radius:8px;background:color-mix(in srgb,var(--fg) 7%,var(--bg));
+    color:var(--fg);font:800 10.8px/1 var(--font);letter-spacing:.01em;
+    display:inline-flex;align-items:center;justify-content:center;gap:4px;
+    cursor:pointer;white-space:nowrap;flex:1 1 0;min-width:0;overflow:hidden;
     touch-action:manipulation;transition:background .12s ease,color .12s ease,border-color .12s ease,transform .1s ease;
   }
-  #pcMobSheet.draw-mode .dm-qbtn svg{width:13.5px;height:13.5px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
-  #pcMobSheet.draw-mode .dm-qbtn:active{transform:scale(.93)}
+  #pcMobSheet.draw-mode .dm-qbtn.dm-qbtn-vis{
+    flex:1.45 1 0;padding:0 8px;
+  }
+  #pcMobSheet.draw-mode .dm-qbtn span{
+    font-weight:800;overflow:hidden;text-overflow:ellipsis;
+  }
+  #pcMobSheet.draw-mode .dm-qbtn svg{width:13.5px;height:13.5px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+  #pcMobSheet.draw-mode .dm-qbtn:active{transform:scale(.95)}
   #pcMobSheet.draw-mode .dm-qbtn.on{
     background:var(--sel)!important;color:var(--accent)!important;
     border-color:color-mix(in srgb,var(--accent) 55%,transparent)!important;
   }
   #pcMobSheet.draw-mode .ms-close{
-    width:26px!important;height:26px!important;flex:none;margin-left:auto;font-size:14px!important;
+    width:26px!important;height:26px!important;flex:none;margin-left:0;font-size:14px!important;
+  }
+  .dm-quick-pop{
+    position:fixed;z-index:175;
+    display:flex;flex-direction:column;gap:4px;
+    padding:5px;border-radius:11px;min-width:98px;
+    background:color-mix(in srgb,var(--panel2) 96%,var(--bg));
+    border:1px solid color-mix(in srgb,var(--fg) 18%,transparent);
+    box-shadow:0 10px 26px rgba(0,0,0,.46);
+    opacity:0;transform:translateY(6px) scale(.96);
+    transition:opacity .14s ease,transform .14s ease;
+  }
+  .dm-quick-pop.open{opacity:1;transform:translateY(0) scale(1)}
+  .dm-quick-pop button{
+    height:30px;padding:0 12px;border-radius:7px;
+    border:1px solid color-mix(in srgb,var(--fg) 12%,transparent);
+    background:color-mix(in srgb,var(--fg) 6%,var(--bg));
+    color:var(--fg);font:750 11.5px/1 var(--font);letter-spacing:.01em;
+    display:flex;align-items:center;justify-content:center;gap:5px;
+    cursor:pointer;white-space:nowrap;touch-action:manipulation;
+    transition:background .12s ease,color .12s ease,border-color .12s ease,transform .1s ease;
+  }
+  .dm-quick-pop button:active{transform:scale(.96)}
+  .dm-quick-pop button.on{
+    background:var(--sel)!important;color:var(--accent)!important;
+    border-color:color-mix(in srgb,var(--accent) 55%,transparent)!important;
   }
   #pcMobSheet.draw-mode .ms-body{
     flex:1 1 auto;min-height:0;display:flex;flex-direction:column;
@@ -3432,21 +3486,71 @@ header.top #tfs button[data-tf-trigger] .tf-chev{width:11px;height:11px;fill:non
     gap:var(--dm-gap,5px);align-content:start;
   }
   #pcMobSheet.draw-mode .dm-tile{
+    position:relative;
     height:var(--dm-h,44px);padding:3px 3px;border-radius:9px;
     border:1px solid color-mix(in srgb,var(--fg) 9%,transparent);
     background:color-mix(in srgb,var(--fg) 5%,var(--bg));color:var(--fg);
     display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.5px;
     cursor:pointer;min-width:0;overflow:hidden;touch-action:manipulation;
-    transition:background .12s ease,color .12s ease,border-color .12s ease,transform .1s ease;
+    user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+    transition:background .12s ease,color .12s ease,border-color .12s ease,transform .1s ease,box-shadow .16s ease;
   }
   #pcMobSheet.draw-mode .dm-tile:active{transform:scale(.95);background:var(--hover)}
+  #pcMobSheet.draw-mode .dm-tile.holding{
+    transform:scale(.94);
+    border-color:color-mix(in srgb,#f5b942 70%,transparent)!important;
+    box-shadow:inset 0 0 0 1px color-mix(in srgb,#f5b942 42%,transparent);
+  }
   #pcMobSheet.draw-mode .dm-tile.on{
     background:var(--sel)!important;color:var(--accent)!important;
     border-color:color-mix(in srgb,var(--accent) 52%,transparent)!important;
   }
-  #pcMobSheet.draw-mode .dm-tile svg{
+  #pcMobSheet.draw-mode .dm-tile > svg{
     width:var(--dm-ico,17px);height:var(--dm-ico,17px);flex:none;
     fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;pointer-events:none;
+  }
+  #pcMobSheet.draw-mode .dm-tile .dm-fav-ico{
+    position:absolute;top:2.5px;right:2.5px;width:12px;height:12px;
+    display:grid;place-items:center;pointer-events:none;z-index:2;
+    color:color-mix(in srgb,var(--muted) 65%,transparent);opacity:.72;
+    transition:color .16s ease,opacity .16s ease,transform .16s ease;
+  }
+  #pcMobSheet.draw-mode .dm-tile .dm-fav-ico svg{
+    width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:1.85;
+    stroke-linecap:round;stroke-linejoin:round;pointer-events:none;
+  }
+  #pcMobSheet.draw-mode .dm-tile .dm-fav-ico.on{
+    color:#f5b942;opacity:1;
+  }
+  #pcMobSheet.draw-mode .dm-tile .dm-fav-ico.on svg{
+    fill:currentColor;stroke:currentColor;stroke-width:1.3;
+  }
+  #pcMobSheet.draw-mode .dm-tile.holding .dm-fav-ico{
+    transform:scale(1.22);color:#f5b942;opacity:1;
+  }
+  .dm-fav-pop{
+    position:fixed;z-index:180;pointer-events:none;
+    display:inline-flex;align-items:center;gap:5px;
+    padding:5px 9px;border-radius:8px;white-space:nowrap;
+    font:700 11px/1.2 var(--font);letter-spacing:.01em;
+    background:color-mix(in srgb,var(--bg) 94%,var(--fg) 6%);
+    color:var(--fg);
+    border:1px solid color-mix(in srgb,#f5b942 58%,transparent);
+    box-shadow:0 6px 18px rgba(0,0,0,.38);
+    opacity:0;transform:translateY(3px) scale(.94);
+    transition:opacity .16s ease,transform .16s ease;
+  }
+  .dm-fav-pop.show{opacity:1;transform:translateY(0) scale(1)}
+  .dm-fav-pop.removed{
+    border-color:color-mix(in srgb,var(--fg) 22%,transparent);
+    color:var(--muted);
+  }
+  .dm-fav-pop svg{
+    width:12px;height:12px;flex:none;color:#f5b942;
+    fill:currentColor;stroke:currentColor;stroke-width:1.4;
+  }
+  .dm-fav-pop.removed svg{
+    color:var(--muted);fill:none;stroke-width:1.8;
   }
   #pcMobSheet.draw-mode .dm-tile span{
     font:620 var(--dm-fs,9.5px)/1.12 var(--font);text-align:center;
@@ -3638,9 +3742,9 @@ header.top #tfs button[data-tf-trigger] .tf-chev{width:11px;height:11px;fill:non
             <!-- Architectural Right-Angle L-Frame (Chart Axes / Sail Frame) -->
             <path d="M32.45 7.55V32.45H7.55" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.94"/>
             <!-- Diagonal Compass Needle Diamond (Top-Left to Bottom-Right Corner) -->
-            <path d="M7.55 32.45L13.8 13.8L32.45 7.55L26.2 26.2Z" fill="var(--bg)" fill-opacity="0.62" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-opacity="0.96"/>
-            <!-- Vivid Orange Core Orb Inside the Compass Diamond -->
-            <circle cx="20" cy="20" r="6.1" fill="url(#pcGrad)" stroke="currentColor" stroke-width="1.15" stroke-opacity="0.88"/>
+            <path d="M7.55 32.45L13.8 13.8L32.45 7.55L26.2 26.2Z" fill="#16a34a" fill-opacity="0.9" stroke="#22c55e" stroke-width="1.85" stroke-linejoin="round"/>
+            <!-- Vivid Red Core Orb Inside the Compass Diamond -->
+            <circle cx="20" cy="20" r="6.1" fill="#ef4444" stroke="#dc2626" stroke-width="1.15"/>
             <!-- Subtle Precision Inner Highlight -->
             <path d="M16.8 17.2A4.4 4.4 0 0 1 22.4 16.4" stroke="#FFF7ED" stroke-opacity="0.55" stroke-width="1.1" stroke-linecap="round"/>
           </svg>
@@ -6943,12 +7047,208 @@ const offlineProjectHtml = location.protocol==='https:' || location.protocol==='
 /* === BUNDLED 80-TOOL PRO DRAWING ENGINE (TradingView 1:1 Parity) === */
 var PusulaDrawEngine=(()=>{var __defProp=Object.defineProperty;var __getOwnPropDesc=Object.getOwnPropertyDescriptor;var __getOwnPropNames=Object.getOwnPropertyNames;var __hasOwnProp=Object.prototype.hasOwnProperty;var __export=(target,all)=>{for(var name in all)__defProp(target,name,{get:all[name],enumerable:!0})},__copyProps=(to,from,except,desc)=>{if(from&&typeof from=="object"||typeof from=="function")for(let key of __getOwnPropNames(from))!__hasOwnProp.call(to,key)&&key!==except&&__defProp(to,key,{get:()=>from[key],enumerable:!(desc=__getOwnPropDesc(from,key))||desc.enumerable});return to};var __toCommonJS=mod=>__copyProps(__defProp({},"__esModule",{value:!0}),mod);var entry_exports={};__export(entry_exports,{CURSORS:()=>CURSORS,EMOJIS:()=>EMOJIS,FIB_ARCS:()=>FIB_ARCS,FIB_CH:()=>FIB_CH,FIB_CIRC:()=>FIB_CIRC,FIB_EXT:()=>FIB_EXT,FIB_FAN:()=>FIB_FAN,FIB_RET:()=>FIB_RET,GROUPS:()=>GROUPS,ICONS:()=>ICONS,TOOLS:()=>TOOLS,TOOL_MAP:()=>TOOL_MAP,axisPrices:()=>axisPrices,build:()=>build,completeDrawing:()=>completeDrawing,defaultStyle:()=>defaultStyle,drawingCount:()=>drawingCount,fmtDur:()=>fmtDur,fontOf:()=>fontOf,handles:()=>handles,hitTest:()=>hitTest,paint:()=>paint,rgba:()=>rgba,uid:()=>uid});var uid=()=>Math.random().toString(36).slice(2,10);var GROUPS=[{id:"cursor",label:"\u0130mle\xE7ler"},{id:"lines",label:"Trend \xC7izgileri"},{id:"fib",label:"Fibonacci ve Gann"},{id:"pattern",label:"Formasyonlar"},{id:"forecast",label:"Tahmin ve \xD6l\xE7\xFCm"},{id:"shapes",label:"F\u0131r\xE7alar ve \u015Eekiller"},{id:"text",label:"Metin ve Notlar"},{id:"emoji",label:"\u0130konlar ve Emojiler"}],T=(id,label,group,section,pts,flags={})=>({id,label,group,section,pts,...flags}),TOOLS=[T("trendline","Trend \xC7izgisi","lines","\xC7\u0130ZG\u0130LER",2,{ext:!0,arrows:!0,text:!0,keys:"Alt+T"}),T("ray","I\u015F\u0131n","lines","\xC7\u0130ZG\u0130LER",2,{ext:!0,arrows:!0,text:!0}),T("infoline","Bilgi \xC7izgisi","lines","\xC7\u0130ZG\u0130LER",2,{ext:!0,arrows:!0,text:!0,stats:!0,keys:"Alt+I"}),T("extended","Uzat\u0131lm\u0131\u015F \xC7izgi","lines","\xC7\u0130ZG\u0130LER",2,{ext:!0,text:!0}),T("trendangle","Trend A\xE7\u0131s\u0131","lines","\xC7\u0130ZG\u0130LER",2,{ext:!0,text:!0}),T("hline","Yatay \xC7izgi","lines","\xC7\u0130ZG\u0130LER",1,{text:!0,keys:"Alt+H"}),T("hray","Yatay I\u015F\u0131n","lines","\xC7\u0130ZG\u0130LER",1,{text:!0,ext:!0,keys:"Alt+J"}),T("vline","Dikey \xC7izgi","lines","\xC7\u0130ZG\u0130LER",1,{text:!0,keys:"Alt+V"}),T("crossline","\xC7apraz \xC7izgi","lines","\xC7\u0130ZG\u0130LER",1,{text:!0,keys:"Alt+C"}),T("arrowline","Ok \xC7izgisi","lines","OKLAR",2,{ext:!0,arrows:!0,text:!0}),T("arrowshape","Ok \u0130\u015Fareti (Dolgulu)","lines","OKLAR",2,{fill:!0}),T("parchannel","Paralel Kanal","lines","KANALLAR",3,{fill:!0,ext:!0,mid:!0,keys:"Alt+L"}),T("regression","Regresyon Trendi","lines","KANALLAR",2,{fill:!0,ext:!0,mid:!0,devs:!0}),T("flattop","D\xFCz \xDCst/Alt","lines","KANALLAR",3,{fill:!0,ext:!0}),T("pitchfork","Andrews Dirgeni","lines","D\u0130RGENLER",3,{fill:!0,ext:!0,mid:!0}),T("schiff","Schiff Dirgeni","lines","D\u0130RGENLER",3,{fill:!0,ext:!0,mid:!0}),T("modschiff","De\u011Fi\u015Ftirilmi\u015F Schiff Dirgeni","lines","D\u0130RGENLER",3,{fill:!0,ext:!0,mid:!0}),T("fibretr","Fib D\xFCzeltme","fib","F\u0130BONACC\u0130",2,{fill:!0,levels:!0,ext:!0,keys:"Alt+F"}),T("fibext","Trend Bazl\u0131 Fib Uzant\u0131s\u0131","fib","F\u0130BONACC\u0130",3,{fill:!0,levels:!0,ext:!0}),T("fibchannel","Fib Kanal\u0131","fib","F\u0130BONACC\u0130",3,{fill:!0,levels:!0,ext:!0}),T("fibtimezone","Fib Zaman Dilimleri","fib","F\u0130BONACC\u0130",2,{}),T("fibfan","Fib Yelpazesi","fib","F\u0130BONACC\u0130",2,{levels:!0}),T("fibcircle","Fib \xC7emberleri","fib","F\u0130BONACC\u0130",2,{levels:!0}),T("fibspiral","Fib Spirali","fib","F\u0130BONACC\u0130",2,{}),T("fibarcs","Fib Diren\xE7 Yaylar\u0131","fib","F\u0130BONACC\u0130",2,{levels:!0}),T("gannbox","Gann Kutusu","fib","GANN",2,{fill:!0}),T("gannfan","Gann Yelpazesi","fib","GANN",2,{ext:!0}),T("cyclelines","D\xF6ng\xFC \xC7izgileri","fib","ZAMAN",2,{}),T("xabcd","XABCD Formasyonu","pattern","HARMON\u0130K",5,{fill:!0}),T("cypher","Cypher Formasyonu","pattern","HARMONİK",5,{fill:true,labels:["X","A","B","C","D"]}),
 T("abcd","ABCD Formasyonu","pattern","HARMON\u0130K",4,{fill:!0}),
-T("threedrives","Üç Basamak Deseni","pattern","HARMONİK",6,{fill:true,labels:["0","1","A","2","B","3"]}),T("triangleptn","\xDC\xE7gen Formasyonu","pattern","KLAS\u0130K",4,{fill:!0}),T("hns","Omuz Ba\u015F Omuz","pattern","KLAS\u0130K",7,{fill:!0,ext:!0}),T("elliott5","Elliott \u0130tki Dalgas\u0131 (12345)","pattern","ELLIOTT",6,{}),T("elliott3","Elliott D\xFCzeltme Dalgas\u0131 (ABC)","pattern","ELLIOTT",4,{}),T("elliotttri","Elliott \xDC\xE7gen Dalgas\u0131 (ABCDE)","pattern","ELLIOTT",6,{}),T("elliottwxy","Elliott Kombinasyon (WXY)","pattern","ELLIOTT",4,{}),
+T("threedrives","Üç Basamak Deseni","pattern","HARMONİK",6,{fill:true,labels:["0","1","A","2","B","3"]}),T("gartley","Gartley Formasyonu","pattern","HARMONİK",5,{fill:true,labels:["X","A","B","C","D"],tag:"Gartley"}),T("bat","Yarasa (Bat)","pattern","HARMONİK",5,{fill:true,labels:["X","A","B","C","D"],tag:"Bat"}),T("altbat","Alt Yarasa","pattern","HARMONİK",5,{fill:true,labels:["X","A","B","C","D"],tag:"Alt Bat"}),T("butterfly","Kelebek (Butterfly)","pattern","HARMONİK",5,{fill:true,labels:["X","A","B","C","D"],tag:"Butterfly"}),T("crab","Yengeç (Crab)","pattern","HARMONİK",5,{fill:true,labels:["X","A","B","C","D"],tag:"Crab"}),T("deepcrab","Derin Yengeç","pattern","HARMONİK",5,{fill:true,labels:["X","A","B","C","D"],tag:"Deep Crab"}),T("shark","Köpekbalığı (Shark)","pattern","HARMONİK",5,{fill:true,labels:["0","X","A","B","C"],tag:"Shark"}),T("nenstar","Nen Star","pattern","HARMONİK",5,{fill:true,labels:["X","A","B","C","D"],tag:"Nen Star"}),T("fivezero","5-0 Formasyonu","pattern","HARMONİK",6,{fill:true,labels:["0","X","A","B","C","D"],tag:"5-0"}),T("wolfe","Wolfe Dalgası","pattern","HARMONİK",5,{fill:true,ext:true,labels:["1","2","3","4","5"],tag:"Wolfe"}),T("ihns","TOBO (Ters OBO)","pattern","FORMASYON",7,{fill:true,ext:true}),T("doubletop","İkili Tepe (M)","pattern","FORMASYON",5,{fill:true,ext:true}),T("doublebot","İkili Dip (W)","pattern","FORMASYON",5,{fill:true,ext:true}),T("tripletop","Üçlü Tepe","pattern","FORMASYON",7,{fill:true,ext:true}),T("triplebot","Üçlü Dip","pattern","FORMASYON",7,{fill:true,ext:true}),T("bullflag","Boğa Bayrağı","pattern","FORMASYON",4,{fill:true,ext:true}),T("bearflag","Ayı Bayrağı","pattern","FORMASYON",4,{fill:true,ext:true}),T("pennant","Flama (Pennant)","pattern","FORMASYON",4,{fill:true,ext:true}),T("fallingwedge","Düşen Takoz","pattern","FORMASYON",4,{fill:true,ext:true}),T("risingwedge","Yükselen Takoz","pattern","FORMASYON",4,{fill:true,ext:true}),T("asctriangle","Yükselen Üçgen","pattern","FORMASYON",4,{fill:true,ext:true}),T("desctriangle","Alçalan Üçgen","pattern","FORMASYON",4,{fill:true,ext:true}),T("cuphandle","Fincan Kulp","pattern","FORMASYON",4,{fill:true,ext:true}),T("broadening","Genişleyen Üçgen","pattern","FORMASYON",4,{fill:true,ext:true}),T("triangleptn","\xDC\xE7gen Formasyonu","pattern","KLAS\u0130K",4,{fill:!0}),T("hns","Omuz Ba\u015F Omuz","pattern","KLAS\u0130K",7,{fill:!0,ext:!0}),T("elliott5","Elliott \u0130tki Dalgas\u0131 (12345)","pattern","ELLIOTT",6,{}),T("elliott3","Elliott D\xFCzeltme Dalgas\u0131 (ABC)","pattern","ELLIOTT",4,{}),T("elliotttri","Elliott \xDC\xE7gen Dalgas\u0131 (ABCDE)","pattern","ELLIOTT",6,{}),T("elliottwxy","Elliott Kombinasyon (WXY)","pattern","ELLIOTT",4,{}),
 T("elliottwxyxz","Elliott Üçlü Kombine Dalga (W·X·Y·X·Z)","pattern","ELLIOTT",6,{labels:["0","W","X","Y","X","Z"]}),
 T("timecycles","Zaman Döngüleri","pattern","DÖNGÜLER",2,{ext:true}),
-T("sinewave","Sinüs Çizgisi","pattern","DÖNGÜLER",2,{ext:true}),T("longpos","Long Pozisyon","forecast","PROJEKS\u0130YON",2,{pos:!0,fill:!0,text:!0}),T("shortpos","Short Pozisyon","forecast","PROJEKS\u0130YON",2,{pos:!0,fill:!0,text:!0}),T("forecast","Tahmin","forecast","PROJEKS\u0130YON",2,{fill:!0,arrows:!0}),T("daterange","Tarih Aral\u0131\u011F\u0131","forecast","\xD6L\xC7\xDCMLER",2,{fill:!0}),T("pricerange","Fiyat Aral\u0131\u011F\u0131","forecast","\xD6L\xC7\xDCMLER",2,{fill:!0}),T("datepricerange","Tarih ve Fiyat Aral\u0131\u011F\u0131","forecast","\xD6L\xC7\xDCMLER",2,{fill:!0}),T("brush","F\u0131r\xE7a","shapes","FIR\xC7ALAR",0,{}),T("highlighter","Fosforlu Kalem","shapes","FIR\xC7ALAR",0,{}),T("rect","Dikd\xF6rtgen","shapes","\u015EEK\u0130LLER",2,{fill:!0,ext:!0,mid:!0,text:!0,keys:"Alt+Shift+R"}),T("rotrect","D\xF6nd\xFCr\xFClm\xFC\u015F Dikd\xF6rtgen","shapes","\u015EEK\u0130LLER",3,{fill:!0,text:!0}),T("circle","Daire","shapes","\u015EEK\u0130LLER",2,{fill:!0,text:!0}),T("ellipse","Elips","shapes","\u015EEK\u0130LLER",2,{fill:!0,text:!0}),T("triangle","\xDC\xE7gen","shapes","\u015EEK\u0130LLER",3,{fill:!0,text:!0}),T("arc","Yay","shapes","\u015EEK\u0130LLER",3,{fill:!0}),T("polygon","\xC7okgen","shapes","\u015EEK\u0130LLER",-1,{fill:!0}),T("polyline","\xC7oklu \xC7izgi","shapes","E\u011ER\u0130LER",-1,{arrows:!0}),T("path","Yol","shapes","E\u011ER\u0130LER",-1,{arrows:!0}),T("curve","E\u011Fri","shapes","E\u011ER\u0130LER",2,{arrows:!0}),T("doublecurve","\xC7ift E\u011Fri (S)","shapes","E\u011ER\u0130LER",2,{arrows:!0}),T("text","Metin","text","MET\u0130N",1,{text:!0,noLine:!0,openText:!0,keys:"Alt+Shift+T"}),T("note","Not","text","MET\u0130N",1,{text:!0,noLine:!0,openText:!0}),T("comment","Yorum","text","MET\u0130N",1,{text:!0,noLine:!0,openText:!0}),T("callout","A\xE7\u0131klama Balonu","text","MET\u0130N",2,{text:!0,openText:!0}),T("pricelabel","Fiyat Etiketi","text","ET\u0130KETLER",1,{noLine:!0}),T("flag","Bayrak \u0130\u015Fareti","text","ET\u0130KETLER",1,{text:!0}),T("arrowup","Yukar\u0131 Ok","text","\u0130\u015EARETLER",1,{text:!0,noLine:!0}),T("arrowdown","A\u015Fa\u011F\u0131 Ok","text","\u0130\u015EARETLER",1,{text:!0,noLine:!0}),T("emoji","Emoji / \u0130kon","text","\u0130\u015EARETLER",1,{noLine:!0}),T("disjoint","Ayr\u0131k Kanal","lines","KANALLAR",3,{fill:!0,ext:!0,mid:!0,text:!0}),T("insidepitchfork","\u0130\u00e7 Dirgen","lines","D\u0130RGENLER",3,{fill:!0,ext:!0,mid:!0}),T("fibtrendtime","Trend Temelli Fib Zaman\u0131","fib","F\u0130BONACC\u0130",3,{levels:!0}),T("fibwedge","Fib Takozu","fib","F\u0130BONACC\u0130",3,{fill:!0,levels:!0}),T("gannsqfixed","Sabit Gann Karesi","fib","GANN",2,{fill:!0}),T("gannsquare","Gann Karesi","fib","GANN",2,{fill:!0}),T("barspattern","\u00c7ubuk Deseni","forecast","PROJEKS\u0130YON",2,{}),T("ghostfeed","Hayalet \u00c7ubuklar","forecast","PROJEKS\u0130YON",2,{}),T("sector","Projeksiyon","forecast","PROJEKS\u0130YON",3,{fill:!0,text:!0}),T("anchoredvwap","Sabitlenmi\u015f VWAP","forecast","HAC\u0130M TABANLI",1,{vwap:!0,text:!0}),T("frvp","Sabit Aral\u0131kl\u0131 Hacim Profili","forecast","HAC\u0130M TABANLI",2,{fill:!0,vp:!0}),T("avp","Sabitlenmi\u015f Hacim Profili","forecast","HAC\u0130M TABANLI",1,{fill:!0,vp:!0}),T("pricenote","Fiyat Notu","text","MET\u0130N",2,{text:!0,openText:!0}),T("pin","\u0130\u011fne","text","MET\u0130N",1,{text:!0,openText:!0,noLine:!0}),T("table","Tablo","text","MET\u0130N",1,{text:!0,openText:!0,fill:!0}),T("signpost","Tabela","text","MET\u0130N",1,{text:!0,openText:!0,fill:!0})],TOOL_MAP=Object.fromEntries(TOOLS.map(t=>[t.id,t])),CURSORS=[{id:"cross",label:"Art\u0131 \u0130mle\xE7",desc:"Fiyat ve zaman ekseninde \xE7izgiler"},{id:"dot",label:"Nokta",desc:"Sadece k\xFC\xE7\xFCk nokta"},{id:"arrow",label:"Ok",desc:"Standart imle\xE7"},{id:"eraser",label:"Silgi",desc:"T\u0131klad\u0131\u011F\u0131n \xE7izimi siler"}],EMOJIS=[{cat:"Piyasa",list:["\u{1F680}","\u{1F402}","\u{1F43B}","\u{1F48E}","\u{1F525}","\u{1F4B0}","\u{1F4C8}","\u{1F4C9}","\u26A1","\u{1F3AF}","\u{1F3C6}","\u{1F4B8}","\u{1F315}","\u{1FA78}","\u{1F9E8}","\u{1FA99}"]},{cat:"\u0130\u015Faretler",list:["\u2705","\u274C","\u26A0\uFE0F","\u26D4","\u2757","\u2753","\u2B50","\u{1F514}","\u{1F6A9}","\u{1F4CC}","\u{1F4CD}","\u{1F512}","\u{1F511}","\u{1F440}","\u{1F6D1}","\u{1F7E2}"]},{cat:"Y\xFCzler",list:["\u{1F600}","\u{1F60E}","\u{1F914}","\u{1F631}","\u{1F62D}","\u{1F911}","\u{1F621}","\u{1F973}","\u{1F92F}","\u{1F634}","\u{1F64F}","\u{1F44D}","\u{1F44E}","\u{1F44F}","\u{1F4AA}","\u{1F91D}"]},{cat:"Oklar",list:["\u2B06\uFE0F","\u2B07\uFE0F","\u2B05\uFE0F","\u27A1\uFE0F","\u2197\uFE0F","\u2198\uFE0F","\u2199\uFE0F","\u2196\uFE0F","\u{1F53C}","\u{1F53D}","\u{1F504}","\u267B\uFE0F","\u2795","\u2796","\u2716\uFE0F","\u{1F4A0}"]}],mk=arr=>arr.map(([v,c,on])=>({v,c,on:on!==!1})),FIB_RET=mk([[0,"#787b86"],[.236,"#f23645"],[.382,"#ff9800"],[.5,"#4caf50"],[.618,"#089981"],[.786,"#00bcd4"],[1,"#787b86"],[1.618,"#2962ff"],[2.618,"#f23645",!1],[3.618,"#9c27b0",!1],[4.236,"#e91e63",!1]]),FIB_EXT=mk([[0,"#787b86"],[.236,"#f23645",!1],[.382,"#ff9800",!1],[.5,"#4caf50",!1],[.618,"#089981"],[.786,"#00bcd4",!1],[1,"#787b86"],[1.272,"#ffc107"],[1.414,"#ff5722",!1],[1.618,"#2962ff"],[2,"#9c27b0",!1],[2.618,"#f23645"],[3.618,"#9c27b0",!1],[4.236,"#e91e63",!1]]),FIB_FAN=mk([[.236,"#f23645",!1],[.382,"#ff9800"],[.5,"#4caf50"],[.618,"#089981"],[.786,"#00bcd4",!1],[1,"#787b86"]]),FIB_CIRC=mk([[.236,"#f23645",!1],[.382,"#ff9800"],[.5,"#4caf50"],[.618,"#089981"],[.786,"#00bcd4",!1],[1,"#787b86"],[1.618,"#2962ff"],[2.618,"#f23645",!1]]),FIB_CH=mk([[0,"#787b86"],[.382,"#ff9800"],[.618,"#089981"],[1,"#787b86"],[1.618,"#2962ff",!1],[2.618,"#f23645",!1]]),FIB_ARCS=mk([[.382,"#ff9800"],[.5,"#4caf50"],[.618,"#089981"],[.786,"#00bcd4",!1],[1,"#787b86"],[1.618,"#2962ff",!1]]),BASE={color:"#3d7bff",width:1,dash:"solid",opacity:1,fill:!1,fillColor:"#3d7bff",fillOpacity:.15,extL:!1,extR:!1,arrowStart:!1,arrowEnd:!1,text:"",textColor:"#d1d4dc",fontSize:13,bold:!1,italic:!1,textPos:"end",showBg:!1,bgColor:"#2a2e39",showBorder:!1,borderColor:"#3d7bff",levels:[],showPrice:!1,showLevels:!0,showMid:!1,showStats:!1,reverse:!1,devs:2,emoji:"\u{1F680}",account:1e4,riskPct:1,qty:0,targetColor:"#089981",stopColor:"#f23645",showAngle:!1,showPriceRange:!1,showBarRange:!1,showDateRange:!1,statsPos:"right",alwaysShowStats:!1,fibMode:"values",vwapBands:!0,vpRows:24,showPoc:!0,showVa:!0,textVAlign:"top",textHAlign:"center",textWrap:!1,bgOpacity:1,vis:{s:!0,m:!0,h:!0,d:!0,w:!0,M:!0},visRange:{s:[1,59],m:[1,59],h:[1,24],d:[1,366],w:[1,52],M:[1,12]}};function defaultStyle(type,emoji){let s=JSON.parse(JSON.stringify(BASE)),o2=p=>Object.assign(s,p),lv=l=>JSON.parse(JSON.stringify(l));switch(type){case"ray":o2({extR:!0});break;case"extended":o2({extL:!0,extR:!0});break;case"infoline":o2({showStats:!0,color:"#ffb300",fillColor:"#ffb300"});break;case"trendangle":o2({color:"#ff9800"});break;case"hline":o2({showPrice:!0,color:"#ffb300"});break;case"hray":o2({extR:!0,color:"#ffb300"});break;case"vline":o2({color:"#9c8cff"});break;case"crossline":o2({color:"#ffb300",dash:"dashed",width:1});break;case"arrowline":o2({arrowEnd:!0,color:"#ffffff"});break;case"arrowshape":o2({color:"#3d7bff",fill:!0,fillColor:"#3d7bff",fillOpacity:.9});break;case"parchannel":o2({showMid:!0,fillOpacity:.12});break;case"regression":o2({showMid:!0,extR:!1,color:"#ff9800",fillColor:"#ff9800",fillOpacity:.1});break;case"flattop":o2({color:"#ec407a",fillColor:"#ec407a",fillOpacity:.14});break;case"pitchfork":case"schiff":case"modschiff":o2({extR:!0,showMid:!0,color:"#26a69a",fillColor:"#26a69a",fillOpacity:.1});break;case"fibretr":o2({levels:lv(FIB_RET),color:"#787b86",width:1,showPrice:!0,fillOpacity:.1});break;case"fibext":o2({levels:lv(FIB_EXT),color:"#787b86",width:1,showPrice:!0,fillOpacity:.08});break;case"fibchannel":o2({levels:lv(FIB_CH),color:"#787b86",width:1,fillOpacity:.08});break;case"fibtimezone":o2({color:"#787b86",width:1});break;case"fibfan":o2({levels:lv(FIB_FAN),color:"#787b86",width:1,extR:!0});break;case"fibcircle":o2({levels:lv(FIB_CIRC),color:"#787b86",width:1});break;case"fibspiral":o2({color:"#ff9800"});break;case"fibarcs":o2({levels:lv(FIB_ARCS),color:"#787b86",width:1});break;case"gannbox":o2({color:"#8d6e63",width:1,fillColor:"#8d6e63",fillOpacity:.08,fill:!1});break;case"gannfan":o2({color:"#8d6e63",width:1,extR:!0});break;case"cyclelines":o2({color:"#9c8cff",width:1,dash:"dashed"});break;case"xabcd":o2({color:"#26a69a",fillColor:"#26a69a",fillOpacity:.14});break;case"abcd":case"cypher":case"threedrives":o2({color:"#26a69a",fillColor:"#26a69a",fillOpacity:.12});break;
+T("sinewave","Sinüs Çizgisi","pattern","DÖNGÜLER",2,{ext:true}),T("longpos","Long Pozisyon","forecast","PROJEKS\u0130YON",2,{pos:!0,fill:!0,text:!0}),T("shortpos","Short Pozisyon","forecast","PROJEKS\u0130YON",2,{pos:!0,fill:!0,text:!0}),T("forecast","Tahmin","forecast","PROJEKS\u0130YON",2,{fill:!0,arrows:!0}),T("daterange","Tarih Aral\u0131\u011F\u0131","forecast","\xD6L\xC7\xDCMLER",2,{fill:!0}),T("pricerange","Fiyat Aral\u0131\u011F\u0131","forecast","\xD6L\xC7\xDCMLER",2,{fill:!0}),T("datepricerange","Tarih ve Fiyat Aral\u0131\u011F\u0131","forecast","\xD6L\xC7\xDCMLER",2,{fill:!0}),T("brush","F\u0131r\xE7a","shapes","FIR\xC7ALAR",0,{}),T("highlighter","Fosforlu Kalem","shapes","FIR\xC7ALAR",0,{}),T("rect","Dikd\xF6rtgen","shapes","\u015EEK\u0130LLER",2,{fill:!0,ext:!0,mid:!0,text:!0,keys:"Alt+Shift+R"}),T("rotrect","D\xF6nd\xFCr\xFClm\xFC\u015F Dikd\xF6rtgen","shapes","\u015EEK\u0130LLER",3,{fill:!0,text:!0}),T("circle","Daire","shapes","\u015EEK\u0130LLER",2,{fill:!0,text:!0}),T("ellipse","Elips","shapes","\u015EEK\u0130LLER",2,{fill:!0,text:!0}),T("triangle","\xDC\xE7gen","shapes","\u015EEK\u0130LLER",3,{fill:!0,text:!0}),T("arc","Yay","shapes","\u015EEK\u0130LLER",3,{fill:!0}),T("polygon","\xC7okgen","shapes","\u015EEK\u0130LLER",-1,{fill:!0}),T("polyline","\xC7oklu \xC7izgi","shapes","E\u011ER\u0130LER",-1,{arrows:!0}),T("path","Yol","shapes","E\u011ER\u0130LER",-1,{arrows:!0}),T("curve","E\u011Fri","shapes","E\u011ER\u0130LER",2,{arrows:!0}),T("doublecurve","\xC7ift E\u011Fri (S)","shapes","E\u011ER\u0130LER",2,{arrows:!0}),T("text","Metin","text","MET\u0130N",1,{text:!0,noLine:!0,openText:!0,keys:"Alt+Shift+T"}),T("note","Not","text","MET\u0130N",1,{text:!0,noLine:!0,openText:!0}),T("comment","Yorum","text","MET\u0130N",1,{text:!0,noLine:!0,openText:!0}),T("callout","A\xE7\u0131klama Balonu","text","MET\u0130N",2,{text:!0,openText:!0}),T("pricelabel","Fiyat Etiketi","text","ET\u0130KETLER",1,{noLine:!0}),T("flag","Bayrak \u0130\u015Fareti","text","ET\u0130KETLER",1,{text:!0}),T("arrowup","Yukar\u0131 Ok","text","\u0130\u015EARETLER",1,{text:!0,noLine:!0}),T("arrowdown","A\u015Fa\u011F\u0131 Ok","text","\u0130\u015EARETLER",1,{text:!0,noLine:!0}),T("emoji","Emoji / \u0130kon","text","\u0130\u015EARETLER",1,{noLine:!0}),T("disjoint","Ayr\u0131k Kanal","lines","KANALLAR",3,{fill:!0,ext:!0,mid:!0,text:!0}),T("insidepitchfork","\u0130\u00e7 Dirgen","lines","D\u0130RGENLER",3,{fill:!0,ext:!0,mid:!0}),T("fibtrendtime","Trend Temelli Fib Zaman\u0131","fib","F\u0130BONACC\u0130",3,{levels:!0}),T("fibwedge","Fib Takozu","fib","F\u0130BONACC\u0130",3,{fill:!0,levels:!0}),T("gannsqfixed","Sabit Gann Karesi","fib","GANN",2,{fill:!0}),T("gannsquare","Gann Karesi","fib","GANN",2,{fill:!0}),T("barspattern","\u00c7ubuk Deseni","forecast","PROJEKS\u0130YON",2,{}),T("ghostfeed","Hayalet \u00c7ubuklar","forecast","PROJEKS\u0130YON",2,{}),T("sector","Projeksiyon","forecast","PROJEKS\u0130YON",3,{fill:!0,text:!0}),T("anchoredvwap","Sabitlenmi\u015f VWAP","forecast","HAC\u0130M TABANLI",1,{vwap:!0,text:!0}),T("frvp","Sabit Aral\u0131kl\u0131 Hacim Profili","forecast","HAC\u0130M TABANLI",2,{fill:!0,vp:!0}),T("avp","Sabitlenmi\u015f Hacim Profili","forecast","HAC\u0130M TABANLI",1,{fill:!0,vp:!0}),T("pricenote","Fiyat Notu","text","MET\u0130N",2,{text:!0,openText:!0}),T("pin","\u0130\u011fne","text","MET\u0130N",1,{text:!0,openText:!0,noLine:!0}),T("table","Tablo","text","MET\u0130N",1,{text:!0,openText:!0,fill:!0}),T("signpost","Tabela","text","MET\u0130N",1,{text:!0,openText:!0,fill:!0})],TOOL_MAP=Object.fromEntries(TOOLS.map(t=>[t.id,t])),CURSORS=[{id:"cross",label:"Art\u0131 \u0130mle\xE7",desc:"Fiyat ve zaman ekseninde \xE7izgiler"},{id:"dot",label:"Nokta",desc:"Sadece k\xFC\xE7\xFCk nokta"},{id:"arrow",label:"Ok",desc:"Standart imle\xE7"},{id:"eraser",label:"Silgi",desc:"T\u0131klad\u0131\u011F\u0131n \xE7izimi siler"}],EMOJIS=[{cat:"Piyasa",list:["\u{1F680}","\u{1F402}","\u{1F43B}","\u{1F48E}","\u{1F525}","\u{1F4B0}","\u{1F4C8}","\u{1F4C9}","\u26A1","\u{1F3AF}","\u{1F3C6}","\u{1F4B8}","\u{1F315}","\u{1FA78}","\u{1F9E8}","\u{1FA99}"]},{cat:"\u0130\u015Faretler",list:["\u2705","\u274C","\u26A0\uFE0F","\u26D4","\u2757","\u2753","\u2B50","\u{1F514}","\u{1F6A9}","\u{1F4CC}","\u{1F4CD}","\u{1F512}","\u{1F511}","\u{1F440}","\u{1F6D1}","\u{1F7E2}"]},{cat:"Y\xFCzler",list:["\u{1F600}","\u{1F60E}","\u{1F914}","\u{1F631}","\u{1F62D}","\u{1F911}","\u{1F621}","\u{1F973}","\u{1F92F}","\u{1F634}","\u{1F64F}","\u{1F44D}","\u{1F44E}","\u{1F44F}","\u{1F4AA}","\u{1F91D}"]},{cat:"Oklar",list:["\u2B06\uFE0F","\u2B07\uFE0F","\u2B05\uFE0F","\u27A1\uFE0F","\u2197\uFE0F","\u2198\uFE0F","\u2199\uFE0F","\u2196\uFE0F","\u{1F53C}","\u{1F53D}","\u{1F504}","\u267B\uFE0F","\u2795","\u2796","\u2716\uFE0F","\u{1F4A0}"]}],mk=arr=>arr.map(([v,c,on])=>({v,c,on:on!==!1})),FIB_RET=mk([[0,"#787b86"],[.236,"#f23645"],[.382,"#ff9800"],[.5,"#4caf50"],[.618,"#089981"],[.786,"#00bcd4"],[1,"#787b86"],[1.618,"#2962ff"],[2.618,"#f23645",!1],[3.618,"#9c27b0",!1],[4.236,"#e91e63",!1]]),FIB_EXT=mk([[0,"#787b86"],[.236,"#f23645",!1],[.382,"#ff9800",!1],[.5,"#4caf50",!1],[.618,"#089981"],[.786,"#00bcd4",!1],[1,"#787b86"],[1.272,"#ffc107"],[1.414,"#ff5722",!1],[1.618,"#2962ff"],[2,"#9c27b0",!1],[2.618,"#f23645"],[3.618,"#9c27b0",!1],[4.236,"#e91e63",!1]]),FIB_FAN=mk([[.236,"#f23645",!1],[.382,"#ff9800"],[.5,"#4caf50"],[.618,"#089981"],[.786,"#00bcd4",!1],[1,"#787b86"]]),FIB_CIRC=mk([[.236,"#f23645",!1],[.382,"#ff9800"],[.5,"#4caf50"],[.618,"#089981"],[.786,"#00bcd4",!1],[1,"#787b86"],[1.618,"#2962ff"],[2.618,"#f23645",!1]]),FIB_CH=mk([[0,"#787b86"],[.382,"#ff9800"],[.618,"#089981"],[1,"#787b86"],[1.618,"#2962ff",!1],[2.618,"#f23645",!1]]),FIB_ARCS=mk([[.382,"#ff9800"],[.5,"#4caf50"],[.618,"#089981"],[.786,"#00bcd4",!1],[1,"#787b86"],[1.618,"#2962ff",!1]]),BASE={color:"#3d7bff",width:1,dash:"solid",opacity:1,fill:!1,fillColor:"#3d7bff",fillOpacity:.15,extL:!1,extR:!1,arrowStart:!1,arrowEnd:!1,text:"",textColor:"#d1d4dc",fontSize:13,bold:!1,italic:!1,textPos:"end",showBg:!1,bgColor:"#2a2e39",showBorder:!1,borderColor:"#3d7bff",levels:[],showPrice:!1,showLevels:!0,showMid:!1,showStats:!1,reverse:!1,devs:2,emoji:"\u{1F680}",account:1e4,riskPct:1,qty:0,targetColor:"#089981",stopColor:"#f23645",showAngle:!1,showPriceRange:!1,showBarRange:!1,showDateRange:!1,statsPos:"right",alwaysShowStats:!1,fibMode:"values",vwapBands:!0,vpRows:24,showPoc:!0,showVa:!0,textVAlign:"top",textHAlign:"center",textWrap:!1,bgOpacity:1,vis:{s:!0,m:!0,h:!0,d:!0,w:!0,M:!0},visRange:{s:[1,59],m:[1,59],h:[1,24],d:[1,366],w:[1,52],M:[1,12]}};function defaultStyle(type,emoji){let s=JSON.parse(JSON.stringify(BASE)),o2=p=>Object.assign(s,p),lv=l=>JSON.parse(JSON.stringify(l));switch(type){case"ray":o2({extR:!0});break;case"extended":o2({extL:!0,extR:!0});break;case"infoline":o2({showStats:!0,color:"#ffb300",fillColor:"#ffb300"});break;case"trendangle":o2({color:"#ff9800"});break;case"hline":o2({showPrice:!0,color:"#ffb300"});break;case"hray":o2({extR:!0,color:"#ffb300"});break;case"vline":o2({color:"#9c8cff"});break;case"crossline":o2({color:"#ffb300",dash:"dashed",width:1});break;case"arrowline":o2({arrowEnd:!0,color:"#ffffff"});break;case"arrowshape":o2({color:"#3d7bff",fill:!0,fillColor:"#3d7bff",fillOpacity:.9});break;case"parchannel":o2({showMid:!0,fillOpacity:.12});break;case"regression":o2({showMid:!0,extR:!1,color:"#ff9800",fillColor:"#ff9800",fillOpacity:.1});break;case"flattop":o2({color:"#ec407a",fillColor:"#ec407a",fillOpacity:.14});break;case"pitchfork":case"schiff":case"modschiff":o2({extR:!0,showMid:!0,color:"#26a69a",fillColor:"#26a69a",fillOpacity:.1});break;case"fibretr":o2({levels:lv(FIB_RET),color:"#787b86",width:1,showPrice:!0,fillOpacity:.1});break;case"fibext":o2({levels:lv(FIB_EXT),color:"#787b86",width:1,showPrice:!0,fillOpacity:.08});break;case"fibchannel":o2({levels:lv(FIB_CH),color:"#787b86",width:1,fillOpacity:.08});break;case"fibtimezone":o2({color:"#787b86",width:1});break;case"fibfan":o2({levels:lv(FIB_FAN),color:"#787b86",width:1,extR:!0});break;case"fibcircle":o2({levels:lv(FIB_CIRC),color:"#787b86",width:1});break;case"fibspiral":o2({color:"#ff9800"});break;case"fibarcs":o2({levels:lv(FIB_ARCS),color:"#787b86",width:1});break;case"gannbox":o2({color:"#8d6e63",width:1,fillColor:"#8d6e63",fillOpacity:.08,fill:!1});break;case"gannfan":o2({color:"#8d6e63",width:1,extR:!0});break;case"cyclelines":o2({color:"#9c8cff",width:1,dash:"dashed"});break;case"xabcd":o2({color:"#26a69a",fillColor:"#26a69a",fillOpacity:.14});break;case"abcd":case"cypher":case"threedrives":case"gartley":case"bat":case"altbat":case"butterfly":case"crab":case"deepcrab":case"shark":case"nenstar":case"fivezero":o2({color:"#26a69a",fillColor:"#26a69a",fillOpacity:.13});break;case"wolfe":o2({color:"#29b6f6",fillColor:"#29b6f6",fillOpacity:.1,extR:!0});break;case"ihns":o2({color:"#26a69a",fillColor:"#26a69a",fillOpacity:.14,extR:!0});break;case"doubletop":case"tripletop":case"bearflag":case"risingwedge":case"desctriangle":o2({color:"#f23645",fillColor:"#f23645",fillOpacity:.13,extR:!0});break;case"doublebot":case"triplebot":case"bullflag":case"fallingwedge":case"asctriangle":case"cuphandle":o2({color:"#089981",fillColor:"#089981",fillOpacity:.13,extR:!0});break;case"pennant":case"broadening":o2({color:"#ff9800",fillColor:"#ff9800",fillOpacity:.13,extR:!0});break;
 case "timecycles":case "sinewave":o2({color:"#9c8cff",extR:true});break;case"triangleptn":o2({color:"#ff9800",fillColor:"#ff9800",fillOpacity:.12});break;case"hns":o2({color:"#ab47bc",fillColor:"#ab47bc",fillOpacity:.14,extR:!0});break;case"elliott5":case"elliott3":case"elliotttri":case"elliottwxy":case"elliottwxyxz":o2({color:"#26c6da"});break;case"longpos":o2({text:"",fill:!0});break;case"shortpos":o2({text:"",fill:!0});break;case"forecast":o2({color:"#26a69a",fillColor:"#26a69a",fillOpacity:.12,arrowEnd:!0,dash:"dashed"});break;case"daterange":o2({color:"#3d7bff",fillOpacity:.12,width:1});break;case"pricerange":o2({color:"#3d7bff",fillOpacity:.12,width:1});break;case"datepricerange":o2({color:"#3d7bff",fillOpacity:.12,width:1});break;case"measure":o2({width:1});break;case"brush":o2({color:"#ffb300"});break;case"highlighter":o2({color:"#ffeb3b",opacity:.4});break;case"rect":o2({color:"#3d7bff",fillOpacity:.18});break;case"rotrect":case"circle":case"ellipse":case"triangle":o2({color:"#ab47bc",fillColor:"#ab47bc",fillOpacity:.18});break;case"arc":o2({color:"#ec407a",fillColor:"#ec407a",fillOpacity:.12});break;case"polygon":o2({color:"#26a69a",fillColor:"#26a69a",fillOpacity:.15});break;case"polyline":o2({color:"#3d7bff",fill:!1});break;case"path":o2({color:"#3d7bff",arrowEnd:!0,fill:!1});break;case"curve":case"doublecurve":o2({color:"#ec407a",fill:!1});break;case"text":o2({text:"Metin",textColor:"#ffffff",fontSize:14});break;case"note":o2({text:"Not",showBg:!1,bgColor:"#f5c542",textColor:"#f5c542",fillColor:"#f5c542",color:"#f5c542"});break;case"comment":o2({text:"Yorum",showBg:!1,bgColor:"#3d7bff",textColor:"#ffffff",color:"#3d7bff"});break;case"callout":o2({text:"A\xE7\u0131klama",showBg:!1,bgColor:"#2a2e39",showBorder:!0,borderColor:"#3d7bff",textColor:"#ffffff",color:"#3d7bff"});break;case"pricelabel":o2({color:"#3d7bff",textColor:"#ffffff"});break;case"flag":o2({color:"#f23645",fill:!0,fillColor:"#f23645"});break;case"arrowup":o2({color:"#089981",fill:!0,fillColor:"#089981",fillOpacity:1});break;case"arrowdown":o2({color:"#f23645",fill:!0,fillColor:"#f23645",fillOpacity:1});break;case"emoji":o2({emoji:emoji||"\u{1F680}",fontSize:28});break;case"disjoint":o2({showMid:!0,color:"#3d7bff",fillColor:"#3d7bff",fillOpacity:.12});break;case"insidepitchfork":o2({extR:!0,showMid:!0,color:"#26a69a",fillColor:"#26a69a",fillOpacity:.1});break;case"fibtrendtime":o2({levels:lv(FIB_RET),color:"#787b86",width:1});break;case"fibwedge":o2({levels:lv(FIB_FAN),color:"#787b86",fillColor:"#3d7bff",fillOpacity:.08,width:1});break;case"gannsqfixed":case"gannsquare":o2({color:"#8d6e63",width:1,fillColor:"#8d6e63",fillOpacity:.08,fill:!1});break;case"barspattern":o2({color:"#3d7bff",width:1.5,opacity:.85});break;case"ghostfeed":o2({color:"#26a69a",width:1.4,opacity:.75});break;case"sector":o2({color:"#26a69a",fillColor:"#26a69a",fillOpacity:.14});break;case"anchoredvwap":o2({color:"#2962ff",width:2,vwapBands:!0});break;case"frvp":case"avp":o2({color:"#3d7bff",fillColor:"#3d7bff",fillOpacity:.35,vpRows:24,showPoc:!0,showVa:!0});break;case"pricenote":o2({text:"Fiyat Notu",color:"#3d7bff",bgColor:"#2a2e39",showBg:!0,showBorder:!0,borderColor:"#3d7bff",textColor:"#ffffff"});break;case"pin":o2({text:"Sabit Nokta",color:"#f23645",textColor:"#ffffff",showBg:!0,bgColor:"#2a2e39"});break;case"table":o2({text:"Seviye | Fiyat | Durum\nDestek | 0 | Aktif\nDiren\u00e7 | 0 | Beklemede",color:"#3d7bff",fillColor:"#1e222d",fillOpacity:.92,textColor:"#d1d4dc",fontSize:11});break;case"signpost":o2({text:"Olay / Not",color:"#ff9800",fillColor:"#ff9800",fillOpacity:.92,textColor:"#111318",fontSize:12,bold:!0});break;}return(type==="ray"||type==="extended")&&o2({color:"#3d7bff"}),s}function completeDrawing(d2){if((d2.type==="longpos"||d2.type==="shortpos")&&d2.pts.length>=2){let e=d2.pts[0],t=d2.pts[1],dist=Math.abs(t.p-e.p);dist<e.p*5e-4&&(dist=e.p*.02);let long=d2.type==="longpos",tp=long?e.p+dist:e.p-dist,sl=long?e.p-dist/2:e.p+dist/2;return t={t:t.t,p:tp},{...d2,pts:[e,t,{t:t.t,p:sl}]}}return d2}function drawingCount(type){let def=TOOL_MAP[type];return def?def.pos?3:def.pts:2}function rgba(hex,a){if(!hex||hex[0]!=="#")return hex;let h=hex.slice(1);h.length===3&&(h=h.split("").map(x=>x+x).join(""));let n=parseInt(h,16);return`rgba(${n>>16&255},${n>>8&255},${n&255},${a})`}function fmtDur(ms){let m=Math.round(Math.abs(ms)/6e4),d2=Math.floor(m/1440),h=Math.floor(m%1440/60),mm=m%60;return[d2?`${d2}g`:"",h?`${h}s`:"",mm?`${mm}dk`:""].filter(Boolean).join(" ")||"0"}var FIBN=[0,1,2,3,5,8,13,21,34,55,89,144];function extend(a,b,l,r){let dx=b[0]-a[0],dy=b[1]-a[1],K=7e3/(Math.hypot(dx,dy)||1);return[l?[a[0]-dx*K,a[1]-dy*K]:a,r?[b[0]+dx*K,b[1]+dy*K]:b]}function head(from,to,size=10){let ang=Math.atan2(to[1]-from[1],to[0]-from[0]),s=size;return[to,[to[0]-s*Math.cos(ang-.4),to[1]-s*Math.sin(ang-.4)],[to[0]-s*Math.cos(ang+.4),to[1]-s*Math.sin(ang+.4)]]}function quad(a,c,b,n=40){let out=[];for(let i=0;i<=n;i++){let t=i/n,u=1-t;out.push([u*u*a[0]+2*u*t*c[0]+t*t*b[0],u*u*a[1]+2*u*t*c[1]+t*t*b[1]])}return out}function cubic(a,c1,c2,b,n=50){let out=[];for(let i=0;i<=n;i++){let t=i/n,u=1-t;out.push([u*u*u*a[0]+3*u*u*t*c1[0]+3*u*t*t*c2[0]+t*t*t*b[0],u*u*u*a[1]+3*u*u*t*c1[1]+3*u*t*t*c2[1]+t*t*t*b[1]])}return out}function circlePts(cx,cy,rx,ry,rot=0,a0=0,a1=Math.PI*2,n=72){let out=[];for(let i=0;i<=n;i++){let a=a0+(a1-a0)*i/n,x=Math.cos(a)*rx,y=Math.sin(a)*ry;out.push([cx+x*Math.cos(rot)-y*Math.sin(rot),cy+x*Math.sin(rot)+y*Math.cos(rot)])}return out}function fontOf(size,bold,italic){return`${italic?"italic ":""}${bold?"bold ":""}${size}px Inter, system-ui, sans-serif`}function textBox(ctx,s,d2){let st=d2.style,size=s.size??st.fontSize;ctx.font=fontOf(size,s.bold??st.bold,s.italic??st.italic);let rawLines=String(s.text).split(`\n`),lines=rawLines;if(st.textWrap&&!s.noWrap){lines=[];let maxW=220;for(let rl of rawLines){let words=rl.split(" "),cur="";for(let wd of words){let test=cur?cur+" "+wd:wd;if(ctx.measureText(test).width>maxW&&cur){lines.push(cur);cur=wd}else cur=test}lines.push(cur)}}let pad=s.pad??(s.bg||s.border?5:0),w=0;for(let l of lines)w=Math.max(w,ctx.measureText(l).width);let lh=size*1.28;w+=pad*2;let h=lines.length*lh+pad*2,al=s.align??"left",bs=s.base??"middle",x0=al==="left"?s.x:al==="center"?s.x-w/2:s.x-w,y0=bs==="top"?s.y:bs==="middle"?s.y-h/2:s.y-h;return{x0,y0,w,h,lines,lh,pad,size}}var dashArr=d2=>d2==="dashed"?[8,6]:d2==="dotted"?[2,4]:[];function paint(ctx,S,d2,hot=!1){let st=d2.style;ctx.save(),ctx.globalAlpha=st.opacity,ctx.lineJoin="round",ctx.lineCap="round";let stroke=s=>{ctx.strokeStyle=s.c??st.color;let bw=s.w??st.width,rw=(bw<=1?Math.max(.75,bw*.9):bw)+(hot?.4:0);ctx.lineWidth=rw,ctx.setLineDash(dashArr(s.dash??st.dash)),ctx.stroke()};for(let s of S)if(s.k==="l"){let x1=s.x1,y1=s.y1,x2=s.x2,y2=s.y2;if(Math.abs(y1-y2)<.05)y1=y2=Math.round(y1)+.5;if(Math.abs(x1-x2)<.05)x1=x2=Math.round(x1)+.5;ctx.beginPath(),ctx.moveTo(x1,y1),ctx.lineTo(x2,y2),stroke(s)}else if(s.k==="p"){if(s.pts.length<2)continue;ctx.beginPath(),ctx.moveTo(s.pts[0][0],s.pts[0][1]);for(let i=1;i<s.pts.length;i++)ctx.lineTo(s.pts[i][0],s.pts[i][1]);s.closed&&ctx.closePath(),s.fill&&(ctx.globalAlpha=st.opacity*(s.fa??st.fillOpacity),ctx.fillStyle=s.fill,ctx.fill(),ctx.globalAlpha=st.opacity),s.stroke!==!1&&stroke(s)}else{let b=textBox(ctx,s,d2);s.bg&&(ctx.fillStyle=s.bg,ctx.beginPath(),ctx.roundRect(b.x0,b.y0,b.w,b.h,3),ctx.fill()),s.border&&(ctx.setLineDash([]),ctx.strokeStyle=s.border,ctx.lineWidth=1,ctx.beginPath(),ctx.roundRect(b.x0,b.y0,b.w,b.h,3),ctx.stroke()),ctx.fillStyle=s.c??st.textColor,ctx.textAlign="left",ctx.textBaseline="middle",b.lines.forEach((l,i)=>ctx.fillText(l,b.x0+b.pad,b.y0+b.pad+b.lh*(i+.5)))}ctx.restore()}function distSeg(px,py,x1,y1,x2,y2){let dx=x2-x1,dy=y2-y1,l2=dx*dx+dy*dy,t=l2?((px-x1)*dx+(py-y1)*dy)/l2:0;return t=Math.max(0,Math.min(1,t)),Math.hypot(px-(x1+t*dx),py-(y1+t*dy))}function inPoly(x,y,pts){let c=!1;for(let i=0,j=pts.length-1;i<pts.length;j=i++){let[xi,yi]=pts[i],[xj,yj]=pts[j];yi>y!=yj>y&&x<(xj-xi)*(y-yi)/(yj-yi)+xi&&(c=!c)}return c}function hitTest(S,x,y,ctx,d2,tol=6){for(let s of S)if(!s.noHit)if(s.k==="l"){if(distSeg(x,y,s.x1,s.y1,s.x2,s.y2)<=tol)return!0}else if(s.k==="p"){if(s.stroke!==!1){let n=s.pts.length;for(let i=0;i<n-1;i++)if(distSeg(x,y,s.pts[i][0],s.pts[i][1],s.pts[i+1][0],s.pts[i+1][1])<=tol)return!0;if(s.closed&&n>2&&distSeg(x,y,s.pts[n-1][0],s.pts[n-1][1],s.pts[0][0],s.pts[0][1])<=tol)return!0}if(s.fill&&s.fh!==!1&&s.pts.length>2&&inPoly(x,y,s.pts))return!0}else{let b=textBox(ctx,s,d2);if(x>=b.x0-3&&x<=b.x0+b.w+3&&y>=b.y0-3&&y<=b.y0+b.h+3)return!0}return!1}function axisPrices(d2){return["hline","hray","crossline"].includes(d2.type)&&d2.pts[0]?[{p:d2.pts[0].p,c:d2.style.color}]:[]}function handles(d2,env){return d2.type==="brush"||d2.type==="highlighter"?[]:d2.pts.map(p=>[env.toX(p.t),env.toY(p.p)])}function build(d2,env){let S=[],st=d2.style,P=d2.pts.map(p=>[env.toX(p.t),env.toY(p.p)]),{W,H}=env,[a,b,c]=P,L=(p,q,o2={})=>{S.push({k:"l",x1:p[0],y1:p[1],x2:q[0],y2:q[1],...o2})},Pg=(pts,o2={})=>{S.push({k:"p",pts,...o2})},Tx=(x,y,text,o2={})=>{S.push({k:"t",x,y,text,size:11,...o2})},dot=(p,col=st.color)=>Pg(circlePts(p[0],p[1],3,3,0,0,6.3,10),{fill:col,fa:1,stroke:!1,fh:!1,noHit:!0}),fmt=env.fmt,pt=d2.pts,sgn=n=>n>=0?"+":"-",pct=(p1,p2)=>(p2-p1)/p1*100,userText=(p,q)=>{if(!st.text)return;let pos=st.textPos,x=pos==="start"?p[0]:pos==="mid"?(p[0]+q[0])/2:q[0],y=pos==="start"?p[1]:pos==="mid"?(p[1]+q[1])/2:q[1],dy=st.textVAlign==="bottom"?14:st.textVAlign==="middle"?0:-10,al=st.textHAlign||(pos==="start"?"left":pos==="mid"?"center":"right");Tx(x,y+dy,st.text,{size:st.fontSize,c:st.textColor,bold:st.bold,italic:st.italic,align:al,bg:st.showBg?rgba(st.bgColor,st.bgOpacity??1):void 0,border:st.showBorder?st.borderColor:void 0})},peak=(i,arr)=>{let y=arr[i][1],prev=i>0?arr[i-1][1]:null,next=i<arr.length-1?arr[i+1][1]:null;return[prev,next].filter(v=>v!==null).every(v=>y<=v)},labelPts=(labels,arr=P,col=st.color)=>{arr.forEach((p,i)=>{if(!labels[i])return;let up=peak(i,arr);Tx(p[0],p[1]+(up?-12:12),labels[i],{c:col,size:12,bold:!0,align:"center"})})},statBox=(p,q,ptA,ptB,col,anchor,extra="")=>{let dp=ptB.p-ptA.p,bars=Math.round((ptB.t-ptA.t)/env.tf),txt=`${sgn(dp)}${fmt(Math.abs(dp))} (${sgn(dp)}${Math.abs(pct(ptA.p,ptB.p)).toFixed(2)}%)
-${bars} bar, ${fmtDur(ptB.t-ptA.t)}${extra}`;Tx(anchor[0],anchor[1],txt,{bg:col,c:"#ffffff",align:"center",base:dp>=0?"bottom":"top",size:11,pad:5})},rectPts=(x1,y1,x2,y2)=>[[x1,y1],[x2,y1],[x2,y2],[x1,y2]];switch(d2.type){case"trendline":case"ray":case"extended":case"arrowline":case"infoline":case"trendangle":{if(!b)break;let[A,B]=extend(a,b,st.extL,st.extR);if(L(A,B),st.arrowEnd&&Pg(head(a,b,8+st.width*2),{fill:st.color,fa:1,closed:!0,fh:!1}),st.arrowStart&&Pg(head(b,a,8+st.width*2),{fill:st.color,fa:1,closed:!0,fh:!1}),userText(a,b),st.showMid&&dot([(a[0]+b[0])/2,(a[1]+b[1])/2],st.color),st.showPrice&&(Tx(a[0],a[1]+(a[1]>b[1]?12:-12),fmt(pt[0].p),{c:st.color,align:"center"}),Tx(b[0],b[1]+(b[1]>a[1]?12:-12),fmt(pt[1].p),{c:st.color,align:"center"})),d2.type==="infoline"&&st.showStats){let ang=Math.atan2(-(b[1]-a[1]),b[0]-a[0])*180/Math.PI;statBox(a,b,pt[0],pt[1],rgba(st.color,.9),[(a[0]+b[0])/2,(a[1]+b[1])/2+(b[1]>=a[1]?-8:8)],`, ${ang.toFixed(1)}\xB0`)}else if(st.showAngle||st.showPriceRange||st.showBarRange||st.showDateRange){let parts=[];let dp=pt[1].p-pt[0].p;if(st.showPriceRange)parts.push(`${sgn(dp)}${fmt(Math.abs(dp))} (${sgn(dp)}${Math.abs(pct(pt[0].p,pt[1].p)).toFixed(2)}%)`);if(st.showBarRange)parts.push(`${Math.round((pt[1].t-pt[0].t)/env.tf)} bar`);if(st.showDateRange)parts.push(fmtDur(pt[1].t-pt[0].t));if(st.showAngle){let ang=Math.atan2(-(b[1]-a[1]),b[0]-a[0])*180/Math.PI;parts.push(`${ang.toFixed(1)}\xB0`)}if(parts.length){let sp=st.statsPos||"right",sx=sp==="left"?Math.min(a[0],b[0]):sp==="mid"?(a[0]+b[0])/2:Math.max(a[0],b[0]),sy=sp==="left"?(a[0]<=b[0]?a[1]:b[1]):sp==="mid"?(a[1]+b[1])/2:(a[0]>=b[0]?a[1]:b[1]),al=sp==="left"?"left":sp==="mid"?"center":"right";Tx(sx,sy+14,parts.join(" · "),{bg:rgba(st.color,.88),c:"#ffffff",align:al,size:10.5,pad:4})}}if(d2.type==="trendangle"){L(a,[b[0],a[1]],{dash:"dashed",w:1});let phi=Math.atan2(b[1]-a[1],b[0]-a[0]);Pg(circlePts(a[0],a[1],34,34,0,0,phi,24),{fh:!1,w:1});let ang=-phi*180/Math.PI;Tx(a[0]+40,a[1]+(phi<0?-10:10),`${ang.toFixed(1)}\xB0`,{c:st.color,bold:!0})}break}case"hline":{if(!a)break;L([0,a[1]],[W,a[1]]),st.text&&Tx(st.textPos==="start"?6:st.textPos==="mid"?W/2:W-6,a[1]-10,st.text,{c:st.textColor,size:st.fontSize,bold:st.bold,italic:st.italic,align:st.textPos==="start"?"left":st.textPos==="mid"?"center":"right"});break}case"hray":{if(!a)break;L(st.extL?[0,a[1]]:a,[W+10,a[1]]),dot(a),st.text&&Tx(a[0]+8,a[1]-10,st.text,{c:st.textColor,size:st.fontSize,bold:st.bold,italic:st.italic});break}case"vline":{if(!a)break;L([a[0],0],[a[0],H]),st.text&&Tx(a[0]+6,14,st.text,{c:st.textColor,size:st.fontSize,bold:st.bold,italic:st.italic});break}case"crossline":{if(!a)break;L([0,a[1]],[W,a[1]]),L([a[0],0],[a[0],H]),st.text&&Tx(a[0]+6,a[1]-10,st.text,{c:st.textColor,size:st.fontSize});break}case"arrowshape":{if(!b)break;let ang=Math.atan2(b[1]-a[1],b[0]-a[0]),len=Math.hypot(b[0]-a[0],b[1]-a[1]),hw=Math.max(8,Math.min(len*.25,18)),bw=hw*.4,hl=Math.min(len*.45,hw*1.6),rot=(x,y)=>[a[0]+x*Math.cos(ang)-y*Math.sin(ang),a[1]+x*Math.sin(ang)+y*Math.cos(ang)];Pg([rot(0,-bw),rot(len-hl,-bw),rot(len-hl,-hw),rot(len,0),rot(len-hl,hw),rot(len-hl,bw),rot(0,bw)],{closed:!0,fill:st.fill?st.fillColor:void 0});break}case"parchannel":{if(!c||!b)break;let dx=b[0]-a[0]||1e-4,off=c[1]-(a[1]+(b[1]-a[1])*(c[0]-a[0])/dx),[A,B]=extend(a,b,st.extL,st.extR),a2=[a[0],a[1]+off],b2=[b[0],b[1]+off],[A2,B2]=extend(a2,b2,st.extL,st.extR);if(st.fill&&Pg([A,B,B2,A2],{closed:!0,fill:st.fillColor,stroke:!1,fh:!1}),L(A,B),L(A2,B2),st.showMid){let[M1,M2]=extend([a[0],a[1]+off/2],[b[0],b[1]+off/2],st.extL,st.extR);L(M1,M2,{dash:"dashed",w:1})}userText(a,b);break}case"regression":{if(!b)break;let i1=Math.ceil(Math.min(env.idx(pt[0].t),env.idx(pt[1].t))),i2=Math.floor(Math.max(env.idx(pt[0].t),env.idx(pt[1].t))),cs=env.candles,lo=Math.max(0,i1),hi=Math.min(cs.length-1,i2);if(hi-lo<1){L(a,b);break}let sx=0,sy=0,sxy=0,sxx=0,n=hi-lo+1;for(let i=lo;i<=hi;i++){let x=i-lo,y=cs[i].c;sx+=x,sy+=y,sxy+=x*y,sxx+=x*x}let m=(n*sxy-sx*sy)/(n*sxx-sx*sx||1),q=(sy-m*sx)/n,ss=0;for(let i=lo;i<=hi;i++){let r=cs[i].c-(q+m*(i-lo));ss+=r*r}let sd=Math.sqrt(ss/n)*st.devs,iEnd=st.extR?Math.max(hi,env.ix(W+20)):hi,iStart=st.extL?Math.min(lo,env.ix(-20)):lo,yy=(i,k)=>[env.xi(i),env.toY(q+m*(i-lo)+k*sd)];Pg([yy(iStart,1),yy(iEnd,1),yy(iEnd,-1),yy(iStart,-1)],{closed:!0,fill:st.fill?st.fillColor:void 0,stroke:!1,fh:!1}),L(yy(iStart,1),yy(iEnd,1)),L(yy(iStart,-1),yy(iEnd,-1)),L(yy(iStart,0),yy(iEnd,0),{dash:st.showMid?"dashed":st.dash});break}case"flattop":{if(!c||!b)break;let[A,B]=extend(a,b,st.extL,st.extR),xa=A[0],xb=B[0];Pg([A,B,[xb,c[1]],[xa,c[1]]],{closed:!0,fill:st.fill?st.fillColor:void 0,stroke:!1,fh:!1}),L(A,B),L([xa,c[1]],[xb,c[1]]);break}case"pitchfork":case"schiff":case"modschiff":{if(!c||!b)break;let O=a;d2.type==="schiff"&&(O=[a[0],(a[1]+b[1])/2]),d2.type==="modschiff"&&(O=[(a[0]+b[0])/2,(a[1]+b[1])/2]);let M=[(b[0]+c[0])/2,(b[1]+c[1])/2],dx=M[0]-O[0],dy=M[1]-O[1],len=Math.hypot(dx,dy)||1,K=(st.extR?7e3:0)/len+1,end=p=>[p[0]+dx*(st.extR?K:1),p[1]+dy*(st.extR?K:1)];if(st.fill&&Pg([b,end(b),end(c),c],{closed:!0,fill:st.fillColor,stroke:!1,fh:!1}),L(O,end(O)),L(b,end(b)),L(c,end(c)),L(b,c,{dash:"dashed",w:1}),L(a,b,{dash:"dashed",w:1}),O!==a&&L(a,O,{dash:"dotted",w:1}),st.showMid)for(let f of[.5]){let p1=[(b[0]+M[0])/2,(b[1]+M[1])/2],p2=[(c[0]+M[0])/2,(c[1]+M[1])/2];L(p1,end(p1),{dash:"dotted",w:1}),L(p2,end(p2),{dash:"dotted",w:1})}break}case"fibretr":case"fibext":{if(!b||d2.type==="fibext"&&!c)break;let lv=st.levels.filter(l=>l.on).sort((x,y)=>x.v-y.v),xsAll=P.map(p=>p[0]),xs=Math.min(...xsAll),xe=Math.max(...xsAll);d2.type==="fibext"&&(xs=Math.min(c[0],b[0])),xe-xs<40&&(xe=xs+40),st.extR&&(xe=W+20),st.extL&&(xs=-20);let pr=v=>d2.type==="fibext"?pt[2].p+(pt[1].p-pt[0].p)*(st.reverse?-v:v):st.reverse?pt[0].p+(pt[1].p-pt[0].p)*v:pt[1].p+(pt[0].p-pt[1].p)*v,ys=lv.map(l=>env.toY(pr(l.v)));if(st.fill)for(let i=1;i<lv.length;i++)Pg(rectPts(xs,ys[i-1],xe,ys[i]),{closed:!0,fill:lv[i].c,fa:st.fillOpacity,stroke:!1,fh:!1});lv.forEach((l,i)=>{L([xs,ys[i]],[xe,ys[i]],{c:l.c});let lvTxt=st.fibMode==="percent"?`${(l.v*100).toFixed(1)}%`:String(l.v);let label=`${st.showLevels?lvTxt:""}${st.showPrice?` (${fmt(pr(l.v))})`:""}`.trim();label&&Tx(xs-6,ys[i],label,{c:l.c,align:"right"})}),d2.type==="fibretr"?L(a,b,{dash:"dashed",w:1,c:"#787b86"}):(L(a,b,{dash:"dashed",w:1,c:"#787b86"}),L(b,c,{dash:"dashed",w:1,c:"#787b86"}));break}case"fibchannel":{if(!c||!b)break;let dx=b[0]-a[0]||1e-4,off=c[1]-(a[1]+(b[1]-a[1])*(c[0]-a[0])/dx),lv=st.levels.filter(l=>l.on).sort((x,y)=>x.v-y.v),seg=v=>extend([a[0],a[1]+off*v],[b[0],b[1]+off*v],st.extL,st.extR);if(st.fill)for(let i=1;i<lv.length;i++){let p=seg(lv[i-1].v),q=seg(lv[i].v);Pg([p[0],p[1],q[1],q[0]],{closed:!0,fill:lv[i].c,fa:st.fillOpacity,stroke:!1,fh:!1})}lv.forEach(l=>{let[p,q]=seg(l.v);L(p,q,{c:l.c}),st.showLevels&&Tx(q[0]>W?W-4:q[0]+4,q[1],String(l.v),{c:l.c,align:q[0]>W?"right":"left"})}),L(a,[b[0],b[1]],{dash:"dashed",w:1,c:"#787b86"});break}case"fibtimezone":{if(!b)break;let dx=b[0]-a[0];if(Math.abs(dx)<1)break;let xs=[];FIBN.forEach(n=>{let x=a[0]+n*dx;xs.push(x),x>-50&&x<W+50&&(L([x,0],[x,H],{dash:"solid"}),Tx(x+3,12,String(n),{c:st.color}))});for(let i=1;i<xs.length;i++)Pg(rectPts(xs[i-1],0,xs[i],H),{closed:!0,fill:st.fillColor,fa:i%2?.06:0,stroke:!1,fh:!1});L(a,b,{dash:"dashed",w:1});break}case"cyclelines":{if(!b)break;let dx=Math.abs(b[0]-a[0]);if(dx<3)break;let k0=Math.ceil((0-a[0])/dx)-1,k1=Math.floor((W-a[0])/dx)+1;for(let k=k0;k<=k1&&k-k0<400;k++){let x=a[0]+k*dx;L([x,0],[x,H])}break}case"fibfan":{if(!b)break;let lv=st.levels.filter(l=>l.on);L(a,b,{dash:"dashed",w:1}),lv.forEach(l=>{let e=[b[0],a[1]+(b[1]-a[1])*l.v],[p,q]=extend(a,e,!1,st.extR);L(p,q,{c:l.c}),st.showLevels&&Tx(e[0]+4,e[1],String(l.v),{c:l.c})}),L(a,[b[0],a[1]],{c:"#787b86",w:1});break}case"fibcircle":{if(!b)break;let m=[(a[0]+b[0])/2,(a[1]+b[1])/2],R=Math.hypot(b[0]-a[0],b[1]-a[1])/2;st.levels.filter(l=>l.on).forEach(l=>{Pg(circlePts(m[0],m[1],R*l.v,R*l.v),{c:l.c,closed:!0,fill:st.fill?l.c:void 0,fa:.04,fh:!1}),st.showLevels&&Tx(m[0],m[1]-R*l.v-8,String(l.v),{c:l.c,align:"center"})}),L(a,b,{dash:"dashed",w:1});break}case"fibspiral":{if(!b)break;let R=Math.hypot(b[0]-a[0],b[1]-a[1]),ang0=Math.atan2(b[1]-a[1],b[0]-a[0]),phi=1.618034,pts=[];for(let k=0;k<=260;k++){let th=-7*Math.PI+k*7*Math.PI/260,r=R*Math.pow(phi,th*2/Math.PI);pts.push([a[0]+r*Math.cos(ang0+th),a[1]+r*Math.sin(ang0+th)])}Pg(pts,{fh:!1}),L(a,b,{dash:"dashed",w:1});break}case"fibarcs":{if(!b)break;let R=Math.hypot(b[0]-a[0],b[1]-a[1]),ang=Math.atan2(b[1]-a[1],b[0]-a[0]);st.levels.filter(l=>l.on).forEach(l=>{Pg(circlePts(a[0],a[1],R*l.v,R*l.v,0,ang-Math.PI/2,ang+Math.PI/2,60),{c:l.c,fh:!1}),st.showLevels&&Tx(a[0]+R*l.v*Math.cos(ang)+4,a[1]+R*l.v*Math.sin(ang),String(l.v),{c:l.c})}),L(a,b,{dash:"dashed",w:1});break}case"gannbox":{if(!b)break;let[x1,y1,x2,y2]=[a[0],a[1],b[0],b[1]],dx=x2-x1,dy=y2-y1,lv=[0,.25,.382,.5,.618,.75,1];st.fill&&lv.slice(1).forEach((v,i)=>Pg(rectPts(x1+dx*lv[i],y1,x1+dx*v,y2),{closed:!0,fill:["#f23645","#ff9800","#4caf50","#089981","#00bcd4","#2962ff"][i],fa:.06,stroke:!1,fh:!1})),Pg(rectPts(x1,y1,x2,y2),{closed:!0,fh:!1}),lv.forEach(v=>{L([x1+dx*v,y1],[x1+dx*v,y2],{w:1}),L([x1,y1+dy*v],[x2,y1+dy*v],{w:1})}),L([x1,y1],[x2,y2]),L([x1,y2],[x2,y1]),[.25,.5,.75].forEach(v=>{L([x1,y1],[x2,y1+dy*v],{w:1,dash:"dotted"}),L([x1,y1],[x1+dx*v,y2],{w:1,dash:"dotted"}),L([x2,y2],[x1,y2-dy*v],{w:1,dash:"dotted"}),L([x2,y2],[x2-dx*v,y1],{w:1,dash:"dotted"})});break}case"gannfan":{if(!b)break;let dx=b[0]-a[0],dy=b[1]-a[1];[[8,"1x8","#f23645"],[4,"1x4","#ff9800"],[3,"1x3","#ffc107"],[2,"1x2","#4caf50"],[1,"1x1","#3d7bff"],[1/2,"2x1","#00bcd4"],[1/3,"3x1","#26a69a"],[1/4,"4x1","#ab47bc"],[1/8,"8x1","#ec407a"]].forEach(([r,lab,col])=>{let e=[a[0]+dx,a[1]+dy*r],[p,q]=extend(a,e,!1,st.extR);L(p,q,{c:col,w:r===1?st.width:Math.max(1,st.width-1)}),Tx(e[0]+4,e[1],lab,{c:col})});break}case "cypher":
+${bars} bar, ${fmtDur(ptB.t-ptA.t)}${extra}`;Tx(anchor[0],anchor[1],txt,{bg:col,c:"#ffffff",align:"center",base:dp>=0?"bottom":"top",size:11,pad:5})},rectPts=(x1,y1,x2,y2)=>[[x1,y1],[x2,y1],[x2,y2],[x1,y2]];switch(d2.type){case"trendline":case"ray":case"extended":case"arrowline":case"infoline":case"trendangle":{if(!b)break;let[A,B]=extend(a,b,st.extL,st.extR);if(L(A,B),st.arrowEnd&&Pg(head(a,b,8+st.width*2),{fill:st.color,fa:1,closed:!0,fh:!1}),st.arrowStart&&Pg(head(b,a,8+st.width*2),{fill:st.color,fa:1,closed:!0,fh:!1}),userText(a,b),st.showMid&&dot([(a[0]+b[0])/2,(a[1]+b[1])/2],st.color),st.showPrice&&(Tx(a[0],a[1]+(a[1]>b[1]?12:-12),fmt(pt[0].p),{c:st.color,align:"center"}),Tx(b[0],b[1]+(b[1]>a[1]?12:-12),fmt(pt[1].p),{c:st.color,align:"center"})),d2.type==="infoline"&&st.showStats){let ang=Math.atan2(-(b[1]-a[1]),b[0]-a[0])*180/Math.PI;statBox(a,b,pt[0],pt[1],rgba(st.color,.9),[(a[0]+b[0])/2,(a[1]+b[1])/2+(b[1]>=a[1]?-8:8)],`, ${ang.toFixed(1)}\xB0`)}else if(st.showAngle||st.showPriceRange||st.showBarRange||st.showDateRange){let parts=[];let dp=pt[1].p-pt[0].p;if(st.showPriceRange)parts.push(`${sgn(dp)}${fmt(Math.abs(dp))} (${sgn(dp)}${Math.abs(pct(pt[0].p,pt[1].p)).toFixed(2)}%)`);if(st.showBarRange)parts.push(`${Math.round((pt[1].t-pt[0].t)/env.tf)} bar`);if(st.showDateRange)parts.push(fmtDur(pt[1].t-pt[0].t));if(st.showAngle){let ang=Math.atan2(-(b[1]-a[1]),b[0]-a[0])*180/Math.PI;parts.push(`${ang.toFixed(1)}\xB0`)}if(parts.length){let sp=st.statsPos||"right",sx=sp==="left"?Math.min(a[0],b[0]):sp==="mid"?(a[0]+b[0])/2:Math.max(a[0],b[0]),sy=sp==="left"?(a[0]<=b[0]?a[1]:b[1]):sp==="mid"?(a[1]+b[1])/2:(a[0]>=b[0]?a[1]:b[1]),al=sp==="left"?"left":sp==="mid"?"center":"right";Tx(sx,sy+14,parts.join(" · "),{bg:rgba(st.color,.88),c:"#ffffff",align:al,size:10.5,pad:4})}}if(d2.type==="trendangle"){L(a,[b[0],a[1]],{dash:"dashed",w:1});let phi=Math.atan2(b[1]-a[1],b[0]-a[0]);Pg(circlePts(a[0],a[1],34,34,0,0,phi,24),{fh:!1,w:1});let ang=-phi*180/Math.PI;Tx(a[0]+40,a[1]+(phi<0?-10:10),`${ang.toFixed(1)}\xB0`,{c:st.color,bold:!0})}break}case"hline":{if(!a)break;L([0,a[1]],[W,a[1]]),st.text&&Tx(st.textPos==="start"?6:st.textPos==="mid"?W/2:W-6,a[1]-10,st.text,{c:st.textColor,size:st.fontSize,bold:st.bold,italic:st.italic,align:st.textPos==="start"?"left":st.textPos==="mid"?"center":"right"});break}case"hray":{if(!a)break;L(st.extL?[0,a[1]]:a,[W+10,a[1]]),dot(a),st.text&&Tx(a[0]+8,a[1]-10,st.text,{c:st.textColor,size:st.fontSize,bold:st.bold,italic:st.italic});break}case"vline":{if(!a)break;L([a[0],0],[a[0],H]),st.text&&Tx(a[0]+6,14,st.text,{c:st.textColor,size:st.fontSize,bold:st.bold,italic:st.italic});break}case"crossline":{if(!a)break;L([0,a[1]],[W,a[1]]),L([a[0],0],[a[0],H]),st.text&&Tx(a[0]+6,a[1]-10,st.text,{c:st.textColor,size:st.fontSize});break}case"arrowshape":{if(!b)break;let ang=Math.atan2(b[1]-a[1],b[0]-a[0]),len=Math.hypot(b[0]-a[0],b[1]-a[1]),hw=Math.max(8,Math.min(len*.25,18)),bw=hw*.4,hl=Math.min(len*.45,hw*1.6),rot=(x,y)=>[a[0]+x*Math.cos(ang)-y*Math.sin(ang),a[1]+x*Math.sin(ang)+y*Math.cos(ang)];Pg([rot(0,-bw),rot(len-hl,-bw),rot(len-hl,-hw),rot(len,0),rot(len-hl,hw),rot(len-hl,bw),rot(0,bw)],{closed:!0,fill:st.fill?st.fillColor:void 0});break}case"parchannel":{if(!c||!b)break;let dx=b[0]-a[0]||1e-4,off=c[1]-(a[1]+(b[1]-a[1])*(c[0]-a[0])/dx),[A,B]=extend(a,b,st.extL,st.extR),a2=[a[0],a[1]+off],b2=[b[0],b[1]+off],[A2,B2]=extend(a2,b2,st.extL,st.extR);if(st.fill&&Pg([A,B,B2,A2],{closed:!0,fill:st.fillColor,stroke:!1,fh:!1}),L(A,B),L(A2,B2),st.showMid){let[M1,M2]=extend([a[0],a[1]+off/2],[b[0],b[1]+off/2],st.extL,st.extR);L(M1,M2,{dash:"dashed",w:1})}userText(a,b);break}case"regression":{if(!b)break;let i1=Math.ceil(Math.min(env.idx(pt[0].t),env.idx(pt[1].t))),i2=Math.floor(Math.max(env.idx(pt[0].t),env.idx(pt[1].t))),cs=env.candles,lo=Math.max(0,i1),hi=Math.min(cs.length-1,i2);if(hi-lo<1){L(a,b);break}let sx=0,sy=0,sxy=0,sxx=0,n=hi-lo+1;for(let i=lo;i<=hi;i++){let x=i-lo,y=cs[i].c;sx+=x,sy+=y,sxy+=x*y,sxx+=x*x}let m=(n*sxy-sx*sy)/(n*sxx-sx*sx||1),q=(sy-m*sx)/n,ss=0;for(let i=lo;i<=hi;i++){let r=cs[i].c-(q+m*(i-lo));ss+=r*r}let sd=Math.sqrt(ss/n)*st.devs,iEnd=st.extR?Math.max(hi,env.ix(W+20)):hi,iStart=st.extL?Math.min(lo,env.ix(-20)):lo,yy=(i,k)=>[env.xi(i),env.toY(q+m*(i-lo)+k*sd)];Pg([yy(iStart,1),yy(iEnd,1),yy(iEnd,-1),yy(iStart,-1)],{closed:!0,fill:st.fill?st.fillColor:void 0,stroke:!1,fh:!1}),L(yy(iStart,1),yy(iEnd,1)),L(yy(iStart,-1),yy(iEnd,-1)),L(yy(iStart,0),yy(iEnd,0),{dash:st.showMid?"dashed":st.dash});break}case"flattop":{if(!c||!b)break;let[A,B]=extend(a,b,st.extL,st.extR),xa=A[0],xb=B[0];Pg([A,B,[xb,c[1]],[xa,c[1]]],{closed:!0,fill:st.fill?st.fillColor:void 0,stroke:!1,fh:!1}),L(A,B),L([xa,c[1]],[xb,c[1]]);break}case"pitchfork":case"schiff":case"modschiff":{if(!c||!b)break;let O=a;d2.type==="schiff"&&(O=[a[0],(a[1]+b[1])/2]),d2.type==="modschiff"&&(O=[(a[0]+b[0])/2,(a[1]+b[1])/2]);let M=[(b[0]+c[0])/2,(b[1]+c[1])/2],dx=M[0]-O[0],dy=M[1]-O[1],len=Math.hypot(dx,dy)||1,K=(st.extR?7e3:0)/len+1,end=p=>[p[0]+dx*(st.extR?K:1),p[1]+dy*(st.extR?K:1)];if(st.fill&&Pg([b,end(b),end(c),c],{closed:!0,fill:st.fillColor,stroke:!1,fh:!1}),L(O,end(O)),L(b,end(b)),L(c,end(c)),L(b,c,{dash:"dashed",w:1}),L(a,b,{dash:"dashed",w:1}),O!==a&&L(a,O,{dash:"dotted",w:1}),st.showMid)for(let f of[.5]){let p1=[(b[0]+M[0])/2,(b[1]+M[1])/2],p2=[(c[0]+M[0])/2,(c[1]+M[1])/2];L(p1,end(p1),{dash:"dotted",w:1}),L(p2,end(p2),{dash:"dotted",w:1})}break}case"fibretr":case"fibext":{if(!b||d2.type==="fibext"&&!c)break;let lv=st.levels.filter(l=>l.on).sort((x,y)=>x.v-y.v),xsAll=P.map(p=>p[0]),xs=Math.min(...xsAll),xe=Math.max(...xsAll);d2.type==="fibext"&&(xs=Math.min(c[0],b[0])),xe-xs<40&&(xe=xs+40),st.extR&&(xe=W+20),st.extL&&(xs=-20);let pr=v=>d2.type==="fibext"?pt[2].p+(pt[1].p-pt[0].p)*(st.reverse?-v:v):st.reverse?pt[0].p+(pt[1].p-pt[0].p)*v:pt[1].p+(pt[0].p-pt[1].p)*v,ys=lv.map(l=>env.toY(pr(l.v)));if(st.fill)for(let i=1;i<lv.length;i++)Pg(rectPts(xs,ys[i-1],xe,ys[i]),{closed:!0,fill:lv[i].c,fa:st.fillOpacity,stroke:!1,fh:!1});lv.forEach((l,i)=>{L([xs,ys[i]],[xe,ys[i]],{c:l.c});let lvTxt=st.fibMode==="percent"?`${(l.v*100).toFixed(1)}%`:String(l.v);let label=`${st.showLevels?lvTxt:""}${st.showPrice?` (${fmt(pr(l.v))})`:""}`.trim();label&&Tx(xs-6,ys[i],label,{c:l.c,align:"right"})}),d2.type==="fibretr"?L(a,b,{dash:"dashed",w:1,c:"#787b86"}):(L(a,b,{dash:"dashed",w:1,c:"#787b86"}),L(b,c,{dash:"dashed",w:1,c:"#787b86"}));break}case"fibchannel":{if(!c||!b)break;let dx=b[0]-a[0]||1e-4,off=c[1]-(a[1]+(b[1]-a[1])*(c[0]-a[0])/dx),lv=st.levels.filter(l=>l.on).sort((x,y)=>x.v-y.v),seg=v=>extend([a[0],a[1]+off*v],[b[0],b[1]+off*v],st.extL,st.extR);if(st.fill)for(let i=1;i<lv.length;i++){let p=seg(lv[i-1].v),q=seg(lv[i].v);Pg([p[0],p[1],q[1],q[0]],{closed:!0,fill:lv[i].c,fa:st.fillOpacity,stroke:!1,fh:!1})}lv.forEach(l=>{let[p,q]=seg(l.v);L(p,q,{c:l.c}),st.showLevels&&Tx(q[0]>W?W-4:q[0]+4,q[1],String(l.v),{c:l.c,align:q[0]>W?"right":"left"})}),L(a,[b[0],b[1]],{dash:"dashed",w:1,c:"#787b86"});break}case"fibtimezone":{if(!b)break;let dx=b[0]-a[0];if(Math.abs(dx)<1)break;let xs=[];FIBN.forEach(n=>{let x=a[0]+n*dx;xs.push(x),x>-50&&x<W+50&&(L([x,0],[x,H],{dash:"solid"}),Tx(x+3,12,String(n),{c:st.color}))});for(let i=1;i<xs.length;i++)Pg(rectPts(xs[i-1],0,xs[i],H),{closed:!0,fill:st.fillColor,fa:i%2?.06:0,stroke:!1,fh:!1});L(a,b,{dash:"dashed",w:1});break}case"cyclelines":{if(!b)break;let dx=Math.abs(b[0]-a[0]);if(dx<3)break;let k0=Math.ceil((0-a[0])/dx)-1,k1=Math.floor((W-a[0])/dx)+1;for(let k=k0;k<=k1&&k-k0<400;k++){let x=a[0]+k*dx;L([x,0],[x,H])}break}case"fibfan":{if(!b)break;let lv=st.levels.filter(l=>l.on);L(a,b,{dash:"dashed",w:1}),lv.forEach(l=>{let e=[b[0],a[1]+(b[1]-a[1])*l.v],[p,q]=extend(a,e,!1,st.extR);L(p,q,{c:l.c}),st.showLevels&&Tx(e[0]+4,e[1],String(l.v),{c:l.c})}),L(a,[b[0],a[1]],{c:"#787b86",w:1});break}case"fibcircle":{if(!b)break;let m=[(a[0]+b[0])/2,(a[1]+b[1])/2],R=Math.hypot(b[0]-a[0],b[1]-a[1])/2;st.levels.filter(l=>l.on).forEach(l=>{Pg(circlePts(m[0],m[1],R*l.v,R*l.v),{c:l.c,closed:!0,fill:st.fill?l.c:void 0,fa:.04,fh:!1}),st.showLevels&&Tx(m[0],m[1]-R*l.v-8,String(l.v),{c:l.c,align:"center"})}),L(a,b,{dash:"dashed",w:1});break}case"fibspiral":{if(!b)break;let R=Math.hypot(b[0]-a[0],b[1]-a[1]),ang0=Math.atan2(b[1]-a[1],b[0]-a[0]),phi=1.618034,pts=[];for(let k=0;k<=260;k++){let th=-7*Math.PI+k*7*Math.PI/260,r=R*Math.pow(phi,th*2/Math.PI);pts.push([a[0]+r*Math.cos(ang0+th),a[1]+r*Math.sin(ang0+th)])}Pg(pts,{fh:!1}),L(a,b,{dash:"dashed",w:1});break}case"fibarcs":{if(!b)break;let R=Math.hypot(b[0]-a[0],b[1]-a[1]),ang=Math.atan2(b[1]-a[1],b[0]-a[0]);st.levels.filter(l=>l.on).forEach(l=>{Pg(circlePts(a[0],a[1],R*l.v,R*l.v,0,ang-Math.PI/2,ang+Math.PI/2,60),{c:l.c,fh:!1}),st.showLevels&&Tx(a[0]+R*l.v*Math.cos(ang)+4,a[1]+R*l.v*Math.sin(ang),String(l.v),{c:l.c})}),L(a,b,{dash:"dashed",w:1});break}case"gannbox":{if(!b)break;let[x1,y1,x2,y2]=[a[0],a[1],b[0],b[1]],dx=x2-x1,dy=y2-y1,lv=[0,.25,.382,.5,.618,.75,1];st.fill&&lv.slice(1).forEach((v,i)=>Pg(rectPts(x1+dx*lv[i],y1,x1+dx*v,y2),{closed:!0,fill:["#f23645","#ff9800","#4caf50","#089981","#00bcd4","#2962ff"][i],fa:.06,stroke:!1,fh:!1})),Pg(rectPts(x1,y1,x2,y2),{closed:!0,fh:!1}),lv.forEach(v=>{L([x1+dx*v,y1],[x1+dx*v,y2],{w:1}),L([x1,y1+dy*v],[x2,y1+dy*v],{w:1})}),L([x1,y1],[x2,y2]),L([x1,y2],[x2,y1]),[.25,.5,.75].forEach(v=>{L([x1,y1],[x2,y1+dy*v],{w:1,dash:"dotted"}),L([x1,y1],[x1+dx*v,y2],{w:1,dash:"dotted"}),L([x2,y2],[x1,y2-dy*v],{w:1,dash:"dotted"}),L([x2,y2],[x2-dx*v,y1],{w:1,dash:"dotted"})});break}case"gannfan":{if(!b)break;let dx=b[0]-a[0],dy=b[1]-a[1];[[8,"1x8","#f23645"],[4,"1x4","#ff9800"],[3,"1x3","#ffc107"],[2,"1x2","#4caf50"],[1,"1x1","#3d7bff"],[1/2,"2x1","#00bcd4"],[1/3,"3x1","#26a69a"],[1/4,"4x1","#ab47bc"],[1/8,"8x1","#ec407a"]].forEach(([r,lab,col])=>{let e=[a[0]+dx,a[1]+dy*r],[p,q]=extend(a,e,!1,st.extR);L(p,q,{c:col,w:r===1?st.width:Math.max(1,st.width-1)}),Tx(e[0]+4,e[1],lab,{c:col})});break}case "gartley":
+case "bat":
+case "altbat":
+case "butterfly":
+case "crab":
+case "deepcrab":
+case "shark":
+case "nenstar":
+case "fivezero": {
+  const def = TOOL_MAP[d2.type] || {};
+  if (P.length < 2) break;
+  const isSix = d2.type === "fivezero";
+  const isShark = d2.type === "shark";
+  const wings = isSix ? [[1,2,3],[3,4,5]] : [[0,1,2],[2,3,4]];
+  if (st.fill) {
+    for (const tri of wings) {
+      if (tri.every(i => i < P.length)) {
+        Pg(tri.map(i => P[i]), {closed:true, fill:st.fillColor, stroke:false, fh:false});
+      }
+    }
+  }
+  Pg(P, {fh:false});
+  const dsh = {dash:"dashed", w:1};
+  const diags = isSix ? [[1,3],[3,5],[2,4],[1,5]] : isShark ? [[0,3],[1,4],[2,4]] : [[0,2],[2,4],[1,3],[0,4]];
+  for (const [i1,i2] of diags) {
+    if (Math.max(i1,i2) < P.length) L(P[i1], P[i2], dsh);
+  }
+  const ratioPairs = isSix
+    ? [[2,3,1,2],[3,4,2,3],[4,5,3,4]]
+    : isShark
+      ? [[2,3,1,2],[3,4,2,3],[1,4,0,1]]
+      : [[1,2,0,1],[2,3,1,2],[3,4,2,3],[0,4,0,1]];
+  for (const [s1,s2,r1,r2] of ratioPairs) {
+    if (Math.max(s1,s2,r1,r2) >= P.length) continue;
+    const base = Math.abs(pt[r2].p - pt[r1].p);
+    if (!base) continue;
+    const val = Math.abs(pt[s2].p - pt[s1].p) / base;
+    const mx = (P[s1][0] + P[s2][0]) / 2, my = (P[s1][1] + P[s2][1]) / 2;
+    Tx(mx, my, val.toFixed(3), {c:st.color, align:"center", size:10, bold:true});
+  }
+  labelPts(def.labels || ["X","A","B","C","D"]);
+  if (def.tag && P.length >= 3) {
+    const cx = P.reduce((s,p)=>s+p[0],0)/P.length;
+    const topY = Math.min(...P.map(p=>p[1])) - 18;
+    Tx(cx, topY, def.tag, {c:"#ffffff", bg:rgba(st.color,.85), align:"center", size:10, bold:true, pad:3});
+  }
+  break;
+}
+case "wolfe": {
+  if (P.length < 2) break;
+  Pg(P, {fh:false});
+  if (P.length >= 3) {
+    const [L1, L2] = extend(P[0], P[2], false, st.extR);
+    L(L1, L2, {dash:"dashed", w:1.2});
+  }
+  if (P.length >= 4) {
+    const [U1, U2] = extend(P[1], P[3], false, st.extR);
+    L(U1, U2, {dash:"dashed", w:1.2});
+    const [E1, E2] = extend(P[0], P[3], false, true);
+    L(E1, E2, {dash:"dotted", w:1.4, c:"#ffb300"});
+    Tx(P[3][0] + 18, P[3][1] - 10, "EPA (1-4)", {c:"#ffb300", size:10, bold:true});
+  }
+  if (st.fill && P.length >= 4) {
+    Pg([P[0], P[2], P[3], P[1]], {closed:true, fill:st.fillColor, stroke:false, fh:false});
+  }
+  labelPts(["1","2","3","4","5"]);
+  break;
+}
+case "ihns": {
+  if (P.length < 2) break;
+  Pg(P, {fh:false});
+  if (P.length >= 5) {
+    const [N1, N2] = extend(P[2], P[4], false, st.extR);
+    L(N1, N2, {dash:"dashed", w:1.3});
+    if (st.fill) {
+      Pg([P[2], P[3], P[4]], {closed:true, fill:st.fillColor, stroke:false, fh:false});
+      Pg([P[0], P[1], P[2]], {closed:true, fill:st.fillColor, fa:st.fillOpacity*0.6, stroke:false, fh:false});
+      if (P.length >= 7) Pg([P[4], P[5], P[6]], {closed:true, fill:st.fillColor, fa:st.fillOpacity*0.6, stroke:false, fh:false});
+    }
+  }
+  labelPts(["","Sol Omuz","","Baş","","Sağ Omuz",""]);
+  break;
+}
+case "doubletop":
+case "doublebot": {
+  if (P.length < 2) break;
+  const isTop = d2.type === "doubletop";
+  Pg(P, {fh:false});
+  if (P.length >= 3) {
+    const xStart = Math.min(...P.map(p=>p[0])) - 10;
+    const xEnd = st.extR ? W + 20 : Math.max(...P.map(p=>p[0])) + 20;
+    L([xStart, P[2][1]], [xEnd, P[2][1]], {dash:"dashed", w:1.3});
+    if (st.fill && P.length >= 4) {
+      Pg([P[0], P[1], P[2]], {closed:true, fill:st.fillColor, stroke:false, fh:false});
+      Pg([P[2], P[3], P[4] || [P[3][0]+(P[2][0]-P[1][0]), P[2][1]]], {closed:true, fill:st.fillColor, stroke:false, fh:false});
+    }
+  }
+  labelPts(isTop ? ["","Tepe 1","Boyun","Tepe 2",""] : ["","Dip 1","Boyun","Dip 2",""]);
+  break;
+}
+case "tripletop":
+case "triplebot": {
+  if (P.length < 2) break;
+  const isTop = d2.type === "tripletop";
+  Pg(P, {fh:false});
+  if (P.length >= 5) {
+    const [N1, N2] = extend(P[2], P[4], false, st.extR);
+    L(N1, N2, {dash:"dashed", w:1.3});
+    if (st.fill) {
+      Pg([P[0], P[1], P[2]], {closed:true, fill:st.fillColor, fa:st.fillOpacity*0.75, stroke:false, fh:false});
+      Pg([P[2], P[3], P[4]], {closed:true, fill:st.fillColor, stroke:false, fh:false});
+      if (P.length >= 7) Pg([P[4], P[5], P[6]], {closed:true, fill:st.fillColor, fa:st.fillOpacity*0.75, stroke:false, fh:false});
+    }
+  }
+  labelPts(isTop ? ["","T1","","T2","","T3",""] : ["","D1","","D2","","D3",""]);
+  break;
+}
+case "bullflag":
+case "bearflag": {
+  if (P.length < 2) break;
+  L(P[0], P[1], {w:Math.max(2, st.width+0.6)});
+  if (P.length >= 3) {
+    const p1 = P[1], p2 = P[2], p3 = P[3] || P[2];
+    const dx = p2[0] - p1[0] || 1, dy = p2[1] - p1[1];
+    const offY = p3[1] - (p1[1] + dy * ((p3[0] - p1[0]) / dx));
+    const q1 = [p1[0], p1[1] + offY], q2 = [p2[0], p2[1] + offY];
+    const [U1, U2] = extend(p1, p2, false, st.extR);
+    const [D1, D2] = extend(q1, q2, false, st.extR);
+    if (st.fill) Pg([p1, p2, q2, q1], {closed:true, fill:st.fillColor, stroke:false, fh:false});
+    L(U1, U2); L(D1, D2);
+    L([p1[0], (p1[1]+q1[1])/2], [p2[0], (p2[1]+q2[1])/2], {dash:"dashed", w:1});
+    Tx((p1[0]+p2[0])/2, Math.min(p1[1],p2[1],q1[1],q2[1]) - 12, d2.type === "bullflag" ? "Boğa Bayrağı" : "Ayı Bayrağı", {c:st.color, align:"center", size:10.5, bold:true});
+  }
+  break;
+}
+case "pennant": {
+  if (P.length < 2) break;
+  L(P[0], P[1], {w:Math.max(2, st.width+0.6)});
+  if (P.length === 3) { L(P[1], P[2]); break; }
+  if (P.length >= 4) {
+    if (st.fill) Pg([P[1], P[3], P[2]], {closed:true, fill:st.fillColor, stroke:false, fh:false});
+    L(P[1], P[3]); L(P[2], P[3]); L(P[1], P[2], {dash:"dashed", w:1});
+    Tx((P[1][0]+P[3][0])/2, Math.min(P[1][1],P[2][1],P[3][1]) - 12, "Flama", {c:st.color, align:"center", size:10.5, bold:true});
+  }
+  break;
+}
+case "fallingwedge":
+case "risingwedge":
+case "broadening": {
+  if (P.length < 2) break;
+  if (P.length < 4) { Pg(P, {fh:false}); break; }
+  const [A, B, C, D] = P;
+  const [E1, E2] = extend(A, C, false, st.extR);
+  const [F1, F2] = extend(B, D, false, st.extR);
+  if (st.fill) Pg([A, C, D, B], {closed:true, fill:st.fillColor, stroke:false, fh:false});
+  L(E1, E2); L(F1, F2);
+  Pg([A, B, C, D], {fh:false, dash:"dashed", w:1});
+  const title = d2.type === "fallingwedge" ? "Düşen Takoz" : d2.type === "risingwedge" ? "Yükselen Takoz" : "Genişleyen Üçgen";
+  Tx((A[0]+C[0])/2, Math.min(A[1],B[1],C[1],D[1]) - 12, title, {c:st.color, align:"center", size:10.5, bold:true});
+  break;
+}
+case "asctriangle":
+case "desctriangle": {
+  if (P.length < 2) break;
+  if (P.length < 4) { Pg(P, {fh:false}); break; }
+  const [A, B, C, D] = P;
+  const flatY = A[1];
+  const flatC = [C[0], flatY];
+  const [H1, H2] = extend([A[0], flatY], flatC, false, st.extR);
+  const [S1, S2] = extend(B, D, false, st.extR);
+  if (st.fill) Pg([[A[0], flatY], flatC, D, B], {closed:true, fill:st.fillColor, stroke:false, fh:false});
+  L(H1, H2); L(S1, S2);
+  Pg([[A[0], flatY], B, flatC, D], {fh:false, dash:"dashed", w:1});
+  Tx((A[0]+C[0])/2, Math.min(flatY, B[1], D[1]) - 12, d2.type === "asctriangle" ? "Yükselen Üçgen" : "Alçalan Üçgen", {c:st.color, align:"center", size:10.5, bold:true});
+  break;
+}
+case "cuphandle": {
+  if (P.length < 2) break;
+  if (P.length === 2) { L(P[0], P[1]); break; }
+  const rim1 = P[0], bot = P[1], rim2 = [P[2][0], P[0][1]];
+  const ctrl = [(rim1[0]+rim2[0])/2, bot[1]*2 - (rim1[1]+rim2[1])/2];
+  const cupPts = quad(rim1, ctrl, rim2, 44);
+  if (st.fill) Pg([rim1, ...cupPts, rim2], {closed:true, fill:st.fillColor, stroke:false, fh:false});
+  Pg(cupPts, {fh:false});
+  const [R1, R2] = extend(rim1, rim2, false, st.extR);
+  L(R1, R2, {dash:"dashed", w:1.2});
+  if (P.length >= 4) {
+    const hEnd = P[3];
+    const hCtrl = [(rim2[0]+hEnd[0])/2, Math.max(rim2[1], hEnd[1]) + Math.abs(bot[1]-rim1[1])*0.22];
+    const hPts = quad(rim2, hCtrl, hEnd, 20);
+    Pg(hPts, {fh:false});
+    if (st.fill) Pg([rim2, ...hPts, [hEnd[0], rim2[1]]], {closed:true, fill:st.fillColor, fa:st.fillOpacity*0.7, stroke:false, fh:false});
+  }
+  Tx((rim1[0]+rim2[0])/2, Math.min(rim1[1], bot[1]) - 12, "Fincan Kulp", {c:st.color, align:"center", size:10.5, bold:true});
+  break;
+}
+case "cypher":
 case "threedrives": {
   const def = TOOL_MAP[d2.type];
   if (P.length < 2) break;
@@ -7030,6 +7330,30 @@ case"emoji":{if(!a)break;Tx(a[0],a[1],st.emoji,{size:st.fontSize,align:"center",
 `),w=0;for(let l of lines)w=Math.max(w,ctx.measureText(l).width);ctx.restore(),cb(Math.max(w+16,44),lines.length*st.fontSize*1.28+14,text)}var d=(x,y,r=1.9)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="currentColor" stroke="none"/>`,o=(x,y,r=2.2)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#0d1117" />`,ln=(a,b,c,e,extra="")=>`<line x1="${a}" y1="${b}" x2="${c}" y2="${e}" ${extra}/>`,dash='stroke-dasharray="2.5 2.5"',I={cross:`${ln(12,3,12,21)}${ln(3,12,21,12)}`,dot:'<circle cx="12" cy="12" r="2.6" fill="currentColor"/><circle cx="12" cy="12" r="6.5" opacity=".4"/>',arrow:'<path d="M5 3l13 8.5-5.6 1.4L15 19.5l-2.4 1-2.6-6.5L5.5 17.5z" fill="currentColor" stroke="none"/>',eraser:'<path d="M8 20h11M4.5 14.5l8.6-8.6a2 2 0 012.8 0l3 3a2 2 0 010 2.8L11.5 20H8l-3.5-3.5a2 2 0 010-2z"/><path d="M9 10l5 5"/>',trendline:`${ln(5,19,19,5)}${o(5,19)}${o(19,5)}<circle cx="5" cy="19" r="2.2"/><circle cx="19" cy="5" r="2.2"/>`,ray:`${ln(5,19,21,4)}<circle cx="5" cy="19" r="2.2" fill="#0d1117"/>`,infoline:`${ln(4,20,17,8)}<circle cx="4" cy="20" r="2" fill="#0d1117"/><rect x="12" y="3.5" width="9" height="6" rx="1.5"/>`,extended:`${ln(2,20,22,4)}<circle cx="8" cy="15.2" r="2" fill="#0d1117"/><circle cx="16" cy="8.8" r="2" fill="#0d1117"/>`,trendangle:`${ln(4,19,20,8)}${ln(4,19,21,19,dash)}<path d="M11 19a7 7 0 00-2-4.6"/>`,hline:`${ln(2,12,22,12)}<circle cx="12" cy="12" r="2.4" fill="#0d1117"/>`,hray:`${ln(6,12,22,12)}<circle cx="6" cy="12" r="2.4" fill="#0d1117"/>`,vline:`${ln(12,2,12,22)}<circle cx="12" cy="12" r="2.4" fill="#0d1117"/>`,crossline:`${ln(2,12,22,12)}${ln(12,2,12,22)}<circle cx="12" cy="12" r="2.4" fill="#0d1117"/>`,arrowline:`${ln(5,19,18,6)}<path d="M19 5v6M19 5h-6"/>`,arrowshape:'<path d="M4 15.5l8-8v4h8v8h-8v-4z" transform="rotate(-45 12 12) scale(.8) translate(3 0)" fill="currentColor" stroke="none"/>',parchannel:`${ln(3,15,15,5)}${ln(9,21,21,11)}${ln(6,18,18,8,dash)}`,regression:`${ln(3,17,21,7)}${ln(3,11,21,3,dash)}${ln(3,21,21,13,dash)}`,flattop:`${ln(3,18,21,8)}${ln(3,5,21,5)}<path d="M3 5l0 13" opacity=".4"/>`,pitchfork:`${ln(3,19,20,12)}${ln(8,5,21,8)}${ln(11,21,22,15)}${ln(3,19,8,5)}${ln(3,19,11,21)}`,schiff:`${ln(5,17,21,12)}${ln(8,5,21,7)}${ln(10,21,22,17)}${ln(3,19,8,5,dash)}`,modschiff:`${ln(6,14,21,12)}${ln(8,5,21,7)}${ln(10,21,22,17)}${ln(3,19,8,5,dash)}`,fibretr:`${ln(3,5,21,5)}${ln(3,9,21,9)}${ln(3,14,21,14)}${ln(3,19,21,19)}${ln(6,19,18,5,dash)}`,fibext:`${ln(3,7,21,7)}${ln(3,12,21,12)}${ln(3,17,21,17)}${ln(4,20,9,12,dash)}${ln(9,12,13,15,dash)}`,fibchannel:`${ln(3,18,17,6)}${ln(7,21,21,9)}${ln(5,19.5,19,7.5,dash)}`,fibtimezone:`${ln(4,4,4,20)}${ln(8,4,8,20)}${ln(11,4,11,20)}${ln(15,4,15,20)}${ln(21,4,21,20)}`,fibfan:`${ln(4,20,21,4)}${ln(4,20,21,10)}${ln(4,20,21,15)}${ln(4,20,14,4)}${ln(4,20,21,20)}`,fibcircle:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="2.2"/>',fibspiral:'<path d="M12 12a2 2 0 012-2 4 4 0 014 4 7 7 0 01-7 7 11 11 0 01-11-11"/>',fibarcs:'<path d="M5 20a15 15 0 0115-15M5 20a10 10 0 0110-10M5 20a5 5 0 015-5"/>',gannbox:`<rect x="3.5" y="3.5" width="17" height="17"/>${ln(3.5,3.5,20.5,20.5)}${ln(3.5,20.5,20.5,3.5)}${ln(12,3.5,12,20.5,dash)}${ln(3.5,12,20.5,12,dash)}`,gannfan:`${ln(4,20,21,3)}${ln(4,20,21,9)}${ln(4,20,21,14)}${ln(4,20,15,3)}${ln(4,20,9,3)}`,cyclelines:`${ln(5,4,5,20)}${ln(11,4,11,20)}${ln(17,4,17,20)}<path d="M5 12h12" stroke-dasharray="2 2"/>`,xabcd:`<path d="M3 17l5-11 5 8 4-10 4 12"/>${ln(8,6,13,14,dash)}`,
 cypher:`<path d="M3 19l5-10 4 5 5-9 4 11"/>${ln(3,19,17,5,dash)}${d(17,5,1.2)}`,
 threedrives:'<path d="M2 20l4-6 3 3 4-8 3 3 5-8M6 14h1m6-5h1m7-5h1"/>',
+gartley:`<path d="M2 18l4-12 4 7 4-5 4 8"/>${ln(2,18,18,16,dash)}`,
+bat:`<path d="M2 19l4-13 4 6 4-4 4 10"/>${ln(2,19,18,18,dash)}`,
+altbat:`<path d="M2 18l4-12 4 5 4-4 5 12"/>${ln(2,18,19,19,dash)}`,
+butterfly:`<path d="M2 15l4-9 4 7 4-6 5 13"/>${ln(6,6,19,20,dash)}`,
+crab:`<path d="M2 14l4-8 4 5 4-4 5 14"/>${ln(2,14,19,21,dash)}`,
+deepcrab:`<path d="M2 14l4-9 4 8 4-6 5 14"/>${ln(2,14,19,21,dash)}`,
+shark:`<path d="M2 17l4-8 4 5 4-10 5 13"/>${ln(2,17,19,17,dash)}`,
+nenstar:`<path d="M2 16l4-10 4 6 4-8 5 14"/>${ln(6,6,14,4,dash)}`,
+fivezero:`<path d="M2 18l3-7 3 5 4-11 4 10 4-6"/>${ln(8,16,20,9,dash)}`,
+wolfe:`<path d="M3 16l4-9 4 7 4-6 5 5"/>${ln(3,16,21,8,dash)}`,
+ihns:`<path d="M2 7l3 6 3-5 4 11 4-11 3 5 3-6"/>${ln(5,8,19,8,dash)}`,
+doubletop:`<path d="M2 19l4-13 5 9 5-9 5 13"/>${ln(2,15,22,15,dash)}`,
+doublebot:`<path d="M2 5l4 13 5-9 5 9 5-13"/>${ln(2,9,22,9,dash)}`,
+tripletop:`<path d="M2 19l3-12 3 8 4-8 4 8 3-8 3 12"/>${ln(2,15,22,15,dash)}`,
+triplebot:`<path d="M2 5l3 12 3-8 4 8 4-8 3 8 3-12"/>${ln(2,9,22,9,dash)}`,
+bullflag:`<path d="M5 20V6l14 4v6L5 12"/>`,
+bearflag:`<path d="M5 4v14l14-4V8L5 12"/>`,
+pennant:`<path d="M5 20V5l15 5-15 5"/>`,
+fallingwedge:`<path d="M3 5l18 9M3 13l18 4"/>`,
+risingwedge:`<path d="M3 19l18-9M3 11l18-4"/>`,
+asctriangle:`<path d="M3 7h18M3 18L21 7"/>`,
+desctriangle:`<path d="M3 17h18M3 6l18 11"/>`,
+cuphandle:`<path d="M3 8c0 10 11 10 11 0 1 4 4 4 7 1"/>${ln(3,8,21,8,dash)}`,
+broadening:`<path d="M3 10L21 4M3 14l18 6"/>`,
 timecycles:'<path d="M2 17q3.3-12 6.6 0 3.4-12 6.8 0 3.3-12 6.6 0"/>',
 sinewave:'<path d="M2 12c3.3-9.5 6.7-9.5 10 0s6.7 9.5 10 0"/>',abcd:`<path d="M3 18l6-12 6 10 6-12"/>${ln(9,6,21,4,dash)}`,triangleptn:'<path d="M3 5l7 5-7 5M3 5l18 5M3 15l18-5" />',hns:`<path d="M2 17l3-6 3 5 4-11 4 11 3-5 3 6"/>${ln(2,16,22,16,dash)}`,elliott5:`<path d="M2 19l4-5 3 2 5-9 3 5 5-8"/>${d(2,19,1.2)}`,elliott3:'<path d="M3 5l6 8 4-4 8 10"/>',elliotttri:'<path d="M3 17l5-10 4 7 3-6 2 4 2-2"/>',elliottwxy:'<path d="M3 17l5-10 4 7 5-9 4 10"/>',
 elliottwxyxz:'<path d="M2 6l4 10 4-6 4 9 4-5 4 7"/>',longpos:`<rect x="4" y="4" width="16" height="8" fill="rgba(8,153,129,.35)"/><rect x="4" y="12" width="16" height="7" fill="rgba(242,54,69,.35)"/>${ln(4,12,20,12)}`,shortpos:`<rect x="4" y="12" width="16" height="8" fill="rgba(8,153,129,.35)"/><rect x="4" y="5" width="16" height="7" fill="rgba(242,54,69,.35)"/>${ln(4,12,20,12)}`,forecast:`${ln(4,18,19,7,dash)}<path d="M19 7l-5 .5M19 7l-1.5 5"/><rect x="4" y="7" width="15" height="11" opacity=".35"/>`,daterange:`${ln(5,4,5,20)}${ln(19,4,19,20)}${ln(5,12,19,12)}<path d="M8 9.5L5 12l3 2.5M16 9.5l3 2.5-3 2.5"/>`,pricerange:`${ln(4,5,20,5)}${ln(4,19,20,19)}${ln(12,5,12,19)}<path d="M9.5 8L12 5l2.5 3M9.5 16l2.5 3 2.5-3"/>`,datepricerange:`<rect x="4.5" y="5.5" width="15" height="13" stroke-dasharray="2 2"/>${ln(12,5.5,12,18.5)}${ln(4.5,12,19.5,12)}`,brush:'<path d="M3 20c3 0 4-2 4-4s2-3 3-2 0 3-1.5 4.2C7 19.4 5 20 3 20zM10 14L20 4l1.5 1.5L12 15.5"/>',highlighter:'<path d="M9 13l6-6 4 4-6 6zM9 13l-3 5 3 .5 4-2.5M3 21h8" />',rect:'<rect x="4" y="6" width="16" height="12" rx=".5"/>',rotrect:'<path d="M5 12l7-8 8 7-7 8z" transform="rotate(-8 12 12)"/>',circle:'<circle cx="12" cy="12" r="8"/>',ellipse:'<ellipse cx="12" cy="12" rx="9" ry="6"/>',triangle:'<path d="M12 4L21 19H3z"/>',arc:'<path d="M4 18Q12 0 20 18"/>',polygon:'<path d="M12 3l8 6-3 11H7L4 9z"/>',polyline:'<path d="M3 18l6-9 5 6 7-10"/>',path:'<path d="M3 18l6-9 5 6 5-8"/><path d="M20 4v5M20 4h-5"/>',curve:'<path d="M4 19Q6 5 20 6"/>',doublecurve:'<path d="M3 18C12 18 12 6 21 6"/>',text:'<path d="M5 6V4.5h14V6M12 4.5V20M9 20h6"/>',note:'<path d="M5 4h14v11l-5 5H5z"/><path d="M14 20v-5h5M8 9h8M8 12.5h5"/>',comment:'<path d="M4 5h16v11H11l-4 4v-4H4z"/>',callout:`<rect x="9" y="3.5" width="12" height="8" rx="1.5"/>${ln(9,9,4,19)}<circle cx="4" cy="19" r="1.8" fill="currentColor"/>`,pricelabel:`<path d="M3 12l5-5h12v10H8z"/>${d(8.6,12,1.2)}`,flag:`${ln(6,3,6,21)}<path d="M6 4h12l-3 4 3 4H6" fill="currentColor" fill-opacity=".3"/>`,arrowup:'<path d="M12 4l7 8h-4.5v8h-5v-8H5z" fill="currentColor" fill-opacity=".3"/>',arrowdown:'<path d="M12 20l-7-8h4.5V4h5v8H19z" fill="currentColor" fill-opacity=".3"/>',emoji:`<circle cx="12" cy="12" r="9"/><path d="M8 14.5s1.5 2.5 4 2.5 4-2.5 4-2.5"/>${d(9,10,1.1)}${d(15,10,1.1)}`,measure:'<rect x="3" y="8" width="18" height="8" rx="1.5" transform="rotate(-35 12 12)"/><path d="M8 11.5l1.4 1M11 9.4l1.4 1M14 7.3l1.4 1" />',zoomin:`<circle cx="10.5" cy="10.5" r="6.5"/>${ln(15.5,15.5,21,21)}${ln(10.5,8,10.5,13)}${ln(8,10.5,13,10.5)}`,zoomout:`<circle cx="10.5" cy="10.5" r="6.5"/>${ln(15.5,15.5,21,21)}${ln(8,10.5,13,10.5)}`,magnet:`<path d="M5 3v9a7 7 0 0014 0V3h-4.5v9a2.5 2.5 0 01-5 0V3z"/>${ln(5,7,9.5,7)}${ln(14.5,7,19,7)}`,stay:'<path d="M4 20l3-.8L19 7.2 16.8 5 4.8 17z"/><path d="M14.5 7.5l2 2"/><path d="M16 21h5M18.5 18.5v5" transform="translate(0 -3) scale(.7) translate(7 5)"/>',lock:'<rect x="5" y="11" width="14" height="9.5" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',unlock:'<rect x="5" y="11" width="14" height="9.5" rx="2"/><path d="M8 11V8a4 4 0 017.5-2"/>',eye:'<path d="M2 12s3.7-7 10-7 10 7 10 7-3.7 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',eyeoff:'<path d="M3 3l18 18M10.6 5.1A10 10 0 0112 5c6.3 0 10 7 10 7a17 17 0 01-3.2 4M6.5 6.6A16.600 16.600 0 002 12s3.700 7 10 7a9.700 9.700 0 004.200-.9M9.900 9.900a3 3 0 004.200 4.200"/>',undo:'<path d="M9 8H15a5 5 0 010 10H8"/><path d="M12 4.500L8 8l4 3.500"/>',redo:'<path d="M15 8H9a5 5 0 000 10h7"/><path d="M12 4.500L16 8l-4 3.500"/>',trash:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',tree:'<path d="M4 5h6M7 5v14M7 12h5M7 19h5"/><rect x="13" y="9.500" width="7" height="5" rx="1"/><rect x="13" y="16.500" width="7" height="5" rx="1"/><rect x="10" y="2.500" width="5" height="5" rx="1" transform="translate(-9 -.500) scale(1)"/>',fullscreen:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',exitfs:'<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>',chevron:'<path d="M9 6l6 6-6 6"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M19.400 15a1.700 1.700 0 00.300 1.800l.1.100a2 2 0 11-2.800 2.800l-.1-.1a1.700 1.700 0 00-1.800-.3 1.700 1.700 0 00-1 1.500V21a2 2 0 01-4 0v-.1a1.700 1.700 0 00-1.100-1.500 1.700 1.700 0 00-1.800.3l-.1.100a2 2 0 11-2.800-2.800l.1-.1a1.700 1.700 0 00.3-1.800 1.700 1.700 0 00-1.500-1H3a2 2 0 010-4h.1a1.700 1.700 0 001.500-1.100 1.700 1.700 0 00-.3-1.800l-.1-.1a2 2 0 112.800-2.800l.1.100a1.700 1.700 0 001.800.3H9a1.700 1.700 0 001-1.500V3a2 2 0 014 0v.1a1.700 1.700 0 001 1.500 1.700 1.700 0 001.800-.3l.1-.1a2 2 0 112.800 2.800l-.1.100a1.700 1.700 0 00-.3 1.800V9a1.700 1.700 0 001.500 1H21a2 2 0 010 4h-.1a1.700 1.700 0 00-1.500 1z"/>',copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2"/>',camera:'<path d="M3 8a2 2 0 012-2h2l1.500-2h7L17 6h2a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><circle cx="12" cy="13" r="3.500"/>',close:'<path d="M6 6l12 12M18 6L6 18"/>',plus:'<path d="M12 5v14M5 12h14"/>',minus:'<path d="M5 12h14"/>',reset:'<path d="M4 12a8 8 0 108-8 8 8 0 00-6 2.700M4 4v4h4"/>',search:`<circle cx="11" cy="11" r="6.500"/>${ln(16,16,21,21)}`,indicators:'<path d="M3 17l5-6 4 3 5-8 4 5"/>',layers:'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',star:'<path d="M12 3l2.700 5.600 6.100.9-4.400 4.300 1 6.100L12 17l-5.400 2.900 1-6.100L3.200 9.500l6.100-.9z"/>',front:'<rect x="8" y="8" width="12" height="12" rx="1.500" fill="currentColor" fill-opacity=".4"/><path d="M16 8V5a1 1 0 00-1-1H5a1 1 0 00-1 1v10a1 1 0 001 1h3"/>',back:'<rect x="4" y="4" width="12" height="12" rx="1.500" fill="currentColor" fill-opacity=".4"/><path d="M8 20h11a1 1 0 001-1V9a1 1 0 00-1-1h-3"/>',fill:'<path d="M5 12l7-8 8 8-7 8z"/><path d="M20 15s2 2.200 2 3.500a2 2 0 01-4 0c0-1.300 2-3.500 2-3.500z" fill="currentColor"/>',line:'<path d="M4 20L20 4"/>',tfm:'<path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="9"/>',candle:`${ln(7,3,7,21)}<rect x="4.500" y="7" width="5" height="9" fill="currentColor" fill-opacity=".35"/>${ln(17,5,17,19)}<rect x="14.500" y="9" width="5" height="7" />`,bar:`${ln(7,4,7,20)}${ln(4,8,7,8)}${ln(7,15,10,15)}${ln(17,5,17,19)}${ln(14,10,17,10)}${ln(17,14,20,14)}`,hollow:`${ln(7,3,7,21)}<rect x="4.500" y="7" width="5" height="9"/>${ln(17,5,17,19)}<rect x="14.500" y="9" width="5" height="7" fill="currentColor" fill-opacity=".5"/>`,heikin:`${ln(7,4,7,20)}<rect x="4.500" y="8" width="5" height="8" fill="currentColor" fill-opacity=".35"/>${ln(17,3,17,18)}<rect x="14.500" y="6" width="5" height="8"/>`,area:'<path d="M3 17l5-6 4 3 5-8 4 5v8H3z" fill="currentColor" fill-opacity=".25"/>',disjoint:`${ln(3,16,18,5)}${ln(6,20,21,15)}${ln(4.5,18,19.5,10,dash)}`,insidepitchfork:`${ln(4,19,14,5)}${ln(9,12,21,8)}${ln(4,19,20,14)}${ln(14,5,21,3)}${ln(9,12,17,19,dash)}`,fibtrendtime:`${ln(4,18,9,8,dash)}${ln(9,8,13,13,dash)}${ln(13,4,13,20)}${ln(17,4,17,20)}${ln(21,4,21,20)}`,fibwedge:`${ln(4,19,20,6)}${ln(4,19,20,19)}<path d="M10 19a6 6 0 00-1.6-4.2M14.5 19a10.5 10.5 0 00-2.8-7.4M19 19a15 15 0 00-4-10.5"/>`,gannsqfixed:`<rect x="4" y="4" width="16" height="16"/>${ln(4,4,20,20)}${ln(4,20,20,4)}<path d="M4 20a16 16 0 0116-16" stroke-dasharray="2 2"/>`,gannsquare:`<rect x="3.5" y="5" width="17" height="14"/>${ln(3.5,5,20.5,19)}${ln(3.5,19,20.5,5)}${ln(12,5,12,19,dash)}${ln(3.5,12,20.5,12,dash)}`,barspattern:`${ln(6,7,6,17)}<rect x="4.5" y="10" width="3" height="4"/>${ln(12,5,12,15)}<rect x="10.5" y="7" width="3" height="5"/>${ln(18,9,18,19)}<rect x="16.5" y="11" width="3" height="5" stroke-dasharray="2 1"/>`,ghostfeed:`${ln(5,9,5,17,dash)}${ln(10,6,10,15,dash)}${ln(15,10,15,18,dash)}${ln(20,5,20,14,dash)}`,sector:`${ln(4,19,19,19)}${ln(4,19,15,6)}<path d="M19 19A15 15 0 0015 6"/>`,anchoredvwap:`<circle cx="5" cy="17" r="2.2" fill="currentColor"/><path d="M5 17c4-2 6-6 9-6s4-3 7-5"/><path d="M5 17c4-5 7-8 16-11" stroke-dasharray="2 2" opacity=".6"/>`,frvp:`${ln(4,4,4,20)}<rect x="4" y="6" width="8" height="2.5" fill="currentColor" fill-opacity=".4"/><rect x="4" y="10.5" width="15" height="2.5" fill="currentColor" fill-opacity=".6"/><rect x="4" y="15" width="10" height="2.5" fill="currentColor" fill-opacity=".4"/>${ln(4,11.7,21,11.7)}`,avp:`${ln(5,4,5,20)}<circle cx="5" cy="18" r="2" fill="currentColor"/><rect x="5" y="6" width="10" height="2.5" fill="currentColor" fill-opacity=".45"/><rect x="5" y="10.5" width="14" height="2.5" fill="currentColor" fill-opacity=".7"/><rect x="5" y="15" width="7" height="2.5" fill="currentColor" fill-opacity=".45"/>`,pricenote:`<circle cx="5" cy="18" r="2" fill="currentColor"/>${ln(5,18,11,11)}<rect x="10" y="4" width="11" height="7" rx="1.5"/>`,pin:`${ln(12,12,12,21)}<circle cx="12" cy="8" r="4" fill="currentColor" fill-opacity=".3"/>`,table:`<rect x="3.5" y="5" width="17" height="14" rx="1"/>${ln(3.5,9.5,20.5,9.5)}${ln(3.5,14.5,20.5,14.5)}${ln(10,5,10,19)}${ln(15.5,5,15.5,19)}`,signpost:`${ln(12,12,12,21)}<rect x="4" y="4" width="16" height="8" rx="1.5" fill="currentColor" fill-opacity=".2"/>`,templates:`<rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/>`,bell:`<path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/>`,},ICONS=I;return __toCommonJS(entry_exports);})();
@@ -10743,12 +11067,13 @@ const referenceDrawingMenus = {
   ],
   fib:[
     ["FİBONACCİ",[["fibretr","Fib düzeltmesi"],["fibext","Trend Fib uzatması"],["fibchannel","Fib kanalı"],["fibtimezone","Fib zaman bölgesi"],["fibfan","Fib direnç fanı"],["fibtrendtime","Trend Fib zamanı"],["fibcircle","Fib çemberleri"],["fibspiral","Fib sarmalı"],["fibarcs","Fib direnç yayları"],["fibwedge","Fib takozu"]]],
+    ["DÖNGÜLER",[["cyclelines","Döngüsel çizgiler"],["timecycles","Zaman döngüleri"],["sinewave","Sinüs çizgisi"]]],
     ["GANN",[["gannbox","Gann kutusu"],["gannsqfixed","Sabit Gann karesi"],["gannsquare","Gann karesi"],["gannfan","Gann fanı"]]],
   ],
   pattern:[
-    ["GRAFİK DESENLERİ",[["xabcd","XABCD deseni"],["cypher","Cypher formasyonu"],["hns","Omuz baş omuz"],["abcd","ABCD deseni"],["triangleptn","Üçgen deseni"],["threedrives","Üç basamak deseni"]]],
-    ["ELLİOTT DALGALARI",[["elliott5","Elliott dürtü (1-5)"],["elliott3","Elliott düzeltme (ABC)"],["elliotttri","Elliott üçgen (ABCDE)"],["elliottwxy","Elliott çift (WXY)"],["elliottwxyxz","Elliott üçlü (WXYXZ)"]]],
-    ["DÖNGÜLER",[["cyclelines","Döngüsel çizgiler"],["timecycles","Zaman döngüleri"],["sinewave","Sinüs çizgisi"]]],
+    ["HARMONİK DESENLER",[["xabcd","XABCD Deseni"],["abcd","ABCD Deseni"],["gartley","Gartley"],["bat","Yarasa (Bat)"],["altbat","Alt Yarasa"],["butterfly","Kelebek (Butterfly)"],["crab","Yengeç (Crab)"],["deepcrab","Derin Yengeç"],["cypher","Cypher"],["shark","Köpekbalığı (Shark)"],["nenstar","Nen Star"],["fivezero","5-0 Formasyonu"],["threedrives","Üç Basamak"],["wolfe","Wolfe Dalgası"]]],
+    ["FORMASYONLAR",[["hns","OBO (Omuz Baş Omuz)"],["ihns","TOBO (Ters OBO)"],["doubletop","İkili Tepe (M)"],["doublebot","İkili Dip (W)"],["tripletop","Üçlü Tepe"],["triplebot","Üçlü Dip"],["bullflag","Boğa Bayrağı"],["bearflag","Ayı Bayrağı"],["pennant","Flama (Pennant)"],["fallingwedge","Düşen Takoz"],["risingwedge","Yükselen Takoz"],["triangleptn","Simetrik Üçgen"],["asctriangle","Yükselen Üçgen"],["desctriangle","Alçalan Üçgen"],["cuphandle","Fincan Kulp"],["broadening","Genişleyen Üçgen"]]],
+    ["ELLİOTT DALGALARI",[["elliott5","Elliott Dürtü (1-5)"],["elliott3","Elliott Düzeltme (ABC)"],["elliotttri","Elliott Üçgen (ABCDE)"],["elliottwxy","Elliott Çift (WXY)"],["elliottwxyxz","Elliott Üçlü (WXYXZ)"]]],
   ],
   forecast:[
     ["TAHMİN",[["longpos","Uzun pozisyon"],["shortpos","Kısa pozisyon"],["forecast","Pozisyon tahmini"],["barspattern","Çubuk deseni"],["ghostfeed","Hayalet çubuklar"],["sector","Projeksiyon"]]],
@@ -28072,14 +28397,20 @@ window.__pcMobBridge = {
     isCursor: isChartCursor(),
     keepDraw: !!state.keepDraw,
     lockAll: !!state.lockAll,
-    hidden: !state.showDraw,
+    hidden: !state.showDraw || !!state.hideInd,
+    showDraw: !!state.showDraw,
+    hideInd: !!state.hideInd,
     magnet: (state.magnetMode && state.magnetMode !== 'off') || !!state.magnet,
+    magnetMode: state.magnetMode || (state.magnet ? 'weak' : 'off'),
     emoji: state.emoji || '🚀',
     favorites: Array.isArray(state.favoriteDrawTools) ? state.favoriteDrawTools.slice() : []
   }),
   getDrawCatalog: () => {
     const iconOf = (id) => DE.ICONS[id] || DE.ICONS.trendline || '';
     const flattenMenu = (key) => (referenceDrawingMenus[key] || []).flatMap(([, items]) => items.map(([id, label]) => ({ id, label, icon: iconOf(id) })));
+    const sectionItems = (key, secNames) => (referenceDrawingMenus[key] || [])
+      .filter(([sec]) => secNames.includes(sec))
+      .flatMap(([, items]) => items.map(([id, label]) => ({ id, label, icon: iconOf(id) })));
     const labelOf = (id) => {
       for (const key of Object.keys(referenceDrawingMenus)) {
         for (const [, items] of referenceDrawingMenus[key]) {
@@ -28093,8 +28424,11 @@ window.__pcMobBridge = {
       groups: [
         { id: 'fav', label: '★ Favoriler', items: [] },
         { id: 'lines', label: 'Trend Çizgileri', items: flattenMenu('lines') },
-        { id: 'fib', label: 'Fibonacci & Gann', items: flattenMenu('fib') },
-        { id: 'pattern', label: 'Formasyonlar', items: flattenMenu('pattern') },
+        { id: 'fib', label: 'Fibonacci', items: sectionItems('fib', ['FİBONACCİ', 'DÖNGÜLER']) },
+        { id: 'gann', label: 'Gann', items: sectionItems('fib', ['GANN']) },
+        { id: 'elliott', label: 'Elliott', items: sectionItems('pattern', ['ELLİOTT DALGALARI']) },
+        { id: 'harmonic', label: 'Harmonik', items: sectionItems('pattern', ['HARMONİK DESENLER']) },
+        { id: 'formation', label: 'Formasyon', items: sectionItems('pattern', ['FORMASYONLAR']) },
         { id: 'forecast', label: 'Tahmin & Ölçüm', items: flattenMenu('forecast') },
         { id: 'shapes', label: 'Fırça & Şekiller', items: flattenMenu('shapes') },
         { id: 'text', label: 'Metin & Notlar', items: flattenMenu('text') },
@@ -28111,6 +28445,36 @@ window.__pcMobBridge = {
       iconOf,
       labelOf
     };
+  },
+  setMagnetMode: (mode) => {
+    const next = (state.magnetMode === mode) ? 'off' : mode;
+    state.magnetMode = next;
+    state.magnet = next !== 'off';
+    saveState();
+    renderLeftTools();
+    sched();
+    toast('Mıknatıs: ' + (next === 'off' ? 'Kapalı' : next === 'weak' ? 'Zayıf' : 'Güçlü'));
+  },
+  toggleVisibility: (kind) => {
+    if (kind === 'draw') state.showDraw = !state.showDraw;
+    else if (kind === 'ind') state.hideInd = !state.hideInd;
+    else {
+      const hideAll = !(!state.showDraw && state.hideInd);
+      state.showDraw = !hideAll;
+      state.hideInd = hideAll;
+    }
+    saveState();
+    renderLeftTools();
+    sched();
+  },
+  toggleFavoriteDrawTool: (id) => {
+    if (!id) return false;
+    const current = Array.isArray(state.favoriteDrawTools) ? state.favoriteDrawTools.slice() : [];
+    const exists = current.includes(id);
+    state.favoriteDrawTools = exists ? current.filter(x => x !== id) : [...current, id];
+    saveState();
+    renderLeftTools();
+    return !exists;
   },
   setEmoji: (em) => { state.emoji = em; saveState(); setTool('emoji'); renderLeftTools(); },
   setTool: (id) => {
@@ -28421,8 +28785,8 @@ window.__pcMobBridge = {
       <ellipse cx="20" cy="20" rx="13.4" ry="17.6" stroke-width="1" stroke-opacity=".42"/>
       <path d="M2.4 20Q20 22.8 37.6 20M5.4 11.4Q20 14 34.6 11.4M5.4 28.6Q20 26 34.6 28.6" stroke-width="1" stroke-opacity=".42"/>
       <path d="M32.45 7.55V32.45H7.55" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M7.55 32.45L13.8 13.8L32.45 7.55L26.2 26.2Z" stroke-width="1.85" stroke-linejoin="round"/>
-      <circle cx="20" cy="20" r="5.8" stroke-width="1.5"/>
+      <path d="M7.55 32.45L13.8 13.8L32.45 7.55L26.2 26.2Z" fill="#16a34a" fill-opacity="0.9" stroke="#22c55e" stroke-width="1.85" stroke-linejoin="round"/>
+      <circle cx="20" cy="20" r="5.8" fill="#ef4444" stroke="#dc2626" stroke-width="1.5"/>
     </svg>
   </button>
   <div class="mob-undo-row">
@@ -28656,6 +29020,7 @@ window.__pcMobBridge = {
   function closeSheet() {
     sheet.classList.remove('open', 'draw-mode');
     backdrop.classList.remove('open');
+    if (typeof closeDrawQuickPop === 'function') closeDrawQuickPop();
     if (byId('pcMobSheetHeadTools')) byId('pcMobSheetHeadTools').innerHTML = '';
     if (['draw','settings','tfset'].includes(activeMobPanel)) activeMobPanel = null;
   }
@@ -28669,6 +29034,7 @@ window.__pcMobBridge = {
     byId('pcMobTradeDrawer')?.classList.remove('open');
     sheet.classList.remove('open', 'draw-mode');
     backdrop.classList.remove('open');
+    if (typeof closeDrawQuickPop === 'function') closeDrawQuickPop();
     if (byId('pcMobSheetHeadTools')) byId('pcMobSheetHeadTools').innerHTML = '';
     byId('pcMobRadarBtn')?.classList.remove('on');
     byId('pcMobSettingsBtn')?.classList.remove('on');
@@ -28893,6 +29259,68 @@ window.__pcMobBridge = {
   const MOST_USED_FAVS = ['trendline','hline','fibretr','parchannel','rect','longpos','shortpos','ray','arrowline','brush','text','pricerange'];
   let drawTabsScrollLeft = 0;
 
+  let drawQuickPopEl = null;
+  let drawQuickPopKind = null;
+  function closeDrawQuickPop() {
+    if (drawQuickPopEl) { drawQuickPopEl.remove(); drawQuickPopEl = null; }
+    drawQuickPopKind = null;
+  }
+  function openDrawQuickPop(kind, anchorBtn, ds) {
+    if (drawQuickPopKind === kind && drawQuickPopEl) { closeDrawQuickPop(); return; }
+    closeDrawQuickPop();
+    const pop = document.createElement('div');
+    pop.className = 'dm-quick-pop';
+    pop.setAttribute('role', 'menu');
+    if (kind === 'magnet') {
+      const mm = ds.magnetMode || 'off';
+      pop.innerHTML =
+        `<button type="button" class="${mm==='strong'?'on':''}" data-mdmag="strong">Güçlü</button>` +
+        `<button type="button" class="${mm==='weak'?'on':''}" data-mdmag="weak">Zayıf</button>`;
+    } else if (kind === 'hide') {
+      const allHidden = !ds.showDraw && !!ds.hideInd;
+      pop.innerHTML =
+        `<button type="button" class="${!ds.showDraw?'on':''}" data-mdvis="draw">Çizimler</button>` +
+        `<button type="button" class="${ds.hideInd?'on':''}" data-mdvis="ind">Gösterge</button>` +
+        `<button type="button" class="${allHidden?'on':''}" data-mdvis="all">Hepsi</button>`;
+    }
+    document.body.appendChild(pop);
+    drawQuickPopEl = pop;
+    drawQuickPopKind = kind;
+    const rect = anchorBtn.getBoundingClientRect();
+    const pw = Math.max(pop.offsetWidth || 100, Math.round(rect.width));
+    pop.style.minWidth = pw + 'px';
+    const vw = window.innerWidth || 360;
+    const vh = window.innerHeight || 640;
+    const left = Math.max(8, Math.min(vw - pw - 8, rect.left + (rect.width - pw) / 2));
+    const bottom = Math.max(8, vh - rect.top + 6);
+    pop.style.left = Math.round(left) + 'px';
+    pop.style.bottom = Math.round(bottom) + 'px';
+    requestAnimationFrame(() => { if (drawQuickPopEl === pop) pop.classList.add('open'); });
+    pop.addEventListener('click', ev => {
+      const b = api();
+      const magBtn = ev.target.closest('[data-mdmag]');
+      if (magBtn) {
+        b?.setMagnetMode?.(magBtn.dataset.mdmag);
+        closeDrawQuickPop();
+        renderDrawSheet(true);
+        syncMobBar();
+        return;
+      }
+      const visBtn = ev.target.closest('[data-mdvis]');
+      if (visBtn) {
+        b?.toggleVisibility?.(visBtn.dataset.mdvis);
+        closeDrawQuickPop();
+        renderDrawSheet(true);
+        syncMobBar();
+      }
+    });
+  }
+  document.addEventListener('pointerdown', ev => {
+    if (!drawQuickPopEl) return;
+    if (ev.target.closest('.dm-quick-pop') || ev.target.closest('#pcMobSheetHeadTools [data-mdquick]')) return;
+    closeDrawQuickPop();
+  });
+
   function drawQuickHeadHtml(ds) {
     const magSvg = '<svg viewBox="0 0 24 24"><path d="M6 14V9.5a6 6 0 0 1 12 0V14"/><path d="M9.5 14V9.5a2.5 2.5 0 0 1 5 0V14"/><path d="M6 14h3.5M14.5 14H18"/></svg>';
     const eyeSvg = ds.hidden
@@ -28900,7 +29328,7 @@ window.__pcMobBridge = {
       : '<svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-7 9.5-7 9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7Z"/><circle cx="12" cy="12" r="2.8"/></svg>';
     const measSvg = '<svg viewBox="0 0 24 24"><path d="M4.2 15.6 15.6 4.2l4.2 4.2L8.4 19.8Z"/><path d="m12.5 7.3 1.8 1.8M9.8 10l1.4 1.4M7.1 12.7l1.8 1.8"/></svg>';
     return `<button type="button" class="dm-qbtn ${ds.magnet?'on':''}" data-mdquick="magnet" title="Mıknatıs" aria-label="Mıknatıs">${magSvg}<span>Mıknatıs</span></button>` +
-           `<button type="button" class="dm-qbtn ${ds.hidden?'on':''}" data-mdquick="hide" title="Çizim Görünürlüğü" aria-label="Görünürlük">${eyeSvg}<span>${ds.hidden?'Gizli':'Görünür'}</span></button>` +
+           `<button type="button" class="dm-qbtn dm-qbtn-vis ${ds.hidden?'on':''}" data-mdquick="hide" title="Görünürlük" aria-label="Görünürlük">${eyeSvg}<span>Görünürlük</span></button>` +
            `<button type="button" class="dm-qbtn ${ds.tool==='measure'?'on':''}" data-mdquick="measure" title="Ölçüm Aracı" aria-label="Ölçüm">${measSvg}<span>Ölçüm</span></button>`;
   }
 
@@ -28922,8 +29350,9 @@ window.__pcMobBridge = {
       ).join('')}</div>`;
     }
     let items = grp.items || [];
+    const favSet = new Set(Array.isArray(ds.favorites) ? ds.favorites : []);
     if (grp.id === 'fav') {
-      const favIds = [...new Set([...(ds.favorites || []), ...MOST_USED_FAVS])].slice(0, 12);
+      const favIds = favSet.size > 0 ? [...favSet] : MOST_USED_FAVS;
       items = favIds.map(id => ({ id, label: cat.labelOf(id), icon: cat.iconOf(id) }));
     }
     const isTileOn = id => {
@@ -28932,11 +29361,16 @@ window.__pcMobBridge = {
       if (id === 'lockAll') return ds.lockAll;
       return ds.tool === id;
     };
+    const NON_FAV_TOOLS = new Set(['keep','lockAll','remove','zoomin','zoomout']);
+    const starSvg = '<svg viewBox="0 0 24 24"><path d="M12 2.8l2.85 5.77 6.37.93-4.61 4.49 1.09 6.34L12 17.34 6.3 20.33l1.09-6.34-4.61-4.49 6.37-.93z"/></svg>';
     const m = calcDrawGridMetrics(items.length);
     const styleStr = `--dm-cols:${m.cols};--dm-h:${m.h}px;--dm-ico:${m.ico}px;--dm-fs:${m.fs}px;--dm-gap:${m.gap}px`;
-    return `<div class="dm-grid" style="${styleStr}">${items.map(it =>
-      `<button type="button" class="dm-tile ${isTileOn(it.id)?'on':''}" data-mdtool="${it.id}" title="${it.label}"><svg viewBox="0 0 24 24">${it.icon}</svg><span>${it.label}</span></button>`
-    ).join('')}</div>`;
+    return `<div class="dm-grid" style="${styleStr}">${items.map(it => {
+      const canFav = grp.id !== 'actions' && !NON_FAV_TOOLS.has(it.id);
+      const isFav = canFav && favSet.has(it.id);
+      const favHtml = canFav ? `<i class="dm-fav-ico${isFav ? ' on' : ''}" aria-hidden="true">${starSvg}</i>` : '';
+      return `<button type="button" class="dm-tile ${isTileOn(it.id)?'on':''}" data-mdtool="${it.id}"${canFav ? ' data-mdfav="1"' : ''} title="${it.label}">${favHtml}<svg viewBox="0 0 24 24">${it.icon}</svg><span>${it.label}</span></button>`;
+    }).join('')}</div>`;
   }
 
   function bindFreeScrollStrip(el) {
@@ -28997,6 +29431,12 @@ window.__pcMobBridge = {
     if (!qb) return;
     const id = qb.dataset.mdquick;
     const b = api(); if (!b) return;
+    if (id === 'magnet' || id === 'hide') {
+      const ds = b.getDrawState ? b.getDrawState() : { magnetMode: 'off', showDraw: true, hideInd: false };
+      openDrawQuickPop(id, qb, ds);
+      return;
+    }
+    closeDrawQuickPop();
     b.setTool(id);
     if (id === 'measure') {
       closeSheet();
@@ -29151,7 +29591,107 @@ window.__pcMobBridge = {
     tradeDrawer?.classList.remove('open');
   });
 
-  byId('pcMobSheetBody').addEventListener('click', e => {
+  // 1-second long-press on mobile drawing tool buttons to add/remove favorites + mini popup next to button
+  let drawFavPressTimer = null;
+  let drawFavPressTile = null;
+  let drawFavStartX = 0, drawFavStartY = 0;
+  let drawFavSuppressClickUntil = 0;
+  let drawFavPopEl = null;
+  let drawFavPopTimer = null;
+
+  function showDrawFavPop(rect, text, added) {
+    if (drawFavPopTimer) { clearTimeout(drawFavPopTimer); drawFavPopTimer = null; }
+    if (drawFavPopEl) { drawFavPopEl.remove(); drawFavPopEl = null; }
+    const pop = document.createElement('div');
+    pop.className = 'dm-fav-pop' + (added ? '' : ' removed');
+    pop.setAttribute('role', 'status');
+    pop.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.85 5.77 6.37.93-4.61 4.49 1.09 6.34L12 17.34 6.3 20.33l1.09-6.34-4.61-4.49 6.37-.93z"/></svg><span>' + text + '</span>';
+    document.body.appendChild(pop);
+    drawFavPopEl = pop;
+    const pw = pop.offsetWidth || 128;
+    const ph = pop.offsetHeight || 28;
+    const vw = window.innerWidth || 360;
+    const vh = window.innerHeight || 640;
+    const gap = 6;
+    let left, top;
+    if (rect.right + gap + pw <= vw - 8) {
+      left = rect.right + gap;
+      top = rect.top + (rect.height - ph) / 2;
+    } else if (rect.left - gap - pw >= 8) {
+      left = rect.left - gap - pw;
+      top = rect.top + (rect.height - ph) / 2;
+    } else {
+      left = Math.max(8, Math.min(vw - pw - 8, rect.left + (rect.width - pw) / 2));
+      top = rect.top - ph - gap;
+      if (top < 8) top = rect.bottom + gap;
+    }
+    top = Math.max(8, Math.min(vh - ph - 8, top));
+    pop.style.left = Math.round(left) + 'px';
+    pop.style.top = Math.round(top) + 'px';
+    requestAnimationFrame(() => { if (drawFavPopEl === pop) pop.classList.add('show'); });
+    drawFavPopTimer = setTimeout(() => {
+      if (drawFavPopEl !== pop) return;
+      pop.classList.remove('show');
+      setTimeout(() => {
+        if (pop.parentNode) pop.remove();
+        if (drawFavPopEl === pop) drawFavPopEl = null;
+      }, 180);
+    }, 1500);
+  }
+
+  function cancelDrawFavPress() {
+    if (drawFavPressTimer) { clearTimeout(drawFavPressTimer); drawFavPressTimer = null; }
+    if (drawFavPressTile) { drawFavPressTile.classList.remove('holding'); drawFavPressTile = null; }
+  }
+
+  const sheetBodyEl = byId('pcMobSheetBody');
+  sheetBodyEl.addEventListener('pointerdown', e => {
+    const tile = e.target.closest('.dm-tile[data-mdtool][data-mdfav="1"]');
+    if (!tile) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    cancelDrawFavPress();
+    drawFavPressTile = tile;
+    drawFavStartX = e.clientX;
+    drawFavStartY = e.clientY;
+    tile.classList.add('holding');
+    const toolId = tile.dataset.mdtool;
+    drawFavPressTimer = setTimeout(() => {
+      drawFavPressTimer = null;
+      const targetTile = drawFavPressTile;
+      drawFavPressTile = null;
+      if (!targetTile || !targetTile.isConnected) return;
+      targetTile.classList.remove('holding');
+      drawFavSuppressClickUntil = Date.now() + 500;
+      const rect = targetTile.getBoundingClientRect();
+      const b = api();
+      if (!b?.toggleFavoriteDrawTool) return;
+      const added = b.toggleFavoriteDrawTool(toolId);
+      try { navigator.vibrate?.(18); } catch {}
+      if (drawCat === 'fav') {
+        const wrap = byId('pcMobDrawGridWrap');
+        const prevScroll = wrap ? wrap.scrollTop : 0;
+        renderDrawSheet(true);
+        const wrapAfter = byId('pcMobDrawGridWrap');
+        if (wrapAfter) wrapAfter.scrollTop = prevScroll;
+      } else {
+        targetTile.querySelector('.dm-fav-ico')?.classList.toggle('on', !!added);
+      }
+      showDrawFavPop(rect, added ? 'Favorilere eklendi' : 'Favorilerden çıkarıldı', !!added);
+    }, 1000);
+  });
+  sheetBodyEl.addEventListener('pointermove', e => {
+    if (!drawFavPressTimer) return;
+    if (Math.hypot(e.clientX - drawFavStartX, e.clientY - drawFavStartY) > 10) cancelDrawFavPress();
+  });
+  sheetBodyEl.addEventListener('pointerup', cancelDrawFavPress);
+  sheetBodyEl.addEventListener('pointercancel', cancelDrawFavPress);
+  sheetBodyEl.addEventListener('pointerleave', cancelDrawFavPress);
+  sheetBodyEl.addEventListener('scroll', cancelDrawFavPress, true);
+  sheetBodyEl.addEventListener('contextmenu', e => {
+    if (e.target.closest('.dm-tile[data-mdtool][data-mdfav="1"]')) e.preventDefault();
+  });
+
+  sheetBodyEl.addEventListener('click', e => {
     const b = api();
     if (e.target.closest('#pcMobCustTfAdd')) {
       const v = parseInt(byId('pcMobCustTfVal')?.value, 10);
@@ -29181,6 +29721,7 @@ window.__pcMobBridge = {
     }
     const dt = e.target.closest('[data-mdtool]');
     if (dt) {
+      if (Date.now() < drawFavSuppressClickUntil) { drawFavSuppressClickUntil = 0; return; }
       const id = dt.dataset.mdtool;
       b?.setTool(id);
       if (['keep','lockAll','hide','magnet','zoomin','zoomout'].includes(id)) { renderDrawSheet(true); syncMobBar(); return; }
