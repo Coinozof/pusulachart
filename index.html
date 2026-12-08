@@ -417,7 +417,7 @@ td{padding:4.5px 7px;border-bottom:1px solid var(--line)}
   border-top:1px solid var(--line);font:10.5px var(--mono);color:var(--muted);background:var(--panel);
 }
 .status .sp{flex:1}
-.toasts{position:fixed;z-index:98;right:14px;bottom:32px;display:flex;flex-direction:column;gap:6px;max-width:min(340px,calc(100vw - 28px))}
+.toasts{display:none!important;pointer-events:none!important}
 .toast{padding:9px 12px;border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;background:var(--panel2);box-shadow:0 10px 28px rgba(0,0,0,.4);font-size:12px}
 
 /* MOBILE BOTTOM DOCK & RESPONSIVE */
@@ -2729,7 +2729,7 @@ header.top #tfs button[data-tf-trigger] .tf-chev{width:11px;height:11px;fill:non
 #ctypePop .ct-item.on svg{opacity:1}
 
 /* ======================== MOBILE TRADINGVIEW-STYLE FULLSCREEN UI (<= 767px) ======================== */
-#pcMobTopRight,#pcMobUndoBtn,#pcMobChartBar,#pcMobHome,#pcMobSheetBackdrop,#pcMobSheet{display:none}
+#pcMobTopRight,#pcMobUndoBtn,#pcMobChartBar,#pcMobHome,#pcMobSheetBackdrop,#pcMobSheet,#pcMobSideCloseBtn{display:none}
 @media(max-width:767px){
   header.top,#mobDock{display:none!important}
   .app{height:100dvh!important;background:var(--bg)!important}
@@ -3110,13 +3110,13 @@ header.top #tfs button[data-tf-trigger] .tf-chev{width:11px;height:11px;fill:non
   #pcMobActiveToolPill button{width:22px;height:22px;border-radius:50%;border:0;background:color-mix(in srgb,var(--bg) 18%,transparent);color:var(--bg);font-size:12px;display:grid;place-items:center;cursor:pointer}
   /* Compact Symbol+TF Pill (1/3 narrower) + Center Analytics Button + Right Action Pill */
   #pcMobChartBar{justify-content:space-between!important;gap:6px!important}
-  #pcMobChartBar .mob-sym-pill{flex:1 1 138px!important;max-width:154px!important;min-width:118px!important;height:44px!important;padding:3px 3px 3px 7px!important;gap:5px!important}
-  #pcMobChartBar .mob-sym-badge{width:21px!important;height:21px!important;font-size:10px!important}
-  #pcMobChartBar .mob-sym-btn{font-size:12px!important}
+  #pcMobChartBar .mob-sym-pill{flex:1 1 138px!important;max-width:156px!important;min-width:116px!important;height:46px!important;padding:3px 3px 3px 7px!important;gap:6px!important}
+  #pcMobChartBar .mob-sym-badge{width:29px!important;height:29px!important;font-size:12px!important}
+  #pcMobChartBar .mob-sym-btn{font-size:13px!important}
   #pcMobChartBar .mob-tf-btn{
-    height:38px!important;min-width:40px!important;padding:0 10px!important;border-radius:999px!important;
+    height:40px!important;min-width:42px!important;padding:0 11px!important;border-radius:999px!important;
     background:color-mix(in srgb,var(--fg) 13%,transparent)!important;color:var(--fg)!important;
-    font:800 12.5px/1 var(--mono)!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;
+    font:800 16.5px/1 var(--mono)!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;
     user-select:none;-webkit-user-select:none;touch-action:manipulation;transition:transform .12s ease,background .12s ease;
   }
   #pcMobToolsMidBtn{
@@ -3138,10 +3138,10 @@ header.top #tfs button[data-tf-trigger] .tf-chev{width:11px;height:11px;fill:non
   }
   #pcMobToolsStack.open{opacity:1;transform:translate(-50%,0) scale(1);pointer-events:auto}
   #pcMobToolsStack button{
-    width:84px;height:28px;padding:0 8px;border-radius:999px;border:0;
+    width:84px;height:28px;padding:0 6px;border-radius:999px;border:0;
     background:var(--panel2);color:var(--fg);
     box-shadow:0 0 0 .75px color-mix(in srgb,var(--fg) 18%,transparent),inset 0 1px 0 rgba(255,255,255,.12),0 6px 16px rgba(0,0,0,.42);
-    font:650 11px/1 var(--font);letter-spacing:-.005em;text-align:center;white-space:nowrap;cursor:pointer;
+    font:650 12.5px/1 var(--font);letter-spacing:-.01em;text-align:center;white-space:nowrap;cursor:pointer;
     -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;backface-visibility:hidden;
     transition:background .12s ease,color .12s ease,transform .1s ease;
   }
@@ -3265,7 +3265,7 @@ header.top #tfs button[data-tf-trigger] .tf-chev{width:11px;height:11px;fill:non
   #pcMobChartBar{gap:5px!important;padding:7px 9px calc(9px + env(safe-area-inset-bottom,0px))!important}
   #pcMobChartBar .mob-sym-pill{flex:1 1 132px!important;max-width:152px!important;min-width:112px!important}
   #pcMobChartBar .mob-solo-btn{
-    width:42px;height:42px;border-radius:50%;border:0;flex:none;
+    width:45px;height:45px;border-radius:50%;border:0;flex:none;
     background:var(--panel2);color:var(--fg);
     box-shadow:0 0 0 .75px color-mix(in srgb,var(--fg) 15%,transparent),inset 0 1px 0 rgba(255,255,255,.1),0 3px 10px rgba(0,0,0,.24);
     display:grid;place-items:center;cursor:pointer;touch-action:manipulation;
@@ -3273,7 +3273,7 @@ header.top #tfs button[data-tf-trigger] .tf-chev{width:11px;height:11px;fill:non
   }
   #pcMobChartBar .mob-solo-btn:active{transform:scale(.92)}
   #pcMobChartBar .mob-solo-btn.on{background:var(--sel);color:var(--accent);box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 48%,transparent)}
-  #pcMobChartBar .mob-solo-btn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+  #pcMobChartBar .mob-solo-btn svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 
   /* Minimalist 1/3-Screen Bottom Trade Drawer (#pcMobTradeDrawer) over Live Chart */
   #pcMobTradeDrawer{
@@ -3322,7 +3322,7 @@ header.top #tfs button[data-tf-trigger] .tf-chev{width:11px;height:11px;fill:non
   }
   #pcMobTradeDrawer .mtd-submit.sell{background:var(--down)}
   /* Flush Bottom-Docked Fixed Bar (always visible) + Closer Bottom-Left Stack + Sheets Starting Above Bottom Bar */
-  :root{--mob-bar-h:calc(54px + env(safe-area-inset-bottom,0px))}
+  :root{--mob-bar-h:calc(58px + env(safe-area-inset-bottom,0px))}
   .body{padding-bottom:var(--mob-bar-h)!important}
   #pcMobChartBar{
     position:fixed!important;left:0!important;right:0!important;bottom:0!important;
@@ -3357,6 +3357,113 @@ header.top #tfs button[data-tf-trigger] .tf-chev{width:11px;height:11px;fill:non
     bottom:var(--mob-bar-h)!important;
     height:calc(100dvh - var(--mob-bar-h))!important;
     z-index:91!important;
+    padding-top:env(safe-area-inset-top,0px)!important;
+  }
+  #rightPanel .side-card-head{padding-right:50px!important}
+  #pcMobSideCloseBtn{
+    display:grid!important;place-items:center;
+    position:absolute;top:calc(7px + env(safe-area-inset-top,0px));right:10px;z-index:110;
+    width:32px;height:32px;padding:0;border:0;border-radius:50%;
+    background:color-mix(in srgb,var(--fg) 13%,var(--panel2));color:var(--fg);
+    box-shadow:0 0 0 .75px color-mix(in srgb,var(--fg) 18%,transparent),0 4px 12px rgba(0,0,0,.32);
+    cursor:pointer;touch-action:manipulation;transition:transform .12s ease,background .12s ease,color .12s ease;
+  }
+  #pcMobSideCloseBtn:active{transform:scale(.9);background:color-mix(in srgb,var(--down) 22%,var(--panel2));color:var(--down)}
+  #pcMobSideCloseBtn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;pointer-events:none}
+
+  /* 1/3-Screen Mobile Drawing Sheet (#pcMobSheet.draw-mode): Fixed Row 1 + Free-Scroll Group Strip + Auto-Sized Tool Grid */
+  #pcMobSheet .ms-head-tools{display:none;align-items:center;gap:4px;flex:1 1 auto;min-width:0;margin:0 4px 0 8px}
+  #pcMobSheet.draw-mode{
+    height:33.33dvh!important;min-height:220px!important;max-height:282px!important;
+    padding-bottom:6px!important;overflow:hidden!important;
+  }
+  #pcMobSheet.draw-mode .ms-grip{display:none!important}
+  #pcMobSheet.draw-mode .ms-head{
+    flex:0 0 auto;display:flex;align-items:center;justify-content:flex-start;gap:4px;
+    padding:7px 10px 6px!important;
+    border-bottom:1px solid color-mix(in srgb,var(--fg) 10%,transparent);
+  }
+  #pcMobSheet.draw-mode .ms-title{font:800 13.5px/1 var(--font)!important;white-space:nowrap;flex:none}
+  #pcMobSheet.draw-mode .ms-head-tools{display:flex}
+  #pcMobSheet.draw-mode .dm-qbtn{
+    height:26px;padding:0 7px;border:1px solid color-mix(in srgb,var(--fg) 14%,transparent);
+    border-radius:7px;background:color-mix(in srgb,var(--fg) 6%,var(--bg));
+    color:var(--fg);font:650 10px/1 var(--font);
+    display:inline-flex;align-items:center;justify-content:center;gap:3.5px;
+    cursor:pointer;white-space:nowrap;flex:0 1 auto;min-width:0;
+    touch-action:manipulation;transition:background .12s ease,color .12s ease,border-color .12s ease,transform .1s ease;
+  }
+  #pcMobSheet.draw-mode .dm-qbtn svg{width:13.5px;height:13.5px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+  #pcMobSheet.draw-mode .dm-qbtn:active{transform:scale(.93)}
+  #pcMobSheet.draw-mode .dm-qbtn.on{
+    background:var(--sel)!important;color:var(--accent)!important;
+    border-color:color-mix(in srgb,var(--accent) 55%,transparent)!important;
+  }
+  #pcMobSheet.draw-mode .ms-close{
+    width:26px!important;height:26px!important;flex:none;margin-left:auto;font-size:14px!important;
+  }
+  #pcMobSheet.draw-mode .ms-body{
+    flex:1 1 auto;min-height:0;display:flex;flex-direction:column;
+    overflow:hidden!important;padding:5px 8px 4px!important;gap:5px;
+  }
+  #pcMobSheet.draw-mode .dm-tabs{
+    flex:0 0 auto;display:flex;flex-wrap:nowrap;align-items:center;gap:5px;
+    overflow-x:auto;overflow-y:hidden;scroll-snap-type:none;
+    -webkit-overflow-scrolling:touch;touch-action:pan-x!important;
+    overscroll-behavior-x:contain;padding:1px 2px 3px;cursor:grab;user-select:none;
+  }
+  #pcMobSheet.draw-mode .dm-tabs:active{cursor:grabbing}
+  #pcMobSheet.draw-mode .dm-tabs::-webkit-scrollbar{display:none}
+  #pcMobSheet.draw-mode .dm-tab{
+    flex:0 0 auto;height:26px;padding:0 10px;border-radius:999px;border:0;
+    background:color-mix(in srgb,var(--fg) 8%,var(--bg));color:var(--muted);
+    font:650 11px/1 var(--font);white-space:nowrap;cursor:pointer;
+    display:inline-flex;align-items:center;gap:4px;touch-action:pan-x;
+    transition:background .12s ease,color .12s ease;
+  }
+  #pcMobSheet.draw-mode .dm-tab.on{background:var(--fg)!important;color:var(--bg)!important}
+  #pcMobSheet.draw-mode .dm-grid-wrap{
+    flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;
+    -webkit-overflow-scrolling:touch;touch-action:pan-y!important;overscroll-behavior:contain;
+    padding:1px 1px 2px;
+  }
+  #pcMobSheet.draw-mode .dm-grid{
+    display:grid;grid-template-columns:repeat(var(--dm-cols,4),minmax(0,1fr));
+    gap:var(--dm-gap,5px);align-content:start;
+  }
+  #pcMobSheet.draw-mode .dm-tile{
+    height:var(--dm-h,44px);padding:3px 3px;border-radius:9px;
+    border:1px solid color-mix(in srgb,var(--fg) 9%,transparent);
+    background:color-mix(in srgb,var(--fg) 5%,var(--bg));color:var(--fg);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.5px;
+    cursor:pointer;min-width:0;overflow:hidden;touch-action:manipulation;
+    transition:background .12s ease,color .12s ease,border-color .12s ease,transform .1s ease;
+  }
+  #pcMobSheet.draw-mode .dm-tile:active{transform:scale(.95);background:var(--hover)}
+  #pcMobSheet.draw-mode .dm-tile.on{
+    background:var(--sel)!important;color:var(--accent)!important;
+    border-color:color-mix(in srgb,var(--accent) 52%,transparent)!important;
+  }
+  #pcMobSheet.draw-mode .dm-tile svg{
+    width:var(--dm-ico,17px);height:var(--dm-ico,17px);flex:none;
+    fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;pointer-events:none;
+  }
+  #pcMobSheet.draw-mode .dm-tile span{
+    font:620 var(--dm-fs,9.5px)/1.12 var(--font);text-align:center;
+    width:100%;overflow:hidden;text-overflow:ellipsis;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+    word-break:break-word;
+  }
+  #pcMobSheet.draw-mode .dm-emoji-grid{
+    display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;
+  }
+  #pcMobSheet.draw-mode .dm-emoji-btn{
+    height:32px;border-radius:8px;border:1px solid color-mix(in srgb,var(--fg) 8%,transparent);
+    background:color-mix(in srgb,var(--fg) 5%,var(--bg));font-size:17px;
+    display:grid;place-items:center;cursor:pointer;padding:0;
+  }
+  #pcMobSheet.draw-mode .dm-emoji-btn.on{
+    background:var(--sel)!important;border-color:color-mix(in srgb,var(--accent) 55%,transparent)!important;
   }
 }
 
@@ -3366,6 +3473,127 @@ header.top #tfs button[data-tf-trigger] .tf-chev{width:11px;height:11px;fill:non
 #chartSetModal .studio-color.on{border-color:var(--accent)!important;background:color-mix(in srgb,var(--accent) 12%,var(--panel))!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 24%,transparent)}
 #chartSetModal .studio-contrast-lbl{display:flex;align-items:center;gap:5px;white-space:nowrap}
 #chartSetModal .studio-contrast-lbl em{font-style:normal;color:var(--accent);font-weight:650}
+
+/* Single Gear Settings Button in #scaleCorner + Rounded-Square N / L Scale Buttons Above Price Scale Bottom (Web & Mobile) */
+#scaleCorner{justify-content:center!important}
+#scaleCorner [data-sc="menu"]{width:26px!important;height:26px!important;border-radius:7px!important;color:var(--fg)!important}
+#scaleCorner [data-sc="menu"] svg{width:17px!important;height:17px!important;stroke-width:1.9}
+#pcScaleModeBtns{
+  position:absolute;bottom:36px;right:0;z-index:22;
+  box-sizing:border-box;padding:0 5px;
+  display:flex;align-items:center;justify-content:center;gap:3px;
+  pointer-events:auto;overflow:hidden;
+}
+#pcScaleModeBtns button{
+  width:var(--sm-sz,20px);height:var(--sm-sz,20px);flex:0 0 auto;padding:0;border-radius:5px;
+  border:1px solid color-mix(in srgb,var(--fg) 26%,var(--panel2));
+  background:var(--panel2);opacity:1;
+  color:color-mix(in srgb,var(--fg) 78%,var(--panel2));font:800 10.5px/1 var(--mono);
+  display:grid;place-items:center;cursor:pointer;
+  box-shadow:0 1px 4px rgba(0,0,0,.32);
+  touch-action:manipulation;transition:background .12s ease,color .12s ease,border-color .12s ease,transform .1s ease;
+}
+#pcScaleModeBtns button:hover{color:var(--fg);border-color:color-mix(in srgb,var(--fg) 48%,var(--panel2))}
+#pcScaleModeBtns button:active{transform:scale(.92)}
+#pcScaleModeBtns button.on{
+  background:var(--fg);color:var(--bg);border-color:var(--fg);opacity:1;
+  box-shadow:0 2px 8px rgba(0,0,0,.42);
+}
+
+/* === Universal Theme Button Contrast & Color-Edge Separation (Web & Mobile) === */
+:root{
+  --btn-bg:color-mix(in srgb,var(--panel2) 86%,var(--fg) 14%);
+  --btn-border:color-mix(in srgb,var(--panel2) 66%,var(--fg) 34%);
+  --btn-hover:color-mix(in srgb,var(--panel2) 78%,var(--fg) 22%);
+  --btn-border-hover:color-mix(in srgb,var(--accent) 55%,var(--fg) 45%);
+}
+/* Web toolbar, rail, range bar, scale corner, modals & controls */
+.top .btn,.top .tbtn,.top #symq,.top #tfs button,.top #ctypeBtn,.top #replayBtn,
+.tools .tb,.workspace-rail button,
+#chartRangeBar .chart-ranges button,
+#favoriteDrawTools button:not(.fdt-grip),
+#scaleCorner [data-sc="menu"],
+#pcScaleModeBtns button,
+.btn:not(.primary):not(.buy):not(.sell):not(.up):not(.dn),
+.seg button:not(.on),
+.th-card:not(.on),
+#chartIndicatorToggle,
+#chartIndicatorRow .ci-orb{
+  background:var(--btn-bg)!important;
+  border:1px solid var(--btn-border)!important;
+  box-shadow:0 1px 2px rgba(0,0,0,.18),inset 0 1px 0 color-mix(in srgb,var(--fg) 10%,transparent);
+}
+.top .btn:hover,.top .tbtn:hover,.top #tfs button:hover,.top #ctypeBtn:hover,.top #replayBtn:hover,
+.tools .tb:hover,.workspace-rail button:hover,
+#chartRangeBar .chart-ranges button:hover,
+#favoriteDrawTools button:not(.fdt-grip):hover,
+#scaleCorner [data-sc="menu"]:hover,
+#pcScaleModeBtns button:hover,
+.btn:not(.primary):not(.buy):not(.sell):not(.up):not(.dn):hover,
+.seg button:not(.on):hover,
+.th-card:not(.on):hover,
+#chartIndicatorToggle:hover{
+  background:var(--btn-hover)!important;
+  border-color:var(--btn-border-hover)!important;
+}
+.top .tbtn.on,.top #tfs button.on,.tools .tb.on,.workspace-rail button.on,
+#chartRangeBar .chart-ranges button.on,.seg button.on,.th-card.on{
+  border:1px solid color-mix(in srgb,var(--accent) 72%,var(--fg) 28%)!important;
+}
+#pcScaleModeBtns button{
+  color:var(--fg)!important;opacity:1!important;
+}
+#pcScaleModeBtns button.on{
+  background:var(--fg)!important;color:var(--bg)!important;
+  border:1px solid var(--fg)!important;opacity:1!important;
+}
+#scaleCorner [data-sc="menu"]{
+  color:var(--fg)!important;
+}
+
+/* Mobile high-contrast button surfaces & crisp color-separated edges */
+@media (max-width:767px){
+  #pcMobChartBar .mob-sym-pill,
+  #pcMobChartBar .mob-solo-btn,
+  #pcMobTfStrip button,
+  #pcMobTopRight button,
+  #pcMobNewsStack button,
+  #pcMobUndoBtn,
+  #pcMobRedoBtn,
+  #pcMobToolsStack button,
+  #pcMobFavTfStack button,
+  #pcMobSideCloseBtn,
+  #pcMobMiniBar{
+    background:var(--btn-bg)!important;
+    border:1.25px solid var(--btn-border)!important;
+    box-shadow:0 3px 12px rgba(0,0,0,.32),inset 0 1px 0 color-mix(in srgb,var(--fg) 12%,transparent)!important;
+  }
+  #pcMobChartBar .mob-tf-btn{
+    background:color-mix(in srgb,var(--btn-bg) 70%,var(--fg) 16%)!important;
+    border:1px solid var(--btn-border)!important;
+    color:var(--fg)!important;
+  }
+  #pcMobChartBar .mob-solo-btn.on,
+  #pcMobTopRight button.on,
+  #pcMobNewsHubBtn.on,
+  #pcMobTfStrip button.on,
+  #pcMobFavTfStack button.on{
+    border:1.25px solid color-mix(in srgb,var(--accent) 75%,var(--fg) 25%)!important;
+  }
+  #pcMobHome .mh-search-box,
+  #pcMobHome .mh-wl-chip:not(.on),
+  #pcMobHome .mh-tab:not(.on),
+  #pcMobSheet button:not(.on):not(.buy):not(.sell):not(.primary),
+  #pcMobTradeDrawer .mtd-xbtn{
+    background:var(--btn-bg)!important;
+    border:1px solid var(--btn-border)!important;
+  }
+  #pcMobTradeFab{
+    background:transparent!important;
+    border:0!important;
+    box-shadow:none!important;
+  }
+}
 </style>
 </head>
 <body>
@@ -3767,6 +3995,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
         </div>
 
         <button id="closeSideBtn" type="button" class="btn" title="Paneli kapat" aria-label="Paneli kapat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11m0-11-11 11"/></svg></button>
+        <button id="pcMobSideCloseBtn" type="button" title="Kapat" aria-label="Menüyü kapat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
       </div>
 
       <div class="sidebody">
@@ -13104,6 +13333,7 @@ if ($('#btnOrder')) $('#btnOrder').onclick = () => openSideTab('order', true);
   };
 })();
 $('#closeSideBtn').onclick = closeSidePanel;
+$('#pcMobSideCloseBtn')?.addEventListener('click', () => { closeSidePanel(); });
 const mobileDock = $('#mobDock');
 const mobileDockMedia = matchMedia('(max-width: 767px)');
 const mobileDrawButton = $('#mobileDrawBtn'), mobileDrawDialog = $('#mobileDrawMenu');
@@ -14572,8 +14802,25 @@ $('#csTpl').onchange = (e) => { const f = CS_TPL[e.target.value]; e.target.value
 
 /* ---- fiyat/zaman ekseni köşesi: A · L · ⚙ + ölçek menüsü ---- */
 const corner = document.createElement('div'); corner.id = 'scaleCorner';
-corner.innerHTML = '<button data-sc="auto" title="Otomatik ölçek (O)">O</button><button data-sc="log" title="Logaritmik ölçek (L)">L</button><button data-sc="menu" title="Ölçek ve Grafik Ayarları"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg></button>';
+corner.innerHTML = '<button type="button" data-sc="menu" title="Grafik Ayarları" aria-label="Grafik Ayarları"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></button>';
 cw.appendChild(corner);
+const scaleModeBox = document.createElement('div');
+scaleModeBox.id = 'pcScaleModeBtns';
+scaleModeBox.innerHTML = '<button type="button" data-smode="normal" title="Normal Grafik Ölçeği" aria-label="Normal Grafik Ölçeği">N</button><button type="button" data-smode="log" title="Logaritmik Grafik Ölçeği" aria-label="Logaritmik Grafik Ölçeği">L</button>';
+cw.appendChild(scaleModeBox);
+scaleModeBox.addEventListener('click', (e) => {
+  e.stopPropagation();
+  const btn = e.target.closest('[data-smode]');
+  if (!btn) return;
+  const isLog = btn.dataset.smode === 'log';
+  state.set.log = isLog;
+  state.set.scaleMode = 'normal';
+  view.manual = null;
+  saveState();
+  syncCorner();
+  sched();
+  toast(isLog ? 'Logaritmik grafik ölçeği aktif' : 'Normal grafik ölçeği aktif');
+});
 const pcBeaconTip = document.createElement('div');
 pcBeaconTip.id = 'pcAxisBeaconTip';
 pcBeaconTip.className = 'hidden';
@@ -14604,11 +14851,30 @@ function openAxisContext(event, p) {
   return true;
 }
 function syncCorner() {
-  const S = state.set; corner.style.left = S.axisLeft ? '0' : 'auto'; corner.style.right = S.axisLeft ? 'auto' : '0'; corner.style.justifyContent = S.axisLeft ? 'flex-start' : 'flex-end';
-  corner.style.width = (L.axisW || 72) + 'px'; corner.dataset.vis = S.scaleBtns || 'hover'; corner.querySelector('[data-sc=auto]').classList.toggle('on',L.focused ? !subScales[0]?.manual : !view.manual);
-  const logButton = corner.querySelector('[data-sc=log]');
-  logButton.hidden = Boolean(L.focused);
-  logButton.classList.toggle('on',!!S.log);
+  const S = state.set;
+  corner.style.left = S.axisLeft ? '0' : 'auto';
+  corner.style.right = S.axisLeft ? 'auto' : '0';
+  corner.style.justifyContent = 'center';
+  corner.style.width = (L.axisW || 72) + 'px';
+  corner.dataset.vis = 'always';
+  const smBox = $('#pcScaleModeBtns');
+  if (smBox) {
+    const aw = Math.max(40, Math.floor(L.axisW || 72));
+    const inset = 5;
+    const usable = Math.max(30, aw - inset * 2);
+    const gap = usable < 42 ? 2 : 3;
+    const btnSz = Math.max(15, Math.min(20, Math.floor((usable - gap) / 2)));
+    smBox.style.left = S.axisLeft ? '0' : 'auto';
+    smBox.style.right = S.axisLeft ? 'auto' : '0';
+    smBox.style.width = aw + 'px';
+    smBox.style.paddingLeft = inset + 'px';
+    smBox.style.paddingRight = inset + 'px';
+    smBox.style.gap = gap + 'px';
+    smBox.style.setProperty('--sm-sz', btnSz + 'px');
+    smBox.hidden = Boolean(L.focused);
+    smBox.querySelector('[data-smode="normal"]')?.classList.toggle('on', !S.log);
+    smBox.querySelector('[data-smode="log"]')?.classList.toggle('on', !!S.log);
+  }
   const nav=S.navMode || 'always';
   if (cw.dataset.nav!==nav) cw.dataset.nav=nav;
   if (smenu.classList.contains('hidden')) { smenu.style.right = S.axisLeft ? 'auto' : '6px'; smenu.style.left = S.axisLeft ? '6px' : 'auto'; }
@@ -14650,11 +14916,10 @@ function toggleScaleMenu(force, target = null) {
   corner.querySelector('[data-sc=menu]').classList.toggle('open', open);
 }
 corner.addEventListener('click', (e) => {
-  e.stopPropagation(); const b = e.target.closest('[data-sc]'); if (!b) return; const a = b.dataset.sc;
-  const sub = L.focused ? subScales[0] : null;
-  if (a === 'auto') { if (sub) resetSubScale(sub.id); else resetScale(); }
-  else if (a === 'log') setScaleSet('log', !state.set.log);
-  else toggleScaleMenu(undefined,sub);
+  e.stopPropagation();
+  const b = e.target.closest('[data-sc]');
+  if (!b) return;
+  openChartSetModal('chart');
 });
 smenu.addEventListener('click', (e) => {
   e.stopPropagation(); const it = e.target.closest('[data-m]'); if (!it) return; const a = it.dataset.m, S = state.set;
@@ -14709,17 +14974,22 @@ const THEMES = [
   {id:'light-sunrise',name:'Gün Doğumu',tone:'light',p:{bg:'#FFFCF7',surface:'#F7E0CC',muted:'#FCEEE1',border:'#FCEEE1',text:'#1A0D06',textMuted:'#8C6850',accent:'#EA580C',up:'#129A3E',down:'#E01A4F',warning:'#1D4ED8',info:'#EA580C',chart:'#FFFCF7',grid:'rgba(34, 18, 9, 0.072)',line:'rgba(34, 18, 9, 0.16)',selection:'rgba(34, 18, 9, 0.10)'}},
 ];
 const THEME_MAP = Object.fromEntries(THEMES.map(t => [t.id, t]));
-const THEME_KEYS = ['--bg','--panel','--panel2','--panel3','--line','--fg','--muted','--accent','--accent-ink','--up','--down','--blue','--violet','--teal','--grid','--chart','--hover','--sel','--tag','--tag-ink','--warn'];
+const THEME_KEYS = ['--bg','--panel','--panel2','--panel3','--line','--fg','--muted','--accent','--accent-ink','--up','--down','--blue','--violet','--teal','--grid','--chart','--hover','--sel','--tag','--tag-ink','--warn','--btn-bg','--btn-border','--btn-hover','--btn-border-hover'];
 const _h2r = (h) => { h = h.replace('#', ''); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); };
 const _mix = (a, b, k) => { const x = _h2r(a), y = _h2r(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * k).toString(16).padStart(2, '0')).join(''); };
 const _lum = (h) => { const [r, g, b] = _h2r(h).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * r + .7152 * g + .0722 * b; };
 const _rgba = (h, a) => { const [r, g, b] = _h2r(h); return `rgba(${r},${g},${b},${a})`; };
 for (const t of THEMES) if (t.p) { const p = t.p, L = t.tone === 'light';
   t.sw = [p.bg, p.surface, p.accent, p.up, p.down];
-  t.vars = { '--bg': p.bg, '--panel': p.surface, '--panel2': p.muted, '--panel3': _mix(p.muted, p.border, .55), '--line': p.line || p.border, '--fg': p.text, '--muted': p.textMuted,
+  const btnBg = L ? _mix(p.surface, p.text, .075) : _mix(p.muted, p.text, .12);
+  const btnBorder = L ? _mix(p.surface, p.text, .36) : _mix(p.muted, p.text, .32);
+  const btnHover = L ? _mix(p.surface, p.text, .14) : _mix(p.muted, p.text, .20);
+  const btnBorderHover = L ? _mix(p.accent, p.text, .38) : _mix(p.accent, p.text, .42);
+  t.vars = { '--bg': p.bg, '--panel': p.surface, '--panel2': L ? _mix(p.surface, '#ffffff', .38) : _mix(p.muted, p.text, .07), '--panel3': L ? _mix(p.surface, p.text, .08) : _mix(p.muted, p.text, .14), '--line': L ? _rgba(p.text, .24) : _rgba(p.text, .22), '--fg': p.text, '--muted': p.textMuted,
     '--accent': p.accent, '--accent-ink': _lum(p.accent) > .38 ? '#1b2430' : '#ffffff', '--up': p.up, '--down': p.down, '--blue': p.accent, '--violet': p.info, '--teal': p.up,
-    '--grid': p.grid || _rgba(p.border, L ? .7 : .55), '--chart': p.chart || (L ? p.surface : p.bg), '--hover': L ? (p.hover || p.muted) : _rgba(p.text, .06), '--sel': p.selection || _rgba(p.accent, L ? .2 : .22),
-    '--tag': L ? p.text : _mix(p.border, p.text, .12), '--tag-ink': L ? p.surface : p.text, '--warn': p.warning }; }
+    '--grid': p.grid || _rgba(p.border, L ? .7 : .55), '--chart': p.chart || (L ? p.surface : p.bg), '--hover': L ? _mix(p.surface, p.text, .12) : _rgba(p.text, .11), '--sel': p.selection || _rgba(p.accent, L ? .22 : .24),
+    '--tag': L ? p.text : _mix(p.border, p.text, .16), '--tag-ink': L ? p.surface : p.text, '--warn': p.warning,
+    '--btn-bg': btnBg, '--btn-border': btnBorder, '--btn-hover': btnHover, '--btn-border-hover': btnBorderHover }; }
 const formerThemes={
   dark:'dark-basalt', light:'light-plaster', mist:'dark-basalt', 'deep-ocean':'dark-indigo', 'coal-ink':'dark-bronze',
   'morning-cloud':'light-plaster','glacier-air':'light-glacier','warm-paper':'light-sand',night:'dark-titanium',
@@ -14933,6 +15203,13 @@ function applyStudioPalette(root) {
   }
   if (resolved.outer && (colors.outer || (Number(contrasts.outer)||100) !== 100)) {
     root.style.setProperty('--bg', adjustStudioHexContrast(resolved.outer, 108));
+    const fgHex = resolved.text || css.getPropertyValue('--fg').trim();
+    if (/^#[\da-f]{6}$/i.test(fgHex)) {
+      const isL = _lum(resolved.outer) > 0.45;
+      root.style.setProperty('--btn-bg', _mix(resolved.outer, fgHex, isL ? .08 : .13));
+      root.style.setProperty('--btn-border', _mix(resolved.outer, fgHex, isL ? .36 : .33));
+      root.style.setProperty('--btn-hover', _mix(resolved.outer, fgHex, isL ? .15 : .21));
+    }
   }
   if (resolved.inner && (colors.inner || (Number(contrasts.inner)||100) !== 100)) {
     state.set.bgCol = resolved.inner;
@@ -25532,7 +25809,7 @@ function updateLiveUI() {
   setChartAttribute(btn,'aria-label',label+' · Canlı veriyi yenile');
   if ($('#chartSetModal').open && activeCsTab === 'venues') renderConnectionTiles();
 }
-function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; $('#toasts').appendChild(t); setTimeout(() => t.remove(), 4200); }
+function toast(msg) { return; }
 
 /* Public spot trade adapters. Each adapter returns trade ID, epoch ms, base quantity and taker side. */
 const SPOT_TAKER_TITLE = 'Spot Taker Hacim Farkı';
@@ -27797,8 +28074,45 @@ window.__pcMobBridge = {
     lockAll: !!state.lockAll,
     hidden: !state.showDraw,
     magnet: (state.magnetMode && state.magnetMode !== 'off') || !!state.magnet,
+    emoji: state.emoji || '🚀',
     favorites: Array.isArray(state.favoriteDrawTools) ? state.favoriteDrawTools.slice() : []
   }),
+  getDrawCatalog: () => {
+    const iconOf = (id) => DE.ICONS[id] || DE.ICONS.trendline || '';
+    const flattenMenu = (key) => (referenceDrawingMenus[key] || []).flatMap(([, items]) => items.map(([id, label]) => ({ id, label, icon: iconOf(id) })));
+    const labelOf = (id) => {
+      for (const key of Object.keys(referenceDrawingMenus)) {
+        for (const [, items] of referenceDrawingMenus[key]) {
+          const hit = items.find(([tid]) => tid === id);
+          if (hit) return hit[1];
+        }
+      }
+      return DE.TOOL_MAP[id]?.label || DE.CURSORS.find(c => c.id === id)?.label || id;
+    };
+    return {
+      groups: [
+        { id: 'fav', label: '★ Favoriler', items: [] },
+        { id: 'lines', label: 'Trend Çizgileri', items: flattenMenu('lines') },
+        { id: 'fib', label: 'Fibonacci & Gann', items: flattenMenu('fib') },
+        { id: 'pattern', label: 'Formasyonlar', items: flattenMenu('pattern') },
+        { id: 'forecast', label: 'Tahmin & Ölçüm', items: flattenMenu('forecast') },
+        { id: 'shapes', label: 'Fırça & Şekiller', items: flattenMenu('shapes') },
+        { id: 'text', label: 'Metin & Notlar', items: flattenMenu('text') },
+        { id: 'cursor', label: 'İmleçler', items: DE.CURSORS.map(c => ({ id: c.id, label: c.label, icon: iconOf(c.id) })) },
+        { id: 'emoji', label: 'İkon & Emoji', emojis: DE.EMOJIS.flatMap(g => g.list) },
+        { id: 'actions', label: 'Araçlar', items: [
+          { id: 'keep', label: 'Çizmeye devam', icon: DE.ICONS.stay || '' },
+          { id: 'lockAll', label: 'Tümünü kilitle', icon: DE.ICONS.lock || '' },
+          { id: 'remove', label: 'Tümünü kaldır', icon: DE.ICONS.trash || '' },
+          { id: 'zoomin', label: 'Yakınlaş', icon: DE.ICONS.zoomin || '' },
+          { id: 'zoomout', label: 'Uzaklaş', icon: DE.ICONS.zoomout || '' }
+        ]}
+      ],
+      iconOf,
+      labelOf
+    };
+  },
+  setEmoji: (em) => { state.emoji = em; saveState(); setTool('emoji'); renderLeftTools(); },
   setTool: (id) => {
     if (id === 'cursor' || id === 'cross') { state.keepDraw = false; setTool('cross'); renderLeftTools(); return; }
     if (id === 'keep') { state.keepDraw = !state.keepDraw; saveState(); renderLeftTools(); toast('Çizim modunda kal ' + (state.keepDraw ? 'aktif' : 'kapalı')); return; }
@@ -28214,6 +28528,7 @@ window.__pcMobBridge = {
   <div class="ms-grip"></div>
   <div class="ms-head">
     <div class="ms-title" id="pcMobSheetTitle">Çizimler</div>
+    <div class="ms-head-tools" id="pcMobSheetHeadTools"></div>
     <button type="button" class="ms-close" id="pcMobSheetClose" aria-label="Kapat">✕</button>
   </div>
   <div class="ms-body" id="pcMobSheetBody"></div>
@@ -28339,8 +28654,9 @@ window.__pcMobBridge = {
 
   let activeMobPanel = null;
   function closeSheet() {
-    sheet.classList.remove('open');
+    sheet.classList.remove('open', 'draw-mode');
     backdrop.classList.remove('open');
+    if (byId('pcMobSheetHeadTools')) byId('pcMobSheetHeadTools').innerHTML = '';
     if (['draw','settings','tfset'].includes(activeMobPanel)) activeMobPanel = null;
   }
   function closeAllMobPanels() {
@@ -28351,14 +28667,17 @@ window.__pcMobBridge = {
     byId('pcMobNewsStack')?.classList.remove('open');
     byId('pcMobNewsHubBtn')?.classList.remove('on');
     byId('pcMobTradeDrawer')?.classList.remove('open');
-    sheet.classList.remove('open');
+    sheet.classList.remove('open', 'draw-mode');
     backdrop.classList.remove('open');
+    if (byId('pcMobSheetHeadTools')) byId('pcMobSheetHeadTools').innerHTML = '';
     byId('pcMobRadarBtn')?.classList.remove('on');
     byId('pcMobSettingsBtn')?.classList.remove('on');
     api()?.closePanels?.();
   }
-  function openSheet(title, htmlStr) {
+  function openSheet(title, htmlStr, opts = {}) {
+    sheet.classList.toggle('draw-mode', !!opts.drawMode);
     byId('pcMobSheetTitle').textContent = title;
+    if (byId('pcMobSheetHeadTools')) byId('pcMobSheetHeadTools').innerHTML = opts.headTools || '';
     byId('pcMobSheetBody').innerHTML = htmlStr;
     sheet.classList.add('open');
     backdrop.classList.add('open');
@@ -28570,82 +28889,128 @@ window.__pcMobBridge = {
     if (next) { b.pickSymbol(next.s); setTimeout(syncMobBar, 80); }
   }, { passive: true });
 
-  // 1. Çizimler Bottom Sheet: First tab on left is ★ Fav (default opening screen!), other tabs ordered to the right
-  const DRAW_ICON_MAP = {
-    cursor:['İmleç (Çık)','<path d="M5 4l6 16 2.5-6.5L20 11 5 4Z"/>'],
-    trendline:['Trend çizgisi','<path d="M5 19 19 5"/>'],
-    hline:['Yatay çizgi','<path d="M3 12h18"/>'],
-    ray:['Işın','<path d="M5 19 20 4"/>'],
-    vline:['Dikey çizgi','<path d="M12 3v18"/>'],
-    parchannel:['Paralel kanal','<path d="M4 16 18 4M6 20 20 8"/>'],
-    pitchfork:['Dirgen','<path d="M4 20 19 5M9 15l10-3M9 15l-3-10"/>'],
-    fibretr:['Fib düzeltmesi','<path d="M3 6h18M3 11h18M3 16h18M3 20h18"/>'],
-    fibext:['Fib uzatma','<path d="M4 18 10 8l4 5 6-8"/>'],
-    fibchannel:['Fib kanalı','<path d="M4 17 18 5M6 20 20 8"/>'],
-    gannbox:['Gann kutusu','<rect x="4" y="4" width="16" height="16"/><path d="M4 20 20 4M4 12h16M12 4v16"/>'],
-    gannfan:['Gann fanı','<path d="M4 20 20 4M4 20 20 11M4 20 13 4"/>'],
-    fibcircle:['Fib çember','<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/>'],
-    xabcd:['XABCD','<path d="M3 18 7 7l5 7 5-8 4 12"/>'],
-    elliott5:['Elliott 1-5','<path d="M3 18 7 11l3 4 5-10 3 5 3-6"/>'],
-    longpos:['Long Pozisyon','<rect x="4" y="4" width="16" height="8" rx="1"/><rect x="4" y="12" width="16" height="8" rx="1"/>'],
-    shortpos:['Short Pozisyon','<rect x="4" y="4" width="16" height="8" rx="1"/><rect x="4" y="12" width="16" height="8" rx="1"/>'],
-    pricerange:['Fiyat aralığı','<path d="M12 4v16m-4-4 4 4 4-4m-8-8 4-4 4 4"/>'],
-    daterange:['Tarih aralığı','<path d="M4 12h16m-4-4 4 4-4 4M8 8l-4 4 4 4"/>'],
-    rect:['Dikdörtgen','<rect x="4" y="6" width="16" height="12" rx="1"/>'],
-    circle:['Daire','<circle cx="12" cy="12" r="8"/>'],
-    triangle:['Üçgen','<polygon points="12 4 20 19 4 19"/>'],
-    brush:['Fırça','<path d="M18 4 9 13c-2 0-4 2-5 6 4-1 6-3 6-5l9-9Z"/>'],
-    arrowline:['Ok','<path d="M5 19 19 5m-6 0h6v6"/>'],
-    path:['Yol','<path d="M4 18 9 9l5 6 6-10"/>'],
-    text:['Metin','<path d="M5 6h14M12 6v13"/>'],
-    callout:['Açıklama','<rect x="4" y="5" width="16" height="10" rx="2"/><path d="M9 15 6 20"/>'],
-    pricelabel:['Fiyat etiketi','<path d="M4 12 9 7h11v10H9l-5-5Z"/>'],
-    note:['Not','<rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 9h6M9 13h6"/>'],
-    measure:['Ölçüm','<path d="M4 16 16 4l4 4L8 20Z"/>'],
-    eraser:['Silgi','<path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21H7Z"/>'],
-    keep:['Çizmeye devam','<path d="m14 5 3 3-9 9-4 1 1-4Z"/>'],
-    hide:['Çizimleri gizle','<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>'],
-    lockAll:['Tümünü kilitle','<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'],
-    magnet:['Mıknatıs','<path d="M6 14V9a6 6 0 0 1 12 0v5"/><path d="M6 14h3M15 14h3"/>'],
-    remove:['Tümünü kaldır','<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>'],
-    zoomin:['Yakınlaş','<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3M11 8v6M8 11h6"/>'],
-    zoomout:['Uzaklaş','<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3M8 11h6"/>']
-  };
-  const MOST_USED_FAVS = ['trendline','hline','fibretr','parchannel','rect','longpos','shortpos','measure','ray','arrowline','brush','text'];
+  // 1. Çizimler 1/3-Screen Bottom Sheet: Fixed Row 1 (Çizimler + Mıknatıs + Görünürlük + Ölçüm + ✕), Free-Scroll Web Group Tabs, Auto-Sized Tool Grid
+  const MOST_USED_FAVS = ['trendline','hline','fibretr','parchannel','rect','longpos','shortpos','ray','arrowline','brush','text','pricerange'];
+  let drawTabsScrollLeft = 0;
 
-  function renderDrawSheet() {
-    const ds = api()?.getDrawState ? api().getDrawState() : { tool: 'cross', isCursor: true, favorites: [] };
-    const tabs = [['fav','★ Fav'],['tools','Araçlar'],['lines','Trend araçları'],['fib','Gann ve Fibonacci'],['pattern','Desenler'],['shapes','Şekiller'],['text','Metin']];
-    const favIds = [...new Set([...(ds.favorites || []), ...MOST_USED_FAVS])].filter(id => DRAW_ICON_MAP[id]).slice(0, 12);
-    const itemsByTab = {
-      fav: favIds,
-      tools: ['cursor','measure','eraser','keep','hide','lockAll','magnet','remove','zoomin','zoomout'],
-      lines: ['trendline','ray','hline','vline','parchannel','pitchfork'],
-      fib: ['fibretr','fibext','fibchannel','gannbox','gannfan','fibcircle'],
-      pattern: ['xabcd','elliott5','longpos','shortpos','pricerange','daterange'],
-      shapes: ['rect','circle','triangle','brush','arrowline','path'],
-      text: ['text','callout','pricelabel','note']
-    };
+  function drawQuickHeadHtml(ds) {
+    const magSvg = '<svg viewBox="0 0 24 24"><path d="M6 14V9.5a6 6 0 0 1 12 0V14"/><path d="M9.5 14V9.5a2.5 2.5 0 0 1 5 0V14"/><path d="M6 14h3.5M14.5 14H18"/></svg>';
+    const eyeSvg = ds.hidden
+      ? '<svg viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c6 0 9.5 7 9.5 7a16 16 0 0 1-3 3.9"/><path d="M6.6 6.6A16 16 0 0 0 2.5 12s3.5 7 9.5 7a9.7 9.7 0 0 0 4.2-.9"/></svg>'
+      : '<svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-7 9.5-7 9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7Z"/><circle cx="12" cy="12" r="2.8"/></svg>';
+    const measSvg = '<svg viewBox="0 0 24 24"><path d="M4.2 15.6 15.6 4.2l4.2 4.2L8.4 19.8Z"/><path d="m12.5 7.3 1.8 1.8M9.8 10l1.4 1.4M7.1 12.7l1.8 1.8"/></svg>';
+    return `<button type="button" class="dm-qbtn ${ds.magnet?'on':''}" data-mdquick="magnet" title="Mıknatıs" aria-label="Mıknatıs">${magSvg}<span>Mıknatıs</span></button>` +
+           `<button type="button" class="dm-qbtn ${ds.hidden?'on':''}" data-mdquick="hide" title="Çizim Görünürlüğü" aria-label="Görünürlük">${eyeSvg}<span>${ds.hidden?'Gizli':'Görünür'}</span></button>` +
+           `<button type="button" class="dm-qbtn ${ds.tool==='measure'?'on':''}" data-mdquick="measure" title="Ölçüm Aracı" aria-label="Ölçüm">${measSvg}<span>Ölçüm</span></button>`;
+  }
+
+  function calcDrawGridMetrics(count) {
+    if (count <= 4)  return { cols: 2, h: 58, ico: 22, fs: 11.5, gap: 6 };
+    if (count <= 6)  return { cols: 3, h: 56, ico: 20, fs: 10.5, gap: 6 };
+    if (count <= 10) return { cols: 4, h: 46, ico: 17, fs: 9.5,  gap: 5 };
+    if (count <= 12) return { cols: 4, h: 44, ico: 17, fs: 9.2,  gap: 5 };
+    if (count <= 15) return { cols: 5, h: 42, ico: 16, fs: 8.6,  gap: 4 };
+    return                  { cols: 5, h: 36, ico: 15, fs: 8.2,  gap: 4 };
+  }
+
+  function renderDrawGridHtml(cat, ds) {
+    const grp = cat.groups.find(g => g.id === drawCat) || cat.groups[0];
+    if (grp.id === 'emoji') {
+      const ems = grp.emojis || [];
+      return `<div class="dm-emoji-grid">${ems.map(em =>
+        `<button type="button" class="dm-emoji-btn ${ds.tool==='emoji' && ds.emoji===em?'on':''}" data-mdemoji="${em}">${em}</button>`
+      ).join('')}</div>`;
+    }
+    let items = grp.items || [];
+    if (grp.id === 'fav') {
+      const favIds = [...new Set([...(ds.favorites || []), ...MOST_USED_FAVS])].slice(0, 12);
+      items = favIds.map(id => ({ id, label: cat.labelOf(id), icon: cat.iconOf(id) }));
+    }
     const isTileOn = id => {
-      if (id === 'cursor') return ds.isCursor;
+      if (id === 'cross' || id === 'dot' || id === 'arrow' || id === 'eraser') return ds.tool === id;
       if (id === 'keep') return ds.keepDraw;
       if (id === 'lockAll') return ds.lockAll;
-      if (id === 'hide') return ds.hidden;
-      if (id === 'magnet') return ds.magnet;
       return ds.tool === id;
     };
-    const tabsHtml = `<div class="ms-tabs no-sb">${tabs.map(([k,l])=>`<button type="button" class="ms-tab ${drawCat===k?'on':''}" data-mdcat="${k}">${l}</button>`).join('')}</div>`;
-    const list = itemsByTab[drawCat] || itemsByTab.fav;
-    const gridHtml = `<div class="ms-grid3">${list.map(id=>{
-      const [lbl, svg] = DRAW_ICON_MAP[id] || [id, ''];
-      return `<button type="button" class="ms-tile ${isTileOn(id)?'on':''}" data-mdtool="${id}"><svg viewBox="0 0 24 24">${svg}</svg><span>${lbl}</span></button>`;
-    }).join('')}</div>`;
-    openSheet('Çizimler', tabsHtml + gridHtml);
+    const m = calcDrawGridMetrics(items.length);
+    const styleStr = `--dm-cols:${m.cols};--dm-h:${m.h}px;--dm-ico:${m.ico}px;--dm-fs:${m.fs}px;--dm-gap:${m.gap}px`;
+    return `<div class="dm-grid" style="${styleStr}">${items.map(it =>
+      `<button type="button" class="dm-tile ${isTileOn(it.id)?'on':''}" data-mdtool="${it.id}" title="${it.label}"><svg viewBox="0 0 24 24">${it.icon}</svg><span>${it.label}</span></button>`
+    ).join('')}</div>`;
   }
+
+  function bindFreeScrollStrip(el) {
+    if (!el || el.dataset.freeScrollBound) return;
+    el.dataset.freeScrollBound = '1';
+    let drag = null;
+    el.addEventListener('scroll', () => { drawTabsScrollLeft = el.scrollLeft; }, { passive: true });
+    el.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'touch' || e.button !== 0) return;
+      drag = { x: e.clientX, sl: el.scrollLeft, moved: false };
+    });
+    el.addEventListener('pointermove', e => {
+      if (!drag) return;
+      const dx = e.clientX - drag.x;
+      if (Math.abs(dx) > 4) drag.moved = true;
+      if (drag.moved) {
+        el.scrollLeft = drag.sl - dx;
+        drawTabsScrollLeft = el.scrollLeft;
+      }
+    });
+    const endDrag = () => {
+      if (drag && drag.moved) el.dataset.justDragged = '1';
+      drag = null;
+      setTimeout(() => { delete el.dataset.justDragged; }, 60);
+    };
+    el.addEventListener('pointerup', endDrag);
+    el.addEventListener('pointercancel', endDrag);
+    el.addEventListener('pointerleave', endDrag);
+  }
+
+  function renderDrawSheet(preserveTabs = false) {
+    const b = api();
+    const ds = b?.getDrawState ? b.getDrawState() : { tool: 'cross', isCursor: true, favorites: [], magnet: false, hidden: false };
+    const cat = b?.getDrawCatalog ? b.getDrawCatalog() : { groups: [], iconOf: () => '', labelOf: id => id };
+    const existingTabs = byId('pcMobDrawTabs');
+    const existingWrap = byId('pcMobDrawGridWrap');
+    if (preserveTabs && sheet.classList.contains('draw-mode') && existingTabs && existingWrap) {
+      if (byId('pcMobSheetHeadTools')) byId('pcMobSheetHeadTools').innerHTML = drawQuickHeadHtml(ds);
+      existingTabs.querySelectorAll('[data-mdcat]').forEach(btn => btn.classList.toggle('on', btn.dataset.mdcat === drawCat));
+      existingWrap.innerHTML = renderDrawGridHtml(cat, ds);
+      existingWrap.scrollTop = 0;
+      return;
+    }
+    const tabsHtml = `<div class="dm-tabs no-sb" id="pcMobDrawTabs">${cat.groups.map(g =>
+      `<button type="button" class="dm-tab ${drawCat===g.id?'on':''}" data-mdcat="${g.id}">${g.label}</button>`
+    ).join('')}</div>`;
+    const gridWrapHtml = `<div class="dm-grid-wrap" id="pcMobDrawGridWrap">${renderDrawGridHtml(cat, ds)}</div>`;
+    openSheet('Çizimler', tabsHtml + gridWrapHtml, { drawMode: true, headTools: drawQuickHeadHtml(ds) });
+    const tabsEl = byId('pcMobDrawTabs');
+    if (tabsEl) {
+      tabsEl.scrollLeft = drawTabsScrollLeft;
+      bindFreeScrollStrip(tabsEl);
+    }
+  }
+
+  byId('pcMobSheetHeadTools')?.addEventListener('click', e => {
+    const qb = e.target.closest('[data-mdquick]');
+    if (!qb) return;
+    const id = qb.dataset.mdquick;
+    const b = api(); if (!b) return;
+    b.setTool(id);
+    if (id === 'measure') {
+      closeSheet();
+      syncMobBar();
+    } else {
+      renderDrawSheet(true);
+      syncMobBar();
+    }
+  });
+
   byId('pcMobDrawOpen').onclick = () => {
     const same = activeMobPanel === 'draw';
     closeAllMobPanels();
-    if (!same) { activeMobPanel = 'draw'; drawCat = 'fav'; renderDrawSheet(); }
+    if (!same) { activeMobPanel = 'draw'; drawCat = 'fav'; drawTabsScrollLeft = 0; renderDrawSheet(false); }
   };
 
   // 2. Radar Button -> Toggle Web Piyasa Radarı above fixed bottom bar
@@ -28801,12 +29166,24 @@ window.__pcMobBridge = {
     const tfDel = e.target.closest('[data-mtf-del]');
     if (tfDel) { b?.delTf(tfDel.dataset.mtfDel); renderTfSettingsSheet(); syncMobBar(); return; }
     const tab = e.target.closest('[data-mdcat]');
-    if (tab) { drawCat = tab.dataset.mdcat; renderDrawSheet(); return; }
+    if (tab) {
+      if (byId('pcMobDrawTabs')?.dataset.justDragged) return;
+      drawCat = tab.dataset.mdcat;
+      renderDrawSheet(true);
+      return;
+    }
+    const emBtn = e.target.closest('[data-mdemoji]');
+    if (emBtn) {
+      b?.setEmoji?.(emBtn.dataset.mdemoji);
+      closeSheet();
+      syncMobBar();
+      return;
+    }
     const dt = e.target.closest('[data-mdtool]');
     if (dt) {
       const id = dt.dataset.mdtool;
       b?.setTool(id);
-      if (['keep','lockAll','hide','magnet'].includes(id)) { renderDrawSheet(); syncMobBar(); return; }
+      if (['keep','lockAll','hide','magnet','zoomin','zoomout'].includes(id)) { renderDrawSheet(true); syncMobBar(); return; }
       closeSheet();
       syncMobBar();
       return;
