@@ -723,7 +723,7 @@ td{padding:4.5px 7px;border-bottom:1px solid var(--line)}
   .cs-modal{width:100vw!important;height:100dvh!important;max-height:100dvh;border-radius:0}
   .cs-main{flex-direction:column}.cs-nav{width:100%;flex-direction:row;overflow-x:auto;padding:4px 8px;gap:4px;flex-shrink:0}.cs-nav button{padding:8px 10px;white-space:nowrap;flex-shrink:0}.cs-nav button svg{display:none}
   .cs-body{padding:4px 14px 18px}.cs-row .sel{min-width:120px;max-width:55vw}
-  #scaleMenu{right:4px!important;left:auto;min-width:240px;max-width:calc(100% - 8px)}.sm-it{padding:11px 10px}
+  #scaleMenu{right:6px!important;bottom:34px!important;left:auto;z-index:96!important;min-width:248px;max-width:calc(100% - 12px);max-height:calc(100% - 56px)!important}.sm-it{padding:9px 10px}
   .zoom{bottom:36px}
   #scaleCorner button{height:16px;min-width:18px}
   .replay-bar{flex-wrap:wrap;max-width:96%;justify-content:center}
@@ -2735,7 +2735,14 @@ header.top #tfs button[data-tf-trigger] .tf-chev{width:11px;height:11px;fill:non
   .app{height:100dvh!important;background:var(--bg)!important}
   .body{height:100dvh!important;padding-bottom:calc(62px + env(safe-area-inset-bottom,0px))!important}
   #chartViewport{height:100%!important}
-  #favoriteDrawTools{bottom:74px!important}
+  body:not(.mob-favbar-on) #favoriteDrawTools{display:none!important}
+  body.mob-favbar-on #favoriteDrawTools{
+    display:flex!important;
+    z-index:63!important;
+    left:52px;
+    bottom:42px;
+    max-width:calc(100% - 60px)!important;
+  }
 
   /* Top-right circular minimize-to-watchlist chevron on Chart */
   #pcMobTopRight{
@@ -3327,8 +3334,19 @@ header.top #tfs button[data-tf-trigger] .tf-chev{width:11px;height:11px;fill:non
   #pcMobChartBar{
     position:fixed!important;left:0!important;right:0!important;bottom:0!important;
     z-index:98!important;height:var(--mob-bar-h)!important;
-    padding:4px 8px calc(4px + env(safe-area-inset-bottom,0px))!important;
+    padding:4px 6px calc(4px + env(safe-area-inset-bottom,0px))!important;
     align-items:center!important;
+    justify-content:flex-start!important;
+    gap:0!important;
+  }
+  #pcMobChartBar .mob-sym-pill{
+    flex:1 1 auto!important;
+    max-width:none!important;
+    min-width:0!important;
+    margin-right:4px!important;
+  }
+  #pcMobChartBar .mob-solo-btn{
+    margin:0!important;
   }
   #pcMobLeftStack{
     left:6px!important;
@@ -3443,13 +3461,18 @@ header.top #tfs button[data-tf-trigger] .tf-chev{width:11px;height:11px;fill:non
   }
   .dm-quick-pop.open{opacity:1;transform:translateY(0) scale(1)}
   .dm-quick-pop button{
-    height:30px;padding:0 12px;border-radius:7px;
+    height:30px;padding:0 10px;border-radius:7px;
     border:1px solid color-mix(in srgb,var(--fg) 12%,transparent);
     background:color-mix(in srgb,var(--fg) 6%,var(--bg));
     color:var(--fg);font:750 11.5px/1 var(--font);letter-spacing:.01em;
-    display:flex;align-items:center;justify-content:center;gap:5px;
+    display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;
     cursor:pointer;white-space:nowrap;touch-action:manipulation;
     transition:background .12s ease,color .12s ease,border-color .12s ease,transform .1s ease;
+  }
+  .dm-quick-pop button span{flex:1 1 auto;text-align:left}
+  .dm-quick-pop button svg{
+    width:14px;height:14px;flex:none;fill:none;stroke:currentColor;
+    stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;pointer-events:none;
   }
   .dm-quick-pop button:active{transform:scale(.96)}
   .dm-quick-pop button.on{
@@ -3476,6 +3499,27 @@ header.top #tfs button[data-tf-trigger] .tf-chev{width:11px;height:11px;fill:non
     transition:background .12s ease,color .12s ease;
   }
   #pcMobSheet.draw-mode .dm-tab.on{background:var(--fg)!important;color:var(--bg)!important}
+  #pcMobSheet.draw-mode .dm-tab[data-mdcat="fav"]{
+    user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+    transition:background .16s ease,color .16s ease,border-color .16s ease,transform .12s ease,box-shadow .16s ease;
+  }
+  #pcMobSheet.draw-mode .dm-tab[data-mdcat="fav"].on:not(.favbar-active){
+    background:var(--sel)!important;
+    color:var(--accent)!important;
+    border:1px solid color-mix(in srgb,var(--accent) 55%,transparent)!important;
+  }
+  #pcMobSheet.draw-mode .dm-tab[data-mdcat="fav"].favbar-active,
+  #pcMobSheet.draw-mode .dm-tab[data-mdcat="fav"].favbar-active.on{
+    background:var(--fg)!important;
+    color:var(--bg)!important;
+    border:1.5px solid var(--fg)!important;
+    font-weight:800!important;
+    box-shadow:0 2px 10px rgba(0,0,0,.28);
+  }
+  #pcMobSheet.draw-mode .dm-tab[data-mdcat="fav"].holding{
+    transform:scale(.94);
+    box-shadow:0 0 0 1.5px color-mix(in srgb,var(--fg) 55%,transparent);
+  }
   #pcMobSheet.draw-mode .dm-grid-wrap{
     flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;
     -webkit-overflow-scrolling:touch;touch-action:pan-y!important;overscroll-behavior:contain;
@@ -7605,7 +7649,7 @@ function isBinanceTicker(symbol) {
 
 /* ======================== PERSISTENT STATE ======================== */
 const DEF_STATE = {
-  favoriteDrawTools: [], hideFavoriteDrawTools: false, mobileDrawFavorites: [], indicatorPanesCollapsed: false, paneHeights: {}, arsiPaneHidden: false, hiddenIndicators: [], chartPresets: [],
+  favoriteDrawTools: [], hideFavoriteDrawTools: true, mobileFavBarVisible: false, mobileDrawFavorites: [], indicatorPanesCollapsed: false, paneHeights: {}, arsiPaneHidden: false, hiddenIndicators: [], chartPresets: [],
   symKey: 'BTCUSDT', tfKey: '1G', type: 'candle', tool: 'cross', paused: false, magnet: false, magnetMode: 'off', keepDraw: false, hideInd: false, emoji: '🚀', savedDrawDef: {}, showDraw: true,
   theme: 'dark-basalt', studio: {}, splitLayout: '1', splitPanes: [], splitActive: 0,
   splitSync: {symbol:false,timeframe:false,cursor:false,range:false}, splitTimeRange:null, splitViewports: [], indScale: {}, sideTab: 'watch', sideOpen: false, sideWidth: 280,
@@ -9817,6 +9861,54 @@ function* drawChart() {
     ctx.strokeStyle = '#3d7bff'; ctx.lineWidth = 1.4; ctx.setLineDash([4,3]); ctx.strokeRect(x1, y1, zw, zh);
     ctx.restore();
   }
+  if (mobTradeGuide && mobTradeGuide.active && scale.y) {
+    const g = mobTradeGuide;
+    const isShort = g.side === 'sell';
+    const guideItems = [
+      { key: 'entry', show: true, price: g.entry, label: 'Giriş', col: isShort ? '#ef4444' : '#22c55e' },
+      { key: 'tp', show: !!g.placed.entry, price: g.tp, label: 'Kâr (TP)', col: isShort ? '#22c55e' : '#ef4444' },
+      { key: 'sl', show: !!g.placed.tp, price: g.sl, label: 'Stop (SL)', col: '#f97316' }
+    ];
+    ctx.save();
+    for (const item of guideItems) {
+      if (!item.show || !Number.isFinite(item.price)) continue;
+      const gy = scale.y(item.price);
+      if (!Number.isFinite(gy) || gy < -20 || gy > mainH + 20) continue;
+      const isHot = g.dragging?.key === item.key || g.hoverKey === item.key;
+      const isPlaced = !!g.placed[item.key];
+      ctx.save();
+      ctx.strokeStyle = item.col;
+      ctx.lineWidth = isHot ? 2.4 : 1.8;
+      ctx.setLineDash([3, 4]);
+      ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(pw, gy); ctx.stroke();
+      ctx.setLineDash([]);
+      // Left interactive handle pill
+      const badgeTxt = `${item.label}${isPlaced ? ' ✓' : ' ↕'} · ${fmt(item.price, curSym.d)}`;
+      ctx.font = '600 11px Inter, system-ui, sans-serif';
+      const tw = ctx.measureText(badgeTxt).width;
+      const bx = 10, bw = tw + 16, bh = 22, by = Math.max(4, Math.min(mainH - bh - 4, gy - bh / 2));
+      ctx.fillStyle = item.col;
+      ctx.globalAlpha = isHot ? 1 : 0.92;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(bx, by, bw, bh, 6);
+      else ctx.rect(bx, by, bw, bh);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#ffffff';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(badgeTxt, bx + 8, by + bh / 2 + 0.5);
+      // Right price axis pill
+      const pTxt = fmt(item.price, curSym.d);
+      const pwTag = Math.max(54, ctx.measureText(pTxt).width + 12);
+      const rx = pw + 2;
+      ctx.fillStyle = item.col;
+      ctx.fillRect(rx, by, pwTag, bh);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(pTxt, rx + 6, by + bh / 2 + 0.5);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
   /* REPLAY CUT GUIDE LINE */
   if (replay.picking && mouse && mouse.x < pw) {
     ctx.save(); ctx.strokeStyle = blue; ctx.lineWidth = 1.6; ctx.setLineDash([5,4]);
@@ -10200,9 +10292,19 @@ function* drawChart() {
   syncScaleAlarmOverlay();
   if (typeof syncCorner === 'function') syncCorner();
   if (typeof scheduleSplitPreview === 'function') scheduleSplitPreview();
-  cv.style.cursor = magnet ? 'none' : magneticCursor ? magnetCursor : drag ? (['axis','subaxis'].includes(drag.mode) ? 'ns-resize' : 'grabbing')
+  const _guideCursor = mobTradeGuide && mobTradeGuide.active
+    ? (mobTradeGuide.dragging ? 'grabbing' : mobTradeGuide.hoverKey ? 'grab' : 'crosshair')
+    : null;
+  const _drawHoverHit = (!_guideCursor && !drag && mouse && mouse.x >= 0 && mouse.x < pw && mouse.y >= 0 && mouse.y < mainH && !DE.TOOL_MAP[state.tool] && state.tool !== 'measure' && state.tool !== 'zoomin')
+    ? hitDrawingAt(mouse.x, mouse.y) : null;
+  const _drawHoverObj = _drawHoverHit?.id ? drawingsOf().find(x => x.id === _drawHoverHit.id) : null;
+  const _drawHoverLocked = !!(_drawHoverObj && (_drawHoverObj.locked || state.lockAll));
+  cv.style.cursor = _guideCursor ? _guideCursor
+    : magnet ? 'none' : magneticCursor ? magnetCursor : drag ? (['axis','subaxis'].includes(drag.mode) ? 'ns-resize' : 'grabbing')
     : mouse && onAxis(mouse) && (mouse.y<mainH || subScaleAt(mouse)) ? 'ns-resize'
-    : mouse && subPaneAt(mouse) ? 'grab' : (state.tool === 'cursor' ? 'crosshair' : 'copy');
+    : mouse && subPaneAt(mouse) ? 'grab'
+    : _drawHoverHit && _drawHoverHit.id ? (_drawHoverLocked ? (state.tool === 'arrow' ? 'default' : 'crosshair') : (_drawHoverHit.handle >= 0 ? 'grab' : 'move'))
+    : (state.tool === 'cursor' ? 'crosshair' : 'copy');
 
   let previousCursorIndex, previousTracking, cursorTimeIndex, cursorTimeLabel;
   repaintCursor = () => {
@@ -10453,23 +10555,98 @@ function snapPoint(p) {
   if (target) return { t:target.time, p:target.price };
   return { t:iToT(chartIndexAtX(p.x)), p:scale.inv(p.y) };
 }
+let mobTradeGuide = null;
+function focusPriceAtRatio(targetPrice, ratio = 0.40) {
+  if (!Number.isFinite(targetPrice) || !scale || scale.loPad == null || scale.hiPad == null) return;
+  const lg = !!scale.lg;
+  const v = lg ? Math.log(Math.max(1e-12, targetPrice)) : targetPrice;
+  const span = Math.max(1e-9, scale.hiPad - scale.loPad);
+  const lo = state.set.invert ? (v - ratio * span) : (v - (1 - ratio) * span);
+  view.manual = { lo, hi: lo + span, lg };
+  render();
+}
+function hitTradeGuideAt(py) {
+  if (!mobTradeGuide || !mobTradeGuide.active || !scale.y) return null;
+  const g = mobTradeGuide;
+  const keys = [];
+  if (g.placed.tp) keys.push('sl');
+  if (g.placed.entry) keys.push('tp');
+  keys.push('entry');
+  let best = null, bestDist = 14;
+  for (const k of keys) {
+    const val = g[k];
+    if (!Number.isFinite(val)) continue;
+    const gy = scale.y(val);
+    const d = Math.abs(py - gy);
+    if (d <= bestDist) { bestDist = d; best = k; }
+  }
+  return best;
+}
+function confirmTradeGuideLine(key) {
+  if (!mobTradeGuide || !mobTradeGuide.active) return;
+  const g = mobTradeGuide;
+  g.placed[key] = true;
+  g.dragging = null;
+  const isShort = g.side === 'sell';
+  if (key === 'entry' && !g.placed.tp) {
+    g.stage = 'tp';
+    if (!Number.isFinite(g.tp) || (isShort ? g.tp >= g.entry : g.tp <= g.entry)) {
+      g.tp = Number((isShort ? g.entry * 0.97 : g.entry * 1.03).toFixed(curSym.d));
+    }
+    g.onSync?.({ entry: g.entry, tp: g.tp, sl: g.sl, stage: 'tp' });
+    toast('Giriş konumlandı · Kâr çizgisini sürükleyip konumlandırın.');
+  } else if (key === 'tp' && !g.placed.sl) {
+    g.stage = 'sl';
+    if (!Number.isFinite(g.sl) || (isShort ? g.sl <= g.entry : g.sl >= g.entry)) {
+      g.sl = Number((isShort ? g.entry * 1.015 : g.entry * 0.985).toFixed(curSym.d));
+    }
+    g.onSync?.({ entry: g.entry, tp: g.tp, sl: g.sl, stage: 'sl' });
+    toast('Kâr konumlandı · Turuncu stop çizgisini sürükleyip konumlandırın.');
+  } else if (key === 'sl') {
+    const done = { side: g.side, entry: g.entry, tp: g.tp, sl: g.sl, amt: g.amt, lev: g.lev };
+    const cb = g.onComplete;
+    mobTradeGuide = null;
+    window.__pcMobBridge?.placeOrder?.(done);
+    cb?.(done);
+  }
+  sched();
+}
+function hitPosHorizontalLine(o, env, px, py) {
+  if ((o.type !== 'longpos' && o.type !== 'shortpos') || !o.pts || o.pts.length < 3) return -1;
+  const x0 = env.tx(o.pts[0].t);
+  const x1 = env.tx(o.pts[1].t);
+  const minX = Math.min(x0, x1) - 6, maxX = Math.max(x0, x1) + 6;
+  if (px < minX || px > maxX) return -1;
+  for (const idx of [0, 1, 2]) {
+    const ly = env.py(o.pts[idx].p);
+    if (Math.abs(py - ly) <= 9) return idx;
+  }
+  return -1;
+}
 function hitDrawingAt(px, py) {
   if (!state.showDraw || !scale.y) return { id: null, handle: -1 };
   const env = getDrawEnv(), curCat = tfCatOf(curTf);
   const arr = drawingsOf();
-  // First check handles of selected drawing
+  // First check handles & position lines of selected drawing
   if (selectedDrawId) {
     const sel = arr.find(x => x.id === selectedDrawId);
     if (sel && !sel.hidden && !sel.locked && !state.lockAll) {
       const hs = DE.handles(sel, env);
       for (let i = 0; i < hs.length; i++) if (Math.hypot(px - hs[i][0], py - hs[i][1]) <= 9) return { id: sel.id, handle: i };
+      const pl = hitPosHorizontalLine(sel, env, px, py);
+      if (pl >= 0) return { id: sel.id, handle: pl, posLine: true };
     }
   }
   for (let i = arr.length - 1; i >= 0; i--) {
     const o = arr[i];
     if (!isDrawVisOk(o, curTf)) continue;
-    const hs = DE.handles(o, env);
-    for (let k = 0; k < hs.length; k++) if (Math.hypot(px - hs[k][0], py - hs[k][1]) <= 8) return { id: o.id, handle: k };
+    const isLocked = !!(o.locked || state.lockAll);
+    if (!isLocked) {
+      const hs = DE.handles(o, env);
+      for (let k = 0; k < hs.length; k++) if (Math.hypot(px - hs[k][0], py - hs[k][1]) <= 8) return { id: o.id, handle: k };
+      const pl = hitPosHorizontalLine(o, env, px, py);
+      if (pl >= 0) return { id: o.id, handle: pl, posLine: true };
+    }
     if (DE.hitTest(DE.build(o, env), px, py, ctx, o, 7)) return { id: o.id, handle: -1 };
   }
   return { id: null, handle: -1 };
@@ -10523,6 +10700,25 @@ cv.addEventListener('pointerdown', (e) => {
   }
   cv.setPointerCapture(e.pointerId);
 
+  // Interactive 3-step Mobile Trade Entry Guide
+  if (mobTradeGuide && mobTradeGuide.active && p.y < L.mainH) {
+    const g = mobTradeGuide;
+    if (g.dragging && g.dragging.mode === 'tap') {
+      const np = Number(scale.inv(Math.max(4, Math.min(L.mainH - 4, p.y))).toFixed(curSym.d));
+      g[g.dragging.key] = np;
+      g.onSync?.({ entry: g.entry, tp: g.tp, sl: g.sl, stage: g.stage });
+      confirmTradeGuideLine(g.dragging.key);
+      return;
+    }
+    const hitKey = hitTradeGuideAt(p.y);
+    if (hitKey) {
+      g.dragging = { key: hitKey, startY: p.y, moved: false, mode: 'press' };
+      g.hoverKey = hitKey;
+      cv.style.cursor = 'grabbing';
+      sched(); return;
+    }
+  }
+
   // Measure tool (or Shift+Click)
   if ((state.tool === 'measure' || e.shiftKey) && p.y < L.mainH) {
     const pt = snapPoint(p);
@@ -10569,7 +10765,9 @@ cv.addEventListener('pointerdown', (e) => {
     }
     if (!draft) {
       draft = { id: DE.uid(), type: state.tool, pts: [pt, pt], style: makeDrawStyle(state.tool), locked: false, hidden: false };
-      drag = { mode: 'drawdrag', sx: p.x, sy: p.y }; sched(); return;
+      drag = { mode: 'drawdrag', sx: p.x, sy: p.y };
+      if (state.tool === 'longpos' || state.tool === 'shortpos') renderFloatBar();
+      sched(); return;
     } else {
       // Multi-point click placement
       draft.pts[draft.pts.length - 1] = pt;
@@ -10595,10 +10793,12 @@ cv.addEventListener('pointerdown', (e) => {
       selectedDrawId = hit.id;
       const o = drawingsOf().find(x => x.id === hit.id);
       renderFloatBar(); renderObjTree();
-      if (o && !o.locked && !state.lockAll && !isTrackedPosition(o)) {
+      const _posSnap = o && DE.TOOL_MAP[o.type]?.pos ? positionSnapshot(o.id) : null;
+      const _posFrozen = !!(_posSnap && _posSnap.status === 'closed');
+      if (o && !o.locked && !state.lockAll && !_posFrozen) {
         drawDragBackup={workspace:state.drawWorkspace,symbol:curSym.s,rows:structuredClone(drawingsForSymbol(curSym.s))};
         if (hit.handle >= 0) {
-          drag = { mode: 'handle', id: hit.id, hi: hit.handle, moved: false };
+          drag = { mode: 'handle', id: hit.id, hi: hit.handle, posLine: !!hit.posLine, moved: false };
         } else {
           drag = { mode: 'body', id: hit.id, sx: p.x, sy: p.y, origPts: structuredClone(o.pts), moved: false };
         }
@@ -10615,6 +10815,21 @@ cv.addEventListener('pointermove', (e) => {
   const oldOff=view.off, oldWidth=view.bw;
   mouse = p;
   if (state.splitSync.cursor) publishMainSplitCursor(p);
+  if (mobTradeGuide && mobTradeGuide.active && p.y < L.mainH) {
+    const g = mobTradeGuide;
+    if (g.dragging) {
+      if (Math.abs(p.y - g.dragging.startY) > 3) g.dragging.moved = true;
+      const np = Number(scale.inv(Math.max(4, Math.min(L.mainH - 4, p.y))).toFixed(curSym.d));
+      g[g.dragging.key] = np;
+      g.onSync?.({ entry: g.entry, tp: g.tp, sl: g.sl, stage: g.stage });
+      cv.style.cursor = 'grabbing';
+      sched(); return;
+    } else {
+      g.hoverKey = hitTradeGuideAt(p.y);
+      cv.style.cursor = g.hoverKey ? 'grab' : 'crosshair';
+      sched(); return;
+    }
+  }
   if (drag && drag.mode === 'alarm') {
     const a = state.alarms.find(x => x.id === drag.id);
     if (a && (drag.moved || Math.abs(p.y-drag.y) > (e.pointerType === 'touch' ? 8 : 4))) {
@@ -10669,9 +10884,13 @@ cv.addEventListener('pointermove', (e) => {
     const o = drawingsOf().find(x => x.id === drag.id);
     if (o) {
       const pt = snapPoint({ x: Math.max(0,Math.min(p.x,L.pw-1)), y: Math.min(Math.max(p.y,0),L.mainH-1) });
-      o.pts[drag.hi] = pt;
-      if ((o.type === 'longpos' || o.type === 'shortpos') && drag.hi > 0 && o.pts.length >= 3) {
-        o.pts[1].t = pt.t; o.pts[2].t = pt.t;
+      if (drag.posLine && (o.type === 'longpos' || o.type === 'shortpos')) {
+        o.pts[drag.hi].p = pt.p;
+      } else {
+        o.pts[drag.hi] = pt;
+        if ((o.type === 'longpos' || o.type === 'shortpos') && drag.hi > 0 && o.pts.length >= 3) {
+          o.pts[1].t = pt.t; o.pts[2].t = pt.t;
+        }
       }
       drag.moved = true;
     }
@@ -10687,7 +10906,11 @@ cv.addEventListener('pointermove', (e) => {
   } else if (!DE.TOOL_MAP[state.tool] && state.tool !== 'measure' && state.tool !== 'zoomin' && p.y < L.mainH) {
     const hit = hitDrawingAt(p.x, p.y);
     hoveredDrawId = hit.id;
-    cv.style.cursor = hit.handle >= 0 ? 'grab' : hit.id ? 'move' : state.tool === 'eraser' ? 'not-allowed' : state.tool === 'arrow' ? 'default' : 'crosshair';
+    const hitObj = hit.id ? drawingsOf().find(x => x.id === hit.id) : null;
+    const isLockedHit = !!(hitObj && (hitObj.locked || state.lockAll));
+    cv.style.cursor = isLockedHit
+      ? (state.tool === 'arrow' ? 'default' : 'crosshair')
+      : (hit.handle >= 0 ? 'grab' : hit.id ? 'move' : state.tool === 'eraser' ? 'not-allowed' : state.tool === 'arrow' ? 'default' : 'crosshair');
   }
   if (state.splitSync.range && (oldOff!==view.off || oldWidth!==view.bw)) queueSplitRange();
   const inPrice = point => point && point.x>=0 && point.x<L.pw && point.y>=0 && point.y<L.mainH;
@@ -10754,6 +10977,19 @@ window.addEventListener('resize', sched); window.addEventListener('orientationch
 cv.addEventListener('pointerup', (e) => {
   if (e.button !== 0) return;
   const p = xy(e);
+  if (mobTradeGuide && mobTradeGuide.active && mobTradeGuide.dragging) {
+    const dr = mobTradeGuide.dragging;
+    if (dr.mode === 'press') {
+      if (dr.moved) {
+        confirmTradeGuideLine(dr.key);
+      } else {
+        dr.mode = 'tap';
+        cv.style.cursor = 'grabbing';
+        sched();
+      }
+    }
+    return;
+  }
   if (drag && drag.mode === 'freehand' && draft) {
     if (draft.pts.length > 2) finishDraft(draft);
     else draft = null;
@@ -10797,6 +11033,11 @@ cv.addEventListener('pointerup', (e) => {
     drawDragBackup=null;
     if (drag?.moved) {
       pushDrawHist(rows);
+      const movedObj = drag.id ? drawingsOf().find(x => x.id === drag.id) : null;
+      if (movedObj && (movedObj.type === 'longpos' || movedObj.type === 'shortpos') && movedObj.style?.positionSizing?.track) {
+        savePositionTicket(movedObj);
+        if (typeof renderJournal === 'function') renderJournal();
+      }
       commitDrawingChanges();
     }
   }
@@ -11100,8 +11341,13 @@ function renderLeftTools() {
     const icon = referenceDrawIcons[gid];
     return `<button type="button" class="tbtn ${on?'on':''}" data-ltg="${gid}" data-fly="${gid}" aria-label="${esc(grp.label)} · ${esc(lbl||'')}" aria-controls="drawFlyout" aria-expanded="false">${icon}${gid==='emoji'&&on?`<span class="ebadge">${state.emoji||'🚀'}</span>`:''}</button>`;
   };
-  const favorites = (Array.isArray(state.favoriteDrawTools) ? state.favoriteDrawTools : []).filter(id => DE.TOOL_MAP[id]);
+  const isMobViewport = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(max-width:767px)').matches;
+  const userFavorites = (Array.isArray(state.favoriteDrawTools) ? state.favoriteDrawTools : []).filter(id => DE.TOOL_MAP[id]);
+  const favorites = (isMobViewport && state.mobileFavBarVisible && !userFavorites.length)
+    ? ['trendline','hline','fibretr','parchannel','rect','longpos','shortpos','ray'].filter(id => DE.TOOL_MAP[id])
+    : userFavorites;
   const favBar = $('#favoriteDrawTools');
+  document.body.classList.toggle('mob-favbar-on', Boolean(state.mobileFavBarVisible));
   const favGrip = '<button type="button" class="fav-drag-grip" title="Sürükleyerek taşı (çift tık: sıfırla)" aria-label="Favori çubuğunu taşı"><svg viewBox="0 0 12 20" aria-hidden="true"><circle cx="4" cy="5" r="1.35"/><circle cx="8" cy="5" r="1.35"/><circle cx="4" cy="10" r="1.35"/><circle cx="8" cy="10" r="1.35"/><circle cx="4" cy="15" r="1.35"/><circle cx="8" cy="15" r="1.35"/></svg></button>';
   favBar.innerHTML = favorites.length ? (favGrip + favorites.map(id =>
     `<button type="button" class="tbtn ${state.tool===id?'on':''}" data-draw-favorite="${id}" title="${esc(DE.TOOL_MAP[id].label)}" aria-label="${esc(DE.TOOL_MAP[id].label)}">${svgIcon(id,17)}</button>`).join('')) : '';
@@ -11733,8 +11979,11 @@ function openFloatMorePop(anchor, drawId) {
 }
 function renderFloatBar() {
   const bar = $('#floatDrawBar'); if (!bar) return;
-  const d = selectedDrawId && state.showDraw ? drawingsOf().find(x => x.id === selectedDrawId) : null;
-  if (!d || DE.TOOL_MAP[state.tool]) { bar.classList.add('hidden'); $('#fdTplPop')?.classList.add('hidden'); closeFloatMorePop(); return; }
+  let d = selectedDrawId && state.showDraw ? drawingsOf().find(x => x.id === selectedDrawId) : null;
+  const isPosDraft = !d && draft && (draft.type === 'longpos' || draft.type === 'shortpos');
+  if (isPosDraft) d = draft;
+  const isPosTool = d && (d.type === 'longpos' || d.type === 'shortpos');
+  if (!d || (DE.TOOL_MAP[state.tool] && !isPosTool)) { bar.classList.add('hidden'); $('#fdTplPop')?.classList.add('hidden'); closeFloatMorePop(); return; }
   const def = DE.TOOL_MAP[d.type] || {}, st = d.style;
   const lineType = st.dash || 'solid';
   const color = /^#[a-f0-9]{6}$/i.test(st.color || '') ? st.color : '#3d7bff';
@@ -15127,7 +15376,7 @@ $('#csTpl').onchange = (e) => { const f = CS_TPL[e.target.value]; e.target.value
 
 /* ---- fiyat/zaman ekseni köşesi: A · L · ⚙ + ölçek menüsü ---- */
 const corner = document.createElement('div'); corner.id = 'scaleCorner';
-corner.innerHTML = '<button type="button" data-sc="menu" title="Grafik Ayarları" aria-label="Grafik Ayarları"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></button>';
+corner.innerHTML = '<button type="button" data-sc="menu" title="Ölçek Ayarları" aria-label="Ölçek Ayarları"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></button>';
 cw.appendChild(corner);
 const scaleModeBox = document.createElement('div');
 scaleModeBox.id = 'pcScaleModeBtns';
@@ -15221,16 +15470,30 @@ function buildScaleMenu() {
         .map(([side,label]) => it('subSide:' + side, label, placement === side)).join('');
     return;
   }
+  const rawSpan = (Number.isFinite(L.hi) && Number.isFinite(L.lo) && L.hi > L.lo && L.mainH > 0)
+    ? ((L.hi - L.lo) / L.mainH) * (view.bw || 8)
+    : (S.lockVal || 0);
+  const ratioStr = rawSpan > 0
+    ? (rawSpan >= 10 ? rawSpan.toFixed(2) : rawSpan >= 0.1 ? rawSpan.toFixed(3) : rawSpan.toFixed(4)).replace('.', ',')
+    : '0,0000';
+  const curMode = S.scaleMode || 'normal';
+  const hexGearSvg = '<svg viewBox="0 0 24 24"><polygon points="12 2.5 20.2 7.25 20.2 16.75 12 21.5 3.8 16.75 3.8 7.25"/><circle cx="12" cy="12" r="2.8"/></svg>';
   smenu.innerHTML =
     it('reset', 'Fiyat ölçeğini sıfırla', 0, 'Alt + R', '<svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8"/><path d="M3 3v5h5"/></svg>') + sep +
-    it('auto', 'Oto (verileri ekrana sığdır)', !view.manual) + it('lock', 'Fiyat çubuk oranını sabitle', S.lockRatio) + it('only', 'Sadece fiyat grafiğini ölçeklendir', S.priceOnly) + it('invert', 'Ölçeği ters çevir', S.invert, 'Alt + I') + sep +
-    it('mode:normal', 'Normal', (S.scaleMode || 'normal') === 'normal') + it('mode:pct', 'Yüzde', S.scaleMode === 'pct', 'Alt + P') + it('mode:idx', "100'e endeksli", S.scaleMode === 'idx') + it('log', 'Logaritmik', S.log, 'Alt + L') + sep +
+    it('auto', 'Oto (verileri ekrana sığdırır)', !view.manual) +
+    it('lock', 'Fiyat Çubuk Oranını Sabitle', S.lockRatio, ratioStr) +
+    it('only', 'Sadece fiyat grafiğini ölçeklendir', S.priceOnly) +
+    it('invert', 'Ölçeği Ters Çevir', S.invert, 'Alt + I') + sep +
+    it('mode:normal', 'Normal', curMode === 'normal' && !S.log) +
+    it('mode:pct', 'Yüzde', curMode === 'pct', 'Alt + P') +
+    it('mode:idx', "100'e Endeksli", curMode === 'idx') +
+    it('log', 'Logaritmik', !!S.log, 'Alt + L') + sep +
     it('side', S.axisLeft ? 'Ölçeği sağa taşı' : 'Ölçeği sola taşı', 0, '', '') +
     (!compactChart.matches ? it('both', 'İki yanda göster', S.axisBoth) : '') + sep +
     sub('lbl', 'Etiketler', [['lblLast', 'Son fiyat değeri'], ['lblPrev', 'Önceki gün kapanışı'], ['lblHiLo', 'Yüksek / düşük'], ['lblAlarm', 'Alarm fiyatları'], ['countdown', 'Çubuk kapanış geri sayımı']]) +
     sub('ln', 'Çizgiler', [['lnLast', 'Son fiyat çizgisi'], ['lnPrev', 'Önceki gün kapanışı'], ['lnHiLo', 'Yüksek / düşük'], ['alarmLines', 'Alarm çizgileri'], ['hGrid', 'Yatay ızgara'], ['vGrid', 'Dikey ızgara'], ['cross', 'Artı imleci']]) +
-    it('plus', 'Artı butonu', S.plusBtn !== false) + sep +
-    it('more', 'Daha fazla ayar…', 0, '', '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2l2 3h4l1 4 3 2-2 4 1 4-4 1-2 3-3-1-3 1-2-3-4-1 1-4-2-4 3-2 1-4h4z"/></svg>');
+    it('plus', 'Artı Butonu', S.plusBtn !== false) + sep +
+    it('more', 'Daha fazla ayar...', 0, '', hexGearSvg);
 }
 function toggleScaleMenu(force, target = null) {
   const open = force !== undefined ? force : smenu.classList.contains('hidden');
@@ -15244,7 +15507,7 @@ corner.addEventListener('click', (e) => {
   e.stopPropagation();
   const b = e.target.closest('[data-sc]');
   if (!b) return;
-  openChartSetModal('chart');
+  toggleScaleMenu();
 });
 smenu.addEventListener('click', (e) => {
   e.stopPropagation(); const it = e.target.closest('[data-m]'); if (!it) return; const a = it.dataset.m, S = state.set;
@@ -15261,19 +15524,40 @@ smenu.addEventListener('click', (e) => {
     if (side === 'inherit') delete sides[key]; else sides[key] = side;
     saveState();
   }
-  else if (a === 'reset' || a === 'auto') resetScale();
-  else if (a === 'lock') { S.lockRatio = !S.lockRatio; saveState(); }
+  else if (a === 'reset') { S.lockRatio = false; saveState(); resetScale(); }
+  else if (a === 'auto') {
+    if (view.manual) { S.lockRatio = false; saveState(); resetScale(); }
+    else { ensureManual(); }
+  }
+  else if (a === 'lock') {
+    S.lockRatio = !S.lockRatio;
+    if (S.lockRatio) {
+      ensureManual();
+      if (Number.isFinite(L.hi) && Number.isFinite(L.lo) && L.hi > L.lo && L.mainH > 0) {
+        S.lockVal = ((L.hi - L.lo) / L.mainH) * (view.bw || 8);
+      }
+    }
+    saveState();
+  }
   else if (a === 'only') { S.priceOnly = !S.priceOnly; view.manual = null; saveState(); }
   else if (a === 'invert') setScaleSet('invert', !S.invert);
-  else if (a.startsWith('mode:')) setScaleSet('scaleMode', a.slice(5));
-  else if (a === 'log') setScaleSet('log', !S.log);
+  else if (a.startsWith('mode:')) {
+    const m = a.slice(5);
+    S.log = false;
+    setScaleSet('scaleMode', m);
+  }
+  else if (a === 'log') {
+    const nextLog = !S.log;
+    if (nextLog) S.scaleMode = 'normal';
+    setScaleSet('log', nextLog);
+  }
   else if (a === 'side') { S.axisBoth = false; setScaleSet('axisLeft', !S.axisLeft); }
   else if (a === 'both') setScaleSet('axisBoth', !S.axisBoth);
   else if (a === 'plus') { S.plusBtn = S.plusBtn === false; saveState(); }
   else if (a === 'more') { toggleScaleMenu(false); openChartSetModal('scales'); return; }
   sched(); toggleScaleMenu(false);
 });
-document.addEventListener('mousedown', (e) => { if (!smenu.classList.contains('hidden') && !e.target.closest('#scaleMenu, #scaleCorner')) toggleScaleMenu(false); });
+document.addEventListener('pointerdown', (e) => { if (!smenu.classList.contains('hidden') && !e.target.closest('#scaleMenu, #scaleCorner')) toggleScaleMenu(false); });
 setInterval(() => { if (state.set.countdown !== false && !document.hidden) sched(); }, 1000);
 setInterval(() => { if (!document.hidden && !replay.active && pineChartLanes.regular.worker && activeArsiMtf()) sched(); },6000);
 $('#legend').addEventListener('click',event=>{
@@ -28403,7 +28687,8 @@ window.__pcMobBridge = {
     magnet: (state.magnetMode && state.magnetMode !== 'off') || !!state.magnet,
     magnetMode: state.magnetMode || (state.magnet ? 'weak' : 'off'),
     emoji: state.emoji || '🚀',
-    favorites: Array.isArray(state.favoriteDrawTools) ? state.favoriteDrawTools.slice() : []
+    favorites: Array.isArray(state.favoriteDrawTools) ? state.favoriteDrawTools.slice() : [],
+    mobileFavBarVisible: Boolean(state.mobileFavBarVisible)
   }),
   getDrawCatalog: () => {
     const iconOf = (id) => DE.ICONS[id] || DE.ICONS.trendline || '';
@@ -28467,6 +28752,13 @@ window.__pcMobBridge = {
     renderLeftTools();
     sched();
   },
+  toggleMobileFavBar: () => {
+    state.mobileFavBarVisible = !state.mobileFavBarVisible;
+    if (state.mobileFavBarVisible) state.hideFavoriteDrawTools = false;
+    saveState();
+    renderLeftTools();
+    return Boolean(state.mobileFavBarVisible);
+  },
   toggleFavoriteDrawTool: (id) => {
     if (!id) return false;
     const current = Array.isArray(state.favoriteDrawTools) ? state.favoriteDrawTools.slice() : [];
@@ -28513,17 +28805,54 @@ window.__pcMobBridge = {
     const dType = side === 'sell' ? 'shortpos' : 'longpos';
     const dId = 'mob_ord_' + Date.now();
     const style = DE.defaultStyle(dType);
+    const posValue = Math.max(1, (amt || 1000) * (lev || 10));
     style.account = 25000;
     style.riskPct = 1;
-    style.qty = entry > 0 ? ((amt || 1000) * (lev || 10)) / entry : 0;
-    const drawObj = { id: dId, type: dType, pts: [{ t: nowT, p: entry }, { t: endT, p: tp }, { t: endT, p: sl }], style };
+    style.qty = entry > 0 ? posValue / entry : 0;
+    style.positionSizing = { track: true, mode: 'value', value: posValue, account: null };
+    const drawObj = { id: dId, type: dType, pts: [{ t: nowT, p: entry }, { t: endT, p: tp }, { t: endT, p: sl }], style, locked: false, hidden: false };
     const prev = structuredClone(drawingsForSymbol(curSym.s));
     pushDrawHist(prev);
     setSymbolDrawings([...prev, drawObj], curSym.s);
     state.showDraw = true;
     selectedDrawId = dId;
+    if (DE.TOOL_MAP[state.tool]) setTool('cursor');
+    savePositionTicket(drawObj);
+    if (typeof renderJournal === 'function') renderJournal();
     commitDrawingChanges();
-    toast(`${curSym.s} ${lev||10}x ${side==='sell'?'SHORT':'LONG'} emri grafiğe yerleştirildi.`);
+    renderFloatBar();
+    toast(`${curSym.s} ${lev||10}x ${side==='sell'?'SHORT':'LONG'} emri grafiğe yerleştirildi ve İşlem Günlüğüne kaydedildi.`);
+  },
+  startTradeGuide: ({ side, entry, tp, sl, amt, lev, onSync, onComplete }) => {
+    const lastPrice = bars.length ? bars[bars.length - 1].c : (entry || 0);
+    const ePx = Number.isFinite(entry) && entry > 0 ? entry : lastPrice;
+    const isShort = side === 'sell';
+    const tpPx = Number.isFinite(tp) && tp > 0 ? tp : Number((isShort ? ePx * 0.97 : ePx * 1.03).toFixed(curSym.d));
+    const slPx = Number.isFinite(sl) && sl > 0 ? sl : Number((isShort ? ePx * 1.015 : ePx * 0.985).toFixed(curSym.d));
+    mobTradeGuide = {
+      active: true, side: side || 'buy', stage: 'entry',
+      entry: ePx, tp: tpPx, sl: slPx, amt: amt || 1000, lev: lev || 10,
+      placed: { entry: false, tp: false, sl: false },
+      dragging: null, hoverKey: null, onSync, onComplete
+    };
+    if (DE.TOOL_MAP[state.tool]) setTool('cursor');
+    focusPriceAtRatio(ePx, 0.40);
+    sched();
+  },
+  updateTradeGuide: ({ side, entry, tp, sl, amt, lev }) => {
+    if (!mobTradeGuide || !mobTradeGuide.active) return;
+    if (side) mobTradeGuide.side = side;
+    if (Number.isFinite(entry) && entry > 0) mobTradeGuide.entry = entry;
+    if (Number.isFinite(tp) && tp > 0) mobTradeGuide.tp = tp;
+    if (Number.isFinite(sl) && sl > 0) mobTradeGuide.sl = sl;
+    if (Number.isFinite(amt)) mobTradeGuide.amt = amt;
+    if (Number.isFinite(lev)) mobTradeGuide.lev = lev;
+    sched();
+  },
+  stopTradeGuide: () => {
+    if (!mobTradeGuide) return;
+    mobTradeGuide = null;
+    sched();
   }
 };
 })();
@@ -28908,7 +29237,7 @@ window.__pcMobBridge = {
   if (!bar || !home || !sheet) return;
 
   const api = () => window.__pcMobBridge;
-  let homeTab = 'watch', homeCat = 'wl', drawCat = 'fav';
+  let homeTab = 'watch', homeCat = '', drawCat = 'fav', mobWlOrder = [];
   const CAT_LIST = [['wl','İzleme'],['tumu','Tümü'],['kripto','Kripto'],['bist','BIST'],['abd','ABD'],['forex','Forex'],['maden','Maden'],['avrupa','Avrupa'],['asya','Asya']];
   const PAL = ['#f59e0b','#3b82f6','#10b981','#ef4444','#8b5cf6','#06b6d4','#ec4899'];
 
@@ -29032,6 +29361,7 @@ window.__pcMobBridge = {
     byId('pcMobNewsStack')?.classList.remove('open');
     byId('pcMobNewsHubBtn')?.classList.remove('on');
     byId('pcMobTradeDrawer')?.classList.remove('open');
+    api()?.stopTradeGuide?.();
     sheet.classList.remove('open', 'draw-mode');
     backdrop.classList.remove('open');
     if (typeof closeDrawQuickPop === 'function') closeDrawQuickPop();
@@ -29271,17 +29601,24 @@ window.__pcMobBridge = {
     const pop = document.createElement('div');
     pop.className = 'dm-quick-pop';
     pop.setAttribute('role', 'menu');
+    const eyeOpenSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-7 9.5-7 9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7Z"/><circle cx="12" cy="12" r="2.8"/></svg>';
+    const eyeOffSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c6 0 9.5 7 9.5 7a16 16 0 0 1-3 3.9"/><path d="M6.6 6.6A16 16 0 0 0 2.5 12s3.5 7 9.5 7a9.7 9.7 0 0 0 4.2-.9"/></svg>';
     if (kind === 'magnet') {
       const mm = ds.magnetMode || 'off';
+      const strongOn = mm === 'strong';
+      const weakOn = mm === 'weak';
       pop.innerHTML =
-        `<button type="button" class="${mm==='strong'?'on':''}" data-mdmag="strong">Güçlü</button>` +
-        `<button type="button" class="${mm==='weak'?'on':''}" data-mdmag="weak">Zayıf</button>`;
+        `<button type="button" class="${strongOn?'on':''}" data-mdmag="strong"><span>Güçlü</span>${strongOn ? eyeOpenSvg : eyeOffSvg}</button>` +
+        `<button type="button" class="${weakOn?'on':''}" data-mdmag="weak"><span>Zayıf</span>${weakOn ? eyeOpenSvg : eyeOffSvg}</button>`;
     } else if (kind === 'hide') {
-      const allHidden = !ds.showDraw && !!ds.hideInd;
+      const drawOn = !!ds.showDraw;
+      const indOn = !ds.hideInd;
+      const allHidden = !drawOn && !indOn;
+      const allOn = !allHidden;
       pop.innerHTML =
-        `<button type="button" class="${!ds.showDraw?'on':''}" data-mdvis="draw">Çizimler</button>` +
-        `<button type="button" class="${ds.hideInd?'on':''}" data-mdvis="ind">Gösterge</button>` +
-        `<button type="button" class="${allHidden?'on':''}" data-mdvis="all">Hepsi</button>`;
+        `<button type="button" class="${!drawOn?'on':''}" data-mdvis="draw"><span>Çizimler</span>${drawOn ? eyeOpenSvg : eyeOffSvg}</button>` +
+        `<button type="button" class="${!indOn?'on':''}" data-mdvis="ind"><span>Gösterge</span>${indOn ? eyeOpenSvg : eyeOffSvg}</button>` +
+        `<button type="button" class="${allHidden?'on':''}" data-mdvis="all"><span>Hepsi</span>${allOn ? eyeOpenSvg : eyeOffSvg}</button>`;
     }
     document.body.appendChild(pop);
     drawQuickPopEl = pop;
@@ -29409,13 +29746,16 @@ window.__pcMobBridge = {
     const existingWrap = byId('pcMobDrawGridWrap');
     if (preserveTabs && sheet.classList.contains('draw-mode') && existingTabs && existingWrap) {
       if (byId('pcMobSheetHeadTools')) byId('pcMobSheetHeadTools').innerHTML = drawQuickHeadHtml(ds);
-      existingTabs.querySelectorAll('[data-mdcat]').forEach(btn => btn.classList.toggle('on', btn.dataset.mdcat === drawCat));
+      existingTabs.querySelectorAll('[data-mdcat]').forEach(btn => {
+        btn.classList.toggle('on', btn.dataset.mdcat === drawCat);
+        if (btn.dataset.mdcat === 'fav') btn.classList.toggle('favbar-active', !!ds.mobileFavBarVisible);
+      });
       existingWrap.innerHTML = renderDrawGridHtml(cat, ds);
       existingWrap.scrollTop = 0;
       return;
     }
     const tabsHtml = `<div class="dm-tabs no-sb" id="pcMobDrawTabs">${cat.groups.map(g =>
-      `<button type="button" class="dm-tab ${drawCat===g.id?'on':''}" data-mdcat="${g.id}">${g.label}</button>`
+      `<button type="button" class="dm-tab ${drawCat===g.id?'on':''}${g.id==='fav'&&ds.mobileFavBarVisible?' favbar-active':''}" data-mdcat="${g.id}">${g.label}</button>`
     ).join('')}</div>`;
     const gridWrapHtml = `<div class="dm-grid-wrap" id="pcMobDrawGridWrap">${renderDrawGridHtml(cat, ds)}</div>`;
     openSheet('Çizimler', tabsHtml + gridWrapHtml, { drawMode: true, headTools: drawQuickHeadHtml(ds) });
@@ -29560,9 +29900,39 @@ window.__pcMobBridge = {
       tradeDrawer.classList.add('open');
     }
   });
-  byId('mtdCloseBtn')?.addEventListener('click', () => { tradeDrawer?.classList.remove('open'); if (activeMobPanel === 'trade') activeMobPanel = null; });
+  function activateTradeGuide() {
+    const b = api(); if (!b?.startTradeGuide) return;
+    const cur = b.getCurrent?.() || {};
+    const dec = cur.dec ?? 2;
+    const entry = parseFloat(byId('mtdEntry')?.value);
+    const tp = parseFloat(byId('mtdTp')?.value);
+    const sl = parseFloat(byId('mtdSl')?.value);
+    const amt = parseFloat(byId('mtdAmt')?.value) || 1000;
+    const lev = Math.max(1, Math.min(100, parseFloat(byId('mtdLev')?.value) || 10));
+    b.startTradeGuide({
+      side: mtdSide, entry, tp, sl, amt, lev,
+      onSync: (vals) => {
+        if (Number.isFinite(vals.entry) && byId('mtdEntry')) byId('mtdEntry').value = vals.entry.toFixed(dec);
+        if (Number.isFinite(vals.tp) && byId('mtdTp')) byId('mtdTp').value = vals.tp.toFixed(dec);
+        if (Number.isFinite(vals.sl) && byId('mtdSl')) byId('mtdSl').value = vals.sl.toFixed(dec);
+        syncTradeDrawerMeta();
+      },
+      onComplete: () => {
+        tradeDrawer?.classList.remove('open');
+        if (activeMobPanel === 'trade') activeMobPanel = null;
+      }
+    });
+  }
+  byId('mtdEntry')?.addEventListener('focus', activateTradeGuide);
+  byId('mtdEntry')?.addEventListener('click', activateTradeGuide);
+  byId('mtdCloseBtn')?.addEventListener('click', () => {
+    tradeDrawer?.classList.remove('open');
+    if (activeMobPanel === 'trade') activeMobPanel = null;
+    api()?.stopTradeGuide?.();
+  });
   byId('mtdJournalBtn')?.addEventListener('click', () => {
     tradeDrawer?.classList.remove('open');
+    api()?.stopTradeGuide?.();
     api()?.openDock('journal');
   });
   tradeDrawer?.addEventListener('click', e => {
@@ -29577,9 +29947,25 @@ window.__pcMobBridge = {
       mtdSide = sb.dataset.mtdside;
       tradeDrawer.querySelectorAll('[data-mtdside]').forEach(x => x.classList.toggle('on', x.dataset.mtdside === mtdSide));
       syncTradeDrawerDefaults();
+      api()?.updateTradeGuide?.({
+        side: mtdSide,
+        entry: parseFloat(byId('mtdEntry')?.value),
+        tp: parseFloat(byId('mtdTp')?.value),
+        sl: parseFloat(byId('mtdSl')?.value)
+      });
     }
   });
-  ['mtdAmt','mtdLev','mtdEntry','mtdTp','mtdSl'].forEach(id => byId(id)?.addEventListener('input', syncTradeDrawerMeta));
+  ['mtdAmt','mtdLev','mtdEntry','mtdTp','mtdSl'].forEach(id => byId(id)?.addEventListener('input', () => {
+    syncTradeDrawerMeta();
+    api()?.updateTradeGuide?.({
+      side: mtdSide,
+      entry: parseFloat(byId('mtdEntry')?.value),
+      tp: parseFloat(byId('mtdTp')?.value),
+      sl: parseFloat(byId('mtdSl')?.value),
+      amt: parseFloat(byId('mtdAmt')?.value) || 1000,
+      lev: Math.max(1, Math.min(100, parseFloat(byId('mtdLev')?.value) || 10))
+    });
+  }));
   byId('mtdPlaceBtn')?.addEventListener('click', () => {
     const entry = parseFloat(byId('mtdEntry')?.value);
     const tp = parseFloat(byId('mtdTp')?.value);
@@ -29587,8 +29973,10 @@ window.__pcMobBridge = {
     const amt = parseFloat(byId('mtdAmt')?.value) || 1000;
     const lev = Math.max(1, Math.min(100, parseFloat(byId('mtdLev')?.value) || 10));
     if (!Number.isFinite(entry) || !Number.isFinite(tp) || !Number.isFinite(sl)) return;
+    api()?.stopTradeGuide?.();
     api()?.placeOrder?.({ side: mtdSide, entry, tp, sl, amt, lev });
     tradeDrawer?.classList.remove('open');
+    if (activeMobPanel === 'trade') activeMobPanel = null;
   });
 
   // 1-second long-press on mobile drawing tool buttons to add/remove favorites + mini popup next to button
@@ -29644,8 +30032,40 @@ window.__pcMobBridge = {
     if (drawFavPressTile) { drawFavPressTile.classList.remove('holding'); drawFavPressTile = null; }
   }
 
+  let favTabPressTimer = null;
+  let favTabPressEl = null;
+  let favTabStartX = 0, favTabStartY = 0;
+  let favTabSuppressClickUntil = 0;
+  function cancelFavTabPress() {
+    if (favTabPressTimer) { clearTimeout(favTabPressTimer); favTabPressTimer = null; }
+    if (favTabPressEl) { favTabPressEl.classList.remove('holding'); favTabPressEl = null; }
+  }
+
   const sheetBodyEl = byId('pcMobSheetBody');
   sheetBodyEl.addEventListener('pointerdown', e => {
+    const favTab = e.target.closest('.dm-tab[data-mdcat="fav"]');
+    if (favTab) {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      cancelFavTabPress();
+      favTabPressEl = favTab;
+      favTabStartX = e.clientX;
+      favTabStartY = e.clientY;
+      favTab.classList.add('holding');
+      favTabPressTimer = setTimeout(() => {
+        favTabPressTimer = null;
+        const btn = favTabPressEl;
+        favTabPressEl = null;
+        if (!btn || !btn.isConnected) return;
+        btn.classList.remove('holding');
+        favTabSuppressClickUntil = Date.now() + 500;
+        const rect = btn.getBoundingClientRect();
+        const isOn = api()?.toggleMobileFavBar?.();
+        btn.classList.toggle('favbar-active', !!isOn);
+        try { navigator.vibrate?.(18); } catch {}
+        showDrawFavPop(rect, isOn ? 'Favori çubuğu açıldı' : 'Favori çubuğu kapatıldı', !!isOn);
+      }, 1000);
+      return;
+    }
     const tile = e.target.closest('.dm-tile[data-mdtool][data-mdfav="1"]');
     if (!tile) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -29680,15 +30100,17 @@ window.__pcMobBridge = {
     }, 1000);
   });
   sheetBodyEl.addEventListener('pointermove', e => {
+    if (favTabPressTimer && Math.hypot(e.clientX - favTabStartX, e.clientY - favTabStartY) > 10) cancelFavTabPress();
     if (!drawFavPressTimer) return;
     if (Math.hypot(e.clientX - drawFavStartX, e.clientY - drawFavStartY) > 10) cancelDrawFavPress();
   });
-  sheetBodyEl.addEventListener('pointerup', cancelDrawFavPress);
-  sheetBodyEl.addEventListener('pointercancel', cancelDrawFavPress);
-  sheetBodyEl.addEventListener('pointerleave', cancelDrawFavPress);
-  sheetBodyEl.addEventListener('scroll', cancelDrawFavPress, true);
+  const cancelAllPresses = () => { cancelDrawFavPress(); cancelFavTabPress(); };
+  sheetBodyEl.addEventListener('pointerup', cancelAllPresses);
+  sheetBodyEl.addEventListener('pointercancel', cancelAllPresses);
+  sheetBodyEl.addEventListener('pointerleave', cancelAllPresses);
+  sheetBodyEl.addEventListener('scroll', cancelAllPresses, true);
   sheetBodyEl.addEventListener('contextmenu', e => {
-    if (e.target.closest('.dm-tile[data-mdtool][data-mdfav="1"]')) e.preventDefault();
+    if (e.target.closest('.dm-tile[data-mdtool][data-mdfav="1"], .dm-tab[data-mdcat="fav"]')) e.preventDefault();
   });
 
   sheetBodyEl.addEventListener('click', e => {
@@ -29707,6 +30129,7 @@ window.__pcMobBridge = {
     if (tfDel) { b?.delTf(tfDel.dataset.mtfDel); renderTfSettingsSheet(); syncMobBar(); return; }
     const tab = e.target.closest('[data-mdcat]');
     if (tab) {
+      if (tab.dataset.mdcat === 'fav' && Date.now() < favTabSuppressClickUntil) { favTabSuppressClickUntil = 0; return; }
       if (byId('pcMobDrawTabs')?.dataset.justDragged) return;
       drawCat = tab.dataset.mdcat;
       renderDrawSheet(true);
@@ -29765,7 +30188,18 @@ window.__pcMobBridge = {
     if (homeTab === 'watch') {
       catsEl.style.display = 'flex';
       const wls = b.getWatchlists ? b.getWatchlists() : [];
-      const chips = [['wl', 'İzleme'], ...wls.map(w => ['fl:' + w.id, w.short])];
+      const wlMap = new Map(wls.map(w => [w.id, w]));
+      mobWlOrder = mobWlOrder.filter(id => wlMap.has(id));
+      for (const w of wls) { if (!mobWlOrder.includes(w.id)) mobWlOrder.push(w.id); }
+      let activeWlId = homeCat.startsWith('fl:') ? homeCat.slice(3) : '';
+      if (!wlMap.has(activeWlId)) {
+        activeWlId = mobWlOrder[0] || '';
+        homeCat = activeWlId ? ('fl:' + activeWlId) : '';
+      }
+      if (activeWlId && mobWlOrder[0] !== activeWlId) {
+        mobWlOrder = [activeWlId, ...mobWlOrder.filter(id => id !== activeWlId)];
+      }
+      const chips = mobWlOrder.map(id => ['fl:' + id, wlMap.get(id).name]);
       catsEl.innerHTML = chips.map(([id, lbl]) =>
         `<button type="button" class="mh-cat ${homeCat===id?'on':''}" data-mhcat="${id}">${lbl}</button>`
       ).join('');
@@ -29841,11 +30275,17 @@ window.__pcMobBridge = {
     if (!btn) return;
     activeMktFilter = null;
     homeCat = btn.dataset.mhcat;
+    if (homeCat.startsWith('fl:')) {
+      const id = homeCat.slice(3);
+      mobWlOrder = [id, ...mobWlOrder.filter(x => x !== id)];
+    }
     if (byId('pcMobAllRailBtn')) {
       byId('pcMobAllRailBtn').innerHTML = `<svg viewBox="0 0 64 64" aria-hidden="true">${MOB_MKT_CATS[0][2]}${MOB_MKT_SHEEN}</svg>`;
       byId('pcMobAllRailBtn').title = 'Tümü';
     }
     renderHome();
+    const catsEl = byId('pcMobHomeCats');
+    if (catsEl) catsEl.scrollTo({ left: 0, behavior: 'smooth' });
   });
   const mobSearchInp = byId('pcMobHomeSearch');
   const mobSearchLead = byId('pcMobSearchLeadBtn');
