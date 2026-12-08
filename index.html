@@ -763,11 +763,14 @@ td{padding:4.5px 7px;border-bottom:1px solid var(--line)}
 .th-sw i:nth-child(3){height:8px;transform:translateY(-1px)}
 @media(max-width:380px){.th-palette{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* Price alert controls sit beside the axis and above their corresponding line. */
-#tvScaleAlarm{position:absolute;z-index:34;width:14px;height:14px;border:1px solid #ef4444;border-radius:3px;background:var(--panel2);color:#ef4444;display:none;align-items:center;justify-content:center;cursor:pointer;font:700 13px/1 var(--font);padding:0;touch-action:manipulation}
-#tvScaleAlarm::after{content:'';position:absolute;inset:-8px}
-#tvScaleAlarm:hover,#tvScaleAlarm:focus-visible{background:#ef4444;color:#fff}
-#alDelTag{position:absolute;z-index:35;display:none;align-items:center;justify-content:center;height:24px;padding:0 7px;border:1px solid var(--alarm-color,var(--line));border-radius:4px;background:var(--panel);color:var(--fg);font:600 11px var(--mono);cursor:pointer;touch-action:manipulation;transform:translate(-50%,-50%);white-space:nowrap;touch-action:manipulation;user-select:none}
-#alDelTag:hover,#alDelTag:focus-visible{border-color:var(--accent)}
+#tvScaleAlarm{position:absolute;z-index:34;width:18px;height:18px;border:1.5px solid #111827;border-radius:3px;background:#ffffff;color:#111827;display:none;align-items:center;justify-content:center;cursor:pointer;font:700 13px/1 var(--font);padding:0;touch-action:manipulation;box-shadow:0 1px 4px rgba(0,0,0,.28)}
+#tvScaleAlarm::after{content:'';position:absolute;inset:-9px}
+#tvScaleAlarm:hover,#tvScaleAlarm:focus-visible{background:#111827;color:#ffffff}
+#alDelTag{position:absolute;z-index:35;display:none;align-items:center;justify-content:center;gap:6px;height:24px;padding:0 4px;border:1px solid color-mix(in srgb,var(--fg) 16%,transparent);border-radius:6px;background:color-mix(in srgb,var(--panel) 92%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:var(--fg);font:600 11px var(--mono);touch-action:manipulation;transform:translate(-50%,-50%);white-space:nowrap;user-select:none;box-shadow:0 2px 8px rgba(0,0,0,.22)}
+#alDelTag .al-tag-price{padding:0 2px;letter-spacing:.01em;color:var(--fg);font-variant-numeric:tabular-nums}
+#alDelTag .al-tag-btn{width:19px;height:19px;border:none;border-radius:4px;background:transparent;color:var(--muted);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;transition:background .12s,color .12s}
+#alDelTag .al-tag-btn:hover,#alDelTag .al-tag-btn:focus-visible{background:var(--hover);color:var(--fg)}
+#alDelTag .al-tag-del:hover,#alDelTag .al-tag-del:focus-visible{color:#ef4444;background:rgba(239,68,68,.12)}
 #chartPaneDividers{position:absolute;inset:0 0 17px;z-index:21;pointer-events:none}
 #restoreChartPanes{position:absolute;z-index:22;top:7px;right:calc(var(--chart-axis-right,36px) + 6px);width:24px;height:24px;padding:0;display:grid;place-items:center;background:var(--panel);color:var(--muted)}
 #restoreChartPanes:hover,#restoreChartPanes:focus-visible{color:var(--accent);background:var(--hover)}
@@ -9981,8 +9984,15 @@ function* drawChart() {
   axisValue('vwap',S.vwap,vwapSettings.col || muted);
   for (const {p,key,v} of pineS) axisValue(key,v,p.color || accent);
   if (guideY !== null && guideY > 0 && guideY < mainH) {
-    ctx.save(); ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 1; ctx.setLineDash([1,3]);
-    ctx.beginPath(); ctx.moveTo(0,guideY); ctx.lineTo(pw,guideY); ctx.stroke(); ctx.restore();
+    ctx.save();
+    const gy = Math.round(guideY) + 0.5;
+    if (document.documentElement.dataset.theme !== 'light') {
+      ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 2.2; ctx.setLineDash([2,3]);
+      ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(pw, gy); ctx.stroke();
+    }
+    ctx.strokeStyle = '#000000'; ctx.lineWidth = 1.15; ctx.setLineDash([2,3]);
+    ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(pw, gy); ctx.stroke();
+    ctx.restore();
   }
   if (prevC != null) {
     const py = y(prevC);
@@ -10277,7 +10287,7 @@ function* drawChart() {
   }
 
   if (guideY !== null && guideY > 0 && guideY < mainH) {
-    tagY.length = 0; drawTag(compactAxisNumber(quickAlarmPreview,alarmPricePrecision()),guideY,'#b91c1c','#fff');
+    tagY.length = 0; drawTag(compactAxisNumber(quickAlarmPreview,alarmPricePrecision()),guideY,'#111827','#fff');
   } else if (showMain && state.set.lblAlarm !== false && quickAlarmFocus) {
     const selected = alarmTags.find(a => a.id === quickAlarmFocus);
     if (selected) { tagY.length = 0; drawTag(compactAxisNumber(selected.p,alarmPricePrecision()),selected.y,C('--panel2'),state.set.alarmCol || '#f59e0b'); }
@@ -10299,10 +10309,13 @@ function* drawChart() {
     ? hitDrawingAt(mouse.x, mouse.y) : null;
   const _drawHoverObj = _drawHoverHit?.id ? drawingsOf().find(x => x.id === _drawHoverHit.id) : null;
   const _drawHoverLocked = !!(_drawHoverObj && (_drawHoverObj.locked || state.lockAll));
+  const _alarmHoverHit = (!_guideCursor && !drag && mouse && !onAxis(mouse) && mouse.y >= 0 && mouse.y < mainH && isChartCursor())
+    ? hitPriceAlarm(mouse.y, 8) : null;
   cv.style.cursor = _guideCursor ? _guideCursor
     : magnet ? 'none' : magneticCursor ? magnetCursor : drag ? (['axis','subaxis'].includes(drag.mode) ? 'ns-resize' : 'grabbing')
     : mouse && onAxis(mouse) && (mouse.y<mainH || subScaleAt(mouse)) ? 'ns-resize'
     : mouse && subPaneAt(mouse) ? 'grab'
+    : _alarmHoverHit ? 'grab'
     : _drawHoverHit && _drawHoverHit.id ? (_drawHoverLocked ? (state.tool === 'arrow' ? 'default' : 'crosshair') : (_drawHoverHit.handle >= 0 ? 'grab' : 'move'))
     : (state.tool === 'cursor' ? 'crosshair' : 'copy');
 
@@ -10780,11 +10793,11 @@ cv.addEventListener('pointerdown', (e) => {
     }
   }
 
-  const alarmHit = p.y < L.mainH && isChartCursor() ? hitPriceAlarm(p.y,e.pointerType === 'touch' ? 12 : 7) : null;
+  const alarmHit = p.y < L.mainH && isChartCursor() ? hitPriceAlarm(p.y,e.pointerType === 'touch' ? 12 : 8) : null;
   if (alarmHit) {
     if (alarmHit.alarm.sharedGroup) { activateChartAlarm(alarmHit); return; }
     drag = {mode:'alarm',id:alarmHit.alarm.id,vi:alarmHit.index,x:p.x,y:p.y,moved:false};
-    cv.style.cursor = 'ns-resize'; sched(); return;
+    cv.style.cursor = 'grabbing'; sched(); return;
   }
   // Selection / Handle drag / Body drag when using cursor
   if (p.y < L.mainH) {
@@ -10832,10 +10845,12 @@ cv.addEventListener('pointermove', (e) => {
   }
   if (drag && drag.mode === 'alarm') {
     const a = state.alarms.find(x => x.id === drag.id);
+    cv.style.cursor = 'grabbing';
     if (a && (drag.moved || Math.abs(p.y-drag.y) > (e.pointerType === 'touch' ? 8 : 4))) {
       const np = roundAlarmPrice(scale.inv(Math.max(4,Math.min(L.mainH-4,p.y))));
       if (drag.vi === 1) a.val2 = np; else { a.val1 = np; a.price = np; }
       drag.moved = true;
+      syncScaleAlarmOverlay();
     }
   } else if (drag && drag.mode === 'axis') {
     if (Math.abs(p.y - drag.y) > 6) drag.moved = true;
@@ -10904,13 +10919,19 @@ cv.addEventListener('pointermove', (e) => {
       drag.moved = true;
     }
   } else if (!DE.TOOL_MAP[state.tool] && state.tool !== 'measure' && state.tool !== 'zoomin' && p.y < L.mainH) {
-    const hit = hitDrawingAt(p.x, p.y);
-    hoveredDrawId = hit.id;
-    const hitObj = hit.id ? drawingsOf().find(x => x.id === hit.id) : null;
-    const isLockedHit = !!(hitObj && (hitObj.locked || state.lockAll));
-    cv.style.cursor = isLockedHit
-      ? (state.tool === 'arrow' ? 'default' : 'crosshair')
-      : (hit.handle >= 0 ? 'grab' : hit.id ? 'move' : state.tool === 'eraser' ? 'not-allowed' : state.tool === 'arrow' ? 'default' : 'crosshair');
+    const aHit = !onAxis(p) && isChartCursor() ? hitPriceAlarm(p.y, 8) : null;
+    if (aHit) {
+      hoveredDrawId = null;
+      cv.style.cursor = 'grab';
+    } else {
+      const hit = hitDrawingAt(p.x, p.y);
+      hoveredDrawId = hit.id;
+      const hitObj = hit.id ? drawingsOf().find(x => x.id === hit.id) : null;
+      const isLockedHit = !!(hitObj && (hitObj.locked || state.lockAll));
+      cv.style.cursor = isLockedHit
+        ? (state.tool === 'arrow' ? 'default' : 'crosshair')
+        : (hit.handle >= 0 ? 'grab' : hit.id ? 'move' : state.tool === 'eraser' ? 'not-allowed' : state.tool === 'arrow' ? 'default' : 'crosshair');
+    }
   }
   if (state.splitSync.range && (oldOff!==view.off || oldWidth!==view.bw)) queueSplitRange();
   const inPrice = point => point && point.x>=0 && point.x<L.pw && point.y>=0 && point.y<L.mainH;
@@ -10921,15 +10942,40 @@ cv.addEventListener('pointermove', (e) => {
 
 /* ---- Dokunmatik yakınlaştırma ---- */
 const ptrs = new Map(); let pinch = null;
-let touchTracking = false, touchHold = null;
-function cancelTouchHold() { clearTimeout(touchHold?.timer); touchHold = null; }
+let touchTracking = false, touchHold = null, chartAlarmHold = null;
+function cancelTouchHold() {
+  clearTimeout(touchHold?.timer); touchHold = null;
+  clearTimeout(chartAlarmHold?.timer); chartAlarmHold = null;
+}
 cv.addEventListener('pointerdown', e => {
-  if (e.pointerType !== 'touch' || e.button !== 0 || !isChartCursor()) return;
+  if (e.button !== 0 || !isChartCursor()) return;
   cancelTouchHold();
   const initial = xy(e);
+  const isTouch = e.pointerType === 'touch';
+  // 1-second hold on chart plot creates thin dotted black horizontal line + square '+' at right price axis
+  if (!onAxis(initial) && initial.x >= 0 && initial.x < L.pw && initial.y >= 0 && initial.y < L.mainH
+      && scale.inv && !hitPriceAlarm(initial.y, 12) && !hitDrawingAt(initial.x, initial.y).id
+      && !(mobTradeGuide && mobTradeGuide.active) && !replay.picking) {
+    const aHold = { id: e.pointerId, x: e.clientX, y: e.clientY, fired: false, timer: null };
+    aHold.timer = setTimeout(() => {
+      if (ptrs.size > 1 || (drag && drag.mode !== 'pan')) return;
+      aHold.fired = true;
+      drag = null;
+      touchTracking = false;
+      if (touchHold) touchHold.used = true;
+      const holdPx = scale.inv(initial.y);
+      if (Number.isFinite(holdPx) && typeof window.__showHoldAlarmGuide === 'function') {
+        window.__showHoldAlarmGuide(holdPx);
+      }
+    }, 1000);
+    chartAlarmHold = aHold;
+  }
+  if (!isTouch) return;
   const hold = {id:e.pointerId,x:e.clientX,y:e.clientY,used:false,timer:null};
   hold.timer = setTimeout(() => {
-    if (ptrs.size > 1) return;
+    if (ptrs.size > 1 || chartAlarmHold?.fired) return;
+    // Do NOT open scale settings card on mobile long-press of the right price axis
+    if (onAxis(initial) && initial.y < L.mainH) return;
     if (openAxisContext(e, initial)) { drag = null; hold.used = true; return; }
     if (initial.x < 0 || initial.x >= L.pw || initial.y >= L.h - L.timeH
         || drag && drag.mode !== 'pan' || hitPriceAlarm(initial.y, 10)) return;
@@ -10939,8 +10985,10 @@ cv.addEventListener('pointerdown', e => {
 });
 cv.addEventListener('pointermove', e => {
   if (touchHold?.id === e.pointerId && Math.hypot(e.clientX-touchHold.x,e.clientY-touchHold.y) > 9) clearTimeout(touchHold.timer);
+  if (chartAlarmHold?.id === e.pointerId && Math.hypot(e.clientX-chartAlarmHold.x,e.clientY-chartAlarmHold.y) > 9) { clearTimeout(chartAlarmHold.timer); chartAlarmHold = null; }
 });
 cv.addEventListener('pointerup', e => {
+  if (chartAlarmHold?.id === e.pointerId) { clearTimeout(chartAlarmHold.timer); chartAlarmHold = null; }
   if (touchHold?.id !== e.pointerId) return;
   if (!touchHold.used && Math.hypot(e.clientX-touchHold.x,e.clientY-touchHold.y) <= 9) {
     touchTracking = false;
@@ -11123,6 +11171,8 @@ cv.addEventListener('contextmenu', (e) => {
     return;
   }
   const p = xy(e);
+  const isMobCtx = e.pointerType === 'touch' || document.body.classList.contains('pc-mob-active') || window.innerWidth <= 768;
+  if (isMobCtx && onAxis(p) && p.y < L.mainH) return;
   if (openAxisContext(e, p) || e.pointerType === 'touch' && isChartCursor() && !hitDrawingAt(p.x,p.y).id) return;
   const hit = hitDrawingAt(p.x, p.y);
   if (hit.id) { selectedDrawId = hit.id; renderFloatBar(); renderObjTree(); sched(); }
@@ -15418,6 +15468,8 @@ let smOpen = { lbl: false, ln: false };
 let scaleMenuTarget = null;
 function openAxisContext(event, p) {
   const sub = subScaleAt(p);
+  const isMobAxis = event?.pointerType === 'touch' || document.body.classList.contains('pc-mob-active') || window.innerWidth <= 768;
+  if (isMobAxis && !sub && !onTimeScale(p) && onAxis(p) && p.y < L.mainH) return false;
   if (!sub && !onTimeScale(p) && !(onAxis(p) && p.y < L.mainH && scaleSides().includes(axisSideAt(p)))) return false;
   toggleScaleMenu(true, onTimeScale(p) ? 'time' : sub || null);
   smenu.style.left = Math.max(4, Math.min(event.clientX - cw.getBoundingClientRect().left, cw.clientWidth - smenu.offsetWidth - 6)) + 'px';
@@ -22730,14 +22782,22 @@ $('#alList').addEventListener('click', (e) => {
   plus.textContent = '+';
   cw.appendChild(plus);
 
-  const tag = document.createElement('button');
+  const tag = document.createElement('div');
   tag.id = 'alDelTag';
-  tag.type = 'button';
-  tag.title = 'Alarmı sil · Ayarları açmak için çizgiye yeniden bas';
+  tag.setAttribute('role', 'toolbar');
+  tag.setAttribute('aria-label', 'Fiyat alarmı kontrolleri');
+  tag.innerHTML =
+    '<button type="button" class="al-tag-btn al-tag-del" data-alact="del" title="Alarmı sil" aria-label="Alarmı sil">' +
+      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>' +
+    '</button>' +
+    '<span class="al-tag-price"></span>' +
+    '<button type="button" class="al-tag-btn al-tag-set" data-alact="set" title="Alarm ayarları" aria-label="Alarm ayarları">' +
+      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>' +
+    '</button>';
   cw.appendChild(tag);
 
   let selectedPrice = null, selectedSymbol = '', selectedLevel = null, plusTimer, tagTimer;
-  let touch = null, axisTapAt = 0, pinnedLevel = null;
+  let touch = null, axisTapAt = 0, pinnedLevel = null, holdGuidePinned = false;
 
   function preview(price) {
     if (quickAlarmPreview === price) return;
@@ -22747,6 +22807,7 @@ $('#alList').addEventListener('click', (e) => {
   function hidePlus() {
     clearTimeout(plusTimer);
     selectedPrice = null;
+    holdGuidePinned = false;
     plus.style.display = 'none';
     preview(null);
   }
@@ -22765,13 +22826,14 @@ $('#alList').addEventListener('click', (e) => {
     if (selectedPrice === null || selectedSymbol !== curSym.s || !scale.y || state.set.plusBtn === false) { hidePlus(); return; }
     const y = scale.y(selectedPrice);
     if (!Number.isFinite(y) || y < 0 || y >= L.mainH) { hidePlus(); return; }
-    plus.style.left = (L.left ? L.ox+5 : Math.max(0,L.ox+L.pw-20)) + 'px';
-    plus.style.top = Math.max(2,Math.min(L.mainH-16,y-7)) + 'px';
+    plus.style.left = (L.left ? L.ox + 2 : Math.max(0, L.ox + L.pw - 9)) + 'px';
+    plus.style.top = Math.max(2, Math.min(L.mainH - 20, y - 9)) + 'px';
   }
-  function showPlus(price, showGuide, timeout = 0) {
+  function showPlus(price, showGuide, timeout = 0, pinnedHold = false) {
     if (!Number.isFinite(price)) return;
     selectedPrice = roundAlarmPrice(price);
     selectedSymbol = curSym.s;
+    holdGuidePinned = !!pinnedHold;
     plus.setAttribute('aria-label',`${alarmPriceText(selectedPrice)} seviyesine alarm kur`);
     plus.title = plus.getAttribute('aria-label');
     plus.style.display = 'flex';
@@ -22780,20 +22842,24 @@ $('#alList').addEventListener('click', (e) => {
     clearTimeout(plusTimer);
     if (timeout) plusTimer = setTimeout(hidePlus,timeout);
   }
+  window.__showHoldAlarmGuide = (price) => {
+    hideTag();
+    showPlus(price, true, 0, true);
+  };
   function positionTag() {
     if (!selectedLevel) return;
     const alarm = state.alarms.find(a => a.id === selectedLevel.id);
+    if (!alarm) { hideTag(); return; }
     const level = priceAlarmLevels(alarm)[selectedLevel.index];
     const y = Number.isFinite(level) && scale.y ? scale.y(level) : NaN;
     if (state.set.alarmLines === false || !Number.isFinite(y) || y < 0 || y >= L.mainH) { hideTag(); return; }
-    tag.textContent = `⏰ ${alarmPriceText(level)} ×`;
-    tag.setAttribute('aria-label',`${alarm.name || alarm.sym} · ${alarmPriceText(level)} · Alarmı sil`);
-    const chart = cw.getBoundingClientRect();
-    const half = tag.offsetWidth / 2 + 3;
-    const center = window.innerWidth / 2 - chart.left;
-    tag.style.left = Math.max(half,Math.min(L.w-half,center)) + 'px';
+    const pxEl = tag.querySelector('.al-tag-price');
+    if (pxEl) pxEl.textContent = alarmPriceText(level);
+    const half = (tag.offsetWidth || 120) / 2 + 4;
+    const center = (L.ox || 0) + (L.pw || L.w) / 2;
+    tag.style.left = Math.max(half, Math.min((L.ox || 0) + (L.pw || L.w) - half, center)) + 'px';
     tag.style.top = y + 'px';
-    tag.style.setProperty('--alarm-color',state.set.alarmCol || '#f59e0b');
+    tag.style.setProperty('--alarm-color', state.set.alarmCol || '#f59e0b');
   }
   function showTag(hit,timeout = 0) {
     if (selectedLevel?.id !== hit.alarm.id || selectedLevel.index !== hit.index) sched();
@@ -22810,10 +22876,6 @@ $('#alList').addEventListener('click', (e) => {
   }
   activateChartAlarm = hit => {
     hidePlus();
-    if (pinnedLevel?.id === hit.alarm.id && pinnedLevel.index === hit.index) {
-      editCurrentTag();
-      return;
-    }
     pinnedLevel = {id:hit.alarm.id,index:hit.index};
     showTag(hit);
   };
@@ -22838,31 +22900,44 @@ $('#alList').addEventListener('click', (e) => {
 
   tag.addEventListener('pointerdown',e => { e.stopPropagation(); postponeTagHide(0); });
   tag.addEventListener('pointerenter',() => postponeTagHide(0));
-  tag.addEventListener('pointerleave',e => { if (e.pointerType === 'mouse') postponeTagHide(260); });
+  tag.addEventListener('pointerleave',e => { if (e.pointerType === 'mouse' && !pinnedLevel) postponeTagHide(260); });
   tag.addEventListener('contextmenu',e => { e.preventDefault(); e.stopPropagation(); editCurrentTag(); });
   tag.addEventListener('click',e => {
     e.stopPropagation();
     if (!selectedLevel) return;
-    if (!deleteTvAlarm(selectedLevel.id)) return;
-    hideTag();
-    toast('Alarm silindi.');
+    const act = e.target.closest('[data-alact]')?.dataset.alact;
+    if (act === 'set') {
+      editCurrentTag();
+      return;
+    }
+    if (act === 'del') {
+      if (!deleteTvAlarm(selectedLevel.id)) return;
+      hideTag();
+      toast('Alarm silindi.');
+    }
   });
 
   cv.addEventListener('pointermove',e => {
     if (e.pointerType !== 'mouse') return;
     if (DE.TOOL_MAP[state.tool] || state.tool === 'measure') { clearQuickAlarmUI(); return; }
+    if (holdGuidePinned) return;
     const p = xy(e);
     if (!scale.inv || drag || p.y < 0 || p.y >= L.mainH) {
       hidePlus(); postponeTagHide(240); return;
     }
-    const hit = !onAxis(p) && hitPriceAlarm(p.y,7);
+    const hit = !onAxis(p) && hitPriceAlarm(p.y,8);
     if (hit) { if (!pinnedLevel) showTag(hit); hidePlus(); return; }
-    if (selectedLevel && !tagTimer) postponeTagHide(240);
-    if (state.set.plusBtn !== false) showPlus(scale.inv(p.y),onAxis(p)); else hidePlus();
+    if (selectedLevel && !pinnedLevel && !tagTimer) postponeTagHide(240);
+    if (state.set.plusBtn !== false && onAxis(p)) showPlus(scale.inv(p.y), true); else hidePlus();
   });
-  cw.addEventListener('pointerleave',e => { if (e.pointerType === 'mouse') { hidePlus(); postponeTagHide(260); } });
+  cw.addEventListener('pointerleave',e => { if (e.pointerType === 'mouse' && !holdGuidePinned) { hidePlus(); if (!pinnedLevel) postponeTagHide(260); } });
   cv.addEventListener('pointerdown',e => {
-    if (e.pointerType === 'mouse') return;
+    if (e.pointerType === 'mouse') {
+      const p = xy(e);
+      if (holdGuidePinned) hidePlus();
+      if (pinnedLevel && !hitPriceAlarm(p.y, 8)) hideTag();
+      return;
+    }
     touch = {x:e.clientX,y:e.clientY,t:Date.now(),id:e.pointerId};
   },true);
   window.addEventListener('pointermove',e => {
@@ -22879,11 +22954,12 @@ $('#alList').addEventListener('click', (e) => {
       const now = Date.now();
       if (now-axisTapAt < 350) { axisTapAt = 0; clearQuickAlarmUI(); resetScale(); return; }
       axisTapAt = now;
+      return;
     } else axisTapAt = 0;
     const hit = !onAxis(p) && hitPriceAlarm(p.y,12);
     if (hit) return; // The canvas pointer-up handler owns chart alarm taps.
+    if (holdGuidePinned) hidePlus();
     hideTag();
-    if (state.set.plusBtn !== false) showPlus(scale.inv(p.y),true,5000);
   });
   window.addEventListener('resize',clearQuickAlarmUI);
   cv.addEventListener('wheel',clearQuickAlarmUI,{passive:true});
