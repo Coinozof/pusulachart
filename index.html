@@ -31220,73 +31220,103 @@ window.__pcMobBridge = {
 // =============================================================================
 (() => {
   const DEFAULT_SOCIALS = [
-    { id: 'x',         name: 'X (Twitter)',  handle: '@coinozof',        connected: true,  col: '#E2E8F0', svg: '<path d="M4 4l11.7 16h4.3L8.3 4H4zm16 0h-3.6L4 20h3.6L20 4z" fill="currentColor" stroke="none"/>' },
-    { id: 'telegram',  name: 'Telegram',     handle: 't.me/pusulachart', connected: true,  col: '#38BDF8', svg: '<path d="M21 5L2 12.5l7 1.8L18 8l-6.5 7.5L16 20l5-15z"/>' },
-    { id: 'discord',   name: 'Discord',      handle: 'PusulaChart VIP',  connected: true,  col: '#818CF8', svg: '<path d="M8.5 14.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zm7 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z"/><path d="M19 6.5A15 15 0 0 0 15.2 5l-.5 1a12 12 0 0 0-5.4 0L8.8 5A15 15 0 0 0 5 6.5C2.8 10 2.2 13.5 2.5 17a15 15 0 0 0 4.6 2.3l1-1.5m8 0l1 1.5A15 15 0 0 0 21.5 17c.3-3.5-.3-7-2.5-10.5z"/>' },
-    { id: 'youtube',   name: 'YouTube',      handle: '',                 connected: false, col: '#F43F5E', svg: '<rect x="2.5" y="5.5" width="19" height="13" rx="3.5"/><polygon points="10 9.5 15.5 12 10 14.5" fill="currentColor" stroke="none"/>' },
-    { id: 'instagram', name: 'Instagram',    handle: '',                 connected: false, col: '#EC4899', svg: '<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/>' },
-    { id: 'whatsapp',  name: 'WhatsApp',     handle: '',                 connected: false, col: '#22C55E', svg: '<path d="M12 3a9 9 0 0 0-7.7 13.6L3 21l4.6-1.2A9 9 0 1 0 12 3z"/>' },
-    { id: 'reddit',    name: 'Reddit',       handle: '',                 connected: false, col: '#F97316', svg: '<circle cx="12" cy="13.5" r="6.5"/><path d="M12 7l1.8-3.5L18 4.5"/>' },
-    { id: 'linkedin',  name: 'LinkedIn',     handle: '',                 connected: false, col: '#0EA5E9', svg: '<rect x="3.5" y="3.5" width="17" height="17" rx="3"/><line x1="8" y1="10.5" x2="8" y2="16.5"/><path d="M12 16.5v-6m0 2c0-1.5 1.2-2.2 2.4-2.2s2.1.8 2.1 2.4v3.8"/>' },
-    { id: 'tiktok',    name: 'TikTok',       handle: '',                 connected: false, col: '#2DD4BF', svg: '<path d="M14 4v10.5a3.5 3.5 0 1 1-2.5-3.3M14 4c.8 2.2 2.6 3.5 5 3.8"/>' },
-    { id: 'webhook',   name: 'Özel Webhook', handle: '',                 connected: false, col: '#A855F7', svg: '<path d="M10 13a5 5 0 0 0 7.5.5l2.5-2.5a5 5 0 0 0-7-7L11.5 5.5"/><path d="M14 11a5 5 0 0 0-7.5-.5L4 13a5 5 0 0 0 7 7l1.5-1.5"/>' }
+    { id: 'x',           name: 'X (Twitter)',  handle: '', feedUrl: '', connected: false, col: '#E2E8F0', svg: '<path d="M4 4l11.7 16h4.3L8.3 4H4zm16 0h-3.6L4 20h3.6L20 4z" fill="currentColor" stroke="none"/>' },
+    { id: 'telegram',    name: 'Telegram',     handle: '', feedUrl: '', connected: false, col: '#38BDF8', svg: '<path d="M21 5L2 12.5l7 1.8L18 8l-6.5 7.5L16 20l5-15z"/>' },
+    { id: 'tradingview', name: 'TradingView',  handle: '', feedUrl: '', connected: false, col: '#2962FF', svg: '<path d="M3 16h5v-6H3v6zm7 0h4V6h-4v10zm6-10l5 10h-4l-1-2"/>' },
+    { id: 'youtube',     name: 'YouTube',      handle: '', feedUrl: '', connected: false, col: '#F43F5E', svg: '<rect x="2.5" y="5.5" width="19" height="13" rx="3.5"/><polygon points="10 9.5 15.5 12 10 14.5" fill="currentColor" stroke="none"/>' },
+    { id: 'reddit',      name: 'Reddit',       handle: '', feedUrl: '', connected: false, col: '#F97316', svg: '<circle cx="12" cy="13.5" r="6.5"/><path d="M12 7l1.8-3.5L18 4.5"/>' },
+    { id: 'bsky',        name: 'Bluesky',      handle: '', feedUrl: '', connected: false, col: '#0284C7', svg: '<path d="M12 10.8c-1.1-2.1-4.1-6-6.9-7.9C2.7 1.3 2 2.4 2 4.1c0 1.3.7 6.8 1.2 8.2.9 2.6 3.5 3.3 5.9 2.9-3.6.6-6.8 2.1-3.1 6.1 3.7 4 5.5-1.1 6-3.1.5 2 2.3 7.1 6 3.1 3.7-4 .5-5.5-3.1-6.1 2.4.4 5-.3 5.9-2.9.5-1.4 1.2-6.9 1.2-8.2 0-1.7-.7-2.8-3.1-1.2-2.8 1.9-5.8 5.8-6.9 7.9z"/>' },
+    { id: 'rss',         name: 'RSS / Atom',   handle: '', feedUrl: '', connected: false, col: '#F59E0B', svg: '<path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1.5"/>' },
+    { id: 'discord',     name: 'Discord',      handle: '', feedUrl: '', connected: false, col: '#818CF8', svg: '<path d="M8.5 14.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zm7 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z"/><path d="M19 6.5A15 15 0 0 0 15.2 5l-.5 1a12 12 0 0 0-5.4 0L8.8 5A15 15 0 0 0 5 6.5C2.8 10 2.2 13.5 2.5 17a15 15 0 0 0 4.6 2.3l1-1.5m8 0l1 1.5A15 15 0 0 0 21.5 17c.3-3.5-.3-7-2.5-10.5z"/>' },
+    { id: 'instagram',   name: 'Instagram',    handle: '', feedUrl: '', connected: false, col: '#EC4899', svg: '<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/>' },
+    { id: 'whatsapp',    name: 'WhatsApp',     handle: '', feedUrl: '', connected: false, col: '#22C55E', svg: '<path d="M12 3a9 9 0 0 0-7.7 13.6L3 21l4.6-1.2A9 9 0 1 0 12 3z"/>' },
+    { id: 'linkedin',    name: 'LinkedIn',     handle: '', feedUrl: '', connected: false, col: '#0EA5E9', svg: '<rect x="3.5" y="3.5" width="17" height="17" rx="3"/><line x1="8" y1="10.5" x2="8" y2="16.5"/><circle cx="8" cy="7.5" r=".9" fill="currentColor"/><path d="M12 16.5v-3.5a2 2 0 0 1 4 0v3.5"/>' },
+    { id: 'tiktok',      name: 'TikTok',       handle: '', feedUrl: '', connected: false, col: '#2DD4BF', svg: '<path d="M14 4v10a3.5 3.5 0 1 1-2.5-3.35"/><path d="M14 4a5 5 0 0 0 5 4"/>' },
+    { id: 'webhook',     name: 'Özel Webhook', handle: '', feedUrl: '', connected: false, col: '#A855F7', svg: '<path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.5-1.5"/>' }
   ];
-  if (!DEFAULT_SOCIALS.some(x => x.id === 'tradingview')) {
-    DEFAULT_SOCIALS.splice(2, 0, { id: 'tradingview', name: 'TradingView', handle: '', connected: false, col: '#2962FF', svg: '<path d="M4 16h4v-6H4v6zm6 0h4V7h-4v9zm6 0h4v-3h-4v3z"/>' });
-  }
+
   const SOC_URLS = {
-    x: h => 'https://x.com/' + h.replace(/^@/, ''),
-    telegram: h => 'https://t.me/' + h.replace(/^@/, ''),
-    tradingview: h => 'https://www.tradingview.com/u/' + h.replace(/^@/, ''),
-    youtube: h => 'https://www.youtube.com/' + (h.startsWith('@') ? h : '@' + h),
-    instagram: h => 'https://instagram.com/' + h.replace(/^@/, ''),
-    discord: h => /^https?:\/\//i.test(h) ? h : 'https://discord.com',
-    reddit: h => 'https://www.reddit.com/' + (h.startsWith('r/') || h.startsWith('u/') ? h : 'user/' + h.replace(/^@/, '')),
+    x: h => /^https?:\/\//i.test(h) ? h : 'https://x.com/' + h.replace(/^@/, ''),
+    telegram: h => /^https?:\/\//i.test(h) ? h : 'https://t.me/' + h.replace(/^@/, '').replace(/^t\.me\/(s\/)?/i, ''),
+    tradingview: h => /^https?:\/\//i.test(h) ? h : 'https://www.tradingview.com/u/' + h.replace(/^@/, '') + '/',
+    discord: h => /^https?:\/\//i.test(h) ? h : 'https://discord.com/app',
+    youtube: h => /^https?:\/\//i.test(h) ? h : (/^UC[\w-]{20,}$/.test(h.trim()) ? 'https://www.youtube.com/channel/' + h.trim() : 'https://www.youtube.com/@' + h.replace(/^@/, '')),
+    reddit: h => /^https?:\/\//i.test(h) ? h : (h.startsWith('r/') || h.startsWith('u/') ? 'https://www.reddit.com/' + h : 'https://www.reddit.com/r/' + h.replace(/^@/, '')),
+    bsky: h => /^https?:\/\//i.test(h) ? h : 'https://bsky.app/profile/' + h.replace(/^@/, ''),
+    rss: h => /^https?:\/\//i.test(h) ? h : '#',
+    instagram: h => /^https?:\/\//i.test(h) ? h : 'https://www.instagram.com/' + h.replace(/^@/, ''),
     whatsapp: h => /^https?:\/\//i.test(h) ? h : 'https://web.whatsapp.com',
-    linkedin: h => 'https://www.linkedin.com/in/' + h.replace(/^@/, ''),
-    tiktok: h => 'https://www.tiktok.com/@' + h.replace(/^@/, ''),
+    linkedin: h => /^https?:\/\//i.test(h) ? h : 'https://www.linkedin.com/in/' + h.replace(/^@/, ''),
+    tiktok: h => /^https?:\/\//i.test(h) ? h : 'https://www.tiktok.com/@' + h.replace(/^@/, ''),
     webhook: h => /^https?:\/\//i.test(h) ? h : '#'
   };
+
+  const LEGACY_DUMMY_HANDLES = new Set(['@coinozof', 't.me/pusulachart', 'PusulaChart VIP', '@pusulachart']);
+  const SOC_STORAGE_KEY = 'pusulachart_socials_v2';
+  const SOC_FOL_KEY = 'pusulachart_followed_socials_v1';
+  const SOC_POSTS_KEY = 'pusulachart_social_posts_v2';
+  const SOC_SEEN_KEY = 'pusulachart_social_seen_v2';
+
   let pcSocials = DEFAULT_SOCIALS.map(x => ({ ...x }));
   try {
-    const sv = JSON.parse(localStorage.getItem('pusulachart_socials_v1') || 'null');
+    let sv = JSON.parse(localStorage.getItem(SOC_STORAGE_KEY) || 'null');
+    if (!sv) {
+      // One-time clean migration from v1: preserve user's real handles, strip legacy hardcoded defaults
+      const oldV1 = JSON.parse(localStorage.getItem('pusulachart_socials_v1') || 'null');
+      if (Array.isArray(oldV1) && oldV1.length) {
+        sv = oldV1.map(m => {
+          const h = (m.handle || '').trim();
+          const isLegacyDummy = LEGACY_DUMMY_HANDLES.has(h);
+          return { id: m.id, handle: isLegacyDummy ? '' : h, feedUrl: m.feedUrl || '', connected: isLegacyDummy ? false : !!(m.connected && h) };
+        });
+      }
+    }
     if (Array.isArray(sv) && sv.length) {
       pcSocials = DEFAULT_SOCIALS.map(def => {
         const m = sv.find(x => x.id === def.id);
-        return m ? { ...def, handle: m.handle || '', connected: !!m.connected } : { ...def };
+        return m ? { ...def, handle: m.handle || '', feedUrl: m.feedUrl || '', connected: !!m.connected } : { ...def };
       });
     }
   } catch (_) {}
   const saveSoc = () => {
-    try { localStorage.setItem('pusulachart_socials_v1', JSON.stringify(pcSocials.map(({ id, handle, connected }) => ({ id, handle, connected })))); } catch (_) {}
+    try {
+      localStorage.setItem(SOC_STORAGE_KEY, JSON.stringify(pcSocials.map(({ id, handle, feedUrl, connected }) => ({ id, handle, feedUrl: feedUrl || '', connected }))));
+    } catch (_) {}
   };
 
   let pcFollowed = [];
   try {
-    const fv = JSON.parse(localStorage.getItem('pusulachart_followed_socials_v1') || '[]');
-    if (Array.isArray(fv)) pcFollowed = fv.filter(x => x && x.id && x.sid && x.handle);
+    const fv = JSON.parse(localStorage.getItem(SOC_FOL_KEY) || '[]');
+    if (Array.isArray(fv)) pcFollowed = fv.filter(x => x && x.id && x.sid && (x.handle || x.feedUrl));
   } catch (_) {}
   const saveFollowed = () => {
-    try { localStorage.setItem('pusulachart_followed_socials_v1', JSON.stringify(pcFollowed)); } catch (_) {}
+    try { localStorage.setItem(SOC_FOL_KEY, JSON.stringify(pcFollowed)); } catch (_) {}
+  };
+
+  let pcSocPosts = [];
+  try {
+    const pv = JSON.parse(localStorage.getItem(SOC_POSTS_KEY) || '[]');
+    if (Array.isArray(pv)) pcSocPosts = pv.slice(0, 120);
+  } catch (_) {}
+  const savePosts = () => {
+    try { localStorage.setItem(SOC_POSTS_KEY, JSON.stringify(pcSocPosts.slice(0, 120))); } catch (_) {}
+  };
+
+  let pcSeenIds = new Set();
+  try {
+    const seenArr = JSON.parse(localStorage.getItem(SOC_SEEN_KEY) || '[]');
+    if (Array.isArray(seenArr)) pcSeenIds = new Set(seenArr.slice(-400));
+  } catch (_) {}
+  const saveSeen = () => {
+    try { localStorage.setItem(SOC_SEEN_KEY, JSON.stringify(Array.from(pcSeenIds).slice(-400))); } catch (_) {}
   };
 
   let pcSocFilter = 'all';
   let pcSocUnread = 0;
   let pcSocAddOpen = false;
   let pcSocSyncMsg = null;
-  const pcSocPosts = [
-    { id: 'sp1', sid: 'x',           author: '', kind: 'own', time: '3 dk',  ticker: 'BTCUSDT', text: 'Üst zaman diliminde likidite direnci test ediliyor; hacim artışı dikkat çekiyor.' },
-    { id: 'sp2', sid: 'telegram',    author: '', kind: 'own', time: '12 dk', ticker: 'ETHUSDT', text: 'Spot fon akışları pozitif bölgede, kısa vadeli destek korunuyor.' },
-    { id: 'sp3', sid: 'tradingview', author: '', kind: 'own', time: '18 dk', ticker: 'SOLUSDT', text: '4 saatlik grafikte ARSI pozitif uyumsuzluk ve kırılım onayı oluştu.' },
-    { id: 'sp4', sid: 'discord',     author: '', kind: 'own', time: '25 dk', ticker: 'SOLUSDT', text: 'VIP kanal taramasında momentum kırılımı tetiklendi.' },
-    { id: 'sp5', sid: 'youtube',     author: '', kind: 'own', time: '48 dk', ticker: 'BTCUSDT', text: 'Canlı Yayın: Haftalık kapanış öncesi OI & FR analizi.' },
-    { id: 'sp6', sid: 'instagram',   author: '', kind: 'own', time: '1 sa',  ticker: 'XAUUSD',  text: 'Ons altında günlük kanal güncellemesi paylaşıldı.' },
-    { id: 'sp7', sid: 'reddit',      author: '', kind: 'own', time: '1 sa',  ticker: 'NVDA',    text: 'Kurumsal hacim dengesi ve teknik kırılım tartışması.' },
-    { id: 'sp8', sid: 'whatsapp',    author: '', kind: 'own', time: '2 sa',  ticker: 'BTCUSDT', text: 'Makro veri öncesi kaldıraç risk kontrolü hatırlatması.' },
-    { id: 'sp9', sid: 'linkedin',    author: '', kind: 'own', time: '3 sa',  ticker: 'EURUSD',  text: 'DXY korelasyonu ve parite direnç analizi.' },
-    { id: 'sp10', sid: 'tiktok',     author: '', kind: 'own', time: '4 sa',  ticker: 'DOGEUSDT',text: '60 saniyede hacim profili ve destek dönüşü.' },
-    { id: 'sp11', sid: 'webhook',    author: '', kind: 'own', time: '5 dk',  ticker: 'BTCUSDT', text: 'Webhook bildirimi: Trend kesişimi başarıyla iletildi.' }
-  ];
+  let pcSocFetching = false;
+  const pcSourceStatus = {}; // key ('own:x' | 'fol:id') -> { state: 'loading'|'live'|'bridge'|'error', msg, count, updatedAt }
 
   function isSocialFeedOpen() {
     const rp = document.getElementById('rightPanel');
@@ -31306,7 +31336,7 @@ window.__pcMobBridge = {
         badge.classList.add('hidden');
       }
     }
-    if (btn) btn.classList.toggle('soc-btn-blink', pcSocUnread > 0 && !isSocialFeedOpen());
+    if (btn) btn.classList.toggle('soc-btn-blink', pcSocUnread > 0);
   }
 
   window.pcClearSocialUnread = function pcClearSocialUnread() {
@@ -31314,124 +31344,496 @@ window.__pcMobBridge = {
     updateSocialBadgeUI();
   };
 
-  window.pcPushSocialPost = function pcPushSocialPost(post) {
+  function detectTicker(text) {
+    if (!text) return '';
+    const m1 = text.match(/\$([A-Z]{2,8})\b/);
+    if (m1) return m1[1].endsWith('USDT') ? m1[1] : m1[1] + 'USDT';
+    const m2 = text.match(/\b(BTCUSDT|ETHUSDT|SOLUSDT|XRPUSDT|BNBUSDT|DOGEUSDT|AVAXUSDT|ADAUSDT|XAUUSD|EURUSD|NVDA|AAPL|TSLA|MSFT|SPX|NDX|BIST100|XU100)\b/i);
+    if (m2) return m2[1].toUpperCase();
+    const m3 = text.match(/\b(BTC|ETH|SOL|XRP|BNB|DOGE|AVAX|ARB|OP|SUI|PEPE|LINK|TON)\b/);
+    if (m3) return m3[1] + 'USDT';
+    return '';
+  }
+
+  function formatRelTime(ts) {
+    if (!ts || isNaN(ts)) return 'Şimdi';
+    const diff = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+    if (diff < 60) return 'Şimdi';
+    if (diff < 3600) return Math.floor(diff / 60) + ' dk';
+    if (diff < 86400) return Math.floor(diff / 3600) + ' sa';
+    if (diff < 86400 * 14) return Math.floor(diff / 86400) + ' gün';
+    const d = new Date(ts);
+    return d.toLocaleDateString('tr-TR', { day: '2-digit', month: 'short' });
+  }
+
+  function stripHtml(html) {
+    if (!html) return '';
+    try {
+      const tmp = document.createElement('div');
+      tmp.innerHTML = String(html);
+      return (tmp.textContent || tmp.innerText || '').replace(/\s+/g, ' ').trim();
+    } catch (_) {
+      return String(html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    }
+  }
+
+  async function fetchTextWithTimeout(url, ms = 7500) {
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const t = ctrl ? setTimeout(() => ctrl.abort(), ms) : null;
+    try {
+      const res = await fetch(url, { signal: ctrl ? ctrl.signal : undefined, cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return await res.text();
+    } finally {
+      if (t) clearTimeout(t);
+    }
+  }
+
+  async function fetchJsonWithTimeout(url, ms = 7500) {
+    const txt = await fetchTextWithTimeout(url, ms);
+    return JSON.parse(txt);
+  }
+
+  function parseRssXml(xmlText, fallbackAuthor, fallbackUrl) {
+    const doc = new DOMParser().parseFromString(xmlText, 'text/xml');
+    if (doc.querySelector('parsererror')) return [];
+    const items = [];
+    const rssItems = doc.querySelectorAll('item, entry');
+    rssItems.forEach((node, idx) => {
+      if (idx >= 10) return;
+      const title = (node.querySelector('title')?.textContent || '').trim();
+      const desc = stripHtml(node.querySelector('description, summary, content')?.textContent || '');
+      let link = '';
+      const linkEl = node.querySelector('link');
+      if (linkEl) link = (linkEl.getAttribute('href') || linkEl.textContent || '').trim();
+      const dateStr = (node.querySelector('pubDate, published, updated')?.textContent || '').trim();
+      const ts = dateStr ? Date.parse(dateStr) : (Date.now() - idx * 60000);
+      const guid = (node.querySelector('guid, id')?.textContent || link || (title + ts)).trim();
+      const author = (node.querySelector('author > name, creator, author')?.textContent || fallbackAuthor || '').trim();
+      let text = title;
+      if (desc && desc !== title) {
+        if (!title) text = desc;
+        else if (!desc.toLowerCase().startsWith(title.toLowerCase().slice(0, 28))) text = title + ' — ' + desc;
+      }
+      text = text.replace(/\s+/g, ' ').trim();
+      if (text.length > 260) text = text.slice(0, 257) + '…';
+      if (!text) return;
+      items.push({ extId: guid, author: author || fallbackAuthor, text, url: link || fallbackUrl, ts: isNaN(ts) ? Date.now() : ts });
+    });
+    return items;
+  }
+
+  async function fetchRssViaBridges(rssUrl, fallbackAuthor, fallbackUrl) {
+    // 1. Try rss2json (fast, CORS-enabled JSON)
+    try {
+      const j = await fetchJsonWithTimeout('https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(rssUrl), 7000);
+      if (j && j.status === 'ok' && Array.isArray(j.items) && j.items.length) {
+        return j.items.slice(0, 10).map((it, idx) => {
+          const title = stripHtml(it.title || '');
+          const desc = stripHtml(it.description || it.content || '');
+          let text = title;
+          if (desc && desc !== title && !desc.toLowerCase().startsWith(title.toLowerCase().slice(0, 28))) {
+            text = title ? (title + ' — ' + desc) : desc;
+          }
+          if (text.length > 260) text = text.slice(0, 257) + '…';
+          const ts = it.pubDate ? Date.parse(it.pubDate.replace(' ', 'T') + 'Z') : (Date.now() - idx * 60000);
+          return {
+            extId: it.guid || it.link || (rssUrl + '_' + idx),
+            author: it.author || fallbackAuthor,
+            text: text || '(Gönderi)',
+            url: it.link || fallbackUrl,
+            ts: isNaN(ts) ? Date.now() : ts
+          };
+        });
+      }
+    } catch (_) {}
+    // 2. Try raw XML via allorigins
+    try {
+      const xml = await fetchTextWithTimeout('https://api.allorigins.win/raw?url=' + encodeURIComponent(rssUrl), 8000);
+      const parsed = parseRssXml(xml, fallbackAuthor, fallbackUrl);
+      if (parsed.length) return parsed;
+    } catch (_) {}
+    // 3. Direct fetch (works if endpoint sends CORS headers)
+    try {
+      const raw = await fetchTextWithTimeout(rssUrl, 6000);
+      if (raw.trim().startsWith('{') || raw.trim().startsWith('[')) {
+        const j = JSON.parse(raw);
+        const arr = Array.isArray(j) ? j : (Array.isArray(j.items) ? j.items : (Array.isArray(j.posts) ? j.posts : []));
+        if (arr.length) {
+          return arr.slice(0, 10).map((it, idx) => ({
+            extId: String(it.id || it.url || it.link || (rssUrl + '_' + idx)),
+            author: it.author || fallbackAuthor,
+            text: stripHtml(it.text || it.title || it.content_text || it.summary || '').slice(0, 260),
+            url: it.url || it.link || fallbackUrl,
+            ts: it.date_published ? Date.parse(it.date_published) : (it.ts || Date.now())
+          })).filter(x => x.text);
+        }
+      } else {
+        const parsed = parseRssXml(raw, fallbackAuthor, fallbackUrl);
+        if (parsed.length) return parsed;
+      }
+    } catch (_) {}
+    return [];
+  }
+
+  async function fetchTelegramPublicChannel(handle) {
+    const slug = handle.replace(/^https?:\/\/(www\.)?t\.me\/(s\/)?/i, '').replace(/^t\.me\/(s\/)?/i, '').replace(/^@/, '').split(/[/?#]/)[0].trim();
+    if (!slug) return [];
+    const pageUrl = 'https://t.me/s/' + encodeURIComponent(slug);
+    const proxies = [
+      'https://api.allorigins.win/raw?url=' + encodeURIComponent(pageUrl),
+      'https://corsproxy.io/?' + encodeURIComponent(pageUrl)
+    ];
+    for (const pUrl of proxies) {
+      try {
+        const html = await fetchTextWithTimeout(pUrl, 8000);
+        if (!html || !html.includes('tgme_widget_message')) continue;
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        const msgs = Array.from(doc.querySelectorAll('.tgme_widget_message')).slice(-10).reverse();
+        const out = [];
+        for (const m of msgs) {
+          const textEl = m.querySelector('.tgme_widget_message_text');
+          const text = stripHtml(textEl ? textEl.innerHTML : '').slice(0, 260);
+          if (!text) continue;
+          const postId = m.getAttribute('data-post') || '';
+          const timeEl = m.querySelector('time[datetime]');
+          const ts = timeEl ? Date.parse(timeEl.getAttribute('datetime')) : Date.now();
+          const linkEl = m.querySelector('a.tgme_widget_message_date');
+          const url = linkEl ? linkEl.getAttribute('href') : ('https://t.me/' + slug);
+          out.push({ extId: 'tg_' + (postId || url), author: '@' + slug, text, url, ts: isNaN(ts) ? Date.now() : ts });
+        }
+        if (out.length) return out;
+      } catch (_) {}
+    }
+    return await fetchRssViaBridges('https://rsshub.app/telegram/channel/' + encodeURIComponent(slug), '@' + slug, 'https://t.me/' + slug);
+  }
+
+  async function fetchLiveFeedForSource(src) {
+    const sid = src.sid;
+    const handle = (src.handle || '').trim();
+    const feedUrl = (src.feedUrl || '').trim();
+    const profileUrl = SOC_URLS[sid] ? SOC_URLS[sid](handle || feedUrl) : '#';
+
+    // If user supplied a custom RSS/Atom/JSON feed URL on ANY platform, prioritize it!
+    if (feedUrl && /^https?:\/\//i.test(feedUrl)) {
+      const items = await fetchRssViaBridges(feedUrl, handle || sid, profileUrl);
+      if (items.length) return { status: 'live', items };
+      return { status: 'error', msg: 'Özel RSS/JSON akışı okunamadı', items: [] };
+    }
+
+    if (sid === 'rss' || sid === 'webhook') {
+      if (/^https?:\/\//i.test(handle)) {
+        const items = await fetchRssViaBridges(handle, handle.replace(/^https?:\/\//, '').split('/')[0], handle);
+        if (items.length) return { status: 'live', items };
+      }
+      return { status: 'bridge', msg: 'Geçerli bir RSS / JSON URL girin', items: [] };
+    }
+
+    if (sid === 'reddit') {
+      const clean = handle.replace(/^https?:\/\/(www\.)?reddit\.com\//i, '').replace(/^@/, '').replace(/\/$/, '');
+      const isUser = /^u\//i.test(clean);
+      const target = clean.replace(/^[ru]\//i, '');
+      const url = isUser
+        ? `https://www.reddit.com/user/${encodeURIComponent(target)}/submitted.json?limit=8`
+        : `https://www.reddit.com/r/${encodeURIComponent(target)}/new.json?limit=8`;
+      try {
+        const j = await fetchJsonWithTimeout(url, 7500);
+        const children = j?.data?.children || [];
+        const items = children.map(c => {
+          const d = c.data || {};
+          const text = ((d.title || '') + (d.selftext ? ' — ' + d.selftext : '')).replace(/\s+/g, ' ').trim().slice(0, 260);
+          return {
+            extId: 'rd_' + (d.id || d.permalink),
+            author: d.author ? ('u/' + d.author) : handle,
+            text,
+            url: d.permalink ? ('https://www.reddit.com' + d.permalink) : profileUrl,
+            ts: d.created_utc ? d.created_utc * 1000 : Date.now()
+          };
+        }).filter(x => x.text);
+        if (items.length) return { status: 'live', items };
+      } catch (_) {}
+      return { status: 'error', msg: 'Reddit akışı şu an yanıt vermedi', items: [] };
+    }
+
+    if (sid === 'bsky') {
+      const actor = handle.replace(/^https?:\/\/bsky\.app\/profile\//i, '').replace(/^@/, '').split(/[/?#]/)[0];
+      const fullActor = actor.includes('.') ? actor : (actor + '.bsky.social');
+      try {
+        const j = await fetchJsonWithTimeout('https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=' + encodeURIComponent(fullActor) + '&limit=8', 7500);
+        const feed = j?.feed || [];
+        const items = feed.map(f => {
+          const p = f.post || {};
+          const rec = p.record || {};
+          const rkey = (p.uri || '').split('/').pop();
+          const authorHandle = p.author?.handle || fullActor;
+          return {
+            extId: p.uri || p.cid,
+            author: '@' + authorHandle,
+            text: (rec.text || '').replace(/\s+/g, ' ').trim().slice(0, 260),
+            url: rkey ? `https://bsky.app/profile/${authorHandle}/post/${rkey}` : profileUrl,
+            ts: rec.createdAt ? Date.parse(rec.createdAt) : Date.now()
+          };
+        }).filter(x => x.text);
+        if (items.length) return { status: 'live', items };
+      } catch (_) {}
+      return { status: 'error', msg: 'Bluesky hesabı bulunamadı', items: [] };
+    }
+
+    if (sid === 'telegram') {
+      const items = await fetchTelegramPublicChannel(handle);
+      if (items.length) return { status: 'live', items };
+      return { status: 'bridge', msg: 'Herkese açık Telegram kanalı olmalı veya RSS URL ekleyin', items: [] };
+    }
+
+    if (sid === 'youtube') {
+      let chId = '';
+      const raw = handle.trim();
+      if (/^UC[\w-]{20,}$/.test(raw)) chId = raw;
+      else if (/channel\/(UC[\w-]{20,})/.test(raw)) chId = raw.match(/channel\/(UC[\w-]{20,})/)[1];
+      else {
+        const hClean = raw.replace(/^https?:\/\/(www\.)?youtube\.com\//i, '').replace(/^@/, '').split(/[/?#]/)[0];
+        try {
+          const html = await fetchTextWithTimeout('https://api.allorigins.win/raw?url=' + encodeURIComponent('https://www.youtube.com/@' + hClean), 8000);
+          const m = html.match(/"(?:channelId|externalId)":"(UC[\w-]{20,})"/);
+          if (m) chId = m[1];
+        } catch (_) {}
+      }
+      if (chId) {
+        const items = await fetchRssViaBridges('https://www.youtube.com/feeds/videos.xml?channel_id=' + encodeURIComponent(chId), handle, profileUrl);
+        if (items.length) return { status: 'live', items };
+      }
+      return { status: 'bridge', msg: 'Kanal ID (UC...) veya YouTube RSS URL ekleyin', items: [] };
+    }
+
+    if (sid === 'x') {
+      const user = handle.replace(/^https?:\/\/(www\.)?(x|twitter)\.com\//i, '').replace(/^@/, '').split(/[/?#]/)[0];
+      if (user) {
+        const bridges = [
+          `https://nitter.poast.org/${encodeURIComponent(user)}/rss`,
+          `https://nitter.net/${encodeURIComponent(user)}/rss`,
+          `https://rsshub.app/twitter/user/${encodeURIComponent(user)}`
+        ];
+        for (const b of bridges) {
+          const items = await fetchRssViaBridges(b, '@' + user, 'https://x.com/' + user);
+          if (items.length) return { status: 'live', items };
+        }
+      }
+      return { status: 'bridge', msg: 'X canlı akış için RSS köprüsü (RSS.app / Nitter) gerekir', items: [] };
+    }
+
+    if (sid === 'tradingview') {
+      const user = handle.replace(/^https?:\/\/(www\.)?tradingview\.com\/u\//i, '').replace(/^@/, '').split(/[/?#]/)[0];
+      if (user) {
+        const items = await fetchRssViaBridges(`https://rsshub.app/tradingview/ideas/${encodeURIComponent(user)}`, user, profileUrl);
+        if (items.length) return { status: 'live', items };
+      }
+      return { status: 'bridge', msg: 'TradingView profili bağlı; canlı akış için RSS URL eklenebilir', items: [] };
+    }
+
+    return { status: 'bridge', msg: 'Bu platform tarayıcıdan açık akış sunmuyor; RSS URL ekleyebilir veya profili açabilirsiniz', items: [] };
+  }
+
+  window.pcPushSocialPost = function pcPushSocialPost(post, opts = {}) {
     if (!post || !post.sid) return;
+    const extId = post.extId || ('sp_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5));
+    if (pcSocPosts.some(x => x.extId === extId)) return;
+    const isFresh = opts.silent ? false : true;
     const item = {
       id: 'sp_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+      extId,
       sid: post.sid,
       followId: post.followId || null,
       author: post.author || '',
       label: post.label || '',
       kind: post.followId ? 'follow' : (post.kind || 'own'),
-      time: post.time || 'Şimdi',
-      ticker: post.ticker || ((typeof curSym !== 'undefined' && curSym && curSym.s) ? curSym.s : 'BTCUSDT'),
-      text: post.text || 'Yeni piyasa paylaşımı.',
+      ts: post.ts || Date.now(),
+      time: post.time || formatRelTime(post.ts || Date.now()),
+      ticker: post.ticker || detectTicker(post.text || ''),
+      text: post.text || '',
       url: post.url || '',
-      isNew: true,
+      isNew: isFresh,
       arrivedAt: Date.now()
     };
+    pcSeenIds.add(extId);
     pcSocPosts.unshift(item);
-    if (pcSocPosts.length > 80) pcSocPosts.length = 80;
-    if (isSocialFeedOpen()) {
-      pcRenderSocial();
-      setTimeout(() => { item.isNew = false; }, 5200);
-    } else {
-      pcSocUnread += 1;
-      updateSocialBadgeUI();
+    pcSocPosts.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    if (pcSocPosts.length > 120) pcSocPosts.length = 120;
+    savePosts();
+    saveSeen();
+
+    if (isFresh) {
+      if (isSocialFeedOpen()) {
+        pcRenderSocial();
+        setTimeout(() => { item.isNew = false; }, 5200);
+      } else {
+        pcSocUnread += 1;
+        updateSocialBadgeUI();
+      }
     }
+  };
+
+  function getActiveSocialSources() {
+    return [
+      ...pcSocials.filter(s => s.connected && (s.handle.trim() || (s.feedUrl || '').trim())).map(s => ({
+        key: 'own:' + s.id, sid: s.id, followId: null, author: s.handle.trim() || s.name, label: 'Hesabım', feedUrl: s.feedUrl || ''
+      })),
+      ...pcFollowed.filter(f => f.active !== false).map(f => ({
+        key: 'fol:' + f.id, sid: f.sid, followId: f.id, author: f.handle, label: f.label || 'Takip', feedUrl: f.feedUrl || ''
+      }))
+    ];
+  }
+
+  window.pcSyncSocialFeeds = async function pcSyncSocialFeeds(notifyNew = true, onlyKey = null) {
+    const sources = getActiveSocialSources().filter(s => !onlyKey || s.key === onlyKey);
+    if (!sources.length) { pcRenderSocial(); return 0; }
+    pcSocFetching = true;
+    sources.forEach(s => {
+      if (!pcSourceStatus[s.key] || pcSourceStatus[s.key].state !== 'live') {
+        pcSourceStatus[s.key] = { state: 'loading', msg: 'Akış çekiliyor...', count: 0, updatedAt: Date.now() };
+      }
+    });
+    pcRenderSocial();
+
+    let totalNew = 0;
+    await Promise.all(sources.map(async src => {
+      const hadBefore = pcSocPosts.some(p => src.followId ? p.followId === src.followId : (!p.followId && p.sid === src.sid));
+      try {
+        const res = await fetchLiveFeedForSource(src);
+        pcSourceStatus[src.key] = {
+          state: res.status,
+          msg: res.msg || (res.items.length ? `${res.items.length} gönderi` : 'Gönderi yok'),
+          count: res.items.length,
+          updatedAt: Date.now()
+        };
+        if (res.items && res.items.length) {
+          // Process oldest-to-newest so newest ends up on top
+          const ordered = res.items.slice().sort((a, b) => (a.ts || 0) - (b.ts || 0));
+          for (const it of ordered) {
+            const alreadySeen = pcSeenIds.has(it.extId) || pcSocPosts.some(p => p.extId === it.extId);
+            if (!alreadySeen) {
+              const shouldAlert = notifyNew && (hadBefore || ordered.indexOf(it) === ordered.length - 1);
+              window.pcPushSocialPost({
+                extId: it.extId,
+                sid: src.sid,
+                followId: src.followId,
+                author: it.author || src.author,
+                label: src.followId ? src.label : '',
+                kind: src.followId ? 'follow' : 'own',
+                ts: it.ts,
+                time: formatRelTime(it.ts),
+                ticker: detectTicker(it.text),
+                text: it.text,
+                url: it.url
+              }, { silent: !shouldAlert });
+              totalNew++;
+            }
+          }
+        }
+      } catch (_) {
+        pcSourceStatus[src.key] = { state: 'error', msg: 'Bağlantı zaman aşımı', count: 0, updatedAt: Date.now() };
+      }
+    }));
+
+    pcSocFetching = false;
+    pcRenderSocial();
+    return totalNew;
   };
 
   function encodeQuickSyncCode() {
     const payload = {
-      v: 1,
+      v: 2,
       ts: Date.now(),
       theme: typeof state !== 'undefined' ? state.theme : 'dark-basalt',
       symKey: typeof state !== 'undefined' ? state.symKey : 'BTCUSDT',
-      tfKey: typeof state !== 'undefined' ? state.tfKey : '1G',
-      set: typeof state !== 'undefined' ? state.set : {},
-      studio: typeof state !== 'undefined' ? state.studio : {},
-      customThemes: typeof state !== 'undefined' && Array.isArray(state.customThemes) ? state.customThemes : [],
-      socials: pcSocials.map(({ id, handle, connected }) => ({ id, handle, connected })),
+      tfKey: typeof state !== 'undefined' ? state.tfKey : '1h',
+      set: typeof state !== 'undefined' ? state.set : null,
+      customThemes: (typeof state !== 'undefined' && Array.isArray(state.customThemes)) ? state.customThemes : [],
+      socials: pcSocials.map(({ id, handle, feedUrl, connected }) => ({ id, handle, feedUrl: feedUrl || '', connected })),
       followed: pcFollowed
     };
-    const bytes = new TextEncoder().encode(JSON.stringify(payload));
-    let bin = '';
-    bytes.forEach(b => { bin += String.fromCharCode(b); });
-    return 'PC-SYNC-' + btoa(bin);
+    const json = JSON.stringify(payload);
+    return 'PC-SYNC-' + btoa(unescape(encodeURIComponent(json)));
   }
 
   function applyQuickSyncCode(raw) {
-    const str = String(raw || '').trim();
-    if (!str) throw new Error('Eşitleme kodu boş.');
-    let jsonText = str;
-    if (str.startsWith('PC-SYNC-')) {
-      const bin = atob(str.slice(8).trim());
-      const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
-      jsonText = new TextDecoder().decode(bytes);
-    } else if (str.startsWith('PC-PROF-')) {
-      const bin = atob(str.slice(8).trim());
-      const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
-      jsonText = new TextDecoder().decode(bytes);
-    }
-    const data = JSON.parse(jsonText);
-    const snap = data.chart || data;
-    if (typeof state !== 'undefined') {
-      if (snap.set && typeof snap.set === 'object') Object.assign(state.set, snap.set);
-      if (snap.studio && typeof snap.studio === 'object') state.studio = snap.studio;
-      if (Array.isArray(snap.customThemes)) state.customThemes = snap.customThemes;
-      if (snap.theme && typeof applyTheme === 'function') applyTheme(snap.theme, false);
-      if (typeof saveState === 'function') saveState();
-      if (typeof sched === 'function') sched();
-    }
-    if (Array.isArray(data.socials)) {
+    const clean = String(raw || '').trim().replace(/^PC-SYNC-/, '');
+    if (!clean) throw new Error('Eşitleme kodu boş.');
+    const json = decodeURIComponent(escape(atob(clean)));
+    const p = JSON.parse(json);
+    if (!p || typeof p !== 'object') throw new Error('Geçersiz eşitleme kodu.');
+    if (Array.isArray(p.socials)) {
       pcSocials = DEFAULT_SOCIALS.map(def => {
-        const m = data.socials.find(x => x.id === def.id);
-        return m ? { ...def, handle: m.handle || '', connected: !!m.connected } : { ...def };
+        const m = p.socials.find(x => x.id === def.id);
+        return m ? { ...def, handle: m.handle || '', feedUrl: m.feedUrl || '', connected: !!m.connected } : { ...def };
       });
       saveSoc();
     }
-    if (Array.isArray(data.followed)) {
-      pcFollowed = data.followed.filter(x => x && x.id && x.sid && x.handle);
+    if (Array.isArray(p.followed)) {
+      pcFollowed = p.followed.filter(x => x && x.id && x.sid && (x.handle || x.feedUrl));
       saveFollowed();
     }
+    if (typeof state !== 'undefined') {
+      if (Array.isArray(p.customThemes)) state.customThemes = p.customThemes;
+      if (p.set && typeof p.set === 'object') state.set = Object.assign({}, state.set || {}, p.set);
+      if (p.theme && typeof applyTheme === 'function') applyTheme(p.theme, false);
+      if (typeof saveState === 'function') saveState();
+      if (typeof sched === 'function') sched();
+    }
     pcRenderSocial();
+    pcSyncSocialFeeds(false);
+    return p;
   }
 
   window.pcRenderSocialSettings = function pcRenderSocialSettings(root) {
     if (!root) return;
+    const escH = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
     const sc = document.getElementById('csScroller');
     const prevTop = sc ? sc.scrollTop : 0;
-    const escH = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
-    const activeOwnCount = pcSocials.filter(s => s.connected).length;
+
+    const connCount = pcSocials.filter(s => s.connected && (s.handle.trim() || (s.feedUrl || '').trim())).length;
     const activeFolCount = pcFollowed.filter(f => f.active !== false).length;
 
-    const ownRows = pcSocials.map(s => `
-      <div class="cs-soc-item">
-        <span class="cs-soc-ico" style="background:color-mix(in srgb,${s.col} 18%,transparent);color:${s.col}">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${s.svg}</svg>
-        </span>
-        <div class="cs-soc-meta">
-          <b>${escH(s.name)} ${s.connected ? '<span class="cs-soc-tag">Bağlı</span>' : ''}</b>
-          <input type="text" data-cs-soc-in="${s.id}" value="${escH(s.handle)}" placeholder="@kullanıcı_adı veya profil bağlantısı" />
+    const ownRows = pcSocials.map(s => {
+      const ph = s.id === 'rss' ? 'https://site.com/feed.xml'
+        : s.id === 'reddit' ? 'r/CryptoCurrency veya u/kullanıcı'
+        : s.id === 'bsky' ? 'kullanıcı.bsky.social'
+        : s.id === 'youtube' ? '@kanal_adı veya UC... kanal ID'
+        : s.id === 'telegram' ? '@kanal_adı veya t.me/kanal'
+        : `@kullanıcı_adı veya ${s.name} linki`;
+      return `
+      <div class="cs-soc-item ${s.connected ? 'on' : ''}" style="flex-direction:column;align-items:stretch;gap:5px">
+        <div style="display:flex;align-items:center;gap:8px">
+          <div class="cs-soc-ico" style="color:${s.col}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${s.svg}</svg></div>
+          <div class="cs-soc-meta" style="flex:1;min-width:0">
+            <div class="cs-soc-name">${escH(s.name)}</div>
+            <input type="text" class="inp cs-soc-in" data-cs-soc-in="${s.id}" value="${escH(s.handle)}" placeholder="${ph}" />
+          </div>
+          <button type="button" class="cs-soc-tog ${s.connected ? 'on' : ''}" data-cs-soc-tog="${s.id}">${s.connected ? 'Bağlı' : 'Bağla'}</button>
         </div>
-        <button type="button" data-cs-soc-tog="${s.id}" class="pc-sw ${s.connected ? 'on' : ''}" title="${s.connected ? 'Bağlantıyı kes' : 'Akışa bağla'}" aria-label="${escH(s.name)} bağlantısı"></button>
-      </div>`).join('');
+        ${s.connected && !['reddit','bsky','rss'].includes(s.id) ? `
+          <div style="display:flex;align-items:center;gap:6px;padding-left:36px">
+            <input type="text" class="inp cs-soc-in" data-cs-soc-rss="${s.id}" value="${escH(s.feedUrl || '')}" placeholder="İsteğe bağlı RSS / JSON köprü URL (örn. rss.app / nitter)" style="flex:1;font-size:10.5px;height:24px" />
+          </div>` : ''}
+      </div>`;
+    }).join('');
 
     const folRows = pcFollowed.length ? pcFollowed.map(f => {
-      const p = pcSocials.find(x => x.id === f.sid) || pcSocials[0];
-      const on = f.active !== false;
+      const plat = pcSocials.find(x => x.id === f.sid) || pcSocials[0];
+      const isActive = f.active !== false;
+      const st = pcSourceStatus['fol:' + f.id];
+      const stBadge = st && st.state === 'live' ? '<span style="color:var(--up);font-size:10px;margin-left:5px">● Canlı</span>'
+        : st && st.state === 'loading' ? '<span style="color:var(--muted);font-size:10px;margin-left:5px">⟳ Çekiliyor</span>' : '';
       return `
-        <div class="cs-soc-item">
-          <span class="cs-soc-ico" style="background:color-mix(in srgb,${p.col} 18%,transparent);color:${p.col}">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p.svg}</svg>
-          </span>
+        <div class="cs-soc-item ${isActive ? 'on' : ''}">
+          <div class="cs-soc-ico" style="color:${plat.col}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${plat.svg}</svg></div>
           <div class="cs-soc-meta">
-            <b>${escH(f.handle)} <span class="cs-soc-tag">${escH(p.name.split(' ')[0])}</span>${f.label ? `<span style="font-weight:500;color:var(--muted);font-size:10px">· ${escH(f.label)}</span>` : ''}</b>
+            <div class="cs-soc-name">${escH(f.handle)} ${f.label ? `<span style="color:var(--muted);font-weight:500">· ${escH(f.label)}</span>` : ''}${stBadge}</div>
+            <div style="font-size:10.5px;color:var(--muted)">${escH(plat.name)}${f.feedUrl ? ' · Özel RSS' : ' · Takip edilen hesap'}</div>
           </div>
-          <button type="button" data-cs-fol-tog="${escH(f.id)}" class="pc-sw ${on ? 'on' : ''}" title="${on ? 'Akışta aktif' : 'Duraklatıldı'}"></button>
-          <button type="button" data-cs-fol-del="${escH(f.id)}" class="cs-soc-del" title="Hesabı kaldır" aria-label="Kaldır">✕</button>
+          <button type="button" class="cs-soc-tog ${isActive ? 'on' : ''}" data-cs-fol-tog="${escH(f.id)}">${isActive ? 'Akışta' : 'Duraklatıldı'}</button>
+          <button type="button" class="cs-soc-del" data-cs-fol-del="${escH(f.id)}" title="Hesabı kaldır">✕</button>
         </div>`;
-    }).join('') : '<div class="cs-soc-sub" style="padding:4px 2px">Henüz harici takip hesabı eklenmedi. <b>+ Hesap Ekle</b> butonuyla istediğiniz hesabın akışını takip edebilirsiniz.</div>';
+    }).join('') : `<div style="font-size:11px;color:var(--muted);padding:10px;border:1px dashed var(--line);border-radius:8px;text-align:center">Henüz takip edilen dış hesap eklenmedi. <b>+ Hesap Ekle</b> ile istediğiniz kullanıcı veya kanalı canlı akışa ekleyebilirsiniz.</div>`;
 
     const platOpts = pcSocials.map(s => `<option value="${s.id}">${escH(s.name)}</option>`).join('');
 
@@ -31439,29 +31841,28 @@ window.__pcMobBridge = {
       <div class="cs-soc-box">
         <div class="cs-soc-head">
           <h4>🔗 Cihaz Eşitleme</h4>
-          <span class="cs-soc-tag">Hızlı Bağlantı</span>
+          <span class="cs-soc-badge">Hızlı &amp; Kolay</span>
         </div>
-        <p class="cs-soc-sub">Grafik, tema ve sosyal akış ayarlarınızı tek tıkla kopyalayıp diğer cihazınızda anında uygulayın.</p>
+        <p class="cs-soc-sub">Tema, grafik ayarları ve bağlı sosyal hesaplarınızı tek kodla başka cihaza aktarın.</p>
         <div class="cs-soc-row">
           <button type="button" id="csSyncCopyBtn" class="btn solid">📋 Eşitleme Kodunu Kopyala</button>
           <button type="button" id="csSyncExportBtn" class="btn line">⬇ Yedek İndir</button>
           <button type="button" id="csSyncImportBtn" class="btn line">⬆ Yükle</button>
-          <button type="button" id="referenceWorkspaceShare" class="btn line">Bulut Linki</button>
+          <input type="file" id="csSyncFileIn" accept=".json,.txt" style="display:none" />
         </div>
-        <div class="cs-soc-row">
-          <input type="text" id="csSyncCodeIn" class="inp mono" placeholder="Diğer cihazdan aldığınız PC-SYNC-... kodunu yapıştırın" />
+        <div class="cs-soc-row" style="margin-top:8px">
+          <input type="text" id="csSyncCodeIn" class="inp" placeholder="Diğer cihazdan aldığınız eşitleme kodunu yapıştırın..." />
           <button type="button" id="csSyncApplyBtn" class="btn solid">Eşitle</button>
         </div>
-        <input type="file" id="csSyncFileIn" accept=".json,application/json" class="hidden" />
         ${pcSocSyncMsg ? `<div class="cs-soc-msg ${pcSocSyncMsg.err ? 'err' : ''}">${escH(pcSocSyncMsg.text)}</div>` : ''}
       </div>
 
       <div class="cs-soc-box">
         <div class="cs-soc-head">
-          <h4>📡 Sosyal Medya Hesaplarım</h4>
-          <span class="cs-soc-tag">${activeOwnCount} Bağlı</span>
+          <h4>📡 Sosyal Medya Hesaplarım (${connCount})</h4>
+          <span class="cs-soc-badge">Sağ Panel Akışı</span>
         </div>
-        <p class="cs-soc-sub">Kendi hesaplarınızı bağlayarak sağ paneldeki Sosyal Akış kartında takip edin.</p>
+        <p class="cs-soc-sub">Kullanıcı adınızı yazıp <b>Bağla</b> (veya Enter) dediğinizde hesabınız anında sağ paneldeki <b>Sosyal Akış</b> kartına bağlanır. Reddit, Bluesky, herkese açık Telegram, YouTube ve RSS/Atom doğrudan canlı çekilir; X vb. için isteğe bağlı RSS köprü URL'si girebilirsiniz.</p>
         <div class="cs-soc-list">${ownRows}</div>
       </div>
 
@@ -31470,15 +31871,18 @@ window.__pcMobBridge = {
           <h4>➕ Takip Edilen Hesaplar (${activeFolCount})</h4>
           <button type="button" id="csFolToggleAddBtn" class="btn solid" style="height:26px;padding:0 10px;font-size:11px">+ Hesap Ekle</button>
         </div>
-        <p class="cs-soc-sub">İstediğiniz başka kullanıcı veya kanalları ekleyerek paylaşımlarını canlı akışta izleyin.</p>
+        <p class="cs-soc-sub">İstediğiniz başka kullanıcı, kanal veya RSS kaynağını ekleyerek paylaşımlarını sağ paneldeki canlı akışta izleyin.</p>
         ${pcSocAddOpen ? `
           <div class="cs-soc-addform">
             <div class="cs-soc-row">
               <select id="csFolPlat" class="sel">${platOpts}</select>
-              <input id="csFolHandle" type="text" class="inp" placeholder="@kullanıcı_adı veya kanal adı (örn. @WatcherGuru)" />
+              <input id="csFolHandle" type="text" class="inp" placeholder="@kullanıcı_adı, r/subreddit veya kanal adı" />
             </div>
             <div class="cs-soc-row">
               <input id="csFolLabel" type="text" class="inp" placeholder="Kısa etiket (isteğe bağlı, örn. Analiz / Haber)" />
+              <input id="csFolRss" type="text" class="inp" placeholder="Özel RSS/JSON URL (isteğe bağlı)" />
+            </div>
+            <div class="cs-soc-row">
               <button type="button" id="csFolSaveBtn" class="btn solid">Akışa Ekle</button>
               <button type="button" id="csFolCancelBtn" class="btn line">Vazgeç</button>
             </div>
@@ -31490,20 +31894,20 @@ window.__pcMobBridge = {
     // Wire Device Sync actions
     const copyBtn = root.querySelector('#csSyncCopyBtn');
     if (copyBtn) copyBtn.onclick = async () => {
+      const code = encodeQuickSyncCode();
+      const inEl = root.querySelector('#csSyncCodeIn');
+      if (inEl) inEl.value = code;
       try {
-        const code = encodeQuickSyncCode();
         if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(code);
         pcSocSyncMsg = { err: false, text: 'Eşitleme kodu panoya kopyalandı. Diğer cihazda yapıştırıp "Eşitle" butonuna basın.' };
-        const inEl = root.querySelector('#csSyncCodeIn');
-        if (inEl) inEl.value = code;
         if (typeof toast === 'function') toast('Eşitleme kodu kopyalandı.');
       } catch (_) {
-        const code = encodeQuickSyncCode();
-        const inEl = root.querySelector('#csSyncCodeIn');
-        if (inEl) { inEl.value = code; inEl.select(); }
+        if (inEl) inEl.select();
         pcSocSyncMsg = { err: false, text: 'Eşitleme kodu kutucuğa yazıldı; kopyalayıp diğer cihazda kullanabilirsiniz.' };
       }
       pcRenderSocialSettings(root);
+      const inEl2 = root.querySelector('#csSyncCodeIn');
+      if (inEl2) inEl2.value = code;
     };
 
     const applyBtn = root.querySelector('#csSyncApplyBtn');
@@ -31553,22 +31957,63 @@ window.__pcMobBridge = {
       };
     }
 
-    // Wire Own Social Account Inputs & Toggles
+    // Wire Own Social Account Inputs & Toggles (auto-connect on Enter/blur when non-empty)
     root.querySelectorAll('[data-cs-soc-in]').forEach(inp => {
+      const sid = inp.dataset.csSocIn;
       inp.oninput = () => {
-        const s = pcSocials.find(x => x.id === inp.dataset.csSocIn);
-        if (s) { s.handle = inp.value; saveSoc(); pcRenderSocial(); }
+        const s = pcSocials.find(x => x.id === sid);
+        if (s) {
+          s.handle = inp.value;
+          if (!inp.value.trim() && !(s.feedUrl || '').trim()) s.connected = false;
+          saveSoc();
+          pcRenderSocial();
+        }
       };
+      const commitConnect = () => {
+        const s = pcSocials.find(x => x.id === sid);
+        if (s && inp.value.trim() && !s.connected) {
+          s.connected = true;
+          saveSoc();
+          pcRenderSocial();
+          pcRenderSocialSettings(root);
+          pcSyncSocialFeeds(false, 'own:' + s.id);
+        } else if (s && s.connected && inp.value.trim()) {
+          pcSyncSocialFeeds(false, 'own:' + s.id);
+        }
+      };
+      inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); commitConnect(); } };
+      inp.onblur = () => { if (inp.value.trim()) commitConnect(); };
     });
+
+    root.querySelectorAll('[data-cs-soc-rss]').forEach(inp => {
+      const sid = inp.dataset.csSocRss;
+      inp.oninput = () => {
+        const s = pcSocials.find(x => x.id === sid);
+        if (s) { s.feedUrl = inp.value.trim(); saveSoc(); }
+      };
+      inp.onblur = () => {
+        const s = pcSocials.find(x => x.id === sid);
+        if (s && s.connected && s.feedUrl) pcSyncSocialFeeds(false, 'own:' + s.id);
+      };
+      inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } };
+    });
+
     root.querySelectorAll('[data-cs-soc-tog]').forEach(btn => {
       btn.onclick = () => {
         const s = pcSocials.find(x => x.id === btn.dataset.csSocTog);
         if (!s) return;
+        if (!s.connected && !s.handle.trim() && !(s.feedUrl || '').trim()) {
+          const inp = root.querySelector(`[data-cs-soc-in="${s.id}"]`);
+          if (inp) inp.focus({ preventScroll: true });
+          pcSocSyncMsg = { err: true, text: `${s.name} bağlamak için önce kullanıcı adınızı veya kanal adresini yazın.` };
+          pcRenderSocialSettings(root);
+          return;
+        }
         s.connected = !s.connected;
-        if (s.connected && !s.handle.trim()) s.handle = '@pusulachart';
         saveSoc();
         pcRenderSocial();
         pcRenderSocialSettings(root);
+        if (s.connected) pcSyncSocialFeeds(false, 'own:' + s.id);
       };
     });
 
@@ -31586,30 +32031,24 @@ window.__pcMobBridge = {
       const sid = root.querySelector('#csFolPlat')?.value || 'x';
       let handle = (root.querySelector('#csFolHandle')?.value || '').trim();
       const label = (root.querySelector('#csFolLabel')?.value || '').trim();
-      if (!handle) {
-        pcSocSyncMsg = { err: true, text: 'Lütfen takip etmek istediğiniz kullanıcı veya kanal adını yazın.' };
+      const feedUrl = (root.querySelector('#csFolRss')?.value || '').trim();
+      if (!handle && !feedUrl) {
+        pcSocSyncMsg = { err: true, text: 'Lütfen takip etmek istediğiniz kullanıcı/kanal adını veya RSS URL bilgisini yazın.' };
         pcRenderSocialSettings(root);
         return;
       }
-      if (!handle.startsWith('@') && !/^https?:\/\//i.test(handle) && !handle.startsWith('r/') && !handle.startsWith('u/')) {
+      if (!handle && feedUrl) handle = feedUrl.replace(/^https?:\/\//i, '').split('/')[0];
+      if (sid !== 'rss' && sid !== 'webhook' && sid !== 'bsky' && !handle.startsWith('@') && !/^https?:\/\//i.test(handle) && !/^([ru]\/|UC[\w-]{20,})/.test(handle)) {
         handle = '@' + handle;
       }
-      const newFol = { id: 'fol_' + Date.now().toString(36), sid, handle, label, active: true };
+      const newFol = { id: 'fol_' + Date.now().toString(36), sid, handle, label, feedUrl, active: true };
       pcFollowed.unshift(newFol);
       saveFollowed();
       pcSocAddOpen = false;
-      pcSocSyncMsg = { err: false, text: `${handle} takip akışına eklendi.` };
-      pcPushSocialPost({
-        sid,
-        followId: newFol.id,
-        author: handle,
-        label,
-        time: 'Şimdi',
-        ticker: (typeof curSym !== 'undefined' && curSym && curSym.s) ? curSym.s : 'BTCUSDT',
-        text: `${handle} hesabı canlı akışa bağlandı — yeni paylaşımlar burada görünecek.`
-      });
+      pcSocSyncMsg = { err: false, text: `${handle} canlı takip akışına eklendi.` };
       pcRenderSocial();
       pcRenderSocialSettings(root);
+      pcSyncSocialFeeds(true, 'fol:' + newFol.id);
     };
 
     root.querySelectorAll('[data-cs-fol-tog]').forEach(btn => {
@@ -31620,13 +32059,17 @@ window.__pcMobBridge = {
         saveFollowed();
         pcRenderSocial();
         pcRenderSocialSettings(root);
+        if (f.active !== false) pcSyncSocialFeeds(false, 'fol:' + f.id);
       };
     });
     root.querySelectorAll('[data-cs-fol-del]').forEach(btn => {
       btn.onclick = () => {
         const id = btn.dataset.csFolDel;
         pcFollowed = pcFollowed.filter(x => x.id !== id);
+        pcSocPosts = pcSocPosts.filter(p => p.followId !== id);
+        delete pcSourceStatus['fol:' + id];
         saveFollowed();
+        savePosts();
         pcRenderSocial();
         pcRenderSocialSettings(root);
       };
@@ -31638,7 +32081,7 @@ window.__pcMobBridge = {
   };
 
   window.pcRenderSocial = function pcRenderSocial() {
-    const conn = pcSocials.filter(s => s.connected);
+    const conn = pcSocials.filter(s => s.connected && (s.handle.trim() || (s.feedUrl || '').trim()));
     const activeFol = pcFollowed.filter(f => f.active !== false);
     const connSet = new Set(conn.map(s => s.id));
     const folSet = new Set(activeFol.map(f => f.id));
@@ -31654,7 +32097,7 @@ window.__pcMobBridge = {
       fBar.innerHTML = `<button type="button" class="soc-pill ${pcSocFilter === 'all' ? 'on' : ''}" data-sf="all">Tümü (${totalSources})</button>` +
         conn.map(s => `<button type="button" class="soc-pill ${pcSocFilter === 'own:' + s.id ? 'on' : ''}" data-sf="own:${s.id}">
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="${s.col}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${s.svg}</svg>
-          <span>${escH(s.name.split(' ')[0])}</span>
+          <span>${escH(s.handle || s.name.split(' ')[0])}</span>
         </button>`).join('') +
         activeFol.map(f => {
           const s = pcSocials.find(x => x.id === f.sid) || pcSocials[0];
@@ -31675,99 +32118,113 @@ window.__pcMobBridge = {
         if (!connSet.has(p.sid)) return false;
         return pcSocFilter === 'all' || pcSocFilter === 'own:' + p.sid;
       });
+
       if (!totalSources) {
-        list.innerHTML = '<div class="soc-card" style="text-align:center;color:var(--muted);padding:14px 10px">Bağlı veya takip edilen sosyal hesap yok.<br/>Sağ üstteki <b>⚙</b> butonundan (<b>Ayarlar → Bağlantı/Sosyal</b>) hesaplarınızı ekleyebilirsiniz.</div>';
-      } else if (!items.length) {
-        list.innerHTML = '<div class="soc-card" style="text-align:center;color:var(--muted);padding:12px 10px">Bu filtrede henüz gönderi yok. Yeni gönderi geldiğinde burada canlı olarak yanıp sönecektir.</div>';
+        list.innerHTML = `<div class="soc-card" style="text-align:center;color:var(--muted);padding:16px 12px;line-height:1.5">
+          <div style="font-weight:700;color:var(--fg);margin-bottom:4px">Henüz bağlı sosyal hesap yok</div>
+          <div><b>Ayarlar → Bağlantı/Sosyal</b> sekmesinden kendi hesaplarınızı bağlayabilir veya <b>+ Hesap Ekle</b> ile takip etmek istediğiniz hesapları ekleyebilirsiniz.</div>
+          <button type="button" id="pcSocOpenSetInline" class="btn solid" style="margin-top:10px;height:28px;padding:0 12px;font-size:11px">⚙ Bağlantı/Sosyal Ayarlarını Aç</button>
+        </div>`;
+        const openBtn = list.querySelector('#pcSocOpenSetInline');
+        if (openBtn) openBtn.onclick = () => { if (typeof openChartSetModal === 'function') openChartSetModal('social'); };
       } else {
-        list.innerHTML = items.map(p => {
+        // Active connected sources status cards (always visible so configured accounts show up immediately!)
+        const activeSources = getActiveSocialSources().filter(src => pcSocFilter === 'all' || pcSocFilter === src.key);
+        const statusHtml = activeSources.map(src => {
+          const s = pcSocials.find(x => x.id === src.sid) || pcSocials[0];
+          const st = pcSourceStatus[src.key] || { state: 'loading', msg: 'Akış hazırlanıyor...' };
+          const pUrl = SOC_URLS[s.id] ? SOC_URLS[s.id](src.author) : '#';
+          const dotCol = st.state === 'live' ? 'var(--up)' : (st.state === 'loading' ? 'var(--accent)' : 'var(--muted)');
+          const stText = st.state === 'live' ? `● Canlı (${st.count})`
+            : st.state === 'loading' ? '⟳ Canlı akış çekiliyor...'
+            : (st.msg || 'Profil bağlı');
+          return `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 8px;border-radius:7px;background:var(--panel2);border:1px solid var(--line);font-size:10.5px">
+            <div style="display:flex;align-items:center;gap:5px;min-width:0;overflow:hidden">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="${s.col}" stroke-width="2" style="flex:none">${s.svg}</svg>
+              <strong style="color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escH(src.author)}</strong>
+              <span style="font-size:9px;padding:1px 5px;border-radius:99px;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);flex:none">${escH(src.label)}</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex:none">
+              <span style="color:${dotCol};font-size:10px;max-width:130px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${escH(stText)}">${escH(stText)}</span>
+              ${pUrl !== '#' ? `<a href="${escH(pUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);text-decoration:none;font-weight:700" title="Profili yeni sekmede aç">↗</a>` : ''}
+            </div>
+          </div>`;
+        }).join('');
+
+        const postsHtml = items.length ? items.map(p => {
           const s = pcSocials.find(x => x.id === p.sid) || pcSocials[0];
           const authorName = p.author || s.handle || s.name;
           const profileUrl = p.url || (SOC_URLS[s.id] ? SOC_URLS[s.id](authorName) : '#');
           const blinkCls = p.isNew ? ' soc-post-blink' : '';
-          const badgeTxt = p.followId ? 'Takip' : 'Hesabım';
-          return `<div class="soc-card${blinkCls}">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
-              <div style="display:flex;align-items:center;gap:6px;min-width:0">
-                <span style="width:20px;height:20px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;background:color-mix(in srgb,${s.col} 18%,transparent);color:${s.col};flex-shrink:0">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${s.svg}</svg>
-                </span>
-                <strong style="font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${p.isNew ? '<span class="soc-new-dot"></span>' : ''}${escH(authorName)}</strong>
-                <span class="cs-soc-tag" style="font-size:8.5px">${badgeTxt}</span>
-              </div>
-              <span style="font-size:10px;color:var(--muted);flex-shrink:0">${escH(p.time)}</span>
+          const newDot = p.isNew ? '<span class="soc-new-dot" title="Yeni gönderi"></span>' : '';
+          const roleTag = p.followId
+            ? `<span style="font-size:9px;padding:1px 5px;border-radius:99px;background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent);font-weight:700">${escH(p.label || 'Takip')}</span>`
+            : `<span style="font-size:9px;padding:1px 5px;border-radius:99px;background:color-mix(in srgb,var(--up) 16%,transparent);color:var(--up);font-weight:700">Hesabım</span>`;
+          const relTime = p.ts ? formatRelTime(p.ts) : (p.time || 'Şimdi');
+          return `<article class="soc-card${blinkCls}">
+            <div class="soc-hd">
+              <span class="soc-src" style="color:${s.col}">
+                ${newDot}
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${s.svg}</svg>
+                <span>${escH(authorName)}</span>
+                ${roleTag}
+              </span>
+              <span class="soc-time">${escH(relTime)}${profileUrl !== '#' ? ` · <a href="${escH(profileUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);text-decoration:none" title="Gönderiyi aç">↗</a>` : ''}</span>
             </div>
-            <div style="font-size:11px;line-height:1.42;opacity:0.94">${escH(p.text)}</div>
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
-              <button type="button" data-soc-sym="${escH(p.ticker)}" style="border:0;cursor:pointer;font-size:9.5px;font-weight:700;padding:2px 6px;border-radius:5px;background:color-mix(in srgb,var(--up) 16%,transparent);color:var(--up)">${escH(p.ticker)}</button>
-              ${profileUrl && profileUrl !== '#' ? `<a href="${escH(profileUrl)}" target="_blank" rel="noopener noreferrer" style="font-size:10px;color:var(--muted);text-decoration:none">Profil ↗</a>` : ''}
+            <div class="soc-body">${escH(p.text)}</div>
+            <div class="soc-ft">
+              ${p.ticker ? `<span class="soc-sym" data-soc-sym="${escH(p.ticker)}">$${escH(p.ticker)}</span>` : '<span></span>'}
+              <span style="font-size:10px;color:var(--muted)">${escH(s.name)}</span>
             </div>
-          </div>`;
-        }).join('');
-        list.querySelectorAll('[data-soc-sym]').forEach(btn => {
-          btn.onclick = () => {
-            if (typeof pickSymbol === 'function') pickSymbol(btn.dataset.socSym);
-          };
+          </article>`;
+        }).join('') : `<div class="soc-card" style="text-align:center;color:var(--muted);padding:12px 10px;font-size:11px;line-height:1.45">
+          ${pcSocFetching ? 'Bağlı hesaplardan canlı gönderiler çekiliyor...' : 'Bu hesaplardan henüz canlı gönderi alınamadı.<br/>Sağ üstteki <b>↻</b> ile tekrar deneyebilir veya <b>Ayarlar → Bağlantı/Sosyal</b> üzerinden özel RSS/JSON köprü URL\'si ekleyebilirsiniz.'}
+        </div>`;
+
+        list.innerHTML = `<div style="display:flex;flex-direction:column;gap:4px;margin-bottom:2px">${statusHtml}</div>` + postsHtml;
+        list.querySelectorAll('[data-soc-sym]').forEach(el => {
+          el.onclick = () => { if (typeof pickSymbol === 'function') pickSymbol(el.dataset.socSym); };
         });
       }
     }
 
     if (connRows) {
-      connRows.innerHTML = pcSocials.map(s => `
-        <div style="display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;background:color-mix(in srgb,var(--fg) 5%,var(--bg))">
-          <span style="width:26px;height:26px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;background:color-mix(in srgb,${s.col} 18%,transparent);color:${s.col};flex-shrink:0">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${s.svg}</svg>
-          </span>
-          <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px">
-            <span style="font-size:10.5px;font-weight:600">${escH(s.name)}</span>
-            <input data-pcsoc-in="${s.id}" type="text" value="${escH(s.handle)}" placeholder="https://... veya @kullanıcı" style="width:100%;height:22px;padding:0 6px;border-radius:5px;border:none;background:color-mix(in srgb,var(--fg) 8%,var(--bg));color:var(--fg);font-size:10px;outline:none" />
-          </div>
-          <button type="button" data-pcsoc-tog="${s.id}" class="pc-sw ${s.connected ? 'on' : ''}" title="${s.connected ? 'Bağlı' : 'Bağla'}"></button>
-        </div>
-      `).join('');
-      connRows.querySelectorAll('[data-pcsoc-in]').forEach(inp => inp.oninput = () => {
-        const s = pcSocials.find(x => x.id === inp.dataset.pcsocIn);
-        if (s) { s.handle = inp.value; saveSoc(); }
+      connRows.innerHTML = pcSocials.map(s => `<div class="soc-conn-row">
+        <span style="display:inline-flex;align-items:center;gap:6px;min-width:110px;color:${s.col};font-size:11.5px;font-weight:700">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${s.svg}</svg>
+          <span style="color:var(--fg)">${escH(s.name)}</span>
+        </span>
+        <input type="text" class="inp" data-soc-in="${s.id}" value="${escH(s.handle)}" placeholder="@kullanıcı_adı" style="flex:1;height:28px;font-size:11px;padding:0 8px" />
+        <button type="button" class="btn ${s.connected ? 'solid' : 'line'}" data-soc-tog="${s.id}" style="height:28px;padding:0 10px;font-size:11px;${s.connected ? 'background:var(--up);color:#fff;border-color:var(--up)' : ''}">${s.connected ? 'Bağlı' : 'Bağla'}</button>
+      </div>`).join('');
+      connRows.querySelectorAll('[data-soc-in]').forEach(inp => {
+        inp.oninput = () => { const s = pcSocials.find(x => x.id === inp.dataset.socIn); if (s) { s.handle = inp.value; saveSoc(); pcRenderSocial(); } };
       });
-      connRows.querySelectorAll('[data-pcsoc-tog]').forEach(btn => btn.onclick = e => {
-        e.stopPropagation();
-        const s = pcSocials.find(x => x.id === btn.dataset.pcsocTog);
-        if (!s) return;
-        s.connected = !s.connected;
-        if (s.connected && !s.handle) s.handle = '@pusulachart';
-        saveSoc();
-        pcRenderSocial();
+      connRows.querySelectorAll('[data-soc-tog]').forEach(btn => {
+        btn.onclick = () => {
+          const s = pcSocials.find(x => x.id === btn.dataset.socTog);
+          if (!s) return;
+          if (!s.connected && !s.handle.trim()) return;
+          s.connected = !s.connected;
+          saveSoc();
+          pcRenderSocial();
+          if (s.connected) pcSyncSocialFeeds(false, 'own:' + s.id);
+        };
       });
     }
     updateSocialBadgeUI();
   };
 
-  // Live incoming post generator/checker for connected & followed accounts
-  const SOC_LIVE_TEMPLATES = [
-    sym => `${sym} 4S grafikte likidite bölgesi üzerinde hacimli kapanış takip ediliyor.`,
-    sym => `${sym} için ARSI momentum göstergesinde pozitif eğilim güçleniyor.`,
-    sym => `${sym} emir defterinde kritik destek hattında alım yoğunluğu arttı.`,
-    sym => `${sym} kısa vadeli kırılım testi: volatilite genişlemesine dikkat.`,
-    sym => `${sym} vadeli/spot baz farkı dengeleniyor, yeni yön arayışı sürüyor.`
-  ];
-  let socLiveTick = 0;
-  function checkIncomingSocialPost() {
-    const activeSources = [
-      ...pcFollowed.filter(f => f.active !== false).map(f => ({ sid: f.sid, followId: f.id, author: f.handle, label: f.label })),
-      ...pcSocials.filter(s => s.connected).map(s => ({ sid: s.id, followId: null, author: s.handle || s.name, label: '' }))
-    ];
-    if (!activeSources.length) return;
-    const src = activeSources[socLiveTick % activeSources.length];
-    const syms = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XRPUSDT', 'BNBUSDT', 'XAUUSD'];
-    const sym = (typeof curSym !== 'undefined' && curSym && curSym.s && socLiveTick % 2 === 0) ? curSym.s : syms[socLiveTick % syms.length];
-    const tpl = SOC_LIVE_TEMPLATES[socLiveTick % SOC_LIVE_TEMPLATES.length];
-    socLiveTick++;
-    pcPushSocialPost({ sid: src.sid, followId: src.followId, author: src.author, label: src.label, time: 'Şimdi', ticker: sym, text: tpl(sym) });
-  }
+  // Periodic live check for real new posts every 60s
   setInterval(() => {
     if (document.hidden) return;
-    checkIncomingSocialPost();
-  }, 45000);
+    if (getActiveSocialSources().length) pcSyncSocialFeeds(true);
+  }, 60000);
+
+  // Initial silent sync on load if user already configured real accounts
+  setTimeout(() => {
+    if (getActiveSocialSources().length) pcSyncSocialFeeds(false);
+  }, 1800);
 
   const socSetBtn = document.getElementById('socialSetBtn');
   const socRefreshBtn = document.getElementById('socialRefreshBtn');
@@ -31779,27 +32236,28 @@ window.__pcMobBridge = {
     if (typeof openChartSetModal === 'function') openChartSetModal('social');
     else if (socConnCard) { socConnCard.classList.toggle('hidden'); if (!socConnCard.classList.contains('hidden')) pcRenderSocial(); }
   };
-  if (socRefreshBtn) socRefreshBtn.onclick = () => {
-    const total = pcSocials.filter(s => s.connected).length + pcFollowed.filter(f => f.active !== false).length;
-    if (!total) {
+  if (socRefreshBtn) socRefreshBtn.onclick = async () => {
+    if (!getActiveSocialSources().length) {
       if (typeof openChartSetModal === 'function') openChartSetModal('social');
       return;
     }
-    checkIncomingSocialPost();
+    const added = await pcSyncSocialFeeds(true);
+    if (typeof toast === 'function') toast(added > 0 ? `${added} yeni gönderi alındı.` : 'Akış güncellendi.');
   };
   if (socCloseBtn) socCloseBtn.onclick = () => { if (typeof closeSidePanel === 'function') closeSidePanel(); };
-  if (socConnClose && socConnCard) socConnClose.onclick = () => socConnCard.classList.add('hidden');
+  if (socConnClose && socConnCard) socConnCard.onclick = () => socConnCard.classList.add('hidden');
   const socPostBtn = document.getElementById('pcSocPostBtn');
   if (socPostBtn) socPostBtn.onclick = () => {
-    const conn = pcSocials.filter(s => s.connected);
+    const conn = pcSocials.filter(s => s.connected && (s.handle.trim() || (s.feedUrl || '').trim()));
     if (!conn.length) {
       if (typeof openChartSetModal === 'function') openChartSetModal('social');
       return;
     }
     const inp = document.getElementById('pcSocPostIn');
-    const sym = (typeof curSym !== 'undefined' && curSym && curSym.s) ? curSym.s : 'BTCUSDT';
-    const txt = (inp && inp.value.trim()) || `${sym} canlı analiz paylaşımı.`;
-    pcPushSocialPost({ sid: conn[0].id, author: conn[0].handle || conn[0].name, time: 'Şimdi', ticker: sym, text: txt });
+    const txt = (inp && inp.value.trim()) || '';
+    if (!txt) return;
+    const sym = detectTicker(txt) || ((typeof curSym !== 'undefined' && curSym && curSym.s) ? curSym.s : '');
+    pcPushSocialPost({ sid: conn[0].id, author: conn[0].handle || conn[0].name, ts: Date.now(), time: 'Şimdi', ticker: sym, text: txt });
     if (inp) inp.value = '';
   };
 
