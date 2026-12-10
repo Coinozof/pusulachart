@@ -4826,13 +4826,13 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
               <button id="socialCloseBtn" type="button" class="wl-ib watch-tool" title="Paneli Kapat" aria-label="Paneli Kapat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
             </div>
           </header>
-          <div class="side-scroll" style="padding:8px;display:flex;flex-direction:column;gap:8px">
-            <div id="pcSocFilterBar" class="no-sb" style="display:flex;align-items:center;gap:4px;overflow-x:auto;padding-bottom:2px"></div>
+          <div id="pcSocFilterBar" class="no-sb" style="flex:none;display:flex;align-items:center;gap:5px;overflow-x:auto;padding:6px 8px;border-bottom:1px solid var(--line);background:var(--panel)"></div>
+          <div class="side-scroll" style="flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:8px">
             <div id="pcSocFeedList" style="display:flex;flex-direction:column;gap:7px"></div>
-            <div style="display:flex;align-items:center;gap:6px;margin-top:auto;padding-top:6px">
-              <input id="pcSocPostIn" type="text" class="inp" placeholder="Bağlı akışlara analiz paylaş..." style="flex:1;min-width:0;height:30px;font-size:11px;padding:0 8px" />
-              <button id="pcSocPostBtn" type="button" class="btn solid" style="height:30px;padding:0 10px;font-size:11px;background:var(--up);color:#fff;border:none">Paylaş</button>
-            </div>
+          </div>
+          <div style="flex:none;display:flex;align-items:center;gap:6px;padding:6px 8px;border-top:1px solid var(--line);background:var(--panel)">
+            <input id="pcSocPostIn" type="text" class="inp" placeholder="Bağlı akışlara analiz paylaş..." style="flex:1;min-width:0;height:30px;font-size:11px;padding:0 8px" />
+            <button id="pcSocPostBtn" type="button" class="btn solid" style="height:30px;padding:0 10px;font-size:11px;background:var(--up);color:#fff;border:none">Paylaş</button>
           </div>
         </section>
 
@@ -31220,7 +31220,7 @@ window.__pcMobBridge = {
 // =============================================================================
 (() => {
   const DEFAULT_SOCIALS = [
-    { id: 'x',           name: 'X (Twitter)',  handle: '', feedUrl: '', connected: false, col: '#E2E8F0', svg: '<path d="M4 4l11.7 16h4.3L8.3 4H4zm16 0h-3.6L4 20h3.6L20 4z" fill="currentColor" stroke="none"/>' },
+    { id: 'x',           name: 'X (Twitter)',  handle: '', feedUrl: '', connected: false, col: 'var(--fg)', svg: '<path d="M4 4l11.7 16h4.3L8.3 4H4zm16 0h-3.6L4 20h3.6L20 4z" fill="currentColor" stroke="none"/>' },
     { id: 'telegram',    name: 'Telegram',     handle: '', feedUrl: '', connected: false, col: '#38BDF8', svg: '<path d="M21 5L2 12.5l7 1.8L18 8l-6.5 7.5L16 20l5-15z"/>' },
     { id: 'tradingview', name: 'TradingView',  handle: '', feedUrl: '', connected: false, col: '#2962FF', svg: '<path d="M3 16h5v-6H3v6zm7 0h4V6h-4v10zm6-10l5 10h-4l-1-2"/>' },
     { id: 'youtube',     name: 'YouTube',      handle: '', feedUrl: '', connected: false, col: '#F43F5E', svg: '<rect x="2.5" y="5.5" width="19" height="13" rx="3.5"/><polygon points="10 9.5 15.5 12 10 14.5" fill="currentColor" stroke="none"/>' },
@@ -32138,15 +32138,15 @@ window.__pcMobBridge = {
           const stText = st.state === 'live' ? `● Canlı (${st.count})`
             : st.state === 'loading' ? '⟳ Canlı akış çekiliyor...'
             : (st.msg || 'Profil bağlı');
-          return `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 8px;border-radius:7px;background:var(--panel2);border:1px solid var(--line);font-size:10.5px">
-            <div style="display:flex;align-items:center;gap:5px;min-width:0;overflow:hidden">
+          return `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 8px;border-radius:7px;background:var(--panel2);border:1px solid var(--line);font-size:10.5px;min-width:0">
+            <div style="display:flex;align-items:center;gap:5px;min-width:0;flex:1 1 auto;overflow:hidden">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="${s.col}" stroke-width="2" style="flex:none">${s.svg}</svg>
-              <strong style="color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escH(src.author)}</strong>
+              <strong style="color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:48px">${escH(src.author)}</strong>
               <span style="font-size:9px;padding:1px 5px;border-radius:99px;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);flex:none">${escH(src.label)}</span>
             </div>
-            <div style="display:flex;align-items:center;gap:6px;flex:none">
-              <span style="color:${dotCol};font-size:10px;max-width:130px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${escH(stText)}">${escH(stText)}</span>
-              ${pUrl !== '#' ? `<a href="${escH(pUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);text-decoration:none;font-weight:700" title="Profili yeni sekmede aç">↗</a>` : ''}
+            <div style="display:flex;align-items:center;gap:5px;flex:0 1 auto;max-width:46%;min-width:0">
+              <span style="color:${dotCol};font-size:9.8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${escH(stText)}">${escH(stText)}</span>
+              ${pUrl !== '#' ? `<a href="${escH(pUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);text-decoration:none;font-weight:700;flex:none" title="Profili yeni sekmede aç">↗</a>` : ''}
             </div>
           </div>`;
         }).join('');
