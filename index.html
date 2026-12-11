@@ -1465,7 +1465,7 @@ td{padding:4.5px 7px;border-bottom:1px solid var(--line)}
 #dock .dock-strat-bar #bt-run{width:26px!important;padding:0!important;background:var(--panel2)!important;color:#ea580c!important;border-color:var(--line)!important;font-size:13px!important;font-weight:700!important}
 #dock .dock-strat-bar #bt-run:hover{border-color:#ea580c!important;background:rgba(234,88,12,.14)!important;color:#ea580c!important}
 @keyframes pcPulseBlink2{0%,100%{box-shadow:0 0 0 0 transparent;filter:brightness(1)}25%,75%{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 68%,transparent);filter:brightness(1.16);border-color:var(--accent)!important;background-color:color-mix(in srgb,var(--accent) 22%,var(--panel2))}50%{box-shadow:0 0 0 0 transparent;filter:brightness(1)}}
-@keyframes pcRunBlink2{0%,100%{box-shadow:0 0 0 0 transparent;filter:brightness(1);transform:scale(1)}25%,75%{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 78%,transparent);filter:brightness(1.24);transform:scale(1.04)}50%{box-shadow:0 0 0 0 transparent;filter:brightness(.92);transform:scale(1)}}
+@keyframes pcRunBlink2{0%,100%{box-shadow:0 0 0 0 transparent;background:var(--panel2);transform:scale(1)}25%,75%{box-shadow:0 0 0 3px rgba(234,88,12,.72);background:rgba(234,88,12,.24);border-color:#ea580c!important;transform:scale(1.06)}50%{box-shadow:0 0 0 0 transparent;background:var(--panel2);transform:scale(1)}}
 #dock .dock-strat-bar #bt-sig-pair.pc-blink-2{animation:pcPulseBlink2 1.1s ease-in-out 1}
 #dock .dock-strat-bar #bt-run.pc-blink-2{animation:pcRunBlink2 1.1s ease-in-out 1}
 #dock #dockMaxBtn{width:28px!important;height:28px!important;padding:0!important;border:none!important;background:transparent!important;color:var(--muted);border-radius:5px!important;cursor:pointer;display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:none!important;font-size:13px}
@@ -25388,6 +25388,11 @@ function setDockPanel(tab,expanded) {
     const savedH = Number(localStorage.getItem('pusulachart_strat_dock_h_v1') || 0);
     const targetH = (savedH >= 160 && savedH <= parentH * 0.9) ? savedH : Math.round(parentH * 0.50);
     dock.style.height = targetH + 'px';
+    setTimeout(() => {
+      if (typeof window.pcSyncStratDock === 'function') {
+        window.pcSyncStratDock({ restoreLast: true, blinkIfEmpty: true, autoRun: true, onOpen: true });
+      }
+    }, 30);
   }
   $('#dockPanelTitle').textContent = (tab === 'journal') ? 'İŞLEM GÜNLÜĞÜ' : ($('#workspaceRail [data-dock="'+tab+'"]')?.title || ({pine:'Pine Script',strat:'Strateji backtest',journal:'İŞLEM GÜNLÜĞÜ'}[tab] || 'Alt panel'));
   for (const button of $$('[data-dock]')) {
@@ -25994,6 +25999,7 @@ function renderStrat() {
     $('#bt-from').value=btISO(Math.max(bars[0].t,end-30*btDay));
     $('#bt-until').value=btISO(end);
   }
+  if (typeof window.pcSyncStratDock === 'function') window.pcSyncStratDock();
   if (!backtest.loading && (isLoading || !bars.length)) {
     clearBacktest(isLoading?'Grafik verileri yükleniyor…':'Bu parite için mum verisi bulunamadı.');
     return;
@@ -26439,21 +26445,45 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
     return up === word || re.test(up);
   };
 
-  function scanIndicatorSignalPairs(code) {
-    const raw = String(code || '');
-    if (!raw) return [];
-    // Strip comments and indicator()/study() title lines so titles/comments don't create false positives
-    const cleaned = raw
-      .replace(/\/\*[\s\S]*?\*\//g, ' ')
-      .replace(/\/\/[^\n]*/g, '')
-      .replace(/^\s*(?:indicator|study)\s*\([^\n]*\)\s*$/gm, '');
+  function scanIndicatorSignalPairs(code, inst) {
     const literals = [];
-    const strRe = /"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'/g;
-    let m;
-    while ((m = strRe.exec(cleaned)) !== null) {
-      const lit = (m[1] !== undefined ? m[1] : m[2] || '').trim();
-      if (lit) literals.push(lit);
+    const raw = String(code || '');
+    if (raw) {
+      // Strip comments and indicator()/study() title lines so titles/comments don't create false positives
+      const cleaned = raw
+        .replace(/\/\*[\s\S]*?\*\//g, ' ')
+        .replace(/\/\/[^\n]*/g, '')
+        .replace(/^\s*(?:indicator|study)\s*\([^\n]*\)\s*$/gm, '');
+      const strRe = /"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'/g;
+      let m;
+      while ((m = strRe.exec(cleaned)) !== null) {
+        const lit = (m[1] !== undefined ? m[1] : m[2] || '').trim();
+        if (lit) literals.push(lit);
+      }
     }
+    // Also inspect live rendered chart labels/shapes of this indicator (catches dynamically constructed signal text)
+    if (inst && typeof pineRunInst === 'function' && Array.isArray(bars) && bars.length) {
+      try {
+        const out = pineRunInst(inst);
+        if (out) {
+          if (Array.isArray(out.labels)) {
+            for (const lb of out.labels) {
+              if (!lb || lb.d) continue;
+              const t = String(lb.text || lb.signalText || lb.title || '').trim();
+              if (t) literals.push(t);
+            }
+          }
+          if (Array.isArray(out.shapes)) {
+            for (const sh of out.shapes) {
+              if (!sh) continue;
+              const t = String(sh.text || sh.title || '').trim();
+              if (t) literals.push(t);
+            }
+          }
+        }
+      } catch (_) {}
+    }
+    if (!literals.length) return [];
     const found = [];
     for (const def of SIGNAL_PAIR_DEFS) {
       if (literals.some(lit => isExactSigWord(lit, def.buyWord) || isExactSigWord(lit, def.sellWord))) {
@@ -26475,19 +26505,28 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
   function syncSignalPairSelect(selected, opts = {}) {
     const sel = $('#bt-sig-pair');
     const code = selected?.item?.code || '';
-    const pairs = scanIndicatorSignalPairs(code);
+    const pairs = scanIndicatorSignalPairs(code, selected?.inst);
     if (!sel) return { pairs, spec: pairs[0] || null };
 
+    const nextSig = pairs.map(p => p.mode).join(',');
+    const changed = sel.dataset.pcSig !== nextSig;
+
     if (!pairs.length) {
-      sel.innerHTML = '<option value="">Koşul yok</option>';
-      sel.value = '';
-      sel.disabled = true;
+      if (changed || !sel.disabled) {
+        sel.dataset.pcSig = '';
+        sel.innerHTML = '<option value="">Koşul yok</option>';
+        sel.value = '';
+        sel.disabled = true;
+      }
       sp.signalPair = '';
       return { pairs: [], spec: null };
     }
 
-    sel.disabled = false;
-    sel.innerHTML = '<option value="">Seçiniz</option>' + pairs.map(p => `<option value="${p.mode}">${p.label}</option>`).join('');
+    if (changed || sel.disabled) {
+      sel.dataset.pcSig = nextSig;
+      sel.disabled = false;
+      sel.innerHTML = '<option value="">Seçiniz</option>' + pairs.map(p => `<option value="${p.mode}">${p.label}</option>`).join('');
+    }
 
     if (opts.resetToPrompt) {
       sel.value = '';
@@ -26496,10 +26535,12 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
       return { pairs, spec: null };
     }
 
-    const validSaved = sp.signalPair && pairs.some(p => p.mode === sp.signalPair);
+    const curOrSaved = sel.value || sp.signalPair;
+    const validSaved = curOrSaved && pairs.some(p => p.mode === curOrSaved);
     if (validSaved) {
-      sel.value = sp.signalPair;
-      return { pairs, spec: pairs.find(p => p.mode === sp.signalPair) || null };
+      if (sel.value !== curOrSaved) sel.value = curOrSaved;
+      sp.signalPair = curOrSaved;
+      return { pairs, spec: pairs.find(p => p.mode === curOrSaved) || null };
     }
 
     sel.value = '';
@@ -27358,7 +27399,49 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
   if (sp.until && $('#bt-until')) $('#bt-until').value = sp.until;
 
   $('#bt-run')?.addEventListener('click', (e) => { e.preventDefault(); runProBacktest(); });
+  let lastStratMarketKey = (typeof curSym !== 'undefined' && curSym?.s ? curSym.s : '') + '|' + (typeof curTf !== 'undefined' ? curTf : '');
+  let pendingMarketRunBlink = false;
+  let marketBlinkUid = '';
+  let marketBlinkFallbackT = null;
+
+  function fireMarketRunBlinkIfSameIndicator() {
+    if (!pendingMarketRunBlink) return;
+    pendingMarketRunBlink = false;
+    clearTimeout(marketBlinkFallbackT);
+    const dockOpen = !$('#dock')?.classList.contains('collapsed') && currentDockTab === 'strat';
+    const curUid = $('#bt-strategy')?.value || '';
+    const curPair = $('#bt-sig-pair')?.value || '';
+    if (dockOpen && curUid && curUid === marketBlinkUid && curPair) {
+      setTimeout(() => triggerBlink2($('#bt-run')), 60);
+    }
+  }
+
+  window.pcOnMarketSwitch = (sym, tf, ready) => {
+    const newKey = (sym || '') + '|' + (tf || '');
+    if (!ready) {
+      if (lastStratMarketKey && newKey && newKey !== lastStratMarketKey) {
+        lastStratMarketKey = newKey;
+        const dockOpen = !$('#dock')?.classList.contains('collapsed') && currentDockTab === 'strat';
+        const curUid = $('#bt-strategy')?.value || '';
+        const curPair = $('#bt-sig-pair')?.value || '';
+        if (dockOpen && curUid && curPair) {
+          pendingMarketRunBlink = true;
+          marketBlinkUid = curUid;
+          clearTimeout(marketBlinkFallbackT);
+          marketBlinkFallbackT = setTimeout(fireMarketRunBlinkIfSameIndicator, 420);
+        }
+      } else if (!lastStratMarketKey && newKey) {
+        lastStratMarketKey = newKey;
+      }
+    } else {
+      if (newKey) lastStratMarketKey = newKey;
+      fireMarketRunBlinkIfSameIndicator();
+    }
+  };
+
   $('#bt-strategy')?.addEventListener('change', () => {
+    pendingMarketRunBlink = false;
+    clearTimeout(marketBlinkFallbackT);
     sp.lastUid = $('#bt-strategy').value;
     const elig = btStrategies();
     const selInd = elig.find(({ inst }) => inst.uid === sp.lastUid) || elig[0];
@@ -27501,37 +27584,34 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
   if (sp.curveMode === 'dd') { $('#btCurveDdBtn')?.classList.add('on'); $('#btCurvePerfBtn')?.classList.remove('on'); }
   if (sp.curveUnit === 'pct') { $('#btUnitPct')?.classList.add('on'); $('#btUnitDollar')?.classList.remove('on'); }
 
-  // Hook into Strategy dock open to auto-populate & run smoothly
-  const origRenderStrat = typeof renderStrat === 'function' ? renderStrat : null;
+  // Unified Strategy dock sync — works identically on Web & Mobile (via setDockPanel and renderStrat)
   window.pcRunProBacktest = runProBacktest;
   window.pcOpenStratProps = openStratPropsModal;
-  const stratBtn = $('#workspaceRail [data-dock="strat"]');
-  if (stratBtn) {
-    stratBtn.addEventListener('click', () => {
-      setTimeout(() => {
-        if (!$('#dock')?.classList.contains('collapsed') && currentDockTab === 'strat') {
-          if (sp.lastUid && [...($('#bt-strategy')?.options || [])].some(o => o.value === sp.lastUid)) {
-            $('#bt-strategy').value = sp.lastUid;
-          }
-          const _elig = btStrategies();
-          const _sel = _elig.find(({ inst }) => inst.uid === $('#bt-strategy')?.value) || _elig[0];
-          const _sync = syncSignalPairSelect(_sel, { blinkIfEmpty: true });
-          if (bars.length && (!$('#bt-from').value || !$('#bt-until').value)) {
-            $('#bt-from').value = sp.from || btISO(bars[0].t);
-            $('#bt-until').value = sp.until || btISO(bars.at(-1).t);
-          }
-          syncDateBtnTitles();
-          if (!proResult && _sync.spec && btStrategies().length && bars.length) runProBacktest();
-          else if (!proResult && _sel) {
-            $('#bt-status').textContent = _sync.pairs.length
-              ? `"${_sel.item.name}" için sinyal koşulunu seçin.`
-              : `"${_sel.item.name}" kodunda AL/SAT, LONG/SHORT veya BUY/SELL sinyal koşulu bulunamadı.`;
-          }
-          else if (proResult) paintProCurve();
-        }
-      }, 60);
-    });
-  }
+  window.pcSyncStratDock = function(opts = {}) {
+    if ($('#dock')?.classList.contains('collapsed') || currentDockTab !== 'strat') return;
+    const picker = $('#bt-strategy');
+    if (opts.restoreLast && sp.lastUid && picker && [...picker.options].some(o => o.value === sp.lastUid)) {
+      picker.value = sp.lastUid;
+    }
+    const _elig = btStrategies();
+    const _sel = _elig.find(({ inst }) => inst.uid === picker?.value) || _elig[0];
+    if (_sel && picker && picker.value !== _sel.inst.uid) picker.value = _sel.inst.uid;
+    const _sync = syncSignalPairSelect(_sel, { blinkIfEmpty: Boolean(opts.blinkIfEmpty) });
+    if (bars.length && (!$('#bt-from').value || !$('#bt-until').value)) {
+      $('#bt-from').value = sp.from || btISO(bars[0].t);
+      $('#bt-until').value = sp.until || btISO(bars.at(-1).t);
+    }
+    syncDateBtnTitles();
+    if (opts.autoRun && !proResult && _sync.spec && _elig.length && bars.length) {
+      runProBacktest();
+    } else if (!proResult && _sel && !window.__pcProResultActive) {
+      $('#bt-status').textContent = _sync.pairs.length
+        ? `"${_sel.item.name}" için sinyal koşulunu seçin.`
+        : `"${_sel.item.name}" kodunda AL/SAT, LONG/SHORT veya BUY/SELL sinyal koşulu bulunamadı.`;
+    } else if (opts.onOpen && proResult) {
+      paintProCurve();
+    }
+  };
 })();
 
 function fillRisk(force) { const p = T[curSym.s].price, d = curSym.d; if (force || !$('#r-ent').value) { $('#r-ent').value = p.toFixed(d); $('#r-stp').value = (p*0.985).toFixed(d); $('#r-tp').value = (p*1.03).toFixed(d); } calcRisk(); }
@@ -29684,6 +29764,7 @@ async function fetchBarsFor(symbol,timeframe,limit=500) {
 
 function rememberMarketSeries(symbol,timeframe,series) {
   const key = chartMarketKey(symbol,timeframe);
+  if (typeof window.pcOnMarketSwitch === 'function') window.pcOnMarketSwitch(symbol?.s || '', timeframe || '', false);
   marketSnapshots.delete(key);
   marketSnapshots.set(key,series);
   if (marketSnapshots.size > 25) marketSnapshots.delete(marketSnapshots.keys().next().value);
@@ -30059,6 +30140,7 @@ async function loadBars(paneView = null) {
   }
   foregroundMarketLoad=null;
   isLoading=false;
+  if (typeof window.pcOnMarketSwitch === 'function') window.pcOnMarketSwitch(symbol?.s || '', timeframe || '', true);
   if (series) {
     activeMarketFeed=series.feed;
     marketFeedOnline=fresh;
