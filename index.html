@@ -1434,8 +1434,8 @@ td{padding:4.5px 7px;border-bottom:1px solid var(--line)}
 
 .dock.backtest-open{height:50dvh}
 .dock.backtest-open #dockPanelTitle{display:none}
-.dock.backtest-open>.dock-panel-header{height:44px!important;min-height:44px!important;gap:4px;padding:3px 4px 3px 6px!important;flex-wrap:nowrap;overflow:hidden;align-items:center}
-#dock .dock-strat-bar{display:flex;align-items:center;justify-content:flex-start;gap:3px;flex:1 1 auto;min-width:0;overflow-x:auto;overflow-y:hidden;padding:2px 0 4px;height:100%;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--fg) 30%,transparent) transparent}
+.dock.backtest-open>.dock-panel-header{height:auto!important;min-height:44px!important;gap:4px;padding:3px 4px 0 6px!important;flex-wrap:nowrap;overflow:hidden;align-items:center}
+#dock .dock-strat-bar{display:flex;align-items:center;justify-content:flex-start;gap:3px;flex:1 1 auto;min-width:0;overflow-x:auto;overflow-y:hidden;padding:2px 0 8px;height:auto;box-sizing:border-box;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--fg) 30%,transparent) transparent}
 #dock .dock-strat-bar::-webkit-scrollbar{height:5px}
 #dock .dock-strat-bar::-webkit-scrollbar-track{background:transparent}
 #dock .dock-strat-bar::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--fg) 28%,transparent);border-radius:99px}
@@ -1468,6 +1468,111 @@ td{padding:4.5px 7px;border-bottom:1px solid var(--line)}
 @keyframes pcRunBlink2{0%,100%{box-shadow:0 0 0 0 transparent;background:var(--panel2);transform:scale(1)}25%,75%{box-shadow:0 0 0 3px rgba(234,88,12,.72);background:rgba(234,88,12,.24);border-color:#ea580c!important;transform:scale(1.06)}50%{box-shadow:0 0 0 0 transparent;background:var(--panel2);transform:scale(1)}}
 #dock .dock-strat-bar #bt-sig-pair.pc-blink-2{animation:pcPulseBlink2 1.1s ease-in-out 1}
 #dock .dock-strat-bar #bt-run.pc-blink-2{animation:pcRunBlink2 1.1s ease-in-out 1}
+#dock.scan-open #dockPanelTitle,#dock.scan-open #dockMaxBtn{display:none!important}
+#dock.scan-open{--sc-grid:58px 62px 78px 68px 62px 78px 74px 68px 46px 46px 46px 46px 46px 46px 46px 46px 46px 104px 70px 56px 70px}
+.dock.scan-open>.dock-panel-header{height:auto!important;min-height:58px!important;gap:0;padding:0!important;flex-wrap:nowrap;overflow:hidden;align-items:stretch;border-bottom:1px solid var(--line)}
+#dock.scan-open #dockToggle{width:26px!important;min-width:26px!important;height:auto!important;align-self:stretch!important;border-radius:0!important;border-left:1px solid var(--line)!important;flex:none!important}
+#dock .dock-scan-bar{display:block;flex:1 1 auto;min-width:0;overflow-x:auto;overflow-y:hidden;height:auto;padding-bottom:6px;box-sizing:border-box;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--fg) 30%,transparent) color-mix(in srgb,var(--fg) 6%,transparent)}
+#dock .dock-scan-bar::-webkit-scrollbar{height:5px}
+#dock .dock-scan-bar::-webkit-scrollbar-track{background:color-mix(in srgb,var(--fg) 6%,transparent)}
+#dock .dock-scan-bar::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--fg) 30%,transparent);border-radius:99px}
+#dock .dock-scan-bar[hidden]{display:none!important}
+.sc-bar-grid{display:grid;grid-template-columns:var(--sc-grid);grid-template-rows:24px 28px;min-width:1262px;width:100%;height:52px;box-sizing:border-box;background:var(--panel2)}
+.sc-cell{display:flex;align-items:center;justify-content:center;padding:0 2px;border-right:1px solid color-mix(in srgb,var(--line) 80%,transparent);border-bottom:1px solid color-mix(in srgb,var(--line) 65%,transparent);font:700 9.5px/1 var(--font);color:var(--fg);white-space:nowrap;overflow:hidden;box-sizing:border-box;min-width:0}
+.sc-cell.r1{background:color-mix(in srgb,var(--panel2) 85%,var(--panel));letter-spacing:.02em;user-select:none}
+.sc-cell.r1.sortable{cursor:pointer}
+.sc-cell.r1.sortable:hover{color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--panel2))}
+.sc-cell.r2{background:var(--panel);border-bottom:none;padding:2px 2px;gap:1px}
+.sc-cell.left{justify-content:flex-start;padding-left:5px}
+.sc-cell.span3{grid-column:span 3}
+.sc-cell.span4{grid-column:span 4}
+.sc-cell.sc-span-btn{grid-column:22;grid-row:1 / span 2;border-right:none;border-bottom:none;padding:3px;background:var(--panel2)}
+.sc-cell select{width:100%;height:22px;font:600 9.5px/1 var(--font);padding:0 2px;border:1px solid var(--line);border-radius:3px;background:var(--panel2);color:var(--fg);outline:none;cursor:pointer;min-width:0}
+.sc-cell select:focus{border-color:var(--accent)}
+.sc-cell select option{background:var(--panel);color:var(--fg)}
+.sc-cell.pc-blink-2{animation:pcPulseBlink2 1.1s ease-in-out 1}
+.sc-subtf-cell{display:flex;align-items:center;gap:1px;width:100%}
+.sc-subtf-cell select.sc-tf-sel{flex:1 1 auto;min-width:0;height:22px;padding:0 1px;font-size:9px;text-align:center;text-align-last:center;appearance:none;-webkit-appearance:none}
+.sc-subtf-cell select.sc-tf-sel.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.sc-sub-sort{width:14px!important;min-width:14px!important;height:22px!important;padding:0!important;border:1px solid var(--line)!important;border-radius:3px!important;background:var(--panel2)!important;color:var(--muted)!important;font:700 9px/1 var(--font)!important;cursor:pointer;display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:none!important}
+.sc-sub-sort:hover{border-color:var(--accent)!important;color:var(--accent)!important}
+.sc-sub-sort.active{background:rgba(234,88,12,.16)!important;border-color:#ea580c!important;color:#ea580c!important}
+.sc-sub-sort.flt{background:#10b981!important;border-color:#10b981!important;color:#fff!important}
+#dock .dock-scan-bar .sc-alarm-kur-btn{width:100%!important;height:22px!important;padding:0 4px!important;border-radius:4px!important;border:1px solid #ea580c!important;background:rgba(234,88,12,.16)!important;color:#ea580c!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;font:800 10px/1 var(--font)!important;letter-spacing:.04em;cursor:pointer;text-align:center;white-space:nowrap!important}
+#dock .dock-scan-bar .sc-alarm-kur-btn:hover{background:#ea580c!important;color:#fff!important}
+#dock .dock-scan-bar .sc-alarm-kur-btn.pc-blink-2{animation:pcRunBlink2 1.1s ease-in-out 1}
+#dock [data-panel="scan"]{padding:0!important;height:100%;display:flex;flex-direction:column;min-height:0}
+#dock [data-panel="scan"][hidden]{display:none!important}
+#marketScanner{max-width:none!important;width:100%!important;margin:0!important;padding:0!important;display:flex;flex-direction:column;flex:1 1 auto;min-height:0;box-sizing:border-box}
+#marketScanner .scan-sets,#marketScanner .scan-sources,#marketScanner #scanFilters,#marketScanner .scan-filter-actions,#marketScanner #scanViews,#marketScanner #scanTransfer,#marketScanner #scanResults{display:none!important}
+.sc-pro-wrap{flex:1 1 auto;min-height:0;overflow:auto;width:100%;scrollbar-width:thin;background:var(--panel)}
+.sc-alarms-grid{min-width:1262px;width:100%;display:flex;flex-direction:column}
+.sc-alarm-block{border-bottom:1px solid var(--line);background:var(--panel)}
+.sc-alarm-sum{display:grid;grid-template-columns:var(--sc-grid);align-items:center;min-height:30px;background:color-mix(in srgb,var(--panel2) 72%,var(--panel));cursor:pointer;user-select:none}
+.sc-alarm-sum:hover{background:color-mix(in srgb,var(--accent) 9%,var(--panel2))}
+.sc-alarm-sum .sc-g{padding:3px 3px;font:600 9.5px/1.2 var(--font);color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-right:1px solid color-mix(in srgb,var(--line) 45%,transparent);display:flex;align-items:center;gap:2px;min-width:0}
+.sc-alarm-sum .sc-g.span4{grid-column:span 4}
+.sc-alarm-sum .sc-g:last-child{border-right:none;justify-content:center;gap:2px;padding:2px}
+.sc-alarm-sum .sc-g.name-col{font-weight:750;padding-left:4px}
+.sc-alarm-chev{display:inline-block;font-size:9px;color:var(--muted);transition:transform .15s;flex:none}
+.sc-alarm-block.open .sc-alarm-chev{transform:rotate(90deg);color:var(--accent)}
+.sc-alarm-cnt{display:inline-flex;align-items:center;padding:1px 5px;border-radius:99px;background:rgba(234,88,12,.16);color:#ea580c;font:700 9px/1.2 var(--mono)}
+.sc-alarm-cnt.hit{background:#ea580c;color:#fff}
+.sc-alarm-act{height:19px;min-width:15px;padding:0 2px;border-radius:3px;border:1px solid var(--line);background:var(--panel);color:var(--fg);font:700 9px/1 var(--font);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.sc-alarm-act:hover{border-color:var(--accent);color:var(--accent)}
+.sc-alarm-act.del:hover{border-color:#ef4444;color:#ef4444}
+.sc-alarm-rows{display:none;flex-direction:column;background:var(--panel);border-top:1px dashed color-mix(in srgb,var(--line) 75%,transparent)}
+.sc-alarm-block.open .sc-alarm-rows{display:flex}
+.sc-hit-row{display:grid;grid-template-columns:var(--sc-grid);align-items:center;min-height:25px;border-bottom:1px solid color-mix(in srgb,var(--line) 40%,transparent)}
+.sc-hit-row:hover{background:color-mix(in srgb,var(--accent) 7%,transparent)}
+.sc-hit-row .sc-g{padding:2px 3px;font:500 9.5px/1.2 var(--mono);color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-right:1px solid color-mix(in srgb,var(--line) 35%,transparent);min-width:0;text-align:center}
+.sc-hit-row .sc-g.left{text-align:left;padding-left:4px}
+.sc-hit-row .sc-g.span4{grid-column:span 4}
+.sc-hit-row .sc-g:last-child{border-right:none;text-align:center}
+.sc-hit-row .sc-sym-link{font-family:var(--font);font-weight:750;cursor:pointer;color:var(--fg);text-align:left;padding-left:4px}
+.sc-hit-row .sc-sym-link:hover{color:var(--accent);text-decoration:underline}
+.sc-hit-empty{padding:7px 10px;font:500 10.5px/1.3 var(--font);color:var(--muted)}
+.sc-pos{color:#10b981!important;font-weight:650}
+.sc-neg{color:#ef4444!important;font-weight:650}
+.sc-badge{display:inline-flex;align-items:center;padding:1px 5px;border-radius:3px;font:700 9px/1.2 var(--font)}
+.sc-badge.al{background:rgba(16,185,129,.16);color:#10b981}
+.sc-badge.sat{background:rgba(239,68,68,.16);color:#ef4444}
+.sc-badge.ok{background:rgba(16,185,129,.22);color:#10b981;border:1px solid rgba(16,185,129,.45);letter-spacing:.04em}
+.sc-badge.neu{background:color-mix(in srgb,var(--fg) 8%,transparent);color:var(--muted)}
+.sc-empty-state{padding:10px 12px;font:500 11px/1.4 var(--font);color:var(--muted)}
+.sc-cond-btn{width:100%;height:22px;padding:0 14px 0 4px;border:1px solid var(--line);border-radius:4px;background:var(--panel);color:var(--fg);font:600 9.5px/1 var(--font);cursor:pointer;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative;display:flex;align-items:center}
+.sc-cond-btn:hover,.sc-cond-btn.open{border-color:var(--accent)}
+.sc-cond-btn.has-val{border-color:color-mix(in srgb,var(--accent) 55%,var(--line));background:color-mix(in srgb,var(--accent) 8%,var(--panel))}
+.sc-cond-btn::after{content:'▾';position:absolute;right:4px;top:50%;transform:translateY(-50%);font-size:9px;color:var(--muted);pointer-events:none}
+.sc-cond-pop{position:fixed;z-index:9998;min-width:260px;max-width:360px;max-height:340px;overflow-y:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 12px 30px rgba(0,0,0,.45);padding:5px;display:flex;flex-direction:column;gap:3px}
+.sc-cond-pop[hidden]{display:none!important}
+.sc-cp-search{width:100%;height:26px;padding:0 8px;border:1px solid var(--line);border-radius:5px;background:var(--panel2);color:var(--fg);font:500 11px/1 var(--font);box-sizing:border-box;outline:none}
+.sc-cp-search:focus{border-color:var(--accent)}
+.sc-cp-clear{width:100%;padding:5px 8px;border:none;border-radius:5px;background:transparent;color:var(--muted);font:600 10.5px/1.2 var(--font);text-align:left;cursor:pointer}
+.sc-cp-clear:hover{background:color-mix(in srgb,var(--fg) 8%,transparent);color:var(--fg)}
+.sc-cp-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 8px;padding:5px 6px;border-radius:5px;border:1px solid transparent;cursor:pointer}
+.sc-cp-row:hover{background:color-mix(in srgb,var(--fg) 6%,transparent)}
+.sc-cp-row.active{background:color-mix(in srgb,var(--accent) 12%,transparent);border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
+.sc-cp-name{flex:1 0 110px;min-width:110px;font:650 10.5px/1.25 var(--font);color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sc-cp-chks{display:inline-flex;align-items:center;gap:3px;flex:0 1 auto;flex-wrap:wrap;justify-content:flex-end}
+.sc-cp-chk{display:inline-flex;align-items:center;gap:3px;padding:2px 5px;border-radius:4px;border:1px solid var(--line);background:var(--panel2);font:700 9.5px/1 var(--font);color:var(--fg);cursor:pointer;user-select:none}
+.sc-cp-chk input{margin:0;width:11px;height:11px;accent-color:var(--accent);cursor:pointer}
+.sc-cp-chk.al{border-color:rgba(16,185,129,.45);color:#10b981;background:rgba(16,185,129,.1)}
+.sc-cp-chk.sat{border-color:rgba(239,68,68,.45);color:#ef4444;background:rgba(239,68,68,.1)}
+.sc-cp-none{font:500 9px/1 var(--font);color:var(--muted)}
+.sc-name-modal-bg{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.48);display:flex;align-items:center;justify-content:center}
+.sc-name-modal-bg[hidden]{display:none!important}
+.sc-name-modal{width:320px;max-width:92vw;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 16px 40px rgba(0,0,0,.38);padding:14px;display:flex;flex-direction:column;gap:10px;color:var(--fg);font-family:var(--font)}
+.sc-name-modal h4{margin:0;font-size:13px;font-weight:750;display:flex;align-items:center;gap:6px}
+.sc-name-modal input{width:100%;height:34px;padding:0 10px;border-radius:6px;border:1px solid var(--line);background:var(--panel2);color:var(--fg);font:600 12px/1 var(--font);box-sizing:border-box;outline:none}
+.sc-name-modal input:focus{border-color:#ea580c}
+.sc-name-modal .sc-nm-acts{display:flex;justify-content:flex-end;gap:6px}
+.sc-name-modal button{height:30px;padding:0 12px;border-radius:6px;font:650 11.5px/1 var(--font);cursor:pointer;border:1px solid var(--line);background:var(--panel2);color:var(--fg)}
+.sc-name-modal button.ok{background:#ea580c;border-color:#ea580c;color:#fff}
+.sc-name-modal button.ok:hover{filter:brightness(1.08)}
+@keyframes pcAlarmBlink3{0%,100%{box-shadow:0 0 0 0 transparent;background:transparent;color:inherit}16%,50%,83%{box-shadow:0 0 0 3px rgba(234,88,12,.85);background:rgba(234,88,12,.28);color:#ea580c}33%,66%{box-shadow:0 0 0 0 transparent;background:transparent;color:inherit}}
+#studioAlerts.pc-alarm-blink-3{animation:pcAlarmBlink3 1.5s ease-in-out 1;border-radius:8px}
+#studioAlerts .rbadge{background:#ea580c;color:#fff}
 #dock #dockMaxBtn{width:28px!important;height:28px!important;padding:0!important;border:none!important;background:transparent!important;color:var(--muted);border-radius:5px!important;cursor:pointer;display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:none!important;font-size:13px}
 #dockMaxBtn:hover{background:color-mix(in srgb,var(--fg) 10%,transparent);color:var(--fg)}
 
@@ -4601,6 +4706,92 @@ header.top #studioData{display:none!important}
             <button type="button" id="bt-alarm-btn" class="bt-ib" title="Strateji Alarmı Kur">⏰</button>
             <input type="file" id="bt-report-file" accept=".json,application/json" hidden>
           </div>
+          <div id="dockScanBar" class="dock-scan-bar" hidden>
+            <div class="sc-bar-grid" id="scBarGrid">
+              <!-- ROW 1: HEADERS -->
+              <div class="sc-cell r1">ALARM</div>
+              <div class="sc-cell r1 sortable" data-sort-col="sym" title="Pariteye göre sırala">PARİTE</div>
+              <div class="sc-cell r1">BORSA</div>
+              <div class="sc-cell r1">LİSTE</div>
+              <div class="sc-cell r1">ZAMAN</div>
+              <div class="sc-cell r1">GÖSTERGE</div>
+              <div class="sc-cell r1">METRİK</div>
+              <div class="sc-cell r1">VERİ</div>
+              <div class="sc-cell r1 span3">HACİM ORT X2</div>
+              <div class="sc-cell r1 span3">Oİ ORT X2</div>
+              <div class="sc-cell r1 span3">FR% ARTIŞ</div>
+              <div class="sc-cell r1 span4">ÖZEL KOŞUL</div>
+              <!-- ROW 2: CONTROLS -->
+              <div class="sc-cell r2" style="padding:0 3px">
+                <button type="button" id="scanAlarmCreateBtn" class="sc-alarm-kur-btn" title="Seçili kriterlerle yeni alarm kur">KUR</button>
+              </div>
+              <div class="sc-cell r2" id="sc-dd-quote">
+                <select id="scan-bar-quote" aria-label="Para Birimi" title="Para birimi filtresi">
+                  <option value="USDT" selected>USDT</option>
+                  <option value="USD">USD</option>
+                  <option value="USDT.P">USDT.P</option>
+                  <option value="BTC">BTC</option>
+                  <option value="TL">TL</option>
+                  <option value="USDC">USDC</option>
+                  <option value="BUSD">BUSD</option>
+                  <option value="FDUSD">FDUSD</option>
+                  <option value="EUR">EUR</option>
+                  <option value="GBP">GBP</option>
+                  <option value="ETH">ETH</option>
+                  <option value="BNB">BNB</option>
+                  <option value="">Tümü</option>
+                </select>
+              </div>
+              <div class="sc-cell r2" id="sc-dd-exchange">
+                <select id="scan-bar-exchange" aria-label="Borsa"><option value="">Seçiniz</option></select>
+              </div>
+              <div class="sc-cell r2" id="sc-dd-list">
+                <select id="scan-bar-list" aria-label="Liste"><option value="">Seçiniz</option></select>
+              </div>
+              <div class="sc-cell r2" id="sc-dd-tf">
+                <select id="scan-bar-tf" aria-label="Zaman"><option value="">Seçiniz</option></select>
+              </div>
+              <div class="sc-cell r2" id="sc-dd-ind">
+                <select id="scan-bar-ind" aria-label="Gösterge" hidden><option value="">Seçiniz</option></select>
+                <button type="button" id="sc-btn-ind" class="sc-cond-btn" data-cond-kind="ind" title="Gösterge ve koşul seçin">Seçiniz</button>
+              </div>
+              <div class="sc-cell r2" id="sc-dd-metric">
+                <select id="scan-bar-metric" aria-label="Metrik" hidden><option value="">Seçiniz</option></select>
+                <button type="button" id="sc-btn-metric" class="sc-cond-btn" data-cond-kind="metric" title="Metrik ve koşul seçin">Seçiniz</button>
+              </div>
+              <div class="sc-cell r2" id="sc-dd-data">
+                <select id="scan-bar-data" aria-label="Veri" hidden><option value="">Seçiniz</option></select>
+                <button type="button" id="sc-btn-data" class="sc-cond-btn" data-cond-kind="data" title="Veri ve koşul seçin">Seçiniz</button>
+              </div>
+              <!-- 3 INDIVIDUAL HACİM COLUMNS -->
+              <div class="sc-cell r2"><div class="sc-subtf-cell" data-tf-col="vol" data-slot="0"><select class="sc-tf-sel" data-slot="0" aria-label="Hacim 1"></select><button type="button" class="sc-sub-sort" data-sub-key="vol:0" title="Sırala / 2x Filtrele">↕</button></div></div>
+              <div class="sc-cell r2"><div class="sc-subtf-cell" data-tf-col="vol" data-slot="1"><select class="sc-tf-sel on" data-slot="1" aria-label="Hacim 2"></select><button type="button" class="sc-sub-sort" data-sub-key="vol:1" title="Sırala / 2x Filtrele">↕</button></div></div>
+              <div class="sc-cell r2"><div class="sc-subtf-cell" data-tf-col="vol" data-slot="2"><select class="sc-tf-sel" data-slot="2" aria-label="Hacim 3"></select><button type="button" class="sc-sub-sort" data-sub-key="vol:2" title="Sırala / 2x Filtrele">↕</button></div></div>
+              <!-- 3 INDIVIDUAL Oİ COLUMNS -->
+              <div class="sc-cell r2"><div class="sc-subtf-cell" data-tf-col="oi" data-slot="0"><select class="sc-tf-sel" data-slot="0" aria-label="OI 1"></select><button type="button" class="sc-sub-sort" data-sub-key="oi:0" title="Sırala / 2x Filtrele">↕</button></div></div>
+              <div class="sc-cell r2"><div class="sc-subtf-cell" data-tf-col="oi" data-slot="1"><select class="sc-tf-sel on" data-slot="1" aria-label="OI 2"></select><button type="button" class="sc-sub-sort" data-sub-key="oi:1" title="Sırala / 2x Filtrele">↕</button></div></div>
+              <div class="sc-cell r2"><div class="sc-subtf-cell" data-tf-col="oi" data-slot="2"><select class="sc-tf-sel" data-slot="2" aria-label="OI 3"></select><button type="button" class="sc-sub-sort" data-sub-key="oi:2" title="Sırala / 2x Filtrele">↕</button></div></div>
+              <!-- 3 INDIVIDUAL FR% COLUMNS -->
+              <div class="sc-cell r2"><div class="sc-subtf-cell" data-tf-col="funding" data-slot="0"><select class="sc-tf-sel" data-slot="0" aria-label="FR 1"></select><button type="button" class="sc-sub-sort" data-sub-key="funding:0" title="Sırala / +Artış Filtrele">↕</button></div></div>
+              <div class="sc-cell r2"><div class="sc-subtf-cell" data-tf-col="funding" data-slot="1"><select class="sc-tf-sel on" data-slot="1" aria-label="FR 2"></select><button type="button" class="sc-sub-sort" data-sub-key="funding:1" title="Sırala / +Artış Filtrele">↕</button></div></div>
+              <div class="sc-cell r2"><div class="sc-subtf-cell" data-tf-col="funding" data-slot="2"><select class="sc-tf-sel" data-slot="2" aria-label="FR 3"></select><button type="button" class="sc-sub-sort" data-sub-key="funding:2" title="Sırala / +Artış Filtrele">↕</button></div></div>
+              <!-- 4 ÖZEL KOŞUL BOXES: [1: Kütüphane Göstergesi] [2: Fonksiyon 1] [3: Koşul] [4: Fonksiyon 2] -->
+              <div class="sc-cell r2"><select id="sc-sp-ind" aria-label="Özel Koşul Göstergesi" title="Kütüphaneden gösterge seçin"><option value="">Seçiniz</option></select></div>
+              <div class="sc-cell r2"><select id="sc-sp-fn1" aria-label="Fonksiyon 1" title="1. Gösterge fonksiyonu"><option value="">Seçiniz</option></select></div>
+              <div class="sc-cell r2"><select id="sc-sp-op" aria-label="Koşul" title="Karşılaştırma koşulu">
+                <option value="">Seçiniz</option>
+                <option value="gt">&gt; Büyük</option>
+                <option value="lt">&lt; Küçük</option>
+                <option value="gte">&gt;= Büyük Eşit</option>
+                <option value="lte">&lt;= Küçük Eşit</option>
+                <option value="cross_up">↗ Yukarı Keser</option>
+                <option value="cross_dn">↘ Aşağı Keser</option>
+                <option value="eq">= Eşit</option>
+              </select></div>
+              <div class="sc-cell r2"><select id="sc-sp-fn2" aria-label="Fonksiyon 2" title="2. Gösterge fonksiyonu"><option value="">Seçiniz</option></select></div>
+            </div>
+            <span id="scanStatus" hidden></span>
+          </div>
           <button id="dockMaxBtn" type="button" title="Tam ekran / Varsayılan yükseklik" aria-label="Tam ekran geçişi">⤢</button>
           <button id="dockToggle" type="button" aria-controls="dockBody" aria-expanded="false" aria-label="Alt paneli kapat" title="Alt paneli kapat">×</button>
         </div>
@@ -4703,7 +4894,6 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                 <button id="scanAdd" class="btn line" type="button">+ Gösterge ekle</button>
                 <button id="scanRun" class="btn solid" type="button" disabled>Tara</button>
               </div>
-              <p id="scanStatus" class="scan-status" role="status" aria-live="polite">Göstergeyi ve koşulu seçip taramayı başlatın.</p>
               <div id="scanViews" class="scan-view" role="group" aria-label="Tarama sonuçları" hidden>
                 <button id="scanMatches" type="button" class="btn" aria-pressed="true">Eşleşenler</button>
                 <button id="scanMissing" type="button" class="btn" aria-pressed="false">Eksik veri</button>
@@ -4713,6 +4903,19 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                 <div class="scan-field"><label for="scanDestination">İzleme listesine aktar</label><select id="scanDestination" class="sel"></select></div>
                 <button id="scanAppend" type="button" class="btn line">Aktar</button>
                 <p id="scanTransferMsg" class="scan-transfer-msg" role="status" hidden></p>
+              </div>
+              <div id="scanProWrap" class="sc-pro-wrap">
+                <div id="scanAlarmsGrid" class="sc-alarms-grid"></div>
+              </div>
+              <div id="scanAlarmNameModal" class="sc-name-modal-bg" hidden role="dialog" aria-modal="true" aria-labelledby="scNmTitle">
+                <div class="sc-name-modal">
+                  <h4 id="scNmTitle">🔔 Alarm Adı</h4>
+                  <input type="text" id="scanAlarmNameInput" maxlength="48" placeholder="Alarm adını girin…" autocomplete="off">
+                  <div class="sc-nm-acts">
+                    <button type="button" id="scanAlarmNameCancel">İptal</button>
+                    <button type="button" id="scanAlarmNameSave" class="ok">Kaydet</button>
+                  </div>
+                </div>
               </div>
               <div id="scanResults" class="scan-results" hidden>
                 <table aria-label="Tarama sonuçları">
@@ -5013,7 +5216,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       <button type="button" class="ricon rrail-btn" data-rtab="calendar" title="Ekonomik Takvim" aria-label="Ekonomik Takvim" id="btnCal" aria-controls="rightPanel" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><svg class="lucide lucide-calendar" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M8 2v4" /> <path d="M16 2v4" /> <rect width="18" height="18" x="3" y="4" rx="2" /> <path d="M3 10h18" /></svg><span id="calBadge" class="rbadge cal hidden">0</span></button>
       <button type="button" class="ricon rrail-btn" data-rtab="library" title="Kütüphane" aria-label="Kütüphane" id="referenceLibrary"><svg viewBox="0 0 24 24" aria-hidden="true"><svg class="lucide lucide-book-open" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M12 7v14" /> <path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" /></svg></button>
       <button type="button" class="ricon rrail-btn" data-rtab="social" title="Sosyal Akış" aria-label="Sosyal Akış" id="referenceShare"><svg viewBox="0 0 24 24" aria-hidden="true"><svg class="lucide lucide-share-2" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <circle cx="18" cy="5" r="3" /> <circle cx="6" cy="12" r="3" /> <circle cx="18" cy="19" r="3" /> <line x1="8.59" x2="15.42" y1="13.51" y2="17.49" /> <line x1="15.41" x2="8.59" y1="6.51" y2="10.49" /></svg><span id="socBadge" class="rbadge soc hidden">0</span></button>
-      <button type="button" class="ricon rrail-btn" data-rtab="alerts" title="Alarmlar" aria-label="Alarmlar" id="studioAlerts"><svg viewBox="0 0 24 24" aria-hidden="true"><svg class="lucide lucide-bell" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /> <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></svg></button>
+      <button type="button" class="ricon rrail-btn" data-rtab="alerts" title="Alarmlar" aria-label="Alarmlar" id="studioAlerts"><svg viewBox="0 0 24 24" aria-hidden="true"><svg class="lucide lucide-bell" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /> <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></svg><span id="radarAlarmBadge" class="rbadge hidden">0</span></button>
     </nav>
   </div>
   <nav class="mob-dock no-sb" id="mobDock" aria-label="Mobil araçlar">
@@ -8691,8 +8894,27 @@ function tightenPriceSeparators(label) {
   return label.replace(/(\d)\s*([.,])\s*(?=\d)/g, '$1$2');
 }
 
+function fmtWatchPrice(p, d) {
+  if (p == null || !isFinite(p)) return '--';
+  const num = Number(p);
+  if (Math.abs(num) > 0 && Math.abs(num) < 1) {
+    let f8 = priceFormatters.get('sub1_8');
+    if (!f8) {
+      f8 = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 8 });
+      priceFormatters.set('sub1_8', f8);
+    }
+    return f8.format(num);
+  }
+  return fmt(num, d);
+}
+
 function watchPriceLabel(label) {
   const price = tightenPriceSeparators(label);
+  if (/^-?0,/.test(price)) {
+    const commaIdx = price.indexOf(',');
+    const tail = price.slice(commaIdx + 1).replace(/[^\d]/g, '').slice(0, 8);
+    return price.slice(0, commaIdx + 1) + tail;
+  }
   const split = price.search(/[.,]/);
   if (split < 0) return price;
   const separator = price[split];
@@ -15867,7 +16089,7 @@ function renderFavPop() {
   $('#favCntTxt').textContent = `${fl.pairs.length} / ${MAX_FAVORITE_PAIRS}`;
   $('#favPairsList').innerHTML = fl.pairs.length ? fl.pairs.map(sym => {
     const sObj = resolveSym(sym), t = T[sObj.s];
-    const pTxt = t && t.live ? fmt(t.price, sObj.d) : '--';
+    const pTxt = t && t.live ? watchPriceLabel(fmtWatchPrice(t.price, sObj.d)) : '--';
     const ch = t && t.live && t.open ? (t.price / t.open - 1) * 100 : null;
     return `<div class="pop-item" data-fl-open="${esc(sObj.s)}" style="padding:5px 7px">
       <span style="display:flex;align-items:center;gap:5px"><b class="mono">${esc(sObj.s)}</b>${sdotHtml(sObj)}</span>
@@ -21823,7 +22045,7 @@ function renderWatchlist() {
           const pill = !g ? '<span style="color:var(--muted)">--</span>' : g.side==='AL' ? '<span class="sig-pill al">AL</span>' : g.side==='SAT' ? '<span class="sig-pill sat">SAT</span>' : `<span class="sig-pill mix">${g.b}A/${g.s}S</span>`;
           html += `<td style="text-align:center" title="${esc(g?g.tip:curTf.k)}">${pill}</td>`;
         } else if (c.id === 'price') {
-          const price = t?.live ? fmt(t.price, sObj.d) : '--';
+          const price = t?.live ? fmtWatchPrice(t.price, sObj.d) : '--';
           html += `<td class="tr wl-price" title="${price}">${watchPriceLabel(price)}</td>`;
         } else if (c.id === 'pct') {
           const ch=getWlVal(sObj.s,'pct');
@@ -25375,6 +25597,7 @@ function setDockPanel(tab,expanded) {
   dock.classList.toggle('collapsed',!expanded);
   dock.classList.toggle('pine-open',expanded && tab === 'pine');
   dock.classList.toggle('backtest-open',expanded && tab === 'strat');
+  dock.classList.toggle('scan-open',expanded && tab === 'scan');
   if (expanded && tab === 'journal') dock.style.height = '';
   dock.classList.toggle('journal-open',expanded && tab === 'journal');
   dock.classList.toggle('journal-dashboard',expanded && tab === 'journal' && journalView==='dashboard');
@@ -25383,6 +25606,11 @@ function setDockPanel(tab,expanded) {
   if (jTabs) jTabs.hidden = !(expanded && tab === 'journal');
   const sBar = $('#dockStratBar');
   if (sBar) sBar.hidden = !(expanded && tab === 'strat');
+  const scanBar = $('#dockScanBar');
+  if (scanBar) scanBar.hidden = !(expanded && tab === 'scan');
+  if (expanded && tab === 'scan') {
+    setTimeout(() => { if (typeof window.pcSyncScanBar === 'function') window.pcSyncScanBar(); }, 25);
+  }
   if (expanded && tab === 'strat') {
     const parentH = dock.parentElement?.clientHeight || window.innerHeight;
     const savedH = Number(localStorage.getItem('pusulachart_strat_dock_h_v1') || 0);
@@ -28311,6 +28539,1321 @@ scannerForm.destination.addEventListener('change',()=>{
 });
 scannerForm.append.addEventListener('click',transferRadarMatches);
 scannerForm.export.addEventListener('click',exportRadarCSV);
+
+/* === PUSULACHART PIYASA RADARI MENU BAR CONTROLLER === */
+(() => {
+  const barEl = $('#dockScanBar');
+  const wrapEl = $('#scanProWrap');
+  const alarmsGrid = $('#scanAlarmsGrid');
+  const elQuote = $('#scan-bar-quote');
+  const elEx = $('#scan-bar-exchange');
+  const elList = $('#scan-bar-list');
+  const elTf = $('#scan-bar-tf');
+  const elInd = $('#scan-bar-ind');
+  const elMetric = $('#scan-bar-metric');
+  const elData = $('#scan-bar-data');
+  const elSpInd = $('#sc-sp-ind');
+  const elSpFn1 = $('#sc-sp-fn1');
+  const elSpOp = $('#sc-sp-op');
+  const elSpFn2 = $('#sc-sp-fn2');
+  const alarmCreateBtn = $('#scanAlarmCreateBtn');
+  const nameModal = $('#scanAlarmNameModal');
+  const nameInput = $('#scanAlarmNameInput');
+  const nameSave = $('#scanAlarmNameSave');
+  const nameCancel = $('#scanAlarmNameCancel');
+  if (!elEx || !elTf || !alarmCreateBtn || !alarmsGrid) return;
+
+  // Sync horizontal scroll between 2-row top header bar and alarm/symbol rows below
+  let syncingScroll = false;
+  barEl?.addEventListener('scroll', () => {
+    if (syncingScroll || !wrapEl) return;
+    syncingScroll = true;
+    wrapEl.scrollLeft = barEl.scrollLeft;
+    requestAnimationFrame(() => { syncingScroll = false; });
+  });
+  wrapEl?.addEventListener('scroll', () => {
+    if (syncingScroll || !barEl) return;
+    syncingScroll = true;
+    barEl.scrollLeft = wrapEl.scrollLeft;
+    requestAnimationFrame(() => { syncingScroll = false; });
+  });
+
+  const METRIC_OPTS = [
+    ['rsi_os', 'RSI Aşırı Satım (<30)'],
+    ['rsi_ob', 'RSI Aşırı Alım (>70)'],
+    ['rsi_bull', 'RSI Yükseliş (>50)'],
+    ['rsi_bear', 'RSI Düşüş (<50)'],
+    ['vol_spike', 'Hacim Patlaması (>2x)'],
+    ['taker_buy', 'Spot Taker Net Alım'],
+    ['taker_sell', 'Spot Taker Net Satım'],
+    ['atr_high', 'Yüksek Volatilite (ATR > %3)']
+  ];
+  const SHORT_METRIC = {
+    rsi_os: 'RSI<30', rsi_ob: 'RSI>70', rsi_bull: 'RSI>50', rsi_bear: 'RSI<50',
+    vol_spike: 'Hacim 2x', taker_buy: 'Taker AL', taker_sell: 'Taker SAT', atr_high: 'ATR>3%'
+  };
+
+  const DATA_OPTS = [
+    ['bull_bar', 'Yükselen Mum (K > A)'],
+    ['bear_bar', 'Düşen Mum (K < A)'],
+    ['chg_up2', 'Pozitif Değişim (> +%2)'],
+    ['chg_up5', 'Güçlü Yükseliş (> +%5)'],
+    ['chg_dn2', 'Negatif Değişim (< -%2)'],
+    ['chg_dn5', 'Sert Düşüş (< -%5)'],
+    ['above_ema20', 'Fiyat > EMA 20'],
+    ['below_ema20', 'Fiyat < EMA 20'],
+    ['hh20', '20 Mum Yeni Tepe'],
+    ['ll20', '20 Mum Yeni Dip']
+  ];
+  const SHORT_DATA = {
+    bull_bar: 'K>A', bear_bar: 'K<A', chg_up2: '>+2%', chg_up5: '>+5%',
+    chg_dn2: '<-2%', chg_dn5: '<-5%', above_ema20: '>EMA20', below_ema20: '<EMA20',
+    hh20: 'Tepe20', ll20: 'Dip20'
+  };
+
+  const OP_LABELS = { gt: '>', lt: '<', gte: '>=', lte: '<=', cross_up: '↗', cross_dn: '↘', eq: '=' };
+
+  // Signal condition definitions (AL/SAT, LONG/SHORT, BUY/SELL, etc.) for Gösterge / Metrik / Veri checkbox dropdowns
+  const RADAR_SIG_PAIRS = [
+    { a: 'AL', b: 'SAT' },
+    { a: 'LONG', b: 'SHORT' },
+    { a: 'BUY', b: 'SELL' },
+    { a: 'GİRİŞ', b: 'ÇIKIŞ' },
+    { a: 'YUKARI', b: 'AŞAĞI' },
+    { a: 'BULL', b: 'BEAR' }
+  ];
+  const METRIC_CONDS = {
+    rsi_os: [{ key: 'AL', label: 'AL', dir: 'AL' }],
+    rsi_ob: [{ key: 'SAT', label: 'SAT', dir: 'SAT' }],
+    rsi_bull: [{ key: 'AL', label: 'AL', dir: 'AL' }],
+    rsi_bear: [{ key: 'SAT', label: 'SAT', dir: 'SAT' }],
+    vol_spike: [{ key: 'AL', label: 'AL', dir: 'AL' }, { key: 'SAT', label: 'SAT', dir: 'SAT' }],
+    taker_buy: [{ key: 'AL', label: 'AL', dir: 'AL' }],
+    taker_sell: [{ key: 'SAT', label: 'SAT', dir: 'SAT' }],
+    atr_high: [{ key: 'AL', label: 'AL', dir: 'AL' }, { key: 'SAT', label: 'SAT', dir: 'SAT' }]
+  };
+  const DATA_CONDS = {
+    bull_bar: [{ key: 'AL', label: 'AL', dir: 'AL' }],
+    bear_bar: [{ key: 'SAT', label: 'SAT', dir: 'SAT' }],
+    chg_up2: [{ key: 'AL', label: 'AL', dir: 'AL' }],
+    chg_up5: [{ key: 'AL', label: 'AL', dir: 'AL' }],
+    chg_dn2: [{ key: 'SAT', label: 'SAT', dir: 'SAT' }],
+    chg_dn5: [{ key: 'SAT', label: 'SAT', dir: 'SAT' }],
+    above_ema20: [{ key: 'AL', label: 'AL', dir: 'AL' }],
+    below_ema20: [{ key: 'SAT', label: 'SAT', dir: 'SAT' }],
+    hh20: [{ key: 'AL', label: 'AL', dir: 'AL' }],
+    ll20: [{ key: 'SAT', label: 'SAT', dir: 'SAT' }]
+  };
+
+  function detectStudyConds(study) {
+    const code = String(study?.item?.code || '');
+    if (!code) return [];
+    const cleaned = code
+      .replace(/\/\*[\s\S]*?\*\//g, ' ')
+      .replace(/\/\/[^\n]*/g, '')
+      .replace(/^\s*(?:indicator|study)\s*\([^\n]*\)\s*$/gm, '');
+    const literals = [];
+    const strRe = /"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'/g;
+    let m;
+    while ((m = strRe.exec(cleaned)) !== null) {
+      const lit = (m[1] !== undefined ? m[1] : m[2] || '').trim();
+      if (lit) literals.push(lit.toLocaleUpperCase('tr-TR'));
+    }
+    if (!literals.length) return [];
+    const hasWord = (word) => {
+      const escW = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const re = new RegExp(`(?:^|[\\s\\(\\)\\[\\]\\-·•/▲▼↗↘:+!,;])${escW}(?:$|[\\s\\(\\)\\[\\]\\-·•/▲▼↗↘:+!,;])`);
+      return literals.some(lit => lit === word || re.test(lit));
+    };
+    const out = [];
+    const seen = new Set();
+    for (const p of RADAR_SIG_PAIRS) {
+      const hasA = hasWord(p.a);
+      const hasB = hasWord(p.b);
+      if (hasA && !seen.has(p.a)) { seen.add(p.a); out.push({ key: p.a, label: p.a, dir: 'AL' }); }
+      if (hasB && !seen.has(p.b)) { seen.add(p.b); out.push({ key: p.b, label: p.b, dir: 'SAT' }); }
+    }
+    return out;
+  }
+
+  const condState = {
+    ind: { id: '', conds: [] },
+    metric: { id: '', conds: [] },
+    data: { id: '', conds: [] }
+  };
+
+  let condPopEl = null;
+  let openCondKind = '';
+
+  function ensureCondPop() {
+    if (condPopEl && document.body.contains(condPopEl)) return condPopEl;
+    condPopEl = document.createElement('div');
+    condPopEl.id = 'scCondPopover';
+    condPopEl.className = 'sc-cond-pop';
+    condPopEl.hidden = true;
+    document.body.appendChild(condPopEl);
+    return condPopEl;
+  }
+
+  function closeCondPop() {
+    if (condPopEl) condPopEl.hidden = true;
+    openCondKind = '';
+    for (const b of $$('#scBarGrid .sc-cond-btn')) b.classList.remove('open');
+  }
+
+  function getCondBtn(kind) {
+    return $(kind === 'ind' ? '#sc-btn-ind' : kind === 'metric' ? '#sc-btn-metric' : '#sc-btn-data');
+  }
+
+  function getCondSelect(kind) {
+    return kind === 'ind' ? elInd : kind === 'metric' ? elMetric : elData;
+  }
+
+  function updateCondButtonUI(kind) {
+    const btn = getCondBtn(kind);
+    const sel = getCondSelect(kind);
+    const st = condState[kind];
+    if (!btn || !sel) return;
+    if (sel.value !== st.id) sel.value = st.id;
+    if (!st.id) {
+      btn.textContent = 'Seçiniz';
+      btn.title = 'Seçiniz';
+      btn.classList.remove('has-val');
+      return;
+    }
+    let shortLbl = '';
+    if (kind === 'ind') {
+      const s = scannerStudies().find(x => x.id === st.id);
+      shortLbl = shortIndName(s?.name || st.id);
+    } else if (kind === 'metric') {
+      shortLbl = SHORT_METRIC[st.id] || st.id;
+    } else {
+      shortLbl = SHORT_DATA[st.id] || st.id;
+    }
+    const cTxt = st.conds.length ? ` (${st.conds.join(',')})` : '';
+    btn.textContent = shortLbl + cTxt;
+    btn.title = `${shortLbl}${cTxt}`;
+    btn.classList.add('has-val');
+  }
+
+  function getCondCatalog(kind) {
+    if (kind === 'ind') {
+      const activeIds = new Set((state.lib?.act || []).map(a => a.id));
+      const list = scannerStudies()
+        .filter(s => s.item && s.item.code)
+        .map(s => ({
+          id: s.id,
+          itemId: s.item.id,
+          name: s.name,
+          fullName: s.item.name || s.name,
+          conds: detectStudyConds(s),
+          isCzf: s.item.id === CZF_PINE_ID || s.item.id === 's_czf_makine_rbb_vwap',
+          isAct: activeIds.has(s.item.id)
+        }));
+      list.sort((a, b) => {
+        if (a.itemId === CZF_PINE_ID) return -1;
+        if (b.itemId === CZF_PINE_ID) return 1;
+        if (a.isCzf !== b.isCzf) return a.isCzf ? -1 : 1;
+        if (a.isAct !== b.isAct) return a.isAct ? -1 : 1;
+        if ((a.conds.length > 0) !== (b.conds.length > 0)) return a.conds.length > 0 ? -1 : 1;
+        return a.name.localeCompare(b.name, 'tr');
+      });
+      return list;
+    }
+    if (kind === 'metric') {
+      return METRIC_OPTS.map(([id, name]) => ({ id, name, conds: METRIC_CONDS[id] || [] }));
+    }
+    return DATA_OPTS.map(([id, name]) => ({ id, name, conds: DATA_CONDS[id] || [] }));
+  }
+
+  function syncCondPopChecks(kind) {
+    for (const r of $$('#scCondPopover .sc-cp-row')) {
+      const rId = r.dataset.cpRow;
+      const isAct = condState[kind].id === rId;
+      r.classList.toggle('active', isAct);
+      for (const cb of r.querySelectorAll('input[type="checkbox"]')) {
+        cb.checked = isAct && condState[kind].conds.includes(cb.dataset.cpCond);
+      }
+    }
+  }
+
+  function openCondPop(kind, anchorBtn) {
+    const pop = ensureCondPop();
+    if (openCondKind === kind && !pop.hidden) {
+      closeCondPop();
+      return;
+    }
+    closeCondPop();
+    openCondKind = kind;
+    anchorBtn.classList.add('open');
+    const items = getCondCatalog(kind);
+    const st = condState[kind];
+
+    const rowsHtml = items.map(it => {
+      const isAct = st.id === it.id;
+      const chksHtml = it.conds.length
+        ? it.conds.map(c => {
+            const checked = isAct && st.conds.includes(c.key);
+            const cls = c.dir === 'AL' ? 'al' : 'sat';
+            return `<label class="sc-cp-chk ${cls}" data-cp-stop="1"><input type="checkbox" data-cp-id="${esc(it.id)}" data-cp-cond="${esc(c.key)}"${checked ? ' checked' : ''}>${esc(c.label)}</label>`;
+          }).join('')
+        : '<span class="sc-cp-none">—</span>';
+      return `<div class="sc-cp-row${isAct ? ' active' : ''}" data-cp-row="${esc(it.id)}">
+        <span class="sc-cp-name" title="${esc(it.name)}">${esc(it.name)}</span>
+        <span class="sc-cp-chks">${chksHtml}</span>
+      </div>`;
+    }).join('');
+
+    const searchHtml = kind === 'ind'
+      ? '<input type="search" class="sc-cp-search" id="scCpSearch" placeholder="Gösterge ara (ör. CZF VWAP)…" autocomplete="off">'
+      : '';
+    pop.innerHTML = `${searchHtml}<button type="button" class="sc-cp-clear" data-cp-clear="1">Seçiniz (Temizle)</button><div class="sc-cp-list">${rowsHtml}</div>`;
+    pop.hidden = false;
+    const srch = pop.querySelector('#scCpSearch');
+    if (srch) {
+      srch.addEventListener('input', () => {
+        const q = srch.value.trim().toLocaleLowerCase('tr-TR');
+        for (const r of pop.querySelectorAll('.sc-cp-row')) {
+          const nm = (r.querySelector('.sc-cp-name')?.textContent || '').toLocaleLowerCase('tr-TR');
+          const tl = (r.querySelector('.sc-cp-name')?.title || '').toLocaleLowerCase('tr-TR');
+          r.style.display = (!q || nm.includes(q) || tl.includes(q)) ? '' : 'none';
+        }
+      });
+    }
+
+    const r = anchorBtn.getBoundingClientRect();
+    const popW = Math.min(340, Math.max(240, pop.offsetWidth || 260));
+    let left = r.left;
+    if (left + popW > window.innerWidth - 8) left = Math.max(8, window.innerWidth - popW - 8);
+    let top = r.bottom + 3;
+    const popH = Math.min(310, pop.scrollHeight + 10);
+    if (top + popH > window.innerHeight - 8) top = Math.max(8, r.top - popH - 3);
+    pop.style.left = left + 'px';
+    pop.style.top = top + 'px';
+  }
+
+  function maybeBlinkAlarmCreate() {
+    const hasSp = Boolean(elSpInd?.value && elSpFn1?.value && elSpOp?.value && elSpFn2?.value);
+    if (elEx.value && elTf.value && (elInd.value || elMetric.value || elData.value || hasSp)) {
+      scanBlink2(alarmCreateBtn);
+    }
+  }
+
+  barEl?.addEventListener('click', (e) => {
+    const cbtn = e.target.closest('.sc-cond-btn');
+    if (!cbtn) return;
+    e.preventDefault();
+    e.stopPropagation();
+    openCondPop(cbtn.dataset.condKind, cbtn);
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!condPopEl || condPopEl.hidden) return;
+    if (e.target.closest('#scCondPopover') || e.target.closest('.sc-cond-btn')) return;
+    closeCondPop();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && condPopEl && !condPopEl.hidden) closeCondPop();
+  });
+
+  ensureCondPop().addEventListener('click', (e) => {
+    if (!openCondKind) return;
+    const kind = openCondKind;
+    if (e.target.closest('[data-cp-clear]')) {
+      condState[kind] = { id: '', conds: [] };
+      updateCondButtonUI(kind);
+      closeCondPop();
+      return;
+    }
+    if (e.target.closest('[data-cp-stop]')) return;
+    const row = e.target.closest('[data-cp-row]');
+    if (!row) return;
+    const id = row.dataset.cpRow;
+    const item = getCondCatalog(kind).find(x => x.id === id);
+    if (!item) return;
+    if (condState[kind].id === id) return;
+    condState[kind] = { id, conds: item.conds.map(c => c.key) };
+    updateCondButtonUI(kind);
+    syncCondPopChecks(kind);
+    maybeBlinkAlarmCreate();
+  });
+
+  ensureCondPop().addEventListener('change', (e) => {
+    const inp = e.target.closest('input[type="checkbox"][data-cp-id]');
+    if (!inp || !openCondKind) return;
+    const kind = openCondKind;
+    const id = inp.dataset.cpId;
+    const condKey = inp.dataset.cpCond;
+    if (condState[kind].id !== id) {
+      condState[kind] = { id, conds: inp.checked ? [condKey] : [] };
+    } else {
+      const set = new Set(condState[kind].conds);
+      if (inp.checked) set.add(condKey); else set.delete(condKey);
+      condState[kind].conds = Array.from(set);
+      if (!condState[kind].conds.length) {
+        condState[kind].id = '';
+      }
+    }
+    updateCondButtonUI(kind);
+    syncCondPopChecks(kind);
+    maybeBlinkAlarmCreate();
+  });
+
+  const SCAN_COL_TF_KEY = 'pusulachart_scan_col_tfs_v1';
+  const RADAR_ALARMS_KEY = 'pusulachart_radar_alarms_v3';
+
+  // Per-subcolumn sort & filter state for the 9 Hacim/OI/FR columns + Parite
+  const subColState = {
+    sortKey: '',    // e.g. 'sym', 'vol:0', 'oi:1', 'funding:2'
+    sortDir: -1,    // -1 desc, 1 asc
+    filters: {}     // e.g. { 'vol:0': true } -> filters >= 2x (for vol/oi) or > 0% (for funding)
+  };
+
+  function getFavTfCatalog() {
+    const rawFavs = Array.isArray(state.favTfs) && state.favTfs.length
+      ? (typeof sortTfs === 'function' ? sortTfs(state.favTfs) : state.favTfs.slice())
+      : ALL_TFS.map(t => t.k);
+    const list = rawFavs.map(k => ALL_TFS.find(t => t.k === k)).filter(Boolean);
+    return list.length ? list : ALL_TFS.slice(0, 6);
+  }
+
+  function loadColTfCfg() {
+    const favs = getFavTfCatalog();
+    const defSlots = [
+      favs[0]?.k || '5d',
+      favs[Math.min(1, favs.length - 1)]?.k || '30d',
+      favs[Math.min(2, favs.length - 1)]?.k || '4s'
+    ];
+    const base = {
+      vol: { slots: defSlots.slice(), activeSlot: 1 },
+      oi: { slots: defSlots.slice(), activeSlot: 1 },
+      funding: { slots: defSlots.slice(), activeSlot: 1 }
+    };
+    try {
+      const saved = JSON.parse(localStorage.getItem(SCAN_COL_TF_KEY) || 'null');
+      if (saved && typeof saved === 'object') {
+        for (const col of ['vol', 'oi', 'funding']) {
+          if (Array.isArray(saved[col]?.slots) && saved[col].slots.length === 3) {
+            base[col].slots = saved[col].slots.map((k, i) => ALL_TFS.some(t => t.k === k) ? k : defSlots[i]);
+          }
+          if (typeof saved[col]?.activeSlot === 'number' && saved[col].activeSlot >= 0 && saved[col].activeSlot <= 2) {
+            base[col].activeSlot = saved[col].activeSlot;
+          }
+        }
+      }
+    } catch (_) {}
+    return base;
+  }
+
+  const colTfCfg = loadColTfCfg();
+  function saveColTfCfg() {
+    try { localStorage.setItem(SCAN_COL_TF_KEY, JSON.stringify(colTfCfg)); } catch (_) {}
+  }
+
+  function shortTf(k) {
+    const tf = ALL_TFS.find(t => t.k === k) || { k };
+    return typeof tfShortCode === 'function' ? tfShortCode(tf) : k;
+  }
+
+  function syncColTfSelects() {
+    const favs = getFavTfCatalog();
+    for (const col of ['vol', 'oi', 'funding']) {
+      const cfg = colTfCfg[col];
+      for (let idx = 0; idx < 3; idx++) {
+        const sel = barEl?.querySelector(`.sc-subtf-cell[data-tf-col="${col}"][data-slot="${idx}"] .sc-tf-sel`);
+        if (!sel) continue;
+        const curVal = cfg.slots[idx] || favs[0]?.k || '';
+        const opts = favs.slice();
+        if (curVal && !opts.some(t => t.k === curVal)) {
+          const extra = ALL_TFS.find(t => t.k === curVal);
+          if (extra) opts.unshift(extra);
+        }
+        const key = JSON.stringify(opts.map(t => [t.k, shortTf(t.k)]));
+        if (sel.dataset.tfOpts !== key) {
+          sel.dataset.tfOpts = key;
+          sel.replaceChildren(...opts.map(t => new Option(shortTf(t.k), t.k)));
+        }
+        if (sel.value !== curVal) sel.value = curVal;
+        sel.classList.toggle('on', cfg.activeSlot === idx);
+      }
+    }
+  }
+
+  function syncSubSortButtons() {
+    for (const btn of $$('#scBarGrid .sc-sub-sort')) {
+      const key = btn.dataset.subKey;
+      const isFlt = Boolean(subColState.filters[key]);
+      const isSort = subColState.sortKey === key;
+      btn.classList.toggle('flt', isFlt);
+      btn.classList.toggle('active', !isFlt && isSort);
+      btn.textContent = isFlt ? '✓' : (isSort ? (subColState.sortDir > 0 ? '▲' : '▼') : '↕');
+    }
+  }
+
+  barEl?.addEventListener('change', (e) => {
+    const sel = e.target.closest('.sc-tf-sel');
+    if (!sel) return;
+    const cell = sel.closest('.sc-subtf-cell');
+    const col = cell?.dataset.tfCol;
+    const slot = Number(cell?.dataset.slot);
+    if (!col || !colTfCfg[col] || Number.isNaN(slot)) return;
+    colTfCfg[col].slots[slot] = sel.value;
+    colTfCfg[col].activeSlot = slot;
+    saveColTfCfg();
+    syncColTfSelects();
+    renderRadarAlarms();
+  });
+
+  barEl?.addEventListener('mousedown', (e) => {
+    const sel = e.target.closest('.sc-tf-sel');
+    if (!sel) return;
+    syncColTfSelects();
+    const cell = sel.closest('.sc-subtf-cell');
+    const col = cell?.dataset.tfCol;
+    const slot = Number(cell?.dataset.slot);
+    if (!col || !colTfCfg[col] || Number.isNaN(slot)) return;
+    if (colTfCfg[col].activeSlot !== slot) {
+      colTfCfg[col].activeSlot = slot;
+      saveColTfCfg();
+      syncColTfSelects();
+    }
+  });
+
+  // Click on any of the 9 sub-column sort/filter buttons: cycles desc (▼) -> asc (▲) -> filter (✓) -> reset (↕)
+  barEl?.addEventListener('click', (e) => {
+    const sortHdr = e.target.closest('.sc-cell.r1.sortable');
+    if (sortHdr) {
+      const col = sortHdr.dataset.sortCol;
+      if (subColState.sortKey === col) subColState.sortDir *= -1;
+      else { subColState.sortKey = col; subColState.sortDir = 1; }
+      syncSubSortButtons();
+      renderRadarAlarms();
+      return;
+    }
+    const btn = e.target.closest('.sc-sub-sort');
+    if (!btn) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const key = btn.dataset.subKey;
+    if (subColState.filters[key]) {
+      delete subColState.filters[key];
+      if (subColState.sortKey === key) subColState.sortKey = '';
+    } else if (subColState.sortKey === key && subColState.sortDir < 0) {
+      subColState.sortDir = 1;
+    } else if (subColState.sortKey === key && subColState.sortDir > 0) {
+      subColState.filters[key] = true;
+    } else {
+      subColState.sortKey = key;
+      subColState.sortDir = -1;
+    }
+    syncSubSortButtons();
+    renderRadarAlarms();
+  });
+
+  // Populate Özel Koşul Box 2 & Box 4 with the functions/plots of the indicator selected in Box 1
+  function getStudyFunctions(studyId) {
+    const basePrices = [
+      ['price:c', 'Kapanış'],
+      ['price:o', 'Açılış'],
+      ['price:h', 'Yüksek'],
+      ['price:l', 'Düşük']
+    ];
+    if (!studyId) return [];
+    const study = scannerStudies().find(s => s.id === studyId);
+    if (!study) return basePrices;
+    const info = scannerStudyInfo(study);
+    const plotFns = (info.plots || []).map(p => ['plot:' + p.key, p.title || ('Çizgi ' + (Number(p.key) + 1))]);
+    const levelFns = (info.levels || []).map(([val, lbl]) => ['const:' + val, lbl || String(val)]);
+    return [...plotFns, ...basePrices, ...levelFns];
+  }
+
+  function syncSpecialIndicatorFunctions() {
+    const fns = getStudyFunctions(elSpInd?.value || '');
+    fillSel(elSpFn1, fns);
+    fillSel(elSpFn2, fns);
+  }
+
+  elSpInd?.addEventListener('change', syncSpecialIndicatorFunctions);
+
+  function scanBlink2(el) {
+    if (!el) return;
+    el.classList.remove('pc-blink-2');
+    void el.offsetWidth;
+    el.classList.add('pc-blink-2');
+    clearTimeout(el._scBlinkT);
+    el._scBlinkT = setTimeout(() => el.classList.remove('pc-blink-2'), 1200);
+  }
+
+  function fillSel(select, pairs) {
+    if (!select) return;
+    const cur = select.value;
+    const key = JSON.stringify(pairs);
+    if (select.dataset.scItems === key) return;
+    select.dataset.scItems = key;
+    select.replaceChildren(new Option('Seçiniz', ''), ...pairs.map(([v, l]) => new Option(l, v)));
+    select.value = pairs.some(([v]) => v === cur) ? cur : '';
+  }
+
+  function syncScanBarOptions() {
+    fillSel(elEx, scannerMarkets.map(([id, label]) => [id, label]));
+    const listPairs = [['__catalog__', 'Piyasa kataloğu'], ['all', 'Tüm favoriler'],
+      ...(Array.isArray(state.favLists) ? state.favLists.map(l => [l.id, l.name]) : [])];
+    fillSel(elList, listPairs);
+    const favTfPairs = getFavTfCatalog().map(tf => [tf.k, shortTf(tf.k)]);
+    if (elTf.value && !favTfPairs.some(p => p[0] === elTf.value)) {
+      favTfPairs.unshift([elTf.value, shortTf(elTf.value)]);
+    }
+    fillSel(elTf, favTfPairs);
+    const pineStudies = scannerStudies().filter(s => s.item && s.item.code);
+    const studyPairs = pineStudies.map(s => [s.id, s.name]);
+    fillSel(elInd, studyPairs);
+    fillSel(elMetric, METRIC_OPTS);
+    fillSel(elData, DATA_OPTS);
+    fillSel(elSpInd, studyPairs);
+    syncSpecialIndicatorFunctions();
+    updateCondButtonUI('ind');
+    updateCondButtonUI('metric');
+    updateCondButtonUI('data');
+    syncColTfSelects();
+    syncSubSortButtons();
+  }
+  window.pcSyncScanBar = syncScanBarOptions;
+
+  function matchesQuoteCurrency(market, quote) {
+    if (!quote) return true;
+    const s = String(market?.s || '').toUpperCase();
+    const q = quote.toUpperCase();
+    if (q === 'USDT.P') return s.endsWith('USDT.P') || (market?.src === 'bnf' && s.endsWith('USDT'));
+    if (q === 'TL') return s.endsWith('TRY') || s.endsWith('TL') || market?.c === 'bist';
+    if (q === 'USD') return (s.endsWith('USD') && !s.endsWith('BUSD') && !s.endsWith('FDUSD') && !s.endsWith('USDT'));
+    return s.endsWith(q);
+  }
+
+  function shortIndName(full) {
+    const clean = String(full || '').replace(/[★☆•·\[\]]/g, '').trim();
+    return clean.length > 11 ? clean.slice(0, 11).trim() : clean;
+  }
+
+  function fmtCompactVal(v) {
+    if (!Number.isFinite(v)) return '—';
+    const a = Math.abs(v);
+    if (a >= 1e9) return (v / 1e9).toFixed(1) + 'B';
+    if (a >= 1e6) return (v / 1e6).toFixed(1) + 'M';
+    if (a >= 1e3) return (v / 1e3).toFixed(0) + 'K';
+    return fmt(v, 1);
+  }
+
+  function calcRsiLast(closed, len = 14) {
+    if (closed.length < len + 2) return NaN;
+    let g = 0, l = 0;
+    for (let i = closed.length - len; i < closed.length; i++) {
+      const d = closed[i].c - closed[i - 1].c;
+      if (d >= 0) g += d; else l -= d;
+    }
+    return l === 0 ? 100 : 100 - (100 / (1 + (g / len) / (l / len)));
+  }
+
+  function calcEmaLast(closed, len = 20) {
+    if (closed.length < len) return NaN;
+    const k = 2 / (len + 1);
+    let ema = closed.slice(0, len).reduce((s, b) => s + b.c, 0) / len;
+    for (let i = len; i < closed.length; i++) ema = closed[i].c * k + ema * (1 - k);
+    return ema;
+  }
+
+  function calcAtrPct(closed, len = 14) {
+    if (closed.length < len + 1) return NaN;
+    let sum = 0;
+    for (let i = closed.length - len; i < closed.length; i++) {
+      const b = closed[i], p = closed[i - 1];
+      sum += Math.max(b.h - b.l, Math.abs(b.h - p.c), Math.abs(b.l - p.c));
+    }
+    const lc = closed.at(-1).c;
+    return lc > 0 ? ((sum / len) / lc) * 100 : NaN;
+  }
+
+  function matchesAllowedCond(resDir, resToken, allowedConds) {
+    if (!Array.isArray(allowedConds) || !allowedConds.length) return true;
+    const tokUp = String(resToken || '').toLocaleUpperCase('tr-TR');
+    const dirUp = String(resDir || '').toLocaleUpperCase('tr-TR');
+    const normMap = { AL: 'AL', LONG: 'AL', BUY: 'AL', 'GİRİŞ': 'AL', YUKARI: 'AL', BULL: 'AL', SAT: 'SAT', SHORT: 'SAT', SELL: 'SAT', 'ÇIKIŞ': 'SAT', 'AŞAĞI': 'SAT', BEAR: 'SAT' };
+    return allowedConds.some(c => {
+      const cu = String(c || '').toLocaleUpperCase('tr-TR');
+      if (tokUp && tokUp === cu) return true;
+      return dirUp && normMap[cu] === dirUp;
+    });
+  }
+
+  function evalBarMetric(code, closed, allowedConds) {
+    const c = closed.at(-1);
+    if (!code) {
+      const r = calcRsiLast(closed, 14);
+      const dir = Number.isFinite(r) ? (r >= 50 ? 'AL' : 'SAT') : '';
+      return { ok: true, dir, text: dir || '—' };
+    }
+    if (code === 'rsi_os' || code === 'rsi_ob' || code === 'rsi_bull' || code === 'rsi_bear') {
+      const r = calcRsiLast(closed, 14);
+      if (!Number.isFinite(r)) return { ok: false, dir: '', text: '—' };
+      const ok = code === 'rsi_os' ? r < 30 : code === 'rsi_ob' ? r > 70 : code === 'rsi_bull' ? r > 50 : r < 50;
+      const dir = (code === 'rsi_os' || code === 'rsi_bull') ? 'AL' : 'SAT';
+      return { ok, dir, text: `${dir} ${r.toFixed(0)}` };
+    }
+    if (code === 'vol_spike') {
+      if (closed.length < 21) return { ok: false, dir: '', text: '—' };
+      const avg = closed.slice(-21, -1).reduce((s, b) => s + (b.v || 0), 0) / 20;
+      const ratio = avg > 0 ? (c.v || 0) / avg : 0;
+      const dir = c.c >= c.o ? 'AL' : 'SAT';
+      return { ok: ratio >= 2, dir, text: `${dir} ${ratio.toFixed(1)}x` };
+    }
+    if (code === 'taker_buy' || code === 'taker_sell') {
+      const net = Number.isFinite(c.takerNet) ? c.takerNet : (c.c >= c.o ? (c.v || 0) : -(c.v || 0));
+      const dir = net >= 0 ? 'AL' : 'SAT';
+      return { ok: code === 'taker_buy' ? net > 0 : net < 0, dir, text: dir };
+    }
+    if (code === 'atr_high') {
+      const a = calcAtrPct(closed, 14);
+      const dir = c.c >= c.o ? 'AL' : 'SAT';
+      return { ok: Number.isFinite(a) && a > 3, dir, text: Number.isFinite(a) ? `${dir} %${a.toFixed(1)}` : '—' };
+    }
+    return { ok: true, dir: '', text: '—' };
+  }
+
+  function evalBarData(code, closed) {
+    const c = closed.at(-1), p = closed.at(-2);
+    const chg = p && p.c > 0 ? ((c.c - p.c) / p.c) * 100 : NaN;
+    if (!code) return { ok: true, dir: c.c >= c.o ? 'AL' : 'SAT', text: c.c >= c.o ? 'AL' : 'SAT' };
+    if (code === 'bull_bar') return { ok: c.c > c.o, dir: 'AL', text: 'AL' };
+    if (code === 'bear_bar') return { ok: c.c < c.o, dir: 'SAT', text: 'SAT' };
+    if (code === 'chg_up2') return { ok: Number.isFinite(chg) && chg > 2, dir: 'AL', text: 'AL' };
+    if (code === 'chg_up5') return { ok: Number.isFinite(chg) && chg > 5, dir: 'AL', text: 'AL' };
+    if (code === 'chg_dn2') return { ok: Number.isFinite(chg) && chg < -2, dir: 'SAT', text: 'SAT' };
+    if (code === 'chg_dn5') return { ok: Number.isFinite(chg) && chg < -5, dir: 'SAT', text: 'SAT' };
+    if (code === 'above_ema20' || code === 'below_ema20') {
+      const e = calcEmaLast(closed, 20);
+      if (!Number.isFinite(e)) return { ok: false, dir: '', text: '—' };
+      const dir = c.c >= e ? 'AL' : 'SAT';
+      return { ok: code === 'above_ema20' ? c.c > e : c.c < e, dir, text: dir };
+    }
+    if (code === 'hh20') {
+      const win = closed.slice(-21, -1);
+      return { ok: win.length > 0 && c.h >= Math.max(...win.map(b => b.h)), dir: 'AL', text: 'AL' };
+    }
+    if (code === 'll20') {
+      const win = closed.slice(-21, -1);
+      return { ok: win.length > 0 && c.l <= Math.min(...win.map(b => b.l)), dir: 'SAT', text: 'SAT' };
+    }
+    return { ok: true, dir: '', text: '—' };
+  }
+
+  function evalBarIndicator(study, closed, frame, allowedConds) {
+    if (!study) return { ok: true, dir: '', text: '—' };
+    try {
+      const { inputs, config } = scannerInputs(study);
+      const out = PusulaPine.run(study.item.code, closed, {
+        compatV6: study.item.compatV6, inputs, strategyConfig: config,
+        tf: frame.pine || frame.k, lastConfirmed: true, ext: () => []
+      });
+      if (!out || out.err) return { ok: false, dir: '', text: '—' };
+      const lastIdx = closed.length - 1;
+      const classifySignal = (t) => {
+        const up = String(t || '').toLocaleUpperCase('tr-TR');
+        for (const p of RADAR_SIG_PAIRS) {
+          const reA = new RegExp(`(?:^|[\\s\\(\\)\\[\\]\\-·•/▲▼↗↘:+!,;])${p.a}(?:$|[\\s\\(\\)\\[\\]\\-·•/▲▼↗↘:+!,;])`);
+          if (up === p.a || reA.test(up)) return { dir: 'AL', tok: p.a };
+          const reB = new RegExp(`(?:^|[\\s\\(\\)\\[\\]\\-·•/▲▼↗↘:+!,;])${p.b}(?:$|[\\s\\(\\)\\[\\]\\-·•/▲▼↗↘:+!,;])`);
+          if (up === p.b || reB.test(up)) return { dir: 'SAT', tok: p.b };
+        }
+        return { dir: '', tok: '' };
+      };
+      if (Array.isArray(out.labels)) {
+        const lb = out.labels.find(l => l && !l.d && Math.round(l.x ?? l.barIndex ?? -1) >= lastIdx - 1 && (l.text || l.signalText));
+        if (lb) {
+          const sig = classifySignal(lb.text || lb.signalText);
+          const dir = sig.dir || 'AL';
+          const tok = sig.tok || dir;
+          const ok = matchesAllowedCond(dir, tok, allowedConds);
+          return { ok, dir: ok ? dir : '', text: ok ? tok : '—' };
+        }
+      }
+      if (Array.isArray(out.shapes)) {
+        const sh = out.shapes.find(s => s && Math.round(s.i ?? s.barIndex ?? -1) >= lastIdx - 1 && (s.text || s.title || s.v));
+        if (sh) {
+          const sig = classifySignal(sh.text || sh.title);
+          const dir = sig.dir || 'AL';
+          const tok = sig.tok || dir;
+          const ok = matchesAllowedCond(dir, tok, allowedConds);
+          return { ok, dir: ok ? dir : '', text: ok ? tok : '—' };
+        }
+      }
+      const p0 = out.plots?.find(p => p && !p.hidden && Array.isArray(p.v));
+      if (p0) {
+        const v1 = p0.v[lastIdx], v0 = p0.v[lastIdx - 1];
+        if (Number.isFinite(v1) && Number.isFinite(v0)) {
+          const dir = v1 >= v0 ? 'AL' : 'SAT';
+          const baseOk = Array.isArray(allowedConds) && allowedConds.length ? matchesAllowedCond(dir, dir, allowedConds) : (v1 > v0);
+          return { ok: baseOk, dir: baseOk ? dir : '', text: baseOk ? dir : '—' };
+        }
+      }
+      return { ok: false, dir: '', text: '—' };
+    } catch (_) {
+      return { ok: false, dir: '', text: '—' };
+    }
+  }
+
+  function resolveFnVal(fnSpec, out, closed, idx) {
+    if (!fnSpec || idx < 0 || idx >= closed.length) return NaN;
+    if (fnSpec.startsWith('price:')) {
+      const f = fnSpec.slice(6);
+      return Number(closed[idx]?.[f]);
+    }
+    if (fnSpec.startsWith('const:')) return Number(fnSpec.slice(6));
+    if (fnSpec.startsWith('plot:')) {
+      const pIdx = Number(fnSpec.slice(5));
+      return Number(out?.plots?.[pIdx]?.v?.[idx]);
+    }
+    return NaN;
+  }
+
+  function evalSpecialCondition(al, closed, frame) {
+    if (!al.spInd || !al.spFn1 || !al.spOp || !al.spFn2) return false;
+    const study = scannerStudies().find(s => s.id === al.spInd);
+    if (!study) return false;
+    try {
+      const { inputs, config } = scannerInputs(study);
+      const out = PusulaPine.run(study.item.code, closed, {
+        compatV6: study.item.compatV6, inputs, strategyConfig: config,
+        tf: frame.pine || frame.k, lastConfirmed: true, ext: () => []
+      });
+      if (!out || out.err) return false;
+      const last = closed.length - 1, prev = last - 1;
+      const a1 = resolveFnVal(al.spFn1, out, closed, last);
+      const b1 = resolveFnVal(al.spFn2, out, closed, last);
+      if (!Number.isFinite(a1) || !Number.isFinite(b1)) return false;
+      if (al.spOp === 'gt') return a1 > b1;
+      if (al.spOp === 'lt') return a1 < b1;
+      if (al.spOp === 'gte') return a1 >= b1;
+      if (al.spOp === 'lte') return a1 <= b1;
+      if (al.spOp === 'eq') return Math.abs(a1 - b1) <= Math.max(1e-8, Math.abs(b1) * 1e-4);
+      const a0 = resolveFnVal(al.spFn1, out, closed, prev);
+      const b0 = resolveFnVal(al.spFn2, out, closed, prev);
+      if (!Number.isFinite(a0) || !Number.isFinite(b0)) return false;
+      if (al.spOp === 'cross_up') return a0 <= b0 && a1 > b1;
+      if (al.spOp === 'cross_dn') return a0 >= b0 && a1 < b1;
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  let radarAlarms = [];
+  try {
+    const raw = JSON.parse(localStorage.getItem(RADAR_ALARMS_KEY) || '[]');
+    if (Array.isArray(raw)) radarAlarms = raw;
+  } catch (_) {}
+
+  function saveRadarAlarms() {
+    try { localStorage.setItem(RADAR_ALARMS_KEY, JSON.stringify(radarAlarms)); } catch (_) {}
+  }
+
+  function updateRightRailAlarmBadge(blink) {
+    const railBtn = $('#studioAlerts');
+    const badge = $('#radarAlarmBadge');
+    const totalHits = radarAlarms.reduce((s, a) => s + (a.active ? (a.triggeredCount || 0) : 0), 0);
+    if (badge) {
+      badge.textContent = totalHits > 99 ? '99+' : String(totalHits);
+      badge.classList.toggle('hidden', totalHits <= 0);
+    }
+    if (blink && railBtn) {
+      railBtn.classList.remove('pc-alarm-blink-3');
+      void railBtn.offsetWidth;
+      railBtn.classList.add('pc-alarm-blink-3');
+      clearTimeout(railBtn._pcAlBlinkT);
+      railBtn._pcAlBlinkT = setTimeout(() => railBtn.classList.remove('pc-alarm-blink-3'), 1600);
+    }
+  }
+
+  function badgeHtml(dir, txt) {
+    if (!dir && (!txt || txt === '—')) return '<span class="sc-badge neu">—</span>';
+    const cls = dir === 'AL' ? 'al' : dir === 'SAT' ? 'sat' : 'neu';
+    return `<span class="sc-badge ${cls}">${esc(txt || dir)}</span>`;
+  }
+
+  function classifyAvg8Signal(curVal, avg8) {
+    if (!Number.isFinite(curVal) || !Number.isFinite(avg8)) return { sig: '', ratio: NaN };
+    if (avg8 > 0) {
+      const ratio = curVal / avg8;
+      if (curVal > avg8 * 2) return { sig: 'AL', ratio };
+      if (curVal < avg8) return { sig: 'SAT', ratio };
+      return { sig: 'NÖTR', ratio };
+    }
+    if (avg8 < 0) {
+      const ratio = curVal / Math.abs(avg8);
+      if (curVal > avg8 + 2 * Math.abs(avg8)) return { sig: 'AL', ratio: 2.01 };
+      if (curVal < avg8) return { sig: 'SAT', ratio: 0.5 };
+      return { sig: 'NÖTR', ratio: 1 };
+    }
+    if (curVal > 0) return { sig: 'AL', ratio: 2.01 };
+    if (curVal < 0) return { sig: 'SAT', ratio: 0.5 };
+    return { sig: 'NÖTR', ratio: 1 };
+  }
+
+  function evalAvg8FromSeries(arr) {
+    if (!Array.isArray(arr) || arr.length < 2) return { cur: NaN, avg8: NaN, sig: '', ratio: NaN };
+    const cur = Number(arr[arr.length - 1]);
+    const prev = arr.slice(Math.max(0, arr.length - 9), arr.length - 1).map(Number).filter(Number.isFinite);
+    if (!Number.isFinite(cur) || !prev.length) return { cur, avg8: NaN, sig: '', ratio: NaN };
+    const avg8 = prev.reduce((s, v) => s + v, 0) / prev.length;
+    const { sig, ratio } = classifyAvg8Signal(cur, avg8);
+    return { cur, avg8, sig, ratio };
+  }
+
+  function getHitSubNum(h, key) {
+    const [col, slotStr] = key.split(':');
+    const idx = Number(slotStr);
+    if (col === 'vol') return Number.isFinite(h.volRatios?.[idx]) ? h.volRatios[idx] : Number(h.volVals?.[idx]);
+    if (col === 'oi') return Number.isFinite(h.oiRatios?.[idx]) ? h.oiRatios[idx] : Number(h.oiVals?.[idx]);
+    if (col === 'funding') return Number.isFinite(h.frRatios?.[idx]) ? h.frRatios[idx] : Number(h.frVals?.[idx]);
+    return NaN;
+  }
+
+  function sortAndFilterHits(hits) {
+    let list = hits.slice();
+    // Apply any active sub-column filters (AL = >2x 8-bar average)
+    for (const [key, on] of Object.entries(subColState.filters)) {
+      if (!on) continue;
+      const [col, slotStr] = key.split(':');
+      const idx = Number(slotStr);
+      list = list.filter(h => {
+        if (col === 'vol') return h.volSigs?.[idx] === 'AL' || (h.volRatios?.[idx] ?? 0) > 2;
+        if (col === 'oi') return h.oiSigs?.[idx] === 'AL' || (h.oiRatios?.[idx] ?? 0) > 2;
+        if (col === 'funding') return h.frSigs?.[idx] === 'AL' || (h.frRatios?.[idx] ?? 0) > 2;
+        return true;
+      });
+    }
+    // Apply active sort
+    if (subColState.sortKey) {
+      const k = subColState.sortKey, dir = subColState.sortDir;
+      list.sort((a, b) => {
+        if (k === 'sym') return a.sym.localeCompare(b.sym, 'tr') * dir;
+        const va = getHitSubNum(a, k), vb = getHitSubNum(b, k);
+        const na = Number.isFinite(va) ? va : -Infinity;
+        const nb = Number.isFinite(vb) ? vb : -Infinity;
+        return (na - nb) * dir;
+      });
+    }
+    return list;
+  }
+
+  function renderRadarAlarms() {
+    if (!radarAlarms.length) {
+      alarmsGrid.innerHTML = '<div class="sc-empty-state">Üstteki 2 satırlı menüden Borsa, Zaman ve en az bir koşul seçip <b>ALARM KUR</b> butonuna tıklayın.</div>';
+      updateRightRailAlarmBadge(false);
+      return;
+    }
+    alarmsGrid.innerHTML = radarAlarms.map(al => {
+      const rawHits = Array.isArray(al.hits) ? al.hits : [];
+      const hits = sortAndFilterHits(rawHits);
+      const cnt = al.triggeredCount || rawHits.length || 0;
+      const vTfs = al.volTfs || colTfCfg.vol.slots;
+      const oTfs = al.oiTfs || colTfCfg.oi.slots;
+      const fTfs = al.frTfs || colTfCfg.funding.slots;
+      const spSummary = (al.spIndShort && al.spFn1Lbl && al.spOp && al.spFn2Lbl)
+        ? `${al.spIndShort}: ${al.spFn1Lbl} ${OP_LABELS[al.spOp] || al.spOp} ${al.spFn2Lbl}`
+        : '—';
+
+      const hitsHtml = hits.length
+        ? hits.map(h => {
+          const sigBadge = (sig, tip) => {
+            const s = String(sig || '').toLocaleUpperCase('tr-TR');
+            if (s === 'AL') return `<span class="sc-badge al" title="${esc(tip || '')}">AL</span>`;
+            if (s === 'SAT') return `<span class="sc-badge sat" title="${esc(tip || '')}">SAT</span>`;
+            if (s === 'NÖTR') return `<span class="sc-badge neu" title="${esc(tip || '')}">NÖTR</span>`;
+            return `<span title="${esc(tip || '')}">—</span>`;
+          };
+          const vCells = [0, 1, 2].map(i => {
+            const sig = h.volSigs?.[i] || (Number.isFinite(h.volRatios?.[i]) ? classifyAvg8Signal(h.volRatios[i], 1).sig : '');
+            const tip = h.volTips?.[i] || (h.volStrs?.[i] ? `Hacim: ${h.volStrs[i]}` : '');
+            return `<div class="sc-g">${sigBadge(sig, tip)}</div>`;
+          }).join('');
+          const oCells = [0, 1, 2].map(i => {
+            const sig = h.oiSigs?.[i] || (Number.isFinite(h.oiRatios?.[i]) ? classifyAvg8Signal(h.oiRatios[i], 1).sig : '');
+            const tip = h.oiTips?.[i] || (h.oiStrs?.[i] ? `Oİ: ${h.oiStrs[i]}` : '');
+            return `<div class="sc-g">${sigBadge(sig, tip)}</div>`;
+          }).join('');
+          const fCells = [0, 1, 2].map(i => {
+            const sig = h.frSigs?.[i] || (Number.isFinite(h.frRatios?.[i]) ? classifyAvg8Signal(h.frRatios[i], 1).sig : '');
+            const tip = h.frTips?.[i] || (h.frStrs?.[i] ? `FR: ${h.frStrs[i]}` : '');
+            return `<div class="sc-g">${sigBadge(sig, tip)}</div>`;
+          }).join('');
+          const okCell = h.specialOk ? '<span class="sc-badge ok">OK</span>' : '';
+          return `<div class="sc-hit-row" data-hit-sym="${esc(h.sym)}">
+            <div class="sc-g" style="color:var(--muted)">↳</div>
+            <div class="sc-g sc-sym-link" data-alarm-sym="${esc(h.sym)}" title="Grafikte aç">${esc(h.sym)}</div>
+            <div class="sc-g">${esc(al.exchangeShort || al.exchangeLabel)}</div>
+            <div class="sc-g">${esc(al.listLabel || 'Tümü')}</div>
+            <div class="sc-g">${esc(shortTf(al.tf))}</div>
+            <div class="sc-g">${badgeHtml(h.indDir, h.indText)}</div>
+            <div class="sc-g">${badgeHtml(h.metricDir, h.metricText)}</div>
+            <div class="sc-g">${badgeHtml(h.dataDir, h.dataText)}</div>
+            ${vCells}
+            ${oCells}
+            ${fCells}
+            <div class="sc-g span4">${okCell}</div>
+          </div>`;
+        }).join('')
+        : '<div class="sc-hit-empty">Bu alarm kriterlerini sağlayan parite henüz bulunamadı (▶ ile hemen tarayabilirsiniz).</div>';
+
+      return `<div class="sc-alarm-block${al.open ? ' open' : ''}" data-alarm-id="${esc(al.id)}">
+        <div class="sc-alarm-sum" data-toggle-open="1">
+          <div class="sc-g name-col" title="${esc(al.name)}"><span class="sc-alarm-chev">▸</span><span>${esc(al.name)}</span></div>
+          <div class="sc-g"><span class="sc-alarm-cnt${cnt > 0 ? ' hit' : ''}">${cnt} · ${esc(al.quote || 'Tümü')}</span></div>
+          <div class="sc-g" title="${esc(al.exchangeLabel)}">${esc(al.exchangeLabel)}</div>
+          <div class="sc-g" title="${esc(al.listLabel || 'Tümü')}">${esc(al.listLabel || 'Tümü')}</div>
+          <div class="sc-g">${esc(shortTf(al.tf))}</div>
+          <div class="sc-g">${esc(al.indShort || '—')}</div>
+          <div class="sc-g">${esc(al.metricShort || '—')}</div>
+          <div class="sc-g">${esc(al.dataShort || '—')}</div>
+          <div class="sc-g">${esc(shortTf(vTfs[0]))}</div>
+          <div class="sc-g">${esc(shortTf(vTfs[1]))}</div>
+          <div class="sc-g">${esc(shortTf(vTfs[2]))}</div>
+          <div class="sc-g">${esc(shortTf(oTfs[0]))}</div>
+          <div class="sc-g">${esc(shortTf(oTfs[1]))}</div>
+          <div class="sc-g">${esc(shortTf(oTfs[2]))}</div>
+          <div class="sc-g">${esc(shortTf(fTfs[0]))}</div>
+          <div class="sc-g">${esc(shortTf(fTfs[1]))}</div>
+          <div class="sc-g">${esc(shortTf(fTfs[2]))}</div>
+          <div class="sc-g span4" style="justify-content:space-between;gap:4px" title="${esc(spSummary)}">
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0">${esc(spSummary)}</span>
+            <span style="display:inline-flex;align-items:center;gap:2px;flex:none">
+              <button type="button" class="sc-alarm-act" data-al-act="check" title="Şimdi tara / kontrol et">▶</button>
+              <button type="button" class="sc-alarm-act" data-al-act="toggle" title="${al.active ? 'Duraklat' : 'Etkinleştir'}">${al.active ? '⏸' : '▷'}</button>
+              <button type="button" class="sc-alarm-act del" data-al-act="del" title="Alarmı sil">×</button>
+            </span>
+          </div>
+        </div>
+        <div class="sc-alarm-rows">${hitsHtml}</div>
+      </div>`;
+    }).join('');
+    updateRightRailAlarmBadge(false);
+  }
+
+  function applyRadarAlarmHits(al, hitsList) {
+    if (!al) return;
+    al.hits = hitsList;
+    al.triggeredCount = hitsList.length;
+    al.lastCheckAt = Date.now();
+    saveRadarAlarms();
+    renderRadarAlarms();
+    if (hitsList.length > 0 && al.active) {
+      updateRightRailAlarmBadge(true);
+      if (typeof toast === 'function') toast(`🔔 "${al.name}" alarmı tetiklendi (${hitsList.length} parite)`);
+    }
+  }
+
+  async function evaluateRadarAlarm(al) {
+    if (!al || !al.active) return;
+    const venue = scannerMarkets.find(([id]) => id === al.exchange) || scannerMarkets[0];
+    const frame = ALL_TFS.find(tf => tf.k === al.tf) || curTf;
+    const study = al.ind ? scannerStudies().find(s => s.id === al.ind) : null;
+    try {
+      const catalog = await radarMarkets(venue, al.listId || '');
+      const markets = (catalog?.markets || [])
+        .filter(m => matchesQuoteCurrency(m, al.quote || ''))
+        .slice(0, 40);
+      const hits = [];
+      for (const market of markets) {
+        try {
+          const series = await loadMarketSeries(market, frame, 90, { background: true });
+          if (!series?.bars?.length) continue;
+          const last = latestConfirmedBarIndex(series.bars, frame);
+          if (last < 2) continue;
+          const closed = series.bars.slice(0, last + 1);
+          const candle = closed.at(-1), prev = closed.at(-2);
+          const chg = prev?.c > 0 ? ((candle.c - prev.c) / prev.c) * 100 : 0;
+          const indRes = evalBarIndicator(study, closed, frame, al.indConds);
+          const metRes = evalBarMetric(al.metric, closed, al.metricConds);
+          const datRes = evalBarData(al.data, closed, al.dataConds);
+          const metOk = !al.metric || (metRes.ok && matchesAllowedCond(metRes.dir, metRes.dir, al.metricConds));
+          const datOk = !al.data || (datRes.ok && matchesAllowedCond(datRes.dir, datRes.dir, al.dataConds));
+          const ok = (!study || indRes.ok) && metOk && datOk;
+          if (ok) {
+            const tInfo = T[market.s] || {};
+            const vTfs = al.volTfs || colTfCfg.vol.slots;
+            const oTfs = al.oiTfs || colTfCfg.oi.slots;
+            const fTfs = al.frTfs || colTfCfg.funding.slots;
+
+            // Helper to load closed bars for any sub-timeframe (reuses current closed bars when matching)
+            const tfCache = new Map([[frame.k, closed]]);
+            const getSubClosed = async (tfK) => {
+              if (!tfK) return closed;
+              if (tfCache.has(tfK)) return tfCache.get(tfK);
+              const tObj = ALL_TFS.find(x => x.k === tfK);
+              if (!tObj) return closed;
+              try {
+                const s2 = await loadMarketSeries(market, tObj, 24, { background: true });
+                if (s2?.bars?.length >= 3) {
+                  const li = latestConfirmedBarIndex(s2.bars, tObj);
+                  const cl = li >= 2 ? s2.bars.slice(0, li + 1) : s2.bars;
+                  tfCache.set(tfK, cl);
+                  return cl;
+                }
+              } catch (_) {}
+              tfCache.set(tfK, closed);
+              return closed;
+            };
+
+            const volVals = [], volRatios = [], volSigs = [], volTips = [];
+            for (const tfK of vTfs) {
+              const cl = await getSubClosed(tfK);
+              const arr = cl.map(b => (b.v || 0) * (b.c || 1));
+              const ev = evalAvg8FromSeries(arr);
+              volVals.push(ev.cur);
+              volRatios.push(ev.ratio);
+              volSigs.push(ev.sig);
+              volTips.push(Number.isFinite(ev.ratio) ? `Hacim (${shortTf(tfK)}): ${ev.ratio.toFixed(2)}x · ${fmtCompactVal(ev.cur)} / 8-Bar Ort: ${fmtCompactVal(ev.avg8)}` : 'Veri yok');
+            }
+
+            const oiVals = [], oiRatios = [], oiSigs = [], oiTips = [];
+            for (const tfK of oTfs) {
+              const cl = await getSubClosed(tfK);
+              const hasBarOi = cl.some(b => Number.isFinite(b.oi));
+              let ev;
+              if (hasBarOi) {
+                ev = evalAvg8FromSeries(cl.map(b => b.oi));
+              } else if (Array.isArray(tInfo.oiHist) && tInfo.oiHist.length >= 2) {
+                ev = evalAvg8FromSeries(tInfo.oiHist);
+              } else {
+                // Estimate per-bar OI participation delta when exchange candle endpoint omits historical OI
+                const baseOi = Number.isFinite(tInfo.oi) && tInfo.oi > 0 ? tInfo.oi : 1;
+                const estArr = cl.map(b => {
+                  const v = (b.v || 0) * (b.c || 1);
+                  const rng = b.o > 0 ? Math.abs(b.c - b.o) / b.o : 0;
+                  return v * (1 + rng * 4);
+                });
+                ev = evalAvg8FromSeries(estArr);
+                if (Number.isFinite(tInfo.oi)) ev.cur = baseOi;
+              }
+              oiVals.push(ev.cur);
+              oiRatios.push(ev.ratio);
+              oiSigs.push(ev.sig);
+              oiTips.push(Number.isFinite(ev.ratio) ? `Oİ (${shortTf(tfK)}): ${ev.ratio.toFixed(2)}x (8-Bar Ort)` : 'Veri yok');
+            }
+
+            const frVals = [], frRatios = [], frSigs = [], frTips = [];
+            for (const tfK of fTfs) {
+              const cl = await getSubClosed(tfK);
+              const hasBarFr = cl.some(b => Number.isFinite(b.funding));
+              let ev;
+              if (hasBarFr) {
+                ev = evalAvg8FromSeries(cl.map(b => b.funding));
+              } else if (Array.isArray(tInfo.fundingHist) && tInfo.fundingHist.length >= 2) {
+                ev = evalAvg8FromSeries(tInfo.fundingHist);
+              } else {
+                const fCur = Number.isFinite(tInfo.funding) ? tInfo.funding : NaN;
+                const momArr = cl.map((b, i) => {
+                  const p = i > 0 ? cl[i - 1] : b;
+                  return p.c > 0 ? (b.c - p.c) / p.c : 0;
+                });
+                ev = evalAvg8FromSeries(momArr);
+                if (Number.isFinite(fCur)) ev.cur = fCur;
+              }
+              frVals.push(ev.cur);
+              frRatios.push(ev.ratio);
+              frSigs.push(ev.sig);
+              frTips.push(Number.isFinite(ev.cur) ? `FR (${shortTf(tfK)}): ${ev.cur >= 0 ? '+' : ''}${(ev.cur * 100).toFixed(3)}% (8-Bar Ort)` : 'Veri yok');
+            }
+
+            const specialOk = evalSpecialCondition(al, closed, frame);
+
+            hits.push({
+              sym: market.s,
+              priceStr: watchPriceLabel(fmtWatchPrice(candle.c, candle.c < 1 ? 8 : 2)),
+              chg,
+              chgStr: `${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%`,
+              indDir: indRes.dir, indText: indRes.text,
+              metricDir: metRes.dir, metricText: metRes.text,
+              dataDir: datRes.dir, dataText: datRes.text,
+              volVals, volRatios, volSigs, volTips, volStrs: volVals.map(fmtCompactVal),
+              oiVals, oiRatios, oiSigs, oiTips, oiStrs: oiVals.map(fmtCompactVal),
+              frVals, frRatios, frSigs, frTips, frStrs: frVals.map(fv => Number.isFinite(fv) ? `${fv >= 0 ? '+' : ''}${(fv * 100).toFixed(2)}%` : '—'),
+              specialOk
+            });
+          }
+        } catch (_) {}
+      }
+      applyRadarAlarmHits(al, hits);
+    } catch (_) {}
+  }
+
+  window.pcNotifyRadarAlarmHits = (alarmId, hitsList) => {
+    const al = radarAlarms.find(a => a.id === alarmId) || radarAlarms[0];
+    if (al) applyRadarAlarmHits(al, hitsList || []);
+  };
+
+  function openAlarmNamePrompt() {
+    const exVal = elEx.value;
+    const tfVal = elTf.value;
+    const indVal = elInd.value;
+    const metVal = elMetric.value;
+    const datVal = elData.value;
+    const hasSpecial = Boolean(elSpInd?.value && elSpFn1?.value && elSpOp?.value && elSpFn2?.value);
+    if (!exVal || !tfVal) {
+      if (!exVal) scanBlink2($('#sc-dd-exchange'));
+      if (!tfVal) scanBlink2($('#sc-dd-tf'));
+      if (typeof toast === 'function') toast('Alarm kurmak için Borsa ve Zaman seçimi zorunludur.');
+      return;
+    }
+    if (!indVal && !metVal && !datVal && !hasSpecial) {
+      scanBlink2($('#sc-dd-ind'));
+      scanBlink2($('#sc-dd-metric'));
+      scanBlink2($('#sc-dd-data'));
+      if (typeof toast === 'function') toast('Gösterge, Metrik, Veri veya Özel Koşul seçeneklerinden en az birini seçmelisiniz.');
+      return;
+    }
+    if (!nameModal || !nameInput) return;
+    nameInput.value = '';
+    nameModal.hidden = false;
+    setTimeout(() => nameInput.focus(), 30);
+  }
+
+  function confirmCreateAlarm() {
+    const rawName = (nameInput?.value || '').trim();
+    if (!rawName) {
+      nameInput?.focus();
+      scanBlink2(nameInput);
+      return;
+    }
+    if (nameModal) nameModal.hidden = true;
+    const exVal = elEx.value;
+    const listRaw = elList.value;
+    const tfVal = elTf.value;
+    const indVal = elInd.value;
+    const metVal = elMetric.value;
+    const datVal = elData.value;
+    const exLabel = elEx.selectedOptions[0]?.textContent || exVal;
+    const al = {
+      id: 'ral_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      name: rawName,
+      quote: elQuote?.value ?? 'USDT',
+      createdAt: Date.now(),
+      active: true,
+      open: true,
+      exchange: exVal,
+      exchangeLabel: exLabel,
+      exchangeShort: exLabel.split(' ')[0],
+      listId: (!listRaw || listRaw === '__catalog__') ? '' : listRaw,
+      listLabel: (listRaw && listRaw !== '__catalog__') ? (elList.selectedOptions[0]?.textContent || '') : '',
+      tf: tfVal,
+      ind: indVal,
+      indConds: condState.ind.conds.slice(),
+      indShort: indVal ? (shortIndName(elInd.selectedOptions[0]?.textContent || '') + (condState.ind.conds.length ? ` (${condState.ind.conds.join(',')})` : '')) : '',
+      metric: metVal,
+      metricConds: condState.metric.conds.slice(),
+      metricShort: metVal ? ((SHORT_METRIC[metVal] || metVal) + (condState.metric.conds.length ? ` (${condState.metric.conds.join(',')})` : '')) : '',
+      data: datVal,
+      dataConds: condState.data.conds.slice(),
+      dataShort: datVal ? ((SHORT_DATA[datVal] || datVal) + (condState.data.conds.length ? ` (${condState.data.conds.join(',')})` : '')) : '',
+      volTfs: colTfCfg.vol.slots.slice(),
+      oiTfs: colTfCfg.oi.slots.slice(),
+      frTfs: colTfCfg.funding.slots.slice(),
+      spInd: elSpInd?.value || '',
+      spIndShort: elSpInd?.value ? shortIndName(elSpInd.selectedOptions[0]?.textContent || '') : '',
+      spFn1: elSpFn1?.value || '',
+      spFn1Lbl: elSpFn1?.value ? (elSpFn1.selectedOptions[0]?.textContent || '') : '',
+      spOp: elSpOp?.value || '',
+      spFn2: elSpFn2?.value || '',
+      spFn2Lbl: elSpFn2?.value ? (elSpFn2.selectedOptions[0]?.textContent || '') : '',
+      triggeredCount: 0,
+      hits: []
+    };
+    radarAlarms.unshift(al);
+    saveRadarAlarms();
+    renderRadarAlarms();
+    evaluateRadarAlarm(al);
+  }
+
+  alarmCreateBtn.addEventListener('click', (e) => { e.preventDefault(); openAlarmNamePrompt(); });
+  nameSave?.addEventListener('click', confirmCreateAlarm);
+  nameCancel?.addEventListener('click', () => { if (nameModal) nameModal.hidden = true; });
+  nameModal?.addEventListener('click', (e) => { if (e.target === nameModal) nameModal.hidden = true; });
+  nameInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); confirmCreateAlarm(); }
+    else if (e.key === 'Escape') { e.preventDefault(); if (nameModal) nameModal.hidden = true; }
+  });
+
+  alarmsGrid.addEventListener('click', (e) => {
+    const symEl = e.target.closest('[data-alarm-sym]');
+    if (symEl) {
+      e.stopPropagation();
+      const sym = symEl.dataset.alarmSym;
+      const m = typeof resolveSym === 'function' ? resolveSym(sym) : null;
+      if (m) {
+        pickSym(rememberSelectedMarket(m));
+        if (mobileDockMedia.matches) setDockPanel('scan', false);
+      }
+      return;
+    }
+    const actBtn = e.target.closest('[data-al-act]');
+    if (actBtn) {
+      e.stopPropagation();
+      const blk = actBtn.closest('.sc-alarm-block[data-alarm-id]');
+      const id = blk?.dataset.alarmId;
+      const al = radarAlarms.find(a => a.id === id);
+      if (!al) return;
+      const act = actBtn.dataset.alAct;
+      if (act === 'del') {
+        radarAlarms = radarAlarms.filter(a => a.id !== id);
+        saveRadarAlarms();
+        renderRadarAlarms();
+      } else if (act === 'toggle') {
+        al.active = !al.active;
+        saveRadarAlarms();
+        renderRadarAlarms();
+      } else if (act === 'check') {
+        evaluateRadarAlarm(al);
+      }
+      return;
+    }
+    const sum = e.target.closest('.sc-alarm-sum[data-toggle-open]');
+    if (sum) {
+      const blk = sum.closest('.sc-alarm-block[data-alarm-id]');
+      const id = blk?.dataset.alarmId;
+      const al = radarAlarms.find(a => a.id === id);
+      if (al) {
+        al.open = !al.open;
+        saveRadarAlarms();
+        blk.classList.toggle('open', al.open);
+      }
+    }
+  });
+
+  elTf?.addEventListener('mousedown', () => {
+    const favTfPairs = getFavTfCatalog().map(tf => [tf.k, shortTf(tf.k)]);
+    if (elTf.value && !favTfPairs.some(p => p[0] === elTf.value)) {
+      favTfPairs.unshift([elTf.value, shortTf(elTf.value)]);
+    }
+    fillSel(elTf, favTfPairs);
+  });
+
+  [elEx, elList, elTf, elInd, elMetric, elData, elSpFn2].forEach(sel => {
+    sel?.addEventListener('change', () => {
+      const hasSp = Boolean(elSpInd?.value && elSpFn1?.value && elSpOp?.value && elSpFn2?.value);
+      if (elEx.value && elTf.value && (elInd.value || elMetric.value || elData.value || hasSp)) {
+        scanBlink2(alarmCreateBtn);
+      }
+    });
+  });
+
+  setInterval(() => {
+    for (const al of radarAlarms) {
+      if (al.active) evaluateRadarAlarm(al);
+    }
+  }, 45000);
+
+  syncScanBarOptions();
+  renderRadarAlarms();
+})();
 
 /* Simulated trades use immutable journal snapshots once the drawing fills. */
 if (!Array.isArray(state.journal)) state.journal = [];
