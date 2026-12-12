@@ -31034,25 +31034,85 @@ export default {
   function openAiSimTradeInJournal(hit, aiEv, radarAl) {
     if (!hit || !hit.sym || !Array.isArray(state.journal)) return null;
     const sym = String(hit.sym).trim().toUpperCase();
-    // Skip if already an OPEN AI simulated trade for this symbol
-    const existingOpen = state.journal.find(r => r && r.source === 'ai_sim' && r.status === 'open' && normPairKey(r.sym) === normPairKey(sym));
-    if (existingOpen) return existingOpen;
+    const MAX_AI_BUYS = 3;
+    const ADD_NOTIONAL = 100; // Her alımda $100 varsayımsal işlem
 
-    let entry = parsePriceNumber(aiEv?.rrPlan?.entry)
+    let curPrice = parsePriceNumber(aiEv?.rrPlan?.entry)
       || parsePriceNumber(hit.rrPlan?.entry)
       || parsePriceNumber(hit.priceStr)
       || parsePriceNumber(typeof T !== 'undefined' ? T[sym]?.p : NaN);
-    if (!Number.isFinite(entry) && typeof curSym !== 'undefined' && curSym && normPairKey(curSym.s) === normPairKey(sym) && Array.isArray(bars) && bars.length) {
-      entry = parsePriceNumber(bars[bars.length - 1]?.c);
+    if (!Number.isFinite(curPrice) && typeof curSym !== 'undefined' && curSym && normPairKey(curSym.s) === normPairKey(sym) && Array.isArray(bars) && bars.length) {
+      curPrice = parsePriceNumber(bars[bars.length - 1]?.c);
     }
-    if (!Number.isFinite(entry) || entry <= 0) return null;
+    if (!Number.isFinite(curPrice) || curPrice <= 0) return null;
 
-    const stop = parsePriceNumber(aiEv?.rrPlan?.sl) || Number((entry * 0.98).toFixed(entry < 1 ? 8 : 4));
-    const target = parsePriceNumber(aiEv?.rrPlan?.tp1) || Number((entry * 1.04).toFixed(entry < 1 ? 8 : 4));
-    const notional = 100; // $100 varsayımsal işlem tutarı
-    const qty = notional / entry;
-    const riskCash = Math.max(0, (entry - stop) * qty);
-    const tradeRisk = entry > 0 ? ((entry - stop) / entry) * 100 : 2;
+    const conf = Number(aiEv?.confidence || 0);
+    const rrSl = parsePriceNumber(aiEv?.rrPlan?.sl);
+    const rrTp1 = parsePriceNumber(aiEv?.rrPlan?.tp1);
+    const rrTp2 = parsePriceNumber(aiEv?.rrPlan?.tp2);
+    const estAtr = (Number.isFinite(rrSl) && rrSl < curPrice) ? ((curPrice - rrSl) / 1.5) : (curPrice * 0.015);
+    const dec = curPrice < 1 ? 8 : 4;
+
+    const existingOpen = state.journal.find(r => r && r.source === 'ai_sim' && r.status === 'open' && normPairKey(r.sym) === normPairKey(sym));
+    if (existingOpen) {
+      const curBuys = Number(existingOpen.buyCount || 1);
+      // Bir paritede en fazla 3 alım yapılabilir ve ek alım yalnızca sinyal gücü > %95 ise gerçekleşir
+      if (curBuys >= MAX_AI_BUYS || !(conf > 95)) {
+        return existingOpen;
+      }
+      const addQty = ADD_NOTIONAL / curPrice;
+      const prevQty = Number.isFinite(existingOpen.qty) && existingOpen.qty > 0 ? existingOpen.qty : ((existingOpen.value || 100) / existingOpen.entry);
+      const prevCost = existingOpen.entry * prevQty;
+      const newQty = prevQty + addQty;
+      const newAvgEntry = Number(((prevCost + ADD_NOTIONAL) / newQty).toFixed(dec));
+      const newValue = Number((Number(existingOpen.value || 100) + ADD_NOTIONAL).toFixed(2));
+      const newBuyCount = curBuys + 1;
+
+      // Yeni maliyet ortalamasına göre yeni Stop-Loss ve yeni Parçalı Kâr (TP1 / TP2) planı
+      const newStop = Number(Math.max(0, newAvgEntry - Math.max(newAvgEntry * 0.014, estAtr * 1.35)).toFixed(dec));
+      const newTp1 = Number((newAvgEntry + Math.max(newAvgEntry * 0.024, estAtr * 1.8)).toFixed(dec));
+      const newTp2 = Number((newAvgEntry + Math.max(newAvgEntry * 0.042, estAtr * 3.0)).toFixed(dec));
+      const riskCash = Math.max(0, (newAvgEntry - newStop) * newQty);
+      const tradeRisk = newAvgEntry > 0 ? ((newAvgEntry - newStop) / newAvgEntry) * 100 : 2;
+      const acct = Number.isFinite(existingOpen.account) && existingOpen.account > 0 ? existingOpen.account : 1000;
+
+      existingOpen.entry = newAvgEntry;
+      existingOpen.value = newValue;
+      existingOpen.qty = newQty;
+      existingOpen.buyCount = newBuyCount;
+      existingOpen.maxBuys = MAX_AI_BUYS;
+      existingOpen.stop = newStop;
+      existingOpen.target = newTp1;
+      existingOpen.tp1 = newTp1;
+      existingOpen.tp2 = newTp2;
+      existingOpen.tp1Taken = false;
+      existingOpen.mark = curPrice;
+      existingOpen.pnl = Number((((existingOpen.realizedPartialPnl || 0) + (curPrice - newAvgEntry) * newQty)).toFixed(2));
+      existingOpen.riskCash = riskCash;
+      existingOpen.tradeRisk = tradeRisk;
+      existingOpen.accountRisk = (riskCash / acct) * 100;
+      existingOpen.aiGrade = aiEv?.grade || existingOpen.aiGrade || 'A+';
+      existingOpen.aiConfidence = conf;
+      if (!Array.isArray(existingOpen.buyHistory)) {
+        existingOpen.buyHistory = [{ price: existingOpen.entry, value: 100, at: existingOpen.entryAt || Date.now() }];
+      }
+      existingOpen.buyHistory.push({ price: curPrice, value: ADD_NOTIONAL, qty: addQty, conf, at: Date.now() });
+      existingOpen.note = `AI ${existingOpen.aiGrade} (%${conf}) · ${newBuyCount}/${MAX_AI_BUYS} Alım · Ort:${fmtAiPrice(newAvgEntry)} · TP1:${fmtAiPrice(newTp1)} / TP2:${fmtAiPrice(newTp2)}`;
+
+      saveState();
+      if (typeof renderJournal === 'function') renderJournal();
+      if (typeof toast === 'function') {
+        toast(`➕ AI Ek Alım (${newBuyCount}/${MAX_AI_BUYS}): ${sym} +$${ADD_NOTIONAL} · Yeni Ort: ${fmtAiPrice(newAvgEntry)} · SL: ${fmtAiPrice(newStop)} · TP1: ${fmtAiPrice(newTp1)} / TP2: ${fmtAiPrice(newTp2)}`);
+      }
+      return existingOpen;
+    }
+
+    const stop = Number.isFinite(rrSl) ? rrSl : Number((curPrice * 0.98).toFixed(dec));
+    const tp1 = Number.isFinite(rrTp1) ? rrTp1 : Number((curPrice * 1.03).toFixed(dec));
+    const tp2 = Number.isFinite(rrTp2) ? rrTp2 : Number((curPrice * 1.055).toFixed(dec));
+    const qty = ADD_NOTIONAL / curPrice;
+    const riskCash = Math.max(0, (curPrice - stop) * qty);
+    const tradeRisk = curPrice > 0 ? ((curPrice - stop) / curPrice) * 100 : 2;
     const baseAcct = Number.isFinite(state.journalSize) && state.journalSize > 0 ? state.journalSize : 1000;
     const closedAiPnl = state.journal.filter(r => r && r.source === 'ai_sim' && r.status === 'closed' && Number.isFinite(r.pnl)).reduce((s, r) => s + r.pnl, 0);
     const account = Math.max(100, baseAcct + closedAiPnl);
@@ -31066,15 +31126,22 @@ export default {
       side: 'LONG',
       status: 'open',
       reason: 'open',
-      entry,
+      entry: curPrice,
       entryAt: Date.now(),
       stop,
-      target,
+      target: tp1,
+      tp1,
+      tp2,
+      tp1Taken: false,
+      realizedPartialPnl: 0,
+      buyCount: 1,
+      maxBuys: MAX_AI_BUYS,
+      buyHistory: [{ price: curPrice, value: ADD_NOTIONAL, qty, conf, at: Date.now() }],
       exit: null,
       t: null,
-      mark: entry,
+      mark: curPrice,
       pnl: 0,
-      value: notional,
+      value: ADD_NOTIONAL,
       qty,
       quote: 'USD',
       riskCash,
@@ -31082,8 +31149,8 @@ export default {
       account,
       accountRisk,
       aiGrade: aiEv?.grade || 'A',
-      aiConfidence: aiEv?.confidence || 0,
-      note: `AI ${aiEv?.grade || 'A'} (%${aiEv?.confidence || 0}) · ${radarAl?.name || 'Piyasa Radarı'} · $100 Sim`
+      aiConfidence: conf,
+      note: `AI ${aiEv?.grade || 'A'} (%${conf}) · 1/${MAX_AI_BUYS} Alım · TP1:${fmtAiPrice(tp1)} / TP2:${fmtAiPrice(tp2)}`
     };
     state.journal.unshift(trade);
     saveState();
@@ -31105,25 +31172,47 @@ export default {
       }
       if (!Number.isFinite(liveP) || liveP <= 0) continue;
       row.mark = liveP;
-      const qty = Number.isFinite(row.qty) && row.qty > 0 ? row.qty : (100 / row.entry);
-      if (Number.isFinite(row.target) && liveP >= row.target) {
+      const qty = Number.isFinite(row.qty) && row.qty > 0 ? row.qty : ((row.value || 100) / row.entry);
+      const hasTwoTargets = Number.isFinite(row.tp1) && Number.isFinite(row.tp2) && row.tp2 > row.tp1;
+
+      // Parçalı Kâr 1 (TP1): %50 pozisyonu kârda kapat, stop'u maliyete çek, kalan %50 için TP2'yi hedefle
+      if (hasTwoTargets && !row.tp1Taken && liveP >= row.tp1 && liveP < row.tp2) {
+        const halfQty = qty * 0.5;
+        const partPnl = Number(((row.tp1 - row.entry) * halfQty).toFixed(2));
+        row.realizedPartialPnl = Number(((row.realizedPartialPnl || 0) + partPnl).toFixed(2));
+        row.qty = qty - halfQty;
+        row.value = Number((Number(row.value || 100) * 0.5).toFixed(2));
+        row.tp1Taken = true;
+        row.stop = Math.max(Number(row.stop || 0), row.entry); // Stop -> Maliyet (Break-even)
+        row.target = row.tp2;
+        row.pnl = Number((row.realizedPartialPnl + (liveP - row.entry) * row.qty).toFixed(2));
+        row.note = `TP1 Alındı (+$${partPnl.toFixed(2)}) · ${row.buyCount || 1}/3 Alım · SL→Maliyet · Hedef TP2:${fmtAiPrice(row.tp2)}`;
+        changed = true;
+        if (typeof toast === 'function') toast(`💰 Parçalı Kâr (TP1): ${sym} %50 kapandı (+$${partPnl.toFixed(2)}) · SL maliyete çekildi`);
+        continue;
+      }
+
+      const finalTarget = hasTwoTargets ? row.tp2 : row.target;
+      if (Number.isFinite(finalTarget) && liveP >= finalTarget) {
+        const remPnl = (finalTarget - row.entry) * qty;
         row.status = 'closed';
         row.reason = 'target';
-        row.exit = row.target;
+        row.exit = finalTarget;
         row.t = Date.now();
-        row.pnl = Number(((row.target - row.entry) * qty).toFixed(2));
+        row.pnl = Number(((row.realizedPartialPnl || 0) + remPnl).toFixed(2));
         changed = true;
         notifyAiSimTradeClosed(row);
       } else if (Number.isFinite(row.stop) && liveP <= row.stop) {
+        const remPnl = (row.stop - row.entry) * qty;
         row.status = 'closed';
         row.reason = 'stop';
         row.exit = row.stop;
         row.t = Date.now();
-        row.pnl = Number(((row.stop - row.entry) * qty).toFixed(2));
+        row.pnl = Number(((row.realizedPartialPnl || 0) + remPnl).toFixed(2));
         changed = true;
         notifyAiSimTradeClosed(row);
       } else {
-        const nextPnl = Number(((liveP - row.entry) * qty).toFixed(2));
+        const nextPnl = Number(((row.realizedPartialPnl || 0) + (liveP - row.entry) * qty).toFixed(2));
         if (nextPnl !== row.pnl || row.mark !== liveP) {
           row.pnl = nextPnl;
           changed = true;
@@ -32488,7 +32577,7 @@ function renderJournalRows(trades) {
     const isAiSim=trade.source==='ai_sim';
     const liveAiMark=isAiSim ? ((typeof T!=='undefined' && Number.isFinite(T[trade.sym]?.p)) ? T[trade.sym].p : (trade.sym===curSym?.s && bars.length ? bars.at(-1)?.c : trade.mark)) : null;
     const mark=isAiSim ? (liveAiMark ?? trade.mark ?? trade.entry) : paper ? paperTradeMark(trade) : onChart ? (bars.at(-1)?.c ?? trade.mark) : trade.mark;
-    const pnl=trade.status==='closed' ? trade.pnl : trade.status==='open' ? (isAiSim ? ((mark - trade.entry) * (trade.qty || (100 / (trade.entry || 1)))) : paper ? paperOpenPnl(trade,mark) : journalPnl(trade,mark)) : null;
+    const pnl=trade.status==='closed' ? trade.pnl : trade.status==='open' ? (isAiSim ? ((trade.realizedPartialPnl || 0) + (mark - trade.entry) * (trade.qty || ((trade.value || 100) / (trade.entry || 1)))) : paper ? paperOpenPnl(trade,mark) : journalPnl(trade,mark)) : null;
     const source=isAiSim ? 'Yapay Zeka ($100 Sim)' : paper ? 'Deneme · '+paperTypeNames[trade.kind]
       : trade.source==='indicator' ? trade.title : trade.source==='projection' ? 'Long/Short' : 'Elle kayıt';
     const status=journalLabels[trade.reason || trade.status] || '—';
@@ -32496,7 +32585,9 @@ function renderJournalRows(trades) {
     const qtyTxt=Number.isFinite(trade.qty) ? fmt(trade.qty, trade.qty >= 1 ? 2 : 6) : '—';
     const liveDispPrice=trade.status==='closed' ? (trade.exit ?? mark) : (mark ?? trade.entry);
     const pnlPctTxt=(isAiSim && pnl!=null && trade.value>0) ? ` <small style="opacity:.8">(${pnl>=0?'+':''}${((pnl/trade.value)*100).toFixed(2)}%)</small>` : '';
-    return `<tr><td><button type="button" class="j-sym-link" data-jsym="${esc(trade.sym)}" title="Üstteki grafikte aç">${esc(trade.sym)}</button></td>
+    const buyTag=(isAiSim && Number(trade.buyCount || 1) >= 1) ? ` <span class="sc-badge ${trade.buyCount>=3?'ai-aplus':'ai-rank'}" title="Kademeli alım sayısı (maks. 3)">${trade.buyCount||1}/3</span>` : '';
+    const tp1Tag=(isAiSim && trade.tp1Taken) ? ` <span class="sc-badge al" title="Parçalı kâr (TP1) alındı, stop maliyete çekildi">TP1✓</span>` : '';
+    return `<tr><td><button type="button" class="j-sym-link" data-jsym="${esc(trade.sym)}" title="Üstteki grafikte aç">${esc(trade.sym)}</button>${buyTag}${tp1Tag}</td>
       <td class="${trade.side==='LONG'?'up':'down'}">${esc(trade.side)}</td>
       <td>${status}</td>
       <td class="j-amount ${pnl==null?'':pnl>=0?'up':'down'}">${journalMoney(pnl,unit,true)}${pnlPctTxt}</td>
