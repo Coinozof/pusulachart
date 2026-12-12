@@ -1608,6 +1608,7 @@ body.sc-col-resizing,body.sc-col-resizing *{cursor:col-resize!important;user-sel
 .sc-br-row{display:flex;align-items:center;gap:5px}
 .sc-br-actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;padding-top:4px;border-top:1px dashed var(--line)}
 .sc-br-log{font:500 10px/1.35 var(--mono);color:var(--muted);max-height:76px;overflow:auto;padding:4px 6px;border-radius:5px;background:var(--panel);border:1px solid var(--line)}
+.j-sym-link{background:none;border:0;padding:0;margin:0;color:var(--fg);font:750 11.5px/1.2 var(--font);cursor:pointer;text-align:left}.j-sym-link:hover{color:var(--accent);text-decoration:underline}.j-live-price{font-variant-numeric:tabular-nums;font-weight:650}
 .tva-ai-btn{border-color:rgba(139,92,246,.55)!important;color:#a78bfa!important;background:rgba(139,92,246,.1)!important;font-weight:700!important}
 .tva-ai-btn:hover,.tva-ai-btn.on{background:linear-gradient(135deg,#7c3aed,#2563eb)!important;color:#fff!important;border-color:#7c3aed!important}
 .tva-ai-panel{padding:8px 10px;border-radius:7px;background:linear-gradient(135deg,rgba(124,58,237,.14),rgba(37,99,235,.1));border:1px solid rgba(124,58,237,.45);font-size:11px;line-height:1.4;color:var(--fg);display:flex;flex-direction:column;gap:5px}
@@ -31091,7 +31092,7 @@ export default {
         row.t = Date.now();
         row.pnl = Number(((row.target - row.entry) * qty).toFixed(2));
         changed = true;
-        if (typeof toast === 'function') toast(`🎯 AI Simülasyon Hedef (TP): ${sym} +$${row.pnl.toFixed(2)}`);
+        notifyAiSimTradeClosed(row);
       } else if (Number.isFinite(row.stop) && liveP <= row.stop) {
         row.status = 'closed';
         row.reason = 'stop';
@@ -31099,10 +31100,13 @@ export default {
         row.t = Date.now();
         row.pnl = Number(((row.stop - row.entry) * qty).toFixed(2));
         changed = true;
-        if (typeof toast === 'function') toast(`⛔ AI Simülasyon Stop (SL): ${sym} -$${Math.abs(row.pnl).toFixed(2)}`);
+        notifyAiSimTradeClosed(row);
       } else {
         const nextPnl = Number(((liveP - row.entry) * qty).toFixed(2));
-        if (nextPnl !== row.pnl) { row.pnl = nextPnl; changed = true; }
+        if (nextPnl !== row.pnl || row.mark !== liveP) {
+          row.pnl = nextPnl;
+          changed = true;
+        }
       }
     }
     if (changed) {
@@ -31115,7 +31119,104 @@ export default {
   }
   window.pcUpdateAiSimTrades = updateAiSimJournalTrades;
 
-  setInterval(() => { updateAiSimJournalTrades(); }, 5000);
+  // === İşlem Kapanışına Özel Ayrı Bildirim Fonksiyonu ===
+  function fmtTradeDuration(ms) {
+    const sec = Math.max(1, Math.round((Number(ms) || 0) / 1000));
+    if (sec < 60) return `${sec} sn`;
+    const min = Math.floor(sec / 60);
+    if (min < 60) return `${min} dk`;
+    const hr = Math.floor(min / 60);
+    const remMin = min % 60;
+    return remMin ? `${hr}s ${remMin}dk` : `${hr}s`;
+  }
+
+  function notifyAiSimTradeClosed(trade) {
+    if (!trade || !trade.sym) return null;
+    const sym = String(trade.sym).toUpperCase();
+    const isTarget = trade.reason === 'target' || Number(trade.pnl) >= 0;
+    const pnl = Number(trade.pnl || 0);
+    const pnlPct = trade.value > 0 ? (pnl / trade.value) * 100 : 0;
+    const sign = pnl >= 0 ? '+' : '-';
+    const durTxt = trade.entryAt && trade.t ? fmtTradeDuration(trade.t - trade.entryAt) : '—';
+    const title = isTarget
+      ? `🎯 İşlem Kapandı (HEDEF) · ${sym} (${sign}$${Math.abs(pnl).toFixed(2)})`
+      : `⛔ İşlem Kapandı (STOP) · ${sym} (${sign}$${Math.abs(pnl).toFixed(2)})`;
+    const body = `Giriş: ${fmtAiPrice(trade.entry)} → Çıkış: ${fmtAiPrice(trade.exit)} · K/Z: ${sign}$${Math.abs(pnl).toFixed(2)} (${pnlPct >= 0 ? '+' : ''}${pnlPct.toFixed(2)}%) · Büyüklük: $${Number(trade.value || 100).toFixed(0)} · Süre: ${durTxt}`;
+    const payload = {
+      id: 'close_' + (trade.id || Date.now()),
+      eventId: 'close_' + (trade.id || (sym + '_' + Date.now())),
+      kind: 'trade_closed',
+      outcome: isTarget ? 'TARGET' : 'STOP',
+      title,
+      body,
+      sym,
+      entry: trade.entry,
+      exit: trade.exit,
+      pnl,
+      pnlPct: Number(pnlPct.toFixed(2)),
+      aiGrade: trade.aiGrade || 'A',
+      aiConfidence: trade.aiConfidence || 0,
+      at: Date.now(),
+      originTab: window.__pcTabId
+    };
+    try { aiAlarmBC?.postMessage(payload); } catch (_) {}
+    try { localStorage.setItem(AI_ALARM_STORAGE_KEY, JSON.stringify(payload)); } catch (_) {}
+    try {
+      if (aiBridgeCfg?.devOn !== false && typeof systemAlarmNotification === 'function') {
+        void systemAlarmNotification(title, body, { id: payload.id, sym, notify: { sound: aiBridgeCfg?.devSound !== false } });
+      }
+    } catch (_) {}
+    try { if (aiBridgeCfg?.devOn !== false && aiBridgeCfg?.devSound !== false && typeof playAlarmSound === 'function') playAlarmSound(); } catch (_) {}
+    try {
+      if (Array.isArray(state.alarmHistory)) {
+        state.alarmHistory.unshift({ id: payload.id, kind: 'trade_closed', sym, name: isTarget ? 'Hedef (TP) Kapanış' : 'Stop-Loss Kapanış', message: body, t: Date.now() });
+        state.alarmHistory = state.alarmHistory.slice(0, 80);
+        saveState();
+      }
+    } catch (_) {}
+    updateRightRailAlarmBadge(true);
+    if (typeof toast === 'function') toast(`${title} · ${body}`);
+    window.__pcLastTradeCloseNotification = payload;
+    if (typeof dispatchExternalBridgeChannels === 'function') {
+      void dispatchExternalBridgeChannels(payload);
+    }
+    return payload;
+  }
+  window.pcNotifyAiSimTradeClosed = notifyAiSimTradeClosed;
+
+  // 3 saniyede bir açık AI simülasyon işlemleri için canlı fiyat çek ve anlık K/Z güncelle
+  let aiSimPricePollBusy = false;
+  async function pollLivePricesForAiSimTrades() {
+    if (aiSimPricePollBusy || !Array.isArray(state.journal)) return;
+    const openSyms = [...new Set(
+      state.journal.filter(r => r && r.source === 'ai_sim' && r.status === 'open' && r.sym)
+        .map(r => String(r.sym).toUpperCase().replace(/\.P$/i, ''))
+    )];
+    if (!openSyms.length) return;
+    aiSimPricePollBusy = true;
+    const priceMap = {};
+    try {
+      const binSyms = openSyms.filter(s => /^[A-Z0-9]{4,20}$/.test(s));
+      if (binSyms.length && typeof fetchJson === 'function') {
+        const url = `https://api.binance.com/api/v3/ticker/price?symbols=${encodeURIComponent(JSON.stringify(binSyms))}`;
+        const rows = await fetchJson(url, 2500).catch(() => null);
+        if (Array.isArray(rows)) {
+          for (const r of rows) {
+            const p = Number(r?.price);
+            if (r?.symbol && Number.isFinite(p) && p > 0) {
+              priceMap[r.symbol.toUpperCase()] = p;
+              if (typeof T !== 'undefined' && T[r.symbol.toUpperCase()]) T[r.symbol.toUpperCase()].p = p;
+            }
+          }
+        }
+      }
+    } catch (_) {}
+    finally { aiSimPricePollBusy = false; }
+    updateAiSimJournalTrades(priceMap);
+  }
+  window.pcPollAiSimLivePrices = pollLivePricesForAiSimTrades;
+
+  setInterval(() => { void pollLivePricesForAiSimTrades(); }, 3000);
   setTimeout(syncBridgeFormFromCfg, 1200);
 
   setInterval(() => {
@@ -32358,6 +32459,7 @@ function renderJournalRows(trades) {
   const sortTime=trade=>trade.t ?? trade.entryAt ?? trade.submittedAt ?? trade.anchor ?? 0;
   const sorted=trades.slice().sort((a,b)=>sortTime(b)-sortTime(a));
   const hasPaper=trades.some(trade=>trade.source==='paper');
+  const hasAiSim=journalView==='backtest' || trades.some(trade=>trade.source==='ai_sim');
   const hasDeletable=trades.some(trade=>Number.isInteger(trade._jIdx));
   const rows=sorted.map(trade=>{
     const onChart=trade.source==='projection' && trade.sym===curSym.s && trade.tf===curTf.k && !replay.active && !isLoading && marketFeedOnline;
@@ -32371,10 +32473,13 @@ function renderJournalRows(trades) {
     const status=journalLabels[trade.reason || trade.status] || '—';
     const unit=esc(trade.quote);
     const qtyTxt=Number.isFinite(trade.qty) ? fmt(trade.qty, trade.qty >= 1 ? 2 : 6) : '—';
-    return `<tr><td><b>${esc(trade.sym)}</b></td>
+    const liveDispPrice=trade.status==='closed' ? (trade.exit ?? mark) : (mark ?? trade.entry);
+    const pnlPctTxt=(isAiSim && pnl!=null && trade.value>0) ? ` <small style="opacity:.8">(${pnl>=0?'+':''}${((pnl/trade.value)*100).toFixed(2)}%)</small>` : '';
+    return `<tr><td><button type="button" class="j-sym-link" data-jsym="${esc(trade.sym)}" title="Üstteki grafikte aç">${esc(trade.sym)}</button></td>
       <td class="${trade.side==='LONG'?'up':'down'}">${esc(trade.side)}</td>
       <td>${status}</td>
-      <td class="j-amount ${pnl==null?'':pnl>=0?'up':'down'}">${journalMoney(pnl,unit,true)}</td>
+      <td class="j-amount ${pnl==null?'':pnl>=0?'up':'down'}">${journalMoney(pnl,unit,true)}${pnlPctTxt}</td>
+      ${hasAiSim?`<td class="j-live-price ${pnl==null?'':pnl>=0?'up':'down'}">${price(liveDispPrice,trade.sym)}</td>`:''}
       <td>${price(trade.entry ?? trade.price,trade.sym)}</td>
       <td>${timestamp(trade.entryAt)}</td>
       <td>${price(trade.stop,trade.sym)}</td>
@@ -32391,7 +32496,7 @@ function renderJournalRows(trades) {
       ${(journalView==='all' || journalView==='backtest')?'<td>'+(trade.note?`<span class="journal-note-small" title="${esc(trade.note)}">${esc(trade.note)}</span>`:'—')+'</td>':''}
       ${hasDeletable?'<td>'+(Number.isInteger(trade._jIdx)?`<button type="button" class="j-del-btn" data-jdel="${trade._jIdx}" title="İşlemi listeden sil" aria-label="İşlemi listeden sil"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg></button>`:'')+'</td>':''}</tr>`;
   });
-  return journalTable(['Parite','Yön','Durum','Kâr / Zarar','Emir / Giriş','Giriş Tarihi','Stop','Hedef','Çıkış','Çıkış Tarihi',
+  return journalTable(['Parite','Yön','Durum','Kâr / Zarar',...(hasAiSim?['Anlık Fiyat']:[]),'Emir / Giriş','Giriş Tarihi','Stop','Hedef','Çıkış','Çıkış Tarihi',
     ...(hasPaper?['Komisyon']:[]),'Büyüklük','Miktar','İşlem Riski','Risk %','Bakiye','Bakiye Riski',...((journalView==='all' || journalView==='backtest')?['Not']:[]),...(hasDeletable?['Sil']:[])],rows);
 }
 const journalBacktestReport={catalog:null,id:'',record:null,pending:false,read:null,error:'',actionStatus:''};
@@ -32619,6 +32724,18 @@ document.addEventListener('pointerdown', e=>{
 }, true);
 $('#dockBody')?.addEventListener('scroll', closeJournalDayPopover, {passive:true});
 $('#j-list').onclick=event=>{
+  const symBtn=event.target.closest('[data-jsym]');
+  if (symBtn) {
+    event.preventDefault();
+    event.stopPropagation();
+    const sym=symBtn.dataset.jsym;
+    const m=typeof resolveSym==='function' ? resolveSym(sym) : null;
+    if (m && typeof pickSym==='function') {
+      pickSym(typeof rememberSelectedMarket==='function' ? rememberSelectedMarket(m) : m);
+      if (typeof toast==='function') toast(`📈 ${m.s} grafiği açıldı`);
+    }
+    return;
+  }
   const dayCell=event.target.closest('td[data-j-day]');
   if (dayCell && window.innerWidth<=767) {
     event.stopPropagation();
