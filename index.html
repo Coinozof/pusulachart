@@ -8767,6 +8767,11 @@ try {
     Object.keys(DEF_STATE).forEach(k => { if (p[k] !== undefined) state[k] = p[k]; });
     if (p.magnetMode === undefined && p.magnet === true) state.magnetMode = 'weak';
     state.lib = {...DEF_STATE.lib,...p.lib};
+    if (!state.lib.restoredPkg20261212) {
+      const restoreIds = new Set(['p_czf_makine_rbb_vwap','s_czf_makine_rbb_vwap','t_alphatrend','p_open_interest']);
+      if (Array.isArray(state.lib.deleted)) state.lib.deleted = state.lib.deleted.filter(id => !restoreIds.has(id));
+      state.lib.restoredPkg20261212 = true;
+    }
     state.ind = Object.assign({}, DEF_STATE.ind, p.ind || {});
     state.set = Object.assign({}, DEF_STATE.set, p.set || {}); ['stat','trade','ev'].forEach(k => { state.set[k] = Object.assign({}, DEF_STATE.set[k], (p.set && p.set[k]) || {}); });
     if (p.indCfg) Object.keys(DEF_STATE.indCfg).forEach(k => { state.indCfg[k] = Object.assign({}, DEF_STATE.indCfg[k], p.indCfg[k] || {}); });
@@ -21403,6 +21408,8 @@ function libraryItemSection(item) {
 
 function openLib() {
   $('#libModal').classList.remove('hidden');
+  const qEl = $('#libQ');
+  if (qEl) libQ = qEl.value || '';
   renderLib();
 }
 
@@ -29094,6 +29101,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
           itemId: s.item?.id || s.id,
           name: s.name,
           fullName: s.item?.name || s.name,
+          desc: s.item?.desc || '',
           conds: s.item?.code ? detectStudyConds(s) : ['AL', 'SAT'],
           isCzf: (s.item?.id === CZF_PINE_ID || s.item?.id === 's_czf_makine_rbb_vwap'),
           isAct: activeIds.has(s.item?.id || s.id)
@@ -29146,8 +29154,9 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
             return `<label class="sc-cp-chk ${cls}" data-cp-stop="1"><input type="checkbox" data-cp-id="${esc(it.id)}" data-cp-cond="${esc(c.key)}"${checked ? ' checked' : ''}>${esc(c.label)}</label>`;
           }).join('')
         : '<span class="sc-cp-none">—</span>';
-      return `<div class="sc-cp-row${isAct ? ' active' : ''}" data-cp-row="${esc(it.id)}">
-        <span class="sc-cp-name" title="${esc(it.name)}">${esc(it.name)}</span>
+      const searchHay = normTr([it.name, it.fullName, it.desc, it.itemId, it.id].filter(Boolean).join(' '));
+      return `<div class="sc-cp-row${isAct ? ' active' : ''}" data-cp-row="${esc(it.id)}" data-cp-search="${esc(searchHay)}">
+        <span class="sc-cp-name" title="${esc(it.fullName || it.name)}">${esc(it.name)}</span>
         <span class="sc-cp-chks">${chksHtml}</span>
       </div>`;
     }).join('');
@@ -29160,11 +29169,11 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     const srch = pop.querySelector('#scCpSearch');
     if (srch) {
       srch.addEventListener('input', () => {
-        const q = srch.value.trim().toLocaleLowerCase('tr-TR');
+        const qNorm = normTr(srch.value.trim());
+        const toks = qNorm ? qNorm.split(/\s+/).filter(Boolean) : [];
         for (const r of pop.querySelectorAll('.sc-cp-row')) {
-          const nm = (r.querySelector('.sc-cp-name')?.textContent || '').toLocaleLowerCase('tr-TR');
-          const tl = (r.querySelector('.sc-cp-name')?.title || '').toLocaleLowerCase('tr-TR');
-          r.style.display = (!q || nm.includes(q) || tl.includes(q)) ? '' : 'none';
+          const hay = r.dataset.cpSearch || normTr((r.querySelector('.sc-cp-name')?.textContent || '') + ' ' + (r.querySelector('.sc-cp-name')?.title || ''));
+          r.style.display = (!toks.length || toks.every(t => hay.includes(t))) ? '' : 'none';
         }
       });
     }
