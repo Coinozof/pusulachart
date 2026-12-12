@@ -4859,15 +4859,37 @@ header.top #studioData{display:none!important}
               <div class="sc-cell r2"><select id="sc-sp-fn1" aria-label="Fonksiyon 1" title="1. Gösterge fonksiyonu"><option value="">Seçiniz</option></select></div>
               <div class="sc-cell r2"><select id="sc-sp-op" aria-label="Koşul" title="Karşılaştırma koşulu">
                 <option value="">Seçiniz</option>
-                <option value="gt">&gt; Büyük</option>
-                <option value="lt">&lt; Küçük</option>
-                <option value="gte">&gt;= Büyük Eşit</option>
-                <option value="lte">&lt;= Küçük Eşit</option>
-                <option value="cross_up">↗ Yukarı Keser</option>
-                <option value="cross_dn">↘ Aşağı Keser</option>
-                <option value="eq">= Eşit</option>
+                <optgroup label="Karşılaştırma &amp; Eşik">
+                  <option value="gt">&gt; Büyük</option>
+                  <option value="lt">&lt; Küçük</option>
+                  <option value="gte">&gt;= Büyük Eşit</option>
+                  <option value="lte">&lt;= Küçük Eşit</option>
+                  <option value="eq">= Eşit</option>
+                  <option value="cross_up">↗ Yukarı Keser</option>
+                  <option value="cross_dn">↘ Aşağı Keser</option>
+                  <option value="thresh_up">⇪ Eşik Üstüne Çıktı</option>
+                  <option value="thresh_dn">⇫ Eşik Altına İndi</option>
+                </optgroup>
+                <optgroup label="Artış / Değişim Oranı">
+                  <option value="pct_inc">+% Artış Oranı (&gt;= %)</option>
+                  <option value="pct_dec">-% Düşüş Oranı (&lt;= -%)</option>
+                  <option value="rising">▲ Artıyor (N Mum)</option>
+                  <option value="falling">▼ Azalıyor (N Mum)</option>
+                </optgroup>
+                <optgroup label="Fiyata Göre Uyumsuzluk">
+                  <option value="pos_div">▲ Pozitif Uyumsuzluk (Boğa)</option>
+                  <option value="neg_div">▼ Negatif Uyumsuzluk (Ayı)</option>
+                  <option value="hid_pos_div">△ Gizli Pozitif Uyumsuzluk</option>
+                  <option value="hid_neg_div">▽ Gizli Negatif Uyumsuzluk</option>
+                </optgroup>
+                <optgroup label="Yeni Dip / Tepe Kıyaslama">
+                  <option value="new_low_up">⤓ Yeni Dip + Fn1 Yükseliyor</option>
+                  <option value="new_low_dn">⤓ Yeni Dip + Fn1 Yeni Dip</option>
+                  <option value="new_high_dn">⤒ Yeni Tepe + Fn1 Düşüyor</option>
+                  <option value="new_high_up">⤒ Yeni Tepe + Fn1 Yeni Tepe</option>
+                </optgroup>
               </select></div>
-              <div class="sc-cell r2"><select id="sc-sp-fn2" aria-label="Fonksiyon 2" title="2. Gösterge fonksiyonu"><option value="">Seçiniz</option></select></div>
+              <div class="sc-cell r2" style="display:flex;gap:2px;align-items:center"><select id="sc-sp-fn2" aria-label="Fonksiyon 2 / Değer" title="2. Fonksiyon, sabit değer, eşik veya mum sayısı" style="flex:1;min-width:0"><option value="">Seçiniz</option></select><input id="sc-sp-val" type="number" step="any" placeholder="Değer" aria-label="Sabit Değer / Eşik" style="width:52px;height:24px;padding:0 4px;border:1px solid var(--line);border-radius:4px;background:var(--panel2);color:var(--fg);font:600 10px/1 var(--font)" hidden></div>
             </div>
             <span id="scanStatus" hidden></span>
           </div>
@@ -28945,6 +28967,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   const elSpFn1 = $('#sc-sp-fn1');
   const elSpOp = $('#sc-sp-op');
   const elSpFn2 = $('#sc-sp-fn2');
+  const elSpVal = $('#sc-sp-val');
   const alarmCreateBtn = $('#scanAlarmCreateBtn');
   const nameModal = $('#scanAlarmNameModal');
   const nameInput = $('#scanAlarmNameInput');
@@ -29000,7 +29023,15 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     hh20: 'Tepe20', ll20: 'Dip20'
   };
 
-  const OP_LABELS = { gt: '>', lt: '<', gte: '>=', lte: '<=', cross_up: '↗', cross_dn: '↘', eq: '=' };
+  const OP_LABELS = {
+    gt: '>', lt: '<', gte: '>=', lte: '<=', eq: '=',
+    cross_up: '↗', cross_dn: '↘', thresh_up: '⇪Eşik', thresh_dn: '⇫Eşik',
+    pct_inc: '+%', pct_dec: '-%', rising: '▲Artıyor', falling: '▼Azalıyor',
+    pos_div: '▲Poz.Uyum', neg_div: '▼Neg.Uyum', hid_pos_div: '△GizliPoz', hid_neg_div: '▽GizliNeg',
+    new_low_up: '⤓Dip+Yüks', new_low_dn: '⤓Dip+Dip', new_high_dn: '⤒Tepe+Düş', new_high_up: '⤒Tepe+Tepe'
+  };
+  const SP_LOOKBACK_OPS = new Set(['rising','falling','pos_div','neg_div','hid_pos_div','hid_neg_div','new_low_up','new_low_dn','new_high_dn','new_high_up']);
+  const SP_PCT_OPS = new Set(['pct_inc','pct_dec']);
 
   // Signal condition definitions (AL/SAT, LONG/SHORT, BUY/SELL, etc.) for Gösterge / Metrik / Veri checkbox dropdowns
   const RADAR_SIG_PAIRS = [
@@ -29099,11 +29130,19 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     ['const:-2', '-2%'], ['const:-5', '-5%'], ['custom:', 'Sayısal Değer…']
   ];
   const COND_OP_OPTS = [
-    ['gt', '>'], ['lt', '<'], ['gte', '>='], ['lte', '<='],
-    ['cross_up', '↗ Yukarı Kes'], ['cross_dn', '↘ Aşağı Kes'], ['eq', '=']
+    ['gt', '>'], ['lt', '<'], ['gte', '>='], ['lte', '<='], ['eq', '='],
+    ['cross_up', '↗ Yukarı Kes'], ['cross_dn', '↘ Aşağı Kes'],
+    ['thresh_up', '⇪ Eşik Üstü'], ['thresh_dn', '⇫ Eşik Altı'],
+    ['pct_inc', '+% Artış Oranı'], ['pct_dec', '-% Düşüş Oranı'],
+    ['rising', '▲ Artıyor'], ['falling', '▼ Azalıyor'],
+    ['pos_div', '▲ Pozitif Uyumsuzluk'], ['neg_div', '▼ Negatif Uyumsuzluk'],
+    ['hid_pos_div', '△ Gizli Poz. Uyum.'], ['hid_neg_div', '▽ Gizli Neg. Uyum.'],
+    ['new_low_up', '⤓ Yeni Dip + Yüks.'], ['new_low_dn', '⤓ Yeni Dip + Dip'],
+    ['new_high_dn', '⤒ Yeni Tepe + Düş.'], ['new_high_up', '⤒ Yeni Tepe + Tepe']
   ];
   function hasCondRule(st) {
     if (!st || !st.fn1 || !st.op) return false;
+    if (SP_LOOKBACK_OPS.has(st.op)) return true;
     if (st.fn2 === 'custom:') return st.fn2Val !== '' && Number.isFinite(Number(st.fn2Val));
     return Boolean(st.fn2);
   }
@@ -29588,14 +29627,65 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     return [...plotFns, ...basePrices, ...levelFns];
   }
 
+  function syncSpecialFn2Options() {
+    const fns = getStudyFunctions(elSpInd?.value || '');
+    const op = elSpOp?.value || '';
+    let fn2Opts;
+    if (SP_LOOKBACK_OPS.has(op)) {
+      fn2Opts = [
+        ['lb:5', '5 Mum'], ['lb:10', '10 Mum'], ['lb:14', '14 Mum'],
+        ['lb:20', '20 Mum'], ['lb:30', '30 Mum'], ['lb:50', '50 Mum'],
+        ['custom:', 'Özel Mum Sayısı…']
+      ];
+    } else if (SP_PCT_OPS.has(op)) {
+      fn2Opts = [
+        ['const:1', '%1'], ['const:2', '%2'], ['const:3', '%3'],
+        ['const:5', '%5'], ['const:10', '%10'], ['const:20', '%20'],
+        ['custom:', 'Özel Oran (%)…']
+      ];
+    } else {
+      const extras = [
+        ['ref:prev1', 'Fn1 Önceki Mum'],
+        ['ref:sma20', 'Fn1 20 Ort.'],
+        ['ref:hh20', 'Fiyat 20 Mum Tepe'],
+        ['ref:ll20', 'Fiyat 20 Mum Dip'],
+        ['ref:hh50', 'Fiyat 50 Mum Tepe'],
+        ['ref:ll50', 'Fiyat 50 Mum Dip'],
+        ['const:0', 'Eşik: 0'],
+        ['const:20', 'Eşik: 20'],
+        ['const:30', 'Eşik: 30'],
+        ['const:50', 'Eşik: 50'],
+        ['const:70', 'Eşik: 70'],
+        ['const:80', 'Eşik: 80'],
+        ['custom:', 'Sabit Değer / Eşik…']
+      ];
+      const seen = new Set();
+      fn2Opts = [...fns, ...extras].filter(([k]) => { if (seen.has(k)) return false; seen.add(k); return true; });
+    }
+    fillSel(elSpFn2, fn2Opts);
+    if (SP_LOOKBACK_OPS.has(op) && !elSpFn2.value) elSpFn2.value = 'lb:14';
+    if (elSpVal) {
+      elSpVal.hidden = (elSpFn2?.value !== 'custom:');
+      elSpVal.placeholder = SP_LOOKBACK_OPS.has(op) ? 'Mum' : SP_PCT_OPS.has(op) ? '%' : 'Değer';
+    }
+  }
+
   function syncSpecialIndicatorFunctions() {
     const fns = getStudyFunctions(elSpInd?.value || '');
     fillSel(elSpFn1, fns);
-    fillSel(elSpFn2, fns);
+    syncSpecialFn2Options();
   }
 
   elSpInd?.addEventListener('focus', syncScanBarOptions);
   elSpInd?.addEventListener('change', syncSpecialIndicatorFunctions);
+  elSpOp?.addEventListener('change', () => { syncSpecialFn2Options(); maybeBlinkAlarmCreate(); });
+  elSpFn2?.addEventListener('change', () => {
+    if (elSpVal) {
+      elSpVal.hidden = (elSpFn2.value !== 'custom:');
+      if (!elSpVal.hidden) elSpVal.focus();
+    }
+    maybeBlinkAlarmCreate();
+  });
 
   function scanBlink2(el) {
     if (!el) return;
@@ -29744,12 +29834,10 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
 
   function evalBarMetric(code, closed, allowedConds, metricRule) {
     if (hasCondRule(metricRule)) {
-      const last = closed.length - 1, prev = last - 1;
+      const last = closed.length - 1;
       const a1 = resolveMetricDataVal(metricRule.fn1, closed, last, metricRule.fn2Val);
-      const b1 = resolveMetricDataVal(metricRule.fn2, closed, last, metricRule.fn2Val);
-      const a0 = resolveMetricDataVal(metricRule.fn1, closed, prev, metricRule.fn2Val);
-      const b0 = resolveMetricDataVal(metricRule.fn2, closed, prev, metricRule.fn2Val);
-      const ok = evalNumericOp(metricRule.op, a1, b1, a0, b0);
+      const numParam = metricRule.fn2 === 'custom:' ? Number(metricRule.fn2Val) : (metricRule.fn2?.startsWith('const:') ? Number(metricRule.fn2.slice(6)) : NaN);
+      const ok = evalAdvancedSeriesOp(metricRule.op, (i) => resolveMetricDataVal(metricRule.fn1, closed, i, metricRule.fn2Val), (i) => resolveMetricDataVal(metricRule.fn2, closed, i, metricRule.fn2Val), closed, numParam, numParam);
       const dir = (metricRule.op === 'lt' || metricRule.op === 'lte' || metricRule.op === 'cross_dn') ? 'SAT' : 'AL';
       return { ok, dir: ok ? dir : '', text: ok ? `${dir} ${Number.isFinite(a1) ? a1.toFixed(1) : ''}`.trim() : '—' };
     }
@@ -29788,12 +29876,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
 
   function evalBarData(code, closed, allowedConds, dataRule) {
     if (hasCondRule(dataRule)) {
-      const last = closed.length - 1, prev = last - 1;
-      const a1 = resolveMetricDataVal(dataRule.fn1, closed, last, dataRule.fn2Val);
-      const b1 = resolveMetricDataVal(dataRule.fn2, closed, last, dataRule.fn2Val);
-      const a0 = resolveMetricDataVal(dataRule.fn1, closed, prev, dataRule.fn2Val);
-      const b0 = resolveMetricDataVal(dataRule.fn2, closed, prev, dataRule.fn2Val);
-      const ok = evalNumericOp(dataRule.op, a1, b1, a0, b0);
+      const numParam = dataRule.fn2 === 'custom:' ? Number(dataRule.fn2Val) : (dataRule.fn2?.startsWith('const:') ? Number(dataRule.fn2.slice(6)) : NaN);
+      const ok = evalAdvancedSeriesOp(dataRule.op, (i) => resolveMetricDataVal(dataRule.fn1, closed, i, dataRule.fn2Val), (i) => resolveMetricDataVal(dataRule.fn2, closed, i, dataRule.fn2Val), closed, numParam, numParam);
       const dir = (dataRule.op === 'lt' || dataRule.op === 'lte' || dataRule.op === 'cross_dn') ? 'SAT' : 'AL';
       return { ok, dir: ok ? dir : '', text: ok ? dir : '—' };
     }
@@ -29849,13 +29933,9 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       if (!out || out.err) return { ok: false, dir: '', text: '—' };
       const lastIdx = closed.length - 1;
       if (hasCondRule(indRule)) {
-        const prevIdx = lastIdx - 1;
-        const resolveIndFn = (spec, idx) => spec === 'custom:' ? Number(indRule.fn2Val) : resolveFnVal(spec, out, closed, idx);
-        const a1 = resolveIndFn(indRule.fn1, lastIdx);
-        const b1 = resolveIndFn(indRule.fn2, lastIdx);
-        const a0 = resolveIndFn(indRule.fn1, prevIdx);
-        const b0 = resolveIndFn(indRule.fn2, prevIdx);
-        const ruleOk = evalNumericOp(indRule.op, a1, b1, a0, b0);
+        const resolveIndFn = (spec, idx) => resolveFnVal(spec, out, closed, idx, indRule.fn1, indRule.fn2Val);
+        const numParam = indRule.fn2 === 'custom:' ? Number(indRule.fn2Val) : (indRule.fn2?.startsWith('const:') ? Number(indRule.fn2.slice(6)) : NaN);
+        const ruleOk = evalAdvancedSeriesOp(indRule.op, (i) => resolveIndFn(indRule.fn1, i), (i) => resolveIndFn(indRule.fn2, i), closed, numParam, numParam);
         if (!ruleOk) return { ok: false, dir: '', text: '—' };
         if (!Array.isArray(allowedConds) || !allowedConds.length) {
           const dir = (indRule.op === 'lt' || indRule.op === 'lte' || indRule.op === 'cross_dn') ? 'SAT' : 'AL';
@@ -29907,8 +29987,10 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     }
   }
 
-  function resolveFnVal(fnSpec, out, closed, idx) {
+  function resolveFnVal(fnSpec, out, closed, idx, fn1Spec, customVal) {
     if (!fnSpec || idx < 0 || idx >= closed.length) return NaN;
+    if (fnSpec === 'custom:') return Number(customVal);
+    if (fnSpec.startsWith('lb:')) return Number(fnSpec.slice(3));
     if (fnSpec.startsWith('price:')) {
       const f = fnSpec.slice(6);
       return Number(closed[idx]?.[f]);
@@ -29918,35 +30000,125 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       const pIdx = Number(fnSpec.slice(5));
       return Number(out?.plots?.[pIdx]?.v?.[idx]);
     }
+    if (fnSpec === 'ref:prev1' && fn1Spec) return resolveFnVal(fn1Spec, out, closed, idx - 1);
+    if (fnSpec === 'ref:sma20' && fn1Spec) {
+      let sum = 0, cnt = 0;
+      for (let k = Math.max(0, idx - 19); k <= idx; k++) {
+        const v = resolveFnVal(fn1Spec, out, closed, k);
+        if (Number.isFinite(v)) { sum += v; cnt++; }
+      }
+      return cnt ? sum / cnt : NaN;
+    }
+    if (fnSpec === 'ref:hh20' || fnSpec === 'ref:hh50') {
+      const w = fnSpec === 'ref:hh50' ? 50 : 20;
+      const sl = closed.slice(Math.max(0, idx - w + 1), idx + 1);
+      return sl.length ? Math.max(...sl.map(b => Number(b.h))) : NaN;
+    }
+    if (fnSpec === 'ref:ll20' || fnSpec === 'ref:ll50') {
+      const w = fnSpec === 'ref:ll50' ? 50 : 20;
+      const sl = closed.slice(Math.max(0, idx - w + 1), idx + 1);
+      return sl.length ? Math.min(...sl.map(b => Number(b.l))) : NaN;
+    }
     return NaN;
   }
 
+  function evalAdvancedSeriesOp(op, getA, getB, closed, lbRaw, pctRaw) {
+    const last = closed.length - 1, prev = last - 1;
+    if (last < 2) return false;
+    const a1 = getA(last), a0 = getA(prev);
+    const lb = Math.max(3, Math.min(100, Math.round(Number.isFinite(lbRaw) && lbRaw > 0 ? lbRaw : 14)));
+    const winStart = Math.max(0, last - lb);
+
+    if (op === 'thresh_up') {
+      const b1 = getB(last);
+      return Number.isFinite(a0) && Number.isFinite(a1) && Number.isFinite(b1) && a0 <= b1 && a1 > b1;
+    }
+    if (op === 'thresh_dn') {
+      const b1 = getB(last);
+      return Number.isFinite(a0) && Number.isFinite(a1) && Number.isFinite(b1) && a0 >= b1 && a1 < b1;
+    }
+    if (op === 'pct_inc' || op === 'pct_dec') {
+      const thr = Number.isFinite(pctRaw) ? Math.abs(pctRaw) : Math.abs(getB(last));
+      if (!Number.isFinite(a1) || !Number.isFinite(a0) || Math.abs(a0) < 1e-12 || !Number.isFinite(thr)) return false;
+      const pct = ((a1 - a0) / Math.abs(a0)) * 100;
+      return op === 'pct_inc' ? pct >= thr : pct <= -thr;
+    }
+    if (op === 'rising' || op === 'falling') {
+      const steps = Math.max(1, Math.min(10, Math.round(Number.isFinite(lbRaw) && lbRaw > 0 ? lbRaw : 3)));
+      for (let k = last; k > Math.max(0, last - steps); k--) {
+        const cur = getA(k), pr = getA(k - 1);
+        if (!Number.isFinite(cur) || !Number.isFinite(pr)) return false;
+        if (op === 'rising' ? !(cur > pr) : !(cur < pr)) return false;
+      }
+      return true;
+    }
+    if (op === 'pos_div' || op === 'neg_div' || op === 'hid_pos_div' || op === 'hid_neg_div') {
+      if (!Number.isFinite(a1) || winStart >= last - 2) return false;
+      // Find earliest extremum in lookback window (excluding last 2 bars)
+      let priorLowIdx = -1, priorLowPx = Infinity, priorHighIdx = -1, priorHighPx = -Infinity;
+      for (let k = winStart; k <= last - 2; k++) {
+        const l = Number(closed[k]?.l), h = Number(closed[k]?.h);
+        if (Number.isFinite(l) && l < priorLowPx) { priorLowPx = l; priorLowIdx = k; }
+        if (Number.isFinite(h) && h > priorHighPx) { priorHighPx = h; priorHighIdx = k; }
+      }
+      const curL = Number(closed[last]?.l), curH = Number(closed[last]?.h);
+      if (op === 'pos_div') {
+        const pA = priorLowIdx >= 0 ? getA(priorLowIdx) : NaN;
+        return Number.isFinite(pA) && curL < priorLowPx && a1 > pA;
+      }
+      if (op === 'neg_div') {
+        const pA = priorHighIdx >= 0 ? getA(priorHighIdx) : NaN;
+        return Number.isFinite(pA) && curH > priorHighPx && a1 < pA;
+      }
+      if (op === 'hid_pos_div') {
+        const pA = priorLowIdx >= 0 ? getA(priorLowIdx) : NaN;
+        return Number.isFinite(pA) && curL > priorLowPx && a1 < pA;
+      }
+      if (op === 'hid_neg_div') {
+        const pA = priorHighIdx >= 0 ? getA(priorHighIdx) : NaN;
+        return Number.isFinite(pA) && curH < priorHighPx && a1 > pA;
+      }
+    }
+    if (op === 'new_low_up' || op === 'new_low_dn' || op === 'new_high_dn' || op === 'new_high_up') {
+      if (!Number.isFinite(a1)) return false;
+      let minPx = Infinity, maxPx = -Infinity, minA = Infinity, maxA = -Infinity;
+      for (let k = winStart; k < last; k++) {
+        const l = Number(closed[k]?.l), h = Number(closed[k]?.h), av = getA(k);
+        if (Number.isFinite(l) && l < minPx) minPx = l;
+        if (Number.isFinite(h) && h > maxPx) maxPx = h;
+        if (Number.isFinite(av)) { if (av < minA) minA = av; if (av > maxA) maxA = av; }
+      }
+      const curL = Number(closed[last]?.l), curH = Number(closed[last]?.h);
+      if (op === 'new_low_up') return curL <= minPx && a1 > minA;
+      if (op === 'new_low_dn') return curL <= minPx && a1 <= minA;
+      if (op === 'new_high_dn') return curH >= maxPx && a1 < maxA;
+      if (op === 'new_high_up') return curH >= maxPx && a1 >= maxA;
+    }
+    return evalNumericOp(op, a1, getB(last), a0, getB(prev));
+  }
+
   function evalSpecialCondition(al, closed, frame) {
-    if (!al.spInd || !al.spFn1 || !al.spOp || !al.spFn2) return false;
+    if (!al.spInd || !al.spFn1 || !al.spOp) return false;
+    if (!SP_LOOKBACK_OPS.has(al.spOp) && !al.spFn2) return false;
     const study = scannerStudies().find(s => s.id === al.spInd);
     if (!study) return false;
     try {
-      const { inputs, config } = scannerInputs(study);
-      const out = PusulaPine.run(study.item.code, closed, {
-        compatV6: study.item.compatV6, inputs, strategyConfig: config,
-        tf: frame.pine || frame.k, lastConfirmed: true, ext: () => []
-      });
-      if (!out || out.err) return false;
-      const last = closed.length - 1, prev = last - 1;
-      const a1 = resolveFnVal(al.spFn1, out, closed, last);
-      const b1 = resolveFnVal(al.spFn2, out, closed, last);
-      if (!Number.isFinite(a1) || !Number.isFinite(b1)) return false;
-      if (al.spOp === 'gt') return a1 > b1;
-      if (al.spOp === 'lt') return a1 < b1;
-      if (al.spOp === 'gte') return a1 >= b1;
-      if (al.spOp === 'lte') return a1 <= b1;
-      if (al.spOp === 'eq') return Math.abs(a1 - b1) <= Math.max(1e-8, Math.abs(b1) * 1e-4);
-      const a0 = resolveFnVal(al.spFn1, out, closed, prev);
-      const b0 = resolveFnVal(al.spFn2, out, closed, prev);
-      if (!Number.isFinite(a0) || !Number.isFinite(b0)) return false;
-      if (al.spOp === 'cross_up') return a0 <= b0 && a1 > b1;
-      if (al.spOp === 'cross_dn') return a0 >= b0 && a1 < b1;
-      return false;
+      let out = null;
+      if (study.item && study.item.code) {
+        const { inputs, config } = scannerInputs(study);
+        out = PusulaPine.run(study.item.code, closed, {
+          compatV6: study.item.compatV6, inputs, strategyConfig: config,
+          tf: frame.pine || frame.k, lastConfirmed: true, ext: () => []
+        });
+        if (!out || out.err) return false;
+      } else {
+        const f = study.field || 'c';
+        out = { plots: [{ v: closed.map(b => Number(b?.[f] ?? b?.c ?? 0)) }] };
+      }
+      const getA = (idx) => resolveFnVal(al.spFn1, out, closed, idx);
+      const getB = (idx) => resolveFnVal(al.spFn2, out, closed, idx, al.spFn1, al.spVal);
+      const numParam = al.spFn2 === 'custom:' ? Number(al.spVal) : (al.spFn2?.startsWith('lb:') ? Number(al.spFn2.slice(3)) : (al.spFn2?.startsWith('const:') ? Number(al.spFn2.slice(6)) : NaN));
+      return evalAdvancedSeriesOp(al.spOp, getA, getB, closed, numParam, numParam);
     } catch (_) {
       return false;
     }
@@ -31753,7 +31925,7 @@ export default {
     const indVal = elInd.value;
     const metVal = elMetric.value;
     const datVal = elData.value;
-    const hasSpecial = Boolean(elSpInd?.value && elSpFn1?.value && elSpOp?.value && elSpFn2?.value);
+    const hasSpecial = Boolean(elSpInd?.value && elSpFn1?.value && elSpOp?.value && (SP_LOOKBACK_OPS.has(elSpOp.value) || (elSpFn2?.value === 'custom:' ? (elSpVal?.value !== '' && Number.isFinite(Number(elSpVal.value))) : Boolean(elSpFn2?.value))));
     if (!exVal || !tfVal) {
       if (!exVal) scanBlink2($('#sc-dd-exchange'));
       if (!tfVal) scanBlink2($('#sc-dd-tf'));
@@ -31832,7 +32004,8 @@ export default {
       spFn1Lbl: elSpFn1?.value ? (elSpFn1.selectedOptions[0]?.textContent || '') : '',
       spOp: elSpOp?.value || '',
       spFn2: elSpFn2?.value || '',
-      spFn2Lbl: elSpFn2?.value ? (elSpFn2.selectedOptions[0]?.textContent || '') : '',
+      spVal: (elSpFn2?.value === 'custom:' && elSpVal) ? String(elSpVal.value).trim() : '',
+      spFn2Lbl: elSpFn2?.value === 'custom:' ? (String(elSpVal?.value || '').trim() + (SP_PCT_OPS.has(elSpOp?.value) ? '%' : SP_LOOKBACK_OPS.has(elSpOp?.value) ? 'm' : '')) : (elSpFn2?.value ? (elSpFn2.selectedOptions[0]?.textContent || '') : ''),
       triggeredCount: 0,
       hits: []
     };
