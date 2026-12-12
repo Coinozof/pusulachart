@@ -8703,7 +8703,7 @@ const DEF_STATE = {
   symKey: 'BTCUSDT', tfKey: '1G', type: 'candle', tool: 'cross', paused: false, magnet: false, magnetMode: 'off', keepDraw: false, hideInd: false, emoji: '🚀', savedDrawDef: {}, showDraw: true,
   theme: 'dark-basalt', studio: {}, customThemes: [], splitLayout: '1', splitPanes: [], splitActive: 0,
   splitSync: {symbol:false,timeframe:false,cursor:false,range:false}, splitTimeRange:null, splitViewports: [], indScale: {}, sideTab: 'watch', sideOpen: false, sideWidth: 280,
-  ind: { elliott: false, czf: true, arsiMtf: true, ma: false, ema: false, bb: false, vwap: false, rsi: false, spotTaker: false, hyperLiq: false },
+  ind: { elliott: false, nfiX8: false, czf: true, arsiMtf: true, ma: false, ema: false, bb: false, vwap: false, rsi: false, spotTaker: false, hyperLiq: false },
   indAppearance: {}, indicatorDefaults: {}, modCfg: {},
   indCfg: {
     czf: { showVwap: false, showRbb: false, showStruct: false, showTrade: true, ma1: 17, ma2: 50, ma3: 100 },
@@ -9478,6 +9478,7 @@ function setChartAttribute(element,name,value) {
 const nativeChartIndicators = [
   {key:'volume',name:'Hacim',alarm:'ind:volume',settings:true},
   {key:'elliott',name:'Elliott',color:'var(--accent)',settings:true},
+  {key:'nfiX8',name:'NFI X8',color:'var(--teal)'},
   {key:'czf',name:'CZF-MAKİNE',color:'var(--up)',alarm:'ind:czf',settings:true},
   {key:'ma',name:'MA',alarm:'ind:ma',settings:true},
   {key:'ema',name:'EMA',alarm:'ind:ema',settings:true},
@@ -10232,6 +10233,137 @@ function elliottChartResult() {
       : counts.length ? selected+'. sayım yok · '+counts.length+' geçerli' : 'Geçerli sayım yok'};
 }
 
+const nfiSource = 'https://github.com/iterativv/NostalgiaForInfinity/blob/14973b2d2ee11d2862b418990bb8c882b2377646/NostalgiaForInfinityX8.py';
+const nfiIntervals = {'5m':3e5,'15m':9e5,'1h':36e5,'4h':144e5,'1d':864e5};
+const nfiFeeds = new Map();
+let nfiWorker, nfiJob, nfiResult, nfiRequestId=0;
+
+function nfiMarket(symbol) {
+  if (!['bn','bnf'].includes(symbol?.src)) return null;
+  const parts = /^([A-Z0-9]+?)(USDT|USDC|FDUSD|TUSD|DAI|EUR|TRY)$/.exec(symbol.id);
+  if (!parts || (symbol.src==='bnf' && !['USDT','USDC'].includes(parts[2]))) return null;
+  const [,base,quote] = parts;
+  return {pair:base+'/'+quote,quote,futures:symbol.src==='bnf',btc:{src:symbol.src,id:'BTC'+quote}};
+}
+
+function nfiClosedRows(rows,frame,asOf) {
+  const duration=nfiIntervals[frame];
+  return rows.filter(row=>row.t+duration<=asOf && row.confirmed!==false && row.vKnown!==false &&
+    [row.t,row.o,row.h,row.l,row.c,row.v].every(Number.isFinite));
+}
+
+async function nfiInputSeries(symbol,frame,asOf,signal) {
+  const duration=nfiIntervals[frame], end=Math.floor(asOf/duration)*duration;
+  const key=[symbol.src,symbol.id,frame].join('/');
+  const cached=nfiFeeds.get(key);
+  if (cached?.end===end) return cached.rows;
+  const limit=frame==='5m'?1800:500;
+  const elapsed=cached ? (end-cached.end)/duration : Infinity;
+  const incremental=elapsed>0 && elapsed<=80;
+  const head=await binanceMarketKlines(symbol,frame,incremental?elapsed+4:Math.min(limit,HISTORY_PAGE_SIZE),end-1,null,true,signal);
+  let previous=incremental?cached.rows:[];
+  if (!incremental && limit>HISTORY_PAGE_SIZE && head.length>=HISTORY_PAGE_SIZE) {
+    previous=await binanceMarketKlines(symbol,frame,limit-HISTORY_PAGE_SIZE,head[0].t-1,null,true,signal);
+  }
+  const merged=new Map([...previous,...nfiClosedRows(head,frame,end)].map(row=>[row.t,row]));
+  const rows=[...merged.values()].sort((a,b)=>a.t-b.t).slice(-limit);
+  if (!rows.length || rows.at(-1).t!==end-duration) throw new Error('Son '+frame+' mumu bekleniyor.');
+  nfiFeeds.delete(key);
+  if (nfiFeeds.size>=42) nfiFeeds.delete(nfiFeeds.keys().next().value);
+  nfiFeeds.set(key,{end,rows});
+  return rows;
+}
+
+async function nfiPayload(symbol,market,asOf,signal) {
+  const shape=rows=>rows.map(({t,o,h,l,c,v})=>[t,o,h,l,c,v]);
+  const entries=(symbol,frames)=>Promise.all(frames.map(async frame=>
+    [frame,shape(await nfiInputSeries(symbol,frame,asOf,signal))]));
+  const baseFrames=Object.keys(nfiIntervals), btcFrames=['5m','4h'];
+  const isBtc=market.btc.id===symbol.id;
+  const [base,btc]=await Promise.all([entries(symbol,baseFrames),isBtc?null:entries(market.btc,btcFrames)]);
+  const baseByFrame=Object.fromEntries(base);
+  if (baseByFrame['5m'].length<=800 || baseByFrame['1d'].length<200) {
+    throw new Error('X8 için en az 801 adet 5 dk ve 200 günlük mum gerekiyor.');
+  }
+  const btcByFrame=btc?Object.fromEntries(btc):Object.fromEntries(btcFrames.map(frame=>[frame,baseByFrame[frame]]));
+  return {pair:market.pair,quote:market.quote,futures:market.futures,market:baseByFrame,btc:btcByFrame};
+}
+
+function stopNfiChart() {
+  nfiJob?.controller.abort();
+  nfiJob=null;
+  nfiResult=null;
+  nfiWorker?.terminate();
+  nfiWorker=null;
+}
+
+function failNfiChart(job,message) {
+  if (nfiJob!==job) return;
+  job.error=message;
+  sched();
+}
+
+function startNfiChart(scope,symbol,market,last) {
+  nfiJob?.controller.abort();
+  const job={id:++nfiRequestId,scope,last:last.t,controller:new AbortController()};
+  nfiJob=job;
+  nfiPayload(symbol,market,last.t+nfiIntervals['5m'],job.controller.signal).then(payload=>{
+    if (nfiJob!==job || job.controller.signal.aborted || chartMarketKey(curSym,curTf)!==scope) return;
+    if (!nfiWorker) {
+      const worker=new Worker(new URL('./nfi-x8/worker.js',document.baseURI));
+      nfiWorker=worker;
+      worker.onmessage=({data})=>{
+        const current=nfiJob;
+        if (data.id!==current?.id) return;
+        if (data.error) { failNfiChart(current,data.error); return; }
+        nfiResult={scope:current.scope,last:current.last,signals:new Map(data.signals.map(([time,side,tags])=>[time,{side,tags}]))};
+        sched();
+      };
+      worker.onerror=()=>{
+        if (nfiWorker!==worker) return;
+        worker.terminate();
+        nfiWorker=null;
+        if (nfiJob) failNfiChart(nfiJob,'X8 yüklenemedi. Göstergeyi yeniden açarak tekrar dene.');
+      };
+    }
+    nfiWorker.postMessage({id:job.id,payload});
+  }).catch(error=>{
+    if (!job.controller.signal.aborted) failNfiChart(job,error.message || 'X8 verisi alınamadı.');
+  });
+}
+
+function nfiChartResult() {
+  if (replay.active) return {status:'Canlı grafik gerekli'};
+  const market=nfiMarket(curSym);
+  if (!market) return {status:'Binance spot / USDⓈ-M gerekli'};
+  if (curTf.ms!==nfiIntervals['5m']) return {status:'5 dk zaman dilimini seç'};
+  const last=bars[latestConfirmedBarIndex(bars,curTf)];
+  if (!last) return {status:'Mum kapanışı bekleniyor'};
+  const scope=chartMarketKey(curSym,curTf);
+  if (nfiJob?.scope!==scope || nfiJob.last!==last.t) startNfiChart(scope,curSym,market,last);
+  const recent=nfiResult?.scope===scope?nfiResult:null;
+  const status=nfiJob.error || (recent?.last!==last.t?'X8 hesaplanıyor…':'5 dk · '+recent.signals.size+' giriş');
+  return {status,signals:recent?.signals};
+}
+
+function paintNfiChart(ctx,result,xOf,y,from,to,width,height) {
+  const signals=result?.signals;
+  if (!signals?.size) return;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0,0,width,height); ctx.clip();
+  for (let i=from;i<=to;i++) {
+    const bar=bars[i], signal=bar && signals.get(bar.t);
+    if (!signal) continue;
+    const side=signal.side, x=xOf(i);
+    const tip=y(side===1?bar.l:bar.h)+side*5;
+    ctx.fillStyle=chartColor(side===1?'--up':'--down');
+    ctx.beginPath();
+    ctx.moveTo(x,tip); ctx.lineTo(x-4,tip+side*7); ctx.lineTo(x+4,tip+side*7);
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+}
+
 function paintElliottCount(ctx, result, xOf, y, width, height) {
   const cfg=state.indCfg.elliott || {};
   const {points,labels,direction}=result.count;
@@ -10285,6 +10417,7 @@ function* drawChart() {
   yield;
   const priceFirst = firstPricePaintSequence===loadSeq;
   const elliott = !priceFirst && !isLoading && nativeIndicatorVisible('elliott') ? elliottChartResult() : null;
+  const nfi = !priceFirst && !isLoading && nativeIndicatorVisible('nfiX8') ? nfiChartResult() : null;
   if (!priceFirst && !isLoading) refreshSpotTakerFeeds();
   const n = bars.length, timeLabelH = 18, timeH = 32;
   const digits = state.set.prec >= 0 ? state.set.prec : curSym.d;
@@ -11035,6 +11168,7 @@ function* drawChart() {
   /* PINE: overlay=true → ana grafik; strateji işaretleri her zaman ana grafikte */
   for (const entry of pineList) if (!entry.out.behindChart) { try { yield* paintPineOnMain(entry); } catch (e) { console.error('[Pine main]', e); } }
   if (elliott?.count) { yield; paintElliottCount(ctx,elliott,xOf,y,pw,mainH); }
+  if (nfi?.signals?.size) { yield; paintNfiChart(ctx,nfi,xOf,y,i0,i1,pw,mainH); }
   if (['sess','tpo','cme'].some(nativeIndicatorVisible)) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, pw, mainH); ctx.clip(); modsPaint(ctx, { bars, xOf, y, i0, i1, pw, bw, mainH }); ctx.restore(); } else if (typeof hudTick === 'function') hudTick();
   paintPaperLevels(ctx,y,pw,mainH,C);
   /* TRADINGVIEW ALARMS & LAST LINE */
@@ -11483,10 +11617,13 @@ function* drawChart() {
     if (hasSpotTaker) renderSpotTakerLegend(bars[hov]);
   
     const lastPos = czf?.pos[hov], rsiValue = rsiVals?.[hov];
+    const nfiEntry = nfi?.signals?.get(bars[hov].t);
     const readout = (key,value,precision=d) => Number.isFinite(value) ? fmt(value,indicatorPrecision(state.indAppearance?.[key],precision)) : '';
     const indicatorValues = {
       volume:{value:fmtVol(bars[hov].v || 0)},
       elliott:{value:elliott?.status},
+      nfiX8:{value:nfiEntry ? (nfiEntry.side===1?'AL':'SHORT')+' · '+nfiEntry.tags : nfi?.status,
+        details:'NostalgiaForInfinity X8 · Orijinal giriş koşulları · Kapanmış 5 dk mumları'},
       czf:{value:lastPos === 1 ? 'LONG' : lastPos === -1 ? 'SHORT' : '—'},
       ma:{name:'MA '+state.indCfg.ma.len,color:state.indCfg.ma.col,value:readout('ma',S.ma?.[hov])},
       ema:{name:'EMA '+state.indCfg.ema.len,color:state.indCfg.ema.col,value:readout('ema',S.ema?.[hov])},
@@ -19338,6 +19475,7 @@ function replayPriceBars(ticker,tf,cutoff) {
 const NATIVES = [
   { id:'n_elliott', native:'elliott', name:'Elliott Dalga Otomatik Sayım', group:'elliott', desc:'1–5 itki, A–B–C düzeltme ve alternatif sayımlar' },
   { id:'n_czf', native:'czf', name:'CZF-MAKİNE [RBB + VWAP]', group:'strateji', desc:'Stop-Flip LONG/SHORT & MIDAS AVWAP' },
+  { id:'n_nfi_x8', native:'nfiX8', name:'NostalgiaForInfinity X8', group:'strateji', desc:'Binance · 5 dk · Orijinal giriş sinyalleri · GPL-3.0', source:nfiSource },
   { id:'n_volume', native:'volume', name:'Hacim', group:'hacim', desc:'Fiyat grafiğinde mum başına işlem hacmi' },
   { id:'n_cme', native:'cme', name:'CME Gaps (BTC / ETH vadeli)', group:'birlesik', desc:'CME vadeli hafta sonu boşlukları — açık / dolmuş, doluluk %', isNew:true },
   { id:'n_sess', native:'sess', name:'Seans Zamanlayıcı', group:'birlesik', desc:'Sidney · Tokyo · Londra · New York · BIST seans bantları + canlı geri sayım', isNew:true },
@@ -19355,7 +19493,7 @@ const LIB_GROUP_BY_ID = {
   k_bb:'volatilite',k_kc:'volatilite',k_atr:'volatilite'
 };
 const LIB_SHORT_NAMES = {
-  n_elliott:'Elliott',n_czf:'CZF RBB',n_volume:'Hacim',n_cme:'CME Gap',n_sess:'Seans',n_spot_taker:'Spot Taker',n_tpo:'TPO',n_hyper_liq:'HL Tasfiye',
+  n_elliott:'Elliott',n_nfi_x8:'NFI X8',n_czf:'CZF RBB',n_volume:'Hacim',n_cme:'CME Gap',n_sess:'Seans',n_spot_taker:'Spot Taker',n_tpo:'TPO',n_hyper_liq:'HL Tasfiye',
   [OPEN_INTEREST_ID]:'OI',[FLOW_TREND_ID]:'OI Trend',[SPOT_FUTURES_FLOW_ID]:'Spot/Vad.',[PLUS_ONE_R_ID]:'OI+Spot 1R',[ALPHA_TREND_ID]:'AlphaTrend',[ALFA_ADAPTIVE_ID]:'ALFA.STG',[ARSI_MTF_ID]:'ARSI MTF',[RSI_PRO_MTF_ID]:'RSIPro MTF',[RSI_PRO_ID]:'RSI Pro',[ARSI_PRO_ID]:'ARSI Pro',[ARSI_PRO_SIG_ID]:'ARSI AL/SAT',
   k_sma:'SMA',k_ema:'EMA',k_wma:'WMA',k_vwma:'VWMA',k_bb:'Bollinger',k_kc:'Keltner',k_ichi:'Ichimoku',
   k_sar:'SAR',k_st:'Supertrend',k_vwap:'VWAP',k_rsi:'RSI',k_macd:'MACD',k_stoch:'Stokastik',k_cci:'CCI',
@@ -19470,6 +19608,7 @@ function deleteLibraryItem(id) {
   if (item.native === 'volume') update.set = {...state.set,vol:false};
   else if (item.native) update.ind = {...state.ind,[item.native]:false};
   if (!commitLibraryChange(update)) { toast('Silme işlemi tarayıcıya kaydedilemedi.'); return; }
+  if (item.native==='nfiX8') stopNfiChart();
   if (pineEditorId === id) resetPineEditor();
   if (item.native === 'spotTaker') syncSpotTaker();
   if (item.native === 'sess') hudTick();
@@ -19481,6 +19620,7 @@ function setIndicatorEnabled(id,enabled,{scan = false} = {}) {
   if (enabled && item && libraryDeleted(item.id)) return;
   if (id === 'volume') state.set.vol = enabled;
   else state.ind[id] = enabled;
+  if (id==='nfiX8' && !enabled) stopNfiChart();
   setChartIndicatorHidden(id,false);
   saveState(); sched();
   if (id === 'volume') return;
@@ -19489,7 +19629,7 @@ function setIndicatorEnabled(id,enabled,{scan = false} = {}) {
 }
 function libToggle(it) {
   if (it.native === 'spotTaker') { setSpotTakerEnabled(!state.ind.spotTaker); return; }
-  if (it.native === 'elliott') { setIndicatorEnabled('elliott',!isIndicatorEnabled('elliott')); return; }
+  if (it.native === 'elliott' || it.native === 'nfiX8') { setIndicatorEnabled(it.native,!isIndicatorEnabled(it.native)); return; }
   if (it.native) { setIndicatorEnabled(it.native,!isIndicatorEnabled(it.native),{scan:true}); return; }
   const k = state.lib.act.findIndex(a => a.id === it.id);
   if (k >= 0) { setChartIndicatorHidden('pine:'+state.lib.act[k].uid,false); state.lib.act.splice(k,1); } else ensureAct(it.id);
@@ -21522,7 +21662,7 @@ function renderLib() {
 
 function renderLibraryRow(item,favorite,showFull=false) {
   const id = esc(item.id), shortName = esc(item.shortName), title = esc(item.name);
-  const fullSub = showFull && item.name && item.name !== item.shortName ? ' <span style="opacity:.65;font-size:11px;font-weight:400;margin-left:6px">'+title+'</span>' : '';
+  const fullSub = (showFull || item.source) && item.name && item.name !== item.shortName ? ' <span style="opacity:.65;font-size:11px;font-weight:400;margin-left:6px">'+title+'</span>' : '';
   const control = (action,icon,label,attributes='') => '<button type="button" class="lib-control'+(action === 'fav' ? ' lib-star' : '')+
     '" data-'+action+'="'+id+'" title="'+label+'" aria-label="'+label+'"'+attributes+'>'+libraryIcon(icon)+'</button>';
   const star = control('fav','star',shortName+(favorite ? ' favorilerden çıkar' : ' favorilere ekle'),' aria-pressed="'+favorite+'"');
@@ -21534,7 +21674,8 @@ function renderLibraryRow(item,favorite,showFull=false) {
   } else {
     body = '<button type="button" class="lib-nm indicator-library-name" aria-pressed="'+isAct(item)+'" title="'+title+'">'+shortName+fullSub+'</button>'+
       control('rename','rename',shortName+' kısa adını düzenle')+
-      control('edit','pencil',shortName+' · Pine düzenleyicide aç')+
+      (item.source ? '<a class="lib-control" href="'+esc(item.source)+'" target="_blank" rel="noopener noreferrer" title="GitHub kaynağı · GPL-3.0" aria-label="GitHub kaynağını aç">↗</a>' :
+        control('edit','pencil',shortName+' · Pine düzenleyicide aç'))+
       control('del','trash',shortName+' · Kütüphaneden sil');
   }
   return '<div class="lib-row" data-id="'+id+'">'+star+body+'</div>';
