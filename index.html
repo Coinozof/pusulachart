@@ -30452,7 +30452,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     scored.forEach(({ h, ev }) => {
       const pVal = parsePriceNumber(ev?.rrPlan?.entry) || parsePriceNumber(h.rrPlan?.entry) || parsePriceNumber(h.priceStr);
       if (Number.isFinite(pVal)) scanPriceMap[String(h.sym || '').toUpperCase()] = pVal;
-      if (ev.decision === 'AL' && ev.grade !== 'VETO' && topKCount < 3) {
+      if (ev.decision === 'AL' && ev.grade !== 'VETO' && Number(ev.confidence || 0) >= 85 && topKCount < 3) {
         topKCount++;
         h.aiRank = topKCount;
         openAiSimTradeInJournal(h, ev, al);
@@ -31054,6 +31054,7 @@ export default {
   function openAiSimTradeInJournal(hit, aiEv, radarAl) {
     if (!hit || !hit.sym || !Array.isArray(state.journal)) return null;
     const sym = String(hit.sym).trim().toUpperCase();
+    const MIN_AI_OPEN_CONF = 85; // %85 altında sinyal kalitesine sahip olanlar için işlem açma
     const MAX_AI_BUYS = 3;
     const ADD_NOTIONAL = 100; // Her alımda $100 varsayımsal işlem
 
@@ -31066,7 +31067,8 @@ export default {
     }
     if (!Number.isFinite(curPrice) || curPrice <= 0) return null;
 
-    const conf = Number(aiEv?.confidence || 0);
+    const conf = Number(aiEv?.confidence ?? hit?.aiConfidence ?? 0);
+    if (!(conf >= MIN_AI_OPEN_CONF)) return null;
     const rrSl = parsePriceNumber(aiEv?.rrPlan?.sl);
     const rrTp1 = parsePriceNumber(aiEv?.rrPlan?.tp1);
     const rrTp2 = parsePriceNumber(aiEv?.rrPlan?.tp2);
