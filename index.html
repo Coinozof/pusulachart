@@ -1478,7 +1478,11 @@ td{padding:4.5px 7px;border-bottom:1px solid var(--line)}
 #dock .dock-scan-bar::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--fg) 30%,transparent);border-radius:99px}
 #dock .dock-scan-bar[hidden]{display:none!important}
 .sc-bar-grid{display:grid;grid-template-columns:var(--sc-grid);grid-template-rows:24px 28px;min-width:1262px;width:100%;height:52px;box-sizing:border-box;background:var(--panel2)}
-.sc-cell{display:flex;align-items:center;justify-content:center;padding:0 2px;border-right:1px solid color-mix(in srgb,var(--line) 80%,transparent);border-bottom:1px solid color-mix(in srgb,var(--line) 65%,transparent);font:700 9.5px/1 var(--font);color:var(--fg);white-space:nowrap;overflow:hidden;box-sizing:border-box;min-width:0}
+.sc-cell{position:relative;display:flex;align-items:center;justify-content:center;padding:0 2px;border-right:1px solid color-mix(in srgb,var(--line) 80%,transparent);border-bottom:1px solid color-mix(in srgb,var(--line) 65%,transparent);font:700 9.5px/1 var(--font);color:var(--fg);white-space:nowrap;overflow:hidden;box-sizing:border-box;min-width:0}
+.sc-col-resizer{position:absolute;top:0;right:0;bottom:0;width:6px;cursor:col-resize;z-index:8;touch-action:none}
+.sc-col-resizer::after{content:'';position:absolute;top:2px;bottom:2px;right:0;width:2px;background:transparent;border-radius:1px;transition:background .12s}
+.sc-col-resizer:hover::after,.sc-col-resizer.dragging::after{background:var(--accent)}
+body.sc-col-resizing,body.sc-col-resizing *{cursor:col-resize!important;user-select:none!important}
 .sc-cell.r1{background:color-mix(in srgb,var(--panel2) 85%,var(--panel));letter-spacing:.02em;user-select:none}
 .sc-cell.r1.sortable{cursor:pointer}
 .sc-cell.r1.sortable:hover{color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--panel2))}
@@ -1560,6 +1564,33 @@ td{padding:4.5px 7px;border-bottom:1px solid var(--line)}
 .sc-cp-chk.al{border-color:rgba(16,185,129,.45);color:#10b981;background:rgba(16,185,129,.1)}
 .sc-cp-chk.sat{border-color:rgba(239,68,68,.45);color:#ef4444;background:rgba(239,68,68,.1)}
 .sc-cp-none{font:500 9px/1 var(--font);color:var(--muted)}
+
+.sc-hit-lead{display:flex!important;align-items:center;justify-content:center;gap:3px;overflow:visible!important;padding:2px 2px!important}
+.sc-hit-right{display:flex;align-items:center;justify-content:flex-start;gap:4px;width:100%;min-width:0}
+.sc-hit-badges{display:inline-flex;align-items:center;gap:3px;min-width:0;overflow:hidden;flex-wrap:nowrap}
+.sc-hit-acts{display:inline-flex;align-items:center;gap:3px;flex:none}
+.sc-row-alarm-btn,.sc-row-fav-btn{width:20px;height:19px;padding:0;border-radius:4px;border:1px solid var(--line);background:var(--panel2);color:var(--muted);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font:700 11px/1 var(--font);transition:border-color .12s,color .12s,background .12s}
+.sc-row-alarm-btn:hover{border-color:#ea580c;color:#ea580c;background:rgba(234,88,12,.14)}
+.sc-row-alarm-btn.armed{border-color:#ea580c;color:#fff;background:#ea580c}
+.sc-row-fav-btn:hover{border-color:#f59e0b;color:#f59e0b;background:rgba(245,158,11,.14)}
+.sc-row-fav-btn.is-fav{border-color:rgba(245,158,11,.55);color:#f59e0b;background:rgba(245,158,11,.15)}
+.sc-badge.ai-al{background:linear-gradient(135deg,rgba(16,185,129,.25),rgba(139,92,246,.22));color:#10b981;border:1px solid rgba(16,185,129,.5)}
+.sc-badge.ai-sat{background:linear-gradient(135deg,rgba(239,68,68,.24),rgba(139,92,246,.2));color:#ef4444;border:1px solid rgba(239,68,68,.5)}
+.sc-badge.ai-neu{background:rgba(139,92,246,.14);color:#a78bfa;border:1px solid rgba(139,92,246,.35)}
+.tva-ai-btn{border-color:rgba(139,92,246,.55)!important;color:#a78bfa!important;background:rgba(139,92,246,.1)!important;font-weight:700!important}
+.tva-ai-btn:hover,.tva-ai-btn.on{background:linear-gradient(135deg,#7c3aed,#2563eb)!important;color:#fff!important;border-color:#7c3aed!important}
+.tva-ai-panel{padding:8px 10px;border-radius:7px;background:linear-gradient(135deg,rgba(124,58,237,.14),rgba(37,99,235,.1));border:1px solid rgba(124,58,237,.45);font-size:11px;line-height:1.4;color:var(--fg);display:flex;flex-direction:column;gap:5px}
+.tva-ai-panel[hidden]{display:none!important}
+.tva-ai-row{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.wl-ref-newlist{margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);display:flex;flex-direction:column;gap:5px}
+.wl-ref-newlist-btn{width:100%;height:26px;border:1px dashed color-mix(in srgb,var(--accent) 55%,var(--line));border-radius:6px;background:color-mix(in srgb,var(--accent) 8%,transparent);color:var(--accent);font:700 11px/1 var(--font);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px}
+.wl-ref-newlist-btn:hover{background:color-mix(in srgb,var(--accent) 16%,transparent)}
+.wl-ref-newlist-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px}
+.wl-ref-newlist-form[hidden]{display:none!important}
+#wlRefTarget.pc-blink-2{animation:pcPulseBlink2 1.2s ease-in-out 2;border-color:var(--accent)!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 35%,transparent)}
+.sc-nm-ai-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:6px;border:1px solid rgba(139,92,246,.4);background:rgba(139,92,246,.1);font:650 11px/1.2 var(--font);color:var(--fg);cursor:pointer}
+.sc-nm-ai-row input{accent-color:#7c3aed;width:14px;height:14px;margin:0}
+.sc-name-modal textarea{width:100%;box-sizing:border-box;min-height:58px;padding:6px 8px;border-radius:6px;border:1px solid var(--line);background:var(--panel2);color:var(--fg);font:500 11.5px/1.35 var(--font);resize:vertical}
 .sc-name-modal-bg{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.48);display:flex;align-items:center;justify-content:center}
 .sc-name-modal-bg[hidden]{display:none!important}
 .sc-name-modal{width:320px;max-width:92vw;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 16px 40px rgba(0,0,0,.38);padding:14px;display:flex;flex-direction:column;gap:10px;color:var(--fg);font-family:var(--font)}
@@ -2724,8 +2755,13 @@ canvas{image-rendering:auto}
 #card-watch .wl-bar{width:3px;height:14px;border-radius:8px;flex:none;background:var(--muted)}
 #card-watch .wl-bar.up{background:var(--up)}#card-watch .wl-bar.down{background:var(--down)}
 #card-watch .wl-pct-chip{display:inline-block;padding:1px 4px;border-radius:4px;font-weight:650;background:color-mix(in srgb,currentColor 15%,transparent)}
-#card-watch .wl-row-delete{position:absolute;right:2px;top:50%;transform:translateY(-50%);width:22px;height:22px;color:var(--down);background:var(--panel2);border:0;border-radius:5px;opacity:0;pointer-events:none;cursor:pointer}
+#card-watch .wl-table .pair-row td:last-child{position:relative}
+#card-watch .wl-row-delete{position:absolute;right:3px;top:50%;transform:translateY(-50%);width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;padding:0;color:var(--down);background:color-mix(in srgb,var(--panel2) 94%,transparent);border:1px solid color-mix(in srgb,var(--down) 38%,var(--line));border-radius:5px;box-shadow:0 2px 6px rgba(0,0,0,.28);opacity:0;pointer-events:none;cursor:pointer;z-index:6;transition:opacity .12s ease,background .12s ease,color .12s ease}
+#card-watch .wl-row-delete:hover{background:var(--down);color:#fff;border-color:var(--down)}
 #card-watch .pair-row:is(:hover,:focus-within) .wl-row-delete{opacity:1;pointer-events:auto}
+.pop-item[data-fl-open] [data-fl-rem]{opacity:0;pointer-events:none;transition:opacity .12s ease,color .12s ease,background .12s ease;display:inline-flex;align-items:center;justify-content:center}
+.pop-item[data-fl-open]:is(:hover,:focus-within) [data-fl-rem]{opacity:1;pointer-events:auto}
+.pop-item[data-fl-open] [data-fl-rem]:hover{color:var(--down)!important;background:rgba(239,68,68,.14)!important}
 #card-watch .wl-empty{text-align:center;padding:24px 9px;color:var(--muted);white-space:normal;max-width:248px;line-height:1.45}
 #card-watch .wl-section td{background:var(--hover);color:var(--muted);padding:3px 7px;font-size:10px;text-transform:uppercase;letter-spacing:.04em}
 #card-watch .wl-section button{float:right;cursor:pointer}
@@ -2737,8 +2773,9 @@ canvas{image-rendering:auto}
   display:grid;gap:6px;width:min(240px,calc(100vw - 12px));min-width:0;padding:10px;
   border:0;border-radius:12px;background:var(--panel2);color:var(--fg);
   box-shadow:0 20px 54px -6px rgb(0 0 0/.56),0 0 0 1px color-mix(in srgb,var(--fg) 14%,transparent);
-  max-height:calc(100dvh - 58px);overflow:auto;font:11.5px var(--font);z-index:85;
+  max-height:calc(100dvh - 58px);overflow:auto;font:11.5px var(--font);z-index:9999;
 }
+#wlDD.watch-overlay.wl-anchored-pop{position:fixed!important;z-index:10050!important;box-shadow:0 22px 58px -6px rgb(0 0 0/.68),0 0 0 1px color-mix(in srgb,var(--accent) 45%,var(--line))}
 html[data-tone=light] #wlDD.watch-overlay{background:var(--bg);box-shadow:0 16px 40px -6px rgb(15 23 42/.22),0 0 0 1px color-mix(in srgb,var(--fg) 12%,transparent)}
 html[data-tone=light] #wlDD{--watch-pill:color-mix(in srgb,var(--fg) 9.5%,transparent)}
 #wlDD.watch-overlay.hidden{display:none}
@@ -3292,6 +3329,7 @@ header.top #tfs button[data-tf-trigger] .tf-chev{width:11px;height:11px;fill:non
     padding-top:env(safe-area-inset-top,0px);
   }
   #pcMobHome.open{display:flex}
+  body:has(#pcMobHome.open) #pcMobChartBar{visibility:hidden}
   #pcMobHome .mh-top{display:flex;align-items:center;gap:8px;padding:10px 14px 8px}
   #pcMobHome .mh-search{
     flex:1;height:38px;padding:0 12px;border-radius:999px;border:0;
@@ -3367,7 +3405,6 @@ header.top #tfs button[data-tf-trigger] .tf-chev{width:11px;height:11px;fill:non
   #pcMobSheet .ms-tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:10px}
   #pcMobSheet .ms-tab{flex:none;height:30px;padding:0 12px;border-radius:999px;border:0;background:color-mix(in srgb,var(--fg) 7%,transparent);color:var(--muted);font:650 12px var(--font);cursor:pointer}
   #pcMobSheet .ms-tab.on{background:var(--fg);color:var(--bg)}
-  #pcMobSheet .ms-grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
   #pcMobSheet .ms-grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
   #pcMobSheet .ms-tile{
     display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
@@ -4238,6 +4275,7 @@ header.top #studioData{display:none!important}
 #chartSetModal .cs-nav{width:196px!important;overflow-y:auto!important;gap:3px!important;padding:10px 8px!important}
 #chartSetModal .cs-nav button{padding:7px 10px!important;font-size:11.5px!important;gap:8px!important;flex:none!important}
 #chartSetModal .cs-nav .cs-nav-sep{height:1px;background:var(--line);margin:4px 6px;flex:none;opacity:.7}
+#chartSetModal[data-chart-only] :is(.cs-nav [hidden],#csTpl option[hidden]){display:none!important}
 #studioProfile{position:relative!important;overflow:visible!important}
 #studioProfile.has-account{background:var(--prof-col,var(--accent))!important;color:#ffffff!important;border-color:color-mix(in srgb,var(--prof-col,var(--accent)) 75%,#ffffff 25%)!important;box-shadow:0 2px 8px color-mix(in srgb,var(--prof-col,var(--accent)) 45%,transparent)!important}
 #studioProfile.has-account::after{content:'';position:absolute;right:-1px;bottom:-1px;width:9px;height:9px;border-radius:50%;background:#10b981;border:2px solid var(--panel);box-shadow:0 0 0 1px rgba(16,185,129,.4)}
@@ -4909,8 +4947,14 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
               </div>
               <div id="scanAlarmNameModal" class="sc-name-modal-bg" hidden role="dialog" aria-modal="true" aria-labelledby="scNmTitle">
                 <div class="sc-name-modal">
-                  <h4 id="scNmTitle">🔔 Alarm Adı</h4>
+                  <h4 id="scNmTitle">🔔 Alarm Kur &amp; Yapay Zeka</h4>
                   <input type="text" id="scanAlarmNameInput" maxlength="48" placeholder="Alarm adını girin…" autocomplete="off">
+                  <label class="sc-nm-ai-row" title="Radar sütunlarını izleyip AI AL/SAT kararı üretir; AI AL sinyalinde tüm cihazlara bildirim gönderir">
+                    <span>✨ Yapay Zeka (AI) AL/SAT İzleme</span>
+                    <input type="checkbox" id="scanAlarmAiCheck" checked>
+                  </label>
+                  <label for="scanAlarmDescInput" style="font:600 10.5px/1.2 var(--font);color:var(--muted)">Alarm Açıklaması (otomatik Alarm Adı + Parite eklenir, düzenlenebilir)</label>
+                  <textarea id="scanAlarmDescInput" maxlength="240" placeholder="Alarm adı ve parite otomatik eklenir…"></textarea>
                   <div class="sc-nm-acts">
                     <button type="button" id="scanAlarmNameCancel">İptal</button>
                     <button type="button" id="scanAlarmNameSave" class="ok">Kaydet</button>
@@ -5228,7 +5272,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
     <button type="button" class="mob-btn reference-mobile-proxy" data-mtab="news" aria-controls="mobileNewsCalendar" aria-expanded="false" title="Haberler ve ekonomik takvim" aria-label="Haberler ve ekonomik takvim"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20h14a2 2 0 0 0 2-2V4H8v13a3 3 0 1 1-6 0v-7h6m3-2h7m-7 4h7m-7 4h4"/></svg><span>Haber</span><span id="mobCalB" class="rbadge cal hidden">0</span></button>
     <button type="button" class="mob-btn reference-mobile-proxy" data-dock="scan" aria-controls="dockBody" aria-expanded="false" title="Piyasa tarayıcısı" aria-label="Piyasa tarayıcısı"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><path d="m12 12 6-6"/><circle cx="9" cy="16" r="1" fill="currentColor" stroke="none"/></svg><span>Radar</span></button>
     <button type="button" class="mob-btn reference-mobile-proxy" id="mobilePineBtn" aria-haspopup="dialog" aria-controls="mobilePineMenu" aria-expanded="false" title="Pine ve strateji" aria-label="Pine ve strateji"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 6-5 6 5 6m8-12 5 6-5 6m-2-14-4 16"/></svg><span>Pine</span></button>
-    <button type="button" class="mob-btn reference-mobile-proxy" data-forward="chartSetBtn" aria-haspopup="dialog" aria-controls="chartSetModal" title="Arayüz, tema ve grafik ayarları" aria-label="Arayüz, tema ve grafik ayarları"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#workspaceGearIcon"/></svg><span>Ayarlar</span></button>
+    <button type="button" class="mob-btn reference-mobile-proxy" data-forward="chartSetBtn" aria-haspopup="dialog" aria-controls="chartSetModal" title="Grafik Ayarları" aria-label="Grafik Ayarları"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#workspaceGearIcon"/></svg><span>Ayarlar</span></button>
   </nav>
 </div>
 
@@ -5656,7 +5700,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         </div>
 
         <div class="tva-field">
-<div class="tva-mode" id="tvaLibraryModes"><button type="button" class="btn line tva-compact" data-alarm-study-mode="builtin">Gösterge</button><button type="button" class="btn line tva-compact" data-alarm-study-mode="custom">Kendi indikatörüm</button></div>
+<div class="tva-mode" id="tvaLibraryModes"><button type="button" class="btn line tva-compact" data-alarm-study-mode="builtin">Gösterge</button><button type="button" class="btn line tva-compact" data-alarm-study-mode="custom">Kendi indikatörüm</button><button type="button" id="tvaAiModeBtn" class="btn line tva-compact tva-ai-btn" title="Yapay Zeka ile radar sütunlarını izle ve AL/SAT kararı oluştur">✨ Yapay Zeka (AI)</button></div><div id="tvaAiPanel" class="tva-ai-panel" hidden><div class="tva-ai-row"><b>✨ Yapay Zeka (AI) Karar Motoru Aktif</b><div style="display:inline-flex;align-items:center;gap:4px"><span id="tvaAiLiveBadge" class="sc-badge ai-neu">AI HAZIR</span><button type="button" id="tvaAiAnalyzeNowBtn" class="btn line tva-compact" style="height:20px;padding:0 6px;font-size:10px">🧠 Analiz Et</button></div></div><div id="tvaAiSummary" style="color:var(--muted);font-size:10.5px">Radar sütunları (Gösterge, Metrik, Veri, 8-Bar Hacim/Oİ/FR, Özel Koşul) ve canlı teknik göstergeler (EMA, RSI, VWAP, Hacim) analiz edilerek <b>AL / SAT / BEKLE</b> tetikleme kararı verilir.</div></div>
           <datalist id="tvaSymbolHints"></datalist>
           <label for="tvaStudySel">Gösterge / strateji</label><select id="tvaStudySel" class="sel"></select>
           <label for="tvaSrcSel">Sinyal veya çizgi</label><select id="tvaSrcSel" class="sel"></select>
@@ -5701,7 +5745,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
           </div>
         </div>
 
-        <div id="tvaThresholds"></div>
+        <div id="tvaThresholds"></div><div class="tva-field" id="tvaQuickDescWrap"><label for="tvaDescIn">Alarm Açıklaması (Alarm Adı &amp; Parite otomatik eklenir)</label><textarea id="tvaDescIn" class="inp" rows="2" style="height:auto;padding:6px 8px;line-height:1.35;font-size:11px" placeholder="Alarm adı ve parite otomatik doldurulur…"></textarea></div>
         <div id="tvaServerRsi" class="tva-field" hidden>
           <label><input id="tvaServerEnabled" type="checkbox"> Cihazlar kapalıyken sunucuda izle</label>
           <label id="tvaServerLengthLabel" for="tvaServerLength">RSI uzunluğu</label>
@@ -15547,7 +15591,7 @@ mobileDock.addEventListener('click',event=>{
     mobilePineDialog.showModal();
     button.setAttribute('aria-expanded','true');
   } else if (button.dataset.mtab) openSideTab(button.dataset.mtab,true);
-  else if (button.dataset.forward === 'chartSetBtn') openChartSetModal('chart');
+  else if (button.dataset.forward === 'chartSetBtn') openChartSettings();
   else if (button.dataset.forward) $('#'+button.dataset.forward).click();
 });
 
@@ -16096,7 +16140,7 @@ function renderFavPop() {
       <span class="row" style="gap:6px;flex-wrap:nowrap">
         <span class="mono" style="font-size:11px">${pTxt}</span>
         <span class="mono ${ch==null?'':ch>=0?'up':'down'}" style="width:48px;text-align:right;font-size:10.5px">${ch==null?'--':fmtPct(ch)}</span>
-        <button data-fl-rem="${esc(sObj.s)}" class="btn" style="width:18px;height:18px;padding:0;color:var(--muted)" title="Çıkar">✕</button>
+        <button data-fl-rem="${esc(sObj.s)}" class="btn" style="width:20px;height:20px;padding:0;color:var(--down)" title="Listeden sil" aria-label="${esc(sObj.s)} paritesini listeden sil"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button>
       </span>
     </div>`;
   }).join('') : '<div style="padding:10px;text-align:center;color:var(--muted)">Liste boş</div>';
@@ -16479,7 +16523,17 @@ const chartSettingSections = {
 const chartServiceSections={venues:'Veri Ayarları',calendar:'Ekonomik takvim',news:'Haberler'};
 const settingsIcon=path=>`<svg class="ref-setting-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
 window.openChartSetModal = openChartSetModal;
-function openChartSetModal(tab = 'symbol') {
+function openChartSettings() { openChartSetModal('symbol',{chartOnly:true}); }
+function openChartSetModal(tab = 'symbol', {chartOnly=false} = {}) {
+  csDialog.toggleAttribute('data-chart-only',chartOnly);
+  $('#chartSetTitle').textContent=chartOnly ? 'Grafik Ayarları' : 'Ayarlar & Arayüz Özelleştirme';
+  for (const button of $$('#chartSetTabs [data-cstab]')) {
+    button.hidden=chartOnly && !Object.hasOwn(chartSettingSections,button.dataset.cstab);
+  }
+  $('#chartSetTabs .cs-nav-sep').hidden=chartOnly;
+  for (const option of $$('#csTpl option[value=dark],#csTpl option[value=light]')) {
+    option.hidden=option.disabled=chartOnly;
+  }
   if (!tab || tab === 'chart' || String(tab).startsWith('toolbar-')) tab = 'symbol';
   if (!csDialog.open) {
     csReturnFocus = document.activeElement;
@@ -16497,6 +16551,7 @@ function openChartSetModal(tab = 'symbol') {
 function activateCsTab(tab) {
   if (!tab || tab === 'chart' || String(tab).startsWith('toolbar-')) tab = 'symbol';
   const section=chartSettingSections[tab], service=chartServiceSections[tab];
+  if (csDialog.hasAttribute('data-chart-only') && !section) return;
   const nav=$(`#chartSetTabs [data-cstab="${tab}"]`);
   if (!section && !service && !nav) return;
   activeCsTab=tab;
@@ -16607,7 +16662,8 @@ function renderChartSetModal() {
       SL('Tarih biçimi','axisDate',[['compact','05 Ara'],['numeric','05.12.26'],['text','05 Ara 26'],['iso','2026-12-05']])+
       SL('Saat biçimi','clock12',[['false','24 saat'],['true','12 saat']]);
   } else if (T === 'events') {
-    h=CK('Ekonomik takvim işaretleri','ev.econ')+CK('Haber işaretleri','ev.news')+
+    h=CK('Ekonomik takvim işaretleri','ev.econ')+CK('Haber işaretleri','ev.news');
+    if (!csDialog.hasAttribute('data-chart-only')) h+=
       '<div class="ref-settings-list"><button type="button" class="ref-settings-card" data-chart-section="calendar">Takvim ayarları</button><button type="button" class="ref-settings-card" data-chart-section="news">Haber ayarları</button></div>';
   } else if (T === 'social') {
     h='<div id="csSocialStudioRoot" class="cs-soc-wrap"></div>';
@@ -16649,8 +16705,10 @@ function closeChartSettings(commit) {
   let worker = CFG.worker;
   const snapshot = csSnap;
   if (commit) {
-    worker = workerSettingValue();
-    if (worker === null) return;
+    if (!csDialog.hasAttribute('data-chart-only')) {
+      worker = workerSettingValue();
+      if (worker === null) return;
+    }
     csSnap = null;
     if (!saveState()) {
       csSnap = snapshot;
@@ -16727,7 +16785,7 @@ $('#csTpl').onchange = (e) => { const f = CS_TPL[e.target.value]; e.target.value
 
 /* ---- fiyat/zaman ekseni köşesi: A · L · ⚙ + ölçek menüsü ---- */
 const corner = document.createElement('div'); corner.id = 'scaleCorner';
-corner.innerHTML = '<button type="button" data-sc="menu" title="Ölçek Ayarları" aria-label="Ölçek Ayarları"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></button>';
+corner.innerHTML = '<button type="button" data-sc="menu" title="Grafik Ayarları" aria-label="Grafik Ayarları" aria-haspopup="dialog" aria-controls="chartSetModal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></button>';
 cw.appendChild(corner);
 const scaleModeBox = document.createElement('div');
 scaleModeBox.id = 'pcScaleModeBtns';
@@ -16860,7 +16918,7 @@ corner.addEventListener('click', (e) => {
   e.stopPropagation();
   const b = e.target.closest('[data-sc]');
   if (!b) return;
-  toggleScaleMenu();
+  openChartSettings();
 });
 smenu.addEventListener('click', (e) => {
   e.stopPropagation(); const it = e.target.closest('[data-m]'); if (!it) return; const a = it.dataset.m, S = state.set;
@@ -21659,7 +21717,7 @@ function watchListMenu() {
     }
   }
   return watchRefHead('İzleme Listeleri')+(rows||'<p class="wl-note">Kayıtlı liste yok.</p>')+edit+
-    '<div class="wl-ref-footer">'+watchRefButton('open','Listeyi aç',WATCH_REF_FOLDER)+
+    '<div class="wl-ref-footer">'+watchRefButton('open','Dışardan Liste Al',WATCH_REF_FOLDER)+
     watchRefButton('create','Liste ekle',WATCH_REF_CREATE,state.favLists.length>=MAX_FAVORITE_LISTS?'disabled':'')+
     watchRefButton('delete-mode','Liste sil',WATCH_REF_TRASH,'aria-pressed="'+watchDeleteMode+'"')+'</div>';
 }
@@ -21771,11 +21829,42 @@ function watchAddMenu() {
   const active=watchActiveList();
   if (!state.favLists.length) return watchRefHead('Parite Ekle')+watchRefButton('start-list','Önce bir liste oluştur','Yeni Liste');
   return `<div class="wl-ref-add">
-    <div class="wl-ref-add-head"><label for="wlRefTarget">Hedef Liste:</label><select id="wlRefTarget" class="sel">${state.favLists.map(list=>`<option value="${esc(list.id)}" ${list===active?'selected':''}>${esc(list.name)}</option>`).join('')}</select>${watchRefButton('close','Kapat','✕')}</div>
+    <div class="wl-ref-add-head"><label for="wlRefTarget">Favori Liste:</label><select id="wlRefTarget" class="sel">${state.favLists.map(list=>`<option value="${esc(list.id)}" ${list===active?'selected':''}>${esc(list.name)}</option>`).join('')}</select>${watchRefButton('close','Kapat','✕')}</div>
     <form id="wlRefAddForm" class="wl-ref-form"><input id="wlRefSearch" class="inp" type="text" autocomplete="off" aria-label="Parite ara" placeholder="Parite ekle (örn. AVAX, THYAO)…"><button type="submit" class="btn solid wl-ref-primary">+ Ekle</button></form>
     <div id="wlRefSug" class="fav-suggest hidden"></div>
-    <div class="wl-ref-quick"><small>Hızlı Ekle:</small>${[['AVAX','AVAXUSDT'],['BNB','BNBUSDT'],['XRP','XRPUSDT'],['SUI','SUIUSDT'],['THYAO','THYAO.IS']].map(([name,sym])=>watchRefButton('quick','Ekle '+name,name,'data-watch-symbol="'+sym+'"')).join('')}</div></div>`;
+    <div class="wl-ref-quick"><small>Hızlı Ekle:</small>${[['AVAX','AVAXUSDT'],['BNB','BNBUSDT'],['XRP','XRPUSDT'],['SUI','SUIUSDT'],['THYAO','THYAO.IS']].map(([name,sym])=>watchRefButton('quick','Ekle '+name,name,'data-watch-symbol="'+sym+'"')).join('')}</div>
+    <div class="wl-ref-newlist">
+      <button type="button" id="wlNewListToggleBtn" class="wl-ref-newlist-btn" data-wl-newlist-toggle="1">+ Yeni Favori Listesi Oluştur</button>
+      <div id="wlNewListInline" class="wl-ref-newlist-form" hidden>
+        <input id="wlNewListNameIn" class="inp" type="text" maxlength="20" placeholder="Yeni liste adı…" autocomplete="off">
+        <button type="button" id="wlNewListCreateBtn" class="btn solid wl-ref-primary" data-wl-newlist-create="1">Oluştur</button>
+      </div>
+    </div></div>`;
 }
+
+let wlDDAnchorEl = null;
+window.pcOpenAddPairCard = function(sym, anchorEl) {
+  const s = String(sym || '').trim().toUpperCase();
+  wlCloseDD();
+  wlDDAnchorEl = (anchorEl && anchorEl.nodeType === 1) ? anchorEl : null;
+  if (!wlDDAnchorEl && $('#card-watch')?.classList.contains('hidden')) {
+    $('#btnWatch')?.click();
+  }
+  wlOpenDD('add', wlDDAnchorEl || $('#wlAddBtn'), Boolean(wlDDAnchorEl));
+  const searchIn = $('#wlRefSearch');
+  if (searchIn && s) {
+    searchIn.value = s;
+    searchIn.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  requestAnimationFrame(() => positionWatchOverlay());
+  const targetSel = $('#wlRefTarget');
+  if (targetSel) {
+    targetSel.classList.remove('pc-blink-2');
+    void targetSel.offsetWidth;
+    targetSel.classList.add('pc-blink-2');
+    setTimeout(() => targetSel.classList.remove('pc-blink-2'), 2600);
+  }
+};
 function watchDecisionMenu() {
   const mark=(key,text,group,selected)=>watchRefButton(group,text,text,`data-watch-view="${key}" aria-pressed="${selected===key}"`).replace('class="wl-ref-button"','class="wl-ref-button'+(selected===key?' on':'')+'"');
   const tabs=[['overview','Genel Bakış'],['earnings','Kazanç'],['dividends','Temettüler'],['news','Haberler']];
@@ -21903,9 +21992,26 @@ function wlDDHtml(kind) {
 }
 function positionWatchOverlay() {
   if (!wlDDKind || wlDD.classList.contains('hidden')) return;
+  if (wlDDAnchorEl && document.contains(wlDDAnchorEl)) {
+    const r = wlDDAnchorEl.getBoundingClientRect();
+    const width = Math.min(290, Math.max(255, innerWidth - 16));
+    wlDD.style.setProperty('--watch-add-width', width + 'px');
+    wlDD.classList.add('wl-anchored-pop');
+    const popH = Math.min(wlDD.offsetHeight || 260, innerHeight - 24);
+    let left = Math.max(8, Math.min(innerWidth - width - 8, r.left - 8));
+    let top = r.top - popH - 8;
+    if (top < 8) {
+      top = Math.min(innerHeight - popH - 8, r.bottom + 8);
+    }
+    top = Math.max(8, top);
+    wlDD.style.left = Math.round(left) + 'px';
+    wlDD.style.top = Math.round(top) + 'px';
+    return;
+  }
+  wlDD.classList.remove('wl-anchored-pop');
   const header=$('#card-watch .side-card-head').getBoundingClientRect();
   const adding=wlDDKind==='add';
-  const width=adding ? header.width : wlDD.offsetWidth;
+  const width=adding ? (header.width > 120 ? header.width : 280) : wlDD.offsetWidth;
   if (adding) wlDD.style.setProperty('--watch-add-width',width+'px');
   const inset=adding ? 0 : 6;
   wlDD.style.left=Math.max(inset,Math.min(innerWidth-width-inset,header.right-width))+'px';
@@ -21915,24 +22021,29 @@ const watchOverlayObserver=new ResizeObserver(positionWatchOverlay);
 watchOverlayObserver.observe($('#card-watch'));
 watchOverlayObserver.observe(wlDD);
 window.addEventListener('resize',positionWatchOverlay);
-function wlOpenDD(kind, btn) {
-  if (!wlDD.classList.contains('hidden') && wlDDKind===kind) { wlCloseDD(); return; }
+function wlOpenDD(kind, btn, fromExternalAnchor=false) {
+  if (!fromExternalAnchor && !wlDD.classList.contains('hidden') && wlDDKind===kind) { wlCloseDD(); return; }
   closeAllPops();
+  const savedAnchor = fromExternalAnchor ? wlDDAnchorEl : null;
   wlCloseDD();
+  wlDDAnchorEl = savedAnchor;
   wlInit();
   wlDDKind=kind;
   wlDD.dataset.watchCard=kind;
   wlDD.innerHTML=wlDDHtml(kind);
   wlDD.classList.remove('hidden');
-  $('#card-watch').classList.add('watch-menu-open');
+  if (!wlDDAnchorEl) $('#card-watch').classList.add('watch-menu-open');
   positionWatchOverlay();
   if (kind==='add') bindWatchAddSearch();
+  if (wlDDAnchorEl) requestAnimationFrame(() => positionWatchOverlay());
   wlMenuButtons.forEach(button=>button.setAttribute('aria-expanded',String(button===btn)));
 }
 function wlCloseDD() {
   if (wlDDKind === null) return;
   finishWatchColumnDrag();
   wlDD.classList.add('hidden');
+  wlDD.classList.remove('wl-anchored-pop');
+  wlDDAnchorEl = null;
   $('#card-watch').classList.remove('watch-menu-open');
   wlDDKind = null;
   watchSymbolPicker?.clear(); watchSymbolPicker=null;
@@ -21964,6 +22075,30 @@ document.addEventListener('keydown',event=>{
 document.addEventListener('click', e=>{ if (!e.composedPath().includes(wlDD) && !e.target.closest('.wl-ib')) wlCloseDD(); });
 wlDD.addEventListener('click', (e) => {
   const t = e.target;
+  if (t.closest('[data-wl-newlist-toggle]')) {
+    const box = $('#wlNewListInline');
+    if (box) {
+      box.hidden = !box.hidden;
+      if (!box.hidden) $('#wlNewListNameIn')?.focus();
+    }
+    return;
+  }
+  if (t.closest('[data-wl-newlist-create]')) {
+    const nameIn = $('#wlNewListNameIn');
+    const rawName = (nameIn?.value || '').trim().slice(0, 20) || ('Liste ' + (state.favLists.length + 1));
+    const pairRaw = ($('#wlRefSearch')?.value || '').trim().toUpperCase();
+    const newId = 'fl_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
+    const newList = { id: newId, name: rawName, pairs: pairRaw ? [pairRaw] : [] };
+    state.favLists.push(newList);
+    state.wlActiveList = newId;
+    saveState();
+    renderFavBar();
+    renderWatchlist();
+    if (typeof window.pcRefreshRadarStars === 'function') window.pcRefreshRadarStars();
+    toast(pairRaw ? `"${rawName}" listesi oluşturuldu ve ${pairRaw} eklendi.` : `"${rawName}" listesi oluşturuldu.`);
+    wlCloseDD();
+    return;
+  }
   if (t.closest('[data-watch-action]')) { dispatchWatchRefAction(e); return; }
   const metric=t.closest('[data-ref-metric]');
   if (metric) {
@@ -21996,6 +22131,7 @@ wlDD.addEventListener('change', (e) => {
 
 function renderWatchlist() {
   if (wlDrag) { wlDrag.refresh=true; return; }
+  setTimeout(() => { if (typeof window.pcRefreshRadarStars === 'function') window.pcRefreshRadarStars(); }, 0);
   const focusedRow = document.activeElement?.closest('.wl-grip')?.closest('[data-wlist]');
   renderWlContext();
   wlInit(); wlRefreshBadges();
@@ -22039,8 +22175,7 @@ function renderWatchlist() {
           const grip = pairs.length>1 ? `<button type="button" class="wl-grip"
             title="Sürükleyin veya yukarı/aşağı ok tuşlarını kullanın"
             aria-label="${esc(sObj.s)} sırasını değiştir"><span aria-hidden="true">⠿</span></button>` : '';
-          html += `<td class="sym-td"><span class="wl-pair-label">${grip}<i class="wl-bar ${change==null?'':change>=0?'up':'down'}" aria-hidden="true"></i><span>${disp}</span>${isCur?'<span class="wl-current-mark" title="Grafikte açık" role="img" aria-label="Grafikte açık"></span>':''}</span>
-            <button type="button" class="wl-row-delete" data-remove-watch-pair title="Pariteyi çıkar" aria-label="${disp} paritesini çıkar">×</button></td>`;
+          html += `<td class="sym-td"><span class="wl-pair-label">${grip}<i class="wl-bar ${change==null?'':change>=0?'up':'down'}" aria-hidden="true"></i><span>${disp}</span>${isCur?'<span class="wl-current-mark" title="Grafikte açık" role="img" aria-label="Grafikte açık"></span>':''}</span></td>`;
         } else if (c.id === 'sig') {
           const pill = !g ? '<span style="color:var(--muted)">--</span>' : g.side==='AL' ? '<span class="sig-pill al">AL</span>' : g.side==='SAT' ? '<span class="sig-pill sat">SAT</span>' : `<span class="sig-pill mix">${g.b}A/${g.s}S</span>`;
           html += `<td style="text-align:center" title="${esc(g?g.tip:curTf.k)}">${pill}</td>`;
@@ -22057,6 +22192,8 @@ function renderWatchlist() {
           html += `<td class="tr">${fmtCellPct(getWlVal(sObj.s,c.id), c.id==='funding'?3:2)}</td>`;
         }
       }
+      const wlTrashBtn = `<button type="button" class="wl-row-delete" data-remove-watch-pair title="Listeden sil" aria-label="${esc(sObj.s)} paritesini listeden sil"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button>`;
+      if (html.endsWith('</td>')) html = html.slice(0, -5) + wlTrashBtn + '</td>';
       html += '</tr>';
     }
     if (!sort) html+=sectionAt(fl.pairs.length);
@@ -24996,27 +25133,139 @@ $('#tvaTestFireBtn').onclick = () => {
     sub: esc(formatAlertMsg(fake, T[sObj.s].price)), durationMs: 5000, blinkClass:'pop-blink-buy', actionLbl:'Alarmları aç →', payload:{ sym:fake.sym }
   });
 };
+// Yapay Zeka (AI) mode & auto-populated editable Açıklama in #tvAlarmModal
+let tvaAiRadarCtx = null;
+function syncTvaAutoDesc(force = false) {
+  const descEl = $('#tvaDescIn');
+  const msgEl = $('#tvaMsgIn');
+  if (!descEl) return;
+  if (!force && descEl.dataset.userEdited === '1') return;
+  const sym = ($('#tvaSymIn')?.value || curSym?.s || '').trim().toUpperCase();
+  const nm = ($('#tvaNameIn')?.value || tvaAiRadarCtx?.alarmName || (sym ? `${sym} Alarmı` : 'Alarm')).trim();
+  const aiOn = $('#tvaAiModeBtn')?.classList.contains('on');
+  const autoTxt = aiOn ? `${nm} | ${sym} · Yapay Zeka (AI) AL Sinyali` : `${nm} | ${sym}`;
+  descEl.value = autoTxt;
+  if (msgEl) msgEl.value = autoTxt;
+}
+$('#tvaDescIn')?.addEventListener('input', () => {
+  const descEl = $('#tvaDescIn');
+  if (descEl) {
+    descEl.dataset.userEdited = '1';
+    if ($('#tvaMsgIn')) $('#tvaMsgIn').value = descEl.value;
+  }
+});
+$('#tvaMsgIn')?.addEventListener('input', () => {
+  if ($('#tvaDescIn')) {
+    $('#tvaDescIn').value = $('#tvaMsgIn').value;
+    $('#tvaDescIn').dataset.userEdited = '1';
+  }
+});
+$('#tvaNameIn')?.addEventListener('input', () => syncTvaAutoDesc(false));
+$('#tvaSymIn')?.addEventListener('input', () => syncTvaAutoDesc(false));
+async function refreshTvaAiPreview() {
+  const sym = ($('#tvaSymIn')?.value || curSym?.s || '').trim().toUpperCase();
+  const badge = $('#tvaAiLiveBadge');
+  const sumEl = $('#tvaAiSummary');
+  if (!sym || typeof window.pcRunAIAlarmAnalysis !== 'function') return;
+  if (badge) { badge.textContent = 'AI ANALİZ...'; badge.className = 'sc-badge ai-neu'; }
+  try {
+    const res = await window.pcRunAIAlarmAnalysis({
+      sym,
+      tf: $('#tvaTfSel')?.value || curTf?.k || '1h',
+      radarAlarmId: tvaAiRadarCtx?.radarAlarmId || '',
+      aiMonitor: true
+    }, { previewOnly: true });
+    if (res) {
+      if (tvaAiRadarCtx) tvaAiRadarCtx.aiEval = res;
+      if (badge) {
+        const d = res.decision || 'NÖTR';
+        badge.textContent = `AI ${d} · %${res.confidence}`;
+        badge.className = 'sc-badge ' + (d === 'AL' ? 'ai-al' : d === 'SAT' ? 'ai-sat' : 'ai-neu');
+      }
+      if (sumEl) {
+        const trigTxt = res.shouldTrigger ? '✅ Tetikleme kriteri sağlanıyor (AL).' : '⏳ Koşul izleniyor (tetikleme bekleniyor).';
+        sumEl.innerHTML = `<div><b>${esc(trigTxt)}</b> Skor: <b>${res.score >= 0 ? '+' : ''}${res.score.toFixed(1)}</b> · Güven: <b>%${res.confidence}</b></div><div style="margin-top:2px">${esc(res.reasons.join(' · ') || 'Teknik & radar sütun verileri incelendi')}</div>`;
+      }
+    }
+  } catch (_) {}
+}
+$('#tvaAiAnalyzeNowBtn')?.addEventListener('click', () => { void refreshTvaAiPreview(); });
+$('#tvaAiModeBtn')?.addEventListener('click', () => {
+  const btn = $('#tvaAiModeBtn');
+  const panel = $('#tvaAiPanel');
+  const on = !btn.classList.contains('on');
+  btn.classList.toggle('on', on);
+  if (panel) panel.hidden = !on;
+  if (on && $('#tvaSaveBtn')) $('#tvaSaveBtn').disabled = false;
+  syncTvaAutoDesc(false);
+  if (on) void refreshTvaAiPreview();
+});
+
+window.pcOpenRadarRowAlarmModal = function(sym, alarmName, radarAlarmId, aiEval, defaultDesc) {
+  tvaAiRadarCtx = { sym, alarmName, radarAlarmId, aiEval };
+  const sObj = resolveSym(sym);
+  if ($('#tvaSymIn')) $('#tvaSymIn').value = sObj ? sObj.s : String(sym || '').toUpperCase();
+  if ($('#tvaNameIn')) $('#tvaNameIn').value = alarmName || `${sym} AI Alarmı`;
+  const aiBtn = $('#tvaAiModeBtn');
+  const aiPanel = $('#tvaAiPanel');
+  if (aiBtn) aiBtn.classList.add('on');
+  if (aiPanel) aiPanel.hidden = false;
+  const badge = $('#tvaAiLiveBadge');
+  const sumEl = $('#tvaAiSummary');
+  if (badge && aiEval) {
+    const d = aiEval.decision || 'NÖTR';
+    const conf = Number.isFinite(aiEval.confidence) ? ` · %${aiEval.confidence}` : '';
+    badge.textContent = `AI ${d}${conf}`;
+    badge.className = 'sc-badge ' + (d === 'AL' ? 'ai-al' : d === 'SAT' ? 'ai-sat' : 'ai-neu');
+    if (sumEl && aiEval.summary) {
+      const trigTxt = aiEval.shouldTrigger ? '✅ Tetikleme kriteri sağlanıyor (AL).' : '⏳ Koşul izleniyor (tetikleme bekleniyor).';
+      sumEl.innerHTML = `<div><b>${esc(trigTxt)}</b></div><div style="margin-top:2px">${esc(aiEval.summary)}</div>`;
+    }
+  } else {
+    void refreshTvaAiPreview();
+  }
+  const descEl = $('#tvaDescIn');
+  if (descEl) {
+    descEl.dataset.userEdited = '0';
+    const txt = defaultDesc || `${alarmName || 'Radar Alarmı'} | ${sym} · Yapay Zeka (AI) AL Sinyali`;
+    descEl.value = txt;
+    if ($('#tvaMsgIn')) $('#tvaMsgIn').value = txt;
+  }
+  if ($('#tvaSaveBtn')) $('#tvaSaveBtn').disabled = false;
+  showAlarmEditor();
+};
+
 $('#tvaSaveBtn').onclick = async () => {
-  const symbol = resolveSym($('#tvaSymIn').value.trim());
-  if (!symbol) {toast('Geçerli bir parite seç.');return;}
+  const symbol = resolveSym($('#tvaSymIn').value.trim()) || { s: $('#tvaSymIn').value.trim().toUpperCase(), d: 4 };
+  if (!symbol || !symbol.s) {toast('Geçerli bir parite seç.');return;}
   const sym = symbol.s;
-  const srcV = $('#tvaSrcSel').value;
+  const isAiMode = Boolean($('#tvaAiModeBtn')?.classList.contains('on'));
+  const srcV = $('#tvaSrcSel').value || (isAiMode ? 'ai:radar' : '');
   const op = $('#tvaOpSel').value;
-  const isChan = !isPineEventSrc(srcV) && !srcV.startsWith('drawing:') && ['enter_channel','exit_channel','inside_channel','outside_channel'].includes(op);
-  const isMove = !isPineEventSrc(srcV) && !srcV.startsWith('drawing:') && String(op).startsWith('moving_');
+  const isChan = !isAiMode && !isPineEventSrc(srcV) && !srcV.startsWith('drawing:') && ['enter_channel','exit_channel','inside_channel','outside_channel'].includes(op);
+  const isMove = !isAiMode && !isPineEventSrc(srcV) && !srcV.startsWith('drawing:') && String(op).startsWith('moving_');
   const val1 = isChan ? parseFloat($('#tvaChanUp').value) : parseFloat($('#tvaVal1').value);
   const val2 = isChan ? parseFloat($('#tvaChanLo').value) : val1;
-  if (!srcV || (isChan && !Number.isFinite(val2))) {toast('Geçerli bir koşul ve değer seç.');return;}
+  if (!isAiMode && (!srcV || (isChan && !Number.isFinite(val2)))) {toast('Geçerli bir koşul ve değer seç.');return;}
   const hookUrl=validAlarmWebhook($('#tvaHookUrl').value.trim());
   if ($('#tvaNotifHook').checked && !hookUrl) {toast('Geçerli bir HTTPS webhook adresi gir.');return;}
-  if (!isPineEventSrc(srcV) && !srcV.startsWith('drawing:') && !isMove && $('#tvaTargetMode').value === 'value' && !isFinite(val1)) { toast('Lütfen geçerli bir hedef değer girin.'); return; }
+  if (!isAiMode && !isPineEventSrc(srcV) && !srcV.startsWith('drawing:') && !isMove && $('#tvaTargetMode').value === 'value' && !isFinite(val1)) { toast('Lütfen geçerli bir hedef değer girin.'); return; }
   const trigBtn = $('#tvaTrigGrid .tva-trig-btn.on');
   const srcOpt = $('#tvaSrcSel').selectedOptions[0], tgtOpt = $('#tvaTargetSer').selectedOptions[0];
+  const alarmTitle = $('#tvaNameIn').value.trim() || (isAiMode ? `${tvaAiRadarCtx?.alarmName || 'AI Radar'} · ${sym}` : `${sym} · ${TVA_OPS[op]}`);
+  let rawDesc = ($('#tvaDescIn')?.value || $('#tvaMsgIn')?.value || '').trim();
+  if (!rawDesc) rawDesc = `${alarmTitle} | ${sym}`;
+  else {
+    if (!rawDesc.toUpperCase().includes(sym.toUpperCase())) rawDesc = `${sym} · ${rawDesc}`;
+    if (alarmTitle && !rawDesc.toLowerCase().includes(alarmTitle.toLowerCase())) rawDesc = `${alarmTitle} — ${rawDesc}`;
+  }
   const obj = {
     id: editAlarmId || newAlarmId(),
     sym, tf: $('#tvaTfSel').value,
-    indicatorMonitor:srcV!=='price' || $('#tvaTargetMode').value==='series',
-    src: srcV, srcLabel: srcOpt ? srcOpt.textContent : 'Fiyat',
+    aiMonitor: isAiMode,
+    radarAlarmId: isAiMode ? (tvaAiRadarCtx?.radarAlarmId || '') : '',
+    indicatorMonitor: isAiMode || srcV!=='price' || $('#tvaTargetMode').value==='series',
+    src: isAiMode ? 'ai:radar' : srcV, srcLabel: isAiMode ? '✨ Yapay Zeka (AI) Radar' : (srcOpt ? srcOpt.textContent : 'Fiyat'),
     op, targetMode: $('#tvaTargetMode').value,
     val1: isFinite(val1) ? val1 : 0, val2: isFinite(val2) ? val2 : 0, price: isFinite(val1) ? val1 : 0,
     targetSer: $('#tvaTargetSer').value, targetSerLabel: tgtOpt ? tgtOpt.textContent : '',
@@ -25024,8 +25273,8 @@ $('#tvaSaveBtn').onclick = async () => {
     trigger: trigBtn ? trigBtn.dataset.tvatrig : 'once',
     openEnded: $('#tvaOpenEnded').checked,
     expiresAt: new Date($('#tvaExpIn').value).getTime() || (Date.now() + 30*864e5),
-    name: $('#tvaNameIn').value.trim() || `${sym} · ${TVA_OPS[op]}`,
-    message: $('#tvaMsgIn').value.trim() || '{{ticker}} {{close}}',
+    name: alarmTitle,
+    message: rawDesc,
     notify: {
       pop: $('#tvaNotifPop').checked, sound: $('#tvaNotifSound').checked,
       tone: $('#tvaSoundTone').value || alarmToneDefault, dur: +$('#tvaSoundDur').value || alarmDurationDefault,
@@ -25093,6 +25342,9 @@ $('#tvaSaveBtn').onclick = async () => {
     return;
   }
   if (!commitTvAlarm(obj,editAlarmId,true)) return;
+  if (obj.aiMonitor && typeof window.pcOnAiAlarmSaved === 'function') {
+    window.pcOnAiAlarmSaved(obj, tvaAiRadarCtx);
+  }
   if (obj.indicatorMonitor || localPineAlarm(obj)) void pollIndicatorAlarms();
   closeAlarmEditor();
   if (isShared) return;
@@ -29487,8 +29739,17 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
             return `<div class="sc-g">${sigBadge(sig, tip)}</div>`;
           }).join('');
           const okCell = h.specialOk ? '<span class="sc-badge ok">OK</span>' : '';
+          const aiEv = evaluateRadarRowAI(h, al);
+          const aiCls = aiEv.decision === 'AL' ? 'ai-al' : aiEv.decision === 'SAT' ? 'ai-sat' : 'ai-neu';
+          const aiCell = (al.aiEnabled || hasArmedAiAlarmFor(h.sym, al.id))
+            ? `<span class="sc-badge ${aiCls}" title="${esc(aiEv.summary)}">AI ${aiEv.decision} %${aiEv.confidence}</span>`
+            : '';
+          const isFav = isPairInAnyWatchlist(h.sym);
+          const isArmed = hasArmedAiAlarmFor(h.sym, al.id);
+          const bellBtn = `<button type="button" class="sc-row-alarm-btn${isArmed ? ' armed' : ''}" data-hit-alarm-sym="${esc(h.sym)}" data-hit-alarm-id="${esc(al.id)}" title="Alarm ayarları / Yapay Zeka alarmı kur">🔔</button>`;
+          const starBtn = `<button type="button" class="sc-row-fav-btn${isFav ? ' is-fav' : ''}" data-hit-fav-sym="${esc(h.sym)}" title="${isFav ? 'İzleme listesinde kayıtlı' : 'İzleme listesine ekle'}">${isFav ? '★' : '☆'}</button>`;
           return `<div class="sc-hit-row" data-hit-sym="${esc(h.sym)}">
-            <div class="sc-g" style="color:var(--muted)">↳</div>
+            <div class="sc-g sc-hit-lead">${bellBtn}${starBtn}</div>
             <div class="sc-g sc-sym-link" data-alarm-sym="${esc(h.sym)}" title="Grafikte aç">${esc(h.sym)}</div>
             <div class="sc-g">${esc(al.exchangeShort || al.exchangeLabel)}</div>
             <div class="sc-g">${esc(al.listLabel || 'Tümü')}</div>
@@ -29499,7 +29760,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
             ${vCells}
             ${oCells}
             ${fCells}
-            <div class="sc-g span4">${okCell}</div>
+            <div class="sc-g span4"><div class="sc-hit-right"><span class="sc-hit-badges">${okCell}${aiCell}</span></div></div>
           </div>`;
         }).join('')
         : '<div class="sc-hit-empty">Bu alarm kriterlerini sağlayan parite henüz bulunamadı (▶ ile hemen tarayabilirsiniz).</div>';
@@ -29538,6 +29799,263 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     updateRightRailAlarmBadge(false);
   }
 
+  function normPairKey(s) {
+    return String(s || '').trim().toUpperCase().replace(/[^A-Z0-9.]/g, '');
+  }
+
+  function isPairInAnyWatchlist(sym) {
+    const target = normPairKey(sym);
+    if (!target || !Array.isArray(state.favLists)) return false;
+    return state.favLists.some(fl =>
+      Array.isArray(fl.pairs) && fl.pairs.some(p => normPairKey(p) === target)
+    );
+  }
+
+  function hasArmedAiAlarmFor(sym, radarAlarmId) {
+    const target = normPairKey(sym);
+    if (!Array.isArray(state.alarms)) return false;
+    return state.alarms.some(a =>
+      a && a.status === 'active' && a.aiMonitor &&
+      normPairKey(a.sym) === target && (!radarAlarmId || !a.radarAlarmId || a.radarAlarmId === radarAlarmId)
+    );
+  }
+
+  function computeTechnicalAiFactors(barList) {
+    const out = { score: 0, reasons: [], rsi: null, emaTrend: 'NÖTR', vwapPos: 'NÖTR', volMult: null };
+    if (!Array.isArray(barList) || barList.length < 22) return out;
+    const closes = barList.map(b => Number(b.c ?? b.close)).filter(Number.isFinite);
+    const vols = barList.map(b => Number(b.v ?? b.volume ?? 0)).filter(Number.isFinite);
+    if (closes.length < 22) return out;
+    const ema = (arr, p) => {
+      const k = 2 / (p + 1);
+      let e = arr[0];
+      for (let i = 1; i < arr.length; i++) e = arr[i] * k + e * (1 - k);
+      return e;
+    };
+    const e9 = ema(closes.slice(-40), 9);
+    const e21 = ema(closes.slice(-60), 21);
+    const lastClose = closes[closes.length - 1];
+    if (e9 > e21 * 1.0005) { out.score += 1.5; out.emaTrend = 'YUKARI'; out.reasons.push('EMA9>EMA21'); }
+    else if (e9 < e21 * 0.9995) { out.score -= 1.5; out.emaTrend = 'AŞAĞI'; out.reasons.push('EMA9<EMA21'); }
+    let gains = 0, losses = 0;
+    const startIdx = Math.max(1, closes.length - 14);
+    for (let i = startIdx; i < closes.length; i++) {
+      const diff = closes[i] - closes[i - 1];
+      if (diff > 0) gains += diff; else losses -= diff;
+    }
+    const rs = losses === 0 ? 100 : gains / losses;
+    const rsi = 100 - (100 / (1 + rs));
+    out.rsi = rsi;
+    if (rsi >= 45 && rsi <= 70) { out.score += 1.0; out.reasons.push(`RSI:${rsi.toFixed(0)}(AL)`); }
+    else if (rsi < 32) { out.score += 1.2; out.reasons.push(`RSI:${rsi.toFixed(0)}(Dip)`); }
+    else if (rsi > 78) { out.score -= 0.8; out.reasons.push(`RSI:${rsi.toFixed(0)}(Aşırı)`); }
+    else if (rsi < 42) { out.score -= 0.6; out.reasons.push(`RSI:${rsi.toFixed(0)}(Zayıf)`); }
+    let pv = 0, vv = 0;
+    const vSlice = barList.slice(-24);
+    for (const b of vSlice) {
+      const h = Number(b.h ?? b.high ?? b.c ?? 0), l = Number(b.l ?? b.low ?? b.c ?? 0), c = Number(b.c ?? b.close ?? 0), v = Number(b.v ?? b.volume ?? 1);
+      pv += ((h + l + c) / 3) * v; vv += v;
+    }
+    if (vv > 0) {
+      const vwap = pv / vv;
+      if (lastClose > vwap) { out.score += 1.0; out.vwapPos = 'ÜSTÜNDE'; out.reasons.push('VWAP Üstü'); }
+      else if (lastClose < vwap) { out.score -= 1.0; out.vwapPos = 'ALTINDA'; out.reasons.push('VWAP Altı'); }
+    }
+    if (vols.length >= 10) {
+      const lastV = vols[vols.length - 1];
+      const avg8 = vols.slice(-9, -1).reduce((a, b) => a + b, 0) / 8;
+      if (avg8 > 0) {
+        const mult = lastV / avg8;
+        out.volMult = mult;
+        if (mult >= 2) { out.score += 1.4; out.reasons.push(`Hacim:${mult.toFixed(1)}x`); }
+        else if (mult < 0.8) { out.score -= 0.5; }
+      }
+    }
+    const c3 = closes[closes.length - 4];
+    if (Number.isFinite(c3) && c3 > 0) {
+      const momPct = ((lastClose - c3) / c3) * 100;
+      if (momPct >= 0.4) { out.score += 0.8; out.reasons.push(`Mom:+${momPct.toFixed(1)}%`); }
+      else if (momPct <= -0.4) { out.score -= 0.8; out.reasons.push(`Mom:${momPct.toFixed(1)}%`); }
+    }
+    return out;
+  }
+
+  function evaluateRadarRowAI(h, al, barList) {
+    let score = 0;
+    const reasons = [];
+    if (h) {
+      const addSig = (lbl, dir, wPos, wNeg) => {
+        const d = String(dir || '').toLocaleUpperCase('tr-TR');
+        if (d === 'AL') { score += wPos; reasons.push(`${lbl}:AL`); }
+        else if (d === 'SAT') { score -= wNeg; reasons.push(`${lbl}:SAT`); }
+      };
+      addSig('Göst', h.indDir, 2.2, 2.2);
+      addSig('Met', h.metricDir, 1.6, 1.6);
+      addSig('Veri', h.dataDir, 1.2, 1.2);
+      let volAl = 0, oiAl = 0, frAl = 0;
+      for (let i = 0; i < 3; i++) {
+        const vs = h.volSigs?.[i] || (Number.isFinite(h.volRatios?.[i]) ? classifyAvg8Signal(h.volRatios[i], 1).sig : '');
+        const os = h.oiSigs?.[i] || (Number.isFinite(h.oiRatios?.[i]) ? classifyAvg8Signal(h.oiRatios[i], 1).sig : '');
+        const fs = h.frSigs?.[i] || (Number.isFinite(h.frRatios?.[i]) ? classifyAvg8Signal(h.frRatios[i], 1).sig : '');
+        if (vs === 'AL') { score += 1.0; volAl++; } else if (vs === 'SAT') score -= 0.6;
+        if (os === 'AL') { score += 1.0; oiAl++; } else if (os === 'SAT') score -= 0.6;
+        if (fs === 'AL') { score += 0.8; frAl++; } else if (fs === 'SAT') score -= 0.5;
+      }
+      if (volAl) reasons.push(`Hacim8B:${volAl}AL`);
+      if (oiAl) reasons.push(`Oİ8B:${oiAl}AL`);
+      if (frAl) reasons.push(`FR8B:${frAl}AL`);
+      if (h.specialOk) { score += 2.2; reasons.push('Özel:OK'); }
+    }
+    if (Array.isArray(barList) && barList.length >= 22) {
+      const tech = computeTechnicalAiFactors(barList);
+      score += tech.score;
+      reasons.push(...tech.reasons);
+    }
+    const symKey = h?.sym || '';
+    if (symKey && typeof wlSignals !== 'undefined' && wlSignals?.get) {
+      const wSig = wlSignals.get(symKey);
+      if (wSig?.side === 'AL') { score += 1.2; reasons.push('Liste:AL'); }
+      else if (wSig?.side === 'SAT') { score -= 1.2; reasons.push('Liste:SAT'); }
+    }
+    const decision = score >= 3 ? 'AL' : (score <= -2 ? 'SAT' : 'NÖTR');
+    const confidence = decision === 'AL'
+      ? Math.min(99, Math.round(58 + Math.min(41, score * 4.4)))
+      : decision === 'SAT'
+        ? Math.min(99, Math.round(58 + Math.min(41, Math.abs(score) * 4.4)))
+        : Math.max(25, Math.min(55, Math.round(48 + score * 4)));
+    const shouldTrigger = decision === 'AL' && confidence >= 65;
+    return {
+      decision,
+      score,
+      confidence,
+      shouldTrigger,
+      reasons,
+      analyzedAt: Date.now(),
+      summary: `AI Kararı: ${decision} (%${confidence} · Skor: ${score >= 0 ? '+' : ''}${score.toFixed(1)}) · ${reasons.join(', ') || 'Sütun & teknik analiz'}`
+    };
+  }
+
+  async function runPusulaAIAlarmDecisionEngine(alarmObj, opts = {}) {
+    if (!alarmObj) return null;
+    const sym = String(alarmObj.sym || '').trim().toUpperCase();
+    const al = radarAlarms.find(a => a.id === alarmObj.radarAlarmId)
+      || radarAlarms.find(a => Array.isArray(a.hits) && a.hits.some(h => normPairKey(h.sym) === normPairKey(sym)));
+    const hit = al?.hits?.find(h => normPairKey(h.sym) === normPairKey(sym)) || null;
+    let barList = null;
+    if (typeof curSym !== 'undefined' && curSym && normPairKey(curSym.s) === normPairKey(sym) && Array.isArray(bars) && bars.length >= 22) {
+      barList = bars;
+    } else if (!hit && typeof resolveSym === 'function' && typeof loadMarketSeries === 'function') {
+      try {
+        const mObj = resolveSym(sym);
+        const frame = (typeof ALL_TFS !== 'undefined' && ALL_TFS.find(tf => tf.k === alarmObj.tf)) || curTf;
+        if (mObj && frame) {
+          const series = await loadMarketSeries(mObj, frame, 60, { background: true });
+          if (Array.isArray(series?.bars) && series.bars.length >= 22) barList = series.bars;
+        }
+      } catch (_) {}
+    }
+    const result = evaluateRadarRowAI(hit, al, barList);
+    const minConf = Number(alarmObj.aiMinConfidence || 65);
+    const cooldownOk = (Date.now() - Number(alarmObj.lastAiTriggerAt || 0)) >= 60000;
+    const onceOk = alarmObj.trigger !== 'once' || !Number(alarmObj.fireCount || 0);
+    result.shouldTrigger = result.decision === 'AL' && result.confidence >= minConf && (opts.previewOnly ? true : (cooldownOk && onceOk));
+    alarmObj.lastAiEval = { decision: result.decision, score: result.score, confidence: result.confidence, reasons: result.reasons, analyzedAt: result.analyzedAt };
+    if (!opts.previewOnly && result.shouldTrigger && alarmObj.status === 'active') {
+      alarmObj.lastAiTriggerAt = Date.now();
+      alarmObj.lastTriggeredAt = Date.now();
+      alarmObj.fireCount = Number(alarmObj.fireCount || 0) + 1;
+      if (alarmObj.trigger === 'once') alarmObj.status = 'done';
+      try { saveState(); if (typeof renderAlarms === 'function') renderAlarms(); } catch (_) {}
+      broadcastAllDevicesAlarm(alarmObj.name || al?.name || 'AI Alarmı', sym, alarmObj.message || al?.desc || '', result, alarmObj.id);
+    }
+    return result;
+  }
+  window.pcRunAIAlarmAnalysis = runPusulaAIAlarmDecisionEngine;
+
+  setInterval(() => {
+    if (!Array.isArray(state.alarms)) return;
+    const activeAiAlarms = state.alarms.filter(a => a && a.status === 'active' && a.aiMonitor);
+    for (const a of activeAiAlarms) {
+      void runPusulaAIAlarmDecisionEngine(a, { previewOnly: false });
+    }
+  }, 15000);
+
+  const AI_ALARM_CHANNEL = 'pusulachart_all_devices_alarm_v1';
+  const AI_ALARM_STORAGE_KEY = 'pusulachart_device_alarm_ping_v1';
+  let aiAlarmBC = null;
+  try {
+    if (typeof BroadcastChannel === 'function') {
+      aiAlarmBC = new BroadcastChannel(AI_ALARM_CHANNEL);
+      aiAlarmBC.onmessage = (ev) => {
+        const d = ev?.data;
+        if (!d || d.originTab === window.__pcTabId) return;
+        if (typeof toast === 'function') toast(`🔔 ${d.title}: ${d.body}`);
+        updateRightRailAlarmBadge(true);
+      };
+    }
+  } catch (_) {}
+  window.__pcTabId = window.__pcTabId || ('tab_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6));
+  window.addEventListener('storage', (ev) => {
+    if (ev.key !== AI_ALARM_STORAGE_KEY || !ev.newValue) return;
+    try {
+      const d = JSON.parse(ev.newValue);
+      if (!d || d.originTab === window.__pcTabId) return;
+      if (typeof toast === 'function') toast(`🔔 ${d.title}: ${d.body}`);
+      updateRightRailAlarmBadge(true);
+    } catch (_) {}
+  });
+
+  const aiNotifiedKeys = new Set();
+  function broadcastAllDevicesAlarm(alarmName, sym, description, aiEv, alarmId) {
+    const cleanSym = String(sym || '').toUpperCase();
+    const cleanName = String(alarmName || 'AI Alarmı').trim();
+    let body = String(description || '').trim();
+    if (!body) body = `${cleanName} | ${cleanSym} · AI AL Sinyali`;
+    else {
+      if (cleanSym && !body.toUpperCase().includes(cleanSym)) body = `${cleanSym} · ${body}`;
+      if (cleanName && !body.toLowerCase().includes(cleanName.toLowerCase())) body = `${cleanName} — ${body}`;
+    }
+    const title = `🤖 AI AL · ${cleanName} (${cleanSym})`;
+    const payload = { id: alarmId || ('ai_' + Date.now()), title, body, sym: cleanSym, alarmName: cleanName, aiDecision: aiEv?.decision || 'AL', at: Date.now(), originTab: window.__pcTabId };
+    try { aiAlarmBC?.postMessage(payload); } catch (_) {}
+    try { localStorage.setItem(AI_ALARM_STORAGE_KEY, JSON.stringify(payload)); } catch (_) {}
+    try {
+      if (typeof systemAlarmNotification === 'function') {
+        void systemAlarmNotification(title, body, { id: payload.id, sym: cleanSym, notify: { sound: true } });
+      }
+    } catch (_) {}
+    try { if (typeof playAlarmSound === 'function') playAlarmSound(); } catch (_) {}
+    try {
+      if (Array.isArray(state.alarmHistory)) {
+        state.alarmHistory.unshift({ id: payload.id, kind: 'tv', sym: cleanSym, name: cleanName, message: body, t: Date.now() });
+        state.alarmHistory = state.alarmHistory.slice(0, 80);
+        saveState();
+      }
+    } catch (_) {}
+    updateRightRailAlarmBadge(true);
+    if (typeof toast === 'function') toast(`🤖 ${title}: ${body}`);
+    window.__pcLastAiBroadcast = payload;
+  }
+
+  window.pcOnAiAlarmSaved = async function(savedObj, ctx) {
+    renderRadarAlarms();
+    const res = await runPusulaAIAlarmDecisionEngine(savedObj, { previewOnly: false });
+    if (res && !res.shouldTrigger && typeof toast === 'function') {
+      toast(`🤖 AI Analizi (${savedObj.sym}): ${res.decision} (%${res.confidence}) — Tetikleme bekleniyor`);
+    }
+    renderRadarAlarms();
+  };
+
+  window.pcRefreshRadarStars = function() {
+    if (!alarmsGrid) return;
+    for (const btn of alarmsGrid.querySelectorAll('.sc-row-fav-btn[data-hit-fav-sym]')) {
+      const isFav = isPairInAnyWatchlist(btn.dataset.hitFavSym);
+      btn.classList.toggle('is-fav', isFav);
+      btn.textContent = isFav ? '★' : '☆';
+      btn.title = isFav ? 'İzleme listesinde kayıtlı' : 'İzleme listesine ekle';
+    }
+  };
+
   function applyRadarAlarmHits(al, hitsList) {
     if (!al) return;
     al.hits = hitsList;
@@ -29545,6 +30063,26 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     al.lastCheckAt = Date.now();
     saveRadarAlarms();
     renderRadarAlarms();
+    for (const h of hitsList) {
+      const aiEv = evaluateRadarRowAI(h, al);
+      const armedRowAlarms = (state.alarms || []).filter(a =>
+        a && a.status === 'active' && a.aiMonitor &&
+        normPairKey(a.sym) === normPairKey(h.sym) && (!a.radarAlarmId || a.radarAlarmId === al.id)
+      );
+      if (aiEv.decision === 'AL' && (al.aiEnabled || armedRowAlarms.length)) {
+        const dedupKey = `${al.id}:${h.sym}:${Math.floor(Date.now() / 60000)}`;
+        if (!aiNotifiedKeys.has(dedupKey)) {
+          aiNotifiedKeys.add(dedupKey);
+          if (armedRowAlarms.length) {
+            for (const ra of armedRowAlarms) {
+              broadcastAllDevicesAlarm(ra.name || al.name, h.sym, ra.message || al.desc, aiEv, ra.id);
+            }
+          } else {
+            broadcastAllDevicesAlarm(al.name, h.sym, al.desc, aiEv, al.id + '_' + h.sym);
+          }
+        }
+      }
+    }
     if (hitsList.length > 0 && al.active) {
       updateRightRailAlarmBadge(true);
       if (typeof toast === 'function') toast(`🔔 "${al.name}" alarmı tetiklendi (${hitsList.length} parite)`);
@@ -29713,6 +30251,13 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     }
     if (!nameModal || !nameInput) return;
     nameInput.value = '';
+    const aiChk = $('#scanAlarmAiCheck');
+    const descIn = $('#scanAlarmDescInput');
+    if (aiChk) aiChk.checked = true;
+    if (descIn) {
+      descIn.dataset.userEdited = '0';
+      descIn.value = '';
+    }
     nameModal.hidden = false;
     setTimeout(() => nameInput.focus(), 30);
   }
@@ -29732,9 +30277,12 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     const metVal = elMetric.value;
     const datVal = elData.value;
     const exLabel = elEx.selectedOptions[0]?.textContent || exVal;
+    const rawDesc = ($('#scanAlarmDescInput')?.value || '').trim() || `${rawName} · AI AL Sinyali`;
     const al = {
       id: 'ral_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
       name: rawName,
+      desc: rawDesc,
+      aiEnabled: Boolean($('#scanAlarmAiCheck')?.checked),
       quote: elQuote?.value ?? 'USDT',
       createdAt: Date.now(),
       active: true,
@@ -29782,7 +30330,46 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     else if (e.key === 'Escape') { e.preventDefault(); if (nameModal) nameModal.hidden = true; }
   });
 
+  nameInput?.addEventListener('input', () => {
+    const descIn = $('#scanAlarmDescInput');
+    if (descIn && descIn.dataset.userEdited !== '1') {
+      const v = nameInput.value.trim();
+      descIn.value = v ? `${v} — {{parite}} · AI AL Sinyali` : '';
+    }
+  });
+  $('#scanAlarmDescInput')?.addEventListener('input', () => {
+    const descIn = $('#scanAlarmDescInput');
+    if (descIn) descIn.dataset.userEdited = '1';
+  });
+
   alarmsGrid.addEventListener('click', (e) => {
+    const hitAlBtn = e.target.closest('[data-hit-alarm-sym]');
+    if (hitAlBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      const sym = hitAlBtn.dataset.hitAlarmSym;
+      const alId = hitAlBtn.dataset.hitAlarmId;
+      const al = radarAlarms.find(a => a.id === alId);
+      const hit = al?.hits?.find(h => h.sym === sym);
+      const aiEv = hit ? evaluateRadarRowAI(hit, al) : null;
+      const defDesc = al?.desc ? al.desc.replace(/\{\{parite\}\}/gi, sym) : `${al?.name || 'Radar Alarmı'} | ${sym} · Yapay Zeka (AI) AL Sinyali`;
+      if (typeof window.pcOpenRadarRowAlarmModal === 'function') {
+        window.pcOpenRadarRowAlarmModal(sym, al?.name || 'Radar Alarmı', alId, aiEv, defDesc);
+      }
+      return;
+    }
+    const hitFavBtn = e.target.closest('[data-hit-fav-sym]');
+    if (hitFavBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      const sym = hitFavBtn.dataset.hitFavSym;
+      if (!isPairInAnyWatchlist(sym)) {
+        if (typeof window.pcOpenAddPairCard === 'function') window.pcOpenAddPairCard(sym, hitFavBtn);
+      } else {
+        if (typeof toast === 'function') toast(`${sym} zaten izleme listenizde kayıtlı.`);
+      }
+      return;
+    }
     const symEl = e.target.closest('[data-alarm-sym]');
     if (symEl) {
       e.stopPropagation();
@@ -29851,6 +30438,103 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     }
   }, 45000);
 
+  // Interactive mouse-draggable column resizer for Piyasa Radarı (21 aligned columns)
+  const SCAN_COL_WIDTHS_KEY = 'pusulachart_scan_col_widths_v1';
+  const DEFAULT_COL_WIDTHS = [58, 62, 78, 68, 62, 78, 74, 68, 46, 46, 46, 46, 46, 46, 46, 46, 46, 104, 70, 56, 70];
+  let colWidths = (() => {
+    try {
+      const raw = JSON.parse(localStorage.getItem(SCAN_COL_WIDTHS_KEY) || 'null');
+      if (Array.isArray(raw) && raw.length === DEFAULT_COL_WIDTHS.length && raw.every(n => Number.isFinite(Number(n)) && Number(n) >= 34)) {
+        return raw.map(n => Math.round(Number(n)));
+      }
+    } catch (_) {}
+    return DEFAULT_COL_WIDTHS.slice();
+  })();
+
+  function applyRadarColWidths(save = false) {
+    const dockEl = $('#dock');
+    const gridEl = $('#scBarGrid');
+    const gridStr = colWidths.map(w => Math.round(w) + 'px').join(' ');
+    const totalW = colWidths.reduce((s, w) => s + Math.round(w), 0);
+    if (dockEl) dockEl.style.setProperty('--sc-grid', gridStr);
+    if (gridEl) gridEl.style.minWidth = totalW + 'px';
+    if (alarmsGrid) alarmsGrid.style.minWidth = totalW + 'px';
+    if (save) {
+      try { localStorage.setItem(SCAN_COL_WIDTHS_KEY, JSON.stringify(colWidths)); } catch (_) {}
+    }
+  }
+
+  function initRadarColResizers() {
+    const gridEl = $('#scBarGrid');
+    if (!gridEl) return;
+    const r1Cells = Array.from(gridEl.querySelectorAll('.sc-cell.r1'));
+    const r2Cells = Array.from(gridEl.querySelectorAll('.sc-cell.r2'));
+
+    const attachHandle = (cell, colIndices) => {
+      if (!cell || cell.querySelector('.sc-col-resizer')) return;
+      const handle = document.createElement('span');
+      handle.className = 'sc-col-resizer';
+      handle.dataset.colIndices = colIndices.join(',');
+      handle.title = 'Sütun genişliğini sürükleyerek ayarla (çift tıkla: varsayılan)';
+      handle.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); });
+      handle.addEventListener('mousedown', (e) => { e.stopPropagation(); });
+      handle.addEventListener('dblclick', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        for (const ci of colIndices) colWidths[ci] = DEFAULT_COL_WIDTHS[ci];
+        applyRadarColWidths(true);
+      });
+      handle.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const startX = e.clientX;
+        const startWidths = colIndices.map(ci => colWidths[ci]);
+        handle.classList.add('dragging');
+        document.body.classList.add('sc-col-resizing');
+        try { handle.setPointerCapture(e.pointerId); } catch (_) {}
+
+        const onMove = (ev) => {
+          const dx = ev.clientX - startX;
+          const share = dx / colIndices.length;
+          colIndices.forEach((ci, k) => {
+            colWidths[ci] = Math.max(36, Math.min(320, Math.round(startWidths[k] + share)));
+          });
+          applyRadarColWidths(false);
+        };
+        const onUp = (ev) => {
+          handle.classList.remove('dragging');
+          document.body.classList.remove('sc-col-resizing');
+          try { handle.releasePointerCapture(ev.pointerId); } catch (_) {}
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointercancel', onUp);
+          applyRadarColWidths(true);
+        };
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onUp);
+      });
+      cell.appendChild(handle);
+    };
+
+    // Row 1 cells (single cols 0..7, span3 groups 8..10, 11..13, 14..16, span4 group 17..20)
+    let cIdx = 0;
+    for (const cell of r1Cells) {
+      const span = cell.classList.contains('span4') ? 4 : cell.classList.contains('span3') ? 3 : 1;
+      const indices = [];
+      for (let k = 0; k < span && cIdx + k < colWidths.length; k++) indices.push(cIdx + k);
+      attachHandle(cell, indices);
+      cIdx += span;
+    }
+    // Row 2 cells (every individual column 0..20)
+    r2Cells.forEach((cell, idx) => {
+      if (idx < colWidths.length) attachHandle(cell, [idx]);
+    });
+    applyRadarColWidths(false);
+  }
+
+  initRadarColResizers();
   syncScanBarOptions();
   renderRadarAlarms();
 })();
@@ -34192,7 +34876,8 @@ window.__pcMobBridge = {
     if (!$('#dock').classList.contains('collapsed')) setDockPanel(dockTab(), false);
     if (!$('#rightPanel').classList.contains('hidden')) closeSidePanel();
   },
-  openSettings: () => openChartSetModal('chart'),
+  openSettings: openChartSettings,
+  openWorkspaceSettings: () => openChartSetModal('themes'),
   openAlarm: () => $('#topAlarmBtn')?.click(),
   toggleReplay: () => { if (replay.active) exitReplay(); else enterReplay(); },
   openInd: () => $('#openIndModalBtn')?.click(),
@@ -35629,7 +36314,7 @@ window.__pcMobBridge = {
   <button type="button" class="mob-solo-btn" id="pcMobRadarBtn" aria-label="Piyasa Radarı" title="Piyasa Radarı">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.07 4.93A10 10 0 0 0 6.99 3.34M2.29 9.62A10 10 0 1 0 21.31 8.35M16.24 7.76A6 6 0 1 0 8.23 16.67"/><circle cx="12" cy="12" r="2"/><path d="m13.41 10.59 5.66-5.66"/></svg>
   </button>
-  <button type="button" class="mob-solo-btn" id="pcMobSettingsBtn" aria-label="Ayarlar, Kaydet ve Profil" title="Ayarlar · Kaydet · Profil">
+  <button type="button" class="mob-solo-btn" id="pcMobSettingsBtn" aria-haspopup="dialog" aria-controls="chartSetModal" aria-label="Grafik Ayarları" title="Grafik Ayarları">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><circle cx="12" cy="12" r="3"/></svg>
   </button>
   <div id="pcMobTfStrip" role="group" aria-label="Zaman dilimleri"></div>
@@ -35837,7 +36522,7 @@ window.__pcMobBridge = {
     backdrop.classList.remove('open');
     if (typeof closeDrawQuickPop === 'function') closeDrawQuickPop();
     if (byId('pcMobSheetHeadTools')) byId('pcMobSheetHeadTools').innerHTML = '';
-    if (['draw','settings','tfset'].includes(activeMobPanel)) activeMobPanel = null;
+    if (['draw','tfset'].includes(activeMobPanel)) activeMobPanel = null;
   }
   function closeAllMobPanels() {
     activeMobPanel = null;
@@ -35853,7 +36538,6 @@ window.__pcMobBridge = {
     if (typeof closeDrawQuickPop === 'function') closeDrawQuickPop();
     if (byId('pcMobSheetHeadTools')) byId('pcMobSheetHeadTools').innerHTML = '';
     byId('pcMobRadarBtn')?.classList.remove('on');
-    byId('pcMobSettingsBtn')?.classList.remove('on');
     api()?.closePanels?.();
   }
   function openSheet(title, htmlStr, opts = {}) {
@@ -36290,16 +36974,14 @@ window.__pcMobBridge = {
     }
   });
 
-  // 3. Settings Button -> Grafik Ayarları, Grafik Kaydet, Profil, Yerleşim, Grafik Türü, Alarmlar, Tekrar Oynat, Pine
   byId('pcMobSettingsBtn')?.addEventListener('click', () => {
-    const same = activeMobPanel === 'settings';
     closeAllMobPanels();
-    if (same) return;
-    activeMobPanel = 'settings';
-    byId('pcMobSettingsBtn')?.classList.add('on');
-    openSheet('Ayarlar & Profil', `
-      <div class="ms-grid3">
-        <button type="button" class="ms-tile" data-mact="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M4.9 4.9l2.1 2.1m10 10 2.1 2.1M2 12h3m14 0h3M4.9 19.1 7 17m10-10 2.1-2.1"/></svg><span>Grafik Ayarları</span></button>
+    api()?.openSettings();
+  });
+
+  function openMobileWorkspaceTools() {
+    openSheet('Çalışma Alanı Araçları', `
+      <div class="ms-grid2">
         <button type="button" class="ms-tile" data-mact="save"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5Z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></svg><span>Grafik Kaydet</span></button>
         <button type="button" class="ms-tile" data-mact="profile"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg><span>Profil</span></button>
       </div>
@@ -36313,7 +36995,7 @@ window.__pcMobBridge = {
         <button type="button" class="ms-tile" data-mact="pine"><svg viewBox="0 0 24 24"><path d="m8 6-5 6 5 6m8-12 5 6-5 6m-2-14-4 16"/></svg><span>Pine Editörü</span></button>
       </div>
     `);
-  });
+  }
 
   // 4. Top-Right News Hub Button -> 3 buttons anchored to left of right price-scale wall (Haber, Ekonomik Takvim, Sosyal Medya)
   const newsBtn = byId('pcMobNewsHubBtn');
@@ -36778,7 +37460,9 @@ window.__pcMobBridge = {
             <span class="mh-ico" style="background:var(--fg);color:var(--bg);width:44px;height:44px;font-size:17px">C</span>
             <div><div class="mh-sym">PusulaChart</div><div class="mh-sub">Canlı Grafik & Analiz Terminali</div></div>
           </div>
-          <button type="button" class="mh-row" style="background:var(--panel2)" data-mhact="settings"><span class="mh-ico" style="background:#6366f1">⚙</span><div><div class="mh-sym">Grafik & Tema Ayarları</div><div class="mh-sub">Renk teması, mumlar, eksenler</div></div></button>
+          <button type="button" class="mh-row" style="background:var(--panel2)" data-mhact="settings"><span class="mh-ico" style="background:#6366f1">⚙</span><div><div class="mh-sym">Grafik Ayarları</div><div class="mh-sub">Mumlar, ölçekler ve kanvas</div></div></button>
+          <button type="button" class="mh-row" style="background:var(--panel2)" data-mhact="workspace-settings"><span class="mh-ico" style="background:#6366f1">⚙</span><div><div class="mh-sym">Arayüz ve Tema</div><div class="mh-sub">Tema, profil ve veri ayarları</div></div></button>
+          <button type="button" class="mh-row" style="background:var(--panel2)" data-mhact="workspace-tools"><span class="mh-ico" style="background:#6366f1">⋯</span><div><div class="mh-sym">Çalışma Alanı Araçları</div><div class="mh-sub">Kaydetme, profil ve grafik araçları</div></div></button>
           <button type="button" class="mh-row" style="background:var(--panel2)" data-mhact="strat"><span class="mh-ico" style="background:#10b981">📈</span><div><div class="mh-sym">Strateji Backtest</div><div class="mh-sub">Geçmiş veri simülasyonu</div></div></button>
           <button type="button" class="mh-row" style="background:var(--panel2)" data-mhact="journal"><span class="mh-ico" style="background:#f59e0b">📓</span><div><div class="mh-sym">İşlem Günlüğü</div><div class="mh-sub">Kayıtlı işlemler ve performans</div></div></button>
         </div>`;
@@ -36869,6 +37553,8 @@ window.__pcMobBridge = {
     else if (k === 'radar') b.openDock('scan');
     else if (k === 'alarm') b.openAlarm();
     else if (k === 'settings') b.openSettings();
+    else if (k === 'workspace-settings') b.openWorkspaceSettings();
+    else if (k === 'workspace-tools') openMobileWorkspaceTools();
     else if (k === 'strat') b.openDock('strat');
     else if (k === 'journal') b.openDock('journal');
   });
