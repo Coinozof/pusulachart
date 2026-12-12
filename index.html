@@ -4949,10 +4949,11 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                 <div class="sc-name-modal">
                   <h4 id="scNmTitle">🔔 Alarm Kur &amp; Yapay Zeka</h4>
                   <input type="text" id="scanAlarmNameInput" maxlength="48" placeholder="Alarm adını girin…" autocomplete="off">
-                  <label class="sc-nm-ai-row" title="Radar sütunlarını izleyip AI AL/SAT kararı üretir; AI AL sinyalinde tüm cihazlara bildirim gönderir">
+                  <label class="sc-nm-ai-row" title="Kapanmış mumlar üzerinde AL/SAT kural puanı hesaplar">
                     <span>✨ Yapay Zeka (AI) AL/SAT İzleme</span>
-                    <input type="checkbox" id="scanAlarmAiCheck" checked>
+                    <input type="checkbox" id="scanAlarmAiCheck" checked aria-describedby="radarAlarmRuntime">
                   </label>
+                  <p class="note" id="radarAlarmRuntime" style="margin:0">Radar değerlendirmesi PusulaChart açıkken çalışır.</p>
                   <label for="scanAlarmDescInput" style="font:600 10.5px/1.2 var(--font);color:var(--muted)">Alarm Açıklaması (otomatik Alarm Adı + Parite eklenir, düzenlenebilir)</label>
                   <textarea id="scanAlarmDescInput" maxlength="240" placeholder="Alarm adı ve parite otomatik eklenir…"></textarea>
                   <div class="sc-nm-acts">
@@ -25171,7 +25172,7 @@ async function refreshTvaAiPreview() {
   try {
     const res = await window.pcRunAIAlarmAnalysis({
       sym,
-      tf: $('#tvaTfSel')?.value || curTf?.k || '1h',
+      tf: tvaAiRadarCtx?.frame || $('#tvaTfSel')?.value || curTf?.k || '1h',
       radarAlarmId: tvaAiRadarCtx?.radarAlarmId || '',
       aiMonitor: true
     }, { previewOnly: true });
@@ -25179,7 +25180,7 @@ async function refreshTvaAiPreview() {
       if (tvaAiRadarCtx) tvaAiRadarCtx.aiEval = res;
       if (badge) {
         const d = res.decision || 'NÖTR';
-        badge.textContent = `AI ${d} · %${res.confidence}`;
+        badge.textContent = `AI ${d} · ${res.confidence}/100`;
         badge.className = 'sc-badge ' + (d === 'AL' ? 'ai-al' : d === 'SAT' ? 'ai-sat' : 'ai-neu');
       }
       if (sumEl) {
@@ -25201,8 +25202,9 @@ $('#tvaAiModeBtn')?.addEventListener('click', () => {
   if (on) void refreshTvaAiPreview();
 });
 
-window.pcOpenRadarRowAlarmModal = function(sym, alarmName, radarAlarmId, aiEval, defaultDesc) {
-  tvaAiRadarCtx = { sym, alarmName, radarAlarmId, aiEval };
+window.pcOpenRadarRowAlarmModal = function(sym, alarmName, radarAlarmId, aiEval, defaultDesc, frame) {
+  tvaAiRadarCtx = { sym, alarmName, radarAlarmId, aiEval, frame };
+  if (frame && [...$('#tvaTfSel').options].some(option=>option.value===frame)) $('#tvaTfSel').value=frame;
   const sObj = resolveSym(sym);
   if ($('#tvaSymIn')) $('#tvaSymIn').value = sObj ? sObj.s : String(sym || '').toUpperCase();
   if ($('#tvaNameIn')) $('#tvaNameIn').value = alarmName || `${sym} AI Alarmı`;
@@ -25214,7 +25216,7 @@ window.pcOpenRadarRowAlarmModal = function(sym, alarmName, radarAlarmId, aiEval,
   const sumEl = $('#tvaAiSummary');
   if (badge && aiEval) {
     const d = aiEval.decision || 'NÖTR';
-    const conf = Number.isFinite(aiEval.confidence) ? ` · %${aiEval.confidence}` : '';
+    const conf = Number.isFinite(aiEval.confidence) ? ` · ${aiEval.confidence}/100` : '';
     badge.textContent = `AI ${d}${conf}`;
     badge.className = 'sc-badge ' + (d === 'AL' ? 'ai-al' : d === 'SAT' ? 'ai-sat' : 'ai-neu');
     if (sumEl && aiEval.summary) {
@@ -25261,7 +25263,7 @@ $('#tvaSaveBtn').onclick = async () => {
   }
   const obj = {
     id: editAlarmId || newAlarmId(),
-    sym, tf: $('#tvaTfSel').value,
+    sym, tf: isAiMode && tvaAiRadarCtx?.frame ? tvaAiRadarCtx.frame : $('#tvaTfSel').value,
     aiMonitor: isAiMode,
     radarAlarmId: isAiMode ? (tvaAiRadarCtx?.radarAlarmId || '') : '',
     indicatorMonitor: isAiMode || srcV!=='price' || $('#tvaTargetMode').value==='series',
@@ -29459,7 +29461,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       return { ok: ratio >= 2, dir, text: `${dir} ${ratio.toFixed(1)}x` };
     }
     if (code === 'taker_buy' || code === 'taker_sell') {
-      const net = Number.isFinite(c.takerNet) ? c.takerNet : (c.c >= c.o ? (c.v || 0) : -(c.v || 0));
+      if (!Number.isFinite(c.takerNet)) return {ok:false,dir:'',text:'Veri yok'};
+      const net=c.takerNet;
       const dir = net >= 0 ? 'AL' : 'SAT';
       return { ok: code === 'taker_buy' ? net > 0 : net < 0, dir, text: dir };
     }
@@ -29504,7 +29507,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       const { inputs, config } = scannerInputs(study);
       const out = PusulaPine.run(study.item.code, closed, {
         compatV6: study.item.compatV6, inputs, strategyConfig: config,
-        tf: frame.pine || frame.k, lastConfirmed: true, ext: () => []
+        tf: tfPine(frame), lastConfirmed: true, ext: () => []
       });
       if (!out || out.err) return { ok: false, dir: '', text: '—' };
       const lastIdx = closed.length - 1;
@@ -29519,22 +29522,22 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         return { dir: '', tok: '' };
       };
       if (Array.isArray(out.labels)) {
-        const lb = out.labels.find(l => l && !l.d && Math.round(l.x ?? l.barIndex ?? -1) >= lastIdx - 1 && (l.text || l.signalText));
+        const lb = out.labels.findLast(l=>l && !l.d && Math.round(l.x ?? l.barIndex ?? -1)===lastIdx && classifySignal(l.text || l.signalText).dir);
         if (lb) {
           const sig = classifySignal(lb.text || lb.signalText);
-          const dir = sig.dir || 'AL';
+          const dir = sig.dir;
           const tok = sig.tok || dir;
-          const ok = matchesAllowedCond(dir, tok, allowedConds);
+          const ok = Boolean(dir) && matchesAllowedCond(dir, tok, allowedConds);
           return { ok, dir: ok ? dir : '', text: ok ? tok : '—' };
         }
       }
       if (Array.isArray(out.shapes)) {
-        const sh = out.shapes.find(s => s && Math.round(s.i ?? s.barIndex ?? -1) >= lastIdx - 1 && (s.text || s.title || s.v));
+        const sh = out.shapes.findLast(s=>s && Math.round(s.i ?? s.barIndex ?? -1)===lastIdx && classifySignal(s.text || s.title).dir);
         if (sh) {
           const sig = classifySignal(sh.text || sh.title);
-          const dir = sig.dir || 'AL';
+          const dir = sig.dir;
           const tok = sig.tok || dir;
-          const ok = matchesAllowedCond(dir, tok, allowedConds);
+          const ok = Boolean(dir) && matchesAllowedCond(dir, tok, allowedConds);
           return { ok, dir: ok ? dir : '', text: ok ? tok : '—' };
         }
       }
@@ -29575,7 +29578,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       const { inputs, config } = scannerInputs(study);
       const out = PusulaPine.run(study.item.code, closed, {
         compatV6: study.item.compatV6, inputs, strategyConfig: config,
-        tf: frame.pine || frame.k, lastConfirmed: true, ext: () => []
+        tf: tfPine(frame), lastConfirmed: true, ext: () => []
       });
       if (!out || out.err) return false;
       const last = closed.length - 1, prev = last - 1;
@@ -29739,10 +29742,10 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
             return `<div class="sc-g">${sigBadge(sig, tip)}</div>`;
           }).join('');
           const okCell = h.specialOk ? '<span class="sc-badge ok">OK</span>' : '';
-          const aiEv = evaluateRadarRowAI(h, al);
-          const aiCls = aiEv.decision === 'AL' ? 'ai-al' : aiEv.decision === 'SAT' ? 'ai-sat' : 'ai-neu';
-          const aiCell = (al.aiEnabled || hasArmedAiAlarmFor(h.sym, al.id))
-            ? `<span class="sc-badge ${aiCls}" title="${esc(aiEv.summary)}">AI ${aiEv.decision} %${aiEv.confidence}</span>`
+          const aiEv = h.aiEvaluation;
+          const aiCls = aiEv?.decision === 'AL' ? 'ai-al' : aiEv?.decision === 'SAT' ? 'ai-sat' : 'ai-neu';
+          const aiCell = aiEv && (al.aiEnabled || hasArmedAiAlarmFor(h.sym, al.id))
+            ? `<span class="sc-badge ${aiCls}" title="${esc(aiEv.summary)}">AI ${aiEv.decision} · ${aiEv.confidence}/100</span>`
             : '';
           const isFav = isPairInAnyWatchlist(h.sym);
           const isArmed = hasArmedAiAlarmFor(h.sym, al.id);
@@ -29768,7 +29771,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       return `<div class="sc-alarm-block${al.open ? ' open' : ''}" data-alarm-id="${esc(al.id)}">
         <div class="sc-alarm-sum" data-toggle-open="1">
           <div class="sc-g name-col" title="${esc(al.name)}"><span class="sc-alarm-chev">▸</span><span>${esc(al.name)}</span></div>
-          <div class="sc-g"><span class="sc-alarm-cnt${cnt > 0 ? ' hit' : ''}">${cnt} · ${esc(al.quote || 'Tümü')}</span></div>
+          <div class="sc-g"><span class="sc-alarm-cnt${cnt > 0 ? ' hit' : ''}" title="${al.coverage ? `${al.coverage.evaluated}/${al.coverage.eligible} parite değerlendirildi (${al.coverage.attempted} denendi)` : 'Tarama bekleniyor'}">${cnt} · ${esc(al.quote || 'Tümü')}</span></div>
           <div class="sc-g" title="${esc(al.exchangeLabel)}">${esc(al.exchangeLabel)}</div>
           <div class="sc-g" title="${esc(al.listLabel || 'Tümü')}">${esc(al.listLabel || 'Tümü')}</div>
           <div class="sc-g">${esc(shortTf(al.tf))}</div>
@@ -29843,8 +29846,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       const diff = closes[i] - closes[i - 1];
       if (diff > 0) gains += diff; else losses -= diff;
     }
-    const rs = losses === 0 ? 100 : gains / losses;
-    const rsi = 100 - (100 / (1 + rs));
+    const rsi = losses===0 ? (gains===0 ? 50 : 100) : 100-100/(1+gains/losses);
     out.rsi = rsi;
     if (rsi >= 45 && rsi <= 70) { out.score += 1.0; out.reasons.push(`RSI:${rsi.toFixed(0)}(AL)`); }
     else if (rsi < 32) { out.score += 1.2; out.reasons.push(`RSI:${rsi.toFixed(0)}(Dip)`); }
@@ -29911,12 +29913,6 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       score += tech.score;
       reasons.push(...tech.reasons);
     }
-    const symKey = h?.sym || '';
-    if (symKey && typeof wlSignals !== 'undefined' && wlSignals?.get) {
-      const wSig = wlSignals.get(symKey);
-      if (wSig?.side === 'AL') { score += 1.2; reasons.push('Liste:AL'); }
-      else if (wSig?.side === 'SAT') { score -= 1.2; reasons.push('Liste:SAT'); }
-    }
     const decision = score >= 3 ? 'AL' : (score <= -2 ? 'SAT' : 'NÖTR');
     const confidence = decision === 'AL'
       ? Math.min(99, Math.round(58 + Math.min(41, score * 4.4)))
@@ -29931,215 +29927,200 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       shouldTrigger,
       reasons,
       analyzedAt: Date.now(),
-      summary: `AI Kararı: ${decision} (%${confidence} · Skor: ${score >= 0 ? '+' : ''}${score.toFixed(1)}) · ${reasons.join(', ') || 'Sütun & teknik analiz'}`
+      summary: `${decision} · Kural puanı ${confidence}/100 · ${reasons.join(', ') || 'Yeterli yön kanıtı yok'}`
     };
   }
 
-  async function runPusulaAIAlarmDecisionEngine(alarmObj, opts = {}) {
-    if (!alarmObj) return null;
-    const sym = String(alarmObj.sym || '').trim().toUpperCase();
-    const al = radarAlarms.find(a => a.id === alarmObj.radarAlarmId)
-      || radarAlarms.find(a => Array.isArray(a.hits) && a.hits.some(h => normPairKey(h.sym) === normPairKey(sym)));
-    const hit = al?.hits?.find(h => normPairKey(h.sym) === normPairKey(sym)) || null;
-    let barList = null;
-    if (typeof curSym !== 'undefined' && curSym && normPairKey(curSym.s) === normPairKey(sym) && Array.isArray(bars) && bars.length >= 22) {
-      barList = bars;
-    } else if (!hit && typeof resolveSym === 'function' && typeof loadMarketSeries === 'function') {
+
+  const radarEventStore = 'pusulachart_radar_candles_v2';
+  const radarEventMemory = new Map();
+  const emptyRadarDecision = () => ({
+    decision:'NÖTR',score:0,confidence:0,shouldTrigger:false,reasons:[],
+    summary:'Güncel ve doğrulanmış radar verisi bekleniyor.'
+  });
+
+  function radarHitFresh(hit, frame, now=Date.now()) {
+    return Number.isFinite(hit?.closeAt) && Number.isFinite(hit?.price) &&
+      hit.closeAt<=now && now-hit.closeAt<=Math.max(90000,frame.ms+45000);
+  }
+
+  function claimRadarEvent(key, marker, valid) {
+    function claim() {
+      if (!valid()) return false;
+      if ((radarEventMemory.get(key) || 0)>=marker) return false;
       try {
-        const mObj = resolveSym(sym);
-        const frame = (typeof ALL_TFS !== 'undefined' && ALL_TFS.find(tf => tf.k === alarmObj.tf)) || curTf;
-        if (mObj && frame) {
-          const series = await loadMarketSeries(mObj, frame, 60, { background: true });
-          if (Array.isArray(series?.bars) && series.bars.length >= 22) barList = series.bars;
+        const last=JSON.parse(localStorage.getItem(radarEventStore) || '{}');
+        if (Number(last[key])>=marker) return false;
+        last[key]=marker;
+        const entries=Object.entries(last).sort((a,b)=>b[1]-a[1]).slice(0,1600);
+        localStorage.setItem(radarEventStore,JSON.stringify(Object.fromEntries(entries)));
+      } catch (_) {}
+      radarEventMemory.set(key,marker);
+      if (radarEventMemory.size>1600) radarEventMemory.delete(radarEventMemory.keys().next().value);
+      return true;
+    }
+    return navigator.locks?.request ? navigator.locks.request(radarEventStore,claim) : Promise.resolve(claim());
+  }
+
+  async function dispatchRadarDecision(alarm, hit, result, valid) {
+    if (!result.shouldTrigger) return;
+    const eligible=()=>valid() && alarm.status==='active' &&
+      (alarm.openEnded || !alarm.expiresAt || alarm.expiresAt>Date.now()) &&
+      (alarm.trigger!=='once' || !alarm.fireCount);
+    const marker=alarm.trigger==='once' ? Number.MAX_SAFE_INTEGER : hit.closeAt;
+    const key=JSON.stringify([alarm.id,alarm.sym,alarm.tf]);
+    if (!await claimRadarEvent(key,marker,eligible) || !eligible()) return;
+    fireTvAlarm(alarm,hit.price,{
+      eventId:'radar:'+key+':'+hit.closeAt,eventTime:hit.closeAt,deliveryPrice:hit.price
+    },hit.candle);
+  }
+
+  async function runPusulaAIAlarmDecisionEngine(alarm, {previewOnly=false} = {}) {
+    if (!alarm) return null;
+    if (!previewOnly && replay.active) return emptyRadarDecision();
+    const market=resolveSym(alarm.sym);
+    const parent=alarm.radarAlarmId ? radarAlarms.find(item=>item.id===alarm.radarAlarmId) : null;
+    const frame=ALL_TFS.find(item=>item.k===(parent?.tf || alarm.tf));
+    if (!market || !frame || alarm.radarAlarmId && !parent?.active) return emptyRadarDecision();
+    let hit;
+    if (parent) {
+      hit=parent.hits?.find(row=>row.sym===market.s);
+    } else {
+      try {
+        const closed=await radarClosedBars(market,frame,Date.now());
+        const candle=closed.at(-1);
+        if (candle && closed.length>=22) {
+          hit={price:candle.c,closeAt:pineBarCloseTime(candle,frame),candle,
+            aiEvaluation:evaluateRadarRowAI(null,null,closed)};
         }
       } catch (_) {}
     }
-    const result = evaluateRadarRowAI(hit, al, barList);
-    const minConf = Number(alarmObj.aiMinConfidence || 65);
-    const cooldownOk = (Date.now() - Number(alarmObj.lastAiTriggerAt || 0)) >= 60000;
-    const onceOk = alarmObj.trigger !== 'once' || !Number(alarmObj.fireCount || 0);
-    result.shouldTrigger = result.decision === 'AL' && result.confidence >= minConf && (opts.previewOnly ? true : (cooldownOk && onceOk));
-    alarmObj.lastAiEval = { decision: result.decision, score: result.score, confidence: result.confidence, reasons: result.reasons, analyzedAt: result.analyzedAt };
-    if (!opts.previewOnly && result.shouldTrigger && alarmObj.status === 'active') {
-      alarmObj.lastAiTriggerAt = Date.now();
-      alarmObj.lastTriggeredAt = Date.now();
-      alarmObj.fireCount = Number(alarmObj.fireCount || 0) + 1;
-      if (alarmObj.trigger === 'once') alarmObj.status = 'done';
-      try { saveState(); if (typeof renderAlarms === 'function') renderAlarms(); } catch (_) {}
-      broadcastAllDevicesAlarm(alarmObj.name || al?.name || 'AI Alarmı', sym, alarmObj.message || al?.desc || '', result, alarmObj.id);
+    if (!radarHitFresh(hit,frame) || !hit.aiEvaluation) return emptyRadarDecision();
+    const result={...hit.aiEvaluation};
+    result.shouldTrigger=result.shouldTrigger && result.confidence>=Number(alarm.aiMinConfidence || 65);
+    if (!previewOnly) {
+      alarm.lastAiEval=result;
+      await dispatchRadarDecision(alarm,hit,result,()=>state.alarms.includes(alarm) && (!parent || parent.active && radarAlarms.includes(parent)));
     }
     return result;
   }
-  window.pcRunAIAlarmAnalysis = runPusulaAIAlarmDecisionEngine;
+  window.pcRunAIAlarmAnalysis=runPusulaAIAlarmDecisionEngine;
 
-  setInterval(() => {
-    if (!Array.isArray(state.alarms)) return;
-    const activeAiAlarms = state.alarms.filter(a => a && a.status === 'active' && a.aiMonitor);
-    for (const a of activeAiAlarms) {
-      void runPusulaAIAlarmDecisionEngine(a, { previewOnly: false });
-    }
-  }, 15000);
-
-  const AI_ALARM_CHANNEL = 'pusulachart_all_devices_alarm_v1';
-  const AI_ALARM_STORAGE_KEY = 'pusulachart_device_alarm_ping_v1';
-  let aiAlarmBC = null;
-  try {
-    if (typeof BroadcastChannel === 'function') {
-      aiAlarmBC = new BroadcastChannel(AI_ALARM_CHANNEL);
-      aiAlarmBC.onmessage = (ev) => {
-        const d = ev?.data;
-        if (!d || d.originTab === window.__pcTabId) return;
-        if (typeof toast === 'function') toast(`🔔 ${d.title}: ${d.body}`);
-        updateRightRailAlarmBadge(true);
-      };
-    }
-  } catch (_) {}
-  window.__pcTabId = window.__pcTabId || ('tab_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6));
-  window.addEventListener('storage', (ev) => {
-    if (ev.key !== AI_ALARM_STORAGE_KEY || !ev.newValue) return;
+  let standaloneRadarCheck=false;
+  setInterval(async ()=>{
+    if (standaloneRadarCheck || replay.active) return;
+    standaloneRadarCheck=true;
     try {
-      const d = JSON.parse(ev.newValue);
-      if (!d || d.originTab === window.__pcTabId) return;
-      if (typeof toast === 'function') toast(`🔔 ${d.title}: ${d.body}`);
-      updateRightRailAlarmBadge(true);
-    } catch (_) {}
-  });
-
-  const aiNotifiedKeys = new Set();
-  function broadcastAllDevicesAlarm(alarmName, sym, description, aiEv, alarmId) {
-    const cleanSym = String(sym || '').toUpperCase();
-    const cleanName = String(alarmName || 'AI Alarmı').trim();
-    let body = String(description || '').trim();
-    if (!body) body = `${cleanName} | ${cleanSym} · AI AL Sinyali`;
-    else {
-      if (cleanSym && !body.toUpperCase().includes(cleanSym)) body = `${cleanSym} · ${body}`;
-      if (cleanName && !body.toLowerCase().includes(cleanName.toLowerCase())) body = `${cleanName} — ${body}`;
-    }
-    const title = `🤖 AI AL · ${cleanName} (${cleanSym})`;
-    const payload = { id: alarmId || ('ai_' + Date.now()), title, body, sym: cleanSym, alarmName: cleanName, aiDecision: aiEv?.decision || 'AL', at: Date.now(), originTab: window.__pcTabId };
-    try { aiAlarmBC?.postMessage(payload); } catch (_) {}
-    try { localStorage.setItem(AI_ALARM_STORAGE_KEY, JSON.stringify(payload)); } catch (_) {}
-    try {
-      if (typeof systemAlarmNotification === 'function') {
-        void systemAlarmNotification(title, body, { id: payload.id, sym: cleanSym, notify: { sound: true } });
+      for (const alarm of state.alarms.filter(item=>item.status==='active' && item.aiMonitor && !item.radarAlarmId)) {
+        await runPusulaAIAlarmDecisionEngine(alarm);
       }
-    } catch (_) {}
-    try { if (typeof playAlarmSound === 'function') playAlarmSound(); } catch (_) {}
-    try {
-      if (Array.isArray(state.alarmHistory)) {
-        state.alarmHistory.unshift({ id: payload.id, kind: 'tv', sym: cleanSym, name: cleanName, message: body, t: Date.now() });
-        state.alarmHistory = state.alarmHistory.slice(0, 80);
-        saveState();
-      }
-    } catch (_) {}
-    updateRightRailAlarmBadge(true);
-    if (typeof toast === 'function') toast(`🤖 ${title}: ${body}`);
-    window.__pcLastAiBroadcast = payload;
-  }
+    } finally { standaloneRadarCheck=false; }
+  },45000);
 
-  window.pcOnAiAlarmSaved = async function(savedObj, ctx) {
+  window.pcOnAiAlarmSaved=async function(alarm) {
     renderRadarAlarms();
-    const res = await runPusulaAIAlarmDecisionEngine(savedObj, { previewOnly: false });
-    if (res && !res.shouldTrigger && typeof toast === 'function') {
-      toast(`🤖 AI Analizi (${savedObj.sym}): ${res.decision} (%${res.confidence}) — Tetikleme bekleniyor`);
-    }
+    const result=await runPusulaAIAlarmDecisionEngine(alarm);
+    if (!result?.shouldTrigger) toast(result?.summary || 'Radar sonucu bekleniyor.');
     renderRadarAlarms();
   };
 
   window.pcRefreshRadarStars = function() {
-    if (!alarmsGrid) return;
-    for (const btn of alarmsGrid.querySelectorAll('.sc-row-fav-btn[data-hit-fav-sym]')) {
-      const isFav = isPairInAnyWatchlist(btn.dataset.hitFavSym);
-      btn.classList.toggle('is-fav', isFav);
-      btn.textContent = isFav ? '★' : '☆';
-      btn.title = isFav ? 'İzleme listesinde kayıtlı' : 'İzleme listesine ekle';
+    for (const button of alarmsGrid.querySelectorAll('.sc-row-fav-btn[data-hit-fav-sym]')) {
+      const isFavorite=isPairInAnyWatchlist(button.dataset.hitFavSym);
+      button.classList.toggle('is-fav',isFavorite);
+      button.textContent=isFavorite ? '★' : '☆';
+      button.title=isFavorite ? 'İzleme listesinde kayıtlı' : 'İzleme listesine ekle';
     }
   };
 
-  function applyRadarAlarmHits(al, hitsList) {
-    if (!al) return;
-    al.hits = hitsList;
-    al.triggeredCount = hitsList.length;
-    al.lastCheckAt = Date.now();
+  async function applyRadarAlarmHits(alarm, hits) {
+    alarm.hits=hits;
+    alarm.triggeredCount=hits.length;
+    alarm.lastCheckAt=Date.now();
     saveRadarAlarms();
     renderRadarAlarms();
-    for (const h of hitsList) {
-      const aiEv = evaluateRadarRowAI(h, al);
-      const armedRowAlarms = (state.alarms || []).filter(a =>
-        a && a.status === 'active' && a.aiMonitor &&
-        normPairKey(a.sym) === normPairKey(h.sym) && (!a.radarAlarmId || a.radarAlarmId === al.id)
-      );
-      if (aiEv.decision === 'AL' && (al.aiEnabled || armedRowAlarms.length)) {
-        const dedupKey = `${al.id}:${h.sym}:${Math.floor(Date.now() / 60000)}`;
-        if (!aiNotifiedKeys.has(dedupKey)) {
-          aiNotifiedKeys.add(dedupKey);
-          if (armedRowAlarms.length) {
-            for (const ra of armedRowAlarms) {
-              broadcastAllDevicesAlarm(ra.name || al.name, h.sym, ra.message || al.desc, aiEv, ra.id);
-            }
-          } else {
-            broadcastAllDevicesAlarm(al.name, h.sym, al.desc, aiEv, al.id + '_' + h.sym);
-          }
-        }
+    for (const hit of hits) {
+      if (!hit.aiEvaluation?.shouldTrigger || replay.active || !alarm.active || !radarAlarms.includes(alarm)) continue;
+      const linked=state.alarms.filter(item=>item.aiMonitor && item.radarAlarmId===alarm.id && item.sym===hit.sym);
+      for (const item of linked.filter(item=>item.status==='active')) {
+        await runPusulaAIAlarmDecisionEngine(item);
       }
+      if (linked.length || !alarm.aiEnabled) continue;
+      const key=[alarm.id,hit.sym,alarm.tf];
+      const local={id:'radar:'+key.join(':'),sym:hit.sym,tf:alarm.tf,name:alarm.name,src:'ai:radar',
+        message:String(alarm.desc || '').replaceAll('{{parite}}',hit.sym),
+        status:'active',openEnded:true,trigger:'bar_close',notify:{desktop:true}};
+      await dispatchRadarDecision(local,hit,hit.aiEvaluation,()=>alarm.active && radarAlarms.includes(alarm));
     }
-    if (hitsList.length > 0 && al.active) {
-      updateRightRailAlarmBadge(true);
-      if (typeof toast === 'function') toast(`🔔 "${al.name}" alarmı tetiklendi (${hitsList.length} parite)`);
+  }
+
+  const radarCandleCache=new Map(), radarRuns=new Set();
+  async function radarClosedBars(market,frame,asOf) {
+    const key=chartMarketKey(market,frame);
+    const cached=radarCandleCache.get(key);
+    let pending=cached?.pending;
+    if (!pending || asOf>=cached.validUntil) {
+      pending=loadMarketSeries(market,frame,90,{background:true});
+      const validUntil=Math.min(asOf+15000,(Math.floor(asOf/frame.ms)+1)*frame.ms);
+      radarCandleCache.set(key,{pending,validUntil});
+      if (radarCandleCache.size>360) radarCandleCache.delete(radarCandleCache.keys().next().value);
+    }
+    try {
+      const {bars:rows}=await pending;
+      const last=latestConfirmedBarIndex(rows,frame,asOf);
+      return rows.slice(0,last+1).filter(candle=>pineBarCloseTime(candle,frame)<=asOf);
+    } catch (error) {
+      if (radarCandleCache.get(key)?.pending===pending) radarCandleCache.delete(key);
+      throw error;
     }
   }
 
   async function evaluateRadarAlarm(al) {
-    if (!al || !al.active) return;
+    if (!al?.active || radarRuns.has(al.id) || replay.active) return;
+    radarRuns.add(al.id);
+    const asOf=Date.now();
+    const active=()=>al.active && radarAlarms.includes(al) && !replay.active;
     const venue = scannerMarkets.find(([id]) => id === al.exchange) || scannerMarkets[0];
-    const frame = ALL_TFS.find(tf => tf.k === al.tf) || curTf;
+    const frame = ALL_TFS.find(tf => tf.k === al.tf);
     const study = al.ind ? scannerStudies().find(s => s.id === al.ind) : null;
     try {
+      if (!frame || al.ind && !study) return;
       const catalog = await radarMarkets(venue, al.listId || '');
-      const markets = (catalog?.markets || [])
-        .filter(m => matchesQuoteCurrency(m, al.quote || ''))
-        .slice(0, 40);
-      const hits = [];
-      for (const market of markets) {
+      const eligible=catalog.markets.filter(market=>matchesQuoteCurrency(market,al.quote || ''));
+      const markets=eligible.slice(0,40), hits=[];
+      let taken=0, evaluated=0;
+      const scan=async()=>{
+        while (active() && taken<markets.length) {
+          const market=markets[taken++];
         try {
-          const series = await loadMarketSeries(market, frame, 90, { background: true });
-          if (!series?.bars?.length) continue;
-          const last = latestConfirmedBarIndex(series.bars, frame);
-          if (last < 2) continue;
-          const closed = series.bars.slice(0, last + 1);
-          const candle = closed.at(-1), prev = closed.at(-2);
+          const closed=await radarClosedBars(market,frame,asOf);
+          const candle=closed.at(-1), prev=closed.at(-2);
+          const closeAt=candle && pineBarCloseTime(candle,frame);
+          if (closed.length<3 || !radarHitFresh({closeAt,price:candle.c},frame,asOf)) continue;
+          evaluated++;
           const chg = prev?.c > 0 ? ((candle.c - prev.c) / prev.c) * 100 : 0;
           const indRes = evalBarIndicator(study, closed, frame, al.indConds);
           const metRes = evalBarMetric(al.metric, closed, al.metricConds);
           const datRes = evalBarData(al.data, closed, al.dataConds);
           const metOk = !al.metric || (metRes.ok && matchesAllowedCond(metRes.dir, metRes.dir, al.metricConds));
           const datOk = !al.data || (datRes.ok && matchesAllowedCond(datRes.dir, datRes.dir, al.dataConds));
-          const ok = (!study || indRes.ok) && metOk && datOk;
+          const specialOk=Boolean(al.spInd && evalSpecialCondition(al,closed,frame));
+          const ok=(!study || indRes.ok) && metOk && datOk && (!al.spInd || specialOk);
           if (ok) {
-            const tInfo = T[market.s] || {};
             const vTfs = al.volTfs || colTfCfg.vol.slots;
             const oTfs = al.oiTfs || colTfCfg.oi.slots;
             const fTfs = al.frTfs || colTfCfg.funding.slots;
 
-            // Helper to load closed bars for any sub-timeframe (reuses current closed bars when matching)
-            const tfCache = new Map([[frame.k, closed]]);
-            const getSubClosed = async (tfK) => {
-              if (!tfK) return closed;
-              if (tfCache.has(tfK)) return tfCache.get(tfK);
-              const tObj = ALL_TFS.find(x => x.k === tfK);
-              if (!tObj) return closed;
-              try {
-                const s2 = await loadMarketSeries(market, tObj, 24, { background: true });
-                if (s2?.bars?.length >= 3) {
-                  const li = latestConfirmedBarIndex(s2.bars, tObj);
-                  const cl = li >= 2 ? s2.bars.slice(0, li + 1) : s2.bars;
-                  tfCache.set(tfK, cl);
-                  return cl;
-                }
-              } catch (_) {}
-              tfCache.set(tfK, closed);
-              return closed;
-            };
+            const tfCache=new Map([[frame.k,Promise.resolve(closed)]]);
+            function getSubClosed(key) {
+              if (!tfCache.has(key)) {
+                const sub=ALL_TFS.find(item=>item.k===key);
+                tfCache.set(key,sub ? radarClosedBars(market,sub,closeAt).then(rows=>
+                  radarHitFresh({closeAt:pineBarCloseTime(rows.at(-1) || {},sub),price:rows.at(-1)?.c},sub,closeAt) ? rows : []
+                ).catch(()=>[]) : Promise.resolve([]));
+              }
+              return tfCache.get(key);
+            }
 
             const volVals = [], volRatios = [], volSigs = [], volTips = [];
             for (const tfK of vTfs) {
@@ -30155,23 +30136,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
             const oiVals = [], oiRatios = [], oiSigs = [], oiTips = [];
             for (const tfK of oTfs) {
               const cl = await getSubClosed(tfK);
-              const hasBarOi = cl.some(b => Number.isFinite(b.oi));
-              let ev;
-              if (hasBarOi) {
-                ev = evalAvg8FromSeries(cl.map(b => b.oi));
-              } else if (Array.isArray(tInfo.oiHist) && tInfo.oiHist.length >= 2) {
-                ev = evalAvg8FromSeries(tInfo.oiHist);
-              } else {
-                // Estimate per-bar OI participation delta when exchange candle endpoint omits historical OI
-                const baseOi = Number.isFinite(tInfo.oi) && tInfo.oi > 0 ? tInfo.oi : 1;
-                const estArr = cl.map(b => {
-                  const v = (b.v || 0) * (b.c || 1);
-                  const rng = b.o > 0 ? Math.abs(b.c - b.o) / b.o : 0;
-                  return v * (1 + rng * 4);
-                });
-                ev = evalAvg8FromSeries(estArr);
-                if (Number.isFinite(tInfo.oi)) ev.cur = baseOi;
-              }
+              const ev=evalAvg8FromSeries(cl.map(bar=>bar.oi ?? NaN));
               oiVals.push(ev.cur);
               oiRatios.push(ev.ratio);
               oiSigs.push(ev.sig);
@@ -30181,31 +30146,15 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
             const frVals = [], frRatios = [], frSigs = [], frTips = [];
             for (const tfK of fTfs) {
               const cl = await getSubClosed(tfK);
-              const hasBarFr = cl.some(b => Number.isFinite(b.funding));
-              let ev;
-              if (hasBarFr) {
-                ev = evalAvg8FromSeries(cl.map(b => b.funding));
-              } else if (Array.isArray(tInfo.fundingHist) && tInfo.fundingHist.length >= 2) {
-                ev = evalAvg8FromSeries(tInfo.fundingHist);
-              } else {
-                const fCur = Number.isFinite(tInfo.funding) ? tInfo.funding : NaN;
-                const momArr = cl.map((b, i) => {
-                  const p = i > 0 ? cl[i - 1] : b;
-                  return p.c > 0 ? (b.c - p.c) / p.c : 0;
-                });
-                ev = evalAvg8FromSeries(momArr);
-                if (Number.isFinite(fCur)) ev.cur = fCur;
-              }
+              const ev=evalAvg8FromSeries(cl.map(bar=>bar.funding ?? NaN));
               frVals.push(ev.cur);
               frRatios.push(ev.ratio);
               frSigs.push(ev.sig);
               frTips.push(Number.isFinite(ev.cur) ? `FR (${shortTf(tfK)}): ${ev.cur >= 0 ? '+' : ''}${(ev.cur * 100).toFixed(3)}% (8-Bar Ort)` : 'Veri yok');
             }
 
-            const specialOk = evalSpecialCondition(al, closed, frame);
-
-            hits.push({
-              sym: market.s,
+            const hit={
+              sym:market.s,price:candle.c,closeAt,candle,
               priceStr: watchPriceLabel(fmtWatchPrice(candle.c, candle.c < 1 ? 8 : 2)),
               chg,
               chgStr: `${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%`,
@@ -30216,18 +30165,20 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
               oiVals, oiRatios, oiSigs, oiTips, oiStrs: oiVals.map(fmtCompactVal),
               frVals, frRatios, frSigs, frTips, frStrs: frVals.map(fv => Number.isFinite(fv) ? `${fv >= 0 ? '+' : ''}${(fv * 100).toFixed(2)}%` : '—'),
               specialOk
-            });
+            };
+            hit.aiEvaluation=evaluateRadarRowAI({...hit,metricDir:al.metric && hit.metricDir,dataDir:al.data && hit.dataDir},al,closed);
+            hits.push(hit);
           }
         } catch (_) {}
-      }
-      applyRadarAlarmHits(al, hits);
-    } catch (_) {}
+        }
+      };
+      await Promise.all(Array.from({length:Math.min(3,markets.length)},scan));
+      if (!active()) return;
+      al.coverage={evaluated,attempted:markets.length,eligible:eligible.length};
+      hits.sort((a,b)=>b.aiEvaluation.score-a.aiEvaluation.score || a.sym.localeCompare(b.sym));
+      await applyRadarAlarmHits(al,hits);
+    } catch (_) {} finally { radarRuns.delete(al.id); }
   }
-
-  window.pcNotifyRadarAlarmHits = (alarmId, hitsList) => {
-    const al = radarAlarms.find(a => a.id === alarmId) || radarAlarms[0];
-    if (al) applyRadarAlarmHits(al, hitsList || []);
-  };
 
   function openAlarmNamePrompt() {
     const exVal = elEx.value;
@@ -30351,10 +30302,10 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       const alId = hitAlBtn.dataset.hitAlarmId;
       const al = radarAlarms.find(a => a.id === alId);
       const hit = al?.hits?.find(h => h.sym === sym);
-      const aiEv = hit ? evaluateRadarRowAI(hit, al) : null;
+      const aiEv = hit?.aiEvaluation;
       const defDesc = al?.desc ? al.desc.replace(/\{\{parite\}\}/gi, sym) : `${al?.name || 'Radar Alarmı'} | ${sym} · Yapay Zeka (AI) AL Sinyali`;
       if (typeof window.pcOpenRadarRowAlarmModal === 'function') {
-        window.pcOpenRadarRowAlarmModal(sym, al?.name || 'Radar Alarmı', alId, aiEv, defDesc);
+        window.pcOpenRadarRowAlarmModal(sym, al?.name || 'Radar Alarmı', alId, aiEv, defDesc, al?.tf);
       }
       return;
     }
@@ -30432,11 +30383,14 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     });
   });
 
-  setInterval(() => {
-    for (const al of radarAlarms) {
-      if (al.active) evaluateRadarAlarm(al);
-    }
-  }, 45000);
+  let radarSweepRunning=false;
+  setInterval(async ()=>{
+    if (radarSweepRunning || replay.active) return;
+    radarSweepRunning=true;
+    try {
+      for (const alarm of radarAlarms.filter(item=>item.active)) await evaluateRadarAlarm(alarm);
+    } finally { radarSweepRunning=false; }
+  },45000);
 
   // Interactive mouse-draggable column resizer for Piyasa Radarı (21 aligned columns)
   const SCAN_COL_WIDTHS_KEY = 'pusulachart_scan_col_widths_v1';
