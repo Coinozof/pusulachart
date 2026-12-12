@@ -5106,7 +5106,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                 <select id="j-period" class="sel" aria-label="Özet dönemi"><option value="day">Günlük</option><option value="week">Haftalık</option><option value="month" selected>Aylık</option><option value="year">Yıllık</option></select>
                 <select id="j-year" class="sel" aria-label="Takvim yılı" hidden></select>
                 <select id="j-month" class="sel" aria-label="Takvim ayı" hidden></select>
-                <select id="j-dash-source" class="sel j-source-sel" aria-label="K/Z Rapor Kaynağı"><option value="all" selected>Birleşik</option><option value="projection">Long/Short</option><option value="indicator">Gösterge</option></select>
+                <select id="j-dash-source" class="sel j-source-sel" aria-label="K/Z Rapor Kaynağı"><option value="all" selected>Birleşik</option><option value="projection">Long/Short</option><option value="indicator">Gösterge</option><option value="backtest">Test Et</option></select>
                 <select id="j-unit" class="sel" aria-label="Para birimi" hidden></select>
                 <div class="journal-view-toggle" role="group" aria-label="Ana Tablo görünümü">
                   <button type="button" data-j-layout="periods" title="Dönemlere göre özet" aria-label="Dönemlere göre özet" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 20h17M5 20v-7h4v7m1.5 0V5h4v15m1.5 0v-11h4v11"/></svg></button>
@@ -28217,9 +28217,15 @@ const scannerSelected = new Set();
 const scannerDescriptions=new Map();
 
 function scannerStudies() {
-  return scannerNative.concat(libItems().filter(item=>!item.native && item.code).map(item=>({
-    id:'pine:'+item.id,name:item.shortName || item.name,item
-  }))).sort((a,b)=>a.name.localeCompare(b.name,'tr'));
+  const allLib = libItems().map(item => ({
+    id: item.code ? ('pine:' + item.id) : ('lib:' + item.id),
+    name: item.shortName || item.name || item.id,
+    field: item.field || (item.native ? (item.id === 'vol' || /volume|hacim/i.test(item.id) ? 'v' : 'c') : ''),
+    item
+  }));
+  const seenNames = new Set(allLib.map(x => String(x.name || '').toLocaleLowerCase('tr-TR')));
+  const extraNative = scannerNative.filter(n => !seenNames.has(String(n.name || '').toLocaleLowerCase('tr-TR')));
+  return extraNative.concat(allLib).sort((a, b) => a.name.localeCompare(b.name, 'tr'));
 }
 function scannerSelect(select, items, value) {
   const key = JSON.stringify(items);
@@ -28239,7 +28245,7 @@ function scannerInputs(study) {
 
 function scannerStudyInfo(study) {
   if (!study) return {plots:[],events:[],directions:[]};
-  if (study.field) return {plots:[{key:'0',title:study.name}],events:[],directions:[]};
+  if (study.field || !study.item || !study.item.code) return {plots:[{key:'0',title:study.name}],events:[],directions:[]};
   const {item}=study, {inputs,config}=scannerInputs(study);
   const key=JSON.stringify([item.id,inputs,config]);
   const description=scannerDescriptions.get(key);
@@ -29075,15 +29081,14 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     if (kind === 'ind') {
       const activeIds = new Set((state.lib?.act || []).map(a => a.id));
       const list = scannerStudies()
-        .filter(s => s.item && s.item.code)
         .map(s => ({
           id: s.id,
-          itemId: s.item.id,
+          itemId: s.item?.id || s.id,
           name: s.name,
-          fullName: s.item.name || s.name,
-          conds: detectStudyConds(s),
-          isCzf: s.item.id === CZF_PINE_ID || s.item.id === 's_czf_makine_rbb_vwap',
-          isAct: activeIds.has(s.item.id)
+          fullName: s.item?.name || s.name,
+          conds: s.item?.code ? detectStudyConds(s) : ['AL', 'SAT'],
+          isCzf: (s.item?.id === CZF_PINE_ID || s.item?.id === 's_czf_makine_rbb_vwap'),
+          isAct: activeIds.has(s.item?.id || s.id)
         }));
       list.sort((a, b) => {
         if (a.itemId === CZF_PINE_ID) return -1;
@@ -29409,6 +29414,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     fillSel(elSpFn2, fns);
   }
 
+  elSpInd?.addEventListener('focus', syncScanBarOptions);
   elSpInd?.addEventListener('change', syncSpecialIndicatorFunctions);
 
   function scanBlink2(el) {
@@ -29440,8 +29446,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       favTfPairs.unshift([elTf.value, shortTf(elTf.value)]);
     }
     fillSel(elTf, favTfPairs);
-    const pineStudies = scannerStudies().filter(s => s.item && s.item.code);
-    const studyPairs = pineStudies.map(s => [s.id, s.name]);
+    const allStudies = scannerStudies();
+    const studyPairs = allStudies.map(s => [s.id, s.name]);
     fillSel(elInd, studyPairs);
     fillSel(elMetric, METRIC_OPTS);
     fillSel(elData, DATA_OPTS);
@@ -29583,12 +29589,27 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
 
   function evalBarIndicator(study, closed, frame, allowedConds) {
     if (!study) return { ok: true, dir: '', text: '—' };
+    if (!study.item || !study.item.code) {
+      const f = study.field || 'c';
+      const arr = closed.map(b => Number(b?.[f] ?? b?.c ?? 0)).filter(Number.isFinite);
+      if (arr.length < 2) return { ok: false, dir: '', text: '—' };
+      const cur = arr[arr.length - 1], prev = arr[arr.length - 2];
+      const dir = cur > prev ? 'AL' : cur < prev ? 'SAT' : '';
+      const ok = Boolean(dir) && matchesAllowedCond(dir, dir, allowedConds);
+      return { ok, dir: ok ? dir : '', text: ok ? dir : '—' };
+    }
     try {
-      const { inputs, config } = scannerInputs(study);
-      const out = PusulaPine.run(study.item.code, closed, {
-        compatV6: study.item.compatV6, inputs, strategyConfig: config,
-        tf: frame.pine || frame.k, lastConfirmed: true, ext: () => []
-      });
+      let out = null;
+      if (study.item && study.item.code) {
+        const { inputs, config } = scannerInputs(study);
+        out = PusulaPine.run(study.item.code, closed, {
+          compatV6: study.item.compatV6, inputs, strategyConfig: config,
+          tf: frame.pine || frame.k, lastConfirmed: true, ext: () => []
+        });
+      } else {
+        const f = study.field || 'c';
+        out = { plots: [{ data: closed.map(b => Number(b?.[f] ?? b?.c ?? 0)) }] };
+      }
       if (!out || out.err) return { ok: false, dir: '', text: '—' };
       const lastIdx = closed.length - 1;
       const classifySignal = (t) => {
@@ -32615,16 +32636,18 @@ function renderJournal() {
   const indicatorInfo=busy ? 'Seçili kaynak hesaplanıyor…' : snapshot?.note ||
     (replay.active ? 'Tekrar oynatma sırasında gösterge günlüğü duraklatıldı.' : isLoading ? 'Grafik verileri yükleniyor…' :
       source ? 'Sonuçları görmek için Hesapla’ya basın.' : 'Hesaplamak için grafikteki bir göstergeyi veya stratejiyi seçin.');
+  if (dashboard && typeof window.pcUpdateAiSimTrades === 'function') window.pcUpdateAiSimTrades();
   const dashScope=journalDashSource==='projection' ? 'Long/Short pozisyon işlemleri'
     : journalDashSource==='indicator' ? (snapshot?.rows.length ? source.name+' · Gösterge işlemleri' : 'Gösterge işlemleri (önce Gösterge sekmesinden hesaplayın)')
-    : (snapshot?.rows.length ? source.name+' · Tüm işlemler birleşik' : 'Long/Short, gösterge ve elle kaydedilen işlemler');
+    : journalDashSource==='backtest' ? 'Test Et · Yapay Zeka ($100 Simülasyon) işlemleri'
+    : (snapshot?.rows.length ? source.name+' · Tüm işlemler birleşik (Test Et dahil)' : 'Long/Short, Test Et (AI), gösterge ve elle kaydedilen işlemler');
   const dataScope=snapshot?.rows.length ? source.name+' · Son hesaplama dahil' : 'Long/Short, gösterge ve elle kaydedilen işlemler';
   const paperInfo='Deneme işlemleri · Komisyon sonrası sonuçlar';
   const info=sourceView ? indicatorInfo : drawingsView ? projectionsInfo : paperView ? paperInfo : dashboard ? (dashScope+' · '+state.set.tz) : dataScope;
   const message=info+(warning?' · Bazı işlemlerin mum geçmişi eksik.':'');
   const status=$('#j-status');
   if (status.textContent!==message) status.textContent=message;
-  const dashRows=journalDashSource==='projection' ? projections : journalDashSource==='indicator' ? (snapshot?.rows || []) : [...projections,...paper,...aiSims,...(snapshot?.rows || []),...manual];
+  const dashRows=journalDashSource==='projection' ? projections : journalDashSource==='indicator' ? (snapshot?.rows || []) : journalDashSource==='backtest' ? aiSims : [...projections,...paper,...aiSims,...(snapshot?.rows || []),...manual];
   const rows=[...projections,...paper,...aiSims,...(snapshot?.rows || []),...manual];
   const text=dashboard ? renderJournalDashboard(dashRows) : renderJournalRows(rows);
   writeJournalHtml(text);
@@ -32830,11 +32853,12 @@ function exportJournalExcel() {
   }
   const projections=state.journal.filter(row=>row.source==='projection');
   const paper=state.journal.filter(row=>row.source==='paper');
-  const manual=state.journal.flatMap(row=>row.source==='projection'||row.source==='paper'?[]:[{...row,quote:'USD',source:'manual',status:'closed',reason:'manual'}]);
+  const aiSims=state.journal.filter(row=>row && row.source==='ai_sim');
+  const manual=state.journal.flatMap(row=>row.source==='projection'||row.source==='paper'||row.source==='ai_sim'?[]:[{...row,quote:'USD',source:'manual',status:'closed',reason:'manual'}]);
   const sources=journalSources(), source=journalSelection(sources), context=journalContext(source);
   const snapshot=matchesJournalContext(journalSnapshot,context) ? journalSnapshot : null;
   const effSource=journalView==='dashboard' ? journalDashSource : journalView;
-  const list=effSource==='projection' ? projections : effSource==='paper' ? paper : effSource==='indicator' ? (snapshot?.rows||[]) : [...projections,...paper,...(snapshot?.rows||[]),...manual];
+  const list=effSource==='projection' ? projections : effSource==='paper' ? paper : effSource==='backtest' ? aiSims : effSource==='indicator' ? (snapshot?.rows||[]) : [...projections,...paper,...aiSims,...(snapshot?.rows||[]),...manual];
   if (!list.length) { toast('İndirilecek işlem kaydı bulunamadı.'); return; }
   const sortTime=tr=>tr.t ?? tr.entryAt ?? tr.submittedAt ?? tr.anchor ?? 0;
   const sorted=list.slice().sort((a,b)=>sortTime(b)-sortTime(a));
@@ -32844,7 +32868,7 @@ function exportJournalExcel() {
     const isP=tr.source==='paper';
     const mark=isP ? paperTradeMark(tr) : onChart ? (bars.at(-1)?.c ?? tr.mark) : tr.mark;
     const pnl=tr.status==='closed' ? tr.pnl : tr.status==='open' ? (isP?paperOpenPnl(tr,mark):journalPnl(tr,mark)) : null;
-    const srcLabel=isP ? 'Deneme · '+(paperTypeNames[tr.kind]||'') : tr.source==='indicator' ? (tr.title||'Gösterge') : tr.source==='projection' ? 'Long/Short' : 'Elle kayıt';
+    const srcLabel=tr.source==='ai_sim' ? 'Test Et · Yapay Zeka ($100 Sim)' : isP ? 'Deneme · '+(paperTypeNames[tr.kind]||'') : tr.source==='indicator' ? (tr.title||'Gösterge') : tr.source==='projection' ? 'Long/Short' : 'Elle kayıt';
     const stLabel=journalLabels[tr.reason || tr.status] || tr.status || '';
     return [
       tr.sym||'', srcLabel, tr.tf||'', tr.side||'', stLabel, ts(tr.t),
