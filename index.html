@@ -7744,6 +7744,8 @@ allMtfBearish = arsi30m < avg30m and arsi4h < avg4h and arsi1d < avg1d
 alertcondition(allMtfBullish, title="Tüm MTF yükseliş", message="30dk, 4S ve günlük ARSI kendi ortalamalarının üstünde.")
 alertcondition(allMtfBearish, title="Tüm MTF düşüş", message="30dk, 4S ve günlük ARSI kendi ortalamalarının altında.")
 `;
+const CCSM_BASKET_RANK_ID = 'p_ccsm_basket_rank';
+const CCSM_BASKET_RANK_SOURCE = "//@version=6\nindicator(\"CCSM Basket Rank | Cross-Sectional Momentum\", shorttitle=\"CCSM Rank\", overlay=false, max_bars_back=500)\n\n// =====================================================================\n// Cross-sectional momentum (gunluk, 1 gun skip) + BTC rejim filtresi\n// + vol-target boyutlandirma. 20 perp'lik sepette grafikteki sembolun\n// yuzdelik siralamasini ve sepetin en iyi/en kotu 5'ini gosterir.\n// Funding sinyali Pine'da guvenilir bicimde cekilemedigi icin Python\n// tarafinda (ccsm_funding_backtest.py) hesaplanir.\n// Egitim/arastirma amaclidir, yatirim tavsiyesi degildir.\n// =====================================================================\n\n// ---------------------------------------------------------------- inputs\ng1 = \"Momentum\"\ni_lb1  = input.int(3,  \"Lookback 1 (gun)\", minval=1, group=g1)\ni_lb2  = input.int(7,  \"Lookback 2 (gun)\", minval=1, group=g1)\ni_lb3  = input.int(14, \"Lookback 3 (gun)\", minval=1, group=g1)\ni_volLb = input.int(30, \"Vol penceresi (gun)\", minval=5, group=g1)\ni_q    = input.float(0.2, \"Long/Short dilimi\", minval=0.05, maxval=0.5, step=0.05, group=g1)\n\ng2 = \"Risk\"\ni_tgtVol = input.float(25.0, \"Hedef yillik vol (%)\", minval=1, group=g2)\ni_maxLev = input.float(3.0, \"Maks. kaldirac (x)\", minval=0.5, group=g2)\ni_regSym = input.symbol(\"BINANCE:BTCUSDT.P\", \"Rejim sembolu\", group=g2)\ni_maWin  = input.int(200, \"Rejim MA (gun)\", minval=20, group=g2)\ni_volPct = input.float(80.0, \"Yuksek vol esigi (persentil)\", minval=50, maxval=99, group=g2)\n\ng3 = \"Sepet (20 perp)\"\ns01 = input.symbol(\"BINANCE:BTCUSDT.P\",  \"1\",  group=g3)\ns02 = input.symbol(\"BINANCE:ETHUSDT.P\",  \"2\",  group=g3)\ns03 = input.symbol(\"BINANCE:BNBUSDT.P\",  \"3\",  group=g3)\ns04 = input.symbol(\"BINANCE:SOLUSDT.P\",  \"4\",  group=g3)\ns05 = input.symbol(\"BINANCE:XRPUSDT.P\",  \"5\",  group=g3)\ns06 = input.symbol(\"BINANCE:DOGEUSDT.P\", \"6\",  group=g3)\ns07 = input.symbol(\"BINANCE:ADAUSDT.P\",  \"7\",  group=g3)\ns08 = input.symbol(\"BINANCE:AVAXUSDT.P\", \"8\",  group=g3)\ns09 = input.symbol(\"BINANCE:LINKUSDT.P\", \"9\",  group=g3)\ns10 = input.symbol(\"BINANCE:DOTUSDT.P\",  \"10\", group=g3)\ns11 = input.symbol(\"BINANCE:TRXUSDT.P\",  \"11\", group=g3)\ns12 = input.symbol(\"BINANCE:LTCUSDT.P\",  \"12\", group=g3)\ns13 = input.symbol(\"BINANCE:BCHUSDT.P\",  \"13\", group=g3)\ns14 = input.symbol(\"BINANCE:ATOMUSDT.P\", \"14\", group=g3)\ns15 = input.symbol(\"BINANCE:NEARUSDT.P\", \"15\", group=g3)\ns16 = input.symbol(\"BINANCE:APTUSDT.P\",  \"16\", group=g3)\ns17 = input.symbol(\"BINANCE:ARBUSDT.P\",  \"17\", group=g3)\ns18 = input.symbol(\"BINANCE:OPUSDT.P\",   \"18\", group=g3)\ns19 = input.symbol(\"BINANCE:SUIUSDT.P\",  \"19\", group=g3)\ns20 = input.symbol(\"BINANCE:INJUSDT.P\",  \"20\", group=g3)\n\nN = 20\n\n// ---------------------------------------------------------------- hesaplar\n// Gunluk barda hesaplanir; sonuc [1] ile bir gun geriye alinir:\n// bu hem repaint'i onler hem de \"son 1 gunu atla\" kuralini uygular.\nmomScoreVol() =>\n    lr  = math.log(close / close[1])\n    sd  = ta.stdev(lr, i_volLb)\n    r1  = close / close[i_lb1] - 1\n    r2  = close / close[i_lb2] - 1\n    r3  = close / close[i_lb3] - 1\n    s   = (r1 / (sd * math.sqrt(i_lb1)) + r2 / (sd * math.sqrt(i_lb2)) + r3 / (sd * math.sqrt(i_lb3))) / 3\n    annV = sd * math.sqrt(365)\n    [s[1], annV[1]]\n\nregimeCalc() =>\n    lr  = math.log(close / close[1])\n    rv  = ta.stdev(lr, 30)\n    pr  = ta.percentrank(rv, 365)\n    ma  = ta.sma(close, i_maWin)\n    [close[1], ma[1], pr[1]]\n\nsyms = array.from(s01, s02, s03, s04, s05, s06, s07, s08, s09, s10,\n                  s11, s12, s13, s14, s15, s16, s17, s18, s19, s20)\n\nscores = array.new_float(N, na)\nvols   = array.new_float(N, na)\nfor i = 0 to N - 1\n    [sc, vv] = request.security(array.get(syms, i), \"D\", momScoreVol(),\n                                lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true)\n    array.set(scores, i, sc)\n    array.set(vols, i, vv)\n\n[ownS, ownV] = request.security(syminfo.tickerid, \"D\", momScoreVol(), lookahead = barmerge.lookahead_on)\n[bClose, bMa, bVolPct] = request.security(i_regSym, \"D\", regimeCalc(), lookahead = barmerge.lookahead_on)\n\n// Grafikteki sembolun sepet icindeki yuzdelik siralamasi\nfloat less = 0.0\nint   n    = 0\nfor i = 0 to N - 1\n    v = array.get(scores, i)\n    if not na(v)\n        n += 1\n        less += v \u003c ownS ? 1.0 : (v == ownS ? 0.5 : 0.0)\npctRank = n > 5 and not na(ownS) ? less / n : na\n\nlongSig  = not na(pctRank) and pctRank >= 1 - i_q\nshortSig = not na(pctRank) and pctRank \u003c= i_q\n\n// Rejim: BTC MA altinda VE vol yuksekse -> exposure yari\nriskOff  = not na(bClose) and not na(bMa) and bClose \u003c bMa and bVolPct > i_volPct\nregMult  = riskOff ? 0.5 : 1.0\n\n// Vol-target: tek varlik icin hedef vole ulasan kaldirac (portfoyde bacak sayisina bolunur)\nlevRaw   = na(ownV) ? na : math.min(i_maxLev, (i_tgtVol / 100) / ownV)\nlevFinal = na(levRaw) ? na : levRaw * regMult\n\n// ---------------------------------------------------------------- cizim\ncol = longSig ? color.new(color.teal, 0) : shortSig ? color.new(color.red, 0) : color.new(color.gray, 40)\nplot(pctRank * 100, \"Rank (%)\", color = col, style = plot.style_columns, histbase = 50)\nplot((1 - i_q) * 100, \"Long esigi\",  color = color.new(color.teal, 50), style = plot.style_line)\nplot(i_q * 100,       \"Short esigi\", color = color.new(color.red, 50),  style = plot.style_line)\nbgcolor(riskOff ? color.new(color.orange, 88) : na, title = \"Risk-off rejimi\")\n\n// ---------------------------------------------------------------- dashboard\nvar table tbl = table.new(position.top_right, 3, 14, bgcolor = color.new(color.black, 20),\n                          border_width = 1, border_color = color.new(color.gray, 60))\n\nsortKey = array.new_float(N, -999.0)\nfor i = 0 to N - 1\n    v = array.get(scores, i)\n    array.set(sortKey, i, na(v) ? -999.0 : v)\nidx = array.sort_indices(sortKey, order.descending)\n\nshortName(string sym) =>\n    parts = str.split(sym, \":\")\n    nm = array.get(parts, array.size(parts) - 1)\n    str.replace(str.replace(nm, \"USDT.P\", \"\"), \"USDT\", \"\")\n\nif barstate.islast\n    table.cell(tbl, 0, 0, \"Sembol\", text_color = color.white, text_size = size.small)\n    table.cell(tbl, 1, 0, \"Skor\",   text_color = color.white, text_size = size.small)\n    table.cell(tbl, 2, 0, \"Vol %\",  text_color = color.white, text_size = size.small)\n    for r = 0 to 4\n        li = array.get(idx, r)\n        si = array.get(idx, N - 1 - r)\n        lv = array.get(scores, li)\n        sv = array.get(scores, si)\n        table.cell(tbl, 0, 1 + r, na(lv) or lv == -999.0 ? \"-\" : shortName(array.get(syms, li)),\n                   text_color = color.teal, text_size = size.small)\n        table.cell(tbl, 1, 1 + r, na(lv) ? \"-\" : str.tostring(lv, \"#.00\"), text_color = color.teal, text_size = size.small)\n        table.cell(tbl, 2, 1 + r, na(array.get(vols, li)) ? \"-\" : str.tostring(array.get(vols, li) * 100, \"#\"),\n                   text_color = color.teal, text_size = size.small)\n        table.cell(tbl, 0, 8 + r, shortName(array.get(syms, si)), text_color = color.red, text_size = size.small)\n        table.cell(tbl, 1, 8 + r, na(sv) ? \"-\" : str.tostring(sv, \"#.00\"), text_color = color.red, text_size = size.small)\n        table.cell(tbl, 2, 8 + r, na(array.get(vols, si)) ? \"-\" : str.tostring(array.get(vols, si) * 100, \"#\"),\n                   text_color = color.red, text_size = size.small)\n    table.cell(tbl, 0, 6, \"Rejim\", text_color = color.white, text_size = size.small)\n    table.cell(tbl, 1, 6, riskOff ? \"RISK-OFF\" : \"NORMAL\", text_color = riskOff ? color.orange : color.lime, text_size = size.small)\n    table.cell(tbl, 2, 6, \"x\" + str.tostring(regMult, \"#.0\"), text_color = color.white, text_size = size.small)\n    table.cell(tbl, 0, 7, \"Boyut\", text_color = color.white, text_size = size.small)\n    table.cell(tbl, 1, 7, na(levFinal) ? \"-\" : str.tostring(levFinal, \"#.0\") + \"x\", text_color = color.white, text_size = size.small)\n    table.cell(tbl, 2, 7, na(pctRank) ? \"-\" : \"R\" + str.tostring(pctRank * 100, \"#\"), text_color = color.white, text_size = size.small)\n\n// ---------------------------------------------------------------- alarmlar\nalertcondition(longSig and not longSig[1],   \"CCSM Long\",  \"CCSM LONG sinyali: {{ticker}} sepetin ust diliminde\")\nalertcondition(shortSig and not shortSig[1], \"CCSM Short\", \"CCSM SHORT sinyali: {{ticker}} sepetin alt diliminde\")\nalertcondition(riskOff and not riskOff[1],   \"Rejim: Risk-off\", \"BTC rejimi RISK-OFF: exposure yariya indirilmeli\")\nalertcondition(not riskOff and riskOff[1],   \"Rejim: Normal\",    \"BTC rejimi NORMAL'e dondu\")";
 const RSI_PRO_MTF_ID = 'p_rsi_pro_arsi_mtf';
 const RSI_PRO_MTF_SOURCE = "//@version=6\nindicator(\"★ RSI Pro · ARSI MTF\", shorttitle=\"RSI Pro MTF\", overlay=false, max_labels_count=200, max_lines_count=200, precision=2)\n\n// ═══════════════════════════════════════════════════════════\n//  ★ RSI PRO · ARSI MTF\n//  ARSI MTF Hesaplaması + Çoklu Zaman Dilimi (Grafik, 30dk, 4S, 1G + Ortalamaları)\n//  Momentum Bulutu • Volatilite Bantları • Uyumsuzluk • Isı Alanları\n// ═══════════════════════════════════════════════════════════\n\n// ─────────────── GİRDİLER ───────────────\ngM = \"★ RSI PRO · HAZIR MODLAR\"\nmode = input.string(\"Özel\", \"Hazır Mod\", options=[\"Özel\", \"Tam RSI Pro\", \"Uyumsuzluk\", \"Bulut & Bant\", \"Klasik Sade\"], group=gM, tooltip=\"Özel: aşağıdaki kutuları sen seçersin. Diğerleri kutuları otomatik ayarlar.\")\n\ngE = \"ARSI MOTORU (ARSI MTF)\"\nsrc        = input.source(close, \"Kaynak\", group=gE)\nrsiLen     = input.int(34, \"ARSI Uzunluğu\", minval=2, group=gE)\narsiMethod = input.string(\"RMA\", \"ARSI Yöntemi\", options=[\"EMA\", \"SMA\", \"RMA\", \"TMA\"], group=gE)\n\ngS = \"SİNYAL ORTALAMASI & VOLATİLİTE BANTLARI\"\nmaType = input.string(\"TMA\", \"Ortalama Yöntemi\", options=[\"TMA\", \"EMA\", \"SMA\", \"RMA\", \"WMA\", \"HMA\", \"VWMA\"], group=gS)\nmaLen  = input.int(21, \"Ortalama Uzunluğu\", minval=1, group=gS)\nbbMult = input.float(2.0, \"Bant Çarpanı (BB)\", minval=0.1, step=0.1, group=gS)\n\ngMtf = \"ÇOKLU ZAMAN DİLİMİ (MTF)\"\ntf30m       = input.timeframe(\"30\", \"30 Dakika Zaman Dilimi\", group=gMtf)\ntf4h        = input.timeframe(\"240\", \"4 Saatlik Zaman Dilimi\", group=gMtf)\ntf1d        = input.timeframe(\"D\", \"1 Günlük Zaman Dilimi\", group=gMtf)\nshowChartTf = input.bool(true, \"1. Grafik Zaman Dilimi (ARSI + Ort.)\", group=gMtf)\nshow30m     = input.bool(true, \"2. 30 Dakika (ARSI + Ort.)\", group=gMtf)\nshow4h      = input.bool(true, \"3. 4 Saatlik (ARSI + Ort.)\", group=gMtf)\nshow1d      = input.bool(true, \"4. 1 Günlük (ARSI + Ort.)\", group=gMtf)\n\ngX = \"SUPERLUX SMART ÖZELLİKLER\"\nobLv   = input.int(70, \"Aşırı Isınma (Tepe) Eşiği\", minval=50, maxval=100, group=gX)\nosLv   = input.int(30, \"Aşırı Soğuma (Dip) Eşiği\", minval=0, maxval=50, group=gX)\niCloud = input.bool(true, \"Momentum Bulutu (ARSI ↔ MA Dolgu)\", group=gX)\niBands = input.bool(true, \"Dinamik Volatilite Bantları (BB)\", group=gX)\niHist  = input.bool(true, \"İvme Farkı Histogramı (ARSI − MA)\", group=gX)\niDiv   = input.bool(true, \"Otomatik Uyumsuzluk (Boğa / Ayı / Gizli)\", group=gX)\niRings = input.bool(true, \"Akıllı Dönüş & Kesişim Halkaları\", group=gX)\niHeat  = input.bool(true, \"Neon Aşırı Bölge Isı Alanları\", group=gX)\n\ngD = \"UYUMSUZLUK AYARLARI\"\ndivL       = input.int(5, \"Pivot Sol\", minval=1, group=gD)\ndivR       = input.int(5, \"Pivot Sağ\", minval=1, group=gD)\nminGap     = input.int(5, \"Min. Pivot Mesafesi (mum)\", minval=1, group=gD)\nmaxGap     = input.int(60, \"Maks. Pivot Mesafesi (mum)\", minval=5, group=gD)\nshowHidden = input.bool(true, \"Gizli uyumsuzlukları göster\", group=gD)\n\ngV = \"GÖRÜNÜM\"\nhistScale = input.float(1.5, \"Histogram Ölçeği\", minval=0.1, step=0.1, group=gV)\nshowPanel = input.bool(true, \"Bilgi Paneli\", group=gV)\n\ncBull = input.color(#00e5a0, \"Yükseliş\", group=gV, inline=\"c1\")\ncBear = input.color(#ff4d6d, \"Düşüş\", group=gV, inline=\"c1\")\ncMA   = input.color(#f5b942, \"Sinyal MA\", group=gV, inline=\"c2\")\ncWeak = input.color(#9b7bff, \"Zayıf\", group=gV, inline=\"c2\")\ncCold = input.color(#00e5ff, \"Dip Neon\", group=gV, inline=\"c3\")\n\n// ─────────────── HAZIR MOD → ÖZELLİK ANAHTARLARI ───────────────\nshowCloud = switch mode\n    \"Özel\"         => iCloud\n    \"Tam RSI Pro\"  => true\n    \"Bulut & Bant\" => true\n    => false\n\nshowBands = switch mode\n    \"Özel\"         => iBands\n    \"Tam RSI Pro\"  => true\n    \"Bulut & Bant\" => true\n    => false\n\nshowHist = switch mode\n    \"Özel\"        => iHist\n    \"Tam RSI Pro\" => true\n    => false\n\nshowDiv = switch mode\n    \"Özel\"        => iDiv\n    \"Tam RSI Pro\" => true\n    \"Uyumsuzluk\"  => true\n    => false\n\nshowRings = switch mode\n    \"Özel\"        => iRings\n    \"Tam RSI Pro\" => true\n    \"Uyumsuzluk\"  => true\n    => false\n\nshowHeat = switch mode\n    \"Özel\"        => iHeat\n    \"Tam RSI Pro\" => true\n    => false\n\n// ─────────────── ARSI MTF HESAPLAMA MOTORU ───────────────\nmaFn(float x, string t, int len) =>\n    switch t\n        \"EMA\"  => ta.ema(x, len)\n        \"SMA\"  => ta.sma(x, len)\n        \"RMA\"  => ta.rma(x, len)\n        \"WMA\"  => ta.wma(x, len)\n        \"HMA\"  => ta.hma(x, len)\n        \"VWMA\" => ta.vwma(x, len)\n        => ta.rma(ta.ema(x, len), len) // TMA\n\naugmentedRsi(float value, int length, string method) =>\n    upper = ta.highest(value, length)\n    lower = ta.lowest(value, length)\n    priceRange = upper - lower\n    priceChange = value - value[1]\n    directionalChange = upper > upper[1] ? priceRange : lower \u003c lower[1] ? -priceRange : priceChange\n    numerator = maFn(directionalChange, method, length)\n    denominator = maFn(math.abs(directionalChange), method, length)\n    denominator != 0 ? numerator / denominator * 50 + 50 : 50\n\n// Her zaman diliminde ARSI ve ortalamasını birlikte hesaplar\ncalcArsiWithAverage() =>\n    arsiVal = augmentedRsi(src, rsiLen, arsiMethod)\n    [arsiVal, maFn(arsiVal, maType, maLen)]\n\n// 1. Gösterge (Grafik) Zaman Dilimi + 30dk + 4S + 1G\n[rsi, sig]       = calcArsiWithAverage()\n[arsi30m, avg30m] = request.security(syminfo.tickerid, tf30m, calcArsiWithAverage(), gaps=barmerge.gaps_off, lookahead=barmerge.lookahead_off)\n[arsi4h, avg4h]   = request.security(syminfo.tickerid, tf4h, calcArsiWithAverage(), gaps=barmerge.gaps_off, lookahead=barmerge.lookahead_off)\n[arsi1d, avg1d]   = request.security(syminfo.tickerid, tf1d, calcArsiWithAverage(), gaps=barmerge.gaps_off, lookahead=barmerge.lookahead_off)\n\ndev   = bbMult * ta.stdev(rsi, maLen)\nupper = sig + dev\nlower = sig - dev\ndiff  = rsi - sig\n\n// ─────────────── ÇİZİM ───────────────\nhTop = hline(100, \"Üst\", display=display.none)\nhBot = hline(0, \"Alt\", display=display.none)\nhOB  = hline(obLv, \"Tepe Eşiği\", color=color.new(cBear, 55), linestyle=hline.style_dashed)\nhMid = hline(50, \"Orta\", color=color.new(color.gray, 65), linestyle=hline.style_dotted)\nhOS  = hline(osLv, \"Dip Eşiği\", color=color.new(cCold, 55), linestyle=hline.style_dashed)\n\n// Neon aşırı bölge ısı alanları\nfill(hOB, hTop, 100, obLv, showHeat ? color.new(cBear, 55) : color.new(cBear, 100), color.new(cBear, 100), \"Tepe Isı Alanı\")\nfill(hOS, hBot, osLv, 0, color.new(cCold, 100), showHeat ? color.new(cCold, 55) : color.new(cCold, 100), \"Dip Isı Alanı\")\n\n// Volatilite bantları\npU = plot(showBands ? upper : na, \"Üst Bant\", color=color.new(color.gray, 45), linestyle=plot.linestyle_dashed)\npL = plot(showBands ? lower : na, \"Alt Bant\", color=color.new(color.gray, 45), linestyle=plot.linestyle_dashed)\nfill(pU, pL, showBands ? color.new(cWeak, 90) : na, \"Bant Dolgusu\")\n\n// 1. Grafik Zaman Dilimi ARSI çizgisi & Sinyal Ortalaması\ncolor lineCol = rsi >= obLv ? cBear :\n                 rsi \u003c= osLv ? cCold :\n                 rsi > sig   ? cBull :\n                 rsi \u003c 50    ? cWeak : cBear\n\npRsi = plot(showChartTf ? rsi : na, \"Grafik ARSI\", color=lineCol, linewidth=2)\npSig = plot(showChartTf ? sig : na, \"Grafik ARSI Ortalaması\", color=cMA, linewidth=2)\n\n// Momentum bulutu (Grafik ARSI ↔ MA)\nfill(pRsi, pSig, showCloud and showChartTf ? (diff >= 0 ? color.new(cBull, 75) : color.new(cBear, 75)) : na, \"Momentum Bulutu\")\n\n// 2. 30 Dakika ARSI & Ortalaması\nplot(show30m ? arsi30m : na, \"30dk ARSI\", color=#22d3ee, linewidth=1)\nplot(show30m ? avg30m : na, \"30dk Ortalama\", color=#ff8c42, linewidth=1)\n\n// 3. 4 Saatlik ARSI & Ortalaması\nplot(show4h ? arsi4h : na, \"4S ARSI\", color=#a78bfa, linewidth=1)\nplot(show4h ? avg4h : na, \"4S Ortalama\", color=#f59e0b, linewidth=1)\n\n// 4. 1 Günlük ARSI & Ortalaması\nplot(show1d ? arsi1d : na, \"Günlük ARSI\", color=#34d399, linewidth=1)\nplot(show1d ? avg1d : na, \"Günlük Ortalama\", color=#f472b6, linewidth=1)\n\n// İvme farkı histogramı (50 çizgisi etrafında)\nplot(showHist ? 50 + diff * histScale : na, \"İvme Histogramı\", style=plot.style_columns, histbase=50,\n     color=diff >= 0 ? color.new(cBull, 60) : color.new(cBear, 60))\n\n// ─────────────── HALKALAR (kesişim & dönüş) ───────────────\ncrossUp   = ta.crossover(rsi, sig)\ncrossDown = ta.crossunder(rsi, sig)\nturnUp    = rsi[1] \u003c rsi[2] and rsi > rsi[1] and rsi[1] \u003c= osLv + 5\nturnDown  = rsi[1] > rsi[2] and rsi \u003c rsi[1] and rsi[1] >= obLv - 5\n\nplotshape(showRings and showChartTf and crossUp ? rsi : na, \"Yukarı Kesişim\", style=shape.circle, location=location.absolute, color=cBull, size=size.tiny)\nplotshape(showRings and showChartTf and crossDown ? rsi : na, \"Aşağı Kesişim\", style=shape.circle, location=location.absolute, color=cBear, size=size.tiny)\nplotshape(showRings and showChartTf and turnUp ? rsi[1] : na, \"Dip Dönüşü\", style=shape.circle, location=location.absolute, color=cCold, size=size.small, offset=-1)\nplotshape(showRings and showChartTf and turnDown ? rsi[1] : na, \"Tepe Dönüşü\", style=shape.circle, location=location.absolute, color=color.new(cBear, 0), size=size.small, offset=-1)\n\n// ─────────────── OTOMATİK UYUMSUZLUK ───────────────\nplH = ta.pivothigh(rsi, divL, divR)\nplL = ta.pivotlow(rsi, divL, divR)\n\nvar float pHr = na\nvar float pHp = na\nvar int   pHb = na\nvar float pLr = na\nvar float pLp = na\nvar int   pLb = na\nvar string lastDiv = \"—\"\nvar int    lastDivBar = na\n\nbool regBear = false\nbool hidBear = false\nbool regBull = false\nbool hidBull = false\n\nif not na(plH)\n    biH = bar_index - divR\n    pxH = high[divR]\n    if not na(pHb)\n        gap = biH - pHb\n        if gap >= minGap and gap \u003c= maxGap\n            if pxH > pHp and plH \u003c pHr\n                regBear := true\n            else if showHidden and pxH \u003c pHp and plH > pHr\n                hidBear := true\n            if showDiv and (regBear or hidBear)\n                cc = regBear ? cBear : cWeak\n                line.new(pHb, pHr, biH, plH, color=cc, width=2, style=regBear ? line.style_solid : line.style_dashed)\n                label.new(biH, plH, regBear ? \"▼ AYI\" : \"▼ GİZLİ\", style=label.style_label_down, color=color.new(cc, 80), textcolor=cc, size=size.small)\n    pHr := plH\n    pHp := pxH\n    pHb := biH\n\nif not na(plL)\n    biL = bar_index - divR\n    pxL = low[divR]\n    if not na(pLb)\n        gap = biL - pLb\n        if gap >= minGap and gap \u003c= maxGap\n            if pxL \u003c pLp and plL > pLr\n                regBull := true\n            else if showHidden and pxL > pLp and plL \u003c pLr\n                hidBull := true\n            if showDiv and (regBull or hidBull)\n                cc = regBull ? cBull : cCold\n                line.new(pLb, pLr, biL, plL, color=cc, width=2, style=regBull ? line.style_solid : line.style_dashed)\n                label.new(biL, plL, regBull ? \"▲ BOĞA\" : \"▲ GİZLİ\", style=label.style_label_up, color=color.new(cc, 80), textcolor=cc, size=size.small)\n    pLr := plL\n    pLp := pxL\n    pLb := biL\n\nif showDiv\n    if regBear\n        lastDiv := \"Ayı\"\n        lastDivBar := bar_index\n    else if hidBear\n        lastDiv := \"Gizli ▼\"\n        lastDivBar := bar_index\n    else if regBull\n        lastDiv := \"Boğa\"\n        lastDivBar := bar_index\n    else if hidBull\n        lastDiv := \"Gizli ▲\"\n        lastDivBar := bar_index\n\n// ─────────────── BİLGİ PANELİ (GRAFİK + MTF ÖZET) ───────────────\nstring state = rsi >= obLv ? \"Aşırı Isınma\" :\n               rsi \u003c= osLv ? \"Aşırı Soğuma\" :\n               rsi > sig and rsi > 50 ? \"Alım Bölgesi\" :\n               rsi \u003c sig and rsi \u003c 50 ? \"Baskı Bölgesi\" : \"Denge\"\ncolor stateCol = rsi >= obLv ? cBear :\n                 rsi \u003c= osLv ? cCold :\n                 rsi > sig and rsi > 50 ? cBull :\n                 rsi \u003c sig and rsi \u003c 50 ? cWeak : color.gray\n\nvar table tbl = table.new(position.top_left, 9, 1, bgcolor=color.new(#0b0f14, 20), frame_color=color.new(color.gray, 70), frame_width=1, border_width=0)\nif showPanel and barstate.islast\n    table.cell(tbl, 0, 0, \"★ ARSI Pro MTF \" + str.tostring(rsiLen), text_color=cMA, text_size=size.small)\n    table.cell(tbl, 1, 0, str.tostring(rsi, \"#.00\"), text_color=rsi >= sig ? cBull : cBear, text_size=size.small)\n    table.cell(tbl, 2, 0, \"MA \" + str.tostring(sig, \"#.0\"), text_color=cMA, text_size=size.small)\n    table.cell(tbl, 3, 0, (diff >= 0 ? \"+\" : \"\") + str.tostring(diff, \"#.0\"), text_color=diff >= 0 ? cBull : cBear, text_size=size.small)\n    table.cell(tbl, 4, 0, state, text_color=stateCol, text_size=size.small)\n    table.cell(tbl, 5, 0, \"30dk \" + str.tostring(arsi30m, \"#.0\") + (arsi30m >= avg30m ? \" ▲\" : \" ▼\"), text_color=arsi30m >= avg30m ? cBull : cBear, text_size=size.small)\n    table.cell(tbl, 6, 0, \"4S \" + str.tostring(arsi4h, \"#.0\") + (arsi4h >= avg4h ? \" ▲\" : \" ▼\"), text_color=arsi4h >= avg4h ? cBull : cBear, text_size=size.small)\n    table.cell(tbl, 7, 0, \"1G \" + str.tostring(arsi1d, \"#.0\") + (arsi1d >= avg1d ? \" ▲\" : \" ▼\"), text_color=arsi1d >= avg1d ? cBull : cBear, text_size=size.small)\n    table.cell(tbl, 8, 0, showDiv and not na(lastDivBar) ? lastDiv + \" · \" + str.tostring(bar_index - lastDivBar) + \"m\" : \"—\", text_color=cWeak, text_size=size.small)\n\n// ─────────────── ALARMLAR ───────────────\nallMtfBullish = rsi > sig and arsi30m > avg30m and arsi4h > avg4h and arsi1d > avg1d\nallMtfBearish = rsi \u003c sig and arsi30m \u003c avg30m and arsi4h \u003c avg4h and arsi1d \u003c avg1d\n\nalertcondition(crossUp, \"ARSI ↗ MA Kesişimi\", \"Grafik ARSI sinyal ortalamasını yukarı kesti\")\nalertcondition(crossDown, \"ARSI ↘ MA Kesişimi\", \"Grafik ARSI sinyal ortalamasını aşağı kesti\")\nalertcondition(allMtfBullish, \"Tüm MTF Yükseliş\", \"Grafik, 30dk, 4S ve günlük ARSI kendi ortalamalarının üstünde.\")\nalertcondition(allMtfBearish, \"Tüm MTF Düşüş\", \"Grafik, 30dk, 4S ve günlük ARSI kendi ortalamalarının altında.\")\nalertcondition(ta.crossover(rsi, obLv), \"Aşırı Isınma Girişi\", \"ARSI tepe eşiğini aştı\")\nalertcondition(ta.crossunder(rsi, osLv), \"Aşırı Soğuma Girişi\", \"ARSI dip eşiğinin altına indi\")\nalertcondition(regBull, \"Boğa Uyumsuzluğu\", \"ARSI boğa uyumsuzluğu\")\nalertcondition(regBear, \"Ayı Uyumsuzluğu\", \"ARSI ayı uyumsuzluğu\")\nalertcondition(hidBull, \"Gizli Boğa Uyumsuzluğu\", \"ARSI gizli boğa uyumsuzluğu\")\nalertcondition(hidBear, \"Gizli Ayı Uyumsuzluğu\", \"ARSI gizli ayı uyumsuzluğu\")\n";
 const RSI_PRO_ID = 'p_rsi_pro';
@@ -7761,6 +7763,7 @@ add(FLOW_TREND_ID,'OI Trend','birlesik','Fiyat trendi ve seçili borsalardaki a�
 add(PLUS_ONE_R_ID,'OI + Spot Trend · +1R','strateji','OI ve spot teyitli trend girişleri, teyitli pivot stopu ve +1R kapanışından sonra maliyet dahil başa baş koruması.',PLUS_ONE_R_SOURCE,{compatV6:true,isNew:true});
 const ma=(id,name,fn,desc)=>add(id,name,'klasik',desc,H+'indicator("'+name+'", overlay=true)\nlen = input.int(20, "Uzunluk", minval=1)\nsrc = input.source(close, "Kaynak")\nplot('+fn+'(src, len), "'+name+'", color=color.blue, linewidth=2)');
 add(ARSI_MTF_ID,'ARSI MTF - Sade','momentum','Grafik, kısa, orta ve uzun zaman dilimlerinde ARSI ve ortalaması',ARSI_MTF_SOURCE,{compatV6:true});
+add(CCSM_BASKET_RANK_ID,'CCSM Basket Rank | Cross-Sectional Momentum','momentum','20 perp sepetinde kesitsel momentum yüzdelik sıralaması, BTC rejim filtresi, vol-target boyutlandırma ve en iyi/en kötü 5 tablosu',CCSM_BASKET_RANK_SOURCE,{compatV6:true,isNew:true});
 add(RSI_PRO_MTF_ID,'★ RSI Pro · ARSI MTF','momentum','ARSI MTF hesaplamalı RSI Pro · Grafik, 30dk, 4S ve Günlük ARSI + ortalamaları, momentum bulutu, BB bantları, ivme histogramı ve uyumsuzluk',RSI_PRO_MTF_SOURCE,{compatV6:true,isNew:true});
 add(RSI_PRO_ID,'★ RSI Pro','momentum','Momentum bulutu, volatilite bantları, ivme histogramı, otomatik boğa/ayı/gizli uyumsuzluk ve aşırı bölge ısı alanları',RSI_PRO_SOURCE,{compatV6:true,isNew:true});
 add(ARSI_PRO_ID,'★ ARSI Pro','momentum','Augmented RSI motoruyla momentum bulutu, volatilite bantları, ivme histogramı, otomatik boğa/ayı/gizli uyumsuzluk ve aşırı bölge ısı alanları',ARSI_PRO_SOURCE,{compatV6:true,isNew:true});
@@ -8703,7 +8706,7 @@ const DEF_STATE = {
   symKey: 'BTCUSDT', tfKey: '1G', type: 'candle', tool: 'cross', paused: false, magnet: false, magnetMode: 'off', keepDraw: false, hideInd: false, emoji: '🚀', savedDrawDef: {}, showDraw: true,
   theme: 'dark-basalt', studio: {}, customThemes: [], splitLayout: '1', splitPanes: [], splitActive: 0,
   splitSync: {symbol:false,timeframe:false,cursor:false,range:false}, splitTimeRange:null, splitViewports: [], indScale: {}, sideTab: 'watch', sideOpen: false, sideWidth: 280,
-  ind: { elliott: false, nfiX8: false, czf: true, arsiMtf: true, ma: false, ema: false, bb: false, vwap: false, rsi: false, spotTaker: false, hyperLiq: false },
+  ind: { elliott: false, czf: true, arsiMtf: true, ma: false, ema: false, bb: false, vwap: false, rsi: false, spotTaker: false, hyperLiq: false },
   indAppearance: {}, indicatorDefaults: {}, modCfg: {},
   indCfg: {
     czf: { showVwap: false, showRbb: false, showStruct: false, showTrade: true, ma1: 17, ma2: 50, ma3: 100 },
@@ -9478,7 +9481,6 @@ function setChartAttribute(element,name,value) {
 const nativeChartIndicators = [
   {key:'volume',name:'Hacim',alarm:'ind:volume',settings:true},
   {key:'elliott',name:'Elliott',color:'var(--accent)',settings:true},
-  {key:'nfiX8',name:'NFI X8',color:'var(--teal)'},
   {key:'czf',name:'CZF-MAKİNE',color:'var(--up)',alarm:'ind:czf',settings:true},
   {key:'ma',name:'MA',alarm:'ind:ma',settings:true},
   {key:'ema',name:'EMA',alarm:'ind:ema',settings:true},
@@ -10233,137 +10235,6 @@ function elliottChartResult() {
       : counts.length ? selected+'. sayım yok · '+counts.length+' geçerli' : 'Geçerli sayım yok'};
 }
 
-const nfiSource = 'https://github.com/iterativv/NostalgiaForInfinity/blob/14973b2d2ee11d2862b418990bb8c882b2377646/NostalgiaForInfinityX8.py';
-const nfiIntervals = {'5m':3e5,'15m':9e5,'1h':36e5,'4h':144e5,'1d':864e5};
-const nfiFeeds = new Map();
-let nfiWorker, nfiJob, nfiResult, nfiRequestId=0;
-
-function nfiMarket(symbol) {
-  if (!['bn','bnf'].includes(symbol?.src)) return null;
-  const parts = /^([A-Z0-9]+?)(USDT|USDC|FDUSD|TUSD|DAI|EUR|TRY)$/.exec(symbol.id);
-  if (!parts || (symbol.src==='bnf' && !['USDT','USDC'].includes(parts[2]))) return null;
-  const [,base,quote] = parts;
-  return {pair:base+'/'+quote,quote,futures:symbol.src==='bnf',btc:{src:symbol.src,id:'BTC'+quote}};
-}
-
-function nfiClosedRows(rows,frame,asOf) {
-  const duration=nfiIntervals[frame];
-  return rows.filter(row=>row.t+duration<=asOf && row.confirmed!==false && row.vKnown!==false &&
-    [row.t,row.o,row.h,row.l,row.c,row.v].every(Number.isFinite));
-}
-
-async function nfiInputSeries(symbol,frame,asOf,signal) {
-  const duration=nfiIntervals[frame], end=Math.floor(asOf/duration)*duration;
-  const key=[symbol.src,symbol.id,frame].join('/');
-  const cached=nfiFeeds.get(key);
-  if (cached?.end===end) return cached.rows;
-  const limit=frame==='5m'?1800:500;
-  const elapsed=cached ? (end-cached.end)/duration : Infinity;
-  const incremental=elapsed>0 && elapsed<=80;
-  const head=await binanceMarketKlines(symbol,frame,incremental?elapsed+4:Math.min(limit,HISTORY_PAGE_SIZE),end-1,null,true,signal);
-  let previous=incremental?cached.rows:[];
-  if (!incremental && limit>HISTORY_PAGE_SIZE && head.length>=HISTORY_PAGE_SIZE) {
-    previous=await binanceMarketKlines(symbol,frame,limit-HISTORY_PAGE_SIZE,head[0].t-1,null,true,signal);
-  }
-  const merged=new Map([...previous,...nfiClosedRows(head,frame,end)].map(row=>[row.t,row]));
-  const rows=[...merged.values()].sort((a,b)=>a.t-b.t).slice(-limit);
-  if (!rows.length || rows.at(-1).t!==end-duration) throw new Error('Son '+frame+' mumu bekleniyor.');
-  nfiFeeds.delete(key);
-  if (nfiFeeds.size>=42) nfiFeeds.delete(nfiFeeds.keys().next().value);
-  nfiFeeds.set(key,{end,rows});
-  return rows;
-}
-
-async function nfiPayload(symbol,market,asOf,signal) {
-  const shape=rows=>rows.map(({t,o,h,l,c,v})=>[t,o,h,l,c,v]);
-  const entries=(symbol,frames)=>Promise.all(frames.map(async frame=>
-    [frame,shape(await nfiInputSeries(symbol,frame,asOf,signal))]));
-  const baseFrames=Object.keys(nfiIntervals), btcFrames=['5m','4h'];
-  const isBtc=market.btc.id===symbol.id;
-  const [base,btc]=await Promise.all([entries(symbol,baseFrames),isBtc?null:entries(market.btc,btcFrames)]);
-  const baseByFrame=Object.fromEntries(base);
-  if (baseByFrame['5m'].length<=800 || baseByFrame['1d'].length<200) {
-    throw new Error('X8 için en az 801 adet 5 dk ve 200 günlük mum gerekiyor.');
-  }
-  const btcByFrame=btc?Object.fromEntries(btc):Object.fromEntries(btcFrames.map(frame=>[frame,baseByFrame[frame]]));
-  return {pair:market.pair,quote:market.quote,futures:market.futures,market:baseByFrame,btc:btcByFrame};
-}
-
-function stopNfiChart() {
-  nfiJob?.controller.abort();
-  nfiJob=null;
-  nfiResult=null;
-  nfiWorker?.terminate();
-  nfiWorker=null;
-}
-
-function failNfiChart(job,message) {
-  if (nfiJob!==job) return;
-  job.error=message;
-  sched();
-}
-
-function startNfiChart(scope,symbol,market,last) {
-  nfiJob?.controller.abort();
-  const job={id:++nfiRequestId,scope,last:last.t,controller:new AbortController()};
-  nfiJob=job;
-  nfiPayload(symbol,market,last.t+nfiIntervals['5m'],job.controller.signal).then(payload=>{
-    if (nfiJob!==job || job.controller.signal.aborted || chartMarketKey(curSym,curTf)!==scope) return;
-    if (!nfiWorker) {
-      const worker=new Worker(new URL('./nfi-x8/worker.js',document.baseURI));
-      nfiWorker=worker;
-      worker.onmessage=({data})=>{
-        const current=nfiJob;
-        if (data.id!==current?.id) return;
-        if (data.error) { failNfiChart(current,data.error); return; }
-        nfiResult={scope:current.scope,last:current.last,signals:new Map(data.signals.map(([time,side,tags])=>[time,{side,tags}]))};
-        sched();
-      };
-      worker.onerror=()=>{
-        if (nfiWorker!==worker) return;
-        worker.terminate();
-        nfiWorker=null;
-        if (nfiJob) failNfiChart(nfiJob,'X8 yüklenemedi. Göstergeyi yeniden açarak tekrar dene.');
-      };
-    }
-    nfiWorker.postMessage({id:job.id,payload});
-  }).catch(error=>{
-    if (!job.controller.signal.aborted) failNfiChart(job,error.message || 'X8 verisi alınamadı.');
-  });
-}
-
-function nfiChartResult() {
-  if (replay.active) return {status:'Canlı grafik gerekli'};
-  const market=nfiMarket(curSym);
-  if (!market) return {status:'Binance spot / USDⓈ-M gerekli'};
-  if (curTf.ms!==nfiIntervals['5m']) return {status:'5 dk zaman dilimini seç'};
-  const last=bars[latestConfirmedBarIndex(bars,curTf)];
-  if (!last) return {status:'Mum kapanışı bekleniyor'};
-  const scope=chartMarketKey(curSym,curTf);
-  if (nfiJob?.scope!==scope || nfiJob.last!==last.t) startNfiChart(scope,curSym,market,last);
-  const recent=nfiResult?.scope===scope?nfiResult:null;
-  const status=nfiJob.error || (recent?.last!==last.t?'X8 hesaplanıyor…':'5 dk · '+recent.signals.size+' giriş');
-  return {status,signals:recent?.signals};
-}
-
-function paintNfiChart(ctx,result,xOf,y,from,to,width,height) {
-  const signals=result?.signals;
-  if (!signals?.size) return;
-  ctx.save();
-  ctx.beginPath(); ctx.rect(0,0,width,height); ctx.clip();
-  for (let i=from;i<=to;i++) {
-    const bar=bars[i], signal=bar && signals.get(bar.t);
-    if (!signal) continue;
-    const side=signal.side, x=xOf(i);
-    const tip=y(side===1?bar.l:bar.h)+side*5;
-    ctx.fillStyle=chartColor(side===1?'--up':'--down');
-    ctx.beginPath();
-    ctx.moveTo(x,tip); ctx.lineTo(x-4,tip+side*7); ctx.lineTo(x+4,tip+side*7);
-    ctx.closePath(); ctx.fill();
-  }
-  ctx.restore();
-}
-
 function paintElliottCount(ctx, result, xOf, y, width, height) {
   const cfg=state.indCfg.elliott || {};
   const {points,labels,direction}=result.count;
@@ -10417,7 +10288,6 @@ function* drawChart() {
   yield;
   const priceFirst = firstPricePaintSequence===loadSeq;
   const elliott = !priceFirst && !isLoading && nativeIndicatorVisible('elliott') ? elliottChartResult() : null;
-  const nfi = !priceFirst && !isLoading && nativeIndicatorVisible('nfiX8') ? nfiChartResult() : null;
   if (!priceFirst && !isLoading) refreshSpotTakerFeeds();
   const n = bars.length, timeLabelH = 18, timeH = 32;
   const digits = state.set.prec >= 0 ? state.set.prec : curSym.d;
@@ -11168,7 +11038,6 @@ function* drawChart() {
   /* PINE: overlay=true → ana grafik; strateji işaretleri her zaman ana grafikte */
   for (const entry of pineList) if (!entry.out.behindChart) { try { yield* paintPineOnMain(entry); } catch (e) { console.error('[Pine main]', e); } }
   if (elliott?.count) { yield; paintElliottCount(ctx,elliott,xOf,y,pw,mainH); }
-  if (nfi?.signals?.size) { yield; paintNfiChart(ctx,nfi,xOf,y,i0,i1,pw,mainH); }
   if (['sess','tpo','cme'].some(nativeIndicatorVisible)) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, pw, mainH); ctx.clip(); modsPaint(ctx, { bars, xOf, y, i0, i1, pw, bw, mainH }); ctx.restore(); } else if (typeof hudTick === 'function') hudTick();
   paintPaperLevels(ctx,y,pw,mainH,C);
   /* TRADINGVIEW ALARMS & LAST LINE */
@@ -11617,13 +11486,10 @@ function* drawChart() {
     if (hasSpotTaker) renderSpotTakerLegend(bars[hov]);
   
     const lastPos = czf?.pos[hov], rsiValue = rsiVals?.[hov];
-    const nfiEntry = nfi?.signals?.get(bars[hov].t);
     const readout = (key,value,precision=d) => Number.isFinite(value) ? fmt(value,indicatorPrecision(state.indAppearance?.[key],precision)) : '';
     const indicatorValues = {
       volume:{value:fmtVol(bars[hov].v || 0)},
       elliott:{value:elliott?.status},
-      nfiX8:{value:nfiEntry ? (nfiEntry.side===1?'AL':'SHORT')+' · '+nfiEntry.tags : nfi?.status,
-        details:'NostalgiaForInfinity X8 · Orijinal giriş koşulları · Kapanmış 5 dk mumları'},
       czf:{value:lastPos === 1 ? 'LONG' : lastPos === -1 ? 'SHORT' : '—'},
       ma:{name:'MA '+state.indCfg.ma.len,color:state.indCfg.ma.col,value:readout('ma',S.ma?.[hov])},
       ema:{name:'EMA '+state.indCfg.ema.len,color:state.indCfg.ema.col,value:readout('ema',S.ema?.[hov])},
@@ -19475,7 +19341,6 @@ function replayPriceBars(ticker,tf,cutoff) {
 const NATIVES = [
   { id:'n_elliott', native:'elliott', name:'Elliott Dalga Otomatik Sayım', group:'elliott', desc:'1–5 itki, A–B–C düzeltme ve alternatif sayımlar' },
   { id:'n_czf', native:'czf', name:'CZF-MAKİNE [RBB + VWAP]', group:'strateji', desc:'Stop-Flip LONG/SHORT & MIDAS AVWAP' },
-  { id:'n_nfi_x8', native:'nfiX8', name:'NostalgiaForInfinity X8', group:'strateji', desc:'Binance · 5 dk · Orijinal giriş sinyalleri · GPL-3.0', source:nfiSource },
   { id:'n_volume', native:'volume', name:'Hacim', group:'hacim', desc:'Fiyat grafiğinde mum başına işlem hacmi' },
   { id:'n_cme', native:'cme', name:'CME Gaps (BTC / ETH vadeli)', group:'birlesik', desc:'CME vadeli hafta sonu boşlukları — açık / dolmuş, doluluk %', isNew:true },
   { id:'n_sess', native:'sess', name:'Seans Zamanlayıcı', group:'birlesik', desc:'Sidney · Tokyo · Londra · New York · BIST seans bantları + canlı geri sayım', isNew:true },
@@ -19489,12 +19354,12 @@ const LIB_GROUP_BY_ID = {
   n_czf:'priceaction',[CZF_PINE_ID]:'priceaction',[OPEN_INTEREST_ID]:'metrics', [FLOW_TREND_ID]:'metrics',[SPOT_FUTURES_FLOW_ID]:'metrics', n_tpo:'metrics',n_hyper_liq:'metrics',
   k_sma:'trend',k_ema:'trend',k_wma:'trend',k_ichi:'trend',k_sar:'trend',k_st:'trend',[ALPHA_TREND_ID]:'trend',
   k_vwma:'hacim',k_vwap:'hacim',k_obv:'hacim',k_mfi:'hacim',
-  [RSI_PRO_MTF_ID]:'momentum',[RSI_PRO_ID]:'momentum',[ARSI_PRO_ID]:'momentum',[ARSI_PRO_SIG_ID]:'momentum',k_rsi:'momentum',k_macd:'momentum',k_stoch:'momentum',k_cci:'momentum',k_wpr:'momentum',k_mom:'momentum',k_adx:'trend',
+  [CCSM_BASKET_RANK_ID]:'momentum',[RSI_PRO_MTF_ID]:'momentum',[RSI_PRO_ID]:'momentum',[ARSI_PRO_ID]:'momentum',[ARSI_PRO_SIG_ID]:'momentum',k_rsi:'momentum',k_macd:'momentum',k_stoch:'momentum',k_cci:'momentum',k_wpr:'momentum',k_mom:'momentum',k_adx:'trend',
   k_bb:'volatilite',k_kc:'volatilite',k_atr:'volatilite'
 };
 const LIB_SHORT_NAMES = {
-  n_elliott:'Elliott',n_nfi_x8:'NFI X8',n_czf:'CZF RBB',n_volume:'Hacim',n_cme:'CME Gap',n_sess:'Seans',n_spot_taker:'Spot Taker',n_tpo:'TPO',n_hyper_liq:'HL Tasfiye',
-  [OPEN_INTEREST_ID]:'OI',[FLOW_TREND_ID]:'OI Trend',[SPOT_FUTURES_FLOW_ID]:'Spot/Vad.',[PLUS_ONE_R_ID]:'OI+Spot 1R',[ALPHA_TREND_ID]:'AlphaTrend',[ALFA_ADAPTIVE_ID]:'ALFA.STG',[ARSI_MTF_ID]:'ARSI MTF',[RSI_PRO_MTF_ID]:'RSIPro MTF',[RSI_PRO_ID]:'RSI Pro',[ARSI_PRO_ID]:'ARSI Pro',[ARSI_PRO_SIG_ID]:'ARSI AL/SAT',
+  n_elliott:'Elliott',n_czf:'CZF RBB',n_volume:'Hacim',n_cme:'CME Gap',n_sess:'Seans',n_spot_taker:'Spot Taker',n_tpo:'TPO',n_hyper_liq:'HL Tasfiye',
+  [OPEN_INTEREST_ID]:'OI',[FLOW_TREND_ID]:'OI Trend',[SPOT_FUTURES_FLOW_ID]:'Spot/Vad.',[PLUS_ONE_R_ID]:'OI+Spot 1R',[ALPHA_TREND_ID]:'AlphaTrend',[ALFA_ADAPTIVE_ID]:'ALFA.STG',[ARSI_MTF_ID]:'ARSI MTF',[CCSM_BASKET_RANK_ID]:'CCSM Rank',[RSI_PRO_MTF_ID]:'RSIPro MTF',[RSI_PRO_ID]:'RSI Pro',[ARSI_PRO_ID]:'ARSI Pro',[ARSI_PRO_SIG_ID]:'ARSI AL/SAT',
   k_sma:'SMA',k_ema:'EMA',k_wma:'WMA',k_vwma:'VWMA',k_bb:'Bollinger',k_kc:'Keltner',k_ichi:'Ichimoku',
   k_sar:'SAR',k_st:'Supertrend',k_vwap:'VWAP',k_rsi:'RSI',k_macd:'MACD',k_stoch:'Stokastik',k_cci:'CCI',
   k_wpr:'Williams R',k_mom:'Momentum',k_adx:'ADX / DMI',k_atr:'ATR',k_obv:'OBV',k_mfi:'MFI',
@@ -19608,7 +19473,6 @@ function deleteLibraryItem(id) {
   if (item.native === 'volume') update.set = {...state.set,vol:false};
   else if (item.native) update.ind = {...state.ind,[item.native]:false};
   if (!commitLibraryChange(update)) { toast('Silme işlemi tarayıcıya kaydedilemedi.'); return; }
-  if (item.native==='nfiX8') stopNfiChart();
   if (pineEditorId === id) resetPineEditor();
   if (item.native === 'spotTaker') syncSpotTaker();
   if (item.native === 'sess') hudTick();
@@ -19620,7 +19484,6 @@ function setIndicatorEnabled(id,enabled,{scan = false} = {}) {
   if (enabled && item && libraryDeleted(item.id)) return;
   if (id === 'volume') state.set.vol = enabled;
   else state.ind[id] = enabled;
-  if (id==='nfiX8' && !enabled) stopNfiChart();
   setChartIndicatorHidden(id,false);
   saveState(); sched();
   if (id === 'volume') return;
@@ -19629,7 +19492,7 @@ function setIndicatorEnabled(id,enabled,{scan = false} = {}) {
 }
 function libToggle(it) {
   if (it.native === 'spotTaker') { setSpotTakerEnabled(!state.ind.spotTaker); return; }
-  if (it.native === 'elliott' || it.native === 'nfiX8') { setIndicatorEnabled(it.native,!isIndicatorEnabled(it.native)); return; }
+  if (it.native === 'elliott') { setIndicatorEnabled('elliott',!isIndicatorEnabled('elliott')); return; }
   if (it.native) { setIndicatorEnabled(it.native,!isIndicatorEnabled(it.native),{scan:true}); return; }
   const k = state.lib.act.findIndex(a => a.id === it.id);
   if (k >= 0) { setChartIndicatorHidden('pine:'+state.lib.act[k].uid,false); state.lib.act.splice(k,1); } else ensureAct(it.id);
@@ -21662,7 +21525,7 @@ function renderLib() {
 
 function renderLibraryRow(item,favorite,showFull=false) {
   const id = esc(item.id), shortName = esc(item.shortName), title = esc(item.name);
-  const fullSub = (showFull || item.source) && item.name && item.name !== item.shortName ? ' <span style="opacity:.65;font-size:11px;font-weight:400;margin-left:6px">'+title+'</span>' : '';
+  const fullSub = showFull && item.name && item.name !== item.shortName ? ' <span style="opacity:.65;font-size:11px;font-weight:400;margin-left:6px">'+title+'</span>' : '';
   const control = (action,icon,label,attributes='') => '<button type="button" class="lib-control'+(action === 'fav' ? ' lib-star' : '')+
     '" data-'+action+'="'+id+'" title="'+label+'" aria-label="'+label+'"'+attributes+'>'+libraryIcon(icon)+'</button>';
   const star = control('fav','star',shortName+(favorite ? ' favorilerden çıkar' : ' favorilere ekle'),' aria-pressed="'+favorite+'"');
@@ -21674,8 +21537,7 @@ function renderLibraryRow(item,favorite,showFull=false) {
   } else {
     body = '<button type="button" class="lib-nm indicator-library-name" aria-pressed="'+isAct(item)+'" title="'+title+'">'+shortName+fullSub+'</button>'+
       control('rename','rename',shortName+' kısa adını düzenle')+
-      (item.source ? '<a class="lib-control" href="'+esc(item.source)+'" target="_blank" rel="noopener noreferrer" title="GitHub kaynağı · GPL-3.0" aria-label="GitHub kaynağını aç">↗</a>' :
-        control('edit','pencil',shortName+' · Pine düzenleyicide aç'))+
+      control('edit','pencil',shortName+' · Pine düzenleyicide aç')+
       control('del','trash',shortName+' · Kütüphaneden sil');
   }
   return '<div class="lib-row" data-id="'+id+'">'+star+body+'</div>';
