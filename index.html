@@ -1548,7 +1548,17 @@ body.sc-col-resizing,body.sc-col-resizing *{cursor:col-resize!important;user-sel
 .sc-cond-btn:hover,.sc-cond-btn.open{border-color:var(--accent)}
 .sc-cond-btn.has-val{border-color:color-mix(in srgb,var(--accent) 55%,var(--line));background:color-mix(in srgb,var(--accent) 8%,var(--panel))}
 .sc-cond-btn::after{content:'▾';position:absolute;right:4px;top:50%;transform:translateY(-50%);font-size:9px;color:var(--muted);pointer-events:none}
-.sc-cond-pop{position:fixed;z-index:9998;min-width:260px;max-width:360px;max-height:340px;overflow-y:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 12px 30px rgba(0,0,0,.45);padding:5px;display:flex;flex-direction:column;gap:3px}
+.sc-cond-pop{position:fixed;z-index:9998;min-width:300px;max-width:400px;max-height:430px;overflow:hidden;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 12px 30px rgba(0,0,0,.45);padding:6px;display:flex;flex-direction:column;gap:4px}
+.sc-cp-list{flex:1 1 auto;min-height:90px;max-height:210px;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
+.sc-cp-fnbox{border-top:1px solid var(--line);padding-top:6px;margin-top:2px;display:flex;flex-direction:column;gap:4px}
+.sc-cp-fnhdr{font:700 9.5px/1.2 var(--font);color:var(--accent);letter-spacing:.3px;text-transform:uppercase;display:flex;justify-content:space-between;align-items:center}
+.sc-cp-fnrow{display:grid;grid-template-columns:minmax(0,1fr) 54px minmax(0,1fr);gap:4px;align-items:center}
+.sc-cp-fnrow select,.sc-cp-fnrow input{width:100%;height:25px;padding:0 5px;border:1px solid var(--line);border-radius:5px;background:var(--panel2);color:var(--fg);font:500 10.5px/1 var(--font);box-sizing:border-box;outline:none}
+.sc-cp-fnrow select:focus,.sc-cp-fnrow input:focus{border-color:var(--accent)}
+.sc-cp-fnfoot{display:flex;gap:5px;align-items:center}
+.sc-cp-fnfoot input{flex:1;min-width:0;height:24px;padding:0 6px;border:1px solid var(--line);border-radius:5px;background:var(--panel2);color:var(--fg);font:500 10.5px/1 var(--font)}
+.sc-cp-apply{height:24px;padding:0 10px;border:none;border-radius:5px;background:var(--accent);color:#fff;font:700 10.5px/1 var(--font);cursor:pointer;white-space:nowrap}
+.sc-cp-apply:hover{filter:brightness(1.1)}
 .sc-cond-pop[hidden]{display:none!important}
 .sc-cp-search{width:100%;height:26px;padding:0 8px;border:1px solid var(--line);border-radius:5px;background:var(--panel2);color:var(--fg);font:500 11px/1 var(--font);box-sizing:border-box;outline:none}
 .sc-cp-search:focus{border-color:var(--accent)}
@@ -29056,10 +29066,66 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   }
 
   const condState = {
-    ind: { id: '', conds: [] },
-    metric: { id: '', conds: [] },
-    data: { id: '', conds: [] }
+    ind:    { id: '', conds: [], fn1: '', fn1Lbl: '', op: '', fn2: '', fn2Lbl: '', fn2Val: '' },
+    metric: { id: '', conds: [], fn1: '', fn1Lbl: '', op: '', fn2: '', fn2Lbl: '', fn2Val: '' },
+    data:   { id: '', conds: [], fn1: '', fn1Lbl: '', op: '', fn2: '', fn2Lbl: '', fn2Val: '' }
   };
+  const METRIC_FN_OPTS = [
+    ['m:rsi14', 'RSI (14)'],
+    ['m:vol_ratio', 'Hacim Oranı (x20)'],
+    ['m:atr_pct', 'ATR % (14)'],
+    ['m:taker_net', 'Spot Taker Net']
+  ];
+  const METRIC_CONST_OPTS = [
+    ['const:20', '20'], ['const:30', '30'], ['const:50', '50'],
+    ['const:70', '70'], ['const:80', '80'], ['const:1.5', '1.5x'],
+    ['const:2', '2x'], ['const:3', '3'], ['const:0', '0'],
+    ['custom:', 'Sayısal Değer…']
+  ];
+  const DATA_FN_OPTS = [
+    ['price:c', 'Kapanış'],
+    ['price:o', 'Açılış'],
+    ['price:h', 'Yüksek'],
+    ['price:l', 'Düşük'],
+    ['price:v', 'Hacim'],
+    ['d:chg_pct', 'Mum Değişimi %'],
+    ['d:ema20', 'EMA 20'],
+    ['d:ema50', 'EMA 50'],
+    ['d:hh20', '20 Mum Tepe'],
+    ['d:ll20', '20 Mum Dip']
+  ];
+  const DATA_CONST_OPTS = [
+    ['const:0', '0'], ['const:2', '+2%'], ['const:5', '+5%'],
+    ['const:-2', '-2%'], ['const:-5', '-5%'], ['custom:', 'Sayısal Değer…']
+  ];
+  const COND_OP_OPTS = [
+    ['gt', '>'], ['lt', '<'], ['gte', '>='], ['lte', '<='],
+    ['cross_up', '↗ Yukarı Kes'], ['cross_dn', '↘ Aşağı Kes'], ['eq', '=']
+  ];
+  function hasCondRule(st) {
+    if (!st || !st.fn1 || !st.op) return false;
+    if (st.fn2 === 'custom:') return st.fn2Val !== '' && Number.isFinite(Number(st.fn2Val));
+    return Boolean(st.fn2);
+  }
+  function formatCondRuleText(st) {
+    if (!hasCondRule(st)) return '';
+    const opSym = OP_LABELS[st.op] || st.op;
+    const rhs = st.fn2 === 'custom:' ? String(st.fn2Val) : (st.fn2Lbl || st.fn2);
+    return `${st.fn1Lbl || st.fn1} ${opSym} ${rhs}`;
+  }
+  function getCondFunctions(kind, itemId) {
+    if (kind === 'ind') {
+      const fns = getStudyFunctions(itemId);
+      const fn2 = [...fns, ['const:30', '30'], ['const:50', '50'], ['const:70', '70'], ['const:0', '0'], ['custom:', 'Sayısal Değer…']];
+      const seen = new Set();
+      const uniqFn2 = fn2.filter(([k]) => { if (seen.has(k)) return false; seen.add(k); return true; });
+      return { fn1Opts: fns, fn2Opts: uniqFn2 };
+    }
+    if (kind === 'metric') {
+      return { fn1Opts: METRIC_FN_OPTS, fn2Opts: [...METRIC_FN_OPTS, ...METRIC_CONST_OPTS] };
+    }
+    return { fn1Opts: DATA_FN_OPTS, fn2Opts: [...DATA_FN_OPTS, ...DATA_CONST_OPTS] };
+  }
 
   let condPopEl = null;
   let openCondKind = '';
@@ -29094,24 +29160,31 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     const st = condState[kind];
     if (!btn || !sel) return;
     if (sel.value !== st.id) sel.value = st.id;
-    if (!st.id) {
+    const ruleTxt = formatCondRuleText(st);
+    if (!st.id && !ruleTxt) {
       btn.textContent = 'Seçiniz';
       btn.title = 'Seçiniz';
       btn.classList.remove('has-val');
       return;
     }
     let shortLbl = '';
-    if (kind === 'ind') {
-      const s = scannerStudies().find(x => x.id === st.id);
-      shortLbl = shortIndName(s?.name || st.id);
-    } else if (kind === 'metric') {
-      shortLbl = SHORT_METRIC[st.id] || st.id;
-    } else {
-      shortLbl = SHORT_DATA[st.id] || st.id;
+    if (st.id) {
+      if (kind === 'ind') {
+        const s = scannerStudies().find(x => x.id === st.id);
+        shortLbl = shortIndName(s?.name || st.id);
+      } else if (kind === 'metric') {
+        shortLbl = SHORT_METRIC[st.id] || st.id;
+      } else {
+        shortLbl = SHORT_DATA[st.id] || st.id;
+      }
     }
     const cTxt = st.conds.length ? ` (${st.conds.join(',')})` : '';
-    btn.textContent = shortLbl + cTxt;
-    btn.title = `${shortLbl}${cTxt}`;
+    const parts = [];
+    if (shortLbl) parts.push(shortLbl + cTxt);
+    if (ruleTxt) parts.push(ruleTxt);
+    const full = parts.join(' · ');
+    btn.textContent = full;
+    btn.title = full;
     btn.classList.add('has-val');
   }
 
@@ -29185,10 +29258,74 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     }).join('');
 
     const searchHtml = kind === 'ind'
-      ? '<input type="search" class="sc-cp-search" id="scCpSearch" placeholder="Gösterge ara (ör. CZF VWAP)…" autocomplete="off">'
+      ? '<input type="search" class="sc-cp-search" id="scCpSearch" placeholder="Gösterge ara (ör. CZF VWAP, OBV-X, RSI Pro 2)…" autocomplete="off">'
       : '';
-    pop.innerHTML = `${searchHtml}<button type="button" class="sc-cp-clear" data-cp-clear="1">Seçiniz (Temizle)</button><div class="sc-cp-list">${rowsHtml}</div>`;
+    const fnTitle = kind === 'ind' ? 'Gösterge Fonksiyon Koşulu' : kind === 'metric' ? 'Metrik Özel Koşul' : 'Veri Özel Koşul';
+    const fnBoxHtml = `<div class="sc-cp-fnbox" data-cp-stop="1">
+      <div class="sc-cp-fnhdr"><span>${fnTitle}</span><span style="opacity:.7;font-weight:500">Özel Koşul</span></div>
+      <div class="sc-cp-fnrow">
+        <select id="scCpFn1" aria-label="Fonksiyon 1"><option value="">Fonksiyon 1</option></select>
+        <select id="scCpOp" aria-label="Operatör"><option value="">Op</option>${COND_OP_OPTS.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('')}</select>
+        <select id="scCpFn2" aria-label="Fonksiyon 2"><option value="">Fonksiyon 2</option></select>
+      </div>
+      <div class="sc-cp-fnfoot">
+        <input id="scCpCustomVal" type="number" step="any" placeholder="Sayısal değer (ör. 70, 2.5)" value="${esc(st.fn2Val || '')}"${st.fn2 === 'custom:' ? '' : ' hidden'}>
+        <button type="button" class="sc-cp-apply" id="scCpApplyBtn" style="margin-left:auto">Koşulu Uygula</button>
+      </div>
+    </div>`;
+    pop.innerHTML = `${searchHtml}<button type="button" class="sc-cp-clear" data-cp-clear="1">Seçiniz (Temizle)</button><div class="sc-cp-list">${rowsHtml}</div>${fnBoxHtml}`;
     pop.hidden = false;
+
+    const populatePopFnSelects = (activeItemId) => {
+      const { fn1Opts, fn2Opts } = getCondFunctions(kind, activeItemId);
+      const s1 = pop.querySelector('#scCpFn1');
+      const sOp = pop.querySelector('#scCpOp');
+      const s2 = pop.querySelector('#scCpFn2');
+      const cVal = pop.querySelector('#scCpCustomVal');
+      if (s1) {
+        s1.replaceChildren(new Option('Fonksiyon 1', ''), ...fn1Opts.map(([v, l]) => new Option(l, v)));
+        if (st.fn1 && fn1Opts.some(([v]) => v === st.fn1)) s1.value = st.fn1;
+      }
+      if (sOp) sOp.value = st.op || '';
+      if (s2) {
+        s2.replaceChildren(new Option('Fonksiyon 2', ''), ...fn2Opts.map(([v, l]) => new Option(l, v)));
+        if (st.fn2 && fn2Opts.some(([v]) => v === st.fn2)) s2.value = st.fn2;
+      }
+      if (cVal) cVal.hidden = (s2?.value !== 'custom:');
+    };
+    pop._populateFnSelects = populatePopFnSelects;
+    populatePopFnSelects(st.id || '');
+    pop.querySelector('#scCpFn2')?.addEventListener('change', (ev) => {
+      const cVal = pop.querySelector('#scCpCustomVal');
+      if (cVal) {
+        cVal.hidden = (ev.target.value !== 'custom:');
+        if (!cVal.hidden) cVal.focus();
+      }
+    });
+    pop.querySelector('#scCpApplyBtn')?.addEventListener('click', () => {
+      const curSt = condState[kind];
+      const s1 = pop.querySelector('#scCpFn1');
+      const sOp = pop.querySelector('#scCpOp');
+      const s2 = pop.querySelector('#scCpFn2');
+      const cVal = pop.querySelector('#scCpCustomVal');
+      if (kind === 'ind' && !curSt.id) {
+        if (typeof toast === 'function') toast('Önce listeden bir gösterge seçin.');
+        return;
+      }
+      curSt.fn1 = s1?.value || '';
+      curSt.fn1Lbl = s1?.value ? (s1.selectedOptions[0]?.textContent || '') : '';
+      curSt.op = sOp?.value || '';
+      curSt.fn2 = s2?.value || '';
+      curSt.fn2Lbl = s2?.value ? (s2.selectedOptions[0]?.textContent || '') : '';
+      curSt.fn2Val = (curSt.fn2 === 'custom:' && cVal) ? String(cVal.value).trim() : '';
+      if (curSt.fn1 && curSt.op && !curSt.fn2 && curSt.fn2Val === '') {
+        if (typeof toast === 'function') toast('Fonksiyon 2 veya sayısal değer seçin.');
+        return;
+      }
+      updateCondButtonUI(kind);
+      maybeBlinkAlarmCreate();
+      closeCondPop();
+    });
     const srch = pop.querySelector('#scCpSearch');
     if (srch) {
       srch.addEventListener('input', () => {
@@ -29214,7 +29351,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
 
   function maybeBlinkAlarmCreate() {
     const hasSp = Boolean(elSpInd?.value && elSpFn1?.value && elSpOp?.value && elSpFn2?.value);
-    if (elEx.value && elTf.value && (elInd.value || elMetric.value || elData.value || hasSp)) {
+    if (elEx.value && elTf.value && (elInd.value || elMetric.value || elData.value || hasSp || hasCondRule(condState.ind) || hasCondRule(condState.metric) || hasCondRule(condState.data))) {
       scanBlink2(alarmCreateBtn);
     }
   }
@@ -29241,7 +29378,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     if (!openCondKind) return;
     const kind = openCondKind;
     if (e.target.closest('[data-cp-clear]')) {
-      condState[kind] = { id: '', conds: [] };
+      condState[kind] = { id: '', conds: [], fn1: '', fn1Lbl: '', op: '', fn2: '', fn2Lbl: '', fn2Val: '' };
       updateCondButtonUI(kind);
       closeCondPop();
       return;
@@ -29252,10 +29389,12 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     const id = row.dataset.cpRow;
     const item = getCondCatalog(kind).find(x => x.id === id);
     if (!item) return;
-    if (condState[kind].id === id) return;
-    condState[kind] = { id, conds: item.conds.map(c => c.key) };
+    if (condState[kind].id !== id) {
+      condState[kind] = { id, conds: item.conds.map(c => c.key), fn1: '', fn1Lbl: '', op: '', fn2: '', fn2Lbl: '', fn2Val: '' };
+    }
     updateCondButtonUI(kind);
     syncCondPopChecks(kind);
+    if (typeof condPopEl?._populateFnSelects === 'function') condPopEl._populateFnSelects(id);
     maybeBlinkAlarmCreate();
   });
 
@@ -29437,7 +29576,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       ['price:c', 'Kapanış'],
       ['price:o', 'Açılış'],
       ['price:h', 'Yüksek'],
-      ['price:l', 'Düşük']
+      ['price:l', 'Düşük'],
+      ['price:v', 'Hacim']
     ];
     if (!studyId) return [];
     const study = scannerStudies().find(s => s.id === studyId);
@@ -29566,7 +29706,53 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     });
   }
 
-  function evalBarMetric(code, closed, allowedConds) {
+  function evalNumericOp(op, a1, b1, a0, b0) {
+    if (!Number.isFinite(a1) || !Number.isFinite(b1)) return false;
+    if (op === 'gt') return a1 > b1;
+    if (op === 'lt') return a1 < b1;
+    if (op === 'gte') return a1 >= b1;
+    if (op === 'lte') return a1 <= b1;
+    if (op === 'eq') return Math.abs(a1 - b1) <= Math.max(1e-8, Math.abs(b1) * 1e-4);
+    if (!Number.isFinite(a0) || !Number.isFinite(b0)) return false;
+    if (op === 'cross_up') return a0 <= b0 && a1 > b1;
+    if (op === 'cross_dn') return a0 >= b0 && a1 < b1;
+    return false;
+  }
+
+  function resolveMetricDataVal(spec, closed, idx, customVal) {
+    if (!spec || idx < 0 || idx >= closed.length) return NaN;
+    if (spec === 'custom:') return Number(customVal);
+    if (spec.startsWith('const:')) return Number(spec.slice(6));
+    if (spec.startsWith('price:')) return Number(closed[idx]?.[spec.slice(6)]);
+    const sub = closed.slice(0, idx + 1);
+    const c = sub.at(-1), p = sub.at(-2);
+    if (spec === 'm:rsi14') return calcRsiLast(sub, 14);
+    if (spec === 'm:atr_pct') return calcAtrPct(sub, 14);
+    if (spec === 'm:vol_ratio') {
+      if (sub.length < 21) return NaN;
+      const avg = sub.slice(-21, -1).reduce((s, b) => s + (b.v || 0), 0) / 20;
+      return avg > 0 ? (c.v || 0) / avg : NaN;
+    }
+    if (spec === 'm:taker_net') return Number.isFinite(c?.takerNet) ? c.takerNet : (c.c >= c.o ? (c.v || 0) : -(c.v || 0));
+    if (spec === 'd:chg_pct') return (p && p.c > 0) ? ((c.c - p.c) / p.c) * 100 : NaN;
+    if (spec === 'd:ema20') { const arr = calcEmaArr(sub.map(b => b.c), 20); return arr[arr.length - 1]; }
+    if (spec === 'd:ema50') { const arr = calcEmaArr(sub.map(b => b.c), 50); return arr[arr.length - 1]; }
+    if (spec === 'd:hh20') return sub.length >= 20 ? Math.max(...sub.slice(-20).map(b => b.h)) : NaN;
+    if (spec === 'd:ll20') return sub.length >= 20 ? Math.min(...sub.slice(-20).map(b => b.l)) : NaN;
+    return NaN;
+  }
+
+  function evalBarMetric(code, closed, allowedConds, metricRule) {
+    if (hasCondRule(metricRule)) {
+      const last = closed.length - 1, prev = last - 1;
+      const a1 = resolveMetricDataVal(metricRule.fn1, closed, last, metricRule.fn2Val);
+      const b1 = resolveMetricDataVal(metricRule.fn2, closed, last, metricRule.fn2Val);
+      const a0 = resolveMetricDataVal(metricRule.fn1, closed, prev, metricRule.fn2Val);
+      const b0 = resolveMetricDataVal(metricRule.fn2, closed, prev, metricRule.fn2Val);
+      const ok = evalNumericOp(metricRule.op, a1, b1, a0, b0);
+      const dir = (metricRule.op === 'lt' || metricRule.op === 'lte' || metricRule.op === 'cross_dn') ? 'SAT' : 'AL';
+      return { ok, dir: ok ? dir : '', text: ok ? `${dir} ${Number.isFinite(a1) ? a1.toFixed(1) : ''}`.trim() : '—' };
+    }
     const c = closed.at(-1);
     if (!code) {
       const r = calcRsiLast(closed, 14);
@@ -29600,7 +29786,17 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     return { ok: true, dir: '', text: '—' };
   }
 
-  function evalBarData(code, closed) {
+  function evalBarData(code, closed, allowedConds, dataRule) {
+    if (hasCondRule(dataRule)) {
+      const last = closed.length - 1, prev = last - 1;
+      const a1 = resolveMetricDataVal(dataRule.fn1, closed, last, dataRule.fn2Val);
+      const b1 = resolveMetricDataVal(dataRule.fn2, closed, last, dataRule.fn2Val);
+      const a0 = resolveMetricDataVal(dataRule.fn1, closed, prev, dataRule.fn2Val);
+      const b0 = resolveMetricDataVal(dataRule.fn2, closed, prev, dataRule.fn2Val);
+      const ok = evalNumericOp(dataRule.op, a1, b1, a0, b0);
+      const dir = (dataRule.op === 'lt' || dataRule.op === 'lte' || dataRule.op === 'cross_dn') ? 'SAT' : 'AL';
+      return { ok, dir: ok ? dir : '', text: ok ? dir : '—' };
+    }
     const c = closed.at(-1), p = closed.at(-2);
     const chg = p && p.c > 0 ? ((c.c - p.c) / p.c) * 100 : NaN;
     if (!code) return { ok: true, dir: c.c >= c.o ? 'AL' : 'SAT', text: c.c >= c.o ? 'AL' : 'SAT' };
@@ -29627,7 +29823,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     return { ok: true, dir: '', text: '—' };
   }
 
-  function evalBarIndicator(study, closed, frame, allowedConds) {
+  function evalBarIndicator(study, closed, frame, allowedConds, indRule) {
     if (!study) return { ok: true, dir: '', text: '—' };
     if (!study.item || !study.item.code) {
       const f = study.field || 'c';
@@ -29652,6 +29848,20 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       }
       if (!out || out.err) return { ok: false, dir: '', text: '—' };
       const lastIdx = closed.length - 1;
+      if (hasCondRule(indRule)) {
+        const prevIdx = lastIdx - 1;
+        const resolveIndFn = (spec, idx) => spec === 'custom:' ? Number(indRule.fn2Val) : resolveFnVal(spec, out, closed, idx);
+        const a1 = resolveIndFn(indRule.fn1, lastIdx);
+        const b1 = resolveIndFn(indRule.fn2, lastIdx);
+        const a0 = resolveIndFn(indRule.fn1, prevIdx);
+        const b0 = resolveIndFn(indRule.fn2, prevIdx);
+        const ruleOk = evalNumericOp(indRule.op, a1, b1, a0, b0);
+        if (!ruleOk) return { ok: false, dir: '', text: '—' };
+        if (!Array.isArray(allowedConds) || !allowedConds.length) {
+          const dir = (indRule.op === 'lt' || indRule.op === 'lte' || indRule.op === 'cross_dn') ? 'SAT' : 'AL';
+          return { ok: true, dir, text: `${dir} · ${formatCondRuleText(indRule)}` };
+        }
+      }
       const classifySignal = (t) => {
         const up = String(t || '').toLocaleUpperCase('tr-TR');
         for (const p of RADAR_SIG_PAIRS) {
@@ -31394,11 +31604,13 @@ export default {
         const closed = series.bars.slice(0, last + 1);
         const candle = closed.at(-1), prev = closed.at(-2);
         const chg = prev?.c > 0 ? ((candle.c - prev.c) / prev.c) * 100 : 0;
-        const indRes = evalBarIndicator(study, closed, frame, al.indConds);
-        const metRes = evalBarMetric(al.metric, closed, al.metricConds);
-        const datRes = evalBarData(al.data, closed, al.dataConds);
-        const metOk = !al.metric || (metRes.ok && matchesAllowedCond(metRes.dir, metRes.dir, al.metricConds));
-        const datOk = !al.data || (datRes.ok && matchesAllowedCond(datRes.dir, datRes.dir, al.dataConds));
+        const indRes = evalBarIndicator(study, closed, frame, al.indConds, al.indRule);
+        const metRes = evalBarMetric(al.metric, closed, al.metricConds, al.metricRule);
+        const datRes = evalBarData(al.data, closed, al.dataConds, al.dataRule);
+        const hasMet = Boolean(al.metric || hasCondRule(al.metricRule));
+        const hasDat = Boolean(al.data || hasCondRule(al.dataRule));
+        const metOk = !hasMet || (metRes.ok && (hasCondRule(al.metricRule) || matchesAllowedCond(metRes.dir, metRes.dir, al.metricConds)));
+        const datOk = !hasDat || (datRes.ok && (hasCondRule(al.dataRule) || matchesAllowedCond(datRes.dir, datRes.dir, al.dataConds)));
         const ok = (!study || indRes.ok) && metOk && datOk;
         if (!ok) return null;
 
@@ -31548,7 +31760,7 @@ export default {
       if (typeof toast === 'function') toast('Alarm kurmak için Borsa ve Zaman seçimi zorunludur.');
       return;
     }
-    if (!indVal && !metVal && !datVal && !hasSpecial) {
+    if (!indVal && !metVal && !datVal && !hasSpecial && !hasCondRule(condState.ind) && !hasCondRule(condState.metric) && !hasCondRule(condState.data)) {
       scanBlink2($('#sc-dd-ind'));
       scanBlink2($('#sc-dd-metric'));
       scanBlink2($('#sc-dd-data'));
@@ -31601,13 +31813,16 @@ export default {
       tf: tfVal,
       ind: indVal,
       indConds: condState.ind.conds.slice(),
-      indShort: indVal ? (shortIndName(elInd.selectedOptions[0]?.textContent || '') + (condState.ind.conds.length ? ` (${condState.ind.conds.join(',')})` : '')) : '',
+      indRule: hasCondRule(condState.ind) ? { fn1: condState.ind.fn1, fn1Lbl: condState.ind.fn1Lbl, op: condState.ind.op, fn2: condState.ind.fn2, fn2Lbl: condState.ind.fn2Lbl, fn2Val: condState.ind.fn2Val } : null,
+      indShort: (indVal || hasCondRule(condState.ind)) ? [indVal ? (shortIndName(elInd.selectedOptions[0]?.textContent || '') + (condState.ind.conds.length ? ` (${condState.ind.conds.join(',')})` : '')) : '', formatCondRuleText(condState.ind)].filter(Boolean).join(' · ') : '',
       metric: metVal,
       metricConds: condState.metric.conds.slice(),
-      metricShort: metVal ? ((SHORT_METRIC[metVal] || metVal) + (condState.metric.conds.length ? ` (${condState.metric.conds.join(',')})` : '')) : '',
+      metricRule: hasCondRule(condState.metric) ? { fn1: condState.metric.fn1, fn1Lbl: condState.metric.fn1Lbl, op: condState.metric.op, fn2: condState.metric.fn2, fn2Lbl: condState.metric.fn2Lbl, fn2Val: condState.metric.fn2Val } : null,
+      metricShort: (metVal || hasCondRule(condState.metric)) ? [metVal ? ((SHORT_METRIC[metVal] || metVal) + (condState.metric.conds.length ? ` (${condState.metric.conds.join(',')})` : '')) : '', formatCondRuleText(condState.metric)].filter(Boolean).join(' · ') : '',
       data: datVal,
       dataConds: condState.data.conds.slice(),
-      dataShort: datVal ? ((SHORT_DATA[datVal] || datVal) + (condState.data.conds.length ? ` (${condState.data.conds.join(',')})` : '')) : '',
+      dataRule: hasCondRule(condState.data) ? { fn1: condState.data.fn1, fn1Lbl: condState.data.fn1Lbl, op: condState.data.op, fn2: condState.data.fn2, fn2Lbl: condState.data.fn2Lbl, fn2Val: condState.data.fn2Val } : null,
+      dataShort: (datVal || hasCondRule(condState.data)) ? [datVal ? ((SHORT_DATA[datVal] || datVal) + (condState.data.conds.length ? ` (${condState.data.conds.join(',')})` : '')) : '', formatCondRuleText(condState.data)].filter(Boolean).join(' · ') : '',
       volTfs: colTfCfg.vol.slots.slice(),
       oiTfs: colTfCfg.oi.slots.slice(),
       frTfs: colTfCfg.funding.slots.slice(),
