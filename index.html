@@ -1469,7 +1469,7 @@ td{padding:4.5px 7px;border-bottom:1px solid var(--line)}
 #dock .dock-strat-bar #bt-sig-pair.pc-blink-2{animation:pcPulseBlink2 1.1s ease-in-out 1}
 #dock .dock-strat-bar #bt-run.pc-blink-2{animation:pcRunBlink2 1.1s ease-in-out 1}
 #dock.scan-open #dockPanelTitle,#dock.scan-open #dockMaxBtn{display:none!important}
-#dock.scan-open{--sc-grid:58px 62px 78px 68px 62px 78px 74px 68px 46px 46px 46px 46px 46px 46px 46px 46px 46px 104px 70px 56px 70px}
+#dock.scan-open{--sc-grid:58px 62px 78px 68px 62px 72px 78px 74px 68px 46px 46px 46px 46px 46px 46px 104px 70px 56px 70px}
 .dock.scan-open>.dock-panel-header{height:auto!important;min-height:58px!important;gap:0;padding:0!important;flex-wrap:nowrap;overflow:hidden;align-items:stretch;border-bottom:1px solid var(--line)}
 #dock.scan-open #dockToggle{width:26px!important;min-width:26px!important;height:auto!important;align-self:stretch!important;border-radius:0!important;border-left:1px solid var(--line)!important;flex:none!important}
 #dock .dock-scan-bar{display:block;flex:1 1 auto;min-width:0;overflow-x:auto;overflow-y:hidden;height:auto;padding-bottom:6px;box-sizing:border-box;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--fg) 30%,transparent) color-mix(in srgb,var(--fg) 6%,transparent)}
@@ -1477,7 +1477,7 @@ td{padding:4.5px 7px;border-bottom:1px solid var(--line)}
 #dock .dock-scan-bar::-webkit-scrollbar-track{background:color-mix(in srgb,var(--fg) 6%,transparent)}
 #dock .dock-scan-bar::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--fg) 30%,transparent);border-radius:99px}
 #dock .dock-scan-bar[hidden]{display:none!important}
-.sc-bar-grid{display:grid;grid-template-columns:var(--sc-grid);grid-template-rows:24px 28px;min-width:1262px;width:100%;height:52px;box-sizing:border-box;background:var(--panel2)}
+.sc-bar-grid{display:grid;grid-template-columns:var(--sc-grid);grid-template-rows:24px 28px;min-width:1196px;width:100%;height:52px;box-sizing:border-box;background:var(--panel2)}
 .sc-cell{position:relative;display:flex;align-items:center;justify-content:center;padding:0 2px;border-right:1px solid color-mix(in srgb,var(--line) 80%,transparent);border-bottom:1px solid color-mix(in srgb,var(--line) 65%,transparent);font:700 9.5px/1 var(--font);color:var(--fg);white-space:nowrap;overflow:hidden;box-sizing:border-box;min-width:0}
 .sc-col-resizer{position:absolute;top:0;right:0;bottom:0;width:6px;cursor:col-resize;z-index:8;touch-action:none}
 .sc-col-resizer::after{content:'';position:absolute;top:2px;bottom:2px;right:0;width:2px;background:transparent;border-radius:1px;transition:background .12s}
@@ -1505,6 +1505,8 @@ body.sc-col-resizing,body.sc-col-resizing *{cursor:col-resize!important;user-sel
 #dock .dock-scan-bar .sc-alarm-kur-btn{width:100%!important;height:22px!important;padding:0 4px!important;border-radius:4px!important;border:1px solid #ea580c!important;background:rgba(234,88,12,.16)!important;color:#ea580c!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;font:800 10px/1 var(--font)!important;letter-spacing:.04em;cursor:pointer;text-align:center;white-space:nowrap!important}
 #dock .dock-scan-bar .sc-alarm-kur-btn:hover{background:#ea580c!important;color:#fff!important}
 #dock .dock-scan-bar .sc-alarm-kur-btn.pc-blink-2{animation:pcRunBlink2 1.1s ease-in-out 1}
+@keyframes scKurPulse{0%,100%{box-shadow:0 0 0 0 rgba(234,88,12,.75);background:#ea580c;color:#fff}50%{box-shadow:0 0 0 5px rgba(234,88,12,0);background:#f97316;color:#fff}}
+#dock .dock-scan-bar .sc-alarm-kur-btn.kur-ready{animation:scKurPulse 1.15s ease-in-out infinite!important;background:#ea580c!important;color:#fff!important;border-color:#fb923c!important}
 #dock [data-panel="scan"]{padding:0!important;height:100%;display:flex;flex-direction:column;min-height:0}
 #dock [data-panel="scan"][hidden]{display:none!important}
 #marketScanner{max-width:none!important;width:100%!important;margin:0!important;padding:0!important;display:flex;flex-direction:column;flex:1 1 auto;min-height:0;box-sizing:border-box}
@@ -1548,32 +1550,32 @@ body.sc-col-resizing,body.sc-col-resizing *{cursor:col-resize!important;user-sel
 .sc-cond-btn:hover,.sc-cond-btn.open{border-color:var(--accent)}
 .sc-cond-btn.has-val{border-color:color-mix(in srgb,var(--accent) 55%,var(--line));background:color-mix(in srgb,var(--accent) 8%,var(--panel))}
 .sc-cond-btn::after{content:'▾';position:absolute;right:4px;top:50%;transform:translateY(-50%);font-size:9px;color:var(--muted);pointer-events:none}
-.sc-cond-pop{position:fixed;z-index:9998;min-width:300px;max-width:400px;max-height:430px;overflow:hidden;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 12px 30px rgba(0,0,0,.45);padding:6px;display:flex;flex-direction:column;gap:4px}
-.sc-cp-list{flex:1 1 auto;min-height:90px;max-height:210px;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
-.sc-cp-fnbox{border-top:1px solid var(--line);padding-top:6px;margin-top:2px;display:flex;flex-direction:column;gap:4px}
-.sc-cp-fnhdr{font:700 9.5px/1.2 var(--font);color:var(--accent);letter-spacing:.3px;text-transform:uppercase;display:flex;justify-content:space-between;align-items:center}
-.sc-cp-fnrow{display:grid;grid-template-columns:minmax(0,1fr) 54px minmax(0,1fr);gap:4px;align-items:center}
-.sc-cp-fnrow select,.sc-cp-fnrow input{width:100%;height:25px;padding:0 5px;border:1px solid var(--line);border-radius:5px;background:var(--panel2);color:var(--fg);font:500 10.5px/1 var(--font);box-sizing:border-box;outline:none}
+.sc-cond-pop{position:fixed;z-index:9998;min-width:210px;max-width:246px;max-height:252px;overflow:hidden;background:var(--panel);border:1px solid var(--line);border-radius:7px;box-shadow:0 10px 24px rgba(0,0,0,.45);padding:4px;display:flex;flex-direction:column;gap:3px}
+.sc-cp-list{flex:1 1 auto;min-height:56px;max-height:118px;overflow-y:auto;display:flex;flex-direction:column;gap:1px}
+.sc-cp-fnbox{border-top:1px solid var(--line);padding-top:4px;margin-top:1px;display:flex;flex-direction:column;gap:3px}
+.sc-cp-fnhdr{font:700 8.5px/1.1 var(--font);color:var(--accent);letter-spacing:.2px;text-transform:uppercase;display:flex;justify-content:space-between;align-items:center}
+.sc-cp-fnrow{display:grid;grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);gap:3px;align-items:center}
+.sc-cp-fnrow select,.sc-cp-fnrow input{width:100%;height:21px;padding:0 3px;border:1px solid var(--line);border-radius:4px;background:var(--panel2);color:var(--fg);font:500 9.5px/1 var(--font);box-sizing:border-box;outline:none}
 .sc-cp-fnrow select:focus,.sc-cp-fnrow input:focus{border-color:var(--accent)}
-.sc-cp-fnfoot{display:flex;gap:5px;align-items:center}
-.sc-cp-fnfoot input{flex:1;min-width:0;height:24px;padding:0 6px;border:1px solid var(--line);border-radius:5px;background:var(--panel2);color:var(--fg);font:500 10.5px/1 var(--font)}
-.sc-cp-apply{height:24px;padding:0 10px;border:none;border-radius:5px;background:var(--accent);color:#fff;font:700 10.5px/1 var(--font);cursor:pointer;white-space:nowrap}
+.sc-cp-fnfoot{display:flex;gap:4px;align-items:center}
+.sc-cp-fnfoot input{flex:1;min-width:0;height:21px;padding:0 5px;border:1px solid var(--line);border-radius:4px;background:var(--panel2);color:var(--fg);font:500 9.5px/1 var(--font)}
+.sc-cp-apply{height:21px;padding:0 7px;border:none;border-radius:4px;background:var(--accent);color:#fff;font:700 9.5px/1 var(--font);cursor:pointer;white-space:nowrap}
 .sc-cp-apply:hover{filter:brightness(1.1)}
 .sc-cond-pop[hidden]{display:none!important}
-.sc-cp-search{width:100%;height:26px;padding:0 8px;border:1px solid var(--line);border-radius:5px;background:var(--panel2);color:var(--fg);font:500 11px/1 var(--font);box-sizing:border-box;outline:none}
+.sc-cp-search{width:100%;height:22px;padding:0 6px;border:1px solid var(--line);border-radius:4px;background:var(--panel2);color:var(--fg);font:500 10px/1 var(--font);box-sizing:border-box;outline:none}
 .sc-cp-search:focus{border-color:var(--accent)}
-.sc-cp-clear{width:100%;padding:5px 8px;border:none;border-radius:5px;background:transparent;color:var(--muted);font:600 10.5px/1.2 var(--font);text-align:left;cursor:pointer}
+.sc-cp-clear{width:100%;padding:3px 5px;border:none;border-radius:4px;background:transparent;color:var(--muted);font:600 9.5px/1.1 var(--font);text-align:left;cursor:pointer}
 .sc-cp-clear:hover{background:color-mix(in srgb,var(--fg) 8%,transparent);color:var(--fg)}
-.sc-cp-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 8px;padding:5px 6px;border-radius:5px;border:1px solid transparent;cursor:pointer}
+.sc-cp-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:nowrap;gap:3px;padding:2px 4px;border-radius:4px;border:1px solid transparent;cursor:pointer}
 .sc-cp-row:hover{background:color-mix(in srgb,var(--fg) 6%,transparent)}
 .sc-cp-row.active{background:color-mix(in srgb,var(--accent) 12%,transparent);border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
-.sc-cp-name{flex:1 0 110px;min-width:110px;font:650 10.5px/1.25 var(--font);color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sc-cp-chks{display:inline-flex;align-items:center;gap:3px;flex:0 1 auto;flex-wrap:wrap;justify-content:flex-end}
-.sc-cp-chk{display:inline-flex;align-items:center;gap:3px;padding:2px 5px;border-radius:4px;border:1px solid var(--line);background:var(--panel2);font:700 9.5px/1 var(--font);color:var(--fg);cursor:pointer;user-select:none}
-.sc-cp-chk input{margin:0;width:11px;height:11px;accent-color:var(--accent);cursor:pointer}
+.sc-cp-name{flex:1 1 auto;min-width:72px;font:650 9.5px/1.2 var(--font);color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sc-cp-chks{display:inline-flex;align-items:center;gap:2px;flex:0 0 auto;flex-wrap:nowrap;justify-content:flex-end}
+.sc-cp-chk{display:inline-flex;align-items:center;gap:2px;padding:1px 3px;border-radius:3px;border:1px solid var(--line);background:var(--panel2);font:700 8.5px/1 var(--font);color:var(--fg);cursor:pointer;user-select:none}
+.sc-cp-chk input{margin:0;width:10px;height:10px;accent-color:var(--accent);cursor:pointer}
 .sc-cp-chk.al{border-color:rgba(16,185,129,.45);color:#10b981;background:rgba(16,185,129,.1)}
 .sc-cp-chk.sat{border-color:rgba(239,68,68,.45);color:#ef4444;background:rgba(239,68,68,.1)}
-.sc-cp-none{font:500 9px/1 var(--font);color:var(--muted)}
+.sc-cp-none{font:500 8.5px/1 var(--font);color:var(--muted)}
 
 .sc-hit-lead{display:flex!important;align-items:center;justify-content:center;gap:3px;overflow:visible!important;padding:2px 2px!important}
 .sc-hit-right{display:flex;align-items:center;justify-content:flex-start;gap:4px;width:100%;min-width:0}
@@ -4814,11 +4816,11 @@ header.top #studioData{display:none!important}
               <div class="sc-cell r1">BORSA</div>
               <div class="sc-cell r1">LİSTE</div>
               <div class="sc-cell r1">ZAMAN</div>
+              <div class="sc-cell r1">BOTLAR</div>
               <div class="sc-cell r1">GÖSTERGE</div>
               <div class="sc-cell r1">METRİK</div>
               <div class="sc-cell r1">VERİ</div>
               <div class="sc-cell r1 span3">HACİM ORT X2</div>
-              <div class="sc-cell r1 span3">Oİ ORT X2</div>
               <div class="sc-cell r1 span3">FR% ARTIŞ</div>
               <div class="sc-cell r1 span4">ÖZEL KOŞUL</div>
               <!-- ROW 2: CONTROLS -->
@@ -4851,6 +4853,12 @@ header.top #studioData{display:none!important}
               <div class="sc-cell r2" id="sc-dd-tf">
                 <select id="scan-bar-tf" aria-label="Zaman"><option value="">Seçiniz</option></select>
               </div>
+              <div class="sc-cell r2" id="sc-dd-bot">
+                <select id="scan-bar-bot" aria-label="Botlar" title="Hazır AI botu seçin">
+                  <option value="">Seçiniz</option>
+                  <option value="ARSI">ARSI</option>
+                </select>
+              </div>
               <div class="sc-cell r2" id="sc-dd-ind">
                 <select id="scan-bar-ind" aria-label="Gösterge" hidden><option value="">Seçiniz</option></select>
                 <button type="button" id="sc-btn-ind" class="sc-cond-btn" data-cond-kind="ind" title="Gösterge ve koşul seçin">Seçiniz</button>
@@ -4867,10 +4875,6 @@ header.top #studioData{display:none!important}
               <div class="sc-cell r2"><div class="sc-subtf-cell" data-tf-col="vol" data-slot="0"><select class="sc-tf-sel" data-slot="0" aria-label="Hacim 1"></select><button type="button" class="sc-sub-sort" data-sub-key="vol:0" title="Sırala / 2x Filtrele">↕</button></div></div>
               <div class="sc-cell r2"><div class="sc-subtf-cell" data-tf-col="vol" data-slot="1"><select class="sc-tf-sel on" data-slot="1" aria-label="Hacim 2"></select><button type="button" class="sc-sub-sort" data-sub-key="vol:1" title="Sırala / 2x Filtrele">↕</button></div></div>
               <div class="sc-cell r2"><div class="sc-subtf-cell" data-tf-col="vol" data-slot="2"><select class="sc-tf-sel" data-slot="2" aria-label="Hacim 3"></select><button type="button" class="sc-sub-sort" data-sub-key="vol:2" title="Sırala / 2x Filtrele">↕</button></div></div>
-              <!-- 3 INDIVIDUAL Oİ COLUMNS -->
-              <div class="sc-cell r2"><div class="sc-subtf-cell" data-tf-col="oi" data-slot="0"><select class="sc-tf-sel" data-slot="0" aria-label="OI 1"></select><button type="button" class="sc-sub-sort" data-sub-key="oi:0" title="Sırala / 2x Filtrele">↕</button></div></div>
-              <div class="sc-cell r2"><div class="sc-subtf-cell" data-tf-col="oi" data-slot="1"><select class="sc-tf-sel on" data-slot="1" aria-label="OI 2"></select><button type="button" class="sc-sub-sort" data-sub-key="oi:1" title="Sırala / 2x Filtrele">↕</button></div></div>
-              <div class="sc-cell r2"><div class="sc-subtf-cell" data-tf-col="oi" data-slot="2"><select class="sc-tf-sel" data-slot="2" aria-label="OI 3"></select><button type="button" class="sc-sub-sort" data-sub-key="oi:2" title="Sırala / 2x Filtrele">↕</button></div></div>
               <!-- 3 INDIVIDUAL FR% COLUMNS -->
               <div class="sc-cell r2"><div class="sc-subtf-cell" data-tf-col="funding" data-slot="0"><select class="sc-tf-sel" data-slot="0" aria-label="FR 1"></select><button type="button" class="sc-sub-sort" data-sub-key="funding:0" title="Sırala / +Artış Filtrele">↕</button></div></div>
               <div class="sc-cell r2"><div class="sc-subtf-cell" data-tf-col="funding" data-slot="1"><select class="sc-tf-sel on" data-slot="1" aria-label="FR 2"></select><button type="button" class="sc-sub-sort" data-sub-key="funding:1" title="Sırala / +Artış Filtrele">↕</button></div></div>
@@ -5034,14 +5038,14 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                     <span id="scAiCalibPill" class="sc-ai-pill" title="AI tetikleme güven eşiği kalibrasyon ayarı">AI Eşik: Standart</span>
                   </div>
                   <div class="sc-ai-pills">
-                    <button type="button" id="scAiPerfBtn" class="sc-ai-perf-btn" title="Geçmiş AI sinyallerinin isabet oranı, MFE/MAE ve kalibrasyon tablosunu aç/kapat">📊 AI Performans (<span id="scAiPerfCnt">0</span>)</button>
+                    <button type="button" id="scAiPerfBtn" class="sc-ai-perf-btn" title="ARSI BOT ayarları, kriterleri, ağırlıkları, geriye dönük test ve performans panelini aç/kapat">🤖 ARSI BOT (<span id="scAiPerfCnt">0</span>)</button>
                     <button type="button" id="scAiBridgeBtn" class="sc-ai-perf-btn" title="7/24 Telegram, Discord, Webhook ve sessiz saat bildirim köprüsü ayarları">📡 7/24 Köprü (<span id="scAiBridgeCnt">1</span>)</button>
                   </div>
                 </div>
                 <div id="scAiPerfPanel" class="sc-ai-perf-panel" hidden>
                   <div id="scAiCriteriaBox" class="sc-ai-criteria">
                     <div class="sc-ai-crit-head">
-                      <span class="sc-ai-crit-title">🧠 AI Karar Motoru Kriterleri</span>
+                      <span class="sc-ai-crit-title">🤖 ARSI BOT · Karar Motoru Kriterleri</span>
                       <div style="display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap">
                         <span id="scAiCritThreshBadge" class="sc-ai-crit-badge">TREND %66 · VOLATİL %72 · YATAY %76 · İşlem ≥ %90</span>
                         <select id="scAiMinOpenSel" class="sc-ai-crit-toggle" style="padding:0 5px;color:var(--fg)" title="Otomatik AI işlem açılış minimum güven eşiği">
@@ -29040,6 +29044,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   const wrapEl = $('#scanProWrap');
   const alarmsGrid = $('#scanAlarmsGrid');
   const elQuote = $('#scan-bar-quote');
+  const elBot = $('#scan-bar-bot');
   const elEx = $('#scan-bar-exchange');
   const elList = $('#scan-bar-list');
   const elTf = $('#scan-bar-tf');
@@ -29465,15 +29470,20 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     let left = r.left;
     if (left + popW > window.innerWidth - 8) left = Math.max(8, window.innerWidth - popW - 8);
     let top = r.bottom + 3;
-    const popH = Math.min(310, pop.scrollHeight + 10);
+    const popH = Math.min(252, pop.scrollHeight + 8);
     if (top + popH > window.innerHeight - 8) top = Math.max(8, r.top - popH - 3);
     pop.style.left = left + 'px';
     pop.style.top = top + 'px';
   }
 
+  function syncKurReadyState() {
+    const ready = Boolean(elQuote?.value && elEx?.value && elTf?.value);
+    alarmCreateBtn?.classList.toggle('kur-ready', ready);
+    return ready;
+  }
+
   function maybeBlinkAlarmCreate() {
-    const hasSp = Boolean(elSpInd?.value && elSpFn1?.value && elSpOp?.value && elSpFn2?.value);
-    if (elEx.value && elTf.value && (elInd.value || elMetric.value || elData.value || hasSp || hasCondRule(condState.ind) || hasCondRule(condState.metric) || hasCondRule(condState.data))) {
+    if (syncKurReadyState()) {
       scanBlink2(alarmCreateBtn);
     }
   }
@@ -30367,11 +30377,11 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
             <div class="sc-g">${esc(al.exchangeShort || al.exchangeLabel)}</div>
             <div class="sc-g">${esc(al.listLabel || 'Tümü')}</div>
             <div class="sc-g">${esc(shortTf(al.tf))}</div>
+            <div class="sc-g">${al.bot ? `<span class="sc-badge ai-al">${esc(al.bot)}</span>` : '—'}</div>
             <div class="sc-g">${badgeHtml(h.indDir, h.indText)}</div>
             <div class="sc-g">${badgeHtml(h.metricDir, h.metricText)}</div>
             <div class="sc-g">${badgeHtml(h.dataDir, h.dataText)}</div>
             ${vCells}
-            ${oCells}
             ${fCells}
             <div class="sc-g span4"><div class="sc-hit-right"><span class="sc-hit-badges">${okCell}${aiCell}</span></div></div>
           </div>`;
@@ -30385,15 +30395,13 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
           <div class="sc-g" title="${esc(al.exchangeLabel)}">${esc(al.exchangeLabel)}</div>
           <div class="sc-g" title="${esc(al.listLabel || 'Tümü')}">${esc(al.listLabel || 'Tümü')}</div>
           <div class="sc-g">${esc(shortTf(al.tf))}</div>
+          <div class="sc-g">${al.bot ? `<span class="sc-badge ai-al">${esc(al.bot)}</span>` : '—'}</div>
           <div class="sc-g">${esc(al.indShort || '—')}</div>
           <div class="sc-g">${esc(al.metricShort || '—')}</div>
           <div class="sc-g">${esc(al.dataShort || '—')}</div>
           <div class="sc-g">${esc(shortTf(vTfs[0]))}</div>
           <div class="sc-g">${esc(shortTf(vTfs[1]))}</div>
           <div class="sc-g">${esc(shortTf(vTfs[2]))}</div>
-          <div class="sc-g">${esc(shortTf(oTfs[0]))}</div>
-          <div class="sc-g">${esc(shortTf(oTfs[1]))}</div>
-          <div class="sc-g">${esc(shortTf(oTfs[2]))}</div>
           <div class="sc-g">${esc(shortTf(fTfs[0]))}</div>
           <div class="sc-g">${esc(shortTf(fTfs[1]))}</div>
           <div class="sc-g">${esc(shortTf(fTfs[2]))}</div>
@@ -32779,17 +32787,12 @@ export default {
     const metVal = elMetric.value;
     const datVal = elData.value;
     const hasSpecial = Boolean(elSpInd?.value && elSpFn1?.value && elSpOp?.value && (SP_LOOKBACK_OPS.has(elSpOp.value) || (elSpFn2?.value === 'custom:' ? (elSpVal?.value !== '' && Number.isFinite(Number(elSpVal.value))) : Boolean(elSpFn2?.value))));
-    if (!exVal || !tfVal) {
+    const qVal = elQuote?.value || '';
+    if (!qVal || !exVal || !tfVal) {
+      if (!qVal) scanBlink2($('#sc-dd-quote'));
       if (!exVal) scanBlink2($('#sc-dd-exchange'));
       if (!tfVal) scanBlink2($('#sc-dd-tf'));
-      if (typeof toast === 'function') toast('Alarm kurmak için Borsa ve Zaman seçimi zorunludur.');
-      return;
-    }
-    if (!indVal && !metVal && !datVal && !hasSpecial && !hasCondRule(condState.ind) && !hasCondRule(condState.metric) && !hasCondRule(condState.data)) {
-      scanBlink2($('#sc-dd-ind'));
-      scanBlink2($('#sc-dd-metric'));
-      scanBlink2($('#sc-dd-data'));
-      if (typeof toast === 'function') toast('Gösterge, Metrik, Veri veya Özel Koşul seçeneklerinden en az birini seçmelisiniz.');
+      if (typeof toast === 'function') toast('Tarama kurmak için Parite, Borsa ve Zaman seçimi zorunludur.');
       return;
     }
     if (!nameModal || !nameInput) return;
@@ -32836,6 +32839,8 @@ export default {
       listId: (!listRaw || listRaw === '__catalog__') ? '' : listRaw,
       listLabel: (listRaw && listRaw !== '__catalog__') ? (elList.selectedOptions[0]?.textContent || '') : '',
       tf: tfVal,
+      bot: elBot?.value || '',
+      botLabel: elBot?.value ? (elBot.selectedOptions[0]?.textContent || elBot.value) : '',
       ind: indVal,
       indConds: condState.ind.conds.slice(),
       indRule: hasCondRule(condState.ind) ? { fn1: condState.ind.fn1, fn1Lbl: condState.ind.fn1Lbl, op: condState.ind.op, fn2: condState.ind.fn2, fn2Lbl: condState.ind.fn2Lbl, fn2Val: condState.ind.fn2Val } : null,
@@ -32970,14 +32975,15 @@ export default {
     fillSel(elTf, favTfPairs);
   });
 
-  [elEx, elList, elTf, elInd, elMetric, elData, elSpFn2].forEach(sel => {
+  [elQuote, elEx, elList, elTf, elBot, elInd, elMetric, elData, elSpFn2].forEach(sel => {
     sel?.addEventListener('change', () => {
-      const hasSp = Boolean(elSpInd?.value && elSpFn1?.value && elSpOp?.value && elSpFn2?.value);
-      if (elEx.value && elTf.value && (elInd.value || elMetric.value || elData.value || hasSp)) {
+      syncKurReadyState();
+      if (elQuote?.value && elEx?.value && elTf?.value) {
         scanBlink2(alarmCreateBtn);
       }
     });
   });
+  syncKurReadyState();
 
   setInterval(() => {
     for (const al of radarAlarms) {
@@ -32986,8 +32992,8 @@ export default {
   }, 45000);
 
   // Interactive mouse-draggable column resizer for Piyasa Radarı (21 aligned columns)
-  const SCAN_COL_WIDTHS_KEY = 'pusulachart_scan_col_widths_v1';
-  const DEFAULT_COL_WIDTHS = [58, 62, 78, 68, 62, 78, 74, 68, 46, 46, 46, 46, 46, 46, 46, 46, 46, 104, 70, 56, 70];
+  const SCAN_COL_WIDTHS_KEY = 'pusulachart_scan_col_widths_v2';
+  const DEFAULT_COL_WIDTHS = [58, 62, 78, 68, 62, 72, 78, 74, 68, 46, 46, 46, 46, 46, 46, 104, 70, 56, 70];
   let colWidths = (() => {
     try {
       const raw = JSON.parse(localStorage.getItem(SCAN_COL_WIDTHS_KEY) || 'null');
