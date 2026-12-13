@@ -4909,6 +4909,7 @@ header.top #studioData{display:none!important}
                   <option value="ARSI">ARSI</option>
                   <option value="FVG 4S">FVG 4S</option>
                   <option value="FVG-SMC">FVG-SMC</option>
+                  <option value="Session VWAP">Session VWAP</option>
                 </select>
               </div>
               <div class="sc-cell r2" id="sc-dd-ind">
@@ -5101,6 +5102,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                     <button type="button" id="scAiPerfBtn" class="sc-ai-perf-btn" title="ARSI BOT ayarları, kriterleri, ağırlıkları, geriye dönük test ve performans panelini aç/kapat">🤖 ARSI BOT (<span id="scAiPerfCnt">0</span>)</button>
                     <button type="button" id="scFvgPerfBtn" class="sc-ai-perf-btn" title="FVG 4S BOT ayarları, yapısal stop, +1.5R Break-Even, canlı OI ve geriye dönük test panelini aç/kapat">⚡ FVG 4S BOT (<span id="scFvgPerfCnt">0</span>)</button>
                     <button type="button" id="scFvgSmcPerfBtn" class="sc-ai-perf-btn" title="FVG-SMC BOT (FVG 4S + Akıllı Para BSL/SSL Sweep &amp; İç MSS) ayarları ve geriye dönük test panelini aç/kapat">💎 FVG-SMC BOT (<span id="scFvgSmcPerfCnt">0</span>)</button>
+                    <button type="button" id="scSessionVwapBotBtn" class="sc-ai-perf-btn" aria-pressed="false" title="CME NQ 5 dakika için Session VWAP sanal bot alarmı kur">Session VWAP BOT</button>
                     <button type="button" id="scAiBridgeBtn" class="sc-ai-perf-btn" title="7/24 Telegram, Discord, Webhook ve sessiz saat bildirim köprüsü ayarları">📡 7/24 Köprü (<span id="scAiBridgeCnt">1</span>)</button>
                   </div>
                 </div>
@@ -8906,6 +8908,7 @@ const SYMS = [
   { s:'DJI', n:'Dow Jones Sanayi', c:'abd', src:'yf', id:'^DJI', p:49800, d:2 },
   { s:'SPX', n:'S&P 500 Endeksi', c:'abd', src:'yf', id:'^GSPC', p:7175, d:2 },
   { s:'NDX', n:'Nasdaq 100 Endeksi', c:'abd', src:'yf', id:'^NDX', p:26500, d:2 },
+  { s:'NQ=F', n:'CME E-mini Nasdaq-100 Vadeli', c:'abd', src:'yf', id:'NQ=F', quote:'USD', p:0, d:2 },
   { s:'DXY', n:'ABD Dolar Endeksi', c:'abd', src:'yf', id:'DX-Y.NYB', p:103.8, d:3 },
   { s:'TSLA', n:'Tesla Inc.', c:'abd', src:'yf', id:'TSLA', p:374, d:2 },
   { s:'NVDA', n:'NVIDIA Corp.', c:'abd', src:'yf', id:'NVDA', p:146, d:2 },
@@ -28601,6 +28604,7 @@ const scannerMarkets = [
   ['kripto','Kripto · tüm kaynaklar',market=>market.c==='kripto'],
   ['bist','Borsa İstanbul',market=>market.c==='bist'],
   ['abd','ABD borsaları',market=>market.c==='abd'],
+  ['session-vwap-cme','CME NQ Vadeli',market=>market.s==='NQ=F'],
   ['avrupa','Avrupa borsaları',market=>market.c==='avrupa'],
   ['japonya','Japonya borsaları',market=>market.c==='japonya'],
   ['cin','Çin ve Hong Kong borsaları',market=>market.c==='cin'],
@@ -29289,6 +29293,126 @@ scannerForm.destination.addEventListener('change',()=>{
 scannerForm.append.addEventListener('click',transferRadarMatches);
 scannerForm.export.addEventListener('click',exportRadarCSV);
 
+/*
+MIT License
+
+Copyright (c) 2026 Serghey Dimitroglo
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+/* Session VWAP decision rules adapted from Serghey Dimitroglo, MIT. */
+const SESSION_VWAP_BOT = 'Session VWAP';
+const SESSION_VWAP_FIVE_MINUTES = 300000;
+const sessionVwapClock = new Intl.DateTimeFormat('en-US', {
+  timeZone:'America/New_York', year:'numeric', month:'2-digit', day:'2-digit',
+  weekday:'short', hour:'2-digit', minute:'2-digit', hourCycle:'h23'
+});
+const sessionVwapClockCache = new Map();
+
+function sessionVwapLocalTime(timestamp) {
+  const key = Math.floor(timestamp / 60000);
+  const cached = sessionVwapClockCache.get(key);
+  if (cached) return cached;
+  const parts = Object.fromEntries(sessionVwapClock.formatToParts(timestamp).map(({type,value}) => [type,value]));
+  const value = { day:`${parts.year}-${parts.month}-${parts.day}`, minute:Number(parts.hour)*60 + Number(parts.minute),
+    weekday:!['Sat','Sun'].includes(parts.weekday) };
+  if (sessionVwapClockCache.size >= 2400) sessionVwapClockCache.delete(sessionVwapClockCache.keys().next().value);
+  sessionVwapClockCache.set(key, value);
+  return value;
+}
+
+function sessionVwapRadarState(rows, { tick = .25, now = Date.now(), existing = null } = {}) {
+  const interval = SESSION_VWAP_FIVE_MINUTES;
+  const priceTick = Number.isFinite(tick) && tick > 0 ? tick : .25;
+  const candles = rows.filter(b => b && Number.isFinite(b.t) && b.t % interval===0 && b.confirmed !== false &&
+    (b.closeTime || b.t+interval) <= now && [b.o,b.h,b.l,b.c].every(Number.isFinite) &&
+    b.l > 0 && b.l <= Math.min(b.o,b.c) && b.h >= Math.max(b.o,b.c));
+  let session = null, anchored = false, total = 0, vwap = 0, deviation = 0;
+  let previous = null, previousClock = null, lastLong = -Infinity, lastShort = -Infinity;
+  let position = null, entry = null, latest = null, actualExit = null;
+  const volumes = [];
+
+  function exitFor(bar, sessionKey, sessionEnd, p) {
+    const { side, stop, target } = p;
+    const open = bar.o, closeAt = bar.closeTime || bar.t+interval;
+    if (p.session && sessionKey !== p.session) return { reason:'session_gap', price:open-side*priceTick, at:bar.t };
+    if ((open-stop)*side <= 0) return { reason:'stop', price:open-side*priceTick, at:bar.t };
+    if ((open-target)*side >= 0) return { reason:'target', price:open, at:bar.t };
+    if (((side===1 ? bar.l : bar.h)-stop)*side <= 0) return { reason:'stop', price:stop-side*priceTick, at:closeAt };
+    if (((side===1 ? bar.h : bar.l)-target)*side >= 0) return { reason:'target', price:target, at:closeAt };
+    if (sessionEnd) return { reason:'session_end', price:bar.c-side*priceTick, at:closeAt };
+    return null;
+  }
+
+  for (let i=0; i<candles.length; i++) {
+    const bar = candles[i], closeAt = bar.closeTime || bar.t+interval;
+    if (closeAt <= bar.t || closeAt-bar.t > interval || (previous && bar.t<=previous.t)) continue;
+    const clock = sessionVwapLocalTime(bar.t);
+    const inSession = clock.weekday && clock.minute>=570 && clock.minute<960;
+    const sessionKey = inSession ? clock.day : null;
+    const sessionEnd = inSession && sessionVwapLocalTime(closeAt).minute>=960;
+    if (existing && !actualExit && bar.t >= existing.at) actualExit=exitFor(bar,sessionKey,sessionEnd,existing);
+    if (position && exitFor(bar,sessionKey,sessionEnd,position)) position=null;
+    const fresh = sessionKey !== session;
+    if (fresh) {
+      total = vwap = deviation = 0;
+      anchored = inSession && clock.minute===570;
+      session = sessionKey;
+    } else if (inSession && previous && previousClock?.day===clock.day && bar.t-previous.t!==interval) {
+      anchored = false;
+    }
+    const realVolume = bar.vKnown !== false && Number.isFinite(bar.v) && bar.v>=0;
+    const mean = volumes.length===20 && volumes.every(Number.isFinite) ? volumes.reduce((a,b)=>a+b,0)/20 : NaN;
+    const volumeOk = realVolume && bar.v > 1.2*mean;
+    if (volumes.length===20) volumes.shift();
+    volumes.push(realVolume ? bar.v : NaN);
+    if (inSession && !realVolume) anchored=false;
+    if (anchored && bar.v>0) {
+      const price=(bar.h+bar.l+bar.c)/3, delta=price-vwap;
+      total+=bar.v;
+      vwap+=delta*bar.v/total;
+      deviation+=bar.v*delta*(price-vwap);
+    }
+    const sd=anchored && total>0 ? Math.sqrt(Math.max(0,deviation/total)) : NaN;
+    const lower=vwap-2*sd, upper=vwap+2*sd;
+    const hasPrior=!fresh && anchored && previous && Number.isFinite(previous.lower);
+    const long=hasPrior && volumeOk && i-lastLong>=10 && bar.l<=lower && previous.l>previous.lower;
+    const short=hasPrior && volumeOk && i-lastShort>=10 && bar.h>=upper && previous.h<previous.upper;
+    if (long) lastLong=i;
+    if (short) lastShort=i;
+    if (!position && !sessionEnd && Boolean(long)!==Boolean(short)) {
+      const side=long ? 1 : -1;
+      const entryPrice=bar.c+side*priceTick;
+      const stop=(side===1 ? Math.floor((vwap-3*sd)/priceTick+1e-10) : Math.ceil((vwap+3*sd)/priceTick-1e-10))*priceTick;
+      const target=(side===1 ? Math.ceil(vwap/priceTick-1e-10) : Math.floor(vwap/priceTick+1e-10))*priceTick;
+      if (entryPrice>0 && stop>0 && target>0 && (entryPrice-stop)*side>0 && (target-entryPrice)*side>0) {
+        position={ side, entry:entryPrice, stop, target, at:closeAt, session:sessionKey, volumeRatio:bar.v/mean };
+        entry=position;
+      }
+    }
+    previous={...bar,upper,lower};
+    previousClock=clock;
+    latest={at:closeAt,price:bar.c,anchored,inSession,volumeOk,vwap:anchored?vwap:NaN};
+  }
+  return { latest, signal:entry&&entry.at===latest?.at&&now-entry.at<=20*60000?entry:null, exit:actualExit };
+}
+
 /* === PUSULACHART PIYASA RADARI MENU BAR CONTROLLER === */
 (() => {
   const barEl = $('#dockScanBar');
@@ -29322,6 +29446,129 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   const nameSave = $('#scanAlarmNameSave');
   const nameCancel = $('#scanAlarmNameCancel');
   if (!elEx || !elTf || !alarmCreateBtn || !alarmsGrid) return;
+
+  const sessionVwapBotButton = $('#scSessionVwapBotBtn');
+  const sessionVwapMarketKey = 'NQ=F';
+  let sessionVwapPollAt = 0;
+  let sessionVwapSeriesPending = null;
+
+  function configureSessionVwapBot() {
+    const selected = elBot?.value===SESSION_VWAP_BOT;
+    sessionVwapBotButton?.classList.toggle('on', selected);
+    sessionVwapBotButton?.setAttribute('aria-pressed', String(selected));
+    for (const field of [elQuote,elEx,elList,elTf]) if (field) field.disabled=selected;
+    if (!selected) return;
+    const frame = ALL_TFS.find(tf => tf.ms===SESSION_VWAP_FIVE_MINUTES);
+    if (!frame) return;
+    if (![...elTf.options].some(o=>o.value===frame.k)) elTf.add(new Option(shortTf(frame.k),frame.k));
+    elQuote.value='USD';
+    elEx.value='session-vwap-cme';
+    elEx.dispatchEvent(new Event('change',{bubbles:true}));
+    elList.value='__catalog__';
+    elTf.value=frame.k;
+    elTf.dispatchEvent(new Event('change',{bubbles:true}));
+  }
+
+  function sessionVwapOpenRow() {
+    return (state.journal || []).find(row => row?.source==='ai_sim' && row.botTag===SESSION_VWAP_BOT &&
+      row.sym===sessionVwapMarketKey && row.status==='open');
+  }
+
+  function sessionVwapPaperPnl(row, price, exit = false) {
+    const side=row.side==='SHORT'?-1:1;
+    const gross=(price-row.entry)*side*20;
+    return Number((gross-row.entryFee-(exit ? price*20*.00025 : 0)).toFixed(2));
+  }
+
+  function writeSessionVwapPaper(al, signal) {
+    if (!Array.isArray(state.journal) || sessionVwapOpenRow() ||
+        state.journal.some(row=>row?.botTag===SESSION_VWAP_BOT && row.sym===sessionVwapMarketKey && row.sessionVwapEntryAt===signal.at)) return null;
+    const side=signal.side===1?'LONG':'SHORT';
+    const entryFee=signal.entry*20*.00025;
+    const riskCash=Math.abs(signal.entry-signal.stop)*20;
+    const account=10000+state.journal.filter(row=>row?.botTag===SESSION_VWAP_BOT && row.status==='closed')
+      .reduce((sum,row)=>sum+(Number(row.pnl)||0),0);
+    const row={id:`paper_session_vwap_${signal.at}`,sym:sessionVwapMarketKey,tf:al.tf,source:'ai_sim',botTag:SESSION_VWAP_BOT,
+      radarAlarmId:al.id,side,status:'open',reason:'open',entry:signal.entry,entryAt:signal.at,sessionVwapEntryAt:signal.at,
+      sessionVwapDate:signal.session,mark:signal.entry,stop:signal.stop,initStop:signal.stop,target:signal.target,tp1:signal.target,
+      exit:null,t:null,qty:1,pointValue:20,entryFee,pnl:Number((-entryFee).toFixed(2)),value:signal.entry*20,quote:'USD',
+      account,riskCash,tradeRisk:100*Math.abs(signal.entry-signal.stop)/signal.entry,accountRisk:account>0?100*riskCash/account:0,
+      buyCount:1,maxBuys:1,aiGrade:'KURAL',note:'Session VWAP · 1 sanal CME NQ kontratı'};
+    state.journal.unshift(row);
+    saveState();
+    if (typeof renderJournal === 'function') renderJournal();
+    return row;
+  }
+
+  function updateSessionVwapPaper(row, snapshot) {
+    if (!row || row.status!=='open' || !snapshot.latest) return;
+    const exit=snapshot.exit;
+    if (exit) {
+      const label={stop:'Stop',target:'VWAP hedefi',session_end:'Seans sonu',session_gap:'Seans sonrası ilk mum'}[exit.reason];
+      Object.assign(row,{status:'closed',reason:exit.reason,exit:exit.price,t:exit.at,mark:exit.price,
+        pnl:sessionVwapPaperPnl(row,exit.price,true),note:`Session VWAP · ${label}`});
+      saveState();
+      if (typeof renderJournal === 'function') renderJournal();
+      renderRadarAlarms();
+      if (typeof toast === 'function') toast(`Session VWAP · ${row.sym} · ${label}`);
+    } else if (snapshot.latest.at>=row.entryAt && snapshot.latest.price!==row.mark) {
+      row.mark=snapshot.latest.price;
+      row.pnl=sessionVwapPaperPnl(row,row.mark);
+      saveState();
+      if (typeof renderJournal === 'function') renderJournal();
+    }
+  }
+
+  function loadSessionVwapRadar() {
+    if (sessionVwapSeriesPending) return sessionVwapSeriesPending;
+    const frame=ALL_TFS.find(tf=>tf.ms===SESSION_VWAP_FIVE_MINUTES);
+    const market=resolveSym(sessionVwapMarketKey);
+    if (!frame || !market) return Promise.resolve(null);
+    sessionVwapSeriesPending=loadMarketSeriesCached(market,frame,240).then(series => {
+      const rows=series?.bars || [];
+      const row=sessionVwapOpenRow();
+      const existing=row ? {at:row.entryAt,side:row.side==='SHORT'?-1:1,stop:row.stop,target:row.target,session:row.sessionVwapDate} : null;
+      const snapshot=sessionVwapRadarState(rows,{existing});
+      updateSessionVwapPaper(row,snapshot);
+      return {market,snapshot};
+    }).finally(() => { sessionVwapSeriesPending=null; });
+    return sessionVwapSeriesPending;
+  }
+
+  async function evaluateSessionVwapRadar(al) {
+    al.sessionVwapStatus='Kapanmış 5 dakika mumları bekleniyor.';
+    const result=await loadSessionVwapRadar().catch(()=>null);
+    if (!al.active || !radarAlarms.includes(al)) return;
+    const snap=result?.snapshot;
+    const signal=snap?.signal;
+    const monitorOnly=al.aiEnabled === false;
+    const order=signal && !monitorOnly ? writeSessionVwapPaper(al,signal) : null;
+    const open=sessionVwapOpenRow();
+    al.sessionVwapStatus=!snap?.latest ? 'CME mum verisi alınamadı.' : open ?
+      `Sanal ${open.side} · Stop ${fmtAiPrice(open.stop)} · VWAP hedefi ${fmtAiPrice(open.target)}` :
+      !snap.latest.inSession ? 'New York normal seansı kapalı.' : !snap.latest.anchored ? 'Seans açılışı veya 5 dakika hacim verisi eksik.' :
+      signal && monitorOnly ? `${signal.side===1 ? 'Long' : 'Short'} sinyali · Stop ${fmtAiPrice(signal.stop)} · VWAP hedefi ${fmtAiPrice(signal.target)}` :
+      signal ? 'Bu mumun sinyali daha önce işlendi.' : 'Son kapanışta yeni VWAP kurulumu yok.';
+    const visible=open || (monitorOnly ? signal : null);
+    const direction=visible?.side==='SHORT' || visible?.side===-1 ? 'SAT' : 'AL';
+    const active=visible && snap?.latest ? [{sym:sessionVwapMarketKey,priceStr:fmtAiPrice(snap.latest.price),chg:0,chgStr:'—',
+      indDir:direction,indText:`${direction} · VWAP`,openedTrade:Boolean(open),aiGrade:'KURAL',
+      aiDecision:direction,rrPlan:{entry:visible.entry,sl:visible.stop,tp1:visible.target}}] : [];
+    al.hits=al.allBotHits=active;
+    al.triggeredCount=active.length;
+    al.lastCheckAt=Date.now();
+    const monitorAlert=monitorOnly && signal && al.sessionVwapLastAlert!==signal.at;
+    if (monitorAlert) al.sessionVwapLastAlert=signal.at;
+    saveRadarAlarms();
+    renderRadarAlarms();
+    if (!order && !monitorAlert) return;
+    const event=order || signal;
+    const decision=event.side==='SHORT' || event.side===-1 ? 'SAT' : 'AL';
+    const detail=`${order ? 'Sanal işlem' : 'Session VWAP sinyali'} · ${decision} · Giriş ${fmtAiPrice(event.entry)} · Stop ${fmtAiPrice(event.stop)} · Hedef ${fmtAiPrice(event.target)}`;
+    const plan={entry:event.entry,sl:event.stop,tp1:event.target};
+    broadcastAllDevicesAlarm(al.name,sessionVwapMarketKey,detail,{decision,grade:'KURAL',confidence:0,rrPlan:plan},order?.id || `${al.id}_vwap_${signal.at}`,{playSound:true});
+    updateRightRailAlarmBadge(true);
+  }
 
   // Sync horizontal scroll between 2-row top header bar and alarm/symbol rows below
   let syncingScroll = false;
@@ -30594,6 +30841,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     };
     alarmsGrid.innerHTML = radarAlarms.map(al => {
       const isBotAlarm = Boolean(al.bot || al.aiEnabled);
+      const sessionVwapStatus = al.bot===SESSION_VWAP_BOT && al.sessionVwapStatus ?
+        `<div class="sc-empty-state" role="status">${esc(al.sessionVwapStatus)}</div>` : ''; 
       const showScoredOnly = isBotAlarm && al.showScoredOnly === true; // Varsayılan olarak kapalı (false)
       const allPool = Array.isArray(al.allBotHits) && al.allBotHits.length
         ? al.allBotHits
@@ -30601,7 +30850,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       let rawHits = Array.isArray(al.hits) ? al.hits : [];
       let openedCnt = rawHits.length;
       let scoredOnlyCnt = 0;
-      if (isBotAlarm) {
+      if (isBotAlarm && al.bot!==SESSION_VWAP_BOT) {
         const openedPool = allPool.filter(h => isHitOpenedByBot(h, al));
         const scoredNotOpened = allPool.filter(h => !isHitOpenedByBot(h, al) && (Number(h.aiConfidence) > 0 || Number.isFinite(Number(h.aiScore))));
         openedCnt = openedPool.length;
@@ -30647,7 +30896,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
             : (aiEv.grade === 'A+' ? 'ai-aplus' : (aiEv.decision === 'AL' ? 'ai-al' : aiEv.decision === 'SAT' ? 'ai-sat' : 'ai-neu'));
           const rankBadge = (h.aiRank >= 1 && h.aiRank <= 3 && (aiEv.decision === 'AL' || aiEv.decision === 'SAT') && aiEv.grade !== 'VETO')
             ? `<span class="sc-badge ai-rank" title="Top-3 AI Öncelik Sırası">#${h.aiRank}</span>` : '';
-          const aiLbl = aiEv.grade === 'VETO' ? `VETO` : `${aiEv.grade === 'A+' ? 'A+ ' : ''}AI ${aiEv.decision} %${aiEv.confidence}`;
+          const aiLbl = al.bot===SESSION_VWAP_BOT ? `${h.openedTrade ? 'Sanal' : 'Sinyal'} ${aiEv.decision}` : aiEv.grade === 'VETO' ? `VETO` : `${aiEv.grade === 'A+' ? 'A+ ' : ''}AI ${aiEv.decision} %${aiEv.confidence}`;
           const aiCell = (al.bot || al.aiEnabled || hasArmedAiAlarmFor(h.sym, al.id))
             ? `${rankBadge}<span class="sc-badge ${aiCls}" title="${esc(aiEv.summary || '')}">${aiLbl}</span>`
             : '';
@@ -30675,7 +30924,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
             ? 'İşlem açılmadan puanlanan parite henüz yok (▶ ile tarama çalıştırabilirsiniz).'
             : `Bu botun aktif işlem açtığı parite henüz yok${scoredOnlyCnt > 0 ? ` · Puanlanan ${scoredOnlyCnt} pariteyi görmek için bot adının solundaki + butonuna basın` : ' (▶ ile hemen tarayabilirsiniz)'}.`)
           : 'Bu alarm kriterlerini sağlayan parite henüz bulunamadı (▶ ile hemen tarayabilirsiniz).'}</div>`;
-      const plusBtn = isBotAlarm
+      const plusBtn = isBotAlarm && al.bot!==SESSION_VWAP_BOT
         ? `<button type="button" class="sc-bot-plus-btn${showScoredOnly ? ' on' : ''}" data-al-act="toggle-scored" title="${showScoredOnly ? `Sadece işlem açılan paritelere dön (${openedCnt} işlem)` : `İşlem açılmayan ancak puanlanan pariteleri göster (${scoredOnlyCnt} parite)`}" aria-pressed="${showScoredOnly ? 'true' : 'false'}">${showScoredOnly ? '−' : '+'}</button>`
         : '';
 
@@ -30705,7 +30954,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
             </span>
           </div>
         </div>
-        <div class="sc-alarm-rows">${hitsHtml}</div>
+        <div class="sc-alarm-rows">${sessionVwapStatus}${hitsHtml}</div>
       </div>`;
     }).join('');
     updateRightRailAlarmBadge(false);
@@ -31177,6 +31426,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   }
 
   function evaluateRadarRowAI(h, al, barList, ctx = {}) {
+    if (al?.bot===SESSION_VWAP_BOT) return {decision:h?.aiDecision || 'BEKLE',grade:'KURAL',confidence:0,score:0,shouldTrigger:false,rrPlan:h?.rrPlan || null,reasons:[],vetoes:[]};
     if (al && al.bot === 'FVG 4S') return evaluateFvg4sRadarRow(h, al, barList, ctx);
     if (al && al.bot === 'FVG-SMC') return evaluateFvgSmcRadarRow(h, al, barList, ctx);
     const reasons = [];
@@ -33341,7 +33591,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       const botScanRows = [];
       const seenSyms = new Set();
       for (const al of (radarAlarms || [])) {
-        if (al.bot === 'FVG 4S' || al.bot === 'FVG-SMC') continue;
+        if (al.bot === 'FVG 4S' || al.bot === 'FVG-SMC' || al.bot===SESSION_VWAP_BOT) continue;
         const list = Array.isArray(al.allBotHits) && al.allBotHits.length ? al.allBotHits : (al.hits || []);
         for (const h of list) {
           const sKey = String(h.sym || '').toUpperCase();
@@ -34220,7 +34470,7 @@ export default {
     if (!Array.isArray(state.journal)) return false;
     let changed = false;
     for (const row of state.journal) {
-      if (!row || row.source !== 'ai_sim' || row.status !== 'open') continue;
+      if (!row || row.source !== 'ai_sim' || row.status !== 'open' || row.botTag===SESSION_VWAP_BOT) continue;
       const sym = String(row.sym || '').toUpperCase();
       let liveP = parsePriceNumber(priceMap?.[sym])
         || parsePriceNumber(typeof T !== 'undefined' ? T[sym]?.p : NaN);
@@ -34393,9 +34643,13 @@ export default {
   // 3 saniyede bir açık AI simülasyon işlemleri için canlı fiyat çek ve anlık K/Z güncelle
   let aiSimPricePollBusy = false;
   async function pollLivePricesForAiSimTrades() {
+    if (sessionVwapOpenRow() && Date.now()-sessionVwapPollAt>=30000) {
+      sessionVwapPollAt=Date.now();
+      void loadSessionVwapRadar().catch(()=>{});
+    }
     if (aiSimPricePollBusy || !Array.isArray(state.journal)) return;
     const openSyms = [...new Set(
-      state.journal.filter(r => r && r.source === 'ai_sim' && r.status === 'open' && r.sym)
+      state.journal.filter(r => r && r.source === 'ai_sim' && r.status === 'open' && r.sym && r.botTag!==SESSION_VWAP_BOT)
         .map(r => String(r.sym).toUpperCase().replace(/\.P$/i, ''))
     )];
     if (!openSyms.length) return;
@@ -34434,6 +34688,10 @@ export default {
     if (!al || !al.active) return;
     if (radarInFlight.get(al.id)) return; // Prevent overlapping scans on same alarm
     radarInFlight.set(al.id, Date.now());
+    if (al.bot===SESSION_VWAP_BOT) {
+      try { await evaluateSessionVwapRadar(al); } finally { radarInFlight.delete(al.id); }
+      return;
+    }
     const venue = scannerMarkets.find(([id]) => id === al.exchange) || scannerMarkets[0];
     const frame = ALL_TFS.find(tf => tf.k === al.tf) || curTf;
     const study = al.ind ? scannerStudies().find(s => s.id === al.ind) : null;
@@ -34618,6 +34876,7 @@ export default {
 
   window.pcNotifyRadarAlarmHits = (alarmId, hitsList) => {
     const al = radarAlarms.find(a => a.id === alarmId) || radarAlarms[0];
+    if (al?.bot===SESSION_VWAP_BOT) return;
     if (al) applyRadarAlarmHits(al, hitsList || []);
   };
 
@@ -34637,13 +34896,14 @@ export default {
       return;
     }
     if (!nameModal || !nameInput) return;
-    nameInput.value = '';
+    const sessionBot = elBot?.value===SESSION_VWAP_BOT;
+    nameInput.value = sessionBot ? 'Session VWAP · NQ' : '';
     const aiChk = $('#scanAlarmAiCheck');
     const descIn = $('#scanAlarmDescInput');
     if (aiChk) aiChk.checked = true;
     if (descIn) {
       descIn.dataset.userEdited = '0';
-      descIn.value = '';
+      descIn.value = sessionBot ? 'CME NQ · 5 dakika · Sanal işlem' : '';
     }
     nameModal.hidden = false;
     setTimeout(() => nameInput.focus(), 30);
@@ -34715,6 +34975,12 @@ export default {
   }
 
   alarmCreateBtn.addEventListener('click', (e) => { e.preventDefault(); openAlarmNamePrompt(); });
+  elBot?.addEventListener('change', configureSessionVwapBot);
+  sessionVwapBotButton?.addEventListener('click', () => {
+    elBot.value=SESSION_VWAP_BOT;
+    elBot.dispatchEvent(new Event('change',{bubbles:true}));
+    openAlarmNamePrompt();
+  });
   nameSave?.addEventListener('click', confirmCreateAlarm);
   nameCancel?.addEventListener('click', () => { if (nameModal) nameModal.hidden = true; });
   nameModal?.addEventListener('click', (e) => { if (e.target === nameModal) nameModal.hidden = true; });
@@ -34727,7 +34993,7 @@ export default {
     const descIn = $('#scanAlarmDescInput');
     if (descIn && descIn.dataset.userEdited !== '1') {
       const v = nameInput.value.trim();
-      descIn.value = v ? `${v} — {{parite}} · AI AL Sinyali` : '';
+      descIn.value = v ? (elBot?.value===SESSION_VWAP_BOT ? `${v} · CME NQ · Sanal işlem` : `${v} — {{parite}} · AI AL Sinyali`) : '';
     }
   });
   $('#scanAlarmDescInput')?.addEventListener('input', () => {
