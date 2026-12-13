@@ -5280,6 +5280,15 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                           <option value="7">BSL/SSL: 7 Bar</option>
                           <option value="14">BSL/SSL: 14 Bar</option>
                         </select>
+                        <select id="scFvgSmcOiMin" class="sc-ai-crit-toggle" style="height:24px;padding:0 6px;color:var(--fg)" title="Long/Short asimetrik OI artış eşiği">
+                          <option value="AUTO" selected>OI: Oto (L+%0.8–1.5 / S+%0.5)</option>
+                          <option value="0.5">OI: Standart (+%0.5)</option>
+                          <option value="1.5">OI: Yüksek (+%1.5)</option>
+                          <option value="2.0">OI: Sert (+%2.0)</option>
+                        </select>
+                        <label style="display:inline-flex;align-items:center;gap:4px;font:600 10.5px/1 var(--font);color:#a78bfa;cursor:pointer;padding:0 6px;height:24px;border:1px solid color-mix(in srgb,#a78bfa 45%,var(--line));border-radius:5px;background:color-mix(in srgb,#a78bfa 10%,transparent)" title="Asimetrik OI + Alış/Satış Baskınlığı (≥%56) + Balina Emilimi (≥1.6x hacim/fitil) üçlüsünden en az 2/3 teyit; 3/3 ise ★ A+ Kurumsal">
+                          <input type="checkbox" id="scFvgSmcFlowChk" checked style="margin:0;accent-color:#a78bfa"> Akış/Balina (2/3)
+                        </label>
                         <label style="display:inline-flex;align-items:center;gap:4px;font:600 10.5px/1 var(--font);color:#f59e0b;cursor:pointer;padding:0 6px;height:24px;border:1px solid color-mix(in srgb,#f59e0b 40%,var(--line));border-radius:5px;background:color-mix(in srgb,#f59e0b 8%,transparent)" title="Taze BSL Sweep sonrası Long, SSL Sweep sonrası Short girişlerini engeller">
                           <input type="checkbox" id="scFvgSmcTrapChk" checked style="margin:0;accent-color:#f59e0b"> Tuzak Vetosu
                         </label>
@@ -5294,7 +5303,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                     </div>
                     <div class="sc-ai-exit-strip">
                       <span><b>🛡️ Birleşik Kapatma &amp; Koruma:</b></span>
-                      <span><b>SMC Koruma:</b> Ters Sweep Tuzak Vetosu + Karşı BSL/SSL ≥1.2R</span>
+                      <span><b>SMC + Akış:</b> Tuzak Vetosu · BSL/SSL ≥1.2R · Asimetrik OI + Baskınlık + Balina (2/3)</span>
                       <span><b>SL:</b> Yapısal (Süpürme 0.618 / Teyitli Pivot / ATR+FVG)</span>
                       <span><b>Kâr Koruma:</b> +1.5R → SL Başabaş (BE)</span>
                       <span><b>Çıkış:</b> Ters FVG (%45–60 Retrace veya Dip/Tepe Kırılımı)</span>
@@ -5303,7 +5312,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                     <ul id="scFvgSmcCritList" class="sc-ai-crit-list" hidden>
                       <li><b>1. Akıllı Para Likidite Haritası (BSL/SSL + Sweep):</b> Dış likidite <code>BSL/SSL</code> teyitli swing high/low (varsayılan 10 bar) ile izlenir. Fiyat likiditeyi süpürüp ters yönde kapandığında (<code>Sweep ↓ SSL</code> / <code>Sweep ↑ BSL</code>) akıllı para ayak izi işaretlenir.</li>
                       <li><b>2. İç Yapı Değişimi (İç MSS) + ATR/Hacim Filtreli FVG:</b> Makro pivot darboğazı yerine teyitli <code>3-3</code> iç yapı kırılımı (<code>İç MSS</code>, 8 bar pencere) + 6 bar içinde volatilite/hacim filtreli geçerli FVG oluşumu <b>A+ Trend Başlangıcı</b> üretir.</li>
-                      <li><b>3. Kurumsal Teyit (Canlı OI + VWMA + ARSI):</b> Hem A+ SMC başlangıçlarında hem FVG 4S devam kırılımlarında <b>pariteye özel canlı Binance Futures OI artışı (≥ +%0.5)</b>, <b>VWMA(14)</b> ve <b>ARSI(34/21)</b> uyumu aranır.</li>
+                      <li><b>3. Asimetrik OI + 2/3 Akış &amp; Balina Teyidi:</b> Long’da <code>OI ≥ +%0.8 (BTC) / +%1.5 (Alt)</code>, Short’ta <code>OI ≥ +%0.5</code> veya sert satış baskınlığıyla tasfiye (<code>≥%60 Satış + 1.3x Hacim</code>) aranır. <b>(1) OI</b>, <b>(2) 6-Bar Alış/Satış Baskınlığı (≥%56)</b> ve <b>(3) Balina Emilimi (≥1.6x Hacim + Fitil)</b> kriterlerinden en az <b>2/3</b>’ü sağlanmalı; <b>3/3</b> sağlanırsa <b>★ A+ Kurumsal</b> önceliği verilir.</li>
                       <li><b>4. Tuzak Vetosu &amp; Dış Likidite Mesafesi:</b> Son 6 mumda taze <code>BSL Sweep</code> varsa Long, <code>SSL Sweep</code> varsa Short engellenir. Karşı dış likiditeye (<code>BSL/SSL</code>) <b>1.2R</b>’den az mesafe kalmışsa giriş atlanır.</li>
                       <li><b>5. Yapısal Stop + +1.5R BE + Ters FVG Çıkışı:</b> Pozisyon açıldıktan sonra FVG 4S’nin kanıtlanmış yapısal stop, <code>+1.5R</code> başabaş (BE) ve trend süren ters FVG çıkış motoruyla yönetilir.</li>
                     </ul>
@@ -32026,6 +32035,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         marketMode: 'AUTO',
         stopMode: 'Süpürme 0,618 → Pivot',
         bslen: 10,
+        oiMode: 'AUTO',
+        flowFilter: true,
         trapVeto: true,
         liqRoomCheck: true,
         beEnabled: true,
@@ -32127,7 +32138,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     let lastSweepBSLBar = -999, lastSweepSSLBar = -999;
     let lastMSSUpBar = -999, lastMSSDownBar = -999;
     let lastSmcUpMssBar = -999, lastSmcDownMssBar = -999;
-    let trapVetoCount = 0, smcAplusCount = 0;
+    let trapVetoCount = 0, smcAplusCount = 0, flow3of3Count = 0, flowBlockedCount = 0;
+    let lastWhaleBullBar = -999, lastWhaleBearBar = -999;
 
     let lastPivLo = NaN, lastPivLoBar = -999, lastPivHi = NaN, lastPivHiBar = -999;
     let lastRedH = NaN, lastRedL = NaN, lastRedBar = -999;
@@ -32202,13 +32214,58 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       const arsiSide = arsiRes.side[i] || 0;
       const vwmaSide = Number.isFinite(vwma[i]) ? (closes[i] > vwma[i] ? 1 : (closes[i] < vwma[i] ? -1 : 0)) : 0;
 
-      let oiRising = false;
+      // 6-Bar Alış / Satış Baskınlığı (Buy/Sell Volume Dominance %)
+      let buyVol6 = 0, totVol6 = 0;
+      for (let j = Math.max(0, i - 5); j <= i; j++) {
+        const rngJ = Math.max(1e-9, highs[j] - lows[j]);
+        const bFrac = Math.max(0, Math.min(1, (closes[j] - lows[j]) / rngJ));
+        const vJ = Math.max(0, vols[j]);
+        buyVol6 += vJ * bFrac;
+        totVol6 += vJ;
+      }
+      const buyDomPct = totVol6 > 0 ? (buyVol6 / totVol6) * 100 : 50;
+      const sellDomPct = 100 - buyDomPct;
+
+      // Balina Emilimi (≥1.6x Hacim + Fitil Emilimi veya ≥1.35x Hacimli Sweep)
+      const rngI = Math.max(1e-9, highs[i] - lows[i]);
+      const loWickFrac = (Math.min(opens[i], closes[i]) - lows[i]) / rngI;
+      const hiWickFrac = (highs[i] - Math.max(opens[i], closes[i])) / rngI;
+      const volRatio = volSma[i] > 0 ? (vols[i] / volSma[i]) : 1;
+      const whaleBullNow = (volRatio >= 1.6 && loWickFrac >= 0.35 && closes[i] >= opens[i]) || (isSweepSSL && volRatio >= 1.35);
+      const whaleBearNow = (volRatio >= 1.6 && hiWickFrac >= 0.35 && closes[i] <= opens[i]) || (isSweepBSL && volRatio >= 1.35);
+      if (whaleBullNow) lastWhaleBullBar = i;
+      if (whaleBearNow) lastWhaleBearBar = i;
+      const whaleBullRecent = (i - lastWhaleBullBar) <= 3;
+      const whaleBearRecent = (i - lastWhaleBearBar) <= 3;
+
+      // Asimetrik OI Eşiği (Long: BTC +%0.8 / Alt +%1.5; Short: +%0.5 veya Long Tasfiye Satışı)
+      const oiMode = cfg.oiMode || 'AUTO';
+      const longOiThr = oiMode === 'AUTO' ? (atrPct <= 0.02 ? 0.8 : 1.5) : Number(oiMode || 0.5);
+      const shortOiThr = oiMode === 'AUTO' ? 0.5 : Math.max(0.5, longOiThr * 0.6);
+      let oiChgPct = NaN;
+      let oiLongOk = false, oiShortOk = false, oiRising = false;
       if (i >= 3 && Number.isFinite(oiAligned[i - 1]) && Number.isFinite(oiAligned[i - 3]) && oiAligned[i - 3] > 0) {
-        oiRising = oiAligned[i - 1] >= 1.005 * oiAligned[i - 3];
+        oiChgPct = ((oiAligned[i - 1] - oiAligned[i - 3]) / oiAligned[i - 3]) * 100;
+        oiLongOk = oiChgPct >= longOiThr && oiChgPct <= 6.5;
+        oiShortOk = oiChgPct >= shortOiThr || (sellDomPct >= 60 && volRatio >= 1.3);
+        oiRising = oiChgPct >= 0.5;
       } else {
         const v3 = (vols[i] + vols[i - 1] + vols[i - 2]) / 3;
-        oiRising = volSma[i] > 0 && v3 >= volSma[i] * 1.05;
+        const vRatio3 = volSma[i] > 0 ? (v3 / volSma[i]) : 0;
+        oiLongOk = vRatio3 >= (1.05 + longOiThr * 0.04);
+        oiShortOk = vRatio3 >= 1.05 || (sellDomPct >= 60 && volRatio >= 1.3);
+        oiRising = vRatio3 >= 1.05;
       }
+
+      // 2/3 Kurumsal Akış & Balina Kapısı
+      const evalFlowGate = (side) => {
+        const oiOk = side === 1 ? oiLongOk : oiShortOk;
+        const domOk = side === 1 ? (buyDomPct >= 56) : (sellDomPct >= 56);
+        const whaleOk = side === 1 ? whaleBullRecent : whaleBearRecent;
+        const hits = (oiOk ? 1 : 0) + (domOk ? 1 : 0) + (whaleOk ? 1 : 0);
+        const pass = cfg.flowFilter ? (hits >= 2) : oiOk;
+        return { pass, hits, oiOk, domOk, whaleOk, domPct: side === 1 ? buyDomPct : sellDomPct, oiChgPct };
+      };
 
       // SMC A+ Trend Başlangıcı (Sweep → İç MSS → Geçerli FVG, aynı MSS'den tek sinyal)
       const smcSignalUp = bullFVG && recentMSSUp && lastMSSUpBar !== lastSmcUpMssBar;
@@ -32321,13 +32378,17 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         if (arsiSide !== 1 || preInv || bearFVG || (i - lWait.bar) >= ttl) {
           lWait = null;
         } else if (closes[i] >= lWait.fvgHigh) {
+          const fl = evalFlowGate(1);
           if (trapVetoLong) { trapVetoCount++; lWait = null; }
+          else if (!fl.pass) { flowBlockedCount++; }
           else if (liqRoomOk(1, closes[i], lWait.stop)) {
+            const sTag = fl.hits === 3 ? '★ A+ Kurumsal' : lWait.setupTag;
+            if (fl.hits === 3) flow3of3Count++;
             pos = {
               side: 1, entry: closes[i], initStop: lWait.stop, stop: lWait.stop, entryBar: i,
-              setupTag: lWait.setupTag, stopKind: lWait.stopKind, beArmed: false, exitArmed: false, exit45: NaN, exitExt: NaN, needDir: false, exitBar: -1
+              setupTag: sTag, stopKind: lWait.stopKind, beArmed: false, exitArmed: false, exit45: NaN, exitExt: NaN, needDir: false, exitBar: -1
             };
-            if (i >= n - 2) lastEntryEvent = { side: 'LONG', barIdx: i, entry: pos.entry, stop: pos.stop, stopKind: pos.stopKind, setupTag: pos.setupTag, preset: pr.tag, atr: atrV, oiRising, oiSource, bslLevel, sslLevel };
+            if (i >= n - 2) lastEntryEvent = { side: 'LONG', barIdx: i, entry: pos.entry, stop: pos.stop, stopKind: pos.stopKind, setupTag: pos.setupTag, flowHits: fl.hits, domPct: fl.domPct, whaleOk: fl.whaleOk, oiChgPct: fl.oiChgPct, preset: pr.tag, atr: atrV, oiRising: fl.oiOk, oiSource, bslLevel, sslLevel };
             lWait = null;
             continue;
           }
@@ -32338,13 +32399,17 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         if (arsiSide !== -1 || preInv || bullFVG || (i - sWait.bar) >= ttl) {
           sWait = null;
         } else if (closes[i] <= sWait.fvgLow) {
+          const fl = evalFlowGate(-1);
           if (trapVetoShort) { trapVetoCount++; sWait = null; }
+          else if (!fl.pass) { flowBlockedCount++; }
           else if (liqRoomOk(-1, closes[i], sWait.stop)) {
+            const sTag = fl.hits === 3 ? '★ A+ Kurumsal' : sWait.setupTag;
+            if (fl.hits === 3) flow3of3Count++;
             pos = {
               side: -1, entry: closes[i], initStop: sWait.stop, stop: sWait.stop, entryBar: i,
-              setupTag: sWait.setupTag, stopKind: sWait.stopKind, beArmed: false, exitArmed: false, exit45: NaN, exitExt: NaN, needDir: false, exitBar: -1
+              setupTag: sTag, stopKind: sWait.stopKind, beArmed: false, exitArmed: false, exit45: NaN, exitExt: NaN, needDir: false, exitBar: -1
             };
-            if (i >= n - 2) lastEntryEvent = { side: 'SHORT', barIdx: i, entry: pos.entry, stop: pos.stop, stopKind: pos.stopKind, setupTag: pos.setupTag, preset: pr.tag, atr: atrV, oiRising, oiSource, bslLevel, sslLevel };
+            if (i >= n - 2) lastEntryEvent = { side: 'SHORT', barIdx: i, entry: pos.entry, stop: pos.stop, stopKind: pos.stopKind, setupTag: pos.setupTag, flowHits: fl.hits, domPct: fl.domPct, whaleOk: fl.whaleOk, oiChgPct: fl.oiChgPct, preset: pr.tag, atr: atrV, oiRising: fl.oiOk, oiSource, bslLevel, sslLevel };
             sWait = null;
             continue;
           }
@@ -32353,40 +32418,50 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
 
       // B) Yeni kurulum / A+ SMC Trend Başlangıcı erken giriş
       if (!pos && !lWait && !sWait) {
-        // Öncelik 1: SMC A+ Trend Başlangıcı (Sweep → İç MSS → Geçerli FVG + OI + ARSI/VWMA)
-        if (smcSignalUp && oiRising && (arsiSide === 1 || vwmaSide === 1) && (cfg.stopMode !== 'Sadece Süpürme 0,618' || longFibOk)) {
-          const entLvl = highs[i - 1] - (highs[i - 1] - lows[i - 1]) * pr.retrPct;
-          const stp = selLongFib ? lastLongFib : selLongPiv ? longPivSl : Math.min((opens[i - 2] + closes[i - 2]) / 2, entLvl - atrV * pr.stopAtrMult);
-          const sKind = selLongFib ? 'Süpürme 0.618' : selLongPiv ? 'Teyitli Pivot' : 'ATR+FVG';
-          if (closes[i] > stp && liqRoomOk(1, closes[i], stp)) {
-            lastSmcUpMssBar = lastMSSUpBar;
-            smcAplusCount++;
-            pos = {
-              side: 1, entry: closes[i], initStop: stp, stop: stp, entryBar: i,
-              setupTag: '★ SMC A+ Başlangıç', stopKind: sKind, beArmed: false, exitArmed: false, exit45: NaN, exitExt: NaN, needDir: false, exitBar: -1
-            };
-            if (i >= n - 2) lastEntryEvent = { side: 'LONG', barIdx: i, entry: pos.entry, stop: pos.stop, stopKind: pos.stopKind, setupTag: pos.setupTag, preset: pr.tag, atr: atrV, oiRising, oiSource, bslLevel, sslLevel };
-            continue;
+        // Öncelik 1: SMC A+ Trend Başlangıcı (Sweep → İç MSS → Geçerli FVG + 2/3 Akış/Balina + ARSI/VWMA)
+        if (smcSignalUp && (arsiSide === 1 || vwmaSide === 1) && (cfg.stopMode !== 'Sadece Süpürme 0,618' || longFibOk)) {
+          const fl = evalFlowGate(1);
+          if (!fl.pass) { flowBlockedCount++; }
+          else {
+            const entLvl = highs[i - 1] - (highs[i - 1] - lows[i - 1]) * pr.retrPct;
+            const stp = selLongFib ? lastLongFib : selLongPiv ? longPivSl : Math.min((opens[i - 2] + closes[i - 2]) / 2, entLvl - atrV * pr.stopAtrMult);
+            const sKind = selLongFib ? 'Süpürme 0.618' : selLongPiv ? 'Teyitli Pivot' : 'ATR+FVG';
+            if (closes[i] > stp && liqRoomOk(1, closes[i], stp)) {
+              lastSmcUpMssBar = lastMSSUpBar;
+              smcAplusCount++;
+              if (fl.hits === 3) flow3of3Count++;
+              pos = {
+                side: 1, entry: closes[i], initStop: stp, stop: stp, entryBar: i,
+                setupTag: fl.hits === 3 ? '★ A+ Kurumsal' : '★ SMC A+ Başlangıç', stopKind: sKind, beArmed: false, exitArmed: false, exit45: NaN, exitExt: NaN, needDir: false, exitBar: -1
+              };
+              if (i >= n - 2) lastEntryEvent = { side: 'LONG', barIdx: i, entry: pos.entry, stop: pos.stop, stopKind: pos.stopKind, setupTag: pos.setupTag, flowHits: fl.hits, domPct: fl.domPct, whaleOk: fl.whaleOk, oiChgPct: fl.oiChgPct, preset: pr.tag, atr: atrV, oiRising: fl.oiOk, oiSource, bslLevel, sslLevel };
+              continue;
+            }
           }
-        } else if (smcSignalDown && oiRising && (arsiSide === -1 || vwmaSide === -1) && (cfg.stopMode !== 'Sadece Süpürme 0,618' || shortFibOk)) {
-          const entLvl = lows[i - 1] + (highs[i - 1] - lows[i - 1]) * pr.retrPct;
-          const stp = selShortFib ? lastShortFib : selShortPiv ? shortPivSl : Math.max((opens[i - 2] + closes[i - 2]) / 2, entLvl + atrV * pr.stopAtrMult);
-          const sKind = selShortFib ? 'Süpürme 0.618' : selShortPiv ? 'Teyitli Pivot' : 'ATR+FVG';
-          if (closes[i] < stp && liqRoomOk(-1, closes[i], stp)) {
-            lastSmcDownMssBar = lastMSSDownBar;
-            smcAplusCount++;
-            pos = {
-              side: -1, entry: closes[i], initStop: stp, stop: stp, entryBar: i,
-              setupTag: '★ SMC A+ Başlangıç', stopKind: sKind, beArmed: false, exitArmed: false, exit45: NaN, exitExt: NaN, needDir: false, exitBar: -1
-            };
-            if (i >= n - 2) lastEntryEvent = { side: 'SHORT', barIdx: i, entry: pos.entry, stop: pos.stop, stopKind: pos.stopKind, setupTag: pos.setupTag, preset: pr.tag, atr: atrV, oiRising, oiSource, bslLevel, sslLevel };
-            continue;
+        } else if (smcSignalDown && (arsiSide === -1 || vwmaSide === -1) && (cfg.stopMode !== 'Sadece Süpürme 0,618' || shortFibOk)) {
+          const fl = evalFlowGate(-1);
+          if (!fl.pass) { flowBlockedCount++; }
+          else {
+            const entLvl = lows[i - 1] + (highs[i - 1] - lows[i - 1]) * pr.retrPct;
+            const stp = selShortFib ? lastShortFib : selShortPiv ? shortPivSl : Math.max((opens[i - 2] + closes[i - 2]) / 2, entLvl + atrV * pr.stopAtrMult);
+            const sKind = selShortFib ? 'Süpürme 0.618' : selShortPiv ? 'Teyitli Pivot' : 'ATR+FVG';
+            if (closes[i] < stp && liqRoomOk(-1, closes[i], stp)) {
+              lastSmcDownMssBar = lastMSSDownBar;
+              smcAplusCount++;
+              if (fl.hits === 3) flow3of3Count++;
+              pos = {
+                side: -1, entry: closes[i], initStop: stp, stop: stp, entryBar: i,
+                setupTag: fl.hits === 3 ? '★ A+ Kurumsal' : '★ SMC A+ Başlangıç', stopKind: sKind, beArmed: false, exitArmed: false, exit45: NaN, exitExt: NaN, needDir: false, exitBar: -1
+              };
+              if (i >= n - 2) lastEntryEvent = { side: 'SHORT', barIdx: i, entry: pos.entry, stop: pos.stop, stopKind: pos.stopKind, setupTag: pos.setupTag, flowHits: fl.hits, domPct: fl.domPct, whaleOk: fl.whaleOk, oiChgPct: fl.oiChgPct, preset: pr.tag, atr: atrV, oiRising: fl.oiOk, oiSource, bslLevel, sslLevel };
+              continue;
+            }
           }
         }
 
         // Öncelik 2 (Hibrit Mod): FVG 4S Devam Kurulumu (Tuzak Vetosu korumalı)
         if (cfg.smcMode !== 'Sadece SMC') {
-          if (bullFVG && oiRising && vwmaSide === 1 && arsiSide === 1 && (cfg.stopMode !== 'Sadece Süpürme 0,618' || longFibOk)) {
+          if (bullFVG && (oiLongOk || (cfg.flowFilter && buyDomPct >= 56 && whaleBullRecent)) && vwmaSide === 1 && arsiSide === 1 && (cfg.stopMode !== 'Sadece Süpürme 0,618' || longFibOk)) {
             if (trapVetoLong) { trapVetoCount++; }
             else {
               const entLvl = highs[i - 1] - (highs[i - 1] - lows[i - 1]) * pr.retrPct;
@@ -32394,7 +32469,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
               const sKind = selLongFib ? 'Süpürme 0.618' : selLongPiv ? 'Teyitli Pivot' : 'ATR+FVG';
               lWait = { fvgHigh: highs[i], entryLevel: entLvl, stop: stp, structStop: selLongFib || selLongPiv, bar: i, setupTag: 'FVG Devam', stopKind: sKind, preset: pr.tag, atr: atrV };
             }
-          } else if (bearFVG && oiRising && vwmaSide === -1 && arsiSide === -1 && (cfg.stopMode !== 'Sadece Süpürme 0,618' || shortFibOk)) {
+          } else if (bearFVG && (oiShortOk || (cfg.flowFilter && sellDomPct >= 56 && whaleBearRecent)) && vwmaSide === -1 && arsiSide === -1 && (cfg.stopMode !== 'Sadece Süpürme 0,618' || shortFibOk)) {
             if (trapVetoShort) { trapVetoCount++; }
             else {
               const entLvl = lows[i - 1] + (highs[i - 1] - lows[i - 1]) * pr.retrPct;
@@ -32426,7 +32501,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     return {
       ok: true,
       trades,
-      kpis: { total: trades.length, wins: wins.length, losses: losses.length, winRate, netPct, pf, maxDd, beCount, smcAplusCount, trapVetoCount, oiSource },
+      kpis: { total: trades.length, wins: wins.length, losses: losses.length, winRate, netPct, pf, maxDd, beCount, smcAplusCount, trapVetoCount, flow3of3Count, flowBlockedCount, oiSource },
       lastEntryEvent,
       activePos: pos,
       waiting: lWait ? { side: 'LONG', ...lWait } : (sWait ? { side: 'SHORT', ...sWait } : null),
@@ -32444,13 +32519,17 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     const ev = fvg.lastEntryEvent;
     if (ev) {
       const isShort = ev.side === 'SHORT';
-      const isAplus = String(ev.setupTag || '').includes('SMC A+');
+      const isKurumsal = ev.flowHits === 3 || String(ev.setupTag || '').includes('Kurumsal');
+      const isAplus = isKurumsal || String(ev.setupTag || '').includes('SMC A+');
       const rDist = Math.abs(ev.entry - ev.stop);
       const tp1 = isShort ? (ev.entry - 1.5 * rDist) : (ev.entry + 1.5 * rDist);
       const tp2 = isShort ? (ev.entry - 3.5 * rDist) : (ev.entry + 3.5 * rDist);
-      const conf = isAplus ? (ev.oiSource === 'binance-fapi' ? 96 : 93) : (ev.oiSource === 'binance-fapi' ? 94 : 91);
+      const conf = isKurumsal ? (ev.oiSource === 'binance-fapi' ? 97 : 94) : isAplus ? (ev.oiSource === 'binance-fapi' ? 95 : 92) : (ev.oiSource === 'binance-fapi' ? 93 : 90);
+      const domTxt = Number.isFinite(ev.domPct) ? `${isShort ? 'Satış' : 'Alış'} %${Math.round(ev.domPct)}` : null;
+      const whaleTxt = ev.whaleOk ? 'Balina Emilimi ✓' : null;
+      const oiTxt = ev.oiSource === 'binance-fapi' ? (Number.isFinite(ev.oiChgPct) ? `Canlı OI ${ev.oiChgPct >= 0 ? '+' : ''}${ev.oiChgPct.toFixed(2)}%` : 'Canlı OI +') : 'OI Vekil';
       return {
-        score: isShort ? (isAplus ? -9.4 : -8.6) : (isAplus ? 9.4 : 8.6),
+        score: isShort ? (isKurumsal ? -9.7 : isAplus ? -9.2 : -8.5) : (isKurumsal ? 9.7 : isAplus ? 9.2 : 8.5),
         confidence: conf,
         threshold: minConf,
         grade: 'A+',
@@ -32458,7 +32537,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         side: ev.side,
         shouldTrigger: conf >= minConf,
         regime: `FVG-SMC · ${ev.setupTag}`,
-        reasons: [`${ev.setupTag} (${ev.side})`, `SL: ${ev.stopKind}`, `+1.5R BE`, ev.oiSource === 'binance-fapi' ? 'Canlı OI +' : 'OI Vekil'],
+        reasons: [`${ev.setupTag} (${ev.side})`, `Akış ${ev.flowHits || 2}/3`, oiTxt, domTxt, whaleTxt, `SL: ${ev.stopKind}`, `+1.5R BE`].filter(Boolean),
         vetoes: [],
         rrPlan: { entry: ev.entry, sl: ev.stop, tp1, tp2, atr: ev.atr, rr: 2.5, beTriggerR: getFvgSmcSettings().beEnabled ? 1.5 : 0, stopKind: ev.stopKind, setupTag: ev.setupTag },
         fvgSmcMeta: ev
@@ -32509,6 +32588,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     if ($('#scFvgSmcMarketMode')) $('#scFvgSmcMarketMode').value = cfg.marketMode || 'AUTO';
     if ($('#scFvgSmcStopMode')) $('#scFvgSmcStopMode').value = cfg.stopMode || 'Süpürme 0,618 → Pivot';
     if ($('#scFvgSmcBslen')) $('#scFvgSmcBslen').value = String(cfg.bslen || 10);
+    if ($('#scFvgSmcOiMin')) $('#scFvgSmcOiMin').value = cfg.oiMode || 'AUTO';
+    if ($('#scFvgSmcFlowChk')) $('#scFvgSmcFlowChk').checked = cfg.flowFilter !== false;
     if ($('#scFvgSmcTrapChk')) $('#scFvgSmcTrapChk').checked = cfg.trapVeto !== false;
     if ($('#scFvgSmcRoomChk')) $('#scFvgSmcRoomChk').checked = cfg.liqRoomCheck !== false;
     if ($('#scFvgSmcBeChk')) $('#scFvgSmcBeChk').checked = cfg.beEnabled !== false;
@@ -32560,7 +32641,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   }
   window.pcRefreshFvgSmcPerfPanel = renderFvgSmcPerfPanel;
 
-  ['scFvgSmcMode', 'scFvgSmcMarketMode', 'scFvgSmcStopMode', 'scFvgSmcBslen', 'scFvgSmcTrapChk', 'scFvgSmcRoomChk', 'scFvgSmcBeChk'].forEach(id => {
+  ['scFvgSmcMode', 'scFvgSmcMarketMode', 'scFvgSmcStopMode', 'scFvgSmcBslen', 'scFvgSmcOiMin', 'scFvgSmcFlowChk', 'scFvgSmcTrapChk', 'scFvgSmcRoomChk', 'scFvgSmcBeChk'].forEach(id => {
     const el = $('#' + id);
     if (!el) return;
     el.addEventListener('change', () => {
@@ -32569,6 +32650,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       cfg.marketMode = $('#scFvgSmcMarketMode')?.value || 'AUTO';
       cfg.stopMode = $('#scFvgSmcStopMode')?.value || 'Süpürme 0,618 → Pivot';
       cfg.bslen = Number($('#scFvgSmcBslen')?.value || 10);
+      cfg.oiMode = $('#scFvgSmcOiMin')?.value || 'AUTO';
+      cfg.flowFilter = Boolean($('#scFvgSmcFlowChk')?.checked);
       cfg.trapVeto = Boolean($('#scFvgSmcTrapChk')?.checked);
       cfg.liqRoomCheck = Boolean($('#scFvgSmcRoomChk')?.checked);
       cfg.beEnabled = Boolean($('#scFvgSmcBeChk')?.checked);
@@ -32625,7 +32708,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     const k = res.kpis;
     const oiTxt = k.oiSource === 'binance-fapi' ? 'Canlı Binance Futures OI' : 'Hacim Vekil OI';
     const tfWarn = tfK !== '4h' ? ' · (Önerilen: 4S)' : '';
-    if (sumEl) sumEl.textContent = `💎 FVG-SMC (${sym} ${tfK}${tfWarn}) · ${oiTxt} · ${cfg.smcMode} · Tuzak Vetosu: ${k.trapVetoCount} · SMC A+: ${k.smcAplusCount}`;
+    if (sumEl) sumEl.textContent = `💎 FVG-SMC (${sym} ${tfK}${tfWarn}) · ${oiTxt} · OI:${cfg.oiMode || 'AUTO'} · Akış 2/3:${cfg.flowFilter ? 'Açık' : 'Kapalı'} · Tuzak Veto:${k.trapVetoCount} · Akış Elenen:${k.flowBlockedCount}`;
     if (kpiEl) {
       kpiEl.hidden = false;
       kpiEl.innerHTML = `
@@ -32634,7 +32717,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         <div class="sc-ai-bt-kpi"><span>Net Kâr</span><b class="${k.netPct >= 0 ? 'sc-pos' : 'sc-neg'}">${k.netPct >= 0 ? '+' : ''}${k.netPct.toFixed(2)}%</b></div>
         <div class="sc-ai-bt-kpi"><span>Profit Factor</span><b class="${k.pf >= 1.2 ? 'sc-pos' : 'sc-neg'}">${k.pf.toFixed(2)}</b></div>
         <div class="sc-ai-bt-kpi"><span>Maks. DD</span><b class="sc-neg">-${k.maxDd.toFixed(2)}%</b></div>
-        <div class="sc-ai-bt-kpi"><span>SMC A+ / Veto</span><b>${k.smcAplusCount} / ${k.trapVetoCount}</b></div>`;
+        <div class="sc-ai-bt-kpi"><span>3/3 Kurumsal / Veto</span><b>${k.flow3of3Count} / ${k.trapVetoCount}</b></div>`;
     }
     if (wrapEl && bodyEl) {
       wrapEl.hidden = false;
