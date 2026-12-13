@@ -1990,6 +1990,33 @@ body.sc-col-resizing,body.sc-col-resizing *{cursor:col-resize!important;user-sel
 @container (max-width:420px){.journal-month-grid{grid-template-columns:1fr}}
 .dock.journal-open>.dock-panel-header{position:relative;height:36px;padding:0 4px 0 8px;display:flex;align-items:center;justify-content:space-between;gap:6px;background:linear-gradient(180deg,color-mix(in srgb,var(--panel2) 96%,white 4%),var(--panel2));border-bottom:1px solid var(--line);box-shadow:inset 0 1px 0 rgba(255,255,255,.04);container-type:inline-size}
 .dock.journal-open>.dock-panel-header #dockPanelTitle{position:static;transform:none;margin-left:auto;margin-right:4px;text-align:right;flex-shrink:0;pointer-events:none;font:800 clamp(10px,1.5cqi,12px)/1 var(--font);letter-spacing:.1em;text-transform:uppercase;color:#f5b841;white-space:nowrap;text-shadow:0 1px 8px rgba(245,184,65,.22)}
+#dock.journal-open.journal-test-mode #dockMaxBtn{display:none!important}
+.dock.journal-open.journal-test-mode>.dock-panel-header{gap:5px;padding:0 4px 0 4px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.dock.journal-open.journal-test-mode>.dock-panel-header::-webkit-scrollbar{display:none}
+#jDockMinBtn{display:none;order:-3;width:24px!important;height:24px!important;padding:0!important;border:1px solid color-mix(in srgb,var(--line) 85%,transparent)!important;border-radius:5px!important;background:color-mix(in srgb,var(--panel) 88%,transparent)!important;color:var(--muted)!important;cursor:pointer;align-items:center;justify-content:center;flex:none!important;transition:color .14s,border-color .14s,background-color .14s}
+#jDockMinBtn:hover{color:var(--fg)!important;border-color:var(--accent)!important;background:var(--panel3)!important}
+#jDockMinBtn svg{width:14px;height:14px;stroke:currentColor;stroke-width:2.2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.dock.journal-open.journal-test-mode #jDockMinBtn{display:inline-flex!important}
+.dock.journal-open.journal-test-mode>.dock-panel-header #dockPanelTitle{order:-2;margin-left:0;margin-right:4px;text-align:left;font-size:11px;letter-spacing:.07em}
+.dock.journal-open.journal-test-mode #dockJournalTabs{order:-1;flex-shrink:0}
+.dock.journal-open.journal-test-mode #dockToggle{order:10;flex-shrink:0}
+#dockJournalRightSlot{display:none;order:5;margin-left:auto;align-items:center;gap:4px;flex-shrink:0}
+.dock.journal-open.journal-test-mode #dockJournalRightSlot{display:inline-flex}
+#dockJournalRightSlot button{width:auto!important;min-width:0!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:none!important}
+#dockJournalRightSlot .j-xlsx-btn,#dockJournalRightSlot #j-clear-all-btn{height:24px!important;padding:0 8px!important;border-radius:5px!important;border:1px solid color-mix(in srgb,var(--line) 88%,transparent)!important;background:color-mix(in srgb,var(--panel) 92%,transparent)!important;font:600 10.5px/1 var(--font)!important;white-space:nowrap;gap:4px}
+#dockJournalRightSlot .j-xlsx-btn{color:var(--up)!important;border-color:color-mix(in srgb,var(--up) 45%,var(--line))!important}
+#dockJournalRightSlot #j-clear-all-btn{color:#ef4444!important;border-color:rgba(239,68,68,.48)!important}
+#dockJournalRightSlot .j-xlsx-btn svg{width:12px;height:12px;flex:none}
+.j-monthly-counter{display:inline-flex;align-items:center;gap:3px;flex-shrink:0;margin-right:2px}
+.j-mc-btn{gap:4px;height:24px!important;padding:0 7px!important;border-radius:5px!important;border:1px solid color-mix(in srgb,var(--line) 88%,transparent)!important;background:color-mix(in srgb,var(--panel) 92%,transparent)!important;color:var(--fg)!important;cursor:pointer;white-space:nowrap;font:600 10.5px/1 var(--font)!important;font-variant-numeric:tabular-nums;box-shadow:inset 0 1px 0 rgba(255,255,255,.04);transition:border-color .14s,background-color .14s}
+.j-mc-btn:hover{border-color:var(--accent)!important;background:var(--panel3)!important}
+.j-mc-lbl{font:600 9.5px/1 var(--font);color:var(--muted);letter-spacing:.01em}
+.j-mc-val{font:800 11px/1 var(--mono)}
+.j-mc-open .j-mc-val{color:#22c55e}
+.j-mc-closed .j-mc-val{color:#ef4444}
+.j-mc-win .j-mc-val.up,.j-mc-pnl .j-mc-val.up{color:#22c55e}
+.j-mc-win .j-mc-val.down,.j-mc-pnl .j-mc-val.down{color:#ef4444}
+.j-mc-win .j-mc-val.flat,.j-mc-pnl .j-mc-val.flat{color:var(--muted)}
 :root[data-tone="light"] .dock.journal-open>.dock-panel-header #dockPanelTitle{color:#d97706;text-shadow:none}
 .dock-journal-tabs{display:flex;align-items:center;gap:clamp(2px,.6cqi,5px);height:100%;padding:0 1px;border-bottom:0!important;flex:0 1 auto;min-width:0;overflow:hidden;z-index:2}
 .dock-journal-tabs[hidden]{display:none!important}
@@ -4788,6 +4815,7 @@ header.top #studioData{display:none!important}
             <button type="button" data-j-view="backtest" aria-pressed="false">Test Et</button>
             <button type="button" data-j-view="risk" aria-controls="j-risk" aria-pressed="false" title="Risk Hesapla"><span class="j-lbl-full">Risk Hesapla</span><span class="j-lbl-short" aria-hidden="true">Risk H.</span></button>
           </div>
+          <button id="jDockMinBtn" type="button" title="Paneli aşağı indir" aria-label="Paneli aşağı indir"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
           <strong id="dockPanelTitle">Pine Editörü</strong>
           <div id="dockStratBar" class="dock-strat-bar" hidden>
             <select id="bt-strategy" class="sel" title="Grafikteki strateji veya göstergeyi seçin"></select>
@@ -4933,6 +4961,14 @@ header.top #studioData{display:none!important}
               <div class="sc-cell r2" style="display:flex;gap:2px;align-items:center"><select id="sc-sp-fn2" aria-label="Fonksiyon 2 / Değer" title="2. Fonksiyon, sabit değer, eşik veya mum sayısı" style="flex:1;min-width:0"><option value="">Seçiniz</option></select><input id="sc-sp-val" type="number" step="any" placeholder="Değer" aria-label="Sabit Değer / Eşik" style="width:52px;height:24px;padding:0 4px;border:1px solid var(--line);border-radius:4px;background:var(--panel2);color:var(--fg);font:600 10px/1 var(--font)" hidden></div>
             </div>
             <span id="scanStatus" hidden></span>
+          </div>
+          <div id="dockJournalRightSlot" aria-label="Aylık sayaç ve işlemler">
+            <div id="jMonthlyCounter" class="j-monthly-counter" role="group" aria-label="Aylık işlem sayacı">
+              <button type="button" class="j-mc-btn j-mc-open" id="jMcOpen" title="Bu ayki açık işlem sayısı"><span class="j-mc-lbl">Açık</span><b class="j-mc-val">0</b></button>
+              <button type="button" class="j-mc-btn j-mc-closed" id="jMcClosed" title="Bu ayki kapalı işlem sayısı"><span class="j-mc-lbl">Kapalı</span><b class="j-mc-val">0</b></button>
+              <button type="button" class="j-mc-btn j-mc-win" id="jMcWin" title="Bu ayki kazanma yüzdesi"><span class="j-mc-lbl">Kazanma</span><b class="j-mc-val flat">%0</b></button>
+              <button type="button" class="j-mc-btn j-mc-pnl" id="jMcPnl" title="Bu ayki toplam K/Z ($)"><span class="j-mc-lbl">Aylık</span><b class="j-mc-val flat">$0.00</b></button>
+            </div>
           </div>
           <button id="dockMaxBtn" type="button" title="Tam ekran / Varsayılan yükseklik" aria-label="Tam ekran geçişi">⤢</button>
           <button id="dockToggle" type="button" aria-controls="dockBody" aria-expanded="false" aria-label="Alt paneli kapat" title="Alt paneli kapat">×</button>
@@ -26128,6 +26164,7 @@ function setDockPanel(tab,expanded) {
   if (expanded && tab === 'journal') dock.style.height = '';
   dock.classList.toggle('journal-open',expanded && tab === 'journal');
   dock.classList.toggle('journal-dashboard',expanded && tab === 'journal' && journalView==='dashboard');
+  dock.classList.toggle('journal-test-mode',expanded && tab === 'journal' && journalView==='backtest');
   $('#dockToggle').setAttribute('aria-expanded',String(expanded));
   const jTabs = $('#dockJournalTabs');
   if (jTabs) jTabs.hidden = !(expanded && tab === 'journal');
@@ -26164,6 +26201,7 @@ function setDockPanel(tab,expanded) {
   sched();
 }
 $('#dockToggle').onclick = () => setDockPanel(dockTab(),false);
+if ($('#jDockMinBtn')) $('#jDockMinBtn').onclick = () => setDockPanel(dockTab(),false);
 (() => {
   const res = $('#dockResizer'), dk = $('#dock');
   if (!res || !dk) return;
@@ -34052,14 +34090,19 @@ function renderJournal() {
   $('#j-ind-controls').hidden=!sourceView;
   $('#j-dashboard-controls').hidden=!dashboard;
   $('#j-manual').hidden=journalView!=='all';
-  $('#j-status-bar').hidden=risk || dashboard;
-  $('#j-status').hidden=risk || dashboard;
+  $('#j-status-bar').hidden=risk || dashboard || aiSimView;
+  $('#j-status').hidden=risk || dashboard || aiSimView;
   $('#j-list').hidden=risk;
   const jSec=$('#j-list')?.closest('.journal');
   if (jSec) jSec.classList.toggle('j-test-mode', aiSimView);
+  const dockEl=$('#dock');
+  if (dockEl) {
+    dockEl.classList.toggle('journal-dashboard',dashboard && journalPanelOpen());
+    dockEl.classList.toggle('journal-test-mode',aiSimView && journalPanelOpen());
+  }
   const xlsxBtn=$('#j-export-xlsx');
   const clearAllBtn=$('#j-clear-all-btn');
-  const targetSlot=dashboard ? $('#j-dash-right-slot') : $('#j-status-right-slot');
+  const targetSlot=aiSimView ? $('#dockJournalRightSlot') : dashboard ? $('#j-dash-right-slot') : $('#j-status-right-slot');
   if (xlsxBtn) {
     xlsxBtn.hidden=risk;
     if (targetSlot && xlsxBtn.parentElement!==targetSlot) targetSlot.appendChild(xlsxBtn);
@@ -34068,19 +34111,56 @@ function renderJournal() {
     clearAllBtn.hidden=risk;
     if (targetSlot && clearAllBtn.parentElement!==targetSlot) targetSlot.appendChild(clearAllBtn);
   }
-  $('#dock').classList.toggle('journal-dashboard',dashboard && journalPanelOpen());
   if (risk) { calcRisk(); return; }
   if (aiSimView) {
     if (typeof window.pcUpdateAiSimTrades === 'function') window.pcUpdateAiSimTrades();
     const aiRows=state.journal.flatMap((row,_jIdx)=>row && row.source==='ai_sim'?[{...row,_jIdx}]:[]);
-    const openCnt=aiRows.filter(r=>r.status==='open').length;
-    const closedRows=aiRows.filter(r=>r.status==='closed');
-    const netPnl=aiRows.reduce((s,r)=>s+(Number.isFinite(r.pnl)?r.pnl:0),0);
-    const closedPnl=closedRows.reduce((s,r)=>s+(Number.isFinite(r.pnl)?r.pnl:0),0);
-    const msg=aiRows.length
-      ? `🤖 Yapay Zeka Varsayımsal İşlemler ($100/işlem) · ${openCnt} Açık · ${closedRows.length} Kapalı · Kapalı K/Z: ${closedPnl>=0?'+':''}$${closedPnl.toFixed(2)} · Toplam: ${netPnl>=0?'+':''}$${netPnl.toFixed(2)}`
-      : '🤖 Yapay Zeka Varsayımsal İşlemler ($100/işlem) · Piyasa Radarı taramasında AI AL sinyali üreten ilk 3 parite otomatik buraya eklenir.';
-    if ($('#j-status').textContent!==msg) $('#j-status').textContent=msg;
+    const monthKeyOf=(ts)=>{
+      const d=new Date(Number.isFinite(ts)?ts:Date.now());
+      try {
+        const parts=new Intl.DateTimeFormat('en-CA',{timeZone:state?.set?.tz||undefined,year:'numeric',month:'2-digit'}).formatToParts(d);
+        const y=parts.find(p=>p.type==='year')?.value;
+        const m=parts.find(p=>p.type==='month')?.value;
+        if (y && m) return y+'-'+m;
+      } catch (_) {}
+      return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+    };
+    const nowTs=Date.now();
+    const curMonthKey=monthKeyOf(nowTs);
+    let curMonthLabel=curMonthKey;
+    try { curMonthLabel=new Intl.DateTimeFormat('tr-TR',{timeZone:state?.set?.tz||undefined,month:'long',year:'numeric'}).format(nowTs); } catch (_) {}
+    const monthOpenRows=aiRows.filter(r=>r.status==='open' && monthKeyOf(r.entryAt ?? r.t ?? r.submittedAt ?? nowTs)===curMonthKey);
+    const monthClosedRows=aiRows.filter(r=>r.status==='closed' && monthKeyOf(r.t ?? r.entryAt ?? r.submittedAt ?? 0)===curMonthKey);
+    const monthOpenCnt=monthOpenRows.length;
+    const monthClosedCnt=monthClosedRows.length;
+    const monthWins=monthClosedRows.filter(r=>Number.isFinite(r.pnl) && r.pnl>0).length;
+    const monthWinPct=monthClosedCnt>0 ? (monthWins/monthClosedCnt)*100 : 0;
+    const calcLivePnl=(r)=>{
+      if (r.status==='closed') return Number.isFinite(r.pnl) ? r.pnl : 0;
+      const liveMark=(typeof T!=='undefined' && Number.isFinite(T[r.sym]?.p)) ? T[r.sym].p : (r.sym===curSym?.s && bars.length ? bars.at(-1)?.c : r.mark);
+      const mk=liveMark ?? r.mark ?? r.entry;
+      const diff=r.side==='SHORT' ? (r.entry - mk) : (mk - r.entry);
+      const q=r.qty || ((r.value || 100) / (r.entry || 1));
+      return (r.realizedPartialPnl || 0) + diff * q;
+    };
+    const monthPnl=[...monthOpenRows,...monthClosedRows].reduce((s,r)=>s+calcLivePnl(r),0);
+    const mcOpen=$('#jMcOpen .j-mc-val'), mcClosed=$('#jMcClosed .j-mc-val'), mcWin=$('#jMcWin .j-mc-val'), mcPnl=$('#jMcPnl .j-mc-val');
+    if (mcOpen) mcOpen.textContent=String(monthOpenCnt);
+    if (mcClosed) mcClosed.textContent=String(monthClosedCnt);
+    if (mcWin) {
+      mcWin.textContent=monthClosedCnt>0 ? `%${monthWinPct.toFixed(1).replace(/\.0$/,'')}` : '%0';
+      mcWin.className='j-mc-val '+(monthClosedCnt===0?'flat':monthWinPct>=50?'up':'down');
+    }
+    if (mcPnl) {
+      const sign=monthPnl>0?'+':monthPnl<0?'-':'';
+      mcPnl.textContent=`${sign}$${Math.abs(monthPnl).toFixed(2)}`;
+      mcPnl.className='j-mc-val '+(Math.abs(monthPnl)<0.005?'flat':monthPnl>0?'up':'down');
+    }
+    const mcWrap=$('#jMonthlyCounter');
+    if (mcWrap) {
+      mcWrap.dataset.month=curMonthKey;
+      mcWrap.title=`${curMonthLabel} Aylık Sayaç (Yeni ay başladığında otomatik sıfırlanır)`;
+    }
     writeJournalHtml(renderJournalRows(aiRows));
     return;
   }
