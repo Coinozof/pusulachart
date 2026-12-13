@@ -36303,14 +36303,15 @@ function aggregateBars(b, ms) {
   }
   return out;
 }
-const UTC3_OFFSET_MS = 0; // 00:00 UTC = Türkiye Saati (TSİ) 03:00
-const UTC3_DAY_MS = 86400 * 1000;
-const utc3OpenCache = new Map();
-let lastUtc3DayStart = Math.floor((Date.now() + UTC3_OFFSET_MS) / UTC3_DAY_MS) * UTC3_DAY_MS - UTC3_OFFSET_MS;
+var lastUtc3DayStart = Math.floor(Date.now() / 86400000) * 86400000;
+function getUtc3Cache() {
+  if (!window.__pcUtc3OpenCache) window.__pcUtc3OpenCache = new Map();
+  return window.__pcUtc3OpenCache;
+}
 
 function getUtc3DayStartMs(tsMs = Date.now()) {
-  const shifted = tsMs + UTC3_OFFSET_MS;
-  return Math.floor(shifted / UTC3_DAY_MS) * UTC3_DAY_MS - UTC3_OFFSET_MS;
+  // 00:00 UTC = Türkiye Saati (TSİ) 03:00
+  return Math.floor(tsMs / 86400000) * 86400000;
 }
 
 function getUtc3OpenFromBars(barList, tsMs = Date.now()) {
@@ -36329,11 +36330,12 @@ function getUtc3OpenFromBars(barList, tsMs = Date.now()) {
 
 function setUtc3RefOpen(sym, openPrice, dayStartMs = getUtc3DayStartMs(), exact = true) {
   if (!sym || !Number.isFinite(openPrice) || openPrice <= 0) return;
-  const cur = utc3OpenCache.get(sym);
+  const cache = getUtc3Cache();
+  const cur = cache.get(sym);
   if (!cur || cur.dayStartMs !== dayStartMs || (exact && !cur.exact)) {
-    utc3OpenCache.set(sym, { dayStartMs, open: openPrice, exact: Boolean(exact), fetchedAt: Date.now(), pending: null });
+    cache.set(sym, { dayStartMs, open: openPrice, exact: Boolean(exact), fetchedAt: Date.now(), pending: null });
   }
-  const t = T[sym];
+  const t = (typeof T !== 'undefined' && T) ? T[sym] : null;
   if (t) {
     t.utc3DayStart = dayStartMs;
     t.utc3Open = openPrice;
@@ -36346,76 +36348,84 @@ function setUtc3RefOpen(sym, openPrice, dayStartMs = getUtc3DayStartMs(), exact 
 }
 
 function ensureUtc3OpenForSymbol(symOrObj, nowMs = Date.now()) {
-  const m = typeof symOrObj === 'string' ? resolveSym(symOrObj) : symOrObj;
-  if (!m || !m.s) return;
-  const sym = m.s;
-  const dayStart = getUtc3DayStartMs(nowMs);
-  const cached = utc3OpenCache.get(sym);
-  if (cached && cached.dayStartMs === dayStart && cached.open > 0 && cached.exact) return;
-  if (cached && cached.pending && cached.dayStartMs === dayStart) return;
-  if (cached && cached.dayStartMs === dayStart && (Date.now() - (cached.fetchedAt || 0)) < 60000) return;
+  try {
+    const m = typeof symOrObj === 'string' ? (typeof resolveSym === 'function' ? resolveSym(symOrObj) : null) : symOrObj;
+    if (!m || !m.s) return;
+    const sym = m.s;
+    const dayStart = getUtc3DayStartMs(nowMs);
+    const cache = getUtc3Cache();
+    const cached = cache.get(sym);
+    if (cached && cached.dayStartMs === dayStart && cached.open > 0 && cached.exact) return;
+    if (cached && cached.pending && cached.dayStartMs === dayStart) return;
+    if (cached && cached.dayStartMs === dayStart && (Date.now() - (cached.fetchedAt || 0)) < 60000) return;
 
-  const isSpot = m.src === 'bn';
-  const isFut = typeof isBinanceFuture === 'function' && isBinanceFuture(m);
-  if (!isSpot && !isFut) return;
+    const isSpot = m.src === 'bn';
+    const isFut = typeof isBinanceFuture === 'function' && isBinanceFuture(m);
+    if (!isSpot && !isFut) return;
 
-  const entry = { dayStartMs: dayStart, open: cached?.dayStartMs === dayStart ? cached.open : 0, exact: false, fetchedAt: Date.now(), pending: null };
-  utc3OpenCache.set(sym, entry);
-  entry.pending = (async () => {
-    try {
-      let openPx = NaN;
-      if (isSpot && typeof bnKlines === 'function') {
-        const rows = await bnKlines(m.id, '1h', 1, null, dayStart, true);
-        if (Array.isArray(rows) && rows.length && rows[0].o > 0) openPx = rows[0].o;
-      } else if (isFut && typeof binanceFutureApi !== 'undefined' && binanceFutureApi[m.src]) {
-        const url = `${binanceFutureApi[m.src]}/klines?symbol=${encodeURIComponent(m.id)}&interval=1h&startTime=${dayStart}&limit=1`;
-        const rows = await fetchJson(url, 5000);
-        if (Array.isArray(rows) && rows.length && +rows[0][1] > 0) openPx = +rows[0][1];
-      }
-      if (Number.isFinite(openPx) && openPx > 0) {
-        setUtc3RefOpen(sym, openPx, dayStart, true);
-        if (typeof renderWatch === 'function') renderWatch();
-        if (typeof sched === 'function') sched();
-      } else {
+    const entry = { dayStartMs: dayStart, open: cached?.dayStartMs === dayStart ? cached.open : 0, exact: false, fetchedAt: Date.now(), pending: null };
+    cache.set(sym, entry);
+    entry.pending = (async () => {
+      try {
+        let openPx = NaN;
+        if (isSpot && typeof bnKlines === 'function') {
+          const rows = await bnKlines(m.id, '1h', 1, null, dayStart, true);
+          if (Array.isArray(rows) && rows.length && rows[0].o > 0) openPx = rows[0].o;
+        } else if (isFut && typeof binanceFutureApi !== 'undefined' && binanceFutureApi[m.src]) {
+          const url = `${binanceFutureApi[m.src]}/klines?symbol=${encodeURIComponent(m.id)}&interval=1h&startTime=${dayStart}&limit=1`;
+          const rows = await fetchJson(url, 5000);
+          if (Array.isArray(rows) && rows.length && +rows[0][1] > 0) openPx = +rows[0][1];
+        }
+        if (Number.isFinite(openPx) && openPx > 0) {
+          setUtc3RefOpen(sym, openPx, dayStart, true);
+          if (typeof renderWatch === 'function') renderWatch();
+          if (typeof sched === 'function') sched();
+        } else {
+          entry.pending = null;
+        }
+      } catch (_) {
         entry.pending = null;
       }
-    } catch (_) {
-      entry.pending = null;
-    }
-  })();
+    })();
+  } catch (_) {}
 }
 
 function getUtc3ChangeInfo(sym, livePrice, fallbackBars = null, nowMs = Date.now()) {
-  const dayStart = getUtc3DayStartMs(nowMs);
-  const t = sym ? T[sym] : null;
-  let refOpen = null;
-  const cached = sym ? utc3OpenCache.get(sym) : null;
-  if (cached && cached.dayStartMs === dayStart && Number.isFinite(cached.open) && cached.open > 0) {
-    refOpen = cached.open;
-  }
-  if (!refOpen && t && t.utc3DayStart === dayStart && Number.isFinite(t.utc3Open) && t.utc3Open > 0) {
-    refOpen = t.utc3Open;
-  }
-  if (!refOpen && Array.isArray(fallbackBars) && fallbackBars.length) {
-    const fromBars = getUtc3OpenFromBars(fallbackBars, nowMs);
-    if (fromBars && fromBars.open > 0) {
-      refOpen = fromBars.open;
-      if (sym && fromBars.exact) setUtc3RefOpen(sym, fromBars.open, dayStart, true);
+  try {
+    const dayStart = getUtc3DayStartMs(nowMs);
+    const t = (sym && typeof T !== 'undefined' && T) ? T[sym] : null;
+    let refOpen = null;
+    const cache = getUtc3Cache();
+    const cached = sym ? cache.get(sym) : null;
+    if (cached && cached.dayStartMs === dayStart && Number.isFinite(cached.open) && cached.open > 0) {
+      refOpen = cached.open;
     }
-  }
-  if (sym && (!cached || cached.dayStartMs !== dayStart || !cached.exact)) {
-    ensureUtc3OpenForSymbol(sym, nowMs);
-  }
-  if (!refOpen && t && Number.isFinite(t.open) && t.open > 0) {
-    if (t.utc3DayStart && t.utc3DayStart !== dayStart && Number.isFinite(livePrice) && livePrice > 0) {
-      refOpen = livePrice;
-    } else {
-      refOpen = t.open;
+    if (!refOpen && t && t.utc3DayStart === dayStart && Number.isFinite(t.utc3Open) && t.utc3Open > 0) {
+      refOpen = t.utc3Open;
     }
+    if (!refOpen && Array.isArray(fallbackBars) && fallbackBars.length) {
+      const fromBars = getUtc3OpenFromBars(fallbackBars, nowMs);
+      if (fromBars && fromBars.open > 0) {
+        refOpen = fromBars.open;
+        if (sym && fromBars.exact) setUtc3RefOpen(sym, fromBars.open, dayStart, true);
+      }
+    }
+    if (sym && (!cached || cached.dayStartMs !== dayStart || !cached.exact)) {
+      ensureUtc3OpenForSymbol(sym, nowMs);
+    }
+    if (!refOpen && t && Number.isFinite(t.open) && t.open > 0) {
+      if (t.utc3DayStart && t.utc3DayStart !== dayStart && Number.isFinite(livePrice) && livePrice > 0) {
+        refOpen = livePrice;
+      } else {
+        refOpen = t.open;
+      }
+    }
+    const px = Number.isFinite(livePrice) && livePrice > 0 ? livePrice : (t?.live && Number.isFinite(t.price) ? t.price : NaN);
+    if (!Number.isFinite(px) || !Number.isFinite(refOpen) || refOpen <= 0) return null;
+    return { open: refOpen, price: px, chg: px - refOpen, pct: (px / refOpen - 1) * 100, dayStartMs: dayStart };
+  } catch (_) {
+    return null;
   }
-  const px = Number.isFinite(livePrice) && livePrice > 0 ? livePrice : (t?.live && Number.isFinite(t.price) ? t.price : NaN);
-  if (!Number.isFinite(px) || !Number.isFinite(refOpen) || refOpen <= 0) return null;
-  return { open: refOpen, price: px, chg: px - refOpen, pct: (px / refOpen - 1) * 100, dayStartMs: dayStart };
 }
 
 function syncWatchlistUtc3Opens() {
@@ -36434,7 +36444,7 @@ setInterval(() => {
   const curDayStart = getUtc3DayStartMs();
   if (curDayStart !== lastUtc3DayStart) {
     lastUtc3DayStart = curDayStart;
-    utc3OpenCache.clear();
+    getUtc3Cache().clear();
     if (typeof T === 'object' && T) {
       for (const k of Object.keys(T)) {
         const tk = T[k];
@@ -36456,7 +36466,7 @@ function setPrice(s, price, open) {
   const was = t.live, prev = t.price;
   const dayStart = getUtc3DayStartMs();
   t.prev = was ? prev : price; t.price = price;
-  const cached = utc3OpenCache.get(s);
+  const cached = getUtc3Cache().get(s);
   if (cached && cached.dayStartMs === dayStart && cached.open > 0) {
     t.utc3DayStart = dayStart;
     t.utc3Open = cached.open;
