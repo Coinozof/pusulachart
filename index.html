@@ -1509,6 +1509,10 @@ body.sc-col-resizing,body.sc-col-resizing *{cursor:col-resize!important;user-sel
 #dock [data-panel="scan"][hidden]{display:none!important}
 #marketScanner{max-width:none!important;width:100%!important;margin:0!important;padding:0!important;display:flex;flex-direction:column;flex:1 1 auto;min-height:0;box-sizing:border-box}
 #marketScanner .scan-sets,#marketScanner .scan-sources,#marketScanner #scanFilters,#marketScanner .scan-filter-actions,#marketScanner #scanViews,#marketScanner #scanTransfer,#marketScanner #scanResults{display:none!important}
+#marketScanner.nfi-scan-open .scan-sources,#marketScanner.nfi-scan-open #scanFilters,#marketScanner.nfi-scan-open #scanTransfer:not([hidden]){display:grid!important}
+#marketScanner.nfi-scan-open .scan-filter-actions,#marketScanner.nfi-scan-open #scanViews:not([hidden]){display:flex!important}
+#marketScanner.nfi-scan-open #scanResults:not([hidden]){display:block!important;max-height:210px;overflow:auto}
+#marketScanner.nfi-scan-open .scan-sources,#marketScanner.nfi-scan-open #scanFilters,#marketScanner.nfi-scan-open .scan-filter-actions,#marketScanner.nfi-scan-open #scanViews,#marketScanner.nfi-scan-open #scanTransfer,#marketScanner.nfi-scan-open #scanNfiStatus,#marketScanner.nfi-scan-open #scanResults{margin-inline:8px}
 .sc-pro-wrap{flex:1 1 auto;min-height:0;overflow:auto;width:100%;scrollbar-width:thin;background:var(--panel)}
 .sc-alarms-grid{min-width:1262px;width:100%;display:flex;flex-direction:column}
 .sc-alarm-block{border-bottom:1px solid var(--line);background:var(--panel)}
@@ -4995,6 +4999,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                 <button id="scanAdd" class="btn line" type="button">+ Gösterge ekle</button>
                 <button id="scanRun" class="btn solid" type="button" disabled>Tara</button>
               </div>
+              <p id="scanNfiStatus" class="scan-status" role="status" hidden></p>
               <div id="scanViews" class="scan-view" role="group" aria-label="Tarama sonuçları" hidden>
                 <button id="scanMatches" type="button" class="btn" aria-pressed="true">Eşleşenler</button>
                 <button id="scanMissing" type="button" class="btn" aria-pressed="false">Eksik veri</button>
@@ -5003,6 +5008,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
               <div id="scanTransfer" class="scan-transfer" hidden>
                 <div class="scan-field"><label for="scanDestination">İzleme listesine aktar</label><select id="scanDestination" class="sel"></select></div>
                 <button id="scanAppend" type="button" class="btn line">Aktar</button>
+                <button id="scanNfiAlarm" type="button" class="btn line" hidden>X8 alarmı kur</button>
                 <p id="scanTransferMsg" class="scan-transfer-msg" role="status" hidden></p>
               </div>
               <div id="scanProWrap" class="sc-pro-wrap">
@@ -5013,6 +5019,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                     <span id="scAiCalibPill" class="sc-ai-pill" title="AI tetikleme güven eşiği kalibrasyon ayarı">AI Eşik: Standart</span>
                   </div>
                   <div class="sc-ai-pills">
+                    <button type="button" id="scNfiScanBtn" class="sc-ai-perf-btn" aria-expanded="false" aria-controls="scanFilters">X8 Tara</button>
                     <button type="button" id="scAiPerfBtn" class="sc-ai-perf-btn" title="Geçmiş AI sinyallerinin isabet oranı, MFE/MAE ve kalibrasyon tablosunu aç/kapat">📊 AI Performans (<span id="scAiPerfCnt">0</span>)</button>
                     <button type="button" id="scAiBridgeBtn" class="sc-ai-perf-btn" title="7/24 Telegram, Discord, Webhook ve sessiz saat bildirim köprüsü ayarları">📡 7/24 Köprü (<span id="scAiBridgeCnt">1</span>)</button>
                   </div>
@@ -8755,7 +8762,7 @@ const DEF_STATE = {
   symKey: 'BTCUSDT', tfKey: '1G', type: 'candle', tool: 'cross', paused: false, magnet: false, magnetMode: 'off', keepDraw: false, hideInd: false, emoji: '🚀', savedDrawDef: {}, showDraw: true,
   theme: 'dark-basalt', studio: {}, customThemes: [], splitLayout: '1', splitPanes: [], splitActive: 0,
   splitSync: {symbol:false,timeframe:false,cursor:false,range:false}, splitTimeRange:null, splitViewports: [], indScale: {}, sideTab: 'watch', sideOpen: false, sideWidth: 280,
-  ind: { elliott: false, czf: true, arsiMtf: true, ma: false, ema: false, bb: false, vwap: false, rsi: false, spotTaker: false, hyperLiq: false },
+  ind: { elliott: false, nfiX8: false, czf: true, arsiMtf: true, ma: false, ema: false, bb: false, vwap: false, rsi: false, spotTaker: false, hyperLiq: false },
   indAppearance: {}, indicatorDefaults: {}, modCfg: {},
   indCfg: {
     czf: { showVwap: false, showRbb: false, showStruct: false, showTrade: true, ma1: 17, ma2: 50, ma3: 100 },
@@ -9530,6 +9537,7 @@ function setChartAttribute(element,name,value) {
 const nativeChartIndicators = [
   {key:'volume',name:'Hacim',alarm:'ind:volume',settings:true},
   {key:'elliott',name:'Elliott',color:'var(--accent)',settings:true},
+  {key:'nfiX8',name:'NFI X8',color:'var(--teal)'},
   {key:'czf',name:'CZF-MAKİNE',color:'var(--up)',alarm:'ind:czf',settings:true},
   {key:'ma',name:'MA',alarm:'ind:ma',settings:true},
   {key:'ema',name:'EMA',alarm:'ind:ema',settings:true},
@@ -10284,6 +10292,233 @@ function elliottChartResult() {
       : counts.length ? selected+'. sayım yok · '+counts.length+' geçerli' : 'Geçerli sayım yok'};
 }
 
+const nfiSource = 'https://github.com/iterativv/NostalgiaForInfinity/blob/14973b2d2ee11d2862b418990bb8c882b2377646/NostalgiaForInfinityX8.py';
+const nfiIntervals = {'5m':3e5,'15m':9e5,'1h':36e5,'4h':144e5,'1d':864e5};
+const nfiFeeds = new Map();
+let nfiFeedLimit=42;
+let nfiWorker, nfiJob, nfiResult, nfiRequestId=0;
+
+function nfiMarket(symbol) {
+  if (!['bn','bnf'].includes(symbol?.src)) return null;
+  const parts = /^([A-Z0-9]+?)(USDT|USDC|FDUSD|TUSD|DAI|EUR|TRY)$/.exec(symbol.id);
+  if (!parts || (symbol.src==='bnf' && !['USDT','USDC'].includes(parts[2]))) return null;
+  const [,base,quote] = parts;
+  return {pair:base+'/'+quote,quote,futures:symbol.src==='bnf',btc:{src:symbol.src,id:'BTC'+quote}};
+}
+
+function nfiClosedRows(rows,frame,asOf) {
+  const duration=nfiIntervals[frame];
+  return rows.filter(row=>row.t+duration<=asOf && row.confirmed!==false && row.vKnown!==false &&
+    [row.t,row.o,row.h,row.l,row.c,row.v].every(Number.isFinite));
+}
+
+async function nfiInputSeries(symbol,frame,asOf,signal) {
+  const duration=nfiIntervals[frame], end=Math.floor(asOf/duration)*duration;
+  const key=[symbol.src,symbol.id,frame].join('/');
+  const cached=nfiFeeds.get(key);
+  if (cached?.end===end) return cached.rows;
+  const limit=frame==='5m'?1800:500;
+  const elapsed=cached ? (end-cached.end)/duration : Infinity;
+  const incremental=elapsed>0 && elapsed<=80;
+  const head=await binanceMarketKlines(symbol,frame,incremental?elapsed+4:Math.min(limit,HISTORY_PAGE_SIZE),end-1,null,true,signal);
+  let previous=incremental?cached.rows:[];
+  if (!incremental && limit>HISTORY_PAGE_SIZE && head.length>=HISTORY_PAGE_SIZE) {
+    previous=await binanceMarketKlines(symbol,frame,limit-HISTORY_PAGE_SIZE,head[0].t-1,null,true,signal);
+  }
+  const merged=new Map([...previous,...nfiClosedRows(head,frame,end)].map(row=>[row.t,row]));
+  const rows=[...merged.values()].sort((a,b)=>a.t-b.t).slice(-limit);
+  if (!rows.length || rows.at(-1).t!==end-duration) throw new Error('Son '+frame+' mumu bekleniyor.');
+  nfiFeeds.delete(key);
+  if (nfiFeeds.size>=nfiFeedLimit) nfiFeeds.delete(nfiFeeds.keys().next().value);
+  nfiFeeds.set(key,{end,rows});
+  return rows;
+}
+
+const nfiPendingFeeds=new Map();
+function nfiSharedInputSeries(symbol,frame,asOf,signal) {
+  if (signal) return nfiInputSeries(symbol,frame,asOf,signal);
+  const key=[symbol.src,symbol.id,frame,Math.floor(asOf/nfiIntervals[frame])].join('/');
+  if (!nfiPendingFeeds.has(key)) {
+    nfiPendingFeeds.set(key,nfiInputSeries(symbol,frame,asOf).finally(()=>nfiPendingFeeds.delete(key)));
+  }
+  return nfiPendingFeeds.get(key);
+}
+async function nfiPayload(symbol,market,asOf,signal) {
+  const shape=rows=>rows.map(({t,o,h,l,c,v})=>[t,o,h,l,c,v]);
+  const entries=(symbol,frames)=>Promise.all(frames.map(async frame=>
+    [frame,shape(await nfiSharedInputSeries(symbol,frame,asOf,signal))]));
+  const baseFrames=Object.keys(nfiIntervals), btcFrames=['5m','4h'];
+  const isBtc=market.btc.id===symbol.id;
+  const [base,btc]=await Promise.all([entries(symbol,baseFrames),isBtc?null:entries(market.btc,btcFrames)]);
+  const baseByFrame=Object.fromEntries(base);
+  if (baseByFrame['5m'].length<=800 || baseByFrame['1d'].length<200) {
+    throw new Error('X8 için en az 801 adet 5 dk ve 200 günlük mum gerekiyor.');
+  }
+  const btcByFrame=btc?Object.fromEntries(btc):Object.fromEntries(btcFrames.map(frame=>[frame,baseByFrame[frame]]));
+  return {pair:market.pair,quote:market.quote,futures:market.futures,market:baseByFrame,btc:btcByFrame};
+}
+
+const nfiRadarStudyId = 'lib:n_nfi_x8';
+const nfiRadarSource = 'ev:nfi_x8';
+const nfiRadarCatalogLimit = 80;
+const nfiRadarReads = new Map();
+const nfiRadarJobs = new Map();
+let nfiRadarWorker, nfiRadarSequence=0;
+
+function nfiClosingAt(now=Date.now()) {
+  const step=nfiIntervals['5m'];
+  return Math.floor((now-2500)/step)*step;
+}
+
+function nfiRadarWorkerResult(payload) {
+  if (!nfiRadarWorker) {
+    const worker=new Worker(new URL('./nfi-x8/worker.js',document.baseURI));
+    nfiRadarWorker=worker;
+    worker.onmessage=({data})=>{
+      const pending=nfiRadarJobs.get(data.id);
+      if (!pending) return;
+      nfiRadarJobs.delete(data.id);
+      clearTimeout(pending.timer);
+      if (data.error) pending.reject(new Error(data.error));
+      else pending.resolve(data.signals);
+    };
+    worker.onerror=worker.onmessageerror=()=>{
+      if (nfiRadarWorker!==worker) return;
+      worker.terminate();
+      nfiRadarWorker=null;
+      for (const pending of nfiRadarJobs.values()) {
+        clearTimeout(pending.timer);
+        pending.reject(new Error('X8 hesaplama motoru yüklenemedi.'));
+      }
+      nfiRadarJobs.clear();
+    };
+  }
+  return new Promise((resolve,reject)=>{
+    const id=++nfiRadarSequence;
+    const timer=setTimeout(()=>{
+      nfiRadarJobs.delete(id);
+      reject(new Error('X8 hesaplaması zaman aşımına uğradı.'));
+    },100000);
+    nfiRadarJobs.set(id,{resolve,reject,timer});
+    nfiRadarWorker.postMessage({id,payload});
+  });
+}
+
+function nfiRadarRead(symbol,at) {
+  nfiFeedLimit=420;
+  const market=nfiMarket(symbol);
+  if (!market) return Promise.reject(new Error('X8 için Binance Spot veya USDⓈ-M gerekir.'));
+  const key=[symbol.src,symbol.id,at].join('/');
+  const cached=nfiRadarReads.get(key);
+  if (cached) return cached;
+  const read=(async()=>{
+    let payload;
+    try { payload=await nfiPayload(symbol,market,at); }
+    catch(error) {
+      if (at!==nfiClosingAt()) throw error;
+      await new Promise(resolve=>setTimeout(resolve,2500));
+      payload=await nfiPayload(symbol,market,at);
+    }
+    const closed=(await nfiInputSeries(symbol,'5m',at)).slice(-100);
+    const candle=closed.at(-1);
+    const signals=await nfiRadarWorkerResult(payload);
+    const hit=signals.find(([time])=>time===candle.t);
+    return {closed, signal:hit ? {side:hit[1],tags:hit[2]} : null};
+  })().catch(error=>{nfiRadarReads.delete(key);throw error;});
+  nfiRadarReads.set(key,read);
+  if (nfiRadarReads.size>240) nfiRadarReads.delete(nfiRadarReads.keys().next().value);
+  return read;
+}
+
+function nfiRadarSignalText(signal) {
+  return (signal.side===1?'LONG':'SHORT')+(signal.tags?' · '+signal.tags:'');
+}
+
+function nfiRadarCatalogMarkets(markets) {
+  const volume=market=>{
+    const ticker=T[market.s];
+    const value=Number(ticker?.qv ?? ticker?.volUsd ?? ticker?.quoteVolume);
+    return Number.isFinite(value) && value>0 ? value : 0;
+  };
+  return markets.map(market=>({market,volume:volume(market)})).filter(entry=>!entry.volume || entry.volume>=150000)
+    .sort((a,b)=>b.volume-a.volume).slice(0,nfiRadarCatalogLimit).map(({market})=>market);
+}
+
+function stopNfiChart() {
+  nfiJob?.controller.abort();
+  nfiJob=null;
+  nfiResult=null;
+  nfiWorker?.terminate();
+  nfiWorker=null;
+}
+
+function failNfiChart(job,message) {
+  if (nfiJob!==job) return;
+  job.error=message;
+  sched();
+}
+
+function startNfiChart(scope,symbol,market,last) {
+  nfiJob?.controller.abort();
+  const job={id:++nfiRequestId,scope,last:last.t,controller:new AbortController()};
+  nfiJob=job;
+  nfiPayload(symbol,market,last.t+nfiIntervals['5m'],job.controller.signal).then(payload=>{
+    if (nfiJob!==job || job.controller.signal.aborted || chartMarketKey(curSym,curTf)!==scope) return;
+    if (!nfiWorker) {
+      const worker=new Worker(new URL('./nfi-x8/worker.js',document.baseURI));
+      nfiWorker=worker;
+      worker.onmessage=({data})=>{
+        const current=nfiJob;
+        if (data.id!==current?.id) return;
+        if (data.error) { failNfiChart(current,data.error); return; }
+        nfiResult={scope:current.scope,last:current.last,signals:new Map(data.signals.map(([time,side,tags])=>[time,{side,tags}]))};
+        sched();
+      };
+      worker.onerror=()=>{
+        if (nfiWorker!==worker) return;
+        worker.terminate();
+        nfiWorker=null;
+        if (nfiJob) failNfiChart(nfiJob,'X8 yüklenemedi. Göstergeyi yeniden açarak tekrar dene.');
+      };
+    }
+    nfiWorker.postMessage({id:job.id,payload});
+  }).catch(error=>{
+    if (!job.controller.signal.aborted) failNfiChart(job,error.message || 'X8 verisi alınamadı.');
+  });
+}
+
+function nfiChartResult() {
+  if (replay.active) return {status:'Canlı grafik gerekli'};
+  const market=nfiMarket(curSym);
+  if (!market) return {status:'Binance spot / USDⓈ-M gerekli'};
+  if (curTf.ms!==nfiIntervals['5m']) return {status:'5 dk zaman dilimini seç'};
+  const last=bars[latestConfirmedBarIndex(bars,curTf)];
+  if (!last) return {status:'Mum kapanışı bekleniyor'};
+  const scope=chartMarketKey(curSym,curTf);
+  if (nfiJob?.scope!==scope || nfiJob.last!==last.t) startNfiChart(scope,curSym,market,last);
+  const recent=nfiResult?.scope===scope?nfiResult:null;
+  const status=nfiJob.error || (recent?.last!==last.t?'X8 hesaplanıyor…':'5 dk · '+recent.signals.size+' giriş');
+  return {status,signals:recent?.signals};
+}
+
+function paintNfiChart(ctx,result,xOf,y,from,to,width,height) {
+  const signals=result?.signals;
+  if (!signals?.size) return;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0,0,width,height); ctx.clip();
+  for (let i=from;i<=to;i++) {
+    const bar=bars[i], signal=bar && signals.get(bar.t);
+    if (!signal) continue;
+    const side=signal.side, x=xOf(i);
+    const tip=y(side===1?bar.l:bar.h)+side*5;
+    ctx.fillStyle=chartColor(side===1?'--up':'--down');
+    ctx.beginPath();
+    ctx.moveTo(x,tip); ctx.lineTo(x-4,tip+side*7); ctx.lineTo(x+4,tip+side*7);
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+}
+
 function paintElliottCount(ctx, result, xOf, y, width, height) {
   const cfg=state.indCfg.elliott || {};
   const {points,labels,direction}=result.count;
@@ -10337,6 +10572,7 @@ function* drawChart() {
   yield;
   const priceFirst = firstPricePaintSequence===loadSeq;
   const elliott = !priceFirst && !isLoading && nativeIndicatorVisible('elliott') ? elliottChartResult() : null;
+  const nfi = !priceFirst && !isLoading && nativeIndicatorVisible('nfiX8') ? nfiChartResult() : null;
   if (!priceFirst && !isLoading) refreshSpotTakerFeeds();
   const n = bars.length, timeLabelH = 18, timeH = 32;
   const digits = state.set.prec >= 0 ? state.set.prec : curSym.d;
@@ -11087,6 +11323,7 @@ function* drawChart() {
   /* PINE: overlay=true → ana grafik; strateji işaretleri her zaman ana grafikte */
   for (const entry of pineList) if (!entry.out.behindChart) { try { yield* paintPineOnMain(entry); } catch (e) { console.error('[Pine main]', e); } }
   if (elliott?.count) { yield; paintElliottCount(ctx,elliott,xOf,y,pw,mainH); }
+  if (nfi?.signals?.size) { yield; paintNfiChart(ctx,nfi,xOf,y,i0,i1,pw,mainH); }
   if (['sess','tpo','cme'].some(nativeIndicatorVisible)) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, pw, mainH); ctx.clip(); modsPaint(ctx, { bars, xOf, y, i0, i1, pw, bw, mainH }); ctx.restore(); } else if (typeof hudTick === 'function') hudTick();
   paintPaperLevels(ctx,y,pw,mainH,C);
   /* TRADINGVIEW ALARMS & LAST LINE */
@@ -11535,10 +11772,13 @@ function* drawChart() {
     if (hasSpotTaker) renderSpotTakerLegend(bars[hov]);
   
     const lastPos = czf?.pos[hov], rsiValue = rsiVals?.[hov];
+    const nfiEntry = nfi?.signals?.get(bars[hov].t);
     const readout = (key,value,precision=d) => Number.isFinite(value) ? fmt(value,indicatorPrecision(state.indAppearance?.[key],precision)) : '';
     const indicatorValues = {
       volume:{value:fmtVol(bars[hov].v || 0)},
       elliott:{value:elliott?.status},
+      nfiX8:{value:nfiEntry ? (nfiEntry.side===1?'AL':'SHORT')+' · '+nfiEntry.tags : nfi?.status,
+        details:'NostalgiaForInfinity X8 · Orijinal giriş koşulları · Kapanmış 5 dk mumları'},
       czf:{value:lastPos === 1 ? 'LONG' : lastPos === -1 ? 'SHORT' : '—'},
       ma:{name:'MA '+state.indCfg.ma.len,color:state.indCfg.ma.col,value:readout('ma',S.ma?.[hov])},
       ema:{name:'EMA '+state.indCfg.ema.len,color:state.indCfg.ema.col,value:readout('ema',S.ema?.[hov])},
@@ -19390,6 +19630,7 @@ function replayPriceBars(ticker,tf,cutoff) {
 const NATIVES = [
   { id:'n_elliott', native:'elliott', name:'Elliott Dalga Otomatik Sayım', group:'elliott', desc:'1–5 itki, A–B–C düzeltme ve alternatif sayımlar' },
   { id:'n_czf', native:'czf', name:'CZF-MAKİNE [RBB + VWAP]', group:'strateji', desc:'Stop-Flip LONG/SHORT & MIDAS AVWAP' },
+  { id:'n_nfi_x8', native:'nfiX8', name:'NostalgiaForInfinity X8', group:'strateji', desc:'Binance · 5 dk · Orijinal giriş sinyalleri · GPL-3.0', source:nfiSource },
   { id:'n_volume', native:'volume', name:'Hacim', group:'hacim', desc:'Fiyat grafiğinde mum başına işlem hacmi' },
   { id:'n_cme', native:'cme', name:'CME Gaps (BTC / ETH vadeli)', group:'birlesik', desc:'CME vadeli hafta sonu boşlukları — açık / dolmuş, doluluk %', isNew:true },
   { id:'n_sess', native:'sess', name:'Seans Zamanlayıcı', group:'birlesik', desc:'Sidney · Tokyo · Londra · New York · BIST seans bantları + canlı geri sayım', isNew:true },
@@ -19407,7 +19648,7 @@ const LIB_GROUP_BY_ID = {
   k_bb:'volatilite',k_kc:'volatilite',k_atr:'volatilite'
 };
 const LIB_SHORT_NAMES = {
-  n_elliott:'Elliott',n_czf:'CZF RBB',n_volume:'Hacim',n_cme:'CME Gap',n_sess:'Seans',n_spot_taker:'Spot Taker',n_tpo:'TPO',n_hyper_liq:'HL Tasfiye',
+  n_elliott:'Elliott',n_nfi_x8:'NFI X8',n_czf:'CZF RBB',n_volume:'Hacim',n_cme:'CME Gap',n_sess:'Seans',n_spot_taker:'Spot Taker',n_tpo:'TPO',n_hyper_liq:'HL Tasfiye',
   [OPEN_INTEREST_ID]:'OI',[FLOW_TREND_ID]:'OI Trend',[SPOT_FUTURES_FLOW_ID]:'Spot/Vad.',[PLUS_ONE_R_ID]:'OI+Spot 1R',[ALPHA_TREND_ID]:'AlphaTrend',[ALFA_ADAPTIVE_ID]:'ALFA.STG',[ARSI_MTF_ID]:'ARSI MTF',[OBV_X_DEMA_ID]:'OBV-X',[RSI_PRO_2_ARSI_ID]:'RSI Pro 2',[RSI_PRO_MTF_ID]:'RSIPro MTF',[RSI_PRO_ID]:'RSI Pro',[ARSI_PRO_ID]:'ARSI Pro',[ARSI_PRO_SIG_ID]:'ARSI AL/SAT',
   k_sma:'SMA',k_ema:'EMA',k_wma:'WMA',k_vwma:'VWMA',k_bb:'Bollinger',k_kc:'Keltner',k_ichi:'Ichimoku',
   k_sar:'SAR',k_st:'Supertrend',k_vwap:'VWAP',k_rsi:'RSI',k_macd:'MACD',k_stoch:'Stokastik',k_cci:'CCI',
@@ -19522,6 +19763,7 @@ function deleteLibraryItem(id) {
   if (item.native === 'volume') update.set = {...state.set,vol:false};
   else if (item.native) update.ind = {...state.ind,[item.native]:false};
   if (!commitLibraryChange(update)) { toast('Silme işlemi tarayıcıya kaydedilemedi.'); return; }
+  if (item.native==='nfiX8') stopNfiChart();
   if (pineEditorId === id) resetPineEditor();
   if (item.native === 'spotTaker') syncSpotTaker();
   if (item.native === 'sess') hudTick();
@@ -19533,6 +19775,7 @@ function setIndicatorEnabled(id,enabled,{scan = false} = {}) {
   if (enabled && item && libraryDeleted(item.id)) return;
   if (id === 'volume') state.set.vol = enabled;
   else state.ind[id] = enabled;
+  if (id==='nfiX8' && !enabled) stopNfiChart();
   setChartIndicatorHidden(id,false);
   saveState(); sched();
   if (id === 'volume') return;
@@ -19541,7 +19784,7 @@ function setIndicatorEnabled(id,enabled,{scan = false} = {}) {
 }
 function libToggle(it) {
   if (it.native === 'spotTaker') { setSpotTakerEnabled(!state.ind.spotTaker); return; }
-  if (it.native === 'elliott') { setIndicatorEnabled('elliott',!isIndicatorEnabled('elliott')); return; }
+  if (it.native === 'elliott' || it.native === 'nfiX8') { setIndicatorEnabled(it.native,!isIndicatorEnabled(it.native)); return; }
   if (it.native) { setIndicatorEnabled(it.native,!isIndicatorEnabled(it.native),{scan:true}); return; }
   const k = state.lib.act.findIndex(a => a.id === it.id);
   if (k >= 0) { setChartIndicatorHidden('pine:'+state.lib.act[k].uid,false); state.lib.act.splice(k,1); } else ensureAct(it.id);
@@ -21574,7 +21817,7 @@ function renderLib() {
 
 function renderLibraryRow(item,favorite,showFull=false) {
   const id = esc(item.id), shortName = esc(item.shortName), title = esc(item.name);
-  const fullSub = showFull && item.name && item.name !== item.shortName ? ' <span style="opacity:.65;font-size:11px;font-weight:400;margin-left:6px">'+title+'</span>' : '';
+  const fullSub = (showFull || item.source) && item.name && item.name !== item.shortName ? ' <span style="opacity:.65;font-size:11px;font-weight:400;margin-left:6px">'+title+'</span>' : '';
   const control = (action,icon,label,attributes='') => '<button type="button" class="lib-control'+(action === 'fav' ? ' lib-star' : '')+
     '" data-'+action+'="'+id+'" title="'+label+'" aria-label="'+label+'"'+attributes+'>'+libraryIcon(icon)+'</button>';
   const star = control('fav','star',shortName+(favorite ? ' favorilerden çıkar' : ' favorilere ekle'),' aria-pressed="'+favorite+'"');
@@ -21586,7 +21829,8 @@ function renderLibraryRow(item,favorite,showFull=false) {
   } else {
     body = '<button type="button" class="lib-nm indicator-library-name" aria-pressed="'+isAct(item)+'" title="'+title+'">'+shortName+fullSub+'</button>'+
       control('rename','rename',shortName+' kısa adını düzenle')+
-      control('edit','pencil',shortName+' · Pine düzenleyicide aç')+
+      (item.source ? '<a class="lib-control" href="'+esc(item.source)+'" target="_blank" rel="noopener noreferrer" title="GitHub kaynağı · GPL-3.0" aria-label="GitHub kaynağını aç">↗</a>' :
+        control('edit','pencil',shortName+' · Pine düzenleyicide aç'))+
       control('del','trash',shortName+' · Kütüphaneden sil');
   }
   return '<div class="lib-row" data-id="'+id+'">'+star+body+'</div>';
@@ -24305,6 +24549,7 @@ function checkPriceAlarms(s, prevTick, curTick) {
 }
 
 function summarizeAlarmCond(a) {
+  if (a.src===nfiRadarSource) return 'NostalgiaForInfinity X8 · 5 dk mum kapanışı';
   if (isPineEventSrc(a.src)) return a.srcLabel || 'Pine Script Alarmı';
   const sObj = resolveSym(a.sym), opL = TVA_OPS[a.op] || a.op;
   if (/^(?:drawing:|price_ind:|price_box:|price_line:|price_cme:)/.test(String(a.src))) return `${a.srcLabel||'Çizgi / Bölge'} · Fiyat ${opL}`;
@@ -24345,8 +24590,7 @@ function renderAlarms() {
         </div>
         <div class="tva-actions">
           <button class="tva-btn" data-alact="toggle" data-alid="${a.id}" title="${a.status==='active'?'Duraklat':'Başlat / Yeniden Aktifleştir'}">${a.status==='active'?'⏸':'▶'}</button>
-          <button class="tva-btn" data-alact="edit" data-alid="${a.id}" title="Düzenle">⚙</button>
-          <button class="tva-btn" data-alact="clone" data-alid="${a.id}" title="Kopyala">⧉</button>
+          ${a.src===nfiRadarSource ? '' : `<button class="tva-btn" data-alact="edit" data-alid="${a.id}" title="Düzenle">⚙</button><button class="tva-btn" data-alact="clone" data-alid="${a.id}" title="Kopyala">⧉</button>`}
           <button class="tva-btn danger" data-alact="del" data-alid="${a.id}" title="Sil">✕</button>
         </div>
       </div>
@@ -24845,7 +25089,7 @@ function runIndicatorAlarms(symbol,frame,rows) {
   };
   for (const alarm of state.alarms) {
     const pine=localPineAlarm(alarm);
-    if (alarm.sharedGroup || (!alarm.indicatorMonitor && !pine) || alarm.sym!==symbol.s ||
+    if (alarm.src===nfiRadarSource || alarm.sharedGroup || (!alarm.indicatorMonitor && !pine) || alarm.sym!==symbol.s ||
       (alarm.tf || curTf.k)!==frame.k || alarm.status!=='active') continue;
     if (!alarm.openEnded && alarm.expiresAt && now>alarm.expiresAt) {alarm.status='done';saveState();renderAlarms();continue;}
     if (alarm.trigger==='minute' && now-(alarm.lastTriggeredAt||0)<60000) continue;
@@ -24877,7 +25121,7 @@ async function pollIndicatorAlarms() {
   if (replay.active || state.paused) return;
   const groups=new Map();
   for (const alarm of state.alarms) {
-    if (alarm.sharedGroup || (!alarm.indicatorMonitor && !localPineAlarm(alarm)) || alarm.status!=='active') continue;
+    if (alarm.src===nfiRadarSource || alarm.sharedGroup || (!alarm.indicatorMonitor && !localPineAlarm(alarm)) || alarm.status!=='active') continue;
     const symbol=resolveSym(alarm.sym), frame=ALL_TFS.find(entry=>entry.k===(alarm.tf||curTf.k));
     if (symbol && frame) groups.set(symbol.s+'|'+frame.k,{symbol,frame});
   }
@@ -28276,9 +28520,9 @@ const scannerNative = [
 const scannerForm = {
   list:$('#scanFavList'), market:$('#scanExchange'), filters:$('#scanFilters'), add:$('#scanAdd'), run:$('#scanRun'),
   frame:$('#scanFrame'), preset:$('#scanPreset'), presetName:$('#scanPresetName'), saveSet:$('#scanSaveSet'),
-  status:$('#scanStatus'), body:$('#scanbody'), head:$('#scanHead'), table:$('#scanResults'),
+  status:$('#scanNfiStatus') || $('#scanStatus'), body:$('#scanbody'), head:$('#scanHead'), table:$('#scanResults'),
   views:$('#scanViews'), matches:$('#scanMatches'), missing:$('#scanMissing'), export:$('#scanExport'),
-  transfer:$('#scanTransfer'), destination:$('#scanDestination'), append:$('#scanAppend'), transferMsg:$('#scanTransferMsg')
+  transfer:$('#scanTransfer'), destination:$('#scanDestination'), append:$('#scanAppend'), nfiAlarm:$('#scanNfiAlarm'), transferMsg:$('#scanTransferMsg')
 };
 const scannerData = new Map();
 let scannerRunId = 0, scannerBusy = false, scannerFrame = '', scannerResult = null;
@@ -28289,7 +28533,7 @@ const scannerDescriptions=new Map();
 function scannerStudies() {
   const allLib = libItems().map(item => ({
     id: item.code ? ('pine:' + item.id) : ('lib:' + item.id),
-    name: item.shortName || item.name || item.id,
+    name: item.native==='nfiX8' ? item.name : item.shortName || item.name || item.id,
     field: item.field || (item.native ? (item.id === 'vol' || /volume|hacim/i.test(item.id) ? 'v' : 'c') : ''),
     item
   }));
@@ -28315,6 +28559,7 @@ function scannerInputs(study) {
 
 function scannerStudyInfo(study) {
   if (!study) return {plots:[],events:[],directions:[]};
+  if (study.id===nfiRadarStudyId) return {plots:[],events:[],directions:['long','short']};
   if (study.field || !study.item || !study.item.code) return {plots:[{key:'0',title:study.name}],events:[],directions:[]};
   const {item}=study, {inputs,config}=scannerInputs(study);
   const key=JSON.stringify([item.id,inputs,config]);
@@ -28372,7 +28617,9 @@ function scannerPresets(prefs=scannerSaved()) {
   return prefs.presets.filter(set=>set && typeof set.name==='string' && set.name && Array.isArray(set.filters) &&
     set.filters.length && set.filters.length<=5 && set.filters.every(row=>row && typeof row==='object'));
 }
+function nfiRadarTimeframe() { return ALL_TFS.find(tf=>tf.bi==='5m' && tf.ms===nfiIntervals['5m']); }
 function scannerTimeframe(prefs=scannerSaved()) {
+  if (scannerRows(prefs).some(row=>row.indicator===nfiRadarStudyId)) return nfiRadarTimeframe();
   return ALL_TFS.find(tf=>tf.k===prefs.frame) || curTf;
 }
 
@@ -28505,7 +28752,9 @@ function renderScan() {
     ...(prefs.list && prefs.list!=='all' && !state.favLists.some(list=>list.id===prefs.list) ? [[prefs.list,'Liste bulunamadı']] : [])
   ],prefs.list);
   scannerSelect(scannerForm.market,scannerMarkets.map(([id,label])=>[id,label]),prefs.market);
-  scannerSelect(scannerForm.frame,[['','Grafik · '+curTf.lbl],...ALL_TFS.map(tf=>[tf.k,tf.lbl])],prefs.frame);
+  const hasX8=rows.some(row=>row.indicator===nfiRadarStudyId);
+  scannerForm.frame.disabled=hasX8;
+  scannerSelect(scannerForm.frame,hasX8?[[frame.k,frame.lbl+' · X8']]:[['','Grafik · '+curTf.lbl],...ALL_TFS.map(tf=>[tf.k,tf.lbl])],hasX8?frame.k:prefs.frame);
   scannerSelect(scannerForm.preset,[['','Set seçin'],...scannerPresets(prefs).map(set=>[set.name,set.name])],prefs.preset);
   if(!scannerForm.presetName.dataset.ready) {
     scannerForm.presetName.value=scannerForm.preset.value;
@@ -28610,20 +28859,20 @@ scannerForm.filters.addEventListener('click',event=>{
   commitRadarFilters(Math.max(0,index-1),'indicator');
 });
 
-async function radarMarkets(venue,listKey) {
+async function radarMarkets(venue,listKey,x8=false) {
   if(listKey) {
     const lists=state.favLists.filter(item=>listKey==='all' || item.id===listKey);
     const markets=lists.flatMap(item=>item.pairs).map(resolveSym).filter(market=>market && venue[2](market));
     return {markets:[...new Map(markets.map(market=>[market.s,market])).values()],unavailable:[]};
   }
   const key=venue[0];
-  const binance=['bn','bnf','bnd'];
+  const binance=x8?['bn','bnf']:['bn','bnf','bnd'];
   const sources=key==='all' || key==='kripto' ? binance : binance.includes(key) ? [key] : [];
   const catalog=await Promise.all(sources.map(loadBinanceVenue));
   if(sources.length===1 && !catalog[0]?.length) throw Error('Borsa parite listesi alınamadı. Tekrar deneyin.');
   const unavailable=sources.filter((_,index)=>!catalog[index]?.length)
     .map(source=>scannerMarkets.find(([id])=>id===source)[1]);
-  const listed=sources.length===1 ? [] : [...SYMS,...state.favLists.flatMap(list=>list.pairs).map(resolveSym).filter(Boolean)]
+  const listed=x8 || sources.length===1 ? [] : [...SYMS,...state.favLists.flatMap(list=>list.pairs).map(resolveSym).filter(Boolean)]
     .filter(market=>!sources.includes(market.src));
   const markets=[...catalog.flatMap(items=>items || []),...listed];
   return {markets:[...new Map(markets.filter(venue[2]).map(market=>[market.s,market])).values()],unavailable};
@@ -28638,7 +28887,7 @@ const radarSourceNames={bn:'Binance Spot',bnf:'Binance USDⓈ-M',bnd:'Binance CO
 const radarMissingReasons={
   request:'Mum verisi alınamadı.',interval:'Kaynak bu zaman diliminde mum döndürmedi.',
   candles:'En az iki kapanmış mum gerekli.',waiting:'Göstergenin ek veri kaynağı yanıt vermedi.',
-  indicator:'Göstergenin seçili çıktısı için veri yetersiz.'
+  indicator:'Göstergenin seçili çıktısı için veri yetersiz.', x8:'X8 için kapanmış mumlar veya geçmiş veri alınamadı.'
 };
 
 function radarOutcome(values) {
@@ -28647,15 +28896,26 @@ function radarOutcome(values) {
   return values.every(Boolean) ? 'matches' : 'indicator';
 }
 
-async function scanRadarMarket(market,frame,plans,active) {
-  let series;
-  try {series=await scannerCandles(market,frame);}
-  catch(error) {return {market,reason:error.code==='worker_interval'?'interval':'request'};}
-  const source=radarSourceNames[series.feed] || '';
-  const last=latestConfirmedBarIndex(series.bars,frame);
-  if(last<1) return {market,source,reason:'candles'};
-  const closed=series.bars.slice(0,last+1), candle=closed.at(-1), closeAt=pineBarCloseTime(candle,frame);
+async function scanRadarMarket(market,frame,plans,active,x8CloseAt) {
+  let closed,source;
   const cache=new Map(), deadline=performance.now()+8000;
+  if (x8CloseAt) {
+    try {
+      const entry=await nfiRadarRead(market,x8CloseAt);
+      closed=entry.closed;
+      source=radarSourceNames[market.src];
+      cache.set(nfiRadarStudyId,entry.signal);
+    } catch (_) { return {market,reason:'x8'}; }
+  } else {
+    let series;
+    try {series=await scannerCandles(market,frame);}
+    catch(error) {return {market,reason:error.code==='worker_interval'?'interval':'request'};}
+    source=radarSourceNames[series.feed] || '';
+    const last=latestConfirmedBarIndex(series.bars,frame);
+    if(last<1) return {market,source,reason:'candles'};
+    closed=series.bars.slice(0,last+1);
+  }
+  const candle=closed.at(-1), closeAt=pineBarCloseTime(candle,frame);
   const entry={market,source,closeAt};
   while(active()) {
     const values=plans.map(plan=>radarSample(plan,market,frame,closed,cache));
@@ -28679,22 +28939,26 @@ async function runMarketScan() {
     resetScannerResults('Her sabit karşılaştırma için sayısal bir eşik girin.');renderScan();return;
   }
   const venue=scannerMarkets.find(([id])=>id===scannerForm.market.value) || scannerMarkets[0];
+  const x8=plans.some(plan=>plan.study.id===nfiRadarStudyId), x8CloseAt=x8?nfiClosingAt():null;
   resetScannerResults('Parite listesi yükleniyor…');
   const job=scannerRunId, frame=scannerTimeframe(), matches=[], missing=[];
   const active=()=>job===scannerRunId && frame.k===scannerTimeframe().k;
   scannerBusy=true;renderScan();
   let catalog;
-  try {catalog=await radarMarkets(venue,scannerForm.list.value);}
+  try {catalog=await radarMarkets(venue,scannerForm.list.value,x8);}
   catch(error) {if(active()){resetScannerResults(error.message);renderScan();}return;}
   if(!active()) return;
-  const {markets,unavailable}=catalog;
-  if(!markets.length) {resetScannerResults('Seçilen liste ve borsa için parite bulunamadı.');renderScan();return;}
+  const {markets:listed,unavailable}=catalog;
+  const eligible=x8 ? listed.filter(nfiMarket) : listed;
+  const limited=x8 && !scannerForm.list.value;
+  const markets=limited ? nfiRadarCatalogMarkets(eligible) : eligible;
+  if(!markets.length) {resetScannerResults(x8?'X8 için Binance Spot veya USDⓈ-M paritesi seçin.':'Seçilen liste ve borsa için parite bulunamadı.');renderScan();return;}
   let cursor=0,done=0;
   const scanNext=async()=>{
     while(active() && cursor<markets.length) {
       const market=markets[cursor++];
       let result;
-      try {result=await scanRadarMarket(market,frame,plans,active);}
+      try {result=await scanRadarMarket(market,frame,plans,active,x8CloseAt);}
       catch (_) {result={market,reason:'indicator'};}
       if(!active()) return;
       if(result) (result.reason?missing:matches).push(result);
@@ -28703,7 +28967,7 @@ async function runMarketScan() {
       if(markets.length>40 && cursor<markets.length) await new Promise(resolve=>setTimeout(resolve,160));
     }
   };
-  await Promise.all(Array.from({length:Math.min(4,markets.length)},scanNext));
+  await Promise.all(Array.from({length:Math.min(x8?3:4,markets.length)},scanNext));
   if(!active()) return;
   const order=(a,b)=>a.market.s.localeCompare(b.market.s,'tr');
   scannerBusy=false;
@@ -28711,6 +28975,7 @@ async function runMarketScan() {
   for(const {market} of matches) scannerSelected.add(market.s);
   scannerView=matches.length || !missing.length ? 'matches' : 'missing';
   scannerForm.status.textContent=matches.length+' eşleşme · '+(done-missing.length)+'/'+markets.length+' değerlendirildi · '+frame.lbl+
+    (limited?' · Katalogda likiditeye göre en çok '+nfiRadarCatalogLimit+' parite':'')+
     (unavailable.length?' · Erişilemeyen kataloglar · '+unavailable.join(', '):'');
   renderRadarResult();
   renderScan();
@@ -28765,6 +29030,9 @@ function renderRadarTransfer() {
     all.indeterminate=scannerSelected.size>0 && scannerSelected.size<total;
   }
   scannerForm.transfer.hidden=scannerView!=='matches' || !total;
+  scannerForm.nfiAlarm.hidden=!scannerResult?.plans.some(plan=>plan.study.id===nfiRadarStudyId);
+  scannerForm.nfiAlarm.disabled=!scannerSelected.size;
+  scannerForm.nfiAlarm.textContent='X8 alarmı kur ('+scannerSelected.size+')';
   if(scannerForm.transfer.hidden) return;
   scannerSelect(scannerForm.destination,[['','Liste seçin'],...state.favLists.map(list=>[list.id,list.name])],scannerForm.destination.value);
   scannerForm.append.disabled=!scannerForm.destination.value || !scannerSelected.size;
@@ -28874,6 +29142,11 @@ function radarSample(plan,market,frame,closed,cache) {
   const {study,condition}=plan, index=closed.length-1, split=condition.indexOf(':');
   const kind=split<0 ? '' : condition.slice(0,split), event=split<0 ? '' : condition.slice(split+1);
   let out;
+  if (study.id===nfiRadarStudyId) {
+    const signal=cache.get(study.id);
+    const match=Boolean(signal && (event==='either' || event===(signal.side===1?'long':'short')));
+    return {match,value:match?nfiRadarSignalText(signal):'—'};
+  }
   if(study.item) {
     if(!cache.has(study.id)) {
       const result=radarOutput(plan,market,frame,closed);
@@ -28916,6 +29189,22 @@ function radarSample(plan,market,frame,closed,cache) {
 }
 
 scannerForm.run.addEventListener('click',runMarketScan);
+scannerForm.nfiAlarm.addEventListener('click',()=>{
+  if (!scannerResult || scannerForm.nfiAlarm.disabled || scannerView!=='matches') return;
+  const sides=new Set(['LONG','SHORT']);
+  const x8Plans=scannerResult.plans.filter(plan=>plan.study.id===nfiRadarStudyId);
+  if (!x8Plans.length) return;
+  for (const plan of x8Plans) {
+    if (plan.condition==='signal:long') sides.delete('SHORT');
+    if (plan.condition==='signal:short') sides.delete('LONG');
+  }
+  if (!sides.size) return;
+  const symbols=scannerResult.matches.filter(hit=>scannerSelected.has(hit.market.s)).map(hit=>rememberSelectedMarket(hit.market).s);
+  const filters=scannerRows(scannerSaved()).filter(row=>row.indicator!==nfiRadarStudyId).map(row=>({...row}));
+  if (window.pcCreateNfiSelectionAlarm?.(symbols,[...sides],filters)) {
+    toast(symbols.length+' parite için X8 Radar alarmı etkin.');
+  }
+});
 for(const key of ['matches','missing']) scannerForm[key].addEventListener('click',()=>{
   if(!scannerResult || scannerView===key) return;
   scannerView=key;
@@ -29153,6 +29442,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     return `${st.fn1Lbl || st.fn1} ${opSym} ${rhs}`;
   }
   function getCondFunctions(kind, itemId) {
+    if (itemId===nfiRadarStudyId) return {fn1Opts:[],fn2Opts:[]};
     if (kind === 'ind') {
       const fns = getStudyFunctions(itemId);
       const fn2 = [...fns, ['const:30', '30'], ['const:50', '50'], ['const:70', '70'], ['const:0', '0'], ['custom:', 'Sayısal Değer…']];
@@ -29193,12 +29483,23 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     return kind === 'ind' ? elInd : kind === 'metric' ? elMetric : elData;
   }
 
+  function syncNfiAlarmFrame() {
+    const isX8=elInd.value===nfiRadarStudyId;
+    elTf.disabled=isX8;
+    if (!isX8) { elTf.removeAttribute('title'); return; }
+    const frame=nfiRadarTimeframe();
+    if (![...elTf.options].some(option=>option.value===frame.k)) elTf.add(new Option(shortTf(frame.k),frame.k));
+    elTf.value=frame.k;
+    elTf.title='NostalgiaForInfinity X8 · 5 dakikalık mum kapanışı';
+  }
+
   function updateCondButtonUI(kind) {
     const btn = getCondBtn(kind);
     const sel = getCondSelect(kind);
     const st = condState[kind];
     if (!btn || !sel) return;
     if (sel.value !== st.id) sel.value = st.id;
+    if (kind==='ind') syncNfiAlarmFrame();
     const ruleTxt = formatCondRuleText(st);
     if (!st.id && !ruleTxt) {
       btn.textContent = 'Seçiniz';
@@ -29210,7 +29511,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     if (st.id) {
       if (kind === 'ind') {
         const s = scannerStudies().find(x => x.id === st.id);
-        shortLbl = shortIndName(s?.name || st.id);
+        shortLbl = st.id===nfiRadarStudyId?'NFI X8':shortIndName(s?.name || st.id);
       } else if (kind === 'metric') {
         shortLbl = SHORT_METRIC[st.id] || st.id;
       } else {
@@ -29237,7 +29538,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
           name: s.name,
           fullName: s.item?.name || s.name,
           desc: s.item?.desc || '',
-          conds: s.item?.code ? detectStudyConds(s) : ['AL', 'SAT'],
+          conds: s.id===nfiRadarStudyId ? [{key:'LONG',label:'LONG',dir:'AL'},{key:'SHORT',label:'SHORT',dir:'SAT'}]
+            : s.item?.code ? detectStudyConds(s) : ['AL', 'SAT'],
           isCzf: (s.item?.id === CZF_PINE_ID || s.item?.id === 's_czf_makine_rbb_vwap'),
           isAct: activeIds.has(s.item?.id || s.id)
         }));
@@ -29721,7 +30023,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     fillSel(elInd, studyPairs);
     fillSel(elMetric, METRIC_OPTS);
     fillSel(elData, DATA_OPTS);
-    fillSel(elSpInd, studyPairs);
+    fillSel(elSpInd, studyPairs.filter(([id])=>id!==nfiRadarStudyId));
     syncSpecialIndicatorFunctions();
     updateCondButtonUI('ind');
     updateCondButtonUI('metric');
@@ -29730,6 +30032,20 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     syncSubSortButtons();
   }
   window.pcSyncScanBar = syncScanBarOptions;
+  $('#scNfiScanBtn')?.addEventListener('click',event=>{
+    const open=$('#marketScanner').classList.toggle('nfi-scan-open');
+    event.currentTarget.setAttribute('aria-expanded',String(open));
+    scannerForm.status.hidden=!open;
+    if (!open) return;
+    const prefs=scannerSaved(), filters=scannerRows(prefs);
+    if (!filters.some(row=>row.indicator===nfiRadarStudyId)) {
+      prefs.filters=[{indicator:nfiRadarStudyId,condition:'signal:either'}];
+      if (['bn','bnf'].includes(elEx.value)) prefs.market=elEx.value;
+      if (elList.value && elList.value!=='__catalog__') prefs.list=elList.value;
+      commitRadarFilters();
+    }
+    scannerForm.run.focus({preventScroll:true});
+  });
 
   function matchesQuoteCurrency(market, quote) {
     if (!quote) return true;
@@ -30236,7 +30552,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       const vTfs = al.volTfs || colTfCfg.vol.slots;
       const oTfs = al.oiTfs || colTfCfg.oi.slots;
       const fTfs = al.frTfs || colTfCfg.funding.slots;
-      const spSummary = (al.spIndShort && al.spFn1Lbl && al.spOp && al.spFn2Lbl)
+      const x8=al.ind===nfiRadarStudyId;
+      const spSummary = x8 ? al.nfiStatus || '5 dk kapanışında taranır' : (al.spIndShort && al.spFn1Lbl && al.spOp && al.spFn2Lbl)
         ? `${al.spIndShort}: ${al.spFn1Lbl} ${OP_LABELS[al.spOp] || al.spOp} ${al.spFn2Lbl}`
         : '—';
 
@@ -30265,7 +30582,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
             return `<div class="sc-g">${sigBadge(sig, tip)}</div>`;
           }).join('');
           const okCell = h.specialOk ? '<span class="sc-badge ok">OK</span>' : '';
-          const aiEv = evaluateRadarRowAI(h, al);
+          const aiEv = x8 ? {grade:'',decision:'',confidence:0} : evaluateRadarRowAI(h, al);
           const aiCls = aiEv.grade === 'VETO' ? 'ai-veto'
             : (aiEv.grade === 'A+' ? 'ai-aplus' : (aiEv.decision === 'AL' ? 'ai-al' : aiEv.decision === 'SAT' ? 'ai-sat' : 'ai-neu'));
           const rankBadge = (h.aiRank >= 1 && h.aiRank <= 3 && aiEv.decision === 'AL' && aiEv.grade !== 'VETO')
@@ -30275,8 +30592,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
             ? `${rankBadge}<span class="sc-badge ${aiCls}" title="${esc(aiEv.summary)}">${aiLbl}</span>`
             : '';
           const isFav = isPairInAnyWatchlist(h.sym);
-          const isArmed = hasArmedAiAlarmFor(h.sym, al.id);
-          const bellBtn = `<button type="button" class="sc-row-alarm-btn${isArmed ? ' armed' : ''}" data-hit-alarm-sym="${esc(h.sym)}" data-hit-alarm-id="${esc(al.id)}" title="Alarm ayarları / Yapay Zeka alarmı kur">🔔</button>`;
+          const isArmed = x8 ? state.alarms.some(item=>item.src===nfiRadarSource && item.radarAlarmId===al.id && item.sym===h.sym && item.status==='active') : hasArmedAiAlarmFor(h.sym, al.id);
+          const bellBtn = `<button type="button" class="sc-row-alarm-btn${isArmed ? ' armed' : ''}" data-hit-alarm-sym="${esc(h.sym)}" data-hit-alarm-id="${esc(al.id)}" title="${x8?'X8 alarmını Alarmlar’da aç':'Alarm ayarları / Yapay Zeka alarmı kur'}">🔔</button>`;
           const starBtn = `<button type="button" class="sc-row-fav-btn${isFav ? ' is-fav' : ''}" data-hit-fav-sym="${esc(h.sym)}" title="${isFav ? 'İzleme listesinde kayıtlı' : 'İzleme listesine ekle'}">${isFav ? '★' : '☆'}</button>`;
           return `<div class="sc-hit-row" data-hit-sym="${esc(h.sym)}">
             <div class="sc-g sc-hit-lead">${bellBtn}${starBtn}</div>
@@ -31758,8 +32075,142 @@ export default {
     if (!$('#scAiPerfPanel')?.hidden) renderAiPerfPanel();
   }, 15000);
 
+
+  function deliverNfiRadarSignal(al,hit,closeAt) {
+    const symbol=hit.sym;
+    const id='nfi_'+al.id+'_'+symbol;
+    let alarm=state.alarms.find(item=>item.id===id);
+    if (alarm && (alarm.status!=='active' || (alarm.lastBarFired??-Infinity)>=hit.candle.t)) return;
+    if (!alarm) {
+      alarm={
+        id,sym:symbol,tf:al.tf,src:nfiRadarSource,srcLabel:'NostalgiaForInfinity X8',op:'event',
+        indicatorMonitor:true,radarAlarmId:al.id,trigger:'bar_close',openEnded:true,
+        name:al.name+' · '+symbol,message:al.desc,notify:defaultAlarmNotification(),
+        status:'active',createdAt:Date.now(),fireCount:0,lastTriggeredAt:0
+      };
+      if (!commitTvAlarm(alarm)) return;
+    }
+    const label=nfiRadarSignalText(hit.signal);
+    const description=(alarm.message || al.name).replace(/\{\{parite\}\}/gi,symbol);
+    alarm.lastBarFired=hit.candle.t;
+    fireTvAlarm(alarm,hit.candle.c,{
+      eventId:[id,closeAt].join(':'),eventTime:closeAt,deliveryPrice:hit.candle.c,
+      action:hit.signal.side===1?'buy':'sell',overrideMsg:description+' · X8 '+label+' · {{close}}'
+    },hit.candle);
+  }
+
+  async function checkNfiRadarAlarm(al,closeAt) {
+    if (!al.active || !radarAlarms.includes(al) || al.nfiLastClose>=closeAt || radarInFlight.has(al.id)) return;
+    radarInFlight.set(al.id,closeAt);
+    const active=()=>al.active && radarAlarms.includes(al) && nfiClosingAt()===closeAt;
+    let coverage;
+    try {
+      const saved=JSON.parse(localStorage.getItem(RADAR_ALARMS_KEY) || '[]');
+      const persisted=saved.find(item=>item.id===al.id);
+      if (!persisted?.active) return;
+      if (persisted.nfiLastClose>=closeAt) {
+        Object.assign(al,{nfiLastClose:persisted.nfiLastClose,hits:persisted.hits,triggeredCount:persisted.triggeredCount,nfiStatus:persisted.nfiStatus});
+        renderRadarAlarms();
+        return;
+      }
+      const frame=nfiRadarTimeframe();
+      const venue=scannerMarkets.find(([id])=>id===al.exchange) || scannerMarkets[0];
+      const listed=Array.isArray(al.nfiSymbols);
+      const catalog=listed ? al.nfiSymbols.map(resolveSym)
+        : (await radarMarkets(venue,al.listId || '',true)).markets;
+      const quote=al.quote==='TL'?'TRY':al.quote==='USDT.P'?'USDT':al.quote;
+      const eligible=catalog.filter(market=>{
+        const details=nfiMarket(market);
+        return details && (!quote || details.quote===quote) && (al.quote!=='USDT.P' || details.futures);
+      });
+      const markets=listed || al.listId ? eligible : nfiRadarCatalogMarkets(eligible);
+      coverage={scanned:0,missing:0,total:markets.length};
+      const studies=scannerStudies();
+      const extraPlans=(al.nfiFilters || []).map(row=>radarPlan(row,studies.find(study=>study.id===row.indicator) || {}));
+      const hits=await runWithConcurrency(markets,3,async market=>{
+        if (!active()) return null;
+        let entry;
+        try { entry=await nfiRadarRead(market,closeAt); }
+        catch (_) { coverage.missing++; return null; }
+        if (!active()) return null;
+        coverage.scanned++;
+        const {signal,closed}=entry;
+        if (!signal || !matchesAllowedCond(signal.side===1?'AL':'SAT',signal.side===1?'LONG':'SHORT',al.indConds)) return null;
+        const cache=new Map();
+        if (extraPlans.some(plan=>!plan.study.id || !radarSample(plan,market,frame,closed,cache)?.match)) return null;
+        const hasMetRule=hasCondRule(al.metricRule), hasDatRule=hasCondRule(al.dataRule);
+        const met=al.metric || hasMetRule ? evalBarMetric(al.metric,closed,al.metricConds,al.metricRule) : null;
+        const dat=al.data || hasDatRule ? evalBarData(al.data,closed,al.dataConds,al.dataRule) : null;
+        if (met && (!met.ok || (!hasMetRule && !matchesAllowedCond(met.dir,met.dir,al.metricConds)))) return null;
+        if (dat && (!dat.ok || (!hasDatRule && !matchesAllowedCond(dat.dir,dat.dir,al.dataConds)))) return null;
+        if (al.spInd && al.spFn1 && al.spOp && al.spFn2 && !evalSpecialCondition(al,closed,frame)) return null;
+        const candle=closed.at(-1), previous=closed.at(-2);
+        const chg=previous?.c>0 ? (candle.c/previous.c-1)*100 : 0;
+        const hit={sym:market.s,signal,candle,chg,priceStr:String(candle.c),
+          indDir:signal.side===1?'AL':'SAT',indText:nfiRadarSignalText(signal),
+          metricDir:met?.dir,metricText:met?.text,dataDir:dat?.dir,dataText:dat?.text};
+        if (!BYS[market.s]) rememberSelectedMarket(market);
+        deliverNfiRadarSignal(al,hit,closeAt);
+        return hit;
+      });
+      if (!active()) return;
+      al.hits=hits;
+      al.triggeredCount=hits.length;
+      al.nfiStatus=coverage.scanned+'/'+coverage.total+' tarandı'+(coverage.missing?' · '+coverage.missing+' eksik veri':'');
+    } catch (_) {
+      if (!active()) return;
+      al.hits=[];
+      al.triggeredCount=0;
+      al.nfiStatus='X8 taraması tamamlanamadı';
+    } finally {
+      radarInFlight.delete(al.id);
+    }
+    if (!active()) return;
+    al.nfiLastClose=closeAt;
+    al.lastCheckAt=Date.now();
+    saveRadarAlarms();
+    renderRadarAlarms();
+    if (al.triggeredCount) updateRightRailAlarmBadge(true);
+  }
+
+  function scheduleNfiRadar(al) {
+    if (!al?.active || al.ind!==nfiRadarStudyId) return;
+    const closeAt=nfiClosingAt();
+    if (al.nfiLastClose>=closeAt || radarInFlight.has(al.id)) return;
+    if (navigator.locks?.request) {
+      void navigator.locks.request('pusula-radar-x8-'+al.id,{ifAvailable:true},lock=>{
+        if (lock) return checkNfiRadarAlarm(al,closeAt);
+      }).catch(()=>{});
+    } else void checkNfiRadarAlarm(al,closeAt);
+  }
+
+  window.pcCreateNfiSelectionAlarm=(symbols,conditions,filters)=>{
+    const venueKeys=new Set(symbols.map(sym=>resolveSym(sym)?.src));
+    const exchange=venueKeys.size===1?[...venueKeys][0]:'kripto';
+    const exchangeLabel=scannerMarkets.find(([id])=>id===exchange)?.[1] || 'Binance';
+    const key=JSON.stringify([symbols.slice().sort(),conditions.slice().sort(),filters]);
+    const existing=radarAlarms.find(al=>al.nfiSelectionKey===key);
+    if (existing) {
+      if (!existing.active) { existing.active=true; saveRadarAlarms(); renderRadarAlarms(); }
+      scheduleNfiRadar(existing);
+      return true;
+    }
+    const al={
+      id:newAlarmId(),createdAt:Date.now(),active:true,open:true,aiEnabled:false,
+      name:'X8 · Seçili pariteler',desc:'{{parite}}',quote:'',exchange,exchangeLabel,exchangeShort:exchangeLabel,
+      listId:'',listLabel:symbols.length+' seçili',tf:nfiRadarTimeframe().k,ind:nfiRadarStudyId,
+      indShort:'NFI X8',indConds:conditions,nfiSymbols:symbols,nfiFilters:filters,nfiSelectionKey:key,hits:[]
+    };
+    radarAlarms.unshift(al);
+    saveRadarAlarms();
+    renderRadarAlarms();
+    scheduleNfiRadar(al);
+    return true;
+  };
+
   async function evaluateRadarAlarm(al) {
     if (!al || !al.active) return;
+    if (al.ind===nfiRadarStudyId) { scheduleNfiRadar(al); return; }
     if (radarInFlight.get(al.id)) return; // Prevent overlapping scans on same alarm
     radarInFlight.set(al.id, Date.now());
     const venue = scannerMarkets.find(([id]) => id === al.exchange) || scannerMarkets[0];
@@ -31939,11 +32390,14 @@ export default {
       if (typeof toast === 'function') toast('Gösterge, Metrik, Veri veya Özel Koşul seçeneklerinden en az birini seçmelisiniz.');
       return;
     }
+    const x8=indVal===nfiRadarStudyId;
+    if (x8 && !['bn','bnf','all','kripto'].includes(exVal)) { toast('X8 için Binance Spot veya USDⓈ-M seçin.'); return; }
+    if (x8 && exVal==='bn' && condState.ind.conds.length && condState.ind.conds.every(side=>side==='SHORT')) { toast('X8 SHORT için Binance USDⓈ-M seçin.'); return; }
     if (!nameModal || !nameInput) return;
     nameInput.value = '';
     const aiChk = $('#scanAlarmAiCheck');
     const descIn = $('#scanAlarmDescInput');
-    if (aiChk) aiChk.checked = true;
+    if (aiChk) { aiChk.checked=!x8; aiChk.disabled=x8; aiChk.closest('label')?.toggleAttribute('hidden',x8); }
     if (descIn) {
       descIn.dataset.userEdited = '0';
       descIn.value = '';
@@ -31967,12 +32421,13 @@ export default {
     const metVal = elMetric.value;
     const datVal = elData.value;
     const exLabel = elEx.selectedOptions[0]?.textContent || exVal;
-    const rawDesc = ($('#scanAlarmDescInput')?.value || '').trim() || `${rawName} · AI AL Sinyali`;
+    const x8=indVal===nfiRadarStudyId;
+    const rawDesc=($('#scanAlarmDescInput')?.value || '').trim() || (x8?'{{parite}}':`${rawName} · AI AL Sinyali`);
     const al = {
       id: 'ral_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
       name: rawName,
       desc: rawDesc,
-      aiEnabled: Boolean($('#scanAlarmAiCheck')?.checked),
+      aiEnabled: !x8 && Boolean($('#scanAlarmAiCheck')?.checked),
       quote: elQuote?.value ?? 'USDT',
       createdAt: Date.now(),
       active: true,
@@ -31985,8 +32440,8 @@ export default {
       tf: tfVal,
       ind: indVal,
       indConds: condState.ind.conds.slice(),
-      indRule: hasCondRule(condState.ind) ? { fn1: condState.ind.fn1, fn1Lbl: condState.ind.fn1Lbl, op: condState.ind.op, fn2: condState.ind.fn2, fn2Lbl: condState.ind.fn2Lbl, fn2Val: condState.ind.fn2Val } : null,
-      indShort: (indVal || hasCondRule(condState.ind)) ? [indVal ? (shortIndName(elInd.selectedOptions[0]?.textContent || '') + (condState.ind.conds.length ? ` (${condState.ind.conds.join(',')})` : '')) : '', formatCondRuleText(condState.ind)].filter(Boolean).join(' · ') : '',
+      indRule: !x8 && hasCondRule(condState.ind) ? { fn1: condState.ind.fn1, fn1Lbl: condState.ind.fn1Lbl, op: condState.ind.op, fn2: condState.ind.fn2, fn2Lbl: condState.ind.fn2Lbl, fn2Val: condState.ind.fn2Val } : null,
+      indShort: (indVal || hasCondRule(condState.ind)) ? [indVal ? ((x8?'NFI X8':shortIndName(elInd.selectedOptions[0]?.textContent || '')) + (condState.ind.conds.length ? ` (${condState.ind.conds.join(',')})` : '')) : '', x8?'':formatCondRuleText(condState.ind)].filter(Boolean).join(' · ') : '',
       metric: metVal,
       metricConds: condState.metric.conds.slice(),
       metricRule: hasCondRule(condState.metric) ? { fn1: condState.metric.fn1, fn1Lbl: condState.metric.fn1Lbl, op: condState.metric.op, fn2: condState.metric.fn2, fn2Lbl: condState.metric.fn2Lbl, fn2Val: condState.metric.fn2Val } : null,
@@ -32028,7 +32483,7 @@ export default {
     const descIn = $('#scanAlarmDescInput');
     if (descIn && descIn.dataset.userEdited !== '1') {
       const v = nameInput.value.trim();
-      descIn.value = v ? `${v} — {{parite}} · AI AL Sinyali` : '';
+      descIn.value = v ? `${v} — {{parite}}${elInd.value===nfiRadarStudyId?'':' · AI AL Sinyali'}` : '';
     }
   });
   $('#scanAlarmDescInput')?.addEventListener('input', () => {
@@ -32045,6 +32500,7 @@ export default {
       const alId = hitAlBtn.dataset.hitAlarmId;
       const al = radarAlarms.find(a => a.id === alId);
       const hit = al?.hits?.find(h => h.sym === sym);
+      if (al?.ind===nfiRadarStudyId) { openAlarmCenter('alarms'); return; }
       const aiEv = hit ? evaluateRadarRowAI(hit, al) : null;
       const defDesc = al?.desc ? al.desc.replace(/\{\{parite\}\}/gi, sym) : `${al?.name || 'Radar Alarmı'} | ${sym} · Yapay Zeka (AI) AL Sinyali`;
       if (typeof window.pcOpenRadarRowAlarmModal === 'function') {
@@ -32085,12 +32541,17 @@ export default {
       const act = actBtn.dataset.alAct;
       if (act === 'del') {
         radarAlarms = radarAlarms.filter(a => a.id !== id);
+        if (al.ind===nfiRadarStudyId) {
+          state.alarms=state.alarms.filter(item=>item.src!==nfiRadarSource || item.radarAlarmId!==id);
+          saveState(); renderAlarms();
+        }
         saveRadarAlarms();
         renderRadarAlarms();
       } else if (act === 'toggle') {
         al.active = !al.active;
         saveRadarAlarms();
         renderRadarAlarms();
+        if (al.active && al.ind===nfiRadarStudyId) scheduleNfiRadar(al);
       } else if (act === 'check') {
         evaluateRadarAlarm(al);
       }
@@ -32126,11 +32587,14 @@ export default {
     });
   });
 
+  function tickNfiRadar() {
+    for (const al of radarAlarms) if (al.ind===nfiRadarStudyId) scheduleNfiRadar(al);
+  }
+  setInterval(tickNfiRadar,2500);
+  document.addEventListener('visibilitychange',()=>{ if (!document.hidden) tickNfiRadar(); });
   setInterval(() => {
-    for (const al of radarAlarms) {
-      if (al.active) evaluateRadarAlarm(al);
-    }
-  }, 45000);
+    for (const al of radarAlarms) if (al.active && al.ind!==nfiRadarStudyId) evaluateRadarAlarm(al);
+  },45000);
 
   // Interactive mouse-draggable column resizer for Piyasa Radarı (21 aligned columns)
   const SCAN_COL_WIDTHS_KEY = 'pusulachart_scan_col_widths_v1';
