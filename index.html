@@ -1527,6 +1527,8 @@ body.sc-col-resizing,body.sc-col-resizing *{cursor:col-resize!important;user-sel
 .sc-alarm-act{height:19px;min-width:15px;padding:0 2px;border-radius:3px;border:1px solid var(--line);background:var(--panel);color:var(--fg);font:700 9px/1 var(--font);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
 .sc-alarm-act:hover{border-color:var(--accent);color:var(--accent)}
 .sc-alarm-act.del:hover{border-color:#ef4444;color:#ef4444}
+.sc-bot-plus-btn{width:18px;height:18px;min-width:18px;padding:0;margin-right:3px;font:700 12px/1 var(--mono);display:inline-flex;align-items:center;justify-content:center;border-radius:4px;border:1px solid color-mix(in srgb,var(--accent) 45%,var(--line));background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent);cursor:pointer;flex:none}
+.sc-bot-plus-btn.on{background:var(--accent);color:#0b0f17;border-color:var(--accent)}
 .sc-alarm-rows{display:none;flex-direction:column;background:var(--panel);border-top:1px dashed color-mix(in srgb,var(--line) 75%,transparent)}
 .sc-alarm-block.open .sc-alarm-rows{display:flex}
 .sc-hit-row{display:grid;grid-template-columns:var(--sc-grid);align-items:center;min-height:25px;border-bottom:1px solid color-mix(in srgb,var(--line) 40%,transparent)}
@@ -5286,8 +5288,17 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                           <option value="1.5">OI: Yüksek (+%1.5)</option>
                           <option value="2.0">OI: Sert (+%2.0)</option>
                         </select>
-                        <label style="display:inline-flex;align-items:center;gap:4px;font:600 10.5px/1 var(--font);color:#a78bfa;cursor:pointer;padding:0 6px;height:24px;border:1px solid color-mix(in srgb,#a78bfa 45%,var(--line));border-radius:5px;background:color-mix(in srgb,#a78bfa 10%,transparent)" title="Asimetrik OI + Alış/Satış Baskınlığı (≥%56) + Balina Emilimi (≥1.6x hacim/fitil) üçlüsünden en az 2/3 teyit; 3/3 ise ★ A+ Kurumsal">
-                          <input type="checkbox" id="scFvgSmcFlowChk" checked style="margin:0;accent-color:#a78bfa"> Akış/Balina (2/3)
+                        <label style="display:inline-flex;align-items:center;gap:4px;font:600 10.5px/1 var(--font);color:#a78bfa;cursor:pointer;padding:0 6px;height:24px;border:1px solid color-mix(in srgb,#a78bfa 45%,var(--line));border-radius:5px;background:color-mix(in srgb,#a78bfa 10%,transparent)" title="Ağırlıklı Akış/Balina puanlama: 3/3 = 1.5x ★ A+ Kurumsal, 2/3 = 1.0x Standart, güçlü SMC/Retest/MTF ile 1/3 = 0.5x Kademeli">
+                          <input type="checkbox" id="scFvgSmcFlowChk" checked style="margin:0;accent-color:#a78bfa"> Akış/Balina
+                        </label>
+                        <label style="display:inline-flex;align-items:center;gap:4px;font:600 10.5px/1 var(--font);color:#2dd4bf;cursor:pointer;padding:0 6px;height:24px;border:1px solid color-mix(in srgb,#2dd4bf 45%,var(--line));border-radius:5px;background:color-mix(in srgb,#2dd4bf 10%,transparent)" title="FVG %50 orta nokta (CE) geri çekilme + fitil/hacim reddi ile daha dar stop ve yüksek R:R girişi">
+                          <input type="checkbox" id="scFvgSmcRetestChk" checked style="margin:0;accent-color:#2dd4bf"> FVG %50 Retest
+                        </label>
+                        <label style="display:inline-flex;align-items:center;gap:4px;font:600 10.5px/1 var(--font);color:#38bdf8;cursor:pointer;padding:0 6px;height:24px;border:1px solid color-mix(in srgb,#38bdf8 45%,var(--line));border-radius:5px;background:color-mix(in srgb,#38bdf8 10%,transparent)" title="4S FVG bölgesi içinde 1S/15d CHoCH/BOS mikro kırılımıyla erken sniper girişi">
+                          <input type="checkbox" id="scFvgSmcMtfChk" checked style="margin:0;accent-color:#38bdf8"> 1S MTF Tetik
+                        </label>
+                        <label style="display:inline-flex;align-items:center;gap:4px;font:600 10.5px/1 var(--font);color:#f472b6;cursor:pointer;padding:0 6px;height:24px;border:1px solid color-mix(in srgb,#f472b6 45%,var(--line));border-radius:5px;background:color-mix(in srgb,#f472b6 10%,transparent)" title="Aşırı Funding Rate (>+0.05% Long / <-0.03% Short) ve BTC 4S Sert Rejim ters yönlü işlemleri veto eder">
+                          <input type="checkbox" id="scFvgSmcShieldChk" checked style="margin:0;accent-color:#f472b6"> FR+BTC Kalkan
                         </label>
                         <label style="display:inline-flex;align-items:center;gap:4px;font:600 10.5px/1 var(--font);color:#f59e0b;cursor:pointer;padding:0 6px;height:24px;border:1px solid color-mix(in srgb,#f59e0b 40%,var(--line));border-radius:5px;background:color-mix(in srgb,#f59e0b 8%,transparent)" title="Taze BSL Sweep sonrası Long, SSL Sweep sonrası Short girişlerini engeller">
                           <input type="checkbox" id="scFvgSmcTrapChk" checked style="margin:0;accent-color:#f59e0b"> Tuzak Vetosu
@@ -5303,7 +5314,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                     </div>
                     <div class="sc-ai-exit-strip">
                       <span><b>🛡️ Birleşik Kapatma &amp; Koruma:</b></span>
-                      <span><b>SMC + Akış:</b> Tuzak Vetosu · BSL/SSL ≥1.2R · Asimetrik OI + Baskınlık + Balina (2/3)</span>
+                      <span><b>SMC + MTF + Kalkan:</b> FVG %50 Retest · 4S+1S MTF · FR+BTC Kalkan · Ağırlıklı Boyut (0.5x/1x/1.5x)</span>
                       <span><b>SL:</b> Yapısal (Süpürme 0.618 / Teyitli Pivot / ATR+FVG)</span>
                       <span><b>Kâr Koruma:</b> +1.5R → SL Başabaş (BE)</span>
                       <span><b>Çıkış:</b> Ters FVG (%45–60 Retrace veya Dip/Tepe Kırılımı)</span>
@@ -5798,7 +5809,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
     <div id="favSearchSug" class="symbol-suggestions hidden"></div>
   </div>
   <div class="row" style="justify-content:space-between;font-size:10px;color:var(--muted);margin-bottom:4px">
-    <span>Parite · Son Fiyat · 24s %</span><span id="favCntTxt" class="mono">0 / 25</span>
+    <span>Parite · Son Fiyat · TSİ 03:00 %</span><span id="favCntTxt" class="mono">0 / 25</span>
   </div>
   <div id="favPairsList" style="max-height:220px;overflow:auto"></div>
 </div>
@@ -8948,8 +8959,8 @@ const WL_COLS = [
   { id:'sym', lbl:'Parite', desc:'İşlem çifti ve canlı seans durumu' },
   { id:'sig', lbl:'Al/Sat', desc:'Açık göstergelerin aktif zaman dilimindeki Al/Sat durumu' },
   { id:'price', lbl:'Son', desc:'Anlık son işlem fiyatı' },
-  { id:'pct', lbl:'Değişim%', desc:'Günlük yüzdesel fiyat değişimi' },
-  { id:'change', lbl:'Değişim', desc:'24 saatlik mutlak fiyat değişimi' },
+  { id:'pct', lbl:'Değişim%', desc:'Türkiye saati 03:00 (00:00 UTC) referanslı günlük yüzdesel fiyat değişimi' },
+  { id:'change', lbl:'Değişim', desc:'Türkiye saati 03:00 (00:00 UTC) referanslı günlük mutlak fiyat değişimi' },
   { id:'volume', lbl:'Hacim', desc:'24 saatlik kotasyon hacmi' },
   { id:'funding', lbl:'FR%', desc:'Vadeli piyasa fonlama oranı. Aralık seçiliyse yüzde puan değişimi gösterilir.' },
   { id:'oi', lbl:'OI%', desc:'Seçilen aralıktaki açık pozisyon değişimi' },
@@ -11869,7 +11880,9 @@ function* drawChart() {
         details:'Hyperliquid açık pozisyonlarının tasfiye fiyat aralıkları'}
     };
     const haveIndicators = renderChartIndicators(indicatorValues,pineResults,pineS,hov);
-    { const st = state.set.stat || {}, hb = bars[hov] || last, pb = bars[hov - 1] || hb, chg = hb.c - pb.c, chp = pb.c ? chg / pb.c * 100 : 0, cc = chg >= 0 ? 'var(--up)' : 'var(--down)';
+    { const st = state.set.stat || {}, hb = bars[hov] || last, pb = bars[hov - 1] || hb;
+      const u3Stat = !tracking && typeof getUtc3ChangeInfo === 'function' ? getUtc3ChangeInfo(curSym.s, hb.c, bars) : null;
+      const chg = u3Stat ? u3Stat.chg : (hb.c - pb.c), chp = u3Stat ? u3Stat.pct : (pb.c ? chg / pb.c * 100 : 0), cc = chg >= 0 ? 'var(--up)' : 'var(--down)';
       const mk = !replay.active && marketFeedOnline && isSessionOpen(curSym);
       const nm = st.titleMode === 'sym' ? curSym.s : st.titleMode === 'desc' ? ((curSym.n || curSym.s) + ' · ' + (curSym.cat || '')) : (curSym.n || curSym.s);
       let sh = '';
@@ -11883,7 +11896,7 @@ function* drawChart() {
       if (st.vals && !tracking) sh += `<span>K <b style="color:${cc}">${fmt(hb.c, d)}</b></span>`;
       if (st.chg) sh += `<span style="color:${cc}">${chg >= 0 ? '+' : ''}${fmt(chg, d)} (${chp >= 0 ? '+' : ''}${chp.toFixed(2)}%)</span>`;
       if (st.vol) sh += `<span>Hcm <b>${fmtVol(hb.v || 0)}</b></span>`;
-      if (st.dayChg) { const o0 = bars.slice(-Math.max(2, Math.round(864e5 / curTf.ms)))[0]; if (o0) { const dp = (last.c / o0.o - 1) * 100; sh += `<span style="color:${dp >= 0 ? 'var(--up)' : 'var(--down)'}">24s ${dp >= 0 ? '+' : ''}${dp.toFixed(2)}%</span>`; } }
+      if (st.dayChg) { const u3d = typeof getUtc3ChangeInfo === 'function' ? getUtc3ChangeInfo(curSym.s, last.c, bars) : null; if (u3d) { const dp = u3d.pct; sh += `<span style="color:${dp >= 0 ? 'var(--up)' : 'var(--down)'}">TSİ 03:00 ${dp >= 0 ? '+' : ''}${dp.toFixed(2)}%</span>`; } }
       if (st.buySell) sh += `<button type="button" class="st-bs sell" data-bs="sell" aria-label="Sanal satış emri">SAT ${fmt(last.c, d)}</button><button type="button" class="st-bs buy" data-bs="buy" aria-label="Sanal alış emri">AL ${fmt(last.c, d)}</button>`;
       const lg2 = $('#legend'); lg2.classList.toggle('hide-pt', st.inds === false); lg2.classList.toggle('hide-pv', st.indVals === false || !tracking);
       const showLegend = state.set.showLegend !== false;
@@ -16606,7 +16619,8 @@ function renderFavPop() {
   $('#favPairsList').innerHTML = fl.pairs.length ? fl.pairs.map(sym => {
     const sObj = resolveSym(sym), t = T[sObj.s];
     const pTxt = t && t.live ? watchPriceLabel(fmtWatchPrice(t.price, sObj.d)) : '--';
-    const ch = t && t.live && t.open ? (t.price / t.open - 1) * 100 : null;
+    const u3Fav = typeof getUtc3ChangeInfo === 'function' ? getUtc3ChangeInfo(sObj.s, t?.live ? t.price : NaN) : null;
+    const ch = u3Fav ? u3Fav.pct : (t && t.live && t.open ? (t.price / t.open - 1) * 100 : null);
     return `<div class="pop-item" data-fl-open="${esc(sObj.s)}" style="padding:5px 7px">
       <span style="display:flex;align-items:center;gap:5px"><b class="mono">${esc(sObj.s)}</b>${sdotHtml(sObj)}</span>
       <span class="row" style="gap:6px;flex-wrap:nowrap">
@@ -17948,7 +17962,7 @@ $('#studioMetrics').onclick=()=>{
   const rows=[
     ['Son fiyat',price(last?.c)],['Açılış',price(last?.o)],['Yüksek',price(last?.h)],['Düşük',price(last?.l)],
     ['Mum hacmi',Number.isFinite(last?.v) ? fmtVol(last.v) : '—'],
-    ['24 saatlik değişim',quote?.live && quote.open>0 && Number.isFinite(quote.price) ? ((quote.price/quote.open-1)*100).toFixed(2)+'%' : '—'],
+    ['Günlük değişim (TSİ 03:00)',(() => { const u3m = typeof getUtc3ChangeInfo === 'function' ? getUtc3ChangeInfo(curSym.s, quote?.live ? quote.price : last?.c, bars) : null; return u3m ? (u3m.pct>=0?'+':'')+u3m.pct.toFixed(2)+'%' : '—'; })()],
     ['Kaynak',chartFeedName()]
   ];
   $('#referenceMetricsSymbol').textContent=curSym.s+' · '+curTf.lbl;
@@ -22086,7 +22100,11 @@ function getWlVal(sym, col) {
   if (col === 'sym') return s.s;
   if (col === 'sig') { const g = wlSignals.get(s.s); return !g ? null : g.side==='AL'?2:g.side==='SAT'?-2:0; }
   if (col === 'price') return t && t.live ? t.price : null;
-  if (col==='pct' || col==='change') return t?.live && t.open>0 ? (col==='pct' ? (t.price/t.open-1)*100 : t.price-t.open) : null;
+  if (col==='pct' || col==='change') {
+    const u3w = typeof getUtc3ChangeInfo === 'function' ? getUtc3ChangeInfo(s.s, t?.live ? t.price : NaN) : null;
+    if (u3w) return col==='pct' ? u3w.pct : u3w.chg;
+    return t?.live && t.open>0 ? (col==='pct' ? (t.price/t.open-1)*100 : t.price-t.open) : null;
+  }
   if (col==='volume') return t?.live && t.q>0 ? t.q : null;
   if (col==='funding' && state.watchMetricPeriods?.funding) return m['funding_'+state.watchMetricPeriods.funding] ?? null;
   if (col==='oi') return m['oi_'+(state.watchMetricPeriods?.oi || '4')] ?? null;
@@ -30564,10 +30582,34 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       updateRightRailAlarmBadge(false);
       return;
     }
+    const isHitOpenedByBot = (h, alObj) => {
+      if (!h || !h.sym) return false;
+      if (h.openedTrade === true) return true;
+      const symK = normPairKey(h.sym);
+      const bTag = alObj?.bot ? alObj.bot : (alObj?.name ? String(alObj.name).trim().slice(0, 10) : 'ARSI');
+      return Array.isArray(state.journal) && state.journal.some(r =>
+        r && r.source === 'ai_sim' && r.status === 'open' &&
+        normPairKey(r.sym) === symK && (!r.botTag || r.botTag === bTag)
+      );
+    };
     alarmsGrid.innerHTML = radarAlarms.map(al => {
-      const rawHits = Array.isArray(al.hits) ? al.hits : [];
+      const isBotAlarm = Boolean(al.bot || al.aiEnabled);
+      const showScoredOnly = isBotAlarm && al.showScoredOnly === true; // Varsayılan olarak kapalı (false)
+      const allPool = Array.isArray(al.allBotHits) && al.allBotHits.length
+        ? al.allBotHits
+        : (Array.isArray(al.hits) ? al.hits : []);
+      let rawHits = Array.isArray(al.hits) ? al.hits : [];
+      let openedCnt = rawHits.length;
+      let scoredOnlyCnt = 0;
+      if (isBotAlarm) {
+        const openedPool = allPool.filter(h => isHitOpenedByBot(h, al));
+        const scoredNotOpened = allPool.filter(h => !isHitOpenedByBot(h, al) && (Number(h.aiConfidence) > 0 || Number.isFinite(Number(h.aiScore))));
+        openedCnt = openedPool.length;
+        scoredOnlyCnt = scoredNotOpened.length;
+        rawHits = showScoredOnly ? scoredNotOpened : openedPool;
+      }
       const hits = sortAndFilterHits(rawHits);
-      const cnt = al.triggeredCount || rawHits.length || 0;
+      const cnt = isBotAlarm ? (showScoredOnly ? scoredOnlyCnt : openedCnt) : (al.triggeredCount || rawHits.length || 0);
       const vTfs = al.volTfs || colTfCfg.vol.slots;
       const oTfs = al.oiTfs || colTfCfg.oi.slots;
       const fTfs = al.frTfs || colTfCfg.funding.slots;
@@ -30606,8 +30648,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
           const rankBadge = (h.aiRank >= 1 && h.aiRank <= 3 && (aiEv.decision === 'AL' || aiEv.decision === 'SAT') && aiEv.grade !== 'VETO')
             ? `<span class="sc-badge ai-rank" title="Top-3 AI Öncelik Sırası">#${h.aiRank}</span>` : '';
           const aiLbl = aiEv.grade === 'VETO' ? `VETO` : `${aiEv.grade === 'A+' ? 'A+ ' : ''}AI ${aiEv.decision} %${aiEv.confidence}`;
-          const aiCell = (al.aiEnabled || hasArmedAiAlarmFor(h.sym, al.id))
-            ? `${rankBadge}<span class="sc-badge ${aiCls}" title="${esc(aiEv.summary)}">${aiLbl}</span>`
+          const aiCell = (al.bot || al.aiEnabled || hasArmedAiAlarmFor(h.sym, al.id))
+            ? `${rankBadge}<span class="sc-badge ${aiCls}" title="${esc(aiEv.summary || '')}">${aiLbl}</span>`
             : '';
           const isFav = isPairInAnyWatchlist(h.sym);
           const isArmed = hasArmedAiAlarmFor(h.sym, al.id);
@@ -30628,12 +30670,19 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
             <div class="sc-g span4"><div class="sc-hit-right"><span class="sc-hit-badges">${okCell}${aiCell}</span></div></div>
           </div>`;
         }).join('')
-        : '<div class="sc-hit-empty">Bu alarm kriterlerini sağlayan parite henüz bulunamadı (▶ ile hemen tarayabilirsiniz).</div>';
+        : `<div class="sc-hit-empty">${isBotAlarm
+          ? (showScoredOnly
+            ? 'İşlem açılmadan puanlanan parite henüz yok (▶ ile tarama çalıştırabilirsiniz).'
+            : `Bu botun aktif işlem açtığı parite henüz yok${scoredOnlyCnt > 0 ? ` · Puanlanan ${scoredOnlyCnt} pariteyi görmek için bot adının solundaki + butonuna basın` : ' (▶ ile hemen tarayabilirsiniz)'}.`)
+          : 'Bu alarm kriterlerini sağlayan parite henüz bulunamadı (▶ ile hemen tarayabilirsiniz).'}</div>`;
+      const plusBtn = isBotAlarm
+        ? `<button type="button" class="sc-bot-plus-btn${showScoredOnly ? ' on' : ''}" data-al-act="toggle-scored" title="${showScoredOnly ? `Sadece işlem açılan paritelere dön (${openedCnt} işlem)` : `İşlem açılmayan ancak puanlanan pariteleri göster (${scoredOnlyCnt} parite)`}" aria-pressed="${showScoredOnly ? 'true' : 'false'}">${showScoredOnly ? '−' : '+'}</button>`
+        : '';
 
       return `<div class="sc-alarm-block${al.open ? ' open' : ''}" data-alarm-id="${esc(al.id)}">
         <div class="sc-alarm-sum" data-toggle-open="1">
-          <div class="sc-g name-col" title="${esc(al.name)}"><span class="sc-alarm-chev">▸</span><span>${esc(al.name)}</span></div>
-          <div class="sc-g"><span class="sc-alarm-cnt${cnt > 0 ? ' hit' : ''}">${cnt} · ${esc(al.quote || 'Tümü')}</span></div>
+          <div class="sc-g name-col" title="${esc(al.name)}"><span class="sc-alarm-chev">▸</span>${plusBtn}<span>${esc(al.name)}</span></div>
+          <div class="sc-g" title="${isBotAlarm ? `İşlem Açılan: ${openedCnt} · Puanlanan (İşlemsiz): ${scoredOnlyCnt}` : ''}"><span class="sc-alarm-cnt${cnt > 0 ? ' hit' : ''}">${cnt} · ${esc(al.quote || 'Tümü')}</span></div>
           <div class="sc-g" title="${esc(al.exchangeLabel)}">${esc(al.exchangeLabel)}</div>
           <div class="sc-g" title="${esc(al.listLabel || 'Tümü')}">${esc(al.listLabel || 'Tümü')}</div>
           <div class="sc-g">${esc(shortTf(al.tf))}</div>
@@ -30693,7 +30742,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
 
   function getBtcRegimeState() {
     const t = (typeof T !== 'undefined' && (T['BTCUSDT'] || T['BTCUSDT.P'])) || null;
-    const chg24 = Number(t?.chg ?? t?.pct ?? t?.P);
+    const u3Btc = typeof getUtc3ChangeInfo === 'function' ? getUtc3ChangeInfo(T['BTCUSDT'] ? 'BTCUSDT' : 'BTCUSDT.P', t?.live ? t.price : NaN) : null;
+    const chg24 = Number(u3Btc ? u3Btc.pct : (t?.chg ?? t?.pct ?? t?.P));
     if (Number.isFinite(chg24)) {
       if (chg24 <= -4.5) return { label: 'SERT DÜŞÜŞ', chg24, bearVeto: true, bullVeto: false };
       if (chg24 >= 4.5) return { label: 'SERT YÜKSELİŞ', chg24, bearVeto: false, bullVeto: true };
@@ -32037,6 +32087,9 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         bslen: 10,
         oiMode: 'AUTO',
         flowFilter: true,
+        retestEntry: true,
+        mtfTrigger: true,
+        shieldFilter: true,
         trapVeto: true,
         liqRoomCheck: true,
         beEnabled: true,
@@ -32138,7 +32191,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     let lastSweepBSLBar = -999, lastSweepSSLBar = -999;
     let lastMSSUpBar = -999, lastMSSDownBar = -999;
     let lastSmcUpMssBar = -999, lastSmcDownMssBar = -999;
-    let trapVetoCount = 0, smcAplusCount = 0, flow3of3Count = 0, flowBlockedCount = 0;
+    let trapVetoCount = 0, smcAplusCount = 0, flow3of3Count = 0, flowBlockedCount = 0, retestEntryCount = 0, mtfSniperCount = 0, shieldVetoCount = 0;
     let lastWhaleBullBar = -999, lastWhaleBearBar = -999;
 
     let lastPivLo = NaN, lastPivLoBar = -999, lastPivHi = NaN, lastPivHiBar = -999;
@@ -32257,14 +32310,34 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         oiRising = vRatio3 >= 1.05;
       }
 
-      // 2/3 Kurumsal Akış & Balina Kapısı
-      const evalFlowGate = (side) => {
+      // Funding Rate + BTC 4S Rejimi Kalkanı (canlı son bar penceresinde aktif)
+      const evalShield = (side) => {
+        if (cfg.shieldFilter === false || i < n - 6) return { ok: true, reason: '' };
+        const fr = Number(opts?.liveFunding);
+        if (Number.isFinite(fr)) {
+          if (side === 1 && fr > 0.0005) return { ok: false, reason: `Aşırı Pozitif FR (+${(fr * 100).toFixed(3)}%)` };
+          if (side === -1 && fr < -0.0003) return { ok: false, reason: `Aşırı Negatif FR (${(fr * 100).toFixed(3)}%)` };
+        }
+        const btcReg = opts?.btcRegime;
+        const symUpper = String(opts?.symbol || '').toUpperCase();
+        const isBtcSym = symUpper.startsWith('BTC');
+        if (btcReg && !isBtcSym) {
+          if (side === 1 && btcReg.bearVeto) return { ok: false, reason: `BTC Sert Düşüş Kalkanı (${Number(btcReg.chg24 || 0).toFixed(1)}%)` };
+          if (side === -1 && btcReg.bullVeto) return { ok: false, reason: `BTC Sert Yükseliş Kalkanı (+${Number(btcReg.chg24 || 0).toFixed(1)}%)` };
+        }
+        return { ok: true, reason: '' };
+      };
+
+      // Ağırlıklı Kurumsal Akış & Balina Puanlama + Kademeli Boyut (0.5x / 1.0x / 1.5x)
+      const evalFlowGate = (side, isStructStrong = false) => {
         const oiOk = side === 1 ? oiLongOk : oiShortOk;
         const domOk = side === 1 ? (buyDomPct >= 56) : (sellDomPct >= 56);
         const whaleOk = side === 1 ? whaleBullRecent : whaleBearRecent;
         const hits = (oiOk ? 1 : 0) + (domOk ? 1 : 0) + (whaleOk ? 1 : 0);
-        const pass = cfg.flowFilter ? (hits >= 2) : oiOk;
-        return { pass, hits, oiOk, domOk, whaleOk, domPct: side === 1 ? buyDomPct : sellDomPct, oiChgPct };
+        const pass = cfg.flowFilter ? (hits >= 2 || (hits >= 1 && isStructStrong)) : (oiOk || isStructStrong);
+        const sizeMult = hits === 3 ? 1.5 : hits === 2 ? 1.0 : 0.5;
+        const qualityScore = Math.min(99, 45 + (isStructStrong ? 15 : 5) + (hits === 3 ? 30 : hits === 2 ? 22 : hits === 1 ? 10 : 0) + (cfg.shieldFilter !== false ? 8 : 0));
+        return { pass, hits, oiOk, domOk, whaleOk, sizeMult, qualityScore, domPct: side === 1 ? buyDomPct : sellDomPct, oiChgPct };
       };
 
       // SMC A+ Trend Başlangıcı (Sweep → İç MSS → Geçerli FVG, aynı MSS'den tek sinyal)
@@ -32372,23 +32445,33 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         continue;
       }
 
-      // A) Bekleyen FVG 4S kırılım girişi (Hibrit modda Tuzak Vetosu + Dış Likidite kontrolü)
+      // A) Bekleyen FVG 4S kırılım veya FVG %50 Retest (CE) girişi
       if (lWait && i > lWait.bar) {
         const preInv = lWait.structStop && lows[i] <= lWait.stop;
+        const barRangeL = Math.max(highs[i] - lows[i], 1e-12);
+        const lowWickPct = (Math.min(opens[i], closes[i]) - lows[i]) / barRangeL;
+        const isRetestLong = cfg.retestEntry !== false && Number.isFinite(lWait.fvgMid)
+          && lows[i] <= lWait.fvgMid && lows[i] > lWait.stop
+          && closes[i] > lWait.fvgMid && closes[i] > opens[i]
+          && (lowWickPct >= 0.25 || volRatio >= 1.15);
+        const isBreakLong = closes[i] >= lWait.fvgHigh;
         if (arsiSide !== 1 || preInv || bearFVG || (i - lWait.bar) >= ttl) {
           lWait = null;
-        } else if (closes[i] >= lWait.fvgHigh) {
-          const fl = evalFlowGate(1);
+        } else if (isBreakLong || isRetestLong) {
+          const sh = evalShield(1);
+          const fl = evalFlowGate(1, isRetestLong);
           if (trapVetoLong) { trapVetoCount++; lWait = null; }
+          else if (!sh.ok) { shieldVetoCount++; }
           else if (!fl.pass) { flowBlockedCount++; }
           else if (liqRoomOk(1, closes[i], lWait.stop)) {
-            const sTag = fl.hits === 3 ? '★ A+ Kurumsal' : lWait.setupTag;
+            if (isRetestLong) retestEntryCount++;
+            const sTag = fl.hits === 3 ? '★ A+ Kurumsal' : (isRetestLong ? 'FVG %50 Retest' : lWait.setupTag);
             if (fl.hits === 3) flow3of3Count++;
             pos = {
               side: 1, entry: closes[i], initStop: lWait.stop, stop: lWait.stop, entryBar: i,
-              setupTag: sTag, stopKind: lWait.stopKind, beArmed: false, exitArmed: false, exit45: NaN, exitExt: NaN, needDir: false, exitBar: -1
+              setupTag: sTag, stopKind: lWait.stopKind, sizeMult: fl.sizeMult, beArmed: false, exitArmed: false, exit45: NaN, exitExt: NaN, needDir: false, exitBar: -1
             };
-            if (i >= n - 2) lastEntryEvent = { side: 'LONG', barIdx: i, entry: pos.entry, stop: pos.stop, stopKind: pos.stopKind, setupTag: pos.setupTag, flowHits: fl.hits, domPct: fl.domPct, whaleOk: fl.whaleOk, oiChgPct: fl.oiChgPct, preset: pr.tag, atr: atrV, oiRising: fl.oiOk, oiSource, bslLevel, sslLevel };
+            if (i >= n - 4) lastEntryEvent = { side: 'LONG', barIdx: i, entry: pos.entry, stop: pos.stop, stopKind: pos.stopKind, setupTag: pos.setupTag, flowHits: fl.hits, sizeMult: fl.sizeMult, qualityScore: fl.qualityScore, domPct: fl.domPct, whaleOk: fl.whaleOk, oiChgPct: fl.oiChgPct, preset: pr.tag, atr: atrV, oiRising: fl.oiOk, oiSource, bslLevel, sslLevel };
             lWait = null;
             continue;
           }
@@ -32396,20 +32479,30 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       }
       if (sWait && i > sWait.bar) {
         const preInv = sWait.structStop && highs[i] >= sWait.stop;
+        const barRangeS = Math.max(highs[i] - lows[i], 1e-12);
+        const upWickPct = (highs[i] - Math.max(opens[i], closes[i])) / barRangeS;
+        const isRetestShort = cfg.retestEntry !== false && Number.isFinite(sWait.fvgMid)
+          && highs[i] >= sWait.fvgMid && highs[i] < sWait.stop
+          && closes[i] < sWait.fvgMid && closes[i] < opens[i]
+          && (upWickPct >= 0.25 || volRatio >= 1.15);
+        const isBreakShort = closes[i] <= sWait.fvgLow;
         if (arsiSide !== -1 || preInv || bullFVG || (i - sWait.bar) >= ttl) {
           sWait = null;
-        } else if (closes[i] <= sWait.fvgLow) {
-          const fl = evalFlowGate(-1);
+        } else if (isBreakShort || isRetestShort) {
+          const sh = evalShield(-1);
+          const fl = evalFlowGate(-1, isRetestShort);
           if (trapVetoShort) { trapVetoCount++; sWait = null; }
+          else if (!sh.ok) { shieldVetoCount++; }
           else if (!fl.pass) { flowBlockedCount++; }
           else if (liqRoomOk(-1, closes[i], sWait.stop)) {
-            const sTag = fl.hits === 3 ? '★ A+ Kurumsal' : sWait.setupTag;
+            if (isRetestShort) retestEntryCount++;
+            const sTag = fl.hits === 3 ? '★ A+ Kurumsal' : (isRetestShort ? 'FVG %50 Retest' : sWait.setupTag);
             if (fl.hits === 3) flow3of3Count++;
             pos = {
               side: -1, entry: closes[i], initStop: sWait.stop, stop: sWait.stop, entryBar: i,
-              setupTag: sTag, stopKind: sWait.stopKind, beArmed: false, exitArmed: false, exit45: NaN, exitExt: NaN, needDir: false, exitBar: -1
+              setupTag: sTag, stopKind: sWait.stopKind, sizeMult: fl.sizeMult, beArmed: false, exitArmed: false, exit45: NaN, exitExt: NaN, needDir: false, exitBar: -1
             };
-            if (i >= n - 2) lastEntryEvent = { side: 'SHORT', barIdx: i, entry: pos.entry, stop: pos.stop, stopKind: pos.stopKind, setupTag: pos.setupTag, flowHits: fl.hits, domPct: fl.domPct, whaleOk: fl.whaleOk, oiChgPct: fl.oiChgPct, preset: pr.tag, atr: atrV, oiRising: fl.oiOk, oiSource, bslLevel, sslLevel };
+            if (i >= n - 4) lastEntryEvent = { side: 'SHORT', barIdx: i, entry: pos.entry, stop: pos.stop, stopKind: pos.stopKind, setupTag: pos.setupTag, flowHits: fl.hits, sizeMult: fl.sizeMult, qualityScore: fl.qualityScore, domPct: fl.domPct, whaleOk: fl.whaleOk, oiChgPct: fl.oiChgPct, preset: pr.tag, atr: atrV, oiRising: fl.oiOk, oiSource, bslLevel, sslLevel };
             sWait = null;
             continue;
           }
@@ -32418,10 +32511,12 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
 
       // B) Yeni kurulum / A+ SMC Trend Başlangıcı erken giriş
       if (!pos && !lWait && !sWait) {
-        // Öncelik 1: SMC A+ Trend Başlangıcı (Sweep → İç MSS → Geçerli FVG + 2/3 Akış/Balina + ARSI/VWMA)
+        // Öncelik 1: SMC A+ Trend Başlangıcı (Sweep → İç MSS → Geçerli FVG + Kalkan + Ağırlıklı Akış)
         if (smcSignalUp && (arsiSide === 1 || vwmaSide === 1) && (cfg.stopMode !== 'Sadece Süpürme 0,618' || longFibOk)) {
-          const fl = evalFlowGate(1);
-          if (!fl.pass) { flowBlockedCount++; }
+          const sh = evalShield(1);
+          const fl = evalFlowGate(1, true);
+          if (!sh.ok) { shieldVetoCount++; }
+          else if (!fl.pass) { flowBlockedCount++; }
           else {
             const entLvl = highs[i - 1] - (highs[i - 1] - lows[i - 1]) * pr.retrPct;
             const stp = selLongFib ? lastLongFib : selLongPiv ? longPivSl : Math.min((opens[i - 2] + closes[i - 2]) / 2, entLvl - atrV * pr.stopAtrMult);
@@ -32432,15 +32527,17 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
               if (fl.hits === 3) flow3of3Count++;
               pos = {
                 side: 1, entry: closes[i], initStop: stp, stop: stp, entryBar: i,
-                setupTag: fl.hits === 3 ? '★ A+ Kurumsal' : '★ SMC A+ Başlangıç', stopKind: sKind, beArmed: false, exitArmed: false, exit45: NaN, exitExt: NaN, needDir: false, exitBar: -1
+                setupTag: fl.hits === 3 ? '★ A+ Kurumsal' : '★ SMC A+ Başlangıç', stopKind: sKind, sizeMult: fl.sizeMult, beArmed: false, exitArmed: false, exit45: NaN, exitExt: NaN, needDir: false, exitBar: -1
               };
-              if (i >= n - 2) lastEntryEvent = { side: 'LONG', barIdx: i, entry: pos.entry, stop: pos.stop, stopKind: pos.stopKind, setupTag: pos.setupTag, flowHits: fl.hits, domPct: fl.domPct, whaleOk: fl.whaleOk, oiChgPct: fl.oiChgPct, preset: pr.tag, atr: atrV, oiRising: fl.oiOk, oiSource, bslLevel, sslLevel };
+              if (i >= n - 4) lastEntryEvent = { side: 'LONG', barIdx: i, entry: pos.entry, stop: pos.stop, stopKind: pos.stopKind, setupTag: pos.setupTag, flowHits: fl.hits, sizeMult: fl.sizeMult, qualityScore: fl.qualityScore, domPct: fl.domPct, whaleOk: fl.whaleOk, oiChgPct: fl.oiChgPct, preset: pr.tag, atr: atrV, oiRising: fl.oiOk, oiSource, bslLevel, sslLevel };
               continue;
             }
           }
         } else if (smcSignalDown && (arsiSide === -1 || vwmaSide === -1) && (cfg.stopMode !== 'Sadece Süpürme 0,618' || shortFibOk)) {
-          const fl = evalFlowGate(-1);
-          if (!fl.pass) { flowBlockedCount++; }
+          const sh = evalShield(-1);
+          const fl = evalFlowGate(-1, true);
+          if (!sh.ok) { shieldVetoCount++; }
+          else if (!fl.pass) { flowBlockedCount++; }
           else {
             const entLvl = lows[i - 1] + (highs[i - 1] - lows[i - 1]) * pr.retrPct;
             const stp = selShortFib ? lastShortFib : selShortPiv ? shortPivSl : Math.max((opens[i - 2] + closes[i - 2]) / 2, entLvl + atrV * pr.stopAtrMult);
@@ -32451,32 +32548,91 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
               if (fl.hits === 3) flow3of3Count++;
               pos = {
                 side: -1, entry: closes[i], initStop: stp, stop: stp, entryBar: i,
-                setupTag: fl.hits === 3 ? '★ A+ Kurumsal' : '★ SMC A+ Başlangıç', stopKind: sKind, beArmed: false, exitArmed: false, exit45: NaN, exitExt: NaN, needDir: false, exitBar: -1
+                setupTag: fl.hits === 3 ? '★ A+ Kurumsal' : '★ SMC A+ Başlangıç', stopKind: sKind, sizeMult: fl.sizeMult, beArmed: false, exitArmed: false, exit45: NaN, exitExt: NaN, needDir: false, exitBar: -1
               };
-              if (i >= n - 2) lastEntryEvent = { side: 'SHORT', barIdx: i, entry: pos.entry, stop: pos.stop, stopKind: pos.stopKind, setupTag: pos.setupTag, flowHits: fl.hits, domPct: fl.domPct, whaleOk: fl.whaleOk, oiChgPct: fl.oiChgPct, preset: pr.tag, atr: atrV, oiRising: fl.oiOk, oiSource, bslLevel, sslLevel };
+              if (i >= n - 4) lastEntryEvent = { side: 'SHORT', barIdx: i, entry: pos.entry, stop: pos.stop, stopKind: pos.stopKind, setupTag: pos.setupTag, flowHits: fl.hits, sizeMult: fl.sizeMult, qualityScore: fl.qualityScore, domPct: fl.domPct, whaleOk: fl.whaleOk, oiChgPct: fl.oiChgPct, preset: pr.tag, atr: atrV, oiRising: fl.oiOk, oiSource, bslLevel, sslLevel };
               continue;
             }
           }
         }
 
-        // Öncelik 2 (Hibrit Mod): FVG 4S Devam Kurulumu (Tuzak Vetosu korumalı)
+        // Öncelik 2 (Hibrit Mod): FVG 4S Devam / %50 Retest Kurulumu (Tuzak Vetosu + FVG CE orta noktası)
         if (cfg.smcMode !== 'Sadece SMC') {
-          if (bullFVG && (oiLongOk || (cfg.flowFilter && buyDomPct >= 56 && whaleBullRecent)) && vwmaSide === 1 && arsiSide === 1 && (cfg.stopMode !== 'Sadece Süpürme 0,618' || longFibOk)) {
+          if (bullFVG && (oiLongOk || (cfg.flowFilter && (buyDomPct >= 56 || whaleBullRecent))) && vwmaSide === 1 && arsiSide === 1 && (cfg.stopMode !== 'Sadece Süpürme 0,618' || longFibOk)) {
             if (trapVetoLong) { trapVetoCount++; }
             else {
               const entLvl = highs[i - 1] - (highs[i - 1] - lows[i - 1]) * pr.retrPct;
               const stp = selLongFib ? lastLongFib : selLongPiv ? longPivSl : Math.min((opens[i - 2] + closes[i - 2]) / 2, entLvl - atrV * pr.stopAtrMult);
               const sKind = selLongFib ? 'Süpürme 0.618' : selLongPiv ? 'Teyitli Pivot' : 'ATR+FVG';
-              lWait = { fvgHigh: highs[i], entryLevel: entLvl, stop: stp, structStop: selLongFib || selLongPiv, bar: i, setupTag: 'FVG Devam', stopKind: sKind, preset: pr.tag, atr: atrV };
+              const fvgLo = highs[i - 2], fvgHi = lows[i], fvgMid = (fvgLo + fvgHi) / 2;
+              lWait = { fvgLow: fvgLo, fvgHigh: highs[i], fvgMid, entryLevel: entLvl, stop: stp, structStop: selLongFib || selLongPiv, bar: i, setupTag: 'FVG Devam', stopKind: sKind, preset: pr.tag, atr: atrV, flowHits: (oiLongOk?1:0)+(buyDomPct>=56?1:0)+(whaleBullRecent?1:0), domPct: buyDomPct, whaleOk: whaleBullRecent, oiChgPct };
             }
-          } else if (bearFVG && (oiShortOk || (cfg.flowFilter && sellDomPct >= 56 && whaleBearRecent)) && vwmaSide === -1 && arsiSide === -1 && (cfg.stopMode !== 'Sadece Süpürme 0,618' || shortFibOk)) {
+          } else if (bearFVG && (oiShortOk || (cfg.flowFilter && (sellDomPct >= 56 || whaleBearRecent))) && vwmaSide === -1 && arsiSide === -1 && (cfg.stopMode !== 'Sadece Süpürme 0,618' || shortFibOk)) {
             if (trapVetoShort) { trapVetoCount++; }
             else {
               const entLvl = lows[i - 1] + (highs[i - 1] - lows[i - 1]) * pr.retrPct;
               const stp = selShortFib ? lastShortFib : selShortPiv ? shortPivSl : Math.max((opens[i - 2] + closes[i - 2]) / 2, entLvl + atrV * pr.stopAtrMult);
               const sKind = selShortFib ? 'Süpürme 0.618' : selShortPiv ? 'Teyitli Pivot' : 'ATR+FVG';
-              sWait = { fvgLow: lows[i], entryLevel: entLvl, stop: stp, structStop: selShortFib || selShortPiv, bar: i, setupTag: 'FVG Devam', stopKind: sKind, preset: pr.tag, atr: atrV };
+              const fvgHi = lows[i - 2], fvgLo = highs[i], fvgMid = (fvgLo + fvgHi) / 2;
+              sWait = { fvgLow: lows[i], fvgHigh: fvgHi, fvgMid, entryLevel: entLvl, stop: stp, structStop: selShortFib || selShortPiv, bar: i, setupTag: 'FVG Devam', stopKind: sKind, preset: pr.tag, atr: atrV, flowHits: (oiShortOk?1:0)+(sellDomPct>=56?1:0)+(whaleBearRecent?1:0), domPct: sellDomPct, whaleOk: whaleBearRecent, oiChgPct };
             }
+          }
+        }
+      }
+    }
+
+    // 3–4 mumluk giriş penceresi toleransı (±0.45 ATR içindeyse geçerli, fiyat çok uzaklaştıysa geçersiz)
+    if (lastEntryEvent && lastEntryEvent.barIdx < n - 2) {
+      const lastPx = closes[n - 1];
+      const tol = Math.max(lastEntryEvent.atr * 0.45, lastEntryEvent.entry * 0.006);
+      const stillOpen = pos && ((pos.side === 1 && lastEntryEvent.side === 'LONG') || (pos.side === -1 && lastEntryEvent.side === 'SHORT'));
+      if (!stillOpen || Math.abs(lastPx - lastEntryEvent.entry) > tol) {
+        lastEntryEvent = null;
+      }
+    }
+
+    // Çoklu Zaman Dilimi (4S Yapı + 1S/15d MTF Sniper Tetik)
+    if (!lastEntryEvent && cfg.mtfTrigger !== false && (lWait || sWait) && Array.isArray(opts?.ltfBars) && opts.ltfBars.length >= 10) {
+      const ltf = opts.ltfBars;
+      const ln = ltf.length;
+      const curLtf = ltf[ln - 1];
+      const curPx = Number(curLtf?.c);
+      if (Number.isFinite(curPx) && curPx > 0) {
+        const recentLtf = ltf.slice(-8, -1);
+        const swingHi = Math.max(...recentLtf.slice(-4).map(b => Number(b.h || 0)));
+        const swingLo = Math.min(...recentLtf.slice(-4).map(b => Number(b.l || Infinity)));
+        const fr = Number(opts?.liveFunding);
+        const btcReg = opts?.btcRegime;
+        const isBtcSym = String(opts?.symbol || '').toUpperCase().startsWith('BTC');
+        if (lWait && curPx > lWait.stop) {
+          const dippedInFvg = recentLtf.some(b => Number(b.l) <= lWait.fvgHigh && Number(b.l) > lWait.stop);
+          const shOk = cfg.shieldFilter === false || !((Number.isFinite(fr) && fr > 0.0005) || (!isBtcSym && btcReg?.bearVeto));
+          if (dippedInFvg && shOk && curPx > swingHi && Number(curLtf.c) > Number(curLtf.o)) {
+            mtfSniperCount++;
+            const fh = Math.max(1, Number(lWait.flowHits || 1));
+            const sm = fh === 3 ? 1.5 : fh === 2 ? 1.0 : 0.5;
+            lastEntryEvent = {
+              side: 'LONG', barIdx: n - 1, entry: curPx, stop: lWait.stop, stopKind: lWait.stopKind,
+              setupTag: fh === 3 ? '★ A+ MTF Kurumsal' : '⚡ 4S+1S MTF Sniper',
+              flowHits: fh, sizeMult: sm, qualityScore: fh === 3 ? 96 : fh === 2 ? 89 : 79,
+              domPct: lWait.domPct, whaleOk: lWait.whaleOk, oiChgPct: lWait.oiChgPct,
+              preset: lWait.preset, atr: lWait.atr, oiRising: true, oiSource, bslLevel, sslLevel
+            };
+          }
+        } else if (sWait && curPx < sWait.stop) {
+          const ralliedInFvg = recentLtf.some(b => Number(b.h) >= sWait.fvgLow && Number(b.h) < sWait.stop);
+          const shOk = cfg.shieldFilter === false || !((Number.isFinite(fr) && fr < -0.0003) || (!isBtcSym && btcReg?.bullVeto));
+          if (ralliedInFvg && shOk && curPx < swingLo && Number(curLtf.c) < Number(curLtf.o)) {
+            mtfSniperCount++;
+            const fh = Math.max(1, Number(sWait.flowHits || 1));
+            const sm = fh === 3 ? 1.5 : fh === 2 ? 1.0 : 0.5;
+            lastEntryEvent = {
+              side: 'SHORT', barIdx: n - 1, entry: curPx, stop: sWait.stop, stopKind: sWait.stopKind,
+              setupTag: fh === 3 ? '★ A+ MTF Kurumsal' : '⚡ 4S+1S MTF Sniper',
+              flowHits: fh, sizeMult: sm, qualityScore: fh === 3 ? 96 : fh === 2 ? 89 : 79,
+              domPct: sWait.domPct, whaleOk: sWait.whaleOk, oiChgPct: sWait.oiChgPct,
+              preset: sWait.preset, atr: sWait.atr, oiRising: true, oiSource, bslLevel, sslLevel
+            };
           }
         }
       }
@@ -32501,7 +32657,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     return {
       ok: true,
       trades,
-      kpis: { total: trades.length, wins: wins.length, losses: losses.length, winRate, netPct, pf, maxDd, beCount, smcAplusCount, trapVetoCount, flow3of3Count, flowBlockedCount, oiSource },
+      kpis: { total: trades.length, wins: wins.length, losses: losses.length, winRate, netPct, pf, maxDd, beCount, smcAplusCount, trapVetoCount, flow3of3Count, flowBlockedCount, retestEntryCount, mtfSniperCount, shieldVetoCount, oiSource },
       lastEntryEvent,
       activePos: pos,
       waiting: lWait ? { side: 'LONG', ...lWait } : (sWait ? { side: 'SHORT', ...sWait } : null),
@@ -32524,6 +32680,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       const rDist = Math.abs(ev.entry - ev.stop);
       const tp1 = isShort ? (ev.entry - 1.5 * rDist) : (ev.entry + 1.5 * rDist);
       const tp2 = isShort ? (ev.entry - 3.5 * rDist) : (ev.entry + 3.5 * rDist);
+      const sMult = Number(ev.sizeMult || (isKurumsal ? 1.5 : 1.0));
+      const sizeTxt = sMult >= 1.5 ? 'Boyut: 1.5x ($150)' : sMult <= 0.5 ? 'Boyut: 0.5x ($50 Kademeli)' : 'Boyut: 1.0x ($100)';
       const conf = isKurumsal ? (ev.oiSource === 'binance-fapi' ? 97 : 94) : isAplus ? (ev.oiSource === 'binance-fapi' ? 95 : 92) : (ev.oiSource === 'binance-fapi' ? 93 : 90);
       const domTxt = Number.isFinite(ev.domPct) ? `${isShort ? 'Satış' : 'Alış'} %${Math.round(ev.domPct)}` : null;
       const whaleTxt = ev.whaleOk ? 'Balina Emilimi ✓' : null;
@@ -32532,12 +32690,13 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         score: isShort ? (isKurumsal ? -9.7 : isAplus ? -9.2 : -8.5) : (isKurumsal ? 9.7 : isAplus ? 9.2 : 8.5),
         confidence: conf,
         threshold: minConf,
-        grade: 'A+',
+        grade: sMult <= 0.5 ? 'A' : 'A+',
         decision: isShort ? 'SAT' : 'AL',
         side: ev.side,
+        sizeMult: sMult,
         shouldTrigger: conf >= minConf,
         regime: `FVG-SMC · ${ev.setupTag}`,
-        reasons: [`${ev.setupTag} (${ev.side})`, `Akış ${ev.flowHits || 2}/3`, oiTxt, domTxt, whaleTxt, `SL: ${ev.stopKind}`, `+1.5R BE`].filter(Boolean),
+        reasons: [`${ev.setupTag} (${ev.side})`, sizeTxt, `Akış ${ev.flowHits || 1}/3`, oiTxt, domTxt, whaleTxt, `SL: ${ev.stopKind}`, `+1.5R BE`].filter(Boolean),
         vetoes: [],
         rrPlan: { entry: ev.entry, sl: ev.stop, tp1, tp2, atr: ev.atr, rr: 2.5, beTriggerR: getFvgSmcSettings().beEnabled ? 1.5 : 0, stopKind: ev.stopKind, setupTag: ev.setupTag },
         fvgSmcMeta: ev
@@ -32590,6 +32749,9 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     if ($('#scFvgSmcBslen')) $('#scFvgSmcBslen').value = String(cfg.bslen || 10);
     if ($('#scFvgSmcOiMin')) $('#scFvgSmcOiMin').value = cfg.oiMode || 'AUTO';
     if ($('#scFvgSmcFlowChk')) $('#scFvgSmcFlowChk').checked = cfg.flowFilter !== false;
+    if ($('#scFvgSmcRetestChk')) $('#scFvgSmcRetestChk').checked = cfg.retestEntry !== false;
+    if ($('#scFvgSmcMtfChk')) $('#scFvgSmcMtfChk').checked = cfg.mtfTrigger !== false;
+    if ($('#scFvgSmcShieldChk')) $('#scFvgSmcShieldChk').checked = cfg.shieldFilter !== false;
     if ($('#scFvgSmcTrapChk')) $('#scFvgSmcTrapChk').checked = cfg.trapVeto !== false;
     if ($('#scFvgSmcRoomChk')) $('#scFvgSmcRoomChk').checked = cfg.liqRoomCheck !== false;
     if ($('#scFvgSmcBeChk')) $('#scFvgSmcBeChk').checked = cfg.beEnabled !== false;
@@ -32641,7 +32803,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   }
   window.pcRefreshFvgSmcPerfPanel = renderFvgSmcPerfPanel;
 
-  ['scFvgSmcMode', 'scFvgSmcMarketMode', 'scFvgSmcStopMode', 'scFvgSmcBslen', 'scFvgSmcOiMin', 'scFvgSmcFlowChk', 'scFvgSmcTrapChk', 'scFvgSmcRoomChk', 'scFvgSmcBeChk'].forEach(id => {
+  ['scFvgSmcMode', 'scFvgSmcMarketMode', 'scFvgSmcStopMode', 'scFvgSmcBslen', 'scFvgSmcOiMin', 'scFvgSmcFlowChk', 'scFvgSmcRetestChk', 'scFvgSmcMtfChk', 'scFvgSmcShieldChk', 'scFvgSmcTrapChk', 'scFvgSmcRoomChk', 'scFvgSmcBeChk'].forEach(id => {
     const el = $('#' + id);
     if (!el) return;
     el.addEventListener('change', () => {
@@ -32652,6 +32814,9 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       cfg.bslen = Number($('#scFvgSmcBslen')?.value || 10);
       cfg.oiMode = $('#scFvgSmcOiMin')?.value || 'AUTO';
       cfg.flowFilter = Boolean($('#scFvgSmcFlowChk')?.checked);
+      cfg.retestEntry = Boolean($('#scFvgSmcRetestChk')?.checked);
+      cfg.mtfTrigger = Boolean($('#scFvgSmcMtfChk')?.checked);
+      cfg.shieldFilter = Boolean($('#scFvgSmcShieldChk')?.checked);
       cfg.trapVeto = Boolean($('#scFvgSmcTrapChk')?.checked);
       cfg.liqRoomCheck = Boolean($('#scFvgSmcRoomChk')?.checked);
       cfg.beEnabled = Boolean($('#scFvgSmcBeChk')?.checked);
@@ -32700,7 +32865,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     if (sumEl) sumEl.textContent = `⏳ ${sym} (${tfK}) için canlı Binance Futures OI çekiliyor ve FVG-SMC testi çalıştırılıyor…`;
     const oiAligned = await fetchFvgOiAlignedForBars(sym, tfK, bList);
     const cfg = getFvgSmcSettings();
-    const res = runFvgSmcCore(bList, { ...cfg, oiAligned });
+    const btcRegBt = typeof getBtcRegimeState === 'function' ? getBtcRegimeState() : null;
+    const res = runFvgSmcCore(bList, { ...cfg, symbol: sym, oiAligned, btcRegime: btcRegBt });
     if (!res.ok) {
       if (sumEl) sumEl.textContent = 'Test çalıştırılamadı.';
       return;
@@ -32708,7 +32874,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     const k = res.kpis;
     const oiTxt = k.oiSource === 'binance-fapi' ? 'Canlı Binance Futures OI' : 'Hacim Vekil OI';
     const tfWarn = tfK !== '4h' ? ' · (Önerilen: 4S)' : '';
-    if (sumEl) sumEl.textContent = `💎 FVG-SMC (${sym} ${tfK}${tfWarn}) · ${oiTxt} · OI:${cfg.oiMode || 'AUTO'} · Akış 2/3:${cfg.flowFilter ? 'Açık' : 'Kapalı'} · Tuzak Veto:${k.trapVetoCount} · Akış Elenen:${k.flowBlockedCount}`;
+    if (sumEl) sumEl.textContent = `💎 FVG-SMC (${sym} ${tfK}${tfWarn}) · ${oiTxt} · Retest:${k.retestEntryCount} · 3/3 Kurumsal:${k.flow3of3Count} · Kalkan/Tuzak Veto:${k.shieldVetoCount}/${k.trapVetoCount}`;
     if (kpiEl) {
       kpiEl.hidden = false;
       kpiEl.innerHTML = `
@@ -32769,7 +32935,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   });
 
   const aiNotifiedKeys = new Set();
-  function broadcastAllDevicesAlarm(alarmName, sym, description, aiEv, alarmId) {
+  function broadcastAllDevicesAlarm(alarmName, sym, description, aiEv, alarmId, opts = {}) {
     const cleanSym = String(sym || '').toUpperCase();
     const cleanName = String(alarmName || 'AI Alarmı').trim();
     let body = String(description || '').replace(/\{\{parite\}\}/gi, cleanSym).trim();
@@ -32799,12 +32965,13 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     };
     try { aiAlarmBC?.postMessage(payload); } catch (_) {}
     try { localStorage.setItem(AI_ALARM_STORAGE_KEY, JSON.stringify(payload)); } catch (_) {}
+    const shouldRingSound = opts?.playSound === true;
     try {
       if (aiBridgeCfg?.devOn !== false && typeof systemAlarmNotification === 'function') {
-        void systemAlarmNotification(title, richBody, { id: payload.id, sym: cleanSym, notify: { sound: aiBridgeCfg?.devSound !== false } });
+        void systemAlarmNotification(title, richBody, { id: payload.id, sym: cleanSym, notify: { sound: shouldRingSound && aiBridgeCfg?.devSound !== false } });
       }
     } catch (_) {}
-    try { if (aiBridgeCfg?.devOn !== false && aiBridgeCfg?.devSound !== false && typeof playAlarmSound === 'function') playAlarmSound(); } catch (_) {}
+    try { if (shouldRingSound && aiBridgeCfg?.devOn !== false && aiBridgeCfg?.devSound !== false && typeof playAlarmSound === 'function') playAlarmSound(); } catch (_) {}
     try {
       if (Array.isArray(state.alarmHistory)) {
         state.alarmHistory.unshift({ id: payload.id, kind: 'tv', sym: cleanSym, name: cleanName, message: richBody, t: Date.now() });
@@ -32863,13 +33030,19 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     });
     let topKCount = 0;
     const scanPriceMap = {};
+    const placedOrders = [];
     scored.forEach(({ h, ev }) => {
       const pVal = parsePriceNumber(ev?.rrPlan?.entry) || parsePriceNumber(h.rrPlan?.entry) || parsePriceNumber(h.priceStr);
       if (Number.isFinite(pVal)) scanPriceMap[String(h.sym || '').toUpperCase()] = pVal;
       if ((ev.decision === 'AL' || ev.decision === 'SAT') && ev.grade !== 'VETO' && Number(ev.confidence || 0) >= getAiMinOpenConf() && topKCount < 3) {
         topKCount++;
         h.aiRank = topKCount;
-        openAiSimTradeInJournal(h, ev, al);
+        const openedTrade = openAiSimTradeInJournal(h, ev, al);
+        h.openedTrade = Boolean(openedTrade);
+        if (openedTrade && openedTrade._orderPlaced) {
+          openedTrade._orderPlaced = false;
+          placedOrders.push({ h, ev, trade: openedTrade });
+        }
       } else {
         h.aiRank = 0;
       }
@@ -32888,27 +33061,26 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     renderRadarAlarms();
     if (typeof renderAiPerfPanel === 'function') renderAiPerfPanel();
 
-    let bulkSent = 0;
-    for (const { h, ev } of scored) {
+    // Alarm sesi SADECE gerçekten yeni işlem/alım emri verildiğinde çalar (tarama tekrarlarında çalmaz)
+    for (const { h, ev, trade } of placedOrders) {
       const armedRowAlarms = (state.alarms || []).filter(a =>
         a && a.status === 'active' && a.aiMonitor &&
         normPairKey(a.sym) === normPairKey(h.sym) && (!a.radarAlarmId || a.radarAlarmId === al.id)
       );
-      if (ev.shouldTrigger && (armedRowAlarms.length || (al.aiEnabled && bulkSent < 3))) {
-        const hystKey = `${al.id}:${h.sym}`;
-        if (!checkAiHysteresis(hystKey, ev.confidence, ev.threshold, 52)) continue;
-        const dedupKey = `${al.id}:${h.sym}:${Math.floor(Date.now() / 60000)}`;
-        if (!aiNotifiedKeys.has(dedupKey)) {
-          aiNotifiedKeys.add(dedupKey);
-          recordAiSignalLog(h.sym, al.name, ev);
-          if (armedRowAlarms.length) {
-            for (const ra of armedRowAlarms) {
-              broadcastAllDevicesAlarm(ra.name || al.name, h.sym, ra.message || al.desc, ev, ra.id);
-            }
-          } else {
-            bulkSent++;
-            broadcastAllDevicesAlarm(al.name, h.sym, al.desc, ev, al.id + '_' + h.sym);
+      const orderDedupKey = `order:${trade.id}:${trade.buyCount || 1}`;
+      if (!aiNotifiedKeys.has(orderDedupKey)) {
+        aiNotifiedKeys.add(orderDedupKey);
+        recordAiSignalLog(h.sym, al.name, ev);
+        const orderLabel = trade._orderType === 'add'
+          ? `Ek ${trade.side === 'SHORT' ? 'Satış' : 'Alım'} Emri (${trade.buyCount}/${trade.maxBuys || 3})`
+          : `${trade.side === 'SHORT' ? 'Short' : 'Long'} Giriş Emri Verildi`;
+        const orderDesc = `${orderLabel} · ${al.desc || al.name || 'Bot'}`;
+        if (armedRowAlarms.length) {
+          for (const ra of armedRowAlarms) {
+            broadcastAllDevicesAlarm(ra.name || al.name, h.sym, ra.message || orderDesc, ev, ra.id, { playSound: true });
           }
+        } else {
+          broadcastAllDevicesAlarm(al.name, h.sym, orderDesc, ev, `${trade.id}_b${trade.buyCount || 1}`, { playSound: true });
         }
       }
     }
@@ -33903,7 +34075,8 @@ export default {
     const sym = String(hit.sym).trim().toUpperCase();
     const MIN_AI_OPEN_CONF = getAiMinOpenConf(); // Varsayılan %90 (%85 / %90 / %95 seçilebilir)
     const MAX_AI_BUYS = 3;
-    const ADD_NOTIONAL = 100; // Her alımda $100 varsayımsal işlem
+    const sizeMult = (radarAl?.bot === 'FVG-SMC' && Number.isFinite(Number(aiEv?.sizeMult))) ? Math.max(0.5, Math.min(1.5, Number(aiEv.sizeMult))) : 1;
+    const ADD_NOTIONAL = Math.round(100 * sizeMult); // FVG-SMC kademeli: 0.5x=$50 / 1x=$100 / 1.5x=$150
 
     let curPrice = parsePriceNumber(aiEv?.rrPlan?.entry)
       || parsePriceNumber(hit.rrPlan?.entry)
@@ -33928,6 +34101,7 @@ export default {
     if (existingOpen) {
       const curBuys = Number(existingOpen.buyCount || 1);
       if (curBuys >= MAX_AI_BUYS || !(conf >= 95)) {
+        existingOpen._orderPlaced = false;
         return existingOpen;
       }
       const addQty = ADD_NOTIONAL / curPrice;
@@ -33974,6 +34148,8 @@ export default {
 
       saveState();
       if (typeof renderJournal === 'function') renderJournal();
+      existingOpen._orderPlaced = true;
+      existingOpen._orderType = 'add';
       if (typeof toast === 'function') {
         toast(`➕ AI Ek ${isShort ? 'Satış' : 'Alım'} (${newBuyCount}/${MAX_AI_BUYS}): ${sym} +$${ADD_NOTIONAL} · Yeni Ort: ${fmtAiPrice(newAvgEntry)} · SL: ${fmtAiPrice(newStop)}`);
       }
@@ -34031,6 +34207,8 @@ export default {
       aiConfidence: conf,
       note: `AI ${aiEv?.grade || 'A'} (%${conf}) · 1/${MAX_AI_BUYS} Alım · TP1:${fmtAiPrice(tp1)} / TP2:${fmtAiPrice(tp2)}`
     };
+    trade._orderPlaced = true;
+    trade._orderType = 'open';
     state.journal.unshift(trade);
     saveState();
     if (typeof renderJournal === 'function') renderJournal();
@@ -34192,10 +34370,9 @@ export default {
     try { localStorage.setItem(AI_ALARM_STORAGE_KEY, JSON.stringify(payload)); } catch (_) {}
     try {
       if (aiBridgeCfg?.devOn !== false && typeof systemAlarmNotification === 'function') {
-        void systemAlarmNotification(title, body, { id: payload.id, sym, notify: { sound: aiBridgeCfg?.devSound !== false } });
+        void systemAlarmNotification(title, body, { id: payload.id, sym, notify: { sound: false } });
       }
     } catch (_) {}
-    try { if (aiBridgeCfg?.devOn !== false && aiBridgeCfg?.devSound !== false && typeof playAlarmSound === 'function') playAlarmSound(); } catch (_) {}
     try {
       if (Array.isArray(state.alarmHistory)) {
         state.alarmHistory.unshift({ id: payload.id, kind: 'trade_closed', sym, name: isTarget ? 'Hedef (TP) Kapanış' : 'Stop-Loss Kapanış', message: body, t: Date.now() });
@@ -34270,7 +34447,8 @@ export default {
         if (last < 2) return null;
         const closed = series.bars.slice(0, last + 1);
         const candle = closed.at(-1), prev = closed.at(-2);
-        const chg = prev?.c > 0 ? ((candle.c - prev.c) / prev.c) * 100 : 0;
+        const u3Rad = typeof getUtc3ChangeInfo === 'function' ? getUtc3ChangeInfo(market.s, candle.c, closed) : null;
+        const chg = u3Rad ? u3Rad.pct : (prev?.c > 0 ? ((candle.c - prev.c) / prev.c) * 100 : 0);
         const indRes = evalBarIndicator(study, closed, frame, al.indConds, al.indRule);
         const metRes = evalBarMetric(al.metric, closed, al.metricConds, al.metricRule);
         const datRes = evalBarData(al.data, closed, al.dataConds, al.dataRule);
@@ -34395,7 +34573,11 @@ export default {
           fvgSnap = runFvg4sCore(closed, { ...getFvg4sSettings(), oiAligned: fvgOi, oiSeries: aiDeriv?.oiSeries || null, dailyBars: htfBarsAi });
         } else if (al.bot === 'FVG-SMC') {
           const fvgOi = await fetchFvgOiAlignedForBars(market.s, aiTfK, closed);
-          fvgSmcSnap = runFvgSmcCore(closed, { ...getFvgSmcSettings(), oiAligned: fvgOi, oiSeries: aiDeriv?.oiSeries || null, dailyBars: htfBarsAi });
+          const ltfK = aiTfK === '4h' ? '1h' : (aiTfK === '1h' ? '15m' : null);
+          const ltfBarsSmc = ltfK ? await getSubClosed(ltfK) : null;
+          const liveFrSmc = Number.isFinite(aiDeriv?.liveFunding) ? aiDeriv.liveFunding : (Number.isFinite(tInfo?.funding) ? tInfo.funding : NaN);
+          const btcRegSmc = typeof getBtcRegimeState === 'function' ? getBtcRegimeState() : null;
+          fvgSmcSnap = runFvgSmcCore(closed, { ...getFvgSmcSettings(), symbol: market.s, oiAligned: fvgOi, oiSeries: aiDeriv?.oiSeries || null, dailyBars: htfBarsAi, ltfBars: ltfBarsSmc, liveFunding: liveFrSmc, btcRegime: btcRegSmc });
         }
         const techSnap = computeTechnicalAiFactors(closed, {
           htfBars: htfBarsAi,
@@ -34606,6 +34788,11 @@ export default {
         renderRadarAlarms();
       } else if (act === 'toggle') {
         al.active = !al.active;
+        saveRadarAlarms();
+        renderRadarAlarms();
+      } else if (act === 'toggle-scored') {
+        al.showScoredOnly = !al.showScoredOnly;
+        if (al.showScoredOnly) al.open = true;
         saveRadarAlarms();
         renderRadarAlarms();
       } else if (act === 'check') {
@@ -36116,11 +36303,175 @@ function aggregateBars(b, ms) {
   }
   return out;
 }
+const UTC3_OFFSET_MS = 0; // 00:00 UTC = Türkiye Saati (TSİ) 03:00
+const UTC3_DAY_MS = 86400 * 1000;
+const utc3OpenCache = new Map();
+let lastUtc3DayStart = Math.floor((Date.now() + UTC3_OFFSET_MS) / UTC3_DAY_MS) * UTC3_DAY_MS - UTC3_OFFSET_MS;
+
+function getUtc3DayStartMs(tsMs = Date.now()) {
+  const shifted = tsMs + UTC3_OFFSET_MS;
+  return Math.floor(shifted / UTC3_DAY_MS) * UTC3_DAY_MS - UTC3_OFFSET_MS;
+}
+
+function getUtc3OpenFromBars(barList, tsMs = Date.now()) {
+  if (!Array.isArray(barList) || !barList.length) return null;
+  const dayStart = getUtc3DayStartMs(tsMs);
+  for (let i = 0; i < barList.length; i++) {
+    const b = barList[i];
+    const bt = Number(b?.t ?? b?.time ?? 0);
+    const btMs = bt > 1e12 ? bt : bt * 1000;
+    if (btMs >= dayStart && Number.isFinite(b.o) && b.o > 0) {
+      return { dayStartMs: dayStart, open: b.o, exact: btMs === dayStart };
+    }
+  }
+  return null;
+}
+
+function setUtc3RefOpen(sym, openPrice, dayStartMs = getUtc3DayStartMs(), exact = true) {
+  if (!sym || !Number.isFinite(openPrice) || openPrice <= 0) return;
+  const cur = utc3OpenCache.get(sym);
+  if (!cur || cur.dayStartMs !== dayStartMs || (exact && !cur.exact)) {
+    utc3OpenCache.set(sym, { dayStartMs, open: openPrice, exact: Boolean(exact), fetchedAt: Date.now(), pending: null });
+  }
+  const t = T[sym];
+  if (t) {
+    t.utc3DayStart = dayStartMs;
+    t.utc3Open = openPrice;
+    t.open = openPrice;
+    if (t.live && Number.isFinite(t.price) && openPrice > 0) {
+      const pct = (t.price / openPrice - 1) * 100;
+      t.pc = pct; t.pct = pct; t.chg = pct;
+    }
+  }
+}
+
+function ensureUtc3OpenForSymbol(symOrObj, nowMs = Date.now()) {
+  const m = typeof symOrObj === 'string' ? resolveSym(symOrObj) : symOrObj;
+  if (!m || !m.s) return;
+  const sym = m.s;
+  const dayStart = getUtc3DayStartMs(nowMs);
+  const cached = utc3OpenCache.get(sym);
+  if (cached && cached.dayStartMs === dayStart && cached.open > 0 && cached.exact) return;
+  if (cached && cached.pending && cached.dayStartMs === dayStart) return;
+  if (cached && cached.dayStartMs === dayStart && (Date.now() - (cached.fetchedAt || 0)) < 60000) return;
+
+  const isSpot = m.src === 'bn';
+  const isFut = typeof isBinanceFuture === 'function' && isBinanceFuture(m);
+  if (!isSpot && !isFut) return;
+
+  const entry = { dayStartMs: dayStart, open: cached?.dayStartMs === dayStart ? cached.open : 0, exact: false, fetchedAt: Date.now(), pending: null };
+  utc3OpenCache.set(sym, entry);
+  entry.pending = (async () => {
+    try {
+      let openPx = NaN;
+      if (isSpot && typeof bnKlines === 'function') {
+        const rows = await bnKlines(m.id, '1h', 1, null, dayStart, true);
+        if (Array.isArray(rows) && rows.length && rows[0].o > 0) openPx = rows[0].o;
+      } else if (isFut && typeof binanceFutureApi !== 'undefined' && binanceFutureApi[m.src]) {
+        const url = `${binanceFutureApi[m.src]}/klines?symbol=${encodeURIComponent(m.id)}&interval=1h&startTime=${dayStart}&limit=1`;
+        const rows = await fetchJson(url, 5000);
+        if (Array.isArray(rows) && rows.length && +rows[0][1] > 0) openPx = +rows[0][1];
+      }
+      if (Number.isFinite(openPx) && openPx > 0) {
+        setUtc3RefOpen(sym, openPx, dayStart, true);
+        if (typeof renderWatch === 'function') renderWatch();
+        if (typeof sched === 'function') sched();
+      } else {
+        entry.pending = null;
+      }
+    } catch (_) {
+      entry.pending = null;
+    }
+  })();
+}
+
+function getUtc3ChangeInfo(sym, livePrice, fallbackBars = null, nowMs = Date.now()) {
+  const dayStart = getUtc3DayStartMs(nowMs);
+  const t = sym ? T[sym] : null;
+  let refOpen = null;
+  const cached = sym ? utc3OpenCache.get(sym) : null;
+  if (cached && cached.dayStartMs === dayStart && Number.isFinite(cached.open) && cached.open > 0) {
+    refOpen = cached.open;
+  }
+  if (!refOpen && t && t.utc3DayStart === dayStart && Number.isFinite(t.utc3Open) && t.utc3Open > 0) {
+    refOpen = t.utc3Open;
+  }
+  if (!refOpen && Array.isArray(fallbackBars) && fallbackBars.length) {
+    const fromBars = getUtc3OpenFromBars(fallbackBars, nowMs);
+    if (fromBars && fromBars.open > 0) {
+      refOpen = fromBars.open;
+      if (sym && fromBars.exact) setUtc3RefOpen(sym, fromBars.open, dayStart, true);
+    }
+  }
+  if (sym && (!cached || cached.dayStartMs !== dayStart || !cached.exact)) {
+    ensureUtc3OpenForSymbol(sym, nowMs);
+  }
+  if (!refOpen && t && Number.isFinite(t.open) && t.open > 0) {
+    if (t.utc3DayStart && t.utc3DayStart !== dayStart && Number.isFinite(livePrice) && livePrice > 0) {
+      refOpen = livePrice;
+    } else {
+      refOpen = t.open;
+    }
+  }
+  const px = Number.isFinite(livePrice) && livePrice > 0 ? livePrice : (t?.live && Number.isFinite(t.price) ? t.price : NaN);
+  if (!Number.isFinite(px) || !Number.isFinite(refOpen) || refOpen <= 0) return null;
+  return { open: refOpen, price: px, chg: px - refOpen, pct: (px / refOpen - 1) * 100, dayStartMs: dayStart };
+}
+
+function syncWatchlistUtc3Opens() {
+  const syms = new Set();
+  if (typeof curSym !== 'undefined' && curSym?.s) syms.add(curSym.s);
+  if (Array.isArray(state?.favLists)) {
+    for (const fl of state.favLists) {
+      for (const p of (fl?.pairs || [])) syms.add(p);
+    }
+  }
+  syms.add('BTCUSDT');
+  for (const s of syms) ensureUtc3OpenForSymbol(s);
+}
+
+setInterval(() => {
+  const curDayStart = getUtc3DayStartMs();
+  if (curDayStart !== lastUtc3DayStart) {
+    lastUtc3DayStart = curDayStart;
+    utc3OpenCache.clear();
+    if (typeof T === 'object' && T) {
+      for (const k of Object.keys(T)) {
+        const tk = T[k];
+        if (!tk || !Number.isFinite(tk.price) || tk.price <= 0) continue;
+        tk.utc3DayStart = curDayStart;
+        tk.utc3Open = tk.price;
+        tk.open = tk.price;
+        tk.pc = 0; tk.pct = 0; tk.chg = 0;
+      }
+    }
+    syncWatchlistUtc3Opens();
+    if (typeof renderWatch === 'function') renderWatch();
+    if (typeof sched === 'function') sched();
+  }
+}, 15000);
+
 function setPrice(s, price, open) {
   const t = T[s]; if (!t || !isFinite(price)) return;
   const was = t.live, prev = t.price;
+  const dayStart = getUtc3DayStartMs();
   t.prev = was ? prev : price; t.price = price;
-  if (open && isFinite(open)) t.open = open;
+  const cached = utc3OpenCache.get(s);
+  if (cached && cached.dayStartMs === dayStart && cached.open > 0) {
+    t.utc3DayStart = dayStart;
+    t.utc3Open = cached.open;
+    t.open = cached.open;
+  } else if (t.utc3DayStart && t.utc3DayStart !== dayStart) {
+    t.utc3DayStart = dayStart;
+    t.utc3Open = price;
+    t.open = price;
+  } else if (open && isFinite(open) && !(t.utc3DayStart === dayStart && t.utc3Open > 0)) {
+    t.open = open;
+  }
+  if (t.open > 0) {
+    const pct = (price / t.open - 1) * 100;
+    t.pc = pct; t.pct = pct; t.chg = pct;
+  }
   t.live = true; t.ts = Date.now();
   if (was && prev !== price) checkPriceAlarms(s, prev, price);
 }
@@ -36403,7 +36754,10 @@ function updateMarketQuote(symbol,series) {
   const quote = T[symbol.s];
   if (quote.feed && quote.feed !== series.feed) quote.live = false;
   quote.feed = series.feed;
-  setPrice(symbol.s,price,previous);
+  const u3Bar = getUtc3OpenFromBars(rows);
+  if (u3Bar && u3Bar.open > 0 && u3Bar.exact) setUtc3RefOpen(symbol.s, u3Bar.open, u3Bar.dayStartMs, true);
+  else ensureUtc3OpenForSymbol(symbol);
+  setPrice(symbol.s,price,u3Bar?.open > 0 ? u3Bar.open : previous);
 }
 
 function requestOlderHistory(force=false) {
@@ -39042,7 +39396,7 @@ if (CFG.worker) {
 lastAutoFingerprint=JSON.stringify(capturePreset('layout'));
 setTimeout(() => { loadNews(true); loadCalendar(); },1200);
 const startBackgroundMarkets = () => {
-  const refresh = () => { scanWatchlistSignals(true); loadBinanceExchangeInfo(); };
+  const refresh = () => { syncWatchlistUtc3Opens(); scanWatchlistSignals(true); loadBinanceExchangeInfo(); };
   if (window.requestIdleCallback) requestIdleCallback(refresh,{timeout:1500});
   else setTimeout(refresh,0);
 };
@@ -39052,7 +39406,8 @@ window.__pcMobBridge = {
     const lastBar = bars.length ? bars[bars.length - 1] : null;
     const tq = T[curSym.s] || {};
     const price = Number.isFinite(lastBar?.c) ? lastBar.c : (Number.isFinite(tq.p) ? tq.p : getWlVal(curSym.s, 'price'));
-    const pct = Number.isFinite(tq.pc) ? tq.pc : getWlVal(curSym.s, 'pct');
+    const u3Cur = typeof getUtc3ChangeInfo === 'function' ? getUtc3ChangeInfo(curSym.s, price, bars) : null;
+    const pct = u3Cur ? u3Cur.pct : (Number.isFinite(tq.pc) ? tq.pc : getWlVal(curSym.s, 'pct'));
     return {
       sym: curSym.s,
       name: curSym.n || curSym.s,
