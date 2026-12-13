@@ -4905,6 +4905,7 @@ header.top #studioData{display:none!important}
                 <select id="scan-bar-bot" aria-label="Botlar" title="Hazır AI botu seçin">
                   <option value="">Seçiniz</option>
                   <option value="ARSI">ARSI</option>
+                  <option value="FVG 4S">FVG 4S</option>
                 </select>
               </div>
               <div class="sc-cell r2" id="sc-dd-ind">
@@ -5095,6 +5096,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                   </div>
                   <div class="sc-ai-pills">
                     <button type="button" id="scAiPerfBtn" class="sc-ai-perf-btn" title="ARSI BOT ayarları, kriterleri, ağırlıkları, geriye dönük test ve performans panelini aç/kapat">🤖 ARSI BOT (<span id="scAiPerfCnt">0</span>)</button>
+                    <button type="button" id="scFvgPerfBtn" class="sc-ai-perf-btn" title="FVG 4S BOT ayarları, yapısal stop, +1.5R Break-Even, canlı OI ve geriye dönük test panelini aç/kapat">⚡ FVG 4S BOT (<span id="scFvgPerfCnt">0</span>)</button>
                     <button type="button" id="scAiBridgeBtn" class="sc-ai-perf-btn" title="7/24 Telegram, Discord, Webhook ve sessiz saat bildirim köprüsü ayarları">📡 7/24 Köprü (<span id="scAiBridgeCnt">1</span>)</button>
                   </div>
                 </div>
@@ -5181,6 +5183,73 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                     <table class="sc-ai-perf-tbl">
                       <thead><tr><th>Parite</th><th>Not</th><th>Rejim</th><th>Giriş</th><th>Güncel / PnL</th><th>MFE / MAE</th><th>Durum</th><th>Zaman</th></tr></thead>
                       <tbody id="scAiPerfBody"></tbody>
+                    </table>
+                  </div>
+                </div>
+                <div id="scFvgPerfPanel" class="sc-ai-perf-panel" hidden>
+                  <div class="sc-ai-criteria">
+                    <div class="sc-ai-crit-head">
+                      <span class="sc-ai-crit-title">⚡ FVG 4S BOT Ayarları <span class="sc-ai-crit-badge">4S Trend Kırılımı · Canlı OI · +1.5R BE</span></span>
+                      <div style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap">
+                        <select id="scFvgMarketMode" class="sc-ai-crit-toggle" style="height:24px;padding:0 6px;color:var(--fg)" title="Piyasa volatilite modu">
+                          <option value="AUTO" selected>Mod: AUTO</option>
+                          <option value="BTC">Mod: BTC</option>
+                          <option value="ALT">Mod: ALT</option>
+                        </select>
+                        <select id="scFvgStopMode" class="sc-ai-crit-toggle" style="height:24px;padding:0 6px;color:var(--fg)" title="Yapısal stop yöntemi">
+                          <option value="Süpürme 0,618 → Pivot" selected>SL: Süpürme 0.618 → Pivot</option>
+                          <option value="Teyitli Pivot">SL: Teyitli Pivot</option>
+                          <option value="ATR + FVG">SL: ATR + FVG</option>
+                          <option value="Sadece Süpürme 0,618">SL: Sadece Süpürme 0.618</option>
+                        </select>
+                        <select id="scFvgQualityMode" class="sc-ai-crit-toggle" style="height:24px;padding:0 6px;color:var(--fg)" title="Ek giriş teyit filtresi">
+                          <option value="Temel" selected>Teyit: Temel</option>
+                          <option value="Girişte OI + Hacim">Teyit: Girişte OI + Hacim</option>
+                          <option value="Stop ve Hedef Mesafesi">Teyit: Stop &amp; Mesafe (1.5R)</option>
+                          <option value="Günlük ARSI Teyidi">Teyit: Günlük ARSI</option>
+                        </select>
+                        <label style="display:inline-flex;align-items:center;gap:4px;font:600 10.5px/1 var(--font);color:var(--up);cursor:pointer;padding:0 6px;height:24px;border:1px solid color-mix(in srgb,var(--up) 40%,var(--line));border-radius:5px;background:color-mix(in srgb,var(--up) 8%,transparent)" title="+1.5R kâra ulaşıldığında stop otomatik giriş maliyetine (Break-Even) çekilir">
+                          <input type="checkbox" id="scFvgBeChk" checked style="margin:0;accent-color:var(--up)"> +1.5R BE
+                        </label>
+                        <button type="button" id="scFvgCritToggleBtn" class="sc-ai-perf-btn" style="height:24px;padding:0 10px" aria-expanded="false">📋 Kriterler</button>
+                      </div>
+                    </div>
+                    <div class="sc-ai-exit-strip">
+                      <span><b>🛡️ İşlem Kapatma Stratejisi:</b></span>
+                      <span><b>SL:</b> Yapısal (Süpürme 0.618 / Teyitli Pivot / ATR+FVG)</span>
+                      <span><b>Kâr Koruma:</b> +1.5R → SL Başabaş (BE)</span>
+                      <span><b>Çıkış:</b> Ters FVG (%45–60 Retrace veya Dip/Tepe Kırılımı)</span>
+                      <span><b>OI:</b> Pariteye Özel Canlı Binance Futures (≥ +%0.5)</span>
+                      <span><b>Fee:</b> -%0.10</span>
+                    </div>
+                    <ul id="scFvgCritList" class="sc-ai-crit-list" hidden>
+                      <li><b>1. Otomatik Volatilite Rejimi (AUTO):</b> <code>ATR(14)/Fiyat</code> oranına göre (&gt;%4 Yüksek Altcoin, %2–4 Orta, &lt;%2 BTC) FVG ATR aralığı, retrace oranı (%45–60), stop çarpanı, hacim eşiği ve minimum elde tutma mumu otomatik ayarlanır.</li>
+                      <li><b>2. 3’lü Kurulum Teyidi (FVG + Canlı OI + VWMA + ARSI):</b> Geçerli Bull/Bear FVG oluştuğunda <b>pariteye özel canlı Binance Futures OI artışı (≥ +%0.5)</b>, <b>VWMA(14)</b> yönü ve <b>ARSI(34 RMA / 21 TMA)</b> uyumu aranır.</li>
+                      <li><b>3. Kapanış Kırılımı Girişi (TTL 8 Mum):</b> Kurulum aktifken en fazla 8 mum içinde ARSI yönü korunur, ters FVG oluşmaz ve yapısal stop delinmezse fiyat FVG tepe/dibini kapanışla kırdığında (<code>close ≥ FVG High</code> / <code>close ≤ FVG Low</code>) işleme girilir.</li>
+                      <li><b>4. Yapısal Stop + +1.5R Break-Even Koruması:</b> Stop son 12 mumluk likidite süpürmesinin %61.8 Fib seviyesine, yoksa teyitli 3-3 pivota veya ATR+FVG seviyesine konur. İşlem <b>+1.5R</b> kâra ulaştığında stop otomatik giriş maliyetine çekilir.</li>
+                      <li><b>5. Trend Süren Ters FVG Çıkışı:</b> Sabit TP yerine pozisyon ters yönde yeni bir FVG oluşana kadar taşınır; ters FVG sonrası %45–60 geri çekilme veya ters FVG dip/tepe kırılımında işlem kapatılır.</li>
+                    </ul>
+                  </div>
+                  <div id="scFvgBtBox" class="sc-ai-bt">
+                    <div class="sc-ai-crit-head">
+                      <span class="sc-ai-crit-title">🧪 FVG 4S Geriye Dönük Test (Aktif Grafik + Canlı Parite OI)</span>
+                      <div class="sc-ai-bt-ctrl">
+                        <button type="button" id="scFvgBtRunBtn" class="sc-ai-perf-btn">▶ FVG 4S Testi Çalıştır</button>
+                      </div>
+                    </div>
+                    <div id="scFvgBtSummary" style="font:500 10px/1.3 var(--font);color:var(--muted)">Aktif grafik mumları ve pariteye özel canlı Binance Futures OI verisiyle FVG 4S stratejisini (+1.5R Break-Even dahil) test etmek için çalıştırın.</div>
+                    <div id="scFvgBtKpis" class="sc-ai-bt-kpis" hidden></div>
+                    <div id="scFvgBtTblWrap" style="overflow:auto;max-height:145px" hidden>
+                      <table class="sc-ai-perf-tbl">
+                        <thead><tr><th>Yön</th><th>Stop Tipi</th><th>Giriş</th><th>Çıkış</th><th>Sonuç</th><th>Net PnL</th><th>Çıkış Sebebi</th></tr></thead>
+                        <tbody id="scFvgBtBody"></tbody>
+                      </table>
+                    </div>
+                  </div>
+                  <div style="overflow:auto;max-height:190px">
+                    <table class="sc-ai-perf-tbl">
+                      <thead><tr><th>Parite</th><th>Durum / Kalite</th><th>Mod &amp; OI</th><th>Giriş</th><th>Yapısal Stop</th><th>+1.5R BE</th><th>Sonuç</th><th>Saat</th></tr></thead>
+                      <tbody id="scFvgPerfBody"></tbody>
                     </table>
                   </div>
                 </div>
@@ -29122,6 +29191,15 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   const alarmsGrid = $('#scanAlarmsGrid');
   const elQuote = $('#scan-bar-quote');
   const elBot = $('#scan-bar-bot');
+  if (elBot) elBot.addEventListener('change', () => {
+    if (elBot.value === 'FVG 4S') {
+      const tfSel = $('#scan-bar-tf');
+      if (tfSel && !tfSel.value && [...tfSel.options].some(o => o.value === '4h')) {
+        tfSel.value = '4h';
+        tfSel.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    }
+  });
   const elEx = $('#scan-bar-exchange');
   const elList = $('#scan-bar-list');
   const elTf = $('#scan-bar-tf');
@@ -30962,6 +31040,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   }
 
   function evaluateRadarRowAI(h, al, barList, ctx = {}) {
+    if (al && al.bot === 'FVG 4S') return evaluateFvg4sRadarRow(h, al, barList, ctx);
     const reasons = [];
     const vetoes = [];
     const symKey = h?.sym || '';
@@ -31168,6 +31247,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       state.aiSignalLog = state.aiSignalLog.slice(0, 100);
       saveState();
       if (typeof renderAiPerfPanel === 'function') renderAiPerfPanel();
+    if (typeof renderFvgPerfPanel === 'function') renderFvgPerfPanel();
     } catch (_) {}
   }
 
@@ -31220,6 +31300,639 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   }
   window.pcRunAIAlarmAnalysis = runPusulaAIAlarmDecisionEngine;
   window.pcEvalAiFactors = computeTechnicalAiFactors;
+
+  // ══════════════════════════════════════════════════════════════════════════════
+  //  FVG 4S BOT MOTORU (VWMA + Canlı Parite OI + ARSI 34/21 + Yapısal Stop + 1.5R BE)
+  // ══════════════════════════════════════════════════════════════════════════════
+  function getFvg4sSettings() {
+    if (!state.fvg4sSet || typeof state.fvg4sSet !== 'object') {
+      state.fvg4sSet = {
+        marketMode: 'AUTO',
+        stopMode: 'Süpürme 0,618 → Pivot',
+        qualityMode: 'Temel',
+        beEnabled: true,
+        beR: 1.5,
+        setupTtlBars: 8
+      };
+    }
+    return state.fvg4sSet;
+  }
+
+  function fvgRmaSeries(vals, len) {
+    const out = new Array(vals.length).fill(NaN);
+    let sum = 0, cnt = 0, prev = NaN;
+    for (let i = 0; i < vals.length; i++) {
+      const v = vals[i];
+      if (!Number.isFinite(v)) continue;
+      if (cnt < len) {
+        sum += v; cnt++;
+        if (cnt === len) { prev = sum / len; out[i] = prev; }
+      } else {
+        prev = (prev * (len - 1) + v) / len;
+        out[i] = prev;
+      }
+    }
+    return out;
+  }
+
+  function fvgEmaSeries(vals, len) {
+    const out = new Array(vals.length).fill(NaN);
+    const k = 2 / (len + 1);
+    let prev = NaN;
+    for (let i = 0; i < vals.length; i++) {
+      const v = vals[i];
+      if (!Number.isFinite(v)) continue;
+      prev = Number.isFinite(prev) ? (v * k + prev * (1 - k)) : v;
+      out[i] = prev;
+    }
+    return out;
+  }
+
+  function fvgAugmentedRsi(closes, arsiLen = 34, avgLen = 21) {
+    const n = closes.length;
+    const dirChg = new Array(n).fill(NaN);
+    const absChg = new Array(n).fill(NaN);
+    let prevUp = NaN, prevLo = NaN;
+    for (let i = 0; i < n; i++) {
+      const start = Math.max(0, i - arsiLen + 1);
+      let hi = -Infinity, lo = Infinity;
+      for (let j = start; j <= i; j++) {
+        if (closes[j] > hi) hi = closes[j];
+        if (closes[j] < lo) lo = closes[j];
+      }
+      const rng = hi - lo;
+      const chg = i > 0 ? (closes[i] - closes[i - 1]) : 0;
+      let dc = chg;
+      if (Number.isFinite(prevUp) && hi > prevUp) dc = rng;
+      else if (Number.isFinite(prevLo) && lo < prevLo) dc = -rng;
+      dirChg[i] = dc;
+      absChg[i] = Math.abs(dc);
+      prevUp = hi; prevLo = lo;
+    }
+    const num = fvgRmaSeries(dirChg, arsiLen);
+    const den = fvgRmaSeries(absChg, arsiLen);
+    const arsi = new Array(n).fill(NaN);
+    for (let i = 0; i < n; i++) {
+      if (Number.isFinite(num[i]) && Number.isFinite(den[i])) {
+        arsi[i] = den[i] !== 0 ? (num[i] / den[i]) * 50 + 50 : 50;
+      }
+    }
+    const emaA = fvgEmaSeries(arsi, avgLen);
+    const avg = fvgRmaSeries(emaA, avgLen);
+    const side = new Array(n).fill(0);
+    for (let i = 0; i < n; i++) {
+      if (Number.isFinite(arsi[i]) && Number.isFinite(avg[i])) {
+        side[i] = arsi[i] > avg[i] ? 1 : (arsi[i] < avg[i] ? -1 : 0);
+      }
+    }
+    return { arsi, avg, side };
+  }
+
+  function fvgPresetForBar(marketMode, atrPct) {
+    if (marketMode === 'BTC') return { retrPct: 0.45, minFvgAtr: 0.35, maxFvgAtr: 3.0, stopAtrMult: 1.0, volMult: 0.8, minHold: 1, profitArmAtr: 0.0, tag: 'BTC' };
+    if (marketMode === 'ALT') return { retrPct: 0.60, minFvgAtr: 0.80, maxFvgAtr: 2.2, stopAtrMult: 1.8, volMult: 1.2, minHold: 5, profitArmAtr: 0.8, tag: 'ALT' };
+    if (atrPct > 0.04) return { retrPct: 0.60, minFvgAtr: 0.90, maxFvgAtr: 2.20, stopAtrMult: 2.00, volMult: 1.20, minHold: 6, profitArmAtr: 1.0, tag: 'AUTO-YÜKSEK' };
+    if (atrPct > 0.02) return { retrPct: 0.55, minFvgAtr: 0.60, maxFvgAtr: 2.60, stopAtrMult: 1.50, volMult: 1.00, minHold: 4, profitArmAtr: 0.5, tag: 'AUTO-ORTA' };
+    return { retrPct: 0.45, minFvgAtr: 0.35, maxFvgAtr: 3.0, stopAtrMult: 1.0, volMult: 0.8, minHold: 1, profitArmAtr: 0.0, tag: 'AUTO-DÜŞÜK' };
+  }
+
+  function runFvg4sCore(barList, opts = {}) {
+    const n = Array.isArray(barList) ? barList.length : 0;
+    const cfg = { ...getFvg4sSettings(), ...(opts || {}) };
+    if (n < 45) return { ok: false, trades: [], lastEntryEvent: null, waiting: null, oiSource: 'none' };
+
+    const opens = barList.map(b => Number(b.o));
+    const highs = barList.map(b => Number(b.h));
+    const lows  = barList.map(b => Number(b.l));
+    const closes = barList.map(b => Number(b.c));
+    const vols  = barList.map(b => Number(b.v || 0));
+
+    const tr = new Array(n).fill(0);
+    for (let i = 0; i < n; i++) {
+      tr[i] = i === 0 ? (highs[i] - lows[i]) : Math.max(highs[i] - lows[i], Math.abs(highs[i] - closes[i - 1]), Math.abs(lows[i] - closes[i - 1]));
+    }
+    const atr = fvgRmaSeries(tr, 14);
+
+    const volSma = new Array(n).fill(NaN);
+    const vwma = new Array(n).fill(NaN);
+    for (let i = 0; i < n; i++) {
+      if (i >= 19) {
+        let s = 0; for (let j = i - 19; j <= i; j++) s += vols[j];
+        volSma[i] = s / 20;
+      }
+      if (i >= 13) {
+        let pv = 0, vv = 0;
+        for (let j = i - 13; j <= i; j++) { pv += closes[j] * vols[j]; vv += vols[j]; }
+        vwma[i] = vv > 0 ? pv / vv : closes[i];
+      }
+    }
+
+    const arsiRes = fvgAugmentedRsi(closes, 34, 21);
+
+    let dailySideLast = 0;
+    if (Array.isArray(opts.dailyBars) && opts.dailyBars.length >= 40) {
+      const dRes = fvgAugmentedRsi(opts.dailyBars.map(b => Number(b.c)), 34, 21);
+      dailySideLast = dRes.side[dRes.side.length - 1] || 0;
+    }
+
+    const oiAligned = new Array(n).fill(NaN);
+    let oiSource = 'proxy';
+    if (Array.isArray(opts.oiAligned) && opts.oiAligned.length === n && opts.oiAligned.some(Number.isFinite)) {
+      for (let i = 0; i < n; i++) oiAligned[i] = opts.oiAligned[i];
+      oiSource = 'binance-fapi';
+    } else if (Array.isArray(opts.oiSeries) && opts.oiSeries.length >= 4) {
+      const m = opts.oiSeries.length;
+      for (let k = 0; k < m && (n - 1 - k) >= 0; k++) {
+        oiAligned[n - 1 - k] = Number(opts.oiSeries[m - 1 - k]);
+      }
+      oiSource = 'binance-fapi';
+    }
+
+    const sweepLow = new Array(n).fill(false);
+    const sweepHigh = new Array(n).fill(false);
+    const pivotLow = new Array(n).fill(NaN);
+    const pivotHigh = new Array(n).fill(NaN);
+    for (let i = 12; i < n; i++) {
+      let lo12 = Infinity, hi12 = -Infinity;
+      for (let j = i - 12; j < i; j++) { if (lows[j] < lo12) lo12 = lows[j]; if (highs[j] > hi12) hi12 = highs[j]; }
+      sweepLow[i] = lows[i] < lo12 && closes[i] > lo12;
+      sweepHigh[i] = highs[i] > hi12 && closes[i] < hi12;
+    }
+    for (let i = 6; i < n; i++) {
+      const p = i - 3;
+      let isLo = true, isHi = true;
+      for (let j = p - 3; j <= p + 3; j++) {
+        if (j === p) continue;
+        if (lows[j] <= lows[p]) isLo = false;
+        if (highs[j] >= highs[p]) isHi = false;
+      }
+      if (isLo) pivotLow[i] = lows[p];
+      if (isHi) pivotHigh[i] = highs[p];
+    }
+
+    let lastPivLo = NaN, lastPivLoBar = -999, lastPivHi = NaN, lastPivHiBar = -999;
+    let lastRedH = NaN, lastRedL = NaN, lastRedBar = -999;
+    let lastGrnH = NaN, lastGrnL = NaN, lastGrnBar = -999;
+    let lastLongFib = NaN, lastSweepLoBar = -999;
+    let lastShortFib = NaN, lastSweepHiBar = -999;
+
+    let pos = null;
+    let lWait = null;
+    let sWait = null;
+    const trades = [];
+    let lastEntryEvent = null;
+    const feePct = 0.001;
+    const ttl = Number(cfg.setupTtlBars || 8);
+    const useFib = cfg.stopMode === 'Süpürme 0,618 → Pivot' || cfg.stopMode === 'Sadece Süpürme 0,618';
+    const usePivot = cfg.stopMode === 'Teyitli Pivot' || cfg.stopMode === 'Süpürme 0,618 → Pivot';
+
+    for (let i = 0; i < n; i++) {
+      const atrV = atr[i];
+      if (Number.isFinite(pivotLow[i])) { lastPivLo = pivotLow[i]; lastPivLoBar = i; }
+      if (Number.isFinite(pivotHigh[i])) { lastPivHi = pivotHigh[i]; lastPivHiBar = i; }
+
+      if (i >= 1) {
+        if (sweepLow[i - 1] && lastRedBar >= 0 && (i - 1 - lastRedBar) < 6 && Number.isFinite(lastRedH) && Number.isFinite(lastRedL)) {
+          lastLongFib = lastRedH - 0.618 * (lastRedH - lastRedL);
+          lastSweepLoBar = i - 1;
+        }
+        if (sweepHigh[i - 1] && lastGrnBar >= 0 && (i - 1 - lastGrnBar) < 6 && Number.isFinite(lastGrnH) && Number.isFinite(lastGrnL)) {
+          lastShortFib = lastGrnL + 0.618 * (lastGrnH - lastGrnL);
+          lastSweepHiBar = i - 1;
+        }
+      }
+
+      if (closes[i] < opens[i]) { lastRedH = highs[i]; lastRedL = lows[i]; lastRedBar = i; }
+      else if (closes[i] > opens[i]) { lastGrnH = highs[i]; lastGrnL = lows[i]; lastGrnBar = i; }
+
+      if (!Number.isFinite(atrV) || atrV <= 0 || !Number.isFinite(volSma[i]) || i < 20) continue;
+
+      const atrPct = atrV / Math.max(1e-9, closes[i]);
+      const pr = fvgPresetForBar(cfg.marketMode, atrPct);
+
+      const rawBullFVG = lows[i] > highs[i - 2];
+      const rawBearFVG = highs[i] < lows[i - 2];
+      const bullGap = rawBullFVG ? (lows[i] - highs[i - 2]) : 0;
+      const bearGap = rawBearFVG ? (lows[i - 2] - highs[i]) : 0;
+      const volOk = vols[i] >= volSma[i] * pr.volMult;
+      const bullFVG = rawBullFVG && bullGap >= atrV * pr.minFvgAtr && bullGap <= atrV * pr.maxFvgAtr && volOk;
+      const bearFVG = rawBearFVG && bearGap >= atrV * pr.minFvgAtr && bearGap <= atrV * pr.maxFvgAtr && volOk;
+
+      const arsiSide = arsiRes.side[i] || 0;
+      const vwmaSide = Number.isFinite(vwma[i]) ? (closes[i] > vwma[i] ? 1 : (closes[i] < vwma[i] ? -1 : 0)) : 0;
+
+      let oiRising = false;
+      if (i >= 3 && Number.isFinite(oiAligned[i - 1]) && Number.isFinite(oiAligned[i - 3]) && oiAligned[i - 3] > 0) {
+        oiRising = oiAligned[i - 1] >= 1.005 * oiAligned[i - 3];
+      } else {
+        const v3 = (vols[i] + vols[i - 1] + vols[i - 2]) / 3;
+        oiRising = volSma[i] > 0 && v3 >= volSma[i] * 1.05;
+      }
+
+      const pivBuf = Math.max(closes[i] * 0.0001, 0.10 * atrV);
+      const longPivSl = (i - lastPivLoBar + 3 <= 24 && Number.isFinite(lastPivLo)) ? (lastPivLo - pivBuf) : NaN;
+      const shortPivSl = (i - lastPivHiBar + 3 <= 24 && Number.isFinite(lastPivHi)) ? (lastPivHi + pivBuf) : NaN;
+      const longFibOk = (i - lastSweepLoBar) < 6 && Number.isFinite(lastLongFib) && highs[i] > lastLongFib;
+      const shortFibOk = (i - lastSweepHiBar) < 6 && Number.isFinite(lastShortFib) && lastShortFib > lows[i];
+      const selLongFib = useFib && longFibOk;
+      const selShortFib = useFib && shortFibOk;
+      const selLongPiv = !selLongFib && usePivot && Number.isFinite(longPivSl) && highs[i] > longPivSl;
+      const selShortPiv = !selShortFib && usePivot && Number.isFinite(shortPivSl) && shortPivSl > lows[i];
+
+      let roomHi = -Infinity, roomLo = Infinity;
+      for (let j = Math.max(0, i - 18); j < i; j++) {
+        if (highs[j] > roomHi) roomHi = highs[j];
+        if (lows[j] < roomLo) roomLo = lows[j];
+      }
+
+      if (pos) {
+        let closedNow = false, exitPx = NaN, exitReason = '';
+        const isL = pos.side === 1;
+        if (isL && lows[i] <= pos.stop) {
+          closedNow = true; exitPx = pos.stop; exitReason = pos.beArmed ? 'BE Stop (+1.5R)' : `Yapısal Stop (${pos.stopKind})`;
+        } else if (!isL && highs[i] >= pos.stop) {
+          closedNow = true; exitPx = pos.stop; exitReason = pos.beArmed ? 'BE Stop (+1.5R)' : `Yapısal Stop (${pos.stopKind})`;
+        }
+
+        if (!closedNow && cfg.beEnabled && !pos.beArmed) {
+          const rDist = Math.abs(pos.entry - pos.initStop);
+          if (rDist > 0) {
+            const beTrig = isL ? (pos.entry + (cfg.beR || 1.5) * rDist) : (pos.entry - (cfg.beR || 1.5) * rDist);
+            if ((isL && highs[i] >= beTrig) || (!isL && lows[i] <= beTrig)) {
+              pos.beArmed = true;
+              pos.stop = pos.entry;
+            }
+          }
+        }
+
+        if (!closedNow && pos.exitArmed && i > pos.exitBar) {
+          if (isL) {
+            const hit45 = pos.needDir ? (highs[i] >= pos.exit45) : (lows[i] <= pos.exit45);
+            const hitLow = lows[i] < pos.exitExt;
+            if (hit45 || hitLow) {
+              closedNow = true;
+              exitPx = closes[i];
+              exitReason = hitLow ? 'Ters FVG Dip Kırılımı' : `Ters FVG %${Math.round(pr.retrPct * 100)} Çıkış`;
+            }
+          } else {
+            const hit45 = pos.needDir ? (lows[i] <= pos.exit45) : (highs[i] >= pos.exit45);
+            const hitHi = highs[i] > pos.exitExt;
+            if (hit45 || hitHi) {
+              closedNow = true;
+              exitPx = closes[i];
+              exitReason = hitHi ? 'Ters FVG Tepe Kırılımı' : `Ters FVG %${Math.round(pr.retrPct * 100)} Çıkış`;
+            }
+          }
+        }
+
+        if (!closedNow && !pos.exitArmed) {
+          const barsHeld = i - pos.entryBar;
+          const profReady = isL ? (closes[i] >= pos.entry + atrV * pr.profitArmAtr) : (closes[i] <= pos.entry - atrV * pr.profitArmAtr);
+          if (isL && bearFVG && barsHeld >= pr.minHold && profReady) {
+            pos.exitArmed = true;
+            pos.exitExt = lows[i];
+            pos.exit45 = lows[i - 1] + (highs[i - 1] - lows[i - 1]) * pr.retrPct;
+            pos.exitBar = i;
+            pos.needDir = pos.exit45 > closes[i];
+          } else if (!isL && bullFVG && barsHeld >= pr.minHold && profReady) {
+            pos.exitArmed = true;
+            pos.exitExt = highs[i];
+            pos.exit45 = highs[i - 1] - (highs[i - 1] - lows[i - 1]) * pr.retrPct;
+            pos.exitBar = i;
+            pos.needDir = pos.exit45 < closes[i];
+          }
+        }
+
+        if (closedNow) {
+          const rawRet = isL ? ((exitPx - pos.entry) / pos.entry) : ((pos.entry - exitPx) / pos.entry);
+          const netPct = (rawRet - feePct) * 100;
+          trades.push({
+            side: isL ? 'LONG' : 'SHORT',
+            stopKind: pos.stopKind,
+            entry: pos.entry,
+            exit: exitPx,
+            pnlPct: netPct,
+            win: netPct > 0,
+            beArmed: pos.beArmed,
+            reason: exitReason,
+            entryIdx: pos.entryBar,
+            exitIdx: i
+          });
+          pos = null;
+        }
+        continue;
+      }
+
+      const entryQualOk = (side, stopPx, lvl, roomRef) => {
+        if (cfg.qualityMode === 'Girişte OI + Hacim') return oiRising && vwmaSide === side && vols[i] >= volSma[i];
+        if (cfg.qualityMode === 'Stop ve Hedef Mesafesi') {
+          const risk = (closes[i] - stopPx) * side;
+          const room = (roomRef - closes[i]) * side;
+          return risk >= 0.5 * atrV && risk <= 3.0 * atrV && (closes[i] - lvl) * side <= 0.75 * atrV && (room <= 0 || room >= 1.5 * risk);
+        }
+        if (cfg.qualityMode === 'Günlük ARSI Teyidi') return dailySideLast === 0 || dailySideLast === side;
+        return true;
+      };
+
+      if (lWait && i > lWait.bar) {
+        const preInv = lWait.structStop && lows[i] <= lWait.stop;
+        if (arsiSide !== 1 || preInv || bearFVG || (i - lWait.bar) >= ttl) {
+          lWait = null;
+        } else if (closes[i] >= lWait.fvgHigh && entryQualOk(1, lWait.stop, lWait.fvgHigh, lWait.roomRef)) {
+          pos = {
+            side: 1, entry: closes[i], initStop: lWait.stop, stop: lWait.stop, entryBar: i,
+            stopKind: lWait.stopKind, beArmed: false, exitArmed: false, exit45: NaN, exitExt: NaN, needDir: false, exitBar: -1
+          };
+          if (i >= n - 2) lastEntryEvent = { side: 'LONG', barIdx: i, entry: pos.entry, stop: pos.stop, stopKind: pos.stopKind, preset: pr.tag, atr: atrV, oiRising, oiSource };
+          lWait = null;
+          continue;
+        }
+      }
+      if (sWait && i > sWait.bar) {
+        const preInv = sWait.structStop && highs[i] >= sWait.stop;
+        if (arsiSide !== -1 || preInv || bullFVG || (i - sWait.bar) >= ttl) {
+          sWait = null;
+        } else if (closes[i] <= sWait.fvgLow && entryQualOk(-1, sWait.stop, sWait.fvgLow, sWait.roomRef)) {
+          pos = {
+            side: -1, entry: closes[i], initStop: sWait.stop, stop: sWait.stop, entryBar: i,
+            stopKind: sWait.stopKind, beArmed: false, exitArmed: false, exit45: NaN, exitExt: NaN, needDir: false, exitBar: -1
+          };
+          if (i >= n - 2) lastEntryEvent = { side: 'SHORT', barIdx: i, entry: pos.entry, stop: pos.stop, stopKind: pos.stopKind, preset: pr.tag, atr: atrV, oiRising, oiSource };
+          sWait = null;
+          continue;
+        }
+      }
+
+      if (!pos && !lWait && !sWait) {
+        if (bullFVG && oiRising && vwmaSide === 1 && arsiSide === 1 && (cfg.stopMode !== 'Sadece Süpürme 0,618' || longFibOk)) {
+          const entLvl = highs[i - 1] - (highs[i - 1] - lows[i - 1]) * pr.retrPct;
+          const stp = selLongFib ? lastLongFib : selLongPiv ? longPivSl : Math.min((opens[i - 2] + closes[i - 2]) / 2, entLvl - atrV * pr.stopAtrMult);
+          const sKind = selLongFib ? 'Süpürme 0.618' : selLongPiv ? 'Teyitli Pivot' : 'ATR+FVG';
+          lWait = { fvgHigh: highs[i], entryLevel: entLvl, stop: stp, structStop: selLongFib || selLongPiv, roomRef: roomHi, bar: i, stopKind: sKind, preset: pr.tag, atr: atrV };
+        } else if (bearFVG && oiRising && vwmaSide === -1 && arsiSide === -1 && (cfg.stopMode !== 'Sadece Süpürme 0,618' || shortFibOk)) {
+          const entLvl = lows[i - 1] + (highs[i - 1] - lows[i - 1]) * pr.retrPct;
+          const stp = selShortFib ? lastShortFib : selShortPiv ? shortPivSl : Math.max((opens[i - 2] + closes[i - 2]) / 2, entLvl + atrV * pr.stopAtrMult);
+          const sKind = selShortFib ? 'Süpürme 0.618' : selShortPiv ? 'Teyitli Pivot' : 'ATR+FVG';
+          sWait = { fvgLow: lows[i], entryLevel: entLvl, stop: stp, structStop: selShortFib || selShortPiv, roomRef: roomLo, bar: i, stopKind: sKind, preset: pr.tag, atr: atrV };
+        }
+      }
+    }
+
+    const wins = trades.filter(t => t.win);
+    const losses = trades.filter(t => !t.win);
+    const grossWin = wins.reduce((s, t) => s + t.pnlPct, 0);
+    const grossLoss = Math.abs(losses.reduce((s, t) => s + t.pnlPct, 0));
+    const netPct = trades.reduce((s, t) => s + t.pnlPct, 0);
+    let eq = 100, peak = 100, maxDd = 0;
+    for (const t of trades) {
+      eq *= (1 + t.pnlPct / 100);
+      if (eq > peak) peak = eq;
+      const dd = peak > 0 ? ((peak - eq) / peak) * 100 : 0;
+      if (dd > maxDd) maxDd = dd;
+    }
+    const beCount = trades.filter(t => t.beArmed).length;
+    const pf = grossLoss > 0 ? (grossWin / grossLoss) : (grossWin > 0 ? 9.99 : 0);
+    const winRate = trades.length ? (wins.length / trades.length) * 100 : 0;
+
+    return {
+      ok: true,
+      trades,
+      kpis: { total: trades.length, wins: wins.length, losses: losses.length, winRate, netPct, pf, maxDd, beCount, oiSource },
+      lastEntryEvent,
+      activePos: pos,
+      waiting: lWait ? { side: 'LONG', ...lWait } : (sWait ? { side: 'SHORT', ...sWait } : null),
+      oiSource
+    };
+  }
+
+  function evaluateFvg4sRadarRow(h, al, barList, ctx = {}) {
+    const fvg = h?.fvgSnap || (Array.isArray(barList) && barList.length >= 45 ? runFvg4sCore(barList, ctx) : null);
+    const minConf = getAiMinOpenConf();
+    if (!fvg || !fvg.ok) {
+      return { score: 0, confidence: 40, threshold: minConf, grade: 'NÖTR', decision: 'BEKLE', shouldTrigger: false, regime: 'FVG-4S', reasons: ['Yetersiz mum'], vetoes: [], rrPlan: null };
+    }
+    const ev = fvg.lastEntryEvent;
+    if (ev) {
+      const isShort = ev.side === 'SHORT';
+      const rDist = Math.abs(ev.entry - ev.stop);
+      const tp1 = isShort ? (ev.entry - 1.5 * rDist) : (ev.entry + 1.5 * rDist);
+      const tp2 = isShort ? (ev.entry - 3.5 * rDist) : (ev.entry + 3.5 * rDist);
+      const conf = ev.oiSource === 'binance-fapi' ? 94 : 91;
+      return {
+        score: isShort ? -8.5 : 8.5,
+        confidence: conf,
+        threshold: minConf,
+        grade: 'A+',
+        decision: isShort ? 'SAT' : 'AL',
+        side: ev.side,
+        shouldTrigger: conf >= minConf,
+        regime: `FVG 4S · ${ev.preset}`,
+        reasons: [`FVG 4S Kırılım (${ev.side})`, `SL: ${ev.stopKind}`, `+1.5R BE`, ev.oiSource === 'binance-fapi' ? 'Canlı OI +' : 'OI Vekil'],
+        vetoes: [],
+        rrPlan: { entry: ev.entry, sl: ev.stop, tp1, tp2, atr: ev.atr, rr: 2.5, beTriggerR: getFvg4sSettings().beEnabled ? 1.5 : 0, stopKind: ev.stopKind },
+        fvgMeta: ev
+      };
+    }
+    if (fvg.waiting) {
+      const w = fvg.waiting;
+      const isShort = w.side === 'SHORT';
+      const entryRef = isShort ? w.fvgLow : w.fvgHigh;
+      const rDist = Math.abs(entryRef - w.stop);
+      const tp1 = isShort ? (entryRef - 1.5 * rDist) : (entryRef + 1.5 * rDist);
+      return {
+        score: isShort ? -4.5 : 4.5,
+        confidence: 82,
+        threshold: minConf,
+        grade: 'B',
+        decision: 'İZLE',
+        side: w.side,
+        shouldTrigger: false,
+        regime: `FVG 4S · ${w.preset || 'AUTO'}`,
+        reasons: [`${w.side} FVG Kurulumu Bekliyor`, `SL: ${w.stopKind}`],
+        vetoes: [],
+        rrPlan: { entry: entryRef, sl: w.stop, tp1, tp2: tp1, atr: w.atr, rr: 1.5, beTriggerR: 1.5, stopKind: w.stopKind },
+        fvgMeta: w
+      };
+    }
+    return {
+      score: 0,
+      confidence: 52,
+      threshold: minConf,
+      grade: 'C',
+      decision: 'NÖTR',
+      shouldTrigger: false,
+      regime: 'FVG 4S',
+      reasons: ['Aktif FVG 4S kurulumu yok'],
+      vetoes: [],
+      rrPlan: null
+    };
+  }
+  window.pcRunFvg4sBacktest = runFvg4sCore;
+  window.pcEvalFvg4sRow = evaluateFvg4sRadarRow;
+
+  async function fetchFvgOiAlignedForBars(rawSym, tfK, barList) {
+    const futSym = toBinanceFutSym(rawSym);
+    if (!futSym || typeof fetchJson !== 'function' || !Array.isArray(barList) || !barList.length) return null;
+    const period = mapToBinanceOiPeriod(tfK || '4h');
+    try {
+      const rows = await fetchJson(`https://fapi.binance.com/futures/data/openInterestHist?symbol=${encodeURIComponent(futSym)}&period=${encodeURIComponent(period)}&limit=500`, 4500);
+      if (!Array.isArray(rows) || rows.length < 4) return null;
+      const pts = rows.map(r => ({ t: Number(r.timestamp || r.t || 0), v: Number(r.sumOpenInterestValue || r.sumOpenInterest) })).filter(p => Number.isFinite(p.t) && Number.isFinite(p.v));
+      if (pts.length < 4) return null;
+      const aligned = new Array(barList.length).fill(NaN);
+      let j = 0;
+      for (let i = 0; i < barList.length; i++) {
+        const bt = Number(barList[i].t || 0);
+        const btMs = bt < 1e12 ? bt * 1000 : bt;
+        while (j + 1 < pts.length && pts[j + 1].t <= btMs) j++;
+        if (Math.abs(pts[j].t - btMs) <= 86400000 * 2) aligned[i] = pts[j].v;
+      }
+      return aligned.some(Number.isFinite) ? aligned : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function renderFvgPerfPanel() {
+    const tbody = $('#scFvgPerfBody');
+    const cntEl = $('#scFvgPerfCnt');
+    const cfg = getFvg4sSettings();
+    if ($('#scFvgMarketMode')) $('#scFvgMarketMode').value = cfg.marketMode || 'AUTO';
+    if ($('#scFvgStopMode')) $('#scFvgStopMode').value = cfg.stopMode || 'Süpürme 0,618 → Pivot';
+    if ($('#scFvgQualityMode')) $('#scFvgQualityMode').value = cfg.qualityMode || 'Temel';
+    if ($('#scFvgBeChk')) $('#scFvgBeChk').checked = cfg.beEnabled !== false;
+
+    const rows = [];
+    const seen = new Set();
+    for (const al of (radarAlarms || [])) {
+      if (al.bot !== 'FVG 4S') continue;
+      const list = Array.isArray(al.allBotHits) && al.allBotHits.length ? al.allBotHits : (al.hits || []);
+      for (const h of list) {
+        const sKey = String(h.sym || '').toUpperCase();
+        if (!sKey || seen.has(sKey)) continue;
+        seen.add(sKey);
+        const rr = h.rrPlan || {};
+        const ent = parsePriceNumber(rr.entry) || parsePriceNumber(h.priceStr) || null;
+        const sl = parsePriceNumber(rr.sl) || null;
+        const bePx = (Number.isFinite(ent) && Number.isFinite(sl)) ? (h.aiDecision === 'SAT' ? ent - 1.5 * Math.abs(ent - sl) : ent + 1.5 * Math.abs(ent - sl)) : null;
+        rows.push({
+          sym: sKey,
+          grade: h.aiGrade || '—',
+          conf: h.aiConfidence || 0,
+          dec: h.aiDecision || 'NÖTR',
+          regime: h.fvgSnap?.oiSource === 'binance-fapi' ? `${cfg.marketMode} · Canlı OI` : `${cfg.marketMode} · Vekil OI`,
+          entry: ent,
+          stop: sl,
+          bePx,
+          outcome: h.aiDecision === 'AL' ? 'LONG Kırılım' : h.aiDecision === 'SAT' ? 'SHORT Kırılım' : h.aiDecision === 'İZLE' ? 'Kurulum Bekliyor' : 'Nötr',
+          at: al.lastCheckAt || Date.now()
+        });
+      }
+    }
+    if (cntEl) cntEl.textContent = String(rows.length);
+    if (tbody) {
+      tbody.innerHTML = rows.length ? rows.map(r => {
+        const tStr = r.at ? new Date(r.at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : '—';
+        const bCls = r.dec === 'AL' ? 'ai-aplus' : r.dec === 'SAT' ? 'sat' : 'ai-rank';
+        return `<tr>
+          <td><b>${esc(r.sym)}</b></td>
+          <td><span class="sc-badge ${bCls}">${esc(r.dec)} %${r.conf}</span></td>
+          <td>${esc(r.regime)}</td>
+          <td>${fmtAiPrice(r.entry)}</td>
+          <td>${fmtAiPrice(r.stop)}</td>
+          <td>${fmtAiPrice(r.bePx)}</td>
+          <td>${esc(r.outcome)}</td>
+          <td>${tStr}</td>
+        </tr>`;
+      }).join('') : '<tr><td colspan="8" style="color:var(--muted);text-align:center;padding:8px">Henüz FVG 4S tarama sonucu yok. Botlar sütunundan <b>FVG 4S</b> seçip tarama kurun.</td></tr>';
+    }
+  }
+  window.pcRefreshFvgPerfPanel = renderFvgPerfPanel;
+
+  ['scFvgMarketMode', 'scFvgStopMode', 'scFvgQualityMode', 'scFvgBeChk'].forEach(id => {
+    const el = $('#' + id);
+    if (!el) return;
+    el.addEventListener('change', () => {
+      const cfg = getFvg4sSettings();
+      cfg.marketMode = $('#scFvgMarketMode')?.value || 'AUTO';
+      cfg.stopMode = $('#scFvgStopMode')?.value || 'Süpürme 0,618 → Pivot';
+      cfg.qualityMode = $('#scFvgQualityMode')?.value || 'Temel';
+      cfg.beEnabled = Boolean($('#scFvgBeChk')?.checked);
+      saveState();
+      renderFvgPerfPanel();
+    });
+  });
+
+  $('#scFvgCritToggleBtn')?.addEventListener('click', () => {
+    const list = $('#scFvgCritList');
+    const btn = $('#scFvgCritToggleBtn');
+    if (!list || !btn) return;
+    list.hidden = !list.hidden;
+    btn.textContent = list.hidden ? '📋 Kriterler' : '📋 Kriterleri Gizle';
+    btn.setAttribute('aria-expanded', list.hidden ? 'false' : 'true');
+  });
+
+  $('#scFvgPerfBtn')?.addEventListener('click', () => {
+    const p = $('#scFvgPerfPanel');
+    const b = $('#scFvgPerfBtn');
+    if (!p) return;
+    const willOpen = p.hidden;
+    p.hidden = !willOpen;
+    b?.classList.toggle('on', willOpen);
+    if (willOpen) {
+      const ap = $('#scAiPerfPanel');
+      if (ap && !ap.hidden) { ap.hidden = true; $('#scAiPerfBtn')?.classList.remove('on'); }
+      renderFvgPerfPanel();
+    }
+  });
+
+  $('#scFvgBtRunBtn')?.addEventListener('click', async () => {
+    const bList = (typeof bars !== 'undefined' && Array.isArray(bars)) ? bars : [];
+    const sumEl = $('#scFvgBtSummary');
+    const kpiEl = $('#scFvgBtKpis');
+    const wrapEl = $('#scFvgBtTblWrap');
+    const bodyEl = $('#scFvgBtBody');
+    if (bList.length < 48) {
+      if (sumEl) sumEl.textContent = 'Geriye dönük test için aktif grafikte en az 48 mum yüklü olmalıdır.';
+      return;
+    }
+    const sym = (typeof curSym !== 'undefined' && curSym?.s) || 'GRAFİK';
+    const tfK = (typeof curTf !== 'undefined' && curTf?.k) || '4h';
+    if (sumEl) sumEl.textContent = `⏳ ${sym} (${tfK}) için canlı Binance Futures OI çekiliyor ve FVG 4S testi çalıştırılıyor…`;
+    const oiAligned = await fetchFvgOiAlignedForBars(sym, tfK, bList);
+    const res = runFvg4sCore(bList, { ...getFvg4sSettings(), oiAligned });
+    if (!res.ok) {
+      if (sumEl) sumEl.textContent = 'Test çalıştırılamadı.';
+      return;
+    }
+    const k = res.kpis;
+    const oiTxt = k.oiSource === 'binance-fapi' ? 'Canlı Binance Futures OI' : 'Hacim Vekil OI';
+    const tfWarn = tfK !== '4h' ? ' · (Önerilen: 4S)' : '';
+    if (sumEl) sumEl.textContent = `⚡ FVG 4S (${sym} ${tfK}${tfWarn}) · ${oiTxt} · Mod: ${getFvg4sSettings().marketMode} · +1.5R BE: ${getFvg4sSettings().beEnabled ? 'Açık' : 'Kapalı'}`;
+    if (kpiEl) {
+      kpiEl.hidden = false;
+      kpiEl.innerHTML = `
+        <div class="sc-ai-bt-kpi"><span>İşlem</span><b>${k.total}</b></div>
+        <div class="sc-ai-bt-kpi"><span>Kazanma</span><b class="${k.winRate >= 45 ? 'sc-pos' : 'sc-neg'}">%${k.winRate.toFixed(1)}</b></div>
+        <div class="sc-ai-bt-kpi"><span>Net Kâr</span><b class="${k.netPct >= 0 ? 'sc-pos' : 'sc-neg'}">${k.netPct >= 0 ? '+' : ''}${k.netPct.toFixed(2)}%</b></div>
+        <div class="sc-ai-bt-kpi"><span>Profit Factor</span><b class="${k.pf >= 1.2 ? 'sc-pos' : 'sc-neg'}">${k.pf.toFixed(2)}</b></div>
+        <div class="sc-ai-bt-kpi"><span>Maks. DD</span><b class="sc-neg">-${k.maxDd.toFixed(2)}%</b></div>
+        <div class="sc-ai-bt-kpi"><span>BE Korunan</span><b>${k.beCount}</b></div>`;
+    }
+    if (wrapEl && bodyEl) {
+      wrapEl.hidden = false;
+      bodyEl.innerHTML = res.trades.length ? res.trades.slice().reverse().map(t => `<tr>
+        <td class="${t.side === 'LONG' ? 'sc-pos' : 'sc-neg'}"><b>${t.side}</b></td>
+        <td>${esc(t.stopKind)}</td>
+        <td>${fmtAiPrice(t.entry)}</td>
+        <td>${fmtAiPrice(t.exit)}</td>
+        <td><span class="sc-badge ${t.win ? 'al' : 'sat'}">${t.win ? 'KÂR' : 'ZARAR'}</span></td>
+        <td class="${t.pnlPct >= 0 ? 'sc-pos' : 'sc-neg'}">${t.pnlPct >= 0 ? '+' : ''}${t.pnlPct.toFixed(2)}%</td>
+        <td>${esc(t.reason)}</td>
+      </tr>`).join('') : '<tr><td colspan="7" style="color:var(--muted);text-align:center;padding:8px">Bu mum aralığında FVG 4S kriterlerine uyan kapanmış işlem oluşmadı.</td></tr>';
+    }
+  });
+
   window.pcEvalRadarAI = evaluateRadarRowAI;
 
   setInterval(() => {
@@ -31656,6 +32369,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       const botScanRows = [];
       const seenSyms = new Set();
       for (const al of (radarAlarms || [])) {
+        if (al.bot === 'FVG 4S') continue;
         const list = Array.isArray(al.allBotHits) && al.allBotHits.length ? al.allBotHits : (al.hits || []);
         for (const h of list) {
           const sKey = String(h.sym || '').toUpperCase();
@@ -32083,7 +32797,11 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     const willOpen = p.hidden;
     p.hidden = !willOpen;
     b?.classList.toggle('on', willOpen);
-    if (willOpen) renderAiPerfPanel();
+    if (willOpen) {
+      const fp = $('#scFvgPerfPanel');
+      if (fp && !fp.hidden) { fp.hidden = true; $('#scFvgPerfBtn')?.classList.remove('on'); }
+      renderAiPerfPanel();
+    }
   });
 
   $('#scAiCalibrateBtn')?.addEventListener('click', () => {
@@ -32487,6 +33205,9 @@ export default {
       tp1,
       tp2,
       tp1Taken: false,
+      initStop: stop,
+      beTriggerR: Number(aiEv?.rrPlan?.beTriggerR || (radarAl?.bot === 'FVG 4S' ? (getFvg4sSettings().beEnabled ? 1.5 : 0) : 0)),
+      beArmed: false,
       atr: estAtr,
       bestPrice: curPrice,
       realizedPartialPnl: 0,
@@ -32532,6 +33253,21 @@ export default {
       const isShort = row.side === 'SHORT';
       const hasTwoTargets = Number.isFinite(row.tp1) && Number.isFinite(row.tp2) && (isShort ? row.tp2 < row.tp1 : row.tp2 > row.tp1);
       const calcPnl = (p, q) => isShort ? (row.entry - p) * q : (p - row.entry) * q;
+
+      // FVG 4S +1.5R Break-Even koruması: +1.5R kârda stop maliyete çekilir
+      if (row.botTag === 'FVG 4S' && Number(row.beTriggerR || 0) > 0 && !row.beArmed) {
+        const rDist = Math.abs(row.entry - Number(row.initStop || row.stop || row.entry));
+        if (rDist > 0) {
+          const beHit = isShort ? (liveP <= row.entry - row.beTriggerR * rDist) : (liveP >= row.entry + row.beTriggerR * rDist);
+          if (beHit) {
+            row.beArmed = true;
+            row.stop = row.entry;
+            row.note = `🛡️ FVG 4S BE Aktif (+${row.beTriggerR}R) · SL→Maliyet (${fmtAiPrice(row.entry)})`;
+            changed = true;
+            if (typeof toast === 'function') toast(`🛡️ FVG 4S Break-Even: ${sym} +${row.beTriggerR}R ulaştı, SL maliyete çekildi`);
+          }
+        }
+      }
 
       // Parçalı Kâr 1 (TP1): %50 pozisyonu kârda kapat, stop'u maliyete çek, kalan %50 için TP2'yi hedefle
       const hitTp1Only = hasTwoTargets && !row.tp1Taken && (isShort ? (liveP <= row.tp1 && liveP > row.tp2) : (liveP >= row.tp1 && liveP < row.tp2));
@@ -32850,6 +33586,11 @@ export default {
         const aiHtfK = getAiHtfForTf(aiTfK);
         const htfBarsAi = await getSubClosed(aiHtfK);
         const aiDeriv = await getRealDeriv(aiTfK === '1m' || aiTfK === '3m' ? '15m' : aiTfK);
+        let fvgSnap = null;
+        if (al.bot === 'FVG 4S') {
+          const fvgOi = await fetchFvgOiAlignedForBars(market.s, aiTfK, closed);
+          fvgSnap = runFvg4sCore(closed, { ...getFvg4sSettings(), oiAligned: fvgOi, oiSeries: aiDeriv?.oiSeries || null, dailyBars: htfBarsAi });
+        }
         const techSnap = computeTechnicalAiFactors(closed, {
           htfBars: htfBarsAi,
           oiSeries: aiDeriv?.oiSeries || null,
@@ -32873,7 +33614,8 @@ export default {
           frVals, frRatios, frSigs, frTips, frStrs: frVals.map(fv => Number.isFinite(fv) ? `${fv >= 0 ? '+' : ''}${(fv * 100).toFixed(2)}%` : '—'),
           specialOk,
           techSnap,
-          rrPlan: techSnap.rrPlan,
+          fvgSnap,
+          rrPlan: fvgSnap?.lastEntryEvent ? evaluateFvg4sRadarRow({ fvgSnap }, al).rrPlan : techSnap.rrPlan,
           rrPlanLong: techSnap.rrPlanLong,
           rrPlanShort: techSnap.rrPlanShort
         };
