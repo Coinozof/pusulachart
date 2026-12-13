@@ -2017,6 +2017,10 @@ body.sc-col-resizing,body.sc-col-resizing *{cursor:col-resize!important;user-sel
 .j-mc-win .j-mc-val.up,.j-mc-pnl .j-mc-val.up{color:#22c55e}
 .j-mc-win .j-mc-val.down,.j-mc-pnl .j-mc-val.down{color:#ef4444}
 .j-mc-win .j-mc-val.flat,.j-mc-pnl .j-mc-val.flat{color:var(--muted)}
+.j-monthly-counter.filtered .j-mc-btn{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))!important}
+.j-th-flt{height:22px;max-width:118px;padding:0 4px;border:1px solid color-mix(in srgb,var(--line) 85%,transparent);border-radius:4px;background:var(--panel);color:var(--fg);font:700 11px/1 var(--font);cursor:pointer;outline:none;vertical-align:middle}
+.j-th-flt:hover,.j-th-flt:focus{border-color:var(--accent)}
+.j-th-flt.active{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--panel))}
 :root[data-tone="light"] .dock.journal-open>.dock-panel-header #dockPanelTitle{color:#d97706;text-shadow:none}
 .dock-journal-tabs{display:flex;align-items:center;gap:clamp(2px,.6cqi,5px);height:100%;padding:0 1px;border-bottom:0!important;flex:0 1 auto;min-width:0;overflow:hidden;z-index:2}
 .dock-journal-tabs[hidden]{display:none!important}
@@ -33827,10 +33831,11 @@ function journalTotals(rows, period, timezone) {
   }
   return [...grouped.values()].sort((a,b)=>b.key.localeCompare(a.key)||a.unit.localeCompare(b.unit));
 }
-function journalTable(headings, rows) {
-  if (!rows.length) return '<p class="journal-empty">Bu görünümde işlem kaydı yok.</p>';
+function journalTable(headings, rows, keepHeaderWhenEmpty=false) {
+  if (!rows.length && !keepHeaderWhenEmpty) return '<p class="journal-empty">Bu görünümde işlem kaydı yok.</p>';
+  const bodyHtml=rows.length ? rows.join('') : `<tr><td colspan="${headings.length}" class="journal-empty" style="text-align:center;padding:12px">Seçili filtreye uygun işlem kaydı yok.</td></tr>`;
   return '<div class="journal-table"><table><thead><tr>'+headings.map(heading=>'<th scope="col">'+heading+'</th>').join('')
-    +'</tr></thead><tbody>'+rows.join('')+'</tbody></table></div>';
+    +'</tr></thead><tbody>'+bodyHtml+'</tbody></table></div>';
 }
 function journalPnlBoxInner(timeHtml, value) {
   if (!value) {
@@ -33955,7 +33960,8 @@ function renderJournalDashboard(trades) {
   return journalCalendar(daily,displayMonth,today,unit,period);
 }
 
-function renderJournalRows(trades) {
+const journalTestFilters={scan:'',sym:'',side:'',status:''};
+function renderJournalRows(trades, filterOpts=null) {
   const dateFormatter=new Intl.DateTimeFormat('tr-TR',{timeZone:state.set.tz,day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'});
   function timestamp(value) { return Number.isFinite(value) ? esc(dateFormatter.format(value)) : '—'; }
   function price(value,sym) {
@@ -34013,14 +34019,25 @@ function renderJournalRows(trades) {
       ${(journalView==='all' || journalView==='backtest')?'<td>'+(trade.note?`<span class="journal-note-small" title="${esc(trade.note)}">${esc(trade.note)}</span>`:'—')+'</td>':''}
       ${hasDeletable?'<td>'+(Number.isInteger(trade._jIdx)?`<button type="button" class="j-del-btn" data-jdel="${trade._jIdx}" title="İşlemi listeden sil" aria-label="İşlemi listeden sil"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg></button>`:'')+'</td>':''}</tr>`;
   });
-  return journalTable(['Tarama','Parite','Yön','Durum','K/Z',...(hasAiSim?['Anlık Fiyat']:[]),'Giriş Fiyat','Giriş Tarihi','Stop','Hedef','Çıkış','Çıkış Tarihi',
-    ...(hasPaper?['Komisyon']:[]),'Büyüklük','Miktar','İşlem Riski','Risk %','Bakiye','Bakiye Riski',...((journalView==='all' || journalView==='backtest')?['Not']:[]),...(hasDeletable?['Sil']:[])],rows);
+  const buildFilterTh=(key,label,vals)=>{
+    const cur=journalTestFilters[key] || '';
+    const opts=['<option value="">'+esc(label)+'</option>',...vals.map(v=>`<option value="${esc(v)}"${v===cur?' selected':''}>${esc(v)}</option>`)].join('');
+    return `<select class="j-th-flt${cur?' active':''}" data-jflt="${key}" aria-label="${esc(label)} filtresi" title="${esc(label)} filtresi${cur?' (Aktif: '+esc(cur)+')':''}">${opts}</select>`;
+  };
+  const h1=filterOpts ? buildFilterTh('scan','Tarama',filterOpts.scans) : 'Tarama';
+  const h2=filterOpts ? buildFilterTh('sym','Parite',filterOpts.syms) : 'Parite';
+  const h3=filterOpts ? buildFilterTh('side','Yön',filterOpts.sides) : 'Yön';
+  const h4=filterOpts ? buildFilterTh('status','Durum',filterOpts.statuses) : 'Durum';
+  return journalTable([h1,h2,h3,h4,'K/Z',...(hasAiSim?['Anlık Fiyat']:[]),'Giriş Fiyat','Giriş Tarihi','Stop','Hedef','Çıkış','Çıkış Tarihi',
+    ...(hasPaper?['Komisyon']:[]),'Büyüklük','Miktar','İşlem Riski','Risk %','Bakiye','Bakiye Riski',...((journalView==='all' || journalView==='backtest')?['Not']:[]),...(hasDeletable?['Sil']:[])],rows,Boolean(filterOpts && filterOpts.keepHeader));
 }
 const journalBacktestReport={catalog:null,id:'',record:null,pending:false,read:null,error:'',actionStatus:''};
 
-function writeJournalHtml(html) {
+function writeJournalHtml(html, force=false) {
   if (journalRenderedHtml===html) return;
-  const out=$('#j-list'), scroll=out.firstElementChild?.scrollLeft || 0;
+  const out=$('#j-list');
+  if (!force && document.activeElement && out.contains(document.activeElement) && document.activeElement.classList.contains('j-th-flt')) return;
+  const scroll=out.firstElementChild?.scrollLeft || 0;
   out.innerHTML=html;
   if (out.firstElementChild) out.firstElementChild.scrollLeft=scroll;
   journalRenderedHtml=html;
@@ -34115,6 +34132,26 @@ function renderJournal() {
   if (aiSimView) {
     if (typeof window.pcUpdateAiSimTrades === 'function') window.pcUpdateAiSimTrades();
     const aiRows=state.journal.flatMap((row,_jIdx)=>row && row.source==='ai_sim'?[{...row,_jIdx}]:[]);
+    const scanOf=(r)=>String(r.botTag || 'ARSI');
+    const symOf=(r)=>String(r.sym || '');
+    const sideOf=(r)=>String(r.side || '');
+    const statusOf=(r)=>String(journalLabels[r.reason || r.status] || '—');
+    const uniqSort=(arr)=>[...new Set(arr.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'tr'));
+    const allScans=uniqSort(aiRows.map(scanOf));
+    const allSyms=uniqSort(aiRows.map(symOf));
+    const allSides=uniqSort(aiRows.map(sideOf));
+    const allStatuses=uniqSort(aiRows.map(statusOf));
+    if (journalTestFilters.scan && !allScans.includes(journalTestFilters.scan)) journalTestFilters.scan='';
+    if (journalTestFilters.sym && !allSyms.includes(journalTestFilters.sym)) journalTestFilters.sym='';
+    if (journalTestFilters.side && !allSides.includes(journalTestFilters.side)) journalTestFilters.side='';
+    if (journalTestFilters.status && !allStatuses.includes(journalTestFilters.status)) journalTestFilters.status='';
+    const hasFilter=Boolean(journalTestFilters.scan || journalTestFilters.sym || journalTestFilters.side || journalTestFilters.status);
+    const filteredRows=hasFilter ? aiRows.filter(r=>
+      (!journalTestFilters.scan || scanOf(r)===journalTestFilters.scan) &&
+      (!journalTestFilters.sym || symOf(r)===journalTestFilters.sym) &&
+      (!journalTestFilters.side || sideOf(r)===journalTestFilters.side) &&
+      (!journalTestFilters.status || statusOf(r)===journalTestFilters.status)
+    ) : aiRows;
     const monthKeyOf=(ts)=>{
       const d=new Date(Number.isFinite(ts)?ts:Date.now());
       try {
@@ -34129,12 +34166,16 @@ function renderJournal() {
     const curMonthKey=monthKeyOf(nowTs);
     let curMonthLabel=curMonthKey;
     try { curMonthLabel=new Intl.DateTimeFormat('tr-TR',{timeZone:state?.set?.tz||undefined,month:'long',year:'numeric'}).format(nowTs); } catch (_) {}
-    const monthOpenRows=aiRows.filter(r=>r.status==='open' && monthKeyOf(r.entryAt ?? r.t ?? r.submittedAt ?? nowTs)===curMonthKey);
-    const monthClosedRows=aiRows.filter(r=>r.status==='closed' && monthKeyOf(r.t ?? r.entryAt ?? r.submittedAt ?? 0)===curMonthKey);
-    const monthOpenCnt=monthOpenRows.length;
-    const monthClosedCnt=monthClosedRows.length;
-    const monthWins=monthClosedRows.filter(r=>Number.isFinite(r.pnl) && r.pnl>0).length;
-    const monthWinPct=monthClosedCnt>0 ? (monthWins/monthClosedCnt)*100 : 0;
+    const statOpenRows=hasFilter
+      ? filteredRows.filter(r=>r.status==='open')
+      : aiRows.filter(r=>r.status==='open' && monthKeyOf(r.entryAt ?? r.t ?? r.submittedAt ?? nowTs)===curMonthKey);
+    const statClosedRows=hasFilter
+      ? filteredRows.filter(r=>r.status==='closed')
+      : aiRows.filter(r=>r.status==='closed' && monthKeyOf(r.t ?? r.entryAt ?? r.submittedAt ?? 0)===curMonthKey);
+    const statOpenCnt=statOpenRows.length;
+    const statClosedCnt=statClosedRows.length;
+    const statWins=statClosedRows.filter(r=>Number.isFinite(r.pnl) && r.pnl>0).length;
+    const statWinPct=statClosedCnt>0 ? (statWins/statClosedCnt)*100 : 0;
     const calcLivePnl=(r)=>{
       if (r.status==='closed') return Number.isFinite(r.pnl) ? r.pnl : 0;
       const liveMark=(typeof T!=='undefined' && Number.isFinite(T[r.sym]?.p)) ? T[r.sym].p : (r.sym===curSym?.s && bars.length ? bars.at(-1)?.c : r.mark);
@@ -34143,25 +34184,31 @@ function renderJournal() {
       const q=r.qty || ((r.value || 100) / (r.entry || 1));
       return (r.realizedPartialPnl || 0) + diff * q;
     };
-    const monthPnl=[...monthOpenRows,...monthClosedRows].reduce((s,r)=>s+calcLivePnl(r),0);
-    const mcOpen=$('#jMcOpen .j-mc-val'), mcClosed=$('#jMcClosed .j-mc-val'), mcWin=$('#jMcWin .j-mc-val'), mcPnl=$('#jMcPnl .j-mc-val');
-    if (mcOpen) mcOpen.textContent=String(monthOpenCnt);
-    if (mcClosed) mcClosed.textContent=String(monthClosedCnt);
+    const statPnl=[...statOpenRows,...statClosedRows].reduce((s,r)=>s+calcLivePnl(r),0);
+    const mcOpen=$('#jMcOpen .j-mc-val'), mcClosed=$('#jMcClosed .j-mc-val'), mcWin=$('#jMcWin .j-mc-val'), mcPnl=$('#jMcPnl .j-mc-val'), mcPnlLbl=$('#jMcPnl .j-mc-lbl');
+    if (mcOpen) mcOpen.textContent=String(statOpenCnt);
+    if (mcClosed) mcClosed.textContent=String(statClosedCnt);
     if (mcWin) {
-      mcWin.textContent=monthClosedCnt>0 ? `%${monthWinPct.toFixed(1).replace(/\.0$/,'')}` : '%0';
-      mcWin.className='j-mc-val '+(monthClosedCnt===0?'flat':monthWinPct>=50?'up':'down');
+      mcWin.textContent=statClosedCnt>0 ? `%${statWinPct.toFixed(1).replace(/\.0$/,'')}` : '%0';
+      mcWin.className='j-mc-val '+(statClosedCnt===0?'flat':statWinPct>=50?'up':'down');
     }
     if (mcPnl) {
-      const sign=monthPnl>0?'+':monthPnl<0?'-':'';
-      mcPnl.textContent=`${sign}$${Math.abs(monthPnl).toFixed(2)}`;
-      mcPnl.className='j-mc-val '+(Math.abs(monthPnl)<0.005?'flat':monthPnl>0?'up':'down');
+      const sign=statPnl>0?'+':statPnl<0?'-':'';
+      mcPnl.textContent=`${sign}$${Math.abs(statPnl).toFixed(2)}`;
+      mcPnl.className='j-mc-val '+(Math.abs(statPnl)<0.005?'flat':statPnl>0?'up':'down');
     }
+    if (mcPnlLbl) mcPnlLbl.textContent=hasFilter ? 'Toplam' : 'Aylık';
     const mcWrap=$('#jMonthlyCounter');
     if (mcWrap) {
+      mcWrap.classList.toggle('filtered', hasFilter);
+      mcWrap.dataset.scope=hasFilter ? 'filtered' : 'monthly';
       mcWrap.dataset.month=curMonthKey;
-      mcWrap.title=`${curMonthLabel} Aylık Sayaç (Yeni ay başladığında otomatik sıfırlanır)`;
+      mcWrap.title=hasFilter
+        ? 'Filtrelenen tüm işlemlerin toplamı (filtre temizlenince aylık moda döner)'
+        : `${curMonthLabel} Aylık Sayaç (Yeni ay başladığında otomatik sıfırlanır)`;
     }
-    writeJournalHtml(renderJournalRows(aiRows));
+    const filterOpts={ scans: allScans, syms: allSyms, sides: allSides, statuses: allStatuses, keepHeader: aiRows.length > 0 };
+    writeJournalHtml(renderJournalRows(filteredRows, filterOpts));
     return;
   }
   const paperView=journalView==='paper', drawingsView=journalView==='projection', combined=dashboard || journalView==='all';
@@ -34291,6 +34338,17 @@ document.addEventListener('pointerdown', e=>{
   if (activeJournalDayPop && !activeJournalDayPop.contains(e.target) && !e.target.closest('td[data-j-day]')) closeJournalDayPopover();
 }, true);
 $('#dockBody')?.addEventListener('scroll', closeJournalDayPopover, {passive:true});
+$('#j-list').addEventListener('change', event=>{
+  const sel=event.target.closest('select.j-th-flt[data-jflt]');
+  if (!sel) return;
+  const key=sel.dataset.jflt;
+  if (key in journalTestFilters) {
+    journalTestFilters[key]=sel.value || '';
+    sel.blur();
+    journalRenderedHtml='';
+    renderJournal();
+  }
+});
 $('#j-list').onclick=event=>{
   const symBtn=event.target.closest('[data-jsym]');
   if (symBtn) {
