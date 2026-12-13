@@ -5055,7 +5055,8 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                       <li><b>5. Alış/Satış Baskınlığı &amp; Likidite Akışı:</b> Son mumlardaki alış/satış hacim baskınlığı (%) ile pozitif/negatif yönlü imzalı likidite akışı Long/Short yönüne göre puana eklenir.</li>
                       <li><b>6. Balina Baskınlığı İndeksi &amp; Balina İzi (±3.5):</b> Anormal hacim patlaması (2.2x+), uzun fitil emilimi ve Oİ sıçramaları indekslenerek (0–100) mumlarda alıcı/satıcı <b>Balina İzi</b> aranır.</li>
                       <li><b>7. Kütüphane Oİ Göstergesi &amp; FR (±2.0 · Sade Yapı):</b> Aşırı filtreleme yapan harici göstergeler devreden çıkarıldı; kütüphanedeki <b>Oİ (Supertrend + Z-Score + 8B)</b> ve Fonlama Oranı (FR) analize doğrudan dahil edilir.</li>
-                      <li><b>8. Çift Yönlü Veto &amp; Otomatik İşlem (Test Et):</b> LONG &amp; SHORT tam destekli. BTC ±%4.5 sert hareket, aşırı FR (±%0.12), ARSI (&gt;85 / &lt;15) ve düşük likidite (&lt;$150K) veto edilir. Yalnızca <b>≥ %85</b> sinyalde $100 işlem açılır; <b>&gt; %95</b>’te max 3 ek pozisyon.</li>
+                      <li><b>8. Kalite Kapıları (Confluence, HTF Kilidi &amp; R:R ≥ 1.6):</b> İşlem için <b>ARSI(21/8) dönüşü + en az 1 yapısal teyit</b> (Sweep/Uyumsuzluk/Balina/Baskınlık) zorunludur. Üst TF sert ters trenddeyse (çift dönüş istisnası hariç) ve yapısal stopa göre <b>R:R &lt; 1.6</b> ise sinyal veto edilir.</li>
+                      <li><b>9. Yapısal Stop, ATR Trailing &amp; Zaman Stopu (Test Et):</b> SL son sweep fitili dışına (<code>swing ± 0.35×ATR</code>) konur. TP1’de %50 kâr + Başabaş, kalan %50’de <b>1.1×ATR Trailing Stop</b>, 18 mumda hareket yoksa <b>Zaman Stopu</b> uygulanır. İşlem açılışı <b>≥ %85</b> ($100), ek pozisyon <b>&gt; %95</b> (max 3).</li>
                     </ul>
                   </div>
                   <div id="scAiWeightsBox" class="sc-ai-weights">
@@ -5081,6 +5082,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                           <option value="85" selected>Min %85</option>
                         </select>
                         <button type="button" id="scAiBtRunBtn" class="sc-ai-perf-btn">▶ Testi Çalıştır</button>
+                        <button type="button" id="scAiBtOptBtn" class="sc-ai-perf-btn" title="Aktif grafikte Profit Factor, İsabet Oranı ve Max DD dengesini maksimize eden 4 sütun ağırlığını otomatik bulur ve uygular">⚡ En İyi Ağırlıkları Bul</button>
                       </div>
                     </div>
                     <div id="scAiBtSummary" style="font:500 10px/1.3 var(--font);color:var(--muted)">Aktif grafik mumları üzerinde ARSI(21/8) + Likidite + Balina karar motorunu geriye dönük test etmek için çalıştırın.</div>
@@ -30624,20 +30626,31 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     else out.regime = 'TREND';
 
     if (Number.isFinite(atr) && atr > 0 && lastClose > 0) {
-      const slL = Math.max(0, lastClose - atr * 1.5);
-      const tp1L = lastClose + atr * 2.0;
-      const tp2L = lastClose + atr * 3.2;
+      // Yapısal Stop-Loss: Son 8 mumluk sweep fitilinin 0.35x ATR dışı (0.85x–2.2x ATR aralığında dengeli)
+      const rec8Start = Math.max(0, n - 8);
+      let recSwLow = Infinity, recSwHigh = -Infinity;
+      for (let i = rec8Start; i < n; i++) {
+        if (lows[i] < recSwLow) recSwLow = lows[i];
+        if (highs[i] > recSwHigh) recSwHigh = highs[i];
+      }
+      const rawSlL = recSwLow - atr * 0.35;
+      const slL = Math.max(0, Math.min(lastClose - atr * 0.85, Math.max(lastClose - atr * 2.2, rawSlL)));
+      const riskL = Math.max(1e-9, lastClose - slL);
+      const tp1L = lastClose + Math.max(atr * 2.0, riskL * 1.4);
+      const tp2L = lastClose + Math.max(atr * 3.4, riskL * 2.2);
       out.rrPlanLong = {
-        side: 'LONG', entry: lastClose, sl: slL, tp1: tp1L, tp2: tp2L,
-        rr: ((tp2L - lastClose) / Math.max(1e-9, lastClose - slL)).toFixed(2),
+        side: 'LONG', entry: lastClose, sl: slL, tp1: tp1L, tp2: tp2L, atr,
+        rr: ((tp2L - lastClose) / riskL).toFixed(2),
         entryStr: fmtAiPrice(lastClose), slStr: fmtAiPrice(slL), tp1Str: fmtAiPrice(tp1L), tp2Str: fmtAiPrice(tp2L)
       };
-      const slS = lastClose + atr * 1.5;
-      const tp1S = Math.max(0, lastClose - atr * 2.0);
-      const tp2S = Math.max(0, lastClose - atr * 3.2);
+      const rawSlS = recSwHigh + atr * 0.35;
+      const slS = Math.max(lastClose + atr * 0.85, Math.min(lastClose + atr * 2.2, rawSlS));
+      const riskS = Math.max(1e-9, slS - lastClose);
+      const tp1S = Math.max(0, lastClose - Math.max(atr * 2.0, riskS * 1.4));
+      const tp2S = Math.max(0, lastClose - Math.max(atr * 3.4, riskS * 2.2));
       out.rrPlanShort = {
-        side: 'SHORT', entry: lastClose, sl: slS, tp1: tp1S, tp2: tp2S,
-        rr: ((lastClose - tp2S) / Math.max(1e-9, slS - lastClose)).toFixed(2),
+        side: 'SHORT', entry: lastClose, sl: slS, tp1: tp1S, tp2: tp2S, atr,
+        rr: ((lastClose - tp2S) / riskS).toFixed(2),
         entryStr: fmtAiPrice(lastClose), slStr: fmtAiPrice(slS), tp1Str: fmtAiPrice(tp1S), tp2Str: fmtAiPrice(tp2S)
       };
       out.rrPlan = out.rrPlanLong;
@@ -30689,6 +30702,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         if (Number.isFinite(hr0) && Number.isFinite(ha0) && Number.isFinite(ha1)) {
           const hSlope = ha0 - ha1;
           const hSpread = hr0 - ha0;
+          out.htfSlope = Number(hSlope.toFixed(2));
           if (hSlope > 0 && hSpread >= 0) {
             out.htfArsiScore += ha0 <= 45 ? 1.5 : 1.1;
             out.reasons.push(`Üst TF(${shortTf(out.htfK)}) ARSI Yukarı`);
@@ -30933,6 +30947,35 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     const rrPlan = decision === 'SAT'
       ? (tech?.rrPlanShort || h?.rrPlanShort || h?.rrPlan || null)
       : (tech?.rrPlanLong || h?.rrPlanLong || h?.rrPlan || null);
+
+    // Yapısal Kalite Kapıları (Confluence + Üst TF Ters Trend Kilidi + R:R >= 1.6)
+    if (tech && (decision === 'AL' || decision === 'SAT')) {
+      if (decision === 'AL') {
+        const hasArsiLong = Number(tech.arsiScore || 0) > 0;
+        const hasStructLong = tech.sweepDir === 'LONG' || tech.arsiDivDir === 'LONG' || tech.oiDivDir === 'LONG' || tech.whaleDir === 'LONG' || Number(tech.buyDomPct || 50) >= 58;
+        if (!hasArsiLong || !hasStructLong) {
+          vetoes.push('Çekirdek Onay Eksik (ARSI+Yapı)');
+        }
+        const strongDoubleRevL = tech.sweepDir === 'LONG' && (tech.arsiDivDir === 'LONG' || tech.oiDivDir === 'LONG');
+        if (Number.isFinite(tech.htfSlope) && tech.htfSlope <= -0.8 && Number.isFinite(tech.htfArsi) && Number.isFinite(tech.htfArsiAvg) && tech.htfArsi < tech.htfArsiAvg && !strongDoubleRevL) {
+          vetoes.push(`Üst TF(${shortTf(tech.htfK)}) Ters Trend`);
+        }
+      } else {
+        const hasArsiShort = Number(tech.arsiScore || 0) < 0;
+        const hasStructShort = tech.sweepDir === 'SHORT' || tech.arsiDivDir === 'SHORT' || tech.oiDivDir === 'SHORT' || tech.whaleDir === 'SHORT' || Number(tech.buyDomPct || 50) <= 42;
+        if (!hasArsiShort || !hasStructShort) {
+          vetoes.push('Çekirdek Onay Eksik (ARSI+Yapı)');
+        }
+        const strongDoubleRevS = tech.sweepDir === 'SHORT' && (tech.arsiDivDir === 'SHORT' || tech.oiDivDir === 'SHORT');
+        if (Number.isFinite(tech.htfSlope) && tech.htfSlope >= 0.8 && Number.isFinite(tech.htfArsi) && Number.isFinite(tech.htfArsiAvg) && tech.htfArsi > tech.htfArsiAvg && !strongDoubleRevS) {
+          vetoes.push(`Üst TF(${shortTf(tech.htfK)}) Ters Trend`);
+        }
+      }
+      const rrNum = Number(rrPlan?.rr);
+      if (Number.isFinite(rrNum) && rrNum > 0 && rrNum < 1.6) {
+        vetoes.push(`Düşük R:R (${rrNum.toFixed(2)} < 1.6)`);
+      }
+    }
 
     const hasVeto = vetoes.length > 0 && (decision === 'AL' || decision === 'SAT');
     const grade = hasVeto ? 'VETO'
@@ -31555,7 +31598,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   }
   bindAiWeightsEvents();
 
-  function runAiBacktestOnBars(barList, minConf = 85, symName = '') {
+  function runAiBacktestOnBars(barList, minConf = 85, symName = '', opts = {}) {
     const res = {
       ok: false, sym: symName || (typeof curSym !== 'undefined' && curSym?.s) || 'GRAFİK',
       tf: (typeof curTf !== 'undefined' && curTf?.k) || '15m',
@@ -31571,8 +31614,9 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     let grossWin = 0, grossLoss = 0;
 
     while (i < n - 2) {
-      const slice = barList.slice(Math.max(0, i - 70), i + 1);
-      const tech = computeTechnicalAiFactors(slice, { tfK: res.tf });
+      const tech = (opts.precomputed && opts.precomputed[i])
+        ? opts.precomputed[i]
+        : computeTechnicalAiFactors(barList.slice(Math.max(0, i - 70), i + 1), { tfK: res.tf });
       const ev = evaluateRadarRowAI({ sym: res.sym, techSnap: tech, rrPlanLong: tech.rrPlanLong, rrPlanShort: tech.rrPlanShort }, { tf: res.tf });
       if ((ev.decision === 'AL' || ev.decision === 'SAT') && ev.grade !== 'VETO' && ev.confidence >= minConf && ev.rrPlan) {
         const isShort = ev.decision === 'SAT';
@@ -31580,19 +31624,29 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         let sl = ev.rrPlan.sl;
         const tp1 = ev.rrPlan.tp1;
         const tp2 = ev.rrPlan.tp2;
+        const tradeAtr = Number(ev.rrPlan.atr) || Math.abs(entry - sl) / 1.5;
         let tp1Hit = false, exitP = entry, outcome = 'AÇIK', exitIdx = n - 1, pnlPct = 0;
+        let bestFav = entry;
+        const MAX_HOLD_BARS = 18;
 
         for (let j = i + 1; j < n; j++) {
           const bh = Number(barList[j].h ?? barList[j].high ?? barList[j].c);
           const bl = Number(barList[j].l ?? barList[j].low ?? barList[j].c);
+          const bc = Number(barList[j].c ?? barList[j].close ?? entry);
           if (!isShort) {
             if (bl <= sl) {
               exitP = sl;
-              outcome = tp1Hit ? 'TP1+BE ✅' : 'SL ⛔';
-              pnlPct = tp1Hit ? (((tp1 - entry) / entry) * 50) : (((sl - entry) / entry) * 100);
+              const remPct = ((sl - entry) / entry) * 50;
+              outcome = tp1Hit ? (sl > entry * 1.0005 ? 'TP1+Trail ✅' : 'TP1+BE ✅') : 'SL ⛔';
+              pnlPct = tp1Hit ? ((((tp1 - entry) / entry) * 50) + remPct) : (((sl - entry) / entry) * 100);
               exitIdx = j; break;
             }
+            if (bh > bestFav) bestFav = bh;
             if (!tp1Hit && bh >= tp1) { tp1Hit = true; sl = entry; }
+            if (tp1Hit) {
+              const trailSl = bestFav - tradeAtr * 1.1;
+              if (trailSl > sl) sl = trailSl;
+            }
             if (bh >= tp2) {
               exitP = tp2; outcome = 'TP2 ✅';
               pnlPct = (((tp1 - entry) / entry) * 50) + (((tp2 - entry) / entry) * 50);
@@ -31601,16 +31655,29 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
           } else {
             if (bh >= sl) {
               exitP = sl;
-              outcome = tp1Hit ? 'TP1+BE ✅' : 'SL ⛔';
-              pnlPct = tp1Hit ? (((entry - tp1) / entry) * 50) : (((entry - sl) / entry) * 100);
+              const remPct = ((entry - sl) / entry) * 50;
+              outcome = tp1Hit ? (sl < entry * 0.9995 ? 'TP1+Trail ✅' : 'TP1+BE ✅') : 'SL ⛔';
+              pnlPct = tp1Hit ? ((((entry - tp1) / entry) * 50) + remPct) : (((entry - sl) / entry) * 100);
               exitIdx = j; break;
             }
+            if (bl < bestFav) bestFav = bl;
             if (!tp1Hit && bl <= tp1) { tp1Hit = true; sl = entry; }
+            if (tp1Hit) {
+              const trailSl = bestFav + tradeAtr * 1.1;
+              if (trailSl < sl) sl = trailSl;
+            }
             if (bl <= tp2) {
               exitP = tp2; outcome = 'TP2 ✅';
               pnlPct = (((entry - tp1) / entry) * 50) + (((entry - tp2) / entry) * 50);
               exitIdx = j; break;
             }
+          }
+          // Zaman Stopu: 18 mum içinde TP1'e ulaşamayan hareketsiz işlemi kapat
+          if (!tp1Hit && (j - i) >= MAX_HOLD_BARS) {
+            exitP = bc;
+            outcome = 'Zaman Stopu ⏱';
+            pnlPct = (isShort ? ((entry - bc) / entry) : ((bc - entry) / entry)) * 100;
+            exitIdx = j; break;
           }
         }
         if (outcome === 'AÇIK') {
@@ -31646,6 +31713,122 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     return res;
   }
   window.pcRunAiBacktest = runAiBacktestOnBars;
+
+  function renderAiBacktestUi(bt, customSummaryText = '') {
+    const sumEl = $('#scAiBtSummary');
+    const kpiEl = $('#scAiBtKpis');
+    const wrapEl = $('#scAiBtTblWrap');
+    const bodyEl = $('#scAiBtBody');
+    if (sumEl) {
+      sumEl.textContent = customSummaryText || `${bt.sym} (${bt.tf}) · ${bt.totalBars} mum tarandı (Min %${bt.minConf}) · ${bt.trades.length} işlem (${bt.longs} LONG / ${bt.shorts} SHORT)`;
+    }
+    if (kpiEl) {
+      kpiEl.hidden = false;
+      const pCls = bt.netPct > 0 ? 'sc-pos' : (bt.netPct < 0 ? 'sc-neg' : '');
+      kpiEl.innerHTML = `
+        <div class="sc-ai-kpi"><small>Toplam İşlem</small><b>${bt.trades.length} (${bt.longs}L/${bt.shorts}S)</b></div>
+        <div class="sc-ai-kpi"><small>İsabet Oranı</small><b class="${bt.winRate >= 55 ? 'sc-pos' : (bt.trades.length && bt.winRate < 45 ? 'sc-neg' : '')}">%${bt.winRate}</b></div>
+        <div class="sc-ai-kpi"><small>Net Getiri ($100/işl)</small><b class="${pCls}">${bt.netPct >= 0 ? '+' : ''}${bt.netPct.toFixed(2)}% (${bt.netUsd >= 0 ? '+' : ''}$${bt.netUsd.toFixed(2)})</b></div>
+        <div class="sc-ai-kpi"><small>Profit Factor / Max DD</small><b>${bt.profitFactor.toFixed(2)} / <span class="sc-neg">-${bt.maxDdPct.toFixed(2)}%</span></b></div>
+      `;
+    }
+    if (wrapEl && bodyEl) {
+      wrapEl.hidden = bt.trades.length === 0;
+      bodyEl.innerHTML = bt.trades.slice(0, 15).map(t => {
+        const cls = t.pnlPct > 0 ? 'sc-pos' : (t.pnlPct < 0 ? 'sc-neg' : '');
+        const sCls = t.side === 'LONG' ? 'ai-al' : 'ai-sat';
+        return `<tr>
+          <td><span class="sc-badge ${sCls}">${t.side}</span></td>
+          <td>%${t.conf}</td>
+          <td>${fmtAiPrice(t.entry)}</td>
+          <td>${fmtAiPrice(t.exit)}</td>
+          <td>${esc(t.outcome)}</td>
+          <td class="${cls}">${t.pnlPct >= 0 ? '+' : ''}${t.pnlPct.toFixed(2)}%</td>
+          <td style="color:var(--muted)">${esc(t.reason)}</td>
+        </tr>`;
+      }).join('');
+    }
+  }
+
+  function optimizeAiWeightsOnBars(barList, minConf = 85, symName = '') {
+    if (!Array.isArray(barList) || barList.length < 48) {
+      return { ok: false, reason: 'En az 48 mum gerekli' };
+    }
+    const tfK = (typeof curTf !== 'undefined' && curTf?.k) || '15m';
+    const n = barList.length;
+    const precomputed = new Array(n);
+    for (let i = 40; i < n - 2; i++) {
+      precomputed[i] = computeTechnicalAiFactors(barList.slice(Math.max(0, i - 70), i + 1), { tfK });
+    }
+    const prevWeights = { ...getAiWeights() };
+    const candidates = [{ arsi: 1.0, liqDiv: 1.0, flowWhale: 1.0, oiDeriv: 1.0 }];
+    const arsiGrid = [0.8, 1.2, 1.6];
+    const liqGrid = [0.6, 1.1, 1.6];
+    const flowGrid = [0.6, 1.1, 1.6];
+    const oiGrid = [0.8, 1.3];
+    for (const a of arsiGrid) {
+      for (const l of liqGrid) {
+        for (const f of flowGrid) {
+          for (const o of oiGrid) {
+            candidates.push({ arsi: a, liqDiv: l, flowWhale: f, oiDeriv: o });
+          }
+        }
+      }
+    }
+    let best = null;
+    let bestFitness = -Infinity;
+    let baselineBt = null;
+    try {
+      for (let idx = 0; idx < candidates.length; idx++) {
+        const cand = candidates[idx];
+        state.aiWeights = { ...cand };
+        const bt = runAiBacktestOnBars(barList, minConf, symName, { precomputed });
+        if (idx === 0) baselineBt = bt;
+        const tCnt = bt.trades.length;
+        if (tCnt === 0) continue;
+        const pfCap = Math.min(5.0, bt.profitFactor);
+        const minTradesBonus = tCnt >= 3 ? 12 : (tCnt * 2);
+        const fitness = (pfCap * 18) + (bt.winRate * 0.65) + (bt.netPct * 1.25) - (bt.maxDdPct * 1.15) + minTradesBonus;
+        if (fitness > bestFitness) {
+          bestFitness = fitness;
+          best = { weights: { ...cand }, bt, fitness: Number(fitness.toFixed(2)) };
+        }
+      }
+    } finally {
+      state.aiWeights = best ? { ...best.weights } : prevWeights;
+    }
+    if (!best) {
+      return { ok: true, found: false, tested: candidates.length, weights: prevWeights, bt: baselineBt };
+    }
+    return { ok: true, found: true, tested: candidates.length, weights: best.weights, bt: best.bt, baseline: baselineBt, fitness: best.fitness };
+  }
+  window.pcOptimizeAiWeights = optimizeAiWeightsOnBars;
+
+  $('#scAiBtOptBtn')?.addEventListener('click', () => {
+    const minConf = Number($('#scAiBtMinConf')?.value || 85);
+    const bList = (typeof bars !== 'undefined' && Array.isArray(bars)) ? bars : [];
+    const sumEl = $('#scAiBtSummary');
+    if (bList.length < 48) {
+      if (sumEl) sumEl.textContent = 'Otomatik optimizasyon için aktif grafikte en az 48 mum yüklü olmalıdır.';
+      return;
+    }
+    const opt = optimizeAiWeightsOnBars(bList, minConf);
+    if (!opt.ok || !opt.found) {
+      if (sumEl) sumEl.textContent = `Min %${minConf} eşiğinde ${opt.tested || 0} kombinasyon tarandı; yeterli sinyal oluşmadı. Güven eşiğini düşürüp tekrar deneyin.`;
+      if (opt.bt) renderAiBacktestUi(opt.bt, sumEl?.textContent || '');
+      return;
+    }
+    state.aiWeights = { ...opt.weights };
+    syncAiWeightsUi();
+    saveState();
+    if (typeof renderRadarAlarms === 'function') renderRadarAlarms();
+    const w = opt.weights;
+    const msg = `⚡ ${opt.tested} kombinasyon tarandı · En İyi Ağırlıklar Uygulandı: ARSI ${w.arsi.toFixed(1)}x · Lik/Uyum ${w.liqDiv.toFixed(1)}x · Bask/Balina ${w.flowWhale.toFixed(1)}x · Oİ/FR ${w.oiDeriv.toFixed(1)}x`;
+    renderAiBacktestUi(opt.bt, msg);
+    if (typeof toast === 'function') {
+      toast(`⚡ En iyi ağırlıklar uygulandı: İsabet %${opt.bt.winRate} · PF ${opt.bt.profitFactor.toFixed(2)} · Net ${opt.bt.netPct >= 0 ? '+' : ''}${opt.bt.netPct.toFixed(2)}%`);
+    }
+  });
 
   $('#scAiBtRunBtn')?.addEventListener('click', () => {
     const minConf = Number($('#scAiBtMinConf')?.value || 85);
@@ -32108,6 +32291,8 @@ export default {
       tp1,
       tp2,
       tp1Taken: false,
+      atr: estAtr,
+      bestPrice: curPrice,
       realizedPartialPnl: 0,
       buyCount: 1,
       maxBuys: MAX_AI_BUYS,
@@ -32170,6 +32355,25 @@ export default {
         continue;
       }
 
+      // TP1 alındıktan sonra kalan %50 pozisyonda kârda 1.1x ATR Trailing Stop takibi
+      if (row.tp1Taken) {
+        const tAtr = Number(row.atr) > 0 ? Number(row.atr) : (row.entry * 0.015);
+        if (!isShort) {
+          row.bestPrice = Math.max(Number(row.bestPrice || row.entry), liveP);
+          const trailSl = row.bestPrice - tAtr * 1.1;
+          if (trailSl > Number(row.stop || 0)) {
+            row.stop = Number(trailSl.toFixed(row.entry < 1 ? 8 : 4));
+            changed = true;
+          }
+        } else {
+          row.bestPrice = Math.min(Number(row.bestPrice || row.entry), liveP);
+          const trailSl = row.bestPrice + tAtr * 1.1;
+          if (trailSl < Number(row.stop || Infinity)) {
+            row.stop = Number(trailSl.toFixed(row.entry < 1 ? 8 : 4));
+            changed = true;
+          }
+        }
+      }
       const finalTarget = hasTwoTargets ? row.tp2 : row.target;
       const hitFinal = Number.isFinite(finalTarget) && (isShort ? liveP <= finalTarget : liveP >= finalTarget);
       const hitStop = Number.isFinite(row.stop) && (isShort ? liveP >= row.stop : liveP <= row.stop);
