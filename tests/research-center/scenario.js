@@ -34,7 +34,16 @@
       }
       return Response.json(data);
     };
-    if(innerWidth<600){
+    const shortcut = innerWidth<=767 ? $('#pcMobResearchBtn') : $('#studioResearch');
+    const box = shortcut.getBoundingClientRect();
+    check(box.width>0 && box.left>=0 && box.right<=innerWidth,'Research shortcut outside viewport');
+    check(shortcut.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)),'Research shortcut obstructed');
+    check(shortcut.getAttribute('aria-label')==='Piyasa Analizi' && shortcut.getAttribute('aria-controls')===dialog.id,'Incorrect shortcut label or target');
+    shortcut.click();
+    check(dialog.open && !$('#referenceMetrics').open,'Shortcut should open research directly');
+    await waitFor(()=>!result.hidden);
+    $('#researchClose').click();
+    if(innerWidth<=767){
       $('#pcMobToolsMidBtn').click();
       $('[data-mtool5=research]').click();
     } else {

@@ -4635,6 +4635,18 @@ header.top #studioData{display:none!important}
   .td-grid2,.td-grid3{grid-template-columns:1fr}
 }
 
+header.top #studioResearch{height:30px!important;gap:6px;border-radius:7px;font:600 12.5px var(--font)}
+header.top #studioResearch svg,#pcMobResearchBtn svg{color:var(--accent);stroke:currentColor;fill:none;stroke-linecap:round;stroke-linejoin:round}
+@media(min-width:1051px) and (max-width:1279px){
+  header.top #replayBtn span,header.top #openIndModalBtn span{display:none}
+}
+@media(min-width:1051px) and (max-width:1139px){
+  header.top .chart-brand-word{display:none}
+}
+@media(min-width:768px) and (max-width:829px){
+  header.top .top-l{gap:2px!important}
+  header.top .top-l .ref-labelled{min-width:30px!important;width:30px!important;padding:0!important;justify-content:center}
+}
 /* Piyasa Araştırma Merkezi */
 #researchCenter{
   width:min(740px,calc(100vw - 20px));max-width:none;max-height:92dvh;border-radius:16px;
@@ -4690,6 +4702,9 @@ header.top #studioData{display:none!important}
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+  <symbol id="researchIcon" viewBox="0 0 24 24">
+    <circle cx="10" cy="10" r="7.5"/><path d="m15.5 15.5 6 6M5.8 11.8 9 8.6l2.4 2.4 3.1-3.1"/>
+  </symbol>
   <symbol id="workspaceGearIcon" viewBox="0 0 24 24">
     <path d="M10.22 4.87 L10.42 2.02 13.58 2.02 13.78 4.87 A7.35 7.35 0 0 1 15.79 5.7
       L17.94 3.83 20.17 6.06 18.3 8.21 A7.35 7.35 0 0 1 19.13 10.22
@@ -4752,6 +4767,9 @@ header.top #studioData{display:none!important}
         <svg viewBox="0 0 24 24"><path d="M7 4v3m0 10v3M17 3v4m0 10v4"/><rect x="5" y="7" width="4" height="10" rx="1"/><rect x="15" y="7" width="4" height="10" rx="1" fill="currentColor" fill-opacity=".28"/></svg>
       </button>
       <button type="button" class="ref-labelled top-action btn ref-desktop" id="studioMetrics" title="Metrikler" aria-label="Metrikler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M7 16v-5m5 5V6m5 10v-7"/></svg><span>Metrikler</span></button>
+      <button type="button" class="ref-labelled top-action btn" id="studioResearch" title="Piyasa Analizi" aria-label="Piyasa Analizi" aria-haspopup="dialog" aria-controls="researchCenter">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#researchIcon"/></svg><span>Piyasa Analizi</span>
+      </button>
       <button id="openIndModalBtn" type="button" class="ref-labelled top-action btn" title="Gösterge kütüphanesi" aria-label="Gösterge kütüphanesi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2" fill="var(--bg)"/><circle cx="15" cy="12" r="2" fill="var(--bg)"/><circle cx="10" cy="17" r="2" fill="var(--bg)"/></svg><span>Göstergeler</span></button>
       <button type="button" class="ref-labelled top-action btn ref-desktop" id="studioData" title="Veri kaynakları" aria-label="Veri kaynakları"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.66 3.13 3 7 3s7-1.34 7-3V6M5 12v6c0 1.66 3.13 3 7 3s7-1.34 7-3v-6"/></svg><span>Veriler</span></button>
       <button id="topAlarmBtn" type="button" class="ref-labelled top-action btn" title="Alarm merkezi" aria-label="Alarm merkezi" aria-haspopup="dialog" aria-controls="alarmCenter" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="12" r="7"/><path d="M11 8v4l2 1M4 3l-2 3m16-3 2 3m-3 12h6m-3-3v6"/></svg><span>Alarm</span><span id="alBadge" class="rbadge al hidden" aria-hidden="true">0</span></button>
@@ -17788,7 +17806,7 @@ function themePalette(current) {
 }
 
 const studioToolbars = {
-  top:['#chartBrand','.symbox','#addChartSymbol','#compactFavBtn','.tf-tools','#ctypeBtn','#studioMetrics','#openIndModalBtn','#studioData','#topAlarmBtn','#replayBtn','#topUndoBtn','#topRedoBtn','#referenceSearch','#splitBtn','#studioProfile','#chartPresetBtn','#studioShot','#topFsBtn','#liveStatusBtn'],
+  top:['#chartBrand','.symbox','#addChartSymbol','#compactFavBtn','.tf-tools','#ctypeBtn','#studioMetrics','#studioResearch','#openIndModalBtn','#studioData','#topAlarmBtn','#replayBtn','#topUndoBtn','#topRedoBtn','#referenceSearch','#splitBtn','#studioProfile','#chartPresetBtn','#studioShot','#topFsBtn','#liveStatusBtn'],
   right:['#btnWatch','#workspaceRail [data-dock=scan]','#btnOrder','#workspaceRail [data-dock=journal]','#workspaceRail [data-dock=strat]','#btnNews','#btnCal','#referenceLibrary','#referenceShare','#studioAlerts'],
   left:['cursor','lines','fib','pattern','forecast','shapes','text','emoji'].map(id=>'#drawTools [data-ltg='+id+']').concat(
     '#drawTools [data-fly=smart]','#drawTools [data-lt=measure]','#drawTools [data-fly=zoom]',
@@ -17802,6 +17820,7 @@ const studioLabels = {
   '#studioMetrics':'Metrikler','#studioData':'Veri kaynakları','#studioProfile':'Profil','#studioShot':'Ekran görüntüsü','#studioAlerts':'Alarmlar'
 };
 const studioMobileTools = {
+  '#studioResearch':'#pcMobResearchBtn',
   '#btnWatch':'#mobDock [data-mtab=watch]',
   '#btnNews':'#mobDock [data-mtab=news]',
   '#workspaceRail [data-dock=scan]':'#mobDock [data-dock=scan]',
@@ -17811,7 +17830,11 @@ const studioGroupName = {top:'Üst',right:'Sağ',left:'Sol',bottom:'Alt'};
 function studioPrefs() { return state.studio || {}; }
 function studioOrder(group) {
   const tools=studioToolbars[group], saved=studioPrefs().order?.[group];
-  return [...new Set([...(Array.isArray(saved) ? saved.filter(tool=>tools.includes(tool)) : []),...tools])];
+  const order=Array.isArray(saved) ? saved.filter(tool=>tools.includes(tool)) : [];
+  if (group==='top' && order.includes('#studioMetrics') && !order.includes('#studioResearch')) {
+    order.splice(order.indexOf('#studioMetrics')+1,0,'#studioResearch');
+  }
+  return [...new Set([...order,...tools])];
 }
 function applyStudioToolbar(group) {
   const parents=new Map(), prefs=studioPrefs(), hidden=prefs.hidden || {};
@@ -18272,6 +18295,7 @@ const openResearchCenter = (() => {
     else reset('Bir Binance Spot paritesi girin.');
   };
 })();
+$('#studioResearch').onclick = openResearchCenter;
 $('#researchOpen').onclick = openResearchCenter;
 
 $('#referenceMobileChart').onclick=()=>{
@@ -19138,6 +19162,8 @@ if (state.studio.layoutVersion!==2) {
   state.studio.layoutVersion=2;
 }
 applyStudioToolbar();
+// Mobile shortcuts are parsed after the main script.
+document.addEventListener('DOMContentLoaded',()=>applyStudioToolbar('top'),{once:true});
 applyTheme(state.theme || 'dark-basalt', false);
 $('#liveStatusBtn').onclick = () => { if (replay.active) exitReplay(); else { loadBars(); toast('Canlı veri akışı yenileniyor…'); } };
 /* ======================== 3-TAB INDICATOR SETTINGS MODAL ======================== */
@@ -42225,6 +42251,9 @@ window.__pcMobBridge = {
   <button id="pcMobNewsHubBtn" type="button" aria-label="Haberler, Takvim ve Sosyal Medya" title="Haber · Takvim · Sosyal">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H16a2 2 0 0 1 2 2v13a3 3 0 0 1-3 3H6.5A2.5 2.5 0 0 1 4 18.5v-13Z"/><path d="M18 8h1.5A1.5 1.5 0 0 1 21 9.5v8.5a3 3 0 0 1-3 3"/><path d="M8 8h6M8 12h6M8 16h4"/><circle cx="19" cy="4.5" r="2" fill="var(--accent)" stroke="none"/></svg>
   </button>
+  <button id="pcMobResearchBtn" type="button" aria-label="Piyasa Analizi" title="Piyasa Analizi" aria-haspopup="dialog" aria-controls="researchCenter">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#researchIcon"/></svg>
+  </button>
   <button id="pcMobToHomeBtn" type="button" aria-label="İzleme listesine dön" title="İzleme listesi">
     <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
   </button>
@@ -42960,6 +42989,7 @@ window.__pcMobBridge = {
   });
 
   // 4. Top-Right News Hub Button -> 3 buttons anchored to left of right price-scale wall (Haber, Ekonomik Takvim, Sosyal Medya)
+  byId('pcMobResearchBtn').onclick = () => api().openResearch();
   const newsBtn = byId('pcMobNewsHubBtn');
   const newsStack = byId('pcMobNewsStack');
   function closeNewsStack() { newsStack?.classList.remove('open'); newsBtn?.classList.remove('on'); }
