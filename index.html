@@ -1634,6 +1634,10 @@ body.sc-col-resizing,body.sc-col-resizing *{cursor:col-resize!important;user-sel
 .sc-ai-bt{padding:4px 7px;border-radius:6px;background:color-mix(in srgb,#2563eb 6%,var(--panel));border:1px solid color-mix(in srgb,#2563eb 35%,var(--line));display:flex;flex-direction:column;gap:3px}
 .sc-ai-bt-ctrl{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap}
 .sc-ai-bt-ctrl select{height:22px;padding:0 5px;border-radius:5px;border:1px solid var(--line);background:var(--panel2);color:var(--fg);font:650 10px/1 var(--mono)}
+#scSessionVwapBtSymbol{box-sizing:border-box;width:106px;height:22px;padding:0 5px;border-radius:5px;border:1px solid var(--line);background:var(--panel2);color:var(--fg);font:650 10px/1 var(--mono);text-transform:uppercase}
+#scSessionVwapBtKpis[hidden]{display:none!important}
+#scSessionVwapBtRun:disabled{opacity:.58;cursor:wait}
+.sc-vwap-bt-note{font:500 10px/1.4 var(--font);color:var(--muted);text-align:left}
 .sc-ai-bt-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:5px}
 .sc-ai-kpi{padding:5px 7px;border-radius:6px;background:var(--panel);border:1px solid var(--line);display:flex;flex-direction:column;gap:2px}
 .sc-ai-kpi small{font:600 9.5px/1.1 var(--font);color:var(--muted)}
@@ -5103,9 +5107,35 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                     <button type="button" id="scFvgPerfBtn" class="sc-ai-perf-btn" title="FVG 4S BOT ayarları, yapısal stop, +1.5R Break-Even, canlı OI ve geriye dönük test panelini aç/kapat">⚡ FVG 4S BOT (<span id="scFvgPerfCnt">0</span>)</button>
                     <button type="button" id="scFvgSmcPerfBtn" class="sc-ai-perf-btn" title="FVG-SMC BOT (FVG 4S + Akıllı Para BSL/SSL Sweep &amp; İç MSS) ayarları ve geriye dönük test panelini aç/kapat">💎 FVG-SMC BOT (<span id="scFvgSmcPerfCnt">0</span>)</button>
                     <button type="button" id="scSessionVwapBotBtn" class="sc-ai-perf-btn" aria-pressed="false" title="Binance USDT vadeli 5 dakika için Session VWAP kripto sanal alarmı kur">Session VWAP 7/24</button>
+                    <button type="button" id="scSessionVwapBtBtn" class="sc-ai-perf-btn" aria-controls="scSessionVwapBtPanel" aria-expanded="false">VWAP Geriye Dönük Test</button>
                     <button type="button" id="scAiBridgeBtn" class="sc-ai-perf-btn" title="7/24 Telegram, Discord, Webhook ve sessiz saat bildirim köprüsü ayarları">📡 7/24 Köprü (<span id="scAiBridgeCnt">1</span>)</button>
                   </div>
                 </div>
+                <section id="scSessionVwapBtPanel" class="sc-ai-perf-panel" aria-labelledby="scSessionVwapBtTitle" hidden>
+                   <div class="sc-ai-bt">
+                     <div class="sc-ai-crit-head">
+                       <span id="scSessionVwapBtTitle" class="sc-ai-crit-title">Session VWAP 7/24 · Geriye Dönük Test</span>
+                       <form class="sc-ai-bt-ctrl">
+                         <input id="scSessionVwapBtSymbol" aria-label="Binance USDT vadeli paritesi" placeholder="BTCUSDT" maxlength="30" autocomplete="off" spellcheck="false" required>
+                         <select id="scSessionVwapBtDays" aria-label="Test süresi">
+                           <option value="7">7 gün</option><option value="14">14 gün</option><option value="30" selected>30 gün</option><option value="90">90 gün</option>
+                         </select>
+                         <button type="submit" id="scSessionVwapBtRun" class="sc-ai-perf-btn">Testi Çalıştır</button>
+                       </form>
+                     </div>
+                     <div class="sc-vwap-bt-note">Binance USDT vadeli · 5 dk · İşlem başına 100 USDT · Her yönde %0,05 komisyon · Giriş ve stopta 1 fiyat adımı kayma · Fonlama hariç</div>
+                     <div id="scSessionVwapBtSummary" class="sc-vwap-bt-note" role="status">Parite ve süreyi seçip testi çalıştırın.</div>
+                     <div id="scSessionVwapBtKpis" class="sc-ai-bt-kpis" hidden></div>
+                     <div id="scSessionVwapBtPosition" class="sc-vwap-bt-note" hidden></div>
+                     <div id="scSessionVwapBtTable" style="overflow:auto;max-height:168px" hidden>
+                       <table class="sc-ai-perf-tbl">
+                         <caption class="sc-vwap-bt-note">Son 50 kapanan işlem · TSİ</caption>
+                         <thead><tr><th>Yön</th><th>Giriş zamanı</th><th>Giriş</th><th>Çıkış zamanı</th><th>Çıkış</th><th>Net K/Z</th><th>Neden</th></tr></thead>
+                         <tbody id="scSessionVwapBtBody"></tbody>
+                       </table>
+                     </div>
+                   </div>
+                </section>
                 <div id="scAiPerfPanel" class="sc-ai-perf-panel" hidden>
                   <div id="scAiCriteriaBox" class="sc-ai-criteria">
                     <div class="sc-ai-crit-head">
@@ -29338,7 +29368,8 @@ function sessionVwapLocalTime(timestamp) {
   return value;
 }
 
-function sessionVwapRadarState(rows, { tick = .25, now = Date.now(), existing = null, mode = 'cme', armedAt = -Infinity } = {}) {
+function sessionVwapRadarState(rows, { tick = .25, now = Date.now(), existing = null, mode = 'cme', armedAt = -Infinity,
+  collectTrades = false } = {}) {
   const interval = SESSION_VWAP_FIVE_MINUTES;
   const crypto = mode==='crypto';
   const priceTick = Number.isFinite(tick) && tick > 0 ? tick : .25;
@@ -29349,6 +29380,7 @@ function sessionVwapRadarState(rows, { tick = .25, now = Date.now(), existing = 
   let previous = null, previousClock = null, lastLong = -Infinity, lastShort = -Infinity;
   let position = null, entry = null, latest = null, actualExit = null;
   const volumes = [];
+  const closedTrades = collectTrades ? [] : null;
 
   function anchorClock(timestamp) {
     if (!crypto) return sessionVwapLocalTime(timestamp);
@@ -29376,7 +29408,13 @@ function sessionVwapRadarState(rows, { tick = .25, now = Date.now(), existing = 
     const sessionKey = inSession ? clock.day : null;
     const sessionEnd = !crypto && inSession && sessionVwapLocalTime(closeAt).minute>=960;
     if (existing && !actualExit && bar.t >= existing.at) actualExit=exitFor(bar,sessionKey,sessionEnd,existing);
-    if (position && exitFor(bar,sessionKey,sessionEnd,position)) position=null;
+    if (position) {
+      const exit = exitFor(bar,sessionKey,sessionEnd,position);
+      if (exit) {
+        if (closedTrades) closedTrades.push({ ...position, exit:exit.price, exitAt:exit.at, reason:exit.reason });
+        position=null;
+      }
+    }
     const fresh = sessionKey !== session;
     if (fresh) {
       total = vwap = deviation = 0;
@@ -29419,7 +29457,70 @@ function sessionVwapRadarState(rows, { tick = .25, now = Date.now(), existing = 
     latest={at:closeAt,price:bar.c,anchored,inSession,volumeOk,vwap:anchored?vwap:NaN};
   }
   const maxAge = crypto ? interval : 20*60000;
-  return { latest, signal:entry&&entry.at===latest?.at&&now-entry.at<maxAge?entry:null, exit:actualExit };
+  return { latest, signal:entry&&entry.at===latest?.at&&now-entry.at<maxAge?entry:null, exit:actualExit,
+    ...(collectTrades ? {closedTrades,position} : {}) };
+}
+
+const SESSION_VWAP_CRYPTO_NOTIONAL = 100;
+const SESSION_VWAP_CRYPTO_FEE = .0005;
+const SESSION_VWAP_DAY = 86400000;
+
+function sessionVwapTestRange(days,now=Date.now()) {
+  const bar=SESSION_VWAP_FIVE_MINUTES;
+  const to=Math.floor(now/bar)*bar;
+  const from=to-days*SESSION_VWAP_DAY;
+  return {from,to,warmup:Math.floor(from/SESSION_VWAP_DAY)*SESSION_VWAP_DAY-SESSION_VWAP_DAY};
+}
+
+async function loadSessionVwapHistory(fetchWindow,{warmup,to},onProgress=()=>{}) {
+  const bar=SESSION_VWAP_FIVE_MINUTES, size=1000;
+  const windows=[];
+  for(let start=warmup;start<to;start+=bar*size) windows.push({start,end:Math.min(to,start+bar*size)});
+  let complete=0;
+  const data=new Map();
+  // Keep explicit backtests from competing with the running Radar scan.
+  for(let i=0;i<windows.length;i+=3) {
+    await Promise.all(windows.slice(i,i+3).map(async ({start,end})=>{
+      const rows=await fetchWindow(start,end,Math.ceil((end-start)/bar));
+      if(!Array.isArray(rows)) throw new Error('Binance geçmiş mumları alınamadı.');
+      for(const row of rows) {
+        const close=row.closeTime || row.t+bar;
+        if(row.t>=start && row.t<end && row.t%bar===0 && close===row.t+bar && row.confirmed!==false &&
+           [row.o,row.h,row.l,row.c].every(Number.isFinite) && row.l>0 &&
+           row.l<=Math.min(row.o,row.c) && row.h>=Math.max(row.o,row.c)) data.set(row.t,row);
+      }
+      onProgress(++complete,windows.length);
+    }));
+  }
+  return [...data.values()].sort((a,b)=>a.t-b.t);
+}
+
+function runSessionVwapBacktest(rows,{from,to,tick}) {
+  const bar=SESSION_VWAP_FIVE_MINUTES;
+  const result=sessionVwapRadarState(rows,{mode:'crypto',now:to,tick,armedAt:from+bar,collectTrades:true});
+  let gross=0,net=0,fees=0,wins=0,profit=0,loss=0,peak=0,drawdown=0;
+  const trades=result.closedTrades.map(trade=>{
+    const qty=SESSION_VWAP_CRYPTO_NOTIONAL/trade.entry;
+    const tradeGross=(trade.exit-trade.entry)*trade.side*qty;
+    const tradeFee=(trade.entry+trade.exit)*qty*SESSION_VWAP_CRYPTO_FEE;
+    const tradeNet=tradeGross-tradeFee;
+    gross+=tradeGross;
+    fees+=tradeFee;
+    net+=tradeNet;
+    if(tradeNet>0) { wins++; profit+=tradeNet; }
+    if(tradeNet<0) loss-=tradeNet;
+    peak=Math.max(peak,net);
+    drawdown=Math.max(drawdown,peak-net);
+    return {...trade,qty,gross:tradeGross,fees:tradeFee,net:tradeNet};
+  });
+  const candles=rows.filter(b=>b.t>=from && b.t<to && b.vKnown!==false && Number.isFinite(b.v) && b.v>=0).length;
+  const expected=Math.round((to-from)/bar);
+  const position=result.position;
+  const mark=result.latest?.price;
+  const open=position && Number.isFinite(mark) ? {...position,mark,
+    markedNet:(mark-position.entry)*position.side*SESSION_VWAP_CRYPTO_NOTIONAL/position.entry-SESSION_VWAP_CRYPTO_NOTIONAL*SESSION_VWAP_CRYPTO_FEE} : null;
+  return {from,to,candles,expected,missing:Math.max(0,expected-candles), trades, wins,
+    winRate:trades.length?100*wins/trades.length:null, net,gross,fees,profitFactor:loss>0?profit/loss:null,drawdown,open};
 }
 
 /* === PUSULACHART PIYASA RADARI MENU BAR CONTROLLER === */
@@ -29470,6 +29571,97 @@ function sessionVwapRadarState(rows, { tick = .25, now = Date.now(), existing = 
   function sessionVwapMode(al) {
     return al.exchange===sessionVwapCmeExchange ? 'cme' : 'crypto';
   }
+
+  const vwapTest={};
+  for(const name of ['Btn','Panel','Symbol','Days','Run','Summary','Kpis','Table','Body','Position']) {
+    vwapTest[name.toLowerCase()]=$('#scSessionVwapBt'+name);
+  }
+  const vwapTestClock=new Intl.DateTimeFormat('tr-TR',{timeZone:'Europe/Istanbul',dateStyle:'short',timeStyle:'short'});
+  const vwapTestCash=new Intl.NumberFormat('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const vwapTestCount=new Intl.NumberFormat('tr-TR');
+  const vwapTestSide=side=>side===1?'Long':'Short';
+  const vwapTestColor=net=>net>0?'sc-pos':net<0?'sc-neg':'';
+
+  vwapTest.btn?.addEventListener('click',()=>{
+    const open=vwapTest.panel.hidden;
+    vwapTest.panel.hidden=!open;
+    vwapTest.btn.classList.toggle('on',open);
+    vwapTest.btn.setAttribute('aria-expanded',String(open));
+    if(open && !vwapTest.symbol.value) {
+      vwapTest.symbol.value=sessionVwapCryptoMarket(curSym)?curSym.id:'BTCUSDT';
+    }
+  });
+
+  function showSessionVwapBacktest(res,market,historyCount,range) {
+    const {summary,kpis,table,body,position}=vwapTest;
+    const format=vwapTestCash.format;
+    const signed=n=>(n>0?'+':'')+format(n);
+    const prices=new Intl.NumberFormat('tr-TR',{maximumFractionDigits:Math.min(12,Math.max(2,market.d??4))});
+    const total=res.trades.length;
+    const partial=res.missing || historyCount<(range.to-range.warmup)/SESSION_VWAP_FIVE_MINUTES;
+    const data=vwapTestCount.format(res.candles)+' / '+vwapTestCount.format(res.expected)+' mum';
+    summary.textContent=market.id+' · '+vwapTestClock.format(res.from)+' – '+vwapTestClock.format(res.to)+' TSİ · '+data+
+      (partial?' · Veri eksik. Sonuçlar kısmi geçmişi kapsar.':'');
+    const items=[
+      ['Kapanan işlem',vwapTestCount.format(total)+' ('+res.wins+' kazançlı)'],
+      ['Kazanma oranı',res.winRate===null?'—':'%'+format(res.winRate)],
+      ['Net sonuç',signed(res.net)+' USDT',vwapTestColor(res.net)],
+      ['Komisyon',format(res.fees)+' USDT'],
+      ['Kâr faktörü',res.profitFactor===null?(res.wins?'∞':'—'):format(res.profitFactor)],
+      ['En büyük düşüş',format(res.drawdown)+' USDT']
+    ];
+    kpis.innerHTML=items.map(([label,value,cls=''])=>'<div class="sc-ai-bt-kpi"><span>'+label+
+      '</span><b class="'+cls+'">'+value+'</b></div>').join('');
+    kpis.hidden=false;
+    body.innerHTML=res.trades.slice(-50).reverse().map(trade=>'<tr><td>'+vwapTestSide(trade.side)+
+      '</td><td>'+vwapTestClock.format(trade.at)+'</td><td>'+prices.format(trade.entry)+
+      '</td><td>'+vwapTestClock.format(trade.exitAt)+'</td><td>'+prices.format(trade.exit)+
+      '</td><td class="'+vwapTestColor(trade.net)+'">'+signed(trade.net)+' USDT</td><td>'+
+      (trade.reason==='target'?'Hedef':'Stop')+'</td></tr>').join('');
+    table.hidden=!total;
+    const open=res.open;
+    position.textContent=open ? 'Test sonunda açık '+vwapTestSide(open.side)+' · Giriş '+prices.format(open.entry)+
+      ' · Son fiyat '+prices.format(open.mark)+' · Açık K/Z '+signed(open.markedNet)+' USDT' :
+      (total?'Test sonunda açık pozisyon yok.':'Bu dönemde kapanan işlem veya açık pozisyon yok.');
+    position.hidden=false;
+  }
+
+  vwapTest.panel?.querySelector('form')?.addEventListener('submit',async event=>{
+    event.preventDefault();
+    const {symbol,days,run,summary,kpis,table,position}=vwapTest;
+    if(run.disabled) return;
+    kpis.hidden=table.hidden=position.hidden=true;
+    const id=symbol.value.trim().toUpperCase().replace(/\.P$/,'');
+    const period=Number(days.value);
+    if(!/^[A-Z0-9_]{1,20}USDT$/.test(id) || ![7,14,30,90].includes(period)) {
+      summary.textContent='Binance USDT vadeli paritesini yazın. Örneğin BTCUSDT veya SOLUSDT.';
+      return;
+    }
+    symbol.value=id;
+    symbol.disabled=days.disabled=run.disabled=true;
+    summary.textContent='Binance paritesi doğrulanıyor…';
+    const range=sessionVwapTestRange(period);
+    const request=new AbortController();
+    try {
+      const catalog=await loadBinanceVenue('bnf');
+      if(!Array.isArray(catalog)) throw new Error('Binance parite listesine ulaşılamadı.');
+      const market=catalog.find(item=>item.id===id && sessionVwapCryptoMarket(item));
+      if(!market) throw new Error('Binance USDT sürekli vadeli işlemlerinde bu parite bulunamadı.');
+      const rows=await loadSessionVwapHistory(
+        (start,end,limit)=>binanceFuturesKlines(market,'5m',limit,end-1,start,request.signal),range,
+        (done,total)=>{ summary.textContent=id+' · Binance geçmişi yükleniyor ('+done+'/'+total+')…'; }
+      );
+      if(!rows.some(row=>row.t>=range.from && row.vKnown!==false && Number.isFinite(row.v) && row.v>=0)) {
+        throw new Error('Bu tarih aralığında hacimli, kapanmış Binance mumu bulunamadı.');
+      }
+      showSessionVwapBacktest(runSessionVwapBacktest(rows,{...range,tick:sessionVwapTick(market,'crypto')}),market,rows.length,range);
+    }catch(error){
+      request.abort();
+      summary.textContent='Test tamamlanamadı. '+(error?.message || 'Binance geçmiş verisi alınamadı.');
+    }finally{
+      symbol.disabled=days.disabled=run.disabled=false;
+    }
+  });
 
   function configureSessionVwapBot() {
     const selected = elBot?.value===SESSION_VWAP_BOT;
@@ -29528,9 +29720,9 @@ function sessionVwapRadarState(rows, { tick = .25, now = Date.now(), existing = 
         state.journal.some(row=>row?.botTag===SESSION_VWAP_BOT && row.sym===market.s && row.sessionVwapEntryAt===signal.at)) return null;
     const cme=mode==='cme';
     const pointValue=cme?20:1;
-    const qty=cme?1:100/signal.entry;
+    const qty=cme?1:SESSION_VWAP_CRYPTO_NOTIONAL/signal.entry;
     const value=signal.entry*pointValue*qty;
-    const feeRate=cme ? .00025 : .0005;
+    const feeRate=cme ? .00025 : SESSION_VWAP_CRYPTO_FEE;
     const entryFee=value*feeRate;
     const riskCash=Math.abs(signal.entry-signal.stop)*pointValue*qty;
     const quote=cme?'USD':'USDT';
