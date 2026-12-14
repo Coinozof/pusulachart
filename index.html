@@ -4635,6 +4635,57 @@ header.top #studioData{display:none!important}
   .td-grid2,.td-grid3{grid-template-columns:1fr}
 }
 
+/* Piyasa Araştırma Merkezi */
+#researchCenter{
+  width:min(740px,calc(100vw - 20px));max-width:none;max-height:92dvh;border-radius:16px;
+  --research-ink:color-mix(in srgb,var(--fg) 72%,var(--muted));
+  --research-tint:color-mix(in srgb,var(--accent) 11%,var(--panel));
+  font:13px/1.45 var(--font);font-variant-numeric:tabular-nums
+}
+#researchCenter::backdrop{background:#050911a8}
+#researchCenter .modal-hdr{padding:16px 20px;gap:10px;background:var(--panel)}
+#researchCenter h2{margin:0;font-size:clamp(16px,3vw,21px);letter-spacing:-.025em;line-height:1.2}
+#researchCenter .rq-brand{color:var(--accent);letter-spacing:.14em;font-size:10px;font-weight:750;margin-bottom:4px}
+#researchCenter .modal-body{display:block;padding:18px 20px;overscroll-behavior:contain}
+#researchCenter form{display:grid;grid-template-columns:1.2fr 1fr .7fr auto;align-items:end;gap:10px}
+#researchCenter label{display:grid;gap:5px;min-width:0;font-size:12px;color:var(--research-ink)}
+#researchCenter :is(input,select,button){
+  height:40px;min-width:0;border:1px solid var(--line);background:var(--bg);border-radius:9px;
+  color:var(--fg);padding:0 10px;font:600 13px var(--font)
+}
+#researchCenter :is(input,select){width:100%;box-sizing:border-box}
+#researchCenter :is(button,select,summary){cursor:pointer}
+#researchCenter button:hover{filter:brightness(1.15)}
+#researchCenter button[type=submit]{background:var(--accent);color:var(--accent-ink);border:0;padding:0 18px}
+#researchCenter #researchClose{font-size:22px;width:38px;height:38px;flex-shrink:0}
+#researchCenter :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#researchCenter #researchStatus{color:var(--research-ink);margin:14px 0 0}
+#researchCenter #researchStatus[data-error]{color:var(--fg);border-inline-start:3px solid var(--accent);padding-left:10px}
+#researchCenter .rq-head,#researchCenter .rq-axis{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#researchCenter .rq-head{margin:18px 0 10px}
+#researchCenter .rq-head strong{font-size:16px;overflow-wrap:anywhere}
+#researchCenter .rq-head span{background:var(--research-tint);padding:5px 10px;border-radius:20px;font-size:12px}
+#researchCenter figure{margin:0;background:var(--bg);border:1px solid var(--line);padding:14px;border-radius:12px}
+#researchCenter .rq-axis,#researchCenter figcaption{font-size:12px;color:var(--research-ink)}
+#researchCenter output{font:650 21px var(--mono);color:var(--fg);display:block;margin-top:4px;overflow-wrap:anywhere}
+#researchCenter .rq-chart{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:stretch;margin:8px 0}
+#researchCenter .rq-scale{display:flex;flex-direction:column;justify-content:space-between;padding:4px 0;max-width:12ch;overflow-wrap:anywhere;text-align:right;font:11px var(--mono);color:var(--research-ink)}
+#researchPlot{display:block;width:100%;height:clamp(105px,22vh,195px);cursor:crosshair;touch-action:pan-y}
+#researchCenter details{margin-top:12px}
+#researchCenter summary{font-weight:600;padding:8px 0}
+#researchCenter table{width:100%;border-collapse:collapse;color:var(--fg);font-size:12px}
+#researchCenter :is(td,th){padding:8px 4px;text-align:left;border-bottom:1px solid var(--line)}
+#researchCenter :is(td,th):last-child{text-align:right}
+#researchCenter tr[aria-current=true]{background:var(--research-tint)}
+#researchCenter footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;padding:10px 20px;border-top:1px solid var(--line);font-size:11px;color:var(--research-ink)}
+@media(max-width:580px){
+  #researchCenter form{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:8px}
+  #researchCenter :is(.modal-hdr,.modal-body,footer){padding:12px}
+  #researchCenter :is(input,select,button){padding-inline:6px}
+  #researchCenter figure{padding:10px}
+  #researchCenter output{font-size:18px}
+  #researchPlot{height:clamp(86px,calc(100dvh - 540px),150px)}
+}
 </style>
 </head>
 <body>
@@ -5810,7 +5861,44 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 </div>
 
 <dialog id="referenceExplore" class="mobile-bottom-sheet" aria-labelledby="referenceExploreTitle"><header class="mobile-bottom-head"><strong id="referenceExploreTitle">Keşfet</strong><button type="button" id="referenceExploreClose" aria-label="Kapat">×</button></header><div class="ref-explore-list"><button type="button" class="btn line" data-reference-action="#studioMetrics">Metrikler</button><button type="button" class="btn line" data-reference-action="#studioData">Veriler</button><button type="button" class="btn line" data-reference-action="#mobDock [data-mtab=news]">Haber ve takvim</button><button type="button" class="btn line" data-reference-action="#mobDock [data-dock=scan]">Piyasa radarı</button><button type="button" class="btn line" data-reference-action="#mobilePineBtn">Pine, strateji ve günlük</button><button type="button" class="btn line" data-reference-action="#studioAlerts">Alarmlar</button><button type="button" class="btn line" data-reference-action="#chartSetBtn">Ayarlar</button></div></dialog>
-<dialog id="referenceMetrics" class="modal workspace-dialog" aria-labelledby="referenceMetricsTitle"><header class="modal-hdr"><strong id="referenceMetricsTitle">Piyasa metrikleri</strong><button type="button" id="referenceMetricsClose" class="btn" aria-label="Kapat">×</button></header><div class="modal-body"><strong id="referenceMetricsSymbol"></strong><dl id="referenceMetricsRows"></dl></div></dialog>
+<dialog id="referenceMetrics" class="modal workspace-dialog" aria-labelledby="referenceMetricsTitle"><header class="modal-hdr"><strong id="referenceMetricsTitle">Piyasa metrikleri</strong><button type="button" id="referenceMetricsClose" class="btn" aria-label="Kapat">×</button></header><div class="modal-body"><strong id="referenceMetricsSymbol"></strong><dl id="referenceMetricsRows"></dl>
+<button id="researchOpen" type="button" class="btn line" aria-haspopup="dialog" aria-controls="researchCenter">Piyasa Araştırma Merkezi</button></div></dialog>
+<dialog id="researchCenter" class="modal workspace-dialog" aria-labelledby="researchTitle">
+  <header class="modal-hdr">
+    <div><div class="rq-brand">PUSULA / QUANT-5</div><h2 id="researchTitle">Piyasa Araştırma Merkezi</h2></div>
+    <button type="button" id="researchClose" aria-label="Araştırmayı kapat">×</button>
+  </header>
+  <div class="modal-body">
+    <form id="researchForm">
+      <label>Spot parite<input id="researchPair" placeholder="BTCUSDT" maxlength="25" autocomplete="off" spellcheck="false" required></label>
+      <label>Bitiş tarihi (UTC)<input id="researchEnd" type="date" min="2017-08-17" required></label>
+      <label>Dönem<select id="researchDays"><option value="7">7 gün</option><option value="30" selected>30 gün</option><option value="90">90 gün</option><option value="365">365 gün</option></select></label>
+      <button type="submit">Göster</button>
+    </form>
+    <p id="researchStatus" role="status"></p>
+    <section id="researchResult" hidden>
+      <div class="rq-head"><strong id="researchSymbol"></strong><span id="researchCoverage"></span></div>
+      <figure>
+        <figcaption><span id="researchDate"></span> · Günlük kapanış<span id="researchUnit"></span><output id="researchPrice"></output></figcaption>
+        <div class="rq-chart">
+        <svg id="researchPlot" role="slider" tabindex="0" aria-label="Günlük kapanışları incele" aria-valuemin="1" viewBox="0 0 640 180" preserveAspectRatio="none">
+          <path stroke="var(--line)" d="M0 12H640M0 64H640M0 116H640M0 168H640" fill="none"/>
+          <path id="researchLine" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" vector-effect="non-scaling-stroke"/>
+          <line id="researchCursor" stroke="currentColor" stroke-dasharray="4 4" y1="0" y2="180"/>
+          <circle id="researchDot" r="5" fill="var(--accent)" stroke="var(--bg)" stroke-width="2"/>
+        </svg>
+        <div class="rq-scale" aria-hidden="true"><span id="researchHigh"></span><span id="researchLow"></span></div>
+        </div>
+        <div class="rq-axis"><span id="researchStartLabel"></span><span id="researchEndLabel"></span></div>
+      </figure>
+      <details><summary>Günlük fiyat tablosu</summary>
+        <table><thead><tr><th scope="col">Tarih (UTC)</th><th scope="col">Kapanış</th></tr></thead><tbody id="researchRows"></tbody></table>
+      </details>
+    </section>
+  </div>
+  <footer><span>Kaynak · Binance Spot</span><span>Yalnızca tamamlanmış UTC günleri</span></footer>
+</dialog>
+
 <dialog id="mobileDrawMenu" class="mobile-bottom-sheet" data-keep-pop aria-labelledby="mobileDrawTitle"><header class="mobile-bottom-head"><button id="mobileDrawBack" type="button" aria-label="Çizim gruplarına dön" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button><h2 id="mobileDrawTitle">Çizim araçları</h2><button id="mobileDrawClose" type="button" aria-label="Çizim menüsünü kapat">×</button></header><div class="mobile-draw-body"><div id="mobileDrawGroups"></div><div id="mobileDrawContent" hidden></div></div></dialog><dialog id="mobilePineMenu" class="mobile-bottom-sheet" data-keep-pop aria-labelledby="mobilePineTitle"><header class="mobile-bottom-head"><h2 id="mobilePineTitle">Pine ve strateji</h2><button id="mobilePineClose" type="button" aria-label="Pine menüsünü kapat">×</button></header><div class="mobile-pine-body"><div class="mobile-card-set"><button class="mobile-card" type="button" data-mobile-pine="pine"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 6-5 6 5 6m8-12 5 6-5 6m-2-14-4 16"/></svg><span>Pine Script</span></button><button class="mobile-card" type="button" data-mobile-pine="strat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v15h16M7 15l4-4 3 2 5-6m-4 0h4v4"/></svg><span>Strateji backtest</span></button><button class="mobile-card" type="button" data-mobile-pine="journal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h12a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm2 0v16m3-12h5m-5 4h5"/></svg><span>İşlem günlüğü</span></button><button class="mobile-card" type="button" data-mobile-pine="position"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v15h16M7 15l4-4 3 2 5-6m-7-1h7v6"/></svg><span>İşlemler</span></button></div></div></dialog>
 <dialog id="paperTicket" class="modal workspace-dialog" aria-labelledby="paperTicketTitle">
   <form id="paperForm">
@@ -18051,6 +18139,141 @@ $('#studioMetrics').onclick=()=>{
   if (!referenceMetrics.open) referenceMetrics.showModal();
 };
 $('#referenceMetricsClose').onclick=()=>referenceMetrics.close();
+
+/* Piyasa Araştırma Merkezi — günlük kapanış arşivi */
+const openResearchCenter = (() => {
+  const dialog = $('#researchCenter'), form = $('#researchForm'), pair = $('#researchPair');
+  const date = $('#researchEnd'), result = $('#researchResult'), status = $('#researchStatus');
+  const plot = $('#researchPlot'), rows = $('#researchRows');
+  const day = 86400000;
+  const dateLabel = new Intl.DateTimeFormat('tr-TR',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'});
+  const number = new Intl.NumberFormat('tr-TR',{maximumSignificantDigits:15});
+  const scale = new Intl.NumberFormat('tr-TR',{maximumSignificantDigits:8});
+  const yesterday = () => new Date(Date.now()-day).toISOString().slice(0,10);
+  let request;
+
+  function reset(message, error=false) {
+    request?.abort();
+    request = null;
+    result.hidden = true;
+    status.textContent = message;
+    status.toggleAttribute('data-error',error);
+  }
+
+  function render(symbol,start,count,prices) {
+    const low = Math.min(...prices.values()), high = Math.max(...prices.values());
+    const points = Array.from({length:count},(_,i)=>{
+      const time = start+i*day, value = prices.get(time);
+      const x = 5+630*i/(count-1);
+      const y = high===low ? 90 : 168-156*(value-low)/(high-low);
+      return {date:dateLabel.format(time),price:value==null ? 'Kayıt yok' : number.format(value),x,y,missing:value==null};
+    });
+    $('#researchSymbol').textContent = symbol;
+    const quote = journalQuote(SYMS.find(m=>m.src==='bn' && m.id===symbol) || {s:symbol});
+    $('#researchUnit').textContent = quote ? ' ('+quote+')' : '';
+    $('#researchRows').closest('table').querySelector('th:last-child').textContent = 'Kapanış'+$('#researchUnit').textContent;
+    $('#researchHigh').textContent = high===low ? '' : scale.format(high);
+    $('#researchLow').textContent = high===low ? '' : scale.format(low);
+    $('#researchCoverage').textContent = prices.size+' / '+count+' gün';
+    $('#researchStartLabel').textContent = points[0].date;
+    $('#researchEndLabel').textContent = points.at(-1).date;
+    // Restart the line after a gap. A zero-length segment leaves isolated observations visible.
+    $('#researchLine').setAttribute('d',points.map(({x,y,missing},i)=>{
+      if (missing) return '';
+      const pos = x.toFixed(2)+' '+y.toFixed(2);
+      return i && !points[i-1].missing ? 'L'+pos : 'M'+pos+'l0 0';
+    }).join(''));
+    rows.replaceChildren();
+    for (const p of points.slice().reverse()) {
+      const row = rows.insertRow();
+      row.insertCell().textContent = p.date;
+      row.insertCell().textContent = p.price;
+    }
+    let selected;
+    function select(i) {
+      i = Math.max(0,Math.min(count-1,i));
+      if (i===selected) return;
+      if (selected!=null) rows.rows[count-1-selected].removeAttribute('aria-current');
+      selected = i;
+      const p = points[i];
+      rows.rows[count-1-i].setAttribute('aria-current','true');
+      $('#researchDate').textContent = p.date;
+      $('#researchPrice').textContent = p.price;
+      const cursor = $('#researchCursor'), dot = $('#researchDot');
+      cursor.setAttribute('x1',p.x);
+      cursor.setAttribute('x2',p.x);
+      dot.setAttribute('visibility',p.missing ? 'hidden' : 'visible');
+      dot.setAttribute('cx',p.x);
+      if (!p.missing) dot.setAttribute('cy',p.y);
+      plot.setAttribute('aria-valuenow',i+1);
+      plot.setAttribute('aria-valuetext',p.date+' · '+p.price);
+    }
+    plot.setAttribute('aria-valuemax',count);
+    plot.onpointerdown = plot.onpointermove = event=>{
+      const box = plot.getBoundingClientRect();
+      select(Math.round(((event.clientX-box.left)/box.width*640-5)/630*(count-1)));
+    };
+    plot.onkeydown = event=>{
+      const next = {ArrowLeft:selected-1,ArrowDown:selected-1,ArrowRight:selected+1,ArrowUp:selected+1,Home:0,End:count-1}[event.key];
+      if (!Number.isInteger(next)) return;
+      event.preventDefault();
+      select(next);
+    };
+    select(count-1);
+    status.textContent = prices.size===count ? 'Tüm günlerin kapanış fiyatları mevcut.' :
+      (count-prices.size)+' gün için kayıt yok. Grafikte eksik günler boş bırakıldı.';
+    result.hidden = false;
+  }
+
+  async function load() {
+    const raw = pair.value.trim().toUpperCase();
+    if (!/^[A-Z0-9]{2,12}[-/]?[A-Z0-9]{2,12}$/.test(raw)) {
+      reset('Pariteyi BTCUSDT veya BTC/USDT biçiminde yazın.',true);
+      return;
+    }
+    const symbol = raw.replace(/[-/]/,'');
+    const count = Number($('#researchDays').value), end = date.valueAsNumber+day;
+    const start = end-count*day;
+    if (!Number.isFinite(end) || end>Date.now()) return reset('Tamamlanmış bir gün seçin.',true);
+    reset(symbol+' kapanış fiyatları yükleniyor…');
+    const controller = request = new AbortController();
+    const timeout = setTimeout(()=>controller.abort(),15000);
+    try {
+      const candles = await bnKlines(symbol,'1d',count,end-1,start,true,controller.signal);
+      if (request!==controller || !dialog.open) return;
+      controller.signal.throwIfAborted();
+      const prices = new Map();
+      for (const bar of candles) {
+        if (bar.t>=start && bar.t<end && bar.t%day===0 && bar.confirmed && bar.closeTime===bar.t+day)
+          prices.set(bar.t,bar.c);
+      }
+      if (!prices.size) return reset('Bu parite ve tarih aralığında kapanış kaydı bulunamadı.',true);
+      render(symbol,start,count,prices);
+    } catch (error) {
+      if (request===controller) reset('Veri alınamadı. Spot pariteyi ve bağlantıyı kontrol edip tekrar deneyin.',true);
+    } finally {
+      clearTimeout(timeout);
+      if (request===controller) request = null;
+    }
+  }
+
+  form.onsubmit = event=>{ event.preventDefault(); load(); };
+  form.oninput = ()=>reset('Kapanışları görmek için Göster’e basın.');
+  dialog.addEventListener('keydown',event=>event.stopPropagation());
+  $('#researchClose').onclick = ()=>dialog.close();
+  dialog.onclose = ()=>{ if (!dialog.open) reset(''); };
+  return function openResearchCenter() {
+    if (dialog.open) return;
+    referenceMetrics.close();
+    pair.value = curSym.src==='bn' ? curSym.id : '';
+    date.max = date.value = yesterday();
+    dialog.showModal();
+    if (pair.value) load();
+    else reset('Bir Binance Spot paritesi girin.');
+  };
+})();
+$('#researchOpen').onclick = openResearchCenter;
+
 $('#referenceMobileChart').onclick=()=>{
   if ($('#rightPanel').getClientRects().length) closeSidePanel();
   if (!$('#dock').classList.contains('collapsed')) setDockPanel(dockTab(),false);
@@ -40491,6 +40714,7 @@ window.__pcMobBridge = {
     }
     saveState(); renderTfs(); toast(`${tfDisplayName(obj)} (${tfShortCode(obj)}) eklendi.`);
   },
+  openResearch: openResearchCenter,
   openMetrics: () => $('#studioMetrics')?.click(),
   openData: () => $('#studioData')?.click(),
   openLib: () => $('#referenceLibrary')?.click(),
@@ -41911,6 +42135,7 @@ window.__pcMobBridge = {
     out.push(
       { cat: 'Panel', title: 'İzleme Listeleri', run: () => openSideTab('watch', false) },
       { cat: 'Panel', title: 'Sosyal Medya Akışı', run: () => openSideTab('social', false) },
+      { cat: 'Panel', title: 'Piyasa Araştırma Merkezi', run: () => window.__pcMobBridge.openResearch() },
       { cat: 'Panel', title: 'Ekonomik Takvim', run: () => openSideTab('cal', false) },
       { cat: 'Panel', title: 'Piyasa Haberleri', run: () => openSideTab('news', false) },
       { cat: 'Ayar',  title: 'Arayüz ve Tema Ayarları', run: () => { if (typeof openChartSetModal === 'function') openChartSetModal('themes'); } }
@@ -42378,6 +42603,7 @@ window.__pcMobBridge = {
     toolsStack.innerHTML = [
       ['ind','Gösterge'],
       ['metrics','Metrik'],
+      ['research','Araştırma'],
       ['data','Veri'],
       ['library','Kütüphane'],
       ['strat','Test et']
@@ -42402,6 +42628,7 @@ window.__pcMobBridge = {
     const b = api(); if (!b) return;
     if (k === 'ind') b.openInd();
     else if (k === 'metrics') b.openMetrics?.();
+    else if (k === 'research') b.openResearch();
     else if (k === 'data') b.openData?.();
     else if (k === 'library') b.openLib?.();
     else if (k === 'strat') b.openDock('strat');
@@ -43175,6 +43402,7 @@ window.__pcMobBridge = {
       catsEl.style.display = 'none';
       bodyEl.innerHTML = `
         <div style="display:grid;gap:10px;padding-top:8px">
+          <button type="button" class="mh-row" style="background:var(--panel2)" data-mhact="research"><span class="mh-ico" style="background:var(--accent);color:var(--accent-ink)">Q5</span><div><div class="mh-sym">Piyasa Araştırma Merkezi</div><div class="mh-sub">Geçmiş kapanış fiyatları</div></div></button>
           <button type="button" class="mh-row" style="background:var(--panel2)" data-mhact="news"><span class="mh-ico" style="background:#3b82f6">📰</span><div><div class="mh-sym">Piyasa Haberleri</div><div class="mh-sub">Anlık kripto ve finans başlıkları</div></div></button>
           <button type="button" class="mh-row" style="background:var(--panel2)" data-mhact="cal"><span class="mh-ico" style="background:#f59e0b">📅</span><div><div class="mh-sym">Ekonomik Takvim</div><div class="mh-sub">Kritik veri açıklamaları</div></div></button>
           <button type="button" class="mh-row" style="background:var(--panel2)" data-mhact="radar"><span class="mh-ico" style="background:#10b981">📡</span><div><div class="mh-sym">Piyasa Radarı</div><div class="mh-sub">Çoklu parite tarayıcı</div></div></button>
@@ -43281,7 +43509,8 @@ window.__pcMobBridge = {
     if (!act) return;
     const k = act.dataset.mhact;
     closeHome();
-    if (k === 'news') b.openSide('news');
+    if (k === 'research') b.openResearch();
+    else if (k === 'news') b.openSide('news');
     else if (k === 'cal') b.openSide('cal');
     else if (k === 'radar') b.openDock('scan');
     else if (k === 'alarm') b.openAlarm();

@@ -16,8 +16,13 @@ const wake=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   const seed=process.argv[4] ? readFileSync(resolve(process.argv[4]),'utf8')+'\n' : '';
   const mock=seed+readFileSync(join(__dirname,'feeds.js'),'utf8');
   const main=readFileSync(process.argv[3] ? resolve(process.argv[3]) : join(__dirname,'scenario.js'),'utf8');
-  const html=readFileSync(path,'utf8').replace('</head>', '<script>'+mock+'</script></head>')
-    .replace('})();\n</script>\n</body>',main+'\n})();\n</script>\n</body>');
+  const source=readFileSync(path,'utf8');
+  // Later builds append independent scripts after the chart's closure.
+  const bridge=source.indexOf('window.__pcMobBridge = {');
+  const end=bridge<0 ? source.indexOf('})();\n</script>\n</body>') : source.indexOf('\n})();',bridge);
+  assert.ok(end>=0,'Chart scope missing. Cannot insert browser scenario.');
+  const html=(source.slice(0,end)+'\n'+main+'\n'+source.slice(end))
+    .replace('</head>',()=>'<script>'+mock+'</script></head>');
   const server=createServer((request,response)=>{
     if(!request.url.startsWith('/test?')) {response.writeHead(404).end();return;}
     response.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(html);
