@@ -1644,6 +1644,10 @@ body.sc-col-resizing,body.sc-col-resizing *{cursor:col-resize!important;user-sel
 .sc-ai-perf-tbl{width:100%;border-collapse:collapse;font:500 10px/1.3 var(--mono)}
 .sc-ai-perf-tbl th{text-align:left;padding:4px 5px;color:var(--muted);border-bottom:1px solid var(--line);font-family:var(--font);font-weight:700}
 .sc-ai-perf-tbl td{padding:4px 5px;border-bottom:1px solid color-mix(in srgb,var(--line) 45%,transparent);white-space:nowrap}
+#scAvwapOptTblWrap,#scAvwapBtTblWrap{max-height:260px;overflow-y:auto;overscroll-behavior:contain;position:relative}
+#scAvwapOptTblWrap .sc-ai-perf-tbl,#scAvwapBtTblWrap .sc-ai-perf-tbl{border-collapse:separate;border-spacing:0}
+#scAvwapOptTblWrap thead th,#scAvwapBtTblWrap thead th{position:sticky;top:0;z-index:4;background:var(--panel,#131722);border-bottom:1px solid var(--line,#2a2e39);box-shadow:0 1px 0 rgba(0,0,0,.35)}
+#scAvwapOptBody tr.opt-active{background:color-mix(in srgb,var(--accent,#2962ff) 18%,transparent)}
 .sc-ai-bridge-panel{margin-bottom:6px;padding:9px 10px;border-radius:8px;background:var(--panel2);border:1px solid color-mix(in srgb,#2563eb 45%,var(--line));display:flex;flex-direction:column;gap:7px;font:500 10.5px/1.3 var(--font)}
 .sc-ai-bridge-panel[hidden]{display:none!important}
 .sc-br-grid{display:grid;grid-template-columns:repeat(4,minmax(160px,1fr));gap:6px}@media(max-width:860px){.sc-br-grid{grid-template-columns:repeat(2,minmax(150px,1fr))}}
@@ -5512,9 +5516,9 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                       </div>
                     </div>
                     <div id="scAvwapOptKpis" class="sc-ai-perf-kpis" hidden></div>
-                    <div id="scAvwapOptTblWrap" class="sc-ai-perf-tbl-wrap" hidden style="max-height:190px;overflow-y:auto">
+                    <div id="scAvwapOptTblWrap" class="sc-ai-perf-tbl-wrap" hidden>
                       <table class="sc-ai-perf-tbl">
-                        <thead><tr><th>#</th><th>Kombinasyon (TF · Kâr Al · Stop)</th><th>Sonuç (İşlem · WR · Net% · PF · DD)</th></tr></thead>
+                        <thead><tr><th>#</th><th>Zaman</th><th>Strateji</th><th>İşl</th><th>WR</th><th>Net %</th><th>Kâr ($100)</th></tr></thead>
                         <tbody id="scAvwapOptBody"></tbody>
                       </table>
                     </div>
@@ -5530,7 +5534,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                     <div id="scAvwapBtKpis" class="sc-ai-perf-kpis" hidden></div>
                     <div id="scAvwapBtTblWrap" class="sc-ai-perf-tbl-wrap" hidden>
                       <table class="sc-ai-perf-tbl">
-                        <thead><tr><th>Tarih / Saat (Giriş → Çıkış)</th><th>Yön</th><th>#3 AVWAP</th><th>Giriş</th><th>Çıkış</th><th>Sonuç</th><th>Getiri</th><th>Sebep</th></tr></thead>
+                        <thead><tr><th>Tarih / Saat (Giriş → Çıkış)</th><th>Yön</th><th>#3 AVWAP</th><th>Giriş</th><th>Çıkış</th><th>Sonuç</th><th>Getiri</th><th>Kâr ($100)</th><th>Sebep</th></tr></thead>
                         <tbody id="scAvwapBtBody"></tbody>
                       </table>
                     </div>
@@ -34241,14 +34245,17 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       const raw = Number(b?.t || b?.time || 0);
       return raw > 1e12 ? raw : (raw > 0 ? raw * 1000 : 0);
     }
+    let netUsd = 0;
     function recordClose(side, exitP, exitTs, pnlPct, reason) {
       const win = pnlPct > 0;
+      const pnlUsd = pnlPct; // Sabit $100/işlem: pnlPct% * $100 = $pnlPct
+      netUsd += pnlUsd;
       if (win) { wins++; grossWin += pnlPct; } else { grossLoss += Math.abs(pnlPct); }
       equity *= (1 + pnlPct / 100);
       if (equity > peak) peak = equity;
       const dd = peak > 0 ? ((peak - equity) / peak) * 100 : 0;
       if (dd > maxDd) maxDd = dd;
-      trades.push({ side, avwapRef: entryAvwap, entry: entryPrice, exit: exitP, entryTime, exitTime: exitTs, win, pnlPct, reason });
+      trades.push({ side, avwapRef: entryAvwap, entry: entryPrice, exit: exitP, entryTime, exitTime: exitTs, win, pnlPct, pnlUsd, reason });
     }
 
     for (let i = 20; i < n; i++) {
@@ -34374,7 +34381,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       lastEval,
       lastEntryEvent: (longReady || shortReady) ? lastEval : null,
       trades,
-      kpis: { total, wins, winRate, netPct, pf, maxDd, longCnt, shortCnt, tpHitCnt, stopHitCnt, tpLabel: tpPlan.label, stopMode }
+      kpis: { total, wins, winRate, netPct, netUsd, pf, maxDd, longCnt, shortCnt, tpHitCnt, stopHitCnt, tpLabel: tpPlan.label, stopMode }
     };
   }
 
@@ -34631,6 +34638,11 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     return `${p2(d.getDate())}.${p2(d.getMonth() + 1)} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
   }
 
+  function fmtAvwapUsd(v) {
+    const n = Number(v) || 0;
+    return `${n >= 0 ? '+' : '-'}$${Math.abs(n).toFixed(2)}`;
+  }
+
   function renderAvwapTradeList(trades, summaryText, kpisObj) {
     const wrapEl = $('#scAvwapBtTblWrap');
     const bodyEl = $('#scAvwapBtBody');
@@ -34638,18 +34650,22 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     const kpiEl = $('#scAvwapBtKpis');
     if (summaryText && sumEl) sumEl.textContent = summaryText;
     if (kpisObj && kpiEl) {
+      const nUsd = Number.isFinite(kpisObj.netUsd) ? kpisObj.netUsd : (Array.isArray(trades) ? trades.reduce((a, t) => a + (Number(t.pnlPct) || 0), 0) : 0);
       kpiEl.hidden = false;
       kpiEl.innerHTML = `
         <div class="sc-ai-bt-kpi"><span>İşlem</span><b>${kpisObj.total}</b></div>
         <div class="sc-ai-bt-kpi"><span>Kazanma</span><b class="${kpisObj.winRate >= 50 ? 'sc-pos' : 'sc-neg'}">%${kpisObj.winRate.toFixed(1)}</b></div>
         <div class="sc-ai-bt-kpi"><span>Net Kâr</span><b class="${kpisObj.netPct >= 0 ? 'sc-pos' : 'sc-neg'}">${kpisObj.netPct >= 0 ? '+' : ''}${kpisObj.netPct.toFixed(2)}%</b></div>
+        <div class="sc-ai-bt-kpi"><span>Kâr ($100/işl)</span><b class="${nUsd >= 0 ? 'sc-pos' : 'sc-neg'}">${fmtAvwapUsd(nUsd)}</b></div>
         <div class="sc-ai-bt-kpi"><span>Profit Factor</span><b class="${kpisObj.pf >= 1.2 ? 'sc-pos' : 'sc-neg'}">${kpisObj.pf.toFixed(2)}</b></div>
         <div class="sc-ai-bt-kpi"><span>Maks. DD</span><b class="sc-neg">-${kpisObj.maxDd.toFixed(2)}%</b></div>
         <div class="sc-ai-bt-kpi"><span>LONG / SHORT</span><b>${kpisObj.longCnt} / ${kpisObj.shortCnt}</b></div>`;
     }
     if (wrapEl && bodyEl) {
       wrapEl.hidden = false;
-      bodyEl.innerHTML = Array.isArray(trades) && trades.length ? trades.slice().reverse().map(t => `<tr>
+      bodyEl.innerHTML = Array.isArray(trades) && trades.length ? trades.slice().reverse().map(t => {
+        const usd = Number.isFinite(t.pnlUsd) ? t.pnlUsd : (Number(t.pnlPct) || 0);
+        return `<tr>
         <td style="font-family:var(--mono);font-size:10.5px;white-space:nowrap">${fmtAvwapDt(t.entryTime)} → ${fmtAvwapDt(t.exitTime)}</td>
         <td class="${t.side === 'LONG' ? 'sc-pos' : 'sc-neg'}"><b>${t.side}</b></td>
         <td>${Number.isFinite(t.avwapRef) ? fmtAiPrice(t.avwapRef) : '—'}</td>
@@ -34657,8 +34673,10 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         <td>${fmtAiPrice(t.exit)}</td>
         <td><span class="sc-badge ${t.win ? 'al' : 'sat'}">${t.win ? 'KÂR' : 'ZARAR'}</span></td>
         <td class="${t.pnlPct >= 0 ? 'sc-pos' : 'sc-neg'}">${t.pnlPct >= 0 ? '+' : ''}${t.pnlPct.toFixed(2)}%</td>
+        <td class="${usd >= 0 ? 'sc-pos' : 'sc-neg'}"><b>${fmtAvwapUsd(usd)}</b></td>
         <td>${esc(t.reason)}</td>
-      </tr>`).join('') : '<tr><td colspan="8" style="color:var(--muted);text-align:center;padding:8px">Bu kombinasyonda kapanmış işlem oluşmadı.</td></tr>';
+      </tr>`;
+      }).join('') : '<tr><td colspan="9" style="color:var(--muted);text-align:center;padding:8px">Bu kombinasyonda kapanmış işlem oluşmadı.</td></tr>';
     }
   }
 
@@ -34691,6 +34709,46 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     return 'Stopsız';
   }
 
+  const AVWAP_OPT_TFS = [
+    { k: '3m',  lbl: '3d',  ms: 3 * 6e4,   bi: '3m',  yi: '1m',  yr: '5d',  aggFallback: { bi: '1m', yi: '1m', yr: '5d', limit: 900 } },
+    { k: '5m',  lbl: '5d',  ms: 5 * 6e4,   bi: '5m',  yi: '5m',  yr: '1mo' },
+    { k: '15m', lbl: '15d', ms: 15 * 6e4,  bi: '15m', yi: '15m', yr: '1mo', fetchLimit: 960 },
+    { k: '30m', lbl: '30d', ms: 30 * 6e4,  bi: '30m', yi: '30m', yr: '1mo' },
+    { k: '45m', lbl: '45d', ms: 45 * 6e4,  bi: '15m', yi: '15m', yr: '1mo', aggFrom: '15m' },
+    { k: '1h',  lbl: '1S',  ms: 36e5,      bi: '1h',  yi: '60m', yr: '3mo' },
+    { k: '2h',  lbl: '2S',  ms: 2 * 36e5,  bi: '2h',  yi: '60m', yr: '3mo', aggFallback: { bi: '1h', yi: '60m', yr: '3mo', limit: 720 } },
+    { k: '4h',  lbl: '4S',  ms: 4 * 36e5,  bi: '4h',  yi: '60m', yr: '6mo', agg: true, aggFallback: { bi: '1h', yi: '60m', yr: '6mo', limit: 900 } },
+    { k: '6h',  lbl: '6S',  ms: 6 * 36e5,  bi: '6h',  yi: '60m', yr: '6mo', aggFallback: { bi: '1h', yi: '60m', yr: '6mo', limit: 900 } },
+    { k: '12h', lbl: '12S', ms: 12 * 36e5, bi: '12h', yi: '60m', yr: '6mo', aggFallback: { bi: '1h', yi: '60m', yr: '6mo', limit: 900 } },
+    { k: '1d',  lbl: '1G',  ms: 864e5,     bi: '1d',  yi: '1d',  yr: 'max' },
+    { k: '1w',  lbl: '1H',  ms: 6048e5,    bi: '1w',  yi: '1wk', yr: 'max', minBars: 20 }
+  ];
+
+  function aggregateAvwapBars(srcBars, targetMs) {
+    if (!Array.isArray(srcBars) || !srcBars.length || !targetMs) return [];
+    const out = [];
+    let cur = null;
+    for (const b of srcBars) {
+      const rawT = Number(b?.t ?? b?.time ?? 0);
+      if (!Number.isFinite(rawT) || rawT <= 0) continue;
+      const tMs = rawT > 1e12 ? rawT : rawT * 1000;
+      const bucket = Math.floor(tMs / targetMs) * targetMs;
+      const o = Number(b.o ?? b.open), h = Number(b.h ?? b.high), l = Number(b.l ?? b.low), c = Number(b.c ?? b.close), v = Number(b.v ?? b.volume ?? 0);
+      if (!Number.isFinite(c)) continue;
+      if (!cur || cur.t !== bucket) {
+        if (cur) out.push(cur);
+        cur = { t: bucket, o: Number.isFinite(o) ? o : c, h: Number.isFinite(h) ? h : c, l: Number.isFinite(l) ? l : c, c, v: Number.isFinite(v) ? v : 0 };
+      } else {
+        if (Number.isFinite(h) && h > cur.h) cur.h = h;
+        if (Number.isFinite(l) && l < cur.l) cur.l = l;
+        cur.c = c;
+        if (Number.isFinite(v)) cur.v += v;
+      }
+    }
+    if (cur) out.push(cur);
+    return out;
+  }
+
   async function runAvwapAutoOptimizer(targetSymStr) {
     if (avwapOptInFlight) return;
     avwapOptInFlight = true;
@@ -34704,37 +34762,63 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
 
     try {
       if (applyBtn) applyBtn.hidden = true;
-      if (resToggleBtn) resToggleBtn.hidden = true;
+      if (resToggleBtn) { resToggleBtn.hidden = true; resToggleBtn.classList.remove('on'); }
       if (wrapEl) wrapEl.hidden = true;
       if (kpiEl) kpiEl.hidden = true;
-      if (sumEl) sumEl.textContent = `⏳ ${symStr} · Geçmiş mum verileri çekiliyor (5d, 15d, 30d, 1S, 4S)…`;
+      if (sumEl) sumEl.textContent = `⏳ ${symStr} · 12 zaman dilimi mum verileri çekiliyor (3d→1H)…`;
 
       const baseCfg = getAvwapCzfSettings();
-      const symObj = (typeof M !== 'undefined' && Array.isArray(M) ? M.find(x => x && String(x.s).toUpperCase() === symStr.toUpperCase()) : null) || (typeof curSym !== 'undefined' ? curSym : null);
-      const tfKeys = ['5m', '15m', '30m', '1h', '4h'];
+      const symObj = (typeof resolveSym === 'function' ? resolveSym(symStr) : null)
+        || (typeof M !== 'undefined' && Array.isArray(M) ? M.find(x => x && String(x.s).toUpperCase() === symStr.toUpperCase()) : null)
+        || (typeof curSym !== 'undefined' ? curSym : null);
       const tpModes = ['opp', 'net_1', 'net_2', 'net_5', 'net_10', 'tp1_1_opp', 'tp1_2_opp'];
       const stopModes = ['avwap3', 'atr2', 'pct3', 'none'];
       const tfDataMap = [];
+      const rawFetchedByKey = new Map();
 
-      if (symObj && typeof fetchBarsFor === 'function' && typeof TFS !== 'undefined' && Array.isArray(TFS)) {
-        const fetched = await Promise.all(tfKeys.map(async (tk) => {
-          const tfObj = TFS.find(x => x && x.k === tk);
-          if (!tfObj) return null;
+      if (symObj && typeof fetchBarsFor === 'function') {
+        const directDefs = AVWAP_OPT_TFS.filter(d => !d.aggFrom);
+        let loadedCnt = 0;
+        await Promise.all(directDefs.map(async (tfDef) => {
+          const lim = tfDef.fetchLimit || 360;
+          let b = null;
           try {
-            const b = await fetchBarsFor(symObj, tfObj, 360);
-            if (Array.isArray(b) && b.length >= 48) {
-              const oi = typeof fetchFvgOiAlignedForBars === 'function' ? await fetchFvgOiAlignedForBars(symStr, tk, b).catch(() => null) : null;
-              return { tfK: tk, bars: b, oiAligned: oi };
-            }
+            b = await fetchBarsFor(symObj, tfDef, lim);
           } catch (_) {}
-          return null;
+          if ((!Array.isArray(b) || b.length < (tfDef.minBars || 30)) && tfDef.aggFallback) {
+            try {
+              const fb = tfDef.aggFallback;
+              const srcB = await fetchBarsFor(symObj, { k: fb.bi, lbl: fb.bi, ms: tfDef.ms, bi: fb.bi, yi: fb.yi, yr: fb.yr }, fb.limit || 720);
+              if (Array.isArray(srcB) && srcB.length) b = aggregateAvwapBars(srcB, tfDef.ms);
+            } catch (_) {}
+          }
+          loadedCnt++;
+          if (sumEl) sumEl.textContent = `⏳ ${symStr} · Mum verileri yükleniyor (${loadedCnt}/${directDefs.length}) — ${tfDef.lbl}…`;
+          if (Array.isArray(b) && b.length >= (tfDef.minBars || 30)) {
+            rawFetchedByKey.set(tfDef.k, b);
+          }
         }));
-        for (const item of fetched) if (item) tfDataMap.push(item);
+
+        for (const tfDef of AVWAP_OPT_TFS) {
+          let b = null;
+          if (tfDef.aggFrom) {
+            const baseB = rawFetchedByKey.get(tfDef.aggFrom);
+            if (Array.isArray(baseB) && baseB.length >= 90) {
+              b = aggregateAvwapBars(baseB, tfDef.ms).slice(-360);
+            }
+          } else {
+            const rawB = rawFetchedByKey.get(tfDef.k);
+            if (Array.isArray(rawB) && rawB.length) b = rawB.slice(-360);
+          }
+          if (Array.isArray(b) && b.length >= (tfDef.minBars || 30)) {
+            tfDataMap.push({ tfK: tfDef.k, tfLbl: tfDef.lbl, bars: b, oiAligned: null });
+          }
+        }
       }
 
-      if (!tfDataMap.length && typeof bars !== 'undefined' && Array.isArray(bars) && bars.length >= 36) {
+      if (!tfDataMap.length && typeof bars !== 'undefined' && Array.isArray(bars) && bars.length >= 24) {
         const curTfK = (typeof curTf !== 'undefined' && curTf?.k) || '1h';
-        tfDataMap.push({ tfK: curTfK, bars, oiAligned: null });
+        tfDataMap.push({ tfK: curTfK, tfLbl: curTfK.toUpperCase(), bars, oiAligned: null });
       }
 
       if (!tfDataMap.length) {
@@ -34746,21 +34830,23 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       let stepIdx = 0;
       const ranked = [];
 
-      for (const { tfK, bars: bList, oiAligned } of tfDataMap) {
+      for (const { tfK, tfLbl, bars: bList, oiAligned } of tfDataMap) {
         for (const tpMode of tpModes) {
           const tpLbl = parseAvwapTpPlan(tpMode, baseCfg.feePct).label;
           for (const stopMode of stopModes) {
             stepIdx++;
-            if (sumEl && (stepIdx === 1 || stepIdx % 4 === 0 || stepIdx === totalCombos)) {
-              sumEl.textContent = `⏳ ${symStr} [${stepIdx}/${totalCombos}] · Test: ${tfK.toUpperCase()} · ${tpLbl} · ${avwapStopLabel(stopMode)}`;
+            if (sumEl && (stepIdx === 1 || stepIdx % 6 === 0 || stepIdx === totalCombos)) {
+              sumEl.textContent = `⏳ ${symStr} [${stepIdx}/${totalCombos}] · Test: ${tfLbl} · ${tpLbl} · ${avwapStopLabel(stopMode)}`;
               await new Promise(r => setTimeout(r, 0));
             }
             const res = runAvwapCzfCore(bList, { ...baseCfg, tpMode, stopMode, oiAligned });
-            if (!res.ok || !res.kpis || res.kpis.total < 1) continue;
-            const sc = scoreAvwapOptCandidate(res.kpis);
+            if (!res.ok || !res.kpis) continue;
+            const hasTrades = res.kpis.total >= 1;
+            const sc = hasTrades ? scoreAvwapOptCandidate(res.kpis) : -1e9;
             ranked.push({
               sym: symStr,
               tfK,
+              tfLbl,
               tpMode,
               tpLabel: res.kpis.tpLabel,
               stopMode,
@@ -34773,19 +34859,24 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         }
       }
 
-      ranked.sort((a, b) => b.score - a.score || b.kpis.netPct - a.kpis.netPct);
+      ranked.sort((a, b) => {
+        const aHas = a.kpis.total > 0 ? 1 : 0;
+        const bHas = b.kpis.total > 0 ? 1 : 0;
+        if (aHas !== bHas) return bHas - aHas;
+        return (b.kpis.netUsd - a.kpis.netUsd) || (b.score - a.score);
+      });
       avwapLastOptRanked = ranked;
-      avwapBestOptResult = ranked[0] || null;
+      avwapBestOptResult = ranked.find(r => r.kpis.total > 0) || ranked[0] || null;
 
-      if (!avwapBestOptResult) {
-        if (sumEl) sumEl.textContent = `⚠️ ${symStr} · Taranan ${totalCombos} kombinasyonda kapanmış işlem oluşmadı.`;
+      if (!avwapBestOptResult || avwapBestOptResult.kpis.total < 1) {
+        if (sumEl) sumEl.textContent = `⚠️ ${symStr} · ${tfDataMap.length} zaman dilimi / ${totalCombos} kombinasyonda kapanmış işlem oluşmadı.`;
         return;
       }
 
       const best = avwapBestOptResult;
       const bk = best.kpis;
       if (sumEl) {
-        sumEl.textContent = `🏆 ${symStr} · En Kârlı: ${best.tfK.toUpperCase()} · ${best.tpLabel} · ${best.stopLabel} | Net ${bk.netPct >= 0 ? '+' : ''}${bk.netPct.toFixed(2)}% · WR %${bk.winRate.toFixed(0)} · PF ${bk.pf.toFixed(2)} · DD -${bk.maxDd.toFixed(1)}% (${bk.total} işlem)`;
+        sumEl.textContent = `🏆 ${symStr} (${tfDataMap.length} TF · ${ranked.length} komb.) · En Kârlı: ${best.tfLbl} · ${best.tpLabel} · ${best.stopLabel} | Kâr ($100): ${fmtAvwapUsd(bk.netUsd)} (${bk.netPct >= 0 ? '+' : ''}${bk.netPct.toFixed(2)}%) · WR %${bk.winRate.toFixed(0)} · ${bk.total} işl`;
       }
       if (applyBtn) applyBtn.hidden = false;
       if (resToggleBtn) {
@@ -34793,23 +34884,25 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         resToggleBtn.textContent = `📊 Test Sonuçları (${ranked.length})`;
       }
       if (bodyEl) {
-        bodyEl.innerHTML = ranked.slice(0, 20).map((r, idx) => `<tr data-opt-idx="${idx}" style="cursor:pointer" title="İşlem detaylarını altta görmek için tıklayın">
-          <td><b>${idx === 0 ? '🏆 1' : idx + 1}</b></td>
-          <td style="font-family:var(--mono);font-size:11px"><b>${esc(r.tfK.toUpperCase())}</b> · ${esc(r.tpLabel)} · ${esc(r.stopLabel)}</td>
-          <td style="font-family:var(--mono);font-size:11px;white-space:nowrap">
-            <span>${r.kpis.total} işl</span> ·
-            <span class="${r.kpis.winRate >= 50 ? 'sc-pos' : 'sc-neg'}">%${r.kpis.winRate.toFixed(0)}</span> ·
-            <b class="${r.kpis.netPct >= 0 ? 'sc-pos' : 'sc-neg'}">${r.kpis.netPct >= 0 ? '+' : ''}${r.kpis.netPct.toFixed(2)}%</b> ·
-            <span>PF ${r.kpis.pf.toFixed(2)}</span> ·
-            <span class="sc-neg">-${r.kpis.maxDd.toFixed(1)}%</span>
-          </td>
-        </tr>`).join('');
+        bodyEl.innerHTML = ranked.map((r, idx) => {
+          const k = r.kpis;
+          const usd = Number.isFinite(k.netUsd) ? k.netUsd : 0;
+          return `<tr data-opt-idx="${idx}" class="${idx === 0 ? 'opt-active' : ''}" style="cursor:pointer" title="İşlem detaylarını altta görmek için tıklayın">
+          <td><b>${idx === 0 ? '🏆1' : idx + 1}</b></td>
+          <td><b>${esc(r.tfLbl)}</b></td>
+          <td>${esc(r.tpLabel)} · ${esc(r.stopLabel)}</td>
+          <td>${k.total}</td>
+          <td class="${k.winRate >= 50 ? 'sc-pos' : 'sc-neg'}">%${k.winRate.toFixed(0)}</td>
+          <td class="${k.netPct >= 0 ? 'sc-pos' : 'sc-neg'}">${k.netPct >= 0 ? '+' : ''}${k.netPct.toFixed(2)}%</td>
+          <td class="${usd >= 0 ? 'sc-pos' : 'sc-neg'}"><b>${fmtAvwapUsd(usd)}</b></td>
+        </tr>`;
+        }).join('');
       }
 
       // En kârlı kombinasyonun işlem detaylarını doğrudan alttaki listede göster
       renderAvwapTradeList(
         best.trades,
-        `🏆 ${symStr} (${best.tfK.toUpperCase()}) · ${best.tpLabel} · Stop: ${best.stopLabel} — ${bk.total} işlem`,
+        `🏆 ${symStr} (${best.tfLbl}) · ${best.tpLabel} · Stop: ${best.stopLabel} — ${bk.total} işlem · Kâr ($100/işl): ${fmtAvwapUsd(bk.netUsd)}`,
         bk
       );
     } finally {
@@ -34830,9 +34923,11 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     if (!tr) return;
     const item = avwapLastOptRanked[Number(tr.dataset.optIdx)];
     if (!item) return;
+    $('#scAvwapOptBody')?.querySelectorAll('tr.opt-active').forEach(el => el.classList.remove('opt-active'));
+    tr.classList.add('opt-active');
     renderAvwapTradeList(
       item.trades,
-      `📋 ${item.sym} (${item.tfK.toUpperCase()}) · ${item.tpLabel} · Stop: ${item.stopLabel} — ${item.kpis.total} işlem`,
+      `📋 ${item.sym} (${item.tfLbl || item.tfK.toUpperCase()}) · ${item.tpLabel} · Stop: ${item.stopLabel} — ${item.kpis.total} işlem · Kâr ($100/işl): ${fmtAvwapUsd(item.kpis.netUsd)}`,
       item.kpis
     );
   });
