@@ -1656,6 +1656,10 @@ body.sc-col-resizing,body.sc-col-resizing *{cursor:col-resize!important;user-sel
 #scAvwap3OptTblWrap .sc-ai-perf-tbl,#scAvwap3BtTblWrap .sc-ai-perf-tbl{border-collapse:separate;border-spacing:0}
 #scAvwap3OptTblWrap thead th,#scAvwap3BtTblWrap thead th{position:sticky;top:0;z-index:4;background:var(--panel,#131722);border-bottom:1px solid var(--line,#2a2e39);box-shadow:0 1px 0 rgba(0,0,0,.35)}
 #scAvwap3OptBody tr.opt-active{background:color-mix(in srgb,#f59e0b 20%,transparent)}
+#scAvwap3xOptTblWrap,#scAvwap3xBtTblWrap{max-height:260px;overflow-y:auto;overscroll-behavior:contain;position:relative}
+#scAvwap3xOptTblWrap .sc-ai-perf-tbl,#scAvwap3xBtTblWrap .sc-ai-perf-tbl{border-collapse:separate;border-spacing:0}
+#scAvwap3xOptTblWrap thead th,#scAvwap3xBtTblWrap thead th{position:sticky;top:0;z-index:4;background:var(--panel,#131722);border-bottom:1px solid var(--line,#2a2e39);box-shadow:0 1px 0 rgba(0,0,0,.35)}
+#scAvwap3xOptBody tr.opt-active{background:color-mix(in srgb,#a855f7 22%,transparent)}
 .sc-ai-bridge-panel{margin-bottom:6px;padding:9px 10px;border-radius:8px;background:var(--panel2);border:1px solid color-mix(in srgb,#2563eb 45%,var(--line));display:flex;flex-direction:column;gap:7px;font:500 10.5px/1.3 var(--font)}
 .sc-ai-bridge-panel[hidden]{display:none!important}
 .sc-br-grid{display:grid;grid-template-columns:repeat(4,minmax(160px,1fr));gap:6px}@media(max-width:860px){.sc-br-grid{grid-template-columns:repeat(2,minmax(150px,1fr))}}
@@ -4930,6 +4934,7 @@ header.top #studioData{display:none!important}
                   <option value="AVWAP-CZF">AVWAP-CZF</option>
                   <option value="AVWAP-CZF 2">AVWAP-CZF 2</option>
                   <option value="AVWAP-CZF 3">AVWAP-CZF 3</option>
+                  <option value="AVWAP-3X">AVWAP-3X (3'lü Çizgi)</option>
                 </select>
               </div>
               <div class="sc-cell r2" id="sc-dd-ind">
@@ -5126,6 +5131,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                     <button type="button" id="scAvwapPerfBtn" class="sc-ai-perf-btn" title="AVWAP-CZF BOT (#3 Highest/Lowest AVWAP + CZF-MAKİNE-RBB AL/SAT stratejisi) ayarları ve geriye dönük test panelini aç/kapat">🎯 AVWAP-CZF BOT (<span id="scAvwapPerfCnt">0</span>)</button>
                     <button type="button" id="scAvwap2PerfBtn" class="sc-ai-perf-btn" title="AVWAP-CZF 2 — Yüksek Win-Rate + Komisyonlu Başabaş (BE) + Kademeli Kâr Odaklı Bot">🛡️ AVWAP-CZF 2 (<span id="scAvwap2PerfCnt">0</span>)</button>
                     <button type="button" id="scAvwap3PerfBtn" class="sc-ai-perf-btn" title="AVWAP-CZF 3 — Kısa Zaman Dilimi · Yüksek İşlem Frekansı & Günlük Kâr Hızı ($/Gün) Botu">⚡ AVWAP-CZF 3 (<span id="scAvwap3PerfCnt">0</span>)</button>
+                    <button type="button" id="scAvwap3xPerfBtn" class="sc-ai-perf-btn" title="AVWAP-3X — 3x Highest AVWAP (#1+#2+#3, #3 Lowest yok) SHORT · #3 Lowest oluşunca STOP · Tersi LONG">📐 AVWAP-3X (<span id="scAvwap3xPerfCnt">0</span>)</button>
                     <button type="button" id="scAiBridgeBtn" class="sc-ai-perf-btn" title="7/24 Telegram, Discord, Webhook ve sessiz saat bildirim köprüsü ayarları">📡 7/24 Köprü (<span id="scAiBridgeCnt">1</span>)</button>
                   </div>
                 </div>
@@ -5726,6 +5732,78 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                     <table class="sc-ai-perf-tbl">
                       <thead><tr><th>Parite</th><th>Durum / Sinyal</th><th>#3 Highest AVWAP</th><th>#3 Lowest AVWAP</th><th>Fiyat</th><th>Hız/Vol</th><th>Sonuç</th><th>Puan</th></tr></thead>
                       <tbody id="scAvwap3PerfBody"></tbody>
+                    </table>
+                  </div>
+                </div>
+                <div id="scAvwap3xPerfPanel" class="sc-ai-perf-panel" hidden>
+                  <div class="sc-ai-perf-head">
+                    <div>
+                      <strong>📐 AVWAP-3X BOT — 3'lü Highest / Lowest AVWAP Çizgi Motoru</strong>
+                      <span class="sc-ai-perf-sub">3 Highest AVWAP (#1+#2+#3) oluştuğunda (#3 Lowest yokken) SHORT → #3 Lowest oluştuğu an STOP · Tersi durumda LONG → #3 Highest oluştuğu an STOP</span>
+                    </div>
+                    <div class="sc-ai-perf-actions">
+                      <label class="sc-ai-ctl-lbl" title="#1 AVWAP Uzunluğu (Varsayılan: 17)">
+                        #1 <input type="number" id="scAvwap3xLen1Inp" class="sc-ai-ctl-num" value="17" min="2" max="150" style="width:42px">
+                      </label>
+                      <label class="sc-ai-ctl-lbl" title="#2 AVWAP Uzunluğu (Varsayılan: 50)">
+                        #2 <input type="number" id="scAvwap3xLen2Inp" class="sc-ai-ctl-num" value="50" min="2" max="150" style="width:42px">
+                      </label>
+                      <label class="sc-ai-ctl-lbl" title="#3 AVWAP Uzunluğu (Varsayılan: 100)">
+                        #3 <input type="number" id="scAvwap3xLen3Inp" class="sc-ai-ctl-num" value="100" min="2" max="150" style="width:46px">
+                      </label>
+                      <select id="scAvwap3xTpModeSel" class="sc-ai-ctl-sel" title="Çıkış modu (Varsayılan: Saf #3 Karşıt AVWAP kuralı)">
+                        <option value="pure" selected>#3 Karşıt AVWAP (Saf Kural)</option>
+                        <option value="net_1">+%1 Net Kâr / #3 Stop</option>
+                        <option value="net_2">+%2 Net Kâr / #3 Stop</option>
+                        <option value="net_5">+%5 Net Kâr / #3 Stop</option>
+                        <option value="tp1_1_pure">TP1 %1 (½) + #3 Karşıt AVWAP</option>
+                      </select>
+                      <label class="sc-ai-ctl-lbl" title="Gidiş-dönüş komisyon (%)">
+                        Kom% <input type="number" id="scAvwap3xFeePctInp" class="sc-ai-ctl-num" value="0.10" min="0" max="1" step="0.02" style="width:46px">
+                      </label>
+                    </div>
+                  </div>
+                  <div id="scAvwap3xKpi" class="sc-ai-perf-kpis"></div>
+                  <div class="sc-ai-bt-box" id="scAvwap3xOptBox">
+                    <div class="sc-ai-bt-head" style="gap:6px;flex-wrap:wrap">
+                      <div style="min-width:220px;flex:1">
+                        <strong>📐 12 TF Çapraz Oto-Test (3d → 1H · $100/işlem)</strong>
+                        <span id="scAvwap3xOptSummary" class="sc-ai-perf-sub" style="display:block;font-family:var(--mono);font-size:11px">3'lü Highest/Lowest AVWAP kuralını 12 zaman dilimi × çıkış modlarında tarar ve en kârlı kombinasyonu bulur.</span>
+                      </div>
+                      <div class="sc-ai-perf-actions" style="gap:4px">
+                        <select id="scAvwap3xOptSymSel" class="sc-ai-ctl-sel" title="Parite seçin"></select>
+                        <button type="button" id="scAvwap3xOptRunBtn" class="sc-ai-perf-btn">⚡ 12 TF Test</button>
+                        <button type="button" id="scAvwap3xOptResToggleBtn" class="sc-ai-perf-btn" hidden>📊 Test Sonuçları</button>
+                        <button type="button" id="scAvwap3xOptApplyBtn" class="sc-ai-perf-btn" hidden>✅ Uygula</button>
+                      </div>
+                    </div>
+                    <div id="scAvwap3xOptTblWrap" class="sc-ai-perf-tbl-wrap" hidden>
+                      <table class="sc-ai-perf-tbl">
+                        <thead><tr><th>#</th><th>Zaman</th><th>Çıkış Modu</th><th>İşl</th><th>WR</th><th>Net %</th><th>Kâr ($100)</th></tr></thead>
+                        <tbody id="scAvwap3xOptBody"></tbody>
+                      </table>
+                    </div>
+                  </div>
+                  <div class="sc-ai-bt-box">
+                    <div class="sc-ai-bt-head">
+                      <div>
+                        <strong>📋 AVWAP-3X İşlem Detay Listesi</strong>
+                        <span id="scAvwap3xBtSummary" class="sc-ai-perf-sub">3'lü Highest/Lowest AVWAP kuralının tarih/saatli ve $100/işlem kârlı geçmişi.</span>
+                      </div>
+                      <button type="button" id="scAvwap3xBtRunBtn" class="sc-ai-perf-btn">▶ Aktif Grafiği Test Et</button>
+                    </div>
+                    <div id="scAvwap3xBtKpis" class="sc-ai-perf-kpis" hidden></div>
+                    <div id="scAvwap3xBtTblWrap" class="sc-ai-perf-tbl-wrap" hidden>
+                      <table class="sc-ai-perf-tbl">
+                        <thead><tr><th>Tarih / Saat (Giriş → Çıkış)</th><th>Yön</th><th>Giriş</th><th>Çıkış</th><th>Sonuç</th><th>Getiri</th><th>Kâr ($100)</th><th>Sebep</th></tr></thead>
+                        <tbody id="scAvwap3xBtBody"></tbody>
+                      </table>
+                    </div>
+                  </div>
+                  <div class="sc-ai-perf-tbl-wrap">
+                    <table class="sc-ai-perf-tbl">
+                      <thead><tr><th>Parite</th><th>Durum / Sinyal</th><th>Highest (#1/#2/#3)</th><th>Lowest (#1/#2/#3)</th><th>Fiyat</th><th>Açıklama</th><th>Puan</th></tr></thead>
+                      <tbody id="scAvwap3xPerfBody"></tbody>
                     </table>
                   </div>
                 </div>
@@ -31607,6 +31685,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     if (al && al.bot === 'AVWAP-CZF') return evaluateAvwapCzfRadarRow(h, al, barList, ctx);
     if (al && al.bot === 'AVWAP-CZF 2') return evaluateAvwapCzf2RadarRow(h, al, barList, ctx);
     if (al && al.bot === 'AVWAP-CZF 3') return evaluateAvwapCzf3RadarRow(h, al, barList, ctx);
+    if (al && al.bot === 'AVWAP-3X') return evaluateAvwap3xRadarRow(h, al, barList, ctx);
     const reasons = [];
     const vetoes = [];
     const symKey = h?.sym || '';
@@ -31819,6 +31898,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     if (typeof renderAvwapPerfPanel === 'function') renderAvwapPerfPanel();
     if (typeof renderAvwap2PerfPanel === 'function') renderAvwap2PerfPanel();
     if (typeof renderAvwap3PerfPanel === 'function') renderAvwap3PerfPanel();
+    if (typeof renderAvwap3xPerfPanel === 'function') renderAvwap3xPerfPanel();
     } catch (_) {}
   }
 
@@ -36699,6 +36779,552 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     );
   });
 
+
+  /* =========================================================================
+     📐 AVWAP-3X BOT — #1/#2/#3 Highest & Lowest AVWAP Çizgi Motoru
+     (Pine Script getMidas + ma1/ma2/ma3 visible kuralları birebir port edildi)
+     ========================================================================= */
+  function getAvwap3xSettings() {
+    const len1 = Math.max(2, Math.min(150, parseInt($('#scAvwap3xLen1Inp')?.value || '17', 10) || 17));
+    const len2 = Math.max(2, Math.min(150, parseInt($('#scAvwap3xLen2Inp')?.value || '50', 10) || 50));
+    const len3 = Math.max(2, Math.min(150, parseInt($('#scAvwap3xLen3Inp')?.value || '100', 10) || 100));
+    const tpMode = $('#scAvwap3xTpModeSel')?.value || 'pure';
+    const feePct = Math.max(0, Math.min(1.0, parseFloat($('#scAvwap3xFeePctInp')?.value ?? '0.10') || 0.10));
+    return { len1, len2, len3, tpMode, feePct };
+  }
+
+  function avwap3xTpLabel(tpMode) {
+    if (tpMode === 'net_1') return '+%1 Net / #3 Stop';
+    if (tpMode === 'net_2') return '+%2 Net / #3 Stop';
+    if (tpMode === 'net_5') return '+%5 Net / #3 Stop';
+    if (tpMode === 'tp1_1_pure') return 'TP1 %1(½) + #3 Stop';
+    return '#3 Karşıt AVWAP (Saf)';
+  }
+
+  // Pine Script birebir: getVwap + getMidas + ma1/ma2/ma3 top_visible & bot_visible
+  function avwap3xCalcAll6(barsArr, len1 = 17, len2 = 50, len3 = 100) {
+    const n = barsArr.length;
+    const highs = barsArr.map(b => Number(b.h));
+    const lows = barsArr.map(b => Number(b.l));
+    const vols = barsArr.map(b => { const v = Number(b.v); return Number.isFinite(v) && v > 0 ? v : 1; });
+
+    function calcPair(length) {
+      const topH = new Array(n).fill(NaN);
+      const botL = new Array(n).fill(NaN);
+      for (let i = 0; i < n; i++) {
+        const start = Math.max(0, i - length + 1);
+        let maxH = -Infinity, maxIdx = i;
+        let minL = Infinity, minIdx = i;
+        for (let j = i; j >= start; j--) {
+          if (highs[j] > maxH) { maxH = highs[j]; maxIdx = j; }
+          if (lows[j] < minL) { minL = lows[j]; minIdx = j; }
+        }
+        const hb = i - maxIdx; // ta.highestbars(len) * -1
+        const lb = i - minIdx; // ta.lowestbars(len) * -1
+        if (hb > 0) {
+          const ml = Math.min(hb, 150);
+          let uv = 0, uw = 0;
+          for (let k = 0; k < ml && (i - k) >= 0; k++) {
+            const vv = vols[i - k];
+            uv += vv; uw += vv * highs[i - k];
+          }
+          if (uv !== 0) topH[i] = uw / uv;
+        }
+        if (lb > 0) {
+          const ml = Math.min(lb, 150);
+          let uv = 0, uw = 0;
+          for (let k = 0; k < ml && (i - k) >= 0; k++) {
+            const vv = vols[i - k];
+            uv += vv; uw += vv * lows[i - k];
+          }
+          if (uv !== 0) botL[i] = uw / uv;
+        }
+      }
+      return { topH, botL };
+    }
+
+    const m1 = calcPair(len1);
+    const m2 = calcPair(len2);
+    const m3 = calcPair(len3);
+
+    const h1Vis = new Array(n).fill(false), h2Vis = new Array(n).fill(false), h3Vis = new Array(n).fill(false);
+    const l1Vis = new Array(n).fill(false), l2Vis = new Array(n).fill(false), l3Vis = new Array(n).fill(false);
+
+    for (let i = 0; i < n; i++) {
+      const h1 = m1.topH[i], h2 = m2.topH[i], h3 = m3.topH[i];
+      const l1 = m1.botL[i], l2 = m2.botL[i], l3 = m3.botL[i];
+      h1Vis[i] = Number.isFinite(h1) && h1 > lows[i];
+      h2Vis[i] = Number.isFinite(h2) && (!Number.isFinite(h1) || h1 < h2) && h2 > lows[i];
+      h3Vis[i] = Number.isFinite(h3) && (!Number.isFinite(h2) || h2 < h3) && h3 > lows[i];
+
+      l1Vis[i] = Number.isFinite(l1) && l1 < highs[i];
+      l2Vis[i] = Number.isFinite(l2) && (!Number.isFinite(l1) || l1 > l2) && l2 < highs[i];
+      l3Vis[i] = Number.isFinite(l3) && (!Number.isFinite(l2) || l2 > l3) && l3 < highs[i];
+    }
+
+    return { m1, m2, m3, h1Vis, h2Vis, h3Vis, l1Vis, l2Vis, l3Vis };
+  }
+
+  function runAvwap3xCore(barsArr, opts = {}) {
+    if (!Array.isArray(barsArr) || barsArr.length < 24) return { ok: false };
+    const cfg = { ...getAvwap3xSettings(), ...opts };
+    const n = barsArr.length;
+    const closes = barsArr.map(b => Number(b.c));
+    const highs = barsArr.map(b => Number(b.h));
+    const lows = barsArr.map(b => Number(b.l));
+    const feePctVal = Math.max(0, Number(cfg.feePct) || 0);
+    const feeFrac = feePctVal / 100;
+    const tpMode = String(cfg.tpMode || 'pure');
+    const tpNetFrac = tpMode === 'net_1' || tpMode === 'tp1_1_pure' ? 0.01 : (tpMode === 'net_2' ? 0.02 : (tpMode === 'net_5' ? 0.05 : 0));
+
+    const av = avwap3xCalcAll6(barsArr, cfg.len1, cfg.len2, cfg.len3);
+
+    function barTs(i) {
+      const b = barsArr[i];
+      const raw = Number(b?.t || b?.time || 0);
+      return raw > 1e12 ? raw : (raw > 0 ? raw * 1000 : 0);
+    }
+
+    let pos = 0; // -1 SHORT, 1 LONG
+    let entryPrice = 0, entryTime = 0, tp1Hit = false, realizedHalfPct = 0;
+    let wins = 0, grossWin = 0, grossLoss = 0, equity = 100, peak = 100, maxDd = 0, netUsd = 0;
+    let longCnt = 0, shortCnt = 0;
+    const trades = [];
+
+    function recordClose(side, exitP, exitTs, pnlPct, reason) {
+      const win = pnlPct >= 0;
+      const pnlUsd = pnlPct; // Sabit $100/işlem
+      netUsd += pnlUsd;
+      if (pnlPct >= 0) { wins++; grossWin += Math.max(0, pnlPct); } else { grossLoss += Math.abs(pnlPct); }
+      equity *= (1 + pnlPct / 100);
+      if (equity > peak) peak = equity;
+      const dd = peak > 0 ? ((peak - equity) / peak) * 100 : 0;
+      if (dd > maxDd) maxDd = dd;
+      trades.push({ side, entry: entryPrice, exit: exitP, entryTime, exitTime: exitTs, win, pnlPct, pnlUsd, reason });
+    }
+
+    const startIdx = Math.min(20, Math.max(3, Math.floor(n * 0.1)));
+    for (let i = startIdx; i < n; i++) {
+      const c = closes[i], hi = highs[i], lo = lows[i];
+      const all3High = av.h1Vis[i] && av.h2Vis[i] && av.h3Vis[i];
+      const all3Low = av.l1Vis[i] && av.l2Vis[i] && av.l3Vis[i];
+      const shortCond = all3High && !av.l3Vis[i];
+      const longCond = all3Low && !av.h3Vis[i];
+
+      if (pos === -1) {
+        // Opsiyonel TP kontrolü
+        if (tpNetFrac > 0) {
+          const tpPrice = entryPrice * (1 - tpNetFrac - feeFrac);
+          if (tpMode !== 'tp1_1_pure' && lo <= tpPrice) {
+            recordClose('SHORT', tpPrice, barTs(i), tpNetFrac * 100, `🎯 ${avwap3xTpLabel(tpMode)}`);
+            pos = 0; tp1Hit = false; realizedHalfPct = 0;
+            continue;
+          }
+          if (tpMode === 'tp1_1_pure' && !tp1Hit && lo <= tpPrice) {
+            tp1Hit = true; realizedHalfPct = (tpNetFrac * 100) * 0.5;
+          }
+        }
+        // KURAL: Short açıldıktan sonra #3 Lowest AVWAP çizgisi oluştuğu an STOP / ÇIKIŞ
+        if (av.l3Vis[i]) {
+          const remNet = ((entryPrice - c) / entryPrice) * 100 - feePctVal;
+          const totalNet = tp1Hit ? (realizedHalfPct + remNet * 0.5) : remNet;
+          recordClose('SHORT', c, barTs(i), totalNet, tp1Hit ? 'TP1(½) + #3 Lowest Stop' : '#3 Lowest AVWAP Oluştu (Stop)');
+          pos = 0; tp1Hit = false; realizedHalfPct = 0;
+          // Aynı mumda tersi durum (3 Lowest + #3 Highest yok) oluştuysa LONG aç
+          if (longCond) {
+            pos = 1; entryPrice = c; entryTime = barTs(i); longCnt++;
+          }
+          continue;
+        }
+      } else if (pos === 1) {
+        if (tpNetFrac > 0) {
+          const tpPrice = entryPrice * (1 + tpNetFrac + feeFrac);
+          if (tpMode !== 'tp1_1_pure' && hi >= tpPrice) {
+            recordClose('LONG', tpPrice, barTs(i), tpNetFrac * 100, `🎯 ${avwap3xTpLabel(tpMode)}`);
+            pos = 0; tp1Hit = false; realizedHalfPct = 0;
+            continue;
+          }
+          if (tpMode === 'tp1_1_pure' && !tp1Hit && hi >= tpPrice) {
+            tp1Hit = true; realizedHalfPct = (tpNetFrac * 100) * 0.5;
+          }
+        }
+        // KURAL: Long açıldıktan sonra #3 Highest AVWAP çizgisi oluştuğu an STOP / ÇIKIŞ
+        if (av.h3Vis[i]) {
+          const remNet = ((c - entryPrice) / entryPrice) * 100 - feePctVal;
+          const totalNet = tp1Hit ? (realizedHalfPct + remNet * 0.5) : remNet;
+          recordClose('LONG', c, barTs(i), totalNet, tp1Hit ? 'TP1(½) + #3 Highest Stop' : '#3 Highest AVWAP Oluştu (Stop)');
+          pos = 0; tp1Hit = false; realizedHalfPct = 0;
+          // Aynı mumda tersi durum (3 Highest + #3 Lowest yok) oluştuysa SHORT aç
+          if (shortCond) {
+            pos = -1; entryPrice = c; entryTime = barTs(i); shortCnt++;
+          }
+          continue;
+        }
+      }
+
+      if (pos === 0) {
+        if (shortCond) {
+          pos = -1; entryPrice = c; entryTime = barTs(i); tp1Hit = false; realizedHalfPct = 0; shortCnt++;
+        } else if (longCond) {
+          pos = 1; entryPrice = c; entryTime = barTs(i); tp1Hit = false; realizedHalfPct = 0; longCnt++;
+        }
+      }
+    }
+
+    const li = n - 1;
+    const hCnt = (av.h1Vis[li] ? 1 : 0) + (av.h2Vis[li] ? 1 : 0) + (av.h3Vis[li] ? 1 : 0);
+    const lCnt = (av.l1Vis[li] ? 1 : 0) + (av.l2Vis[li] ? 1 : 0) + (av.l3Vis[li] ? 1 : 0);
+    const shortReady = hCnt === 3 && !av.l3Vis[li];
+    const longReady = lCnt === 3 && !av.h3Vis[li];
+    const total = trades.length;
+    const winRate = total > 0 ? (wins / total) * 100 : 0;
+    const netPct = equity - 100;
+    const pf = grossLoss > 0 ? (grossWin / grossLoss) : (grossWin > 0 ? 9.99 : 0);
+
+    return {
+      ok: true,
+      lastEval: {
+        price: closes[li],
+        h1Vis: av.h1Vis[li], h2Vis: av.h2Vis[li], h3Vis: av.h3Vis[li], hCnt,
+        l1Vis: av.l1Vis[li], l2Vis: av.l2Vis[li], l3Vis: av.l3Vis[li], lCnt,
+        shortReady, longReady,
+        h3Val: av.m3.topH[li], l3Val: av.m3.botL[li]
+      },
+      kpis: { total, wins, winRate, netPct, netUsd, pf, maxDd, longCnt, shortCnt, tpLabel: avwap3xTpLabel(tpMode) },
+      trades
+    };
+  }
+
+  function evaluateAvwap3xRadarRow(h, al, barList, ctx = {}) {
+    const cfg = getAvwap3xSettings();
+    let snap = h?.avwap3xSnap || null;
+    if (!snap && Array.isArray(barList) && barList.length >= 24) snap = runAvwap3xCore(barList, cfg);
+    const ev = snap?.lastEval || null;
+    if (!ev) return { conf: 0, decision: 'BEKLE', signalDir: 'NÖTR', shouldOpen: false, reasons: ['AVWAP-3X için min. 24 mum bekleniyor'], vetoes: [], rrPlan: null, avwap3xEval: null };
+    const price = ev.price;
+    if (ev.shortReady) {
+      return {
+        conf: 94, decision: 'SAT', signalDir: 'SAT', shouldOpen: true,
+        reasons: [`📐 3 Highest AVWAP (#1+#2+#3) Oluştu · #3 Lowest Yok → SHORT`, `Stop/Çıkış: #3 Lowest AVWAP oluştuğu an`],
+        vetoes: [], rrPlan: { dir: 'SAT', entry: price, sl: NaN, tp1: NaN, tp2: NaN, rr: 0, beTriggerR: 0, exitOnOpposite: true },
+        avwap3xEval: ev
+      };
+    }
+    if (ev.longReady) {
+      return {
+        conf: 94, decision: 'AL', signalDir: 'AL', shouldOpen: true,
+        reasons: [`📐 3 Lowest AVWAP (#1+#2+#3) Oluştu · #3 Highest Yok → LONG`, `Stop/Çıkış: #3 Highest AVWAP oluştuğu an`],
+        vetoes: [], rrPlan: { dir: 'AL', entry: price, sl: NaN, tp1: NaN, tp2: NaN, rr: 0, beTriggerR: 0, exitOnOpposite: true },
+        avwap3xEval: ev
+      };
+    }
+    return {
+      conf: Math.max(ev.hCnt, ev.lCnt) * 20, decision: 'BEKLE', signalDir: 'NÖTR', shouldOpen: false,
+      reasons: [`Highest: ${ev.hCnt}/3 · Lowest: ${ev.lCnt}/3`], vetoes: [], rrPlan: null, avwap3xEval: ev
+    };
+  }
+
+  function renderAvwap3xTradeList(trades, summaryText, kpisObj) {
+    const wrapEl = $('#scAvwap3xBtTblWrap');
+    const bodyEl = $('#scAvwap3xBtBody');
+    const sumEl = $('#scAvwap3xBtSummary');
+    const kpiEl = $('#scAvwap3xBtKpis');
+    if (summaryText && sumEl) sumEl.textContent = summaryText;
+    if (kpisObj && kpiEl) {
+      kpiEl.hidden = false;
+      kpiEl.innerHTML = `
+        <div class="sc-ai-bt-kpi"><span>İşlem</span><b>${kpisObj.total}</b></div>
+        <div class="sc-ai-bt-kpi"><span>Win-Rate</span><b class="${kpisObj.winRate >= 50 ? 'sc-pos' : 'sc-neg'}">%${kpisObj.winRate.toFixed(1)}</b></div>
+        <div class="sc-ai-bt-kpi"><span>Kâr ($100/işl)</span><b class="${kpisObj.netUsd >= 0 ? 'sc-pos' : 'sc-neg'}">${fmtAvwapUsd(kpisObj.netUsd)}</b></div>
+        <div class="sc-ai-bt-kpi"><span>Net %</span><b class="${kpisObj.netPct >= 0 ? 'sc-pos' : 'sc-neg'}">${kpisObj.netPct >= 0 ? '+' : ''}${kpisObj.netPct.toFixed(2)}%</b></div>
+        <div class="sc-ai-bt-kpi"><span>PF / DD</span><b>${kpisObj.pf.toFixed(2)} / -${kpisObj.maxDd.toFixed(1)}%</b></div>
+        <div class="sc-ai-bt-kpi"><span>LONG / SHORT</span><b>${kpisObj.longCnt} / ${kpisObj.shortCnt}</b></div>`;
+    }
+    if (wrapEl && bodyEl) {
+      wrapEl.hidden = false;
+      bodyEl.innerHTML = Array.isArray(trades) && trades.length ? trades.slice().reverse().map(t => `<tr>
+        <td style="font-family:var(--mono);font-size:10.5px;white-space:nowrap">${fmtAvwapDt(t.entryTime)} → ${fmtAvwapDt(t.exitTime)}</td>
+        <td class="${t.side === 'LONG' ? 'sc-pos' : 'sc-neg'}"><b>${t.side}</b></td>
+        <td>${fmtAiPrice(t.entry)}</td>
+        <td>${fmtAiPrice(t.exit)}</td>
+        <td><span class="sc-badge ${t.win ? 'al' : 'sat'}">${t.win ? 'KÂR' : 'ZARAR'}</span></td>
+        <td class="${t.pnlPct >= 0 ? 'sc-pos' : 'sc-neg'}">${t.pnlPct >= 0 ? '+' : ''}${t.pnlPct.toFixed(2)}%</td>
+        <td class="${t.pnlUsd >= 0 ? 'sc-pos' : 'sc-neg'}"><b>${fmtAvwapUsd(t.pnlUsd)}</b></td>
+        <td>${esc(t.reason)}</td>
+      </tr>`).join('') : '<tr><td colspan="8" style="color:var(--muted);text-align:center;padding:8px">Bu kombinasyonda kapanmış işlem oluşmadı.</td></tr>';
+    }
+  }
+
+  function renderAvwap3xPerfPanel() {
+    const cntEl = $('#scAvwap3xPerfCnt');
+    const kpiEl = $('#scAvwap3xKpi');
+    const bodyEl = $('#scAvwap3xPerfBody');
+    const avAlarms = (radarAlarms || []).filter(a => a && a.bot === 'AVWAP-3X');
+    const rows = [];
+    const seen = new Set();
+    for (const al of avAlarms) {
+      const list = Array.isArray(al.allBotHits) && al.allBotHits.length ? al.allBotHits : (al.hits || []);
+      for (const h of list) {
+        const key = String(h.sym || '').toUpperCase();
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        rows.push({ h, al });
+      }
+    }
+    const readyRows = rows.filter(r => r.h.aiDecision === 'AL' || r.h.aiDecision === 'SAT');
+    if (cntEl) cntEl.textContent = String(readyRows.length);
+    if (kpiEl) {
+      kpiEl.innerHTML = `
+        <div class="sc-ai-bt-kpi"><span>Aktif Alarm</span><b>${avAlarms.length}</b></div>
+        <div class="sc-ai-bt-kpi"><span>Taranan</span><b>${rows.length}</b></div>
+        <div class="sc-ai-bt-kpi"><span>3'lü AVWAP Sinyal</span><b class="sc-pos">${readyRows.length}</b></div>`;
+    }
+    if (bodyEl) {
+      bodyEl.innerHTML = rows.length ? rows.map(({ h }) => {
+        const ev = h.avwap3xEval || {};
+        const hStr = `${ev.h1Vis ? '●' : '○'}${ev.h2Vis ? '●' : '○'}${ev.h3Vis ? '●' : '○'} (${ev.hCnt ?? 0}/3)`;
+        const lStr = `${ev.l1Vis ? '●' : '○'}${ev.l2Vis ? '●' : '○'}${ev.l3Vis ? '●' : '○'} (${ev.lCnt ?? 0}/3)`;
+        return `<tr>
+          <td><b>${esc(h.sym || '')}</b></td>
+          <td><span class="sc-badge ${h.aiDecision === 'AL' ? 'al' : (h.aiDecision === 'SAT' ? 'sat' : '')}">${esc(h.aiDecision || 'BEKLE')}</span></td>
+          <td class="sc-neg" style="font-family:var(--mono)">${hStr}</td>
+          <td class="sc-pos" style="font-family:var(--mono)">${lStr}</td>
+          <td>${Number.isFinite(ev.price) ? fmtAiPrice(ev.price) : esc(h.priceStr || '—')}</td>
+          <td>${esc((h.aiReasons || [])[0] || '—')}</td>
+          <td><b>${h.aiConfidence || 0}</b></td>
+        </tr>`;
+      }).join('') : '<tr><td colspan="7" style="color:var(--muted);text-align:center;padding:8px">Henüz AVWAP-3X radarı çalışmadı. Üstten Bot: AVWAP-3X seçin veya aşağıdan ⚡ 12 TF Test başlatın.</td></tr>';
+    }
+  }
+
+  let avwap3xOptInFlight = false;
+  let avwap3xLastOptRanked = [];
+  let avwap3xBestOptResult = null;
+
+  function populateAvwap3xOptSymbols() {
+    const sel = $('#scAvwap3xOptSymSel');
+    if (!sel) return;
+    const prev = sel.value;
+    const curS = (typeof curSym !== 'undefined' && curSym?.s) ? String(curSym.s) : '';
+    const list = [];
+    const seen = new Set();
+    const add = (s) => { const u = String(s || '').trim(); if (u && !seen.has(u)) { seen.add(u); list.push(u); } };
+    if (curS) add(curS);
+    if (typeof state !== 'undefined' && Array.isArray(state?.favLists)) {
+      for (const fl of state.favLists) for (const p of (fl.pairs || [])) add(p);
+    }
+    for (const d of ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT']) add(d);
+    sel.innerHTML = list.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+    if (prev && seen.has(prev)) sel.value = prev;
+    else if (curS) sel.value = curS;
+  }
+
+  async function runAvwap3xAutoOptimizer(targetSymStr) {
+    if (avwap3xOptInFlight) return;
+    avwap3xOptInFlight = true;
+    const sumEl = $('#scAvwap3xOptSummary');
+    const wrapEl = $('#scAvwap3xOptTblWrap');
+    const bodyEl = $('#scAvwap3xOptBody');
+    const applyBtn = $('#scAvwap3xOptApplyBtn');
+    const resToggleBtn = $('#scAvwap3xOptResToggleBtn');
+    const symStr = String(targetSymStr || $('#scAvwap3xOptSymSel')?.value || (typeof curSym !== 'undefined' && curSym?.s) || 'BTCUSDT').trim();
+
+    try {
+      if (applyBtn) applyBtn.hidden = true;
+      if (resToggleBtn) { resToggleBtn.hidden = true; resToggleBtn.classList.remove('on'); }
+      if (wrapEl) wrapEl.hidden = true;
+      if (sumEl) sumEl.textContent = `⏳ ${symStr} · 12 zaman dilimi mum verileri çekiliyor (3d→1H)…`;
+
+      const baseCfg = getAvwap3xSettings();
+      const symObj = (typeof resolveSym === 'function' ? resolveSym(symStr) : null)
+        || (typeof M !== 'undefined' && Array.isArray(M) ? M.find(x => x && String(x.s).toUpperCase() === symStr.toUpperCase()) : null)
+        || (typeof curSym !== 'undefined' ? curSym : null);
+      const tpModes = ['pure', 'net_1', 'net_2', 'net_5', 'tp1_1_pure'];
+      const tfDataMap = [];
+      const rawFetchedByKey = new Map();
+
+      if (symObj && typeof fetchBarsFor === 'function') {
+        const directDefs = AVWAP_OPT_TFS.filter(d => !d.aggFrom);
+        let loadedCnt = 0;
+        await Promise.all(directDefs.map(async (tfDef) => {
+          const lim = tfDef.fetchLimit || 360;
+          let b = null;
+          try { b = await fetchBarsFor(symObj, tfDef, lim); } catch (_) {}
+          if ((!Array.isArray(b) || b.length < (tfDef.minBars || 24)) && tfDef.aggFallback) {
+            try {
+              const fb = tfDef.aggFallback;
+              const srcB = await fetchBarsFor(symObj, { k: fb.bi, lbl: fb.bi, ms: tfDef.ms, bi: fb.bi, yi: fb.yi, yr: fb.yr }, fb.limit || 720);
+              if (Array.isArray(srcB) && srcB.length) b = aggregateAvwapBars(srcB, tfDef.ms);
+            } catch (_) {}
+          }
+          loadedCnt++;
+          if (sumEl) sumEl.textContent = `⏳ ${symStr} · Mumlar yükleniyor (${loadedCnt}/${directDefs.length}) — ${tfDef.lbl}…`;
+          if (Array.isArray(b) && b.length >= (tfDef.minBars || 24)) rawFetchedByKey.set(tfDef.k, b);
+        }));
+
+        for (const tfDef of AVWAP_OPT_TFS) {
+          let b = null;
+          if (tfDef.aggFrom) {
+            const baseB = rawFetchedByKey.get(tfDef.aggFrom);
+            if (Array.isArray(baseB) && baseB.length >= 90) b = aggregateAvwapBars(baseB, tfDef.ms).slice(-360);
+          } else {
+            const rawB = rawFetchedByKey.get(tfDef.k);
+            if (Array.isArray(rawB) && rawB.length) b = rawB.slice(-360);
+          }
+          if (Array.isArray(b) && b.length >= (tfDef.minBars || 24)) tfDataMap.push({ tfK: tfDef.k, tfLbl: tfDef.lbl, bars: b });
+        }
+      }
+
+      if (!tfDataMap.length && typeof bars !== 'undefined' && Array.isArray(bars) && bars.length >= 24) {
+        const curTfK = (typeof curTf !== 'undefined' && curTf?.k) || '1h';
+        tfDataMap.push({ tfK: curTfK, tfLbl: curTfK.toUpperCase(), bars });
+      }
+      if (!tfDataMap.length) {
+        if (sumEl) sumEl.textContent = `❌ ${symStr} için geçmiş mum verisi alınamadı.`;
+        return;
+      }
+
+      const totalCombos = tfDataMap.length * tpModes.length;
+      let stepIdx = 0;
+      const ranked = [];
+
+      for (const { tfK, tfLbl, bars: bList } of tfDataMap) {
+        for (const tpMode of tpModes) {
+          stepIdx++;
+          if (sumEl && (stepIdx === 1 || stepIdx % 4 === 0 || stepIdx === totalCombos)) {
+            sumEl.textContent = `⏳ ${symStr} [${stepIdx}/${totalCombos}] · Test: ${tfLbl} · ${avwap3xTpLabel(tpMode)}`;
+            await new Promise(r => setTimeout(r, 0));
+          }
+          const res = runAvwap3xCore(bList, { ...baseCfg, tpMode });
+          if (!res.ok || !res.kpis) continue;
+          ranked.push({ sym: symStr, tfK, tfLbl, tpMode, tpLabel: res.kpis.tpLabel, kpis: res.kpis, trades: res.trades || [] });
+        }
+      }
+
+      ranked.sort((a, b) => {
+        const ah = a.kpis.total > 0 ? 1 : 0, bh = b.kpis.total > 0 ? 1 : 0;
+        if (ah !== bh) return bh - ah;
+        return (b.kpis.netUsd - a.kpis.netUsd) || (b.kpis.winRate - a.kpis.winRate);
+      });
+
+      avwap3xLastOptRanked = ranked;
+      avwap3xBestOptResult = ranked.find(r => r.kpis.total > 0) || ranked[0] || null;
+      if (!avwap3xBestOptResult || avwap3xBestOptResult.kpis.total < 1) {
+        if (sumEl) sumEl.textContent = `⚠️ ${symStr} · Taranan ${totalCombos} kombinasyonda işlem oluşmadı.`;
+        return;
+      }
+
+      const best = avwap3xBestOptResult;
+      const bk = best.kpis;
+      if (sumEl) {
+        sumEl.textContent = `📐 ${symStr} (${tfDataMap.length} TF · ${ranked.length} komb.) · En Kârlı: ${best.tfLbl} · ${best.tpLabel} | Kâr ($100): ${fmtAvwapUsd(bk.netUsd)} (${bk.netPct >= 0 ? '+' : ''}${bk.netPct.toFixed(2)}%) · WR %${bk.winRate.toFixed(0)} · ${bk.total} işl`;
+      }
+      if (applyBtn) applyBtn.hidden = false;
+      if (resToggleBtn) { resToggleBtn.hidden = false; resToggleBtn.textContent = `📊 Test Sonuçları (${ranked.length})`; }
+      if (bodyEl) {
+        bodyEl.innerHTML = ranked.map((r, idx) => {
+          const k = r.kpis;
+          return `<tr data-opt3x-idx="${idx}" class="${idx === 0 ? 'opt-active' : ''}" style="cursor:pointer" title="İşlem detaylarını altta görmek için tıklayın">
+            <td><b>${idx === 0 ? '🏆1' : idx + 1}</b></td>
+            <td><b>${esc(r.tfLbl)}</b></td>
+            <td>${esc(r.tpLabel)}</td>
+            <td>${k.total}</td>
+            <td class="${k.winRate >= 50 ? 'sc-pos' : 'sc-neg'}">%${k.winRate.toFixed(0)}</td>
+            <td class="${k.netPct >= 0 ? 'sc-pos' : 'sc-neg'}">${k.netPct >= 0 ? '+' : ''}${k.netPct.toFixed(2)}%</td>
+            <td class="${k.netUsd >= 0 ? 'sc-pos' : 'sc-neg'}"><b>${fmtAvwapUsd(k.netUsd)}</b></td>
+          </tr>`;
+        }).join('');
+      }
+      renderAvwap3xTradeList(
+        best.trades,
+        `📐 ${symStr} (${best.tfLbl}) · ${best.tpLabel} — ${bk.total} işlem · Kâr ($100/işl): ${fmtAvwapUsd(bk.netUsd)}`,
+        bk
+      );
+    } finally {
+      avwap3xOptInFlight = false;
+    }
+  }
+
+  $('#scAvwap3xPerfBtn')?.addEventListener('click', () => {
+    const p = $('#scAvwap3xPerfPanel');
+    const b = $('#scAvwap3xPerfBtn');
+    if (!p) return;
+    const willOpen = p.hidden;
+    p.hidden = !willOpen;
+    b?.classList.toggle('on', willOpen);
+    if (willOpen) {
+      for (const [pid, bid] of [['#scAiPerfPanel', '#scAiPerfBtn'], ['#scFvgPerfPanel', '#scFvgPerfBtn'], ['#scFvgSmcPerfPanel', '#scFvgSmcPerfBtn'], ['#scEmaAdxPerfPanel', '#scEmaAdxPerfBtn'], ['#scAvwapPerfPanel', '#scAvwapPerfBtn'], ['#scAvwap2PerfPanel', '#scAvwap2PerfBtn'], ['#scAvwap3PerfPanel', '#scAvwap3PerfBtn']]) {
+        const el = $(pid);
+        if (el && !el.hidden) { el.hidden = true; $(bid)?.classList.remove('on'); }
+      }
+      populateAvwap3xOptSymbols();
+      renderAvwap3xPerfPanel();
+    }
+  });
+
+  for (const bid of ['#scAiPerfBtn', '#scFvgPerfBtn', '#scFvgSmcPerfBtn', '#scEmaAdxPerfBtn', '#scAvwapPerfBtn', '#scAvwap2PerfBtn', '#scAvwap3PerfBtn']) {
+    $(bid)?.addEventListener('click', () => {
+      const px = $('#scAvwap3xPerfPanel');
+      if (px && !px.hidden) { px.hidden = true; $('#scAvwap3xPerfBtn')?.classList.remove('on'); }
+    });
+  }
+
+  $('#scAvwap3xOptResToggleBtn')?.addEventListener('click', () => {
+    const wrapEl = $('#scAvwap3xOptTblWrap');
+    const btn = $('#scAvwap3xOptResToggleBtn');
+    if (!wrapEl || !btn) return;
+    wrapEl.hidden = !wrapEl.hidden;
+    btn.classList.toggle('on', !wrapEl.hidden);
+  });
+
+  $('#scAvwap3xOptBody')?.addEventListener('click', (e) => {
+    const tr = e.target.closest('tr[data-opt3x-idx]');
+    if (!tr) return;
+    const item = avwap3xLastOptRanked[Number(tr.dataset.opt3xIdx)];
+    if (!item) return;
+    $('#scAvwap3xOptBody')?.querySelectorAll('tr.opt-active').forEach(el => el.classList.remove('opt-active'));
+    tr.classList.add('opt-active');
+    renderAvwap3xTradeList(
+      item.trades,
+      `📋 ${item.sym} (${item.tfLbl}) · ${item.tpLabel} — ${item.kpis.total} işlem · Kâr ($100/işl): ${fmtAvwapUsd(item.kpis.netUsd)}`,
+      item.kpis
+    );
+  });
+
+  $('#scAvwap3xOptRunBtn')?.addEventListener('click', () => {
+    populateAvwap3xOptSymbols();
+    runAvwap3xAutoOptimizer($('#scAvwap3xOptSymSel')?.value);
+  });
+  $('#scAvwap3xOptSymSel')?.addEventListener('change', (e) => {
+    if (e.target?.value) runAvwap3xAutoOptimizer(e.target.value);
+  });
+
+  $('#scAvwap3xOptApplyBtn')?.addEventListener('click', () => {
+    if (!avwap3xBestOptResult) return;
+    const b = avwap3xBestOptResult;
+    const tpSel = $('#scAvwap3xTpModeSel');
+    const botSel = $('#scan-bar-bot');
+    if (tpSel) tpSel.value = b.tpMode;
+    if (botSel) botSel.value = 'AVWAP-3X';
+    if (typeof toast === 'function') toast(`📐 AVWAP-3X ayarı uygulandı: ${b.tfLbl} · ${b.tpLabel} (${fmtAvwapUsd(b.kpis.netUsd)})`);
+  });
+
+  $('#scAvwap3xBtRunBtn')?.addEventListener('click', () => {
+    const bList = (typeof bars !== 'undefined' && Array.isArray(bars)) ? bars : [];
+    const symLbl = (typeof curSym !== 'undefined' && curSym?.s) ? curSym.s : 'Aktif Grafik';
+    const tfLbl = (typeof curTf !== 'undefined' && curTf?.lbl) ? curTf.lbl : '';
+    const res = runAvwap3xCore(bList, getAvwap3xSettings());
+    if (!res.ok) {
+      renderAvwap3xTradeList([], 'Aktif grafikte yeterli mum verisi bulunamadı (min. 24 mum).', null);
+      return;
+    }
+    renderAvwap3xTradeList(
+      res.trades,
+      `📐 ${symLbl} (${tfLbl}) · ${res.kpis.tpLabel} — ${res.kpis.total} işlem · Kâr ($100/işl): ${fmtAvwapUsd(res.kpis.netUsd)}`,
+      res.kpis
+    );
+  });
+
   const prevMarketSwitchCb = window.pcOnMarketSwitch;
   window.pcOnMarketSwitch = (symName, tfObj, isInit) => {
     if (typeof prevMarketSwitchCb === 'function') prevMarketSwitchCb(symName, tfObj, isInit);
@@ -36870,6 +37496,15 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     }
     al.triggeredCount = al.hits.length;
     al.lastCheckAt = Date.now();
+    if (al && al.bot === 'AVWAP-3X' && Array.isArray(hits)) {
+      for (const h of hits) {
+        const ev3 = h?.avwap3xEval;
+        if (!ev3 || !Number.isFinite(ev3.price)) continue;
+        const openRow = (state.trades || []).find(t => t && t.status === 'open' && t.botTag === 'AVWAP-3X' && String(t.sym || '').toUpperCase() === String(h.sym || '').toUpperCase());
+        if (openRow && openRow.side === 'SHORT' && ev3.l3Vis) closeAvwapCzfOpenTrade(h.sym, ev3.price, '#3 Lowest AVWAP Oluştu (Stop)');
+        else if (openRow && openRow.side === 'LONG' && ev3.h3Vis) closeAvwapCzfOpenTrade(h.sym, ev3.price, '#3 Highest AVWAP Oluştu (Stop)');
+      }
+    }
     if (al && al.bot === 'AVWAP-CZF' && Array.isArray(hits)) {
       for (const h of hits) {
         const av = h?.avwapSnap?.lastEval;
@@ -37165,7 +37800,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       const botScanRows = [];
       const seenSyms = new Set();
       for (const al of (radarAlarms || [])) {
-        if (al.bot === 'FVG 4S' || al.bot === 'FVG-SMC' || al.bot === 'EMA-ADX' || al.bot === 'AVWAP-CZF' || al.bot === 'AVWAP-CZF 2' || al.bot === 'AVWAP-CZF 3') continue;
+        if (al.bot === 'FVG 4S' || al.bot === 'FVG-SMC' || al.bot === 'EMA-ADX' || al.bot === 'AVWAP-CZF' || al.bot === 'AVWAP-CZF 2' || al.bot === 'AVWAP-CZF 3' || al.bot === 'AVWAP-3X') continue;
         const list = Array.isArray(al.allBotHits) && al.allBotHits.length ? al.allBotHits : (al.hits || []);
         for (const h of list) {
           const sKey = String(h.sym || '').toUpperCase();
