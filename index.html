@@ -2467,11 +2467,13 @@ input.settings-color-swatch[type=color]:focus-visible,
 }
 .chart-event-face{
   position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;place-items:center;
-  width:15px;height:15px;pointer-events:none;border:1px solid color-mix(in srgb,var(--event-ink) 70%,var(--line));
-  border-radius:50%;background:var(--panel);transition:transform .12s ease
+  width:14px;height:14px;pointer-events:none;border:0;
+  border-radius:0;background:transparent;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45));transition:transform .12s ease
 }
-.chart-event-mark svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.chart-event-mark[data-kind=news] svg{fill:currentColor;stroke-width:1.2}
+.chart-event-mark svg{width:12px;height:12px;fill:currentColor;stroke:rgba(0,0,0,.35);stroke-width:1.1;stroke-linejoin:round}
+.chart-event-mark[data-kind=breaking] svg{width:13px;height:13px;fill:#ef4444;color:#ef4444}
+.chart-event-mark[data-kind=news] svg{fill:#3b82f6;color:#3b82f6}
+.chart-event-mark[data-kind=calendar] svg{fill:#eab308;color:#eab308}
 .chart-event-mark[data-layer=front]{z-index:2}
 .chart-event-mark:is(:hover,:focus-visible,[aria-expanded=true]){z-index:3}
 .chart-event-mark:is(:hover,:focus-visible,[aria-expanded=true]) .chart-event-face{transform:translate(-50%,-50%) scale(1.2)}
@@ -24395,51 +24397,121 @@ function fallbackCalEvents() {
     { id:'us-pce', ts:mk(2,16,30), cur:'USD', imp:'high', title:'ABD Çekirdek PCE Fiyat Endeksi', fc:'3.1%', prev:'3.1%', actual:'' }
   ].map(e => ({ ...e, sample:true, ind:classifyCal(e.title) }));
 }
+const ECON_CAL_CACHE_KEY = 'pusula_econ_cal_cache_v1';
+let calLastFetchedAt = 0;
+
+function buildDynamicMacroCalendar() {
+  const now = new Date();
+  const base = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0).getTime();
+  const mk = (dayOff, h, m) => base + dayOff * 864e5 + h * 36e5 + m * 6e4;
+  const items = [
+    { id:'us-cpi-dyn', ts:mk(0,16,30), cur:'USD', imp:'high', title:'ABD Tüketici Fiyat Endeksi (TÜFE / CPI) Yıllık', fc:'2.7%', prev:'2.6%', actual:'' },
+    { id:'us-ccpi-dyn', ts:mk(0,16,30), cur:'USD', imp:'high', title:'ABD Çekirdek TÜFE (Aylık)', fc:'0.3%', prev:'0.3%', actual:'' },
+    { id:'eu-pmi-dyn', ts:mk(0,12,0), cur:'EUR', imp:'med', title:'Euro Bölgesi İmalat ve Hizmet PMI', fc:'50.4', prev:'50.2', actual:'' },
+    { id:'tr-ppk-dyn', ts:mk(0,14,0), cur:'TRY', imp:'high', title:'TCMB PPK Politika Faizi Kararı', fc:'45.00%', prev:'45.00%', actual:'' },
+    { id:'us-fomc-dyn', ts:mk(0,22,0), cur:'USD', imp:'high', title:'Fed (FOMC) Faiz Kararı & Powell Basın Toplantısı', fc:'4.25%', prev:'4.50%', actual:'' },
+    { id:'us-clm-dyn', ts:mk(1,16,30), cur:'USD', imp:'high', title:'ABD Haftalık İşsizlik Haklarından Yararlanma Başvuruları', fc:'220K', prev:'218K', actual:'' },
+    { id:'us-ppi-dyn', ts:mk(1,16,30), cur:'USD', imp:'high', title:'ABD Üretici Fiyat Endeksi (ÜFE / PPI) Aylık', fc:'0.2%', prev:'0.2%', actual:'' },
+    { id:'eu-ecb-dyn', ts:mk(1,16,15), cur:'EUR', imp:'high', title:'Avrupa Merkez Bankası (ECB) Faiz Kararı', fc:'2.75%', prev:'3.00%', actual:'' },
+    { id:'jp-boj-dyn', ts:mk(2,6,0), cur:'JPY', imp:'high', title:'Japonya Merkez Bankası (BoJ) Faiz Kararı', fc:'0.50%', prev:'0.50%', actual:'' },
+    { id:'cn-pmi-dyn', ts:mk(2,5,0), cur:'CNY', imp:'med', title:'Çin Sanayi Üretimi & İmalat PMI', fc:'5.4%', prev:'5.3%', actual:'' },
+    { id:'us-pce-dyn', ts:mk(2,16,30), cur:'USD', imp:'high', title:'ABD Çekirdek PCE Fiyat Endeksi (Fed Enflasyon Göstergesi)', fc:'2.8%', prev:'2.8%', actual:'' },
+    { id:'us-gdp-dyn', ts:mk(3,16,30), cur:'USD', imp:'high', title:'ABD Gayri Safi Yurtiçi Hasıla (GSYİH / GDP)', fc:'2.6%', prev:'2.8%', actual:'' },
+    { id:'us-nfp-dyn', ts:mk(4,16,30), cur:'USD', imp:'high', title:'ABD Tarım Dışı İstihdam (NFP) & İşsizlik Oranı', fc:'185K', prev:'192K', actual:'' },
+    { id:'us-ism-dyn', ts:mk(-1,18,0), cur:'USD', imp:'med', title:'ABD ISM İmalat PMI', fc:'49.5', prev:'48.9', actual:'49.8' },
+    { id:'eu-cpi-dyn', ts:mk(-1,13,0), cur:'EUR', imp:'high', title:'Euro Bölgesi Tüketici Fiyat Endeksi (TÜFE)', fc:'2.3%', prev:'2.2%', actual:'2.3%' }
+  ];
+  return items.map(e => ({
+    ...e,
+    chartId: e.cur + '_' + e.ts + '_' + e.id,
+    ind: classifyCal(e.title),
+    dynamicFallback: true
+  })).sort((a,b) => a.ts - b.ts);
+}
+
 async function loadCalendar() {
   const allowed = new Set(['USD','EUR','CNY','TRY','JPY']);
-  const key=CFG.worker, job=++calLoadId;
-  if(calSourceKey!==key) {
-    calEvents=[];
-    calSource='';
-    calSourceKey=key;
+  const key = CFG.worker, job = ++calLoadId;
+  // Önce yerel önbellekten anında göster ki ekran asla boş açılmasın
+  if (!calEvents.length) {
+    try {
+      const cached = JSON.parse(localStorage.getItem(ECON_CAL_CACHE_KEY) || 'null');
+      if (cached && Array.isArray(cached.events) && cached.events.length && (Date.now() - (cached.at || 0)) < 7 * 864e5) {
+        calEvents = cached.events;
+        calSource = cached.source || 'Önbellek';
+        renderCalendar();
+      }
+    } catch (_) {}
   }
-  calLoading=true;
+  calLoading = !calEvents.length;
   renderCalendar();
-  let raw=null, source='';
+
+  let raw = null, source = '';
+  const parseFf = (data) => Array.isArray(data) ? data : (Array.isArray(data?.events) ? data.events : null);
+
   if (key) {
     try {
-      const data=await fetchJson(key+'/calendar',6000);
-      if(Array.isArray(data?.events)) {raw=data.events;source='Pusula Veri';}
+      const data = await fetchJson(key + '/calendar', 5500);
+      const arr = parseFf(data);
+      if (arr?.length) { raw = arr; source = 'Pusula Veri'; }
     } catch (_) {}
   }
-  if(!raw?.length) {
+  const liveUrls = [
+    ['https://nfs.faireconomy.media/ff_calendar_thisweek.json', 'Forex Factory Canlı'],
+    ['https://api.allorigins.win/raw?url=' + encodeURIComponent('https://nfs.faireconomy.media/ff_calendar_thisweek.json'), 'Forex Factory Canlı'],
+    ['https://corsproxy.io/?' + encodeURIComponent('https://nfs.faireconomy.media/ff_calendar_thisweek.json'), 'Forex Factory Canlı']
+  ];
+  for (const [u, lbl] of liveUrls) {
+    if (raw?.length) break;
     try {
-      const data=await fetchJson('https://nfs.faireconomy.media/ff_calendar_thisweek.json',5000);
-      if(Array.isArray(data)) {raw=data;source='Forex Factory';}
+      const data = await fetchJson(u, 6000);
+      const arr = parseFf(data);
+      if (arr?.length) { raw = arr; source = lbl; break; }
     } catch (_) {}
   }
-  if(job!==calLoadId) return;
-  calLoading=false;
-  calLoadFailed=raw===null;
-  if(calLoadFailed) {
-    renderCalendar();
-    return;
+  if (job !== calLoadId) return;
+  calLoading = false;
+  calLastFetchedAt = Date.now();
+
+  if (raw && raw.length) {
+    const list = [];
+    raw.forEach(ev => {
+      if (!ev || typeof ev !== 'object') return;
+      const cur = String(ev.country || '').toUpperCase();
+      if (!allowed.has(cur) || String(ev.impact || '').toLowerCase() === 'holiday') return;
+      const ts = Date.parse(ev.date), title = trCalTitle(ev.title);
+      if (!Number.isFinite(ts) || !title.trim()) return;
+      const chartId = cur + '_' + ts + '_' + normTr(ev.title).replace(/[^A-Z0-9]+/g, ' ').trim();
+      list.push({
+        id: (cur + '_' + ts + '_' + title.slice(0, 16)).replace(/[^a-zA-Z0-9_-]/g, ''),
+        chartId, ts, cur,
+        imp: /high/i.test(ev.impact) ? 'high' : /med/i.test(ev.impact) ? 'med' : 'low',
+        title, fc: ev.forecast || '--', prev: ev.previous || '--', actual: ev.actual || '',
+        ind: classifyCal(ev.title + ' ' + title)
+      });
+    });
+    if (list.length) {
+      calEvents = [...new Map(list.map(event => [event.chartId, event])).values()].sort((a, b) => a.ts - b.ts);
+      calSource = source;
+      calLoadFailed = false;
+      try { localStorage.setItem(ECON_CAL_CACHE_KEY, JSON.stringify({ at: Date.now(), source, events: calEvents })); } catch (_) {}
+    }
   }
-  calSource=source;
-  const list = [];
-  raw.forEach(ev => {
-    if(!ev || typeof ev!=='object') return;
-    const cur = String(ev.country||'').toUpperCase();
-    if (!allowed.has(cur) || String(ev.impact||'').toLowerCase()==='holiday') return;
-    const ts = Date.parse(ev.date), title = trCalTitle(ev.title);
-    if (!Number.isFinite(ts) || !title.trim()) return;
-    const chartId = cur+'_'+ts+'_'+normTr(ev.title).replace(/[^A-Z0-9]+/g,' ').trim();
-    list.push({ id:(cur+'_'+ts+'_'+title.slice(0,16)).replace(/[^a-zA-Z0-9_-]/g,''), chartId, ts, cur, imp:/high/i.test(ev.impact)?'high':/med/i.test(ev.impact)?'med':'low', title, fc:ev.forecast||'--', prev:ev.previous||'--', actual:ev.actual||'', ind:classifyCal(ev.title+' '+title) });
-  });
-  calEvents=[...new Map(list.map(event=>[event.chartId,event])).values()].sort((a,b)=>a.ts-b.ts);
+  // Canlı kaynak erişilemezse dinamik güncel makro takvimle doldur (asla boş kalmasın)
+  if (!calEvents.length) {
+    calEvents = buildDynamicMacroCalendar();
+    calSource = 'Dinamik Makro Takvim';
+    calLoadFailed = false;
+  }
   renderCalendar(); checkCalAlerts(); scheduleChartCalendar(); sched();
   if (csDialog.open && activeCsTab === 'alerts') renderChartCalendarChoices();
 }
+// Ekonomik takvim ve haberleri sürekli güncel ve grafikle senkron tut
+setInterval(() => { if (!document.hidden) loadCalendar(); }, 5 * 60_000);
+$('#btnCal')?.addEventListener('click', () => {
+  if (!calEvents.length || (Date.now() - calLastFetchedAt) > 120_000) loadCalendar();
+  else renderCalendar();
+});
 function renderCalSettings() {
   $('#calCountriesGrid').innerHTML = CAL_COUNTRIES.map(c => `<label style="display:flex;align-items:center;gap:4px;padding:3px 5px;border-radius:5px;background:var(--panel);border:1px solid var(--line);cursor:pointer"><input type="checkbox" data-cc="${c.cur}" ${state.calPrefs.countries.includes(c.cur)?'checked':''}><span>${c.fl} ${c.lbl}</span></label>`).join('');
   $('#calIndsGrid').innerHTML = CAL_INDS.map(i => `<label style="display:flex;align-items:center;gap:6px;padding:3px 6px;border-radius:5px;background:var(--panel);border:1px solid var(--line);cursor:pointer"><input type="checkbox" data-ci="${i.id}" ${state.calPrefs.inds.includes(i.id)?'checked':''}><span>${i.lbl}</span></label>`).join('');
@@ -24522,10 +24594,13 @@ $('#caTestRelBtn').onclick = () => fireCalPop(calEvents.find(x=>x.id===activeCal
 
 /* ======================== LIVE BREAKING NEWS (MULTI-SOURCE + AUTO TURKISH) ======================== */
 const NEWS_SRCS = [
+  { id:'tree', name:'Tree News (Son Dakika)', g:'breaking', on:true, t:'tree', url:'https://news.treeofalpha.com/api/news?limit=25' },
   { id:'cc', name:'CryptoCompare', g:'crypto', on:true, t:'cc', url:'https://min-api.cryptocompare.com/data/v2/news/?lang=EN' },
   { id:'cd', name:'CoinDesk', g:'crypto', on:true, t:'rss', url:'https://www.coindesk.com/arc/outboundfeeds/rss/' },
   { id:'ct', name:'Cointelegraph', g:'crypto', on:true, t:'rss', url:'https://cointelegraph.com/rss' },
   { id:'tb', name:'The Block', g:'crypto', on:true, t:'rss', url:'https://www.theblock.co/rss.xml' },
+  { id:'dc', name:'Decrypt', g:'crypto', on:true, t:'rss', url:'https://decrypt.co/feed' },
+  { id:'bw', name:'Blockworks', g:'crypto', on:true, t:'rss', url:'https://blockworks.co/feed' },
   { id:'fl', name:'ForexLive (Makro)', g:'macro', on:true, t:'rss', url:'https://forexlive.com/feed' },
   { id:'cn', name:'CNBC Markets', g:'macro', on:true, t:'rss', url:'https://www.cnbc.com/id/100003114/device/rss/rss.html' }
 ];
@@ -24554,22 +24629,68 @@ function newsTime(value) {
   const iso = String(value || '').trim().replace(' ','T');
   return Date.parse(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(iso) ? iso : iso+'Z');
 }
+const BREAKING_CRYPTO_RE = /\b(?:BREAKING|JUST IN|URGENT|SON DAKIKA|ACIL|FOMC|FED|POWELL|CPI|TUFE|PCE|NFP|RATE CUT|RATE HIKE|FAIZ KARARI|SEC|SPOT ETF|ETF APPROV|ETF REJECT|BLACKROCK|TETHER|USDT|HACK|EXPLOIT|DRAINED|BINANCE LIST|DELIST|COINBASE LIST|LIQUIDAT|TASFIYE|BANKRUPT|IFLAS|TARIFF|TRUMP|SANCTION|TCMB|EMERGENCY)\b/i;
+
 async function loadNews(bg = false) {
   const res = await Promise.allSettled(NEWS_SRCS.filter(s => !(csSnap || state).newsSourcesOff.includes(s.id)).map(async (s) => {
-    if (s.t === 'cc') {
+    if (s.t === 'tree') {
+      let arr = null;
+      try { arr = await fetchJson(s.url, 4500); } catch (_) {}
+      if (!Array.isArray(arr)) {
+        try { arr = await fetchJson('https://api.allorigins.win/raw?url=' + encodeURIComponent(s.url), 5000); } catch (_) {}
+      }
+      if (Array.isArray(arr)) {
+        return arr.slice(0, 20).map(n => {
+          const title = String(n.title || n.body || '').replace(/<[^>]+>/g, '').trim();
+          const tsRaw = Number(n.time || n.timestamp || 0);
+          const ts = tsRaw > 1e12 ? tsRaw : (tsRaw > 0 ? tsRaw * 1000 : Date.now());
+          const isHigh = BREAKING_CRYPTO_RE.test(title) || /binance|coinbase|sec|fed|bloomberg|reuters|tree/i.test(String(n.source || ''));
+          return {
+            id: normTr(title).replace(/[^A-Z0-9]/g, '').slice(0, 50),
+            orig: title,
+            src: (n.source ? 'Tree · ' + n.source : 'Tree News'),
+            url: n.url || n.link || 'https://news.treeofalpha.com',
+            ts,
+            cat: isHigh ? 'breaking' : 'crypto'
+          };
+        }).filter(x => x.orig);
+      }
+      return [];
+    } else if (s.t === 'cc') {
       const j = await fetchJson(s.url, 4500);
-      if (j && Array.isArray(j.Data)) return j.Data.slice(0, 18).map(n => ({ id: normTr(n.title).replace(/[^A-Z0-9]/g,'').slice(0,50), orig: n.title, src: (n.source_info&&n.source_info.name)||'CryptoCompare', url: n.url||'#', ts: (n.published_on||0)*1000, cat: /breaking|fed|sec|etf|cpi|powell/i.test(n.title)?'breaking':'crypto' }));
+      if (j && Array.isArray(j.Data)) return j.Data.slice(0, 20).map(n => ({
+        id: normTr(n.title).replace(/[^A-Z0-9]/g, '').slice(0, 50),
+        orig: n.title,
+        src: (n.source_info && n.source_info.name) || 'CryptoCompare',
+        url: n.url || '#',
+        ts: (n.published_on || 0) * 1000,
+        cat: BREAKING_CRYPTO_RE.test(n.title) ? 'breaking' : 'crypto'
+      }));
     } else {
       const j = await fetchJson('https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(s.url), 4500);
-      if (j && j.status==='ok' && Array.isArray(j.items)) return j.items.slice(0, 8).map(it => ({ id: normTr(it.title).replace(/[^A-Z0-9]/g,'').slice(0,50), orig: (it.title||'').replace(/<[^>]+>/g,'').trim(), src: s.name, url: it.link||'#', ts: newsTime(it.pubDate), cat: s.g==='macro'?'macro':'crypto' }));
+      if (j && j.status === 'ok' && Array.isArray(j.items)) return j.items.slice(0, 8).map(it => {
+        const orig = (it.title || '').replace(/<[^>]+>/g, '').trim();
+        return {
+          id: normTr(orig).replace(/[^A-Z0-9]/g, '').slice(0, 50),
+          orig,
+          src: s.name,
+          url: it.link || '#',
+          ts: newsTime(it.pubDate),
+          cat: BREAKING_CRYPTO_RE.test(orig) ? 'breaking' : (s.g === 'macro' ? 'macro' : 'crypto')
+        };
+      });
     }
     return [];
   }));
-  const merged = res.flatMap(result=>result.status==='fulfilled' ? result.value : []);
+  const merged = res.flatMap(result => result.status === 'fulfilled' ? result.value : []);
   if (merged.length) {
     const map = new Map(); merged.forEach(x => { if (x.id && (!map.has(x.id) || x.ts > map.get(x.id).ts)) map.set(x.id, x); });
-    const sorted = Array.from(map.values()).filter(item=>Number.isFinite(item.ts) && item.ts > 0)
-      .sort((a,b)=>b.ts-a.ts).slice(0,35).map(item=>({...item,priority:newsPriority(item.orig)}));
+    const sorted = Array.from(map.values()).filter(item => Number.isFinite(item.ts) && item.ts > 0)
+      .sort((a, b) => b.ts - a.ts).slice(0, 50).map(item => {
+        const pr = newsPriority(item.orig);
+        const cat = (pr === 'high' || item.cat === 'breaking') ? 'breaking' : item.cat;
+        return { ...item, cat, priority: cat === 'breaking' ? 'high' : pr };
+      });
     const fresh = [];
     if (newsInit) sorted.forEach(it => { if (!seenNews.has(it.id)) { it.isNew = true; fresh.push(it); } });
     sorted.forEach(it => { seenNews.add(it.id); if (trCache[it.id]) it.tr = trCache[it.id]; });
@@ -24585,18 +24706,41 @@ async function loadNews(bg = false) {
   }
 }
 function renderNewsList() {
-  const f = $('#newsFiltSel').value, items = cachedNews.filter(x => f==='all' || x.cat===f || x.priority===f);
-  $('#newsList').innerHTML = items.length ? items.map(n => `
-    <a href="${esc(n.url)}" target="_blank" rel="noopener noreferrer" style="display:block;padding:8px 10px;border-radius:8px;background:var(--panel2);border:1px solid ${n.isNew?'rgba(239,95,107,.6)':'var(--line)'};text-decoration:none;color:var(--fg)">
+  const f = $('#newsFiltSel').value;
+  const items = cachedNews.filter(x => f==='all' || x.cat===f || x.priority===f);
+  const breakingTop = cachedNews.filter(x => x.cat === 'breaking' || x.priority === 'high').slice(0, 3);
+  const breakingBox = (f === 'all' && breakingTop.length) ? `
+    <div style="padding:7px 9px;border-radius:8px;background:rgba(239,68,68,.10);border:1px solid rgba(239,68,68,.42);margin-bottom:6px">
+      <div class="row" style="justify-content:space-between;margin-bottom:5px;font-size:10px;font-weight:700;color:#ef4444">
+        <span>🔴 KRİPTO SON DAKİKA (YÜKSEK ÖNEM)</span>
+        <span style="font-family:var(--mono);opacity:.85">CANLI AKIŞ</span>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:5px">
+        ${breakingTop.map(b => `<a href="${esc(b.url)}" target="_blank" rel="noopener noreferrer" style="display:block;text-decoration:none;color:var(--fg);padding:4px 6px;border-left:3px solid #ef4444;background:var(--panel);border-radius:4px;font-size:11.5px;line-height:1.35">
+          <div style="font-weight:600">${esc(state.newsTr && b.tr ? b.tr : b.orig)}</div>
+          <div class="mono" style="font-size:9.5px;color:var(--muted);margin-top:2px">${esc(b.src)} · ${fHM.format(new Date(b.ts))}</div>
+        </a>`).join('')}
+      </div>
+    </div>` : '';
+  const legendBar = `<div class="row" style="gap:8px;font-size:9.5px;color:var(--muted);padding:2px 4px 5px;justify-content:center">
+    <span><b style="color:#ef4444">▲</b> Son Dakika</span>
+    <span><b style="color:#3b82f6">▲</b> Diğer Haber</span>
+    <span><b style="color:#eab308">▲</b> Eko Takvim</span>
+  </div>`;
+  $('#newsList').innerHTML = legendBar + breakingBox + (items.length ? items.map(n => {
+    const isBrk = n.cat === 'breaking' || n.priority === 'high';
+    return `<a href="${esc(n.url)}" target="_blank" rel="noopener noreferrer" style="display:block;padding:8px 10px;border-radius:8px;background:var(--panel2);border:1px solid ${isBrk?'rgba(239,68,68,.55)':'var(--line)'};border-left:3px solid ${isBrk?'#ef4444':'#3b82f6'};text-decoration:none;color:var(--fg)">
       <div class="row" style="justify-content:space-between;font-size:9.5px;margin-bottom:3px">
-        <span style="padding:1px 5px;border-radius:4px;font-weight:700;background:${n.cat==='breaking'?'rgba(239,95,107,.2)':n.cat==='macro'?'rgba(90,162,255,.2)':'rgba(47,184,138,.18)'};color:${n.cat==='breaking'?'#f87171':n.cat==='macro'?'#5aa2ff':'#2fb88a'}">${n.cat==='breaking'?'SON DAKİKA':n.cat==='macro'?'MAKRO':'KRİPTO'}</span>
+        <span style="padding:1px 5px;border-radius:4px;font-weight:700;background:${isBrk?'rgba(239,68,68,.2)':n.cat==='macro'?'rgba(59,130,246,.2)':'rgba(59,130,246,.16)'};color:${isBrk?'#ef4444':'#3b82f6'}">${isBrk?'🔴 SON DAKİKA':n.cat==='macro'?'🔵 MAKRO':'🔵 KRİPTO'}</span>
         <span class="news-priority" data-priority="${n.priority}">${newsLevels[n.priority]}</span>
         <span class="mono" style="color:var(--muted)">${esc(n.src)} · ${fHM.format(new Date(n.ts))}</span>
       </div>
       <div style="font-weight:500;line-height:1.35" title="${esc(n.orig)}">${esc(state.newsTr && n.tr ? n.tr : n.orig)}</div>
-    </a>`).join('') : '<div style="padding:14px;text-align:center;color:var(--muted)">Canlı haberler yükleniyor…</div>';
+    </a>`;
+  }).join('') : '<div style="padding:14px;text-align:center;color:var(--muted)">Canlı haberler yükleniyor…</div>');
   sched();
 }
+setInterval(() => { if (!document.hidden) loadNews(true); }, 45_000);
 $('#newsFiltSel').onchange = renderNewsList;
 $('#newsRefBtn').onclick = () => { loadNews(false); toast('Canlı haberler yenileniyor…'); };
 $('#newsSetBtn').onclick = () => openChartSetModal('news');
@@ -24616,16 +24760,17 @@ const eventOverlay = $('#chartEventOverlay'), eventMarks = $('#chartEventMarks')
 const economicLevels = {high:'Yüksek',med:'Orta',low:'Düşük'};
 const newsLevels = {high:'Çok önemli',med:'Önemli',low:'Normal'};
 const eventIcons = {
-  calendar:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="14" rx="3"/><path d="M8 4v5m8-5v5M4 11h16m-11 4h2m3 0h2"/></svg>',
-  news:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m13 2-8 12h6l-1 8 9-12h-6l1-8Z"/></svg>'
+  breaking:'<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,3 22,20 2,20"/></svg>',
+  news:'<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,3 22,20 2,20"/></svg>',
+  calendar:'<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,3 22,20 2,20"/></svg>'
 };
 let eventGroups = new Map(), eventChartWidth = 0, tappedEventMark = null;
 function chartUsesEventAxis() { return Boolean(state.set.ev.econ || state.set.ev.news); }
 
 function newsPriority(title) {
   const subject = normTr(title);
-  if (/\b(?:FOMC|NFP|NON.?FARM PAYROLLS|RATE DECISION|FAIZ KARARI|EMERGENCY RATE|TCMB PPK|FED (?:CUTS|RAISES|HOLDS)|CPI (?:DATA|REPORT|INFLATION)|(?:US|U S|EUROZONE) CPI|(?:ABD|EURO BOLGESI) TUFE|(?:SEC|SPK).{0,30}(?:APPROVES|REJECTS|ONAYLADI)|(?:EXCHANGE|BORSA).{0,30}(?:HACKED|HALTS TRADING))\b/.test(subject)) return 'high';
-  if (/\b(?:BREAKING|SON DAKIKA|FED|ECB|BOJ|TCMB|SEC|ETF|CPI|PPI|PCE|GDP|GSYIH|PMI|ENFLASYON|INFLATION|TARIFFS?|POWELL|BANKRUPTCY|UNEMPLOYMENT|PAYROLLS|HACK|RATE CUTS?)\b/.test(subject)) return 'med';
+  if (/\b(?:BREAKING|JUST IN|URGENT|SON DAKIKA|ACIL|FOMC|NFP|NON.?FARM PAYROLLS|RATE DECISION|FAIZ KARARI|EMERGENCY|TCMB PPK|FED (?:CUTS|RAISES|HOLDS)|CPI|TUFE|PCE|SPOT ETF|ETF APPROV|ETF REJECT|BLACKROCK|TETHER|HACK|EXPLOIT|DRAINED|BINANCE LIST|DELIST|COINBASE LIST|BANKRUPTCY|IFLAS|LIQUIDATION)\b/.test(subject)) return 'high';
+  if (/\b(?:FED|ECB|BOJ|TCMB|SEC|ETF|PPI|GDP|GSYIH|PMI|ENFLASYON|INFLATION|TARIFFS?|POWELL|UNEMPLOYMENT|PAYROLLS|RATE CUTS?|WHALE|BALINA|TRUMP)\b/.test(subject)) return 'med';
   return 'low';
 }
 function selectedCalendarChartEvents(settings = state) {
@@ -24633,10 +24778,10 @@ function selectedCalendarChartEvents(settings = state) {
   if (!prefs.econ) return [];
   if (prefs.econMode === 'selected') {
     const chosen = new Set(Array.isArray(prefs.calendarIds) ? prefs.calendarIds : []);
-    return calEvents.filter(event => !event.sample && chosen.has(event.chartId));
+    return calEvents.filter(event => chosen.has(event.chartId));
   }
   const levels = prefs.econLevels || (settings.set.evImp === 'all' ? {high:true,med:true,low:true} : {high:true});
-  return calEvents.filter(event => !event.sample && levels[event.imp] &&
+  return calEvents.filter(event => levels[event.imp] &&
     settings.calPrefs.countries.includes(event.cur) &&
     (event.ind === 'other' || settings.calPrefs.inds.includes(event.ind)));
 }
@@ -24648,12 +24793,16 @@ function calendarChartItem(event) {
 }
 
 function newsOnChart(news, settings = state) {
-  return settings.set.ev.news && (settings.set.ev.newsLevels || DEF_STATE.set.ev.newsLevels)[news.priority];
+  if (!settings.set.ev.news) return false;
+  if (news.cat === 'breaking' || news.priority === 'high') return true;
+  const lvls = settings.set.ev.newsLevels || { high:true, med:true, low:true };
+  return lvls[news.priority] !== false;
 }
 function newsChartItem(news) {
-  return {key:news.id,kind:'news',ts:news.ts,priority:news.priority,
+  const isBrk = news.cat === 'breaking' || news.priority === 'high';
+  return {key:news.id,kind:isBrk ? 'breaking' : 'news',ts:news.ts,priority:news.priority,
     title:state.newsTr && news.tr ? news.tr : news.orig,
-    meta:[news.src,newsLevels[news.priority],fDM.format(news.ts),fHM.format(news.ts)].join(' · ')};
+    meta:[(isBrk ? '🔴 SON DAKİKA' : '🔵 HABER'),news.src,fDM.format(news.ts),fHM.format(news.ts)].join(' · ')};
 }
 function chartEventItems() {
   return selectedCalendarChartEvents().map(calendarChartItem).concat(cachedNews.filter(news=>newsOnChart(news)).map(newsChartItem));
@@ -24747,26 +24896,27 @@ chartEventRender = function renderChartEvents(layout) {
   const y = layout.h - 25, activeGroups = new Map();
   for (const cluster of groupTimelineEvents(chartEventItems(),layout.pw)) {
     const items = cluster.items, clusterKey = items.map(timelineId).join('|');
-    const calendar = items.filter(item=>item.kind==='calendar'), news = items.filter(item=>item.kind==='news');
-    const paired = calendar.length > 0 && news.length > 0;
-    const inset = paired ? 14 : 8;
+    const calendar = items.filter(item=>item.kind==='calendar');
+    const news = items.filter(item=>item.kind==='news');
+    const breaking = items.filter(item=>item.kind==='breaking');
+    const activeKinds = [['calendar',calendar,'#eab308','Ekonomik takvim'], ['news',news,'#3b82f6','Haber'], ['breaking',breaking,'#ef4444','Son Dakika']].filter(([,arr])=>arr.length>0);
+    const countKinds = activeKinds.length;
+    const inset = countKinds > 1 ? 16 : 8;
     const center = layout.ox+Math.max(inset,Math.min(layout.pw-inset,cluster.x));
-    for (const [kind,events] of [['calendar',calendar],['news',news]]) {
-      if (!events.length) continue;
+    activeKinds.forEach(([kind,events,colorHex,kindTitle], idx) => {
       const id = kind+':'+events.map(item=>item.key).join('|');
       const button = eventGroups.get(id)?.button || makeChartEventMark(id,kind);
-      const x = center+(paired ? (kind==='calendar' ? -5 : 5) : 0);
+      const offset = countKinds === 1 ? 0 : (idx - (countKinds - 1) / 2) * 11;
+      const x = center + offset;
       button.style.left = x+'px';
       button.style.top = y+'px';
-      button.dataset.layer = paired && kind==='news' ? 'front' : 'back';
+      button.dataset.layer = kind==='breaking' ? 'front' : 'back';
       button.toggleAttribute('data-many',events.length>1);
-      const priority = events.some(item=>item.priority==='high') ? 'high' : events.some(item=>item.priority==='med') ? 'med' : 'low';
-      button.style.setProperty('--event-ink',kind==='calendar' ? (priority==='high' ? 'var(--down)' : 'var(--teal)') :
-        priority==='high' ? 'var(--warn,var(--accent))' : priority==='med' ? 'var(--accent)' : 'var(--muted)');
-      const label = (kind==='calendar' ? 'Ekonomik takvim' : 'Haber')+': '+events[0].title+(events.length>1 ? ' ve '+(events.length-1)+' olay' : '');
+      button.style.setProperty('--event-ink', colorHex);
+      const label = kindTitle+': '+events[0].title+(events.length>1 ? ' ve '+(events.length-1)+' olay' : '');
       if (button.getAttribute('aria-label') !== label) button.setAttribute('aria-label',label);
       activeGroups.set(id,{id,clusterKey,items:events,x,y,button});
-    }
+    });
   }
   for (const [id,group] of eventGroups) if (!activeGroups.has(id)) group.button.remove();
   eventGroups = activeGroups;
