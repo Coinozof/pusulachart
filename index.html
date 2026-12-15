@@ -283,8 +283,8 @@ button{font:inherit;color:inherit}
 .zoom button:hover{color:var(--fg);background:var(--panel2)}
 
 /* BOTTOM DOCK */
-.dock{height:230px;width:100%;min-width:0;max-width:100%;box-sizing:border-box;flex:none;display:flex;flex-direction:column;border-top:1px solid var(--line);background:var(--panel);min-height:0;overflow:hidden}
-.dock.collapsed{height:32px}
+.dock{height:230px;width:100%;min-width:0;max-width:100%;box-sizing:border-box;flex:none;display:flex;flex-direction:column;border-top:0;background:var(--panel);min-height:0;overflow:hidden}
+.dock.collapsed{height:41px}
 .dock.collapsed .dockbody{display:none}
 .tabbar{display:flex;align-items:center;gap:2px;padding:0 6px;border-bottom:1px solid var(--line);overflow-x:auto;flex:none;height:32px}
 .tabbar button{height:31px;padding:0 10px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--muted);cursor:pointer;font:500 11.5px var(--font);white-space:nowrap}
@@ -1885,8 +1885,27 @@ body.sc-col-resizing,body.sc-col-resizing *{cursor:col-resize!important;user-sel
   #drawSetBody .ds-grid-2,#drawSetBody .ds-poscfg-grid{grid-template-columns:minmax(0,1fr)}
 }
 .dock{position:relative}
-.dock-resizer{position:absolute;top:-3px;left:0;right:0;height:6px;cursor:ns-resize;z-index:8}
-.dock-resizer:hover,.dock-resizer.dragging{background:color-mix(in srgb,var(--accent) 45%,transparent)}
+.dock-resizer{
+  position:relative;flex:none;width:100%;height:9px;cursor:ns-resize;z-index:12;
+  touch-action:none;user-select:none;box-sizing:border-box;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--line) 80%,var(--panel2)),color-mix(in srgb,var(--panel2) 94%,var(--line)));
+  border-top:2px solid color-mix(in srgb,var(--accent) 48%,var(--line));
+  border-bottom:1px solid var(--line);
+  transition:background .14s,border-color .14s;
+}
+.dock-resizer::after{
+  content:'';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:52px;height:3px;border-radius:99px;
+  background:color-mix(in srgb,var(--muted) 72%,var(--accent));
+  transition:width .14s,background .14s;
+}
+.dock-resizer:hover,.dock-resizer.dragging{
+  background:color-mix(in srgb,var(--accent) 24%,var(--panel2));
+  border-top-color:var(--accent);
+}
+.dock-resizer:hover::after,.dock-resizer.dragging::after{
+  width:72px;background:var(--accent);
+}
 .dock.journal-open{height:33.333%;min-height:200px;max-height:80%}
 .journal{padding:9px 12px;font-size:12px}
 .journal [hidden]{display:none}
@@ -4447,6 +4466,107 @@ header.top #studioData{display:none!important}
 #studioProfile{position:relative!important;overflow:visible!important}
 #studioProfile.has-account{background:var(--prof-col,var(--accent))!important;color:#ffffff!important;border-color:color-mix(in srgb,var(--prof-col,var(--accent)) 75%,#ffffff 25%)!important;box-shadow:0 2px 8px color-mix(in srgb,var(--prof-col,var(--accent)) 45%,transparent)!important}
 #studioProfile.has-account::after{content:'';position:absolute;right:-1px;bottom:-1px;width:9px;height:9px;border-radius:50%;background:#10b981;border:2px solid var(--panel);box-shadow:0 0 0 1px rgba(16,185,129,.4)}
+/* === PROFILE QUICK LAYOUT DROPDOWN === */
+#profQuickMenu{
+  position:fixed;z-index:9600;width:274px;max-height:min(82vh,640px);
+  display:none;flex-direction:column;background:var(--panel);color:var(--fg);
+  border:1px solid var(--line);border-radius:10px;
+  box-shadow:0 14px 40px rgba(0,0,0,.38);overflow:hidden;font-family:var(--font);
+}
+#profQuickMenu.open{display:flex}
+.pqm-scroll{overflow-y:auto;overscroll-behavior:contain;padding:6px 0}
+.pqm-item{
+  width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:8px 14px;border:0;background:transparent;color:var(--fg);
+  font:500 13px/1.25 var(--font);text-align:left;cursor:pointer;box-sizing:border-box;
+}
+.pqm-item:hover{background:var(--hover)}
+.pqm-item-left{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+.pqm-ico{width:17px;height:17px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;color:var(--fg);opacity:.86}
+.pqm-ico svg{width:16px;height:16px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.pqm-kbd{font:500 11px var(--mono);color:var(--muted);flex-shrink:0}
+.pqm-info-ico{
+  display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;
+  border-radius:50%;background:var(--muted);color:var(--panel);font:700 10px/1 var(--font);
+  opacity:.75;margin-left:2px;flex-shrink:0;
+}
+.pqm-row-toggle{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:7px 14px;font:500 13px/1.25 var(--font);color:var(--fg);cursor:pointer;user-select:none;
+}
+.pqm-row-toggle:hover{background:var(--hover)}
+.pqm-switch{position:relative;width:36px;height:20px;flex-shrink:0;display:inline-block}
+.pqm-switch input{opacity:0;width:0;height:0;position:absolute}
+.pqm-slider{
+  position:absolute;inset:0;border-radius:999px;background:color-mix(in srgb,var(--muted) 45%,var(--panel2));
+  transition:background .16s;cursor:pointer;
+}
+.pqm-slider::before{
+  content:'';position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;
+  background:#ffffff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .16s;
+}
+.pqm-switch input:checked + .pqm-slider{background:var(--fg)}
+.pqm-switch input:checked + .pqm-slider::before{transform:translateX(16px);background:var(--bg)}
+.pqm-sep{height:1px;background:var(--line);margin:5px 0}
+.pqm-sec-lbl{
+  padding:6px 14px 4px;font:700 10.5px/1.2 var(--font);letter-spacing:.05em;
+  color:var(--muted);text-transform:uppercase;display:flex;align-items:center;justify-content:space-between;
+}
+.pqm-recent-list{display:flex;flex-direction:column;gap:2px;padding:2px 6px}
+.pqm-lay-row{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:7px 10px;border-radius:7px;cursor:pointer;transition:background .12s;
+}
+.pqm-lay-row:hover{background:var(--hover)}
+.pqm-lay-row.active{background:var(--fg);color:var(--bg)}
+.pqm-lay-row.active .pqm-lay-sub{color:color-mix(in srgb,var(--bg) 75%,transparent)}
+.pqm-lay-info{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.pqm-lay-name{font:600 13px/1.2 var(--font);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pqm-lay-sub{font:500 11px/1.2 var(--mono);color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pqm-star-btn{
+  border:0;background:transparent;color:var(--muted);cursor:pointer;
+  font-size:15px;line-height:1;padding:2px 4px;border-radius:4px;flex-shrink:0;
+}
+.pqm-lay-row.active .pqm-star-btn{color:var(--bg)}
+.pqm-star-btn.on{color:#f59e0b}
+.pqm-lay-row.active .pqm-star-btn.on{color:#facc15}
+.pqm-foot{border-top:1px solid var(--line);padding:5px 6px;background:var(--panel2);flex:none}
+.pqm-prof-btn{
+  width:100%;display:flex;align-items:center;gap:9px;padding:7px 9px;border:0;border-radius:7px;
+  background:transparent;color:var(--fg);cursor:pointer;font:600 12.5px var(--font);text-align:left;
+}
+.pqm-prof-btn:hover{background:var(--hover)}
+.pqm-prof-av{
+  width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
+  font:700 11px var(--font);color:#fff;background:var(--accent);flex-shrink:0;
+}
+.pqm-prof-meta{display:flex;flex-direction:column;min-width:0;flex:1}
+.pqm-prof-meta small{font:400 10.5px var(--font);color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Layout Open Modal */
+#profLayoutOpenModal{
+  position:fixed;inset:0;z-index:9700;background:rgba(0,0,0,.55);
+  display:none;align-items:center;justify-content:center;padding:16px;
+}
+#profLayoutOpenModal.open{display:flex}
+.plo-box{
+  width:min(440px,95vw);max-height:80vh;display:flex;flex-direction:column;
+  background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:12px;
+  box-shadow:0 18px 48px rgba(0,0,0,.45);overflow:hidden;
+}
+.plo-head{display:flex;align-items:center;justify-content:space-between;padding:11px 14px;border-bottom:1px solid var(--line);font:700 14px var(--font)}
+.plo-body{padding:10px 12px;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+.plo-row{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);cursor:pointer;
+}
+.plo-row:hover{border-color:var(--accent)}
+.plo-row.active{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--panel2))}
+.prof-lay-list{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.prof-lay-item{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--panel2);font-size:11.5px;
+}
+.prof-lay-item.active{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--panel2))}
 
 /* Premium Profile Studio */
 .prof-wrap{display:flex;flex-direction:column;gap:12px;color:var(--fg)}
@@ -9780,6 +9900,7 @@ function saveState() {
     localStorage.setItem(CHART_STATE_STORAGE, JSON.stringify({...committedChartState(),chartPresets:legacyChartPresets}));
     onAlarmStateSaved();
     onWorkspaceStateSaved();
+    if (typeof scheduleProfileAutoSave === 'function') scheduleProfileAutoSave();
     return true;
   } catch (_) { return false; }
 }
@@ -18405,7 +18526,7 @@ $('#referenceSearch').onclick=()=>{ if (typeof pcOpenSearch === 'function') pcOp
 $('#referenceLibrary').onclick=()=>$('#openIndModalBtn').click();
 $('#referenceShare').onclick=()=>openSideTab('social',true);
 $('#studioData').onclick=()=>openChartSetModal('venues');
-$('#studioProfile').onclick=()=>openChartSetModal('profile');
+$('#studioProfile').onclick=(e)=>{e.stopPropagation();if(typeof toggleProfileQuickMenu==='function')toggleProfileQuickMenu();else openChartSetModal('profile');};
 $('#studioShot').onclick=takeScreenshot;
 $('#studioAlerts').onclick=()=>openAlarmCenter('alarms',true);
 const referenceMetrics=$('#referenceMetrics');
@@ -18530,8 +18651,14 @@ function buildProfileChartSnapshot() {
       newsPop: base.newsPop,
       newsTr: base.newsTr,
       newsSourcesOff: base.newsSourcesOff,
-      sym: base.sym,
-      tf: base.tf
+      draw: base.draw,
+      drawWorkspace: base.drawWorkspace,
+      drawWorkspaces: base.drawWorkspaces,
+      pine: base.pine,
+      sym: curSym?.s || base.symKey || base.sym,
+      symKey: curSym?.s || base.symKey || base.sym,
+      tf: curTf?.k || base.tfKey || base.tf,
+      tfKey: curTf?.k || base.tfKey || base.tf
     }
   };
 }
@@ -18540,7 +18667,7 @@ function applyProfileChartSnapshot(snap) {
   const d = snap.state;
   const chart = { ...DEF_STATE.set, ...(d.set || {}) };
   for (const k of ['stat', 'trade', 'ev']) chart[k] = { ...DEF_STATE.set[k], ...(d.set?.[k] || {}) };
-  const keys = ['type','theme','customThemes','studio','sideWidth','magnet','magnetMode','showDraw','ind','indCfg','indAppearance','lib','watchlists','curList','favTfs','favTools','flowVenues','calPrefs','newsPop','newsTr','newsSourcesOff'];
+  const keys = ['type','theme','customThemes','studio','sideWidth','magnet','magnetMode','showDraw','ind','indCfg','indAppearance','lib','watchlists','curList','favTfs','favTools','flowVenues','calPrefs','newsPop','newsTr','newsSourcesOff','draw','drawWorkspace','drawWorkspaces','pine'];
   for (const k of keys) {
     if (d[k] !== undefined) state[k] = JSON.parse(JSON.stringify(d[k]));
   }
@@ -18600,6 +18727,9 @@ function encodeProfileSyncCode(acc) {
       createdAt: acc.createdAt,
       updatedAt: Date.now(),
       lastDevice: profDeviceLabel(),
+      activeLayoutId: acc.activeLayoutId || '',
+      shareLayout: !!acc.shareLayout,
+      layouts: Array.isArray(acc.layouts) ? acc.layouts : [],
       chartProfile: acc.chartProfile || buildProfileChartSnapshot()
     }
   };
@@ -18640,6 +18770,9 @@ function importProfilePayload(payload, applyNow = true) {
     createdAt: inc.createdAt || Date.now(),
     updatedAt: inc.updatedAt || Date.now(),
     lastDevice: inc.lastDevice || profDeviceLabel(),
+    activeLayoutId: inc.activeLayoutId || '',
+    shareLayout: !!inc.shareLayout,
+    layouts: Array.isArray(inc.layouts) ? inc.layouts : [],
     chartProfile: inc.chartProfile || null
   };
   if (idx >= 0) list[idx] = merged;
@@ -18668,6 +18801,421 @@ function syncReferenceAvatar() {
     btn.style.removeProperty('--prof-col');
     btn.title = 'Profil & Hesap Ayarları (Giriş Yap / Kayıt Ol)';
   }
+}
+
+/* === PROFILE LAYOUT MANAGER & QUICK DROPDOWN === */
+const GUEST_LAYOUTS_KEY = 'pusulachart_guest_layouts_v1';
+let _profAutoSaveTimer = 0;
+
+function ensureAccountLayouts(acc) {
+  if (!acc) return [];
+  if (!Array.isArray(acc.layouts) || !acc.layouts.length) {
+    const id = 'lay_' + Date.now().toString(36);
+    acc.layouts = [{
+      id,
+      name: acc.handle || acc.name || 'Varsayılan',
+      sym: curSym?.s || 'BTCUSDT',
+      tf: curTf?.k || '4S',
+      starred: true,
+      shared: !!acc.shareLayout,
+      updatedAt: Date.now(),
+      snapshot: acc.chartProfile || buildProfileChartSnapshot()
+    }];
+    acc.activeLayoutId = id;
+  }
+  if (!acc.activeLayoutId || !acc.layouts.some(l => l.id === acc.activeLayoutId)) {
+    acc.activeLayoutId = acc.layouts[0].id;
+  }
+  return acc.layouts;
+}
+
+function readLayoutStore() {
+  const list = profReadAccounts();
+  const em = profActiveEmail();
+  const idx = list.findIndex(a => (a.email || '').toLowerCase() === em);
+  if (idx >= 0) {
+    ensureAccountLayouts(list[idx]);
+    return { mode: 'account', accounts: list, idx, holder: list[idx] };
+  }
+  let guest = null;
+  try { guest = JSON.parse(localStorage.getItem(GUEST_LAYOUTS_KEY) || 'null'); } catch (_) {}
+  if (!guest || !Array.isArray(guest.layouts) || !guest.layouts.length) {
+    const id = 'lay_' + Date.now().toString(36);
+    guest = {
+      autoSync: true, shareLayout: false, activeLayoutId: id,
+      layouts: [{ id, name: 'Varsayılan Yerleşim', sym: curSym?.s || 'BTCUSDT', tf: curTf?.k || '4S', starred: true, shared: false, updatedAt: Date.now(), snapshot: buildProfileChartSnapshot() }]
+    };
+  }
+  return { mode: 'guest', holder: guest };
+}
+
+function writeLayoutStore(store) {
+  if (store.mode === 'account') {
+    store.accounts[store.idx] = store.holder;
+    store.holder.updatedAt = Date.now();
+    store.holder.lastDevice = profDeviceLabel();
+    profWriteAccounts(store.accounts);
+  } else {
+    try { localStorage.setItem(GUEST_LAYOUTS_KEY, JSON.stringify(store.holder)); } catch (_) {}
+  }
+}
+
+function getActiveLayoutObj(store) {
+  const lays = store.holder.layouts || [];
+  return lays.find(l => l.id === store.holder.activeLayoutId) || lays[0] || null;
+}
+
+function profSaveActiveLayout(silent = false) {
+  const store = readLayoutStore();
+  const snap = buildProfileChartSnapshot();
+  const cur = getActiveLayoutObj(store);
+  if (cur) {
+    cur.sym = curSym?.s || cur.sym || 'BTCUSDT';
+    cur.tf = curTf?.k || cur.tf || '4S';
+    cur.updatedAt = Date.now();
+    cur.snapshot = snap;
+  }
+  if (store.mode === 'account') store.holder.chartProfile = snap;
+  writeLayoutStore(store);
+  if (!silent) {
+    toast(`"${cur?.name || 'Yerleşim'}" kaydedildi.`);
+    renderProfileQuickMenu();
+    renderProfileStudio();
+  }
+  return true;
+}
+
+function scheduleProfileAutoSave() {
+  clearTimeout(_profAutoSaveTimer);
+  _profAutoSaveTimer = setTimeout(() => {
+    const store = readLayoutStore();
+    if (store.holder.autoSync !== false) profSaveActiveLayout(true);
+  }, 900);
+}
+
+function profLoadLayoutById(id) {
+  const store = readLayoutStore();
+  const target = (store.holder.layouts || []).find(l => l.id === id);
+  if (!target) return false;
+  store.holder.activeLayoutId = target.id;
+  target.updatedAt = Date.now();
+  if (store.mode === 'account' && target.snapshot) store.holder.chartProfile = target.snapshot;
+  writeLayoutStore(store);
+  if (target.snapshot) {
+    applyProfileChartSnapshot(target.snapshot);
+    const sKey = target.sym || target.snapshot?.state?.symKey || target.snapshot?.state?.sym;
+    const tKey = target.tf || target.snapshot?.state?.tfKey || target.snapshot?.state?.tf;
+    if (sKey && typeof resolveSym === 'function' && typeof pickSym === 'function') {
+      const symObj = resolveSym(sKey);
+      if (symObj && symObj.s !== curSym?.s) pickSym(symObj);
+    }
+    if (tKey && tKey !== curTf?.k && typeof setTimeframe === 'function') setTimeframe(tKey);
+  }
+  toast(`"${target.name}" yerleşimi yüklendi.`);
+  renderProfileQuickMenu();
+  renderProfileStudio();
+  return true;
+}
+
+function profCreateNewLayout(fromCopy = false) {
+  const store = readLayoutStore();
+  const cur = getActiveLayoutObj(store);
+  const defName = fromCopy ? `${cur?.name || 'Yerleşim'} (Kopya)` : `Yerleşim ${(store.holder.layouts?.length || 0) + 1}`;
+  const name = prompt(fromCopy ? 'Kopya yerleşim adı:' : 'Yeni yerleşim adı:', defName);
+  if (!name || !name.trim()) return;
+  const id = 'lay_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2,5);
+  const item = {
+    id,
+    name: name.trim(),
+    sym: curSym?.s || 'BTCUSDT',
+    tf: curTf?.k || '4S',
+    starred: false,
+    shared: false,
+    updatedAt: Date.now(),
+    snapshot: buildProfileChartSnapshot()
+  };
+  store.holder.layouts.unshift(item);
+  store.holder.activeLayoutId = id;
+  if (store.mode === 'account') store.holder.chartProfile = item.snapshot;
+  writeLayoutStore(store);
+  toast(`"${item.name}" oluşturuldu.`);
+  renderProfileQuickMenu();
+  renderProfileStudio();
+}
+
+function profRenameLayout(id = null) {
+  const store = readLayoutStore();
+  const target = id ? store.holder.layouts.find(l => l.id === id) : getActiveLayoutObj(store);
+  if (!target) return;
+  const next = prompt('Yeni yerleşim adı:', target.name);
+  if (!next || !next.trim()) return;
+  target.name = next.trim();
+  target.updatedAt = Date.now();
+  writeLayoutStore(store);
+  toast(`Yerleşim adı "${target.name}" olarak güncellendi.`);
+  renderProfileQuickMenu();
+  renderProfileStudio();
+}
+
+function profDeleteLayout(id) {
+  const store = readLayoutStore();
+  if ((store.holder.layouts || []).length <= 1) {
+    toast('En az bir yerleşim kalmalıdır.');
+    return;
+  }
+  const idx = store.holder.layouts.findIndex(l => l.id === id);
+  if (idx < 0) return;
+  const rem = store.holder.layouts.splice(idx, 1)[0];
+  if (store.holder.activeLayoutId === id) store.holder.activeLayoutId = store.holder.layouts[0].id;
+  writeLayoutStore(store);
+  toast(`"${rem.name}" silindi.`);
+  renderProfileQuickMenu();
+  renderProfileStudio();
+}
+
+function profToggleStarLayout(id) {
+  const store = readLayoutStore();
+  const target = store.holder.layouts.find(l => l.id === id);
+  if (!target) return;
+  target.starred = !target.starred;
+  writeLayoutStore(store);
+  renderProfileQuickMenu();
+  renderProfileStudio();
+}
+
+function profCopyLayoutLink() {
+  const store = readLayoutStore();
+  const cur = getActiveLayoutObj(store);
+  if (!cur) return;
+  if (!cur.shared) {
+    cur.shared = true;
+    store.holder.shareLayout = true;
+    writeLayoutStore(store);
+  }
+  const payload = { n: cur.name, s: cur.sym, tf: cur.tf, th: state.theme, tp: state.type };
+  const code = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+  const url = `${location.origin}${location.pathname}#layout=${encodeURIComponent(code)}`;
+  if (navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(url).then(() => toast('Yerleşim paylaşım bağlantısı kopyalandı.')).catch(() => prompt('Paylaşım bağlantısı:', url));
+  } else {
+    prompt('Paylaşım bağlantısı:', url);
+  }
+  renderProfileQuickMenu();
+}
+
+function profDownloadChartCsv() {
+  if (!Array.isArray(bars) || !bars.length) { toast('İndirilecek grafik verisi yok.'); return; }
+  const rows = [['Tarih', 'Acilis', 'Yuksek', 'Dusuk', 'Kapanis', 'Hacim']];
+  for (const b of bars) {
+    const dt = new Date(b.t).toISOString();
+    rows.push([dt, b.o, b.h, b.l, b.c, b.v ?? 0]);
+  }
+  const csv = '\uFEFF' + rows.map(r => r.join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${(curSym?.s || 'GRAFIK').replace(/[^a-zA-Z0-9._-]/g,'_')}_${curTf?.k || 'TF'}_verisi.csv`;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 300);
+  toast(`${bars.length} mum CSV olarak indirildi.`);
+}
+
+let _pqmEl = null, _ploEl = null;
+function ensureProfileMenus() {
+  if (!_pqmEl) {
+    _pqmEl = document.createElement('div');
+    _pqmEl.id = 'profQuickMenu';
+    _pqmEl.setAttribute('role', 'menu');
+    document.body.appendChild(_pqmEl);
+    document.addEventListener('click', (e) => {
+      if (_pqmEl?.classList.contains('open') && !_pqmEl.contains(e.target) && !e.target.closest('#studioProfile')) {
+        _pqmEl.classList.remove('open');
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        _pqmEl?.classList.remove('open');
+        _ploEl?.classList.remove('open');
+      }
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 's') {
+        const tag = (document.activeElement?.tagName || '').toLowerCase();
+        if (tag !== 'input' && tag !== 'textarea' && !document.activeElement?.isContentEditable) {
+          e.preventDefault();
+          profSaveActiveLayout(false);
+        }
+      }
+    });
+  }
+  if (!_ploEl) {
+    _ploEl = document.createElement('div');
+    _ploEl.id = 'profLayoutOpenModal';
+    _ploEl.innerHTML = `<div class="plo-box">
+      <div class="plo-head"><span>Yerleşimi Aç</span><button type="button" class="btn line" id="ploCloseBtn" style="height:26px;padding:0 9px">×</button></div>
+      <div class="plo-body">
+        <input id="ploSearchIn" class="inp" type="text" placeholder="Yerleşim veya parite ara..." style="height:30px;font-size:12px">
+        <div id="ploListWrap" style="display:flex;flex-direction:column;gap:6px"></div>
+      </div>
+    </div>`;
+    document.body.appendChild(_ploEl);
+    _ploEl.addEventListener('click', (e) => { if (e.target === _ploEl || e.target.id === 'ploCloseBtn') _ploEl.classList.remove('open'); });
+    _ploEl.querySelector('#ploSearchIn')?.addEventListener('input', renderLayoutOpenModalList);
+  }
+}
+
+function renderLayoutOpenModalList() {
+  if (!_ploEl) return;
+  const wrap = _ploEl.querySelector('#ploListWrap');
+  const q = normTr(_ploEl.querySelector('#ploSearchIn')?.value || '').trim();
+  const store = readLayoutStore();
+  let lays = (store.holder.layouts || []).slice().sort((a,b) => (b.starred?1:0) - (a.starred?1:0) || (b.updatedAt||0) - (a.updatedAt||0));
+  if (q) lays = lays.filter(l => normTr((l.name||'') + ' ' + (l.sym||'') + ' ' + (l.tf||'')).includes(q));
+  wrap.innerHTML = lays.length ? lays.map(l => `
+    <div class="plo-row ${l.id===store.holder.activeLayoutId?'active':''}" data-plo-load="${esc(l.id)}">
+      <div class="pqm-lay-info">
+        <span class="pqm-lay-name">${esc(l.name)}</span>
+        <span class="pqm-lay-sub">${esc(l.sym || '')}, ${esc(l.tf || '')}</span>
+      </div>
+      <div class="row" style="gap:4px">
+        <button type="button" class="pqm-star-btn ${l.starred?'on':''}" data-plo-star="${esc(l.id)}" title="Favori">${l.starred?'★':'☆'}</button>
+        <button type="button" class="btn line" style="height:24px;padding:0 7px;font-size:11px;color:var(--down)" data-plo-del="${esc(l.id)}" title="Sil">✕</button>
+      </div>
+    </div>
+  `).join('') : '<div class="note" style="text-align:center;padding:14px">Eşleşen yerleşim bulunamadı.</div>';
+  wrap.onclick = (e) => {
+    const st = e.target.closest('[data-plo-star]');
+    if (st) { e.stopPropagation(); profToggleStarLayout(st.dataset.ploStar); renderLayoutOpenModalList(); return; }
+    const dl = e.target.closest('[data-plo-del]');
+    if (dl) { e.stopPropagation(); profDeleteLayout(dl.dataset.ploDel); renderLayoutOpenModalList(); return; }
+    const rw = e.target.closest('[data-plo-load]');
+    if (rw) { profLoadLayoutById(rw.dataset.ploLoad); _ploEl.classList.remove('open'); }
+  };
+}
+
+function openLayoutPickerModal() {
+  ensureProfileMenus();
+  _pqmEl?.classList.remove('open');
+  const inp = _ploEl.querySelector('#ploSearchIn');
+  if (inp) inp.value = '';
+  renderLayoutOpenModalList();
+  _ploEl.classList.add('open');
+  setTimeout(() => inp?.focus(), 40);
+}
+
+function renderProfileQuickMenu() {
+  ensureProfileMenus();
+  const acc = profGetActiveAccount();
+  const store = readLayoutStore();
+  const cur = getActiveLayoutObj(store);
+  const autoSaveOn = store.holder.autoSync !== false;
+  const shareOn = Boolean(cur?.shared);
+  const recent = (store.holder.layouts || []).slice().sort((a,b) => (a.id===store.holder.activeLayoutId?-1:b.id===store.holder.activeLayoutId?1:0) || (b.starred?1:0)-(a.starred?1:0) || (b.updatedAt||0)-(a.updatedAt||0)).slice(0, 6);
+
+  _pqmEl.innerHTML = `
+    <div class="pqm-scroll">
+      <button type="button" class="pqm-item" data-pqm="save">
+        <span class="pqm-item-left"><span>Yerleşimi kaydet</span></span>
+        <span class="pqm-kbd">Ctrl + S</span>
+      </button>
+      <label class="pqm-row-toggle">
+        <span>Otomatik kaydet</span>
+        <span class="pqm-switch"><input type="checkbox" id="pqmAutoSaveChk" ${autoSaveOn?'checked':''}><span class="pqm-slider"></span></span>
+      </label>
+      <label class="pqm-row-toggle">
+        <span class="pqm-item-left"><span>Yerleşimi paylaş</span><span class="pqm-info-ico" title="Aktif yerleşim için paylaşılabilir bağlantı oluşturur">i</span></span>
+        <span class="pqm-switch"><input type="checkbox" id="pqmShareChk" ${shareOn?'checked':''}><span class="pqm-slider"></span></span>
+      </label>
+      <button type="button" class="pqm-item" data-pqm="copyLink">
+        <span class="pqm-item-left"><span class="pqm-ico"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span><span>Bağlantıyı kopyala...</span></span>
+      </button>
+      <button type="button" class="pqm-item" data-pqm="duplicate">
+        <span class="pqm-item-left"><span class="pqm-ico"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></span><span>Kopya oluştur...</span></span>
+      </button>
+      <button type="button" class="pqm-item" data-pqm="rename">
+        <span class="pqm-item-left"><span class="pqm-ico"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg></span><span>Yeniden adlandır...</span></span>
+      </button>
+      <button type="button" class="pqm-item" data-pqm="downloadCsv">
+        <span class="pqm-item-left"><span class="pqm-ico"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span><span>Grafik verilerini indir...</span></span>
+      </button>
+      <div class="pqm-sep"></div>
+      <button type="button" class="pqm-item" data-pqm="newLayout">
+        <span class="pqm-item-left"><span class="pqm-ico"><svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></span><span>Yeni yerleşim oluştur...</span></span>
+      </button>
+      <button type="button" class="pqm-item" data-pqm="openLayout">
+        <span class="pqm-item-left"><span class="pqm-ico"><svg viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span><span>Yerleşimi aç...</span></span>
+      </button>
+      <div class="pqm-sep"></div>
+      <div class="pqm-sec-lbl"><span>SON KULLANILANLAR</span><span>${store.holder.layouts.length}</span></div>
+      <div class="pqm-recent-list">
+        ${recent.map(l => `
+          <div class="pqm-lay-row ${l.id===store.holder.activeLayoutId?'active':''}" data-pqm-load="${esc(l.id)}">
+            <div class="pqm-lay-info">
+              <span class="pqm-lay-name">${esc(l.name)}</span>
+              <span class="pqm-lay-sub">${esc(l.sym || '')}, ${esc(l.tf || '')}</span>
+            </div>
+            <button type="button" class="pqm-star-btn ${l.starred?'on':''}" data-pqm-star="${esc(l.id)}" title="${l.starred?'Favoriden çıkar':'Favorilere ekle'}">${l.starred?'★':'☆'}</button>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+    <div class="pqm-foot">
+      <button type="button" class="pqm-prof-btn" data-pqm="profileSettings">
+        <span class="pqm-prof-av" style="background:${esc(acc?.color || 'var(--accent)')}">${esc(acc ? profInitials(acc.name) : '⚙')}</span>
+        <span class="pqm-prof-meta">
+          <span>Profil ayarları</span>
+          <small>${acc ? esc(acc.name + ' (@' + (acc.handle || acc.email.split('@')[0]) + ')') : 'Hesap oluştur veya giriş yap'}</small>
+        </span>
+      </button>
+    </div>
+  `;
+
+  _pqmEl.querySelector('#pqmAutoSaveChk')?.addEventListener('change', (e) => {
+    const st = readLayoutStore();
+    st.holder.autoSync = e.target.checked;
+    writeLayoutStore(st);
+    toast(e.target.checked ? 'Otomatik kaydetme açıldı.' : 'Otomatik kaydetme kapatıldı.');
+    renderProfileStudio();
+  });
+  _pqmEl.querySelector('#pqmShareChk')?.addEventListener('change', (e) => {
+    const st = readLayoutStore();
+    const al = getActiveLayoutObj(st);
+    if (al) al.shared = e.target.checked;
+    st.holder.shareLayout = e.target.checked;
+    writeLayoutStore(st);
+    toast(e.target.checked ? 'Yerleşim paylaşımı açıldı.' : 'Yerleşim paylaşımı kapatıldı.');
+    renderProfileStudio();
+  });
+  _pqmEl.onclick = (e) => {
+    const starBtn = e.target.closest('[data-pqm-star]');
+    if (starBtn) { e.stopPropagation(); profToggleStarLayout(starBtn.dataset.pqmStar); return; }
+    const loadRow = e.target.closest('[data-pqm-load]');
+    if (loadRow) { _pqmEl.classList.remove('open'); profLoadLayoutById(loadRow.dataset.pqmLoad); return; }
+    const actBtn = e.target.closest('[data-pqm]');
+    if (!actBtn) return;
+    const act = actBtn.dataset.pqm;
+    if (act === 'save') { _pqmEl.classList.remove('open'); profSaveActiveLayout(false); }
+    else if (act === 'copyLink') { profCopyLayoutLink(); }
+    else if (act === 'duplicate') { _pqmEl.classList.remove('open'); profCreateNewLayout(true); }
+    else if (act === 'rename') { _pqmEl.classList.remove('open'); profRenameLayout(); }
+    else if (act === 'downloadCsv') { _pqmEl.classList.remove('open'); profDownloadChartCsv(); }
+    else if (act === 'newLayout') { _pqmEl.classList.remove('open'); profCreateNewLayout(false); }
+    else if (act === 'openLayout') { openLayoutPickerModal(); }
+    else if (act === 'profileSettings') { _pqmEl.classList.remove('open'); openChartSetModal('profile'); }
+  };
+}
+
+function toggleProfileQuickMenu() {
+  ensureProfileMenus();
+  if (_pqmEl.classList.contains('open')) {
+    _pqmEl.classList.remove('open');
+    return;
+  }
+  renderProfileQuickMenu();
+  const btn = $('#studioProfile');
+  const r = btn ? btn.getBoundingClientRect() : { right: window.innerWidth - 12, bottom: 44 };
+  _pqmEl.style.top = Math.min(window.innerHeight - 120, Math.max(8, r.bottom + 6)) + 'px';
+  _pqmEl.style.left = Math.max(8, Math.min(window.innerWidth - 282, r.right - 274)) + 'px';
+  _pqmEl.classList.add('open');
 }
 function renderProfileStudio() {
   const root = $('#profStudioRoot');
@@ -18792,6 +19340,34 @@ function renderProfileStudio() {
       </div>
 
       <div class="prof-card">
+        <div class="prof-card-head">
+          <span class="prof-card-title">Kayıtlı Grafik Yerleşimleri</span>
+          <span class="prof-badge">${(Array.isArray(acc.layouts)?acc.layouts.length:0)} yerleşim</span>
+        </div>
+        <div class="prof-actions" style="flex-wrap:wrap">
+          <button type="button" class="btn solid" data-prof-lay-act="save">Yerleşimi Kaydet</button>
+          <button type="button" class="btn line" data-prof-lay-act="new">+ Yeni Yerleşim</button>
+          <button type="button" class="btn line" data-prof-lay-act="copy">Kopya Oluştur</button>
+          <button type="button" class="btn line" data-prof-lay-act="csv">Grafik Verilerini İndir</button>
+        </div>
+        <div class="prof-lay-list">
+          ${(Array.isArray(acc.layouts) && acc.layouts.length) ? acc.layouts.map(l => `
+            <div class="prof-lay-item ${l.id===acc.activeLayoutId?'active':''}">
+              <div style="min-width:0;flex:1">
+                <div style="font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${l.starred?'★ ':''}${escH(l.name)}</div>
+                <div style="font-size:10.5px;color:var(--muted)" class="mono">${escH(l.sym || '')}, ${escH(l.tf || '')} · ${l.shared?'Paylaşılıyor':'Gizli'}</div>
+              </div>
+              <div class="row" style="gap:4px;flex-shrink:0">
+                <button type="button" class="btn line" style="height:24px;padding:0 7px;font-size:10.5px" data-prof-lay-load="${escH(l.id)}">Aç</button>
+                <button type="button" class="btn line" style="height:24px;padding:0 6px;font-size:10.5px" data-prof-lay-rename="${escH(l.id)}" title="Yeniden Adlandır">✎</button>
+                <button type="button" class="btn line" style="height:24px;padding:0 6px;font-size:10.5px;color:var(--down)" data-prof-lay-del="${escH(l.id)}" title="Sil">✕</button>
+              </div>
+            </div>
+          `).join('') : '<div class="note" style="font-size:11px">Henüz kayıtlı yerleşim yok. Yukarıdan yeni yerleşim oluşturabilirsiniz.</div>'}
+        </div>
+      </div>
+
+      <div class="prof-card">
         <div class="prof-card-head"><span class="prof-card-title">Farklı Cihazlara Aktarım &amp; Yedekleme</span><span class="prof-badge acc">Taşınabilir Profil</span></div>
         <div class="prof-actions">
           <button type="button" id="profExportFileBtn" class="btn line grow">⬇ Profil Dosyasını İndir (.json)</button>
@@ -18827,6 +19403,20 @@ function renderProfileStudio() {
 }
 
 $('#profStudioRoot')?.addEventListener('click', async (e) => {
+  const layAct = e.target.closest('[data-prof-lay-act]')?.dataset.profLayAct;
+  if (layAct) {
+    if (layAct === 'save') profSaveActiveLayout(false);
+    else if (layAct === 'new') profCreateNewLayout(false);
+    else if (layAct === 'copy') profCreateNewLayout(true);
+    else if (layAct === 'csv') profDownloadChartCsv();
+    return;
+  }
+  const layLoad = e.target.closest('[data-prof-lay-load]')?.dataset.profLayLoad;
+  if (layLoad) { profLoadLayoutById(layLoad); return; }
+  const layRen = e.target.closest('[data-prof-lay-rename]')?.dataset.profLayRename;
+  if (layRen) { profRenameLayout(layRen); return; }
+  const layDel = e.target.closest('[data-prof-lay-del]')?.dataset.profLayDel;
+  if (layDel) { profDeleteLayout(layDel); return; }
   const authBtn = e.target.closest('[data-prof-auth]');
   if (authBtn) { profAuthTab = authBtn.dataset.profAuth; profNotice = null; renderProfileStudio(); return; }
 
@@ -18956,7 +19546,19 @@ $('#profStudioRoot')?.addEventListener('submit', async (e) => {
       createdAt: Date.now(),
       updatedAt: Date.now(),
       lastDevice: profDeviceLabel(),
-      chartProfile: saveChart ? buildProfileChartSnapshot() : null
+      shareLayout: false,
+      activeLayoutId: 'lay_' + Date.now().toString(36),
+      layouts: [{
+        id: 'lay_' + Date.now().toString(36),
+        name: handle || name || 'Varsayılan Yerleşim',
+        sym: curSym?.s || 'BTCUSDT',
+        tf: curTf?.k || '4S',
+        starred: true,
+        shared: false,
+        updatedAt: Date.now(),
+        snapshot: buildProfileChartSnapshot()
+      }],
+      chartProfile: saveChart ? buildProfileChartSnapshot() : buildProfileChartSnapshot()
     };
     list.push(account);
     profWriteAccounts(list);
@@ -27143,16 +27745,43 @@ if ($('#jDockMinBtn')) $('#jDockMinBtn').onclick = () => setDockPanel(dockTab(),
 (() => {
   const res = $('#dockResizer'), dk = $('#dock');
   if (!res || !dk) return;
-  let sy = 0, sh = 0, active = false;
+  let sy = 0, sh = 0, active = false, startedCollapsed = false;
   res.addEventListener('pointerdown', (e) => {
-    if (window.innerWidth < 768 || dk.classList.contains('collapsed')) return;
-    active = true; sy = e.clientY; sh = dk.getBoundingClientRect().height;
-    res.classList.add('dragging'); res.setPointerCapture?.(e.pointerId); e.preventDefault();
+    active = true;
+    startedCollapsed = dk.classList.contains('collapsed');
+    sy = e.clientY;
+    sh = dk.getBoundingClientRect().height;
+    res.classList.add('dragging');
+    document.body.style.cursor = 'ns-resize';
+    res.setPointerCapture?.(e.pointerId);
+    e.preventDefault();
   });
   res.addEventListener('pointermove', (e) => {
     if (!active) return;
+    const dy = sy - e.clientY;
+    if (startedCollapsed) {
+      if (dy < 10) return;
+      startedCollapsed = false;
+      if (typeof setDockPanel === 'function' && typeof dockTab === 'function') {
+        setDockPanel(dockTab() || 'scan', true);
+      } else {
+        dk.classList.remove('collapsed');
+      }
+    }
     const maxH = Math.max(240, (dk.parentElement?.clientHeight || window.innerHeight) * 0.88);
-    const nh = Math.max(160, Math.min(maxH, sh + (sy - e.clientY)));
+    const rawH = sh + dy;
+    if (rawH < 68) {
+      if (typeof setDockPanel === 'function' && typeof dockTab === 'function') {
+        setDockPanel(dockTab(), false);
+      } else {
+        dk.classList.add('collapsed');
+      }
+      dk.style.height = '';
+      startedCollapsed = true;
+      sched();
+      return;
+    }
+    const nh = Math.max(110, Math.min(maxH, rawH));
     dk.style.height = Math.round(nh) + 'px';
     if (currentDockTab === 'strat') {
       try { localStorage.setItem('pusulachart_strat_dock_h_v1', String(Math.round(nh))); } catch (_) {}
@@ -27163,7 +27792,8 @@ if ($('#jDockMinBtn')) $('#jDockMinBtn').onclick = () => setDockPanel(dockTab(),
     if (!active) return;
     active = false;
     res.classList.remove('dragging');
-    if (currentDockTab === 'strat') {
+    document.body.style.cursor = '';
+    if (!dk.classList.contains('collapsed') && currentDockTab === 'strat') {
       const h = Math.round(dk.getBoundingClientRect().height);
       if (h >= 160) try { localStorage.setItem('pusulachart_strat_dock_h_v1', String(h)); } catch (_) {}
     }
