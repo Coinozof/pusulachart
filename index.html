@@ -5974,16 +5974,75 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                 <div id="scanAlarmsGrid" class="sc-alarms-grid"></div>
               </div>
               <div id="scanAlarmNameModal" class="sc-name-modal-bg" hidden role="dialog" aria-modal="true" aria-labelledby="scNmTitle">
-                <div class="sc-name-modal">
-                  <h4 id="scNmTitle">🔔 Alarm Kur &amp; Yapay Zeka</h4>
-                  <input type="text" id="scanAlarmNameInput" maxlength="48" placeholder="Alarm adını girin…" autocomplete="off">
-                  <label class="sc-nm-ai-row" title="Radar sütunlarını izleyip AI AL/SAT kararı üretir; AI AL sinyalinde tüm cihazlara bildirim gönderir">
-                    <span>✨ Yapay Zeka (AI) AL/SAT İzleme</span>
-                    <input type="checkbox" id="scanAlarmAiCheck" checked>
-                  </label>
-                  <label for="scanAlarmDescInput" style="font:600 10.5px/1.2 var(--font);color:var(--muted)">Alarm Açıklaması (otomatik Alarm Adı + Parite eklenir, düzenlenebilir)</label>
-                  <textarea id="scanAlarmDescInput" maxlength="240" placeholder="Alarm adı ve parite otomatik eklenir…"></textarea>
-                  <div class="sc-nm-acts">
+                <div class="sc-name-modal" style="width:min(440px,94vw);max-height:86vh;display:flex;flex-direction:column">
+                  <h4 id="scNmTitle" style="margin-bottom:6px">🔔 Alarm Kur &amp; Ayarlar</h4>
+                  <div class="tabbar" id="scNmTabs" style="margin-bottom:8px">
+                    <button type="button" class="on" data-scnm-tab="genel">Genel</button>
+                    <button type="button" data-scnm-tab="ayarlar">Ayarlar &amp; Bildirimler</button>
+                  </div>
+                  <div id="scNmPaneGenel" style="display:flex;flex-direction:column;gap:8px;overflow-y:auto">
+                    <input type="text" id="scanAlarmNameInput" maxlength="48" placeholder="Alarm adını girin…" autocomplete="off">
+                    <label class="sc-nm-ai-row" title="Radar sütunlarını izleyip AI AL/SAT kararı üretir; AI AL sinyalinde tüm cihazlara bildirim gönderir">
+                      <span>✨ Yapay Zeka (AI) AL/SAT İzleme</span>
+                      <input type="checkbox" id="scanAlarmAiCheck" checked>
+                    </label>
+                    <div id="scNmAvwap3xBox" hidden style="padding:8px 9px;border:1px solid rgba(16,185,129,.35);border-radius:8px;background:var(--panel2);display:flex;flex-direction:column;gap:6px">
+                      <strong style="font-size:11px;color:var(--accent)">📐 AVWAP-3X Bot Parametreleri</strong>
+                      <div class="row" style="gap:6px;flex-wrap:nowrap">
+                        <label style="flex:1;font-size:10.5px;color:var(--muted)">#1 <input type="number" id="scNmAv3Len1" class="inp" value="17" min="2" max="150" style="width:100%;height:26px"></label>
+                        <label style="flex:1;font-size:10.5px;color:var(--muted)">#2 <input type="number" id="scNmAv3Len2" class="inp" value="50" min="2" max="150" style="width:100%;height:26px"></label>
+                        <label style="flex:1;font-size:10.5px;color:var(--muted)">#3 <input type="number" id="scNmAv3Len3" class="inp" value="100" min="2" max="150" style="width:100%;height:26px"></label>
+                        <label style="flex:1;font-size:10.5px;color:var(--muted)">Kom% <input type="number" id="scNmAv3Fee" class="inp" value="0.10" min="0" max="1" step="0.02" style="width:100%;height:26px"></label>
+                      </div>
+                      <select id="scNmAv3TpMode" class="sel" style="width:100%;height:28px">
+                        <option value="pure">#3 Karşıt AVWAP (Saf Kural)</option>
+                        <option value="net_1">+%1 Net Kâr / #3 Stop</option>
+                        <option value="net_2">+%2 Net Kâr / #3 Stop</option>
+                        <option value="net_5">+%5 Net Kâr / #3 Stop</option>
+                        <option value="tp1_1_pure">TP1 %1 (½) + #3 Karşıt AVWAP</option>
+                      </select>
+                    </div>
+                    <label for="scanAlarmDescInput" style="font:600 10.5px/1.2 var(--font);color:var(--muted)">Alarm Açıklaması (otomatik Alarm Adı + Parite eklenir, düzenlenebilir)</label>
+                    <textarea id="scanAlarmDescInput" maxlength="240" placeholder="Alarm adı ve parite otomatik eklenir…"></textarea>
+                  </div>
+                  <div id="scNmPaneAyarlar" hidden style="display:flex;flex-direction:column;gap:7px;overflow-y:auto;max-height:52vh;padding-right:2px">
+                    <div style="padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);display:flex;flex-direction:column;gap:5px">
+                      <label class="row" style="justify-content:space-between;cursor:pointer;font-size:11.5px"><b>Süresiz Geçerlilik</b><input id="scNmOpenEnded" type="checkbox" checked></label>
+                      <div id="scNmExpWrap" hidden><input id="scNmExpires" class="inp" type="datetime-local" style="width:100%;height:28px"></div>
+                    </div>
+                    <label class="row" style="justify-content:space-between;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);cursor:pointer;font-size:11.5px"><b>Açılır pencere göster (Pop-up)</b><input id="scNmPop" type="checkbox" checked></label>
+                    <div style="padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);display:flex;flex-direction:column;gap:6px">
+                      <label class="row" style="justify-content:space-between;cursor:pointer;font-size:11.5px"><b>Ses çal</b><input id="scNmSound" type="checkbox" checked></label>
+                      <div class="row" style="gap:5px;flex-wrap:nowrap">
+                        <select id="scNmTone" class="sel" style="flex:1;min-width:0;height:28px">
+                          <option value="ding">Çan (Ding)</option>
+                          <option value="siren">Alarm Sireni</option>
+                          <option value="beep">İnce Bip</option>
+                          <option value="double" selected>Çift Dong</option>
+                          <option value="chime">Klasik Zil</option>
+                          <option value="sentinel">Nöbetçi</option>
+                          <option value="pulse">Yükselen Darbe</option>
+                          <option value="priority">Kritik Zil</option>
+                        </select>
+                        <select id="scNmDur" class="sel" style="width:70px;height:28px">
+                          <option value="1">Tek</option>
+                          <option value="5" selected>5 sn</option>
+                          <option value="10">10 sn</option>
+                        </select>
+                        <button type="button" id="scNmTestSound" class="btn line" style="height:28px;padding:0 8px;font-size:11px;color:var(--accent)">▶ Test</button>
+                      </div>
+                    </div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;font-size:11px">
+                      <label class="row" style="justify-content:space-between;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--panel2);cursor:pointer"><span>Masaüstü</span><input id="scNmDesk" type="checkbox" checked></label>
+                      <label class="row" style="justify-content:space-between;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--panel2);cursor:pointer"><span>Telefon</span><input id="scNmPhone" type="checkbox"></label>
+                      <label class="row" style="justify-content:space-between;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--panel2);cursor:pointer"><span>Telegram</span><input id="scNmTelegram" type="checkbox"></label>
+                      <label class="row" style="justify-content:space-between;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--panel2);cursor:pointer"><span>E-posta</span><input id="scNmEmail" type="checkbox"></label>
+                      <label class="row" style="justify-content:space-between;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--panel2);cursor:pointer"><span>Discord</span><input id="scNmDiscord" type="checkbox"></label>
+                      <label class="row" style="justify-content:space-between;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--panel2);cursor:pointer"><span>Webhook</span><input id="scNmHook" type="checkbox"></label>
+                    </div>
+                    <div id="scNmHookWrap" hidden><input id="scNmHookUrl" class="inp" type="url" placeholder="https://webhook-adresi..." style="width:100%;height:28px"></div>
+                  </div>
+                  <div class="sc-nm-acts" style="margin-top:10px">
                     <button type="button" id="scanAlarmNameCancel">İptal</button>
                     <button type="button" id="scanAlarmNameSave" class="ok">Kaydet</button>
                   </div>
@@ -6806,6 +6865,25 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
           <select id="pcRaeStatus" class="sel" style="width:100%">
             <option value="active">Aktif</option>
             <option value="paused">Duraklatıldı</option>
+          </select>
+        </div>
+      </div>
+      <div id="pcRaeAvwap3xBox" hidden style="padding:9px 10px;border:1px solid rgba(16,185,129,.35);border-radius:8px;background:var(--panel2);display:flex;flex-direction:column;gap:7px">
+        <strong style="font-size:11.5px;color:var(--accent)">📐 AVWAP-3X Bot Parametreleri</strong>
+        <div class="row" style="gap:6px;flex-wrap:nowrap">
+          <label class="tva-field" style="flex:1;margin:0"><span>#1 Uzunluk</span><input id="pcRaeAv3Len1" class="inp" type="number" min="2" max="150" value="17" style="width:100%"></label>
+          <label class="tva-field" style="flex:1;margin:0"><span>#2 Uzunluk</span><input id="pcRaeAv3Len2" class="inp" type="number" min="2" max="150" value="50" style="width:100%"></label>
+          <label class="tva-field" style="flex:1;margin:0"><span>#3 Uzunluk</span><input id="pcRaeAv3Len3" class="inp" type="number" min="2" max="150" value="100" style="width:100%"></label>
+          <label class="tva-field" style="flex:1;margin:0"><span>Kom%</span><input id="pcRaeAv3Fee" class="inp" type="number" min="0" max="1" step="0.02" value="0.10" style="width:100%"></label>
+        </div>
+        <div class="tva-field" style="margin:0">
+          <label for="pcRaeAv3TpMode">Çıkış Modu</label>
+          <select id="pcRaeAv3TpMode" class="sel" style="width:100%">
+            <option value="pure">#3 Karşıt AVWAP (Saf Kural)</option>
+            <option value="net_1">+%1 Net Kâr / #3 Stop</option>
+            <option value="net_2">+%2 Net Kâr / #3 Stop</option>
+            <option value="net_5">+%5 Net Kâr / #3 Stop</option>
+            <option value="tp1_1_pure">TP1 %1 (½) + #3 Karşıt AVWAP</option>
           </select>
         </div>
       </div>
@@ -27550,8 +27628,26 @@ function openRadarAlarmEditDialog(id) {
   $('#pcRaeHook').checked = Boolean(n.hook);
   $('#pcRaeHookUrl').value = n.hookUrl || '';
   $('#pcRaeHookWrap').hidden = !$('#pcRaeHook').checked;
+  const av3Box = $('#pcRaeAvwap3xBox');
+  if (av3Box) {
+    const isAv3 = al.bot === 'AVWAP-3X';
+    av3Box.hidden = !isAv3;
+    if (isAv3) {
+      const l1 = $('#scAvwap3xLen1Inp')?.value || 17;
+      const l2 = $('#scAvwap3xLen2Inp')?.value || 50;
+      const l3 = $('#scAvwap3xLen3Inp')?.value || 100;
+      const fee = $('#scAvwap3xFeePctInp')?.value || 0.10;
+      const tp = $('#scAvwap3xTpModeSel')?.value || 'pure';
+      $('#pcRaeAv3Len1').value = al.avwap3xCfg?.len1 ?? l1;
+      $('#pcRaeAv3Len2').value = al.avwap3xCfg?.len2 ?? l2;
+      $('#pcRaeAv3Len3').value = al.avwap3xCfg?.len3 ?? l3;
+      $('#pcRaeAv3Fee').value = al.avwap3xCfg?.feePct ?? fee;
+      $('#pcRaeAv3TpMode').value = al.avwap3xCfg?.tpMode ?? tp;
+    }
+  }
   if (!dlg.open) dlg.showModal();
 }
+window.pcOpenRadarAlarmEditor = openRadarAlarmEditDialog;
 (() => {
   const dlg = $('#pcRadarAlarmEditDlg');
   if (!dlg) return;
@@ -27613,6 +27709,21 @@ function openRadarAlarmEditDialog(id) {
         }
       }
     };
+    if (!$('#pcRaeAvwap3xBox')?.hidden) {
+      const avCfg = {
+        len1: Math.max(2, Number($('#pcRaeAv3Len1')?.value) || 17),
+        len2: Math.max(2, Number($('#pcRaeAv3Len2')?.value) || 50),
+        len3: Math.max(2, Number($('#pcRaeAv3Len3')?.value) || 100),
+        feePct: Math.max(0, Number($('#pcRaeAv3Fee')?.value) || 0.10),
+        tpMode: $('#pcRaeAv3TpMode')?.value || 'pure'
+      };
+      patch.avwap3xCfg = avCfg;
+      if ($('#scAvwap3xLen1Inp')) { $('#scAvwap3xLen1Inp').value = avCfg.len1; $('#scAvwap3xLen1Inp').dispatchEvent(new Event('change')); }
+      if ($('#scAvwap3xLen2Inp')) { $('#scAvwap3xLen2Inp').value = avCfg.len2; $('#scAvwap3xLen2Inp').dispatchEvent(new Event('change')); }
+      if ($('#scAvwap3xLen3Inp')) { $('#scAvwap3xLen3Inp').value = avCfg.len3; $('#scAvwap3xLen3Inp').dispatchEvent(new Event('change')); }
+      if ($('#scAvwap3xFeePctInp')) { $('#scAvwap3xFeePctInp').value = avCfg.feePct; $('#scAvwap3xFeePctInp').dispatchEvent(new Event('change')); }
+      if ($('#scAvwap3xTpModeSel')) { $('#scAvwap3xTpModeSel').value = avCfg.tpMode; $('#scAvwap3xTpModeSel').dispatchEvent(new Event('change')); }
+    }
     window.pcRadarAlarmBridge.update(pcEditingRadarAlarmId, patch);
     closeDlg();
     renderAlarms();
@@ -32669,6 +32780,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
           <div class="sc-g span4" style="justify-content:space-between;gap:4px" title="${esc(spSummary)}">
             <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0">${esc(spSummary)}</span>
             <span style="display:inline-flex;align-items:center;gap:2px;flex:none">
+              <button type="button" class="sc-alarm-act" data-al-act="edit" title="Alarm ayarlarını düzenle">⚙</button>
               <button type="button" class="sc-alarm-act" data-al-act="check" title="Şimdi tara / kontrol et">▶</button>
               <button type="button" class="sc-alarm-act" data-al-act="toggle" title="${al.active ? 'Duraklat' : 'Etkinleştir'}">${al.active ? '⏸' : '▷'}</button>
               <button type="button" class="sc-alarm-act del" data-al-act="del" title="Alarmı sil">×</button>
@@ -37242,13 +37354,15 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     const rawPnl = isShort ? (Number(row.entry) - exitPrice) * qty : (exitPrice - Number(row.entry)) * qty;
     const feeFrac = Number.isFinite(row.avwapFeeFrac) ? row.avwapFeeFrac : 0.001;
     const fee = (exitPrice * qty) * feeFrac;
+    const detailTxt = closeReason || (isShort ? '#3 Lowest AVWAP (Çıkış)' : '#3 Highest AVWAP (Çıkış)');
     row.status = 'closed';
-    row.reason = closeReason || (isShort ? '#3 Lowest AVWAP (Çıkış)' : '#3 Highest AVWAP (Çıkış)');
+    row.reason = 'exit';
+    row.reasonDetail = detailTxt;
     row.exit = exitPrice;
     row.mark = exitPrice;
     row.t = Date.now();
     row.pnl = Number(((row.realizedPartialPnl || 0) + rawPnl - fee).toFixed(2));
-    row.note = `${row.note ? row.note + ' | ' : ''}Kapanış: ${row.reason} @ ${fmtAiPrice(exitPrice)}`;
+    row.note = `${row.note ? row.note + ' | ' : ''}Kapanış: ${detailTxt} @ ${fmtAiPrice(exitPrice)}`;
     saveState();
     try { if (typeof renderJournal === 'function') renderJournal(); } catch (_) {}
     try { if (typeof notifyAiSimTradeClosed === 'function') notifyAiSimTradeClosed(row); } catch (_) {}
@@ -40375,6 +40489,67 @@ export default {
       descIn.dataset.userEdited = '0';
       descIn.value = '';
     }
+    // Sekmeyi Genel'e sıfırla ve Ayarlar & Bildirimler varsayılanlarını doldur
+    const setNmTab = (tab) => {
+      $$('#scNmTabs [data-scnm-tab]').forEach(b => b.classList.toggle('on', b.dataset.scnmTab === tab));
+      if ($('#scNmPaneGenel')) $('#scNmPaneGenel').hidden = tab !== 'genel';
+      if ($('#scNmPaneAyarlar')) $('#scNmPaneAyarlar').hidden = tab !== 'ayarlar';
+    };
+    setNmTab('genel');
+    if (!nameModal._tabsWired) {
+      nameModal._tabsWired = true;
+      $('#scNmTabs')?.addEventListener('click', (ev) => {
+        const b = ev.target.closest('[data-scnm-tab]');
+        if (b) setNmTab(b.dataset.scnmTab);
+      });
+      $('#scNmOpenEnded')?.addEventListener('change', (ev) => {
+        if ($('#scNmExpWrap')) $('#scNmExpWrap').hidden = Boolean(ev.target.checked);
+      });
+      $('#scNmHook')?.addEventListener('change', (ev) => {
+        if ($('#scNmHookWrap')) $('#scNmHookWrap').hidden = !ev.target.checked;
+      });
+      $('#scNmTestSound')?.addEventListener('click', () => {
+        if (typeof playAlarmSound === 'function') {
+          playAlarmSound($('#scNmTone')?.value || 'double', Number($('#scNmDur')?.value || 5));
+        }
+      });
+    }
+    const isAv3 = (elBot?.value || '') === 'AVWAP-3X';
+    if ($('#scNmAvwap3xBox')) {
+      $('#scNmAvwap3xBox').hidden = !isAv3;
+      if (isAv3) {
+        const cfg = typeof getAvwap3xSettings === 'function' ? getAvwap3xSettings() : { len1:17, len2:50, len3:100, feePct:0.10, tpMode:'pure' };
+        if ($('#scNmAv3Len1')) $('#scNmAv3Len1').value = cfg.len1;
+        if ($('#scNmAv3Len2')) $('#scNmAv3Len2').value = cfg.len2;
+        if ($('#scNmAv3Len3')) $('#scNmAv3Len3').value = cfg.len3;
+        if ($('#scNmAv3Fee')) $('#scNmAv3Fee').value = cfg.feePct;
+        if ($('#scNmAv3TpMode')) $('#scNmAv3TpMode').value = cfg.tpMode || 'pure';
+      }
+    }
+    const defs = typeof window.pcGetAlarmDefaults === 'function' ? window.pcGetAlarmDefaults() : {};
+    const dn = defs.notify || {};
+    const dr = dn.routes || {};
+    const openEnd = defs.openEnded !== false;
+    if ($('#scNmOpenEnded')) $('#scNmOpenEnded').checked = openEnd;
+    if ($('#scNmExpWrap')) $('#scNmExpWrap').hidden = openEnd;
+    if ($('#scNmExpires')) {
+      const expD = new Date(Date.now() + 30 * 864e5);
+      const pad = n => String(n).padStart(2, '0');
+      $('#scNmExpires').value = `${expD.getFullYear()}-${pad(expD.getMonth()+1)}-${pad(expD.getDate())}T${pad(expD.getHours())}:${pad(expD.getMinutes())}`;
+    }
+    if ($('#scNmPop')) $('#scNmPop').checked = dn.pop !== false;
+    if ($('#scNmSound')) $('#scNmSound').checked = dn.sound !== false;
+    if ($('#scNmTone')) $('#scNmTone').value = dn.tone || 'double';
+    if ($('#scNmDur')) $('#scNmDur').value = String(dn.dur || '5');
+    if ($('#scNmDesk')) $('#scNmDesk').checked = dn.desktop !== false;
+    if ($('#scNmPhone')) $('#scNmPhone').checked = Boolean(dr.phone);
+    if ($('#scNmTelegram')) $('#scNmTelegram').checked = Boolean(dr.telegram);
+    if ($('#scNmEmail')) $('#scNmEmail').checked = Boolean(dr.email);
+    if ($('#scNmDiscord')) $('#scNmDiscord').checked = Boolean(dr.discord);
+    if ($('#scNmHook')) $('#scNmHook').checked = Boolean(dn.hook);
+    if ($('#scNmHookUrl')) $('#scNmHookUrl').value = dn.hookUrl || '';
+    if ($('#scNmHookWrap')) $('#scNmHookWrap').hidden = !Boolean(dn.hook);
+    if (isAv3 && !nameInput.value) nameInput.value = 'AVWAP-3X';
     nameModal.hidden = false;
     setTimeout(() => nameInput.focus(), 30);
   }
@@ -40437,8 +40612,45 @@ export default {
       spFn2Lbl: elSpFn2?.value === 'custom:' ? (String(elSpVal?.value || '').trim() + (SP_PCT_OPS.has(elSpOp?.value) ? '%' : SP_LOOKBACK_OPS.has(elSpOp?.value) ? 'm' : '')) : (elSpFn2?.value ? (elSpFn2.selectedOptions[0]?.textContent || '') : ''),
       triggeredCount: 0,
       hits: [],
-      ...(typeof window.pcGetAlarmDefaults === 'function' ? window.pcGetAlarmDefaults() : {})
+      ...(typeof window.pcGetAlarmDefaults === 'function' ? window.pcGetAlarmDefaults() : {}),
+      openEnded: $('#scNmOpenEnded') ? Boolean($('#scNmOpenEnded').checked) : true,
+      expiresAt: ($('#scNmOpenEnded') && !$('#scNmOpenEnded').checked)
+        ? (Number.isFinite(new Date($('#scNmExpires')?.value || '').getTime()) ? new Date($('#scNmExpires').value).getTime() : (Date.now() + 30 * 864e5))
+        : null,
+      notify: {
+        pop: $('#scNmPop') ? Boolean($('#scNmPop').checked) : true,
+        sound: $('#scNmSound') ? Boolean($('#scNmSound').checked) : true,
+        tone: $('#scNmTone')?.value || 'double',
+        dur: String($('#scNmDur')?.value || '5'),
+        desktop: $('#scNmDesk') ? Boolean($('#scNmDesk').checked) : true,
+        hook: Boolean($('#scNmHook')?.checked),
+        hookUrl: Boolean($('#scNmHook')?.checked) ? ($('#scNmHookUrl')?.value || '').trim() : '',
+        routes: {
+          phone: Boolean($('#scNmPhone')?.checked),
+          desktop: $('#scNmDesk') ? Boolean($('#scNmDesk').checked) : true,
+          telegram: Boolean($('#scNmTelegram')?.checked),
+          email: Boolean($('#scNmEmail')?.checked),
+          discord: Boolean($('#scNmDiscord')?.checked),
+          hook: Boolean($('#scNmHook')?.checked)
+        }
+      },
+      ...(elBot?.value === 'AVWAP-3X' ? {
+        avwap3xCfg: {
+          len1: Math.max(2, Number($('#scNmAv3Len1')?.value) || 17),
+          len2: Math.max(2, Number($('#scNmAv3Len2')?.value) || 50),
+          len3: Math.max(2, Number($('#scNmAv3Len3')?.value) || 100),
+          feePct: Math.max(0, Number($('#scNmAv3Fee')?.value) || 0.10),
+          tpMode: $('#scNmAv3TpMode')?.value || 'pure'
+        }
+      } : {})
     };
+    if (al.avwap3xCfg) {
+      if ($('#scAvwap3xLen1Inp')) { $('#scAvwap3xLen1Inp').value = al.avwap3xCfg.len1; $('#scAvwap3xLen1Inp').dispatchEvent(new Event('change')); }
+      if ($('#scAvwap3xLen2Inp')) { $('#scAvwap3xLen2Inp').value = al.avwap3xCfg.len2; $('#scAvwap3xLen2Inp').dispatchEvent(new Event('change')); }
+      if ($('#scAvwap3xLen3Inp')) { $('#scAvwap3xLen3Inp').value = al.avwap3xCfg.len3; $('#scAvwap3xLen3Inp').dispatchEvent(new Event('change')); }
+      if ($('#scAvwap3xFeePctInp')) { $('#scAvwap3xFeePctInp').value = al.avwap3xCfg.feePct; $('#scAvwap3xFeePctInp').dispatchEvent(new Event('change')); }
+      if ($('#scAvwap3xTpModeSel')) { $('#scAvwap3xTpModeSel').value = al.avwap3xCfg.tpMode; $('#scAvwap3xTpModeSel').dispatchEvent(new Event('change')); }
+    }
     radarAlarms.unshift(al);
     saveRadarAlarms();
     renderRadarAlarms();
@@ -40595,6 +40807,8 @@ export default {
         if (al.showScoredOnly) al.open = true;
         saveRadarAlarms();
         renderRadarAlarms();
+      } else if (act === 'edit') {
+        window.pcOpenRadarAlarmEditor?.(al.id);
       } else if (act === 'check') {
         evaluateRadarAlarm(al);
       }
@@ -40740,7 +40954,15 @@ export default {
 
 /* Simulated trades use immutable journal snapshots once the drawing fills. */
 if (!Array.isArray(state.journal)) state.journal = [];
-const journalLabels = {pending:'Giriş bekliyor',open:'Açık',target:'Hedef',stop:'Stop',reverse:'Ters sinyal',exit:'Strateji çıkışı',manual:'Elle kayıt',cancelled:'İptal',paper_close:'Elle kapandı'};
+const journalLabels = {pending:'Giriş bekliyor',open:'Açık',target:'Hedef',stop:'Stop',reverse:'Ters sinyal',exit:'Strateji çıkışı',manual:'Elle kayıt',cancelled:'İptal',paper_close:'Elle kapandı',closed:'Kapandı'};
+function journalStatusLabel(r) {
+  if (!r) return '—';
+  const k = r.reason || r.status;
+  if (k && journalLabels[k]) return journalLabels[k];
+  if (typeof r.reason === 'string' && /avwap|kapan|çıkış|cikis|sinyal|stop/i.test(r.reason)) return 'Strateji çıkışı';
+  if (r.status === 'closed') return 'Strateji çıkışı';
+  return journalLabels[r.status] || 'Açık';
+}
 const journalBackground = new Map();
 let journalView = 'dashboard', journalLayout = 'calendar', journalMonth = '', journalYear = '', journalUnit = '', journalDashSource = 'all';
 let journalNetworkBusy = false, journalNextScan = 0;
@@ -41523,7 +41745,8 @@ function renderJournalRows(trades, filterOpts=null) {
     const dirDiff=trade.side==='SHORT' ? (trade.entry - mark) : (mark - trade.entry);
     const pnl=trade.status==='closed' ? trade.pnl : trade.status==='open' ? (isAiSim ? ((trade.realizedPartialPnl || 0) + dirDiff * (trade.qty || ((trade.value || 100) / (trade.entry || 1)))) : paper ? paperOpenPnl(trade,mark) : journalPnl(trade,mark)) : null;
     const scanShort=isAiSim ? (trade.botTag || 'ARSI') : paper ? (paperTypeNames[trade.kind] || 'Deneme') : trade.source==='indicator' ? (trade.title || 'Göst').slice(0,10) : trade.source==='projection' ? 'L/S' : 'Elle';
-    const status=journalLabels[trade.reason || trade.status] || '—';
+    const status=journalStatusLabel(trade);
+    const statusTip=trade.reasonDetail || (trade.reason && !journalLabels[trade.reason] ? trade.reason : status);
     const unit=esc(trade.quote);
     const qtyTxt=Number.isFinite(trade.qty) ? fmt(trade.qty, trade.qty >= 1 ? 2 : 6) : '—';
     const liveDispPrice=trade.status==='closed' ? (trade.exit ?? mark) : (mark ?? trade.entry);
@@ -41541,7 +41764,7 @@ function renderJournalRows(trades, filterOpts=null) {
       <td><button type="button" class="j-sym-link" data-jsym="${esc(trade.sym)}" data-jtf="${esc(trade.tf || '')}" title="Üstteki grafikte aç">${esc(trade.sym)}</button>${buyTag}${tp1Tag}</td>
       <td>${tfCellHtml}</td>
       <td class="${trade.side==='LONG'?'up':'down'}">${esc(trade.side)}</td>
-      <td>${status}</td>
+      <td title="${esc(statusTip)}">${esc(status)}</td>
       <td class="j-amount ${pnl==null?'':pnl>=0?'up':'down'}">${journalMoney(pnl,unit,true)}${pnlPctTxt}</td>
       ${hasAiSim?`<td class="j-live-price ${pnl==null?'':pnl>=0?'up':'down'}">${price(liveDispPrice,trade.sym)}</td>`:''}
       <td>${price(trade.entry ?? trade.price,trade.sym)}</td>
@@ -41676,7 +41899,7 @@ function renderJournal() {
     const scanOf=(r)=>String(r.botTag || 'ARSI');
     const symOf=(r)=>String(r.sym || '');
     const sideOf=(r)=>String(r.side || '');
-    const statusOf=(r)=>String(journalLabels[r.reason || r.status] || '—');
+    const statusOf=(r)=>journalStatusLabel(r);
     const uniqSort=(arr)=>[...new Set(arr.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'tr'));
     const allScans=uniqSort(aiRows.map(scanOf));
     const allSyms=uniqSort(aiRows.map(symOf));
@@ -42013,7 +42236,7 @@ function exportJournalExcel() {
     const mark=isP ? paperTradeMark(tr) : onChart ? (bars.at(-1)?.c ?? tr.mark) : tr.mark;
     const pnl=tr.status==='closed' ? tr.pnl : tr.status==='open' ? (isP?paperOpenPnl(tr,mark):journalPnl(tr,mark)) : null;
     const srcLabel=tr.source==='ai_sim' ? 'Test Et · Yapay Zeka ($100 Sim)' : isP ? 'Deneme · '+(paperTypeNames[tr.kind]||'') : tr.source==='indicator' ? (tr.title||'Gösterge') : tr.source==='projection' ? 'Long/Short' : 'Elle kayıt';
-    const stLabel=journalLabels[tr.reason || tr.status] || tr.status || '';
+    const stLabel=journalStatusLabel(tr);
     return [
       tr.sym||'', srcLabel, tr.tf||'', tr.side||'', stLabel, ts(tr.t),
       num(pnl), tr.quote||'', num(tr.entry ?? tr.price), ts(tr.entryAt),
