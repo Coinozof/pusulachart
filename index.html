@@ -6779,6 +6779,96 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
   </div>
 </dialog>
 
+<dialog id="pcRadarAlarmEditDlg" aria-labelledby="pcRaeTitle" style="padding:0;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);width:min(480px,94vw);max-height:88vh;box-shadow:0 20px 50px rgba(0,0,0,.45)">
+  <div style="display:flex;flex-direction:column;max-height:88vh">
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--line)">
+      <strong id="pcRaeTitle" style="font-size:14px">⚙️ Alarm Ayarlarını Düzenle</strong>
+      <button type="button" id="pcRaeCloseBtn" class="btn line" style="width:28px;height:28px;padding:0" aria-label="Kapat">×</button>
+    </div>
+    <div style="padding:12px 14px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;flex:1">
+      <div class="tva-field">
+        <label for="pcRaeName">Alarm Adı</label>
+        <input id="pcRaeName" class="inp" type="text" maxlength="80" placeholder="Alarm adı">
+      </div>
+      <div class="tva-field">
+        <label for="pcRaeDesc">Mesaj / Açıklama</label>
+        <textarea id="pcRaeDesc" class="inp" rows="2" style="height:auto;padding:7px 8px;line-height:1.4" placeholder="Alarm tetiklendiğinde gösterilecek açıklama"></textarea>
+      </div>
+      <div class="row" style="gap:8px;flex-wrap:nowrap">
+        <div class="tva-field" style="flex:1;min-width:0">
+          <label for="pcRaeTf">Zaman Dilimi</label>
+          <select id="pcRaeTf" class="sel" style="width:100%"></select>
+        </div>
+        <div class="tva-field" style="width:138px">
+          <label for="pcRaeStatus">Durum</label>
+          <select id="pcRaeStatus" class="sel" style="width:100%">
+            <option value="active">Aktif</option>
+            <option value="paused">Duraklatıldı</option>
+          </select>
+        </div>
+      </div>
+      <div style="padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);display:flex;flex-direction:column;gap:7px">
+        <label class="row" style="justify-content:space-between;cursor:pointer">
+          <b>Süresiz Geçerlilik</b>
+          <input id="pcRaeOpenEnded" type="checkbox">
+        </label>
+        <div id="pcRaeExpWrap" class="tva-field" style="margin:0">
+          <label for="pcRaeExpires">Bitiş Tarihi ve Saati</label>
+          <input id="pcRaeExpires" class="inp" type="datetime-local" style="width:100%">
+        </div>
+      </div>
+      <div style="font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;margin-top:2px">Bildirim Kanalları</div>
+      <label class="pop-item" style="background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;display:flex;align-items:center;justify-content:space-between;cursor:pointer">
+        <span><b>Açılır pencere göster (Pop-up)</b><small style="display:block;color:var(--muted);font-size:10.5px">Ekranda anlık alarm bildirim kartı açılır</small></span>
+        <input id="pcRaePop" type="checkbox">
+      </label>
+      <div style="padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);display:flex;flex-direction:column;gap:7px">
+        <label class="row" style="justify-content:space-between;cursor:pointer">
+          <b>Ses çal</b>
+          <input id="pcRaeSound" type="checkbox">
+        </label>
+        <div class="row" style="gap:6px;flex-wrap:nowrap">
+          <select id="pcRaeTone" class="sel" style="flex:1;min-width:0">
+            <option value="ding">Çan (Ding)</option>
+            <option value="siren">Alarm Sireni</option>
+            <option value="beep">İnce Bip</option>
+            <option value="double">Çift Dong</option>
+            <option value="chime">Klasik Zil</option>
+            <option value="sentinel">Nöbetçi</option>
+            <option value="pulse">Yükselen Darbe</option>
+            <option value="priority">Kritik Zil</option>
+          </select>
+          <select id="pcRaeDur" class="sel" style="width:76px">
+            <option value="1">Tek</option>
+            <option value="5">5 sn</option>
+            <option value="10">10 sn</option>
+          </select>
+          <button type="button" id="pcRaeTestSound" class="btn line tva-compact" style="height:28px;padding:0 8px;color:var(--accent)">▶ Test</button>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+        <label class="pop-item" style="background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 9px;display:flex;align-items:center;justify-content:space-between;cursor:pointer"><span>Masaüstü</span><input id="pcRaeDesk" type="checkbox"></label>
+        <label class="pop-item" style="background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 9px;display:flex;align-items:center;justify-content:space-between;cursor:pointer"><span>Telefon</span><input id="pcRaePhone" type="checkbox"></label>
+        <label class="pop-item" style="background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 9px;display:flex;align-items:center;justify-content:space-between;cursor:pointer"><span>Telegram</span><input id="pcRaeTelegram" type="checkbox"></label>
+        <label class="pop-item" style="background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 9px;display:flex;align-items:center;justify-content:space-between;cursor:pointer"><span>E-posta</span><input id="pcRaeEmail" type="checkbox"></label>
+        <label class="pop-item" style="background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 9px;display:flex;align-items:center;justify-content:space-between;cursor:pointer"><span>Discord</span><input id="pcRaeDiscord" type="checkbox"></label>
+        <label class="pop-item" style="background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 9px;display:flex;align-items:center;justify-content:space-between;cursor:pointer"><span>Webhook</span><input id="pcRaeHook" type="checkbox"></label>
+      </div>
+      <div id="pcRaeHookWrap" class="tva-field" style="margin:0">
+        <label for="pcRaeHookUrl">Webhook URL (HTTPS)</label>
+        <input id="pcRaeHookUrl" class="inp" type="url" placeholder="https://...">
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;border-top:1px solid var(--line);background:var(--panel2)">
+      <button type="button" id="pcRaeOpenRadarBtn" class="btn line" style="font-size:11.5px">📡 Radar Panelinde Aç</button>
+      <div class="row" style="gap:6px">
+        <button type="button" id="pcRaeCancelBtn" class="btn line">İptal</button>
+        <button type="button" id="pcRaeSaveBtn" class="btn solid">Kaydet</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
 <div id="tvAlarmModal" class="modal-bg hidden" aria-modal="true" role="dialog">
   <div class="modal" style="max-width:480px">
     <div class="modal-hdr">
@@ -25968,7 +26058,7 @@ function renderAlarms() {
         </div>
         <div class="tva-actions">
           <button class="tva-btn" data-alact="toggle" data-alid="${esc(a.id)}" data-alorigin="${a.origin}" title="${a.status==='active'?'Duraklat':'Başlat / Yeniden Aktifleştir'}">${a.status==='active'?'⏸':'▶'}</button>
-          <button class="tva-btn" data-alact="edit" data-alid="${esc(a.id)}" data-alorigin="${a.origin}" title="${a.origin==='radar'?'Radar Panelinde Aç':'Düzenle'}">⚙</button>
+          <button class="tva-btn" data-alact="edit" data-alid="${esc(a.id)}" data-alorigin="${a.origin}" title="Ayarları Düzenle">⚙</button>
           <button class="tva-btn" data-alact="clone" data-alid="${esc(a.id)}" data-alorigin="${a.origin}" title="Kopyala">⧉</button>
           <button class="tva-btn danger" data-alact="del" data-alid="${esc(a.id)}" data-alorigin="${a.origin}" title="Sil">✕</button>
         </div>
@@ -27180,6 +27270,116 @@ $('#alClearDoneBtn').onclick = () => {
   window.pcRadarAlarmBridge?.clearDone?.();
   saveState(); renderAlarms(); sched();
 };
+let pcEditingRadarAlarmId = null;
+function pcFmtDatetimeLocal(ts) {
+  const d = new Date(Number.isFinite(ts) && ts > 0 ? ts : (Date.now() + 30 * 864e5));
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+function openRadarAlarmEditDialog(id) {
+  const al = window.pcRadarAlarmBridge?.get?.(id);
+  const dlg = $('#pcRadarAlarmEditDlg');
+  if (!al || !dlg) return;
+  pcEditingRadarAlarmId = id;
+  const def = typeof window.pcGetAlarmDefaults === 'function' ? window.pcGetAlarmDefaults() : {};
+  const n = { ...(def.notify || {}), ...(al.notify || {}) };
+  const routes = { ...(def.notify?.routes || {}), ...(al.notify?.routes || {}) };
+  $('#pcRaeTitle').textContent = `⚙️ Alarm Ayarlarını Düzenle · ${al.name || al.bot || 'Tarama'}`;
+  $('#pcRaeName').value = al.name || '';
+  $('#pcRaeDesc').value = al.desc || '';
+  const tfSel = $('#pcRaeTf');
+  if (tfSel) {
+    tfSel.innerHTML = `<option value="">Oto TF (Haftalık / Parite Bazlı)</option>` +
+      ALL_TFS.map(tf => `<option value="${esc(tf.k)}">${esc(tf.lbl)} (${esc(tf.k)})</option>`).join('');
+    tfSel.value = al.tf || '';
+  }
+  $('#pcRaeStatus').value = (al.active !== false && !al.expired) ? 'active' : 'paused';
+  const isOpenEnded = Boolean(al.openEnded);
+  $('#pcRaeOpenEnded').checked = isOpenEnded;
+  $('#pcRaeExpires').value = pcFmtDatetimeLocal(al.expiresAt || (Date.now() + 30 * 864e5));
+  $('#pcRaeExpWrap').hidden = isOpenEnded;
+  $('#pcRaePop').checked = n.pop !== false;
+  $('#pcRaeSound').checked = n.sound !== false;
+  $('#pcRaeTone').value = n.tone || 'double';
+  $('#pcRaeDur').value = String(n.dur || '5');
+  $('#pcRaeDesk').checked = Boolean(n.desktop);
+  $('#pcRaePhone').checked = Boolean(routes.phone);
+  $('#pcRaeTelegram').checked = Boolean(routes.telegram);
+  $('#pcRaeEmail').checked = Boolean(routes.email);
+  $('#pcRaeDiscord').checked = Boolean(routes.discord);
+  $('#pcRaeHook').checked = Boolean(n.hook);
+  $('#pcRaeHookUrl').value = n.hookUrl || '';
+  $('#pcRaeHookWrap').hidden = !$('#pcRaeHook').checked;
+  if (!dlg.open) dlg.showModal();
+}
+(() => {
+  const dlg = $('#pcRadarAlarmEditDlg');
+  if (!dlg) return;
+  const closeDlg = () => { if (dlg.open) dlg.close(); pcEditingRadarAlarmId = null; };
+  $('#pcRaeCloseBtn')?.addEventListener('click', closeDlg);
+  $('#pcRaeCancelBtn')?.addEventListener('click', closeDlg);
+  $('#pcRaeOpenEnded')?.addEventListener('change', (e) => {
+    $('#pcRaeExpWrap').hidden = Boolean(e.target.checked);
+  });
+  $('#pcRaeHook')?.addEventListener('change', (e) => {
+    $('#pcRaeHookWrap').hidden = !e.target.checked;
+  });
+  $('#pcRaeTestSound')?.addEventListener('click', () => {
+    if (typeof playAlarmSound === 'function') {
+      playAlarmSound($('#pcRaeTone')?.value || 'double', Number($('#pcRaeDur')?.value || 5));
+    }
+  });
+  $('#pcRaeOpenRadarBtn')?.addEventListener('click', () => {
+    const targetId = pcEditingRadarAlarmId;
+    closeDlg();
+    if (alarmCenter?.open) alarmCenter.close();
+    if (targetId) window.pcRadarAlarmBridge?.open?.(targetId);
+  });
+  $('#pcRaeSaveBtn')?.addEventListener('click', () => {
+    if (!pcEditingRadarAlarmId || !window.pcRadarAlarmBridge?.update) return;
+    const hookOn = Boolean($('#pcRaeHook')?.checked);
+    const hookUrl = ($('#pcRaeHookUrl')?.value || '').trim();
+    if (hookOn && !/^https:\/\/.+/i.test(hookUrl)) {
+      if (typeof toast === 'function') toast('Webhook için geçerli bir HTTPS adresi girin.');
+      $('#pcRaeHookUrl')?.focus();
+      return;
+    }
+    const openEnded = Boolean($('#pcRaeOpenEnded')?.checked);
+    const expMs = new Date($('#pcRaeExpires')?.value || '').getTime();
+    const isActive = ($('#pcRaeStatus')?.value || 'active') === 'active';
+    const patch = {
+      name: ($('#pcRaeName')?.value || '').trim() || 'Tarama Alarmı',
+      desc: ($('#pcRaeDesc')?.value || '').trim(),
+      tf: $('#pcRaeTf')?.value || '',
+      active: isActive,
+      expired: false,
+      openEnded,
+      expiresAt: openEnded ? null : (Number.isFinite(expMs) && expMs > Date.now() ? expMs : (Date.now() + 30 * 864e5)),
+      notify: {
+        pop: Boolean($('#pcRaePop')?.checked),
+        sound: Boolean($('#pcRaeSound')?.checked),
+        tone: $('#pcRaeTone')?.value || 'double',
+        dur: String($('#pcRaeDur')?.value || '5'),
+        desktop: Boolean($('#pcRaeDesk')?.checked),
+        hook: hookOn,
+        hookUrl: hookOn ? hookUrl : '',
+        routes: {
+          phone: Boolean($('#pcRaePhone')?.checked),
+          desktop: Boolean($('#pcRaeDesk')?.checked),
+          telegram: Boolean($('#pcRaeTelegram')?.checked),
+          email: Boolean($('#pcRaeEmail')?.checked),
+          discord: Boolean($('#pcRaeDiscord')?.checked),
+          hook: hookOn
+        }
+      }
+    };
+    window.pcRadarAlarmBridge.update(pcEditingRadarAlarmId, patch);
+    closeDlg();
+    renderAlarms();
+    if (typeof toast === 'function') toast('Alarm ayarları kaydedildi.');
+  });
+})();
+
 $('#alList').addEventListener('click', (e) => {
   const act = e.target.closest('[data-alact]');
   if (act) {
@@ -27188,7 +27388,7 @@ $('#alList').addEventListener('click', (e) => {
     if (origin === 'radar' && window.pcRadarAlarmBridge) {
       if (op === 'del') window.pcRadarAlarmBridge.remove(id);
       else if (op === 'toggle') window.pcRadarAlarmBridge.toggle(id);
-      else if (op === 'edit') { alarmCenter.close(); window.pcRadarAlarmBridge.open(id); }
+      else if (op === 'edit') { openRadarAlarmEditDialog(id); return; }
       else if (op === 'clone') window.pcRadarAlarmBridge.clone(id);
       renderAlarms();
       return;
@@ -38306,12 +38506,17 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
           ? `Ek ${trade.side === 'SHORT' ? 'Satış' : 'Alım'} Emri (${trade.buyCount}/${trade.maxBuys || 3})`
           : `${trade.side === 'SHORT' ? 'Short' : 'Long'} Giriş Emri Verildi`;
         const orderDesc = `${orderLabel} · ${al.desc || al.name || 'Bot'}`;
+        const soundOn = al.notify?.sound !== false;
+        const popOn = al.notify?.pop !== false;
+        if (soundOn && al.notify?.tone && typeof playAlarmSound === 'function') {
+          try { playAlarmSound(al.notify.tone, Number(al.notify.dur || 5)); } catch (_) {}
+        }
         if (armedRowAlarms.length) {
           for (const ra of armedRowAlarms) {
-            broadcastAllDevicesAlarm(ra.name || al.name, h.sym, ra.message || orderDesc, ev, ra.id, { playSound: true });
+            broadcastAllDevicesAlarm(ra.name || al.name, h.sym, ra.message || orderDesc, ev, ra.id, { playSound: soundOn, popup: popOn });
           }
         } else {
-          broadcastAllDevicesAlarm(al.name, h.sym, orderDesc, ev, `${trade.id}_b${trade.buyCount || 1}`, { playSound: true });
+          broadcastAllDevicesAlarm(al.name, h.sym, orderDesc, ev, `${trade.id}_b${trade.buyCount || 1}`, { playSound: soundOn, popup: popOn });
         }
       }
     }
@@ -40003,6 +40208,17 @@ export default {
 
   window.pcRadarAlarmBridge = {
     list: () => radarAlarms.slice(),
+    get: (id) => radarAlarms.find(x => x.id === id) || null,
+    update: (id, patch) => {
+      const al = radarAlarms.find(x => x.id === id);
+      if (!al || !patch) return false;
+      Object.assign(al, patch);
+      saveRadarAlarms();
+      renderRadarAlarms();
+      window.pcRefreshAlarmCenter?.();
+      if (al.active !== false && !al.expired) evaluateRadarAlarm(al);
+      return true;
+    },
     activeCount: () => radarAlarms.filter(a => a && a.active !== false && !a.expired).length,
     toggle: (id) => {
       const al = radarAlarms.find(x => x.id === id);
