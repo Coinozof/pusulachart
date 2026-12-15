@@ -5861,7 +5861,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                   <div class="sc-ai-perf-head">
                     <div>
                       <strong>🔀 AVWAP-2X BOT — #1/#2 AVWAP Yapısı &amp; Otomatik Zaman Dilimi Seçici</strong>
-                      <span class="sc-ai-perf-sub">#1 Lowest &gt; #2 Lowest (tersi yokken) → LONG | Kapanış: #1 Highest &lt; #2 Highest · Tersi SHORT · Pariteye göre 12 TF otomatik tarar ve en iyi TF'yi seçer</span>
+                      <span class="sc-ai-perf-sub">#1 Lowest &gt; #2 Lowest (tersi yokken) → LONG | Çıkış: #1 Highest &lt; #2 Highest VEYA #1 Highest &gt; #3 Highest · Tersi SHORT · 12 TF oto-tarama</span>
                     </div>
                     <div class="sc-ai-perf-actions">
                       <label class="sc-ai-ctl-lbl" title="#1 AVWAP Uzunluğu (Varsayılan: 17)">
@@ -5869,6 +5869,9 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                       </label>
                       <label class="sc-ai-ctl-lbl" title="#2 AVWAP Uzunluğu (Varsayılan: 50)">
                         #2 <input type="number" id="scAvwap2xLen2Inp" class="sc-ai-ctl-num" value="50" min="2" max="150" style="width:42px">
+                      </label>
+                      <label class="sc-ai-ctl-lbl" title="#3 AVWAP Uzunluğu (Varsayılan: 100)">
+                        #3 <input type="number" id="scAvwap2xLen3Inp" class="sc-ai-ctl-num" value="100" min="2" max="150" style="width:46px">
                       </label>
                       <label class="sc-ai-ctl-lbl" title="Gidiş-dönüş komisyon (%)">
                         Kom% <input type="number" id="scAvwap2xFeePctInp" class="sc-ai-ctl-num" value="0.10" min="0" max="1" step="0.02" style="width:46px">
@@ -37304,8 +37307,9 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   function getAvwap2xSettings() {
     const len1 = Math.max(2, Math.min(150, parseInt($('#scAvwap2xLen1Inp')?.value || '17', 10) || 17));
     const len2 = Math.max(2, Math.min(150, parseInt($('#scAvwap2xLen2Inp')?.value || '50', 10) || 50));
+    const len3 = Math.max(2, Math.min(150, parseInt($('#scAvwap2xLen3Inp')?.value || '100', 10) || 100));
     const feePct = Math.max(0, Math.min(1.0, parseFloat($('#scAvwap2xFeePctInp')?.value ?? '0.10') || 0.10));
-    return { len1, len2, feePct };
+    return { len1, len2, len3, feePct };
   }
 
   function runAvwap2xCore(barsArr, opts = {}) {
@@ -37314,7 +37318,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     const n = barsArr.length;
     const closes = barsArr.map(b => Number(b.c));
     const feePctVal = Math.max(0, Number(cfg.feePct) || 0);
-    const av = avwap3xCalcAll6(barsArr, cfg.len1, cfg.len2, 100);
+    const av = avwap3xCalcAll6(barsArr, cfg.len1, cfg.len2, cfg.len3);
 
     function barTs(i) {
       const b = barsArr[i];
@@ -37345,29 +37349,33 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
 
     for (let i = startIdx; i < n; i++) {
       const c = closes[i];
-      const l1 = av.m1.botL[i], l2 = av.m2.botL[i];
-      const h1 = av.m1.topH[i], h2 = av.m2.topH[i];
+      const l1 = av.m1.botL[i], l2 = av.m2.botL[i], l3 = av.m3.botL[i];
+      const h1 = av.m1.topH[i], h2 = av.m2.topH[i], h3 = av.m3.topH[i];
       const bullStruct = Boolean(av.l1Vis[i] && av.l2Vis[i] && Number.isFinite(l1) && Number.isFinite(l2) && l1 > l2);
       const bearStruct = Boolean(av.h1Vis[i] && av.h2Vis[i] && Number.isFinite(h1) && Number.isFinite(h2) && h1 < h2);
+      const h1AboveH3 = Boolean(av.h1Vis[i] && av.h3Vis[i] && Number.isFinite(h1) && Number.isFinite(h3) && h1 > h3);
+      const l1BelowL3 = Boolean(av.l1Vis[i] && av.l3Vis[i] && Number.isFinite(l1) && Number.isFinite(l3) && l1 < l3);
       const longEntry = bullStruct && !bearStruct;
       const shortEntry = bearStruct && !bullStruct;
 
       if (i === n - 1) {
-        lastEval = { price: c, l1, l2, h1, h2, bullStruct, bearStruct, longEntry, shortEntry };
+        lastEval = { price: c, l1, l2, l3, h1, h2, h3, bullStruct, bearStruct, h1AboveH3, l1BelowL3, longEntry, shortEntry };
       }
 
       if (pos === 1) {
-        if (bearStruct) {
+        if (bearStruct || h1AboveH3) {
           const pnlPct = ((c - entryPrice) / entryPrice) * 100 - feePctVal;
-          recordClose('LONG', c, barTs(i), pnlPct, '#1 Highest < #2 Highest (Kapanış)');
+          const exitReason = bearStruct ? '#1 Highest < #2 Highest (Kapanış)' : '#1 Highest > #3 Highest (Kapanış)';
+          recordClose('LONG', c, barTs(i), pnlPct, exitReason);
           pos = 0;
           if (shortEntry) { pos = -1; entryPrice = c; entryTime = barTs(i); shortCnt++; }
           continue;
         }
       } else if (pos === -1) {
-        if (bullStruct) {
+        if (bullStruct || l1BelowL3) {
           const pnlPct = ((entryPrice - c) / entryPrice) * 100 - feePctVal;
-          recordClose('SHORT', c, barTs(i), pnlPct, '#1 Lowest > #2 Lowest (Kapanış)');
+          const exitReason = bullStruct ? '#1 Lowest > #2 Lowest (Kapanış)' : '#1 Lowest < #3 Lowest (Kapanış)';
+          recordClose('SHORT', c, barTs(i), pnlPct, exitReason);
           pos = 0;
           if (longEntry) { pos = 1; entryPrice = c; entryTime = barTs(i); longCnt++; }
           continue;
@@ -37603,8 +37611,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       }
 
       if (bodyEl && wrapEl) {
-        wrapEl.hidden = false;
-        if (toggleBtn) { toggleBtn.hidden = false; toggleBtn.classList.add('on'); }
+        wrapEl.hidden = true;
+        if (toggleBtn) { toggleBtn.hidden = false; toggleBtn.classList.remove('on'); }
         bodyEl.innerHTML = ranked.map((item, idx) => {
           const r = item.res;
           const col = r.netUsd >= 0 ? 'var(--up)' : 'var(--down)';
@@ -37679,7 +37687,6 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       }
       populateAvwap2xOptSymbols();
       renderAvwap2xPerfPanel();
-      if (!avwap2xLastOptRanked.length) runAvwap2xAutoTfScanner();
     }
   });
 
@@ -37913,10 +37920,10 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         const ev2x = h?.avwap2xEval;
         if (!ev2x || !Number.isFinite(ev2x.price)) continue;
         const openRow = (state.trades || []).find(t => t && t.status === 'open' && t.botTag === 'AVWAP-2X' && String(t.sym || '').toUpperCase() === String(h.sym || '').toUpperCase());
-        if (openRow && openRow.side === 'LONG' && ev2x.bearStruct) {
-          closeAvwapCzfOpenTrade(h.sym, ev2x.price, '#1 Highest < #2 Highest (LONG Kapanış)');
-        } else if (openRow && openRow.side === 'SHORT' && ev2x.bullStruct) {
-          closeAvwapCzfOpenTrade(h.sym, ev2x.price, '#1 Lowest > #2 Lowest (SHORT Kapanış)');
+        if (openRow && openRow.side === 'LONG' && (ev2x.bearStruct || ev2x.h1AboveH3)) {
+          closeAvwapCzfOpenTrade(h.sym, ev2x.price, ev2x.bearStruct ? '#1 Highest < #2 Highest (LONG Kapanış)' : '#1 Highest > #3 Highest (LONG Kapanış)');
+        } else if (openRow && openRow.side === 'SHORT' && (ev2x.bullStruct || ev2x.l1BelowL3)) {
+          closeAvwapCzfOpenTrade(h.sym, ev2x.price, ev2x.bullStruct ? '#1 Lowest > #2 Lowest (SHORT Kapanış)' : '#1 Lowest < #3 Lowest (SHORT Kapanış)');
         }
       }
     }
