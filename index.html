@@ -10147,7 +10147,7 @@ function clearChartCursor() {
   cursorFrame=0; repaintCursor=null;
   clearCursorInk();
 }
-const chartOpeningBudget = 4;
+const chartOpeningBudget = 18;
 let openingChart=-1, chartRevision=0, openingAttemptAt=null;
 let stagedChart=null, stagedChartCanvas=null, scheduledChartDraw=false;
 
@@ -11223,7 +11223,7 @@ function* drawChart() {
   const h=scheduledChartDraw && chartSize ? chartSize.height : cv.clientHeight;
   if (!w || !h || !bars.length) { clearChartCursor(); updateMagnetIndicator(null); chartEventRender(null); return; }
   yield;
-  const dpr = Math.min(2, Math.max(window.devicePixelRatio || 1, 2));
+  const dpr = Math.min(3, Math.max(window.devicePixelRatio || 1, 2.5));
   const target=ctx.canvas, pixelWidth=Math.round(w*dpr), pixelHeight=Math.round(h*dpr);
   if (target.width!==pixelWidth || target.height!==pixelHeight) {
     target.width=pixelWidth;
@@ -11768,11 +11768,15 @@ function* drawChart() {
     }
     const wickOn = state.set.wickOn !== false, bodyOn = state.set.bodyOn !== false, borderOn = state.set.borderOn !== false;
     const barColors = pineList.map(({out})=>out.bc).filter(colors=>colors?.length);
-    const baseWid = Math.max(1, Math.floor(bw * (isFootprint ? 0.24 : 0.72))), tick = Math.max(2, bw * 0.32);
+    const rawBaseWid = Math.max(1, Math.floor(bw * (isFootprint ? 0.24 : 0.74)));
+    const baseWid = isFootprint ? rawBaseWid : (rawBaseWid <= 1 ? 1 : (rawBaseWid % 2 === 0 ? rawBaseWid - 1 : rawBaseWid));
+    const tick = Math.max(2, bw * 0.32);
     const wicks = new Map(), bodies = [];
     ctx.lineWidth = 1;
+    ctx.lineCap = 'butt';
+    ctx.lineJoin = 'miter';
     for (let i = i0; i <= i1; i++) {
-      if (i>i0 && (i-i0)%24===0) yield;
+      if (i>i0 && (i-i0)%180===0) yield;
       const b = disp[i], x = xOf(i);
       const prevClose = i > 0 ? disp[i - 1].c : b.o;
       const isUp = hollow ? (b.c >= prevClose) : ((state.set.pcColor && i > 0) ? b.c >= prevClose : b.c >= b.o);
@@ -11782,40 +11786,47 @@ function* drawChart() {
         const candidate = colors[i];
         if (typeof candidate === 'string' && candidate && candidate !== 'NaN') pineColor = candidate;
       }
-      const col = pineColor || (isUp ? up : dn), yo = y(b.o), yc = y(b.c), yh = y(b.h), yl = y(b.l);
-      const wickX = Math.round(x)+.5;
+      const col = pineColor || (isUp ? up : dn), yo = y(b.o), yc = y(b.c), yh = Math.round(y(b.h)), yl = Math.round(y(b.l));
+      const cxPx = Math.round(x);
       if (barType) {
+        const barWickX = cxPx + 0.5;
         ctx.strokeStyle = col;
-        ctx.beginPath(); ctx.moveTo(wickX,yh); ctx.lineTo(wickX,yl);
-        ctx.moveTo(x-tick,yo); ctx.lineTo(x,yo); ctx.moveTo(x,yc); ctx.lineTo(x+tick,yc); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(barWickX,yh); ctx.lineTo(barWickX,yl);
+        ctx.moveTo(cxPx-tick,Math.round(yo)+0.5); ctx.lineTo(barWickX,Math.round(yo)+0.5);
+        ctx.moveTo(barWickX,Math.round(yc)+0.5); ctx.lineTo(cxPx+tick,Math.round(yc)+0.5); ctx.stroke();
         continue;
       }
-      const curWid = volCandle ? Math.max(2, Math.min(Math.floor(bw * 1.12), Math.round(baseWid * Math.max(0.32, Math.min(1.65, (b.v || avgVol) / avgVol))))) : baseWid;
+      const rawCurWid = volCandle ? Math.max(1, Math.min(Math.floor(bw * 1.12), Math.round(baseWid * Math.max(0.32, Math.min(1.65, (b.v || avgVol) / avgVol))))) : baseWid;
+      const curWid = isFootprint ? rawCurWid : (rawCurWid <= 1 ? 1 : (rawCurWid % 2 === 0 ? rawCurWid - 1 : rawCurWid));
+      const bodyLeft = isFootprint ? (cxPx - curWid - 1) : (cxPx - ((curWid - 1) >> 1));
+      const wickX = isFootprint ? (Math.round(bodyLeft + curWid * 0.5) + 0.5) : (cxPx + 0.5);
+      const bodyTop = Math.round(Math.min(yo, yc));
+      const bodyBot = Math.round(Math.max(yo, yc));
+      const bodyH = Math.max(1, bodyBot - bodyTop);
       const side = isUp ? 'Up' : 'Dn';
       if (wickOn) {
         const color = pineColor || state.set['wick'+side] || col;
         if (!wicks.has(color)) wicks.set(color,[]);
         wicks.get(color).push(wickX,yh,yl);
       }
-      bodies.push({left:Math.round(x - (isFootprint ? curWid + 1 : curWid/2)),width:curWid,top:Math.min(yo,yc),height:Math.max(1,Math.abs(yc-yo)),hollow:isHollowBody,
-        body:pineColor || state.set['body'+side] || col,border:pineColor || state.set['border'+side] || col, bar:b, cx:x, yh, yl});
+      bodies.push({left:bodyLeft,width:curWid,top:bodyTop,height:bodyH,hollow:isHollowBody,
+        body:pineColor || state.set['body'+side] || col,border:pineColor || state.set['border'+side] || col, bar:b, cx:cxPx + 0.5, yh, yl});
     }
     for (const [color,points] of wicks) {
-      yield;
       ctx.strokeStyle = color; ctx.beginPath();
       for (let i=0;i<points.length;i+=3) {
-        if (i && i%72===0) yield;
+        if (i && i%360===0) yield;
         ctx.moveTo(points[i],points[i+1]); ctx.lineTo(points[i],points[i+2]);
       }
       ctx.stroke();
     }
     for (let index=0;index<bodies.length;index++) {
-      if (index && index%24===0) yield;
+      if (index && index%180===0) yield;
       const candle=bodies[index];
       if (!candle.hollow && bodyOn) {
         ctx.fillStyle = candle.body; ctx.fillRect(candle.left,candle.top,candle.width,candle.height);
       }
-      if (candle.hollow || (borderOn && candle.width>3)) {
+      if (candle.hollow || (borderOn && candle.width>=3)) {
         ctx.strokeStyle = candle.border;
         ctx.strokeRect(candle.left+.5,candle.top+.5,Math.max(1,candle.width-1),Math.max(1,candle.height-1));
       }
@@ -15735,7 +15746,7 @@ function bindSplitChart(cell,index) {
 function paintSplitPreview(canvas, data, css, slot, pane) {
   const w = canvas.clientWidth, h = canvas.clientHeight;
   if (!w || !h) return;
-  const dpr = Math.min(2, Math.max(window.devicePixelRatio || 1, 2)), width = Math.round(w*dpr), height = Math.round(h*dpr);
+  const dpr = Math.min(3, Math.max(window.devicePixelRatio || 1, 2.5)), width = Math.round(w*dpr), height = Math.round(h*dpr);
   if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
   const cx = canvas.getContext('2d'), colors = state.set;
   const theme = name => css.getPropertyValue(name).trim();
@@ -17154,11 +17165,18 @@ function pickSym(x, paneView = null) {
   syncSplitMarkets();
   ++chartRangeRequest;
   const loading=loadBars(paneView);
-  saveState();
   symq.value = curSym.s;
   updateTopSessionDot();
   closeAllPops();
-  selectedDrawId = null; renderFloatBar(); renderLeftTools(); renderWatchlist(); renderObjTree(); renderAlarms();
+  selectedDrawId = null;
+  requestAnimationFrame(() => {
+    saveState();
+    renderFloatBar();
+    renderLeftTools();
+    renderWatchlist();
+    renderObjTree();
+    renderAlarms();
+  });
   return loading;
 }
 function updateTopSessionDot() {
@@ -17396,8 +17414,8 @@ function setTimeframe(k) {
   syncSplitMarkets();
   closeAllPops();
   const loading = loadBars();
-  saveState();
   renderTfs();
+  requestAnimationFrame(() => { saveState(); });
   const chartRequest = loadSeq;
   loading.then(()=>{
     const scan = () => { if (chartRequest===loadSeq) scanWatchlistSignals(true); };
