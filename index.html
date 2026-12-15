@@ -9847,7 +9847,7 @@ const DEF_STATE = {
     navMode: 'always', paneBtn: 'hover', scaleBtns: 'hover', curLabel: 'always', overlap: false, indLabels: 'value', symLabel: 'both',
     trade: { buySell: false, oneClick: false, fillSound: false, fillVol: 40, sound: 'clock', rejOnly: false, pos: true, flip: true, ctrl: 'hover', draft: false },
     alarmSound: true, alarmPopup: true, alarmCol: '#f59e0b', alarmStyle: 'dashed',
-    ev: { econ:false, news:false, earn:false, div:false, split:false, econMode:'filters',
+    ev: { econ:true, news:true, earn:false, div:false, split:false, econMode:'filters',
       econLevels:null, calendarIds:[], calendarSound:true, newsLevels:{high:true,med:true,low:true} } }, lockDraw: false, wlHiddenLists: [],
   favLists: [
     { id:'fl_kripto', name:'KRİPTO', pairs:['BTCUSDT','ETHUSDT','SOLUSDT','BNBUSDT','XRPUSDT','HUMAUSDT'] },
@@ -12470,24 +12470,104 @@ function* drawChart() {
     ctx.strokeStyle = cLine; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(0, axisY); ctx.lineTo(pw, axisY); ctx.moveTo(0, rowSplitY); ctx.lineTo(pw, rowSplitY); ctx.stroke();
 
-    const PC_AXIS_EVS = [
-      { rel: 0.20, kind: 'calendar', col: '#FACC15', tag: 'EKO TAKVİM',    title: 'ABD TÜFE (Yıllık)',           detail: 'Açıklanan %2.7 · Beklenti %2.8' },
-      { rel: 0.44, kind: 'news',     col: '#38BDF8', tag: 'PİYASA HABERİ', title: 'Spot ETF Net Giriş +$420M',   detail: 'Kurumsal talep üst üste 5. günde pozitif' },
-      { rel: 0.68, kind: 'breaking', col: '#EF4444', tag: 'SON DAKİKA',    title: 'Fed Likidite Açıklaması',     detail: 'Yüksek önem · Piyasalarda volatilite artışı' },
-      { rel: 0.86, kind: 'calendar', col: '#FACC15', tag: 'EKO TAKVİM',    title: 'ABD İşsizlik Başvuruları',    detail: 'Açıklanan 214K · Beklenti 220K' }
-    ];
     const visCount = Math.max(1, i1 - i0 + 1);
+    const liveAxisItems = [];
+    const by = axisY + 7;
+    const minVisT = bars[i0] ? bars[i0].t - curTf.ms : 0;
+    const maxVisT = bars[i1] ? bars[i1].t + curTf.ms * 2 : Infinity;
+    const fmtEvHm = ts => {
+      const d = new Date(ts);
+      return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+    };
+
+    // 1) Haberler (Son Dakika / Çok Önemli -> KIRMIZI ÜÇGEN, Diğer Haberler -> MAVİ ÜÇGEN)
+    if (Array.isArray(cachedNews) && cachedNews.length) {
+      for (const n of cachedNews) {
+        if (!n || !Number.isFinite(n.ts) || n.ts < minVisT || n.ts > maxVisT) continue;
+        const bx = xOf(tToI(n.ts));
+        if (!Number.isFinite(bx) || bx < 14 || bx > pw - 14) continue;
+        const isBrk = n.cat === 'breaking' || n.priority === 'high';
+        liveAxisItems.push({
+          bx, ts: n.ts, prio: isBrk ? 3 : 1,
+          kind: isBrk ? 'breaking' : 'news',
+          col: isBrk ? '#EF4444' : '#3B82F6',
+          tag: isBrk ? '🔴 SON DAKİKA' : '🔵 HABER',
+          title: (state.newsTr && n.tr) ? n.tr : (n.orig || ''),
+          detail: `${n.src || 'Haber'} · ${fmtEvHm(n.ts)}`,
+          url: n.url || ''
+        });
+      }
+    }
+
+    // 2) Ekonomik Takvim Bildirimleri -> SARI ÜÇGEN
+    if (Array.isArray(calEvents) && calEvents.length) {
+      const calCountries = state.calPrefs?.countries || ['USD','EUR','CNY','TRY','JPY'];
+      const calInds = state.calPrefs?.inds || [];
+      const curF = state.calPrefs?.countryFilter || 'all';
+      const impF = state.calPrefs?.impactFilter || 'all';
+      for (const e of calEvents) {
+        if (!e || !Number.isFinite(e.ts) || e.ts < minVisT || e.ts > maxVisT) continue;
+        if (!calCountries.includes(e.cur)) continue;
+        if (curF !== 'all' && e.cur !== curF) continue;
+        if (impF === 'high' && e.imp !== 'high') continue;
+        if (e.ind && e.ind !== 'other' && calInds.length && !calInds.includes(e.ind)) continue;
+        const bx = xOf(tToI(e.ts));
+        if (!Number.isFinite(bx) || bx < 14 || bx > pw - 14) continue;
+        const detParts = [];
+        if (e.actual) detParts.push(`Açıklanan: ${e.actual}`);
+        if (e.fc && e.fc !== '--') detParts.push(`Bekl: ${e.fc}`);
+        if (e.prev && e.prev !== '--') detParts.push(`Önc: ${e.prev}`);
+        liveAxisItems.push({
+          bx, ts: e.ts, prio: 2,
+          kind: 'calendar',
+          col: '#EAB308',
+          tag: `🟡 EKO TAKVİM · ${e.cur}`,
+          title: e.title || '',
+          detail: detParts.join(' · ') || fmtEvHm(e.ts),
+          url: ''
+        });
+      }
+    }
+
+    // Aynı türdeki çok yakın üçgenleri kümele, farklı türler yan yana temizce görünsün (Son Dakika en önde)
+    liveAxisItems.sort((a, b) => (b.prio - a.prio) || (b.ts - a.ts));
+    const groupedAxis = [];
+    for (const item of liveAxisItems) {
+      const sameNear = groupedAxis.find(g => g.kind === item.kind && Math.abs(g.bx - item.bx) < 12);
+      if (sameNear) {
+        sameNear.extraCount = (sameNear.extraCount || 0) + 1;
+        continue;
+      }
+      let drawX = item.bx;
+      const diffNear = groupedAxis.find(g => g.kind !== item.kind && Math.abs(g.drawX - drawX) < 9);
+      if (diffNear) drawX = Math.max(14, Math.min(pw - 14, drawX + (drawX >= diffNear.drawX ? 7 : -7)));
+      groupedAxis.push({ ...item, drawX, extraCount: 0 });
+    }
+
+    // Çizim sırası: önce Mavi (Haber), sonra Sarı (Eko Takvim), en üstte Kırmızı (Son Dakika)
+    groupedAxis.sort((a, b) => a.prio - b.prio);
     const beacons = [];
-    PC_AXIS_EVS.forEach(ev => {
-      const bi = Math.max(i0, Math.min(i1, i0 + Math.floor(ev.rel * visCount)));
-      const bx = xOf(bi), by = axisY + 7;
-      if (bx < 16 || bx > pw - 16) return;
-      const bBar = bars[bi];
-      beacons.push({ x: bx + ox, y: by, ev, t: bBar ? bBar.t : Date.now() });
-      ctx.fillStyle = ev.col; ctx.globalAlpha = 0.22;
+    groupedAxis.forEach(item => {
+      const bx = item.drawX;
+      const ev = {
+        kind: item.kind,
+        col: item.col,
+        tag: item.extraCount > 0 ? `${item.tag} (+${item.extraCount})` : item.tag,
+        title: item.title,
+        detail: item.detail,
+        url: item.url
+      };
+      beacons.push({ x: bx + ox, y: by, ev, t: item.ts });
+      ctx.fillStyle = item.col;
+      ctx.globalAlpha = item.kind === 'breaking' ? 0.30 : 0.22;
       ctx.beginPath(); ctx.arc(bx, by, 5.5, 0, Math.PI * 2); ctx.fill();
       ctx.globalAlpha = 1;
-      ctx.beginPath(); ctx.moveTo(bx - 4, by - 2.5); ctx.lineTo(bx + 4, by - 2.5); ctx.lineTo(bx, by + 3.5); ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(bx - 4.2, by - 2.6);
+      ctx.lineTo(bx + 4.2, by - 2.6);
+      ctx.lineTo(bx, by + 3.8);
+      ctx.closePath();
+      ctx.fill();
     });
     window._pcAxisBeacons = beacons;
 
@@ -18052,13 +18132,23 @@ cv.addEventListener('mousemove', (ev) => {
   const hit = list.find(b => Math.hypot(b.x - mx, b.y - my) < 13);
   if (hit) {
     pcBeaconTip.style.left = Math.max(120, Math.min(r.width - 120, hit.x)) + 'px';
-    pcBeaconTip.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:9px;font-weight:700;color:${hit.ev.col};margin-bottom:2px"><span>${hit.ev.tag}</span><span style="opacity:.7">${fHM.format(new Date(hit.t))}</span></div><div style="font-weight:600;margin-bottom:1px">${hit.ev.title}</div><div style="font-size:10px;opacity:.78">${hit.ev.detail}</div>`;
+    pcBeaconTip.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:9px;font-weight:700;color:${hit.ev.col};margin-bottom:2px"><span>${esc(hit.ev.tag)}</span><span style="opacity:.7">${fHM.format(new Date(hit.t))}</span></div><div style="font-weight:600;margin-bottom:1px">${esc(hit.ev.title)}</div><div style="font-size:10px;opacity:.78">${hit.ev.detail}</div>`;
     pcBeaconTip.classList.remove('hidden');
   } else {
     pcBeaconTip.classList.add('hidden');
   }
 });
 cv.addEventListener('mouseleave', () => pcBeaconTip.classList.add('hidden'));
+cv.addEventListener('click', (ev) => {
+  const list = window._pcAxisBeacons || [];
+  if (!list.length) return;
+  const r = cv.getBoundingClientRect(), mx = ev.clientX - r.left, my = ev.clientY - r.top;
+  const hit = list.find(b => Math.hypot(b.x - mx, b.y - my) < 13);
+  if (!hit) return;
+  if (hit.ev?.url && /^https?:\/\//i.test(hit.ev.url)) window.open(hit.ev.url, '_blank', 'noopener');
+  else if (hit.ev?.kind === 'calendar') $('#btnCal')?.click();
+  else $('#btnNews')?.click();
+});
 const smenu = document.createElement('div'); smenu.id = 'scaleMenu'; smenu.className = 'hidden'; cw.appendChild(smenu);
 let smOpen = { lbl: false, ln: false };
 let scaleMenuTarget = null;
