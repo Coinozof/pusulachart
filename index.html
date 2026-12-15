@@ -5547,7 +5547,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                         <strong>📋 İşlem Detay Listesi</strong>
                         <span id="scAvwapBtSummary" class="sc-ai-perf-sub">En kârlı kombinasyonun veya aktif grafiğin tarih/saatli işlem geçmişi.</span>
                       </div>
-                      <button type="button" id="scAvwapBtRunBtn" class="sc-ai-perf-btn">▶ Aktif Grafiği Test Et</button>
+                      <div class="sc-ai-perf-actions" style="gap:4px"><button type="button" id="scAvwapBtRunBtn" class="sc-ai-perf-btn">▶ Aktif Grafiği Test Et</button><button type="button" id="scAvwapBtXlsBtn" class="sc-ai-perf-btn" title="İşlem detay listesini Excel (.xls) olarak indir">📥 Excel İndir</button></div>
                     </div>
                     <div id="scAvwapBtKpis" class="sc-ai-perf-kpis" hidden></div>
                     <div id="scAvwapBtTblWrap" class="sc-ai-perf-tbl-wrap" hidden>
@@ -5625,7 +5625,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                         <strong>📋 AVWAP-CZF 2 İşlem Detay Listesi</strong>
                         <span id="scAvwap2BtSummary" class="sc-ai-perf-sub">En yüksek Win-Rate kombinasyonunun veya aktif grafiğin tarih/saatli ve $100/işlem kârlı geçmişi.</span>
                       </div>
-                      <button type="button" id="scAvwap2BtRunBtn" class="sc-ai-perf-btn">▶ Aktif Grafiği Test Et</button>
+                      <div class="sc-ai-perf-actions" style="gap:4px"><button type="button" id="scAvwap2BtRunBtn" class="sc-ai-perf-btn">▶ Aktif Grafiği Test Et</button><button type="button" id="scAvwap2BtXlsBtn" class="sc-ai-perf-btn" title="İşlem detay listesini Excel (.xls) olarak indir">📥 Excel İndir</button></div>
                     </div>
                     <div id="scAvwap2BtKpis" class="sc-ai-perf-kpis" hidden></div>
                     <div id="scAvwap2BtTblWrap" class="sc-ai-perf-tbl-wrap" hidden>
@@ -5718,7 +5718,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                         <strong id="scAvwap3BtTitle">📋 AVWAP-CZF 3 İşlem / 100 Parite Dağılım Listesi</strong>
                         <span id="scAvwap3BtSummary" class="sc-ai-perf-sub">Kalibre edilen en iyi kombinasyonun 100 parite kırılımı veya tek parite tarih/saatli geçmişi.</span>
                       </div>
-                      <button type="button" id="scAvwap3BtRunBtn" class="sc-ai-perf-btn">▶ Aktif Grafiği Test Et</button>
+                      <div class="sc-ai-perf-actions" style="gap:4px"><button type="button" id="scAvwap3BtRunBtn" class="sc-ai-perf-btn">▶ Aktif Grafiği Test Et</button><button type="button" id="scAvwap3BtXlsBtn" class="sc-ai-perf-btn" title="İşlem detay listesini Excel (.xls) olarak indir">📥 Excel İndir</button></div>
                     </div>
                     <div id="scAvwap3BtKpis" class="sc-ai-perf-kpis" hidden></div>
                     <div id="scAvwap3BtTblWrap" class="sc-ai-perf-tbl-wrap" hidden>
@@ -5790,7 +5790,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                         <strong>📋 AVWAP-3X İşlem Detay Listesi</strong>
                         <span id="scAvwap3xBtSummary" class="sc-ai-perf-sub">3'lü Highest/Lowest AVWAP kuralının tarih/saatli ve $100/işlem kârlı geçmişi.</span>
                       </div>
-                      <button type="button" id="scAvwap3xBtRunBtn" class="sc-ai-perf-btn">▶ Aktif Grafiği Test Et</button>
+                      <div class="sc-ai-perf-actions" style="gap:4px"><button type="button" id="scAvwap3xBtRunBtn" class="sc-ai-perf-btn">▶ Aktif Grafiği Test Et</button><button type="button" id="scAvwap3xBtXlsBtn" class="sc-ai-perf-btn" title="İşlem detay listesini Excel (.xls) olarak indir">📥 Excel İndir</button></div>
                     </div>
                     <div id="scAvwap3xBtKpis" class="sc-ai-perf-kpis" hidden></div>
                     <div id="scAvwap3xBtTblWrap" class="sc-ai-perf-tbl-wrap" hidden>
@@ -34902,7 +34902,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     if (!Number.isFinite(t) || t <= 0) return '—';
     const d = new Date(t);
     const p2 = n => String(n).padStart(2, '0');
-    return `${p2(d.getDate())}.${p2(d.getMonth() + 1)} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+    return `${p2(d.getDate())}.${p2(d.getMonth() + 1)}.${d.getFullYear()} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
   }
 
   function fmtAvwapUsd(v) {
@@ -37324,6 +37324,45 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       res.kpis
     );
   });
+
+
+  function exportAvwapTableToExcel(wrapSel, sumSel, botName) {
+    const wrap = $(wrapSel);
+    const tbl = wrap?.querySelector('table');
+    const bodyRows = tbl ? [...tbl.querySelectorAll('tbody tr')] : [];
+    const hasData = bodyRows.length > 0 && !(bodyRows.length === 1 && bodyRows[0].querySelector('td[colspan]'));
+    if (!tbl || !hasData) {
+      if (typeof toast === 'function') toast('⚠️ İndirilecek işlem detayı yok. Önce bir test çalıştırın.');
+      return;
+    }
+    const titleText = $(sumSel)?.textContent?.trim() || botName;
+    const headers = [...tbl.querySelectorAll('thead th')].map(th => th.textContent.trim());
+    const escXml = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const headHtml = '<tr>' + headers.map(h => `<th style="background:#1e293b;color:#ffffff;font-weight:700;border:1px solid #cbd5e1;padding:6px 8px">${escXml(h)}</th>`).join('') + '</tr>';
+    const rowsHtml = bodyRows.map(tr => {
+      const cells = [...tr.querySelectorAll('td')].map(td => `<td style="border:1px solid #cbd5e1;padding:4px 8px;mso-number-format:'\\@'">${escXml(td.textContent.trim())}</td>`);
+      return '<tr>' + cells.join('') + '</tr>';
+    }).join('');
+    const htmlDoc = `\uFEFF<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="UTF-8"><style>table{border-collapse:collapse;font-family:Calibri,Arial,sans-serif;font-size:11pt}</style></head><body><table><tr><th colspan="${headers.length}" style="text-align:left;font-size:12pt;padding:8px;background:#0f172a;color:#f8fafc">${escXml(botName + ' — ' + titleText)}</th></tr>${headHtml}${rowsHtml}</table></body></html>`;
+    const blob = new Blob([htmlDoc], { type: 'application/vnd.ms-excel;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const now = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`;
+    a.href = url;
+    a.download = `${botName.replace(/[^A-Za-z0-9_-]+/g, '_')}_islem_detay_${stamp}.xls`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    if (typeof toast === 'function') toast(`📥 ${botName} işlem detayları Excel (.xls) olarak indirildi.`);
+  }
+
+  $('#scAvwapBtXlsBtn')?.addEventListener('click', () => exportAvwapTableToExcel('#scAvwapBtTblWrap', '#scAvwapBtSummary', 'AVWAP-CZF'));
+  $('#scAvwap2BtXlsBtn')?.addEventListener('click', () => exportAvwapTableToExcel('#scAvwap2BtTblWrap', '#scAvwap2BtSummary', 'AVWAP-CZF-2'));
+  $('#scAvwap3BtXlsBtn')?.addEventListener('click', () => exportAvwapTableToExcel('#scAvwap3BtTblWrap', '#scAvwap3BtSummary', 'AVWAP-CZF-3'));
+  $('#scAvwap3xBtXlsBtn')?.addEventListener('click', () => exportAvwapTableToExcel('#scAvwap3xBtTblWrap', '#scAvwap3xBtSummary', 'AVWAP-3X'));
 
   const prevMarketSwitchCb = window.pcOnMarketSwitch;
   window.pcOnMarketSwitch = (symName, tfObj, isInit) => {
