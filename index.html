@@ -24866,7 +24866,10 @@ const TVA_OPS = {
 };
 const TVA_TRIGS = { once:'Yalnızca bir kez', bar:'Bar başına 1 kez', bar_close:'Bar kapanışında', minute:'Dakika başına 1 kez', every:'Fiyat her geldiğinde' };
 let unreadAl = 0, editAlarmId = null, tvaActiveTab = 'settings', tvaAudioCtx = null;
-const alarmPrevVal = new Map(), alarmLastBarTs = new Map();
+const alarmPrevVal = new Map(), alarmLastBarTs = new Map(), priceAlarmPrevTick = new Map();
+function resetPriceAlarmBaselineForSym(sym) {
+  for (const a of (state.alarms || [])) { if (a && a.sym === sym) priceAlarmPrevTick.delete(a.id); }
+}
 const alarmChannelOps = new Set(['enter_channel','exit_channel','inside_channel','outside_channel']);
 function priceAlarmLevels(alarm) {
   if (!alarm || alarm.sym !== curSym.s || alarm.status !== 'active' || alarm.src !== 'price' || alarm.targetMode === 'series' || String(alarm.op).startsWith('moving_')) return [];
@@ -24950,6 +24953,7 @@ function commitTvAlarm(alarm,editId = null,remember = false) {
   }
   alarmPrevVal.delete(alarm.id);
   alarmLastBarTs.delete(alarm.id);
+  priceAlarmPrevTick.delete(alarm.id);
   renderAlarms(); sched();
   return true;
 }
@@ -24966,6 +24970,7 @@ function deleteTvAlarm(id) {
   if (quickAlarmFocus === id) quickAlarmFocus = null;
   alarmPrevVal.delete(id);
   alarmLastBarTs.delete(id);
+  priceAlarmPrevTick.delete(id);
   renderAlarms(); sched();
   return true;
 }
@@ -25690,7 +25695,8 @@ function checkChartIndicatorAlarms() {
 }
 
 function checkPriceAlarms(s, prevTick, curTick) {
-  if (replay.active) return;
+  if (replay.active || state.paused || !Number.isFinite(curTick) || curTick <= 0) return;
+  if (s === curSym.s && (isLoading || !marketFeedOnline)) return;
   const now = Date.now();
   const barArr = (s === curSym.s && bars.length) ? bars : (barsCache.get(s + '_' + curTf.k) || null);
   const lastBarTs = barArr && barArr.length ? barArr[barArr.length-1].t : Math.floor(now / curTf.ms) * curTf.ms;
@@ -25784,14 +25790,31 @@ function checkPriceAlarms(s, prevTick, curTick) {
 
     const curV = a.src === 'price' ? curTick : evalAlertSeriesValue(a, barArr);
     if (curV == null || !isFinite(curV)) return;
-    const prevV = alarmPrevVal.has(a.id) ? alarmPrevVal.get(a.id) : (a.src === 'price' ? prevTick : curV);
-    alarmPrevVal.set(a.id, curV);
+    let prevV;
+    if (a.src === 'price') {
+      const prevRec = priceAlarmPrevTick.get(a.id);
+      priceAlarmPrevTick.set(a.id, { v: curV, t: now });
+      // First live tick after creation/reload or stale gap (>25s tab sleep/reconnect): seed baseline only, never false-fire
+      if (!prevRec || !Number.isFinite(prevRec.v) || (now - prevRec.t) > 25000) return;
+      prevV = prevRec.v;
+    } else {
+      const prevRaw = alarmPrevVal.get(a.id);
+      prevV = Number.isFinite(prevRaw) ? prevRaw : curV;
+      alarmPrevVal.set(a.id, curV);
+    }
     if (prevV == null || !isFinite(prevV)) return;
 
     let tgt = a.val1;
     if (a.targetMode === 'series' && a.targetSer) {
       tgt = evalAlertSeriesValue({ ...a, src: a.targetSer }, barArr);
       if (tgt == null || !isFinite(tgt)) return;
+    }
+    // Sanity check for feed-resync jumps on price crossing alarms: reject >1.5% single-tick jump when current price isn't even near target (>0.5% away)
+    if (a.src === 'price' && Number.isFinite(tgt) && tgt > 0 && prevV > 0 &&
+        (a.op === 'crossing' || a.op === 'crossing_up' || a.op === 'crossing_down')) {
+      const tickJumpPct = Math.abs(curV - prevV) / prevV;
+      const distToTgtPct = Math.abs(curV - tgt) / tgt;
+      if (tickJumpPct > 0.015 && distToTgtPct > 0.005) return;
     }
     const lo = Math.min(a.val1, a.val2), hi = Math.max(a.val1, a.val2);
     let hit = false;
@@ -27164,7 +27187,7 @@ $('#alList').addEventListener('click', (e) => {
     else if (op === 'toggle') {
       const alarm = state.alarms[idx], status = alarm.status === 'active' ? 'paused' : 'active';
       if (alarm.sharedGroup) sharedChange(alarm,{...alarm,status});
-      else { alarm.status = status; alarmPrevVal.delete(id); saveState(); renderAlarms(); sched(); }
+      else { alarm.status = status; alarmPrevVal.delete(id); priceAlarmPrevTick.delete(id); saveState(); renderAlarms(); sched(); }
     }
     else if (op === 'edit') { openTvAlarmModal({ editId: id }); }
     else if (op === 'clone') {
@@ -41471,7 +41494,7 @@ setInterval(() => {
   }
 }, 15000);
 
-function setPrice(s, price, open) {
+function setPrice(s, price, open, allowAlarm = true) {
   const t = T[s]; if (!t || !isFinite(price)) return;
   const was = t.live, prev = t.price;
   const dayStart = getUtc3DayStartMs();
@@ -41493,7 +41516,8 @@ function setPrice(s, price, open) {
     t.pc = pct; t.pct = pct; t.chg = pct;
   }
   t.live = true; t.ts = Date.now();
-  if (was && prev !== price) checkPriceAlarms(s, prev, price);
+  if (allowAlarm && was && prev !== price) checkPriceAlarms(s, prev, price);
+  else if (!allowAlarm && typeof resetPriceAlarmBaselineForSym === 'function') resetPriceAlarmBaselineForSym(s);
 }
 const FULL_HISTORY_LIMIT = Number.MAX_SAFE_INTEGER;
 const HISTORY_PAGE_SIZE = 1000;
@@ -41777,7 +41801,7 @@ function updateMarketQuote(symbol,series) {
   const u3Bar = getUtc3OpenFromBars(rows);
   if (u3Bar && u3Bar.open > 0 && u3Bar.exact) setUtc3RefOpen(symbol.s, u3Bar.open, u3Bar.dayStartMs, true);
   else ensureUtc3OpenForSymbol(symbol);
-  setPrice(symbol.s,price,u3Bar?.open > 0 ? u3Bar.open : previous);
+  setPrice(symbol.s,price,u3Bar?.open > 0 ? u3Bar.open : previous,false);
 }
 
 function requestOlderHistory(force=false) {
