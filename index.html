@@ -32172,12 +32172,25 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
           const isArmed = hasArmedAiAlarmFor(h.sym, al.id);
           const bellBtn = `<button type="button" class="sc-row-alarm-btn${isArmed ? ' armed' : ''}" data-hit-alarm-sym="${esc(h.sym)}" data-hit-alarm-id="${esc(al.id)}" title="Alarm ayarları / Yapay Zeka alarmı kur">🔔</button>`;
           const starBtn = `<button type="button" class="sc-row-fav-btn${isFav ? ' is-fav' : ''}" data-hit-fav-sym="${esc(h.sym)}" title="${isFav ? 'İzleme listesinde kayıtlı' : 'İzleme listesine ekle'}">${isFav ? '★' : '☆'}</button>`;
+          const openTrTf = Array.isArray(state.journal)
+            ? (state.journal.find(r => r && r.source === 'ai_sim' && r.status === 'open' && normPairKey(r.sym) === normPairKey(h.sym) && (!al.bot || !r.botTag || r.botTag === al.bot))?.tf || '')
+            : '';
+          const pairAutoInfo = (al.bot === 'AVWAP-3X' && !al.tf && typeof getAvwap3xPairFrame === 'function') ? getAvwap3xPairFrame(h.sym, null) : null;
+          const rowTfKey = h.autoTfK || openTrTf || al.tf || pairAutoInfo?.frame?.k || '';
+          const rowTfText = rowTfKey ? shortTf(rowTfKey) : 'Oto';
+          const tfMeta = h.autoTfMeta || pairAutoInfo?.meta || null;
+          const rowTfTip = tfMeta
+            ? `Botun bu parite için seçtiği en verimli TF: ${rowTfText} (500 mum · Net: ${tfMeta.netPct >= 0 ? '+' : ''}${tfMeta.netPct}% · WR: %${tfMeta.winRate})`
+            : (al.tf ? `Seçili zaman dilimi: ${rowTfText}` : `Botun bu parite için seçtiği zaman dilimi: ${rowTfText}`);
+          const rowTfHtml = rowTfKey
+            ? `<span class="sc-badge" style="background:rgba(59,130,246,.14);color:var(--accent);border:1px solid rgba(59,130,246,.32);font-family:var(--mono);font-weight:700" title="${esc(rowTfTip)}">${esc(rowTfText)}</span>`
+            : '—';
           return `<div class="sc-hit-row" data-hit-sym="${esc(h.sym)}">
             <div class="sc-g sc-hit-lead">${bellBtn}${starBtn}</div>
-            <div class="sc-g sc-sym-link" data-alarm-sym="${esc(h.sym)}" title="Grafikte aç">${esc(h.sym)}</div>
+            <div class="sc-g sc-sym-link" data-alarm-sym="${esc(h.sym)}" data-alarm-tf="${esc(rowTfKey)}" title="Grafikte aç (${esc(rowTfText)})">${esc(h.sym)}</div>
             <div class="sc-g">${esc(al.exchangeShort || al.exchangeLabel)}</div>
             <div class="sc-g">${esc(al.listLabel || 'Tümü')}</div>
-            <div class="sc-g">${esc(shortTf(al.tf))}</div>
+            <div class="sc-g">${rowTfHtml}</div>
             <div class="sc-g">${al.bot ? `<span class="sc-badge ai-al">${esc(al.bot)}</span>` : '—'}</div>
             <div class="sc-g">${badgeHtml(h.indDir, h.indText)}</div>
             <div class="sc-g">${badgeHtml(h.metricDir, h.metricText)}</div>
@@ -40093,9 +40106,14 @@ export default {
     if (symEl) {
       e.stopPropagation();
       const sym = symEl.dataset.alarmSym;
+      const tfK = symEl.dataset.alarmTf || '';
       const m = typeof resolveSym === 'function' ? resolveSym(sym) : null;
       if (m) {
         pickSym(rememberSelectedMarket(m));
+        if (tfK && typeof ALL_TFS !== 'undefined' && typeof setTimeframe === 'function') {
+          const tfObj = ALL_TFS.find(t => t.k === tfK);
+          if (tfObj && (!curTf || curTf.k !== tfObj.k)) setTimeframe(tfObj);
+        }
         if (mobileDockMedia.matches) setDockPanel('scan', false);
       }
       return;
@@ -41059,8 +41077,13 @@ function renderJournalRows(trades, filterOpts=null) {
     let rowCls='';
     if (trade.status==='open') seenOpen=true;
     else if (seenOpen && !markedClosedSep) { markedClosedSep=true; rowCls=' class="j-closed-sep"'; }
+    const tfLabel = trade.tf ? String(trade.tf) : '—';
+    const tfCellHtml = trade.tf
+      ? `<span class="sc-badge" style="background:rgba(59,130,246,.14);color:var(--accent);border:1px solid rgba(59,130,246,.32);font-family:var(--mono);font-weight:700" title="İşlemin açıldığı zaman dilimi: ${esc(tfLabel)}">${esc(tfLabel)}</span>`
+      : '—';
     return `<tr${rowCls}><td><span class="sc-badge ${isAiSim?'ai-al':'neu'}" title="İşlemi açan bot / tarama">${esc(scanShort)}</span></td>
-      <td><button type="button" class="j-sym-link" data-jsym="${esc(trade.sym)}" title="Üstteki grafikte aç">${esc(trade.sym)}</button>${buyTag}${tp1Tag}</td>
+      <td><button type="button" class="j-sym-link" data-jsym="${esc(trade.sym)}" data-jtf="${esc(trade.tf || '')}" title="Üstteki grafikte aç">${esc(trade.sym)}</button>${buyTag}${tp1Tag}</td>
+      <td>${tfCellHtml}</td>
       <td class="${trade.side==='LONG'?'up':'down'}">${esc(trade.side)}</td>
       <td>${status}</td>
       <td class="j-amount ${pnl==null?'':pnl>=0?'up':'down'}">${journalMoney(pnl,unit,true)}${pnlPctTxt}</td>
@@ -41090,7 +41113,7 @@ function renderJournalRows(trades, filterOpts=null) {
   const h2=filterOpts ? buildFilterTh('sym','Parite',filterOpts.syms) : 'Parite';
   const h3=filterOpts ? buildFilterTh('side','Yön',filterOpts.sides) : 'Yön';
   const h4=filterOpts ? buildFilterTh('status','Durum',filterOpts.statuses) : 'Durum';
-  return journalTable([h1,h2,h3,h4,'K/Z',...(hasAiSim?['Anlık Fiyat']:[]),'Giriş Fiyat','Giriş Tarihi','Stop','Hedef','Çıkış','Çıkış Tarihi',
+  return journalTable([h1,h2,'Zaman (TF)',h3,h4,'K/Z',...(hasAiSim?['Anlık Fiyat']:[]),'Giriş Fiyat','Giriş Tarihi','Stop','Hedef','Çıkış','Çıkış Tarihi',
     ...(hasPaper?['Komisyon']:[]),'Büyüklük','Miktar','İşlem Riski','Risk %','Bakiye','Bakiye Riski',...((journalView==='all' || journalView==='backtest')?['Not']:[]),...(hasDeletable?['Sil']:[])],rows,Boolean(filterOpts && filterOpts.keepHeader));
 }
 const journalBacktestReport={catalog:null,id:'',record:null,pending:false,read:null,error:'',actionStatus:''};
