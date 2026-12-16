@@ -21,7 +21,7 @@ const server=createServer(async(req,res)=>{
       res.writeHead(response.status,{'Content-Type':'application/json','Cache-Control':'no-store'});
       return res.end(await response.text());
     }
-    if(req.url==='/account-workspace.js' && req.method==='GET'){
+    if(req.url.split('?')[0]==='/account-workspace.js' && req.method==='GET'){
       const js=await readFile(new URL('../account-workspace.js',import.meta.url));
       return res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8'}).end(js);
     }

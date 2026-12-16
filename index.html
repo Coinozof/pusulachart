@@ -9386,7 +9386,7 @@ function* paintPineSteps(ctx,out,X){
 }
 
 </script>
-<script src="./account-workspace.js"></script>
+<script src="./account-workspace.js?v=mobile-session-1"></script>
 <script>
 // Standalone HTML exports must still function if the companion script is absent.
 const accountWorkspace = window.PusulaAccountWorkspace || {
@@ -18993,7 +18993,7 @@ let profNotice = null;
 const ACCOUNT_API = ['localhost','127.0.0.1'].includes(location.hostname)
   ? '/v1/account' : 'https://pusula-hesap.coinozof.workers.dev/v1/account';
 const ACCOUNT_SESSION = 'pusula_account_session_v1';
-let accountSession = null, accountProfile = null, accountDevices = [];
+let accountSession = null, accountProfile = null, accountDevices = [], rememberedAccountToken = '';
 let accountMode = 'login', showCloudForm = false, accountPending = false, accountTimer;
 const accountErrors = {
   handle:'Kullanıcı adı bir harfle başlamalı ve 4–30 karakter olmalı. İngilizce harf, rakam ve alt çizgi kullanın.',
@@ -19006,12 +19006,16 @@ const accountErrors = {
   unavailable:'Hesap sunucusuna ulaşılamadı. Bağlantıyı kontrol edip yeniden deneyin.'
 };
 
-function clearAccountSession() {
+async function clearAccountSession() {
   clearTimeout(accountTimer);
+  const previous = accountSession;
   accountSession = accountProfile = null;
+  rememberedAccountToken = '';
   accountDevices = [];
   accountMode = 'login';
   try { sessionStorage.removeItem(ACCOUNT_SESSION); } catch {}
+  // Clear the remembered credential before close() can navigate away.
+  await accountWorkspace.mobileSession?.forget(previous);
   accountWorkspace.close();
 }
 
@@ -19064,7 +19068,7 @@ async function accountRequest(action,values={},quiet=false) {
     const data = await response.json();
     if (!response.ok) {
       if (response.status===401) {
-        clearAccountSession();
+        await clearAccountSession();
         accountStatus(accountErrors.expired);
         updateAccountUI();
       } else if (action==='login' && data.error==='credentials') {
@@ -19073,7 +19077,7 @@ async function accountRequest(action,values={},quiet=false) {
       return;
     }
     if (data.signedOut) {
-      clearAccountSession();
+      await clearAccountSession();
       accountStatus(action==='password' ? 'Parolanız değişti. Tüm cihazlarda yeniden giriş yapın.' :
         action==='delete' ? 'Bulut hesabınız silindi. Bu cihazdaki yerel dosyalar korunuyor.' : 'Oturum kapatıldı.',true);
     } else {
@@ -19085,10 +19089,18 @@ async function accountRequest(action,values={},quiet=false) {
         accountSession = {handle:data.account.handle,token:data.token};
         try { sessionStorage.setItem(ACCOUNT_SESSION,JSON.stringify(accountSession)); } catch {}
       }
+      const authenticated=accountSession;
+      if (accountWorkspace.mobileSession?.enabled() && authenticated.token!==rememberedAccountToken) {
+        const expires=data.devices.find(device=>device.current).expires;
+        const saved=await accountWorkspace.mobileSession.remember({...authenticated,expires},entering);
+        if (accountSession!==authenticated) return;
+        if (saved) rememberedAccountToken=authenticated.token;
+      }
       accountProfile = data.account;
       accountDevices = data.devices;
-      accountWorkspace.setIdentity(accountProfile,accountSession,()=>{
-        clearAccountSession();
+      accountWorkspace.setIdentity(accountProfile,authenticated,async()=>{
+        if (accountSession!==authenticated) return;
+        await clearAccountSession();
         accountStatus(accountErrors.expired);
         updateAccountUI();
       });
@@ -19111,8 +19123,8 @@ async function accountRequest(action,values={},quiet=false) {
     if (entering) $('#csScroller').scrollTop=0;
   } catch {
     if (action==='logout') {
-      clearAccountSession();
-      accountStatus('Bu sekmeden çıkış yapıldı. Sunucuda oturumu sonlandırmak için başka bir cihazdan oturum listesini kullanın.');
+      await clearAccountSession();
+      accountStatus('Bu cihazdan çıkış yapıldı. Sunucuda oturumu sonlandırmak için başka bir cihazdan oturum listesini kullanın.');
     } else accountStatus(accountErrors.unavailable);
     if ((!oldProfile && accountSession) || action==='logout') updateAccountUI();
   } finally {
@@ -19282,15 +19294,25 @@ $('#profStudioRoot').addEventListener('submit',event=>{
   accountRequest(action,values).then(()=>$('#accountStatus')?.scrollIntoView({block:'nearest'}));
 });
 
-function restoreAccountSession() {
-  try {
-    const saved=JSON.parse(sessionStorage.getItem(ACCOUNT_SESSION));
-    if (saved && /^[a-z][a-z0-9_]{3,29}$/.test(saved.handle) && /^[a-f0-9]{64}$/.test(saved.token)) {
-      accountSession=saved;
-      accountRequest('session',{},true);
-    }
-  } catch {}
+async function restoreAccountSession() {
+  const deviceSession=accountWorkspace.mobileSession;
+  let tabSession;
+  try { tabSession=JSON.parse(sessionStorage.getItem(ACCOUNT_SESSION)); } catch {}
+  const valid=session=>session && /^[a-z][a-z0-9_]{3,29}$/.test(session.handle) && /^[a-f0-9]{64}$/.test(session.token);
+  const saved=deviceSession?.enabled()?await deviceSession.read():null;
+  if (accountPending || accountSession) return;
+  // Prefer the device's most recently validated login. A blocked remembered
+  // session must not be restored from an older tab after an explicit logout.
+  const candidate=deviceSession?.enabled() && deviceSession.blocked()?null:valid(saved)?saved:tabSession;
+  if (!valid(candidate)) return;
+  accountSession={handle:candidate.handle,token:candidate.token};
+  if (candidate===saved) rememberedAccountToken=candidate.token;
+  try { sessionStorage.setItem(ACCOUNT_SESSION,JSON.stringify(accountSession)); } catch {}
+  accountRequest('session',{},true);
 }
+window.addEventListener('online',()=>{
+  if (accountSession && !accountProfile) accountRequest('session',{},true);
+});
 document.addEventListener('visibilitychange',()=>{
   if (!document.hidden && accountSession) accountRequest('session',{},true);
 });

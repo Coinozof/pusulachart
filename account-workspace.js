@@ -592,7 +592,90 @@ window.PusulaAccountWorkspace = (() => {
     if (active() && !document.hidden) sync();
     if (active() && document.hidden && !switching) try { saveTab(); } catch {}
   });
-  return {storage,layoutsKey,active,dirty,markup,render,control,setIdentity,close,canApplyAutomatically(check){ idle=check; },setLiveAdapter(adapter){live=adapter;},
+  // This device-local store is intentionally outside the workspace and backups.
+  // It remembers a revocable session, never a password, on mobile only.
+  const rememberedKey='session', signedOutKey='pusula.mobile.signed-out.v1';
+  function rememberBlocked() {
+    try { return native().getItem(signedOutKey)==='1'; } catch { return false; }
+  }
+  function markSignedOut(blocked) {
+    try {
+      if (blocked) native().setItem(signedOutKey,'1');
+      else native().removeItem(signedOutKey);
+    } catch {}
+  }
+  const validRemembered=value=>Boolean(value &&
+    /^[a-z][a-z0-9_]{3,29}$/.test(value.handle) && /^[a-f0-9]{64}$/.test(value.token) &&
+    Number.isSafeInteger(value.expires) && value.expires>Date.now());
+  function deviceSessionStore(action,value,replace=false) {
+    if (!phone() || !window.indexedDB || !window.isSecureContext) return Promise.resolve(undefined);
+    return new Promise(resolve=>{
+      let db,tx,done=false,result;
+      const finish=output=>{
+        if (done) return;
+        done=true;
+        clearTimeout(timer);
+        db?.close();
+        resolve(output);
+      };
+      const timer=setTimeout(()=>{
+        try { tx?.abort(); } catch {}
+        finish(undefined);
+      },1800);
+      try {
+        const opening=indexedDB.open('pusula_mobile_account_v1',1);
+        opening.onupgradeneeded=()=>{
+          const connection=opening.result;
+          if (!connection.objectStoreNames.contains('device')) connection.createObjectStore('device');
+        };
+        opening.onerror=()=>finish(undefined);
+        opening.onblocked=()=>finish(undefined);
+        opening.onsuccess=()=>{
+          db=opening.result;
+          if (done) { db.close(); return; }
+          try {
+            tx=db.transaction('device','readwrite');
+            tx.oncomplete=()=>finish(result);
+            tx.onerror=tx.onabort=()=>finish(undefined);
+            const bucket=tx.objectStore('device');
+            const lookup=bucket.get(rememberedKey);
+            lookup.onsuccess=()=>{
+              const existing=lookup.result;
+              if (action==='read') {
+                result=validRemembered(existing)?existing:null;
+                if (existing && !result) bucket.delete(rememberedKey);
+              } else if (action==='write') {
+                // An older open tab cannot replace a newer remembered login.
+                if (!replace && (rememberBlocked() || (validRemembered(existing) && existing.token!==value.token))) return;
+                bucket.put(value,rememberedKey);
+                result=true;
+              } else if (action==='forget') {
+                if (!existing || existing.token===value?.token) bucket.delete(rememberedKey);
+                result=true;
+              }
+            };
+          } catch { finish(undefined); }
+        };
+      } catch { finish(undefined); }
+    });
+  }
+  const mobileSession={
+    enabled:phone,
+    blocked:rememberBlocked,
+    read:()=>rememberBlocked()?Promise.resolve(null):deviceSessionStore('read'),
+    async remember(value,replace=false) {
+      if (!validRemembered(value)) return false;
+      const ok=await deviceSessionStore('write',value,replace);
+      if (ok && replace) markSignedOut(false);
+      return ok===true;
+    },
+    forget(value) {
+      if (!phone()) return Promise.resolve();
+      markSignedOut(true);
+      return deviceSessionStore('forget',value);
+    }
+  };
+  return {storage,layoutsKey,active,dirty,markup,render,control,setIdentity,close,mobileSession,canApplyAutomatically(check){ idle=check; },setLiveAdapter(adapter){live=adapter;},
     archive,botMarkup,renderBotState,toggleBots,installBots,readTestJournal:()=>active() && phone()?testRows:null,viewer:()=>active() && phone(),
     legacy(holder) {
       if (!holder) return;
