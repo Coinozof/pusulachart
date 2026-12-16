@@ -4,8 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "wrangler deploy --dry-run --outdir dist && node smoke.mjs && node --test server-alarms.test.mjs workspace-sync.test.mjs",
-    "deploy": "wrangler deploy"
+    "test": "wrangler deploy --dry-run --outdir dist && node smoke.mjs && node --test server-alarms.test.mjs workspace-sync.test.mjs accounts.test.mjs",
+    "deploy": "wrangler deploy",
+    "dev:accounts": "node accounts-local.mjs",
+    "test:accounts": "node --test accounts.test.mjs",
+    "deploy:accounts": "wrangler deploy --config wrangler.accounts.toml"
   },
   "dependencies": {
     "web-push": "^3.6.7"

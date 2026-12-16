@@ -4570,6 +4570,32 @@ header.top #studioData{display:none!important}
 }
 .prof-lay-item.active{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--panel2))}
 
+/* Online identity and device sessions */
+#profStudioRoot [hidden]{display:none!important}
+#profStudioRoot .account-note{margin:3px 0;font:500 12px/1.45 var(--font);color:color-mix(in srgb,var(--fg) 78%,var(--muted))}
+#profStudioRoot .prof-hero-name{overflow-wrap:anywhere}
+#profStudioRoot .account-device{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-block-start:1px solid var(--line);overflow-wrap:anywhere}
+#chartSetModal:has(#csProfilePane:not(.hidden)) .cs-ftr{display:none}
+#profStudioRoot [data-account-form] .prof-actions{flex-direction:row}
+#profStudioRoot details.prof-card{display:block}
+#profStudioRoot .account-device small{display:block;color:var(--muted);margin-top:4px}
+#profStudioRoot .account-device button{flex:none}
+#profStudioRoot :is([data-account-form],.prof-hero){min-width:0}
+#profStudioRoot [data-account-form] .inp{min-width:0;height:38px}
+#profStudioRoot [data-account-form] button{height:auto;min-height:36px;white-space:normal;align-items:center}
+#profStudioRoot[aria-busy] button{pointer-events:none;opacity:.6}
+#profStudioRoot summary{cursor:pointer;font-weight:600}
+#profStudioRoot details[open] summary{margin-bottom:9px}
+@media(max-width:530px){
+  #profStudioRoot [data-account-form]{grid-template-columns:1fr}
+  #profStudioRoot .account-device{flex-wrap:wrap}
+  #profStudioRoot .prof-hero-meta{flex-basis:135px}
+  #profStudioRoot .prof-auth-tabs button{height:auto;min-height:35px}
+  #profStudioRoot .prof-actions button{width:100%}
+}
+@media(max-width:767px){
+  #chartSetModal #chartSetTabs{width:100%!important}
+}
 /* Premium Profile Studio */
 .prof-wrap{display:flex;flex-direction:column;gap:12px;color:var(--fg)}
 .prof-hero{position:relative;display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:14px;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 14%,var(--panel)),color-mix(in srgb,var(--fg) 4%,var(--bg)));border:1px solid color-mix(in srgb,var(--fg) 14%,transparent);box-shadow:0 6px 20px rgba(0,0,0,.14)}
@@ -17970,7 +17996,11 @@ function activateCsTab(tab) {
   if (tab === 'calendar') renderCalSettings();
   if (tab === 'news') renderNewsSettings();
   if (isEventSub) renderChartEventSettings();
-  if (tab === 'profile' && typeof renderProfileStudio === 'function') renderProfileStudio();
+  if (tab === 'profile' && typeof renderProfileStudio === 'function') {
+    renderProfileStudio();
+    if (accountSession) accountRequest('session',{},true);
+    if (nav && innerWidth<=767) nav.scrollIntoView({block:'nearest',inline:'nearest'});
+  }
   renderChartSetModal();
   $('#csScroller').scrollTop = 0;
 }
@@ -18124,6 +18154,7 @@ function closeChartSettings(commit) {
     renderWatchlist(); renderCalendar(); renderNewsList();
   }
   csSnap = null;
+  for (const field of $$('#profStudioRoot input[type=password]')) field.value='';
   syncReferenceAvatar();
   if (csDialog.contains($('#alertPop'))) finishAlertPop();
   csDialog.close();
@@ -18924,7 +18955,261 @@ explore.addEventListener('click',event=>{
 const PROF_ACCOUNTS_KEY = 'pusulachart_accounts_v1';
 const PROF_SESSION_KEY  = 'pusulachart_session_v1';
 const PROF_AVATAR_COLORS = ['#2563eb','#059669','#7c3aed','#d97706','#e11d48','#0891b2','#4f46e5','#0f766e'];
-let profAuthTab = 'login', profNotice = null, profSelectedCol = PROF_AVATAR_COLORS[0];
+let profNotice = null;
+
+// The account endpoint is fixed. Never forward credentials to a user-configurable data worker.
+const ACCOUNT_API = ['localhost','127.0.0.1'].includes(location.hostname)
+  ? '/v1/account' : 'https://pusula-hesap.coinozof.workers.dev/v1/account';
+const ACCOUNT_SESSION = 'pusula_account_session_v1';
+let accountSession = null, accountProfile = null, accountDevices = [];
+let accountMode = 'login', accountPending = false, accountTimer;
+const accountErrors = {
+  handle:'Kullanıcı adı bir harfle başlamalı ve 4–30 karakter olmalı. İngilizce harf, rakam ve alt çizgi kullanın.',
+  password:'Parolanız 15–128 karakter olmalı.',
+  credentials:'Kullanıcı adı veya parola hatalı.',
+  expired:'Oturum kapatıldı veya süresi doldu. Yeniden giriş yapın.',
+  taken:'Bu kullanıcı adı alınmış. Başka bir ad seçin veya giriş yapın.',
+  profile:'Görünen adınızı ve avatar rengini kontrol edin.',
+  slow_down:'Çok fazla deneme yapıldı. Bir süre sonra tekrar deneyin.',
+  unavailable:'Hesap sunucusuna ulaşılamadı. Bağlantıyı kontrol edip yeniden deneyin.'
+};
+
+function clearAccountSession() {
+  clearTimeout(accountTimer);
+  accountSession = accountProfile = null;
+  accountDevices = [];
+  accountMode = 'login';
+  try { sessionStorage.removeItem(ACCOUNT_SESSION); } catch {}
+}
+
+function accountStatus(text,ok=false) {
+  profNotice = text ? { type:ok?'ok':'err', text } : null;
+  const box = $('#accountStatus');
+  if (box) {
+    box.hidden = !text;
+    box.className = 'prof-msg '+(ok?'ok':'err');
+    box.textContent = text;
+  }
+}
+
+function updateAccountUI() {
+  syncReferenceAvatar();
+  if (csDialog.open && activeCsTab==='profile') renderProfileStudio();
+  if (_pqmEl?.classList.contains('open')) renderProfileQuickMenu();
+}
+
+function scheduleAccountCheck() {
+  clearTimeout(accountTimer);
+  if (!accountSession) return;
+  const expires = accountDevices.find(d=>d.current)?.expires;
+  const delay = expires ? Math.max(30000, Math.min(300000,expires-Date.now())) : 60000;
+  accountTimer = setTimeout(()=>accountRequest('session',{},true),delay);
+}
+
+async function accountRequest(action,values={},quiet=false) {
+  if (accountPending || (action==='session' && !accountSession)) return;
+  const entering = action==='login' || action==='register';
+  if (!entering && !accountSession) return;
+  accountPending = true;
+  const root = $('#profStudioRoot');
+  root.setAttribute('aria-busy','true');
+  const oldProfile = accountProfile;
+  if (!quiet) accountStatus('İşlem sürüyor…',true);
+  const controller = new AbortController();
+  const timer = setTimeout(()=>controller.abort(),15000);
+  try {
+    const headers = {'Content-Type':'application/json'};
+    if (!entering) headers.Authorization = 'Bearer '+accountSession.token;
+    const response = await fetch(ACCOUNT_API,{
+      method:'POST',headers,credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',
+      signal:controller.signal,
+      body:JSON.stringify({...values,action,handle:entering ? values.handle : accountSession.handle,
+        ...(entering ? {device:profDeviceLabel()} : {})})
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      if (response.status===401) {
+        clearAccountSession();
+        accountStatus(accountErrors.expired);
+        updateAccountUI();
+      } else accountStatus(accountErrors[data.error] || accountErrors.unavailable);
+      return;
+    }
+    if (data.signedOut) {
+      clearAccountSession();
+      accountStatus(action==='password' ? 'Parolanız değişti. Tüm cihazlarda yeniden giriş yapın.' :
+        action==='delete' ? 'Bulut hesabınız silindi. Bu cihazdaki yerel dosyalar korunuyor.' : 'Oturum kapatıldı.',true);
+    } else {
+      if (!data.account || !Array.isArray(data.devices) || !data.devices.some(d=>d.current) ||
+          (entering && !/^[a-f0-9]{64}$/.test(data.token))) throw Error();
+      if (entering) {
+        profSetSession('');
+        accountSession = {handle:data.account.handle,token:data.token};
+        try { sessionStorage.setItem(ACCOUNT_SESSION,JSON.stringify(accountSession)); } catch {}
+      }
+      accountProfile = data.account;
+      accountDevices = data.devices;
+      accountMode = 'login';
+      if (quiet && oldProfile) {
+        if ((oldProfile.name!==accountProfile.name || oldProfile.color!==accountProfile.color) &&
+            !document.activeElement?.closest('#profStudioRoot form')) {
+          updateAccountUI();
+          return;
+        }
+        syncReferenceAvatar();
+        const list = $('#accountDevices');
+        if (list) list.innerHTML = accountDeviceRows();
+        return;
+      }
+      accountStatus(({register:'Hesabınız oluşturuldu.',login:'Giriş yapıldı.',revoke:'Cihazın oturumu kapatıldı.',
+        profile:'Profiliniz kaydedildi.',session:quiet?'':'Oturum listesi güncellendi.'})[action],true);
+    }
+    updateAccountUI();
+    if (entering) $('#csScroller').scrollTop=0;
+  } catch {
+    if (action==='logout') {
+      clearAccountSession();
+      accountStatus('Bu sekmeden çıkış yapıldı. Sunucuda oturumu sonlandırmak için başka bir cihazdan oturum listesini kullanın.');
+    } else accountStatus(accountErrors.unavailable);
+    if ((!oldProfile && accountSession) || action==='logout') updateAccountUI();
+  } finally {
+    clearTimeout(timer);
+    root.removeAttribute('aria-busy');
+    accountPending = false;
+    scheduleAccountCheck();
+  }
+}
+
+function accountDeviceRows() {
+  return accountDevices.map(d=>`
+    <div class="account-device">
+      <div><b>${esc(d.device)}</b><small>Giriş · ${esc(profFmtDate(d.created))}</small></div>
+      ${d.current ? '<span class="prof-badge ok">Bu sekme</span>' :
+        `<button type="button" class="btn line" data-revoke="${esc(d.id)}">Oturumu kapat</button>`}
+    </div>`).join('');
+}
+
+function accountPassword(label,field,autocomplete) {
+  return `<label class="prof-field full"><span>${label}</span><input class="inp" type="password" name="${field}" autocomplete="${autocomplete}" minlength="15" maxlength="128" required></label>`;
+}
+
+function renderOnlineAccount(root) {
+  const p=accountProfile, reg=accountMode==='register';
+  const status=`<div id="accountStatus" role="status" class="prof-msg ${profNotice?.type||''}" ${profNotice?'':'hidden'}>${esc(profNotice?.text)}</div>`;
+  if (accountSession && !p) {
+    root.innerHTML = status+`<div class="prof-card"><strong>Hesap oturumu</strong>
+      <p class="account-note">Bu cihazdaki oturum sunucudan doğrulanıyor.</p>
+      <div class="prof-actions"><button type="button" class="btn line" data-account="session">Yeniden dene</button>
+      <button type="button" class="btn line" data-account="logout">Çıkış yap</button></div></div>`;
+    return;
+  }
+  if (!p) {
+    root.innerHTML = `
+      <div class="prof-hero"><div class="prof-avatar" style="background:var(--accent);color:var(--accent-ink)">P</div>
+        <div class="prof-hero-meta"><div class="prof-hero-name">PusulaChart hesabı</div>
+        <p class="account-note">Telefon, tablet ve bilgisayarda aynı kullanıcı adı ve parolayla giriş yapın.</p></div>
+      </div>
+      <div class="prof-card">
+        <div class="prof-auth-tabs">
+          <button type="button" data-account-tab="login" aria-pressed="${!reg}" class="${reg?'':'on'}">Giriş yap</button>
+          <button type="button" data-account-tab="register" aria-pressed="${reg}" class="${reg?'on':''}">Hesap oluştur</button>
+        </div>
+        ${status}
+        <form method="post" class="prof-grid" data-account-form="${reg?'register':'login'}">
+          <label class="prof-field full"><span>Kullanıcı adı</span>
+            <input type="text" name="handle" class="inp" autocomplete="username" required minlength="4" maxlength="30" pattern="[a-zA-Z][a-zA-Z0-9_]{3,29}" title="${accountErrors.handle}" autocapitalize="none" spellcheck="false" placeholder="deniz_01"></label>
+          ${reg?`<div class="prof-field full account-note">${accountErrors.handle}</div>
+            <label class="prof-field full"><span>Görünen ad</span><input class="inp" name="name" autocomplete="nickname" maxlength="60" required></label>`:''}
+          ${accountPassword(reg?'Parola · En az 15 karakter':'Parola','password',reg?'new-password':'current-password')}
+          ${reg?accountPassword('Parolayı doğrulayın','confirm','new-password'):''}
+          ${reg?'<p class="prof-field full account-note">Parolanızı güvenli bir yerde saklayın. E-posta ile parola kurtarma henüz yok.</p>':''}
+          <div class="prof-actions prof-field full"><button class="btn solid grow" type="submit">${reg?'Hesap oluştur ve giriş yap':'Giriş yap'}</button></div>
+        </form>
+        <p class="account-note">Profil adınız ve renginiz cihazlar arasında paylaşılır. Grafikler ve yerleşimler bu cihazda kalır.</p>
+      </div>
+      <button type="button" class="btn line" data-account-tab="legacy">Bu cihazdaki eski profiller ve yedekler</button>`;
+    return;
+  }
+  root.innerHTML = `
+    <div class="prof-hero">
+      <div class="prof-avatar" style="background:${esc(p.color)}">${esc(profInitials(p.name))}</div>
+      <div class="prof-hero-meta"><div class="prof-hero-name">${esc(p.name)}</div>
+        <div class="prof-hero-sub">@${esc(p.handle)}</div></div>
+      <button type="button" class="btn line" data-account="logout">Çıkış yap</button>
+    </div>
+    ${status}
+    <div class="prof-card">
+      <strong>Hesap bilgileri</strong>
+      <form method="post" class="prof-grid" data-account-form="profile">
+        <label class="prof-field"><span>Görünen ad</span><input class="inp" name="name" value="${esc(p.name)}" required maxlength="60"></label>
+        <label class="prof-field"><span>Avatar rengi</span><input type="color" class="inp" name="color" value="${esc(p.color)}"></label>
+        <div class="prof-actions prof-field full"><button class="btn solid grow" type="submit">Profili kaydet</button></div>
+      </form>
+      <p class="account-note">Adınız ve renginiz tüm cihazlarda güncellenir. Grafikler ve yerleşimler bu cihazda kalır.</p>
+    </div>
+    <div class="prof-card">
+      <div class="prof-card-head"><strong>Açık oturumlar</strong><button type="button" class="btn line" data-account="session">Yenile</button></div>
+      <div id="accountDevices">${accountDeviceRows()}</div>
+      <button type="button" class="btn line" data-account="logoutAll">Tüm cihazlardan çıkış yap</button>
+    </div>
+    <details class="prof-card"><summary>Parolayı değiştir</summary>
+      <form method="post" data-account-form="password" class="prof-grid">
+        ${accountPassword('Mevcut parola','password','current-password')}
+        ${accountPassword('Yeni parola · En az 15 karakter','nextPassword','new-password')}
+        ${accountPassword('Yeni parolayı doğrulayın','confirm','new-password')}
+        <button class="btn line prof-field full" type="submit">Parolayı değiştir ve tüm oturumları kapat</button>
+      </form>
+    </details>
+    <details class="prof-card"><summary>Hesabı sil</summary>
+      <form method="post" data-account-form="delete" class="prof-grid"><p class="account-note prof-field full">Bulut profiliniz kalıcı olarak silinir. Tüm oturumlar kapanır.</p>
+        ${accountPassword('Mevcut parola','password','current-password')}
+        <button class="btn line prof-field full" type="submit">Hesabımı kalıcı olarak sil</button>
+      </form>
+    </details>`;
+}
+
+$('#profStudioRoot').addEventListener('click',event=>{
+  const btn=event.target.closest('[data-account-tab],[data-account],[data-revoke]');
+  if (!btn || accountPending) return;
+  if (btn.dataset.accountTab) {
+    accountMode=btn.dataset.accountTab;
+    profNotice=null;
+    renderProfileStudio();
+    $('#csScroller').scrollTop=0;
+  } else if (btn.dataset.revoke) accountRequest('revoke',{id:btn.dataset.revoke});
+  else accountRequest(btn.dataset.account);
+});
+
+$('#profStudioRoot').addEventListener('submit',event=>{
+  const form=event.target, action=form.dataset.accountForm;
+  if (!action) return;
+  event.preventDefault();
+  if (accountPending) return;
+  const values=Object.fromEntries(new FormData(form));
+  if ('confirm' in values && values.confirm!==(values.nextPassword||values.password)) {
+    accountStatus('Parolalar eşleşmiyor.');
+    $('#accountStatus')?.scrollIntoView({block:'nearest'});
+    return;
+  }
+  delete values.confirm;
+  if (action==='register') values.color=PROF_AVATAR_COLORS[0];
+  if (action==='delete' && !confirm('Bulut hesabınız kalıcı olarak silinsin mi?')) return;
+  accountRequest(action,values).then(()=>$('#accountStatus')?.scrollIntoView({block:'nearest'}));
+});
+
+function restoreAccountSession() {
+  try {
+    const saved=JSON.parse(sessionStorage.getItem(ACCOUNT_SESSION));
+    if (saved && /^[a-z][a-z0-9_]{3,29}$/.test(saved.handle) && /^[a-f0-9]{64}$/.test(saved.token)) {
+      accountSession=saved;
+      accountRequest('session',{},true);
+    }
+  } catch {}
+}
+document.addEventListener('visibilitychange',()=>{
+  if (!document.hidden && accountSession) accountRequest('session',{},true);
+});
+
 
 function profDeviceLabel() {
   const ua = navigator.userAgent || '';
@@ -18943,6 +19228,7 @@ function profWriteAccounts(list) {
   catch (_) { return false; }
 }
 function profActiveEmail() {
+  if (accountSession) return '';
   try { return (localStorage.getItem(PROF_SESSION_KEY) || '').trim().toLowerCase(); }
   catch (_) { return ''; }
 }
@@ -19147,11 +19433,15 @@ function importProfilePayload(payload, applyNow = true) {
 function syncReferenceAvatar() {
   const btn = $('#studioProfile');
   if (!btn) return;
-  const acc = profGetActiveAccount();
+  const acc = accountProfile || profGetActiveAccount();
   if (acc) {
     btn.textContent = profInitials(acc.name);
     btn.classList.add('has-account');
     btn.style.setProperty('--prof-col', acc.color || PROF_AVATAR_COLORS[0]);
+    if (accountProfile) {
+      btn.title = acc.name+' (@'+acc.handle+')';
+      return;
+    }
     btn.title = `${acc.name} (@${acc.handle || acc.email.split('@')[0]}) · ${acc.email}`;
     state.profile = { name: acc.name, email: acc.email };
   } else {
@@ -19196,8 +19486,9 @@ function readLayoutStore() {
     ensureAccountLayouts(list[idx]);
     return { mode: 'account', accounts: list, idx, holder: list[idx] };
   }
+  const storageKey = accountProfile ? 'pusula_layouts_v1_'+accountProfile.id : GUEST_LAYOUTS_KEY;
   let guest = null;
-  try { guest = JSON.parse(localStorage.getItem(GUEST_LAYOUTS_KEY) || 'null'); } catch (_) {}
+  try { guest = JSON.parse(localStorage.getItem(storageKey) || 'null'); } catch (_) {}
   if (!guest || !Array.isArray(guest.layouts) || !guest.layouts.length) {
     const id = 'lay_' + Date.now().toString(36);
     guest = {
@@ -19205,7 +19496,7 @@ function readLayoutStore() {
       layouts: [{ id, name: 'Varsayılan Yerleşim', sym: curSym?.s || 'BTCUSDT', tf: curTf?.k || '4S', starred: true, shared: false, updatedAt: Date.now(), snapshot: buildProfileChartSnapshot() }]
     };
   }
-  return { mode: 'guest', holder: guest };
+  return { mode: 'guest', holder: guest, storageKey };
 }
 
 function writeLayoutStore(store) {
@@ -19215,7 +19506,7 @@ function writeLayoutStore(store) {
     store.holder.lastDevice = profDeviceLabel();
     profWriteAccounts(store.accounts);
   } else {
-    try { localStorage.setItem(GUEST_LAYOUTS_KEY, JSON.stringify(store.holder)); } catch (_) {}
+    try { localStorage.setItem(store.storageKey, JSON.stringify(store.holder)); } catch (_) {}
   }
 }
 
@@ -19463,7 +19754,7 @@ function openLayoutPickerModal() {
 
 function renderProfileQuickMenu() {
   ensureProfileMenus();
-  const acc = profGetActiveAccount();
+  const acc = accountProfile || profGetActiveAccount();
   const store = readLayoutStore();
   const cur = getActiveLayoutObj(store);
   const autoSaveOn = store.holder.autoSync !== false;
@@ -19580,13 +19871,12 @@ function renderProfileStudio() {
   const root = $('#profStudioRoot');
   if (!root) return;
   const acc = profGetActiveAccount();
+  if (accountSession || (!acc && accountMode!=='legacy')) return renderOnlineAccount(root);
   const accounts = profReadAccounts();
   const escH = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
   const noticeHtml = profNotice ? `<div class="prof-msg ${profNotice.type}">${escH(profNotice.text)}</div>` : '';
 
   if (!acc) {
-    const isReg = profAuthTab === 'register';
-    const swatches = PROF_AVATAR_COLORS.map(c => `<button type="button" class="prof-swatch ${profSelectedCol===c?'on':''}" data-prof-col="${c}" style="background:${c}!important" aria-label="Avatar rengi ${c}"></button>`).join('');
     const savedList = accounts.length ? `
       <div class="prof-card">
         <div class="prof-card-head"><span class="prof-card-title">Bu Cihazdaki Kayıtlı Hesaplar</span><span class="prof-badge">${accounts.length} hesap</span></div>
@@ -19602,54 +19892,24 @@ function renderProfileStudio() {
 
     root.innerHTML = `
       ${noticeHtml}
-      <div class="prof-hero">
-        <div class="prof-avatar" style="background:linear-gradient(135deg,var(--accent),#2563eb)">P</div>
-        <div class="prof-hero-meta">
-          <div class="prof-hero-name">PusulaChart Hesap Merkezi <span class="prof-badge acc">Pro Profil</span></div>
-          <div class="prof-hero-sub">E-posta ile hesabınızı oluşturun, grafik ayarlarınızı profilinize kaydedin ve farklı cihazlarda anında uygulayın.</div>
-          <div class="prof-badges"><span class="prof-badge">Misafir Oturumu</span><span class="prof-badge">${escH(profDeviceLabel())}</span></div>
-        </div>
-      </div>
-
+      <button type="button" class="btn line" data-account-tab="login">← Bulut hesabına dön</button>
       <div class="prof-card">
-        <div class="prof-auth-tabs" role="tablist">
-          <button type="button" data-prof-auth="login" class="${!isReg?'on':''}">Giriş Yap</button>
-          <button type="button" data-prof-auth="register" class="${isReg?'on':''}">Yeni Hesap Oluştur</button>
-        </div>
-        ${isReg ? `
-          <form id="profRegForm" class="prof-grid">
-            <label class="prof-field"><span>Ad Soyad</span><input id="profRegName" class="inp" type="text" required placeholder="Örn. Mert Kaya" autocomplete="name"></label>
-            <label class="prof-field"><span>Kullanıcı Adı</span><input id="profRegHandle" class="inp" type="text" required placeholder="mertkaya" autocomplete="username"></label>
-            <label class="prof-field full"><span>E-posta Adresi</span><input id="profRegEmail" class="inp" type="email" required placeholder="ornek@mail.com" autocomplete="email"></label>
-            <label class="prof-field"><span>Şifre (en az 6 karakter)</span><input id="profRegPass" class="inp" type="password" required minlength="6" placeholder="••••••••" autocomplete="new-password"></label>
-            <label class="prof-field"><span>İşlem Tarzı / Rol</span>
-              <select id="profRegRole" class="sel">
-                <option value="Günlük Trader">Günlük Trader</option>
-                <option value="Swing Trader">Swing Trader</option>
-                <option value="Algoritmik / Pine">Algoritmik / Pine</option>
-                <option value="Uzun Vadeli Yatırımcı">Uzun Vadeli Yatırımcı</option>
-              </select>
-            </label>
-            <div class="prof-field full"><span>Avatar Rengi</span><div class="prof-swatches">${swatches}</div></div>
-            <label class="prof-check prof-field full"><input id="profRegSaveChart" type="checkbox" checked><span>Mevcut grafik, tema ve gösterge ayarlarımı yeni profilime kaydet</span></label>
-            <div class="prof-actions prof-field full"><button type="submit" class="btn solid grow">Hesap Oluştur ve Giriş Yap</button></div>
-          </form>
-        ` : `
+        <strong>Eski yerel profil</strong>
+        <p class="account-note">Bu profiller yalnızca bu tarayıcıda saklanır. Yeni cihazlarda giriş için ayrı bir bulut hesabı oluşturun.</p>
           <form id="profLoginForm" class="prof-grid">
             <label class="prof-field full"><span>E-posta Adresi</span><input id="profLoginEmail" class="inp" type="email" required placeholder="ornek@mail.com" autocomplete="email"></label>
             <label class="prof-field full"><span>Şifre</span><input id="profLoginPass" class="inp" type="password" required placeholder="••••••••" autocomplete="current-password"></label>
             <label class="prof-check prof-field full"><input id="profLoginApply" type="checkbox" checked><span>Giriş yapınca hesabımdaki kayıtlı grafik ayarlarını bu cihaza uygula</span></label>
             <div class="prof-actions prof-field full"><button type="submit" class="btn solid grow">Giriş Yap</button></div>
           </form>
-        `}
       </div>
 
       ${savedList}
 
       <div class="prof-card">
-        <div class="prof-card-head"><span class="prof-card-title">Başka Cihazdan Hesap &amp; Profil Aktarımı</span><span class="prof-badge ok">Çoklu Cihaz</span></div>
+        <div class="prof-card-head"><span class="prof-card-title">Yerel profil yedeği</span><span class="prof-badge ok">Çoklu Cihaz</span></div>
         <div class="prof-actions">
-          <button type="button" id="profImportFileBtn" class="btn line grow">⬆ Profil Dosyası ile Giriş Yap (.json)</button>
+          <button type="button" id="profImportFileBtn" class="btn line grow">⬆ Yerel profil yükle (.json)</button>
           <button type="button" id="profLegacyImportBtn" class="btn line">Yedek Yükle</button>
         </div>
         <div class="prof-sync-row">
@@ -19670,7 +19930,7 @@ function renderProfileStudio() {
       <div class="prof-hero">
         <div class="prof-avatar" style="background:${escH(acc.color||'#2563eb')}">${escH(profInitials(acc.name))}<span class="prof-avatar-dot" title="Aktif Oturum"></span></div>
         <div class="prof-hero-meta">
-          <div class="prof-hero-name">${escH(acc.name)} <span class="prof-badge ok">Aktif Hesap</span></div>
+          <div class="prof-hero-name">${escH(acc.name)} <span class="prof-badge ok">Yerel profil</span></div>
           <div class="prof-hero-sub">@${escH(acc.handle || acc.email.split('@')[0])} · ${escH(acc.email)}</div>
           <div class="prof-badges">
             <span class="prof-badge acc">${escH(acc.role || 'Aktif Trader')}</span>
@@ -19752,7 +20012,7 @@ function renderProfileStudio() {
           </label>
           <div class="prof-field full"><span>Avatar Rengi</span><div class="prof-swatches">${swatches}</div></div>
           <div class="prof-actions prof-field full">
-            <button type="submit" class="btn solid">Profili Güncelle</button>
+            <button type="submit" class="btn solid">Yerel profili güncelle</button>
             <button type="button" id="profDeleteAccBtn" class="btn line" style="color:var(--down)!important;margin-left:auto">Hesabı Sil</button>
           </div>
         </form>
@@ -19776,12 +20036,6 @@ $('#profStudioRoot')?.addEventListener('click', async (e) => {
   if (layRen) { profRenameLayout(layRen); return; }
   const layDel = e.target.closest('[data-prof-lay-del]')?.dataset.profLayDel;
   if (layDel) { profDeleteLayout(layDel); return; }
-  const authBtn = e.target.closest('[data-prof-auth]');
-  if (authBtn) { profAuthTab = authBtn.dataset.profAuth; profNotice = null; renderProfileStudio(); return; }
-
-  const colBtn = e.target.closest('[data-prof-col]');
-  if (colBtn) { profSelectedCol = colBtn.dataset.profCol; renderProfileStudio(); return; }
-
   const editColBtn = e.target.closest('[data-prof-editcol]');
   if (editColBtn) {
     const list = profReadAccounts(), em = profActiveEmail();
@@ -19792,15 +20046,16 @@ $('#profStudioRoot')?.addEventListener('click', async (e) => {
 
   const pickBtn = e.target.closest('[data-prof-pick]');
   if (pickBtn) {
-    profAuthTab = 'login'; profNotice = null; renderProfileStudio();
+    profNotice = null; renderProfileStudio();
     const emIn = $('#profLoginEmail'); if (emIn) emIn.value = pickBtn.dataset.profPick;
     $('#profLoginPass')?.focus();
     return;
   }
 
   if (e.target.closest('#profLogoutBtn')) {
+    accountMode='login';
     profSetSession('');
-    profNotice = { type:'ok', text:'Oturum kapatıldı. İstediğiniz zaman e-posta ve şifrenizle tekrar giriş yapabilirsiniz.' };
+    profNotice = { type:'ok', text:'Yerel profil kapatıldı. Eski profilinize bu cihazdaki eski profiller bölümünden ulaşabilirsiniz.' };
     syncReferenceAvatar(); renderProfileStudio(); toast('Hesaptan çıkış yapıldı.');
     return;
   }
@@ -19876,60 +20131,6 @@ $('#profStudioRoot')?.addEventListener('change', (e) => {
 });
 
 $('#profStudioRoot')?.addEventListener('submit', async (e) => {
-  if (e.target.id === 'profRegForm') {
-    e.preventDefault();
-    const name = $('#profRegName').value.trim();
-    const handle = ($('#profRegHandle').value.trim() || name.toLowerCase().replace(/[^a-z0-9_]/g,'')).replace(/^@+/, '');
-    const email = $('#profRegEmail').value.trim().toLowerCase();
-    const pass = $('#profRegPass').value;
-    const role = $('#profRegRole').value;
-    const saveChart = $('#profRegSaveChart').checked;
-    if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      profNotice = { type:'err', text:'Lütfen geçerli bir ad soyad ve e-posta adresi girin.' }; renderProfileStudio(); return;
-    }
-    if (pass.length < 6) {
-      profNotice = { type:'err', text:'Şifreniz en az 6 karakter olmalıdır.' }; renderProfileStudio(); return;
-    }
-    const list = profReadAccounts();
-    if (list.some(a => (a.email||'').toLowerCase() === email)) {
-      profNotice = { type:'err', text:'Bu e-posta adresiyle kayıtlı bir hesap zaten var. Giriş Yap sekmesini kullanın.' }; renderProfileStudio(); return;
-    }
-    const salt = Math.random().toString(36).slice(2, 12);
-    const passHash = await profHashPass(pass, salt);
-    const account = {
-      name, handle, email, role,
-      color: profSelectedCol,
-      autoSync: true,
-      autoApplyOnLogin: true,
-      salt, passHash,
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
-      lastDevice: profDeviceLabel(),
-      shareLayout: false,
-      activeLayoutId: 'lay_' + Date.now().toString(36),
-      layouts: [{
-        id: 'lay_' + Date.now().toString(36),
-        name: handle || name || 'Varsayılan Yerleşim',
-        sym: curSym?.s || 'BTCUSDT',
-        tf: curTf?.k || '4S',
-        starred: true,
-        shared: false,
-        updatedAt: Date.now(),
-        snapshot: buildProfileChartSnapshot()
-      }],
-      chartProfile: saveChart ? buildProfileChartSnapshot() : buildProfileChartSnapshot()
-    };
-    list.push(account);
-    profWriteAccounts(list);
-    profSetSession(email);
-    state.profile = { name, email };
-    saveState();
-    syncReferenceAvatar();
-    profNotice = { type:'ok', text:`Hoş geldiniz ${name}! Hesabınız oluşturuldu ve grafik profiliniz aktif edildi.` };
-    renderProfileStudio();
-    toast('Profil oluşturuldu ve oturum açıldı.');
-    return;
-  }
   if (e.target.id === 'profLoginForm') {
     e.preventDefault();
     const email = $('#profLoginEmail').value.trim().toLowerCase();
@@ -19938,7 +20139,7 @@ $('#profStudioRoot')?.addEventListener('submit', async (e) => {
     const list = profReadAccounts();
     const idx = list.findIndex(a => (a.email||'').toLowerCase() === email);
     if (idx < 0) {
-      profNotice = { type:'err', text:'Bu e-posta ile kayıtlı hesap bulunamadı. Yeni hesap oluşturabilir veya başka cihazdan profil dosyanızı yükleyebilirsiniz.' };
+      profNotice = { type:'err', text:'Bu cihazda kayıtlı yerel profil bulunamadı.' };
       renderProfileStudio(); return;
     }
     const acc = list[idx];
@@ -19999,6 +20200,7 @@ $('#profImportFile')?.addEventListener('change', (e) => {
   rd.readAsText(f);
 });
 
+restoreAccountSession();
 syncReferenceAvatar();
 
 /* ======================== PREMIUM TEMA TASARIM STÜDYOSU ======================== */
@@ -45673,7 +45875,7 @@ window.__pcMobBridge = {
   openCtype: () => { const pop = $('#ctypePop'); closeAllPops(); syncCtypeIcon(); posPop(pop, $('#pcMobHubOpen') || $('#ctypeBtn')); },
   openSplit: () => $('#splitBtn')?.click(),
   openPreset: () => $('#chartPresetBtn')?.click(),
-  openProfile: () => $('#studioProfile')?.click(),
+  openProfile: () => openChartSetModal('profile'),
   placeOrder: ({ side, entry, tp, sl, amt, lev }) => {
     const lastIdx = Math.max(0, bars.length - 1);
     const stepMs = curTf.ms || 36e5;
