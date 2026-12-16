@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt">
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612162247">
+<meta name="pusula-release" content="202612162256">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -17315,6 +17315,26 @@ function binanceEntry(item,source) {
   return {s,id,n:name+' / '+quote,c,src:source,base,quote,aliases,relatedChina:c==='abd' && binanceChineseListings.has(base),
     p:sourceMarket?.p || 1,d:Number.isInteger(digits) ? Math.min(digits,12) : sourceMarket?.d ?? 4};
 }
+const binanceUsdMPublicBackup = 'https://www.binance.com/fapi/v1';
+let binanceUsdMPublicBackupUntil = 0;
+async function binanceUsdMPublic(path,{validate,ms=8000,backupMs=ms,signal}={}) {
+  const primary = binanceFutureApi.bnf;
+  const preferBackup = Date.now()<binanceUsdMPublicBackupUntil;
+  const bases = preferBackup ? [binanceUsdMPublicBackup,primary] : [primary,binanceUsdMPublicBackup];
+  for (let i=0;i<bases.length;i++) {
+    const base = bases[i];
+    try {
+      const data = await fetchJson(base+path,base===primary ? ms : backupMs,signal);
+      if (!validate(data)) throw Error('Binance USDⓈ-M veri yanıtı geçersiz.');
+      if (!preferBackup || base===primary) binanceUsdMPublicBackupUntil = base===primary ? 0 : Date.now()+60000;
+      return data;
+    } catch (error) {
+      // Only temporary failures can use the other public Binance host, not 4xx/kota/access refusals.
+      if (signal?.aborted || (error.status && error.status<500) || i===bases.length-1) throw error;
+    }
+  }
+}
+
 function loadBinanceVenue(source) {
   const now = Date.now();
   const cached = binanceCatalogs.get(source) || {items:null,expires:0,promise:null};
@@ -17323,11 +17343,15 @@ function loadBinanceVenue(source) {
   const urls = source === 'bn'
     ? BN_REST.slice(0,2).map(host=>host+'/api/v3/exchangeInfo?symbolStatus=TRADING')
     : [binanceFutureApi[source]+'/exchangeInfo'];
-  cached.promise = Promise.any(urls.map(async url=>{
-    const data = await fetchJson(url,4000);
+  const parse = data => {
     if (!Array.isArray(data?.symbols) || !data.symbols.length) throw Error('Binance kataloğu alınamadı');
     return data.symbols.map(item=>binanceEntry(item,source)).filter(Boolean);
-  })).then(items=>{
+  };
+  const request = source==='bnf'
+    // The full catalog is over 1 MB before compression. Count the body in the timeout.
+    ? binanceUsdMPublic('/exchangeInfo',{ms:20000,validate:data=>parse(data).length>0}).then(parse)
+    : Promise.any(urls.map(async url=>parse(await fetchJson(url,4000))));
+  cached.promise = request.then(items=>{
     cached.items = items;
     cached.expires = Date.now()+15*60000;
     return items;
@@ -37640,7 +37664,9 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   }
 
   const avwap3xUniverse = PusulaAvwapUniverse.create({
-    read:(url,ms)=>fetchJson(url,ms),
+    read:(url,ms)=>url.startsWith(binanceFutureApi.bnf+'/klines?')
+      ? binanceUsdMPublic(url.slice(binanceFutureApi.bnf.length),{ms,backupMs:10000,validate:Array.isArray})
+      : fetchJson(url,ms),
     storage:{getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)}
   });
   const avwap3xgQuote = raw => {
@@ -37686,7 +37712,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     const alive=()=>epoch===avwap3xgRunEpoch && (forceRun || avwap3xgAllowed());
     avwap3xWeeklyRunning = true;
     avwap3xgWeeklyMarketLabel=venue[1];
-    avwap3xgWeeklyNotice='Hacim listesi hazırlanıyor…';
+    avwap3xgWeeklyNotice='Parite listesi alınıyor…';
     updateAvwap3xWeeklyStatusUI();
     try {
       const ranked=scope?.ranked || await avwap3xgRankMarkets((await radarMarkets(venue,'')).markets,market,quote,top,alive,
@@ -43338,28 +43364,6 @@ function binanceMarketKlines(market,interval,limit=500,endTime=null,startTime=nu
   if (market.src === 'bn') return bnKlines(market.id,interval,limit,endTime,startTime,background,signal);
   return binanceFuturesKlines(market,interval,limit,endTime,startTime,signal);
 }
-const binanceUsdMChartBackup = 'https://www.binance.com/fapi/v1';
-let binanceUsdMChartBackupUntil = 0;
-async function binanceUsdMChartRows(primary,params,signal) {
-  const preferBackup = Date.now()<binanceUsdMChartBackupUntil;
-  const bases = preferBackup ? [binanceUsdMChartBackup,primary] : [primary,binanceUsdMChartBackup];
-  for (let i=0;i<bases.length;i++) {
-    const base = bases[i];
-    try {
-      const rows = await fetchJson(base+'/klines?'+params,base===primary ? 6500 : 8500,signal);
-      if (!Array.isArray(rows) || !rows.length || !Number.isFinite(+rows.at(-1)?.[0]) || !(+rows.at(-1)?.[4]>0)) {
-        throw Error('Binance USDⓈ-M mum yanıtı geçersiz');
-      }
-      // Keep using the working host briefly rather than waiting for the same timeout on each poll.
-      if (!preferBackup || base===primary) binanceUsdMChartBackupUntil = base===primary ? 0 : Date.now()+60000;
-      return rows;
-    } catch (error) {
-      // Network errors, malformed responses and server failures can use Binance's other host.
-      // Do not switch hosts on rate limits, access restrictions or bad requests.
-      if (signal?.aborted || (error.status && error.status<500) || i===bases.length-1) throw error;
-    }
-  }
-}
 async function binanceFuturesKlines(market,interval,limit,endTime,startTime,signal,{chart=false}={}) {
   const params = new URLSearchParams({symbol:market.id,interval,limit:String(Math.max(1,Math.min(HISTORY_PAGE_SIZE,limit)))});
   if (Number.isFinite(endTime)) params.set('endTime',String(Math.floor(endTime)));
@@ -43367,7 +43371,8 @@ async function binanceFuturesKlines(market,interval,limit,endTime,startTime,sign
   const requestedAt=Date.now();
   const primary = binanceFutureApi[market.src];
   const data = chart && market.src==='bnf'
-    ? await binanceUsdMChartRows(primary,params,signal)
+    ? await binanceUsdMPublic('/klines?'+params,{ms:6500,backupMs:8500,signal,
+        validate:rows=>Array.isArray(rows) && rows.length>0 && Number.isFinite(+rows.at(-1)?.[0]) && +rows.at(-1)?.[4]>0})
     : await fetchJson(primary+'/klines?'+params,6500,signal);
   if (!Array.isArray(data)) throw Error('Binance Vadeli mum verisi alınamadı');
   const coin = market.src === 'bnd';

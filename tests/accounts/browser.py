@@ -613,7 +613,7 @@ def compact_avwap_controls(browser):
 
 
 
-def avwap_weekly_uses_only_selected_exchange(browser):
+def avwap_weekly_uses_only_selected_exchange(browser, force_backup=False):
     from urllib.parse import urlsplit, parse_qs
     page=browser.new_page(viewport={"width":1366,"height":820},locale="tr-TR")
     page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
@@ -624,6 +624,11 @@ def avwap_weekly_uses_only_selected_exchange(browser):
               "status":"TRADING","contractType":"PERPETUAL","isSpotTradingAllowed":True}]
     for path in ("**/api/v3/exchangeInfo?**","https://fapi.binance.com/fapi/v1/exchangeInfo"):
         page.route(path,lambda r:r.fulfill(json={"symbols":entries},headers=headers))
+    if force_backup:
+        page.route("https://fapi.binance.com/fapi/v1/exchangeInfo",
+                   lambda r:r.fulfill(status=503,json={"error":"fixture"},headers=headers))
+        page.route("https://www.binance.com/fapi/v1/exchangeInfo",
+                   lambda r:r.fulfill(json={"symbols":entries},headers=headers))
     requests=[]
     steps={"15m":900000,"30m":1800000,"1h":3600000,"4h":14400000,"1d":86400000}
     def candles(route):
@@ -642,15 +647,16 @@ def avwap_weekly_uses_only_selected_exchange(browser):
             rows.append([close_time-ms+1,str(c),str(c+1),str(c-1),str(c),"10",
                          close_time,"1000","20","5","500","0"])
         return route.fulfill(json=rows,headers=headers)
-    for path in ("https://api.binance.com/api/v3/klines?**","https://fapi.binance.com/fapi/v1/klines?**"):
+    for path in ("https://api.binance.com/api/v3/klines?**","https://fapi.binance.com/fapi/v1/klines?**","https://www.binance.com/fapi/v1/klines?**"):
         page.route(path,candles)
     page.goto(URL)
     page.evaluate("workspaceTest.setDockPanel('scan',true)")
     page.click("#scAvwap3xPerfBtn")
-    for venue,host,label,cache_key in (
-        ("bn","api.binance.com","Binance Spot","AVXTESTUSDT"),
-        ("bnf","fapi.binance.com","USDⓈ-M","AVXTESTUSDT.P"),
-    ):
+    cases=(("bn","api.binance.com","Binance Spot","AVXTESTUSDT"),
+           ("bnf","fapi.binance.com","USDⓈ-M","AVXTESTUSDT.P"))
+    if force_backup:
+        cases=(("bnf","www.binance.com","USDⓈ-M","AVXTESTUSDT.P"),)
+    for venue,host,label,cache_key in cases:
         requests.clear()
         page.select_option("#scAvwap3xgExchange",venue)
         page.select_option("#scAvwap3xgVolumeTop","25")
@@ -663,7 +669,10 @@ def avwap_weekly_uses_only_selected_exchange(browser):
         assert page.evaluate("(key)=>Boolean(JSON.parse(localStorage.getItem('pusulachart_avwap3x_weekly_tf_v1'))?.pairs?.[key])",cache_key)
     assert page.evaluate("workspaceTest.state.avwap3xgRisk?.volumeTop ?? 100")==100
     page.context.close()
-    print("PASS each weekly button run uses the displayed venue only, then saves per-market timeframe without changing defaults")
+    if force_backup:
+        print("PASS weekly USD-M: 503 catalog switches to the same Binance venue for catalog and 500-candle data")
+    else:
+        print("PASS each weekly button run uses the displayed venue only, then saves per-market timeframe without changing defaults")
 
 
 def journal_filtered_clear(browser, devices):
@@ -1035,6 +1044,7 @@ def run(browser, devices):
     journal_filtered_clear(browser, devices)
     compact_avwap_controls(browser)
     avwap_weekly_uses_only_selected_exchange(browser)
+    avwap_weekly_uses_only_selected_exchange(browser,force_backup=True)
     market_connection_recovers(browser, devices)
     binance_usdm_chart_backup(browser)
     handle, password = "istanbul_" + secrets.token_hex(5), " " + secrets.token_urlsafe(18) + " "
