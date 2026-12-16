@@ -54,15 +54,21 @@ window.PusulaAccountWorkspace = (() => {
   let revision=boot?.revision||0, at=boot?.at||null;
   let identity=null, legacy=null, timer=0, checker=0, busy=false, switching=false;
   let pending=null, history=null, status='', importNotice='', idle=()=>false, live=null, lastEdit=Date.now();
-  // The phone displays the server's simulation ledger, even when another
-  // workspace field is awaiting a conflict decision or a safe reload.
-  let testRevision=null, testRows=null;
-  function acceptTestJournal(snapshot,rev) {
-    if (!phone() || rev===testRevision) return;
+  // Reporting follows the last confirmed cloud revision on both devices, even
+  // while another workspace field waits for conflict resolution or a safe reload.
+  let journalRevision=null, journalReport=null, testRows=null;
+  function acceptJournal(snapshot,rev) {
+    if (rev===journalRevision) return;
     const chart=JSON.parse(snapshot?.[chartKey]||'{}',(key,value)=>
       ['__proto__','constructor','prototype'].includes(key)?undefined:value);
-    testRows=Array.isArray(chart.journal)?chart.journal.filter(row=>object(row) && row.source==='ai_sim'):[];
-    testRevision=rev;
+    const rows=Array.isArray(chart.journal)?chart.journal.filter(object):[];
+    let timezone='Europe/Istanbul';
+    if (typeof chart.set?.tz==='string') {
+      try { new Intl.DateTimeFormat('tr-TR',{timeZone:chart.set.tz}); timezone=chart.set.tz; } catch {}
+    }
+    journalReport={rows,timezone};
+    testRows=phone()?rows.filter(row=>row.source==='ai_sim'):null;
+    journalRevision=rev;
     window.dispatchEvent(new Event('pusula-cloud-test-journal'));
   }
   if (boot) try {
@@ -280,7 +286,7 @@ window.PusulaAccountWorkspace = (() => {
         return;
       }
       const remote=head.revision===revision ? base : clean(head.data);
-      if (active()) acceptTestJournal(remote,head.revision);
+      acceptJournal(remote,head.revision);
       const changed=head.revision!==revision;
       if (mode==='import-test') {
         if (phone()) return;
@@ -322,6 +328,7 @@ window.PusulaAccountWorkspace = (() => {
       // Persist exactly what was sent. Edits made while saving remain dirty.
       const saved=equalMaps(next,remote)?head:await request('workspaceSave',{revision:head.revision,data:next});
       if (identity!==current) return;
+      acceptJournal(next,saved.revision);
       if (changed && !equalMaps(next,data) && mode!=='use-device') {
         // Do not reload over a new edit made while awaiting the server.
         const during=combine(next);
@@ -368,7 +375,7 @@ window.PusulaAccountWorkspace = (() => {
     identity=null;
     pending=null;
     history=null;
-    status=''; importNotice=''; testRevision=null; testRows=null;
+    status=''; importNotice=''; journalRevision=null; journalReport=null; testRows=null;
     try { tab().removeItem(importNoticeKey); } catch {}
     botResult=null; botAt=null; botWarning='';
     window.dispatchEvent(new Event('pusula-cloud-radar-reset'));
@@ -674,6 +681,7 @@ window.PusulaAccountWorkspace = (() => {
     }
   };
   return {storage,layoutsKey,active,dirty,markup,render,control,setIdentity,close,mobileSession,canApplyAutomatically(check){ idle=check; },setLiveAdapter(adapter){live=adapter;},
+    readJournalReport:()=>identity && active()?journalReport:null,
     archive,botMarkup,renderBotState,toggleBots,installBots,readTestJournal:()=>identity && active() && phone()?testRows:null,viewer:()=>active() && phone(),
     legacy(holder) {
       if (!holder) return;

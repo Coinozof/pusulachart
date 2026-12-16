@@ -461,6 +461,72 @@ def mobile_radar_open_counts(browser, devices):
     print("PASS eight desktop and iPhone radar open-position counters, alias matching, no duplicate bot, automatic close update")
 
 
+def shared_journal_daily_profit(browser, devices):
+    handle, password = "journal_" + secrets.token_hex(5), secrets.token_urlsafe(24)
+    desktop = device(browser, 1366, instrument=True)
+    desktop.on("dialog", lambda dialog: dialog.accept())
+    desktop.evaluate('''() => {
+      const {state,saveState}=workspaceTest;
+      state.set.tz='Europe/Istanbul';
+      const t=Date.UTC(2026,11,15,22,10);
+      const row=(id,source,pnl,quote='USD')=>({id,source,pnl,quote,sym:'LINKUSDT',side:'LONG',
+        status:'closed',t,entryAt:t-60000,entry:100,stop:90,target:150,qty:1,value:100,botTag:'AVWAP-3X'});
+      state.journal=[row('calendar_sim','ai_sim',106),row('calendar_paper','paper',44),
+        row('calendar_other_currency','projection',80,'EUR'),{...row('calendar_open','ai_sim',700),status:'open',t:null}];
+      saveState();
+    }''')
+    authenticate(desktop, handle, password, register=True)
+    expect(desktop.locator("#accountWorkspaceStatus")).to_contain_text("Önce ana bilgisayar")
+    with desktop.expect_navigation(wait_until="domcontentloaded"):
+        desktop.click("[data-cloud-sync=seed]")
+    desktop.wait_for_function("PusulaAccountWorkspace.readJournalReport()?.rows.length===4")
+
+    phone=browser.new_page(**devices["iPhone 13"],locale="tr-TR")
+    phone.route("**/*",lambda route: route.continue_() if route.request.url.startswith(URL) else route.abort())
+    phone.route_web_socket("**/*",lambda ws: None)
+    instrument_chart(phone)
+    phone.goto(URL+"?hesap=giris")
+    phone.fill("[data-account-form=login] [name=handle]",handle)
+    phone.fill("#accountLoginPassword",password)
+    with phone.expect_navigation(wait_until="domcontentloaded"):
+        phone.tap("[data-account-form=login] button[type=submit]")
+    phone.wait_for_function("PusulaAccountWorkspace.readJournalReport()?.rows.length===4")
+    # The phone may still have an older in-memory journal or chart settings.
+    phone.evaluate('''() => {
+      workspaceTest.state.journal=workspaceTest.state.journal.filter(row=>row.id==='calendar_sim');
+      workspaceTest.state.set.tz='UTC';
+    }''')
+    selector='[data-j-day="2026-12-16"]'
+    for page in (phone,desktop):
+        page.evaluate("workspaceTest.setDockPanel('journal',true)")
+        row=page.locator(selector)
+        expect(row).to_have_attribute("data-j-net","+150,00")
+        expect(row).to_have_attribute("data-j-count","2")
+        expect(page.locator('[data-j-day="2026-12-15"]')).to_have_attribute("data-j-net","0,00")
+        expect(page.locator("#j-unit")).to_have_value("USD")
+
+    desktop.bring_to_front()
+    open_profile(desktop)
+    desktop.evaluate('''() => {
+      const {state,saveState}=workspaceTest;
+      const open=state.journal.find(row=>row.id==='calendar_open');
+      if (!open || open.status!=='open') throw Error('fixture must still be open');
+      Object.assign(open,{status:'closed',t:Date.UTC(2026,11,16,12),pnl:25});
+      saveState();
+    }''')
+    desktop.click("[data-cloud-sync=apply]")
+    expect(desktop.locator("#accountWorkspaceStatus")).to_contain_text("eşitlendi")
+    expect(desktop.locator(selector)).to_have_attribute("data-j-net","+175,00")
+    phone.bring_to_front()
+    expect(phone.locator(selector)).to_have_attribute("data-j-net","+175,00",timeout=25000)
+    expect(phone.locator(selector)).to_have_attribute("data-j-count","3")
+    phone.locator("#j-dash-source").evaluate("(el)=>{el.value='backtest';el.dispatchEvent(new Event('change'));}")
+    expect(phone.locator(selector)).to_have_attribute("data-j-net","+131,00")
+    phone.context.close()
+    desktop.context.close()
+    print("PASS common calendar P&L across desktop/iPhone, stale local data, midnight, other currency, and another closure")
+
+
 def mobile_journal_shortcut(browser, devices):
     phone = browser.new_page(**devices['iPhone 13'], locale='tr-TR')
     phone.route('**/*', lambda r: r.continue_() if r.request.url.startswith(URL) else r.abort())
@@ -654,6 +720,7 @@ def run(browser, devices):
     cloud_workspace(browser, devices)
     desktop_bot_view(browser, devices)
     mobile_radar_open_counts(browser, devices)
+    shared_journal_daily_profit(browser, devices)
     handle, password = "istanbul_" + secrets.token_hex(5), " " + secrets.token_urlsafe(18) + " "
     desktop = device(browser, 1366)
     authenticate(desktop, handle, password, register=True)

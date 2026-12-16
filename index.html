@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt">
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612161600">
+<meta name="pusula-release" content="202612161843">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -9390,7 +9390,7 @@ function* paintPineSteps(ctx,out,X){
 }
 
 </script>
-<script src="./account-workspace.js?v=radar-compact-1"></script>
+<script src="./account-workspace.js?v=shared-journal-1"></script>
 <script>
 // Standalone HTML exports must still function if the companion script is absent.
 const accountWorkspace = window.PusulaAccountWorkspace || {
@@ -42059,7 +42059,7 @@ function journalMonthGrid(monthly, yearStr, currentMonth, unit) {
   }).join('');
   return `<div class="journal-month-grid" aria-label="${yearStr} aylık kâr ve zarar özeti">${cards}</div>`;
 }
-function renderJournalDashboard(trades) {
+function renderJournalDashboard(trades, sharedTimezone) {
   const calendar=journalLayout==='calendar';
   const period=$('#j-period').value || 'month';
   const yearlyCal=calendar && period==='year';
@@ -42067,11 +42067,12 @@ function renderJournalDashboard(trades) {
   $('#j-period').hidden=false;
   $('#j-year').hidden=!yearlyCal;
   $('#j-month').hidden=!(calendar && !yearlyCal);
-  const tz=state.set.tz;
+  const tz=sharedTimezone || state.set.tz;
   const bucket=calendar ? (yearlyCal ? 'month' : 'day') : period;
   const periods=journalTotals(trades,bucket,tz);
   const units=[...new Set(periods.map(row=>row.unit))].sort();
-  const unit=units.includes(journalUnit) ? journalUnit : units.includes(journalQuote(curSym)) ? journalQuote(curSym) : units[0] || '';
+  const defaultUnit=sharedTimezone ? 'USD' : journalQuote(curSym);
+  const unit=units.includes(journalUnit) ? journalUnit : units.includes(defaultUnit) ? defaultUnit : units[0] || '';
   setJournalOptions('#j-unit',units,unit,currencySymbol);
   $('#j-unit').hidden=units.length<2;
   const visible=periods.filter(row=>row.unit===unit);
@@ -42182,6 +42183,7 @@ function renderJournalRows(trades, filterOpts=null) {
 }
 const journalBacktestReport={catalog:null,id:'',record:null,pending:false,read:null,error:'',actionStatus:'',cloudOffline:false};
 
+let activeJournalDayPop=null, activeJournalDayCell=null;
 function writeJournalHtml(html, force=false) {
   if (journalRenderedHtml===html) return;
   const out=$('#j-list');
@@ -42283,8 +42285,19 @@ setInterval(()=>{
 },15000);
 
 
+function sharedJournalDashboard() {
+  return journalView==='dashboard' && journalDashSource!=='indicator' && accountWorkspace.active();
+}
+function sharedDashboardRows(report) {
+  if (!report) return [];
+  if (journalDashSource==='projection') return report.rows.filter(row=>row.source==='projection');
+  if (journalDashSource==='backtest') return report.rows.filter(row=>row.source==='ai_sim');
+  return report.rows.map(row=>['projection','paper','ai_sim','indicator'].includes(row.source) ? row
+    : {...row,quote:'USD',source:'manual',status:'closed',reason:'manual'});
+}
 window.addEventListener('pusula-cloud-test-journal',()=>{
-  if (journalPanelOpen() && journalView==='backtest') renderJournal();
+  if (!journalPanelOpen()) return;
+  if (journalView==='backtest' || sharedJournalDashboard()) renderJournal();
 });
 function renderJournal() {
   const dashboard=journalView==='dashboard', sourceView=journalView==='indicator', risk=journalView==='risk';
@@ -42405,6 +42418,16 @@ function renderJournal() {
     writeJournalHtml(renderJournalRows(filteredRows, filterOpts));
     return;
   }
+  if (sharedJournalDashboard()) {
+    const report=accountWorkspace.readJournalReport?.();
+    $('#j-status').textContent=report
+      ? 'Bulut çalışma alanı · Son eşitlenen kapalı işlemler · '+report.timezone
+      : 'Ortak işlem kayıtları yükleniyor…';
+    writeJournalHtml(report ? renderJournalDashboard(sharedDashboardRows(report),report.timezone)
+      : '<p class="journal-empty" role="status">Ortak işlem kayıtları yükleniyor…</p>');
+    if (activeJournalDayCell && !activeJournalDayCell.isConnected) closeJournalDayPopover();
+    return;
+  }
   const paperView=journalView==='paper', drawingsView=journalView==='projection', combined=dashboard || journalView==='all';
   const projections=drawingsView || combined ? state.journal.flatMap((row,_jIdx)=>row.source==='projection'?[{...row,_jIdx}]:[]) : [];
   const paper=paperView || combined ? state.journal.flatMap((row,_jIdx)=>row.source==='paper'?[{...row,_jIdx}]:[]) : [];
@@ -42487,7 +42510,6 @@ $('#j-form').onsubmit=event=>{
   $('#j-pnl').value=''; $('#j-note').value='';
   saveState(); renderJournal();
 };
-let activeJournalDayPop=null, activeJournalDayCell=null;
 function closeJournalDayPopover() {
   if (activeJournalDayPop) { activeJournalDayPop.remove(); activeJournalDayPop=null; }
   if (activeJournalDayCell) { activeJournalDayCell.classList.remove('j-day-active'); activeJournalDayCell=null; }
@@ -42630,7 +42652,8 @@ function buildXlsxBlob(sheetName, headers, rows) {
   return new Blob([...parts,...central,eocd],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
 function exportJournalExcel() {
-  const df=new Intl.DateTimeFormat('tr-TR',{timeZone:state.set.tz,dateStyle:'short',timeStyle:'short'});
+  const report=sharedJournalDashboard() ? accountWorkspace.readJournalReport?.() : null;
+  const df=new Intl.DateTimeFormat('tr-TR',{timeZone:report?.timezone || state.set.tz,dateStyle:'short',timeStyle:'short'});
   const ts=v=>Number.isFinite(v)?df.format(v):'';
   const num=v=>Number.isFinite(v)?Number(v):'';
   if (journalView==='backtest') {
@@ -42655,7 +42678,7 @@ function exportJournalExcel() {
   const sources=journalSources(), source=journalSelection(sources), context=journalContext(source);
   const snapshot=matchesJournalContext(journalSnapshot,context) ? journalSnapshot : null;
   const effSource=journalView==='dashboard' ? journalDashSource : journalView;
-  const list=effSource==='projection' ? projections : effSource==='paper' ? paper : effSource==='backtest' ? aiSims : effSource==='indicator' ? (snapshot?.rows||[]) : [...projections,...paper,...aiSims,...(snapshot?.rows||[]),...manual];
+  const list=sharedJournalDashboard() ? sharedDashboardRows(report) : effSource==='projection' ? projections : effSource==='paper' ? paper : effSource==='backtest' ? aiSims : effSource==='indicator' ? (snapshot?.rows||[]) : [...projections,...paper,...aiSims,...(snapshot?.rows||[]),...manual];
   if (!list.length) { toast('İndirilecek işlem kaydı bulunamadı.'); return; }
   const sortTime=tr=>tr.t ?? tr.entryAt ?? tr.submittedAt ?? tr.anchor ?? 0;
   const sorted=list.slice().sort((a,b)=>sortTime(b)-sortTime(a));
