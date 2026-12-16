@@ -522,6 +522,48 @@ def market_connection_recovers(browser, devices):
     print("PASS Binance chart failure: no fabricated quote, automatic refresh on desktop, manual retry on iPhone and clean font event")
 
 
+
+def binance_usdm_chart_backup(browser):
+    from urllib.parse import urlsplit, parse_qs
+    from time import time
+    for primary_status in (503, 429):
+        page=browser.new_page(viewport={"width":1366,"height":820},locale="tr-TR")
+        page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
+        page.route_web_socket("**/*",lambda ws:None)
+        page.add_init_script("""localStorage.setItem('pusula_terminal_v5',JSON.stringify({symKey:'BTCUSDT.P',tfKey:'30d'}));
+          localStorage.setItem('pusulachart_avwap3x_weekly_tf_v1',JSON.stringify({lastRunAt:Date.now(),pairs:{}}));""")
+        attempts=[]
+        def market(route):
+            url=urlsplit(route.request.url)
+            query=parse_qs(url.query)
+            if query.get("symbol")!=["BTCUSDT"] or query.get("interval")!=["30m"]:
+                return route.abort()
+            attempts.append((url.hostname,int(query["limit"][0])))
+            headers={"access-control-allow-origin":"*"}
+            if url.hostname=="fapi.binance.com":
+                return route.fulfill(status=primary_status,json={"error":"fixture"},headers=headers)
+            ms=1800000
+            latest=int(time()*1000)//ms*ms
+            prices=[[latest-(59-i)*ms,"44000","44100","43900","44000","10",latest-(58-i)*ms-1,
+                     "440000","20","5","220000","0"] for i in range(60)]
+            return route.fulfill(json=prices,headers=headers)
+        page.route("https://fapi.binance.com/fapi/v1/klines?**",market)
+        page.route("https://www.binance.com/fapi/v1/klines?**",market)
+        page.goto(URL,wait_until="domcontentloaded")
+        if primary_status==503:
+            page.wait_for_function("document.querySelector('#liveDot').classList.contains('ok')")
+            assert "44.000" in page.title(),page.title()
+            expect(page.locator("#chartConnectionNotice")).not_to_be_visible()
+            page.wait_for_function("binanceUsdMChartBackupUntil>Date.now()")
+            assert attempts[:2]==[("fapi.binance.com",1000),("www.binance.com",1000)],attempts
+        else:
+            expect(page.locator("#chartConnectionText")).to_contain_text("yeniden deneniyor")
+            assert attempts and all(host=="fapi.binance.com" for host,_ in attempts),attempts
+            assert page.title()=="BTCUSDT.P · PusulaChart",page.title()
+        page.context.close()
+    print("PASS BTCUSDT.P 30m: Binance backup restores chart on 503; no host switch on 429")
+
+
 def compact_avwap_controls(browser):
     page=browser.new_page(viewport={"width":1366,"height":820},locale="tr-TR")
     page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
@@ -928,6 +970,7 @@ def run(browser, devices):
     journal_filtered_clear(browser, devices)
     compact_avwap_controls(browser)
     market_connection_recovers(browser, devices)
+    binance_usdm_chart_backup(browser)
     handle, password = "istanbul_" + secrets.token_hex(5), " " + secrets.token_urlsafe(18) + " "
     desktop = device(browser, 1366)
     authenticate(desktop, handle, password, register=True)
