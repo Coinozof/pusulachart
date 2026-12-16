@@ -26,8 +26,8 @@ Açık ekranlar, harici servis bağlantıları, eski kodla eşitlenen çalışma
 ## Masaüstünde çalışan botları telefonda görme
 
 1. Botun çalıştığı masaüstü tarayıcısında bulut hesabınıza girin. **Profil ayarları → Botları telefonda izle → Bot durumunu telefonda göster** düğmesine basın. İlk kopyayı oluşturmak zorunlu değildir.
-2. Telefonda aynı hesapla giriş yapın. Alt çubukta **Piyasa Radarı → Masaüstü botları** bölümünü açın. Bot adı, etkinlik durumu, son tarama zamanı ve eşleşen pariteler görünür.
-3. Bu ekran yalnızca okur. Masaüstündeki botu telefonda başlatmaz ve masaüstü sekmesi kapandığında botu devralmaz. Masaüstünden yeni bildirim gelmezse son kayıt güncel değil diye işaretlenir. **Yenile** düğmesi sunucudan son kaydı okur, botu yeniden taratmaz.
+2. Telefonda aynı hesapla giriş yapın. **Ayarlar → Profil → Masaüstü botları** bölümünü açın. Bot adı, etkinlik durumu, son tarama zamanı ve eşleşen pariteler görünür.
+3. Bu ekran yalnızca okur. Masaüstündeki botu telefonda başlatmaz ve masaüstü sekmesi kapandığında botu devralmaz. Masaüstünden yeni bildirim gelmezse son kayıt güncel değil diye işaretlenir. Bu bölüm açıldığında ve açık kaldığı sürece otomatik güncellenir; botu yeniden taratmaz.
 
 Radar düğmelerindeki açık işlem sayıları ayrı olarak bulut çalışma alanındaki **Test Et** günlüğünden gelir. Çalışma alanının ilk kopyası gereklidir; bot durumunu paylaşma ayarından bağımsızdır. Telefonda veri henüz gelmediyse `—`, açık işlem yoksa `0` gösterilir.
 

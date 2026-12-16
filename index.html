@@ -4573,11 +4573,9 @@ header.top #studioData{display:none!important}
 
 /* Online identity and device sessions */
 #profStudioRoot [hidden]{display:none!important}
-#accountBotPanel{padding:10px 12px;margin:8px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;overflow-wrap:anywhere}
-#accountBotPanel[hidden]{display:none!important}
-#accountBotPanel header{display:flex;align-items:center;justify-content:space-between;gap:8px}
-#accountBotPanel button{min-height:44px}
-#accountBotPanel p{margin:5px 0 8px;color:var(--text)}
+#accountBotPanel{overflow-wrap:anywhere}
+#accountBotPanel summary{cursor:pointer;font-weight:700}
+#accountBotPanel p{margin:5px 0 8px}
 [data-radar-open-count]{min-width:1ch;color:var(--text);font-variant-numeric:tabular-nums}
 .sc-ai-perf-btn:hover [data-radar-open-count],.sc-ai-perf-btn.on [data-radar-open-count]{color:inherit}
 #accountBotPanel ul{list-style:none;margin:0;padding:0}
@@ -9388,7 +9386,7 @@ function* paintPineSteps(ctx,out,X){
 }
 
 </script>
-<script src="./account-workspace.js?v=radar-counts-1"></script>
+<script src="./account-workspace.js?v=radar-compact-1"></script>
 <script>
 // Standalone HTML exports must still function if the companion script is absent.
 const accountWorkspace = window.PusulaAccountWorkspace || {
@@ -41227,7 +41225,7 @@ export default {
       if (al.active) evaluateRadarAlarm(al);
     }
   }, 45000);
-  accountWorkspace.installBots($('#marketScanner'),()=>radarAlarms);
+  accountWorkspace.installBots(()=>radarAlarms);
   renderRadarOpenCounts();
 
   // Interactive mouse-draggable column resizer for Piyasa Radarı (21 aligned columns)
