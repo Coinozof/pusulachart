@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt">
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612162223">
+<meta name="pusula-release" content="202612162233">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -43012,7 +43012,7 @@ async function fetchJson(url, ms = 8500, parent) {
   if (parent?.aborted) stop();
   else parent?.addEventListener('abort',stop,{once:true});
   const t=setTimeout(stop,ms);
-  try { const r=await fetch(url,{signal:ac.signal}); if (!r.ok) throw Error('HTTP '+r.status); return await r.json(); }
+  try { const r=await fetch(url,{signal:ac.signal}); if (!r.ok) throw Object.assign(Error('HTTP '+r.status), {status:r.status}); return await r.json(); }
   finally { clearTimeout(t); parent?.removeEventListener('abort',stop); }
 }
 function spotBarNet(total, buy) {
@@ -43337,12 +43337,37 @@ function binanceMarketKlines(market,interval,limit=500,endTime=null,startTime=nu
   if (market.src === 'bn') return bnKlines(market.id,interval,limit,endTime,startTime,background,signal);
   return binanceFuturesKlines(market,interval,limit,endTime,startTime,signal);
 }
-async function binanceFuturesKlines(market,interval,limit,endTime,startTime,signal) {
+const binanceUsdMChartBackup = 'https://www.binance.com/fapi/v1';
+let binanceUsdMChartBackupUntil = 0;
+async function binanceUsdMChartRows(primary,params,signal) {
+  const preferBackup = Date.now()<binanceUsdMChartBackupUntil;
+  const bases = preferBackup ? [binanceUsdMChartBackup,primary] : [primary,binanceUsdMChartBackup];
+  for (let i=0;i<bases.length;i++) {
+    const base = bases[i];
+    try {
+      const rows = await fetchJson(base+'/klines?'+params,base===primary ? 6500 : 8500,signal);
+      if (!Array.isArray(rows) || !rows.length || !Number.isFinite(+rows.at(-1)?.[0]) || !(+rows.at(-1)?.[4]>0)) {
+        throw Error('Binance USDⓈ-M mum yanıtı geçersiz');
+      }
+      // Keep using the working host briefly rather than waiting for the same timeout on each poll.
+      if (!preferBackup || base===primary) binanceUsdMChartBackupUntil = base===primary ? 0 : Date.now()+60000;
+      return rows;
+    } catch (error) {
+      // Network errors, malformed responses and server failures can use Binance's other host.
+      // Do not switch hosts on rate limits, access restrictions or bad requests.
+      if (signal?.aborted || (error.status && error.status<500) || i===bases.length-1) throw error;
+    }
+  }
+}
+async function binanceFuturesKlines(market,interval,limit,endTime,startTime,signal,{chart=false}={}) {
   const params = new URLSearchParams({symbol:market.id,interval,limit:String(Math.max(1,Math.min(HISTORY_PAGE_SIZE,limit)))});
   if (Number.isFinite(endTime)) params.set('endTime',String(Math.floor(endTime)));
   if (Number.isFinite(startTime)) params.set('startTime',String(Math.floor(startTime)));
   const requestedAt=Date.now();
-  const data = await fetchJson(binanceFutureApi[market.src]+'/klines?'+params,6500,signal);
+  const primary = binanceFutureApi[market.src];
+  const data = chart && market.src==='bnf'
+    ? await binanceUsdMChartRows(primary,params,signal)
+    : await fetchJson(primary+'/klines?'+params,6500,signal);
   if (!Array.isArray(data)) throw Error('Binance Vadeli mum verisi alınamadı');
   const coin = market.src === 'bnd';
   return sanitizeBars(data.map((row,i)=>({
@@ -43467,7 +43492,7 @@ async function spotMarketBars(symbol,timeframe,limit,before,signal) {
   return {bars:rows,price:rows.at(-1)?.c,provenance:{symbol:id,interval,evidence:'declared'}};
 }
 
-async function loadMarketSeries(symbol,timeframe,limit,{before=null,feed='',background=false,signal}={}) {
+async function loadMarketSeries(symbol,timeframe,limit,{before=null,feed='',background=false,signal,chart=false}={}) {
   const feeds = feed ? [feed] : isBinanceMarket(symbol) || symbol.src === 'spot' ? [symbol.src]
     : [CFG.worker && 'worker',symbol.fx && 'spot'].filter(Boolean);
   let intervalError;
@@ -43476,7 +43501,10 @@ async function loadMarketSeries(symbol,timeframe,limit,{before=null,feed='',back
       let series;
       if (isBinanceMarket(symbol)) {
         const start = source === 'bnd' && before !== null ? before-200*864e5 : null;
-        series = {bars:await binanceMarketKlines(symbol,timeframe.bi,limit,before === null ? null : before-1,start,background || before !== null,signal)};
+        const end = before===null ? null : before-1;
+        series = {bars:chart && symbol.src==='bnf'
+          ? await binanceFuturesKlines(symbol,timeframe.bi,limit,end,start,signal,{chart:true})
+          : await binanceMarketKlines(symbol,timeframe.bi,limit,end,start,background || before !== null,signal)};
       } else if (source === 'spot') {
         series = await spotMarketBars(symbol,timeframe,limit,before,signal);
       } else {
@@ -43531,7 +43559,7 @@ function requestOlderHistory(force=false) {
   olderMarketLoad = request;
   info.pending = (async () => {
     try {
-      const series = await loadMarketSeries(symbol,timeframe,HISTORY_PAGE_SIZE,{before:first,feed,background:true,signal:request.signal});
+      const series = await loadMarketSeries(symbol,timeframe,HISTORY_PAGE_SIZE,{before:first,feed,background:true,signal:request.signal,chart:true});
       if (seq !== loadSeq || feed !== activeMarketFeed || replay.active) return;
       const older = series.bars.filter(row=>row.t<bars[0].t);
       if (!older.length) { info.exhausted = true; return; }
@@ -43664,7 +43692,7 @@ function startPoll() {
     try {
       const series = requestedLast
         ? {feed,bars:await bnKlines(symbol.id,timeframe.bi,HISTORY_PAGE_SIZE,null,requestedLast.t,true)}
-        : await loadMarketSeries(symbol,timeframe,recovery ? historyLimit : 8,{feed:recovery ? '' : feed});
+        : await loadMarketSeries(symbol,timeframe,recovery ? historyLimit : 8,{feed:recovery ? '' : feed,chart:true});
       if (!currentPoll()) return;
       const before=latestConfirmedBarIndex(bars,timeframe);
       const previous=bars[before]?.t;
@@ -43812,7 +43840,7 @@ async function loadBars(paneView = null) {
   openingChart=seq;
   openingAttemptAt=null;
   stagedChart=null;
-  const pendingSeries=loadMarketSeries(symbol,timeframe,FULL_HISTORY_LIMIT,{signal:request.signal});
+  const pendingSeries=loadMarketSeries(symbol,timeframe,FULL_HISTORY_LIMIT,{signal:request.signal,chart:true});
   olderMarketLoad?.abort();
   backtest.plan?.intrabarController?.abort();
   for (const lane of Object.values(pineChartLanes)) {
