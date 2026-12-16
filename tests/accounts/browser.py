@@ -231,9 +231,57 @@ def cloud_workspace(browser, devices):
     print("PASS desktop import, iPhone viewport, bidirectional data, local preservation, offline conflict and revocation")
 
 
+def desktop_bot_view(browser, devices):
+    handle, password = "bot_" + secrets.token_hex(5), secrets.token_urlsafe(24)
+    desktop = device(browser, 1366)
+    desktop.evaluate('''() => localStorage.setItem('pusulachart_radar_alarms_v3',JSON.stringify([{
+      id:'rad_desktop',name:'Masaüstü AVWAP',bot:'AVWAP-3X',active:true,openEnded:true,
+      lastCheckAt:Date.now(),triggeredCount:1,hits:[{sym:'ETHUSDT'}],
+      notify:{hook:true,hookUrl:'https://only-this-device.invalid/secret'}
+    }]))''')
+    desktop.goto(URL + "?hesap=giris")
+    authenticate(desktop, handle, password, register=True)
+    expect(desktop.locator("#accountBotSharingState")).to_contain_text("kapalı")
+    report = []
+    desktop.on("request",lambda r: report.append(r.post_data or "") if r.url.endswith("/v1/account/workspace") else None)
+    desktop.click("[data-cloud-bot=toggle]")
+    expect(desktop.locator("#accountBotSharingState")).to_contain_text("Son gönderim")
+    assert any("Masaüstü AVWAP" in data for data in report)
+    assert not any("only-this-device.invalid" in data for data in report)
+
+    phone = browser.new_page(**devices["iPhone 13"], locale="tr-TR")
+    phone.set_default_timeout(15000)
+    phone.route("**/*", lambda r: r.continue_() if r.request.url.startswith(URL) else r.abort())
+    phone.route_web_socket("**/*", lambda ws: None)
+    phone.goto(URL + "?hesap=giris")
+    authenticate(phone, handle, password)
+    assert not phone.evaluate("accountWorkspace.active()")
+    phone.keyboard.press("Escape")
+    phone.tap("#pcMobRadarBtn")
+    bot_panel = phone.locator("#accountBotPanel")
+    expect(bot_panel).to_be_visible()
+    expect(bot_panel.locator("[data-bot-list]")).to_contain_text("Masaüstü AVWAP")
+    expect(bot_panel).to_contain_text("ETHUSDT")
+    assert phone.evaluate("window.pcRadarAlarmBridge.list().length") == 0
+    assert not phone.evaluate("localStorage.getItem('pusulachart_radar_alarms_v3')")
+    assert phone.evaluate("() => {const p=document.getElementById('accountBotPanel');return p.scrollWidth<=p.clientWidth+1}")
+    with desktop.expect_response(lambda r: r.url.endswith("/v1/account/workspace") and (r.request.post_data_json or {}).get("action") == "workspaceBotStop") as stopped:
+        desktop.click("[data-cloud-bot=toggle]")
+    assert stopped.value.ok
+    expect(desktop.locator("#accountBotSharingState")).to_contain_text("kapalı")
+    with phone.expect_response(lambda r: r.url.endswith("/v1/account/workspace") and (r.request.post_data_json or {}).get("action") == "workspaceBotStatus") as refreshed:
+        phone.locator("[data-bot-refresh]").click()
+    assert refreshed.value.json() == {"at": None, "fresh": False, "bots": []}
+    expect(bot_panel).to_contain_text("Henüz masaüstünden bot durumu gelmedi")
+    phone.context.close()
+    desktop.context.close()
+    print("PASS existing desktop bot shows in iPhone radar without creating a mobile bot or exporting its webhook")
+
+
 def run(browser, devices):
     local_to_cloud(browser)
     cloud_workspace(browser, devices)
+    desktop_bot_view(browser, devices)
     handle, password = "istanbul_" + secrets.token_hex(5), " " + secrets.token_urlsafe(18) + " "
     desktop = device(browser, 1366)
     authenticate(desktop, handle, password, register=True)
