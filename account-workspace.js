@@ -17,10 +17,11 @@ window.PusulaAccountWorkspace = (() => {
   const equalMaps=(a,b)=>Object.keys(a).length===Object.keys(b).length && Object.keys(a).every(key=>a[key]===b[key]);
   const clean=(data)=>{
     const result=Object.create(null);
+    const withoutHooks=(key,value)=>['__proto__','constructor','prototype','hookUrl','webhookUrl'].includes(key) ? undefined : value;
     for (const [key,raw] of Object.entries(data||{})) {
       if (!synced(key) || typeof raw!=='string') continue;
       try {
-        const value=JSON.parse(raw,(k,v)=>['__proto__','constructor','prototype'].includes(k)?undefined:v);
+        const value=JSON.parse(raw,withoutHooks);
         if (key===chartKey) {
           if (!object(value)) continue;
           delete value.profile;
@@ -159,6 +160,7 @@ window.PusulaAccountWorkspace = (() => {
   async function sync(mode='auto',version) {
     if (!identity || busy || switching) return;
     busy=true;
+    if (mode!=='auto') { status='İşlem sürüyor…'; render(); }
     const current=identity;
     try {
       if (mode==='history') {
@@ -237,6 +239,8 @@ window.PusulaAccountWorkspace = (() => {
     }
     if (identity?.id===account.id && identity?.token===session.token) return;
     identity={id:account.id,handle:account.handle,token:session.token,expired};
+    botResult=null; botWarning=''; botAt=null;
+    renderBotState(); renderBotPanel(); updateBotStatus();
     sync(active()?'auto':'open');
     clearInterval(checker);
     checker=setInterval(()=>{ if (active() && !document.hidden) sync(); },30000);
@@ -246,6 +250,9 @@ window.PusulaAccountWorkspace = (() => {
     pending=null;
     history=null;
     status='';
+    botResult=null; botAt=null; botWarning='';
+    try { tab().removeItem(botOptKey); } catch {}
+    renderBotState(); renderBotPanel();
     clearInterval(checker);
     clearTimeout(timer);
     switching=true;
@@ -297,6 +304,120 @@ window.PusulaAccountWorkspace = (() => {
     }[mode];
     if (!warning || confirm(warning)) sync(mode, Number(version));
   }
+  // This is a status feed only. It does not start a bot on this or another device.
+  const phone=()=>/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+  const botOptKey='pusula_bot_status_opt_v1';
+  let collectBots=null, botBusy=false, botAgain=false, botAt=null, botWarning='', botResult=null;
+  const botPublishing=()=>{
+    try { return Boolean(identity && !phone() && tab().getItem(botOptKey)===identity.id); }
+    catch { return false; }
+  };
+  const botMarkup=()=>phone() ? '' : `<div class="prof-card" id="accountBotSharing">
+    <strong>Botları telefonda izle</strong>
+    <p class="account-note">Bu sekmede çalışan radar botlarının son durumunu kendi PusulaChart hesabınıza gönderir. Telefon botları yeniden başlatmaz.</p>
+    <p class="account-note" role="status" id="accountBotSharingState"></p>
+    <button class="btn line" type="button" data-cloud-bot="toggle"></button>
+  </div>`;
+  function renderBotState() {
+    const box=document.getElementById('accountBotSharing');
+    if (!box) return;
+    const on=botPublishing();
+    const btn=box.querySelector('[data-cloud-bot]');
+    btn.textContent=on?'Bot durumunu paylaşmayı durdur':'Bot durumunu telefonda göster';
+    btn.disabled=botBusy;
+    box.querySelector('#accountBotSharingState').textContent=botWarning ||
+      (on?(botAt?'Son gönderim: '+new Date(botAt).toLocaleTimeString('tr-TR'):'İlk gönderim bekleniyor.'):'Bu sekmeden paylaşım kapalı.');
+  }
+  const botText=(v,n)=>String(v??'').replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,n);
+  const botStamp=at=>new Date(at).toLocaleString('tr-TR',{dateStyle:'short',timeStyle:'short'});
+  function renderBotPanel() {
+    const panel=document.getElementById('accountBotPanel');
+    if (!panel) return;
+    panel.hidden=!phone();
+    document.documentElement.classList.toggle('cloud-bot-viewer',active() && phone());
+    panel.querySelector('[data-bot-refresh]').disabled=botBusy;
+    const info=panel.querySelector('[data-bot-info]');
+    const list=panel.querySelector('[data-bot-list]');
+    list.replaceChildren();
+    info.textContent=!identity ? 'Masaüstü botlarını görmek için Ayarlar → Profil bölümünde aynı bulut hesabıyla giriş yapın.'
+      : botWarning || (!botResult ? 'Bot durumu sorgulanıyor…'
+        : !botResult.at ? 'Henüz masaüstünden bot durumu gelmedi. Bilgisayarda Profil → Bot durumunu telefonda göster seçeneğini açın.'
+          : (botResult.fresh?'Son masaüstü bildirimi: ':'Bağlantı güncel değil. Son masaüstü bildirimi: ')+botStamp(botResult.at)+
+            (!botResult.bots.length ? ' · Raporlanan bot yok.' : ''));
+    if (!identity || !botResult || !Array.isArray(botResult.bots)) return;
+    for (const bot of botResult.bots) {
+      const card=document.createElement('li'), title=document.createElement('strong'), details=document.createElement('span');
+      title.textContent=bot.name;
+      const label=bot.status==='active' ? (botResult.fresh && !botWarning ? 'Masaüstünde etkin' : 'Son kayıtta etkin')
+        : bot.status==='expired'?'Süresi dolmuş':'Duraklatılmış';
+      details.textContent=[bot.type,label,bot.lastCheckAt?'Son tarama: '+botStamp(bot.lastCheckAt):'Henüz tarama kaydı yok',
+        bot.matches+' eşleşme',...(bot.symbols?.length?[bot.symbols.join(', ')]:[])].join(' · ');
+      card.append(title,details); list.append(card);
+    }
+  }
+  async function updateBotStatus(force=false) {
+    if (!identity) return;
+    if (botBusy) { if (force) botAgain=true; return; }
+    const current=identity;
+    const read=phone();
+    const panel=document.getElementById('accountBotPanel');
+    if (read ? (!force && (!panel?.getClientRects().length || document.hidden)) : (!botPublishing() || !collectBots)) return;
+    botBusy=true;
+    renderBotState(); renderBotPanel();
+    try {
+      if (read) botResult=await request('workspaceBotStatus');
+      else {
+        const bots=collectBots().filter(bot=>bot && (bot.bot||bot.aiEnabled)).slice(0,60).map(bot=>({
+          id:botText(bot.id,64),name:botText(bot.name||bot.botLabel||bot.bot||'Bot',80),
+          type:botText(bot.botLabel||bot.bot||'AI',60),
+          status:bot.expired?'expired':bot.active?'active':'paused',
+          lastCheckAt:Number.isSafeInteger(bot.lastCheckAt)?bot.lastCheckAt:null,
+          matches:Math.min(10000,Math.max(0,Math.trunc(Number(bot.triggeredCount)||0))),
+          symbols:(Array.isArray(bot.hits)?bot.hits:[]).slice(0,6).map(hit=>botText(hit?.sym,40)).filter(Boolean)
+        })).filter(bot=>bot.id);
+        botAt=(await request('workspaceBotReport',{bots})).at;
+      }
+      botWarning='';
+    } catch (error) {
+      if (identity===current) botWarning=error.status===409 && !read?'Başka bir masaüstü oturumu bot durumunu gönderiyor.'
+        :'Bot durumu güncellenemedi. Son kayıt varsa aşağıda gösteriliyor.';
+    } finally {
+      botBusy=false; renderBotState(); renderBotPanel();
+      if (botAgain) { botAgain=false; updateBotStatus(true); }
+    }
+  }
+  async function toggleBots() {
+    if (!identity || phone() || botBusy) return;
+    if (botPublishing()) {
+      tab().removeItem(botOptKey);
+      botBusy=true;
+      try { await request('workspaceBotStop'); botWarning=''; }
+      catch { botWarning='Gönderim durdu; telefonda son kayıt kısa süre daha görünebilir.'; }
+      finally { botBusy=false; }
+      botAt=null;
+      renderBotState();
+    } else {
+      tab().setItem(botOptKey,identity.id);
+      await updateBotStatus(true);
+    }
+  }
+  function installBots(scanRoot,getBots) {
+    collectBots=getBots;
+    if (!scanRoot) return;
+    const panel=document.createElement('section');
+    panel.id='accountBotPanel';
+    panel.hidden=true;
+    panel.innerHTML='<header><strong>Masaüstü botları</strong><button type="button" class="btn line" data-bot-refresh>Yenile</button></header><p data-bot-info role="status"></p><ul data-bot-list></ul>';
+    scanRoot.prepend(panel);
+    panel.querySelector('[data-bot-refresh]').onclick=()=>updateBotStatus(true);
+    const onRadar=()=>setTimeout(()=>{renderBotPanel();updateBotStatus();},0);
+    document.addEventListener('click',event=>{ if (event.target.closest?.('#pcMobRadarBtn')) onRadar(); });
+    document.addEventListener('visibilitychange',()=>{ if (!document.hidden) onRadar(); });
+    window.addEventListener('resize',renderBotPanel);
+    setInterval(()=>updateBotStatus(),30000);
+    renderBotPanel();
+  }
   window.addEventListener('beforeunload',event=>{
     if (dirty() && !switching) { event.preventDefault(); event.returnValue=true; }
   });
@@ -307,6 +428,7 @@ window.PusulaAccountWorkspace = (() => {
     if (active() && document.hidden && !switching) try { saveTab(); } catch {}
   });
   return {storage,layoutsKey,active,dirty,markup,render,control,setIdentity,close,canApplyAutomatically(check){ idle=check; },
+    botMarkup,renderBotState,toggleBots,installBots,viewer:()=>active() && phone(),
     legacy(holder) {
       if (!holder) return;
       legacy=JSON.stringify({layouts:holder.layouts,activeLayoutId:holder.activeLayoutId,autoSync:holder.autoSync});
