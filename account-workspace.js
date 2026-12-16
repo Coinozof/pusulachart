@@ -131,23 +131,37 @@ window.PusulaAccountWorkspace = (() => {
     if (candidate) values[layoutsKey]=candidate;
     return clean(values);
   }
-  function appendLocalTestRows(snapshot) {
-    const raw=clean({[chartKey]:native().getItem(chartKey)})[chartKey];
-    if (!raw) return 0;
-    const legacy=JSON.parse(raw), chart=JSON.parse(snapshot[chartKey]||'{}');
-    if (!Array.isArray(legacy.journal)) return 0;
-    const existing=Array.isArray(chart.journal)?chart.journal:[];
-    const seen=new Set(existing.map(row=>row?.id));
-    const rows=[];
-    for (const row of legacy.journal) {
-      if (!object(row) || row.source!=='ai_sim' || typeof row.id!=='string' || !row.id ||
-          seen.has(row.id) || typeof row.sym!=='string' || !row.sym ||
-          !['open','closed'].includes(row.status)) continue;
-      seen.add(row.id);
+  const journalOf=chart=>Array.isArray(chart.journal)?chart.journal:[];
+  const isTestRow=row=>object(row) && row.source==='ai_sim' && typeof row.id==='string' &&
+    row.id && typeof row.sym==='string' && row.sym && ['open','closed'].includes(row.status);
+  // Start with the server's snapshot. Only independently attributable Test Et rows
+  // may be added or advanced; an unresolved edit in any other field stays put.
+  function testOnlyPatch(remote,importLocal) {
+    const chart=JSON.parse(remote[chartKey]||'{}');
+    const rows=journalOf(chart).slice();
+    const positions=new Map(rows.map((row,index)=>[row?.id,index]));
+    const before=new Map(journalOf(JSON.parse(base[chartKey]||'{}')).filter(isTestRow).map(row=>[row.id,row]));
+    let count=0;
+    const add=row=>{
+      if (positions.has(row.id)) return;
+      positions.set(row.id,rows.length);
       rows.push(row);
+      count++;
+    };
+    for (const row of journalOf(JSON.parse(data[chartKey]||'{}')).filter(isTestRow)) {
+      const original=before.get(row.id);
+      const index=positions.get(row.id);
+      if (index===undefined && !original) add(row);
+      else if (!importLocal && original && index!==undefined && eq(rows[index],original) && !eq(row,original)) {
+        rows[index]=row;
+        count++;
+      }
     }
-    if (rows.length) snapshot[chartKey]=JSON.stringify({...chart,journal:[...existing,...rows]});
-    return rows.length;
+    if (importLocal) {
+      const raw=clean({[chartKey]:native().getItem(chartKey)})[chartKey];
+      if (raw) for (const row of journalOf(JSON.parse(raw)).filter(isTestRow)) add(row);
+    }
+    return count?{count,data:{...remote,[chartKey]:JSON.stringify({...chart,journal:rows})}}:null;
   }
   async function request(action,values={}) {
     const current=identity;
@@ -241,8 +255,8 @@ window.PusulaAccountWorkspace = (() => {
   async function sync(mode='auto',version) {
     if (!identity || busy || switching) return;
     busy=true;
-    if (mode==='import-test') importNotice='Test Et kayıtları denetleniyor…';
-    if (mode!=='auto') { status='İşlem sürüyor…'; render(); }
+    if (mode==='import-test') { importNotice='Test Et kayıtları denetleniyor…'; render(); }
+    if (mode!=='auto' && mode!=='import-test') { status='İşlem sürüyor…'; render(); }
     const current=identity;
     try {
       if (mode==='history') {
@@ -268,6 +282,17 @@ window.PusulaAccountWorkspace = (() => {
       const remote=head.revision===revision ? base : clean(head.data);
       if (active()) acceptTestJournal(remote,head.revision);
       const changed=head.revision!==revision;
+      if (mode==='import-test') {
+        if (phone()) return;
+        const patch=testOnlyPatch(remote,true);
+        if (patch) await request('workspaceSave',{revision:head.revision,data:patch.data});
+        if (identity!==current) return;
+        importNotice=patch?patch.count+' Test Et kaydı buluta eklendi. Önceki kayıtlar korundu.'
+          :'Eklenecek yeni yerel Test Et kaydı bulunamadı.';
+        try { tab().setItem(importNoticeKey,JSON.stringify({id:current.id,message:importNotice})); } catch {}
+        if (patch) setTimeout(()=>sync(),0);
+        return;
+      }
       const merged=changed?combine(remote):{...data};
       if (mode==='restore') {
         await request('workspaceRestore',{revision:head.revision,version});
@@ -276,30 +301,28 @@ window.PusulaAccountWorkspace = (() => {
         return;
       }
       const canHotApply=Boolean(changed && merged && live && live.plan(merged,data));
-      if (changed && mode!=='apply' && mode!=='import-test' && mode!=='use-cloud' && mode!=='use-device' &&
+      if (changed && mode!=='apply' && mode!=='use-cloud' && mode!=='use-device' &&
           !(mode==='auto' && merged && !document.hidden && (canHotApply || Date.now()-lastEdit>=15000 && idle()))) {
         pending=merged?'changes':'conflict';
         status=merged?'Diğer cihazda yeni değişiklikler var. Grafiği yenileyerek uygulayın.'
           :'Aynı kayıt iki cihazda değişti. Bir sürüm seçene kadar ikisi de korunuyor.';
+        if (mode==='auto' && !merged && !phone() && !document.hidden) {
+          const patch=testOnlyPatch(remote,false);
+          if (patch) await request('workspaceSave',{revision:head.revision,data:patch.data});
+        }
         return;
       }
       if (mode==='use-cloud' && changed) { enter(remote,head.revision,head.at); return; }
       const next=mode==='use-device' ? {...data} : merged;
       if (!next) {
         pending='conflict';
-        if (mode==='import-test') importNotice='Önce eşitleme çakışmasını çözün; yerel kayıtlar yerinde duruyor.';
         status='Aynı kayıt iki cihazda değişti. Bir sürüm seçin.';
         return;
       }
-      const imported=mode==='import-test'?appendLocalTestRows(next):0;
       // Persist exactly what was sent. Edits made while saving remain dirty.
       const saved=equalMaps(next,remote)?head:await request('workspaceSave',{revision:head.revision,data:next});
       if (identity!==current) return;
-      if (mode==='import-test') importNotice=imported
-        ? imported+' Test Et kaydı buluta eklendi. Önceki kayıtlar korundu.'
-        : 'Eklenecek yeni yerel Test Et kaydı bulunamadı.';
-      if (mode==='import-test') try { tab().setItem(importNoticeKey,JSON.stringify({id:current.id,message:importNotice})); } catch {}
-      if ((changed || imported) && !equalMaps(next,data) && mode!=='use-device') {
+      if (changed && !equalMaps(next,data) && mode!=='use-device') {
         // Do not reload over a new edit made while awaiting the server.
         const during=combine(next);
         if (!during || !equalMaps(during,next)) {
@@ -322,8 +345,9 @@ window.PusulaAccountWorkspace = (() => {
       status=dirty()?'Yeni değişiklikler eşitleniyor…':'Cihazlar arasında eşitlendi.';
       if (dirty()) queue(1000);
     } catch (error) {
-      if (identity===current && mode==='import-test') importNotice='Kopyalama doğrulanamadı; yerel kayıtlar silinmedi.';
-      if (identity===current) status=error.status || error.workspaceMessage
+      if (identity===current && mode==='import-test') importNotice=error.status || error.workspaceMessage
+        ? error.message : 'Kopyalama doğrulanamadı; yerel kayıtlar silinmedi.';
+      else if (identity===current) status=error.status || error.workspaceMessage
         ? error.message : 'Eşitleme yapılamadı. Bu sekmedeki değişiklikler korunuyor; yeniden deneyin.';
     } finally { busy=false; render(); }
   }

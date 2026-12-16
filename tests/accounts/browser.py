@@ -230,9 +230,6 @@ def cloud_workspace(browser, devices):
     desktop.click('[data-cloud-sync=apply]')
     expect(desktop.locator('#accountWorkspaceStatus')).to_contain_text('eşitlendi')
     desktop.click('[data-cloud-sync=import-test]')
-    desktop.wait_for_function("window.workspaceTest && workspaceTest.state.journal.some(r=>r.id==='fixture_avwap_open')",timeout=18000)
-    if not desktop.locator('#accountTestImportStatus').is_visible():
-        open_profile(desktop)
     expect(desktop.locator('#accountTestImportStatus')).to_contain_text('2 Test Et kaydı',timeout=15000)
     desktop.click('[data-cloud-sync=import-test]')
     expect(desktop.locator('#accountTestImportStatus')).to_contain_text('Eklenecek yeni')
@@ -280,8 +277,12 @@ def cloud_workspace(browser, devices):
     phone.evaluate("workspaceTest.state.favLists[0].name='ÇEVRİMDIŞI TELEFON';workspaceTest.saveState()")
     desktop.evaluate("workspaceTest.state.favLists[0].name='İKİNCİ MASAÜSTÜ';workspaceTest.saveState()")
     open_profile(desktop)
-    desktop.click("[data-cloud-sync=apply]")
-    expect(desktop.locator("#accountWorkspaceStatus")).to_contain_text("eşitlendi")
+    with desktop.expect_response(lambda r: r.url.endswith('/v1/account/workspace')
+            and 'İKİNCİ MASAÜSTÜ' in (r.request.post_data or '') and r.ok,timeout=20000):
+        desktop.click("[data-cloud-sync=apply]")
+    desktop.wait_for_function("window.workspaceTest && accountWorkspace.active() && !accountWorkspace.dirty()")
+    if not desktop.locator('#accountWorkspaceStatus').is_visible():
+        open_profile(desktop)
     phone.context.set_offline(False)
     phone.tap("[data-cloud-sync=apply]")
     expect(phone.locator("[data-cloud-sync=use-cloud]")).to_be_visible()
@@ -291,6 +292,47 @@ def cloud_workspace(browser, devices):
         phone.tap("[data-cloud-sync=use-cloud]")
     phone.wait_for_function("accountWorkspace.active() && workspaceTest.account()")
     assert phone.evaluate("workspaceTest.state.favLists[0].name") == "İKİNCİ MASAÜSTÜ"
+
+    # A different record is in conflict; publishing Test Et must not choose either workspace.
+    desktop.context.set_offline(True)
+    desktop.evaluate("workspaceTest.state.favLists[0].name='SAKLI MASAÜSTÜ';workspaceTest.saveState()")
+    open_profile(phone)
+    phone.evaluate("workspaceTest.state.favLists[0].name='BULUTTA TELEFON';workspaceTest.saveState()")
+    with phone.expect_response(lambda r: r.url.endswith('/v1/account/workspace')
+            and 'BULUTTA TELEFON' in (r.request.post_data or '') and r.ok,timeout=20000):
+        phone.tap('[data-cloud-sync=apply]')
+    phone.wait_for_function("window.workspaceTest && accountWorkspace.active() && !accountWorkspace.dirty()")
+    desktop.context.set_offline(False)
+    expect(desktop.locator('[data-cloud-sync=use-cloud]')).to_be_visible(timeout=23000)
+    desktop.evaluate("""() => {
+      const key=workspaceTest.CHART_STATE_STORAGE, raw=JSON.parse(localStorage.getItem(key));
+      raw.journal.push({...raw.journal[1],id:'conflict_import',sym:'BNBUSDT'});
+      localStorage.setItem(key,JSON.stringify(raw));
+    }""")
+    desktop.click('[data-cloud-sync=import-test]')
+    expect(desktop.locator('#accountTestImportStatus')).to_contain_text('1 Test Et kaydı')
+    expect(desktop.locator('[data-cloud-sync=use-cloud]')).to_be_visible()
+    assert desktop.evaluate("workspaceTest.state.favLists[0].name")=='SAKLI MASAÜSTÜ'
+    desktop.bring_to_front()
+    with desktop.expect_response(lambda r: r.url.endswith('/v1/account/workspace')
+            and 'conflict_live' in (r.request.post_data or '') and r.ok,timeout=24000):
+        desktop.evaluate("""() => {
+          const row=workspaceTest.state.journal.find(row=>row.id==='fixture_avwap_open');
+          if (!row) throw Error('missing existing simulated row');
+          Object.assign(row,{status:'closed',t:Date.now(),pnl:8});
+          workspaceTest.state.journal.push({...row,id:'conflict_live',sym:'ADAUSDT',status:'open',t:null,pnl:0});
+          workspaceTest.saveState();
+        }""")
+    phone.bring_to_front()
+    phone.wait_for_function("""() => {
+      const journal=PusulaAccountWorkspace.readTestJournal()||[];
+      return journal.some(row=>row.id==='conflict_import') &&
+        journal.some(row=>row.id==='conflict_live' && row.status==='open') &&
+        journal.some(row=>row.id==='fixture_avwap_open' && row.status==='closed' && row.pnl===8);
+    }""",timeout=30000)
+    assert phone.evaluate("workspaceTest.state.favLists[0].name")=='BULUTTA TELEFON'
+    assert desktop.evaluate("workspaceTest.state.favLists[0].name")=='SAKLI MASAÜSTÜ'
+    print('PASS importing and forwarding Test Et rows while preserving both conflicting workspace edits')
 
     desktop.click("[data-revoke]")
     expect(desktop.locator("[data-revoke]")).to_have_count(0)
