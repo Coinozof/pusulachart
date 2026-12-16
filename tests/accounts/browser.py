@@ -411,7 +411,7 @@ def mobile_radar_open_counts(browser, devices):
         botTag, id, status, source, sym:'ETHUSDT', side:'LONG', entry:100,
         stop:90, target:110, qty:1, value:100, mark:100, entryAt:Date.now()
       });
-      workspaceTest.state.avwap3xgRisk={leverage:6,balance:1000,margin:25,maxOpen:9,maxPerScan:4,scoreFloor:95};
+      workspaceTest.state.avwap3xgRisk={leverage:6,balance:1000,margin:25,maxOpen:9,maxPerScan:4,scoreFloor:95,exchange:'bn',volumeTop:50};
       workspaceTest.state.journal=bots.map((tag,i)=>row(tag,'open_'+i));
       workspaceTest.state.journal.push(row('AVWAP-3X','open_extra'), row('AVWAP-3X','closed','closed'),
         row('AVWAP-3X','other','open','manual'));
@@ -443,6 +443,8 @@ def mobile_radar_open_counts(browser, devices):
     expect(phone.locator("#scAvwap3xgLeverage")).to_have_value("6")
     expect(phone.locator("#scAvwap3xgBalance")).to_have_value("1000")
     expect(phone.locator("#scAvwap3xgScoreFloor")).to_have_value("95")
+    expect(phone.locator("#scAvwap3xgExchange")).to_have_value("bn")
+    expect(phone.locator("#scAvwap3xgVolumeTop")).to_have_value("50")
     expect(phone.locator("#scAvwap3xgTotal")).to_have_text("1.350 USDT")
     expect(phone.locator("#scAvwap3xgMargin")).to_have_value("25")
     expect(phone.locator("#scAvwap3xgMaxOpen")).to_have_value("9")
@@ -490,9 +492,19 @@ def compact_avwap_controls(browser):
     expect(page.locator("#scAvwap3xgTotal")).to_have_text("1.000 USDT")
     expect(page.locator("#scAvwap3xgRiskPct")).to_have_text("%10")
     expect(page.locator("#scAvwap3xgStop")).to_be_disabled()
+    assert page.locator("#scAvwap3xgVolumeTop option").evaluate_all("(els)=>els.map(el=>el.value)")==["25","50","75","100"]
+    assert page.locator("#scAvwap3xgExchange option").evaluate_all("(els)=>els.map(el=>el.value)")==page.locator("#scan-bar-exchange option").evaluate_all("(els)=>els.map(el=>el.value).filter(Boolean)")
+    assert page.locator("#scAvwap3xgExchange option[value=bnd]").evaluate("(el)=>el.disabled")
+    page.select_option("#scAvwap3xgExchange","bn")
+    page.select_option("#scAvwap3xgVolumeTop","25")
+    page.click("#scAvwap3xgSave")
+    assert page.evaluate("workspaceTest.state.avwap3xgRisk.exchange")== "bn"
+    assert page.evaluate("workspaceTest.state.avwap3xgRisk.volumeTop")==25
+    assert page.locator(".avwap3xg-test-row").evaluate("(el)=>getComputedStyle(el).flexWrap")=="nowrap"
     page.click("#scAvwap3xgStart")
     expect(page.locator("#scAvwap3xgStatus")).to_have_text("Çalışıyor")
     assert page.evaluate("pcRadarAlarmBridge.list().filter(a=>a.bot==='AVWAP-3X'&&a.active).length")==1
+    assert page.evaluate("pcRadarAlarmBridge.list().find(a=>a.bot==='AVWAP-3X').useAvwap3xgDefaults") is True
     page.click("#scAvwap3xgStop")
     expect(page.locator("#scAvwap3xgStatus")).to_have_text("Durdu")
     assert page.evaluate("workspaceTest.state.avwap3xgRun") is False

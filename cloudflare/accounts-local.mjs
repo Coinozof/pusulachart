@@ -21,7 +21,7 @@ const server=createServer(async(req,res)=>{
       res.writeHead(response.status,{'Content-Type':'application/json','Cache-Control':'no-store'});
       return res.end(await response.text());
     }
-    const script=['/account-workspace.js','/avwap3x-sim.js','/avwap3x-panel.js'].find(path=>path===req.url.split('?')[0]);
+    const script=['/account-workspace.js','/avwap3x-sim.js','/avwap3x-panel.js','/avwap3x-universe.js'].find(path=>path===req.url.split('?')[0]);
     if(script && req.method==='GET'){
       const js=await readFile(new URL('..'+script,import.meta.url));
       return res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8'}).end(js);

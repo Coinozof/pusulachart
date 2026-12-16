@@ -169,9 +169,10 @@ test('the actual radar selects the higher AI score before the lower, independent
   const to=index.indexOf('\n  }\n',from)+4;
   assert.ok(from>0 && to>from);
   vm.runInNewContext(index.slice(from,to),env);
-  const low={sym:'BTCUSDT.P',signalClose:100,score:93}, high={sym:'ETHUSDT.P',signalClose:100,score:98};
-  env.applyRadarAlarmHits({bot:'AVWAP-3X',hits:[],notify:{sound:false,pop:false}},[low,high],
-    new Map([[low.sym,quote()],[high.sym,quote()]]));
+  const low={sym:'BTCUSDT.P',signalClose:100,score:93,volumeEntryEligible:true}, high={sym:'ETHUSDT.P',signalClose:100,score:98,volumeEntryEligible:true};
+  const excluded={sym:'SOLUSDT.P',signalClose:100,score:100,volumeEntryEligible:false};
+  env.applyRadarAlarmHits({bot:'AVWAP-3X',hits:[],notify:{sound:false,pop:false}},[low,high,excluded],
+    new Map([[low.sym,quote()],[high.sym,quote()],[excluded.sym,quote()]]));
   assert.equal(env.state.journal.length,1);
   assert.equal(env.state.journal[0].sym,high.sym);
   assert.equal(high.aiRank,1);
