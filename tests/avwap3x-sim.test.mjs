@@ -37,11 +37,11 @@ test('fills use the right side of a current quote and reject invalid time', () =
   assert.equal(sim.price(quote({ receivedAt: now - 6000 }), 'SHORT', true, now), null);
 });
 
-test('single $100 entry, 12 new positions per scan, 60s cooldown and 2.5% drift guard', () => {
+test('preserves single position, 60s cooldown and 2.5% drift guard', () => {
   const open = (rows = [], q = quote(), signal = 100, plan = {}) =>
     sim.entry(rows, 'BTCUSDT.P', 'LONG', q, signal, plan, asNumber, now);
-  assert.equal(sim.maxPerScan, 12);
-  assert.equal(sim.notional, 100);
+  assert.equal(sim.defaults.maxPerScan, 12);
+  assert.equal(sim.defaults.margin, 100);
   assert.equal(open().fill, 101);
   assert.equal(open([{ sym: 'BTCUSDT.P', status: 'open', side: 'SHORT' }]), null);
   assert.equal(open([{ sym: 'BTCUSDT.P', status: 'closed', source: 'ai_sim', t: now - 59000 }]), null);
@@ -53,9 +53,9 @@ test('single $100 entry, 12 new positions per scan, 60s cooldown and 2.5% drift 
 });
 
 const index = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-function harness(rows = [], viewer = false) {
+function harness(rows = [], viewer = false, risk, journalSize = 1000) {
   const env = {
-    PusulaAvwap3xSim: sim, state: { journal: rows }, Date: class extends Date { static now() { return now; } },
+    PusulaAvwap3xSim: sim, state: { journal: rows, journalSize, avwap3xgRisk: risk }, Date: class extends Date { static now() { return now; } },
     window: {}, accountWorkspace: { viewer: () => viewer }, saveState() {}, getAiMinOpenConf: () => 90,
     parsePriceNumber: asNumber, fmtAiPrice: String, normPairKey: raw => raw.replace(/\.P$/, ''),
     curTf: { k: '30d' }, notifyAiSimTradeClosed() {}
@@ -99,4 +99,70 @@ test('opening AVWAP-3X with a book quote and protecting it from cross-bot additi
   assert.equal(other.maxBuys, 3);
   assert.equal(row.buyCount, 1);
   assert.equal(harness([], true).window.pcOpenAiSimTrade(hit, plan, { bot: 'AVWAP-3X' }, quote()), null);
+});
+
+test('direction-specific leverage clamps to 1–10; user margin and separate caps are respected', () => {
+  assert.deepEqual(sim.settings(), {longX:1, shortX:1, margin:100, maxOpen:12, maxPerScan:12});
+  assert.deepEqual(sim.settings({longX:-5,shortX:100,margin:31.599,maxOpen:1,maxPerScan:2}),
+    {longX:1,shortX:10,margin:31.6,maxOpen:1,maxPerScan:2});
+  const cfg={margin:25,longX:3,shortX:7,maxOpen:1,maxPerScan:4};
+  assert.deepEqual(sim.size([],250,'SHORT',cfg),{x:7,margin:25,notional:175,balance:250});
+  assert.deepEqual(sim.size([],250,'LONG',cfg),{x:3,margin:25,notional:75,balance:250});
+  const open={source:'ai_sim',botTag:'AVWAP-3X',status:'open',avwap3xMarginRemaining:10,value:100};
+  assert.equal(sim.size([open],250,'SHORT',cfg),null);
+  assert.equal(sim.size([{...open,botTag:'AVWAP-3X S'}], 110, 'LONG', cfg),null);
+  assert.deepEqual(sim.budget([open,{...open,status:'closed',pnl:-15}],250),{cash:235,free:225,open:1});
+  assert.equal(sim.size([],24.99,'LONG',cfg),null);
+});
+
+test('ranking uses signed order flow and actual dated funding, and missing data is neutral', () => {
+  const bars=[{v:100,takerNet:-20},{v:200,takerNet:80}];
+  const records=[{at:now-10,rate:.0003},{at:now-100000,rate:.0001},{at:now+1,rate:100}];
+  const result=sim.flowDeltas(bars,records,now);
+  assert.ok(Math.abs(result.pressure-.6)<1e-9);
+  assert.ok(Math.abs(result.fundingChange-2/3)<1e-9);
+  assert.equal(sim.rank('LONG',result),94.57);
+  assert.equal(sim.rank('SHORT',result),95.43);
+  assert.equal(sim.rank('LONG',sim.flowDeltas(bars,[],now)),95.9);
+  assert.equal(sim.rank('SHORT',sim.flowDeltas([{v:1},{v:1}],[],now)),95);
+  assert.equal(sim.flowDeltas(bars,[{at:now-9e7,rate:.001},{at:now-1e8,rate:.002}],now).fundingChange,null);
+});
+
+test('journal shows one position sized by margin × leverage; Spot and insufficient margin are rejected', () => {
+  const env=harness([], false,{longX:2,shortX:5,margin:30,maxOpen:4},60);
+  const open=(sym, decision, q=quote())=>env.window.pcOpenAiSimTrade(
+    {sym,signalClose:100},{decision,confidence:95,score:98},{bot:'AVWAP-3X'},q
+  );
+  assert.equal(open('BTCUSDT','AL',quote({venue:'spot'})),null);
+  assert.equal(open('BTCUSDT.P','AL',quote({venue:'spot'})),null);
+  const long=open('BTCUSDT.P','AL'), short=open('ETHUSDT.P','SAT');
+  assert.equal(long.avwap3xMargin,30);
+  assert.equal(long.avwap3xLeverage,2);
+  assert.equal(long.value,60);
+  assert.equal(long.qty,60/101);
+  assert.equal(short.avwap3xLeverage,5);
+  assert.equal(short.value,150);
+  assert.equal(short.qty,150/100);
+  assert.equal(short.avwap3xAiScore,98);
+  assert.equal(open('SOLUSDT.P','AL'),null);
+});
+
+test('the actual radar selects the higher AI score before the lower, independently of open cap', () => {
+  const env=harness([],false,{maxOpen:3,maxPerScan:1});
+  Object.assign(env,{
+    avwap3xgSettings:()=>sim.settings(env.state.avwap3xgRisk), updateRightRailAlarmBadge(){},
+    evaluateRadarRowAI(h){return {score:h.score,confidence:95,grade:'A+',decision:'AL'};},
+    saveRadarAlarms(){},renderRadarAlarms(){},aiNotifiedKeys:new Set(),recordAiSignalLog(){},broadcastAllDevicesAlarm(){},
+  });
+  const from=index.indexOf('  function applyRadarAlarmHits(');
+  const to=index.indexOf('\n  }\n',from)+4;
+  assert.ok(from>0 && to>from);
+  vm.runInNewContext(index.slice(from,to),env);
+  const low={sym:'BTCUSDT.P',signalClose:100,score:93}, high={sym:'ETHUSDT.P',signalClose:100,score:98};
+  env.applyRadarAlarmHits({bot:'AVWAP-3X',hits:[],notify:{sound:false,pop:false}},[low,high],
+    new Map([[low.sym,quote()],[high.sym,quote()]]));
+  assert.equal(env.state.journal.length,1);
+  assert.equal(env.state.journal[0].sym,high.sym);
+  assert.equal(high.aiRank,1);
+  assert.equal(low.aiRank,0);
 });

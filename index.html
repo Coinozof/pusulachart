@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt">
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612162026">
+<meta name="pusula-release" content="202612162055">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -4579,6 +4579,14 @@ header.top #studioData{display:none!important}
 #accountBotPanel{overflow-wrap:anywhere}
 #accountBotPanel summary{cursor:pointer;font-weight:700}
 #accountBotPanel p{margin:5px 0 8px}
+ .avwap3xg-risk{box-sizing:border-box;min-width:0;margin:7px 0;padding:8px;border:1px solid var(--line);border-radius:8px}
+.avwap3xg-risk legend{font-weight:700;padding:0 4px}
+.avwap3xg-inputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:9px}
+.avwap3xg-inputs label{display:grid;gap:3px;min-width:0}
+.avwap3xg-inputs input{width:100%;box-sizing:border-box;min-width:0}
+.avwap3xg-lev>span:first-child,.avwap3xg-ticks{display:flex;justify-content:space-between}
+.avwap3xg-ticks{font:11px var(--mono);padding:0 6px}
+.avwap3xg-save{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:5px}
 [data-radar-open-count]{min-width:1ch;color:var(--text);font-variant-numeric:tabular-nums}
 .sc-ai-perf-btn:hover [data-radar-open-count],.sc-ai-perf-btn.on [data-radar-open-count]{color:inherit}
 #accountBotPanel ul{list-style:none;margin:0;padding:0}
@@ -5138,7 +5146,7 @@ header.top #studioData{display:none!important}
                   <option value="AVWAP-CZF">AVWAP-CZF</option>
                   <option value="AVWAP-CZF 2">AVWAP-CZF 2</option>
                   <option value="AVWAP-CZF 3">AVWAP-CZF 3</option>
-                  <option value="AVWAP-3X">AVWAP-3X (3'lü Çizgi)</option>
+                  <option value="AVWAP-3X">AVWAP-3XG (3'lü Çizgi)</option>
                   <option value="AVWAP-3X S">AVWAP-3X S (#3 Kırılım Stop)</option>
                   <option value="AVWAP-2X">AVWAP-2X (#1/#2 AVWAP Çapraz · Oto-TF)</option>
                 </select>
@@ -5335,7 +5343,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                     <button type="button" id="scAvwapPerfBtn" class="sc-ai-perf-btn" title="AVWAP-CZF BOT (#3 Highest/Lowest AVWAP + CZF-MAKİNE-RBB AL/SAT stratejisi) ayarları ve geriye dönük test panelini aç/kapat">🎯 AVWAP-CZF BOT (<span id="scAvwapPerfCnt" data-radar-open-count="AVWAP-CZF">—</span>)</button>
                     <button type="button" id="scAvwap2PerfBtn" class="sc-ai-perf-btn" title="AVWAP-CZF 2 — Yüksek Win-Rate + Komisyonlu Başabaş (BE) + Kademeli Kâr Odaklı Bot">🛡️ AVWAP-CZF 2 (<span id="scAvwap2PerfCnt" data-radar-open-count="AVWAP-CZF 2">—</span>)</button>
                     <button type="button" id="scAvwap3PerfBtn" class="sc-ai-perf-btn" title="AVWAP-CZF 3 — Kısa Zaman Dilimi · Yüksek İşlem Frekansı & Günlük Kâr Hızı ($/Gün) Botu">⚡ AVWAP-CZF 3 (<span id="scAvwap3PerfCnt" data-radar-open-count="AVWAP-CZF 3">—</span>)</button>
-                    <button type="button" id="scAvwap3xPerfBtn" class="sc-ai-perf-btn" title="AVWAP-3X — 3x Highest AVWAP (#1+#2+#3, #3 Lowest yok) SHORT · #3 Lowest oluşunca STOP · Tersi LONG">📐 AVWAP-3X (<span id="scAvwap3xPerfCnt" data-radar-open-count="AVWAP-3X">—</span>)</button>
+                    <button type="button" id="scAvwap3xPerfBtn" class="sc-ai-perf-btn" title="AVWAP-3XG — 3x Highest AVWAP (#1+#2+#3, #3 Lowest yok) SHORT · #3 Lowest oluşunca STOP · Tersi LONG">📐 AVWAP-3XG (<span id="scAvwap3xPerfCnt" data-radar-open-count="AVWAP-3X">—</span>)</button>
                     <button type="button" id="scAvwap3xsPerfBtn" class="sc-ai-perf-btn" title="AVWAP-3X S — 3 Highest AVWAP SHORT → #3 Lowest oluşunca veya kapanış > #3 Highest olunca STOP · Tersi LONG (Saf Kural)">🧱 AVWAP-3X S (<span id="scAvwap3xsPerfCnt" data-radar-open-count="AVWAP-3X S">—</span>)</button>
                     <button type="button" id="scAvwap2xPerfBtn" class="sc-ai-perf-btn" title="AVWAP-2X — #1 Lowest > #2 Lowest LONG → #1 Highest < #2 Highest Kapanışta Çıkış · Tersi SHORT · Otomatik 12-TF Seçim">🔀 AVWAP-2X (<span id="scAvwap2xPerfCnt" data-radar-open-count="AVWAP-2X">—</span>)</button>
                     <button type="button" id="scAiBridgeBtn" class="sc-ai-perf-btn" title="7/24 Telegram, Discord, Webhook ve sessiz saat bildirim köprüsü ayarları">📡 7/24 Köprü (<span id="scAiBridgeCnt">1</span>)</button>
@@ -5773,7 +5781,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                 <div id="scAvwap3xPerfPanel" class="sc-ai-perf-panel" hidden>
                   <div class="sc-ai-perf-head">
                     <div>
-                      <strong>📐 AVWAP-3X BOT — 3'lü Highest / Lowest AVWAP Çizgi Motoru</strong>
+                      <strong>📐 AVWAP-3XG BOT — 3'lü Highest / Lowest AVWAP Çizgi Motoru</strong>
                       <span class="sc-ai-perf-sub">3 Highest AVWAP (#1+#2+#3) oluştuğunda (#3 Lowest yokken) SHORT → #3 Lowest oluştuğu an STOP · Tersi durumda LONG → #3 Highest oluştuğu an STOP</span>
                     </div>
                     <div class="sc-ai-perf-actions">
@@ -5798,6 +5806,24 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                       </label>
                     </div>
                   </div>
+                  <fieldset id="scAvwap3xgRisk" class="avwap3xg-risk">
+                    <legend>AVWAP-3XG · Test Et ayarları</legend>
+                    <div class="avwap3xg-inputs">
+                      <label class="avwap3xg-lev" for="scAvwap3xgLong"><span><b>LONG</b><output id="scAvwap3xgLongX" for="scAvwap3xgLong">1x</output></span>
+                        <input type="range" id="scAvwap3xgLong" min="1" max="10" step="1" value="1">
+                        <span class="avwap3xg-ticks" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span></span>
+                      </label>
+                      <label class="avwap3xg-lev" for="scAvwap3xgShort"><span><b>SHORT</b><output id="scAvwap3xgShortX" for="scAvwap3xgShort">1x</output></span>
+                        <input type="range" id="scAvwap3xgShort" min="1" max="10" step="1" value="1">
+                        <span class="avwap3xg-ticks" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span></span>
+                      </label>
+                      <label for="scAvwap3xgMargin">Parite başına teminat (USDT)<input class="inp" type="number" id="scAvwap3xgMargin" min="0.01" max="1000000000" step="0.01" value="100" required></label>
+                      <label for="scAvwap3xgMaxOpen">Aynı anda en çok açık işlem<input class="inp" type="number" id="scAvwap3xgMaxOpen" min="1" max="1000" step="1" value="12" required></label>
+                      <label for="scAvwap3xgMaxScan">Tarama başına en çok yeni işlem<input class="inp" type="number" id="scAvwap3xgMaxScan" min="1" max="1000" step="1" value="12" required></label>
+                    </div>
+                    <div class="sc-ai-perf-sub">Pozisyon büyüklüğü = teminat × kaldıraç. Yalnız yeni USDⓈ-M USDT sürekli vadeli test işlemlerine uygulanır.</div>
+                    <div class="avwap3xg-save"><button type="button" class="sc-ai-perf-btn" id="scAvwap3xgSave">Bot ayarlarını kaydet</button><span id="scAvwap3xgStatus" role="status"></span></div>
+                  </fieldset>
                   <div id="scAvwap3xKpi" class="sc-ai-perf-kpis"></div>
                   <div class="sc-ai-bt-box" id="scAvwap3xWeeklyBox" style="border-color:rgba(16,185,129,.35)">
                     <div class="sc-ai-bt-head" style="gap:6px;flex-wrap:wrap">
@@ -5833,7 +5859,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                   <div class="sc-ai-bt-box">
                     <div class="sc-ai-bt-head">
                       <div>
-                        <strong>📋 AVWAP-3X İşlem Detay Listesi</strong>
+                        <strong>📋 AVWAP-3XG İşlem Detay Listesi</strong>
                         <span id="scAvwap3xBtSummary" class="sc-ai-perf-sub">3'lü Highest/Lowest AVWAP kuralının tarih/saatli ve $100/işlem kârlı geçmişi.</span>
                       </div>
                       <div class="sc-ai-perf-actions" style="gap:4px"><button type="button" id="scAvwap3xBtRunBtn" class="sc-ai-perf-btn">▶ Aktif Grafiği Test Et</button><button type="button" id="scAvwap3xBtXlsBtn" class="sc-ai-perf-btn" title="İşlem detay listesini Excel (.xls) olarak indir">📥 Excel İndir</button></div>
@@ -6037,7 +6063,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                       <input type="checkbox" id="scanAlarmAiCheck" checked>
                     </label>
                     <div id="scNmAvwap3xBox" hidden style="padding:8px 9px;border:1px solid rgba(16,185,129,.35);border-radius:8px;background:var(--panel2);display:flex;flex-direction:column;gap:6px">
-                      <strong style="font-size:11px;color:var(--accent)">📐 AVWAP-3X Bot Parametreleri</strong>
+                      <strong style="font-size:11px;color:var(--accent)">📐 AVWAP-3XG Bot Parametreleri</strong>
                       <div class="row" style="gap:6px;flex-wrap:nowrap">
                         <label style="flex:1;font-size:10.5px;color:var(--muted)">#1 <input type="number" id="scNmAv3Len1" class="inp" value="17" min="2" max="150" style="width:100%;height:26px"></label>
                         <label style="flex:1;font-size:10.5px;color:var(--muted)">#2 <input type="number" id="scNmAv3Len2" class="inp" value="50" min="2" max="150" style="width:100%;height:26px"></label>
@@ -6922,7 +6948,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         </div>
       </div>
       <div id="pcRaeAvwap3xBox" hidden style="padding:9px 10px;border:1px solid rgba(16,185,129,.35);border-radius:8px;background:var(--panel2);display:flex;flex-direction:column;gap:7px">
-        <strong style="font-size:11.5px;color:var(--accent)">📐 AVWAP-3X Bot Parametreleri</strong>
+        <strong style="font-size:11.5px;color:var(--accent)">📐 AVWAP-3XG Bot Parametreleri</strong>
         <div class="row" style="gap:6px;flex-wrap:nowrap">
           <label class="tva-field" style="flex:1;margin:0"><span>#1 Uzunluk</span><input id="pcRaeAv3Len1" class="inp" type="number" min="2" max="150" value="17" style="width:100%"></label>
           <label class="tva-field" style="flex:1;margin:0"><span>#2 Uzunluk</span><input id="pcRaeAv3Len2" class="inp" type="number" min="2" max="150" value="50" style="width:100%"></label>
@@ -9391,7 +9417,7 @@ function* paintPineSteps(ctx,out,X){
 
 </script>
 <script src="./account-workspace.js?v=shared-journal-2"></script>
-<script src="./avwap3x-sim.js?v=1"></script>
+<script src="./avwap3x-sim.js?v=2"></script>
 <script>
 // Standalone HTML exports must still function if the companion script is absent.
 const accountWorkspace = window.PusulaAccountWorkspace || {
@@ -10000,7 +10026,7 @@ const DEF_STATE = {
   favTfs: ['5d','30d','4s','1G','1H'], binanceSymbols: [], binanceContracts: {},
   wlCols: watchDefaultColumns, wlColumnOrder: watchColumnIds, watchActiveId:null, watchSections:{}, watchMetricPeriods:{}, watchLayoutVersion:2,
   wlSort: {},
-  draw: {}, drawWorkspace: '', drawWorkspaces: {}, mainWorkspace: null, alarms: [], alarmHistory: [], alarmHistoryClearedAt: 0, alarmDefaults: {}, alarmTemplates: [], sigLogs: [], journal: [], journalSize: 1000, journalIndicator: '', pine: [], lib: { fav: [], user: [], act: [], edits: {}, deleted: [], group: 'gostergeler' },
+  draw: {}, drawWorkspace: '', drawWorkspaces: {}, mainWorkspace: null, alarms: [], alarmHistory: [], alarmHistoryClearedAt: 0, alarmDefaults: {}, alarmTemplates: [], sigLogs: [], journal: [], journalSize: 1000, avwap3xgRisk: null, journalIndicator: '', pine: [], lib: { fav: [], user: [], act: [], edits: {}, deleted: [], group: 'gostergeler' },
   profile: { name:'PusulaChart Trader', email:'' }, compareSymbols: [],
   marketScanner: {},
   calPrefs: { countries:['USD','EUR','CNY','TRY','JPY'], inds:['rates','inflation','jobs','gdp','pmi','trade','sentiment'], alerts:{} },
@@ -27952,7 +27978,7 @@ function openRadarAlarmEditDialog(id) {
   const def = typeof window.pcGetAlarmDefaults === 'function' ? window.pcGetAlarmDefaults() : {};
   const n = { ...(def.notify || {}), ...(al.notify || {}) };
   const routes = { ...(def.notify?.routes || {}), ...(al.notify?.routes || {}) };
-  $('#pcRaeTitle').textContent = `⚙️ Alarm Ayarlarını Düzenle · ${al.name || al.bot || 'Tarama'}`;
+  $('#pcRaeTitle').textContent = `⚙️ Alarm Ayarlarını Düzenle · ${PusulaAvwap3xSim.label(al.name || al.bot) || 'Tarama'}`;
   $('#pcRaeName').value = al.name || '';
   $('#pcRaeDesc').value = al.desc || '';
   const tfSel = $('#pcRaeTf');
@@ -33032,7 +33058,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
 
   function renderRadarAlarms() {
     if (!radarAlarms.length) {
-      alarmsGrid.innerHTML = '<div class="sc-empty-state">Üstteki menüden Borsa veya Liste seçip <b>ALARM KUR</b> butonuna tıklayın (AVWAP-3X zaman dilimini parite bazlı otomatik seçer).</div>';
+      alarmsGrid.innerHTML = '<div class="sc-empty-state">Üstteki menüden Borsa veya Liste seçip <b>ALARM KUR</b> butonuna tıklayın (AVWAP-3XG zaman dilimini parite bazlı otomatik seçer).</div>';
       updateRightRailAlarmBadge(false);
       return;
     }
@@ -33099,9 +33125,11 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
           const aiEv = evaluateRadarRowAI(h, al);
           const aiCls = aiEv.grade === 'VETO' ? 'ai-veto'
             : (aiEv.grade === 'A+' ? 'ai-aplus' : (aiEv.decision === 'AL' ? 'ai-al' : aiEv.decision === 'SAT' ? 'ai-sat' : 'ai-neu'));
-          const rankBadge = (h.aiRank >= 1 && h.aiRank <= 3 && (aiEv.decision === 'AL' || aiEv.decision === 'SAT') && aiEv.grade !== 'VETO')
-            ? `<span class="sc-badge ai-rank" title="Top-3 AI Öncelik Sırası">#${h.aiRank}</span>` : '';
-          const aiLbl = aiEv.grade === 'VETO' ? `VETO` : `${aiEv.grade === 'A+' ? 'A+ ' : ''}AI ${aiEv.decision} %${aiEv.confidence}`;
+          const avwap3xg = al.bot === 'AVWAP-3X';
+          const rankBadge = (h.aiRank >= 1 && (avwap3xg || h.aiRank <= 3) && (aiEv.decision === 'AL' || aiEv.decision === 'SAT') && aiEv.grade !== 'VETO')
+            ? `<span class="sc-badge ai-rank" title="Tarama AI öncelik sırası">#${h.aiRank}</span>` : '';
+          const aiLbl = aiEv.grade === 'VETO' ? 'VETO' :
+            `${aiEv.grade === 'A+' ? 'A+ ' : ''}AI ${aiEv.decision} ${avwap3xg ? (aiEv.score + '/100') : ('%' + aiEv.confidence)}`;
           const aiCell = (al.bot || al.aiEnabled || hasArmedAiAlarmFor(h.sym, al.id))
             ? `${rankBadge}<span class="sc-badge ${aiCls}" title="${esc(aiEv.summary || '')}">${aiLbl}</span>`
             : '';
@@ -33128,7 +33156,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
             <div class="sc-g">${esc(al.exchangeShort || al.exchangeLabel)}</div>
             <div class="sc-g">${esc(al.listLabel || 'Tümü')}</div>
             <div class="sc-g">${rowTfHtml}</div>
-            <div class="sc-g">${al.bot ? `<span class="sc-badge ai-al">${esc(al.bot)}</span>` : '—'}</div>
+            <div class="sc-g">${al.bot ? `<span class="sc-badge ai-al">${esc(PusulaAvwap3xSim.label(al.bot))}</span>` : '—'}</div>
             <div class="sc-g">${badgeHtml(h.indDir, h.indText)}</div>
             <div class="sc-g">${badgeHtml(h.metricDir, h.metricText)}</div>
             <div class="sc-g">${badgeHtml(h.dataDir, h.dataText)}</div>
@@ -33148,12 +33176,12 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
 
       return `<div class="sc-alarm-block${al.open ? ' open' : ''}" data-alarm-id="${esc(al.id)}">
         <div class="sc-alarm-sum" data-toggle-open="1">
-          <div class="sc-g name-col" title="${esc(al.name)}"><span class="sc-alarm-chev">▸</span>${plusBtn}<span>${esc(al.name)}</span></div>
+          <div class="sc-g name-col" title="${esc(PusulaAvwap3xSim.label(al.name))}"><span class="sc-alarm-chev">▸</span>${plusBtn}<span>${esc(PusulaAvwap3xSim.label(al.name))}</span></div>
           <div class="sc-g" title="${isBotAlarm ? `İşlem Açılan: ${openedCnt} · Puanlanan (İşlemsiz): ${scoredOnlyCnt}` : ''}"><span class="sc-alarm-cnt${cnt > 0 ? ' hit' : ''}">${cnt} · ${esc(al.quote || 'Tümü')}</span></div>
           <div class="sc-g" title="${esc(al.exchangeLabel)}">${esc(al.exchangeLabel)}</div>
           <div class="sc-g" title="${esc(al.listLabel || 'Tümü')}">${esc(al.listLabel || 'Tümü')}</div>
           <div class="sc-g">${esc(shortTf(al.tf))}</div>
-          <div class="sc-g">${al.bot ? `<span class="sc-badge ai-al">${esc(al.bot)}</span>` : '—'}</div>
+          <div class="sc-g">${al.bot ? `<span class="sc-badge ai-al">${esc(PusulaAvwap3xSim.label(al.bot))}</span>` : '—'}</div>
           <div class="sc-g">${esc(al.indShort || '—')}</div>
           <div class="sc-g">${esc(al.metricShort || '—')}</div>
           <div class="sc-g">${esc(al.dataShort || '—')}</div>
@@ -37304,7 +37332,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
 
 
   /* =========================================================================
-     📐 AVWAP-3X BOT — #1/#2/#3 Highest & Lowest AVWAP Çizgi Motoru
+     📐 AVWAP-3XG BOT — #1/#2/#3 Highest & Lowest AVWAP Çizgi Motoru
      (Pine Script getMidas + ma1/ma2/ma3 visible kuralları birebir port edildi)
      ========================================================================= */
   function getAvwap3xSettings() {
@@ -37525,12 +37553,15 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     const ev = snap?.lastEval || null;
     if (h && ev) h.avwap3xEval = ev;
     const tfTag = h?.autoTfLbl || h?.autoTfK || (al?.tf || 'Oto TF');
-    if (!ev) return { conf: 0, confidence: 0, score: 0, grade: 'WAIT', decision: 'BEKLE', signalDir: 'NÖTR', shouldOpen: false, reasons: ['AVWAP-3X için min. 24 mum bekleniyor'], vetoes: [], rrPlan: null, avwap3xEval: null };
+    if (!ev) return { conf: 0, confidence: 0, score: 0, grade: 'WAIT', decision: 'BEKLE', signalDir: 'NÖTR', shouldOpen: false, reasons: ['AVWAP-3XG için min. 24 mum bekleniyor'], vetoes: [], rrPlan: null, avwap3xEval: null };
     const price = ev.price;
+    const flow = h?.avwap3xgFlow || {};
+    const metric = (v, suffix) => Number.isFinite(v) ? (v * 100).toFixed(2) + suffix : 'veri yok';
+    const detail = 'Alış/satış baskısı Δ: ' + metric(flow.pressure, ' puan') + ' · Funding Δ: ' + metric(flow.fundingChange, '%');
     const pStr = typeof fmtAiPrice === 'function' ? fmtAiPrice(price) : String(price);
     if (ev.shortReady) {
       return {
-        conf: 95, confidence: 95, score: 95, grade: 'A+', decision: 'SAT', side: 'SHORT', signalDir: 'SAT', shouldOpen: true,
+        conf: 95, confidence: 95, score: PusulaAvwap3xSim.rank('SHORT',flow), grade: 'A+', decision: 'SAT', side: 'SHORT', signalDir: 'SAT', shouldOpen: true, summary: detail,
         reasons: [`📐 [${tfTag}] 3 Highest AVWAP (#1+#2+#3) · #3 Lowest Yok → SHORT`, `Stop/Çıkış: #3 Lowest AVWAP oluştuğu an`],
         vetoes: [], rrPlan: { dir: 'SAT', entry: price, entryStr: pStr, sl: NaN, tp1: NaN, tp2: NaN, rr: 0, beTriggerR: 0, exitOnOpposite: true, avwapTpMode: cfg.tpMode || 'pure', avwapFeeFrac: (Number(cfg.feePct) || 0.1) / 100 },
         avwap3xEval: ev
@@ -37538,7 +37569,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     }
     if (ev.longReady) {
       return {
-        conf: 95, confidence: 95, score: 95, grade: 'A+', decision: 'AL', side: 'LONG', signalDir: 'AL', shouldOpen: true,
+        conf: 95, confidence: 95, score: PusulaAvwap3xSim.rank('LONG',flow), grade: 'A+', decision: 'AL', side: 'LONG', signalDir: 'AL', shouldOpen: true, summary: detail,
         reasons: [`📐 [${tfTag}] 3 Lowest AVWAP (#1+#2+#3) · #3 Highest Yok → LONG`, `Stop/Çıkış: #3 Highest AVWAP oluştuğu an`],
         vetoes: [], rrPlan: { dir: 'AL', entry: price, entryStr: pStr, sl: NaN, tp1: NaN, tp2: NaN, rr: 0, beTriggerR: 0, exitOnOpposite: true, avwapTpMode: cfg.tpMode || 'pure', avwapFeeFrac: (Number(cfg.feePct) || 0.1) / 100 },
         avwap3xEval: ev
@@ -37710,7 +37741,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       saveAvwap3xWeeklyStore();
       updateAvwap3xWeeklyStatusUI();
       if (typeof renderAvwap3xPerfPanel === 'function') renderAvwap3xPerfPanel();
-      if (typeof toast === 'function') toast(`AVWAP-3X haftalık 500 mum kalibrasyonu tamamlandı (${futOk} USD-M + ${spotOk} Spot parite).`);
+      if (typeof toast === 'function') toast(`AVWAP-3XG haftalık 500 mum kalibrasyonu tamamlandı (${futOk} USD-M + ${spotOk} Spot parite).`);
     } catch (_) {
       updateAvwap3xWeeklyStatusUI('Haftalık tarama sırasında bağlantı hatası oluştu; tekrar deneyebilirsiniz.');
     } finally {
@@ -37720,6 +37751,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   }
 
   function closeBotJournalTrade(sym, botTag, exitPrice, closeReason, alarmName, bookQuote) {
+    const displayBot = PusulaAvwap3xSim.label(botTag);
     if (accountWorkspace.viewer()) return false;
     if (!sym || !Number.isFinite(exitPrice) || exitPrice <= 0 || !Array.isArray(state.journal)) return false;
     const symK = normPairKey(sym);
@@ -37748,9 +37780,9 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     try { if (typeof notifyAiSimTradeClosed === 'function') notifyAiSimTradeClosed(row); } catch (_) {}
     try {
       const sign = row.pnl >= 0 ? '+' : '-';
-      const title = `🔔 ${botTag || 'BOT'} İşlem Kapandı · ${row.sym} (${sign}$${Math.abs(row.pnl).toFixed(2)})`;
+      const title = `🔔 ${displayBot || 'BOT'} İşlem Kapandı · ${row.sym} (${sign}$${Math.abs(row.pnl).toFixed(2)})`;
       const body = `${row.side} · TF: ${row.tf || 'Oto'} · Giriş: ${fmtAiPrice(row.entry)} → Çıkış: ${fmtAiPrice(exitPrice)} · Sebep: ${row.reason}`;
-      if (typeof broadcastAllDevicesAlarm === 'function') {
+      if (botTag !== 'AVWAP-3X' && typeof broadcastAllDevicesAlarm === 'function') {
         broadcastAllDevicesAlarm({
           id: 'botclose_' + row.id,
           eventId: 'botclose_' + row.id,
@@ -37817,6 +37849,45 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     }
   }
 
+  const avwap3xgFields = { longX:'#scAvwap3xgLong', shortX:'#scAvwap3xgShort',
+    margin:'#scAvwap3xgMargin', maxOpen:'#scAvwap3xgMaxOpen', maxPerScan:'#scAvwap3xgMaxScan' };
+  const avwap3xgSettings = () => PusulaAvwap3xSim.settings(state.avwap3xgRisk);
+  function avwap3xgUpdateTicks() {
+    for (const side of ['Long','Short']) {
+      const slider = $('#scAvwap3xg'+side);
+      const output = $('#scAvwap3xg'+side+'X');
+      if (slider && output) {
+        output.value = slider.value+'x';
+        slider.setAttribute('aria-valuetext',output.value);
+      }
+    }
+  }
+  function renderAvwap3xgRisk() {
+    const settings = avwap3xgSettings();
+    for (const [key,selector] of Object.entries(avwap3xgFields)) {
+      const input = $(selector);
+      if (input) input.value = settings[key];
+    }
+    avwap3xgUpdateTicks();
+  }
+  window.pcRenderAvwap3xgRisk = renderAvwap3xgRisk;
+  for (const side of ['Long','Short']) $('#scAvwap3xg'+side)?.addEventListener('input',avwap3xgUpdateTicks);
+  $('#scAvwap3xgSave')?.addEventListener('click', () => {
+    const next = {};
+    for (const [key,selector] of Object.entries(avwap3xgFields)) {
+      const input = $(selector);
+      if (!input || !input.reportValidity()) return;
+      next[key] = input.valueAsNumber;
+    }
+    const before = state.avwap3xgRisk;
+    state.avwap3xgRisk = PusulaAvwap3xSim.settings(next);
+    const saved = saveState();
+    if (!saved) state.avwap3xgRisk = before;
+    $('#scAvwap3xgStatus').textContent = saved ? 'Kaydedildi. Yalnız yeni işlemleri etkiler.' : 'Ayarlar kaydedilemedi.';
+    if (saved) renderAvwap3xgRisk();
+  });
+  renderAvwap3xgRisk();
+
   function renderAvwap3xPerfPanel() {
     const kpiEl = $('#scAvwap3xKpi');
     const bodyEl = $('#scAvwap3xPerfBody');
@@ -37878,9 +37949,9 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
           <td class="sc-pos" style="font-family:var(--mono)">${lStr}</td>
           <td>${Number.isFinite(ev.price) ? fmtAiPrice(ev.price) : esc(h.priceStr || '—')}</td>
           <td>${esc(openTrade ? `Giriş: ${fmtAiPrice(openTrade.entry)} · ${(h.aiReasons || [])[0] || 'Takip ediliyor'}` : ((h.aiReasons || [])[0] || '—'))}</td>
-          <td><b>${h.aiConfidence || 0}</b></td>
+          <td title="${esc(evaluateAvwap3xRadarRow(h, {}).summary || '')}"><b>${h.aiScore ?? openTrade?.avwap3xAiScore ?? '—'}</b></td>
         </tr>`;
-      }).join('') : '<tr><td colspan="8" style="color:var(--muted);text-align:center;padding:8px">Henüz AVWAP-3X radarı çalışmadı. Üstten sadece Borsa veya Liste ve Bot: AVWAP-3X seçip Alarm Kur\'a tıklayın.</td></tr>';
+      }).join('') : '<tr><td colspan="8" style="color:var(--muted);text-align:center;padding:8px">Henüz AVWAP-3XG radarı çalışmadı. Üstten sadece Borsa veya Liste ve Bot: AVWAP-3XG seçip Alarm Kur\'a tıklayın.</td></tr>';
     }
   }
 
@@ -38093,7 +38164,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     const botSel = $('#scan-bar-bot');
     if (tpSel) tpSel.value = b.tpMode;
     if (botSel) botSel.value = 'AVWAP-3X';
-    if (typeof toast === 'function') toast(`📐 AVWAP-3X ayarı uygulandı: ${b.tfLbl} · ${b.tpLabel} (${fmtAvwapUsd(b.kpis.netUsd)})`);
+    if (typeof toast === 'function') toast(`📐 AVWAP-3XG ayarı uygulandı: ${b.tfLbl} · ${b.tpLabel} (${fmtAvwapUsd(b.kpis.netUsd)})`);
   });
 
   $('#scAvwap3xBtRunBtn')?.addEventListener('click', () => {
@@ -38149,7 +38220,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   $('#scAvwapBtXlsBtn')?.addEventListener('click', () => exportAvwapTableToExcel('#scAvwapBtTblWrap', '#scAvwapBtSummary', 'AVWAP-CZF'));
   $('#scAvwap2BtXlsBtn')?.addEventListener('click', () => exportAvwapTableToExcel('#scAvwap2BtTblWrap', '#scAvwap2BtSummary', 'AVWAP-CZF-2'));
   $('#scAvwap3BtXlsBtn')?.addEventListener('click', () => exportAvwapTableToExcel('#scAvwap3BtTblWrap', '#scAvwap3BtSummary', 'AVWAP-CZF-3'));
-  $('#scAvwap3xBtXlsBtn')?.addEventListener('click', () => exportAvwapTableToExcel('#scAvwap3xBtTblWrap', '#scAvwap3xBtSummary', 'AVWAP-3X'));
+  $('#scAvwap3xBtXlsBtn')?.addEventListener('click', () => exportAvwapTableToExcel('#scAvwap3xBtTblWrap', '#scAvwap3xBtSummary', 'AVWAP-3XG'));
 
 
   /* =========================================================================
@@ -39033,7 +39104,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   const aiNotifiedKeys = new Set();
   function broadcastAllDevicesAlarm(alarmName, sym, description, aiEv, alarmId, opts = {}) {
     const cleanSym = String(sym || '').toUpperCase();
-    const cleanName = String(alarmName || 'AI Alarmı').trim();
+    const cleanName = PusulaAvwap3xSim.label(String(alarmName || 'AI Alarmı').trim());
     let body = String(description || '').replace(/\{\{parite\}\}/gi, cleanSym).trim();
     if (!body) body = `${cleanName} | ${cleanSym} · AI AL Sinyali`;
     else {
@@ -39043,7 +39114,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     const gradeTag = aiEv?.grade ? `[${aiEv.grade} %${aiEv.confidence || 0}]` : '';
     const rrTag = aiEv?.rrPlan ? ` · Giriş:${aiEv.rrPlan.entryStr} SL:${aiEv.rrPlan.slStr} TP1:${aiEv.rrPlan.tp1Str} (1:${aiEv.rrPlan.rr})` : '';
     const richBody = `${body}${gradeTag ? ' ' + gradeTag : ''}${rrTag}`;
-    const title = `🤖 ${aiEv?.grade === 'A+' ? 'A+ ' : ''}AI AL · ${cleanName} (${cleanSym})`;
+    const title = opts.simulationOnly ? `AVWAP-3XG Test Et · ${cleanSym}` :
+      `🤖 ${aiEv?.grade === 'A+' ? 'A+ ' : ''}AI AL · ${cleanName} (${cleanSym})`;
     const eventId = `${alarmId || 'ai'}_${cleanSym}_${Math.floor(Date.now() / 60000)}`;
     const payload = {
       id: alarmId || ('ai_' + Date.now()),
@@ -39057,7 +39129,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       aiConfidence: aiEv?.confidence || 0,
       rrPlan: aiEv?.rrPlan || null,
       at: Date.now(),
-      originTab: window.__pcTabId
+      originTab: window.__pcTabId,
+      ...(opts.simulationOnly ? { simulated: true } : {})
     };
     try { aiAlarmBC?.postMessage(payload); } catch (_) {}
     try { appStorage.setItem(AI_ALARM_STORAGE_KEY, JSON.stringify(payload)); } catch (_) {}
@@ -39078,7 +39151,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     updateRightRailAlarmBadge(true);
     if (typeof toast === 'function') toast(`🤖 ${title}: ${richBody}`);
     window.__pcLastAiBroadcast = payload;
-    if (typeof dispatchExternalBridgeChannels === 'function') {
+    if (!opts.simulationOnly && typeof dispatchExternalBridgeChannels === 'function') {
       void dispatchExternalBridgeChannels(payload);
     }
   }
@@ -39108,6 +39181,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   // Top-K Ranking + Hysteresis + Fatigue-free AI Notification Dispatch
   function applyRadarAlarmHits(al, hitsList, avwapQuotes = new Map()) {
     if (accountWorkspace.viewer() || !al) return;
+    const avwap3x = al.bot === 'AVWAP-3X';
     const scored = (hitsList || []).map(h => {
       const ev = evaluateRadarRowAI(h, al);
       h.aiScore = ev.score;
@@ -39122,11 +39196,11 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       const dr = rankOf(b.ev) - rankOf(a.ev);
       if (dr !== 0) return dr;
       if (b.ev.confidence !== a.ev.confidence) return b.ev.confidence - a.ev.confidence;
-      return b.ev.score - a.ev.score;
+      return b.ev.score - a.ev.score || (avwap3x ? PusulaAvwap3xSim.key(a.h.sym).localeCompare(PusulaAvwap3xSim.key(b.h.sym)) : 0);
     });
     let topKCount = 0;
     const scanPriceMap = {};
-    const avwap3x = al.bot === 'AVWAP-3X';
+    const maxOpenCap = avwap3x ? avwap3xgSettings().maxPerScan : 3;
     const placedOrders = [];
     scored.forEach(({ h, ev }) => {
       const sym = PusulaAvwap3xSim.key(h.sym);
@@ -39134,7 +39208,6 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         const pVal = parsePriceNumber(ev?.rrPlan?.entry) || parsePriceNumber(h.rrPlan?.entry) || parsePriceNumber(h.priceStr);
         if (Number.isFinite(pVal)) scanPriceMap[sym] = pVal;
       }
-      const maxOpenCap = avwap3x ? PusulaAvwap3xSim.maxPerScan : 3;
       if ((ev.decision === 'AL' || ev.decision === 'SAT') && ev.grade !== 'VETO' && Number(ev.confidence || 0) >= getAiMinOpenConf() && topKCount < maxOpenCap) {
         if (!avwap3x) h.aiRank = ++topKCount;
         else h.aiRank = 0;
@@ -39230,19 +39303,22 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
           sym: h.sym, tf: al.tf || curTf.k,
           price: avwap3x ? trade.entry : (parsePriceNumber(ev?.rrPlan?.entry) || parsePriceNumber(h.priceStr)),
           title: al.name || (al.bot || 'Bot Alarmı'),
-          msg: `${al.bot ? al.bot + ' · ' : ''}${trade.side === 'SHORT' ? 'Short' : 'Long'} ${ev?.grade ? '['+ev.grade+'] ' : ''}${al.name || ''}`.trim(),
+          msg: `${al.bot ? PusulaAvwap3xSim.label(al.bot) + ' · ' : ''}${trade.side === 'SHORT' ? 'Short' : 'Long'} ${ev?.grade ? '['+ev.grade+'] ' : ''}${PusulaAvwap3xSim.label(al.name) || ''}`.trim(),
           group: (al.bot || al.aiEnabled) ? 'bot' : 'radar',
           eventId: orderDedupKey
         });
-        if (al.notify?.hook && al.notify?.hookUrl && /^https?:\/\//i.test(al.notify.hookUrl)) {
+        if (!avwap3x && al.notify?.hook && al.notify?.hookUrl && /^https?:\/\//i.test(al.notify.hookUrl)) {
           fetch(al.notify.hookUrl, { method:'POST', headers:{'Content-Type':'application/json'},
             body: JSON.stringify({ alarm: al.name, bot: al.bot || null, sym: h.sym, tf: al.tf, side: trade.side, grade: ev?.grade, at: Date.now() })
           }).catch(()=>{});
         }
-        const orderLabel = trade._orderType === 'add'
+        const orderLabel = avwap3x ? `${trade.side} ${trade.avwap3xLeverage}x · Simülasyon girişi` : trade._orderType === 'add'
           ? `Ek ${trade.side === 'SHORT' ? 'Satış' : 'Alım'} Emri (${trade.buyCount}/${trade.maxBuys || 3})`
           : `${trade.side === 'SHORT' ? 'Short' : 'Long'} Giriş Emri Verildi`;
         const orderDesc = `${orderLabel} · ${al.desc || al.name || 'Bot'}`;
+        const notifyEv = avwap3x ? {...ev, rrPlan: {...ev.rrPlan, entry:trade.entry, entryStr:fmtAiPrice(trade.entry),
+          sl:trade.stop, slStr:fmtAiPrice(trade.stop), tp1:trade.tp1, tp1Str:fmtAiPrice(trade.tp1),
+          rr:(Math.abs(trade.tp1-trade.entry)/Math.abs(trade.entry-trade.stop)).toFixed(2)}} : ev;
         const soundOn = al.notify?.sound !== false;
         const popOn = al.notify?.pop !== false;
         if (soundOn && al.notify?.tone && typeof playAlarmSound === 'function') {
@@ -39250,10 +39326,10 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         }
         if (armedRowAlarms.length) {
           for (const ra of armedRowAlarms) {
-            broadcastAllDevicesAlarm(ra.name || al.name, h.sym, ra.message || orderDesc, ev, ra.id, { playSound: soundOn, popup: popOn });
+            broadcastAllDevicesAlarm(ra.name || al.name, h.sym, ra.message || orderDesc, notifyEv, ra.id, { playSound: soundOn, popup: popOn, simulationOnly: avwap3x });
           }
         } else {
-          broadcastAllDevicesAlarm(al.name, h.sym, orderDesc, ev, `${trade.id}_b${trade.buyCount || 1}`, { playSound: soundOn, popup: popOn });
+          broadcastAllDevicesAlarm(al.name, h.sym, orderDesc, notifyEv, `${trade.id}_b${trade.buyCount || 1}`, { playSound: soundOn, popup: popOn, simulationOnly: avwap3x });
         }
       }
     }
@@ -39273,7 +39349,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
           eventId: radarEvId
         });
       }
-      if (al.notify?.pop !== false && typeof toast === 'function') toast(`🔔 "${al.name}" tarandı (${al.hits.length} parite · Top-${Math.min(3, topKCount)} AI sıralandı)`);
+      if (al.notify?.pop !== false && typeof toast === 'function') toast(`🔔 "${PusulaAvwap3xSim.label(al.name)}" tarandı (${al.hits.length} parite · ${avwap3x ? topKCount + ' yeni test işlemi' : 'Top-' + Math.min(3,topKCount) + ' AI sıralandı'})`);
     }
     window.pcRefreshAlarmCenter?.();
   }
@@ -39379,7 +39455,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     const cacheKey = `${futSym}:${period}`;
     const cached = radarDerivCache.get(cacheKey);
     if (cached && (Date.now() - cached.at) < RADAR_DERIV_TTL_MS) return cached.data;
-    const out = { oiSeries: null, frSeries: null, liveFunding: null, source: 'none' };
+    const out = { oiSeries: null, frSeries: null, frRecords: null, liveFunding: null, source: 'none' };
     try {
       const [oiRows, frRows] = await Promise.all([
         fetchJson(`https://fapi.binance.com/futures/data/openInterestHist?symbol=${encodeURIComponent(futSym)}&period=${encodeURIComponent(period)}&limit=12`, 3200).catch(() => null),
@@ -39393,6 +39469,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         const vals = frRows.map(r => Number(r.fundingRate)).filter(Number.isFinite);
         if (vals.length >= 2) {
           out.frSeries = vals;
+          out.frRecords = frRows.filter(r => r.symbol === futSym && r.fundingRate !== '' && r.fundingRate != null)
+            .map(r => ({ at: Number(r.fundingTime), rate: Number(r.fundingRate) }));
           out.liveFunding = vals[vals.length - 1];
           out.source = 'binance-fapi';
         }
@@ -40271,7 +40349,10 @@ export default {
     const isShort = aiEv?.decision === 'SAT' || aiEv?.side === 'SHORT';
     const sideStr = isShort ? 'SHORT' : 'LONG';
     const MAX_AI_BUYS = avwap3x ? 1 : 3;
-    const ADD_NOTIONAL = avwap3x ? PusulaAvwap3xSim.notional : 100;
+    if (avwap3x && (!PusulaAvwap3xSim.isUsdtPerpetual(sym) || bookQuote?.venue !== 'usd-m')) return null;
+    const risk = avwap3x ? PusulaAvwap3xSim.size(state.journal, state.journalSize, sideStr, state.avwap3xgRisk) : null;
+    if (avwap3x && !risk) return null;
+    const ADD_NOTIONAL = risk?.notional ?? 100;
     const fillPlan = avwap3x ? PusulaAvwap3xSim.entry(state.journal, sym, sideStr, bookQuote,
       parsePriceNumber(hit.signalClose ?? aiEv?.rrPlan?.entry), aiEv?.rrPlan, parsePriceNumber, now) : null;
     if (avwap3x && !fillPlan) return null;
@@ -40360,7 +40441,7 @@ export default {
     const tradeRisk = curPrice > 0 ? (Math.abs(curPrice - stop) / curPrice) * 100 : 2;
     const baseAcct = Number.isFinite(state.journalSize) && state.journalSize > 0 ? state.journalSize : 1000;
     const closedAiPnl = state.journal.filter(r => r && r.source === 'ai_sim' && r.status === 'closed' && Number.isFinite(r.pnl)).reduce((s, r) => s + r.pnl, 0);
-    const account = Math.max(100, baseAcct + closedAiPnl);
+    const account = risk?.balance ?? Math.max(100, baseAcct + closedAiPnl);
     const accountRisk = account > 0 ? (riskCash / account) * 100 : 0;
 
     const trade = {
@@ -40374,7 +40455,11 @@ export default {
       reason: 'open',
       entry: curPrice,
       entryAt: avwap3x ? now : Date.now(),
-      ...(avwap3x ? { avwap3xEntryQuote: avwap3xQuoteInfo(bookQuote), avwap3xSignalPrice: parsePriceNumber(hit.signalClose ?? aiEv?.rrPlan?.entry) } : {}),
+      ...(avwap3x ? {
+        avwap3xEntryQuote: avwap3xQuoteInfo(bookQuote), avwap3xSignalPrice: parsePriceNumber(hit.signalClose ?? aiEv?.rrPlan?.entry),
+        avwap3xLeverage: risk.x, avwap3xMargin: risk.margin, avwap3xMarginRemaining: risk.margin,
+        avwap3xAiScore: aiEv?.score ?? null, avwap3xgFlow: hit.avwap3xgFlow || null
+      } : {}),
       stop,
       target: tp1,
       tp1,
@@ -40404,7 +40489,8 @@ export default {
       accountRisk,
       aiGrade: aiEv?.grade || 'A',
       aiConfidence: conf,
-      note: `AI ${aiEv?.grade || 'A'} (%${conf}) · 1/${MAX_AI_BUYS} Alım · TP1:${fmtAiPrice(tp1)} / TP2:${fmtAiPrice(tp2)}`
+      note: avwap3x ? `AVWAP-3XG · ${sideStr} ${risk.x}x · Teminat ${risk.margin} USDT · Pozisyon ${risk.notional} USDT · AI ${aiEv?.score ?? '—'}/100 · TP1:${fmtAiPrice(tp1)} / TP2:${fmtAiPrice(tp2)}` :
+        `AI ${aiEv?.grade || 'A'} (%${conf}) · 1/${MAX_AI_BUYS} Alım · TP1:${fmtAiPrice(tp1)} / TP2:${fmtAiPrice(tp2)}`
     };
     trade._orderPlaced = true;
     trade._orderType = 'open';
@@ -40484,7 +40570,10 @@ export default {
         const partFill = avwap3x ? liveP : row.tp1;
         const partFee = (partFill * halfQty) * 0.001;
         const partPnl = Number((calcPnl(partFill, halfQty) - partFee).toFixed(2));
-        if (avwap3x) row.avwap3xPartialFill = { price: partFill, ...avwap3xQuoteInfo(bookQuote) };
+        if (avwap3x) {
+          row.avwap3xPartialFill = { price: partFill, ...avwap3xQuoteInfo(bookQuote) };
+          if (Number.isFinite(row.avwap3xMarginRemaining)) row.avwap3xMarginRemaining /= 2;
+        }
         row.realizedPartialPnl = Number(((row.realizedPartialPnl || 0) + partPnl).toFixed(2));
         row.qty = qty - halfQty;
         row.value = Number((Number(row.value || 100) * 0.5).toFixed(2));
@@ -40492,7 +40581,8 @@ export default {
         row.stop = isShort ? Math.min(Number(row.stop || row.entry), row.entry) : Math.max(Number(row.stop || 0), row.entry);
         row.target = row.tp2;
         row.pnl = Number((row.realizedPartialPnl + calcPnl(liveP, row.qty)).toFixed(2));
-        row.note = `TP1 Alındı (+$${partPnl.toFixed(2)}) · ${row.side || 'LONG'} · SL→Maliyet · Hedef TP2:${fmtAiPrice(row.tp2)}`;
+        const partialNote = `TP1 Alındı (+$${partPnl.toFixed(2)}) · ${row.side || 'LONG'} · SL→Maliyet · Hedef TP2:${fmtAiPrice(row.tp2)}`;
+        row.note = avwap3x && row.note ? row.note + ' | ' + partialNote : partialNote;
         changed = true;
         if (typeof toast === 'function') toast(`💰 Parçalı Kâr (TP1): ${sym} (${row.side || 'LONG'}) %50 kapandı (+$${partPnl.toFixed(2)}) · SL maliyete çekildi`);
         continue;
@@ -40576,7 +40666,8 @@ export default {
     const sym = String(trade.sym).toUpperCase();
     const isTarget = trade.reason === 'target' || Number(trade.pnl) >= 0;
     const pnl = Number(trade.pnl || 0);
-    const pnlPct = trade.value > 0 ? (pnl / trade.value) * 100 : 0;
+    const pnlBasis = Number(trade.avwap3xMargin) || trade.value;
+    const pnlPct = pnlBasis > 0 ? (pnl / pnlBasis) * 100 : 0;
     const sign = pnl >= 0 ? '+' : '-';
     const durTxt = trade.entryAt && trade.t ? fmtTradeDuration(trade.t - trade.entryAt) : '—';
     const title = isTarget
@@ -40587,6 +40678,7 @@ export default {
       id: 'close_' + (trade.id || Date.now()),
       eventId: 'close_' + (trade.id || (sym + '_' + Date.now())),
       kind: 'trade_closed',
+      ...(trade.botTag === 'AVWAP-3X' ? { simulated: true } : {}),
       outcome: isTarget ? 'TARGET' : 'STOP',
       title,
       body,
@@ -40617,7 +40709,7 @@ export default {
     updateRightRailAlarmBadge(true);
     if (typeof toast === 'function') toast(`${title} · ${body}`);
     window.__pcLastTradeCloseNotification = payload;
-    if (typeof dispatchExternalBridgeChannels === 'function') {
+    if (trade.botTag !== 'AVWAP-3X' && typeof dispatchExternalBridgeChannels === 'function') {
       void dispatchExternalBridgeChannels(payload);
     }
     return payload;
@@ -40857,7 +40949,8 @@ export default {
           fvgSnap,
           avwapSnap,
           avwap3xSnap,
-          ...(isAvwap3xBot ? { signalClose: candle.c } : {}),
+          ...(isAvwap3xBot ? { signalClose: candle.c, avwap3xgFlow: PusulaAvwap3xSim.flowDeltas(
+            closed, market.src === 'bnf' ? aiDeriv?.frRecords : null, Date.now()) } : {}),
           avwap3xEval: avwap3xSnap?.lastEval || null,
           rrPlan: avwap3xSnap?.lastEval ? evaluateAvwap3xRadarRow({ avwap3xSnap, autoTfLbl: frame?.k }, al).rrPlan : avwapSnap?.lastEntryEvent ? evaluateAvwapCzfRadarRow({ avwapSnap }, al).rrPlan : fvgSnap?.lastEntryEvent ? evaluateFvg4sRadarRow({ fvgSnap }, al).rrPlan : techSnap.rrPlan,
           rrPlanLong: techSnap.rrPlanLong,
@@ -40962,7 +41055,7 @@ export default {
     if ($('#scNmHook')) $('#scNmHook').checked = Boolean(dn.hook);
     if ($('#scNmHookUrl')) $('#scNmHookUrl').value = dn.hookUrl || '';
     if ($('#scNmHookWrap')) $('#scNmHookWrap').hidden = !Boolean(dn.hook);
-    if (isAv3 && !nameInput.value) nameInput.value = 'AVWAP-3X';
+    if (isAv3 && !nameInput.value) nameInput.value = 'AVWAP-3XG';
     nameModal.hidden = false;
     setTimeout(() => nameInput.focus(), 30);
   }
@@ -41269,7 +41362,9 @@ export default {
       if (al.active) evaluateRadarAlarm(al);
     }
   }, 45000);
-  accountWorkspace.installBots(()=>radarAlarms);
+  accountWorkspace.installBots(()=>radarAlarms.map(al => al?.bot === 'AVWAP-3X'
+    ? {...al, bot:'AVWAP-3XG', name:PusulaAvwap3xSim.label(al.name)}
+    : al));
   renderRadarOpenCounts();
 
   // Interactive mouse-draggable column resizer for Piyasa Radarı (21 aligned columns)
@@ -42143,7 +42238,7 @@ function renderJournalDashboard(trades, sharedTimezone) {
 const journalTestFilters={scan:'',sym:'',side:'',status:''};
 const journalBotTag=value=>{
   const tag=String(value || 'ARSI').trim();
-  return /^avwap[ -]+3x$/i.test(tag)?'AVWAP-3X':tag;
+  return /^avwap[ -]+3xg?$/i.test(tag)?'AVWAP-3XG':tag;
 };
 function renderJournalRows(trades, filterOpts=null) {
   const dateFormatter=new Intl.DateTimeFormat('tr-TR',{timeZone:state.set.tz,day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'});
@@ -42728,7 +42823,7 @@ function exportJournalExcel() {
     const isP=tr.source==='paper';
     const mark=isP ? paperTradeMark(tr) : onChart ? (bars.at(-1)?.c ?? tr.mark) : tr.mark;
     const pnl=tr.status==='closed' ? tr.pnl : tr.status==='open' ? (isP?paperOpenPnl(tr,mark):journalPnl(tr,mark)) : null;
-    const srcLabel=tr.source==='ai_sim' ? 'Test Et · Yapay Zeka ($100 Sim)' : isP ? 'Deneme · '+(paperTypeNames[tr.kind]||'') : tr.source==='indicator' ? (tr.title||'Gösterge') : tr.source==='projection' ? 'Long/Short' : 'Elle kayıt';
+    const srcLabel=tr.source==='ai_sim' ? (journalBotTag(tr.botTag)==='AVWAP-3XG' ? 'Test Et · AVWAP-3XG' : 'Test Et · Yapay Zeka ($100 Sim)') : isP ? 'Deneme · '+(paperTypeNames[tr.kind]||'') : tr.source==='indicator' ? (tr.title||'Gösterge') : tr.source==='projection' ? 'Long/Short' : 'Elle kayıt';
     const stLabel=journalStatusLabel(tr);
     return [
       tr.sym||'', srcLabel, tr.tf||'', tr.side||'', stLabel, ts(tr.t),
@@ -45004,12 +45099,12 @@ accountWorkspace.canApplyAutomatically(()=>!document.querySelector('dialog[open]
 // The existing graph and panels stay open while safe data changes are applied.
 const remoteChartFields=new Set(['favLists','favTfs','wlHiddenLists','wlCols','wlColumnOrder','watchActiveId',
   'watchSections','watchMetricPeriods','watchLayoutVersion','wlSort','binanceSymbols','binanceContracts',
-  'draw','drawWorkspaces','journal','journalSize','journalIndicator','alarms','alarmHistory','alarmHistoryClearedAt',
+  'draw','drawWorkspaces','journal','journalSize','avwap3xgRisk','journalIndicator','alarms','alarmHistory','alarmHistoryClearedAt',
   'alarmDefaults','alarmTemplates','sigLogs','calPrefs','newsTr','newsPop','newsSourcesOff','wlEngOff','lib','pine']);
 accountWorkspace.setLiveAdapter({
   plan(next,current){
     if (csSnap || pendingDrawingEdit() || drag || draft || wlDrag || watchColumnDrag || replay.active ||
-        document.querySelector('dialog[open]:not(#chartSetModal)') || document.activeElement?.closest('#j-list input,#j-list select')) return null;
+        document.querySelector('dialog[open]:not(#chartSetModal)') || document.activeElement?.closest('#j-list input,#j-list select,#scAvwap3xgRisk input')) return null;
     const patch=Object.create(null);
     const changed=[...new Set([...Object.keys(next),...Object.keys(current)])].filter(k=>next[k]!==current[k]);
     for(const key of changed){
@@ -45036,6 +45131,7 @@ accountWorkspace.setLiveAdapter({
     if (Object.hasOwn(fields,'lib')) fields.lib={...DEF_STATE.lib,...fields.lib};
     Object.assign(state,fields);
     if (Object.hasOwn(fields,'journal')) renderRadarOpenCounts();
+    if ('avwap3xgRisk' in fields) window.pcRenderAvwap3xgRisk?.();
     if ('lib' in fields || 'pine' in fields) { pineCache.clear(); wlSignals.clear(); scanWatchlistSignals(true); }
     if (patch.radar) window.pcRadarAlarmBridge.refreshFromWorkspace();
     if ('draw' in fields || 'drawWorkspaces' in fields) { drawHistories.clear(); selectedDrawId=null; drawingRevision++; }

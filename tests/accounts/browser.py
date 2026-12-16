@@ -240,8 +240,8 @@ def cloud_workspace(browser, devices):
     phone.evaluate("workspaceTest.setDockPanel('journal',true)")
     phone.locator('[data-j-view=backtest]').click()
     picker=phone.locator('select[data-jflt=scan]')
-    expect(picker.locator('option[value="AVWAP-3X"]')).to_have_count(1,timeout=25000)
-    picker.select_option('AVWAP-3X')
+    expect(picker.locator('option[value="AVWAP-3XG"]')).to_have_count(1,timeout=25000)
+    picker.select_option('AVWAP-3XG')
     link=phone.locator('#j-list [data-jsym="LINKUSDT"]').locator('xpath=ancestor::tr')
     sol=phone.locator('#j-list [data-jsym="SOLUSDT"]').locator('xpath=ancestor::tr')
     expect(link).to_contain_text('Açık')
@@ -250,7 +250,7 @@ def cloud_workspace(browser, devices):
     expect(phone.locator('#j-list [data-jdel]')).to_have_count(0)
     assert phone.evaluate("PusulaAccountWorkspace.readTestJournal().find(r=>r.id==='fixture_shared').botTag")=='AI'
 
-    print('PASS desktop Test Et migration, idempotency and mobile AVWAP-3X open/closed filter')
+    print('PASS desktop Test Et migration, idempotency and mobile AVWAP-3XG open/closed filter')
 
     # A sealed report is stored separately from the snapshot and can be opened on the second device.
     report_id = desktop.evaluate('''async () => {
@@ -411,6 +411,7 @@ def mobile_radar_open_counts(browser, devices):
         botTag, id, status, source, sym:'ETHUSDT', side:'LONG', entry:100,
         stop:90, target:110, qty:1, value:100, mark:100, entryAt:Date.now()
       });
+      workspaceTest.state.avwap3xgRisk={longX:6,shortX:3,margin:25,maxOpen:9,maxPerScan:4};
       workspaceTest.state.journal=bots.map((tag,i)=>row(tag,'open_'+i));
       workspaceTest.state.journal.push(row('AVWAP-3X','open_extra'), row('AVWAP-3X','closed','closed'),
         row('AVWAP-3X','other','open','manual'));
@@ -438,6 +439,13 @@ def mobile_radar_open_counts(browser, devices):
     if not phone.locator("#scAvwap3xPerfCnt").is_visible():
         phone.tap("#pcMobRadarBtn")
     expect(phone.locator("#scAvwap3xPerfCnt")).to_be_in_viewport()
+    phone.tap("#scAvwap3xPerfBtn")
+    expect(phone.locator("#scAvwap3xgLong")).to_have_value("6")
+    expect(phone.locator("#scAvwap3xgShort")).to_have_value("3")
+    expect(phone.locator("#scAvwap3xgMargin")).to_have_value("25")
+    expect(phone.locator("#scAvwap3xgMaxOpen")).to_have_value("9")
+    expect(phone.locator("#scAvwap3xgMaxScan")).to_have_value("4")
+    phone.tap("#scAvwap3xPerfBtn")
     expect(phone.locator("#marketScanner #accountBotPanel, #marketScanner [data-bot-refresh]")).to_have_count(0)
     for page in (desktop, phone):
         expect(page.locator("[data-radar-open-count]")).to_have_text(["1","1","1","1","1","2","1","1"])

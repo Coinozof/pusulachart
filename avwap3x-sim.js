@@ -1,8 +1,69 @@
 // AVWAP-3X paper execution only. Quotes must be obtained from their own Binance market.
 (() => {
   const maxQuoteAge = 5000;
-  const maxPerScan = 12;
-  const notional = 100;
+  const defaults = Object.freeze({ longX: 1, shortX: 1, margin: 100, maxOpen: 12, maxPerScan: 12 });
+  const label = value => value === 'AVWAP-3X' ? 'AVWAP-3XG' : value;
+  const bounded = (value, min, max, fallback) => {
+    const n = Number(value);
+    return value === '' || value == null || !Number.isFinite(n) ? fallback : Math.max(min, Math.min(max, n));
+  };
+  function settings(raw = {}) {
+    raw ||= {};
+    return {
+      longX: Math.round(bounded(raw.longX, 1, 10, defaults.longX)),
+      shortX: Math.round(bounded(raw.shortX, 1, 10, defaults.shortX)),
+      margin: Math.round(bounded(raw.margin, .01, 1e9, defaults.margin) * 100) / 100,
+      maxOpen: Math.floor(bounded(raw.maxOpen, 1, 1000, defaults.maxOpen)),
+      maxPerScan: Math.floor(bounded(raw.maxPerScan, 1, 1000, defaults.maxPerScan))
+    };
+  }
+  function budget(rows, balance) {
+    let cash = Number.isFinite(balance) && balance > 0 ? balance : 1000;
+    let reserved = 0, open = 0;
+    for (const row of rows) {
+      if (!row || row.source !== 'ai_sim') continue;
+      if (row.status === 'closed' && Number.isFinite(row.pnl)) cash += row.pnl;
+      if (row.status !== 'open') continue;
+      if (row.botTag === 'AVWAP-3X') ++open;
+      if (Number.isFinite(row.realizedPartialPnl)) cash += row.realizedPartialPnl;
+      // Legacy or other bots reserved one dollar per dollar of remaining notional.
+      const margin = row.botTag === 'AVWAP-3X' && Number.isFinite(row.avwap3xMarginRemaining)
+        ? row.avwap3xMarginRemaining : Number(row.value);
+      if (Number.isFinite(margin) && margin > 0) reserved += margin;
+    }
+    return { cash: Math.max(0, cash), free: Math.max(0, cash - reserved), open };
+  }
+  function size(rows, balance, side, raw) {
+    const cfg = settings(raw);
+    const info = budget(rows, balance);
+    if (info.open >= cfg.maxOpen || Math.floor((info.free + 1e-7) * 100) < Math.round(cfg.margin * 100)) return null;
+    const x = side === 'SHORT' ? cfg.shortX : cfg.longX;
+    return { x, margin: cfg.margin, notional: Math.round(cfg.margin * 100 * x) / 100, balance: info.cash };
+  }
+  function isUsdtPerpetual(sym) {
+    return /^[A-Z0-9]{1,16}USDT\.P$/.test(sym);
+  }
+  function flowDeltas(bars, funding, now) {
+    const imbalance = bar => Number.isFinite(bar?.v) && bar.v > 0 &&
+      Number.isFinite(bar.takerNet) && Math.abs(bar.takerNet) <= bar.v ? bar.takerNet / bar.v : null;
+    const past = imbalance(bars?.at(-2)), current = imbalance(bars?.at(-1));
+    const pressure = past === null || current === null ? null : current - past;
+    const ordered = [...new Map((Array.isArray(funding) ? funding : [])
+      .filter(row => Number.isFinite(row?.at) && row.at > 0 && row.at <= now && Number.isFinite(row.rate))
+      .map(row => [row.at, row.rate])).entries()].sort((a, b) => a[0] - b[0]);
+    const a = ordered.at(-2), b = ordered.at(-1);
+    // Signed relative change is bounded and stable around zero (one basis point floor).
+    const fundingChange = a && b && now - b[0] <= 24 * 3600000 && b[0] - a[0] <= 24 * 3600000
+      ? (b[1] - a[1]) / Math.max(.0001, Math.abs(a[1]), Math.abs(b[1])) : null;
+    return { pressure, fundingChange };
+  }
+  function rank(side, flow) {
+    const dir = side === 'SHORT' ? -1 : 1;
+    const pressure = bounded(flow?.pressure, -2, 2, 0);
+    const funding = bounded(flow?.fundingChange, -1, 1, 0);
+    // Rising net taker buys favor LONG. Rising funding penalizes LONG carry (vice versa for SHORT).
+    return Math.round((95 + dir * (1.5 * pressure - 2 * funding)) * 100) / 100;
+  }
   const key = raw => String(raw || '').trim().toUpperCase();
   const venue = sym => /^[A-Z0-9]{4,20}\.P$/.test(sym) ? 'usd-m' :
     /^[A-Z0-9]{4,20}$/.test(sym) ? 'spot' : null;
@@ -81,5 +142,9 @@
     return targets ? { fill, ...targets } : null;
   }
 
-  globalThis.PusulaAvwap3xSim = Object.freeze({ key, price, readQuotes, canOpen, entry, maxPerScan, notional });
+  globalThis.PusulaAvwap3xSim = Object.freeze({
+    key, price, readQuotes, canOpen, entry, label, defaults, settings, budget, size, isUsdtPerpetual, flowDeltas, rank,
+    // Older open tabs may still request this script with the previous cache version.
+    maxPerScan: defaults.maxPerScan, notional: defaults.margin
+  });
 })();
