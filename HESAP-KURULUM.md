@@ -23,6 +23,14 @@ Kaydı onayladığınızda kullanıcı adı, görünen ad, avatar rengi, yeni pa
 
 Açık ekranlar, yerel geriye dönük test arşivi, harici servis bağlantıları, eski kodla eşitlenen çalışma alanları ve bildirim abonelikleri bu kopyaya dahil değildir. Tarayıcı bildirim iznini ve arka plan kurulumu her cihazda ayrı etkinleştirin. Eski alarm bağlantınız veya cihaz kayıt kodunuz bulut hesabına gönderilmez. Siteye giriş yapmak, telefonun arka planda çalışacağı anlamına gelmez. Bir çalışma alanı isteği en fazla 768 KiB olabilir; sınırı aşan kopyalar mevcut verilerin üzerine yazılmaz.
 
+## Masaüstünde çalışan botları telefonda görme
+
+1. Botun çalıştığı masaüstü tarayıcısında bulut hesabınıza girin. **Profil ayarları → Botları telefonda izle → Bot durumunu telefonda göster** düğmesine basın. İlk kopyayı oluşturmak zorunlu değildir.
+2. Telefonda aynı hesapla giriş yapın. Alt çubukta **Piyasa Radarı → Masaüstü botları** bölümünü açın. Bot adı, etkinlik durumu, son tarama zamanı ve eşleşen pariteler görünür.
+3. Bu ekran yalnızca okur. Masaüstündeki botu telefonda başlatmaz ve masaüstü sekmesi kapandığında botu devralmaz. Masaüstünden yeni bildirim gelmezse son kayıt güncel değil diye işaretlenir. **Yenile** düğmesi sunucudan son kaydı okur, botu yeniden taratmaz.
+
+Telefonla paylaşılan durum özeti, botun webhook adresini veya bağlantı anahtarlarını içermez. Kişisel webhook ayarları bu cihazda kalır. Paylaşımı durdurmak için aynı masaüstü sekmesinde Profil'deki paylaşımı kapatın.
+
 ## Yerel doğrulama
 
 Node.js 24 ve npm ile depo kökünden çalıştırın.
