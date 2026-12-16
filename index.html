@@ -4580,7 +4580,7 @@ header.top #studioData{display:none!important}
 #accountBotPanel ul{list-style:none;margin:0;padding:0}
 #accountBotPanel li{display:grid;gap:4px;padding:8px 0;border-top:1px solid var(--line)}
 #accountBotPanel li span{color:var(--text);font-size:12px;line-height:1.45}
-.cloud-bot-viewer #dockScanBar,.cloud-bot-viewer #marketScanner>:not(#accountBotPanel){display:none!important}
+
 
 #profStudioRoot .account-note{margin:3px 0;font:500 12px/1.45 var(--font);color:color-mix(in srgb,var(--fg) 78%,var(--muted))}
 #profStudioRoot .prof-hero-name{overflow-wrap:anywhere}
@@ -5041,6 +5041,7 @@ header.top #studioData{display:none!important}
             <button type="button" data-j-view="projection" aria-pressed="false">Long/Short</button>
             <button type="button" data-j-view="indicator" aria-pressed="false">Gösterge</button>
             <button type="button" data-j-view="backtest" aria-pressed="false">Test Et</button>
+            <button type="button" data-j-view="archive" aria-pressed="false">Rapor arşivi</button>
             <button type="button" data-j-view="risk" aria-controls="j-risk" aria-pressed="false" title="Risk Hesapla"><span class="j-lbl-full">Risk Hesapla</span><span class="j-lbl-short" aria-hidden="true">Risk H.</span></button>
           </div>
           <button id="jDockMinBtn" type="button" title="Paneli aşağı indir" aria-label="Paneli aşağı indir"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
@@ -6140,6 +6141,9 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
               <label>Backtest raporu <select id="j-bt-run" class="sel"></select></label>
               <button type="button" class="btn line" id="j-bt-repeat" disabled>Yeniden çalıştır</button>
               <button type="button" class="btn line" id="j-bt-export" disabled>CSV indir</button>
+              <button type="button" class="btn line" id="j-bt-refresh">Yenile</button>
+              <button type="button" class="btn line" id="j-bt-import-local" hidden>Yerel arşivi buluta kopyala</button>
+              <span id="j-archive-status" role="status"></span>
             </div>
             <div id="j-dashboard-controls" class="journal-dashboard-head no-sb">
               <div class="journal-dashboard-primary">
@@ -9387,7 +9391,7 @@ function* paintPineSteps(ctx,out,X){
 const accountWorkspace = window.PusulaAccountWorkspace || {
   storage:window.localStorage, active:()=>false, dirty:()=>false, markup:()=>'', render(){},
   control(){}, legacy(){}, close(){}, setIdentity(){}, canApplyAutomatically(){},
-  botMarkup:()=>'',renderBotState(){},toggleBots(){},installBots(){},viewer:()=>false
+  botMarkup:()=>'',renderBotState(){},toggleBots(){},installBots(){},viewer:()=>false,setLiveAdapter(){}
 };
 const appStorage=accountWorkspace.storage;
 // A local copy can be re-exported without fetching from file:// or other offline schemes.
@@ -29090,41 +29094,75 @@ const btDate = new Intl.DateTimeFormat('tr-TR',{dateStyle:'short',timeStyle:'sho
 const btDay = 864e5;
 const btISO = t=>new Date(t).toISOString().slice(0,10);
 const btPanelOpen = ()=>dockTab()==='strat' && !$('#dock').classList.contains('collapsed');
-let backtestArchiveConnection;
-function openBacktestArchive() {
-  if (backtestArchiveConnection) return backtestArchiveConnection;
-  backtestArchiveConnection=new Promise((resolve,reject)=>{
-    const request=indexedDB.open('pusulachart-backtests',1);
+const backtestArchiveConnections=new Map();
+function openBacktestArchive(localOnly=false) {
+  const scope=localOnly?'':(accountWorkspace.archive?.scope()||'');
+  if (backtestArchiveConnections.has(scope)) return backtestArchiveConnections.get(scope);
+  const connection=new Promise((resolve,reject)=>{
+    const request=indexedDB.open('pusulachart-backtests'+(scope?'-'+scope:''),1);
     request.onupgradeneeded=()=>{
       request.result.createObjectStore('reports',{keyPath:'runId'});
       request.result.createObjectStore('summaries',{keyPath:'runId'});
     };
     request.onsuccess=()=>resolve(request.result);
     request.onerror=()=>reject(request.error);
-  }).catch(error=>{backtestArchiveConnection=null;throw error;});
-  return backtestArchiveConnection;
+  }).catch(error=>{backtestArchiveConnections.delete(scope);throw error;});
+  backtestArchiveConnections.set(scope,connection);
+  return connection;
 }
 
+function reportArchiveSummary(record,trades) {
+  const {runId,study,market,range}=record;
+  return {runId,name:study.name,symbol:market.symbol,label:market.label,
+    from:range.from,to:range.until-btDay,savedAt:Date.now(),count:trades.length};
+}
 async function archiveBacktest(report) {
   const db=await openBacktestArchive();
-  const {package:record,trades}=report, {runId,study,market,range}=record;
-  return new Promise((resolve,reject)=>{
+  const {package:record,trades}=report, {runId}=record;
+  const archiveRecord={runId,package:record,trades};
+  const summary=reportArchiveSummary(record,trades);
+  await new Promise((resolve,reject)=>{
     const tx=db.transaction(['reports','summaries'],'readwrite');
-    tx.oncomplete=()=>resolve(runId);
+    tx.oncomplete=resolve;
     tx.onabort=()=>reject(tx.error);
-    tx.objectStore('reports').put({runId,package:record,trades});
-    tx.objectStore('summaries').put({runId,name:study.name,symbol:market.symbol,label:market.label,
-      from:range.from,to:range.until-btDay,savedAt:Date.now(),count:trades.length});
+    tx.objectStore('reports').put(archiveRecord);
+    tx.objectStore('summaries').put(summary);
   });
+  report.inCloud=false;
+  if (accountWorkspace.archive?.ready()) {
+    try {
+      await accountWorkspace.archive.put(archiveRecord,summary);
+      report.inCloud=true;
+    } catch(error) { report.cloudArchiveError=error.message; }
+  }
+  return runId;
 }
-async function readBacktestArchive(store,method,key) {
-  const db=await openBacktestArchive();
+async function readBacktestArchiveLocal(store,method,key,localOnly=false) {
+  const db=await openBacktestArchive(localOnly);
   return new Promise((resolve,reject)=>{
     const source=db.transaction(store,'readonly').objectStore(store);
     const request=method==='all'?source.getAll():source.get(key);
     request.onsuccess=()=>resolve(request.result);
     request.onerror=()=>reject(request.error);
   });
+}
+async function readBacktestArchive(store,method,key) {
+  const local=await readBacktestArchiveLocal(store,method,key);
+  if (!accountWorkspace.archive?.ready()) return local;
+  if (store==='summaries') {
+    try {
+      const remote=await accountWorkspace.archive.list();
+      journalBacktestReport.cloudOffline=false;
+      return [...new Map([...local,...remote].map(row=>[row.runId,row])).values()];
+    } catch {
+      journalBacktestReport.cloudOffline=true;
+      return local;
+    }
+  }
+  if (local) return local;
+  const remote=await accountWorkspace.archive.get(key);
+  if (remote) await verifyBacktestReport(remote.package);
+  return remote;
 }
 
 function downloadFile(data,filename,type) {
@@ -29229,13 +29267,15 @@ $('#bt-save-journal').onclick=async()=>{
     journalBacktestReport.id=id;
     journalBacktestReport.catalog=null;
     journalBacktestReport.error='';
-    if (backtest.report===report) backtestFileStatus('Rapor ve kapalı işlemler günlüğe kaydedildi.');
+    if (backtest.report===report) backtestFileStatus(report.inCloud?'Rapor yerel ve bulut arşivine kaydedildi.'
+      : report.cloudArchiveError?'Rapor bu cihazda kaydedildi; buluta gönderilemedi. '+report.cloudArchiveError
+        :'Rapor ve kapalı işlemler bu cihazda kaydedildi.');
   } catch (_) {
     if (backtest.report===report) backtestFileStatus('Tarayıcıda kayıt yapılamadı. Rapor dosyasını indirebilirsin.');
   } finally {
     report.saving=false;
     if (backtest.report===report) renderBacktestReportActions();
-    if (journalPanelOpen() && journalView==='backtest') renderJournal();
+    if (journalPanelOpen() && ['backtest','archive'].includes(journalView)) renderJournal();
   }
 };
 
@@ -40750,7 +40790,7 @@ export default {
           rrPlanShort: techSnap.rrPlanShort
         };
       });
-      applyRadarAlarmHits(al, hits);
+      if (radarAlarms.includes(al) && al.active) applyRadarAlarmHits(al, hits);
     } catch (_) {
     } finally {
       radarInFlight.delete(al.id);
@@ -40852,7 +40892,6 @@ export default {
   }
 
   function confirmCreateAlarm() {
-    if (accountWorkspace.viewer()) return;
     const rawName = (nameInput?.value || '').trim();
     if (!rawName) {
       nameInput?.focus();
@@ -40957,10 +40996,15 @@ export default {
   }
 
   window.pcRadarAlarmBridge = {
+    refreshFromWorkspace:()=>{
+      const rows=JSON.parse(appStorage.getItem(RADAR_ALARMS_KEY)||'[]');
+      if (!Array.isArray(rows)) return;
+      radarAlarms=rows;
+      renderRadarAlarms(); window.pcRefreshAlarmCenter?.();
+    },
     list: () => radarAlarms.slice(),
     get: (id) => radarAlarms.find(x => x.id === id) || null,
     update: (id, patch) => {
-      if (accountWorkspace.viewer()) return false;
       const al = radarAlarms.find(x => x.id === id);
       if (!al || !patch) return false;
       Object.assign(al, patch);
@@ -40972,7 +41016,6 @@ export default {
     },
     activeCount: () => radarAlarms.filter(a => a && a.active !== false && !a.expired).length,
     toggle: (id) => {
-      if (accountWorkspace.viewer()) return;
       const al = radarAlarms.find(x => x.id === id);
       if (!al) return;
       al.active = !al.active;
@@ -40981,7 +41024,6 @@ export default {
       if (al.active) evaluateRadarAlarm(al);
     },
     clone: (id) => {
-      if (accountWorkspace.viewer()) return;
       const src = radarAlarms.find(x => x.id === id);
       if (!src) return;
       const cp = JSON.parse(JSON.stringify(src));
@@ -40993,7 +41035,6 @@ export default {
       if (typeof toast === 'function') toast('Tarama/Bot alarmı kopyalandı.');
     },
     remove: (id) => {
-      if (accountWorkspace.viewer()) return;
       const idx = radarAlarms.findIndex(x => x.id === id);
       if (idx < 0) return;
       radarAlarms.splice(idx, 1);
@@ -41012,12 +41053,10 @@ export default {
       }, 80);
     },
     pauseAll: (enable) => {
-      if (accountWorkspace.viewer()) return;
       radarAlarms.forEach(a => { if (a) { a.active = Boolean(enable); if (enable) a.expired = false; } });
       saveRadarAlarms(); renderRadarAlarms();
     },
     clearDone: () => {
-      if (accountWorkspace.viewer()) return;
       for (let i = radarAlarms.length - 1; i >= 0; i--) {
         if (radarAlarms[i]?.expired) radarAlarms.splice(i, 1);
       }
@@ -42100,7 +42139,7 @@ function renderJournalRows(trades, filterOpts=null) {
   return journalTable([h1,h2,'Zaman (TF)',h3,h4,'K/Z',...(hasAiSim?['Anlık Fiyat']:[]),'Giriş Fiyat','Giriş Tarihi','Stop','Hedef','Çıkış','Çıkış Tarihi',
     ...(hasPaper?['Komisyon']:[]),'Büyüklük','Miktar','İşlem Riski','Risk %','Bakiye','Bakiye Riski',...((journalView==='all' || journalView==='backtest')?['Not']:[]),...(hasDeletable?['Sil']:[])],rows,Boolean(filterOpts && filterOpts.keepHeader));
 }
-const journalBacktestReport={catalog:null,id:'',record:null,pending:false,read:null,error:'',actionStatus:''};
+const journalBacktestReport={catalog:null,id:'',record:null,pending:false,read:null,error:'',actionStatus:'',cloudOffline:false};
 
 function writeJournalHtml(html, force=false) {
   if (journalRenderedHtml===html) return;
@@ -42119,7 +42158,7 @@ function renderJournalBacktests() {
       archive.catalog=rows.sort((a,b)=>b.savedAt-a.savedAt || a.runId.localeCompare(b.runId));
     }).catch(()=>{archive.error='Tarayıcıdaki backtest arşivi açılamadı.';}).finally(()=>{
       archive.pending=false;
-      if (journalPanelOpen() && journalView==='backtest') renderJournal();
+      if (journalPanelOpen() && ['backtest','archive'].includes(journalView)) renderJournal();
     });
   }
   const list=archive.catalog || [];
@@ -42144,7 +42183,7 @@ function renderJournalBacktests() {
       if (archive.read===request && archive.id===id) archive.error='Seçilen rapor okunamadı.';
     }).finally(()=>{
       if (archive.read===request) archive.read=null;
-      if (journalPanelOpen() && journalView==='backtest') renderJournal();
+      if (journalPanelOpen() && ['backtest','archive'].includes(journalView)) renderJournal();
     });
   }
   $('#j-bt-repeat').disabled=!record;
@@ -42152,7 +42191,9 @@ function renderJournalBacktests() {
   let message=archive.error || archive.actionStatus;
   if (!message) message=record ? record.trades.length+' kapalı işlem · '+record.package.market.quote+' · Veri '+record.package.dataId.slice(0,12)
     : archive.pending || archive.read ? 'Backtest raporu yükleniyor…' : 'Backtest panelinden bir raporu günlüğe kaydedin.';
-  if ($('#j-status').textContent!==message) $('#j-status').textContent=message;
+  if (archive.cloudOffline) message+=' Bulut arşivi şu an yüklenemiyor.';
+  if ($('#j-archive-status').textContent!==message) $('#j-archive-status').textContent=message;
+  $('#j-bt-import-local').hidden=!accountWorkspace.archive?.ready();
   writeJournalHtml(record?'<div class="bt-trade-log">'+backtestTradeTable(record.trades)+'</div>':'');
 }
 $('#j-bt-run').onchange=()=>{
@@ -42167,17 +42208,50 @@ $('#j-bt-export').onclick=()=>{
   const {id,record}=journalBacktestReport;
   if (record?.runId===id) exportBacktestCSV(record);
 };
+function refreshReportArchive() {
+  const archive=journalBacktestReport;
+  if (archive.pending || archive.read) return;
+  archive.error='';
+  archive.catalog=null;
+  renderJournal();
+}
+$('#j-bt-refresh').onclick=refreshReportArchive;
+$('#j-bt-import-local').onclick=async()=>{
+  const button=$('#j-bt-import-local'), archive=journalBacktestReport;
+  if (!accountWorkspace.archive?.ready() || button.disabled ||
+      !confirm('Bu tarayıcıdaki eski raporlar kendi bulut hesabınıza kopyalansın mı? Yerel raporlar silinmez.')) return;
+  button.disabled=true;
+  let copied=0,failed=0;
+  try {
+    const rows=await readBacktestArchiveLocal('reports','all',undefined,true);
+    const known=new Set((await accountWorkspace.archive.list()).map(row=>row.runId));
+    for (const row of rows) {
+      if (known.has(row.runId)) continue;
+      try {
+        await verifyBacktestReport(row.package);
+        await accountWorkspace.archive.put(row,reportArchiveSummary(row.package,row.trades));
+        copied++;
+      } catch { failed++; }
+    }
+    archive.actionStatus=copied+' rapor kopyalandı.'+(failed?' '+failed+' rapor bu cihazda kaldı.':'');
+  } catch { archive.actionStatus='Bulut veya yerel arşive şu an ulaşılamadı.'; }
+  finally { button.disabled=false; refreshReportArchive(); }
+};
+setInterval(()=>{
+  if (journalPanelOpen() && journalView==='archive' && accountWorkspace.archive?.ready() && !document.hidden) refreshReportArchive();
+},15000);
+
 
 function renderJournal() {
   const dashboard=journalView==='dashboard', sourceView=journalView==='indicator', risk=journalView==='risk';
   $('#j-risk').hidden=!risk;
-  const aiSimView=journalView==='backtest';
-  $('#j-bt-controls').hidden=true;
+  const aiSimView=journalView==='backtest', archiveView=journalView==='archive';
+  $('#j-bt-controls').hidden=!archiveView;
   $('#j-ind-controls').hidden=!sourceView;
   $('#j-dashboard-controls').hidden=!dashboard;
   $('#j-manual').hidden=journalView!=='all';
-  $('#j-status-bar').hidden=risk || dashboard || aiSimView;
-  $('#j-status').hidden=risk || dashboard || aiSimView;
+  $('#j-status-bar').hidden=risk || dashboard || aiSimView || archiveView;
+  $('#j-status').hidden=risk || dashboard || aiSimView || archiveView;
   $('#j-list').hidden=risk;
   const jSec=$('#j-list')?.closest('.journal');
   if (jSec) jSec.classList.toggle('j-test-mode', aiSimView);
@@ -42190,14 +42264,15 @@ function renderJournal() {
   const clearAllBtn=$('#j-clear-all-btn');
   const targetSlot=aiSimView ? $('#dockJournalRightSlot') : dashboard ? $('#j-dash-right-slot') : $('#j-status-right-slot');
   if (xlsxBtn) {
-    xlsxBtn.hidden=risk;
+    xlsxBtn.hidden=risk || archiveView;
     if (targetSlot && xlsxBtn.parentElement!==targetSlot) targetSlot.appendChild(xlsxBtn);
   }
   if (clearAllBtn) {
-    clearAllBtn.hidden=risk;
+    clearAllBtn.hidden=risk || archiveView;
     if (targetSlot && clearAllBtn.parentElement!==targetSlot) targetSlot.appendChild(clearAllBtn);
   }
   if (risk) { calcRisk(); return; }
+  if (archiveView) { renderJournalBacktests(); return; }
   if (aiSimView) {
     if (typeof window.pcUpdateAiSimTrades === 'function') window.pcUpdateAiSimTrades();
     const aiRows=state.journal.flatMap((row,_jIdx)=>row && row.source==='ai_sim'?[{...row,_jIdx}]:[]);
@@ -42325,7 +42400,7 @@ function selectJournalView(view) {
 }
 for (const tab of $$('[data-j-view]')) tab.onclick=()=>{
   selectJournalView(tab.dataset.jView);
-  renderJournal();
+  if (tab.dataset.jView==='archive') refreshReportArchive(); else renderJournal();
 };
 for (const button of $$('[data-j-layout]')) button.onclick=()=>{
   journalLayout=button.dataset.jLayout;
@@ -44811,7 +44886,54 @@ setInterval(()=>queueWorkspaceSync(0),45_000);
 queueWorkspaceSync(800);
 accountWorkspace.canApplyAutomatically(()=>!document.querySelector('dialog[open]') &&
   !pendingDrawingEdit() && !drag && !draft && !replay.active && !wlDrag && !watchColumnDrag
+  && (dockTab()!=='pine' || $('#dock').classList.contains('collapsed'))
   && !document.activeElement?.matches('input,textarea,select,[contenteditable=true]'));
+// The existing graph and panels stay open while safe data changes are applied.
+const remoteChartFields=new Set(['favLists','favTfs','wlHiddenLists','wlCols','wlColumnOrder','watchActiveId',
+  'watchSections','watchMetricPeriods','watchLayoutVersion','wlSort','binanceSymbols','binanceContracts',
+  'draw','drawWorkspaces','journal','journalSize','journalIndicator','alarms','alarmHistory','alarmHistoryClearedAt',
+  'alarmDefaults','alarmTemplates','sigLogs','calPrefs','newsTr','newsPop','newsSourcesOff','wlEngOff','lib','pine']);
+accountWorkspace.setLiveAdapter({
+  plan(next,current){
+    if (csSnap || pendingDrawingEdit() || drag || draft || wlDrag || watchColumnDrag || replay.active ||
+        document.querySelector('dialog[open]:not(#chartSetModal)') || document.activeElement?.closest('#j-list input,#j-list select')) return null;
+    const patch=Object.create(null);
+    const changed=[...new Set([...Object.keys(next),...Object.keys(current)])].filter(k=>next[k]!==current[k]);
+    for(const key of changed){
+      if(key.startsWith(CHART_PRESET_PREFIX) || key===CHART_AUTOSAVE_KEY) continue;
+      if(key==='pusulachart_radar_alarms_v3' && window.pcRadarAlarmBridge?.refreshFromWorkspace){
+        patch.radar=true;
+        continue;
+      }
+      if(key!==CHART_STATE_STORAGE || !next[key]) return null;
+      const before=JSON.parse(current[key]||'{}'), after=JSON.parse(next[key]);
+      const fields=[...new Set([...Object.keys(before),...Object.keys(after)])].filter(k=>JSON.stringify(before[k])!==JSON.stringify(after[k]));
+      if(fields.some(k=>!remoteChartFields.has(k) || !Object.hasOwn(after,k))) return null;
+      if (dockTab()==='pine' && !$('#dock').classList.contains('collapsed') &&
+          (fields.includes('lib') || fields.includes('pine'))) return null;
+      patch.chart=Object.fromEntries(fields.map(k=>[k,after[k]]));
+    }
+    return patch;
+  },
+  apply(patch){
+    const fields=patch.chart || {};
+    if (Object.hasOwn(fields,'draw')) fields.draw=normalizedDrawingBook(fields.draw);
+    if (Object.hasOwn(fields,'drawWorkspaces')) fields.drawWorkspaces=normalizedDrawingWorkspaces(fields.drawWorkspaces);
+    if (Object.hasOwn(fields,'alarms')) fields.alarms=[...fields.alarms,...state.alarms.filter(rule=>rule.sharedGroup)];
+    if (Object.hasOwn(fields,'lib')) fields.lib={...DEF_STATE.lib,...fields.lib};
+    Object.assign(state,fields);
+    if ('lib' in fields || 'pine' in fields) { pineCache.clear(); wlSignals.clear(); scanWatchlistSignals(true); }
+    if (patch.radar) window.pcRadarAlarmBridge.refreshFromWorkspace();
+    if ('draw' in fields || 'drawWorkspaces' in fields) { drawHistories.clear(); selectedDrawId=null; drawingRevision++; }
+    renderFavBar(); renderFavPop(); renderTfs(); renderWatchlist(); renderObjTree(); renderAlarms();
+    if (journalPanelOpen()) renderJournal();
+    if (presetDialog.open) renderPresets();
+    if ('calPrefs' in fields) renderCalendar();
+    if ('newsSourcesOff' in fields || 'newsTr' in fields) renderNewsList();
+    sched(); scheduleSplitPreview();
+  }
+});
+
 
 
 function unlockAlarmAudio() {
