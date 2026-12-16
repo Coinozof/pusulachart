@@ -2,6 +2,7 @@
 <html lang="tr" data-theme="dark-basalt">
 <head>
 <meta charset="UTF-8">
+<meta name="pusula-release" content="202612161600">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -4573,6 +4574,8 @@ header.top #studioData{display:none!important}
 
 /* Online identity and device sessions */
 #profStudioRoot [hidden]{display:none!important}
+#appReleaseBtn{position:fixed;z-index:140;top:calc(env(safe-area-inset-top,0px) + 6px);left:50%;transform:translateX(-50%);min-height:36px;max-width:calc(100vw - 24px);padding:0 12px;background:var(--panel);color:var(--fg);border:1px solid var(--accent);border-radius:8px;box-shadow:0 2px 8px #0003;font-weight:700}
+#appReleaseBtn[hidden]{display:none!important}
 #accountBotPanel{overflow-wrap:anywhere}
 #accountBotPanel summary{cursor:pointer;font-weight:700}
 #accountBotPanel p{margin:5px 0 8px}
@@ -7360,6 +7363,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 <div id="wlTip" class="tip-box hidden"><div id="wlTipT" style="font-weight:700;color:var(--accent)"></div><div id="wlTipD" style="color:var(--fg);margin-top:2px"></div></div>
 <div class="toasts" id="toasts" aria-live="polite"></div>
+<button id="appReleaseBtn" type="button" hidden>Uygulamayı güncelle</button>
 
 <script id="pineEngineSource">
 /* ===== PusulaPine — Pine Script v1–v6 → JS motoru (bar-bar, seri semantiği) ===== */
@@ -45515,6 +45519,64 @@ if (pushAvailable) {
   void configurePush();
 } else void configurePush();
 setInterval(() => { if (pushToken) void syncPushRules(true); },30000);
+
+(() => {
+  if (!/^https?:$/.test(location.protocol) || !accountWorkspace.mobileSession?.enabled()) return;
+  const button=document.getElementById('appReleaseBtn');
+  const local=Number(document.querySelector('meta[name="pusula-release"]')?.content);
+  if (!button || !Number.isSafeInteger(local) || local<1) return;
+  const probeURL=new URL('./',location.href);
+  if (location.pathname.endsWith('/index.html')) probeURL.pathname+='index.html';
+  let newest=local, checkAt=0, checking=false, labelTimer;
+  const label=button.textContent;
+  function notice(message) {
+    clearTimeout(labelTimer);
+    button.textContent=message;
+    labelTimer=setTimeout(()=>{button.textContent=label;},4000);
+  }
+  async function check() {
+    if (document.hidden || !navigator.onLine || checking || Date.now()-checkAt<60000) return;
+    checkAt=Date.now();
+    checking=true;
+    const probe=new URL(probeURL);
+    probe.searchParams.set('_pc_check',Date.now());
+    const abort=new AbortController(), timeout=setTimeout(()=>abort.abort(),6500);
+    try {
+      const response=await fetch(probe,{cache:'no-store',headers:{Range:'bytes=0-2047'},signal:abort.signal});
+      if (!response.ok || !response.headers.get('content-type')?.includes('text/html') || !response.body) return;
+      const reader=response.body.getReader(), decoder=new TextDecoder();
+      let prefix='';
+      try {
+        while (prefix.length<2048) {
+          const {value,done}=await reader.read();
+          if (done) break;
+          prefix+=decoder.decode(value.subarray(0,2048-prefix.length),{stream:true});
+          const match=prefix.match(/<meta name="pusula-release" content="([0-9]{12})">/);
+          if (!match) continue;
+          newest=Number(match[1]);
+          button.hidden=newest<=local;
+          break;
+        }
+      } finally { await reader.cancel().catch(()=>{}); }
+    } catch {} finally { clearTimeout(timeout); checking=false; }
+  }
+  button.addEventListener('click',()=>{
+    if (newest<=local) return;
+    if (!navigator.onLine) { notice('İnternet bağlantısı gerekli'); return; }
+    if (accountWorkspace.dirty() || accountPending || csSnap || pendingDrawingEdit() || drag || draft) {
+      notice('Çizim veya eşitleme bitince tekrar deneyin');
+      return;
+    }
+    // Only navigate in the same app and origin. Never clear or migrate account data.
+    const next=new URL(location.href);
+    next.searchParams.set('_pc_release',newest+'-'+Date.now());
+    location.replace(next.href);
+  });
+  window.addEventListener('pageshow',check);
+  window.addEventListener('online',check);
+  document.addEventListener('visibilitychange',check);
+  void check();
+})();
 
 /* Chart workspace commands */
 $('#chartBrand').onclick = async event => {
