@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt">
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612162256">
+<meta name="pusula-release" content="202612162321">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -17317,14 +17317,17 @@ function binanceEntry(item,source) {
 }
 const binanceUsdMPublicBackup = 'https://www.binance.com/fapi/v1';
 let binanceUsdMPublicBackupUntil = 0;
-async function binanceUsdMPublic(path,{validate,ms=8000,backupMs=ms,signal}={}) {
+async function binanceUsdMPublic(path,{validate,ms=8000,backupMs=ms,signal,budgetMs=Infinity}={}) {
+  const deadline=Date.now()+budgetMs;
   const primary = binanceFutureApi.bnf;
   const preferBackup = Date.now()<binanceUsdMPublicBackupUntil;
   const bases = preferBackup ? [binanceUsdMPublicBackup,primary] : [primary,binanceUsdMPublicBackup];
   for (let i=0;i<bases.length;i++) {
     const base = bases[i];
     try {
-      const data = await fetchJson(base+path,base===primary ? ms : backupMs,signal);
+      const remaining=deadline-Date.now();
+      if (remaining<=0) throw Error('Binance USDⓈ-M veri isteği zaman aşımına uğradı.');
+      const data = await fetchJson(base+path,Math.min(remaining,base===primary ? ms : backupMs),signal);
       if (!validate(data)) throw Error('Binance USDⓈ-M veri yanıtı geçersiz.');
       if (!preferBackup || base===primary) binanceUsdMPublicBackupUntil = base===primary ? 0 : Date.now()+60000;
       return data;
@@ -17333,6 +17336,12 @@ async function binanceUsdMPublic(path,{validate,ms=8000,backupMs=ms,signal}={}) 
       if (signal?.aborted || (error.status && error.status<500) || i===bases.length-1) throw error;
     }
   }
+}
+function avwap3xgBookJson(url,ms) {
+  const target=binanceFutureApi.bnf+'/ticker/bookTicker';
+  return url===target
+    ? binanceUsdMPublic('/ticker/bookTicker',{ms,budgetMs:ms,validate:Array.isArray})
+    : fetchJson(url,ms);
 }
 
 function loadBinanceVenue(source) {
@@ -39441,11 +39450,11 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   const radarSeriesCache = new Map();
   const RADAR_CACHE_TTL_MS = 20000;
 
-  async function loadMarketSeriesCached(market, frame, limit = 90) {
-    const key = `${market?.s || ''}:${frame?.k || ''}:${limit}`;
+  async function loadMarketSeriesCached(market, frame, limit = 90, usdMBackup = false) {
+    const key = `${market?.src || ''}:${market?.s || ''}:${frame?.k || ''}:${limit}`;
     const hit = radarSeriesCache.get(key);
     if (hit && (Date.now() - hit.at) < RADAR_CACHE_TTL_MS) return hit.data;
-    const data = await loadMarketSeries(market, frame, limit, { background: true });
+    const data = await loadMarketSeries(market, frame, limit, { background: true, usdMBackup });
     if (data?.bars?.length) {
       radarSeriesCache.set(key, { at: Date.now(), data });
       if (radarSeriesCache.size > 240) {
@@ -40809,7 +40818,7 @@ export default {
       .map(r => String(r.sym).toUpperCase().replace(/\.P$/i, '')))];
     if (!openRows.length) return;
     aiSimPricePollBusy = true;
-    const book = PusulaAvwap3xSim.readQuotes(liveSymbols, fetchJson);
+    const book = PusulaAvwap3xSim.readQuotes(liveSymbols, avwap3xgBookJson);
     const priceMap = {};
     try {
       const binSyms = openSyms.filter(s => /^[A-Z0-9]{4,20}$/.test(s));
@@ -40862,18 +40871,22 @@ export default {
     const runEpoch = avwap3xgRunEpoch;
     const alive=()=>!isAvwap3xBot || (avwap3xgAllowed() && al.active && radarAlarms.includes(al) && runEpoch===avwap3xgRunEpoch);
     const study = al.ind ? scannerStudies().find(s => s.id === al.ind) : null;
+    const notice=text=>{
+      if (!isAvwap3xBot || !alive()) return;
+      avwap3xgRankNotice.set(al.id,text);
+      updateAvwap3xWeeklyStatusUI();
+    };
     try {
       if (isAvwap3xBot && !exchange) {
-        avwap3xgRankNotice.set(al.id,'AVWAP-3XG için Binance Spot veya Binance USDⓈ-M seçin.');
-        updateAvwap3xWeeklyStatusUI();
+        notice('AVWAP-3XG için Binance Spot veya Binance USDⓈ-M seçin.');
         return;
       }
+      notice('Bot taraması: parite listesi alınıyor…');
       const catalog = await radarMarkets(venue, al.listId || '');
       let markets;
       let eligible=null;
       if (!isAvwap3xBot) markets=preFilterLiquidMarkets(catalog?.markets,quote,80);
       else {
-        const notice=text=>{avwap3xgRankNotice.set(al.id,text);updateAvwap3xWeeklyStatusUI();};
         const candidates=PusulaAvwapUniverse.candidates(catalog?.markets,exchange,quote);
         const open=new Set((state.journal||[]).filter(r=>r?.source==='ai_sim' && r.status==='open' && r.botTag==='AVWAP-3X').map(r=>r.sym));
         const manage=candidates.filter(m=>open.has(m.s));
@@ -40896,12 +40909,13 @@ export default {
         markets=[...ranked.map(r=>r.market),...manage.filter(m=>!eligible.has(m.s))];
         if (ranked.length) void runAvwap3xWeeklyCalibration(false,{venue:exchange,quote,listId:al.listId,ranked});
       }
-      const hits = await runWithConcurrency(markets, 6, async (market) => {
+      let checked=0;
+      const scanCandidate = async (market) => {
         if (isAvwap3xBot && (!avwap3xgAllowed() || runEpoch!==avwap3xgRunEpoch)) return null;
         const autoInfo = (isAvwap3xBot && !al.tf) ? getAvwap3xPairFrame(market.s) : { frame: baseFrame, meta: null, isAuto: false };
         const frame = autoInfo.frame || baseFrame;
         const barCount = isAvwap3xBot ? 150 : 90;
-        const series = await loadMarketSeriesCached(market, frame, barCount);
+        const series = await loadMarketSeriesCached(market, frame, barCount, isAvwap3xBot);
         if (!series?.bars?.length) return null;
         const last = latestConfirmedBarIndex(series.bars, frame);
         if (last < 2) return null;
@@ -40931,7 +40945,7 @@ export default {
           const tObj = ALL_TFS.find(x => x.k === tfK);
           if (!tObj) return closed;
           try {
-            const s2 = await loadMarketSeriesCached(market, tObj, 24);
+            const s2 = await loadMarketSeriesCached(market, tObj, 24, isAvwap3xBot);
             if (s2?.bars?.length >= 3) {
               const li = latestConfirmedBarIndex(s2.bars, tObj);
               const cl = li >= 2 ? s2.bars.slice(0, li + 1) : s2.bars;
@@ -41071,12 +41085,25 @@ export default {
           rrPlanLong: techSnap.rrPlanLong,
           rrPlanShort: techSnap.rrPlanShort
         };
-      });
-      if (isAvwap3xBot && (!avwap3xgAllowed() || runEpoch!==avwap3xgRunEpoch)) return;
+      };
+      const scanSuffix=isAvwap3xBot && !eligible?.size ? ' (yalnızca mevcut işlemler)' : '';
+      if (markets.length) notice(`Bot taraması: 0/${markets.length} parite kontrol edildi${scanSuffix}.`);
+      const hits = await runWithConcurrency(markets, 6, market=>scanCandidate(market).finally(()=>{
+        if (++checked%10===0 && checked<markets.length) notice(`Bot taraması: ${checked}/${markets.length} parite kontrol edildi${scanSuffix}.`);
+      }));
+      if (isAvwap3xBot && !alive()) return;
       const book = isAvwap3xBot && radarAlarms.includes(al) && al.active
-        ? await PusulaAvwap3xSim.readQuotes(hits.filter(Boolean).map(h => h.sym), fetchJson) : undefined;
-      if (radarAlarms.includes(al) && al.active && (!isAvwap3xBot || avwap3xgAllowed() && runEpoch===avwap3xgRunEpoch)) applyRadarAlarmHits(al, hits, book);
-    } catch (_) {
+        ? await PusulaAvwap3xSim.readQuotes(hits.map(h => h.sym), avwap3xgBookJson) : undefined;
+      if (radarAlarms.includes(al) && al.active && (!isAvwap3xBot || alive())) {
+        applyRadarAlarmHits(al, hits, book);
+        if (markets.length) {
+          const usdMCount=hits.filter(h=>PusulaAvwap3xSim.isUsdtPerpetual(h.sym)).length;
+          const quoteNote=usdMCount && book?.size<usdMCount ? ` · Güncel alış/satış: ${book.size}/${usdMCount}` : '';
+          notice(`Bot taraması: ${hits.length}/${markets.length} parite değerlendirildi${scanSuffix}${quoteNote}.`);
+        }
+      }
+    } catch (error) {
+      notice((error?.message || 'Bot taraması tamamlanamadı.')+' Yeni giriş yapılmadı.');
     } finally {
       radarInFlight.delete(al.id);
       if (isAvwap3xBot && runEpoch!==avwap3xgRunEpoch && avwap3xgAllowed() && radarAlarms.includes(al) && al.active) {
@@ -43364,13 +43391,13 @@ function binanceMarketKlines(market,interval,limit=500,endTime=null,startTime=nu
   if (market.src === 'bn') return bnKlines(market.id,interval,limit,endTime,startTime,background,signal);
   return binanceFuturesKlines(market,interval,limit,endTime,startTime,signal);
 }
-async function binanceFuturesKlines(market,interval,limit,endTime,startTime,signal,{chart=false}={}) {
+async function binanceFuturesKlines(market,interval,limit,endTime,startTime,signal,{usdMBackup=false}={}) {
   const params = new URLSearchParams({symbol:market.id,interval,limit:String(Math.max(1,Math.min(HISTORY_PAGE_SIZE,limit)))});
   if (Number.isFinite(endTime)) params.set('endTime',String(Math.floor(endTime)));
   if (Number.isFinite(startTime)) params.set('startTime',String(Math.floor(startTime)));
   const requestedAt=Date.now();
   const primary = binanceFutureApi[market.src];
-  const data = chart && market.src==='bnf'
+  const data = usdMBackup && market.src==='bnf'
     ? await binanceUsdMPublic('/klines?'+params,{ms:6500,backupMs:8500,signal,
         validate:rows=>Array.isArray(rows) && rows.length>0 && Number.isFinite(+rows.at(-1)?.[0]) && +rows.at(-1)?.[4]>0})
     : await fetchJson(primary+'/klines?'+params,6500,signal);
@@ -43498,7 +43525,7 @@ async function spotMarketBars(symbol,timeframe,limit,before,signal) {
   return {bars:rows,price:rows.at(-1)?.c,provenance:{symbol:id,interval,evidence:'declared'}};
 }
 
-async function loadMarketSeries(symbol,timeframe,limit,{before=null,feed='',background=false,signal,chart=false}={}) {
+async function loadMarketSeries(symbol,timeframe,limit,{before=null,feed='',background=false,signal,usdMBackup=false}={}) {
   const feeds = feed ? [feed] : isBinanceMarket(symbol) || symbol.src === 'spot' ? [symbol.src]
     : [CFG.worker && 'worker',symbol.fx && 'spot'].filter(Boolean);
   let intervalError;
@@ -43508,8 +43535,8 @@ async function loadMarketSeries(symbol,timeframe,limit,{before=null,feed='',back
       if (isBinanceMarket(symbol)) {
         const start = source === 'bnd' && before !== null ? before-200*864e5 : null;
         const end = before===null ? null : before-1;
-        series = {bars:chart && symbol.src==='bnf'
-          ? await binanceFuturesKlines(symbol,timeframe.bi,limit,end,start,signal,{chart:true})
+        series = {bars:usdMBackup && symbol.src==='bnf'
+          ? await binanceFuturesKlines(symbol,timeframe.bi,limit,end,start,signal,{usdMBackup:true})
           : await binanceMarketKlines(symbol,timeframe.bi,limit,end,start,background || before !== null,signal)};
       } else if (source === 'spot') {
         series = await spotMarketBars(symbol,timeframe,limit,before,signal);
@@ -43565,7 +43592,7 @@ function requestOlderHistory(force=false) {
   olderMarketLoad = request;
   info.pending = (async () => {
     try {
-      const series = await loadMarketSeries(symbol,timeframe,HISTORY_PAGE_SIZE,{before:first,feed,background:true,signal:request.signal,chart:true});
+      const series = await loadMarketSeries(symbol,timeframe,HISTORY_PAGE_SIZE,{before:first,feed,background:true,signal:request.signal,usdMBackup:true});
       if (seq !== loadSeq || feed !== activeMarketFeed || replay.active) return;
       const older = series.bars.filter(row=>row.t<bars[0].t);
       if (!older.length) { info.exhausted = true; return; }
@@ -43698,7 +43725,7 @@ function startPoll() {
     try {
       const series = requestedLast
         ? {feed,bars:await bnKlines(symbol.id,timeframe.bi,HISTORY_PAGE_SIZE,null,requestedLast.t,true)}
-        : await loadMarketSeries(symbol,timeframe,recovery ? historyLimit : 8,{feed:recovery ? '' : feed,chart:true});
+        : await loadMarketSeries(symbol,timeframe,recovery ? historyLimit : 8,{feed:recovery ? '' : feed,usdMBackup:true});
       if (!currentPoll()) return;
       const before=latestConfirmedBarIndex(bars,timeframe);
       const previous=bars[before]?.t;
@@ -43846,7 +43873,7 @@ async function loadBars(paneView = null) {
   openingChart=seq;
   openingAttemptAt=null;
   stagedChart=null;
-  const pendingSeries=loadMarketSeries(symbol,timeframe,FULL_HISTORY_LIMIT,{signal:request.signal,chart:true});
+  const pendingSeries=loadMarketSeries(symbol,timeframe,FULL_HISTORY_LIMIT,{signal:request.signal,usdMBackup:true});
   olderMarketLoad?.abort();
   backtest.plan?.intrabarController?.abort();
   for (const lane of Object.values(pineChartLanes)) {
