@@ -3829,7 +3829,7 @@ header.top #tfs button[data-tf-trigger] .tf-chev{width:11px;height:11px;fill:non
   #pcMobToolsMidBtn:active{transform:scale(.93)}
   #pcMobToolsMidBtn.on{background:var(--sel);color:var(--accent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 45%,transparent)}
   #pcMobToolsMidBtn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
-  /* Background-less Floating 5-Button Analytics Stack (width fitted to "Kütüphane") */
+  /* Floating mobile analytics and journal shortcuts */
   #pcMobToolsStack{
     position:fixed;z-index:96;display:flex;flex-direction:column;align-items:center;gap:5px;
     padding:0;border:0;background:transparent!important;box-shadow:none!important;
@@ -3841,10 +3841,11 @@ header.top #tfs button[data-tf-trigger] .tf-chev{width:11px;height:11px;fill:non
     width:84px;height:28px;padding:0 6px;border-radius:999px;border:0;
     background:var(--panel2);color:var(--fg);
     box-shadow:0 0 0 .75px color-mix(in srgb,var(--fg) 18%,transparent),inset 0 1px 0 rgba(255,255,255,.12),0 6px 16px rgba(0,0,0,.42);
-    font:650 12.5px/1 var(--font);letter-spacing:-.01em;text-align:center;white-space:nowrap;cursor:pointer;
+    font:650 12.5px/1 var(--font);letter-spacing:-.01em;text-align:center;white-space:nowrap;cursor:pointer;touch-action:manipulation;
     -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;backface-visibility:hidden;
     transition:background .12s ease,color .12s ease,transform .1s ease;
   }
+  #pcMobToolsStack button[data-mtool5="journal"]{width:max-content;min-width:84px;padding-inline:10px}
   #pcMobToolsStack button:active{transform:scale(.94);background:var(--fg);color:var(--bg)}
   #pcMobChartBar .mob-tf-btn:active{transform:scale(.95);background:color-mix(in srgb,var(--fg) 22%,transparent)!important}
   /* Background-less Floating Favorite Timeframe Pills (matched to compact TF button size) */
@@ -46115,6 +46116,7 @@ window.__pcMobBridge = {
   redo: () => $('#topRedoBtn')?.click(),
   openSide: (tab) => openSideTab(tab, false),
   openDock: (tab) => setDockPanel(tab, true),
+  openTestJournal: () => { selectJournalView('backtest'); setDockPanel('journal',true); },
   closePanels: () => {
     if (!$('#dock').classList.contains('collapsed')) setDockPanel(dockTab(), false);
     if (!$('#rightPanel').classList.contains('hidden')) closeSidePanel();
@@ -47875,10 +47877,11 @@ window.__pcMobBridge = {
     }
   });
 
-  // Center Analytics Button -> upward 5-button stack (top-to-bottom: Gösterge, Metrik, Veri, Kütüphane, Test et)
+  // The Göstergeler shortcut stack keeps strategy testing and the trade journal separate.
   const toolsMidBtn = byId('pcMobToolsMidBtn');
   const toolsStack = byId('pcMobToolsStack');
   function closeToolsStack() {
+    if (activeMobPanel === 'tools') activeMobPanel = null;
     toolsStack?.classList.remove('open');
     toolsMidBtn?.classList.remove('on');
   }
@@ -47890,7 +47893,8 @@ window.__pcMobBridge = {
       ['metrics','Metrik'],
       ['data','Veri'],
       ['library','Kütüphane'],
-      ['strat','Test et']
+      ['strat','Test et'],
+      ['journal','İşlem Günlüğü']
     ].map(([id, lbl]) => `<button type="button" data-mtool5="${id}">${lbl}</button>`).join('');
     const r = toolsMidBtn.getBoundingClientRect();
     toolsStack.style.left = Math.round(r.left + r.width / 2) + 'px';
@@ -47904,9 +47908,8 @@ window.__pcMobBridge = {
     closeAllMobPanels();
     if (!same) { activeMobPanel = 'tools'; openToolsStack(); }
   });
-  toolsStack?.addEventListener('click', e => {
-    const btn = e.target.closest('[data-mtool5]');
-    if (!btn) return;
+  function activateToolsShortcut(btn) {
+    if (!btn || !toolsStack.classList.contains('open')) return;
     const k = btn.dataset.mtool5;
     closeToolsStack();
     const b = api(); if (!b) return;
@@ -47915,7 +47918,17 @@ window.__pcMobBridge = {
     else if (k === 'data') b.openData?.();
     else if (k === 'library') b.openLib?.();
     else if (k === 'strat') b.openDock('strat');
-  });
+    else if (k === 'journal') b.openTestJournal();
+  }
+  toolsStack?.addEventListener('click', e => activateToolsShortcut(e.target.closest('[data-mtool5]')));
+  toolsStack?.addEventListener('touchend', e => {
+    if (!toolsStack.classList.contains('open') || e.touches.length || e.changedTouches.length !== 1) return;
+    const btn = e.target.closest('[data-mtool5]');
+    const {clientX, clientY} = e.changedTouches[0];
+    if (!btn || document.elementFromPoint(clientX, clientY)?.closest('[data-mtool5]') !== btn) return;
+    e.preventDefault();
+    activateToolsShortcut(btn);
+  }, {passive:false});
   document.addEventListener('pointerdown', e => {
     if (toolsStack?.classList.contains('open') && !e.target.closest('#pcMobToolsStack') && !e.target.closest('#pcMobToolsMidBtn')) {
       closeToolsStack();

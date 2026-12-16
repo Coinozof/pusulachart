@@ -391,7 +391,35 @@ def desktop_bot_view(browser, devices):
     print("PASS existing desktop bot shows in iPhone radar without creating a mobile bot or exporting its webhook")
 
 
+def mobile_journal_shortcut(browser, devices):
+    phone = browser.new_page(**devices['iPhone 13'], locale='tr-TR')
+    phone.route('**/*', lambda r: r.continue_() if r.request.url.startswith(URL) else r.abort())
+    phone.route_web_socket('**/*', lambda ws: None)
+    phone.goto(URL)
+    tools = phone.locator('#pcMobToolsMidBtn')
+    stack = phone.locator('#pcMobToolsStack')
+    tools.tap()
+    expect(stack).to_have_css('opacity', '1')
+    expect(stack.locator('button').nth(4)).to_have_text('Test et')
+    expect(stack.locator('button').nth(5)).to_have_text('İşlem Günlüğü')
+    journal = stack.locator('[data-mtool5=journal]')
+    strategy = stack.locator('[data-mtool5=strat]')
+    assert journal.bounding_box()['y'] > strategy.bounding_box()['y']
+    journal.tap()
+    expect(phone.locator('#dock')).to_have_attribute('data-dock-kind', 'journal')
+    expect(phone.locator('[data-j-view=backtest]')).to_have_attribute('aria-pressed', 'true')
+    expect(stack).to_have_css('opacity', '0')
+    phone.reload()
+    tools.tap()
+    expect(stack).to_have_css('opacity', '1')
+    strategy.tap()
+    expect(phone.locator('#dock')).to_have_attribute('data-dock-kind', 'strat')
+    phone.context.close()
+    print('PASS mobile Göstergeler: İşlem Günlüğü below Test Et; both shortcuts open distinct views')
+
+
 def run(browser, devices):
+    mobile_journal_shortcut(browser, devices)
     local_to_cloud(browser)
     cloud_workspace(browser, devices)
     desktop_bot_view(browser, devices)
