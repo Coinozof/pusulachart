@@ -1,0 +1,511 @@
+/* Separate the signed-in workspace from the existing browser profile. */
+'use strict';
+window.PusulaAccountWorkspace = (() => {
+  const chartKey='pusula_terminal_v5', layoutsKey='pusula.cloud-layouts.v1';
+  const prefix='pusula.chart-preset.v1.', cacheKey='pusula_account_workspace_v1';
+  const sessionKey='pusula_account_session_v1';
+  const keys=new Set([
+    chartKey, layoutsKey, 'pusula.chart-autosave.v1', 'pusulachart_custom_colors',
+    'pusulachart-replay-v1','pusulachart_strat_prefs_v1','pusulachart_scan_col_tfs_v1',
+    'pusulachart_radar_alarms_v3','pusulachart_scan_col_widths_v2'
+  ]);
+  const synced=key=>keys.has(key) || (key.length<=250 && key.startsWith(prefix));
+  const native=()=>window.localStorage;
+  const tab=()=>window.sessionStorage;
+  const object=v=>v!==null && typeof v==='object' && !Array.isArray(v);
+  const eq=(a,b)=>a===b || JSON.stringify(a)===JSON.stringify(b);
+  const equalMaps=(a,b)=>Object.keys(a).length===Object.keys(b).length && Object.keys(a).every(key=>a[key]===b[key]);
+  const clean=(data)=>{
+    const result=Object.create(null);
+    const withoutHooks=(key,value)=>['__proto__','constructor','prototype','hookUrl','webhookUrl'].includes(key) ? undefined : value;
+    for (const [key,raw] of Object.entries(data||{})) {
+      if (!synced(key) || typeof raw!=='string') continue;
+      try {
+        const value=JSON.parse(raw,withoutHooks);
+        if (key===chartKey) {
+          if (!object(value)) continue;
+          delete value.profile;
+          if (Array.isArray(value.alarms)) value.alarms=value.alarms.filter(rule=>!rule?.sharedGroup);
+        } else if (key===layoutsKey) {
+          if (!object(value)) continue;
+          result[key]=JSON.stringify({layouts:(value.layouts||[]).map(item=>{
+            const {worker,...snapshot}=item.snapshot||{};
+            return {id:item.id,name:item.name,sym:item.sym,tf:item.tf,starred:item.starred,updatedAt:item.updatedAt,snapshot};
+          }),activeLayoutId:value.activeLayoutId,autoSync:value.autoSync,shareLayout:false});
+          continue;
+        } else if ((!object(value) && !Array.isArray(value)) && !(value===null && key.startsWith(prefix))) continue;
+        result[key]=JSON.stringify(value);
+      } catch { /* Leave invalid local data untouched; never publish it. */ }
+    }
+    return result;
+  };
+  let boot=null;
+  try {
+    const saved=JSON.parse(tab().getItem(cacheKey));
+    const session=JSON.parse(tab().getItem(sessionKey));
+    if (saved && session && saved.handle===session.handle && /^[a-f0-9]{64}$/.test(session.token) &&
+        /^[a-f0-9]{32}$/.test(saved.id) && Number.isSafeInteger(saved.revision) && saved.revision>0 && object(saved.data)) boot=saved;
+    else tab().removeItem(cacheKey);
+  } catch {}
+  const data=boot ? clean(boot.data) : null;
+  let base=boot ? (object(boot.base) ? clean(boot.base) : {...data}) : null;
+  let revision=boot?.revision||0, at=boot?.at||null;
+  let identity=null, legacy=null, timer=0, checker=0, busy=false, switching=false;
+  let pending=null, history=null, status='', idle=()=>false, live=null, lastEdit=Date.now();
+  for (const event of ['pointerdown','wheel','keydown','touchstart']) {
+    window.addEventListener(event,()=>{ lastEdit=Date.now(); },{capture:true,passive:true});
+  }
+  const fixedEndpoint=['localhost','127.0.0.1'].includes(location.hostname)
+    ? '/v1/account/workspace' : 'https://pusula-hesap.coinozof.workers.dev/v1/account/workspace';
+  const active=()=>Boolean(boot);
+  const dirty=()=>active() && !equalMaps(data,base);
+  // Browser-only connections must not take over an account workspace, or vice versa.
+  const separate=key=>boot && (key.startsWith('pusula.push.') || key==='pusula.workspace-sync.v1')
+    ? 'pusula.device.'+boot.id+'.'+key : key;
+  const storage={
+    getItem(key) { return active() && synced(key) ? (data[key]??null) : native().getItem(separate(key)); },
+    setItem(key,value) {
+      if (!active() || !synced(key)) return native().setItem(separate(key),value);
+      if (switching) return;
+      const safe=clean({[key]:String(value)})[key];
+      if (safe===undefined || data[key]===safe) return;
+      data[key]=safe;
+      queue(2000);
+    },
+    removeItem(key) {
+      if (!active() || !synced(key)) return native().removeItem(separate(key));
+      if (!switching && Object.hasOwn(data,key)) { delete data[key]; queue(2000); }
+    },
+    key(i) { return active()?Object.keys(data)[i]??null:native().key(i); },
+    get length() { return active()?Object.keys(data).length:native().length; }
+  };
+  function saveTab(next={data,revision,at,...(dirty()?{base}:{})}) {
+    tab().setItem(cacheKey,JSON.stringify({id:identity?.id||boot.id,handle:identity?.handle||boot.handle,...next}));
+  }
+  function queue(delay) {
+    if (!active() || switching || timer) return;
+    timer=setTimeout(()=>{
+      timer=0;
+      try { saveTab(); } catch { status='Bu sekmede yeterli depolama alanı yok. Eşitlemeden kapatmayın.'; render(); }
+      if (!document.hidden) sync();
+    },delay);
+  }
+  function deviceSeed() {
+    const values=Object.create(null), local=native();
+    for (let i=0;i<local.length;i++) {
+      const key=local.key(i);
+      if (key && synced(key)) values[key]=local.getItem(key);
+    }
+    const candidate=legacy || local.getItem('pusula_layouts_v1_'+identity.id) ||
+      local.getItem('pusulachart_guest_layouts_v1');
+    if (candidate) values[layoutsKey]=candidate;
+    return clean(values);
+  }
+  async function request(action,values={}) {
+    const current=identity;
+    const body=JSON.stringify({action,handle:current.handle,...values});
+    if (new TextEncoder().encode(body).byteLength>768*1024) throw Error('Çalışma alanı 768 KiB sınırını aşıyor. Veriler silinmedi.');
+    const response=await fetch(fixedEndpoint,{
+      method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+current.token},
+      credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',
+      signal:AbortSignal.timeout(12000),body
+    });
+    if (identity!==current) throw Error();
+    if (response.status===401) { current.expired(); throw Error('Oturum sona erdi.'); }
+    if (!response.ok) {
+      const error=({404:'Bu sürüm henüz yayımlanmamış veya artık bulunamıyor.',409:'Başka bir cihaz yeni sürüm kaydetti. Tekrar eşitleyin.',
+        413:'Çalışma alanı sunucu sınırını aşıyor. Veriler silinmedi.',400:'Çalışma alanı sunucu tarafından kabul edilmedi.'})[response.status];
+      throw Object.assign(Error(error||'Çalışma alanı sunucusuna ulaşılamadı.'),{status:response.status});
+    }
+    return response.json();
+  }
+  function enter(next,rev,time) {
+    switching=true;
+    try {
+      saveTab({data:next,revision:rev,at:time});
+      const url=new URL(location.href);
+      url.searchParams.delete('hesap');
+      location.replace(url.href);
+    } catch (error) {
+      switching=false;
+      throw error;
+    }
+  }
+  // Collections with stable IDs can merge concurrent edits to different records.
+  // Reordering the same records differently, or deleting while editing one record, remains a conflict.
+  const collections=new Set(['favLists','alarms','alarmHistory','alarmTemplates','journal','pine','layouts','radar']);
+  function mergeList(original,ours,theirs) {
+    const byId=items=>{
+      const map=new Map();
+      for (const row of items) {
+        if (!object(row) || typeof row.id!=='string' || !row.id || map.has(row.id)) return null;
+        map.set(row.id,row);
+      }
+      return map;
+    };
+    const [before,local,remote]=[original,ours,theirs].map(byId);
+    if (!before || !local || !remote) return {conflict:true};
+    const common=[...before.keys()].filter(k=>local.has(k) && remote.has(k));
+    const keep=new Set(common);
+    const l=[...local.keys()].filter(k=>keep.has(k)),r=[...remote.keys()].filter(k=>keep.has(k));
+    const localOrder=!eq(common,l),remoteOrder=!eq(common,r);
+    if (localOrder && remoteOrder && !eq(l,r)) return {conflict:true};
+    const first=localOrder?local:remote,second=localOrder?remote:local;
+    const value=[];
+    for (const id of new Set([...first.keys(),...second.keys()])) {
+      const item=merge(before.get(id),local.get(id),remote.get(id));
+      if (item.conflict) return item;
+      if (item.value!==undefined) value.push(item.value);
+    }
+    return {value};
+  }
+  function merge(original,ours,theirs,path='') {
+    if (eq(ours,theirs) || eq(ours,original)) return {value:theirs};
+    if (eq(theirs,original)) return {value:ours};
+    if (collections.has(path) && [original,ours,theirs].every(Array.isArray)) return mergeList(original,ours,theirs);
+    if (!object(original) || !object(ours) || !object(theirs)) return {conflict:true};
+    const value=Object.create(null);
+    for (const key of new Set([...Object.keys(original),...Object.keys(ours),...Object.keys(theirs)])) {
+      const next=merge(original[key],ours[key],theirs[key],key);
+      if (next.conflict) return next;
+      if (next.value!==undefined) value[key]=next.value;
+    }
+    return {value};
+  }
+  function combine(remote) {
+    const result=Object.create(null);
+    for (const key of new Set([...Object.keys(base),...Object.keys(data),...Object.keys(remote)])) {
+      const before=base[key], local=data[key], next=remote[key];
+      if (local===next || local===before) { if (next!==undefined) result[key]=next; }
+      else if (next===before) { if(local!==undefined) result[key]=local; }
+      else if ([chartKey,layoutsKey,'pusulachart_radar_alarms_v3'].includes(key) && before && local && next) {
+        const merged=merge(JSON.parse(before),JSON.parse(local),JSON.parse(next),key==='pusulachart_radar_alarms_v3'?'radar':'');
+        if (merged.conflict) return null;
+        result[key]=JSON.stringify(merged.value);
+      } else return null;
+    }
+    return result;
+  }
+  async function sync(mode='auto',version) {
+    if (!identity || busy || switching) return;
+    busy=true;
+    if (mode!=='auto') { status='İşlem sürüyor…'; render(); }
+    const current=identity;
+    try {
+      if (mode==='history') {
+        history=(await request('workspaceHistory')).versions;
+        render();
+        return;
+      }
+      const head=await request('workspaceGet',active()?{revision}:{});
+      if (identity!==current) return;
+      revision=active()?revision:head.revision;
+      if (!active()) {
+        if (head.revision) {
+          if (mode==='seed') status='Bulutta bir çalışma alanı var. İlk kopya önceki sürümün üzerine yazılmaz.';
+          else if (mode==='open') enter(clean(head.data),head.revision,head.at);
+          else status='Bulut çalışma alanınız hazır. Bu cihazda açabilirsiniz.';
+        } else if (mode==='seed') {
+          const seed=deviceSeed();
+          const saved=await request('workspaceSave',{revision:0,data:seed});
+          enter(seed,saved.revision,saved.at);
+        } else status='Önce ana bilgisayarınızdan çalışma alanını buluta kopyalayın.';
+        return;
+      }
+      const remote=head.revision===revision ? base : clean(head.data);
+      const changed=head.revision!==revision;
+      const merged=changed?combine(remote):{...data};
+      if (mode==='restore') {
+        await request('workspaceRestore',{revision:head.revision,version});
+        const answer=await request('workspaceGet');
+        enter(clean(answer.data),answer.revision,answer.at);
+        return;
+      }
+      const canHotApply=Boolean(changed && merged && live && live.plan(merged,data));
+      if (changed && mode!=='apply' && mode!=='use-cloud' && mode!=='use-device' &&
+          !(mode==='auto' && merged && !document.hidden && (canHotApply || Date.now()-lastEdit>=15000 && idle()))) {
+        pending=merged?'changes':'conflict';
+        status=merged?'Diğer cihazda yeni değişiklikler var. Grafiği yenileyerek uygulayın.'
+          :'Aynı kayıt iki cihazda değişti. Bir sürüm seçene kadar ikisi de korunuyor.';
+        return;
+      }
+      if (mode==='use-cloud' && changed) { enter(remote,head.revision,head.at); return; }
+      const next=mode==='use-device' ? {...data} : merged;
+      if (!next) {
+        pending='conflict';
+        status='Aynı kayıt iki cihazda değişti. Bir sürüm seçin.';
+        return;
+      }
+      // Persist exactly what was sent. Edits made while saving remain dirty.
+      const saved=equalMaps(next,remote)?head:await request('workspaceSave',{revision:head.revision,data:next});
+      if (identity!==current) return;
+      if (changed && !equalMaps(next,data) && mode!=='use-device') {
+        // Do not reload over a new edit made while awaiting the server.
+        const during=combine(next);
+        if (!during || !equalMaps(during,next)) {
+          pending=during?'changes':'conflict';
+          status='Eşitleme sırasında bu cihazda yeni bir düzenleme yapıldı. Tekrar eşitleyin.';
+          return;
+        }
+        const patch=live?.plan(next,data);
+        if (!patch) { enter(next,saved.revision,saved.at); return; }
+        // Update storage before rendering, so handlers using the facade read the same revision.
+        for (const key of Object.keys(data)) if (!Object.hasOwn(next,key)) delete data[key];
+        Object.assign(data,next);
+        try { live.apply(patch); } catch { enter(next,saved.revision,saved.at); return; }
+      }
+      base=next;
+      revision=saved.revision;
+      at=saved.at;
+      pending=null;
+      saveTab();
+      status=dirty()?'Yeni değişiklikler eşitleniyor…':'Cihazlar arasında eşitlendi.';
+      if (dirty()) queue(1000);
+    } catch (error) {
+      if (identity===current) status=error.status || error.message?.startsWith('Çalışma alanı 768')
+        ? error.message : 'Eşitleme yapılamadı. Bu sekmedeki değişiklikler korunuyor; yeniden deneyin.';
+    } finally { busy=false; render(); }
+  }
+  function setIdentity(account,session,expired) {
+    if (boot && (boot.id!==account.id || boot.handle!==account.handle)) {
+      close();
+      return;
+    }
+    if (identity?.id===account.id && identity?.token===session.token) return;
+    identity={id:account.id,handle:account.handle,token:session.token,expired};
+    botResult=null; botWarning=''; botAt=null;
+    renderBotState(); renderBotPanel(); updateBotStatus();
+    sync(active()?'auto':'open');
+    clearInterval(checker);
+    checker=setInterval(()=>{ if (active() && !document.hidden && navigator.onLine) sync(); },8000);
+  }
+  function close() {
+    identity=null;
+    pending=null;
+    history=null;
+    status='';
+    botResult=null; botAt=null; botWarning='';
+    try { tab().removeItem(botOptKey); } catch {}
+    renderBotState(); renderBotPanel();
+    clearInterval(checker);
+    clearTimeout(timer);
+    switching=true;
+    try { tab().removeItem(cacheKey); } catch {}
+    if (active()) {
+      const url=new URL(location.href);
+      url.searchParams.set('hesap','giris');
+      location.replace(url.href);
+    } else switching=false;
+  }
+  function markup() {
+    return `<div class="prof-card" id="accountWorkspaceCard">
+      <strong>Bulut çalışma alanı</strong>
+      <p class="account-note">Grafik, çizim, yerleşim, izleme listesi, gösterge ve kişisel alarm ayarlarınızı aynı hesapla açın. Eski yerel veriler silinmez.</p>
+      <p role="status" class="account-note" id="accountWorkspaceStatus"></p>
+      <div class="prof-actions">
+        ${active()?'<button class="btn line" type="button" data-cloud-sync="apply">Şimdi eşitle</button><button class="btn line" type="button" data-cloud-sync="history">Sürüm geçmişi</button>'
+        :'<button class="btn line" type="button" data-cloud-sync="open">Buluttaki alanı aç</button><button class="btn line" type="button" data-cloud-sync="seed">Bu cihazdan ilk kopyayı oluştur</button>'}
+        <button class="btn line" type="button" data-cloud-sync="use-cloud" hidden>Buluttaki sürümü kullan</button>
+        <button class="btn line" type="button" data-cloud-sync="use-device" hidden>Bu cihazdaki sürümü gönder</button>
+      </div>
+      <div class="prof-actions" id="accountWorkspaceHistory"></div>
+    </div>`;
+  }
+  function render() {
+    const card=document.getElementById('accountWorkspaceCard');
+    if (!card) return;
+    card.querySelector('#accountWorkspaceStatus').textContent=status||'Bağlantı denetleniyor…';
+    for (const el of card.querySelectorAll('[data-cloud-sync]')) el.disabled=busy||switching;
+    for (const mode of ['use-cloud','use-device']) card.querySelector('[data-cloud-sync="'+mode+'"]').hidden=pending!=='conflict';
+    const log=card.querySelector('#accountWorkspaceHistory');
+    log.replaceChildren();
+    for (const row of (Array.isArray(history)?history:[])) {
+      if (!Number.isSafeInteger(row.revision)) continue;
+      const button=document.createElement('button');
+      button.type='button'; button.className='btn line'; button.disabled=busy||switching;
+      button.dataset.cloudSync='restore'; button.dataset.version=String(row.revision);
+      button.textContent='Sürüm '+row.revision+' · '+new Date(row.at).toLocaleString('tr-TR');
+      log.append(button);
+    }
+  }
+  function control(button) {
+    const {cloudSync:mode,version}=button.dataset;
+    const warning={
+      seed:'Bu tarayıcıdaki çalışma alanı kopyalanacak. Eski kayıtlar silinmeyecek. Devam edilsin mi?',
+      'use-cloud':'Bu sekmedeki eşitlenmemiş değişiklikler bırakılıp buluttaki sürüm mü açılsın?',
+      'use-device':'Bu sekmedeki sürüm buluta gönderilsin mi? Önceki bulut sürümü geçmişte kalır.',
+      restore:'Bu sürüm buluta geri yüklensin mi? Eşitlenmemiş sekme değişiklikleri bırakılır.'
+    }[mode];
+    if (!warning || confirm(warning)) sync(mode, Number(version));
+  }
+  // This is a status feed only. It does not start a bot on this or another device.
+  const phone=()=>/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+  const botOptKey='pusula_bot_status_opt_v1';
+  let collectBots=null, botBusy=false, botAgain=false, botAt=null, botWarning='', botResult=null;
+  const botPublishing=()=>{
+    try { return Boolean(identity && !phone() && tab().getItem(botOptKey)===identity.id); }
+    catch { return false; }
+  };
+  const botMarkup=()=>phone() ? '' : `<div class="prof-card" id="accountBotSharing">
+    <strong>Botları telefonda izle</strong>
+    <p class="account-note">Bu sekmede çalışan radar botlarının son durumunu kendi PusulaChart hesabınıza gönderir. Telefon botları yeniden başlatmaz.</p>
+    <p class="account-note" role="status" id="accountBotSharingState"></p>
+    <button class="btn line" type="button" data-cloud-bot="toggle"></button>
+  </div>`;
+  function renderBotState() {
+    const box=document.getElementById('accountBotSharing');
+    if (!box) return;
+    const on=botPublishing();
+    const btn=box.querySelector('[data-cloud-bot]');
+    btn.textContent=on?'Bot durumunu paylaşmayı durdur':'Bot durumunu telefonda göster';
+    btn.disabled=botBusy;
+    box.querySelector('#accountBotSharingState').textContent=botWarning ||
+      (on?(botAt?'Son gönderim: '+new Date(botAt).toLocaleTimeString('tr-TR'):'İlk gönderim bekleniyor.'):'Bu sekmeden paylaşım kapalı.');
+  }
+  const botText=(v,n)=>String(v??'').replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,n);
+  const botStamp=at=>new Date(at).toLocaleString('tr-TR',{dateStyle:'short',timeStyle:'short'});
+  function renderBotPanel() {
+    const panel=document.getElementById('accountBotPanel');
+    if (!panel) return;
+    panel.hidden=!phone();
+    document.documentElement.classList.toggle('cloud-bot-viewer',active() && phone());
+    panel.querySelector('[data-bot-refresh]').disabled=botBusy;
+    const info=panel.querySelector('[data-bot-info]');
+    const list=panel.querySelector('[data-bot-list]');
+    list.replaceChildren();
+    info.textContent=!identity ? 'Masaüstü botlarını görmek için Ayarlar → Profil bölümünde aynı bulut hesabıyla giriş yapın.'
+      : botWarning || (!botResult ? 'Bot durumu sorgulanıyor…'
+        : !botResult.at ? 'Henüz masaüstünden bot durumu gelmedi. Bilgisayarda Profil → Bot durumunu telefonda göster seçeneğini açın.'
+          : (botResult.fresh?'Son masaüstü bildirimi: ':'Bağlantı güncel değil. Son masaüstü bildirimi: ')+botStamp(botResult.at)+
+            (!botResult.bots.length ? ' · Raporlanan bot yok.' : ''));
+    if (!identity || !botResult || !Array.isArray(botResult.bots)) return;
+    for (const bot of botResult.bots) {
+      const card=document.createElement('li'), title=document.createElement('strong'), details=document.createElement('span');
+      title.textContent=bot.name;
+      const label=bot.status==='active' ? (botResult.fresh && !botWarning ? 'Masaüstünde etkin' : 'Son kayıtta etkin')
+        : bot.status==='expired'?'Süresi dolmuş':'Duraklatılmış';
+      details.textContent=[bot.type,label,bot.lastCheckAt?'Son tarama: '+botStamp(bot.lastCheckAt):'Henüz tarama kaydı yok',
+        bot.matches+' eşleşme',...(bot.symbols?.length?[bot.symbols.join(', ')]:[])].join(' · ');
+      card.append(title,details); list.append(card);
+    }
+  }
+  async function updateBotStatus(force=false) {
+    if (!identity) return;
+    if (botBusy) { if (force) botAgain=true; return; }
+    const current=identity;
+    const read=phone();
+    const panel=document.getElementById('accountBotPanel');
+    if (read ? (!force && (!panel?.getClientRects().length || document.hidden)) : (!botPublishing() || !collectBots)) return;
+    botBusy=true;
+    renderBotState(); renderBotPanel();
+    try {
+      if (read) botResult=await request('workspaceBotStatus');
+      else {
+        const bots=collectBots().filter(bot=>bot && (bot.bot||bot.aiEnabled)).slice(0,60).map(bot=>({
+          id:botText(bot.id,64),name:botText(bot.name||bot.botLabel||bot.bot||'Bot',80),
+          type:botText(bot.botLabel||bot.bot||'AI',60),
+          status:bot.expired?'expired':bot.active?'active':'paused',
+          lastCheckAt:Number.isSafeInteger(bot.lastCheckAt)?bot.lastCheckAt:null,
+          matches:Math.min(10000,Math.max(0,Math.trunc(Number(bot.triggeredCount)||0))),
+          symbols:(Array.isArray(bot.hits)?bot.hits:[]).slice(0,6).map(hit=>botText(hit?.sym,40)).filter(Boolean)
+        })).filter(bot=>bot.id);
+        botAt=(await request('workspaceBotReport',{bots})).at;
+      }
+      botWarning='';
+    } catch (error) {
+      if (identity===current) botWarning=error.status===409 && !read?'Başka bir masaüstü oturumu bot durumunu gönderiyor.'
+        :'Bot durumu güncellenemedi. Son kayıt varsa aşağıda gösteriliyor.';
+    } finally {
+      botBusy=false; renderBotState(); renderBotPanel();
+      if (botAgain) { botAgain=false; updateBotStatus(true); }
+    }
+  }
+  async function toggleBots() {
+    if (!identity || phone() || botBusy) return;
+    if (botPublishing()) {
+      tab().removeItem(botOptKey);
+      botBusy=true;
+      try { await request('workspaceBotStop'); botWarning=''; }
+      catch { botWarning='Gönderim durdu; telefonda son kayıt kısa süre daha görünebilir.'; }
+      finally { botBusy=false; }
+      botAt=null;
+      renderBotState();
+    } else {
+      tab().setItem(botOptKey,identity.id);
+      await updateBotStatus(true);
+    }
+  }
+  function installBots(scanRoot,getBots) {
+    collectBots=getBots;
+    if (!scanRoot) return;
+    const panel=document.createElement('section');
+    panel.id='accountBotPanel';
+    panel.hidden=true;
+    panel.innerHTML='<header><strong>Masaüstü botları</strong><button type="button" class="btn line" data-bot-refresh>Yenile</button></header><p data-bot-info role="status"></p><ul data-bot-list></ul>';
+    scanRoot.prepend(panel);
+    panel.querySelector('[data-bot-refresh]').onclick=()=>updateBotStatus(true);
+    const onRadar=()=>setTimeout(()=>{renderBotPanel();updateBotStatus();},0);
+    document.addEventListener('click',event=>{ if (event.target.closest?.('#pcMobRadarBtn')) onRadar(); });
+    document.addEventListener('visibilitychange',()=>{ if (!document.hidden) onRadar(); });
+    window.addEventListener('resize',renderBotPanel);
+    setInterval(()=>updateBotStatus(),30000);
+    renderBotPanel();
+  }
+  const archive=Object.freeze({
+    scope:()=>boot?.id||'',
+    ready:()=>Boolean(active() && identity),
+    async list(){
+      if (!this.ready()) return [];
+      return (await request('workspaceArchiveList')).reports;
+    },
+    async put(record,summary){
+      if (!this.ready()) throw Error('Önce bulut çalışma alanını açın.');
+      if (typeof CompressionStream!=='function') throw Error('Bu tarayıcı sıkıştırılmış arşiv gönderemiyor.');
+      const raw=new Blob([JSON.stringify(record)]);
+      if (raw.size>8*1024*1024) throw Error('Rapor 8 MiB sınırını aşıyor. Yerel kopya korundu.');
+      const compressed=new Uint8Array(await new Response(raw.stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+      if (compressed.length>384*1024) throw Error('Sıkıştırılmış rapor 384 KiB sınırını aşıyor. Yerel kopya korundu.');
+      let bytes='';
+      for(let i=0;i<compressed.length;i+=8192) bytes+=String.fromCharCode(...compressed.subarray(i,i+8192));
+      try { return await request('workspaceArchivePut',{id:record.runId,summary,gzip:btoa(bytes)}); }
+      catch (error) {
+        if(error.status===409) throw Error('Bulut arşivi 60 rapor sınırında. Yerel kopya korundu.');
+        throw error;
+      }
+    },
+    async get(id){
+      if (!this.ready()) return null;
+      const reply=await request('workspaceArchiveGet',{id});
+      const bytes=Uint8Array.from(atob(reply.gzip),character=>character.charCodeAt(0));
+      const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+      const parts=[]; let length=0;
+      for(;;){
+        const {done,value}=await reader.read();
+        if(done) break;
+        length+=value.byteLength;
+        if(length>8*1024*1024){ await reader.cancel(); throw Error('Bu bulut raporu güvenli okuma boyutunu aşıyor.'); }
+        parts.push(value);
+      }
+      const result=JSON.parse(await new Blob(parts).text(),(key,value)=>
+        ['__proto__','constructor','prototype'].includes(key)?undefined:value);
+      if(result?.runId!==id || result.package?.runId!==id || !Array.isArray(result.trades)) throw Error('Bulut raporu geçersiz.');
+      return result;
+    }
+  });
+  window.addEventListener('beforeunload',event=>{
+    if (dirty() && !switching) { event.preventDefault(); event.returnValue=true; }
+  });
+  window.addEventListener('pagehide',()=>{ if (active() && !switching) try { saveTab(); } catch {} });
+  window.addEventListener('online',()=>{ if (active()) sync(); });
+  document.addEventListener('visibilitychange',()=>{
+    if (active() && !document.hidden) sync();
+    if (active() && document.hidden && !switching) try { saveTab(); } catch {}
+  });
+  return {storage,layoutsKey,active,dirty,markup,render,control,setIdentity,close,canApplyAutomatically(check){ idle=check; },setLiveAdapter(adapter){live=adapter;},
+    archive,botMarkup,renderBotState,toggleBots,installBots,viewer:()=>active() && phone(),
+    legacy(holder) {
+      if (!holder) return;
+      legacy=JSON.stringify({layouts:holder.layouts,activeLayoutId:holder.activeLayoutId,autoSync:holder.autoSync});
+    }};
+})();

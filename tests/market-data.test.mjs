@@ -26,7 +26,7 @@ function testWorker(response) {
       return response(params);
     }
   });
-  runInContext(region('function sanitizeBars(','function setPrice(')
+  runInContext(region('function sanitizeBars(','function getUtc3Cache(')
     +region('const workerIntervalMs','function calendarSpotBars('),context);
   return {context,requests,read:(tf,before=null)=>context.workerMarketBars({id:'THYAO.IS'},tf,before)};
 }

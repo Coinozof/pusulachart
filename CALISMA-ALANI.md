@@ -1,0 +1,37 @@
+# PusulaChart ortak çalışma alanı
+
+Bu depo bütün PusulaChart projesinin geliştirme kaynağıdır: web ve telefon arayüzleri, Cloudflare Worker'ları, hesap servisi, bildirim hizmeti, testler ve dağıtım belgeleri. Telefon için ayrı bir proje veya ikinci veri kopyası açmayın. Canlı site `main` dalından yayımlanır; geliştirme dalı canlı siteyi kendiliğinden değiştirmez.
+
+## Kod, hesap verisi ve cihaz farkları
+
+- **GitHub:** Yalnızca kod, dağıtım ayarları, belgeler, test araçları ve sahte test verisi. Bu depo herkese açık. Gerçek hesap yedeklerini, parolaları, oturumları, alarmları ve API anahtarlarını depoya yazmayın.
+- **Cloudflare:** Oturum doğrulamasından sonra her hesaba ait çalışma alanı, revizyonlar ve rapor arşivi ayrı tutulur. İki cihazın çakışan düzenlemeleri reddedilir veya üç yönlü birleştirilir. Aynı kaydın anlamı belirsiz iki sürümünden biri sessizce seçilmez.
+- **Cihaz:** Açık panel, ekran boyu ve fiziksel giriş yöntemi bağımsızdır. Masaüstünde panel açıldığında telefonda gezinme zorla değişmez. Tarayıcı bildirim izinleri, cihaz abonelikleri ve harici servis bağlantıları eşitlenmez. Webhook adresleri ve cihaz anahtarları çalışma alanı kopyasına girmez.
+- **Canlı fiyatlar:** Aynı fiyat servislerinden okunur, hesap verisi olarak kopyalanmaz. `pusula-veri` bu değişiklikten ayrı bir Worker'dır. Sinyalin/pozisyonun bir hesabın kayıtlarıyla eşitlenmesi, bir cihazda çalışmakta olan yürütücünün başka cihaza devredilmesi anlamına gelmez.
+
+## Ekran sözleşmesi
+
+| Ekran | Ortak veri ve davranış | Sınır |
+| --- | --- | --- |
+| Grafik, çizimler, yerleşimler | Parite, zaman dilimi, görünüm, çizim kayıtları, düzen ve şablonlar | Etkin çizim veya form işlemini kesmemek için riskli görünüm değişikliği bekletilir. |
+| Takip listeleri | Liste kayıtları, seçili liste, bölüm/sütun ayarları, sıralama ve pariteler | Farklı listelerdeki değişiklikler birleşir; aynı listenin çakışan parite sırası seçime bırakılır. |
+| Göstergeler ve Pine | Kaydedilmiş betikler, gösterge şablonları ve ayarlar | Açık editörde henüz kaydedilmemiş metin karşı tarafa gönderilmez. |
+| Radar ve alarmlar | Radar kuralları ve kişisel alarm kayıtları, masaüstü bot özetleri | Telefon, bulut alanındaki bir taramayı düzenleyebilir; aynı botu arka planda ikinci kez çalıştırmaz. Mevcut masaüstü yürütücüsü kapatıldığında otomatik devralma yoktur. |
+| İşlem günlüğü ve strateji raporları | Günlük kayıtları ve aynı hesapla açılabilen rapor arşivi | Arşiv ayrı kotaya tabidir (hesap başına 60 rapor, rapor başına 384 KiB sıkıştırılmış). Aşan rapor yerelde ve indirilebilir olarak kalır. |
+| Takvim, haber ve tekrar oynatma | Saklanan filtreler, tercihler ve tekrar oynatma kaydı | Dış kaynaklar ve önbellekler ortak dosya arşivi değildir. |
+| Profil ve güvenlik | Kullanıcı, avatar, oturum listesi, iptal, bulut alanı | Ayrı hesaplar birbirinin veri veya arşivine erişmez. Eski yerel kayıtlar otomatik silinmez. |
+
+**Eşitleme modeli:** İki cihaz aynı sayfayı açık tutabilir. Ön plandaki istemci yaklaşık 8 saniyede bir revizyon sorar. Güvenli veri güncellemeleri (ör. takip listesi, çizim, günlük veya radar kuralı) açık ekranı yenilemeden uygulanabilir. Diğer değişiklikler güvenli bir anda yüklenir veya **Şimdi eşitle** ile uygulanır. Bu, sürekli açık bir yayın bağlantısı veya pencerenin fiziksel bir aynası değildir. Çakışma ve bağlantı kaybı kullanıcıya gösterilir.
+
+## İlk geçiş ve yayın
+
+1. Güncel masaüstü tarayıcısında aynı bulut hesabıyla giriş yapın. **Profil → Bulut çalışma alanı → Bu cihazdan ilk kopyayı oluştur**; mevcut bulut alanına yanlışlıkla üzerine yazmaz. Eski arşiv raporları için **İşlem Günlüğü → Rapor arşivi → Yerel arşivi buluta kopyala** ayrı bir işlemdir.
+2. Telefonu aynı hesapla açıp önce iki yönlü değişiklik, sonra eşzamanlı yazma ve oturum iptalini sınayın. Mobil Safari'de ve ana ekrana eklenmiş sürümde bildirim izinlerini ayrıca kontrol edin.
+3. Üretimden önce önce `pusula-hesap` Worker'ını doğrulayın, sonra siteyi yayımlayın. [Hesap dağıtımı](cloudflare/HESAP-DAGITIM.md). Mevcut fiyat ve bildirim Worker'larını bu değişiklik için yeniden dağıtmayın.
+4. Her yeni ekranda neyin ortak, cihazlık veya geçici olduğunu açıkça kaydedin. Ortak kayıt için iki oturumlu test; gerçek zamanlı dış işlem için tek yürütücü, kalıcı iş kuyruğu ve tekrar çalıştırma koruması gerekir. Üretim anahtarlarını testlerde kullanmayın.
+
+## Geliştirme ve test
+
+- Node.js 24: `cd cloudflare && npm ci && npm test`.
+- Tarayıcı testi: bir terminalde `cd cloudflare && npm run dev:accounts`, diğerinde `python tests/accounts/browser.py`. Playwright ve Chromium gerekir. Testler yapay hesaplar açar, dış piyasa isteklerini engeller ve iki ayrı tarayıcı oturumuyla çalışır.
+- Yeni çalışma alanı özellikleri Zip/HTML olarak bir kullanıcının kişisel verisinden oluşturulmaz. Üretim sürümü yalnızca gözden geçirilmiş kod dalından çıkar.

@@ -4572,6 +4572,16 @@ header.top #studioData{display:none!important}
 
 /* Online identity and device sessions */
 #profStudioRoot [hidden]{display:none!important}
+#accountBotPanel{padding:10px 12px;margin:8px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;overflow-wrap:anywhere}
+#accountBotPanel[hidden]{display:none!important}
+#accountBotPanel header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#accountBotPanel button{min-height:44px}
+#accountBotPanel p{margin:5px 0 8px;color:var(--text)}
+#accountBotPanel ul{list-style:none;margin:0;padding:0}
+#accountBotPanel li{display:grid;gap:4px;padding:8px 0;border-top:1px solid var(--line)}
+#accountBotPanel li span{color:var(--text);font-size:12px;line-height:1.45}
+
+
 #profStudioRoot .account-note{margin:3px 0;font:500 12px/1.45 var(--font);color:color-mix(in srgb,var(--fg) 78%,var(--muted))}
 #profStudioRoot .prof-hero-name{overflow-wrap:anywhere}
 #profStudioRoot .account-device{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-block-start:1px solid var(--line);overflow-wrap:anywhere}
@@ -5031,6 +5041,7 @@ header.top #studioData{display:none!important}
             <button type="button" data-j-view="projection" aria-pressed="false">Long/Short</button>
             <button type="button" data-j-view="indicator" aria-pressed="false">Gösterge</button>
             <button type="button" data-j-view="backtest" aria-pressed="false">Test Et</button>
+            <button type="button" data-j-view="archive" aria-pressed="false">Rapor arşivi</button>
             <button type="button" data-j-view="risk" aria-controls="j-risk" aria-pressed="false" title="Risk Hesapla"><span class="j-lbl-full">Risk Hesapla</span><span class="j-lbl-short" aria-hidden="true">Risk H.</span></button>
           </div>
           <button id="jDockMinBtn" type="button" title="Paneli aşağı indir" aria-label="Paneli aşağı indir"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
@@ -6130,6 +6141,9 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
               <label>Backtest raporu <select id="j-bt-run" class="sel"></select></label>
               <button type="button" class="btn line" id="j-bt-repeat" disabled>Yeniden çalıştır</button>
               <button type="button" class="btn line" id="j-bt-export" disabled>CSV indir</button>
+              <button type="button" class="btn line" id="j-bt-refresh">Yenile</button>
+              <button type="button" class="btn line" id="j-bt-import-local" hidden>Yerel arşivi buluta kopyala</button>
+              <span id="j-archive-status" role="status"></span>
             </div>
             <div id="j-dashboard-controls" class="journal-dashboard-head no-sb">
               <div class="journal-dashboard-primary">
@@ -9371,7 +9385,15 @@ function* paintPineSteps(ctx,out,X){
 }
 
 </script>
+<script src="./account-workspace.js"></script>
 <script>
+// Standalone HTML exports must still function if the companion script is absent.
+const accountWorkspace = window.PusulaAccountWorkspace || {
+  storage:window.localStorage, active:()=>false, dirty:()=>false, markup:()=>'', render(){},
+  control(){}, legacy(){}, close(){}, setIdentity(){}, canApplyAutomatically(){},
+  botMarkup:()=>'',renderBotState(){},toggleBots(){},installBots(){},viewer:()=>false,setLiveAdapter(){}
+};
+const appStorage=accountWorkspace.storage;
 // A local copy can be re-exported without fetching from file:// or other offline schemes.
 const offlineProjectHtml = location.protocol==='https:' || location.protocol==='http:'
   ? null : '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
@@ -10002,7 +10024,7 @@ let csSnap = null;
 let dsId = null, dsTab = 'style', dsBackup = null, dsSymbol = null;
 let drawDragBackup = null;
 try {
-  const raw = localStorage.getItem(CHART_STATE_STORAGE);
+  const raw = appStorage.getItem(CHART_STATE_STORAGE);
   if (raw) {
     const p = JSON.parse(raw);
     Object.keys(DEF_STATE).forEach(k => { if (p[k] !== undefined) state[k] = p[k]; });
@@ -10060,12 +10082,12 @@ function migrateChartPresets(entries) {
     if (!validChartPreset(record)) return false;
     try {
       const key=chartPresetKey(record);
-      const raw=localStorage.getItem(key);
+      const raw=appStorage.getItem(key);
       if (raw==='null') return false;
       let current;
       try { current=JSON.parse(raw); } catch (_) {}
       if (!validChartPreset(current) || chartPresetKey(current)!==key) {
-        localStorage.setItem(key,JSON.stringify(record));
+        appStorage.setItem(key,JSON.stringify(record));
       }
       return false;
     } catch (_) {
@@ -10123,10 +10145,10 @@ let legacyChartPresets=migrateChartPresets(state.chartPresets);
 function readChartPresets() {
   const records = new Map(legacyChartPresets.map(record => [chartPresetKey(record),record]));
   try {
-    for (let i=0;i<localStorage.length;i++) {
-      const key=localStorage.key(i);
+    for (let i=0;i<appStorage.length;i++) {
+      const key=appStorage.key(i);
       if (!key?.startsWith(CHART_PRESET_PREFIX)) continue;
-      const raw=localStorage.getItem(key);
+      const raw=appStorage.getItem(key);
       if (raw==='null') {
         records.delete(key);
         continue;
@@ -10148,14 +10170,14 @@ function mergeChartPresetBackup(entries) {
     const key=chartPresetKey(record);
     if (known.has(key)) continue;
     known.add(key);
-    try { localStorage.setItem(key,JSON.stringify(record)); }
+    try { appStorage.setItem(key,JSON.stringify(record)); }
     catch (_) { legacyChartPresets.push(record); }
   }
 }
 
 function readChartAutosave() {
   try {
-    const saved=JSON.parse(localStorage.getItem(CHART_AUTOSAVE_KEY));
+    const saved=JSON.parse(appStorage.getItem(CHART_AUTOSAVE_KEY));
     if (saved && typeof saved==='object') return saved;
   } catch (_) {}
   return {enabled:false};
@@ -10183,7 +10205,7 @@ function committedChartState() {
 let onAlarmStateSaved = () => {}, onWorkspaceStateSaved = () => {};
 function saveState() {
   try {
-    localStorage.setItem(CHART_STATE_STORAGE, JSON.stringify({...committedChartState(),chartPresets:legacyChartPresets}));
+    appStorage.setItem(CHART_STATE_STORAGE, JSON.stringify({...committedChartState(),chartPresets:legacyChartPresets}));
     onAlarmStateSaved();
     onWorkspaceStateSaved();
     if (typeof scheduleProfileAutoSave === 'function') scheduleProfileAutoSave();
@@ -10204,16 +10226,16 @@ function cleanWorkerUrl(u) {
 }
 const CFG = { worker: DEFAULT_WORKER };
 try {
-  const saved = localStorage.getItem('pusula.worker');
+  const saved = appStorage.getItem('pusula.worker');
   if (saved === '') CFG.worker = '';
   else if (saved && saved.trim()) {
     const cleaned = cleanWorkerUrl(saved);
     if (cleaned && /^https?:\/\//.test(cleaned)) {
       CFG.worker = cleaned;
-      if (cleaned !== saved) localStorage.setItem('pusula.worker', cleaned);
+      if (cleaned !== saved) appStorage.setItem('pusula.worker', cleaned);
     }
   } else {
-    localStorage.setItem('pusula.worker', DEFAULT_WORKER);
+    appStorage.setItem('pusula.worker', DEFAULT_WORKER);
   }
 } catch (_) { CFG.worker = DEFAULT_WORKER; }
 
@@ -14193,12 +14215,12 @@ const customColorKey='pusulachart_custom_colors';
 const validPaletteColor=value=>typeof value==='string' && /^#[a-f0-9]{6}$/i.test(value);
 let customPaletteColors=defaultCustomColors.slice();
 try {
-  const colors=JSON.parse(localStorage.getItem(customColorKey));
+  const colors=JSON.parse(appStorage.getItem(customColorKey));
   if (Array.isArray(colors)) customPaletteColors=[...new Set(colors.filter(validPaletteColor).map(value=>value.toLowerCase()))];
 } catch (_) {}
 function setCustomPaletteColors(colors) {
   customPaletteColors=colors;
-  try { localStorage.setItem(customColorKey,JSON.stringify(colors)); } catch (_) {}
+  try { appStorage.setItem(customColorKey,JSON.stringify(colors)); } catch (_) {}
 }
 settingsColorGrid.style.setProperty('--color-columns',SETTINGS_COLOR_COLUMNS);
 function makeSettingsColorChoice(value) {
@@ -15235,7 +15257,7 @@ function replayBarAt(rows,time) {
 
 function replaySession(key) {
   try {
-    const saved=JSON.parse(localStorage.getItem(replayStore));
+    const saved=JSON.parse(appStorage.getItem(replayStore));
     return saved?.key===key && Number.isFinite(saved.cursor) && Number.isFinite(saved.first) &&
       saved.first<=saved.cursor ? saved : null;
   } catch (_) { return null; }
@@ -15245,14 +15267,14 @@ function saveReplaySession() {
   const cursor=replay.full[replay.idx];
   if (!cursor) return;
   try {
-    localStorage.setItem(replayStore,JSON.stringify({
+    appStorage.setItem(replayStore,JSON.stringify({
       key:replay.key,first:replay.full[0].t,cursor:cursor.t,speed:replaySpeed.value
     }));
   } catch (_) { /* This tab can still play when browser storage is unavailable. */ }
 }
 
 function forgetReplaySession() {
-  try { localStorage.removeItem(replayStore); } catch (_) {}
+  try { appStorage.removeItem(replayStore); } catch (_) {}
 }
 
 function stopReplayTimer() {
@@ -16784,7 +16806,7 @@ function showMobileDrawingGroups(returnFocus = false) {
 
 const mobilePanelStorage = 'pusula.mobile.panel.heights';
 let mobilePanelHeights = {};
-try { mobilePanelHeights = JSON.parse(localStorage.getItem(mobilePanelStorage)) || {}; } catch (_) {}
+try { mobilePanelHeights = JSON.parse(appStorage.getItem(mobilePanelStorage)) || {}; } catch (_) {}
 
 function mobilePanelHeight(panel, key, fallback) {
   if (!mobileDockMedia.matches) {
@@ -16815,7 +16837,7 @@ function addMobilePanelGrip(panel, getKey, fallback, container=panel) {
     mobilePanelHeight(panel,key,fallback(key));
     if (panel.id==='dock') sched();
   };
-  const save=()=>{ try { localStorage.setItem(mobilePanelStorage,JSON.stringify(mobilePanelHeights)); } catch (_) {} };
+  const save=()=>{ try { appStorage.setItem(mobilePanelStorage,JSON.stringify(mobilePanelHeights)); } catch (_) {} };
   grip.onpointerdown=event=>{
     if(event.button!==0 || !mobileDockMedia.matches) return;
     event.preventDefault();
@@ -18989,6 +19011,7 @@ function clearAccountSession() {
   accountDevices = [];
   accountMode = 'login';
   try { sessionStorage.removeItem(ACCOUNT_SESSION); } catch {}
+  accountWorkspace.close();
 }
 
 function accountStatus(text,ok=false) {
@@ -19019,6 +19042,8 @@ async function accountRequest(action,values={},quiet=false) {
   if (accountPending || (action==='session' && !accountSession)) return;
   const entering = action==='login' || action==='register';
   if (!entering && !accountSession) return;
+  if (['logout','logoutAll','delete','password'].includes(action) && accountWorkspace.dirty() &&
+      !confirm('Bu sekmedeki bazı değişiklikler henüz eşitlenmedi. Yine de devam edilsin mi?')) return;
   accountPending = true;
   const root = $('#profStudioRoot');
   root.setAttribute('aria-busy','true');
@@ -19054,12 +19079,18 @@ async function accountRequest(action,values={},quiet=false) {
       if (!data.account || !Array.isArray(data.devices) || !data.devices.some(d=>d.current) ||
           (entering && !/^[a-f0-9]{64}$/.test(data.token))) throw Error();
       if (entering) {
+        accountWorkspace.legacy(profGetActiveAccount());
         profSetSession('');
         accountSession = {handle:data.account.handle,token:data.token};
         try { sessionStorage.setItem(ACCOUNT_SESSION,JSON.stringify(accountSession)); } catch {}
       }
       accountProfile = data.account;
       accountDevices = data.devices;
+      accountWorkspace.setIdentity(accountProfile,accountSession,()=>{
+        clearAccountSession();
+        accountStatus(accountErrors.expired);
+        updateAccountUI();
+      });
       accountMode = 'login';
       if (quiet && oldProfile) {
         if ((oldProfile.name!==accountProfile.name || oldProfile.color!==accountProfile.color) &&
@@ -19150,7 +19181,7 @@ function renderOnlineAccount(root) {
           ${reg?'<p class="prof-field full account-note">Eski yerel parolanız aktarılmaz. Yeni parolanızı güvenli bir yerde saklayın. E-posta ile kurtarma yoktur.</p>':''}
           <div class="prof-actions prof-field full"><button class="btn solid grow" type="submit">${reg?'Bulut hesabı oluştur':'Giriş yap'}</button></div>
         </form>
-        <p class="account-note">Profil adınız ve renginiz cihazlar arasında paylaşılır. Grafikler ve yerleşimler bu cihazda kalır.</p>
+        <p class="account-note">Giriş yaptıktan sonra bulut çalışma alanınızı açabilir veya ana bilgisayarınızdan ilk kopyayı oluşturabilirsiniz.</p>
       </div>
       <button type="button" class="btn line" data-account-tab="legacy">${local?'Yerel profilime dön':'Bu cihazdaki eski profiller ve yedekler'}</button>`;
     return;
@@ -19171,8 +19202,10 @@ function renderOnlineAccount(root) {
         <label class="prof-field"><span>Avatar rengi</span><input type="color" class="inp" name="color" value="${esc(p.color)}"></label>
         <div class="prof-actions prof-field full"><button class="btn solid grow" type="submit">Profili kaydet</button></div>
       </form>
-      <p class="account-note">Adınız ve renginiz tüm cihazlarda güncellenir. Grafikler ve yerleşimler bu cihazda kalır.</p>
+      <p class="account-note">Adınız ve renginiz tüm cihazlarda güncellenir.</p>
     </div>
+    ${accountWorkspace.markup()}
+    ${accountWorkspace.botMarkup()}
     <div class="prof-card">
       <div class="prof-card-head"><strong>Açık oturumlar</strong><button type="button" class="btn line" data-account="session">Yenile</button></div>
       <div id="accountDevices">${accountDeviceRows()}</div>
@@ -19187,17 +19220,21 @@ function renderOnlineAccount(root) {
       </form>
     </details>
     <details class="prof-card"><summary>Hesabı sil</summary>
-      <form method="post" data-account-form="delete" class="prof-grid"><p class="account-note prof-field full">Bulut profiliniz kalıcı olarak silinir. Tüm oturumlar kapanır.</p>
+      <form method="post" data-account-form="delete" class="prof-grid"><p class="account-note prof-field full">Bulut profiliniz ve bulut çalışma alanınız kalıcı olarak silinir. Eski yerel kayıtlar korunur.</p>
         ${accountPassword('Mevcut parola','password','current-password')}
         <button class="btn line prof-field full" type="submit">Hesabımı kalıcı olarak sil</button>
       </form>
     </details>`;
+  accountWorkspace.render();
+  accountWorkspace.renderBotState();
 }
 
 $('#profStudioRoot').addEventListener('click',event=>{
-  const btn=event.target.closest('[data-account-tab],[data-account],[data-revoke],[data-password-toggle]');
+  const btn=event.target.closest('[data-account-tab],[data-account],[data-revoke],[data-password-toggle],[data-cloud-sync],[data-cloud-bot]');
   if (!btn || accountPending) return;
-  if (btn.hasAttribute('data-password-toggle')) {
+  if (btn.hasAttribute('data-cloud-bot')) accountWorkspace.toggleBots();
+  else if (btn.hasAttribute('data-cloud-sync')) accountWorkspace.control(btn);
+  else if (btn.hasAttribute('data-password-toggle')) {
     const input=$('#accountLoginPassword');
     const reveal=input.type==='password';
     input.type=reveal?'text':'password';
@@ -19266,23 +19303,23 @@ function profDeviceLabel() {
 }
 function profReadAccounts() {
   try {
-    const raw = JSON.parse(localStorage.getItem(PROF_ACCOUNTS_KEY) || '[]');
+    const raw = JSON.parse(appStorage.getItem(PROF_ACCOUNTS_KEY) || '[]');
     return Array.isArray(raw) ? raw : [];
   } catch (_) { return []; }
 }
 function profWriteAccounts(list) {
-  try { localStorage.setItem(PROF_ACCOUNTS_KEY, JSON.stringify(list)); return true; }
+  try { appStorage.setItem(PROF_ACCOUNTS_KEY, JSON.stringify(list)); return true; }
   catch (_) { return false; }
 }
 function profActiveEmail() {
   if (accountSession) return '';
-  try { return (localStorage.getItem(PROF_SESSION_KEY) || '').trim().toLowerCase(); }
+  try { return (appStorage.getItem(PROF_SESSION_KEY) || '').trim().toLowerCase(); }
   catch (_) { return ''; }
 }
 function profSetSession(email) {
   try {
-    if (email) localStorage.setItem(PROF_SESSION_KEY, email.trim().toLowerCase());
-    else localStorage.removeItem(PROF_SESSION_KEY);
+    if (email) appStorage.setItem(PROF_SESSION_KEY, email.trim().toLowerCase());
+    else appStorage.removeItem(PROF_SESSION_KEY);
   } catch (_) {}
 }
 function profGetActiveAccount() {
@@ -19533,9 +19570,10 @@ function readLayoutStore() {
     ensureAccountLayouts(list[idx]);
     return { mode: 'account', accounts: list, idx, holder: list[idx] };
   }
-  const storageKey = accountProfile ? 'pusula_layouts_v1_'+accountProfile.id : GUEST_LAYOUTS_KEY;
+  const storageKey = accountWorkspace.active() ? accountWorkspace.layoutsKey
+    : accountProfile ? 'pusula_layouts_v1_'+accountProfile.id : GUEST_LAYOUTS_KEY;
   let guest = null;
-  try { guest = JSON.parse(localStorage.getItem(storageKey) || 'null'); } catch (_) {}
+  try { guest = JSON.parse(appStorage.getItem(storageKey) || 'null'); } catch (_) {}
   if (!guest || !Array.isArray(guest.layouts) || !guest.layouts.length) {
     const id = 'lay_' + Date.now().toString(36);
     guest = {
@@ -19553,7 +19591,7 @@ function writeLayoutStore(store) {
     store.holder.lastDevice = profDeviceLabel();
     profWriteAccounts(store.accounts);
   } else {
-    try { localStorage.setItem(store.storageKey, JSON.stringify(store.holder)); } catch (_) {}
+    try { appStorage.setItem(store.storageKey, JSON.stringify(store.holder)); } catch (_) {}
   }
 }
 
@@ -19584,6 +19622,8 @@ function profSaveActiveLayout(silent = false) {
 
 function scheduleProfileAutoSave() {
   clearTimeout(_profAutoSaveTimer);
+  // The active cloud chart already saves on change. Named layouts update on explicit save.
+  if (accountWorkspace.active()) return;
   _profAutoSaveTimer = setTimeout(() => {
     const store = readLayoutStore();
     if (store.holder.autoSync !== false) profSaveActiveLayout(true);
@@ -24860,7 +24900,7 @@ async function loadCalendar() {
   // Önce yerel önbellekten anında göster ki ekran asla boş açılmasın
   if (!calEvents.length) {
     try {
-      const cached = JSON.parse(localStorage.getItem(ECON_CAL_CACHE_KEY) || 'null');
+      const cached = JSON.parse(appStorage.getItem(ECON_CAL_CACHE_KEY) || 'null');
       if (cached && Array.isArray(cached.events) && cached.events.length && (Date.now() - (cached.at || 0)) < 7 * 864e5) {
         calEvents = cached.events;
         calSource = cached.source || 'Önbellek';
@@ -24919,7 +24959,7 @@ async function loadCalendar() {
       calEvents = [...new Map(list.map(event => [event.chartId, event])).values()].sort((a, b) => a.ts - b.ts);
       calSource = source;
       calLoadFailed = false;
-      try { localStorage.setItem(ECON_CAL_CACHE_KEY, JSON.stringify({ at: Date.now(), source, events: calEvents })); } catch (_) {}
+      try { appStorage.setItem(ECON_CAL_CACHE_KEY, JSON.stringify({ at: Date.now(), source, events: calEvents })); } catch (_) {}
     }
   }
   // Canlı kaynak erişilemezse dinamik güncel makro takvimle doldur (asla boş kalmasın)
@@ -25031,8 +25071,8 @@ const NEWS_SRCS = [
 ];
 let cachedNews = [], newsInit = false;
 const seenNews = new Set();
-const trCache = (() => { try { return JSON.parse(localStorage.getItem('pusula_news_tr') || '{}') || {}; } catch (_) { return {}; } })();
-function saveTrCache() { try { const ks = Object.keys(trCache); if (ks.length > 240) ks.slice(0, ks.length-200).forEach(k=>delete trCache[k]); localStorage.setItem('pusula_news_tr', JSON.stringify(trCache)); } catch (_) {} }
+const trCache = (() => { try { return JSON.parse(appStorage.getItem('pusula_news_tr') || '{}') || {}; } catch (_) { return {}; } })();
+function saveTrCache() { try { const ks = Object.keys(trCache); if (ks.length > 240) ks.slice(0, ks.length-200).forEach(k=>delete trCache[k]); appStorage.setItem('pusula_news_tr', JSON.stringify(trCache)); } catch (_) {} }
 
 async function translateNewsToTr(items) {
   if (!state.newsTr || !items.length) return;
@@ -28514,7 +28554,7 @@ function workerSettingValue() {
 function updateWorkerSetting(worker) {
   CFG.worker = worker;
   conn.worker = worker ? 'bağlanıyor' : 'adres yok';
-  try { localStorage.setItem('pusula.worker', worker); } catch (_) {}
+  try { appStorage.setItem('pusula.worker', worker); } catch (_) {}
   if (worker) fetchJson(worker + '/ping', 5500).then(j => {
     if (CFG.worker === worker) conn.worker = j?.ok ? 'bağlı' : 'hata';
   }).catch(() => { if (CFG.worker === worker) conn.worker = 'hata'; });
@@ -28588,7 +28628,7 @@ $('#importJsonFile').onchange = (e) => {
       const currentAutosave=readChartAutosave();
       if (archived?.snapshot && Number.isFinite(archived.updatedAt) &&
           (!currentAutosave.snapshot || archived.updatedAt>currentAutosave.updatedAt)) {
-        try { localStorage.setItem(CHART_AUTOSAVE_KEY,JSON.stringify({...archived,enabled:currentAutosave.enabled===true})); }
+        try { appStorage.setItem(CHART_AUTOSAVE_KEY,JSON.stringify({...archived,enabled:currentAutosave.enabled===true})); }
         catch (_) {}
       }
       state.set = chart;
@@ -28647,7 +28687,7 @@ function setDockPanel(tab,expanded) {
   }
   if (expanded && tab === 'strat') {
     const parentH = dock.parentElement?.clientHeight || window.innerHeight;
-    const savedH = Number(localStorage.getItem('pusulachart_strat_dock_h_v1') || 0);
+    const savedH = Number(appStorage.getItem('pusulachart_strat_dock_h_v1') || 0);
     const targetH = (savedH >= 160 && savedH <= parentH * 0.9) ? savedH : Math.round(parentH * 0.50);
     dock.style.height = targetH + 'px';
     setTimeout(() => {
@@ -28714,7 +28754,7 @@ if ($('#jDockMinBtn')) $('#jDockMinBtn').onclick = () => setDockPanel(dockTab(),
     const nh = Math.max(110, Math.min(maxH, rawH));
     dk.style.height = Math.round(nh) + 'px';
     if (currentDockTab === 'strat') {
-      try { localStorage.setItem('pusulachart_strat_dock_h_v1', String(Math.round(nh))); } catch (_) {}
+      try { appStorage.setItem('pusulachart_strat_dock_h_v1', String(Math.round(nh))); } catch (_) {}
     }
     sched();
   });
@@ -28725,7 +28765,7 @@ if ($('#jDockMinBtn')) $('#jDockMinBtn').onclick = () => setDockPanel(dockTab(),
     document.body.style.cursor = '';
     if (!dk.classList.contains('collapsed') && currentDockTab === 'strat') {
       const h = Math.round(dk.getBoundingClientRect().height);
-      if (h >= 160) try { localStorage.setItem('pusulachart_strat_dock_h_v1', String(h)); } catch (_) {}
+      if (h >= 160) try { appStorage.setItem('pusulachart_strat_dock_h_v1', String(h)); } catch (_) {}
     }
     sched();
   };
@@ -28735,7 +28775,7 @@ if ($('#jDockMinBtn')) $('#jDockMinBtn').onclick = () => setDockPanel(dockTab(),
     if (currentDockTab === 'strat') {
       const defH = Math.round((dk.parentElement?.clientHeight || window.innerHeight) * 0.50);
       dk.style.height = defH + 'px';
-      try { localStorage.setItem('pusulachart_strat_dock_h_v1', String(defH)); } catch (_) {}
+      try { appStorage.setItem('pusulachart_strat_dock_h_v1', String(defH)); } catch (_) {}
     } else {
       dk.style.height = '';
     }
@@ -28749,7 +28789,7 @@ if ($('#jDockMinBtn')) $('#jDockMinBtn').onclick = () => setDockPanel(dockTab(),
     const nh = isMax ? Math.round(parentH * 0.50) : Math.round(parentH * 0.86);
     dk.style.height = nh + 'px';
     if (currentDockTab === 'strat') {
-      try { localStorage.setItem('pusulachart_strat_dock_h_v1', String(nh)); } catch (_) {}
+      try { appStorage.setItem('pusulachart_strat_dock_h_v1', String(nh)); } catch (_) {}
     }
     sched();
   };
@@ -29054,41 +29094,75 @@ const btDate = new Intl.DateTimeFormat('tr-TR',{dateStyle:'short',timeStyle:'sho
 const btDay = 864e5;
 const btISO = t=>new Date(t).toISOString().slice(0,10);
 const btPanelOpen = ()=>dockTab()==='strat' && !$('#dock').classList.contains('collapsed');
-let backtestArchiveConnection;
-function openBacktestArchive() {
-  if (backtestArchiveConnection) return backtestArchiveConnection;
-  backtestArchiveConnection=new Promise((resolve,reject)=>{
-    const request=indexedDB.open('pusulachart-backtests',1);
+const backtestArchiveConnections=new Map();
+function openBacktestArchive(localOnly=false) {
+  const scope=localOnly?'':(accountWorkspace.archive?.scope()||'');
+  if (backtestArchiveConnections.has(scope)) return backtestArchiveConnections.get(scope);
+  const connection=new Promise((resolve,reject)=>{
+    const request=indexedDB.open('pusulachart-backtests'+(scope?'-'+scope:''),1);
     request.onupgradeneeded=()=>{
       request.result.createObjectStore('reports',{keyPath:'runId'});
       request.result.createObjectStore('summaries',{keyPath:'runId'});
     };
     request.onsuccess=()=>resolve(request.result);
     request.onerror=()=>reject(request.error);
-  }).catch(error=>{backtestArchiveConnection=null;throw error;});
-  return backtestArchiveConnection;
+  }).catch(error=>{backtestArchiveConnections.delete(scope);throw error;});
+  backtestArchiveConnections.set(scope,connection);
+  return connection;
 }
 
+function reportArchiveSummary(record,trades) {
+  const {runId,study,market,range}=record;
+  return {runId,name:study.name,symbol:market.symbol,label:market.label,
+    from:range.from,to:range.until-btDay,savedAt:Date.now(),count:trades.length};
+}
 async function archiveBacktest(report) {
   const db=await openBacktestArchive();
-  const {package:record,trades}=report, {runId,study,market,range}=record;
-  return new Promise((resolve,reject)=>{
+  const {package:record,trades}=report, {runId}=record;
+  const archiveRecord={runId,package:record,trades};
+  const summary=reportArchiveSummary(record,trades);
+  await new Promise((resolve,reject)=>{
     const tx=db.transaction(['reports','summaries'],'readwrite');
-    tx.oncomplete=()=>resolve(runId);
+    tx.oncomplete=resolve;
     tx.onabort=()=>reject(tx.error);
-    tx.objectStore('reports').put({runId,package:record,trades});
-    tx.objectStore('summaries').put({runId,name:study.name,symbol:market.symbol,label:market.label,
-      from:range.from,to:range.until-btDay,savedAt:Date.now(),count:trades.length});
+    tx.objectStore('reports').put(archiveRecord);
+    tx.objectStore('summaries').put(summary);
   });
+  report.inCloud=false;
+  if (accountWorkspace.archive?.ready()) {
+    try {
+      await accountWorkspace.archive.put(archiveRecord,summary);
+      report.inCloud=true;
+    } catch(error) { report.cloudArchiveError=error.message; }
+  }
+  return runId;
 }
-async function readBacktestArchive(store,method,key) {
-  const db=await openBacktestArchive();
+async function readBacktestArchiveLocal(store,method,key,localOnly=false) {
+  const db=await openBacktestArchive(localOnly);
   return new Promise((resolve,reject)=>{
     const source=db.transaction(store,'readonly').objectStore(store);
     const request=method==='all'?source.getAll():source.get(key);
     request.onsuccess=()=>resolve(request.result);
     request.onerror=()=>reject(request.error);
   });
+}
+async function readBacktestArchive(store,method,key) {
+  const local=await readBacktestArchiveLocal(store,method,key);
+  if (!accountWorkspace.archive?.ready()) return local;
+  if (store==='summaries') {
+    try {
+      const remote=await accountWorkspace.archive.list();
+      journalBacktestReport.cloudOffline=false;
+      return [...new Map([...local,...remote].map(row=>[row.runId,row])).values()];
+    } catch {
+      journalBacktestReport.cloudOffline=true;
+      return local;
+    }
+  }
+  if (local) return local;
+  const remote=await accountWorkspace.archive.get(key);
+  if (remote) await verifyBacktestReport(remote.package);
+  return remote;
 }
 
 function downloadFile(data,filename,type) {
@@ -29193,13 +29267,15 @@ $('#bt-save-journal').onclick=async()=>{
     journalBacktestReport.id=id;
     journalBacktestReport.catalog=null;
     journalBacktestReport.error='';
-    if (backtest.report===report) backtestFileStatus('Rapor ve kapalı işlemler günlüğe kaydedildi.');
+    if (backtest.report===report) backtestFileStatus(report.inCloud?'Rapor yerel ve bulut arşivine kaydedildi.'
+      : report.cloudArchiveError?'Rapor bu cihazda kaydedildi; buluta gönderilemedi. '+report.cloudArchiveError
+        :'Rapor ve kapalı işlemler bu cihazda kaydedildi.');
   } catch (_) {
     if (backtest.report===report) backtestFileStatus('Tarayıcıda kayıt yapılamadı. Rapor dosyasını indirebilirsin.');
   } finally {
     report.saving=false;
     if (backtest.report===report) renderBacktestReportActions();
-    if (journalPanelOpen() && journalView==='backtest') renderJournal();
+    if (journalPanelOpen() && ['backtest','archive'].includes(journalView)) renderJournal();
   }
 };
 
@@ -29650,12 +29726,12 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
 
   let sp = { ...DEF_PREFS };
   try {
-    const saved = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null');
+    const saved = JSON.parse(appStorage.getItem(PREFS_KEY) || 'null');
     if (saved && typeof saved === 'object') sp = { ...DEF_PREFS, ...saved };
   } catch (_) {}
 
   const saveSp = () => {
-    try { localStorage.setItem(PREFS_KEY, JSON.stringify(sp)); } catch (_) {}
+    try { appStorage.setItem(PREFS_KEY, JSON.stringify(sp)); } catch (_) {}
     syncStratPills();
   };
 
@@ -32167,7 +32243,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       funding: { slots: defSlots.slice(), activeSlot: 1 }
     };
     try {
-      const saved = JSON.parse(localStorage.getItem(SCAN_COL_TF_KEY) || 'null');
+      const saved = JSON.parse(appStorage.getItem(SCAN_COL_TF_KEY) || 'null');
       if (saved && typeof saved === 'object') {
         for (const col of ['vol', 'oi', 'funding']) {
           if (Array.isArray(saved[col]?.slots) && saved[col].slots.length === 3) {
@@ -32184,7 +32260,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
 
   const colTfCfg = loadColTfCfg();
   function saveColTfCfg() {
-    try { localStorage.setItem(SCAN_COL_TF_KEY, JSON.stringify(colTfCfg)); } catch (_) {}
+    try { appStorage.setItem(SCAN_COL_TF_KEY, JSON.stringify(colTfCfg)); } catch (_) {}
   }
 
   function shortTf(k) {
@@ -32804,12 +32880,12 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
 
   let radarAlarms = [];
   try {
-    const raw = JSON.parse(localStorage.getItem(RADAR_ALARMS_KEY) || '[]');
+    const raw = JSON.parse(appStorage.getItem(RADAR_ALARMS_KEY) || '[]');
     if (Array.isArray(raw)) radarAlarms = raw;
   } catch (_) {}
 
   function saveRadarAlarms() {
-    try { localStorage.setItem(RADAR_ALARMS_KEY, JSON.stringify(radarAlarms)); } catch (_) {}
+    try { appStorage.setItem(RADAR_ALARMS_KEY, JSON.stringify(radarAlarms)); } catch (_) {}
   }
 
   function updateRightRailAlarmBadge(blink) {
@@ -33739,6 +33815,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   }
 
   async function runPusulaAIAlarmDecisionEngine(alarmObj, opts = {}) {
+    if (accountWorkspace.viewer() && !opts.previewOnly) return null;
     if (!alarmObj) return null;
     const sym = String(alarmObj.sym || '').trim().toUpperCase();
     const al = radarAlarms.find(a => a.id === alarmObj.radarAlarmId)
@@ -33774,7 +33851,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       confidence: result.confidence, regime: result.regime, vetoes: result.vetoes,
       rrPlan: result.rrPlan, reasons: result.reasons, analyzedAt: result.analyzedAt
     };
-    if (!opts.previewOnly && result.shouldTrigger && alarmObj.status === 'active') {
+    if (!accountWorkspace.viewer() && !opts.previewOnly && result.shouldTrigger && alarmObj.status === 'active') {
       alarmObj.lastAiTriggerAt = Date.now();
       alarmObj.lastTriggeredAt = Date.now();
       alarmObj.fireCount = Number(alarmObj.fireCount || 0) + 1;
@@ -37442,7 +37519,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   ];
   let avwap3xWeeklyStore = (() => {
     try {
-      const raw = JSON.parse(localStorage.getItem(AVWAP3X_WEEKLY_KEY) || 'null');
+      const raw = JSON.parse(appStorage.getItem(AVWAP3X_WEEKLY_KEY) || 'null');
       if (raw && typeof raw === 'object' && raw.pairs && typeof raw.pairs === 'object') return raw;
     } catch (_) {}
     return { lastRunAt: 0, spotCount: 0, usdmCount: 0, pairs: {} };
@@ -37450,7 +37527,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   let avwap3xWeeklyRunning = false;
 
   function saveAvwap3xWeeklyStore() {
-    try { localStorage.setItem(AVWAP3X_WEEKLY_KEY, JSON.stringify(avwap3xWeeklyStore)); } catch (_) {}
+    try { appStorage.setItem(AVWAP3X_WEEKLY_KEY, JSON.stringify(avwap3xWeeklyStore)); } catch (_) {}
   }
 
   function getAvwap3xPairFrame(sym, fallbackFrame) {
@@ -37599,6 +37676,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   }
 
   function closeBotJournalTrade(sym, botTag, exitPrice, closeReason, alarmName) {
+    if (accountWorkspace.viewer()) return false;
     if (!sym || !Number.isFinite(exitPrice) || exitPrice <= 0 || !Array.isArray(state.journal)) return false;
     const symK = normPairKey(sym);
     const row = state.journal.find(r =>
@@ -38418,11 +38496,11 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
      ========================================================================= */
   const AVWAP2X_AUTOTF_KEY = 'pusulachart_avwap2x_best_tf_v1';
   let avwap2xBestTfMap = {};
-  try { avwap2xBestTfMap = JSON.parse(localStorage.getItem(AVWAP2X_AUTOTF_KEY) || '{}') || {}; } catch (_) { avwap2xBestTfMap = {}; }
+  try { avwap2xBestTfMap = JSON.parse(appStorage.getItem(AVWAP2X_AUTOTF_KEY) || '{}') || {}; } catch (_) { avwap2xBestTfMap = {}; }
   function saveAvwap2xBestTf(sym, info) {
     if (!sym || !info) return;
     avwap2xBestTfMap[String(sym).toUpperCase()] = info;
-    try { localStorage.setItem(AVWAP2X_AUTOTF_KEY, JSON.stringify(avwap2xBestTfMap)); } catch (_) {}
+    try { appStorage.setItem(AVWAP2X_AUTOTF_KEY, JSON.stringify(avwap2xBestTfMap)); } catch (_) {}
   }
 
   function getAvwap2xSettings() {
@@ -38943,7 +39021,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       originTab: window.__pcTabId
     };
     try { aiAlarmBC?.postMessage(payload); } catch (_) {}
-    try { localStorage.setItem(AI_ALARM_STORAGE_KEY, JSON.stringify(payload)); } catch (_) {}
+    try { appStorage.setItem(AI_ALARM_STORAGE_KEY, JSON.stringify(payload)); } catch (_) {}
     const shouldRingSound = opts?.playSound === true;
     try {
       if (aiBridgeCfg?.devOn !== false && typeof systemAlarmNotification === 'function') {
@@ -38990,7 +39068,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
 
   // Top-K Ranking + Hysteresis + Fatigue-free AI Notification Dispatch
   function applyRadarAlarmHits(al, hitsList) {
-    if (!al) return;
+    if (accountWorkspace.viewer() || !al) return;
     const scored = (hitsList || []).map(h => {
       const ev = evaluateRadarRowAI(h, al);
       h.aiScore = ev.score;
@@ -39037,8 +39115,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     }
     al.triggeredCount = al.hits.length;
     al.lastCheckAt = Date.now();
-    if (al && al.bot === 'AVWAP-2X' && Array.isArray(hits)) {
-      for (const h of hits) {
+    if (al && al.bot === 'AVWAP-2X' && Array.isArray(hitsList)) {
+      for (const h of hitsList) {
         const ev2x = h?.avwap2xEval;
         if (!ev2x || !Number.isFinite(ev2x.price)) continue;
         const openRow = (state.trades || []).find(t => t && t.status === 'open' && t.botTag === 'AVWAP-2X' && String(t.sym || '').toUpperCase() === String(h.sym || '').toUpperCase());
@@ -39049,8 +39127,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         }
       }
     }
-    if (al && al.bot === 'AVWAP-3X S' && Array.isArray(hits)) {
-      for (const h of hits) {
+    if (al && al.bot === 'AVWAP-3X S' && Array.isArray(hitsList)) {
+      for (const h of hitsList) {
         const ev = h?.avwap3xsEval;
         if (!ev || !Number.isFinite(ev.price)) continue;
         const openRow = (state.trades || []).find(t => t && t.status === 'open' && t.botTag === 'AVWAP-3X S' && String(t.sym || '').toUpperCase() === String(h.sym || '').toUpperCase());
@@ -39075,8 +39153,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         }
       }
     }
-    if (al && al.bot === 'AVWAP-CZF' && Array.isArray(hits)) {
-      for (const h of hits) {
+    if (al && al.bot === 'AVWAP-CZF' && Array.isArray(hitsList)) {
+      for (const h of hitsList) {
         const av = h?.avwapSnap?.lastEval;
         if (!av || !Number.isFinite(av.price)) continue;
         const openRow = (state.trades || []).find(t => t && t.status === 'open' && t.botTag === 'AVWAP-CZF' && String(t.sym || '').toUpperCase() === String(h.sym || '').toUpperCase());
@@ -39871,7 +39949,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   });
   let aiBridgeCfg = (() => {
     try {
-      const raw = JSON.parse(localStorage.getItem(AI_BRIDGE_KEY) || 'null');
+      const raw = JSON.parse(appStorage.getItem(AI_BRIDGE_KEY) || 'null');
       return raw ? { ...defaultBridgeCfg(), ...raw } : defaultBridgeCfg();
     } catch (_) { return defaultBridgeCfg(); }
   })();
@@ -39879,7 +39957,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   const bridgeDeliveryLog = [];
 
   function saveBridgeCfg() {
-    try { localStorage.setItem(AI_BRIDGE_KEY, JSON.stringify(aiBridgeCfg)); } catch (_) {}
+    try { appStorage.setItem(AI_BRIDGE_KEY, JSON.stringify(aiBridgeCfg)); } catch (_) {}
     updateBridgeCounter();
   }
 
@@ -40133,6 +40211,7 @@ export default {
   }
 
   function openAiSimTradeInJournal(hit, aiEv, radarAl) {
+    if (accountWorkspace.viewer()) return null;
     if (!hit || !hit.sym || !Array.isArray(state.journal)) return null;
     const sym = String(hit.sym).trim().toUpperCase();
     const MIN_AI_OPEN_CONF = getAiMinOpenConf(); // Varsayılan %90 (%85 / %90 / %95 seçilebilir)
@@ -40281,6 +40360,7 @@ export default {
   window.pcOpenAiSimTrade = openAiSimTradeInJournal;
 
   function updateAiSimJournalTrades(priceMap) {
+    if (accountWorkspace.viewer()) return false;
     if (!Array.isArray(state.journal)) return false;
     let changed = false;
     for (const row of state.journal) {
@@ -40451,7 +40531,7 @@ export default {
       originTab: window.__pcTabId
     };
     try { aiAlarmBC?.postMessage(payload); } catch (_) {}
-    try { localStorage.setItem(AI_ALARM_STORAGE_KEY, JSON.stringify(payload)); } catch (_) {}
+    try { appStorage.setItem(AI_ALARM_STORAGE_KEY, JSON.stringify(payload)); } catch (_) {}
     try {
       if (aiBridgeCfg?.devOn !== false && typeof systemAlarmNotification === 'function') {
         void systemAlarmNotification(title, body, { id: payload.id, sym, notify: { sound: false } });
@@ -40477,7 +40557,7 @@ export default {
   // 3 saniyede bir açık AI simülasyon işlemleri için canlı fiyat çek ve anlık K/Z güncelle
   let aiSimPricePollBusy = false;
   async function pollLivePricesForAiSimTrades() {
-    if (aiSimPricePollBusy || !Array.isArray(state.journal)) return;
+    if (accountWorkspace.viewer() || aiSimPricePollBusy || !Array.isArray(state.journal)) return;
     const openSyms = [...new Set(
       state.journal.filter(r => r && r.source === 'ai_sim' && r.status === 'open' && r.sym)
         .map(r => String(r.sym).toUpperCase().replace(/\.P$/i, ''))
@@ -40515,7 +40595,7 @@ export default {
   }, 15000);
 
   async function evaluateRadarAlarm(al) {
-    if (!al || !al.active) return;
+    if (accountWorkspace.viewer() || !al || !al.active) return;
     if (!al.openEnded && al.expiresAt && Date.now() > al.expiresAt) {
       al.active = false;
       al.expired = true;
@@ -40710,7 +40790,7 @@ export default {
           rrPlanShort: techSnap.rrPlanShort
         };
       });
-      applyRadarAlarmHits(al, hits);
+      if (radarAlarms.includes(al) && al.active) applyRadarAlarmHits(al, hits);
     } catch (_) {
     } finally {
       radarInFlight.delete(al.id);
@@ -40916,6 +40996,12 @@ export default {
   }
 
   window.pcRadarAlarmBridge = {
+    refreshFromWorkspace:()=>{
+      const rows=JSON.parse(appStorage.getItem(RADAR_ALARMS_KEY)||'[]');
+      if (!Array.isArray(rows)) return;
+      radarAlarms=rows;
+      renderRadarAlarms(); window.pcRefreshAlarmCenter?.();
+    },
     list: () => radarAlarms.slice(),
     get: (id) => radarAlarms.find(x => x.id === id) || null,
     update: (id, patch) => {
@@ -41107,13 +41193,14 @@ export default {
       if (al.active) evaluateRadarAlarm(al);
     }
   }, 45000);
+  accountWorkspace.installBots($('#marketScanner'),()=>radarAlarms);
 
   // Interactive mouse-draggable column resizer for Piyasa Radarı (21 aligned columns)
   const SCAN_COL_WIDTHS_KEY = 'pusulachart_scan_col_widths_v2';
   const DEFAULT_COL_WIDTHS = [58, 62, 78, 68, 62, 72, 78, 74, 68, 46, 46, 46, 46, 46, 46, 104, 70, 56, 70];
   let colWidths = (() => {
     try {
-      const raw = JSON.parse(localStorage.getItem(SCAN_COL_WIDTHS_KEY) || 'null');
+      const raw = JSON.parse(appStorage.getItem(SCAN_COL_WIDTHS_KEY) || 'null');
       if (Array.isArray(raw) && raw.length === DEFAULT_COL_WIDTHS.length && raw.every(n => Number.isFinite(Number(n)) && Number(n) >= 34)) {
         return raw.map(n => Math.round(Number(n)));
       }
@@ -41130,7 +41217,7 @@ export default {
     if (gridEl) gridEl.style.minWidth = totalW + 'px';
     if (alarmsGrid) alarmsGrid.style.minWidth = totalW + 'px';
     if (save) {
-      try { localStorage.setItem(SCAN_COL_WIDTHS_KEY, JSON.stringify(colWidths)); } catch (_) {}
+      try { appStorage.setItem(SCAN_COL_WIDTHS_KEY, JSON.stringify(colWidths)); } catch (_) {}
     }
   }
 
@@ -42052,7 +42139,7 @@ function renderJournalRows(trades, filterOpts=null) {
   return journalTable([h1,h2,'Zaman (TF)',h3,h4,'K/Z',...(hasAiSim?['Anlık Fiyat']:[]),'Giriş Fiyat','Giriş Tarihi','Stop','Hedef','Çıkış','Çıkış Tarihi',
     ...(hasPaper?['Komisyon']:[]),'Büyüklük','Miktar','İşlem Riski','Risk %','Bakiye','Bakiye Riski',...((journalView==='all' || journalView==='backtest')?['Not']:[]),...(hasDeletable?['Sil']:[])],rows,Boolean(filterOpts && filterOpts.keepHeader));
 }
-const journalBacktestReport={catalog:null,id:'',record:null,pending:false,read:null,error:'',actionStatus:''};
+const journalBacktestReport={catalog:null,id:'',record:null,pending:false,read:null,error:'',actionStatus:'',cloudOffline:false};
 
 function writeJournalHtml(html, force=false) {
   if (journalRenderedHtml===html) return;
@@ -42071,7 +42158,7 @@ function renderJournalBacktests() {
       archive.catalog=rows.sort((a,b)=>b.savedAt-a.savedAt || a.runId.localeCompare(b.runId));
     }).catch(()=>{archive.error='Tarayıcıdaki backtest arşivi açılamadı.';}).finally(()=>{
       archive.pending=false;
-      if (journalPanelOpen() && journalView==='backtest') renderJournal();
+      if (journalPanelOpen() && ['backtest','archive'].includes(journalView)) renderJournal();
     });
   }
   const list=archive.catalog || [];
@@ -42096,7 +42183,7 @@ function renderJournalBacktests() {
       if (archive.read===request && archive.id===id) archive.error='Seçilen rapor okunamadı.';
     }).finally(()=>{
       if (archive.read===request) archive.read=null;
-      if (journalPanelOpen() && journalView==='backtest') renderJournal();
+      if (journalPanelOpen() && ['backtest','archive'].includes(journalView)) renderJournal();
     });
   }
   $('#j-bt-repeat').disabled=!record;
@@ -42104,7 +42191,9 @@ function renderJournalBacktests() {
   let message=archive.error || archive.actionStatus;
   if (!message) message=record ? record.trades.length+' kapalı işlem · '+record.package.market.quote+' · Veri '+record.package.dataId.slice(0,12)
     : archive.pending || archive.read ? 'Backtest raporu yükleniyor…' : 'Backtest panelinden bir raporu günlüğe kaydedin.';
-  if ($('#j-status').textContent!==message) $('#j-status').textContent=message;
+  if (archive.cloudOffline) message+=' Bulut arşivi şu an yüklenemiyor.';
+  if ($('#j-archive-status').textContent!==message) $('#j-archive-status').textContent=message;
+  $('#j-bt-import-local').hidden=!accountWorkspace.archive?.ready();
   writeJournalHtml(record?'<div class="bt-trade-log">'+backtestTradeTable(record.trades)+'</div>':'');
 }
 $('#j-bt-run').onchange=()=>{
@@ -42119,17 +42208,50 @@ $('#j-bt-export').onclick=()=>{
   const {id,record}=journalBacktestReport;
   if (record?.runId===id) exportBacktestCSV(record);
 };
+function refreshReportArchive() {
+  const archive=journalBacktestReport;
+  if (archive.pending || archive.read) return;
+  archive.error='';
+  archive.catalog=null;
+  renderJournal();
+}
+$('#j-bt-refresh').onclick=refreshReportArchive;
+$('#j-bt-import-local').onclick=async()=>{
+  const button=$('#j-bt-import-local'), archive=journalBacktestReport;
+  if (!accountWorkspace.archive?.ready() || button.disabled ||
+      !confirm('Bu tarayıcıdaki eski raporlar kendi bulut hesabınıza kopyalansın mı? Yerel raporlar silinmez.')) return;
+  button.disabled=true;
+  let copied=0,failed=0;
+  try {
+    const rows=await readBacktestArchiveLocal('reports','all',undefined,true);
+    const known=new Set((await accountWorkspace.archive.list()).map(row=>row.runId));
+    for (const row of rows) {
+      if (known.has(row.runId)) continue;
+      try {
+        await verifyBacktestReport(row.package);
+        await accountWorkspace.archive.put(row,reportArchiveSummary(row.package,row.trades));
+        copied++;
+      } catch { failed++; }
+    }
+    archive.actionStatus=copied+' rapor kopyalandı.'+(failed?' '+failed+' rapor bu cihazda kaldı.':'');
+  } catch { archive.actionStatus='Bulut veya yerel arşive şu an ulaşılamadı.'; }
+  finally { button.disabled=false; refreshReportArchive(); }
+};
+setInterval(()=>{
+  if (journalPanelOpen() && journalView==='archive' && accountWorkspace.archive?.ready() && !document.hidden) refreshReportArchive();
+},15000);
+
 
 function renderJournal() {
   const dashboard=journalView==='dashboard', sourceView=journalView==='indicator', risk=journalView==='risk';
   $('#j-risk').hidden=!risk;
-  const aiSimView=journalView==='backtest';
-  $('#j-bt-controls').hidden=true;
+  const aiSimView=journalView==='backtest', archiveView=journalView==='archive';
+  $('#j-bt-controls').hidden=!archiveView;
   $('#j-ind-controls').hidden=!sourceView;
   $('#j-dashboard-controls').hidden=!dashboard;
   $('#j-manual').hidden=journalView!=='all';
-  $('#j-status-bar').hidden=risk || dashboard || aiSimView;
-  $('#j-status').hidden=risk || dashboard || aiSimView;
+  $('#j-status-bar').hidden=risk || dashboard || aiSimView || archiveView;
+  $('#j-status').hidden=risk || dashboard || aiSimView || archiveView;
   $('#j-list').hidden=risk;
   const jSec=$('#j-list')?.closest('.journal');
   if (jSec) jSec.classList.toggle('j-test-mode', aiSimView);
@@ -42142,14 +42264,15 @@ function renderJournal() {
   const clearAllBtn=$('#j-clear-all-btn');
   const targetSlot=aiSimView ? $('#dockJournalRightSlot') : dashboard ? $('#j-dash-right-slot') : $('#j-status-right-slot');
   if (xlsxBtn) {
-    xlsxBtn.hidden=risk;
+    xlsxBtn.hidden=risk || archiveView;
     if (targetSlot && xlsxBtn.parentElement!==targetSlot) targetSlot.appendChild(xlsxBtn);
   }
   if (clearAllBtn) {
-    clearAllBtn.hidden=risk;
+    clearAllBtn.hidden=risk || archiveView;
     if (targetSlot && clearAllBtn.parentElement!==targetSlot) targetSlot.appendChild(clearAllBtn);
   }
   if (risk) { calcRisk(); return; }
+  if (archiveView) { renderJournalBacktests(); return; }
   if (aiSimView) {
     if (typeof window.pcUpdateAiSimTrades === 'function') window.pcUpdateAiSimTrades();
     const aiRows=state.journal.flatMap((row,_jIdx)=>row && row.source==='ai_sim'?[{...row,_jIdx}]:[]);
@@ -42277,7 +42400,7 @@ function selectJournalView(view) {
 }
 for (const tab of $$('[data-j-view]')) tab.onclick=()=>{
   selectJournalView(tab.dataset.jView);
-  renderJournal();
+  if (tab.dataset.jView==='archive') refreshReportArchive(); else renderJournal();
 };
 for (const button of $$('[data-j-layout]')) button.onclick=()=>{
   journalLayout=button.dataset.jLayout;
@@ -44221,8 +44344,9 @@ function saveAutomaticLayout(force=false) {
   try {
     const snapshot=capturePreset('layout');
     const fingerprint=JSON.stringify(snapshot);
-    if (!force && lastAutoFingerprint===fingerprint) return true;
-    localStorage.setItem(CHART_AUTOSAVE_KEY,JSON.stringify({enabled:true,snapshot,updatedAt:Date.now()}));
+    if (!force && (lastAutoFingerprint===fingerprint ||
+      (accountWorkspace.active() && JSON.stringify(previous.snapshot)===fingerprint))) return true;
+    appStorage.setItem(CHART_AUTOSAVE_KEY,JSON.stringify({enabled:true,snapshot,updatedAt:Date.now()}));
     lastAutoFingerprint=fingerprint;
     autoStorageError=false;
   } catch (_) {
@@ -44240,7 +44364,7 @@ presetAutoToggle.onchange = () => {
   } else {
     try {
       const previous=readChartAutosave();
-      localStorage.setItem(CHART_AUTOSAVE_KEY,JSON.stringify({...previous,enabled:false}));
+      appStorage.setItem(CHART_AUTOSAVE_KEY,JSON.stringify({...previous,enabled:false}));
       autoStorageError=false;
     } catch (_) { autoStorageError=true; }
   }
@@ -44269,6 +44393,7 @@ window.addEventListener('pagehide',()=>{
 });
 
 window.addEventListener('storage',event=>{
+  if (accountWorkspace.active()) return;
   if (event.key===CHART_STATE_STORAGE && event.newValue) {
     try {
       const legacy=JSON.parse(event.newValue).chartPresets;
@@ -44336,7 +44461,7 @@ function renderPresets() {
 function writeChartPreset(key,record) {
   try {
     // Keep a tombstone so old tabs cannot revive the deleted record.
-    localStorage.setItem(key,JSON.stringify(record));
+    appStorage.setItem(key,JSON.stringify(record));
   } catch (_) {
     presetStatus.textContent='Tarayıcıya kaydedilemedi.';
     return false;
@@ -44404,15 +44529,16 @@ presetList.onclick = event => {
 };
 
 const workspaceSyncKey='pusula.workspace-sync.v1';
-let workspaceEndpoint=location.hostname==='coinozof.github.io'?'https://pusula-esitleme.coinozof.workers.dev':'';
+let workspaceEndpoint=!accountWorkspace.active() && location.hostname==='coinozof.github.io'?'https://pusula-esitleme.coinozof.workers.dev':'';
 const workspaceSyncCard=$('#workspaceSync');
 const workspaceSyncStatus=$('#workspaceSyncStatus');
+if (accountWorkspace.active()) workspaceSyncCard.hidden=true;
 const workspaceStamp=new Intl.DateTimeFormat('tr-TR',{dateStyle:'short',timeStyle:'short'});
 const emptyWorkspace=()=>({layouts:[],lists:[],spot:[]});
 let workspaceLink=null, workspaceBusy=false, workspaceApplying=false, workspaceTimer=0, workspacePeers=0;
 let workspaceInviteTimer=0;
 try {
-  const link=JSON.parse(localStorage.getItem(workspaceSyncKey));
+  const link=JSON.parse(appStorage.getItem(workspaceSyncKey));
   if(link && /^[a-f0-9]{32}$/.test(link.room) && /^[a-f0-9]{64}$/.test(link.token)) workspaceLink=link;
 } catch (_) {}
 
@@ -44499,14 +44625,14 @@ function mergeWorkspaces(base,local,remote) {
 }
 
 function setWorkspaceLink(link) {
-  if(link) localStorage.setItem(workspaceSyncKey,JSON.stringify(link));
-  else localStorage.removeItem(workspaceSyncKey);
+  if(link) appStorage.setItem(workspaceSyncKey,JSON.stringify(link));
+  else appStorage.removeItem(workspaceSyncKey);
   workspaceLink=link;
 }
 
 function replaceWorkspaceData(previous,data,link) {
   if(workspaceEqual(previous,data)) {setWorkspaceLink(link);return;}
-  const stateBefore=localStorage.getItem(CHART_STATE_STORAGE), linkBefore=localStorage.getItem(workspaceSyncKey);
+  const stateBefore=appStorage.getItem(CHART_STATE_STORAGE), linkBefore=appStorage.getItem(workspaceSyncKey);
   const oldBooks=state.drawWorkspaces, oldLists=state.favLists, oldSymbols=state.binanceSymbols;
   const keys=new Map(), books={...oldBooks};
   workspaceApplying=true;
@@ -44517,15 +44643,15 @@ function replaceWorkspaceData(previous,data,link) {
       if(workspaceEqual(current,next)) continue;
       if(next && !validChartPreset({...next,kind:'layout'})) throw Error('Sunucudaki grafik düzeni geçersiz.');
       const key=chartPresetKey({kind:'layout',name});
-      keys.set(key,localStorage.getItem(key));
+      keys.set(key,appStorage.getItem(key));
       if(next) {
         const {drawings,...record}=next;
-        localStorage.setItem(key,JSON.stringify({...record,kind:'layout'}));
+        appStorage.setItem(key,JSON.stringify({...record,kind:'layout'}));
         if(drawings) books[key]=normalizedDrawingBook(drawings);
         else if(Object.hasOwn(books,key)) {
           books[key]=drawingBookFromPreset(next.snapshot,next.snapshot.symKey || '') || {};
         }
-      } else localStorage.setItem(key,'null');
+      } else appStorage.setItem(key,'null');
     }
     state.drawWorkspaces=books;
     state.favLists=data.lists.map(list=>({...list,pairs:list.pairs.slice()}));
@@ -44535,8 +44661,8 @@ function replaceWorkspaceData(previous,data,link) {
   } catch(error) {
     Object.assign(state,{drawWorkspaces:oldBooks,favLists:oldLists,binanceSymbols:oldSymbols});
     for(const [key,value] of [...keys,[CHART_STATE_STORAGE,stateBefore],[workspaceSyncKey,linkBefore]]) {
-      if(value===null) localStorage.removeItem(key);
-      else localStorage.setItem(key,value);
+      if(value===null) appStorage.removeItem(key);
+      else appStorage.setItem(key,value);
     }
     throw error;
   } finally {
@@ -44758,6 +44884,57 @@ window.addEventListener('offline',()=>renderWorkspaceSync());
 document.addEventListener('visibilitychange',()=>{if(!document.hidden) queueWorkspaceSync(50);});
 setInterval(()=>queueWorkspaceSync(0),45_000);
 queueWorkspaceSync(800);
+accountWorkspace.canApplyAutomatically(()=>!document.querySelector('dialog[open]') &&
+  !pendingDrawingEdit() && !drag && !draft && !replay.active && !wlDrag && !watchColumnDrag
+  && (dockTab()!=='pine' || $('#dock').classList.contains('collapsed'))
+  && !document.activeElement?.matches('input,textarea,select,[contenteditable=true]'));
+// The existing graph and panels stay open while safe data changes are applied.
+const remoteChartFields=new Set(['favLists','favTfs','wlHiddenLists','wlCols','wlColumnOrder','watchActiveId',
+  'watchSections','watchMetricPeriods','watchLayoutVersion','wlSort','binanceSymbols','binanceContracts',
+  'draw','drawWorkspaces','journal','journalSize','journalIndicator','alarms','alarmHistory','alarmHistoryClearedAt',
+  'alarmDefaults','alarmTemplates','sigLogs','calPrefs','newsTr','newsPop','newsSourcesOff','wlEngOff','lib','pine']);
+accountWorkspace.setLiveAdapter({
+  plan(next,current){
+    if (csSnap || pendingDrawingEdit() || drag || draft || wlDrag || watchColumnDrag || replay.active ||
+        document.querySelector('dialog[open]:not(#chartSetModal)') || document.activeElement?.closest('#j-list input,#j-list select')) return null;
+    const patch=Object.create(null);
+    const changed=[...new Set([...Object.keys(next),...Object.keys(current)])].filter(k=>next[k]!==current[k]);
+    for(const key of changed){
+      if(key.startsWith(CHART_PRESET_PREFIX) || key===CHART_AUTOSAVE_KEY) continue;
+      if(key==='pusulachart_radar_alarms_v3' && window.pcRadarAlarmBridge?.refreshFromWorkspace){
+        patch.radar=true;
+        continue;
+      }
+      if(key!==CHART_STATE_STORAGE || !next[key]) return null;
+      const before=JSON.parse(current[key]||'{}'), after=JSON.parse(next[key]);
+      const fields=[...new Set([...Object.keys(before),...Object.keys(after)])].filter(k=>JSON.stringify(before[k])!==JSON.stringify(after[k]));
+      if(fields.some(k=>!remoteChartFields.has(k) || !Object.hasOwn(after,k))) return null;
+      if (dockTab()==='pine' && !$('#dock').classList.contains('collapsed') &&
+          (fields.includes('lib') || fields.includes('pine'))) return null;
+      patch.chart=Object.fromEntries(fields.map(k=>[k,after[k]]));
+    }
+    return patch;
+  },
+  apply(patch){
+    const fields=patch.chart || {};
+    if (Object.hasOwn(fields,'draw')) fields.draw=normalizedDrawingBook(fields.draw);
+    if (Object.hasOwn(fields,'drawWorkspaces')) fields.drawWorkspaces=normalizedDrawingWorkspaces(fields.drawWorkspaces);
+    if (Object.hasOwn(fields,'alarms')) fields.alarms=[...fields.alarms,...state.alarms.filter(rule=>rule.sharedGroup)];
+    if (Object.hasOwn(fields,'lib')) fields.lib={...DEF_STATE.lib,...fields.lib};
+    Object.assign(state,fields);
+    if ('lib' in fields || 'pine' in fields) { pineCache.clear(); wlSignals.clear(); scanWatchlistSignals(true); }
+    if (patch.radar) window.pcRadarAlarmBridge.refreshFromWorkspace();
+    if ('draw' in fields || 'drawWorkspaces' in fields) { drawHistories.clear(); selectedDrawId=null; drawingRevision++; }
+    renderFavBar(); renderFavPop(); renderTfs(); renderWatchlist(); renderObjTree(); renderAlarms();
+    if (journalPanelOpen()) renderJournal();
+    if (presetDialog.open) renderPresets();
+    if ('calPrefs' in fields) renderCalendar();
+    if ('newsSourcesOff' in fields || 'newsTr' in fields) renderNewsList();
+    sched(); scheduleSplitPreview();
+  }
+});
+
+
 
 function unlockAlarmAudio() {
   const Audio = window.AudioContext || window.webkitAudioContext;
@@ -44777,13 +44954,13 @@ const pushServerUrl = $('#pushServerUrl');
 const pushConnection = $('#pushConnection');
 const pushCode = $('#pushCode');
 let pushOrigin = '';
-try { pushOrigin = localStorage.getItem('pusula.push.origin') || ''; } catch (_) {}
+try { pushOrigin = appStorage.getItem('pusula.push.origin') || ''; } catch (_) {}
 if (!pushOrigin && location.hostname === 'coinozof.github.io') pushOrigin = 'https://pusula-alarm.coinozof.workers.dev';
 pushServerUrl.value = pushOrigin;
 const pushAvailable = window.isSecureContext && /^https?:$/.test(location.protocol) &&
   'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 let pushToken = '';
-try { pushToken = localStorage.getItem('pusula.push.token') || ''; } catch (_) {}
+try { pushToken = appStorage.getItem('pusula.push.token') || ''; } catch (_) {}
 let pushConfig = null, pushRegistration = null, pushSyncTimer, pushSyncing = false, pushSyncAgain = false;
 let pushedRules = new Map(), pushMarketOnline = false, pushChannels = {};
 const backgroundOperators = new Set(['crossing','crossing_up','crossing_down','greater','less']);
@@ -44791,8 +44968,8 @@ const backgroundOperators = new Set(['crossing','crossing_up','crossing_down','g
 function pushTokenSave(token) {
   pushToken = token;
   try {
-    if (token) localStorage.setItem('pusula.push.token',token);
-    else localStorage.removeItem('pusula.push.token');
+    if (token) appStorage.setItem('pusula.push.token',token);
+    else appStorage.removeItem('pusula.push.token');
   } catch (_) {}
 }
 function showPushStatus(message) {
@@ -44922,7 +45099,7 @@ $('#pushServerForm').onsubmit = event => {
       throw new Error('Sunucunun yalnızca HTTPS ana adresini gir.');
     }
     if (pushToken && input.origin !== pushOrigin) throw new Error('Sunucu değiştirmeden önce arka planı kapat.');
-    localStorage.setItem('pusula.push.origin',input.origin);
+    appStorage.setItem('pusula.push.origin',input.origin);
     pushOrigin = input.origin;
     void configurePush();
   } catch (error) { showPushStatus(error instanceof TypeError ? 'Geçerli bir HTTPS adresi gir.' : error.message); }
@@ -46051,10 +46228,10 @@ window.__pcMobBridge = {
 
   let pcSocials = DEFAULT_SOCIALS.map(x => ({ ...x }));
   try {
-    let sv = JSON.parse(localStorage.getItem(SOC_STORAGE_KEY) || 'null');
+    let sv = JSON.parse(appStorage.getItem(SOC_STORAGE_KEY) || 'null');
     if (!sv) {
       // One-time clean migration from v1: preserve user's real handles, strip legacy hardcoded defaults
-      const oldV1 = JSON.parse(localStorage.getItem('pusulachart_socials_v1') || 'null');
+      const oldV1 = JSON.parse(appStorage.getItem('pusulachart_socials_v1') || 'null');
       if (Array.isArray(oldV1) && oldV1.length) {
         sv = oldV1.map(m => {
           const h = (m.handle || '').trim();
@@ -46072,35 +46249,35 @@ window.__pcMobBridge = {
   } catch (_) {}
   const saveSoc = () => {
     try {
-      localStorage.setItem(SOC_STORAGE_KEY, JSON.stringify(pcSocials.map(({ id, handle, feedUrl, connected, hiddenInFeed }) => ({ id, handle, feedUrl: feedUrl || '', connected, hiddenInFeed: !!hiddenInFeed }))));
+      appStorage.setItem(SOC_STORAGE_KEY, JSON.stringify(pcSocials.map(({ id, handle, feedUrl, connected, hiddenInFeed }) => ({ id, handle, feedUrl: feedUrl || '', connected, hiddenInFeed: !!hiddenInFeed }))));
     } catch (_) {}
   };
 
   let pcFollowed = [];
   try {
-    const fv = JSON.parse(localStorage.getItem(SOC_FOL_KEY) || '[]');
+    const fv = JSON.parse(appStorage.getItem(SOC_FOL_KEY) || '[]');
     if (Array.isArray(fv)) pcFollowed = fv.filter(x => x && x.id && x.sid && (x.handle || x.feedUrl));
   } catch (_) {}
   const saveFollowed = () => {
-    try { localStorage.setItem(SOC_FOL_KEY, JSON.stringify(pcFollowed)); } catch (_) {}
+    try { appStorage.setItem(SOC_FOL_KEY, JSON.stringify(pcFollowed)); } catch (_) {}
   };
 
   let pcSocPosts = [];
   try {
-    const pv = JSON.parse(localStorage.getItem(SOC_POSTS_KEY) || '[]');
+    const pv = JSON.parse(appStorage.getItem(SOC_POSTS_KEY) || '[]');
     if (Array.isArray(pv)) pcSocPosts = pv.slice(0, 120);
   } catch (_) {}
   const savePosts = () => {
-    try { localStorage.setItem(SOC_POSTS_KEY, JSON.stringify(pcSocPosts.slice(0, 120))); } catch (_) {}
+    try { appStorage.setItem(SOC_POSTS_KEY, JSON.stringify(pcSocPosts.slice(0, 120))); } catch (_) {}
   };
 
   let pcSeenIds = new Set();
   try {
-    const seenArr = JSON.parse(localStorage.getItem(SOC_SEEN_KEY) || '[]');
+    const seenArr = JSON.parse(appStorage.getItem(SOC_SEEN_KEY) || '[]');
     if (Array.isArray(seenArr)) pcSeenIds = new Set(seenArr.slice(-400));
   } catch (_) {}
   const saveSeen = () => {
-    try { localStorage.setItem(SOC_SEEN_KEY, JSON.stringify(Array.from(pcSeenIds).slice(-400))); } catch (_) {}
+    try { appStorage.setItem(SOC_SEEN_KEY, JSON.stringify(Array.from(pcSeenIds).slice(-400))); } catch (_) {}
   };
 
   let pcSocFilter = 'all';
@@ -47466,13 +47643,13 @@ window.__pcMobBridge = {
 
   // Persistent Coin/Market Logo Cache (fetch once, save to localStorage, zero repeat requests & zero flicker)
   const LOGO_CACHE_KEY = 'pc_coin_logo_cache_v1';
-  const logoCache = (() => { try { return JSON.parse(localStorage.getItem(LOGO_CACHE_KEY) || '{}') || {}; } catch (_) { return {}; } })();
+  const logoCache = (() => { try { return JSON.parse(appStorage.getItem(LOGO_CACHE_KEY) || '{}') || {}; } catch (_) { return {}; } })();
   let logoSaveTimer = 0;
   function saveLogoCache(key, val) {
     if (logoCache[key] === val) return;
     logoCache[key] = val;
     clearTimeout(logoSaveTimer);
-    logoSaveTimer = setTimeout(() => { try { localStorage.setItem(LOGO_CACHE_KEY, JSON.stringify(logoCache)); } catch (_) {} }, 400);
+    logoSaveTimer = setTimeout(() => { try { appStorage.setItem(LOGO_CACHE_KEY, JSON.stringify(logoCache)); } catch (_) {} }, 400);
   }
   window.__pcLogoOk = (key, imgEl) => { if (imgEl && imgEl.src) saveLogoCache(key, imgEl.src); };
   window.__pcLogoErr = (key, imgEl, url2, letter) => {

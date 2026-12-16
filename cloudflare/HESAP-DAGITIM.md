@@ -9,4 +9,4 @@ Bu işlem yalnızca `pusula-hesap` Worker'ını yapılandırır. `pusula-veri`, 
 
 İş akışı, main dalında listelenen hesap dosyaları değiştiğinde de çalışır. Anahtar eksikse otomatik çalışmada yalnızca testler yapılır ve uyarı verilir. Elle başlatılan dağıtım eksik anahtar varsa başarısız olur. Tek seferlik dağıtım için başarılı testten sonra Cloudflare anahtarını iptal edin ve GitHub sırrını kaldırın.
 
-Canlı test, varsayılan `https://pusula-hesap.coinozof.workers.dev/v1/account` uç noktasında rastgele bir deneme hesabı oluşturur, ikinci oturumu açar, ilkini iptal eder ve deneme hesabını siler. Alan adı farklıysa hem test adresini hem de arayüzdeki ACCOUNT_API değerini güncelleyin. Test geçmeden arayüzü açmayın.
+Canlı test, varsayılan `https://pusula-hesap.coinozof.workers.dev/v1/account` uç noktasında rastgele bir deneme hesabı oluşturur, ikinci oturumu açar, iki oturum arasında çalışma alanını karşılaştırır, eski sürüme yazmayı reddeder, ilk oturumu iptal eder ve deneme hesabını siler. Alan adı farklıysa hem test adresini hem de arayüzdeki ACCOUNT_API değerini güncelleyin. Test geçmeden arayüzü açmayın.
