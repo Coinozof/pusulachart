@@ -10,7 +10,8 @@ const fail = (status, error) => Response.json({error}, {status});
 // Keep normal login bodies small. Workspace snapshots are bounded before JSON parsing.
 const workspaceLimit = 768 * 1024;
 const botActions = new Set(['workspaceBotStatus','workspaceBotReport','workspaceBotStop']);
-const workspaceActions = new Set(['workspaceGet','workspaceSave','workspaceHistory','workspaceRestore',...botActions]);
+const archiveActions = new Set(['workspaceArchiveList','workspaceArchiveGet','workspaceArchivePut']);
+const workspaceActions = new Set(['workspaceGet','workspaceSave','workspaceHistory','workspaceRestore',...botActions,...archiveActions]);
 const workspaceKeys = new Set([
   'pusula_terminal_v5','pusula.chart-autosave.v1','pusula.cloud-layouts.v1',
   'pusulachart_custom_colors','pusulachart-replay-v1','pusulachart_strat_prefs_v1',
@@ -115,6 +116,7 @@ export class AccountStore {
     this.sql.exec('CREATE TABLE IF NOT EXISTS attempts (at INTEGER)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS account_workspace (revision INTEGER PRIMARY KEY, at INTEGER NOT NULL, data TEXT NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS account_bot_status (id INTEGER PRIMARY KEY CHECK (id=1), publisher TEXT NOT NULL, at INTEGER NOT NULL, report TEXT NOT NULL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS account_reports (id TEXT PRIMARY KEY, at INTEGER NOT NULL, summary TEXT NOT NULL, gzip TEXT NOT NULL)');
   }
   one(query,...args) {return this.sql.exec(query,...args).toArray()[0];}
   async fetch(request) {
@@ -127,14 +129,19 @@ export class AccountStore {
   async run(data,key) {
     const {action,password,handle}=data;
     const now=Date.now(), sql=this.sql;
+    if (workspaceActions.has(action)) {
+      const authorized=this.one('SELECT id FROM sessions WHERE hash=? AND expires>?',key,now);
+      if (!authorized) return fail(401,'expired');
+      if (botActions.has(action)) return this.botStatus(data,authorized.id,now);
+      if (archiveActions.has(action)) return this.reportArchive(data,now);
+      return this.workspace(data,now);
+    }
     sql.exec('DELETE FROM sessions WHERE expires<=?',now);
     sql.exec('DELETE FROM attempts WHERE at<=?',now-attemptWindow);
     const existing=this.one('SELECT * FROM account');
     const session=this.one('SELECT id FROM sessions WHERE hash=?',key);
     const creating=action==='register', entering=action==='login' || creating;
     if (!entering && (!existing || !session)) return fail(401,'expired');
-    if (botActions.has(action)) return this.botStatus(data,session.id,now);
-    if (workspaceActions.has(action)) return this.workspace(data,now);
     if (creating && existing) return fail(409,'taken');
     if ((creating || action==='profile') && !validProfile(data)) return fail(400,'profile');
     if (creating && !isPassword(password)) return fail(400,'password');
@@ -169,6 +176,7 @@ export class AccountStore {
         sql.exec('DELETE FROM sessions');
         sql.exec('DELETE FROM account_workspace');
         sql.exec('DELETE FROM account_bot_status');
+        sql.exec('DELETE FROM account_reports');
         sql.exec('DELETE FROM account');
       });
       return Response.json({signedOut:true});
@@ -196,7 +204,7 @@ export class AccountStore {
   }
   botStatus(data,publisher,now) {
     const row=this.one('SELECT publisher,at,report FROM account_bot_status WHERE id=1');
-    const live=row && now-row.at<120_000 && this.one('SELECT id FROM sessions WHERE id=?',row.publisher);
+    const live=row && now-row.at<120_000 && this.one('SELECT id FROM sessions WHERE id=? AND expires>?',row.publisher,now);
     if (data.action==='workspaceBotStatus') {
       return Response.json({at:row?.at||null,fresh:Boolean(live),bots:row?JSON.parse(row.report):[]});
     }
@@ -222,6 +230,33 @@ export class AccountStore {
     }
     this.sql.exec('INSERT OR REPLACE INTO account_bot_status VALUES (1,?,?,?)',publisher,now,JSON.stringify(summary));
     return Response.json({at:now});
+  }
+
+  reportArchive(data,now) {
+    const sql=this.sql;
+    if (data.action==='workspaceArchiveList') {
+      return Response.json({reports:sql.exec('SELECT at,summary FROM account_reports ORDER BY at DESC').toArray()
+        .map(row=>({...JSON.parse(row.summary),savedAt:row.at}))});
+    }
+    if (typeof data.id!=='string' || !/^[a-f0-9]{64}$/.test(data.id)) return fail(400,'report_id');
+    if (data.action==='workspaceArchiveGet') {
+      const row=this.one('SELECT gzip FROM account_reports WHERE id=?',data.id);
+      return row?Response.json({gzip:row.gzip}):fail(404,'report_not_found');
+    }
+    const s=data.summary;
+    if (typeof data.gzip!=='string' || data.gzip.length<28 || data.gzip.length>512*1024 ||
+        !/^H4sI[A-Za-z0-9+/]*={0,2}$/.test(data.gzip) || data.gzip.length%4!==0 ||
+        !s || !text(s.name,120) || !text(s.symbol,60) || !text(s.label,60) ||
+        !Number.isSafeInteger(s.from) || !Number.isSafeInteger(s.to) ||
+        s.from>s.to || Math.max(Math.abs(s.from),Math.abs(s.to))>8.64e15 ||
+        !Number.isSafeInteger(s.count) || s.count<0 || s.count>100000) return fail(400,'report_data');
+    return this.ctx.storage.transactionSync(()=>{
+      if (this.one('SELECT id FROM account_reports WHERE id=?',data.id)) return Response.json({saved:true});
+      if (this.one('SELECT COUNT(*) AS n FROM account_reports').n>=60) return fail(409,'report_quota');
+      const summary={runId:data.id,name:s.name,symbol:s.symbol,label:s.label,from:s.from,to:s.to,count:s.count};
+      sql.exec('INSERT INTO account_reports VALUES (?,?,?,?)',data.id,now,JSON.stringify(summary),data.gzip);
+      return Response.json({saved:true});
+    });
   }
 
   workspace(data,now) {
