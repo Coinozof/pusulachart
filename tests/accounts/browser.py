@@ -471,6 +471,57 @@ def mobile_radar_open_counts(browser, devices):
     print("PASS eight desktop and iPhone radar open-position counters, alias matching, no duplicate bot, automatic close update")
 
 
+def market_connection_recovers(browser, devices):
+    from urllib.parse import urlsplit, parse_qs
+    from time import time
+    for mode in ("desktop", "iPhone 13"):
+        opts={"viewport":{"width":1366,"height":820}} if mode=="desktop" else devices[mode]
+        page=browser.new_page(**opts,locale="tr-TR")
+        page.set_default_timeout(18000)
+        errors=[]
+        page.on("pageerror",lambda error:errors.append(str(error)))
+        page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
+        page.route_web_socket("**/*",lambda ws:None)
+        page.add_init_script("""localStorage.setItem('pusula_terminal_v5',JSON.stringify({symKey:'BTCUSDT.P',tfKey:'30d'}));
+          localStorage.setItem('pusulachart_avwap3x_weekly_tf_v1',JSON.stringify({lastRunAt:Date.now(),pairs:{}}));""")
+        requests=[]
+        online=False
+        def market(route):
+            query=parse_qs(urlsplit(route.request.url).query)
+            if query.get("symbol")!=["BTCUSDT"] or query.get("interval")!=["30m"]:
+                return route.abort()
+            requests.append(int(query["limit"][0]))
+            if not online:
+                return route.fulfill(status=503,json={"error":"fixture timeout"},headers={"access-control-allow-origin":"*"})
+            ms=1800000
+            latest=int(time()*1000)//ms*ms
+            prices=[[latest-(59-i)*ms,"44000","44100","43900","44000","10",latest-(58-i)*ms-1,
+                     "440000","20","5","220000","0"] for i in range(60)]
+            return route.fulfill(json=prices,headers={"access-control-allow-origin":"*"})
+        page.route("https://fapi.binance.com/fapi/v1/klines?**",market)
+        page.goto(URL,wait_until="domcontentloaded")
+        expect(page.locator("#chartConnectionNotice")).to_be_visible()
+        expect(page.locator("#chartConnectionText")).to_contain_text("yeniden deneniyor")
+        assert page.title()=="BTCUSDT.P · PusulaChart",page.title()
+        assert not page.locator("#liveDot").evaluate("(el)=>el.classList.contains('ok')")
+        page.evaluate("document.fonts.dispatchEvent(new Event('loadingdone'))")
+        if mode=="desktop":
+            page.wait_for_function("""() => document.querySelector('#chartConnectionNotice').checkVisibility()""")
+            online=True
+        else:
+            online=True
+            page.tap("#chartConnectionRetry")
+        expect(page.locator("#chartConnectionNotice")).not_to_be_visible(timeout=16000)
+        page.wait_for_function("document.querySelector('#liveDot').classList.contains('ok')",timeout=16000)
+        assert "44.000" in page.title(),page.title()
+        assert requests[0]==1000
+        if mode=="desktop":
+            assert 240 in requests,requests
+        assert not errors,errors
+        page.context.close()
+    print("PASS Binance chart failure: no fabricated quote, automatic refresh on desktop, manual retry on iPhone and clean font event")
+
+
 def compact_avwap_controls(browser):
     page=browser.new_page(viewport={"width":1366,"height":820},locale="tr-TR")
     page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
@@ -876,6 +927,7 @@ def run(browser, devices):
     shared_journal_daily_profit(browser, devices)
     journal_filtered_clear(browser, devices)
     compact_avwap_controls(browser)
+    market_connection_recovers(browser, devices)
     handle, password = "istanbul_" + secrets.token_hex(5), " " + secrets.token_urlsafe(18) + " "
     desktop = device(browser, 1366)
     authenticate(desktop, handle, password, register=True)
