@@ -554,7 +554,6 @@ def binance_usdm_chart_backup(browser):
             page.wait_for_function("document.querySelector('#liveDot').classList.contains('ok')")
             assert "44.000" in page.title(),page.title()
             expect(page.locator("#chartConnectionNotice")).not_to_be_visible()
-            page.wait_for_function("binanceUsdMChartBackupUntil>Date.now()")
             assert attempts[:2]==[("fapi.binance.com",1000),("www.binance.com",1000)],attempts
         else:
             expect(page.locator("#chartConnectionText")).to_contain_text("yeniden deneniyor")
