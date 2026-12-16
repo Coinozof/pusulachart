@@ -8,8 +8,11 @@ const random = bytes => randomBytes(bytes).toString('hex');
 const digest = value => createHash('sha256').update(value).digest('hex');
 const fail = (status, error) => Response.json({error}, {status});
 // Keep normal login bodies small. Workspace snapshots are bounded before JSON parsing.
-// Keep a complete JSON snapshot below the Durable Object SQLite row limit.
+// The HTTP limit is independent of SQLite row limits in the deployed runtime.
 const workspaceLimit = 4 * 1024 * 1024;
+const workspaceInlineLimit = 1024 * 1024;
+const workspaceChunksPrefix = '@pusula-workspace-chunks-v1:';
+const workspaceChunkChars = 256 * 1024;
 const botActions = new Set(['workspaceBotStatus','workspaceBotReport','workspaceBotStop']);
 const archiveActions = new Set(['workspaceArchiveList','workspaceArchiveGet','workspaceArchivePut']);
 const workspaceActions = new Set(['workspaceGet','workspaceSave','workspaceHistory','workspaceRestore',...botActions,...archiveActions]);
@@ -116,6 +119,7 @@ export class AccountStore {
     this.sql.exec('CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, hash TEXT UNIQUE, device TEXT, created INTEGER, expires INTEGER)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS attempts (at INTEGER)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS account_workspace (revision INTEGER PRIMARY KEY, at INTEGER NOT NULL, data TEXT NOT NULL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS account_workspace_chunks (revision INTEGER NOT NULL, part INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (revision,part))');
     this.sql.exec('CREATE TABLE IF NOT EXISTS account_bot_status (id INTEGER PRIMARY KEY CHECK (id=1), publisher TEXT NOT NULL, at INTEGER NOT NULL, report TEXT NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS account_reports (id TEXT PRIMARY KEY, at INTEGER NOT NULL, summary TEXT NOT NULL, gzip TEXT NOT NULL)');
   }
@@ -176,6 +180,7 @@ export class AccountStore {
       this.ctx.storage.transactionSync(()=>{
         sql.exec('DELETE FROM sessions');
         sql.exec('DELETE FROM account_workspace');
+        sql.exec('DELETE FROM account_workspace_chunks');
         sql.exec('DELETE FROM account_bot_status');
         sql.exec('DELETE FROM account_reports');
         sql.exec('DELETE FROM account');
@@ -260,12 +265,41 @@ export class AccountStore {
     });
   }
 
+  workspaceValue(revision) {
+    const row=this.one('SELECT data FROM account_workspace WHERE revision=?',revision);
+    if (!row) return null;
+    if (!row.data.startsWith(workspaceChunksPrefix)) return row.data;
+    const expected=Number(row.data.slice(workspaceChunksPrefix.length));
+    const chunks=this.sql.exec('SELECT part,data FROM account_workspace_chunks WHERE revision=? ORDER BY part',revision).toArray();
+    if (!Number.isSafeInteger(expected) || expected<1 || chunks.length!==expected || chunks.some((chunk,index)=>chunk.part!==index))
+      throw Error('Workspace revision incomplete');
+    return chunks.map(chunk=>chunk.data).join('');
+  }
+
+  insertWorkspace(revision,now,value) {
+    const sql=this.sql;
+    if (Buffer.byteLength(value,'utf8')<=workspaceInlineLimit) {
+      sql.exec('INSERT INTO account_workspace VALUES (?,?,?)',revision,now,value);
+      return;
+    }
+    let part=0;
+    for (let start=0; start<value.length;) {
+      let end=Math.min(start+workspaceChunkChars,value.length);
+      const next=value.charCodeAt(end);
+      // Keep both UTF-16 units of a supplementary character in the same SQL value.
+      if (next>=0xDC00 && next<=0xDFFF) end--;
+      sql.exec('INSERT INTO account_workspace_chunks VALUES (?,?,?)',revision,part++,value.slice(start,end));
+      start=end;
+    }
+    sql.exec('INSERT INTO account_workspace VALUES (?,?,?)',revision,now,workspaceChunksPrefix+part);
+  }
+
   workspace(data,now) {
     const sql=this.sql;
     const head=this.one('SELECT revision,at FROM account_workspace ORDER BY revision DESC LIMIT 1');
     const revision=head?.revision||0;
     const snapshot=(known)=>Response.json({revision,at:head?.at||null,
-      ...(known!==revision ? {data:revision ? JSON.parse(this.one('SELECT data FROM account_workspace WHERE revision=?',revision).data) : null} : {})});
+      ...(known!==revision ? {data:revision ? JSON.parse(this.workspaceValue(revision)) : null} : {})});
     if (data.action==='workspaceGet') return snapshot(data.revision);
     if (data.action==='workspaceHistory') {
       return Response.json({versions:sql.exec('SELECT revision,at FROM account_workspace ORDER BY revision DESC').toArray()});
@@ -274,17 +308,17 @@ export class AccountStore {
     let stored;
     if (data.action==='workspaceRestore') {
       if (!Number.isSafeInteger(data.version)) return fail(400,'invalid');
-      const old=this.one('SELECT data FROM account_workspace WHERE revision=?',data.version);
-      if (!old) return fail(404,'not_found');
-      stored=old.data;
+      stored=this.workspaceValue(data.version);
+      if (stored===null) return fail(404,'not_found');
     } else {
       if (!validWorkspace(data.data)) return fail(400,'workspace_data');
       stored=JSON.stringify(data.data);
     }
-    const current=revision ? this.one('SELECT data FROM account_workspace WHERE revision=?',revision).data : null;
+    const current=revision ? this.workspaceValue(revision) : null;
     if (stored===current) return Response.json({revision,at:head.at});
     this.ctx.storage.transactionSync(()=>{
-      sql.exec('INSERT INTO account_workspace VALUES (?,?,?)',revision+1,now,stored);
+      this.insertWorkspace(revision+1,now,stored);
+      sql.exec('DELETE FROM account_workspace_chunks WHERE revision<=?',revision+1-8);
       sql.exec('DELETE FROM account_workspace WHERE revision<=?',revision+1-8);
     });
     return Response.json({revision:revision+1,at:now});
