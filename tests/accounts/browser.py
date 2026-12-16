@@ -397,6 +397,69 @@ def desktop_bot_view(browser, devices):
     print("PASS existing desktop bot shows in iPhone radar without creating a mobile bot or exporting its webhook")
 
 
+def mobile_radar_open_counts(browser, devices):
+    handle, password = "radar_" + secrets.token_hex(5), secrets.token_urlsafe(24)
+    desktop = device(browser, 1366, instrument=True)
+    desktop.on("dialog", lambda dialog: dialog.accept())
+    authenticate(desktop, handle, password, register=True)
+    expect(desktop.locator("#accountWorkspaceStatus")).to_contain_text("Önce ana bilgisayar")
+    desktop.evaluate('''() => {
+      const bots=['ARSI','FVG 4S','AVWAP-CZF','AVWAP-CZF 2','AVWAP-CZF 3','AVWAP 3X','AVWAP-3X S','AVWAP-2X'];
+      const row=(botTag, id, status='open', source='ai_sim')=>({
+        botTag, id, status, source, sym:'ETHUSDT', side:'LONG', entry:100,
+        stop:90, target:110, qty:1, value:100, mark:100, entryAt:Date.now()
+      });
+      workspaceTest.state.journal=bots.map((tag,i)=>row(tag,'open_'+i));
+      workspaceTest.state.journal.push(row('AVWAP-3X','open_extra'), row('AVWAP-3X','closed','closed'),
+        row('AVWAP-3X','other','open','manual'));
+      workspaceTest.saveState();
+    }''')
+    with desktop.expect_navigation(wait_until="domcontentloaded"):
+        desktop.click("[data-cloud-sync=seed]")
+    desktop.wait_for_function("accountWorkspace.active() && workspaceTest.account()")
+
+    phone = browser.new_page(**devices["iPhone 13"], locale="tr-TR")
+    phone.route("**/*", lambda r: r.continue_() if r.request.url.startswith(URL) else r.abort())
+    phone.route_web_socket("**/*", lambda ws: None)
+    phone.goto(URL)
+    phone.tap("#pcMobRadarBtn")
+    expect(phone.locator("#accountBotPanel")).to_be_visible()
+    expect(phone.locator("#scAvwap3xPerfCnt")).to_have_text("—")
+    expect(phone.locator("[data-bot-count-info]")).to_contain_text("girişten sonra")
+
+    phone.goto(URL+"?hesap=giris")
+    phone.wait_for_selector("[data-account-form=login]")
+    phone.fill("[data-account-form=login] [name=handle]", handle)
+    phone.fill("#accountLoginPassword", password)
+    with phone.expect_navigation(wait_until="domcontentloaded"):
+        phone.tap("[data-account-form=login] button[type=submit]")
+    phone.wait_for_function("accountWorkspace.active() && PusulaAccountWorkspace.readTestJournal() !== null")
+    if not phone.locator("#accountBotPanel").is_visible():
+        phone.tap("#pcMobRadarBtn")
+    expect(phone.locator("#scAvwap3xPerfCnt")).to_be_visible()
+    expect(phone.locator("[data-bot-count-info]")).to_contain_text("Test Et")
+    for page in (desktop, phone):
+        expect(page.locator("[data-radar-open-count]")).to_have_text(["1","1","1","1","1","2","1","1"])
+    expect(desktop.locator("#accountBotSharingState")).to_contain_text("kapalı")
+
+    desktop.bring_to_front()
+    desktop.evaluate('''() => {
+      for (const row of workspaceTest.state.journal) {
+        if (['open_5','open_extra'].includes(row.id)) Object.assign(row,{status:'closed',t:Date.now()});
+      }
+      workspaceTest.saveState();
+    }''')
+    expect(desktop.locator("#scAvwap3xPerfCnt")).to_have_text("0")
+    desktop.click("[data-cloud-sync=apply]")
+    expect(desktop.locator("#accountWorkspaceStatus")).to_contain_text("eşitlendi")
+    phone.bring_to_front()
+    expect(phone.locator("#scAvwap3xPerfCnt")).to_have_text("0", timeout=22000)
+    expect(phone.locator("#scAvwap3xsPerfCnt")).to_have_text("1")
+    phone.context.close()
+    desktop.context.close()
+    print("PASS eight desktop and iPhone radar open-position counters, alias matching, no duplicate bot, automatic close update")
+
+
 def mobile_journal_shortcut(browser, devices):
     phone = browser.new_page(**devices['iPhone 13'], locale='tr-TR')
     phone.route('**/*', lambda r: r.continue_() if r.request.url.startswith(URL) else r.abort())
@@ -521,6 +584,7 @@ def run(browser, devices):
     local_to_cloud(browser)
     cloud_workspace(browser, devices)
     desktop_bot_view(browser, devices)
+    mobile_radar_open_counts(browser, devices)
     handle, password = "istanbul_" + secrets.token_hex(5), " " + secrets.token_urlsafe(18) + " "
     desktop = device(browser, 1366)
     authenticate(desktop, handle, password, register=True)
