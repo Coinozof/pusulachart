@@ -1,5 +1,6 @@
 """Run against npm run dev:accounts with Python Playwright and Chromium."""
 import os
+import json
 import secrets
 import shutil
 from playwright.sync_api import sync_playwright
@@ -87,7 +88,56 @@ def mobile_login(browser, devices, handle, password):
     print("PASS touch login, legacy profile, email guidance, password visibility, @, whitespace and Turkish I")
 
 
+def local_to_cloud(browser):
+    handle = "DemoCase_" + secrets.token_hex(5)
+    password = secrets.token_urlsafe(20)
+    legacy = dict(handle=handle, name="Deniz", color="#344455", email="local@example.invalid",
+                  passHash="local-only", salt="do-not-upload", autoSync=False,
+                  chartProfile={"savedAt": 1}, layouts=[{"id": "local-only", "name": "Layout"}])
+    desktop = device(browser, 1366)
+    desktop.evaluate("""account => {
+        localStorage.setItem('pusulachart_session_v1', account.email);
+        localStorage.setItem('pusulachart_accounts_v1', JSON.stringify([account]));
+    }""", legacy)
+    sent = []
+    desktop.on("request", lambda r: sent.append(r.post_data_json) if r.url == URL+"v1/account" else None)
+    desktop.goto(URL + "?hesap=bulut")
+    form = desktop.locator("[data-account-form=register]")
+    assert form.locator("[name=handle]").input_value() == handle
+    assert form.locator("[name=name]").input_value() == legacy["name"]
+    assert not form.locator("[name=password]").input_value()
+    desktop.click("[data-account-tab=legacy]")
+    desktop.wait_for_selector("#profLogoutBtn")
+    desktop.click("[data-account-tab=register]")
+    assert not sent
+    for key in ("password", "confirm"):
+        form.locator(f"[name={key}]").fill(password)
+    form.locator("button[type=submit]").click()
+    desktop.wait_for_selector("#accountDevices")
+    assert len(sent) == 1
+    assert set(sent[0]) == {"action", "handle", "name", "color", "password", "device"}
+    assert sent[0]["color"] == legacy["color"] and sent[0]["password"] == password
+    original = json.loads(desktop.evaluate("localStorage.getItem('pusulachart_accounts_v1')"))[0]
+    for key in ("passHash", "salt", "email", "layouts", "chartProfile"):
+        assert original[key] == legacy[key]
+    phone = device(browser, 390)
+    phone.fill("[data-account-form=login] [name=handle]", handle)
+    phone.fill("#accountLoginPassword", password + "X")
+    phone.click("[data-account-form=login] button[type=submit]")
+    phone.wait_for_selector('#accountStatus:has-text("yerel profil")')
+    assert phone.input_value("[data-account-form=login] [name=handle]") == handle
+    phone.fill("#accountLoginPassword", password)
+    phone.click("[data-account-form=login] button[type=submit]")
+    phone.wait_for_selector("#accountDevices")
+    assert phone.locator("#accountDevices .account-device").count() == 2
+    assert phone.inner_text("#profStudioRoot .prof-hero-sub") == "@" + handle.lower()
+    phone.context.close()
+    desktop.context.close()
+    print("PASS local profile preservation, registration privacy and mixed-case mobile retry")
+
+
 def run(browser, devices):
+    local_to_cloud(browser)
     handle, password = "istanbul_" + secrets.token_hex(5), " " + secrets.token_urlsafe(18) + " "
     desktop = device(browser, 1366)
     authenticate(desktop, handle, password, register=True)

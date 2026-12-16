@@ -18975,9 +18975,9 @@ let accountMode = 'login', showCloudForm = false, accountPending = false, accoun
 const accountErrors = {
   handle:'Kullanıcı adı bir harfle başlamalı ve 4–30 karakter olmalı. İngilizce harf, rakam ve alt çizgi kullanın.',
   password:'Parolanız 15–128 karakter olmalı.',
-  credentials:'Kullanıcı adı veya parola hatalı. Bilgisayardaki bulut profilinde @ ile gösterilen kullanıcı adını kontrol edin.',
+  credentials:'Kullanıcı adı veya parola hatalı.',
   expired:'Oturum kapatıldı veya süresi doldu. Yeniden giriş yapın.',
-  taken:'Bu kullanıcı adı alınmış. Başka bir ad seçin veya giriş yapın.',
+  taken:'Bu kullanıcı adı bulutta alınmış. Bulut hesabı size aitse giriş yapın. Değilse farklı bir kullanıcı adı seçin.',
   profile:'Görünen adınızı ve avatar rengini kontrol edin.',
   slow_down:'Çok fazla deneme yapıldı. Bir süre sonra tekrar deneyin.',
   unavailable:'Hesap sunucusuna ulaşılamadı. Bağlantıyı kontrol edip yeniden deneyin.'
@@ -19041,6 +19041,8 @@ async function accountRequest(action,values={},quiet=false) {
         clearAccountSession();
         accountStatus(accountErrors.expired);
         updateAccountUI();
+      } else if (action==='login' && data.error==='credentials') {
+        accountStatus('Bulut hesabı doğrulanamadı. Bilgisayarda “Aktif Hesap” ve e-posta görüyorsanız eski yerel profili kullanıyorsunuz. Önce o bilgisayarda bulut hesabı oluşturun. Bulut hesabınız varsa kullanıcı adınızı ve parolanızı kontrol edin.');
       } else accountStatus(accountErrors[data.error] || accountErrors.unavailable);
       return;
     }
@@ -19070,7 +19072,7 @@ async function accountRequest(action,values={},quiet=false) {
         if (list) list.innerHTML = accountDeviceRows();
         return;
       }
-      accountStatus(({register:'Hesabınız oluşturuldu.',login:'Giriş yapıldı.',revoke:'Cihazın oturumu kapatıldı.',
+      accountStatus(({register:'Bulut hesabınız hazır. Telefonda bu kullanıcı adı ve yeni parolanızla giriş yapabilirsiniz.',login:'Giriş yapıldı.',revoke:'Cihazın oturumu kapatıldı.',
         profile:'Profiliniz kaydedildi.',session:quiet?'':'Oturum listesi güncellendi.'})[action],true);
     }
     updateAccountUI();
@@ -19113,10 +19115,15 @@ function renderOnlineAccount(root) {
     return;
   }
   if (!p) {
+    // Local registrations were never server identities. Suggest only editable public fields.
+    const local = reg ? profGetActiveAccount() : null;
+    const suggested = String(local?.handle || '').trim().replace(/^@+/, '');
+    const handle = /^[a-zA-Z][a-zA-Z0-9_]{3,29}$/.test(suggested) ? suggested : '';
+    const color = /^#[0-9a-f]{6}$/i.test(local?.color) ? local.color : PROF_AVATAR_COLORS[0];
     root.innerHTML = `
       <div class="prof-hero"><div class="prof-avatar" style="background:var(--accent);color:var(--accent-ink)">P</div>
-        <div class="prof-hero-meta"><div class="prof-hero-name">PusulaChart hesabı</div>
-        <p class="account-note">Telefon, tablet ve bilgisayarda aynı kullanıcı adı ve parolayla giriş yapın.</p></div>
+        <div class="prof-hero-meta"><div class="prof-hero-name">${reg?'Bulut hesabı oluştur':'PusulaChart bulut hesabı'}</div>
+        <p class="account-note">${local?'Bu bilgisayardaki yerel profiliniz korunacak. Kullanıcı adınızı ve görünen adınızı kontrol edip yeni bir parola belirleyin.':'Telefon, tablet ve bilgisayarda aynı kullanıcı adı ve parolayla giriş yapın.'}</p></div>
       </div>
       <div class="prof-card">
         <div class="prof-auth-tabs">
@@ -19126,11 +19133,12 @@ function renderOnlineAccount(root) {
         ${status}
         <form method="post" class="prof-grid" data-account-form="${reg?'register':'login'}" ${reg?'':'novalidate'}>
           <label class="prof-field full"><span>Kullanıcı adı</span>
-            <input type="text" name="handle" class="inp" autocomplete="username" required ${reg?'minlength="4" maxlength="30" pattern="[a-zA-Z][a-zA-Z0-9_]{3,29}"':'aria-describedby="accountHandleHelp"'} title="${accountErrors.handle}" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="deniz_01"></label>
-          ${reg?'':'<p id="accountHandleHelp" class="prof-field full account-note">Bilgisayardaki bulut profilinde adınızın altında @ ile başlayan kullanıcı adını girin.</p>'}
+            <input type="text" name="handle" class="inp" value="${esc(handle)}" autocomplete="username" required ${reg?'minlength="4" maxlength="30" pattern="[a-zA-Z][a-zA-Z0-9_]{3,29}"':'aria-describedby="accountHandleHelp"'} title="${accountErrors.handle}" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="deniz_01"></label>
+          ${reg?'':'<p id="accountHandleHelp" class="prof-field full account-note">Kullanıcı adında büyük ve küçük harf fark etmez. Parolayı aynen girin.</p>'}
           ${reg?`<div class="prof-field full account-note">${accountErrors.handle}</div>
-            <label class="prof-field full"><span>Görünen ad</span><input class="inp" name="name" autocomplete="nickname" maxlength="60" required></label>`:''}
-          ${reg ? accountPassword('Parola · En az 15 karakter','password','new-password') : `
+            <label class="prof-field full"><span>Görünen ad</span><input class="inp" name="name" value="${esc(String(local?.name||'').slice(0,60))}" autocomplete="nickname" maxlength="60" required></label>`:''}
+          ${reg ? `<input type="hidden" name="color" value="${color}">` : ''}
+          ${reg ? accountPassword('Yeni parola · En az 15 karakter','password','new-password') : `
             <div class="prof-field full">
               <label for="accountLoginPassword"><span>Parola</span></label>
               <div class="account-password">
@@ -19139,19 +19147,20 @@ function renderOnlineAccount(root) {
               </div>
             </div>`}
           ${reg?accountPassword('Parolayı doğrulayın','confirm','new-password'):''}
-          ${reg?'<p class="prof-field full account-note">Parolanızı güvenli bir yerde saklayın. E-posta ile parola kurtarma henüz yok.</p>':''}
-          <div class="prof-actions prof-field full"><button class="btn solid grow" type="submit">${reg?'Hesap oluştur ve giriş yap':'Giriş yap'}</button></div>
+          ${reg?'<p class="prof-field full account-note">Eski yerel parolanız aktarılmaz. Yeni parolanızı güvenli bir yerde saklayın. E-posta ile kurtarma yoktur.</p>':''}
+          <div class="prof-actions prof-field full"><button class="btn solid grow" type="submit">${reg?'Bulut hesabı oluştur':'Giriş yap'}</button></div>
         </form>
         <p class="account-note">Profil adınız ve renginiz cihazlar arasında paylaşılır. Grafikler ve yerleşimler bu cihazda kalır.</p>
       </div>
-      <button type="button" class="btn line" data-account-tab="legacy">Bu cihazdaki eski profiller ve yedekler</button>`;
+      <button type="button" class="btn line" data-account-tab="legacy">${local?'Yerel profilime dön':'Bu cihazdaki eski profiller ve yedekler'}</button>`;
     return;
   }
   root.innerHTML = `
     <div class="prof-hero">
       <div class="prof-avatar" style="background:${esc(p.color)}">${esc(profInitials(p.name))}</div>
       <div class="prof-hero-meta"><div class="prof-hero-name">${esc(p.name)}</div>
-        <div class="prof-hero-sub">@${esc(p.handle)}</div></div>
+        <div class="prof-hero-sub">@${esc(p.handle)}</div>
+        <span class="prof-badge ok">Bulut hesabı</span></div>
       <button type="button" class="btn line" data-account="logout">Çıkış yap</button>
     </div>
     ${status}
@@ -19222,8 +19231,8 @@ $('#profStudioRoot').addEventListener('submit',event=>{
       $('#accountStatus').scrollIntoView({block:'nearest'});
       return;
     }
-    values.handle=handle.toLowerCase();
-    form.elements.handle.value=values.handle;
+    // Keep spelling and capitalization in the form. The server matches handles case-insensitively.
+    values.handle=handle;
   }
   if ('confirm' in values && values.confirm!==(values.nextPassword||values.password)) {
     accountStatus('Parolalar eşleşmiyor.');
@@ -19231,7 +19240,6 @@ $('#profStudioRoot').addEventListener('submit',event=>{
     return;
   }
   delete values.confirm;
-  if (action==='register') values.color=PROF_AVATAR_COLORS[0];
   if (action==='delete' && !confirm('Bulut hesabınız kalıcı olarak silinsin mi?')) return;
   accountRequest(action,values).then(()=>$('#accountStatus')?.scrollIntoView({block:'nearest'}));
 });
@@ -19983,8 +19991,8 @@ function renderProfileStudio() {
         <strong>Bu profil yalnızca bu cihazda kayıtlı</strong>
         <p class="account-note">Diğer cihazlardan erişmek için bir bulut hesabı açın. Yerel kayıtlarınız korunur.</p>
         <div class="prof-actions">
-          <button type="button" class="btn solid" data-account-tab="login">Bulut hesabına giriş yap</button>
-          <button type="button" class="btn line" data-account-tab="register">Hesap oluştur</button>
+          <button type="button" class="btn solid" data-account-tab="register">Bulut hesabı oluştur</button>
+          <button type="button" class="btn line" data-account-tab="login">Bulut hesabına giriş yap</button>
         </div>
       </div>
       <div class="prof-card">
@@ -45644,9 +45652,10 @@ window.PusulaChartBridge = Object.freeze({
 });
 notifyNativeHost({type:'ready'});
 const chartQuery = new URLSearchParams(location.search);
-if (chartQuery.get('hesap')==='giris' && !chartQuery.has('download')) {
+if (['giris','bulut'].includes(chartQuery.get('hesap')) && !chartQuery.has('download')) {
   document.addEventListener('DOMContentLoaded',()=>{
     showCloudForm=true;
+    if (!accountSession && chartQuery.get('hesap')==='bulut') accountMode='register';
     openChartSetModal('profile');
   },{once:true});
 }

@@ -8,6 +8,12 @@ Masaüstünde profil simgesi → **Profil ayarları**, telefonda **Ayarlar → P
 - Grafik verileri, yerleşimler ve diğer tarayıcı ayarları cihazda kalır. Cihazı paylaşan kişiler aynı tarayıcının yerel verilerini görebilir. Özel kullanım için ayrı tarayıcı profilleri kullanın.
 - **Bu cihazdaki eski profiller ve yedekler** eski yerel sisteme erişir. Açık bir yerel profil varsa **Bulut hesabına giriş yap** veya **Hesap oluştur** düğmesini kullanın. Eski kayıtlar ve yedekler bir bulut hesabında kimlik doğrulaması yapamaz. Yeni hesap oluşturmak eski kayıtları yüklemez veya silmez.
 
+## Eski bilgisayar profilinden ilk bulut hesabına geçiş
+
+Önceki sürümde “Aktif Hesap” ve e-posta adresi görünen profiller tarayıcıda saklanıyordu. O profili kullandığınız bilgisayar ve tarayıcıda [Bulut hesabı oluştur](https://coinozof.github.io/pusulachart/?hesap=bulut) sayfasını açın. Yerel profil açıksa form geçerli kullanıcı adını ve görünen adı önerir. Adları kontrol edin ve yeni bir parola belirleyin. Kullanıcı adı alınmışsa farklı bir ad seçin. Mevcut bulut hesabınız varsa **Giriş yap** seçeneğini kullanın.
+
+Kaydı onayladığınızda kullanıcı adı, görünen ad, avatar rengi, yeni parola ve cihaz etiketi HTTPS ile hesap servisine gönderilir. E-posta, yerel parola özeti ve yerel yedekler gönderilmez. Eski profilin yerel oturumu kapanır. Yerel kayıtlar aynı tarayıcıda kalır. Telefonda bulut kullanıcı adı ve yeni parola ile giriş yapın.
+
 ## Yerel doğrulama
 
 Node.js 24 ve npm ile depo kökünden çalıştırın.
