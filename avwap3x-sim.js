@@ -142,5 +142,9 @@
     return targets ? { fill, ...targets } : null;
   }
 
-  globalThis.PusulaAvwap3xSim = Object.freeze({ key, price, readQuotes, canOpen, entry, label, defaults, settings, budget, size, isUsdtPerpetual, flowDeltas, rank });
+  globalThis.PusulaAvwap3xSim = Object.freeze({
+    key, price, readQuotes, canOpen, entry, label, defaults, settings, budget, size, isUsdtPerpetual, flowDeltas, rank,
+    // Older open tabs may still request this script with the previous cache version.
+    maxPerScan: defaults.maxPerScan, notional: defaults.margin
+  });
 })();
