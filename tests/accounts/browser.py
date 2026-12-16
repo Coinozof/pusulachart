@@ -411,7 +411,7 @@ def mobile_radar_open_counts(browser, devices):
         botTag, id, status, source, sym:'ETHUSDT', side:'LONG', entry:100,
         stop:90, target:110, qty:1, value:100, mark:100, entryAt:Date.now()
       });
-      workspaceTest.state.avwap3xgRisk={leverage:6,balance:1000,margin:25,maxOpen:9,maxPerScan:4,scoreFloor:95};
+      workspaceTest.state.avwap3xgRisk={leverage:6,balance:1000,margin:25,maxOpen:9,maxPerScan:4,scoreFloor:95,exchange:'bn',volumeTop:50};
       workspaceTest.state.journal=bots.map((tag,i)=>row(tag,'open_'+i));
       workspaceTest.state.journal.push(row('AVWAP-3X','open_extra'), row('AVWAP-3X','closed','closed'),
         row('AVWAP-3X','other','open','manual'));
@@ -443,6 +443,8 @@ def mobile_radar_open_counts(browser, devices):
     expect(phone.locator("#scAvwap3xgLeverage")).to_have_value("6")
     expect(phone.locator("#scAvwap3xgBalance")).to_have_value("1000")
     expect(phone.locator("#scAvwap3xgScoreFloor")).to_have_value("95")
+    expect(phone.locator("#scAvwap3xgExchange")).to_have_value("bn")
+    expect(phone.locator("#scAvwap3xgVolumeTop")).to_have_value("50")
     expect(phone.locator("#scAvwap3xgTotal")).to_have_text("1.350 USDT")
     expect(phone.locator("#scAvwap3xgMargin")).to_have_value("25")
     expect(phone.locator("#scAvwap3xgMaxOpen")).to_have_value("9")
@@ -582,9 +584,19 @@ def compact_avwap_controls(browser):
     expect(page.locator("#scAvwap3xgTotal")).to_have_text("1.000 USDT")
     expect(page.locator("#scAvwap3xgRiskPct")).to_have_text("%10")
     expect(page.locator("#scAvwap3xgStop")).to_be_disabled()
+    assert page.locator("#scAvwap3xgVolumeTop option").evaluate_all("(els)=>els.map(el=>el.value)")==["25","50","75","100"]
+    assert page.locator("#scAvwap3xgExchange option").evaluate_all("(els)=>els.map(el=>el.value)")==page.locator("#scan-bar-exchange option").evaluate_all("(els)=>els.map(el=>el.value).filter(Boolean)")
+    assert page.locator("#scAvwap3xgExchange option[value=bnd]").evaluate("(el)=>el.disabled")
+    page.select_option("#scAvwap3xgExchange","bn")
+    page.select_option("#scAvwap3xgVolumeTop","25")
+    page.click("#scAvwap3xgSave")
+    assert page.evaluate("workspaceTest.state.avwap3xgRisk.exchange")== "bn"
+    assert page.evaluate("workspaceTest.state.avwap3xgRisk.volumeTop")==25
+    assert page.locator(".avwap3xg-test-row").evaluate("(el)=>getComputedStyle(el).flexWrap")=="nowrap"
     page.click("#scAvwap3xgStart")
     expect(page.locator("#scAvwap3xgStatus")).to_have_text("Çalışıyor")
     assert page.evaluate("pcRadarAlarmBridge.list().filter(a=>a.bot==='AVWAP-3X'&&a.active).length")==1
+    assert page.evaluate("pcRadarAlarmBridge.list().find(a=>a.bot==='AVWAP-3X').useAvwap3xgDefaults") is True
     page.click("#scAvwap3xgStop")
     expect(page.locator("#scAvwap3xgStatus")).to_have_text("Durdu")
     assert page.evaluate("workspaceTest.state.avwap3xgRun") is False
@@ -598,6 +610,60 @@ def compact_avwap_controls(browser):
     assert page.evaluate("pcRadarAlarmBridge.list().filter(a=>a.bot==='AVWAP-3X').length")==1
     page.context.close()
     print("PASS compact AVWAP-3XG sizing, risk, score floor, functional Start/Stop and no duplicate alarms")
+
+
+
+def avwap_weekly_uses_only_selected_exchange(browser):
+    from urllib.parse import urlsplit, parse_qs
+    page=browser.new_page(viewport={"width":1366,"height":820},locale="tr-TR")
+    page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
+    page.route_web_socket("**/*",lambda ws:None)
+    instrument_chart(page)
+    headers={"access-control-allow-origin":"*"}
+    entries=[{"symbol":"AVXTESTUSDT","baseAsset":"AVXTEST","quoteAsset":"USDT",
+              "status":"TRADING","contractType":"PERPETUAL","isSpotTradingAllowed":True}]
+    for path in ("**/api/v3/exchangeInfo?**","https://fapi.binance.com/fapi/v1/exchangeInfo"):
+        page.route(path,lambda r:r.fulfill(json={"symbols":entries},headers=headers))
+    requests=[]
+    steps={"15m":900000,"30m":1800000,"1h":3600000,"4h":14400000,"1d":86400000}
+    def candles(route):
+        u=urlsplit(route.request.url)
+        q=parse_qs(u.query)
+        if q.get("symbol")!=["AVXTESTUSDT"] or q.get("limit")!=["500"] or "endTime" not in q:
+            return route.abort()
+        interval=q["interval"][0]
+        requests.append((u.hostname,interval))
+        end=int(q["endTime"][0])
+        ms=steps[interval]
+        rows=[]
+        for i in range(500):
+            close_time=end-(499-i)*ms
+            c=100+i/100
+            rows.append([close_time-ms+1,str(c),str(c+1),str(c-1),str(c),"10",
+                         close_time,"1000","20","5","500","0"])
+        return route.fulfill(json=rows,headers=headers)
+    for path in ("https://api.binance.com/api/v3/klines?**","https://fapi.binance.com/fapi/v1/klines?**"):
+        page.route(path,candles)
+    page.goto(URL)
+    page.evaluate("workspaceTest.setDockPanel('scan',true)")
+    page.click("#scAvwap3xPerfBtn")
+    for venue,host,label,cache_key in (
+        ("bn","api.binance.com","Binance Spot","AVXTESTUSDT"),
+        ("bnf","fapi.binance.com","USDⓈ-M","AVXTESTUSDT.P"),
+    ):
+        requests.clear()
+        page.select_option("#scAvwap3xgExchange",venue)
+        page.select_option("#scAvwap3xgVolumeTop","25")
+        page.click("#scAvwap3xWeeklyRunBtn")
+        status=page.locator("#scAvwap3xWeeklyStatus")
+        expect(status).to_contain_text("Haftalık tarama: 1/1 parite",timeout=15000)
+        expect(status).to_contain_text(label)
+        assert {h for h,_ in requests}=={host}, requests
+        assert {tf for _,tf in requests}==set(steps), requests
+        assert page.evaluate("(key)=>Boolean(JSON.parse(localStorage.getItem('pusulachart_avwap3x_weekly_tf_v1'))?.pairs?.[key])",cache_key)
+    assert page.evaluate("workspaceTest.state.avwap3xgRisk?.volumeTop ?? 100")==100
+    page.context.close()
+    print("PASS each weekly button run uses the displayed venue only, then saves per-market timeframe without changing defaults")
 
 
 def journal_filtered_clear(browser, devices):
@@ -968,6 +1034,7 @@ def run(browser, devices):
     shared_journal_daily_profit(browser, devices)
     journal_filtered_clear(browser, devices)
     compact_avwap_controls(browser)
+    avwap_weekly_uses_only_selected_exchange(browser)
     market_connection_recovers(browser, devices)
     binance_usdm_chart_backup(browser)
     handle, password = "istanbul_" + secrets.token_hex(5), " " + secrets.token_urlsafe(18) + " "
