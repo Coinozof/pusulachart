@@ -522,9 +522,56 @@ def shared_journal_daily_profit(browser, devices):
     expect(phone.locator(selector)).to_have_attribute("data-j-count","3")
     phone.locator("#j-dash-source").evaluate("(el)=>{el.value='backtest';el.dispatchEvent(new Event('change'));}")
     expect(phone.locator(selector)).to_have_attribute("data-j-net","+131,00")
+    phone.locator("#j-dash-source").evaluate("(el)=>{el.value='all';el.dispatchEvent(new Event('change'));}")
+
+    # Publish a new open row while an unrelated workspace conflict is parked.
+    # The desktop's old base never contains the row, so closing it later must
+    # advance the already-published open row independently, without a reload.
+    desktop.context.set_offline(True)
+    desktop.evaluate("workspaceTest.state.favLists[0].name='MASAÜSTÜ TASLAK';workspaceTest.saveState()")
+    open_profile(phone)
+    phone.evaluate("""() => {
+      const {state,saveState}=workspaceTest;
+      const report=accountWorkspace.readJournalReport();
+      state.journal=structuredClone(report.rows);
+      state.set.tz=report.timezone;
+      state.favLists[0].name='TELEFON BULUT';
+      saveState();
+    }""")
+    with phone.expect_response(lambda r:r.url.endswith('/v1/account/workspace')
+            and 'TELEFON BULUT' in (r.request.post_data or '') and r.ok,timeout=22000):
+        phone.tap("[data-cloud-sync=apply]")
+    phone.wait_for_function("window.workspaceTest && !accountWorkspace.dirty()")
+    desktop.context.set_offline(False)
+    expect(desktop.locator("[data-cloud-sync=use-cloud]")).to_be_visible(timeout=24000)
+    desktop.bring_to_front()
+    desktop.evaluate("""() => {
+      const {state,saveState}=workspaceTest;
+      state.journal.push({...state.journal[0],id:'partial_calendar_open',sym:'ADAUSDT',
+        status:'open',entryAt:Date.UTC(2026,11,16,12),t:null,pnl:0});
+      saveState();
+    }""")
+    phone.bring_to_front()
+    phone.wait_for_function("""accountWorkspace.readJournalReport()?.rows.some(
+      r=>r.id==='partial_calendar_open' && r.status==='open')""",timeout=25000)
+    desktop.bring_to_front()
+    desktop.evaluate("""() => {
+      const {state,saveState}=workspaceTest;
+      Object.assign(state.journal.find(r=>r.id==='partial_calendar_open'),
+        {status:'closed',t:Date.UTC(2026,11,16,13),pnl:3});
+      saveState();
+    }""")
+    expect(desktop.locator(selector)).to_have_attribute("data-j-net","+178,00",timeout=23000)
+    assert desktop.evaluate("workspaceTest.state.favLists[0].name")=="MASAÜSTÜ TASLAK"
+    expect(desktop.locator("[data-cloud-sync=use-cloud]")).to_be_visible()
+    phone.bring_to_front()
+    phone.evaluate("workspaceTest.setDockPanel('journal',true)")
+    expect(phone.locator(selector)).to_have_attribute("data-j-net","+178,00",timeout=25000)
+    expect(phone.locator(selector)).to_have_attribute("data-j-count","4")
+    assert phone.evaluate("workspaceTest.state.favLists[0].name")=="TELEFON BULUT"
     phone.context.close()
     desktop.context.close()
-    print("PASS common calendar P&L across desktop/iPhone, stale local data, midnight, other currency, and another closure")
+    print("PASS common calendar P&L across desktop/iPhone, stale local data, midnight, other currency, and closure while a workspace conflict remains")
 
 
 def mobile_journal_shortcut(browser, devices):
