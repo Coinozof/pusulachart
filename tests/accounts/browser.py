@@ -240,8 +240,8 @@ def cloud_workspace(browser, devices):
     phone.evaluate("workspaceTest.setDockPanel('journal',true)")
     phone.locator('[data-j-view=backtest]').click()
     picker=phone.locator('select[data-jflt=scan]')
-    expect(picker.locator('option[value="AVWAP-3X"]')).to_have_count(1,timeout=25000)
-    picker.select_option('AVWAP-3X')
+    expect(picker.locator('option[value="AVWAP-3XG"]')).to_have_count(1,timeout=25000)
+    picker.select_option('AVWAP-3XG')
     link=phone.locator('#j-list [data-jsym="LINKUSDT"]').locator('xpath=ancestor::tr')
     sol=phone.locator('#j-list [data-jsym="SOLUSDT"]').locator('xpath=ancestor::tr')
     expect(link).to_contain_text('Açık')
@@ -250,7 +250,7 @@ def cloud_workspace(browser, devices):
     expect(phone.locator('#j-list [data-jdel]')).to_have_count(0)
     assert phone.evaluate("PusulaAccountWorkspace.readTestJournal().find(r=>r.id==='fixture_shared').botTag")=='AI'
 
-    print('PASS desktop Test Et migration, idempotency and mobile AVWAP-3X open/closed filter')
+    print('PASS desktop Test Et migration, idempotency and mobile AVWAP-3XG open/closed filter')
 
     # A sealed report is stored separately from the snapshot and can be opened on the second device.
     report_id = desktop.evaluate('''async () => {
