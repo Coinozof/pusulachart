@@ -116,6 +116,18 @@ test('Account workspaces sync across sessions, reject stale writes and do not ou
   const stranger=await call('register',null,{...fixture,handle:'foreign'});
   await call('workspaceGet',null,{},401);
   await call('workspaceGet',stranger.token,{},401);
+  await call('workspaceBotStatus',stranger.token,{},401);
+  assert.deepEqual(await call('workspaceBotStatus',phone.token),{at:null,fresh:false,bots:[]});
+  const bot={id:'rad_test',name:'Masaüstü taraması',type:'AVWAP-3X',status:'active',
+    lastCheckAt:Date.now()-1000,matches:1,symbols:['ETHUSDT']};
+  await call('workspaceBotReport',desktop.token,{bots:[{...bot,matches:-1}]},400);
+  const published=await call('workspaceBotReport',desktop.token,{bots:[{...bot,hookUrl:'private-device-value'}]});
+  assert.deepEqual(await call('workspaceBotStatus',phone.token),{at:published.at,fresh:true,bots:[bot]});
+  assert.deepEqual(await call('workspaceBotStatus',stranger.token,{handle:'foreign'}),{at:null,fresh:false,bots:[]});
+  await call('workspaceBotReport',phone.token,{bots:[{...bot,name:'Duplicate'}]},409);
+  await call('workspaceBotStop',phone.token);
+  assert.equal((await call('workspaceBotStatus',phone.token)).fresh,true);
+
   assert.deepEqual(await call('workspaceGet',phone.token),{revision:0,at:null,data:null});
   const chart='pusula_terminal_v5';
   const initial={[chart]:JSON.stringify({symKey:'ETHUSDT',alarms:[],favLists:[]})};
@@ -125,6 +137,7 @@ test('Account workspaces sync across sessions, reject stale writes and do not ou
   assert.deepEqual((await call('workspaceGet',stranger.token,{handle:'foreign'})).data,null);
   await call('workspaceSave',phone.token,{revision:1,data:{'pusula.push.token':'"forbidden"'}},400);
   await call('workspaceSave',phone.token,{revision:1,data:{[chart]:'{"__proto__":{}}'}},400);
+  await call('workspaceSave',phone.token,{revision:1,data:{[chart]:'{"alarms":[{"notify":{"hookUrl":"private"}}]}'}},400);
   await call('workspaceSave',phone.token,{revision:1,data:{[chart]:JSON.stringify({oversize:'x'.repeat(770*1024)})}},413);
   const values=[{[chart]:'{"symKey":"BTCUSDT"}'},{[chart]:'{"symKey":"SOLUSDT"}'}];
   const response=await Promise.all([desktop,phone].map((device,i)=>fetch(url+'/workspace',{
@@ -137,9 +150,13 @@ test('Account workspaces sync across sessions, reject stale writes and do not ou
   assert.deepEqual((await call('workspaceHistory',desktop.token)).versions.map(item=>item.revision),[3,2,1]);
   await call('revoke',desktop.token,{id:(await call('session',desktop.token)).devices.find(d=>!d.current).id});
   await call('workspaceGet',phone.token,{},401);
+  await call('workspaceBotStop',desktop.token);
+  assert.deepEqual(await call('workspaceBotStatus',desktop.token),{at:null,fresh:false,bots:[]});
+  await call('workspaceBotReport',desktop.token,{bots:[bot]});
   await call('delete',desktop.token,{password});
   await call('workspaceGet',desktop.token,{},401);
   const reRegistration=await call('register',null,fixture);
   assert.notEqual(reRegistration.account.id,desktop.account.id);
   assert.equal((await call('workspaceGet',reRegistration.token)).revision,0);
+  assert.deepEqual(await call('workspaceBotStatus',reRegistration.token),{at:null,fresh:false,bots:[]});
 });
