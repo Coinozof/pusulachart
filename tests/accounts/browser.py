@@ -440,9 +440,9 @@ def mobile_radar_open_counts(browser, devices):
     expect(phone.locator("[data-bot-count-info]")).to_contain_text("Test Et")
     for page in (desktop, phone):
         expect(page.locator("[data-radar-open-count]")).to_have_text(["1","1","1","1","1","2","1","1"])
-    expect(desktop.locator("#accountBotSharingState")).to_contain_text("kapalı")
-
     desktop.bring_to_front()
+    open_profile(desktop)
+    expect(desktop.locator("#accountBotSharingState")).to_contain_text("kapalı")
     desktop.evaluate('''() => {
       for (const row of workspaceTest.state.journal) {
         if (['open_5','open_extra'].includes(row.id)) Object.assign(row,{status:'closed',t:Date.now()});
