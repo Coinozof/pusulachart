@@ -418,7 +418,99 @@ def mobile_journal_shortcut(browser, devices):
     print('PASS mobile Göstergeler: İşlem Günlüğü below Test Et; both shortcuts open distinct views')
 
 
+def mobile_reopen_session(browser, devices):
+    handle, password = 'restore_' + secrets.token_hex(5), secrets.token_urlsafe(24)
+    desktop = device(browser, 1366, instrument=True)
+    desktop.on('dialog', lambda d: d.accept())
+    desktop.evaluate('''() => {
+      workspaceTest.state.favLists=[{id:'restore_fav',name:'KALICI OTURUM',pairs:['ETHUSDT']}];
+      workspaceTest.state.watchActiveId='restore_fav';
+      workspaceTest.saveState();
+    }''')
+    authenticate(desktop, handle, password, register=True)
+    with desktop.expect_navigation(wait_until='domcontentloaded'):
+        desktop.click('[data-cloud-sync=seed]')
+    desktop.wait_for_function('accountWorkspace.active()')
+    api = URL + 'v1/account'
+
+    def phone_in(storage=None):
+        ctx = browser.new_context(**devices['iPhone 13'], locale='tr-TR', storage_state=storage)
+        page = ctx.new_page()
+        page.set_default_timeout(18000)
+        page.route('**/*', lambda r: r.continue_() if r.request.url.startswith(URL) else r.abort())
+        page.route_web_socket('**/*', lambda ws: None)
+        page.on('dialog', lambda d: d.accept())
+        return page
+
+    def login(page):
+        page.goto(URL+'?hesap=giris')
+        page.fill('[name=handle]', handle)
+        page.fill('#accountLoginPassword', password)
+        with page.expect_navigation(wait_until='domcontentloaded'):
+            page.tap('[data-account-form=login] button[type=submit]')
+        page.wait_for_function("accountWorkspace.active() && document.querySelector('#studioProfile').classList.contains('has-account')")
+
+    first = phone_in()
+    login(first)
+    token = first.evaluate("JSON.parse(sessionStorage.getItem('pusula_account_session_v1')).token")
+    persisted = first.context.storage_state(indexed_db=True)
+    assert token in json.dumps(persisted)
+    assert password not in json.dumps(persisted)
+    assert first.evaluate("!localStorage.getItem('pusula_account_session_v1')")
+    first.context.close()
+
+    # A fresh browser context reuses only durable storage, never sessionStorage.
+    second = phone_in(persisted)
+    initial=[]
+    second.add_init_script("window.sessionAtStart=Boolean(sessionStorage.getItem('pusula_account_session_v1'))")
+    second.on('request', lambda req: initial.append(req.post_data_json.get('action')) if req.url==api and req.method=='POST' else None)
+    def offline_account(route):
+        route.abort()
+    second.route(api,offline_account)
+    with second.expect_event('requestfailed',lambda req:req.url==api and req.method=='POST'):
+        second.goto(URL,wait_until='domcontentloaded')
+    expect(second.locator('#profStudioRoot')).not_to_have_attribute('aria-busy','true')
+    assert second.evaluate('window.sessionAtStart') is False
+    assert not second.evaluate("document.querySelector('#studioProfile').classList.contains('has-account')")
+    assert token in json.dumps(second.context.storage_state(indexed_db=True))
+    second.unroute(api,offline_account)
+    second.evaluate("window.dispatchEvent(new Event('online'))")
+    second.wait_for_function("accountWorkspace.active() && document.querySelector('#studioProfile').classList.contains('has-account')")
+    assert initial and set(initial)=={'session'}
+    expect(second.locator('#sideTitle-watch')).to_have_text('KALICI OTURUM')
+    open_profile(second)
+    assert second.locator('#accountDevices .account-device').count()==2
+    second.tap('[data-account=logout]')
+    second.wait_for_selector('[data-account-form=login]')
+    signed_out = second.context.storage_state(indexed_db=True)
+    assert token not in json.dumps(signed_out)
+    second.context.close()
+
+    third = phone_in(signed_out)
+    login(third)
+    stale = third.context.storage_state(indexed_db=True)
+    new_token=third.evaluate("JSON.parse(sessionStorage.getItem('pusula_account_session_v1')).token")
+    assert new_token != token
+    third.context.close()
+    open_profile(desktop)
+    desktop.click('[data-account=session]')
+    desktop.wait_for_selector('[data-revoke]')
+    desktop.click('[data-revoke]')
+    expect(desktop.locator('[data-revoke]')).to_have_count(0)
+
+    revoked = phone_in(stale)
+    with revoked.expect_response(lambda r:r.url==api and r.status==401):
+        revoked.goto(URL+'?hesap=giris',wait_until='domcontentloaded')
+    revoked.wait_for_selector('[data-account-form=login]')
+    revoked.wait_for_function("!sessionStorage.getItem('pusula_account_session_v1')")
+    assert not revoked.evaluate("document.querySelector('#studioProfile').classList.contains('has-account')")
+    revoked.context.close()
+    desktop.context.close()
+    print('PASS mobile session survives a cold restart, retries offline, restores the workspace, and respects logout/revocation')
+
+
 def run(browser, devices):
+    mobile_reopen_session(browser, devices)
     mobile_journal_shortcut(browser, devices)
     local_to_cloud(browser)
     cloud_workspace(browser, devices)
