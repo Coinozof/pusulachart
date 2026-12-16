@@ -13,13 +13,17 @@ await mf.ready;
 const server=createServer(async(req,res)=>{
   try {
     if(req.headers.host!==new URL(origin).host) return res.writeHead(403).end();
-    if(req.url==='/v1/account' && req.method==='POST'){
+    if(['/v1/account','/v1/account/workspace'].includes(req.url) && req.method==='POST'){
       const response=await mf.dispatchFetch(origin+req.url,{method:'POST',body:req,duplex:'half',headers:{
         origin:req.headers.origin||'','content-type':req.headers['content-type']||'',
         authorization:req.headers.authorization||''
       }});
       res.writeHead(response.status,{'Content-Type':'application/json','Cache-Control':'no-store'});
       return res.end(await response.text());
+    }
+    if(req.url==='/account-workspace.js' && req.method==='GET'){
+      const js=await readFile(new URL('../account-workspace.js',import.meta.url));
+      return res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8'}).end(js);
     }
     if(req.url.split('?')[0]==='/' && req.method==='GET'){
       const html=await readFile(new URL('../index.html',import.meta.url));
