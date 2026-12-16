@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
+import {gzipSync} from 'node:zlib';
 import {Miniflare} from 'miniflare';
 
 const origin='https://coinozof.github.io';
@@ -117,6 +118,19 @@ test('Account workspaces sync across sessions, reject stale writes and do not ou
   await call('workspaceGet',null,{},401);
   await call('workspaceGet',stranger.token,{},401);
   await call('workspaceBotStatus',stranger.token,{},401);
+  const archiveId='a'.repeat(64);
+  const reportSummary={name:'Strateji A',symbol:'ETHUSDT',label:'Günlük',from:1,to:2,count:0};
+  const gzip=gzipSync(JSON.stringify({runId:archiveId,package:{runId:archiveId},trades:[]})).toString('base64');
+  assert.deepEqual(await call('workspaceArchiveList',phone.token),{reports:[]});
+  await call('workspaceArchivePut',desktop.token,{id:archiveId,summary:reportSummary,gzip:'not-a-report'},400);
+  await call('workspaceArchivePut',desktop.token,{id:archiveId,summary:reportSummary,gzip});
+  const archiveList=(await call('workspaceArchiveList',phone.token)).reports;
+  assert.equal(archiveList[0].runId,archiveId);
+  assert.equal(archiveList[0].symbol,'ETHUSDT');
+  assert.deepEqual(await call('workspaceArchiveGet',phone.token,{id:archiveId}),{gzip});
+  await call('workspaceArchiveGet',phone.token,{id:archiveId,handle:'foreign'},401);
+  await call('workspaceArchiveGet',stranger.token,{id:archiveId,handle:'foreign'},404);
+
   assert.deepEqual(await call('workspaceBotStatus',phone.token),{at:null,fresh:false,bots:[]});
   const bot={id:'rad_test',name:'Masaüstü taraması',type:'AVWAP-3X',status:'active',
     lastCheckAt:Date.now()-1000,matches:1,symbols:['ETHUSDT']};
@@ -159,4 +173,5 @@ test('Account workspaces sync across sessions, reject stale writes and do not ou
   assert.notEqual(reRegistration.account.id,desktop.account.id);
   assert.equal((await call('workspaceGet',reRegistration.token)).revision,0);
   assert.deepEqual(await call('workspaceBotStatus',reRegistration.token),{at:null,fresh:false,bots:[]});
+  assert.deepEqual(await call('workspaceArchiveList',reRegistration.token),{reports:[]});
 });
