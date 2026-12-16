@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt">
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612162321">
+<meta name="pusula-release" content="202612162326">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -4596,6 +4596,14 @@ header.top #studioData{display:none!important}
 .avwap3xg-lev>span:first-child,.avwap3xg-ticks{display:flex;justify-content:space-between}
 .avwap3xg-ticks{font:11px var(--mono);padding:0 6px}
 .avwap3xg-save{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px}
+.avwap-radar-state{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;color:var(--muted);font:700 10px/1.15 var(--font);flex:none}
+.avwap-radar-state svg{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.4}
+.avwap-radar-state[data-state="running"]{color:#059669}
+.avwap-radar-state[data-state="stopped"]{color:#dc2626}
+.avwap-radar-sweep{transform-origin:12px 12px}
+.avwap-radar-state[data-state="running"] .avwap-radar-sweep{animation:avwap-radar-turn 1.5s linear infinite}
+@keyframes avwap-radar-turn{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.avwap-radar-state[data-state="running"] .avwap-radar-sweep{animation:none}}
 .avwap3xg-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:8px}
 .avwap3xg-summary>div{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:5px;min-width:0;display:grid;gap:2px}
 .avwap3xg-summary span{color:var(--muted);font-size:10px;line-height:1.15}
@@ -5841,6 +5849,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                       <button type="button" class="sc-ai-perf-btn" id="scAvwap3xgStart">Botu Başlat</button>
                       <button type="button" class="sc-ai-perf-btn" id="scAvwap3xgStop">Botu Durdur</button>
                       <span id="scAvwap3xgStatus" role="status"></span>
+                      <span id="scAvwapRadarStatus"></span>
                     </div>
                   </fieldset>
                   <details class="avwap3xg-advanced"><summary>Strateji seçenekleri</summary>
@@ -33013,6 +33022,41 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   }
 
   let radarAlarms = [];
+  const avwapRadarScanStates = new Map();
+  const avwapRadarCopy={running:'Parite aranıyor',stopped:'Bot durdu',idle:'Tarama bekleniyor',remote:'Masaüstünde çalışır'};
+  function avwapRadarWidget(alarmId='') {
+    return `<span class="avwap-radar-state" data-avwap-radar-status="${esc(alarmId)}" role="status" aria-live="polite"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="3"/><path class="avwap-radar-sweep" d="M12 12V2M12 12l7-7" stroke-linecap="round"/></svg><span class="avwap-radar-label"></span></span>`;
+  }
+  function avwapRadarView(al) {
+    if (accountWorkspace.viewer()) return {phase:'remote'};
+    if (state.avwap3xgRun===false || (al && (!al.active || al.expired || (!al.openEnded && al.expiresAt && al.expiresAt<Date.now())))) {
+      return {phase:'stopped',reason:'Bot etkin değil.'};
+    }
+    return avwapRadarScanStates.get(al?.id) || {phase:'idle'};
+  }
+  function refreshAvwapRadarWidgets() {
+    const panel=$('#scAvwapRadarStatus');
+    if (panel && !panel.firstElementChild) panel.innerHTML=avwapRadarWidget();
+    const bots=radarAlarms.filter(a=>a.bot==='AVWAP-3X');
+    const byId=new Map(bots.map(a=>[a.id,a]));
+    for (const id of avwapRadarScanStates.keys()) if (!byId.has(id)) avwapRadarScanStates.delete(id);
+    const views=bots.map(avwapRadarView);
+    const fallback=views.find(v=>v.phase==='running') || views.find(v=>v.phase==='stopped') || views[0] || avwapRadarView(null);
+    $$('[data-avwap-radar-status]').forEach(el=>{
+      const id=el.dataset.avwapRadarStatus;
+      const next=id ? avwapRadarView(byId.get(id)) : fallback;
+      const label=avwapRadarCopy[next.phase];
+      const span=el.querySelector('.avwap-radar-label');
+      if (el.dataset.state!==next.phase) el.dataset.state=next.phase;
+      if (span && span.textContent!==label) span.textContent=label;
+      el.title=next.reason || label;
+    });
+  }
+  function setAvwapRadarScan(al,phase,reason='') {
+    if (al?.bot!=='AVWAP-3X') return;
+    avwapRadarScanStates.set(al.id,{phase,reason});
+    refreshAvwapRadarWidgets();
+  }
   try {
     const raw = JSON.parse(appStorage.getItem(RADAR_ALARMS_KEY) || '[]');
     if (Array.isArray(raw)) radarAlarms = raw;
@@ -33114,6 +33158,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   function renderRadarAlarms() {
     if (!radarAlarms.length) {
       alarmsGrid.innerHTML = '<div class="sc-empty-state">Üstteki menüden Borsa veya Liste seçip <b>ALARM KUR</b> butonuna tıklayın (AVWAP-3XG zaman dilimini parite bazlı otomatik seçer).</div>';
+      refreshAvwapRadarWidgets();
       updateRightRailAlarmBadge(false);
       return;
     }
@@ -33249,6 +33294,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
           <div class="sc-g span4" style="justify-content:space-between;gap:4px" title="${esc(spSummary)}">
             <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0">${esc(spSummary)}</span>
             <span style="display:inline-flex;align-items:center;gap:2px;flex:none">
+              ${al.bot==='AVWAP-3X' ? avwapRadarWidget(al.id) : ''}
               <button type="button" class="sc-alarm-act" data-al-act="edit" title="Alarm ayarlarını düzenle">⚙</button>
               <button type="button" class="sc-alarm-act" data-al-act="check" title="Şimdi tara / kontrol et">▶</button>
               <button type="button" class="sc-alarm-act" data-al-act="toggle" title="${al.active ? 'Duraklat' : 'Etkinleştir'}">${al.active ? '⏸' : '▷'}</button>
@@ -33259,6 +33305,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         <div class="sc-alarm-rows">${hitsHtml}</div>
       </div>`;
     }).join('');
+    refreshAvwapRadarWidgets();
     updateRightRailAlarmBadge(false);
   }
 
@@ -37899,6 +37946,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     $('#scAvwap3xgStop').disabled = !avwap3xgRunning();
     $('#scAvwap3xgStatus').textContent = message || (avwap3xgRunning()
       ? (accountWorkspace.viewer() ? 'Masaüstünde etkin' : 'Çalışıyor') : 'Durdu');
+    refreshAvwapRadarWidgets();
   }
   function renderAvwap3xgRisk() {
     const settings = avwap3xgSettings();
@@ -40876,11 +40924,15 @@ export default {
       avwap3xgRankNotice.set(al.id,text);
       updateAvwap3xWeeklyStatusUI();
     };
+    let phase='idle', issue='';
     try {
       if (isAvwap3xBot && !exchange) {
-        notice('AVWAP-3XG için Binance Spot veya Binance USDⓈ-M seçin.');
+        phase='stopped';
+        issue='AVWAP-3XG için Binance Spot veya Binance USDⓈ-M seçin.';
+        notice(issue);
         return;
       }
+      if (isAvwap3xBot) setAvwapRadarScan(al,'running');
       notice('Bot taraması: parite listesi alınıyor…');
       const catalog = await radarMarkets(venue, al.listId || '');
       let markets;
@@ -40896,20 +40948,26 @@ export default {
           if (Date.now()<(avwap3xgRankRetry.get(retryKey)||0)) throw Error('Hacim verisi yeniden denenmeyi bekliyor.');
           ranked=await avwap3xgRankMarkets(candidates,exchange,quote,config.volumeTop,alive,
             (n,total)=>{if(n===0 || n%10===0 || n===total) notice(`500 mum hacmi: ${n}/${total}`);});
-          notice(ranked.length ? `${quote} · Hacimde ilk ${ranked.length} parite` : '500 kapanmış mumu olan parite bulunamadı.');
+          if (!ranked.length) {
+            phase='stopped';
+            issue='500 kapanmış mumu olan parite bulunamadı.';
+          }
+          notice(ranked.length ? `${quote} · Hacimde ilk ${ranked.length} parite` : issue);
         } catch (error) {
           if (!alive()) return;
           if (!avwap3xgRankRetry.has(retryKey) || Date.now()>=avwap3xgRankRetry.get(retryKey)) {
             avwap3xgRankRetry.set(retryKey,Date.now()+90000);
           }
-          notice((error?.message || 'Hacim listesi alınamadı.')+' Yeni giriş yapılmadı.');
+          phase='stopped';
+          issue=(error?.message || 'Hacim listesi alınamadı.')+' Yeni giriş yapılmadı.';
+          notice(issue);
         }
         if (!alive()) return;
         eligible=new Set(ranked.map(r=>r.market.s));
         markets=[...ranked.map(r=>r.market),...manage.filter(m=>!eligible.has(m.s))];
         if (ranked.length) void runAvwap3xWeeklyCalibration(false,{venue:exchange,quote,listId:al.listId,ranked});
       }
-      let checked=0;
+      let checked=0, withCandles=0;
       const scanCandidate = async (market) => {
         if (isAvwap3xBot && (!avwap3xgAllowed() || runEpoch!==avwap3xgRunEpoch)) return null;
         const autoInfo = (isAvwap3xBot && !al.tf) ? getAvwap3xPairFrame(market.s) : { frame: baseFrame, meta: null, isAuto: false };
@@ -40919,6 +40977,7 @@ export default {
         if (!series?.bars?.length) return null;
         const last = latestConfirmedBarIndex(series.bars, frame);
         if (last < 2) return null;
+        withCandles++;
         const closed = series.bars.slice(0, last + 1);
         const candle = closed.at(-1), prev = closed.at(-2);
         const u3Rad = typeof getUtc3ChangeInfo === 'function' ? getUtc3ChangeInfo(market.s, candle.c, closed) : null;
@@ -41096,15 +41155,25 @@ export default {
         ? await PusulaAvwap3xSim.readQuotes(hits.map(h => h.sym), avwap3xgBookJson) : undefined;
       if (radarAlarms.includes(al) && al.active && (!isAvwap3xBot || alive())) {
         applyRadarAlarmHits(al, hits, book);
-        if (markets.length) {
+        if (isAvwap3xBot && markets.length) {
           const usdMCount=hits.filter(h=>PusulaAvwap3xSim.isUsdtPerpetual(h.sym)).length;
           const quoteNote=usdMCount && book?.size<usdMCount ? ` · Güncel alış/satış: ${book.size}/${usdMCount}` : '';
-          notice(`Bot taraması: ${hits.length}/${markets.length} parite değerlendirildi${scanSuffix}${quoteNote}.`);
+          if (!withCandles || (usdMCount && !book?.size)) {
+            phase='stopped';
+            issue ||= !withCandles ? 'Strateji mumları alınamadı.' : 'Güncel alış/satış fiyatı alınamadı.';
+          }
+          notice(`Bot taraması: ${hits.length}/${markets.length} parite değerlendirildi${scanSuffix}${quoteNote}.${issue ? ' '+issue : ''}`);
         }
       }
     } catch (error) {
-      notice((error?.message || 'Bot taraması tamamlanamadı.')+' Yeni giriş yapılmadı.');
+      phase='stopped';
+      issue=(error?.message || 'Bot taraması tamamlanamadı.')+' Yeni giriş yapılmadı.';
+      notice(issue);
     } finally {
+      if (isAvwap3xBot) {
+        if (alive()) setAvwapRadarScan(al,phase,issue);
+        else { avwapRadarScanStates.delete(al.id); refreshAvwapRadarWidgets(); }
+      }
       radarInFlight.delete(al.id);
       if (isAvwap3xBot && runEpoch!==avwap3xgRunEpoch && avwap3xgAllowed() && radarAlarms.includes(al) && al.active) {
         setTimeout(()=>evaluateRadarAlarm(al),0);
