@@ -42246,10 +42246,15 @@ setInterval(()=>{
 },15000);
 
 
+window.addEventListener('pusula-cloud-test-journal',()=>{
+  if (journalPanelOpen() && journalView==='backtest') renderJournal();
+});
 function renderJournal() {
   const dashboard=journalView==='dashboard', sourceView=journalView==='indicator', risk=journalView==='risk';
   $('#j-risk').hidden=!risk;
   const aiSimView=journalView==='backtest', archiveView=journalView==='archive';
+  const cloudAiView=aiSimView && accountWorkspace.viewer();
+  const cloudTestRows=cloudAiView ? accountWorkspace.readTestJournal?.() : null;
   $('#j-bt-controls').hidden=!archiveView;
   $('#j-ind-controls').hidden=!sourceView;
   $('#j-dashboard-controls').hidden=!dashboard;
@@ -42272,14 +42277,17 @@ function renderJournal() {
     if (targetSlot && xlsxBtn.parentElement!==targetSlot) targetSlot.appendChild(xlsxBtn);
   }
   if (clearAllBtn) {
-    clearAllBtn.hidden=risk || archiveView;
+    clearAllBtn.hidden=risk || archiveView || cloudAiView;
     if (targetSlot && clearAllBtn.parentElement!==targetSlot) targetSlot.appendChild(clearAllBtn);
   }
   if (risk) { calcRisk(); return; }
   if (archiveView) { renderJournalBacktests(); return; }
   if (aiSimView) {
     if (typeof window.pcUpdateAiSimTrades === 'function') window.pcUpdateAiSimTrades();
-    const aiRows=state.journal.flatMap((row,_jIdx)=>row && row.source==='ai_sim'?[{...row,_jIdx}]:[]);
+    const aiRows=cloudAiView
+      ? (cloudTestRows || state.journal.filter(row=>row?.source==='ai_sim'))
+        .map(row=>({...row,_jIdx:undefined}))
+      : state.journal.flatMap((row,_jIdx)=>row && row.source==='ai_sim'?[{...row,_jIdx}]:[]);
     const scanOf=(r)=>journalBotTag(r.botTag);
     const symOf=(r)=>String(r.sym || '');
     const sideOf=(r)=>String(r.side || '');
