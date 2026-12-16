@@ -411,6 +411,7 @@ def mobile_radar_open_counts(browser, devices):
         botTag, id, status, source, sym:'ETHUSDT', side:'LONG', entry:100,
         stop:90, target:110, qty:1, value:100, mark:100, entryAt:Date.now()
       });
+      workspaceTest.state.avwap3xgRisk={longX:6,shortX:3,margin:25,maxOpen:9,maxPerScan:4};
       workspaceTest.state.journal=bots.map((tag,i)=>row(tag,'open_'+i));
       workspaceTest.state.journal.push(row('AVWAP-3X','open_extra'), row('AVWAP-3X','closed','closed'),
         row('AVWAP-3X','other','open','manual'));
@@ -438,6 +439,13 @@ def mobile_radar_open_counts(browser, devices):
     if not phone.locator("#scAvwap3xPerfCnt").is_visible():
         phone.tap("#pcMobRadarBtn")
     expect(phone.locator("#scAvwap3xPerfCnt")).to_be_in_viewport()
+    phone.tap("#scAvwap3xPerfBtn")
+    expect(phone.locator("#scAvwap3xgLong")).to_have_value("6")
+    expect(phone.locator("#scAvwap3xgShort")).to_have_value("3")
+    expect(phone.locator("#scAvwap3xgMargin")).to_have_value("25")
+    expect(phone.locator("#scAvwap3xgMaxOpen")).to_have_value("9")
+    expect(phone.locator("#scAvwap3xgMaxScan")).to_have_value("4")
+    phone.tap("#scAvwap3xPerfBtn")
     expect(phone.locator("#marketScanner #accountBotPanel, #marketScanner [data-bot-refresh]")).to_have_count(0)
     for page in (desktop, phone):
         expect(page.locator("[data-radar-open-count]")).to_have_text(["1","1","1","1","1","2","1","1"])
