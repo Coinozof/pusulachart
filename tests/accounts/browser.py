@@ -676,9 +676,9 @@ def avwap_weekly_uses_only_selected_exchange(browser, force_backup=False):
 
 
 
-def avwap_live_scan_uses_usdm_backup(browser):
+def avwap_live_scan_uses_usdm_backup(browser, strategy_error=False):
     from urllib.parse import urlsplit,parse_qs
-    from time import time
+    from time import time,sleep
     page=browser.new_page(viewport={"width":1366,"height":820},locale="tr-TR")
     page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
     page.route_web_socket("**/*",lambda ws:None)
@@ -698,6 +698,10 @@ def avwap_live_scan_uses_usdm_backup(browser):
         if q.get("symbol")!=["AVXTESTUSDT"]: return route.abort()
         interval=q["interval"][0]; limit=int(q["limit"][0]); ms=steps.get(interval,14400000)
         seen.append((u.hostname,limit,interval))
+        if limit==150:
+            sleep(.5)
+            if strategy_error:
+                return route.fulfill(status=503,json={"error":"fixture"},headers=headers)
         end=int(q["endTime"][0]) if "endTime" in q else int(time()*1000)//ms*ms-1
         rows=[]
         for i in range(limit):
@@ -715,16 +719,39 @@ def avwap_live_scan_uses_usdm_backup(browser):
     page.evaluate("workspaceTest.setDockPanel('scan',true)")
     page.click("#scAvwap3xPerfBtn")
     page.select_option("#scAvwap3xgVolumeTop","25")
-    page.click("#scAvwap3xgStart")
-    expect(page.locator("#scAvwap3xgStatus")).to_have_text("Çalışıyor")
+    page.click("#scAvwap3xgSave")
+    page.select_option("#scan-bar-exchange","bnf")
+    page.select_option("#scan-bar-bot","AVWAP-3X")
+    page.click("#scanAlarmCreateBtn")
+    page.fill("#scanAlarmNameInput","Test AVWAP")
+    page.click("#scanAlarmNameSave")
+    radar=page.locator("#scAvwapRadarStatus .avwap-radar-state")
+    row=page.locator("#scanAlarmsGrid .avwap-radar-state")
+    expect(row).to_have_attribute("data-state","running")
+    expect(radar).to_have_css("color","rgb(5, 150, 105)")
+    expect(radar.locator(".avwap-radar-sweep")).to_have_css("animation-name","avwap-radar-turn")
+    if strategy_error:
+        expect(row).to_have_text("Bot durdu",timeout=15000)
+        expect(radar).to_have_css("color","rgb(220, 38, 38)")
+        expect(radar.locator(".avwap-radar-sweep")).to_have_css("animation-name","none")
+        expect(page.locator("#scAvwap3xWeeklyStatus")).to_contain_text("Strateji mumları alınamadı")
+        assert not books, books
+        page.context.close()
+        print("PASS KUR shows green radar during scan; strategy data error gives static red Bot durdu")
+        return
     page.wait_for_function("""() => pcRadarAlarmBridge.list().some(a =>
         a.bot==='AVWAP-3X' && a.allBotHits?.some(h=>h.sym==='AVXTESTUSDT.P'))""",timeout=35000)
     assert ("www.binance.com",500,"4h") in seen and any(n==150 for _,n,_ in seen),seen
     assert books,books
     expect(page.locator("#scAvwap3xWeeklyStatus")).to_contain_text("Bot taraması: 1/1 parite değerlendirildi")
     expect(page.locator("#scAvwap3xPerfBody")).to_contain_text("AVXTESTUSDT.P")
+    expect(row).to_have_text("Tarama bekleniyor")
+    expect(radar.locator(".avwap-radar-sweep")).to_have_css("animation-name","none")
+    page.locator("#scanAlarmsGrid [data-al-act=toggle]").click()
+    expect(row).to_have_text("Bot durdu")
+    expect(radar).to_have_css("color","rgb(220, 38, 38)")
     page.context.close()
-    print("PASS USD-M live paper scan uses backup for ranking, strategy candles and book quotes")
+    print("PASS real scan state: green during KUR, idle after success, red on pause, and USD-M backup")
 
 
 def journal_filtered_clear(browser, devices):
@@ -1098,6 +1125,7 @@ def run(browser, devices):
     avwap_weekly_uses_only_selected_exchange(browser)
     avwap_weekly_uses_only_selected_exchange(browser,force_backup=True)
     avwap_live_scan_uses_usdm_backup(browser)
+    avwap_live_scan_uses_usdm_backup(browser,strategy_error=True)
     market_connection_recovers(browser, devices)
     binance_usdm_chart_backup(browser)
     handle, password = "istanbul_" + secrets.token_hex(5), " " + secrets.token_urlsafe(18) + " "
