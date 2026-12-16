@@ -42959,7 +42959,7 @@ $('#j-clear-all-btn')?.addEventListener('click', () => {
 });
 $('#jClearCancelBtn')?.addEventListener('click', () => { if (!journalClearBusy) journalClearDialog.close(); });
 journalClearDialog?.addEventListener('cancel',e=>{ if (journalClearBusy) e.preventDefault(); });
-journalClearDialog?.addEventListener('close',()=>{ journalClearPending=null; });
+journalClearDialog?.addEventListener('close',()=>{ if (!journalClearDialog.open) journalClearPending=null; });
 $('#jClearConfirmBtn')?.addEventListener('click', async () => {
   const plan=journalClearPending;
   if (!plan || journalClearBusy) return;
@@ -49209,7 +49209,7 @@ window.__pcMobBridge = {
   }, { passive: false });
   let lastTouchEnd = 0;
   document.addEventListener('touchend', e => {
-    if (e.target.closest('#cw,input,textarea,select,#profStudioRoot,#jClearConfirmModal,#scAvwap3xgRisk,[data-mact=profile]')) return;
+    if (e.target.closest('#cw,input,textarea,select,#profStudioRoot,#j-clear-all-btn,#jClearConfirmModal,#scAvwap3xgRisk,[data-mact=profile]')) return;
     const now = Date.now();
     if (now - lastTouchEnd <= 280) e.preventDefault();
     lastTouchEnd = now;
