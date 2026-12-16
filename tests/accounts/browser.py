@@ -675,6 +675,58 @@ def avwap_weekly_uses_only_selected_exchange(browser, force_backup=False):
         print("PASS each weekly button run uses the displayed venue only, then saves per-market timeframe without changing defaults")
 
 
+
+def avwap_live_scan_uses_usdm_backup(browser):
+    from urllib.parse import urlsplit,parse_qs
+    from time import time
+    page=browser.new_page(viewport={"width":1366,"height":820},locale="tr-TR")
+    page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
+    page.route_web_socket("**/*",lambda ws:None)
+    page.add_init_script("""localStorage.setItem('pusulachart_avwap3x_weekly_tf_v1',JSON.stringify({
+        lastRunAt:Date.now(),pairs:{},runs:{'bnf|USDT|25|':Date.now()}}));""")
+    instrument_chart(page)
+    headers={"access-control-allow-origin":"*"}
+    entries=[{"symbol":"AVXTESTUSDT","baseAsset":"AVXTEST","quoteAsset":"USDT",
+              "status":"TRADING","contractType":"PERPETUAL"}]
+    page.route("https://fapi.binance.com/**",lambda r:r.fulfill(status=503,json={"error":"fixture"},headers=headers))
+    page.route("https://www.binance.com/fapi/v1/exchangeInfo",lambda r:r.fulfill(json={"symbols":entries},headers=headers))
+    seen=[]
+    steps={"5m":300000,"15m":900000,"30m":1800000,"1h":3600000,"4h":14400000,"1d":86400000,"1w":604800000}
+    def candles(route):
+        u=urlsplit(route.request.url)
+        q=parse_qs(u.query)
+        if q.get("symbol")!=["AVXTESTUSDT"]: return route.abort()
+        interval=q["interval"][0]; limit=int(q["limit"][0]); ms=steps.get(interval,14400000)
+        seen.append((u.hostname,limit,interval))
+        end=int(q["endTime"][0]) if "endTime" in q else int(time()*1000)//ms*ms-1
+        rows=[]
+        for i in range(limit):
+            ct=end-(limit-1-i)*ms
+            c=100+i/100
+            rows.append([ct-ms+1,str(c),str(c+1),str(c-1),str(c),"10",ct,"1000","20","5","500","0"])
+        return route.fulfill(json=rows,headers=headers)
+    page.route("https://www.binance.com/fapi/v1/klines?**",candles)
+    books=[]
+    def book(route):
+        books.append(route.request.url)
+        route.fulfill(json=[{"symbol":"AVXTESTUSDT","askPrice":"101.50","bidPrice":"101.49","time":int(time()*1000)}],headers=headers)
+    page.route("https://www.binance.com/fapi/v1/ticker/bookTicker",book)
+    page.goto(URL)
+    page.evaluate("workspaceTest.setDockPanel('scan',true)")
+    page.click("#scAvwap3xPerfBtn")
+    page.select_option("#scAvwap3xgVolumeTop","25")
+    page.click("#scAvwap3xgStart")
+    expect(page.locator("#scAvwap3xgStatus")).to_have_text("Çalışıyor")
+    page.wait_for_function("""() => pcRadarAlarmBridge.list().some(a =>
+        a.bot==='AVWAP-3X' && a.allBotHits?.some(h=>h.sym==='AVXTESTUSDT.P'))""",timeout=35000)
+    assert ("www.binance.com",500,"4h") in seen and any(n==150 for _,n,_ in seen),seen
+    assert books,books
+    expect(page.locator("#scAvwap3xWeeklyStatus")).to_contain_text("Bot taraması: 1/1 parite değerlendirildi")
+    expect(page.locator("#scAvwap3xPerfBody")).to_contain_text("AVXTESTUSDT.P")
+    page.context.close()
+    print("PASS USD-M live paper scan uses backup for ranking, strategy candles and book quotes")
+
+
 def journal_filtered_clear(browser, devices):
     handle, password = "clear_" + secrets.token_hex(5), secrets.token_urlsafe(24)
     desktop = device(browser, 1366, instrument=True)
@@ -1045,6 +1097,7 @@ def run(browser, devices):
     compact_avwap_controls(browser)
     avwap_weekly_uses_only_selected_exchange(browser)
     avwap_weekly_uses_only_selected_exchange(browser,force_backup=True)
+    avwap_live_scan_uses_usdm_backup(browser)
     market_connection_recovers(browser, devices)
     binance_usdm_chart_backup(browser)
     handle, password = "istanbul_" + secrets.token_hex(5), " " + secrets.token_urlsafe(18) + " "
