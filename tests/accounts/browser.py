@@ -579,8 +579,69 @@ def mobile_reopen_session(browser, devices):
     print('PASS mobile session survives a cold restart, retries offline, restores the workspace, and respects logout/revocation')
 
 
+def mobile_app_update_preserves_profile(browser, devices):
+    handle, password = "appupd_" + secrets.token_hex(5), secrets.token_urlsafe(24)
+    desktop = device(browser, 1366, instrument=True)
+    desktop.on("dialog", lambda dialog: dialog.accept())
+    desktop.evaluate("workspaceTest.state.favLists[0].name='KORUNAN LİSTE'; workspaceTest.saveState()")
+    authenticate(desktop, handle, password, register=True)
+    desktop.fill("[data-account-form=profile] [name=name]", "Korunan Profil")
+    desktop.locator("[data-account-form=profile] [name=color]").evaluate(
+        "(field) => { field.value='#125abc'; field.dispatchEvent(new Event('input', {bubbles:true})); }")
+    desktop.click("[data-account-form=profile] button")
+    expect(desktop.locator(".prof-hero-name")).to_have_text("Korunan Profil")
+    with desktop.expect_navigation(wait_until="domcontentloaded"):
+        desktop.click("[data-cloud-sync=seed]")
+    desktop.wait_for_function("accountWorkspace.active()")
+
+    phone = browser.new_page(**devices["iPhone 13"], locale="tr-TR")
+    phone.route("**/*", lambda r: r.continue_() if r.request.url.startswith(URL) else r.abort())
+    phone.route_web_socket("**/*", lambda ws: None)
+    phone.goto(URL+"?hesap=giris")
+    phone.fill("[data-account-form=login] [name=handle]", handle)
+    phone.fill("#accountLoginPassword", password)
+    with phone.expect_navigation(wait_until="domcontentloaded"):
+        phone.tap("[data-account-form=login] button[type=submit]")
+    phone.wait_for_function("accountWorkspace.active()")
+    expect(phone.locator("#sideTitle-watch")).to_have_text("KORUNAN LİSTE")
+    phone.evaluate("localStorage.setItem('update_regression_local', 'koru')")
+    token=phone.evaluate("JSON.parse(sessionStorage.getItem('pusula_account_session_v1')).token")
+    phone.wait_for_function("async () => (await PusulaAccountWorkspace.mobileSession.read())?.token === JSON.parse(sessionStorage.getItem('pusula_account_session_v1')).token")
+
+    html = (Path(__file__).resolve().parents[2] / "index.html").read_text()
+    previous, replacements = re.subn(r'(<meta name="pusula-release" content=")[0-9]{12}(">)',r'\g<1>200001010000\2',html, count=1)
+    assert replacements == 1
+    phone.route(URL+"?old_release_fixture=1", lambda route: route.fulfill(status=200,content_type="text/html",body=previous))
+    phone.goto(URL+"?old_release_fixture=1")
+    update=phone.locator("#appReleaseBtn")
+    expect(update).to_be_visible()
+    phone.wait_for_function("accountWorkspace.active() && document.querySelector('#studioProfile').classList.contains('has-account')")
+    key='pusula.chart-preset.v1.upgrade_pending'
+    phone.evaluate("key => accountWorkspace.storage.setItem(key, '{}')",key)
+    update.tap()
+    expect(update).to_contain_text("eşitleme bitince")
+    assert "old_release_fixture=1" in phone.url and "_pc_release=" not in phone.url
+    phone.evaluate("key => accountWorkspace.storage.removeItem(key)",key)
+    with phone.expect_navigation(wait_until="domcontentloaded"):
+        update.tap()
+    assert "_pc_release=" in phone.url
+    expect(update).not_to_be_visible()
+    phone.wait_for_function("accountWorkspace.active()")
+    assert phone.evaluate("localStorage.getItem('update_regression_local')")=="koru"
+    assert phone.evaluate("JSON.parse(sessionStorage.getItem('pusula_account_session_v1')).token")==token
+    assert phone.evaluate("async () => (await PusulaAccountWorkspace.mobileSession.read()).token")==token
+    expect(phone.locator("#sideTitle-watch")).to_have_text("KORUNAN LİSTE")
+    open_profile(phone)
+    expect(phone.locator(".prof-hero-name")).to_have_text("Korunan Profil")
+    expect(phone.locator("[data-account-form=profile] [name=color]")).to_have_value("#125abc")
+    phone.context.close()
+    desktop.context.close()
+    print("PASS mobile release upgrade preserves signed-in token, device data, cloud workspace and profile name/color")
+
+
 def run(browser, devices):
     mobile_reopen_session(browser, devices)
+    mobile_app_update_preserves_profile(browser, devices)
     mobile_journal_shortcut(browser, devices)
     local_to_cloud(browser)
     cloud_workspace(browser, devices)
