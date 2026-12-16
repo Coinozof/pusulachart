@@ -4572,6 +4572,16 @@ header.top #studioData{display:none!important}
 
 /* Online identity and device sessions */
 #profStudioRoot [hidden]{display:none!important}
+#accountBotPanel{padding:10px 12px;margin:8px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;overflow-wrap:anywhere}
+#accountBotPanel[hidden]{display:none!important}
+#accountBotPanel header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#accountBotPanel button{min-height:44px}
+#accountBotPanel p{margin:5px 0 8px;color:var(--text)}
+#accountBotPanel ul{list-style:none;margin:0;padding:0}
+#accountBotPanel li{display:grid;gap:4px;padding:8px 0;border-top:1px solid var(--line)}
+#accountBotPanel li span{color:var(--text);font-size:12px;line-height:1.45}
+.cloud-bot-viewer #dockScanBar,.cloud-bot-viewer #marketScanner>:not(#accountBotPanel){display:none!important}
+
 #profStudioRoot .account-note{margin:3px 0;font:500 12px/1.45 var(--font);color:color-mix(in srgb,var(--fg) 78%,var(--muted))}
 #profStudioRoot .prof-hero-name{overflow-wrap:anywhere}
 #profStudioRoot .account-device{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-block-start:1px solid var(--line);overflow-wrap:anywhere}
@@ -9376,7 +9386,8 @@ function* paintPineSteps(ctx,out,X){
 // Standalone HTML exports must still function if the companion script is absent.
 const accountWorkspace = window.PusulaAccountWorkspace || {
   storage:window.localStorage, active:()=>false, dirty:()=>false, markup:()=>'', render(){},
-  control(){}, legacy(){}, close(){}, setIdentity(){}, canApplyAutomatically(){}
+  control(){}, legacy(){}, close(){}, setIdentity(){}, canApplyAutomatically(){},
+  botMarkup:()=>'',renderBotState(){},toggleBots(){},installBots(){},viewer:()=>false
 };
 const appStorage=accountWorkspace.storage;
 // A local copy can be re-exported without fetching from file:// or other offline schemes.
@@ -19190,6 +19201,7 @@ function renderOnlineAccount(root) {
       <p class="account-note">Adınız ve renginiz tüm cihazlarda güncellenir.</p>
     </div>
     ${accountWorkspace.markup()}
+    ${accountWorkspace.botMarkup()}
     <div class="prof-card">
       <div class="prof-card-head"><strong>Açık oturumlar</strong><button type="button" class="btn line" data-account="session">Yenile</button></div>
       <div id="accountDevices">${accountDeviceRows()}</div>
@@ -19210,12 +19222,14 @@ function renderOnlineAccount(root) {
       </form>
     </details>`;
   accountWorkspace.render();
+  accountWorkspace.renderBotState();
 }
 
 $('#profStudioRoot').addEventListener('click',event=>{
-  const btn=event.target.closest('[data-account-tab],[data-account],[data-revoke],[data-password-toggle],[data-cloud-sync]');
+  const btn=event.target.closest('[data-account-tab],[data-account],[data-revoke],[data-password-toggle],[data-cloud-sync],[data-cloud-bot]');
   if (!btn || accountPending) return;
-  if (btn.hasAttribute('data-cloud-sync')) accountWorkspace.control(btn);
+  if (btn.hasAttribute('data-cloud-bot')) accountWorkspace.toggleBots();
+  else if (btn.hasAttribute('data-cloud-sync')) accountWorkspace.control(btn);
   else if (btn.hasAttribute('data-password-toggle')) {
     const input=$('#accountLoginPassword');
     const reveal=input.type==='password';
@@ -33761,6 +33775,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   }
 
   async function runPusulaAIAlarmDecisionEngine(alarmObj, opts = {}) {
+    if (accountWorkspace.viewer() && !opts.previewOnly) return null;
     if (!alarmObj) return null;
     const sym = String(alarmObj.sym || '').trim().toUpperCase();
     const al = radarAlarms.find(a => a.id === alarmObj.radarAlarmId)
@@ -33796,7 +33811,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       confidence: result.confidence, regime: result.regime, vetoes: result.vetoes,
       rrPlan: result.rrPlan, reasons: result.reasons, analyzedAt: result.analyzedAt
     };
-    if (!opts.previewOnly && result.shouldTrigger && alarmObj.status === 'active') {
+    if (!accountWorkspace.viewer() && !opts.previewOnly && result.shouldTrigger && alarmObj.status === 'active') {
       alarmObj.lastAiTriggerAt = Date.now();
       alarmObj.lastTriggeredAt = Date.now();
       alarmObj.fireCount = Number(alarmObj.fireCount || 0) + 1;
@@ -37621,6 +37636,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   }
 
   function closeBotJournalTrade(sym, botTag, exitPrice, closeReason, alarmName) {
+    if (accountWorkspace.viewer()) return false;
     if (!sym || !Number.isFinite(exitPrice) || exitPrice <= 0 || !Array.isArray(state.journal)) return false;
     const symK = normPairKey(sym);
     const row = state.journal.find(r =>
@@ -39012,7 +39028,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
 
   // Top-K Ranking + Hysteresis + Fatigue-free AI Notification Dispatch
   function applyRadarAlarmHits(al, hitsList) {
-    if (!al) return;
+    if (accountWorkspace.viewer() || !al) return;
     const scored = (hitsList || []).map(h => {
       const ev = evaluateRadarRowAI(h, al);
       h.aiScore = ev.score;
@@ -39059,8 +39075,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     }
     al.triggeredCount = al.hits.length;
     al.lastCheckAt = Date.now();
-    if (al && al.bot === 'AVWAP-2X' && Array.isArray(hits)) {
-      for (const h of hits) {
+    if (al && al.bot === 'AVWAP-2X' && Array.isArray(hitsList)) {
+      for (const h of hitsList) {
         const ev2x = h?.avwap2xEval;
         if (!ev2x || !Number.isFinite(ev2x.price)) continue;
         const openRow = (state.trades || []).find(t => t && t.status === 'open' && t.botTag === 'AVWAP-2X' && String(t.sym || '').toUpperCase() === String(h.sym || '').toUpperCase());
@@ -39071,8 +39087,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         }
       }
     }
-    if (al && al.bot === 'AVWAP-3X S' && Array.isArray(hits)) {
-      for (const h of hits) {
+    if (al && al.bot === 'AVWAP-3X S' && Array.isArray(hitsList)) {
+      for (const h of hitsList) {
         const ev = h?.avwap3xsEval;
         if (!ev || !Number.isFinite(ev.price)) continue;
         const openRow = (state.trades || []).find(t => t && t.status === 'open' && t.botTag === 'AVWAP-3X S' && String(t.sym || '').toUpperCase() === String(h.sym || '').toUpperCase());
@@ -39097,8 +39113,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         }
       }
     }
-    if (al && al.bot === 'AVWAP-CZF' && Array.isArray(hits)) {
-      for (const h of hits) {
+    if (al && al.bot === 'AVWAP-CZF' && Array.isArray(hitsList)) {
+      for (const h of hitsList) {
         const av = h?.avwapSnap?.lastEval;
         if (!av || !Number.isFinite(av.price)) continue;
         const openRow = (state.trades || []).find(t => t && t.status === 'open' && t.botTag === 'AVWAP-CZF' && String(t.sym || '').toUpperCase() === String(h.sym || '').toUpperCase());
@@ -40155,6 +40171,7 @@ export default {
   }
 
   function openAiSimTradeInJournal(hit, aiEv, radarAl) {
+    if (accountWorkspace.viewer()) return null;
     if (!hit || !hit.sym || !Array.isArray(state.journal)) return null;
     const sym = String(hit.sym).trim().toUpperCase();
     const MIN_AI_OPEN_CONF = getAiMinOpenConf(); // Varsayılan %90 (%85 / %90 / %95 seçilebilir)
@@ -40303,6 +40320,7 @@ export default {
   window.pcOpenAiSimTrade = openAiSimTradeInJournal;
 
   function updateAiSimJournalTrades(priceMap) {
+    if (accountWorkspace.viewer()) return false;
     if (!Array.isArray(state.journal)) return false;
     let changed = false;
     for (const row of state.journal) {
@@ -40499,7 +40517,7 @@ export default {
   // 3 saniyede bir açık AI simülasyon işlemleri için canlı fiyat çek ve anlık K/Z güncelle
   let aiSimPricePollBusy = false;
   async function pollLivePricesForAiSimTrades() {
-    if (aiSimPricePollBusy || !Array.isArray(state.journal)) return;
+    if (accountWorkspace.viewer() || aiSimPricePollBusy || !Array.isArray(state.journal)) return;
     const openSyms = [...new Set(
       state.journal.filter(r => r && r.source === 'ai_sim' && r.status === 'open' && r.sym)
         .map(r => String(r.sym).toUpperCase().replace(/\.P$/i, ''))
@@ -40537,7 +40555,7 @@ export default {
   }, 15000);
 
   async function evaluateRadarAlarm(al) {
-    if (!al || !al.active) return;
+    if (accountWorkspace.viewer() || !al || !al.active) return;
     if (!al.openEnded && al.expiresAt && Date.now() > al.expiresAt) {
       al.active = false;
       al.expired = true;
@@ -40834,6 +40852,7 @@ export default {
   }
 
   function confirmCreateAlarm() {
+    if (accountWorkspace.viewer()) return;
     const rawName = (nameInput?.value || '').trim();
     if (!rawName) {
       nameInput?.focus();
@@ -40941,6 +40960,7 @@ export default {
     list: () => radarAlarms.slice(),
     get: (id) => radarAlarms.find(x => x.id === id) || null,
     update: (id, patch) => {
+      if (accountWorkspace.viewer()) return false;
       const al = radarAlarms.find(x => x.id === id);
       if (!al || !patch) return false;
       Object.assign(al, patch);
@@ -40952,6 +40972,7 @@ export default {
     },
     activeCount: () => radarAlarms.filter(a => a && a.active !== false && !a.expired).length,
     toggle: (id) => {
+      if (accountWorkspace.viewer()) return;
       const al = radarAlarms.find(x => x.id === id);
       if (!al) return;
       al.active = !al.active;
@@ -40960,6 +40981,7 @@ export default {
       if (al.active) evaluateRadarAlarm(al);
     },
     clone: (id) => {
+      if (accountWorkspace.viewer()) return;
       const src = radarAlarms.find(x => x.id === id);
       if (!src) return;
       const cp = JSON.parse(JSON.stringify(src));
@@ -40971,6 +40993,7 @@ export default {
       if (typeof toast === 'function') toast('Tarama/Bot alarmı kopyalandı.');
     },
     remove: (id) => {
+      if (accountWorkspace.viewer()) return;
       const idx = radarAlarms.findIndex(x => x.id === id);
       if (idx < 0) return;
       radarAlarms.splice(idx, 1);
@@ -40989,10 +41012,12 @@ export default {
       }, 80);
     },
     pauseAll: (enable) => {
+      if (accountWorkspace.viewer()) return;
       radarAlarms.forEach(a => { if (a) { a.active = Boolean(enable); if (enable) a.expired = false; } });
       saveRadarAlarms(); renderRadarAlarms();
     },
     clearDone: () => {
+      if (accountWorkspace.viewer()) return;
       for (let i = radarAlarms.length - 1; i >= 0; i--) {
         if (radarAlarms[i]?.expired) radarAlarms.splice(i, 1);
       }
@@ -41129,6 +41154,7 @@ export default {
       if (al.active) evaluateRadarAlarm(al);
     }
   }, 45000);
+  accountWorkspace.installBots($('#marketScanner'),()=>radarAlarms);
 
   // Interactive mouse-draggable column resizer for Piyasa Radarı (21 aligned columns)
   const SCAN_COL_WIDTHS_KEY = 'pusulachart_scan_col_widths_v2';
