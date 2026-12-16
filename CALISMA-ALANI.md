@@ -26,6 +26,7 @@ Bu depo bütün PusulaChart projesinin geliştirme kaynağıdır: web ve telefon
 ## İlk geçiş ve yayın
 
 1. Güncel masaüstü tarayıcısında aynı bulut hesabıyla giriş yapın. **Profil → Bulut çalışma alanı → Bu cihazdan ilk kopyayı oluştur**; mevcut bulut alanına yanlışlıkla üzerine yazmaz. Eski arşiv raporları için **İşlem Günlüğü → Rapor arşivi → Yerel arşivi buluta kopyala** ayrı bir işlemdir.
+   Bulut alanı önceden oluşturulduysa ve eski simülasyon işlemleri yalnızca bilgisayardaysa, **Profil → Bulut çalışma alanı → Yerel Test Et kayıtlarını buluta ekle** işlemini kayıtların bulunduğu bilgisayar tarayıcısından çalıştırın. Aynı işlem kimliğini ikinci kez eklemez veya bulut kaydının üzerine yazmaz. Telefonun **İşlem Günlüğü → Test Et → Tarama** filtresinde ilgili botu seçin. Bu işlem bir botu başlatmaz ve rapor arşivinden ayrıdır.
 2. Telefonu aynı hesapla açıp önce iki yönlü değişiklik, sonra eşzamanlı yazma ve oturum iptalini sınayın. Mobil Safari'de ve ana ekrana eklenmiş sürümde bildirim izinlerini ayrıca kontrol edin.
 3. Üretimden önce önce `pusula-hesap` Worker'ını doğrulayın, sonra siteyi yayımlayın. [Hesap dağıtımı](cloudflare/HESAP-DAGITIM.md). Mevcut fiyat ve bildirim Worker'larını bu değişiklik için yeniden dağıtmayın.
 4. Her yeni ekranda neyin ortak, cihazlık veya geçici olduğunu açıkça kaydedin. Ortak kayıt için iki oturumlu test; gerçek zamanlı dış işlem için tek yürütücü, kalıcı iş kuyruğu ve tekrar çalıştırma koruması gerekir. Üretim anahtarlarını testlerde kullanmayın.
