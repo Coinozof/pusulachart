@@ -1,9 +1,11 @@
 """Run against npm run dev:accounts with Python Playwright and Chromium."""
 import os
 import json
+from pathlib import Path
+import re
 import secrets
 import shutil
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 
 URL = "http://127.0.0.1:" + str(int(os.getenv("PORT", "8789"))) + "/"
 
@@ -41,11 +43,25 @@ def authenticate(page, handle, password, register=False):
         || localStorage.getItem('pusulachart_accounts_v1')""")
 
 
-def device(browser, width):
+def instrument_chart(page):
+    source = (Path(__file__).resolve().parents[2] / "index.html").read_text()
+    marker = "accountWorkspace.canApplyAutomatically(()=>"
+    index = source.index(marker)
+    helpers = """window.workspaceTest={state,account:()=>accountProfile,saveState,
+      writeChartPreset,chartPresetKey,capturePreset,readChartPresets,CHART_STATE_STORAGE};
+"""
+    html = source[:index] + helpers + source[index:]
+    page.route(re.compile(r"^" + re.escape(URL) + r"(?:\?.*)?$"),
+               lambda route: route.fulfill(status=200, content_type="text/html; charset=utf-8", body=html))
+
+
+def device(browser, width, instrument=False):
     page = browser.new_page(viewport={"width": width, "height": 820}, locale="tr-TR")
     page.set_default_timeout(10000)
     page.route("**/*", lambda r: r.continue_() if r.request.url.startswith(URL) else r.abort())
     page.route_web_socket("**/*", lambda ws: None)
+    if instrument:
+        instrument_chart(page)
     page.goto(URL)
     open_profile(page)
     return page
@@ -136,8 +152,88 @@ def local_to_cloud(browser):
     print("PASS local profile preservation, registration privacy and mixed-case mobile retry")
 
 
+
+def cloud_workspace(browser, devices):
+    handle, password = "sync_" + secrets.token_hex(5), secrets.token_urlsafe(24)
+    desktop = device(browser, 1366, instrument=True)
+    desktop.on("dialog", lambda dialog: dialog.accept())
+    desktop.evaluate('''() => {
+        const {state,saveState,writeChartPreset,chartPresetKey,capturePreset}=workspaceTest;
+        state.favLists=[{id:'fl_cross',name:'ORTAK LİSTE',pairs:['ETHUSDT']}];
+        state.watchActiveId='fl_cross';
+        state.profile={name:'Local',email:'private@example.invalid'};
+        saveState();
+        writeChartPreset(chartPresetKey({kind:'layout',name:'Masaüstü düzeni'}),
+          {kind:'layout',name:'Masaüstü düzeni',snapshot:capturePreset('layout')});
+        localStorage.setItem('pusula.push.token','device-only-test');
+    }''')
+    authenticate(desktop, handle, password, register=True)
+    expect(desktop.locator("#accountWorkspaceStatus")).to_contain_text("Önce ana bilgisayar")
+    outgoing = []
+    desktop.on("request", lambda r: outgoing.append(r.post_data or "") if r.url.endswith("/v1/account/workspace") else None)
+    with desktop.expect_navigation(wait_until="domcontentloaded"):
+        desktop.click("[data-cloud-sync=seed]")
+    desktop.wait_for_function("accountWorkspace.active() && workspaceTest.account()")
+    assert any('ORTAK LİSTE' in body for body in outgoing)
+    assert not any('device-only-test' in body or 'private@example.invalid' in body for body in outgoing)
+
+    phone = browser.new_page(**devices["iPhone 13"], locale="tr-TR")
+    phone.set_default_timeout(15000)
+    phone.route("**/*", lambda r: r.continue_() if r.request.url.startswith(URL) else r.abort())
+    phone.route_web_socket("**/*", lambda ws: None)
+    instrument_chart(phone)
+    phone.goto(URL + "?hesap=giris")
+    phone.wait_for_selector("[data-account-form=login]")
+    phone.fill("[name=handle]", handle)
+    phone.fill("#accountLoginPassword", password)
+    with phone.expect_navigation(wait_until="domcontentloaded"):
+        phone.tap("[data-account-form=login] button[type=submit]")
+    phone.wait_for_function("accountWorkspace.active() && workspaceTest.account()")
+    assert phone.evaluate("workspaceTest.state.favLists[0].name") == "ORTAK LİSTE"
+    expect(phone.locator("#sideTitle-watch")).to_have_text("ORTAK LİSTE")
+    assert phone.evaluate("workspaceTest.readChartPresets().some(record=>record.name==='Masaüstü düzeni')")
+    assert not phone.evaluate("localStorage.getItem(workspaceTest.CHART_STATE_STORAGE)?.includes('ORTAK LİSTE')")
+    open_profile(phone)
+    check_fit(phone)
+    phone.evaluate("workspaceTest.state.favLists[0].name='TELEFONDAN';workspaceTest.saveState()")
+    phone.tap("[data-cloud-sync=apply]")
+    expect(phone.locator("#accountWorkspaceStatus")).to_contain_text("eşitlendi")
+    open_profile(desktop)
+    with desktop.expect_navigation(wait_until="domcontentloaded"):
+        desktop.click("[data-cloud-sync=apply]")
+    desktop.wait_for_function("accountWorkspace.active() && workspaceTest.account()")
+    assert desktop.evaluate("workspaceTest.state.favLists[0].name") == "TELEFONDAN"
+    assert desktop.evaluate("JSON.parse(localStorage.getItem(workspaceTest.CHART_STATE_STORAGE)).favLists[0].name") == "ORTAK LİSTE"
+
+    phone.context.set_offline(True)
+    phone.evaluate("workspaceTest.state.favLists[0].name='ÇEVRİMDIŞI TELEFON';workspaceTest.saveState()")
+    desktop.evaluate("workspaceTest.state.favLists[0].name='İKİNCİ MASAÜSTÜ';workspaceTest.saveState()")
+    open_profile(desktop)
+    desktop.click("[data-cloud-sync=apply]")
+    expect(desktop.locator("#accountWorkspaceStatus")).to_contain_text("eşitlendi")
+    phone.context.set_offline(False)
+    phone.tap("[data-cloud-sync=apply]")
+    expect(phone.locator("[data-cloud-sync=use-cloud]")).to_be_visible()
+    assert phone.evaluate("workspaceTest.state.favLists[0].name") == "ÇEVRİMDIŞI TELEFON"
+    phone.on("dialog",lambda dialog:dialog.accept())
+    with phone.expect_navigation(wait_until="domcontentloaded"):
+        phone.tap("[data-cloud-sync=use-cloud]")
+    phone.wait_for_function("accountWorkspace.active() && workspaceTest.account()")
+    assert phone.evaluate("workspaceTest.state.favLists[0].name") == "İKİNCİ MASAÜSTÜ"
+
+    desktop.click("[data-revoke]")
+    expect(desktop.locator("[data-revoke]")).to_have_count(0)
+    phone.goto(URL + "?hesap=giris")
+    phone.wait_for_selector("[data-account-form=login]")
+    assert not phone.evaluate("accountWorkspace.active() || sessionStorage.getItem('pusula_account_workspace_v1')")
+    phone.context.close()
+    desktop.context.close()
+    print("PASS desktop import, iPhone viewport, bidirectional data, local preservation, offline conflict and revocation")
+
+
 def run(browser, devices):
     local_to_cloud(browser)
+    cloud_workspace(browser, devices)
     handle, password = "istanbul_" + secrets.token_hex(5), " " + secrets.token_urlsafe(18) + " "
     desktop = device(browser, 1366)
     authenticate(desktop, handle, password, register=True)
