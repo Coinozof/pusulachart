@@ -617,12 +617,17 @@ def mobile_app_update_preserves_profile(browser, devices):
     expect(update).to_be_visible()
     phone.wait_for_function("accountWorkspace.active() && document.querySelector('#studioProfile').classList.contains('has-account')")
     key='pusula.chart-preset.v1.upgrade_pending'
+    # Keep the edit pending even if a periodic cloud sync runs during the tap.
+    workspace_url=URL+"v1/account/workspace"
+    phone.route(workspace_url, lambda route: route.abort())
     phone.evaluate("key => accountWorkspace.storage.setItem(key, '{}')",key)
+    phone.wait_for_function("accountWorkspace.dirty()")
     update.tap()
     expect(update).to_contain_text("eşitleme bitince")
     assert "old_release_fixture=1" in phone.url and "_pc_release=" not in phone.url
     phone.evaluate("key => accountWorkspace.storage.removeItem(key)",key)
     phone.wait_for_function("!accountWorkspace.dirty()")
+    phone.unroute(workspace_url)
     expect(update).to_have_text("Uygulamayı güncelle")
     with phone.expect_navigation(wait_until="domcontentloaded"):
         update.tap()
