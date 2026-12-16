@@ -63,7 +63,6 @@ window.PusulaAccountWorkspace = (() => {
       ['__proto__','constructor','prototype'].includes(key)?undefined:value);
     testRows=Array.isArray(chart.journal)?chart.journal.filter(row=>object(row) && row.source==='ai_sim'):[];
     testRevision=rev;
-    renderBotCountState();
     window.dispatchEvent(new Event('pusula-cloud-test-journal'));
   }
   if (boot) try {
@@ -360,7 +359,7 @@ window.PusulaAccountWorkspace = (() => {
     if (identity?.id===account.id && identity?.token===session.token) return;
     identity={id:account.id,handle:account.handle,token:session.token,expired};
     botResult=null; botWarning=''; botAt=null;
-    renderBotState(); renderBotPanel(); updateBotStatus();
+    renderBotState(); updateBotStatus();
     sync(active()?'auto':'open');
     clearInterval(checker);
     checker=setInterval(()=>{ if (active() && !document.hidden && navigator.onLine) sync(); },8000);
@@ -374,7 +373,7 @@ window.PusulaAccountWorkspace = (() => {
     botResult=null; botAt=null; botWarning='';
     window.dispatchEvent(new Event('pusula-cloud-radar-reset'));
     try { tab().removeItem(botOptKey); } catch {}
-    renderBotState(); renderBotPanel();
+    renderBotState();
     clearInterval(checker);
     clearTimeout(timer);
     switching=true;
@@ -439,13 +438,17 @@ window.PusulaAccountWorkspace = (() => {
     try { return Boolean(identity && !phone() && tab().getItem(botOptKey)===identity.id); }
     catch { return false; }
   };
-  const botMarkup=()=>phone() ? '' : `<div class="prof-card" id="accountBotSharing">
+  const botMarkup=()=>phone() ? `<details class="prof-card" id="accountBotPanel">
+    <summary>Masaüstü botları</summary>
+    <p class="account-note" data-bot-info role="status"></p><ul data-bot-list></ul>
+  </details>` : `<div class="prof-card" id="accountBotSharing">
     <strong>Botları telefonda izle</strong>
     <p class="account-note">Bu sekmede çalışan radar botlarının son durumunu kendi PusulaChart hesabınıza gönderir. Telefon botları yeniden başlatmaz.</p>
     <p class="account-note" role="status" id="accountBotSharingState"></p>
     <button class="btn line" type="button" data-cloud-bot="toggle"></button>
   </div>`;
   function renderBotState() {
+    if (phone()) { renderBotPanel(); return; }
     const box=document.getElementById('accountBotSharing');
     if (!box) return;
     const on=botPublishing();
@@ -457,21 +460,9 @@ window.PusulaAccountWorkspace = (() => {
   }
   const botText=(v,n)=>String(v??'').replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,n);
   const botStamp=at=>new Date(at).toLocaleString('tr-TR',{dateStyle:'short',timeStyle:'short'});
-  function renderBotCountState() {
-    const info=document.querySelector('#accountBotPanel [data-bot-count-info]');
-    if (!info || !phone()) return;
-    info.textContent=!identity ? 'Açık işlem sayıları girişten sonra görünür.'
-      : !active() ? 'Açık işlem sayıları için aynı bulut çalışma alanını açın.'
-      : testRows===null ? 'Açık işlem sayıları buluttan yükleniyor…'
-      : 'Bot düğmelerindeki sayılar, Test Et günlüğündeki açık işlemleri gösterir.';
-  }
   function renderBotPanel() {
     const panel=document.getElementById('accountBotPanel');
-    if (!panel) return;
-    panel.hidden=!phone();
-    document.documentElement.classList.toggle('cloud-bot-viewer',active() && phone());
-    panel.querySelector('[data-bot-refresh]').disabled=botBusy;
-    renderBotCountState();
+    if (!panel?.open) return;
     const info=panel.querySelector('[data-bot-info]');
     const list=panel.querySelector('[data-bot-list]');
     list.replaceChildren();
@@ -497,9 +488,9 @@ window.PusulaAccountWorkspace = (() => {
     const current=identity;
     const read=phone();
     const panel=document.getElementById('accountBotPanel');
-    if (read ? (!force && (!panel?.getClientRects().length || document.hidden)) : (!botPublishing() || !collectBots)) return;
+    if (read ? (!panel?.open || !panel.getClientRects().length || document.hidden) : (!botPublishing() || !collectBots)) return;
     botBusy=true;
-    renderBotState(); renderBotPanel();
+    renderBotState();
     try {
       if (read) {
         const result=await request('workspaceBotStatus');
@@ -520,7 +511,7 @@ window.PusulaAccountWorkspace = (() => {
       if (identity===current) botWarning=error.status===409 && !read?'Başka bir masaüstü oturumu bot durumunu gönderiyor.'
         :'Bot durumu güncellenemedi. Son kayıt varsa aşağıda gösteriliyor.';
     } finally {
-      botBusy=false; renderBotState(); renderBotPanel();
+      botBusy=false; renderBotState();
       if (botAgain) { botAgain=false; updateBotStatus(true); }
     }
   }
@@ -539,21 +530,15 @@ window.PusulaAccountWorkspace = (() => {
       await updateBotStatus(true);
     }
   }
-  function installBots(scanRoot,getBots) {
+  function installBots(getBots) {
     collectBots=getBots;
-    if (!scanRoot) return;
-    const panel=document.createElement('section');
-    panel.id='accountBotPanel';
-    panel.hidden=true;
-    panel.innerHTML='<header><strong>Masaüstü botları</strong><button type="button" class="btn line" data-bot-refresh>Yenile</button></header><p data-bot-info role="status"></p><p data-bot-count-info></p><ul data-bot-list></ul>';
-    scanRoot.prepend(panel);
-    panel.querySelector('[data-bot-refresh]').onclick=()=>{ sync(); updateBotStatus(true); };
-    const onRadar=()=>setTimeout(()=>{renderBotPanel();updateBotStatus();},0);
-    document.addEventListener('click',event=>{ if (event.target.closest?.('#pcMobRadarBtn')) onRadar(); });
-    document.addEventListener('visibilitychange',()=>{ if (!document.hidden) onRadar(); });
-    window.addEventListener('resize',renderBotPanel);
+    document.addEventListener('toggle',event=>{
+      if (event.target.id==='accountBotPanel' && event.target.open) updateBotStatus(true);
+    },true);
+    document.addEventListener('visibilitychange',()=>{
+      if (!document.hidden) updateBotStatus();
+    });
     setInterval(()=>updateBotStatus(),30000);
-    renderBotPanel();
   }
   const archive=Object.freeze({
     scope:()=>boot?.id||'',
