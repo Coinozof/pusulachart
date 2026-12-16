@@ -42063,6 +42063,10 @@ function renderJournalDashboard(trades) {
 }
 
 const journalTestFilters={scan:'',sym:'',side:'',status:''};
+const journalBotTag=value=>{
+  const tag=String(value || 'ARSI').trim();
+  return /^avwap[ -]+3x$/i.test(tag)?'AVWAP-3X':tag;
+};
 function renderJournalRows(trades, filterOpts=null) {
   const dateFormatter=new Intl.DateTimeFormat('tr-TR',{timeZone:state.set.tz,day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'});
   function timestamp(value) { return Number.isFinite(value) ? esc(dateFormatter.format(value)) : '—'; }
@@ -42088,7 +42092,7 @@ function renderJournalRows(trades, filterOpts=null) {
     const mark=isAiSim ? (liveAiMark ?? trade.mark ?? trade.entry) : paper ? paperTradeMark(trade) : onChart ? (bars.at(-1)?.c ?? trade.mark) : trade.mark;
     const dirDiff=trade.side==='SHORT' ? (trade.entry - mark) : (mark - trade.entry);
     const pnl=trade.status==='closed' ? trade.pnl : trade.status==='open' ? (isAiSim ? ((trade.realizedPartialPnl || 0) + dirDiff * (trade.qty || ((trade.value || 100) / (trade.entry || 1)))) : paper ? paperOpenPnl(trade,mark) : journalPnl(trade,mark)) : null;
-    const scanShort=isAiSim ? (trade.botTag || 'ARSI') : paper ? (paperTypeNames[trade.kind] || 'Deneme') : trade.source==='indicator' ? (trade.title || 'Göst').slice(0,10) : trade.source==='projection' ? 'L/S' : 'Elle';
+    const scanShort=isAiSim ? journalBotTag(trade.botTag) : paper ? (paperTypeNames[trade.kind] || 'Deneme') : trade.source==='indicator' ? (trade.title || 'Göst').slice(0,10) : trade.source==='projection' ? 'L/S' : 'Elle';
     const status=journalStatusLabel(trade);
     const statusTip=trade.reasonDetail || (trade.reason && !journalLabels[trade.reason] ? trade.reason : status);
     const unit=esc(trade.quote);
@@ -42276,12 +42280,13 @@ function renderJournal() {
   if (aiSimView) {
     if (typeof window.pcUpdateAiSimTrades === 'function') window.pcUpdateAiSimTrades();
     const aiRows=state.journal.flatMap((row,_jIdx)=>row && row.source==='ai_sim'?[{...row,_jIdx}]:[]);
-    const scanOf=(r)=>String(r.botTag || 'ARSI');
+    const scanOf=(r)=>journalBotTag(r.botTag);
     const symOf=(r)=>String(r.sym || '');
     const sideOf=(r)=>String(r.side || '');
     const statusOf=(r)=>journalStatusLabel(r);
     const uniqSort=(arr)=>[...new Set(arr.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'tr'));
-    const allScans=uniqSort(aiRows.map(scanOf));
+    const radarBots=(window.pcRadarAlarmBridge?.list() || []).map(row=>row?.bot).filter(Boolean).map(journalBotTag);
+    const allScans=uniqSort([...aiRows.map(scanOf),...radarBots]);
     const allSyms=uniqSort(aiRows.map(symOf));
     const allSides=uniqSort(aiRows.map(sideOf));
     const allStatuses=uniqSort(aiRows.map(statusOf));
@@ -42351,7 +42356,7 @@ function renderJournal() {
         ? 'Filtrelenen tüm işlemlerin toplamı (filtre temizlenince aylık moda döner)'
         : `${curMonthLabel} Aylık Sayaç (Yeni ay başladığında otomatik sıfırlanır)`;
     }
-    const filterOpts={ scans: allScans, syms: allSyms, sides: allSides, statuses: allStatuses, keepHeader: aiRows.length > 0 };
+    const filterOpts={ scans: allScans, syms: allSyms, sides: allSides, statuses: allStatuses, keepHeader: aiRows.length > 0 || allScans.length > 0 };
     writeJournalHtml(renderJournalRows(filteredRows, filterOpts));
     return;
   }
