@@ -267,6 +267,13 @@ window.PusulaAccountWorkspace = (() => {
     }
     return result;
   }
+  async function publishPendingTestRows(remote,head,current) {
+    if (phone()) return;
+    const patch=testOnlyPatch(remote,false);
+    if (!patch) return;
+    const saved=await request('workspaceSave',{revision:head.revision,data:patch.data});
+    if (identity===current) acceptJournal(patch.data,saved.revision);
+  }
   async function sync(mode='auto',version) {
     if (!identity || busy || switching) return;
     busy=true;
@@ -321,14 +328,7 @@ window.PusulaAccountWorkspace = (() => {
         pending=merged?'changes':'conflict';
         status=merged?'Diğer cihazda yeni değişiklikler var. Grafiği yenileyerek uygulayın.'
           :'Aynı kayıt iki cihazda değişti. Bir sürüm seçene kadar ikisi de korunuyor.';
-        if (mode==='auto' && !phone() && !document.hidden) {
-          const patch=testOnlyPatch(remote,false);
-          if (patch) {
-            const saved=await request('workspaceSave',{revision:head.revision,data:patch.data});
-            if (identity!==current) return;
-            acceptJournal(patch.data,saved.revision);
-          }
-        }
+        if (mode==='auto' && !document.hidden) await publishPendingTestRows(remote,head,current);
         return;
       }
       if (mode==='use-cloud' && changed) { enter(remote,head.revision,head.at); return; }
@@ -336,6 +336,7 @@ window.PusulaAccountWorkspace = (() => {
       if (!next) {
         pending='conflict';
         status='Aynı kayıt iki cihazda değişti. Bir sürüm seçin.';
+        if (mode==='apply') await publishPendingTestRows(remote,head,current);
         return;
       }
       // Persist exactly what was sent. Edits made while saving remain dirty.
