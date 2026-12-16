@@ -375,10 +375,10 @@ def desktop_bot_view(browser, devices):
     phone.goto(URL + "?hesap=giris")
     authenticate(phone, handle, password)
     assert not phone.evaluate("accountWorkspace.active()")
-    phone.keyboard.press("Escape")
-    phone.tap("#pcMobRadarBtn")
     bot_panel = phone.locator("#accountBotPanel")
     expect(bot_panel).to_be_visible()
+    expect(bot_panel.locator("[data-bot-info]")).not_to_be_visible()
+    bot_panel.locator("summary").tap()
     expect(bot_panel.locator("[data-bot-list]")).to_contain_text("Masaüstü AVWAP")
     expect(bot_panel).to_contain_text("ETHUSDT")
     assert phone.evaluate("window.pcRadarAlarmBridge.list().length") == 0
@@ -388,13 +388,15 @@ def desktop_bot_view(browser, devices):
         desktop.click("[data-cloud-bot=toggle]")
     assert stopped.value.ok
     expect(desktop.locator("#accountBotSharingState")).to_contain_text("kapalı")
+    bot_panel.locator("summary").tap()
+    expect(bot_panel.locator("[data-bot-info]")).not_to_be_visible()
     with phone.expect_response(lambda r: r.url.endswith("/v1/account/workspace") and (r.request.post_data_json or {}).get("action") == "workspaceBotStatus") as refreshed:
-        phone.locator("[data-bot-refresh]").click()
+        bot_panel.locator("summary").tap()
     assert refreshed.value.json() == {"at": None, "fresh": False, "bots": []}
     expect(bot_panel).to_contain_text("Henüz masaüstünden bot durumu gelmedi")
     phone.context.close()
     desktop.context.close()
-    print("PASS existing desktop bot shows in iPhone radar without creating a mobile bot or exporting its webhook")
+    print("PASS existing desktop bot status opens in iPhone profile without creating a mobile bot or exporting its webhook")
 
 
 def mobile_radar_open_counts(browser, devices):
@@ -423,9 +425,8 @@ def mobile_radar_open_counts(browser, devices):
     phone.route_web_socket("**/*", lambda ws: None)
     phone.goto(URL)
     phone.tap("#pcMobRadarBtn")
-    expect(phone.locator("#accountBotPanel")).to_be_visible()
+    expect(phone.locator("#marketScanner #accountBotPanel, #marketScanner [data-bot-refresh]")).to_have_count(0)
     expect(phone.locator("#scAvwap3xPerfCnt")).to_have_text("—")
-    expect(phone.locator("[data-bot-count-info]")).to_contain_text("girişten sonra")
 
     phone.goto(URL+"?hesap=giris")
     phone.wait_for_selector("[data-account-form=login]")
@@ -434,10 +435,10 @@ def mobile_radar_open_counts(browser, devices):
     with phone.expect_navigation(wait_until="domcontentloaded"):
         phone.tap("[data-account-form=login] button[type=submit]")
     phone.wait_for_function("accountWorkspace.active() && PusulaAccountWorkspace.readTestJournal() !== null")
-    if not phone.locator("#accountBotPanel").is_visible():
+    if not phone.locator("#scAvwap3xPerfCnt").is_visible():
         phone.tap("#pcMobRadarBtn")
-    expect(phone.locator("#scAvwap3xPerfCnt")).to_be_visible()
-    expect(phone.locator("[data-bot-count-info]")).to_contain_text("Test Et")
+    expect(phone.locator("#scAvwap3xPerfCnt")).to_be_in_viewport()
+    expect(phone.locator("#marketScanner #accountBotPanel, #marketScanner [data-bot-refresh]")).to_have_count(0)
     for page in (desktop, phone):
         expect(page.locator("[data-radar-open-count]")).to_have_text(["1","1","1","1","1","2","1","1"])
     desktop.bring_to_front()
