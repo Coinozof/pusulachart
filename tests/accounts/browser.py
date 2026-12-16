@@ -491,11 +491,6 @@ def shared_journal_daily_profit(browser, devices):
     with phone.expect_navigation(wait_until="domcontentloaded"):
         phone.tap("[data-account-form=login] button[type=submit]")
     phone.wait_for_function("PusulaAccountWorkspace.readJournalReport()?.rows.length===4")
-    # The phone may still have an older in-memory journal or chart settings.
-    phone.evaluate('''() => {
-      workspaceTest.state.journal=workspaceTest.state.journal.filter(row=>row.id==='calendar_sim');
-      workspaceTest.state.set.tz='UTC';
-    }''')
     selector='[data-j-day="2026-12-16"]'
     for page in (phone,desktop):
         page.evaluate("workspaceTest.setDockPanel('journal',true)")
@@ -505,6 +500,20 @@ def shared_journal_daily_profit(browser, devices):
         expect(page.locator('[data-j-day="2026-12-15"]')).to_have_attribute("data-j-net","0,00")
         expect(page.locator("#j-unit")).to_have_value("USD")
 
+    # Simulate stale in-memory data only during the render, not during a real
+    # workspace save; otherwise a later test may upload fixture deletions.
+    phone.evaluate("""() => {
+      const {state}=workspaceTest, journal=state.journal, tz=state.set.tz;
+      try {
+        state.journal=journal.filter(row=>row.id==='calendar_sim');
+        state.set.tz='UTC';
+        dispatchEvent(new Event('pusula-cloud-test-journal'));
+      } finally {
+        state.journal=journal;
+        state.set.tz=tz;
+      }
+    }""")
+    expect(phone.locator(selector)).to_have_attribute("data-j-net","+150,00")
     desktop.bring_to_front()
     open_profile(desktop)
     desktop.evaluate('''() => {
