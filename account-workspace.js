@@ -63,6 +63,7 @@ window.PusulaAccountWorkspace = (() => {
       ['__proto__','constructor','prototype'].includes(key)?undefined:value);
     testRows=Array.isArray(chart.journal)?chart.journal.filter(row=>object(row) && row.source==='ai_sim'):[];
     testRevision=rev;
+    renderBotCountState();
     window.dispatchEvent(new Event('pusula-cloud-test-journal'));
   }
   if (boot) try {
@@ -371,6 +372,7 @@ window.PusulaAccountWorkspace = (() => {
     status=''; importNotice=''; testRevision=null; testRows=null;
     try { tab().removeItem(importNoticeKey); } catch {}
     botResult=null; botAt=null; botWarning='';
+    window.dispatchEvent(new Event('pusula-cloud-radar-reset'));
     try { tab().removeItem(botOptKey); } catch {}
     renderBotState(); renderBotPanel();
     clearInterval(checker);
@@ -455,12 +457,21 @@ window.PusulaAccountWorkspace = (() => {
   }
   const botText=(v,n)=>String(v??'').replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,n);
   const botStamp=at=>new Date(at).toLocaleString('tr-TR',{dateStyle:'short',timeStyle:'short'});
+  function renderBotCountState() {
+    const info=document.querySelector('#accountBotPanel [data-bot-count-info]');
+    if (!info || !phone()) return;
+    info.textContent=!identity ? 'Açık işlem sayıları girişten sonra görünür.'
+      : !active() ? 'Açık işlem sayıları için aynı bulut çalışma alanını açın.'
+      : testRows===null ? 'Açık işlem sayıları buluttan yükleniyor…'
+      : 'Bot düğmelerindeki sayılar, Test Et günlüğündeki açık işlemleri gösterir.';
+  }
   function renderBotPanel() {
     const panel=document.getElementById('accountBotPanel');
     if (!panel) return;
     panel.hidden=!phone();
     document.documentElement.classList.toggle('cloud-bot-viewer',active() && phone());
     panel.querySelector('[data-bot-refresh]').disabled=botBusy;
+    renderBotCountState();
     const info=panel.querySelector('[data-bot-info]');
     const list=panel.querySelector('[data-bot-list]');
     list.replaceChildren();
@@ -490,8 +501,10 @@ window.PusulaAccountWorkspace = (() => {
     botBusy=true;
     renderBotState(); renderBotPanel();
     try {
-      if (read) botResult=await request('workspaceBotStatus');
-      else {
+      if (read) {
+        const result=await request('workspaceBotStatus');
+        if (identity===current) botResult=result;
+      } else {
         const bots=collectBots().filter(bot=>bot && (bot.bot||bot.aiEnabled)).slice(0,60).map(bot=>({
           id:botText(bot.id,64),name:botText(bot.name||bot.botLabel||bot.bot||'Bot',80),
           type:botText(bot.botLabel||bot.bot||'AI',60),
@@ -502,7 +515,7 @@ window.PusulaAccountWorkspace = (() => {
         })).filter(bot=>bot.id);
         botAt=(await request('workspaceBotReport',{bots})).at;
       }
-      botWarning='';
+      if (identity===current) botWarning='';
     } catch (error) {
       if (identity===current) botWarning=error.status===409 && !read?'Başka bir masaüstü oturumu bot durumunu gönderiyor.'
         :'Bot durumu güncellenemedi. Son kayıt varsa aşağıda gösteriliyor.';
@@ -532,9 +545,9 @@ window.PusulaAccountWorkspace = (() => {
     const panel=document.createElement('section');
     panel.id='accountBotPanel';
     panel.hidden=true;
-    panel.innerHTML='<header><strong>Masaüstü botları</strong><button type="button" class="btn line" data-bot-refresh>Yenile</button></header><p data-bot-info role="status"></p><ul data-bot-list></ul>';
+    panel.innerHTML='<header><strong>Masaüstü botları</strong><button type="button" class="btn line" data-bot-refresh>Yenile</button></header><p data-bot-info role="status"></p><p data-bot-count-info></p><ul data-bot-list></ul>';
     scanRoot.prepend(panel);
-    panel.querySelector('[data-bot-refresh]').onclick=()=>updateBotStatus(true);
+    panel.querySelector('[data-bot-refresh]').onclick=()=>{ sync(); updateBotStatus(true); };
     const onRadar=()=>setTimeout(()=>{renderBotPanel();updateBotStatus();},0);
     document.addEventListener('click',event=>{ if (event.target.closest?.('#pcMobRadarBtn')) onRadar(); });
     document.addEventListener('visibilitychange',()=>{ if (!document.hidden) onRadar(); });
@@ -676,7 +689,7 @@ window.PusulaAccountWorkspace = (() => {
     }
   };
   return {storage,layoutsKey,active,dirty,markup,render,control,setIdentity,close,mobileSession,canApplyAutomatically(check){ idle=check; },setLiveAdapter(adapter){live=adapter;},
-    archive,botMarkup,renderBotState,toggleBots,installBots,readTestJournal:()=>active() && phone()?testRows:null,viewer:()=>active() && phone(),
+    archive,botMarkup,renderBotState,toggleBots,installBots,readTestJournal:()=>identity && active() && phone()?testRows:null,viewer:()=>active() && phone(),
     legacy(holder) {
       if (!holder) return;
       legacy=JSON.stringify({layouts:holder.layouts,activeLayoutId:holder.activeLayoutId,autoSync:holder.autoSync});
