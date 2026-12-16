@@ -7,6 +7,31 @@ const attemptWindow = 15 * 60 * 1000;
 const random = bytes => randomBytes(bytes).toString('hex');
 const digest = value => createHash('sha256').update(value).digest('hex');
 const fail = (status, error) => Response.json({error}, {status});
+// Keep normal login bodies small. Workspace snapshots are bounded before JSON parsing.
+const workspaceLimit = 768 * 1024;
+const workspaceActions = new Set(['workspaceGet','workspaceSave','workspaceHistory','workspaceRestore']);
+const workspaceKeys = new Set([
+  'pusula_terminal_v5','pusula.chart-autosave.v1','pusula.cloud-layouts.v1',
+  'pusulachart_custom_colors','pusulachart-replay-v1','pusulachart_strat_prefs_v1',
+  'pusulachart_scan_col_tfs_v1','pusulachart_radar_alarms_v3','pusulachart_scan_col_widths_v2'
+]);
+const isWorkspaceKey = key => workspaceKeys.has(key) ||
+  (key.length <= 250 && key.startsWith('pusula.chart-preset.v1.'));
+function validWorkspace(data) {
+  if (!data || typeof data!=='object' || Array.isArray(data)) return false;
+  const entries=Object.entries(data);
+  return entries.length<=400 && entries.every(([key,value])=>{
+    if (!isWorkspaceKey(key) || typeof value!=='string') return false;
+    try {
+      const decoded=JSON.parse(value, (name,val)=>{
+        if (['__proto__','prototype','constructor'].includes(name)) throw Error();
+        return val;
+      });
+      return (decoded!==null && typeof decoded==='object') ||
+        (decoded===null && key.startsWith('pusula.chart-preset.v1.'));
+    } catch { return false; }
+  });
+}
 const actions = new Set(['register','login','session','profile','password','revoke','logout','logoutAll','delete']);
 const isPassword = value => typeof value==='string' && value.length<=128 && [...value].length>=15;
 const text = (value,max) => typeof value==='string' && value.trim() && value.length<=max && !/[\u0000-\u001f\u007f]/u.test(value);
@@ -15,28 +40,37 @@ const derive = (password,salt) => new Promise((resolve,reject)=>{
   scrypt(password,salt,32,{N:32768,r:8,p:3,maxmem:64*1024*1024},(err,bytes)=>err ? reject(err) : resolve(bytes));
 });
 
-async function readBody(request) {
-  if (!request.body || Number(request.headers.get('Content-Length'))>4096) return null;
-  const reader=request.body.getReader(), bytes=new Uint8Array(4096);
+async function readBody(request,limit=4096) {
+  if (!request.body || Number(request.headers.get('Content-Length'))>limit) return null;
+  const reader=request.body.getReader(), chunks=[];
   let length=0;
   for (;;) {
     const {done,value}=await reader.read();
     if (done) break;
-    if (length+value.length>bytes.length) { await reader.cancel(); return null; }
-    bytes.set(value,length);
     length+=value.length;
+    if (length>limit) { await reader.cancel(); return null; }
+    chunks.push(value);
   }
-  return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes.subarray(0,length)));
+  const bytes=chunks.length===1 ? chunks[0] : new Uint8Array(length);
+  if (chunks.length>1) {
+    let offset=0;
+    for (const chunk of chunks) { bytes.set(chunk,offset); offset+=chunk.length; }
+  }
+  return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
 }
 
 async function route(request,env) {
-  if (new URL(request.url).pathname!=='/v1/account') return fail(404,'not_found');
+  const path=new URL(request.url).pathname;
+  const workspace=path==='/v1/account/workspace';
+  if (!workspace && path!=='/v1/account') return fail(404,'not_found');
   if (request.method==='OPTIONS') return new Response(null,{status:204});
   if (request.method!=='POST') return fail(405,'method');
   if (request.headers.get('Content-Type')?.split(';')[0].trim()!=='application/json') return fail(415,'content_type');
+  if (workspace && !/^Bearer [0-9a-f]{64}$/.test(request.headers.get('Authorization')||'')) return fail(401,'expired');
   let data;
-  try { data=await readBody(request); } catch { return fail(400,'invalid'); }
-  if (!data || !actions.has(data.action) || typeof data.handle!=='string') return fail(400,'invalid');
+  try { data=await readBody(request,workspace ? workspaceLimit : 4096); } catch { return fail(400,'invalid'); }
+  if (workspace && data===null) return fail(413,'workspace_size');
+  if (!data || !(workspace ? workspaceActions : actions).has(data.action) || typeof data.handle!=='string') return fail(400,'invalid');
   const handle=data.handle.trim().toLowerCase();
   if (!/^[a-z][a-z0-9_]{3,29}$/.test(handle)) return fail(400,'handle');
   const {action}=data;
@@ -78,6 +112,7 @@ export class AccountStore {
     this.sql.exec('CREATE TABLE IF NOT EXISTS account (id TEXT PRIMARY KEY, name TEXT, color TEXT, created INTEGER, salt TEXT, verifier TEXT)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, hash TEXT UNIQUE, device TEXT, created INTEGER, expires INTEGER)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS attempts (at INTEGER)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS account_workspace (revision INTEGER PRIMARY KEY, at INTEGER NOT NULL, data TEXT NOT NULL)');
   }
   one(query,...args) {return this.sql.exec(query,...args).toArray()[0];}
   async fetch(request) {
@@ -96,6 +131,7 @@ export class AccountStore {
     const session=this.one('SELECT id FROM sessions WHERE hash=?',key);
     const creating=action==='register', entering=action==='login' || creating;
     if (!entering && (!existing || !session)) return fail(401,'expired');
+    if (workspaceActions.has(action)) return this.workspace(data,now);
     if (creating && existing) return fail(409,'taken');
     if ((creating || action==='profile') && !validProfile(data)) return fail(400,'profile');
     if (creating && !isPassword(password)) return fail(400,'password');
@@ -126,8 +162,11 @@ export class AccountStore {
       }
     }
     if (action==='delete') {
-      sql.exec('DELETE FROM sessions');
-      sql.exec('DELETE FROM account');
+      this.ctx.storage.transactionSync(()=>{
+        sql.exec('DELETE FROM sessions');
+        sql.exec('DELETE FROM account_workspace');
+        sql.exec('DELETE FROM account');
+      });
       return Response.json({signedOut:true});
     }
     if (action==='logout' || action==='logoutAll') {
@@ -150,5 +189,34 @@ export class AccountStore {
     const account=this.one('SELECT id,name,color,created AS createdAt FROM account');
     const devices=sql.exec('SELECT id,device,created,expires,hash=? AS current FROM sessions ORDER BY created DESC',key).toArray();
     return Response.json({account:{...account,handle},devices,token});
+  }
+  workspace(data,now) {
+    const sql=this.sql;
+    const head=this.one('SELECT revision,at FROM account_workspace ORDER BY revision DESC LIMIT 1');
+    const revision=head?.revision||0;
+    const snapshot=(known)=>Response.json({revision,at:head?.at||null,
+      ...(known!==revision ? {data:revision ? JSON.parse(this.one('SELECT data FROM account_workspace WHERE revision=?',revision).data) : null} : {})});
+    if (data.action==='workspaceGet') return snapshot(data.revision);
+    if (data.action==='workspaceHistory') {
+      return Response.json({versions:sql.exec('SELECT revision,at FROM account_workspace ORDER BY revision DESC').toArray()});
+    }
+    if (data.revision!==revision) return fail(409,'workspace_conflict');
+    let stored;
+    if (data.action==='workspaceRestore') {
+      if (!Number.isSafeInteger(data.version)) return fail(400,'invalid');
+      const old=this.one('SELECT data FROM account_workspace WHERE revision=?',data.version);
+      if (!old) return fail(404,'not_found');
+      stored=old.data;
+    } else {
+      if (!validWorkspace(data.data)) return fail(400,'workspace_data');
+      stored=JSON.stringify(data.data);
+    }
+    const current=revision ? this.one('SELECT data FROM account_workspace WHERE revision=?',revision).data : null;
+    if (stored===current) return Response.json({revision,at:head.at});
+    this.ctx.storage.transactionSync(()=>{
+      sql.exec('INSERT INTO account_workspace VALUES (?,?,?)',revision+1,now,stored);
+      sql.exec('DELETE FROM account_workspace WHERE revision<=?',revision+1-8);
+    });
+    return Response.json({revision:revision+1,at:now});
   }
 }
