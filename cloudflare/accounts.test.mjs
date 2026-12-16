@@ -86,3 +86,12 @@ test('Request limits and input checks',async t=>{
   assert.equal((await post(badLogin)).status,429);
   assert.equal((await post(JSON.stringify({handle:fixture.handle,action:'session'}),auth)).status,200);
 });
+
+test('Exercise the release check and remove its temporary account in workerd', async t=>{
+  const { verifyAccounts } = await import('./accounts.verify.mjs');
+  const mf = new Miniflare({modules:true,scriptPath:'accounts.mjs',compatibilityDate:'2026-03-01',
+    compatibilityFlags:['nodejs_compat'],bindings:{APP_ORIGIN:origin},
+    durableObjects:{ACCOUNTS:{className:'AccountStore',useSQLite:true}}});
+  t.after(()=>mf.dispose());
+  await verifyAccounts((url,opts)=>mf.dispatchFetch(url,opts));
+});
