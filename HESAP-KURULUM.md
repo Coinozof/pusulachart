@@ -1,12 +1,12 @@
 # PusulaChart kullanıcı hesapları
 
-Masaüstünde profil simgesi → **Profil ayarları**, telefonda **Ayarlar → Profil** yolunu açın. **Hesap oluştur** bölümünde kullanıcı adı, görünen ad ve parola belirleyin. Başka bir cihazda **Giriş yap** bölümüne aynı kullanıcı adı ve parolayı girin.
+Masaüstünde profil simgesi → **Profil ayarları**, telefonda **Ayarlar → Profil** yolunu açın. **Hesap oluştur** bölümünde kullanıcı adı, görünen ad ve parola belirleyin. Başka bir cihazda [Giriş yap](https://coinozof.github.io/pusulachart/?hesap=giris) bölümüne aynı kullanıcı adı ve parolayı girin. Bilgisayarda görünen adın altındaki @ ile başlayan kullanıcı adını kullanın. Baştaki @ işareti isteğe bağlıdır. Telefon klavyesinin eklediği baştaki ve sondaki boşluklar kullanıcı adından kaldırılır. Parola yazıldığı gibi değerlendirilir.
 
 - Kullanıcı adı 4–30 karakterdir. İngilizce harfle başlar, rakam ve alt çizgi içerebilir. Büyük ve küçük harfler aynı hesaba gider. Görünen ad değiştirilebilir.
 - Parola 15–128 karakterdir. E-posta adresi istenmez. Unutulan parola için kurtarma hizmeti yoktur. Parola yöneticisi kullanın.
 - Hesap bilgileri ve avatar rengi sunucuda tutulur. **Açık oturumlar** altında cihazları görüntüleyebilir, tek bir oturumu veya tümünü kapatabilirsiniz. Parola değişikliği tüm oturumları sonlandırır.
 - Grafik verileri, yerleşimler ve diğer tarayıcı ayarları cihazda kalır. Cihazı paylaşan kişiler aynı tarayıcının yerel verilerini görebilir. Özel kullanım için ayrı tarayıcı profilleri kullanın.
-- **Bu cihazdaki eski profiller ve yedekler** eski yerel sisteme erişir. Açık bir yerel profil varsa önce çıkış yapın. Eski kayıtlar ve yedekler bir bulut hesabında kimlik doğrulaması yapamaz. Yeni hesap oluşturmak eski kayıtları yüklemez veya silmez.
+- **Bu cihazdaki eski profiller ve yedekler** eski yerel sisteme erişir. Açık bir yerel profil varsa **Bulut hesabına giriş yap** veya **Hesap oluştur** düğmesini kullanın. Eski kayıtlar ve yedekler bir bulut hesabında kimlik doğrulaması yapamaz. Yeni hesap oluşturmak eski kayıtları yüklemez veya silmez.
 
 ## Yerel doğrulama
 

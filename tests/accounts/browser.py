@@ -4,7 +4,7 @@ import secrets
 import shutil
 from playwright.sync_api import sync_playwright
 
-URL = "http://127.0.0.1:8789/"
+URL = "http://127.0.0.1:" + str(int(os.getenv("PORT", "8789"))) + "/"
 
 
 def open_profile(page):
@@ -50,13 +50,51 @@ def device(browser, width):
     return page
 
 
-def run(browser):
-    handle, password = "test_" + secrets.token_hex(5), secrets.token_urlsafe(18)
+def mobile_login(browser, devices, handle, password):
+    for name in ("iPhone 13", "Pixel 5"):
+        phone = browser.new_page(**devices[name], locale="tr-TR")
+        phone.set_default_timeout(10000)
+        phone.route("**/*", lambda r: r.continue_() if r.request.url.startswith(URL) else r.abort())
+        phone.route_web_socket("**/*", lambda ws: None)
+        # A signed-in local profile must never block the cross-device login link.
+        phone.add_init_script("""localStorage.setItem('pusulachart_session_v1','local@example.invalid');
+            localStorage.setItem('pusulachart_accounts_v1',JSON.stringify([{email:'local@example.invalid',name:'Yerel'}]));""")
+        if name == "iPhone 13":
+            phone.goto(URL + "?hesap=giris")
+        else:
+            phone.goto(URL)
+            phone.tap("#pcMobSettingsBtn")
+            phone.tap("[data-mact=profile]")
+            phone.tap("[data-account-tab=login]")
+        phone.wait_for_selector("[data-account-form=login]")
+        check_fit(phone)
+        field = "[data-account-form=login] [name=handle]"
+        submit = "[data-account-form=login] [type=submit]"
+        phone.fill(field, "local@example.invalid")
+        phone.tap(submit)
+        phone.wait_for_selector('#accountStatus:has-text("E-posta")')
+        phone.fill(field, "  @" + handle.replace("i", "İ" if name == "iPhone 13" else "ı") + " ")
+        phone.fill("#accountLoginPassword", password)
+        phone.tap("[data-password-toggle]")
+        assert phone.get_attribute("#accountLoginPassword", "type") == "text"
+        phone.tap(submit)
+        phone.wait_for_selector("#accountDevices")
+        assert phone.inner_text("#profStudioRoot .prof-hero-sub") == "@" + handle
+        assert "local@example.invalid" in phone.evaluate("localStorage.getItem('pusulachart_accounts_v1')")
+        phone.tap("[data-account=logout]")
+        phone.wait_for_selector("[data-account-form=login]")
+        phone.context.close()
+    print("PASS touch login, legacy profile, email guidance, password visibility, @, whitespace and Turkish I")
+
+
+def run(browser, devices):
+    handle, password = "istanbul_" + secrets.token_hex(5), " " + secrets.token_urlsafe(18) + " "
     desktop = device(browser, 1366)
     authenticate(desktop, handle, password, register=True)
     desktop.fill("[data-account-form=profile] [name=name]", "Ada Deniz")
     desktop.click("[data-account-form=profile] button")
     desktop.wait_for_selector('#profStudioRoot .prof-hero-name:has-text("Ada Deniz")')
+    mobile_login(browser, devices, handle, password)
     phone = device(browser, 390)
     authenticate(phone, handle, password)
     assert phone.inner_text("#profStudioRoot .prof-hero-name") == "Ada Deniz"
@@ -94,6 +132,6 @@ if __name__ == "__main__":
     with sync_playwright() as playwright:
         chromium = playwright.chromium.launch(executable_path=os.getenv("CHROMIUM") or shutil.which("chromium"))
         try:
-            run(chromium)
+            run(chromium, playwright.devices)
         finally:
             chromium.close()

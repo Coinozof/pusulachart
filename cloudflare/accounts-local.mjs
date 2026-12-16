@@ -21,7 +21,7 @@ const server=createServer(async(req,res)=>{
       res.writeHead(response.status,{'Content-Type':'application/json','Cache-Control':'no-store'});
       return res.end(await response.text());
     }
-    if(req.url==='/' && req.method==='GET'){
+    if(req.url.split('?')[0]==='/' && req.method==='GET'){
       const html=await readFile(new URL('../index.html',import.meta.url));
       return res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(html);
     }
