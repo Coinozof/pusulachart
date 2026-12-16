@@ -33,6 +33,12 @@ Radar düğmelerindeki açık işlem sayıları ayrı olarak bulut çalışma al
 
 Telefonla paylaşılan durum özeti, botun webhook adresini veya bağlantı anahtarlarını içermez. Kişisel webhook ayarları bu cihazda kalır. Paylaşımı durdurmak için aynı masaüstü sekmesinde Profil'deki paylaşımı kapatın.
 
+## Telefonda uygulama güncellemesi
+
+Yeni sürüm hazır olduğunda telefonda **Uygulamayı güncelle** düğmesi görünür. Düğme uygulamayı aynı adreste yeniden açar. Profil bilgilerini, oturumu, cihazdaki kayıtları ve bulut çalışma alanını silmez. Eşitlenmemiş değişiklik varsa önce eşitlemenin tamamlanmasını bekleyin.
+
+Arayüz sürümü yayımlandığında `index.html` başındaki `pusula-release` değerini (UTC, YYYYMMDDHHmm) ileri alın. Bu kontrol yalnızca HTML başlığını okur; hesap verilerini değiştirmez.
+
 ## Yerel doğrulama
 
 Node.js 24 ve npm ile depo kökünden çalıştırın.
