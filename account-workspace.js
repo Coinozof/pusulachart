@@ -140,6 +140,14 @@ window.PusulaAccountWorkspace = (() => {
   const journalOf=chart=>Array.isArray(chart.journal)?chart.journal:[];
   const isTestRow=row=>object(row) && row.source==='ai_sim' && typeof row.id==='string' &&
     row.id && typeof row.sym==='string' && row.sym && ['open','closed'].includes(row.status);
+  // An open row can already exist in the cloud after a partial save without
+  // being in this tab's workspace base. Accept its terminal state only for the
+  // same position and sizing; never replace a remote closure or resurrect a deletion.
+  const isSameTestClosure=(original,row,remote)=>isTestRow(remote) && remote.status==='open' &&
+    (!original || original.status==='open') && row.status==='closed' &&
+    Number.isFinite(row.entryAt) && row.entryAt>0 && Number.isFinite(row.t) &&
+    row.t>=row.entryAt && Number.isFinite(row.pnl) &&
+    ['sym','side','entryAt','tf','botTag','entry','qty','value','realizedPartialPnl'].every(key=>eq(row[key],remote[key]));
   // Start with the server's snapshot. Only independently attributable Test Et rows
   // may be added or advanced; an unresolved edit in any other field stays put.
   function testOnlyPatch(remote,importLocal) {
@@ -158,7 +166,8 @@ window.PusulaAccountWorkspace = (() => {
       const original=before.get(row.id);
       const index=positions.get(row.id);
       if (index===undefined && !original) add(row);
-      else if (!importLocal && original && index!==undefined && eq(rows[index],original) && !eq(row,original)) {
+      else if (!importLocal && index!==undefined &&
+          ((original && eq(rows[index],original) && !eq(row,original)) || isSameTestClosure(original,row,rows[index]))) {
         rows[index]=row;
         count++;
       }
@@ -258,6 +267,13 @@ window.PusulaAccountWorkspace = (() => {
     }
     return result;
   }
+  async function publishPendingTestRows(remote,head,current) {
+    if (phone()) return;
+    const patch=testOnlyPatch(remote,false);
+    if (!patch) return;
+    const saved=await request('workspaceSave',{revision:head.revision,data:patch.data});
+    if (identity===current) acceptJournal(patch.data,saved.revision);
+  }
   async function sync(mode='auto',version) {
     if (!identity || busy || switching) return;
     busy=true;
@@ -312,10 +328,7 @@ window.PusulaAccountWorkspace = (() => {
         pending=merged?'changes':'conflict';
         status=merged?'Diğer cihazda yeni değişiklikler var. Grafiği yenileyerek uygulayın.'
           :'Aynı kayıt iki cihazda değişti. Bir sürüm seçene kadar ikisi de korunuyor.';
-        if (mode==='auto' && !merged && !phone() && !document.hidden) {
-          const patch=testOnlyPatch(remote,false);
-          if (patch) await request('workspaceSave',{revision:head.revision,data:patch.data});
-        }
+        if (mode==='auto' && !document.hidden) await publishPendingTestRows(remote,head,current);
         return;
       }
       if (mode==='use-cloud' && changed) { enter(remote,head.revision,head.at); return; }
@@ -323,6 +336,7 @@ window.PusulaAccountWorkspace = (() => {
       if (!next) {
         pending='conflict';
         status='Aynı kayıt iki cihazda değişti. Bir sürüm seçin.';
+        if (mode==='apply') await publishPendingTestRows(remote,head,current);
         return;
       }
       // Persist exactly what was sent. Edits made while saving remain dirty.
