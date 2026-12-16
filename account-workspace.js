@@ -2,6 +2,8 @@
 'use strict';
 window.PusulaAccountWorkspace = (() => {
   const chartKey='pusula_terminal_v5', layoutsKey='pusula.cloud-layouts.v1';
+  const workspaceBytes=4*1024*1024;
+  const mib=bytes=>(bytes/(1024*1024)).toLocaleString('tr-TR',{maximumFractionDigits:2});
   const prefix='pusula.chart-preset.v1.', cacheKey='pusula_account_workspace_v1';
   const sessionKey='pusula_account_session_v1', importNoticeKey='pusula_account_test_import_note_v1';
   const keys=new Set([
@@ -95,7 +97,20 @@ window.PusulaAccountWorkspace = (() => {
     get length() { return active()?Object.keys(data).length:native().length; }
   };
   function saveTab(next={data,revision,at,...(dirty()?{base}:{})}) {
-    tab().setItem(cacheKey,JSON.stringify({id:identity?.id||boot.id,handle:identity?.handle||boot.handle,...next}));
+    try {
+      tab().setItem(cacheKey,JSON.stringify({id:identity?.id||boot.id,handle:identity?.handle||boot.handle,...next}));
+    } catch (error) {
+      if (error?.name!=='QuotaExceededError') throw error;
+      throw Object.assign(Error('Bu tarayıcıda sekme depolama alanı yetersiz. Yerel veriler silinmedi.'),{workspaceMessage:true});
+    }
+  }
+  function verifySeedFits(seed) {
+    const previous=tab().getItem(cacheKey);
+    // A rev-0 entry cannot activate the account workspace on page load.
+    // Test the actual browser quota before creating a new cloud revision.
+    saveTab({data:seed,revision:0,at:9999999999999});
+    if (previous===null) tab().removeItem(cacheKey);
+    else tab().setItem(cacheKey,previous);
   }
   function queue(delay) {
     if (!active() || switching || timer) return;
@@ -137,7 +152,11 @@ window.PusulaAccountWorkspace = (() => {
   async function request(action,values={}) {
     const current=identity;
     const body=JSON.stringify({action,handle:current.handle,...values});
-    if (new TextEncoder().encode(body).byteLength>768*1024) throw Error('Çalışma alanı 768 KiB sınırını aşıyor. Veriler silinmedi.');
+    const bytes=new TextEncoder().encode(body).byteLength;
+    if (bytes>workspaceBytes) throw Object.assign(
+      Error('Çalışma alanı '+mib(bytes)+' MiB; aktarım sınırı '+mib(workspaceBytes)+' MiB. Yerel veriler silinmedi.'),
+      {workspaceMessage:true});
+    if (action==='workspaceSave' && values.revision===0 && !active()) verifySeedFits(values.data);
     const response=await fetch(fixedEndpoint,{
       method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+current.token},
       credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',
@@ -304,7 +323,7 @@ window.PusulaAccountWorkspace = (() => {
       if (dirty()) queue(1000);
     } catch (error) {
       if (identity===current && mode==='import-test') importNotice='Kopyalama doğrulanamadı; yerel kayıtlar silinmedi.';
-      if (identity===current) status=error.status || error.message?.startsWith('Çalışma alanı 768')
+      if (identity===current) status=error.status || error.workspaceMessage
         ? error.message : 'Eşitleme yapılamadı. Bu sekmedeki değişiklikler korunuyor; yeniden deneyin.';
     } finally { busy=false; render(); }
   }
