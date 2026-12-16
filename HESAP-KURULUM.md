@@ -25,6 +25,8 @@ Yerel sunucu çalışırken Python Playwright ve Chromium kurulu bir ortamda iki
 
 ## Yayın sırası
 
+GitHub Actions üzerinden dağıtım ve canlı doğrulama için [Pusula Hesap dağıtımı](cloudflare/HESAP-DAGITIM.md) adımlarını izleyin. Aşağıdaki komutlar doğrudan Wrangler ile dağıtım içindir.
+
 GitHub Pages statik sayfayı sunar. Hesap API'si Cloudflare Workers üzerinde çalışır. Hesap hizmetinin dağıtımı diğer Worker'lardan bağımsızdır.
 
 1. `cloudflare/wrangler.accounts.toml` içindeki Cloudflare hesap kimliğini, Worker adını ve `APP_ORIGIN` değerini doğrulayın. GitHub Pages için kaynak `https://coinozof.github.io` olur. Sonuna proje yolu eklenmez.
