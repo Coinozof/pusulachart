@@ -52,6 +52,17 @@ window.PusulaAccountWorkspace = (() => {
   let revision=boot?.revision||0, at=boot?.at||null;
   let identity=null, legacy=null, timer=0, checker=0, busy=false, switching=false;
   let pending=null, history=null, status='', importNotice='', idle=()=>false, live=null, lastEdit=Date.now();
+  // The phone displays the server's simulation ledger, even when another
+  // workspace field is awaiting a conflict decision or a safe reload.
+  let testRevision=null, testRows=null;
+  function acceptTestJournal(snapshot,rev) {
+    if (!phone() || rev===testRevision) return;
+    const chart=JSON.parse(snapshot?.[chartKey]||'{}',(key,value)=>
+      ['__proto__','constructor','prototype'].includes(key)?undefined:value);
+    testRows=Array.isArray(chart.journal)?chart.journal.filter(row=>object(row) && row.source==='ai_sim'):[];
+    testRevision=rev;
+    window.dispatchEvent(new Event('pusula-cloud-test-journal'));
+  }
   if (boot) try {
     const savedNotice=JSON.parse(tab().getItem(importNoticeKey));
     if (savedNotice?.id===boot.id && typeof savedNotice.message==='string') importNotice=savedNotice.message;
@@ -236,6 +247,7 @@ window.PusulaAccountWorkspace = (() => {
         return;
       }
       const remote=head.revision===revision ? base : clean(head.data);
+      if (active()) acceptTestJournal(remote,head.revision);
       const changed=head.revision!==revision;
       const merged=changed?combine(remote):{...data};
       if (mode==='restore') {
@@ -313,7 +325,7 @@ window.PusulaAccountWorkspace = (() => {
     identity=null;
     pending=null;
     history=null;
-    status=''; importNotice='';
+    status=''; importNotice=''; testRevision=null; testRows=null;
     try { tab().removeItem(importNoticeKey); } catch {}
     botResult=null; botAt=null; botWarning='';
     try { tab().removeItem(botOptKey); } catch {}
@@ -538,7 +550,7 @@ window.PusulaAccountWorkspace = (() => {
     if (active() && document.hidden && !switching) try { saveTab(); } catch {}
   });
   return {storage,layoutsKey,active,dirty,markup,render,control,setIdentity,close,canApplyAutomatically(check){ idle=check; },setLiveAdapter(adapter){live=adapter;},
-    archive,botMarkup,renderBotState,toggleBots,installBots,viewer:()=>active() && phone(),
+    archive,botMarkup,renderBotState,toggleBots,installBots,readTestJournal:()=>active() && phone()?testRows:null,viewer:()=>active() && phone(),
     legacy(holder) {
       if (!holder) return;
       legacy=JSON.stringify({layouts:holder.layouts,activeLayoutId:holder.activeLayoutId,autoSync:holder.autoSync});
