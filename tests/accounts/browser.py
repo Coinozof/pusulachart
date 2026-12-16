@@ -231,6 +231,7 @@ def cloud_workspace(browser, devices):
     desktop.click('[data-cloud-sync=import-test]')
     expect(desktop.locator('#accountTestImportStatus')).to_contain_text('Eklenecek yeni')
     assert desktop.evaluate("JSON.parse(localStorage.getItem(workspaceTest.CHART_STATE_STORAGE)).journal.length")==3
+    desktop.keyboard.press("Escape")
     phone.bring_to_front()
     phone.keyboard.press('Escape')
     phone.evaluate("workspaceTest.setDockPanel('journal',true)")
@@ -245,6 +246,8 @@ def cloud_workspace(browser, devices):
     expect(phone.locator('#j-list [data-jsym="ETHUSDT"]')).to_have_count(0)
     expect(phone.locator('#j-list [data-jdel]')).to_have_count(0)
     assert phone.evaluate("PusulaAccountWorkspace.readTestJournal().find(r=>r.id==='fixture_shared').botTag")=='AI'
+
+    print('PASS desktop Test Et migration, idempotency and mobile AVWAP-3X open/closed filter')
 
     # A sealed report is stored separately from the snapshot and can be opened on the second device.
     report_id = desktop.evaluate('''async () => {
