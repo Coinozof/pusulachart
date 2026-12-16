@@ -1,5 +1,17 @@
 'use strict';
 
+
+// Refresh the app shell on navigation, independently of the push history and account data.
+self.addEventListener('install', event => event.waitUntil(self.skipWaiting()));
+self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
+self.addEventListener('fetch', event => {
+  if (event.request.method!=='GET' || event.request.mode!=='navigate') return;
+  const app=new URL(self.registration.scope), target=new URL(event.request.url);
+  if (target.origin!==app.origin ||
+      ![app.pathname, app.pathname+'index.html'].includes(target.pathname)) return;
+  event.respondWith(fetch(event.request,{cache:'reload'}).catch(()=>fetch(event.request)));
+});
+
 const alarmHistoryCache='pusula-alarm-history-v1';
 async function rememberPush(message) {
   if (!message.eventId || !Number.isFinite(message.t ?? message.eventTime)) return;
