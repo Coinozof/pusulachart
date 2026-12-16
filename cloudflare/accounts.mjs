@@ -8,7 +8,8 @@ const random = bytes => randomBytes(bytes).toString('hex');
 const digest = value => createHash('sha256').update(value).digest('hex');
 const fail = (status, error) => Response.json({error}, {status});
 // Keep normal login bodies small. Workspace snapshots are bounded before JSON parsing.
-const workspaceLimit = 768 * 1024;
+// Keep a complete JSON snapshot below the Durable Object SQLite row limit.
+const workspaceLimit = 4 * 1024 * 1024;
 const botActions = new Set(['workspaceBotStatus','workspaceBotReport','workspaceBotStop']);
 const archiveActions = new Set(['workspaceArchiveList','workspaceArchiveGet','workspaceArchivePut']);
 const workspaceActions = new Set(['workspaceGet','workspaceSave','workspaceHistory','workspaceRestore',...botActions,...archiveActions]);
