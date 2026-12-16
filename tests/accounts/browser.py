@@ -622,6 +622,8 @@ def mobile_app_update_preserves_profile(browser, devices):
     expect(update).to_contain_text("eşitleme bitince")
     assert "old_release_fixture=1" in phone.url and "_pc_release=" not in phone.url
     phone.evaluate("key => accountWorkspace.storage.removeItem(key)",key)
+    phone.wait_for_function("!accountWorkspace.dirty()")
+    expect(update).to_have_text("Uygulamayı güncelle")
     with phone.expect_navigation(wait_until="domcontentloaded"):
         update.tap()
     assert "_pc_release=" in phone.url
