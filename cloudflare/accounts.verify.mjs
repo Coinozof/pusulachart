@@ -26,7 +26,7 @@ export async function verifyAccounts(request = fetch) {
   const handle = 'check_' + randomBytes(10).toString('hex');
   const password = randomBytes(24).toString('hex');
   async function call(action, token, data = {}, status = 200) {
-    const response = await request(api, {
+    const response = await request(api + (action.startsWith('workspace') ? '/workspace' : ''), {
       ...options, signal: AbortSignal.timeout(15000), method: 'POST',
       headers: { Origin: origin, 'Content-Type': 'application/json',
         ...(token ? { Authorization: 'Bearer ' + token } : {}) },
@@ -45,14 +45,20 @@ export async function verifyAccounts(request = fetch) {
     assert.equal(second.account.id, first.account.id);
     assert.equal(second.devices.length, 2);
     cleanup = second.token;
+    const workspace = {pusula_terminal_v5:'{"symKey":"ETHUSDT","favLists":[]}'};
+    assert.equal((await call('workspaceGet',second.token)).revision,0);
+    assert.equal((await call('workspaceSave',first.token,{revision:0,data:workspace})).revision,1);
+    assert.deepEqual((await call('workspaceGet',second.token)).data,workspace);
+    await call('workspaceSave',second.token,{revision:0,data:workspace},409);
     await call('revoke', second.token, { id: first.devices[0].id });
     await call('session', first.token, {}, 401);
+    await call('workspaceGet',first.token,{},401);
     assert.equal((await call('session', second.token)).devices.length, 1);
   } finally {
     await call('delete', cleanup, { password });
     await call('session', cleanup, {}, 401);
   }
-  console.log('Kayıt, ikinci cihaz, oturum iptali ve test hesabı temizliği başarılı.');
+  console.log('Kayıt, iki cihazda çalışma alanı, oturum iptali ve test hesabı temizliği başarılı.');
 }
 
 if (import.meta.main) await verifyAccounts();
