@@ -48,7 +48,8 @@ def instrument_chart(page):
     marker = "accountWorkspace.canApplyAutomatically(()=>"
     index = source.index(marker)
     helpers = """window.workspaceTest={state,account:()=>accountProfile,saveState,
-      writeChartPreset,chartPresetKey,capturePreset,readChartPresets,CHART_STATE_STORAGE};
+      writeChartPreset,chartPresetKey,capturePreset,readChartPresets,CHART_STATE_STORAGE,
+      archiveBacktest,sealBacktestReport,readBacktestArchive,backtestReportFormat,backtestEngineVersion,setDockPanel};
 """
     html = source[:index] + helpers + source[index:]
     page.route(re.compile(r"^" + re.escape(URL) + r"(?:\?.*)?$"),
@@ -198,12 +199,34 @@ def cloud_workspace(browser, devices):
     phone.evaluate("workspaceTest.state.favLists[0].name='TELEFONDAN';workspaceTest.saveState()")
     phone.tap("[data-cloud-sync=apply]")
     expect(phone.locator("#accountWorkspaceStatus")).to_contain_text("eşitlendi")
-    open_profile(desktop)
-    with desktop.expect_navigation(wait_until="domcontentloaded"):
-        desktop.click("[data-cloud-sync=apply]")
-    desktop.wait_for_function("accountWorkspace.active() && workspaceTest.account()")
-    assert desktop.evaluate("workspaceTest.state.favLists[0].name") == "TELEFONDAN"
+    desktop.evaluate("window.sameOpenScreen=true")
+    desktop.wait_for_function("window.workspaceTest && workspaceTest.state.favLists[0].name==='TELEFONDAN'",timeout=24000)
+    assert desktop.evaluate("window.sameOpenScreen") is True
+    expect(desktop.locator("#sideTitle-watch")).to_have_text("TELEFONDAN")
     assert desktop.evaluate("JSON.parse(localStorage.getItem(workspaceTest.CHART_STATE_STORAGE)).favLists[0].name") == "ORTAK LİSTE"
+
+    # A sealed report is stored separately from the snapshot and can be opened on the second device.
+    report_id = desktop.evaluate('''async () => {
+        const {backtestReportFormat,backtestEngineVersion,sealBacktestReport,archiveBacktest}=workspaceTest;
+        const t=Date.UTC(2026,0,1), bar={t,o:100,h:110,l:90,c:105,v:1000};
+        const p={format:backtestReportFormat,engine:backtestEngineVersion,study:{id:'fixture',name:'Ortak strateji'},
+          market:{symbol:'ETHUSDT',frame:'1G',label:'Günlük',feed:'fixture',quote:'USDT'},
+          range:{from:t,until:t+86400000,first:0},settings:{tf:'1G',sym:'ETHUSDT',nowMs:t+86400000,config:{executionModel:'ohlc'}},
+          data:{candles:[bar],external:[],intrabars:[]}};
+        await sealBacktestReport(p,'fixture strategy',{trades:[]});
+        const report={package:p,trades:[]};
+        await archiveBacktest(report);
+        if (!report.inCloud) throw Error(report.cloudArchiveError||'not uploaded');
+        return p.runId;
+    }''')
+    assert phone.evaluate("async id => (await workspaceTest.readBacktestArchive('reports','get',id)).package.study.name",report_id) == "Ortak strateji"
+    assert phone.evaluate("async id => (await workspaceTest.readBacktestArchive('summaries','all')).some(r=>r.runId===id)",report_id)
+    phone.keyboard.press("Escape")
+    phone.evaluate("workspaceTest.setDockPanel('journal',true)")
+    phone.locator("[data-j-view=archive]").click()
+    expect(phone.locator("#j-bt-run")).to_have_value(report_id)
+    expect(phone.locator("#j-archive-status")).to_contain_text("0 kapalı işlem")
+    open_profile(phone)
 
     phone.context.set_offline(True)
     phone.evaluate("workspaceTest.state.favLists[0].name='ÇEVRİMDIŞI TELEFON';workspaceTest.saveState()")
@@ -228,7 +251,7 @@ def cloud_workspace(browser, devices):
     assert not phone.evaluate("accountWorkspace.active() || sessionStorage.getItem('pusula_account_workspace_v1')")
     phone.context.close()
     desktop.context.close()
-    print("PASS desktop import, iPhone viewport, bidirectional data, local preservation, offline conflict and revocation")
+    print("PASS desktop import, iPhone viewport, in-place sync, shared report archive, local preservation, offline conflict and revocation")
 
 
 def desktop_bot_view(browser, devices):
