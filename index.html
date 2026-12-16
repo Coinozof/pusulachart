@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt">
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612162055">
+<meta name="pusula-release" content="202612162140">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -1643,8 +1643,10 @@ body.sc-col-resizing,body.sc-col-resizing *{cursor:col-resize!important;user-sel
 .sc-ai-crit-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;width:100%;min-height:30px;padding:2px 2px;box-sizing:border-box}
 .sc-ai-exit-strip{padding:5px 8px;border-radius:6px;background:color-mix(in srgb,#10b981 7%,var(--panel));border:1px solid color-mix(in srgb,#10b981 35%,var(--line));font:500 10px/1.35 var(--font);color:var(--fg);display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
 .sc-ai-exit-strip b{color:#34d399;font-weight:750}
-.j-confirm-backdrop{position:fixed;inset:0;z-index:10050;background:rgba(0,0,0,.58);display:flex;align-items:center;justify-content:center;padding:16px}
-.j-confirm-backdrop[hidden]{display:none!important}
+.j-confirm-backdrop{margin:auto;padding:0;border:0;max-width:calc(100vw - 32px);color:var(--text);background:transparent}
+.j-confirm-backdrop:not([open]){display:none!important}
+.j-confirm-backdrop::backdrop{background:rgba(0,0,0,.58)}
+#jClearError{color:#ef4444}
 .j-confirm-card{width:100%;max-width:360px;background:var(--panel);border:1px solid rgba(239,68,68,.55);border-radius:10px;padding:14px 16px;box-shadow:0 16px 40px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:10px}
 .j-confirm-card h4{margin:0;font:750 13.5px/1.2 var(--font);color:#f87171}
 .j-confirm-card p{margin:0;font:500 11.5px/1.45 var(--font);color:var(--fg)}
@@ -2126,7 +2128,11 @@ body.sc-col-resizing,body.sc-col-resizing *{cursor:col-resize!important;user-sel
   .journal-dashboard-primary .sel{flex:1 1 0;min-width:0;width:0;height:28px;padding:0 16px 0 6px;font-size:11px;text-overflow:ellipsis}
   .journal-view-toggle{flex:0 0 auto;height:28px;padding:2px;gap:1px}
   .journal-view-toggle button{width:26px;height:22px}
-  #j-dash-right-slot,#j-export-xlsx{display:none!important}
+  #j-export-xlsx{display:none!important}
+  .journal-dashboard-head{flex-wrap:wrap}
+  .journal-dashboard-primary{width:100%;flex-basis:100%}
+  #j-dash-right-slot{margin-left:0}
+  #j-dash-right-slot #j-clear-all-btn{font-size:10px;min-height:24px;padding:0 6px}
   .journal-calendar{border-spacing:4px}
   .journal-calendar td{height:44px;padding:4px 5px;cursor:pointer}
   .journal-calendar td.j-cal-pad{border:0!important;background:transparent!important;pointer-events:none;box-shadow:none!important}
@@ -4586,7 +4592,13 @@ header.top #studioData{display:none!important}
 .avwap3xg-inputs input{width:100%;box-sizing:border-box;min-width:0}
 .avwap3xg-lev>span:first-child,.avwap3xg-ticks{display:flex;justify-content:space-between}
 .avwap3xg-ticks{font:11px var(--mono);padding:0 6px}
-.avwap3xg-save{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:5px}
+.avwap3xg-save{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px}
+.avwap3xg-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:8px}
+.avwap3xg-summary>div{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:5px;min-width:0;display:grid;gap:2px}
+.avwap3xg-summary span{color:var(--muted);font-size:10px;line-height:1.15}
+.avwap3xg-summary output{font-weight:700;font-size:11px;overflow-wrap:anywhere}
+.avwap3xg-advanced{margin:3px 0 7px;color:var(--muted);font-size:11px}
+.avwap3xg-advanced[open] .sc-ai-perf-actions{justify-content:flex-start;flex-wrap:wrap;padding:5px 0}
 [data-radar-open-count]{min-width:1ch;color:var(--text);font-variant-numeric:tabular-nums}
 .sc-ai-perf-btn:hover [data-radar-open-count],.sc-ai-perf-btn.on [data-radar-open-count]{color:inherit}
 #accountBotPanel ul{list-style:none;margin:0;padding:0}
@@ -5779,11 +5791,34 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                   </div>
                 </div>
                 <div id="scAvwap3xPerfPanel" class="sc-ai-perf-panel" hidden>
-                  <div class="sc-ai-perf-head">
-                    <div>
-                      <strong>📐 AVWAP-3XG BOT — 3'lü Highest / Lowest AVWAP Çizgi Motoru</strong>
-                      <span class="sc-ai-perf-sub">3 Highest AVWAP (#1+#2+#3) oluştuğunda (#3 Lowest yokken) SHORT → #3 Lowest oluştuğu an STOP · Tersi durumda LONG → #3 Highest oluştuğu an STOP</span>
+                  <fieldset id="scAvwap3xgRisk" class="avwap3xg-risk">
+                    <legend>AVWAP-3XG · Test Et</legend>
+                    <div class="avwap3xg-inputs">
+                      <label class="avwap3xg-lev" for="scAvwap3xgLeverage"><span><b>Kaldıraç</b><output id="scAvwap3xgLeverageX" for="scAvwap3xgLeverage">1x</output></span>
+                        <input type="range" id="scAvwap3xgLeverage" min="1" max="10" step="1" value="1">
+                        <span class="avwap3xg-ticks" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span></span>
+                      </label>
+                      <label for="scAvwap3xgBalance">Borsa bakiyesi (manuel, USDT)<input class="inp" type="number" id="scAvwap3xgBalance" min="0" max="1000000000" step="0.01"></label>
+                      <label for="scAvwap3xgMargin">Parite teminatı (USDT)<input class="inp" type="number" id="scAvwap3xgMargin" min="0.01" max="1000000000" step="0.01" value="100" required></label>
+                      <label for="scAvwap3xgMaxOpen">Açık işlem sınırı<input class="inp" type="number" id="scAvwap3xgMaxOpen" min="1" max="1000" step="1" value="12" required></label>
+                      <label for="scAvwap3xgMaxScan">Taramada puanı en yüksek kaç işlem?<input class="inp" type="number" id="scAvwap3xgMaxScan" min="1" max="1000" step="1" value="12" required></label>
+                      <label for="scAvwap3xgScoreFloor">Tarama puanı alt sınırı
+                        <select class="sel" id="scAvwap3xgScoreFloor"><option value="80">%80</option><option value="85">%85</option><option value="90" selected>%90</option><option value="95">%95</option><option value="97">%97</option></select>
+                      </label>
                     </div>
+                    <div class="avwap3xg-summary">
+                      <div><span>İşlem büyüklüğü</span><output id="scAvwap3xgSize">—</output></div>
+                      <div><span>Azami toplam büyüklük</span><output id="scAvwap3xgTotal">—</output></div>
+                      <div title="Azami toplam teminatın bakiyeye oranı; beklenen zarar değildir."><span>Teminat riski</span><output id="scAvwap3xgRiskPct">—</output></div>
+                    </div>
+                    <div class="avwap3xg-save">
+                      <button type="button" class="sc-ai-perf-btn" id="scAvwap3xgSave">Kaydet</button>
+                      <button type="button" class="sc-ai-perf-btn" id="scAvwap3xgStart">Botu Başlat</button>
+                      <button type="button" class="sc-ai-perf-btn" id="scAvwap3xgStop">Botu Durdur</button>
+                      <span id="scAvwap3xgStatus" role="status"></span>
+                    </div>
+                  </fieldset>
+                  <details class="avwap3xg-advanced"><summary>Strateji seçenekleri</summary>
                     <div class="sc-ai-perf-actions">
                       <label class="sc-ai-ctl-lbl" title="#1 AVWAP Uzunluğu (Varsayılan: 17)">
                         #1 <input type="number" id="scAvwap3xLen1Inp" class="sc-ai-ctl-num" value="17" min="2" max="150" style="width:42px">
@@ -5805,25 +5840,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                         Kom% <input type="number" id="scAvwap3xFeePctInp" class="sc-ai-ctl-num" value="0.10" min="0" max="1" step="0.02" style="width:46px">
                       </label>
                     </div>
-                  </div>
-                  <fieldset id="scAvwap3xgRisk" class="avwap3xg-risk">
-                    <legend>AVWAP-3XG · Test Et ayarları</legend>
-                    <div class="avwap3xg-inputs">
-                      <label class="avwap3xg-lev" for="scAvwap3xgLong"><span><b>LONG</b><output id="scAvwap3xgLongX" for="scAvwap3xgLong">1x</output></span>
-                        <input type="range" id="scAvwap3xgLong" min="1" max="10" step="1" value="1">
-                        <span class="avwap3xg-ticks" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span></span>
-                      </label>
-                      <label class="avwap3xg-lev" for="scAvwap3xgShort"><span><b>SHORT</b><output id="scAvwap3xgShortX" for="scAvwap3xgShort">1x</output></span>
-                        <input type="range" id="scAvwap3xgShort" min="1" max="10" step="1" value="1">
-                        <span class="avwap3xg-ticks" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span></span>
-                      </label>
-                      <label for="scAvwap3xgMargin">Parite başına teminat (USDT)<input class="inp" type="number" id="scAvwap3xgMargin" min="0.01" max="1000000000" step="0.01" value="100" required></label>
-                      <label for="scAvwap3xgMaxOpen">Aynı anda en çok açık işlem<input class="inp" type="number" id="scAvwap3xgMaxOpen" min="1" max="1000" step="1" value="12" required></label>
-                      <label for="scAvwap3xgMaxScan">Tarama başına en çok yeni işlem<input class="inp" type="number" id="scAvwap3xgMaxScan" min="1" max="1000" step="1" value="12" required></label>
-                    </div>
-                    <div class="sc-ai-perf-sub">Pozisyon büyüklüğü = teminat × kaldıraç. Yalnız yeni USDⓈ-M USDT sürekli vadeli test işlemlerine uygulanır.</div>
-                    <div class="avwap3xg-save"><button type="button" class="sc-ai-perf-btn" id="scAvwap3xgSave">Bot ayarlarını kaydet</button><span id="scAvwap3xgStatus" role="status"></span></div>
-                  </fieldset>
+                  </details>
                   <div id="scAvwap3xKpi" class="sc-ai-perf-kpis"></div>
                   <div class="sc-ai-bt-box" id="scAvwap3xWeeklyBox" style="border-color:rgba(16,185,129,.35)">
                     <div class="sc-ai-bt-head" style="gap:6px;flex-wrap:wrap">
@@ -6205,16 +6222,16 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
               </form>
             </details>
           </section>
-<div id="jClearConfirmModal" class="j-confirm-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="jClearConfirmTitle">
+<dialog id="jClearConfirmModal" class="j-confirm-backdrop" aria-labelledby="jClearConfirmTitle" aria-describedby="jClearConfirmDesc">
   <div class="j-confirm-card">
     <h4 id="jClearConfirmTitle">⚠️ Tüm İşlemleri Temizle</h4>
-    <p id="jClearConfirmDesc">Test Et ekranındaki tüm kayıtlı işlemler kalıcı olarak silinecektir. Devam etmek istediğinize emin misiniz?</p>
+    <p id="jClearConfirmDesc"></p><p id="jClearError" role="alert" hidden></p>
     <div class="j-confirm-acts">
-      <button type="button" id="jClearCancelBtn" class="btn line">Vazgeç</button>
+      <button type="button" id="jClearCancelBtn" class="btn line" autofocus>Vazgeç</button>
       <button type="button" id="jClearConfirmBtn" class="btn solid" style="background:#dc2626;border-color:#dc2626;color:#fff">Evet, Tümünü Sil</button>
     </div>
   </div>
-</div>
+</dialog>
         </div>
       </section>
       <nav id="chartRangeBar" class="chart-range-bar" aria-label="Grafik görünüm aralığı">
@@ -9416,8 +9433,8 @@ function* paintPineSteps(ctx,out,X){
 }
 
 </script>
-<script src="./account-workspace.js?v=shared-journal-2"></script>
-<script src="./avwap3x-sim.js?v=2"></script>
+<script src="./account-workspace.js?v=shared-journal-3"></script>
+<script src="./avwap3x-panel.js?v=1"></script>
 <script>
 // Standalone HTML exports must still function if the companion script is absent.
 const accountWorkspace = window.PusulaAccountWorkspace || {
@@ -10026,7 +10043,7 @@ const DEF_STATE = {
   favTfs: ['5d','30d','4s','1G','1H'], binanceSymbols: [], binanceContracts: {},
   wlCols: watchDefaultColumns, wlColumnOrder: watchColumnIds, watchActiveId:null, watchSections:{}, watchMetricPeriods:{}, watchLayoutVersion:2,
   wlSort: {},
-  draw: {}, drawWorkspace: '', drawWorkspaces: {}, mainWorkspace: null, alarms: [], alarmHistory: [], alarmHistoryClearedAt: 0, alarmDefaults: {}, alarmTemplates: [], sigLogs: [], journal: [], journalSize: 1000, avwap3xgRisk: null, journalIndicator: '', pine: [], lib: { fav: [], user: [], act: [], edits: {}, deleted: [], group: 'gostergeler' },
+  draw: {}, drawWorkspace: '', drawWorkspaces: {}, mainWorkspace: null, alarms: [], alarmHistory: [], alarmHistoryClearedAt: 0, alarmDefaults: {}, alarmTemplates: [], sigLogs: [], journal: [], journalSize: 1000, avwap3xgRisk: null, avwap3xgRun: null, journalIndicator: '', pine: [], lib: { fav: [], user: [], act: [], edits: {}, deleted: [], group: 'gostergeler' },
   profile: { name:'PusulaChart Trader', email:'' }, compareSymbols: [],
   marketScanner: {},
   calPrefs: { countries:['USD','EUR','CNY','TRY','JPY'], inds:['rates','inflation','jobs','gdp','pmi','trade','sentiment'], alerts:{} },
@@ -37849,43 +37866,99 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     }
   }
 
-  const avwap3xgFields = { longX:'#scAvwap3xgLong', shortX:'#scAvwap3xgShort',
-    margin:'#scAvwap3xgMargin', maxOpen:'#scAvwap3xgMaxOpen', maxPerScan:'#scAvwap3xgMaxScan' };
+  const avwap3xgFields = { leverage:'#scAvwap3xgLeverage', balance:'#scAvwap3xgBalance', margin:'#scAvwap3xgMargin',
+    maxOpen:'#scAvwap3xgMaxOpen', maxPerScan:'#scAvwap3xgMaxScan', scoreFloor:'#scAvwap3xgScoreFloor' };
   const avwap3xgSettings = () => PusulaAvwap3xSim.settings(state.avwap3xgRisk);
-  function avwap3xgUpdateTicks() {
-    for (const side of ['Long','Short']) {
-      const slider = $('#scAvwap3xg'+side);
-      const output = $('#scAvwap3xg'+side+'X');
-      if (slider && output) {
-        output.value = slider.value+'x';
-        slider.setAttribute('aria-valuetext',output.value);
-      }
-    }
+  const avwap3xgAllowed = () => state.avwap3xgRun !== false;
+  const avwap3xgAlarmActive = al => al?.bot === 'AVWAP-3X' && al.active && !al.expired &&
+    (al.openEnded || !al.expiresAt || al.expiresAt > Date.now());
+  const avwap3xgRunning = () => avwap3xgAllowed() && radarAlarms.some(avwap3xgAlarmActive);
+  const avwap3xgForm = () => Object.fromEntries(Object.entries(avwap3xgFields).map(([key,selector])=>[key,$(selector)?.value ?? '']));
+  const avwap3xgNumber = new Intl.NumberFormat('tr-TR',{maximumFractionDigits:2});
+  function avwap3xgPreview() {
+    const slider = $('#scAvwap3xgLeverage');
+    if (!slider) return;
+    $('#scAvwap3xgLeverageX').value = slider.value+'x';
+    slider.setAttribute('aria-valuetext', slider.value+'x');
+    const summary=PusulaAvwap3xSim.summary(avwap3xgForm(),state.journalSize);
+    $('#scAvwap3xgSize').value = avwap3xgNumber.format(summary.perPosition)+' USDT';
+    $('#scAvwap3xgTotal').value = avwap3xgNumber.format(summary.total)+' USDT';
+    $('#scAvwap3xgRiskPct').value = summary.marginPct===null ? '—' : '%'+avwap3xgNumber.format(summary.marginPct);
+  }
+  function avwap3xgStatus(message) {
+    $('#scAvwap3xgStart').disabled = avwap3xgRunning();
+    $('#scAvwap3xgStop').disabled = !avwap3xgRunning();
+    $('#scAvwap3xgStatus').textContent = message || (avwap3xgRunning()
+      ? (accountWorkspace.viewer() ? 'Masaüstünde etkin' : 'Çalışıyor') : 'Durdu');
   }
   function renderAvwap3xgRisk() {
     const settings = avwap3xgSettings();
     for (const [key,selector] of Object.entries(avwap3xgFields)) {
       const input = $(selector);
-      if (input) input.value = settings[key];
+      if (input) input.value = settings[key] ?? '';
+      if (key==='balance') input.placeholder=String(state.journalSize);
     }
-    avwap3xgUpdateTicks();
+    avwap3xgPreview();
+    avwap3xgStatus();
   }
   window.pcRenderAvwap3xgRisk = renderAvwap3xgRisk;
-  for (const side of ['Long','Short']) $('#scAvwap3xg'+side)?.addEventListener('input',avwap3xgUpdateTicks);
-  $('#scAvwap3xgSave')?.addEventListener('click', () => {
-    const next = {};
-    for (const [key,selector] of Object.entries(avwap3xgFields)) {
-      const input = $(selector);
-      if (!input || !input.reportValidity()) return;
-      next[key] = input.valueAsNumber;
+  $('#scAvwap3xgRisk')?.addEventListener('input',avwap3xgPreview);
+  $('#scAvwap3xgRisk')?.addEventListener('change',avwap3xgPreview);
+  function saveAvwap3xgSettings() {
+    for (const selector of Object.values(avwap3xgFields)) {
+      const input=$(selector);
+      if (!input || !input.reportValidity()) return false;
     }
-    const before = state.avwap3xgRisk;
-    state.avwap3xgRisk = PusulaAvwap3xSim.settings(next);
-    const saved = saveState();
-    if (!saved) state.avwap3xgRisk = before;
-    $('#scAvwap3xgStatus').textContent = saved ? 'Kaydedildi. Yalnız yeni işlemleri etkiler.' : 'Ayarlar kaydedilemedi.';
-    if (saved) renderAvwap3xgRisk();
+    const before=state.avwap3xgRisk;
+    const form=avwap3xgForm();
+    const old=avwap3xgSettings();
+    const next=PusulaAvwap3xSim.settings(form);
+    next.balanceAt=next.balance===old.balance ? old.balanceAt : (next.balance===null ? null : Date.now());
+    state.avwap3xgRisk=next;
+    if (!saveState()) {state.avwap3xgRisk=before;avwap3xgStatus('Ayarlar kaydedilemedi.');return false;}
+    return true;
+  }
+  $('#scAvwap3xgSave')?.addEventListener('click', () => {
+    if (saveAvwap3xgSettings()) avwap3xgStatus('Kaydedildi.');
   });
+  let avwap3xgRunEpoch=0;
+  function startAvwap3xg() {
+    if (avwap3xgRunning() || !saveAvwap3xgSettings()) return;
+    const previous=state.avwap3xgRun;
+    state.avwap3xgRun=true;
+    if (!saveState()) {state.avwap3xgRun=previous;avwap3xgStatus('Başlatılamadı.');return;}
+    if (!radarAlarms.some(avwap3xgAlarmActive)) {
+      let alarm=radarAlarms.find(a=>a?.bot==='AVWAP-3X' && !a.expired &&
+        (a.openEnded || !a.expiresAt || a.expiresAt>Date.now()));
+      if (alarm) alarm.active=true;
+      else {
+        alarm={id:'ral_avwap3xg_default_'+Date.now(),name:'AVWAP-3XG',desc:'AVWAP-3XG · Test Et',
+          bot:'AVWAP-3X',botLabel:'AVWAP-3XG',quote:'USDT',exchange:'bnf',exchangeLabel:'Binance USDⓈ-M',
+          exchangeShort:'Binance',tf:'',active:true,openEnded:true,createdAt:Date.now(),open:true,
+          hits:[],triggeredCount:0,notify:{pop:false,sound:false,hook:false}};
+        radarAlarms.unshift(alarm);
+      }
+      saveRadarAlarms();
+      renderRadarAlarms();
+    }
+    window.pcAvwap3xgSyncRun();
+  }
+  function stopAvwap3xg() {
+    if (!avwap3xgRunning()) return;
+    const previous=state.avwap3xgRun;
+    state.avwap3xgRun=false;
+    if (!saveState()) {state.avwap3xgRun=previous;avwap3xgStatus('Durdurulamadı.');return;}
+    window.pcAvwap3xgSyncRun();
+  }
+  window.pcAvwap3xgSyncRun = () => {
+    ++avwap3xgRunEpoch;
+    avwap3xgStatus();
+    if (state.avwap3xgRun===true && !accountWorkspace.viewer()) {
+      for (const alarm of radarAlarms.filter(avwap3xgAlarmActive)) void evaluateRadarAlarm(alarm);
+    }
+  };
+  $('#scAvwap3xgStart')?.addEventListener('click',startAvwap3xg);
+  $('#scAvwap3xgStop')?.addEventListener('click',stopAvwap3xg);
   renderAvwap3xgRisk();
 
   function renderAvwap3xPerfPanel() {
@@ -38117,6 +38190,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       }
       populateAvwap3xOptSymbols();
       renderAvwap3xPerfPanel();
+      avwap3xgStatus();
     }
   });
 
@@ -39182,6 +39256,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   function applyRadarAlarmHits(al, hitsList, avwapQuotes = new Map()) {
     if (accountWorkspace.viewer() || !al) return;
     const avwap3x = al.bot === 'AVWAP-3X';
+    if (avwap3x && !avwap3xgAllowed()) return;
     const scored = (hitsList || []).map(h => {
       const ev = evaluateRadarRowAI(h, al);
       h.aiScore = ev.score;
@@ -39200,7 +39275,10 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     });
     let topKCount = 0;
     const scanPriceMap = {};
-    const maxOpenCap = avwap3x ? avwap3xgSettings().maxPerScan : 3;
+    const config = avwap3x ? avwap3xgSettings() : null;
+    const maxOpenCap = config?.maxPerScan ?? 3;
+    const canScore = ev => config ? Number.isFinite(ev.score) && ev.score >= config.scoreFloor :
+      Number(ev.confidence || 0) >= getAiMinOpenConf();
     const placedOrders = [];
     scored.forEach(({ h, ev }) => {
       const sym = PusulaAvwap3xSim.key(h.sym);
@@ -39208,7 +39286,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         const pVal = parsePriceNumber(ev?.rrPlan?.entry) || parsePriceNumber(h.rrPlan?.entry) || parsePriceNumber(h.priceStr);
         if (Number.isFinite(pVal)) scanPriceMap[sym] = pVal;
       }
-      if ((ev.decision === 'AL' || ev.decision === 'SAT') && ev.grade !== 'VETO' && Number(ev.confidence || 0) >= getAiMinOpenConf() && topKCount < maxOpenCap) {
+      if ((ev.decision === 'AL' || ev.decision === 'SAT') && ev.grade !== 'VETO' && canScore(ev) && topKCount < maxOpenCap) {
         if (!avwap3x) h.aiRank = ++topKCount;
         else h.aiRank = 0;
         const openedTrade = openAiSimTradeInJournal(h, ev, al, avwapQuotes.get(sym));
@@ -39224,10 +39302,9 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     });
     if (avwap3x) updateAiSimJournalTrades({}, avwapQuotes, true);
     else updateAiSimJournalTrades(scanPriceMap);
-    const minConfShow = getAiMinOpenConf();
     al.allBotHits = scored.map(x => x.h);
     if (al.bot || al.aiEnabled) {
-      al.hits = scored.filter(({ ev }) => ev.grade !== 'VETO' && (ev.decision === 'AL' || ev.decision === 'SAT') && Number(ev.confidence || 0) >= minConfShow).map(x => x.h);
+      al.hits = scored.filter(({ ev }) => ev.grade !== 'VETO' && (ev.decision === 'AL' || ev.decision === 'SAT') && canScore(ev)).map(x => x.h);
     } else {
       al.hits = scored.map(x => x.h);
     }
@@ -40367,7 +40444,8 @@ export default {
     if (!Number.isFinite(curPrice) || curPrice <= 0) return null;
 
     const conf = Number(aiEv?.confidence ?? hit?.aiConfidence ?? 0);
-    if (!(conf >= MIN_AI_OPEN_CONF)) return null;
+    if (avwap3x ? (!avwap3xgAllowed() || !Number.isFinite(aiEv?.score) || aiEv.score < avwap3xgSettings().scoreFloor)
+      : !(conf >= MIN_AI_OPEN_CONF)) return null;
     const rrSl = parsePriceNumber(aiEv?.rrPlan?.sl);
     const rrTp1 = parsePriceNumber(aiEv?.rrPlan?.tp1);
     const rrTp2 = parsePriceNumber(aiEv?.rrPlan?.tp2);
@@ -40758,7 +40836,7 @@ export default {
   }, 15000);
 
   async function evaluateRadarAlarm(al) {
-    if (accountWorkspace.viewer() || !al || !al.active) return;
+    if (accountWorkspace.viewer() || !al || !al.active || (al.bot==='AVWAP-3X' && !avwap3xgAllowed())) return;
     if (!al.openEnded && al.expiresAt && Date.now() > al.expiresAt) {
       al.active = false;
       al.expired = true;
@@ -40772,6 +40850,7 @@ export default {
     const venue = scannerMarkets.find(([id]) => id === al.exchange) || scannerMarkets[0];
     const baseFrame = ALL_TFS.find(tf => tf.k === al.tf) || curTf;
     const isAvwap3xBot = al.bot === 'AVWAP-3X';
+    const runEpoch = avwap3xgRunEpoch;
     if (isAvwap3xBot && (!avwap3xWeeklyStore.lastRunAt || (Date.now() - avwap3xWeeklyStore.lastRunAt) >= AVWAP3X_WEEKLY_MS)) {
       runAvwap3xWeeklyCalibration(false);
     }
@@ -40783,6 +40862,7 @@ export default {
         (catalog?.markets || []);
       const markets = preFilterLiquidMarkets(supported, al.quote || '', maxScanPairs);
       const hits = await runWithConcurrency(markets, 6, async (market) => {
+        if (isAvwap3xBot && (!avwap3xgAllowed() || runEpoch!==avwap3xgRunEpoch)) return null;
         const autoInfo = (isAvwap3xBot && !al.tf) ? getAvwap3xPairFrame(market.s) : { frame: baseFrame, meta: null, isAuto: false };
         const frame = autoInfo.frame || baseFrame;
         const barCount = isAvwap3xBot ? 150 : 90;
@@ -40957,12 +41037,16 @@ export default {
           rrPlanShort: techSnap.rrPlanShort
         };
       });
+      if (isAvwap3xBot && (!avwap3xgAllowed() || runEpoch!==avwap3xgRunEpoch)) return;
       const book = isAvwap3xBot && radarAlarms.includes(al) && al.active
         ? await PusulaAvwap3xSim.readQuotes(hits.filter(Boolean).map(h => h.sym), fetchJson) : undefined;
-      if (radarAlarms.includes(al) && al.active) applyRadarAlarmHits(al, hits, book);
+      if (radarAlarms.includes(al) && al.active && (!isAvwap3xBot || avwap3xgAllowed() && runEpoch===avwap3xgRunEpoch)) applyRadarAlarmHits(al, hits, book);
     } catch (_) {
     } finally {
       radarInFlight.delete(al.id);
+      if (isAvwap3xBot && runEpoch!==avwap3xgRunEpoch && avwap3xgAllowed() && radarAlarms.includes(al) && al.active) {
+        setTimeout(()=>evaluateRadarAlarm(al),0);
+      }
     }
   }
 
@@ -41363,7 +41447,7 @@ export default {
     }
   }, 45000);
   accountWorkspace.installBots(()=>radarAlarms.map(al => al?.bot === 'AVWAP-3X'
-    ? {...al, bot:'AVWAP-3XG', name:PusulaAvwap3xSim.label(al.name)}
+    ? {...al, active:avwap3xgAllowed() && al.active, bot:'AVWAP-3XG', name:PusulaAvwap3xSim.label(al.name)}
     : al));
   renderRadarOpenCounts();
 
@@ -42194,6 +42278,12 @@ function journalMonthGrid(monthly, yearStr, currentMonth, unit) {
   }).join('');
   return `<div class="journal-month-grid" aria-label="${yearStr} aylık kâr ve zarar özeti">${cards}</div>`;
 }
+let journalClearScope = null;
+function captureDashboardClear(trades, unit, timezone, prefix='') {
+  const rows=trades.filter(tr=>tr.status==='closed' && Number.isFinite(tr.pnl) && Number.isFinite(tr.t) &&
+    (tr.quote || (tr.sym+' birimi'))===unit && (!prefix || journalPeriodKey(tr.t,'day',timezone).startsWith(prefix)));
+  journalClearScope={rows,shared:sharedJournalDashboard(),label:[$('#j-dash-source')?.selectedOptions[0]?.textContent,prefix,unit].filter(Boolean).join(' · ')};
+}
 function renderJournalDashboard(trades, sharedTimezone) {
   const calendar=journalLayout==='calendar';
   const period=$('#j-period').value || 'month';
@@ -42211,7 +42301,10 @@ function renderJournalDashboard(trades, sharedTimezone) {
   setJournalOptions('#j-unit',units,unit,currencySymbol);
   $('#j-unit').hidden=units.length<2;
   const visible=periods.filter(row=>row.unit===unit);
-  if (!calendar) return journalPeriodTable(visible,period);
+  if (!calendar) {
+    captureDashboardClear(trades,unit,tz);
+    return journalPeriodTable(visible,period);
+  }
 
   const today=journalPeriodKey(Date.now(),'day',tz), currentMonth=today.slice(0,7), currentYear=today.slice(0,4);
   if (yearlyCal) {
@@ -42222,6 +42315,7 @@ function renderJournalDashboard(trades, sharedTimezone) {
     const displayYear=journalYear && years.includes(journalYear) ? journalYear : yearsWithData[0] || currentYear;
     setJournalOptions('#j-year',years,displayYear);
     const monthly=visible.filter(row=>row.key.startsWith(displayYear+'-'));
+    captureDashboardClear(trades,unit,tz,displayYear);
     return journalMonthGrid(monthly,displayYear,currentMonth,unit);
   }
 
@@ -42232,6 +42326,7 @@ function renderJournalDashboard(trades, sharedTimezone) {
   const displayMonth=journalMonth && months.includes(journalMonth) ? journalMonth : monthsWithData[0] || currentMonth;
   setJournalOptions('#j-month',months,displayMonth);
   const daily=visible.filter(row=>row.key.startsWith(displayMonth));
+  captureDashboardClear(trades,unit,tz,displayMonth);
   return journalCalendar(daily,displayMonth,today,unit,period);
 }
 
@@ -42423,18 +42518,22 @@ setInterval(()=>{
 function sharedJournalDashboard() {
   return journalView==='dashboard' && journalDashSource!=='indicator' && accountWorkspace.active();
 }
-function sharedDashboardRows(report) {
+function sharedDashboardRows(report, forClear=false) {
   if (!report) return [];
-  if (journalDashSource==='projection') return report.rows.filter(row=>row.source==='projection');
-  if (journalDashSource==='backtest') return report.rows.filter(row=>row.source==='ai_sim');
-  return report.rows.map(row=>['projection','paper','ai_sim','indicator'].includes(row.source) ? row
-    : {...row,quote:'USD',source:'manual',status:'closed',reason:'manual'});
+  const selected=journalDashSource==='projection' ? report.rows.filter(row=>row.source==='projection')
+    : journalDashSource==='backtest' ? report.rows.filter(row=>row.source==='ai_sim') : report.rows;
+  return selected.map(row=>{
+    const display=['projection','paper','ai_sim','indicator'].includes(row.source) ? row
+      : {...row,quote:'USD',source:'manual',status:'closed',reason:'manual'};
+    return forClear ? {...display,_journalRaw:row} : display;
+  });
 }
 window.addEventListener('pusula-cloud-test-journal',()=>{
   if (!journalPanelOpen()) return;
   if (journalView==='backtest' || sharedJournalDashboard()) renderJournal();
 });
 function renderJournal() {
+  journalClearScope=null;
   const dashboard=journalView==='dashboard', sourceView=journalView==='indicator', risk=journalView==='risk';
   $('#j-risk').hidden=!risk;
   const aiSimView=journalView==='backtest', archiveView=journalView==='archive';
@@ -42550,6 +42649,7 @@ function renderJournal() {
         : `${curMonthLabel} Aylık Sayaç (Yeni ay başladığında otomatik sıfırlanır)`;
     }
     const filterOpts={ scans: allScans, syms: allSyms, sides: allSides, statuses: allStatuses, keepHeader: aiRows.length > 0 || allScans.length > 0 };
+    journalClearScope={rows:filteredRows,shared:false,label:'Test Et · Ekrandaki filtre'};
     writeJournalHtml(renderJournalRows(filteredRows, filterOpts));
     return;
   }
@@ -42558,7 +42658,7 @@ function renderJournal() {
     $('#j-status').textContent=report
       ? 'Bulut çalışma alanı · Son eşitlenen kapalı işlemler · '+report.timezone
       : 'Ortak işlem kayıtları yükleniyor…';
-    writeJournalHtml(report ? renderJournalDashboard(sharedDashboardRows(report),report.timezone)
+    writeJournalHtml(report ? renderJournalDashboard(sharedDashboardRows(report,true),report.timezone)
       : '<p class="journal-empty" role="status">Ortak işlem kayıtları yükleniyor…</p>');
     if (activeJournalDayCell && !activeJournalDayCell.isConnected) closeJournalDayPopover();
     return;
@@ -42593,6 +42693,7 @@ function renderJournal() {
   if (status.textContent!==message) status.textContent=message;
   const dashRows=journalDashSource==='projection' ? projections : journalDashSource==='indicator' ? (snapshot?.rows || []) : journalDashSource==='backtest' ? aiSims : [...projections,...paper,...aiSims,...(snapshot?.rows || []),...manual];
   const rows=[...projections,...paper,...aiSims,...(snapshot?.rows || []),...manual];
+  if (!dashboard) journalClearScope={rows,shared:false,label:'Ekrandaki işlemler'};
   const text=dashboard ? renderJournalDashboard(dashRows) : renderJournalRows(rows);
   writeJournalHtml(text);
 }
@@ -42840,38 +42941,61 @@ function exportJournalExcel() {
   toast(`${rows.length} işlem Excel (.xlsx) dosyası olarak indirildi.`);
 }
 $('#j-export-xlsx')?.addEventListener('click', exportJournalExcel);
+let journalClearPending=null, journalClearBusy=false;
+const journalClearDialog=$('#jClearConfirmModal');
 $('#j-clear-all-btn')?.addEventListener('click', () => {
-  const modal = $('#jClearConfirmModal');
-  const desc = $('#jClearConfirmDesc');
-  const isBt = journalView === 'backtest';
-  const count = isBt
-    ? (state.journal || []).filter(r => r && r.source === 'ai_sim').length
-    : (state.journal || []).length;
-  if (!count) {
-    if (typeof toast === 'function') toast('Temizlenecek işlem bulunmuyor.');
-    return;
-  }
-  if (desc) {
-    desc.textContent = isBt
-      ? `Test Et ekranındaki ${count} adet AI işlemi kalıcı olarak silinecektir. Onaylıyor musunuz?`
-      : `İşlem günlüğündeki tüm ${count} adet işlem kalıcı olarak silinecektir. Onaylıyor musunuz?`;
-  }
-  if (modal) modal.hidden = false;
+  if (journalClearDialog.open || journalClearBusy) return;
+  const scope=journalClearScope;
+  if (!scope?.rows.length) { toast('Bu görünümde temizlenecek işlem yok.'); return; }
+  const target=scope.shared ? scope.rows.map(row=>row._journalRaw) : scope.rows.map(row=>
+    Number.isInteger(row._jIdx) ? state.journal[row._jIdx] : row);
+  if (target.some(row=>!row)) { toast('İşlem listesi değişti. Tekrar deneyin.'); return; }
+  journalClearPending={...scope,target};
+  $('#jClearError').hidden=true;
+  $('#jClearConfirmDesc').textContent=`${scope.label}: Ekrandaki ${target.length} işlem silinecek.`+
+    (scope.shared ? ' Silme aynı hesaptaki diğer cihazlara da yansır.' : '')+
+    (journalView==='dashboard' ? ' Açık işlemler ve diğer dönemler korunur.' : '')+' Onaylıyor musunuz?';
+  journalClearDialog.showModal();
 });
-$('#jClearCancelBtn')?.addEventListener('click', () => { const m = $('#jClearConfirmModal'); if (m) m.hidden = true; });
-$('#jClearConfirmModal')?.addEventListener('click', (e) => { if (e.target.id === 'jClearConfirmModal') e.target.hidden = true; });
-$('#jClearConfirmBtn')?.addEventListener('click', () => {
-  const isBt = journalView === 'backtest';
-  if (isBt) {
-    state.journal = (state.journal || []).filter(r => !(r && r.source === 'ai_sim'));
-  } else {
-    state.journal = [];
+$('#jClearCancelBtn')?.addEventListener('click', () => { if (!journalClearBusy) journalClearDialog.close(); });
+journalClearDialog?.addEventListener('cancel',e=>{ if (journalClearBusy) e.preventDefault(); });
+journalClearDialog?.addEventListener('close',()=>{ journalClearPending=null; });
+$('#jClearConfirmBtn')?.addEventListener('click', async () => {
+  const plan=journalClearPending;
+  if (!plan || journalClearBusy) return;
+  journalClearBusy=true;
+  $('#jClearConfirmBtn').disabled=$('#jClearCancelBtn').disabled=true;
+  $('#jClearError').hidden=true;
+  try {
+    let removed=plan.target.length;
+    if (plan.shared) {
+      if (typeof accountWorkspace.removeJournalRows!=='function') throw Error('Bu sürüm güncel değil. Uygulamayı güncelleyin.');
+      removed=await accountWorkspace.removeJournalRows(plan.target);
+    } else {
+      const journal=(state.journal||[]), indicator=(journalSnapshot?.rows||[]);
+      const targets=new Set(plan.target);
+      if ([...targets].some(row=>!journal.includes(row) && !indicator.includes(row))) {
+        throw Error('İşlem listesi değişti. Pencereyi kapatıp yeniden onaylayın.');
+      }
+      const next=journal.filter(row=>!targets.has(row));
+      if (next.length!==journal.length) {
+        state.journal=next;
+        if (!saveState()) { state.journal=journal; throw Error('Kayıtlar silinemedi.'); }
+      }
+      if (journalSnapshot && indicator.some(row=>targets.has(row))) {
+        journalSnapshot={...journalSnapshot,rows:indicator.filter(row=>!targets.has(row))};
+      }
+    }
+    journalClearDialog.close();
+    renderJournal();
+    toast(removed+' işlem temizlendi.');
+  } catch (error) {
+    $('#jClearError').textContent=error?.message || 'Silme doğrulanamadı. Kayıtları tekrar kontrol edin.';
+    $('#jClearError').hidden=false;
+  } finally {
+    journalClearBusy=false;
+    $('#jClearConfirmBtn').disabled=$('#jClearCancelBtn').disabled=false;
   }
-  const m = $('#jClearConfirmModal');
-  if (m) m.hidden = true;
-  saveState();
-  renderJournal();
-  if (typeof toast === 'function') toast(isBt ? '🗑️ Test Et ekranındaki tüm işlemler temizlendi.' : '🗑️ Tüm işlemler temizlendi.');
 });
 
 /* ======================== LIVE STREAMING LAYER (BINANCE WS/REST + WORKER + FALLBACKS) ======================== */
@@ -45099,12 +45223,12 @@ accountWorkspace.canApplyAutomatically(()=>!document.querySelector('dialog[open]
 // The existing graph and panels stay open while safe data changes are applied.
 const remoteChartFields=new Set(['favLists','favTfs','wlHiddenLists','wlCols','wlColumnOrder','watchActiveId',
   'watchSections','watchMetricPeriods','watchLayoutVersion','wlSort','binanceSymbols','binanceContracts',
-  'draw','drawWorkspaces','journal','journalSize','avwap3xgRisk','journalIndicator','alarms','alarmHistory','alarmHistoryClearedAt',
+  'draw','drawWorkspaces','journal','journalSize','avwap3xgRisk','avwap3xgRun','journalIndicator','alarms','alarmHistory','alarmHistoryClearedAt',
   'alarmDefaults','alarmTemplates','sigLogs','calPrefs','newsTr','newsPop','newsSourcesOff','wlEngOff','lib','pine']);
 accountWorkspace.setLiveAdapter({
   plan(next,current){
     if (csSnap || pendingDrawingEdit() || drag || draft || wlDrag || watchColumnDrag || replay.active ||
-        document.querySelector('dialog[open]:not(#chartSetModal)') || document.activeElement?.closest('#j-list input,#j-list select,#scAvwap3xgRisk input')) return null;
+        document.querySelector('dialog[open]:not(#chartSetModal)') || document.activeElement?.closest('#j-list input,#j-list select,#scAvwap3xgRisk input,#scAvwap3xgRisk select')) return null;
     const patch=Object.create(null);
     const changed=[...new Set([...Object.keys(next),...Object.keys(current)])].filter(k=>next[k]!==current[k]);
     for(const key of changed){
@@ -45132,6 +45256,7 @@ accountWorkspace.setLiveAdapter({
     Object.assign(state,fields);
     if (Object.hasOwn(fields,'journal')) renderRadarOpenCounts();
     if ('avwap3xgRisk' in fields) window.pcRenderAvwap3xgRisk?.();
+    if ('avwap3xgRun' in fields || patch.radar) window.pcAvwap3xgSyncRun?.();
     if ('lib' in fields || 'pine' in fields) { pineCache.clear(); wlSignals.clear(); scanWatchlistSignals(true); }
     if (patch.radar) window.pcRadarAlarmBridge.refreshFromWorkspace();
     if ('draw' in fields || 'drawWorkspaces' in fields) { drawHistories.clear(); selectedDrawId=null; drawingRevision++; }
@@ -49084,7 +49209,7 @@ window.__pcMobBridge = {
   }, { passive: false });
   let lastTouchEnd = 0;
   document.addEventListener('touchend', e => {
-    if (e.target.closest('#cw,input,textarea,select,#profStudioRoot,[data-mact=profile]')) return;
+    if (e.target.closest('#cw,input,textarea,select,#profStudioRoot,#jClearConfirmModal,#scAvwap3xgRisk,[data-mact=profile]')) return;
     const now = Date.now();
     if (now - lastTouchEnd <= 280) e.preventDefault();
     lastTouchEnd = now;

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import '../avwap3x-sim.js';
+import '../avwap3x-panel.js';
 
 const sim = globalThis.PusulaAvwap3xSim;
 const now = 1_800_000_000_000;
@@ -56,7 +56,7 @@ const index = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8')
 function harness(rows = [], viewer = false, risk, journalSize = 1000) {
   const env = {
     PusulaAvwap3xSim: sim, state: { journal: rows, journalSize, avwap3xgRisk: risk }, Date: class extends Date { static now() { return now; } },
-    window: {}, accountWorkspace: { viewer: () => viewer }, saveState() {}, getAiMinOpenConf: () => 90,
+    window: {}, avwap3xgAllowed: () => true, avwap3xgSettings: () => sim.settings(risk), accountWorkspace: { viewer: () => viewer }, saveState() {}, getAiMinOpenConf: () => 90,
     parsePriceNumber: asNumber, fmtAiPrice: String, normPairKey: raw => raw.replace(/\.P$/, ''),
     curTf: { k: '30d' }, notifyAiSimTradeClosed() {}
   };
@@ -85,7 +85,7 @@ test('journal never fills AVWAP-3X at a candle/Spot price; gap stop uses the act
 test('opening AVWAP-3X with a book quote and protecting it from cross-bot additions', () => {
   const env = harness(), sym = 'BTCUSDT.P';
   const hit = { sym, signalClose: 100, livePrice: 110, priceStr: '99' };
-  const plan = { confidence: 95, decision: 'AL', rrPlan: { entry: 100 } };
+  const plan = { confidence: 95, score: 95, decision: 'AL', rrPlan: { entry: 100 } };
   assert.equal(env.window.pcOpenAiSimTrade(hit, plan, { bot: 'AVWAP-3X' }), null);
   const row = env.window.pcOpenAiSimTrade(hit, plan, { bot: 'AVWAP-3X' }, quote());
   assert.equal(row.entry, 101);
@@ -101,18 +101,29 @@ test('opening AVWAP-3X with a book quote and protecting it from cross-bot additi
   assert.equal(harness([], true).window.pcOpenAiSimTrade(hit, plan, { bot: 'AVWAP-3X' }, quote()), null);
 });
 
-test('direction-specific leverage clamps to 1–10; user margin and separate caps are respected', () => {
-  assert.deepEqual(sim.settings(), {longX:1, shortX:1, margin:100, maxOpen:12, maxPerScan:12});
-  assert.deepEqual(sim.settings({longX:-5,shortX:100,margin:31.599,maxOpen:1,maxPerScan:2}),
-    {longX:1,shortX:10,margin:31.6,maxOpen:1,maxPerScan:2});
-  const cfg={margin:25,longX:3,shortX:7,maxOpen:1,maxPerScan:4};
-  assert.deepEqual(sim.size([],250,'SHORT',cfg),{x:7,margin:25,notional:175,balance:250});
-  assert.deepEqual(sim.size([],250,'LONG',cfg),{x:3,margin:25,notional:75,balance:250});
+test('one leverage applies to both directions and keeps the lower of the old leverages', () => {
+  assert.deepEqual(sim.settings(), {leverage:1,margin:100,maxOpen:12,maxPerScan:12,scoreFloor:90,balance:null,balanceAt:null});
+  assert.equal(sim.settings({longX:2,shortX:7}).leverage,2);
+  assert.equal(sim.settings({leverage:20}).leverage,10);
+  assert.equal(sim.settings({leverage:-1}).leverage,1);
+  assert.equal(sim.settings({scoreFloor:97}).scoreFloor,97);
+  assert.equal(sim.settings({scoreFloor:96}).scoreFloor,90);
+  const cfg={margin:25,leverage:4,maxOpen:1,maxPerScan:4};
+  assert.deepEqual(sim.size([],250,'SHORT',cfg),{x:4,margin:25,notional:100,balance:250});
+  assert.deepEqual(sim.size([],250,'LONG',cfg),{x:4,margin:25,notional:100,balance:250});
   const open={source:'ai_sim',botTag:'AVWAP-3X',status:'open',avwap3xMarginRemaining:10,value:100};
   assert.equal(sim.size([open],250,'SHORT',cfg),null);
   assert.equal(sim.size([{...open,botTag:'AVWAP-3X S'}], 110, 'LONG', cfg),null);
   assert.deepEqual(sim.budget([open,{...open,status:'closed',pnl:-15}],250),{cash:235,free:225,open:1});
   assert.equal(sim.size([],24.99,'LONG',cfg),null);
+});
+test('manual balance drives both calculation and budget without double-counting old returns', () => {
+  const cfg=sim.settings({balance:1000,balanceAt:now,margin:20,maxOpen:8,leverage:5});
+  assert.deepEqual(sim.summary(cfg,2000),{balance:1000,perPosition:100,total:800,marginPct:16});
+  const closed=(pnl,t)=>({source:'ai_sim',status:'closed',pnl,t});
+  assert.equal(sim.budget([closed(-500,now-100),closed(25,now+1)],3000,cfg).cash,1025);
+  assert.equal(sim.summary({balance:0},1000).marginPct,null);
+  assert.equal(sim.size([],2000,'LONG',{...cfg,balance:0}),null);
 });
 
 test('ranking uses signed order flow and actual dated funding, and missing data is neutral', () => {
@@ -121,15 +132,15 @@ test('ranking uses signed order flow and actual dated funding, and missing data 
   const result=sim.flowDeltas(bars,records,now);
   assert.ok(Math.abs(result.pressure-.6)<1e-9);
   assert.ok(Math.abs(result.fundingChange-2/3)<1e-9);
-  assert.equal(sim.rank('LONG',result),94.57);
-  assert.equal(sim.rank('SHORT',result),95.43);
-  assert.equal(sim.rank('LONG',sim.flowDeltas(bars,[],now)),95.9);
-  assert.equal(sim.rank('SHORT',sim.flowDeltas([{v:1},{v:1}],[],now)),95);
+  assert.equal(sim.rank('LONG',result),89.07);
+  assert.equal(sim.rank('SHORT',result),90.93);
+  assert.equal(sim.rank('LONG',sim.flowDeltas(bars,[],now)),92.4);
+  assert.equal(sim.rank('SHORT',sim.flowDeltas([{v:1},{v:1}],[],now)),90);
   assert.equal(sim.flowDeltas(bars,[{at:now-9e7,rate:.001},{at:now-1e8,rate:.002}],now).fundingChange,null);
 });
 
 test('journal shows one position sized by margin × leverage; Spot and insufficient margin are rejected', () => {
-  const env=harness([], false,{longX:2,shortX:5,margin:30,maxOpen:4},60);
+  const env=harness([], false,{leverage:5,margin:30,maxOpen:4},60);
   const open=(sym, decision, q=quote())=>env.window.pcOpenAiSimTrade(
     {sym,signalClose:100},{decision,confidence:95,score:98},{bot:'AVWAP-3X'},q
   );
@@ -137,9 +148,9 @@ test('journal shows one position sized by margin × leverage; Spot and insuffici
   assert.equal(open('BTCUSDT.P','AL',quote({venue:'spot'})),null);
   const long=open('BTCUSDT.P','AL'), short=open('ETHUSDT.P','SAT');
   assert.equal(long.avwap3xMargin,30);
-  assert.equal(long.avwap3xLeverage,2);
-  assert.equal(long.value,60);
-  assert.equal(long.qty,60/101);
+  assert.equal(long.avwap3xLeverage,5);
+  assert.equal(long.value,150);
+  assert.equal(long.qty,150/101);
   assert.equal(short.avwap3xLeverage,5);
   assert.equal(short.value,150);
   assert.equal(short.qty,150/100);
@@ -165,4 +176,16 @@ test('the actual radar selects the higher AI score before the lower, independent
   assert.equal(env.state.journal[0].sym,high.sym);
   assert.equal(high.aiRank,1);
   assert.equal(low.aiRank,0);
+});
+
+
+test('the selected floor is checked even when a caller tries to open directly; stopping blocks new entries', () => {
+  const env=harness([],false,{scoreFloor:97});
+  const open=score=>env.window.pcOpenAiSimTrade({sym:'SOLUSDT.P',signalClose:100},
+    {score,confidence:95,decision:'AL'},{bot:'AVWAP-3X'},quote());
+  assert.equal(open(96.99),null);
+  env.avwap3xgAllowed=()=>false;
+  assert.equal(open(99),null);
+  env.avwap3xgAllowed=()=>true;
+  assert.equal(open(97).avwap3xAiScore,97);
 });

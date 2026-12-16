@@ -411,7 +411,7 @@ def mobile_radar_open_counts(browser, devices):
         botTag, id, status, source, sym:'ETHUSDT', side:'LONG', entry:100,
         stop:90, target:110, qty:1, value:100, mark:100, entryAt:Date.now()
       });
-      workspaceTest.state.avwap3xgRisk={longX:6,shortX:3,margin:25,maxOpen:9,maxPerScan:4};
+      workspaceTest.state.avwap3xgRisk={leverage:6,balance:1000,margin:25,maxOpen:9,maxPerScan:4,scoreFloor:95};
       workspaceTest.state.journal=bots.map((tag,i)=>row(tag,'open_'+i));
       workspaceTest.state.journal.push(row('AVWAP-3X','open_extra'), row('AVWAP-3X','closed','closed'),
         row('AVWAP-3X','other','open','manual'));
@@ -440,8 +440,10 @@ def mobile_radar_open_counts(browser, devices):
         phone.tap("#pcMobRadarBtn")
     expect(phone.locator("#scAvwap3xPerfCnt")).to_be_in_viewport()
     phone.tap("#scAvwap3xPerfBtn")
-    expect(phone.locator("#scAvwap3xgLong")).to_have_value("6")
-    expect(phone.locator("#scAvwap3xgShort")).to_have_value("3")
+    expect(phone.locator("#scAvwap3xgLeverage")).to_have_value("6")
+    expect(phone.locator("#scAvwap3xgBalance")).to_have_value("1000")
+    expect(phone.locator("#scAvwap3xgScoreFloor")).to_have_value("95")
+    expect(phone.locator("#scAvwap3xgTotal")).to_have_text("1.350 USDT")
     expect(phone.locator("#scAvwap3xgMargin")).to_have_value("25")
     expect(phone.locator("#scAvwap3xgMaxOpen")).to_have_value("9")
     expect(phone.locator("#scAvwap3xgMaxScan")).to_have_value("4")
@@ -467,6 +469,93 @@ def mobile_radar_open_counts(browser, devices):
     phone.context.close()
     desktop.context.close()
     print("PASS eight desktop and iPhone radar open-position counters, alias matching, no duplicate bot, automatic close update")
+
+
+def compact_avwap_controls(browser):
+    page=browser.new_page(viewport={"width":1366,"height":820},locale="tr-TR")
+    page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
+    page.route_web_socket("**/*",lambda ws:None)
+    instrument_chart(page)
+    page.goto(URL)
+    page.evaluate("workspaceTest.setDockPanel('scan',true)")
+    page.click("#scAvwap3xPerfBtn")
+    expect(page.locator("#scAvwap3xgRisk input[type=range]")).to_have_count(1)
+    page.locator("#scAvwap3xgLeverage").press("End")
+    page.fill("#scAvwap3xgBalance","1000")
+    page.fill("#scAvwap3xgMargin","20")
+    page.fill("#scAvwap3xgMaxOpen","5")
+    page.fill("#scAvwap3xgMaxScan","2")
+    page.select_option("#scAvwap3xgScoreFloor","97")
+    expect(page.locator("#scAvwap3xgSize")).to_have_text("200 USDT")
+    expect(page.locator("#scAvwap3xgTotal")).to_have_text("1.000 USDT")
+    expect(page.locator("#scAvwap3xgRiskPct")).to_have_text("%10")
+    expect(page.locator("#scAvwap3xgStop")).to_be_disabled()
+    page.click("#scAvwap3xgStart")
+    expect(page.locator("#scAvwap3xgStatus")).to_have_text("Çalışıyor")
+    assert page.evaluate("pcRadarAlarmBridge.list().filter(a=>a.bot==='AVWAP-3X'&&a.active).length")==1
+    page.click("#scAvwap3xgStop")
+    expect(page.locator("#scAvwap3xgStatus")).to_have_text("Durdu")
+    assert page.evaluate("workspaceTest.state.avwap3xgRun") is False
+    assert page.evaluate("""() => {
+      const n=Date.now(), quote={venue:'usd-m',bid:100,ask:101,receivedAt:n,exchangeAt:n-40};
+      return pcOpenAiSimTrade({sym:'BTCUSDT.P',signalClose:100},{decision:'AL',confidence:95,score:100},
+        {bot:'AVWAP-3X'},quote) === null;
+    }""")
+    page.click("#scAvwap3xgStart")
+    expect(page.locator("#scAvwap3xgStatus")).to_have_text("Çalışıyor")
+    assert page.evaluate("pcRadarAlarmBridge.list().filter(a=>a.bot==='AVWAP-3X').length")==1
+    page.context.close()
+    print("PASS compact AVWAP-3XG sizing, risk, score floor, functional Start/Stop and no duplicate alarms")
+
+
+def journal_filtered_clear(browser, devices):
+    handle, password = "clear_" + secrets.token_hex(5), secrets.token_urlsafe(24)
+    desktop = device(browser, 1366, instrument=True)
+    desktop.evaluate('''() => {
+      const {state,saveState}=workspaceTest;
+      const row=(id,source,t,quote='USD',status='closed')=>({id,source,t,quote,status,sym:'BTCUSDT.P',
+        pnl:5,entryAt:Date.UTC(2026,11,12),entry:100,qty:1,value:100,side:'LONG',botTag:'AVWAP-3X'});
+      state.journal=[row('remove','ai_sim',Date.UTC(2026,11,13)),
+        row('older','ai_sim',Date.UTC(2026,10,15)),row('other','paper',Date.UTC(2026,11,14)),
+        row('other_unit','ai_sim',Date.UTC(2026,11,15),'EUR'),row('open','ai_sim',null,'USD','open')];
+      saveState();
+    }''')
+    authenticate(desktop, handle, password, register=True)
+    desktop.on("dialog", lambda dialog: dialog.accept())
+    with desktop.expect_navigation(wait_until="domcontentloaded"):
+        desktop.click("[data-cloud-sync=seed]")
+    desktop.wait_for_function("PusulaAccountWorkspace.readJournalReport()?.rows.length===5")
+    phone = browser.new_page(**devices["iPhone 13"], locale="tr-TR")
+    phone.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
+    phone.route_web_socket("**/*",lambda ws:None)
+    instrument_chart(phone)
+    phone.goto(URL+"?hesap=giris")
+    phone.fill("[data-account-form=login] [name=handle]",handle)
+    phone.fill("#accountLoginPassword",password)
+    with phone.expect_navigation(wait_until="domcontentloaded"):
+        phone.tap("[data-account-form=login] button[type=submit]")
+    phone.wait_for_function("PusulaAccountWorkspace.readJournalReport()?.rows.length===5")
+    phone.evaluate("workspaceTest.setDockPanel('journal',true)")
+    phone.select_option("#j-dash-source","backtest")
+    phone.select_option("#j-month","2026-12")
+    phone.select_option("#j-unit","USD")
+    clear=phone.locator("#j-clear-all-btn")
+    expect(clear).to_be_visible()
+    clear.tap()
+    expect(phone.locator("#jClearConfirmModal")).to_be_visible()
+    expect(phone.locator("#jClearConfirmDesc")).to_contain_text("1 işlem silinecek")
+    phone.tap("#jClearCancelBtn")
+    expect(phone.locator("#jClearConfirmModal")).not_to_be_visible()
+    assert phone.evaluate("PusulaAccountWorkspace.readJournalReport().rows.length")==5
+    clear.tap()
+    phone.tap("#jClearConfirmBtn")
+    phone.wait_for_function("PusulaAccountWorkspace.readJournalReport()?.rows.length===4")
+    assert set(phone.evaluate("PusulaAccountWorkspace.readJournalReport().rows.map(r=>r.id)"))=={"older","other","other_unit","open"}
+    desktop.bring_to_front()
+    desktop.wait_for_function("PusulaAccountWorkspace.readJournalReport()?.rows.length===4",timeout=30000)
+    phone.context.close()
+    desktop.context.close()
+    print("PASS mobile Panel confirmation, cancellation and cloud deletion limited to the displayed month, source and currency")
 
 
 def shared_journal_daily_profit(browser, devices):
@@ -785,6 +874,8 @@ def run(browser, devices):
     desktop_bot_view(browser, devices)
     mobile_radar_open_counts(browser, devices)
     shared_journal_daily_profit(browser, devices)
+    journal_filtered_clear(browser, devices)
+    compact_avwap_controls(browser)
     handle, password = "istanbul_" + secrets.token_hex(5), " " + secrets.token_urlsafe(18) + " "
     desktop = device(browser, 1366)
     authenticate(desktop, handle, password, register=True)

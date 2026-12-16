@@ -274,6 +274,44 @@ window.PusulaAccountWorkspace = (() => {
     const saved=await request('workspaceSave',{revision:head.revision,data:patch.data});
     if (identity===current) acceptJournal(patch.data,saved.revision);
   }
+  async function removeJournalRows(selected) {
+    if (!identity || !active() || switching) throw Error('Bulut çalışma alanı hazır değil.');
+    if (busy) throw Error('Eşitleme sürüyor. Biraz sonra tekrar deneyin.');
+    const current=identity;
+    busy=true;
+    try {
+      // Only remove rows that exactly match the confirmed screen, on the latest workspace revision.
+      const remaining=new Map();
+      for (const row of selected || []) {
+        if (!object(row)) throw Error('Onaylanan kayıtlar geçersiz.');
+        const key=JSON.stringify(row);
+        remaining.set(key,(remaining.get(key)||0)+1);
+      }
+      if (!remaining.size) return 0;
+      const head=await request('workspaceGet');
+      const next=clean(head.data);
+      const chart=JSON.parse(next[chartKey]||'{}');
+      let count=0;
+      chart.journal=(Array.isArray(chart.journal)?chart.journal:[]).filter(row=>{
+        const key=JSON.stringify(row), left=remaining.get(key)||0;
+        if (!left) return true;
+        if (left===1) remaining.delete(key);
+        else remaining.set(key,left-1);
+        ++count;
+        return false;
+      });
+      if (remaining.size) throw Error('Kayıtlar başka bir cihazda değişti. Paneli yenileyip yeniden onaylayın.');
+      next[chartKey]=JSON.stringify(chart);
+      const saved=await request('workspaceSave',{revision:head.revision,data:next});
+      if (identity!==current) throw Error('Oturum değişti. Silme sonucunu tekrar eşitleyerek kontrol edin.');
+      acceptJournal(next,saved.revision);
+      return count;
+    } finally {
+      busy=false;
+      if (identity===current) setTimeout(()=>sync(),0);
+    }
+  }
+
   async function sync(mode='auto',version) {
     if (!identity || busy || switching) return;
     busy=true;
@@ -696,6 +734,7 @@ window.PusulaAccountWorkspace = (() => {
   };
   return {storage,layoutsKey,active,dirty,markup,render,control,setIdentity,close,mobileSession,canApplyAutomatically(check){ idle=check; },setLiveAdapter(adapter){live=adapter;},
     readJournalReport:()=>identity && active()?journalReport:null,
+    removeJournalRows,
     archive,botMarkup,renderBotState,toggleBots,installBots,readTestJournal:()=>identity && active() && phone()?testRows:null,viewer:()=>active() && phone(),
     legacy(holder) {
       if (!holder) return;
