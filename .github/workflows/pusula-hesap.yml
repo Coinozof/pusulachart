@@ -1,0 +1,62 @@
+name: Pusula Hesap - Cloudflare
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/pusula-hesap.yml'
+      - 'cloudflare/accounts.mjs'
+      - 'cloudflare/accounts.test.mjs'
+      - 'cloudflare/accounts.verify.mjs'
+      - 'cloudflare/wrangler.accounts.toml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pusula-hesap-production
+  cancel-in-progress: false
+
+jobs:
+  accounts:
+    if: github.repository == 'Coinozof/pusulachart' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: cloudflare
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Bağımlılıkları kur
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Hesapları ve oturumları test et
+        run: node --test accounts.test.mjs
+      - name: Worker paketini kontrol et
+        run: ./node_modules/.bin/wrangler deploy --dry-run --config wrangler.accounts.toml --name pusula-hesap
+      - name: Yalnızca pusula-hesap servisini dağıt
+        id: publish
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [[ -z "$CLOUDFLARE_API_TOKEN" ]]; then
+            echo '::warning::CLOUDFLARE_API_TOKEN eksik. Worker yayımlanmadı.'
+            echo '### Testler geçti. Dağıtım bekliyor.' >> "$GITHUB_STEP_SUMMARY"
+            echo 'Settings → Secrets and variables → Actions altında CLOUDFLARE_API_TOKEN ekleyin. Ardından Actions → Pusula Hesap - Cloudflare → Run workflow → main seçin.' >> "$GITHUB_STEP_SUMMARY"
+            if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then exit 1; fi
+            exit 0
+          fi
+          ./node_modules/.bin/wrangler deploy --config wrangler.accounts.toml --name pusula-hesap
+          echo 'deployed=true' >> "$GITHUB_OUTPUT"
+      - name: Canlı kayıt, ikinci cihaz ve oturum iptalini doğrula
+        if: steps.publish.outputs.deployed == 'true'
+        run: |
+          node accounts.verify.mjs
+          echo '### pusula-hesap yayımlandı ve iki oturumla doğrulandı.' >> "$GITHUB_STEP_SUMMARY"
