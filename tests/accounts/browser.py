@@ -168,6 +168,10 @@ def cloud_workspace(browser, devices):
           {kind:'layout',name:'Masaüstü düzeni',snapshot:capturePreset('layout')});
         localStorage.setItem('pusula.push.token','device-only-test');
     }''')
+    large_key='pusula.chart-preset.v1.large_seed_fixture'
+    desktop.evaluate('''key => localStorage.setItem(key, JSON.stringify({
+        kind:'layout', name:'Büyük deneme', retained:'ü'.repeat(560*1024)
+    }))''',large_key)
     authenticate(desktop, handle, password, register=True)
     expect(desktop.locator("#accountWorkspaceStatus")).to_contain_text("Önce ana bilgisayar")
     outgoing = []
@@ -175,7 +179,7 @@ def cloud_workspace(browser, devices):
     with desktop.expect_navigation(wait_until="domcontentloaded"):
         desktop.click("[data-cloud-sync=seed]")
     desktop.wait_for_function("accountWorkspace.active() && workspaceTest.account()")
-    assert any('ORTAK LİSTE' in body for body in outgoing)
+    assert any(len(body.encode('utf-8')) > 768*1024 and 'ORTAK LİSTE' in body for body in outgoing if body)
     assert not any('device-only-test' in body or 'private@example.invalid' in body for body in outgoing)
 
     phone = browser.new_page(**devices["iPhone 13"], locale="tr-TR")
@@ -191,6 +195,8 @@ def cloud_workspace(browser, devices):
         phone.tap("[data-account-form=login] button[type=submit]")
     phone.wait_for_function("accountWorkspace.active() && workspaceTest.account()")
     assert phone.evaluate("workspaceTest.state.favLists[0].name") == "ORTAK LİSTE"
+    assert phone.evaluate("key => JSON.parse(PusulaAccountWorkspace.storage.getItem(key)).retained.length",large_key)==560*1024
+    assert desktop.evaluate("key => JSON.parse(localStorage.getItem(key)).retained.length",large_key)==560*1024
     expect(phone.locator("#sideTitle-watch")).to_have_text("ORTAK LİSTE")
     assert phone.evaluate("workspaceTest.readChartPresets().some(record=>record.name==='Masaüstü düzeni')")
     assert not phone.evaluate("localStorage.getItem(workspaceTest.CHART_STATE_STORAGE)?.includes('ORTAK LİSTE')")
