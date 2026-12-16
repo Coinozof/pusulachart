@@ -162,12 +162,16 @@ test('Account workspaces sync across sessions, reject stale writes and do not ou
   assert.equal((await call('workspaceRestore',phone.token,{revision:2,version:1})).revision,3);
   assert.deepEqual((await call('workspaceGet',desktop.token)).data,initial);
   assert.deepEqual((await call('workspaceHistory',desktop.token)).versions.map(item=>item.revision),[3,2,1]);
-  const large={...initial,'pusula.chart-preset.v1.large-fixture':JSON.stringify({kind:'layout',data:'ü'.repeat(1700*1024)})};
+  const large={...initial,'pusula.chart-preset.v1.large-fixture':JSON.stringify({kind:'layout',data:'ü'.repeat(1700*1024)+'🧭'.repeat(4000)})};
   assert.equal((await call('workspaceSave',desktop.token,{revision:3,data:large})).revision,4);
   assert.deepEqual((await call('workspaceGet',phone.token)).data,large);
   assert.ok(!Object.hasOwn(await call('workspaceGet',phone.token,{revision:4}),'data'));
   await call('workspaceSave',phone.token,{revision:4,data:{[chart]:JSON.stringify({oversize:'x'.repeat(4*1024*1024)})}},413);
   assert.deepEqual((await call('workspaceGet',phone.token)).data,large);
+  assert.equal((await call('workspaceRestore',desktop.token,{revision:4,version:1})).revision,5);
+  assert.deepEqual((await call('workspaceGet',phone.token)).data,initial);
+  assert.equal((await call('workspaceRestore',phone.token,{revision:5,version:4})).revision,6);
+  assert.deepEqual((await call('workspaceGet',desktop.token)).data,large);
   await call('revoke',desktop.token,{id:(await call('session',desktop.token)).devices.find(d=>!d.current).id});
   await call('workspaceGet',phone.token,{},401);
   await call('workspaceBotStop',desktop.token);
