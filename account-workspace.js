@@ -51,7 +51,7 @@ window.PusulaAccountWorkspace = (() => {
   let base=boot ? (object(boot.base) ? clean(boot.base) : {...data}) : null;
   let revision=boot?.revision||0, at=boot?.at||null;
   let identity=null, legacy=null, timer=0, checker=0, busy=false, switching=false;
-  let pending=null, history=null, status='', idle=()=>false, lastEdit=Date.now();
+  let pending=null, history=null, status='', idle=()=>false, live=null, lastEdit=Date.now();
   for (const event of ['pointerdown','wheel','keydown','touchstart']) {
     window.addEventListener(event,()=>{ lastEdit=Date.now(); },{capture:true,passive:true});
   }
@@ -131,13 +131,42 @@ window.PusulaAccountWorkspace = (() => {
       throw error;
     }
   }
-  function merge(original,ours,theirs) {
+  // Collections with stable IDs can merge concurrent edits to different records.
+  // Reordering the same records differently, or deleting while editing one record, remains a conflict.
+  const collections=new Set(['favLists','alarms','alarmHistory','alarmTemplates','journal','pine','layouts','radar']);
+  function mergeList(original,ours,theirs) {
+    const byId=items=>{
+      const map=new Map();
+      for (const row of items) {
+        if (!object(row) || typeof row.id!=='string' || !row.id || map.has(row.id)) return null;
+        map.set(row.id,row);
+      }
+      return map;
+    };
+    const [before,local,remote]=[original,ours,theirs].map(byId);
+    if (!before || !local || !remote) return {conflict:true};
+    const common=[...before.keys()].filter(k=>local.has(k) && remote.has(k));
+    const keep=new Set(common);
+    const l=[...local.keys()].filter(k=>keep.has(k)),r=[...remote.keys()].filter(k=>keep.has(k));
+    const localOrder=!eq(common,l),remoteOrder=!eq(common,r);
+    if (localOrder && remoteOrder && !eq(l,r)) return {conflict:true};
+    const first=localOrder?local:remote,second=localOrder?remote:local;
+    const value=[];
+    for (const id of new Set([...first.keys(),...second.keys()])) {
+      const item=merge(before.get(id),local.get(id),remote.get(id));
+      if (item.conflict) return item;
+      if (item.value!==undefined) value.push(item.value);
+    }
+    return {value};
+  }
+  function merge(original,ours,theirs,path='') {
     if (eq(ours,theirs) || eq(ours,original)) return {value:theirs};
     if (eq(theirs,original)) return {value:ours};
+    if (collections.has(path) && [original,ours,theirs].every(Array.isArray)) return mergeList(original,ours,theirs);
     if (!object(original) || !object(ours) || !object(theirs)) return {conflict:true};
     const value=Object.create(null);
     for (const key of new Set([...Object.keys(original),...Object.keys(ours),...Object.keys(theirs)])) {
-      const next=merge(original[key],ours[key],theirs[key]);
+      const next=merge(original[key],ours[key],theirs[key],key);
       if (next.conflict) return next;
       if (next.value!==undefined) value[key]=next.value;
     }
@@ -149,8 +178,8 @@ window.PusulaAccountWorkspace = (() => {
       const before=base[key], local=data[key], next=remote[key];
       if (local===next || local===before) { if (next!==undefined) result[key]=next; }
       else if (next===before) { if(local!==undefined) result[key]=local; }
-      else if (key===chartKey && before && local && next) {
-        const merged=merge(JSON.parse(before),JSON.parse(local),JSON.parse(next));
+      else if ([chartKey,layoutsKey,'pusulachart_radar_alarms_v3'].includes(key) && before && local && next) {
+        const merged=merge(JSON.parse(before),JSON.parse(local),JSON.parse(next),key==='pusulachart_radar_alarms_v3'?'radar':'');
         if (merged.conflict) return null;
         result[key]=JSON.stringify(merged.value);
       } else return null;
@@ -192,8 +221,9 @@ window.PusulaAccountWorkspace = (() => {
         enter(clean(answer.data),answer.revision,answer.at);
         return;
       }
+      const canHotApply=Boolean(changed && merged && live && live.plan(merged,data));
       if (changed && mode!=='apply' && mode!=='use-cloud' && mode!=='use-device' &&
-          !(mode==='auto' && merged && !document.hidden && Date.now()-lastEdit>=15000 && idle())) {
+          !(mode==='auto' && merged && !document.hidden && (canHotApply || Date.now()-lastEdit>=15000 && idle()))) {
         pending=merged?'changes':'conflict';
         status=merged?'Diğer cihazda yeni değişiklikler var. Grafiği yenileyerek uygulayın.'
           :'Aynı kayıt iki cihazda değişti. Bir sürüm seçene kadar ikisi de korunuyor.';
@@ -217,8 +247,12 @@ window.PusulaAccountWorkspace = (() => {
           status='Eşitleme sırasında bu cihazda yeni bir düzenleme yapıldı. Tekrar eşitleyin.';
           return;
         }
-        enter(next,saved.revision,saved.at);
-        return;
+        const patch=live?.plan(next,data);
+        if (!patch) { enter(next,saved.revision,saved.at); return; }
+        // Update storage before rendering, so handlers using the facade read the same revision.
+        for (const key of Object.keys(data)) if (!Object.hasOwn(next,key)) delete data[key];
+        Object.assign(data,next);
+        try { live.apply(patch); } catch { enter(next,saved.revision,saved.at); return; }
       }
       base=next;
       revision=saved.revision;
@@ -243,7 +277,7 @@ window.PusulaAccountWorkspace = (() => {
     renderBotState(); renderBotPanel(); updateBotStatus();
     sync(active()?'auto':'open');
     clearInterval(checker);
-    checker=setInterval(()=>{ if (active() && !document.hidden) sync(); },30000);
+    checker=setInterval(()=>{ if (active() && !document.hidden && navigator.onLine) sync(); },8000);
   }
   function close() {
     identity=null;
@@ -418,6 +452,47 @@ window.PusulaAccountWorkspace = (() => {
     setInterval(()=>updateBotStatus(),30000);
     renderBotPanel();
   }
+  const archive=Object.freeze({
+    scope:()=>boot?.id||'',
+    ready:()=>Boolean(active() && identity),
+    async list(){
+      if (!this.ready()) return [];
+      return (await request('workspaceArchiveList')).reports;
+    },
+    async put(record,summary){
+      if (!this.ready()) throw Error('Önce bulut çalışma alanını açın.');
+      if (typeof CompressionStream!=='function') throw Error('Bu tarayıcı sıkıştırılmış arşiv gönderemiyor.');
+      const raw=new Blob([JSON.stringify(record)]);
+      if (raw.size>8*1024*1024) throw Error('Rapor 8 MiB sınırını aşıyor. Yerel kopya korundu.');
+      const compressed=new Uint8Array(await new Response(raw.stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+      if (compressed.length>384*1024) throw Error('Sıkıştırılmış rapor 384 KiB sınırını aşıyor. Yerel kopya korundu.');
+      let bytes='';
+      for(let i=0;i<compressed.length;i+=8192) bytes+=String.fromCharCode(...compressed.subarray(i,i+8192));
+      try { return await request('workspaceArchivePut',{id:record.runId,summary,gzip:btoa(bytes)}); }
+      catch (error) {
+        if(error.status===409) throw Error('Bulut arşivi 60 rapor sınırında. Yerel kopya korundu.');
+        throw error;
+      }
+    },
+    async get(id){
+      if (!this.ready()) return null;
+      const reply=await request('workspaceArchiveGet',{id});
+      const bytes=Uint8Array.from(atob(reply.gzip),character=>character.charCodeAt(0));
+      const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+      const parts=[]; let length=0;
+      for(;;){
+        const {done,value}=await reader.read();
+        if(done) break;
+        length+=value.byteLength;
+        if(length>8*1024*1024){ await reader.cancel(); throw Error('Bu bulut raporu güvenli okuma boyutunu aşıyor.'); }
+        parts.push(value);
+      }
+      const result=JSON.parse(await new Blob(parts).text(),(key,value)=>
+        ['__proto__','constructor','prototype'].includes(key)?undefined:value);
+      if(result?.runId!==id || result.package?.runId!==id || !Array.isArray(result.trades)) throw Error('Bulut raporu geçersiz.');
+      return result;
+    }
+  });
   window.addEventListener('beforeunload',event=>{
     if (dirty() && !switching) { event.preventDefault(); event.returnValue=true; }
   });
@@ -427,8 +502,8 @@ window.PusulaAccountWorkspace = (() => {
     if (active() && !document.hidden) sync();
     if (active() && document.hidden && !switching) try { saveTab(); } catch {}
   });
-  return {storage,layoutsKey,active,dirty,markup,render,control,setIdentity,close,canApplyAutomatically(check){ idle=check; },
-    botMarkup,renderBotState,toggleBots,installBots,viewer:()=>active() && phone(),
+  return {storage,layoutsKey,active,dirty,markup,render,control,setIdentity,close,canApplyAutomatically(check){ idle=check; },setLiveAdapter(adapter){live=adapter;},
+    archive,botMarkup,renderBotState,toggleBots,installBots,viewer:()=>active() && phone(),
     legacy(holder) {
       if (!holder) return;
       legacy=JSON.stringify({layouts:holder.layouts,activeLayoutId:holder.activeLayoutId,autoSync:holder.autoSync});
