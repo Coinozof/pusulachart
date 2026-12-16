@@ -1,0 +1,54 @@
+name: PusulaChart çalışma alanı testleri
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [ortak-calisma-alani]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pusula-workspace-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  workspace:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+      PORT: '8789'
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Worker testleri
+        working-directory: cloudflare
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm test
+          ./node_modules/.bin/wrangler deploy --dry-run --config wrangler.accounts.toml --outdir /tmp/pusula-account-build
+      - name: Uygulama birim testleri
+        run: node --test tests/*.test.mjs
+      - name: Yerel masaüstü ve telefon tarayıcı testi
+        run: |
+          python3 -m venv /tmp/pusula-python
+          source /tmp/pusula-python/bin/activate
+          python -m pip install 'playwright==1.58.0'
+          python -m playwright install --with-deps chromium
+          export CHROMIUM="$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')"
+          (cd cloudflare && exec node accounts-local.mjs) >/tmp/pusula-local-worker.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in {1..20}; do
+            if curl --fail --silent "http://127.0.0.1:$PORT/account-workspace.js" >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent "http://127.0.0.1:$PORT/account-workspace.js" >/dev/null
+          python tests/accounts/browser.py
