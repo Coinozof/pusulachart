@@ -534,7 +534,7 @@ def shared_journal_daily_profit(browser, devices):
       const {state,saveState}=workspaceTest;
       const report=accountWorkspace.readJournalReport();
       state.journal=structuredClone(report.rows);
-      state.set.tz=report.timezone;
+      state.set.tz='Europe/Istanbul';
       state.favLists[0].name='TELEFON BULUT';
       saveState();
     }""")
