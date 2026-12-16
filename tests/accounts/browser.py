@@ -334,11 +334,17 @@ def cloud_workspace(browser, devices):
     assert desktop.evaluate("workspaceTest.state.favLists[0].name")=='SAKLI MASAÜSTÜ'
     print('PASS importing and forwarding Test Et rows while preserving both conflicting workspace edits')
 
+    rejected=[]
+    phone.on('response',lambda r: rejected.append(r.status)
+             if r.url in (URL+'v1/account',URL+'v1/account/workspace') and r.status==401 else None)
     desktop.click("[data-revoke]")
     expect(desktop.locator("[data-revoke]")).to_have_count(0)
     phone.goto(URL + "?hesap=giris")
+    # Wait for the actual server decision and cleanup, not the initially
+    # painted login form while IndexedDB and account validation are pending.
+    phone.wait_for_function("!accountWorkspace.active() && !sessionStorage.getItem('pusula_account_workspace_v1')")
     phone.wait_for_selector("[data-account-form=login]")
-    assert not phone.evaluate("accountWorkspace.active() || sessionStorage.getItem('pusula_account_workspace_v1')")
+    assert rejected
     phone.context.close()
     desktop.context.close()
     print("PASS desktop import, iPhone viewport, in-place sync, shared report archive, local preservation, offline conflict and revocation")
