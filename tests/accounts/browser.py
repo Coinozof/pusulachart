@@ -277,8 +277,12 @@ def cloud_workspace(browser, devices):
     phone.evaluate("workspaceTest.state.favLists[0].name='ÇEVRİMDIŞI TELEFON';workspaceTest.saveState()")
     desktop.evaluate("workspaceTest.state.favLists[0].name='İKİNCİ MASAÜSTÜ';workspaceTest.saveState()")
     open_profile(desktop)
-    desktop.click("[data-cloud-sync=apply]")
-    expect(desktop.locator("#accountWorkspaceStatus")).to_contain_text("eşitlendi")
+    with desktop.expect_response(lambda r: r.url.endswith('/v1/account/workspace')
+            and 'İKİNCİ MASAÜSTÜ' in (r.request.post_data or '') and r.ok,timeout=20000):
+        desktop.click("[data-cloud-sync=apply]")
+    desktop.wait_for_function("window.workspaceTest && accountWorkspace.active() && !accountWorkspace.dirty()")
+    if not desktop.locator('#accountWorkspaceStatus').is_visible():
+        open_profile(desktop)
     phone.context.set_offline(False)
     phone.tap("[data-cloud-sync=apply]")
     expect(phone.locator("[data-cloud-sync=use-cloud]")).to_be_visible()
@@ -294,8 +298,10 @@ def cloud_workspace(browser, devices):
     desktop.evaluate("workspaceTest.state.favLists[0].name='SAKLI MASAÜSTÜ';workspaceTest.saveState()")
     open_profile(phone)
     phone.evaluate("workspaceTest.state.favLists[0].name='BULUTTA TELEFON';workspaceTest.saveState()")
-    phone.tap('[data-cloud-sync=apply]')
-    expect(phone.locator('#accountWorkspaceStatus')).to_contain_text('eşitlendi')
+    with phone.expect_response(lambda r: r.url.endswith('/v1/account/workspace')
+            and 'BULUTTA TELEFON' in (r.request.post_data or '') and r.ok,timeout=20000):
+        phone.tap('[data-cloud-sync=apply]')
+    phone.wait_for_function("window.workspaceTest && accountWorkspace.active() && !accountWorkspace.dirty()")
     desktop.context.set_offline(False)
     expect(desktop.locator('[data-cloud-sync=use-cloud]')).to_be_visible(timeout=23000)
     desktop.evaluate("""() => {
