@@ -205,6 +205,50 @@ def cloud_workspace(browser, devices):
     expect(desktop.locator("#sideTitle-watch")).to_have_text("TELEFONDAN")
     assert desktop.evaluate("JSON.parse(localStorage.getItem(workspaceTest.CHART_STATE_STORAGE)).favLists[0].name") == "ORTAK LİSTE"
 
+    # Recover a desktop-local Test Et history into an already-existing cloud workspace.
+    desktop.evaluate('''() => {
+      const now=Date.now(), row=(id,sym,status,botTag)=>({
+        id,sym,status,botTag,source:'ai_sim',quote:'USD',side:'LONG',tf:'4s',
+        entry:100,stop:90,target:110,qty:1,value:100,entryAt:now-60000,
+        t:status==='closed'?now:null,pnl:status==='closed'?5:0,mark:100
+      });
+      workspaceTest.state.journal=[row('fixture_shared','ETHUSDT','closed','AI')];
+      workspaceTest.saveState();
+      const key=workspaceTest.CHART_STATE_STORAGE, original=JSON.parse(localStorage.getItem(key));
+      original.journal=[row('fixture_shared','ETHUSDT','open','AVWAP-3X'),
+        row('fixture_avwap_open','LINKUSDT','open','AVWAP 3X'),
+        row('fixture_avwap_closed','SOLUSDT','closed','AVWAP-3X')];
+      localStorage.setItem(key,JSON.stringify(original));
+    }''')
+    open_profile(desktop)
+    desktop.click('[data-cloud-sync=apply]')
+    expect(desktop.locator('#accountWorkspaceStatus')).to_contain_text('eşitlendi')
+    desktop.click('[data-cloud-sync=import-test]')
+    desktop.wait_for_function("window.workspaceTest && workspaceTest.state.journal.some(r=>r.id==='fixture_avwap_open')",timeout=18000)
+    if not desktop.locator('#accountTestImportStatus').is_visible():
+        open_profile(desktop)
+    expect(desktop.locator('#accountTestImportStatus')).to_contain_text('2 Test Et kaydı',timeout=15000)
+    desktop.click('[data-cloud-sync=import-test]')
+    expect(desktop.locator('#accountTestImportStatus')).to_contain_text('Eklenecek yeni')
+    assert desktop.evaluate("JSON.parse(localStorage.getItem(workspaceTest.CHART_STATE_STORAGE)).journal.length")==3
+    desktop.keyboard.press("Escape")
+    phone.bring_to_front()
+    phone.keyboard.press('Escape')
+    phone.evaluate("workspaceTest.setDockPanel('journal',true)")
+    phone.locator('[data-j-view=backtest]').click()
+    picker=phone.locator('select[data-jflt=scan]')
+    expect(picker.locator('option[value="AVWAP-3X"]')).to_have_count(1,timeout=25000)
+    picker.select_option('AVWAP-3X')
+    link=phone.locator('#j-list [data-jsym="LINKUSDT"]').locator('xpath=ancestor::tr')
+    sol=phone.locator('#j-list [data-jsym="SOLUSDT"]').locator('xpath=ancestor::tr')
+    expect(link).to_contain_text('Açık')
+    expect(sol).to_contain_text('Kapandı')
+    expect(phone.locator('#j-list [data-jsym="ETHUSDT"]')).to_have_count(0)
+    expect(phone.locator('#j-list [data-jdel]')).to_have_count(0)
+    assert phone.evaluate("PusulaAccountWorkspace.readTestJournal().find(r=>r.id==='fixture_shared').botTag")=='AI'
+
+    print('PASS desktop Test Et migration, idempotency and mobile AVWAP-3X open/closed filter')
+
     # A sealed report is stored separately from the snapshot and can be opened on the second device.
     report_id = desktop.evaluate('''async () => {
         const {backtestReportFormat,backtestEngineVersion,sealBacktestReport,archiveBacktest}=workspaceTest;
@@ -221,8 +265,6 @@ def cloud_workspace(browser, devices):
     }''')
     assert phone.evaluate("async id => (await workspaceTest.readBacktestArchive('reports','get',id)).package.study.name",report_id) == "Ortak strateji"
     assert phone.evaluate("async id => (await workspaceTest.readBacktestArchive('summaries','all')).some(r=>r.runId===id)",report_id)
-    phone.keyboard.press("Escape")
-    phone.evaluate("workspaceTest.setDockPanel('journal',true)")
     phone.locator("[data-j-view=archive]").click()
     expect(phone.locator("#j-bt-run")).to_have_value(report_id)
     expect(phone.locator("#j-archive-status")).to_contain_text("0 kapalı işlem")

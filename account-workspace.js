@@ -3,7 +3,7 @@
 window.PusulaAccountWorkspace = (() => {
   const chartKey='pusula_terminal_v5', layoutsKey='pusula.cloud-layouts.v1';
   const prefix='pusula.chart-preset.v1.', cacheKey='pusula_account_workspace_v1';
-  const sessionKey='pusula_account_session_v1';
+  const sessionKey='pusula_account_session_v1', importNoticeKey='pusula_account_test_import_note_v1';
   const keys=new Set([
     chartKey, layoutsKey, 'pusula.chart-autosave.v1', 'pusulachart_custom_colors',
     'pusulachart-replay-v1','pusulachart_strat_prefs_v1','pusulachart_scan_col_tfs_v1',
@@ -51,7 +51,22 @@ window.PusulaAccountWorkspace = (() => {
   let base=boot ? (object(boot.base) ? clean(boot.base) : {...data}) : null;
   let revision=boot?.revision||0, at=boot?.at||null;
   let identity=null, legacy=null, timer=0, checker=0, busy=false, switching=false;
-  let pending=null, history=null, status='', idle=()=>false, live=null, lastEdit=Date.now();
+  let pending=null, history=null, status='', importNotice='', idle=()=>false, live=null, lastEdit=Date.now();
+  // The phone displays the server's simulation ledger, even when another
+  // workspace field is awaiting a conflict decision or a safe reload.
+  let testRevision=null, testRows=null;
+  function acceptTestJournal(snapshot,rev) {
+    if (!phone() || rev===testRevision) return;
+    const chart=JSON.parse(snapshot?.[chartKey]||'{}',(key,value)=>
+      ['__proto__','constructor','prototype'].includes(key)?undefined:value);
+    testRows=Array.isArray(chart.journal)?chart.journal.filter(row=>object(row) && row.source==='ai_sim'):[];
+    testRevision=rev;
+    window.dispatchEvent(new Event('pusula-cloud-test-journal'));
+  }
+  if (boot) try {
+    const savedNotice=JSON.parse(tab().getItem(importNoticeKey));
+    if (savedNotice?.id===boot.id && typeof savedNotice.message==='string') importNotice=savedNotice.message;
+  } catch {}
   for (const event of ['pointerdown','wheel','keydown','touchstart']) {
     window.addEventListener(event,()=>{ lastEdit=Date.now(); },{capture:true,passive:true});
   }
@@ -100,6 +115,24 @@ window.PusulaAccountWorkspace = (() => {
       local.getItem('pusulachart_guest_layouts_v1');
     if (candidate) values[layoutsKey]=candidate;
     return clean(values);
+  }
+  function appendLocalTestRows(snapshot) {
+    const raw=clean({[chartKey]:native().getItem(chartKey)})[chartKey];
+    if (!raw) return 0;
+    const legacy=JSON.parse(raw), chart=JSON.parse(snapshot[chartKey]||'{}');
+    if (!Array.isArray(legacy.journal)) return 0;
+    const existing=Array.isArray(chart.journal)?chart.journal:[];
+    const seen=new Set(existing.map(row=>row?.id));
+    const rows=[];
+    for (const row of legacy.journal) {
+      if (!object(row) || row.source!=='ai_sim' || typeof row.id!=='string' || !row.id ||
+          seen.has(row.id) || typeof row.sym!=='string' || !row.sym ||
+          !['open','closed'].includes(row.status)) continue;
+      seen.add(row.id);
+      rows.push(row);
+    }
+    if (rows.length) snapshot[chartKey]=JSON.stringify({...chart,journal:[...existing,...rows]});
+    return rows.length;
   }
   async function request(action,values={}) {
     const current=identity;
@@ -189,6 +222,7 @@ window.PusulaAccountWorkspace = (() => {
   async function sync(mode='auto',version) {
     if (!identity || busy || switching) return;
     busy=true;
+    if (mode==='import-test') importNotice='Test Et kayıtları denetleniyor…';
     if (mode!=='auto') { status='İşlem sürüyor…'; render(); }
     const current=identity;
     try {
@@ -213,6 +247,7 @@ window.PusulaAccountWorkspace = (() => {
         return;
       }
       const remote=head.revision===revision ? base : clean(head.data);
+      if (active()) acceptTestJournal(remote,head.revision);
       const changed=head.revision!==revision;
       const merged=changed?combine(remote):{...data};
       if (mode==='restore') {
@@ -222,7 +257,7 @@ window.PusulaAccountWorkspace = (() => {
         return;
       }
       const canHotApply=Boolean(changed && merged && live && live.plan(merged,data));
-      if (changed && mode!=='apply' && mode!=='use-cloud' && mode!=='use-device' &&
+      if (changed && mode!=='apply' && mode!=='import-test' && mode!=='use-cloud' && mode!=='use-device' &&
           !(mode==='auto' && merged && !document.hidden && (canHotApply || Date.now()-lastEdit>=15000 && idle()))) {
         pending=merged?'changes':'conflict';
         status=merged?'Diğer cihazda yeni değişiklikler var. Grafiği yenileyerek uygulayın.'
@@ -233,13 +268,19 @@ window.PusulaAccountWorkspace = (() => {
       const next=mode==='use-device' ? {...data} : merged;
       if (!next) {
         pending='conflict';
+        if (mode==='import-test') importNotice='Önce eşitleme çakışmasını çözün; yerel kayıtlar yerinde duruyor.';
         status='Aynı kayıt iki cihazda değişti. Bir sürüm seçin.';
         return;
       }
+      const imported=mode==='import-test'?appendLocalTestRows(next):0;
       // Persist exactly what was sent. Edits made while saving remain dirty.
       const saved=equalMaps(next,remote)?head:await request('workspaceSave',{revision:head.revision,data:next});
       if (identity!==current) return;
-      if (changed && !equalMaps(next,data) && mode!=='use-device') {
+      if (mode==='import-test') importNotice=imported
+        ? imported+' Test Et kaydı buluta eklendi. Önceki kayıtlar korundu.'
+        : 'Eklenecek yeni yerel Test Et kaydı bulunamadı.';
+      if (mode==='import-test') try { tab().setItem(importNoticeKey,JSON.stringify({id:current.id,message:importNotice})); } catch {}
+      if ((changed || imported) && !equalMaps(next,data) && mode!=='use-device') {
         // Do not reload over a new edit made while awaiting the server.
         const during=combine(next);
         if (!during || !equalMaps(during,next)) {
@@ -262,6 +303,7 @@ window.PusulaAccountWorkspace = (() => {
       status=dirty()?'Yeni değişiklikler eşitleniyor…':'Cihazlar arasında eşitlendi.';
       if (dirty()) queue(1000);
     } catch (error) {
+      if (identity===current && mode==='import-test') importNotice='Kopyalama doğrulanamadı; yerel kayıtlar silinmedi.';
       if (identity===current) status=error.status || error.message?.startsWith('Çalışma alanı 768')
         ? error.message : 'Eşitleme yapılamadı. Bu sekmedeki değişiklikler korunuyor; yeniden deneyin.';
     } finally { busy=false; render(); }
@@ -283,7 +325,8 @@ window.PusulaAccountWorkspace = (() => {
     identity=null;
     pending=null;
     history=null;
-    status='';
+    status=''; importNotice=''; testRevision=null; testRows=null;
+    try { tab().removeItem(importNoticeKey); } catch {}
     botResult=null; botAt=null; botWarning='';
     try { tab().removeItem(botOptKey); } catch {}
     renderBotState(); renderBotPanel();
@@ -308,6 +351,7 @@ window.PusulaAccountWorkspace = (() => {
         <button class="btn line" type="button" data-cloud-sync="use-cloud" hidden>Buluttaki sürümü kullan</button>
         <button class="btn line" type="button" data-cloud-sync="use-device" hidden>Bu cihazdaki sürümü gönder</button>
       </div>
+      ${active() && !phone()?'<div class="prof-actions"><button class="btn line" type="button" data-cloud-sync="import-test">Yerel Test Et kayıtlarını buluta ekle</button></div><p role="status" class="account-note" id="accountTestImportStatus"></p>':''}
       <div class="prof-actions" id="accountWorkspaceHistory"></div>
     </div>`;
   }
@@ -317,6 +361,8 @@ window.PusulaAccountWorkspace = (() => {
     card.querySelector('#accountWorkspaceStatus').textContent=status||'Bağlantı denetleniyor…';
     for (const el of card.querySelectorAll('[data-cloud-sync]')) el.disabled=busy||switching;
     for (const mode of ['use-cloud','use-device']) card.querySelector('[data-cloud-sync="'+mode+'"]').hidden=pending!=='conflict';
+    const notice=card.querySelector('#accountTestImportStatus');
+    if (notice) notice.textContent=importNotice;
     const log=card.querySelector('#accountWorkspaceHistory');
     log.replaceChildren();
     for (const row of (Array.isArray(history)?history:[])) {
@@ -331,6 +377,7 @@ window.PusulaAccountWorkspace = (() => {
   function control(button) {
     const {cloudSync:mode,version}=button.dataset;
     const warning={
+      'import-test':'Bu tarayıcıda eskiden kalan Test Et kayıtları açık bulut hesabına eklenecek. Var olan kayıtların üzerine yazılmaz ve yerel kopya silinmez. Devam edilsin mi?',
       seed:'Bu tarayıcıdaki çalışma alanı kopyalanacak. Eski kayıtlar silinmeyecek. Devam edilsin mi?',
       'use-cloud':'Bu sekmedeki eşitlenmemiş değişiklikler bırakılıp buluttaki sürüm mü açılsın?',
       'use-device':'Bu sekmedeki sürüm buluta gönderilsin mi? Önceki bulut sürümü geçmişte kalır.',
@@ -503,7 +550,7 @@ window.PusulaAccountWorkspace = (() => {
     if (active() && document.hidden && !switching) try { saveTab(); } catch {}
   });
   return {storage,layoutsKey,active,dirty,markup,render,control,setIdentity,close,canApplyAutomatically(check){ idle=check; },setLiveAdapter(adapter){live=adapter;},
-    archive,botMarkup,renderBotState,toggleBots,installBots,viewer:()=>active() && phone(),
+    archive,botMarkup,renderBotState,toggleBots,installBots,readTestJournal:()=>active() && phone()?testRows:null,viewer:()=>active() && phone(),
     legacy(holder) {
       if (!holder) return;
       legacy=JSON.stringify({layouts:holder.layouts,activeLayoutId:holder.activeLayoutId,autoSync:holder.autoSync});
