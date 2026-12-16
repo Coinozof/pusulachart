@@ -454,7 +454,7 @@ def mobile_reopen_session(browser, devices):
         page.fill('#accountLoginPassword', password)
         with page.expect_navigation(wait_until='domcontentloaded'):
             page.tap('[data-account-form=login] button[type=submit]')
-        page.wait_for_function("accountWorkspace.active() && document.querySelector('#studioProfile').classList.contains('has-account')")
+        page.wait_for_function("window.PusulaAccountWorkspace?.active() && document.querySelector('#studioProfile')?.classList.contains('has-account')")
 
     first = phone_in()
     login(first)
@@ -481,7 +481,7 @@ def mobile_reopen_session(browser, devices):
     assert token in json.dumps(second.context.storage_state(indexed_db=True))
     second.unroute(api,offline_account)
     second.evaluate("window.dispatchEvent(new Event('online'))")
-    second.wait_for_function("accountWorkspace.active() && document.querySelector('#studioProfile').classList.contains('has-account')")
+    second.wait_for_function("window.PusulaAccountWorkspace?.active() && document.querySelector('#studioProfile')?.classList.contains('has-account')")
     assert initial and set(initial)=={'session'}
     expect(second.locator('#sideTitle-watch')).to_have_text('KALICI OTURUM')
     open_profile(second)
