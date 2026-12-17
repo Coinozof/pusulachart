@@ -126,17 +126,28 @@ test('manual balance drives both calculation and budget without double-counting 
   assert.equal(sim.size([],2000,'LONG',{...cfg,balance:0}),null);
 });
 
-test('ranking uses signed order flow and actual dated funding, and missing data is neutral', () => {
-  const bars=[{v:100,takerNet:-20},{v:200,takerNet:80}];
-  const records=[{at:now-10,rate:.0003},{at:now-100000,rate:.0001},{at:now+1,rate:100}];
-  const result=sim.flowDeltas(bars,records,now);
-  assert.ok(Math.abs(result.pressure-.6)<1e-9);
-  assert.ok(Math.abs(result.fundingChange-2/3)<1e-9);
-  assert.equal(sim.rank('LONG',result),89.07);
-  assert.equal(sim.rank('SHORT',result),90.93);
-  assert.equal(sim.rank('LONG',sim.flowDeltas(bars,[],now)),92.4);
-  assert.equal(sim.rank('SHORT',sim.flowDeltas([{v:1},{v:1}],[],now)),90);
-  assert.equal(sim.flowDeltas(bars,[{at:now-9e7,rate:.001},{at:now-1e8,rate:.002}],now).fundingChange,null);
+test('ranking compares the last three closed 30-minute bars to the previous three, without funding', () => {
+  const ms=30*60*1000;
+  const bar=(net,i)=>({t:now+i*ms,v:100,takerNet:net,confirmed:true});
+  const bars=[-70,-20,0,0,40,60].map(bar);
+  const flow=sim.flowDeltas(bars);
+  assert.ok(Math.abs(flow.pressure-19/30)<1e-9);
+  assert.equal(sim.frameKey,'30d');
+  assert.equal(sim.rank('LONG',flow),92.53);
+  assert.equal(sim.rank('SHORT',flow),87.47);
+  assert.equal(sim.rank('LONG',{...flow,fundingChange:100}),92.53);
+  const reversed=sim.flowDeltas(bars.map(b=>({...b,takerNet:-b.takerNet})));
+  assert.equal(sim.rank('SHORT',reversed),92.53);
+  const later=[...bars,bar(100,6),bar(100,7)];
+  assert.deepEqual(sim.flowDeltas(later,6),flow);
+  for (const missing of [bars.slice(1),bars.map((b,i)=>i===5?{...b,takerNet:null}:b),
+    bars.map((b,i)=>i===5?{...b,takerNet:101}:b),bars.map((b,i)=>i===5?{...b,confirmed:false}:b),
+    bars.map((b,i)=>i===5?{...b,t:b.t+ms}:b)]) {
+    const neutral=sim.flowDeltas(missing);
+    assert.equal(neutral.pressure,null);
+    assert.equal(sim.rank('LONG',neutral),90);
+    assert.equal(sim.rank('SHORT',neutral),90);
+  }
 });
 
 test('journal shows one position sized by margin × leverage; Spot and insufficient margin are rejected', () => {
