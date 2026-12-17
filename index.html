@@ -23944,11 +23944,13 @@ function syncAlertPopHold() {
   else resumeAlertPopTimer();
 }
 const alertPop = $('#alertPop');
-alertPop.addEventListener('pointerenter', e => {
-  if (e.pointerType !== 'mouse') return;
+function handleAlertMousePresence(e) {
+  if (e.pointerType !== 'mouse' || apMouseInside) return;
   apMouseInside = true;
   syncAlertPopHold();
-});
+}
+alertPop.addEventListener('pointerenter', handleAlertMousePresence);
+alertPop.addEventListener('pointermove', handleAlertMousePresence);
 alertPop.addEventListener('pointerleave', e => {
   if (e.pointerType !== 'mouse') return;
   apMouseInside = false;

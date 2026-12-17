@@ -1137,7 +1137,8 @@ def news_popup_holds_on_hover(browser, devices):
     pop.hover()
     page.click("#apCloseBtn")
     expect(pop).not_to_be_visible()
-    # The existing preview uses the same behavior even though it isn't an unread alert.
+    # Preview is opened from a control outside the popup, then hovered.
+    page.mouse.move(6, 6)
     page.evaluate("document.querySelector('#newsTestBtn').click()")
     pop.hover()
     expect(page.locator("#apTimerLbl")).to_have_text("Duraklatıldı")
