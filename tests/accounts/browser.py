@@ -1655,6 +1655,23 @@ def phone_avwap_test_runner(browser, devices):
     assert phone.evaluate(open_test+"?.entry")==100, phone.locator("#scAvwap3xPerfBody").inner_text()
     assert phone.evaluate(open_test+"?.side")=="SHORT"
     assert phone.evaluate(open_test+"?.avwap3xMargin")==20
+    expect(phone.locator("#scAvwap3xPairTable")).to_be_visible()
+    original=phone.viewport_size
+    for width in (320,390,430):
+        phone.set_viewport_size({"width":width,"height":original["height"]})
+        layout=phone.evaluate("""() => {
+          const sc=document.querySelector('#scanProWrap');
+          const table=document.querySelector('#scAvwap3xPairTable');
+          const row=table.querySelector('#scAvwap3xPerfBody tr');
+          const rect=row.getBoundingClientRect();
+          return {view:sc.clientWidth,scroll:sc.scrollWidth,left:rect.left,right:rect.right,
+            cols:row.querySelectorAll('td').length,display:getComputedStyle(row).display,
+            labels:[...row.querySelectorAll('.avwap3x-cell-label')].filter(x=>getComputedStyle(x).display!=='none').length,
+            cells:[...row.cells].every(c=>c.scrollWidth<=c.clientWidth+1)};
+        }""")
+        assert layout["display"]=="grid" and layout["cols"]==8 and layout["labels"]==5, layout
+        assert layout["left"]>=0 and layout["right"]<=width+.5 and layout["scroll"]<=layout["view"]+1 and layout["cells"], layout
+    phone.set_viewport_size(original)
     assert 240 in requests and 30 in requests and quotes[0]>0
     expect(desktop.locator("#scAvwapMobileSync")).to_have_text(re.compile("Mobil: (Taranıyor|Çalışıyor)"),timeout=18000)
     phone.tap("#scAvwapMobileScan")
@@ -1707,6 +1724,9 @@ def phone_avwap_test_runner(browser, devices):
     desktop.evaluate("workspaceTest.setDockPanel('scan',true)")
     desktop.click("#scAvwap3xPerfBtn")
     expect(desktop.locator("#scAvwap3xgMobileStart")).to_be_disabled()
+    expect(desktop.locator("#scAvwap3xPairTable thead")).to_be_visible()
+    expect(desktop.locator("#scAvwap3xPerfBody tr").first).to_have_css("display","table-row")
+    expect(desktop.locator("#scAvwap3xPerfBody .avwap3x-cell-label").first).not_to_be_visible()
     desktop.select_option("#scAvwap3xgExchange","bnf")
     desktop.click("#scAvwap3xgStart")
     expect(phone.locator("#scAvwapDesktopSync")).to_have_text(re.compile("Bilgisayar: (Taranıyor|Çalışıyor|Tarama başarısız)"),timeout=18000)

@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt">
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612171523">
+<meta name="pusula-release" content="202612171547">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -4623,6 +4623,39 @@ header.top #studioData{display:none!important}
 #scAvwap3xgScanStatus:empty,#scAvwap3xBtSummary:empty{display:none}
 .avwap3xg-test-row{display:flex;flex-wrap:nowrap;align-items:center;gap:4px;overflow:auto;padding:2px 0}
 .avwap3xg-test-row>*{flex:0 0 auto;white-space:nowrap}
+.avwap3x-cell-label{display:none}
+@media(max-width:767px){
+  /* Keep the compact bot list anchored even when the wide alarm grid scrolls. */
+  #scanProWrap:has(#scAvwap3xPerfPanel:not([hidden])){overflow-x:hidden;min-width:0}
+  #scanProWrap:has(#scAvwap3xPerfPanel:not([hidden])) .sc-alarms-grid{min-width:0!important;max-width:100%;overflow-x:auto}
+  #scanProWrap:has(#scAvwap3xPerfPanel:not([hidden])) .sc-alarm-block{min-width:var(--sc-columns-width,1196px)}
+  #scAvwap3xPerfPanel{min-width:0;box-sizing:border-box;padding-inline:8px}
+  #scAvwap3xPerfPanel :is(.sc-ai-bt-box,.sc-ai-perf-tbl-wrap,.avwap3xg-test-row){min-width:0;max-width:100%;box-sizing:border-box}
+  #scAvwap3xPerfPanel .avwap3xg-test-row{flex-wrap:wrap;overflow:visible}
+  #scAvwap3xPerfPanel .avwap3xg-test-row>*{max-width:100%}
+  #scAvwap3xPerfPanel .avwap3xg-inputs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #scAvwap3xPerfPanel .avwap3xg-lev{grid-column:1/-1}
+  #scAvwap3xPerfPanel .avwap3xg-save :is(button,output,span){max-width:100%;white-space:normal;overflow-wrap:anywhere}
+  #scAvwap3xBtTblWrap{overflow:auto}
+  #scAvwap3xPairTable{display:block;width:100%;position:relative}
+  #scAvwap3xPairTable thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  #scAvwap3xPerfBody{display:grid;gap:6px;width:100%;min-width:0}
+  #scAvwap3xPerfBody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 8px;
+    grid-template-areas:"symbol tf" "status status" "price score" "hi lo" "note note";
+    min-width:0;box-sizing:border-box;padding:8px;border:1px solid var(--line);border-radius:7px;background:var(--panel)}
+  #scAvwap3xPerfBody td{padding:0;border:0;min-width:0;white-space:normal;overflow-wrap:anywhere}
+  #scAvwap3xPerfBody .sc-badge{max-width:100%;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere}
+  #scAvwap3xPerfBody [data-field="symbol"]{grid-area:symbol;font-size:13px}
+  #scAvwap3xPerfBody [data-field="tf"]{grid-area:tf;text-align:end}
+  #scAvwap3xPerfBody [data-field="status"]{grid-area:status}
+  #scAvwap3xPerfBody [data-field="price"]{grid-area:price}
+  #scAvwap3xPerfBody [data-field="score"]{grid-area:score}
+  #scAvwap3xPerfBody [data-field="hi"]{grid-area:hi}
+  #scAvwap3xPerfBody [data-field="lo"]{grid-area:lo}
+  #scAvwap3xPerfBody :is([data-field="note"],[data-avwap-empty]){grid-area:note}
+  #scAvwap3xPerfBody tr:has([data-avwap-empty]){display:block}
+  #scAvwap3xPerfBody .avwap3x-cell-label{display:block;color:var(--muted);font:650 10px/1.25 var(--font)}
+}
 .avwap3xg-advanced{margin:3px 0 7px;color:var(--muted);font-size:11px}
 .avwap3xg-advanced[open] .sc-ai-perf-actions{justify-content:flex-start;flex-wrap:wrap;padding:5px 0}
 #avwapPriceWatch{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;padding:4px 8px;font-size:11px;color:var(--text);border-top:1px solid var(--line)}
@@ -5918,9 +5951,9 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                     </div>
                   </div>
                   <div class="sc-ai-perf-tbl-wrap">
-                    <table class="sc-ai-perf-tbl">
-                      <thead><tr><th>Parite</th><th>Zaman</th><th>Durum / İşlem</th><th>Highest (#1/#2/#3)</th><th>Lowest (#1/#2/#3)</th><th>Fiyat</th><th>Açıklama</th><th>Puan</th></tr></thead>
-                      <tbody id="scAvwap3xPerfBody"></tbody>
+                    <table id="scAvwap3xPairTable" class="sc-ai-perf-tbl" role="table" aria-label="AVWAP-3XG pariteleri">
+                      <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Parite</th><th scope="col" role="columnheader">Zaman</th><th scope="col" role="columnheader">Durum / İşlem</th><th scope="col" role="columnheader">Highest (#1/#2/#3)</th><th scope="col" role="columnheader">Lowest (#1/#2/#3)</th><th scope="col" role="columnheader">Fiyat</th><th scope="col" role="columnheader">Açıklama</th><th scope="col" role="columnheader">Puan</th></tr></thead>
+                      <tbody id="scAvwap3xPerfBody" role="rowgroup"></tbody>
                     </table>
                   </div>
                 </div>
@@ -32073,20 +32106,24 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   const nameCancel = $('#scanAlarmNameCancel');
   if (!elEx || !elTf || !alarmCreateBtn || !alarmsGrid) return;
 
-  // Sync horizontal scroll between 2-row top header bar and alarm/symbol rows below
+  // The compact bot cards never follow the wide Radar alarm columns.
+  const radarScrollbar=()=>mobileDockMedia.matches && $('#scAvwap3xPerfPanel')?.hidden===false ? alarmsGrid : wrapEl;
   let syncingScroll = false;
   barEl?.addEventListener('scroll', () => {
-    if (syncingScroll || !wrapEl) return;
+    const scroller=radarScrollbar();
+    if (syncingScroll || !scroller) return;
     syncingScroll = true;
-    wrapEl.scrollLeft = barEl.scrollLeft;
+    scroller.scrollLeft = barEl.scrollLeft;
     requestAnimationFrame(() => { syncingScroll = false; });
   });
-  wrapEl?.addEventListener('scroll', () => {
-    if (syncingScroll || !barEl) return;
+  const alignRadarHeader=event=>{
+    if (syncingScroll || !barEl || event.currentTarget!==radarScrollbar()) return;
     syncingScroll = true;
-    barEl.scrollLeft = wrapEl.scrollLeft;
+    barEl.scrollLeft = event.currentTarget.scrollLeft;
     requestAnimationFrame(() => { syncingScroll = false; });
-  });
+  };
+  wrapEl?.addEventListener('scroll',alignRadarHeader);
+  alarmsGrid.addEventListener('scroll',alignRadarHeader);
 
   const METRIC_OPTS = [
     ['rsi_os', 'RSI Aşırı Satım (<30)'],
@@ -38428,17 +38465,18 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
           ? `<span class="sc-badge ${openTrade.side === 'SHORT' ? 'sat' : 'al'}">${openTrade.side === 'SHORT' ? '🔴 AÇIK SHORT' : '🟢 AÇIK LONG'}${pnlTxt}</span>`
           : `<span class="sc-badge ${h.aiDecision === 'AL' ? 'al' : (h.aiDecision === 'SAT' ? 'sat' : '')}">${esc(h.aiDecision || 'BEKLE')}</span>`;
         const rowStyle = openTrade ? ' style="background:rgba(16,185,129,.08)"' : '';
-        return `<tr${rowStyle}>
-          <td><b>${esc(h.sym || '')}</b></td>
-          <td title="${esc(tfTitle)}" style="font-family:var(--mono);font-weight:700;color:var(--accent)">${esc(tfLbl)}</td>
-          <td>${badgeHtml}</td>
-          <td class="sc-neg" style="font-family:var(--mono)">${hStr}</td>
-          <td class="sc-pos" style="font-family:var(--mono)">${lStr}</td>
-          <td>${Number.isFinite(ev.price) ? fmtAiPrice(ev.price) : esc(h.priceStr || '—')}</td>
-          <td>${esc(openTrade ? `Giriş: ${fmtAiPrice(openTrade.entry)} · ${(h.aiReasons || [])[0] || 'Takip ediliyor'}` : ((h.aiReasons || [])[0] || '—'))}</td>
-          <td title="${esc(evaluateAvwap3xRadarRow(h, {}).summary || '')}"><b>${h.aiScore ?? openTrade?.avwap3xAiScore ?? '—'}</b></td>
+        const label=text=>`<span class="avwap3x-cell-label" aria-hidden="true">${text}</span>`;
+        return `<tr role="row"${rowStyle}>
+          <td role="cell" data-field="symbol"><b>${esc(h.sym || '')}</b></td>
+          <td role="cell" data-field="tf" title="${esc(tfTitle)}" style="font-family:var(--mono);font-weight:700;color:var(--accent)">${esc(tfLbl)}</td>
+          <td role="cell" data-field="status">${badgeHtml}</td>
+          <td role="cell" data-field="hi" class="sc-neg">${label('Highest (#1/#2/#3)')}${hStr}</td>
+          <td role="cell" data-field="lo" class="sc-pos">${label('Lowest (#1/#2/#3)')}${lStr}</td>
+          <td role="cell" data-field="price">${label('Fiyat')}${Number.isFinite(ev.price) ? fmtAiPrice(ev.price) : esc(h.priceStr || '—')}</td>
+          <td role="cell" data-field="note">${label('Açıklama')}${esc(openTrade ? `Giriş: ${fmtAiPrice(openTrade.entry)} · ${(h.aiReasons || [])[0] || 'Takip ediliyor'}` : ((h.aiReasons || [])[0] || '—'))}</td>
+          <td role="cell" data-field="score" title="${esc(evaluateAvwap3xRadarRow(h, {}).summary || '')}">${label('Puan')}<b>${h.aiScore ?? openTrade?.avwap3xAiScore ?? '—'}</b></td>
         </tr>`;
-      }).join('') : '<tr><td colspan="8" style="color:var(--muted);text-align:center;padding:8px">Henüz AVWAP-3XG radarı çalışmadı. Üstten sadece Borsa veya Liste ve Bot: AVWAP-3XG seçip Alarm Kur\'a tıklayın.</td></tr>';
+      }).join('') : '<tr role="row"><td role="cell" data-avwap-empty colspan="8" style="color:var(--muted);text-align:center;padding:8px">Henüz AVWAP-3XG radarı çalışmadı. Üstten sadece Borsa veya Liste ve Bot: AVWAP-3XG seçip Alarm Kur\'a tıklayın.</td></tr>';
     }
   }
 
@@ -38468,6 +38506,10 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     p.hidden = !willOpen;
     b?.classList.toggle('on', willOpen);
     if (willOpen) {
+      if (mobileDockMedia.matches) {
+        wrapEl.scrollLeft=0;
+        alarmsGrid.scrollLeft=barEl?.scrollLeft || 0;
+      }
       for (const [pid, bid] of [['#scAiPerfPanel', '#scAiPerfBtn'], ['#scFvgPerfPanel', '#scFvgPerfBtn'], ['#scAvwapPerfPanel', '#scAvwapPerfBtn'], ['#scAvwap2PerfPanel', '#scAvwap2PerfBtn'], ['#scAvwap3PerfPanel', '#scAvwap3PerfBtn']]) {
         const el = $(pid);
         if (el && !el.hidden) { el.hidden = true; $(bid)?.classList.remove('on'); }
@@ -41847,7 +41889,10 @@ export default {
     const gridEl = $('#scBarGrid');
     const gridStr = colWidths.map(w => Math.round(w) + 'px').join(' ');
     const totalW = colWidths.reduce((s, w) => s + Math.round(w), 0);
-    if (dockEl) dockEl.style.setProperty('--sc-grid', gridStr);
+    if (dockEl) {
+      dockEl.style.setProperty('--sc-grid',gridStr);
+      dockEl.style.setProperty('--sc-columns-width',totalW + 'px');
+    }
     if (gridEl) gridEl.style.minWidth = totalW + 'px';
     if (alarmsGrid) alarmsGrid.style.minWidth = totalW + 'px';
     if (save) {
