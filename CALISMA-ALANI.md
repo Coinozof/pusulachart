@@ -37,3 +37,18 @@ Bu depo bütün PusulaChart projesinin geliştirme kaynağıdır: web ve telefon
 - Node.js 24: `cd cloudflare && npm ci && npm test`.
 - Tarayıcı testi: bir terminalde `cd cloudflare && npm run dev:accounts`, diğerinde `python tests/accounts/browser.py`. Playwright ve Chromium gerekir. Testler yapay hesaplar açar, dış piyasa isteklerini engeller ve iki ayrı tarayıcı oturumuyla çalışır.
 - Yeni çalışma alanı özellikleri Zip/HTML olarak bir kullanıcının kişisel verisinden oluşturulmaz. Üretim sürümü yalnızca gözden geçirilmiş kod dalından çıkar.
+
+### Telefonda AVWAP-3XG Test Et
+
+Bulut çalışma alanı açıkken **Radar → AVWAP-3XG → Binance USDⓈ-M → Mobilden Başlat**.
+**Şimdi Tara** aynı 30 dakikalık stratejiyi çalıştırır; **İşlem Günlüğü** simülasyon kayıtlarını açar.
+Telefon ve masaüstü birbirinin pozisyonunu yönetmez; aynı hesapta yeni satırlar **Mobil** ve **Bilgisayar** olarak etiketlenir.
+İki kaynak Test Et’te ve Panel raporlarında ayrı filtrelenebilir. Bir telefon tarayıcı profilinde tek sekme çalışır ve gerçek emir gönderilmez.
+Uygulama arka plana geçtiğinde veya bağlantı kesildiğinde telefon durur; açık test kayıtları
+silinmez. Botu yeniden başlattıktan sonra güvenilir fiyat tekrar stop/hedef aralığında
+gözlemlenmeden geriye dönük kapanış varsayılmaz. Bu özellik bulutta 7/24 çalışan bot değildir.
+
+Bot panelinde Bilgisayar ve Mobil durumları aynı hesaptaki diğer cihazdan görülebilir.
+Durum bildirimleri işlem günlüğünden ayrıdır; bağlantısı kesilen bir cihaz etkin olarak
+gösterilmez. Kaydedilmiş oturum normal tarayıcı profilinde parola kaydetmeden geri yüklenir.
+Güvenlik için iptal edilmiş veya süresi dolmuş oturumda yeniden giriş gerekir.

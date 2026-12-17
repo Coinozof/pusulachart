@@ -58,6 +58,9 @@ function harness(rows = [], viewer = false, risk, journalSize = 1000) {
     PusulaAvwap3xSim: sim, state: { journal: rows, journalSize, avwap3xgRisk: risk }, Date: class extends Date { static now() { return now; } },
     avwapPriceWatch:sim.createPriceWatch(), watchedAvwapSymbols:()=>rows.filter(r=>r.status==='open').map(r=>r.sym),
     window: {}, avwap3xgAllowed: () => true, avwap3xgSettings: () => sim.settings(risk), accountWorkspace: { viewer: () => viewer }, saveState() {}, getAiMinOpenConf: () => 90,
+    isPhoneUI:()=>viewer, isAvwapPhone:()=>viewer, ownsSimRow:row=>row?.source==='ai_sim',
+    canScanSimAlarm:()=>!viewer, mobileAvwap:null, mobileCanRun:()=>false,
+    mobilePriceContinuity:new Map(),
     parsePriceNumber: asNumber, fmtAiPrice: String, normPairKey: raw => raw.replace(/\.P$/, ''),
     curTf: { k: '30d' }, notifyAiSimTradeClosed() {}
   };

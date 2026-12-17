@@ -37,7 +37,7 @@
     const since = manual ? (override.balanceAt ?? Infinity) : -Infinity;
     let reserved = 0, open = 0;
     for (const row of rows) {
-      if (!row || row.source !== 'ai_sim') continue;
+      if (!row || !['ai_sim','ai_sim_mobile'].includes(row.source)) continue;
       if (row.status === 'closed' && Number.isFinite(row.pnl) && (!manual || row.t >= since)) cash += row.pnl;
       if (row.status !== 'open') continue;
       const thisBot = /^AVWAP[ -]+3XG?$/.test(String(row.botTag || '').trim().toUpperCase());
@@ -130,7 +130,7 @@
     return !rows.some(row => {
       if (!row || key(row.sym) !== sym) return false;
       if (row.status === 'open') return true;
-      return row.source === 'ai_sim' && [row.entryAt, row.t].some(
+      return ['ai_sim','ai_sim_mobile'].includes(row.source) && [row.entryAt, row.t].some(
         at => Number.isFinite(at) && at > 0 && now >= at && now - at < 60000
       );
     });
