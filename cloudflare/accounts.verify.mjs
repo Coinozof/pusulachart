@@ -48,8 +48,11 @@ export async function verifyAccounts(request = fetch) {
     const workspace = {pusula_terminal_v5:'{"symKey":"ETHUSDT","favLists":[]}'};
     assert.equal((await call('workspaceGet',second.token)).revision,0);
     const bot={id:'test_bot',name:'Test botu',type:'AVWAP-3X',status:'paused',lastCheckAt:null,matches:0,symbols:[]};
-    await call('workspaceBotReport',first.token,{bots:[bot]});
-    assert.deepEqual((await call('workspaceBotStatus',second.token)).bots,[bot]);
+    const asOf=Date.now(), health={asOf,total:2,fresh:1,missing:1,lastAt:asOf-100};
+    await call('workspaceBotReport',first.token,{bots:[bot],health});
+    const telemetry=await call('workspaceBotStatus',second.token);
+    assert.deepEqual(telemetry.bots,[bot]);
+    assert.deepEqual(telemetry.health,health);
     assert.equal((await call('workspaceSave',first.token,{revision:0,data:workspace})).revision,1);
     assert.deepEqual((await call('workspaceGet',second.token)).data,workspace);
     await call('workspaceSave',second.token,{revision:0,data:workspace},409);

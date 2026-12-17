@@ -212,7 +212,10 @@ export class AccountStore {
     const row=this.one('SELECT publisher,at,report FROM account_bot_status WHERE id=1');
     const live=row && now-row.at<120_000 && this.one('SELECT id FROM sessions WHERE id=? AND expires>?',row.publisher,now);
     if (data.action==='workspaceBotStatus') {
-      return Response.json({at:row?.at||null,fresh:Boolean(live),bots:row?JSON.parse(row.report):[]});
+      const saved=row?JSON.parse(row.report):[];
+      // Older publishers stored just the bot array and remain compatible.
+      const {bots,health}=Array.isArray(saved)?{bots:saved}:saved;
+      return Response.json({at:row?.at||null,fresh:Boolean(live),bots,...(health?{health}:{})});
     }
     if (data.action==='workspaceBotStop') {
       this.sql.exec('DELETE FROM account_bot_status WHERE id=1 AND publisher=?',publisher);
@@ -234,7 +237,18 @@ export class AccountStore {
       const {id,name,type,status,lastCheckAt,matches,symbols}=bot;
       summary.push({id,name,type,status,lastCheckAt,matches,symbols});
     }
-    this.sql.exec('INSERT OR REPLACE INTO account_bot_status VALUES (1,?,?,?)',publisher,now,JSON.stringify(summary));
+    let health;
+    if (data.health!==undefined) {
+      const h=data.health;
+      const count=n=>Number.isSafeInteger(n) && n>=0 && n<=10000;
+      const stamp=n=>Number.isSafeInteger(n) && n>0 && n<=now+300000;
+      if (!h || typeof h!=='object' || Array.isArray(h) || !stamp(h.asOf) ||
+          !count(h.total) || !count(h.fresh) || !count(h.missing) || h.fresh+h.missing>h.total ||
+          !(h.lastAt===null || stamp(h.lastAt) && h.lastAt<=h.asOf) || (h.fresh>0 && h.lastAt===null)) return fail(400,'bot_health');
+      const {asOf,total,fresh,missing,lastAt}=h;
+      health={asOf,total,fresh,missing,lastAt};
+    }
+    this.sql.exec('INSERT OR REPLACE INTO account_bot_status VALUES (1,?,?,?)',publisher,now,JSON.stringify(health?{bots:summary,health}:summary));
     return Response.json({at:now});
   }
 

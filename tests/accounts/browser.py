@@ -405,6 +405,69 @@ def desktop_bot_view(browser, devices):
     print("PASS existing desktop bot status opens in iPhone profile without creating a mobile bot or exporting its webhook")
 
 
+def avwap_price_watch(browser, devices):
+    from time import time
+    desktop=device(browser,1366,instrument=True)
+    phone_fixture=devices["iPhone 13"]
+    handle,password="pxwatch_"+secrets.token_hex(5),secrets.token_urlsafe(24)
+    authenticate(desktop,handle,password,register=True)
+    desktop.keyboard.press("Escape")
+    desktop.evaluate("""() => {
+      const t=Date.now()-120000;
+      workspaceTest.state.journal=['BTCUSDT.P','ETHUSDT.P'].map((sym,i)=>({id:'price_watch_'+i,
+        source:'ai_sim',botTag:'AVWAP-3X',sym,side:'LONG',status:'open',entryAt:t,
+        entry:100,qty:1,value:100,stop:90,target:110,pnl:0,mark:100}));
+      workspaceTest.setDockPanel('scan',true);
+    }""")
+    watch=desktop.locator("#avwapPriceWatch")
+    expect(watch).to_contain_text("Fiyat kontrolü bekleniyor")
+    mode=["ok"]
+    def book(route):
+        t=int(time()*1000)
+        if mode[0]=="off":
+            return route.fulfill(status=503,body="down",headers={"access-control-allow-origin":"*"})
+        rows=[{"symbol":"BTCUSDT","bidPrice":"100","askPrice":"100.1","time":t-25},
+              {"symbol":"ETHUSDT","bidPrice":"100","askPrice":"100.1","time":t-(10000 if mode[0]=="partial" else 25)}]
+        route.fulfill(json=rows,headers={"access-control-allow-origin":"*"})
+    desktop.route("https://fapi.binance.com/fapi/v1/ticker/bookTicker",book)
+    expect(watch).to_contain_text("Takip güncel",timeout=11000)
+    expect(watch).to_contain_text("Son geçerli fiyat kontrolü")
+    mode[0]="partial"
+    expect(watch).to_contain_text("1/2 parite takipsiz",timeout=18000)
+    expect(watch).to_have_attribute("data-state","gap")
+    mode[0]="off"
+    expect(watch).to_contain_text("2/2 parite takipsiz",timeout=18000)
+    assert desktop.evaluate("workspaceTest.state.journal.every(r=>r.status==='open' && r.pnl===0)")
+    mode[0]="ok"
+    expect(watch).to_contain_text("Takip güncel",timeout=11000)
+
+    open_profile(desktop)
+    desktop.click("[data-cloud-bot=toggle]")
+    expect(desktop.locator("#accountBotSharingState")).to_contain_text("Son gönderim")
+    phone=browser.new_page(**phone_fixture,locale="tr-TR")
+    phone.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
+    phone.route_web_socket("**/*",lambda ws:None)
+    instrument_chart(phone)
+    phone.goto(URL+"?hesap=giris")
+    authenticate(phone,handle,password)
+    phone.keyboard.press("Escape")
+    phone.evaluate("workspaceTest.setDockPanel('scan',true)")
+    remote=phone.locator("#avwapPriceWatch")
+    expect(remote).to_contain_text("Son raporda takip güncel",timeout=18000)
+    expect(remote).to_contain_text("Son geçerli fiyat kontrolü")
+    assert phone.evaluate("""() => {
+      const now=Date.now;
+      Date.now=()=>now()+47000;
+      try {
+        pcRenderAvwapPriceWatch();
+        return document.querySelector('#avwapPriceWatch [data-price-state]').textContent==='Takip doğrulanamıyor';
+      } finally { Date.now=now; }
+    }""")
+    assert phone.evaluate("workspaceTest.state.journal.length") == 0
+    phone.context.close()
+    desktop.context.close()
+    print("PASS actual price watcher: partial stale quotes, outage, recovery, private mobile report and desktop freshness")
+
 def mobile_radar_open_counts(browser, devices):
     handle, password = "radar_" + secrets.token_hex(5), secrets.token_urlsafe(24)
     desktop = device(browser, 1366, instrument=True)
@@ -1470,6 +1533,7 @@ def run(browser, devices):
     local_to_cloud(browser)
     cloud_workspace(browser, devices)
     desktop_bot_view(browser, devices)
+    avwap_price_watch(browser, devices)
     mobile_radar_open_counts(browser, devices)
     shared_journal_daily_profit(browser, devices)
     journal_filtered_clear(browser, devices)
