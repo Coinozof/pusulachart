@@ -1373,7 +1373,7 @@ def czf_mtf_library(browser, devices):
     selector='#libMain [data-id="p_czf_vwap_mtf"] .lib-nm'
     for opts in ({"viewport":{"width":1366,"height":820}},devices["iPhone 13"]):
         mobile=opts.get("is_mobile",False)
-        page=browser.new_page(**opts,locale="tr-TR")
+        page=browser.new_page(**opts,locale="tr-TR",service_workers="block")
         page.set_default_timeout(18000)
         page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
         page.route("https://fapi.binance.com/fapi/v1/klines?**",market)
