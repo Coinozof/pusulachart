@@ -280,3 +280,57 @@ plot(f(close), "Value") // foo()
   const rows=prices(8);
   for(const item of catalog)run(item.id,rows);
 });
+
+test('CZF-VWAP-MTF preserves chart AVWAP and uses confirmed prices from the selected higher timeframe',()=>{
+  const chart=Array.from({length:1800},(_,i)=>{
+    const c=100+14*Math.sin(i/23)+8*Math.cos(i/61);
+    return {...close(c,i,4*hour),h:c+1+(i%6)/3,l:c-1,v:80+i%17};
+  });
+  const base=run('p_czf_makine_rbb_vwap',chart,{tf:'240',ext:()=>[]});
+  const id='p_czf_vwap_mtf', item=catalog.find(item=>item.id===id);
+  assert.equal(item.name,'CZF-VWAP-MTF');
+  assert.equal(item.group,'priceaction');
+  const key='VWAP · Üst Zaman Dilimi / Üst zaman dilimi';
+  const requested=[];
+  const runMtf=(bars,chartTf,frame,ref)=>run(id,bars,{tf:chartTf,inputs:frame==='1D'?{}:{[key]:frame},ext:(ticker,tf)=>{
+    if(ticker!=='BINANCE:BTCUSDT') return [];
+    requested.push(tf);
+    return tf===frame ? ref : [];
+  }});
+  for(const [frame,step] of [['1D',24*hour],['720',12*hour]]){
+    const higher=aggregate(chart,step), out=runMtf(chart,'240',frame,higher);
+    const prefix=runMtf(chart.slice(0,-4),'240',frame,higher.slice(0,-1));
+    for(const [label,side] of [['Highest','h'],['Lowest','l']]){
+      same(numbers(out,'#3 '+label+' AVWAP'),numbers(base,'#3 '+label+' AVWAP'),label+' current chart');
+      const raw=(index,window)=>{
+        let anchor=index;
+        for(let i=index-1;i>=Math.max(0,index-window+1);i--) {
+          if(side==='h' ? higher[i].h>higher[anchor].h : higher[i].l<higher[anchor].l) anchor=i;
+        }
+        if(anchor===index)return NaN;
+        const sample=higher.slice(anchor+1,index+1);
+        return sample.reduce((sum,bar)=>sum+bar[side]*bar.v,0)/sample.reduce((sum,bar)=>sum+bar.v,0);
+      };
+      const title='Üst TF · #3 '+label+' AVWAP';
+      const actual=numbers(out,title);
+      assert.ok(actual.some(Number.isFinite),title);
+      const expected=chart.map(bar=>{
+        const i=Math.floor((bar.t-start)/step)-1;
+        if(i<0)return NaN;
+        const v=raw(i,100), compare=raw(i,50);
+        const visible=side==='h' ? v>higher[i].l && (Number.isNaN(compare)||compare<v) :
+          v<higher[i].h && (Number.isNaN(compare)||compare>v);
+        return visible?v:NaN;
+      });
+      same(actual.slice(600),expected.slice(600),frame+' '+title);
+      const cut=numbers(prefix,title);
+      same(cut,actual.slice(0,cut.length),frame+' confirmed higher candles cannot repaint');
+    }
+    assert.ok(requested.includes(frame),frame);
+  }
+  const daily=aggregate(chart,24*hour);
+  const sameTf=runMtf(daily,'1D','1D',daily);
+  for(const label of ['Highest','Lowest']){
+    assert.ok(numbers(sameTf,'Üst TF · #3 '+label+' AVWAP').every(v=>!Number.isFinite(v)));
+  }
+});
