@@ -60,26 +60,29 @@
   function isUsdtPerpetual(sym) {
     return /^[A-Z0-9]{1,16}USDT\.P$/.test(sym);
   }
-  function flowDeltas(bars, funding, now) {
-    const imbalance = bar => Number.isFinite(bar?.v) && bar.v > 0 &&
-      Number.isFinite(bar.takerNet) && Math.abs(bar.takerNet) <= bar.v ? bar.takerNet / bar.v : null;
-    const past = imbalance(bars?.at(-2)), current = imbalance(bars?.at(-1));
-    const pressure = past === null || current === null ? null : current - past;
-    const ordered = [...new Map((Array.isArray(funding) ? funding : [])
-      .filter(row => Number.isFinite(row?.at) && row.at > 0 && row.at <= now && Number.isFinite(row.rate))
-      .map(row => [row.at, row.rate])).entries()].sort((a, b) => a[0] - b[0]);
-    const a = ordered.at(-2), b = ordered.at(-1);
-    // Signed relative change is bounded and stable around zero (one basis point floor).
-    const fundingChange = a && b && now - b[0] <= 24 * 3600000 && b[0] - a[0] <= 24 * 3600000
-      ? (b[1] - a[1]) / Math.max(.0001, Math.abs(a[1]), Math.abs(b[1])) : null;
-    return { pressure, fundingChange };
+  const frameKey = '30d', frameMs = 30 * 60 * 1000;
+  const pressureWindow = 3;
+  // Input is chronological and closed. Use two disjoint, consecutive windows.
+  function flowDeltas(bars, end = bars?.length) {
+    if (!Array.isArray(bars) || !Number.isInteger(end) || end < pressureWindow * 2 || end > bars.length) return { pressure: null };
+    const recent = bars.slice(end - pressureWindow * 2, end);
+    let past = 0, current = 0;
+    for (let i = 0; i < recent.length; i++) {
+      const bar = recent[i];
+      if (bar?.confirmed === false || !Number.isFinite(bar?.t) ||
+          (i && bar.t - recent[i - 1].t !== frameMs) ||
+          !Number.isFinite(bar.v) || bar.v <= 0 ||
+          !Number.isFinite(bar.takerNet) || Math.abs(bar.takerNet) > bar.v) return { pressure: null };
+      const imbalance = bar.takerNet / bar.v;
+      if (i < pressureWindow) past += imbalance;
+      else current += imbalance;
+    }
+    return { pressure: (current - past) / pressureWindow };
   }
   function rank(side, flow) {
     const dir = side === 'SHORT' ? -1 : 1;
     const pressure = bounded(flow?.pressure, -2, 2, 0);
-    const funding = bounded(flow?.fundingChange, -1, 1, 0);
-    // Rising net taker buys favor LONG. Rising funding penalizes LONG carry (vice versa for SHORT).
-    return Math.round(Math.min(100, Math.max(0, 90 + dir * (4 * pressure - 5 * funding))) * 100) / 100;
+    return Math.round((90 + dir * 4 * pressure) * 100) / 100;
   }
   const key = raw => String(raw || '').trim().toUpperCase();
   const venue = sym => /^[A-Z0-9]{4,20}\.P$/.test(sym) ? 'usd-m' :
@@ -160,7 +163,7 @@
   }
 
   globalThis.PusulaAvwap3xSim = Object.freeze({
-    key, price, readQuotes, canOpen, entry, label, defaults, settings, summary, budget, size, isUsdtPerpetual, flowDeltas, rank,
+    key, price, readQuotes, canOpen, entry, label, defaults, settings, summary, budget, size, isUsdtPerpetual, frameKey, flowDeltas, rank,
     // Older open tabs may still request this script with the previous cache version.
     maxPerScan: defaults.maxPerScan, notional: defaults.margin
   });

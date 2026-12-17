@@ -613,69 +613,6 @@ def compact_avwap_controls(browser):
 
 
 
-def avwap_weekly_uses_only_selected_exchange(browser, force_backup=False):
-    from urllib.parse import urlsplit, parse_qs
-    page=browser.new_page(viewport={"width":1366,"height":820},locale="tr-TR")
-    page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
-    page.route_web_socket("**/*",lambda ws:None)
-    instrument_chart(page)
-    headers={"access-control-allow-origin":"*"}
-    entries=[{"symbol":"AVXTESTUSDT","baseAsset":"AVXTEST","quoteAsset":"USDT",
-              "status":"TRADING","contractType":"PERPETUAL","isSpotTradingAllowed":True}]
-    for path in ("**/api/v3/exchangeInfo?**","https://fapi.binance.com/fapi/v1/exchangeInfo"):
-        page.route(path,lambda r:r.fulfill(json={"symbols":entries},headers=headers))
-    if force_backup:
-        page.route("https://fapi.binance.com/fapi/v1/exchangeInfo",
-                   lambda r:r.fulfill(status=503,json={"error":"fixture"},headers=headers))
-        page.route("https://www.binance.com/fapi/v1/exchangeInfo",
-                   lambda r:r.fulfill(json={"symbols":entries},headers=headers))
-    requests=[]
-    steps={"15m":900000,"30m":1800000,"1h":3600000,"4h":14400000,"1d":86400000}
-    def candles(route):
-        u=urlsplit(route.request.url)
-        q=parse_qs(u.query)
-        if q.get("symbol")!=["AVXTESTUSDT"] or q.get("limit")!=["500"] or "endTime" not in q:
-            return route.abort()
-        interval=q["interval"][0]
-        requests.append((u.hostname,interval))
-        end=int(q["endTime"][0])
-        ms=steps[interval]
-        rows=[]
-        for i in range(500):
-            close_time=end-(499-i)*ms
-            c=100+i/100
-            rows.append([close_time-ms+1,str(c),str(c+1),str(c-1),str(c),"10",
-                         close_time,"1000","20","5","500","0"])
-        return route.fulfill(json=rows,headers=headers)
-    for path in ("https://api.binance.com/api/v3/klines?**","https://fapi.binance.com/fapi/v1/klines?**","https://www.binance.com/fapi/v1/klines?**"):
-        page.route(path,candles)
-    page.goto(URL)
-    page.evaluate("workspaceTest.setDockPanel('scan',true)")
-    page.click("#scAvwap3xPerfBtn")
-    cases=(("bn","api.binance.com","Binance Spot","AVXTESTUSDT"),
-           ("bnf","fapi.binance.com","USDⓈ-M","AVXTESTUSDT.P"))
-    if force_backup:
-        cases=(("bnf","www.binance.com","USDⓈ-M","AVXTESTUSDT.P"),)
-    for venue,host,label,cache_key in cases:
-        requests.clear()
-        page.select_option("#scAvwap3xgExchange",venue)
-        page.select_option("#scAvwap3xgVolumeTop","25")
-        page.click("#scAvwap3xWeeklyRunBtn")
-        status=page.locator("#scAvwap3xWeeklyStatus")
-        expect(status).to_contain_text("Haftalık tarama: 1/1 parite",timeout=15000)
-        expect(status).to_contain_text(label)
-        assert {h for h,_ in requests}=={host}, requests
-        assert {tf for _,tf in requests}==set(steps), requests
-        assert page.evaluate("(key)=>Boolean(JSON.parse(localStorage.getItem('pusulachart_avwap3x_weekly_tf_v1'))?.pairs?.[key])",cache_key)
-    assert page.evaluate("workspaceTest.state.avwap3xgRisk?.volumeTop ?? 100")==100
-    page.context.close()
-    if force_backup:
-        print("PASS weekly USD-M: 503 catalog switches to the same Binance venue for catalog and 500-candle data")
-    else:
-        print("PASS each weekly button run uses the displayed venue only, then saves per-market timeframe without changing defaults")
-
-
-
 def avwap_live_scan_uses_usdm_backup(browser, strategy_error=False):
     from urllib.parse import urlsplit,parse_qs
     from time import time,sleep
@@ -683,20 +620,26 @@ def avwap_live_scan_uses_usdm_backup(browser, strategy_error=False):
     page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
     page.route_web_socket("**/*",lambda ws:None)
     page.add_init_script("""localStorage.setItem('pusulachart_avwap3x_weekly_tf_v1',JSON.stringify({
-        lastRunAt:Date.now(),pairs:{},runs:{'bnf|USDT|25|':Date.now()}}));""")
+        lastRunAt:0,pairs:{'AVXTESTUSDT.P':{tf:'1s',marketType:'USDM'}},runs:{}}));""")
     instrument_chart(page)
     headers={"access-control-allow-origin":"*"}
     entries=[{"symbol":"AVXTESTUSDT","baseAsset":"AVXTEST","quoteAsset":"USDT",
               "status":"TRADING","contractType":"PERPETUAL"}]
-    page.route("https://fapi.binance.com/**",lambda r:r.fulfill(status=503,json={"error":"fixture"},headers=headers))
+    funding_calls=[]
+    def primary(route):
+        if "fundingRate?symbol=AVXTESTUSDT" in route.request.url:
+            funding_calls.append(route.request.url)
+        route.fulfill(status=503,json={"error":"fixture"},headers=headers)
+    page.route("https://fapi.binance.com/**",primary)
     page.route("https://www.binance.com/fapi/v1/exchangeInfo",lambda r:r.fulfill(json={"symbols":entries},headers=headers))
     seen=[]
     steps={"5m":300000,"15m":900000,"30m":1800000,"1h":3600000,"4h":14400000,"1d":86400000,"1w":604800000}
     def candles(route):
         u=urlsplit(route.request.url)
         q=parse_qs(u.query)
-        if q.get("symbol")!=["AVXTESTUSDT"]: return route.abort()
         interval=q["interval"][0]; limit=int(q["limit"][0]); ms=steps.get(interval,14400000)
+        if q.get("symbol")!=["AVXTESTUSDT"] and not (limit==360 and q.get("symbol")==["BTCUSDT"]):
+            return route.abort()
         seen.append((u.hostname,limit,interval))
         if limit==150:
             sleep(.5)
@@ -707,7 +650,8 @@ def avwap_live_scan_uses_usdm_backup(browser, strategy_error=False):
         for i in range(limit):
             ct=end-(limit-1-i)*ms
             c=100+i/100
-            rows.append([ct-ms+1,str(c),str(c+1),str(c-1),str(c),"10",ct,"1000","20","5","500","0"])
+            taker_buy = "3" if limit == 150 and limit-6 <= i < limit-3 else "7"
+            rows.append([ct-ms+1,str(c),str(c+1),str(c-1),str(c),"10",ct,"1000","20",taker_buy,"500","0"])
         return route.fulfill(json=rows,headers=headers)
     page.route("https://www.binance.com/fapi/v1/klines?**",candles)
     books=[]
@@ -722,6 +666,10 @@ def avwap_live_scan_uses_usdm_backup(browser, strategy_error=False):
     page.click("#scAvwap3xgSave")
     page.select_option("#scan-bar-exchange","bnf")
     page.select_option("#scan-bar-bot","AVWAP-3X")
+    expect(page.locator("#scan-bar-tf")).to_be_disabled()
+    expect(page.locator("#scan-bar-tf")).to_have_value("30d")
+    expect(page.locator("#scAvwap3xWeeklyRunBtn")).to_have_count(0)
+    expect(page.locator("#scAvwap3xOptRunBtn")).to_have_count(0)
     page.click("#scanAlarmCreateBtn")
     page.fill("#scanAlarmNameInput","Test AVWAP")
     page.click("#scanAlarmNameSave")
@@ -734,24 +682,46 @@ def avwap_live_scan_uses_usdm_backup(browser, strategy_error=False):
         expect(row).to_have_text("Bot durdu",timeout=15000)
         expect(radar).to_have_css("color","rgb(220, 38, 38)")
         expect(radar.locator(".avwap-radar-sweep")).to_have_css("animation-name","none")
-        expect(page.locator("#scAvwap3xWeeklyStatus")).to_contain_text("Strateji mumları alınamadı")
+        expect(page.locator("#scAvwap3xgScanStatus")).to_contain_text("Strateji mumları alınamadı")
         assert not books, books
         page.context.close()
         print("PASS KUR shows green radar during scan; strategy data error gives static red Bot durdu")
         return
     page.wait_for_function("""() => pcRadarAlarmBridge.list().some(a =>
         a.bot==='AVWAP-3X' && a.allBotHits?.some(h=>h.sym==='AVXTESTUSDT.P'))""",timeout=35000)
-    assert ("www.binance.com",500,"4h") in seen and any(n==150 for _,n,_ in seen),seen
+    assert {(n,tf) for _,n,tf in seen} == {(500,"4h"), (150,"30m")},seen
+    assert not funding_calls,funding_calls
     assert books,books
-    expect(page.locator("#scAvwap3xWeeklyStatus")).to_contain_text("Bot taraması: 1/1 parite değerlendirildi")
+    assert page.evaluate("""() => {
+      const alarm=pcRadarAlarmBridge.list().find(a=>a.bot==='AVWAP-3X');
+      const h=alarm.allBotHits.find(h=>h.sym==='AVXTESTUSDT.P');
+      return alarm.tf==='30d' && h.autoTfK==='30d' && Math.abs(h.avwap3xgFlow.pressure-.8)<1e-9 &&
+        !Object.hasOwn(h.avwap3xgFlow,'fundingChange') &&
+        JSON.parse(localStorage.getItem('pusulachart_avwap3x_weekly_tf_v1')).pairs['AVXTESTUSDT.P'].tf==='1s';
+    }""")
+    # A legacy saved time frame must not override the fixed strategy.
+    page.evaluate("""() => {
+      const a=pcRadarAlarmBridge.list().find(a=>a.bot==='AVWAP-3X');
+      a.tf='4s'; a.allBotHits=[];
+    }""")
+    page.locator("#scanAlarmsGrid [data-al-act=check]").click()
+    page.wait_for_function("""() => pcRadarAlarmBridge.list().some(a=>a.bot==='AVWAP-3X' &&
+      a.tf==='4s' && a.allBotHits?.some(h=>h.autoTfK==='30d'))""")
+    assert {(n,tf) for _,n,tf in seen} == {(500,"4h"), (150,"30m")},seen
+    assert not funding_calls,funding_calls
+    expect(page.locator("#scAvwap3xgScanStatus")).to_contain_text("Bot taraması: 1/1 parite değerlendirildi")
     expect(page.locator("#scAvwap3xPerfBody")).to_contain_text("AVXTESTUSDT.P")
     expect(row).to_have_text("Tarama bekleniyor")
     expect(radar.locator(".avwap-radar-sweep")).to_have_css("animation-name","none")
     page.locator("#scanAlarmsGrid [data-al-act=toggle]").click()
     expect(row).to_have_text("Bot durdu")
     expect(radar).to_have_css("color","rgb(220, 38, 38)")
+    page.select_option("#scAvwap3xOptSymSel","BTCUSDT.P")
+    page.click("#scAvwap3xBtRunBtn")
+    expect(page.locator("#scAvwap3xBtSummary")).to_contain_text("BTCUSDT.P · 30 dk geçmiş mum testi")
+    assert ("www.binance.com",360,"30m") in seen,seen
     page.context.close()
-    print("PASS real scan state: green during KUR, idle after success, red on pause, and USD-M backup")
+    print("PASS fixed 30m scans and manual history, legacy overrides ignored, pressure only, UI and USD-M backup")
 
 
 def journal_filtered_clear(browser, devices):
@@ -1279,8 +1249,6 @@ def run(browser, devices):
     shared_journal_daily_profit(browser, devices)
     journal_filtered_clear(browser, devices)
     compact_avwap_controls(browser)
-    avwap_weekly_uses_only_selected_exchange(browser)
-    avwap_weekly_uses_only_selected_exchange(browser,force_backup=True)
     avwap_live_scan_uses_usdm_backup(browser)
     avwap_live_scan_uses_usdm_backup(browser,strategy_error=True)
     market_connection_recovers(browser, devices)

@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt">
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612170010">
+<meta name="pusula-release" content="202612170316">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -1693,10 +1693,9 @@ body.sc-col-resizing,body.sc-col-resizing *{cursor:col-resize!important;user-sel
 #scAvwap3OptTblWrap .sc-ai-perf-tbl,#scAvwap3BtTblWrap .sc-ai-perf-tbl{border-collapse:separate;border-spacing:0}
 #scAvwap3OptTblWrap thead th,#scAvwap3BtTblWrap thead th{position:sticky;top:0;z-index:4;background:var(--panel,#131722);border-bottom:1px solid var(--line,#2a2e39);box-shadow:0 1px 0 rgba(0,0,0,.35)}
 #scAvwap3OptBody tr.opt-active{background:color-mix(in srgb,#f59e0b 20%,transparent)}
-#scAvwap3xOptTblWrap,#scAvwap3xBtTblWrap{max-height:260px;overflow-y:auto;overscroll-behavior:contain;position:relative}
-#scAvwap3xOptTblWrap .sc-ai-perf-tbl,#scAvwap3xBtTblWrap .sc-ai-perf-tbl{border-collapse:separate;border-spacing:0}
-#scAvwap3xOptTblWrap thead th,#scAvwap3xBtTblWrap thead th{position:sticky;top:0;z-index:4;background:var(--panel,#131722);border-bottom:1px solid var(--line,#2a2e39);box-shadow:0 1px 0 rgba(0,0,0,.35)}
-#scAvwap3xOptBody tr.opt-active{background:color-mix(in srgb,#a855f7 22%,transparent)}
+#scAvwap3xBtTblWrap{max-height:260px;overflow-y:auto;overscroll-behavior:contain;position:relative}
+#scAvwap3xBtTblWrap .sc-ai-perf-tbl{border-collapse:separate;border-spacing:0}
+#scAvwap3xBtTblWrap thead th{position:sticky;top:0;z-index:4;background:var(--panel,#131722);border-bottom:1px solid var(--line,#2a2e39);box-shadow:0 1px 0 rgba(0,0,0,.35)}
 #scAvwap3xsOptTblWrap,#scAvwap3xsBtTblWrap{max-height:260px;overflow-y:auto;overscroll-behavior:contain;position:relative}
 #scAvwap3xsOptTblWrap .sc-ai-perf-tbl,#scAvwap3xsBtTblWrap .sc-ai-perf-tbl{border-collapse:separate;border-spacing:0}
 #scAvwap3xsOptTblWrap thead th,#scAvwap3xsBtTblWrap thead th{position:sticky;top:0;z-index:4;background:var(--panel,#131722);border-bottom:1px solid var(--line,#2a2e39);box-shadow:0 1px 0 rgba(0,0,0,.35)}
@@ -4616,7 +4615,7 @@ header.top #studioData{display:none!important}
 .avwap3xg-scan label{display:grid;gap:3px;min-width:0}
 .avwap3xg-scan select{min-width:0;width:100%}
 .avwap3xg-scan button{justify-self:start}
-#scAvwap3xWeeklyStatus:empty,#scAvwap3xOptSummary:empty,#scAvwap3xBtSummary:empty{display:none}
+#scAvwap3xgScanStatus:empty,#scAvwap3xBtSummary:empty{display:none}
 .avwap3xg-test-row{display:flex;flex-wrap:nowrap;align-items:center;gap:4px;overflow:auto;padding:2px 0}
 .avwap3xg-test-row>*{flex:0 0 auto;white-space:nowrap}
 .avwap3xg-advanced{margin:3px 0 7px;color:var(--muted);font-size:11px}
@@ -5833,16 +5832,16 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                       </label>
                     </div>
                     <div class="avwap3xg-scan">
-                      <label for="scAvwap3xgExchange">Tarama borsası<select class="sel" id="scAvwap3xgExchange" title="Bu seçim haftalık taramada hemen kullanılır. Kaydet varsayılanı günceller."></select></label>
+                      <label for="scAvwap3xgExchange">Tarama borsası<select class="sel" id="scAvwap3xgExchange" title="Kaydet botun varsayılan borsasını günceller."></select></label>
                       <label for="scAvwap3xgVolumeTop">Son 500 mumda en yüksek hacim
                         <select class="sel" id="scAvwap3xgVolumeTop" title="Son 500 kapanmış 4 saatlik mumun karşıt para hacmi">
                           <option value="25">İlk 25 parite</option><option value="50">İlk 50 parite</option>
                           <option value="75">İlk 75 parite</option><option value="100" selected>İlk 100 parite</option>
                         </select>
                       </label>
-                      <button type="button" id="scAvwap3xWeeklyRunBtn" class="sc-ai-perf-btn">Haftalık Taramayı Başlat</button>
+                      <span class="sc-ai-perf-sub" title="Son 3 kapanmış mumun ortalaması, önceki 3 mumun ortalamasıyla karşılaştırılır.">Sabit 30 dk · Alış/satış baskısı (3+3 mum)</span>
                     </div>
-                    <span id="scAvwap3xWeeklyStatus" class="sc-ai-perf-sub" role="status"></span>
+                    <span id="scAvwap3xgScanStatus" class="sc-ai-perf-sub" role="status"></span>
                     <div class="avwap3xg-summary">
                       <div><span>İşlem büyüklüğü</span><output id="scAvwap3xgSize">—</output></div>
                       <div><span>Azami toplam büyüklük</span><output id="scAvwap3xgTotal">—</output></div>
@@ -5883,20 +5882,10 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                   <div class="sc-ai-bt-box" id="scAvwap3xOptBox">
                     <div class="avwap3xg-test-row" aria-label="AVWAP-3XG test araçları">
                       <select id="scAvwap3xOptSymSel" class="sc-ai-ctl-sel" aria-label="Test paritesi"></select>
-                      <button type="button" id="scAvwap3xOptRunBtn" class="sc-ai-perf-btn">12 TF Test</button>
-                      <button type="button" id="scAvwap3xBtRunBtn" class="sc-ai-perf-btn">Grafiği Test Et</button>
+                      <button type="button" id="scAvwap3xBtRunBtn" class="sc-ai-perf-btn" title="Seçili parite için geçmiş 30 dakikalık mum testi. Canlı simülasyonun fiyat ve dolumları değildir.">30 dk Test Et</button>
                       <button type="button" id="scAvwap3xBtXlsBtn" class="sc-ai-perf-btn">Excel</button>
-                      <button type="button" id="scAvwap3xOptResToggleBtn" class="sc-ai-perf-btn" hidden>Sonuçlar</button>
-                      <button type="button" id="scAvwap3xOptApplyBtn" class="sc-ai-perf-btn" hidden>Uygula</button>
                     </div>
-                    <span id="scAvwap3xOptSummary" class="sc-ai-perf-sub"></span>
-                    <span id="scAvwap3xBtSummary" class="sc-ai-perf-sub"></span>
-                    <div id="scAvwap3xOptTblWrap" class="sc-ai-perf-tbl-wrap" hidden>
-                      <table class="sc-ai-perf-tbl">
-                        <thead><tr><th>#</th><th>Zaman</th><th>Çıkış Modu</th><th>İşl</th><th>WR</th><th>Net %</th><th>Kâr ($100)</th></tr></thead>
-                        <tbody id="scAvwap3xOptBody"></tbody>
-                      </table>
-                    </div>
+                    <span id="scAvwap3xBtSummary" class="sc-ai-perf-sub" role="status"></span>
                     <div id="scAvwap3xBtKpis" class="sc-ai-perf-kpis" hidden></div>
                     <div id="scAvwap3xBtTblWrap" class="sc-ai-perf-tbl-wrap" hidden>
                       <table class="sc-ai-perf-tbl">
@@ -5907,7 +5896,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                   </div>
                   <div class="sc-ai-perf-tbl-wrap">
                     <table class="sc-ai-perf-tbl">
-                      <thead><tr><th>Parite</th><th>Oto TF</th><th>Durum / İşlem</th><th>Highest (#1/#2/#3)</th><th>Lowest (#1/#2/#3)</th><th>Fiyat</th><th>Açıklama</th><th>Puan</th></tr></thead>
+                      <thead><tr><th>Parite</th><th>Zaman</th><th>Durum / İşlem</th><th>Highest (#1/#2/#3)</th><th>Lowest (#1/#2/#3)</th><th>Fiyat</th><th>Açıklama</th><th>Puan</th></tr></thead>
                       <tbody id="scAvwap3xPerfBody"></tbody>
                     </table>
                   </div>
@@ -9450,7 +9439,7 @@ function* paintPineSteps(ctx,out,X){
 
 </script>
 <script src="./account-workspace.js?v=shared-journal-3"></script>
-<script src="./avwap3x-panel.js?v=1"></script>
+<script src="./avwap3x-panel.js?v=2"></script>
 <script src="./avwap3x-universe.js?v=1"></script>
 <script>
 // Standalone HTML exports must still function if the companion script is absent.
@@ -28137,9 +28126,11 @@ function openRadarAlarmEditDialog(id) {
   $('#pcRaeDesc').value = al.desc || '';
   const tfSel = $('#pcRaeTf');
   if (tfSel) {
-    tfSel.innerHTML = `<option value="">Oto TF (Haftalık / Parite Bazlı)</option>` +
-      ALL_TFS.map(tf => `<option value="${esc(tf.k)}">${esc(tf.lbl)} (${esc(tf.k)})</option>`).join('');
-    tfSel.value = al.tf || '';
+    const fixed = al.bot === 'AVWAP-3X';
+    tfSel.disabled = fixed;
+    tfSel.innerHTML = fixed ? `<option value="${PusulaAvwap3xSim.frameKey}">30 dk (Sabit)</option>` :
+      `<option value="">Otomatik</option>` + ALL_TFS.map(tf => `<option value="${esc(tf.k)}">${esc(tf.lbl)} (${esc(tf.k)})</option>`).join('');
+    tfSel.value = fixed ? PusulaAvwap3xSim.frameKey : (al.tf || '');
   }
   $('#pcRaeStatus').value = (al.active !== false && !al.expired) ? 'active' : 'paused';
   const isOpenEnded = Boolean(al.openEnded);
@@ -31928,6 +31919,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   const elBot = $('#scan-bar-bot');
   if (elBot) elBot.addEventListener('change', () => {
     const tfSel = $('#scan-bar-tf');
+    syncRadarScanTf();
     if (elBot.value === 'FVG 4S') {
       if (tfSel && !tfSel.value && [...tfSel.options].some(o => o.value === '4h')) {
         tfSel.value = '4h';
@@ -32694,16 +32686,30 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     select.value = pairs.some(([v]) => v === cur) ? cur : '';
   }
 
+  let radarTfBeforeAvwap3x = '';
+  function syncRadarScanTf() {
+    if (!elTf) return;
+    if (elBot?.value === 'AVWAP-3X') {
+      if (!elTf.disabled) radarTfBeforeAvwap3x = elTf.value;
+      fillSel(elTf, [[PusulaAvwap3xSim.frameKey, '30 dk (Sabit)']]);
+      elTf.value = PusulaAvwap3xSim.frameKey;
+      elTf.disabled = true;
+      return;
+    }
+    const preferred = elTf.disabled ? radarTfBeforeAvwap3x : elTf.value;
+    elTf.disabled = false;
+    const favTfPairs = getFavTfCatalog().map(tf => [tf.k, shortTf(tf.k)]);
+    if (preferred && !favTfPairs.some(([key]) => key === preferred)) favTfPairs.unshift([preferred, shortTf(preferred)]);
+    fillSel(elTf, favTfPairs);
+    elTf.value = [...elTf.options].some(option => option.value === preferred) ? preferred : '';
+  }
+
   function syncScanBarOptions() {
     fillSel(elEx, scannerMarkets.map(([id, label]) => [id, label]));
     const listPairs = [['__catalog__', 'Piyasa kataloğu'], ['all', 'Tüm favoriler'],
       ...(Array.isArray(state.favLists) ? state.favLists.map(l => [l.id, l.name]) : [])];
     fillSel(elList, listPairs);
-    const favTfPairs = getFavTfCatalog().map(tf => [tf.k, shortTf(tf.k)]);
-    if (elTf.value && !favTfPairs.some(p => p[0] === elTf.value)) {
-      favTfPairs.unshift([elTf.value, shortTf(elTf.value)]);
-    }
-    fillSel(elTf, favTfPairs);
+    syncRadarScanTf();
     const allStudies = scannerStudies();
     const studyPairs = allStudies.map(s => [s.id, s.name]);
     fillSel(elInd, studyPairs);
@@ -33331,13 +33337,9 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
           const openTrTf = Array.isArray(state.journal)
             ? (state.journal.find(r => r && r.source === 'ai_sim' && r.status === 'open' && normPairKey(r.sym) === normPairKey(h.sym) && (!al.bot || !r.botTag || r.botTag === al.bot))?.tf || '')
             : '';
-          const pairAutoInfo = (al.bot === 'AVWAP-3X' && !al.tf && typeof getAvwap3xPairFrame === 'function') ? getAvwap3xPairFrame(h.sym, null) : null;
-          const rowTfKey = h.autoTfK || openTrTf || al.tf || pairAutoInfo?.frame?.k || '';
-          const rowTfText = rowTfKey ? shortTf(rowTfKey) : 'Oto';
-          const tfMeta = h.autoTfMeta || pairAutoInfo?.meta || null;
-          const rowTfTip = tfMeta
-            ? `Botun bu parite için seçtiği en verimli TF: ${rowTfText} (500 mum · Net: ${tfMeta.netPct >= 0 ? '+' : ''}${tfMeta.netPct}% · WR: %${tfMeta.winRate})`
-            : (al.tf ? `Seçili zaman dilimi: ${rowTfText}` : `Botun bu parite için seçtiği zaman dilimi: ${rowTfText}`);
+          const rowTfKey = avwap3xg ? PusulaAvwap3xSim.frameKey : (h.autoTfK || openTrTf || al.tf || '');
+          const rowTfText = avwap3xg ? '30 dk' : rowTfKey ? shortTf(rowTfKey) : 'Oto';
+          const rowTfTip = avwap3xg ? 'AVWAP-3XG: sabit 30 dakika' : `Seçili zaman dilimi: ${rowTfText}`;
           const rowTfHtml = rowTfKey
             ? `<span class="sc-badge" style="background:rgba(59,130,246,.14);color:var(--accent);border:1px solid rgba(59,130,246,.32);font-family:var(--mono);font-weight:700" title="${esc(rowTfTip)}">${esc(rowTfText)}</span>`
             : '—';
@@ -33371,7 +33373,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
           <div class="sc-g" title="${isBotAlarm ? `İşlem Açılan: ${openedCnt} · Puanlanan (İşlemsiz): ${scoredOnlyCnt}` : ''}"><span class="sc-alarm-cnt${cnt > 0 ? ' hit' : ''}">${cnt} · ${esc(al.quote || 'Tümü')}</span></div>
           <div class="sc-g" title="${esc(al.exchangeLabel)}">${esc(al.exchangeLabel)}</div>
           <div class="sc-g" title="${esc(al.listLabel || 'Tümü')}">${esc(al.listLabel || 'Tümü')}</div>
-          <div class="sc-g">${esc(shortTf(al.tf))}</div>
+          <div class="sc-g">${al.bot === 'AVWAP-3X' ? '30 dk' : esc(shortTf(al.tf))}</div>
           <div class="sc-g">${al.bot ? `<span class="sc-badge ai-al">${esc(PusulaAvwap3xSim.label(al.bot))}</span>` : '—'}</div>
           <div class="sc-g">${esc(al.indShort || '—')}</div>
           <div class="sc-g">${esc(al.metricShort || '—')}</div>
@@ -34094,9 +34096,18 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     const sym = String(alarmObj.sym || '').trim().toUpperCase();
     const al = radarAlarms.find(a => a.id === alarmObj.radarAlarmId)
       || radarAlarms.find(a => Array.isArray(a.hits) && a.hits.some(h => normPairKey(h.sym) === normPairKey(sym)));
-    const hit = al?.hits?.find(h => normPairKey(h.sym) === normPairKey(sym)) || null;
+    const fixedAvwap = al?.bot === 'AVWAP-3X';
+    const hit = fixedAvwap ? null : (al?.hits?.find(h => normPairKey(h.sym) === normPairKey(sym)) || null);
     let barList = null;
-    if (typeof curSym !== 'undefined' && curSym && normPairKey(curSym.s) === normPairKey(sym) && Array.isArray(bars) && bars.length >= 22) {
+    if (fixedAvwap) {
+      try {
+        const market=resolveSym(sym), frame=avwap3xgFrame();
+        if (market?.s===sym && frame) {
+          const rows=(await loadMarketSeriesCached(market, frame, 150, true))?.bars || [];
+          barList=rows.slice(0, latestConfirmedBarIndex(rows, frame) + 1);
+        }
+      } catch (_) {}
+    } else if (typeof curSym !== 'undefined' && curSym && normPairKey(curSym.s) === normPairKey(sym) && Array.isArray(bars) && bars.length >= 22) {
       barList = bars;
     } else if (!hit?.techSnap && typeof resolveSym === 'function' && typeof loadMarketSeries === 'function') {
       try {
@@ -34108,7 +34119,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         }
       } catch (_) {}
     }
-    if (Array.isArray(barList) && barList.length >= 48 && !state.aiWeightsManual) {
+    if (!fixedAvwap && Array.isArray(barList) && barList.length >= 48 && !state.aiWeightsManual) {
       const optW = ensureOptimalAiWeightsForBars(barList, alarmObj.tf || al?.tf || '15m', sym);
       if (hit && hit.techSnap) hit.techSnap.optWeights = optW;
       else state.aiWeights = { ...optW };
@@ -34119,7 +34130,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     const onceOk = alarmObj.trigger !== 'once' || !Number(alarmObj.fireCount || 0);
     const hystKey = `${alarmObj.id || 'ai'}:${sym}`;
     const hystOk = opts.previewOnly ? true : checkAiHysteresis(hystKey, result.confidence, minConf, 52);
-    result.shouldTrigger = result.grade !== 'VETO' && (result.decision === 'AL' || result.decision === 'SAT') && result.confidence >= minConf && (opts.previewOnly ? true : (cooldownOk && onceOk && hystOk));
+    const pressureScoreOk = !fixedAvwap || result.score >= avwap3xgSettings().scoreFloor;
+    result.shouldTrigger = pressureScoreOk && result.grade !== 'VETO' && (result.decision === 'AL' || result.decision === 'SAT') && result.confidence >= minConf && (opts.previewOnly ? true : (cooldownOk && onceOk && hystOk));
     alarmObj.lastAiEval = {
       decision: result.decision, grade: result.grade, score: result.score,
       confidence: result.confidence, regime: result.regime, vetoes: result.vetoes,
@@ -37652,8 +37664,10 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       const c = closes[i], hi = highs[i], lo = lows[i];
       const all3High = av.h1Vis[i] && av.h2Vis[i] && av.h3Vis[i];
       const all3Low = av.l1Vis[i] && av.l2Vis[i] && av.l3Vis[i];
-      const shortCond = all3High && !av.l3Vis[i];
-      const longCond = all3Low && !av.h3Vis[i];
+      const flow = Number.isFinite(cfg.scoreFloor) ? PusulaAvwap3xSim.flowDeltas(barsArr, i + 1) : null;
+      const passes = side => !flow || PusulaAvwap3xSim.rank(side, flow) >= cfg.scoreFloor;
+      const shortCond = all3High && !av.l3Vis[i] && passes('SHORT');
+      const longCond = all3Low && !av.h3Vis[i] && passes('LONG');
 
       if (pos === -1) {
         // Opsiyonel TP kontrolü
@@ -37745,12 +37759,12 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     if (!snap && Array.isArray(barList) && barList.length >= 24) snap = runAvwap3xCore(barList, cfg);
     const ev = snap?.lastEval || null;
     if (h && ev) h.avwap3xEval = ev;
-    const tfTag = h?.autoTfLbl || h?.autoTfK || (al?.tf || 'Oto TF');
+    const tfTag = '30 dk';
     if (!ev) return { conf: 0, confidence: 0, score: 0, grade: 'WAIT', decision: 'BEKLE', signalDir: 'NÖTR', shouldOpen: false, reasons: ['AVWAP-3XG için min. 24 mum bekleniyor'], vetoes: [], rrPlan: null, avwap3xEval: null };
     const price = ev.price;
-    const flow = h?.avwap3xgFlow || {};
+    const flow = h?.avwap3xgFlow || PusulaAvwap3xSim.flowDeltas(barList);
     const metric = (v, suffix) => Number.isFinite(v) ? (v * 100).toFixed(2) + suffix : 'veri yok';
-    const detail = 'Alış/satış baskısı Δ: ' + metric(flow.pressure, ' puan') + ' · Funding Δ: ' + metric(flow.fundingChange, '%');
+    const detail = 'Alış/satış baskısı · son 3 − önceki 3 kapanmış mum: ' + metric(flow.pressure, ' yüzde puan');
     const pStr = typeof fmtAiPrice === 'function' ? fmtAiPrice(price) : String(price);
     if (ev.shortReady) {
       return {
@@ -37775,41 +37789,6 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     };
   }
 
-  // ===== AVWAP-3X Haftalık Oto-Kalibrasyon (seçili Binance pazarı · son 500 kapanmış mum) =====
-  const AVWAP3X_WEEKLY_KEY = 'pusulachart_avwap3x_weekly_tf_v1';
-  const AVWAP3X_WEEKLY_MS = 7 * 864e5;
-  const AVWAP3X_WEEKLY_TFS = [
-    { k: '15d', bi: '15m', lbl: '15d' },
-    { k: '30d', bi: '30m', lbl: '30d' },
-    { k: '1s', bi: '1h', lbl: '1s' },
-    { k: '4s', bi: '4h', lbl: '4s' },
-    { k: '1G', bi: '1d', lbl: '1G' }
-  ];
-  let avwap3xWeeklyStore = (() => {
-    try {
-      const raw = JSON.parse(appStorage.getItem(AVWAP3X_WEEKLY_KEY) || 'null');
-      if (raw && typeof raw === 'object' && raw.pairs && typeof raw.pairs === 'object') return raw;
-    } catch (_) {}
-    return { lastRunAt: 0, spotCount: 0, usdmCount: 0, pairs: {} };
-  })();
-  let avwap3xWeeklyRunning = false;
-
-  function saveAvwap3xWeeklyStore() {
-    try { appStorage.setItem(AVWAP3X_WEEKLY_KEY, JSON.stringify(avwap3xWeeklyStore)); } catch (_) {}
-  }
-
-  function getAvwap3xPairFrame(sym, fallbackFrame) {
-    const raw = String(sym || '').trim().toUpperCase();
-    const meta = avwap3xWeeklyStore?.pairs?.[raw];
-    const expected = raw.endsWith('.P') ? 'USDM' : 'SPOT';
-    if (meta?.marketType === expected && meta.tf) {
-      const found = ALL_TFS.find(t => t.k === meta.tf);
-      if (found) return { frame: found, meta, isAuto: true };
-    }
-    const defFrame = fallbackFrame || ALL_TFS.find(t => t.k === '4s') || curTf;
-    return { frame: defFrame, meta: null, isAuto: false };
-  }
-
   const avwap3xUniverse = PusulaAvwapUniverse.create({
     read:(url,ms)=>url.startsWith(binanceFutureApi.bnf+'/klines?')
       ? binanceUsdMPublic(url.slice(binanceFutureApi.bnf.length),{ms,backupMs:10000,validate:Array.isArray})
@@ -37820,94 +37799,17 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     const quote=String(raw||'USDT').trim().toUpperCase().replace(/\.P$/,'');
     return quote==='TL' ? 'TRY' : quote;
   };
-  const avwap3xgRankNotice = new Map(), avwap3xgRankRetry = new Map(), avwap3xgWeeklyAttempt = new Map();
-  let avwap3xgWeeklyNotice = '', avwap3xgWeeklyMarketLabel = '';
-  function updateAvwap3xWeeklyStatusUI() {
-    const stEl=$('#scAvwap3xWeeklyStatus'), btn=$('#scAvwap3xWeeklyRunBtn');
-    if (btn) {
-      btn.disabled=avwap3xWeeklyRunning;
-      btn.textContent=avwap3xWeeklyRunning ? 'Haftalık taranıyor…' : 'Haftalık Taramayı Başlat';
-    }
-    if (stEl) stEl.textContent=[avwap3xgWeeklyNotice && [avwap3xgWeeklyMarketLabel,avwap3xgWeeklyNotice].filter(Boolean).join(' · '),[...avwap3xgRankNotice.values()].at(-1)].filter(Boolean).join(' · ');
+  const avwap3xgRankNotice = new Map(), avwap3xgRankRetry = new Map();
+  function updateAvwap3xgScanStatus() {
+    const el=$('#scAvwap3xgScanStatus');
+    if (el) el.textContent=[...avwap3xgRankNotice.values()].at(-1) || '';
   }
+  const avwap3xgFrame = () => ALL_TFS.find(tf => tf.k === PusulaAvwap3xSim.frameKey);
 
   async function avwap3xgRankMarkets(catalog, venue, quote, top, alive, progress) {
     const candidates=PusulaAvwapUniverse.candidates(catalog,venue,quote);
     if (!candidates.length) throw Error('Bu borsa ve karşıt para için uygun parite yok.');
     return avwap3xUniverse.rank(candidates,top,{alive,progress});
-  }
-
-  async function runAvwap3xWeeklyCalibration(forceRun = false, scope) {
-    if (accountWorkspace.viewer()) {
-      if (forceRun) toast('Haftalık tarama için PusulaChart’ı masaüstünde açık tutun.');
-      return;
-    }
-    if (avwap3xWeeklyRunning || (!forceRun && !avwap3xgAllowed())) return;
-    const settings=avwap3xgSettings();
-    const market=scope?.venue || settings.exchange;
-    const quote=scope?.quote || avwap3xgQuote(elQuote?.value);
-    const top=scope?.top ?? settings.volumeTop;
-    const venue=scannerMarkets.find(([id])=>id===market);
-    if (!venue || !PusulaAvwapUniverse.supports(market)) return;
-    const scopeKey=[market,quote,top,scope?.listId || ''].join('|');
-    const now=Date.now();
-    avwap3xWeeklyStore.runs ||= {};
-    if (!forceRun && (now-(avwap3xWeeklyStore.runs[scopeKey]||0)<AVWAP3X_WEEKLY_MS ||
-        now-(avwap3xgWeeklyAttempt.get(scopeKey)||0)<15*60000)) return;
-    avwap3xgWeeklyAttempt.set(scopeKey,now);
-    const epoch=avwap3xgRunEpoch;
-    const alive=()=>epoch===avwap3xgRunEpoch && (forceRun || avwap3xgAllowed());
-    avwap3xWeeklyRunning = true;
-    avwap3xgWeeklyMarketLabel=venue[1];
-    avwap3xgWeeklyNotice='Parite listesi alınıyor…';
-    updateAvwap3xWeeklyStatusUI();
-    try {
-      const ranked=scope?.ranked || await avwap3xgRankMarkets((await radarMarkets(venue,'')).markets,market,quote,top,alive,
-        (n,total)=>{if(n===0 || n%10===0 || n===total){avwap3xgWeeklyNotice=`500 mum hacmi: ${n}/${total}`;updateAvwap3xWeeklyStatusUI();}});
-      if (!ranked.length) throw Error('500 kapanmış mumu olan parite bulunamadı.');
-      const cfg=getAvwap3xSettings();
-      const result=new Map();
-      let done=0, failed=0;
-      await runWithConcurrency(ranked,3,async ({market:item})=>{
-        if (!alive()) return;
-        let best=null;
-        for(const tf of AVWAP3X_WEEKLY_TFS) {
-          if (!alive()) return;
-          const tfMs=ALL_TFS.find(frame=>frame.k===tf.k)?.ms;
-          if (!Number.isFinite(tfMs) || tfMs<=0) continue;
-          try {
-            const end=Math.floor(now/tfMs)*tfMs-1;
-            const data=await avwap3xUniverse.candles(item,tf.bi,end,alive);
-            if (!Array.isArray(data) || data.length<110) continue;
-            const bars=data.map(k=>({t:+k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5]}));
-            const k=runAvwap3xCore(bars,cfg)?.kpis;
-            if (!k) continue;
-            const efficiency=(k.netPct||0)+((k.winRate||0)-50)*.15+Math.min(k.pf||0,5)*2+(k.total>=2?1.5:k.total===1?0:-5);
-            if (!best || efficiency>best.efficiency) best={tf:tf.k,bi:tf.bi,lbl:tf.lbl,marketType:item.src==='bnf'?'USDM':'SPOT',
-              netPct:+(k.netPct||0).toFixed(2),winRate:+(k.winRate||0).toFixed(1),total:k.total||0,
-              pf:+(k.pf||0).toFixed(2),efficiency:+efficiency.toFixed(2),updatedAt:now};
-          } catch (_) { ++failed; }
-        }
-        if (best) result.set(item.s,best);
-        if (++done%5===0 || done===ranked.length) {
-          avwap3xgWeeklyNotice=`Haftalık test: ${done}/${ranked.length}`;
-          updateAvwap3xWeeklyStatusUI();
-        }
-      });
-      if (!alive()) throw Error('Haftalık tarama durduruldu.');
-      if (!result.size) throw Error('Haftalık test tamamlanamadı; önceki ayarlar korundu.');
-      for(const [sym,value] of result) avwap3xWeeklyStore.pairs[sym]=value;
-      if (!failed) avwap3xWeeklyStore.runs[scopeKey]=now;
-      avwap3xWeeklyStore.lastRunAt=now;
-      saveAvwap3xWeeklyStore();
-      avwap3xgWeeklyNotice=`Haftalık tarama: ${result.size}/${ranked.length} parite${failed?' (bazı mumlar alınamadı)':''}.`;
-    } catch (error) {
-      avwap3xgWeeklyNotice=error?.message || 'Haftalık tarama tamamlanamadı.';
-    } finally {
-      avwap3xWeeklyRunning=false;
-      updateAvwap3xWeeklyStatusUI();
-      renderAvwap3xPerfPanel();
-    }
   }
 
   function closeBotJournalTrade(sym, botTag, exitPrice, closeReason, alarmName, bookQuote) {
@@ -37970,10 +37872,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     return true;
   }
 
-  $('#scAvwap3xWeeklyRunBtn')?.addEventListener('click', () => {
-    const {exchange,volumeTop}=PusulaAvwapUniverse.config(avwap3xgForm());
-    void runAvwap3xWeeklyCalibration(true,{venue:exchange,top:volumeTop});
-  });
+
 
   function renderAvwap3xTradeList(trades, summaryText, kpisObj) {
     const wrapEl = $('#scAvwap3xBtTblWrap');
@@ -37981,8 +37880,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     const sumEl = $('#scAvwap3xBtSummary');
     const kpiEl = $('#scAvwap3xBtKpis');
     if (summaryText && sumEl) sumEl.textContent = summaryText;
+    if (kpiEl) kpiEl.hidden = !kpisObj;
     if (kpisObj && kpiEl) {
-      kpiEl.hidden = false;
       kpiEl.innerHTML = `
         <div class="sc-ai-bt-kpi"><span>İşlem</span><b>${kpisObj.total}</b></div>
         <div class="sc-ai-bt-kpi"><span>Win-Rate</span><b class="${kpisObj.winRate >= 50 ? 'sc-pos' : 'sc-neg'}">%${kpisObj.winRate.toFixed(1)}</b></div>
@@ -38065,7 +37964,9 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     state.avwap3xgRisk=next;
     if (!saveState()) {state.avwap3xgRisk=before;avwap3xgStatus('Ayarlar kaydedilemedi.');return false;}
     if (next.exchange!==old.exchange || next.volumeTop!==old.volumeTop) {
-      avwap3xgWeeklyNotice='';
+      avwap3xgRankNotice.clear();
+      updateAvwap3xgScanStatus();
+      populateAvwap3xTestSymbols();
       window.pcAvwap3xgSyncRun?.();
     }
     return true;
@@ -38087,7 +37988,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         alarm={id:'ral_avwap3xg_default_'+Date.now(),name:'AVWAP-3XG',desc:'AVWAP-3XG · Test Et',
           bot:'AVWAP-3X',botLabel:'AVWAP-3XG',quote:'USDT',exchange:'',useAvwap3xgDefaults:true,
           exchangeLabel:scannerMarkets.find(([id])=>id===avwap3xgSettings().exchange)?.[1] || 'Binance',
-          exchangeShort:'Binance',tf:'',active:true,openEnded:true,createdAt:Date.now(),open:true,
+          exchangeShort:'Binance',tf:PusulaAvwap3xSim.frameKey,active:true,openEnded:true,createdAt:Date.now(),open:true,
           hits:[],triggeredCount:0,notify:{pop:false,sound:false,hook:false}};
         radarAlarms.unshift(alarm);
       }
@@ -38117,7 +38018,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   function renderAvwap3xPerfPanel() {
     const kpiEl = $('#scAvwap3xKpi');
     const bodyEl = $('#scAvwap3xPerfBody');
-    updateAvwap3xWeeklyStatusUI();
+    updateAvwap3xgScanStatus();
     const avAlarms = (radarAlarms || []).filter(a => a && a.bot === 'AVWAP-3X');
     const openTrades = (state.journal || []).filter(r => r && r.source === 'ai_sim' && r.status === 'open' && r.botTag === 'AVWAP-3X');
     const openBySym = new Map();
@@ -38146,20 +38047,18 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       }
     }
     const readyRows = rows.filter(r => r.openTrade || r.h.aiDecision === 'AL' || r.h.aiDecision === 'SAT');
-    const savedWeeklyCnt = Object.keys(avwap3xWeeklyStore?.pairs || {}).length;
     if (kpiEl) {
       kpiEl.innerHTML = `
         <div class="sc-ai-bt-kpi"><span>Aktif Alarm</span><b>${avAlarms.length}</b></div>
         <div class="sc-ai-bt-kpi"><span>İşlemde</span><b class="sc-pos">${openTrades.length}</b></div>
         <div class="sc-ai-bt-kpi"><span>Taranan</span><b>${rows.length}</b></div>
-        <div class="sc-ai-bt-kpi"><span>Haftalık Oto TF</span><b>${savedWeeklyCnt}</b></div>`;
+        <div class="sc-ai-bt-kpi"><span>Zaman</span><b>30 dk (Sabit)</b></div>`;
     }
     if (bodyEl) {
       bodyEl.innerHTML = rows.length ? rows.map(({ h, openTrade }) => {
         const ev = h.avwap3xEval || {};
-        const tfInfo = getAvwap3xPairFrame(h.sym, null);
-        const tfLbl = h.autoTfLbl || openTrade?.tf || tfInfo?.meta?.lbl || tfInfo?.frame?.k || '—';
-        const tfTitle = tfInfo?.meta ? `Haftalık 500 mum verimi: ${tfInfo.meta.netPct >= 0 ? '+' : ''}${tfInfo.meta.netPct}% · WR %${tfInfo.meta.winRate}` : 'Oto/Seçili TF';
+        const tfLbl = '30 dk';
+        const tfTitle = 'Sabit strateji zaman dilimi';
         const hStr = Number.isFinite(ev.hCnt) ? `${ev.h1Vis ? '●' : '○'}${ev.h2Vis ? '●' : '○'}${ev.h3Vis ? '●' : '○'} (${ev.hCnt}/3)` : '—';
         const lStr = Number.isFinite(ev.lCnt) ? `${ev.l1Vis ? '●' : '○'}${ev.l2Vis ? '●' : '○'}${ev.l3Vis ? '●' : '○'} (${ev.lCnt}/3)` : '—';
         const pnlTxt = openTrade && Number.isFinite(openTrade.pnl) ? ` (${openTrade.pnl >= 0 ? '+' : ''}$${openTrade.pnl.toFixed(2)})` : '';
@@ -38181,152 +38080,22 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     }
   }
 
-  let avwap3xOptInFlight = false;
-  let avwap3xLastOptRanked = [];
-  let avwap3xBestOptResult = null;
-
-  function populateAvwap3xOptSymbols() {
+  function populateAvwap3xTestSymbols() {
     const sel = $('#scAvwap3xOptSymSel');
     if (!sel) return;
     const prev = sel.value;
-    const curS = (typeof curSym !== 'undefined' && curSym?.s) ? String(curSym.s) : '';
-    const list = [];
-    const seen = new Set();
-    const add = (s) => { const u = String(s || '').trim(); if (u && !seen.has(u)) { seen.add(u); list.push(u); } };
-    if (curS) add(curS);
-    if (typeof state !== 'undefined' && Array.isArray(state?.favLists)) {
-      for (const fl of state.favLists) for (const p of (fl.pairs || [])) add(p);
-    }
-    for (const d of ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT']) add(d);
-    sel.innerHTML = list.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
-    if (prev && seen.has(prev)) sel.value = prev;
-    else if (curS) sel.value = curS;
-  }
-
-  async function runAvwap3xAutoOptimizer(targetSymStr) {
-    if (avwap3xOptInFlight) return;
-    avwap3xOptInFlight = true;
-    const sumEl = $('#scAvwap3xOptSummary');
-    const wrapEl = $('#scAvwap3xOptTblWrap');
-    const bodyEl = $('#scAvwap3xOptBody');
-    const applyBtn = $('#scAvwap3xOptApplyBtn');
-    const resToggleBtn = $('#scAvwap3xOptResToggleBtn');
-    const symStr = String(targetSymStr || $('#scAvwap3xOptSymSel')?.value || (typeof curSym !== 'undefined' && curSym?.s) || 'BTCUSDT').trim();
-
-    try {
-      if (applyBtn) applyBtn.hidden = true;
-      if (resToggleBtn) { resToggleBtn.hidden = true; resToggleBtn.classList.remove('on'); }
-      if (wrapEl) wrapEl.hidden = true;
-      if (sumEl) sumEl.textContent = `⏳ ${symStr} · 12 zaman dilimi mum verileri çekiliyor (3d→1H)…`;
-
-      const baseCfg = getAvwap3xSettings();
-      const symObj = (typeof resolveSym === 'function' ? resolveSym(symStr) : null)
-        || (typeof M !== 'undefined' && Array.isArray(M) ? M.find(x => x && String(x.s).toUpperCase() === symStr.toUpperCase()) : null)
-        || (typeof curSym !== 'undefined' ? curSym : null);
-      const tpModes = ['pure', 'net_1', 'net_2', 'net_5', 'tp1_1_pure'];
-      const tfDataMap = [];
-      const rawFetchedByKey = new Map();
-
-      if (symObj && typeof fetchBarsFor === 'function') {
-        const directDefs = AVWAP_OPT_TFS.filter(d => !d.aggFrom);
-        let loadedCnt = 0;
-        await Promise.all(directDefs.map(async (tfDef) => {
-          const lim = tfDef.fetchLimit || 360;
-          let b = null;
-          try { b = await fetchBarsFor(symObj, tfDef, lim); } catch (_) {}
-          if ((!Array.isArray(b) || b.length < (tfDef.minBars || 24)) && tfDef.aggFallback) {
-            try {
-              const fb = tfDef.aggFallback;
-              const srcB = await fetchBarsFor(symObj, { k: fb.bi, lbl: fb.bi, ms: tfDef.ms, bi: fb.bi, yi: fb.yi, yr: fb.yr }, fb.limit || 720);
-              if (Array.isArray(srcB) && srcB.length) b = aggregateAvwapBars(srcB, tfDef.ms);
-            } catch (_) {}
-          }
-          loadedCnt++;
-          if (sumEl) sumEl.textContent = `⏳ ${symStr} · Mumlar yükleniyor (${loadedCnt}/${directDefs.length}) — ${tfDef.lbl}…`;
-          if (Array.isArray(b) && b.length >= (tfDef.minBars || 24)) rawFetchedByKey.set(tfDef.k, b);
-        }));
-
-        for (const tfDef of AVWAP_OPT_TFS) {
-          let b = null;
-          if (tfDef.aggFrom) {
-            const baseB = rawFetchedByKey.get(tfDef.aggFrom);
-            if (Array.isArray(baseB) && baseB.length >= 90) b = aggregateAvwapBars(baseB, tfDef.ms).slice(-360);
-          } else {
-            const rawB = rawFetchedByKey.get(tfDef.k);
-            if (Array.isArray(rawB) && rawB.length) b = rawB.slice(-360);
-          }
-          if (Array.isArray(b) && b.length >= (tfDef.minBars || 24)) tfDataMap.push({ tfK: tfDef.k, tfLbl: tfDef.lbl, bars: b });
-        }
-      }
-
-      if (!tfDataMap.length && typeof bars !== 'undefined' && Array.isArray(bars) && bars.length >= 24) {
-        const curTfK = (typeof curTf !== 'undefined' && curTf?.k) || '1h';
-        tfDataMap.push({ tfK: curTfK, tfLbl: curTfK.toUpperCase(), bars });
-      }
-      if (!tfDataMap.length) {
-        if (sumEl) sumEl.textContent = `❌ ${symStr} için geçmiş mum verisi alınamadı.`;
-        return;
-      }
-
-      const totalCombos = tfDataMap.length * tpModes.length;
-      let stepIdx = 0;
-      const ranked = [];
-
-      for (const { tfK, tfLbl, bars: bList } of tfDataMap) {
-        for (const tpMode of tpModes) {
-          stepIdx++;
-          if (sumEl && (stepIdx === 1 || stepIdx % 4 === 0 || stepIdx === totalCombos)) {
-            sumEl.textContent = `⏳ ${symStr} [${stepIdx}/${totalCombos}] · Test: ${tfLbl} · ${avwap3xTpLabel(tpMode)}`;
-            await new Promise(r => setTimeout(r, 0));
-          }
-          const res = runAvwap3xCore(bList, { ...baseCfg, tpMode });
-          if (!res.ok || !res.kpis) continue;
-          ranked.push({ sym: symStr, tfK, tfLbl, tpMode, tpLabel: res.kpis.tpLabel, kpis: res.kpis, trades: res.trades || [] });
-        }
-      }
-
-      ranked.sort((a, b) => {
-        const ah = a.kpis.total > 0 ? 1 : 0, bh = b.kpis.total > 0 ? 1 : 0;
-        if (ah !== bh) return bh - ah;
-        return (b.kpis.netUsd - a.kpis.netUsd) || (b.kpis.winRate - a.kpis.winRate);
-      });
-
-      avwap3xLastOptRanked = ranked;
-      avwap3xBestOptResult = ranked.find(r => r.kpis.total > 0) || ranked[0] || null;
-      if (!avwap3xBestOptResult || avwap3xBestOptResult.kpis.total < 1) {
-        if (sumEl) sumEl.textContent = `⚠️ ${symStr} · Taranan ${totalCombos} kombinasyonda işlem oluşmadı.`;
-        return;
-      }
-
-      const best = avwap3xBestOptResult;
-      const bk = best.kpis;
-      if (sumEl) {
-        sumEl.textContent = `📐 ${symStr} (${tfDataMap.length} TF · ${ranked.length} komb.) · En Kârlı: ${best.tfLbl} · ${best.tpLabel} | Kâr ($100): ${fmtAvwapUsd(bk.netUsd)} (${bk.netPct >= 0 ? '+' : ''}${bk.netPct.toFixed(2)}%) · WR %${bk.winRate.toFixed(0)} · ${bk.total} işl`;
-      }
-      if (applyBtn) applyBtn.hidden = false;
-      if (resToggleBtn) { resToggleBtn.hidden = false; resToggleBtn.textContent = `📊 Test Sonuçları (${ranked.length})`; }
-      if (bodyEl) {
-        bodyEl.innerHTML = ranked.map((r, idx) => {
-          const k = r.kpis;
-          return `<tr data-opt3x-idx="${idx}" class="${idx === 0 ? 'opt-active' : ''}" style="cursor:pointer" title="İşlem detaylarını altta görmek için tıklayın">
-            <td><b>${idx === 0 ? '🏆1' : idx + 1}</b></td>
-            <td><b>${esc(r.tfLbl)}</b></td>
-            <td>${esc(r.tpLabel)}</td>
-            <td>${k.total}</td>
-            <td class="${k.winRate >= 50 ? 'sc-pos' : 'sc-neg'}">%${k.winRate.toFixed(0)}</td>
-            <td class="${k.netPct >= 0 ? 'sc-pos' : 'sc-neg'}">${k.netPct >= 0 ? '+' : ''}${k.netPct.toFixed(2)}%</td>
-            <td class="${k.netUsd >= 0 ? 'sc-pos' : 'sc-neg'}"><b>${fmtAvwapUsd(k.netUsd)}</b></td>
-          </tr>`;
-        }).join('');
-      }
-      renderAvwap3xTradeList(
-        best.trades,
-        `📐 ${symStr} (${best.tfLbl}) · ${best.tpLabel} — ${bk.total} işlem · Kâr ($100/işl): ${fmtAvwapUsd(bk.netUsd)}`,
-        bk
-      );
-    } finally {
-      avwap3xOptInFlight = false;
-    }
+    const src = avwap3xgSettings().exchange;
+    const symbols = new Set();
+    const add = raw => {
+      const market = raw && resolveSym(raw);
+      if (market?.s === raw && market.src === src) symbols.add(raw);
+    };
+    add(curSym?.s);
+    for (const list of state.favLists || []) for (const pair of list.pairs || []) add(pair);
+    const suffix = src === 'bnf' ? '.P' : '';
+    for (const base of ['BTC', 'ETH', 'SOL', 'BNB', 'XRP']) add(base + 'USDT' + suffix);
+    sel.replaceChildren(...[...symbols].map(sym => new Option(sym, sym)));
+    if (symbols.has(prev)) sel.value = prev;
   }
 
   $('#scAvwap3xPerfBtn')?.addEventListener('click', () => {
@@ -38341,7 +38110,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         const el = $(pid);
         if (el && !el.hidden) { el.hidden = true; $(bid)?.classList.remove('on'); }
       }
-      populateAvwap3xOptSymbols();
+      populateAvwap3xTestSymbols();
       renderAvwap3xPerfPanel();
       avwap3xgStatus();
     }
@@ -38354,62 +38123,28 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     });
   }
 
-  $('#scAvwap3xOptResToggleBtn')?.addEventListener('click', () => {
-    const wrapEl = $('#scAvwap3xOptTblWrap');
-    const btn = $('#scAvwap3xOptResToggleBtn');
-    if (!wrapEl || !btn) return;
-    wrapEl.hidden = !wrapEl.hidden;
-    btn.classList.toggle('on', !wrapEl.hidden);
+  $('#scAvwap3xBtRunBtn')?.addEventListener('click', async event => {
+    const button = event.currentTarget;
+    const sym = $('#scAvwap3xOptSymSel')?.value;
+    const frame = avwap3xgFrame();
+    const cfg = { ...getAvwap3xSettings(), scoreFloor: avwap3xgSettings().scoreFloor };
+    button.disabled = true;
+    renderAvwap3xTradeList([], `⏳ ${sym} · 30 dk kapanmış mumlar yükleniyor…`, null);
+    try {
+      const market = sym && resolveSym(sym);
+      if (!market || market.s !== sym) throw Error('Test için bir Binance paritesi seçin.');
+      const data = await loadMarketSeriesCached(market, frame, 360, true);
+      const candles = data?.bars || [];
+      const closed = candles.slice(0, latestConfirmedBarIndex(candles, frame) + 1);
+      const res = runAvwap3xCore(closed, cfg);
+      if (!res.ok) throw Error('30 dk test için en az 24 kapanmış mum gerekli.');
+      renderAvwap3xTradeList(res.trades,
+        `${sym} · 30 dk geçmiş mum testi · ${res.kpis.tpLabel} · ${res.kpis.total} işlem · Kâr ($100/işl): ${fmtAvwapUsd(res.kpis.netUsd)}`,
+        res.kpis);
+    } catch (error) {
+      renderAvwap3xTradeList([], error?.message || '30 dk mumları alınamadı.', null);
+    } finally { button.disabled = false; }
   });
-
-  $('#scAvwap3xOptBody')?.addEventListener('click', (e) => {
-    const tr = e.target.closest('tr[data-opt3x-idx]');
-    if (!tr) return;
-    const item = avwap3xLastOptRanked[Number(tr.dataset.opt3xIdx)];
-    if (!item) return;
-    $('#scAvwap3xOptBody')?.querySelectorAll('tr.opt-active').forEach(el => el.classList.remove('opt-active'));
-    tr.classList.add('opt-active');
-    renderAvwap3xTradeList(
-      item.trades,
-      `📋 ${item.sym} (${item.tfLbl}) · ${item.tpLabel} — ${item.kpis.total} işlem · Kâr ($100/işl): ${fmtAvwapUsd(item.kpis.netUsd)}`,
-      item.kpis
-    );
-  });
-
-  $('#scAvwap3xOptRunBtn')?.addEventListener('click', () => {
-    populateAvwap3xOptSymbols();
-    runAvwap3xAutoOptimizer($('#scAvwap3xOptSymSel')?.value);
-  });
-  $('#scAvwap3xOptSymSel')?.addEventListener('change', (e) => {
-    if (e.target?.value) runAvwap3xAutoOptimizer(e.target.value);
-  });
-
-  $('#scAvwap3xOptApplyBtn')?.addEventListener('click', () => {
-    if (!avwap3xBestOptResult) return;
-    const b = avwap3xBestOptResult;
-    const tpSel = $('#scAvwap3xTpModeSel');
-    const botSel = $('#scan-bar-bot');
-    if (tpSel) tpSel.value = b.tpMode;
-    if (botSel) botSel.value = 'AVWAP-3X';
-    if (typeof toast === 'function') toast(`📐 AVWAP-3XG ayarı uygulandı: ${b.tfLbl} · ${b.tpLabel} (${fmtAvwapUsd(b.kpis.netUsd)})`);
-  });
-
-  $('#scAvwap3xBtRunBtn')?.addEventListener('click', () => {
-    const bList = (typeof bars !== 'undefined' && Array.isArray(bars)) ? bars : [];
-    const symLbl = (typeof curSym !== 'undefined' && curSym?.s) ? curSym.s : 'Aktif Grafik';
-    const tfLbl = (typeof curTf !== 'undefined' && curTf?.lbl) ? curTf.lbl : '';
-    const res = runAvwap3xCore(bList, getAvwap3xSettings());
-    if (!res.ok) {
-      renderAvwap3xTradeList([], 'Aktif grafikte yeterli mum verisi bulunamadı (min. 24 mum).', null);
-      return;
-    }
-    renderAvwap3xTradeList(
-      res.trades,
-      `📐 ${symLbl} (${tfLbl}) · ${res.kpis.tpLabel} — ${res.kpis.total} işlem · Kâr ($100/işl): ${fmtAvwapUsd(res.kpis.netUsd)}`,
-      res.kpis
-    );
-  });
-
 
   function exportAvwapTableToExcel(wrapSel, sumSel, botName) {
     const wrap = $(wrapSel);
@@ -39530,7 +39265,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         aiNotifiedKeys.add(orderDedupKey);
         recordAiSignalLog(h.sym, al.name, ev);
         window.pcLogAlarmCenterEvent?.({
-          sym: h.sym, tf: al.tf || curTf.k,
+          sym: h.sym, tf: avwap3x ? PusulaAvwap3xSim.frameKey : (al.tf || curTf.k),
           price: avwap3x ? trade.entry : (parsePriceNumber(ev?.rrPlan?.entry) || parsePriceNumber(h.priceStr)),
           title: al.name || (al.bot || 'Bot Alarmı'),
           msg: `${al.bot ? PusulaAvwap3xSim.label(al.bot) + ' · ' : ''}${trade.side === 'SHORT' ? 'Short' : 'Long'} ${ev?.grade ? '['+ev.grade+'] ' : ''}${PusulaAvwap3xSim.label(al.name) || ''}`.trim(),
@@ -39539,7 +39274,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         });
         if (!avwap3x && al.notify?.hook && al.notify?.hookUrl && /^https?:\/\//i.test(al.notify.hookUrl)) {
           fetch(al.notify.hookUrl, { method:'POST', headers:{'Content-Type':'application/json'},
-            body: JSON.stringify({ alarm: al.name, bot: al.bot || null, sym: h.sym, tf: al.tf, side: trade.side, grade: ev?.grade, at: Date.now() })
+            body: JSON.stringify({ alarm: al.name, bot: al.bot || null, sym: h.sym, tf: avwap3x ? PusulaAvwap3xSim.frameKey : al.tf, side: trade.side, grade: ev?.grade, at: Date.now() })
           }).catch(()=>{});
         }
         const orderLabel = avwap3x ? `${trade.side} ${trade.avwap3xLeverage}x · Simülasyon girişi` : trade._orderType === 'add'
@@ -39571,7 +39306,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         const radarEvId = `radar_${al.id}_${topHit?.sym || 'all'}_${Math.floor(Date.now() / 300000)}`;
         window.pcLogAlarmCenterEvent?.({
           sym: topHit?.sym || (al.quote || 'USDT'),
-          tf: al.tf || curTf.k,
+          tf: avwap3x ? PusulaAvwap3xSim.frameKey : (al.tf || curTf.k),
           price: parsePriceNumber(topHit?.priceStr),
           title: al.name || 'Tarama Alarmı',
           msg: `${al.name || 'Tarama'} · ${al.hits.length} eşleşme (${hitSyms})`,
@@ -40680,7 +40415,7 @@ export default {
       source: 'ai_sim',
       botTag: radarAl?.bot ? radarAl.bot : (radarAl?.name ? String(radarAl.name).trim().slice(0, 10) : 'ARSI'),
       sym,
-      tf: hit?.autoTfK || radarAl?.tf || (avwap3x ? '4s' : curTf?.k || '15d'),
+      tf: avwap3x ? PusulaAvwap3xSim.frameKey : (hit?.autoTfK || radarAl?.tf || curTf?.k || '15d'),
       side: sideStr,
       status: 'open',
       reason: 'open',
@@ -41006,14 +40741,14 @@ export default {
     const exchange = isAvwap3xBot ? PusulaAvwapUniverse.forRadar(isDefaultAlarm ? '' : al.exchange,config.exchange) : al.exchange;
     const quote = isAvwap3xBot ? avwap3xgQuote(al.quote) : al.quote || '';
     const venue = scannerMarkets.find(([id]) => id === exchange) || scannerMarkets[0];
-    const baseFrame = ALL_TFS.find(tf => tf.k === al.tf) || curTf;
+    const baseFrame = isAvwap3xBot ? avwap3xgFrame() : (ALL_TFS.find(tf => tf.k === al.tf) || curTf);
     const runEpoch = avwap3xgRunEpoch;
     const alive=()=>!isAvwap3xBot || (avwap3xgAllowed() && al.active && radarAlarms.includes(al) && runEpoch===avwap3xgRunEpoch);
     const study = al.ind ? scannerStudies().find(s => s.id === al.ind) : null;
     const notice=text=>{
       if (!isAvwap3xBot || !alive()) return;
       avwap3xgRankNotice.set(al.id,text);
-      updateAvwap3xWeeklyStatusUI();
+      updateAvwap3xgScanStatus();
     };
     let phase='idle', issue='';
     try {
@@ -41056,13 +40791,11 @@ export default {
         if (!alive()) return;
         eligible=new Set(ranked.map(r=>r.market.s));
         markets=[...ranked.map(r=>r.market),...manage.filter(m=>!eligible.has(m.s))];
-        if (ranked.length) void runAvwap3xWeeklyCalibration(false,{venue:exchange,quote,listId:al.listId,ranked});
       }
       let checked=0, withCandles=0;
       const scanCandidate = async (market) => {
         if (isAvwap3xBot && (!avwap3xgAllowed() || runEpoch!==avwap3xgRunEpoch)) return null;
-        const autoInfo = (isAvwap3xBot && !al.tf) ? getAvwap3xPairFrame(market.s) : { frame: baseFrame, meta: null, isAuto: false };
-        const frame = autoInfo.frame || baseFrame;
+        const frame = baseFrame;
         const barCount = isAvwap3xBot ? 150 : 90;
         const series = await loadMarketSeriesCached(market, frame, barCount, isAvwap3xBot);
         if (!series?.bars?.length) return null;
@@ -41082,6 +40815,23 @@ export default {
         const datOk = !hasDat || (datRes.ok && (hasCondRule(al.dataRule) || matchesAllowedCond(datRes.dir, datRes.dir, al.dataConds)));
         const ok = (!study || indRes.ok) && metOk && datOk;
         if (!ok) return null;
+
+        if (isAvwap3xBot) {
+          const h = {
+            sym: market.s, autoTfK: frame.k, autoTfLbl: '30 dk',
+            priceStr: watchPriceLabel(fmtWatchPrice(candle.c, candle.c < 1 ? 8 : 2)),
+            chg, chgStr: `${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%`,
+            indDir: indRes.dir, indText: indRes.text,
+            metricDir: metRes.dir, metricText: metRes.text,
+            dataDir: datRes.dir, dataText: datRes.text,
+            specialOk: evalSpecialCondition(al, closed, frame),
+            volumeEntryEligible: eligible.has(market.s), signalClose: candle.c,
+            avwap3xgFlow: PusulaAvwap3xSim.flowDeltas(closed),
+            avwap3xSnap: runAvwap3xCore(closed, getAvwap3xSettings())
+          };
+          h.rrPlan = evaluateAvwap3xRadarRow(h, al).rrPlan;
+          return h;
+        }
 
         const tInfo = T[market.s] || {};
         const vTfs = al.volTfs || colTfCfg.vol.slots;
@@ -41208,12 +40958,10 @@ export default {
           techSnap.optWeights = ensureOptimalAiWeightsForBars(closed, aiTfK, market.s);
         }
 
-        const avwap3xSnap = (isAvwap3xBot && closed.length >= 24) ? runAvwap3xCore(closed, getAvwap3xSettings()) : null;
         return {
           sym: market.s,
           autoTfK: frame?.k || '',
           autoTfLbl: frame?.k || '',
-          autoTfMeta: autoInfo?.meta || null,
           priceStr: watchPriceLabel(fmtWatchPrice(candle.c, candle.c < 1 ? 8 : 2)),
           chg,
           chgStr: `${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%`,
@@ -41227,11 +40975,7 @@ export default {
           techSnap,
           fvgSnap,
           avwapSnap,
-          avwap3xSnap,
-          ...(isAvwap3xBot ? { volumeEntryEligible:eligible.has(market.s), signalClose: candle.c, avwap3xgFlow: PusulaAvwap3xSim.flowDeltas(
-            closed, market.src === 'bnf' ? aiDeriv?.frRecords : null, Date.now()) } : {}),
-          avwap3xEval: avwap3xSnap?.lastEval || null,
-          rrPlan: avwap3xSnap?.lastEval ? evaluateAvwap3xRadarRow({ avwap3xSnap, autoTfLbl: frame?.k }, al).rrPlan : avwapSnap?.lastEntryEvent ? evaluateAvwapCzfRadarRow({ avwapSnap }, al).rrPlan : fvgSnap?.lastEntryEvent ? evaluateFvg4sRadarRow({ fvgSnap }, al).rrPlan : techSnap.rrPlan,
+          rrPlan: avwapSnap?.lastEntryEvent ? evaluateAvwapCzfRadarRow({ avwapSnap }, al).rrPlan : fvgSnap?.lastEntryEvent ? evaluateFvg4sRadarRow({ fvgSnap }, al).rrPlan : techSnap.rrPlan,
           rrPlanLong: techSnap.rrPlanLong,
           rrPlanShort: techSnap.rrPlanShort
         };
@@ -41396,7 +41140,7 @@ export default {
       exchangeShort: exVal ? exLabel.split(' ')[0] : ((listRaw && listRaw !== '__catalog__') ? 'Liste' : 'Binance'),
       listId: (!listRaw || listRaw === '__catalog__') ? '' : listRaw,
       listLabel: (listRaw && listRaw !== '__catalog__') ? (elList.selectedOptions[0]?.textContent || '') : '',
-      tf: tfVal || '',
+      tf: elBot?.value === 'AVWAP-3X' ? PusulaAvwap3xSim.frameKey : (tfVal || ''),
       bot: elBot?.value || '',
       botLabel: elBot?.value ? (elBot.selectedOptions[0]?.textContent || elBot.value) : '',
       ind: indVal,
@@ -41483,6 +41227,7 @@ export default {
       const al = radarAlarms.find(x => x.id === id);
       if (!al || !patch) return false;
       Object.assign(al, patch);
+      if (al.bot === 'AVWAP-3X') al.tf = PusulaAvwap3xSim.frameKey;
       saveRadarAlarms();
       renderRadarAlarms();
       window.pcRefreshAlarmCenter?.();
@@ -41646,11 +41391,7 @@ export default {
   });
 
   elTf?.addEventListener('mousedown', () => {
-    const favTfPairs = getFavTfCatalog().map(tf => [tf.k, shortTf(tf.k)]);
-    if (elTf.value && !favTfPairs.some(p => p[0] === elTf.value)) {
-      favTfPairs.unshift([elTf.value, shortTf(elTf.value)]);
-    }
-    fillSel(elTf, favTfPairs);
+    syncRadarScanTf();
   });
 
   [elQuote, elEx, elList, elTf, elBot, elInd, elMetric, elData, elSpFn2].forEach(sel => {
@@ -41669,7 +41410,7 @@ export default {
     }
   }, 45000);
   accountWorkspace.installBots(()=>radarAlarms.map(al => al?.bot === 'AVWAP-3X'
-    ? {...al, active:avwap3xgAllowed() && al.active, bot:'AVWAP-3XG', name:PusulaAvwap3xSim.label(al.name)}
+    ? {...al, tf:PusulaAvwap3xSim.frameKey, active:avwap3xgAllowed() && al.active, bot:'AVWAP-3XG', name:PusulaAvwap3xSim.label(al.name)}
     : al));
   renderRadarOpenCounts();
 
