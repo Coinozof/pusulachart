@@ -555,6 +555,7 @@ def mobile_radar_open_counts(browser, devices):
     phone.wait_for_function("accountWorkspace.active() && PusulaAccountWorkspace.readTestJournal() !== null")
     if not phone.locator("#scAvwap3xPerfCnt").is_visible():
         phone.tap("#pcMobRadarBtn")
+    phone.locator("#scAvwap3xPerfCnt").scroll_into_view_if_needed()
     expect(phone.locator("#scAvwap3xPerfCnt")).to_be_in_viewport()
     phone.tap("#scAvwap3xPerfBtn")
     expect(phone.locator("#scAvwap3xgLeverage")).to_have_value("6")
@@ -1961,7 +1962,50 @@ def radar_saved_bot_settings(browser):
     print("PASS per-bot settings save/reload, reset draft, run uses current unsaved settings without replacing saved defaults")
 
 
+def radar_glass_responsive_controls(browser, devices):
+    for phone_mode in (False,True):
+        options=devices.get("iPhone 15",devices["iPhone 13"]) if phone_mode else {"viewport":{"width":1366,"height":900}}
+        page=browser.new_page(**options,locale="tr-TR")
+        if phone_mode: page.set_viewport_size({"width":393,"height":852})
+        page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
+        page.route_web_socket("**/*",lambda ws:None)
+        instrument_chart(page)
+        page.goto(URL)
+        page.evaluate("workspaceTest.setDockPanel('scan',true)")
+        row=page.locator('[data-radar-bot="AVWAP-3X"]')
+        gear=row.locator('.radar-gear')
+        expect(gear).to_have_accessible_name("AVWAP-3XG ayarları")
+        expect(gear).to_have_attribute("aria-expanded","false")
+        if phone_mode:
+            expect(row.locator(".radar-bot-reset")).not_to_be_visible()
+            expect(row.locator(".radar-bot-notify")).not_to_be_visible()
+            expect(row.locator(".radar-bot-kur")).not_to_be_visible()
+            expect(page.locator("#sc-btn-metric")).not_to_be_visible()
+            page.locator("#scRadarAdvanced").tap()
+            expect(page.locator("#sc-btn-metric")).to_be_visible()
+            page.locator("#scRadarAdvanced").tap()
+            expect(page.locator("#sc-btn-metric")).not_to_be_visible()
+            assert page.locator("#dockScanBar").evaluate("(el)=>el.scrollWidth<=el.clientWidth+1")
+        else:
+            expect(row.locator(".radar-bot-config #scAvwap3xgMargin")).to_be_visible()
+            row.locator(".radar-bot-config #scAvwap3xgMargin").fill("32")
+        gear.click()
+        expect(gear).to_have_attribute("aria-expanded","true")
+        expect(row.locator(".radar-bot-body #scAvwap3xPerfPanel")).to_be_visible()
+        assert row.evaluate("(e)=>e.scrollWidth<=e.clientWidth+1")
+        if not phone_mode:
+            expect(row.locator(".radar-bot-config #scAvwap3xgMargin")).to_have_count(0)
+            expect(row.locator(".radar-bot-body #scAvwap3xgMargin")).to_have_value("32")
+        gear.click()
+        expect(gear).to_have_attribute("aria-expanded","false")
+        if not phone_mode:
+            expect(row.locator(".radar-bot-config #scAvwap3xgMargin")).to_have_value("32")
+        page.context.close()
+    print("PASS glass Radar width, phone toolbar, in-place icon settings, desktop inline edits")
+
+
 def run(browser, devices):
+    radar_glass_responsive_controls(browser, devices)
     radar_saved_bot_settings(browser)
     radar_stop_and_clear_safety(browser)
     radar_scan_and_bot_rows_are_separate(browser, devices)

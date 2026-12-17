@@ -4781,6 +4781,163 @@ header.top #studioData{display:none!important}
   #scAvwap3xPerfBody tr:has([data-avwap-empty]){display:block}
   #scAvwap3xPerfBody .avwap3x-cell-label{display:block;color:var(--muted);font:650 10px/1.25 var(--font)}
 }
+
+/* Radar-only visual system: smoke glass, cool accent light and tactile controls. */
+#dockScanBar,#scanProWrap {
+  color-scheme:dark;
+  --radar-text:#f3f5fb;--radar-muted:#aab8ca;--radar-edge:rgba(199,214,245,.19);
+  --radar-ink:#111a29;--radar-electric:#83b7ff;--radar-lime:#d5f68a;
+  --radar-glass:linear-gradient(145deg,rgba(80,94,121,.27),rgba(19,28,43,.84) 64%,rgba(31,47,67,.70));
+  --fg:var(--radar-text);--muted:var(--radar-muted);--line:var(--radar-edge);
+  --panel:#151f2f;--panel2:#202c3e;--accent:var(--radar-electric);
+  color:var(--radar-text);
+}
+#scanProWrap {
+  padding:8px;box-sizing:border-box;container-type:inline-size;
+  background:
+    radial-gradient(ellipse at 96% 0,rgba(61,110,205,.30),transparent 47%),
+    radial-gradient(ellipse at 1% 23%,rgba(87,124,72,.15),transparent 34%),
+    linear-gradient(145deg,#131d2d,#0b111c 75%);
+}
+#dockScanBar {
+  background:linear-gradient(165deg,#27364e,#172234 66%,#111b28);
+  border-bottom:1px solid var(--radar-edge);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08);
+}
+#dockScanBar .sc-bar-grid {background:transparent}
+#dock #dockScanBar .sc-cell {background:transparent;color:var(--radar-text);border-color:var(--radar-edge)}
+#dock #dockScanBar .sc-cell.r1 {color:#bacee5;letter-spacing:.055em;font-weight:720}
+#dock #dockScanBar .sc-cell :is(select,.sc-cond-btn,.sc-sub-sort) {
+  background:linear-gradient(180deg,#263650,#172437);color:var(--radar-text);
+  border:1px solid var(--radar-edge);border-radius:6px;
+}
+#dock #dockScanBar .sc-cell .sc-tf-sel.on {background:#b9d8ff;color:#102037}
+#dock #dockScanBar #scanAlarmCreateBtn {
+  color:#182610!important;border-color:#ddf7a9!important;
+  background:linear-gradient(180deg,#e7f9b7,#badd76)!important;
+  box-shadow:inset 0 1px 0 #f4ffda,0 2px 7px #101d25!important;
+}
+#scanProWrap #scScanResults {margin:0 0 9px}
+#scanProWrap #scanAlarmsGrid {padding:0;gap:6px}
+#scanProWrap #scAiStatusBar {margin:0;padding:0;border:0;background:none;box-shadow:none;gap:9px}
+#scanProWrap :is(.radar-market-context,.condition-scan,.radar-bot) {
+  background:var(--radar-glass);border:1px solid var(--radar-edge);border-radius:13px;
+  box-shadow:inset 0 1px 0 rgba(242,248,255,.08),0 4px 12px rgba(0,0,0,.22);
+  backdrop-filter:blur(12px) saturate(128%);
+}
+#scanProWrap .radar-market-context {padding:10px;gap:5px 9px}
+#scanProWrap .radar-market-context>strong {font-size:12px;font-weight:730;color:var(--radar-lime)}
+#scanProWrap .radar-market-context .sc-ai-pill {
+  background:rgba(212,226,255,.07);border:1px solid var(--radar-edge);
+  color:var(--radar-text);border-radius:999px;padding:4px 8px;
+}
+#scanProWrap .radar-market-context .sc-ai-pill.bull {color:#d9f5a5}
+#scanProWrap .radar-market-context .sc-ai-pill.veto {color:#ffc3ca}
+#scanProWrap .radar-market-context .sc-ai-pill.warn {color:#ffe1a6}
+#scanProWrap .sc-empty-state {
+  margin:0;border:1px solid var(--radar-edge);border-radius:11px;
+  background:rgba(98,132,181,.10);color:var(--radar-muted);text-align:left;padding:9px 11px;
+  font-family:var(--font);
+}
+#scanProWrap .condition-scan-head {padding:6px 8px}
+#scanProWrap :is(.condition-scan-icon,.radar-bot-head .radar-round) {
+  display:inline-grid;place-items:center;flex:none;text-align:center;padding:0;
+  width:33px;height:33px;min-width:33px;min-height:33px;border-radius:50%;
+  color:#e2edff;border:1px solid rgba(188,211,249,.25);
+  background:linear-gradient(145deg,rgba(168,198,249,.18),rgba(124,158,210,.04));
+  box-shadow:inset 0 1px 0 rgba(226,239,255,.13),0 2px 5px rgba(0,0,0,.21);
+  font:inherit;cursor:pointer;
+}
+#scanProWrap .radar-round svg {width:16px;height:16px;flex:none;display:block}
+#scanProWrap .radar-round.radar-gear {
+  background:linear-gradient(145deg,#b8d8ff,#78a6ed);border-color:#c1ddff;
+  color:#142740;box-shadow:inset 0 1px 0 #fff8,0 2px 8px #537cba45;
+}
+#scanProWrap :is(.condition-scan-icon,.radar-round):hover {filter:brightness(1.16)}
+#scanProWrap :is(.condition-scan-icon,.radar-round,.radar-bot-action,select,input):focus-visible {
+  outline:2px solid var(--radar-electric);outline-offset:2px;
+}
+#scanProWrap .condition-scan-remove {color:#ffc0ca}
+#scanProWrap .radar-bot {font-family:var(--font);overflow:clip}
+#scanProWrap .radar-bot-head {padding:8px 9px;gap:6px 8px}
+#scanProWrap .radar-bot-titleline {gap:5px 8px}
+#scanProWrap .radar-bot-tools {display:flex;align-items:center;gap:5px;flex:none}
+#scanProWrap .radar-bot-emblem {
+  display:grid;place-items:center;width:29px;height:29px;flex:none;border-radius:50%;
+  color:#d3f497;background:linear-gradient(145deg,#b9e66f45,#88b64b14);
+  border:1px solid #bce98d4b;box-shadow:inset 0 1px 0 #d5fca947,0 2px 6px #0712094d;
+}
+#scanProWrap .radar-bot-emblem svg {width:15px;height:15px}
+#scanProWrap .radar-bot-name {font-size:13px;font-weight:730;letter-spacing:-.02em}
+#scanProWrap .radar-bot-state {border-radius:999px;padding:3px 6px;background:rgba(181,206,255,.08)}
+#scanProWrap .radar-bot-state[data-phase="active"] {color:#c8ed93}
+#scanProWrap .radar-bot-config {display:grid;grid-template-columns:minmax(145px,1.25fr) minmax(105px,1fr) minmax(77px,.7fr);align-items:end;gap:5px;max-width:530px}
+#scanProWrap .radar-bot-config label {display:grid;gap:3px;min-width:0;align-items:start;font-size:10px;color:#bfcce0}
+#scanProWrap .radar-bot-config .sel {width:100%;max-width:none;font-size:11px}
+#scanProWrap .radar-bot-config:has(.radar-inline-field) {
+  max-width:none;grid-template-columns:minmax(150px,1.45fr) minmax(80px,.9fr) minmax(64px,.65fr) minmax(85px,.9fr) minmax(73px,.75fr) minmax(73px,.75fr);
+}
+#scanProWrap .radar-bot-config .radar-inline-field input:not([type=range]) {width:100%;height:28px;box-sizing:border-box}
+#scanProWrap .radar-bot-config .radar-inline-field input[type=range] {width:100%;accent-color:#acd0ff;margin:0;height:15px}
+#scanProWrap .radar-inline-field .avwap3xg-ticks {font-size:8px;padding:0 2px}
+#scanProWrap :is(.radar-bot-config,.radar-bot-body) :is(input:not([type=checkbox]):not([type=range]),select) {
+  border:1px solid var(--radar-edge);border-radius:7px;min-width:0;
+  color:var(--radar-text);background:linear-gradient(180deg,#26364d,#162235);
+}
+#scanProWrap .radar-bot-head .radar-bot-action {min-height:53px;border-radius:9px;padding-inline:10px;font-size:11px;box-shadow:inset 0 1px 0 #fff3,0 2px 6px #050b1366}
+#scanProWrap .radar-bot-head .radar-bot-kur {color:#13243a;background:linear-gradient(160deg,#c6e1ff,#85b3ff);border-color:#b9d8ff}
+#scanProWrap .radar-bot-head .radar-bot-stop {background:linear-gradient(155deg,#384b64,#233247);border-color:#9bb3d14d;color:#eef4ff}
+#scanProWrap .radar-bot-head .radar-bot-clear {background:linear-gradient(155deg,#533c50,#322635);border-color:#d89aad60;color:#ffd1da}
+#scanProWrap .radar-bot-head .radar-bot-action:disabled {opacity:.47}
+#scanProWrap .radar-bot-results {padding:0 10px;background:rgba(12,20,33,.29)}
+#scanProWrap .radar-bot-results summary {padding-block:9px;color:#dce9fa;font-weight:650}
+#scanProWrap .radar-bot-body .sc-ai-perf-panel {
+  background:linear-gradient(160deg,#213047d9,#151e2e);border-bottom:1px solid var(--radar-edge);
+  padding:10px;margin:0;box-shadow:inset 0 1px 0 #deebff12;border-radius:0;
+}
+#scanProWrap .radar-bot-body .radar-bot-settings-footer {margin:0;padding:1px 0 4px}
+#scanProWrap .radar-bot-body .radar-bot-settings-footer .radar-bot-save {
+  background:linear-gradient(180deg,#e4f8b1,#b7de79);color:#1c2b12;
+  border-color:#d3f39d;border-radius:7px;min-width:70px;
+}
+#scanProWrap .radar-bot[data-readonly="true"] :is(.radar-bot-config,.radar-bot-notify,.radar-bot-reset) {display:none}
+#scRadarAdvanced {display:none}
+#scanProWrap .radar-bot[data-readonly="true"] .radar-bot-titleline {width:100%}
+#scanProWrap .radar-bot[data-readonly="true"] .radar-bot-tools {margin-left:auto}
+#scanProWrap .radar-bot-table th {color:#a5bfdd;font-weight:700}
+#scanProWrap .radar-bot-table .sc-badge.al {color:#d3f39c;background:#3f572f80;border:1px solid #b7e4853d}
+#scanProWrap .radar-bot-table .sc-badge.neu {color:#bbd2ec;background:#53709337;border:1px solid #bdd5f526}
+#scanProWrap .radar-bot-table .sc-ai-perf-btn {color:#b9d8ff;border-color:#a7c8f74d;background:#6a96d221}
+@container (max-width:805px) {
+  #scanProWrap .radar-bot-head {grid-template-columns:repeat(3,minmax(0,1fr))}
+  #scanProWrap .radar-bot-titleline {grid-column:1/-1}
+  #scanProWrap .radar-bot-tools {margin-left:auto}
+  #scanProWrap .radar-bot-config {display:none;grid-column:1/-1;grid-row:2;max-width:none;grid-template-columns:repeat(3,minmax(0,1fr))}
+  #scanProWrap .radar-bot:has(.radar-bot-body .sc-ai-perf-panel:not([hidden])) .radar-bot-config {display:grid}
+  #scanProWrap .radar-bot[data-readonly="true"] .radar-bot-config {display:none}
+  #scanProWrap .radar-bot-head .radar-bot-action {grid-column:auto;grid-row:3;min-height:40px;white-space:normal;padding-inline:4px}
+}
+@media(max-width:767px) {
+  #dock #dockScanBar {padding:5px;overflow-x:hidden}
+  #dock #scBarGrid {grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:none;height:auto;min-width:0!important;gap:4px}
+  #dock #scBarGrid .sc-cell {grid-column:auto;grid-row:auto;min-width:0;height:auto;padding:2px;box-sizing:border-box;border:0}
+  #dock #scBarGrid .sc-cell.r1,#dock #scBarGrid .sc-retired-bot-col {display:none}
+  #dock #scBarGrid .sc-cell.r2 {display:grid;gap:2px;align-content:start}
+  #dock #scBarGrid .sc-cell.r2::before {content:attr(data-mobile-title);font-size:9px;letter-spacing:.02em;color:var(--radar-muted);text-align:left}
+  #dock #scBarGrid .sc-cell .sc-col-resizer {display:none}
+  #dock #scBarGrid .sc-cell.r2>.sc-cond-btn {width:100%}
+  #dock #scBarGrid .sc-cell.r2 :is(select,button) {min-width:0;max-width:100%}
+  #dock #dockScanBar:not([data-advanced-open="true"]) #scBarGrid .sc-mobile-advanced {display:none}
+  #dock #scRadarAdvanced {display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:26px;margin:2px 2px 0;padding:2px 7px;border-radius:7px;border:1px solid var(--radar-edge);background:#293850;color:var(--radar-text);font-size:11px}
+  #scanProWrap {padding:5px}
+  #scanProWrap :is(.condition-scan-icon,.radar-bot-head .radar-round) {width:36px;height:36px;min-width:36px;min-height:36px}
+  #scanProWrap .condition-scan-head {grid-template-columns:36px minmax(0,1fr) 36px 36px}
+  #scanProWrap .radar-bot-titleline .avwap-radar-state {font-size:10px;white-space:normal}
+}
+@media(prefers-reduced-transparency:reduce) {
+ #scanProWrap :is(.radar-market-context,.condition-scan,.radar-bot) {background:#1c273a;backdrop-filter:none}
+}
+
 .avwap3xg-advanced{margin:3px 0 7px;color:var(--muted);font-size:11px}
 .avwap3xg-advanced[open] .sc-ai-perf-actions{justify-content:flex-start;flex-wrap:wrap;padding:5px 0}
 #avwapPriceWatch{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;padding:4px 8px;font-size:11px;color:var(--text);border-top:1px solid var(--line)}
@@ -5421,6 +5578,7 @@ header.top #studioData{display:none!important}
               <button type="button" class="j-mc-btn j-mc-win" id="jMcWin" title="Bu ayki kazanma yüzdesi"><span class="j-mc-lbl">Kazanma</span><b class="j-mc-val flat">%0</b></button>
               <button type="button" class="j-mc-btn j-mc-pnl" id="jMcPnl" title="Bu ayki toplam K/Z ($)"><span class="j-mc-lbl">Aylık</span><b class="j-mc-val flat">$0.00</b></button>
             </div>
+            <button type="button" id="scRadarAdvanced" aria-expanded="false" aria-controls="scBarGrid">Diğer koşullar <span aria-hidden="true">▾</span></button>
           </div>
           <button id="dockMaxBtn" type="button" title="Tam ekran / Varsayılan yükseklik" aria-label="Tam ekran geçişi">⤢</button>
           <button id="dockToggle" type="button" aria-controls="dockBody" aria-expanded="false" aria-label="Alt paneli kapat" title="Alt paneli kapat">×</button>
@@ -42285,7 +42443,7 @@ export default {
   }
 
   function rowBotSettings(row) {
-    const controls=[...row.querySelectorAll('.radar-bot-config select')];
+    const controls=['.radar-row-ex','.radar-row-list','.radar-row-tf'].map(selector=>row.querySelector(selector));
     const fields=(botPanelFields[row.dataset.radarBot]||[]).map(id=>$('#'+id)).filter(Boolean);
     return {controls,fields};
   }
@@ -42482,6 +42640,43 @@ export default {
     syncDesktopBotRows();
   }
 
+  function radarGlassIcon(kind) {
+    const glyphs={
+      bot:'<rect x="5" y="7" width="14" height="12" rx="4"/><path d="M12 7V3m-3 9h.01m6 0h.01m-6 4h6M3 12v3m18-3v3"/>',
+      bell:'<path d="M18 8a6 6 0 0 0-12 0c0 6-2 6-2 8h16c0-2-2-2-2-8m-8 11a2 2 0 0 0 4 0"/>',
+      reset:'<path d="M3 11a9 9 0 1 1 2 7m-2-7V5m0 6h6"/>',
+      gear:'<path d="M10 3h4l.6 2.3 2 .9 2.2-.8 2.2 3.6-1.6 1.7v2.6l1.6 1.7-2.2 3.6-2.2-.8-2 .9-.6 2.3h-4l-.6-2.3-2-.9-2.2.8L3 15l1.6-1.7v-2.6L3 9l2.2-3.6 2.2.8 2-.9z"/><circle cx="12" cy="12" r="2.8"/>'
+    };
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+glyphs[kind]+'</svg>';
+  }
+
+  function mountWideAvwapFields(section,panel) {
+    const config=section.querySelector('.radar-bot-config');
+    const targets=['scAvwap3xgLeverage','scAvwap3xgMargin','scAvwap3xgMaxOpen'].map(id=>{
+      const input=$('#'+id),label=input?.closest('label');
+      if (!label) return null;
+      const slot=document.createComment('AVWAP setting');
+      label.before(slot);
+      // After the control moves, its original fieldset no longer receives bubbled input.
+      input.addEventListener('input',()=>{if(label.parentElement===config)avwap3xgPreview();});
+      return {label,slot};
+    }).filter(Boolean);
+    const update=()=>{
+      const inline=section.clientWidth>=1080 && panel.hidden && section.dataset.readonly!=='true';
+      for (const {label,slot} of targets) {
+        if (inline && label.parentElement!==config) {
+          label.classList.add('radar-inline-field');config.append(label);
+        } else if (!inline && label.parentElement===config) {
+          label.classList.remove('radar-inline-field');slot.after(label);
+        }
+      }
+    };
+    new ResizeObserver(update).observe(section);
+    new MutationObserver(update).observe(panel,{attributes:true,attributeFilter:['hidden']});
+    new MutationObserver(update).observe(section,{attributes:true,attributeFilter:['data-readonly']});
+    update();
+  }
+
   function initRadarBotRows() {
     const host=$('#scBotRows');
     if (!host) return;
@@ -42494,10 +42689,13 @@ export default {
       section.innerHTML=`
         <div class="radar-bot-head">
           <div class="radar-bot-titleline">
+            <span class="radar-bot-emblem">${radarGlassIcon('bot')}</span>
             <strong class="radar-bot-name">${esc(PusulaAvwap3xSim.label(key))}</strong>
             <span class="radar-bot-state" role="status"></span>
-            <button type="button" class="sc-ai-perf-btn radar-bot-notify">Bildirim</button>
-            <button type="button" class="sc-ai-perf-btn radar-bot-reset">Varsayılana Dön</button>
+            <div class="radar-bot-tools">
+              <button type="button" class="sc-ai-perf-btn radar-round radar-bot-notify" title="Bildirim ayarları" aria-label="Bildirim ayarları">${radarGlassIcon('bell')}</button>
+              <button type="button" class="sc-ai-perf-btn radar-round radar-bot-reset" title="Varsayılana dön" aria-label="Varsayılana dön">${radarGlassIcon('reset')}</button>
+            </div>
           </div>
           <div class="radar-bot-config">
             <label>Borsa <select class="sel radar-row-ex"></select></label>
@@ -42518,9 +42716,14 @@ export default {
         </details>`;
       const badge=btn.querySelector('[data-radar-open-count]');
       if (badge) section.querySelector('.radar-bot-count').append('· ',badge,' açık');
-      btn.textContent='Ayarlar';
+      btn.innerHTML=radarGlassIcon('gear');
+      btn.classList.add('radar-round','radar-gear');
       btn.title=PusulaAvwap3xSim.label(key)+' ayarları';
-      section.querySelector('.radar-bot-titleline').append(btn);
+      btn.setAttribute('aria-label',btn.title);
+      btn.setAttribute('aria-controls',panel.id);
+      btn.setAttribute('aria-expanded',String(!panel.hidden));
+      new MutationObserver(()=>btn.setAttribute('aria-expanded',String(!panel.hidden))).observe(panel,{attributes:true,attributeFilter:['hidden']});
+      section.querySelector('.radar-bot-tools').append(btn);
       const save=document.createElement('button');
       save.type='button';save.className='sc-ai-perf-btn radar-bot-save';save.textContent='Kaydet';
       save.addEventListener('click',()=>saveBotRowSettings(section));
@@ -42556,6 +42759,7 @@ export default {
       }
       section.querySelector('.radar-bot-body').append(panel);
       host.insertBefore(section,$('#scAiBridgeBtn'));
+      if (key==='AVWAP-3X') mountWideAvwapFields(section,panel);
       const snapshot=botFormSnapshot(section);
       snapshot.row=['bnf','',key==='AVWAP-3X'?'30d':key==='FVG 4S'?'4h':key==='AVWAP-CZF'?'1h':'30d'];
       for (const field of rowBotSettings(section).fields) {
@@ -42659,6 +42863,23 @@ export default {
     }
   }
 
+  function initCompactRadarToolbar() {
+    const controls=$$('#scBarGrid .sc-cell.r2');
+    const titles=['Tarama','Parite','Borsa','Liste','Zaman','','Gösterge','Metrik','Veri',
+      'Hacim 1','Hacim 2','Hacim 3','Fonlama 1','Fonlama 2','Fonlama 3','Özel gösterge','Karşılaştır','Operatör','Değer'];
+    controls.forEach((cell,i)=>{
+      cell.dataset.mobileTitle=titles[i] || '';
+      cell.classList.toggle('sc-mobile-advanced',i>6);
+    });
+    const advanced=$('#scRadarAdvanced');
+    advanced?.addEventListener('click',()=>{
+      const open=barEl.dataset.advancedOpen!=='true';
+      barEl.dataset.advancedOpen=String(open);
+      advanced.setAttribute('aria-expanded',String(open));
+      advanced.innerHTML=open ? 'Koşulları topla <span aria-hidden="true">▴</span>' : 'Diğer koşullar <span aria-hidden="true">▾</span>';
+    });
+  }
+
   function initRadarColResizers() {
     const gridEl = $('#scBarGrid');
     if (!gridEl) return;
@@ -42730,6 +42951,7 @@ export default {
   }
 
   initRadarBotRows();
+  initCompactRadarToolbar();
   initRadarColResizers();
   syncScanBarOptions();
   renderRadarAlarms();
