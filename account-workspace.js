@@ -513,7 +513,7 @@ window.PusulaAccountWorkspace = (() => {
   // The saved base is a confirmed cloud snapshot, unlike locally pending edits.
   if (boot) acceptJournal(base,revision,false);
   const botOptKey='pusula_bot_status_opt_v1';
-  let collectBots=null, botBusy=false, botAgain=false, botAt=null, botWarning='', botResult=null;
+  let collectBots=null, collectHealth=null, radarVisible=()=>false, botBusy=false, botAgain=false, botAt=null, botWarning='', botResult=null;
   const botPublishing=()=>{
     try { return Boolean(identity && !phone() && tab().getItem(botOptKey)===identity.id); }
     catch { return false; }
@@ -568,7 +568,7 @@ window.PusulaAccountWorkspace = (() => {
     const current=identity;
     const read=phone();
     const panel=document.getElementById('accountBotPanel');
-    if (read ? (!panel?.open || !panel.getClientRects().length || document.hidden) : (!botPublishing() || !collectBots)) return;
+    if (read ? (document.hidden || (!radarVisible() && (!panel?.open || !panel.getClientRects().length))) : (!botPublishing() || !collectBots)) return;
     botBusy=true;
     renderBotState();
     try {
@@ -584,7 +584,8 @@ window.PusulaAccountWorkspace = (() => {
           matches:Math.min(10000,Math.max(0,Math.trunc(Number(bot.triggeredCount)||0))),
           symbols:(Array.isArray(bot.hits)?bot.hits:[]).slice(0,6).map(hit=>botText(hit?.sym,40)).filter(Boolean)
         })).filter(bot=>bot.id);
-        botAt=(await request('workspaceBotReport',{bots})).at;
+        const health=collectHealth?.();
+        botAt=(await request('workspaceBotReport',{bots,...(health?{health}:{})})).at;
       }
       if (identity===current) botWarning='';
     } catch (error) {
@@ -592,6 +593,7 @@ window.PusulaAccountWorkspace = (() => {
         :'Bot durumu güncellenemedi. Son kayıt varsa aşağıda gösteriliyor.';
     } finally {
       botBusy=false; renderBotState();
+      if (read && identity===current) window.dispatchEvent(new Event('pusula-price-watch'));
       if (botAgain) { botAgain=false; updateBotStatus(true); }
     }
   }
@@ -610,15 +612,15 @@ window.PusulaAccountWorkspace = (() => {
       await updateBotStatus(true);
     }
   }
-  function installBots(getBots) {
-    collectBots=getBots;
+  function installBots(getBots,getHealth,isRadarOpen) {
+    collectBots=getBots; collectHealth=getHealth; radarVisible=isRadarOpen||(()=>false);
     document.addEventListener('toggle',event=>{
       if (event.target.id==='accountBotPanel' && event.target.open) updateBotStatus(true);
     },true);
     document.addEventListener('visibilitychange',()=>{
       if (!document.hidden) updateBotStatus();
     });
-    setInterval(()=>updateBotStatus(),30000);
+    setInterval(()=>updateBotStatus(),15000);
   }
   const archive=Object.freeze({
     scope:()=>boot?.id||'',
@@ -759,7 +761,10 @@ window.PusulaAccountWorkspace = (() => {
   return {storage,layoutsKey,active,dirty,markup,render,control,setIdentity,close,deviceSession,mobileSession,canApplyAutomatically(check){ idle=check; },setLiveAdapter(adapter){live=adapter;},
     readJournalReport:()=>identity && active()?journalReport:null,
     removeJournalRows,
-    archive,botMarkup,renderBotState,toggleBots,installBots,readTestJournal:()=>identity && active() && phone()?testRows:null,viewer:()=>active() && phone(),
+    archive,botMarkup,renderBotState,toggleBots,installBots,
+    refreshBotStatus:()=>{ if (phone()) updateBotStatus(true); },
+    readPriceWatch:()=>identity && phone() ? {at:botResult?.at||null,fresh:Boolean(botResult?.fresh && !botWarning),health:botResult?.health||null} : null,
+    readTestJournal:()=>identity && active() && phone()?testRows:null,viewer:()=>active() && phone(),
     legacy(holder) {
       if (!holder) return;
       legacy=JSON.stringify({layouts:holder.layouts,activeLayoutId:holder.activeLayoutId,autoSync:holder.autoSync});

@@ -138,6 +138,12 @@ test('Account workspaces sync across sessions, reject stale writes and do not ou
   const published=await call('workspaceBotReport',desktop.token,{bots:[{...bot,hookUrl:'private-device-value'}]});
   assert.deepEqual(await call('workspaceBotStatus',phone.token),{at:published.at,fresh:true,bots:[bot]});
   assert.deepEqual(await call('workspaceBotStatus',stranger.token,{handle:'foreign'}),{at:null,fresh:false,bots:[]});
+  const stamp=Date.now(), health={asOf:stamp,total:3,fresh:2,missing:1,lastAt:stamp-100};
+  await call('workspaceBotReport',desktop.token,{bots:[bot],health:{...health,total:1}},400);
+  await call('workspaceBotReport',desktop.token,{bots:[bot],health:{...health,lastAt:stamp+1}},400);
+  const checked=await call('workspaceBotReport',desktop.token,{bots:[bot],health:{...health,positions:'never exported'}});
+  assert.deepEqual(await call('workspaceBotStatus',phone.token),{at:checked.at,fresh:true,bots:[bot],health});
+  assert.deepEqual(await call('workspaceBotStatus',stranger.token,{handle:'foreign'}),{at:null,fresh:false,bots:[]});
   await call('workspaceBotReport',phone.token,{bots:[{...bot,name:'Duplicate'}]},409);
   await call('workspaceBotStop',phone.token);
   assert.equal((await call('workspaceBotStatus',phone.token)).fresh,true);

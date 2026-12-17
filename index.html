@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt">
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612171001">
+<meta name="pusula-release" content="202612171131">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -4625,6 +4625,10 @@ header.top #studioData{display:none!important}
 .avwap3xg-test-row>*{flex:0 0 auto;white-space:nowrap}
 .avwap3xg-advanced{margin:3px 0 7px;color:var(--muted);font-size:11px}
 .avwap3xg-advanced[open] .sc-ai-perf-actions{justify-content:flex-start;flex-wrap:wrap;padding:5px 0}
+#avwapPriceWatch{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;padding:4px 8px;font-size:11px;color:var(--text);border-top:1px solid var(--line)}
+#avwapPriceWatch[data-state="gap"] [data-price-state]{color:var(--neg,#b91c1c)}
+#avwapPriceWatch[data-state="ok"] [data-price-state]{color:var(--pos,#047857)}
+#avwapPriceWatch [data-price-detail]{color:var(--muted);font-variant-numeric:tabular-nums}
 [data-radar-open-count]{min-width:1ch;color:var(--text);font-variant-numeric:tabular-nums}
 .sc-ai-perf-btn:hover [data-radar-open-count],.sc-ai-perf-btn.on [data-radar-open-count]{color:inherit}
 #accountBotPanel ul{list-style:none;margin:0;padding:0}
@@ -5378,6 +5382,11 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                     <span id="scBtcRegimePill" class="sc-ai-pill" title="BTC 24s değişimine göre altcoin veto ve rejim durumu">BTC Rejimi: DENGELİ</span>
                     <span id="scDerivFeedPill" class="sc-ai-pill ai" title="Binance Vadeli (Futures) gerçek Açık Pozisyon (Oİ) ve Fonlama Oranı (FR) beslemesi">Vadeli Oİ/FR: Hazır</span>
                     <span id="scAiCalibPill" class="sc-ai-pill" title="AI tetikleme güven eşiği kalibrasyon ayarı">AI Eşik: Standart</span>
+                  </div>
+                  <div id="avwapPriceWatch" data-state="idle">
+                    <strong>AVWAP-3XG fiyat takibi</strong>
+                    <strong data-price-state role="status">Kontrol bekleniyor</strong>
+                    <span data-price-detail></span>
                   </div>
                   <div class="sc-ai-pills">
                     <button type="button" id="scAiPerfBtn" class="sc-ai-perf-btn" title="ARSI BOT ayarları, kriterleri, ağırlıkları, geriye dönük test ve performans panelini aç/kapat">🤖 ARSI BOT (<span id="scAiPerfCnt" data-radar-open-count="ARSI">—</span>)</button>
@@ -9510,8 +9519,8 @@ function* paintPineSteps(ctx,out,X){
 }
 
 </script>
-<script src="./account-workspace.js?v=desktop-restore-1"></script>
-<script src="./avwap3x-panel.js?v=3"></script>
+<script src="./account-workspace.js?v=price-watch-1"></script>
+<script src="./avwap3x-panel.js?v=4"></script>
 <script src="./avwap3x-universe.js?v=1"></script>
 <script>
 // Standalone HTML exports must still function if the companion script is absent.
@@ -28994,7 +29003,11 @@ function setDockPanel(tab,expanded) {
   const scanBar = $('#dockScanBar');
   if (scanBar) scanBar.hidden = !(expanded && tab === 'scan');
   if (expanded && tab === 'scan') {
-    setTimeout(() => { if (typeof window.pcSyncScanBar === 'function') window.pcSyncScanBar(); }, 25);
+    setTimeout(() => {
+      if (typeof window.pcSyncScanBar === 'function') window.pcSyncScanBar();
+      window.pcRenderAvwapPriceWatch?.();
+      accountWorkspace.refreshBotStatus?.();
+    }, 25);
   }
   if (expanded && tab === 'strat') {
     const parentH = dock.parentElement?.clientHeight || window.innerHeight;
@@ -33206,6 +33219,50 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
 
   let radarAlarms = [];
   const avwapRadarScanStates = new Map();
+  const avwapPriceWatch=PusulaAvwap3xSim.createPriceWatch?.();
+  const scanIsOpen=()=>dockTab()==='scan' && !$('#dock').classList.contains('collapsed');
+  const watchedAvwapSymbols=()=> (state.journal||[]).filter(row=>row?.source==='ai_sim' &&
+    row.botTag==='AVWAP-3X' && row.status==='open' && typeof row.sym==='string' && /\.P$/i.test(row.sym)).map(row=>row.sym);
+  const priceWatchStamp=new Intl.DateTimeFormat('tr-TR',{day:'2-digit',month:'2-digit',
+    hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+  const collectAvwapPriceWatch=()=>avwapPriceWatch?.snapshot(watchedAvwapSymbols(),Date.now());
+  function renderAvwapPriceWatch() {
+    if (!scanIsOpen()) return;
+    const box=$('#avwapPriceWatch');
+    const mobile=Boolean(accountWorkspace.mobileSession?.enabled());
+    const reported=mobile ? accountWorkspace.readPriceWatch?.() : null;
+    const health=mobile ? reported?.health : collectAvwapPriceWatch();
+    const outdated=mobile && health && (!reported.fresh || Date.now()-reported.at>=45000);
+    let label, kind='idle', detail='';
+    if (mobile && (!health || outdated)) {
+      label='Takip doğrulanamıyor';
+      detail=outdated ? 'Masaüstü bildirimi güncel değil.' : 'Masaüstünde Profil → Bot durumunu telefonda göster.';
+    } else if (!health || !health.total) {
+      label='Açık vadeli test işlemi yok';
+    } else if (health.missing || !mobile && navigator.onLine===false) {
+      const missing=navigator.onLine===false && !mobile ? health.total : health.missing;
+      kind='gap';
+      label=health.lastAt ? 'Takip kesildi' : 'Geçerli fiyat alınamıyor';
+      detail=missing+'/'+health.total+' parite takipsiz';
+    } else if (health.fresh===health.total) {
+      kind='ok';
+      label=mobile?'Son raporda takip güncel':'Takip güncel';
+      detail=health.total+' parite';
+    } else {
+      label='Fiyat kontrolü bekleniyor';
+      detail=health.fresh+'/'+health.total+' parite güncel';
+    }
+    if (health?.lastAt) detail+=(detail?' · ':'')+'Son geçerli fiyat kontrolü: '+priceWatchStamp.format(health.lastAt);
+    box.dataset.state=kind;
+    const title=box.querySelector('[data-price-state]'), body=box.querySelector('[data-price-detail]');
+    if (title.textContent!==label) title.textContent=label;
+    if (body.textContent!==detail) body.textContent=detail;
+  }
+  window.pcRenderAvwapPriceWatch=renderAvwapPriceWatch;
+  window.addEventListener('pusula-price-watch',renderAvwapPriceWatch);
+  window.addEventListener('pusula-cloud-radar-reset',renderAvwapPriceWatch);
+  window.addEventListener('offline',renderAvwapPriceWatch);
+  setInterval(renderAvwapPriceWatch,1000);
   const avwapRadarCopy={running:'Parite aranıyor',stopped:'Bot durdu',idle:'Tarama bekleniyor',remote:'Masaüstünde çalışır'};
   function avwapRadarWidget(alarmId='') {
     return `<span class="avwap-radar-state" data-avwap-radar-status="${esc(alarmId)}" role="status" aria-live="polite"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="3"/><path class="avwap-radar-sweep" d="M12 12V2M12 12l7-7" stroke-linecap="round"/></svg><span class="avwap-radar-label"></span></span>`;
@@ -40611,6 +40668,7 @@ export default {
     if (accountWorkspace.viewer()) return false;
     if (!Array.isArray(state.journal)) return false;
     let changed = false;
+    avwapPriceWatch?.sync(watchedAvwapSymbols(),Date.now());
     for (const row of state.journal) {
       if (!row || row.source !== 'ai_sim' || row.status !== 'open') continue;
       const sym = String(row.sym || '').toUpperCase();
@@ -40623,6 +40681,7 @@ export default {
         liveP = parsePriceNumber(bars[bars.length - 1]?.c);
       }
       if (!Number.isFinite(liveP) || liveP <= 0) continue;
+      if (avwap3x && bookQuote?.venue==='usd-m') avwapPriceWatch?.valid(sym,Date.now());
       row.mark = liveP;
       const qty = Number.isFinite(row.qty) && row.qty > 0 ? row.qty : ((row.value || 100) / row.entry);
       const isShort = row.side === 'SHORT';
@@ -41522,7 +41581,7 @@ export default {
   }, 45000);
   accountWorkspace.installBots(()=>radarAlarms.map(al => al?.bot === 'AVWAP-3X'
     ? {...al, tf:PusulaAvwap3xSim.frameKey, active:avwap3xgAllowed() && al.active, bot:'AVWAP-3XG', name:PusulaAvwap3xSim.label(al.name)}
-    : al));
+    : al),collectAvwapPriceWatch,scanIsOpen);
   renderRadarOpenCounts();
 
   // Interactive mouse-draggable column resizer for Piyasa Radarı (21 aligned columns)

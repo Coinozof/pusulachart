@@ -186,8 +186,35 @@
     return targets && selected !== null ? { fill, ...targets, ...selected } : null;
   }
 
+  // Read-only diagnostics; never influence quote acceptance or position decisions.
+  function createPriceWatch(gapMs=12000) {
+    const marks=new Map();
+    function sync(symbols,now) {
+      const open=new Set(symbols.map(key).filter(Boolean));
+      for (const symbol of marks.keys()) if (!open.has(symbol)) marks.delete(symbol);
+      for (const symbol of open) if (!marks.has(symbol)) marks.set(symbol,{since:now,at:null});
+    }
+    return Object.freeze({
+      sync,
+      valid(symbol,now) {
+        const row=marks.get(key(symbol));
+        if (row && now>=row.since && (row.at===null || now>row.at)) row.at=now;
+      },
+      snapshot(symbols,now) {
+        sync(symbols,now);
+        let lastAt=null, fresh=0, missing=0;
+        for (const {since,at} of marks.values()) {
+          if (at!==null && now>=at) lastAt=Math.max(lastAt||0,at);
+          if (at!==null && now>=at && now-at<gapMs) fresh++;
+          else if (now-(at??since)>=gapMs || now<(at??since)) missing++;
+        }
+        return {asOf:now,total:marks.size,fresh,missing,lastAt};
+      }
+    });
+  }
+
   globalThis.PusulaAvwap3xSim = Object.freeze({
-    key, price, readQuotes, canOpen, entry, label, defaults, settings, strategy, summary, budget, size, isUsdtPerpetual, frameKey, flowDeltas, rank,
+    key, price, readQuotes, createPriceWatch, canOpen, entry, label, defaults, settings, strategy, summary, budget, size, isUsdtPerpetual, frameKey, flowDeltas, rank,
     // Older open tabs may still request this script with the previous cache version.
     maxPerScan: defaults.maxPerScan, notional: defaults.margin
   });

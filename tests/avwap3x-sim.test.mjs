@@ -56,6 +56,7 @@ const index = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8')
 function harness(rows = [], viewer = false, risk, journalSize = 1000) {
   const env = {
     PusulaAvwap3xSim: sim, state: { journal: rows, journalSize, avwap3xgRisk: risk }, Date: class extends Date { static now() { return now; } },
+    avwapPriceWatch:sim.createPriceWatch(), watchedAvwapSymbols:()=>rows.filter(r=>r.status==='open').map(r=>r.sym),
     window: {}, avwap3xgAllowed: () => true, avwap3xgSettings: () => sim.settings(risk), accountWorkspace: { viewer: () => viewer }, saveState() {}, getAiMinOpenConf: () => 90,
     parsePriceNumber: asNumber, fmtAiPrice: String, normPairKey: raw => raw.replace(/\.P$/, ''),
     curTf: { k: '30d' }, notifyAiSimTradeClosed() {}
@@ -240,4 +241,19 @@ test('saved TP mode and commission settle new paper trades without rewriting old
   h.window.pcUpdateAiSimTrades({},q(97),true);
   assert.equal(half.status,'closed');
   assert.equal(half.pnl,-.5);
+});
+
+test('AVWAP quote watch separates loading, partial coverage, outage and recovery without editing positions',()=>{
+  const watch=sim.createPriceWatch(), symbols=['BTCUSDT.P','ETHUSDT.P','btcusdt.p'];
+  assert.deepEqual(watch.snapshot(symbols,now),{asOf:now,total:2,fresh:0,missing:0,lastAt:null});
+  watch.valid('BTCUSDT.P',now+1000);
+  assert.deepEqual(watch.snapshot(symbols,now+2000),{asOf:now+2000,total:2,fresh:1,missing:0,lastAt:now+1000});
+  watch.valid('BTCUSDT.P',now+11000);
+  assert.deepEqual(watch.snapshot(symbols,now+12000),{asOf:now+12000,total:2,fresh:1,missing:1,lastAt:now+11000});
+  assert.deepEqual(watch.snapshot(symbols,now+23000),{asOf:now+23000,total:2,fresh:0,missing:2,lastAt:now+11000});
+  watch.valid('BTCUSDT.P',now+24000);
+  watch.valid('ETHUSDT.P',now+24000);
+  assert.equal(watch.snapshot(symbols,now+24000).fresh,2);
+  assert.equal(watch.snapshot([],now+25000).total,0);
+  assert.equal(watch.snapshot(symbols,now+26000).lastAt,null);
 });
