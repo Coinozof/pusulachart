@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt">
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612170316">
+<meta name="pusula-release" content="202612170332">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -1734,6 +1734,10 @@ body.sc-col-resizing,body.sc-col-resizing *{cursor:col-resize!important;user-sel
 .sc-name-modal button{height:30px;padding:0 12px;border-radius:6px;font:650 11.5px/1 var(--font);cursor:pointer;border:1px solid var(--line);background:var(--panel2);color:var(--fg)}
 .sc-name-modal button.ok{background:#ea580c;border-color:#ea580c;color:#fff}
 .sc-name-modal button.ok:hover{filter:brightness(1.08)}
+.radar-settings-error{color:var(--down);font-size:12px;margin:2px 0}
+.radar-settings-error:empty{display:none}
+#scanAlarmNameModal [hidden],#pcRadarAlarmEditDlg [hidden]{display:none!important}
+#scanAlarmNameModal,#pcRadarAlarmEditDlg{touch-action:manipulation}
 @keyframes pcAlarmBlink3{0%,100%{box-shadow:0 0 0 0 transparent;background:transparent;color:inherit}16%,50%,83%{box-shadow:0 0 0 3px rgba(234,88,12,.85);background:rgba(234,88,12,.28);color:#ea580c}33%,66%{box-shadow:0 0 0 0 transparent;background:transparent;color:inherit}}
 #studioAlerts.pc-alarm-blink-3{animation:pcAlarmBlink3 1.5s ease-in-out 1;border-radius:8px}
 #studioAlerts .rbadge{background:#ea580c;color:#fff}
@@ -5855,7 +5859,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                       <span id="scAvwapRadarStatus"></span>
                     </div>
                   </fieldset>
-                  <details class="avwap3xg-advanced"><summary>Strateji seçenekleri</summary>
+                  <details class="avwap3xg-advanced"><summary>Yeni botlar için strateji varsayılanları</summary>
                     <div class="sc-ai-perf-actions">
                       <label class="sc-ai-ctl-lbl" title="#1 AVWAP Uzunluğu (Varsayılan: 17)">
                         #1 <input type="number" id="scAvwap3xLen1Inp" class="sc-ai-ctl-num" value="17" min="2" max="150" style="width:42px">
@@ -5866,17 +5870,20 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                       <label class="sc-ai-ctl-lbl" title="#3 AVWAP Uzunluğu (Varsayılan: 100)">
                         #3 <input type="number" id="scAvwap3xLen3Inp" class="sc-ai-ctl-num" value="100" min="2" max="150" style="width:46px">
                       </label>
-                      <select id="scAvwap3xTpModeSel" class="sc-ai-ctl-sel" title="Çıkış modu (Varsayılan: Saf #3 Karşıt AVWAP kuralı)">
-                        <option value="pure" selected>#3 Karşıt AVWAP (Saf Kural)</option>
+                      <select id="scAvwap3xTpModeSel" class="sc-ai-ctl-sel" title="Yeni test işlemleri için çıkış modu; %2 koruma stopu tüm modlarda uygulanır.">
+                        <option value="protected">Korumalı TP1 / TP2</option>
+                        <option value="pure">Kâr hedefi yok · #3 karşıt AVWAP</option>
                         <option value="net_1">+%1 Net Kâr / #3 Stop</option>
                         <option value="net_2">+%2 Net Kâr / #3 Stop</option>
                         <option value="net_5">+%5 Net Kâr / #3 Stop</option>
                         <option value="tp1_1_pure">TP1 %1 (½) + #3 Karşıt AVWAP</option>
                       </select>
                       <label class="sc-ai-ctl-lbl" title="Gidiş-dönüş komisyon (%)">
-                        Kom% <input type="number" id="scAvwap3xFeePctInp" class="sc-ai-ctl-num" value="0.10" min="0" max="1" step="0.02" style="width:46px">
+                        Kom% <input type="number" id="scAvwap3xFeePctInp" class="sc-ai-ctl-num" value="0.10" min="0" max="1" step="0.01" style="width:46px">
                       </label>
+                      <button type="button" id="scAvwap3xSaveDefaults" class="sc-ai-perf-btn">Varsayılanları Kaydet</button>
                     </div>
+                    <small>Çalışan botun kendi ayarlarını, satırındaki ⚙ düğmesinden değiştirin.</small>
                   </details>
                   <div id="scAvwap3xKpi" class="sc-ai-perf-kpis"></div>
                   <div class="sc-ai-bt-box" id="scAvwap3xOptBox">
@@ -6090,10 +6097,12 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                         <label style="flex:1;font-size:10.5px;color:var(--muted)">#1 <input type="number" id="scNmAv3Len1" class="inp" value="17" min="2" max="150" style="width:100%;height:26px"></label>
                         <label style="flex:1;font-size:10.5px;color:var(--muted)">#2 <input type="number" id="scNmAv3Len2" class="inp" value="50" min="2" max="150" style="width:100%;height:26px"></label>
                         <label style="flex:1;font-size:10.5px;color:var(--muted)">#3 <input type="number" id="scNmAv3Len3" class="inp" value="100" min="2" max="150" style="width:100%;height:26px"></label>
-                        <label style="flex:1;font-size:10.5px;color:var(--muted)">Kom% <input type="number" id="scNmAv3Fee" class="inp" value="0.10" min="0" max="1" step="0.02" style="width:100%;height:26px"></label>
+                        <label style="flex:1;font-size:10.5px;color:var(--muted)">Kom% <input type="number" id="scNmAv3Fee" class="inp" value="0.10" min="0" max="1" step="0.01" style="width:100%;height:26px"></label>
                       </div>
+                      <small>Tüm modlarda %2 fiyat koruma stopu kalır.</small>
                       <select id="scNmAv3TpMode" class="sel" style="width:100%;height:28px">
-                        <option value="pure">#3 Karşıt AVWAP (Saf Kural)</option>
+                        <option value="protected">Korumalı TP1 / TP2</option>
+                        <option value="pure">Kâr hedefi yok · #3 karşıt AVWAP</option>
                         <option value="net_1">+%1 Net Kâr / #3 Stop</option>
                         <option value="net_2">+%2 Net Kâr / #3 Stop</option>
                         <option value="net_5">+%5 Net Kâr / #3 Stop</option>
@@ -6138,8 +6147,10 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                       <label class="row" style="justify-content:space-between;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--panel2);cursor:pointer"><span>Discord</span><input id="scNmDiscord" type="checkbox"></label>
                       <label class="row" style="justify-content:space-between;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--panel2);cursor:pointer"><span>Webhook</span><input id="scNmHook" type="checkbox"></label>
                     </div>
+                    <small>Telefon ve dış kanallar, Bildirim Ayarları’nda bağlı cihaz veya kanal gerektirir. AVWAP-3XG gerçek emir göndermez.</small>
                     <div id="scNmHookWrap" hidden><input id="scNmHookUrl" class="inp" type="url" placeholder="https://webhook-adresi..." style="width:100%;height:28px"></div>
                   </div>
+                  <p id="scNmSaveStatus" class="radar-settings-error" role="alert"></p>
                   <div class="sc-nm-acts" style="margin-top:10px">
                     <button type="button" id="scanAlarmNameCancel">İptal</button>
                     <button type="button" id="scanAlarmNameSave" class="ok">Kaydet</button>
@@ -6975,12 +6986,14 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
           <label class="tva-field" style="flex:1;margin:0"><span>#1 Uzunluk</span><input id="pcRaeAv3Len1" class="inp" type="number" min="2" max="150" value="17" style="width:100%"></label>
           <label class="tva-field" style="flex:1;margin:0"><span>#2 Uzunluk</span><input id="pcRaeAv3Len2" class="inp" type="number" min="2" max="150" value="50" style="width:100%"></label>
           <label class="tva-field" style="flex:1;margin:0"><span>#3 Uzunluk</span><input id="pcRaeAv3Len3" class="inp" type="number" min="2" max="150" value="100" style="width:100%"></label>
-          <label class="tva-field" style="flex:1;margin:0"><span>Kom%</span><input id="pcRaeAv3Fee" class="inp" type="number" min="0" max="1" step="0.02" value="0.10" style="width:100%"></label>
+          <label class="tva-field" style="flex:1;margin:0"><span>Kom%</span><input id="pcRaeAv3Fee" class="inp" type="number" min="0" max="1" step="0.01" value="0.10" style="width:100%"></label>
         </div>
         <div class="tva-field" style="margin:0">
-          <label for="pcRaeAv3TpMode">Çıkış Modu</label>
+          <label for="pcRaeAv3TpMode">Çıkış modu (yeni test işlemleri)</label>
+          <small>Tüm modlarda %2 fiyat koruma stopu kalır.</small>
           <select id="pcRaeAv3TpMode" class="sel" style="width:100%">
-            <option value="pure">#3 Karşıt AVWAP (Saf Kural)</option>
+            <option value="protected">Korumalı TP1 / TP2</option>
+                        <option value="pure">Kâr hedefi yok · #3 karşıt AVWAP</option>
             <option value="net_1">+%1 Net Kâr / #3 Stop</option>
             <option value="net_2">+%2 Net Kâr / #3 Stop</option>
             <option value="net_5">+%5 Net Kâr / #3 Stop</option>
@@ -7035,11 +7048,13 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         <label class="pop-item" style="background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 9px;display:flex;align-items:center;justify-content:space-between;cursor:pointer"><span>Discord</span><input id="pcRaeDiscord" type="checkbox"></label>
         <label class="pop-item" style="background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 9px;display:flex;align-items:center;justify-content:space-between;cursor:pointer"><span>Webhook</span><input id="pcRaeHook" type="checkbox"></label>
       </div>
+      <small>Telefon ve dış kanallar, Bildirim Ayarları’nda bağlı cihaz veya kanal gerektirir.</small>
       <div id="pcRaeHookWrap" class="tva-field" style="margin:0">
         <label for="pcRaeHookUrl">Webhook URL (HTTPS)</label>
         <input id="pcRaeHookUrl" class="inp" type="url" placeholder="https://...">
       </div>
     </div>
+    <p id="pcRaeSaveStatus" class="radar-settings-error" role="alert" style="padding:0 14px"></p>
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;border-top:1px solid var(--line);background:var(--panel2)">
       <button type="button" id="pcRaeOpenRadarBtn" class="btn line" style="font-size:11.5px">📡 Radar Panelinde Aç</button>
       <div class="row" style="gap:6px">
@@ -9439,7 +9454,7 @@ function* paintPineSteps(ctx,out,X){
 
 </script>
 <script src="./account-workspace.js?v=shared-journal-3"></script>
-<script src="./avwap3x-panel.js?v=2"></script>
+<script src="./avwap3x-panel.js?v=3"></script>
 <script src="./avwap3x-universe.js?v=1"></script>
 <script>
 // Standalone HTML exports must still function if the companion script is absent.
@@ -27608,7 +27623,7 @@ function deliverIndicatorAlarm(alarm,body,price,now,meta) {
   const device = alarmDeviceKind();
   if (meta?.systemDelivered) return;
   const local = !meta?.systemDelivered && routes.includes(device);
-  if (local) void systemAlarmNotification(alarm.name || alarm.sym,body,alarm);
+  if (local) void systemAlarmNotification(alarm.name || alarm.sym,body,meta?.localSilent ? {...alarm,notify:{...notify,sound:false}} : alarm);
   if (!routes.length || !pushToken || !pushConfig?.routedAlarms) return;
   const channels = routes.filter(channel=>['telegram','email','discord'].includes(channel) || sharedGroup && ['phone','desktop'].includes(channel));
   if (!channels.length) return;
@@ -28113,6 +28128,58 @@ function pcFmtDatetimeLocal(ts) {
   const pad = n => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
+const radarChannels = ['phone','desktop','telegram','email','discord'];
+function radarSelectedRoutes(notify = {}) {
+  return Array.isArray(notify.routes) ? notify.routes :
+    radarChannels.filter(channel => channel === 'desktop' ? Boolean(notify.routes?.desktop ?? notify.desktop) : Boolean(notify.routes?.[channel]));
+}
+function radarStrategyForm(prefix, cfg) {
+  const links = {len1:'Len1',len2:'Len2',len3:'Len3',feePct:'Fee',tpMode:'TpMode'};
+  const fields = Object.fromEntries(Object.entries(links).map(([key,id])=>[key,$('#'+prefix+'Av3'+id)]));
+  if (cfg) { for (const [key,el] of Object.entries(fields)) el.value=cfg[key]; return; }
+  if (Object.values(fields).some(el=>!el.reportValidity())) return null;
+  return PusulaAvwap3xSim.strategy(Object.fromEntries(Object.entries(fields).map(([key,el])=>[key,el.value])));
+}
+function readRadarAlarmDelivery(prefix, bot, prior = {}) {
+  const field = name => $('#'+prefix+name);
+  const openEnded=field('OpenEnded').checked;
+  const expiresAt=openEnded ? null : new Date(field('Expires').value).getTime();
+  const hook=bot!=='AVWAP-3X' && field('Hook').checked;
+  const hookUrl=hook ? field('HookUrl').value.trim() : '';
+  if (hook) {
+    let url;
+    try { url=new URL(hookUrl); } catch (_) {}
+    if (url?.protocol!=='https:' || url.username || url.password) {
+      return {error:'Webhook için geçerli bir HTTPS adresi girin.',field:field('HookUrl')};
+    }
+  }
+  const ids={phone:'Phone',desktop:'Desk',telegram:'Telegram',email:'Email',discord:'Discord'};
+  const routes=Object.fromEntries(radarChannels.map(key=>[key,field(ids[key]).checked]));
+  return { openEnded,expiresAt,notify:{
+    ...prior, pop:field('Pop').checked, sound:field('Sound').checked, tone:field('Tone').value,
+    dur:Number(field('Dur').value), desktop:routes.desktop, hook, hookUrl, routes:{...routes,hook}
+  }};
+}
+function writeRadarDelivery(prefix, notify, bot) {
+  const field=name=>$('#'+prefix+name);
+  const routes=new Set(radarSelectedRoutes(notify));
+  for (const [id,channel] of Object.entries({Desk:'desktop',Phone:'phone',Telegram:'telegram',Email:'email',Discord:'discord'})) field(id).checked=routes.has(channel);
+  field('Pop').checked=notify.pop!==false;
+  field('Sound').checked=notify.sound!==false;
+  field('Tone').value=notify.tone || 'double';
+  if (!field('Tone').value) field('Tone').value='double';
+  field('Dur').value=String(notify.dur || 5);
+  if (!field('Dur').value) field('Dur').value='5';
+  const allowsHook=bot!=='AVWAP-3X';
+  field('Hook').checked=allowsHook && Boolean(notify.hook);
+  field('Hook').closest('label').hidden=!allowsHook;
+  field('HookUrl').value=allowsHook ? notify.hookUrl || '' : '';
+  field('HookWrap').hidden=!field('Hook').checked;
+}
+function radarFormError(prefix,message='',field=null) {
+  $('#'+prefix+'SaveStatus').textContent=message;
+  field?.focus();
+}
 function openRadarAlarmEditDialog(id) {
   const al = window.pcRadarAlarmBridge?.get?.(id);
   const dlg = $('#pcRadarAlarmEditDlg');
@@ -28120,7 +28187,8 @@ function openRadarAlarmEditDialog(id) {
   pcEditingRadarAlarmId = id;
   const def = typeof window.pcGetAlarmDefaults === 'function' ? window.pcGetAlarmDefaults() : {};
   const n = { ...(def.notify || {}), ...(al.notify || {}) };
-  const routes = { ...(def.notify?.routes || {}), ...(al.notify?.routes || {}) };
+  if (!Object.hasOwn(al.notify || {}, 'routes')) delete n.routes;
+  radarFormError('pcRae');
   $('#pcRaeTitle').textContent = `⚙️ Alarm Ayarlarını Düzenle · ${PusulaAvwap3xSim.label(al.name || al.bot) || 'Tarama'}`;
   $('#pcRaeName').value = al.name || '';
   $('#pcRaeDesc').value = al.desc || '';
@@ -28137,35 +28205,10 @@ function openRadarAlarmEditDialog(id) {
   $('#pcRaeOpenEnded').checked = isOpenEnded;
   $('#pcRaeExpires').value = pcFmtDatetimeLocal(al.expiresAt || (Date.now() + 30 * 864e5));
   $('#pcRaeExpWrap').hidden = isOpenEnded;
-  $('#pcRaePop').checked = n.pop !== false;
-  $('#pcRaeSound').checked = n.sound !== false;
-  $('#pcRaeTone').value = n.tone || 'double';
-  $('#pcRaeDur').value = String(n.dur || '5');
-  $('#pcRaeDesk').checked = Boolean(n.desktop);
-  $('#pcRaePhone').checked = Boolean(routes.phone);
-  $('#pcRaeTelegram').checked = Boolean(routes.telegram);
-  $('#pcRaeEmail').checked = Boolean(routes.email);
-  $('#pcRaeDiscord').checked = Boolean(routes.discord);
-  $('#pcRaeHook').checked = Boolean(n.hook);
-  $('#pcRaeHookUrl').value = n.hookUrl || '';
-  $('#pcRaeHookWrap').hidden = !$('#pcRaeHook').checked;
-  const av3Box = $('#pcRaeAvwap3xBox');
-  if (av3Box) {
-    const isAv3 = al.bot === 'AVWAP-3X';
-    av3Box.hidden = !isAv3;
-    if (isAv3) {
-      const l1 = $('#scAvwap3xLen1Inp')?.value || 17;
-      const l2 = $('#scAvwap3xLen2Inp')?.value || 50;
-      const l3 = $('#scAvwap3xLen3Inp')?.value || 100;
-      const fee = $('#scAvwap3xFeePctInp')?.value || 0.10;
-      const tp = $('#scAvwap3xTpModeSel')?.value || 'pure';
-      $('#pcRaeAv3Len1').value = al.avwap3xCfg?.len1 ?? l1;
-      $('#pcRaeAv3Len2').value = al.avwap3xCfg?.len2 ?? l2;
-      $('#pcRaeAv3Len3').value = al.avwap3xCfg?.len3 ?? l3;
-      $('#pcRaeAv3Fee').value = al.avwap3xCfg?.feePct ?? fee;
-      $('#pcRaeAv3TpMode').value = al.avwap3xCfg?.tpMode ?? tp;
-    }
-  }
+  writeRadarDelivery('pcRae', n, al.bot);
+  const isAv3=al.bot==='AVWAP-3X';
+  $('#pcRaeAvwap3xBox').hidden=!isAv3;
+  if (isAv3) radarStrategyForm('pcRae',window.pcRadarAlarmBridge.strategy(al));
   if (!dlg.open) dlg.showModal();
 }
 window.pcOpenRadarAlarmEditor = openRadarAlarmEditDialog;
@@ -28183,7 +28226,7 @@ window.pcOpenRadarAlarmEditor = openRadarAlarmEditDialog;
   });
   $('#pcRaeTestSound')?.addEventListener('click', () => {
     if (typeof playAlarmSound === 'function') {
-      playAlarmSound($('#pcRaeTone')?.value || 'double', Number($('#pcRaeDur')?.value || 5));
+      playAlarmSound($('#pcRaeTone')?.value || 'double', Number($('#pcRaeDur')?.value || 5), true);
     }
   });
   $('#pcRaeOpenRadarBtn')?.addEventListener('click', () => {
@@ -28194,58 +28237,25 @@ window.pcOpenRadarAlarmEditor = openRadarAlarmEditDialog;
   });
   $('#pcRaeSaveBtn')?.addEventListener('click', () => {
     if (!pcEditingRadarAlarmId || !window.pcRadarAlarmBridge?.update) return;
-    const hookOn = Boolean($('#pcRaeHook')?.checked);
-    const hookUrl = ($('#pcRaeHookUrl')?.value || '').trim();
-    if (hookOn && !/^https:\/\/.+/i.test(hookUrl)) {
-      if (typeof toast === 'function') toast('Webhook için geçerli bir HTTPS adresi girin.');
-      $('#pcRaeHookUrl')?.focus();
-      return;
+    const current=window.pcRadarAlarmBridge.get(pcEditingRadarAlarmId);
+    if (!current) { radarFormError('pcRae','Alarm artık bulunamıyor.');return; }
+    const fields=readRadarAlarmDelivery('pcRae', current.bot, current.notify);
+    const isActive=$('#pcRaeStatus').value==='active';
+    const name=$('#pcRaeName').value.trim();
+    if (!name) { radarFormError('pcRae','Bir alarm adı girin.', $('#pcRaeName'));return; }
+    if (fields.error) { radarFormError('pcRae',fields.error,fields.field);return; }
+    if (!fields.openEnded && (!Number.isFinite(fields.expiresAt) || (isActive && fields.expiresAt<=Date.now()))) {
+      radarFormError('pcRae','Etkin alarm için gelecekte bir bitiş zamanı seçin.', $('#pcRaeExpires'));return;
     }
-    const openEnded = Boolean($('#pcRaeOpenEnded')?.checked);
-    const expMs = new Date($('#pcRaeExpires')?.value || '').getTime();
-    const isActive = ($('#pcRaeStatus')?.value || 'active') === 'active';
-    const patch = {
-      name: ($('#pcRaeName')?.value || '').trim() || 'Tarama Alarmı',
-      desc: ($('#pcRaeDesc')?.value || '').trim(),
-      tf: $('#pcRaeTf')?.value || '',
-      active: isActive,
-      expired: false,
-      openEnded,
-      expiresAt: openEnded ? null : (Number.isFinite(expMs) && expMs > Date.now() ? expMs : (Date.now() + 30 * 864e5)),
-      notify: {
-        pop: Boolean($('#pcRaePop')?.checked),
-        sound: Boolean($('#pcRaeSound')?.checked),
-        tone: $('#pcRaeTone')?.value || 'double',
-        dur: String($('#pcRaeDur')?.value || '5'),
-        desktop: Boolean($('#pcRaeDesk')?.checked),
-        hook: hookOn,
-        hookUrl: hookOn ? hookUrl : '',
-        routes: {
-          phone: Boolean($('#pcRaePhone')?.checked),
-          desktop: Boolean($('#pcRaeDesk')?.checked),
-          telegram: Boolean($('#pcRaeTelegram')?.checked),
-          email: Boolean($('#pcRaeEmail')?.checked),
-          discord: Boolean($('#pcRaeDiscord')?.checked),
-          hook: hookOn
-        }
-      }
-    };
-    if (!$('#pcRaeAvwap3xBox')?.hidden) {
-      const avCfg = {
-        len1: Math.max(2, Number($('#pcRaeAv3Len1')?.value) || 17),
-        len2: Math.max(2, Number($('#pcRaeAv3Len2')?.value) || 50),
-        len3: Math.max(2, Number($('#pcRaeAv3Len3')?.value) || 100),
-        feePct: Math.max(0, Number($('#pcRaeAv3Fee')?.value) || 0.10),
-        tpMode: $('#pcRaeAv3TpMode')?.value || 'pure'
-      };
-      patch.avwap3xCfg = avCfg;
-      if ($('#scAvwap3xLen1Inp')) { $('#scAvwap3xLen1Inp').value = avCfg.len1; $('#scAvwap3xLen1Inp').dispatchEvent(new Event('change')); }
-      if ($('#scAvwap3xLen2Inp')) { $('#scAvwap3xLen2Inp').value = avCfg.len2; $('#scAvwap3xLen2Inp').dispatchEvent(new Event('change')); }
-      if ($('#scAvwap3xLen3Inp')) { $('#scAvwap3xLen3Inp').value = avCfg.len3; $('#scAvwap3xLen3Inp').dispatchEvent(new Event('change')); }
-      if ($('#scAvwap3xFeePctInp')) { $('#scAvwap3xFeePctInp').value = avCfg.feePct; $('#scAvwap3xFeePctInp').dispatchEvent(new Event('change')); }
-      if ($('#scAvwap3xTpModeSel')) { $('#scAvwap3xTpModeSel').value = avCfg.tpMode; $('#scAvwap3xTpModeSel').dispatchEvent(new Event('change')); }
+    const patch={...fields,name,desc:$('#pcRaeDesc').value.trim(),tf:$('#pcRaeTf').value,active:isActive,
+      expired:!isActive && !fields.openEnded && fields.expiresAt<=Date.now()};
+    if (current.bot==='AVWAP-3X') {
+      patch.avwap3xCfg=radarStrategyForm('pcRae');
+      if (!patch.avwap3xCfg) return;
     }
-    window.pcRadarAlarmBridge.update(pcEditingRadarAlarmId, patch);
+    if (!window.pcRadarAlarmBridge.update(current.id, patch)) {
+      radarFormError('pcRae','Kaydedilemedi. Mevcut ayarlar korundu.');return;
+    }
     closeDlg();
     renderAlarms();
     if (typeof toast === 'function') toast('Alarm ayarları kaydedildi.');
@@ -33159,8 +33169,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     if (Array.isArray(raw)) radarAlarms = raw;
   } catch (_) {}
 
-  function saveRadarAlarms() {
-    try { appStorage.setItem(RADAR_ALARMS_KEY, JSON.stringify(radarAlarms)); } catch (_) {}
+  function saveRadarAlarms(rows=radarAlarms) {
+    try { appStorage.setItem(RADAR_ALARMS_KEY, JSON.stringify(rows)); return true; } catch (_) { return false; }
   }
 
   function updateRightRailAlarmBadge(blink) {
@@ -34144,7 +34154,9 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       if (alarmObj.trigger === 'once') alarmObj.status = 'done';
       recordAiSignalLog(sym, alarmObj.name || al?.name || 'AI Alarmı', result);
       try { saveState(); if (typeof renderAlarms === 'function') renderAlarms(); } catch (_) {}
-      broadcastAllDevicesAlarm(alarmObj.name || al?.name || 'AI Alarmı', sym, alarmObj.message || al?.desc || '', result, alarmObj.id);
+      broadcastAllDevicesAlarm(alarmObj.name || al?.name || 'AI Alarmı', sym, alarmObj.message || al?.desc || '', result, alarmObj.id,
+        fixedAvwap ? {simulationOnly:true,notify:al.notify || defaultAlarmNotification(),
+          tf:PusulaAvwap3xSim.frameKey,price:result.rrPlan?.entry} : {});
     }
     return result;
   }
@@ -37540,16 +37552,16 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
      📐 AVWAP-3XG BOT — #1/#2/#3 Highest & Lowest AVWAP Çizgi Motoru
      (Pine Script getMidas + ma1/ma2/ma3 visible kuralları birebir port edildi)
      ========================================================================= */
-  function getAvwap3xSettings() {
-    const len1 = Math.max(2, Math.min(150, parseInt($('#scAvwap3xLen1Inp')?.value || '17', 10) || 17));
-    const len2 = Math.max(2, Math.min(150, parseInt($('#scAvwap3xLen2Inp')?.value || '50', 10) || 50));
-    const len3 = Math.max(2, Math.min(150, parseInt($('#scAvwap3xLen3Inp')?.value || '100', 10) || 100));
-    const tpMode = $('#scAvwap3xTpModeSel')?.value || 'pure';
-    const feePct = Math.max(0, Math.min(1.0, parseFloat($('#scAvwap3xFeePctInp')?.value ?? '0.10') || 0.10));
-    return { len1, len2, len3, tpMode, feePct };
+  function readAvwap3xStrategyDefaults() {
+    return PusulaAvwap3xSim.strategy({len1:$('#scAvwap3xLen1Inp')?.value,len2:$('#scAvwap3xLen2Inp')?.value,
+      len3:$('#scAvwap3xLen3Inp')?.value,feePct:$('#scAvwap3xFeePctInp')?.value,tpMode:$('#scAvwap3xTpModeSel')?.value});
+  }
+  function getAvwap3xSettings(al) {
+    return PusulaAvwap3xSim.strategy(al?.avwap3xCfg, PusulaAvwap3xSim.strategy(state.avwap3xgRisk?.strategy));
   }
 
   function avwap3xTpLabel(tpMode) {
+    if (tpMode === 'protected') return 'Korumalı TP1 / TP2';
     if (tpMode === 'net_1') return '+%1 Net / #3 Stop';
     if (tpMode === 'net_2') return '+%2 Net / #3 Stop';
     if (tpMode === 'net_5') return '+%5 Net / #3 Stop';
@@ -37669,6 +37681,28 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       const shortCond = all3High && !av.l3Vis[i] && passes('SHORT');
       const longCond = all3Low && !av.h3Vis[i] && passes('LONG');
 
+      if (pos) {
+        const stop = entryPrice * (tpMode==='protected' && tp1Hit ? 1 : (pos===1 ? .98 : 1.02));
+        if (pos===1 ? lo<=stop : hi>=stop) {
+          const rem = 100 * pos * (stop-entryPrice)/entryPrice - feePctVal;
+          recordClose(pos===1?'LONG':'SHORT', stop, barTs(i), tp1Hit ? realizedHalfPct + rem*.5 : rem, '%2 koruma stopu / maliyet');
+          pos=0;tp1Hit=false;realizedHalfPct=0;
+          continue;
+        }
+        if (tpMode==='protected') {
+          const first=entryPrice*(1+pos*.027), second=entryPrice*(1+pos*.045);
+          if (pos===1 ? hi>=second : lo<=second) {
+            const rem=4.5-feePctVal;
+            recordClose(pos===1?'LONG':'SHORT',second,barTs(i),tp1Hit ? realizedHalfPct+rem*.5 : rem,'Korumalı TP2');
+            pos=0;tp1Hit=false;realizedHalfPct=0;
+            continue;
+          }
+          if (!tp1Hit && (pos===1 ? hi>=first : lo<=first)) {
+            realizedHalfPct=(2.7-feePctVal)*.5;
+            tp1Hit=true;
+          }
+        }
+      }
       if (pos === -1) {
         // Opsiyonel TP kontrolü
         if (tpNetFrac > 0) {
@@ -37754,7 +37788,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   }
 
   function evaluateAvwap3xRadarRow(h, al, barList, ctx = {}) {
-    const cfg = getAvwap3xSettings();
+    const cfg = getAvwap3xSettings(al);
     let snap = h?.avwap3xSnap || null;
     if (!snap && Array.isArray(barList) && barList.length >= 24) snap = runAvwap3xCore(barList, cfg);
     const ev = snap?.lastEval || null;
@@ -37770,7 +37804,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       return {
         conf: 95, confidence: 95, score: PusulaAvwap3xSim.rank('SHORT',flow), grade: 'A+', decision: 'SAT', side: 'SHORT', signalDir: 'SAT', shouldOpen: true, summary: detail,
         reasons: [`📐 [${tfTag}] 3 Highest AVWAP (#1+#2+#3) · #3 Lowest Yok → SHORT`, `Stop/Çıkış: #3 Lowest AVWAP oluştuğu an`],
-        vetoes: [], rrPlan: { dir: 'SAT', entry: price, entryStr: pStr, sl: NaN, tp1: NaN, tp2: NaN, rr: 0, beTriggerR: 0, exitOnOpposite: true, avwapTpMode: cfg.tpMode || 'pure', avwapFeeFrac: (Number(cfg.feePct) || 0.1) / 100 },
+        vetoes: [], rrPlan: { dir: 'SAT', entry: price, entryStr: pStr, sl: NaN, tp1: NaN, tp2: NaN, rr: 0, beTriggerR: 0, exitOnOpposite: true, avwapTpMode: cfg.tpMode || 'pure', avwapFeeFrac: cfg.feePct / 100 },
         avwap3xEval: ev
       };
     }
@@ -37778,7 +37812,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       return {
         conf: 95, confidence: 95, score: PusulaAvwap3xSim.rank('LONG',flow), grade: 'A+', decision: 'AL', side: 'LONG', signalDir: 'AL', shouldOpen: true, summary: detail,
         reasons: [`📐 [${tfTag}] 3 Lowest AVWAP (#1+#2+#3) · #3 Highest Yok → LONG`, `Stop/Çıkış: #3 Highest AVWAP oluştuğu an`],
-        vetoes: [], rrPlan: { dir: 'AL', entry: price, entryStr: pStr, sl: NaN, tp1: NaN, tp2: NaN, rr: 0, beTriggerR: 0, exitOnOpposite: true, avwapTpMode: cfg.tpMode || 'pure', avwapFeeFrac: (Number(cfg.feePct) || 0.1) / 100 },
+        vetoes: [], rrPlan: { dir: 'AL', entry: price, entryStr: pStr, sl: NaN, tp1: NaN, tp2: NaN, rr: 0, beTriggerR: 0, exitOnOpposite: true, avwapTpMode: cfg.tpMode || 'pure', avwapFeeFrac: cfg.feePct / 100 },
         avwap3xEval: ev
       };
     }
@@ -37826,7 +37860,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     const qty = Number(row.qty) > 0 ? Number(row.qty) : (Number(row.value || 100) / Number(row.entry || exitPrice));
     const rawPnl = isShort ? (Number(row.entry) - exitPrice) * qty : (exitPrice - Number(row.entry)) * qty;
     const feeFrac = Number.isFinite(row.avwapFeeFrac) ? row.avwapFeeFrac : 0.001;
-    const fee = (exitPrice * qty) * feeFrac;
+    const fee = ((row.avwap3xStrategy ? row.entry : exitPrice) * qty) * feeFrac;
     const detailTxt = closeReason || (isShort ? '#3 Lowest AVWAP (Çıkış)' : '#3 Highest AVWAP (Çıkış)');
     row.status = 'closed';
     row.reason = 'exit';
@@ -37945,6 +37979,11 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       if (input) input.value = settings[key] ?? '';
       if (key==='balance') input.placeholder=String(state.journalSize);
     }
+    const cfg=getAvwap3xSettings();
+    for (const [key,id] of Object.entries({len1:'Len1Inp',len2:'Len2Inp',len3:'Len3Inp',feePct:'FeePctInp',tpMode:'TpModeSel'})) {
+      const el=$('#scAvwap3x'+id);
+      if (el) el.value=cfg[key];
+    }
     avwap3xgPreview();
     avwap3xgStatus();
   }
@@ -37959,7 +37998,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     const before=state.avwap3xgRisk;
     const form=avwap3xgForm();
     const old=avwap3xgSettings();
-    const next=avwap3xgConfig(form);
+    const next={...avwap3xgConfig(form),strategy:readAvwap3xStrategyDefaults()};
     next.balanceAt=next.balance===old.balance ? old.balanceAt : (next.balance===null ? null : Date.now());
     state.avwap3xgRisk=next;
     if (!saveState()) {state.avwap3xgRisk=before;avwap3xgStatus('Ayarlar kaydedilemedi.');return false;}
@@ -37973,6 +38012,13 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   }
   $('#scAvwap3xgSave')?.addEventListener('click', () => {
     if (saveAvwap3xgSettings()) avwap3xgStatus('Kaydedildi.');
+  });
+  $('#scAvwap3xSaveDefaults')?.addEventListener('click', () => {
+    if (['Len1Inp','Len2Inp','Len3Inp','FeePctInp'].some(id=>!$('#scAvwap3x'+id).reportValidity())) return;
+    const before=state.avwap3xgRisk;
+    state.avwap3xgRisk={...avwap3xgSettings(),strategy:readAvwap3xStrategyDefaults()};
+    if (!saveState()) {state.avwap3xgRisk=before;avwap3xgStatus('Varsayılanlar kaydedilemedi.');return;}
+    avwap3xgStatus('Yeni botlar için varsayılanlar kaydedildi.');
   });
   let avwap3xgRunEpoch=0;
   function startAvwap3xg() {
@@ -37989,7 +38035,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
           bot:'AVWAP-3X',botLabel:'AVWAP-3XG',quote:'USDT',exchange:'',useAvwap3xgDefaults:true,
           exchangeLabel:scannerMarkets.find(([id])=>id===avwap3xgSettings().exchange)?.[1] || 'Binance',
           exchangeShort:'Binance',tf:PusulaAvwap3xSim.frameKey,active:true,openEnded:true,createdAt:Date.now(),open:true,
-          hits:[],triggeredCount:0,notify:{pop:false,sound:false,hook:false}};
+          avwap3xCfg:getAvwap3xSettings(),hits:[],triggeredCount:0,notify:{pop:false,sound:false,hook:false}};
         radarAlarms.unshift(alarm);
       }
       saveRadarAlarms();
@@ -38007,8 +38053,11 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   window.pcAvwap3xgSyncRun = () => {
     ++avwap3xgRunEpoch;
     avwap3xgStatus();
-    if (state.avwap3xgRun===true && !accountWorkspace.viewer()) {
-      for (const alarm of radarAlarms.filter(avwap3xgAlarmActive)) void evaluateRadarAlarm(alarm);
+    if (avwap3xgAllowed() && !accountWorkspace.viewer()) {
+      for (const alarm of radarAlarms.filter(avwap3xgAlarmActive)) {
+        if (radarInFlight.has(alarm.id)) radarRescanPending.add(alarm.id);
+        else void evaluateRadarAlarm(alarm);
+      }
     }
   };
   $('#scAvwap3xgStart')?.addEventListener('click',startAvwap3xg);
@@ -38127,7 +38176,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     const button = event.currentTarget;
     const sym = $('#scAvwap3xOptSymSel')?.value;
     const frame = avwap3xgFrame();
-    const cfg = { ...getAvwap3xSettings(), scoreFloor: avwap3xgSettings().scoreFloor };
+    const cfg = { ...readAvwap3xStrategyDefaults(), scoreFloor: avwap3xgSettings().scoreFloor };
     button.disabled = true;
     renderAvwap3xTradeList([], `⏳ ${sym} · 30 dk kapanmış mumlar yükleniyor…`, null);
     try {
@@ -39064,6 +39113,23 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   });
 
   const aiNotifiedKeys = new Set();
+  function notifySavedRadarSettings(payload, notify, tf, price) {
+    const routes=radarSelectedRoutes(notify);
+    if (notify.sound!==false) {
+      try { playAlarmSound(notify.tone || alarmToneDefault, notify.dur || alarmDurationDefault); } catch (_) {}
+    }
+    if (notify.pop!==false) {
+      showAlertPop({
+        mode:'tv-alarm',badge:payload.simulated?'TEST ET':'RADAR ALARMI',
+        badgeBg:'rgba(250,204,21,.22)',badgeCol:'#facc15',meta:payload.sym,
+        title:payload.title,sub:esc(payload.body),durationMs:5000,
+        actionLbl:'Alarm geçmişi →',payload:{sym:payload.sym}
+      });
+    }
+    if (routes.length) deliverIndicatorAlarm({id:payload.eventId,name:payload.title,sym:payload.sym,tf,
+      notify:{...notify,routes}},payload.body,price,Date.now(),{localSilent:true});
+  }
+
   function broadcastAllDevicesAlarm(alarmName, sym, description, aiEv, alarmId, opts = {}) {
     const cleanSym = String(sym || '').toUpperCase();
     const cleanName = PusulaAvwap3xSim.label(String(alarmName || 'AI Alarmı').trim());
@@ -39096,13 +39162,17 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     };
     try { aiAlarmBC?.postMessage(payload); } catch (_) {}
     try { appStorage.setItem(AI_ALARM_STORAGE_KEY, JSON.stringify(payload)); } catch (_) {}
-    const shouldRingSound = opts?.playSound === true;
-    try {
-      if (aiBridgeCfg?.devOn !== false && typeof systemAlarmNotification === 'function') {
-        void systemAlarmNotification(title, richBody, { id: payload.id, sym: cleanSym, notify: { sound: shouldRingSound && aiBridgeCfg?.devSound !== false } });
-      }
-    } catch (_) {}
-    try { if (shouldRingSound && aiBridgeCfg?.devOn !== false && aiBridgeCfg?.devSound !== false && typeof playAlarmSound === 'function') playAlarmSound(); } catch (_) {}
+    if (opts.notify) {
+      notifySavedRadarSettings(payload,opts.notify,opts.tf,opts.price);
+    } else {
+      const shouldRingSound = opts.playSound === true;
+      try {
+        if (aiBridgeCfg?.devOn !== false && typeof systemAlarmNotification === 'function') {
+          void systemAlarmNotification(title, richBody, { id: payload.id, sym: cleanSym, notify: { sound: shouldRingSound && aiBridgeCfg?.devSound !== false } });
+        }
+      } catch (_) {}
+      try { if (shouldRingSound && aiBridgeCfg?.devOn !== false && aiBridgeCfg?.devSound !== false && typeof playAlarmSound === 'function') playAlarmSound(); } catch (_) {}
+    }
     try {
       if (Array.isArray(state.alarmHistory)) {
         state.alarmHistory.unshift({ id: payload.id, kind: 'tv', sym: cleanSym, name: cleanName, message: richBody, t: Date.now() });
@@ -39113,7 +39183,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     updateRightRailAlarmBadge(true);
     if (typeof toast === 'function') toast(`🤖 ${title}: ${richBody}`);
     window.__pcLastAiBroadcast = payload;
-    if (!opts.simulationOnly && typeof dispatchExternalBridgeChannels === 'function') {
+    if (!opts.simulationOnly && !opts.notify && typeof dispatchExternalBridgeChannels === 'function') {
       void dispatchExternalBridgeChannels(payload);
     }
   }
@@ -39226,11 +39296,11 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     }
     if (al && al.bot === 'AVWAP-3X' && Array.isArray(hitsList)) {
       for (const h of hitsList) {
-        const ev3 = h?.avwap3xEval || h?.avwap3xSnap?.lastEval;
+        const ev3 = h?.avwap3xExitEval || h?.avwap3xEval || h?.avwap3xSnap?.lastEval;
         if (!ev3 || !Number.isFinite(ev3.price)) continue;
         const sym = PusulaAvwap3xSim.key(h.sym);
         const openRow = (state.journal || []).find(t => t && t.source === 'ai_sim' && t.status === 'open' && t.botTag === 'AVWAP-3X' && PusulaAvwap3xSim.key(t.sym) === sym);
-        if (!openRow || (openRow.side === 'SHORT' ? !ev3.l3Vis : !ev3.h3Vis)) continue;
+        if (!openRow || (openRow.avwap3xAlarmId && openRow.avwap3xAlarmId!==al.id) || (openRow.side === 'SHORT' ? !ev3.l3Vis : !ev3.h3Vis)) continue;
         const quote = avwapQuotes.get(sym);
         const now = Date.now();
         const closePrice = PusulaAvwap3xSim.price(quote, openRow.side, false, now);
@@ -39256,10 +39326,6 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
 
     // Alarm sesi SADECE gerçekten yeni işlem/alım emri verildiğinde çalar (tarama tekrarlarında çalmaz)
     for (const { h, ev, trade } of placedOrders) {
-      const armedRowAlarms = (state.alarms || []).filter(a =>
-        a && a.status === 'active' && a.aiMonitor &&
-        normPairKey(a.sym) === normPairKey(h.sym) && (!a.radarAlarmId || a.radarAlarmId === al.id)
-      );
       const orderDedupKey = `order:${trade.id}:${trade.buyCount || 1}`;
       if (!aiNotifiedKeys.has(orderDedupKey)) {
         aiNotifiedKeys.add(orderDedupKey);
@@ -39282,20 +39348,10 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
           : `${trade.side === 'SHORT' ? 'Short' : 'Long'} Giriş Emri Verildi`;
         const orderDesc = `${orderLabel} · ${al.desc || al.name || 'Bot'}`;
         const notifyEv = avwap3x ? {...ev, rrPlan: {...ev.rrPlan, entry:trade.entry, entryStr:fmtAiPrice(trade.entry),
-          sl:trade.stop, slStr:fmtAiPrice(trade.stop), tp1:trade.tp1, tp1Str:fmtAiPrice(trade.tp1),
-          rr:(Math.abs(trade.tp1-trade.entry)/Math.abs(trade.entry-trade.stop)).toFixed(2)}} : ev;
-        const soundOn = al.notify?.sound !== false;
-        const popOn = al.notify?.pop !== false;
-        if (soundOn && al.notify?.tone && typeof playAlarmSound === 'function') {
-          try { playAlarmSound(al.notify.tone, Number(al.notify.dur || 5)); } catch (_) {}
-        }
-        if (armedRowAlarms.length) {
-          for (const ra of armedRowAlarms) {
-            broadcastAllDevicesAlarm(ra.name || al.name, h.sym, ra.message || orderDesc, notifyEv, ra.id, { playSound: soundOn, popup: popOn, simulationOnly: avwap3x });
-          }
-        } else {
-          broadcastAllDevicesAlarm(al.name, h.sym, orderDesc, notifyEv, `${trade.id}_b${trade.buyCount || 1}`, { playSound: soundOn, popup: popOn, simulationOnly: avwap3x });
-        }
+          sl:trade.stop, slStr:fmtAiPrice(trade.stop), tp1:trade.tp1, tp1Str:trade.tp1==null?'—':fmtAiPrice(trade.tp1),
+          rr:trade.tp1==null?'—':(Math.abs(trade.tp1-trade.entry)/Math.abs(trade.entry-trade.stop)).toFixed(2)}} : ev;
+        broadcastAllDevicesAlarm(al.name,h.sym,orderDesc,notifyEv,`${trade.id}_b${trade.buyCount || 1}`,
+          {notify:al.notify || defaultAlarmNotification(),tf:trade.tf,price:trade.entry,simulationOnly:avwap3x});
       }
     }
     if (al.hits.length > 0 && al.active) {
@@ -39304,6 +39360,12 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         const topHit = al.hits[0];
         const hitSyms = al.hits.slice(0, 3).map(x => x.sym).join(', ') + (al.hits.length > 3 ? ` +${al.hits.length - 3}` : '');
         const radarEvId = `radar_${al.id}_${topHit?.sym || 'all'}_${Math.floor(Date.now() / 300000)}`;
+        if (!aiNotifiedKeys.has(radarEvId)) {
+          aiNotifiedKeys.add(radarEvId);
+          const price=parsePriceNumber(topHit?.priceStr);
+          const payload={eventId:radarEvId,sym:topHit.sym,title:al.name || 'Tarama Alarmı',body:hitSyms+' · '+(al.desc || '')};
+          notifySavedRadarSettings(payload,al.notify || defaultAlarmNotification(),al.tf || curTf.k,price);
+        }
         window.pcLogAlarmCenterEvent?.({
           sym: topHit?.sym || (al.quote || 'USDT'),
           tf: avwap3x ? PusulaAvwap3xSim.frameKey : (al.tf || curTf.k),
@@ -39320,7 +39382,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   }
 
   // Two-Stage Parallel Scanner: Liquidity Pre-Filter + TTL Cache + In-Flight Lock + Concurrency Pool
-  const radarInFlight = new Map();
+  const radarInFlight = new Map(), radarRescanPending = new Set();
   const radarSeriesCache = new Map();
   const RADAR_CACHE_TTL_MS = 20000;
 
@@ -40400,8 +40462,8 @@ export default {
     }
 
     const stop = fillPlan?.stop ?? (Number.isFinite(rrSl) ? rrSl : Number((isShort ? curPrice * 1.02 : curPrice * 0.98).toFixed(dec)));
-    const tp1 = fillPlan?.tp1 ?? (Number.isFinite(rrTp1) ? rrTp1 : Number((isShort ? curPrice * 0.97 : curPrice * 1.03).toFixed(dec)));
-    const tp2 = fillPlan?.tp2 ?? (Number.isFinite(rrTp2) ? rrTp2 : Number((isShort ? curPrice * 0.945 : curPrice * 1.055).toFixed(dec)));
+    const tp1 = fillPlan ? fillPlan.tp1 : (Number.isFinite(rrTp1) ? rrTp1 : Number((isShort ? curPrice * 0.97 : curPrice * 1.03).toFixed(dec)));
+    const tp2 = fillPlan ? fillPlan.tp2 : (Number.isFinite(rrTp2) ? rrTp2 : Number((isShort ? curPrice * 0.945 : curPrice * 1.055).toFixed(dec)));
     const qty = ADD_NOTIONAL / curPrice;
     const riskCash = Math.max(0, Math.abs(curPrice - stop) * qty);
     const tradeRisk = curPrice > 0 ? (Math.abs(curPrice - stop) / curPrice) * 100 : 2;
@@ -40415,6 +40477,7 @@ export default {
       source: 'ai_sim',
       botTag: radarAl?.bot ? radarAl.bot : (radarAl?.name ? String(radarAl.name).trim().slice(0, 10) : 'ARSI'),
       sym,
+      ...(radarAl?.id ? {radarAlarmId:radarAl.id} : {}),
       tf: avwap3x ? PusulaAvwap3xSim.frameKey : (hit?.autoTfK || radarAl?.tf || curTf?.k || '15d'),
       side: sideStr,
       status: 'open',
@@ -40424,7 +40487,8 @@ export default {
       ...(avwap3x ? {
         avwap3xEntryQuote: avwap3xQuoteInfo(bookQuote), avwap3xSignalPrice: parsePriceNumber(hit.signalClose ?? aiEv?.rrPlan?.entry),
         avwap3xLeverage: risk.x, avwap3xMargin: risk.margin, avwap3xMarginRemaining: risk.margin,
-        avwap3xAiScore: aiEv?.score ?? null, avwap3xgFlow: hit.avwap3xgFlow || null
+        avwap3xAiScore: aiEv?.score ?? null, avwap3xgFlow: hit.avwap3xgFlow || null,
+        ...(radarAl.id ? {avwap3xAlarmId:radarAl.id,avwap3xStrategy:getAvwap3xSettings(radarAl)} : {})
       } : {}),
       stop,
       target: tp1,
@@ -40455,8 +40519,8 @@ export default {
       accountRisk,
       aiGrade: aiEv?.grade || 'A',
       aiConfidence: conf,
-      note: avwap3x ? `AVWAP-3XG · ${sideStr} ${risk.x}x · Teminat ${risk.margin} USDT · Pozisyon ${risk.notional} USDT · AI ${aiEv?.score ?? '—'}/100 · TP1:${fmtAiPrice(tp1)} / TP2:${fmtAiPrice(tp2)}` :
-        `AI ${aiEv?.grade || 'A'} (%${conf}) · 1/${MAX_AI_BUYS} Alım · TP1:${fmtAiPrice(tp1)} / TP2:${fmtAiPrice(tp2)}`
+      note: avwap3x ? `AVWAP-3XG · ${sideStr} ${risk.x}x · Teminat ${risk.margin} USDT · Pozisyon ${risk.notional} USDT · AI ${aiEv?.score ?? '—'}/100 · TP1:${tp1==null?'—':fmtAiPrice(tp1)} / TP2:${tp2==null?'—':fmtAiPrice(tp2)}` :
+        `AI ${aiEv?.grade || 'A'} (%${conf}) · 1/${MAX_AI_BUYS} Alım · TP1:${tp1==null?'—':fmtAiPrice(tp1)} / TP2:${tp2==null?'—':fmtAiPrice(tp2)}`
     };
     trade._orderPlaced = true;
     trade._orderType = 'open';
@@ -40491,6 +40555,9 @@ export default {
         if (currentPnl !== row.pnl) { row.pnl = currentPnl; changed = true; }
         continue;
       }
+      const customAvwap = avwap3x && Boolean(row.avwap3xStrategy);
+      const partialOnly = customAvwap && row.avwapTpMode==='tp1_1_pure';
+      const exitFee = (fill, units) => (customAvwap ? row.entry * row.avwapFeeFrac : fill * .001) * units;
       const hasTwoTargets = Number.isFinite(row.tp1) && Number.isFinite(row.tp2) && (isShort ? row.tp2 < row.tp1 : row.tp2 > row.tp1);
       const calcPnl = (p, q) => isShort ? (row.entry - p) * q : (p - row.entry) * q;
 
@@ -40530,11 +40597,12 @@ export default {
       }
 
       // Parçalı Kâr 1 (TP1): %50 pozisyonu kârda kapat, stop'u maliyete çek, kalan %50 için TP2'yi hedefle
-      const hitTp1Only = hasTwoTargets && !row.tp1Taken && (isShort ? (liveP <= row.tp1 && liveP > row.tp2) : (liveP >= row.tp1 && liveP < row.tp2));
+      const hitTp1Only = (hasTwoTargets || partialOnly) && !row.tp1Taken && Number.isFinite(row.tp1) &&
+        (isShort ? (liveP <= row.tp1 && (partialOnly || liveP > row.tp2)) : (liveP >= row.tp1 && (partialOnly || liveP < row.tp2)));
       if (hitTp1Only) {
         const halfQty = qty * 0.5;
         const partFill = avwap3x ? liveP : row.tp1;
-        const partFee = (partFill * halfQty) * 0.001;
+        const partFee = exitFee(partFill, halfQty);
         const partPnl = Number((calcPnl(partFill, halfQty) - partFee).toFixed(2));
         if (avwap3x) {
           row.avwap3xPartialFill = { price: partFill, ...avwap3xQuoteInfo(bookQuote) };
@@ -40544,10 +40612,10 @@ export default {
         row.qty = qty - halfQty;
         row.value = Number((Number(row.value || 100) * 0.5).toFixed(2));
         row.tp1Taken = true;
-        row.stop = isShort ? Math.min(Number(row.stop || row.entry), row.entry) : Math.max(Number(row.stop || 0), row.entry);
+        if (!partialOnly) row.stop = isShort ? Math.min(Number(row.stop || row.entry), row.entry) : Math.max(Number(row.stop || 0), row.entry);
         row.target = row.tp2;
         row.pnl = Number((row.realizedPartialPnl + calcPnl(liveP, row.qty)).toFixed(2));
-        const partialNote = `TP1 Alındı (+$${partPnl.toFixed(2)}) · ${row.side || 'LONG'} · SL→Maliyet · Hedef TP2:${fmtAiPrice(row.tp2)}`;
+        const partialNote = `TP1 Alındı (+$${partPnl.toFixed(2)}) · ${row.side || 'LONG'} · ${partialOnly ? 'Kalan yarı: #3 karşıt sinyal / koruma stopu' : 'SL→Maliyet · Hedef TP2:'+fmtAiPrice(row.tp2)}`;
         row.note = avwap3x && row.note ? row.note + ' | ' + partialNote : partialNote;
         changed = true;
         if (typeof toast === 'function') toast(`💰 Parçalı Kâr (TP1): ${sym} (${row.side || 'LONG'}) %50 kapandı (+$${partPnl.toFixed(2)}) · SL maliyete çekildi`);
@@ -40555,7 +40623,7 @@ export default {
       }
 
       // TP1 alındıktan sonra kalan %50 pozisyonda kârda 1.1x ATR Trailing Stop takibi
-      if (row.tp1Taken && row.botTag !== 'AVWAP-CZF') {
+      if (row.tp1Taken && !partialOnly && row.botTag !== 'AVWAP-CZF') {
         const tAtr = Number(row.atr) > 0 ? Number(row.atr) : (row.entry * 0.015);
         if (!isShort) {
           row.bestPrice = Math.max(Number(row.bestPrice || row.entry), liveP);
@@ -40573,12 +40641,12 @@ export default {
           }
         }
       }
-      const finalTarget = hasTwoTargets ? row.tp2 : row.target;
+      const finalTarget = partialOnly ? null : (hasTwoTargets ? row.tp2 : row.target);
       const hitFinal = Number.isFinite(finalTarget) && (isShort ? liveP <= finalTarget : liveP >= finalTarget);
       const hitStop = Number.isFinite(row.stop) && (isShort ? liveP >= row.stop : liveP <= row.stop);
       if (hitFinal) {
         const fill = avwap3x ? liveP : finalTarget;
-        const remPnl = calcPnl(fill, qty) - (fill * qty) * 0.001;
+        const remPnl = calcPnl(fill, qty) - exitFee(fill, qty);
         row.status = 'closed';
         row.reason = 'target';
         if (avwap3x) row.avwap3xExitQuote = avwap3xQuoteInfo(bookQuote);
@@ -40589,7 +40657,7 @@ export default {
         notifyAiSimTradeClosed(row);
       } else if (hitStop) {
         const fill = avwap3x ? liveP : row.stop;
-        const remPnl = calcPnl(fill, qty) - (fill * qty) * 0.001;
+        const remPnl = calcPnl(fill, qty) - exitFee(fill, qty);
         row.status = 'closed';
         row.reason = 'stop';
         if (avwap3x) row.avwap3xExitQuote = avwap3xQuoteInfo(bookQuote);
@@ -40630,15 +40698,17 @@ export default {
   function notifyAiSimTradeClosed(trade) {
     if (!trade || !trade.sym) return null;
     const sym = String(trade.sym).toUpperCase();
+    const origin=radarAlarms.find(al=>al.id===(trade.radarAlarmId || trade.avwap3xAlarmId));
     const isTarget = trade.reason === 'target' || Number(trade.pnl) >= 0;
     const pnl = Number(trade.pnl || 0);
     const pnlBasis = Number(trade.avwap3xMargin) || trade.value;
     const pnlPct = pnlBasis > 0 ? (pnl / pnlBasis) * 100 : 0;
     const sign = pnl >= 0 ? '+' : '-';
     const durTxt = trade.entryAt && trade.t ? fmtTradeDuration(trade.t - trade.entryAt) : '—';
-    const title = isTarget
+    const exitTitle = isTarget
       ? `🎯 İşlem Kapandı (HEDEF) · ${sym} (${sign}$${Math.abs(pnl).toFixed(2)})`
       : `⛔ İşlem Kapandı (STOP) · ${sym} (${sign}$${Math.abs(pnl).toFixed(2)})`;
+    const title=trade.botTag==='AVWAP-3X' ? 'Test Et · '+exitTitle : exitTitle;
     const body = `Giriş: ${fmtAiPrice(trade.entry)} → Çıkış: ${fmtAiPrice(trade.exit)} · K/Z: ${sign}$${Math.abs(pnl).toFixed(2)} (${pnlPct >= 0 ? '+' : ''}${pnlPct.toFixed(2)}%) · Büyüklük: $${Number(trade.value || 100).toFixed(0)} · Süre: ${durTxt}`;
     const payload = {
       id: 'close_' + (trade.id || Date.now()),
@@ -40660,7 +40730,8 @@ export default {
     };
     try { aiAlarmBC?.postMessage(payload); } catch (_) {}
     try { appStorage.setItem(AI_ALARM_STORAGE_KEY, JSON.stringify(payload)); } catch (_) {}
-    try {
+    if (origin) notifySavedRadarSettings(payload,origin.notify || defaultAlarmNotification(),trade.tf,trade.exit);
+    else if (!trade.radarAlarmId && !trade.avwap3xAlarmId && trade.botTag!=='AVWAP-3X') try {
       if (aiBridgeCfg?.devOn !== false && typeof systemAlarmNotification === 'function') {
         void systemAlarmNotification(title, body, { id: payload.id, sym, notify: { sound: false } });
       }
@@ -40675,7 +40746,7 @@ export default {
     updateRightRailAlarmBadge(true);
     if (typeof toast === 'function') toast(`${title} · ${body}`);
     window.__pcLastTradeCloseNotification = payload;
-    if (trade.botTag !== 'AVWAP-3X' && typeof dispatchExternalBridgeChannels === 'function') {
+    if (!trade.radarAlarmId && trade.botTag !== 'AVWAP-3X' && typeof dispatchExternalBridgeChannels === 'function') {
       void dispatchExternalBridgeChannels(payload);
     }
     return payload;
@@ -40814,7 +40885,7 @@ export default {
         const metOk = !hasMet || (metRes.ok && (hasCondRule(al.metricRule) || matchesAllowedCond(metRes.dir, metRes.dir, al.metricConds)));
         const datOk = !hasDat || (datRes.ok && (hasCondRule(al.dataRule) || matchesAllowedCond(datRes.dir, datRes.dir, al.dataConds)));
         const ok = (!study || indRes.ok) && metOk && datOk;
-        if (!ok) return null;
+        if (!ok && !isAvwap3xBot) return null;
 
         if (isAvwap3xBot) {
           const h = {
@@ -40825,10 +40896,13 @@ export default {
             metricDir: metRes.dir, metricText: metRes.text,
             dataDir: datRes.dir, dataText: datRes.text,
             specialOk: evalSpecialCondition(al, closed, frame),
-            volumeEntryEligible: eligible.has(market.s), signalClose: candle.c,
+            volumeEntryEligible: ok && eligible.has(market.s), signalClose: candle.c,
             avwap3xgFlow: PusulaAvwap3xSim.flowDeltas(closed),
-            avwap3xSnap: runAvwap3xCore(closed, getAvwap3xSettings())
+            avwap3xSnap: runAvwap3xCore(closed, getAvwap3xSettings(al))
           };
+          const openRow=(state.journal||[]).find(row=>row?.source==='ai_sim' && row.status==='open' &&
+            row.botTag==='AVWAP-3X' && row.sym===market.s && row.avwap3xAlarmId===al.id);
+          if (openRow?.avwap3xStrategy) h.avwap3xExitEval=runAvwap3xCore(closed, openRow.avwap3xStrategy).lastEval;
           h.rrPlan = evaluateAvwap3xRadarRow(h, al).rrPlan;
           return h;
         }
@@ -41010,7 +41084,10 @@ export default {
         else { avwapRadarScanStates.delete(al.id); refreshAvwapRadarWidgets(); }
       }
       radarInFlight.delete(al.id);
-      if (isAvwap3xBot && runEpoch!==avwap3xgRunEpoch && avwap3xgAllowed() && radarAlarms.includes(al) && al.active) {
+      if (radarRescanPending.delete(al.id)) {
+        const latest=radarAlarms.find(row=>row.id===al.id);
+        if (latest?.active && !latest.expired) setTimeout(()=>evaluateRadarAlarm(latest),0);
+      } else if (isAvwap3xBot && runEpoch!==avwap3xgRunEpoch && avwap3xgAllowed() && radarAlarms.includes(al) && al.active) {
         setTimeout(()=>evaluateRadarAlarm(al),0);
       }
     }
@@ -41040,7 +41117,7 @@ export default {
     nameInput.value = '';
     const aiChk = $('#scanAlarmAiCheck');
     const descIn = $('#scanAlarmDescInput');
-    if (aiChk) aiChk.checked = true;
+    if (aiChk) {aiChk.checked = true;aiChk.closest('label').hidden=Boolean(elBot?.value);}
     if (descIn) {
       descIn.dataset.userEdited = '0';
       descIn.value = '';
@@ -41066,45 +41143,19 @@ export default {
       });
       $('#scNmTestSound')?.addEventListener('click', () => {
         if (typeof playAlarmSound === 'function') {
-          playAlarmSound($('#scNmTone')?.value || 'double', Number($('#scNmDur')?.value || 5));
+          playAlarmSound($('#scNmTone')?.value || 'double', Number($('#scNmDur')?.value || 5), true);
         }
       });
     }
     const isAv3 = (elBot?.value || '') === 'AVWAP-3X';
-    if ($('#scNmAvwap3xBox')) {
-      $('#scNmAvwap3xBox').hidden = !isAv3;
-      if (isAv3) {
-        const cfg = typeof getAvwap3xSettings === 'function' ? getAvwap3xSettings() : { len1:17, len2:50, len3:100, feePct:0.10, tpMode:'pure' };
-        if ($('#scNmAv3Len1')) $('#scNmAv3Len1').value = cfg.len1;
-        if ($('#scNmAv3Len2')) $('#scNmAv3Len2').value = cfg.len2;
-        if ($('#scNmAv3Len3')) $('#scNmAv3Len3').value = cfg.len3;
-        if ($('#scNmAv3Fee')) $('#scNmAv3Fee').value = cfg.feePct;
-        if ($('#scNmAv3TpMode')) $('#scNmAv3TpMode').value = cfg.tpMode || 'pure';
-      }
-    }
-    const defs = typeof window.pcGetAlarmDefaults === 'function' ? window.pcGetAlarmDefaults() : {};
-    const dn = defs.notify || {};
-    const dr = dn.routes || {};
-    const openEnd = defs.openEnded !== false;
-    if ($('#scNmOpenEnded')) $('#scNmOpenEnded').checked = openEnd;
-    if ($('#scNmExpWrap')) $('#scNmExpWrap').hidden = openEnd;
-    if ($('#scNmExpires')) {
-      const expD = new Date(Date.now() + 30 * 864e5);
-      const pad = n => String(n).padStart(2, '0');
-      $('#scNmExpires').value = `${expD.getFullYear()}-${pad(expD.getMonth()+1)}-${pad(expD.getDate())}T${pad(expD.getHours())}:${pad(expD.getMinutes())}`;
-    }
-    if ($('#scNmPop')) $('#scNmPop').checked = dn.pop !== false;
-    if ($('#scNmSound')) $('#scNmSound').checked = dn.sound !== false;
-    if ($('#scNmTone')) $('#scNmTone').value = dn.tone || 'double';
-    if ($('#scNmDur')) $('#scNmDur').value = String(dn.dur || '5');
-    if ($('#scNmDesk')) $('#scNmDesk').checked = dn.desktop !== false;
-    if ($('#scNmPhone')) $('#scNmPhone').checked = Boolean(dr.phone);
-    if ($('#scNmTelegram')) $('#scNmTelegram').checked = Boolean(dr.telegram);
-    if ($('#scNmEmail')) $('#scNmEmail').checked = Boolean(dr.email);
-    if ($('#scNmDiscord')) $('#scNmDiscord').checked = Boolean(dr.discord);
-    if ($('#scNmHook')) $('#scNmHook').checked = Boolean(dn.hook);
-    if ($('#scNmHookUrl')) $('#scNmHookUrl').value = dn.hookUrl || '';
-    if ($('#scNmHookWrap')) $('#scNmHookWrap').hidden = !Boolean(dn.hook);
+    $('#scNmAvwap3xBox').hidden=!isAv3;
+    if (isAv3) radarStrategyForm('scNm',getAvwap3xSettings());
+    const defs=window.pcGetAlarmDefaults();
+    $('#scNmOpenEnded').checked=defs.openEnded!==false;
+    $('#scNmExpWrap').hidden=$('#scNmOpenEnded').checked;
+    $('#scNmExpires').value=pcFmtDatetimeLocal(defs.expiresAt);
+    writeRadarDelivery('scNm',defs.notify || {},elBot?.value);
+    radarFormError('scNm');
     if (isAv3 && !nameInput.value) nameInput.value = 'AVWAP-3XG';
     nameModal.hidden = false;
     setTimeout(() => nameInput.focus(), 30);
@@ -41113,11 +41164,21 @@ export default {
   function confirmCreateAlarm() {
     const rawName = (nameInput?.value || '').trim();
     if (!rawName) {
-      nameInput?.focus();
+      radarFormError('scNm','Bir alarm adı girin.',nameInput);
       scanBlink2(nameInput);
       return;
     }
-    if (nameModal) nameModal.hidden = true;
+    const bot=elBot?.value || '';
+    const fields=readRadarAlarmDelivery('scNm',bot);
+    if (fields.error) { $('[data-scnm-tab="ayarlar"]').click();radarFormError('scNm',fields.error,fields.field);return; }
+    if (!fields.openEnded && (!Number.isFinite(fields.expiresAt) || fields.expiresAt<=Date.now())) {
+      $('[data-scnm-tab="ayarlar"]').click();
+      radarFormError('scNm','Gelecekte bir bitiş zamanı seçin.', $('#scNmExpires'));return;
+    }
+    if (bot==='AVWAP-3X' && $$('#scNmAvwap3xBox input').some(input=>!input.checkValidity())) {
+      $('[data-scnm-tab="genel"]').click();radarStrategyForm('scNm');return;
+    }
+    const cfg=bot==='AVWAP-3X' ? radarStrategyForm('scNm') : null;
     const exVal = elEx.value;
     const listRaw = elList.value;
     const tfVal = elTf.value;
@@ -41168,47 +41229,14 @@ export default {
       spFn2Lbl: elSpFn2?.value === 'custom:' ? (String(elSpVal?.value || '').trim() + (SP_PCT_OPS.has(elSpOp?.value) ? '%' : SP_LOOKBACK_OPS.has(elSpOp?.value) ? 'm' : '')) : (elSpFn2?.value ? (elSpFn2.selectedOptions[0]?.textContent || '') : ''),
       triggeredCount: 0,
       hits: [],
-      ...(typeof window.pcGetAlarmDefaults === 'function' ? window.pcGetAlarmDefaults() : {}),
-      openEnded: $('#scNmOpenEnded') ? Boolean($('#scNmOpenEnded').checked) : true,
-      expiresAt: ($('#scNmOpenEnded') && !$('#scNmOpenEnded').checked)
-        ? (Number.isFinite(new Date($('#scNmExpires')?.value || '').getTime()) ? new Date($('#scNmExpires').value).getTime() : (Date.now() + 30 * 864e5))
-        : null,
-      notify: {
-        pop: $('#scNmPop') ? Boolean($('#scNmPop').checked) : true,
-        sound: $('#scNmSound') ? Boolean($('#scNmSound').checked) : true,
-        tone: $('#scNmTone')?.value || 'double',
-        dur: String($('#scNmDur')?.value || '5'),
-        desktop: $('#scNmDesk') ? Boolean($('#scNmDesk').checked) : true,
-        hook: Boolean($('#scNmHook')?.checked),
-        hookUrl: Boolean($('#scNmHook')?.checked) ? ($('#scNmHookUrl')?.value || '').trim() : '',
-        routes: {
-          phone: Boolean($('#scNmPhone')?.checked),
-          desktop: $('#scNmDesk') ? Boolean($('#scNmDesk').checked) : true,
-          telegram: Boolean($('#scNmTelegram')?.checked),
-          email: Boolean($('#scNmEmail')?.checked),
-          discord: Boolean($('#scNmDiscord')?.checked),
-          hook: Boolean($('#scNmHook')?.checked)
-        }
-      },
-      ...(elBot?.value === 'AVWAP-3X' ? {
-        avwap3xCfg: {
-          len1: Math.max(2, Number($('#scNmAv3Len1')?.value) || 17),
-          len2: Math.max(2, Number($('#scNmAv3Len2')?.value) || 50),
-          len3: Math.max(2, Number($('#scNmAv3Len3')?.value) || 100),
-          feePct: Math.max(0, Number($('#scNmAv3Fee')?.value) || 0.10),
-          tpMode: $('#scNmAv3TpMode')?.value || 'pure'
-        }
-      } : {})
+      trigger:window.pcGetAlarmDefaults()?.trigger,
+      ...fields,
+      ...(cfg ? {avwap3xCfg:cfg} : {})
     };
-    if (al.avwap3xCfg) {
-      if ($('#scAvwap3xLen1Inp')) { $('#scAvwap3xLen1Inp').value = al.avwap3xCfg.len1; $('#scAvwap3xLen1Inp').dispatchEvent(new Event('change')); }
-      if ($('#scAvwap3xLen2Inp')) { $('#scAvwap3xLen2Inp').value = al.avwap3xCfg.len2; $('#scAvwap3xLen2Inp').dispatchEvent(new Event('change')); }
-      if ($('#scAvwap3xLen3Inp')) { $('#scAvwap3xLen3Inp').value = al.avwap3xCfg.len3; $('#scAvwap3xLen3Inp').dispatchEvent(new Event('change')); }
-      if ($('#scAvwap3xFeePctInp')) { $('#scAvwap3xFeePctInp').value = al.avwap3xCfg.feePct; $('#scAvwap3xFeePctInp').dispatchEvent(new Event('change')); }
-      if ($('#scAvwap3xTpModeSel')) { $('#scAvwap3xTpModeSel').value = al.avwap3xCfg.tpMode; $('#scAvwap3xTpModeSel').dispatchEvent(new Event('change')); }
-    }
-    radarAlarms.unshift(al);
-    saveRadarAlarms();
+    const next=[al,...radarAlarms];
+    if (!saveRadarAlarms(next)) { radarFormError('scNm','Alarm kaydedilemedi.');return; }
+    radarAlarms=next;
+    if (nameModal) nameModal.hidden=true;
     renderRadarAlarms();
     window.pcRefreshAlarmCenter?.();
     evaluateRadarAlarm(al);
@@ -41223,15 +41251,22 @@ export default {
     },
     list: () => radarAlarms.slice(),
     get: (id) => radarAlarms.find(x => x.id === id) || null,
+    strategy:getAvwap3xSettings,
     update: (id, patch) => {
-      const al = radarAlarms.find(x => x.id === id);
-      if (!al || !patch) return false;
-      Object.assign(al, patch);
-      if (al.bot === 'AVWAP-3X') al.tf = PusulaAvwap3xSim.frameKey;
-      saveRadarAlarms();
+      const index=radarAlarms.findIndex(x=>x.id===id);
+      if (index<0 || !patch) return false;
+      const old=radarAlarms[index], updated={...old,...patch};
+      if (updated.bot === 'AVWAP-3X') updated.tf=PusulaAvwap3xSim.frameKey;
+      const next=radarAlarms.slice();
+      next[index]=updated;
+      if (!saveRadarAlarms(next)) return false;
+      radarAlarms=next;
       renderRadarAlarms();
       window.pcRefreshAlarmCenter?.();
-      if (al.active !== false && !al.expired) evaluateRadarAlarm(al);
+      if (updated.active && !updated.expired) {
+        if (radarInFlight.has(id)) radarRescanPending.add(id);
+        else void evaluateRadarAlarm(updated);
+      }
       return true;
     },
     activeCount: () => radarAlarms.filter(a => a && a.active !== false && !a.expired).length,
@@ -49159,7 +49194,7 @@ window.__pcMobBridge = {
   }, { passive: false });
   let lastTouchEnd = 0;
   document.addEventListener('touchend', e => {
-    if (e.target.closest('#cw,input,textarea,select,#profStudioRoot,#j-clear-all-btn,#jClearConfirmModal,#scAvwap3xgRisk,#fdMorePop,#fdTplPop,#drawSetModal,#alertPop,[data-mact=profile]')) return;
+    if (e.target.closest('#cw,input,textarea,select,#profStudioRoot,#j-clear-all-btn,#jClearConfirmModal,#scAvwap3xgRisk,#fdMorePop,#fdTplPop,#drawSetModal,#alertPop,#scanAlarmNameModal,#pcRadarAlarmEditDlg,#scanAlarmsGrid,[data-mact=profile]')) return;
     const now = Date.now();
     if (now - lastTouchEnd <= 280) e.preventDefault();
     lastTouchEnd = now;

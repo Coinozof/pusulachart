@@ -201,3 +201,43 @@ test('the selected floor is checked even when a caller tries to open directly; s
   env.avwap3xgAllowed=()=>true;
   assert.equal(open(97).avwap3xAiScore,97);
 });
+
+test('independent strategy overrides include zero commission and actual net target modes', () => {
+  const a=sim.strategy({len1:8,len2:18,feePct:0,tpMode:'net_2'});
+  const b=sim.strategy({len1:30,feePct:.24,tpMode:'pure'});
+  assert.deepEqual(a,{len1:8,len2:18,len3:100,feePct:0,tpMode:'net_2'});
+  assert.deepEqual(b,{len1:30,len2:50,len3:100,feePct:.24,tpMode:'pure'});
+  for (const side of ['LONG','SHORT']) {
+    const q=quote({bid:100,ask:100});
+    const entry=(mode, fee)=>sim.entry([], 'BTCUSDT.P',side,q,100,{avwapTpMode:mode,avwapFeeFrac:fee},asNumber,now);
+    assert.equal(entry('pure',0).tp1,null);
+    assert.equal(entry('net_2',.0024).tp1, side==='LONG'?102.24:97.76);
+    assert.equal(entry('net_2',.0024).tp2,null);
+    assert.equal(entry('tp1_1_pure',0).tp1,side==='LONG'?101:99);
+    assert.equal(entry('protected',0).tp1,side==='LONG'?102.7:97.3);
+  }
+});
+
+test('saved TP mode and commission settle new paper trades without rewriting older positions', () => {
+  const open = (mode,fee,sym='BTCUSDT.P')=>({source:'ai_sim',sym,status:'open',botTag:'AVWAP-3X',side:'LONG',
+    entry:100,entryAt:now-10000,qty:1,value:100,stop:98,
+    target:mode==='pure'?null:101,tp1:mode==='pure'?null:101,tp2:null,
+    avwap3xStrategy:sim.strategy({tpMode:mode,feePct:fee*100}),avwapTpMode:mode,avwapFeeFrac:fee});
+  const q=price=>new Map([['BTCUSDT.P',quote({bid:price,ask:price+.01})]]);
+  const pure=open('pure',0);
+  const p=harness([pure]);
+  p.window.pcUpdateAiSimTrades({},q(104),true);
+  assert.equal(pure.status,'open');
+  const whole=open('net_1',.001);
+  harness([whole]).window.pcUpdateAiSimTrades({},q(102),true);
+  assert.equal(whole.status,'closed');
+  assert.equal(whole.pnl,1.9);
+  const half=open('tp1_1_pure',0);
+  const h=harness([half]);
+  h.window.pcUpdateAiSimTrades({},q(102),true);
+  assert.equal(half.qty,.5);
+  assert.equal(half.stop,98);
+  h.window.pcUpdateAiSimTrades({},q(97),true);
+  assert.equal(half.status,'closed');
+  assert.equal(half.pnl,-.5);
+});
