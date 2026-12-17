@@ -1111,7 +1111,164 @@ def mobile_app_update_preserves_profile(browser, devices):
     print("PASS mobile release upgrade preserves signed-in token, device data, cloud workspace and profile name/color")
 
 
+def instrument_news_and_drawings(page):
+    source = (Path(__file__).resolve().parents[2] / "index.html").read_text()
+    marker = "accountWorkspace.canApplyAutomatically(()=>"
+    helpers = """window.chartUiTest={showAlertPop,drawingsOf,
+      ready:()=>bars.length>0 && L.pw>100,
+      selected:()=>selectedDrawId, select:id=>{ selectedDrawId=id; renderFloatBar(); },
+      hlinePoint:()=>{
+        setTool('hline');
+        const r=cv.getBoundingClientRect();
+        return [r.left+L.pw*.48,r.top+L.mainH*.45];
+      },
+      lockedLinePoint:()=>{
+        const r=cv.getBoundingClientRect();
+        const x=L.pw*.52, y=scale.y(drawingsOf().find(d=>d.id===selectedDrawId).pts[0].p);
+        return [r.left+(L.ox||0)+x,r.top+y,hitDrawingAt(x,y).id];
+      },
+      addFixtures:()=>{
+        const t=bars.at(-8).t, p=44000;
+        const row=(id,type,pts)=>({id,type,pts,style:makeDrawStyle(type)});
+        applyDrawings([...drawingsOf(),
+          row('fixture-text','text',[{t,p}]),
+          row('fixture-rect','rect',[{t,p},{t:t+curTf.ms*4,p:p+50}]),
+          row('fixture-vline','vline',[{t,p}])]);
+      }};
+"""
+    html = source.replace(marker, helpers + marker, 1)
+    page.route(URL, lambda route: route.fulfill(status=200, content_type="text/html; charset=utf-8", body=html))
+
+
+def news_popup_holds_on_hover(browser, devices):
+    page = browser.new_page(viewport={"width": 1366, "height": 820}, locale="tr-TR", service_workers="block")
+    page.route("**/*", lambda r: r.continue_() if r.request.url.startswith(URL) else r.abort())
+    page.route_web_socket("**/*", lambda ws: None)
+    instrument_news_and_drawings(page)
+    page.goto(URL, wait_until="domcontentloaded")
+    pop = page.locator("#alertPop")
+    page.evaluate("""() => chartUiTest.showAlertPop({mode:'news', title:'İlk haber',
+        badge:'Haber', badgeCol:'#f00', durationMs:1200})""")
+    pop.hover()
+    expect(page.locator("#apTimerLbl")).to_have_text("Duraklatıldı")
+    expect(page.locator("#apBar")).to_have_css("animation-play-state", "paused")
+    page.evaluate("""() => chartUiTest.showAlertPop({mode:'cal-release', title:'Takvim',
+        badge:'Takvim', badgeCol:'#f00', durationMs:1200})""")
+    page.wait_for_timeout(1350)
+    expect(page.locator("#apTitle")).to_have_text("İlk haber")
+    page.mouse.move(6, 6)
+    expect(page.locator("#apBar")).to_have_css("animation-play-state", "running")
+    expect(page.locator("#apTitle")).to_have_text("Takvim")
+    pop.hover()
+    expect(pop).not_to_be_visible()
+    page.mouse.move(6, 6)
+    page.evaluate("""() => chartUiTest.showAlertPop({mode:'news', title:'İkinci haber',
+        badge:'Haber', badgeCol:'#f00', durationMs:1200})""")
+    pop.hover()
+    page.click("#apCloseBtn")
+    expect(pop).not_to_be_visible()
+    # The existing preview uses the same behavior even though it isn't an unread alert.
+    page.evaluate("document.querySelector('#newsTestBtn').click()")
+    pop.hover()
+    expect(page.locator("#apTimerLbl")).to_have_text("Duraklatıldı")
+    page.click("#apCloseBtn")
+    expect(pop).not_to_be_visible()
+    page.context.close()
+    phone = browser.new_page(**devices["iPhone 13"], service_workers="block")
+    phone.route("**/*", lambda r: r.continue_() if r.request.url.startswith(URL) else r.abort())
+    phone.route_web_socket("**/*", lambda ws: None)
+    instrument_news_and_drawings(phone)
+    phone.goto(URL, wait_until="domcontentloaded")
+    phone.evaluate("""() => chartUiTest.showAlertPop({mode:'news', title:'Mobil haber',
+        badge:'Haber', badgeCol:'#f00', durationMs:1000})""")
+    phone.locator("#apBadge").tap()
+    expect(phone.locator("#alertPop")).not_to_be_visible()
+    phone.context.close()
+    print("PASS news hover pauses the timer and progress beyond expiration, queues alerts, resumes, and allows manual/touch dismissal")
+
+
+def floating_drawing_toolbar(browser, devices):
+    from time import time
+    for mode in ("desktop", "iPhone 13"):
+        opts = {"viewport": {"width": 1366, "height": 820}} if mode == "desktop" else devices[mode]
+        page = browser.new_page(**opts, locale="tr-TR", service_workers="block")
+        page.route("**/*", lambda r: r.continue_() if r.request.url.startswith(URL) else r.abort())
+        page.route_web_socket("**/*", lambda ws: None)
+        page.add_init_script("""if (!localStorage.getItem('pusula_terminal_v5')) localStorage.setItem('pusula_terminal_v5',
+            JSON.stringify({symKey:'BTCUSDT.P',tfKey:'30d'}));""")
+        now = int(time() * 1000) // 1800000 * 1800000
+        prices = [[now-(59-i)*1800000,"44000","44100","43900","44000","10",now-(58-i)*1800000-1,
+                   "440000","20","5","220000","0"] for i in range(60)]
+        page.route("https://fapi.binance.com/fapi/v1/klines?**", lambda r:
+                   r.fulfill(json=prices, headers={"access-control-allow-origin":"*"}))
+        instrument_news_and_drawings(page)
+        page.goto(URL, wait_until="domcontentloaded")
+        page.wait_for_function("window.chartUiTest?.ready()")
+        point = page.evaluate("chartUiTest.hlinePoint()")
+        click = lambda selector: page.locator(selector).click() if mode=="desktop" else page.locator(selector).tap()
+        if mode == "desktop":
+            page.mouse.click(*point)
+        else:
+            page.touchscreen.tap(*point)
+        bar = page.locator("#floatDrawBar")
+        expect(bar).to_be_visible()
+        row_id = page.evaluate("chartUiTest.selected()")
+        selected = "chartUiTest.drawingsOf().find(d=>d.id===chartUiTest.selected())"
+        click('[data-fd="lock"]')
+        expect(bar.locator('[data-fd="lock"]')).to_have_attribute("aria-pressed", "true")
+        expect(bar.locator('[data-fd="del"]')).to_be_disabled()
+        assert page.evaluate(selected+"?.locked")
+        if mode == "desktop":
+            x, y, hit = page.evaluate("chartUiTest.lockedLinePoint()")
+            assert hit == row_id
+            before = page.evaluate(selected+".pts")
+            page.mouse.move(x,y)
+            page.mouse.down()
+            page.mouse.move(x+25,y+30,steps=4)
+            page.mouse.up()
+            assert page.evaluate("id => chartUiTest.drawingsOf().find(d=>d.id===id).pts",row_id)==before
+            page.evaluate("id => chartUiTest.select(id)",row_id)
+        click('[data-fd="lock"]')
+        click('[data-fd="hide"]')
+        assert page.evaluate(selected+"?.hidden")
+        click('[data-fd="hide"]')
+        assert not page.evaluate(selected+"?.hidden")
+        bar.locator('[data-fdsel="width"]').select_option("4")
+        assert page.evaluate(selected+".style.width")==4
+        click('[data-fd="more"]')
+        click('[data-fm="clone"]')
+        assert page.evaluate("chartUiTest.drawingsOf().length")==2
+        assert page.evaluate("chartUiTest.selected()") != row_id
+        click('[data-fd="del"]')
+        assert page.evaluate("chartUiTest.drawingsOf().length")==1
+
+        page.evaluate("chartUiTest.addFixtures(); chartUiTest.select('fixture-text')")
+        expect(bar.locator('[data-fdsel="width"]')).to_have_count(0)
+        expect(bar.locator('[data-fdcol="textColor"]')).to_be_visible()
+        click('[data-fd="lock"]')
+        click('[data-fd="settings"]')
+        expect(page.locator('#drawSetModal')).to_be_visible()
+        click('#drawSetCancel')
+        assert page.evaluate(selected+"?.locked")
+        page.evaluate("chartUiTest.select('fixture-vline')")
+        expect(bar.locator('[data-fd="alarm"]')).to_have_count(0)
+        click('[data-fd="lock"]')
+        assert page.evaluate(selected+"?.locked")
+        page.evaluate("chartUiTest.select('fixture-rect')")
+        click('[data-fd="more"]')
+        page.locator('[data-fmcol="fillColor"]').dispatch_event("change")
+        assert page.evaluate(selected+".style.fill")
+        click('[data-fm="back"]')
+        page.wait_for_function("chartUiTest.drawingsOf()[0].id==='fixture-rect'")
+        page.reload(wait_until="domcontentloaded")
+        assert page.evaluate("chartUiTest.drawingsOf().find(d=>d.id==='fixture-vline').locked")
+        page.context.close()
+    print("PASS floating drawing toolbar on desktop and iPhone viewport; saved lock, drag protection, styles, visibility, clone, layer order and delete")
+
+
 def run(browser, devices):
+    news_popup_holds_on_hover(browser, devices)
+    floating_drawing_toolbar(browser, devices)
     mobile_reopen_session(browser, devices)
     mobile_app_update_preserves_profile(browser, devices)
     mobile_journal_shortcut(browser, devices)
