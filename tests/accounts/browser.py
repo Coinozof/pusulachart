@@ -1621,7 +1621,11 @@ def phone_avwap_test_runner(browser, devices):
     price=[100]
     quotes=[0]
     def book(route):
+        from time import sleep
         quotes[0]+=1
+        if quotes[0]==1:
+            # A response past the old 2.5s deadline with a fresh exchange time must still fill.
+            sleep(3.2)
         route.fulfill(json=[{"symbol":"MOBILETESTUSDT","bidPrice":str(price[0]),
           "askPrice":str(price[0]+0.1),"time":int(time()*1000)}],headers=headers)
     phone.route("https://fapi.binance.com/fapi/v1/ticker/bookTicker",book)

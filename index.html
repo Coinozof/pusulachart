@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt">
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612171721">
+<meta name="pusula-release" content="202612171844">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -9566,7 +9566,7 @@ function* paintPineSteps(ctx,out,X){
 
 </script>
 <script src="./account-workspace.js?v=mobile-test-1"></script>
-<script src="./avwap3x-panel.js?v=7"></script>
+<script src="./avwap3x-panel.js?v=8"></script>
 <script src="./avwap3x-universe.js?v=1"></script>
 <script>
 // Standalone HTML exports must still function if the companion script is absent.
@@ -39577,7 +39577,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     });
   }
   const avwapQualityReason = Object.freeze({spread:'Alış/satış farkı %0,15 üstü',chase:'Giriş fiyatı aleyhe %0,50 üstü',
-    distance:'#3 AVWAP çizgisi uzak',legacy:'Sinyal fiyatından %2,5 üstü sapma',data:'Taze kotasyon veya çizgi/ATR verisi yok'});
+    distance:'#3 AVWAP çizgisi uzak',legacy:'Sinyal fiyatından %2,5 üstü sapma',quote:'Taze Binance kotasyonu alınamadı',
+    atr:'ATR(14) hesaplanamadı',line:'#3 AVWAP verisi yok',signal:'Sinyal fiyatı veya puanı geçersiz'});
   // Top-K Ranking + Hysteresis + Fatigue-free AI Notification Dispatch
   function applyRadarAlarmHits(al, hitsList, avwapQuotes = new Map()) {
     if (!al || !canScanSimAlarm(al)) return;
@@ -39588,7 +39589,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       if (avwap3x && h.volumeEntryEligible===true && (ev.side==='LONG' || ev.side==='SHORT') && ev.shouldOpen===true) {
         const quality=avwapEntryQuality(h,ev,avwapQuotes.get(PusulaAvwap3xSim.key(h.sym)),Date.now());
         const detail=quality.points===null?'':(' · #3 AVWAP: '+(quality.points>=0?'+':'')+quality.points.toFixed(2)+' puan');
-        h.avwap3xQualityNote=(quality.ok?'':avwapQualityReason[quality.reason]+' · ')+(ev.summary || '')+detail;
+        const reasons=quality.ok?'':(quality.issues || [quality.reason]).map(reason=>avwapQualityReason[reason]).join(' · ')+' · ';
+        h.avwap3xQualityNote=reasons+(ev.summary || '')+detail;
         ev={...ev,score:quality.score,avwapBaseScore:ev.score,summary:h.avwap3xQualityNote,
           ...(quality.ok?{}:{grade:'VETO',decision:'BEKLE',shouldOpen:false})};
       }
@@ -41502,7 +41504,7 @@ export default {
       }));
       if (isAvwap3xBot && !alive()) return;
       const book = isAvwap3xBot && registeredSimAlarm(al) && al.active
-        ? await PusulaAvwap3xSim.readQuotes(hits.map(h => h.sym), avwap3xgBookJson) : undefined;
+        ? await PusulaAvwap3xSim.readQuotes(hits.map(h => h.sym), avwap3xgBookJson, Date.now, {entryScan:true}) : undefined;
       if (registeredSimAlarm(al) && al.active && (!isAvwap3xBot || alive())) {
         applyRadarAlarmHits(al, hits, book);
         if (isAvwap3xBot && markets.length) {

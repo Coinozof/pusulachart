@@ -340,8 +340,10 @@ test('entry quality rejects wide, chased or stale fills and a missing ATR', () =
   assert.equal(q({quote:quote()}).reason,'spread');
   assert.equal(q({signal:99.5,line:100.1}).reason,'chase');
   assert.equal(q({side:'SHORT',signal:100.6}).reason,'chase');
-  assert.equal(q({quote:entryQuote({exchangeAt:now-5100})}).reason,'data');
-  assert.equal(q({atr:null}).reason,'data');
+  assert.equal(q({quote:entryQuote({exchangeAt:now-5100})}).reason,'quote');
+  assert.equal(q({atr:null}).reason,'atr');
+  assert.equal(q({line:null}).reason,'line');
+  assert.deepEqual(q({quote:null,atr:null}).issues,['quote','atr']);
   assert.equal(q({atr:10,line:99.2}).reason,'distance');
 });
 test('ATR uses consecutive closed 30-minute candles and resets across gaps', () => {
@@ -350,4 +352,20 @@ test('ATR uses consecutive closed 30-minute candles and resets across gaps', () 
   assert.equal(sim.entryAtr(points.slice(0,14)),null);
   assert.equal(sim.entryAtr([...points.slice(0,19),{...points[19],confirmed:false}]),null);
   assert.equal(sim.entryAtr([...points.slice(0,19),{...points[19],t:points[19].t+1800000}]),null);
+});
+
+test('entry scan waits up to eight seconds without loosening the exchange age or exit request budget', async () => {
+  async function check(delay, exchangeAge, entryScan, expectedBudget) {
+    let time=now;
+    return sim.readQuotes(['BTCUSDT.P'], async (_, timeout) => {
+      assert.equal(timeout,expectedBudget);
+      time+=delay;
+      return [{symbol:'BTCUSDT',bidPrice:100,askPrice:100.1,time:time-exchangeAge}];
+    },()=>time,{entryScan});
+  }
+  assert.equal((await check(6200,100,true,8000)).has('BTCUSDT.P'),true);
+  assert.equal((await check(6200,5100,true,8000)).size,0);
+  assert.equal((await check(8001,100,true,8000)).size,0);
+  assert.equal((await check(2600,100,false,2500)).size,0);
+  assert.equal((await check(1000,100,false,2500)).has('BTCUSDT.P'),true);
 });

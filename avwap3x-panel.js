@@ -95,7 +95,7 @@
     return buy ? quote.ask : quote.bid;
   };
 
-  async function readQuotes(symbols, fetchJson, clock = Date.now) {
+  async function readQuotes(symbols, fetchJson, clock = Date.now, { entryScan = false } = {}) {
     const byVenue = { 'usd-m': new Set(), spot: new Set() };
     for (const raw of symbols) {
       const sym = key(raw), market = venue(sym);
@@ -108,12 +108,14 @@
       const base = usd ? 'https://fapi.binance.com/fapi/v1/ticker/bookTicker' :
         'https://api.binance.com/api/v3/ticker/bookTicker';
       const startedAt = clock();
+      // Slower entry scans still require a fresh exchange timestamp at receipt.
+      const waitMs = usd && entryScan ? 8000 : 2500;
       // USD-M only supports one symbol or the entire book-ticker list.
       const suffix = usd ? '' : '?symbols=' + encodeURIComponent(JSON.stringify([...wanted]));
       let rows;
-      try { rows = await fetchJson(base + suffix, 2500); } catch (_) { return; }
+      try { rows = await fetchJson(base + suffix, waitMs); } catch (_) { return; }
       const receivedAt = clock();
-      if (!Array.isArray(rows) || receivedAt < startedAt || receivedAt - startedAt > 2500) return;
+      if (!Array.isArray(rows) || receivedAt < startedAt || receivedAt - startedAt > waitMs) return;
       for (const row of rows) {
         const sym = key(row?.symbol) + (usd ? '.P' : '');
         const bid = Number(row?.bidPrice), ask = Number(row?.askPrice);
@@ -251,9 +253,14 @@
     const lim=entryQualityLimits, eps=1e-12;
     const fill=price(quote,side,true,now);
     const valid = side==='LONG' || side==='SHORT';
-    if (!valid || quote?.venue!=='usd-m' || !Number.isFinite(fill) || fill<=0 ||
-        !Number.isFinite(quote.bid) || quote.bid<=0 || !Number.isFinite(quote.ask) || quote.ask<quote.bid ||
-        ![signal,line,atr].every(v=>Number.isFinite(v) && v>0) || !Number.isFinite(score)) return { ok:false, reason:'data', score, points:null };
+    const positive=v=>Number.isFinite(v) && v>0;
+    const issues=[];
+    if (quote?.venue!=='usd-m' || !positive(fill) || !positive(quote?.bid) ||
+        !positive(quote?.ask) || quote.ask<quote.bid) issues.push('quote');
+    if (!positive(line)) issues.push('line');
+    if (!positive(atr)) issues.push('atr');
+    if (!valid || !positive(signal) || !Number.isFinite(score)) issues.push('signal');
+    if (issues.length) return {ok:false,reason:issues[0],issues,score,points:null};
     const spread=(quote.ask-quote.bid)/((quote.ask+quote.bid)/2);
     const chase=(side==='LONG' ? fill-signal : signal-fill)/signal;
     const distance=Math.abs(fill-line);
