@@ -405,6 +405,53 @@ def desktop_bot_view(browser, devices):
     print("PASS existing desktop bot status opens in iPhone profile without creating a mobile bot or exporting its webhook")
 
 
+def cloud_exit_pilot(browser, devices):
+    handle,password="pilot_example",secrets.token_urlsafe(24)
+    desktop=device(browser,1366,instrument=True)
+    desktop.on("dialog",lambda d:d.accept())
+    desktop.evaluate("""() => {
+      const t=Date.now()-120000;
+      workspaceTest.state.journal=[{id:'aisim_pilot_1',source:'ai_sim',botTag:'AVWAP-3X',
+        sym:'BTCUSDT.P',side:'LONG',status:'open',entryAt:t,entry:100,qty:1,value:100,stop:90,target:102,pnl:0,mark:100}];
+      workspaceTest.saveState();
+    }""")
+    authenticate(desktop,handle,password,register=True)
+    with desktop.expect_navigation(wait_until="domcontentloaded"):
+        desktop.click("[data-cloud-sync=seed]")
+    desktop.wait_for_function("accountWorkspace.active() && workspaceTest.account()")
+    open_profile(desktop)
+    desk_panel=desktop.locator("#accountExitPilot")
+    desk_panel.locator("summary").click()
+    expect(desk_panel.locator("#accountPilotStatus")).to_contain_text("Henüz")
+    with desktop.expect_response(lambda r:r.url.endswith("/v1/account/workspace")
+            and (r.request.post_data_json or {}).get("action")=="workspacePilotStart") as start:
+        desk_panel.locator("[data-cloud-pilot=start]").click()
+    assert start.value.ok
+    desktop.context.close()
+
+    phone=browser.new_page(**devices["iPhone 13"],locale="tr-TR",service_workers="block")
+    phone.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
+    phone.route_web_socket("**/*",lambda ws:None)
+    instrument_chart(phone)
+    phone.goto(URL+"?hesap=giris")
+    phone.fill("[name=handle]",handle)
+    phone.fill("#accountLoginPassword",password)
+    with phone.expect_navigation(wait_until="domcontentloaded"):
+        phone.tap("[data-account-form=login] button[type=submit]")
+    phone.wait_for_function("accountWorkspace.active() && workspaceTest.account()")
+    open_profile(phone)
+    panel=phone.locator("#accountExitPilot")
+    panel.locator("summary").tap()
+    expect(panel.locator("#accountPilotRows")).to_contain_text("Hedef eşiği @ 103")
+    expect(panel.locator("#accountPilotRows")).to_contain_text("ilk geçerli fiyatta")
+    panel.locator("[data-cloud-pilot=compare]").tap()
+    expect(panel.locator("#accountPilotRows")).to_contain_text("Günlük: açık")
+    assert phone.evaluate("workspaceTest.state.journal[0].status")== "open"
+    assert phone.evaluate("workspaceTest.state.journal[0].pnl")==0
+    phone.context.close()
+    print("PASS account-only cloud pilot continues with desktop closed; first observation compared without a journal write")
+
+
 def avwap_price_watch(browser, devices):
     from time import time
     desktop=device(browser,1366,instrument=True)
@@ -1533,6 +1580,7 @@ def run(browser, devices):
     local_to_cloud(browser)
     cloud_workspace(browser, devices)
     desktop_bot_view(browser, devices)
+    cloud_exit_pilot(browser, devices)
     avwap_price_watch(browser, devices)
     mobile_radar_open_counts(browser, devices)
     shared_journal_daily_profit(browser, devices)

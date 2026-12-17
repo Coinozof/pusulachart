@@ -191,3 +191,88 @@ test('Account workspaces sync across sessions, reject stale writes and do not ou
   assert.deepEqual(await call('workspaceBotStatus',reRegistration.token),{at:null,fresh:false,bots:[]});
   assert.deepEqual(await call('workspaceArchiveList',reRegistration.token),{reports:[]});
 });
+
+test('bounded account pilot runs on an alarm without either browser and never changes the journal',async t=>{
+  let quotes=0;
+  const mf=new Miniflare({modules:true,scriptPath:'accounts.mjs',compatibilityDate:'2026-03-01',
+    compatibilityFlags:['nodejs_compat'],bindings:{APP_ORIGIN:origin,AVWAP_PILOT_HANDLE_HASH:'1f9d653d0040bf9820b21df9c7119198aefd9d5626294e5dd2cd79201e31c795'},
+    durableObjects:{ACCOUNTS:{className:'AccountStore',useSQLite:true}},
+    outboundService:async req=>{
+      assert.equal(req.url,'https://fapi.binance.com/fapi/v1/ticker/bookTicker');
+      assert.equal(req.method,'GET');
+      assert.equal(req.headers.get('Authorization'),null);
+      ++quotes;
+      return Response.json([{symbol:'BTCUSDT',bidPrice:'102',askPrice:'103',time:Date.now()}]);
+    }});
+  t.after(()=>mf.dispose());
+  const url=(await mf.ready).origin+'/v1/account';
+  async function call(action,token,values={},expected=200) {
+    const response=await mf.dispatchFetch(url+(action.startsWith('workspace')?'/workspace':''),{
+      method:'POST',headers:{origin,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},
+      body:JSON.stringify({action,handle:fixture.handle,...values})});
+    assert.equal(response.status,expected);
+    return response.json();
+  }
+  const desktop=await call('register',null,fixture), phone=await call('login',null,{password,device:'Phone'});
+  const stranger=await call('register',null,{...fixture,handle:'pilot_foreign'});
+  assert.equal((await call('workspacePilotStatus',desktop.token)).pilot,null);
+  await call('workspacePilotStatus',null,{},401);
+  await call('workspacePilotStart',stranger.token,{handle:'pilot_foreign'},403);
+  await call('workspacePilotStart',desktop.token,{},409);
+  const chart='pusula_terminal_v5', row={id:'aisim_example',source:'ai_sim',botTag:'AVWAP-3X',
+    sym:'BTCUSDT.P',side:'LONG',status:'open',stop:90,target:101,qty:3,entry:100};
+  const seeded={[chart]:JSON.stringify({journal:[row]})};
+  await call('workspaceSave',desktop.token,{revision:0,data:seeded});
+  const p=(await call('workspacePilotStart',desktop.token)).pilot;
+  assert.equal(p.revision,1);
+  assert.equal(p.until-p.startedAt,48*3600*1000);
+  assert.equal(p.rows[0].qty,undefined);
+  // No read/poll from a browser is required to trigger the sample.
+  for(let i=0;i<40 && !quotes;i++) await new Promise(r=>setTimeout(r,75));
+  assert.equal(quotes,1);
+  let done;
+  for(let i=0;i<40;i++){
+    done=(await call('workspacePilotStatus',phone.token)).pilot;
+    if(done.state==='observed') break;
+    await new Promise(r=>setTimeout(r,50));
+  }
+  assert.equal(done.rows[0].first.outcome,'target');
+  assert.equal(done.rows[0].first.quality,'initial');
+  assert.equal(done.rows[0].first.observed,102);
+  assert.deepEqual((await call('workspaceGet',phone.token)).data,seeded);
+  await call('workspacePilotStart',desktop.token,{},409);
+  const closed={[chart]:JSON.stringify({journal:[{...row,status:'closed',reason:'target',exit:102.2,t:Date.now()}]})};
+  await call('workspaceSave',desktop.token,{revision:1,data:closed});
+  const comparison=await call('workspacePilotCompare',phone.token);
+  assert.equal(comparison.comparison.revision,2);
+  assert.equal(comparison.pilot.rows[0].desktop.price,102.2);
+  await call('delete',desktop.token,{password});
+  await call('workspacePilotStatus',phone.token,{},401);
+});
+
+test('pilot quote rules preserve gaps, use the right book side and only retain the first hit',async()=>{
+  const {seedPilotRows,observePilot,pilotQuotes}=await import('./exit-pilot.mjs');
+  const now=1_800_000_000_000;
+  const row={id:'good',source:'ai_sim',botTag:'AVWAP-3X',sym:'ETHUSDT.P',side:'SHORT',status:'open',stop:105,target:90};
+  const seeds=seedPilotRows([{...row,id:'spot',sym:'ETHUSDT'},{...row,id:'live',source:'paper'},
+    row,row,...Array.from({length:12},(_,i)=>({...row,id:'ok_'+i}))]);
+  assert.equal(seeds.length,8);
+  assert.equal(seeds[0].id,'good');
+  const source=await pilotQuotes(async(location,opts)=>{
+    assert.equal(opts.method,'GET');
+    return Response.json([{symbol:'ETHUSDT',bidPrice:104,askPrice:106,time:now-100},
+      {symbol:'XRPUSDT',bidPrice:0.5,askPrice:0.51,time:now-5001},
+      {symbol:'AAVEUSDT',bidPrice:101,askPrice:100,time:now-1}]);
+  },()=>now);
+  assert.deepEqual([...source.quotes.keys()],['ETHUSDT']);
+  const initial={state:'running',rows:[seeds[0]],polls:0,lastValidAt:null};
+  const ready=observePilot(initial,{status:200,quotes:new Map([['ETHUSDT',{t:now,bid:100,ask:101}]])},now);
+  const gap=observePilot(ready,{status:503,quotes:new Map()},now+20000);
+  assert.equal(gap.rows[0].first,null);
+  assert.equal(gap.rows[0].misses,1);
+  const recovered=observePilot(gap,{status:200,quotes:new Map([['ETHUSDT',{t:now+50000,bid:104,ask:106}]])},now+50000);
+  assert.equal(recovered.rows[0].first.quality,'gap');
+  assert.equal(recovered.rows[0].first.outcome,'stop');
+  assert.equal(recovered.rows[0].first.observed,106);
+  assert.deepEqual(observePilot(recovered,source,now+60000).rows[0].first,recovered.rows[0].first);
+});
