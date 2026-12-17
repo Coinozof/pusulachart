@@ -1852,15 +1852,23 @@ def radar_scan_and_bot_rows_are_separate(browser, devices):
         expect(bot.locator(".radar-bot-table")).not_to_contain_text("UNIUSDT.P")
         expect(bot.locator(".radar-bot-table th")).to_have_text(["Parite","Zaman","Durum","Yön","Giriş","Çıkış"])
         assert bot.evaluate("(e)=>e.scrollWidth<=e.clientWidth+1")
-        bot.locator(".radar-row-ex").select_option("bnf")
-        bot.locator(".radar-bot-kur").click()
-        assert page.evaluate("pcRadarAlarmBridge.list().filter(a=>a.bot==='AVWAP-3X'&&a.active).length") == 1
-        assert page.evaluate("pcRadarAlarmBridge.list().some(a=>a.scanOnly && !a.bot)")
-        expect(page.locator("#scanAlarmNameModal")).not_to_be_visible()
-        assert bot.locator(".radar-bot-results").evaluate("(e)=>e.open")
+        if width >= 1080:
+            bot.locator(".radar-row-ex").select_option("bnf")
+            bot.locator(".radar-bot-kur").click()
+            assert page.evaluate("pcRadarAlarmBridge.list().filter(a=>a.bot==='AVWAP-3X'&&a.active).length") == 1
+            assert page.evaluate("pcRadarAlarmBridge.list().some(a=>a.scanOnly && !a.bot)")
+            expect(page.locator("#scanAlarmNameModal")).not_to_be_visible()
+            assert bot.locator(".radar-bot-results").evaluate("(e)=>e.open")
+        else:
+            # Narrow panels open settings in place; the scan toolbar never starts a bot.
+            expect(bot.locator(".radar-row-ex")).not_to_be_visible()
+            bot.locator(".radar-gear").click()
+            expect(bot.locator(".radar-gear")).to_have_attribute("aria-expanded","true")
+            assert page.evaluate("pcRadarAlarmBridge.list().every(a=>!a.bot)")
         scan.locator('[data-condition-act="remove"]').click()
         expect(scan).to_have_count(0)
-        assert page.evaluate("pcRadarAlarmBridge.list().length===1 && pcRadarAlarmBridge.list()[0].bot==='AVWAP-3X'")
+        assert page.evaluate("pcRadarAlarmBridge.list().every(a=>a.bot==='AVWAP-3X')")
+        assert page.evaluate("pcRadarAlarmBridge.list().length") == (1 if width >= 1080 else 0)
         assert page.evaluate("workspaceTest.state.journal.length") == 3
         assert not errors,errors
         page.context.close()
