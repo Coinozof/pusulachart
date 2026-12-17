@@ -1971,6 +1971,14 @@ def radar_glass_responsive_controls(browser, devices):
         page.route_web_socket("**/*",lambda ws:None)
         instrument_chart(page)
         page.goto(URL)
+        page.evaluate("openChartSetModal('themes')")
+        page.get_by_role("button",name="Şeffaf Cam: Limon",exact=True).click()
+        expect(page.locator("html")).to_have_attribute("data-theme","glass-clear-lime")
+        check_fit(page)
+        page.locator("#chartSetDone").click()
+        page.reload()
+        expect(page.locator("html")).to_have_attribute("data-pc-glass","clear")
+        assert page.locator("html").evaluate("(el)=>getComputedStyle(el).getPropertyValue('--accent').trim()") == "#D6EE8E"
         page.evaluate("workspaceTest.setDockPanel('scan',true)")
         row=page.locator('[data-radar-bot="AVWAP-3X"]')
         gear=row.locator('.radar-gear')
@@ -1980,11 +1988,15 @@ def radar_glass_responsive_controls(browser, devices):
             expect(row.locator(".radar-bot-reset")).not_to_be_visible()
             expect(row.locator(".radar-bot-notify")).not_to_be_visible()
             expect(row.locator(".radar-bot-kur")).not_to_be_visible()
-            expect(page.locator("#sc-btn-metric")).not_to_be_visible()
+            expect(page.locator("#sc-btn-data")).not_to_be_visible()
             page.locator("#scRadarAdvanced").tap()
+            expect(page.locator("#sc-btn-data")).to_be_visible()
+            page.locator("#scRadarAdvanced").tap()
+            expect(page.locator("#sc-btn-data")).not_to_be_visible()
             expect(page.locator("#sc-btn-metric")).to_be_visible()
-            page.locator("#scRadarAdvanced").tap()
-            expect(page.locator("#sc-btn-metric")).not_to_be_visible()
+            assert page.locator("#sc-dd-quote").evaluate(
+                "(el)=>el.offsetTop===document.querySelector('#sc-dd-exchange').offsetTop"
+            )
             assert page.locator("#dockScanBar").evaluate("(el)=>el.scrollWidth<=el.clientWidth+1")
         else:
             expect(row.locator(".radar-bot-config #scAvwap3xgMargin")).to_be_visible()

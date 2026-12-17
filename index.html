@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt">
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612172124">
+<meta name="pusula-release" content="202612172158">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -4901,7 +4901,7 @@ header.top #studioData{display:none!important}
   border-color:#d3f39d;border-radius:7px;min-width:70px;
 }
 #scanProWrap .radar-bot[data-readonly="true"] :is(.radar-bot-config,.radar-bot-notify,.radar-bot-reset) {display:none}
-#scRadarAdvanced {display:none}
+#scRadarAdvanced,.radar-mobile-intro,.radar-mobile-footer {display:none}
 #scanProWrap .radar-bot[data-readonly="true"] .radar-bot-titleline {width:100%}
 #scanProWrap .radar-bot[data-readonly="true"] .radar-bot-tools {margin-left:auto}
 #scanProWrap .radar-bot-table th {color:#a5bfdd;font-weight:700}
@@ -4918,17 +4918,47 @@ header.top #studioData{display:none!important}
   #scanProWrap .radar-bot-head .radar-bot-action {grid-column:auto;grid-row:3;min-height:40px;white-space:normal;padding-inline:4px}
 }
 @media(max-width:767px) {
-  #dock #dockScanBar {padding:5px;overflow-x:hidden}
-  #dock #scBarGrid {grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:none;height:auto;min-width:0!important;gap:4px}
-  #dock #scBarGrid .sc-cell {grid-column:auto;grid-row:auto;min-width:0;height:auto;padding:2px;box-sizing:border-box;border:0}
-  #dock #scBarGrid .sc-cell.r1,#dock #scBarGrid .sc-retired-bot-col {display:none}
-  #dock #scBarGrid .sc-cell.r2 {display:grid;gap:2px;align-content:start}
-  #dock #scBarGrid .sc-cell.r2::before {content:attr(data-mobile-title);font-size:9px;letter-spacing:.02em;color:var(--radar-muted);text-align:left}
-  #dock #scBarGrid .sc-cell .sc-col-resizer {display:none}
-  #dock #scBarGrid .sc-cell.r2>.sc-cond-btn {width:100%}
-  #dock #scBarGrid .sc-cell.r2 :is(select,button) {min-width:0;max-width:100%}
-  #dock #dockScanBar:not([data-advanced-open="true"]) #scBarGrid .sc-mobile-advanced {display:none}
-  #dock #scRadarAdvanced {display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:26px;margin:2px 2px 0;padding:2px 7px;border-radius:7px;border:1px solid var(--radar-edge);background:#293850;color:var(--radar-text);font-size:11px}
+  #dock #dockScanBar.radar-mobile-builder {
+    width:100%;max-width:100%;padding:11px;min-width:0;margin:0 0 8px;
+    overflow:visible;box-sizing:border-box;border:1px solid var(--radar-edge);border-radius:14px;
+    background:var(--radar-glass);box-shadow:inset 0 1px 0 #f1f7ff23,0 4px 12px #0b18263b;
+  }
+  #dock #dockScanBar.radar-mobile-builder .radar-mobile-intro {display:flex;align-items:center;gap:8px;margin-bottom:8px}
+  .radar-mobile-emblem{display:grid;place-items:center;height:33px;width:33px;flex:none;border-radius:50%;background:#d2ebac24;color:var(--radar-lime);border:1px solid #d9f3b450}
+  .radar-mobile-emblem svg{width:17px;height:17px}
+  .radar-mobile-intro strong{display:block;font-size:14px;font-weight:750;line-height:1.3}
+  .radar-mobile-intro small{color:var(--radar-muted);font-size:11px}
+  #dock #dockScanBar.radar-mobile-builder #scBarGrid {
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:none!important;grid-auto-flow:row!important;height:auto;min-width:0!important;gap:7px 8px;
+  }
+  #dock #dockScanBar.radar-mobile-builder #scBarGrid .sc-cell {grid-column:auto!important;grid-row:auto!important;min-width:0!important;width:100%!important;height:auto;padding:0!important;justify-self:stretch;box-sizing:border-box;border:0}
+  #dock #dockScanBar.radar-mobile-builder #scBarGrid :is(.sc-cell.r1,.sc-retired-bot-col,.radar-mobile-original-action) {display:none}
+  #dock #dockScanBar.radar-mobile-builder #scBarGrid .sc-cell.r2 {display:grid!important;grid-template-columns:minmax(0,1fr);gap:3px;align-content:start;justify-items:stretch}
+  #dock #dockScanBar.radar-mobile-builder #scBarGrid :is(.sc-retired-bot-col,.radar-mobile-original-action) {display:none!important}
+  #dock #dockScanBar.radar-mobile-builder #scBarGrid .sc-cell.r2::before {
+    content:attr(data-mobile-title);font-size:10px;font-weight:620;letter-spacing:.012em;color:var(--radar-muted);text-align:left;
+  }
+  #dock #dockScanBar.radar-mobile-builder #scBarGrid :is(.sc-col-resizer,[hidden]) {display:none!important}
+  #dock #dockScanBar.radar-mobile-builder #scBarGrid .sc-cell.r2 :is(select,button,input:not([hidden])) {
+    min-width:0;max-width:100%;box-sizing:border-box;min-height:35px;border-radius:8px;
+  }
+  #dock #dockScanBar.radar-mobile-builder #scBarGrid .sc-cell.r2>:is(select,.sc-cond-btn) {
+    width:100%!important;max-width:100%!important;padding:0 9px;font-size:12px!important;text-align:start;justify-content:space-between;
+  }
+  #dock #dockScanBar.radar-mobile-builder:not([data-advanced-open="true"]) #scBarGrid .sc-mobile-advanced {display:none!important}
+  #dock #dockScanBar.radar-mobile-builder .radar-mobile-footer {display:grid;grid-template-columns:minmax(0,1fr);gap:5px;margin-top:8px}
+  #dock #dockScanBar.radar-mobile-builder #scRadarAdvanced {
+    display:flex;align-items:center;justify-content:space-between;min-height:34px;padding:2px 8px;
+    border-radius:8px;border:1px solid var(--radar-edge);background:#28374893;color:var(--radar-text);font-size:11px;
+  }
+  #dock #dockScanBar.radar-mobile-builder #scanAlarmCreateBtn {
+    height:39px!important;border-radius:9px!important;font-size:12px!important;
+  }
+  #dock.scan-open:has(.radar-mobile-builder)>.tabbar {min-height:36px!important;padding:2px 8px;position:relative}
+  #dock.scan-open:has(.radar-mobile-builder)>.tabbar::after {
+    content:'Radar';pointer-events:none;position:absolute;inset-inline:44px;top:50%;transform:translateY(-50%);
+    color:var(--fg);font-size:12px;font-weight:740;letter-spacing:.04em;text-align:center
+  }
   #scanProWrap {padding:5px}
   #scanProWrap :is(.condition-scan-icon,.radar-bot-head .radar-round) {width:36px;height:36px;min-width:36px;min-height:36px}
   #scanProWrap .condition-scan-head {grid-template-columns:36px minmax(0,1fr) 36px 36px}
@@ -5224,6 +5254,87 @@ header.top #studioData{display:none!important}
 .td-ftr .btn{height:31px;padding:0 13px;border-radius:9px;font:650 11.5px var(--font)}
 @media(max-width:560px){
   .td-grid2,.td-grid3{grid-template-columns:1fr}
+}
+
+
+/* Glass workspace: one accent, independent ambient surfaces over the chart. */
+html[data-pc-glass] {
+  --pc-glass-edge:color-mix(in srgb,var(--accent) 24%,#353d4b);
+  --pc-glass-depth:0 12px 35px #05070979,inset 0 1px #ffffff23,inset 0 -1px #0005;
+  --pc-glass-chrome:linear-gradient(155deg,color-mix(in srgb,var(--panel2) 93%,var(--accent)),var(--panel) 55%,var(--bg));
+  --pc-glass-ambient:radial-gradient(ellipse at 17% 0%,color-mix(in srgb,var(--accent) 23%,transparent),transparent 66%),linear-gradient(145deg,#29313c,#171c22 68%,#252e37);
+  --pc-glass-card:linear-gradient(155deg,#ffffff18,#edf4ff07 51%,#c0d7e812);
+  --pc-glass-control:linear-gradient(155deg,#ffffff27,#e5edff0a 64%,#0004);
+}
+html[data-pc-glass="smoke"] {
+  --pc-glass-ambient:radial-gradient(ellipse at 19% 0%,color-mix(in srgb,var(--accent) 13%,transparent),transparent 65%),linear-gradient(145deg,#172131,#0b111b 67%,#121b28);
+  --pc-glass-card:linear-gradient(155deg,#ffffff12,#ddeaff05 62%,#b4d2f80e);
+}
+html[data-pc-glass] :is(header.top,#drawTools,#workspaceRail,#mobDock,#rightPanel,#dock>.tabbar,#scaleCorner) {
+  background:var(--pc-glass-chrome);border-color:var(--pc-glass-edge);
+  box-shadow:inset 0 1px #ffffff20;
+}
+html[data-pc-glass] :is(dialog,.modal,.draw-flyout,#floatDrawBar,.pop,.side-card,.dock>.body,#journalPanel) {
+  color:var(--fg);background:var(--pc-glass-ambient);border-color:var(--pc-glass-edge);box-shadow:var(--pc-glass-depth);
+}
+html[data-pc-glass] :is(#drawTools,#workspaceRail,#mobDock) button:not([data-tool-emphasis]) {
+  border-radius:50%;background:var(--pc-glass-control);box-shadow:inset 0 1px #ffffff22,inset 0 -1px #0006;
+}
+html[data-pc-glass] :is(#drawTools,#workspaceRail) button:not([data-tool-emphasis]) {width:30px}
+html[data-pc-glass] :is(header.top,#drawTools,#workspaceRail,#mobDock,#scaleCorner,#chartSetTabs,.modal,.pop) button {
+  transition:background-color .18s ease,color .18s ease,box-shadow .18s ease,border-color .18s ease,transform .18s ease;
+}
+html[data-pc-glass] :is(header.top,#drawTools,#workspaceRail,#mobDock,#scaleCorner,#chartSetTabs) button:not(:disabled):is(:hover,:focus-visible,.active,.on,[aria-expanded="true"],[aria-pressed="true"]) {
+  color:var(--accent);background:color-mix(in srgb,var(--accent) 17%,var(--panel));
+  border-color:var(--pc-glass-edge);
+  box-shadow:inset 0 0 0 1px var(--pc-glass-edge),0 0 12px color-mix(in srgb,var(--accent) 17%,transparent);
+}
+html[data-pc-glass] :is(#drawTools,#workspaceRail,#mobDock,#chartSetTabs) button:not(:disabled):active {transform:scale(.94)}
+html[data-pc-glass] #chartSetModal :is(.cs-hdr,.cs-ftr,#chartSetTabs) {background:var(--pc-glass-card);border-color:var(--pc-glass-edge)}
+html[data-pc-glass] #chartSetModal #chartSetTabs button {
+  border-radius:14px;color:var(--muted);gap:9px;
+  background:var(--pc-glass-control);box-shadow:inset 0 1px #ffffff13;
+}
+html[data-pc-glass] #chartSetModal #chartSetTabs button:is(.on,:hover,:focus-visible) {
+  color:var(--fg);box-shadow:inset 3px 0 var(--accent),inset 0 1px #ffffff28;
+  background:color-mix(in srgb,var(--accent) 17%,var(--panel));
+}
+html[data-pc-glass] #chartSetTabs .ref-setting-icon {color:var(--accent)}
+html[data-pc-glass] :is(#chartSetModal,#rightPanel) :is(.cs-box,.side-card,.th-card) {
+  background:var(--pc-glass-card);border-color:var(--pc-glass-edge);
+}
+html[data-pc-glass] :is(#scanProWrap,#dockScanBar) {
+  --radar-text:#f5f8ff;--radar-muted:#c1ccda;--radar-edge:var(--pc-glass-edge);
+  --radar-electric:var(--blue);--radar-lime:var(--blue);--radar-glass:var(--pc-glass-card);
+  --fg:var(--radar-text);--muted:var(--radar-muted);
+}
+html[data-pc-glass] #scanProWrap {background:var(--pc-glass-ambient)}
+html[data-pc-glass] #dock #dockScanBar {background:var(--pc-glass-chrome)}
+html[data-pc-glass] #dock #scanProWrap #dockScanBar.radar-mobile-builder {background:var(--pc-glass-chrome);border-color:var(--pc-glass-edge)}
+html[data-pc-glass] #scanProWrap .radar-bot-head .radar-bot-kur,
+html[data-pc-glass] #dock #scanAlarmCreateBtn {
+  background:linear-gradient(145deg,color-mix(in srgb,var(--radar-electric) 76%,white),var(--radar-electric));
+  color:#101722;border-color:transparent;text-shadow:none;
+}
+html[data-pc-glass] #scanProWrap .radar-round.radar-gear {
+  color:#101722;border-color:var(--pc-glass-edge);
+  background:linear-gradient(145deg,color-mix(in srgb,var(--radar-electric) 65%,white),var(--radar-electric));
+}
+html[data-pc-glass] #scanProWrap :is(.radar-round.radar-gear,.condition-scan-icon):is(:hover,[aria-expanded="true"]) {
+  color:var(--radar-electric);border-color:var(--radar-electric);background:var(--panel);
+}
+.pc-glass-colors .th-card {display:grid;justify-items:center;gap:6px;padding:8px;min-width:0}
+.pc-color-swatch {
+  display:block;width:100%;height:22px;border-radius:8px;background:var(--swatch);
+  box-shadow:inset 0 1px #ffffff56,inset 0 -1px #0002;
+}
+.th-legacy {margin-block:8px;border:1px solid var(--line);border-radius:10px;padding:8px}
+.th-legacy summary {cursor:pointer;color:var(--muted);font-size:12px;font-weight:650}
+@media(prefers-reduced-motion:reduce) {
+  html[data-pc-glass] :is(header.top,#drawTools,#workspaceRail,#mobDock,#scaleCorner,#chartSetTabs,.modal,.pop) button {transition:none}
+}
+@media(prefers-reduced-transparency:reduce) {
+  html[data-pc-glass] {--pc-glass-chrome:var(--panel);--pc-glass-ambient:var(--bg);--pc-glass-card:var(--panel2);--pc-glass-control:var(--panel2)}
 }
 
 </style>
@@ -18587,6 +18698,7 @@ function openChartSetModal(tab = 'symbol') {
 }
 function activateCsTab(tab) {
   if (!tab || tab === 'chart' || String(tab).startsWith('toolbar-')) tab = 'symbol';
+  const previousTab=activeCsTab;
   const section=chartSettingSections[tab], service=chartServiceSections[tab];
   const nav=$(`#chartSetTabs [data-cstab="${tab}"]`);
   if (!section && !service && !nav) return;
@@ -18614,7 +18726,14 @@ function activateCsTab(tab) {
     if (nav && innerWidth<=767) nav.scrollIntoView({block:'nearest',inline:'nearest'});
   }
   renderChartSetModal();
-  $('#csScroller').scrollTop = 0;
+  const scroller=$('#csScroller');
+  scroller.scrollTop = 0;
+  if (previousTab !== tab && document.documentElement.dataset.pcGlass &&
+      !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    scroller.getAnimations().forEach(animation => { if (animation.id === 'pc-settings-slide') animation.cancel(); });
+    scroller.animate([{opacity:.38,translate:'-8px 0'},{opacity:1,translate:'0 0'}],
+      {id:'pc-settings-slide',duration:170,easing:'cubic-bezier(.2,.8,.2,1)'});
+  }
 }
 function renderFlowVenues() {
   const selected = state.flowVenues;
@@ -19041,6 +19160,18 @@ const THEMES = [
   {id:'light-marble',name:'Porselen Lavanta',tone:'light',p:{bg:'#FBF9FF',surface:'#E3D9FA',muted:'#EFE8FC',border:'#EFE8FC',text:'#15092E',textMuted:'#46346E',accent:'#6D28D9',up:'#007D54',down:'#BE1454',warning:'#C2410C',info:'#6D28D9',chart:'#FBF9FF',grid:'rgba(28, 12, 62, 0.072)',line:'rgba(28, 12, 62, 0.18)',selection:'rgba(28, 12, 62, 0.11)'}},
   {id:'light-sunrise',name:'Gün Doğumu',tone:'light',p:{bg:'#FFFCF7',surface:'#F7E0CC',muted:'#FCEEE1',border:'#FCEEE1',text:'#1A0D06',textMuted:'#593E2D',accent:'#C2410C',up:'#0E8032',down:'#C81444',warning:'#1D4ED8',info:'#C2410C',chart:'#FFFCF7',grid:'rgba(34, 18, 9, 0.072)',line:'rgba(34, 18, 9, 0.18)',selection:'rgba(34, 18, 9, 0.11)'}},
 ];
+const GLASS_COLORS = [
+  ['blue','Safir','#8CB9FF'], ['lime','Limon','#D6EE8E'], ['mint','Zümrüt','#69E3C6'],
+  ['violet','Ametist','#C8ADFE'], ['amber','Kehribar','#FFCB84'], ['rose','Pembe','#FFABC7']
+];
+for (const [kind, label, base] of [
+  ['smoke','Koyu Cam',{bg:'#0B111B',surface:'#172131',muted:'#223047',border:'#35465D',chart:'#0E1622'}],
+  ['clear','Şeffaf Cam',{bg:'#171C22',surface:'#292F37',muted:'#333E46',border:'#4A525B',chart:'#181D23'}],
+]) for (const [color,name,accent] of GLASS_COLORS) {
+  THEMES.push({id:'glass-'+kind+'-'+color,name,tone:'dark',glass:kind,glassLabel:label,p:{
+    ...base,accent,info:accent,text:'#F5F8FF',textMuted:'#BBC7D7',up:'#71E5AF',down:'#FF9BAE',warning:'#FFD893'
+  }});
+}
 const THEME_MAP = Object.fromEntries(THEMES.map(t => [t.id, t]));
 const THEME_KEYS = ['--bg','--panel','--panel2','--panel3','--line','--fg','--muted','--chart-fg','--chart-muted','--accent','--accent-ink','--up','--down','--blue','--violet','--teal','--grid','--chart','--hover','--sel','--tag','--tag-ink','--warn','--btn-bg','--btn-border','--btn-hover','--btn-border-hover'];
 const _h2r = (h) => { h = h.replace('#', ''); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); };
@@ -19143,6 +19274,8 @@ function resolveThemeId(id) {
 }
 function applyTheme(id, save = true) {
   const rid = resolveThemeId(id), custom = findCustomTheme(rid), root = document.documentElement;
+  const glass = !custom && THEME_MAP[rid]?.glass;
+  if (glass) root.dataset.pcGlass = glass; else delete root.dataset.pcGlass;
   THEME_KEYS.forEach(k => root.style.removeProperty(k));
   if (custom) {
     applyCustomThemeObject(custom, root);
@@ -19189,9 +19322,16 @@ function themePalette(current) {
       </div>
     </div>`).join('');
   const customSec = `<section class="th-group"><h4>Özel Temalar</h4><div class="th-palette">${customCards || '<div style="grid-column:1/-1;font-size:11px;color:var(--muted);padding:6px 4px">Henüz özel tema kaydedilmedi. Yukarıdaki <b>✦ Tema Tasarla</b> butonuyla kendi temanızı oluşturabilirsiniz.</div>'}</div></section>`;
-  return `<div class="cs-themes">${groups.map(([tone,label]) =>
-    `<section class="th-group"><h4>${label}</h4><div class="th-palette">${THEMES.filter(theme => theme.tone === tone).map(card).join('')}</div></section>`
-  ).join('')}${customSec}<button type="button" class="th-card auto${current === 'auto' ? ' on' : ''}" title="Cihazın açık / koyu ayarını izler" aria-pressed="${current === 'auto'}" data-theme-pick="auto"><b>◐ Otomatik</b></button></div>`;
+  const glassGroups = ['smoke','clear'].map(kind => {
+    const colors = THEMES.filter(t => t.glass === kind);
+    return `<section class="th-group pc-glass-colors"><h4>${colors[0].glassLabel}</h4><div class="th-palette">${colors.map(t =>
+      `<button type="button" class="th-card${current === t.id ? ' on' : ''}" aria-label="${t.glassLabel}: ${t.name}" aria-pressed="${current === t.id}" data-theme-pick="${t.id}">
+        <span class="pc-color-swatch" style="--swatch:${t.p.accent}" aria-hidden="true"></span><b>${t.name}</b></button>`
+    ).join('')}</div></section>`;
+  }).join('');
+  return `<div class="cs-themes">${glassGroups}<details class="th-legacy"${THEME_MAP[current]?.glass ? '' : ' open'}><summary>Önceki temalar</summary>${groups.map(([tone,label]) =>
+    `<section class="th-group"><h4>${label}</h4><div class="th-palette">${THEMES.filter(theme => !theme.glass && theme.tone === tone).map(card).join('')}</div></section>`
+  ).join('')}</details>${customSec}<button type="button" class="th-card auto${current === 'auto' ? ' on' : ''}" title="Cihazın açık / koyu ayarını izler" aria-pressed="${current === 'auto'}" data-theme-pick="auto"><b>◐ Otomatik</b></button></div>`;
 }
 
 const studioToolbars = {
@@ -42864,17 +43004,45 @@ export default {
   }
 
   function initCompactRadarToolbar() {
+    const bar=$('#dockScanBar'), grid=$('#scBarGrid'), advanced=$('#scRadarAdvanced');
+    const start=$('#scanAlarmCreateBtn'), originalAction=start?.closest('.sc-cell');
+    const wrap=$('#scanProWrap');
+    if (!bar || !grid || !advanced || !start || !originalAction || !wrap) return;
     const controls=$$('#scBarGrid .sc-cell.r2');
-    const titles=['Tarama','Parite','Borsa','Liste','Zaman','','Gösterge','Metrik','Veri',
+    const titles=['','Parite','Borsa','Liste','Zaman','','Gösterge','Metrik','Veri',
       'Hacim 1','Hacim 2','Hacim 3','Fonlama 1','Fonlama 2','Fonlama 3','Özel gösterge','Karşılaştır','Operatör','Değer'];
     controls.forEach((cell,i)=>{
       cell.dataset.mobileTitle=titles[i] || '';
-      cell.classList.toggle('sc-mobile-advanced',i>6);
+      cell.classList.toggle('sc-mobile-advanced',i>7);
     });
-    const advanced=$('#scRadarAdvanced');
-    advanced?.addEventListener('click',()=>{
-      const open=barEl.dataset.advancedOpen!=='true';
-      barEl.dataset.advancedOpen=String(open);
+    const home=document.createComment('desktop Radar toolbar');
+    bar.before(home);
+    originalAction.classList.add('radar-mobile-original-action');
+    const intro=document.createElement('div');
+    intro.className='radar-mobile-intro';
+    intro.innerHTML='<span class="radar-mobile-emblem" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l5-5"/></svg></span><div><strong>Tarama kur</strong><small>Pariteleri ve eşleşme koşullarını seç</small></div>';
+    const footer=document.createElement('div');
+    footer.className='radar-mobile-footer';
+    bar.prepend(intro);bar.append(footer);
+    const mq=matchMedia('(max-width:767px)');
+    const place=()=>{
+      if (mq.matches) {
+        if (bar.parentElement!==wrap) wrap.prepend(bar);
+        bar.classList.add('radar-mobile-builder');
+        footer.append(advanced,start);
+        start.textContent='Tarama Kur';
+      } else {
+        if (bar.parentNode!==home.parentNode) home.after(bar);
+        bar.classList.remove('radar-mobile-builder');
+        originalAction.prepend(start);
+        start.textContent='KUR';
+      }
+    };
+    mq.addEventListener('change',place);
+    place();
+    advanced.addEventListener('click',()=>{
+      const open=bar.dataset.advancedOpen!=='true';
+      bar.dataset.advancedOpen=String(open);
       advanced.setAttribute('aria-expanded',String(open));
       advanced.innerHTML=open ? 'Koşulları topla <span aria-hidden="true">▴</span>' : 'Diğer koşullar <span aria-hidden="true">▾</span>';
     });
