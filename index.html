@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt">
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612162326">
+<meta name="pusula-release" content="202612170010">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -401,8 +401,8 @@ td{padding:4.5px 7px;border-bottom:1px solid var(--line)}
 }
 @keyframes popIn{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:none}}
 @keyframes barShrink{from{width:100%}to{width:0%}}
-.bar-5s{animation:barShrink 5s linear forwards}
-.bar-3s{animation:barShrink 3s linear forwards}
+#apBar{animation:barShrink var(--alert-duration,5s) linear forwards}
+#apBar.is-paused{animation-play-state:paused}
 @keyframes popBlinkBuy{0%,100%{border-color:#4ade80;box-shadow:0 14px 36px rgba(0,0,0,.65),0 0 22px rgba(74,222,128,.75)}50%{border-color:rgba(74,222,128,.3)}}
 @keyframes popBlinkSell{0%,100%{border-color:#f87171;box-shadow:0 14px 36px rgba(0,0,0,.65),0 0 22px rgba(248,113,113,.75)}50%{border-color:rgba(248,113,113,.3)}}
 .pop-blink-buy{animation:popIn .2s ease-out,popBlinkBuy .7s ease-in-out infinite}
@@ -1002,6 +1002,7 @@ body.pc-mob-active #tvScaleAlarm{width:18px;height:18px;border-width:1.5px;font-
 .float-dbar .fd-btn.on{background:var(--fg);color:var(--bg)}
 .float-dbar .fd-btn.on svg{stroke:currentColor}
 .float-dbar .fd-btn.danger:hover{color:var(--down)}
+.float-dbar .fd-btn:disabled{opacity:.45;cursor:not-allowed;background:transparent}
 .float-dbar .fd-grip{display:inline-flex;align-items:center;justify-content:center;width:18px;height:28px;cursor:grab;color:var(--muted);user-select:none;touch-action:none}
 .float-dbar .fd-grip:active{cursor:grabbing;color:var(--fg)}
 .float-dbar .fd-sep{width:1px;height:16px;background:var(--line);margin:0 3px;flex:none}
@@ -3924,6 +3925,9 @@ header.top #tfs button[data-tf-trigger] .tf-chev{width:11px;height:11px;fill:non
   #pcMobChartBar,#pcMobTopRight,#pcMobUndoBtn,#pcMobHomeNav,#pcMobMiniBar,#pcMobFavTfStack,#pcMobMktFilterPop{touch-action:manipulation!important}
   #pcMobHome .mh-body,#pcMobSheet .ms-body{touch-action:pan-y!important;overscroll-behavior:contain!important}
   #cw,#cv{touch-action:none!important}
+  /* The selected drawing's controls must sit above the chart shortcut rail. */
+  #floatDrawBar{z-index:67;left:calc((100% - 55px) / 2);max-width:calc(100% - 66px);touch-action:pan-x;overscroll-behavior-x:contain}
+  #cw:has(#floatDrawBar:not(.hidden)){touch-action:auto!important}
   /* Top-Right Vertical Stack (News Hub above Down Arrow) + Price-Scale-Wall News Menu */
   #pcMobTopRight{flex-direction:column!important;align-items:flex-end!important;gap:7px!important}
   #pcMobNewsHubBtn.on{background:var(--fg)!important;color:var(--bg)!important}
@@ -10768,7 +10772,21 @@ function undoDraw() { moveDrawingHistory(true); }
 function redoDraw() { moveDrawingHistory(false); }
 
 function patchDrawing(id, fn) {
-  applyDrawings(drawingsOf().map(d => d.id === id ? fn(JSON.parse(JSON.stringify(d))) : d));
+  const rows = drawingsOf();
+  if (!rows.some(d => d.id === id)) return;
+  applyDrawings(rows.map(d => d.id === id ? fn(structuredClone(d)) : d));
+}
+function toggleDrawingLock(id) {
+  if (!state.lockAll) patchDrawing(id, d => { d.locked = !d.locked; return d; });
+}
+function removeDrawingFromUi(id) {
+  const d = drawingsOf().find(x => x.id === id);
+  if (d && !d.locked && !state.lockAll) deleteDrawing(id);
+}
+function toggleAllDrawingLocks() {
+  state.lockAll = !state.lockAll;
+  if (dsId) renderDrawSettings();
+  saveState(); renderLeftTools(); renderFloatBar(); renderObjTree(); sched();
 }
 function deleteDrawing(id) {
   applyDrawings(drawingsOf().filter(d => d.id !== id));
@@ -13349,7 +13367,7 @@ cv.addEventListener('pointerdown', (e) => {
     const pt = snapPoint(p);
     if (def.pts === 0) {
       draft = { id: DE.uid(), type: state.tool, pts: [pt], style: makeDrawStyle(state.tool), locked: false, hidden: false };
-      drag = { mode: 'freehand' }; sched(); return;
+      drag = { mode: 'freehand' }; renderFloatBar(); sched(); return;
     }
     if (def.pts === 1) {
       finishDraft({ id: DE.uid(), type: state.tool, pts: [pt], style: makeDrawStyle(state.tool), locked: false, hidden: false });
@@ -13358,7 +13376,7 @@ cv.addEventListener('pointerdown', (e) => {
     if (!draft) {
       draft = { id: DE.uid(), type: state.tool, pts: [pt, pt], style: makeDrawStyle(state.tool), locked: false, hidden: false };
       drag = { mode: 'drawdrag', sx: p.x, sy: p.y };
-      if (DE.TOOL_MAP[state.tool]?.group === 'forecast') renderFloatBar();
+      renderFloatBar();
       sched(); return;
     } else {
       // Multi-point click placement
@@ -14202,7 +14220,7 @@ drawRail.addEventListener('click',event => {
     state.keepDraw = !state.keepDraw; saveState(); renderLeftTools();
     toast('Çizim modunda kal ' + (state.keepDraw ? 'aktif' : 'kapalı'));
   } else if (action === 'lockAll') {
-    state.lockAll = !state.lockAll; saveState(); renderLeftTools();
+    toggleAllDrawingLocks();
     toast(state.lockAll ? 'Tüm çizimler kilitlendi' : 'Kilit açıldı');
   }
 });
@@ -14254,7 +14272,7 @@ $('#drawFlyout').addEventListener('click', (e) => {
     if (k === 'draw') state.showDraw = !state.showDraw;
     else if (k === 'ind') state.hideInd = !state.hideInd;
     else { const v = !(!state.showDraw && state.hideInd); state.showDraw = !v; state.hideInd = v; }
-    saveState(); renderLeftTools(); closeDrawMenu(); sched(); return;
+    saveState(); renderLeftTools(); renderFloatBar(); closeDrawMenu(); sched(); return;
   }
   const fr = e.target.closest('[data-frem]'); if (fr) {
     const k = fr.dataset.frem;
@@ -14560,6 +14578,9 @@ function openDrawTplMenu(anchor, drawId) {
     }
   };
 }
+function canAlarmDrawing(d) {
+  return !d.hidden && !['vline','daterange','cyclelines','fibtimezone','fibtrendtime','timecycles'].includes(d.type);
+}
 function closeFloatMorePop() {
   const pop = $('#fdMorePop');
   if (pop) pop.classList.add('hidden');
@@ -14582,15 +14603,18 @@ function openFloatMorePop(anchor, drawId) {
   }
   if (!pop.classList.contains('hidden')) { closeFloatMorePop(); return; }
   const def = DE.TOOL_MAP[d.type] || {};
+  pop.dataset.drawId = drawId;
+  const fill = (key,label,fallback) =>
+    `<label class="fd-more-item">${svgIcon('fill',16)}<span>${label}</span><input type="color" data-fmcol="${key}" aria-label="${label}" value="${/^#[a-f0-9]{6}$/i.test(d.style[key]||'') ? d.style[key] : fallback}" style="margin-left:auto;width:22px;height:22px;border:0;background:transparent;cursor:pointer"></label>`;
   pop.innerHTML =
     `<button type="button" class="fd-more-item" data-fm="clone">${svgIcon('copy',16)}<span>Çizimi Kopyala</span></button>` +
-    `<button type="button" class="fd-more-item" data-fm="lock">${svgIcon(d.locked?'unlock':'lock',16)}<span>${d.locked?'Kilidi Aç':'Kilitle / Kilidi Aç'}</span></button>` +
     `<button type="button" class="fd-more-item" data-fm="hide">${svgIcon(d.hidden?'eye':'eyeoff',16)}<span>${d.hidden?'Çizimi Göster':'Çizimi Gizle'}</span></button>` +
     `<div class="fd-more-sep"></div>` +
     `<button type="button" class="fd-more-item" data-fm="front">${svgIcon('front',16)}<span>Öne Getir</span></button>` +
     `<button type="button" class="fd-more-item" data-fm="back">${svgIcon('back',16)}<span>Arkaya Gönder</span></button>` +
     `<button type="button" class="fd-more-item" data-fm="tpl">${svgIcon('templates',16)}<span>Şablonlar…</span></button>` +
-    (def.fill ? `<label class="fd-more-item" style="position:relative">${svgIcon('fill',16)}<span>Dolgu Rengi</span><input type="color" data-fmcol="fillColor" value="${/^#[a-f0-9]{6}$/i.test(d.style.fillColor||'')?d.style.fillColor:'#3d7bff'}" style="margin-left:auto;width:22px;height:22px;border:0;background:transparent;cursor:pointer"></label>` : '');
+    (def.pos ? fill('targetColor','Hedef rengi','#089981') + fill('stopColor','Stop rengi','#f23645')
+      : def.fill ? fill('fillColor','Dolgu rengi','#3d7bff') : '');
   const br = bar.getBoundingClientRect();
   pop.style.width = Math.max(220, Math.round(br.width)) + 'px';
   pop.classList.remove('hidden');
@@ -14599,30 +14623,30 @@ function openFloatMorePop(anchor, drawId) {
   pop.style.left = left + 'px';
   pop.style.top = top + 'px';
   anchor.classList.add('on');
-  pop.oninput = (ev) => {
+  pop.onchange = (ev) => {
     const c = ev.target.closest('[data-fmcol]');
-    if (!c) return;
-    patchDrawing(drawId, x => { x.style.fillColor = c.value; x.style.fill = true; return x; });
+    if (!c || selectedDrawId !== drawId) return;
+    patchDrawing(drawId, x => {
+      x.style[c.dataset.fmcol] = c.value;
+      if (c.dataset.fmcol === 'fillColor') x.style.fill = true;
+      return x;
+    });
   };
   pop.onclick = (ev) => {
     const act = ev.target.closest('[data-fm]')?.dataset.fm;
-    if (!act) return;
+    if (!act || selectedDrawId !== drawId) return;
     closeFloatMorePop();
     if (act === 'clone') cloneDrawing(drawId);
-    else if (act === 'lock') patchDrawing(drawId, x => { x.locked = !x.locked; return x; });
     else if (act === 'hide') patchDrawing(drawId, x => { x.hidden = !x.hidden; return x; });
     else if (act === 'front') orderDrawing(drawId, 'front');
     else if (act === 'back') orderDrawing(drawId, 'back');
-    else if (act === 'tpl') openDrawTplMenu(anchor, drawId);
+    else if (act === 'tpl') openDrawTplMenu($('#floatDrawBar [data-fd="more"]'), drawId);
   };
 }
 function renderFloatBar() {
   const bar = $('#floatDrawBar'); if (!bar) return;
-  let d = selectedDrawId && state.showDraw ? drawingsOf().find(x => x.id === selectedDrawId) : null;
-  const isPosDraft = !d && draft && DE.TOOL_MAP[draft.type]?.group === 'forecast';
-  if (isPosDraft) d = draft;
-  const isPosTool = d && DE.TOOL_MAP[d.type]?.group === 'forecast';
-  if (!d || (DE.TOOL_MAP[state.tool] && !isPosTool)) {
+  const d = selectedDrawId && state.showDraw && !draft ? drawingsOf().find(x => x.id === selectedDrawId) : null;
+  if (!d) {
     bar.classList.add('hidden');
     $('#fdTplPop')?.classList.add('hidden');
     closeFloatMorePop();
@@ -14639,36 +14663,41 @@ function renderFloatBar() {
   const color = /^#[a-f0-9]{6}$/i.test(st.color || '') ? st.color : '#3d7bff';
   const textCol = /^#[a-f0-9]{6}$/i.test(st.textColor || '') ? st.textColor : '#d1d4dc';
   const setOpen = !$('#drawSetModal')?.classList.contains('hidden') && dsId === d.id;
-  const button = (action, label, icon, classes = '') =>
-    `<button type="button" class="fd-btn ${classes}" data-fd="${action}" title="${label}" aria-label="${label}">${icon}</button>`;
+  const locked = Boolean(d.locked || state.lockAll);
+  const moreOpen = $('#fdMorePop')?.dataset.drawId === d.id && !$('#fdMorePop').classList.contains('hidden');
+  if (!moreOpen) closeFloatMorePop();
+  const busy = setOpen ? 'Ayarları önce onaylayın veya kapatın' : '';
+  const button = (action, label, icon, classes = '', unavailable = '', pressed = null) =>
+    `<button type="button" class="fd-btn ${classes}" data-fd="${action}" title="${unavailable || label}" aria-label="${label}"${unavailable?' disabled':''}${pressed===null?'':` aria-pressed="${pressed}"`}>${icon}</button>`;
+  const picker = (key,label,value,icon) =>
+    `<label class="fd-btn fd-picker" style="--draw-color:${value}" title="${label}">
+      ${svgIcon(icon,15)}
+      <input type="color" class="settings-color-swatch" data-fdcol="${key}" value="${value}" aria-label="${label}" aria-haspopup="dialog" aria-expanded="false">
+    </label>`;
   const stroke = (dash, width = 2) =>
     `<svg class="fd-stroke" viewBox="0 0 18 14" aria-hidden="true"><path d="M2 7h14" stroke-width="${width}" stroke-dasharray="${dash==='dotted'?'1 3':dash==='dashed'?'4 3':''}"/></svg>`;
+  const lockReason = state.lockAll ? 'Önce tüm çizimlerin kilidini açın' : '';
   bar.setAttribute('aria-label', (def.label || d.type) + ' çizim kısayolları');
   bar.innerHTML =
     `<span class="fd-grip" title="Çubuğu sürükle" aria-hidden="true">⋮⋮</span>` +
     `<span class="fd-sep"></span>` +
-    `<label class="fd-btn fd-picker" style="--draw-color:${color}" title="Çizim rengi">
-      ${svgIcon('brush',15)}
-      <input type="color" class="settings-color-swatch" data-fdcol="color" value="${color}" aria-label="Çizim rengi" aria-haspopup="dialog" aria-expanded="false">
-    </label>` +
-    `<label class="fd-btn fd-picker" style="--draw-color:${textCol}" title="Metin rengi">
-      ${svgIcon('text',15)}
-      <input type="color" class="settings-color-swatch" data-fdcol="textColor" value="${textCol}" aria-label="Metin rengi" aria-haspopup="dialog" aria-expanded="false">
-    </label>` +
-    `<label class="fd-btn fd-option" title="Çizgi kalınlığı">
+    (d.type === 'emoji' ? '' : picker('color','Çizim rengi',color,'brush')) +
+    (def.text ? picker('textColor','Metin rengi',textCol,'text') : '') +
+    (!def.noLine ? `<label class="fd-btn fd-option" title="Çizgi kalınlığı">
       ${stroke('solid',Math.min(5, Number(st.width) || 1))}<span>${Number(st.width) || 1}px</span>
       <select data-fdsel="width" aria-label="Çizgi kalınlığı">${[0.5,1,2,3,4,5,6,8,12,16,24].map(w=>`<option value="${w}" ${+st.width===w?'selected':''}>${w}px</option>`).join('')}</select>
-    </label>` +
-    `<label class="fd-btn fd-option" title="Çizgi stili">
+    </label>
+    <label class="fd-btn fd-option" title="Çizgi stili">
       ${stroke(lineType)}
       <select data-fdsel="dash" aria-label="Çizgi stili">${[['solid','Düz'],['dashed','Kesikli'],['dotted','Noktalı']].map(([value,label])=>`<option value="${value}" ${lineType===value?'selected':''}>${label}</option>`).join('')}</select>
-    </label>` +
+    </label>` : '') +
     `<span class="fd-sep"></span>` +
-    button('settings','Çizim ayarları',svgIcon('settings',15), setOpen ? 'on' : '') +
-    button('alarm','Bu çizimde alarm oluştur',svgIcon('bell',15)) +
-    button('hide',d.hidden?'Çizimi göster':'Çizimi gizle',svgIcon(d.hidden?'eye':'eyeoff',15)) +
-    button('del','Çizimi sil',svgIcon('trash',15),'danger') +
-    button('more','Diğer çizim işlemleri','<svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="4" cy="9" r="1.2" fill="currentColor" stroke="none"/><circle cx="9" cy="9" r="1.2" fill="currentColor" stroke="none"/><circle cx="14" cy="9" r="1.2" fill="currentColor" stroke="none"/></svg>');
+    button('settings','Çizim ayarları',svgIcon('settings',15), setOpen ? 'on' : '', '', setOpen) +
+    button('lock',locked?'Kilidi aç':'Çizimi kilitle',svgIcon(locked?'lock':'unlock',15),locked?'on':'',busy || lockReason,locked) +
+    (canAlarmDrawing(d) ? button('alarm','Bu çizimde alarm oluştur',svgIcon('bell',15),'',busy) : '') +
+    button('hide',d.hidden?'Çizimi göster':'Çizimi gizle',svgIcon(d.hidden?'eyeoff':'eye',15),d.hidden?'on':'',busy,Boolean(d.hidden)) +
+    button('del','Çizimi sil',svgIcon('trash',15),'danger',busy || (locked ? 'Silmek için çizimin kilidini açın' : '')) +
+    button('more','Diğer çizim işlemleri','<svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="4" cy="9" r="1.2" fill="currentColor" stroke="none"/><circle cx="9" cy="9" r="1.2" fill="currentColor" stroke="none"/><circle cx="14" cy="9" r="1.2" fill="currentColor" stroke="none"/></svg>',moreOpen?'on':'',busy);
   bar.classList.remove('hidden');
 }
 (function initFloatBarDrag() {
@@ -14685,56 +14714,50 @@ function renderFloatBar() {
   window.addEventListener('pointermove', (e) => {
     if (!dragging) return;
     const pr = bar.parentElement.getBoundingClientRect();
-    const nl = Math.max(4, Math.min(pr.width - bar.offsetWidth - 4, bl + (e.clientX - sx)));
+    const reserve = matchMedia('(max-width:767px)').matches ? 55 : 4;
+    const nl = Math.max(4, Math.min(pr.width - bar.offsetWidth - reserve, bl + (e.clientX - sx)));
     const nt = Math.max(4, Math.min(pr.height - bar.offsetHeight - 4, bt + (e.clientY - sy)));
     bar.style.left = nl + 'px'; bar.style.top = nt + 'px';
   });
   window.addEventListener('pointerup', () => { dragging = false; });
+  window.addEventListener('pointercancel', () => { dragging = false; });
 })();
-$('#floatDrawBar').addEventListener('input', (e) => {
-  if (!selectedDrawId) return;
-  const col = e.target.closest('[data-fdcol]');
-  if (col) {
-    const d = drawingsOf().find(x => x.id === selectedDrawId);
-    if (!d) return;
-    const key = col.dataset.fdcol || 'color';
-    d.style[key] = col.value;
-    if (key === 'color' && DE.TOOL_MAP[d.type]?.noLine) d.style.fillColor = col.value;
-    if (key === 'fillColor') d.style.fill = true;
-    col.closest('.fd-picker')?.style.setProperty('--draw-color', col.value);
-    saveState(); sched();
-  }
-});
 $('#floatDrawBar').addEventListener('change', (e) => {
-  if (!selectedDrawId) return;
-  const sel = e.target.closest('[data-fdsel]');
-  if (sel) {
-    const k = sel.dataset.fdsel, v = k === 'width' ? +sel.value : sel.value;
-    patchDrawing(selectedDrawId, d => { d.style[k] = v; return d; });
-  }
+  const d = drawingsOf().find(x => x.id === selectedDrawId);
+  if (!d) return;
+  const c = e.target.closest('[data-fdcol]'), sel = e.target.closest('[data-fdsel]');
+  if (!c && !sel) return;
+  const key = c ? c.dataset.fdcol : sel.dataset.fdsel;
+  const value = key === 'width' ? +sel.value : e.target.value;
+  const update = x => {
+    x.style[key] = value;
+    if (key === 'color' && DE.TOOL_MAP[x.type]?.noLine) x.style.fillColor = value;
+    return x;
+  };
+  if (dsBackup && dsId === d.id) {
+    update(d); renderDrawSettings(); renderFloatBar(); sched();
+  } else patchDrawing(d.id, update);
 });
 $('#floatDrawBar').addEventListener('click', (e) => {
-  if (!selectedDrawId) return;
-  const b = e.target.closest('[data-fd]'); if (!b) return;
+  const b = e.target.closest('[data-fd]');
+  const d = drawingsOf().find(x => x.id === selectedDrawId);
+  if (!b || b.disabled || !d) return;
   const a = b.dataset.fd;
-  if (a === 'tpl') { e.stopPropagation(); openDrawTplMenu(b, selectedDrawId); }
-  else if (a === 'alarm') { $('#drawSetModal')?.classList.add('hidden'); const aid = selectedDrawId || draft?.id; if (aid) openTvAlarmModal({ src: 'drawing:' + aid }); }
+  if (a === 'alarm' && canAlarmDrawing(d)) openTvAlarmModal({ src: 'drawing:' + d.id });
   else if (a === 'settings') {
     closeFloatMorePop();
-    const modal = $('#drawSetModal');
-    if (!modal.classList.contains('hidden') && dsId === selectedDrawId) { $('#drawSetCancel').click(); }
-    else { openDrawSettings(selectedDrawId, 'style', $('#floatDrawBar')); }
-  }
-  else if (a === 'text') openDrawSettings(selectedDrawId, 'text', $('#floatDrawBar'));
-  else if (a === 'clone') cloneDrawing(selectedDrawId);
-  else if (a === 'lock') patchDrawing(selectedDrawId, d => { d.locked = !d.locked; return d; });
-  else if (a === 'hide') patchDrawing(selectedDrawId, d => { d.hidden = !d.hidden; return d; });
-  else if (a === 'more') {
+    if (!$('#drawSetModal').classList.contains('hidden') && dsId === d.id) $('#drawSetCancel').click();
+    else openDrawSettings(d.id, undefined, $('#floatDrawBar'));
+  } else if (a === 'lock') {
+    toggleDrawingLock(d.id);
+    $('#floatDrawBar [data-fd="lock"]')?.focus({preventScroll:true});
+  } else if (a === 'hide') {
+    patchDrawing(d.id, x => { x.hidden = !x.hidden; return x; });
+    $('#floatDrawBar [data-fd="hide"]')?.focus({preventScroll:true});
+  } else if (a === 'more') {
     e.stopPropagation();
-    if (!$('#drawSetModal').classList.contains('hidden')) $('#drawSetCancel').click();
-    openFloatMorePop(b, selectedDrawId);
-  }
-  else if (a === 'del') deleteDrawing(selectedDrawId);
+    openFloatMorePop(b, d.id);
+  } else if (a === 'del') removeDrawingFromUi(d.id);
 });
 
 /* ======================== CONTEXT MENU ======================== */
@@ -14744,17 +14767,17 @@ function openContextMenu(cx, cy, drawId, clickPrice = null, shortcutAnchor = nul
   if (drawId) {
     const d = drawingsOf().find(x => x.id === drawId); if (!d) return;
     items = [
-      { id:'aldraw', icon:'tfm', lbl:'Çizim üzerinde alarm ekle…', run: () => openTvAlarmModal({ src: 'drawing:' + drawId }) },
+      { id:'aldraw', icon:'tfm', lbl:'Çizim üzerinde alarm ekle…', disabled:!canAlarmDrawing(d), run: () => openTvAlarmModal({ src: 'drawing:' + drawId }) },
       'sep',
       { id:'set', icon:'settings', lbl:'Ayarlar…', run: () => openDrawSettings(drawId) },
       { id:'clone', icon:'copy', lbl:'Kopyala (Ctrl+D)', run: () => cloneDrawing(drawId) },
       'sep',
       { id:'front', icon:'front', lbl:'Öne getir', run: () => orderDrawing(drawId, 'front') },
       { id:'back', icon:'back', lbl:'Arkaya gönder', run: () => orderDrawing(drawId, 'back') },
-      { id:'lock', icon:d.locked?'unlock':'lock', lbl:d.locked?'Kilidi aç':'Kilitle', run: () => patchDrawing(drawId, x => { x.locked = !x.locked; return x; }) },
+      { id:'lock', icon:d.locked?'lock':'unlock', lbl:d.locked?'Kilidi aç':'Kilitle', disabled:state.lockAll, run: () => toggleDrawingLock(drawId) },
       { id:'hide', icon:d.hidden?'eye':'eyeoff', lbl:d.hidden?'Göster':'Gizle', run: () => patchDrawing(drawId, x => { x.hidden = !x.hidden; return x; }) },
       'sep',
-      { id:'del', icon:'trash', lbl:'Sil', danger:true, run: () => deleteDrawing(drawId) }
+      { id:'del', icon:'trash', lbl:'Sil', danger:true, disabled:d.locked || state.lockAll, run: () => removeDrawingFromUi(drawId) }
     ];
   } else {
     const pLbl = clickPrice != null ? fmt(clickPrice, curSym.d) : fmt(T[curSym.s].price, curSym.d);
@@ -14773,7 +14796,7 @@ function openContextMenu(cx, cy, drawId, clickPrice = null, shortcutAnchor = nul
   m._shortcutAnchor = shortcutAnchor;
   m._items = items;
   m.innerHTML = items.map((it, i) => it === 'sep' ? '<div class="ctx-sep"></div>' :
-    `<button class="ctx-item ${it.danger?'danger':''}" data-ci="${i}">${svgIcon(it.icon,15)}<span>${esc(it.lbl)}</span></button>`
+    `<button class="ctx-item ${it.danger?'danger':''}" data-ci="${i}" ${it.disabled?'disabled':''}>${svgIcon(it.icon,15)}<span>${esc(it.lbl)}</span></button>`
   ).join('');
   m.classList.remove('hidden');
   m.style.left = Math.max(4, Math.min(cx, window.innerWidth - 225)) + 'px';
@@ -14800,7 +14823,7 @@ $('#ctxMenu').addEventListener('click', (e) => {
   const b = e.target.closest('[data-ci]'); if (!b) return;
   const it = $('#ctxMenu')._items && $('#ctxMenu')._items[+b.dataset.ci];
   $('#ctxMenu').classList.add('hidden');
-  if (it && it.run) it.run();
+  if (it && !it.disabled && it.run) it.run();
 });
 
 const positionModes = {qty:'Adet', value:'İşlem tutarı', cash:'Riske edilecek tutar', percent:'Bakiye risk yüzdesi'};
@@ -14884,7 +14907,8 @@ function renderPositionTicket(drawing, body) {
   const disabled = frozen ? 'disabled' : '';
   const unit = esc(journalQuote(curSym));
   const cell = (label,control)=>'<div class="ds-cell"><span title="'+label+'">'+label+'</span>'+control+'</div>';
-  const number = (label,key,value,price)=>cell(label,`<input type="number" step="${price?'0.01':'any'}" min="0" class="inp mono" ${price?'data-position-price':'data-position'}="${key}" aria-label="${label}" value="${Number.isFinite(value)?(price?Number(value).toFixed(2):value):''}" ${disabled}>`);
+  const pointsLocked = Boolean(drawing.locked || state.lockAll);
+  const number = (label,key,value,price)=>cell(label,`<input type="number" step="${price?'0.01':'any'}" min="0" class="inp mono" ${price?'data-position-price':'data-position'}="${key}" aria-label="${label}" value="${Number.isFinite(value)?(price?Number(value).toFixed(2):value):''}" ${disabled} ${price && pointsLocked?'disabled':''}>`);
   const modeShort = settings.mode==='percent' ? 'Risk %' : settings.mode==='qty' ? 'Adet' : 'Tutar';
   body.innerHTML = `<div class="ds-grid-2">` + [
     number('Giriş',0,drawing.pts[0]?.p,true),
@@ -15153,6 +15177,9 @@ function renderDrawSettings() {
       <label class="ds-chk-row"><input type="checkbox" data-ds="alwaysShowStats" ${st.alwaysShowStats?'checked':''}><span>Hep göster</span></label>
     ` : '');
 
+  if (d.locked || state.lockAll) {
+    body.querySelectorAll('[data-ptp],[data-ptt],[data-ptbar]').forEach(input => { input.disabled = true; });
+  }
   if (def.pos) {
     const posBox = document.createElement('div');
     posBox.style.cssText = 'border-bottom:1px solid var(--line);margin-bottom:4px;padding-bottom:4px';
@@ -15165,6 +15192,7 @@ $('#drawSetBody').addEventListener('input', (e) => {
   const el = e.target;
   const positionKey = el.dataset.position;
   const pricePoint = el.dataset.positionPrice;
+  if ((d.locked || state.lockAll) && (pricePoint != null || el.dataset.ptp != null || el.dataset.ptt != null || el.dataset.ptbar != null)) return;
   if (positionKey || pricePoint!=null) {
     const current = positionSnapshot(d.id);
     if (current && current.status!=='pending') { renderDrawSettings(); return; }
@@ -23880,9 +23908,66 @@ $('#legend').addEventListener('click', (e) => {
 
 /* ======================== UNIFIED TOP-RIGHT ALERT POPUP ======================== */
 let apTimer = null, apBlinkTimer = null, apMode = null, apPayload = null;
-function showAlertPop({ mode, badge, badgeBg, badgeCol, meta, title, url, sub, durationMs, blinkClass, actionLbl, payload, preview = false }) {
+let apRemaining = 0, apDeadline = 0, apCanHold = false;
+const apPending = [];
+let apMouseInside = false;
+function alertPopHeld(pop = $('#alertPop')) {
+  return apMouseInside || Boolean(pop.querySelector(':focus-visible'));
+}
+function resumeAlertPopTimer() {
+  if (apTimer !== null) return;
+  $('#apBar').classList.remove('is-paused');
+  $('#apTimerLbl').textContent = Math.ceil(apRemaining / 1000) + ' sn';
+  apDeadline = performance.now() + apRemaining;
+  apTimer = setTimeout(() => {
+    if (apCanHold && alertPopHeld()) { pauseAlertPopTimer(); return; }
+    finishAlertPop();
+  }, apRemaining);
+}
+function pauseAlertPopTimer() {
+  if (apTimer !== null) {
+    apRemaining = Math.max(0, apDeadline - performance.now());
+    clearTimeout(apTimer);
+    apTimer = null;
+  }
+  $('#apBar').classList.add('is-paused');
+  $('#apTimerLbl').textContent = 'Duraklatıldı';
+}
+function syncAlertPopHold() {
+  const pop = $('#alertPop');
+  if (!apCanHold || pop.classList.contains('hidden')) return;
+  if (alertPopHeld(pop)) pauseAlertPopTimer();
+  else resumeAlertPopTimer();
+}
+const alertPop = $('#alertPop');
+alertPop.addEventListener('pointerenter', e => {
+  if (e.pointerType !== 'mouse') return;
+  apMouseInside = true;
+  syncAlertPopHold();
+});
+alertPop.addEventListener('pointerleave', e => {
+  if (e.pointerType !== 'mouse') return;
+  apMouseInside = false;
+  syncAlertPopHold();
+});
+alertPop.addEventListener('focusin', syncAlertPopHold);
+alertPop.addEventListener('focusout', () => queueMicrotask(syncAlertPopHold));
+function showPendingAlertPop() {
+  if (apPending.length) presentAlertPop(apPending.shift());
+}
+function showAlertPop(options) {
+  if (!options.preview && (apPending.length || (apCanHold && !alertPop.classList.contains('hidden') && alertPopHeld()))) {
+    apPending.push(options);
+    return;
+  }
+  presentAlertPop(options);
+}
+function presentAlertPop({ mode, badge, badgeBg, badgeCol, meta, title, url, sub, durationMs, blinkClass, actionLbl, payload, preview = false }) {
   const pop = $('#alertPop'), bar = $('#apBar');
   clearTimeout(apTimer);
+  apTimer = null;
+  apCanHold = mode === 'news';
+  apRemaining = durationMs;
   if (preview && csDialog.open) csDialog.appendChild(pop);
   else if (alarmCenter.open && mode === 'tv-alarm') alarmCenter.appendChild(pop);
   else document.body.appendChild(pop);
@@ -23897,12 +23982,14 @@ function showAlertPop({ mode, badge, badgeBg, badgeCol, meta, title, url, sub, d
   $('#apTimerLbl').textContent = Math.round(durationMs / 1000) + ' sn';
   pop.className = 'alert-pop ' + (blinkClass || '');
   bar.style.background = badgeCol;
-  bar.classList.remove('bar-5s','bar-3s'); void bar.offsetWidth;
-  bar.classList.add(durationMs <= 3500 ? 'bar-3s' : 'bar-5s');
-  apTimer = setTimeout(() => finishAlertPop(), durationMs);
+  bar.style.setProperty('--alert-duration', durationMs + 'ms');
+  bar.style.animationName = 'none'; void bar.offsetWidth;
+  bar.style.removeProperty('animation-name');
+  if (apCanHold && alertPopHeld(pop)) pauseAlertPopTimer();
+  else resumeAlertPopTimer();
 }
 function finishAlertPop() {
-  clearTimeout(apTimer); apTimer = null;
+  clearTimeout(apTimer); apTimer = null; apCanHold = false; apMouseInside = false;
   const pop = $('#alertPop');
   pop.classList.add('hidden');
   if (csDialog.contains(pop) || alarmCenter.contains(pop)) document.body.appendChild(pop);
@@ -23924,15 +24011,18 @@ function finishAlertPop() {
     apBlinkTimer = setTimeout(() => btn.classList.remove('wl-blink'), 5000);
   }
   apMode = null;
+  showPendingAlertPop();
 }
 $('#apCloseBtn').onclick = (e) => { e.preventDefault(); finishAlertPop(); };
 $('#apActionBtn').onclick = () => {
-  clearTimeout(apTimer); $('#alertPop').classList.add('hidden');
+  clearTimeout(apTimer); apTimer = null; apCanHold = false; apMouseInside = false;
+  $('#alertPop').classList.add('hidden');
   if (apMode === 'news') openSideTab('news', false);
   else if (apMode === 'cal-release' || apMode === 'cal-pre') openSideTab('cal', false);
   else if (apMode === 'wl-sig') { if (apPayload && apPayload.sym) pickSym(resolveSym(apPayload.sym)); openSideTab('watch', false); }
   else if (apMode === 'tv-alarm') { if (apPayload && apPayload.sym) pickSym(resolveSym(apPayload.sym)); openAlarmCenter('history'); }
   apMode = null;
+  showPendingAlertPop();
 };
 
 /* ======================== WATCHLIST (HIGH-DENSITY + AL/SAT + TOOLTIPS) ======================== */
@@ -25994,7 +26084,7 @@ function getAvailableAlertSources(symKey, selected = null, workspace=state.drawW
     workspace!==state.drawWorkspace || symKey!==curSym.s || drawingInPane(d) || editAlarmId
   ).map(migrateDrawing);
   drs.forEach((d, idx) => {
-    if (d.pts && d.pts.length) {
+    if (d.pts && d.pts.length && (canAlarmDrawing(d) || editAlarmId)) {
       const def = DE.TOOL_MAP[d.type] || {};
       opts.push({ id:`drawing:${d.id}`, group:'drawing', label:`✏ Çizim · ${def.label||d.type} #${idx+1}` });
     }
@@ -28573,10 +28663,10 @@ function renderObjTree() {
       <span style="width:8px;height:8px;border-radius:50%;background:${esc(st.color||'#3d7bff')};flex-shrink:0"></span>
       ${svgIcon(d.type, 15)}
       <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;${d.hidden?'text-decoration:line-through;opacity:.5':''}">${esc(def.label||d.type)}${Number.isInteger(d.pane)?' · Bu panel':''}</span>
-      <button class="obj-act" data-oact="alarm" data-oid="${esc(d.id)}" title="Bu çizimde alarm ekle" style="color:#facc15">⏰</button><button class="obj-act" data-oact="set" data-oid="${esc(d.id)}" title="Ayarlar">${svgIcon('settings',13)}</button>
-      <button class="obj-act ${d.locked?'on':''}" data-oact="lock" data-oid="${esc(d.id)}" title="Kilitle">${svgIcon(d.locked?'lock':'unlock',13)}</button>
+      <button class="obj-act" data-oact="alarm" data-oid="${esc(d.id)}" title="Bu çizimde alarm ekle" ${canAlarmDrawing(d)?'':'disabled'} style="color:#facc15">⏰</button><button class="obj-act" data-oact="set" data-oid="${esc(d.id)}" title="Ayarlar">${svgIcon('settings',13)}</button>
+      <button class="obj-act ${d.locked?'on':''}" data-oact="lock" data-oid="${esc(d.id)}" title="${d.locked?'Kilidi aç':'Kilitle'}" ${state.lockAll?'disabled':''}>${svgIcon(d.locked?'lock':'unlock',13)}</button>
       <button class="obj-act ${d.hidden?'on':''}" data-oact="hide" data-oid="${esc(d.id)}" title="Gizle/Göster">${svgIcon(d.hidden?'eyeoff':'eye',13)}</button>
-      <button class="obj-act danger" data-oact="del" data-oid="${esc(d.id)}" title="Sil">${svgIcon('trash',13)}</button>
+      <button class="obj-act danger" data-oact="del" data-oid="${esc(d.id)}" title="Sil" ${(d.locked || state.lockAll)?'disabled':''}>${svgIcon('trash',13)}</button>
     </div>`;
   }).join('') : '<p class="note" style="padding:8px">Bu grafikte çizim yok.</p>';
 }
@@ -28585,11 +28675,12 @@ $('#objList').addEventListener('click', (e) => {
   if (act) {
     e.stopPropagation();
     const id = act.dataset.oid, a = act.dataset.oact;
+    if (act.disabled) return;
     if (a === 'alarm') openTvAlarmModal({ src: 'drawing:' + id });
     else if (a === 'set') openDrawSettings(id);
-    else if (a === 'lock') patchDrawing(id, x => { x.locked = !x.locked; return x; });
+    else if (a === 'lock') toggleDrawingLock(id);
     else if (a === 'hide') patchDrawing(id, x => { x.hidden = !x.hidden; return x; });
-    else if (a === 'del') deleteDrawing(id);
+    else if (a === 'del') removeDrawingFromUi(id);
     return;
   }
   const row = e.target.closest('[data-oid]');
@@ -46600,8 +46691,8 @@ window.__pcMobBridge = {
   setTool: (id) => {
     if (id === 'cursor' || id === 'cross') { state.keepDraw = false; setTool('cross'); renderLeftTools(); return; }
     if (id === 'keep') { state.keepDraw = !state.keepDraw; saveState(); renderLeftTools(); toast('Çizim modunda kal ' + (state.keepDraw ? 'aktif' : 'kapalı')); return; }
-    if (id === 'lockAll') { state.lockAll = !state.lockAll; saveState(); renderLeftTools(); return; }
-    if (id === 'hide') { state.showDraw = !state.showDraw; saveState(); renderLeftTools(); sched(); return; }
+    if (id === 'lockAll') { toggleAllDrawingLocks(); return; }
+    if (id === 'hide') { state.showDraw = !state.showDraw; saveState(); renderLeftTools(); renderFloatBar(); sched(); return; }
     if (id === 'remove') { if (drawingsOf().length) applyDrawings([]); return; }
     if (id === 'magnet') { state.magnetMode = state.magnetMode === 'off' ? 'weak' : 'off'; state.magnet = state.magnetMode !== 'off'; saveState(); renderLeftTools(); sched(); return; }
     if (id === 'zoomin') { view.vis = Math.max(15, Math.round(view.vis * 0.78)); sched(); return; }
@@ -49327,7 +49418,7 @@ window.__pcMobBridge = {
   }, { passive: false });
   let lastTouchEnd = 0;
   document.addEventListener('touchend', e => {
-    if (e.target.closest('#cw,input,textarea,select,#profStudioRoot,#j-clear-all-btn,#jClearConfirmModal,#scAvwap3xgRisk,[data-mact=profile]')) return;
+    if (e.target.closest('#cw,input,textarea,select,#profStudioRoot,#j-clear-all-btn,#jClearConfirmModal,#scAvwap3xgRisk,#fdMorePop,#fdTplPop,#drawSetModal,#alertPop,[data-mact=profile]')) return;
     const now = Date.now();
     if (now - lastTouchEnd <= 280) e.preventDefault();
     lastTouchEnd = now;
