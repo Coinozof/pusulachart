@@ -690,6 +690,15 @@ def compact_avwap_controls(browser):
     page.goto(URL)
     page.evaluate("workspaceTest.setDockPanel('scan',true)")
     page.click("#scAvwap3xPerfBtn")
+    expect(page.locator("#scAvwap3xgRisk")).not_to_be_visible()
+    expect(page.locator("#scAvwap3xOptSymSel")).not_to_be_visible()
+    expect(page.locator("#scAvwap3xgStart")).to_be_visible()
+    expect(page.locator("#scAvwap3xgMobileStart")).not_to_be_visible()
+    expect(page.locator("#scAvwapMobileJournal")).to_be_visible()
+    page.click("#scAvwap3xOptBox > summary")
+    expect(page.locator("#scAvwap3xOptSymSel")).to_be_visible()
+    page.click("#scAvwap3xOptBox > summary")
+    page.click("#scAvwap3xgSettings > summary")
     expect(page.locator("#scAvwap3xgRisk input[type=range]")).to_have_count(1)
     page.locator("#scAvwap3xgLeverage").press("End")
     page.fill("#scAvwap3xgBalance","1000")
@@ -709,6 +718,8 @@ def compact_avwap_controls(browser):
     page.click("#scAvwap3xgSave")
     assert page.evaluate("workspaceTest.state.avwap3xgRisk.exchange")== "bn"
     assert page.evaluate("workspaceTest.state.avwap3xgRisk.volumeTop")==25
+    page.click("#scAvwap3xgSettings > summary")
+    expect(page.locator("#scAvwap3xgRisk")).not_to_be_visible()
     assert page.locator(".avwap3xg-test-row").evaluate("(el)=>getComputedStyle(el).flexWrap")=="nowrap"
     page.click("#scAvwap3xgStart")
     expect(page.locator("#scAvwap3xgStatus")).to_have_text("Çalışıyor")
@@ -779,8 +790,10 @@ def avwap_live_scan_uses_usdm_backup(browser, strategy_error=False):
     page.goto(URL)
     page.evaluate("workspaceTest.setDockPanel('scan',true)")
     page.click("#scAvwap3xPerfBtn")
+    page.click("#scAvwap3xgSettings > summary")
     page.select_option("#scAvwap3xgVolumeTop","25")
     page.click("#scAvwap3xgSave")
+    page.click("#scAvwap3xgSettings > summary")
     page.select_option("#scan-bar-exchange","bnf")
     page.select_option("#scan-bar-bot","AVWAP-3X")
     expect(page.locator("#scan-bar-tf")).to_be_disabled()
@@ -1639,11 +1652,15 @@ def phone_avwap_test_runner(browser, devices):
     phone.tap("#pcMobRadarBtn")
     phone.tap("#scAvwap3xPerfBtn")
     expect(phone.locator("#scAvwapMobileHelp")).to_be_visible()
-    expect(phone.locator("#scAvwap3xgStart")).to_be_disabled()
+    expect(phone.locator("#scAvwap3xgStart")).not_to_be_visible()
+    expect(phone.locator("#scAvwap3xgMobileStart")).to_be_visible()
+    expect(phone.locator("#scAvwap3xgRisk")).not_to_be_visible()
+    phone.tap("#scAvwap3xgSettings > summary")
     phone.select_option("#scAvwap3xgExchange","bnf")
     phone.select_option("#scAvwap3xgVolumeTop","25")
     phone.fill("#scAvwap3xgMargin","20")
     phone.tap("#scAvwap3xgSave")
+    phone.tap("#scAvwap3xgSettings > summary")
     assert phone.evaluate("workspaceTest.state.avwap3xgMobileRisk.margin") == 20
     assert phone.evaluate("workspaceTest.state.avwap3xgRisk") is None
     phone.evaluate("""() => new Promise(ready => navigator.locks.request('pusula.avwap3xg.mobile',
@@ -1660,6 +1677,10 @@ def phone_avwap_test_runner(browser, devices):
     assert phone.evaluate(open_test+"?.side")=="SHORT"
     assert phone.evaluate(open_test+"?.avwap3xMargin")==20
     expect(phone.locator("#scAvwap3xPairTable")).to_be_visible()
+    phone.select_option("#scAvwap3xPairFilter","open")
+    expect(phone.locator("#scAvwap3xPerfBody tr:visible")).to_have_count(1)
+    expect(phone.locator("#scAvwap3xPerfBody tr:visible")).to_contain_text("MOBILETESTUSDT.P")
+    phone.select_option("#scAvwap3xPairFilter","all")
     original=phone.viewport_size
     for width in (320,390,430):
         phone.set_viewport_size({"width":width,"height":original["height"]})
@@ -1715,7 +1736,9 @@ def phone_avwap_test_runner(browser, devices):
     phone.tap("#scAvwap3xgStop")
     expect(phone.locator("#scAvwap3xgStatus")).to_contain_text("Telefon taraması durdu")
     expect(phone.locator("#scAvwapMobileScan")).to_be_disabled()
+    phone.tap("#scAvwap3xgSettings > summary")
     phone.select_option("#scAvwap3xgExchange","bnf")
+    phone.tap("#scAvwap3xgSettings > summary")
     phone.tap("#scAvwap3xgMobileStart")
     expect(phone.locator("#scAvwap3xgStatus")).to_contain_text("Bu telefonda çalışıyor")
     phone.context.set_offline(True)
@@ -1731,7 +1754,9 @@ def phone_avwap_test_runner(browser, devices):
     expect(desktop.locator("#scAvwap3xPairTable thead")).to_be_visible()
     expect(desktop.locator("#scAvwap3xPerfBody tr").first).to_have_css("display","table-row")
     expect(desktop.locator("#scAvwap3xPerfBody .avwap3x-cell-label").first).not_to_be_visible()
+    desktop.click("#scAvwap3xgSettings > summary")
     desktop.select_option("#scAvwap3xgExchange","bnf")
+    desktop.click("#scAvwap3xgSettings > summary")
     desktop.click("#scAvwap3xgStart")
     expect(phone.locator("#scAvwapDesktopSync")).to_have_text(re.compile("Bilgisayar: (Taranıyor|Çalışıyor|Tarama başarısız)"),timeout=18000)
     desktop.click("#scAvwap3xgStop")

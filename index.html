@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt">
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612172009">
+<meta name="pusula-release" content="202612172100">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -4624,6 +4624,36 @@ header.top #studioData{display:none!important}
 .avwap3xg-test-row{display:flex;flex-wrap:nowrap;align-items:center;gap:4px;overflow:auto;padding:2px 0}
 .avwap3xg-test-row>*{flex:0 0 auto;white-space:nowrap}
 .avwap3x-cell-label{display:none}
+#scAvwap3xPerfPanel{--avwap-console-line:var(--line);gap:8px;border-color:var(--avwap-console-line)}
+#scAvwap3xPerfPanel [hidden]{display:none!important}
+.avwap-console-header{display:grid;gap:8px;background:var(--panel);border:1px solid var(--avwap-console-line);border-radius:12px;padding:12px}
+.avwap-console-top,.avwap-console-actions,.avwap-console-sync,.avwap-console-list{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;min-width:0}
+.avwap-console-top,.avwap-console-list{justify-content:space-between}
+.avwap-console-top h3{margin:0;display:flex;align-items:center;gap:8px;font-size:16px;line-height:1.3}
+.avwap-console-top h3 small{font-size:11px;font-weight:650;border-radius:999px;padding:3px 7px;color:var(--muted);background:var(--panel2);border:1px solid var(--line)}
+#scAvwap3xPerfPanel .sc-ai-perf-btn{opacity:1;color:var(--fg);background:var(--panel);border-color:var(--line);min-height:32px;border-radius:8px;text-align:center;line-height:1.2}
+#scAvwap3xPerfPanel .sc-ai-perf-btn:not(:disabled):hover{border-color:var(--accent)}
+#scAvwap3xPerfPanel .sc-ai-perf-btn:disabled{opacity:.55;cursor:default}
+#scAvwap3xPerfPanel .avwap-console-primary:not(:disabled){background:#1d4ed8;border-color:#1d4ed8;color:#fff}
+.avwap-console-sync{font-size:11px}
+.avwap-console-sync output{background:var(--panel2);border:1px solid var(--line);padding:4px 7px;border-radius:6px;overflow-wrap:anywhere}
+.avwap-console-note{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.avwap-console-note:empty{display:none}
+.avwap-console-disclosure{min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:0 10px}
+.avwap-console-disclosure>summary{cursor:pointer;padding:9px 0;font-size:12px;font-weight:700}
+.avwap-console-disclosure[open]>summary{border-bottom:1px solid var(--line);margin-bottom:6px}
+.avwap-console-disclosure .avwap3xg-risk{border:0;margin:0;padding:2px 0 6px}
+.avwap-console-list label{font-size:13px;font-weight:700}
+.avwap-console-list select{max-width:100%;min-height:32px}
+#scAvwap3xPairTable[data-filter="open"] tr[data-avwap-pair="candidate"],
+#scAvwap3xPairTable:not([data-filter="open"]) tr[data-avwap-open-empty]{display:none}
+@media(max-width:767px){
+  .avwap-console-header{padding:9px}
+  #scAvwap3xPerfPanel .sc-ai-perf-btn,.avwap-console-disclosure>summary,.avwap-console-list select{min-height:40px;box-sizing:border-box}
+  .avwap-console-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .avwap-console-actions>button{white-space:normal;overflow-wrap:anywhere}
+}
+
 @media(max-width:767px){
   /* Keep the compact bot list anchored even when the wide alarm grid scrolls. */
   #scanProWrap:has(#scAvwap3xPerfPanel:not([hidden])){overflow-x:hidden;min-width:0}
@@ -5863,8 +5893,30 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                   </div>
                 </div>
                 <div id="scAvwap3xPerfPanel" class="sc-ai-perf-panel" hidden>
-                  <fieldset id="scAvwap3xgRisk" class="avwap3xg-risk">
-                    <legend>AVWAP-3XG · Test Et</legend>
+                  <header class="avwap-console-header">
+                    <div class="avwap-console-top">
+                      <h3>AVWAP-3XG <small>Test Et</small></h3>
+                      <span id="scAvwapRadarStatus"></span>
+                    </div>
+                    <div class="avwap-console-actions" aria-label="Bot kontrolleri">
+                      <button type="button" class="sc-ai-perf-btn avwap-console-primary" id="scAvwap3xgStart" title="Bu bilgisayarda başlat">Bilgisayardan Başlat</button>
+                      <button type="button" class="sc-ai-perf-btn avwap-console-primary" id="scAvwap3xgMobileStart" title="Bu telefonda başlat">Mobilden Başlat</button>
+                      <button type="button" class="sc-ai-perf-btn" id="scAvwap3xgStop">Bu Cihazda Durdur</button>
+                      <button type="button" class="sc-ai-perf-btn" id="scAvwapMobileScan" hidden>Şimdi Tara</button>
+                      <button type="button" class="sc-ai-perf-btn" id="scAvwapMobileJournal">İşlem Günlüğü</button>
+                    </div>
+                    <div class="avwap-console-sync">
+                      <output id="scAvwapDesktopSync" aria-label="Bilgisayar bot durumu">Bilgisayar: durum bekleniyor</output>
+                      <output id="scAvwapMobileSync" aria-label="Mobil bot durumu">Mobil: durum bekleniyor</output>
+                    </div>
+                    <span id="scAvwap3xgStatus" class="avwap-console-note" role="status"></span>
+                    <span id="scAvwap3xgScanStatus" class="avwap-console-note" role="status"></span>
+                    <small id="scAvwapMobileHelp" class="avwap-console-note" hidden>Mobil tarama için sayfayı ekranda açık tutun.</small>
+                  </header>
+                  <div id="scAvwap3xKpi" class="sc-ai-perf-kpis"></div>
+                  <details id="scAvwap3xgSettings" class="avwap-console-disclosure">
+                    <summary>Bot ayarları</summary>
+                  <fieldset id="scAvwap3xgRisk" class="avwap3xg-risk" aria-label="Bot ayarları">
                     <div class="avwap3xg-inputs">
                       <label class="avwap3xg-lev" for="scAvwap3xgLeverage"><span><b>Kaldıraç</b><output id="scAvwap3xgLeverageX" for="scAvwap3xgLeverage">1x</output></span>
                         <input type="range" id="scAvwap3xgLeverage" min="1" max="10" step="1" value="1">
@@ -5873,37 +5925,25 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                       <label for="scAvwap3xgBalance">Borsa bakiyesi (manuel, USDT)<input class="inp" type="number" id="scAvwap3xgBalance" min="0" max="1000000000" step="0.01"></label>
                       <label for="scAvwap3xgMargin">Parite teminatı (USDT)<input class="inp" type="number" id="scAvwap3xgMargin" min="0.01" max="1000000000" step="0.01" value="100" required></label>
                       <label for="scAvwap3xgMaxOpen">Açık işlem sınırı<input class="inp" type="number" id="scAvwap3xgMaxOpen" min="1" max="1000" step="1" value="12" required></label>
-                      <label for="scAvwap3xgMaxScan">Taramada puanı en yüksek kaç işlem?<input class="inp" type="number" id="scAvwap3xgMaxScan" min="1" max="1000" step="1" value="12" required></label>
+                      <label for="scAvwap3xgMaxScan">Tarama başına işlem sınırı<input class="inp" type="number" id="scAvwap3xgMaxScan" min="1" max="1000" step="1" value="12" required></label>
                     </div>
                     <div class="avwap3xg-scan">
                       <label for="scAvwap3xgExchange">Tarama borsası<select class="sel" id="scAvwap3xgExchange" title="Kaydet botun varsayılan borsasını günceller."></select></label>
-                      <label for="scAvwap3xgVolumeTop">Son 500 mumda en yüksek hacim
+                      <label for="scAvwap3xgVolumeTop">Hacme göre ilk pariteler
                         <select class="sel" id="scAvwap3xgVolumeTop" title="Son 500 kapanmış 4 saatlik mumun karşıt para hacmi">
                           <option value="25">İlk 25 parite</option><option value="50">İlk 50 parite</option>
                           <option value="75">İlk 75 parite</option><option value="100" selected>İlk 100 parite</option>
                         </select>
                       </label>
-                      <span class="sc-ai-perf-sub" title="Son 3 kapanmış mumun ortalaması, önceki 3 mumun ortalamasıyla karşılaştırılır.">Sabit 30 dk · Alış/satış baskısı (3+3 mum)</span>
                     </div>
-                    <span id="scAvwap3xgScanStatus" class="sc-ai-perf-sub" role="status"></span>
                     <div class="avwap3xg-summary">
                       <div><span>İşlem büyüklüğü</span><output id="scAvwap3xgSize">—</output></div>
                       <div><span>Azami toplam büyüklük</span><output id="scAvwap3xgTotal">—</output></div>
                       <div title="Azami toplam teminatın bakiyeye oranı; beklenen zarar değildir."><span>Teminat riski</span><output id="scAvwap3xgRiskPct">—</output></div>
                     </div>
                     <div class="avwap3xg-save">
-                      <button type="button" class="sc-ai-perf-btn" id="scAvwap3xgSave">Kaydet</button>
-                      <button type="button" class="sc-ai-perf-btn" id="scAvwap3xgStart" title="Yalnızca bilgisayar tarayıcısında">Bilgisayardan Başlat</button>
-                      <button type="button" class="sc-ai-perf-btn" id="scAvwap3xgMobileStart" title="Yalnızca telefon tarayıcısında">Mobilden Başlat</button>
-                      <button type="button" class="sc-ai-perf-btn" id="scAvwap3xgStop">Bu Cihazda Durdur</button>
-                      <button type="button" class="sc-ai-perf-btn" id="scAvwapMobileScan" hidden>Şimdi Tara</button>
-                      <button type="button" class="sc-ai-perf-btn" id="scAvwapMobileJournal" hidden>İşlem Günlüğü</button>
-                      <span id="scAvwap3xgStatus" role="status"></span>
-                      <span id="scAvwapRadarStatus"></span>
-                      <output id="scAvwapDesktopSync" aria-label="Bilgisayar bot durumu">Bilgisayar: durum bekleniyor</output>
-                      <output id="scAvwapMobileSync" aria-label="Mobil bot durumu">Mobil: durum bekleniyor</output>
+                      <button type="button" class="sc-ai-perf-btn" id="scAvwap3xgSave">Ayarları Kaydet</button>
                     </div>
-                    <small id="scAvwapMobileHelp" hidden>Yalnızca Test Et. Sayfayı ekranda açık tutun. Telefonun kayıtları aynı günlüğe eşitlenir; masaüstü pozisyonlarına dokunulmaz.</small>
                   </fieldset>
                   <details class="avwap3xg-advanced"><summary>Yeni botlar için strateji varsayılanları</summary>
                     <div class="sc-ai-perf-actions">
@@ -5931,8 +5971,9 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                     </div>
                     <small>Çalışan botun kendi ayarlarını, satırındaki ⚙ düğmesinden değiştirin.</small>
                   </details>
-                  <div id="scAvwap3xKpi" class="sc-ai-perf-kpis"></div>
-                  <div class="sc-ai-bt-box" id="scAvwap3xOptBox">
+                  </details>
+                  <details id="scAvwap3xOptBox" class="avwap-console-disclosure">
+                    <summary>Geçmiş test ve Excel</summary>
                     <div class="avwap3xg-test-row" aria-label="AVWAP-3XG test araçları">
                       <select id="scAvwap3xOptSymSel" class="sc-ai-ctl-sel" aria-label="Test paritesi"></select>
                       <button type="button" id="scAvwap3xBtRunBtn" class="sc-ai-perf-btn" title="Seçili parite için geçmiş 30 dakikalık mum testi. Canlı simülasyonun fiyat ve dolumları değildir.">30 dk Test Et</button>
@@ -5946,6 +5987,13 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                         <tbody id="scAvwap3xBtBody"></tbody>
                       </table>
                     </div>
+                  </details>
+                  <div class="avwap-console-list">
+                    <label for="scAvwap3xPairFilter">Pariteler</label>
+                    <select id="scAvwap3xPairFilter" class="sel" aria-label="Parite görünümü">
+                      <option value="all">Tüm pariteler</option>
+                      <option value="open">Açık işlemler</option>
+                    </select>
                   </div>
                   <div class="sc-ai-perf-tbl-wrap">
                     <table id="scAvwap3xPairTable" class="sc-ai-perf-tbl" role="table" aria-label="AVWAP-3XG pariteleri">
@@ -38223,10 +38271,12 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     const phone=isPhoneUI(), running=phone ? Boolean(mobileAvwap) : avwap3xgRunning();
     $('#scAvwap3xgStart').disabled = phone || running;
     $('#scAvwap3xgMobileStart').disabled = !phone || running || mobileStarting;
+    $('#scAvwap3xgStart').hidden = phone || running;
+    $('#scAvwap3xgMobileStart').hidden = !phone || running;
+    $('#scAvwap3xgStop').hidden = !running;
     $('#scAvwap3xgStop').disabled = !running;
     $('#scAvwapMobileScan').hidden=!phone;
     $('#scAvwapMobileScan').disabled=!running || (phone && navigator.onLine===false);
-    $('#scAvwapMobileJournal').hidden=!phone;
     $('#scAvwapMobileHelp').hidden=!phone;
     $('#scAvwap3xgStatus').textContent = message || (running ? (phone ? 'Bu telefonda çalışıyor · Test Et' : 'Çalışıyor') : 'Durdu');
     refreshAvwapRadarWidgets();
@@ -38250,11 +38300,20 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   window.pcRenderAvwap3xgRisk = renderAvwap3xgRisk;
   $('#scAvwap3xgRisk')?.addEventListener('input',avwap3xgPreview);
   $('#scAvwap3xgRisk')?.addEventListener('change',avwap3xgPreview);
-  function saveAvwap3xgSettings() {
+  function avwap3xgFormValid() {
     for (const selector of Object.values(avwap3xgFields)) {
       const input=$(selector);
-      if (!input || !input.reportValidity()) return false;
+      if (!input) return false;
+      if (!input.validity.valid) {
+        $('#scAvwap3xgSettings').open = true;
+        input.reportValidity();
+        return false;
+      }
     }
+    return true;
+  }
+  function saveAvwap3xgSettings() {
+    if (!avwap3xgFormValid()) return false;
     const field=avwapRiskField(), before=state[field];
     const form=avwap3xgForm();
     const old=avwap3xgConfig(avwapRiskDraft());
@@ -38298,7 +38357,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     if (settings.exchange!=='bnf') {
       avwap3xgStatus('Telefonda Test Et için Binance USDⓈ-M seçin.'); return;
     }
-    if (Object.values(avwap3xgFields).some(sel=>!$(sel)?.reportValidity())) return;
+    if (!avwap3xgFormValid()) return;
     if (!navigator.locks || !phoneKey(true)) {
       avwap3xgStatus('Bu tarayıcı güvenli tek sekme kilidini desteklemiyor.'); return;
     }
@@ -38406,6 +38465,9 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   setInterval(()=>{void syncAvwapRuntime();},12000);
   renderAvwap3xgRisk();
 
+  $('#scAvwap3xPairFilter')?.addEventListener('change', event => {
+    $('#scAvwap3xPairTable').dataset.filter = event.target.value;
+  });
   function renderAvwap3xPerfPanel() {
     const kpiEl = $('#scAvwap3xKpi');
     const bodyEl = $('#scAvwap3xPerfBody');
@@ -38441,7 +38503,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     if (kpiEl) {
       kpiEl.innerHTML = `
         <div class="sc-ai-bt-kpi"><span>Aktif Alarm</span><b>${avAlarms.length}</b></div>
-        <div class="sc-ai-bt-kpi"><span>İşlemde</span><b class="sc-pos">${openTrades.length}</b></div>
+        <div class="sc-ai-bt-kpi"><span>Bu cihazda açık</span><b class="sc-pos">${openTrades.length}</b></div>
         <div class="sc-ai-bt-kpi"><span>Taranan</span><b>${rows.length}</b></div>
         <div class="sc-ai-bt-kpi"><span>Zaman</span><b>30 dk (Sabit)</b></div>`;
     }
@@ -38458,7 +38520,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
           : `<span class="sc-badge ${h.aiDecision === 'AL' ? 'al' : (h.aiDecision === 'SAT' ? 'sat' : '')}">${esc(h.aiDecision || 'BEKLE')}</span>`;
         const rowStyle = openTrade ? ' style="background:rgba(16,185,129,.08)"' : '';
         const label=text=>`<span class="avwap3x-cell-label" aria-hidden="true">${text}</span>`;
-        return `<tr role="row"${rowStyle}>
+        return `<tr role="row" data-avwap-pair="${openTrade ? 'open' : 'candidate'}"${rowStyle}>
           <td role="cell" data-field="symbol"><b>${esc(h.sym || '')}</b></td>
           <td role="cell" data-field="tf" title="${esc(tfTitle)}" style="font-family:var(--mono);font-weight:700;color:var(--accent)">${esc(tfLbl)}</td>
           <td role="cell" data-field="status">${badgeHtml}</td>
@@ -38468,7 +38530,10 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
           <td role="cell" data-field="note">${label('Açıklama')}${esc(openTrade ? `Giriş: ${fmtAiPrice(openTrade.entry)} · ${(h.aiReasons || [])[0] || 'Takip ediliyor'}` : (h.avwap3xQualityNote || (h.aiReasons || [])[0] || '—'))}</td>
           <td role="cell" data-field="score" title="${esc(h.avwap3xQualityNote || evaluateAvwap3xRadarRow(h, {}).summary || '')}">${label('Puan')}<b>${Number.isFinite(h.aiScore ?? openTrade?.avwap3xAiScore) ? (h.aiScore ?? openTrade?.avwap3xAiScore).toFixed(2) : '—'}</b></td>
         </tr>`;
-      }).join('') : '<tr role="row"><td role="cell" data-avwap-empty colspan="8" style="color:var(--muted);text-align:center;padding:8px">Henüz AVWAP-3XG radarı çalışmadı. Üstten sadece Borsa veya Liste ve Bot: AVWAP-3XG seçip Alarm Kur\'a tıklayın.</td></tr>';
+      }).join('') : '<tr role="row"><td role="cell" data-avwap-empty colspan="8" style="color:var(--muted);text-align:center;padding:8px">Henüz tarama sonucu yok. Bu cihazda botu yukarıdan başlatabilirsiniz.</td></tr>';
+      if (!openTrades.length && rows.length) {
+        bodyEl.insertAdjacentHTML('beforeend','<tr role="row" data-avwap-open-empty><td role="cell" data-avwap-empty colspan="8">Bu cihazda açık işlem yok.</td></tr>');
+      }
     }
   }
 
