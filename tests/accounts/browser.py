@@ -1403,17 +1403,20 @@ def czf_mtf_library(browser, devices):
           const out=inst && mtfTest.pineChartResults.get(inst.uid)?.out;
           return ['Highest','Lowest'].every(side=>out?.plots.find(p=>p.title==='Üst TF · #3 '+side+' AVWAP')?.v.some(Number.isFinite));
         }""",timeout=30000)
-        if not mobile:
+        for frame, label in (("60","1 Saat"),("240","4 Saat")):
             page.evaluate("""() => mtfTest.openIndicatorSettings('pine:'+mtfTest.state.lib.act.find(i=>i.id==='p_czf_vwap_mtf').uid)""")
-            tf=page.locator('#indPanelInputs input[aria-label="Üst zaman dilimi"]')
-            expect(tf).to_have_value("1D")
-            tf.fill("240")
+            tf=page.locator('#indPanelInputs select[aria-label="Üst zaman dilimi"]')
+            expect(tf).to_have_value("1D" if frame=="60" else "60")
+            expect(tf.locator('option[value="'+frame+'"]')).to_have_text(label)
+            tf.select_option(label=label)
             page.click(".indicator-confirm")
-            page.wait_for_function("""() => {
+            page.wait_for_function("""frame => {
               const inst=mtfTest.state.lib.act.find(i=>i.id==='p_czf_vwap_mtf');
-              const plots=mtfTest.pineChartResults.get(inst.uid)?.out?.plots.filter(p=>p.title.startsWith('Üst TF · #3'));
-              return plots?.length===2 && plots.every(p=>!p.v.some(Number.isFinite));
-            }""")
+              const record=mtfTest.pineChartResults.get(inst.uid);
+              const plots=record?.out?.plots.filter(p=>p.title.startsWith('Üst TF · #3'));
+              return inst.inputs['VWAP · Üst Zaman Dilimi / Üst zaman dilimi']===frame &&
+                plots?.length===2 && plots.every(p=>!p.v.some(Number.isFinite));
+            }""",arg=frame)
         page.reload(wait_until="domcontentloaded")
         open_library()
         page.fill("#libQ","CZF-VWAP-MTF")
@@ -1423,7 +1426,7 @@ def czf_mtf_library(browser, devices):
         expect(indicator).to_have_count(1)
         expect(page.locator('#libMain [data-id="p_czf_makine_rbb_vwap"]')).to_have_count(1)
         page.context.close()
-    print("PASS CZF-VWAP-MTF in desktop and iPhone indicator library; both daily plots, settings, reload and original entry")
+    print("PASS CZF-VWAP-MTF on desktop and iPhone; both daily plots, 1h and 4h choices, reload and original entry")
 
 
 def run(browser, devices):

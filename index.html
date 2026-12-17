@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt">
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612170431">
+<meta name="pusula-release" content="202612170447">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -20838,7 +20838,12 @@ function indicatorDraft(key) {
       inputs:inst.inputs,tf:tfPine(),compatV6:item.compatV6
     });
     const inputs = out.inputs.map(field => ({...field,path:['config',field.key],alpha:true,
-      options:field.type === 'source' ? Object.entries(indicatorSourceNames) : field.options}));
+      options:field.type === 'source' ? Object.entries(indicatorSourceNames) :
+        field.type === 'timeframe' && item.id === CZF_VWAP_MTF_ID && field.key === 'VWAP · Üst Zaman Dilimi / Üst zaman dilimi'
+          ? [['1','1 Dakika'],['3','3 Dakika'],['5','5 Dakika'],['15','15 Dakika'],['30','30 Dakika'],
+             ['60','1 Saat'],['120','2 Saat'],['240','4 Saat'],['360','6 Saat'],['480','8 Saat'],['720','12 Saat'],
+             ['1D','1 Gün'],['3D','3 Gün'],['1W','1 Hafta'],['1M','1 Ay']]
+          : field.options}));
     return {
       key,kind:'pine',inst,title:item.shortName,out,inputs,config:structuredClone(inst.inputs || {}),
       appearance:structuredClone(inst.appearance || {})
