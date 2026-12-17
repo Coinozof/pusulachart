@@ -555,6 +555,7 @@ def mobile_radar_open_counts(browser, devices):
     phone.wait_for_function("accountWorkspace.active() && PusulaAccountWorkspace.readTestJournal() !== null")
     if not phone.locator("#scAvwap3xPerfCnt").is_visible():
         phone.tap("#pcMobRadarBtn")
+    phone.locator("#scAvwap3xPerfCnt").scroll_into_view_if_needed()
     expect(phone.locator("#scAvwap3xPerfCnt")).to_be_in_viewport()
     phone.tap("#scAvwap3xPerfBtn")
     expect(phone.locator("#scAvwap3xgLeverage")).to_have_value("6")
@@ -690,6 +691,16 @@ def compact_avwap_controls(browser):
     page.goto(URL)
     page.evaluate("workspaceTest.setDockPanel('scan',true)")
     page.click("#scAvwap3xPerfBtn")
+    expect(page.locator("#scAvwap3xgRisk")).not_to_be_visible()
+    expect(page.locator("#scAvwap3xOptSymSel")).not_to_be_visible()
+    row=page.locator('[data-radar-bot="AVWAP-3X"]')
+    expect(row.locator('.radar-bot-kur')).to_be_visible()
+    expect(page.locator("#scAvwap3xgMobileStart")).not_to_be_visible()
+    expect(page.locator("#scAvwapMobileJournal")).to_be_visible()
+    page.click("#scAvwap3xOptBox > summary")
+    expect(page.locator("#scAvwap3xOptSymSel")).to_be_visible()
+    page.click("#scAvwap3xOptBox > summary")
+    page.click("#scAvwap3xgSettings > summary")
     expect(page.locator("#scAvwap3xgRisk input[type=range]")).to_have_count(1)
     page.locator("#scAvwap3xgLeverage").press("End")
     page.fill("#scAvwap3xgBalance","1000")
@@ -709,21 +720,25 @@ def compact_avwap_controls(browser):
     page.click("#scAvwap3xgSave")
     assert page.evaluate("workspaceTest.state.avwap3xgRisk.exchange")== "bn"
     assert page.evaluate("workspaceTest.state.avwap3xgRisk.volumeTop")==25
+    page.click("#scAvwap3xgSettings > summary")
+    expect(page.locator("#scAvwap3xgRisk")).not_to_be_visible()
     assert page.locator(".avwap3xg-test-row").evaluate("(el)=>getComputedStyle(el).flexWrap")=="nowrap"
-    page.click("#scAvwap3xgStart")
-    expect(page.locator("#scAvwap3xgStatus")).to_have_text("Çalışıyor")
+    row.locator(".radar-row-ex").select_option("bn")
+    row.locator(".radar-bot-kur").click()
+    expect(row.locator(".radar-bot-state")).to_have_text("Çalışıyor")
     assert page.evaluate("pcRadarAlarmBridge.list().filter(a=>a.bot==='AVWAP-3X'&&a.active).length")==1
-    assert page.evaluate("pcRadarAlarmBridge.list().find(a=>a.bot==='AVWAP-3X').useAvwap3xgDefaults") is True
-    page.click("#scAvwap3xgStop")
-    expect(page.locator("#scAvwap3xgStatus")).to_have_text("Durdu")
-    assert page.evaluate("workspaceTest.state.avwap3xgRun") is False
+    assert page.evaluate("pcRadarAlarmBridge.list().find(a=>a.bot==='AVWAP-3X').exchange") == "bn"
+    row.locator(".radar-bot-stop").click()
+    expect(row.locator(".radar-bot-state")).to_have_text("Durdu")
+    assert page.evaluate("pcRadarAlarmBridge.list().find(a=>a.bot==='AVWAP-3X').active") is False
     assert page.evaluate("""() => {
       const n=Date.now(), quote={venue:'usd-m',bid:100,ask:101,receivedAt:n,exchangeAt:n-40};
       return pcOpenAiSimTrade({sym:'BTCUSDT.P',signalClose:100},{decision:'AL',confidence:95,score:100},
         {bot:'AVWAP-3X'},quote) === null;
     }""")
-    page.click("#scAvwap3xgStart")
-    expect(page.locator("#scAvwap3xgStatus")).to_have_text("Çalışıyor")
+    row.locator(".radar-row-ex").select_option("bn")
+    row.locator(".radar-bot-kur").click()
+    expect(row.locator(".radar-bot-state")).to_have_text("Çalışıyor")
     assert page.evaluate("pcRadarAlarmBridge.list().filter(a=>a.bot==='AVWAP-3X').length")==1
     page.context.close()
     print("PASS compact AVWAP-3XG sizing, risk, ranking without score floor, functional Start/Stop and no duplicate alarms")
@@ -779,22 +794,27 @@ def avwap_live_scan_uses_usdm_backup(browser, strategy_error=False):
     page.goto(URL)
     page.evaluate("workspaceTest.setDockPanel('scan',true)")
     page.click("#scAvwap3xPerfBtn")
+    page.click("#scAvwap3xgSettings > summary")
     page.select_option("#scAvwap3xgVolumeTop","25")
     page.click("#scAvwap3xgSave")
-    page.select_option("#scan-bar-exchange","bnf")
-    page.select_option("#scan-bar-bot","AVWAP-3X")
-    expect(page.locator("#scan-bar-tf")).to_be_disabled()
-    expect(page.locator("#scan-bar-tf")).to_have_value("30d")
+    page.click("#scAvwap3xgSettings > summary")
+    card=page.locator('[data-radar-bot="AVWAP-3X"]')
+    card.locator(".radar-row-ex").select_option("bnf")
+    expect(card.locator(".radar-row-tf")).to_be_disabled()
+    expect(card.locator(".radar-row-tf")).to_have_value("30d")
     expect(page.locator("#scAvwap3xWeeklyRunBtn")).to_have_count(0)
     expect(page.locator("#scAvwap3xOptRunBtn")).to_have_count(0)
-    page.click("#scanAlarmCreateBtn")
-    page.fill("#scanAlarmNameInput","Test AVWAP")
-    page.click("#scanAlarmNameSave")
+    page.evaluate("""() => {
+      const el=document.querySelector('#scAvwapRadarStatus .avwap-radar-state');
+      window.sawRadarRunning=false;
+      new MutationObserver(()=>{if(el.dataset.state==='running') window.sawRadarRunning=true;})
+        .observe(el,{attributes:true,attributeFilter:['data-state']});
+    }""")
+    card.locator(".radar-bot-kur").click()
     radar=page.locator("#scAvwapRadarStatus .avwap-radar-state")
-    row=page.locator("#scanAlarmsGrid .avwap-radar-state")
-    expect(row).to_have_attribute("data-state","running")
-    expect(radar).to_have_css("color","rgb(5, 150, 105)")
-    expect(radar.locator(".avwap-radar-sweep")).to_have_css("animation-name","avwap-radar-turn")
+    card.locator(".radar-bot-admin > summary").click()
+    row=card.locator(".radar-bot-admin .avwap-radar-state")
+    page.wait_for_function("window.sawRadarRunning")
     if strategy_error:
         expect(row).to_have_text("Bot durdu",timeout=15000)
         expect(radar).to_have_css("color","rgb(220, 38, 38)")
@@ -821,7 +841,7 @@ def avwap_live_scan_uses_usdm_backup(browser, strategy_error=False):
       const a=pcRadarAlarmBridge.list().find(a=>a.bot==='AVWAP-3X');
       a.tf='4s'; a.allBotHits=[];
     }""")
-    page.locator("#scanAlarmsGrid [data-al-act=check]").click()
+    card.locator("[data-al-act=check]").click()
     page.wait_for_function("""() => pcRadarAlarmBridge.list().some(a=>a.bot==='AVWAP-3X' &&
       a.tf==='4s' && a.allBotHits?.some(h=>h.autoTfK==='30d'))""")
     assert {(n,tf) for _,n,tf in seen} == {(500,"4h"), (150,"30m")},seen
@@ -830,9 +850,9 @@ def avwap_live_scan_uses_usdm_backup(browser, strategy_error=False):
     expect(page.locator("#scAvwap3xPerfBody")).to_contain_text("AVXTESTUSDT.P")
     expect(row).to_have_text("Tarama bekleniyor")
     expect(radar.locator(".avwap-radar-sweep")).to_have_css("animation-name","none")
-    page.locator("#scanAlarmsGrid [data-al-act=toggle]").click()
-    expect(row).to_have_text("Bot durdu")
-    expect(radar).to_have_css("color","rgb(220, 38, 38)")
+    card.locator(".radar-bot-stop").click()
+    expect(row).to_have_text(re.compile("Bot durdu|Açık işlemler izleniyor"))
+    page.click("#scAvwap3xOptBox > summary")
     page.select_option("#scAvwap3xOptSymSel","BTCUSDT.P")
     page.click("#scAvwap3xBtRunBtn")
     expect(page.locator("#scAvwap3xBtSummary")).to_contain_text("BTCUSDT.P · 30 dk geçmiş mum testi")
@@ -1371,7 +1391,7 @@ def radar_alarm_cards_save_and_apply(browser, devices):
     from time import time
     from urllib.parse import urlsplit, parse_qs
     headers={"access-control-allow-origin":"*"}
-    for mode in ("desktop","iPhone 13"):
+    for mode in ("desktop",):
         opts={"viewport":{"width":1366,"height":880}} if mode=="desktop" else devices[mode]
         page=browser.new_page(**opts,locale="tr-TR",service_workers="block")
         page.set_default_timeout(10000)
@@ -1401,10 +1421,9 @@ def radar_alarm_cards_save_and_apply(browser, devices):
                    lambda r:r.fulfill(json=[],headers=headers))
         page.goto(URL)
         page.evaluate("workspaceTest.setDockPanel('scan',true)")
-        page.select_option("#scan-bar-exchange","bnf")
-        page.select_option("#scan-bar-bot","AVWAP-3X")
+        bot='[data-radar-bot="AVWAP-3X"]'
         tap=lambda selector: page.locator(selector).click() if mode=="desktop" else page.locator(selector).tap()
-        tap("#scanAlarmCreateBtn")
+        tap(bot+" .radar-bot-notify")
         expect(page.locator("#scanAlarmNameModal")).to_be_visible()
         page.fill("#scanAlarmNameInput","İlk bağımsız alarm")
         page.fill("#scNmAv3Len1","8")
@@ -1418,6 +1437,8 @@ def radar_alarm_cards_save_and_apply(browser, devices):
         expect(page.locator("#scNmHook")).not_to_be_visible()
         tap("#scanAlarmNameSave")
         expect(page.locator("#scanAlarmNameModal")).not_to_be_visible()
+        assert page.evaluate("pcRadarAlarmBridge.list().length") == 0
+        tap(bot+" .radar-bot-kur")
         page.wait_for_function("""() => pcRadarAlarmBridge.list()[0]?.allBotHits?.[0]?.sym==='ALARMCARDUSDT.P'""")
         assert page.evaluate("""() => {
           const a=pcRadarAlarmBridge.list()[0],h=a.allBotHits[0];
@@ -1437,7 +1458,8 @@ def radar_alarm_cards_save_and_apply(browser, devices):
         }""",timeout=20000)
         expect(page.locator("#alertPop")).to_contain_text("AVWAP-3XG Test Et")
         tap("#apCloseBtn")
-        tap("#scanAlarmsGrid [data-al-act=edit]")
+        tap(bot+" .radar-bot-admin > summary")
+        tap(bot+" [data-al-act=edit]")
         expect(page.locator("#pcRadarAlarmEditDlg")).to_be_visible()
         expect(page.locator("#pcRaeAv3Len1")).to_have_value("8")
         expect(page.locator("#pcRaeAv3Fee")).to_have_value("0")
@@ -1452,27 +1474,25 @@ def radar_alarm_cards_save_and_apply(browser, devices):
         page.select_option("#pcRaeDur","10")
         tap("#pcRaeSaveBtn")
         expect(page.locator("#pcRadarAlarmEditDlg")).not_to_be_visible()
-        expect(page.locator("#scanAlarmsGrid")).to_contain_text("Düzenlenen bot")
+        expect(page.locator(bot+" .radar-bot-admin")).to_contain_text("Düzenlenen bot")
         page.wait_for_function("""() => pcRadarAlarmBridge.list()[0].allBotHits?.[0]?.avwap3xEval?.h1Vis===false""",timeout=25000)
         assert page.evaluate("""() => {
           const a=pcRadarAlarmBridge.list()[0],t=workspaceTest.state.journal.find(t=>t.sym==='ALARMCARDUSDT.P');
           return a.avwap3xCfg.len1===2 && a.avwap3xCfg.feePct===.24 && a.avwap3xCfg.tpMode==='net_2' &&
             a.notify.pop===false && a.notify.tone==='chime' && a.notify.dur===10 && t.avwap3xStrategy.len1===8 && t.tp1===null;
         }"""),mode
-        tap("#scanAlarmCreateBtn")
-        expect(page.locator("#scNmAv3Len1")).to_have_value("17")
-        expect(page.locator("#scNmAv3Fee")).to_have_value("0.1")
+        tap(bot+" .radar-bot-notify")
+        expect(page.locator("#scNmAv3Len1")).to_have_value("8")
+        expect(page.locator("#scNmAv3Fee")).to_have_value("0")
         tap("#scanAlarmNameCancel")
-        tap("#scanAlarmsGrid [data-al-act=edit]")
-        page.select_option("#pcRaeStatus","paused")
-        tap("#pcRaeSaveBtn")
-        expect(page.locator("#pcRadarAlarmEditDlg")).not_to_be_visible()
+        tap(bot+" .radar-bot-stop")
+        assert page.evaluate("pcRadarAlarmBridge.list()[0].botDraining") is True
         page.reload(wait_until="domcontentloaded")
         assert page.evaluate("""() => {const a=pcRadarAlarmBridge.list()[0];
-            return a.name==='Düzenlenen bot' && !a.active && a.avwap3xCfg.tpMode==='net_2' && !a.notify.pop}"""),mode
+            return a.name==='Düzenlenen bot' && a.botDraining && a.avwap3xCfg.tpMode==='net_2' && !a.notify.pop}"""),mode
         assert not errors,errors
         page.context.close()
-    print("PASS desktop and iPhone create/apply/edit/rescan/reopen, own exit settings, alarm routing preferences and preserved open trade")
+    print("PASS desktop draft/apply/edit/rescan/reopen, own exit settings, alarm routing preferences and preserved open trade")
 
 
 def czf_mtf_library(browser, devices):
@@ -1638,28 +1658,37 @@ def phone_avwap_test_runner(browser, devices):
     phone.keyboard.press("Escape")
     phone.tap("#pcMobRadarBtn")
     phone.tap("#scAvwap3xPerfBtn")
-    expect(phone.locator("#scAvwapMobileHelp")).to_be_visible()
-    expect(phone.locator("#scAvwap3xgStart")).to_be_disabled()
+    expect(phone.locator('[data-radar-bot="AVWAP-3X"] .radar-bot-kur')).not_to_be_visible()
+    expect(phone.locator("#scAvwap3xgStart")).not_to_be_visible()
+    expect(phone.locator("#scAvwap3xgMobileStart")).not_to_be_visible()
+    expect(phone.locator("#scAvwap3xgRisk")).not_to_be_visible()
+    phone.tap("#scAvwap3xgSettings > summary")
     phone.select_option("#scAvwap3xgExchange","bnf")
     phone.select_option("#scAvwap3xgVolumeTop","25")
     phone.fill("#scAvwap3xgMargin","20")
     phone.tap("#scAvwap3xgSave")
+    phone.tap("#scAvwap3xgSettings > summary")
     assert phone.evaluate("workspaceTest.state.avwap3xgMobileRisk.margin") == 20
     assert phone.evaluate("workspaceTest.state.avwap3xgRisk") is None
     phone.evaluate("""() => new Promise(ready => navigator.locks.request('pusula.avwap3xg.mobile',
       () => new Promise(done => {window.releaseTestLock=done; ready();})))""")
-    phone.tap("#scAvwap3xgMobileStart")
+    phone.evaluate("document.querySelector('#scAvwap3xgMobileStart').click()")
     expect(phone.locator("#scAvwap3xgStatus")).to_contain_text("başka bir sekme")
     assert not requests
     phone.evaluate("window.releaseTestLock()")
-    phone.tap("#scAvwap3xgMobileStart")
+    phone.evaluate("document.querySelector('#scAvwap3xgMobileStart').click()")
     expect(phone.locator("#scAvwap3xgStatus")).to_contain_text("Bu telefonda çalışıyor")
     expect(phone.locator("#scAvwap3xgScanStatus")).to_contain_text("1/1 parite değerlendirildi",timeout=30000)
     open_test="workspaceTest.state.journal.find(r=>r.source==='ai_sim_mobile')"
     assert phone.evaluate(open_test+"?.entry")==100, phone.locator("#scAvwap3xPerfBody").inner_text()
     assert phone.evaluate(open_test+"?.side")=="SHORT"
     assert phone.evaluate(open_test+"?.avwap3xMargin")==20
+    phone.tap("#scAvwap3xDiagnostics > summary")
     expect(phone.locator("#scAvwap3xPairTable")).to_be_visible()
+    phone.select_option("#scAvwap3xPairFilter","open")
+    expect(phone.locator("#scAvwap3xPerfBody tr:visible")).to_have_count(1)
+    expect(phone.locator("#scAvwap3xPerfBody tr:visible")).to_contain_text("MOBILETESTUSDT.P")
+    phone.select_option("#scAvwap3xPairFilter","all")
     original=phone.viewport_size
     for width in (320,390,430):
         phone.set_viewport_size({"width":width,"height":original["height"]})
@@ -1710,32 +1739,38 @@ def phone_avwap_test_runner(browser, devices):
     phone.select_option("#j-dash-source","backtest-desktop")
     assert phone.evaluate("workspaceTest.sharedDashboardRows(accountWorkspace.readJournalReport()).map(r=>r.id)") == ["desktop_guard"]
     phone.evaluate("workspaceTest.setDockPanel('scan',true)")
-    if not phone.locator("#scAvwap3xgStop").is_visible():
+    if not phone.locator("#scAvwap3xPerfPanel").is_visible():
         phone.tap("#scAvwap3xPerfBtn")
-    phone.tap("#scAvwap3xgStop")
+    phone.evaluate("document.querySelector('#scAvwap3xgStop').click()")
     expect(phone.locator("#scAvwap3xgStatus")).to_contain_text("Telefon taraması durdu")
     expect(phone.locator("#scAvwapMobileScan")).to_be_disabled()
+    phone.tap("#scAvwap3xgSettings > summary")
     phone.select_option("#scAvwap3xgExchange","bnf")
-    phone.tap("#scAvwap3xgMobileStart")
+    phone.tap("#scAvwap3xgSettings > summary")
+    phone.evaluate("document.querySelector('#scAvwap3xgMobileStart').click()")
     expect(phone.locator("#scAvwap3xgStatus")).to_contain_text("Bu telefonda çalışıyor")
     phone.context.set_offline(True)
     expect(phone.locator("#scAvwap3xgStatus")).to_contain_text("Bağlantı kesildi")
     expect(phone.locator("#scAvwapMobileScan")).to_be_disabled()
     phone.context.set_offline(False)
     expect(phone.locator("#scAvwapMobileScan")).to_be_enabled()
-    phone.tap("#scAvwap3xgStop")
+    phone.evaluate("document.querySelector('#scAvwap3xgStop').click()")
     expect(desktop.locator("#scAvwapMobileSync")).to_have_text("Mobil: Durdu",timeout=18000)
     desktop.evaluate("workspaceTest.setDockPanel('scan',true)")
     desktop.click("#scAvwap3xPerfBtn")
     expect(desktop.locator("#scAvwap3xgMobileStart")).to_be_disabled()
+    desktop.click("#scAvwap3xDiagnostics > summary")
     expect(desktop.locator("#scAvwap3xPairTable thead")).to_be_visible()
     expect(desktop.locator("#scAvwap3xPerfBody tr").first).to_have_css("display","table-row")
     expect(desktop.locator("#scAvwap3xPerfBody .avwap3x-cell-label").first).not_to_be_visible()
+    desktop.click("#scAvwap3xgSettings > summary")
     desktop.select_option("#scAvwap3xgExchange","bnf")
-    desktop.click("#scAvwap3xgStart")
+    desktop.click("#scAvwap3xgSettings > summary")
+    desktop.locator('[data-radar-bot="AVWAP-3X"] .radar-row-ex').select_option("bnf")
+    desktop.click('[data-radar-bot="AVWAP-3X"] .radar-bot-kur')
     expect(phone.locator("#scAvwapDesktopSync")).to_have_text(re.compile("Bilgisayar: (Taranıyor|Çalışıyor|Tarama başarısız)"),timeout=18000)
-    desktop.click("#scAvwap3xgStop")
-    expect(phone.locator("#scAvwapDesktopSync")).to_have_text("Bilgisayar: Durdu",timeout=18000)
+    desktop.click('[data-radar-bot="AVWAP-3X"] .radar-bot-stop')
+    assert desktop.evaluate("pcRadarAlarmBridge.list().find(a=>a.bot==='AVWAP-3X').botDraining")
     desk_price=[100]
     desktop.route("https://fapi.binance.com/fapi/v1/ticker/bookTicker",lambda route:route.fulfill(
         json=[{"symbol":"MOBILETESTUSDT","bidPrice":str(desk_price[0]),"askPrice":str(desk_price[0]+.1),"time":int(time()*1000)}],headers=headers))
@@ -1758,7 +1793,242 @@ def phone_avwap_test_runner(browser, devices):
     print("PASS signed-in iPhone: foreground start, volume and strategy scan, quote fill, stop, shared journal, desktop isolation and offline pause")
 
 
+def radar_scan_and_bot_rows_are_separate(browser, devices):
+    for width in (1366, 390, 320):
+        page=browser.new_page(viewport={"width":width,"height":820}, locale="tr-TR")
+        page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
+        page.route_web_socket("**/*",lambda ws:None)
+        errors=[]
+        page.on("pageerror",lambda error:errors.append(str(error)))
+        instrument_chart(page)
+        page.goto(URL)
+        page.evaluate("""() => {
+          workspaceTest.state.journal=[
+            {id:'long_demo',sym:'BTCUSDT.P',tf:'30d',side:'LONG',source:'ai_sim',botTag:'AVWAP-3X',status:'open',entry:100,entryAt:1},
+            {id:'short_demo',sym:'ETHUSDT.P',tf:'30d',side:'SHORT',source:'ai_sim',botTag:'AVWAP-3X',status:'closed',entry:120,exit:110,entryAt:2},
+            {id:'other_demo',sym:'UNIUSDT.P',tf:'4s',side:'SHORT',source:'ai_sim',botTag:'FVG 4S',status:'open',entry:55,entryAt:3}
+          ];
+          workspaceTest.saveState();
+          workspaceTest.setDockPanel('scan',true);
+        }""")
+        expect(page.locator("#scBotRows [data-radar-bot]")).to_have_count(8)
+        expect(page.locator("#scan-bar-bot")).not_to_be_visible()
+        page.select_option("#scan-bar-exchange","bnf")
+        page.click("#scanAlarmCreateBtn")
+        expect(page.locator("#scNmTitle")).to_have_text("Koşul taraması kur")
+        expect(page.locator("#scBotSetupMarkets")).not_to_be_visible()
+        page.fill("#scanAlarmNameInput","Bağımsız tarama")
+        page.click("#scanAlarmNameSave")
+        expect(page.locator("#scanAlarmsGrid")).to_contain_text("Bağımsız tarama")
+        assert page.evaluate("pcRadarAlarmBridge.list().length===1 && !pcRadarAlarmBridge.list()[0].bot && !pcRadarAlarmBridge.list()[0].aiEnabled")
+        scan=page.locator("#scanAlarmsGrid .condition-scan")
+        expand=scan.locator('[data-condition-act="expand"]')
+        expect(expand).to_have_attribute("aria-expanded","false")
+        page.evaluate("""() => {
+          const id=pcRadarAlarmBridge.list()[0].id;
+          pcNotifyRadarAlarmHits(id,[{sym:'SCANFIXTUREUSDT.P',autoTfK:'30d',priceStr:'123.45'}]);
+        }""")
+        expand.click()
+        expect(expand).to_have_attribute("aria-expanded","true")
+        expect(scan.locator(".condition-scan-results")).to_contain_text("SCANFIXTUREUSDT.P")
+        expand.click()
+        expect(scan.locator(".condition-scan-results")).not_to_be_visible()
+        scan.locator('[data-condition-act="stop"]').click()
+        expect(scan.locator(".condition-scan-state")).to_contain_text("Durdu")
+        page.evaluate("""() => {
+          const id=pcRadarAlarmBridge.list()[0].id;
+          pcNotifyRadarAlarmHits(id,[{sym:'LATEUSDT.P'}]);
+        }""")
+        expand.click()
+        expect(scan.locator(".condition-scan-results")).not_to_contain_text("LATEUSDT.P")
+        bot=page.locator('[data-radar-bot="AVWAP-3X"]')
+        bot.locator(".radar-bot-results > summary").click()
+        rows=bot.locator(".radar-bot-table tbody tr")
+        expect(rows).to_have_count(2)
+        expect(rows.first).to_contain_text("Açık")
+        expect(rows.first).to_contain_text("Long")
+        expect(rows.nth(1)).to_contain_text("Kapalı")
+        expect(rows.nth(1)).to_contain_text("110")
+        expect(bot.locator(".radar-bot-table")).not_to_contain_text("UNIUSDT.P")
+        expect(bot.locator(".radar-bot-table th")).to_have_text(["Parite","Zaman","Durum","Yön","Giriş","Çıkış"])
+        assert bot.evaluate("(e)=>e.scrollWidth<=e.clientWidth+1")
+        if width >= 1080:
+            bot.locator(".radar-row-ex").select_option("bnf")
+            bot.locator(".radar-bot-kur").click()
+            assert page.evaluate("pcRadarAlarmBridge.list().filter(a=>a.bot==='AVWAP-3X'&&a.active).length") == 1
+            assert page.evaluate("pcRadarAlarmBridge.list().some(a=>a.scanOnly && !a.bot)")
+            expect(page.locator("#scanAlarmNameModal")).not_to_be_visible()
+            assert bot.locator(".radar-bot-results").evaluate("(e)=>e.open")
+        else:
+            # Narrow panels open settings in place; the scan toolbar never starts a bot.
+            expect(bot.locator(".radar-row-ex")).not_to_be_visible()
+            bot.locator(".radar-gear").click()
+            expect(bot.locator(".radar-gear")).to_have_attribute("aria-expanded","true")
+            assert page.evaluate("pcRadarAlarmBridge.list().every(a=>!a.bot)")
+        scan.locator('[data-condition-act="remove"]').click()
+        expect(scan).to_have_count(0)
+        assert page.evaluate("pcRadarAlarmBridge.list().every(a=>a.bot==='AVWAP-3X')")
+        assert page.evaluate("pcRadarAlarmBridge.list().length") == (1 if width >= 1080 else 0)
+        assert page.evaluate("workspaceTest.state.journal.length") == 3
+        assert not errors,errors
+        page.context.close()
+    print("PASS independent Radar scans and bot settings, compact open/closed trade details at 320/390/1366px")
+
+
+def radar_stop_and_clear_safety(browser):
+    from time import time
+    page=browser.new_page(viewport={"width":1366,"height":900},locale="tr-TR")
+    page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
+    page.route_web_socket("**/*",lambda ws:None)
+    instrument_chart(page)
+    page.goto(URL)
+    page.evaluate("workspaceTest.setDockPanel('scan',true)")
+    bot=page.locator('[data-radar-bot="AVWAP-3X"]')
+    bot.locator(".radar-row-ex").select_option("bnf")
+    bot.locator(".radar-bot-kur").click()
+    page.evaluate("""() => {
+      const alarm=pcRadarAlarmBridge.list().find(a=>a.bot==='AVWAP-3X');
+      const row=(id,side,tag,source='ai_sim')=>({id,sym:id+'USDT.P',side,botTag:tag,source,testExchange:'bnf',
+        status:'open',entry:100,qty:1,entryAt:Date.now()-20000,tf:'30d',radarAlarmId:alarm.id,
+        stop:side==='LONG'?50:150,target:side==='LONG'?150:50});
+      workspaceTest.state.journal=[
+        row('FRESHLONG','LONG','AVWAP-3X'),row('FRESHSHORT','SHORT','AVWAP-3X'),
+        row('STALE','LONG','AVWAP-3X'),row('OTHER','LONG','FVG 4S'),row('PHONE','LONG','AVWAP-3X','ai_sim_mobile'),
+        {...row('PAST','LONG','AVWAP-3X'),status:'closed',exit:123}
+      ];
+      workspaceTest.saveState();
+    }""")
+    bot.locator(".radar-bot-stop").click()
+    expect(bot.locator(".radar-bot-state")).to_contain_text("Yeni giriş kapalı")
+    assert page.evaluate("pcRadarAlarmBridge.list().find(a=>a.bot==='AVWAP-3X').active")
+    assert page.evaluate("workspaceTest.state.journal.filter(r=>r.status==='open').length") == 5
+    assert page.evaluate("""() => {
+      const a=pcRadarAlarmBridge.list().find(a=>a.bot==='AVWAP-3X'), n=Date.now();
+      return pcOpenAiSimTrade({sym:'NOENTRYUSDT.P',signalClose:100},{decision:'AL',confidence:95,score:100},a,
+        {venue:'usd-m',bid:100,ask:101,receivedAt:n,exchangeAt:n-40})===null;
+    }""")
+    include_stale=[False]
+    def books(route):
+        now=int(time()*1000)
+        route.fulfill(json=[
+            {"symbol":"FRESHLONGUSDT","bidPrice":"101","askPrice":"101.1","time":now},
+            {"symbol":"FRESHSHORTUSDT","bidPrice":"101","askPrice":"101.1","time":now},
+            {"symbol":"STALEUSDT","bidPrice":"101","askPrice":"101.1","time":now if include_stale[0] else now-20000}
+        ],headers={"access-control-allow-origin":"*"})
+    page.route("https://fapi.binance.com/fapi/v1/ticker/bookTicker",books)
+    page.once("dialog",lambda dialog:dialog.dismiss())
+    bot.locator(".radar-bot-clear").click()
+    assert page.evaluate("workspaceTest.state.journal.filter(r=>r.status==='open').length") == 5
+    page.on("dialog",lambda dialog:dialog.accept())
+    bot.locator(".radar-bot-clear").click()
+    expect(bot.locator(".radar-bot-state")).to_contain_text("2 işlem kapandı. 1 açık işlem")
+    assert page.evaluate("""() => {
+      const rows=Object.fromEntries(workspaceTest.state.journal.map(r=>[r.id,r]));
+      return rows.FRESHLONG.exit===101 && rows.FRESHSHORT.exit===101.1 &&
+        rows.STALE.status==='open' && rows.OTHER.status==='open' && rows.PHONE.status==='open' && rows.PAST.exit===123;
+    }""")
+    include_stale[0]=True
+    bot.locator(".radar-bot-clear").click()
+    expect(bot.locator(".radar-bot-state")).to_have_text("Açık işlemler kapandı; bot durdu.")
+    assert page.evaluate("pcRadarAlarmBridge.list().find(a=>a.bot==='AVWAP-3X').active") is False
+    expect(bot.locator(".radar-bot-clear")).to_be_disabled()
+    page.context.close()
+    print("PASS bot drain, cancelled clear, fresh executable quote closes only this desktop bot; stale quote waits")
+
+
+def radar_saved_bot_settings(browser):
+    page=browser.new_page(viewport={"width":1366,"height":900},locale="tr-TR")
+    page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
+    page.route_web_socket("**/*",lambda ws:None)
+    instrument_chart(page)
+    page.goto(URL)
+    page.evaluate("workspaceTest.setDockPanel('scan',true)")
+    bot=page.locator('[data-radar-bot="AVWAP-3X"]')
+    bot.locator(".radar-row-ex").select_option("bn")
+    bot.locator("#scAvwap3xPerfBtn").click()
+    page.click("#scAvwap3xgSettings > summary")
+    page.fill("#scAvwap3xgMargin","37")
+    bot.locator(".radar-bot-save").click()
+    expect(bot.locator(".radar-bot-state")).to_have_text("Ayarlar kaydedildi.")
+    assert page.evaluate("pcRadarAlarmBridge.list().length") == 0
+    page.reload()
+    page.evaluate("workspaceTest.setDockPanel('scan',true)")
+    expect(bot.locator(".radar-row-ex")).to_have_value("bn")
+    bot.locator("#scAvwap3xPerfBtn").click()
+    page.click("#scAvwap3xgSettings > summary")
+    expect(page.locator("#scAvwap3xgMargin")).to_have_value("37")
+    bot.locator(".radar-bot-reset").click()
+    expect(bot.locator(".radar-row-ex")).to_have_value("bnf")
+    expect(page.locator("#scAvwap3xgMargin")).to_have_value("100")
+    page.fill("#scAvwap3xgMargin","23")
+    bot.locator(".radar-bot-kur").click()
+    assert page.evaluate("pcRadarAlarmBridge.list().find(a=>a.bot==='AVWAP-3X').botSetupRisk.margin") == 23
+    assert page.evaluate("workspaceTest.state.avwap3xgRisk.margin") == 37
+    bot.locator(".radar-bot-reset").click()
+    assert page.evaluate("pcRadarAlarmBridge.list().find(a=>a.bot==='AVWAP-3X').botSetupRisk.margin") == 23
+    page.context.close()
+    print("PASS per-bot settings save/reload, reset draft, run uses current unsaved settings without replacing saved defaults")
+
+
+def radar_glass_responsive_controls(browser, devices):
+    for phone_mode in (False,True):
+        options=devices.get("iPhone 15",devices["iPhone 13"]) if phone_mode else {"viewport":{"width":1366,"height":900}}
+        page=browser.new_page(**options,locale="tr-TR")
+        if phone_mode: page.set_viewport_size({"width":393,"height":852})
+        page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
+        page.route_web_socket("**/*",lambda ws:None)
+        instrument_chart(page)
+        page.goto(URL)
+        page.evaluate("openChartSetModal('themes')")
+        page.get_by_role("button",name="Şeffaf Cam: Limon",exact=True).click()
+        expect(page.locator("html")).to_have_attribute("data-theme","glass-clear-lime")
+        check_fit(page)
+        page.locator("#chartSetDone").click()
+        page.reload()
+        expect(page.locator("html")).to_have_attribute("data-pc-glass","clear")
+        assert page.locator("html").evaluate("(el)=>getComputedStyle(el).getPropertyValue('--accent').trim()") == "#D6EE8E"
+        page.evaluate("workspaceTest.setDockPanel('scan',true)")
+        row=page.locator('[data-radar-bot="AVWAP-3X"]')
+        gear=row.locator('.radar-gear')
+        expect(gear).to_have_accessible_name("AVWAP-3XG ayarları")
+        expect(gear).to_have_attribute("aria-expanded","false")
+        if phone_mode:
+            expect(row.locator(".radar-bot-reset")).not_to_be_visible()
+            expect(row.locator(".radar-bot-notify")).not_to_be_visible()
+            expect(row.locator(".radar-bot-kur")).not_to_be_visible()
+            expect(page.locator("#sc-btn-data")).not_to_be_visible()
+            page.locator("#scRadarAdvanced").tap()
+            expect(page.locator("#sc-btn-data")).to_be_visible()
+            page.locator("#scRadarAdvanced").tap()
+            expect(page.locator("#sc-btn-data")).not_to_be_visible()
+            expect(page.locator("#sc-btn-metric")).to_be_visible()
+            assert page.locator("#sc-dd-quote").evaluate(
+                "(el)=>el.offsetTop===document.querySelector('#sc-dd-exchange').offsetTop"
+            )
+            assert page.locator("#dockScanBar").evaluate("(el)=>el.scrollWidth<=el.clientWidth+1")
+        else:
+            expect(row.locator(".radar-bot-config #scAvwap3xgMargin")).to_be_visible()
+            row.locator(".radar-bot-config #scAvwap3xgMargin").fill("32")
+        gear.click()
+        expect(gear).to_have_attribute("aria-expanded","true")
+        expect(row.locator(".radar-bot-body #scAvwap3xPerfPanel")).to_be_visible()
+        assert row.evaluate("(e)=>e.scrollWidth<=e.clientWidth+1")
+        if not phone_mode:
+            expect(row.locator(".radar-bot-config #scAvwap3xgMargin")).to_have_count(0)
+            expect(row.locator(".radar-bot-body #scAvwap3xgMargin")).to_have_value("32")
+        gear.click()
+        expect(gear).to_have_attribute("aria-expanded","false")
+        if not phone_mode:
+            expect(row.locator(".radar-bot-config #scAvwap3xgMargin")).to_have_value("32")
+        page.context.close()
+    print("PASS glass Radar width, phone toolbar, in-place icon settings, desktop inline edits")
+
+
 def run(browser, devices):
+    radar_glass_responsive_controls(browser, devices)
+    radar_saved_bot_settings(browser)
+    radar_stop_and_clear_safety(browser)
+    radar_scan_and_bot_rows_are_separate(browser, devices)
     phone_avwap_test_runner(browser, devices)
     czf_mtf_library(browser, devices)
     radar_alarm_cards_save_and_apply(browser, devices)

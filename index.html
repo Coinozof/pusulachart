@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt">
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612172009">
+<meta name="pusula-release" content="202612172158">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -4608,6 +4608,7 @@ header.top #studioData{display:none!important}
 .avwap-radar-state svg{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.4}
 .avwap-radar-state[data-state="running"]{color:#059669}
 .avwap-radar-state[data-state="stopped"]{color:#dc2626}
+.avwap-radar-state[data-state="draining"]{color:var(--accent)}
 .avwap-radar-sweep{transform-origin:12px 12px}
 .avwap-radar-state[data-state="running"] .avwap-radar-sweep{animation:avwap-radar-turn 1.5s linear infinite}
 @keyframes avwap-radar-turn{to{transform:rotate(360deg)}}
@@ -4624,6 +4625,130 @@ header.top #studioData{display:none!important}
 .avwap3xg-test-row{display:flex;flex-wrap:nowrap;align-items:center;gap:4px;overflow:auto;padding:2px 0}
 .avwap3xg-test-row>*{flex:0 0 auto;white-space:nowrap}
 .avwap3x-cell-label{display:none}
+
+#scBarGrid{grid-template-columns:var(--sc-grid)}
+#scBarGrid .sc-retired-bot-col,.sc-alarm-sum>.sc-g:nth-child(6),.sc-hit-row>.sc-g:nth-child(6){visibility:hidden;min-width:0;padding:0;border:0;overflow:hidden}
+#scanAlarmCreateBtn{font-size:9px;line-height:1.1;white-space:normal;height:27px}
+#scanProWrap{overflow-x:hidden}
+#scScanResults{max-width:100%;margin-bottom:7px}
+
+#scanAlarmsGrid{min-width:0!important;display:grid;gap:4px;padding:4px 6px;box-sizing:border-box}
+.condition-scan{min-width:0;border:1px solid var(--line);border-radius:8px;background:var(--panel2)}
+.condition-scan-head{display:grid;grid-template-columns:30px minmax(0,1fr) auto 30px 30px;align-items:center;gap:4px;padding:4px 6px}
+.condition-scan-icon{display:grid;place-items:center;width:30px;height:30px;border:1px solid var(--line);border-radius:6px;color:var(--fg);background:var(--panel);cursor:pointer}
+.condition-scan-icon:hover{border-color:var(--accent)}
+.condition-scan-remove{color:var(--neg,#ef4444)}
+.condition-scan-summary{min-width:0;display:flex;align-items:baseline;gap:6px}
+.condition-scan-summary :is(strong,small){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.condition-scan-summary strong{font-size:12px;flex:none;max-width:48%}
+.condition-scan-summary small,.condition-scan-state{color:var(--muted);font-size:11px;min-width:0}
+.condition-scan-state[data-active="true"]{color:var(--pos,#047857)}
+.condition-scan-results{border-top:1px solid var(--line);padding:3px 8px}
+.condition-scan-results[hidden]{display:none}
+.condition-scan-results ul{margin:0;padding:0;list-style:none}
+.condition-scan-results li{display:grid;grid-template-columns:minmax(80px,1fr) minmax(0,2fr) minmax(40px,auto);align-items:center;gap:5px;padding:5px 0;font-size:11px}
+.condition-scan-results li+li{border-top:1px solid var(--line)}
+.condition-scan-results li>*{min-width:0;overflow-wrap:anywhere}
+.condition-scan-results .sc-sym-link{background:none;border:0;color:var(--accent);text-align:start;font-weight:700;padding:4px 0}
+.condition-scan-results p{margin:5px 0;color:var(--muted);font-size:11px}
+@media(max-width:767px){
+ .condition-scan-head{grid-template-columns:34px minmax(0,1fr) 34px 34px}
+ .condition-scan-summary{display:grid;gap:2px}
+ .condition-scan-summary strong{max-width:100%}
+ .condition-scan-icon{width:34px;height:36px}
+ .condition-scan-state{grid-column:2;grid-row:2}
+}
+
+#scAiStatusBar{display:grid;grid-template-columns:minmax(0,1fr)}
+#scBotRows{display:grid;gap:5px;min-width:0;width:100%}
+.radar-bot{background:var(--panel);border:1px solid var(--line);border-radius:8px;min-width:0}
+.radar-bot-head{display:flex;align-items:center;gap:4px 7px;padding:6px 8px;min-width:0}
+.radar-bot-name{flex:1;min-width:0;font-size:12px;overflow-wrap:anywhere}
+.radar-bot-head .sc-ai-perf-btn{white-space:nowrap;opacity:1;color:var(--fg);background:var(--panel2);border-color:var(--line);min-height:30px}
+.radar-bot-head .radar-bot-kur{color:white;border-color:#1d4ed8;background:#1d4ed8}
+.radar-bot-head .radar-bot-kur:disabled{opacity:.55}
+.radar-bot-results,.radar-bot-admin{border-top:1px solid var(--line);padding:0 8px;min-width:0}
+.radar-bot-results summary,.radar-bot-admin summary{cursor:pointer;padding:7px 0;font-size:11px;font-weight:700}
+.radar-bot-table{width:100%;border-collapse:collapse;text-align:start;font-size:11px}
+.radar-bot-table :is(th,td){padding:5px;text-align:start;overflow-wrap:anywhere}
+.radar-bot-table td{border-top:1px solid var(--line)}
+.radar-bot-body .sc-ai-perf-panel{margin:0;border:0;border-top:1px solid var(--line);border-radius:0 0 8px 8px;overflow:hidden}
+.radar-bot-body .sc-ai-perf-tbl-wrap,.radar-bot-admin{overflow-x:auto}
+.radar-bot-admin .sc-alarm-block{min-width:var(--sc-columns-width,1080px)}
+
+.radar-bot-head{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;grid-template-rows:auto auto;gap:5px 7px}
+.radar-bot-config,.radar-bot-titleline{grid-column:1;display:flex;align-items:center;min-width:0;gap:4px 8px;flex-wrap:wrap}
+.radar-bot-titleline .radar-bot-name{flex:0 1 auto}
+.radar-bot-config label{display:inline-flex;align-items:center;gap:4px}
+.radar-bot-config .sel{max-width:12rem;min-width:0;min-height:28px}
+.radar-bot-titleline .sc-ai-perf-btn{min-height:26px}
+.radar-bot-head .radar-bot-action{grid-row:1 / span 2;height:100%;min-height:54px;padding-inline:10px}
+.radar-bot-kur{grid-column:2}
+.radar-bot-stop{grid-column:3}
+.radar-bot-clear{grid-column:4}
+.radar-bot-head .radar-bot-clear{color:var(--neg,#ef4444);border-color:color-mix(in srgb,#dc2626 48%,var(--line))}
+.radar-bot-head .radar-bot-action:disabled{opacity:.55;cursor:default}
+.radar-bot-settings-footer{display:flex;justify-content:flex-end;padding:3px 0}
+.radar-bot-settings-footer .radar-bot-save{min-height:29px}
+.radar-bot-state{color:var(--muted);font-size:11px;line-height:1.25}
+.radar-bot-state[data-phase="active"]{color:var(--pos,#047857)}
+.radar-bot-state[data-phase="draining"]{color:var(--accent)}
+.radar-bot[data-readonly="true"] :is(.radar-bot-config,.radar-bot-action,.radar-bot-notify,.radar-bot-reset,.radar-bot-settings-footer,.radar-bot-admin){display:none}
+.radar-bot[data-readonly="true"] .radar-bot-head{display:flex}
+.radar-bot-body #scAvwap3xPerfPanel :is(#scAvwap3xgStart,#scAvwap3xgMobileStart,#scAvwap3xgStop,#scAvwapMobileHelp){display:none}
+@media(max-width:767px){
+ .radar-bot-head{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .radar-bot-head :is(.radar-bot-titleline,.radar-bot-config){grid-column:1/-1}
+ .radar-bot-head .radar-bot-action{grid-row:3;grid-column:auto;white-space:normal;min-height:39px;padding-inline:4px}
+}
+
+.radar-bot-markets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.radar-bot-markets label{display:grid;gap:3px;min-width:0}
+.radar-bot-markets select{width:100%;min-width:0}
+.avwap-console-disclosure :is(input[type=number],select){max-width:13rem}
+.avwap-console-disclosure .avwap3xg-lev{max-width:12rem}
+@media(max-width:767px){
+ .radar-bot-head .sc-ai-perf-btn{min-height:36px;font-size:11px;padding-inline:6px}
+ .radar-bot-table{display:block}
+ .radar-bot-table thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ .radar-bot-table tbody{display:grid;gap:3px;padding-bottom:5px}
+ .radar-bot-table tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line)}
+ .radar-bot-table td{border:0;min-width:0}
+ .radar-bot-table td::before{display:block;font-size:9px;color:var(--muted);content:attr(data-label)}
+}
+
+#scAvwap3xPerfPanel{--avwap-console-line:var(--line);gap:8px;border-color:var(--avwap-console-line)}
+#scAvwap3xPerfPanel [hidden]{display:none!important}
+.radar-market-context{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;padding:6px 8px;width:100%;box-sizing:border-box}
+.radar-market-context .sc-ai-pill{white-space:normal;overflow-wrap:anywhere;max-width:100%;box-sizing:border-box}
+.avwap-console-header{display:grid;gap:8px;background:var(--panel);border:1px solid var(--avwap-console-line);border-radius:12px;padding:12px}
+.avwap-console-top,.avwap-console-actions,.avwap-console-sync,.avwap-console-list{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;min-width:0}
+.avwap-console-top,.avwap-console-list{justify-content:space-between}
+.avwap-console-top h3{margin:0;display:flex;align-items:center;gap:8px;font-size:16px;line-height:1.3}
+.avwap-console-top h3 small{font-size:11px;font-weight:650;border-radius:999px;padding:3px 7px;color:var(--muted);background:var(--panel2);border:1px solid var(--line)}
+#scAvwap3xPerfPanel .sc-ai-perf-btn{opacity:1;color:var(--fg);background:var(--panel);border-color:var(--line);min-height:32px;border-radius:8px;text-align:center;line-height:1.2}
+#scAvwap3xPerfPanel .sc-ai-perf-btn:not(:disabled):hover{border-color:var(--accent)}
+#scAvwap3xPerfPanel .sc-ai-perf-btn:disabled{opacity:.55;cursor:default}
+#scAvwap3xPerfPanel .avwap-console-primary:not(:disabled){background:#1d4ed8;border-color:#1d4ed8;color:#fff}
+.avwap-console-sync{font-size:11px}
+.avwap-console-sync output{background:var(--panel2);border:1px solid var(--line);padding:4px 7px;border-radius:6px;overflow-wrap:anywhere}
+.avwap-console-note{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.avwap-console-note:empty{display:none}
+.avwap-console-disclosure{min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:0 10px}
+.avwap-console-disclosure>summary{cursor:pointer;padding:9px 0;font-size:12px;font-weight:700}
+.avwap-console-disclosure[open]>summary{border-bottom:1px solid var(--line);margin-bottom:6px}
+.avwap-console-disclosure .avwap3xg-risk{border:0;margin:0;padding:2px 0 6px}
+.avwap-console-list label{font-size:13px;font-weight:700}
+.avwap-console-list select{max-width:100%;min-height:32px}
+#scAvwap3xPairTable[data-filter="open"] tr[data-avwap-pair="candidate"],
+#scAvwap3xPairTable:not([data-filter="open"]) tr[data-avwap-open-empty]{display:none}
+@media(max-width:767px){
+  .avwap-console-header{padding:9px}
+  #scAvwap3xPerfPanel .sc-ai-perf-btn,.avwap-console-disclosure>summary,.avwap-console-list select{min-height:40px;box-sizing:border-box}
+  .avwap-console-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .avwap-console-actions>button{white-space:normal;overflow-wrap:anywhere}
+}
+
 @media(max-width:767px){
   /* Keep the compact bot list anchored even when the wide alarm grid scrolls. */
   #scanProWrap:has(#scAvwap3xPerfPanel:not([hidden])){overflow-x:hidden;min-width:0}
@@ -4656,6 +4781,193 @@ header.top #studioData{display:none!important}
   #scAvwap3xPerfBody tr:has([data-avwap-empty]){display:block}
   #scAvwap3xPerfBody .avwap3x-cell-label{display:block;color:var(--muted);font:650 10px/1.25 var(--font)}
 }
+
+/* Radar-only visual system: smoke glass, cool accent light and tactile controls. */
+#dockScanBar,#scanProWrap {
+  color-scheme:dark;
+  --radar-text:#f3f5fb;--radar-muted:#aab8ca;--radar-edge:rgba(199,214,245,.19);
+  --radar-ink:#111a29;--radar-electric:#83b7ff;--radar-lime:#d5f68a;
+  --radar-glass:linear-gradient(145deg,rgba(80,94,121,.27),rgba(19,28,43,.84) 64%,rgba(31,47,67,.70));
+  --fg:var(--radar-text);--muted:var(--radar-muted);--line:var(--radar-edge);
+  --panel:#151f2f;--panel2:#202c3e;--accent:var(--radar-electric);
+  color:var(--radar-text);
+}
+#scanProWrap {
+  padding:8px;box-sizing:border-box;container-type:inline-size;
+  background:
+    radial-gradient(ellipse at 96% 0,rgba(61,110,205,.30),transparent 47%),
+    radial-gradient(ellipse at 1% 23%,rgba(87,124,72,.15),transparent 34%),
+    linear-gradient(145deg,#131d2d,#0b111c 75%);
+}
+#dockScanBar {
+  background:linear-gradient(165deg,#27364e,#172234 66%,#111b28);
+  border-bottom:1px solid var(--radar-edge);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08);
+}
+#dockScanBar .sc-bar-grid {background:transparent}
+#dock #dockScanBar .sc-cell {background:transparent;color:var(--radar-text);border-color:var(--radar-edge)}
+#dock #dockScanBar .sc-cell.r1 {color:#bacee5;letter-spacing:.055em;font-weight:720}
+#dock #dockScanBar .sc-cell :is(select,.sc-cond-btn,.sc-sub-sort) {
+  background:linear-gradient(180deg,#263650,#172437);color:var(--radar-text);
+  border:1px solid var(--radar-edge);border-radius:6px;
+}
+#dock #dockScanBar .sc-cell .sc-tf-sel.on {background:#b9d8ff;color:#102037}
+#dock #dockScanBar #scanAlarmCreateBtn {
+  color:#182610!important;border-color:#ddf7a9!important;
+  background:linear-gradient(180deg,#e7f9b7,#badd76)!important;
+  box-shadow:inset 0 1px 0 #f4ffda,0 2px 7px #101d25!important;
+}
+#scanProWrap #scScanResults {margin:0 0 9px}
+#scanProWrap #scanAlarmsGrid {padding:0;gap:6px}
+#scanProWrap #scAiStatusBar {margin:0;padding:0;border:0;background:none;box-shadow:none;gap:9px}
+#scanProWrap :is(.radar-market-context,.condition-scan,.radar-bot) {
+  background:var(--radar-glass);border:1px solid var(--radar-edge);border-radius:13px;
+  box-shadow:inset 0 1px 0 rgba(242,248,255,.08),0 4px 12px rgba(0,0,0,.22);
+  backdrop-filter:blur(12px) saturate(128%);
+}
+#scanProWrap .radar-market-context {padding:10px;gap:5px 9px}
+#scanProWrap .radar-market-context>strong {font-size:12px;font-weight:730;color:var(--radar-lime)}
+#scanProWrap .radar-market-context .sc-ai-pill {
+  background:rgba(212,226,255,.07);border:1px solid var(--radar-edge);
+  color:var(--radar-text);border-radius:999px;padding:4px 8px;
+}
+#scanProWrap .radar-market-context .sc-ai-pill.bull {color:#d9f5a5}
+#scanProWrap .radar-market-context .sc-ai-pill.veto {color:#ffc3ca}
+#scanProWrap .radar-market-context .sc-ai-pill.warn {color:#ffe1a6}
+#scanProWrap .sc-empty-state {
+  margin:0;border:1px solid var(--radar-edge);border-radius:11px;
+  background:rgba(98,132,181,.10);color:var(--radar-muted);text-align:left;padding:9px 11px;
+  font-family:var(--font);
+}
+#scanProWrap .condition-scan-head {padding:6px 8px}
+#scanProWrap :is(.condition-scan-icon,.radar-bot-head .radar-round) {
+  display:inline-grid;place-items:center;flex:none;text-align:center;padding:0;
+  width:33px;height:33px;min-width:33px;min-height:33px;border-radius:50%;
+  color:#e2edff;border:1px solid rgba(188,211,249,.25);
+  background:linear-gradient(145deg,rgba(168,198,249,.18),rgba(124,158,210,.04));
+  box-shadow:inset 0 1px 0 rgba(226,239,255,.13),0 2px 5px rgba(0,0,0,.21);
+  font:inherit;cursor:pointer;
+}
+#scanProWrap .radar-round svg {width:16px;height:16px;flex:none;display:block}
+#scanProWrap .radar-round.radar-gear {
+  background:linear-gradient(145deg,#b8d8ff,#78a6ed);border-color:#c1ddff;
+  color:#142740;box-shadow:inset 0 1px 0 #fff8,0 2px 8px #537cba45;
+}
+#scanProWrap :is(.condition-scan-icon,.radar-round):hover {filter:brightness(1.16)}
+#scanProWrap :is(.condition-scan-icon,.radar-round,.radar-bot-action,select,input):focus-visible {
+  outline:2px solid var(--radar-electric);outline-offset:2px;
+}
+#scanProWrap .condition-scan-remove {color:#ffc0ca}
+#scanProWrap .radar-bot {font-family:var(--font);overflow:clip}
+#scanProWrap .radar-bot-head {padding:8px 9px;gap:6px 8px}
+#scanProWrap .radar-bot-titleline {gap:5px 8px}
+#scanProWrap .radar-bot-tools {display:flex;align-items:center;gap:5px;flex:none}
+#scanProWrap .radar-bot-emblem {
+  display:grid;place-items:center;width:29px;height:29px;flex:none;border-radius:50%;
+  color:#d3f497;background:linear-gradient(145deg,#b9e66f45,#88b64b14);
+  border:1px solid #bce98d4b;box-shadow:inset 0 1px 0 #d5fca947,0 2px 6px #0712094d;
+}
+#scanProWrap .radar-bot-emblem svg {width:15px;height:15px}
+#scanProWrap .radar-bot-name {font-size:13px;font-weight:730;letter-spacing:-.02em}
+#scanProWrap .radar-bot-state {border-radius:999px;padding:3px 6px;background:rgba(181,206,255,.08)}
+#scanProWrap .radar-bot-state[data-phase="active"] {color:#c8ed93}
+#scanProWrap .radar-bot-config {display:grid;grid-template-columns:minmax(145px,1.25fr) minmax(105px,1fr) minmax(77px,.7fr);align-items:end;gap:5px;max-width:530px}
+#scanProWrap .radar-bot-config label {display:grid;gap:3px;min-width:0;align-items:start;font-size:10px;color:#bfcce0}
+#scanProWrap .radar-bot-config .sel {width:100%;max-width:none;font-size:11px}
+#scanProWrap .radar-bot-config:has(.radar-inline-field) {
+  max-width:none;grid-template-columns:minmax(150px,1.45fr) minmax(80px,.9fr) minmax(64px,.65fr) minmax(85px,.9fr) minmax(73px,.75fr) minmax(73px,.75fr);
+}
+#scanProWrap .radar-bot-config .radar-inline-field input:not([type=range]) {width:100%;height:28px;box-sizing:border-box}
+#scanProWrap .radar-bot-config .radar-inline-field input[type=range] {width:100%;accent-color:#acd0ff;margin:0;height:15px}
+#scanProWrap .radar-inline-field .avwap3xg-ticks {font-size:8px;padding:0 2px}
+#scanProWrap :is(.radar-bot-config,.radar-bot-body) :is(input:not([type=checkbox]):not([type=range]),select) {
+  border:1px solid var(--radar-edge);border-radius:7px;min-width:0;
+  color:var(--radar-text);background:linear-gradient(180deg,#26364d,#162235);
+}
+#scanProWrap .radar-bot-head .radar-bot-action {min-height:53px;border-radius:9px;padding-inline:10px;font-size:11px;box-shadow:inset 0 1px 0 #fff3,0 2px 6px #050b1366}
+#scanProWrap .radar-bot-head .radar-bot-kur {color:#13243a;background:linear-gradient(160deg,#c6e1ff,#85b3ff);border-color:#b9d8ff}
+#scanProWrap .radar-bot-head .radar-bot-stop {background:linear-gradient(155deg,#384b64,#233247);border-color:#9bb3d14d;color:#eef4ff}
+#scanProWrap .radar-bot-head .radar-bot-clear {background:linear-gradient(155deg,#533c50,#322635);border-color:#d89aad60;color:#ffd1da}
+#scanProWrap .radar-bot-head .radar-bot-action:disabled {opacity:.47}
+#scanProWrap .radar-bot-results {padding:0 10px;background:rgba(12,20,33,.29)}
+#scanProWrap .radar-bot-results summary {padding-block:9px;color:#dce9fa;font-weight:650}
+#scanProWrap .radar-bot-body .sc-ai-perf-panel {
+  background:linear-gradient(160deg,#213047d9,#151e2e);border-bottom:1px solid var(--radar-edge);
+  padding:10px;margin:0;box-shadow:inset 0 1px 0 #deebff12;border-radius:0;
+}
+#scanProWrap .radar-bot-body .radar-bot-settings-footer {margin:0;padding:1px 0 4px}
+#scanProWrap .radar-bot-body .radar-bot-settings-footer .radar-bot-save {
+  background:linear-gradient(180deg,#e4f8b1,#b7de79);color:#1c2b12;
+  border-color:#d3f39d;border-radius:7px;min-width:70px;
+}
+#scanProWrap .radar-bot[data-readonly="true"] :is(.radar-bot-config,.radar-bot-notify,.radar-bot-reset) {display:none}
+#scRadarAdvanced,.radar-mobile-intro,.radar-mobile-footer {display:none}
+#scanProWrap .radar-bot[data-readonly="true"] .radar-bot-titleline {width:100%}
+#scanProWrap .radar-bot[data-readonly="true"] .radar-bot-tools {margin-left:auto}
+#scanProWrap .radar-bot-table th {color:#a5bfdd;font-weight:700}
+#scanProWrap .radar-bot-table .sc-badge.al {color:#d3f39c;background:#3f572f80;border:1px solid #b7e4853d}
+#scanProWrap .radar-bot-table .sc-badge.neu {color:#bbd2ec;background:#53709337;border:1px solid #bdd5f526}
+#scanProWrap .radar-bot-table .sc-ai-perf-btn {color:#b9d8ff;border-color:#a7c8f74d;background:#6a96d221}
+@container (max-width:805px) {
+  #scanProWrap .radar-bot-head {grid-template-columns:repeat(3,minmax(0,1fr))}
+  #scanProWrap .radar-bot-titleline {grid-column:1/-1}
+  #scanProWrap .radar-bot-tools {margin-left:auto}
+  #scanProWrap .radar-bot-config {display:none;grid-column:1/-1;grid-row:2;max-width:none;grid-template-columns:repeat(3,minmax(0,1fr))}
+  #scanProWrap .radar-bot:has(.radar-bot-body .sc-ai-perf-panel:not([hidden])) .radar-bot-config {display:grid}
+  #scanProWrap .radar-bot[data-readonly="true"] .radar-bot-config {display:none}
+  #scanProWrap .radar-bot-head .radar-bot-action {grid-column:auto;grid-row:3;min-height:40px;white-space:normal;padding-inline:4px}
+}
+@media(max-width:767px) {
+  #dock #dockScanBar.radar-mobile-builder {
+    width:100%;max-width:100%;padding:11px;min-width:0;margin:0 0 8px;
+    overflow:visible;box-sizing:border-box;border:1px solid var(--radar-edge);border-radius:14px;
+    background:var(--radar-glass);box-shadow:inset 0 1px 0 #f1f7ff23,0 4px 12px #0b18263b;
+  }
+  #dock #dockScanBar.radar-mobile-builder .radar-mobile-intro {display:flex;align-items:center;gap:8px;margin-bottom:8px}
+  .radar-mobile-emblem{display:grid;place-items:center;height:33px;width:33px;flex:none;border-radius:50%;background:#d2ebac24;color:var(--radar-lime);border:1px solid #d9f3b450}
+  .radar-mobile-emblem svg{width:17px;height:17px}
+  .radar-mobile-intro strong{display:block;font-size:14px;font-weight:750;line-height:1.3}
+  .radar-mobile-intro small{color:var(--radar-muted);font-size:11px}
+  #dock #dockScanBar.radar-mobile-builder #scBarGrid {
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:none!important;grid-auto-flow:row!important;height:auto;min-width:0!important;gap:7px 8px;background:transparent;
+  }
+  #dock #dockScanBar.radar-mobile-builder #scBarGrid .sc-cell {grid-column:auto!important;grid-row:auto!important;min-width:0!important;width:100%!important;height:auto;padding:0!important;justify-self:stretch;box-sizing:border-box;border:0}
+  #dock #dockScanBar.radar-mobile-builder #scBarGrid :is(.sc-cell.r1,.sc-retired-bot-col,.radar-mobile-original-action) {display:none}
+  #dock #dockScanBar.radar-mobile-builder #scBarGrid .sc-cell.r2 {display:grid!important;grid-template-columns:minmax(0,1fr);gap:3px;align-content:start;justify-items:stretch;justify-content:stretch;align-items:stretch}
+  #dock #dockScanBar.radar-mobile-builder #scBarGrid .sc-cell.r2:is(.sc-retired-bot-col,.radar-mobile-original-action) {display:none!important}
+  #dock #dockScanBar.radar-mobile-builder #scBarGrid .sc-cell.r2::before {
+    content:attr(data-mobile-title);font-size:10px;font-weight:620;letter-spacing:.012em;color:var(--radar-muted);text-align:left;
+  }
+  #dock #dockScanBar.radar-mobile-builder #scBarGrid :is(.sc-col-resizer,[hidden]) {display:none!important}
+  #dock #dockScanBar.radar-mobile-builder #scBarGrid .sc-cell.r2 :is(select,button,input:not([hidden])) {
+    min-width:0;max-width:100%;box-sizing:border-box;min-height:35px;border-radius:8px;
+  }
+  #dock #dockScanBar.radar-mobile-builder #scBarGrid .sc-cell.r2>:is(select,.sc-cond-btn) {
+    width:100%!important;max-width:100%!important;padding:0 9px;font-size:12px!important;text-align:start;justify-content:space-between;
+  }
+  #dock #dockScanBar.radar-mobile-builder:not([data-advanced-open="true"]) #scBarGrid .sc-mobile-advanced {display:none!important}
+  #dock #dockScanBar.radar-mobile-builder .radar-mobile-footer {display:grid;grid-template-columns:minmax(0,1fr);gap:5px;margin-top:8px}
+  #dock #dockScanBar.radar-mobile-builder #scRadarAdvanced {
+    display:flex;align-items:center;justify-content:space-between;min-height:34px;padding:2px 8px;
+    border-radius:8px;border:1px solid var(--radar-edge);background:#28374893;color:var(--radar-text);font-size:11px;
+  }
+  #dock #dockScanBar.radar-mobile-builder #scanAlarmCreateBtn {
+    height:39px!important;border-radius:9px!important;font-size:12px!important;
+  }
+  #dock.scan-open:has(.radar-mobile-builder)>.tabbar {min-height:36px!important;padding:2px 8px;position:relative}
+  #dock.scan-open:has(.radar-mobile-builder)>.tabbar::after {
+    content:'Radar';pointer-events:none;position:absolute;inset-inline:44px;top:50%;transform:translateY(-50%);
+    color:var(--fg);font-size:12px;font-weight:740;letter-spacing:.04em;text-align:center
+  }
+  #scanProWrap {padding:5px}
+  #scanProWrap :is(.condition-scan-icon,.radar-bot-head .radar-round) {width:36px;height:36px;min-width:36px;min-height:36px}
+  #scanProWrap .condition-scan-head {grid-template-columns:36px minmax(0,1fr) 36px 36px}
+  #scanProWrap .radar-bot-titleline .avwap-radar-state {font-size:10px;white-space:normal}
+}
+@media(prefers-reduced-transparency:reduce) {
+ #scanProWrap :is(.radar-market-context,.condition-scan,.radar-bot) {background:#1c273a;backdrop-filter:none}
+}
+
 .avwap3xg-advanced{margin:3px 0 7px;color:var(--muted);font-size:11px}
 .avwap3xg-advanced[open] .sc-ai-perf-actions{justify-content:flex-start;flex-wrap:wrap;padding:5px 0}
 #avwapPriceWatch{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;padding:4px 8px;font-size:11px;color:var(--text);border-top:1px solid var(--line)}
@@ -4944,6 +5256,87 @@ header.top #studioData{display:none!important}
   .td-grid2,.td-grid3{grid-template-columns:1fr}
 }
 
+
+/* Glass workspace: one accent, independent ambient surfaces over the chart. */
+html[data-pc-glass] {
+  --pc-glass-edge:color-mix(in srgb,var(--accent) 24%,#353d4b);
+  --pc-glass-depth:0 12px 35px #05070979,inset 0 1px #ffffff23,inset 0 -1px #0005;
+  --pc-glass-chrome:linear-gradient(155deg,color-mix(in srgb,var(--panel2) 93%,var(--accent)),var(--panel) 55%,var(--bg));
+  --pc-glass-ambient:radial-gradient(ellipse at 17% 0%,color-mix(in srgb,var(--accent) 23%,transparent),transparent 66%),linear-gradient(145deg,#29313c,#171c22 68%,#252e37);
+  --pc-glass-card:linear-gradient(155deg,#ffffff18,#edf4ff07 51%,#c0d7e812);
+  --pc-glass-control:linear-gradient(155deg,#ffffff27,#e5edff0a 64%,#0004);
+}
+html[data-pc-glass="smoke"] {
+  --pc-glass-ambient:radial-gradient(ellipse at 19% 0%,color-mix(in srgb,var(--accent) 13%,transparent),transparent 65%),linear-gradient(145deg,#172131,#0b111b 67%,#121b28);
+  --pc-glass-card:linear-gradient(155deg,#ffffff12,#ddeaff05 62%,#b4d2f80e);
+}
+html[data-pc-glass] :is(header.top,#drawTools,#workspaceRail,#mobDock,#rightPanel,#dock>.tabbar,#scaleCorner) {
+  background:var(--pc-glass-chrome);border-color:var(--pc-glass-edge);
+  box-shadow:inset 0 1px #ffffff20;
+}
+html[data-pc-glass] :is(dialog,.modal,.draw-flyout,#floatDrawBar,.pop,.side-card,.dock>.body,#journalPanel) {
+  color:var(--fg);background:var(--pc-glass-ambient);border-color:var(--pc-glass-edge);box-shadow:var(--pc-glass-depth);
+}
+html[data-pc-glass] :is(#drawTools,#workspaceRail,#mobDock) button:not([data-tool-emphasis]) {
+  border-radius:50%;background:var(--pc-glass-control);box-shadow:inset 0 1px #ffffff22,inset 0 -1px #0006;
+}
+html[data-pc-glass] :is(#drawTools,#workspaceRail) button:not([data-tool-emphasis]) {width:30px}
+html[data-pc-glass] :is(header.top,#drawTools,#workspaceRail,#mobDock,#scaleCorner,#chartSetTabs,.modal,.pop) button {
+  transition:background-color .18s ease,color .18s ease,box-shadow .18s ease,border-color .18s ease,transform .18s ease;
+}
+html[data-pc-glass] :is(header.top,#drawTools,#workspaceRail,#mobDock,#scaleCorner,#chartSetTabs) button:not(:disabled):is(:hover,:focus-visible,.active,.on,[aria-expanded="true"],[aria-pressed="true"]) {
+  color:var(--accent);background:color-mix(in srgb,var(--accent) 17%,var(--panel));
+  border-color:var(--pc-glass-edge);
+  box-shadow:inset 0 0 0 1px var(--pc-glass-edge),0 0 12px color-mix(in srgb,var(--accent) 17%,transparent);
+}
+html[data-pc-glass] :is(#drawTools,#workspaceRail,#mobDock,#chartSetTabs) button:not(:disabled):active {transform:scale(.94)}
+html[data-pc-glass] #chartSetModal :is(.cs-hdr,.cs-ftr,#chartSetTabs) {background:var(--pc-glass-card);border-color:var(--pc-glass-edge)}
+html[data-pc-glass] #chartSetModal #chartSetTabs button {
+  border-radius:14px;color:var(--muted);gap:9px;
+  background:var(--pc-glass-control);box-shadow:inset 0 1px #ffffff13;
+}
+html[data-pc-glass] #chartSetModal #chartSetTabs button:is(.on,:hover,:focus-visible) {
+  color:var(--fg);box-shadow:inset 3px 0 var(--accent),inset 0 1px #ffffff28;
+  background:color-mix(in srgb,var(--accent) 17%,var(--panel));
+}
+html[data-pc-glass] #chartSetTabs .ref-setting-icon {color:var(--accent)}
+html[data-pc-glass] :is(#chartSetModal,#rightPanel) :is(.cs-box,.side-card,.th-card) {
+  background:var(--pc-glass-card);border-color:var(--pc-glass-edge);
+}
+html[data-pc-glass] :is(#scanProWrap,#dockScanBar) {
+  --radar-text:#f5f8ff;--radar-muted:#c1ccda;--radar-edge:var(--pc-glass-edge);
+  --radar-electric:var(--blue);--radar-lime:var(--blue);--radar-glass:var(--pc-glass-card);
+  --fg:var(--radar-text);--muted:var(--radar-muted);
+}
+html[data-pc-glass] #scanProWrap {background:var(--pc-glass-ambient)}
+html[data-pc-glass] #dock #dockScanBar {background:var(--pc-glass-chrome)}
+html[data-pc-glass] #dock #scanProWrap #dockScanBar.radar-mobile-builder {background:var(--pc-glass-chrome);border-color:var(--pc-glass-edge)}
+html[data-pc-glass] #scanProWrap .radar-bot-head .radar-bot-kur,
+html[data-pc-glass] #dock #scanAlarmCreateBtn {
+  background:linear-gradient(145deg,color-mix(in srgb,var(--radar-electric) 76%,white),var(--radar-electric));
+  color:#101722;border-color:transparent;text-shadow:none;
+}
+html[data-pc-glass] #scanProWrap .radar-round.radar-gear {
+  color:#101722;border-color:var(--pc-glass-edge);
+  background:linear-gradient(145deg,color-mix(in srgb,var(--radar-electric) 65%,white),var(--radar-electric));
+}
+html[data-pc-glass] #scanProWrap :is(.radar-round.radar-gear,.condition-scan-icon):is(:hover,[aria-expanded="true"]) {
+  color:var(--radar-electric);border-color:var(--radar-electric);background:var(--panel);
+}
+.pc-glass-colors .th-card {display:grid;justify-items:center;gap:6px;padding:8px;min-width:0}
+.pc-color-swatch {
+  display:block;width:100%;height:22px;border-radius:8px;background:var(--swatch);
+  box-shadow:inset 0 1px #ffffff56,inset 0 -1px #0002;
+}
+.th-legacy {margin-block:8px;border:1px solid var(--line);border-radius:10px;padding:8px}
+.th-legacy summary {cursor:pointer;color:var(--muted);font-size:12px;font-weight:650}
+@media(prefers-reduced-motion:reduce) {
+  html[data-pc-glass] :is(header.top,#drawTools,#workspaceRail,#mobDock,#scaleCorner,#chartSetTabs,.modal,.pop) button {transition:none}
+}
+@media(prefers-reduced-transparency:reduce) {
+  html[data-pc-glass] {--pc-glass-chrome:var(--panel);--pc-glass-ambient:var(--bg);--pc-glass-card:var(--panel2);--pc-glass-control:var(--panel2)}
+}
+
 </style>
 </head>
 <body>
@@ -5175,12 +5568,12 @@ header.top #studioData{display:none!important}
           <div id="dockScanBar" class="dock-scan-bar" hidden>
             <div class="sc-bar-grid" id="scBarGrid">
               <!-- ROW 1: HEADERS -->
-              <div class="sc-cell r1">ALARM</div>
+              <div class="sc-cell r1">TARAMA</div>
               <div class="sc-cell r1 sortable" data-sort-col="sym" title="Pariteye göre sırala">PARİTE</div>
               <div class="sc-cell r1">BORSA</div>
               <div class="sc-cell r1">LİSTE</div>
               <div class="sc-cell r1">ZAMAN</div>
-              <div class="sc-cell r1">BOTLAR</div>
+              <div class="sc-cell r1 sc-retired-bot-col" aria-hidden="true"></div>
               <div class="sc-cell r1">GÖSTERGE</div>
               <div class="sc-cell r1">METRİK</div>
               <div class="sc-cell r1">VERİ</div>
@@ -5189,7 +5582,7 @@ header.top #studioData{display:none!important}
               <div class="sc-cell r1 span4">ÖZEL KOŞUL</div>
               <!-- ROW 2: CONTROLS -->
               <div class="sc-cell r2" style="padding:0 3px">
-                <button type="button" id="scanAlarmCreateBtn" class="sc-alarm-kur-btn" title="Seçili kriterlerle yeni alarm kur">KUR</button>
+                <button type="button" id="scanAlarmCreateBtn" class="sc-alarm-kur-btn" aria-label="Tarama kur" title="Seçili koşullarla tarama kur; işlem açmaz">KUR</button>
               </div>
               <div class="sc-cell r2" id="sc-dd-quote">
                 <select id="scan-bar-quote" aria-label="Para Birimi" title="Para birimi filtresi">
@@ -5217,7 +5610,7 @@ header.top #studioData{display:none!important}
               <div class="sc-cell r2" id="sc-dd-tf">
                 <select id="scan-bar-tf" aria-label="Zaman"><option value="">Seçiniz</option></select>
               </div>
-              <div class="sc-cell r2" id="sc-dd-bot">
+              <div class="sc-cell r2 sc-retired-bot-col" id="sc-dd-bot" aria-hidden="true">
                 <select id="scan-bar-bot" aria-label="Botlar" title="Hazır AI botu seçin">
                   <option value="">Seçiniz</option>
                   <option value="ARSI">ARSI</option>
@@ -5287,6 +5680,7 @@ header.top #studioData{display:none!important}
               </select></div>
               <div class="sc-cell r2" style="display:flex;gap:2px;align-items:center"><select id="sc-sp-fn2" aria-label="Fonksiyon 2 / Değer" title="2. Fonksiyon, sabit değer, eşik veya mum sayısı" style="flex:1;min-width:0"><option value="">Seçiniz</option></select><input id="sc-sp-val" type="number" step="any" placeholder="Değer" aria-label="Sabit Değer / Eşik" style="width:52px;height:24px;padding:0 4px;border:1px solid var(--line);border-radius:4px;background:var(--panel2);color:var(--fg);font:600 10px/1 var(--font)" hidden></div>
             </div>
+            <button type="button" id="scRadarAdvanced" aria-expanded="false" aria-controls="scBarGrid">Diğer koşullar <span aria-hidden="true">▾</span></button>
             <span id="scanStatus" hidden></span>
           </div>
           <div id="dockJournalRightSlot" aria-label="Aylık sayaç ve işlemler">
@@ -5410,10 +5804,12 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                 <p id="scanTransferMsg" class="scan-transfer-msg" role="status" hidden></p>
               </div>
               <div id="scanProWrap" class="sc-pro-wrap">
+                <section id="scScanResults" aria-label="Koşul taramaları"><div id="scanAlarmsGrid" class="sc-alarms-grid"></div></section>
                 <div id="scAiStatusBar" class="sc-ai-status-bar">
-                  <div class="sc-ai-pills">
-                    <span id="scBtcRegimePill" class="sc-ai-pill" title="BTC 24s değişimine göre altcoin veto ve rejim durumu">BTC Rejimi: DENGELİ</span>
-                    <span id="scDerivFeedPill" class="sc-ai-pill ai" title="Binance Vadeli (Futures) gerçek Açık Pozisyon (Oİ) ve Fonlama Oranı (FR) beslemesi">Vadeli Oİ/FR: Hazır</span>
+                  <div class="sc-ai-pills radar-market-context" aria-label="Piyasa özeti">
+                    <strong>Piyasa özeti</strong>
+                    <span id="scBtcRegimePill" class="sc-ai-pill" title="Bitcoin fiyat değişimine göre yorum; duyarlılık endeksi değildir.">Bitcoin fiyat yönü: Veri bekleniyor</span>
+                    <span id="scDerivFeedPill" class="sc-ai-pill ai" title="Sayı, Binance vadeli fonlama verisi alınan pariteleri gösterir; fonlama yüzdesi değildir. Açık pozisyon verisi parite bazında sorgulanır.">Vadeli veri: Bekleniyor</span>
                     <span id="scAiCalibPill" class="sc-ai-pill" title="AI tetikleme güven eşiği kalibrasyon ayarı">AI Eşik: Standart</span>
                   </div>
                   <div id="avwapPriceWatch" data-state="idle">
@@ -5421,7 +5817,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                     <strong data-price-state role="status">Kontrol bekleniyor</strong>
                     <span data-price-detail></span>
                   </div>
-                  <div class="sc-ai-pills">
+                  <div id="scBotRows">
                     <button type="button" id="scAiPerfBtn" class="sc-ai-perf-btn" title="ARSI BOT ayarları, kriterleri, ağırlıkları, geriye dönük test ve performans panelini aç/kapat">🤖 ARSI BOT (<span id="scAiPerfCnt" data-radar-open-count="ARSI">—</span>)</button>
                     <button type="button" id="scFvgPerfBtn" class="sc-ai-perf-btn" title="FVG 4S BOT ayarları, yapısal stop, +1.5R Break-Even, canlı OI ve geriye dönük test panelini aç/kapat">⚡ FVG 4S BOT (<span id="scFvgPerfCnt" data-radar-open-count="FVG 4S">—</span>)</button>
                     <button type="button" id="scAvwapPerfBtn" class="sc-ai-perf-btn" title="AVWAP-CZF BOT (#3 Highest/Lowest AVWAP + CZF-MAKİNE-RBB AL/SAT stratejisi) ayarları ve geriye dönük test panelini aç/kapat">🎯 AVWAP-CZF BOT (<span id="scAvwapPerfCnt" data-radar-open-count="AVWAP-CZF">—</span>)</button>
@@ -5863,8 +6259,30 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                   </div>
                 </div>
                 <div id="scAvwap3xPerfPanel" class="sc-ai-perf-panel" hidden>
-                  <fieldset id="scAvwap3xgRisk" class="avwap3xg-risk">
-                    <legend>AVWAP-3XG · Test Et</legend>
+                  <header class="avwap-console-header">
+                    <div class="avwap-console-top">
+                      <h3>AVWAP-3XG <small>Test Et</small></h3>
+                      <span id="scAvwapRadarStatus"></span>
+                    </div>
+                    <div class="avwap-console-actions" aria-label="Bot kontrolleri">
+                      <button type="button" class="sc-ai-perf-btn avwap-console-primary" id="scAvwap3xgStart" title="Bu bilgisayarda başlat">Bilgisayardan Başlat</button>
+                      <button type="button" class="sc-ai-perf-btn avwap-console-primary" id="scAvwap3xgMobileStart" title="Bu telefonda başlat">Mobilden Başlat</button>
+                      <button type="button" class="sc-ai-perf-btn" id="scAvwap3xgStop">Bu Cihazda Durdur</button>
+                      <button type="button" class="sc-ai-perf-btn" id="scAvwapMobileScan" hidden>Şimdi Tara</button>
+                      <button type="button" class="sc-ai-perf-btn" id="scAvwapMobileJournal">İşlem Günlüğü</button>
+                    </div>
+                    <div class="avwap-console-sync">
+                      <output id="scAvwapDesktopSync" aria-label="Bilgisayar bot durumu">Bilgisayar: durum bekleniyor</output>
+                      <output id="scAvwapMobileSync" aria-label="Mobil bot durumu">Mobil: durum bekleniyor</output>
+                    </div>
+                    <span id="scAvwap3xgStatus" class="avwap-console-note" role="status"></span>
+                    <span id="scAvwap3xgScanStatus" class="avwap-console-note" role="status"></span>
+                    <small id="scAvwapMobileHelp" class="avwap-console-note" hidden>Mobil tarama için sayfayı ekranda açık tutun.</small>
+                  </header>
+                  <div id="scAvwap3xKpi" class="sc-ai-perf-kpis"></div>
+                  <details id="scAvwap3xgSettings" class="avwap-console-disclosure">
+                    <summary>Bot ayarları</summary>
+                  <fieldset id="scAvwap3xgRisk" class="avwap3xg-risk" aria-label="Bot ayarları">
                     <div class="avwap3xg-inputs">
                       <label class="avwap3xg-lev" for="scAvwap3xgLeverage"><span><b>Kaldıraç</b><output id="scAvwap3xgLeverageX" for="scAvwap3xgLeverage">1x</output></span>
                         <input type="range" id="scAvwap3xgLeverage" min="1" max="10" step="1" value="1">
@@ -5873,37 +6291,25 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                       <label for="scAvwap3xgBalance">Borsa bakiyesi (manuel, USDT)<input class="inp" type="number" id="scAvwap3xgBalance" min="0" max="1000000000" step="0.01"></label>
                       <label for="scAvwap3xgMargin">Parite teminatı (USDT)<input class="inp" type="number" id="scAvwap3xgMargin" min="0.01" max="1000000000" step="0.01" value="100" required></label>
                       <label for="scAvwap3xgMaxOpen">Açık işlem sınırı<input class="inp" type="number" id="scAvwap3xgMaxOpen" min="1" max="1000" step="1" value="12" required></label>
-                      <label for="scAvwap3xgMaxScan">Taramada puanı en yüksek kaç işlem?<input class="inp" type="number" id="scAvwap3xgMaxScan" min="1" max="1000" step="1" value="12" required></label>
+                      <label for="scAvwap3xgMaxScan">Tarama başına işlem sınırı<input class="inp" type="number" id="scAvwap3xgMaxScan" min="1" max="1000" step="1" value="12" required></label>
                     </div>
                     <div class="avwap3xg-scan">
                       <label for="scAvwap3xgExchange">Tarama borsası<select class="sel" id="scAvwap3xgExchange" title="Kaydet botun varsayılan borsasını günceller."></select></label>
-                      <label for="scAvwap3xgVolumeTop">Son 500 mumda en yüksek hacim
+                      <label for="scAvwap3xgVolumeTop">Hacme göre ilk pariteler
                         <select class="sel" id="scAvwap3xgVolumeTop" title="Son 500 kapanmış 4 saatlik mumun karşıt para hacmi">
                           <option value="25">İlk 25 parite</option><option value="50">İlk 50 parite</option>
                           <option value="75">İlk 75 parite</option><option value="100" selected>İlk 100 parite</option>
                         </select>
                       </label>
-                      <span class="sc-ai-perf-sub" title="Son 3 kapanmış mumun ortalaması, önceki 3 mumun ortalamasıyla karşılaştırılır.">Sabit 30 dk · Alış/satış baskısı (3+3 mum)</span>
                     </div>
-                    <span id="scAvwap3xgScanStatus" class="sc-ai-perf-sub" role="status"></span>
                     <div class="avwap3xg-summary">
                       <div><span>İşlem büyüklüğü</span><output id="scAvwap3xgSize">—</output></div>
                       <div><span>Azami toplam büyüklük</span><output id="scAvwap3xgTotal">—</output></div>
                       <div title="Azami toplam teminatın bakiyeye oranı; beklenen zarar değildir."><span>Teminat riski</span><output id="scAvwap3xgRiskPct">—</output></div>
                     </div>
                     <div class="avwap3xg-save">
-                      <button type="button" class="sc-ai-perf-btn" id="scAvwap3xgSave">Kaydet</button>
-                      <button type="button" class="sc-ai-perf-btn" id="scAvwap3xgStart" title="Yalnızca bilgisayar tarayıcısında">Bilgisayardan Başlat</button>
-                      <button type="button" class="sc-ai-perf-btn" id="scAvwap3xgMobileStart" title="Yalnızca telefon tarayıcısında">Mobilden Başlat</button>
-                      <button type="button" class="sc-ai-perf-btn" id="scAvwap3xgStop">Bu Cihazda Durdur</button>
-                      <button type="button" class="sc-ai-perf-btn" id="scAvwapMobileScan" hidden>Şimdi Tara</button>
-                      <button type="button" class="sc-ai-perf-btn" id="scAvwapMobileJournal" hidden>İşlem Günlüğü</button>
-                      <span id="scAvwap3xgStatus" role="status"></span>
-                      <span id="scAvwapRadarStatus"></span>
-                      <output id="scAvwapDesktopSync" aria-label="Bilgisayar bot durumu">Bilgisayar: durum bekleniyor</output>
-                      <output id="scAvwapMobileSync" aria-label="Mobil bot durumu">Mobil: durum bekleniyor</output>
+                      <button type="button" class="sc-ai-perf-btn" id="scAvwap3xgSave">Ayarları Kaydet</button>
                     </div>
-                    <small id="scAvwapMobileHelp" hidden>Yalnızca Test Et. Sayfayı ekranda açık tutun. Telefonun kayıtları aynı günlüğe eşitlenir; masaüstü pozisyonlarına dokunulmaz.</small>
                   </fieldset>
                   <details class="avwap3xg-advanced"><summary>Yeni botlar için strateji varsayılanları</summary>
                     <div class="sc-ai-perf-actions">
@@ -5931,8 +6337,9 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                     </div>
                     <small>Çalışan botun kendi ayarlarını, satırındaki ⚙ düğmesinden değiştirin.</small>
                   </details>
-                  <div id="scAvwap3xKpi" class="sc-ai-perf-kpis"></div>
-                  <div class="sc-ai-bt-box" id="scAvwap3xOptBox">
+                  </details>
+                  <details id="scAvwap3xOptBox" class="avwap-console-disclosure">
+                    <summary>Geçmiş test ve Excel</summary>
                     <div class="avwap3xg-test-row" aria-label="AVWAP-3XG test araçları">
                       <select id="scAvwap3xOptSymSel" class="sc-ai-ctl-sel" aria-label="Test paritesi"></select>
                       <button type="button" id="scAvwap3xBtRunBtn" class="sc-ai-perf-btn" title="Seçili parite için geçmiş 30 dakikalık mum testi. Canlı simülasyonun fiyat ve dolumları değildir.">30 dk Test Et</button>
@@ -5946,6 +6353,15 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                         <tbody id="scAvwap3xBtBody"></tbody>
                       </table>
                     </div>
+                  </details>
+                  <details id="scAvwap3xDiagnostics" class="avwap-console-disclosure">
+                    <summary>Tarama tanısı</summary>
+                  <div class="avwap-console-list">
+                    <label for="scAvwap3xPairFilter">Pariteler</label>
+                    <select id="scAvwap3xPairFilter" class="sel" aria-label="Parite görünümü">
+                      <option value="all">Tüm pariteler</option>
+                      <option value="open">Açık işlemler</option>
+                    </select>
                   </div>
                   <div class="sc-ai-perf-tbl-wrap">
                     <table id="scAvwap3xPairTable" class="sc-ai-perf-tbl" role="table" aria-label="AVWAP-3XG pariteleri">
@@ -5953,6 +6369,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                       <tbody id="scAvwap3xPerfBody" role="rowgroup"></tbody>
                     </table>
                   </div>
+                  </details>
                 </div>
                 <div id="scAvwap3xsPerfPanel" class="sc-ai-perf-panel" hidden>
                   <div class="sc-ai-perf-head">
@@ -6122,16 +6539,20 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                   </div>
                   <div id="scBrLog" class="sc-br-log">Henüz bildirim gönderilmedi.</div>
                 </div>
-                <div id="scanAlarmsGrid" class="sc-alarms-grid"></div>
               </div>
               <div id="scanAlarmNameModal" class="sc-name-modal-bg" hidden role="dialog" aria-modal="true" aria-labelledby="scNmTitle">
                 <div class="sc-name-modal" style="width:min(440px,94vw);max-height:86vh;display:flex;flex-direction:column">
-                  <h4 id="scNmTitle" style="margin-bottom:6px">🔔 Alarm Kur &amp; Ayarlar</h4>
+                  <h4 id="scNmTitle" style="margin-bottom:6px">Tarama kur</h4>
                   <div class="tabbar" id="scNmTabs" style="margin-bottom:8px">
                     <button type="button" class="on" data-scnm-tab="genel">Genel</button>
                     <button type="button" data-scnm-tab="ayarlar">Ayarlar &amp; Bildirimler</button>
                   </div>
                   <div id="scNmPaneGenel" style="display:flex;flex-direction:column;gap:8px;overflow-y:auto">
+                    <div id="scBotSetupMarkets" class="radar-bot-markets" hidden>
+                      <label>Borsa <select id="scBotSetupExchange" class="sel"></select></label>
+                      <label>İzleme listesi <select id="scBotSetupList" class="sel"></select></label>
+                      <label>Zaman <select id="scBotSetupTf" class="sel"></select></label>
+                    </div>
                     <input type="text" id="scanAlarmNameInput" maxlength="48" placeholder="Alarm adını girin…" autocomplete="off">
                     <label class="sc-nm-ai-row" title="Radar sütunlarını izleyip AI AL/SAT kararı üretir; AI AL sinyalinde tüm cihazlara bildirim gönderir">
                       <span>✨ Yapay Zeka (AI) AL/SAT İzleme</span>
@@ -7027,7 +7448,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
           <select id="pcRaeTf" class="sel" style="width:100%"></select>
         </div>
         <div class="tva-field" style="width:138px">
-          <label for="pcRaeStatus">Durum</label>
+          <label for="pcRaeStatus" id="pcRaeStatusLabel">Durum</label>
           <select id="pcRaeStatus" class="sel" style="width:100%">
             <option value="active">Aktif</option>
             <option value="paused">Duraklatıldı</option>
@@ -10395,6 +10816,7 @@ function renderRadarOpenCounts() {
       : tag==='AI' ? 'ARSI' : tag;
     counts.set(bot,(counts.get(bot)||0)+1);
   }
+  window.pcRenderBotRows?.(rows);
   for (const badge of radarOpenBadges) {
     const label=rows===null ? '—' : String(counts.get(badge.dataset.radarOpenCount)||0);
     if (badge.textContent!==label) {
@@ -18276,6 +18698,7 @@ function openChartSetModal(tab = 'symbol') {
 }
 function activateCsTab(tab) {
   if (!tab || tab === 'chart' || String(tab).startsWith('toolbar-')) tab = 'symbol';
+  const previousTab=activeCsTab;
   const section=chartSettingSections[tab], service=chartServiceSections[tab];
   const nav=$(`#chartSetTabs [data-cstab="${tab}"]`);
   if (!section && !service && !nav) return;
@@ -18303,7 +18726,14 @@ function activateCsTab(tab) {
     if (nav && innerWidth<=767) nav.scrollIntoView({block:'nearest',inline:'nearest'});
   }
   renderChartSetModal();
-  $('#csScroller').scrollTop = 0;
+  const scroller=$('#csScroller');
+  scroller.scrollTop = 0;
+  if (previousTab !== tab && document.documentElement.dataset.pcGlass &&
+      !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    scroller.getAnimations().forEach(animation => { if (animation.id === 'pc-settings-slide') animation.cancel(); });
+    scroller.animate([{opacity:.38,translate:'-8px 0'},{opacity:1,translate:'0 0'}],
+      {id:'pc-settings-slide',duration:170,easing:'cubic-bezier(.2,.8,.2,1)'});
+  }
 }
 function renderFlowVenues() {
   const selected = state.flowVenues;
@@ -18730,6 +19160,18 @@ const THEMES = [
   {id:'light-marble',name:'Porselen Lavanta',tone:'light',p:{bg:'#FBF9FF',surface:'#E3D9FA',muted:'#EFE8FC',border:'#EFE8FC',text:'#15092E',textMuted:'#46346E',accent:'#6D28D9',up:'#007D54',down:'#BE1454',warning:'#C2410C',info:'#6D28D9',chart:'#FBF9FF',grid:'rgba(28, 12, 62, 0.072)',line:'rgba(28, 12, 62, 0.18)',selection:'rgba(28, 12, 62, 0.11)'}},
   {id:'light-sunrise',name:'Gün Doğumu',tone:'light',p:{bg:'#FFFCF7',surface:'#F7E0CC',muted:'#FCEEE1',border:'#FCEEE1',text:'#1A0D06',textMuted:'#593E2D',accent:'#C2410C',up:'#0E8032',down:'#C81444',warning:'#1D4ED8',info:'#C2410C',chart:'#FFFCF7',grid:'rgba(34, 18, 9, 0.072)',line:'rgba(34, 18, 9, 0.18)',selection:'rgba(34, 18, 9, 0.11)'}},
 ];
+const GLASS_COLORS = [
+  ['blue','Safir','#8CB9FF'], ['lime','Limon','#D6EE8E'], ['mint','Zümrüt','#69E3C6'],
+  ['violet','Ametist','#C8ADFE'], ['amber','Kehribar','#FFCB84'], ['rose','Pembe','#FFABC7']
+];
+for (const [kind, label, base] of [
+  ['smoke','Koyu Cam',{bg:'#0B111B',surface:'#172131',muted:'#223047',border:'#35465D',chart:'#0E1622'}],
+  ['clear','Şeffaf Cam',{bg:'#171C22',surface:'#292F37',muted:'#333E46',border:'#4A525B',chart:'#181D23'}],
+]) for (const [color,name,accent] of GLASS_COLORS) {
+  THEMES.push({id:'glass-'+kind+'-'+color,name,tone:'dark',glass:kind,glassLabel:label,p:{
+    ...base,accent,info:accent,text:'#F5F8FF',textMuted:'#BBC7D7',up:'#71E5AF',down:'#FF9BAE',warning:'#FFD893'
+  }});
+}
 const THEME_MAP = Object.fromEntries(THEMES.map(t => [t.id, t]));
 const THEME_KEYS = ['--bg','--panel','--panel2','--panel3','--line','--fg','--muted','--chart-fg','--chart-muted','--accent','--accent-ink','--up','--down','--blue','--violet','--teal','--grid','--chart','--hover','--sel','--tag','--tag-ink','--warn','--btn-bg','--btn-border','--btn-hover','--btn-border-hover'];
 const _h2r = (h) => { h = h.replace('#', ''); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); };
@@ -18832,6 +19274,8 @@ function resolveThemeId(id) {
 }
 function applyTheme(id, save = true) {
   const rid = resolveThemeId(id), custom = findCustomTheme(rid), root = document.documentElement;
+  const glass = !custom && THEME_MAP[rid]?.glass;
+  if (glass) root.dataset.pcGlass = glass; else delete root.dataset.pcGlass;
   THEME_KEYS.forEach(k => root.style.removeProperty(k));
   if (custom) {
     applyCustomThemeObject(custom, root);
@@ -18878,9 +19322,16 @@ function themePalette(current) {
       </div>
     </div>`).join('');
   const customSec = `<section class="th-group"><h4>Özel Temalar</h4><div class="th-palette">${customCards || '<div style="grid-column:1/-1;font-size:11px;color:var(--muted);padding:6px 4px">Henüz özel tema kaydedilmedi. Yukarıdaki <b>✦ Tema Tasarla</b> butonuyla kendi temanızı oluşturabilirsiniz.</div>'}</div></section>`;
-  return `<div class="cs-themes">${groups.map(([tone,label]) =>
-    `<section class="th-group"><h4>${label}</h4><div class="th-palette">${THEMES.filter(theme => theme.tone === tone).map(card).join('')}</div></section>`
-  ).join('')}${customSec}<button type="button" class="th-card auto${current === 'auto' ? ' on' : ''}" title="Cihazın açık / koyu ayarını izler" aria-pressed="${current === 'auto'}" data-theme-pick="auto"><b>◐ Otomatik</b></button></div>`;
+  const glassGroups = ['smoke','clear'].map(kind => {
+    const colors = THEMES.filter(t => t.glass === kind);
+    return `<section class="th-group pc-glass-colors"><h4>${colors[0].glassLabel}</h4><div class="th-palette">${colors.map(t =>
+      `<button type="button" class="th-card${current === t.id ? ' on' : ''}" aria-label="${t.glassLabel}: ${t.name}" aria-pressed="${current === t.id}" data-theme-pick="${t.id}">
+        <span class="pc-color-swatch" style="--swatch:${t.p.accent}" aria-hidden="true"></span><b>${t.name}</b></button>`
+    ).join('')}</div></section>`;
+  }).join('');
+  return `<div class="cs-themes">${glassGroups}<details class="th-legacy"${THEME_MAP[current]?.glass ? '' : ' open'}><summary>Önceki temalar</summary>${groups.map(([tone,label]) =>
+    `<section class="th-group"><h4>${label}</h4><div class="th-palette">${THEMES.filter(theme => !theme.glass && theme.tone === tone).map(card).join('')}</div></section>`
+  ).join('')}</details>${customSec}<button type="button" class="th-card auto${current === 'auto' ? ' on' : ''}" title="Cihazın açık / koyu ayarını izler" aria-pressed="${current === 'auto'}" data-theme-pick="auto"><b>◐ Otomatik</b></button></div>`;
 }
 
 const studioToolbars = {
@@ -28340,6 +28791,7 @@ function openRadarAlarmEditDialog(id) {
     tfSel.value = fixed ? PusulaAvwap3xSim.frameKey : (al.tf || '');
   }
   $('#pcRaeStatus').value = (al.active !== false && !al.expired) ? 'active' : 'paused';
+  $('#pcRaeStatus').hidden=$('#pcRaeStatusLabel').hidden=Boolean(al.bot);
   const isOpenEnded = Boolean(al.openEnded);
   $('#pcRaeOpenEnded').checked = isOpenEnded;
   $('#pcRaeExpires').value = pcFmtDatetimeLocal(al.expiresAt || (Date.now() + 30 * 864e5));
@@ -28379,7 +28831,7 @@ window.pcOpenRadarAlarmEditor = openRadarAlarmEditDialog;
     const current=window.pcRadarAlarmBridge.get(pcEditingRadarAlarmId);
     if (!current) { radarFormError('pcRae','Alarm artık bulunamıyor.');return; }
     const fields=readRadarAlarmDelivery('pcRae', current.bot, current.notify);
-    const isActive=$('#pcRaeStatus').value==='active';
+    const isActive=current.bot ? current.active!==false && !current.expired : $('#pcRaeStatus').value==='active';
     const name=$('#pcRaeName').value.trim();
     if (!name) { radarFormError('pcRae','Bir alarm adı girin.', $('#pcRaeName'));return; }
     if (fields.error) { radarFormError('pcRae',fields.error,fields.field);return; }
@@ -29060,6 +29512,7 @@ function setDockPanel(tab,expanded) {
     setTimeout(() => {
       if (typeof window.pcSyncScanBar === 'function') window.pcSyncScanBar();
       window.pcRenderAvwapPriceWatch?.();
+      renderRadarOpenCounts();
       accountWorkspace.refreshBotStatus?.();
     }, 25);
   }
@@ -33321,7 +33774,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   window.addEventListener('pusula-cloud-radar-reset',renderAvwapPriceWatch);
   window.addEventListener('offline',renderAvwapPriceWatch);
   setInterval(renderAvwapPriceWatch,1000);
-  const avwapRadarCopy={running:'Parite aranıyor',stopped:'Bot durdu',idle:'Tarama bekleniyor',remote:'Masaüstünde çalışır'};
+  const avwapRadarCopy={running:'Parite aranıyor',stopped:'Bot durdu',draining:'Açık işlemler izleniyor',idle:'Tarama bekleniyor',remote:'Masaüstünde çalışır'};
   function avwapRadarWidget(alarmId='') {
     return `<span class="avwap-radar-state" data-avwap-radar-status="${esc(alarmId)}" role="status" aria-live="polite"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="3"/><path class="avwap-radar-sweep" d="M12 12V2M12 12l7-7" stroke-linecap="round"/></svg><span class="avwap-radar-label"></span></span>`;
   }
@@ -33333,6 +33786,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     if (state.avwap3xgRun===false || (al && (!al.active || al.expired || (!al.openEnded && al.expiresAt && al.expiresAt<Date.now())))) {
       return {phase:'stopped',reason:'Bot etkin değil.'};
     }
+    if (al?.botDraining) return {phase:'draining'};
     return avwapRadarScanStates.get(al?.id) || {phase:'idle'};
   }
   function refreshAvwapRadarWidgets() {
@@ -33342,7 +33796,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     const byId=new Map(bots.map(a=>[a.id,a]));
     for (const id of avwapRadarScanStates.keys()) if (!byId.has(id)) avwapRadarScanStates.delete(id);
     const views=bots.map(avwapRadarView);
-    const fallback=views.find(v=>v.phase==='running') || views.find(v=>v.phase==='stopped') || views[0] || avwapRadarView(null);
+    const fallback=views.find(v=>v.phase==='running') || views.find(v=>v.phase==='draining') || views.find(v=>v.phase==='stopped') || views[0] || avwapRadarView(null);
     $$('[data-avwap-radar-status]').forEach(el=>{
       const id=el.dataset.avwapRadarStatus;
       const next=id ? avwapRadarView(byId.get(id)) : fallback;
@@ -33456,13 +33910,73 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     return list;
   }
 
-  function renderRadarAlarms() {
-    if (!radarAlarms.length) {
-      alarmsGrid.innerHTML = '<div class="sc-empty-state">Üstteki menüden Borsa veya Liste seçip <b>ALARM KUR</b> butonuna tıklayın (AVWAP-3XG zaman dilimini parite bazlı otomatik seçer).</div>';
-      refreshAvwapRadarWidgets();
-      updateRightRailAlarmBadge(false);
-      return;
+  function renderConditionScan(al) {
+    const status=al.active && !al.expired ? (radarInFlight.has(al.id) ? 'Taranıyor' : 'Etkin') : 'Durdu';
+    const results=sortAndFilterHits(al.hits || []);
+    const summary=[al.exchangeLabel,al.listLabel,al.tf ? shortTf(al.tf) : '',al.indShort,al.metricShort,al.dataShort,
+      al.spIndShort ? [al.spIndShort,al.spFn1Lbl,OP_LABELS[al.spOp]||al.spOp,al.spFn2Lbl].filter(Boolean).join(' ') : '']
+      .filter(Boolean).join(' · ');
+    const ic=(paths)=>`<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+    const current=al.active && !al.expired;
+    const id='scan-result-'+String(al.id).replace(/[^a-z0-9_-]/gi,'');
+    return `<section class="condition-scan" data-condition-id="${esc(al.id)}">
+      <header class="condition-scan-head">
+        <button type="button" class="condition-scan-icon" data-condition-act="expand"
+          aria-expanded="${Boolean(al.open)}" aria-controls="${esc(id)}" aria-label="${al.open ? 'Tarama sonuçlarını topla' : 'Tarama sonuçlarını aç'}" title="${al.open ? 'Sonuçları topla' : 'Sonuçları aç'}">${ic(al.open ? '<path d="M5 12h14"/>' : '<path d="M5 12h14m-7-7v14"/>')}</button>
+        <div class="condition-scan-summary">
+          <strong title="${esc(al.name)}">${esc(al.name)}</strong>
+          <small title="${esc(summary)}">${esc(summary)}</small>
+        </div>
+        <span class="condition-scan-state" data-active="${current}">${status} · ${results.length} eşleşme</span>
+        <button type="button" class="condition-scan-icon" data-condition-act="stop"
+          aria-label="${current ? 'Taramayı durdur' : 'Taramayı sürdür'}" title="${current ? 'Taramayı durdur' : 'Taramayı sürdür'}">${ic(current ? '<path d="M6 6h12v12H6z"/>' : '<path d="m8 5 12 7-12 7z"/>')}</button>
+        <button type="button" class="condition-scan-icon condition-scan-remove" data-condition-act="remove" aria-label="Taramayı temizle"
+          title="Taramayı temizle">${ic('<path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 3v6m4-6v6"/>')}</button>
+      </header>
+      <div id="${esc(id)}" class="condition-scan-results"${al.open ? '' : ' hidden'}>
+        ${results.length ? `<ul>${results.map(hit=>`<li><button type="button" class="sc-sym-link" data-alarm-sym="${esc(hit.sym)}" data-alarm-tf="${esc(hit.autoTfK || al.tf || '')}">${esc(hit.sym)}</button>
+          <span>${esc([hit.indText,hit.metricText,hit.dataText].filter(Boolean).join(' · '))}</span>
+          <span>${esc(hit.priceStr || '—')}</span></li>`).join('')}</ul>` : '<p>Bu koşulları sağlayan parite henüz yok.</p>'}
+      </div>
+    </section>`;
+  }
+
+  $('#scanAlarmsGrid')?.addEventListener('click',event=>{
+    const btn=event.target.closest('[data-condition-act]');
+    if (!btn) return;
+    const id=btn.closest('[data-condition-id]')?.dataset.conditionId;
+    const al=radarAlarms.find(x=>x.id===id && !x.bot);
+    if (!al) return;
+    const act=btn.dataset.conditionAct;
+    if (act==='remove') {
+      const next=radarAlarms.filter(x=>x!==al);
+      if (!saveRadarAlarms(next)) return;
+      radarAlarms=next;
+      radarRescanPending.delete(al.id);
+    } else if (act==='expand') {
+      const old=al.open;al.open=!old;
+      if (!saveRadarAlarms()) {al.open=old;return;}
+    } else if (act==='stop') {
+      const old=al.active,expired=al.expired,rev=al.scanRevision;
+      al.active=!old || expired;
+      if (al.active) al.expired=false;
+      al.scanRevision=(rev||0)+1;
+      if (!saveRadarAlarms()) {al.active=old;al.expired=expired;al.scanRevision=rev;return;}
+      radarRescanPending.delete(al.id);
+      if (al.active) {
+        if (radarInFlight.has(al.id)) radarRescanPending.add(al.id);
+        else void evaluateRadarAlarm(al);
+      }
     }
+    renderRadarAlarms();
+    window.pcRefreshAlarmCenter?.();
+    if (act!=='remove') {
+      const again=alarmsGrid.querySelector('[data-condition-id="'+CSS.escape(id)+'"] [data-condition-act="'+act+'"]');
+      again?.focus({preventScroll:true});
+    }
+  });
+
+  function renderRadarAlarms() {
     const isHitOpenedByBot = (h, alObj) => {
       if (!h || !h.sym) return false;
       if (h.openedTrade === true) return true;
@@ -33473,7 +33987,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         normPairKey(r.sym) === symK && (!r.botTag || r.botTag === bTag)
       );
     };
-    alarmsGrid.innerHTML = radarAlarms.map(al => {
+    const botAlarms = radarAlarms.filter(al=>al.bot);
+    const alarmCards = botAlarms.map(al => {
       const isBotAlarm = Boolean(al.bot || al.aiEnabled);
       const showScoredOnly = isBotAlarm && al.showScoredOnly === true; // Varsayılan olarak kapalı (false)
       const allPool = Array.isArray(al.allBotHits) && al.allBotHits.length
@@ -33553,7 +34068,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
             <div class="sc-g">${esc(al.exchangeShort || al.exchangeLabel)}</div>
             <div class="sc-g">${esc(al.listLabel || 'Tümü')}</div>
             <div class="sc-g">${rowTfHtml}</div>
-            <div class="sc-g">${al.bot ? `<span class="sc-badge ai-al">${esc(PusulaAvwap3xSim.label(al.bot))}</span>` : '—'}</div>
+            <div class="sc-g" aria-hidden="true">${al.bot ? `<span class="sc-badge ai-al">${esc(PusulaAvwap3xSim.label(al.bot))}</span>` : '—'}</div>
             <div class="sc-g">${badgeHtml(h.indDir, h.indText)}</div>
             <div class="sc-g">${badgeHtml(h.metricDir, h.metricText)}</div>
             <div class="sc-g">${badgeHtml(h.dataDir, h.dataText)}</div>
@@ -33594,14 +34109,26 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
               ${al.bot==='AVWAP-3X' ? avwapRadarWidget(al.id) : ''}
               <button type="button" class="sc-alarm-act" data-al-act="edit" title="Alarm ayarlarını düzenle">⚙</button>
               <button type="button" class="sc-alarm-act" data-al-act="check" title="Şimdi tara / kontrol et">▶</button>
-              <button type="button" class="sc-alarm-act" data-al-act="toggle" title="${al.active ? 'Duraklat' : 'Etkinleştir'}">${al.active ? '⏸' : '▷'}</button>
-              <button type="button" class="sc-alarm-act del" data-al-act="del" title="Alarmı sil">×</button>
+              ${al.bot ? '' : `<button type="button" class="sc-alarm-act" data-al-act="toggle" title="${al.active ? 'Duraklat' : 'Etkinleştir'}">${al.active ? '⏸' : '▷'}</button>`}
+              ${al.bot ? '' : '<button type="button" class="sc-alarm-act del" data-al-act="del" title="Taramayı sil">×</button>'}
             </span>
           </div>
         </div>
         <div class="sc-alarm-rows">${hitsHtml}</div>
       </div>`;
-    }).join('');
+    });
+    const scanHtml = radarAlarms.filter(al=>!al.bot).map(renderConditionScan).join('') ||
+      '<div class="sc-empty-state">Henüz koşul taraması yok. Üst menüden koşulları seçip <b>Kur</b> seçeneğini kullanın.</div>';
+    if (alarmsGrid._lastMarkup!==scanHtml) {alarmsGrid._lastMarkup=scanHtml;alarmsGrid.innerHTML=scanHtml;}
+    for (const section of $('#scBotRows')?.querySelectorAll('[data-radar-bot]') || []) {
+      const key=section.dataset.radarBot;
+      const admin=section.querySelector('.radar-bot-admin');
+      const cards=alarmCards.filter((_,i)=>botAlarms[i].bot===key);
+      admin.hidden=!cards.length;
+      const html=cards.join('');
+      const body=admin.querySelector('.radar-bot-alarmcards');
+      if (body._lastHtml!==html) {body._lastHtml=html;body.innerHTML=html;}
+    }
     refreshAvwapRadarWidgets();
     updateRightRailAlarmBadge(false);
   }
@@ -33638,15 +34165,16 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   function getBtcRegimeState() {
     const t = (typeof T !== 'undefined' && (T['BTCUSDT'] || T['BTCUSDT.P'])) || null;
     const u3Btc = typeof getUtc3ChangeInfo === 'function' ? getUtc3ChangeInfo(T['BTCUSDT'] ? 'BTCUSDT' : 'BTCUSDT.P', t?.live ? t.price : NaN) : null;
-    const chg24 = Number(u3Btc ? u3Btc.pct : (t?.chg ?? t?.pct ?? t?.P));
+    const rawChange = u3Btc ? u3Btc.pct : (t?.chg ?? t?.pct ?? t?.P);
+    const chg24 = Number(rawChange);
     if (Number.isFinite(chg24)) {
       if (chg24 <= -4.5) return { label: 'SERT DÜŞÜŞ', chg24, bearVeto: true, bullVeto: false };
       if (chg24 >= 4.5) return { label: 'SERT YÜKSELİŞ', chg24, bearVeto: false, bullVeto: true };
       if (chg24 <= -2.0) return { label: 'ZAYIF', chg24, bearVeto: false, bullVeto: false };
       if (chg24 >= 2.0) return { label: 'GÜÇLÜ', chg24, bearVeto: false, bullVeto: false };
-      return { label: 'DENGELİ', chg24, bearVeto: false, bullVeto: false };
+      return { label: 'DENGELİ', chg24, bearVeto: false, bullVeto: false, unavailable: rawChange == null || rawChange === '' };
     }
-    return { label: 'DENGELİ', chg24: 0, bearVeto: false, bullVeto: false };
+    return { label: 'DENGELİ', chg24: 0, bearVeto: false, bullVeto: false, unavailable: true };
   }
 
   // Optimal 3dk-1s odak haritası: 15dk ana odak + otomatik 1 üst zaman dilimi (HTF)
@@ -34784,7 +35312,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         regime: `FVG 4S · ${ev.preset}`,
         reasons: [`FVG 4S Kırılım (${ev.side})`, `SL: ${ev.stopKind}`, `+1.5R BE`, ev.oiSource === 'binance-fapi' ? 'Canlı OI +' : 'OI Vekil'],
         vetoes: [],
-        rrPlan: { entry: ev.entry, sl: ev.stop, tp1, tp2, atr: ev.atr, rr: 2.5, beTriggerR: getFvg4sSettings().beEnabled ? 1.5 : 0, stopKind: ev.stopKind },
+        rrPlan: { entry: ev.entry, sl: ev.stop, tp1, tp2, atr: ev.atr, rr: 2.5, beTriggerR: (al?.botSetupStrategy || getFvg4sSettings()).beEnabled ? 1.5 : 0, stopKind: ev.stopKind },
         fvgMeta: ev
       };
     }
@@ -34994,7 +35522,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
      - #3 Highest AVWAP altında SAT sinyali -> SHORT aç, ilk AL sinyalinde kapat
      - #3 Lowest AVWAP üstünde AL sinyali   -> LONG aç, ilk SAT sinyalinde kapat
      ========================================================================= */
-  function getAvwapCzfSettings() {
+  function getAvwapCzfSettings(alarm) {
+    if (alarm?.botSetupStrategy) return alarm.botSetupStrategy;
     const sigMode = $('#scAvwapSigModeSel')?.value || 'adv';
     const len3 = Math.max(10, Math.min(150, parseInt($('#scAvwapLen3Inp')?.value || '100', 10) || 100));
     const minCond = Math.max(3, Math.min(6, parseInt($('#scAvwapMinCondSel')?.value || '4', 10) || 4));
@@ -35644,7 +36173,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   }
 
   function evaluateAvwapCzfRadarRow(h, al, barList, ctx = {}) {
-    const cfg = getAvwapCzfSettings();
+    const cfg = getAvwapCzfSettings(al);
     let snap = h?.avwapSnap || null;
     if (!snap && Array.isArray(barList) && barList.length >= 36) {
       snap = runAvwapCzfCore(barList, cfg);
@@ -36221,7 +36750,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
      🛡️ AVWAP-CZF 2 BOT — Maksimum Win-Rate & Komisyon Sonrası Sürekli Kâr Motoru
      (Mevcut AVWAP-CZF 1 botuna dokunulmadan bağımsız 6. bot olarak eklendi)
      ========================================================================= */
-  function getAvwapCzf2Settings() {
+  function getAvwapCzf2Settings(alarm) {
+    if (alarm?.botSetupStrategy) return alarm.botSetupStrategy;
     const tpMode = $('#scAvwap2TpModeSel')?.value || 'scale_06_15';
     const stopMode = $('#scAvwap2StopModeSel')?.value || 'close_avwap';
     const beTriggerPct = Math.max(0.15, Math.min(3.0, parseFloat($('#scAvwap2BePctInp')?.value ?? '0.45') || 0.45));
@@ -36483,7 +37013,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   }
 
   function evaluateAvwapCzf2RadarRow(h, al, barList, ctx = {}) {
-    const cfg = getAvwapCzf2Settings();
+    const cfg = getAvwapCzf2Settings(al);
     let snap = h?.avwap2Snap || null;
     if (!snap && Array.isArray(barList) && barList.length >= 30) {
       snap = runAvwapCzf2Core(barList, cfg);
@@ -36876,7 +37406,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     { k: '4h',  lbl: '4S',  ms: 4 * 36e5, bi: '4h',  yi: '60m', yr: '6mo', agg: true, aggFallback: { bi: '1h', yi: '60m', yr: '6mo', limit: 900 } }
   ];
 
-  function getAvwapCzf3Settings() {
+  function getAvwapCzf3Settings(alarm) {
+    if (alarm?.botSetupStrategy) return alarm.botSetupStrategy;
     const entryMode = $('#scAvwap3EntryModeSel')?.value || 'trend_adv';
     const tpMode = $('#scAvwap3TpModeSel')?.value || 'trail_12';
     const stopMode = $('#scAvwap3StopModeSel')?.value || 'atr_15';
@@ -37137,7 +37668,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   }
 
   function evaluateAvwapCzf3RadarRow(h, al, barList, ctx = {}) {
-    const cfg = getAvwapCzf3Settings();
+    const cfg = getAvwapCzf3Settings(al);
     let snap = h?.avwap3Snap || null;
     if (!snap && Array.isArray(barList) && barList.length >= 36) snap = runAvwapCzf3Core(barList, cfg);
     const ev = snap?.lastEval || null;
@@ -38035,16 +38566,17 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     return avwap3xUniverse.rank(candidates,top,{alive,progress});
   }
 
-  function closeBotJournalTrade(sym, botTag, exitPrice, closeReason, alarmName, bookQuote, alarm) {
+  function closeBotJournalTrade(sym, botTag, exitPrice, closeReason, alarmName, bookQuote, alarm, targetId = null) {
     const displayBot = PusulaAvwap3xSim.label(botTag);
     if (!canScanSimAlarm(alarm)) return false;
     if (!sym || !Number.isFinite(exitPrice) || exitPrice <= 0 || !Array.isArray(state.journal)) return false;
     const symK = normPairKey(sym);
     const row = state.journal.find(r =>
-      ownsSimRow(r) && r.status === 'open' &&
+      ownsSimRow(r) && r.status === 'open' && (targetId===null || r.id===targetId) &&
       (bookQuote ? PusulaAvwap3xSim.key(r.sym) === sym : normPairKey(r.sym) === symK) && (!botTag || r.botTag === botTag)
     );
     if (!row) return false;
+    const before=targetId!==null ? {...row} : null;
     const isShort = (row.side || 'LONG') === 'SHORT';
     const qty = Number(row.qty) > 0 ? Number(row.qty) : (Number(row.value || 100) / Number(row.entry || exitPrice));
     const rawPnl = isShort ? (Number(row.entry) - exitPrice) * qty : (exitPrice - Number(row.entry)) * qty;
@@ -38054,13 +38586,17 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     row.status = 'closed';
     row.reason = 'exit';
     row.reasonDetail = detailTxt;
-    if (bookQuote) row.avwap3xExitQuote = avwap3xQuoteInfo(bookQuote);
+    if (bookQuote && botTag==='AVWAP-3X') row.avwap3xExitQuote = avwap3xQuoteInfo(bookQuote);
     row.exit = exitPrice;
     row.mark = exitPrice;
     row.t = Date.now();
     row.pnl = Number(((row.realizedPartialPnl || 0) + rawPnl - fee).toFixed(2));
     row.note = `${row.note ? row.note + ' | ' : ''}Kapanış: ${detailTxt} @ ${fmtAiPrice(exitPrice)}`;
-    saveState();
+    if (!saveState() && before) {
+      for (const key of Object.keys(row)) if (!Object.hasOwn(before,key)) delete row[key];
+      Object.assign(row,before);
+      return false;
+    }
     try { if (typeof renderJournal === 'function') renderJournal(); } catch (_) {}
     try { if (typeof notifyAiSimTradeClosed === 'function') notifyAiSimTradeClosed(row); } catch (_) {}
     try {
@@ -38141,6 +38677,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   const phaseNames={running:'Çalışıyor',scanning:'Taranıyor',stopped:'Durdu',blocked:'Tarama başarısız',
     stale:'Son bildirim güncel değil',unknown:'Henüz bildirim yok'};
   function renderRuntimeStates() {
+    if (typeof window.pcSyncDesktopBotRows==='function') window.pcSyncDesktopBotRows();
     for (const [kind,id,label] of [['desktop','#scAvwapDesktopSync','Bilgisayar'],['mobile','#scAvwapMobileSync','Mobil']]) {
       const el=$(id), phase=runtimeStates[kind]?.phase;
       if (el) el.textContent=label+': '+(!accountWorkspace.signedWorkspace?.() ? 'Hesap gerekli' : phaseNames[phase] || 'Durum bekleniyor');
@@ -38223,10 +38760,12 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     const phone=isPhoneUI(), running=phone ? Boolean(mobileAvwap) : avwap3xgRunning();
     $('#scAvwap3xgStart').disabled = phone || running;
     $('#scAvwap3xgMobileStart').disabled = !phone || running || mobileStarting;
+    $('#scAvwap3xgStart').hidden = phone || running;
+    $('#scAvwap3xgMobileStart').hidden = !phone || running;
+    $('#scAvwap3xgStop').hidden = !running;
     $('#scAvwap3xgStop').disabled = !running;
     $('#scAvwapMobileScan').hidden=!phone;
     $('#scAvwapMobileScan').disabled=!running || (phone && navigator.onLine===false);
-    $('#scAvwapMobileJournal').hidden=!phone;
     $('#scAvwapMobileHelp').hidden=!phone;
     $('#scAvwap3xgStatus').textContent = message || (running ? (phone ? 'Bu telefonda çalışıyor · Test Et' : 'Çalışıyor') : 'Durdu');
     refreshAvwapRadarWidgets();
@@ -38250,11 +38789,20 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   window.pcRenderAvwap3xgRisk = renderAvwap3xgRisk;
   $('#scAvwap3xgRisk')?.addEventListener('input',avwap3xgPreview);
   $('#scAvwap3xgRisk')?.addEventListener('change',avwap3xgPreview);
-  function saveAvwap3xgSettings() {
+  function avwap3xgFormValid() {
     for (const selector of Object.values(avwap3xgFields)) {
       const input=$(selector);
-      if (!input || !input.reportValidity()) return false;
+      if (!input) return false;
+      if (!input.validity.valid) {
+        $('#scAvwap3xgSettings').open = true;
+        input.reportValidity();
+        return false;
+      }
     }
+    return true;
+  }
+  function saveAvwap3xgSettings() {
+    if (!avwap3xgFormValid()) return false;
     const field=avwapRiskField(), before=state[field];
     const form=avwap3xgForm();
     const old=avwap3xgConfig(avwapRiskDraft());
@@ -38271,7 +38819,11 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     return true;
   }
   $('#scAvwap3xgSave')?.addEventListener('click', () => {
-    if (saveAvwap3xgSettings()) avwap3xgStatus(mobileAvwap ? 'Kaydedildi. Yeni ayarlar sonraki mobil başlatmada uygulanır.' : 'Kaydedildi.');
+    if (saveAvwap3xgSettings()) {
+      const row=$('#scBotRows [data-radar-bot="AVWAP-3X"]');
+      if (row && !isPhoneUI()) row.querySelector('.radar-row-ex').value=$('#scAvwap3xgExchange').value;
+      avwap3xgStatus(mobileAvwap ? 'Kaydedildi. Yeni ayarlar sonraki mobil başlatmada uygulanır.' : 'Kaydedildi.');
+    }
   });
   $('#scAvwap3xSaveDefaults')?.addEventListener('click', () => {
     if (['Len1Inp','Len2Inp','Len3Inp','FeePctInp'].some(id=>!$('#scAvwap3x'+id).reportValidity())) return;
@@ -38289,23 +38841,24 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     renderAvwap3xPerfPanel(); avwap3xgStatus(message);
     void syncAvwapRuntime(true);
   }
-  function startMobileAvwap() {
+  function startMobileAvwap(setup = null) {
+    if (setup instanceof Event) setup = null;
     if (mobileAvwap || mobileStarting) return;
     if (!accountWorkspace.signedWorkspace()) {
       avwap3xgStatus('Önce Profil’den bulut hesabınıza giriş yapın ve çalışma alanını açın.'); return;
     }
-    const settings=avwap3xgConfig(avwap3xgForm());
+    const settings=avwap3xgConfig({...avwap3xgForm(),...(setup ? {exchange:setup.exchange} : {})});
     if (settings.exchange!=='bnf') {
       avwap3xgStatus('Telefonda Test Et için Binance USDⓈ-M seçin.'); return;
     }
-    if (Object.values(avwap3xgFields).some(sel=>!$(sel)?.reportValidity())) return;
+    if (!avwap3xgFormValid()) return;
     if (!navigator.locks || !phoneKey(true)) {
       avwap3xgStatus('Bu tarayıcı güvenli tek sekme kilidini desteklemiyor.'); return;
     }
     if (document.hidden || navigator.onLine===false) {
       avwap3xgStatus('Başlatmak için internet bağlantısı ve açık ekran gerekir.'); return;
     }
-    const strategy=readAvwap3xStrategyDefaults(), epoch=++avwap3xgRunEpoch;
+    const strategy=setup?.strategy || readAvwap3xStrategyDefaults(), epoch=++avwap3xgRunEpoch;
     mobileStarting=true;
     avwap3xgStatus('Telefon taraması başlatılıyor…');
     void navigator.locks.request('pusula.avwap3xg.mobile', {ifAvailable:true}, async lock=>{
@@ -38321,6 +38874,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         hits:[],triggeredCount:0,notify:{pop:false,sound:false,hook:false,desk:false,phone:false}};
       const held=new Promise(resolve=>{mobileUnlock=resolve;});
       avwap3xgStatus();
+      revealBotTrades('AVWAP-3X');
       void evaluateRadarAlarm(mobileAvwap);
       void syncAvwapRuntime(true);
       await held;
@@ -38406,6 +38960,9 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   setInterval(()=>{void syncAvwapRuntime();},12000);
   renderAvwap3xgRisk();
 
+  $('#scAvwap3xPairFilter')?.addEventListener('change', event => {
+    $('#scAvwap3xPairTable').dataset.filter = event.target.value;
+  });
   function renderAvwap3xPerfPanel() {
     const kpiEl = $('#scAvwap3xKpi');
     const bodyEl = $('#scAvwap3xPerfBody');
@@ -38441,7 +38998,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     if (kpiEl) {
       kpiEl.innerHTML = `
         <div class="sc-ai-bt-kpi"><span>Aktif Alarm</span><b>${avAlarms.length}</b></div>
-        <div class="sc-ai-bt-kpi"><span>İşlemde</span><b class="sc-pos">${openTrades.length}</b></div>
+        <div class="sc-ai-bt-kpi"><span>Bu cihazda açık</span><b class="sc-pos">${openTrades.length}</b></div>
         <div class="sc-ai-bt-kpi"><span>Taranan</span><b>${rows.length}</b></div>
         <div class="sc-ai-bt-kpi"><span>Zaman</span><b>30 dk (Sabit)</b></div>`;
     }
@@ -38458,7 +39015,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
           : `<span class="sc-badge ${h.aiDecision === 'AL' ? 'al' : (h.aiDecision === 'SAT' ? 'sat' : '')}">${esc(h.aiDecision || 'BEKLE')}</span>`;
         const rowStyle = openTrade ? ' style="background:rgba(16,185,129,.08)"' : '';
         const label=text=>`<span class="avwap3x-cell-label" aria-hidden="true">${text}</span>`;
-        return `<tr role="row"${rowStyle}>
+        return `<tr role="row" data-avwap-pair="${openTrade ? 'open' : 'candidate'}"${rowStyle}>
           <td role="cell" data-field="symbol"><b>${esc(h.sym || '')}</b></td>
           <td role="cell" data-field="tf" title="${esc(tfTitle)}" style="font-family:var(--mono);font-weight:700;color:var(--accent)">${esc(tfLbl)}</td>
           <td role="cell" data-field="status">${badgeHtml}</td>
@@ -38468,7 +39025,10 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
           <td role="cell" data-field="note">${label('Açıklama')}${esc(openTrade ? `Giriş: ${fmtAiPrice(openTrade.entry)} · ${(h.aiReasons || [])[0] || 'Takip ediliyor'}` : (h.avwap3xQualityNote || (h.aiReasons || [])[0] || '—'))}</td>
           <td role="cell" data-field="score" title="${esc(h.avwap3xQualityNote || evaluateAvwap3xRadarRow(h, {}).summary || '')}">${label('Puan')}<b>${Number.isFinite(h.aiScore ?? openTrade?.avwap3xAiScore) ? (h.aiScore ?? openTrade?.avwap3xAiScore).toFixed(2) : '—'}</b></td>
         </tr>`;
-      }).join('') : '<tr role="row"><td role="cell" data-avwap-empty colspan="8" style="color:var(--muted);text-align:center;padding:8px">Henüz AVWAP-3XG radarı çalışmadı. Üstten sadece Borsa veya Liste ve Bot: AVWAP-3XG seçip Alarm Kur\'a tıklayın.</td></tr>';
+      }).join('') : '<tr role="row"><td role="cell" data-avwap-empty colspan="8" style="color:var(--muted);text-align:center;padding:8px">Henüz tarama sonucu yok. Bu cihazda botu yukarıdan başlatabilirsiniz.</td></tr>';
+      if (!openTrades.length && rows.length) {
+        bodyEl.insertAdjacentHTML('beforeend','<tr role="row" data-avwap-open-empty><td role="cell" data-avwap-empty colspan="8">Bu cihazda açık işlem yok.</td></tr>');
+      }
     }
   }
 
@@ -38586,7 +39146,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
      🧱 AVWAP-3X S BOT — 3'lü Highest/Lowest AVWAP + #3 Kapanış Kırılım Stop
      (Saf Kural: ek TP/çıkış kombinasyonu kullanmaz; AVWAP-3X korunur)
      ========================================================================= */
-  function getAvwap3xsSettings() {
+  function getAvwap3xsSettings(alarm) {
+    if (alarm?.botSetupStrategy) return alarm.botSetupStrategy;
     const len1 = Math.max(2, Math.min(150, parseInt($('#scAvwap3xsLen1Inp')?.value || '17', 10) || 17));
     const len2 = Math.max(2, Math.min(150, parseInt($('#scAvwap3xsLen2Inp')?.value || '50', 10) || 50));
     const len3 = Math.max(2, Math.min(150, parseInt($('#scAvwap3xsLen3Inp')?.value || '100', 10) || 100));
@@ -38696,7 +39257,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   }
 
   function evaluateAvwap3xsRadarRow(h, al, barList, ctx = {}) {
-    const cfg = getAvwap3xsSettings();
+    const cfg = getAvwap3xsSettings(al);
     let snap = h?.avwap3xsSnap || null;
     if (!snap && Array.isArray(barList) && barList.length >= 24) snap = runAvwap3xsCore(barList, cfg);
     const ev = snap?.lastEval || null;
@@ -38974,7 +39535,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     try { appStorage.setItem(AVWAP2X_AUTOTF_KEY, JSON.stringify(avwap2xBestTfMap)); } catch (_) {}
   }
 
-  function getAvwap2xSettings() {
+  function getAvwap2xSettings(alarm) {
+    if (alarm?.botSetupStrategy) return alarm.botSetupStrategy;
     const len1 = Math.max(2, Math.min(150, parseInt($('#scAvwap2xLen1Inp')?.value || '17', 10) || 17));
     const len2 = Math.max(2, Math.min(150, parseInt($('#scAvwap2xLen2Inp')?.value || '50', 10) || 50));
     const len3 = Math.max(2, Math.min(150, parseInt($('#scAvwap2xLen3Inp')?.value || '100', 10) || 100));
@@ -39567,7 +40129,16 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   const avwapQualityReason = Object.freeze({quote:'Taze Binance kotasyonu alınamadı',line:'#3 AVWAP verisi yok'});
   // Top-K Ranking + Hysteresis + Fatigue-free AI Notification Dispatch
   function applyRadarAlarmHits(al, hitsList, avwapQuotes = new Map()) {
-    if (!al || !canScanSimAlarm(al)) return;
+    if (!al) return;
+    if (al.scanOnly) {
+      if (!al.active) return;
+      al.hits = hitsList || [];
+      al.triggeredCount = al.hits.length;
+      al.lastCheckAt = Date.now();
+      saveRadarAlarms(); renderRadarAlarms(); updateBtcRegimeStatusBar();
+      return;
+    }
+    if (al.botDraining || !canScanSimAlarm(al)) return;
     const avwap3x = al.bot === 'AVWAP-3X';
     if (avwap3x && !avwap3xgAllowed()) return;
     const scored = (hitsList || []).map(h => {
@@ -39596,7 +40167,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     });
     let topKCount = 0;
     const scanPriceMap = {};
-    const config = avwap3x ? avwap3xgSettings() : null;
+    const config = avwap3x ? (al.botSetupRisk || avwap3xgSettings()) : null;
     const maxOpenCap = config?.maxPerScan ?? 3;
     const canScore = ev => config ? Number.isFinite(ev.score) :
       Number(ev.confidence || 0) >= getAiMinOpenConf();
@@ -39954,16 +40525,24 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     const calibPill = $('#scAiCalibPill');
     const btc = getBtcRegimeState();
     if (btcPill) {
-      const chgTxt = Number.isFinite(btc.chg24) ? ` (${btc.chg24 >= 0 ? '+' : ''}${btc.chg24.toFixed(2)}%)` : '';
-      btcPill.textContent = btc.bearVeto
-        ? `⛔ BTC Rejimi: ${btc.label}${chgTxt} · Altcoin Veto`
-        : `BTC Rejimi: ${btc.label}${chgTxt}`;
-      btcPill.className = 'sc-ai-pill ' + (btc.bearVeto ? 'veto' : btc.label === 'GÜÇLÜ' ? 'bull' : btc.label === 'ZAYIF' ? 'warn' : '');
+      const mood = {
+        'SERT YÜKSELİŞ':'Alım iştahı güçlü görünüyor',
+        'GÜÇLÜ':'Alıcılar önde görünüyor',
+        'ZAYIF':'Satıcılar önde görünüyor',
+        'SERT DÜŞÜŞ':'Satış baskısı güçlü görünüyor',
+        'DENGELİ':'Belirgin yön baskısı yok'
+      }[btc.label];
+      const fmt = new Intl.NumberFormat('tr-TR',{maximumFractionDigits:2,minimumFractionDigits:2,signDisplay:'exceptZero'});
+      btcPill.textContent = btc.unavailable
+        ? 'Bitcoin fiyat yönü: Veri bekleniyor'
+        : `Bitcoin: ${btc.label.toLocaleLowerCase('tr-TR')} (%${fmt.format(btc.chg24)}) · ${mood}`;
+      btcPill.className = 'sc-ai-pill ' + (btc.bearVeto ? 'veto' : ['SERT YÜKSELİŞ','GÜÇLÜ'].includes(btc.label) ? 'bull' : btc.label === 'ZAYIF' ? 'warn' : '');
     }
     if (derivPill) {
-      derivPill.textContent = derivLivePairCount > 0
-        ? `Vadeli Oİ/FR: Canlı (${derivLivePairCount})`
-        : 'Vadeli Oİ/FR: Binance FAPI Hazır';
+      const count = new Intl.NumberFormat('tr-TR').format(premIndexCache.map.size);
+      derivPill.textContent = premIndexCache.map.size > 0
+        ? `Vadeli fonlama: ${count} paritenin verisi · Açık pozisyon parite bazında`
+        : derivLivePairCount ? 'Vadeli veri: Parite bazında veri alındı' : 'Vadeli veri: Açık pozisyon ve fonlama bekleniyor';
       derivPill.className = 'sc-ai-pill ' + (derivLivePairCount > 0 ? 'bull' : 'ai');
     }
     if (calibPill) {
@@ -40739,7 +41318,7 @@ export default {
     (q.exchangeAt === null || !row.avwap3xEntryQuote?.exchangeAt || q.exchangeAt > row.avwap3xEntryQuote.exchangeAt);
 
   function openAiSimTradeInJournal(hit, aiEv, radarAl, bookQuote) {
-    if (!canScanSimAlarm(radarAl)) return null;
+    if (radarAl?.scanOnly || radarAl?.botDraining || (radarAl?.bot && botFlattening.has(radarAl.bot)) || !canScanSimAlarm(radarAl)) return null;
     if (!hit || !hit.sym || !Array.isArray(state.journal)) return null;
     const sym = String(hit.sym).trim().toUpperCase();
     const MIN_AI_OPEN_CONF = getAiMinOpenConf(); // Varsayılan %90 (%85 / %90 / %95 seçilebilir)
@@ -40753,7 +41332,7 @@ export default {
         !entryQuality.ok)) return null;
     const mobile=radarAl===mobileAvwap && mobileCanRun();
     const ledger=mobile ? state.journal.filter(ownedMobileRow) : state.journal.filter(row=>row?.source!=='ai_sim_mobile');
-    const risk = avwap3x ? PusulaAvwap3xSim.size(ledger, state.journalSize, sideStr, mobile ? radarAl.mobileSettings : state.avwap3xgRisk) : null;
+    const risk = avwap3x ? PusulaAvwap3xSim.size(ledger, state.journalSize, sideStr, mobile ? radarAl.mobileSettings : (radarAl.botSetupRisk || state.avwap3xgRisk)) : null;
     if (avwap3x && !risk) return null;
     const ADD_NOTIONAL = risk?.notional ?? 100;
     const fillPlan = avwap3x ? PusulaAvwap3xSim.entry(ledger, sym, sideStr, bookQuote,
@@ -40855,6 +41434,7 @@ export default {
       botTag: radarAl?.bot ? radarAl.bot : (radarAl?.name ? String(radarAl.name).trim().slice(0, 10) : 'ARSI'),
       sym,
       ...(radarAl?.id ? {radarAlarmId:radarAl.id} : {}),
+      ...(radarAl?.exchange ? {testExchange:radarAl.exchange} : {}),
       tf: avwap3x ? PusulaAvwap3xSim.frameKey : (hit?.autoTfK || radarAl?.tf || curTf?.k || '15d'),
       side: sideStr,
       status: 'open',
@@ -40876,7 +41456,7 @@ export default {
       avwapTpMode: aiEv?.rrPlan?.avwapTpMode || null,
       avwapFeeFrac: Number.isFinite(aiEv?.rrPlan?.avwapFeeFrac) ? aiEv.rrPlan.avwapFeeFrac : 0.001,
       initStop: stop,
-      beTriggerR: Number(aiEv?.rrPlan?.beTriggerR || (radarAl?.bot === 'FVG 4S' ? (getFvg4sSettings().beEnabled ? 1.5 : 0) : 0)),
+      beTriggerR: Number(aiEv?.rrPlan?.beTriggerR || (radarAl?.bot === 'FVG 4S' ? ((radarAl?.botSetupStrategy || getFvg4sSettings()).beEnabled ? 1.5 : 0) : 0)),
       beArmed: false,
       atr: estAtr,
       bestPrice: curPrice,
@@ -40920,10 +41500,12 @@ export default {
       const sym = String(row.sym || '').toUpperCase();
       const avwap3x = row.botTag === 'AVWAP-3X';
       if (avwapOnly && !avwap3x) continue;
-      const bookQuote = avwap3x ? avwapQuotes.get(sym) : null;
-      let liveP = avwap3x ? PusulaAvwap3xSim.price(bookQuote, row.side, false, Date.now()) :
+      const draining = row.source==='ai_sim' && radarAlarms.some(a=>a.botDraining && a.bot===botJournalTag(row));
+      const useBook=avwap3x || draining;
+      const bookQuote = useBook ? avwapQuotes.get(avwap3x ? sym : desktopBotQuoteSymbol(row)) : null;
+      let liveP = useBook ? PusulaAvwap3xSim.price(bookQuote, row.side, false, Date.now()) :
         parsePriceNumber(priceMap?.[sym]) || parsePriceNumber(typeof T !== 'undefined' ? T[sym]?.p : NaN);
-      if (!avwap3x && !Number.isFinite(liveP) && typeof curSym !== 'undefined' && curSym && normPairKey(curSym.s) === normPairKey(sym) && Array.isArray(bars) && bars.length) {
+      if (!useBook && !Number.isFinite(liveP) && typeof curSym !== 'undefined' && curSym && normPairKey(curSym.s) === normPairKey(sym) && Array.isArray(bars) && bars.length) {
         liveP = parsePriceNumber(bars[bars.length - 1]?.c);
       }
       if (!Number.isFinite(liveP) || liveP <= 0) {
@@ -41012,7 +41594,7 @@ export default {
         (isShort ? (liveP <= row.tp1 && (partialOnly || liveP > row.tp2)) : (liveP >= row.tp1 && (partialOnly || liveP < row.tp2)));
       if (hitTp1Only) {
         const halfQty = qty * 0.5;
-        const partFill = avwap3x ? liveP : row.tp1;
+        const partFill = useBook ? liveP : row.tp1;
         const partFee = exitFee(partFill, halfQty);
         const partPnl = Number((calcPnl(partFill, halfQty) - partFee).toFixed(2));
         if (avwap3x) {
@@ -41056,7 +41638,7 @@ export default {
       const hitFinal = Number.isFinite(finalTarget) && (isShort ? liveP <= finalTarget : liveP >= finalTarget);
       const hitStop = Number.isFinite(row.stop) && (isShort ? liveP >= row.stop : liveP <= row.stop);
       if (hitFinal) {
-        const fill = avwap3x ? liveP : finalTarget;
+        const fill = useBook ? liveP : finalTarget;
         const remPnl = calcPnl(fill, qty) - exitFee(fill, qty);
         row.status = 'closed';
         row.reason = 'target';
@@ -41067,7 +41649,7 @@ export default {
         changed = true;
         notifyAiSimTradeClosed(row);
       } else if (hitStop) {
-        const fill = avwap3x ? liveP : row.stop;
+        const fill = useBook ? liveP : row.stop;
         const remPnl = calcPnl(fill, qty) - exitFee(fill, qty);
         row.status = 'closed';
         row.reason = 'stop';
@@ -41172,10 +41754,12 @@ export default {
     const ownRun=mobileAvwap, connection=avwapConnectionEpoch;
     const openRows = state.journal.filter(r => ownsSimRow(r) && r.status === 'open' && r.sym);
     const activeAvwap=openRows.filter(r=>r.botTag==='AVWAP-3X');
-    const liveSymbols=activeAvwap.map(r=>r.sym);
+    const draining = new Set(radarAlarms.filter(a=>a.botDraining).map(a=>a.bot));
+    const needsBook = r=>r.source==='ai_sim' && draining.has(botJournalTag(r));
+    const liveSymbols=[...activeAvwap.map(r=>r.sym),...openRows.filter(needsBook).map(desktopBotQuoteSymbol)];
     const attempted=new Set(activeAvwap.map(r=>r.id));
     avwapRecovery.prune(activeAvwap);
-    const openSyms = [...new Set(openRows.filter(r => r.botTag !== 'AVWAP-3X')
+    const openSyms = [...new Set(openRows.filter(r => r.botTag !== 'AVWAP-3X' && !needsBook(r))
       .map(r => String(r.sym).toUpperCase().replace(/\.P$/i, '')))];
     if (!openRows.length) return;
     aiSimPricePollBusy = true;
@@ -41221,7 +41805,7 @@ export default {
   }, 15000);
 
   async function evaluateRadarAlarm(al) {
-    if (!al || !canScanSimAlarm(al) || !al.active || (al.bot==='AVWAP-3X' && (!avwap3xgAllowed() || navigator.onLine===false))) return;
+    if (!al || al.botDraining || (!al.scanOnly && !canScanSimAlarm(al)) || !al.active || (al.bot==='AVWAP-3X' && (!avwap3xgAllowed() || navigator.onLine===false))) return;
     if (!al.openEnded && al.expiresAt && Date.now() > al.expiresAt) {
       al.active = false;
       al.expired = true;
@@ -41232,16 +41816,19 @@ export default {
     }
     if (radarInFlight.get(al.id)) return; // Prevent overlapping scans on same alarm
     radarInFlight.set(al.id, Date.now());
+    const revision=al.scanRevision;
+    const scanRunning=()=>!al.scanOnly || (al.active && radarAlarms.includes(al) && al.scanRevision===revision);
     const isAvwap3xBot = al.bot === 'AVWAP-3X';
+    if (al.scanOnly) renderRadarAlarms();
     if (isAvwap3xBot) avwapLastScanStart.set(al, Date.now());
-    const config = isAvwap3xBot ? avwap3xgSettings() : null;
+    const config = isAvwap3xBot ? (al.botSetupRisk || avwap3xgSettings()) : null;
     const isDefaultAlarm=al.useAvwap3xgDefaults || String(al.id || '').startsWith('ral_avwap3xg_default_');
     const exchange = isAvwap3xBot ? PusulaAvwapUniverse.forRadar(isDefaultAlarm ? '' : al.exchange,config.exchange) : al.exchange;
     const quote = isAvwap3xBot ? avwap3xgQuote(al.quote) : al.quote || '';
     const venue = scannerMarkets.find(([id]) => id === exchange) || scannerMarkets[0];
     const baseFrame = isAvwap3xBot ? avwap3xgFrame() : (ALL_TFS.find(tf => tf.k === al.tf) || curTf);
     const runEpoch = avwap3xgRunEpoch;
-    const alive=()=>!isAvwap3xBot || (avwap3xgAllowed() && navigator.onLine!==false && al.active && registeredSimAlarm(al) && runEpoch===avwap3xgRunEpoch);
+    const alive=()=>!al.botDraining && (!isAvwap3xBot || (avwap3xgAllowed() && navigator.onLine!==false && al.active && registeredSimAlarm(al) && runEpoch===avwap3xgRunEpoch));
     const study = al.ind ? scannerStudies().find(s => s.id === al.ind) : null;
     const notice=text=>{
       if (!isAvwap3xBot || !alive()) return;
@@ -41292,11 +41879,12 @@ export default {
       }
       let checked=0, withCandles=0;
       const scanCandidate = async (market) => {
+        if (!scanRunning()) return null;
         if (isAvwap3xBot && (!avwap3xgAllowed() || runEpoch!==avwap3xgRunEpoch)) return null;
         const frame = baseFrame;
         const barCount = isAvwap3xBot ? 150 : 90;
         const series = await loadMarketSeriesCached(market, frame, barCount, isAvwap3xBot);
-        if (!series?.bars?.length) return null;
+        if (!scanRunning() || !series?.bars?.length) return null;
         const last = latestConfirmedBarIndex(series.bars, frame);
         if (last < 2) return null;
         withCandles++;
@@ -41312,7 +41900,7 @@ export default {
         const metOk = !hasMet || (metRes.ok && (hasCondRule(al.metricRule) || matchesAllowedCond(metRes.dir, metRes.dir, al.metricConds)));
         const datOk = !hasDat || (datRes.ok && (hasCondRule(al.dataRule) || matchesAllowedCond(datRes.dir, datRes.dir, al.dataConds)));
         const ok = (!study || indRes.ok) && metOk && datOk;
-        if (!ok && !isAvwap3xBot) return null;
+        if ((!ok && !isAvwap3xBot) || (al.scanOnly && al.spInd && al.spOp && !evalSpecialCondition(al,closed,frame))) return null;
 
         if (isAvwap3xBot) {
           const h = {
@@ -41446,9 +42034,9 @@ export default {
         let avwapSnap = null;
         if (al.bot === 'FVG 4S') {
           const fvgOi = await fetchFvgOiAlignedForBars(market.s, aiTfK, closed);
-          fvgSnap = runFvg4sCore(closed, { ...getFvg4sSettings(), oiAligned: fvgOi, oiSeries: aiDeriv?.oiSeries || null, dailyBars: htfBarsAi });
+          fvgSnap = runFvg4sCore(closed, { ...(al.botSetupStrategy || getFvg4sSettings()), oiAligned: fvgOi, oiSeries: aiDeriv?.oiSeries || null, dailyBars: htfBarsAi });
         } else if (al.bot === 'AVWAP-CZF') {
-          avwapSnap = runAvwapCzfCore(closed, { ...getAvwapCzfSettings(), htfBars: htfBarsAi, oiSeries: aiDeriv?.oiSeries || null });
+          avwapSnap = runAvwapCzfCore(closed, { ...getAvwapCzfSettings(al), htfBars: htfBarsAi, oiSeries: aiDeriv?.oiSeries || null });
         }
         const techSnap = computeTechnicalAiFactors(closed, {
           htfBars: htfBarsAi,
@@ -41490,7 +42078,7 @@ export default {
       if (isAvwap3xBot && !alive()) return;
       const book = isAvwap3xBot && registeredSimAlarm(al) && al.active
         ? await PusulaAvwap3xSim.readQuotes(hits.map(h => h.sym), avwap3xgBookJson, Date.now, {entryScan:true}) : undefined;
-      if (registeredSimAlarm(al) && al.active && (!isAvwap3xBot || alive())) {
+      if ((al.scanOnly ? scanRunning() : registeredSimAlarm(al)) && al.active && (!isAvwap3xBot || alive())) {
         applyRadarAlarmHits(al, hits, book);
         if (isAvwap3xBot && markets.length) {
           const usdMCount=hits.filter(h=>PusulaAvwap3xSim.isUsdtPerpetual(h.sym)).length;
@@ -41512,6 +42100,7 @@ export default {
         else { avwapRadarScanStates.delete(al.id); refreshAvwapRadarWidgets(); }
       }
       radarInFlight.delete(al.id);
+      if (al.scanOnly && radarAlarms.includes(al)) renderRadarAlarms();
       if (radarRescanPending.delete(al.id)) {
         const latest=radarAlarms.find(row=>row.id===al.id);
         if (latest?.active && !latest.expired) setTimeout(()=>evaluateRadarAlarm(latest),0);
@@ -41526,13 +42115,36 @@ export default {
     if (al) applyRadarAlarmHits(al, hitsList || []);
   };
 
-  function openAlarmNamePrompt() {
-    if (isAvwapPhone() && elBot?.value==='AVWAP-3X') {
-      const panel=$('#scAvwap3xPerfPanel');
-      if (panel?.hidden) $('#scAvwap3xPerfBtn')?.click();
-      $('#scAvwap3xgRisk')?.scrollIntoView({block:'nearest'});
-      avwap3xgStatus(mobileAvwap ? undefined : 'Telefon taraması için Mobilden Başlat’a dokunun.');
-      return;
+  let botSetupKey = '', botSetupDraft = false;
+  const botDraftStore='pusulachart_bot_row_settings_v1';
+  function readBotDraft(key) {
+    try { return JSON.parse(appStorage.getItem(botDraftStore)||'{}')[key] || null; }
+    catch (_) { return null; }
+  }
+  function openAlarmNamePrompt(bot = '', draft = false) {
+    if (!nameModal || !nameInput) return;
+    botSetupKey = bot;
+    botSetupDraft = draft;
+    nameSave.textContent = draft ? 'Ayarları Kaydet' : 'Kur';
+    const draftConfig=bot ? readBotDraft(bot) : null;
+    const setup = $('#scBotSetupMarkets');
+    setup.hidden = !bot;
+    const botLabel = PusulaAvwap3xSim.label(bot);
+    $('#scNmTitle').textContent = bot ? botLabel + (draft ? ' · Bildirim ve kurulum ayarları' : ' · Bot kur') : 'Koşul taraması kur';
+    if (bot) {
+      const existing = radarAlarms.find(a => a.bot === bot);
+      const ex = $('#scBotSetupExchange'), list = $('#scBotSetupList'), tf = $('#scBotSetupTf');
+      fillSel(ex, scannerMarkets.map(([id,label])=>[id,label]));
+      fillSel(list, [['all','Tüm favoriler'],...(state.favLists||[]).map(l=>[l.id,l.name])]);
+      fillSel(tf, bot==='AVWAP-3X' ? [[PusulaAvwap3xSim.frameKey,'30 dk (Sabit)']]
+        : getFavTfCatalog().map(t=>[t.k,shortTf(t.k)]));
+      ex.value = existing?.exchange || (bot==='AVWAP-3X' ? avwap3xgForm().exchange || 'bnf' : 'bnf');
+      list.value = existing?.listId || '';
+      const expectedTf = (bot==='AVWAP-3X' ? PusulaAvwap3xSim.frameKey : existing?.tf ||
+        (bot==='FVG 4S' ? '4h' : bot==='AVWAP-CZF' ? '1h' : curTf?.k || '30d'));
+      if (expectedTf && ![...tf.options].some(x=>x.value===expectedTf)) tf.add(new Option(shortTf(expectedTf),expectedTf));
+      tf.value = expectedTf;
+      tf.disabled = bot==='AVWAP-3X';
     }
     const exVal = elEx.value;
     const tfVal = elTf.value;
@@ -41542,20 +42154,20 @@ export default {
     const hasSpecial = Boolean(elSpInd?.value && elSpFn1?.value && elSpOp?.value && (SP_LOOKBACK_OPS.has(elSpOp.value) || (elSpFn2?.value === 'custom:' ? (elSpVal?.value !== '' && Number.isFinite(Number(elSpVal.value))) : Boolean(elSpFn2?.value))));
     const listRaw = elList?.value || '';
     const hasList = Boolean(listRaw && listRaw !== '__catalog__');
-    if (!exVal && !hasList) {
+    if (!bot && !exVal && !hasList) {
       scanBlink2($('#sc-dd-exchange'));
       scanBlink2($('#sc-dd-list'));
       if (typeof toast === 'function') toast('Tarama kurmak için Borsa veya Liste seçimi zorunludur.');
       return;
     }
     if (!nameModal || !nameInput) return;
-    nameInput.value = '';
+    nameInput.value = draftConfig?.name || botLabel || '';
     const aiChk = $('#scanAlarmAiCheck');
     const descIn = $('#scanAlarmDescInput');
-    if (aiChk) {aiChk.checked = true;aiChk.closest('label').hidden=Boolean(elBot?.value);}
+    if (aiChk) {aiChk.checked = false;aiChk.closest('label').hidden=true;}
     if (descIn) {
       descIn.dataset.userEdited = '0';
-      descIn.value = '';
+      descIn.value = draftConfig?.desc || '';
     }
     // Sekmeyi Genel'e sıfırla ve Ayarlar & Bildirimler varsayılanlarını doldur
     const setNmTab = (tab) => {
@@ -41582,28 +42194,29 @@ export default {
         }
       });
     }
-    const isAv3 = (elBot?.value || '') === 'AVWAP-3X';
+    const isAv3 = bot === 'AVWAP-3X';
     $('#scNmAvwap3xBox').hidden=!isAv3;
-    if (isAv3) radarStrategyForm('scNm',getAvwap3xSettings());
+    if (isAv3) radarStrategyForm('scNm',draftConfig?.avwap3xCfg || getAvwap3xSettings());
     const defs=window.pcGetAlarmDefaults();
-    $('#scNmOpenEnded').checked=defs.openEnded!==false;
+    $('#scNmOpenEnded').checked=(draftConfig?.openEnded ?? defs.openEnded)!==false;
     $('#scNmExpWrap').hidden=$('#scNmOpenEnded').checked;
-    $('#scNmExpires').value=pcFmtDatetimeLocal(defs.expiresAt);
-    writeRadarDelivery('scNm',defs.notify || {},elBot?.value);
+    $('#scNmExpires').value=pcFmtDatetimeLocal(draftConfig?.expiresAt || defs.expiresAt);
+    writeRadarDelivery('scNm',draftConfig?.notify || defs.notify || {},bot);
     radarFormError('scNm');
     if (isAv3 && !nameInput.value) nameInput.value = 'AVWAP-3XG';
     nameModal.hidden = false;
     nameInput.focus({preventScroll:true});
   }
 
-  function confirmCreateAlarm() {
+  function confirmCreateAlarm(existing = null) {
+    if (existing instanceof Event) existing=null;
     const rawName = (nameInput?.value || '').trim();
     if (!rawName) {
       radarFormError('scNm','Bir alarm adı girin.',nameInput);
       scanBlink2(nameInput);
       return;
     }
-    const bot=elBot?.value || '';
+    const bot=botSetupKey;
     const fields=readRadarAlarmDelivery('scNm',bot);
     if (fields.error) { $('[data-scnm-tab="ayarlar"]').click();radarFormError('scNm',fields.error,fields.field);return; }
     if (!fields.openEnded && (!Number.isFinite(fields.expiresAt) || fields.expiresAt<=Date.now())) {
@@ -41614,31 +42227,61 @@ export default {
       $('[data-scnm-tab="genel"]').click();radarStrategyForm('scNm');return;
     }
     const cfg=bot==='AVWAP-3X' ? radarStrategyForm('scNm') : null;
-    const exVal = elEx.value;
-    const listRaw = elList.value;
-    const tfVal = elTf.value;
+    const exControl = bot ? $('#scBotSetupExchange') : elEx;
+    const listControl = bot ? $('#scBotSetupList') : elList;
+    const tfControl = bot ? $('#scBotSetupTf') : elTf;
+    const exVal = exControl.value, listRaw = listControl.value, tfVal = tfControl.value;
+    if (bot && !exVal && !listRaw) {
+      radarFormError('scNm','Bir borsa veya liste seçin.',exControl);
+      return;
+    }
     const indVal = elInd.value;
     const metVal = elMetric.value;
     const datVal = elData.value;
-    const exLabel = elEx.selectedOptions[0]?.textContent || exVal;
-    const rawDesc = ($('#scanAlarmDescInput')?.value || '').trim() || `${rawName} · AI AL Sinyali`;
+    const exLabel = exControl.selectedOptions[0]?.textContent || exVal;
+    const rawDesc = ($('#scanAlarmDescInput')?.value || '').trim() || `${rawName} · ${bot ? 'Test Et' : 'Koşul taraması'}`;
+    if (bot && botSetupDraft) {
+      let draft;
+      try {
+        draft=JSON.parse(appStorage.getItem(botDraftStore)||'{}');
+        draft[bot]={name:rawName,desc:rawDesc,...fields,avwap3xCfg:cfg};
+        appStorage.setItem(botDraftStore,JSON.stringify(draft));
+      } catch (_) {radarFormError('scNm','Bot ayarları kaydedilemedi.');return;}
+      if (cfg) writeAvwapBotStrategyDraft(cfg);
+      nameModal.hidden=true;
+      if (typeof toast==='function') toast('Bot ayarları kaydedildi. Başlatmak için Botu Kur’a basın.');
+      return;
+    }
+    if (bot && isAvwapPhone()) {
+      if (bot!=='AVWAP-3X') {radarFormError('scNm','Bu botun çalıştırılması için bilgisayarı kullanın.');return;}
+      if (!accountWorkspace.signedWorkspace()) {radarFormError('scNm','Önce Profil’den bulut hesabınıza giriş yapın.');return;}
+      if (exVal!=='bnf' || listRaw) {radarFormError('scNm','Mobil Test Et için Binance USDⓈ-M seçin ve listeyi boş bırakın.',exControl);return;}
+      if (!avwap3xgFormValid()) return;
+      if ($('#scAvwap3xPerfPanel')?.hidden) $('#scAvwap3xPerfBtn')?.click();
+      nameModal.hidden=true;
+      startMobileAvwap({exchange:exVal,strategy:cfg});
+      return;
+    }
     const al = {
-      id: 'ral_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      ...(existing || {}),
+      id: existing?.id || ('ral_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
       name: rawName,
       desc: rawDesc,
-      aiEnabled: Boolean($('#scanAlarmAiCheck')?.checked),
-      quote: elQuote?.value || '',
+      aiEnabled: false,
+      scanOnly: !bot,
+      botDraining:false,expired:false,useAvwap3xgDefaults:false,
+      quote: bot ? 'USDT' : elQuote?.value || '',
       createdAt: Date.now(),
       active: true,
-      open: true,
+      open: Boolean(bot),
       exchange: exVal || ((listRaw && listRaw !== '__catalog__') ? '' : 'binance_usdm'),
       exchangeLabel: exVal ? exLabel : ((listRaw && listRaw !== '__catalog__') ? 'Liste' : 'Binance USD-M'),
       exchangeShort: exVal ? exLabel.split(' ')[0] : ((listRaw && listRaw !== '__catalog__') ? 'Liste' : 'Binance'),
       listId: (!listRaw || listRaw === '__catalog__') ? '' : listRaw,
-      listLabel: (listRaw && listRaw !== '__catalog__') ? (elList.selectedOptions[0]?.textContent || '') : '',
-      tf: elBot?.value === 'AVWAP-3X' ? PusulaAvwap3xSim.frameKey : (tfVal || ''),
-      bot: elBot?.value || '',
-      botLabel: elBot?.value ? (elBot.selectedOptions[0]?.textContent || elBot.value) : '',
+      listLabel: (listRaw && listRaw !== '__catalog__') ? (listControl.selectedOptions[0]?.textContent || '') : '',
+      tf: bot === 'AVWAP-3X' ? PusulaAvwap3xSim.frameKey : (tfVal || ''),
+      bot,
+      botLabel: PusulaAvwap3xSim.label(bot),
       ind: indVal,
       indConds: condState.ind.conds.slice(),
       indRule: hasCondRule(condState.ind) ? { fn1: condState.ind.fn1, fn1Lbl: condState.ind.fn1Lbl, op: condState.ind.op, fn2: condState.ind.fn2, fn2Lbl: condState.ind.fn2Lbl, fn2Val: condState.ind.fn2Val } : null,
@@ -41666,13 +42309,23 @@ export default {
       hits: [],
       trigger:window.pcGetAlarmDefaults()?.trigger,
       ...fields,
-      ...(cfg ? {avwap3xCfg:cfg} : {})
+      ...(bot ? {
+        ind:'',indConds:[],indRule:null,indShort:'',
+        metric:'',metricConds:[],metricRule:null,metricShort:'',
+        data:'',dataConds:[],dataRule:null,dataShort:'',
+        spInd:'',spIndShort:'',spFn1:'',spFn1Lbl:'',spOp:'',spFn2:'',spVal:'',spFn2Lbl:''
+      } : {}),
+      ...(bot ? {botSetupStrategy:readBotEngineConfig(bot)} : {}),
+      ...(cfg ? {avwap3xCfg:cfg,botSetupRisk:avwap3xgConfig(avwap3xgForm())} : {})
     };
-    const next=[al,...radarAlarms];
+    const next=[al,...radarAlarms.filter(item=>item.id!==al.id)];
     if (!saveRadarAlarms(next)) { radarFormError('scNm','Alarm kaydedilemedi.');return; }
     radarAlarms=next;
+    if (bot==='AVWAP-3X' && state.avwap3xgRun===false) {state.avwap3xgRun=true;saveState();}
     if (nameModal) nameModal.hidden=true;
     renderRadarAlarms();
+    if (bot) {revealBotTrades(bot);syncDesktopBotRows();}
+    if (bot==='AVWAP-3X') {avwap3xgStatus();void syncAvwapRuntime(true);}
     window.pcRefreshAlarmCenter?.();
     evaluateRadarAlarm(al);
   }
@@ -41707,7 +42360,7 @@ export default {
     activeCount: () => radarAlarms.filter(a => a && a.active !== false && !a.expired).length,
     toggle: (id) => {
       const al = radarAlarms.find(x => x.id === id);
-      if (!al) return;
+      if (!al || al.bot) return;
       al.active = !al.active;
       if (al.active) al.expired = false;
       saveRadarAlarms(); renderRadarAlarms(); window.pcRefreshAlarmCenter?.();
@@ -41715,7 +42368,7 @@ export default {
     },
     clone: (id) => {
       const src = radarAlarms.find(x => x.id === id);
-      if (!src) return;
+      if (!src || src.bot) return;
       const cp = JSON.parse(JSON.stringify(src));
       cp.id = 'rad_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2,6);
       cp.name = (cp.name || 'Tarama') + ' (Kopya)';
@@ -41726,7 +42379,7 @@ export default {
     },
     remove: (id) => {
       const idx = radarAlarms.findIndex(x => x.id === id);
-      if (idx < 0) return;
+      if (idx < 0 || radarAlarms[idx].bot) return;
       radarAlarms.splice(idx, 1);
       saveRadarAlarms(); renderRadarAlarms(); window.pcRefreshAlarmCenter?.();
     },
@@ -41743,7 +42396,7 @@ export default {
       }, 80);
     },
     pauseAll: (enable) => {
-      radarAlarms.forEach(a => { if (a) { a.active = Boolean(enable); if (enable) a.expired = false; } });
+      radarAlarms.forEach(a => { if (a && !a.bot) { a.active = Boolean(enable); if (enable) a.expired = false; } });
       saveRadarAlarms(); renderRadarAlarms();
     },
     clearDone: () => {
@@ -41767,7 +42420,7 @@ export default {
     const descIn = $('#scanAlarmDescInput');
     if (descIn && descIn.dataset.userEdited !== '1') {
       const v = nameInput.value.trim();
-      descIn.value = v ? `${v} — {{parite}} · AI AL Sinyali` : '';
+      descIn.value = v ? `${v} — {{parite}} · ${botSetupKey ? 'Test Et' : 'Koşul taraması'}` : '';
     }
   });
   $('#scanAlarmDescInput')?.addEventListener('input', () => {
@@ -41775,7 +42428,8 @@ export default {
     if (descIn) descIn.dataset.userEdited = '1';
   });
 
-  alarmsGrid.addEventListener('click', (e) => {
+  wrapEl.addEventListener('click', (e) => {
+    if (!e.target.closest('.sc-alarm-block,.radar-bot-results,.condition-scan-results')) return;
     const hitAlBtn = e.target.closest('[data-hit-alarm-sym]');
     if (hitAlBtn) {
       e.preventDefault();
@@ -41875,24 +42529,449 @@ export default {
   syncKurReadyState();
 
   setInterval(() => {
-    if (isAvwapPhone()) return;
-    for (const al of radarAlarms) if (al.active && al.bot !== 'AVWAP-3X') evaluateRadarAlarm(al);
+    finishDrainingBots();
+    for (const al of radarAlarms) if (al.active && al.bot !== 'AVWAP-3X' && (!isAvwapPhone() || (al.scanOnly && !document.hidden))) evaluateRadarAlarm(al);
   }, 45000);
   function scanAvwapWhenDue(now = Date.now()) {
     const alarms = isAvwapPhone() ? (mobileAvwap ? [mobileAvwap] : []) : radarAlarms;
     for (const al of alarms) {
-      if (al.active && al.bot === 'AVWAP-3X' && !radarInFlight.has(al.id) &&
+      if (al.active && al.bot === 'AVWAP-3X' && !al.botDraining && !radarInFlight.has(al.id) &&
           now - (avwapLastScanStart.get(al) ?? -Infinity) >= avwapAutomaticScanMs) {
         void evaluateRadarAlarm(al);
       }
     }
   }
   // Bu sayaç yalnızca zamanı kontrol eder; fiyat isteği vadesi gelen taramada yapılır.
-  setInterval(scanAvwapWhenDue, 5000);
+  setInterval(()=>{finishDrainingBots();scanAvwapWhenDue();}, 5000);
   accountWorkspace.installBots(()=>radarAlarms.map(al => al?.bot === 'AVWAP-3X'
     ? {...al, tf:PusulaAvwap3xSim.frameKey, active:avwap3xgAllowed() && al.active, bot:'AVWAP-3XG', name:PusulaAvwap3xSim.label(al.name)}
     : al),collectAvwapPriceWatch,scanIsOpen);
   renderRadarOpenCounts();
+
+  const radarBotPanels = [
+    ['ARSI','Ai'],['FVG 4S','Fvg'],['AVWAP-CZF','Avwap'],['AVWAP-CZF 2','Avwap2'],
+    ['AVWAP-CZF 3','Avwap3'],['AVWAP-3X','Avwap3x'],['AVWAP-3X S','Avwap3xs'],['AVWAP-2X','Avwap2x']
+  ];
+
+  function botJournalTag(row) {
+    const tag=String(row.botTag || 'ARSI').trim().toUpperCase().replace(/\s+/g,' ');
+    if (/^AVWAP[ -]+3XG?$/.test(tag)) return 'AVWAP-3X';
+    if (/^AVWAP[ -]+3X S$/.test(tag)) return 'AVWAP-3X S';
+    return tag==='AI' ? 'ARSI' : tag;
+  }
+
+  function revealBotTrades(key) {
+    const row=$('#scBotRows')?.querySelector('[data-radar-bot="'+CSS.escape(key)+'"]');
+    if (row) row.querySelector('.radar-bot-results').open=true;
+  }
+
+  const desktopBotPrefsKey='pusulachart_desktop_bot_row_prefs_v1';
+  const botPanelFields={
+    'ARSI':[],
+    'FVG 4S':['scFvgMarketMode','scFvgStopMode','scFvgQualityMode','scFvgBeChk'],
+    'AVWAP-CZF':['scAvwapSigModeSel','scAvwapLen3Inp','scAvwapMinCondSel','scAvwapHtfChk','scAvwapTpModeSel','scAvwapStopModeSel','scAvwapFeePctInp'],
+    'AVWAP-CZF 2':['scAvwap2TpModeSel','scAvwap2StopModeSel','scAvwap2BePctInp','scAvwap2MaxBarsInp','scAvwap2FeePctInp','scAvwap2StrictChk'],
+    'AVWAP-CZF 3':['scAvwap3EntryModeSel','scAvwap3TpModeSel','scAvwap3StopModeSel','scAvwap3LenInp','scAvwap3BePctInp','scAvwap3FeePctInp','scAvwap3FastFiltChk'],
+    'AVWAP-3X':Object.values(avwap3xgFields).map(sel=>sel.slice(1)).concat(['scAvwap3xLen1Inp','scAvwap3xLen2Inp','scAvwap3xLen3Inp','scAvwap3xFeePctInp','scAvwap3xTpModeSel']),
+    'AVWAP-3X S':['scAvwap3xsLen1Inp','scAvwap3xsLen2Inp','scAvwap3xsLen3Inp','scAvwap3xsFeePctInp'],
+    'AVWAP-2X':['scAvwap2xLen1Inp','scAvwap2xLen2Inp','scAvwap2xLen3Inp','scAvwap2xFeePctInp'],
+  };
+
+  function readDesktopBotPrefs() {
+    try {return JSON.parse(appStorage.getItem(desktopBotPrefsKey)||'{}') || {};}
+    catch (_) {return {};}
+  }
+
+  function rowBotSettings(row) {
+    const controls=['.radar-row-ex','.radar-row-list','.radar-row-tf'].map(selector=>row.querySelector(selector));
+    const fields=(botPanelFields[row.dataset.radarBot]||[]).map(id=>$('#'+id)).filter(Boolean);
+    return {controls,fields};
+  }
+
+  function botFormSnapshot(row) {
+    const {controls,fields}=rowBotSettings(row);
+    return {row:controls.map(el=>el.value),strategy:Object.fromEntries(fields.map(el=>[el.id,
+      el.type==='checkbox'?el.checked:el.value]))};
+  }
+
+  function applyBotSnapshot(row,snapshot) {
+    if (!snapshot) return;
+    const {controls,fields}=rowBotSettings(row);
+    const set=(el,value)=>{
+      if (el.type==='checkbox') {if (typeof value==='boolean') el.checked=value;}
+      else if (typeof value==='string' && (el.tagName!=='SELECT' || [...el.options].some(o=>o.value===value))) el.value=value;
+    };
+    controls.forEach((control,i)=>set(control,snapshot.row?.[i]));
+    fields.forEach(field=>set(field,snapshot.strategy?.[field.id]));
+    if (row.dataset.radarBot==='AVWAP-3X') avwap3xgPreview();
+  }
+
+  function saveBotRowSettings(row) {
+    if (isPhoneUI() || accountWorkspace.viewer()) return;
+    const key=row.dataset.radarBot;
+    const {fields}=rowBotSettings(row);
+    const invalid=fields.find(el=>!el.validity.valid);
+    if (invalid) {invalid.closest('details')?.setAttribute('open','');invalid.reportValidity();return;}
+    const preferences=readDesktopBotPrefs();
+    preferences[key]=botFormSnapshot(row);
+    try {
+      appStorage.setItem(desktopBotPrefsKey,JSON.stringify(preferences));
+      if (key==='AVWAP-3X') {
+        const input=$('#scAvwap3xgExchange');
+        input.value=row.querySelector('.radar-row-ex').value;
+        if (!saveAvwap3xgSettings()) throw Error('Ayarlar kaydedilemedi.');
+      }
+      botNotices.set(key,'Ayarlar kaydedildi.');
+    } catch (_) {botNotices.set(key,'Ayarlar kaydedilemedi.');}
+    syncDesktopBotRows();
+  }
+
+  function writeAvwapBotStrategyDraft(cfg) {
+    for (const [prop,id] of Object.entries({len1:'Len1Inp',len2:'Len2Inp',len3:'Len3Inp',feePct:'FeePctInp',tpMode:'TpModeSel'}))
+      if (Object.hasOwn(cfg,prop)) $('#scAvwap3x'+id).value=cfg[prop];
+  }
+
+  function readBotEngineConfig(key) {
+    if (key==='FVG 4S') {
+      const cfg={...getFvg4sSettings()};
+      cfg.marketMode=$('#scFvgMarketMode')?.value || cfg.marketMode;
+      cfg.stopMode=$('#scFvgStopMode')?.value || cfg.stopMode;
+      cfg.qualityMode=$('#scFvgQualityMode')?.value || cfg.qualityMode;
+      cfg.beEnabled=Boolean($('#scFvgBeChk')?.checked);
+      return cfg;
+    }
+    const settings={'AVWAP-CZF':getAvwapCzfSettings,'AVWAP-CZF 2':getAvwapCzf2Settings,
+      'AVWAP-CZF 3':getAvwapCzf3Settings,'AVWAP-3X S':getAvwap3xsSettings,'AVWAP-2X':getAvwap2xSettings};
+    return settings[key]?.() || null;
+  }
+
+  const botFlattening = new Set();
+  const botNotices = new Map();
+
+  function desktopBotOpen(key) {
+    return (state.journal || []).filter(r=>r.source==='ai_sim' && r.status==='open' && botJournalTag(r)===key);
+  }
+
+  function setDesktopBotDrain(key) {
+    const rows = radarAlarms.filter(a=>a.bot===key);
+    const prior = rows.map(a=>[a,a.active,a.botDraining]);
+    const waiting = desktopBotOpen(key).length > 0;
+    for (const a of rows) {
+      a.botDraining = waiting;
+      if (!waiting) a.active=false;
+    }
+    if (!saveRadarAlarms()) {
+      for (const [a,active,draining] of prior) {a.active=active;a.botDraining=draining;}
+      return false;
+    }
+    renderRadarAlarms();
+    syncDesktopBotRows();
+    if (key==='AVWAP-3X') {avwap3xgStatus();void syncAvwapRuntime(true);}
+    window.pcRefreshAlarmCenter?.();
+    return true;
+  }
+
+  function finishDrainingBots() {
+    if (isPhoneUI() || accountWorkspace.viewer()) return;
+    const keys = new Set(radarAlarms.filter(a=>a.bot && a.botDraining).map(a=>a.bot));
+    for (const key of keys) {
+      if (desktopBotOpen(key).length || botFlattening.has(key)) continue;
+      if (setDesktopBotDrain(key)) botNotices.delete(key);
+    }
+  }
+
+  function desktopBotQuoteSymbol(r) {
+    const sym=PusulaAvwap3xSim.key(r.sym);
+    const linked=radarAlarms.find(a=>a.id===r.radarAlarmId || a.id===r.avwap3xAlarmId);
+    const venue=r.testExchange || linked?.exchange || resolveSym(r.sym)?.src;
+    return (venue==='bnf' && PusulaAvwap3xSim.isUsdtPerpetual(sym) || venue==='bn' && /^[A-Z0-9]{4,20}$/.test(sym)) ? sym : '';
+  }
+
+  async function flattenDesktopBot(key) {
+    if (isPhoneUI() || accountWorkspace.viewer() || botFlattening.has(key)) return;
+    const current=desktopBotOpen(key);
+    if (!current.length) return;
+    if (!window.confirm(PusulaAvwap3xSim.label(key)+' botunun '+current.length+' açık Test Et işlemi, güncel alış/satış fiyatıyla kapatılacak. Diğer botlara, mobil işlemlere ve geçmişe dokunulmayacak. Devam edilsin mi?')) return;
+    botFlattening.add(key);
+    if (!setDesktopBotDrain(key)) {
+      botFlattening.delete(key);
+      botNotices.set(key,'Bot durdurulamadı. İşlem kapatılmadı.');
+      syncDesktopBotRows();
+      return;
+    }
+    let closed=0;
+    try {
+      const symbols=current.map(desktopBotQuoteSymbol);
+      const quotes=await PusulaAvwap3xSim.readQuotes(symbols,avwap3xgBookJson,Date.now,{entryScan:true});
+      if (!accountWorkspace.viewer() && navigator.onLine!==false) {
+        for (const [i,staged] of current.entries()) {
+          const row=desktopBotOpen(key).find(r=>r.id===staged.id);
+          const quote=quotes.get(symbols[i]);
+          if (!row || !quote) continue;
+          const price=PusulaAvwap3xSim.price(quote,row.side,false,Date.now());
+          if (price===null) continue;
+          const alarm=radarAlarms.find(a=>a.id===row.radarAlarmId || a.id===row.avwap3xAlarmId);
+          if (closeBotJournalTrade(symbols[i],row.botTag,price,'Bot işlemleri temizlendi',key,quote,alarm,row.id)) closed++;
+        }
+      }
+    } catch (_) {
+      // An unavailable quote must not become an invented fill.
+    } finally {
+      botFlattening.delete(key);
+      const remaining=desktopBotOpen(key).length;
+      if (remaining) botNotices.set(key,closed+' işlem kapandı. '+remaining+' açık işlem için geçerli anlık fiyat yok; yeni işlem açılmayacak.');
+      else {setDesktopBotDrain(key);botNotices.set(key,'Açık işlemler kapandı; bot durdu.');}
+      syncDesktopBotRows();
+      revealBotTrades(key);
+    }
+  }
+
+  function syncDesktopBotRows() {
+    const desktop=!isPhoneUI() && !accountWorkspace.viewer();
+    for (const row of $('#scBotRows')?.querySelectorAll('[data-radar-bot]') || []) {
+      const key=row.dataset.radarBot;
+      const alarms=radarAlarms.filter(a=>a.bot===key);
+      const active=alarms.some(a=>a.active && !a.expired && (key!=='AVWAP-3X' || avwap3xgAllowed()));
+      const draining=alarms.some(a=>a.botDraining) && desktopBotOpen(key).length>0;
+      const running=active && !draining;
+      const busy=botFlattening.has(key);
+      row.dataset.readonly=String(!desktop);
+      row.querySelector('.radar-bot-kur').disabled=busy || running || draining;
+      row.querySelector('.radar-bot-stop').disabled=busy || !running;
+      row.querySelector('.radar-bot-clear').disabled=busy || !desktopBotOpen(key).length;
+      const status=row.querySelector('.radar-bot-state');
+      status.dataset.phase=busy || draining?'draining':running?'active':'idle';
+      const remote=!desktop && key==='AVWAP-3X' ? phaseNames[runtimeStates.desktop?.phase] : '';
+      status.textContent=!desktop?(remote ? 'Bilgisayar: '+remote : 'Bilgisayardan yönetilir'):busy?'Anlık fiyatlar alınıyor…':
+        botNotices.get(key) || (draining?'Yeni giriş kapalı · açık işlemler izleniyor':running?'Çalışıyor':'Durdu');
+    }
+  }
+
+  window.pcSyncDesktopBotRows=syncDesktopBotRows;
+
+  function startDesktopBotFromRow(row) {
+    if (isPhoneUI() || accountWorkspace.viewer()) return;
+    const key=row.dataset.radarBot;
+    botNotices.delete(key);
+    const ex=row.querySelector('.radar-row-ex').value;
+    const list=row.querySelector('.radar-row-list').value;
+    const tf=row.querySelector('.radar-row-tf').value;
+    if (key==='AVWAP-3X') {
+      $('#scAvwap3xgExchange').value=ex;
+      if (!avwap3xgFormValid()) {
+        if ($('#scAvwap3xPerfPanel')?.hidden) $('#scAvwap3xPerfBtn')?.click();
+        $('#scAvwap3xgSettings').open=true;
+        return;
+      }
+    }
+    openAlarmNamePrompt(key);
+    $('#scBotSetupExchange').value=ex;
+    $('#scBotSetupList').value=list;
+    $('#scBotSetupTf').value=tf;
+    const existing=radarAlarms.find(a=>a.bot===key && !a.expired);
+    if (existing) {
+      if (!readBotDraft(key)) {
+        nameInput.value=existing.name;
+        writeRadarDelivery('scNm',existing.notify || {},key);
+      }
+    }
+    if (key==='AVWAP-3X') radarStrategyForm('scNm',readAvwap3xStrategyDefaults());
+    confirmCreateAlarm(existing);
+    syncDesktopBotRows();
+  }
+
+  function radarGlassIcon(kind) {
+    const glyphs={
+      bot:'<rect x="5" y="7" width="14" height="12" rx="4"/><path d="M12 7V3m-3 9h.01m6 0h.01m-6 4h6M3 12v3m18-3v3"/>',
+      bell:'<path d="M18 8a6 6 0 0 0-12 0c0 6-2 6-2 8h16c0-2-2-2-2-8m-8 11a2 2 0 0 0 4 0"/>',
+      reset:'<path d="M3 11a9 9 0 1 1 2 7m-2-7V5m0 6h6"/>',
+      gear:'<path d="M10 3h4l.6 2.3 2 .9 2.2-.8 2.2 3.6-1.6 1.7v2.6l1.6 1.7-2.2 3.6-2.2-.8-2 .9-.6 2.3h-4l-.6-2.3-2-.9-2.2.8L3 15l1.6-1.7v-2.6L3 9l2.2-3.6 2.2.8 2-.9z"/><circle cx="12" cy="12" r="2.8"/>'
+    };
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+glyphs[kind]+'</svg>';
+  }
+
+  function mountWideAvwapFields(section,panel) {
+    const config=section.querySelector('.radar-bot-config');
+    const targets=['scAvwap3xgLeverage','scAvwap3xgMargin','scAvwap3xgMaxOpen'].map(id=>{
+      const input=$('#'+id),label=input?.closest('label');
+      if (!label) return null;
+      const slot=document.createComment('AVWAP setting');
+      label.before(slot);
+      // After the control moves, its original fieldset no longer receives bubbled input.
+      input.addEventListener('input',()=>{if(label.parentElement===config)avwap3xgPreview();});
+      return {label,slot};
+    }).filter(Boolean);
+    const update=()=>{
+      const inline=section.clientWidth>=1080 && panel.hidden && section.dataset.readonly!=='true';
+      for (const {label,slot} of targets) {
+        if (inline && label.parentElement!==config) {
+          label.classList.add('radar-inline-field');config.append(label);
+        } else if (!inline && label.parentElement===config) {
+          label.classList.remove('radar-inline-field');slot.after(label);
+        }
+      }
+    };
+    new ResizeObserver(update).observe(section);
+    new MutationObserver(update).observe(panel,{attributes:true,attributeFilter:['hidden']});
+    new MutationObserver(update).observe(section,{attributes:true,attributeFilter:['data-readonly']});
+    update();
+  }
+
+  function initRadarBotRows() {
+    const host=$('#scBotRows');
+    if (!host) return;
+    for (const [key,prefix] of radarBotPanels) {
+      const btn=$('#sc'+prefix+'PerfBtn'), panel=$('#sc'+prefix+'PerfPanel');
+      if (!btn || !panel) continue;
+      const section=document.createElement('section');
+      section.dataset.radarBot=key;
+      section.className='radar-bot';
+      section.innerHTML=`
+        <div class="radar-bot-head">
+          <div class="radar-bot-titleline">
+            <span class="radar-bot-emblem">${radarGlassIcon('bot')}</span>
+            <strong class="radar-bot-name">${esc(PusulaAvwap3xSim.label(key))}</strong>
+            <span class="radar-bot-state" role="status"></span>
+            <div class="radar-bot-tools">
+              <button type="button" class="sc-ai-perf-btn radar-round radar-bot-notify" title="Bildirim ayarları" aria-label="Bildirim ayarları">${radarGlassIcon('bell')}</button>
+              <button type="button" class="sc-ai-perf-btn radar-round radar-bot-reset" title="Varsayılana dön" aria-label="Varsayılana dön">${radarGlassIcon('reset')}</button>
+            </div>
+          </div>
+          <div class="radar-bot-config">
+            <label>Borsa <select class="sel radar-row-ex"></select></label>
+            <label>Liste <select class="sel radar-row-list"></select></label>
+            <label>Zaman <select class="sel radar-row-tf"></select></label>
+          </div>
+          <button type="button" class="sc-ai-perf-btn radar-bot-action radar-bot-kur">Botu Kur</button>
+          <button type="button" class="sc-ai-perf-btn radar-bot-action radar-bot-stop">Botu Durdur</button>
+          <button type="button" class="sc-ai-perf-btn radar-bot-action radar-bot-clear">Bot İşlemlerini Temizle</button>
+        </div>
+        <details class="radar-bot-results">
+          <summary>Parite işlemleri <span class="radar-bot-count"></span></summary>
+          <div class="radar-bot-trades"></div>
+        </details>
+        <div class="radar-bot-body"></div>
+        <details class="radar-bot-admin" hidden>
+          <summary>Kurulum ve alarm yönetimi</summary><div class="radar-bot-alarmcards"></div>
+        </details>`;
+      const badge=btn.querySelector('[data-radar-open-count]');
+      if (badge) section.querySelector('.radar-bot-count').append('· ',badge,' açık');
+      btn.innerHTML=radarGlassIcon('gear');
+      btn.classList.add('radar-round','radar-gear');
+      btn.title=PusulaAvwap3xSim.label(key)+' ayarları';
+      btn.setAttribute('aria-label',btn.title);
+      btn.setAttribute('aria-controls',panel.id);
+      btn.setAttribute('aria-expanded',String(!panel.hidden));
+      new MutationObserver(()=>btn.setAttribute('aria-expanded',String(!panel.hidden))).observe(panel,{attributes:true,attributeFilter:['hidden']});
+      section.querySelector('.radar-bot-tools').append(btn);
+      const save=document.createElement('button');
+      save.type='button';save.className='sc-ai-perf-btn radar-bot-save';save.textContent='Kaydet';
+      save.addEventListener('click',()=>saveBotRowSettings(section));
+      const foot=document.createElement('div');foot.className='radar-bot-settings-footer';foot.append(save);
+      panel.prepend(foot);
+      const current=radarAlarms.find(a=>a.bot===key);
+      const ex=section.querySelector('.radar-row-ex'), list=section.querySelector('.radar-row-list'), tf=section.querySelector('.radar-row-tf');
+      fillSel(ex,scannerMarkets.map(([id,label])=>[id,label]));
+      fillSel(list,[['all','Tüm favoriler'],...(state.favLists||[]).map(l=>[l.id,l.name])]);
+      fillSel(tf,key==='AVWAP-3X' ? [['30d','30 dk']] : getFavTfCatalog().map(t=>[t.k,shortTf(t.k)]));
+      ex.value=current?.exchange || (key==='AVWAP-3X' ? avwap3xgSettings().exchange : 'bnf');
+      list.value=current?.listId || '';
+      const tfKey=key==='AVWAP-3X'?'30d':current?.tf || (key==='FVG 4S'?'4h':key==='AVWAP-CZF'?'1h':curTf.k);
+      if (![...tf.options].some(x=>x.value===tfKey)) tf.add(new Option(shortTf(tfKey),tfKey));
+      tf.value=tfKey; tf.disabled=key==='AVWAP-3X';
+      section.querySelector('.radar-bot-notify').addEventListener('click',()=>{
+        if (isPhoneUI() || accountWorkspace.viewer()) return;
+        openAlarmNamePrompt(key,true);
+        $('#scBotSetupExchange').value=ex.value;
+        $('#scBotSetupList').value=list.value;
+        $('#scBotSetupTf').value=tf.value;
+      });
+      section.querySelector('.radar-bot-kur').addEventListener('click',()=>startDesktopBotFromRow(section));
+      section.querySelector('.radar-bot-stop').addEventListener('click',()=>{
+        botNotices.delete(key);
+        if (!setDesktopBotDrain(key)) {botNotices.set(key,'Bot durdurulamadı.');syncDesktopBotRows();return;}
+        revealBotTrades(key);
+      });
+      section.querySelector('.radar-bot-clear').addEventListener('click',()=>{void flattenDesktopBot(key);});
+      if (key==='AVWAP-3X') {
+        panel.querySelector('header')?.append($('#avwapPriceWatch'));
+        section.querySelector('.radar-bot-titleline').append($('#scAvwapRadarStatus'));
+      }
+      section.querySelector('.radar-bot-body').append(panel);
+      host.insertBefore(section,$('#scAiBridgeBtn'));
+      if (key==='AVWAP-3X') mountWideAvwapFields(section,panel);
+      const snapshot=botFormSnapshot(section);
+      snapshot.row=['bnf','',key==='AVWAP-3X'?'30d':key==='FVG 4S'?'4h':key==='AVWAP-CZF'?'1h':'30d'];
+      for (const field of rowBotSettings(section).fields) {
+        snapshot.strategy[field.id]=field.tagName==='SELECT' ? ([...field.options].find(o=>o.defaultSelected)?.value || field.options[0]?.value || '') :
+          field.type==='checkbox' ? field.defaultChecked : field.defaultValue;
+      }
+      if (key==='AVWAP-3X') snapshot.strategy.scAvwap3xgExchange='bnf';
+      const pref=readDesktopBotPrefs()[key];
+      if (pref) applyBotSnapshot(section,pref);
+      else if (key==='AVWAP-3X' && readBotDraft(key)?.avwap3xCfg) writeAvwapBotStrategyDraft(readBotDraft(key).avwap3xCfg);
+      btn.addEventListener('click',()=>{
+        if (section.dataset.readonly==='true') return;
+        const current=readDesktopBotPrefs()[key];
+        if (!panel.hidden && current && !section._restoredBotPrefs) applyBotSnapshot(section,current);
+        if (!panel.hidden) section._restoredBotPrefs=true;
+      });
+      section.querySelector('.radar-bot-reset').addEventListener('click',()=>{
+        if (!isPhoneUI() && !accountWorkspace.viewer()) {
+          applyBotSnapshot(section,snapshot);
+          if (panel.hidden) btn.click();
+          applyBotSnapshot(section,snapshot);
+          if (key==='AVWAP-3X') $('#scAvwap3xgSettings').open=true;
+          botNotices.set(key,'Varsayılan ayarlar formda. Saklamak için Kaydet’e basın.');
+          syncDesktopBotRows();
+        }
+      });
+    }
+    syncDesktopBotRows();
+  }
+
+  window.pcRenderBotRows=rows=>{
+    finishDrainingBots();
+    if (!scanIsOpen()) return;
+    syncDesktopBotRows();
+    const groups=new Map();
+    for (const row of rows || []) {
+      if (!isBotTestRow(row) || !row.sym || !['open','closed'].includes(row.status)) continue;
+      const tag=botJournalTag(row);
+      if (!groups.has(tag)) groups.set(tag,[]);
+      groups.get(tag).push(row);
+    }
+    for (const section of $('#scBotRows')?.querySelectorAll('[data-radar-bot]') || []) {
+      const target=section.querySelector('.radar-bot-trades');
+      const full=groups.get(section.dataset.radarBot) || [];
+      const matched=full.sort((a,b)=>Number(b.status==='open')-Number(a.status==='open') || (+b.entryAt||0)-(+a.entryAt||0));
+      const visibleLimit = Number(target.dataset.limit) || 25;
+      const cols=['Parite','Zaman','Durum','Yön','Giriş','Çıkış'];
+      const formattedPrice=value=>esc(Number.isFinite(value) && value>0 ? fmtAiPrice(value) : '—');
+      const html=matched.length ? `<table class="radar-bot-table" aria-label="Botun test işlemleri">
+        <thead><tr>${cols.map(c=>'<th scope="col">'+c+'</th>').join('')}</tr></thead>
+        <tbody>${matched.slice(0,visibleLimit).map(tr=>{
+          const isOpen=tr.status==='open';
+          const market=esc(tr.sym);
+          const status='<span class="sc-badge '+(isOpen?'al':'neu')+'">'+(isOpen?'Açık':'Kapalı')+'</span>';
+          const values=[`<button type="button" class="sc-ai-perf-btn" data-alarm-sym="${market}" data-alarm-tf="${esc(tr.tf || '')}">${market}</button>`,
+            esc(tr.tf==='30d' ? '30 dk' : shortTf(tr.tf)),status,tr.side==='SHORT'?'Short':tr.side==='LONG'?'Long':'—',
+            formattedPrice(tr.entry),isOpen?'—':formattedPrice(tr.exit)];
+          return '<tr>'+values.map((value,i)=>'<td data-label="'+cols[i]+'">'+value+'</td>').join('')+'</tr>';
+        }).join('')}</tbody></table>`+(matched.length>visibleLimit
+          ? '<button type="button" class="sc-ai-perf-btn" data-bot-more>Daha fazla göster</button>' : '')
+        : '<div class="sc-hit-empty">'+(rows===null?'İşlem kayıtları bekleniyor.':'Bu bot henüz işlem açmadı.')+'</div>';
+      if (html!==target._lastHtml) {target._lastHtml=html;target.innerHTML=html;}
+    }
+  };
+
+  $('#scBotRows')?.addEventListener('click',event=>{
+    const more=event.target.closest('[data-bot-more]');
+    if (!more) return;
+    const table=more.closest('.radar-bot-trades');
+    table.dataset.limit=(Number(table.dataset.limit)||25)+25;
+    window.pcRenderBotRows(visibleBotTestRows());
+  });
 
   // Interactive mouse-draggable column resizer for Piyasa Radarı (21 aligned columns)
   const SCAN_COL_WIDTHS_KEY = 'pusulachart_scan_col_widths_v2';
@@ -41910,17 +42989,63 @@ export default {
   function applyRadarColWidths(save = false) {
     const dockEl = $('#dock');
     const gridEl = $('#scBarGrid');
-    const gridStr = colWidths.map(w => Math.round(w) + 'px').join(' ');
-    const totalW = colWidths.reduce((s, w) => s + Math.round(w), 0);
+    const visibleWidths = colWidths.map((w,i)=>i===5 ? 0 : Math.round(w));
+    const gridStr = visibleWidths.map(w=>w+'px').join(' ');
+    const totalW = visibleWidths.reduce((sum,w)=>sum+w,0);
     if (dockEl) {
       dockEl.style.setProperty('--sc-grid',gridStr);
       dockEl.style.setProperty('--sc-columns-width',totalW + 'px');
     }
     if (gridEl) gridEl.style.minWidth = totalW + 'px';
-    if (alarmsGrid) alarmsGrid.style.minWidth = totalW + 'px';
+
     if (save) {
       try { appStorage.setItem(SCAN_COL_WIDTHS_KEY, JSON.stringify(colWidths)); } catch (_) {}
     }
+  }
+
+  function initCompactRadarToolbar() {
+    const bar=$('#dockScanBar'), grid=$('#scBarGrid'), advanced=$('#scRadarAdvanced');
+    const start=$('#scanAlarmCreateBtn'), originalAction=start?.closest('.sc-cell');
+    const wrap=$('#scanProWrap');
+    if (!bar || !grid || !advanced || !start || !originalAction || !wrap) return;
+    const controls=$$('#scBarGrid .sc-cell.r2');
+    const titles=['','Parite','Borsa','Liste','Zaman','','Gösterge','Metrik','Veri',
+      'Hacim 1','Hacim 2','Hacim 3','Fonlama 1','Fonlama 2','Fonlama 3','Özel gösterge','Karşılaştır','Operatör','Değer'];
+    controls.forEach((cell,i)=>{
+      cell.dataset.mobileTitle=titles[i] || '';
+      cell.classList.toggle('sc-mobile-advanced',i>7);
+    });
+    const home=document.createComment('desktop Radar toolbar');
+    bar.before(home);
+    originalAction.classList.add('radar-mobile-original-action');
+    const intro=document.createElement('div');
+    intro.className='radar-mobile-intro';
+    intro.innerHTML='<span class="radar-mobile-emblem" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l5-5"/></svg></span><div><strong>Tarama kur</strong><small>Pariteleri ve eşleşme koşullarını seç</small></div>';
+    const footer=document.createElement('div');
+    footer.className='radar-mobile-footer';
+    bar.prepend(intro);bar.append(footer);
+    const mq=matchMedia('(max-width:767px)');
+    const place=()=>{
+      if (mq.matches) {
+        if (bar.parentElement!==wrap) wrap.prepend(bar);
+        bar.classList.add('radar-mobile-builder');
+        footer.append(advanced,start);
+        start.textContent='Tarama Kur';
+      } else {
+        if (bar.parentNode!==home.parentNode) home.after(bar);
+        bar.classList.remove('radar-mobile-builder');
+        originalAction.prepend(start);
+        start.textContent='KUR';
+      }
+    };
+    mq.addEventListener('change',place);
+    place();
+    advanced.addEventListener('click',()=>{
+      const open=bar.dataset.advancedOpen!=='true';
+      bar.dataset.advancedOpen=String(open);
+      advanced.setAttribute('aria-expanded',String(open));
+      advanced.innerHTML=open ? 'Koşulları topla <span aria-hidden="true">▴</span>' : 'Diğer koşullar <span aria-hidden="true">▾</span>';
+    });
   }
 
   function initRadarColResizers() {
@@ -41993,6 +43118,8 @@ export default {
     applyRadarColWidths(false);
   }
 
+  initRadarBotRows();
+  initCompactRadarToolbar();
   initRadarColResizers();
   syncScanBarOptions();
   renderRadarAlarms();
@@ -49654,7 +50781,7 @@ window.__pcMobBridge = {
   }, { passive: false });
   let lastTouchEnd = 0;
   document.addEventListener('touchend', e => {
-    if (e.target.closest('#cw,input,textarea,select,#libModal,#indModal,#profStudioRoot,#j-clear-all-btn,#jClearConfirmModal,#scAvwap3xgRisk,#fdMorePop,#fdTplPop,#drawSetModal,#alertPop,#scanAlarmNameModal,#pcRadarAlarmEditDlg,#scanAlarmsGrid,#pcMobRadarBtn,#scAvwap3xPerfBtn,[data-j-view],[data-mact=profile]')) return;
+    if (e.target.closest('#cw,input,textarea,select,#libModal,#indModal,#profStudioRoot,#j-clear-all-btn,#jClearConfirmModal,#scBotRows,#dockScanBar,#fdMorePop,#fdTplPop,#drawSetModal,#alertPop,#scanAlarmNameModal,#pcRadarAlarmEditDlg,#scanAlarmsGrid,#pcMobRadarBtn,#scAvwap3xPerfBtn,[data-j-view],[data-mact=profile]')) return;
     const now = Date.now();
     if (now - lastTouchEnd <= 280) e.preventDefault();
     lastTouchEnd = now;

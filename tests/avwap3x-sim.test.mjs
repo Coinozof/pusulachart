@@ -63,7 +63,8 @@ function harness(rows = [], viewer = false, risk, journalSize = 1000) {
     window: {}, avwap3xgAllowed: () => true, avwap3xgSettings: () => sim.settings(risk), accountWorkspace: { viewer: () => viewer }, saveState() {}, getAiMinOpenConf: () => 90,
     isPhoneUI:()=>viewer, isAvwapPhone:()=>viewer, ownsSimRow:row=>row?.source==='ai_sim',
     canScanSimAlarm:()=>!viewer, mobileAvwap:null, mobileCanRun:()=>false,
-    avwapRecovery:sim.createRecoveryWatch(),
+    avwapRecovery:sim.createRecoveryWatch(), radarAlarms:[], botFlattening:new Set(),
+    botJournalTag:row=>row.botTag, desktopBotQuoteSymbol:row=>row.sym,
     parsePriceNumber: asNumber, fmtAiPrice: String, normPairKey: raw => raw.replace(/\.P$/, ''),
     curTf: { k: '30d' }, notifyAiSimTradeClosed() {}
   };
