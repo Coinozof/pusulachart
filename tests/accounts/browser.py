@@ -1425,8 +1425,28 @@ def czf_mtf_library(browser, devices):
         page.click('#libCats [data-g="gostergeler"]')
         expect(indicator).to_have_count(1)
         expect(page.locator('#libMain [data-id="p_czf_makine_rbb_vwap"]')).to_have_count(1)
+        fib=page.locator('#libMain [data-id="p_czf_vwap_fib"] .lib-nm')
+        expect(fib).to_have_attribute("title","CZF-VWAP-FIB")
+        page.fill("#libQ","CZF-VWAP-FIB")
+        expect(fib).to_have_attribute("aria-pressed","false")
+        fib.tap() if mobile else fib.click()
+        expect(fib).to_have_attribute("aria-pressed","true")
+        page.click("#libClose")
+        page.wait_for_function("""() => {
+          const instances=mtfTest.state.lib.act;
+          const fib=instances.find(i=>i.id==='p_czf_vwap_fib');
+          const out=mtfTest.pineChartResults.get(fib?.uid)?.out;
+          if(!out || out.err || !instances.some(i=>i.id==='p_czf_vwap_mtf')) return false;
+          const plotted=out.plots.filter(p=>/^#[0-9] (Highest|Lowest) AVWAP$/.test(p.title));
+          return plotted.length===6 && plotted.every(p=>p.v.some(Number.isFinite)) &&
+            [21,55,89].every((n,i)=>out.inputs.some(f=>f.title==='#'+(i+1)+' Length' && f.def===n));
+        }""",timeout=30000)
+        page.reload(wait_until="domcontentloaded")
+        open_library()
+        page.fill("#libQ","CZF-VWAP-FIB")
+        expect(fib).to_have_attribute("aria-pressed","true")
         page.context.close()
-    print("PASS CZF-VWAP-MTF on desktop and iPhone; both daily plots, 1h and 4h choices, reload and original entry")
+    print("PASS CZF MTF and FIB on desktop and iPhone: menu, MTF hours, FIB 21/55/89, coexistence and reload")
 
 
 def run(browser, devices):
