@@ -57,7 +57,7 @@ window.PusulaAccountWorkspace = (() => {
   // Reporting follows the last confirmed cloud revision on both devices, even
   // while another workspace field waits for conflict resolution or a safe reload.
   let journalRevision=null, journalReport=null, testRows=null;
-  function acceptJournal(snapshot,rev) {
+  function acceptJournal(snapshot,rev,notify=true) {
     if (rev===journalRevision) return;
     const chart=JSON.parse(snapshot?.[chartKey]||'{}',(key,value)=>
       ['__proto__','constructor','prototype'].includes(key)?undefined:value);
@@ -69,7 +69,7 @@ window.PusulaAccountWorkspace = (() => {
     journalReport={rows,timezone};
     testRows=phone()?rows.filter(row=>row.source==='ai_sim'):null;
     journalRevision=rev;
-    window.dispatchEvent(new Event('pusula-cloud-test-journal'));
+    if (notify) window.dispatchEvent(new Event('pusula-cloud-test-journal'));
   }
   if (boot) try {
     const savedNotice=JSON.parse(tab().getItem(importNoticeKey));
@@ -148,6 +148,13 @@ window.PusulaAccountWorkspace = (() => {
     Number.isFinite(row.entryAt) && row.entryAt>0 && Number.isFinite(row.t) &&
     row.t>=row.entryAt && Number.isFinite(row.pnl) &&
     ['sym','side','entryAt','tf','botTag','entry','qty','value','realizedPartialPnl'].every(key=>eq(row[key],remote[key]));
+  // A price refresh of a still-open position must not win against its closing fill.
+  // Other changes to the open row (e.g. a partial fill or a stop edit) still require a merge.
+  const withoutLiveMark=row=>Object.fromEntries(Object.entries(row).filter(([key])=>key!=='mark' && key!=='pnl'));
+  function closureOverLiveMark(original,closing,open) {
+    return isTestRow(original) && isTestRow(closing) && isSameTestClosure(original,closing,open) &&
+      eq(withoutLiveMark(original),withoutLiveMark(open));
+  }
   // Start with the server's snapshot. Only independently attributable Test Et rows
   // may be added or advanced; an unresolved edit in any other field stays put.
   function testOnlyPatch(remote,importLocal) {
@@ -167,7 +174,8 @@ window.PusulaAccountWorkspace = (() => {
       const index=positions.get(row.id);
       if (index===undefined && !original) add(row);
       else if (!importLocal && index!==undefined &&
-          ((original && eq(rows[index],original) && !eq(row,original)) || isSameTestClosure(original,row,rows[index]))) {
+          ((original && eq(rows[index],original) && !eq(row,original)) || (!original && isSameTestClosure(original,row,rows[index])) ||
+            closureOverLiveMark(original,row,rows[index]))) {
         rows[index]=row;
         count++;
       }
@@ -215,7 +223,7 @@ window.PusulaAccountWorkspace = (() => {
   // Collections with stable IDs can merge concurrent edits to different records.
   // Reordering the same records differently, or deleting while editing one record, remains a conflict.
   const collections=new Set(['favLists','alarms','alarmHistory','alarmTemplates','journal','pine','layouts','radar']);
-  function mergeList(original,ours,theirs) {
+  function mergeList(original,ours,theirs,path) {
     const byId=items=>{
       const map=new Map();
       for (const row of items) {
@@ -234,7 +242,9 @@ window.PusulaAccountWorkspace = (() => {
     const first=localOrder?local:remote,second=localOrder?remote:local;
     const value=[];
     for (const id of new Set([...first.keys(),...second.keys()])) {
-      const item=merge(before.get(id),local.get(id),remote.get(id));
+      const b=before.get(id),l=local.get(id),r=remote.get(id);
+      const item=path==='journal' && closureOverLiveMark(b,l,r) ? {value:l}
+        : path==='journal' && closureOverLiveMark(b,r,l) ? {value:r} : merge(b,l,r);
       if (item.conflict) return item;
       if (item.value!==undefined) value.push(item.value);
     }
@@ -243,7 +253,7 @@ window.PusulaAccountWorkspace = (() => {
   function merge(original,ours,theirs,path='') {
     if (eq(ours,theirs) || eq(ours,original)) return {value:theirs};
     if (eq(theirs,original)) return {value:ours};
-    if (collections.has(path) && [original,ours,theirs].every(Array.isArray)) return mergeList(original,ours,theirs);
+    if (collections.has(path) && [original,ours,theirs].every(Array.isArray)) return mergeList(original,ours,theirs,path);
     if (!object(original) || !object(ours) || !object(theirs)) return {conflict:true};
     const value=Object.create(null);
     for (const key of new Set([...Object.keys(original),...Object.keys(ours),...Object.keys(theirs)])) {
@@ -316,10 +326,12 @@ window.PusulaAccountWorkspace = (() => {
     if (!identity || busy || switching) return;
     busy=true;
     if (mode==='import-test') { importNotice='Test Et kayıtları denetleniyor…'; render(); }
-    if (mode!=='auto' && mode!=='import-test') { status='İşlem sürüyor…'; render(); }
+    if (mode!=='auto' && mode!=='import-test' && mode!=='history') { status='İşlem sürüyor…'; render(); }
     const current=identity;
     try {
       if (mode==='history') {
+        const log=document.getElementById('accountWorkspaceHistoryError');
+        if (log) log.textContent='';
         history=(await request('workspaceHistory')).versions;
         render();
         return;
@@ -406,7 +418,11 @@ window.PusulaAccountWorkspace = (() => {
     } catch (error) {
       if (identity===current && mode==='import-test') importNotice=error.status || error.workspaceMessage
         ? error.message : 'Kopyalama doğrulanamadı; yerel kayıtlar silinmedi.';
-      else if (identity===current) status=error.status || error.workspaceMessage
+      else if (identity===current && mode==='history') {
+        history=null;
+        const log=document.getElementById('accountWorkspaceHistoryError');
+        if (log) log.textContent='Sürüm geçmişi alınamadı. Tekrar deneyin.';
+      } else if (identity===current) status=error.status || error.workspaceMessage
         ? error.message : 'Eşitleme yapılamadı. Bu sekmedeki değişiklikler korunuyor; yeniden deneyin.';
     } finally { busy=false; render(); }
   }
@@ -456,6 +472,7 @@ window.PusulaAccountWorkspace = (() => {
       </div>
       ${active() && !phone()?'<div class="prof-actions"><button class="btn line" type="button" data-cloud-sync="import-test">Yerel Test Et kayıtlarını buluta ekle</button></div><p role="status" class="account-note" id="accountTestImportStatus"></p>':''}
       <div class="prof-actions" id="accountWorkspaceHistory"></div>
+      <p role="status" class="account-note" id="accountWorkspaceHistoryError"></p>
     </div>`;
   }
   function render() {
@@ -491,6 +508,8 @@ window.PusulaAccountWorkspace = (() => {
   // This is a status feed only. It does not start a bot on this or another device.
   const phone=()=>/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
     (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+  // The saved base is a confirmed cloud snapshot, unlike locally pending edits.
+  if (boot) acceptJournal(base,revision,false);
   const botOptKey='pusula_bot_status_opt_v1';
   let collectBots=null, botBusy=false, botAgain=false, botAt=null, botWarning='', botResult=null;
   const botPublishing=()=>{

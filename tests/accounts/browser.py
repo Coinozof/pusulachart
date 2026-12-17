@@ -819,6 +819,13 @@ def shared_journal_daily_profit(browser, devices):
         expect(page.locator('[data-j-day="2026-12-15"]')).to_have_attribute("data-j-net","0,00")
         expect(page.locator("#j-unit")).to_have_value("USD")
 
+    open_profile(phone)
+    expect(phone.locator("#accountWorkspaceStatus")).to_contain_text("eşitlendi")
+    phone.tap("[data-cloud-sync=history]")
+    expect(phone.locator("#accountWorkspaceHistory button").first).to_contain_text("Sürüm")
+    expect(phone.locator("#accountWorkspaceStatus")).to_contain_text("eşitlendi")
+    phone.keyboard.press("Escape")
+
     # Simulate stale in-memory data only during the render, not during a real
     # workspace save; otherwise a later test may upload fixture deletions.
     phone.evaluate("""() => {

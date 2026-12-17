@@ -22,3 +22,34 @@ test('a deletion and edit of the same alarm stay in conflict',()=>{
   const row={id:'alarm_1',active:true,name:'Alarm'};
   assert.deepEqual(merge({alarms:[row]},{alarms:[]},{alarms:[{...row,name:'New'}]}),{conflict:true});
 });
+
+
+test('closed bot result wins over an open live valuation, not another close or a changed fill',()=>{
+  const open={id:'aisim_a',source:'ai_sim',sym:'BTCUSDT.P',status:'open',entry:100,entryAt:1000,qty:1,
+    side:'LONG',tf:'30d',botTag:'AVWAP-3X',t:null,pnl:0,mark:100};
+  const mark={...open,pnl:2,mark:102};
+  const closed={...open,status:'closed',pnl:5,t:2000,exit:105};
+  const wrap=row=>({journal:row?[row]:[]});
+  assert.deepEqual(merge(wrap(open),wrap(closed),wrap(mark)).value,wrap(closed));
+  assert.deepEqual(merge(wrap(open),wrap(mark),wrap(closed)).value,wrap(closed));
+  assert.deepEqual(merge(wrap(open),wrap(closed),wrap({...closed,pnl:-2,exit:98})),{conflict:true});
+  assert.deepEqual(merge(wrap(open),wrap(closed),wrap({...mark,qty:0.5})),{conflict:true});
+  assert.deepEqual(merge(wrap(open),wrap(closed),wrap(null)),{conflict:true});
+});
+
+test('an offline mobile tab shows its confirmed journal, not its unsent draft',()=>{
+  const key='pusula_terminal_v5', open={id:'aisim_a',source:'ai_sim',status:'open'};
+  const closed={...open,status:'closed',pnl:5};
+  const st={
+    pusula_account_workspace_v1:JSON.stringify({id:'a'.repeat(32),handle:'fixture',revision:1,
+      data:{[key]:JSON.stringify({journal:[open]})},base:{[key]:JSON.stringify({journal:[closed]})}}),
+    pusula_account_session_v1:JSON.stringify({handle:'fixture',token:'a'.repeat(64)})
+  };
+  const window={localStorage:{},sessionStorage:{getItem:k=>st[k]??null},addEventListener(){}};
+  runInContext(source,createContext({window,location:{hostname:'localhost'},navigator:{userAgent:'iPhone'},
+    document:{addEventListener(){},getElementById:()=>null},TextEncoder,AbortSignal,
+    setInterval:()=>1,clearInterval(){}, fetch:()=>new Promise(()=>{})}));
+  window.PusulaAccountWorkspace.setIdentity({id:'a'.repeat(32),handle:'fixture'},{token:'a'.repeat(64)},()=>{});
+  assert.deepEqual(JSON.parse(JSON.stringify(window.PusulaAccountWorkspace.readJournalReport().rows)),[closed]);
+  assert.deepEqual(JSON.parse(window.PusulaAccountWorkspace.storage.getItem(key)).journal,[open]);
+});

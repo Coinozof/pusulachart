@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {createECDH,randomBytes} from 'node:crypto';
 import {test} from 'node:test';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
 import {Miniflare} from 'miniflare';
 
 test('confirmed watchlist prices, one event, retries, and a private delayed lock test',async()=>{
@@ -96,5 +98,24 @@ test('confirmed watchlist prices, one event, retries, and a private delayed lock
     assert.deepEqual(sent,['phone','phone','phone','phone']);
     assert.equal((await read(phone)).events.find(item=>item.mode==='test').deliveries[0].status,'accepted');
     assert.ok(requests.get('BTCUSDT')>=2 && requests.get('ETHUSDT')>=2);
+    // Drive the production browser relay into the real worker with paired test devices.
+    const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+    const start=html.indexOf('function radarRelayId('), end=html.indexOf('function syncTvaOpRows(',start);
+    assert.ok(start>=0 && end>start);
+    let delivery,alerts=[];
+    const report=runInNewContext(html.slice(start,end)+'; deliverIndicatorAlarm',{
+      alarmDeviceKind:()=> 'desktop', state:{set:{}}, pushToken:'fixture',pushConfig:{routedAlarms:true},
+      sharedGroup:personal.group,showPushStatus:text=>alerts.push(text),
+      pushApi:(...args)=>(delivery=post(...args,desktop))
+    });
+    const deliver=id=>report({id,name:'AVWAP-3XG Test Et',sym:'BTCUSDT.P',tf:'30d',
+      notify:{routes:['phone'],sound:false}},'Test Et',100,Date.now(),{radarRelay:true});
+    deliver('aisim_test_z_b1_BTCUSDT.P_123');
+    assert.deepEqual(await delivery,{sent:1,failed:0});
+    deliver('close_aisim_test_z');
+    assert.deepEqual(await delivery,{sent:1,failed:0});
+    assert.deepEqual(alerts,[]);
+    assert.deepEqual(sent.slice(4),['phone','phone']);
+
   } finally { await mf.dispose(); }
 });
