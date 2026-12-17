@@ -8,6 +8,8 @@ const sim = globalThis.PusulaAvwap3xSim;
 const now = 1_800_000_000_000;
 const quote = (overrides = {}) => ({ venue: 'usd-m', bid: 100, ask: 101, receivedAt: now, exchangeAt: now - 100, ...overrides });
 const asNumber = value => Number(value);
+const entryQuote=(overrides={})=>quote({ask:100.1,...overrides});
+const qualityFixture={avwap3xEntryAtr:1,avwap3xEval:{l3Val:99.85,h3Val:100.25}};
 
 test('separate public venue quote books; rejects stale/crossed USD-M and never uses Spot for .P', async () => {
   const seen = [];
@@ -68,6 +70,8 @@ function harness(rows = [], viewer = false, risk, journalSize = 1000) {
   const from = index.indexOf('  const avwap3xQuoteInfo = ');
   const to = index.indexOf('  // === İşlem Kapanışına Özel', from);
   assert.ok(from > 0 && to > from);
+  const qf=index.indexOf('  function avwapEntryQuality('), qe=index.indexOf('  // Top-K Ranking',qf);
+  vm.runInNewContext(index.slice(qf,qe),env);
   vm.runInNewContext(index.slice(from, to), env);
   return env;
 }
@@ -89,21 +93,21 @@ test('journal never fills AVWAP-3X at a candle/Spot price; gap stop uses the act
 
 test('opening AVWAP-3X with a book quote and protecting it from cross-bot additions', () => {
   const env = harness(), sym = 'BTCUSDT.P';
-  const hit = { sym, signalClose: 100, livePrice: 110, priceStr: '99' };
+  const hit = { sym, signalClose: 100, livePrice: 110, priceStr: '99', ...qualityFixture };
   const plan = { confidence: 95, score: 95, decision: 'AL', rrPlan: { entry: 100 } };
   assert.equal(env.window.pcOpenAiSimTrade(hit, plan, { bot: 'AVWAP-3X' }), null);
-  const row = env.window.pcOpenAiSimTrade(hit, plan, { bot: 'AVWAP-3X' }, quote());
-  assert.equal(row.entry, 101);
+  const row = env.window.pcOpenAiSimTrade(hit, plan, { bot: 'AVWAP-3X' }, entryQuote());
+  assert.equal(row.entry, 100.1);
   assert.equal(row.value, 100);
   assert.equal(row.maxBuys, 1);
   assert.equal(row.avwap3xSignalPrice, 100);
-  assert.equal(env.window.pcOpenAiSimTrade(hit, plan, { bot: 'AVWAP-3X' }, quote()), null);
+  assert.equal(env.window.pcOpenAiSimTrade(hit, plan, { bot: 'AVWAP-3X' }, entryQuote()), null);
   const other = env.window.pcOpenAiSimTrade(hit, plan, { bot: 'AVWAP-3X S' });
   assert.equal(other.botTag, 'AVWAP-3X S');
   assert.equal(other.entry, 100);
   assert.equal(other.maxBuys, 3);
   assert.equal(row.buyCount, 1);
-  assert.equal(harness([], true).window.pcOpenAiSimTrade(hit, plan, { bot: 'AVWAP-3X' }, quote()), null);
+  assert.equal(harness([], true).window.pcOpenAiSimTrade(hit, plan, { bot: 'AVWAP-3X' }, entryQuote()), null);
 });
 
 test('one leverage applies to both directions and keeps the lower of the old leverages', () => {
@@ -157,8 +161,8 @@ test('ranking compares the last three closed 30-minute bars to the previous thre
 
 test('journal shows one position sized by margin × leverage; Spot and insufficient margin are rejected', () => {
   const env=harness([], false,{leverage:5,margin:30,maxOpen:4},60);
-  const open=(sym, decision, q=quote())=>env.window.pcOpenAiSimTrade(
-    {sym,signalClose:100},{decision,confidence:95,score:98},{bot:'AVWAP-3X'},q
+  const open=(sym, decision, q=entryQuote())=>env.window.pcOpenAiSimTrade(
+    {sym,signalClose:100,...qualityFixture},{decision,confidence:95,score:98},{bot:'AVWAP-3X'},q
   );
   assert.equal(open('BTCUSDT','AL',quote({venue:'spot'})),null);
   assert.equal(open('BTCUSDT.P','AL',quote({venue:'spot'})),null);
@@ -166,7 +170,7 @@ test('journal shows one position sized by margin × leverage; Spot and insuffici
   assert.equal(long.avwap3xMargin,30);
   assert.equal(long.avwap3xLeverage,5);
   assert.equal(long.value,150);
-  assert.equal(long.qty,150/101);
+  assert.equal(long.qty,150/100.1);
   assert.equal(short.avwap3xLeverage,5);
   assert.equal(short.value,150);
   assert.equal(short.qty,150/100);
@@ -174,32 +178,32 @@ test('journal shows one position sized by margin × leverage; Spot and insuffici
   assert.equal(open('SOLUSDT.P','AL'),null);
 });
 
-test('the actual radar selects the higher AI score before the lower, independently of open cap', () => {
+test('the actual radar ranks the closest adjusted score before a higher base score', () => {
   const env=harness([],false,{maxOpen:3,maxPerScan:1});
   Object.assign(env,{
     avwap3xgSettings:()=>sim.settings(env.state.avwap3xgRisk), updateRightRailAlarmBadge(){},
-    evaluateRadarRowAI(h){return {score:h.score,confidence:95,grade:'A+',decision:'AL'};},
+    evaluateRadarRowAI(h){return {score:h.score,confidence:95,grade:'A+',decision:'AL',side:'LONG',shouldOpen:true};},
     saveRadarAlarms(){},renderRadarAlarms(){},aiNotifiedKeys:new Set(),recordAiSignalLog(){},broadcastAllDevicesAlarm(){},
   });
   const from=index.indexOf('  function applyRadarAlarmHits(');
   const to=index.indexOf('\n  }\n',from)+4;
   assert.ok(from>0 && to>from);
   vm.runInNewContext(index.slice(from,to),env);
-  const low={sym:'BTCUSDT.P',signalClose:100,score:93,volumeEntryEligible:true}, high={sym:'ETHUSDT.P',signalClose:100,score:98,volumeEntryEligible:true};
+  const low={sym:'BTCUSDT.P',signalClose:100,score:95,volumeEntryEligible:true,...qualityFixture,avwap3xEval:{l3Val:100.1}}, high={sym:'ETHUSDT.P',signalClose:100,score:98,volumeEntryEligible:true,...qualityFixture,avwap3xEval:{l3Val:99.6}};
   const excluded={sym:'SOLUSDT.P',signalClose:100,score:100,volumeEntryEligible:false};
   env.applyRadarAlarmHits({bot:'AVWAP-3X',hits:[],notify:{sound:false,pop:false}},[low,high,excluded],
-    new Map([[low.sym,quote()],[high.sym,quote()],[excluded.sym,quote()]]));
+    new Map([[low.sym,entryQuote()],[high.sym,entryQuote()],[excluded.sym,entryQuote()]]));
   assert.equal(env.state.journal.length,1);
-  assert.equal(env.state.journal[0].sym,high.sym);
-  assert.equal(high.aiRank,1);
-  assert.equal(low.aiRank,0);
+  assert.equal(env.state.journal[0].sym,low.sym);
+  assert.equal(high.aiRank,0);
+  assert.equal(low.aiRank,1);
 });
 
 
 test('the selected floor is checked even when a caller tries to open directly; stopping blocks new entries', () => {
   const env=harness([],false,{scoreFloor:97});
-  const open=score=>env.window.pcOpenAiSimTrade({sym:'SOLUSDT.P',signalClose:100},
-    {score,confidence:95,decision:'AL'},{bot:'AVWAP-3X'},quote());
+  const open=score=>env.window.pcOpenAiSimTrade({sym:'SOLUSDT.P',signalClose:100,...qualityFixture},
+    {score,confidence:95,decision:'AL'},{bot:'AVWAP-3X'},entryQuote());
   assert.equal(open(96.99),null);
   env.avwap3xgAllowed=()=>false;
   assert.equal(open(99),null);
@@ -317,4 +321,33 @@ test('a failed market read or long silent feed both start recovery, independentl
   tracker.gap(a,now+120);
   assert.equal(tracker.observe(a,fresh2,now+200),'wait');
   assert.equal(tracker.observe(a,quote({exchangeAt:now+145,receivedAt:now+180}),now+200),'recovery');
+});
+
+test('entry quote quality scales from +2 to -2 symmetrically and rejects both sides beyond the line limit', () => {
+  for (const side of ['LONG','SHORT']) {
+    const fill=side==='LONG'?100.1:100;
+    const dir=side==='LONG'?-1:1;
+    const q=(line)=>sim.entryQuality({quote:entryQuote(),side,signal:100,line,atr:1,score:92,now});
+    for (const [distance,points] of [[0,2],[.125,1],[.25,0],[.375,-1],[.5,-2]]) {
+      assert.equal(q(fill+dir*distance).points,points);
+      assert.equal(q(fill+dir*distance).ok,true);
+    }
+    assert.equal(q(fill+dir*.501).reason,'distance');
+  }
+});
+test('entry quality rejects wide, chased or stale fills and a missing ATR', () => {
+  const q=(ov)=>sim.entryQuality({quote:entryQuote(),side:'LONG',signal:100,line:100,atr:1,score:92,now,...ov});
+  assert.equal(q({quote:quote()}).reason,'spread');
+  assert.equal(q({signal:99.5,line:100.1}).reason,'chase');
+  assert.equal(q({side:'SHORT',signal:100.6}).reason,'chase');
+  assert.equal(q({quote:entryQuote({exchangeAt:now-5100})}).reason,'data');
+  assert.equal(q({atr:null}).reason,'data');
+  assert.equal(q({atr:10,line:99.2}).reason,'distance');
+});
+test('ATR uses consecutive closed 30-minute candles and resets across gaps', () => {
+  const points=Array.from({length:20},(_,i)=>({t:now+i*1800000,h:101,l:99,c:100,confirmed:true}));
+  assert.equal(sim.entryAtr(points),2);
+  assert.equal(sim.entryAtr(points.slice(0,14)),null);
+  assert.equal(sim.entryAtr([...points.slice(0,19),{...points[19],confirmed:false}]),null);
+  assert.equal(sim.entryAtr([...points.slice(0,19),{...points[19],t:points[19].t+1800000}]),null);
 });
