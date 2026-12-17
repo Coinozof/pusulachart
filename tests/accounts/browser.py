@@ -281,11 +281,12 @@ def cloud_workspace(browser, devices):
 
     phone.context.set_offline(True)
     phone.evaluate("workspaceTest.state.favLists[0].name='ÇEVRİMDIŞI TELEFON';workspaceTest.saveState()")
-    desktop.evaluate("workspaceTest.state.favLists[0].name='İKİNCİ MASAÜSTÜ';workspaceTest.saveState()")
     open_profile(desktop)
+    # Arm before the edit: the automatic save may finish ahead of the manual click.
     with desktop.expect_response(lambda r: r.url.endswith('/v1/account/workspace')
-            and 'İKİNCİ MASAÜSTÜ' in (r.request.post_data or '') and r.ok,timeout=20000):
-        desktop.click("[data-cloud-sync=apply]")
+            and r.request.post_data_json.get('action')=='workspaceSave'
+            and 'İKİNCİ MASAÜSTÜ' in (r.request.post_data or '') and r.ok,timeout=25000):
+        desktop.evaluate("workspaceTest.state.favLists[0].name='İKİNCİ MASAÜSTÜ';workspaceTest.saveState()")
     desktop.wait_for_function("window.workspaceTest && accountWorkspace.active() && !accountWorkspace.dirty()")
     if not desktop.locator('#accountWorkspaceStatus').is_visible():
         open_profile(desktop)
@@ -303,10 +304,10 @@ def cloud_workspace(browser, devices):
     desktop.context.set_offline(True)
     desktop.evaluate("workspaceTest.state.favLists[0].name='SAKLI MASAÜSTÜ';workspaceTest.saveState()")
     open_profile(phone)
-    phone.evaluate("workspaceTest.state.favLists[0].name='BULUTTA TELEFON';workspaceTest.saveState()")
     with phone.expect_response(lambda r: r.url.endswith('/v1/account/workspace')
-            and 'BULUTTA TELEFON' in (r.request.post_data or '') and r.ok,timeout=20000):
-        phone.tap('[data-cloud-sync=apply]')
+            and r.request.post_data_json.get('action')=='workspaceSave'
+            and 'BULUTTA TELEFON' in (r.request.post_data or '') and r.ok,timeout=25000):
+        phone.evaluate("workspaceTest.state.favLists[0].name='BULUTTA TELEFON';workspaceTest.saveState()")
     phone.wait_for_function("window.workspaceTest && accountWorkspace.active() && !accountWorkspace.dirty()")
     desktop.context.set_offline(False)
     expect(desktop.locator('[data-cloud-sync=use-cloud]')).to_be_visible(timeout=23000)
