@@ -1407,6 +1407,7 @@ def radar_alarm_cards_save_and_apply(browser, devices):
         expect(page.locator("#scanAlarmNameModal")).to_be_visible()
         page.fill("#scanAlarmNameInput","İlk bağımsız alarm")
         page.fill("#scNmAv3Len1","8")
+        expect(page.locator("#scNmAv3Len1")).to_have_value("8")
         page.fill("#scNmAv3Fee","0")
         page.select_option("#scNmAv3TpMode","pure")
         tap('[data-scnm-tab="ayarlar"]')
