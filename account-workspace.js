@@ -57,6 +57,7 @@ window.PusulaAccountWorkspace = (() => {
   // Reporting follows the last confirmed cloud revision on both devices, even
   // while another workspace field waits for conflict resolution or a safe reload.
   let journalRevision=null, journalReport=null, testRows=null;
+  let pilotResult=null,pilotComparison=null,pilotBusy=false,pilotError='';
   function acceptJournal(snapshot,rev,notify=true) {
     if (rev===journalRevision) return;
     const chart=JSON.parse(snapshot?.[chartKey]||'{}',(key,value)=>
@@ -204,6 +205,13 @@ window.PusulaAccountWorkspace = (() => {
     if (!response.ok) {
       const error=({404:'Bu sürüm henüz yayımlanmamış veya artık bulunamıyor.',409:'Başka bir cihaz yeni sürüm kaydetti. Tekrar eşitleyin.',
         413:'Çalışma alanı sunucu sınırını aşıyor. Veriler silinmedi.',400:'Çalışma alanı sunucu tarafından kabul edilmedi.'})[response.status];
+      if (action.startsWith('workspacePilot')) {
+        const body=await response.json().catch(()=>({}));
+        const pilotError={pilot_unavailable:'Bu hesap bulut denemesine dahil değil.',
+          pilot_no_rows:'Eşitlenen çalışma alanında uygun açık AVWAP-3XG vadeli test işlemi bulunamadı.',
+          pilot_window:'Önceki denemenin 48 saatlik süresi henüz dolmadı.'}[body.error];
+        if (pilotError) throw Object.assign(Error(pilotError),{status:response.status});
+      }
       throw Object.assign(Error(error||'Çalışma alanı sunucusuna ulaşılamadı.'),{status:response.status});
     }
     return response.json();
@@ -432,7 +440,7 @@ window.PusulaAccountWorkspace = (() => {
       return;
     }
     if (identity?.id===account.id && identity?.token===session.token) return;
-    identity={id:account.id,handle:account.handle,token:session.token,expired};
+    identity={id:account.id,handle:account.handle,exitPilot:account.exitPilot===true,token:session.token,expired};
     // Cached data is revealed only after the matching account has authenticated.
     if (active() && journalReport) window.dispatchEvent(new Event('pusula-cloud-test-journal'));
     botResult=null; botWarning=''; botAt=null;
@@ -446,6 +454,7 @@ window.PusulaAccountWorkspace = (() => {
     pending=null;
     history=null;
     status=''; importNotice=''; journalRevision=null; journalReport=null; testRows=null;
+    pilotResult=null; pilotComparison=null; pilotError='';
     try { tab().removeItem(importNoticeKey); } catch {}
     botResult=null; botAt=null; botWarning='';
     window.dispatchEvent(new Event('pusula-cloud-radar-reset'));
@@ -461,6 +470,69 @@ window.PusulaAccountWorkspace = (() => {
       location.replace(url.href);
     } else switching=false;
   }
+  // The pilot is a fixed list of sample positions; it is not the active bot.
+  const pilotMarkup=()=>'<details class="prof-card" id="accountExitPilot"><summary>AVWAP-3XG · Bulut takip denemesi</summary>'+
+    '<p class="account-note">En fazla 8 eşitlenmiş açık USDⓈ-M Test Et işleminin stop ve son hedef seviyelerini 48 saate kadar yaklaşık 15 saniyede bir kontrol eder. Seviyeler başlangıçta sabitlenir. TP1, ters sinyal ve gerçekleşme simülasyonu yoktur; emir vermez ve günlüğe yazmaz.</p>'+
+    '<p class="account-note" id="accountPilotStatus" role="status"></p><div class="prof-actions">'+
+    '<button class="btn line" type="button" data-cloud-pilot="start">Denemeyi başlat</button>'+
+    '<button class="btn line" type="button" data-cloud-pilot="stop" hidden>Denemeyi durdur</button>'+
+    '<button class="btn line" type="button" data-cloud-pilot="compare" hidden>İşlem günlüğüyle karşılaştır</button>'+
+    '<button class="btn line" type="button" data-cloud-pilot="status">Yenile</button></div><ul id="accountPilotRows"></ul></details>';
+  function renderPilot() {
+    const panel=document.getElementById('accountExitPilot');
+    if (!panel?.open) return;
+    const p=pilotResult, running=p?.state==='running';
+    const stamp=at=>at?new Date(at).toLocaleString('tr-TR'):'—';
+    const text=panel.querySelector('#accountPilotStatus');
+    const start=panel.querySelector('[data-cloud-pilot="start"]');
+    start.hidden=Boolean(running || p && p.until>Date.now());
+    start.disabled=pilotBusy || !identity || !active();
+    const stop=panel.querySelector('[data-cloud-pilot="stop"]'), compare=panel.querySelector('[data-cloud-pilot="compare"]');
+    stop.hidden=!running;
+    compare.hidden=!p;
+    for (const btn of [stop,compare,panel.querySelector('[data-cloud-pilot="status"]')]) btn.disabled=pilotBusy || !identity;
+    const mode={running:'Deneme çalışıyor',stopped:'Deneme durduruldu',complete:'Deneme süresi doldu',observed:'Tüm eşikler gözlendi; deneme tamamlandı'};
+    const needsPrice=running && Date.now()-(p.lastValidAt||p.startedAt)>45000;
+    text.textContent=pilotError || (pilotBusy ? 'Deneme bilgisi alınıyor…' : !p
+      ? (active()?'Henüz bir bulut denemesi başlatılmadı.':'Önce bulut çalışma alanını açın.')
+      : [mode[p.state],p.rows.length+' açık işlem örneği','Bulut sürümü '+p.revision+' · '+stamp(p.snapshotAt),
+         'Son geçerli fiyat: '+stamp(p.lastValidAt),needsPrice?'Takip doğrulanamıyor'+(p.lastStatus?' (kaynak HTTP '+p.lastStatus+')':''):'',
+         'Örnekleme: '+p.polls, pilotComparison?'Karşılaştırılan günlük: '+stamp(pilotComparison.at):''].filter(Boolean).join(' · '));
+    const list=panel.querySelector('#accountPilotRows');
+    list.replaceChildren();
+    for (const row of p?.rows||[]) {
+      const line=document.createElement('li'), first=row.first;
+      const flag=first?.quality==='initial'?'ilk geçerli fiyatta eşik aşılmıştı':first?.quality==='gap'?'veri boşluğundan sonra gözlendi':'örnekleme sırasında görüldü';
+      const desktop=row.desktop;
+      const record=desktop?.state==='closed'?'Günlük: '+(desktop.reason==='stop'?'Stop':desktop.reason==='target'?'Hedef':'Strateji / diğer')+
+        ' · '+stamp(desktop.at)+(desktop.price?' @ '+desktop.price:''):desktop?.state==='open'?'Günlük: açık':desktop?'Günlük: kayıt yok':'';
+      line.textContent=[row.sym+' '+row.side,'Stop '+row.stop+(row.target?' / Son hedef '+row.target:''),
+        first?(first.outcome==='stop'?'Stop eşiği':'Hedef eşiği')+' @ '+first.observed+' · '+stamp(first.at)+' · '+flag
+          :'Eşik gözlenmedi','Geçerli / eksik örnek: '+row.samples+' / '+row.misses,record].filter(Boolean).join(' · ');
+      list.append(line);
+    }
+  }
+  async function pilotControl(mode='status') {
+    if (!identity || pilotBusy) return;
+    if (mode==='start' && !active()) return;
+    const action={status:'workspacePilotStatus',start:'workspacePilotStart',compare:'workspacePilotCompare',stop:'workspacePilotStop'}[mode];
+    if (!action) return;
+    const current=identity;
+    pilotBusy=true; pilotError=''; renderPilot();
+    try {
+      const data=await request(action);
+      if (identity===current) { pilotResult=data.pilot; pilotComparison=data.comparison||null; }
+    } catch (error) {
+      if (identity===current) pilotError=error.status?error.message:'Bulut denemesine ulaşılamadı. Tekrar deneyin.';
+    } finally { pilotBusy=false; renderPilot(); }
+  }
+  document.addEventListener('toggle',event=>{
+    if (event.target.id==='accountExitPilot' && event.target.open) pilotControl();
+  },true);
+  setInterval(()=>{
+    const panel=document.getElementById('accountExitPilot');
+    if (panel?.open && !document.hidden && !pilotComparison && pilotResult?.state==='running') pilotControl();
+  },30000);
   function markup() {
     return `<div class="prof-card" id="accountWorkspaceCard">
       <strong>Bulut çalışma alanı</strong>
@@ -475,7 +547,7 @@ window.PusulaAccountWorkspace = (() => {
       ${active() && !phone()?'<div class="prof-actions"><button class="btn line" type="button" data-cloud-sync="import-test">Yerel Test Et kayıtlarını buluta ekle</button></div><p role="status" class="account-note" id="accountTestImportStatus"></p>':''}
       <div class="prof-actions" id="accountWorkspaceHistory"></div>
       <p role="status" class="account-note" id="accountWorkspaceHistoryError"></p>
-    </div>`;
+    </div>`+(identity?.exitPilot?pilotMarkup():'');
   }
   function render() {
     const card=document.getElementById('accountWorkspaceCard');
@@ -758,7 +830,7 @@ window.PusulaAccountWorkspace = (() => {
     }
   };
   const mobileSession={...deviceSession,enabled:phone};
-  return {storage,layoutsKey,active,dirty,markup,render,control,setIdentity,close,deviceSession,mobileSession,canApplyAutomatically(check){ idle=check; },setLiveAdapter(adapter){live=adapter;},
+  return {storage,layoutsKey,active,dirty,markup,render,control,pilotControl,setIdentity,close,deviceSession,mobileSession,canApplyAutomatically(check){ idle=check; },setLiveAdapter(adapter){live=adapter;},
     readJournalReport:()=>identity && active()?journalReport:null,
     removeJournalRows,
     archive,botMarkup,renderBotState,toggleBots,installBots,

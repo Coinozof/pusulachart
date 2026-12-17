@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt">
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612171131">
+<meta name="pusula-release" content="202612171146">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -9519,7 +9519,7 @@ function* paintPineSteps(ctx,out,X){
 }
 
 </script>
-<script src="./account-workspace.js?v=price-watch-1"></script>
+<script src="./account-workspace.js?v=exit-pilot-1"></script>
 <script src="./avwap3x-panel.js?v=4"></script>
 <script src="./avwap3x-universe.js?v=1"></script>
 <script>
@@ -19460,10 +19460,11 @@ function renderOnlineAccount(root) {
 }
 
 $('#profStudioRoot').addEventListener('click',event=>{
-  const btn=event.target.closest('[data-account-tab],[data-account],[data-revoke],[data-password-toggle],[data-cloud-sync],[data-cloud-bot]');
+  const btn=event.target.closest('[data-account-tab],[data-account],[data-revoke],[data-password-toggle],[data-cloud-sync],[data-cloud-bot],[data-cloud-pilot]');
   if (!btn || accountPending) return;
   if (btn.hasAttribute('data-cloud-bot')) accountWorkspace.toggleBots();
   else if (btn.hasAttribute('data-cloud-sync')) accountWorkspace.control(btn);
+  else if (btn.hasAttribute('data-cloud-pilot')) accountWorkspace.pilotControl?.(btn.dataset.cloudPilot);
   else if (btn.hasAttribute('data-password-toggle')) {
     const input=$('#accountLoginPassword');
     const reveal=input.type==='password';

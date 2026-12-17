@@ -7,7 +7,13 @@ import {Miniflare} from 'miniflare';
 const port=Number(process.env.PORT||8789);
 const origin='http://127.0.0.1:'+port;
 const mf=new Miniflare({modules:true,scriptPath:fileURLToPath(new URL('./accounts.mjs',import.meta.url)),
-  compatibilityDate:'2026-03-01',compatibilityFlags:['nodejs_compat'],bindings:{APP_ORIGIN:origin},
+  compatibilityDate:'2026-03-01',compatibilityFlags:['nodejs_compat'],bindings:{APP_ORIGIN:origin,AVWAP_PILOT_HANDLE_HASH:'b3d735f951a43591210c758e2ad1918cdc620d6950b8a53abf74dc5e64e80d7c'},
+  outboundService:async request=>{
+    const url=new URL(request.url);
+    if (url.href!=='https://fapi.binance.com/fapi/v1/ticker/bookTicker' || request.method!=='GET')
+      return new Response(null,{status:404});
+    return Response.json([{symbol:'BTCUSDT',bidPrice:'103',askPrice:'103.1',time:Date.now()}]);
+  },
   durableObjects:{ACCOUNTS:{className:'AccountStore',useSQLite:true}}});
 await mf.ready;
 const server=createServer(async(req,res)=>{

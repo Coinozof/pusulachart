@@ -1,5 +1,6 @@
 // One SQLite Durable Object per canonical username. No account directory or client-supplied roles.
 import {Buffer} from 'node:buffer';
+import {PILOT_INTERVAL,PILOT_DURATION,seedPilotRows,pilotQuotes,observePilot,comparePilot} from './exit-pilot.mjs';
 import {createHash, randomBytes, scrypt, timingSafeEqual} from 'node:crypto';
 
 const lifetime = 7 * 24 * 60 * 60 * 1000;
@@ -15,7 +16,8 @@ const workspaceChunksPrefix = '@pusula-workspace-chunks-v1:';
 const workspaceChunkChars = 256 * 1024;
 const botActions = new Set(['workspaceBotStatus','workspaceBotReport','workspaceBotStop']);
 const archiveActions = new Set(['workspaceArchiveList','workspaceArchiveGet','workspaceArchivePut']);
-const workspaceActions = new Set(['workspaceGet','workspaceSave','workspaceHistory','workspaceRestore',...botActions,...archiveActions]);
+const pilotActions = new Set(['workspacePilotStatus','workspacePilotStart','workspacePilotCompare','workspacePilotStop']);
+const workspaceActions = new Set([...pilotActions,'workspaceGet','workspaceSave','workspaceHistory','workspaceRestore',...botActions,...archiveActions]);
 const workspaceKeys = new Set([
   'pusula_terminal_v5','pusula.chart-autosave.v1','pusula.cloud-layouts.v1',
   'pusulachart_custom_colors','pusulachart-replay-v1','pusulachart_strat_prefs_v1',
@@ -112,8 +114,9 @@ export default {
 };
 
 export class AccountStore {
-  constructor(ctx) {
+  constructor(ctx,env) {
     this.ctx=ctx;
+    this.env=env;
     this.sql=ctx.storage.sql;
     this.sql.exec('CREATE TABLE IF NOT EXISTS account (id TEXT PRIMARY KEY, name TEXT, color TEXT, created INTEGER, salt TEXT, verifier TEXT)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, hash TEXT UNIQUE, device TEXT, created INTEGER, expires INTEGER)');
@@ -121,6 +124,7 @@ export class AccountStore {
     this.sql.exec('CREATE TABLE IF NOT EXISTS account_workspace (revision INTEGER PRIMARY KEY, at INTEGER NOT NULL, data TEXT NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS account_workspace_chunks (revision INTEGER NOT NULL, part INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (revision,part))');
     this.sql.exec('CREATE TABLE IF NOT EXISTS account_bot_status (id INTEGER PRIMARY KEY CHECK (id=1), publisher TEXT NOT NULL, at INTEGER NOT NULL, report TEXT NOT NULL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS exit_pilot (id INTEGER PRIMARY KEY CHECK (id=1), info TEXT NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS account_reports (id TEXT PRIMARY KEY, at INTEGER NOT NULL, summary TEXT NOT NULL, gzip TEXT NOT NULL)');
   }
   one(query,...args) {return this.sql.exec(query,...args).toArray()[0];}
@@ -139,6 +143,7 @@ export class AccountStore {
       if (!authorized) return fail(401,'expired');
       if (botActions.has(action)) return this.botStatus(data,authorized.id,now);
       if (archiveActions.has(action)) return this.reportArchive(data,now);
+      if (pilotActions.has(action)) return this.exitPilot(action,handle,now);
       return this.workspace(data,now);
     }
     sql.exec('DELETE FROM sessions WHERE expires<=?',now);
@@ -183,8 +188,10 @@ export class AccountStore {
         sql.exec('DELETE FROM account_workspace_chunks');
         sql.exec('DELETE FROM account_bot_status');
         sql.exec('DELETE FROM account_reports');
+        sql.exec('DELETE FROM exit_pilot');
         sql.exec('DELETE FROM account');
       });
+      await this.ctx.storage.deleteAlarm().catch(()=>{});
       return Response.json({signedOut:true});
     }
     if (action==='logout' || action==='logoutAll') {
@@ -206,7 +213,73 @@ export class AccountStore {
     }
     const account=this.one('SELECT id,name,color,created AS createdAt FROM account');
     const devices=sql.exec('SELECT id,device,created,expires,hash=? AS current FROM sessions ORDER BY created DESC',key).toArray();
-    return Response.json({account:{...account,handle},devices,token});
+    return Response.json({account:{...account,handle,...(this.pilotAllowed(handle)?{exitPilot:true}:{})},devices,token});
+  }
+  pilotRecord() {
+    const row=this.one('SELECT info FROM exit_pilot WHERE id=1');
+    return row?JSON.parse(row.info):null;
+  }
+  storePilot(pilot) {
+    this.sql.exec('INSERT OR REPLACE INTO exit_pilot VALUES (1,?)',JSON.stringify(pilot));
+  }
+  pilotJournal() {
+    const head=this.one('SELECT revision,at FROM account_workspace ORDER BY revision DESC LIMIT 1');
+    if (!head) return {revision:0,at:null,journal:[]};
+    const raw=JSON.parse(this.workspaceValue(head.revision));
+    const chart=JSON.parse(raw.pusula_terminal_v5||'{}');
+    return {...head,journal:chart.journal};
+  }
+  pilotAllowed(handle) { return this.env.AVWAP_PILOT_HANDLE_HASH===digest(handle); }
+  async exitPilot(action,handle,now) {
+    // A single configured private account bounds cloud and market-feed usage.
+    if (!this.pilotAllowed(handle)) return fail(403,'pilot_unavailable');
+    let pilot=this.pilotRecord();
+    if (pilot?.state==='running' && now>=pilot.until) {
+      pilot={...pilot,state:'complete',endedAt:pilot.until};
+      this.storePilot(pilot);
+      await this.ctx.storage.deleteAlarm();
+    }
+    if (action==='workspacePilotStart') {
+      if (pilot?.state==='running') return Response.json({pilot});
+      if (pilot && now<pilot.until) return fail(409,'pilot_window');
+      const head=this.pilotJournal(), rows=seedPilotRows(head.journal);
+      if (!rows.length) return fail(409,'pilot_no_rows');
+      // Fixed cohort and levels. No mutable workspace pointer is consulted by the alarm.
+      pilot={state:'running',revision:head.revision,snapshotAt:head.at,startedAt:now,until:now+PILOT_DURATION,
+        rows,polls:0,lastPollAt:null,lastValidAt:null,lastStatus:null};
+      await this.ctx.storage.setAlarm(now+100);
+      this.storePilot(pilot);
+    } else if (action==='workspacePilotStop' && pilot?.state==='running') {
+      pilot={...pilot,state:'stopped',endedAt:now};
+      this.storePilot(pilot);
+      await this.ctx.storage.deleteAlarm();
+    } else if (action==='workspacePilotCompare' && pilot) {
+      const {revision,at,journal}=this.pilotJournal();
+      return Response.json({pilot:{...pilot,rows:comparePilot(pilot,journal)},comparison:{revision,at}});
+    }
+    return Response.json({pilot});
+  }
+  async alarm() {
+    // Protect only local scheduling; the network read must not hold the account lock.
+    const started=await this.ctx.blockConcurrencyWhile(async()=>{
+      const current=this.pilotRecord(), now=Date.now();
+      if (!current || current.state!=='running') return null;
+      if (now>=current.until) {
+        this.storePilot({...current,state:'complete',endedAt:current.until});
+        return null;
+      }
+      const liveSlot=await this.ctx.storage.getAlarm();
+      if (liveSlot && liveSlot>now+1000) return null;
+      await this.ctx.storage.setAlarm(Math.min(current.until,now+PILOT_INTERVAL));
+      return current.startedAt;
+    });
+    if (started===null) return;
+    const result=await pilotQuotes();
+    const latest=this.pilotRecord(), now=Date.now();
+    if (!latest || latest.startedAt!==started || latest.state!=='running' || now>=latest.until) return;
+    const seen=observePilot(latest,result,now);
+    this.storePilot(seen);
+    if (seen.state!=='running') await this.ctx.storage.deleteAlarm();
   }
   botStatus(data,publisher,now) {
     const row=this.one('SELECT publisher,at,report FROM account_bot_status WHERE id=1');
