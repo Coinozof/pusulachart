@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt">
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612170517">
+<meta name="pusula-release" content="202612171001">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -6918,6 +6918,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
               <summary>Cihaz eşleştir</summary>
               <div class="shared-settings-fields">
                 <small id="sharedAlarmStatus" role="status">Bu cihazda önce arka plan bildirimini aç.</small>
+                <small>Bot bildirimlerinin telefona gelmesi için iki cihazı eşleştirin ve botun alarm ayarlarında Telefon’u seçin. iPhone’da PusulaChart’ı Ana Ekran’dan açın.</small>
                 <small>Eşleştirme açıkken sistem bildirimli Binance Spot sabit fiyat alarmları bağlı cihazların ortak listesine eklenir.</small>
                 <label id="sharedAlarmImport" data-import><input id="sharedImportCheck" type="checkbox" checked> Etkin Binance Spot fiyat alarmlarını ortak listeye aktar</label>
                 <button id="sharedInvite" class="btn line" type="button" disabled>Eşleştirme kodu oluştur</button>
@@ -9509,7 +9510,7 @@ function* paintPineSteps(ctx,out,X){
 }
 
 </script>
-<script src="./account-workspace.js?v=shared-journal-3"></script>
+<script src="./account-workspace.js?v=desktop-restore-1"></script>
 <script src="./avwap3x-panel.js?v=3"></script>
 <script src="./avwap3x-universe.js?v=1"></script>
 <script>
@@ -19222,7 +19223,7 @@ async function clearAccountSession() {
   accountMode = 'login';
   try { sessionStorage.removeItem(ACCOUNT_SESSION); } catch {}
   // Clear the remembered credential before close() can navigate away.
-  await accountWorkspace.mobileSession?.forget(previous);
+  await accountWorkspace.deviceSession?.forget(previous);
   accountWorkspace.close();
 }
 
@@ -19297,9 +19298,9 @@ async function accountRequest(action,values={},quiet=false) {
         try { sessionStorage.setItem(ACCOUNT_SESSION,JSON.stringify(accountSession)); } catch {}
       }
       const authenticated=accountSession;
-      if (accountWorkspace.mobileSession?.enabled() && authenticated.token!==rememberedAccountToken) {
+      if (accountWorkspace.deviceSession?.enabled() && authenticated.token!==rememberedAccountToken) {
         const expires=data.devices.find(device=>device.current).expires;
-        const saved=await accountWorkspace.mobileSession.remember({...authenticated,expires},entering);
+        const saved=await accountWorkspace.deviceSession.remember({...authenticated,expires},entering);
         if (accountSession!==authenticated) return;
         if (saved) rememberedAccountToken=authenticated.token;
       }
@@ -19502,7 +19503,7 @@ $('#profStudioRoot').addEventListener('submit',event=>{
 });
 
 async function restoreAccountSession() {
-  const deviceSession=accountWorkspace.mobileSession;
+  const deviceSession=accountWorkspace.deviceSession;
   let tabSession;
   try { tabSession=JSON.parse(sessionStorage.getItem(ACCOUNT_SESSION)); } catch {}
   const valid=session=>session && /^[a-z][a-z0-9_]{3,29}$/.test(session.handle) && /^[a-f0-9]{64}$/.test(session.token);
@@ -27677,6 +27678,14 @@ function syncTvaFrequency() {
   $('#tvaFrequency').value = $('#tvaTrigGrid .tva-trig-btn.on')?.dataset.tvatrig || 'once';
 }
 
+// Radar event IDs (e.g. simulated entries/closures with a futures symbol) are not
+// server alarm IDs. Keep their local ID and build a stable, bounded relay ID.
+function radarRelayId(eventId) {
+  const id=String(eventId);
+  let hash=2166136261;
+  for (let i=0;i<id.length;i++) hash=Math.imul(hash^id.charCodeAt(i),16777619);
+  return 'al_radar_'+id.replace(/[^a-z0-9_]/gi,'_').slice(0,42)+'_'+(hash>>>0).toString(36);
+}
 function deliverIndicatorAlarm(alarm,body,price,now,meta) {
   const notify = alarm.notify || {}, routes = notify.routes;
   if (!Array.isArray(routes)) {
@@ -27687,11 +27696,15 @@ function deliverIndicatorAlarm(alarm,body,price,now,meta) {
   if (meta?.systemDelivered) return;
   const local = !meta?.systemDelivered && routes.includes(device);
   if (local) void systemAlarmNotification(alarm.name || alarm.sym,body,meta?.localSilent ? {...alarm,notify:{...notify,sound:false}} : alarm);
+  const remoteDevice=routes.includes(device==='phone'?'desktop':'phone');
+  if (meta?.radarRelay && remoteDevice && (!pushToken || !sharedGroup)) {
+    showPushStatus('Bot bildirimi için iki cihazda arka planı açın ve Cihaz eşleştir bölümünden cihazları bağlayın.');
+  }
   if (!routes.length || !pushToken || !pushConfig?.routedAlarms) return;
   const channels = routes.filter(channel=>['telegram','email','discord'].includes(channel) || sharedGroup && ['phone','desktop'].includes(channel));
   if (!channels.length) return;
   void pushApi('deliver',{channels,title:alarm.name || alarm.sym,body,symbol:alarm.sym,tf:alarm.tf,price,
-    sound:notify.sound !== false && state.set.alarmSound !== false,alarmId:alarm.id,eventTime:now}).then(result=>{
+    sound:notify.sound !== false && state.set.alarmSound !== false,alarmId:meta?.radarRelay ? radarRelayId(alarm.id) : alarm.id,eventTime:now}).then(result=>{
     if (result.failed) showPushStatus('Bazı alarm bildirimleri iletilemedi.');
   }).catch(error=>showPushStatus(error.message));
 }
@@ -39190,7 +39203,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       });
     }
     if (routes.length) deliverIndicatorAlarm({id:payload.eventId,name:payload.title,sym:payload.sym,tf,
-      notify:{...notify,routes}},payload.body,price,Date.now(),{localSilent:true});
+      notify:{...notify,routes}},payload.body,price,Date.now(),{localSilent:true,radarRelay:true});
   }
 
   function broadcastAllDevicesAlarm(alarmName, sym, description, aiEv, alarmId, opts = {}) {
