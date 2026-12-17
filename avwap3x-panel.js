@@ -230,6 +230,41 @@
     return targets && selected !== null ? { fill, ...targets, ...selected } : null;
   }
 
+  const entryQualityLimits = Object.freeze({ spread: .0015, chase: .005, atrMultiple: .5, lineFraction: .0075, points: 2 });
+  function entryAtr(bars) {
+    if (!Array.isArray(bars) || bars.length < 15) return null;
+    let atr = 0, n = 0;
+    for (let i = 1; i < bars.length; i++) {
+      const bar = bars[i], prev = bars[i-1], { h, l } = bar;
+      if (bar.confirmed === false || prev.confirmed === false || bar.t-prev.t !== frameMs ||
+          ![h,l,prev.c,bar.c].every(v=>Number.isFinite(v) && v>0) || h<l || bar.c<l || bar.c>h) {
+        atr=0; n=0; continue;
+      }
+      const tr=Math.max(h-l,Math.abs(h-prev.c),Math.abs(l-prev.c));
+      n++;
+      if (n<=14) { atr+=tr; if (n===14) atr/=14; }
+      else atr=(atr*13+tr)/14;
+    }
+    return n>=14 && atr>0 ? atr : null;
+  }
+  function entryQuality({ quote, side, signal, line, atr, score, now }) {
+    const lim=entryQualityLimits, eps=1e-12;
+    const fill=price(quote,side,true,now);
+    const valid = side==='LONG' || side==='SHORT';
+    if (!valid || quote?.venue!=='usd-m' || !Number.isFinite(fill) || fill<=0 ||
+        !Number.isFinite(quote.bid) || quote.bid<=0 || !Number.isFinite(quote.ask) || quote.ask<quote.bid ||
+        ![signal,line,atr].every(v=>Number.isFinite(v) && v>0) || !Number.isFinite(score)) return { ok:false, reason:'data', score, points:null };
+    const spread=(quote.ask-quote.bid)/((quote.ask+quote.bid)/2);
+    const chase=(side==='LONG' ? fill-signal : signal-fill)/signal;
+    const distance=Math.abs(fill-line);
+    const maxDistance=Math.min(atr*lim.atrMultiple,line*lim.lineFraction);
+    const points=Math.round((lim.points*(1-2*Math.min(1,distance/maxDistance)))*100)/100;
+    const adjusted=Math.round(Math.max(0,Math.min(100,score+points))*100)/100;
+    const reason = spread>lim.spread+eps ? 'spread' : chase>lim.chase+eps ? 'chase' :
+      distance>maxDistance+eps ? 'distance' : Math.abs(fill-signal)/signal>.025+eps ? 'legacy' : null;
+    return {ok:reason===null,reason,score:adjusted,points,spread,chase,distance,maxDistance,fill};
+  }
+
   // Read-only diagnostics; never influence quote acceptance or position decisions.
   function createPriceWatch(gapMs=12000) {
     const marks=new Map();
@@ -258,7 +293,7 @@
   }
 
   globalThis.PusulaAvwap3xSim = Object.freeze({
-    key, price, readQuotes, createPriceWatch, createRecoveryWatch, recoveryExit, canOpen, entry, label, defaults, settings, strategy, summary, budget, size, isUsdtPerpetual, frameKey, flowDeltas, rank,
+    key, price, readQuotes, createPriceWatch, createRecoveryWatch, recoveryExit, canOpen, entry, label, defaults, settings, strategy, summary, budget, size, isUsdtPerpetual, frameKey, flowDeltas, rank, entryAtr, entryQuality,
     // Older open tabs may still request this script with the previous cache version.
     maxPerScan: defaults.maxPerScan, notional: defaults.margin
   });

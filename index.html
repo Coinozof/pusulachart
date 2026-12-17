@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt">
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612171703">
+<meta name="pusula-release" content="202612171721">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -9566,7 +9566,7 @@ function* paintPineSteps(ctx,out,X){
 
 </script>
 <script src="./account-workspace.js?v=mobile-test-1"></script>
-<script src="./avwap3x-panel.js?v=6"></script>
+<script src="./avwap3x-panel.js?v=7"></script>
 <script src="./avwap3x-universe.js?v=1"></script>
 <script>
 // Standalone HTML exports must still function if the companion script is absent.
@@ -36862,7 +36862,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     }
     renderAvwap2TradeList(
       res.trades,
-      `🛡️ ${symLbl} (${tfLbl}) · ${res.kpis.tpLabel} · WR %${res.kpis.winRate.toFixed(1)} · ${res.kpis.total} işlem · Kâr ($100/işl): ${fmtAvwapUsd(res.kpis.netUsd)}`,
+      `🛡️ ${symLbl} (${tfLbl}) · ${res.kpis.tpLabel} · WR %${res.kpis.winRate.toFixed(1)} · ${res.kpis.total} işlem · Kâr ($100/işl): ${fmtAvwapUsd(res.kpis.netUsd)} · Canlı kotasyon filtresi bu geçmiş teste dahil değil.`,
       res.kpis
     );
   });
@@ -38476,8 +38476,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
           <td role="cell" data-field="hi" class="sc-neg">${label('Highest (#1/#2/#3)')}${hStr}</td>
           <td role="cell" data-field="lo" class="sc-pos">${label('Lowest (#1/#2/#3)')}${lStr}</td>
           <td role="cell" data-field="price">${label('Fiyat')}${Number.isFinite(ev.price) ? fmtAiPrice(ev.price) : esc(h.priceStr || '—')}</td>
-          <td role="cell" data-field="note">${label('Açıklama')}${esc(openTrade ? `Giriş: ${fmtAiPrice(openTrade.entry)} · ${(h.aiReasons || [])[0] || 'Takip ediliyor'}` : ((h.aiReasons || [])[0] || '—'))}</td>
-          <td role="cell" data-field="score" title="${esc(evaluateAvwap3xRadarRow(h, {}).summary || '')}">${label('Puan')}<b>${h.aiScore ?? openTrade?.avwap3xAiScore ?? '—'}</b></td>
+          <td role="cell" data-field="note">${label('Açıklama')}${esc(openTrade ? `Giriş: ${fmtAiPrice(openTrade.entry)} · ${(h.aiReasons || [])[0] || 'Takip ediliyor'}` : (h.avwap3xQualityNote || (h.aiReasons || [])[0] || '—'))}</td>
+          <td role="cell" data-field="score" title="${esc(h.avwap3xQualityNote || evaluateAvwap3xRadarRow(h, {}).summary || '')}">${label('Puan')}<b>${h.aiScore ?? openTrade?.avwap3xAiScore ?? '—'}</b></td>
         </tr>`;
       }).join('') : '<tr role="row"><td role="cell" data-avwap-empty colspan="8" style="color:var(--muted);text-align:center;padding:8px">Henüz AVWAP-3XG radarı çalışmadı. Üstten sadece Borsa veya Liste ve Bot: AVWAP-3XG seçip Alarm Kur\'a tıklayın.</td></tr>';
     }
@@ -39569,13 +39569,29 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     }
   };
 
+  function avwapEntryQuality(h, ev, quote, now) {
+    const av=h?.avwap3xEval || h?.avwap3xSnap?.lastEval;
+    return PusulaAvwap3xSim.entryQuality({
+      quote, side:ev.side, signal:h.signalClose, line:ev.side==='LONG'?av?.l3Val:av?.h3Val,
+      atr:h.avwap3xEntryAtr, score:ev.avwapBaseScore ?? ev.score, now
+    });
+  }
+  const avwapQualityReason = Object.freeze({spread:'Alış/satış farkı %0,15 üstü',chase:'Giriş fiyatı aleyhe %0,50 üstü',
+    distance:'#3 AVWAP çizgisi uzak',legacy:'Sinyal fiyatından %2,5 üstü sapma',data:'Taze kotasyon veya çizgi/ATR verisi yok'});
   // Top-K Ranking + Hysteresis + Fatigue-free AI Notification Dispatch
   function applyRadarAlarmHits(al, hitsList, avwapQuotes = new Map()) {
     if (!al || !canScanSimAlarm(al)) return;
     const avwap3x = al.bot === 'AVWAP-3X';
     if (avwap3x && !avwap3xgAllowed()) return;
     const scored = (hitsList || []).map(h => {
-      const ev = evaluateRadarRowAI(h, al);
+      let ev = evaluateRadarRowAI(h, al);
+      if (avwap3x && h.volumeEntryEligible===true && (ev.side==='LONG' || ev.side==='SHORT') && ev.shouldOpen===true) {
+        const quality=avwapEntryQuality(h,ev,avwapQuotes.get(PusulaAvwap3xSim.key(h.sym)),Date.now());
+        const detail=quality.points===null?'':(' · #3 AVWAP: '+(quality.points>=0?'+':'')+quality.points.toFixed(2)+' puan');
+        h.avwap3xQualityNote=(quality.ok?'':avwapQualityReason[quality.reason]+' · ')+(ev.summary || '')+detail;
+        ev={...ev,score:quality.score,avwapBaseScore:ev.score,summary:h.avwap3xQualityNote,
+          ...(quality.ok?{}:{grade:'VETO',decision:'BEKLE',shouldOpen:false})};
+      }
       h.aiScore = ev.score;
       h.aiConfidence = ev.confidence;
       h.aiGrade = ev.grade;
@@ -40744,7 +40760,9 @@ export default {
     const isShort = aiEv?.decision === 'SAT' || aiEv?.side === 'SHORT';
     const sideStr = isShort ? 'SHORT' : 'LONG';
     const MAX_AI_BUYS = avwap3x ? 1 : 3;
-    if (avwap3x && (!PusulaAvwap3xSim.isUsdtPerpetual(sym) || bookQuote?.venue !== 'usd-m')) return null;
+    const entryQuality = avwap3x ? avwapEntryQuality(hit, {...aiEv,side:sideStr}, bookQuote, now) : null;
+    if (avwap3x && (!PusulaAvwap3xSim.isUsdtPerpetual(sym) || bookQuote?.venue !== 'usd-m' ||
+        !entryQuality.ok)) return null;
     const mobile=radarAl===mobileAvwap && mobileCanRun();
     const ledger=mobile ? state.journal.filter(ownedMobileRow) : state.journal.filter(row=>row?.source!=='ai_sim_mobile');
     const risk = avwap3x ? PusulaAvwap3xSim.size(ledger, state.journalSize, sideStr, mobile ? radarAl.mobileSettings : state.avwap3xgRisk) : null;
@@ -40764,7 +40782,7 @@ export default {
     if (!Number.isFinite(curPrice) || curPrice <= 0) return null;
 
     const conf = Number(aiEv?.confidence ?? hit?.aiConfidence ?? 0);
-    if (avwap3x ? (!avwap3xgAllowed() || !Number.isFinite(aiEv?.score) || aiEv.score < avwap3xgSettings().scoreFloor)
+    if (avwap3x ? (!avwap3xgAllowed() || entryQuality.score < avwap3xgSettings().scoreFloor)
       : !(conf >= MIN_AI_OPEN_CONF)) return null;
     const rrSl = parsePriceNumber(aiEv?.rrPlan?.sl);
     const rrTp1 = parsePriceNumber(aiEv?.rrPlan?.tp1);
@@ -40858,7 +40876,8 @@ export default {
       ...(avwap3x ? {
         avwap3xEntryQuote: avwap3xQuoteInfo(bookQuote), avwap3xSignalPrice: parsePriceNumber(hit.signalClose ?? aiEv?.rrPlan?.entry),
         avwap3xLeverage: risk.x, avwap3xMargin: risk.margin, avwap3xMarginRemaining: risk.margin,
-        avwap3xAiScore: aiEv?.score ?? null, avwap3xgFlow: hit.avwap3xgFlow || null,
+        avwap3xAiScore: entryQuality.score, avwap3xBaseScore: aiEv.avwapBaseScore ?? aiEv.score,
+        avwap3xProximityPoints: entryQuality.points, avwap3xgFlow: hit.avwap3xgFlow || null,
         ...(radarAl.id ? {avwap3xAlarmId:radarAl.id,avwap3xStrategy:getAvwap3xSettings(radarAl)} : {})
       } : {}),
       stop,
@@ -41319,6 +41338,7 @@ export default {
             volumeEntryEligible: ok && eligible.has(market.s), signalClose: candle.c,
             avwapSignalCloseAt:pineBarCloseTime(candle,frame),
             avwap3xgFlow: PusulaAvwap3xSim.flowDeltas(closed),
+            avwap3xEntryAtr: PusulaAvwap3xSim.entryAtr(closed),
             avwap3xSnap: runAvwap3xCore(closed, getAvwap3xSettings(al))
           };
           const openRow=(state.journal||[]).find(row=>ownsSimRow(row) && row.status==='open' &&

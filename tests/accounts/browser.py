@@ -1391,7 +1391,7 @@ def radar_alarm_cards_save_and_apply(browser, devices):
             rows=[]
             for i in range(n):
                 ct=end-(n-1-i)*ms
-                rows.append([ct-ms+1,"100",("140" if i==n-75 else "120" if i==n-25 else "110" if i==n-5 else "102"),("90" if i==n-1 else "99"),
+                rows.append([ct-ms+1,"100",("100.8" if i==n-75 else "100.6" if i==n-25 else "100.4" if i==n-5 else "100.1"),("90" if i==n-1 else "99"),
                              "100","10",ct,"1000","20","5","500","0"])
             route.fulfill(json=rows,headers=headers)
         page.route("https://fapi.binance.com/fapi/v1/klines?**",klines)
@@ -1614,7 +1614,7 @@ def phone_avwap_test_runner(browser, devices):
         rows=[]
         for i in range(n):
             ct=end-(n-1-i)*ms
-            rows.append([ct-ms+1,"100",("140" if i==n-75 else "120" if i==n-25 else "110" if i==n-5 else "102"),
+            rows.append([ct-ms+1,"100",("100.8" if i==n-75 else "100.6" if i==n-25 else "100.4" if i==n-5 else "100.1"),
                          ("90" if i==n-1 else "99"),"100","10",ct,"1000","20","5","500","0"])
         route.fulfill(json=rows,headers=headers)
     phone.route("https://fapi.binance.com/fapi/v1/klines?**",candles)
