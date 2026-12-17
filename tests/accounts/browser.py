@@ -43,7 +43,7 @@ def authenticate(page, handle, password, register=False):
         || localStorage.getItem('pusulachart_accounts_v1')""")
 
 
-def instrument_chart(page):
+def instrument_chart(page, alarm_fixture=False):
     source = (Path(__file__).resolve().parents[2] / "index.html").read_text()
     marker = "accountWorkspace.canApplyAutomatically(()=>"
     index = source.index(marker)
@@ -52,6 +52,10 @@ def instrument_chart(page):
       archiveBacktest,sealBacktestReport,readBacktestArchive,backtestReportFormat,backtestEngineVersion,setDockPanel};
 """
     html = source[:index] + helpers + source[index:]
+    if alarm_fixture:
+        marker = "  // Two-Stage Parallel Scanner"
+        assert html.count(marker) == 1
+        html = html.replace(marker, "  window.testApplyRadarAlarmHits=applyRadarAlarmHits;\n" + marker)
     page.route(re.compile(r"^" + re.escape(URL) + r"(?:\?.*)?$"),
                lambda route: route.fulfill(status=200, content_type="text/html; charset=utf-8", body=html))
 
@@ -1137,7 +1141,8 @@ def news_popup_holds_on_hover(browser, devices):
     pop.hover()
     page.click("#apCloseBtn")
     expect(pop).not_to_be_visible()
-    # The existing preview uses the same behavior even though it isn't an unread alert.
+    # Preview is opened from a control outside the popup, then hovered.
+    page.mouse.move(6, 6)
     page.evaluate("document.querySelector('#newsTestBtn').click()")
     pop.hover()
     expect(page.locator("#apTimerLbl")).to_have_text("Duraklatıldı")
@@ -1236,7 +1241,115 @@ def floating_drawing_toolbar(browser, devices):
     print("PASS floating drawing toolbar on desktop and iPhone viewport; saved lock, drag protection, styles, visibility, clone, layer order and delete")
 
 
+def radar_alarm_cards_save_and_apply(browser, devices):
+    from time import time
+    from urllib.parse import urlsplit, parse_qs
+    headers={"access-control-allow-origin":"*"}
+    for mode in ("desktop","iPhone 13"):
+        opts={"viewport":{"width":1366,"height":880}} if mode=="desktop" else devices[mode]
+        page=browser.new_page(**opts,locale="tr-TR",service_workers="block")
+        page.set_default_timeout(10000)
+        errors=[]
+        page.on("pageerror",lambda error:errors.append(str(error)))
+        page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
+        page.route_web_socket("**/*",lambda ws:None)
+        instrument_chart(page, alarm_fixture=True)
+        markets=[{"symbol":"ALARMCARDUSDT","baseAsset":"ALARMCARD","quoteAsset":"USDT",
+                  "status":"TRADING","contractType":"PERPETUAL"}]
+        page.route("https://fapi.binance.com/fapi/v1/exchangeInfo",lambda r:r.fulfill(json={"symbols":markets},headers=headers))
+        def klines(route):
+            q=parse_qs(urlsplit(route.request.url).query)
+            if q.get("symbol") != ["ALARMCARDUSDT"]: return route.abort()
+            n=int(q["limit"][0]);ms=1800000 if q["interval"]==["30m"] else 14400000
+            end=int(q.get("endTime",[int(time()*1000)//ms*ms-1])[0])
+            rows=[]
+            for i in range(n):
+                ct=end-(n-1-i)*ms
+                rows.append([ct-ms+1,"100",("140" if i==n-75 else "120" if i==n-25 else "110" if i==n-5 else "102"),("90" if i==n-1 else "99"),
+                             "100","10",ct,"1000","20","5","500","0"])
+            route.fulfill(json=rows,headers=headers)
+        page.route("https://fapi.binance.com/fapi/v1/klines?**",klines)
+        # Scan real fixture candles first; inject one simultaneous quote at the
+        # execution boundary so real runner timing cannot age it out.
+        page.route("https://fapi.binance.com/fapi/v1/ticker/bookTicker",
+                   lambda r:r.fulfill(json=[],headers=headers))
+        page.goto(URL)
+        page.evaluate("workspaceTest.setDockPanel('scan',true)")
+        page.select_option("#scan-bar-exchange","bnf")
+        page.select_option("#scan-bar-bot","AVWAP-3X")
+        tap=lambda selector: page.locator(selector).click() if mode=="desktop" else page.locator(selector).tap()
+        tap("#scanAlarmCreateBtn")
+        expect(page.locator("#scanAlarmNameModal")).to_be_visible()
+        page.fill("#scanAlarmNameInput","İlk bağımsız alarm")
+        page.fill("#scNmAv3Len1","8")
+        page.fill("#scNmAv3Fee","0")
+        page.select_option("#scNmAv3TpMode","pure")
+        tap('[data-scnm-tab="ayarlar"]')
+        page.uncheck("#scNmSound")
+        page.uncheck("#scNmDesk")
+        page.check("#scNmPop")
+        expect(page.locator("#scNmHook")).not_to_be_visible()
+        tap("#scanAlarmNameSave")
+        expect(page.locator("#scanAlarmNameModal")).not_to_be_visible()
+        page.wait_for_function("""() => pcRadarAlarmBridge.list()[0]?.allBotHits?.[0]?.sym==='ALARMCARDUSDT.P'""")
+        assert page.evaluate("""() => {
+          const a=pcRadarAlarmBridge.list()[0],h=a.allBotHits[0];
+          return a.avwap3xCfg.len1===8 && a.avwap3xCfg.feePct===0 && a.avwap3xCfg.tpMode==='pure' &&
+            a.notify.sound===false && a.notify.pop===true && h.avwap3xEval.shortReady===true;
+        }"""),mode
+        page.evaluate("""() => {
+          const a=pcRadarAlarmBridge.list()[0],now=Date.now();
+          const quote={venue:'usd-m',bid:100,ask:100.1,receivedAt:now,exchangeAt:now-10};
+          testApplyRadarAlarmHits(a,a.allBotHits,new Map([['ALARMCARDUSDT.P',quote]]));
+        }""")
+        page.wait_for_function("""() => {
+          const a=pcRadarAlarmBridge.list()[0], t=workspaceTest.state.journal.find(t=>t.sym==='ALARMCARDUSDT.P');
+          return a?.avwap3xCfg.len1===8 && a.avwap3xCfg.feePct===0 && a.tf==='30d' &&
+            t?.radarAlarmId===a.id && t.avwap3xStrategy.len1===8 &&
+            t.tp1===null && t.tp2===null && t.avwapFeeFrac===0;
+        }""",timeout=20000)
+        expect(page.locator("#alertPop")).to_contain_text("AVWAP-3XG Test Et")
+        tap("#apCloseBtn")
+        tap("#scanAlarmsGrid [data-al-act=edit]")
+        expect(page.locator("#pcRadarAlarmEditDlg")).to_be_visible()
+        expect(page.locator("#pcRaeAv3Len1")).to_have_value("8")
+        expect(page.locator("#pcRaeAv3Fee")).to_have_value("0")
+        expect(page.locator("#pcRaeSound")).not_to_be_checked()
+        expect(page.locator("#pcRaeDesk")).not_to_be_checked()
+        page.fill("#pcRaeName","Düzenlenen bot")
+        page.fill("#pcRaeAv3Len1","2")
+        page.fill("#pcRaeAv3Fee","0.24")
+        page.select_option("#pcRaeAv3TpMode","net_2")
+        page.uncheck("#pcRaePop")
+        page.select_option("#pcRaeTone","chime")
+        page.select_option("#pcRaeDur","10")
+        tap("#pcRaeSaveBtn")
+        expect(page.locator("#pcRadarAlarmEditDlg")).not_to_be_visible()
+        expect(page.locator("#scanAlarmsGrid")).to_contain_text("Düzenlenen bot")
+        page.wait_for_function("""() => pcRadarAlarmBridge.list()[0].allBotHits?.[0]?.avwap3xEval?.h1Vis===false""",timeout=25000)
+        assert page.evaluate("""() => {
+          const a=pcRadarAlarmBridge.list()[0],t=workspaceTest.state.journal.find(t=>t.sym==='ALARMCARDUSDT.P');
+          return a.avwap3xCfg.len1===2 && a.avwap3xCfg.feePct===.24 && a.avwap3xCfg.tpMode==='net_2' &&
+            a.notify.pop===false && a.notify.tone==='chime' && a.notify.dur===10 && t.avwap3xStrategy.len1===8 && t.tp1===null;
+        }"""),mode
+        tap("#scanAlarmCreateBtn")
+        expect(page.locator("#scNmAv3Len1")).to_have_value("17")
+        expect(page.locator("#scNmAv3Fee")).to_have_value("0.1")
+        tap("#scanAlarmNameCancel")
+        tap("#scanAlarmsGrid [data-al-act=edit]")
+        page.select_option("#pcRaeStatus","paused")
+        tap("#pcRaeSaveBtn")
+        expect(page.locator("#pcRadarAlarmEditDlg")).not_to_be_visible()
+        page.reload(wait_until="domcontentloaded")
+        assert page.evaluate("""() => {const a=pcRadarAlarmBridge.list()[0];
+            return a.name==='Düzenlenen bot' && !a.active && a.avwap3xCfg.tpMode==='net_2' && !a.notify.pop}"""),mode
+        assert not errors,errors
+        page.context.close()
+    print("PASS desktop and iPhone create/apply/edit/rescan/reopen, own exit settings, alarm routing preferences and preserved open trade")
+
+
 def run(browser, devices):
+    radar_alarm_cards_save_and_apply(browser, devices)
     news_popup_holds_on_hover(browser, devices)
     floating_drawing_toolbar(browser, devices)
     mobile_reopen_session(browser, devices)

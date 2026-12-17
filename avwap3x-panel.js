@@ -136,6 +136,29 @@
     });
   }
 
+  const strategyModes = ['protected','pure','net_1','net_2','net_5','tp1_1_pure'];
+  function strategy(raw = {}, fallback = {}) {
+    raw ||= {};
+    const n = (key, lo, hi, def) => bounded(raw[key], lo, hi, bounded(fallback[key],lo,hi,def));
+    return {
+      len1: Math.round(n('len1',2,150,17)), len2: Math.round(n('len2',2,150,50)), len3: Math.round(n('len3',2,150,100)),
+      feePct: n('feePct',0,1,.1),
+      tpMode: strategyModes.includes(raw.tpMode) ? raw.tpMode :
+        (strategyModes.includes(fallback.tpMode) ? fallback.tpMode : 'protected')
+    };
+  }
+  function strategyTargets(fill, side, priceStep, plan) {
+    const mode = plan?.avwapTpMode;
+    if (!strategyModes.includes(mode) || mode === 'protected') return undefined;
+    if (mode === 'pure') return {tp1:null,tp2:null};
+    const netPct = ({net_1:1,net_2:2,net_5:5,tp1_1_pure:1})[mode];
+    const fee = Number.isFinite(plan.avwapFeeFrac) ? plan.avwapFeeFrac : .001;
+    const signedTarget = fill * (1 + (side === 'SHORT' ? -1 : 1) * (netPct/100 + fee));
+    const tick = signedTarget / priceStep;
+    const rounded = Number(((side === 'SHORT' ? Math.floor(tick+1e-6) : Math.ceil(tick-1e-6))*priceStep).toPrecision(14));
+    if (!(rounded > 0 && (side === 'SHORT' ? rounded < fill : rounded > fill))) return null;
+    return {tp1:rounded,tp2:null};
+  }
   function levels(entry, side, plan, number) {
     const short = side === 'SHORT';
     const stop = number(plan?.sl), tp1 = number(plan?.tp1), tp2 = number(plan?.tp2);
@@ -159,11 +182,12 @@
     if (fill === null || !Number.isFinite(signal) || !(signal > 0) ||
         Math.abs(fill - signal) / signal > .025 || !canOpen(rows, sym, now)) return null;
     const targets = levels(fill, side, plan, number);
-    return targets ? { fill, ...targets } : null;
+    const selected = strategyTargets(fill, side, fill < 1 ? 1e-8 : 1e-4, plan);
+    return targets && selected !== null ? { fill, ...targets, ...selected } : null;
   }
 
   globalThis.PusulaAvwap3xSim = Object.freeze({
-    key, price, readQuotes, canOpen, entry, label, defaults, settings, summary, budget, size, isUsdtPerpetual, frameKey, flowDeltas, rank,
+    key, price, readQuotes, canOpen, entry, label, defaults, settings, strategy, summary, budget, size, isUsdtPerpetual, frameKey, flowDeltas, rank,
     // Older open tabs may still request this script with the previous cache version.
     maxPerScan: defaults.maxPerScan, notional: defaults.margin
   });
