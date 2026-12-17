@@ -57,7 +57,7 @@ window.PusulaAccountWorkspace = (() => {
   // Reporting follows the last confirmed cloud revision on both devices, even
   // while another workspace field waits for conflict resolution or a safe reload.
   let journalRevision=null, journalReport=null, testRows=null;
-  let pilotResult=null,pilotComparison=null,pilotBusy=false,pilotError='';
+  let pilotResult=null,pilotComparison=null,pilotBusy=false,pilotError='',pilotLastFetch=0;
   function acceptJournal(snapshot,rev,notify=true) {
     if (rev===journalRevision) return;
     const chart=JSON.parse(snapshot?.[chartKey]||'{}',(key,value)=>
@@ -447,7 +447,11 @@ window.PusulaAccountWorkspace = (() => {
     renderBotState(); updateBotStatus();
     sync(active()?'auto':'open');
     clearInterval(checker);
-    checker=setInterval(()=>{ if (active() && !document.hidden && navigator.onLine) sync(); },8000);
+    checker=setInterval(()=>{
+      if (active() && !document.hidden && navigator.onLine) sync();
+      if (currentPilotVisible() && !pilotComparison && pilotResult?.state==='running' && Date.now()-pilotLastFetch>=30000)
+        pilotControl();
+    },8000);
   }
   function close() {
     identity=null;
@@ -518,7 +522,7 @@ window.PusulaAccountWorkspace = (() => {
     const action={status:'workspacePilotStatus',start:'workspacePilotStart',compare:'workspacePilotCompare',stop:'workspacePilotStop'}[mode];
     if (!action) return;
     const current=identity;
-    pilotBusy=true; pilotError=''; renderPilot();
+    pilotBusy=true; pilotError=''; pilotLastFetch=Date.now(); renderPilot();
     try {
       const data=await request(action);
       if (identity===current) { pilotResult=data.pilot; pilotComparison=data.comparison||null; }
@@ -529,10 +533,8 @@ window.PusulaAccountWorkspace = (() => {
   document.addEventListener('toggle',event=>{
     if (event.target.id==='accountExitPilot' && event.target.open) pilotControl();
   },true);
-  setInterval(()=>{
-    const panel=document.getElementById('accountExitPilot');
-    if (panel?.open && !document.hidden && !pilotComparison && pilotResult?.state==='running') pilotControl();
-  },30000);
+  const currentPilotVisible=()=>identity?.exitPilot && !document.hidden &&
+    document.getElementById('accountExitPilot')?.open;
   function markup() {
     return `<div class="prof-card" id="accountWorkspaceCard">
       <strong>Bulut çalışma alanı</strong>
