@@ -1669,9 +1669,14 @@ def phone_avwap_test_runner(browser, devices):
     phone.select_option("#j-test-device","mobile")
     expect(phone.locator("#j-list")).to_contain_text("MOBILETESTUSDT.P")
     phone.wait_for_function(open_test+".entryAt < Date.now()-5200")
+    phone.context.set_offline(True)
+    phone.wait_for_function("navigator.onLine===false")
     price[0]=130
+    assert phone.evaluate(open_test+".status")=="open"
+    phone.context.set_offline(False)
     phone.wait_for_function(open_test+".status==='closed' && "+open_test+".reason==='stop'",timeout=12000)
     assert phone.evaluate(open_test+".exit")==130.1
+    assert phone.evaluate(open_test+".avwap3xRecovery.action")=="stop"
     assert phone.evaluate("workspaceTest.state.journal.find(r=>r.id==='desktop_guard').status")=="open"
     desktop.wait_for_function("""() => {
       const rows=accountWorkspace.readJournalReport()?.rows || [];
@@ -1692,9 +1697,12 @@ def phone_avwap_test_runner(browser, devices):
     phone.select_option("#scAvwap3xgExchange","bnf")
     phone.tap("#scAvwap3xgMobileStart")
     expect(phone.locator("#scAvwap3xgStatus")).to_contain_text("Bu telefonda çalışıyor")
-    phone.evaluate("window.dispatchEvent(new Event('offline'))")
+    phone.context.set_offline(True)
     expect(phone.locator("#scAvwap3xgStatus")).to_contain_text("Bağlantı kesildi")
     expect(phone.locator("#scAvwapMobileScan")).to_be_disabled()
+    phone.context.set_offline(False)
+    expect(phone.locator("#scAvwapMobileScan")).to_be_enabled()
+    phone.tap("#scAvwap3xgStop")
     expect(desktop.locator("#scAvwapMobileSync")).to_have_text("Mobil: Durdu",timeout=18000)
     desktop.evaluate("workspaceTest.setDockPanel('scan',true)")
     desktop.click("#scAvwap3xPerfBtn")
@@ -1704,6 +1712,22 @@ def phone_avwap_test_runner(browser, devices):
     expect(phone.locator("#scAvwapDesktopSync")).to_have_text(re.compile("Bilgisayar: (Taranıyor|Çalışıyor|Tarama başarısız)"),timeout=18000)
     desktop.click("#scAvwap3xgStop")
     expect(phone.locator("#scAvwapDesktopSync")).to_have_text("Bilgisayar: Durdu",timeout=18000)
+    desk_price=[100]
+    desktop.route("https://fapi.binance.com/fapi/v1/ticker/bookTicker",lambda route:route.fulfill(
+        json=[{"symbol":"MOBILETESTUSDT","bidPrice":str(desk_price[0]),"askPrice":str(desk_price[0]+.1),"time":int(time()*1000)}],headers=headers))
+    desk_row="workspaceTest.state.journal.find(r=>r.id==='desktop_guard')"
+    desktop.wait_for_function(desk_row+"?.avwap3xRecovery?.action==='hold'")
+    desktop.context.set_offline(True)
+    desktop.wait_for_function("navigator.onLine===false")
+    desk_price[0]=101
+    desktop.context.set_offline(False)
+    desktop.wait_for_function(desk_row+"?.avwap3xRecovery?.price===101.1")
+    assert desktop.evaluate(desk_row+".status")=="open"
+    desktop.context.set_offline(True)
+    desktop.wait_for_function("navigator.onLine===false")
+    desk_price[0]=130
+    desktop.context.set_offline(False)
+    desktop.wait_for_function(desk_row+"?.avwap3xRecovery?.action==='stop' && "+desk_row+".exit===130.1")
     errors=[error for error in errors if "Abort" not in error and "due to access control checks" not in error]
     assert not errors, errors
     phone.context.close(); desktop.context.close()
