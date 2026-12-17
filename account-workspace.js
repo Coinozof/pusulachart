@@ -669,7 +669,8 @@ window.PusulaAccountWorkspace = (() => {
     if (active() && document.hidden && !switching) try { saveTab(); } catch {}
   });
   // This device-local store is intentionally outside the workspace and backups.
-  // It remembers a revocable session, never a password, on mobile only.
+  // It remembers a revocable session, never a password, on trusted browser profiles.
+  // Keep the original mobile DB and logout marker to carry existing sessions forward.
   const rememberedKey='session', signedOutKey='pusula.mobile.signed-out.v1';
   function rememberBlocked() {
     try { return native().getItem(signedOutKey)==='1'; } catch { return false; }
@@ -683,8 +684,9 @@ window.PusulaAccountWorkspace = (() => {
   const validRemembered=value=>Boolean(value &&
     /^[a-z][a-z0-9_]{3,29}$/.test(value.handle) && /^[a-f0-9]{64}$/.test(value.token) &&
     Number.isSafeInteger(value.expires) && value.expires>Date.now());
+  const canRememberSession=()=>Boolean(window.indexedDB && window.isSecureContext);
   function deviceSessionStore(action,value,replace=false) {
-    if (!phone() || !window.indexedDB || !window.isSecureContext) return Promise.resolve(undefined);
+    if (!canRememberSession()) return Promise.resolve(undefined);
     return new Promise(resolve=>{
       let db,tx,done=false,result;
       const finish=output=>{
@@ -735,8 +737,8 @@ window.PusulaAccountWorkspace = (() => {
       } catch { finish(undefined); }
     });
   }
-  const mobileSession={
-    enabled:phone,
+  const deviceSession={
+    enabled:canRememberSession,
     blocked:rememberBlocked,
     read:()=>rememberBlocked()?Promise.resolve(null):deviceSessionStore('read'),
     async remember(value,replace=false) {
@@ -746,12 +748,13 @@ window.PusulaAccountWorkspace = (() => {
       return ok===true;
     },
     forget(value) {
-      if (!phone()) return Promise.resolve();
+      if (!canRememberSession()) return Promise.resolve();
       markSignedOut(true);
       return deviceSessionStore('forget',value);
     }
   };
-  return {storage,layoutsKey,active,dirty,markup,render,control,setIdentity,close,mobileSession,canApplyAutomatically(check){ idle=check; },setLiveAdapter(adapter){live=adapter;},
+  const mobileSession={...deviceSession,enabled:phone};
+  return {storage,layoutsKey,active,dirty,markup,render,control,setIdentity,close,deviceSession,mobileSession,canApplyAutomatically(check){ idle=check; },setLiveAdapter(adapter){live=adapter;},
     readJournalReport:()=>identity && active()?journalReport:null,
     removeJournalRows,
     archive,botMarkup,renderBotState,toggleBots,installBots,readTestJournal:()=>identity && active() && phone()?testRows:null,viewer:()=>active() && phone(),

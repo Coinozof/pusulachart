@@ -19223,7 +19223,7 @@ async function clearAccountSession() {
   accountMode = 'login';
   try { sessionStorage.removeItem(ACCOUNT_SESSION); } catch {}
   // Clear the remembered credential before close() can navigate away.
-  await accountWorkspace.mobileSession?.forget(previous);
+  await accountWorkspace.deviceSession?.forget(previous);
   accountWorkspace.close();
 }
 
@@ -19298,9 +19298,9 @@ async function accountRequest(action,values={},quiet=false) {
         try { sessionStorage.setItem(ACCOUNT_SESSION,JSON.stringify(accountSession)); } catch {}
       }
       const authenticated=accountSession;
-      if (accountWorkspace.mobileSession?.enabled() && authenticated.token!==rememberedAccountToken) {
+      if (accountWorkspace.deviceSession?.enabled() && authenticated.token!==rememberedAccountToken) {
         const expires=data.devices.find(device=>device.current).expires;
-        const saved=await accountWorkspace.mobileSession.remember({...authenticated,expires},entering);
+        const saved=await accountWorkspace.deviceSession.remember({...authenticated,expires},entering);
         if (accountSession!==authenticated) return;
         if (saved) rememberedAccountToken=authenticated.token;
       }
@@ -19503,7 +19503,7 @@ $('#profStudioRoot').addEventListener('submit',event=>{
 });
 
 async function restoreAccountSession() {
-  const deviceSession=accountWorkspace.mobileSession;
+  const deviceSession=accountWorkspace.deviceSession;
   let tabSession;
   try { tabSession=JSON.parse(sessionStorage.getItem(ACCOUNT_SESSION)); } catch {}
   const valid=session=>session && /^[a-z][a-z0-9_]{3,29}$/.test(session.handle) && /^[a-f0-9]{64}$/.test(session.token);
