@@ -336,3 +336,18 @@ test('CZF-VWAP-MTF preserves chart AVWAP and uses confirmed prices from the sele
     assert.ok(numbers(sameTf,'Üst TF · #3 '+label+' AVWAP').every(v=>!Number.isFinite(v)));
   }
 });
+
+test('CZF-VWAP-FIB is a separate 21/55/89 study with no extra Fibonacci lines',()=>{
+  const id='p_czf_vwap_fib', item=catalog.find(item=>item.id===id);
+  assert.equal(item.name,'CZF-VWAP-FIB');
+  assert.equal(item.group,'priceaction');
+  const chart=prices(420),inputs={'VWAP / Nubia: Always show':true};
+  const fib=run(id,chart,{inputs});
+  const orig=run('p_czf_makine_rbb_vwap',chart,{inputs:{...inputs,'VWAP / #1 Length':21,'VWAP / #2 Length':55,'VWAP / #3 Length':89}});
+  const defaults=out=>[1,2,3].map(n=>out.inputs.find(field=>field.key==='VWAP / #'+n+' Length').def);
+  assert.deepEqual(defaults(fib),[21,55,89]);
+  assert.deepEqual(defaults(orig),[17,50,100]);
+  assert.deepEqual(fib.plots,orig.plots);
+  assert.deepEqual(fib.fills,orig.fills);
+  assert.deepEqual(fib.alertConds,orig.alertConds);
+});
