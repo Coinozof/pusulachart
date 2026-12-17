@@ -282,11 +282,11 @@ plot(f(close), "Value") // foo()
 });
 
 test('CZF-VWAP-MTF preserves chart AVWAP and uses confirmed prices from the selected higher timeframe',()=>{
-  const chart=Array.from({length:1800},(_,i)=>{
+  const pricesFor=step=>Array.from({length:1800},(_,i)=>{
     const c=100+14*Math.sin(i/23)+8*Math.cos(i/61);
-    return {...close(c,i,4*hour),h:c+1+(i%6)/3,l:c-1,v:80+i%17};
+    return {...close(c,i,step),h:c+1+(i%6)/3,l:c-1,v:80+i%17};
   });
-  const base=run('p_czf_makine_rbb_vwap',chart,{tf:'240',ext:()=>[]});
+  const chart=pricesFor(4*hour);
   const id='p_czf_vwap_mtf', item=catalog.find(item=>item.id===id);
   assert.equal(item.name,'CZF-VWAP-MTF');
   assert.equal(item.group,'priceaction');
@@ -297,9 +297,11 @@ test('CZF-VWAP-MTF preserves chart AVWAP and uses confirmed prices from the sele
     requested.push(tf);
     return tf===frame ? ref : [];
   }});
-  for(const [frame,step] of [['1D',24*hour],['720',12*hour]]){
-    const higher=aggregate(chart,step), out=runMtf(chart,'240',frame,higher);
-    const prefix=runMtf(chart.slice(0,-4),'240',frame,higher.slice(0,-1));
+  for(const [chartTf,frame,step] of [['240','1D',24*hour],['240','720',12*hour],['30','60',hour],['30','240',4*hour]]){
+    const rows=chartTf==='30'?pricesFor(hour/2):chart;
+    const base=run('p_czf_makine_rbb_vwap',rows,{tf:chartTf,ext:()=>[]});
+    const higher=aggregate(rows,step), out=runMtf(rows,chartTf,frame,higher);
+    const prefix=runMtf(rows.slice(0,-4),chartTf,frame,higher.slice(0,-1));
     for(const [label,side] of [['Highest','h'],['Lowest','l']]){
       same(numbers(out,'#3 '+label+' AVWAP'),numbers(base,'#3 '+label+' AVWAP'),label+' current chart');
       const raw=(index,window)=>{
@@ -314,7 +316,7 @@ test('CZF-VWAP-MTF preserves chart AVWAP and uses confirmed prices from the sele
       const title='Üst TF · #3 '+label+' AVWAP';
       const actual=numbers(out,title);
       assert.ok(actual.some(Number.isFinite),title);
-      const expected=chart.map(bar=>{
+      const expected=rows.map(bar=>{
         const i=Math.floor((bar.t-start)/step)-1;
         if(i<0)return NaN;
         const v=raw(i,100), compare=raw(i,50);
