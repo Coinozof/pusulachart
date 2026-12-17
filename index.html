@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt">
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612172114">
+<meta name="pusula-release" content="202612172124">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -4630,7 +4630,35 @@ header.top #studioData{display:none!important}
 #scBarGrid .sc-retired-bot-col,.sc-alarm-sum>.sc-g:nth-child(6),.sc-hit-row>.sc-g:nth-child(6){visibility:hidden;min-width:0;padding:0;border:0;overflow:hidden}
 #scanAlarmCreateBtn{font-size:9px;line-height:1.1;white-space:normal;height:27px}
 #scanProWrap{overflow-x:hidden}
-#scScanResults{overflow-x:auto;max-width:100%;margin-bottom:7px}
+#scScanResults{max-width:100%;margin-bottom:7px}
+
+#scanAlarmsGrid{min-width:0!important;display:grid;gap:4px;padding:4px 6px;box-sizing:border-box}
+.condition-scan{min-width:0;border:1px solid var(--line);border-radius:8px;background:var(--panel2)}
+.condition-scan-head{display:grid;grid-template-columns:30px minmax(0,1fr) auto 30px 30px;align-items:center;gap:4px;padding:4px 6px}
+.condition-scan-icon{display:grid;place-items:center;width:30px;height:30px;border:1px solid var(--line);border-radius:6px;color:var(--fg);background:var(--panel);cursor:pointer}
+.condition-scan-icon:hover{border-color:var(--accent)}
+.condition-scan-remove{color:var(--neg,#ef4444)}
+.condition-scan-summary{min-width:0;display:flex;align-items:baseline;gap:6px}
+.condition-scan-summary :is(strong,small){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.condition-scan-summary strong{font-size:12px;flex:none;max-width:48%}
+.condition-scan-summary small,.condition-scan-state{color:var(--muted);font-size:11px;min-width:0}
+.condition-scan-state[data-active="true"]{color:var(--pos,#047857)}
+.condition-scan-results{border-top:1px solid var(--line);padding:3px 8px}
+.condition-scan-results[hidden]{display:none}
+.condition-scan-results ul{margin:0;padding:0;list-style:none}
+.condition-scan-results li{display:grid;grid-template-columns:minmax(80px,1fr) minmax(0,2fr) minmax(40px,auto);align-items:center;gap:5px;padding:5px 0;font-size:11px}
+.condition-scan-results li+li{border-top:1px solid var(--line)}
+.condition-scan-results li>*{min-width:0;overflow-wrap:anywhere}
+.condition-scan-results .sc-sym-link{background:none;border:0;color:var(--accent);text-align:start;font-weight:700;padding:4px 0}
+.condition-scan-results p{margin:5px 0;color:var(--muted);font-size:11px}
+@media(max-width:767px){
+ .condition-scan-head{grid-template-columns:34px minmax(0,1fr) 34px 34px}
+ .condition-scan-summary{display:grid;gap:2px}
+ .condition-scan-summary strong{max-width:100%}
+ .condition-scan-icon{width:34px;height:36px}
+ .condition-scan-state{grid-column:2;grid-row:2}
+}
+
 #scAiStatusBar{display:grid;grid-template-columns:minmax(0,1fr)}
 #scBotRows{display:grid;gap:5px;min-width:0;width:100%}
 .radar-bot{background:var(--panel);border:1px solid var(--line);border-radius:8px;min-width:0}
@@ -33584,6 +33612,72 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     return list;
   }
 
+  function renderConditionScan(al) {
+    const status=al.active && !al.expired ? (radarInFlight.has(al.id) ? 'Taranıyor' : 'Etkin') : 'Durdu';
+    const results=sortAndFilterHits(al.hits || []);
+    const summary=[al.exchangeLabel,al.listLabel,al.tf ? shortTf(al.tf) : '',al.indShort,al.metricShort,al.dataShort,
+      al.spIndShort ? [al.spIndShort,al.spFn1Lbl,OP_LABELS[al.spOp]||al.spOp,al.spFn2Lbl].filter(Boolean).join(' ') : '']
+      .filter(Boolean).join(' · ');
+    const ic=(paths)=>`<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+    const current=al.active && !al.expired;
+    const id='scan-result-'+String(al.id).replace(/[^a-z0-9_-]/gi,'');
+    return `<section class="condition-scan" data-condition-id="${esc(al.id)}">
+      <header class="condition-scan-head">
+        <button type="button" class="condition-scan-icon" data-condition-act="expand"
+          aria-expanded="${Boolean(al.open)}" aria-controls="${esc(id)}" aria-label="${al.open ? 'Tarama sonuçlarını topla' : 'Tarama sonuçlarını aç'}" title="${al.open ? 'Sonuçları topla' : 'Sonuçları aç'}">${ic(al.open ? '<path d="M5 12h14"/>' : '<path d="M5 12h14m-7-7v14"/>')}</button>
+        <div class="condition-scan-summary">
+          <strong title="${esc(al.name)}">${esc(al.name)}</strong>
+          <small title="${esc(summary)}">${esc(summary)}</small>
+        </div>
+        <span class="condition-scan-state" data-active="${current}">${status} · ${results.length} eşleşme</span>
+        <button type="button" class="condition-scan-icon" data-condition-act="stop"
+          aria-label="${current ? 'Taramayı durdur' : 'Taramayı sürdür'}" title="${current ? 'Taramayı durdur' : 'Taramayı sürdür'}">${ic(current ? '<path d="M6 6h12v12H6z"/>' : '<path d="m8 5 12 7-12 7z"/>')}</button>
+        <button type="button" class="condition-scan-icon condition-scan-remove" data-condition-act="remove" aria-label="Taramayı temizle"
+          title="Taramayı temizle">${ic('<path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 3v6m4-6v6"/>')}</button>
+      </header>
+      <div id="${esc(id)}" class="condition-scan-results"${al.open ? '' : ' hidden'}>
+        ${results.length ? `<ul>${results.map(hit=>`<li><button type="button" class="sc-sym-link" data-alarm-sym="${esc(hit.sym)}" data-alarm-tf="${esc(hit.autoTfK || al.tf || '')}">${esc(hit.sym)}</button>
+          <span>${esc([hit.indText,hit.metricText,hit.dataText].filter(Boolean).join(' · '))}</span>
+          <span>${esc(hit.priceStr || '—')}</span></li>`).join('')}</ul>` : '<p>Bu koşulları sağlayan parite henüz yok.</p>'}
+      </div>
+    </section>`;
+  }
+
+  $('#scanAlarmsGrid')?.addEventListener('click',event=>{
+    const btn=event.target.closest('[data-condition-act]');
+    if (!btn) return;
+    const id=btn.closest('[data-condition-id]')?.dataset.conditionId;
+    const al=radarAlarms.find(x=>x.id===id && !x.bot);
+    if (!al) return;
+    const act=btn.dataset.conditionAct;
+    if (act==='remove') {
+      const next=radarAlarms.filter(x=>x!==al);
+      if (!saveRadarAlarms(next)) return;
+      radarAlarms=next;
+      radarRescanPending.delete(al.id);
+    } else if (act==='expand') {
+      const old=al.open;al.open=!old;
+      if (!saveRadarAlarms()) {al.open=old;return;}
+    } else if (act==='stop') {
+      const old=al.active,expired=al.expired,rev=al.scanRevision;
+      al.active=!old || expired;
+      if (al.active) al.expired=false;
+      al.scanRevision=(rev||0)+1;
+      if (!saveRadarAlarms()) {al.active=old;al.expired=expired;al.scanRevision=rev;return;}
+      radarRescanPending.delete(al.id);
+      if (al.active) {
+        if (radarInFlight.has(al.id)) radarRescanPending.add(al.id);
+        else void evaluateRadarAlarm(al);
+      }
+    }
+    renderRadarAlarms();
+    window.pcRefreshAlarmCenter?.();
+    if (act!=='remove') {
+      const again=alarmsGrid.querySelector('[data-condition-id="'+CSS.escape(id)+'"] [data-condition-act="'+act+'"]');
+      again?.focus({preventScroll:true});
+    }
+  });
+
   function renderRadarAlarms() {
     const isHitOpenedByBot = (h, alObj) => {
       if (!h || !h.sym) return false;
@@ -33595,7 +33689,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         normPairKey(r.sym) === symK && (!r.botTag || r.botTag === bTag)
       );
     };
-    const alarmCards = radarAlarms.map(al => {
+    const botAlarms = radarAlarms.filter(al=>al.bot);
+    const alarmCards = botAlarms.map(al => {
       const isBotAlarm = Boolean(al.bot || al.aiEnabled);
       const showScoredOnly = isBotAlarm && al.showScoredOnly === true; // Varsayılan olarak kapalı (false)
       const allPool = Array.isArray(al.allBotHits) && al.allBotHits.length
@@ -33724,12 +33819,13 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         <div class="sc-alarm-rows">${hitsHtml}</div>
       </div>`;
     });
-    alarmsGrid.innerHTML = alarmCards.filter((_,i)=>!radarAlarms[i].bot).join('') ||
-      '<div class="sc-empty-state">Henüz koşul taraması yok. Üst menüden koşulları seçip <b>Tarama Kur</b> seçeneğini kullanın.</div>';
+    const scanHtml = radarAlarms.filter(al=>!al.bot).map(renderConditionScan).join('') ||
+      '<div class="sc-empty-state">Henüz koşul taraması yok. Üst menüden koşulları seçip <b>Kur</b> seçeneğini kullanın.</div>';
+    if (alarmsGrid._lastMarkup!==scanHtml) {alarmsGrid._lastMarkup=scanHtml;alarmsGrid.innerHTML=scanHtml;}
     for (const section of $('#scBotRows')?.querySelectorAll('[data-radar-bot]') || []) {
       const key=section.dataset.radarBot;
       const admin=section.querySelector('.radar-bot-admin');
-      const cards=alarmCards.filter((_,i)=>radarAlarms[i].bot===key);
+      const cards=alarmCards.filter((_,i)=>botAlarms[i].bot===key);
       admin.hidden=!cards.length;
       const html=cards.join('');
       const body=admin.querySelector('.radar-bot-alarmcards');
@@ -39737,6 +39833,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   function applyRadarAlarmHits(al, hitsList, avwapQuotes = new Map()) {
     if (!al) return;
     if (al.scanOnly) {
+      if (!al.active) return;
       al.hits = hitsList || [];
       al.triggeredCount = al.hits.length;
       al.lastCheckAt = Date.now();
@@ -41421,7 +41518,10 @@ export default {
     }
     if (radarInFlight.get(al.id)) return; // Prevent overlapping scans on same alarm
     radarInFlight.set(al.id, Date.now());
+    const revision=al.scanRevision;
+    const scanRunning=()=>!al.scanOnly || (al.active && radarAlarms.includes(al) && al.scanRevision===revision);
     const isAvwap3xBot = al.bot === 'AVWAP-3X';
+    if (al.scanOnly) renderRadarAlarms();
     if (isAvwap3xBot) avwapLastScanStart.set(al, Date.now());
     const config = isAvwap3xBot ? (al.botSetupRisk || avwap3xgSettings()) : null;
     const isDefaultAlarm=al.useAvwap3xgDefaults || String(al.id || '').startsWith('ral_avwap3xg_default_');
@@ -41481,11 +41581,12 @@ export default {
       }
       let checked=0, withCandles=0;
       const scanCandidate = async (market) => {
+        if (!scanRunning()) return null;
         if (isAvwap3xBot && (!avwap3xgAllowed() || runEpoch!==avwap3xgRunEpoch)) return null;
         const frame = baseFrame;
         const barCount = isAvwap3xBot ? 150 : 90;
         const series = await loadMarketSeriesCached(market, frame, barCount, isAvwap3xBot);
-        if (!series?.bars?.length) return null;
+        if (!scanRunning() || !series?.bars?.length) return null;
         const last = latestConfirmedBarIndex(series.bars, frame);
         if (last < 2) return null;
         withCandles++;
@@ -41679,7 +41780,7 @@ export default {
       if (isAvwap3xBot && !alive()) return;
       const book = isAvwap3xBot && registeredSimAlarm(al) && al.active
         ? await PusulaAvwap3xSim.readQuotes(hits.map(h => h.sym), avwap3xgBookJson, Date.now, {entryScan:true}) : undefined;
-      if ((al.scanOnly ? radarAlarms.includes(al) : registeredSimAlarm(al)) && al.active && (!isAvwap3xBot || alive())) {
+      if ((al.scanOnly ? scanRunning() : registeredSimAlarm(al)) && al.active && (!isAvwap3xBot || alive())) {
         applyRadarAlarmHits(al, hits, book);
         if (isAvwap3xBot && markets.length) {
           const usdMCount=hits.filter(h=>PusulaAvwap3xSim.isUsdtPerpetual(h.sym)).length;
@@ -41701,6 +41802,7 @@ export default {
         else { avwapRadarScanStates.delete(al.id); refreshAvwapRadarWidgets(); }
       }
       radarInFlight.delete(al.id);
+      if (al.scanOnly && radarAlarms.includes(al)) renderRadarAlarms();
       if (radarRescanPending.delete(al.id)) {
         const latest=radarAlarms.find(row=>row.id===al.id);
         if (latest?.active && !latest.expired) setTimeout(()=>evaluateRadarAlarm(latest),0);
@@ -41873,7 +41975,7 @@ export default {
       quote: bot ? 'USDT' : elQuote?.value || '',
       createdAt: Date.now(),
       active: true,
-      open: true,
+      open: Boolean(bot),
       exchange: exVal || ((listRaw && listRaw !== '__catalog__') ? '' : 'binance_usdm'),
       exchangeLabel: exVal ? exLabel : ((listRaw && listRaw !== '__catalog__') ? 'Liste' : 'Binance USD-M'),
       exchangeShort: exVal ? exLabel.split(' ')[0] : ((listRaw && listRaw !== '__catalog__') ? 'Liste' : 'Binance'),
@@ -42029,7 +42131,7 @@ export default {
   });
 
   wrapEl.addEventListener('click', (e) => {
-    if (!e.target.closest('.sc-alarm-block,.radar-bot-results')) return;
+    if (!e.target.closest('.sc-alarm-block,.radar-bot-results,.condition-scan-results')) return;
     const hitAlBtn = e.target.closest('[data-hit-alarm-sym]');
     if (hitAlBtn) {
       e.preventDefault();
@@ -42551,7 +42653,7 @@ export default {
       dockEl.style.setProperty('--sc-columns-width',totalW + 'px');
     }
     if (gridEl) gridEl.style.minWidth = totalW + 'px';
-    if (alarmsGrid) alarmsGrid.style.minWidth = totalW + 'px';
+
     if (save) {
       try { appStorage.setItem(SCAN_COL_WIDTHS_KEY, JSON.stringify(colWidths)); } catch (_) {}
     }

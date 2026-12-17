@@ -1820,6 +1820,26 @@ def radar_scan_and_bot_rows_are_separate(browser, devices):
         page.click("#scanAlarmNameSave")
         expect(page.locator("#scanAlarmsGrid")).to_contain_text("Bağımsız tarama")
         assert page.evaluate("pcRadarAlarmBridge.list().length===1 && !pcRadarAlarmBridge.list()[0].bot && !pcRadarAlarmBridge.list()[0].aiEnabled")
+        scan=page.locator("#scanAlarmsGrid .condition-scan")
+        expand=scan.locator('[data-condition-act="expand"]')
+        expect(expand).to_have_attribute("aria-expanded","false")
+        page.evaluate("""() => {
+          const id=pcRadarAlarmBridge.list()[0].id;
+          pcNotifyRadarAlarmHits(id,[{sym:'SCANFIXTUREUSDT.P',autoTfK:'30d',priceStr:'123.45'}]);
+        }""")
+        expand.click()
+        expect(expand).to_have_attribute("aria-expanded","true")
+        expect(scan.locator(".condition-scan-results")).to_contain_text("SCANFIXTUREUSDT.P")
+        expand.click()
+        expect(scan.locator(".condition-scan-results")).not_to_be_visible()
+        scan.locator('[data-condition-act="stop"]').click()
+        expect(scan.locator(".condition-scan-state")).to_contain_text("Durdu")
+        page.evaluate("""() => {
+          const id=pcRadarAlarmBridge.list()[0].id;
+          pcNotifyRadarAlarmHits(id,[{sym:'LATEUSDT.P'}]);
+        }""")
+        expand.click()
+        expect(scan.locator(".condition-scan-results")).not_to_contain_text("LATEUSDT.P")
         bot=page.locator('[data-radar-bot="AVWAP-3X"]')
         bot.locator(".radar-bot-results > summary").click()
         rows=bot.locator(".radar-bot-table tbody tr")
@@ -1837,6 +1857,10 @@ def radar_scan_and_bot_rows_are_separate(browser, devices):
         assert page.evaluate("pcRadarAlarmBridge.list().some(a=>a.scanOnly && !a.bot)")
         expect(page.locator("#scanAlarmNameModal")).not_to_be_visible()
         assert bot.locator(".radar-bot-results").evaluate("(e)=>e.open")
+        scan.locator('[data-condition-act="remove"]').click()
+        expect(scan).to_have_count(0)
+        assert page.evaluate("pcRadarAlarmBridge.list().length===1 && pcRadarAlarmBridge.list()[0].bot==='AVWAP-3X'")
+        assert page.evaluate("workspaceTest.state.journal.length") == 3
         assert not errors,errors
         page.context.close()
     print("PASS independent Radar scans and bot settings, compact open/closed trade details at 320/390/1366px")
