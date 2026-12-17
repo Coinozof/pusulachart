@@ -4658,7 +4658,7 @@ header.top #studioData{display:none!important}
 .radar-bot-kur{grid-column:2}
 .radar-bot-stop{grid-column:3}
 .radar-bot-clear{grid-column:4}
-.radar-bot-head .radar-bot-clear{color:#b91c1c;border-color:color-mix(in srgb,#dc2626 48%,var(--line))}
+.radar-bot-head .radar-bot-clear{color:var(--neg,#ef4444);border-color:color-mix(in srgb,#dc2626 48%,var(--line))}
 .radar-bot-head .radar-bot-action:disabled{opacity:.55;cursor:default}
 .radar-bot-settings-footer{display:flex;justify-content:flex-end;padding:3px 0}
 .radar-bot-settings-footer .radar-bot-save{min-height:29px}
@@ -5286,7 +5286,7 @@ header.top #studioData{display:none!important}
               <div class="sc-cell r1 span4">ÖZEL KOŞUL</div>
               <!-- ROW 2: CONTROLS -->
               <div class="sc-cell r2" style="padding:0 3px">
-                <button type="button" id="scanAlarmCreateBtn" class="sc-alarm-kur-btn" title="Seçili koşullarla tarama kur; işlem açmaz">TARAMA KUR</button>
+                <button type="button" id="scanAlarmCreateBtn" class="sc-alarm-kur-btn" aria-label="Tarama kur" title="Seçili koşullarla tarama kur; işlem açmaz">KUR</button>
               </div>
               <div class="sc-cell r2" id="sc-dd-quote">
                 <select id="scan-bar-quote" aria-label="Para Birimi" title="Para birimi filtresi">
@@ -42509,7 +42509,7 @@ export default {
           const market=esc(tr.sym);
           const status='<span class="sc-badge '+(isOpen?'al':'neu')+'">'+(isOpen?'Açık':'Kapalı')+'</span>';
           const values=[`<button type="button" class="sc-ai-perf-btn" data-alarm-sym="${market}" data-alarm-tf="${esc(tr.tf || '')}">${market}</button>`,
-            esc(shortTf(tr.tf)),status,tr.side==='SHORT'?'Short':tr.side==='LONG'?'Long':'—',
+            esc(tr.tf==='30d' ? '30 dk' : shortTf(tr.tf)),status,tr.side==='SHORT'?'Short':tr.side==='LONG'?'Long':'—',
             formattedPrice(tr.entry),isOpen?'—':formattedPrice(tr.exit)];
           return '<tr>'+values.map((value,i)=>'<td data-label="'+cols[i]+'">'+value+'</td>').join('')+'</tr>';
         }).join('')}</tbody></table>`+(matched.length>visibleLimit
