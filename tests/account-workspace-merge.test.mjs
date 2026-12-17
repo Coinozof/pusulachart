@@ -45,11 +45,14 @@ test('an offline mobile tab shows its confirmed journal, not its unsent draft',(
       data:{[key]:JSON.stringify({journal:[open]})},base:{[key]:JSON.stringify({journal:[closed]})}}),
     pusula_account_session_v1:JSON.stringify({handle:'fixture',token:'a'.repeat(64)})
   };
-  const window={localStorage:{},sessionStorage:{getItem:k=>st[k]??null},addEventListener(){}};
+  const events=[];
+  const window={localStorage:{},sessionStorage:{getItem:k=>st[k]??null},addEventListener(){},dispatchEvent:e=>events.push(e.type)};
   runInContext(source,createContext({window,location:{hostname:'localhost'},navigator:{userAgent:'iPhone'},
-    document:{addEventListener(){},getElementById:()=>null},TextEncoder,AbortSignal,
+    document:{addEventListener(){},getElementById:()=>null},TextEncoder,AbortSignal,Event,
     setInterval:()=>1,clearInterval(){}, fetch:()=>new Promise(()=>{})}));
+  assert.deepEqual(events,[]);
   window.PusulaAccountWorkspace.setIdentity({id:'a'.repeat(32),handle:'fixture'},{token:'a'.repeat(64)},()=>{});
+  assert.deepEqual(events,['pusula-cloud-test-journal']);
   assert.deepEqual(JSON.parse(JSON.stringify(window.PusulaAccountWorkspace.readJournalReport().rows)),[closed]);
   assert.deepEqual(JSON.parse(window.PusulaAccountWorkspace.storage.getItem(key)).journal,[open]);
 });

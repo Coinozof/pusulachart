@@ -433,6 +433,8 @@ window.PusulaAccountWorkspace = (() => {
     }
     if (identity?.id===account.id && identity?.token===session.token) return;
     identity={id:account.id,handle:account.handle,token:session.token,expired};
+    // Cached data is revealed only after the matching account has authenticated.
+    if (active() && journalReport) window.dispatchEvent(new Event('pusula-cloud-test-journal'));
     botResult=null; botWarning=''; botAt=null;
     renderBotState(); updateBotStatus();
     sync(active()?'auto':'open');
