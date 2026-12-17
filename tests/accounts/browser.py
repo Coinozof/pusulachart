@@ -559,7 +559,7 @@ def mobile_radar_open_counts(browser, devices):
     phone.tap("#scAvwap3xPerfBtn")
     expect(phone.locator("#scAvwap3xgLeverage")).to_have_value("6")
     expect(phone.locator("#scAvwap3xgBalance")).to_have_value("1000")
-    expect(phone.locator("#scAvwap3xgScoreFloor")).to_have_value("95")
+    expect(phone.locator("#scAvwap3xgScoreFloor")).to_have_count(0)
     expect(phone.locator("#scAvwap3xgExchange")).to_have_value("bn")
     expect(phone.locator("#scAvwap3xgVolumeTop")).to_have_value("50")
     expect(phone.locator("#scAvwap3xgTotal")).to_have_text("1.350 USDT")
@@ -696,7 +696,7 @@ def compact_avwap_controls(browser):
     page.fill("#scAvwap3xgMargin","20")
     page.fill("#scAvwap3xgMaxOpen","5")
     page.fill("#scAvwap3xgMaxScan","2")
-    page.select_option("#scAvwap3xgScoreFloor","97")
+    expect(page.locator("#scAvwap3xgScoreFloor")).to_have_count(0)
     expect(page.locator("#scAvwap3xgSize")).to_have_text("200 USDT")
     expect(page.locator("#scAvwap3xgTotal")).to_have_text("1.000 USDT")
     expect(page.locator("#scAvwap3xgRiskPct")).to_have_text("%10")
@@ -726,7 +726,7 @@ def compact_avwap_controls(browser):
     expect(page.locator("#scAvwap3xgStatus")).to_have_text("Çalışıyor")
     assert page.evaluate("pcRadarAlarmBridge.list().filter(a=>a.bot==='AVWAP-3X').length")==1
     page.context.close()
-    print("PASS compact AVWAP-3XG sizing, risk, score floor, functional Start/Stop and no duplicate alarms")
+    print("PASS compact AVWAP-3XG sizing, risk, ranking without score floor, functional Start/Stop and no duplicate alarms")
 
 
 

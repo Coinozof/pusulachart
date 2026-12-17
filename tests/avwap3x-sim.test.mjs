@@ -39,7 +39,7 @@ test('fills use the right side of a current quote and reject invalid time', () =
   assert.equal(sim.price(quote({ receivedAt: now - 6000 }), 'SHORT', true, now), null);
 });
 
-test('preserves single position, 60s cooldown and 2.5% drift guard', () => {
+test('preserves single position and 60s cooldown without a price-distance veto', () => {
   const open = (rows = [], q = quote(), signal = 100, plan = {}) =>
     sim.entry(rows, 'BTCUSDT.P', 'LONG', q, signal, plan, asNumber, now);
   assert.equal(sim.defaults.maxPerScan, 12);
@@ -48,7 +48,7 @@ test('preserves single position, 60s cooldown and 2.5% drift guard', () => {
   assert.equal(open([{ sym: 'BTCUSDT.P', status: 'open', side: 'SHORT' }]), null);
   assert.equal(open([{ sym: 'BTCUSDT.P', status: 'closed', source: 'ai_sim', t: now - 59000 }]), null);
   assert.equal(open([{ sym: 'BTCUSDT', status: 'open' }]).fill, 101);
-  assert.equal(open([], quote(), 95), null);
+  assert.equal(open([], quote(), 95).fill, 101);
   assert.equal(open([], null), null);
   const plan = open([], quote(), 100, { tp1: 110, tp2: 102, sl: 105 });
   assert.ok(plan.stop < plan.fill && plan.fill < plan.tp1 && plan.tp1 < plan.tp2);
@@ -174,7 +174,7 @@ test('journal shows one position sized by margin × leverage; Spot and insuffici
   assert.equal(short.avwap3xLeverage,5);
   assert.equal(short.value,150);
   assert.equal(short.qty,150/100);
-  assert.equal(short.avwap3xAiScore,98);
+  assert.equal(short.avwap3xAiScore,sim.proximity(100,100.25).score);
   assert.equal(open('SOLUSDT.P','AL'),null);
 });
 
@@ -200,17 +200,15 @@ test('the actual radar ranks the closest adjusted score before a higher base sco
 });
 
 
-test('the selected floor is checked even when a caller tries to open directly; stopping blocks new entries', () => {
+test('low proximity does not veto a fresh 3/3 entry, but stopping still blocks it', () => {
   const env=harness([],false,{scoreFloor:97});
-  const open=score=>env.window.pcOpenAiSimTrade({sym:'SOLUSDT.P',signalClose:100,...qualityFixture},
-    {score,confidence:95,decision:'AL'},{bot:'AVWAP-3X'},entryQuote());
-  assert.equal(open(96.99),null);
+  const open=()=>env.window.pcOpenAiSimTrade({sym:'SOLUSDT.P',signalClose:100,
+    avwap3xEval:{l3Val:90}},{score:15,confidence:95,decision:'AL'},{bot:'AVWAP-3X'},entryQuote());
   env.avwap3xgAllowed=()=>false;
-  assert.equal(open(99),null);
+  assert.equal(open(),null);
   env.avwap3xgAllowed=()=>true;
-  assert.equal(open(97).avwap3xAiScore,97);
+  assert.ok(open().avwap3xAiScore<20);
 });
-
 test('independent strategy overrides include zero commission and actual net target modes', () => {
   const a=sim.strategy({len1:8,len2:18,feePct:0,tpMode:'net_2'});
   const b=sim.strategy({len1:30,feePct:.24,tpMode:'pure'});
@@ -323,37 +321,18 @@ test('a failed market read or long silent feed both start recovery, independentl
   assert.equal(tracker.observe(a,quote({exchangeAt:now+145,receivedAt:now+180}),now+200),'recovery');
 });
 
-test('entry quote quality scales from +2 to -2 symmetrically and rejects both sides beyond the line limit', () => {
+test('proximity separates all distances while only fresh executable USD-M quotes are valid', () => {
   for (const side of ['LONG','SHORT']) {
     const fill=side==='LONG'?100.1:100;
-    const dir=side==='LONG'?-1:1;
-    const q=(line)=>sim.entryQuality({quote:entryQuote(),side,signal:100,line,atr:1,score:92,now});
-    for (const [distance,points] of [[0,2],[.125,1],[.25,0],[.375,-1],[.5,-2]]) {
-      assert.equal(q(fill+dir*distance).points,points);
-      assert.equal(q(fill+dir*distance).ok,true);
-    }
-    assert.equal(q(fill+dir*.501).reason,'distance');
+    const q=(line,quote=entryQuote())=>sim.entryQuality({quote,side,line,now});
+    assert.equal(q(fill).score,100);
+    assert.ok(q(fill+1).score>q(fill+5).score);
+    assert.ok(q(fill+10).ok);
+    assert.ok(q(fill+2,quote()).ok); // spread is not an extra entry condition
+    assert.equal(q(fill,entryQuote({exchangeAt:now-5100})).reason,'quote');
+    assert.equal(q(null).reason,'line');
   }
 });
-test('entry quality rejects wide, chased or stale fills and a missing ATR', () => {
-  const q=(ov)=>sim.entryQuality({quote:entryQuote(),side:'LONG',signal:100,line:100,atr:1,score:92,now,...ov});
-  assert.equal(q({quote:quote()}).reason,'spread');
-  assert.equal(q({signal:99.5,line:100.1}).reason,'chase');
-  assert.equal(q({side:'SHORT',signal:100.6}).reason,'chase');
-  assert.equal(q({quote:entryQuote({exchangeAt:now-5100})}).reason,'quote');
-  assert.equal(q({atr:null}).reason,'atr');
-  assert.equal(q({line:null}).reason,'line');
-  assert.deepEqual(q({quote:null,atr:null}).issues,['quote','atr']);
-  assert.equal(q({atr:10,line:99.2}).reason,'distance');
-});
-test('ATR uses consecutive closed 30-minute candles and resets across gaps', () => {
-  const points=Array.from({length:20},(_,i)=>({t:now+i*1800000,h:101,l:99,c:100,confirmed:true}));
-  assert.equal(sim.entryAtr(points),2);
-  assert.equal(sim.entryAtr(points.slice(0,14)),null);
-  assert.equal(sim.entryAtr([...points.slice(0,19),{...points[19],confirmed:false}]),null);
-  assert.equal(sim.entryAtr([...points.slice(0,19),{...points[19],t:points[19].t+1800000}]),null);
-});
-
 test('entry scan waits up to eight seconds without loosening the exchange age or exit request budget', async () => {
   async function check(delay, exchangeAge, entryScan, expectedBudget) {
     let time=now;
