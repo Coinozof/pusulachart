@@ -43,7 +43,7 @@ def authenticate(page, handle, password, register=False):
         || localStorage.getItem('pusulachart_accounts_v1')""")
 
 
-def instrument_chart(page, alarm_fixture=False):
+def instrument_chart(page, alarm_fixture=False, mtf_fixture=False):
     source = (Path(__file__).resolve().parents[2] / "index.html").read_text()
     marker = "accountWorkspace.canApplyAutomatically(()=>"
     index = source.index(marker)
@@ -51,6 +51,8 @@ def instrument_chart(page, alarm_fixture=False):
       writeChartPreset,chartPresetKey,capturePreset,readChartPresets,CHART_STATE_STORAGE,
       archiveBacktest,sealBacktestReport,readBacktestArchive,backtestReportFormat,backtestEngineVersion,setDockPanel};
 """
+    if mtf_fixture:
+        helpers += "window.mtfTest={state,pineChartResults,openIndicatorSettings};"
     html = source[:index] + helpers + source[index:]
     if alarm_fixture:
         marker = "  // Two-Stage Parallel Scanner"
@@ -1348,7 +1350,84 @@ def radar_alarm_cards_save_and_apply(browser, devices):
     print("PASS desktop and iPhone create/apply/edit/rescan/reopen, own exit settings, alarm routing preferences and preserved open trade")
 
 
+def czf_mtf_library(browser, devices):
+    from math import cos, sin
+    from time import time
+    from urllib.parse import urlsplit, parse_qs
+    day=86400000
+    epoch=int(time()*1000)//day*day-299*day
+    chart=[]
+    for i in range(1800):
+        c=100+14*sin(i/23)+8*cos(i/61)
+        chart.append([epoch+i*day//6,c+.2,c+1+(i%6)/3,c-1,c,80+i%17])
+    daily=[[group[0][0],group[0][1],max(r[2] for r in group),min(r[3] for r in group),
+            group[-1][4],sum(r[5] for r in group)] for group in [chart[i:i+6] for i in range(0,len(chart),6)]]
+    def market(route):
+        query=parse_qs(urlsplit(route.request.url).query)
+        step, rows = {"4h":(day//6,chart),"1d":(day,daily)}.get(query.get("interval",[""])[0],(0,[]))
+        end=int(query.get("endTime",[str(2**53-1)])[0])
+        limit=int(query.get("limit",["1000"])[0])
+        data=[[t,str(o),str(h),str(l),str(c),str(v),t+step-1,str(c*v),20,"40","4000","0"]
+              for t,o,h,l,c,v in rows if t<=end][-limit:]
+        route.fulfill(json=data,headers={"access-control-allow-origin":"*"})
+    selector='#libMain [data-id="p_czf_vwap_mtf"] .lib-nm'
+    for opts in ({"viewport":{"width":1366,"height":820}},devices["iPhone 13"]):
+        mobile=opts.get("is_mobile",False)
+        page=browser.new_page(**opts,locale="tr-TR")
+        page.set_default_timeout(18000)
+        page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
+        page.route("https://fapi.binance.com/fapi/v1/klines?**",market)
+        page.route_web_socket("**/*",lambda ws:None)
+        page.add_init_script("""if(!localStorage.getItem('pusula_terminal_v5')){
+          localStorage.setItem('pusula_terminal_v5',JSON.stringify({symKey:'BTCUSDT.P',tfKey:'4s'}));
+        }""")
+        instrument_chart(page,mtf_fixture=True)
+        page.goto(URL,wait_until="domcontentloaded")
+        def open_library():
+            if mobile:
+                page.tap("#pcMobToolsMidBtn")
+                page.tap('[data-mtool5="ind"]')
+            else:
+                page.click("#openIndModalBtn")
+        open_library()
+        page.fill("#libQ","CZF-VWAP-MTF")
+        indicator=page.locator(selector)
+        expect(indicator).to_have_count(1)
+        expect(indicator).to_contain_text("CZF-VWAP-MTF")
+        expect(indicator).to_have_attribute("aria-pressed","false")
+        indicator.tap() if mobile else indicator.click()
+        expect(indicator).to_have_attribute("aria-pressed","true")
+        page.click("#libClose")
+        page.wait_for_function("""() => {
+          const inst=mtfTest.state.lib.act.find(i=>i.id==='p_czf_vwap_mtf');
+          const out=inst && mtfTest.pineChartResults.get(inst.uid)?.out;
+          return ['Highest','Lowest'].every(side=>out?.plots.find(p=>p.title==='Üst TF · #3 '+side+' AVWAP')?.v.some(Number.isFinite));
+        }""",timeout=30000)
+        if not mobile:
+            page.evaluate("""() => mtfTest.openIndicatorSettings('pine:'+mtfTest.state.lib.act.find(i=>i.id==='p_czf_vwap_mtf').uid)""")
+            tf=page.locator('#indPanelInputs input[aria-label="Üst zaman dilimi"]')
+            expect(tf).to_have_value("1D")
+            tf.fill("240")
+            page.click(".indicator-confirm")
+            page.wait_for_function("""() => {
+              const inst=mtfTest.state.lib.act.find(i=>i.id==='p_czf_vwap_mtf');
+              const plots=mtfTest.pineChartResults.get(inst.uid)?.out?.plots.filter(p=>p.title.startsWith('Üst TF · #3'));
+              return plots?.length===2 && plots.every(p=>!p.v.some(Number.isFinite));
+            }""")
+        page.reload(wait_until="domcontentloaded")
+        open_library()
+        page.fill("#libQ","CZF-VWAP-MTF")
+        expect(indicator).to_have_attribute("aria-pressed","true")
+        page.fill("#libQ","")
+        page.click('#libCats [data-g="gostergeler"]')
+        expect(indicator).to_have_count(1)
+        expect(page.locator('#libMain [data-id="p_czf_makine_rbb_vwap"]')).to_have_count(1)
+        page.context.close()
+    print("PASS CZF-VWAP-MTF in desktop and iPhone indicator library; both daily plots, settings, reload and original entry")
+
+
 def run(browser, devices):
+    czf_mtf_library(browser, devices)
     radar_alarm_cards_save_and_apply(browser, devices)
     news_popup_holds_on_hover(browser, devices)
     floating_drawing_toolbar(browser, devices)
