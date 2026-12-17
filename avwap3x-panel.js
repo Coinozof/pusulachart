@@ -126,6 +126,50 @@
     return quotes;
   }
 
+  // In Test Et, cross the saved active stop or profit boundary at the first
+  // executable price after a gap. At an exact touch the boundary is reached.
+  function recoveryExit(row, value) {
+    const level=n=>Number.isFinite(n) && n>0 ? n : null;
+    if (level(value)===null || !['LONG','SHORT'].includes(row?.side)) return null;
+    const short=row.side==='SHORT', stop=level(row.stop);
+    const profit=row.tp1Taken
+      ? (row.avwapTpMode==='tp1_1_pure' ? null : level(row.target) ?? level(row.tp2))
+      : level(row.target) ?? level(row.tp1) ?? level(row.tp2);
+    if (stop!==null && (short ? value>=stop : value<=stop)) return {reason:'stop',level:stop};
+    if (profit!==null && (short ? value<=profit : value>=profit)) return {reason:'target',level:profit};
+    return null;
+  }
+  function createRecoveryWatch(gapMs=12000) {
+    const seen=new Map();
+    const stateFor=row=>{
+      if (!seen.has(row.id)) seen.set(row.id,{quoteAt:row.avwap3xEntryQuote?.exchangeAt ?? -Infinity,observedAt:null,gapAt:null});
+      return seen.get(row.id);
+    };
+    return Object.freeze({
+      open(row,quote){seen.set(row.id,{quoteAt:quote.exchangeAt,observedAt:quote.receivedAt,gapAt:null});},
+      gap(row,at){const entry=stateFor(row); entry.gapAt??=at;},
+      prune(rows){const ids=new Set(rows.map(row=>row.id));for(const id of seen.keys()) if (!ids.has(id)) seen.delete(id);},
+      observe(row,quote,now) {
+        const value=price(quote,row.side,false,now);
+        if (quote?.venue!=='usd-m' || !Number.isFinite(value) || value<=0 || !Number.isFinite(quote.receivedAt) ||
+            !Number.isFinite(quote.bid) || !Number.isFinite(quote.ask) || !(quote.bid>0 && quote.ask>=quote.bid)) return 'wait';
+        const entry=stateFor(row);
+        if (entry.observedAt!==null && now-entry.observedAt>=gapMs) entry.gapAt??=entry.observedAt+gapMs;
+        if (quote.exchangeAt<=entry.quoteAt || (entry.gapAt!==null && quote.exchangeAt<entry.gapAt)) return 'wait';
+        const recovered=entry.gapAt!==null || entry.observedAt===null;
+        entry.quoteAt=quote.exchangeAt;
+        entry.observedAt=quote.receivedAt;
+        entry.gapAt=null;
+        return recovered?'recovery':'live';
+      },
+      waiting(row,now) {
+        const entry=seen.get(row.id);
+        return !entry || entry.gapAt!==null || entry.observedAt===null || now-entry.observedAt>=gapMs;
+      },
+      clear(){seen.clear();}
+    });
+  }
+
   function canOpen(rows, sym, now) {
     return !rows.some(row => {
       if (!row || key(row.sym) !== sym) return false;
@@ -214,7 +258,7 @@
   }
 
   globalThis.PusulaAvwap3xSim = Object.freeze({
-    key, price, readQuotes, createPriceWatch, canOpen, entry, label, defaults, settings, strategy, summary, budget, size, isUsdtPerpetual, frameKey, flowDeltas, rank,
+    key, price, readQuotes, createPriceWatch, createRecoveryWatch, recoveryExit, canOpen, entry, label, defaults, settings, strategy, summary, budget, size, isUsdtPerpetual, frameKey, flowDeltas, rank,
     // Older open tabs may still request this script with the previous cache version.
     maxPerScan: defaults.maxPerScan, notional: defaults.margin
   });

@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt">
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612171424">
+<meta name="pusula-release" content="202612171523">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -9533,7 +9533,7 @@ function* paintPineSteps(ctx,out,X){
 
 </script>
 <script src="./account-workspace.js?v=mobile-test-1"></script>
-<script src="./avwap3x-panel.js?v=5"></script>
+<script src="./avwap3x-panel.js?v=6"></script>
 <script src="./avwap3x-universe.js?v=1"></script>
 <script>
 // Standalone HTML exports must still function if the companion script is absent.
@@ -38106,7 +38106,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   const isPhoneUI=()=>Boolean(accountWorkspace.mobileSession?.enabled());
   const isAvwapPhone=()=>accountWorkspace.viewer();
   let mobileAvwap=null, mobileStarting=false, mobileUnlock=null, mobileKey=null;
-  const mobilePriceContinuity=new Map();
+  const avwapRecovery=PusulaAvwap3xSim.createRecoveryWatch();
+  let avwapConnectionEpoch=0;
   let runtimeStates={},runtimeBusy=false,runtimePending=false,runtimeGeneration=0,lastRuntimePhase=null;
   const phaseNames={running:'Çalışıyor',scanning:'Taranıyor',stopped:'Durdu',blocked:'Tarama başarısız',
     stale:'Son bildirim güncel değil',unknown:'Henüz bildirim yok'};
@@ -38168,20 +38169,6 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   const avwapRiskDraft=()=>state[avwapRiskField()] || state.avwap3xgRisk;
   const avwap3xgSettings = () => mobileAvwap?.mobileSettings || avwap3xgConfig(avwapRiskDraft());
   window.pcMobileAvwapRows=()=>isAvwapPhone() ? state.journal.filter(ownedMobileRow) : [];
-  // After a gap, do not fabricate a historical fill. A fresh in-range observation
-  // is required to arm stops/targets again. Continuity is local to this run.
-  function mobilePriceArmed(row,live,now) {
-    const prior=mobilePriceContinuity.get(row.id);
-    if (prior?.armed && now-prior.at<=12000) {
-      mobilePriceContinuity.set(row.id,{armed:true,at:now});
-      return true;
-    }
-    const short=row.side==='SHORT', target=row.tp1Taken ? row.tp2 : row.tp1;
-    const inside=(!Number.isFinite(row.stop) || (short ? live<row.stop : live>row.stop)) &&
-      (!Number.isFinite(target) || (short ? live>target : live<target));
-    mobilePriceContinuity.set(row.id,{armed:inside,at:now});
-    return inside;
-  }
   for(const [id,label] of scannerMarkets) {
     const option=new Option(PusulaAvwapUniverse.supports(id) ? label : label+' · bu botta yok',id);
     option.disabled=!PusulaAvwapUniverse.supports(id);
@@ -38209,7 +38196,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     $('#scAvwap3xgMobileStart').disabled = !phone || running || mobileStarting;
     $('#scAvwap3xgStop').disabled = !running;
     $('#scAvwapMobileScan').hidden=!phone;
-    $('#scAvwapMobileScan').disabled=!running;
+    $('#scAvwapMobileScan').disabled=!running || (phone && navigator.onLine===false);
     $('#scAvwapMobileJournal').hidden=!phone;
     $('#scAvwapMobileHelp').hidden=!phone;
     $('#scAvwap3xgStatus').textContent = message || (running ? (phone ? 'Bu telefonda çalışıyor · Test Et' : 'Çalışıyor') : 'Durdu');
@@ -38268,7 +38255,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   function stopMobileAvwap(message='Telefon taraması durdu. Açık test kayıtları korundu.') {
     if (!mobileAvwap && !mobileStarting) return;
     mobileAvwap=null; mobileStarting=false; ++avwap3xgRunEpoch;
-    mobilePriceContinuity.clear(); avwap3xgRankNotice.clear();
+    avwapRecovery.clear(); avwap3xgRankNotice.clear();
     mobileUnlock?.(); mobileUnlock=null;
     renderAvwap3xPerfPanel(); avwap3xgStatus(message);
     void syncAvwapRuntime(true);
@@ -38368,7 +38355,19 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     if (document.hidden) stopMobileAvwap('Ekran kapandığı için tarama durdu. Devam etmek için Mobilden Başlat’a dokunun.');
   });
   window.addEventListener('pagehide',()=>stopMobileAvwap());
-  window.addEventListener('offline',()=>stopMobileAvwap('Bağlantı kesildi. Devam etmek için Mobilden Başlat’a dokunun.'));
+  function ownedAvwapPositions() {
+    return (state.journal||[]).filter(row=>ownsSimRow(row) && row.botTag==='AVWAP-3X' && row.status==='open');
+  }
+  window.addEventListener('offline',()=>{
+    ++avwapConnectionEpoch; ++avwap3xgRunEpoch;
+    const now=Date.now();
+    for (const row of ownedAvwapPositions()) avwapRecovery.gap(row,now);
+    if (mobileAvwap) avwap3xgStatus('Bağlantı kesildi. Geri geldiğinde önce açık işlemlerin fiyatı kontrol edilecek.');
+  });
+  window.addEventListener('online',()=>{
+    if (mobileAvwap) avwap3xgStatus(ownedAvwapPositions().length ? 'Bağlantı geldi. İlk geçerli alış/satış fiyatı bekleniyor.' : undefined);
+    void window.pcPollAiSimLivePrices?.(true);
+  });
   window.addEventListener('pusula-cloud-radar-reset',()=>{
     if (!accountWorkspace.signedWorkspace()) {
       ++runtimeGeneration; lastRuntimePhase=null; runtimeStates={};
@@ -39619,7 +39618,10 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         const quote = avwapQuotes.get(sym);
         const now = Date.now();
         const closePrice = PusulaAvwap3xSim.price(quote, openRow.side, false, now);
-        if (closePrice === null || !avwap3xCanClose(openRow, quote) || (isAvwapPhone() && !mobilePriceArmed(openRow,closePrice,now))) continue;
+        if (closePrice === null || !avwap3xCanClose(openRow, quote) || avwapRecovery.waiting(openRow,now)) continue;
+        // An old opposite signal must not override an in-range recovery.
+        if (openRow.avwap3xRecovery?.action==='hold' &&
+            !(h.avwapSignalCloseAt>openRow.avwap3xRecovery.at)) continue;
         const reason = openRow.side === 'SHORT' ? '#3 Lowest AVWAP Oluştu (SHORT Kapanış)' : '#3 Highest AVWAP Oluştu (LONG Kapanış)';
         closeBotJournalTrade(sym, 'AVWAP-3X', closePrice, reason, al.name, quote,al);
       }
@@ -40848,13 +40850,13 @@ export default {
     trade._orderType = 'open';
     state.journal.unshift(trade);
     if (!saveState() && mobile) { state.journal.shift(); return null; }
-    if (mobile) mobilePriceContinuity.set(trade.id,{armed:true,at:now});
+    if (avwap3x) avwapRecovery.open(trade,bookQuote);
     if (typeof renderJournal === 'function') renderJournal();
     return trade;
   }
   window.pcOpenAiSimTrade = openAiSimTradeInJournal;
 
-  function updateAiSimJournalTrades(priceMap, avwapQuotes = new Map(), avwapOnly = false) {
+  function updateAiSimJournalTrades(priceMap, avwapQuotes = new Map(), avwapOnly = false, attempted = null) {
     if (isAvwapPhone() && !mobileCanRun()) return false;
     if (!Array.isArray(state.journal)) return false;
     let changed = false;
@@ -40870,13 +40872,15 @@ export default {
       if (!avwap3x && !Number.isFinite(liveP) && typeof curSym !== 'undefined' && curSym && normPairKey(curSym.s) === normPairKey(sym) && Array.isArray(bars) && bars.length) {
         liveP = parsePriceNumber(bars[bars.length - 1]?.c);
       }
-      if (!Number.isFinite(liveP) || liveP <= 0) continue;
+      if (!Number.isFinite(liveP) || liveP <= 0) {
+        if (avwap3x && attempted?.has(row.id)) avwapRecovery.gap(row,Date.now());
+        continue;
+      }
       if (avwap3x && bookQuote?.venue==='usd-m') avwapPriceWatch?.valid(sym,Date.now());
       row.mark = liveP;
       const qty = Number.isFinite(row.qty) && row.qty > 0 ? row.qty : ((row.value || 100) / row.entry);
       const isShort = row.side === 'SHORT';
-      if (avwap3x && (!avwap3xCanClose(row, bookQuote) ||
-          (isAvwapPhone() && !mobilePriceArmed(row,liveP,Date.now())))) {
+      if (avwap3x && !avwap3xCanClose(row, bookQuote)) {
         const currentPnl = Number(((row.realizedPartialPnl || 0) + (isShort ? row.entry - liveP : liveP - row.entry) * qty).toFixed(2));
         if (currentPnl !== row.pnl) { row.pnl = currentPnl; changed = true; }
         continue;
@@ -40886,6 +40890,33 @@ export default {
       const exitFee = (fill, units) => (customAvwap ? row.entry * row.avwapFeeFrac : fill * .001) * units;
       const hasTwoTargets = Number.isFinite(row.tp1) && Number.isFinite(row.tp2) && (isShort ? row.tp2 < row.tp1 : row.tp2 > row.tp1);
       const calcPnl = (p, q) => isShort ? (row.entry - p) * q : (p - row.entry) * q;
+
+      if (avwap3x) {
+        const observedAt=Date.now();
+        const mode=avwapRecovery.observe(row,bookQuote,observedAt);
+        if (mode==='wait') continue;
+        if (mode==='recovery') {
+          const crossed=PusulaAvwap3xSim.recoveryExit(row,liveP);
+          row.avwap3xRecovery={at:observedAt,price:liveP,...avwap3xQuoteInfo(bookQuote),
+            action:crossed?.reason || 'hold',level:crossed?.level ?? null};
+          const gross=calcPnl(liveP,qty)+(row.realizedPartialPnl||0);
+          changed=true;
+          if (crossed) {
+            row.status='closed';
+            row.reason=crossed.reason;
+            row.reasonDetail='Bağlantı sonrası '+(crossed.reason==='stop'?'stop':'kâr hedefi')+' · ilk geçerli fiyat';
+            row.avwap3xExitQuote=avwap3xQuoteInfo(bookQuote);
+            row.exit=liveP;
+            row.t=observedAt;
+            row.pnl=Number((gross-exitFee(liveP,qty)).toFixed(2));
+            row.note=(row.note?row.note+' | ':'')+row.reasonDetail+' @ '+fmtAiPrice(liveP);
+            notifyAiSimTradeClosed(row);
+          } else {
+            row.pnl=Number(gross.toFixed(2));
+          }
+          continue; // No partial fill, trailing change or historical exit on recovery.
+        }
+      }
 
       // FVG 4S +1.5R Break-Even koruması: +1.5R kârda stop maliyete çekilir
       if (row.botTag === 'FVG 4S' && Number(row.beTriggerR || 0) > 0 && !row.beArmed) {
@@ -41080,12 +41111,16 @@ export default {
   window.pcNotifyAiSimTradeClosed = notifyAiSimTradeClosed;
 
   // 3 saniyede bir açık AI simülasyon işlemleri için canlı fiyat çek ve anlık K/Z güncelle
-  let aiSimPricePollBusy = false;
-  async function pollLivePricesForAiSimTrades() {
-    if ((isAvwapPhone() && !mobileCanRun()) || aiSimPricePollBusy || !Array.isArray(state.journal)) return;
-    const ownRun=mobileAvwap;
+  let aiSimPricePollBusy = false, aiSimPricePollAgain=false;
+  async function pollLivePricesForAiSimTrades(force=false) {
+    if ((isAvwapPhone() && !mobileCanRun()) || navigator.onLine===false || !Array.isArray(state.journal)) return;
+    if (aiSimPricePollBusy) { if (force) aiSimPricePollAgain=true; return; }
+    const ownRun=mobileAvwap, connection=avwapConnectionEpoch;
     const openRows = state.journal.filter(r => ownsSimRow(r) && r.status === 'open' && r.sym);
-    const liveSymbols = openRows.filter(r => r.botTag === 'AVWAP-3X').map(r => r.sym);
+    const activeAvwap=openRows.filter(r=>r.botTag==='AVWAP-3X');
+    const liveSymbols=activeAvwap.map(r=>r.sym);
+    const attempted=new Set(activeAvwap.map(r=>r.id));
+    avwapRecovery.prune(activeAvwap);
     const openSyms = [...new Set(openRows.filter(r => r.botTag !== 'AVWAP-3X')
       .map(r => String(r.sym).toUpperCase().replace(/\.P$/i, '')))];
     if (!openRows.length) return;
@@ -41110,9 +41145,16 @@ export default {
     } catch (_) {}
     try {
       const quotes=await book;
-      if (!isAvwapPhone() || ownRun===mobileAvwap) updateAiSimJournalTrades(priceMap,quotes);
+      if (connection===avwapConnectionEpoch && navigator.onLine!==false && (!isAvwapPhone() || ownRun===mobileAvwap)) {
+        updateAiSimJournalTrades(priceMap,quotes,false,attempted);
+        if (mobileAvwap && activeAvwap.length && !ownedAvwapPositions().some(row=>avwapRecovery.waiting(row,Date.now()))) avwap3xgStatus();
+        if (mobileAvwap && !activeAvwap.length) avwap3xgStatus();
+      }
     }
-    finally { aiSimPricePollBusy = false; }
+    finally {
+      aiSimPricePollBusy=false;
+      if (aiSimPricePollAgain) { aiSimPricePollAgain=false; void pollLivePricesForAiSimTrades(); }
+    }
   }
   window.pcPollAiSimLivePrices = pollLivePricesForAiSimTrades;
 
@@ -41125,7 +41167,7 @@ export default {
   }, 15000);
 
   async function evaluateRadarAlarm(al) {
-    if (!al || !canScanSimAlarm(al) || !al.active || (al.bot==='AVWAP-3X' && !avwap3xgAllowed())) return;
+    if (!al || !canScanSimAlarm(al) || !al.active || (al.bot==='AVWAP-3X' && (!avwap3xgAllowed() || navigator.onLine===false))) return;
     if (!al.openEnded && al.expiresAt && Date.now() > al.expiresAt) {
       al.active = false;
       al.expired = true;
@@ -41144,7 +41186,7 @@ export default {
     const venue = scannerMarkets.find(([id]) => id === exchange) || scannerMarkets[0];
     const baseFrame = isAvwap3xBot ? avwap3xgFrame() : (ALL_TFS.find(tf => tf.k === al.tf) || curTf);
     const runEpoch = avwap3xgRunEpoch;
-    const alive=()=>!isAvwap3xBot || (avwap3xgAllowed() && al.active && registeredSimAlarm(al) && runEpoch===avwap3xgRunEpoch);
+    const alive=()=>!isAvwap3xBot || (avwap3xgAllowed() && navigator.onLine!==false && al.active && registeredSimAlarm(al) && runEpoch===avwap3xgRunEpoch);
     const study = al.ind ? scannerStudies().find(s => s.id === al.ind) : null;
     const notice=text=>{
       if (!isAvwap3xBot || !alive()) return;
@@ -41227,6 +41269,7 @@ export default {
             dataDir: datRes.dir, dataText: datRes.text,
             specialOk: evalSpecialCondition(al, closed, frame),
             volumeEntryEligible: ok && eligible.has(market.s), signalClose: candle.c,
+            avwapSignalCloseAt:pineBarCloseTime(candle,frame),
             avwap3xgFlow: PusulaAvwap3xSim.flowDeltas(closed),
             avwap3xSnap: runAvwap3xCore(closed, getAvwap3xSettings(al))
           };

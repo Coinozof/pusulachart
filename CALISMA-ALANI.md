@@ -44,9 +44,11 @@ Bulut çalışma alanı açıkken **Radar → AVWAP-3XG → Binance USDⓈ-M →
 **Şimdi Tara** aynı 30 dakikalık stratejiyi çalıştırır; **İşlem Günlüğü** simülasyon kayıtlarını açar.
 Telefon ve masaüstü birbirinin pozisyonunu yönetmez; aynı hesapta yeni satırlar **Mobil** ve **Bilgisayar** olarak etiketlenir.
 İki kaynak Test Et’te ve Panel raporlarında ayrı filtrelenebilir. Bir telefon tarayıcı profilinde tek sekme çalışır ve gerçek emir gönderilmez.
-Uygulama arka plana geçtiğinde veya bağlantı kesildiğinde telefon durur; açık test kayıtları
-silinmez. Botu yeniden başlattıktan sonra güvenilir fiyat tekrar stop/hedef aralığında
-gözlemlenmeden geriye dönük kapanış varsayılmaz. Bu özellik bulutta 7/24 çalışan bot değildir.
+Uygulama arka plana geçtiğinde telefon botu durur. Yalnız bağlantı kesilirse, ekran açıkken
+bot yeniden başlatılmadan takibe döner. Masaüstü ve mobilde ilk geçerli Binance USDⓈ-M
+alış/satış fiyatı açık işlemin etkin stop veya kâr hedefini bulmuşsa kalan işlem tam olarak
+o fiyattan kapatılır. Fiyat sınırların içindeyse işlem açık kalır. Kapanış zamanı ve fiyatı
+kesinti anına yazılmaz. Bu özellik bulutta 7/24 çalışan bot değildir.
 
 Bot panelinde Bilgisayar ve Mobil durumları aynı hesaptaki diğer cihazdan görülebilir.
 Durum bildirimleri işlem günlüğünden ayrıdır; bağlantısı kesilen bir cihaz etkin olarak

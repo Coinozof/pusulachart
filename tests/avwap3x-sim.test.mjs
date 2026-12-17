@@ -54,13 +54,14 @@ test('preserves single position, 60s cooldown and 2.5% drift guard', () => {
 
 const index = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 function harness(rows = [], viewer = false, risk, journalSize = 1000) {
+  const clock={time:now};
   const env = {
-    PusulaAvwap3xSim: sim, state: { journal: rows, journalSize, avwap3xgRisk: risk }, Date: class extends Date { static now() { return now; } },
+    clock, PusulaAvwap3xSim: sim, state: { journal: rows, journalSize, avwap3xgRisk: risk }, Date: class extends Date { static now() { return clock.time; } },
     avwapPriceWatch:sim.createPriceWatch(), watchedAvwapSymbols:()=>rows.filter(r=>r.status==='open').map(r=>r.sym),
     window: {}, avwap3xgAllowed: () => true, avwap3xgSettings: () => sim.settings(risk), accountWorkspace: { viewer: () => viewer }, saveState() {}, getAiMinOpenConf: () => 90,
     isPhoneUI:()=>viewer, isAvwapPhone:()=>viewer, ownsSimRow:row=>row?.source==='ai_sim',
     canScanSimAlarm:()=>!viewer, mobileAvwap:null, mobileCanRun:()=>false,
-    mobilePriceContinuity:new Map(),
+    avwapRecovery:sim.createRecoveryWatch(),
     parsePriceNumber: asNumber, fmtAiPrice: String, normPairKey: raw => raw.replace(/\.P$/, ''),
     curTf: { k: '30d' }, notifyAiSimTradeClosed() {}
   };
@@ -238,10 +239,12 @@ test('saved TP mode and commission settle new paper trades without rewriting old
   assert.equal(whole.pnl,1.9);
   const half=open('tp1_1_pure',0);
   const h=harness([half]);
+  h.avwapRecovery.open(half,quote({exchangeAt:now-9000,receivedAt:now-9000}));
   h.window.pcUpdateAiSimTrades({},q(102),true);
   assert.equal(half.qty,.5);
   assert.equal(half.stop,98);
-  h.window.pcUpdateAiSimTrades({},q(97),true);
+  h.clock.time+=1000;
+  h.window.pcUpdateAiSimTrades({},new Map([['BTCUSDT.P',quote({bid:97,ask:97.01,exchangeAt:now+900,receivedAt:now+1000})]]),true);
   assert.equal(half.status,'closed');
   assert.equal(half.pnl,-.5);
 });
@@ -259,4 +262,59 @@ test('AVWAP quote watch separates loading, partial coverage, outage and recovery
   assert.equal(watch.snapshot(symbols,now+24000).fresh,2);
   assert.equal(watch.snapshot([],now+25000).total,0);
   assert.equal(watch.snapshot(symbols,now+26000).lastAt,null);
+});
+
+test('recovery uses full active target, current bid/ask, and does not fabricate a past fill', ()=>{
+  for(const [side,bid,ask,reason,expected,level] of [
+    ['LONG',94,94.1,'stop',94,95],
+    ['LONG',106,106.1,'target',106,105],
+    ['LONG',100,100.1,'open',null,null],
+    ['SHORT',104.9,106,'stop',106,105],
+    ['SHORT',94,94.1,'target',94.1,95],
+    ['SHORT',94,96,'open',null,null]
+  ]){
+    const short=side==='SHORT';
+    const row={id:'recover',source:'ai_sim',sym:'BTCUSDT.P',botTag:'AVWAP-3X',status:'open',side,
+      entry:100,entryAt:now-15000,qty:2,stop:short?105:95,target:short?95:105,tp1:short?95:105,tp2:short?90:110};
+    const env=harness([row]), check=env.window.pcUpdateAiSimTrades;
+    env.avwapRecovery.open(row,quote({exchangeAt:now-14000,receivedAt:now-14000}));
+    env.avwapRecovery.gap(row,now-2000);
+    check({},new Map([['BTCUSDT.P',quote({bid,ask,exchangeAt:now-2100})]]),true);
+    assert.equal(row.status,'open','must ignore a quote from before the interruption');
+    assert.equal(row.avwap3xRecovery,undefined);
+    const fresh=quote({bid,ask,exchangeAt:now-100});
+    check({},new Map([['BTCUSDT.P',fresh]]),true);
+    assert.equal(row.status,reason==='open'?'open':'closed');
+    assert.equal(row.exit??null,expected);assert.equal(row.qty,2);
+    assert.equal(row.avwap3xRecovery.action,reason==='open'?'hold':reason);
+    assert.equal(row.avwap3xRecovery.level,level);
+    if(reason!=='open') {assert.equal(row.reason,reason);assert.equal(row.t,now);}
+    const recovered=row.avwap3xRecovery;
+    check({},new Map([['BTCUSDT.P',fresh]]),true);
+    assert.equal(row.avwap3xRecovery,recovered,'duplicate quote is not a new fill');
+  }
+});
+
+test('recovery respects the remaining TP2 and stop-only modes',()=>{
+  assert.equal(sim.recoveryExit({side:'LONG',stop:101,target:110,tp1:104,tp2:110,tp1Taken:true},105),null);
+  assert.deepEqual(sim.recoveryExit({side:'LONG',stop:101,target:110,tp1:104,tp2:110,tp1Taken:true},110),{reason:'target',level:110});
+  assert.equal(sim.recoveryExit({side:'LONG',stop:95,target:null,avwapTpMode:'pure'},150),null);
+  assert.equal(sim.recoveryExit({side:'LONG',stop:95,target:120,tp2:120,tp1Taken:true,avwapTpMode:'tp1_1_pure'},150),null);
+  assert.deepEqual(sim.recoveryExit({side:'SHORT',stop:105},105),{reason:'stop',level:105});
+});
+
+test('a failed market read or long silent feed both start recovery, independently per position',()=>{
+  const a={id:'a',side:'LONG'}, b={id:'b',side:'SHORT'};
+  const tracker=sim.createRecoveryWatch();
+  const old=quote({exchangeAt:now-13000,receivedAt:now-13000});
+  tracker.open(a,old);tracker.open(b,old);
+  const fresh=quote({exchangeAt:now-100});
+  assert.equal(tracker.observe(a,fresh,now),'recovery');
+  assert.equal(tracker.observe(a,fresh,now),'wait');
+  const fresh2=quote({exchangeAt:now,receivedAt:now+100});
+  assert.equal(tracker.observe(a,fresh2,now+100),'live');
+  assert.equal(tracker.waiting(b,now),true);
+  tracker.gap(a,now+120);
+  assert.equal(tracker.observe(a,fresh2,now+200),'wait');
+  assert.equal(tracker.observe(a,quote({exchangeAt:now+145,receivedAt:now+180}),now+200),'recovery');
 });
