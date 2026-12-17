@@ -43,7 +43,7 @@ def authenticate(page, handle, password, register=False):
         || localStorage.getItem('pusulachart_accounts_v1')""")
 
 
-def instrument_chart(page):
+def instrument_chart(page, alarm_fixture=False):
     source = (Path(__file__).resolve().parents[2] / "index.html").read_text()
     marker = "accountWorkspace.canApplyAutomatically(()=>"
     index = source.index(marker)
@@ -52,6 +52,10 @@ def instrument_chart(page):
       archiveBacktest,sealBacktestReport,readBacktestArchive,backtestReportFormat,backtestEngineVersion,setDockPanel};
 """
     html = source[:index] + helpers + source[index:]
+    if alarm_fixture:
+        marker = "  // Two-Stage Parallel Scanner"
+        assert html.count(marker) == 1
+        html = html.replace(marker, "  window.testApplyRadarAlarmHits=applyRadarAlarmHits;\n" + marker)
     page.route(re.compile(r"^" + re.escape(URL) + r"(?:\?.*)?$"),
                lambda route: route.fulfill(status=200, content_type="text/html; charset=utf-8", body=html))
 
@@ -1249,7 +1253,7 @@ def radar_alarm_cards_save_and_apply(browser, devices):
         page.on("pageerror",lambda error:errors.append(str(error)))
         page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
         page.route_web_socket("**/*",lambda ws:None)
-        instrument_chart(page)
+        instrument_chart(page, alarm_fixture=True)
         markets=[{"symbol":"ALARMCARDUSDT","baseAsset":"ALARMCARD","quoteAsset":"USDT",
                   "status":"TRADING","contractType":"PERPETUAL"}]
         page.route("https://fapi.binance.com/fapi/v1/exchangeInfo",lambda r:r.fulfill(json={"symbols":markets},headers=headers))
@@ -1265,9 +1269,10 @@ def radar_alarm_cards_save_and_apply(browser, devices):
                              "100","10",ct,"1000","20","5","500","0"])
             route.fulfill(json=rows,headers=headers)
         page.route("https://fapi.binance.com/fapi/v1/klines?**",klines)
-        def book(route):
-            route.fulfill(json=[{"symbol":"ALARMCARDUSDT","askPrice":"100.10","bidPrice":"100","time":int(time()*1000)}],headers=headers)
-        page.route("https://fapi.binance.com/fapi/v1/ticker/bookTicker",book)
+        # Scan real fixture candles first; inject one simultaneous quote at the
+        # execution boundary so real runner timing cannot age it out.
+        page.route("https://fapi.binance.com/fapi/v1/ticker/bookTicker",
+                   lambda r:r.fulfill(json=[],headers=headers))
         page.goto(URL)
         page.evaluate("workspaceTest.setDockPanel('scan',true)")
         page.select_option("#scan-bar-exchange","bnf")
@@ -1286,6 +1291,17 @@ def radar_alarm_cards_save_and_apply(browser, devices):
         expect(page.locator("#scNmHook")).not_to_be_visible()
         tap("#scanAlarmNameSave")
         expect(page.locator("#scanAlarmNameModal")).not_to_be_visible()
+        page.wait_for_function("""() => pcRadarAlarmBridge.list()[0]?.allBotHits?.[0]?.sym==='ALARMCARDUSDT.P'""")
+        assert page.evaluate("""() => {
+          const a=pcRadarAlarmBridge.list()[0],h=a.allBotHits[0];
+          return a.avwap3xCfg.len1===8 && a.avwap3xCfg.feePct===0 && a.avwap3xCfg.tpMode==='pure' &&
+            a.notify.sound===false && a.notify.pop===true && h.avwap3xEval.shortReady===true;
+        }"""),mode
+        page.evaluate("""() => {
+          const a=pcRadarAlarmBridge.list()[0],now=Date.now();
+          const quote={venue:'usd-m',bid:100,ask:100.1,receivedAt:now,exchangeAt:now-10};
+          testApplyRadarAlarmHits(a,a.allBotHits,new Map([['ALARMCARDUSDT.P',quote]]));
+        }""")
         page.wait_for_function("""() => {
           const a=pcRadarAlarmBridge.list()[0], t=workspaceTest.state.journal.find(t=>t.sym==='ALARMCARDUSDT.P');
           return a?.avwap3xCfg.len1===8 && a.avwap3xCfg.feePct===0 && a.tf==='30d' &&
