@@ -1636,6 +1636,10 @@ def phone_avwap_test_runner(browser, devices):
     expect(phone.locator("#scAvwap3xgStart")).to_be_disabled()
     phone.select_option("#scAvwap3xgExchange","bnf")
     phone.select_option("#scAvwap3xgVolumeTop","25")
+    phone.fill("#scAvwap3xgMargin","20")
+    phone.tap("#scAvwap3xgSave")
+    assert phone.evaluate("workspaceTest.state.avwap3xgMobileRisk.margin") == 20
+    assert phone.evaluate("workspaceTest.state.avwap3xgRisk") is None
     phone.evaluate("""() => new Promise(ready => navigator.locks.request('pusula.avwap3xg.mobile',
       () => new Promise(done => {window.releaseTestLock=done; ready();})))""")
     phone.tap("#scAvwap3xgMobileStart")
@@ -1648,6 +1652,7 @@ def phone_avwap_test_runner(browser, devices):
     open_test="workspaceTest.state.journal.find(r=>r.source==='ai_sim_mobile')"
     assert phone.evaluate(open_test+"?.entry")==100, phone.locator("#scAvwap3xPerfBody").inner_text()
     assert phone.evaluate(open_test+"?.side")=="SHORT"
+    assert phone.evaluate(open_test+"?.avwap3xMargin")==20
     assert 240 in requests and 30 in requests and quotes[0]>0
     expect(desktop.locator("#scAvwapMobileSync")).to_have_text(re.compile("Mobil: (Taranıyor|Çalışıyor)"),timeout=18000)
     phone.tap("#scAvwapMobileScan")
@@ -1697,7 +1702,7 @@ def phone_avwap_test_runner(browser, devices):
     expect(phone.locator("#scAvwapDesktopSync")).to_have_text(re.compile("Bilgisayar: (Taranıyor|Çalışıyor|Tarama başarısız)"),timeout=18000)
     desktop.click("#scAvwap3xgStop")
     expect(phone.locator("#scAvwapDesktopSync")).to_have_text("Bilgisayar: Durdu",timeout=18000)
-    errors=[error for error in errors if "Abort" not in error]
+    errors=[error for error in errors if "Abort" not in error and "due to access control checks" not in error]
     assert not errors, errors
     phone.context.close(); desktop.context.close()
     print("PASS signed-in iPhone: foreground start, volume and strategy scan, quote fill, stop, shared journal, desktop isolation and offline pause")

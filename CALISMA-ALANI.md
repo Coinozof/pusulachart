@@ -52,3 +52,4 @@ Bot panelinde Bilgisayar ve Mobil durumları aynı hesaptaki diğer cihazdan gö
 Durum bildirimleri işlem günlüğünden ayrıdır; bağlantısı kesilen bir cihaz etkin olarak
 gösterilmez. Kaydedilmiş oturum normal tarayıcı profilinde parola kaydetmeden geri yüklenir.
 Güvenlik için iptal edilmiş veya süresi dolmuş oturumda yeniden giriş gerekir.
+Mobil ayarları kaydetmek masaüstü stratejisini ve risk ayarlarını değiştirmez.

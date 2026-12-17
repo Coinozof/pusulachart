@@ -10143,7 +10143,7 @@ const DEF_STATE = {
   favTfs: ['5d','30d','4s','1G','1H'], binanceSymbols: [], binanceContracts: {},
   wlCols: watchDefaultColumns, wlColumnOrder: watchColumnIds, watchActiveId:null, watchSections:{}, watchMetricPeriods:{}, watchLayoutVersion:2,
   wlSort: {},
-  draw: {}, drawWorkspace: '', drawWorkspaces: {}, mainWorkspace: null, alarms: [], alarmHistory: [], alarmHistoryClearedAt: 0, alarmDefaults: {}, alarmTemplates: [], sigLogs: [], journal: [], journalSize: 1000, avwap3xgRisk: null, avwap3xgRun: null, journalIndicator: '', pine: [], lib: { fav: [], user: [], act: [], edits: {}, deleted: [], group: 'gostergeler' },
+  draw: {}, drawWorkspace: '', drawWorkspaces: {}, mainWorkspace: null, alarms: [], alarmHistory: [], alarmHistoryClearedAt: 0, alarmDefaults: {}, alarmTemplates: [], sigLogs: [], journal: [], journalSize: 1000, avwap3xgRisk: null, avwap3xgMobileRisk: null, avwap3xgRun: null, journalIndicator: '', pine: [], lib: { fav: [], user: [], act: [], edits: {}, deleted: [], group: 'gostergeler' },
   profile: { name:'PusulaChart Trader', email:'' }, compareSymbols: [],
   marketScanner: {},
   calPrefs: { countries:['USD','EUR','CNY','TRY','JPY'], inds:['rates','inflation','jobs','gdp','pmi','trade','sentiment'], alerts:{} },
@@ -37717,7 +37717,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       len3:$('#scAvwap3xLen3Inp')?.value,feePct:$('#scAvwap3xFeePctInp')?.value,tpMode:$('#scAvwap3xTpModeSel')?.value});
   }
   function getAvwap3xSettings(al) {
-    return PusulaAvwap3xSim.strategy(al?.avwap3xCfg, PusulaAvwap3xSim.strategy(state.avwap3xgRisk?.strategy));
+    return PusulaAvwap3xSim.strategy(al?.avwap3xCfg, PusulaAvwap3xSim.strategy(avwapRiskDraft()?.strategy));
   }
 
   function avwap3xTpLabel(tpMode) {
@@ -38164,7 +38164,9 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   const mobileCanRun=()=>Boolean(mobileAvwap && !document.hidden && navigator.onLine!==false && accountWorkspace.signedWorkspace());
   const canScanSimAlarm=al=>isAvwapPhone() ? mobileCanRun() && al===mobileAvwap : !accountWorkspace.viewer();
   const registeredSimAlarm=al=>isAvwapPhone() ? al===mobileAvwap : radarAlarms.includes(al);
-  const avwap3xgSettings = () => mobileAvwap?.mobileSettings || avwap3xgConfig(state.avwap3xgRisk);
+  const avwapRiskField=()=>isPhoneUI()?'avwap3xgMobileRisk':'avwap3xgRisk';
+  const avwapRiskDraft=()=>state[avwapRiskField()] || state.avwap3xgRisk;
+  const avwap3xgSettings = () => mobileAvwap?.mobileSettings || avwap3xgConfig(avwapRiskDraft());
   window.pcMobileAvwapRows=()=>isAvwapPhone() ? state.journal.filter(ownedMobileRow) : [];
   // After a gap, do not fabricate a historical fill. A fresh in-range observation
   // is required to arm stops/targets again. Continuity is local to this run.
@@ -38215,7 +38217,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     renderRuntimeStates();
   }
   function renderAvwap3xgRisk() {
-    const settings = avwap3xgSettings();
+    const settings = avwap3xgConfig(avwapRiskDraft());
     for (const [key,selector] of Object.entries(avwap3xgFields)) {
       const input = $(selector);
       if (input) input.value = settings[key] ?? '';
@@ -38237,13 +38239,13 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       const input=$(selector);
       if (!input || !input.reportValidity()) return false;
     }
-    const before=state.avwap3xgRisk;
+    const field=avwapRiskField(), before=state[field];
     const form=avwap3xgForm();
-    const old=avwap3xgSettings();
+    const old=avwap3xgConfig(avwapRiskDraft());
     const next={...avwap3xgConfig(form),strategy:readAvwap3xStrategyDefaults()};
     next.balanceAt=next.balance===old.balance ? old.balanceAt : (next.balance===null ? null : Date.now());
-    state.avwap3xgRisk=next;
-    if (!saveState()) {state.avwap3xgRisk=before;avwap3xgStatus('Ayarlar kaydedilemedi.');return false;}
+    state[field]=next;
+    if (!saveState()) {state[field]=before;avwap3xgStatus('Ayarlar kaydedilemedi.');return false;}
     if (next.exchange!==old.exchange || next.volumeTop!==old.volumeTop) {
       avwap3xgRankNotice.clear();
       updateAvwap3xgScanStatus();
@@ -38253,13 +38255,13 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     return true;
   }
   $('#scAvwap3xgSave')?.addEventListener('click', () => {
-    if (saveAvwap3xgSettings()) avwap3xgStatus('Kaydedildi.');
+    if (saveAvwap3xgSettings()) avwap3xgStatus(mobileAvwap ? 'Kaydedildi. Yeni ayarlar sonraki mobil başlatmada uygulanır.' : 'Kaydedildi.');
   });
   $('#scAvwap3xSaveDefaults')?.addEventListener('click', () => {
     if (['Len1Inp','Len2Inp','Len3Inp','FeePctInp'].some(id=>!$('#scAvwap3x'+id).reportValidity())) return;
-    const before=state.avwap3xgRisk;
-    state.avwap3xgRisk={...avwap3xgSettings(),strategy:readAvwap3xStrategyDefaults()};
-    if (!saveState()) {state.avwap3xgRisk=before;avwap3xgStatus('Varsayılanlar kaydedilemedi.');return;}
+    const field=avwapRiskField(), before=state[field];
+    state[field]={...avwap3xgConfig(avwapRiskDraft()),strategy:readAvwap3xStrategyDefaults()};
+    if (!saveState()) {state[field]=before;avwap3xgStatus('Varsayılanlar kaydedilemedi.');return;}
     avwap3xgStatus('Yeni botlar için varsayılanlar kaydedildi.');
   });
   let avwap3xgRunEpoch=0;
@@ -45555,7 +45557,7 @@ accountWorkspace.canApplyAutomatically(()=>!document.querySelector('dialog[open]
 // The existing graph and panels stay open while safe data changes are applied.
 const remoteChartFields=new Set(['favLists','favTfs','wlHiddenLists','wlCols','wlColumnOrder','watchActiveId',
   'watchSections','watchMetricPeriods','watchLayoutVersion','wlSort','binanceSymbols','binanceContracts',
-  'draw','drawWorkspaces','journal','journalSize','avwap3xgRisk','avwap3xgRun','journalIndicator','alarms','alarmHistory','alarmHistoryClearedAt',
+  'draw','drawWorkspaces','journal','journalSize','avwap3xgRisk','avwap3xgMobileRisk','avwap3xgRun','journalIndicator','alarms','alarmHistory','alarmHistoryClearedAt',
   'alarmDefaults','alarmTemplates','sigLogs','calPrefs','newsTr','newsPop','newsSourcesOff','wlEngOff','lib','pine']);
 accountWorkspace.setLiveAdapter({
   plan(next,current){
@@ -45587,7 +45589,7 @@ accountWorkspace.setLiveAdapter({
     if (Object.hasOwn(fields,'lib')) fields.lib={...DEF_STATE.lib,...fields.lib};
     Object.assign(state,fields);
     if (Object.hasOwn(fields,'journal')) renderRadarOpenCounts();
-    if ('avwap3xgRisk' in fields) window.pcRenderAvwap3xgRisk?.();
+    if ('avwap3xgRisk' in fields || ('avwap3xgMobileRisk' in fields && accountWorkspace.viewer())) window.pcRenderAvwap3xgRisk?.();
     if ('avwap3xgRun' in fields || 'avwap3xgRisk' in fields || patch.radar) window.pcAvwap3xgSyncRun?.();
     if ('lib' in fields || 'pine' in fields) { pineCache.clear(); wlSignals.clear(); scanWatchlistSignals(true); }
     if (patch.radar) window.pcRadarAlarmBridge.refreshFromWorkspace();
