@@ -49,7 +49,7 @@ def instrument_chart(page, alarm_fixture=False, mtf_fixture=False):
     index = source.index(marker)
     helpers = """window.workspaceTest={state,account:()=>accountProfile,saveState,
       writeChartPreset,chartPresetKey,capturePreset,readChartPresets,CHART_STATE_STORAGE,
-      archiveBacktest,sealBacktestReport,readBacktestArchive,backtestReportFormat,backtestEngineVersion,setDockPanel};
+      archiveBacktest,sealBacktestReport,readBacktestArchive,backtestReportFormat,backtestEngineVersion,setDockPanel,sharedDashboardRows};
 """
     if mtf_fixture:
         helpers += "window.mtfTest={state,pineChartResults,openIndicatorSettings};"
@@ -281,11 +281,12 @@ def cloud_workspace(browser, devices):
 
     phone.context.set_offline(True)
     phone.evaluate("workspaceTest.state.favLists[0].name='ÇEVRİMDIŞI TELEFON';workspaceTest.saveState()")
-    desktop.evaluate("workspaceTest.state.favLists[0].name='İKİNCİ MASAÜSTÜ';workspaceTest.saveState()")
     open_profile(desktop)
+    # Arm before the edit: the automatic save may finish ahead of the manual click.
     with desktop.expect_response(lambda r: r.url.endswith('/v1/account/workspace')
-            and 'İKİNCİ MASAÜSTÜ' in (r.request.post_data or '') and r.ok,timeout=20000):
-        desktop.click("[data-cloud-sync=apply]")
+            and r.request.post_data_json.get('action')=='workspaceSave'
+            and 'İKİNCİ MASAÜSTÜ' in (r.request.post_data or '') and r.ok,timeout=25000):
+        desktop.evaluate("workspaceTest.state.favLists[0].name='İKİNCİ MASAÜSTÜ';workspaceTest.saveState()")
     desktop.wait_for_function("window.workspaceTest && accountWorkspace.active() && !accountWorkspace.dirty()")
     if not desktop.locator('#accountWorkspaceStatus').is_visible():
         open_profile(desktop)
@@ -303,10 +304,10 @@ def cloud_workspace(browser, devices):
     desktop.context.set_offline(True)
     desktop.evaluate("workspaceTest.state.favLists[0].name='SAKLI MASAÜSTÜ';workspaceTest.saveState()")
     open_profile(phone)
-    phone.evaluate("workspaceTest.state.favLists[0].name='BULUTTA TELEFON';workspaceTest.saveState()")
     with phone.expect_response(lambda r: r.url.endswith('/v1/account/workspace')
-            and 'BULUTTA TELEFON' in (r.request.post_data or '') and r.ok,timeout=20000):
-        phone.tap('[data-cloud-sync=apply]')
+            and r.request.post_data_json.get('action')=='workspaceSave'
+            and 'BULUTTA TELEFON' in (r.request.post_data or '') and r.ok,timeout=25000):
+        phone.evaluate("workspaceTest.state.favLists[0].name='BULUTTA TELEFON';workspaceTest.saveState()")
     phone.wait_for_function("window.workspaceTest && accountWorkspace.active() && !accountWorkspace.dirty()")
     desktop.context.set_offline(False)
     expect(desktop.locator('[data-cloud-sync=use-cloud]')).to_be_visible(timeout=23000)
@@ -1082,6 +1083,10 @@ def account_reopen_session(browser, devices, mobile):
     first = reopened_device()
     login(first)
     token = first.evaluate("JSON.parse(sessionStorage.getItem('pusula_account_session_v1')).token")
+    # A superseded tab may discover its own session was revoked, but must not
+    # suppress the newer login stored in the same browser.
+    first.evaluate("PusulaAccountWorkspace.deviceSession.forget({token:'f'.repeat(64)})")
+    assert first.evaluate("PusulaAccountWorkspace.deviceSession.read()")["token"]==token
     persisted = first.context.storage_state(indexed_db=True)
     assert token in json.dumps(persisted)
     assert password not in json.dumps(persisted)
@@ -1403,6 +1408,7 @@ def radar_alarm_cards_save_and_apply(browser, devices):
         expect(page.locator("#scanAlarmNameModal")).to_be_visible()
         page.fill("#scanAlarmNameInput","İlk bağımsız alarm")
         page.fill("#scNmAv3Len1","8")
+        expect(page.locator("#scNmAv3Len1")).to_have_value("8")
         page.fill("#scNmAv3Fee","0")
         page.select_option("#scNmAv3TpMode","pure")
         tap('[data-scnm-tab="ayarlar"]')
@@ -1568,7 +1574,144 @@ def czf_mtf_library(browser, devices):
     print("PASS CZF MTF and FIB on desktop and iPhone: menu, MTF hours, FIB 21/55/89, coexistence and reload")
 
 
+def phone_avwap_test_runner(browser, devices):
+    from time import time
+    from urllib.parse import urlsplit, parse_qs
+    handle,password="mobav_"+secrets.token_hex(5),secrets.token_urlsafe(24)
+    desktop=device(browser,1366,instrument=True)
+    desktop.on("dialog",lambda dialog:dialog.accept())
+    authenticate(desktop,handle,password,register=True)
+    desktop.evaluate("""() => {
+      const now=Date.now();
+      workspaceTest.state.journal=[{id:'desktop_guard',source:'ai_sim',botTag:'AVWAP-3X',runDevice:'desktop',
+        sym:'MOBILETESTUSDT.P',status:'open',side:'SHORT',tf:'30d',
+        entry:100,qty:1,value:100,stop:102,entryAt:now-90000,mark:100,pnl:0,quote:'USD'}];
+      workspaceTest.saveState();
+    }""")
+    with desktop.expect_navigation(wait_until="domcontentloaded"):
+        desktop.click("[data-cloud-sync=seed]")
+    desktop.wait_for_function("accountWorkspace.signedWorkspace()")
+
+    phone=browser.new_page(**devices["iPhone 13"],locale="tr-TR",service_workers="block")
+    phone.set_default_timeout(12000)
+    errors=[]
+    phone.on("pageerror",lambda error:errors.append(str(error)))
+    phone.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
+    phone.route_web_socket("**/*",lambda ws:None)
+    instrument_chart(phone)
+    headers={"access-control-allow-origin":"*"}
+    markets=[{"symbol":"MOBILETESTUSDT","baseAsset":"MOBILETEST","quoteAsset":"USDT",
+              "status":"TRADING","contractType":"PERPETUAL"}]
+    phone.route("https://fapi.binance.com/fapi/v1/exchangeInfo",lambda r:r.fulfill(json={"symbols":markets},headers=headers))
+    requests=[]
+    def candles(route):
+        q=parse_qs(urlsplit(route.request.url).query)
+        if q.get("symbol") != ["MOBILETESTUSDT"]: return route.abort()
+        n=int(q["limit"][0]); minutes=30 if q["interval"]==["30m"] else 240
+        ms=60000*minutes
+        end=int(q.get("endTime",[int(time()*1000)//ms*ms-1])[0])
+        requests.append(minutes)
+        rows=[]
+        for i in range(n):
+            ct=end-(n-1-i)*ms
+            rows.append([ct-ms+1,"100",("140" if i==n-75 else "120" if i==n-25 else "110" if i==n-5 else "102"),
+                         ("90" if i==n-1 else "99"),"100","10",ct,"1000","20","5","500","0"])
+        route.fulfill(json=rows,headers=headers)
+    phone.route("https://fapi.binance.com/fapi/v1/klines?**",candles)
+    price=[100]
+    quotes=[0]
+    def book(route):
+        quotes[0]+=1
+        route.fulfill(json=[{"symbol":"MOBILETESTUSDT","bidPrice":str(price[0]),
+          "askPrice":str(price[0]+0.1),"time":int(time()*1000)}],headers=headers)
+    phone.route("https://fapi.binance.com/fapi/v1/ticker/bookTicker",book)
+    phone.goto(URL+"?hesap=giris")
+    phone.fill("[data-account-form=login] [name=handle]",handle)
+    phone.fill("#accountLoginPassword",password)
+    with phone.expect_navigation(wait_until="domcontentloaded"):
+        phone.tap("[data-account-form=login] button[type=submit]")
+    phone.wait_for_function("accountWorkspace.signedWorkspace()")
+    phone.keyboard.press("Escape")
+    phone.tap("#pcMobRadarBtn")
+    phone.tap("#scAvwap3xPerfBtn")
+    expect(phone.locator("#scAvwapMobileHelp")).to_be_visible()
+    expect(phone.locator("#scAvwap3xgStart")).to_be_disabled()
+    phone.select_option("#scAvwap3xgExchange","bnf")
+    phone.select_option("#scAvwap3xgVolumeTop","25")
+    phone.fill("#scAvwap3xgMargin","20")
+    phone.tap("#scAvwap3xgSave")
+    assert phone.evaluate("workspaceTest.state.avwap3xgMobileRisk.margin") == 20
+    assert phone.evaluate("workspaceTest.state.avwap3xgRisk") is None
+    phone.evaluate("""() => new Promise(ready => navigator.locks.request('pusula.avwap3xg.mobile',
+      () => new Promise(done => {window.releaseTestLock=done; ready();})))""")
+    phone.tap("#scAvwap3xgMobileStart")
+    expect(phone.locator("#scAvwap3xgStatus")).to_contain_text("başka bir sekme")
+    assert not requests
+    phone.evaluate("window.releaseTestLock()")
+    phone.tap("#scAvwap3xgMobileStart")
+    expect(phone.locator("#scAvwap3xgStatus")).to_contain_text("Bu telefonda çalışıyor")
+    expect(phone.locator("#scAvwap3xgScanStatus")).to_contain_text("1/1 parite değerlendirildi",timeout=30000)
+    open_test="workspaceTest.state.journal.find(r=>r.source==='ai_sim_mobile')"
+    assert phone.evaluate(open_test+"?.entry")==100, phone.locator("#scAvwap3xPerfBody").inner_text()
+    assert phone.evaluate(open_test+"?.side")=="SHORT"
+    assert phone.evaluate(open_test+"?.avwap3xMargin")==20
+    assert 240 in requests and 30 in requests and quotes[0]>0
+    expect(desktop.locator("#scAvwapMobileSync")).to_have_text(re.compile("Mobil: (Taranıyor|Çalışıyor)"),timeout=18000)
+    phone.tap("#scAvwapMobileScan")
+    phone.wait_for_function("workspaceTest.state.journal.filter(r=>r.source==='ai_sim_mobile').length===1")
+    phone.tap("#scAvwapMobileJournal")
+    expect(phone.locator("#j-list")).to_contain_text("· Mobil")
+    expect(phone.locator("#j-list")).to_contain_text("· Bilgisayar")
+    phone.select_option("#j-test-device","mobile")
+    expect(phone.locator("#j-list")).not_to_contain_text("· Bilgisayar")
+    phone.select_option("#j-test-device","desktop")
+    expect(phone.locator("#j-list")).not_to_contain_text("· Mobil")
+    phone.select_option("#j-test-device","mobile")
+    expect(phone.locator("#j-list")).to_contain_text("MOBILETESTUSDT.P")
+    phone.wait_for_function(open_test+".entryAt < Date.now()-5200")
+    price[0]=130
+    phone.wait_for_function(open_test+".status==='closed' && "+open_test+".reason==='stop'",timeout=12000)
+    assert phone.evaluate(open_test+".exit")==130.1
+    assert phone.evaluate("workspaceTest.state.journal.find(r=>r.id==='desktop_guard').status")=="open"
+    desktop.wait_for_function("""() => {
+      const rows=accountWorkspace.readJournalReport()?.rows || [];
+      return rows.find(r=>r.id==='desktop_guard')?.status==='open' &&
+        rows.some(r=>r.source==='ai_sim_mobile' && r.status==='closed' && r.exit===130.1);
+    }""",timeout=30000)
+    phone.locator('[data-j-view=dashboard]').click()
+    phone.select_option("#j-dash-source","backtest-mobile")
+    expect(phone.locator("#j-list")).to_contain_text("-")
+    phone.select_option("#j-dash-source","backtest-desktop")
+    assert phone.evaluate("workspaceTest.sharedDashboardRows(accountWorkspace.readJournalReport()).map(r=>r.id)") == ["desktop_guard"]
+    phone.evaluate("workspaceTest.setDockPanel('scan',true)")
+    if not phone.locator("#scAvwap3xgStop").is_visible():
+        phone.tap("#scAvwap3xPerfBtn")
+    phone.tap("#scAvwap3xgStop")
+    expect(phone.locator("#scAvwap3xgStatus")).to_contain_text("Telefon taraması durdu")
+    expect(phone.locator("#scAvwapMobileScan")).to_be_disabled()
+    phone.select_option("#scAvwap3xgExchange","bnf")
+    phone.tap("#scAvwap3xgMobileStart")
+    expect(phone.locator("#scAvwap3xgStatus")).to_contain_text("Bu telefonda çalışıyor")
+    phone.evaluate("window.dispatchEvent(new Event('offline'))")
+    expect(phone.locator("#scAvwap3xgStatus")).to_contain_text("Bağlantı kesildi")
+    expect(phone.locator("#scAvwapMobileScan")).to_be_disabled()
+    expect(desktop.locator("#scAvwapMobileSync")).to_have_text("Mobil: Durdu",timeout=18000)
+    desktop.evaluate("workspaceTest.setDockPanel('scan',true)")
+    desktop.click("#scAvwap3xPerfBtn")
+    expect(desktop.locator("#scAvwap3xgMobileStart")).to_be_disabled()
+    desktop.select_option("#scAvwap3xgExchange","bnf")
+    desktop.click("#scAvwap3xgStart")
+    expect(phone.locator("#scAvwapDesktopSync")).to_have_text(re.compile("Bilgisayar: (Taranıyor|Çalışıyor|Tarama başarısız)"),timeout=18000)
+    desktop.click("#scAvwap3xgStop")
+    expect(phone.locator("#scAvwapDesktopSync")).to_have_text("Bilgisayar: Durdu",timeout=18000)
+    errors=[error for error in errors if "Abort" not in error and "due to access control checks" not in error]
+    assert not errors, errors
+    phone.context.close(); desktop.context.close()
+    print("PASS signed-in iPhone: foreground start, volume and strategy scan, quote fill, stop, shared journal, desktop isolation and offline pause")
+
+
 def run(browser, devices):
+    phone_avwap_test_runner(browser, devices)
     czf_mtf_library(browser, devices)
     radar_alarm_cards_save_and_apply(browser, devices)
     news_popup_holds_on_hover(browser, devices)

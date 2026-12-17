@@ -56,3 +56,13 @@ test('an offline mobile tab shows its confirmed journal, not its unsent draft',(
   assert.deepEqual(JSON.parse(JSON.stringify(window.PusulaAccountWorkspace.readJournalReport().rows)),[closed]);
   assert.deepEqual(JSON.parse(window.PusulaAccountWorkspace.storage.getItem(key)).journal,[open]);
 });
+
+test('merges phone test rows without editing a desktop position in the same symbol',()=>{
+  const base={id:'desk',source:'ai_sim',sym:'BTCUSDT.P',botTag:'AVWAP-3X',status:'open'};
+  const phone={...base,id:'phone',source:'ai_sim_mobile',mobileOwner:'phone-owner',
+    entryAt:1000,entry:100,pnl:0,mark:100};
+  const closed={...phone,status:'closed',pnl:5,t:2000,exit:105};
+  const refreshed={...base,mark:110,pnl:10};
+  const wrap=(...rows)=>({journal:rows});
+  assert.deepEqual(merge(wrap(base,phone),wrap(base,closed),wrap(refreshed,phone)).value,wrap(refreshed,closed));
+});

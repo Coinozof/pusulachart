@@ -58,6 +58,7 @@ window.PusulaAccountWorkspace = (() => {
   // while another workspace field waits for conflict resolution or a safe reload.
   let journalRevision=null, journalReport=null, testRows=null;
   let pilotResult=null,pilotComparison=null,pilotBusy=false,pilotError='',pilotLastFetch=0;
+  const simSource=row=>row?.source==='ai_sim' || row?.source==='ai_sim_mobile';
   function acceptJournal(snapshot,rev,notify=true) {
     if (rev===journalRevision) return;
     const chart=JSON.parse(snapshot?.[chartKey]||'{}',(key,value)=>
@@ -68,7 +69,7 @@ window.PusulaAccountWorkspace = (() => {
       try { new Intl.DateTimeFormat('tr-TR',{timeZone:chart.set.tz}); timezone=chart.set.tz; } catch {}
     }
     journalReport={rows,timezone};
-    testRows=phone()?rows.filter(row=>row.source==='ai_sim'):null;
+    testRows=phone()?rows.filter(simSource):null;
     journalRevision=rev;
     if (notify) window.dispatchEvent(new Event('pusula-cloud-test-journal'));
   }
@@ -139,7 +140,7 @@ window.PusulaAccountWorkspace = (() => {
     return clean(values);
   }
   const journalOf=chart=>Array.isArray(chart.journal)?chart.journal:[];
-  const isTestRow=row=>object(row) && row.source==='ai_sim' && typeof row.id==='string' &&
+  const isTestRow=row=>object(row) && simSource(row) && typeof row.id==='string' &&
     row.id && typeof row.sym==='string' && row.sym && ['open','closed'].includes(row.status);
   // An open row can already exist in the cloud after a partial save without
   // being in this tab's workspace base. Accept its terminal state only for the
@@ -148,7 +149,7 @@ window.PusulaAccountWorkspace = (() => {
     (!original || original.status==='open') && row.status==='closed' &&
     Number.isFinite(row.entryAt) && row.entryAt>0 && Number.isFinite(row.t) &&
     row.t>=row.entryAt && Number.isFinite(row.pnl) &&
-    ['sym','side','entryAt','tf','botTag','entry','qty','value','realizedPartialPnl'].every(key=>eq(row[key],remote[key]));
+    ['source','mobileOwner','sym','side','entryAt','tf','botTag','entry','qty','value','realizedPartialPnl'].every(key=>eq(row[key],remote[key]));
   // A price refresh of a still-open position must not win against its closing fill.
   // Other changes to the open row (e.g. a partial fill or a stop edit) still require a merge.
   const withoutLiveMark=row=>Object.fromEntries(Object.entries(row).filter(([key])=>key!=='mark' && key!=='pnl'));
@@ -201,7 +202,13 @@ window.PusulaAccountWorkspace = (() => {
       signal:AbortSignal.timeout(12000),body
     });
     if (identity!==current) throw Error();
-    if (response.status===401) { current.expired(); throw Error('Oturum sona erdi.'); }
+    if (response.status===401) {
+      const body=await response.json().catch(()=>null);
+      if (identity===current && body?.error==='expired') {
+        current.expired(); throw Error('Oturum sona erdi.');
+      }
+      throw Error('Oturum doğrulanamadı.');
+    }
     if (!response.ok) {
       const error=({404:'Bu sürüm henüz yayımlanmamış veya artık bulunamıyor.',409:'Başka bir cihaz yeni sürüm kaydetti. Tekrar eşitleyin.',
         413:'Çalışma alanı sunucu sınırını aşıyor. Veriler silinmedi.',400:'Çalışma alanı sunucu tarafından kabul edilmedi.'})[response.status];
@@ -750,12 +757,15 @@ window.PusulaAccountWorkspace = (() => {
   // It remembers a revocable session, never a password, on trusted browser profiles.
   // Keep the original mobile DB and logout marker to carry existing sessions forward.
   const rememberedKey='session', signedOutKey='pusula.mobile.signed-out.v1';
-  function rememberBlocked() {
-    try { return native().getItem(signedOutKey)==='1'; } catch { return false; }
-  }
-  function markSignedOut(blocked) {
+  function rememberBlocked(value) {
     try {
-      if (blocked) native().setItem(signedOutKey,'1');
+      const flag=native().getItem(signedOutKey);
+      return flag==='1' || Boolean(value?.token && flag==='v2:'+value.token.slice(0,16));
+    } catch { return false; }
+  }
+  function markSignedOut(value) {
+    try {
+      if (value?.token) native().setItem(signedOutKey,'v2:'+value.token.slice(0,16));
       else native().removeItem(signedOutKey);
     } catch {}
   }
@@ -777,7 +787,7 @@ window.PusulaAccountWorkspace = (() => {
       const timer=setTimeout(()=>{
         try { tx?.abort(); } catch {}
         finish(undefined);
-      },1800);
+      },4000);
       try {
         const opening=indexedDB.open('pusula_mobile_account_v1',1);
         opening.onupgradeneeded=()=>{
@@ -798,11 +808,11 @@ window.PusulaAccountWorkspace = (() => {
             lookup.onsuccess=()=>{
               const existing=lookup.result;
               if (action==='read') {
-                result=validRemembered(existing)?existing:null;
+                result=validRemembered(existing) && !rememberBlocked(existing)?existing:null;
                 if (existing && !result) bucket.delete(rememberedKey);
               } else if (action==='write') {
                 // An older open tab cannot replace a newer remembered login.
-                if (!replace && (rememberBlocked() || (validRemembered(existing) && existing.token!==value.token))) return;
+                if (!replace && (rememberBlocked(value) || (validRemembered(existing) && existing.token!==value.token))) return;
                 bucket.put(value,rememberedKey);
                 result=true;
               } else if (action==='forget') {
@@ -818,23 +828,27 @@ window.PusulaAccountWorkspace = (() => {
   const deviceSession={
     enabled:canRememberSession,
     blocked:rememberBlocked,
-    read:()=>rememberBlocked()?Promise.resolve(null):deviceSessionStore('read'),
+    async read() {
+      const first=await deviceSessionStore('read');
+      return first===undefined ? deviceSessionStore('read') : first;
+    },
     async remember(value,replace=false) {
       if (!validRemembered(value)) return false;
       const ok=await deviceSessionStore('write',value,replace);
-      if (ok && replace) markSignedOut(false);
+      if (ok && replace) markSignedOut(null);
       return ok===true;
     },
     forget(value) {
       if (!canRememberSession()) return Promise.resolve();
-      markSignedOut(true);
+      if (value?.token) markSignedOut(value);
       return deviceSessionStore('forget',value);
     }
   };
   const mobileSession={...deviceSession,enabled:phone};
-  return {storage,layoutsKey,active,dirty,markup,render,control,pilotControl,setIdentity,close,deviceSession,mobileSession,canApplyAutomatically(check){ idle=check; },setLiveAdapter(adapter){live=adapter;},
+  return {storage,layoutsKey,active,dirty,markup,signedWorkspace:()=>Boolean(active() && identity && !switching),render,control,pilotControl,setIdentity,close,deviceSession,mobileSession,canApplyAutomatically(check){ idle=check; },setLiveAdapter(adapter){live=adapter;},
     readJournalReport:()=>identity && active()?journalReport:null,
     removeJournalRows,
+    avwapRuntime:values=>identity && active()?request('workspaceAvwapRuntime',values):Promise.resolve(null),
     archive,botMarkup,renderBotState,toggleBots,installBots,
     refreshBotStatus:()=>{ if (phone()) updateBotStatus(true); },
     readPriceWatch:()=>identity && phone() ? {at:botResult?.at||null,fresh:Boolean(botResult?.fresh && !botWarning),health:botResult?.health||null} : null,

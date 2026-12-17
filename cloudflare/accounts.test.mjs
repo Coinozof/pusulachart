@@ -276,3 +276,35 @@ test('pilot quote rules preserve gaps, use the right book side and only retain t
   assert.equal(recovered.rows[0].first.observed,106);
   assert.deepEqual(observePilot(recovered,source,now+60000).rows[0].first,recovered.rows[0].first);
 });
+
+test('desktop and phone AVWAP status are account scoped and independent of journal revisions',async t=>{
+  const mf=new Miniflare({modules:true,scriptPath:'accounts.mjs',compatibilityDate:'2026-03-01',
+    compatibilityFlags:['nodejs_compat'],bindings:{APP_ORIGIN:origin},
+    durableObjects:{ACCOUNTS:{className:'AccountStore',useSQLite:true}}});
+  t.after(()=>mf.dispose());
+  const url=(await mf.ready).origin+'/v1/account';
+  const send=async(action,values={},token,expected=200)=>{
+    const res=await fetch(url+(action.startsWith('workspace')?'/workspace':''),{
+      method:'POST',headers:{origin,'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},
+      body:JSON.stringify({action,handle:'runtime_device',...values})});
+    assert.equal(res.status,expected); return res.json();
+  };
+  const desktop=await send('register',{...fixture,handle:'runtime_device',device:'Desktop'});
+  const phone=await send('login',{password,device:'Phone'});
+  await send('workspaceAvwapRuntime',{},null,401);
+  await send('workspaceAvwapRuntime',{kind:'mobile',phase:'arbitrary'},phone.token,400);
+  let {states}=await send('workspaceAvwapRuntime',{kind:'desktop',phase:'running'},desktop.token);
+  assert.equal(states.desktop.phase,'running');
+  assert.equal(states.mobile.phase,'unknown');
+  ({states}=await send('workspaceAvwapRuntime',{kind:'mobile',phase:'scanning'},phone.token));
+  assert.equal(states.desktop.phase,'running');
+  assert.equal(states.mobile.phase,'scanning');
+  ({states}=await send('workspaceAvwapRuntime',{kind:'desktop',phase:'stopped'},phone.token));
+  assert.equal(states.desktop.phase,'running');
+  ({states}=await send('workspaceAvwapRuntime',{kind:'mobile',phase:'stopped'},phone.token));
+  assert.equal(states.desktop.phase,'running');
+  assert.equal(states.mobile.phase,'stopped');
+  assert.equal((await send('workspaceGet',{},desktop.token)).revision,0);
+  await send('revoke',{id:phone.devices.find(d=>!d.current).id},phone.token);
+  assert.equal((await send('workspaceAvwapRuntime',{},phone.token)).states.desktop.phase,'stale');
+});

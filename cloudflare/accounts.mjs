@@ -14,7 +14,7 @@ const workspaceLimit = 4 * 1024 * 1024;
 const workspaceInlineLimit = 1024 * 1024;
 const workspaceChunksPrefix = '@pusula-workspace-chunks-v1:';
 const workspaceChunkChars = 256 * 1024;
-const botActions = new Set(['workspaceBotStatus','workspaceBotReport','workspaceBotStop']);
+const botActions = new Set(['workspaceBotStatus','workspaceBotReport','workspaceBotStop','workspaceAvwapRuntime']);
 const archiveActions = new Set(['workspaceArchiveList','workspaceArchiveGet','workspaceArchivePut']);
 const pilotActions = new Set(['workspacePilotStatus','workspacePilotStart','workspacePilotCompare','workspacePilotStop']);
 const workspaceActions = new Set([...pilotActions,'workspaceGet','workspaceSave','workspaceHistory','workspaceRestore',...botActions,...archiveActions]);
@@ -124,6 +124,7 @@ export class AccountStore {
     this.sql.exec('CREATE TABLE IF NOT EXISTS account_workspace (revision INTEGER PRIMARY KEY, at INTEGER NOT NULL, data TEXT NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS account_workspace_chunks (revision INTEGER NOT NULL, part INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (revision,part))');
     this.sql.exec('CREATE TABLE IF NOT EXISTS account_bot_status (id INTEGER PRIMARY KEY CHECK (id=1), publisher TEXT NOT NULL, at INTEGER NOT NULL, report TEXT NOT NULL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS account_avwap_runtime (kind TEXT PRIMARY KEY, publisher TEXT NOT NULL, at INTEGER NOT NULL, phase TEXT NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS exit_pilot (id INTEGER PRIMARY KEY CHECK (id=1), info TEXT NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS account_reports (id TEXT PRIMARY KEY, at INTEGER NOT NULL, summary TEXT NOT NULL, gzip TEXT NOT NULL)');
   }
@@ -187,6 +188,7 @@ export class AccountStore {
         sql.exec('DELETE FROM account_workspace');
         sql.exec('DELETE FROM account_workspace_chunks');
         sql.exec('DELETE FROM account_bot_status');
+        sql.exec('DELETE FROM account_avwap_runtime');
         sql.exec('DELETE FROM account_reports');
         sql.exec('DELETE FROM exit_pilot');
         sql.exec('DELETE FROM account');
@@ -282,6 +284,25 @@ export class AccountStore {
     if (seen.state!=='running') await this.ctx.storage.deleteAlarm();
   }
   botStatus(data,publisher,now) {
+    if (data.action==='workspaceAvwapRuntime') {
+      // Keep the independent, compact runtime state outside workspace revisions.
+      if (data.kind!==undefined) {
+        if (!['desktop','mobile'].includes(data.kind) || !['running','scanning','stopped','blocked'].includes(data.phase))
+          return fail(400,'bot_runtime');
+        const old=this.one('SELECT publisher,at FROM account_avwap_runtime WHERE kind=?',data.kind);
+        if (data.phase!=='stopped' || !old || old.publisher===publisher)
+          this.sql.exec('INSERT OR REPLACE INTO account_avwap_runtime VALUES (?,?,?,?)',data.kind,publisher,now,data.phase);
+      }
+      const states={};
+      for (const kind of ['desktop','mobile']) {
+        const row=this.one('SELECT publisher,at,phase FROM account_avwap_runtime WHERE kind=?',kind);
+        if (!row) { states[kind]={phase:'unknown',at:null}; continue; }
+        const authorized=this.one('SELECT id FROM sessions WHERE id=? AND expires>?',row.publisher,now);
+        const phase=!authorized || (row.phase!=='stopped' && now-row.at>=45000) ? 'stale' : row.phase;
+        states[kind]={phase,at:row.at};
+      }
+      return Response.json({states});
+    }
     const row=this.one('SELECT publisher,at,report FROM account_bot_status WHERE id=1');
     const live=row && now-row.at<120_000 && this.one('SELECT id FROM sessions WHERE id=? AND expires>?',row.publisher,now);
     if (data.action==='workspaceBotStatus') {
