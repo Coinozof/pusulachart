@@ -226,50 +226,26 @@
   function entry(rows, sym, side, quote, signal, plan, number, now) {
     const fill = price(quote, side, true, now);
     if (fill === null || !Number.isFinite(signal) || !(signal > 0) ||
-        Math.abs(fill - signal) / signal > .025 || !canOpen(rows, sym, now)) return null;
+        !canOpen(rows, sym, now)) return null;
     const targets = levels(fill, side, plan, number);
     const selected = strategyTargets(fill, side, fill < 1 ? 1e-8 : 1e-4, plan);
     return targets && selected !== null ? { fill, ...targets, ...selected } : null;
   }
 
-  const entryQualityLimits = Object.freeze({ spread: .0015, chase: .005, atrMultiple: .5, lineFraction: .0075, points: 2 });
-  function entryAtr(bars) {
-    if (!Array.isArray(bars) || bars.length < 15) return null;
-    let atr = 0, n = 0;
-    for (let i = 1; i < bars.length; i++) {
-      const bar = bars[i], prev = bars[i-1], { h, l } = bar;
-      if (bar.confirmed === false || prev.confirmed === false || bar.t-prev.t !== frameMs ||
-          ![h,l,prev.c,bar.c].every(v=>Number.isFinite(v) && v>0) || h<l || bar.c<l || bar.c>h) {
-        atr=0; n=0; continue;
-      }
-      const tr=Math.max(h-l,Math.abs(h-prev.c),Math.abs(l-prev.c));
-      n++;
-      if (n<=14) { atr+=tr; if (n===14) atr/=14; }
-      else atr=(atr*13+tr)/14;
-    }
-    return n>=14 && atr>0 ? atr : null;
+  function proximity(fill, line) {
+    if (![fill,line].every(v=>Number.isFinite(v) && v>0)) return null;
+    const distance=Math.abs(fill-line)/line;
+    // At the line: 100. At 0.75%: 50. No distance veto or minimum score.
+    return {distance,score:100/(1+distance/.0075)};
   }
-  function entryQuality({ quote, side, signal, line, atr, score, now }) {
-    const lim=entryQualityLimits, eps=1e-12;
+  function entryQuality({quote,side,line,now}) {
     const fill=price(quote,side,true,now);
-    const valid = side==='LONG' || side==='SHORT';
-    const positive=v=>Number.isFinite(v) && v>0;
-    const issues=[];
-    if (quote?.venue!=='usd-m' || !positive(fill) || !positive(quote?.bid) ||
-        !positive(quote?.ask) || quote.ask<quote.bid) issues.push('quote');
-    if (!positive(line)) issues.push('line');
-    if (!positive(atr)) issues.push('atr');
-    if (!valid || !positive(signal) || !Number.isFinite(score)) issues.push('signal');
-    if (issues.length) return {ok:false,reason:issues[0],issues,score,points:null};
-    const spread=(quote.ask-quote.bid)/((quote.ask+quote.bid)/2);
-    const chase=(side==='LONG' ? fill-signal : signal-fill)/signal;
-    const distance=Math.abs(fill-line);
-    const maxDistance=Math.min(atr*lim.atrMultiple,line*lim.lineFraction);
-    const points=Math.round((lim.points*(1-2*Math.min(1,distance/maxDistance)))*100)/100;
-    const adjusted=Math.round(Math.max(0,Math.min(100,score+points))*100)/100;
-    const reason = spread>lim.spread+eps ? 'spread' : chase>lim.chase+eps ? 'chase' :
-      distance>maxDistance+eps ? 'distance' : Math.abs(fill-signal)/signal>.025+eps ? 'legacy' : null;
-    return {ok:reason===null,reason,score:adjusted,points,spread,chase,distance,maxDistance,fill};
+    if (quote?.venue!=='usd-m' || !Number.isFinite(fill) || fill<=0 ||
+        !Number.isFinite(quote.bid) || quote.bid<=0 || !Number.isFinite(quote.ask) || quote.ask<quote.bid) {
+      return {ok:false,reason:'quote',score:null};
+    }
+    const rank = proximity(fill,line);
+    return rank ? {ok:true,fill,...rank} : {ok:false,reason:'line',score:null};
   }
 
   // Read-only diagnostics; never influence quote acceptance or position decisions.
@@ -300,7 +276,7 @@
   }
 
   globalThis.PusulaAvwap3xSim = Object.freeze({
-    key, price, readQuotes, createPriceWatch, createRecoveryWatch, recoveryExit, canOpen, entry, label, defaults, settings, strategy, summary, budget, size, isUsdtPerpetual, frameKey, flowDeltas, rank, entryAtr, entryQuality,
+    key, price, readQuotes, createPriceWatch, createRecoveryWatch, recoveryExit, canOpen, entry, label, defaults, settings, strategy, summary, budget, size, isUsdtPerpetual, frameKey, flowDeltas, rank, proximity, entryQuality,
     // Older open tabs may still request this script with the previous cache version.
     maxPerScan: defaults.maxPerScan, notional: defaults.margin
   });

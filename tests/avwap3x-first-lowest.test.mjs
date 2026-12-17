@@ -20,7 +20,7 @@ function harness({ lowest = [], highest = [], opposing = [], score = 95, eligibl
       return { l1Vis: l, l2Vis: l, l3Vis: l, h1Vis: h, h2Vis: h, h3Vis: h3,
         m3: { topH: values, botL: values } };
     },
-    PusulaAvwap3xSim: { flowDeltas: (series, length = series.length) => ({ length }), rank: (_, flow) => eligibleScore(flow.length) }
+    PusulaAvwap3xSim: { flowDeltas: (series, length = series.length) => ({ length }), rank: (_, flow) => eligibleScore(flow.length), proximity:()=>({score:100}) }
   });
   vm.runInContext(html.slice(start, end), context);
   const bars = Array.from({ length: 26 }, (_, i) => ({ c: 100, h: 101, l: 99, t: 1797523200000 + i * 1800000 }));
@@ -28,11 +28,11 @@ function harness({ lowest = [], highest = [], opposing = [], score = 95, eligibl
   return { bars, scan, run: () => context.runAvwap3xCore(bars) };
 }
 
-test('live Long is ready for the first closed 3/3 candle but not the next one', () => {
+test('live Long stays ready across consecutive closed 3/3 candles', () => {
   const { scan } = harness({ lowest: [24, 25] });
   assert.equal(scan(24).shouldOpen, false);
   assert.equal(scan(25).side, 'LONG');
-  assert.equal(scan(26).shouldOpen, false);
+  assert.equal(scan(26).side, 'LONG');
   assert.equal(scan(26).avwap3xEval.lCnt, 3);
 });
 
@@ -43,11 +43,11 @@ test('live Long is eligible again after the 3/3 condition disappears and reappea
   assert.equal(scan(26).side, 'LONG');
 });
 
-test('a #3 Highest veto on the first 3/3 candle does not allow a late Long', () => {
-  const { scan, run } = harness({ lowest: [24, 25], opposing: [24] });
-  assert.equal(scan(25).shouldOpen, false);
+test('a standalone opposite #3 does not veto a complete 3/3; two complete directions wait', () => {
+  const { scan, run } = harness({ lowest: [24, 25], opposing: [24], highest: [25] });
+  assert.equal(scan(25).side, 'LONG');
   assert.equal(scan(26).shouldOpen, false);
-  assert.equal(run().kpis.longCnt, 0);
+  assert.equal(run().kpis.longCnt, 1);
 });
 
 test('backtest enters on the first 3/3 candle and preserves the opposite exit', () => {
@@ -58,9 +58,9 @@ test('backtest enters on the first 3/3 candle and preserves the opposite exit', 
   assert.equal(result.trades[0].exitTime, bars[25].t);
 });
 
-test('backtest never chases a continuous 3/3 setup after the first candle misses the score floor', () => {
+test('backtest uses the 3/3 signal even with a formerly restrictive score floor', () => {
   const { run } = harness({ lowest: [24, 25], eligibleScore: length => length === 25 ? 85 : 95 });
-  assert.equal(run().kpis.longCnt, 0);
+  assert.equal(run().kpis.longCnt, 1);
 });
 
 test('Short can still qualify on consecutive 3/3 Highest candles', () => {

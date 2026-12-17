@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt">
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612171844">
+<meta name="pusula-release" content="202612172009">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -5874,9 +5874,6 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                       <label for="scAvwap3xgMargin">Parite teminatı (USDT)<input class="inp" type="number" id="scAvwap3xgMargin" min="0.01" max="1000000000" step="0.01" value="100" required></label>
                       <label for="scAvwap3xgMaxOpen">Açık işlem sınırı<input class="inp" type="number" id="scAvwap3xgMaxOpen" min="1" max="1000" step="1" value="12" required></label>
                       <label for="scAvwap3xgMaxScan">Taramada puanı en yüksek kaç işlem?<input class="inp" type="number" id="scAvwap3xgMaxScan" min="1" max="1000" step="1" value="12" required></label>
-                      <label for="scAvwap3xgScoreFloor">Tarama puanı alt sınırı
-                        <select class="sel" id="scAvwap3xgScoreFloor"><option value="80">%80</option><option value="85">%85</option><option value="90" selected>%90</option><option value="95">%95</option><option value="97">%97</option></select>
-                      </label>
                     </div>
                     <div class="avwap3xg-scan">
                       <label for="scAvwap3xgExchange">Tarama borsası<select class="sel" id="scAvwap3xgExchange" title="Kaydet botun varsayılan borsasını günceller."></select></label>
@@ -9566,7 +9563,7 @@ function* paintPineSteps(ctx,out,X){
 
 </script>
 <script src="./account-workspace.js?v=mobile-test-1"></script>
-<script src="./avwap3x-panel.js?v=8"></script>
+<script src="./avwap3x-panel.js?v=9"></script>
 <script src="./avwap3x-universe.js?v=1"></script>
 <script>
 // Standalone HTML exports must still function if the companion script is absent.
@@ -34337,8 +34334,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     const onceOk = alarmObj.trigger !== 'once' || !Number(alarmObj.fireCount || 0);
     const hystKey = `${alarmObj.id || 'ai'}:${sym}`;
     const hystOk = opts.previewOnly ? true : checkAiHysteresis(hystKey, result.confidence, minConf, 52);
-    const pressureScoreOk = !fixedAvwap || result.score >= avwap3xgSettings().scoreFloor;
-    result.shouldTrigger = pressureScoreOk && result.grade !== 'VETO' && (result.decision === 'AL' || result.decision === 'SAT') && result.confidence >= minConf && (opts.previewOnly ? true : (cooldownOk && onceOk && hystOk));
+    result.shouldTrigger = result.grade !== 'VETO' && (result.decision === 'AL' || result.decision === 'SAT') && result.confidence >= minConf && (opts.previewOnly ? true : (cooldownOk && onceOk && hystOk));
     alarmObj.lastAiEval = {
       decision: result.decision, grade: result.grade, score: result.score,
       confidence: result.confidence, regime: result.regime, vetoes: result.vetoes,
@@ -36862,7 +36858,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     }
     renderAvwap2TradeList(
       res.trades,
-      `🛡️ ${symLbl} (${tfLbl}) · ${res.kpis.tpLabel} · WR %${res.kpis.winRate.toFixed(1)} · ${res.kpis.total} işlem · Kâr ($100/işl): ${fmtAvwapUsd(res.kpis.netUsd)} · Canlı kotasyon filtresi bu geçmiş teste dahil değil.`,
+      `🛡️ ${symLbl} (${tfLbl}) · ${res.kpis.tpLabel} · WR %${res.kpis.winRate.toFixed(1)} · ${res.kpis.total} işlem · Kâr ($100/işl): ${fmtAvwapUsd(res.kpis.netUsd)} · Geçmiş mum testi sıralama ve canlı kotasyonu kullanmaz.`,
       res.kpis
     );
   });
@@ -37843,9 +37839,9 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     const tpNetFrac = tpMode === 'net_1' || tpMode === 'tp1_1_pure' ? 0.01 : (tpMode === 'net_2' ? 0.02 : (tpMode === 'net_5' ? 0.05 : 0));
 
     const av = avwap3xCalcAll6(barsArr, cfg.len1, cfg.len2, cfg.len3);
-    // Yalnızca kapanmış mumlarda ilk tam 3/3 Lowest oluşumunu kabul et.
+    // Only a complete directional 3/3 on the closed candle; conflicting complete sides are neutral.
     const allLowest = i => av.l1Vis[i] && av.l2Vis[i] && av.l3Vis[i];
-    const firstAllLowest = i => i > 0 && allLowest(i) && !allLowest(i - 1);
+    const allHighest = i => av.h1Vis[i] && av.h2Vis[i] && av.h3Vis[i];
 
     function barTs(i) {
       const b = barsArr[i];
@@ -37874,11 +37870,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     const startIdx = Math.min(20, Math.max(3, Math.floor(n * 0.1)));
     for (let i = startIdx; i < n; i++) {
       const c = closes[i], hi = highs[i], lo = lows[i];
-      const all3High = av.h1Vis[i] && av.h2Vis[i] && av.h3Vis[i];
-      const flow = Number.isFinite(cfg.scoreFloor) ? PusulaAvwap3xSim.flowDeltas(barsArr, i + 1) : null;
-      const passes = side => !flow || PusulaAvwap3xSim.rank(side, flow) >= cfg.scoreFloor;
-      const shortCond = all3High && !av.l3Vis[i] && passes('SHORT');
-      const longCond = firstAllLowest(i) && !av.h3Vis[i] && passes('LONG');
+      const shortCond = allHighest(i) && !allLowest(i);
+      const longCond = allLowest(i) && !allHighest(i);
 
       if (pos) {
         const stop = entryPrice * (tpMode==='protected' && tp1Hit ? 1 : (pos===1 ? .98 : 1.02));
@@ -37965,9 +37958,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     const li = n - 1;
     const hCnt = (av.h1Vis[li] ? 1 : 0) + (av.h2Vis[li] ? 1 : 0) + (av.h3Vis[li] ? 1 : 0);
     const lCnt = (av.l1Vis[li] ? 1 : 0) + (av.l2Vis[li] ? 1 : 0) + (av.l3Vis[li] ? 1 : 0);
-    const shortReady = hCnt === 3 && !av.l3Vis[li];
-    const freshLowest = firstAllLowest(li);
-    const longReady = freshLowest && !av.h3Vis[li];
+    const shortReady = hCnt === 3 && lCnt !== 3;
+    const longReady = lCnt === 3 && hCnt !== 3;
     const total = trades.length;
     const winRate = total > 0 ? (wins / total) * 100 : 0;
     const netPct = equity - 100;
@@ -37979,7 +37971,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         price: closes[li],
         h1Vis: av.h1Vis[li], h2Vis: av.h2Vis[li], h3Vis: av.h3Vis[li], hCnt,
         l1Vis: av.l1Vis[li], l2Vis: av.l2Vis[li], l3Vis: av.l3Vis[li], lCnt,
-        shortReady, longReady, freshLowest,
+        shortReady, longReady,
         h3Val: av.m3.topH[li], l3Val: av.m3.botL[li]
       },
       kpis: { total, wins, winRate, netPct, netUsd, pf, maxDd, longCnt, shortCnt, tpLabel: avwap3xTpLabel(tpMode) },
@@ -37996,30 +37988,27 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     const tfTag = '30 dk';
     if (!ev) return { conf: 0, confidence: 0, score: 0, grade: 'WAIT', decision: 'BEKLE', signalDir: 'NÖTR', shouldOpen: false, reasons: ['AVWAP-3XG için min. 24 mum bekleniyor'], vetoes: [], rrPlan: null, avwap3xEval: null };
     const price = ev.price;
-    const flow = h?.avwap3xgFlow || PusulaAvwap3xSim.flowDeltas(barList);
-    const metric = (v, suffix) => Number.isFinite(v) ? (v * 100).toFixed(2) + suffix : 'veri yok';
-    const detail = 'Alış/satış baskısı · son 3 − önceki 3 kapanmış mum: ' + metric(flow.pressure, ' yüzde puan');
     const pStr = typeof fmtAiPrice === 'function' ? fmtAiPrice(price) : String(price);
     if (ev.shortReady) {
       return {
-        conf: 95, confidence: 95, score: PusulaAvwap3xSim.rank('SHORT',flow), grade: 'A+', decision: 'SAT', side: 'SHORT', signalDir: 'SAT', shouldOpen: true, summary: detail,
-        reasons: [`📐 [${tfTag}] 3 Highest AVWAP (#1+#2+#3) · #3 Lowest Yok → SHORT`, `Stop/Çıkış: #3 Lowest AVWAP oluştuğu an`],
+        conf: 95, confidence: 95, score: PusulaAvwap3xSim.proximity(price,ev.h3Val)?.score ?? 0, grade: 'A+', decision: 'SAT', side: 'SHORT', signalDir: 'SAT', shouldOpen: true, summary: '#3 AVWAP yakınlığı',
+        reasons: [`📐 [${tfTag}] 3 Highest AVWAP (#1+#2+#3) → SHORT`, `Stop/Çıkış: #3 Lowest AVWAP oluştuğu an`],
         vetoes: [], rrPlan: { dir: 'SAT', entry: price, entryStr: pStr, sl: NaN, tp1: NaN, tp2: NaN, rr: 0, beTriggerR: 0, exitOnOpposite: true, avwapTpMode: cfg.tpMode || 'pure', avwapFeeFrac: cfg.feePct / 100 },
         avwap3xEval: ev
       };
     }
     if (ev.longReady) {
       return {
-        conf: 95, confidence: 95, score: PusulaAvwap3xSim.rank('LONG',flow), grade: 'A+', decision: 'AL', side: 'LONG', signalDir: 'AL', shouldOpen: true, summary: detail,
-        reasons: [`📐 [${tfTag}] 3 Lowest AVWAP (#1+#2+#3) · İlk kapanmış 3/3 mum · #3 Highest Yok → LONG`, `Stop/Çıkış: #3 Highest AVWAP oluştuğu an`],
+        conf: 95, confidence: 95, score: PusulaAvwap3xSim.proximity(price,ev.l3Val)?.score ?? 0, grade: 'A+', decision: 'AL', side: 'LONG', signalDir: 'AL', shouldOpen: true, summary: '#3 AVWAP yakınlığı',
+        reasons: [`📐 [${tfTag}] 3 Lowest AVWAP (#1+#2+#3) → LONG`, `Stop/Çıkış: #3 Highest AVWAP oluştuğu an`],
         vetoes: [], rrPlan: { dir: 'AL', entry: price, entryStr: pStr, sl: NaN, tp1: NaN, tp2: NaN, rr: 0, beTriggerR: 0, exitOnOpposite: true, avwapTpMode: cfg.tpMode || 'pure', avwapFeeFrac: cfg.feePct / 100 },
         avwap3xEval: ev
       };
     }
     const waitConf = Math.max(ev.hCnt, ev.lCnt) * 20;
     return {
-      conf: waitConf, confidence: waitConf, score: waitConf, grade: 'WAIT', decision: 'BEKLE', signalDir: 'NÖTR', shouldOpen: false,
-      reasons: [`[${tfTag}] Highest: ${ev.hCnt}/3 · Lowest: ${ev.lCnt}/3`, ...(ev.lCnt === 3 && !ev.freshLowest ? ['3/3 Lowest önceki mumda zaten vardı; yeni Long açılmaz'] : [])], vetoes: [], rrPlan: null, avwap3xEval: ev
+      conf: waitConf, confidence: waitConf, score: 0, grade: 'WAIT', decision: 'BEKLE', signalDir: 'NÖTR', shouldOpen: false,
+      reasons: [`[${tfTag}] Highest: ${ev.hCnt}/3 · Lowest: ${ev.lCnt}/3`, ...(ev.hCnt === 3 && ev.lCnt === 3 ? ['İki yön de 3/3; yön net değil'] : [])], vetoes: [], rrPlan: null, avwap3xEval: ev
     };
   }
 
@@ -38140,7 +38129,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   }
 
   const avwap3xgFields = { leverage:'#scAvwap3xgLeverage', balance:'#scAvwap3xgBalance', margin:'#scAvwap3xgMargin',
-    maxOpen:'#scAvwap3xgMaxOpen', maxPerScan:'#scAvwap3xgMaxScan', scoreFloor:'#scAvwap3xgScoreFloor',
+    maxOpen:'#scAvwap3xgMaxOpen', maxPerScan:'#scAvwap3xgMaxScan',
     exchange:'#scAvwap3xgExchange', volumeTop:'#scAvwap3xgVolumeTop' };
   const avwap3xgConfig = raw => ({...PusulaAvwap3xSim.settings(raw),...PusulaAvwapUniverse.config(raw)});
   const isPhoneUI=()=>Boolean(accountWorkspace.mobileSession?.enabled());
@@ -38477,7 +38466,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
           <td role="cell" data-field="lo" class="sc-pos">${label('Lowest (#1/#2/#3)')}${lStr}</td>
           <td role="cell" data-field="price">${label('Fiyat')}${Number.isFinite(ev.price) ? fmtAiPrice(ev.price) : esc(h.priceStr || '—')}</td>
           <td role="cell" data-field="note">${label('Açıklama')}${esc(openTrade ? `Giriş: ${fmtAiPrice(openTrade.entry)} · ${(h.aiReasons || [])[0] || 'Takip ediliyor'}` : (h.avwap3xQualityNote || (h.aiReasons || [])[0] || '—'))}</td>
-          <td role="cell" data-field="score" title="${esc(h.avwap3xQualityNote || evaluateAvwap3xRadarRow(h, {}).summary || '')}">${label('Puan')}<b>${h.aiScore ?? openTrade?.avwap3xAiScore ?? '—'}</b></td>
+          <td role="cell" data-field="score" title="${esc(h.avwap3xQualityNote || evaluateAvwap3xRadarRow(h, {}).summary || '')}">${label('Puan')}<b>${Number.isFinite(h.aiScore ?? openTrade?.avwap3xAiScore) ? (h.aiScore ?? openTrade?.avwap3xAiScore).toFixed(2) : '—'}</b></td>
         </tr>`;
       }).join('') : '<tr role="row"><td role="cell" data-avwap-empty colspan="8" style="color:var(--muted);text-align:center;padding:8px">Henüz AVWAP-3XG radarı çalışmadı. Üstten sadece Borsa veya Liste ve Bot: AVWAP-3XG seçip Alarm Kur\'a tıklayın.</td></tr>';
     }
@@ -38535,7 +38524,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     const button = event.currentTarget;
     const sym = $('#scAvwap3xOptSymSel')?.value;
     const frame = avwap3xgFrame();
-    const cfg = { ...readAvwap3xStrategyDefaults(), scoreFloor: avwap3xgSettings().scoreFloor };
+    const cfg = readAvwap3xStrategyDefaults();
     button.disabled = true;
     renderAvwap3xTradeList([], `⏳ ${sym} · 30 dk kapanmış mumlar yükleniyor…`, null);
     try {
@@ -39572,13 +39561,10 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   function avwapEntryQuality(h, ev, quote, now) {
     const av=h?.avwap3xEval || h?.avwap3xSnap?.lastEval;
     return PusulaAvwap3xSim.entryQuality({
-      quote, side:ev.side, signal:h.signalClose, line:ev.side==='LONG'?av?.l3Val:av?.h3Val,
-      atr:h.avwap3xEntryAtr, score:ev.avwapBaseScore ?? ev.score, now
+      quote, side:ev.side, line:ev.side==='LONG'?av?.l3Val:av?.h3Val, now
     });
   }
-  const avwapQualityReason = Object.freeze({spread:'Alış/satış farkı %0,15 üstü',chase:'Giriş fiyatı aleyhe %0,50 üstü',
-    distance:'#3 AVWAP çizgisi uzak',legacy:'Sinyal fiyatından %2,5 üstü sapma',quote:'Taze Binance kotasyonu alınamadı',
-    atr:'ATR(14) hesaplanamadı',line:'#3 AVWAP verisi yok',signal:'Sinyal fiyatı veya puanı geçersiz'});
+  const avwapQualityReason = Object.freeze({quote:'Taze Binance kotasyonu alınamadı',line:'#3 AVWAP verisi yok'});
   // Top-K Ranking + Hysteresis + Fatigue-free AI Notification Dispatch
   function applyRadarAlarmHits(al, hitsList, avwapQuotes = new Map()) {
     if (!al || !canScanSimAlarm(al)) return;
@@ -39588,10 +39574,10 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       let ev = evaluateRadarRowAI(h, al);
       if (avwap3x && h.volumeEntryEligible===true && (ev.side==='LONG' || ev.side==='SHORT') && ev.shouldOpen===true) {
         const quality=avwapEntryQuality(h,ev,avwapQuotes.get(PusulaAvwap3xSim.key(h.sym)),Date.now());
-        const detail=quality.points===null?'':(' · #3 AVWAP: '+(quality.points>=0?'+':'')+quality.points.toFixed(2)+' puan');
-        const reasons=quality.ok?'':(quality.issues || [quality.reason]).map(reason=>avwapQualityReason[reason]).join(' · ')+' · ';
-        h.avwap3xQualityNote=reasons+(ev.summary || '')+detail;
-        ev={...ev,score:quality.score,avwapBaseScore:ev.score,summary:h.avwap3xQualityNote,
+        h.avwap3xQualityNote=quality.ok
+          ? ('#3 AVWAP mesafesi: %'+(100*quality.distance).toFixed(2))
+          : avwapQualityReason[quality.reason];
+        ev={...ev,score:quality.score,summary:h.avwap3xQualityNote,
           ...(quality.ok?{}:{grade:'VETO',decision:'BEKLE',shouldOpen:false})};
       }
       h.aiScore = ev.score;
@@ -39612,7 +39598,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     const scanPriceMap = {};
     const config = avwap3x ? avwap3xgSettings() : null;
     const maxOpenCap = config?.maxPerScan ?? 3;
-    const canScore = ev => config ? Number.isFinite(ev.score) && ev.score >= config.scoreFloor :
+    const canScore = ev => config ? Number.isFinite(ev.score) :
       Number(ev.confidence || 0) >= getAiMinOpenConf();
     const placedOrders = [];
     scored.forEach(({ h, ev }) => {
@@ -40784,7 +40770,7 @@ export default {
     if (!Number.isFinite(curPrice) || curPrice <= 0) return null;
 
     const conf = Number(aiEv?.confidence ?? hit?.aiConfidence ?? 0);
-    if (avwap3x ? (!avwap3xgAllowed() || entryQuality.score < avwap3xgSettings().scoreFloor)
+    if (avwap3x ? !avwap3xgAllowed()
       : !(conf >= MIN_AI_OPEN_CONF)) return null;
     const rrSl = parsePriceNumber(aiEv?.rrPlan?.sl);
     const rrTp1 = parsePriceNumber(aiEv?.rrPlan?.tp1);
@@ -40878,8 +40864,8 @@ export default {
       ...(avwap3x ? {
         avwap3xEntryQuote: avwap3xQuoteInfo(bookQuote), avwap3xSignalPrice: parsePriceNumber(hit.signalClose ?? aiEv?.rrPlan?.entry),
         avwap3xLeverage: risk.x, avwap3xMargin: risk.margin, avwap3xMarginRemaining: risk.margin,
-        avwap3xAiScore: entryQuality.score, avwap3xBaseScore: aiEv.avwapBaseScore ?? aiEv.score,
-        avwap3xProximityPoints: entryQuality.points, avwap3xgFlow: hit.avwap3xgFlow || null,
+        avwap3xAiScore: entryQuality.score, avwap3xDistancePct: 100*entryQuality.distance,
+        avwap3xgFlow: hit.avwap3xgFlow || null,
         ...(radarAl.id ? {avwap3xAlarmId:radarAl.id,avwap3xStrategy:getAvwap3xSettings(radarAl)} : {})
       } : {}),
       stop,
@@ -41337,10 +41323,9 @@ export default {
             metricDir: metRes.dir, metricText: metRes.text,
             dataDir: datRes.dir, dataText: datRes.text,
             specialOk: evalSpecialCondition(al, closed, frame),
-            volumeEntryEligible: ok && eligible.has(market.s), signalClose: candle.c,
+            volumeEntryEligible: eligible.has(market.s), signalClose: candle.c,
             avwapSignalCloseAt:pineBarCloseTime(candle,frame),
             avwap3xgFlow: PusulaAvwap3xSim.flowDeltas(closed),
-            avwap3xEntryAtr: PusulaAvwap3xSim.entryAtr(closed),
             avwap3xSnap: runAvwap3xCore(closed, getAvwap3xSettings(al))
           };
           const openRow=(state.journal||[]).find(row=>ownsSimRow(row) && row.status==='open' &&
