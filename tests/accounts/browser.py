@@ -810,6 +810,13 @@ def shared_journal_daily_profit(browser, devices):
     with phone.expect_navigation(wait_until="domcontentloaded"):
         phone.tap("[data-account-form=login] button[type=submit]")
     phone.wait_for_function("PusulaAccountWorkspace.readJournalReport()?.rows.length===4")
+    open_profile(phone)
+    expect(phone.locator("#accountWorkspaceStatus")).to_contain_text("eşitlendi")
+    phone.tap("[data-cloud-sync=history]")
+    expect(phone.locator("#accountWorkspaceHistory button").first).to_contain_text("Sürüm")
+    expect(phone.locator("#accountWorkspaceStatus")).to_contain_text("eşitlendi")
+    phone.keyboard.press("Escape")
+
     selector='[data-j-day="2026-12-16"]'
     for page in (phone,desktop):
         page.evaluate("workspaceTest.setDockPanel('journal',true)")
@@ -818,13 +825,6 @@ def shared_journal_daily_profit(browser, devices):
         expect(row).to_have_attribute("data-j-count","2")
         expect(page.locator('[data-j-day="2026-12-15"]')).to_have_attribute("data-j-net","0,00")
         expect(page.locator("#j-unit")).to_have_value("USD")
-
-    open_profile(phone)
-    expect(phone.locator("#accountWorkspaceStatus")).to_contain_text("eşitlendi")
-    phone.tap("[data-cloud-sync=history]")
-    expect(phone.locator("#accountWorkspaceHistory button").first).to_contain_text("Sürüm")
-    expect(phone.locator("#accountWorkspaceStatus")).to_contain_text("eşitlendi")
-    phone.keyboard.press("Escape")
 
     # Simulate stale in-memory data only during the render, not during a real
     # workspace save; otherwise a later test may upload fixture deletions.
