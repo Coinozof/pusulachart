@@ -1,3 +1,4 @@
+import {isSiteOrigin} from './site-origin.mjs';
 // One SQLite Durable Object per canonical username. No account directory or client-supplied roles.
 import {Buffer} from 'node:buffer';
 import {PILOT_INTERVAL,PILOT_DURATION,seedPilotRows,pilotQuotes,observePilot,comparePilot} from './exit-pilot.mjs';
@@ -99,7 +100,7 @@ async function route(request,env) {
 export default {
   async fetch(request,env) {
     const origin=request.headers.get('Origin');
-    if (!origin || origin!==env.APP_ORIGIN) return fail(403,'origin');
+    if (!isSiteOrigin(origin,env.APP_ORIGIN,env.APP_EXTRA_ORIGIN)) return fail(403,'origin');
     let response;
     try { response=await route(request,env); } catch { response=fail(503,'unavailable'); }
     const headers=new Headers(response.headers);

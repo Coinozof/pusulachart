@@ -9524,6 +9524,9 @@ function* paintPineSteps(ctx,out,X){
 <script src="./avwap3x-universe.js?v=1"></script>
 <script>
 // Standalone HTML exports must still function if the companion script is absent.
+// A separately staged site may declare its exact HTTPS origin. Ordinary forks keep local defaults.
+const officialSiteOrigin=location.origin==='https://coinozof.github.io' ||
+  location.protocol==='https:' && document.querySelector('meta[name="pusula-host-origin"]')?.content===location.origin;
 const accountWorkspace = window.PusulaAccountWorkspace || {
   storage:window.localStorage, active:()=>false, dirty:()=>false, markup:()=>'', render(){},
   control(){}, legacy(){}, close(){}, setIdentity(){}, canApplyAutomatically(){},
@@ -44982,7 +44985,7 @@ presetList.onclick = event => {
 };
 
 const workspaceSyncKey='pusula.workspace-sync.v1';
-let workspaceEndpoint=!accountWorkspace.active() && location.hostname==='coinozof.github.io'?'https://pusula-esitleme.coinozof.workers.dev':'';
+let workspaceEndpoint=!accountWorkspace.active() && officialSiteOrigin?'https://pusula-esitleme.coinozof.workers.dev':'';
 const workspaceSyncCard=$('#workspaceSync');
 const workspaceSyncStatus=$('#workspaceSyncStatus');
 if (accountWorkspace.active()) workspaceSyncCard.hidden=true;
@@ -45411,7 +45414,7 @@ const pushConnection = $('#pushConnection');
 const pushCode = $('#pushCode');
 let pushOrigin = '';
 try { pushOrigin = appStorage.getItem('pusula.push.origin') || ''; } catch (_) {}
-if (!pushOrigin && location.hostname === 'coinozof.github.io') pushOrigin = 'https://pusula-alarm.coinozof.workers.dev';
+if (!pushOrigin && officialSiteOrigin) pushOrigin = 'https://pusula-alarm.coinozof.workers.dev';
 pushServerUrl.value = pushOrigin;
 const pushAvailable = window.isSecureContext && /^https?:$/.test(location.protocol) &&
   'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;

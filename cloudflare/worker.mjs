@@ -1,3 +1,4 @@
+import {isSiteOrigin} from './site-origin.mjs';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import webPush from 'web-push';
 import { normalizeRules, matchPriceSample, ruleSignature } from './price-alerts.mjs';
@@ -50,13 +51,14 @@ export default {
     const liquidationMap=path===liquidationMapPath;
     if (!liquidationMap && !actions.some(action => path === prefix + action)) return fail('Bulunamadı.',404);
     const client = request.headers.get('Origin');
-    if (client !== origin && (client || request.method !== 'GET')) return fail('Geçersiz kaynak.',403);
+    if (!isSiteOrigin(client,origin,env.APP_EXTRA_ORIGIN) && (client || request.method !== 'GET')) return fail('Geçersiz kaynak.',403);
     let response;
     if (request.method === 'OPTIONS') response = new Response(null,{status:204});
     else if (request.method !== (liquidationMap || path === prefix+'config' ? 'GET' : 'POST')) response = fail('Geçersiz yöntem.',405);
     else response = await store(env).fetch(request);
     const headers = new Headers(response.headers);
-    headers.set('Access-Control-Allow-Origin',origin);
+    headers.set('Access-Control-Allow-Origin',client||origin);
+    headers.set('Vary','Origin');
     headers.set('Access-Control-Allow-Headers','Content-Type, Authorization, X-Pusula-Enrollment');
     headers.set('Access-Control-Allow-Methods','GET, POST, OPTIONS');
     headers.set('Cache-Control','no-store');

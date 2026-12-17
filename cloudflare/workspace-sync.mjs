@@ -1,3 +1,4 @@
+import {isSiteOrigin} from './site-origin.mjs';
 const origin = 'https://coinozof.github.io';
 const roomPath = /^\/v1\/workspace\/([a-f0-9]{32})$/;
 const deviceKey = /^[a-f0-9]{64}$/;
@@ -19,12 +20,14 @@ export default {
     if(path==='/v1/config' && request.method==='GET') return reply({workspaceSync:1,historyLimit});
     const match=roomPath.exec(path);
     if(!match) return error('Bulunamadı.',404);
-    if(request.headers.get('Origin')!==origin) return error('Geçersiz kaynak.',403);
+    const client=request.headers.get('Origin');
+    if(!isSiteOrigin(client,origin,env.APP_EXTRA_ORIGIN)) return error('Geçersiz kaynak.',403);
     const response=request.method==='OPTIONS' ? new Response(null,{status:204})
       : request.method==='POST' ? await env.WORKSPACES.get(env.WORKSPACES.idFromName(match[1])).fetch(request)
       : error('Geçersiz yöntem.',405);
     const headers=new Headers(response.headers);
-    headers.set('Access-Control-Allow-Origin',origin);
+    headers.set('Access-Control-Allow-Origin',client);
+    headers.set('Vary','Origin');
     headers.set('Access-Control-Allow-Headers','Content-Type, Authorization');
     headers.set('Access-Control-Allow-Methods','POST, OPTIONS');
     headers.set('Cache-Control','no-store');
