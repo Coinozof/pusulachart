@@ -7,11 +7,12 @@ function mount(host,load,getRules,market){
  const card=document.createElement('div');
  card.className='radar-backtest-panel';
  card.dataset.czfPanel='';
+ const calendar='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></svg>';
  card.innerHTML=
- '<form class="czf-mtf-form radar-backtest-form"><label>Başlangıç Tarihi (UTC) <input name="start" class="sel" type="date" required></label><label>Bitiş Tarihi (UTC, dahil) <input name="end" class="sel" type="date" required></label>'+
+ '<form class="czf-mtf-form radar-backtest-form"><button type="button" class="sc-ai-perf-btn czf-mobile-fold" data-czf-fold aria-expanded="false" aria-controls="czfMtfMobileDates">Tarihler</button><div class="czf-compact-dates" id="czfMtfMobileDates"><span class="czf-date-range-label" id="czfMtfDateLabel">Tarih Aralığı</span><div class="czf-date-range" role="group" aria-labelledby="czfMtfDateLabel"><span class="sel czf-date-chip">'+calendar+'<span data-czf-date-short aria-hidden="true"></span><span data-czf-date-full aria-hidden="true"></span><input aria-label="Başlangıç tarihi (UTC)" name="start" type="date" required></span><span aria-hidden="true">–</span><span class="sel czf-date-chip">'+calendar+'<span data-czf-date-short aria-hidden="true"></span><span data-czf-date-full aria-hidden="true"></span><input aria-label="Bitiş tarihi (UTC, dahil)" name="end" type="date" required></span></div></div>'+
  '<label>Kaldıraç <output data-czf-leverage>1×</output><input name="leverage" type="range" min="0" max="10" step="1" value="1"></label>'+
  '<label>İşlem Başına USDT <input name="margin" class="sel" type="number" value="100" min="1" max="1000000" step="0.01" required></label>'+
- '<label>İşlem Büyüklüğü <output class="sel" data-czf-size>100,00 USDT</output></label>'+
+ '<label>İşlem Büyüklüğü <output class="sel" data-czf-size><span class="czf-size-symbol" aria-hidden="true">$</span><span data-czf-size-number>100</span></output></label>'+
  '<button type="button" class="sc-ai-perf-btn radar-bot-compact czf-mtf-icon" data-czf-bot-detail title="Bot Detayı" aria-label="Bot Detayı" aria-expanded="false" aria-controls="czfMtfBotDetail"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 12h4l3-6 4 12 3-6h4"/></svg></button>'+
  '</form><button type="button" class="sc-ai-perf-btn" data-czf-cancel hidden>İptal</button>'+
  '<div data-czf-status role="status" aria-live="polite"></div>'+
@@ -31,10 +32,18 @@ function mount(host,load,getRules,market){
  const reflect=()=>{
   const {leverage,size}=sizing();
   card.querySelector('[data-czf-leverage]').textContent=leverage+'×';
-  card.querySelector('[data-czf-size]').textContent=fmt(size)+' USDT';
+  const exposure=card.querySelector('[data-czf-size]');
+  exposure.querySelector('[data-czf-size-number]').textContent=size.toLocaleString('tr-TR',{maximumFractionDigits:2});
+  exposure.title=fmt(size)+' USDT';exposure.setAttribute('aria-label','İşlem büyüklüğü: '+fmt(size)+' USDT');
+  for(const input of [form.elements.start,form.elements.end]){
+   const chip=input.closest('.czf-date-chip'),d=input.value?input.value.split('-').reverse().join('.'):'—';
+   chip.querySelector('[data-czf-date-short]').textContent=d.slice(0,5);
+   chip.querySelector('[data-czf-date-full]').textContent=d;
+   chip.title=d+' UTC';
+  }
  };
  form.addEventListener('input',reflect);
- reflect();
+ form.addEventListener('change',reflect);
  const summary=card.querySelector('.czf-mtf-summary'),metrics=card.querySelector('[data-czf-metrics]'),detailButton=card.querySelector('[data-czf-detail-toggle]');
  const setDetail=visible=>{details.hidden=!visible;detailButton.setAttribute('aria-expanded',String(visible));};
  detailButton.addEventListener('click',()=>setDetail(details.hidden));
@@ -61,7 +70,7 @@ function mount(host,load,getRules,market){
   if(out.open)metric('Açık Pozisyon',(out.open.side===1?'Long':'Short')+' / '+usdt(out.unrealized));
   for(const t of [...out.trades].reverse()){
    const row=document.createElement('tr');
-   for(const value of [t.sym||pair,t.side===1?'Long':'Short',when(t.at),fmt(t.price),when(t.exitAt),fmt(t.exit),t.rule==='signal'?'AL/SAT':'#'+t.line+' AVWAP',t.reason,fmt(t.net)]){
+   for(const value of [t.sym||pair,t.side===1?'Long':'Short',when(t.at),fmt(t.price),when(t.exitAt),fmt(t.exit),(t.rule==='signal'?'AL/SAT':'#'+t.line+' AVWAP')+(Number.isFinite(t.qualityScore)?' · %'+fmt(t.qualityScore):''),t.reason,fmt(t.net)]){
     const td=document.createElement('td');td.textContent=value;row.append(td);
    }
    list.append(row);
@@ -76,6 +85,7 @@ function mount(host,load,getRules,market){
  const date=t=>new Date(t).toISOString().slice(0,10);
  const day=24*api.H, today=Math.floor(Date.now()/day)*day;
  form.elements.start.value=date(today-90*day);form.elements.end.value=date(today-day);form.elements.end.max=date(today-day);form.elements.start.max=date(today-day);
+ reflect();
  toggle.addEventListener('click',()=>form.requestSubmit());
  let controller=null;
  cancel.addEventListener('click',()=>controller?.abort());
@@ -94,26 +104,31 @@ function mount(host,load,getRules,market){
   try{
    if(rules.cap&&!pair)throw Error('Bu tarihler için doğrulanmış piyasa değeri sıralaması bağlı değil. Piyasa Değeri filtresini boş bırakarak test yapabilirsin.');
    const picks=api.activeFilters(rules), cleanPair=p=>p.replace(/\.P$/,'');
-   if(rules.filters.oi&&from-(103*rules.chart+2)*api.H<Date.now()-30*day)
-    throw Error('Open Interest taraması için seçilen aralık ve 103 dönemlik ısınma, Binance’in 30 günlük geçmişinde olmalı.');
    const symbols=pair?[pair+'.P']:await market.universe({list:selection?.list},signal);
    if(!symbols.length)throw Error('Seçimde geçerli Binance USDⓈ-M vadeli parite yok.');
    const item=window.PINE_CATALOG?.find(x=>x.id==='p_czf_vwap_mtf');
    if(!item?.code||!window.PusulaPine)throw Error('CZF MTF gösterge kodu yüklenemedi.');
    let done=0,next=0;const reports=[],prepared=[],missing=[];
+   const source=api.candleSpec(rules);
+
    const getSymbol=async symbol=>{
     const sym=cleanPair(symbol),all=[];let cursor=from-api.warmup(rules);
     while(cursor<to){
-     const pageTo=Math.min(cursor+1000*api.H,to);
+     const pageTo=Math.min(cursor+1000*source.step,to);
      signal.throwIfAborted();
-     const page=await load(sym,cursor,pageTo,signal);
-     if(!Array.isArray(page)||page.length!==(pageTo-cursor)/api.H)throw Error('Eksik saatlik Binance verisi.');
+     const page=await load(sym,cursor,pageTo,signal,source);
+     if(!Array.isArray(page)||page.length!==(pageTo-cursor)/source.step)throw Error('Eksik Binance mum verisi.');
      all.push(...page);cursor=pageTo;
     }
-    const aux=picks.length?await market.aux(sym,from,to,rules,signal):{}, opts={from,to,size,pair:sym,signal,rules,aux,code:item.code,pine:window.PusulaPine};
+    const aux=picks.length?await market.aux(sym,from,to,rules,signal):{};
+    if(rules.oiScorePercent&&!aux.oi&&typeof market.aux==='function'){
+     const opt=await market.aux(sym,from,to,rules,signal,true).catch(()=>null);
+     if(opt?.oi)aux.oi=opt.oi;
+    }
+    const opts={from,to,size,pair:sym,signal,rules,aux,code:item.code,pine:window.PusulaPine};
     if(pair&&!picks.length){reports.push({pair:sym,out:await api.backtest12(all,opts)});return;}
     const data=await api.prepareBacktest(all,opts);
-    prepared.push({pair:sym,opts,bars:data.bars.filter(b=>b.t>=from&&b.t%(rules.chart*api.H)===0).map(b=>({t:b.t,o:b.o})),history:data.history.filter(b=>b.t>=from-rules.chart*api.H),scores:data.scores});
+    prepared.push({pair:sym,opts,bars:data.bars.filter(b=>b.t>=from&&b.t%Math.round(rules.chart*api.H)===0).map(b=>({t:b.t,o:b.o})),history:data.history.filter(b=>b.t>=from-rules.chart*api.H),scores:data.scores});
    };
    const worker=async()=>{
     while(next<symbols.length){
@@ -139,8 +154,25 @@ function mount(host,load,getRules,market){
   finally{controller=null;toggle.disabled=false;cancel.hidden=true;}
  });
  head.after(card);
+ const limit=host.querySelector('.czf-limit-label');
+ if(limit)form.append(limit);
+ for(const fold of host.querySelectorAll('[data-czf-fold]')){
+  const owner=fold.parentElement;
+  const set=open=>{owner.dataset.foldOpen=String(open);fold.setAttribute('aria-expanded',String(open));};
+  fold.addEventListener('click',()=>{
+   const open=owner.dataset.foldOpen!=='true';
+   for(const other of host.querySelectorAll('[data-czf-fold]'))if(other!==fold){
+    other.parentElement.dataset.foldOpen='false';other.setAttribute('aria-expanded','false');
+   }
+   set(open);
+  });
+  owner.addEventListener('keydown',event=>{
+   if(event.key==='Escape'&&owner.dataset.foldOpen==='true'){set(false);fold.focus();}
+  });
+ }
  const botDetail=host.querySelector('#czfMtfBotDetail'),botButton=card.querySelector('[data-czf-bot-detail]');
  if(botDetail){
+  host.querySelector('.radar-bot-rules-btn')?.after(botButton);
   card.querySelector('form').after(botDetail);
   botButton.addEventListener('click',()=>{
    botDetail.hidden=!botDetail.hidden;

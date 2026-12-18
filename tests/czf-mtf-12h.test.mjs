@@ -87,7 +87,7 @@ test('CZF scan compares 3 new periods against 100 earlier periods, without overl
  assert.deepEqual(B.scanRatio(Array(100).fill(100).concat([200,300,400])),{recent:300,base:100,multiple:3});
  assert.equal(B.scanRatio(Array(100).fill(0).concat([200,300,400])).multiple,null);
  assert.equal(B.scanRatio(Array(102).fill(10)),null);
- assert.deepEqual(B.activeFilters({filters:{volume:2,cvd:10,oi:7}}),[['volume',2],['cvd',10]]);
+ assert.deepEqual(B.activeFilters({filters:{volume:2,cvd:10},oiScorePercent:3}),[['volume',2],['cvd',10]]);
  assert.equal(B.scanSettings({positionLimit:7}).positionLimit,7);
 });
 test('CZF universe closes before admitting new entries and shares the open-trade cap across symbols',()=>{
@@ -98,4 +98,33 @@ test('CZF universe closes before admitting new entries and shares the open-trade
  const out=B.replayUniverse([b,a],{positionLimit:1},{from:first,to:first*4,size:100});
  assert.equal(out.maxOpen,1);assert.deepEqual(out.trades.map(r=>r.sym),['AAAUSDT','BBBUSDT']);
  assert.deepEqual(out.trades.map(r=>r.at),[first,first*2]);assert.equal(out.openCount,0);
+});
+
+test('CZF scores only enabled criteria after AVWAP, and the optional OI boost does not gate',()=>{
+ const prev={lo2:false};
+ const now={lo2:true,lo3:true,qualityMetrics:{volume:4,volatility:4,cvd:4,flow:200,funding:4,fundingSign:-1},oiChange:3};
+ const all={filters:{volume:2,volatility:2,cvd:2,funding:2},oiScorePercent:3};
+ assert.equal(B.entryStatus(prev,now,{}).score,75);
+ assert.equal(B.entryStatus(prev,now,all).score,100);
+ assert.equal(B.entryStatus(prev,now,{...all,quality:95}).reason,null);
+ assert.equal(B.entryStatus(prev,{...now,oiChange:0},{...all,quality:95}).reason,'Sinyal kalitesi eşiği altında');
+ assert.equal(B.entryStatus(prev,{...now,oiChange:0},all).reason,null);
+ assert.equal(B.entryStatus(prev,{...now,lo3:false},all).score,undefined);
+ assert.equal(B.maxQuality({filters:{volume:2}}),84);
+});
+test('CZF 30 minute favorite uses native 30m candles and valid higher-time inputs',async()=>{
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8'),ctx=vm.createContext({});
+ vm.runInContext(html.match(/<script id="pineEngineSource">([\s\S]*?)<\/script>/)[1],ctx);
+ const code=ctx.PINE_CATALOG.find(i=>i.id==='p_czf_vwap_mtf').code, rules={chart:.5,upper:2}, {step,interval}=B.candleSpec(rules),end=Date.UTC(2026,10,25);
+ assert.equal(interval,'30m');assert.equal(step,1800000);
+ const start=end-3*24*B.H,from=start-B.warmup(rules);
+ const bars=Array.from({length:(end-from)/step},(_,i)=>{const p=100+Math.sin(i/20)*8+Math.cos(i/7),at=from+i*step;return [at,p,p+2,p-2,p,20+i%17,at+step-1];});
+ const tail=bars.slice(-B.warmup(rules)/step);
+ const signal=await B.signal12(tail,end,{pair:'BTCUSDT',pine:{run:ctx.PusulaPine.run},code,rules});
+ assert.equal(signal.signalAt,end);
+ assert.equal(signal.fourHistory.at(-1).t-signal.fourHistory.at(-2).t,step);
+ const history=await B.prepareBacktest(bars,{from:start,to:end,pair:'BTCUSDT',pine:{run:ctx.PusulaPine.run},code,rules});
+ assert.ok(history.history.some(row=>row.lo3||row.hi3));
+ const bad=tail.slice();bad[0]=[...bad[0].slice(0,6),bad[0][0]+B.H-1];
+ await assert.rejects(()=>B.signal12(bad,end,{pair:'BTCUSDT',pine:{run:ctx.PusulaPine.run},code,rules}),/kapanmamış/);
 });
