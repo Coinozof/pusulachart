@@ -15,12 +15,13 @@ function mount(host,load){
  '<label>İşlem başına USDT <input name="size" class="sel" type="number" value="100" min="1" max="1000000" required></label>'+
  '<button type="submit" class="sc-ai-perf-btn">Geçmiş Testi Çalıştır</button><button type="button" class="sc-ai-perf-btn" data-czf-cancel hidden>İptal</button></form>'+
  '<small>Yalnızca Binance USDⓈ-M geçmiş verisi. Maliyet %0,10 / yön, fonlama hariç. Hacim bilgisi raporlanır; girişleri engellemez. Emir göndermez.</small>'+
- '<div data-czf-status role="status" aria-live="polite"></div><details class="radar-bot-results" hidden><summary>Geçmiş işlemler</summary><div class="radar-backtest-trades" data-czf-trades></div></details>';
+ '<div data-czf-status role="status" aria-live="polite"></div><button class="sc-ai-perf-btn" type="button" data-radar-csv hidden>Backtest işlemlerini indir (CSV)</button><details class="radar-bot-results" hidden><summary>Geçmiş işlemler</summary><div class="radar-backtest-trades" data-czf-trades></div></details>';
  const toggle=host.querySelector('.radar-bot-backtest'),head=host.querySelector('.radar-bot-head');
  if(!toggle||!head)return;
  toggle.setAttribute('aria-expanded','false');
  toggle.onclick=()=>{card.hidden=!card.hidden;toggle.setAttribute('aria-expanded',String(!card.hidden));};
  const form=card.querySelector('form'),status=card.querySelector('[data-czf-status]'),submit=form.querySelector('[type=submit]'),cancel=form.querySelector('[data-czf-cancel]'),details=card.querySelector('details'),list=card.querySelector('[data-czf-trades]');
+ const exportReport=window.PusulaRadarTradeExport?.reportButton(card);
  const date=t=>new Date(t).toISOString().slice(0,10);
  const day=24*api.H, today=Math.floor(Date.now()/day)*day;
  form.elements.start.value=date(today-90*day);form.elements.end.value=date(today-day);form.elements.end.max=date(today-day);form.elements.start.max=date(today-day);
@@ -28,7 +29,7 @@ function mount(host,load){
  cancel.addEventListener('click',()=>controller?.abort());
  form.addEventListener('submit',async e=>{
   e.preventDefault();if(controller)return;
-  list.replaceChildren();details.hidden=true;
+  list.replaceChildren();details.hidden=true;exportReport?.reset();
   const pair=form.elements.pair.value.toUpperCase(), from=Date.parse(form.elements.start.value+'T00:00:00Z'),to=Date.parse(form.elements.end.value+'T00:00:00Z')+day, size=+form.elements.size.value;
   if(!/^[A-Z0-9]{2,14}USDT$/.test(pair)||!Number.isFinite(from)||!Number.isFinite(to)||from>=to||to>today||to-from>370*day||!(size>=1&&size<=1000000)){status.textContent='Geçerli parite, tutar ve en fazla 370 günlük tamamlanmış bir tarih aralığı seç.';return;}
   controller=new AbortController();const signal=controller.signal;submit.disabled=true;cancel.hidden=false;
@@ -46,6 +47,7 @@ function mount(host,load){
    status.textContent=pair+' · '+out.n+' kapanış | Kazanma: '+(out.n?fmt(100*out.wins/out.n)+'%':'—')+' | Net: '+fmt(out.net)+' USDT | En büyük düşüş: '+fmt(out.drawdown)+' USDT | Long: '+out.long.n+' / '+fmt(out.long.net)+' | Short: '+out.short.n+' / '+fmt(out.short.net)+(out.open?' | Açık: '+(out.open.side===1?'Long':'Short')+' ('+fmt(out.unrealized)+' USDT)':'');
    for(const t of [...out.trades].reverse()){const el=document.createElement('div');el.textContent=(t.side===1?'Long':'Short')+' · '+new Date(t.at).toISOString().slice(0,16).replace('T',' ')+' UTC · '+fmt(t.price)+' → '+fmt(t.exit)+' · '+fmt(t.net)+' USDT'+(t.volumeRatio!==null?' · Hacim '+fmt(t.volumeRatio)+'×':'');list.append(el);}
    details.hidden=!out.n;
+   exportReport?.show(out.trades,{bot:host.dataset.radarBot,pair,frame:'4h / 8h',from:date(from),to:date(to-day)});
   }catch(err){status.textContent=signal.aborted?'Geçmiş test iptal edildi.':(err?.message||'Binance verisi alınamadı.');}
   finally{controller=null;submit.disabled=false;cancel.hidden=true;}
  });
