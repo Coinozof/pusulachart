@@ -531,7 +531,7 @@ def mobile_radar_open_counts(browser, devices):
     authenticate(desktop, handle, password, register=True)
     expect(desktop.locator("#accountWorkspaceStatus")).to_contain_text("Önce ana bilgisayar")
     desktop.evaluate('''() => {
-      const bots=['ARSI','FVG 4S','AVWAP-CZF','AVWAP-CZF 2','AVWAP-CZF 3','AVWAP 3X','AVWAP-3X S','AVWAP-2X','CZF MTF'];
+      const bots=['ARSI','FVG 4S','AVWAP-CZF','AVWAP-CZF 2','AVWAP-CZF 3','AVWAP 3X','AVWAP-3X S','AVWAP-2X','CZF MTF','BOOTSTRAP 4S'];
       const row=(botTag, id, status='open', source='ai_sim')=>({
         botTag, id, status, source, sym:'ETHUSDT', side:'LONG', entry:100,
         stop:90, target:110, qty:1, value:100, mark:100, entryAt:Date.now()
@@ -578,13 +578,13 @@ def mobile_radar_open_counts(browser, devices):
     phone.tap("#scAvwap3xPerfBtn")
     expect(phone.locator("#marketScanner #accountBotPanel, #marketScanner [data-bot-refresh]")).to_have_count(0)
     for page in (desktop, phone):
-        expect(page.locator("[data-radar-open-count]")).to_have_text(["1","1","1","1","1","2","1","1","1"])
+        expect(page.locator("[data-radar-open-count]")).to_have_text(["1","1","1","1","1","2","1","1","1","1"])
     desktop.bring_to_front()
     open_profile(desktop)
     expect(desktop.locator("#accountBotSharingState")).to_contain_text("kapalı")
     desktop.evaluate('''() => {
       for (const row of workspaceTest.state.journal) {
-        if (['open_5','open_extra','open_8'].includes(row.id)) Object.assign(row,{status:'closed',t:Date.now()});
+        if (['open_5','open_extra','open_8','open_9'].includes(row.id)) Object.assign(row,{status:'closed',t:Date.now()});
       }
       workspaceTest.saveState();
     }''')
@@ -595,9 +595,10 @@ def mobile_radar_open_counts(browser, devices):
     expect(phone.locator("#scAvwap3xPerfCnt")).to_have_text("0", timeout=22000)
     expect(phone.locator("#scAvwap3xsPerfCnt")).to_have_text("1")
     expect(phone.locator("#czfMtfRadarRow [data-radar-open-count]")).to_have_text("0", timeout=22000)
+    expect(phone.locator('[data-radar-bot="BOOTSTRAP 4S"] [data-radar-open-count]')).to_have_text("0", timeout=22000)
     phone.context.close()
     desktop.context.close()
-    print("PASS nine desktop and iPhone radar open-position counters, alias matching, no duplicate bot, automatic close update")
+    print("PASS ten desktop and iPhone radar open-position counters, alias matching, no duplicate bot, automatic close update")
 
 
 def market_connection_recovers(browser, devices):
@@ -1820,7 +1821,7 @@ def radar_scan_and_bot_rows_are_separate(browser, devices):
           workspaceTest.saveState();
           workspaceTest.setDockPanel('scan',true);
         }""")
-        expect(page.locator("#scBotRows [data-radar-bot]")).to_have_count(9)
+        expect(page.locator("#scBotRows [data-radar-bot]")).to_have_count(10)
         expect(page.locator("#scan-bar-bot")).not_to_be_visible()
         page.select_option("#scan-bar-exchange","bnf")
         page.click("#scanAlarmCreateBtn")
@@ -1953,7 +1954,7 @@ def radar_stop_and_clear_safety(browser):
     bot.locator(".radar-bot-clear").click()
     assert page.evaluate("!pcRadarAlarmBridge.list().some(a=>a.bot==='AVWAP-3X')")
     assert page.evaluate("workspaceTest.state.journal.length") == 6
-    assert page.locator("#scBotRows .radar-bot-backtest").count() == 9
+    assert page.locator("#scBotRows .radar-bot-backtest").count() == 10
     mtf=page.locator('#scBotRows [data-radar-bot="CZF MTF"]')
     expect(mtf.locator(".radar-bot-action")).to_have_text(["Backtest","Botu Kur","Botu Durdur","Bot İşlemlerini Temizle"])
     expect(mtf.locator(".radar-row-ex")).to_have_value("bnf")
@@ -1971,10 +1972,22 @@ def radar_stop_and_clear_safety(browser):
     expect(mtf.locator(".radar-bot-clear")).to_be_enabled()
     mtf.locator(".radar-bot-clear").click()
     assert page.evaluate("!pcRadarAlarmBridge.list().some(a=>a.bot==='CZF MTF')")
+    bootstrap=page.locator('#scBotRows [data-radar-bot="BOOTSTRAP 4S"]')
+    expect(bootstrap.locator(".radar-bot-action")).to_have_text(["Backtest","Botu Kur","Botu Durdur","Bot İşlemlerini Temizle"])
+    bootstrap.locator(".radar-bot-backtest").click()
+    expect(bootstrap.locator('[name="pair"]')).to_have_value("ETHUSDT")
+    expect(bootstrap.locator('[name="size"]')).to_have_value("10000")
+    expect(bootstrap.locator('[name="frame"]')).to_have_value("4h")
+    bootstrap.locator(".radar-bot-kur").click()
+    assert page.evaluate("pcRadarAlarmBridge.list().some(a=>a.bot==='BOOTSTRAP 4S' && a.exchange==='bnf' && a.tf==='4h' && a.active)")
+    bootstrap.locator(".radar-bot-stop").click()
+    expect(bootstrap.locator(".radar-bot-clear")).to_be_enabled()
+    bootstrap.locator(".radar-bot-clear").click()
+    assert page.evaluate("!pcRadarAlarmBridge.list().some(a=>a.bot==='BOOTSTRAP 4S')")
     assert page.evaluate("workspaceTest.state.journal.length") == 6
     assert bot.locator(".radar-bot-kur").evaluate("(k) => k.previousElementSibling.matches('.radar-bot-backtest') && k.previousElementSibling.getBoundingClientRect().right <= k.getBoundingClientRect().left")
     page.context.close()
-    print("PASS bot drain, selected setup removal, fresh quote safety, journal preservation, and nine backtest buttons")
+    print("PASS bot drain, selected setup removal, fresh quote safety, journal preservation, and ten backtest buttons")
 
 
 def radar_saved_bot_settings(browser):
@@ -2029,6 +2042,12 @@ def radar_glass_responsive_controls(browser, devices):
         expect(page.locator("html")).to_have_attribute("data-pc-glass","clear")
         assert page.locator("html").evaluate("(el)=>getComputedStyle(el).getPropertyValue('--accent').trim()") == "#D6EE8E"
         page.evaluate("workspaceTest.setDockPanel('scan',true)")
+        bootstrap=page.locator('[data-radar-bot="BOOTSTRAP 4S"]')
+        expect(bootstrap.locator(".radar-bot-backtest")).to_be_visible()
+        bootstrap.locator(".radar-bot-backtest").click()
+        expect(bootstrap.locator('[name="pair"]')).to_be_visible()
+        assert bootstrap.evaluate("(e)=>e.scrollWidth<=e.clientWidth+1")
+        bootstrap.locator(".radar-bot-backtest").click()
         row=page.locator('[data-radar-bot="AVWAP-3X"]')
         gear=row.locator('.radar-gear')
         expect(gear).to_have_accessible_name("AVWAP-3XG ayarları")
