@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Grafik atölyesi · PusulaChart</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="vendor/lightweight-charts-5.4.0.js"></script>
+  <script defer src="workshop.js"></script>
+</head>
+<body>
+<header><div class="row container">
+  <div class="brand"><svg viewBox="0 0 32 32" width="32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#0e5946"/><path d="M24 6 18 18 8 26 14 14Z" fill="#98f2c4"/><path d="m24 6-6 12-4-4Z" fill="white"/><circle cx="16" cy="16" r="2" fill="#0e5946"/></svg>PusulaChart</div>
+  <span class="badge">Örnek veri</span>
+</div></header>
+<main class="container">
+  <h1>Grafik atölyesi</h1>
+  <p class="intro">Bir dalganın şeklini değiştir, ardından onu çizen Pine Script kodunu incele.</p>
+  <div class="steps" role="group" aria-label="Ders seç">
+    <button id="first" aria-pressed="true" aria-controls="controls"><b>01</b> Lightweight Charts</button>
+    <button id="second" aria-pressed="false" aria-controls="editor"><b>02</b> Pine Script</button>
+  </div>
+  <div class="panel">
+    <section class="preview" aria-label="Grafik önizlemesi">
+      <div class="topline row">
+        <h2>Dalga grafiği</h2>
+        <div class="modes" role="group" aria-label="Grafik türü">
+          <button id="line" aria-pressed="true"><svg viewBox="0 0 20 20"><path d="M2 15 7 8l5 4 6-9"/></svg>Çizgi</button>
+          <button id="bars" aria-pressed="false"><svg viewBox="0 0 20 20"><path d="M6 2v3m0 8v4m8-13v4m0 7v3M4 5h4v8H4zM12 8h4v7h-4z"/></svg>Mum</button>
+        </div>
+      </div>
+      <div id="legend" aria-hidden="true"></div>
+      <div id="chart" role="img" aria-label="Matematiksel örnek serisi"></div>
+      <div class="caption row">
+        <span>Yatay eksen · Örnek numarası</span>
+        <button id="fit"><svg viewBox="0 0 20 20"><path d="M3 8V3h5m4 0h5v5m0 4v5h-5m-4 0H3v-5"/></svg>Tümünü göster</button>
+      </div>
+    </section>
+    <aside>
+      <section id="controls">
+        <div class="row"><h2>Dalga ayarları</h2><button id="reset">Sıfırla</button></div>
+        <p>İki sinüs dalgasının toplamını çiziyorsun. Her nokta bir örneği temsil ediyor.</p>
+        <label class="row" for="period">Periyot <output for="period" id="length"></output></label>
+        <input type="range" min="16" max="96" step="4" id="period" value="48">
+        <p class="hint">Bir tam döngüdeki örnek sayısı.</p>
+        <label class="row" for="amplitude">Genlik <output for="amplitude" id="height"></output></label>
+        <input type="range" min="1" max="10" id="amplitude" value="6">
+        <p class="hint">Ana dalganın merkezden uzaklığı.</p>
+        <button class="primary" id="next">Pine kodunu incele <span aria-hidden="true">→</span></button>
+      </section>
+      <section id="editor" hidden>
+        <div class="row"><h2>Pine Script v6</h2><button id="back">Ayarlara dön</button></div>
+        <p id="how"></p>
+        <pre tabindex="0" aria-label="Pine Script örneği"><code id="code"></code></pre>
+        <div class="actions"><button id="copy" class="primary">Kopyala</button><a id="download" download="dalga.pine">.pine indir</a></div>
+        <small role="status" id="result"></small>
+      </section>
+    </aside>
+  </div>
+  <p id="note"></p>
+  <section class="reading" aria-labelledby="guide">
+    <h2 id="guide">Pine Script okuma listesi</h2>
+    <div class="links">
+      <a href="https://www.tradingview.com/pine-script-docs/language/built-ins/" target="_blank" rel="noopener noreferrer">Yerleşik işlevler ↗<small>bar_index ve math.sin()</small></a>
+      <a href="https://www.tradingview.com/pine-script-docs/concepts/inputs/" target="_blank" rel="noopener noreferrer">Girişler ↗<small>input.int() ile değer aralıkları</small></a>
+      <a href="https://www.tradingview.com/pine-script-docs/visuals/plots/" target="_blank" rel="noopener noreferrer">Çizgiler ↗<small>plot() ile seri çizimi</small></a>
+      <a href="https://www.tradingview.com/pine-script-docs/visuals/bar-plotting/" target="_blank" rel="noopener noreferrer">Mumlar ↗<small>plotcandle() ile dört değer</small></a>
+    </div>
+  </section>
+  <details class="sources"><summary>Örnek nasıl çalışıyor?</summary>
+    <p>Grafik, tarayıcıda 0–143 arasındaki örnek numaralarından hesaplanır. Her örnek dört alt aralığı kapsar. Çizgi, her aralığın son değerini gösterir. Mumun gövdesi başlangıç ile bitişi, fitilleri ise beş ölçümün en yüksek ve en düşük değerlerini gösterir.</p>
+    <p>Pine kodu aynı hesabı <code>bar_index</code> üzerinden yapar. İlk 144 çubuk örnekteki sayılara karşılık gelir. Sonraki çubuklarda dalga devam eder. Buradaki önizlemeyi JavaScript çizer. Ayarlar yalnızca bu sayfa açıkken korunur.</p>
+    <p><a href="https://tradingview.github.io/lightweight-charts/docs/" target="_blank" rel="noopener noreferrer">Lightweight Charts belgeleri ↗</a></p>
+  </details>
+</main>
+<footer class="container">TradingView Lightweight Charts™ · Copyright (с) 2025 <a href="https://www.tradingview.com/" rel="noopener noreferrer" target="_blank">TradingView, Inc.</a> · <a href="vendor/LICENSE.txt">Apache 2.0</a></footer>
+</body>
+</html>
