@@ -146,6 +146,7 @@ function mount(host,load,getRules,market){
  head.after(card);
  const botDetail=host.querySelector('#czfMtfBotDetail'),botButton=card.querySelector('[data-czf-bot-detail]');
  if(botDetail){
+  host.querySelector('.radar-bot-rules-btn')?.after(botButton);
   card.querySelector('form').after(botDetail);
   botButton.addEventListener('click',()=>{
    botDetail.hidden=!botDetail.hidden;

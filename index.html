@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612182350">
+<meta name="pusula-release" content="202612182353">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -4836,7 +4836,25 @@ header.top #studioData{display:none!important}
 }
 #scanProWrap .czf-radar-indicator{display:inline-grid;place-items:center;flex:none;color:#ff6b77}
 #scanProWrap .czf-radar-indicator[data-scanning="true"]{color:#42e695}
-#scanProWrap .czf-radar-indicator svg{width:18px;height:18px}
+#scanProWrap .czf-radar-indicator svg{width:26px;height:26px}
+#scanProWrap #czfMtfRadarRow .radar-bot-head{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;gap:4px}
+#scanProWrap #czfMtfRadarRow .radar-bot-titleline{grid-column:1;grid-row:1;gap:4px 6px;flex-wrap:wrap}
+#scanProWrap #czfMtfRadarRow .radar-bot-tools{margin-inline-start:auto;gap:4px}
+#scanProWrap #czfMtfRadarRow .czf-actions-top{display:flex;flex:none;align-items:center;margin-inline-start:auto;gap:4px;max-width:100%;flex-wrap:wrap;justify-content:flex-end}
+#scanProWrap #czfMtfRadarRow .czf-actions-top .radar-bot-action{width:auto;height:auto;min-height:26px;flex:none;padding:2px 6px;font-size:10px;line-height:1.2;box-shadow:none;white-space:nowrap}
+#scanProWrap #czfMtfRadarRow .czf-actions-top .radar-bot-compact{width:26px;padding:2px}
+#scanProWrap #czfMtfRadarRow .czf-actions-top .radar-bot-compact svg{width:14px;height:14px}
+#scanProWrap #czfMtfRadarRow .radar-bot-config{grid-column:1;grid-row:2;grid-template-columns:repeat(auto-fit,minmax(min(100%,59px),1fr));gap:4px}
+#scanProWrap #czfMtfRadarRow .radar-bot-config .sel{min-height:25px;padding-inline:3px;font-size:10px}
+#scanProWrap #czfMtfRadarRow .czf-mtf-form{display:flex;flex-wrap:wrap;align-items:end;gap:4px 7px;margin:3px 0}
+#scanProWrap #czfMtfRadarRow .czf-mtf-form label{width:auto;min-width:0;gap:2px;font-size:10px}
+#scanProWrap #czfMtfRadarRow .czf-mtf-form input[type="date"]{width:106px;min-height:25px;padding-inline:4px;font-size:10px}
+#scanProWrap #czfMtfRadarRow .czf-mtf-form input[type="number"]{width:82px;min-height:25px;padding-inline:4px;font-size:10px}
+#scanProWrap #czfMtfRadarRow .czf-mtf-form input[type="range"]{width:84px;margin:0}
+#scanProWrap #czfMtfRadarRow .czf-mtf-form output[data-czf-size]{min-width:83px;min-height:25px;padding:3px 5px;font-size:10px}
+#scanProWrap #czfMtfRadarRow .radar-backtest-panel{margin-top:3px;padding:4px 6px}
+#scanProWrap #czfMtfRadarRow .czf-actions-top .radar-bot-kur:not(:disabled),#scanProWrap #czfMtfRadarRow .czf-actions-top .radar-bot-stop:not(:disabled),#scanProWrap #czfMtfRadarRow .czf-actions-top .radar-bot-backtest{background:var(--panel,#182133);color:var(--text,#dce7fc);border-color:var(--line,#45526a)}
+
 #scanProWrap .czf-radar-indicator .czf-radar-sweep{transform-origin:12px 12px}
 #scanProWrap .czf-radar-indicator[data-scanning="true"] .czf-radar-sweep{animation:czf-scan-rotate 1.25s linear infinite}
 @keyframes czf-scan-rotate{to{transform:rotate(360deg)}}
@@ -10132,7 +10150,7 @@ function* paintPineSteps(ctx,out,X){
 <script src="./avwap3x-panel.js?v=9"></script>
 <script src="./czf-mtf-backtest.js?v=10"></script>
 <script src="./radar-trade-export.js?v=1"></script>
-<script src="./czf-mtf-row.js?v=10"></script>
+<script src="./czf-mtf-row.js?v=11"></script>
 <script src="./bootstrap-4h.js?v=2"></script>
 <script src="./radar-backtest.js?v=4"></script>
 <script src="./avwap3x-universe.js?v=1"></script>
@@ -43802,6 +43820,9 @@ export default {
       new MutationObserver(()=>btn.setAttribute('aria-expanded',String(!panel.hidden))).observe(panel,{attributes:true,attributeFilter:['hidden']});
       section.querySelector('.radar-bot-tools').append(btn);
       if(czfMtf){
+        const actionLine=document.createElement('div');actionLine.className='czf-actions-top';
+        actionLine.append(...section.querySelectorAll('.radar-bot-head > .radar-bot-action'));
+        section.querySelector('.radar-bot-titleline').append(actionLine);
         const rules=document.createElement('button'),box=document.createElement('div');
         rules.type='button';rules.className='sc-ai-perf-btn radar-bot-rules-btn';rules.textContent='Kurallar';
         rules.setAttribute('aria-expanded','false');rules.setAttribute('aria-controls','czfMtfRules');

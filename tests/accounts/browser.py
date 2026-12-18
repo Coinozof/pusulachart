@@ -1960,6 +1960,9 @@ def radar_stop_and_clear_safety(browser):
     assert page.locator("#scBotRows .radar-bot-backtest").count() == 10
     mtf=page.locator('#scBotRows [data-radar-bot="CZF MTF"]')
     expect(mtf.locator(".radar-bot-action")).to_have_count(5)
+    assert mtf.locator(".czf-actions-top .radar-bot-action").evaluate_all("(els)=>els.map(el=>['backtest','kur','stop','export','clear'].find(x=>el.classList.contains('radar-bot-'+x)))")==["backtest","kur","stop","export","clear"]
+    assert mtf.locator("[data-czf-bot-detail]").evaluate("(el)=>el.previousElementSibling.classList.contains('radar-bot-rules-btn')")
+    assert mtf.locator(".czf-actions-top .radar-bot-backtest").bounding_box()["height"]<38
     expect(mtf.locator(".radar-row-ex")).to_have_value("bnf")
     expect(mtf.locator(".radar-row-tf")).to_have_value("4h")
     expect(mtf.locator(".radar-row-ex")).to_be_disabled()
