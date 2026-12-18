@@ -32,9 +32,15 @@ function mount(host,run){
  details.innerHTML='<form class="radar-backtest-form"><label>Parite <input name="pair" class="sel" value="BTCUSDT" pattern="[A-Za-z0-9]{1,20}[Uu][Ss][Dd][Tt]" required maxlength="24"></label><label>Zaman <select name="frame" class="sel"></select></label><label>Başlangıç (UTC) <input name="start" class="sel" type="date" required></label><label>Bitiş (UTC, dahil) <input name="end" class="sel" type="date" required></label><label>İşlem başına USDT <input name="size" class="sel" type="number" value="100" min="1" max="1000000" step="any" required></label><button class="sc-ai-perf-btn" type="submit">Geçmiş Testi Çalıştır</button><button class="sc-ai-perf-btn" type="button" data-cancel hidden>İptal</button></form><small>Binance USDⓈ-M · Tek parite · Simülasyon; emir göndermez. Açık işlemler kapalı işlem kârına dahil değildir.</small><div role="status" aria-live="polite"></div><details hidden><summary>Kapalı işlemler</summary><div class="radar-backtest-trades"></div></details>';
  const button=host.querySelector('.radar-bot-backtest'),form=details.querySelector('form'),status=details.querySelector('[role=status]'),trades=details.querySelector('details'),list=trades.lastElementChild;
  const today=Math.floor(Date.now()/DAY)*DAY,date=t=>new Date(t).toISOString().slice(0,10), fmt=n=>n.toLocaleString('tr-TR',{maximumFractionDigits:2,minimumFractionDigits:2});
- const forced={'AVWAP-3X':'30m','FVG 4S':'4h'}[host.dataset.radarBot];
+ const forced={'AVWAP-3X':'30m','FVG 4S':'4h','BOOTSTRAP 4S':'4h'}[host.dataset.radarBot];
  const nativeFrame=()=>({'1d':'1m','5d':'5m','15d':'15m','30d':'30m','1s':'1h','4s':'4h','1G':'1d'}[host.querySelector('.radar-row-tf').value]||host.querySelector('.radar-row-tf').value);
  for(const key of forced?[forced]:Object.keys(frames))form.elements.frame.add(new Option(key==='1d'?'1 gün':key.endsWith('m')?key.slice(0,-1)+' dk':key.slice(0,-1)+' sa',key));
+ if(host.dataset.radarBot==='BOOTSTRAP 4S'){
+  const label=form.elements.size.closest('label');
+  label.firstChild.textContent='Başlangıç bakiyesi (USDT) ';
+  form.elements.size.value='10000';
+  form.elements.pair.value='ETHUSDT';
+ }
  form.elements.frame.disabled=Boolean(forced);
  form.elements.start.value=date(today-30*DAY);form.elements.end.value=date(today-DAY);
  form.elements.start.max=form.elements.end.max=date(today-DAY);
