@@ -531,7 +531,7 @@ def mobile_radar_open_counts(browser, devices):
     authenticate(desktop, handle, password, register=True)
     expect(desktop.locator("#accountWorkspaceStatus")).to_contain_text("Önce ana bilgisayar")
     desktop.evaluate('''() => {
-      const bots=['ARSI','FVG 4S','AVWAP-CZF','AVWAP-CZF 2','AVWAP-CZF 3','AVWAP 3X','AVWAP-3X S','AVWAP-2X'];
+      const bots=['ARSI','FVG 4S','AVWAP-CZF','AVWAP-CZF 2','AVWAP-CZF 3','AVWAP 3X','AVWAP-3X S','AVWAP-2X','CZF MTF'];
       const row=(botTag, id, status='open', source='ai_sim')=>({
         botTag, id, status, source, sym:'ETHUSDT', side:'LONG', entry:100,
         stop:90, target:110, qty:1, value:100, mark:100, entryAt:Date.now()
@@ -578,13 +578,13 @@ def mobile_radar_open_counts(browser, devices):
     phone.tap("#scAvwap3xPerfBtn")
     expect(phone.locator("#marketScanner #accountBotPanel, #marketScanner [data-bot-refresh]")).to_have_count(0)
     for page in (desktop, phone):
-        expect(page.locator("[data-radar-open-count]")).to_have_text(["1","1","1","1","1","2","1","1"])
+        expect(page.locator("[data-radar-open-count]")).to_have_text(["1","1","1","1","1","2","1","1","1"])
     desktop.bring_to_front()
     open_profile(desktop)
     expect(desktop.locator("#accountBotSharingState")).to_contain_text("kapalı")
     desktop.evaluate('''() => {
       for (const row of workspaceTest.state.journal) {
-        if (['open_5','open_extra'].includes(row.id)) Object.assign(row,{status:'closed',t:Date.now()});
+        if (['open_5','open_extra','open_8'].includes(row.id)) Object.assign(row,{status:'closed',t:Date.now()});
       }
       workspaceTest.saveState();
     }''')
@@ -594,9 +594,10 @@ def mobile_radar_open_counts(browser, devices):
     phone.bring_to_front()
     expect(phone.locator("#scAvwap3xPerfCnt")).to_have_text("0", timeout=22000)
     expect(phone.locator("#scAvwap3xsPerfCnt")).to_have_text("1")
+    expect(phone.locator("#scCzfMtfPerfCnt")).to_have_text("0", timeout=22000)
     phone.context.close()
     desktop.context.close()
-    print("PASS eight desktop and iPhone radar open-position counters, alias matching, no duplicate bot, automatic close update")
+    print("PASS nine desktop and iPhone radar open-position counters, alias matching, no duplicate bot, automatic close update")
 
 
 def market_connection_recovers(browser, devices):
