@@ -83,6 +83,20 @@ function liveSignal(raw,end){
  return {...latestSignal(fourHistory,frames(bars,8)),fourHistory};
 }
 const WARM12=103*12*H;
+const chartOptions=[1,2,4,6,8,12], upperOptions=[2,4,6,8,12,24];
+const frameLabel=n=>n===24?'1 gün':n+' sa';
+function timeframe(raw={}){
+ const chart=chartOptions.includes(Number(raw.chart))?Number(raw.chart):4;
+ const upper=upperOptions.includes(Number(raw.upper))&&Number(raw.upper)>chart?Number(raw.upper):(chart<12?12:24);
+ return {chart,upper};
+}
+const warmup=rules=>103*timeframe(rules).upper*H;
+function pairMatches(raw,query){
+ const q=String(query||'').trim().toUpperCase().replace(/[\s/.\-]/g,'').replace(/USDTP$/,'USDT');
+ if(!q)return [];
+ return [...new Set(raw)].filter(s=>/^[A-Z0-9]{2,14}USDT\.P$/.test(s)&&s.includes(q))
+  .sort((a,b)=>Number(b===q+'.P'||b===q+'USDT.P')-Number(a===q+'.P'||a===q+'USDT.P')||Number(b.startsWith(q))-Number(a.startsWith(q))||a.localeCompare(b)).slice(0,5);
+}
 function settings(raw={}){
  const line=Number(raw?.line);
  return {indicator:'p_czf_vwap_mtf',line:[1,2,3].includes(line)?line:2,
@@ -99,13 +113,14 @@ function strictHours(raw,from,to){
   throw Error('Geçersiz veya kapanmamış Binance saatlik mumu.');
  const bars=normalize(raw);validate(bars,from,to);return bars;
 }
-async function indicatorHistory(bars,{pine,code,pair,signal}){
- const f4=aggregate(bars,4),four=f4.map(chartBar),higher=aggregate(bars,12).map(chartBar),daily=aggregate(bars,24).map(chartBar);
+async function indicatorHistory(bars,{pine,code,pair,signal,rules}){
+ const {chart,upper}=timeframe(rules),upperTf=String(upper*60);
+ const f4=aggregate(bars,chart),four=f4.map(chartBar),higher=aggregate(bars,upper).map(chartBar),daily=aggregate(bars,24).map(chartBar);
  const sym='BINANCE:'+pair+'.P';
  signal?.throwIfAborted();
- const opts={tf:'240',sym,lastConfirmed:true,compatV6:true,
-  inputs:{'VWAP · Üst Zaman Dilimi / Üst zaman dilimi':'720'},
-  ext:(ticker,tf)=>ticker!==sym?[]:tf==='720'?higher:['D','1D','1440'].includes(tf)?daily:[]};
+ const opts={tf:String(chart*60),sym,lastConfirmed:true,compatV6:true,
+  inputs:{'VWAP · Üst Zaman Dilimi / Üst zaman dilimi':upperTf},
+  ext:(ticker,tf)=>ticker!==sym?[]:tf===upperTf?higher:['D','1D','1440'].includes(tf)?daily:[]};
  const out=await (pine.runPaced||pine.run)(code,four,opts);
  signal?.throwIfAborted();
  if(out?.err)throw Error('CZF MTF gösterge hesabı başarısız: '+out.err);
@@ -123,8 +138,8 @@ async function indicatorHistory(bars,{pine,code,pair,signal}){
   const i=s.barIndex;
   if(dir&&Number.isInteger(i))marks.set(i,(marks.get(i)||0)|(dir===1?1:2));
  }
- const legacy=frames(bars,4);
- return f4.map((b,i)=>({...legacy[i],buy:!!(marks.get(i)&1),sell:!!(marks.get(i)&2),
+ const legacy=frames(bars,chart);
+ return f4.map((b,i)=>({...legacy[i],chart,buy:!!(marks.get(i)&1),sell:!!(marks.get(i)&2),
   lows:lows.map(p=>Number.isFinite(p[i])),highs:highs.map(p=>Number.isFinite(p[i])),
   lo3:Number.isFinite(lo3[i]),hi3:Number.isFinite(hi3[i])}));
 }
@@ -142,11 +157,11 @@ function entryRule(prev,now,opts){
 }
 function exitRule(pos,prev,now){
  if(!pos||!now)return null;
- const long=pos.side===1;
- if(pos.rule==='signal')return long&&now.sell?'4s SAT sinyali':!long&&now.buy?'4s AL sinyali':null;
+ const long=pos.side===1, label=(now.chart||4)+'s';
+ if(pos.rule==='signal')return long&&now.sell?label+' SAT sinyali':!long&&now.buy?label+' AL sinyali':null;
  if(pos.rule==='line'){
   const {line}=settings(pos);
-  return prev&&visible(prev,pos.side,line)&&!visible(now,pos.side,line)?'4s #'+line+' '+(long?'Lowest':'Highest')+' AVWAP kayboldu':null;
+  return prev&&visible(prev,pos.side,line)&&!visible(now,pos.side,line)?label+' #'+line+' '+(long?'Lowest':'Highest')+' AVWAP kayboldu':null;
  }
  // Old, already-open Test Et positions keep the exit they were opened with.
  return (long?Number.isFinite(now.lowRef)&&now.c<now.lowRef:Number.isFinite(now.highRef)&&now.c>now.highRef)?
@@ -182,16 +197,16 @@ function test12Frames(bars,history,{from,to,fee=.001,size=100,rules}){
   short:group(trades.filter(r=>r.side===-1)),byRule:{signal:group(trades.filter(r=>r.rule==='signal')),line:group(trades.filter(r=>r.rule==='line'))}};
 }
 async function backtest12(raw,opts){
- const bars=strictHours(raw,opts.from-WARM12,opts.to);
+ const bars=strictHours(raw,opts.from-warmup(opts.rules),opts.to);
  return test12Frames(bars,await indicatorHistory(bars,opts),opts);
 }
 async function signal12(raw,end,opts){
- if(!Number.isSafeInteger(end)||end%(4*H)!==0)throw Error('Geçersiz 4 saat kapanışı.');
- const history=await indicatorHistory(strictHours(raw,end-WARM12,end),opts);
+ if(!Number.isSafeInteger(end)||end%(timeframe(opts.rules).chart*H)!==0)throw Error('Geçersiz grafik mumu kapanışı.');
+ const history=await indicatorHistory(strictHours(raw,end-warmup(opts.rules),end),opts);
  const entry=entryRule(history.at(-2),history.at(-1),opts.rules);
  return {side:entry?.side||0,rule:entry?.rule||null,line:entry?.line||null,signalAt:history.at(-1)?.t,fourHistory:history};
 }
 
-return {H,WARM,backtest,direction,validate,testFrames,latestSignal,liveSignal,WARM12,backtest12,signal12,entryRule,exitRule,pendingExit,test12Frames,settings};
+return {chartOptions,upperOptions,frameLabel,timeframe,warmup,pairMatches,H,WARM,backtest,direction,validate,testFrames,latestSignal,liveSignal,WARM12,backtest12,signal12,entryRule,exitRule,pendingExit,test12Frames,settings};
 });
 

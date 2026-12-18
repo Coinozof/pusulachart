@@ -57,3 +57,11 @@ test('selecting #1 vs #2 changes the birth used by Backtest and the original lin
  assert.equal(runs(1).trades[0].exit,103);
  assert.equal(runs(2).n,0);
 });
+
+test('CZF time choices enforce a higher frame and search only up to five USD-M perpetual matches',()=>{
+ assert.deepEqual(B.timeframe(),{chart:4,upper:12});
+ assert.deepEqual(B.timeframe({chart:2,upper:8}),{chart:2,upper:8});
+ assert.deepEqual(B.timeframe({chart:12,upper:8}),{chart:12,upper:24});
+ assert.equal(B.warmup({chart:2,upper:8}),103*8*B.H);
+ assert.deepEqual(B.pairMatches(['BTCUSDT','ABTCUSDT.P','BTCFUSDT.P','BTCEUSDT.P','BTCDUSDT.P','BTCCUSDT.P','BTCBUSDT.P','BTCAUSDT.P','BTCUSDT.P','BTCUSDC.P'],'btc'),['BTCUSDT.P','BTCAUSDT.P','BTCBUSDT.P','BTCCUSDT.P','BTCDUSDT.P']);
+});
