@@ -4804,6 +4804,10 @@ header.top #studioData{display:none!important}
 #scanProWrap .radar-bot[data-readonly="true"] .radar-bot-backtest{display:inline-flex;flex:none;height:auto;min-height:34px}
 .radar-backtest-panel{padding:8px 10px;overflow-wrap:anywhere}
 .radar-backtest-panel [role=status]{margin:8px 0}
+#scanProWrap .radar-bot-rules-btn{min-height:34px;padding:3px 7px}
+#scanProWrap .radar-bot-rules{border-top:1px solid var(--radar-edge);font-size:12px;line-height:1.45}
+#scanProWrap .radar-bot-rules ol{margin:7px 0 4px;padding-inline-start:23px}
+#scanProWrap .radar-bot-rules li+li{margin-top:5px}
 .radar-backtest-form,.czf-mtf-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr));gap:8px;align-items:end;margin:8px 0}
 .radar-backtest-form label,.czf-mtf-form label{display:grid;gap:4px;min-width:0}
 .radar-backtest-form .sel,.czf-mtf-form .sel{width:100%;min-width:0;box-sizing:border-box}
@@ -43442,6 +43446,26 @@ export default {
       btn.setAttribute('aria-expanded',String(!panel.hidden));
       new MutationObserver(()=>btn.setAttribute('aria-expanded',String(!panel.hidden))).observe(panel,{attributes:true,attributeFilter:['hidden']});
       section.querySelector('.radar-bot-tools').append(btn);
+      if(czfMtf){
+        const rules=document.createElement('button'),box=document.createElement('div');
+        rules.type='button';rules.className='sc-ai-perf-btn radar-bot-rules-btn';rules.textContent='Kurallar';
+        rules.setAttribute('aria-expanded','false');rules.setAttribute('aria-controls','czfMtfRules');
+        box.id='czfMtfRules';box.className='radar-backtest-panel radar-bot-rules';box.hidden=true;
+        box.innerHTML=`<strong>CZF MTF · 4 saat / 12 saat</strong><ol>
+          <li><b>Veri:</b> Yalnızca Binance USDⓈ-M USDT vadeli pariteleri. Gösterge 4 saatlik kapanışları ve son kapanmış 12 saatlik veriyi kullanır.</li>
+          <li><b>Long, sinyalle:</b> 12 saatlik #3 Lowest görünürken 4 saatlik CZF MTF AL verirse aç. 4 saatlik SAT gelirse kapat.</li>
+          <li><b>Long, çizgiyle:</b> 4 saatlik #2 Lowest mum kapanışında ilk kez görünürken 12 saatlik #3 Lowest da görünüyorsa aç. 4 saatlik #2 Lowest kapanışta görünmez olunca kapat.</li>
+          <li><b>Short, sinyalle:</b> 12 saatlik #3 Highest görünürken 4 saatlik CZF MTF SAT verirse aç. 4 saatlik AL gelirse kapat.</li>
+          <li><b>Short, çizgiyle:</b> 4 saatlik #2 Highest mum kapanışında ilk kez görünürken 12 saatlik #3 Highest da görünüyorsa aç. 4 saatlik #2 Highest kapanışta görünmez olunca kapat.</li>
+          <li><b>Zamanlama:</b> #3 çizgisi sonradan görünürse eski #2 doğuşu giriş sayılmaz. Aynı yönde iki tetik aynı mumda gelirse AL/SAT yolu önceliklidir. Zıt girişler çakışırsa yeni işlem açılmaz.</li>
+          <li><b>Test Et ve Backtest:</b> İkisi aynı giriş ve çıkış kurallarını kullanır. Test Et güncel vadeli alış/satış kotasyonu yoksa bekler. Backtest geçmiş vadeli mumları kullanır. Spot’a dönülmez, gerçek emir gönderilmez.</li>
+        </ol>`;
+        rules.addEventListener('click',()=>{
+          box.hidden=!box.hidden;rules.setAttribute('aria-expanded',String(!box.hidden));
+        });
+        btn.after(rules);
+        section.querySelector('.radar-bot-head').after(box);
+      }
       const save=document.createElement('button');
       save.type='button';save.className='sc-ai-perf-btn radar-bot-save';save.textContent='Kaydet';
       save.addEventListener('click',()=>saveBotRowSettings(section));
