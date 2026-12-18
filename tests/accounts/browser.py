@@ -1819,7 +1819,7 @@ def radar_scan_and_bot_rows_are_separate(browser, devices):
           workspaceTest.saveState();
           workspaceTest.setDockPanel('scan',true);
         }""")
-        expect(page.locator("#scBotRows [data-radar-bot]")).to_have_count(8)
+        expect(page.locator("#scBotRows [data-radar-bot]")).to_have_count(9)
         expect(page.locator("#scan-bar-bot")).not_to_be_visible()
         page.select_option("#scan-bar-exchange","bnf")
         page.click("#scanAlarmCreateBtn")
@@ -1953,6 +1953,24 @@ def radar_stop_and_clear_safety(browser):
     assert page.evaluate("!pcRadarAlarmBridge.list().some(a=>a.bot==='AVWAP-3X')")
     assert page.evaluate("workspaceTest.state.journal.length") == 6
     assert page.locator("#scBotRows .radar-bot-backtest").count() == 9
+    mtf=page.locator('#scBotRows [data-radar-bot="CZF MTF"]')
+    expect(mtf.locator(".radar-bot-action")).to_have_text(["Backtest","Botu Kur","Botu Durdur","Bot İşlemlerini Temizle"])
+    expect(mtf.locator(".radar-row-ex")).to_have_value("bnf")
+    expect(mtf.locator(".radar-row-tf")).to_have_value("4h")
+    mtf.locator(".radar-bot-backtest").click()
+    expect(mtf.locator("[data-czf-panel]")).to_be_visible()
+    expect(mtf.locator('button[type="submit"]')).to_have_text("Geçmiş Testi Çalıştır")
+    mtf.locator(".radar-bot-backtest").click()
+    expect(mtf.locator("[data-czf-panel]")).not_to_be_visible()
+    mtf.locator(".radar-bot-kur").click()
+    assert page.evaluate("pcRadarAlarmBridge.list().some(a=>a.bot==='CZF MTF' && a.exchange==='bnf' && a.tf==='4h' && a.active)")
+    expect(mtf.locator(".radar-bot-stop")).to_be_enabled()
+    mtf.locator(".radar-bot-stop").click()
+    assert page.evaluate("pcRadarAlarmBridge.list().some(a=>a.bot==='CZF MTF' && !a.active)")
+    expect(mtf.locator(".radar-bot-clear")).to_be_enabled()
+    mtf.locator(".radar-bot-clear").click()
+    assert page.evaluate("!pcRadarAlarmBridge.list().some(a=>a.bot==='CZF MTF')")
+    assert page.evaluate("workspaceTest.state.journal.length") == 6
     assert bot.locator(".radar-bot-kur").evaluate("(k) => k.previousElementSibling.matches('.radar-bot-backtest') && k.previousElementSibling.getBoundingClientRect().right <= k.getBoundingClientRect().left")
     page.context.close()
     print("PASS bot drain, selected setup removal, fresh quote safety, journal preservation, and nine backtest buttons")

@@ -27,3 +27,23 @@ test('missing and malformed candles fail closed',()=>{
  assert.throws(()=>validate(bars.slice(1),0,40*H));
  assert.throws(()=>validate(bars.map((r,i)=>i===0?{...r,h:2}:r),0,40*H));
 });
+
+test('live edge handles either formation order, keeps latest frames, and vetoes opposition',()=>{
+ const snapshot=api.latestSignal([f(4,n,n),f(8,n,n),f(12,l,n)],[f(0,n,n),f(8,u,n)]);
+ assert.equal(snapshot.side,1);assert.equal(snapshot.signalAt,12*H);assert.equal(snapshot.four.t,12*H);assert.equal(snapshot.eight.t,8*H);
+ assert.equal(api.latestSignal([f(4,l,n),f(8,l,n)],[f(0,n,n),f(8,u,n)]).side,1);
+ assert.equal(api.latestSignal([f(4,n,l),f(8,n,l)],[f(0,n,n),f(8,n,u)]).side,-1);
+ assert.equal(api.latestSignal([f(4,l,n),f(8,l,n)],[f(0,n,n),f(8,u,u)]).side,0);
+ assert.equal(api.latestSignal([f(4,l,n),f(8,l,n),f(12,l,n)],[f(0,n,n),f(8,u,n)]).side,0);
+});
+test('live signal checks an exact, contiguous closed-only hourly horizon',()=>{
+ const end=api.WARM+H;
+ const candles=Array.from({length:api.WARM/H},(_,i)=>({t:(i+1)*H,o:100,h:105,l:95,c:100,v:1}));
+ const out=api.liveSignal(candles,end);
+ assert.equal(out.signalAt,api.WARM);assert.equal(out.fourHistory.at(-1),out.four);assert.equal(out.side,0);
+ assert.throws(()=>api.liveSignal(candles.slice(0,-1),end),/Eksik/);
+ assert.throws(()=>api.liveSignal(candles,end+H),/geçersiz/);
+ assert.throws(()=>api.liveSignal(candles,end+1),/Geçersiz/);
+ const broken=candles.map(r=>[r.t,r.o,r.h,r.l,r.c,r.v,r.t+H-1]);broken.at(-1)[6]++;
+ assert.throws(()=>api.liveSignal(broken,end),/kapanmamış/);
+});

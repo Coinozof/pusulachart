@@ -60,6 +60,28 @@ function backtest(raw,opts){
  const bars=normalize(raw);validate(bars,opts.from-WARM,opts.to);
  return testFrames(bars,frames(bars,4),frames(bars,8),opts);
 }
-return {H,WARM,backtest,direction,validate,testFrames};
+function latestSignal(fourFrames,eightFrames){
+ const four=fourFrames.at(-1)??null,eight=eightFrames.at(-1)??null;
+ if(!four||!eight)return {side:0,signalAt:null,four,eight};
+ const signalAt=Math.max(four.t,eight.t);
+ const prev4=four.t===signalAt?fourFrames.at(-2):four;
+ const prev8=eight.t===signalAt?eightFrames.at(-2):eight;
+ const current=direction(four,eight);
+ const side=prev4&&prev8&&current!==direction(prev4,prev8)?current:0;
+ return {side,signalAt,four,eight};
+}
+function liveSignal(raw,end){
+ if(!Number.isSafeInteger(end)||end%H!==0||end<WARM||!Array.isArray(raw))
+  throw Error('Geçersiz kapanmış Binance saatlik mum aralığı.');
+ for(const r of raw)if(!r||(Array.isArray(r)&&(r.length<6||
+  r.slice(0,6).some(x=>x===null||x===undefined||String(x).trim()==='')||
+  (r.length>6&&Number(r[6])!==Number(r[0])+H-1))))
+  throw Error('Geçersiz veya kapanmamış Binance saatlik mumu.');
+ const bars=normalize(raw);
+ validate(bars,end-WARM,end);
+ const fourHistory=frames(bars,4);
+ return {...latestSignal(fourHistory,frames(bars,8)),fourHistory};
+}
+return {H,WARM,backtest,direction,validate,testFrames,latestSignal,liveSignal};
 });
 
