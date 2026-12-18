@@ -1968,6 +1968,8 @@ def radar_stop_and_clear_safety(browser):
     expect(mtf.locator(".radar-row-ex")).to_be_disabled()
     expect(mtf.locator(".radar-row-list")).to_have_value("")
     expect(mtf.locator(".radar-row-upper")).to_have_value("12")
+    assert mtf.locator(".radar-row-tf").evaluate("(el)=>el.clientWidth/el.parentElement.clientWidth")<=0.70
+    assert mtf.locator(".radar-czf-scan-limit").evaluate("(el)=>el.clientWidth/el.parentElement.clientWidth")<=0.54
     expect(mtf.locator('.radar-row-tf optgroup[label="Favori Zaman Dilimlerim"] option[value="0.5h"]')).to_have_text("30 dk")
     mtf.locator(".radar-row-tf").select_option("0.5h")
     expect(mtf.locator(".radar-row-upper")).to_have_value("12")

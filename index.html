@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612190004">
+<meta name="pusula-release" content="202612190008">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -4846,6 +4846,12 @@ header.top #studioData{display:none!important}
 #scanProWrap #czfMtfRadarRow .czf-actions-top .radar-bot-compact svg{width:14px;height:14px}
 #scanProWrap #czfMtfRadarRow .radar-bot-config{grid-column:1;grid-row:2;grid-template-columns:repeat(auto-fit,minmax(min(100%,59px),1fr));gap:4px}
 #scanProWrap #czfMtfRadarRow .radar-bot-config .sel{min-height:25px;padding-inline:3px;font-size:10px}
+#scanProWrap #czfMtfRadarRow .radar-bot-config :is(.radar-row-tf,.radar-row-upper,[data-czf-filter]){width:66.667%;min-width:0;max-width:100%}
+#scanProWrap #czfMtfRadarRow .radar-bot-config .radar-czf-scan-limit{width:50%;min-width:0;max-width:100%}
+@media(max-width:540px){
+ #scanProWrap #czfMtfRadarRow.radar-bot .radar-bot-config :is(.radar-row-tf,.radar-row-upper){width:100%}
+}
+
 #scanProWrap #czfMtfRadarRow .czf-mtf-form{display:flex;flex-wrap:wrap;align-items:end;gap:4px 7px;margin:3px 0}
 #scanProWrap #czfMtfRadarRow .czf-mtf-form label{width:auto;min-width:0;gap:2px;font-size:10px}
 #scanProWrap #czfMtfRadarRow .czf-mtf-form input[type="date"]{width:106px;min-height:25px;padding-inline:4px;font-size:10px}
@@ -43818,7 +43824,7 @@ export default {
             <label>Liste <select class="sel radar-row-list"></select></label>
             ${czfMtf?'<div class="radar-czf-pair-wrap"><label>Parite <input class="sel radar-czf-pair" placeholder="Ara…" maxlength="20" autocomplete="off" spellcheck="false"></label><div class="radar-czf-suggestions" aria-label="Binance USDⓈ-M parite eşleşmeleri" hidden></div></div>':''}
             <label>${czfMtf?'Grafik Zaman':'Zaman'} <select class="sel radar-row-tf"></select></label>
-            ${czfMtf?`<label>Üst Zaman <select class="sel radar-row-upper"></select></label><button type="button" class="sc-ai-perf-btn czf-mobile-fold" data-czf-fold aria-expanded="false" aria-controls="czfMtfMobileFilters">Filtreler</button><div class="czf-compact-extra" id="czfMtfMobileFilters">${[['volume','Hacim'],['volatility','Oynaklık'],['oi','OI Değişimi'],['cvd','CVD'],['funding','Fonlama']].map(([k,label])=>'<label>'+label+' <select class="sel" data-czf-filter="'+k+'"><option value="0">Seçiniz</option>'+(k==='oi'?[1,3,5,10]:[2,3,5,10]).map(n=>'<option value="'+n+'">'+(k==='oi'?'+'+n+'% = tam OI puanı':n+'× ve üzeri')+'</option>').join('')+'</select></label>').join('')}<label>Filtre Limiti <select class="sel radar-czf-scan-limit"><option value="25">25</option><option value="50">50</option><option value="75">75</option><option value="100" selected>100</option></select></label><label>Piyasa Değeri <select class="sel radar-czf-market-cap"><option value="0">Seçiniz</option><option value="80">İlk 80</option><option value="160">İlk 160</option><option value="240">İlk 240</option></select></label><label class="czf-limit-label">İşlem Sınırı <input aria-label="Aynı Anda Açılabilecek İşlem Sayısı" title="Aynı anda açık kalabilecek en fazla işlem sayısı" class="sel radar-czf-position-limit" type="number" min="1" max="1000" step="1" value="3" required></label></div>`:''}
+            ${czfMtf?`<label>Üst Zaman <select class="sel radar-row-upper"></select></label><button type="button" class="sc-ai-perf-btn czf-mobile-fold" data-czf-fold aria-expanded="false" aria-controls="czfMtfMobileFilters">Filtreler</button><div class="czf-compact-extra" id="czfMtfMobileFilters">${[['volume','Hacim'],['volatility','Oynaklık'],['oi','OI Değişimi'],['cvd','CVD'],['funding','Fonlama']].map(([k,label])=>'<label>'+label+' <select class="sel" data-czf-filter="'+k+'"><option value="0">Seçiniz</option>'+(k==='oi'?[1,3,5,10]:[2,3,5,10]).map(n=>'<option value="'+n+'">'+(k==='oi'?'+'+n+'%':'≥'+n+'×')+'</option>').join('')+'</select></label>').join('')}<label>Filtre Limiti <select class="sel radar-czf-scan-limit"><option value="25">25</option><option value="50">50</option><option value="75">75</option><option value="100" selected>100</option></select></label><label>Piyasa Değeri <select class="sel radar-czf-market-cap"><option value="0">Seçiniz</option><option value="80">İlk 80</option><option value="160">İlk 160</option><option value="240">İlk 240</option></select></label><label class="czf-limit-label">İşlem Sınırı <input aria-label="Aynı Anda Açılabilecek İşlem Sayısı" title="Aynı anda açık kalabilecek en fazla işlem sayısı" class="sel radar-czf-position-limit" type="number" min="1" max="1000" step="1" value="3" required></label></div>`:''}
           </div>
           <button type="button" class="sc-ai-perf-btn radar-bot-action radar-bot-backtest">Backtest</button>
           <button type="button" class="sc-ai-perf-btn radar-bot-action radar-bot-kur">Botu Kur</button>
