@@ -8,7 +8,7 @@ function mount(host,load,getRules,market){
  card.className='radar-backtest-panel';
  card.dataset.czfPanel='';
  card.innerHTML=
- '<form class="czf-mtf-form radar-backtest-form"><label>Başlangıç Tarihi (UTC) <input name="start" class="sel" type="date" required></label><label>Bitiş Tarihi (UTC, dahil) <input name="end" class="sel" type="date" required></label>'+
+ '<form class="czf-mtf-form radar-backtest-form"><button type="button" class="sc-ai-perf-btn czf-mobile-fold" data-czf-fold aria-expanded="false" aria-controls="czfMtfMobileDates">Tarihler</button><div class="czf-compact-dates" id="czfMtfMobileDates"><label>Başlangıç Tarihi (UTC) <input name="start" class="sel" type="date" required></label><label>Bitiş Tarihi (UTC, dahil) <input name="end" class="sel" type="date" required></label></div>'+
  '<label>Kaldıraç <output data-czf-leverage>1×</output><input name="leverage" type="range" min="0" max="10" step="1" value="1"></label>'+
  '<label>İşlem Başına USDT <input name="margin" class="sel" type="number" value="100" min="1" max="1000000" step="0.01" required></label>'+
  '<label>İşlem Büyüklüğü <output class="sel" data-czf-size>100,00 USDT</output></label>'+
@@ -144,6 +144,22 @@ function mount(host,load,getRules,market){
   finally{controller=null;toggle.disabled=false;cancel.hidden=true;}
  });
  head.after(card);
+ const limit=host.querySelector('.czf-limit-label');
+ if(limit)form.append(limit);
+ for(const fold of host.querySelectorAll('[data-czf-fold]')){
+  const owner=fold.parentElement;
+  const set=open=>{owner.dataset.foldOpen=String(open);fold.setAttribute('aria-expanded',String(open));};
+  fold.addEventListener('click',()=>{
+   const open=owner.dataset.foldOpen!=='true';
+   for(const other of host.querySelectorAll('[data-czf-fold]'))if(other!==fold){
+    other.parentElement.dataset.foldOpen='false';other.setAttribute('aria-expanded','false');
+   }
+   set(open);
+  });
+  owner.addEventListener('keydown',event=>{
+   if(event.key==='Escape'&&owner.dataset.foldOpen==='true'){set(false);fold.focus();}
+  });
+ }
  const botDetail=host.querySelector('#czfMtfBotDetail'),botButton=card.querySelector('[data-czf-bot-detail]');
  if(botDetail){
   host.querySelector('.radar-bot-rules-btn')?.after(botButton);
