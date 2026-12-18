@@ -357,7 +357,7 @@ def cloud_workspace(browser, devices):
     phone.goto(URL + "?hesap=giris")
     # Wait for the actual server decision and cleanup, not the initially
     # painted login form while IndexedDB and account validation are pending.
-    phone.wait_for_function("!accountWorkspace.active() && !sessionStorage.getItem('pusula_account_workspace_v1')")
+    phone.wait_for_function("typeof accountWorkspace !== 'undefined' && !accountWorkspace.active() && !sessionStorage.getItem('pusula_account_workspace_v1')")
     phone.wait_for_selector("[data-account-form=login]")
     assert rejected
     phone.context.close()
