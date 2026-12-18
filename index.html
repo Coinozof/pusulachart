@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612182315">
+<meta name="pusula-release" content="202612182322">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -4848,7 +4848,7 @@ header.top #studioData{display:none!important}
 .czf-mtf-report-table th{color:#a5bfdd;background:var(--panel);border-bottom:1px solid var(--line)}
 .czf-mtf-report-table :is(td,th)+:is(td,th){border-inline-start:1px solid var(--line)}
 .czf-mtf-report-table td{border-bottom:1px solid var(--line)}
-.czf-mtf-report-table :is(td,th):is(:nth-child(3),:nth-child(5),:nth-child(8)){text-align:right}
+.czf-mtf-report-table :is(td,th):is(:nth-child(4),:nth-child(6),:nth-child(9)){text-align:right}
 #czfMtfBotDetail{margin:6px 0}
 .czf-mtf-watch{display:flex;flex-wrap:wrap;gap:4px 8px;margin:4px 0;font-size:11px}
 .czf-mtf-head{display:flex;gap:8px;justify-content:space-between;align-items:center}
@@ -10122,9 +10122,9 @@ function* paintPineSteps(ctx,out,X){
 </script>
 <script src="./account-workspace.js?v=mobile-test-1"></script>
 <script src="./avwap3x-panel.js?v=9"></script>
-<script src="./czf-mtf-backtest.js?v=8"></script>
+<script src="./czf-mtf-backtest.js?v=9"></script>
 <script src="./radar-trade-export.js?v=1"></script>
-<script src="./czf-mtf-row.js?v=8"></script>
+<script src="./czf-mtf-row.js?v=9"></script>
 <script src="./bootstrap-4h.js?v=2"></script>
 <script src="./radar-backtest.js?v=4"></script>
 <script src="./avwap3x-universe.js?v=1"></script>
@@ -42778,7 +42778,7 @@ export default {
 
   function rowBotSettings(row) {
     const selectors=['.radar-row-ex','.radar-row-list','.radar-row-tf'];
-    if(row.dataset.radarBot==='CZF MTF')selectors.push('.radar-row-upper','.radar-czf-scan-metric','.radar-czf-scan-limit');
+    if(row.dataset.radarBot==='CZF MTF')selectors.push('.radar-row-upper','.radar-czf-scan-limit','.radar-czf-market-cap','.radar-czf-position-limit',...PusulaCzfMtf.scanMetrics.map(k=>'[data-czf-filter="'+k+'"]'));
     const controls=selectors.map(selector=>row.querySelector(selector));
     const fields=(botPanelFields[row.dataset.radarBot]||[]).map(id=>$('#'+id)).filter(Boolean);
     return {controls,fields};
@@ -42899,8 +42899,10 @@ export default {
     }),...api.timeframe({
       chart:host.querySelector('.radar-row-tf')?.value.replace('h',''),
       upper:host.querySelector('.radar-row-upper')?.value
-    }),...api.scanSettings({scanMetric:host.querySelector('.radar-czf-scan-metric')?.value,scanLimit:host.querySelector('.radar-czf-scan-limit')?.value}),
-      pair:host.querySelector('.radar-czf-pair')?.dataset.selected||''};
+    }),...api.scanSettings({
+      scanLimit:host.querySelector('.radar-czf-scan-limit')?.value,cap:host.querySelector('.radar-czf-market-cap')?.value,positionLimit:host.querySelector('.radar-czf-position-limit')?.value,
+      filters:Object.fromEntries(api.scanMetrics.map(k=>[k,host.querySelector('[data-czf-filter="'+k+'"]')?.value]))
+    }), pair:host.querySelector('.radar-czf-pair')?.dataset.selected||'',list:host.querySelector('.radar-row-list')?.value||''};
   }
   function mountCzfPairSearch(row,list,initial){
     const input=row.querySelector('.radar-czf-pair'), menu=row.querySelector('.radar-czf-suggestions');
@@ -42966,6 +42968,60 @@ export default {
   // CZF MTF uses the same closed 4h/12h frames as its backtest. Prices below
   // are public USDⓈ-M quotes for paper fills; no private/order endpoint is used.
   const czfMtfEventData = new Map(),czfMtfWatched=new Map();
+  let czfCapCache=null;
+  async function czfMarketCap(count,signal){
+    if(!count)return null;
+    if(czfCapCache&&Date.now()-czfCapCache.at<300000)return czfCapCache.rows.slice(0,count);
+    const root='https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=250&page=1';
+    const rows=await fetchJson(root,15000,signal);
+    if(!Array.isArray(rows)||rows.length<count||rows.slice(0,count).some(r=>!Number.isInteger(r.market_cap_rank)||!r.symbol||!(r.market_cap>0)))
+      throw Error('Doğrulanmış piyasa değeri listesi alınamadı.');
+    czfCapCache={at:Date.now(),rows:rows.slice().sort((a,b)=>a.market_cap_rank-b.market_cap_rank)};
+    return czfCapCache.rows.slice(0,count);
+  }
+  async function czfUniverse({pair,list,cap},signal){
+    const api=PusulaCzfMtf;
+    if(pair)return api.pairMatches([pair],pair);
+    const venue=scannerMarkets.find(([id])=>id==='bnf');
+    const {markets}=await radarMarkets(venue,list||'');
+    const valid=markets.filter(m=>PusulaAvwap3xSim.isUsdtPerpetual(m.s));
+    if(!cap)return valid.map(m=>m.s);
+    const ranked=await czfMarketCap(cap,signal);
+    const bucket=new Map();
+    for(const r of ranked){
+      const key=String(r.symbol).toUpperCase();
+      bucket.set(key,(bucket.get(key)||0)+1);
+    }
+    return valid.filter(m=>bucket.get(m.base||m.s.replace(/USDT\.P$/,''))===1).map(m=>m.s);
+  }
+  async function czfLoadAux(symbol,from,to,rules,signal){
+    const api=PusulaCzfMtf,enabled=new Map(api.activeFilters(rules)),aux={};
+    if(enabled.has('oi')){
+      const chart=api.timeframe(rules).chart,period=(chart===8?4:chart)+'h',step=Number.parseInt(period)*api.H;
+      const start=from-(103*chart+2)*api.H,end=to;
+      if(start<Date.now()-30*86400000)throw Error('Open Interest için 103 dönemlik gerçek geçmiş bu aralıkta Binance’te yok.');
+      aux.oi=[];
+      for(let t=start;t<end;t+=499*step){
+        const page=await fetchJson('https://fapi.binance.com/futures/data/openInterestHist?'+new URLSearchParams({
+          symbol,period,startTime:String(t),endTime:String(Math.min(end,t+499*step-1)),limit:'500'
+        }),12000,signal);
+        if(!Array.isArray(page))throw Error('Open Interest geçmişi alınamadı.');
+        aux.oi.push(...page);
+      }
+    }
+    if(enabled.has('funding')){
+      let t=from-65*86400000;aux.funding=[];
+      while(t<=to){
+        const page=await binanceUsdMPublic('/fundingRate?'+new URLSearchParams({symbol,startTime:String(t),endTime:String(to),limit:'1000'}),{signal,validate:Array.isArray});
+        aux.funding.push(...page);
+        if(page.length<1000)break;
+        const last=Number(page.at(-1)?.fundingTime);
+        if(!(last>=t))throw Error('Fonlama tarih sırası geçersiz.');
+        t=last+1;
+      }
+    }
+    return aux;
+  }
   async function scanCzfMtfPaper(al) {
     const api=window.PusulaCzfMtf, key='CZF MTF';
     const allowed=()=>al.active && registeredSimAlarm(al) && canScanSimAlarm(al) &&
@@ -42987,27 +43043,17 @@ export default {
     if (czfMtfEventData.size>300) czfMtfEventData.clear();
     radarInFlight.set(al.id,now);
     try {
-      const universe=async()=>{
-        if(pair) return api.pairMatches([pair],pair);
-        const venue=scannerMarkets.find(([id])=>id==='bnf');
-        const {markets}=await radarMarkets(venue,al.listId || '');
-        const pairs=markets.map(m=>m.s).filter(PusulaAvwap3xSim.isUsdtPerpetual);
-        if (al.listId && rules.scanMetric==='default') return pairs;
-        const metric=rules.scanMetric==='default'?'volume':rules.scanMetric;
-        const ticker=await binanceUsdMPublic(metric==='funding'?'/premiumIndex':'/ticker/24hr',{validate:Array.isArray});
-        return api.rankPairs(pairs,ticker,metric,rules.scanLimit);
-      };
       let selected=[];
-      if(canEnter()){
-        const universeKey='universe|'+pair+'|'+al.listId+'|'+rules.scanMetric+'|'+rules.scanLimit+'|'+event;
-        selected=czfMtfEventData.get(universeKey);
+      if(canEnter()) {
+        const uniKey='universe|'+pair+'|'+al.listId+'|'+rules.cap+'|'+event;
+        selected=czfMtfEventData.get(uniKey);
         if(!selected){
-          selected=await universe().catch(()=>null);
-          if(selected)czfMtfEventData.set(universeKey,selected);
+          selected=await czfUniverse({pair,list:al.listId,cap:rules.cap}).catch(()=>null);
+          if(selected)czfMtfEventData.set(uniKey,selected);
         }
-        if(!selected?.length) {botNotices.set(key,'Binance vadeli parite listesi bulunamadı.');selected=[];}
+        if(!selected?.length){botNotices.set(key,'Binance vadeli parite listesi veya piyasa değeri verisi bulunamadı.');selected=[];}
       }
-      const candidates=new Set(selected), marketSymbols=[...new Set([...manage.map(r=>r.sym),...selected])];
+      const marketSymbols=[...new Set([...manage.map(r=>r.sym),...selected])];
       if(allowed() && (canEnter() || marketSymbols.length)){
         if(czfMtfWatched.size>20)czfMtfWatched.clear();
         czfMtfWatched.set(al.id,{setupAt:al.createdAt,event,pairs:marketSymbols});
@@ -43015,7 +43061,7 @@ export default {
       if(!allowed()||!marketSymbols.length)return;
       const states=await runWithConcurrency(marketSymbols,4,async sym=>{
         if(!allowed())return null;
-        const id=sym+'|'+event+'|'+rules.chart+'|'+rules.upper+'|'+rules.mode+'|'+rules.line, existing=czfMtfEventData.get(id);
+        const id=sym+'|'+event+'|'+rules.chart+'|'+rules.upper+'|'+rules.mode+'|'+rules.line+'|'+JSON.stringify(rules.filters), existing=czfMtfEventData.get(id);
         if(existing?.result)return [sym,existing.result];
         if(existing && Date.now()-existing.at<180000)return null;
         try{
@@ -43028,7 +43074,14 @@ export default {
           for(let i=0;i<count;i+=1000)requests.push(page(first+i*api.H,Math.min(1000,count-i)));
           const pages=await Promise.all(requests);
           if(pages.some((rows,i)=>rows.length!==Math.min(1000,count-i*1000)))return null;
-          const result=await api.signal12(pages.flat(),event,{pair,pine:PusulaPine,code:chartLib.code,rules});
+          const raw=pages.flat();
+          let score=null;
+          if(!al.botDraining&&api.activeFilters(rules).length){
+            const aux=await czfLoadAux(pair,event,event,rules).catch(()=>null);
+            if(aux)score=api.selectionScores(api.normalize(raw),rules,aux,pair)?.get(event)??null;
+          }
+          const result=await api.signal12(raw,event,{pair,pine:PusulaPine,code:chartLib.code,rules});
+          result.scanScore=score;
           czfMtfEventData.set(id,{result});
           return [sym,result];
         }catch(_){
@@ -43038,6 +43091,10 @@ export default {
       });
       if(!allowed())return;
       const barsBySym=new Map(states.filter(Boolean)),actions=[];
+      const selectedSet=new Set(selected), ranked=api.activeFilters(rules).length?
+        api.rankedAt(states.filter(Boolean).filter(([sym])=>selectedSet.has(sym)).map(([pair,result])=>({pair,score:result.scanScore})),rules.scanLimit).map(x=>x.pair):selected;
+      const candidates=new Set(ranked);
+      if(allowed())czfMtfWatched.set(al.id,{setupAt:al.createdAt,event,pairs:[...new Set([...ranked,...manage.map(r=>r.sym)])]});
       for(const sym of marketSymbols){
         const signal=barsBySym.get(sym);if(!signal)continue;
         const row=desktopBotOpen(key).find(t=>t.sym===sym && t.radarAlarmId===al.id);
@@ -43057,7 +43114,7 @@ export default {
             const price=PusulaAvwap3xSim.price(quote,a.row.side,false,Date.now());
             if(price===null||!closeBotJournalTrade(a.sym,key,price,a.exit,al.name,quote,al,a.row.id))continue;
           }
-          if(!a.enter||!canEnter()||desktopBotOpen(key).length>=3||desktopBotOpen(key).some(r=>r.sym===a.sym)||
+          if(!a.enter||!canEnter()||desktopBotOpen(key).length>=rules.positionLimit||desktopBotOpen(key).some(r=>r.sym===a.sym)||
              state.journal.some(t=>t.source==='ai_sim'&&t.botTag===key&&t.sym===a.sym&&t.czfMtfSignalAt===event))continue;
           const side=a.signal.side>0?'LONG':'SHORT',price=PusulaAvwap3xSim.price(quote,side,true,Date.now());
           if(price===null)continue;
@@ -43398,7 +43455,7 @@ export default {
     const ex=row.querySelector('.radar-row-ex').value;
     const list=row.querySelector('.radar-row-list').value;
     const tf=row.querySelector('.radar-row-tf').value;
-    if(key==='CZF MTF'&&!row.querySelector('.radar-czf-pair').reportValidity())return;
+    if(key==='CZF MTF'&&(!row.querySelector('.radar-czf-pair').reportValidity()||!row.querySelector('.radar-czf-position-limit').reportValidity()))return;
     if (key==='AVWAP-3X') {
       $('#scAvwap3xgExchange').value=ex;
       if (!avwap3xgFormValid()) {
@@ -43601,7 +43658,7 @@ export default {
             <label>Liste <select class="sel radar-row-list"></select></label>
             ${czfMtf?'<div class="radar-czf-pair-wrap"><label>Parite <input class="sel radar-czf-pair" placeholder="Ara…" maxlength="20" autocomplete="off" spellcheck="false"></label><div class="radar-czf-suggestions" aria-label="Binance USDⓈ-M parite eşleşmeleri" hidden></div></div>':''}
             <label>${czfMtf?'Grafik Zaman':'Zaman'} <select class="sel radar-row-tf"></select></label>
-            ${czfMtf?'<label>Üst Zaman <select class="sel radar-row-upper"></select></label><label>Tarama Ölçütü <select class="sel radar-czf-scan-metric"><option value="default" selected>Varsayılan</option><option value="volume">En Yüksek Hacim</option><option value="volatility">En Oynak (24 sa)</option><option value="funding">En Yüksek Fonlama</option></select></label><label>Parite Sayısı <select class="sel radar-czf-scan-limit"><option value="10">10</option><option value="25" selected>25</option><option value="50">50</option><option value="80">80</option></select></label>':''}
+            ${czfMtf?`<label>Üst Zaman <select class="sel radar-row-upper"></select></label>${[['volume','Hacim'],['volatility','Oynaklık'],['oi','Open Interest'],['cvd','CVD'],['funding','Fonlama']].map(([k,label])=>'<label>'+label+' <select class="sel" data-czf-filter="'+k+'"><option value="0">Seçiniz</option>'+[2,3,5,10].map(n=>'<option value="'+n+'">'+n+'× ve üzeri</option>').join('')+'</select></label>').join('')}<label>Filtre Limiti <select class="sel radar-czf-scan-limit"><option value="25">25</option><option value="50">50</option><option value="75">75</option><option value="100" selected>100</option></select></label><label>Piyasa Değeri <select class="sel radar-czf-market-cap"><option value="0">Seçiniz</option><option value="80">İlk 80</option><option value="160">İlk 160</option><option value="240">İlk 240</option></select></label><label>Açık İşlem Sınırı <input class="sel radar-czf-position-limit" type="number" min="1" max="1000" step="1" value="3" required></label>`:''}
           </div>
           <button type="button" class="sc-ai-perf-btn radar-bot-action radar-bot-backtest">Backtest</button>
           <button type="button" class="sc-ai-perf-btn radar-bot-action radar-bot-kur">Botu Kur</button>
@@ -43640,7 +43697,7 @@ export default {
           </div>
           <small>Long: Lowest / AL; Short: Highest / SAT. Çizgiyle girilen işlemde seçili çizgi kaybolunca; sinyalle girilende ters sinyal gelince kapanır. Üst çizgi, giriş anında görünür olmalı.</small>
           <p class="sc-ai-perf-sub">Backtest ekrandaki seçimleri alır. Kaydedilen seçimler sonraki açılışta varsayılan olur; Test Et yeni kurulumda kullanır. Açık işlemler değişmez. Yalnız Binance USDⓈ-M.</p>
-          <p class="sc-ai-perf-sub">Tarama: Tek parite seçilirse sıralama uygulanmaz. Açıkça ölçüt seçilirse varsa favori listesi içinde sıralanır; yoksa Binance USDⓈ-M genelinde. Hacim son 24 saatin USDT hacmi; oynaklık son 24 saatin en yüksek/düşük fiyat farkı (%); fonlama en yüksek orandan en düşüğe sıralanır.</p>
+          <p class="sc-ai-perf-sub">Seçim yoksa tüm aktif Binance USDⓈ-M USDT perpetual pariteleri. Filtreler, son 3 kapanışı önceki 100 kapanışla karşılaştırır ve birlikte uygulanır. Hacim USDT; oynaklık mumun yüzde aralığı; CVD mutlak net agresif alım-satım hacmi; Open Interest kontrat miktarı. Fonlama son 3 gerçek ödeme oranının büyüklüğünü önceki 100 ödeme ile karşılaştırır. Veri yoksa filtre geçilmez.</p>
           <p class="sc-ai-perf-sub">Backtest: Kapanmış Binance USDⓈ-M vadeli mumları. Komisyon her yönde %0,10; fonlama ve likidasyon modellenmez. Kaldıraç yalnız işlem büyüklüğünü hesaplar. Gerçek emir gönderilmez.</p>
           <div class="radar-bot-rules-actions">
             <button class="sc-ai-perf-btn" data-czf-rule-save type="button">Kaydet</button>
@@ -43708,8 +43765,10 @@ export default {
         tf.addEventListener('change',section._czfRefreshTimes);
         mountCzfPairSearch(section,list,current?.botSetupStrategy?.pair);
         const scan=api.scanSettings(current?.botSetupStrategy);
-        section.querySelector('.radar-czf-scan-metric').value=scan.scanMetric;
         section.querySelector('.radar-czf-scan-limit').value=String(scan.scanLimit);
+        section.querySelector('.radar-czf-market-cap').value=String(scan.cap);
+        section.querySelector('.radar-czf-position-limit').value=String(scan.positionLimit);
+        for(const [key,multiple] of Object.entries(scan.filters))section.querySelector('[data-czf-filter="'+key+'"]').value=String(multiple);
       }
       const notifyButton=section.querySelector('.radar-bot-notify');
       if(czfMtf)mountCzfMtfAlerts(section,notifyButton);
@@ -43745,7 +43804,7 @@ export default {
           const params=new URLSearchParams({symbol,interval:'1h',startTime:String(from),
             endTime:String(to-1),limit:String((to-from)/3600000)});
           return binanceUsdMPublic('/klines?'+params,{signal,validate:Array.isArray});
-        },()=>readCzfMtfRules(section));
+        },()=>readCzfMtfRules(section),{universe:czfUniverse,aux:czfLoadAux});
         btn.addEventListener('click',()=>{
           if (section.dataset.readonly==='true') return;
           const willOpen=panel.hidden;
@@ -43765,7 +43824,7 @@ export default {
       if (key==='AVWAP-3X') mountWideAvwapFields(section,panel);
       const snapshot=botFormSnapshot(section);
       snapshot.row=['bnf','',fixed?'4h':key==='AVWAP-3X'?'30d':key==='FVG 4S'?'4h':key==='AVWAP-CZF'?'1h':'30d'];
-      if(czfMtf){snapshot.row.push('12','default','25');snapshot.pair='';}
+      if(czfMtf){snapshot.row.push('12','100','0','3','0','0','0','0','0');snapshot.pair='';}
       for (const field of rowBotSettings(section).fields) {
         snapshot.strategy[field.id]=field.tagName==='SELECT' ? ([...field.options].find(o=>o.defaultSelected)?.value || field.options[0]?.value || '') :
           field.type==='checkbox' ? field.defaultChecked : field.defaultValue;

@@ -83,15 +83,19 @@ test('CZF alert payloads are scoped to completed paper writes and preserve exact
  assert.deepEqual([closed.id,closed.pnl,closed.reason,closed.at],['czfm_exit_one',-1.23,'4s AL/SAT dönüşü',2000]);
 });
 
-test('CZF universe ranks USD-M candidates by traded volume, range or signed funding',()=>{
- const rows=[{symbol:'AAAUSDT',quoteVolume:'45',highPrice:'100',lowPrice:'90',lastFundingRate:'-0.03'},
- {symbol:'BBBUSDT',quoteVolume:'10',highPrice:'48',lowPrice:'20',lastFundingRate:'0.01'},
- {symbol:'CCCUSDT',quoteVolume:'40',highPrice:'21',lowPrice:'20',lastFundingRate:'0.04'},
- {symbol:'DDDUSDT',quoteVolume:'',highPrice:'',lowPrice:'',lastFundingRate:''}];
- const symbols=['AAAUSDT.P','BBBUSDT.P','CCCUSDT.P','DDDUSDT.P'];
- assert.deepEqual(B.rankPairs(symbols,rows,'volume',2),['AAAUSDT.P','CCCUSDT.P']);
- assert.deepEqual(B.rankPairs(symbols,rows,'volatility',1),['BBBUSDT.P']);
- assert.deepEqual(B.rankPairs(symbols,rows,'funding',4),['CCCUSDT.P','BBBUSDT.P','AAAUSDT.P']);
- assert.deepEqual(B.rankPairs(['BBBUSDT.P'],rows,'funding',25),['BBBUSDT.P']);
- assert.deepEqual(B.scanSettings({scanMetric:'random',scanLimit:999}),{scanMetric:'default',scanLimit:25});
+test('CZF scan compares 3 new periods against 100 earlier periods, without overlap',()=>{
+ assert.deepEqual(B.scanRatio(Array(100).fill(100).concat([200,300,400])),{recent:300,base:100,multiple:3});
+ assert.equal(B.scanRatio(Array(100).fill(0).concat([200,300,400])).multiple,null);
+ assert.equal(B.scanRatio(Array(102).fill(10)),null);
+ assert.deepEqual(B.activeFilters({filters:{volume:2,cvd:10,oi:7}}),[['volume',2],['cvd',10]]);
+ assert.equal(B.scanSettings({positionLimit:7}).positionLimit,7);
+});
+test('CZF universe closes before admitting new entries and shares the open-trade cap across symbols',()=>{
+ const first=4*B.H;
+ const bars=[{t:first,o:100},{t:first*2,o:103},{t:first*3,o:101}];
+ const a={pair:'AAAUSDT',bars,history:[{t:0},{t:first,lo3:true,buy:true},{t:first*2,sell:true},{t:first*3}],scores:null};
+ const b={pair:'BBBUSDT',bars,history:[{t:0},{t:first,lo3:true,buy:true},{t:first*2,lo3:true,buy:true},{t:first*3,sell:true}],scores:null};
+ const out=B.replayUniverse([b,a],{positionLimit:1},{from:first,to:first*4,size:100});
+ assert.equal(out.maxOpen,1);assert.deepEqual(out.trades.map(r=>r.sym),['AAAUSDT','BBBUSDT']);
+ assert.deepEqual(out.trades.map(r=>r.at),[first,first*2]);assert.equal(out.openCount,0);
 });

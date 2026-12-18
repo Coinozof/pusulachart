@@ -1,7 +1,7 @@
 (function(root,f){const api=f();if(typeof module==='object'&&module.exports)module.exports=api;else root.PusulaCzfMtf=api})(globalThis,function(){
 'use strict';
 const H=3600000,WARM=101*8*H;
-function normalize(raw){return raw.map(r=>Array.isArray(r)?{t:+r[0],o:+r[1],h:+r[2],l:+r[3],c:+r[4],v:+r[5]}:r);}
+function normalize(raw){return raw.map(r=>Array.isArray(r)?{t:+r[0],o:+r[1],h:+r[2],l:+r[3],c:+r[4],v:+r[5],q:r[7]==null?null:+r[7],buyQ:r[10]==null?null:+r[10]}:r);}
 function validate(bars,from,to){
  if(bars.length!==(to-from)/H)throw Error('Eksik saatlik Binance verisi; test çalıştırılmadı.');
  for(let i=0;i<bars.length;i++){const {t,o,h,l,c,v}=bars[i];
@@ -11,7 +11,7 @@ function aggregate(bars,n){
  const out=[];let b=null;
  for(const r of bars){const start=Math.floor(r.t/(n*H))*n*H;
  if(!b||b.start!==start){if(b?.count===n)out.push(b);b={...r,start,t:start+n*H,count:1};}
- else{b.h=Math.max(b.h,r.h);b.l=Math.min(b.l,r.l);b.c=r.c;b.v+=r.v;b.count++}}
+ else{b.h=Math.max(b.h,r.h);b.l=Math.min(b.l,r.l);b.c=r.c;b.v+=r.v;b.q=b.q!=null&&r.q!=null?b.q+r.q:null;b.buyQ=b.buyQ!=null&&r.buyQ!=null?b.buyQ+r.buyQ:null;b.count++}}
  if(b?.count===n)out.push(b);return out;
 }
 function avwap(bars,i,n,k,w,p){
@@ -97,22 +97,110 @@ function pairMatches(raw,query){
  return [...new Set(raw)].filter(s=>/^[A-Z0-9]{2,14}USDT\.P$/.test(s)&&s.includes(q))
   .sort((a,b)=>Number(b===q+'.P'||b===q+'USDT.P')-Number(a===q+'.P'||a===q+'USDT.P')||Number(b.startsWith(q))-Number(a.startsWith(q))||a.localeCompare(b)).slice(0,5);
 }
+const scanMetrics=['volume','volatility','oi','cvd','funding'];
 function scanSettings(raw={}){
- const key=['default','volume','volatility','funding'].includes(raw.scanMetric)?raw.scanMetric:'default';
- const count=Number(raw.scanLimit);
- return {scanMetric:key,scanLimit:[10,25,50,80].includes(count)?count:25};
+ const limits=[25,50,75,100],count=Number(raw?.scanLimit);
+ const max=Number(raw?.positionLimit);
+ return {positionLimit:Number.isSafeInteger(max)&&max>=1&&max<=1000?max:3,scanLimit:limits.includes(count)?count:100,cap:[80,160,240].includes(Number(raw?.cap))?Number(raw.cap):0,filters:Object.fromEntries(scanMetrics.map(key=>{
+  const n=Number(raw?.filters?.[key]);return [key,[2,3,5,10].includes(n)?n:0];
+ }))};
 }
-function rankPairs(pairs,rows,mode,count){
- const num=v=>v==null||String(v).trim()===''?NaN:Number(v);
- const vals=new Map();
- for(const t of rows){
-  if(!t||typeof t.symbol!=='string')continue;
-  const h=num(t.highPrice),l=num(t.lowPrice);
-  const score=mode==='funding'?num(t.lastFundingRate):mode==='volatility'?
-   (h>=l&&l>0?(h/l-1)*100:NaN):num(t.quoteVolume);
-  if(Number.isFinite(score)&&(mode!=='volume'||score>0))vals.set(t.symbol+'.P',score);
+const activeFilters=rules=>Object.entries(scanSettings(rules).filters).filter(([,n])=>n>0);
+function scanRatio(values){
+ const last=values.slice(-103);
+ if(last.length!==103||last.some(x=>!Number.isFinite(x)||x<0))return null;
+ const base=last.slice(0,100).reduce((sum,x)=>sum+x,0)/100;
+ const recent=last.slice(-3).reduce((sum,x)=>sum+x,0)/3;
+ const multiple=base>0?recent/base:null;
+ return {recent,base,multiple:Number.isFinite(multiple)?multiple:null};
+}
+function samples(rows,timeField,valueField,symbol){
+ const out=new Map();
+ for(const r of rows||[]){
+  if(r?.symbol!==symbol||r[valueField]==null||String(r[valueField]).trim()==='')continue;
+  const at=Number(r[timeField]),v=Number(r[valueField]);
+  if(Number.isSafeInteger(at)&&Number.isFinite(v))out.set(at,v);
  }
- return [...new Set(pairs)].filter(p=>vals.has(p)).sort((a,b)=>vals.get(b)-vals.get(a)||a.localeCompare(b)).slice(0,count);
+ return [...out].sort((a,b)=>a[0]-b[0]);
+}
+function selectionScores(bars,rules,aux={},pair){
+ const picks=activeFilters(rules),frames=aggregate(bars,timeframe(rules).chart),score=new Map();
+ if(!picks.length)return null;
+ const funding=samples(aux.funding,'fundingTime','fundingRate',pair),oi=new Map(samples(aux.oi,'timestamp','sumOpenInterest',pair));
+ const series={};let f=0;
+ for(const [key] of picks)series[key]=[];
+ for(const b of frames){
+  while(f<funding.length&&funding[f][0]<=b.t)f++;
+  const values={volume:b.q,volatility:b.l>0?(b.h/b.l-1)*100:null,
+   oi:oi.get(b.t),cvd:Number.isFinite(b.q)&&Number.isFinite(b.buyQ)&&b.buyQ>=0&&b.buyQ<=b.q*1.000001?Math.abs(2*b.buyQ-b.q):null};
+  const ratios=picks.map(([key,threshold])=>{
+   let v;
+   if(key==='funding')v=scanRatio(funding.slice(Math.max(0,f-103),f).map(s=>Math.abs(s[1])))?.multiple;
+   else{
+    const history=series[key];history.push(values[key]);
+    if(history.length>103)history.shift();
+    v=scanRatio(history)?.multiple;
+   }
+   return Number.isFinite(v)&&v>=threshold?v/threshold:null;
+  });
+  const valid=ratios.every(Number.isFinite);
+  if(valid)score.set(b.t,Math.min(...ratios));
+ }
+ return score;
+}
+function rankedAt(items,limit){
+ return items.filter(x=>Number.isFinite(x.score)).sort((a,b)=>b.score-a.score||a.pair.localeCompare(b.pair)).slice(0,limit);
+}
+function replayUniverse(prepared,rules,{from,to,size,fee=.001}){
+ const events=new Map(),opens=new Map(),trades=[];
+ const group=rows=>({n:rows.length,wins:rows.filter(r=>r.net>0).length,net:rows.reduce((sum,r)=>sum+r.net,0)});
+ const {positionLimit,scanLimit}=scanSettings(rules),gated=activeFilters(rules).length>0;
+ let net=0,mark=0,peak=0,drawdown=0,maxOpen=0;
+ const lastPrices=new Map();
+ const pnl=(p,x)=>size*(p.side*(x/p.price-1)-fee*(1+x/p.price));
+ for(const data of prepared){
+  const hourly=new Map(data.bars.map(b=>[b.t,b.o]));
+  data.history.forEach((now,j)=>{
+   const price=hourly.get(now.t);
+   if(j===0||now.t<from||now.t>=to||!Number.isFinite(price))return;
+   const row={pair:data.pair,now,prev:data.history[j-1],score:data.scores?.get(now.t),price};
+   if(!events.has(now.t))events.set(now.t,[]);
+   events.get(now.t).push(row);
+  });
+ }
+ for(const [at,rows] of [...events].sort((a,b)=>a[0]-b[0])){
+  for(const row of rows){
+   lastPrices.set(row.pair,row.price);
+   const position=opens.get(row.pair);
+   const reason=position&&exitRule(position,row.prev,row.now);
+   if(!reason)continue;
+   const result=pnl(position,row.price);
+   trades.push({...position,sym:row.pair,exitAt:at,exit:row.price,net:result,reason});
+   opens.delete(row.pair);net+=result;
+  }
+  const chosen=gated?rankedAt(rows,scanLimit):rows.slice().sort((a,b)=>a.pair.localeCompare(b.pair));
+  for(const row of chosen){
+   if(opens.size>=positionLimit)break;
+   if(opens.has(row.pair))continue;
+   const entry=entryRule(row.prev,row.now,rules);
+   if(entry)opens.set(row.pair,{...entry,at,price:row.price,volumeRatio:row.now.volumeRatio});
+  }
+  maxOpen=Math.max(maxOpen,opens.size);
+  mark=net;
+  for(const [pair,open] of opens)mark+=pnl(open,lastPrices.get(pair));
+  peak=Math.max(peak,mark);drawdown=Math.max(drawdown,peak-mark);
+ }
+ return {...group(trades),...tradeRisk(trades),trades,openCount:opens.size,maxOpen,unrealized:mark-net,drawdown,
+  long:group(trades.filter(t=>t.side===1)),short:group(trades.filter(t=>t.side===-1)),
+  byRule:{signal:group(trades.filter(t=>t.rule==='signal')),line:group(trades.filter(t=>t.rule==='line'))}};
+}
+function combinedReports(reports){
+ const trades=reports.flatMap(r=>r.out.trades.map(t=>({...t,sym:r.pair}))).sort((a,b)=>a.exitAt-b.exitAt||a.at-b.at||a.sym.localeCompare(b.sym));
+ const group=rows=>({n:rows.length,wins:rows.filter(r=>r.net>0).length,net:rows.reduce((sum,r)=>sum+r.net,0)});
+ return {...group(trades),...tradeRisk(trades),trades,openCount:reports.filter(x=>x.out.open).length,
+  unrealized:reports.reduce((sum,x)=>sum+x.out.unrealized,0),drawdown:reports.reduce((max,x)=>Math.max(max,x.out.drawdown),0),
+  long:group(trades.filter(t=>t.side===1)),short:group(trades.filter(t=>t.side===-1)),
+  byRule:{signal:group(trades.filter(t=>t.rule==='signal')),line:group(trades.filter(t=>t.rule==='line'))}};
 }
 function settings(raw={}){
  const line=Number(raw?.line);
@@ -214,7 +302,7 @@ function tradeRisk(trades){
  }
  return {worst,longestLoss,profitFactor:loss>0?gain/loss:gain>0?Infinity:null};
 }
-function test12Frames(bars,history,{from,to,fee=.001,size=100,rules}){
+function test12Frames(bars,history,{from,to,fee=.001,size=100,rules,eligible}){
  let i=0,pos=null,net=0,peak=0,drawdown=0,mark=0;const trades=[];
  const pnl=(p,px)=>size*(p.side*(px/p.price-1)-fee*(1+px/p.price));
  for(const r of bars){
@@ -224,7 +312,7 @@ function test12Frames(bars,history,{from,to,fee=.001,size=100,rules}){
    if(r.t>=from){
     const why=exitRule(pos,prev,now),entry=entryRule(prev,now,rules);
     if(why){const result=pnl(pos,r.o);trades.push({...pos,exitAt:r.t,exit:r.o,net:result,reason:why});net+=result;pos=null;}
-    if(!pos&&entry)pos={...entry,at:r.t,price:r.o,volumeRatio:now.volumeRatio};
+    if(!pos&&entry&&(!eligible||eligible.has(r.t)))pos={...entry,at:r.t,price:r.o,volumeRatio:now.volumeRatio};
    }
   }
   if(r.t>=from){mark=net+(pos?pnl(pos,r.c):0);peak=Math.max(peak,mark);drawdown=Math.max(drawdown,peak-mark);}
@@ -233,9 +321,14 @@ function test12Frames(bars,history,{from,to,fee=.001,size=100,rules}){
  return {...group(trades),...tradeRisk(trades),trades,open:pos,unrealized:mark-net,drawdown,long:group(trades.filter(r=>r.side===1)),
   short:group(trades.filter(r=>r.side===-1)),byRule:{signal:group(trades.filter(r=>r.rule==='signal')),line:group(trades.filter(r=>r.rule==='line'))}};
 }
-async function backtest12(raw,opts){
+async function prepareBacktest(raw,opts){
  const bars=strictHours(raw,opts.from-warmup(opts.rules),opts.to);
- return test12Frames(bars,await indicatorHistory(bars,opts),opts);
+ const scores=selectionScores(bars,opts.rules,opts.aux,opts.pair);
+ return {bars,history:await indicatorHistory(bars,opts),scores};
+}
+async function backtest12(raw,opts){
+ const data=await prepareBacktest(raw,opts);
+ return test12Frames(data.bars,data.history,{...opts,eligible:data.scores?new Set(data.scores.keys()):null});
 }
 async function signal12(raw,end,opts){
  if(!Number.isSafeInteger(end)||end%(timeframe(opts.rules).chart*H)!==0)throw Error('Geçersiz grafik mumu kapanışı.');
@@ -244,6 +337,6 @@ async function signal12(raw,end,opts){
  return {side:entry?.side||0,rule:entry?.rule||null,line:entry?.line||null,signalAt:history.at(-1)?.t,fourHistory:history};
 }
 
-return {chartOptions,upperOptions,frameLabel,timeframe,warmup,pairMatches,scanSettings,rankPairs,H,WARM,backtest,direction,validate,testFrames,latestSignal,liveSignal,WARM12,backtest12,signal12,entryRule,exitRule,pendingExit,test12Frames,tradeRisk,tradeAlert,settings};
+return {chartOptions,upperOptions,frameLabel,timeframe,warmup,pairMatches,scanMetrics,scanSettings,activeFilters,scanRatio,selectionScores,rankedAt,combinedReports,replayUniverse,prepareBacktest,normalize,H,WARM,backtest,direction,validate,testFrames,latestSignal,liveSignal,WARM12,backtest12,signal12,entryRule,exitRule,pendingExit,test12Frames,tradeRisk,tradeAlert,settings};
 });
 
