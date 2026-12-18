@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612182310">
+<meta name="pusula-release" content="202612182315">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -10122,7 +10122,7 @@ function* paintPineSteps(ctx,out,X){
 </script>
 <script src="./account-workspace.js?v=mobile-test-1"></script>
 <script src="./avwap3x-panel.js?v=9"></script>
-<script src="./czf-mtf-backtest.js?v=7"></script>
+<script src="./czf-mtf-backtest.js?v=8"></script>
 <script src="./radar-trade-export.js?v=1"></script>
 <script src="./czf-mtf-row.js?v=8"></script>
 <script src="./bootstrap-4h.js?v=2"></script>
@@ -42778,7 +42778,7 @@ export default {
 
   function rowBotSettings(row) {
     const selectors=['.radar-row-ex','.radar-row-list','.radar-row-tf'];
-    if(row.dataset.radarBot==='CZF MTF')selectors.push('.radar-row-upper');
+    if(row.dataset.radarBot==='CZF MTF')selectors.push('.radar-row-upper','.radar-czf-scan-metric','.radar-czf-scan-limit');
     const controls=selectors.map(selector=>row.querySelector(selector));
     const fields=(botPanelFields[row.dataset.radarBot]||[]).map(id=>$('#'+id)).filter(Boolean);
     return {controls,fields};
@@ -42899,7 +42899,8 @@ export default {
     }),...api.timeframe({
       chart:host.querySelector('.radar-row-tf')?.value.replace('h',''),
       upper:host.querySelector('.radar-row-upper')?.value
-    }),pair:host.querySelector('.radar-czf-pair')?.dataset.selected||''};
+    }),...api.scanSettings({scanMetric:host.querySelector('.radar-czf-scan-metric')?.value,scanLimit:host.querySelector('.radar-czf-scan-limit')?.value}),
+      pair:host.querySelector('.radar-czf-pair')?.dataset.selected||''};
   }
   function mountCzfPairSearch(row,list,initial){
     const input=row.querySelector('.radar-czf-pair'), menu=row.querySelector('.radar-czf-suggestions');
@@ -42970,7 +42971,7 @@ export default {
     const allowed=()=>al.active && registeredSimAlarm(al) && canScanSimAlarm(al) &&
       !isPhoneUI() && !botFlattening.has(key) && navigator.onLine!==false;
     if (!api?.signal12 || !allowed() || al.exchange!=='bnf' || radarInFlight.has(al.id)) return;
-    const rules={...api.settings(al.botSetupStrategy),...api.timeframe(al.botSetupStrategy)};
+    const rules={...api.settings(al.botSetupStrategy),...api.timeframe(al.botSetupStrategy),...api.scanSettings(al.botSetupStrategy)};
     const pair=al.botSetupStrategy?.pair||'',step=rules.chart*api.H, warmup=api.warmup(rules);
     const framesLabel=api.frameLabel(rules.chart)+' / '+api.frameLabel(rules.upper);
     const now=Date.now(),event=Math.floor(now/step)*step;
@@ -42991,14 +42992,14 @@ export default {
         const venue=scannerMarkets.find(([id])=>id==='bnf');
         const {markets}=await radarMarkets(venue,al.listId || '');
         const pairs=markets.map(m=>m.s).filter(PusulaAvwap3xSim.isUsdtPerpetual);
-        if (al.listId) return pairs;
-        const ticker=await binanceUsdMPublic('/ticker/24hr',{validate:Array.isArray});
-        const rank=new Map(ticker.map(r=>[r.symbol,Number(r.quoteVolume)]).filter(([,v])=>Number.isFinite(v)&&v>0));
-        return pairs.filter(s=>rank.has(s.slice(0,-2))).sort((a,b)=>rank.get(b.slice(0,-2))-rank.get(a.slice(0,-2))).slice(0,25);
+        if (al.listId && rules.scanMetric==='default') return pairs;
+        const metric=rules.scanMetric==='default'?'volume':rules.scanMetric;
+        const ticker=await binanceUsdMPublic(metric==='funding'?'/premiumIndex':'/ticker/24hr',{validate:Array.isArray});
+        return api.rankPairs(pairs,ticker,metric,rules.scanLimit);
       };
       let selected=[];
       if(canEnter()){
-        const universeKey='universe|'+pair+'|'+al.listId+'|'+event;
+        const universeKey='universe|'+pair+'|'+al.listId+'|'+rules.scanMetric+'|'+rules.scanLimit+'|'+event;
         selected=czfMtfEventData.get(universeKey);
         if(!selected){
           selected=await universe().catch(()=>null);
@@ -43600,7 +43601,7 @@ export default {
             <label>Liste <select class="sel radar-row-list"></select></label>
             ${czfMtf?'<div class="radar-czf-pair-wrap"><label>Parite <input class="sel radar-czf-pair" placeholder="Ara…" maxlength="20" autocomplete="off" spellcheck="false"></label><div class="radar-czf-suggestions" aria-label="Binance USDⓈ-M parite eşleşmeleri" hidden></div></div>':''}
             <label>${czfMtf?'Grafik Zaman':'Zaman'} <select class="sel radar-row-tf"></select></label>
-            ${czfMtf?'<label>Üst Zaman <select class="sel radar-row-upper"></select></label>':''}
+            ${czfMtf?'<label>Üst Zaman <select class="sel radar-row-upper"></select></label><label>Tarama Ölçütü <select class="sel radar-czf-scan-metric"><option value="default" selected>Varsayılan</option><option value="volume">En Yüksek Hacim</option><option value="volatility">En Oynak (24 sa)</option><option value="funding">En Yüksek Fonlama</option></select></label><label>Parite Sayısı <select class="sel radar-czf-scan-limit"><option value="10">10</option><option value="25" selected>25</option><option value="50">50</option><option value="80">80</option></select></label>':''}
           </div>
           <button type="button" class="sc-ai-perf-btn radar-bot-action radar-bot-backtest">Backtest</button>
           <button type="button" class="sc-ai-perf-btn radar-bot-action radar-bot-kur">Botu Kur</button>
@@ -43639,6 +43640,7 @@ export default {
           </div>
           <small>Long: Lowest / AL; Short: Highest / SAT. Çizgiyle girilen işlemde seçili çizgi kaybolunca; sinyalle girilende ters sinyal gelince kapanır. Üst çizgi, giriş anında görünür olmalı.</small>
           <p class="sc-ai-perf-sub">Backtest ekrandaki seçimleri alır. Kaydedilen seçimler sonraki açılışta varsayılan olur; Test Et yeni kurulumda kullanır. Açık işlemler değişmez. Yalnız Binance USDⓈ-M.</p>
+          <p class="sc-ai-perf-sub">Tarama: Tek parite seçilirse sıralama uygulanmaz. Açıkça ölçüt seçilirse varsa favori listesi içinde sıralanır; yoksa Binance USDⓈ-M genelinde. Hacim son 24 saatin USDT hacmi; oynaklık son 24 saatin en yüksek/düşük fiyat farkı (%); fonlama en yüksek orandan en düşüğe sıralanır.</p>
           <p class="sc-ai-perf-sub">Backtest: Kapanmış Binance USDⓈ-M vadeli mumları. Komisyon her yönde %0,10; fonlama ve likidasyon modellenmez. Kaldıraç yalnız işlem büyüklüğünü hesaplar. Gerçek emir gönderilmez.</p>
           <div class="radar-bot-rules-actions">
             <button class="sc-ai-perf-btn" data-czf-rule-save type="button">Kaydet</button>
@@ -43705,6 +43707,9 @@ export default {
         if([...upper.options].some(o=>o.value===String(config.upper)))upper.value=String(config.upper);
         tf.addEventListener('change',section._czfRefreshTimes);
         mountCzfPairSearch(section,list,current?.botSetupStrategy?.pair);
+        const scan=api.scanSettings(current?.botSetupStrategy);
+        section.querySelector('.radar-czf-scan-metric').value=scan.scanMetric;
+        section.querySelector('.radar-czf-scan-limit').value=String(scan.scanLimit);
       }
       const notifyButton=section.querySelector('.radar-bot-notify');
       if(czfMtf)mountCzfMtfAlerts(section,notifyButton);
@@ -43760,7 +43765,7 @@ export default {
       if (key==='AVWAP-3X') mountWideAvwapFields(section,panel);
       const snapshot=botFormSnapshot(section);
       snapshot.row=['bnf','',fixed?'4h':key==='AVWAP-3X'?'30d':key==='FVG 4S'?'4h':key==='AVWAP-CZF'?'1h':'30d'];
-      if(czfMtf){snapshot.row.push('12');snapshot.pair='';}
+      if(czfMtf){snapshot.row.push('12','default','25');snapshot.pair='';}
       for (const field of rowBotSettings(section).fields) {
         snapshot.strategy[field.id]=field.tagName==='SELECT' ? ([...field.options].find(o=>o.defaultSelected)?.value || field.options[0]?.value || '') :
           field.type==='checkbox' ? field.defaultChecked : field.defaultValue;

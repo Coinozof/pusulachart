@@ -97,6 +97,23 @@ function pairMatches(raw,query){
  return [...new Set(raw)].filter(s=>/^[A-Z0-9]{2,14}USDT\.P$/.test(s)&&s.includes(q))
   .sort((a,b)=>Number(b===q+'.P'||b===q+'USDT.P')-Number(a===q+'.P'||a===q+'USDT.P')||Number(b.startsWith(q))-Number(a.startsWith(q))||a.localeCompare(b)).slice(0,5);
 }
+function scanSettings(raw={}){
+ const key=['default','volume','volatility','funding'].includes(raw.scanMetric)?raw.scanMetric:'default';
+ const count=Number(raw.scanLimit);
+ return {scanMetric:key,scanLimit:[10,25,50,80].includes(count)?count:25};
+}
+function rankPairs(pairs,rows,mode,count){
+ const num=v=>v==null||String(v).trim()===''?NaN:Number(v);
+ const vals=new Map();
+ for(const t of rows){
+  if(!t||typeof t.symbol!=='string')continue;
+  const h=num(t.highPrice),l=num(t.lowPrice);
+  const score=mode==='funding'?num(t.lastFundingRate):mode==='volatility'?
+   (h>=l&&l>0?(h/l-1)*100:NaN):num(t.quoteVolume);
+  if(Number.isFinite(score)&&(mode!=='volume'||score>0))vals.set(t.symbol+'.P',score);
+ }
+ return [...new Set(pairs)].filter(p=>vals.has(p)).sort((a,b)=>vals.get(b)-vals.get(a)||a.localeCompare(b)).slice(0,count);
+}
 function settings(raw={}){
  const line=Number(raw?.line);
  return {indicator:'p_czf_vwap_mtf',line:[1,2,3].includes(line)?line:2,
@@ -227,6 +244,6 @@ async function signal12(raw,end,opts){
  return {side:entry?.side||0,rule:entry?.rule||null,line:entry?.line||null,signalAt:history.at(-1)?.t,fourHistory:history};
 }
 
-return {chartOptions,upperOptions,frameLabel,timeframe,warmup,pairMatches,H,WARM,backtest,direction,validate,testFrames,latestSignal,liveSignal,WARM12,backtest12,signal12,entryRule,exitRule,pendingExit,test12Frames,tradeRisk,tradeAlert,settings};
+return {chartOptions,upperOptions,frameLabel,timeframe,warmup,pairMatches,scanSettings,rankPairs,H,WARM,backtest,direction,validate,testFrames,latestSignal,liveSignal,WARM12,backtest12,signal12,entryRule,exitRule,pendingExit,test12Frames,tradeRisk,tradeAlert,settings};
 });
 

@@ -82,3 +82,16 @@ test('CZF alert payloads are scoped to completed paper writes and preserve exact
  const closed=B.tradeAlert({...row,status:'closed',t:2000,exit:103,pnl:-1.23,reasonDetail:'4s AL/SAT dönüşü'},'exit');
  assert.deepEqual([closed.id,closed.pnl,closed.reason,closed.at],['czfm_exit_one',-1.23,'4s AL/SAT dönüşü',2000]);
 });
+
+test('CZF universe ranks USD-M candidates by traded volume, range or signed funding',()=>{
+ const rows=[{symbol:'AAAUSDT',quoteVolume:'45',highPrice:'100',lowPrice:'90',lastFundingRate:'-0.03'},
+ {symbol:'BBBUSDT',quoteVolume:'10',highPrice:'48',lowPrice:'20',lastFundingRate:'0.01'},
+ {symbol:'CCCUSDT',quoteVolume:'40',highPrice:'21',lowPrice:'20',lastFundingRate:'0.04'},
+ {symbol:'DDDUSDT',quoteVolume:'',highPrice:'',lowPrice:'',lastFundingRate:''}];
+ const symbols=['AAAUSDT.P','BBBUSDT.P','CCCUSDT.P','DDDUSDT.P'];
+ assert.deepEqual(B.rankPairs(symbols,rows,'volume',2),['AAAUSDT.P','CCCUSDT.P']);
+ assert.deepEqual(B.rankPairs(symbols,rows,'volatility',1),['BBBUSDT.P']);
+ assert.deepEqual(B.rankPairs(symbols,rows,'funding',4),['CCCUSDT.P','BBBUSDT.P','AAAUSDT.P']);
+ assert.deepEqual(B.rankPairs(['BBBUSDT.P'],rows,'funding',25),['BBBUSDT.P']);
+ assert.deepEqual(B.scanSettings({scanMetric:'random',scanLimit:999}),{scanMetric:'default',scanLimit:25});
+});
