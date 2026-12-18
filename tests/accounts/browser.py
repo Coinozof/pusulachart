@@ -1956,7 +1956,7 @@ def radar_stop_and_clear_safety(browser):
     assert page.evaluate("workspaceTest.state.journal.length") == 6
     assert page.locator("#scBotRows .radar-bot-backtest").count() == 10
     mtf=page.locator('#scBotRows [data-radar-bot="CZF MTF"]')
-    expect(mtf.locator(".radar-bot-action")).to_have_text(["Backtest","Botu Kur","Botu Durdur","Bot İşlemlerini Temizle"])
+    expect(mtf.locator(".radar-bot-action")).to_have_count(5)
     expect(mtf.locator(".radar-row-ex")).to_have_value("bnf")
     expect(mtf.locator(".radar-row-tf")).to_have_value("4h")
     mtf.locator(".radar-bot-backtest").click()
@@ -1973,7 +1973,20 @@ def radar_stop_and_clear_safety(browser):
     mtf.locator(".radar-bot-clear").click()
     assert page.evaluate("!pcRadarAlarmBridge.list().some(a=>a.bot==='CZF MTF')")
     bootstrap=page.locator('#scBotRows [data-radar-bot="BOOTSTRAP 4S"]')
-    expect(bootstrap.locator(".radar-bot-action")).to_have_text(["Backtest","Botu Kur","Botu Durdur","Bot İşlemlerini Temizle"])
+    expect(bootstrap.locator(".radar-bot-action")).to_have_count(5)
+    expect(bootstrap.locator(".radar-bot-export")).to_have_accessible_name("Geçmiş işlemleri indir (CSV)")
+    expect(bootstrap.locator(".radar-bot-export")).to_be_disabled()
+    expect(bootstrap.locator(".radar-bot-clear")).to_have_accessible_name("Bot İşlemlerini Temizle")
+    assert bootstrap.locator(".radar-bot-clear").evaluate("(b)=>b===b.parentElement.lastElementChild && b.getBoundingClientRect().width<=40")
+    row_export=bot.locator(".radar-bot-export")
+    expect(row_export).to_be_enabled()
+    with page.expect_download() as receipt:
+        row_export.click()
+    download=receipt.value
+    assert download.suggested_filename.startswith("pusulachart-avwap-3x-test-et-")
+    content=Path(download.path()).read_text(encoding="utf-8-sig")
+    assert "PASTUSDT.P" in content and "FRESHLONGUSDT.P" in content
+    assert "OTHERUSDT.P" not in content and "PHONEUSDT.P" not in content
     bootstrap.locator(".radar-bot-backtest").click()
     expect(bootstrap.locator('[name="pair"]')).to_have_value("ETHUSDT")
     expect(bootstrap.locator('[name="size"]')).to_have_value("10000")

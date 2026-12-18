@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612181630">
+<meta name="pusula-release" content="202612181655">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -4795,11 +4795,12 @@ header.top #studioData{display:none!important}
 }
 
 /* Radar backtest stays accessible even in phone/viewer mode. */
-#scanProWrap .radar-bot-head:has(.radar-bot-backtest){grid-template-columns:minmax(0,1fr) repeat(4,auto)}
+#scanProWrap .radar-bot-head:has(.radar-bot-backtest){grid-template-columns:minmax(0,1fr) repeat(3,auto) 40px 36px}
 #scanProWrap .radar-bot-backtest{grid-column:2}
 #scanProWrap .radar-bot-head:has(.radar-bot-backtest) .radar-bot-kur{grid-column:3}
 #scanProWrap .radar-bot-head:has(.radar-bot-backtest) .radar-bot-stop{grid-column:4}
-#scanProWrap .radar-bot-head:has(.radar-bot-backtest) .radar-bot-clear{grid-column:5}
+#scanProWrap .radar-bot-head:has(.radar-bot-backtest) .radar-bot-export{grid-column:5}
+#scanProWrap .radar-bot-head:has(.radar-bot-backtest) .radar-bot-clear{grid-column:6}
 #scanProWrap .radar-bot[data-readonly="true"] .radar-bot-backtest{display:inline-flex;flex:none;height:auto;min-height:34px}
 .radar-backtest-panel{padding:8px 10px;overflow-wrap:anywhere}
 .radar-backtest-panel [role=status]{margin:8px 0}
@@ -4808,12 +4809,26 @@ header.top #studioData{display:none!important}
 .radar-backtest-form .sel,.czf-mtf-form .sel{width:100%;min-width:0;box-sizing:border-box}
 .radar-backtest-trades>div{padding:5px 0;border-bottom:1px solid var(--line)}
 @container (max-width:767px){
- #scanProWrap .radar-bot-head:has(.radar-bot-backtest){grid-template-columns:repeat(4,minmax(0,1fr))}
+ #scanProWrap .radar-bot-head:has(.radar-bot-backtest){grid-template-columns:repeat(3,minmax(0,1fr)) 40px 36px}
  #scanProWrap .radar-bot-head:has(.radar-bot-backtest) .radar-bot-action{grid-column:auto;padding-inline:3px;min-width:0}
 }
 @media(max-width:767px){
- #scanProWrap .radar-bot-head:has(.radar-bot-backtest){grid-template-columns:repeat(4,minmax(0,1fr))}
+ #scanProWrap .radar-bot-head:has(.radar-bot-backtest){grid-template-columns:repeat(3,minmax(0,1fr)) 40px 36px}
  #scanProWrap .radar-bot-head:has(.radar-bot-backtest) .radar-bot-action{grid-column:auto;padding-inline:3px;min-width:0}
+}
+#scanProWrap .radar-bot-head :is(.radar-bot-export,.radar-bot-clear).radar-bot-compact{
+  width:36px;height:36px;min-width:36px;min-height:36px;padding:0;align-self:center;
+  align-items:center;justify-content:center;display:inline-flex;
+}
+#scanProWrap .radar-bot-compact svg{width:16px;height:16px;flex:none}
+#scanProWrap .radar-bot[data-readonly="true"] .radar-bot-clear.radar-bot-compact{display:none}
+#scanProWrap .radar-bot[data-readonly="true"] .radar-bot-export.radar-bot-compact{flex:none}
+#scanProWrap .radar-bot[data-readonly="true"] .radar-bot-titleline{flex:1}
+#scanProWrap .radar-backtest-panel [data-radar-csv]{margin-bottom:6px}
+#scanProWrap .radar-backtest-panel [data-radar-csv][hidden]{display:none}
+@container(max-width:805px){
+ #scanProWrap .radar-bot:not([data-readonly="true"]) .radar-bot-head:has(.radar-bot-backtest){grid-template-columns:repeat(3,minmax(0,1fr)) 40px 36px}
+ #scanProWrap .radar-bot-head:has(.radar-bot-backtest) .radar-bot-action{grid-column:auto;grid-row:3}
 }
 .czf-mtf-head{display:flex;gap:8px;justify-content:space-between;align-items:center}
 /* Radar-only visual system: smoke glass, cool accent light and tactile controls. */
@@ -4923,6 +4938,7 @@ header.top #studioData{display:none!important}
 #scanProWrap .radar-bot-head .radar-bot-stop {background:linear-gradient(155deg,#384b64,#233247);border-color:#9bb3d14d;color:#eef4ff}
 #scanProWrap .radar-bot-head .radar-bot-clear {background:linear-gradient(155deg,#533c50,#322635);border-color:#d89aad60;color:#ffd1da}
 #scanProWrap .radar-bot-head .radar-bot-action:disabled {opacity:.47}
+#scanProWrap .radar-bot-head .radar-bot-action.radar-bot-compact{min-height:36px;height:36px;padding-inline:0}
 #scanProWrap .radar-bot-results {padding:0 10px;background:rgba(12,20,33,.29)}
 #scanProWrap .radar-bot-results summary {padding-block:9px;color:#dce9fa;font-weight:650}
 #scanProWrap .radar-bot-body .sc-ai-perf-panel {
@@ -10081,9 +10097,10 @@ function* paintPineSteps(ctx,out,X){
 <script src="./account-workspace.js?v=mobile-test-1"></script>
 <script src="./avwap3x-panel.js?v=9"></script>
 <script src="./czf-mtf-backtest.js?v=2"></script>
-<script src="./czf-mtf-row.js?v=3"></script>
+<script src="./radar-trade-export.js?v=1"></script>
+<script src="./czf-mtf-row.js?v=4"></script>
 <script src="./bootstrap-4h.js?v=1"></script>
-<script src="./radar-backtest.js?v=3"></script>
+<script src="./radar-backtest.js?v=4"></script>
 <script src="./avwap3x-universe.js?v=1"></script>
 <script>
 // Standalone HTML exports must still function if the companion script is absent.
@@ -43180,6 +43197,8 @@ export default {
   function radarGlassIcon(kind) {
     const glyphs={
       bot:'<rect x="5" y="7" width="14" height="12" rx="4"/><path d="M12 7V3m-3 9h.01m6 0h.01m-6 4h6M3 12v3m18-3v3"/>',
+      download:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>',
+      trash:'<path d="M3 6h18M8 6V3h8v3m3 0-1 15H6L5 6m5 4v7m4-7v7"/>',
       bell:'<path d="M18 8a6 6 0 0 0-12 0c0 6-2 6-2 8h16c0-2-2-2-2-8m-8 11a2 2 0 0 0 4 0"/>',
       reset:'<path d="M3 11a9 9 0 1 1 2 7m-2-7V5m0 6h6"/>',
       gear:'<path d="M10 3h4l.6 2.3 2 .9 2.2-.8 2.2 3.6-1.6 1.7v2.6l1.6 1.7-2.2 3.6-2.2-.8-2 .9-.6 2.3h-4l-.6-2.3-2-.9-2.2.8L3 15l1.6-1.7v-2.6L3 9l2.2-3.6 2.2.8 2-.9z"/><circle cx="12" cy="12" r="2.8"/>'
@@ -43356,7 +43375,8 @@ export default {
           <button type="button" class="sc-ai-perf-btn radar-bot-action radar-bot-backtest">Backtest</button>
           <button type="button" class="sc-ai-perf-btn radar-bot-action radar-bot-kur">Botu Kur</button>
           <button type="button" class="sc-ai-perf-btn radar-bot-action radar-bot-stop">Botu Durdur</button>
-          <button type="button" class="sc-ai-perf-btn radar-bot-action radar-bot-clear">Bot İşlemlerini Temizle</button>
+          <button type="button" class="sc-ai-perf-btn radar-bot-action radar-bot-compact radar-bot-export" title="Geçmiş işlemleri indir (CSV)" aria-label="Geçmiş işlemleri indir (CSV)" disabled>${radarGlassIcon('download')}</button>
+          <button type="button" class="sc-ai-perf-btn radar-bot-action radar-bot-compact radar-bot-clear" title="Bot İşlemlerini Temizle" aria-label="Bot İşlemlerini Temizle">${radarGlassIcon('trash')}</button>
         </div>
         <details class="radar-bot-results">
           <summary>Parite işlemleri <span class="radar-bot-count"></span></summary>
@@ -43404,6 +43424,12 @@ export default {
         botNotices.delete(key);
         if (!setDesktopBotDrain(key)) {botNotices.set(key,'Bot durdurulamadı.');syncDesktopBotRows();return;}
         revealBotTrades(key);
+      });
+      section.querySelector('.radar-bot-export').addEventListener('click',()=>{
+        const api=window.PusulaRadarTradeExport;
+        if(!api)return;
+        const rows=api.journalRows(visibleBotTestRows(),key,botJournalTag);
+        api.download(rows,'pusulachart-'+key+'-test-et-'+new Date().toISOString().slice(0,10));
       });
       section.querySelector('.radar-bot-clear').addEventListener('click',()=>{void flattenDesktopBot(key);});
       if (key==='AVWAP-3X') {
@@ -43480,6 +43506,9 @@ export default {
     for (const section of $('#scBotRows')?.querySelectorAll('[data-radar-bot]') || []) {
       const target=section.querySelector('.radar-bot-trades');
       const key=section.dataset.radarBot;
+      const exportButton=section.querySelector('.radar-bot-export');
+      exportButton.disabled=!(groups.get(key)||[]).some(r=>r.status==='closed');
+      exportButton.title=exportButton.disabled?'İndirilecek kapalı Test Et işlemi yok':'Geçmiş işlemleri indir (CSV)';
       const removedAt=Number(appStorage.getItem('pusula_radar_desktop_cleared_v1:'+key))||0;
       const full=(groups.get(key) || []).filter(row=>row.status==='open'||row.source!=='ai_sim'||
         !removedAt||Number(row.entryAt||row.t||0)>removedAt);
