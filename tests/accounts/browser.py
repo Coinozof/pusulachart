@@ -594,7 +594,7 @@ def mobile_radar_open_counts(browser, devices):
     phone.bring_to_front()
     expect(phone.locator("#scAvwap3xPerfCnt")).to_have_text("0", timeout=22000)
     expect(phone.locator("#scAvwap3xsPerfCnt")).to_have_text("1")
-    expect(phone.locator("#scCzfMtfPerfCnt")).to_have_text("0", timeout=22000)
+    expect(phone.locator("#czfMtfRadarRow [data-radar-open-count]")).to_have_text("0", timeout=22000)
     phone.context.close()
     desktop.context.close()
     print("PASS nine desktop and iPhone radar open-position counters, alias matching, no duplicate bot, automatic close update")
