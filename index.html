@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612182306">
+<meta name="pusula-release" content="202612182310">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -10122,7 +10122,7 @@ function* paintPineSteps(ctx,out,X){
 </script>
 <script src="./account-workspace.js?v=mobile-test-1"></script>
 <script src="./avwap3x-panel.js?v=9"></script>
-<script src="./czf-mtf-backtest.js?v=6"></script>
+<script src="./czf-mtf-backtest.js?v=7"></script>
 <script src="./radar-trade-export.js?v=1"></script>
 <script src="./czf-mtf-row.js?v=8"></script>
 <script src="./bootstrap-4h.js?v=2"></script>
@@ -41875,6 +41875,7 @@ export default {
 
   function notifyAiSimTradeClosed(trade) {
     if (!trade || !trade.sym || trade.source==='ai_sim_mobile') return null;
+    if(trade.botTag==='CZF MTF')return notifyCzfMtfTrade(trade,'exit');
     const sym = String(trade.sym).toUpperCase();
     const origin=radarAlarms.find(al=>al.id===(trade.radarAlarmId || trade.avwap3xAlarmId));
     const isTarget = trade.reason === 'target' || Number(trade.pnl) >= 0;
@@ -42834,6 +42835,62 @@ export default {
       if (Object.hasOwn(cfg,prop)) $('#scAvwap3x'+id).value=cfg[prop];
   }
 
+  const czfMtfAlertsKey='pusulachart_czf_mtf_alerts_v1';
+  const czfMtfAlertSeen=new Set();
+  function czfMtfAlertPrefs(){
+    try{return JSON.parse(appStorage.getItem(czfMtfAlertsKey)||'{}')||{};}catch(_){return {};}
+  }
+  function notifyCzfMtfTrade(row,kind){
+    const prefs=czfMtfAlertPrefs();
+    if(prefs[kind]!==true)return null;
+    const data=window.PusulaCzfMtf?.tradeAlert(row,kind);
+    if(!data||czfMtfAlertSeen.has(data.id))return null;
+    if(czfMtfAlertSeen.size>=512)czfMtfAlertSeen.clear();
+    czfMtfAlertSeen.add(data.id);
+    const title='CZF MTF · '+(kind==='entry'?'İşlem Açıldı':'İşlem Kapandı');
+    const when=new Date(data.at).toLocaleString('tr-TR');
+    const body=data.symbol+' · '+data.side+' · '+when+' · '+(kind==='entry'?'Giriş ':'Çıkış ')+fmtAiPrice(data.price)+
+      (kind==='exit'?' · Giriş '+fmtAiPrice(data.entry):'')+' · '+data.reason+(data.pnl===null?'':' · Net '+data.pnl.toFixed(2)+' USDT');
+    try{
+      showAlertPop({mode:'tv-alarm',badge:'TEST ET',badgeBg:'rgba(250,204,21,.22)',badgeCol:'#facc15',
+        title,sub:esc(body),meta:data.symbol,durationMs:8000,actionLbl:'Alarm geçmişi →',payload:{sym:data.symbol}});
+      if(prefs.sound)playAlarmSound('double',5);
+    }catch(_){}
+    if(kind==='entry')window.pcLogAlarmCenterEvent?.({sym:data.symbol,tf:row.tf,price:data.price,title,msg:body,group:'bot',eventId:data.id});
+    return data;
+  }
+  function mountCzfMtfAlerts(row,button){
+    const card=document.createElement('div');
+    card.className='radar-backtest-panel';card.id='czfMtfAlerts';card.hidden=true;
+    card.innerHTML='<strong>CZF MTF · Bildirimler</strong><div class="radar-backtest-form">'+
+      '<label><span>İşlem açıldığında</span><input type="checkbox" name="entry"></label>'+
+      '<label><span>Stop veya kapanışta</span><input type="checkbox" name="exit"></label>'+
+      '<label><span>Bildirim sesi</span><input type="checkbox" name="sound"></label></div>'+
+      '<button type="button" class="sc-ai-perf-btn" data-czf-save-alerts>Kaydet</button> <small role="status" data-czf-alert-status></small>';
+    const fields=Object.fromEntries(['entry','exit','sound'].map(k=>[k,card.querySelector('[name="'+k+'"]')]));
+    const status=card.querySelector('[data-czf-alert-status]');
+    button.setAttribute('aria-controls',card.id);
+    button.setAttribute('aria-expanded','false');
+    button.title='CZF MTF Bildirimleri';button.setAttribute('aria-label',button.title);
+    button.addEventListener('click',()=>{
+      if(card.hidden){
+        const prefs=czfMtfAlertPrefs();
+        for(const [k,field] of Object.entries(fields))field.checked=prefs[k]===true;
+        status.textContent='';
+      }
+      card.hidden=!card.hidden;
+      button.setAttribute('aria-expanded',String(!card.hidden));
+    });
+    card.querySelector('[data-czf-save-alerts]').addEventListener('click',()=>{
+      if(accountWorkspace.viewer())return;
+      try{
+        const prefs=Object.fromEntries(Object.entries(fields).map(([k,field])=>[k,field.checked]));
+        appStorage.setItem(czfMtfAlertsKey,JSON.stringify(prefs));
+        status.textContent='CZF MTF bildirimleri kaydedildi.';
+      }catch(_){status.textContent='Bildirimler kaydedilemedi.';}
+    });
+    row.querySelector('.radar-bot-head').after(card);
+  }
   function readCzfMtfRules(host=document) {
     const api=window.PusulaCzfMtf;
     return {...api.settings({
@@ -43013,6 +43070,7 @@ export default {
             state.journal.splice(state.journal.indexOf(row),1);
             continue;
           }
+          try{if(typeof notifyCzfMtfTrade==='function')notifyCzfMtfTrade(row,'entry');}catch(_){}
         }
         renderRadarOpenCounts();
         if (typeof renderJournal==='function') renderJournal();
@@ -43648,7 +43706,9 @@ export default {
         tf.addEventListener('change',section._czfRefreshTimes);
         mountCzfPairSearch(section,list,current?.botSetupStrategy?.pair);
       }
-      section.querySelector('.radar-bot-notify').addEventListener('click',()=>{
+      const notifyButton=section.querySelector('.radar-bot-notify');
+      if(czfMtf)mountCzfMtfAlerts(section,notifyButton);
+      else notifyButton.addEventListener('click',()=>{
         if (isPhoneUI() || accountWorkspace.viewer()) return;
         openAlarmNamePrompt(key,true);
         $('#scBotSetupExchange').value=ex.value;

@@ -177,6 +177,16 @@ function pendingExit(row,history){
  }
  return null;
 }
+function tradeAlert(row,kind){
+ if(row?.botTag!=='CZF MTF'||row.source!=='ai_sim'||!row.id)return null;
+ const closing=kind==='exit';
+ if((kind!=='entry'&&!closing)||(closing?row.status!=='closed':row.status!=='open'))return null;
+ const price=closing?row.exit:row.entry,at=closing?row.t:row.entryAt;
+ if(!Number.isFinite(price)||price<=0||!Number.isFinite(at))return null;
+ return {id:'czfm_'+kind+'_'+row.id,kind,symbol:row.sym,side:row.side,price,at,entry:row.entry,
+  size:row.value,reason:closing?row.reasonDetail||'İşlem kapandı':row.czfMtfEntryRule==='signal'?'AL/SAT sinyali':'#'+(row.czfMtfLine||2)+' AVWAP doğuşu',
+  pnl:closing&&Number.isFinite(row.pnl)?row.pnl:null};
+}
 function tradeRisk(trades){
  let gain=0,loss=0,worst=null,streak=0,longestLoss=0;
  for(const {net} of trades){
@@ -217,6 +227,6 @@ async function signal12(raw,end,opts){
  return {side:entry?.side||0,rule:entry?.rule||null,line:entry?.line||null,signalAt:history.at(-1)?.t,fourHistory:history};
 }
 
-return {chartOptions,upperOptions,frameLabel,timeframe,warmup,pairMatches,H,WARM,backtest,direction,validate,testFrames,latestSignal,liveSignal,WARM12,backtest12,signal12,entryRule,exitRule,pendingExit,test12Frames,tradeRisk,settings};
+return {chartOptions,upperOptions,frameLabel,timeframe,warmup,pairMatches,H,WARM,backtest,direction,validate,testFrames,latestSignal,liveSignal,WARM12,backtest12,signal12,entryRule,exitRule,pendingExit,test12Frames,tradeRisk,tradeAlert,settings};
 });
 

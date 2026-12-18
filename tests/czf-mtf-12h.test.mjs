@@ -72,3 +72,13 @@ test('CZF report calculates closed-trade loss streak and profit factor from net 
  assert.equal(B.tradeRisk([{net:1}]).profitFactor,Infinity);
  assert.deepEqual(B.tradeRisk([]),{worst:null,longestLoss:0,profitFactor:null});
 });
+
+test('CZF alert payloads are scoped to completed paper writes and preserve exact closure reason',()=>{
+ const row={id:'one',source:'ai_sim',botTag:'CZF MTF',sym:'BTCUSDT.P',side:'LONG',status:'open',entry:104,entryAt:1000,czfMtfEntryRule:'line',czfMtfLine:1,value:100};
+ assert.equal(B.tradeAlert(row,'entry').reason,'#1 AVWAP doğuşu');
+ assert.equal(B.tradeAlert(row,'exit'),null);
+ assert.equal(B.tradeAlert({...row,botTag:'AVWAP-CZF'},'entry'),null);
+ assert.equal(B.tradeAlert({...row,source:'backtest'},'entry'),null);
+ const closed=B.tradeAlert({...row,status:'closed',t:2000,exit:103,pnl:-1.23,reasonDetail:'4s AL/SAT dönüşü'},'exit');
+ assert.deepEqual([closed.id,closed.pnl,closed.reason,closed.at],['czfm_exit_one',-1.23,'4s AL/SAT dönüşü',2000]);
+});
