@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612182259">
+<meta name="pusula-release" content="202612182306">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -4834,6 +4834,23 @@ header.top #studioData{display:none!important}
  #scanProWrap .radar-bot:not([data-readonly="true"]) .radar-bot-head:has(.radar-bot-backtest){grid-template-columns:repeat(3,minmax(0,1fr)) 40px 36px}
  #scanProWrap .radar-bot-head:has(.radar-bot-backtest) .radar-bot-action{grid-column:auto;grid-row:3}
 }
+.czf-mtf-summary{display:flex;gap:6px;align-items:flex-end;margin-top:8px}
+.czf-mtf-summary[hidden]{display:none}
+.czf-mtf-summary dl{min-width:0;flex:1;display:flex;flex-wrap:wrap;gap:5px;margin:0}
+.czf-mtf-summary dl>div{display:grid;gap:3px;min-width:0}
+.czf-mtf-summary dt{font-size:10px;color:var(--muted);white-space:nowrap}
+.czf-mtf-summary dd{margin:0;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--panel);font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.czf-mtf-summary [data-czf-detail-toggle],.czf-mtf-icon{flex:none;width:34px;height:32px;display:grid;place-items:center;padding:0}
+#czfMtfBacktestDetail{margin-top:7px}
+.czf-mtf-detail-scroll{overflow:auto;max-width:100%;margin-top:4px}
+.czf-mtf-report-table{width:100%;border-collapse:collapse;font-size:11px;font-variant-numeric:tabular-nums}
+.czf-mtf-report-table :is(td,th){padding:5px 8px;white-space:nowrap;text-align:left}
+.czf-mtf-report-table th{color:#a5bfdd;background:var(--panel);border-bottom:1px solid var(--line)}
+.czf-mtf-report-table :is(td,th)+:is(td,th){border-inline-start:1px solid var(--line)}
+.czf-mtf-report-table td{border-bottom:1px solid var(--line)}
+.czf-mtf-report-table :is(td,th):is(:nth-child(3),:nth-child(5),:nth-child(8)){text-align:right}
+#czfMtfBotDetail{margin:6px 0}
+.czf-mtf-watch{display:flex;flex-wrap:wrap;gap:4px 8px;margin:4px 0;font-size:11px}
 .czf-mtf-head{display:flex;gap:8px;justify-content:space-between;align-items:center}
 /* Radar-only visual system: smoke glass, cool accent light and tactile controls. */
 #dockScanBar,#scanProWrap {
@@ -10105,9 +10122,9 @@ function* paintPineSteps(ctx,out,X){
 </script>
 <script src="./account-workspace.js?v=mobile-test-1"></script>
 <script src="./avwap3x-panel.js?v=9"></script>
-<script src="./czf-mtf-backtest.js?v=5"></script>
+<script src="./czf-mtf-backtest.js?v=6"></script>
 <script src="./radar-trade-export.js?v=1"></script>
-<script src="./czf-mtf-row.js?v=7"></script>
+<script src="./czf-mtf-row.js?v=8"></script>
 <script src="./bootstrap-4h.js?v=2"></script>
 <script src="./radar-backtest.js?v=4"></script>
 <script src="./avwap3x-universe.js?v=1"></script>
@@ -42737,7 +42754,7 @@ export default {
 
   function revealBotTrades(key) {
     const row=$('#scBotRows')?.querySelector('[data-radar-bot="'+CSS.escape(key)+'"]');
-    if (row) row.querySelector('.radar-bot-results').open=true;
+    if (row && key!=='CZF MTF') row.querySelector('.radar-bot-results').open=true;
   }
 
   const desktopBotPrefsKey='pusulachart_desktop_bot_row_prefs_v1';
@@ -42890,7 +42907,7 @@ export default {
   const botFlattening = new Set();
   // CZF MTF uses the same closed 4h/12h frames as its backtest. Prices below
   // are public USDⓈ-M quotes for paper fills; no private/order endpoint is used.
-  const czfMtfEventData = new Map();
+  const czfMtfEventData = new Map(),czfMtfWatched=new Map();
   async function scanCzfMtfPaper(al) {
     const api=window.PusulaCzfMtf, key='CZF MTF';
     const allowed=()=>al.active && registeredSimAlarm(al) && canScanSimAlarm(al) &&
@@ -42933,6 +42950,10 @@ export default {
         if(!selected?.length) {botNotices.set(key,'Binance vadeli parite listesi bulunamadı.');selected=[];}
       }
       const candidates=new Set(selected), marketSymbols=[...new Set([...manage.map(r=>r.sym),...selected])];
+      if(allowed() && (canEnter() || marketSymbols.length)){
+        if(czfMtfWatched.size>20)czfMtfWatched.clear();
+        czfMtfWatched.set(al.id,{setupAt:al.createdAt,event,pairs:marketSymbols});
+      }
       if(!allowed()||!marketSymbols.length)return;
       const states=await runWithConcurrency(marketSymbols,4,async sym=>{
         if(!allowed())return null;
@@ -43192,7 +43213,9 @@ export default {
     botNotices.set(key,'Kurulum ve parite listesi temizlendi; işlem geçmişi korundu.');
     const row=$('#scBotRows')?.querySelector('[data-radar-bot="'+CSS.escape(key)+'"]');
     const details=row?.querySelector('.radar-bot-results');
-    if (details) details.open=false;
+    if (details?.id==='czfMtfBotDetail') {
+      details.hidden=true;row.querySelector('[data-czf-bot-detail]')?.setAttribute('aria-expanded','false');
+    } else if (details) details.open=false;
     renderRadarAlarms();
     renderRadarOpenCounts();
     if (key==='AVWAP-3X') {avwap3xgStatus();void syncAvwapRuntime(true);}
@@ -43283,6 +43306,24 @@ export default {
       row.querySelector('.radar-bot-clear').disabled=busy || (!desktopBotOpen(key).length && (!alarms.length || running));
       const status=row.querySelector('.radar-bot-state');
       status.dataset.phase=busy || draining?'draining':running?'active':'idle';
+      if(key==='CZF MTF'){
+        const panel=row.querySelector('[data-czf-watched]'),message=row.querySelector('[data-czf-watch-status]');
+        const setup=alarms.find(a=>a.active&&!a.expired),record=czfMtfWatched.get(setup?.id);
+        const valid=record&&record.setupAt===setup?.createdAt;
+        const pairs=valid?record.pairs:[];
+        const entered=new Set((state.journal||[]).filter(t=>t.source==='ai_sim'&&t.botTag===key&&setup&&t.radarAlarmId===setup.id&&t.entryAt>=setup.createdAt).map(t=>t.sym));
+        const waiting=pairs.filter(pair=>!entered.has(pair));
+        const symbols=waiting.join('|');
+        if(panel&&panel.dataset.symbols!==symbols){
+          panel.dataset.symbols=symbols;
+          panel.replaceChildren(...waiting.map(pair=>{
+            const el=document.createElement('span');el.textContent=pair;return el;
+          }));
+        }
+        const label=!setup?'Bot çalışmıyor.':!valid?'İlk tarama bekleniyor.':!pairs.length?'Son taramada parite bulunamadı.':
+          new Date(record.event).toISOString().slice(0,16).replace('T',' ')+' UTC · '+waiting.length+' takipte';
+        if(message&&message.textContent!==label)message.textContent=label;
+      }
       const remote=!desktop && key==='AVWAP-3X' ? phaseNames[runtimeStates.desktop?.phase] : '';
       status.textContent=!desktop?(remote ? 'Bilgisayar: '+remote : 'Bilgisayardan yönetilir'):busy?'Anlık fiyatlar alınıyor…':
         botNotices.get(key) || (draining?'Yeni giriş kapalı · açık işlemler izleniyor':running?'Çalışıyor':'Durdu');
@@ -43509,10 +43550,9 @@ export default {
           <button type="button" class="sc-ai-perf-btn radar-bot-action radar-bot-compact radar-bot-export" title="Geçmiş işlemleri indir (CSV)" aria-label="Geçmiş işlemleri indir (CSV)" disabled>${radarGlassIcon('download')}</button>
           <button type="button" class="sc-ai-perf-btn radar-bot-action radar-bot-compact radar-bot-clear" title="Bot İşlemlerini Temizle" aria-label="Bot İşlemlerini Temizle">${radarGlassIcon('trash')}</button>
         </div>
-        <details class="radar-bot-results">
-          <summary>Parite işlemleri <span class="radar-bot-count"></span></summary>
-          <div class="radar-bot-trades"></div>
-        </details>
+        ${czfMtf?
+          '<div id="czfMtfBotDetail" class="radar-bot-results" hidden><strong>İşlem açtığı pariteler</strong> <span class="radar-bot-count"></span><div class="radar-bot-trades"></div><strong>Takip ettiği pariteler</strong><div data-czf-watch-status></div><div class="czf-mtf-watch" data-czf-watched></div></div>':
+          '<details class="radar-bot-results"><summary>Parite işlemleri <span class="radar-bot-count"></span></summary><div class="radar-bot-trades"></div></details>'}
         <div class="radar-bot-body"></div>
         <details class="radar-bot-admin" hidden>
           <summary>Kurulum ve alarm yönetimi</summary><div class="radar-bot-alarmcards"></div>
@@ -43541,6 +43581,7 @@ export default {
           </div>
           <small>Long: Lowest / AL; Short: Highest / SAT. Çizgiyle girilen işlemde seçili çizgi kaybolunca; sinyalle girilende ters sinyal gelince kapanır. Üst çizgi, giriş anında görünür olmalı.</small>
           <p class="sc-ai-perf-sub">Backtest ekrandaki seçimleri alır. Kaydedilen seçimler sonraki açılışta varsayılan olur; Test Et yeni kurulumda kullanır. Açık işlemler değişmez. Yalnız Binance USDⓈ-M.</p>
+          <p class="sc-ai-perf-sub">Backtest: Kapanmış Binance USDⓈ-M vadeli mumları. Komisyon her yönde %0,10; fonlama ve likidasyon modellenmez. Kaldıraç yalnız işlem büyüklüğünü hesaplar. Gerçek emir gönderilmez.</p>
           <div class="radar-bot-rules-actions">
             <button class="sc-ai-perf-btn" data-czf-rule-save type="button">Kaydet</button>
             <button class="sc-ai-perf-btn" data-czf-rule-reset type="button">Varsayılana Dön</button>

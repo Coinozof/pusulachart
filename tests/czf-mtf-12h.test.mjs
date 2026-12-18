@@ -65,3 +65,10 @@ test('CZF time choices enforce a higher frame and search only up to five USD-M p
  assert.equal(B.warmup({chart:2,upper:8}),103*8*B.H);
  assert.deepEqual(B.pairMatches(['BTCUSDT','ABTCUSDT.P','BTCFUSDT.P','BTCEUSDT.P','BTCDUSDT.P','BTCCUSDT.P','BTCBUSDT.P','BTCAUSDT.P','BTCUSDT.P','BTCUSDC.P'],'btc'),['BTCUSDT.P','BTCAUSDT.P','BTCBUSDT.P','BTCCUSDT.P','BTCDUSDT.P']);
 });
+
+test('CZF report calculates closed-trade loss streak and profit factor from net values',()=>{
+ const rows=[4,-2,-2,0,-3,10].map(net=>({net}));
+ assert.deepEqual(B.tradeRisk(rows),{worst:-3,longestLoss:2,profitFactor:2});
+ assert.equal(B.tradeRisk([{net:1}]).profitFactor,Infinity);
+ assert.deepEqual(B.tradeRisk([]),{worst:null,longestLoss:0,profitFactor:null});
+});

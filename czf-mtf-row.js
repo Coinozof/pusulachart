@@ -12,13 +12,17 @@ function mount(host,load,getRules){
  '<label>Kaldıraç <output data-czf-leverage>1×</output><input name="leverage" type="range" min="0" max="10" step="1" value="1"></label>'+
  '<label>İşlem Başına USDT <input name="margin" class="sel" type="number" value="100" min="1" max="1000000" step="0.01" required></label>'+
  '<label>İşlem Büyüklüğü <output class="sel" data-czf-size>100,00 USDT</output></label>'+
+ '<button type="button" class="sc-ai-perf-btn radar-bot-compact czf-mtf-icon" data-czf-bot-detail title="Bot Detayı" aria-label="Bot Detayı" aria-expanded="false" aria-controls="czfMtfBotDetail"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 12h4l3-6 4 12 3-6h4"/></svg></button>'+
  '</form><button type="button" class="sc-ai-perf-btn" data-czf-cancel hidden>İptal</button>'+
- '<small>Parite ve zaman üst satırdan alınır. Yalnız Binance USDⓈ-M geçmiş verisi. Kaldıraç yalnız işlem büyüklüğünü hesaplar; likidasyon ve fonlama modellenmez. Maliyet %0,10 / yön. Emir göndermez.</small>'+
- '<div data-czf-status role="status" aria-live="polite"></div><button class="sc-ai-perf-btn" type="button" data-radar-csv hidden>Backtest işlemlerini indir (CSV)</button><details class="radar-bot-results" hidden><summary>Geçmiş işlemler</summary><div class="radar-backtest-trades" data-czf-trades></div></details>';
+ '<div data-czf-status role="status" aria-live="polite"></div>'+
+ '<div class="czf-mtf-summary" aria-label="Backtest sonuçları" hidden><dl data-czf-metrics></dl>'+
+ '<button type="button" class="sc-ai-perf-btn radar-bot-compact" data-czf-detail-toggle title="Backtest Detayı" aria-label="Backtest Detayı" aria-expanded="false" aria-controls="czfMtfBacktestDetail"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button></div>'+
+ '<div id="czfMtfBacktestDetail" hidden><button class="sc-ai-perf-btn" type="button" data-radar-csv hidden>Backtest işlemlerini indir (CSV)</button>'+
+ '<div class="czf-mtf-detail-scroll"><table class="czf-mtf-report-table" aria-label="Geçmiş işlemler"><thead><tr><th scope="col">Yön</th><th scope="col">Giriş zamanı</th><th scope="col">Giriş fiyatı</th><th scope="col">Çıkış zamanı</th><th scope="col">Çıkış fiyatı</th><th scope="col">Giriş kuralı</th><th scope="col">Çıkış nedeni</th><th scope="col">Net (USDT)</th></tr></thead><tbody data-czf-trades></tbody></table></div></div>';
  const toggle=host.querySelector('.radar-bot-backtest'),head=host.querySelector('.radar-bot-head');
  if(!toggle||!head)return;
  const frame=()=>{const t=api.timeframe(getRules?.());return api.frameLabel(t.chart)+' / '+api.frameLabel(t.upper);};
- const form=card.querySelector('form'),status=card.querySelector('[data-czf-status]'),cancel=card.querySelector('[data-czf-cancel]'),details=card.querySelector('details'),list=card.querySelector('[data-czf-trades]');
+ const form=card.querySelector('form'),status=card.querySelector('[data-czf-status]'),cancel=card.querySelector('[data-czf-cancel]'),details=card.querySelector('#czfMtfBacktestDetail'),list=card.querySelector('[data-czf-trades]');
  const fmt=n=>n.toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2});
  const sizing=()=>{
   const leverage=Number(form.elements.leverage.value),margin=Number(form.elements.margin.value);
@@ -31,6 +35,40 @@ function mount(host,load,getRules){
  };
  form.addEventListener('input',reflect);
  reflect();
+ const summary=card.querySelector('.czf-mtf-summary'),metrics=card.querySelector('[data-czf-metrics]'),detailButton=card.querySelector('[data-czf-detail-toggle]');
+ const setDetail=visible=>{details.hidden=!visible;detailButton.setAttribute('aria-expanded',String(visible));};
+ detailButton.addEventListener('click',()=>setDetail(details.hidden));
+ const usdt=n=>fmt(n)+' USDT', when=t=>new Date(t).toISOString().slice(0,16).replace('T',' ')+' UTC';
+ const sub=g=>g.n+' işlem / '+usdt(g.net);
+ function metric(label,value){
+  const cell=document.createElement('div'),term=document.createElement('dt'),data=document.createElement('dd');
+  term.textContent=label;data.textContent=value;cell.append(term,data);metrics.append(cell);
+ }
+ function renderResult(pair,chosenFrame,out,line){
+  metric('Test edilen',pair+' · '+chosenFrame);
+  metric('Net Sonuç',usdt(out.net));
+  metric('İşlem Sayısı',String(out.n));
+  metric('Kazanma Oranı',out.n?'%'+fmt(100*out.wins/out.n):'—');
+  metric('Kâr / Zarar Oranı',out.profitFactor===Infinity?'∞':out.profitFactor===null?'—':fmt(out.profitFactor));
+  metric('En Büyük Düşüş',usdt(out.drawdown));
+  metric('En Kötü İşlem',out.worst===null?'—':usdt(out.worst));
+  metric('En Uzun Kayıp Serisi',String(out.longestLoss));
+  metric('Long',sub(out.long));metric('Short',sub(out.short));
+  metric('AL / SAT',sub(out.byRule.signal));metric('#'+line+' AVWAP',sub(out.byRule.line));
+  if(out.open)metric('Açık Pozisyon',(out.open.side===1?'Long':'Short')+' / '+usdt(out.unrealized));
+  for(const t of [...out.trades].reverse()){
+   const row=document.createElement('tr');
+   for(const value of [t.side===1?'Long':'Short',when(t.at),fmt(t.price),when(t.exitAt),fmt(t.exit),t.rule==='signal'?'AL/SAT':'#'+t.line+' AVWAP',t.reason,fmt(t.net)]){
+    const td=document.createElement('td');td.textContent=value;row.append(td);
+   }
+   list.append(row);
+  }
+  if(!out.n){
+   const row=document.createElement('tr'),cell=document.createElement('td');
+   cell.colSpan=8;cell.textContent='Bu tarih aralığında kapanan işlem yok.';row.append(cell);list.append(row);
+  }
+  summary.hidden=false;
+ }
  const exportReport=window.PusulaRadarTradeExport?.reportButton(card);
  const date=t=>new Date(t).toISOString().slice(0,10);
  const day=24*api.H, today=Math.floor(Date.now()/day)*day;
@@ -40,7 +78,7 @@ function mount(host,load,getRules){
  cancel.addEventListener('click',()=>controller?.abort());
  form.addEventListener('submit',async e=>{
   e.preventDefault();if(controller)return;
-  list.replaceChildren();details.hidden=true;exportReport?.reset();
+  list.replaceChildren();metrics.replaceChildren();summary.hidden=true;setDetail(false);exportReport?.reset();
   const selection=getRules?.(),rules={...api.settings(selection),...api.timeframe(selection)},chosenFrame=frame();
   const pair=selection?.pair?.replace(/\.P$/,'')||'';
   const from=Date.parse(form.elements.start.value+'T00:00:00Z'),to=Date.parse(form.elements.end.value+'T00:00:00Z')+day;
@@ -63,14 +101,20 @@ function mount(host,load,getRules){
    if(!item?.code||!window.PusulaPine)throw Error('CZF MTF gösterge kodu yüklenemedi.');
    status.textContent=chosenFrame+' CZF MTF kuralları değerlendiriliyor…';
    const out=await api.backtest12(all,{from,to,size,pair,signal,rules,code:item.code,pine:window.PusulaPine});
-   status.textContent=pair+' · '+chosenFrame+' · '+fmt(margin)+' USDT × '+leverage+' = '+fmt(size)+' USDT · '+(rules.mode==='signal'?'Yalnız AL/SAT':rules.mode==='line'?'Yalnız #'+rules.line+' AVWAP':'AL/SAT veya #'+rules.line+' AVWAP')+' · '+out.n+' kapanış | Kazanma: '+(out.n?fmt(100*out.wins/out.n)+'%':'—')+' | Net: '+fmt(out.net)+' USDT | En büyük düşüş: '+fmt(out.drawdown)+' USDT | Long: '+out.long.n+' / '+fmt(out.long.net)+' | Short: '+out.short.n+' / '+fmt(out.short.net)+' | Sinyal: '+out.byRule.signal.n+' / '+fmt(out.byRule.signal.net)+' | #'+rules.line+' AVWAP: '+out.byRule.line.n+' / '+fmt(out.byRule.line.net)+(out.open?' | Açık: '+(out.open.side===1?'Long':'Short')+' ('+fmt(out.unrealized)+' USDT)':'');
-   for(const t of [...out.trades].reverse()){const el=document.createElement('div');el.textContent=(t.side===1?'Long':'Short')+' · '+new Date(t.at).toISOString().slice(0,16).replace('T',' ')+' UTC · '+fmt(t.price)+' → '+fmt(t.exit)+' · '+fmt(t.net)+' USDT · '+(t.rule==='signal'?'AL/SAT':'#'+t.line+' AVWAP')+' → '+t.reason+(t.volumeRatio!==null?' · Hacim '+fmt(t.volumeRatio)+'×':'');list.append(el);}
-   details.hidden=!out.n;
+   status.textContent='';renderResult(pair,chosenFrame,out,rules.line);
    exportReport?.show(out.trades,{bot:host.dataset.radarBot,pair,frame:chosenFrame,from:date(from),to:date(to-day)});
   }catch(err){status.textContent=signal.aborted?'Geçmiş test iptal edildi.':(err?.message||'Binance verisi alınamadı.');}
   finally{controller=null;toggle.disabled=false;cancel.hidden=true;}
  });
  head.after(card);
+ const botDetail=host.querySelector('#czfMtfBotDetail'),botButton=card.querySelector('[data-czf-bot-detail]');
+ if(botDetail){
+  card.querySelector('form').after(botDetail);
+  botButton.addEventListener('click',()=>{
+   botDetail.hidden=!botDetail.hidden;
+   botButton.setAttribute('aria-expanded',String(!botDetail.hidden));
+  });
+ }else botButton.hidden=true;
 }
 window.PusulaCzfMtfRow={mount};
 })();

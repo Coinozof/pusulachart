@@ -177,6 +177,16 @@ function pendingExit(row,history){
  }
  return null;
 }
+function tradeRisk(trades){
+ let gain=0,loss=0,worst=null,streak=0,longestLoss=0;
+ for(const {net} of trades){
+  if(net>0)gain+=net;
+  if(net<0){loss-=net;longestLoss=Math.max(++streak,longestLoss);}
+  else streak=0;
+  worst=worst===null?net:Math.min(worst,net);
+ }
+ return {worst,longestLoss,profitFactor:loss>0?gain/loss:gain>0?Infinity:null};
+}
 function test12Frames(bars,history,{from,to,fee=.001,size=100,rules}){
  let i=0,pos=null,net=0,peak=0,drawdown=0,mark=0;const trades=[];
  const pnl=(p,px)=>size*(p.side*(px/p.price-1)-fee*(1+px/p.price));
@@ -193,7 +203,7 @@ function test12Frames(bars,history,{from,to,fee=.001,size=100,rules}){
   if(r.t>=from){mark=net+(pos?pnl(pos,r.c):0);peak=Math.max(peak,mark);drawdown=Math.max(drawdown,peak-mark);}
  }
  const group=rows=>({n:rows.length,wins:rows.filter(r=>r.net>0).length,net:rows.reduce((sum,r)=>sum+r.net,0)});
- return {...group(trades),trades,open:pos,unrealized:mark-net,drawdown,long:group(trades.filter(r=>r.side===1)),
+ return {...group(trades),...tradeRisk(trades),trades,open:pos,unrealized:mark-net,drawdown,long:group(trades.filter(r=>r.side===1)),
   short:group(trades.filter(r=>r.side===-1)),byRule:{signal:group(trades.filter(r=>r.rule==='signal')),line:group(trades.filter(r=>r.rule==='line'))}};
 }
 async function backtest12(raw,opts){
@@ -207,6 +217,6 @@ async function signal12(raw,end,opts){
  return {side:entry?.side||0,rule:entry?.rule||null,line:entry?.line||null,signalAt:history.at(-1)?.t,fourHistory:history};
 }
 
-return {chartOptions,upperOptions,frameLabel,timeframe,warmup,pairMatches,H,WARM,backtest,direction,validate,testFrames,latestSignal,liveSignal,WARM12,backtest12,signal12,entryRule,exitRule,pendingExit,test12Frames,settings};
+return {chartOptions,upperOptions,frameLabel,timeframe,warmup,pairMatches,H,WARM,backtest,direction,validate,testFrames,latestSignal,liveSignal,WARM12,backtest12,signal12,entryRule,exitRule,pendingExit,test12Frames,tradeRisk,settings};
 });
 
