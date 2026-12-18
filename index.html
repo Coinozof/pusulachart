@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612182322">
+<meta name="pusula-release" content="202612182325">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -42967,7 +42967,7 @@ export default {
   const botFlattening = new Set();
   // CZF MTF uses the same closed 4h/12h frames as its backtest. Prices below
   // are public USDⓈ-M quotes for paper fills; no private/order endpoint is used.
-  const czfMtfEventData = new Map(),czfMtfWatched=new Map();
+  const czfMtfEventData = new Map(),czfMtfWatched=new Map(),czfMtfCycle=new Map();
   let czfCapCache=null;
   async function czfMarketCap(count,signal){
     if(!count)return null;
@@ -42980,7 +42980,7 @@ export default {
     return czfCapCache.rows.slice(0,count);
   }
   async function czfUniverse({pair,list,cap},signal){
-    const api=PusulaCzfMtf;
+    const api=window.PusulaCzfMtf;
     if(pair)return api.pairMatches([pair],pair);
     const venue=scannerMarkets.find(([id])=>id==='bnf');
     const {markets}=await radarMarkets(venue,list||'');
@@ -42995,7 +42995,7 @@ export default {
     return valid.filter(m=>bucket.get(m.base||m.s.replace(/USDT\.P$/,''))===1).map(m=>m.s);
   }
   async function czfLoadAux(symbol,from,to,rules,signal){
-    const api=PusulaCzfMtf,enabled=new Map(api.activeFilters(rules)),aux={};
+    const api=window.PusulaCzfMtf,enabled=new Map(api.activeFilters(rules)),aux={};
     if(enabled.has('oi')){
       const chart=api.timeframe(rules).chart,period=(chart===8?4:chart)+'h',step=Number.parseInt(period)*api.H;
       const start=from-(103*chart+2)*api.H,end=to;
@@ -43035,14 +43035,62 @@ export default {
     if (!al.openEnded && al.expiresAt && now>=al.expiresAt && !al.botDraining) {
       if(!setDesktopBotDrain(key) || !open.length)return;
     }
-    // The two frame periods share 4h boundaries. Do not open missed entries after a gap.
+    // Run at the selected UTC chart candle close (Türkiye = UTC+3). Never rescan the market within the same candle.
     const canEnter=()=>!al.botDraining && !al.expired && Number.isFinite(al.createdAt) &&
       event>=al.createdAt && Date.now()-event<=15*60000 && (al.openEnded || !al.expiresAt || Date.now()<al.expiresAt);
     const manage=open.filter(r=>r.entryAt<event);
-    if ((!canEnter() && !manage.length) || now-event<10000) return;
+    if(now-event<10000)return;
+    const previous=czfMtfCycle.get(al.id),sameSetup=previous?.setupAt===al.createdAt;
+    if ((!canEnter() && !manage.length) && !(sameSetup&&previous.pending.some(a=>a.exit))) return;
     if (czfMtfEventData.size>300) czfMtfEventData.clear();
+    const flush=async(actions,signalEvent)=>{
+      const pending=actions.filter(a=>a.exit&&a.row?.status==='open'||a.enter&&signalEvent===event&&canEnter());
+      if(!pending.length)return [];
+      const prices=await PusulaAvwap3xSim.readQuotes([...new Set(pending.map(a=>a.sym))],avwap3xgBookJson,Date.now,{entryScan:true});
+      if(!allowed())return pending;
+      const retry=[];
+      for(const a of pending){
+        if(!a.exit||a.row?.status!=='open')continue;
+        const quote=prices.get(a.sym),price=quote?.venue==='usd-m'?PusulaAvwap3xSim.price(quote,a.row.side,false,Date.now()):null;
+        if(price===null||!closeBotJournalTrade(a.sym,key,price,a.exit,al.name,quote,al,a.row.id))retry.push(a);
+      }
+      for(const a of pending){
+        if(!allowed())break;
+        if(!a.enter||signalEvent!==event||!canEnter()||retry.includes(a)||desktopBotOpen(key).length>=rules.positionLimit||
+           desktopBotOpen(key).some(r=>r.sym===a.sym)||
+           state.journal.some(t=>t.source==='ai_sim'&&t.botTag===key&&t.sym===a.sym&&t.czfMtfSignalAt===event))continue;
+        const side=a.signal.side>0?'LONG':'SHORT',quote=prices.get(a.sym);
+        const price=quote?.venue==='usd-m'?PusulaAvwap3xSim.price(quote,side,true,Date.now()):null;
+        if(price===null){retry.push({...a,row:null,exit:null});continue;}
+        const row={id:'czfmtf_'+al.id+'_'+a.sym+'_'+event,source:'ai_sim',runDevice:'desktop',botTag:key,
+          testExchange:'bnf',radarAlarmId:al.id,sym:a.sym,side,tf:rules.chart+'s',status:'open',reason:'open',
+          entry:price,entryAt:Date.now(),czfMtfSignalAt:event,czfMtfEntryRule:a.signal.rule,czfMtfLine:a.signal.line,exit:null,t:null,mark:price,
+          pnl:0,value:100,qty:100/price,quote:'USDT',avwapFeeFrac:.001,
+          note:'CZF MTF · Binance USDⓈ-M Test Et · '+framesLabel+' · '+(a.signal.rule==='signal'?'AL/SAT sinyali':'#'+a.signal.line+' AVWAP doğuşu')};
+        state.journal.unshift(row);
+        if(!saveState()){
+          state.journal.splice(state.journal.indexOf(row),1);
+          continue;
+        }
+        try{if(typeof notifyCzfMtfTrade==='function')notifyCzfMtfTrade(row,'entry');}catch(_){}
+      }
+      renderRadarOpenCounts();
+      if(typeof renderJournal==='function')renderJournal();
+      return retry;
+    };
     radarInFlight.set(al.id,now);
     try {
+      if(sameSetup&&previous.event===event){
+        if(previous.pending.length&&now-previous.quoteAt>=15000){
+          previous.quoteAt=now;
+          previous.pending=await flush(previous.pending,event);
+        }
+        return;
+      }
+      if(czfMtfCycle.size>30)czfMtfCycle.clear();
+      const cycle={event,setupAt:al.createdAt,quoteAt:now,pending:[]};
+      czfMtfCycle.set(al.id,cycle);
+      if(sameSetup&&previous.pending.some(a=>a.exit))cycle.pending=await flush(previous.pending,previous.event);
       let selected=[];
       if(canEnter()) {
         const uniKey='universe|'+pair+'|'+al.listId+'|'+rules.cap+'|'+event;
@@ -43104,38 +43152,14 @@ export default {
         if(exit || (!row&&enter)) actions.push({sym,row,exit,enter,signal});
       }
       if(actions.length){
-        const prices=await PusulaAvwap3xSim.readQuotes(actions.map(a=>a.sym),avwap3xgBookJson,Date.now,{entryScan:true});
-        if(!allowed())return;
-        for(const a of actions){
-          if(!allowed())return;
-          const quote=prices.get(a.sym);
-          if(quote?.venue!=='usd-m')continue;
-          if(a.exit && a.row){
-            const price=PusulaAvwap3xSim.price(quote,a.row.side,false,Date.now());
-            if(price===null||!closeBotJournalTrade(a.sym,key,price,a.exit,al.name,quote,al,a.row.id))continue;
-          }
-          if(!a.enter||!canEnter()||desktopBotOpen(key).length>=rules.positionLimit||desktopBotOpen(key).some(r=>r.sym===a.sym)||
-             state.journal.some(t=>t.source==='ai_sim'&&t.botTag===key&&t.sym===a.sym&&t.czfMtfSignalAt===event))continue;
-          const side=a.signal.side>0?'LONG':'SHORT',price=PusulaAvwap3xSim.price(quote,side,true,Date.now());
-          if(price===null)continue;
-          const row={id:'czfmtf_'+al.id+'_'+a.sym+'_'+event,source:'ai_sim',runDevice:'desktop',botTag:key,
-            testExchange:'bnf',radarAlarmId:al.id,sym:a.sym,side,tf:rules.chart+'s',status:'open',reason:'open',
-            entry:price,entryAt:Date.now(),czfMtfSignalAt:event,czfMtfEntryRule:a.signal.rule,czfMtfLine:a.signal.line,exit:null,t:null,mark:price,
-            pnl:0,value:100,qty:100/price,quote:'USDT',avwapFeeFrac:.001,
-            note:'CZF MTF · Binance USDⓈ-M Test Et · '+framesLabel+' · '+(a.signal.rule==='signal'?'AL/SAT sinyali':'#'+a.signal.line+' AVWAP doğuşu')};
-          state.journal.unshift(row);
-          if(!saveState()){
-            state.journal.splice(state.journal.indexOf(row),1);
-            continue;
-          }
-          try{if(typeof notifyCzfMtfTrade==='function')notifyCzfMtfTrade(row,'entry');}catch(_){}
-        }
-        renderRadarOpenCounts();
-        if (typeof renderJournal==='function') renderJournal();
+        const found=new Set(actions.filter(a=>a.row).map(a=>a.row.id));
+        cycle.pending=[...cycle.pending.filter(a=>!found.has(a.row?.id)),...actions];
+        cycle.quoteAt=Date.now();
+        cycle.pending=await flush(cycle.pending,event);
       }
       if (marketSymbols.length && allowed()){
         botNotices.set(key,barsBySym.size===0 ? 'Binance vadeli mumları alınamadı. İşlem yapılmadı.' :
-          'Test Et · '+barsBySym.size+'/'+marketSymbols.length+' parite · '+framesLabel);
+          'Son kapanış · '+barsBySym.size+'/'+marketSymbols.length+' parite · '+framesLabel);
       }
     } catch (error){
       if(allowed())botNotices.set(key,'CZF MTF: Binance verisi alınamadı; işlem yapılmadı.');
@@ -43658,7 +43682,7 @@ export default {
             <label>Liste <select class="sel radar-row-list"></select></label>
             ${czfMtf?'<div class="radar-czf-pair-wrap"><label>Parite <input class="sel radar-czf-pair" placeholder="Ara…" maxlength="20" autocomplete="off" spellcheck="false"></label><div class="radar-czf-suggestions" aria-label="Binance USDⓈ-M parite eşleşmeleri" hidden></div></div>':''}
             <label>${czfMtf?'Grafik Zaman':'Zaman'} <select class="sel radar-row-tf"></select></label>
-            ${czfMtf?`<label>Üst Zaman <select class="sel radar-row-upper"></select></label>${[['volume','Hacim'],['volatility','Oynaklık'],['oi','Open Interest'],['cvd','CVD'],['funding','Fonlama']].map(([k,label])=>'<label>'+label+' <select class="sel" data-czf-filter="'+k+'"><option value="0">Seçiniz</option>'+[2,3,5,10].map(n=>'<option value="'+n+'">'+n+'× ve üzeri</option>').join('')+'</select></label>').join('')}<label>Filtre Limiti <select class="sel radar-czf-scan-limit"><option value="25">25</option><option value="50">50</option><option value="75">75</option><option value="100" selected>100</option></select></label><label>Piyasa Değeri <select class="sel radar-czf-market-cap"><option value="0">Seçiniz</option><option value="80">İlk 80</option><option value="160">İlk 160</option><option value="240">İlk 240</option></select></label><label>Açık İşlem Sınırı <input class="sel radar-czf-position-limit" type="number" min="1" max="1000" step="1" value="3" required></label>`:''}
+            ${czfMtf?`<label>Üst Zaman <select class="sel radar-row-upper"></select></label>${[['volume','Hacim'],['volatility','Oynaklık'],['oi','Open Interest'],['cvd','CVD'],['funding','Fonlama']].map(([k,label])=>'<label>'+label+' <select class="sel" data-czf-filter="'+k+'"><option value="0">Seçiniz</option>'+[2,3,5,10].map(n=>'<option value="'+n+'">'+n+'× ve üzeri</option>').join('')+'</select></label>').join('')}<label>Filtre Limiti <select class="sel radar-czf-scan-limit"><option value="25">25</option><option value="50">50</option><option value="75">75</option><option value="100" selected>100</option></select></label><label>Piyasa Değeri <select class="sel radar-czf-market-cap"><option value="0">Seçiniz</option><option value="80">İlk 80</option><option value="160">İlk 160</option><option value="240">İlk 240</option></select></label><label>Aynı Anda Açılabilecek İşlem Sayısı <input class="sel radar-czf-position-limit" type="number" min="1" max="1000" step="1" value="3" required></label>`:''}
           </div>
           <button type="button" class="sc-ai-perf-btn radar-bot-action radar-bot-backtest">Backtest</button>
           <button type="button" class="sc-ai-perf-btn radar-bot-action radar-bot-kur">Botu Kur</button>
@@ -43697,7 +43721,7 @@ export default {
           </div>
           <small>Long: Lowest / AL; Short: Highest / SAT. Çizgiyle girilen işlemde seçili çizgi kaybolunca; sinyalle girilende ters sinyal gelince kapanır. Üst çizgi, giriş anında görünür olmalı.</small>
           <p class="sc-ai-perf-sub">Backtest ekrandaki seçimleri alır. Kaydedilen seçimler sonraki açılışta varsayılan olur; Test Et yeni kurulumda kullanır. Açık işlemler değişmez. Yalnız Binance USDⓈ-M.</p>
-          <p class="sc-ai-perf-sub">Seçim yoksa tüm aktif Binance USDⓈ-M USDT perpetual pariteleri. Filtreler, son 3 kapanışı önceki 100 kapanışla karşılaştırır ve birlikte uygulanır. Hacim USDT; oynaklık mumun yüzde aralığı; CVD mutlak net agresif alım-satım hacmi; Open Interest kontrat miktarı. Fonlama son 3 gerçek ödeme oranının büyüklüğünü önceki 100 ödeme ile karşılaştırır. Veri yoksa filtre geçilmez.</p>
+          <p class="sc-ai-perf-sub">Seçim yoksa tüm aktif Binance USDⓈ-M USDT perpetual pariteleri. Filtreler, son 3 kapanışı önceki 100 kapanışla karşılaştırır ve birlikte uygulanır. Hacim USDT; oynaklık mumun yüzde aralığı; CVD mutlak net agresif alım-satım hacmi; Open Interest kontrat miktarı. Fonlama son 3 gerçek ödeme oranının büyüklüğünü önceki 100 ödeme ile karşılaştırır. Veri yoksa filtre geçilmez. Test Et seçili Grafik Zaman mumunun kapanışında bir kez tarar; güncel fiyat beklemek yeni parite taraması başlatmaz.</p>
           <p class="sc-ai-perf-sub">Backtest: Kapanmış Binance USDⓈ-M vadeli mumları. Komisyon her yönde %0,10; fonlama ve likidasyon modellenmez. Kaldıraç yalnız işlem büyüklüğünü hesaplar. Gerçek emir gönderilmez.</p>
           <div class="radar-bot-rules-actions">
             <button class="sc-ai-perf-btn" data-czf-rule-save type="button">Kaydet</button>

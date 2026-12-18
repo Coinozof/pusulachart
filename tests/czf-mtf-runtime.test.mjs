@@ -57,3 +57,20 @@ test('CZF MTF after a gap uses a current quote on a missed opposite signal',asyn
  t.set(e+2*frame+20000,0,110,100,[{t:e+frame,c:115,lowRef:99,highRef:110,buy:true}]);
  await t.run();assert.equal(t.journal[0].exit,105);assert.equal(t.closed(),1);
 });
+
+test('CZF scans closed candles once and retries only the fresh quote within the same candle',async()=>{
+ const t=harness();t.quote(false);
+ await t.run();
+ assert.equal(t.seen.length,2);
+ assert.equal(t.journal.length,0);
+ t.set(e+35000,1,99,102);t.quote(true);
+ await t.run();
+ assert.equal(t.seen.length,2);
+ assert.equal(t.journal.length,1);
+ t.set(e+6*60000,1,99,102);
+ await t.run();
+ assert.equal(t.seen.length,2);
+ t.set(e+frame+20000,0,99,102);
+ await t.run();
+ assert.equal(t.seen.length,4);
+});
