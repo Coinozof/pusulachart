@@ -4807,7 +4807,7 @@ header.top #studioData{display:none!important}
 #scanProWrap .radar-bot-rules-btn{min-height:34px;padding:3px 7px}
 #scanProWrap .radar-bot-rules{border-top:1px solid var(--radar-edge);font-size:12px;line-height:1.45}
 #scanProWrap .radar-bot-rules ol{margin:7px 0 4px;padding-inline-start:23px}
-#scanProWrap .radar-bot[data-readonly="true"] .radar-bot-rules .radar-bot-save{display:none}
+#scanProWrap .radar-bot-rules-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:8px}
 .radar-backtest-form,.czf-mtf-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr));gap:8px;align-items:end;margin:8px 0}
 .radar-backtest-form label,.czf-mtf-form label{display:grid;gap:4px;min-width:0}
 .radar-backtest-form .sel,.czf-mtf-form .sel{width:100%;min-width:0;box-sizing:border-box}
@@ -43472,13 +43472,36 @@ export default {
             <label>12 saat · Üst koşul <select class="sel" aria-label="12 saat üst koşulu" disabled><option>#3 AVWAP görünür</option></select></label>
           </div>
           <small>Long: Lowest / AL; Short: Highest / SAT. Çizgiyle girilen işlemde seçili çizgi kaybolunca; sinyalle girilende ters sinyal gelince kapanır. Üst çizgi, giriş anında görünür olmalı.</small>
-          <p class="sc-ai-perf-sub">Backtest bu seçimleri alır. Test Et yeni kurulumda kullanır; açık işlemlerin çıkış kuralı değişmez. Yalnız Binance USDⓈ-M.</p>
-          <button class="sc-ai-perf-btn radar-bot-save" type="button">Seçimleri kaydet</button>`;
-        box.querySelector('.radar-bot-save').addEventListener('click',()=>saveBotRowSettings(section));
-        box.querySelector('#czfMtfRuleMode').addEventListener('change',()=>{
-          box.querySelector('#czfMtfRuleLine').disabled=box.querySelector('#czfMtfRuleMode').value==='signal';
-        });
+          <p class="sc-ai-perf-sub">Backtest ekrandaki seçimleri alır. Kaydedilen seçimler sonraki açılışta varsayılan olur; Test Et yeni kurulumda kullanır. Açık işlemler değişmez. Yalnız Binance USDⓈ-M.</p>
+          <div class="radar-bot-rules-actions">
+            <button class="sc-ai-perf-btn" data-czf-rule-save type="button">Kaydet</button>
+            <button class="sc-ai-perf-btn" data-czf-rule-reset type="button">Varsayılana Dön</button>
+            <small data-czf-rule-status role="status" aria-live="polite"></small>
+          </div>`;
+        const mode=box.querySelector('#czfMtfRuleMode'),line=box.querySelector('#czfMtfRuleLine');
+        const report=box.querySelector('[data-czf-rule-status]');
+        const reflect=()=>{line.disabled=mode.value==='signal';};
+        const load=()=>{
+          const strategy=readDesktopBotPrefs()[key]?.strategy;
+          const config=window.PusulaCzfMtf.settings({line:strategy?.czfMtfRuleLine,mode:strategy?.czfMtfRuleMode});
+          mode.value=config.mode;line.value=String(config.line);reflect();
+        };
+        const save=(reset=false)=>{
+          const config=reset?window.PusulaCzfMtf.settings():readCzfMtfRules(box);
+          const prefs=readDesktopBotPrefs(),prev=prefs[key]||{};
+          prefs[key]={...prev,strategy:{...prev.strategy,czfMtfRuleIndicator:config.indicator,
+            czfMtfRuleMode:config.mode,czfMtfRuleLine:String(config.line)}};
+          try{
+            appStorage.setItem(desktopBotPrefsKey,JSON.stringify(prefs));
+            load();
+            report.textContent=reset?'İlk varsayılan kurallara dönüldü.':'Ayarlar kaydedildi.';
+          }catch(_){report.textContent='Kurallar kaydedilemedi.';}
+        };
+        box.querySelector('[data-czf-rule-save]').addEventListener('click',()=>save());
+        box.querySelector('[data-czf-rule-reset]').addEventListener('click',()=>save(true));
+        mode.addEventListener('change',reflect);
         rules.addEventListener('click',()=>{
+          load();report.textContent='';
           box.hidden=!box.hidden;rules.setAttribute('aria-expanded',String(!box.hidden));
         });
         btn.after(rules);
