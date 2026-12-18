@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const runtime=html.slice(html.indexOf('  const czfMtfEventData = '),html.indexOf('  const botNotices = new Map();',html.indexOf('  const czfMtfEventData = ')));
+const frame=4*3600000, e=100000*frame;
+function harness(){
+ const key='CZF MTF',sym='BTCUSDT.P',al={id:'test',active:true,createdAt:e-1000,openEnded:true,exchange:'bnf',listId:'watch'};
+ const journal=[], seen=[];let now=e+15000, side=1, ref=99,close=102, online=true, hasQuote=true, closedCount=0, history=[];
+ const sandbox={
+   window:{PusulaCzfMtf:{H:3600000,WARM:808*3600000,liveSignal:(r,end)=>({signalAt:end, side, fourHistory:[...history,{t:end,c:close,lowRef:ref,highRef:ref}]})}},
+   Date:{now:()=>now},registeredSimAlarm:x=>x===al,canScanSimAlarm:()=>true,isPhoneUI:()=>false,navigator:{get onLine(){return online;}},
+   botFlattening:new Set(),radarInFlight:new Map(),desktopBotOpen:()=>journal.filter(r=>r.source==='ai_sim' && r.botTag===key && r.status==='open'),
+   scannerMarkets:[['bnf','Binance',()=>true]],radarMarkets:async()=>({markets:[{s:sym}]}), URLSearchParams,
+   state:{journal}, setDesktopBotDrain:()=>{al.botDraining=true;return true;},saveState:()=>true,
+   binanceUsdMPublic:async path=>{seen.push(path);return [];},
+   runWithConcurrency:async (arr,_,fun)=>Promise.all(arr.map(fun)),
+   PusulaAvwap3xSim:{isUsdtPerpetual:s=>s.endsWith('USDT.P'),readQuotes:async()=>hasQuote?new Map([[sym,{venue:'usd-m'}]]):new Map(),
+     price:(_,side,entry)=>side==='LONG'?(entry?105:104):(entry?104:105)},
+   avwap3xgBookJson(){},closeBotJournalTrade:(_s,k,p,_r,_n,_b,_a,id)=>{
+     const row=journal.find(r=>r.id===id&&r.status==='open'&&r.botTag===k);if(!row)return false;
+     row.exit=p;row.status='closed';closedCount++;return true;
+   },
+   botNotices:new Map(),renderRadarOpenCounts(){},finishDrainingBots(){},syncDesktopBotRows(){}
+ };
+ const scan=vm.runInNewContext(runtime+'\nscanCzfMtfPaper',sandbox);
+ return {al,journal,seen,run:()=>scan(al), set:(n,s,r,c,h=[])=>{now=n;side=s;ref=r;close=c;history=h;},offline:()=>{online=false;},quote:v=>{hasQuote=v;},closed:()=>closedCount};
+}
+test('CZF MTF opens a simulated position once, leaves other bots alone, and drains only on a 4h close',async()=>{
+ const t=harness();
+ t.journal.push({status:'open',botTag:'AVWAP-3X',sym:'BTCUSDT.P',source:'ai_sim'});
+ await t.run(); await t.run();
+ assert.equal(t.journal.length,2);assert.equal(t.journal[0].entry,105);assert.equal(t.journal[0].source,'ai_sim');assert.equal(t.journal[0].botTag,'CZF MTF');
+ assert.match(t.seen[0],/^\/klines\?symbol=BTCUSDT&interval=1h&/);assert.equal(t.seen.length,1);
+ t.al.botDraining=true;
+ t.set(e+frame+20000,-1,99,108);
+ await t.run();assert.equal(t.closed(),0);
+ t.set(e+2*frame+20000,-1,110,109);
+ await t.run();assert.equal(t.closed(),1);assert.equal(t.journal.length,2);
+ assert.equal(t.journal[0].exit,104);assert.equal(t.journal[1].status,'open');
+});
+test('CZF MTF skips stale entry, rejects unavailable quotes, and never starts offline',async()=>{
+ const t=harness();t.quote(false);
+ await t.run();assert.equal(t.journal.length,0);t.quote(true);
+ t.set(e+45*60000,1,99,102);await t.run();assert.equal(t.journal.length,0);
+ t.al.createdAt=e+frame-1000;t.set(e+frame+20000,1,99,102);t.offline();
+ await t.run();assert.equal(t.journal.length,0);
+});
+test('CZF MTF after a gap uses a current quote on a historical closed-line breach',async()=>{
+ const t=harness();
+ t.set(e+20000,-1,99,98);await t.run();
+ assert.equal(t.journal[0].side,'SHORT');
+ t.al.botDraining=true;
+ t.set(e+2*frame+20000,0,110,100,[{t:e+frame,c:115,lowRef:99,highRef:110}]);
+ await t.run();assert.equal(t.journal[0].exit,105);assert.equal(t.closed(),1);
+});
