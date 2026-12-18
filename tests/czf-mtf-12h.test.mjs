@@ -7,8 +7,8 @@ import B from '../czf-mtf-backtest.js';
 test('12h line must be visible when the 4h line first appears; no later catch-up',()=>{
  assert.equal(B.entryRule({lo2:false},{lo2:true,lo3:false}),null);
  assert.equal(B.entryRule({lo2:true},{lo2:true,lo3:true}),null);
- assert.deepEqual(B.entryRule({lo2:false},{lo2:true,lo3:true}),{side:1,rule:'line'});
- assert.deepEqual(B.entryRule({hi2:false},{hi2:true,hi3:true}),{side:-1,rule:'line'});
+ assert.deepEqual(B.entryRule({lo2:false},{lo2:true,lo3:true}),{side:1,rule:'line',line:2});
+ assert.deepEqual(B.entryRule({hi2:false},{hi2:true,hi3:true}),{side:-1,rule:'line',line:2});
  assert.deepEqual(B.entryRule({lo2:false},{lo2:true,lo3:true,buy:true}),{side:1,rule:'signal'});
  assert.equal(B.entryRule({hi2:false},{hi2:true,hi3:true,lo3:true,buy:true}),null);
 });
@@ -38,7 +38,22 @@ test('the 4h/12h runner reads the literal AL/SAT marks and both AVWAP plots from
  const edge=await B.signal12(hours.slice(-B.WARM12/H),to,{pair:'BTCUSDT',pine:{run:ctx.PusulaPine.run},code});
  assert.equal(edge.signalAt,to);
  assert.ok(edge.fourHistory.some(r=>r.lo3||r.hi3));
- assert.ok(edge.fourHistory.some(r=>r.lo2||r.hi2));
+ assert.ok(edge.fourHistory.some(r=>r.lows[1]||r.highs[1]));
  assert.ok(edge.fourHistory.some(r=>r.buy||r.sell));
  await assert.rejects(()=>B.signal12(hours.slice(-B.WARM12/H+1),to,{pair:'BTCUSDT',pine:{run:ctx.PusulaPine.run},code}),/Eksik/);
+});
+
+test('selecting #1 vs #2 changes the birth used by Backtest and the original line remains the exit',()=>{
+ const prev={t:0,lows:[false,true,false]}, new1={t:1,lows:[true,true,false],lo3:true}, new2={t:2,lows:[true,false,false],lo3:true}, clear={t:3,lows:[false,false,false],lo3:true};
+ assert.deepEqual(B.entryRule(prev,new1,{mode:'line',line:1}),{side:1,rule:'line',line:1});
+ assert.equal(B.entryRule(prev,new1,{mode:'line',line:2}),null);
+ assert.equal(B.entryRule(prev,new1,{mode:'signal',line:1}),null);
+ const row={side:'LONG',entryAt:1,czfMtfEntryRule:'line',czfMtfLine:1};
+ assert.equal(B.pendingExit(row,[new1,new2]),null);
+ assert.match(B.pendingExit(row,[new1,new2,clear]),/#1 Lowest/);
+ const prices=[{t:0,o:100,c:100},{t:1,o:100,c:100},{t:2,o:101,c:101},{t:3,o:103,c:103}];
+ const runs=n=>B.test12Frames(prices,[prev,new1,new2,clear],{from:1,to:4,rules:{mode:'line',line:n}});
+ assert.equal(runs(1).trades[0].line,1);
+ assert.equal(runs(1).trades[0].exit,103);
+ assert.equal(runs(2).n,0);
 });
