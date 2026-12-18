@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612181305">
+<meta name="pusula-release" content="202612181400">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -1546,6 +1546,12 @@ body.sc-col-resizing,body.sc-col-resizing *{cursor:col-resize!important;user-sel
 #dock .dock-scan-bar .sc-alarm-kur-btn.kur-ready{animation:scKurPulse 1.15s ease-in-out infinite!important;background:#ea580c!important;color:#fff!important;border-color:#fb923c!important}
 #dock [data-panel="scan"]{padding:0!important;height:100%;display:flex;flex-direction:column;min-height:0}
 #dock [data-panel="scan"][hidden]{display:none!important}
+#dock .dockbody:has(>[data-panel="scan"]:not([hidden])){overflow:hidden}
+@media(min-width:768px){
+  /* Reserve the Radar dock's space even on short windows and after resizing another dock. */
+  .center:has(>#dock.scan-open)>#chartViewport{min-height:0}
+  .center>#dock.scan-open{max-height:100%}
+}
 #marketScanner{max-width:none!important;width:100%!important;margin:0!important;padding:0!important;display:flex;flex-direction:column;flex:1 1 auto;min-height:0;box-sizing:border-box}
 #marketScanner .scan-sets,#marketScanner .scan-sources,#marketScanner #scanFilters,#marketScanner .scan-filter-actions,#marketScanner #scanViews,#marketScanner #scanTransfer,#marketScanner #scanResults{display:none!important}
 .sc-pro-wrap{flex:1 1 auto;min-height:0;overflow:auto;width:100%;scrollbar-width:thin;background:var(--panel)}
@@ -2684,7 +2690,13 @@ input.settings-color-swatch[type=color]:focus-visible,
   #mobileNewsCalendar [data-news-pane=news] #newsList>a .mono{color:#394354!important}
   #mobileNewsCalendar [data-news-pane=news] #newsList>a :is(.row)>span:first-child{background:#e8edf2!important;color:#26384b!important}
   #dock[data-mobile-height]:not(.collapsed){height:var(--mobile-panel-height)!important;max-height:calc(100dvh - var(--workspace-top) - var(--workspace-mobile) - 24px)}
-  #dock[data-mobile-radar]:not(.collapsed){position:fixed;z-index:51;left:0;right:0;bottom:var(--workspace-mobile);height:var(--mobile-panel-height,100dvh)!important;max-height:calc(100dvh - var(--workspace-top) - var(--workspace-mobile))}
+  /* Keep Radar above the active bottom toolbar, which can be taller than the legacy dock. */
+  #dock[data-mobile-radar]:not(.collapsed){
+    --radar-bar-inset:max(var(--workspace-mobile,0px),var(--mob-bar-h,0px));
+    position:fixed;z-index:51;left:0;right:0;bottom:var(--radar-bar-inset);
+    height:var(--mobile-panel-height,100dvh)!important;
+    max-height:calc(100dvh - var(--workspace-top) - var(--radar-bar-inset))
+  }
   #chartSetModal[data-mobile-height]{height:var(--mobile-panel-height)!important;max-height:calc(100dvh - 10px);margin:auto auto 0}
   #chartSetModal .cs-main{min-height:0}
 }
@@ -4782,6 +4794,28 @@ header.top #studioData{display:none!important}
   #scAvwap3xPerfBody .avwap3x-cell-label{display:block;color:var(--muted);font:650 10px/1.25 var(--font)}
 }
 
+/* Radar backtest stays accessible even in phone/viewer mode. */
+#scanProWrap .radar-bot-head:has(.radar-bot-backtest){grid-template-columns:minmax(0,1fr) repeat(4,auto)}
+#scanProWrap .radar-bot-backtest{grid-column:2}
+#scanProWrap .radar-bot-head:has(.radar-bot-backtest) .radar-bot-kur{grid-column:3}
+#scanProWrap .radar-bot-head:has(.radar-bot-backtest) .radar-bot-stop{grid-column:4}
+#scanProWrap .radar-bot-head:has(.radar-bot-backtest) .radar-bot-clear{grid-column:5}
+#scanProWrap .radar-bot[data-readonly="true"] .radar-bot-backtest{display:inline-flex;flex:none;height:auto;min-height:34px}
+.radar-backtest-panel{padding:8px 10px;overflow-wrap:anywhere}
+.radar-backtest-panel [role=status]{margin:8px 0}
+.radar-backtest-form,.czf-mtf-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr));gap:8px;align-items:end;margin:8px 0}
+.radar-backtest-form label,.czf-mtf-form label{display:grid;gap:4px;min-width:0}
+.radar-backtest-form .sel,.czf-mtf-form .sel{width:100%;min-width:0;box-sizing:border-box}
+.radar-backtest-trades>div{padding:5px 0;border-bottom:1px solid var(--line)}
+@container (max-width:767px){
+ #scanProWrap .radar-bot-head:has(.radar-bot-backtest){grid-template-columns:repeat(4,minmax(0,1fr))}
+ #scanProWrap .radar-bot-head:has(.radar-bot-backtest) .radar-bot-action{grid-column:auto;padding-inline:3px;min-width:0}
+}
+@media(max-width:767px){
+ #scanProWrap .radar-bot-head:has(.radar-bot-backtest){grid-template-columns:repeat(4,minmax(0,1fr))}
+ #scanProWrap .radar-bot-head:has(.radar-bot-backtest) .radar-bot-action{grid-column:auto;padding-inline:3px;min-width:0}
+}
+.czf-mtf-head{display:flex;gap:8px;justify-content:space-between;align-items:center}
 /* Radar-only visual system: smoke glass, cool accent light and tactile controls. */
 #dockScanBar,#scanProWrap {
   color-scheme:dark;
@@ -10036,7 +10070,8 @@ function* paintPineSteps(ctx,out,X){
 <script src="./account-workspace.js?v=mobile-test-1"></script>
 <script src="./avwap3x-panel.js?v=9"></script>
 <script src="./czf-mtf-backtest.js?v=1"></script>
-<script src="./czf-mtf-row.js?v=1"></script>
+<script src="./czf-mtf-row.js?v=2"></script>
+<script src="./radar-backtest.js?v=1"></script>
 <script src="./avwap3x-universe.js?v=1"></script>
 <script>
 // Standalone HTML exports must still function if the companion script is absent.
@@ -34582,7 +34617,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     const domStart = Math.max(0, n - 6);
     for (let i = domStart; i < n; i++) {
       const rng = Math.max(1e-12, highs[i] - lows[i]);
-      const buyRatio = Math.max(0, Math.min(1, (closes[i] - lows[i]) / rng));
+      const buyRatio = ctx.historical && vols[i]>0 ? Number(barList[i].buyV)/vols[i] : Math.max(0, Math.min(1, (closes[i] - lows[i]) / rng));
       const v = Math.max(0, vols[i]);
       sumBuyV += v * buyRatio;
       sumSellV += v * (1 - buyRatio);
@@ -34662,8 +34697,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     const reasons = [];
     const vetoes = [];
     const symKey = h?.sym || '';
-    const tInfo = (symKey && typeof T !== 'undefined' && T[symKey]) ? T[symKey] : null;
-    const btcReg = getBtcRegimeState();
+    const tInfo = ctx.historical ? null : (symKey && typeof T !== 'undefined' && T[symKey]) ? T[symKey] : null;
+    const btcReg = ctx.historical ? ctx.btcReg : getBtcRegimeState();
 
     // Sadeleştirilmiş 4-Sütunlu ARSI + Likidite + Balina + Oİ Motoru (aşırı filtreleme yok)
     // Sütun 1: ARSI(21/8) Dönüş Momentumu + 1 Üst TF ARSI/Ort (±4.0)
@@ -34716,13 +34751,13 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     pOiDeriv = Math.max(-2.0, Math.min(2.0, pOiDeriv));
 
     const autoOptW = (!state?.aiWeightsManual && tech && tech.optWeights) ? tech.optWeights : null;
-    const wCfg = autoOptW || (state && state.aiWeights) || {};
+    const wCfg = ctx.weights || autoOptW || (state && state.aiWeights) || {};
     const wArsi = Number.isFinite(Number(wCfg.arsi)) ? Number(wCfg.arsi) : 1.0;
     const wLiq = Number.isFinite(Number(wCfg.liqDiv)) ? Number(wCfg.liqDiv) : 1.0;
     const wFlow = Number.isFinite(Number(wCfg.flowWhale)) ? Number(wCfg.flowWhale) : 1.0;
     const wOi = Number.isFinite(Number(wCfg.oiDeriv)) ? Number(wCfg.oiDeriv) : 1.0;
     const score = Number((pArsi * wArsi + pLiqDiv * wLiq + pFlowWhale * wFlow + pOiDeriv * wOi).toFixed(2));
-    const calibOff = Number(state.aiCalibratedOffset || 0);
+    const calibOff = Number(ctx.calib ?? (state.aiCalibratedOffset || 0));
     const threshold = Math.max(55, Math.min(90, (regime === 'YATAY' ? 76 : (regime === 'VOLATİL' ? 72 : 66)) + calibOff));
     const decision = score >= 2.8 ? 'AL' : (score <= -2.8 ? 'SAT' : 'NÖTR');
     const confidence = (decision === 'AL' || decision === 'SAT')
@@ -34741,7 +34776,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       if (Number.isFinite(frPctV) && frPctV <= -0.12) vetoes.push(`Aşırı Negatif FR (${frPctV.toFixed(2)}%)`);
       if (Number.isFinite(tech?.arsi) && tech.arsi < 15) vetoes.push(`Aşırı Satım (ARSI ${tech.arsi.toFixed(0)})`);
     }
-    const qv24 = Number(tInfo?.qv ?? tInfo?.volUsd ?? tInfo?.quoteVolume);
+    const qv24 = Number(ctx.qv ?? tInfo?.qv ?? tInfo?.volUsd ?? tInfo?.quoteVolume);
     if ((decision === 'AL' || decision === 'SAT') && Number.isFinite(qv24) && qv24 > 0 && qv24 < 150000) {
       vetoes.push(`Düşük Likidite ($${Math.round(qv24 / 1000)}K)`);
     }
@@ -35142,6 +35177,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
 
       if (!Number.isFinite(atrV) || atrV <= 0 || !Number.isFinite(volSma[i]) || i < 20) continue;
 
+      if (barList[i].t < opts.tradeFrom) continue;
       const atrPct = atrV / Math.max(1e-9, closes[i]);
       const pr = fvgPresetForBar(cfg.marketMode, atrPct);
 
@@ -35159,7 +35195,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       let oiRising = false;
       if (i >= 3 && Number.isFinite(oiAligned[i - 1]) && Number.isFinite(oiAligned[i - 3]) && oiAligned[i - 3] > 0) {
         oiRising = oiAligned[i - 1] >= 1.005 * oiAligned[i - 3];
-      } else {
+      } else if (!opts.historical) {
         const v3 = (vols[i] + vols[i - 1] + vols[i - 2]) / 3;
         oiRising = volSma[i] > 0 && v3 >= volSma[i] * 1.05;
       }
@@ -35265,7 +35301,10 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
           const room = (roomRef - closes[i]) * side;
           return risk >= 0.5 * atrV && risk <= 3.0 * atrV && (closes[i] - lvl) * side <= 0.75 * atrV && (room <= 0 || room >= 1.5 * risk);
         }
-        if (cfg.qualityMode === 'Günlük ARSI Teyidi') return dailySideLast === 0 || dailySideLast === side;
+        if (cfg.qualityMode === 'Günlük ARSI Teyidi') {
+          const daily = opts.dailySideAligned ? opts.dailySideAligned[i] : dailySideLast;
+          return daily === side || (!opts.historical && daily === 0);
+        }
         return true;
       };
 
@@ -35763,6 +35802,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       htfFilterArr[n - 1] = htfFilterOkLast;
     }
 
+    if (opts.htfFilterAligned?.length===n) for(let i=0;i<n;i++) htfFilterArr[i]=opts.htfFilterAligned[i];
     const oiVals = new Array(n).fill(NaN);
     if (Array.isArray(opts.oiAligned) && opts.oiAligned.length === n) {
       for (let i = 0; i < n; i++) {
@@ -36078,6 +36118,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     }
 
     for (let i = 20; i < n; i++) {
+      if (barsArr[i].t < opts.tradeFrom) continue;
       const c = closes[i];
       const hi = highs[i];
       const lo = lows[i];
@@ -36963,6 +37004,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
 
     const startIdx = Math.min(20, Math.max(5, Math.floor(n * 0.15)));
     for (let i = startIdx; i < n; i++) {
+      if (barsArr[i].t < opts.tradeFrom) continue;
       const c = closes[i], hi = highs[i], lo = lows[i];
       const th = topHigh[i], bl = botLow[i];
       const bS = adv.buySignals[i], sS = adv.sellSignals[i];
@@ -37604,6 +37646,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
 
     const startIdx = Math.min(24, Math.max(6, Math.floor(n * 0.12)));
     for (let i = startIdx; i < n; i++) {
+      if (barsArr[i].t < opts.tradeFrom) continue;
       const c = closes[i], hi = highs[i], lo = lows[i];
       const th = topHigh[i], bl = botLow[i];
       const bS = isFastBoth ? (adv.buySignals[i] || rbb.buySignals[i]) : adv.buySignals[i];
@@ -38452,6 +38495,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
 
     const startIdx = Math.min(20, Math.max(3, Math.floor(n * 0.1)));
     for (let i = startIdx; i < n; i++) {
+      if (barsArr[i].t < opts.tradeFrom) continue;
       const c = closes[i], hi = highs[i], lo = lows[i];
       const shortCond = allHighest(i) && !allLowest(i);
       const longCond = allLowest(i) && !allHighest(i);
@@ -39241,6 +39285,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
 
     const startIdx = Math.min(20, Math.max(3, Math.floor(n * 0.1)));
     for (let i = startIdx; i < n; i++) {
+      if (barsArr[i].t < opts.tradeFrom) continue;
       const c = closes[i];
       const h3Val = av.m3.topH[i];
       const l3Val = av.m3.botL[i];
@@ -39632,6 +39677,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     let lastEval = null;
 
     for (let i = startIdx; i < n; i++) {
+      if (barsArr[i].t < opts.tradeFrom) continue;
       const c = closes[i];
       const l1 = av.m1.botL[i], l2 = av.m2.botL[i], l3 = av.m3.botL[i];
       const h1 = av.m1.topH[i], h2 = av.m2.topH[i], h3 = av.m3.topH[i];
@@ -40757,7 +40803,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   function runAiBacktestOnBars(barList, minConf = 90, symName = '', opts = {}) {
     const res = {
       ok: false, sym: symName || (typeof curSym !== 'undefined' && curSym?.s) || 'GRAFİK',
-      tf: (typeof curTf !== 'undefined' && curTf?.k) || '15m',
+      tf: opts.tfK || (typeof curTf !== 'undefined' && curTf?.k) || '15m',
       minConf, totalBars: Array.isArray(barList) ? barList.length : 0,
       trades: [], wins: 0, losses: 0, longs: 0, shorts: 0,
       winRate: 0, netPct: 0, netUsd: 0, profitFactor: 0, maxDdPct: 0
@@ -40770,10 +40816,12 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     let grossWin = 0, grossLoss = 0;
 
     while (i < n - 2) {
-      const tech = (opts.precomputed && opts.precomputed[i])
+      if (barList[i].t < opts.tradeFrom) { i++;continue; }
+      const hist=opts.contextAt?.(i);
+      const tech = hist?.tech || ((opts.precomputed && opts.precomputed[i])
         ? opts.precomputed[i]
-        : computeTechnicalAiFactors(barList.slice(Math.max(0, i - 70), i + 1), { tfK: res.tf });
-      const ev = evaluateRadarRowAI({ sym: res.sym, techSnap: tech, rrPlanLong: tech.rrPlanLong, rrPlanShort: tech.rrPlanShort }, { tf: res.tf });
+        : computeTechnicalAiFactors(barList.slice(Math.max(0, i - 70), i + 1), { tfK: res.tf }));
+      const ev = evaluateRadarRowAI({ ...hist?.h, sym: res.sym, techSnap: tech, rrPlanLong: tech.rrPlanLong, rrPlanShort: tech.rrPlanShort }, { tf: res.tf }, null, hist?.ctx);
       if ((ev.decision === 'AL' || ev.decision === 'SAT') && ev.grade !== 'VETO' && ev.confidence >= minConf && ev.rrPlan) {
         const isShort = ev.decision === 'SAT';
         let entry = ev.rrPlan.entry;
@@ -40874,7 +40922,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         res.trades.unshift({
           side: isShort ? 'SHORT' : 'LONG',
           conf: ev.confidence,
-          entry, exit: exitP, outcome, pnlPct,
+          entry, exit: exitP, outcome, pnlPct, entryIdx:entryBar, exitIdx,
           reason: (ev.reasons || []).slice(0, 2).join(', ') || 'ARSI'
         });
         i = Math.max(i + 3, exitIdx + 1);
@@ -42739,11 +42787,45 @@ export default {
     return (venue==='bnf' && PusulaAvwap3xSim.isUsdtPerpetual(sym) || venue==='bn' && /^[A-Z0-9]{4,20}$/.test(sym)) ? sym : '';
   }
 
+  function removeStoppedDesktopSetup(key) {
+    const setups=radarAlarms.filter(a=>a.bot===key);
+    if (!setups.length || setups.some(a=>a.active && !a.expired) || desktopBotOpen(key).length) return false;
+    const next=radarAlarms.filter(a=>a.bot!==key);
+    if (!saveRadarAlarms(next)) return false;
+    radarAlarms=next;
+    if (typeof appStorage!=='undefined') appStorage.setItem('pusula_radar_desktop_cleared_v1:'+key,String(Date.now()));
+    for (const setup of setups) {
+      radarRescanPending.delete(setup.id);
+      avwapRadarScanStates.delete(setup.id);
+      avwap3xgRankNotice.delete(setup.id);
+    }
+    botNotices.set(key,'Kurulum ve parite listesi temizlendi; işlem geçmişi korundu.');
+    const row=$('#scBotRows')?.querySelector('[data-radar-bot="'+CSS.escape(key)+'"]');
+    const details=row?.querySelector('.radar-bot-results');
+    if (details) details.open=false;
+    renderRadarAlarms();
+    renderRadarOpenCounts();
+    if (key==='AVWAP-3X') {avwap3xgStatus();void syncAvwapRuntime(true);}
+    window.pcRefreshAlarmCenter?.();
+    return true;
+  }
+
   async function flattenDesktopBot(key) {
     if (isPhoneUI() || accountWorkspace.viewer() || botFlattening.has(key)) return;
     const current=desktopBotOpen(key);
-    if (!current.length) return;
-    if (!window.confirm(PusulaAvwap3xSim.label(key)+' botunun '+current.length+' açık Test Et işlemi, güncel alış/satış fiyatıyla kapatılacak. Diğer botlara, mobil işlemlere ve geçmişe dokunulmayacak. Devam edilsin mi?')) return;
+    const setups=radarAlarms.filter(a=>a.bot===key);
+    const removeSetup=setups.length>0 && setups.every(a=>!a.active || a.expired || a.botDraining);
+    if (!current.length && !removeSetup) return;
+    const action=[
+      current.length ? current.length+' açık Test Et işlemi güncel alış/satış fiyatıyla kapatılacak.' : '',
+      removeSetup ? 'Açık işlem kalmadığında bu botun kurulumu ve parite listesi Radar’dan kaldırılacak.' : ''
+    ].filter(Boolean).join(' ');
+    if (!window.confirm(PusulaAvwap3xSim.label(key)+': '+action+' Diğer botlara, mobil işlemlere ve işlem geçmişine dokunulmayacak. Devam edilsin mi?')) return;
+    if (!current.length) {
+      if (!removeStoppedDesktopSetup(key)) botNotices.set(key,'Kurulum kaldırılamadı.');
+      syncDesktopBotRows();
+      return;
+    }
     botFlattening.add(key);
     if (!setDesktopBotDrain(key)) {
       botFlattening.delete(key);
@@ -42771,10 +42853,15 @@ export default {
     } finally {
       botFlattening.delete(key);
       const remaining=desktopBotOpen(key).length;
+      let removed=false;
       if (remaining) botNotices.set(key,closed+' işlem kapandı. '+remaining+' açık işlem için geçerli anlık fiyat yok; yeni işlem açılmayacak.');
-      else {setDesktopBotDrain(key);botNotices.set(key,'Açık işlemler kapandı; bot durdu.');}
+      else if (!setDesktopBotDrain(key)) botNotices.set(key,'Açık işlemler kapandı; bot durumu kaydedilemedi.');
+      else if (removeSetup) {
+        removed=removeStoppedDesktopSetup(key);
+        if (!removed) botNotices.set(key,'Bot durdu ancak kurulum kaldırılamadı.');
+      } else botNotices.set(key,'Açık işlemler kapandı; bot durdu.');
       syncDesktopBotRows();
-      revealBotTrades(key);
+      if (!removed) revealBotTrades(key);
     }
   }
 
@@ -42790,7 +42877,7 @@ export default {
       row.dataset.readonly=String(!desktop);
       row.querySelector('.radar-bot-kur').disabled=busy || running || draining;
       row.querySelector('.radar-bot-stop').disabled=busy || !running;
-      row.querySelector('.radar-bot-clear').disabled=busy || !desktopBotOpen(key).length;
+      row.querySelector('.radar-bot-clear').disabled=busy || (!desktopBotOpen(key).length && (!alarms.length || running));
       const status=row.querySelector('.radar-bot-state');
       status.dataset.phase=busy || draining?'draining':running?'active':'idle';
       const remote=!desktop && key==='AVWAP-3X' ? phaseNames[runtimeStates.desktop?.phase] : '';
@@ -42869,6 +42956,107 @@ export default {
     update();
   }
 
+  async function runRadarBotBacktest(key,{pair,from,to,size,frame,step,signal,progress}) {
+    const A=window.PusulaRadarBacktest,{DAY}=A;
+    const htf=key==='ARSI'?getAiHtfForTf(frame):'1d';
+    const warm=key==='ARSI'?100:240;
+    const start=Math.floor(from/step)*step-warm*step;
+    const get=async (symbol,interval,a,b)=>{
+      const span=A.frames[interval],left=Math.floor(a/span)*span,right=Math.floor(b/span)*span,rows=[];
+      for(let t=left;t<right;t+=1000*span){
+        signal.throwIfAborted();
+        const end=Math.min(t+1000*span,right);
+        const params=new URLSearchParams({symbol,interval,startTime:String(t),endTime:String(end-1),limit:String((end-t)/span)});
+        const page=await binanceUsdMPublic('/klines?'+params,{signal,validate:Array.isArray});
+        rows.push(...A.bars(page,t,end,span));
+      }
+      return rows;
+    };
+    progress(pair+' Binance USDⓈ-M mumları alınıyor…');
+    const botConfig={
+      'FVG 4S':()=>[runFvg4sCore,{...getFvg4sSettings()}],
+      'AVWAP-CZF':()=>[runAvwapCzfCore,getAvwapCzfSettings()],
+      'AVWAP-CZF 2':()=>[runAvwapCzf2Core,getAvwapCzf2Settings()],
+      'AVWAP-CZF 3':()=>[runAvwapCzf3Core,getAvwapCzf3Settings()],
+      'AVWAP-3X':()=>[runAvwap3xCore,getAvwap3xSettings()],
+      'AVWAP-3X S':()=>[runAvwap3xsCore,getAvwap3xsSettings()],
+      'AVWAP-2X':()=>[runAvwap2xCore,getAvwap2xSettings()]
+    };
+    const [engine,cfg]=botConfig[key]?.()||[];
+    if(!engine&&key!=='ARSI') throw Error('Bu Radar botunun test motoru bulunamadı.');
+    const needsOi=key==='ARSI'||key==='FVG 4S'||['AVWAP-CZF','AVWAP-CZF 2','AVWAP-CZF 3'].includes(key)&&!(key==='AVWAP-CZF'&&cfg.sigMode==='rbb');
+    const needsDaily=key==='FVG 4S'?cfg.qualityMode==='Günlük ARSI Teyidi':key==='AVWAP-CZF 3'?cfg.entryMode!=='fast_both':!!cfg?.useHtfFilter;
+    const replayBars=await get(pair,frame,start,to);
+    const opts={...cfg,tradeFrom:from,historical:true};
+    const previous=(rows,time,span)=>{let l=0,r=rows.length;while(l<r){const m=(l+r)>>1;if(rows[m].t+span<=time)l=m+1;else r=m;}return l;};
+    let oiAligned=null,oiPoints;
+    if(needsOi){
+      progress('Binance vadeli açık pozisyon geçmişi alınıyor…');
+      oiPoints=new Map();
+      const contract=binanceOiContract(pair+'.P_OI');
+      // Warm up indicators with price history; only require OI coverage where it can affect a tested order.
+      const lookback=key==='ARSI'?75:4;
+      const left=Math.floor(Math.max(start,from-(lookback+1)*step)/DAY)*DAY;
+      for(let t=left;t<=to;t+=6*DAY){
+        signal.throwIfAborted();
+        const batch=[];
+        for(let d=t;d<t+6*DAY&&d<=to;d+=DAY)batch.push(d);
+        await Promise.all(batch.map(async d=>{
+          const p=await downloadOiDay(contract,d).catch(()=>[]);
+          for(const [at,v] of p)oiPoints.set(at,v);
+        }));
+      }
+      oiAligned=replayBars.map(b=>b.t<Math.max(start,from-lookback*step)?NaN:A.oiAt(oiPoints,b.t+step));
+      opts.oiAligned=oiAligned;
+    }
+    if(needsDaily){
+      const daily=await get(pair,'1d',from-70*DAY,to);
+      if(key==='FVG 4S'){
+        const result=fvgAugmentedRsi(daily.map(b=>b.c),34,21).side;
+        opts.dailySideAligned=replayBars.map(b=>result[previous(daily,b.t+step,DAY)-1]||0);
+      }else{
+        const arsi=avwapCalcAugmentedRsi(daily.map(b=>(b.h+b.l+2*b.c)/4),4),avg=avwapCalcRma(arsi,2);
+        opts.htfFilterAligned=replayBars.map(b=>{const i=previous(daily,b.t+step,DAY)-1;return i>0&&Number.isFinite(avg[i-1])&&avg[i]>=avg[i-1];});
+      }
+    }
+    let result;
+    progress('Kapanmış mumlarda strateji yürütülüyor…');
+    if(key==='ARSI'){
+      const htfBars=await get(pair,htf,from-85*A.frames[htf],to);
+      const btc=pair==='BTCUSDT'?replayBars:await get('BTCUSDT',frame,from-2*DAY,to);
+      const tickerBars=await get(pair,'1h',from-2*DAY,to);
+      const funding=[];
+      let cursor=from-2*DAY;
+      while(cursor<to){
+        signal.throwIfAborted();
+        const params=new URLSearchParams({symbol:pair,startTime:String(cursor),endTime:String(to-1),limit:'1000'});
+        const page=await binanceUsdMPublic('/fundingRate?'+params,{signal,validate:Array.isArray});
+        if(page.some(r=>r.symbol!==pair||!Number.isFinite(+r.fundingTime)||!Number.isFinite(+r.fundingRate)))throw Error('Binance fonlama geçmişi geçersiz.');
+        funding.push(...page.map(r=>({t:+r.fundingTime,rate:+r.fundingRate})));
+        if(page.length<1000)break;
+        const next=+page.at(-1).fundingTime+1;if(next<=cursor)throw Error('Binance fonlama geçmişi sıralı değil.');cursor=next;
+      }
+      const weights={...state.aiWeights},calib=Number(state.aiCalibratedOffset||0),conf=getAiMinOpenConf();
+      result=runAiBacktestOnBars(replayBars,conf,pair,{historical:true,tfK:frame,tradeFrom:from,contextAt(i){
+        const close=replayBars[i].t+step, pts=replayBars.slice(Math.max(0,i-70),i+1), oi=oiAligned.slice(Math.max(0,i-70),i+1);
+        const p=previous(htfBars,close,A.frames[htf]);
+        const tech=computeTechnicalAiFactors(pts,{tfK:frame,htfK:htf,htfBars:htfBars.slice(Math.max(0,p-80),p),oiSeries:oi,historical:true});
+        const k=previous(btc,close,step),startOfDay=Math.floor((close-1)/DAY)*DAY;
+        const ref=btc[previous(btc,startOfDay,step)]?.o,chg=ref>0&&k>0?(btc[k-1].c/ref-1)*100:NaN;
+        const tickerIdx=previous(tickerBars,close,3600000);
+        const qv=tickerBars.slice(Math.max(0,tickerIdx-24),tickerIdx).reduce((s,b)=>s+b.qv,0);
+        let l=0,r=funding.length;while(l<r){const m=(l+r)>>1;if(funding[m].t<=close)l=m+1;else r=m;}
+        const fr=funding[l-1];if(!fr||close-fr.t>12*3600000)throw Error('Seçilen aralıkta gerçek Binance fonlama geçmişi eksik.');
+        const oiSignal=evalAvg8FromSeries(oi.slice(-9)).sig;
+        return {tech,h:{oiSigs:[oiSignal],frVals:[fr.rate]},ctx:{historical:true,weights,calib,qv,btcReg:{chg24:chg,bearVeto:chg<=-4.5,bullVeto:chg>=4.5}}};
+      }});
+    }else result=engine(replayBars,opts);
+    if(!result?.ok||!Array.isArray(result.trades))throw Error('Strateji bu veri aralığında çalıştırılamadı.');
+    const normalized=result.trades.map(t=>({...t,entryTime:t.entryTime??replayBars[t.entryIdx]?.t,exitTime:t.exitTime??replayBars[t.exitIdx]?.t,open:t.outcome==='AÇIK'}));
+    const fees=key==='ARSI'||key==='FVG 4S'?'%0,10 gidiş-dönüş':('%'+Number(cfg.feePct||0).toLocaleString('tr-TR')+' gidiş-dönüş');
+    return {...A.summarize(normalized,from,to,size),frame,note:'Maliyet '+fees+'; fonlama nakit akışı hariç. Tek pariteli mum simülasyonu; canlı tarama sıralaması ve emir defteri dahil değil.'};
+  }
+
   function initRadarBotRows() {
     const host=$('#scBotRows');
     if (!host) return;
@@ -42894,6 +43082,7 @@ export default {
             <label>Liste <select class="sel radar-row-list"></select></label>
             <label>Zaman <select class="sel radar-row-tf"></select></label>
           </div>
+          <button type="button" class="sc-ai-perf-btn radar-bot-action radar-bot-backtest">Backtest</button>
           <button type="button" class="sc-ai-perf-btn radar-bot-action radar-bot-kur">Botu Kur</button>
           <button type="button" class="sc-ai-perf-btn radar-bot-action radar-bot-stop">Botu Durdur</button>
           <button type="button" class="sc-ai-perf-btn radar-bot-action radar-bot-clear">Bot İşlemlerini Temizle</button>
@@ -42951,6 +43140,7 @@ export default {
       }
       section.querySelector('.radar-bot-body').append(panel);
       host.insertBefore(section,$('#scAiBridgeBtn'));
+      window.PusulaRadarBacktest?.mount(section,runRadarBotBacktest);
       if (key==='AVWAP-3X') mountWideAvwapFields(section,panel);
       const snapshot=botFormSnapshot(section);
       snapshot.row=['bnf','',key==='AVWAP-3X'?'30d':key==='FVG 4S'?'4h':key==='AVWAP-CZF'?'1h':'30d'];
@@ -42995,7 +43185,10 @@ export default {
     }
     for (const section of $('#scBotRows')?.querySelectorAll('[data-radar-bot]') || []) {
       const target=section.querySelector('.radar-bot-trades');
-      const full=groups.get(section.dataset.radarBot) || [];
+      const key=section.dataset.radarBot;
+      const removedAt=Number(appStorage.getItem('pusula_radar_desktop_cleared_v1:'+key))||0;
+      const full=(groups.get(key) || []).filter(row=>row.status==='open'||row.source!=='ai_sim'||
+        !removedAt||Number(row.entryAt||row.t||0)>removedAt);
       const matched=full.sort((a,b)=>Number(b.status==='open')-Number(a.status==='open') || (+b.entryAt||0)-(+a.entryAt||0));
       const visibleLimit = Number(target.dataset.limit) || 25;
       const cols=['Parite','Zaman','Durum','Yön','Giriş','Çıkış'];
