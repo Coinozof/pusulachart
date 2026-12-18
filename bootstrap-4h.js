@@ -70,8 +70,8 @@
     if((hist>0&&s/hist>=1.6)||snr<.25||prob<.62||net<.15)return null;
     return {side:d===1?'LONG':'SHORT',d,entry,stop:entry-d*risk,target:entry+d*2*risk,ev:net,prob};
   }
-  function sizeAt(p,quote,equity) {
-    const entry=quote*(1+p.d*SLIP);
+  function sizeAt(p,quote,equity,{slippage=SLIP}={}) {
+    const entry=quote*(1+p.d*slippage);
     if(!(p.d*(entry-p.stop)>0&&p.d*(p.target-entry)>0&&p.target>0&&p.stop>0&&equity>0))return null;
     return {...p,entry,qty:Math.min(equity*.01/Math.abs(entry-p.stop),equity*3/entry)};
   }

@@ -19,9 +19,10 @@ function setup({position=false,confirmed=true,persist=true,active=false,price=10
     window:{confirm:msg=>{dialogs.push(msg);return confirmed;}},
     state:{journal},botJournalTag:r=>r.botTag,saveRadarAlarms:()=>persist,renderRadarAlarms:()=>{},renderRadarOpenCounts:()=>{},
     radarRescanPending:new Set(['own','other']),avwapRadarScanStates:new Map(),avwap3xgRankNotice:new Map(),CSS:{escape:s=>s},$,resolveSym:()=>null,avwap3xgBookJson:()=>{},revealBotTrades:()=>{},
-    PusulaAvwap3xSim:{label:s=>s,key:s=>s,isUsdtPerpetual:()=>true,readQuotes:async()=>new Map([['BTCUSDT.P',{}]]),price:()=>price},
+    PusulaAvwap3xSim:{label:s=>s,key:s=>s,isUsdtPerpetual:()=>true,readQuotes:async()=>new Map([['BTCUSDT.P',{venue:'usd-m',bid:100,ask:101}]]),price:()=>price},
     closeBotJournalTrade:()=>{notices.push('close');open.status='closed';return true;},
   });
+  vm.runInContext(html.slice(html.indexOf('  function radarUsdMBot('),html.indexOf('  function avwapEntryQuality(')),context);
   vm.runInContext(src,context);
   const sync=()=>context.syncDesktopBotRows();
   const clear=()=>context.flattenDesktopBot(key);

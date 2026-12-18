@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612181655">
+<meta name="pusula-release" content="202612182040">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -6540,7 +6540,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                     </table>
                   </div>
                 </div>
-                <div id="scBootstrap4hPerfPanel" class="sc-ai-perf-panel" hidden><div class="sc-ai-perf-head"><div><strong>Orijinal Bootstrap · 4 saat</strong><span class="sc-ai-perf-sub">Binance USDⓈ-M · Test Et, gerçek emir göndermez. 4 saatlik sinyal, 30 dakikalık kapanmış mumlarla simülasyon. Parite başına 10.000 USDT sanal başlangıç, %1 risk ve en fazla 3× pozisyon büyüklüğü.</span></div></div></div>
+                <div id="scBootstrap4hPerfPanel" class="sc-ai-perf-panel" hidden><div class="sc-ai-perf-head"><div><strong>Orijinal Bootstrap · 4 saat</strong><span class="sc-ai-perf-sub">Binance USDⓈ-M · Test Et, gerçek emir göndermez. 4 saatlik sinyal. Test Et güncel vadeli alış/satış fiyatını; Backtest 30 dakikalık mumları kullanır. Parite başına 10.000 USDT sanal başlangıç, %1 risk ve en fazla 3× pozisyon büyüklüğü.</span></div></div></div>
                 <div id="scCzfMtfPerfPanel" class="sc-ai-perf-panel" hidden>
                   <div class="sc-ai-perf-head">
                     <div>
@@ -10099,7 +10099,7 @@ function* paintPineSteps(ctx,out,X){
 <script src="./czf-mtf-backtest.js?v=2"></script>
 <script src="./radar-trade-export.js?v=1"></script>
 <script src="./czf-mtf-row.js?v=4"></script>
-<script src="./bootstrap-4h.js?v=1"></script>
+<script src="./bootstrap-4h.js?v=2"></script>
 <script src="./radar-backtest.js?v=4"></script>
 <script src="./avwap3x-universe.js?v=1"></script>
 <script>
@@ -36274,10 +36274,10 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     };
   }
 
-  function closeAvwapCzfOpenTrade(sym, exitPrice, closeReason) {
+  function closeAvwapCzfOpenTrade(sym, exitPrice, closeReason, bot='AVWAP-CZF') {
     if (!sym || !Number.isFinite(exitPrice) || exitPrice <= 0) return false;
     const symUp = String(sym).toUpperCase();
-    const row = (state.trades || []).find(t => t && t.status === 'open' && t.botTag === 'AVWAP-CZF' && String(t.sym || '').toUpperCase() === symUp);
+    const row = (state.trades || []).find(t => t && t.status === 'open' && t.botTag === bot && radarUsdMRow(t) && String(t.sym || '').toUpperCase() === symUp);
     if (!row) return false;
     const isShort = row.side === 'SHORT';
     const qty = Number(row.qty) > 0 ? Number(row.qty) : (Number(row.value || 100) / Number(row.entry || exitPrice));
@@ -36288,8 +36288,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     row.exit = exitPrice;
     row.mark = exitPrice;
     row.t = Date.now();
-    if(paper){row.bootstrapExitAt=paper.at;row.bootstrapFunding=paper.funding;}
-    row.pnl = Number(((row.realizedPartialPnl || 0) + rawPnl - fee+(paper?.funding||0)).toFixed(2));
+    row.pnl = Number(((row.realizedPartialPnl || 0) + rawPnl - fee).toFixed(2));
     saveState();
     if (typeof notifyAiSimTradeClosed === 'function') notifyAiSimTradeClosed(row);
     return true;
@@ -38712,11 +38711,13 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     row.status = 'closed';
     row.reason = 'exit';
     row.reasonDetail = detailTxt;
+    if (bookQuote?.venue==='usd-m') row.exitQuote={...avwap3xQuoteInfo(bookQuote),bid:bookQuote.bid,ask:bookQuote.ask};
     if (bookQuote && botTag==='AVWAP-3X') row.avwap3xExitQuote = avwap3xQuoteInfo(bookQuote);
     row.exit = exitPrice;
     row.mark = exitPrice;
     row.t = Date.now();
-    row.pnl = Number(((row.realizedPartialPnl || 0) + rawPnl - fee).toFixed(2));
+    if(paper){row.bootstrapExitAt=paper.at;row.bootstrapFunding=paper.funding;}
+    row.pnl = Number(((row.realizedPartialPnl || 0) + rawPnl - fee+(paper?.funding||0)).toFixed(2));
     row.note = `${row.note ? row.note + ' | ' : ''}Kapanış: ${detailTxt} @ ${fmtAiPrice(exitPrice)}`;
     if (!saveState() && before) {
       for (const key of Object.keys(row)) if (!Object.hasOwn(before,key)) delete row[key];
@@ -38793,7 +38794,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   const avwap3xgFields = { leverage:'#scAvwap3xgLeverage', balance:'#scAvwap3xgBalance', margin:'#scAvwap3xgMargin',
     maxOpen:'#scAvwap3xgMaxOpen', maxPerScan:'#scAvwap3xgMaxScan',
     exchange:'#scAvwap3xgExchange', volumeTop:'#scAvwap3xgVolumeTop' };
-  const avwap3xgConfig = raw => ({...PusulaAvwap3xSim.settings(raw),...PusulaAvwapUniverse.config(raw)});
+  const avwap3xgConfig = raw => ({...PusulaAvwap3xSim.settings(raw),...PusulaAvwapUniverse.config(raw),exchange:'bnf'});
   const isPhoneUI=()=>Boolean(accountWorkspace.mobileSession?.enabled());
   const isAvwapPhone=()=>accountWorkspace.viewer();
   let mobileAvwap=null, mobileStarting=false, mobileUnlock=null, mobileKey=null;
@@ -38862,8 +38863,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   const avwap3xgSettings = () => mobileAvwap?.mobileSettings || avwap3xgConfig(avwapRiskDraft());
   window.pcMobileAvwapRows=()=>isAvwapPhone() ? state.journal.filter(ownedMobileRow) : [];
   for(const [id,label] of scannerMarkets) {
-    const option=new Option(PusulaAvwapUniverse.supports(id) ? label : label+' · bu botta yok',id);
-    option.disabled=!PusulaAvwapUniverse.supports(id);
+    const option=new Option(id==='bnf' ? label : label+' · Test Et yalnız USDⓈ-M',id);
+    option.disabled=id!=='bnf';
     $('#scAvwap3xgExchange')?.add(option);
   }
   const avwap3xgAllowed = () => isAvwapPhone() ? mobileCanRun() : state.avwap3xgRun !== false;
@@ -40248,6 +40249,18 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     }
   };
 
+  function radarUsdMBot(tag) {
+    return ['ARSI','FVG 4S','AVWAP-CZF','AVWAP-CZF 2','AVWAP-CZF 3','AVWAP-3X','AVWAP-3XG','AVWAP-3X S','AVWAP-2X','CZF MTF','BOOTSTRAP 4S'].includes(tag);
+  }
+  function radarUsdMRow(row) {
+    return radarUsdMBot(botJournalTag(row)) && PusulaAvwap3xSim.isUsdtPerpetual(PusulaAvwap3xSim.key(row.sym)) &&
+      (!row.testExchange || row.testExchange==='bnf');
+  }
+  function radarUsdMFill(sym,quote,side,opening,now=Date.now()) {
+    if (!PusulaAvwap3xSim.isUsdtPerpetual(PusulaAvwap3xSim.key(sym)) || quote?.venue!=='usd-m' ||
+        !Number.isFinite(quote.bid) || !Number.isFinite(quote.ask) || !(quote.bid>0 && quote.ask>=quote.bid))return null;
+    return PusulaAvwap3xSim.price(quote,side,opening,now);
+  }
   function avwapEntryQuality(h, ev, quote, now) {
     const av=h?.avwap3xEval || h?.avwap3xSnap?.lastEval;
     return PusulaAvwap3xSim.entryQuality({
@@ -40267,7 +40280,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       return;
     }
     if (['CZF MTF','BOOTSTRAP 4S'].includes(al.bot) || al.botDraining || !canScanSimAlarm(al)) return;
-    const avwap3x = al.bot === 'AVWAP-3X';
+    const avwap3x = al.bot === 'AVWAP-3X', futures=radarUsdMBot(al.bot);
     if (avwap3x && !avwap3xgAllowed()) return;
     const scored = (hitsList || []).map(h => {
       let ev = evaluateRadarRowAI(h, al);
@@ -40302,7 +40315,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     const placedOrders = [];
     scored.forEach(({ h, ev }) => {
       const sym = PusulaAvwap3xSim.key(h.sym);
-      if (!avwap3x) {
+      if (!futures) {
         const pVal = parsePriceNumber(ev?.rrPlan?.entry) || parsePriceNumber(h.rrPlan?.entry) || parsePriceNumber(h.priceStr);
         if (Number.isFinite(pVal)) scanPriceMap[sym] = pVal;
       }
@@ -40321,7 +40334,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       }
     });
     if (avwap3x) updateAiSimJournalTrades({}, avwapQuotes, true);
-    else updateAiSimJournalTrades(scanPriceMap);
+    else updateAiSimJournalTrades(scanPriceMap,avwapQuotes);
     al.allBotHits = scored.map(x => x.h);
     if (al.bot || al.aiEnabled) {
       al.hits = scored.filter(({ ev }) => ev.grade !== 'VETO' && (ev.decision === 'AL' || ev.decision === 'SAT') && canScore(ev)).map(x => x.h);
@@ -40336,9 +40349,9 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         if (!ev2x || !Number.isFinite(ev2x.price)) continue;
         const openRow = (state.trades || []).find(t => t && t.status === 'open' && t.botTag === 'AVWAP-2X' && String(t.sym || '').toUpperCase() === String(h.sym || '').toUpperCase());
         if (openRow && openRow.side === 'LONG' && (ev2x.bearStruct || ev2x.h1AboveH3)) {
-          closeAvwapCzfOpenTrade(h.sym, ev2x.price, ev2x.bearStruct ? '#1 Highest < #2 Highest (LONG Kapanış)' : '#1 Highest > #3 Highest (LONG Kapanış)');
+          closeAvwapCzfOpenTrade(h.sym, radarUsdMFill(h.sym,avwapQuotes.get(PusulaAvwap3xSim.key(h.sym)),openRow.side,false), ev2x.bearStruct ? '#1 Highest < #2 Highest (LONG Kapanış)' : '#1 Highest > #3 Highest (LONG Kapanış)', 'AVWAP-2X');
         } else if (openRow && openRow.side === 'SHORT' && (ev2x.bullStruct || ev2x.l1BelowL3)) {
-          closeAvwapCzfOpenTrade(h.sym, ev2x.price, ev2x.bullStruct ? '#1 Lowest > #2 Lowest (SHORT Kapanış)' : '#1 Lowest < #3 Lowest (SHORT Kapanış)');
+          closeAvwapCzfOpenTrade(h.sym, radarUsdMFill(h.sym,avwapQuotes.get(PusulaAvwap3xSim.key(h.sym)),openRow.side,false), ev2x.bullStruct ? '#1 Lowest > #2 Lowest (SHORT Kapanış)' : '#1 Lowest < #3 Lowest (SHORT Kapanış)', 'AVWAP-2X');
         }
       }
     }
@@ -40348,11 +40361,11 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         if (!ev || !Number.isFinite(ev.price)) continue;
         const openRow = (state.trades || []).find(t => t && t.status === 'open' && t.botTag === 'AVWAP-3X S' && String(t.sym || '').toUpperCase() === String(h.sym || '').toUpperCase());
         if (openRow && openRow.side === 'SHORT') {
-          if (ev.l3Vis) closeAvwapCzfOpenTrade(h.sym, ev.price, '#3 Lowest AVWAP Oluştu (Stop)');
-          else if (Number.isFinite(ev.h3Val) && ev.price > ev.h3Val) closeAvwapCzfOpenTrade(h.sym, ev.price, 'Kapanış > #3 Highest AVWAP (Stop)');
+          if (ev.l3Vis) closeAvwapCzfOpenTrade(h.sym, radarUsdMFill(h.sym,avwapQuotes.get(PusulaAvwap3xSim.key(h.sym)),openRow.side,false), '#3 Lowest AVWAP Oluştu (Stop)', 'AVWAP-3X S');
+          else if (Number.isFinite(ev.h3Val) && ev.price > ev.h3Val) closeAvwapCzfOpenTrade(h.sym, radarUsdMFill(h.sym,avwapQuotes.get(PusulaAvwap3xSim.key(h.sym)),openRow.side,false), 'Kapanış > #3 Highest AVWAP (Stop)', 'AVWAP-3X S');
         } else if (openRow && openRow.side === 'LONG') {
-          if (ev.h3Vis) closeAvwapCzfOpenTrade(h.sym, ev.price, '#3 Highest AVWAP Oluştu (Stop)');
-          else if (Number.isFinite(ev.l3Val) && ev.price < ev.l3Val) closeAvwapCzfOpenTrade(h.sym, ev.price, 'Kapanış < #3 Lowest AVWAP (Stop)');
+          if (ev.h3Vis) closeAvwapCzfOpenTrade(h.sym, radarUsdMFill(h.sym,avwapQuotes.get(PusulaAvwap3xSim.key(h.sym)),openRow.side,false), '#3 Highest AVWAP Oluştu (Stop)', 'AVWAP-3X S');
+          else if (Number.isFinite(ev.l3Val) && ev.price < ev.l3Val) closeAvwapCzfOpenTrade(h.sym, radarUsdMFill(h.sym,avwapQuotes.get(PusulaAvwap3xSim.key(h.sym)),openRow.side,false), 'Kapanış < #3 Lowest AVWAP (Stop)', 'AVWAP-3X S');
         }
       }
     }
@@ -40379,8 +40392,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         const av = h?.avwapSnap?.lastEval;
         if (!av || !Number.isFinite(av.price)) continue;
         const openRow = (state.trades || []).find(t => t && t.status === 'open' && t.botTag === 'AVWAP-CZF' && String(t.sym || '').toUpperCase() === String(h.sym || '').toUpperCase());
-        if (openRow && openRow.side === 'SHORT' && av.buySig) closeAvwapCzfOpenTrade(h.sym, av.price, 'İlk AL Sinyali');
-        else if (openRow && openRow.side === 'LONG' && av.sellSig) closeAvwapCzfOpenTrade(h.sym, av.price, 'İlk SAT Sinyali');
+        if (openRow && openRow.side === 'SHORT' && av.buySig) closeAvwapCzfOpenTrade(h.sym, radarUsdMFill(h.sym,avwapQuotes.get(PusulaAvwap3xSim.key(h.sym)),openRow.side,false), 'İlk AL Sinyali', 'AVWAP-CZF');
+        else if (openRow && openRow.side === 'LONG' && av.sellSig) closeAvwapCzfOpenTrade(h.sym, radarUsdMFill(h.sym,avwapQuotes.get(PusulaAvwap3xSim.key(h.sym)),openRow.side,false), 'İlk SAT Sinyali', 'AVWAP-CZF');
       }
     }
     if (al===mobileAvwap) {
@@ -40401,7 +40414,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         recordAiSignalLog(h.sym, al.name, ev);
         window.pcLogAlarmCenterEvent?.({
           sym: h.sym, tf: avwap3x ? PusulaAvwap3xSim.frameKey : (al.tf || curTf.k),
-          price: avwap3x ? trade.entry : (parsePriceNumber(ev?.rrPlan?.entry) || parsePriceNumber(h.priceStr)),
+          price: futures ? trade.entry : (parsePriceNumber(ev?.rrPlan?.entry) || parsePriceNumber(h.priceStr)),
           title: al.name || (al.bot || 'Bot Alarmı'),
           msg: `${al.bot ? PusulaAvwap3xSim.label(al.bot) + ' · ' : ''}${trade.side === 'SHORT' ? 'Short' : 'Long'} ${ev?.grade ? '['+ev.grade+'] ' : ''}${PusulaAvwap3xSim.label(al.name) || ''}`.trim(),
           group: (al.bot || al.aiEnabled) ? 'bot' : 'radar',
@@ -40412,15 +40425,15 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
             body: JSON.stringify({ alarm: al.name, bot: al.bot || null, sym: h.sym, tf: avwap3x ? PusulaAvwap3xSim.frameKey : al.tf, side: trade.side, grade: ev?.grade, at: Date.now() })
           }).catch(()=>{});
         }
-        const orderLabel = avwap3x ? `${trade.side} ${trade.avwap3xLeverage}x · Simülasyon girişi` : trade._orderType === 'add'
+        const orderLabel = futures ? `${trade.side} ${trade.avwap3xLeverage}x · Simülasyon girişi` : trade._orderType === 'add'
           ? `Ek ${trade.side === 'SHORT' ? 'Satış' : 'Alım'} Emri (${trade.buyCount}/${trade.maxBuys || 3})`
           : `${trade.side === 'SHORT' ? 'Short' : 'Long'} Giriş Emri Verildi`;
         const orderDesc = `${orderLabel} · ${al.desc || al.name || 'Bot'}`;
-        const notifyEv = avwap3x ? {...ev, rrPlan: {...ev.rrPlan, entry:trade.entry, entryStr:fmtAiPrice(trade.entry),
+        const notifyEv = futures ? {...ev, rrPlan: {...ev.rrPlan, entry:trade.entry, entryStr:fmtAiPrice(trade.entry),
           sl:trade.stop, slStr:fmtAiPrice(trade.stop), tp1:trade.tp1, tp1Str:trade.tp1==null?'—':fmtAiPrice(trade.tp1),
           rr:trade.tp1==null?'—':(Math.abs(trade.tp1-trade.entry)/Math.abs(trade.entry-trade.stop)).toFixed(2)}} : ev;
         broadcastAllDevicesAlarm(al.name,h.sym,orderDesc,notifyEv,`${trade.id}_b${trade.buyCount || 1}`,
-          {notify:al.notify || defaultAlarmNotification(),tf:trade.tf,price:trade.entry,simulationOnly:avwap3x});
+          {notify:al.notify || defaultAlarmNotification(),tf:trade.tf,price:trade.entry,simulationOnly:futures});
       }
     }
     if (al.hits.length > 0 && al.active) {
@@ -41469,7 +41482,10 @@ export default {
       parsePriceNumber(hit.signalClose ?? aiEv?.rrPlan?.entry), aiEv?.rrPlan, parsePriceNumber, now) : null;
     if (avwap3x && !fillPlan) return null;
 
-    let curPrice = fillPlan?.fill || parsePriceNumber(aiEv?.rrPlan?.entry)
+    const futures=radarUsdMBot(radarAl?.bot);
+    const paperFill=futures ? radarUsdMFill(sym,bookQuote,sideStr,true,now) : null;
+    if(futures && paperFill===null)return null;
+    let curPrice = fillPlan?.fill || paperFill || parsePriceNumber(aiEv?.rrPlan?.entry)
       || parsePriceNumber(hit.rrPlan?.entry)
       || parsePriceNumber(hit.priceStr)
       || parsePriceNumber(typeof T !== 'undefined' ? T[sym]?.p : NaN);
@@ -41487,7 +41503,8 @@ export default {
     const estAtr = (Number.isFinite(rrSl) && Math.abs(curPrice - rrSl) > 0) ? (Math.abs(curPrice - rrSl) / 1.5) : (curPrice * 0.015);
     const dec = curPrice < 1 ? 8 : 4;
 
-    const existingOpen = avwap3x ? null : state.journal.find(r => r && r.source === 'ai_sim' && r.botTag !== 'AVWAP-3X' && r.botTag !== 'CZF MTF' && r.botTag !== 'BOOTSTRAP 4S' && r.status === 'open' && normPairKey(r.sym) === normPairKey(sym) && (r.side || 'LONG') === sideStr);
+    const existingOpen = avwap3x ? null : state.journal.find(r => r && r.source === 'ai_sim' && r.botTag !== 'AVWAP-3X' && r.botTag !== 'CZF MTF' && r.botTag !== 'BOOTSTRAP 4S' &&
+      (futures ? r.botTag===radarAl.bot && radarUsdMRow(r) : !radarUsdMBot(r.botTag)) && r.status === 'open' && normPairKey(r.sym) === normPairKey(sym) && (r.side || 'LONG') === sideStr);
     if (existingOpen) {
       const curBuys = Number(existingOpen.buyCount || 1);
       if (curBuys >= MAX_AI_BUYS || !(conf >= 95)) {
@@ -41533,7 +41550,7 @@ export default {
       if (!Array.isArray(existingOpen.buyHistory)) {
         existingOpen.buyHistory = [{ price: existingOpen.entry, value: 100, at: existingOpen.entryAt || Date.now() }];
       }
-      existingOpen.buyHistory.push({ price: curPrice, value: ADD_NOTIONAL, qty: addQty, conf, at: Date.now() });
+      existingOpen.buyHistory.push({ price: curPrice, value: ADD_NOTIONAL, qty: addQty, conf, at: Date.now(), ...(futures ? {quote:avwap3xQuoteInfo(bookQuote)}:{}) });
       existingOpen.note = `AI ${sideStr} ${existingOpen.aiGrade} (%${conf}) · ${newBuyCount}/${MAX_AI_BUYS} İşlem · Ort:${fmtAiPrice(newAvgEntry)} · TP1:${fmtAiPrice(newTp1)} / TP2:${fmtAiPrice(newTp2)}`;
 
       saveState();
@@ -41564,13 +41581,14 @@ export default {
       botTag: radarAl?.bot ? radarAl.bot : (radarAl?.name ? String(radarAl.name).trim().slice(0, 10) : 'ARSI'),
       sym,
       ...(radarAl?.id ? {radarAlarmId:radarAl.id} : {}),
-      ...(radarAl?.exchange ? {testExchange:radarAl.exchange} : {}),
+      ...(futures ? {testExchange:'bnf'} : radarAl?.exchange ? {testExchange:radarAl.exchange} : {}),
       tf: avwap3x ? PusulaAvwap3xSim.frameKey : (hit?.autoTfK || radarAl?.tf || curTf?.k || '15d'),
       side: sideStr,
       status: 'open',
       reason: 'open',
       entry: curPrice,
-      entryAt: avwap3x ? now : Date.now(),
+      entryAt: futures ? now : Date.now(),
+      ...(futures ? {entryQuote:{...avwap3xQuoteInfo(bookQuote),bid:bookQuote.bid,ask:bookQuote.ask},signalPrice:parsePriceNumber(aiEv?.rrPlan?.entry)} : {}),
       ...(avwap3x ? {
         avwap3xEntryQuote: avwap3xQuoteInfo(bookQuote), avwap3xSignalPrice: parsePriceNumber(hit.signalClose ?? aiEv?.rrPlan?.entry),
         avwap3xLeverage: risk.x, avwap3xMargin: risk.margin, avwap3xMarginRemaining: risk.margin,
@@ -41600,7 +41618,7 @@ export default {
       pnl: 0,
       value: ADD_NOTIONAL,
       qty,
-      quote: 'USD',
+      quote: futures ? 'USDT' : 'USD',
       riskCash,
       tradeRisk,
       account,
@@ -41632,9 +41650,11 @@ export default {
       if (avwapOnly && !avwap3x) continue;
       const draining = row.source==='ai_sim' && radarAlarms.some(a=>a.botDraining && a.bot===botJournalTag(row));
       const czfMtf=['CZF MTF','BOOTSTRAP 4S'].includes(row.botTag);
-      const useBook=avwap3x || draining || czfMtf;
+      const futures=radarUsdMBot(botJournalTag(row));
+      if (futures&&!radarUsdMRow(row))continue;
+      const useBook=futures || draining || czfMtf;
       const bookQuote = useBook ? avwapQuotes.get(avwap3x ? sym : desktopBotQuoteSymbol(row)) : null;
-      let liveP = useBook ? PusulaAvwap3xSim.price(bookQuote, row.side, false, Date.now()) :
+      let liveP = futures ? radarUsdMFill(sym,bookQuote,row.side,false) : useBook ? PusulaAvwap3xSim.price(bookQuote, row.side, false, Date.now()) :
         parsePriceNumber(priceMap?.[sym]) || parsePriceNumber(typeof T !== 'undefined' ? T[sym]?.p : NaN);
       if (!useBook && !Number.isFinite(liveP) && typeof curSym !== 'undefined' && curSym && normPairKey(curSym.s) === normPairKey(sym) && Array.isArray(bars) && bars.length) {
         liveP = parsePriceNumber(bars[bars.length - 1]?.c);
@@ -41711,8 +41731,9 @@ export default {
         if (hitAvwapTp1) {
           const halfQty = qty * 0.5;
           const feeRate = Number.isFinite(row.avwapFeeFrac) ? row.avwapFeeFrac : 0.001;
-          const partFee = (row.tp1 * halfQty) * feeRate;
-          const partPnl = Number((calcPnl(row.tp1, halfQty) - partFee).toFixed(2));
+          const partFill = useBook ? liveP : row.tp1;
+          const partFee = (partFill * halfQty) * feeRate;
+          const partPnl = Number((calcPnl(partFill, halfQty) - partFee).toFixed(2));
           row.realizedPartialPnl = Number(((row.realizedPartialPnl || 0) + partPnl).toFixed(2));
           row.qty = qty - halfQty;
           row.value = Number((Number(row.value || 100) * 0.5).toFixed(2));
@@ -41780,6 +41801,7 @@ export default {
         row.reason = 'target';
         if (avwap3x) row.avwap3xExitQuote = avwap3xQuoteInfo(bookQuote);
         row.exit = fill;
+        if(futures)row.exitQuote={...avwap3xQuoteInfo(bookQuote),bid:bookQuote.bid,ask:bookQuote.ask};
         row.t = Date.now();
         row.pnl = Number(((row.realizedPartialPnl || 0) + remPnl).toFixed(2));
         changed = true;
@@ -41791,6 +41813,7 @@ export default {
         row.reason = 'stop';
         if (avwap3x) row.avwap3xExitQuote = avwap3xQuoteInfo(bookQuote);
         row.exit = fill;
+        if(futures)row.exitQuote={...avwap3xQuoteInfo(bookQuote),bid:bookQuote.bid,ask:bookQuote.ask};
         row.t = Date.now();
         row.pnl = Number(((row.realizedPartialPnl || 0) + remPnl).toFixed(2));
         changed = true;
@@ -41889,9 +41912,9 @@ export default {
     if (aiSimPricePollBusy) { if (force) aiSimPricePollAgain=true; return; }
     const ownRun=mobileAvwap, connection=avwapConnectionEpoch;
     const openRows = state.journal.filter(r => ownsSimRow(r) && r.status === 'open' && r.sym);
-    const activeAvwap=openRows.filter(r=>r.botTag==='AVWAP-3X');
+    const activeAvwap=openRows.filter(r=>r.botTag==='AVWAP-3X'&&radarUsdMRow(r));
     const draining = new Set(radarAlarms.filter(a=>a.botDraining).map(a=>a.bot));
-    const needsBook = r=>r.source==='ai_sim' && (['CZF MTF','BOOTSTRAP 4S'].includes(r.botTag) || draining.has(botJournalTag(r)));
+    const needsBook = r=>radarUsdMBot(botJournalTag(r)) || (r.source==='ai_sim' && draining.has(botJournalTag(r)));
     const liveSymbols=[...activeAvwap.map(r=>r.sym),...openRows.filter(needsBook).map(desktopBotQuoteSymbol)];
     const attempted=new Set(activeAvwap.map(r=>r.id));
     avwapRecovery.prune(activeAvwap);
@@ -41921,6 +41944,7 @@ export default {
       const quotes=await book;
       if (connection===avwapConnectionEpoch && navigator.onLine!==false && (!isAvwapPhone() || ownRun===mobileAvwap)) {
         updateAiSimJournalTrades(priceMap,quotes,false,attempted);
+        await closeBootstrapOnQuote(quotes);
         if (mobileAvwap && activeAvwap.length && !ownedAvwapPositions().some(row=>avwapRecovery.waiting(row,Date.now()))) avwap3xgStatus();
         if (mobileAvwap && !activeAvwap.length) avwap3xgStatus();
       }
@@ -41960,9 +41984,9 @@ export default {
     if (al.scanOnly) renderRadarAlarms();
     if (isAvwap3xBot) avwapLastScanStart.set(al, Date.now());
     const config = isAvwap3xBot ? (al.botSetupRisk || avwap3xgSettings()) : null;
-    const isDefaultAlarm=al.useAvwap3xgDefaults || String(al.id || '').startsWith('ral_avwap3xg_default_');
-    const exchange = isAvwap3xBot ? PusulaAvwapUniverse.forRadar(isDefaultAlarm ? '' : al.exchange,config.exchange) : al.exchange;
-    const quote = isAvwap3xBot ? avwap3xgQuote(al.quote) : al.quote || '';
+    const futures=radarUsdMBot(al.bot);
+    const exchange = futures ? 'bnf' : al.exchange;
+    const quote = futures ? 'USDT' : al.quote || '';
     const venue = scannerMarkets.find(([id]) => id === exchange) || scannerMarkets[0];
     const baseFrame = isAvwap3xBot ? avwap3xgFrame() : (ALL_TFS.find(tf => tf.k === al.tf) || curTf);
     const runEpoch = avwap3xgRunEpoch;
@@ -41986,7 +42010,7 @@ export default {
       const catalog = await radarMarkets(venue, al.listId || '');
       let markets;
       let eligible=null;
-      if (!isAvwap3xBot) markets=preFilterLiquidMarkets(catalog?.markets,quote,80);
+      if (!isAvwap3xBot) markets=preFilterLiquidMarkets(futures ? (catalog?.markets||[]).filter(m=>m.src==='bnf'&&PusulaAvwap3xSim.isUsdtPerpetual(m.s)) : catalog?.markets,quote,80);
       else {
         const candidates=PusulaAvwapUniverse.candidates(catalog?.markets,exchange,quote);
         const open=new Set((state.journal||[]).filter(r=>ownsSimRow(r) && r.status==='open' && r.botTag==='AVWAP-3X').map(r=>r.sym));
@@ -42021,7 +42045,7 @@ export default {
         if (isAvwap3xBot && (!avwap3xgAllowed() || runEpoch!==avwap3xgRunEpoch)) return null;
         const frame = baseFrame;
         const barCount = isAvwap3xBot ? 150 : 90;
-        const series = await loadMarketSeriesCached(market, frame, barCount, isAvwap3xBot);
+        const series = await loadMarketSeriesCached(market, frame, barCount, futures);
         if (!scanRunning() || !series?.bars?.length) return null;
         const last = latestConfirmedBarIndex(series.bars, frame);
         if (last < 2) return null;
@@ -42073,7 +42097,7 @@ export default {
           const tObj = ALL_TFS.find(x => x.k === tfK);
           if (!tObj) return closed;
           try {
-            const s2 = await loadMarketSeriesCached(market, tObj, 24, isAvwap3xBot);
+            const s2 = await loadMarketSeriesCached(market, tObj, 24, futures);
             if (s2?.bars?.length >= 3) {
               const li = latestConfirmedBarIndex(s2.bars, tObj);
               const cl = li >= 2 ? s2.bars.slice(0, li + 1) : s2.bars;
@@ -42214,8 +42238,8 @@ export default {
         if (++checked%10===0 && checked<markets.length) notice(`Bot taraması: ${checked}/${markets.length} parite kontrol edildi${scanSuffix}.`);
       }));
       if (isAvwap3xBot && !alive()) return;
-      const book = isAvwap3xBot && registeredSimAlarm(al) && al.active
-        ? await PusulaAvwap3xSim.readQuotes(hits.map(h => h.sym), avwap3xgBookJson, Date.now, {entryScan:true}) : undefined;
+      const book = futures && registeredSimAlarm(al) && al.active
+        ? await PusulaAvwap3xSim.readQuotes(hits.filter(Boolean).map(h=>PusulaAvwap3xSim.key(h.sym)).filter(PusulaAvwap3xSim.isUsdtPerpetual), avwap3xgBookJson, Date.now, {entryScan:true}) : undefined;
       if ((al.scanOnly ? scanRunning() : registeredSimAlarm(al)) && al.active && (!isAvwap3xBot || alive())) {
         applyRadarAlarmHits(al, hits, book);
         if (isAvwap3xBot && markets.length) {
@@ -42273,12 +42297,12 @@ export default {
       const existing = radarAlarms.find(a => a.bot === bot);
       const ex = $('#scBotSetupExchange'), list = $('#scBotSetupList'), tf = $('#scBotSetupTf');
       const bootstrap=bot==='BOOTSTRAP 4S',czfMtf=bot==='CZF MTF'||bootstrap;
-      fillSel(ex, scannerMarkets.filter(([id])=>!czfMtf||id==='bnf').map(([id,label])=>[id,label]));
-      ex.disabled=czfMtf;
+      fillSel(ex, scannerMarkets.filter(([id])=>!radarUsdMBot(bot)||id==='bnf').map(([id,label])=>[id,label]));
+      ex.disabled=radarUsdMBot(bot);
       fillSel(list, [['all','Tüm favoriler'],...(state.favLists||[]).map(l=>[l.id,l.name])]);
       fillSel(tf, czfMtf ? [['4h',bootstrap?'4 sa (Sabit)':'4 sa / 8 sa (Sabit)']] : bot==='AVWAP-3X' ? [[PusulaAvwap3xSim.frameKey,'30 dk (Sabit)']]
         : getFavTfCatalog().map(t=>[t.k,shortTf(t.k)]));
-      ex.value = czfMtf ? 'bnf' : existing?.exchange || (bot==='AVWAP-3X' ? avwap3xgForm().exchange || 'bnf' : 'bnf');
+      ex.value = radarUsdMBot(bot) ? 'bnf' : existing?.exchange || (bot==='AVWAP-3X' ? avwap3xgForm().exchange || 'bnf' : 'bnf');
       list.value = existing?.listId || '';
       const expectedTf = (czfMtf ? '4h' : bot==='AVWAP-3X' ? PusulaAvwap3xSim.frameKey : existing?.tf ||
         (bot==='FVG 4S' ? '4h' : bot==='AVWAP-CZF' ? '1h' : curTf?.k || '30d'));
@@ -42371,7 +42395,7 @@ export default {
     const listControl = bot ? $('#scBotSetupList') : elList;
     const tfControl = bot ? $('#scBotSetupTf') : elTf;
     const fixed=['CZF MTF','BOOTSTRAP 4S'].includes(bot);
-    const exVal = fixed ? 'bnf' : exControl.value, listRaw = listControl.value, tfVal = fixed ? '4h' : tfControl.value;
+    const exVal = radarUsdMBot(bot) ? 'bnf' : exControl.value, listRaw = listControl.value, tfVal = fixed ? '4h' : tfControl.value;
     if (bot && !exVal && !listRaw) {
       radarFormError('scNm','Bir borsa veya liste seçin.',exControl);
       return;
@@ -42928,17 +42952,16 @@ export default {
     const allowed=()=>al.active && registeredSimAlarm(al) && canScanSimAlarm(al) &&
       !isPhoneUI() && !botFlattening.has(key) && navigator.onLine!==false;
     if(!B||!A||!allowed()||al.exchange!=='bnf'||radarInFlight.has(al.id))return;
-    const now=Date.now(),end=Math.floor((now-10000)/B.M)*B.M,event=end-B.M;
-    const scanKey=al.id+'|'+end;
+    const now=Date.now(),event=Math.floor((now-10000)/B.H)*B.H;
+    const scanKey=al.id+'|'+event;
     if(bootstrapProcessed.has(scanKey))return;
     const owned=()=>desktopBotOpen(key).filter(r=>r.radarAlarmId===al.id);
     if(!al.openEnded&&al.expiresAt&&now>=al.expiresAt&&!al.botDraining){
-      if(!setDesktopBotDrain(key)||!owned().length)return;
+      setDesktopBotDrain(key);return;
     }
-    // A setup must have existed at the start of the entry candle. Do not open old signals after reconnect.
-    const canEnter=()=>!al.botDraining&&!al.expired&&event%B.H===0&&Number.isFinite(al.createdAt)&&
-      al.createdAt<=event&&Date.now()-end<=10*60000&&(al.openEnded||!al.expiresAt||Date.now()<al.expiresAt);
-    if(!owned().length&&!canEnter())return;
+    const canEnter=()=>!al.botDraining&&!al.expired&&Number.isFinite(al.createdAt)&&
+      al.createdAt<=event&&Date.now()-event<=10*60000&&(al.openEnded||!al.expiresAt||Date.now()<al.expiresAt);
+    if(!canEnter())return;
     radarInFlight.set(al.id,now);
     try{
       let pairs=[];
@@ -42952,68 +42975,85 @@ export default {
           pairs=pairs.filter(s=>ranks.has(s.slice(0,-2))).sort((a,b)=>ranks.get(b.slice(0,-2))-ranks.get(a.slice(0,-2))).slice(0,25);
         }
       }
-      const selected=new Set(pairs),symbols=[...new Set([...owned().map(r=>r.sym),...pairs])];
-      let successful=0;
-      await runWithConcurrency(symbols,4,async sym=>{
+      await runWithConcurrency(pairs,4,async sym=>{
         const pair=sym.slice(0,-2),tag='bootstrap4s_'+al.id+'_'+sym+'_'+event;
+        if(owned().some(r=>r.sym===sym)||state.journal.some(r=>r.id===tag))return;
         try{
-          const get=async(interval,start,stop,step)=>{
-            const params=new URLSearchParams({symbol:pair,interval,startTime:String(start),endTime:String(stop-1),limit:String((stop-start)/step)});
-            return A.bars(await binanceUsdMPublic('/klines?'+params,{validate:Array.isArray}),start,stop,step);
-          };
-          let row=owned().find(r=>r.sym===sym);
-          if(!row && canEnter() && selected.has(sym) && !state.journal.some(r=>r.id===tag)){
-            const [hist,bars]=await Promise.all([get('4h',event-B.LOOKBACK*B.H,event,B.H),get('30m',event,end,B.M)]);
-            const plan=B.plan(hist);
-            const equity=B.EQUITY+state.journal.filter(r=>r.source==='ai_sim'&&r.botTag===key&&r.radarAlarmId===al.id&&r.sym===sym&&r.status==='closed').reduce((sum,r)=>sum+(Number(r.pnl)||0),0);
-            const p=plan&&B.sizeAt(plan,bars[0].o,equity);
-            if(p&&allowed()&&canEnter()&&!owned().some(r=>r.sym===sym)&&!state.journal.some(r=>r.id===tag)){
-              row={id:tag,source:'ai_sim',runDevice:'desktop',botTag:key,testExchange:'bnf',radarAlarmId:al.id,sym,
-                side:p.side,tf:'4s',status:'open',reason:'open',entry:p.entry,entryAt:event,mark:p.entry,
-                stop:p.stop,target:p.target,bootstrapTimedAt:event+B.H*B.HORIZON,bootstrapAt:event,
-                pnl:0,value:p.entry*p.qty,qty:p.qty,quote:'USDT',avwapFeeFrac:B.FEE,note:'Bootstrap 4s · Binance USDⓈ-M · 30 dk mum simülasyonu'};
-              state.journal.unshift(row);
-              if(!saveState()){state.journal.splice(state.journal.indexOf(row),1);return;}
-            }
-          }
-          if(row&&allowed()&&Number.isSafeInteger(row.bootstrapAt)&&Number.isSafeInteger(row.bootstrapTimedAt)){
-            const stop=Math.min(end,row.bootstrapTimedAt),from=row.bootstrapAt;
-            if(stop>from){
-              const bars=await get('30m',from,stop,B.M);
-              const p={d:row.side==='LONG'?1:-1,stop:row.stop,target:row.target};
-              for(const b of bars){
-                const x=B.exitAt(p,b,b.t+B.M===row.bootstrapTimedAt);
-                if(!x)continue;
-                const rates=await getBootstrapFunding(pair,row.entryAt-8*3600000,b.t);
-                if(allowed()&&closeBotJournalTrade(sym,key,x.exit,x.reason,al.name,null,al,row.id,
-                  {at:b.t,funding:-p.d*row.qty*B.funding(rates,row.entryAt,b.t)}))successful++;
-                return;
-              }
-              if(allowed()&&row.status==='open'){
-                row.bootstrapAt=stop;
-                if(!saveState())row.bootstrapAt=from;
-              }
-            }
-          }
-          successful++;
-        }catch(_){/* No fallback to spot or estimated data. */}
+          const start=event-B.LOOKBACK*B.H;
+          const params=new URLSearchParams({symbol:pair,interval:'4h',startTime:String(start),endTime:String(event-1),limit:String(B.LOOKBACK)});
+          const hist=A.bars(await binanceUsdMPublic('/klines?'+params,{validate:Array.isArray}),start,event,B.H);
+          const plan=B.plan(hist);if(!plan)return;
+          // The scan is split into small batches. Reuse one current book snapshot across pairs.
+          return {sym,tag,plan};
+        }catch(_){return null;}
+      }).then(async results=>{
+        const candidates=results.filter(Boolean);
+        const quotes=await PusulaAvwap3xSim.readQuotes(candidates.map(r=>r.sym),avwap3xgBookJson,Date.now,{entryScan:true});
+        let missing=0;
+        for(const {sym,tag,plan} of candidates){
+          if(!allowed()||!canEnter()||owned().some(r=>r.sym===sym)||state.journal.some(r=>r.id===tag))continue;
+          const q=quotes.get(sym), at=Date.now(), fill=radarUsdMFill(sym,q,plan.side,true,at);
+          if(fill===null){missing++;continue;}
+          const equity=B.EQUITY+state.journal.filter(r=>r.source==='ai_sim'&&r.botTag===key&&r.radarAlarmId===al.id&&r.sym===sym&&r.status==='closed').reduce((sum,r)=>sum+(Number(r.pnl)||0),0);
+          const p=B.sizeAt(plan,fill,equity,{slippage:0});if(!p)continue;
+          const row={id:tag,source:'ai_sim',runDevice:'desktop',botTag:key,testExchange:'bnf',radarAlarmId:al.id,sym,
+            side:p.side,tf:'4s',status:'open',reason:'open',entry:p.entry,entryAt:at,entryQuote:avwap3xQuoteInfo(q),mark:p.entry,
+            stop:p.stop,target:p.target,bootstrapTimedAt:at+B.H*B.HORIZON,
+            pnl:0,value:p.entry*p.qty,qty:p.qty,quote:'USDT',avwapFeeFrac:B.FEE,note:'Bootstrap 4s · Binance USDⓈ-M anlık kotasyon · Test Et'};
+          state.journal.unshift(row);
+          if(!saveState()){state.journal.splice(state.journal.indexOf(row),1);missing++;}
+        }
+        if(!missing&&pairs.length){
+          if(bootstrapProcessed.size>100)bootstrapProcessed.clear();
+          bootstrapProcessed.set(scanKey,true);
+        }
+        if(allowed())botNotices.set(key,missing ? 'Vadeli kotasyon bekleniyor; eksik fiyatta işlem açılmadı.' :
+          pairs.length?'Test Et · '+pairs.length+' parite · Binance USDⓈ-M':'Binance vadeli parite listesi bulunamadı.');
       });
-      if(successful===symbols.length&&symbols.length) {
-        if(bootstrapProcessed.size>100)bootstrapProcessed.clear();
-        bootstrapProcessed.set(scanKey,true);
-      }
-      if(allowed())botNotices.set(key,symbols.length?
-        'Test Et · '+successful+'/'+symbols.length+' parite · 4 saat':'Binance vadeli parite listesi bulunamadı.');
       renderRadarOpenCounts();
       if(typeof renderJournal==='function')renderJournal();
     }catch(_){if(allowed())botNotices.set(key,'Binance vadeli veri alınamadı; eksik veride işlem yapılmadı.');}
     finally{radarInFlight.delete(al.id);finishDrainingBots();syncDesktopBotRows();}
   }
 
+  async function closeBootstrapOnQuote(quotes) {
+    const B=window.PusulaBootstrap4h,key='BOOTSTRAP 4S';
+    if(!B||botFlattening.has(key)||navigator.onLine===false)return;
+    const reason=(r,p,at)=>(r.side==='SHORT'?p>=r.stop:p<=r.stop)?'STOP':
+      (r.side==='SHORT'?p<=r.target:p>=r.target)?'TARGET':at>=r.bootstrapTimedAt?'TIME':null;
+    const exits=desktopBotOpen(key).filter(r=>radarUsdMRow(r)).filter(r=>{
+      const sym=PusulaAvwap3xSim.key(r.sym),at=Date.now(),p=radarUsdMFill(sym,quotes.get(sym),r.side,false,at);
+      return p!==null&&reason(r,p,at);
+    });
+    if(!exits.length)return;
+    const pending=await runWithConcurrency(exits,4,async row=>{
+      const at=Date.now(),sym=PusulaAvwap3xSim.key(row.sym);
+      const rates=await getBootstrapFunding(sym.slice(0,-2),row.entryAt-8*3600000,at).catch(()=>null);
+      return rates?{row,sym,rates,at}:null;
+    });
+    const ready=pending.filter(Boolean);
+    if(!ready.length||botFlattening.has(key)||navigator.onLine===false)return;
+    // Fetch again after funding I/O. Never close at a previously observed quote.
+    const book=await PusulaAvwap3xSim.readQuotes(ready.map(x=>x.sym),avwap3xgBookJson,Date.now,{entryScan:true});
+    for(const {row,sym,rates,at:fundingThrough} of ready){
+      if(row.status!=='open'||botFlattening.has(key)||navigator.onLine===false)continue;
+      const at=Date.now(),q=book.get(sym),p=radarUsdMFill(sym,q,row.side,false,at);
+      if(p===null)continue;
+      // Retry if a funding boundary was crossed during the last data fetch.
+      if(Math.floor(at/3600000)!==Math.floor(fundingThrough/3600000))continue;
+      const why=reason(row,p,at);if(!why)continue;
+      const al=radarAlarms.find(a=>a.id===row.radarAlarmId);
+      if(!al||!canScanSimAlarm(al))continue;
+      const funding=(row.side==='SHORT'?1:-1)*row.qty*B.funding(rates,row.entryAt,at);
+      closeBotJournalTrade(sym,key,p,why,al.name,q,al,row.id,{at,funding});
+    }
+  }
+
   const botNotices = new Map();
 
   function desktopBotOpen(key) {
-    return (state.journal || []).filter(r=>r.source==='ai_sim' && r.status==='open' && botJournalTag(r)===key);
+    return (state.journal || []).filter(r=>r.source==='ai_sim' && r.status==='open' && botJournalTag(r)===key &&
+      (!radarUsdMBot(key)||radarUsdMRow(r)));
   }
 
   function setDesktopBotDrain(key) {
@@ -43048,6 +43088,7 @@ export default {
     const sym=PusulaAvwap3xSim.key(r.sym);
     const linked=radarAlarms.find(a=>a.id===r.radarAlarmId || a.id===r.avwap3xAlarmId);
     const venue=r.testExchange || linked?.exchange || resolveSym(r.sym)?.src;
+    if(radarUsdMBot(botJournalTag(r)))return radarUsdMRow(r)?sym:'';
     return (venue==='bnf' && PusulaAvwap3xSim.isUsdtPerpetual(sym) || venue==='bn' && /^[A-Z0-9]{4,20}$/.test(sym)) ? sym : '';
   }
 
@@ -43104,9 +43145,9 @@ export default {
       if (!accountWorkspace.viewer() && navigator.onLine!==false) {
         for (const [i,staged] of current.entries()) {
           const row=desktopBotOpen(key).find(r=>r.id===staged.id);
-          const quote=quotes.get(symbols[i]);
+          let quote=quotes.get(symbols[i]);
           if (!row || !quote) continue;
-          const price=PusulaAvwap3xSim.price(quote,row.side,false,Date.now());
+          const price=radarUsdMBot(key) ? radarUsdMFill(symbols[i],quote,row.side,false) : PusulaAvwap3xSim.price(quote,row.side,false,Date.now());
           if (price===null) continue;
           const alarm=radarAlarms.find(a=>a.id===row.radarAlarmId || a.id===row.avwap3xAlarmId);
           let paper=null,fill=price;
@@ -43118,7 +43159,9 @@ export default {
             const bidAsk=fresh.get(symbols[i]);
             const last=bidAsk?.venue==='usd-m'?PusulaAvwap3xSim.price(bidAsk,row.side,false,Date.now()):null;
             if(last===null)continue;
-            fill=last*(1-d*B.SLIP);paper={at,funding:-d*row.qty*B.funding(rates,row.entryAt,at)};
+            const finalAt=Date.now();
+            if(Math.floor(finalAt/3600000)!==Math.floor(at/3600000))continue;
+            quote=bidAsk;fill=last;paper={at:finalAt,funding:-d*row.qty*B.funding(rates,row.entryAt,finalAt)};
           }
           if (closeBotJournalTrade(symbols[i],row.botTag,fill,'Bot işlemleri temizlendi',key,quote,alarm,row.id,paper)) closed++;
         }
@@ -43403,11 +43446,11 @@ export default {
       panel.prepend(foot);
       const current=radarAlarms.find(a=>a.bot===key);
       const ex=section.querySelector('.radar-row-ex'), list=section.querySelector('.radar-row-list'), tf=section.querySelector('.radar-row-tf');
-      fillSel(ex,scannerMarkets.filter(([id])=>!fixed||id==='bnf').map(([id,label])=>[id,label]));
-      ex.disabled=fixed;
+      fillSel(ex,scannerMarkets.filter(([id])=>!radarUsdMBot(key)||id==='bnf').map(([id,label])=>[id,label]));
+      ex.disabled=radarUsdMBot(key);
       fillSel(list,[['all','Tüm favoriler'],...(state.favLists||[]).map(l=>[l.id,l.name])]);
       fillSel(tf,fixed ? [['4h',bootstrap?'4 sa':'4 sa / 8 sa']] : key==='AVWAP-3X' ? [['30d','30 dk']] : getFavTfCatalog().map(t=>[t.k,shortTf(t.k)]));
-      ex.value=fixed ? 'bnf' : current?.exchange || (key==='AVWAP-3X' ? avwap3xgSettings().exchange : 'bnf');
+      ex.value=radarUsdMBot(key) ? 'bnf' : current?.exchange || (key==='AVWAP-3X' ? avwap3xgSettings().exchange : 'bnf');
       list.value=current?.listId || '';
       const tfKey=fixed?'4h':key==='AVWAP-3X'?'30d':current?.tf || (key==='FVG 4S'?'4h':key==='AVWAP-CZF'?'1h':curTf.k);
       if (![...tf.options].some(x=>x.value===tfKey)) tf.add(new Option(shortTf(tfKey),tfKey));
@@ -43516,7 +43559,8 @@ export default {
       const visibleLimit = Number(target.dataset.limit) || 25;
       const cols=['Parite','Zaman','Durum','Yön','Giriş','Çıkış'];
       const formattedPrice=value=>esc(Number.isFinite(value) && value>0 ? fmtAiPrice(value) : '—');
-      const html=matched.length ? `<table class="radar-bot-table" aria-label="Botun test işlemleri">
+      const legacySpot=matched.some(r=>r.status==='open'&&radarUsdMBot(key)&&!radarUsdMRow(r));
+      const html=matched.length ? `${legacySpot?'<p class="sc-ai-perf-sub">Eski Spot/başka piyasa kayıtları vadeli fiyattan güncellenmez.</p>':''}<table class="radar-bot-table" aria-label="Botun test işlemleri">
         <thead><tr>${cols.map(c=>'<th scope="col">'+c+'</th>').join('')}</tr></thead>
         <tbody>${matched.slice(0,visibleLimit).map(tr=>{
           const isOpen=tr.status==='open';

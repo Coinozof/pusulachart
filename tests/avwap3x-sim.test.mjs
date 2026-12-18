@@ -62,7 +62,7 @@ function harness(rows = [], viewer = false, risk, journalSize = 1000) {
     avwapPriceWatch:sim.createPriceWatch(), watchedAvwapSymbols:()=>rows.filter(r=>r.status==='open').map(r=>r.sym),
     window: {}, avwap3xgAllowed: () => true, avwap3xgSettings: () => sim.settings(risk), accountWorkspace: { viewer: () => viewer }, saveState() {}, getAiMinOpenConf: () => 90,
     isPhoneUI:()=>viewer, isAvwapPhone:()=>viewer, ownsSimRow:row=>row?.source==='ai_sim',
-    canScanSimAlarm:()=>!viewer, mobileAvwap:null, mobileCanRun:()=>false,
+    canScanSimAlarm:()=>!viewer, getFvg4sSettings:()=>({beEnabled:false}), mobileAvwap:null, mobileCanRun:()=>false,
     avwapRecovery:sim.createRecoveryWatch(), radarAlarms:[], botFlattening:new Set(),
     botJournalTag:row=>row.botTag, desktopBotQuoteSymbol:row=>row.sym,
     parsePriceNumber: asNumber, fmtAiPrice: String, normPairKey: raw => raw.replace(/\.P$/, ''),
@@ -71,7 +71,7 @@ function harness(rows = [], viewer = false, risk, journalSize = 1000) {
   const from = index.indexOf('  const avwap3xQuoteInfo = ');
   const to = index.indexOf('  // === İşlem Kapanışına Özel', from);
   assert.ok(from > 0 && to > from);
-  const qf=index.indexOf('  function avwapEntryQuality('), qe=index.indexOf('  // Top-K Ranking',qf);
+  const qf=index.indexOf('  function radarUsdMBot('), qe=index.indexOf('  // Top-K Ranking',qf);
   vm.runInNewContext(index.slice(qf,qe),env);
   vm.runInNewContext(index.slice(from, to), env);
   return env;
@@ -103,9 +103,10 @@ test('opening AVWAP-3X with a book quote and protecting it from cross-bot additi
   assert.equal(row.maxBuys, 1);
   assert.equal(row.avwap3xSignalPrice, 100);
   assert.equal(env.window.pcOpenAiSimTrade(hit, plan, { bot: 'AVWAP-3X' }, entryQuote()), null);
-  const other = env.window.pcOpenAiSimTrade(hit, plan, { bot: 'AVWAP-3X S' });
+  assert.equal(env.window.pcOpenAiSimTrade(hit, plan, {bot:'AVWAP-3X S'}),null);
+  const other = env.window.pcOpenAiSimTrade(hit, plan, { bot: 'AVWAP-3X S' },entryQuote());
   assert.equal(other.botTag, 'AVWAP-3X S');
-  assert.equal(other.entry, 100);
+  assert.equal(other.entry, 100.1);
   assert.equal(other.maxBuys, 3);
   assert.equal(row.buyCount, 1);
   assert.equal(harness([], true).window.pcOpenAiSimTrade(hit, plan, { bot: 'AVWAP-3X' }, entryQuote()), null);
@@ -348,4 +349,56 @@ test('entry scan waits up to eight seconds without loosening the exchange age or
   assert.equal((await check(8001,100,true,8000)).size,0);
   assert.equal((await check(2600,100,false,2500)).size,0);
   assert.equal((await check(1000,100,false,2500)).has('BTCUSDT.P'),true);
+});
+
+test('all legacy Radar bot entries and stops require a fresh USD-M quote on the correct side',()=>{
+ const tags=['ARSI','FVG 4S','AVWAP-CZF','AVWAP-CZF 2','AVWAP-CZF 3','AVWAP-3X S','AVWAP-2X'];
+ for(const bot of tags)for(const side of ['LONG','SHORT']){
+  const env=harness(),sym='BTCUSDT.P',hit={sym,signalClose:99,priceStr:'150'};
+  const rrPlan=side==='LONG'?{entry:99,sl:95,tp1:110,tp2:115}:{entry:99,sl:107,tp1:93,tp2:89};
+  const ev={decision:side==='LONG'?'AL':'SAT',confidence:95,rrPlan};
+  const open=q=>env.window.pcOpenAiSimTrade(hit,ev,{id:'fixture',bot,exchange:'bnf'},q);
+  assert.equal(open(null),null);
+  assert.equal(open(quote({venue:'spot'})),null);
+  assert.equal(open(quote({receivedAt:now-6000,exchangeAt:now-6000})),null);
+  const row=open(quote({bid:100,ask:101}));
+  assert.equal(row.entry,side==='LONG'?101:100,bot+side);
+  assert.equal(row.testExchange,'bnf');
+  assert.equal(row.signalPrice,99);
+  const close=side==='LONG'?93:108;
+  env.window.pcUpdateAiSimTrades({[sym]:close});
+  assert.equal(row.status,'open',bot+side);
+  const q=side==='LONG'?quote({bid:close,ask:94}):quote({bid:107,ask:close});
+  env.window.pcUpdateAiSimTrades({},new Map([[sym,q]]));
+  assert.equal(row.status,'closed',bot+side);
+  assert.equal(row.exit,close,bot+side);
+  assert.equal(row.exitQuote.venue,'usd-m');
+ }
+});
+
+test('archived real Binance book replay is optional and covers 12 actual pairs on both sides', {skip:!process.env.CZF_AUDIT_DIR},()=>{
+ const path=process.env.CZF_AUDIT_DIR;
+ const snap=JSON.parse(fs.readFileSync(path+'/futures-book.json'));
+ const spot=new Map(JSON.parse(fs.readFileSync(path+'/spot.json')).map(r=>[r.symbol,Number(r.price)]));
+ const pairs=['BTCUSDT','ETHUSDT','SOLUSDT','BNBUSDT','XRPUSDT','DOGEUSDT','ADAUSDT','AVAXUSDT','LINKUSDT','SUIUSDT','LTCUSDT','BCHUSDT'];
+ for(const p of pairs){
+  const r=snap.find(r=>r.symbol===p);assert.ok(r?.time>0);
+  const m=JSON.parse(fs.readFileSync(path+'/'+p+'.json')).at(-2);const candle=Number(m[4]);assert.ok(m[6]<r.time&&r.time-m[6]<120000);
+  const q={venue:'usd-m',bid:+r.bidPrice,ask:+r.askPrice,receivedAt:r.time,exchangeAt:r.time};
+  assert.ok(spot.get(p)<q.bid||spot.get(p)>q.ask,p);
+  for(const side of ['LONG','SHORT']){
+    const env=harness();env.clock.time=r.time;const sym=p+'.P';
+    const enter=side==='LONG'?q.ask:q.bid,exit=side==='LONG'?q.bid:q.ask;
+    const rrPlan={entry:candle,sl:enter*(side==='LONG'?.9:1.1),tp1:enter*(side==='LONG'?1.2:.8),tp2:enter*(side==='LONG'?1.3:.7)};
+    const row=env.window.pcOpenAiSimTrade({sym,signalClose:candle},{decision:side==='LONG'?'AL':'SAT',confidence:95,rrPlan},
+      {bot:'AVWAP-CZF 2',exchange:'bnf'},q);
+    assert.equal(row.entry,enter,p+side);
+    // Exercise the stop path deterministically at the captured executable price.
+    row.stop=exit;
+    env.window.pcUpdateAiSimTrades({[sym]:spot.get(p)});
+    assert.equal(row.status,'open');
+    env.window.pcUpdateAiSimTrades({},new Map([[sym,q]]));
+    assert.equal(row.exit,exit,p+side);
+  }
+ }
 });
