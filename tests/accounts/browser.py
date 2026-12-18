@@ -311,10 +311,18 @@ def cloud_workspace(browser, devices):
     phone.wait_for_function("window.workspaceTest && accountWorkspace.active() && !accountWorkspace.dirty()")
     desktop.context.set_offline(False)
     expect(desktop.locator('[data-cloud-sync=use-cloud]')).to_be_visible(timeout=23000)
+    # Seed the legacy record at the actual click, before the importer reads
+    # device storage. Journal order is unrelated and may change after a sync.
     desktop.evaluate("""() => {
-      const key=workspaceTest.CHART_STATE_STORAGE, raw=JSON.parse(localStorage.getItem(key));
-      raw.journal.push({...raw.journal[1],id:'conflict_import',sym:'BNBUSDT'});
-      localStorage.setItem(key,JSON.stringify(raw));
+      document.addEventListener('click',event=>{
+        if (!event.target.closest('[data-cloud-sync=import-test]')) return;
+        const key=workspaceTest.CHART_STATE_STORAGE, raw=JSON.parse(localStorage.getItem(key)||'{}');
+        const now=Date.now();
+        raw.journal=[...(raw.journal||[]),{id:'conflict_import',sym:'BNBUSDT',status:'closed',
+          botTag:'AVWAP-3X',source:'ai_sim',quote:'USD',side:'LONG',tf:'4s',
+          entry:100,exit:105,qty:1,value:100,entryAt:now-60000,t:now,pnl:5}];
+        localStorage.setItem(key,JSON.stringify(raw));
+      },{once:true,capture:true});
     }""")
     desktop.click('[data-cloud-sync=import-test]')
     expect(desktop.locator('#accountTestImportStatus')).to_contain_text('1 Test Et kaydı')
