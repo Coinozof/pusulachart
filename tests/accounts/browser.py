@@ -2092,6 +2092,8 @@ def radar_stop_and_clear_safety(browser):
     expect(mtf.locator("#czfMtfMobileDates")).to_be_visible()
     mtf.get_by_role("button",name="Tarihler").click()
     assert mtf.evaluate("(r)=>r.scrollWidth<=r.clientWidth+1")
+    page.set_viewport_size({"width":320,"height":750})
+    assert mtf.evaluate("(r)=>r.scrollWidth<=r.clientWidth+1")
     page.set_viewport_size({"width":1366,"height":900})
     bootstrap=page.locator('#scBotRows [data-radar-bot="BOOTSTRAP 4S"]')
     expect(bootstrap.locator(".radar-bot-action")).to_have_count(5)
