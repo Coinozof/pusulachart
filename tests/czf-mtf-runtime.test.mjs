@@ -26,8 +26,8 @@ function harness(){
    },
    botNotices:new Map(),renderRadarOpenCounts(){},finishDrainingBots(){},syncDesktopBotRows(){}
  };
- const scan=vm.runInNewContext(runtime+'\nscanCzfMtfPaper',sandbox);
- return {al,journal,seen,run:()=>scan(al), set:(n,s,r,c,h=[],f={lo2:true,hi2:true})=>{now=n;side=s;ref=r;close=c;history=h;flags=f;},path:r=>{entryRule=r;},offline:()=>{online=false;},quote:v=>{hasQuote=v;},closed:()=>closedCount};
+ const scan=vm.runInNewContext(runtime+'\nObject.assign(scanCzfMtfPaper,{cycle:czfMtfCycle,scanning:czfMtfScanning})',sandbox);
+ return {al,journal,seen,scan,run:()=>scan(al), set:(n,s,r,c,h=[],f={lo2:true,hi2:true})=>{now=n;side=s;ref=r;close=c;history=h;flags=f;},path:r=>{entryRule=r;},offline:()=>{online=false;},quote:v=>{hasQuote=v;},closed:()=>closedCount};
 }
 test('CZF MTF opens a simulated position once, leaves other bots alone, and drains only on a 4h close',async()=>{
  const t=harness();
@@ -73,4 +73,14 @@ test('CZF scans closed candles once and retries only the fresh quote within the 
  t.set(e+frame+20000,0,99,102);
  await t.run();
  assert.equal(t.seen.length,4);
+});
+
+test('CZF reports a valid signal when the open trade limit prevents entry',async()=>{
+ const t=harness();
+ t.al.botSetupStrategy={positionLimit:1};
+ t.journal.push({status:'open',botTag:'CZF MTF',sym:'ETHUSDT.P',source:'ai_sim'});
+ await t.run();
+ assert.equal(t.journal.length,1);
+ assert.equal(t.scan.cycle.get(t.al.id).signals.get('BTCUSDT.P').status,'İşlem sınırı dolu (1/1)');
+ assert.equal(t.scan.scanning.has(t.al.id),false);
 });

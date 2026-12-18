@@ -2044,6 +2044,8 @@ def radar_stop_and_clear_safety(browser):
     mtf.get_by_role("button",name="Bot Detayı").click()
     expect(mtf.locator("#czfMtfBotDetail")).to_be_visible()
     expect(mtf.locator("#czfMtfBotDetail")).to_contain_text("Takip ettiği pariteler")
+    expect(mtf.locator("#czfMtfBotDetail")).to_contain_text("Son taramada tespit edilen sinyaller")
+    expect(mtf.locator("[data-czf-radar]")).to_have_attribute("data-scanning","false")
     mtf.get_by_role("button",name="Bot Detayı").click()
     expect(mtf.locator("#czfMtfBotDetail")).not_to_be_visible()
     mtf.locator(".radar-bot-stop").click()
