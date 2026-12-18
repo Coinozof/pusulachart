@@ -111,7 +111,7 @@ function mount(host,load,getRules,market){
      all.push(...page);cursor=pageTo;
     }
     const aux=picks.length?await market.aux(sym,from,to,rules,signal):{}, opts={from,to,size,pair:sym,signal,rules,aux,code:item.code,pine:window.PusulaPine};
-    if(symbols.length===1&&!picks.length){reports.push({pair:sym,out:await api.backtest12(all,opts)});return;}
+    if(pair&&!picks.length){reports.push({pair:sym,out:await api.backtest12(all,opts)});return;}
     const data=await api.prepareBacktest(all,opts);
     prepared.push({pair:sym,opts,bars:data.bars.filter(b=>b.t>=from&&b.t%(rules.chart*api.H)===0).map(b=>({t:b.t,o:b.o})),history:data.history.filter(b=>b.t>=from-rules.chart*api.H),scores:data.scores});
    };
