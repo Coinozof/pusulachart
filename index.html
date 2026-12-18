@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="tr" data-theme="dark-basalt">
+<html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612172158">
+<meta name="pusula-release" content="202612180521">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -5337,6 +5337,56 @@ html[data-pc-glass] #scanProWrap :is(.radar-round.radar-gear,.condition-scan-ico
   html[data-pc-glass] {--pc-glass-chrome:var(--panel);--pc-glass-ambient:var(--bg);--pc-glass-card:var(--panel2);--pc-glass-control:var(--panel2)}
 }
 
+</style>
+<style id="pcMenuDesign">
+/* Opened menus only. No rule changes outer toolbars or opening geometry. */
+html[data-pc-menu-design] :is(.pop,.draw-flyout,.alert-pop,.indicator-style-popover,.ctx-menu,.float-dbar,#pcMobNewsStack,#pcMobToolsStack,#pcMobFavTfStack,#pcMobMktFilterPop,#pcMobSheet,.ord-kasa-menu,.soc-all-menu,.mobile-bottom-sheet, dialog,.modal, #pcSearchModal,.modal-bg > [role=dialog]) {
+ --pm-accent:#d7eba2;
+ --pm-edge:#d9edfd38;
+ --pm-glass:radial-gradient(ellipse at 8% 0%,#5c704b50,transparent 58%),linear-gradient(145deg,#283743f5,#111c28fa 72%);
+ --pm-button:linear-gradient(150deg,#f1f9ff1f,#dbe9ff08 62%,#0003);
+ --panel:#202d39;--panel2:#293745;--panel3:#34414e;--fg:#f1f5f9;--muted:#bdc9d4;--line:#bacde537;--accent:var(--pm-accent);--accent-ink:#152011;--hover:#283d48;--sel:#d5eda32c;
+ color:var(--fg);background:var(--pm-glass);border-color:var(--pm-edge);
+ box-shadow:inset 0 1px #f7fbff35,0 18px 45px #030a1475;
+ backdrop-filter:blur(16px) saturate(118%);
+}
+html[data-pc-menu-design] :is(.pop,.draw-flyout,.alert-pop,.indicator-style-popover,.ctx-menu,.float-dbar,#pcMobNewsStack,#pcMobToolsStack,#pcMobFavTfStack,#pcMobMktFilterPop,#pcMobSheet,.ord-kasa-menu,.soc-all-menu,.mobile-bottom-sheet,dialog,.modal,#pcSearchModal) :is(button:not(.solid), [role=menuitem]) {
+ border-radius:10px;border-color:var(--pm-edge);color:inherit;
+ background:var(--pm-button);box-shadow:inset 0 1px #fff2;
+ transition:background-color .19s ease,color .19s ease,box-shadow .19s ease,border-color .19s ease;
+}
+html[data-pc-menu-design] :is(.pop,.draw-flyout,.alert-pop,.indicator-style-popover,.ctx-menu,.float-dbar,#pcMobNewsStack,#pcMobToolsStack,#pcMobFavTfStack,#pcMobMktFilterPop,#pcMobSheet,.ord-kasa-menu,.soc-all-menu,.mobile-bottom-sheet,dialog,.modal,#pcSearchModal) :is(button:not(.solid),[role=menuitem]):is(:hover,.on,.active,[aria-selected=true],[aria-current=true],:focus-visible) {
+ background:color-mix(in srgb,var(--pm-accent) 19%,var(--panel));
+ border-color:color-mix(in srgb,var(--pm-accent) 60%,transparent);
+ box-shadow:inset 2px 0 var(--pm-accent),inset 0 1px #fff3;
+}
+html[data-pc-menu-design] :is(.pop,.draw-flyout, .alert-pop,.ctx-menu,.float-dbar,.ord-kasa-menu,.soc-all-menu,#pcSearchModal):not(.hidden) {animation:pc-menu-across .22s cubic-bezier(.2,.75,.25,1)}
+html[data-pc-menu-design] :is(dialog[open],.modal-bg:not(.hidden)>.modal) {animation:pc-menu-in .22s cubic-bezier(.2,.75,.25,1)}
+html[data-pc-menu-design] dialog[open].mobile-bottom-sheet {animation:pc-menu-up .25s cubic-bezier(.2,.75,.25,1)}
+html[data-pc-menu-design] :is(#rightPanel:not(.hidden),#dock:not(.collapsed) .dockbody) {
+ animation:pc-panel-fade .19s ease-out;
+ background:radial-gradient(ellipse at 8% 0%,#5d775137,transparent 56%),linear-gradient(145deg,#273743,#142130 75%);
+ color:#f3f7fb;--panel:#1c2b39;--panel2:#283849;--panel3:#344455;--fg:#f3f7fb;--muted:#b8c9d7;--line:#cadaea35;--accent:#d7eba2;--accent-ink:#152011;
+}
+html[data-pc-menu-design] :is(#rightPanel:not(.hidden),#dock:not(.collapsed) .dockbody) button:not(.radar-bot-action):not(.solid):is(:hover,:focus-visible,.on,.active) {
+ box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 48%,transparent);
+ transition:box-shadow .18s ease;
+}
+html[data-pc-menu-design] :is(#chartSetTabs,.mobile-bottom-head,.cs-hdr,.dock-tabbar) {transition:background-color .18s ease}
+html[data-pc-menu-design] :is(.mobile-bottom-sheet,dialog)::backdrop {background:#080f1a80}
+@keyframes pc-menu-across{from{translate:-7px 0;opacity:.48}to{translate:0 0;opacity:1}}
+@keyframes pc-menu-in{from{scale:.986;opacity:.48}to{scale:1;opacity:1}}
+@keyframes pc-menu-up{from{translate:0 11px;opacity:.48}to{translate:0 0;opacity:1}}
+@keyframes pc-panel-fade{from{opacity:.60}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){html[data-pc-menu-design] :is(dialog,.modal,.pop,.draw-flyout,.alert-pop,#rightPanel,#pcSearchModal,#dock .dockbody),html[data-pc-menu-design] :is(dialog,.modal,.pop,.draw-flyout,.alert-pop) button {animation:none!important;transition:none!important}}
+@media(prefers-reduced-transparency:reduce){html[data-pc-menu-design] :is(dialog,.modal,.pop,.draw-flyout,.alert-pop){--pm-glass:#202d39;backdrop-filter:none}}
+html[data-pc-menu-design] :is(#pcMobSheet,#pcMobToolsStack,#pcMobNewsStack,#pcMobFavTfStack,#pcMobMktFilterPop).open {animation:pc-menu-up .22s cubic-bezier(.2,.75,.25,1)}
+@supports (transition-behavior:allow-discrete) {
+ html[data-pc-menu-design] dialog {opacity:0;transition:opacity .16s ease,display .16s allow-discrete,overlay .16s allow-discrete}
+ html[data-pc-menu-design] dialog[open] {opacity:1}
+ @starting-style {html[data-pc-menu-design] dialog[open] {opacity:0}}
+}
+@media(prefers-reduced-motion:reduce){html[data-pc-menu-design] :is(#pcMobSheet,#pcMobToolsStack,#pcMobNewsStack,#pcMobFavTfStack,#pcMobMktFilterPop).open,html[data-pc-menu-design] dialog {animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
