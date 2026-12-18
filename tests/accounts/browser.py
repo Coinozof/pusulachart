@@ -2022,12 +2022,16 @@ def radar_stop_and_clear_safety(browser):
     expect(mtf.locator("#czfMtfRules")).not_to_be_visible()
     expect(mtf.locator("[data-czf-panel]")).to_be_visible()
     assert mtf.locator('[data-czf-panel] input[name="pair"]').count()==0
+    expect(mtf.locator("#czfMtfDateLabel")).to_have_text("Tarih Aralığı")
+    expect(mtf.locator(".czf-date-range .czf-date-chip svg")).to_have_count(2)
+    expect(mtf.get_by_label("Başlangıç tarihi (UTC)",exact=True)).to_be_enabled()
     assert mtf.locator('[data-czf-panel] button[type="submit"]').count()==0
     mtf.locator('[name="margin"]').fill("125")
     mtf.locator('[name="leverage"]').fill("3")
-    expect(mtf.locator("[data-czf-size]")).to_have_text("375,00 USDT")
+    expect(mtf.locator("[data-czf-size]")).to_have_text("$375")
+    expect(mtf.locator("[data-czf-size]")).to_have_attribute("title","375,00 USDT")
     mtf.locator('[name="leverage"]').fill("0")
-    expect(mtf.locator("[data-czf-size]")).to_have_text("0,00 USDT")
+    expect(mtf.locator("[data-czf-size]")).to_have_text("$0")
     mtf.locator(".radar-bot-backtest").click()
     expect(mtf.locator("[data-czf-status]")).to_contain_text("0× işlem büyüklüğünü sıfırlar")
     def czf_fixture(route):
