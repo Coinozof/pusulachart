@@ -42793,6 +42793,7 @@ export default {
     const next=radarAlarms.filter(a=>a.bot!==key);
     if (!saveRadarAlarms(next)) return false;
     radarAlarms=next;
+    if (typeof appStorage!=='undefined') appStorage.setItem('pusula_radar_desktop_cleared_v1:'+key,String(Date.now()));
     for (const setup of setups) {
       radarRescanPending.delete(setup.id);
       avwapRadarScanStates.delete(setup.id);
@@ -43185,12 +43186,9 @@ export default {
     for (const section of $('#scBotRows')?.querySelectorAll('[data-radar-bot]') || []) {
       const target=section.querySelector('.radar-bot-trades');
       const key=section.dataset.radarBot;
-      const setups=radarAlarms.filter(a=>a.bot===key);
-      const full=(groups.get(key) || []).filter(row=>{
-        if (row.status==='open' || row.source!=='ai_sim') return true;
-        const id=row.radarAlarmId || row.avwap3xAlarmId;
-        return id ? setups.some(a=>a.id===id) : setups.some(a=>!a.createdAt || Number(row.entryAt)>=a.createdAt);
-      });
+      const removedAt=Number(appStorage.getItem('pusula_radar_desktop_cleared_v1:'+key))||0;
+      const full=(groups.get(key) || []).filter(row=>row.status==='open'||row.source!=='ai_sim'||
+        !removedAt||Number(row.entryAt||row.t||0)>removedAt);
       const matched=full.sort((a,b)=>Number(b.status==='open')-Number(a.status==='open') || (+b.entryAt||0)-(+a.entryAt||0));
       const visibleLimit = Number(target.dataset.limit) || 25;
       const cols=['Parite','Zaman','Durum','Yön','Giriş','Çıkış'];
