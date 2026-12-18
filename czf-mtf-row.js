@@ -61,7 +61,7 @@ function mount(host,load,getRules,market){
   if(out.open)metric('Açık Pozisyon',(out.open.side===1?'Long':'Short')+' / '+usdt(out.unrealized));
   for(const t of [...out.trades].reverse()){
    const row=document.createElement('tr');
-   for(const value of [t.sym||pair,t.side===1?'Long':'Short',when(t.at),fmt(t.price),when(t.exitAt),fmt(t.exit),t.rule==='signal'?'AL/SAT':'#'+t.line+' AVWAP',t.reason,fmt(t.net)]){
+   for(const value of [t.sym||pair,t.side===1?'Long':'Short',when(t.at),fmt(t.price),when(t.exitAt),fmt(t.exit),(t.rule==='signal'?'AL/SAT':'#'+t.line+' AVWAP')+(Number.isFinite(t.qualityScore)?' · %'+fmt(t.qualityScore):''),t.reason,fmt(t.net)]){
     const td=document.createElement('td');td.textContent=value;row.append(td);
    }
    list.append(row);
@@ -94,26 +94,31 @@ function mount(host,load,getRules,market){
   try{
    if(rules.cap&&!pair)throw Error('Bu tarihler için doğrulanmış piyasa değeri sıralaması bağlı değil. Piyasa Değeri filtresini boş bırakarak test yapabilirsin.');
    const picks=api.activeFilters(rules), cleanPair=p=>p.replace(/\.P$/,'');
-   if(rules.filters.oi&&from-(103*rules.chart+2)*api.H<Date.now()-30*day)
-    throw Error('Open Interest taraması için seçilen aralık ve 103 dönemlik ısınma, Binance’in 30 günlük geçmişinde olmalı.');
    const symbols=pair?[pair+'.P']:await market.universe({list:selection?.list},signal);
    if(!symbols.length)throw Error('Seçimde geçerli Binance USDⓈ-M vadeli parite yok.');
    const item=window.PINE_CATALOG?.find(x=>x.id==='p_czf_vwap_mtf');
    if(!item?.code||!window.PusulaPine)throw Error('CZF MTF gösterge kodu yüklenemedi.');
    let done=0,next=0;const reports=[],prepared=[],missing=[];
+   const source=api.candleSpec(rules);
+
    const getSymbol=async symbol=>{
     const sym=cleanPair(symbol),all=[];let cursor=from-api.warmup(rules);
     while(cursor<to){
-     const pageTo=Math.min(cursor+1000*api.H,to);
+     const pageTo=Math.min(cursor+1000*source.step,to);
      signal.throwIfAborted();
-     const page=await load(sym,cursor,pageTo,signal);
-     if(!Array.isArray(page)||page.length!==(pageTo-cursor)/api.H)throw Error('Eksik saatlik Binance verisi.');
+     const page=await load(sym,cursor,pageTo,signal,source);
+     if(!Array.isArray(page)||page.length!==(pageTo-cursor)/source.step)throw Error('Eksik Binance mum verisi.');
      all.push(...page);cursor=pageTo;
     }
-    const aux=picks.length?await market.aux(sym,from,to,rules,signal):{}, opts={from,to,size,pair:sym,signal,rules,aux,code:item.code,pine:window.PusulaPine};
+    const aux=picks.length?await market.aux(sym,from,to,rules,signal):{};
+    if(rules.oiScorePercent&&!aux.oi&&typeof market.aux==='function'){
+     const opt=await market.aux(sym,from,to,rules,signal,true).catch(()=>null);
+     if(opt?.oi)aux.oi=opt.oi;
+    }
+    const opts={from,to,size,pair:sym,signal,rules,aux,code:item.code,pine:window.PusulaPine};
     if(pair&&!picks.length){reports.push({pair:sym,out:await api.backtest12(all,opts)});return;}
     const data=await api.prepareBacktest(all,opts);
-    prepared.push({pair:sym,opts,bars:data.bars.filter(b=>b.t>=from&&b.t%(rules.chart*api.H)===0).map(b=>({t:b.t,o:b.o})),history:data.history.filter(b=>b.t>=from-rules.chart*api.H),scores:data.scores});
+    prepared.push({pair:sym,opts,bars:data.bars.filter(b=>b.t>=from&&b.t%Math.round(rules.chart*api.H)===0).map(b=>({t:b.t,o:b.o})),history:data.history.filter(b=>b.t>=from-rules.chart*api.H),scores:data.scores});
    };
    const worker=async()=>{
     while(next<symbols.length){
