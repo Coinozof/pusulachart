@@ -163,7 +163,7 @@ function replay(selections,p,{from,to,size=100,fee=.001,positionLimit=50}){
   for(const r of list){
    lastPrice.set(r.pair,r.price);
    const q=opens.get(r.pair),reason=exit(r.prev,r.now,q,p.exit);
-   if(reason){const n=pnl(q,r.price);trades.push({...q,sym:r.pair,exitAt:at,exit:r.price,reason,net:n});net+=n;opens.delete(r.pair);}
+   if(reason){const n=pnl(q,r.price);trades.push({...q,sym:r.pair,exitAt:at,exit:r.price,reason,net:n,fees:fee*size*(1+r.price/q.price)});net+=n;opens.delete(r.pair);}
   }
   for(const r of list)if(opens.size<positionLimit&&!opens.has(r.pair)){
    const q=entry(r.prev,r.now,p);if(q)opens.set(r.pair,{...q,rule:q.via,at,price:r.price});
@@ -172,10 +172,27 @@ function replay(selections,p,{from,to,size=100,fee=.001,positionLimit=50}){
   for(const [s,q]of opens)mark+=pnl(q,lastPrice.get(s)??q.price);
   peak=Math.max(mark,peak);drawdown=Math.max(drawdown,peak-mark);
  }
- mark=net;for(const [s,q]of opens)mark+=pnl(q,latest.get(s)??q.price);
+ const openTrades=[...opens].map(([sym,q])=>{
+  const markPrice=latest.get(sym)??q.price;
+  return {...q,sym,markPrice,unrealized:pnl(q,markPrice)};
+ });
+ mark=net+openTrades.reduce((sum,t)=>sum+t.unrealized,0);
  drawdown=Math.max(drawdown,peak-mark);
- return {...group(trades),trades,openCount:opens.size,maxOpen,unrealized:mark-net,drawdown,long:group(trades.filter(x=>x.side===1)),short:group(trades.filter(x=>x.side===-1)),byRule:{signal:group(trades.filter(x=>x.rule==='signal')),line:group(trades.filter(x=>x.rule==='line'))}};
+ return {...group(trades),trades,openTrades,openCount:opens.size,maxOpen,unrealized:mark-net,drawdown,long:group(trades.filter(x=>x.side===1)),short:group(trades.filter(x=>x.side===-1)),byRule:{signal:group(trades.filter(x=>x.rule==='signal')),line:group(trades.filter(x=>x.rule==='line'))}};
 }
-return {kind,options,times,plans,valid,entry,exit,source,aggregate,checked,classify,study,replay};
+function tradeReport(out){
+ const data=[...out.trades.map(t=>({...t,status:'Kapandı'})),...(out.openTrades||[]).map(t=>({...t,status:'Açık'}))];
+ return data.sort((a,b)=>a.at-b.at||a.sym.localeCompare(b.sym)||((a.exitAt||0)-(b.exitAt||0)));
+}
+function csvReport(headers,rows){
+ const cell=x=>{
+  if(x==null)return '';
+  if(typeof x==='number')return Number.isFinite(x)?String(x).replace('.',','):'';
+  let s=String(x);if(/^[\s\uFEFF]*[=+@-]|^[\t\r\n]/u.test(s))s="'"+s;
+  return '"'+s.replace(/"/g,'""')+'"';
+ };
+ return '\uFEFF'+[headers,...rows].map(r=>r.map(cell).join(';')).join('\r\n')+'\r\n';
+}
+return {kind,options,times,plans,valid,entry,exit,source,aggregate,checked,classify,study,replay,tradeReport,csvReport};
 
 });

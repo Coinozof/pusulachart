@@ -80,33 +80,55 @@ function mount(host,box,getStudies,getFavorites,status){
 }
 function mountResults(card,onRerun,trigger){
  const p=document.createElement('section');p.id='czfRuleMatrixResults';p.className='czf-mtf-builder-results';p.hidden=true;p.setAttribute('aria-label','Seçili kuralın test sonucu');
- p.innerHTML='<div class="czf-auto-heading"><strong>Kurallar · Test sonuçları</strong> <button type="button" class="sc-ai-perf-btn" data-m-close>Kapat</button> <button type="button" class="sc-ai-perf-btn" data-m-rerun>Oto Testi Yeniden Çalıştır</button> <button type="button" class="sc-ai-perf-btn" data-m-dl>CSV</button></div>'+
-   '<p data-m-note></p><div class="czf-mtf-detail-scroll"><table class="czf-mtf-report-table"><thead><tr><th>Kural</th><th>Net USDT</th><th>Düşüş</th><th>İşlem</th><th>Açık K/Z</th></tr></thead><tbody></tbody></table></div>'+
-   '<button type="button" class="sc-ai-perf-btn" data-m-more>Sonraki 100</button>';
+ p.innerHTML='<div class="czf-auto-heading"><strong>Kurallar · Test sonuçları</strong> <button type="button" class="sc-ai-perf-btn" data-m-close>Kapat</button> <button type="button" class="sc-ai-perf-btn" data-m-rerun>Oto Testi Yeniden Çalıştır</button> <button type="button" class="sc-ai-perf-btn" data-m-dl>İşlemleri indir (CSV)</button></div>'+
+  '<p data-m-note></p><dl class="czf-rule-stats" data-m-stats></dl>'+
+  '<div class="czf-mtf-detail-scroll"><table class="czf-mtf-report-table"><thead><tr><th>Kural</th><th>Net USDT</th><th>En büyük zarar</th><th>En yüksek kâr</th><th>İşlem</th><th>Açık K/Z</th></tr></thead><tbody data-m-summary></tbody></table></div>'+
+  '<details open><summary>Parite kapsamı</summary><div class="czf-mtf-detail-scroll"><table class="czf-mtf-report-table" aria-label="Parite kapsamı"><thead><tr><th>Parite</th><th>Durum</th><th>Kapanan</th><th>Açık</th><th>Açıklama</th></tr></thead><tbody data-m-coverage></tbody></table></div></details>'+
+  '<h4>İşlem dökümü · giriş zamanına göre</h4><div class="czf-mtf-detail-scroll"><table class="czf-mtf-report-table" aria-label="Test işlem dökümü"><thead><tr><th>Parite</th><th>Yön</th><th>Durum</th><th>Giriş (UTC)</th><th>Giriş fiyatı</th><th>Çıkış (UTC)</th><th>Çıkış fiyatı</th><th>Giriş sinyali</th><th>Çıkış nedeni</th><th>Net USDT</th><th>Açık K/Z USDT</th></tr></thead><tbody data-m-trades></tbody></table></div>'+
+  '<button type="button" class="sc-ai-perf-btn" data-m-more>Sonraki 100 işlem</button>';
  card.append(p);
- let rows=[],take=100;
- function paint(){
-  const body=p.querySelector('tbody');body.replaceChildren();
-  for(const r of rows.slice(0,take)){
-   const tr=body.insertRow();
-   for(const v of [r.label,format(r.out.net),format(r.out.drawdown),r.out.n,format(r.out.unrealized)])tr.insertCell().textContent=String(v);
-  }
-  p.querySelector('[data-m-more]').hidden=take>=rows.length;
+ const q=s=>p.querySelector(s),dollars=x=>format(x)+' USDT',stamp=t=>Number.isFinite(t)?new Date(t).toISOString():'';
+ const heads=['Parite','Yön','Durum','Giriş (UTC)','Giriş fiyatı','Çıkış (UTC)','Çıkış fiyatı','Giriş sinyali','Çıkış nedeni','Net USDT','Açık K/Z USDT','Kural'];
+ let all=[],take=100,rule='';
+ const values=t=>[t.sym,t.side===1?'LONG':'SHORT',t.status,stamp(t.at),t.price,stamp(t.exitAt),t.exit,
+   t.rule==='signal'?'Gösterge sinyali':'#'+t.line+' AVWAP',t.reason,t.net,t.unrealized];
+ function addRow(body,arr){
+  const row=body.insertRow();for(const v of arr)row.insertCell().textContent=v==null?'—':String(v);
  }
- const state=(open)=>{p.hidden=!open;if(trigger){trigger.setAttribute('aria-controls',p.id);trigger.setAttribute('aria-expanded',String(open));}};
- p.querySelector('[data-m-close]').onclick=()=>{state(false);trigger?.focus();};
- p.querySelector('[data-m-rerun]').onclick=()=>onRerun?.();
- p.querySelector('[data-m-more]').onclick=()=>{take+=100;paint();};
- p.querySelector('[data-m-dl]').onclick=()=>{
-  if(!rows.length)return;
-  const data=rows.map(r=>[r.label,r.out.net,r.out.drawdown,r.out.n,r.out.unrealized]);
-  const text=[['Kural','Net USDT','Düşüş','İşlem','Açık K/Z'],...data].map(r=>r.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n');
-  const url=URL.createObjectURL(new Blob(['\ufeff'+text],{type:'text/csv;charset=utf-8'}));
-  const a=document.createElement('a');a.href=url;a.download='czf-mtf-kurallar.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ function metric(label,value){const wrapper=document.createElement('div'),term=document.createElement('dt'),v=document.createElement('dd');term.textContent=label;v.textContent=value;wrapper.append(term,v);q('[data-m-stats]').append(wrapper);}
+ function paint(){
+  const body=q('[data-m-trades]');body.replaceChildren();
+  for(const t of all.slice(0,take)){const a=values(t);addRow(body,a.map((v,i)=>typeof v==='number'&&i!==4&&i!==6?format(v):v));}
+  if(!all.length){const c=body.insertRow().insertCell();c.colSpan=11;c.textContent='Bu aralıkta açılan veya kapanan işlem yok.';}
+  q('[data-m-more]').hidden=take>=all.length;
+ }
+ const state=open=>{p.hidden=!open;if(trigger){trigger.setAttribute('aria-controls',p.id);trigger.setAttribute('aria-expanded',String(open));}};
+ q('[data-m-close]').onclick=()=>{state(false);trigger?.focus();};
+ p.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();state(false);trigger?.focus();}});
+ q('[data-m-rerun]').onclick=()=>onRerun?.();
+ q('[data-m-more]').onclick=()=>{take+=100;paint();};
+ q('[data-m-dl]').onclick=()=>{
+  if(!all.length)return;
+  const csv=matrix.csvReport(heads,all.map(t=>[...values(t),rule]));
+  const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  const a=document.createElement('a');a.href=url;a.download='czf-mtf-islemler.csv';a.hidden=true;document.body.append(a);
+  try{a.click();}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
  };
- return {has:()=>rows.length>0,hidden:()=>p.hidden,toggle:()=>state(p.hidden),
-  reset:()=>{rows=[];p.hidden=true;if(trigger){trigger.setAttribute('aria-controls',p.id);trigger.setAttribute('aria-expanded','false');}},
-  show:(r,note,auto)=>{rows=r;take=100;p.querySelector('[data-m-rerun]').hidden=!auto;p.querySelector('[data-m-note]').textContent=note;state(true);paint();}};
+ return {has:()=>Boolean(rule),toggle:()=>state(p.hidden),reset:()=>{all=[];rule='';state(false);},
+  show:(result,note,auto)=>{
+   const {label,out}=result.rows[0];rule=label;all=matrix.tradeReport(out);take=100;
+   q('[data-m-rerun]').hidden=!auto;q('[data-m-dl]').disabled=!all.length;q('[data-m-note]').textContent=note;
+   for(const key of ['summary','stats','coverage'])q('[data-m-'+key+']').replaceChildren();
+   let worst=null,best=null;
+   for(const t of out.trades){if(t.net<0&&(!worst||t.net<worst.net))worst=t;if(t.net>0&&(!best||t.net>best.net))best=t;}
+   const resultLabel=t=>t?dollars(t.net)+' · '+t.sym:'—';
+   addRow(q('[data-m-summary]'),[label,format(out.net),worst?format(worst.net):null,best?format(best.net):null,out.n,format(out.unrealized)]);
+   metric('Kazanma oranı',out.n?'%'+format(100*out.wins/out.n):'—');metric('Toplam net kâr / zarar',result.coverage?dollars(out.net):'—');
+   metric('En büyük zarar · tek işlem',resultLabel(worst));metric('En yüksek kâr · tek işlem',resultLabel(best));
+   metric('Kapanan işlem',String(out.n));metric('Dönem sonunda açık',String(out.openCount));metric('Açık kâr / zarar',result.coverage?dollars(out.unrealized):'—');
+   for(const c of result.roster)addRow(q('[data-m-coverage]'),[c.symbol,c.ok?'Test edildi':'Atlandı',c.closed,c.open,c.reason||'—']);
+   state(true);paint();
+  }};
 }
 async function execute({config,load,universe,pair,list,from,to,size,limit,signal,onProgress,pine}){
  const {plan,favorites,studies}=config;
@@ -115,8 +137,13 @@ async function execute({config,load,universe,pair,list,from,to,size,limit,signal
  const groups=candlePages(mins,from,to),byKey=new Map(studies.map(x=>[x.key,x]));
  const agenda=new Map([[plan.study+'|'+plan.chart,[byKey.get(plan.study),plan.chart]]]);
  if(plan.upper)agenda.set(plan.upperStudy+'|'+plan.upper,[byKey.get(plan.upperStudy),plan.upper]);
- const symbols=pair?[pair]:await universe({list},signal);if(!symbols.length)throw Error('Binance vadeli parite yok.');
- const prepared=[],skips=[];
+ const chosen=list||!pair?await universe({list},signal):[pair];
+ const symbols=[...new Set(Array.isArray(chosen)?chosen:chosen?.symbols||[])];
+ const roster=new Map();
+ for(const pair of symbols){const symbol=pair.replace(/\.P$/,'');roster.set(symbol,{symbol,ok:false,reason:'Test edilmedi.'});}
+ for(const c of chosen?.excluded||[])if(!roster.has(c.symbol))roster.set(c.symbol,{symbol:c.symbol,ok:false,reason:c.reason});
+ if(!roster.size)throw Error('Seçimde parite yok.');
+ const prepared=[];
  const pageCount=groups.reduce((n,g)=>n+Math.ceil((g.end-g.begin)/(1000*g.source.step)),0);
  for(let j=0;j<symbols.length;j++){
   signal.throwIfAborted();
@@ -138,17 +165,19 @@ async function execute({config,load,universe,pair,list,from,to,size,limit,signal
     signal.throwIfAborted();onProgress('Gösterge · '+(j+1)+' / '+symbols.length+' · '+s+' · '+(++studyIndex)+' / '+agenda.size);
     series.set(key,await matrix.study(rawByFrame.get(t),st,t,pine,s,cache));
    }
-   prepared.push({pair:s,series,bars:cache});
-  }catch(e){if(signal.aborted||symbols.length===1||e?.status===429||e?.status===418)throw e;skips.push(s+': '+e.message);}
+   prepared.push({pair:s,series,bars:cache});roster.set(s,{symbol:s,ok:true,closed:0,open:0});
+  }catch(e){if(signal.aborted||e?.status===429||e?.status===418)throw e;roster.set(s,{symbol:s,ok:false,reason:e?.message||'Mum verisi alınamadı.'});}
  }
- if(!prepared.length)throw Error('Tam verisi ve çalışır çıktısı olan parite yok. '+skips.slice(0,2).join('; '));
  signal.throwIfAborted();
  onProgress('Seçili kural hesaplanıyor');
  const p=plan,a=byKey.get(p.study),b=p.upperStudy?byKey.get(p.upperStudy):null;
  const nm=(id,k,v)=>matrix.options(id,k).find(x=>x[0]===v)?.[1]||v;
  const label=a.name+' '+p.chart+'dk · '+nm(a.id,'entry',p.entry)+' → '+nm(a.id,'exit',p.exit)+(b?' · Üst: '+b.name+' '+p.upper+'dk '+nm(b.id,'upper',p.condition):' · Üst yok');
  const out=matrix.replay(prepared,p,{from,to,size,positionLimit:limit});
- return {rows:[{label,out}],coverage:prepared.length,total:symbols.length,skips};
+ for(const t of out.trades)roster.get(t.sym).closed++;
+ for(const t of out.openTrades)roster.get(t.sym).open++;
+ const result=[...roster.values()];
+ return {rows:[{label,out}],roster:result,coverage:prepared.length,total:result.length,skips:result.filter(x=>!x.ok).map(x=>x.symbol+': '+x.reason)};
 }
 window.PusulaCzfRuleBuilder={mount,mountResults,execute};
 })();
