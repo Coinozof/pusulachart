@@ -2498,9 +2498,45 @@ def watchlist_provider_import(browser,devices):
         assert page.evaluate("workspaceTest.state.favLists.length")==before
         actual=page.evaluate("id=>workspaceTest.state.favLists.find(l=>l.id===id)",target)
         expected={"binance":["BTCUSDT.P","ETHUSDT.P"],"cap":["ETHUSDT.P","BTCUSDT.P"],"file":["BTCUSDT.P"]}
-        assert actual["name"]=="Boş hedef" and actual["pairs"]==expected[mode]
+        assert actual["name"]==("Kripto 1" if mode=="binance" else "Boş hedef") and actual["pairs"]==expected[mode]
         page.close()
     print("PASS Binance, CoinMarketCap and public CSV links preview and only fill the selected empty watchlist on approval")
+
+
+def watchlist_all_usdm_roundtrip(browser):
+    page=browser.new_page(viewport={"width":1366,"height":900},locale="tr-TR")
+    page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
+    page.route_web_socket("**/*",lambda ws:None)
+    instrument_chart(page)
+    headers={"access-control-allow-origin":"*"}
+    symbols=[{"symbol":f"COIN{i}USDT","baseAsset":f"COIN{i}","contractType":"PERPETUAL","quoteAsset":"USDT",
+              "status":"TRADING"} for i in range(552)]
+    symbols[0].update(symbol="牛来USDT",baseAsset="牛来")
+    symbols[1].update(symbol="BTCUSD1",baseAsset="BTC",quoteAsset="USD1")
+    symbols[2].update(symbol="ETHUSDT_270629",baseAsset="ETH",contractType="NEXT_QUARTER")
+    page.route(re.compile(r"https://(fapi|www)\.binance\.com/fapi/v1/exchangeInfo"),lambda r:r.fulfill(json={"symbols":symbols},headers=headers))
+    ranked=[{"symbol":a["symbol"],"quoteVolume":str(1000-i)} for i,a in enumerate(symbols)]
+    page.route(re.compile(r"https://(fapi|www)\.binance\.com/fapi/v1/ticker/24hr"),lambda r:r.fulfill(json=ranked,headers=headers))
+    page.goto(URL)
+    page.evaluate("""if(document.querySelector('#rightPanel').classList.contains('hidden')) document.querySelector('#btnWatch').click();
+        document.querySelector('#wlBtnLists').click();""")
+    previous=page.evaluate("workspaceTest.state.favLists.length")
+    page.get_by_role("button",name="Listeyi Al",exact=True).click()
+    page.get_by_role("button",name="Binance",exact=True).click()
+    expect(page.locator("#wlImportStatus")).to_contain_text("552 sembol · 12 liste")
+    expect(page.locator("#wlImportSplit")).to_be_checked()
+    assert page.evaluate("workspaceTest.state.favLists.length")==previous
+    page.locator("#wlImportSave").click()
+    after=page.evaluate(r"workspaceTest.state.favLists.filter(l=>/^Kripto \d+$/.test(l.name)).map(l=>[l.name,l.pairs])")
+    assert len(after)==12 and [len(pairs) for _,pairs in after]==[50]*11+[2]
+    all_pairs=[x for _,pairs in after for x in pairs]
+    assert len(set(all_pairs))==552 and {'牛来USDT.P','BTCUSD1.P','ETHUSDT_270629'}.issubset(all_pairs)
+    assert after[0][1][0]=='牛来USDT.P' and after[-1][1][-1]=='BTCUSD1.P'
+    page.reload()
+    assert page.evaluate(r"workspaceTest.state.favLists.filter(l=>/^Kripto \d+$/.test(l.name)).map(l=>[l.name,l.pairs])")==after
+    assert page.evaluate("workspaceTest.state.binanceContracts['牛来USDT.P'].src")=="bnf"
+    page.close()
+    print("PASS all 552 simulated active USD-M contracts in 50-symbol lists, no list count cap, order survives reload")
 
 
 def external_watchlist_import(browser,devices):
@@ -2620,6 +2656,7 @@ def run(browser, devices):
     czf_phone_management(browser, devices)
     external_watchlist_import(browser, devices)
     watchlist_provider_import(browser, devices)
+    watchlist_all_usdm_roundtrip(browser)
     custom_timeframe_persistence(browser, devices)
     radar_saved_bot_settings(browser)
     radar_stop_and_clear_safety(browser)

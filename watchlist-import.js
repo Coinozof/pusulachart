@@ -38,21 +38,35 @@
   if(/\.(?:csv|txt)$/i.test(p))return {key:'file',url:url.href};
   return null;
  }
+const validContractId=id=>typeof id==='string'&&/^[\p{L}\p{N}\p{M}_]{2,40}$/u.test(id);
  function activeUsdM(rows){
   if(!Array.isArray(rows))throw Error('Binance vadeli parite listesi alınamadı.');
-  return rows.filter(x=>x?.status==='TRADING'&&x.contractType==='PERPETUAL'&&x.quoteAsset==='USDT'&&
-   typeof x.symbol==='string'&&/^[A-Z0-9]{2,24}USDT$/.test(x.symbol)&&typeof x.baseAsset==='string');
+  const active=rows.filter(x=>x?.status==='TRADING');
+  if(active.some(x=>!validContractId(x.symbol)||typeof x.contractType!=='string'||!x.contractType||typeof x.quoteAsset!=='string'||
+    typeof x.baseAsset!=='string'))throw Error('Binance kataloğunda tanınmayan sözleşme var; hiçbir liste kaydedilmedi.');
+  return active;
  }
- function binancePicks(exchangeInfo,tickers,limit=25,pair=''){
+ const contractCode=x=>x.contractType.endsWith('PERPETUAL')?x.symbol+'.P':x.symbol;
+ function binancePicks(exchangeInfo,tickers,limit=Infinity,pair=''){
   const active=activeUsdM(exchangeInfo?.symbols);
-  if(pair)return active.some(x=>x.symbol===pair)?[pair+'.P']:[];
-  if(!Array.isArray(tickers))throw Error('Binance hacim verisi alınamadı.');
-  const rank=new Map(tickers.filter(x=>Number.isFinite(+x?.quoteVolume)&&+x.quoteVolume>0).map(x=>[x.symbol,+x.quoteVolume]));
-  return [...new Set(active.filter(a=>rank.has(a.symbol)).sort((a,b)=>rank.get(b.symbol)-rank.get(a.symbol)||
-   a.symbol.localeCompare(b.symbol)).map(a=>a.symbol+'.P'))].slice(0,Math.min(250,limit));
+  const index=new Map((Array.isArray(tickers)?tickers:[]).filter(x=>x&&typeof x.symbol==='string').map(x=>[x.symbol,x]));
+  const valid=x=>Number.isFinite(+x)&&+x>0;
+  const rate=asset=>{
+   if(asset==='USDT')return 1;
+   const direct=index.get(asset+'USDT')?.lastPrice,inverse=index.get('USDT'+asset)?.lastPrice;
+   return valid(direct)?+direct:valid(inverse)?1/(+inverse):0;
+  };
+  const normalized=x=>{
+   const volume=index.get(x.symbol)?.quoteVolume,factor=rate(x.quoteAsset);
+   return valid(volume)&&factor>0?+volume*factor:-1;
+  };
+  const bySymbol=new Map(active.map(x=>[x.symbol,x]));
+  if(pair)return bySymbol.has(pair)?[contractCode(bySymbol.get(pair))]:[];
+  return [...new Set([...bySymbol.values()].sort((a,b)=>normalized(b)-normalized(a)||
+   a.symbol.localeCompare(b.symbol,'en')).map(contractCode))].slice(0,limit);
  }
  function capPicks(exchangeInfo,ranked,limit=25){
-  const active=activeUsdM(exchangeInfo?.symbols);
+  const active=activeUsdM(exchangeInfo?.symbols).filter(x=>x.contractType==='PERPETUAL'&&x.quoteAsset==='USDT');
   if(!Array.isArray(ranked)||!ranked.length)throw Error('Piyasa değeri sıralaması alınamadı.');
   const groups=new Map(),counts=new Map(),seen=new Set();
   for(const r of active)groups.set(r.baseAsset,[...(groups.get(r.baseAsset)||[]),r.symbol]);
@@ -90,13 +104,13 @@
   const text=trim(raw).toUpperCase(), parts=text.split(':');
   if(parts.length>2)return null;
   const venue=parts.length===2?parts[0]:trim(exchange).toUpperCase(), code=parts.at(-1);
-  if(!/^[A-Z0-9][A-Z0-9.^=_-]{0,39}$/.test(code))return null;
   if(venue==='BINANCE'){
-   if(!/^[A-Z0-9]{2,24}(?:\.P|_PERP|_\d{6})?$/.test(code))return null;
-   if(!/(?:USDT|USDC|FDUSD|BUSD|USD|BTC|ETH|BNB|TRY|EUR)(?:\.P|_PERP|_\d{6})?$/.test(code))return null;
+   if(!/^[\p{L}\p{N}\p{M}]{2,40}(?:\.P|_PERP|_\d{6})?$/u.test(code))return null;
+   if(!/(?:USDT|USDC|USD1|FDUSD|BUSD|USD|BTC|ETH|BNB|TRY|EUR|U)(?:\.P|_PERP|_\d{6})?$/.test(code))return null;
    if(/USD\.P$/.test(code))return code.replace(/\.P$/,'_PERP');
    return code;
   }
+  if(!/^[A-Z0-9][A-Z0-9.^=_-]{0,39}$/.test(code))return null;
   if(venue==='BIST')return /^[A-Z]{1,12}(?:\.IS)?$/.test(code)?code.replace(/\.IS$/,'')+'.IS':null;
   if(us.has(venue))return /^[A-Z]{1,8}(?:[.-][A-Z])?$/.test(code)?code.replace('.','-'):null;
   return venue?null:code;
@@ -147,7 +161,7 @@
   else for(const row of csv(text,','))for(const token of row)for(const value of token.split(/[;\t]+/))add(value);
   return {pairs,sections,unsupported,duplicates};
  }
- function plan(parsed,rawName,{names=[],maxPairs=25,maxLists=10,split=false}={}){
+ function plan(parsed,rawName,{names=[],maxPairs=50,maxLists=Infinity,split=false,series=false}={}){
   if(parsed.unsupported.length)throw Error('Desteklenmeyen sembolleri düzeltmeden liste alınmadı.');
   const name=trim(rawName).slice(0,32);if(!name)throw Error('Yeni listeye bir ad ver.');
   if(!parsed.pairs.length)throw Error('Aktarılabilir sembol bulunamadı.');
@@ -156,12 +170,14 @@
   if(count>maxLists-names.length)throw Error(count+' yeni liste gerekiyor; yeterli boş liste yeri yok. Hiçbir kayıt değiştirilmedi.');
   const taken=new Set(names.map(nameKey));
   const getName=label=>{for(let i=1;;i++){const suffix=i>1?' ('+i+')':'';const val=label.slice(0,32-suffix.length)+suffix;if(!taken.has(nameKey(val))){taken.add(nameKey(val));return val}}};
+  let ordinal=1;
+  const nextSeries=()=>{let label;do{label=name+' '+ordinal++;}while(taken.has(nameKey(label)));taken.add(nameKey(label));return label;};
   return Array.from({length:count},(_,i)=>{
    const start=i*maxPairs,end=start+maxPairs, slice=parsed.sections.filter(s=>s.offset>=start&&s.offset<end).map(x=>({...x,offset:x.offset-start}));
    const prior=[...parsed.sections].reverse().find(s=>s.offset<start);
    if(prior&&slice[0]?.offset!==0)slice.unshift({name:prior.name,offset:0});
    const suffix=count>1?' '+(i+1)+'/'+count:'';
-   return {name:getName(name.slice(0,32-suffix.length)+suffix),pairs:parsed.pairs.slice(start,end),sections:slice};
+   return {name:series?nextSeries():getName(name.slice(0,32-suffix.length)+suffix),pairs:parsed.pairs.slice(start,end),sections:slice};
   });
  }
  return {parse,plan,symbol,tradingViewId,linkSource,binancePicks,capPicks,fileText,providerHosts,limit};

@@ -19,9 +19,9 @@ test('CSV identifies the symbol not prices, without changing unsupported source 
 test('large imports never silently trim, and opt-in split preserves all ordered symbols',()=>{
  const pairs=Array.from({length:27},(_,i)=>'ASSET'+i+'USDT.P');
  const d={pairs,sections:[{name:'İlk',offset:0},{name:'Son',offset:26}],unsupported:[]};
- assert.throws(()=>A.plan(d,'Kripto'),/en fazla 25/);
- assert.throws(()=>A.plan(d,'Kripto',{split:true,maxLists:1}),/yeterli boş/);
- const out=A.plan(d,'Kripto',{split:true,names:['Kripto 1/2']});
+ assert.throws(()=>A.plan(d,'Kripto',{maxPairs:25}),/en fazla 25/);
+ assert.throws(()=>A.plan(d,'Kripto',{split:true,maxPairs:25,maxLists:1}),/yeterli boş/);
+ const out=A.plan(d,'Kripto',{split:true,maxPairs:25,names:['Kripto 1/2']});
  assert.deepEqual(out.flatMap(x=>x.pairs),pairs);
  assert.deepEqual(out.map(x=>x.name),['Kripto 1/2 (2)','Kripto 2/2']);
  assert.deepEqual(out[1].sections,[{name:'İlk',offset:0},{name:'Son',offset:1}]);
@@ -47,9 +47,9 @@ test('one import URL recognizes official catalogs and public HTTPS data files wi
 });
 
 const instrument=(symbol,opts={})=>({symbol,baseAsset:symbol.replace(/USDT$/,''),status:'TRADING',contractType:'PERPETUAL',quoteAsset:'USDT',...opts});
-test('Binance catalog filters active USDT perpetuals and ranks with futures quote volume',()=>{
+test('Binance catalog includes all active USD-M types and sorts by comparable futures quote volume',()=>{
  const info={symbols:[instrument('BTCUSDT'),instrument('ETHUSDT'),instrument('OLDUSDT',{status:'BREAK'}),instrument('DELUSDT',{contractType:'CURRENT_QUARTER'}),instrument('SOLUSDC',{quoteAsset:'USDC'})]};
- assert.deepEqual(A.binancePicks(info,[{symbol:'BTCUSDT',quoteVolume:'8'},{symbol:'ETHUSDT',quoteVolume:'9'},{symbol:'OLDUSDT',quoteVolume:'1000'}]),['ETHUSDT.P','BTCUSDT.P']);
+ assert.deepEqual(A.binancePicks(info,[{symbol:'BTCUSDT',quoteVolume:'8'},{symbol:'ETHUSDT',quoteVolume:'9'},{symbol:'OLDUSDT',quoteVolume:'1000'}]),['ETHUSDT.P','BTCUSDT.P','DELUSDT','SOLUSDC.P']);
  assert.deepEqual(A.binancePicks(info,null,25,'BTCUSDT'),['BTCUSDT.P']);
  assert.deepEqual(A.binancePicks(info,null,25,'OLDUSDT'),[]);
 });
@@ -61,4 +61,22 @@ test('public export must be a bounded real CSV or TXT response',async()=>{
  assert.equal(await A.fileText(new Response('symbol\nBINANCE:BTCUSDT.P',{headers:{'content-type':'text/csv'}})),'symbol\nBINANCE:BTCUSDT.P');
  await assert.rejects(A.fileText(new Response('<html>login</html>',{headers:{'content-type':'text/html'}})),/doğrudan/);
  await assert.rejects(A.fileText(new Response('x'.repeat(A.limit+1))),/250 KB/);
+});
+
+
+test('50-symbol groups are unlimited, named sequentially, and preserve every active cross-currency contract',()=>{
+ const raw={symbols:Array.from({length:828},(_,i)=>instrument('T'+i+'USDT'))};
+ raw.symbols[3]=instrument('牛来USDT');
+ raw.symbols[7]=instrument('BTCUSD1',{quoteAsset:'USD1'});
+ raw.symbols[11]=instrument('ETHBTC',{quoteAsset:'BTC'});
+ const volumes=[{symbol:'T0USDT',quoteVolume:'1000'},{symbol:'ETHBTC',quoteVolume:'1',lastPrice:'0.05'},
+  {symbol:'BTCUSDT',lastPrice:'40000'},{symbol:'BTCUSD1',quoteVolume:'900000'}];
+ const picks=A.binancePicks(raw,volumes);
+ assert.deepEqual(picks.slice(0,2),['ETHBTC.P','T0USDT.P']);
+ const parsed=A.parse(picks.map(x=>'BINANCE:'+x).join('\n'));
+ assert.equal(parsed.unsupported.length,0);assert.equal(parsed.pairs.length,828);
+ const groups=A.plan(parsed,'Kripto',{split:true,series:true,names:['Kripto 1','Reading List']});
+ assert.equal(groups.length,17);assert.equal(groups[0].name,'Kripto 2');
+ assert.equal(groups.at(-1).pairs.length,28);assert.deepEqual(groups.flatMap(x=>x.pairs),picks);
+ assert.throws(()=>A.plan(parsed,'Kripto',{split:false}),/en fazla 50/);
 });
