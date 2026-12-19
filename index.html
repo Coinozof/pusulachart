@@ -3031,6 +3031,9 @@ body:has(#wlDD[data-watch-card=columns]:not(.hidden)) #card-watch.watch-menu-ope
 #wlDD .wl-ref-form{padding:8px;border-radius:8px;background:color-mix(in srgb,var(--fg) 6%,var(--bg))}
 #wlDD .wl-ref-confirm{background:color-mix(in srgb,var(--down) 22%,transparent);flex-wrap:wrap;justify-content:flex-end}
 #wlDD .wl-ref-confirm span{flex-basis:100%}
+#wlDD .wl-bulk-check{display:grid;place-items:center;min-width:28px;min-height:24px;cursor:pointer}
+#wlDD .wl-bulk-footer{position:sticky;bottom:0;z-index:1;background:var(--bg);padding:6px 4px}
+#wlDD .wl-bulk-footer [data-watch-action=bulk-delete]{color:var(--down)}
 #wlDD .wl-delete-pop{position:fixed;inset:auto;margin:0;width:min(208px,calc(100vw - 16px));box-sizing:border-box;z-index:10001;padding:8px;border:1px solid color-mix(in srgb,var(--down) 38%,var(--bg));background:var(--bg);color:var(--fg);box-shadow:0 5px 20px #0006;font:inherit}
 #wlDD .wl-delete-pop:not(:popover-open){display:none}
 #wlDD .wl-delete-pop strong,#wlDD .wl-delete-pop span{flex-basis:100%;overflow-wrap:anywhere}
@@ -25069,7 +25072,7 @@ const watchTrash=watchIcon('M4 6h16M9 6V4h6v2M6 6l1 14h10l1-14M10 10v6m4-6v6');
 function watchRefHead(label) { return '<div class="wl-ref-head"><span>'+label+'</span>'+watchRefButton('close','Kapat','×')+'</div>'; }
 function watchListMenu() {
   if(watchListEdit?.type==='import')return watchImportMenu();
-  const active=watchActiveList();
+  const active=watchActiveList(),bulk=watchListEdit?.type==='bulk-delete'?watchListEdit:null;
   const idAttr=id=>'data-watch-id="'+esc(id)+'"';
   const unit=(id,action,label,icon,extra='')=>watchRefButton(action,label,icon,idAttr(id)+' '+extra);
   const rows=state.favLists.map(list=>{
@@ -25080,19 +25083,23 @@ function watchListMenu() {
       ${unit(id,'alarm','Listedeki paritelere alarm kur',watchIcon('M12 3a6 6 0 0 0-6 6v4l-2 3h16l-2-3V9a6 6 0 0 0-6-6Zm-2 16h4'))}
       ${unit(id,'rename','Liste adını düzenle',watchIcon('m4 16 12-12 4 4L8 20H4zM14 6l4 4'))}
       ${unit(id,'section','Listeye bölüm ekle',watchAddIcon)}
-      ${unit(id,'delete','Listeyi sil',watchTrash,'aria-haspopup="dialog" aria-expanded="false"')}
+      ${bulk?`<label class="wl-bulk-check"><input type="checkbox" data-watch-bulk-id="${esc(id)}" aria-label="${esc(list.name)} listesini silmek için seç" ${bulk.ids.has(id)?'checked':''}></label>`:unit(id,'delete','Listeyi sil',watchTrash,'aria-haspopup="dialog" aria-expanded="false"')}
     </div>`;
   }).join('');
   let edit='';
-  if (watchListEdit && watchListEdit.type!=='delete') {
+  if (watchListEdit && !['delete','bulk-delete'].includes(watchListEdit.type)) {
     const {type,list}=watchListEdit;
     const label={create:'Yeni boş liste',rename:'Liste adını düzenle',section:'Yeni bölüm'}[type];
     edit=`<form id="wlRefEdit" class="wl-ref-form"><input id="wlRefName" class="inp" type="text" maxlength="32" required placeholder="${label}" aria-label="${label}" value="${type==='rename'?esc(list.name):''}"><button class="btn solid wl-ref-primary" type="submit">${type==='create'?'Oluştur':'Kaydet'}</button>${watchRefButton('cancel','Vazgeç','×')}</form>`;
   }
   return watchRefHead('İzleme Listeleri')+(rows||'<p class="wl-note">Kayıtlı liste yok.</p>')+edit+
-    '<div class="wl-ref-footer">'+watchRefButton('import','Listeyi Al',WATCH_REF_FOLDER+'<span>Listeyi Al</span>','')+
-    watchRefButton('create','Liste ekle',WATCH_REF_CREATE)+
-    (active?unit(active.id,'delete-footer','Seçili listeyi sil',WATCH_REF_TRASH,'aria-haspopup="dialog" aria-expanded="false"'):'')+'</div>';
+    (bulk?'<div class="wl-ref-footer wl-bulk-footer">'+
+      watchRefButton('bulk-cancel','Vazgeç','Vazgeç')+
+      '<small id="wlBulkCount" role="status">'+bulk.ids.size+' seçili</small>'+
+      watchRefButton('bulk-delete','İşaretli listeleri sil',WATCH_REF_TRASH,'aria-pressed="true"')+'</div>':
+      '<div class="wl-ref-footer">'+watchRefButton('import','Listeyi Al',WATCH_REF_FOLDER+'<span>Listeyi Al</span>','')+
+      watchRefButton('create','Liste ekle',WATCH_REF_CREATE)+
+      (state.favLists.length?watchRefButton('bulk-delete','Toplu liste silme',WATCH_REF_TRASH,'aria-pressed="false"'):'')+'</div>');
 }
 function watchImportMenu(){
   const draft=watchListEdit,target=draft.targetId&&state.favLists.find(l=>l.id===draft.targetId),api=window.PusulaWatchlistImport;
@@ -25484,21 +25491,31 @@ function applyWatchListEdit(name) {
     const sections=state.watchSections ||= {};
     (sections[list.id] ||= []).push({name,offset:list.pairs.length});
   } else if (type==='delete') {
-    if (accountWorkspace.viewer()) { toast('Bu cihazda izleme listesi değiştirilemiyor.'); return; }
-    const before={favLists:state.favLists,wlHiddenLists:state.wlHiddenLists,wlSort:state.wlSort,watchSections:state.watchSections,watchActiveId:state.watchActiveId};
-    const id=list.id;
-    if(!before.favLists.some(entry=>entry.id===id)){watchListEdit=null;watchRefreshMenu();return;}
-    state.favLists=before.favLists.filter(entry=>entry.id!==id);
-    state.wlHiddenLists=before.wlHiddenLists.filter(key=>key!==id);
-    state.wlSort={...before.wlSort};delete state.wlSort[id];
-    state.watchSections={...before.watchSections};delete state.watchSections[id];
-    if(state.watchActiveId===id)state.watchActiveId=state.favLists[0]?.id||null;
-    if(!saveState()){Object.assign(state,before);toast('Liste silinemedi; mevcut listeler korundu.');return;}
-    watchListEdit=null;renderFavBar();renderWatchlist();watchRefreshMenu();refreshWlMetrics();
-    toast('“'+list.name+'” listesi silindi.');return;
+    removeWatchLists(new Set([list.id]));return;
   }
   watchListEdit=null;
   saveState(); renderFavBar(); renderWatchlist(); watchRefreshMenu();
+}
+function removeWatchLists(ids){
+  if(accountWorkspace.viewer()){toast('Bu cihazda izleme listesi değiştirilemiyor.');return;}
+  const removed=state.favLists.filter(entry=>ids.has(entry.id));
+  if(!removed.length){toast('Silmek için en az bir liste seç.');return;}
+  const before={favLists:state.favLists,wlHiddenLists:state.wlHiddenLists,wlSort:state.wlSort,watchSections:state.watchSections,watchActiveId:state.watchActiveId};
+  const remove=new Set(removed.map(entry=>entry.id));
+  state.favLists=before.favLists.filter(entry=>!remove.has(entry.id));
+  state.wlHiddenLists=before.wlHiddenLists.filter(key=>!remove.has(key));
+  state.wlSort={...before.wlSort};state.watchSections={...before.watchSections};
+  for(const id of remove){delete state.wlSort[id];delete state.watchSections[id];}
+  if(remove.has(state.watchActiveId))state.watchActiveId=state.favLists[0]?.id||null;
+  if(!saveState()){Object.assign(state,before);toast('Listeler silinemedi; mevcut listeler korundu.');return;}
+  closeWatchDeletePopup();
+  const scroll=wlDD.scrollTop;watchListEdit=null;
+  renderFavBar();renderWatchlist();watchRefreshMenu();wlDD.scrollTop=scroll;refreshWlMetrics();
+  toast(removed.length===1?'“'+removed[0].name+'” listesi silindi.':removed.length+' liste silindi.');
+}
+function refreshWatchBulkMode(){
+  const scroll=wlDD.scrollTop;watchRefreshMenu();wlDD.scrollTop=scroll;
+  wlDD.querySelector('[data-watch-action=bulk-delete]')?.focus({preventScroll:true});
 }
 function closeWatchDeletePopup(restoreFocus=false){
   if(watchListEdit?.type!=='delete')return;
@@ -25553,7 +25570,15 @@ function dispatchWatchRefAction(event) {
     saveState(); wlCloseDD(); renderWatchlist(); refreshWlMetrics(); return;
   }
   if (action==='start-list') { wlOpenDD('lists',$('#wlBtnLists')); watchListEdit={type:'create'}; watchRefreshMenu(true); return; }
-  if ((action==='delete'||action==='delete-footer')&&list) {
+  if(action==='bulk-delete'){
+    if(accountWorkspace.viewer()){toast('Bu cihazda izleme listesi değiştirilemiyor.');return;}
+    if(watchListEdit?.type==='bulk-delete'){removeWatchLists(watchListEdit.ids);return;}
+    closeWatchDeletePopup();watchListEdit={type:'bulk-delete',ids:new Set()};refreshWatchBulkMode();return;
+  }
+  if(action==='bulk-cancel'&&watchListEdit?.type==='bulk-delete'){
+    watchListEdit=null;refreshWatchBulkMode();return;
+  }
+  if (action==='delete'&&list) {
     if (accountWorkspace.viewer()) { toast('Bu cihazda izleme listesi değiştirilemiyor.'); return; }
     openWatchDeletePopup(button,list);
     return;
@@ -25682,6 +25707,12 @@ wlDD.addEventListener('input',event=>{
   $('#wlImportStatus').textContent='Değişiklikleri görmek için Önizle’ye bas.';
 });
 wlDD.addEventListener('change',async event=>{
+  if(event.target.hasAttribute('data-watch-bulk-id')&&watchListEdit?.type==='bulk-delete'){
+    const id=event.target.dataset.watchBulkId,ids=watchListEdit.ids;
+    if(event.target.checked)ids.add(id);else ids.delete(id);
+    $('#wlBulkCount').textContent=ids.size+' seçili';
+    return;
+  }
   if(event.target.id!=='wlImportFile'||watchListEdit?.type!=='import')return;
   const file=event.target.files?.[0],draft=watchListEdit;
   if(!file)return;
@@ -25707,6 +25738,7 @@ wlDD.addEventListener('submit',event=>{
 document.addEventListener('keydown',event=>{
   if (event.key==='Escape' && wlDDKind && !event.defaultPrevented) {
     if(watchListEdit?.type==='delete'){event.preventDefault();closeWatchDeletePopup(true);return;}
+    if(watchListEdit?.type==='bulk-delete'){event.preventDefault();watchListEdit=null;refreshWatchBulkMode();return;}
     const trigger=wlMenuButtons.find(button=>button.getAttribute('aria-expanded')==='true');
     wlCloseDD(); trigger?.focus();
   }

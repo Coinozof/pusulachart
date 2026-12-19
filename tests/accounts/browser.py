@@ -2546,14 +2546,29 @@ def watchlist_delete_popup(browser,devices):
         expect(row).to_have_count(0)
         assert page.evaluate("workspaceTest.state.favLists.length")==16
         assert page.evaluate("workspaceTest.state.watchActiveId")=="fixture_1"
-        menu.get_by_role("button",name="Seçili listeyi sil").click()
-        expect(box).to_contain_text("Deneme 1")
-        box.get_by_role("button",name="Hayır").click()
-        page.reload()
+        menu.get_by_role("button",name="Toplu liste silme").click()
+        expect(menu.locator("[data-watch-bulk-id]")).to_have_count(16)
+        expect(menu.locator("[data-watch-action=delete]")).to_have_count(0)
+        bulk=menu.get_by_role("button",name="İşaretli listeleri sil")
+        bulk.click()
         assert page.evaluate("workspaceTest.state.favLists.length")==16
-        assert page.evaluate("workspaceTest.state.favLists[0].id")=="fixture_1"
+        menu.locator('[data-watch-bulk-id="fixture_1"]').check()
+        menu.locator('[data-watch-bulk-id="fixture_4"]').check()
+        expect(menu.locator("#wlBulkCount")).to_have_text("2 seçili")
+        menu.get_by_role("button",name="Vazgeç").click()
+        assert page.evaluate("workspaceTest.state.favLists.length")==16
+        menu.get_by_role("button",name="Toplu liste silme").click()
+        expect(menu.locator("#wlBulkCount")).to_have_text("0 seçili")
+        menu.locator('[data-watch-bulk-id="fixture_1"]').check()
+        menu.locator('[data-watch-bulk-id="fixture_4"]').check()
+        bulk.click()
+        assert page.evaluate("workspaceTest.state.favLists.length")==14
+        assert page.evaluate("workspaceTest.state.favLists.some(l=>['fixture_1','fixture_4'].includes(l.id))")==False
+        page.reload()
+        assert page.evaluate("workspaceTest.state.favLists.length")==14
+        assert page.evaluate("workspaceTest.state.favLists[0].id")=="fixture_2"
         page.close()
-    print("PASS anchored popup confirmation, cancel, exact watchlist deletion and reload on desktop and phone")
+    print("PASS single confirmation and exact bulk deletion, cancellation, and reload on desktop and phone")
 
 
 def watchlist_provider_import(browser,devices):
