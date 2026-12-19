@@ -92,7 +92,7 @@ function mount(host,load,getRules,market){
  form.addEventListener('submit',async e=>{
   e.preventDefault();if(controller)return;
   list.replaceChildren();metrics.replaceChildren();summary.hidden=true;setDetail(false);exportReport?.reset();
-  const selection=getRules?.(),rules={...api.settings(selection),...api.timeframe(selection),...api.scanSettings(selection)},chosenFrame=frame();
+  const selection=getRules?.(),rules={...api.settings(selection),...api.timeframe(selection),...api.scanSettings(selection),...api.stopSettings(selection)},chosenFrame=frame();
   const pair=selection?.pair?.replace(/\.P$/,'')||'';
   const from=Date.parse(form.elements.start.value+'T00:00:00Z'),to=Date.parse(form.elements.end.value+'T00:00:00Z')+day;
   const {size,margin,leverage}=sizing();
@@ -102,6 +102,8 @@ function mount(host,load,getRules,market){
   if(!Number.isFinite(from)||!Number.isFinite(to)||from>=to||to>today||to-from>370*day||!(margin>=1&&margin<=1000000)||!(leverage>=1&&leverage<=10)){status.textContent='Geçerli tutar ve en fazla 370 günlük tamamlanmış bir tarih aralığı seç.';return;}
   controller=new AbortController();const signal=controller.signal;toggle.disabled=true;cancel.hidden=false;
   try{
+   if(rules.avwapStop.startsWith('upper')&&Math.round(rules.upper*api.H)%Math.round(rules.chart*api.H)!==0)
+    throw Error('Üst AVWAP stopu için grafik zamanı üst zamanı tam bölmeli.');
    if(rules.cap&&!pair)throw Error('Bu tarihler için doğrulanmış piyasa değeri sıralaması bağlı değil. Piyasa Değeri filtresini boş bırakarak test yapabilirsin.');
    const picks=api.activeFilters(rules), cleanPair=p=>p.replace(/\.P$/,'');
    const symbols=pair?[pair+'.P']:await market.universe({list:selection?.list},signal);
@@ -128,7 +130,7 @@ function mount(host,load,getRules,market){
     const opts={from,to,size,pair:sym,signal,rules,aux,code:item.code,pine:window.PusulaPine};
     if(pair&&!picks.length){reports.push({pair:sym,out:await api.backtest12(all,opts)});return;}
     const data=await api.prepareBacktest(all,opts);
-    prepared.push({pair:sym,opts,bars:data.bars.filter(b=>b.t>=from&&b.t%Math.round(rules.chart*api.H)===0).map(b=>({t:b.t,o:b.o})),history:data.history.filter(b=>b.t>=from-rules.chart*api.H),scores:data.scores});
+    prepared.push({pair:sym,opts,bars:api.usesStops(rules)?data.bars.filter(b=>b.t>=from):data.bars.filter(b=>b.t>=from&&b.t%Math.round(rules.chart*api.H)===0).map(b=>({t:b.t,o:b.o})),history:data.history.filter(b=>b.t>=from-rules.chart*api.H),scores:data.scores});
    };
    const worker=async()=>{
     while(next<symbols.length){
