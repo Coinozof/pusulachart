@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612191505">
+<meta name="pusula-release" content="202612191520">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -3051,6 +3051,18 @@ body:has(#wlDD[data-watch-card=columns]:not(.hidden)) #card-watch.watch-menu-ope
 #wlDD .wl-import-form input[type=checkbox]{width:auto}
 #wlDD .wl-import-form .wl-import-split[hidden]{display:none}
 #wlDD .wl-import-summary{font-size:11px;overflow-wrap:anywhere}
+#wlDD .wl-import-footer{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#wlDD .wl-import-footer button{min-width:0;min-height:32px;white-space:nowrap;padding-inline:4px}
+#wlDD .wl-rank-heading,#wlDD .wl-rank-fields{display:grid;grid-template-columns:minmax(0,1fr) 24px;align-items:center;gap:5px}
+#wlDD .wl-rank-heading{margin-block-end:3px}
+#wlDD .wl-rank-heading label{margin:0}
+#wlDD .wl-rank-heading small{text-align:right;font-size:9px;line-height:1}
+#wlDD .wl-rank-fields select{width:100%;min-width:0}
+#wlDD .wl-rank-fields .wl-rank-info{box-sizing:border-box;width:24px;min-width:24px;max-width:24px;height:24px;min-height:24px;max-height:24px;padding:0;border-radius:5px!important;background:var(--watch-pill);color:var(--fg)}
+#wlDD .wl-rank-info[aria-expanded=true]{box-shadow:inset 0 0 0 1px var(--accent)}
+#wlDD .wl-rank-pop{position:fixed;inset:auto;margin:0;box-sizing:border-box;max-width:min(235px,calc(100vw - 16px));padding:8px 10px;border:1px solid color-mix(in srgb,var(--fg) 15%,var(--bg));border-radius:8px;background:var(--bg);color:var(--fg);box-shadow:0 5px 20px #0006;font:inherit;line-height:1.35}
+#wlDD .wl-rank-info:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+
 #wlDD .wl-import-menu-actions{display:flex;gap:5px;flex-wrap:wrap}
 #wlDD .wl-import-menu-actions button{flex:1;min-height:32px}
 
@@ -25111,18 +25123,22 @@ function watchImportMenu(){
     <div id="wlBinanceMarkets" hidden>
       ${['Kripto','TradFi','Alpha'].map(group=>`<fieldset style="min-width:0;margin:0 0 6px;border:1px solid var(--line);border-radius:8px;padding:6px"><legend>${group}</legend><div class="wl-import-menu-actions">${Object.entries(api.binanceMarkets).filter(([,m])=>m.group===group).map(([key,m])=>`<button type="button" class="btn" data-watch-action="import-binance-market" data-market="${key}" aria-pressed="false">${m.label}</button>`).join('')}</div></fieldset>`).join('')}
     </div>
-    <div><div class="wl-import-menu-actions" style="align-items:center;margin-bottom:4px"><label for="wlImportOrder" style="display:inline">Binance sıralaması</label><button type="button" class="btn" data-watch-action="import-rank-info" aria-label="Sıralama hakkında bilgi" aria-controls="wlRankInfo" aria-expanded="false" style="border-radius:50%;width:26px;height:26px;padding:0">i</button></div>
-    <select class="inp" id="wlImportOrder"><option value="" ${draft.order===''?'selected':''}>Seçin</option>${Object.entries(api.sortLabels).map(([key,label])=>'<option value="'+key+'" '+((draft.order??'volume')===key?'selected':'')+'>'+label+'</option>').join('')}</select>
-    <div class="wl-import-summary" id="wlRankInfo" hidden></div></div>
+    <div class="wl-rank-control">
+      <div class="wl-rank-heading"><label for="wlImportOrder">Binance sıralaması</label><small>Bilgi</small></div>
+      <div class="wl-rank-fields"><select class="inp" id="wlImportOrder"><option value="" ${draft.order===''?'selected':''}>Seçin</option>${Object.entries(api.sortLabels).map(([key,label])=>'<option value="'+key+'" '+((draft.order??'volume')===key?'selected':'')+'>'+label+'</option>').join('')}</select>
+        <button type="button" class="wl-ref-button wl-rank-info" data-watch-action="import-rank-info" popovertarget="wlRankInfo" aria-label="Sıralama hakkında bilgi" aria-controls="wlRankInfo" aria-expanded="false">i</button>
+      </div>
+      <div class="wl-rank-pop" id="wlRankInfo" popover="auto" role="status" aria-label="Sıralama açıklaması"></div>
+    </div>
     <button type="button" class="btn" id="wlImportRead" data-watch-action="import-link">Bağlantıyı oku</button>
     <label>TXT veya CSV dosyası<input class="inp" id="wlImportFile" type="file" accept=".txt,.csv,text/plain,text/csv"></label>
     <label>Ya da sembolleri yapıştır<textarea class="inp" id="wlImportText" placeholder="Örn. BINANCE:BTCUSDT.P, BINANCE:ETHUSDT" spellcheck="false">${esc(draft.text||'')}</textarea></label>
     <label class="wl-import-split"><input id="wlImportSplit" type="checkbox" ${draft.split?'checked':''}>50’yi aşarsa listeyi böl, sembol atlama</label>
     <label class="wl-import-split" id="wlImportSkipRow" hidden><input id="wlImportSkip" type="checkbox" ${draft.skip?'checked':''}>Yalnız desteklenmeyen sembolleri atla</label>
     <div class="wl-import-summary" id="wlImportStatus" role="status" aria-live="polite">Önizleme mevcut listelerine dokunmaz.</div>
-    <div class="wl-import-menu-actions">
+    <div class="wl-import-footer">
       <button type="button" class="btn" data-watch-action="import-preview">Önizle</button>
-      <button class="btn solid wl-ref-primary" id="wlImportSave" type="submit" disabled>${target?'Seçili listeye ekle':'Yeni liste olarak al'}</button>
+      <button class="btn solid wl-ref-primary" id="wlImportSave" type="submit" aria-label="${target?'Seçili listeye ekle':'Yeni liste olarak al'}" disabled>${target?'Listeye Ekle':'Yeni Ekle'}</button>
       <button type="button" class="btn" data-watch-action="cancel">Vazgeç</button>
     </div>
   </form>`;
@@ -25181,6 +25197,15 @@ function syncWatchRankInfo(){
   const api=window.PusulaWatchlistImport,info=$('#wlRankInfo');
   if(info)info.textContent=api.sortDescription($('#wlImportOrder').value,api.linkSource($('#wlImportLink').value)?.market);
 }
+function positionWatchRankInfo(){
+  const pop=$('#wlRankInfo'),anchor=wlDD.querySelector('[data-watch-action=import-rank-info]');
+  if(!pop?.matches(':popover-open')||!anchor)return;
+  const a=anchor.getBoundingClientRect(),p=pop.getBoundingClientRect(),gap=6;
+  const top=a.top-p.height-gap;
+  pop.style.top=Math.max(gap,top>=gap?top:Math.min(a.bottom+gap,innerHeight-p.height-gap))+'px';
+  pop.style.left=Math.max(gap,Math.min(innerWidth-p.width-gap,a.right-p.width))+'px';
+}
+
 async function readBinanceWatchMarket(market,order,signal){
   const api=window.PusulaWatchlistImport,spot=market==='spot'||market==='tradSpot',src=spot?'bn':'bnd';
   const root=spot?'https://data-api.binance.vision/api/v3':binanceFutureApi.bnd;
@@ -25610,10 +25635,7 @@ function dispatchWatchRefAction(event) {
     const active=watchActiveList(),target=active&&!active.pairs.length?active:null;
     watchListEdit={type:'import',targetId:target?.id,name:target?.name||'',text:'',split:false};watchRefreshMenu();$('#wlImportLink')?.focus();return;
   }
-  if(action==='import-rank-info'){
-    const info=$('#wlRankInfo');syncWatchRankInfo();info.hidden=!info.hidden;
-    button.setAttribute('aria-expanded',String(!info.hidden));return;
-  }
+  if(action==='import-rank-info'){syncWatchRankInfo();return;}
   if(action==='import-example-binance'){
     const panel=$('#wlBinanceMarkets');panel.hidden=!panel.hidden;
     button.setAttribute('aria-expanded',String(!panel.hidden));return;
@@ -25730,6 +25752,14 @@ watchOverlayObserver.observe(wlDD);
 window.addEventListener('resize',positionWatchOverlay);
 window.addEventListener('resize',positionWatchDeletePopup);
 wlDD.addEventListener('scroll',positionWatchDeletePopup,{passive:true});
+wlDD.addEventListener('scroll',positionWatchRankInfo,{passive:true});
+window.addEventListener('resize',positionWatchRankInfo);
+wlDD.addEventListener('beforetoggle',event=>{
+  if(event.target.id!=='wlRankInfo')return;
+  const open=event.newState==='open';
+  wlDD.querySelector('[data-watch-action=import-rank-info]')?.setAttribute('aria-expanded',String(open));
+  if(open)requestAnimationFrame(positionWatchRankInfo);
+},true);
 function wlOpenDD(kind, btn, fromExternalAnchor=false) {
   if (!fromExternalAnchor && !wlDD.classList.contains('hidden') && wlDDKind===kind) { wlCloseDD(); return; }
   closeAllPops();
@@ -25815,6 +25845,9 @@ wlDD.addEventListener('submit',event=>{
 });
 document.addEventListener('keydown',event=>{
   if (event.key==='Escape' && wlDDKind && !event.defaultPrevented) {
+    const rank=$('#wlRankInfo');
+    if(rank?.matches(':popover-open')){event.preventDefault();rank.hidePopover();return;}
+
     if(watchListEdit?.type==='delete'){event.preventDefault();closeWatchDeletePopup(true);return;}
     if(watchListEdit?.type==='bulk-delete'){event.preventDefault();watchListEdit=null;refreshWatchBulkMode();return;}
     const trigger=wlMenuButtons.find(button=>button.getAttribute('aria-expanded')==='true');
