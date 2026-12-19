@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612191217">
+<meta name="pusula-release" content="202612191237">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -4857,9 +4857,7 @@ header.top #studioData{display:none!important}
  #scanProWrap .radar-bot:not([data-readonly="true"]) .radar-bot-head:has(.radar-bot-backtest){grid-template-columns:repeat(3,minmax(0,1fr)) 40px 36px}
  #scanProWrap .radar-bot-head:has(.radar-bot-backtest) .radar-bot-action{grid-column:auto;grid-row:3}
 }
-#scanProWrap .czf-radar-indicator{display:inline-grid;place-items:center;flex:none;color:#ff6b77}
-#scanProWrap .czf-radar-indicator[data-scanning="true"]{color:#42e695}
-#scanProWrap #czfMtfRadarRow .czf-radar-indicator svg{width:26px;height:26px}
+
 #scanProWrap #czfMtfRadarRow .radar-bot-head{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;gap:4px}
 #scanProWrap #czfMtfRadarRow .radar-bot-titleline{grid-column:1;grid-row:1;gap:4px 6px;flex-wrap:wrap}
 #scanProWrap #czfMtfRadarRow .radar-bot-tools{margin-inline-start:auto;gap:4px}
@@ -4933,12 +4931,29 @@ header.top #studioData{display:none!important}
  #scanProWrap #czfMtfRadarRow .radar-bot-rules-btn{display:grid;place-items:center}
  #scanProWrap #czfMtfRadarRow .radar-bot-rules-btn .czf-rules-label{display:none}
  #scanProWrap #czfMtfRadarRow .radar-bot-rules-btn>svg{display:block;width:14px;height:14px}
- #scanProWrap #czfMtfRadarRow .czf-radar-indicator svg{width:21px;height:21px}
  #scanProWrap #czfMtfRadarRow .czf-actions-top .radar-bot-action{width:21px;min-width:21px;max-width:21px}
 }
 #scanProWrap #czfMtfRadarRow .czf-actions-top .radar-bot-kur:not(:disabled),#scanProWrap #czfMtfRadarRow .czf-actions-top .radar-bot-stop:not(:disabled),#scanProWrap #czfMtfRadarRow .czf-actions-top .radar-bot-backtest{background:var(--panel,#182133);color:var(--text,#dce7fc);border-color:var(--line,#45526a)}
 
-#scanProWrap .czf-radar-indicator .czf-radar-sweep{transform-origin:12px 12px}
+/* One visual state contract for every Radar bot card; see docs/radar-design.md. */
+#scanProWrap .radar-bot :is(button[aria-expanded="true"],details[open]>summary){
+ color:var(--bot-outline,var(--radar-electric,#81baff));
+ box-shadow:inset 0 0 0 2px var(--bot-outline,var(--radar-electric,#81baff));
+}
+#scanProWrap .radar-bot button[aria-expanded="true"]{
+ background:var(--radar-ink,#182133);
+ border-color:var(--bot-outline,var(--radar-electric,#81baff));
+}
+#scanProWrap .radar-bot details[open]>summary{border-radius:7px}
+#scanProWrap .radar-bot-head .radar-round.czf-radar-indicator{
+ display:inline-grid;place-items:center;padding:0;line-height:0;cursor:default;
+ color:#ff6b77;filter:none;
+}
+#scanProWrap .radar-bot-head .radar-round.czf-radar-indicator[data-scanning="true"]{color:#42e695}
+#scanProWrap .radar-bot-head .czf-radar-indicator>svg{
+ display:block;width:clamp(16px,65%,22px);height:auto;aspect-ratio:1;max-width:100%;max-height:100%;margin:0;
+}
+#scanProWrap .czf-radar-indicator .czf-radar-sweep{transform-box:view-box;transform-origin:50% 50%}
 #scanProWrap .czf-radar-indicator[data-scanning="true"] .czf-radar-sweep{animation:czf-scan-rotate 1.25s linear infinite}
 @keyframes czf-scan-rotate{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){#scanProWrap .czf-radar-indicator .czf-radar-sweep{animation:none!important}}
@@ -5147,6 +5162,34 @@ header.top #studioData{display:none!important}
   #scanProWrap :is(.condition-scan-icon,.radar-bot-head .radar-round) {width:36px;height:36px;min-width:36px;min-height:36px}
   #scanProWrap .condition-scan-head {grid-template-columns:36px minmax(0,1fr) 36px 36px}
   #scanProWrap .radar-bot-titleline .avwap-radar-state {font-size:10px;white-space:normal}
+}
+/* Keep the same controls across bots; use distinct, quiet identity colors. */
+#scanProWrap .radar-bot[data-radar-bot]{
+ --bot-accent:#9dc9f6;
+ --bot-gutter:#456476;
+ --bot-base:var(--panel,#182133);
+ --bot-surface:color-mix(in srgb,var(--bot-base) 90%,var(--bot-accent));
+ --bot-outline:color-mix(in srgb,var(--bot-accent) 57%,var(--fg,#e6ecf4));
+ border-color:color-mix(in srgb,var(--bot-gutter) 63%,var(--line,#465569));
+ background:
+  linear-gradient(to right,transparent 3px,var(--bot-surface) 3px, var(--bot-surface) calc(100% - 3px),transparent calc(100% - 3px)),
+  color-mix(in srgb,var(--bot-base) 48%,var(--bot-gutter));
+}
+#scanProWrap .radar-bot[data-radar-bot="ARSI"]{--bot-accent:#b4edcf;--bot-gutter:#356858}
+#scanProWrap .radar-bot[data-radar-bot="FVG 4S"]{--bot-accent:#f2c995;--bot-gutter:#79583b}
+#scanProWrap .radar-bot[data-radar-bot="AVWAP-CZF"]{--bot-accent:#bbaff7;--bot-gutter:#574875}
+#scanProWrap .radar-bot[data-radar-bot="AVWAP-CZF 2"]{--bot-accent:#a1e2ed;--bot-gutter:#366774}
+#scanProWrap .radar-bot[data-radar-bot="AVWAP-CZF 3"]{--bot-accent:#e7b3e7;--bot-gutter:#774c70}
+#scanProWrap .radar-bot[data-radar-bot="AVWAP-3X"]{--bot-accent:#a9c8ff;--bot-gutter:#385778}
+#scanProWrap .radar-bot[data-radar-bot="AVWAP-3X S"]{--bot-accent:#f6deb2;--bot-gutter:#6c624b}
+#scanProWrap .radar-bot[data-radar-bot="AVWAP-2X"]{--bot-accent:#ffadaf;--bot-gutter:#784852}
+#scanProWrap .radar-bot[data-radar-bot="CZF MTF"]{--bot-accent:#edf69d;--bot-gutter:#5e682e}
+#scanProWrap .radar-bot[data-radar-bot="BOOTSTRAP 4S"]{--bot-accent:#a8d5d2;--bot-gutter:#426560}
+#scanProWrap .radar-bot[data-radar-bot] .radar-bot-emblem{
+ color:var(--bot-outline);
+ background:color-mix(in srgb,var(--bot-base) 76%,var(--bot-accent));
+ border-color:color-mix(in srgb,var(--bot-accent) 35%,var(--line,#465569));
+ box-shadow:inset 0 1px 0 color-mix(in srgb,white 25%,transparent);
 }
 /* Phone Radar: keep one place to find every action, including actions
    that are disabled on this device. Expanded form sections use normal flow. */
@@ -42284,6 +42327,7 @@ export default {
     }
     if (radarInFlight.get(al.id)) return; // Prevent overlapping scans on same alarm
     radarInFlight.set(al.id, Date.now());
+    refreshBotRadar(al.bot);
     const revision=al.scanRevision;
     const scanRunning=()=>!al.scanOnly || (al.active && radarAlarms.includes(al) && al.scanRevision===revision);
     const isAvwap3xBot = al.bot === 'AVWAP-3X';
@@ -42568,6 +42612,7 @@ export default {
         else { avwapRadarScanStates.delete(al.id); refreshAvwapRadarWidgets(); }
       }
       radarInFlight.delete(al.id);
+      refreshBotRadar(al.bot);
       if (al.scanOnly && radarAlarms.includes(al)) renderRadarAlarms();
       if (radarRescanPending.delete(al.id)) {
         const latest=radarAlarms.find(row=>row.id===al.id);
@@ -43557,6 +43602,7 @@ export default {
       al.createdAt<=event&&Date.now()-event<=10*60000&&(al.openEnded||!al.expiresAt||Date.now()<al.expiresAt);
     if(!canEnter())return;
     radarInFlight.set(al.id,now);
+    refreshBotRadar(key);
     try{
       let pairs=[];
       if(canEnter()){
@@ -43779,11 +43825,28 @@ export default {
     }
   }
 
+  function reflectBotRadar(row,alarms) {
+    const indicator=row.querySelector('[data-czf-radar]');
+    if (!indicator) return;
+    const active=alarms.filter(a=>a.active&&!a.expired&&!a.botDraining&&!a.scanOnly);
+    const scanning=active.some(a=>a.bot==='CZF MTF'?czfMtfScanning.has(a.id):radarInFlight.has(a.id));
+    const label=scanning?'Tarama sürüyor':active.length?'Tarama bekliyor':'Bot durdu';
+    if(indicator.title===label&&indicator.dataset.scanning===String(scanning))return;
+    indicator.dataset.scanning=String(scanning);
+    indicator.title=label;indicator.setAttribute('aria-label',label);
+  }
+  function refreshBotRadar(key) {
+    if(!key)return;
+    const row=[...($('#scBotRows')?.querySelectorAll('[data-radar-bot]')||[])].find(el=>el.dataset.radarBot===key);
+    if(row)reflectBotRadar(row,radarAlarms.filter(a=>a.bot===key));
+  }
+
   function syncDesktopBotRows() {
     const desktop=!isPhoneUI() && !accountWorkspace.viewer();
     for (const row of $('#scBotRows')?.querySelectorAll('[data-radar-bot]') || []) {
       const key=row.dataset.radarBot;
       const alarms=radarAlarms.filter(a=>a.bot===key);
+      reflectBotRadar(row,alarms);
       const active=alarms.some(a=>a.active && !a.expired && (key!=='AVWAP-3X' || avwap3xgAllowed()));
       const draining=alarms.some(a=>a.botDraining) && desktopBotOpen(key).length>0;
       const running=active && !draining;
@@ -43809,12 +43872,6 @@ export default {
         if(max){const cap=window.PusulaCzfMtf.maxQuality(readCzfMtfRules(row));max.textContent='Açık ölçütlerle puan tavanı: %'+cap;}
         const panel=row.querySelector('[data-czf-watched]'),message=row.querySelector('[data-czf-watch-status]');
         const setup=alarms.find(a=>a.active&&!a.expired),record=czfMtfWatched.get(setup?.id);
-        const indicator=row.querySelector('[data-czf-radar]');
-        const scanning=Boolean(setup&&czfMtfScanning.has(setup.id));
-        const indicatorLabel=scanning?'Tarama sürüyor':setup?'Tarama bekliyor':'Bot durdu';
-        if(indicator&&indicator.title!==indicatorLabel){
-          indicator.dataset.scanning=String(scanning);indicator.title=indicatorLabel;indicator.setAttribute('aria-label',indicatorLabel);
-        }
         const cycle=czfMtfCycle.get(setup?.id),block=row.querySelector('[data-czf-signal-list]');
         const signals=cycle?.setupAt===setup?.createdAt?[...(cycle?.signals?.values()||[])]:[];
         const signature=JSON.stringify(signals);
@@ -44054,7 +44111,7 @@ export default {
             <strong class="radar-bot-name">${esc(PusulaAvwap3xSim.label(key))}</strong>
             <span class="radar-bot-state" role="status"></span>
             <div class="radar-bot-tools">
-              ${czfMtf?'<span class="sc-ai-perf-btn radar-round czf-radar-indicator" data-czf-radar data-scanning="false" role="img" aria-label="Bot durdu" title="Bot durdu">'+radarGlassIcon('radar')+'</span>':''}
+              <span class="sc-ai-perf-btn radar-round czf-radar-indicator" data-czf-radar data-scanning="false" role="img" aria-label="Bot durdu" title="Bot durdu">${radarGlassIcon('radar')}</span>
               <button type="button" class="sc-ai-perf-btn radar-round radar-bot-notify" title="Bildirim ayarları" aria-label="Bildirim ayarları">${radarGlassIcon('bell')}</button>
               <button type="button" class="sc-ai-perf-btn radar-round radar-bot-reset" title="Varsayılana dön" aria-label="Varsayılana dön">${radarGlassIcon('reset')}</button>
             </div>

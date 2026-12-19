@@ -43,7 +43,7 @@ def authenticate(page, handle, password, register=False):
         || localStorage.getItem('pusulachart_accounts_v1')""")
 
 
-def instrument_chart(page, alarm_fixture=False, mtf_fixture=False):
+def instrument_chart(page, alarm_fixture=False, mtf_fixture=False, radar_visual_fixture=False):
     source = (Path(__file__).resolve().parents[2] / "index.html").read_text()
     marker = "accountWorkspace.canApplyAutomatically(()=>"
     index = source.index(marker)
@@ -54,6 +54,18 @@ def instrument_chart(page, alarm_fixture=False, mtf_fixture=False):
     if mtf_fixture:
         helpers += "window.mtfTest={state,pineChartResults,openIndicatorSettings};"
     html = source[:index] + helpers + source[index:]
+    if radar_visual_fixture:
+        visual = """window.testRadarVisual=(key,scanning)=>{
+          const row=[...document.querySelectorAll('#scBotRows [data-radar-bot]')].find(e=>e.dataset.radarBot===key);
+          const al={id:'visual-fixture',bot:key,active:true};
+          const inFlight=key==='CZF MTF'?czfMtfScanning:radarInFlight;
+          if(scanning){if(key==='CZF MTF')inFlight.add(al.id);else inFlight.set(al.id,Date.now());}
+          else inFlight.delete(al.id);
+          reflectBotRadar(row,[al]);
+        };"""
+        marker = "  function reflectBotRadar(row,alarms) {"
+        assert html.count(marker) == 1
+        html = html.replace(marker, visual + "\n" + marker)
     if alarm_fixture:
         marker = "  // Two-Stage Parallel Scanner"
         assert html.count(marker) == 1
@@ -2267,6 +2279,67 @@ def custom_timeframe_persistence(browser,devices):
     print("PASS custom and hidden timeframes, selected chart and favorites survive desktop/phone reloads")
 
 
+def radar_card_visual_states(browser, devices):
+    for width in (320, 1366):
+        opts = {**devices["iPhone 13"], "viewport":{"width":width,"height":850}} if width < 768 else {"viewport":{"width":width,"height":850}}
+        page = browser.new_page(**opts)
+        page.route("**/*", lambda r: r.continue_() if r.request.url.startswith(URL) else r.abort())
+        page.route_web_socket("**/*", lambda ws: None)
+        instrument_chart(page, radar_visual_fixture=True)
+        page.goto(URL)
+        page.evaluate("workspaceTest.setDockPanel('scan',true)")
+        rows = page.locator('#scBotRows [data-radar-bot]')
+        expect(rows).to_have_count(10)
+        accents=rows.evaluate_all("els=>els.map(e=>getComputedStyle(e).getPropertyValue('--bot-accent').trim())")
+        assert len(set(accents)) == 10
+        assert rows.locator(':scope[data-radar-bot="CZF MTF"]').evaluate("e=>getComputedStyle(e).getPropertyValue('--bot-accent').trim()") == '#edf69d'
+        assert rows.locator(':scope[data-radar-bot="AVWAP-2X"]').evaluate("e=>getComputedStyle(e).getPropertyValue('--bot-accent').trim()") == '#ffadaf'
+        assert all(row.evaluate("e=>getComputedStyle(e).backgroundImage.includes('gradient')") for row in rows.all())
+        for row in rows.all():
+            signal = row.locator('[data-czf-radar]')
+            expect(signal).to_be_visible()
+            expect(signal).to_have_css('color', 'rgb(255, 107, 119)')
+            assert row.evaluate("(e)=>e.scrollWidth<=e.clientWidth+1")
+            assert signal.evaluate("""e=>{
+              const b=e.getBoundingClientRect(), g=e.querySelector('svg').getBoundingClientRect();
+              return g.width>0&&g.width<=b.width&&g.height<=b.height&&
+                Math.abs((g.left+g.right-b.left-b.right)/2)<1&&Math.abs((g.top+g.bottom-b.top-b.bottom)/2)<1;
+            }""")
+            key = row.get_attribute('data-radar-bot')
+            page.evaluate('({key,active})=>testRadarVisual(key,active)',{'key':key,'active':True})
+            expect(signal).to_have_css('color','rgb(66, 230, 149)')
+            expect(signal.locator('.czf-radar-sweep')).to_have_css('animation-name','czf-scan-rotate')
+            page.evaluate('({key,active})=>testRadarVisual(key,active)',{'key':key,'active':False})
+            expect(signal).to_have_css('color','rgb(255, 107, 119)')
+            expect(signal.locator('.czf-radar-sweep')).to_have_css('animation-name','none')
+            button = row.locator('.radar-gear')
+            before = button.evaluate("e=>getComputedStyle(e).boxShadow")
+            button.click()
+            expect(button).to_have_attribute('aria-expanded','true')
+            assert button.evaluate("e=>getComputedStyle(e).boxShadow")!=before
+            button.click()
+            expect(button).to_have_attribute('aria-expanded','false')
+            assert button.evaluate("e=>getComputedStyle(e).boxShadow")==before
+        generic = rows.locator(':scope:not(#czfMtfRadarRow)').first.locator('.radar-bot-backtest')
+        generic.click()
+        expect(generic).to_have_attribute('aria-expanded','true')
+        generic.click()
+        expect(generic).to_have_attribute('aria-expanded','false')
+        czf=page.locator('#czfMtfRadarRow')
+        selectors=['.radar-bot-rules-btn','[data-czf-bot-detail]','.radar-bot-notify']
+        if width < 768: selectors += ['[aria-controls="czfMtfMobileDates"]','[aria-controls="czfMtfMobileFilters"]']
+        for selector in selectors:
+            button=czf.locator(selector)
+            before=button.evaluate("e=>getComputedStyle(e).boxShadow")
+            button.click()
+            expect(button).to_have_attribute('aria-expanded','true')
+            assert button.evaluate("e=>getComputedStyle(e).boxShadow")!=before
+            button.click()
+            expect(button).to_have_attribute('aria-expanded','false')
+        page.close()
+    print('PASS every bot: shared disclosure styling and centered live/idle radar on desktop and phone')
+
+
 def external_watchlist_import(browser,devices):
     for phone in (False,True):
         options=devices["iPhone 13"] if phone else {"viewport":{"width":1366,"height":900}}
@@ -2379,6 +2452,7 @@ def radar_glass_responsive_controls(browser, devices):
 def run(browser, devices):
     radar_glass_responsive_controls(browser, devices)
     mobile_radar_card_actions(browser, devices)
+    radar_card_visual_states(browser, devices)
     external_watchlist_import(browser, devices)
     custom_timeframe_persistence(browser, devices)
     radar_saved_bot_settings(browser)
