@@ -1,5 +1,6 @@
 """Run against npm run dev:accounts with Python Playwright and Chromium."""
 import os
+import csv
 import json
 from pathlib import Path
 import re
@@ -2016,8 +2017,12 @@ def radar_stop_and_clear_safety(browser):
     expect(mtf.locator(".radar-czf-suggestions button").first).to_have_text("BTCUSDT")
     mtf.get_by_role("button",name="BTCUSDT",exact=True).click()
     expect(mtf.locator(".radar-czf-pair")).to_have_value("BTCUSDT")
-    mtf.locator(".radar-row-tf").select_option("2h")
+    mtf.locator(".radar-row-tf").select_option("12h")
     mtf.locator(".radar-row-upper").select_option("8")
+    expect(mtf.locator(".radar-row-tf")).to_have_value("12h")
+    mtf.locator(".radar-row-tf").select_option("2h")
+    expect(mtf.locator(".radar-row-upper")).to_have_value("8")
+    expect(mtf.locator("[data-czf-filter=cvd]")).to_have_value("0")
     expect(mtf.locator("[data-czf-filter=volume]")).to_have_value("0")
     expect(mtf.locator(".radar-czf-market-cap")).to_have_value("0")
     mtf.locator(".radar-czf-position-limit").fill("4")
@@ -2428,6 +2433,7 @@ def czf_oto_test_manual_start(browser, devices):
           const rules={chart:4,upper:12,pair:'BTCUSDT.P',mode:'signal',startStop:10,partialPct:75,remainderStop:5};
           const before=JSON.stringify(rules);
           window.otoUnchanged=()=>before===JSON.stringify(rules);
+          window.chooseFixtureList=()=>{rules.list='fixture-list';};
           api.prepareBacktest=async(rows,opts)=>{
             const times=[-4,0,4,8].map(x=>opts.from+x*H);
             return {bars:rows.map(b=>({t:b[0],o:b[1],h:b[2],l:b[3],c:b[4]})),history:times.map((t,i)=>({t,c:100,lo3:true,buy:i===1,sell:i===2}))};
@@ -2439,11 +2445,18 @@ def czf_oto_test_manual_start(browser, devices):
           PusulaCzfMtfRow.mount(e,async(pair,from,to,signal,source)=>{
             otoProbe.calls++;
             matrixKlines.push(source.interval);
-            return Array.from({length:(to-from)/source.step},(_,i)=>[from+i*source.step,100,103,99,102,8,from+(i+1)*source.step-1]);
-          },()=>rules,{});
+            return Array.from({length:(to-from)/source.step},(_,i)=>[from+i*source.step,100,103,97,i%2?102:98,8,from+(i+1)*source.step-1]);
+          },()=>rules,{ruleUniverse:async({list})=>{
+            if(list!=='fixture-list')throw Error('Wrong list');
+            return {symbols:['BTCUSDT.P','ETHUSDT.P'],excluded:[{symbol:'SPOT',reason:'Vadeli değil.'}]};
+          }});
+          window.cfzDefaultStart=e.querySelector('input[name=start]').value;
           for(const i of e.querySelectorAll('input[type=date]'))i.value='2026-01-02';
         }""")
         row=page.locator('#oto-fixture')
+        assert page.evaluate('cfzDefaultStart')=='2026-01-01'
+        expect(row.locator('input[name=margin]')).to_have_value('100')
+        expect(row.locator('input[name=leverage]')).to_have_value('1')
         row.locator('input[name=margin]').fill('120')
         page.evaluate('() => new Promise(r => requestAnimationFrame(()=>requestAnimationFrame(r)))')
         assert page.evaluate('otoProbe') == {'calls':0,'ordinary':0,'auto':0}
@@ -2475,17 +2488,32 @@ def czf_oto_test_manual_start(browser, devices):
         expect(chart).to_have_value('30')
         expect(top).to_have_value('240')
         assert page.evaluate('matrixSame()')
+        page.evaluate('chooseFixtureList()')
         before_calls=page.evaluate('otoProbe.calls')
         page.evaluate('() => new Promise(r=>requestAnimationFrame(r))')
         assert page.evaluate('otoProbe.calls')==before_calls
         opener.click()
         result=row.locator('#czfRuleMatrixResults')
         expect(result).to_be_visible(timeout=12000)
-        expect(result.locator('tbody tr')).to_have_count(1)
-        expect(result.locator('tbody tr')).to_contain_text('Squeeze 30dk')
-        expect(result.locator('tbody tr')).to_contain_text('Üst yok')
-        assert page.evaluate('matrixKlines.slice('+str(before_calls)+')')==['30m']
+        expect(result.locator('[data-m-summary] tr')).to_have_count(1)
+        expect(result.locator('[data-m-summary] tr')).to_contain_text('Squeeze 30dk')
+        expect(result.locator('[data-m-summary] tr')).to_contain_text('Üst yok')
+        assert page.evaluate('matrixKlines.slice('+str(before_calls)+')')==['30m','30m']
         assert page.evaluate('otoProbe.auto')==0
+        expect(result.locator('[data-m-stats]')).to_contain_text('Kazanma oranı')
+        expect(result.locator('[data-m-stats]')).to_contain_text('En büyük zarar · tek işlem')
+        expect(result.locator('[data-m-stats]')).to_contain_text('En yüksek kâr · tek işlem')
+        expect(result.locator('[data-m-coverage] tr')).to_have_count(3)
+        expect(result.locator('[data-m-coverage]')).to_contain_text('Vadeli değil.')
+        expect(result.locator('[data-m-trades]')).to_contain_text('BTCUSDT')
+        expect(result.locator('[data-m-trades]')).to_contain_text('ETHUSDT')
+        with page.expect_download() as download_info:
+            result.get_by_role('button',name='İşlemleri indir (CSV)').click()
+        with open(download_info.value.path(),encoding='utf-8-sig',newline='') as export:
+            rows=list(csv.DictReader(export,delimiter=';'))
+        assert len(rows)>2 and {x['Parite'] for x in rows}=={'BTCUSDT','ETHUSDT'}
+        assert [x['Giriş (UTC)'] for x in rows]==sorted(x['Giriş (UTC)'] for x in rows)
+        assert any(x['Durum']=='Açık' for x in rows) and any(x['Durum']=='Kapandı' for x in rows)
         expect(opener).to_have_attribute('aria-expanded','true')
         assert page.evaluate('matrixSame()')
         count=page.evaluate('otoProbe.calls')
@@ -2496,10 +2524,10 @@ def czf_oto_test_manual_start(browser, devices):
         assert page.evaluate('otoProbe.calls')==count
         chart.select_option('240')
         opener.click()
-        expect(result.locator('tbody tr')).to_contain_text('Squeeze 240dk',timeout=12000)
-        assert page.evaluate('matrixKlines.slice('+str(count)+')')==['4h']
+        expect(result.locator('[data-m-summary] tr')).to_contain_text('Squeeze 240dk',timeout=12000)
+        assert page.evaluate('matrixKlines.slice('+str(count)+')')==['4h','4h']
         page.close()
-    print('PASS Oto Test runs only the visible rule, uses its timeframe, and never invokes the old variants')
+    print('PASS CZF per-pair coverage, trade-level Excel CSV and stable metrics with independent timeframes')
 
 
 def watchlist_binance_pair_names(browser):
