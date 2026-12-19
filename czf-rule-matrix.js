@@ -1,0 +1,175 @@
+(function(root,make){const a=make();if(typeof module==='object'&&module.exports)module.exports=a;else root.PusulaCzfRuleMatrix=a})(globalThis,function(){
+'use strict';
+const fixed={
+ p_czf_vwap_mtf:'czf',p_sqzmom_lb:'zero',
+ t_alphatrend:'alpha',p_rsi_pro:'rsi',p_rsi_pro_arsi_mtf:'arsi'
+};
+const catalog={
+ czf:{entry:[['signal','AL / SAT'],['birth1','#1 AVWAP doğuşu'],['birth2','#2 AVWAP doğuşu'],['birth3','#3 AVWAP doğuşu'],['both1','AL/SAT veya #1 doğuş'],['both2','AL/SAT veya #2 doğuş'],['both3','AL/SAT veya #3 doğuş']],exit:[['linked','Girişe göre'],['opposite','Ters AL / SAT'],['off1','#1 AVWAP kayboluşu'],['off2','#2 AVWAP kayboluşu'],['off3','#3 AVWAP kayboluşu']],upper:[['signal','Son kapanan AL / SAT'],['visible1','#1 AVWAP görünür'],['visible2','#2 AVWAP görünür'],['visible3','#3 AVWAP görünür'],['birth1','#1 AVWAP doğuşu'],['birth2','#2 AVWAP doğuşu'],['birth3','#3 AVWAP doğuşu']]},
+ zero:{entry:[['signal','Sıfır kesişimi']],exit:[['opposite','Ters sıfır kesişimi']],upper:[['sign','Histogram sıfırın yönünde'],['signal','Son kapanan sıfır kesişimi']]},
+ alpha:{entry:[['signal','AL / SAT']],exit:[['opposite','Ters AL / SAT']],upper:[['signal','Son kapanan AL / SAT']]},
+ rsi:{entry:[['signal','RSI / ortalama kesişimi']],exit:[['opposite','Ters RSI kesişimi']],upper:[['sign','RSI ortalamanın yönünde'],['signal','Son kapanan RSI kesişimi']]},
+ arsi:{entry:[['signal','ARSI / ortalama kesişimi']],exit:[['opposite','Ters ARSI kesişimi']],upper:[['sign','ARSI ortalamanın yönünde'],['signal','Son kapanan ARSI kesişimi']]}
+};
+function kind(id){return Object.hasOwn(fixed,id)?fixed[id]:null}
+function options(id,role){const k=kind(id);return k&&Object.hasOwn(catalog[k],role)?catalog[k][role]:[]}
+function validRate(x){return Number.isSafeInteger(x)&&x>=1&&x<=24*60}
+function times(values){return [...new Set((values||[]).map(Number).filter(validRate))].sort((a,b)=>a-b)}
+function valid(p,rows,favorites){
+ const ids=new Map(rows.map(x=>[x.key,x.id])),t=new Set(times(favorites));
+ const id=ids.get(p?.study),up=ids.get(p?.upperStudy);
+ const has=(id,k,v)=>options(id,k).some(x=>x[0]===v);
+ return Boolean(t.has(p?.chart)&&has(id,'entry',p.entry)&&has(id,'exit',p.exit)&&
+  (!p.upperStudy?(p.upper===null&&p.condition==='none'):
+    t.has(p.upper)&&p.upper>p.chart&&p.upper%p.chart===0&&has(up,'upper',p.condition)));
+}
+function* plans(rows,favorites){
+ const supported=rows.filter(x=>kind(x.id)),t=times(favorites);
+ for(const c of t)for(const a of supported)for(const [entry]of options(a.id,'entry'))for(const [exit]of options(a.id,'exit')){
+  yield {study:a.key,chart:c,entry,exit,upperStudy:'',upper:null,condition:'none'};
+  for(const u of t)if(u>c&&u%c===0)for(const b of supported)for(const [condition]of options(b.id,'upper'))
+   yield {study:a.key,chart:c,entry,exit,upperStudy:b.key,upper:u,condition};
+ }
+}
+function entry(prev,now,p){
+ if(!prev||!now)return null;
+ const m=p.entry,ln=Number(m.at(-1)),show=(f,s,l)=>Boolean((s===1?f?.low:f?.high)?.[l-1]);
+ const birth=s=>ln&&show(now,s,ln)&&!show(prev,s,ln);
+ const event=s=>s===1?now.buy:now.sell;
+ const found=[1,-1].flatMap(s=>{
+  if(now.upperOk?.[s]===false)return [];
+  if((m==='signal'||m.startsWith('both'))&&event(s))return [{side:s,via:'signal',line:ln||null}];
+  return (m.startsWith('birth')||m.startsWith('both'))&&birth(s)?[{side:s,via:'line',line:ln}]:[];
+ });
+ return found.length===1?found[0]:null;
+}
+function exit(prev,now,pos,mode){
+ if(!prev||!now||!pos)return null;
+ const ln=Number(mode.at(-1)),side=pos.side;
+ if(mode==='opposite'||(mode==='linked'&&pos.via==='signal'))return (side===1?now.sell:now.buy)?'Ters sinyal':null;
+ const n=mode==='linked'?pos.line:ln;
+ if(!n)return null;
+ const k=side===1?'low':'high';
+ return prev[k]?.[n-1]&&!now[k]?.[n-1]?'#'+n+' AVWAP kayboldu':null;
+}
+
+const M=60000;
+function source(minutes){
+ const m=[60,30,15,5,1].find(n=>minutes.every(x=>x%n===0));
+ return {step:m*M,interval:m===60?'1h':m+'m'};
+}
+function aggregate(raw,n){
+ const step=n*M, basic=raw.length>1?raw[1][0]-raw[0][0]:step, result=[];let b;
+ for(const row of raw){
+  const [t,o,h,l,c,v]=row;
+  const t0=Math.floor(t/step)*step;
+  if(!b||t0!==b.t){if(b&&b.first===b.t&&b.last+basic===b.closeTime)result.push(b);b={t:t0,closeTime:t0+step,first:t,last:t,basic:0,o,h,l,c,v,confirmed:true};}
+  else{b.basic=t-b.last;b.last=t;b.h=Math.max(b.h,h);b.l=Math.min(b.l,l);b.c=c;b.v+=v;}
+ }
+ if(b&&b.first===b.t&&b.last+basic===b.closeTime)result.push(b);
+ return result;
+}
+function checked(raw,begin,end,step){
+ if(!Array.isArray(raw)||raw.length!==((end-begin)/step))throw Error('Kesintisiz Binance mum geçmişi alınamadı.');
+ return raw.map((r,i)=>{
+  const v=r.slice(0,7).map(Number);
+  if(v.length!==7||!v.every(Number.isFinite)||v[0]!==begin+i*step||v[6]!==v[0]+step-1||!(v[3]>0&&v[3]<=Math.min(v[1],v[4])&&v[2]>=Math.max(v[1],v[4])&&v[5]>=0))throw Error('Binance mumlarında boşluk veya geçersiz fiyat var.');
+  return v;
+ });
+}
+function classify(out,id,b){
+ const k=kind(id);
+ const plot=(title)=>out.plots?.find(p=>p.title===title)?.v;
+ const get=(title)=>{const v=plot(title);if(!v)throw Error('Gösterge çıktısı bulunamadı: '+title);return v};
+ const seq=Array.from({length:b.length},(_,i)=>({at:b[i].closeTime,buy:false,sell:false,low:[],high:[],dir:0}));
+ if(k==='czf'){
+  const low=[1,2,3].map(n=>get('#'+n+' Lowest AVWAP')),high=[1,2,3].map(n=>get('#'+n+' Highest AVWAP'));
+  for(let i=0;i<b.length;i++){seq[i].low=low.map(v=>Number.isFinite(v[i]));seq[i].high=high.map(v=>Number.isFinite(v[i]));}
+ }
+ if(k==='zero'){
+  const osc=out.plots?.[0]?.v;
+  if(!osc)throw Error('Squeeze histogramı alınamadı.');
+  for(let i=0;i<b.length;i++){
+   const x=osc[i],p=osc[i-1];
+   if(Number.isFinite(x)){seq[i].dir=Math.sign(x);seq[i].buy=Number.isFinite(p)&&x>0&&p<=0;seq[i].sell=Number.isFinite(p)&&x<0&&p>=0;}
+  }
+ }else{
+  const names=k==='czf'?['Ek gösterge · Al sinyali','Ek gösterge · Sat sinyali']:
+    k==='alpha'?['Potential AL Alarm','Potential SAT Alarm']:
+    (k==='arsi'?['ARSI ↗ MA Kesişimi','ARSI ↘ MA Kesişimi']:['RSI ↗ MA Kesişimi','RSI ↘ MA Kesişimi']);
+  names.forEach((n,j)=>{
+   const a=out.alertConds?.find(c=>c.title===n);
+   if(!a||!Array.isArray(a.bars))throw Error('Gösterge sinyali bulunamadı: '+n);
+   for(const i of a.bars)if(Number.isInteger(i)&&seq[i])seq[i][j===0?'buy':'sell']=true;
+  });
+  if(k==='rsi'||k==='arsi'){
+   const x=plot(k==='arsi'?'Grafik ARSI':'RSI'),q=plot(k==='arsi'?'Grafik ARSI Ortalaması':'Sinyal MA');
+   if(x&&q)for(let i=0;i<b.length;i++)if(Number.isFinite(x[i])&&Number.isFinite(q[i]))seq[i].dir=Math.sign(x[i]-q[i]);
+  }
+ }
+ return seq;
+}
+async function study(raw,info,minutes,pine,pair,cache){
+ const barsFor=n=>{if(!cache.has(n))cache.set(n,aggregate(raw,n));return cache.get(n);};
+ const b=barsFor(minutes),sym='BINANCE:'+pair+'.P';
+ const tf=n=>n>=1440&&n%1440===0?(n%10080===0?(n/10080)+'W':(n/1440)+'D'):String(n);
+ const out=await(pine.runPaced||pine.run)(info.code,b,{tf:tf(minutes),sym,lastConfirmed:true,compatV6:info.compatV6,inputs:info.inputs,
+  ext:(ticker,m)=>{if(ticker!==sym)return [];const k=String(m).toUpperCase(),a=parseInt(k,10)||1;
+   const n=k.endsWith('D')?a*1440:k.endsWith('W')?a*10080:Number(k);
+   return Number.isFinite(n)&&n>=minutes&&n%minutes===0?barsFor(n):[];}});
+ if(out?.err)throw Error(info.name+': '+out.err);
+ return classify(out,info.id,b);
+}
+function okUpper(v,i,mode,side){
+ const cur=v[i],prev=v[i-1];if(!cur)return false;
+ const key=side===1?'low':'high',j=Number(mode.at(-1))-1;
+ if(mode==='sign')return cur.dir===side;
+ if(mode==='signal')return Boolean(side===1?cur.buy:cur.sell);
+ if(mode.startsWith('visible'))return Boolean(cur[key]?.[j]);
+ if(mode.startsWith('birth'))return Boolean(cur[key]?.[j]&&!prev?.[key]?.[j]);
+ return false;
+}
+function group(t){
+ return {n:t.length,net:t.reduce((r,x)=>r+x.net,0),wins:t.filter(x=>x.net>0).length};
+}
+function replay(selections,p,{from,to,size=100,fee=.001,positionLimit=50}){
+ const opens=new Map(),events=new Map(),latest=new Map(),trades=[];
+ let net=0,peak=0,drawdown=0,mark=0,maxOpen=0;
+ for(const set of selections){
+  const ch=set.series.get(p.study+'|'+p.chart),up=p.upperStudy?set.series.get(p.upperStudy+'|'+p.upper):null;
+  const px=set.bars.get(p.chart);
+  if(!ch||!px||(p.upperStudy&&!up))continue;
+  let k=-1;
+  for(let i=1;i<ch.length-1;i++){
+   const cur=ch[i],q=px[i+1];
+   if(cur.at<from||cur.at>=to||q.t!==cur.at)continue;
+   while(up&&k+1<up.length&&up[k+1].at<=cur.at)k++;
+   const now={...cur,...(p.upperStudy?{upperOk:{1:okUpper(up,k,p.condition,1),'-1':okUpper(up,k,p.condition,-1)}}:{})};
+   const list=events.get(cur.at)||[];list.push({pair:set.pair,prev:ch[i-1],now,price:q.o});events.set(cur.at,list);
+  }
+  const last=px.findLast(q=>q.closeTime<=to);
+  if(last)latest.set(set.pair,last.c);
+ }
+ const pnl=(p,x)=>size*(p.side*(x/p.price-1)-fee*(1+x/p.price));
+ const lastPrice=new Map();
+ for(const [at,list]of [...events].sort((x,y)=>x[0]-y[0])){
+  list.sort((a,b)=>a.pair.localeCompare(b.pair));
+  for(const r of list){
+   lastPrice.set(r.pair,r.price);
+   const q=opens.get(r.pair),reason=exit(r.prev,r.now,q,p.exit);
+   if(reason){const n=pnl(q,r.price);trades.push({...q,sym:r.pair,exitAt:at,exit:r.price,reason,net:n});net+=n;opens.delete(r.pair);}
+  }
+  for(const r of list)if(opens.size<positionLimit&&!opens.has(r.pair)){
+   const q=entry(r.prev,r.now,p);if(q)opens.set(r.pair,{...q,rule:q.via,at,price:r.price});
+  }
+  maxOpen=Math.max(maxOpen,opens.size);mark=net;
+  for(const [s,q]of opens)mark+=pnl(q,lastPrice.get(s)??q.price);
+  peak=Math.max(mark,peak);drawdown=Math.max(drawdown,peak-mark);
+ }
+ mark=net;for(const [s,q]of opens)mark+=pnl(q,latest.get(s)??q.price);
+ drawdown=Math.max(drawdown,peak-mark);
+ return {...group(trades),trades,openCount:opens.size,maxOpen,unrealized:mark-net,drawdown,long:group(trades.filter(x=>x.side===1)),short:group(trades.filter(x=>x.side===-1)),byRule:{signal:group(trades.filter(x=>x.rule==='signal')),line:group(trades.filter(x=>x.rule==='line'))}};
+}
+return {kind,options,times,plans,valid,entry,exit,source,aggregate,checked,classify,study,replay};
+
+});
