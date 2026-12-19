@@ -5689,6 +5689,11 @@ html[data-pc-menu-design] :is(#pcMobSheet,#pcMobToolsStack,#pcMobNewsStack,#pcMo
 </style>
 <style id="pcNeutralThemes">
 /* Color is reserved for meaningful ink and indicator marks, not surfaces. */
+@keyframes pc-liquid-up {
+  from { translate:0 9px;scale:.98 .94;opacity:.4 }
+  66% { translate:0 -1px;scale:1.005 1.015;opacity:1 }
+  to { translate:0 0;scale:1;opacity:1 }
+}
 html[data-pc-neutral] {
   --neutral-ink:#f3f3f3;--neutral-muted:#b6b6b6;--neutral-edge:#ffffff29;
   --neutral-active:#ffffff17;
@@ -5801,6 +5806,13 @@ html[data-pc-neutral="frost"] #chartSetModal #chartSetTabs button:is(.active,.on
 @media (prefers-reduced-motion:no-preference) {
   html[data-pc-neutral="frost"] :is(header.top,#workspaceRail,#mobDock,#chartSetTabs) button {
     transition:background-color .16s ease,border-color .16s ease,box-shadow .16s ease;
+  }
+  html[data-pc-neutral="frost"] :is(#pcMobToolsStack,#pcMobFavTfStack,#pcMobSheet).open {
+    animation:pc-liquid-up .24s cubic-bezier(.19,.72,.25,1) both;
+    transform-origin:bottom center;
+  }
+  html[data-pc-neutral="frost"] :is(#pcMobToolsStack,#pcMobFavTfStack).open button:is(:hover,:focus-visible,:active) {
+    box-shadow:inset 0 1px #ffffffa0,inset 0 -1px #ffffff38,0 4px 12px #0005;
   }
 }
 .pc-neutral-swatch.is-frost{background:linear-gradient(150deg,#b0b0b0,#6d6d6d 43%,#303030 70%,#565656);border:1px solid #ffffff70}
