@@ -2016,7 +2016,7 @@ def radar_stop_and_clear_safety(browser):
     mtf.locator("#czfMtfRuleLine").select_option("1")
     for name,value in (("czfStartStop","0"),("czfPartialPct","0"),("czfRemainderStop","2"),("czfAvwapStop","off")):
         expect(mtf.locator(f'input[name="{name}"][value="{value}"]')).to_be_checked()
-    for name,value in (("czfStartStop","10"),("czfPartialPct","25"),("czfRemainderStop","3"),("czfAvwapStop","upper10")):
+    for name,value in (("czfStartStop","10"),("czfPartialPct","75"),("czfRemainderStop","3"),("czfAvwapStop","upper10")):
         mtf.locator(f'input[name="{name}"][value="{value}"]').check()
     mtf.locator("[data-czf-rule-save]").click()
     expect(mtf.locator("[data-czf-rule-status]")).to_have_text("Ayarlar kaydedildi.")
@@ -2025,7 +2025,7 @@ def radar_stop_and_clear_safety(browser):
     expect(mtf.locator("#czfMtfRuleLine")).to_have_value("1")
     expect(mtf.locator("#czfMtfRuleMode")).to_have_value("line")
     expect(mtf.locator('input[name="czfStartStop"][value="10"]')).to_be_checked()
-    expect(mtf.locator('input[name="czfPartialPct"][value="25"]')).to_be_checked()
+    expect(mtf.locator('input[name="czfPartialPct"][value="75"]')).to_be_checked()
     expect(mtf.locator('input[name="czfAvwapStop"][value="upper10"]')).to_be_checked()
     rules.click()
     expect(mtf.locator("#czfMtfRules")).not_to_be_visible()
@@ -2050,7 +2050,7 @@ def radar_stop_and_clear_safety(browser):
         route.fulfill(json=[0]*int(q["limit"][0]),headers={"access-control-allow-origin":"*"})
     page.route(re.compile(r"https://(fapi|www)\.binance\.com/fapi/v1/klines\?"),czf_fixture)
     page.evaluate("""() => {window.PusulaCzfMtf.backtest12=async (_rows,o)=>{
-      if(o.rules.chart!==2||o.rules.upper!==8||o.size!==375||o.rules.startStop!==10||o.rules.partialPct!==25||o.rules.remainderStop!==3||o.rules.avwapStop!=='upper10')throw Error('Yanlış Backtest seçimi');
+      if(o.rules.chart!==2||o.rules.upper!==8||o.size!==375||o.rules.startStop!==10||o.rules.partialPct!==75||o.rules.remainderStop!==3||o.rules.avwapStop!=='upper10')throw Error('Yanlış Backtest seçimi');
       return {n:1,wins:1,net:12.5,drawdown:3,worst:12.5,longestLoss:0,profitFactor:Infinity,
         trades:[{side:1,at:o.from,exitAt:o.from+7200000,price:100,exit:104,rule:'line',line:1,reason:'AVWAP kayboldu',net:12.5}],
         long:{n:1,net:12.5},short:{n:0,net:0},byRule:{signal:{n:0,net:0},line:{n:1,net:12.5}}};

@@ -206,6 +206,13 @@ test('partial target and remaining stop mirror long and short without double cha
  const quarter=replayStop({4:{h:103,l:99},5:{l:96}},{startStop:10,partialPct:25,remainderStop:3}).trades[0];
  assert.equal(quarter.partial.pct,25);assert.equal(quarter.exit,97);
  assert.ok(Math.abs(quarter.net-(-1.94825))<1e-9);
+ for(const side of [1,-1]){
+  const moves=side===1?{4:{h:103,l:99},5:{l:96}}:{4:{l:97,h:101},5:{h:104}};
+  const r=replayStop(moves,{startStop:10,partialPct:75,remainderStop:3},side).trades[0];
+  assert.equal(r.partial.pct,75);
+  assert.equal(r.exit,100-3*side);
+  assert.ok(Math.abs(r.net-(.55-.00075*side))<1e-9);
+ }
  const tighter=replayStop({4:{h:103,l:99},5:{l:97.5}},{startStop:2,partialPct:25,remainderStop:3}).trades[0];
  assert.equal(tighter.exit,98);
  for(const pct of [2,3,4,5,10])assert.equal(B.stopSettings({startStop:pct}).startStop,pct);
