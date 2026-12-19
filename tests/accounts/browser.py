@@ -2475,6 +2475,46 @@ def czf_oto_test_manual_start(browser, devices):
     print('PASS Oto Test starts only on its separate button, reuses data, returns 255 runs and never saves settings')
 
 
+def watchlist_delete_inline(browser,devices):
+    for phone in (False, True):
+        opts=devices["iPhone 13"] if phone else {"viewport":{"width":1366,"height":900}}
+        page=browser.new_page(**opts,locale="tr-TR",service_workers="block")
+        page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
+        page.route_web_socket("**/*",lambda ws:None)
+        instrument_chart(page)
+        page.goto(URL)
+        page.evaluate("""() => {
+          const st=workspaceTest.state;
+          st.favLists=Array.from({length:17},(_,i)=>({id:'fixture_'+i,name:'Deneme '+i,pairs:[]}));
+          st.watchActiveId='fixture_0';
+          if(document.querySelector('#rightPanel').classList.contains('hidden')) document.querySelector('#btnWatch').click();
+          document.querySelector('#wlBtnLists').click();
+        }""")
+        menu=page.locator("#wlDD")
+        row=menu.locator('[data-watch-action=delete][data-watch-id=fixture_0]')
+        row.tap() if phone else row.click()
+        box=menu.locator(".wl-ref-confirm")
+        expect(box).to_contain_text("Deneme 0")
+        assert box.evaluate("(e)=>e.previousElementSibling.querySelector('[data-watch-action=delete]').dataset.watchId")=="fixture_0"
+        assert box.evaluate("(e)=>e.getBoundingClientRect().bottom<=Math.min(innerHeight,e.closest('#wlDD').getBoundingClientRect().bottom)+1")
+        assert page.evaluate("workspaceTest.state.favLists.length")==17
+        box.get_by_role("button",name="Vazgeç").click()
+        expect(box).to_have_count(0)
+        row.click()
+        box.get_by_role("button",name="Onayla ve sil").click()
+        expect(row).to_have_count(0)
+        assert page.evaluate("workspaceTest.state.favLists.length")==16
+        assert page.evaluate("workspaceTest.state.watchActiveId")=="fixture_1"
+        menu.get_by_role("button",name="Seçili listeyi sil").click()
+        expect(box).to_contain_text("Deneme 1")
+        box.get_by_role("button",name="Vazgeç").click()
+        page.reload()
+        assert page.evaluate("workspaceTest.state.favLists.length")==16
+        assert page.evaluate("workspaceTest.state.favLists[0].id")=="fixture_1"
+        page.close()
+    print("PASS inline confirmation, cancel, exact watchlist deletion and reload on desktop and phone")
+
+
 def watchlist_provider_import(browser,devices):
     for mode in ("binance","cap","file"):
         phone=mode=="cap"
@@ -2681,6 +2721,7 @@ def run(browser, devices):
     czf_oto_test_manual_start(browser, devices)
     czf_phone_management(browser, devices)
     external_watchlist_import(browser, devices)
+    watchlist_delete_inline(browser, devices)
     watchlist_provider_import(browser, devices)
     watchlist_all_usdm_roundtrip(browser)
     custom_timeframe_persistence(browser, devices)

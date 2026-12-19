@@ -25049,7 +25049,7 @@ const WATCH_REF_CREATE="<svg aria-hidden=\"true\" width=\"18\" height=\"18\" vie
 const WATCH_REF_TRASH="<svg aria-hidden=\"true\" width=\"17\" height=\"17\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <polyline points=\"3 6 5 6 21 6\"/> <path d=\"M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2\"/> <path d=\"M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6\"/> <line x1=\"10\" y1=\"11\" x2=\"10\" y2=\"17\"/> <line x1=\"14\" y1=\"11\" x2=\"14\" y2=\"17\"/> </svg>";
 const watchPeriods=[['30','30 dk'],['4','4 saat'],['D','Gün'],['W','Hafta']];
 const watchInterval={30:1800e3,4:14400e3,D:86400e3,W:604800e3};
-let watchListEdit=null, watchDeleteMode=false, watchSymbolPicker=null, watchDecisionTab='overview', watchDecisionMode='price';
+let watchListEdit=null, watchSymbolPicker=null, watchDecisionTab='overview', watchDecisionMode='price';
 function watchActiveList() {
   return state.favLists.find(list=>list.id===state.watchActiveId) || (state.watchActiveId==='all' ? null : state.favLists[0]) || null;
 }
@@ -25067,29 +25067,27 @@ function watchListMenu() {
   const idAttr=id=>'data-watch-id="'+esc(id)+'"';
   const unit=(id,action,label,icon,extra='')=>watchRefButton(action,label,icon,idAttr(id)+' '+extra);
   const rows=state.favLists.map(list=>{
-    const id=list.id, on=list===active;
+    const id=list.id, on=list===active, confirming=watchListEdit?.type==='delete'&&watchListEdit.list?.id===id;
+    const confirm=confirming?`<div class="wl-ref-form wl-ref-confirm" role="group" aria-label="Liste silme onayı" ${idAttr(id)}><span>${esc(list.name)} silinsin mi?</span>${unit(id,'confirm','Onayla ve sil','Onayla ve Sil')}${watchRefButton('cancel','Vazgeç','Vazgeç')}</div>`:'';
     return `<div class="wl-ref-row ${on?'on':''}">
       ${watchRefButton('pick','Listeyi seç',esc(list.name),idAttr(id)+' style="display:block;flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" aria-pressed="'+on+'"')}
       <small>${list.pairs.length}</small>
       ${unit(id,'alarm','Listedeki paritelere alarm kur',watchIcon('M12 3a6 6 0 0 0-6 6v4l-2 3h16l-2-3V9a6 6 0 0 0-6-6Zm-2 16h4'))}
       ${unit(id,'rename','Liste adını düzenle',watchIcon('m4 16 12-12 4 4L8 20H4zM14 6l4 4'))}
       ${unit(id,'section','Listeye bölüm ekle',watchAddIcon)}
-      ${unit(id,'delete','Listeyi sil',watchTrash,watchDeleteMode?'style="color:var(--down)"':'')}
-    </div>`;
+      ${unit(id,'delete','Listeyi sil',watchTrash,'aria-expanded="'+confirming+'"')}
+    </div>${confirm}`;
   }).join('');
   let edit='';
-  if (watchListEdit) {
+  if (watchListEdit && watchListEdit.type!=='delete') {
     const {type,list}=watchListEdit;
-    if (type==='delete') edit=`<div class="wl-ref-form wl-ref-confirm"><span>${esc(list.name)} silinsin mi?</span>${watchRefButton('confirm','Onayla ve sil','Onayla ve Sil')}${watchRefButton('cancel','Vazgeç','×')}</div>`;
-    else {
-      const label={create:'Yeni boş liste',rename:'Liste adını düzenle',section:'Yeni bölüm'}[type];
-      edit=`<form id="wlRefEdit" class="wl-ref-form"><input id="wlRefName" class="inp" type="text" maxlength="32" required placeholder="${label}" aria-label="${label}" value="${type==='rename'?esc(list.name):''}"><button class="btn solid wl-ref-primary" type="submit">${type==='create'?'Oluştur':'Kaydet'}</button>${watchRefButton('cancel','Vazgeç','×')}</form>`;
-    }
+    const label={create:'Yeni boş liste',rename:'Liste adını düzenle',section:'Yeni bölüm'}[type];
+    edit=`<form id="wlRefEdit" class="wl-ref-form"><input id="wlRefName" class="inp" type="text" maxlength="32" required placeholder="${label}" aria-label="${label}" value="${type==='rename'?esc(list.name):''}"><button class="btn solid wl-ref-primary" type="submit">${type==='create'?'Oluştur':'Kaydet'}</button>${watchRefButton('cancel','Vazgeç','×')}</form>`;
   }
   return watchRefHead('İzleme Listeleri')+(rows||'<p class="wl-note">Kayıtlı liste yok.</p>')+edit+
     '<div class="wl-ref-footer">'+watchRefButton('import','Listeyi Al',WATCH_REF_FOLDER+'<span>Listeyi Al</span>','')+
     watchRefButton('create','Liste ekle',WATCH_REF_CREATE)+
-    watchRefButton('delete-mode','Liste sil',WATCH_REF_TRASH,'aria-pressed="'+watchDeleteMode+'"')+'</div>';
+    (active?unit(active.id,'delete-footer','Seçili listeyi sil',WATCH_REF_TRASH):'')+'</div>';
 }
 function watchImportMenu(){
   const draft=watchListEdit,target=draft.targetId&&state.favLists.find(l=>l.id===draft.targetId),api=window.PusulaWatchlistImport;
@@ -25481,11 +25479,18 @@ function applyWatchListEdit(name) {
     const sections=state.watchSections ||= {};
     (sections[list.id] ||= []).push({name,offset:list.pairs.length});
   } else if (type==='delete') {
-    state.favLists=state.favLists.filter(entry=>entry!==list);
-    state.wlHiddenLists=state.wlHiddenLists.filter(id=>id!==list.id);
-    delete state.wlSort[list.id];
-    if (state.watchSections) delete state.watchSections[list.id];
-    if (state.watchActiveId===list.id) state.watchActiveId=null;
+    if (accountWorkspace.viewer()) { toast('Bu cihazda izleme listesi değiştirilemiyor.'); return; }
+    const before={favLists:state.favLists,wlHiddenLists:state.wlHiddenLists,wlSort:state.wlSort,watchSections:state.watchSections,watchActiveId:state.watchActiveId};
+    const id=list.id;
+    if(!before.favLists.some(entry=>entry.id===id)){watchListEdit=null;watchRefreshMenu();return;}
+    state.favLists=before.favLists.filter(entry=>entry.id!==id);
+    state.wlHiddenLists=before.wlHiddenLists.filter(key=>key!==id);
+    state.wlSort={...before.wlSort};delete state.wlSort[id];
+    state.watchSections={...before.watchSections};delete state.watchSections[id];
+    if(state.watchActiveId===id)state.watchActiveId=state.favLists[0]?.id||null;
+    if(!saveState()){Object.assign(state,before);toast('Liste silinemedi; mevcut listeler korundu.');return;}
+    watchListEdit=null;renderFavBar();renderWatchlist();watchRefreshMenu();refreshWlMetrics();
+    toast('“'+list.name+'” listesi silindi.');return;
   }
   watchListEdit=null;
   saveState(); renderFavBar(); renderWatchlist(); watchRefreshMenu();
@@ -25512,11 +25517,22 @@ function dispatchWatchRefAction(event) {
     saveState(); wlCloseDD(); renderWatchlist(); refreshWlMetrics(); return;
   }
   if (action==='start-list') { wlOpenDD('lists',$('#wlBtnLists')); watchListEdit={type:'create'}; watchRefreshMenu(true); return; }
-  if (action==='delete-mode') { watchDeleteMode=!watchDeleteMode; if (!watchDeleteMode) watchListEdit=null; watchRefreshMenu(); return; }
-  if (action==='create' || (list && ['rename','section','delete'].includes(action))) {
-    watchListEdit={type:action,list}; watchRefreshMenu(action!=='delete'); return;
+  if ((action==='delete'||action==='delete-footer')&&list) {
+    if (accountWorkspace.viewer()) { toast('Bu cihazda izleme listesi değiştirilemiyor.'); return; }
+    const scroll=wlDD.scrollTop;
+    watchListEdit={type:'delete',list};watchRefreshMenu();wlDD.scrollTop=scroll;
+    const confirm=wlDD.querySelector('.wl-ref-confirm');
+    confirm?.scrollIntoView({block:'nearest'});
+    confirm?.querySelector('[data-watch-action=cancel]')?.focus({preventScroll:true});
+    return;
   }
-  if (action==='confirm') { applyWatchListEdit(''); return; }
+  if (action==='create' || (list && ['rename','section'].includes(action))) {
+    watchListEdit={type:action,list};watchRefreshMenu(true);return;
+  }
+  if (action==='confirm') {
+    if(watchListEdit?.type==='delete'&&list?.id===watchListEdit.list?.id)applyWatchListEdit('');
+    return;
+  }
   if (action==='cancel') { watchListEdit?.controller?.abort();watchListEdit=null; watchRefreshMenu(); return; }
   if (action==='quick') { watchAddPair(resolveSym(button.dataset.watchSymbol)); return; }
   if (action==='tab' || action==='mode') {
@@ -25606,7 +25622,7 @@ function wlCloseDD() {
   $('#card-watch').classList.remove('watch-menu-open');
   wlDDKind = null;
   watchSymbolPicker?.clear(); watchSymbolPicker=null;
-  watchListEdit=null; watchDeleteMode=false;
+  watchListEdit=null;
   wlMenuButtons.forEach(button => button.setAttribute('aria-expanded', 'false'));
 }
 function wlRefreshBadges() {
