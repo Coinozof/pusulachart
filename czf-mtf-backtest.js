@@ -210,7 +210,7 @@ function avwapExit(p,now,opts){
   return (upper?'Üst zaman':'Grafik zaman')+' #1 AVWAP kâr stopu (+'+minimum+'%)';
  return null;
 }
-function replayStops(prepared,rawRules,{from,to,size=100,fee=.001,single=false}){
+function replayStops(prepared,rawRules,{from,to,size=100,fee=.001,single=false,comparableRisk=false}){
  const opts=stopSettings(rawRules), step=candleSpec(rawRules).step;
  const {positionLimit,scanLimit}=scanSettings(rawRules),gated=activeFilters(rawRules).length>0;
  const events=new Map(),series=new Map(),opens=new Map(),trades=[];
@@ -255,14 +255,14 @@ function replayStops(prepared,rawRules,{from,to,size=100,fee=.001,single=false})
     if(!opens.has(row.pair))opens.set(row.pair,{...row.entry,qualityScore:row.score,at,price:row.price,remaining:1,peak:0,volumeRatio:row.now.volumeRatio});
    }
    maxOpen=Math.max(maxOpen,opens.size);
-   if(!single)evaluate(at,true);
+   if(comparableRisk||!single)evaluate(at,true);
   }
   for(const [pair,p] of opens){
    const b=barAt(pair,at);if(!b||b.t!==at)continue;
    const done=stopReplayBar(p,b,opts,size,fee,step);
    if(done)close(pair,p,done.price,done.at,done.reason);
   }
-  if(single)evaluate(at,false);
+  if(comparableRisk||single)evaluate(at,false);
  }
  const totalMark=[...opens].reduce((n,[pair,p])=>n+(p.partial?.net||0)+stagePnl(p,barAt(pair,to-step)?.c??p.price,size,fee,p.remaining),0);
  const group=rows=>({n:rows.length,wins:rows.filter(r=>r.net>0).length,net:rows.reduce((n,r)=>n+r.net,0)});
@@ -270,6 +270,30 @@ function replayStops(prepared,rawRules,{from,to,size=100,fee=.001,single=false})
  return {...group(trades),...tradeRisk(trades),trades,...details,unrealized:totalMark,drawdown,
   long:group(trades.filter(r=>r.side===1)),short:group(trades.filter(r=>r.side===-1)),
   byRule:{signal:group(trades.filter(r=>r.rule==='signal')),line:group(trades.filter(r=>r.rule==='line'))}};
+}
+function autoStopVariants(rules){
+ const {chart,upper}=timeframe(rules);
+ const modes=['off','chart5','chart10'];
+ if(Math.round(upper*H)%Math.round(chart*H)===0)modes.push('upper5','upper10');
+ const variants=[];
+ for(const startStop of [0,2,3,4,5,10])
+  for(const partialPct of [0,25,50,75])
+   for(const remainderStop of partialPct&&startStop!==2?[2,3]:[2])
+    for(const avwapStop of modes)variants.push({startStop,partialPct,remainderStop,avwapStop});
+ return variants;
+}
+async function autoReplay(prepared,rules,{from,to,size,single=false,signal,onProgress=()=>{},pause=()=>new Promise(r=>setTimeout(r,0))}){
+ const variants=autoStopVariants(rules),rows=[];
+ for(const variant of variants){
+  signal?.throwIfAborted();
+  const out=replayStops(prepared,{...rules,...variant},{from,to,size,single,comparableRisk:true});
+  rows.push({...variant,net:out.net,drawdown:out.drawdown,n:out.n,wins:out.wins,worst:out.worst,
+   profitFactor:out.profitFactor,unrealized:out.unrealized});
+  onProgress(rows.length,variants.length);
+  await pause();
+ }
+ signal?.throwIfAborted();
+ return rows;
 }
 function replayUniverse(prepared,rules,{from,to,size,fee=.001}){
  if(usesStops(rules))return replayStops(prepared,rules,{from,to,size,fee});
@@ -532,6 +556,6 @@ async function signal12(raw,end,opts){
  return {side:entry?.side||0,rule:entry?.rule||null,line:entry?.line||null,qualityScore:score??null,entryWhy:reason,signalAt:history.at(-1)?.t,fourHistory:history};
 }
 
-return {chartOptions,upperOptions,frameLabel,candleSpec,timeframe,warmup,pairMatches,scanMetrics,scanSettings,activeFilters,scanRatio,selectionScores,rankedAt,combinedReports,stopSettings,usesStops,replayStops,replayUniverse,prepareBacktest,normalize,H,WARM,backtest,direction,validate,testFrames,latestSignal,liveSignal,WARM12,backtest12,signal12,entryRule,exitRule,pendingExit,test12Frames,tradeRisk,tradeAlert,qualityWeights,maxQuality,qualityScore,qualityThreshold,entryStatus,settings};
+return {chartOptions,upperOptions,frameLabel,candleSpec,timeframe,warmup,pairMatches,scanMetrics,scanSettings,activeFilters,scanRatio,selectionScores,rankedAt,combinedReports,stopSettings,usesStops,replayStops,autoStopVariants,autoReplay,replayUniverse,prepareBacktest,normalize,H,WARM,backtest,direction,validate,testFrames,latestSignal,liveSignal,WARM12,backtest12,signal12,entryRule,exitRule,pendingExit,test12Frames,tradeRisk,tradeAlert,qualityWeights,maxQuality,qualityScore,qualityThreshold,entryStatus,settings};
 });
 
