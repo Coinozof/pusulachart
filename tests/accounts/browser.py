@@ -2480,6 +2480,9 @@ def watchlist_binance_pair_names(browser):
     page=browser.new_page(viewport={"width":1366,"height":900},locale="tr-TR",service_workers="block")
     page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
     page.route_web_socket("**/*",lambda ws:None)
+    page.route("https://www.binance.com/bapi/asset/v2/public/asset-service/product/get-products?**",lambda r:r.fulfill(
+        json={"data":[{"st":"TRADING","b":"FIXCOIN","an":"Fixture Binance Coin","tags":["DeFi"]}]},
+        headers={"access-control-allow-origin":"*"}))
     instrument_chart(page)
     page.goto(URL)
     page.evaluate("""() => {
@@ -2488,16 +2491,30 @@ def watchlist_binance_pair_names(browser):
         baseAsset:base,symbol:base+'USDT',quoteAsset:'USDT',contractType:'PERPETUAL',
         status:'TRADING',underlyingType,...extra},'bnf')).s;
       state.favLists=[{id:'names',name:'Ad kontrolü',pairs:[
-        market('AAPL','EQUITY'),market('TEST','COIN',{baseAssetName:'Örnek Varlık'}),market('NOEXACTNAME')
+        market('AAPL','EQUITY'),market('TEST','COIN',{baseAssetName:'Örnek Varlık'}),market('FIXCOIN'),market('NOEXACTNAME')
       ]}];state.watchActiveId='names';
       if(document.querySelector('#rightPanel').classList.contains('hidden')) document.querySelector('#btnWatch').click();
       renderWatchlist();
     }""")
     codes=page.locator("#wlBody .wl-pair-code")
     expect(codes.nth(0)).to_have_text("AAPLUSDT.P")
-    expect(codes.nth(0)).to_have_attribute("title","Apple Inc.")
-    expect(codes.nth(1)).to_have_attribute("title","Örnek Varlık")
-    assert codes.nth(2).get_attribute("title") is None
+    tip=page.locator("#watchPairHint")
+    page.clock.install()
+    page.locator("#wlBody tr[data-wsym]").nth(0).hover()
+    page.clock.run_for(900)
+    expect(tip).to_be_hidden()
+    page.clock.run_for(125)
+    expect(tip).to_contain_text("Apple Inc.")
+    page.locator("#wlBody tr[data-wsym]").nth(1).hover()
+    expect(tip).to_be_hidden()
+    page.clock.run_for(1025)
+    expect(tip).to_contain_text("Örnek Varlık")
+    codes.nth(2).hover()
+    page.clock.run_for(1025)
+    expect(tip).to_contain_text("Fixture Binance Coin")
+    codes.nth(3).hover()
+    page.clock.run_for(1050)
+    expect(tip).to_be_hidden()
     page.close()
     print("PASS watchlist shows verified Binance underlying names without guessing unknown names")
 
