@@ -2450,30 +2450,10 @@ def czf_oto_test_manual_start(browser, devices):
         row.get_by_role('button',name='Backtest',exact=True).click()
         expect(row.locator('.czf-mtf-summary')).to_be_visible(timeout=12000)
         assert page.evaluate('otoProbe') == {'calls':2,'ordinary':1,'auto':0}
-        row.get_by_role('button',name='Oto Test').click()
-        expect(row.locator('[data-czf-auto-results]')).to_be_visible(timeout=12000)
-        expect(row.locator('[data-czf-auto-rows] tr')).to_have_count(255)
-        assert page.evaluate('otoProbe') == {'calls':4,'ordinary':1,'auto':1}
-        assert page.evaluate('otoUnchanged()')
         opener=row.get_by_role('button',name='Oto Test',exact=True)
-        expect(opener).to_have_attribute('aria-expanded','true')
-        row.get_by_role('button',name='Kapat',exact=True).click()
-        expect(row.locator('[data-czf-auto-results]')).to_be_hidden()
-        expect(opener).to_have_attribute('aria-expanded','false')
-        expect(opener).to_be_focused()
         opener.click()
-        expect(row.locator('[data-czf-auto-results]')).to_be_visible()
-        expect(row.locator('[data-czf-auto-rows] tr')).to_have_count(255)
-        assert page.evaluate('otoProbe') == {'calls':4,'ordinary':1,'auto':1}
-        opener.click()
-        expect(row.locator('[data-czf-auto-results]')).to_be_hidden()
-        opener.click()
-        expect(row.locator('[data-czf-auto-results]')).to_be_visible()
-        assert page.evaluate('otoProbe') == {'calls':4,'ordinary':1,'auto':1}
-        row.get_by_role('button',name='Oto Testi Yeniden Çalıştır',exact=True).click()
-        row.get_by_role('button',name='İptal').click()
-        expect(row.locator('[data-czf-status]')).to_contain_text('iptal')
-        expect(row.get_by_role('button',name='Oto Test')).to_be_enabled()
+        expect(row.locator('[data-czf-status]')).to_contain_text('Kurallar kartında')
+        assert page.evaluate('otoProbe') == {'calls':2,'ordinary':1,'auto':0}
         page.evaluate(r"""()=>{
           const row=document.getElementById('oto-fixture');
           const cfg=[{key:'one',id:'p_sqzmom_lb',name:'Squeeze',compatV6:true,code:'//@version=6\nindicator("Test")\nplot(close-open, "Momentum")'}];
@@ -2501,8 +2481,11 @@ def czf_oto_test_manual_start(browser, devices):
         opener.click()
         result=row.locator('#czfRuleMatrixResults')
         expect(result).to_be_visible(timeout=12000)
-        expect(result.locator('tbody tr')).to_have_count(4)
-        assert sorted(page.evaluate('matrixKlines.slice('+str(before_calls)+')'))==['30m','4h']
+        expect(result.locator('tbody tr')).to_have_count(1)
+        expect(result.locator('tbody tr')).to_contain_text('Squeeze 30dk')
+        expect(result.locator('tbody tr')).to_contain_text('Üst yok')
+        assert page.evaluate('matrixKlines.slice('+str(before_calls)+')')==['30m']
+        assert page.evaluate('otoProbe.auto')==0
         expect(opener).to_have_attribute('aria-expanded','true')
         assert page.evaluate('matrixSame()')
         count=page.evaluate('otoProbe.calls')
@@ -2511,9 +2494,12 @@ def czf_oto_test_manual_start(browser, devices):
         opener.click()
         expect(result).to_be_visible()
         assert page.evaluate('otoProbe.calls')==count
+        chart.select_option('240')
+        opener.click()
+        expect(result.locator('tbody tr')).to_contain_text('Squeeze 240dk',timeout=12000)
+        assert page.evaluate('matrixKlines.slice('+str(count)+')')==['4h']
         page.close()
-    print('PASS Oto Test starts only on its separate button, reuses data, returns 255 runs and never saves settings')
-    print('PASS new rule matrix covers upper and no-upper variants, opens manually and preserves selection')
+    print('PASS Oto Test runs only the visible rule, uses its timeframe, and never invokes the old variants')
 
 
 def watchlist_binance_pair_names(browser):

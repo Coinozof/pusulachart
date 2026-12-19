@@ -57,12 +57,11 @@ function mount(host,box,getStudies,getFavorites,status){
   fields.entry.disabled=fields.exit.disabled=!hasStudy;
   fields.condition.disabled=classic||!top;
   hint.textContent=classic?'Klasik seçim ve kayıtlar korunur.':!favorites.length?'Önce desteklenen bir zaman dilimini favorilere ekle.':
-   'Gösterge ve zaman ayrı seçilir. Üst koşul için büyük ve uyumlu bir zaman seç. Oto Test uygun kombinasyonları tarar; açık Test Et işlemleri değişmez.';
+   'Gösterge ve zaman ayrı seçilir. Üst koşul için büyük ve uyumlu bir zaman seç. Oto Test yalnız seçtiğin kuralı çalıştırır; açık Test Et işlemleri değişmez.';
  }
- function selections(auto=false){
+ function selections(){
   paint();
-  const s=fields.study.value,active=s!=='__classic'&&Boolean(s||fields.chart.value||fields.upperStudy.value||fields.upper.value||
-   (auto&&studies.some(x=>matrix.kind(x.id))));
+  const s=fields.study.value,active=s!=='__classic'&&Boolean(s||fields.chart.value||fields.upperStudy.value||fields.upper.value);
   return {studies,favorites,plan:active?{study:s,chart:Number(fields.chart.value),entry:fields.entry.value,exit:fields.exit.value,
    upperStudy:fields.upperStudy.value,upper:fields.upperStudy.value?Number(fields.upper.value):null,condition:fields.condition.value}:null};
  }
@@ -80,7 +79,7 @@ function mount(host,box,getStudies,getFavorites,status){
  host._czfMatrix={paint,selections,persist};
 }
 function mountResults(card,onRerun,trigger){
- const p=document.createElement('section');p.id='czfRuleMatrixResults';p.className='czf-mtf-builder-results';p.hidden=true;p.setAttribute('aria-label','Kural kombinasyonları');
+ const p=document.createElement('section');p.id='czfRuleMatrixResults';p.className='czf-mtf-builder-results';p.hidden=true;p.setAttribute('aria-label','Seçili kuralın test sonucu');
  p.innerHTML='<div class="czf-auto-heading"><strong>Kurallar · Test sonuçları</strong> <button type="button" class="sc-ai-perf-btn" data-m-close>Kapat</button> <button type="button" class="sc-ai-perf-btn" data-m-rerun>Oto Testi Yeniden Çalıştır</button> <button type="button" class="sc-ai-perf-btn" data-m-dl>CSV</button></div>'+
    '<p data-m-note></p><div class="czf-mtf-detail-scroll"><table class="czf-mtf-report-table"><thead><tr><th>Kural</th><th>Net USDT</th><th>Düşüş</th><th>İşlem</th><th>Açık K/Z</th></tr></thead><tbody></tbody></table></div>'+
    '<button type="button" class="sc-ai-perf-btn" data-m-more>Sonraki 100</button>';
@@ -106,20 +105,16 @@ function mountResults(card,onRerun,trigger){
   const a=document.createElement('a');a.href=url;a.download='czf-mtf-kurallar.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  };
  return {has:()=>rows.length>0,hidden:()=>p.hidden,toggle:()=>state(p.hidden),
-  reset:()=>{rows=[];p.hidden=true;if(trigger){trigger.setAttribute('aria-controls','czfAutoResults');trigger.setAttribute('aria-expanded','false');}},
+  reset:()=>{rows=[];p.hidden=true;if(trigger){trigger.setAttribute('aria-controls',p.id);trigger.setAttribute('aria-expanded','false');}},
   show:(r,note,auto)=>{rows=r;take=100;p.querySelector('[data-m-rerun]').hidden=!auto;p.querySelector('[data-m-note]').textContent=note;state(true);paint();}};
 }
-async function execute({config,auto,load,universe,pair,list,from,to,size,limit,signal,onProgress,pine}){
+async function execute({config,load,universe,pair,list,from,to,size,limit,signal,onProgress,pine}){
  const {plan,favorites,studies}=config;
- if(!auto&&!matrix.valid(plan,studies,favorites))throw Error('Gösterge, grafik zamanı ve fonksiyonları seç. Üst koşul varsa üst zaman grafik zamanından büyük ve onun katı olmalı.');
- const combinations=auto?[...matrix.plans(studies,favorites)]:[plan];
- if(!combinations.length)throw Error('Oto Test için grafiğe desteklenen bir gösterge aç ve bir zaman dilimini favorilere ekle.');
- const mins=[...new Set(combinations.flatMap(p=>[p.chart,...(p.upper?[p.upper]:[])]))];
+ if(!matrix.valid(plan,studies,favorites))throw Error('Gösterge, grafik zamanı ve fonksiyonları seç. Üst koşul varsa üst zaman grafik zamanından büyük ve onun katı olmalı.');
+ const mins=plan.upper?[plan.chart,plan.upper]:[plan.chart];
  const groups=candlePages(mins,from,to),byKey=new Map(studies.map(x=>[x.key,x]));
- const agenda=new Map();for(const p of combinations){
-  agenda.set(p.study+'|'+p.chart,[byKey.get(p.study),p.chart]);
-  if(p.upper)agenda.set(p.upperStudy+'|'+p.upper,[byKey.get(p.upperStudy),p.upper]);
- }
+ const agenda=new Map([[plan.study+'|'+plan.chart,[byKey.get(plan.study),plan.chart]]]);
+ if(plan.upper)agenda.set(plan.upperStudy+'|'+plan.upper,[byKey.get(plan.upperStudy),plan.upper]);
  const symbols=pair?[pair]:await universe({list},signal);if(!symbols.length)throw Error('Binance vadeli parite yok.');
  const prepared=[],skips=[];
  const pageCount=groups.reduce((n,g)=>n+Math.ceil((g.end-g.begin)/(1000*g.source.step)),0);
@@ -147,16 +142,13 @@ async function execute({config,auto,load,universe,pair,list,from,to,size,limit,s
   }catch(e){if(signal.aborted||symbols.length===1||e?.status===429||e?.status===418)throw e;skips.push(s+': '+e.message);}
  }
  if(!prepared.length)throw Error('Tam verisi ve çalışır çıktısı olan parite yok. '+skips.slice(0,2).join('; '));
- const rows=[];
- for(let j=0;j<combinations.length;j++){
-  signal.throwIfAborted();
-  const p=combinations[j],a=byKey.get(p.study),b=p.upperStudy?byKey.get(p.upperStudy):null;
-  const nm=(id,k,v)=>matrix.options(id,k).find(x=>x[0]===v)?.[1]||v;
-  const label=a.name+' '+p.chart+'dk · '+nm(a.id,'entry',p.entry)+' → '+nm(a.id,'exit',p.exit)+(b?' · Üst: '+b.name+' '+p.upper+'dk '+nm(b.id,'upper',p.condition):' · Üst yok');
-  rows.push({label,out:matrix.replay(prepared,p,{from,to,size,positionLimit:limit})});
-  if(j%12===0){onProgress('Oto Test · '+(j+1)+' / '+combinations.length);await new Promise(r=>setTimeout(r,0));}
- }
- return {rows:rows.sort((a,b)=>b.out.net-a.out.net||a.out.drawdown-b.out.drawdown),coverage:prepared.length,total:symbols.length,skips};
+ signal.throwIfAborted();
+ onProgress('Seçili kural hesaplanıyor');
+ const p=plan,a=byKey.get(p.study),b=p.upperStudy?byKey.get(p.upperStudy):null;
+ const nm=(id,k,v)=>matrix.options(id,k).find(x=>x[0]===v)?.[1]||v;
+ const label=a.name+' '+p.chart+'dk · '+nm(a.id,'entry',p.entry)+' → '+nm(a.id,'exit',p.exit)+(b?' · Üst: '+b.name+' '+p.upper+'dk '+nm(b.id,'upper',p.condition):' · Üst yok');
+ const out=matrix.replay(prepared,p,{from,to,size,positionLimit:limit});
+ return {rows:[{label,out}],coverage:prepared.length,total:symbols.length,skips};
 }
 window.PusulaCzfRuleBuilder={mount,mountResults,execute};
 })();
