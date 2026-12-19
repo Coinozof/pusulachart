@@ -2068,7 +2068,7 @@ def radar_stop_and_clear_safety(browser):
         route.fulfill(json=[0]*int(q["limit"][0]),headers={"access-control-allow-origin":"*"})
     page.route(re.compile(r"https://(fapi|www)\.binance\.com/fapi/v1/klines\?"),czf_fixture)
     page.evaluate("""() => {window.PusulaCzfMtf.backtest12=async (_rows,o)=>{
-      if(o.rules.chart!==2||o.rules.upper!==8||o.size!==375||o.rules.startStop!==10||o.rules.partialPct!==75||o.rules.remainderStop!==3||o.rules.avwapStop!=='upper10')throw Error('Yanlış Backtest seçimi');
+      if(o.rules.chart!==2||o.rules.upper!==8||o.size!==375||o.rules.startStop!==10||o.rules.partialPct!==75||o.rules.remainderStop!==5||o.rules.avwapStop!=='upper10')throw Error('Yanlış Backtest seçimi');
       return {n:1,wins:1,net:12.5,drawdown:3,worst:12.5,longestLoss:0,profitFactor:Infinity,
         trades:[{side:1,at:o.from,exitAt:o.from+7200000,price:100,exit:104,rule:'line',line:1,reason:'AVWAP kayboldu',net:12.5}],
         long:{n:1,net:12.5},short:{n:0,net:0},byRule:{signal:{n:0,net:0},line:{n:1,net:12.5}}};
