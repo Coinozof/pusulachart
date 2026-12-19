@@ -10324,7 +10324,7 @@ function* paintPineSteps(ctx,out,X){
 <script src="./avwap3x-panel.js?v=9"></script>
 <script src="./czf-mtf-backtest.js?v=15"></script>
 <script src="./radar-trade-export.js?v=2"></script>
-<script src="./watchlist-import.js?v=2"></script>
+<script src="./watchlist-import.js?v=3"></script>
 <script src="./czf-mtf-row.js?v=17"></script>
 <script src="./bootstrap-4h.js?v=2"></script>
 <script src="./radar-backtest.js?v=4"></script>
@@ -25096,9 +25096,13 @@ function watchImportMenu(){
   return watchRefHead('Listeyi Al')+`<form class="wl-import-form" id="wlImportForm">
     <label>${target?'Seçili boş liste':'Yeni listenin adı'}<input class="inp" id="wlImportName" maxlength="32" required autocomplete="off" ${target?'readonly':''} value="${esc(target?.name||draft.name||'')}"></label>
     <label>Liste paylaşım bağlantısı<input class="inp" id="wlImportLink" type="url" autocomplete="off" placeholder="https://…" value="${esc(draft.link||'')}"></label>
-    <div class="wl-import-menu-actions"><button type="button" class="btn" data-watch-action="import-example-binance">Binance</button><button type="button" class="btn" data-watch-action="import-example-cap">CoinMarketCap</button></div>
-    <label>Binance sıralaması<select class="inp" id="wlImportOrder" aria-label="Binance sıralaması">${Object.entries(api.sortLabels).map(([key,label])=>'<option value="'+key+'" '+(api.rankMode(draft.order)===key?'selected':'')+'>'+label+'</option>').join('')}</select></label>
-    <small>Binance: tüm aktif USD-M vadeli sözleşmeler. Açık pozisyon ve CVD artışı son iki günlük veriyi karşılaştırır; okunması daha uzun sürebilir. Verisi eksik olanlar sona alınır. Kaydedilen sıra değişmez. CoinMarketCap piyasa değeri sırasını, CSV/TXT ise dosya sırasını korur.</small>
+    <div class="wl-import-menu-actions"><button type="button" class="btn" data-watch-action="import-example-binance" aria-expanded="false" aria-controls="wlBinanceMarkets">Binance</button><button type="button" class="btn" data-watch-action="import-example-cap">CoinMarketCap</button></div>
+    <div id="wlBinanceMarkets" hidden>
+      ${['Kripto','TradFi','Alpha'].map(group=>`<fieldset style="min-width:0;margin:0 0 6px;border:1px solid var(--line);border-radius:8px;padding:6px"><legend>${group}</legend><div class="wl-import-menu-actions">${Object.entries(api.binanceMarkets).filter(([,m])=>m.group===group).map(([key,m])=>`<button type="button" class="btn" data-watch-action="import-binance-market" data-market="${key}" aria-pressed="false">${m.label}</button>`).join('')}</div></fieldset>`).join('')}
+    </div>
+    <div><div class="wl-import-menu-actions" style="align-items:center;margin-bottom:4px"><label for="wlImportOrder" style="display:inline">Binance sıralaması</label><button type="button" class="btn" data-watch-action="import-rank-info" aria-label="Sıralama hakkında bilgi" aria-controls="wlRankInfo" aria-expanded="false" style="border-radius:50%;width:26px;height:26px;padding:0">i</button></div>
+    <select class="inp" id="wlImportOrder"><option value="" ${draft.order===''?'selected':''}>Seçin</option>${Object.entries(api.sortLabels).map(([key,label])=>'<option value="'+key+'" '+((draft.order??'volume')===key?'selected':'')+'>'+label+'</option>').join('')}</select>
+    <div class="wl-import-summary" id="wlRankInfo" hidden></div></div>
     <button type="button" class="btn" id="wlImportRead" data-watch-action="import-link">Bağlantıyı oku</button>
     <label>TXT veya CSV dosyası<input class="inp" id="wlImportFile" type="file" accept=".txt,.csv,text/plain,text/csv"></label>
     <label>Ya da sembolleri yapıştır<textarea class="inp" id="wlImportText" placeholder="Örn. BINANCE:BTCUSDT.P, BINANCE:ETHUSDT" spellcheck="false">${esc(draft.text||'')}</textarea></label>
@@ -25114,7 +25118,7 @@ function watchImportMenu(){
 }
 function watchImportDraft(){
   return {name:$('#wlImportName')?.value||'',link:$('#wlImportLink')?.value||'',text:$('#wlImportText')?.value||'',
-    order:$('#wlImportOrder')?.value||'volume',split:!!$('#wlImportSplit')?.checked,skip:!!$('#wlImportSkip')?.checked};
+    order:$('#wlImportOrder')?.value??'volume',split:!!$('#wlImportSplit')?.checked,skip:!!$('#wlImportSkip')?.checked};
 }
 async function readWatchDailyMetrics(rows,mode,signal,progress){
   const api=window.PusulaWatchlistImport,now=Date.now(),day=86400000,today=Math.floor(now/day)*day;
@@ -25155,11 +25159,38 @@ async function readWatchDailyMetrics(rows,mode,signal,progress){
   signal.throwIfAborted();
   return {values,limited};
 }
+function syncWatchMarketSorts(market){
+  const api=window.PusulaWatchlistImport,select=$('#wlImportOrder');
+  const allowed=api.marketSorts(market),prev=select.value;
+  select.replaceChildren(new Option('Seçin',''),...allowed.map(key=>new Option(api.sortLabels[key],key)));
+  select.value=!prev||allowed.includes(prev)?prev:allowed[0];
+  syncWatchRankInfo();
+}
+function syncWatchRankInfo(){
+  const api=window.PusulaWatchlistImport,info=$('#wlRankInfo');
+  if(info)info.textContent=api.sortDescription($('#wlImportOrder').value,api.linkSource($('#wlImportLink').value)?.market);
+}
+async function readBinanceWatchMarket(market,order,signal){
+  const api=window.PusulaWatchlistImport, spot=market==='spot', src=spot?'bn':'bnd';
+  const root=spot?'https://data-api.binance.vision/api/v3':binanceFutureApi.bnd;
+  const req=path=>fetchJson(root+path,20000,signal);
+  const [venue,tickers]=await Promise.all([req('/exchangeInfo'),['volume','volatility'].includes(order)?req('/ticker/24hr').catch(()=>null):null]);
+  signal.throwIfAborted();
+  if(!Array.isArray(venue?.symbols))throw Error('Binance piyasa listesi alınamadı.');
+  const rows=venue.symbols.filter(x=>!api.isTradFi(x)).map(x=>{
+    const entry=binanceEntry(x,src);
+    return entry&&{...entry,onboardDate:x.onboardDate,contractSize:x.contractSize};
+  }).filter(Boolean);
+  return {...api.spotCoinRanks(rows,tickers,order),catalog:new Map(rows.map(x=>[x.s,x]))};
+}
 async function readWatchImportLink(){
   const draft=watchListEdit,status=$('#wlImportStatus'),api=window.PusulaWatchlistImport;
   if(!draft||draft.type!=='import'||!status||draft.loading)return;
-  const link=$('#wlImportLink').value.trim(),source=api.linkSource(link),order=api.rankMode($('#wlImportOrder')?.value);
+  const link=$('#wlImportLink').value.trim(),source=api.linkSource(link);
+  syncWatchMarketSorts(source?.market);
+  const order=api.rankMode($('#wlImportOrder')?.value);
   if(!source){status.textContent='Bu adres desteklenmiyor. Binance veya CoinMarketCap piyasa bağlantısı ya da herkese açık doğrudan CSV/TXT adresi gir.';return;}
+  if(source.key==='binance'&&!source.pair&&!$('#wlImportOrder').value){status.textContent='Sıralama seçin.';return;}
   const button=$('#wlImportRead'),controller=new AbortController();draft.loading=true;draft.controller=controller;button.disabled=true;$('#wlImportSave').disabled=true;
   const short={binance:'Binance',cap:'CoinMarketCap',tradingview:'Paylaşım',file:'Dosya'};
   status.textContent=short[source.key]+' okunuyor…';
@@ -25182,10 +25213,16 @@ async function readWatchImportLink(){
     }else{
       const instruments=()=>binanceUsdMPublic('/exchangeInfo',{signal,ms:20000,validate:x=>Array.isArray(x?.symbols)});
       let symbols;
-      if(source.key==='binance'){
+      if(source.key==='binance'&&['spot','coinm'].includes(source.market)){
+        const result=await readBinanceWatchMarket(source.market,order,signal);
+        symbols=result.pairs;catalog=result.catalog;series=true;
+        name=api.binanceMarkets[source.market].series;
+        draft.readWarning=result.withoutScore?result.withoutScore+' paritede karşılaştırılabilir veri yok; listenin sonuna eklendi.':'';
+      }else if(source.key==='binance'){
         const marketStats=!source.pair&&['volume','volatility'].includes(order);
-        const [venue,tickers]=await Promise.all([instruments(),marketStats?binanceUsdMPublic('/ticker/24hr',{signal,validate:Array.isArray}).catch(()=>null):null]);
+        const [fullVenue,tickers]=await Promise.all([instruments(),marketStats?binanceUsdMPublic('/ticker/24hr',{signal,validate:Array.isArray}).catch(()=>null):null]);
         signal.throwIfAborted();
+        const venue={...fullVenue,symbols:fullVenue.symbols.filter(x=>source.market==='tradFutures'?api.isTradFi(x):source.market==='usdm'?!api.isTradFi(x):true)};
         catalog=new Map(venue.symbols.map(a=>binanceEntry(a,'bnf')).filter(Boolean).map(a=>[a.s,a]));
         series=!source.pair;
         draft.readWarning='';
@@ -25200,7 +25237,7 @@ async function readWatchImportLink(){
           if(result.withoutScore)draft.readWarning=result.withoutScore+' sözleşmede karşılaştırılabilir veri yok; listenin sonuna eklendi.';
           if(daily?.limited)draft.readWarning='Binance bu isteklere sınır uyguladı. '+draft.readWarning;
         }else symbols=api.binancePicks(venue,null,1,source.pair);
-        name=source.pair||'Kripto';
+        name=source.pair||api.binanceMarkets[source.market]?.series||'Kripto';
       }else{
         const res=await fetch(api.providerHosts.capAPI,options);
         if(res.status===429)throw Error('CoinMarketCap’in açık veri sınırına ulaşıldı. Daha sonra dene veya CSV/TXT yükle.');
@@ -25209,11 +25246,11 @@ async function readWatchImportLink(){
         symbols=api.capPicks(await instruments(),ranks?.data,MAX_FAVORITE_PAIRS);
         name='CoinMarketCap • Vadeli';
       }
-      if(!symbols.length)throw Error('Aktif Binance USDT vadeli parite eşleşmesi bulunamadı.');
+      if(!symbols.length)throw Error('Seçili piyasada aktarılabilir aktif parite bulunamadı.');
       text=symbols.map(x=>'BINANCE:'+x).join('\n');
     }
     if(watchListEdit!==draft||$('#wlImportLink')?.value.trim()!==link)return;
-    draft.series=series;draft.catalog=catalog;draft.snapshotAt=series?Date.now():null;draft.snapshotOrder=series?order:null;
+    draft.series=series;draft.seriesName=series?name:null;draft.catalog=catalog;draft.snapshotAt=series?Date.now():null;draft.snapshotOrder=series?order:null;
     if(!series)draft.readWarning='';
     if(!draft.targetId||series)$('#wlImportName').value=name.slice(0,32);
     if(series)$('#wlImportSplit').checked=true;
@@ -25231,7 +25268,7 @@ function previewWatchImport(save){
   if(watchListEdit?.type!=='import'||!status||!api)return;
   Object.assign(watchListEdit,draft);
   try{
-    const data=api.parse(draft.text);
+    const data=api.parse(draft.text,watchListEdit.catalog);
     const target=watchListEdit.targetId&&state.favLists.find(l=>l.id===watchListEdit.targetId);
     if(watchListEdit.targetId&&(!target||target.pairs.length||state.watchActiveId!==target.id))throw Error('Seçili liste değişti. Aktarım yapmadan önce boş listeyi yeniden aç.');
     const skipRow=$('#wlImportSkipRow');
@@ -25239,7 +25276,7 @@ function previewWatchImport(save){
     const unsupported=data.unsupported.length?' · Desteklenmeyen: '+data.unsupported.slice(0,8).join(', ')+(data.unsupported.length>8?' …':''):'';
     if(data.unsupported.length&&!draft.skip)throw Error(data.pairs.length+' sembol eşleşti'+unsupported+'. Aktarmak için seçim yap.');
     let lists;
-    try{lists=api.plan({...data,unsupported:[]},watchListEdit.series?'Kripto':draft.name,{names:state.favLists.filter(l=>l.id!==target?.id).map(l=>l.name),maxPairs:MAX_FAVORITE_PAIRS,split:draft.split,series:watchListEdit.series});}
+    try{lists=api.plan({...data,unsupported:[]},watchListEdit.series?(watchListEdit.seriesName||'Kripto'):draft.name,{names:state.favLists.filter(l=>l.id!==target?.id).map(l=>l.name),maxPairs:MAX_FAVORITE_PAIRS,split:draft.split,series:watchListEdit.series});}
     catch(error){throw Error(data.pairs.length+' sembol eşleşti'+unsupported+'. '+error.message);}
     if(!save){
       button.disabled=false;
@@ -25252,13 +25289,18 @@ function previewWatchImport(save){
       return;
     }
     if(accountWorkspace.viewer())throw Error('Bu cihazda izleme listesi değiştirilemiyor.');
-    const before={favLists:state.favLists,watchSections:state.watchSections,watchActiveId:state.watchActiveId,binanceContracts:state.binanceContracts};
+    const before={favLists:state.favLists,watchSections:state.watchSections,watchActiveId:state.watchActiveId,binanceContracts:state.binanceContracts,binanceSymbols:state.binanceSymbols};
     const idFor=()=> 'fl_'+(crypto.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2));
     const added=lists.map((item,i)=>({id:target&&i===0?target.id:idFor(),name:target&&i===0&&!watchListEdit.series?target.name:item.name,pairs:item.pairs}));
     const selectedCatalog=data.pairs.map(s=>watchListEdit.catalog?.get(s)).filter(Boolean);
     if(selectedCatalog.length){
       state.binanceContracts={...state.binanceContracts};
-      for(const {s,id,n,c,src,base,quote,relatedChina,d} of selectedCatalog)state.binanceContracts[s]={s,id,n,c,src,base,quote,relatedChina,d};
+      const spot=new Set(state.binanceSymbols);
+      for(const {s,id,n,c,src,base,quote,relatedChina,d} of selectedCatalog){
+        if(src==='bn')spot.add(s);
+        else state.binanceContracts[s]={s,id,n,c,src,base,quote,relatedChina,d};
+      }
+      state.binanceSymbols=[...spot];
     }
     state.watchSections={...state.watchSections};
     lists.forEach((item,i)=>{if(item.sections.length)state.watchSections[added[i].id]=item.sections;});
@@ -25500,9 +25542,30 @@ function dispatchWatchRefAction(event) {
     const active=watchActiveList(),target=active&&!active.pairs.length?active:null;
     watchListEdit={type:'import',targetId:target?.id,name:target?.name||'',text:'',split:false};watchRefreshMenu();$('#wlImportLink')?.focus();return;
   }
-  if(action==='import-example-binance'||action==='import-example-cap'){
-    const src=action.endsWith('binance')?'binance':'cap';
-    $('#wlImportLink').value=window.PusulaWatchlistImport.providerHosts[src];void readWatchImportLink();return;
+  if(action==='import-rank-info'){
+    const info=$('#wlRankInfo');syncWatchRankInfo();info.hidden=!info.hidden;
+    button.setAttribute('aria-expanded',String(!info.hidden));return;
+  }
+  if(action==='import-example-binance'){
+    const panel=$('#wlBinanceMarkets');panel.hidden=!panel.hidden;
+    button.setAttribute('aria-expanded',String(!panel.hidden));return;
+  }
+  if(action==='import-binance-market'){
+    const api=window.PusulaWatchlistImport,key=button.dataset.market,m=api.binanceMarkets[key];
+    if(!m||!$('#wlImportForm')||watchListEdit.loading)return;
+    $('#wlBinanceMarkets').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+    $('#wlImportLink').value=m.url||'';$('#wlImportText').value='';
+    Object.assign(watchListEdit,{series:false,seriesName:null,catalog:null,snapshotAt:null,readWarning:''});
+    $('#wlImportSave').disabled=true;$('#wlImportRead').disabled=!m.url;
+    syncWatchMarketSorts(key);
+    $('#wlImportStatus').textContent=m.group+' · '+m.label+' — '+(m.note||'Pariteleri görmek için Bağlantıyı oku’ya bas.');
+    return;
+  }
+  if(action==='import-example-cap'){
+    if(watchListEdit.loading)return;
+    $('#wlImportLink').value=window.PusulaWatchlistImport.providerHosts.cap;$('#wlImportRead').disabled=false;
+    $('#wlBinanceMarkets').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed','false'));
+    void readWatchImportLink();return;
   }
   if(action==='import-preview'){previewWatchImport(false);return;}
   if(action==='import-link'){void readWatchImportLink();return;}
@@ -25620,11 +25683,16 @@ $('#wlPanelClose').onclick=closeSidePanel;
 wlDD.addEventListener('input',event=>{
   if(watchListEdit?.type!=='import'||!event.target.closest('#wlImportForm'))return;
   Object.assign(watchListEdit,watchImportDraft());
+  if(event.target.id==='wlImportLink'&&!watchListEdit.loading){
+    $('#wlImportRead').disabled=false;
+    $('#wlBinanceMarkets').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed','false'));
+  }
   if(['wlImportText','wlImportLink','wlImportOrder'].includes(event.target.id)){
     watchListEdit.controller?.abort();
     Object.assign(watchListEdit,{series:false,catalog:null,snapshotAt:null,readWarning:''});
   }
   $('#wlImportSave').disabled=true;
+  if(['wlImportOrder','wlImportLink'].includes(event.target.id))syncWatchRankInfo();
   $('#wlImportStatus').textContent='Değişiklikleri görmek için Önizle’ye bas.';
 });
 wlDD.addEventListener('change',async event=>{

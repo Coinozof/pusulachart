@@ -2508,6 +2508,9 @@ def watchlist_provider_import(browser,devices):
             page.get_by_role("button",name="Bağlantıyı oku",exact=True).click()
         else:
             page.get_by_role("button",name="Binance" if mode=="binance" else "CoinMarketCap",exact=True).click()
+            if mode=="binance":
+                page.locator('[data-market="usdm"]').click()
+                page.locator('#wlImportRead').click()
         expect(page.get_by_role("button",name="Seçili listeye ekle",exact=True)).to_be_enabled()
         assert page.evaluate("id=>workspaceTest.state.favLists.find(l=>l.id===id).pairs.length",target)==0
         page.get_by_role("button",name="Seçili listeye ekle",exact=True).click()
@@ -2520,7 +2523,7 @@ def watchlist_provider_import(browser,devices):
 
 
 def watchlist_all_usdm_roundtrip(browser):
-    page=browser.new_page(viewport={"width":1366,"height":900},locale="tr-TR")
+    page=browser.new_page(viewport={"width":1366,"height":900},locale="tr-TR",service_workers="block")
     page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
     page.route_web_socket("**/*",lambda ws:None)
     instrument_chart(page)
@@ -2540,14 +2543,29 @@ def watchlist_all_usdm_roundtrip(browser):
     page.get_by_role("button",name="Listeyi Al",exact=True).click()
     picker=page.locator("#wlImportOrder")
     expect(picker).to_have_value("volume")
-    expect(picker.locator("option")).to_have_count(6)
+    expect(picker.locator("option")).to_have_count(7)
+    page.get_by_role("button",name="Sıralama hakkında bilgi").click()
+    picker.select_option("")
+    expect(page.locator("#wlRankInfo")).to_have_text("Sıralama seçin.")
+    picker.select_option("cvd")
+    expect(page.locator("#wlRankInfo")).to_contain_text("UTC")
+    page.get_by_role("button",name="Sıralama hakkında bilgi").click()
+    expect(page.locator("#wlRankInfo")).to_be_hidden()
     picker.select_option("alphabet")
     page.get_by_role("button",name="Binance",exact=True).click()
+    expect(page.locator("#wlBinanceMarkets fieldset")).to_have_count(3)
+    expect(page.locator("#wlBinanceMarkets button")).to_have_count(8)
+    page.locator('[data-market="hkStocks"]').click()
+    expect(page.locator("#wlImportStatus")).to_contain_text("Hong Kong")
+    expect(page.locator("#wlImportRead")).to_be_disabled()
+    expect(page.locator("#wlImportSave")).to_be_disabled()
+    page.locator('[data-market="usdm"]').click()
+    page.locator('#wlImportRead').click()
     expect(page.locator("#wlImportStatus")).to_contain_text("Alfabetik A–Z")
     assert page.locator("#wlImportText").input_value().splitlines()[0]=="BINANCE:BTCUSD1.P"
     picker.select_option("volume")
     expect(page.locator("#wlImportSave")).to_be_disabled()
-    page.get_by_role("button",name="Binance",exact=True).click()
+    page.locator('#wlImportRead').click()
     expect(page.locator("#wlImportStatus")).to_contain_text("552 sembol · 12 liste")
     expect(page.locator("#wlImportStatus")).to_contain_text("24 saatlik hacim")
     expect(page.locator("#wlImportSplit")).to_be_checked()
@@ -2576,6 +2594,16 @@ def external_watchlist_import(browser,devices):
         page.evaluate("() => { if(document.querySelector('#rightPanel').classList.contains('hidden')) document.querySelector('#btnWatch').click(); document.querySelector('#wlBtnLists').click(); }")
         page.get_by_role("button",name="Listeyi Al",exact=True).click()
         expect(page.locator("#wlImportForm")).to_be_visible()
+        page.get_by_role("button",name="Binance",exact=True).click()
+        expect(page.locator("#wlBinanceMarkets")).to_be_visible()
+        page.locator('[data-market="spot"]').click()
+        expect(page.locator("#wlImportLink")).to_have_value("https://data-api.binance.vision/api/v3/exchangeInfo")
+        page.get_by_role("button",name="Sıralama hakkında bilgi").click()
+        expect(page.locator("#wlRankInfo")).to_contain_text("USDT")
+        page.get_by_role("button",name="Sıralama hakkında bilgi").click()
+        page.get_by_role("button",name="Binance",exact=True).click()
+        expect(page.locator("#wlBinanceMarkets")).to_be_hidden()
+
         assert page.locator("#wlDD").evaluate("(e)=>e.scrollWidth<=e.clientWidth+1")
         original=page.evaluate("workspaceTest.state.favLists.map(l=>l.id)")
         page.locator("#wlImportFile").set_input_files({"name":"TradingView Deneme.txt","mimeType":"text/plain",
