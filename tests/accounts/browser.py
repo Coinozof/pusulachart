@@ -2483,11 +2483,16 @@ def czf_oto_test_manual_start(browser, devices):
           PusulaCzfRuleBuilder.mount(row,wrap,()=>cfg,()=>[30,240],wrap.querySelector('small'));
           window.matrixSame=()=>{const {plan}=row._czfMatrix.selections();return plan.study==='one'&&plan.upperStudy===''&&plan.upper===null;};
         }""")
-        row.get_by_role('combobox',name='Grafik göstergesi').select_option('one')
+        chart=row.get_by_role('combobox',name='Grafik zamanı',exact=True)
+        expect(chart).to_be_enabled()
+        expect(chart).to_have_value('')
+        chart.select_option('30')
         top=row.get_by_role('combobox',name='Üst zaman',exact=True)
         expect(top).to_be_enabled()
         expect(top).to_have_value('')
         top.select_option('240')
+        row.get_by_role('combobox',name='Grafik göstergesi').select_option('one')
+        expect(chart).to_have_value('30')
         expect(top).to_have_value('240')
         assert page.evaluate('matrixSame()')
         before_calls=page.evaluate('otoProbe.calls')

@@ -123,8 +123,8 @@ function mount(host,load,getRules,market){
  cancel.addEventListener('click',()=>controller?.abort());
  form.addEventListener('submit',e=>{e.preventDefault();run(false);});
  autoButton.addEventListener('click',()=>{
-  if(matrixView?.has()&&host._czfMatrix?.selections().plan){matrixView.toggle();return;}
-  if(variants.length&&!host._czfMatrix?.selections().plan){showAuto(autoResult.hidden);return;}
+  if(matrixView?.has()&&host._czfMatrix?.selections(true).plan){matrixView.toggle();return;}
+  if(variants.length&&!host._czfMatrix?.selections(true).plan){showAuto(autoResult.hidden);return;}
   if(form.reportValidity())run(true);
  });
  autoRerun.addEventListener('click',()=>{if(form.reportValidity())run(true);});
@@ -144,7 +144,7 @@ function mount(host,load,getRules,market){
   if(!Number.isFinite(from)||!Number.isFinite(to)||from>=to||to>today||to-from>370*day||!(margin>=1&&margin<=1000000)||!(leverage>=1&&leverage<=10)){status.textContent='Geçerli tutar ve en fazla 370 günlük tamamlanmış bir tarih aralığı seç.';return;}
   controller=new AbortController();const signal=controller.signal;toggle.disabled=true;autoButton.disabled=true;cancel.hidden=false;
   try{
-   const builder=host._czfMatrix?.selections();
+   const builder=host._czfMatrix?.selections(auto);
    if(builder?.plan&&matrixView){
     const result=await window.PusulaCzfRuleBuilder.execute({config:builder,auto,load,universe:market.universe,pair,list:selection?.list,
       from,to,size,limit:rules.positionLimit,signal,onProgress:q=>{status.textContent=q},pine:window.PusulaPine});

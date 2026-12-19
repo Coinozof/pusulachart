@@ -41,34 +41,37 @@ function mount(host,box,getStudies,getFavorites,status){
   const old=restore?saved:null;
   const byKey=k=>studies.find(x=>x.key===k);
   const rows=studies.map(x=>[x.key,x.name+(matrix.kind(x.id)?'':' · bu motora bağlı değil'),!matrix.kind(x.id)]);
-  options(fields.study,[['','Klasik CZF MTF'],...rows],old?.study);
-  const state=fields.study.value;let chart=fields.chart.value;
-  options(fields.chart,favorites.map(n=>[n,label(n)]),old?.chart);chart=Number(fields.chart.value);
+  options(fields.study,[['','Seçiniz'],...rows,['__classic','Klasik CZF MTF']],old?.study);
+  const state=fields.study.value,hasStudy=Boolean(byKey(state));
+  options(fields.chart,[['','Seçiniz'],...favorites.map(n=>[n,label(n)])],old?.chart);
   options(fields.entry,matrix.options(byKey(state)?.id,'entry'),old?.entry);
   options(fields.exit,matrix.options(byKey(state)?.id,'exit'),old?.exit);
   options(fields.upperStudy,[['','Üst koşul yok'],...rows],old?.upperStudy);
   const top=fields.upperStudy.value;
-  const upperTimes=favorites.filter(n=>n>chart&&n%chart===0);
-  options(fields.upper,[['','Seçiniz'],...upperTimes.map(n=>[n,label(n)])],old?.upper);
+  const upperTimes=favorites;
+  options(fields.upper,[['','Seçiniz'],...upperTimes.map(n=>[n,label(n)])],old?.upperDraft??old?.upper);
   options(fields.condition,top?matrix.options(byKey(top)?.id,'upper'):[['none','Yok']],old?.condition);
-  legacy.hidden=Boolean(state);
-  for(const k of ['chart','entry','exit','upperStudy','upper','condition'])fields[k].disabled=!state||(k==='upper'&&!upperTimes.length)||(k==='condition'&&!top);
-  hint.textContent=state?(!favorites.length?'Önce desteklenen bir zaman dilimini favorilere ekle.':
-   'Bu kurgu Backtest ve Oto Test içindir. Klasik stoplar ayrı modda kalır; açık Test Et işlemleri değişmez.'):
-   'Yeni kurgu için grafikte açık bir gösterge seç. Klasik seçim ve kayıtlar korunur.';
+  const classic=state==='__classic';
+  legacy.hidden=!classic&&(hasStudy||Boolean(fields.chart.value||top||fields.upper.value));
+  for(const k of ['chart','upperStudy','upper'])fields[k].disabled=classic||((k==='chart'||k==='upper')&&!favorites.length);
+  fields.entry.disabled=fields.exit.disabled=!hasStudy;
+  fields.condition.disabled=classic||!top;
+  hint.textContent=classic?'Klasik seçim ve kayıtlar korunur.':!favorites.length?'Önce desteklenen bir zaman dilimini favorilere ekle.':
+   'Gösterge ve zaman ayrı seçilir. Üst koşul için büyük ve uyumlu bir zaman seç. Oto Test uygun kombinasyonları tarar; açık Test Et işlemleri değişmez.';
  }
- function selections(){
+ function selections(auto=false){
   paint();
-  const s=fields.study.value;
-  return {studies,favorites,plan:s?{study:s,chart:Number(fields.chart.value),entry:fields.entry.value,exit:fields.exit.value,
+  const s=fields.study.value,active=s!=='__classic'&&Boolean(s||fields.chart.value||fields.upperStudy.value||fields.upper.value||
+   (auto&&studies.some(x=>matrix.kind(x.id))));
+  return {studies,favorites,plan:active?{study:s,chart:Number(fields.chart.value),entry:fields.entry.value,exit:fields.exit.value,
    upperStudy:fields.upperStudy.value,upper:fields.upperStudy.value?Number(fields.upper.value):null,condition:fields.condition.value}:null};
  }
  function persist(reset=false){
-  const x=selections();if(x.plan&&!reset&&!matrix.valid(x.plan,x.studies,x.favorites)){status.textContent='Geçerli bir zaman ve fonksiyon seç.';return false;}
+  const x=selections();if(x.plan&&!reset&&!matrix.valid(x.plan,x.studies,x.favorites)){status.textContent='Gösterge, grafik zamanı ve fonksiyonları seç; üst zaman grafik zamanından büyük ve onun katı olmalı.';return true;}
   try{
-   saved=reset||!x.plan?null:Object.fromEntries(Object.entries(x.plan).map(([k,v])=>[k,String(v??'')]));
+   saved=reset?null:!x.plan?(fields.study.value==='__classic'?{study:'__classic'}:null):{...Object.fromEntries(Object.entries(x.plan).map(([k,v])=>[k,String(v??'')])),upperDraft:fields.upper.value};
    if(!saved)window.localStorage.removeItem(localKey);else window.localStorage.setItem(localKey,JSON.stringify(saved));
-   if(reset)fields.study.value='';
+   if(reset)for(const field of Object.values(fields))field.value='';
    paint(!reset);return Boolean(x.plan)&&!reset;
   }catch(_){status.textContent='Kural bu cihazda kaydedilemedi.';return Boolean(x.plan);}
  }
@@ -108,8 +111,9 @@ function mountResults(card,onRerun,trigger){
 }
 async function execute({config,auto,load,universe,pair,list,from,to,size,limit,signal,onProgress,pine}){
  const {plan,favorites,studies}=config;
- if(!matrix.valid(plan,studies,favorites))throw Error('Geçerli bir gösterge, favori zaman ve fonksiyon seç.');
+ if(!auto&&!matrix.valid(plan,studies,favorites))throw Error('Gösterge, grafik zamanı ve fonksiyonları seç. Üst koşul varsa üst zaman grafik zamanından büyük ve onun katı olmalı.');
  const combinations=auto?[...matrix.plans(studies,favorites)]:[plan];
+ if(!combinations.length)throw Error('Oto Test için grafiğe desteklenen bir gösterge aç ve bir zaman dilimini favorilere ekle.');
  const mins=[...new Set(combinations.flatMap(p=>[p.chart,...(p.upper?[p.upper]:[])]))];
  const groups=candlePages(mins,from,to),byKey=new Map(studies.map(x=>[x.key,x]));
  const agenda=new Map();for(const p of combinations){
