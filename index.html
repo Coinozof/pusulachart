@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612191738">
+<meta name="pusula-release" content="202612191754">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -5366,7 +5366,7 @@ header.top #studioData{display:none!important}
 
 
 /* === Premium Theme Designer Studio (%70 Transparent), Shadows & Ripple FX === */
-.studio-reset-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+.studio-reset-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
 .studio-reset-row .studio-reset{margin:0!important}
 .studio-design-btn{display:inline-flex;align-items:center;gap:6px;height:31px;padding:0 13px;border-radius:9px!important;font:650 11.5px var(--font)!important;letter-spacing:-.01em}
 
@@ -5752,6 +5752,45 @@ html[data-pc-neutral] #dock #scanAlarmCreateBtn {color:var(--accent)}
 #settingsColorPalette button.color-choice[data-value]:is(:hover,[aria-pressed=true]) {
   box-shadow:inset 0 0 0 2px #ffffffc0!important;
 }
+
+/* Cam: neutral frosted surfaces over a soft green landscape. Geometry stays fixed. */
+html[data-pc-neutral="frost"] {
+  --neutral-edge:#ffffff47;
+  --neutral-active:#ffffff2b;
+  --neutral-chrome:linear-gradient(160deg,#ffffff33,#ffffff0d 60%,#17171740);
+  --neutral-surface:linear-gradient(145deg,#4a4a4ad4,#272727d6 70%,#1f1f1fe0);
+  --neutral-card:linear-gradient(155deg,#ffffff25,#ffffff08 66%);
+  --neutral-control:linear-gradient(155deg,#ffffff3d,#ffffff16 55%,#00000018);
+  --neutral-ink-surface:#243a32;
+  --pc-glass-depth:inset 0 1px #ffffff42,0 10px 28px #0006;
+}
+html[data-pc-neutral="frost"] :is(header.top,#drawTools,#workspaceRail,#mobDock,#rightPanel,.pop,.draw-flyout,.ctx-menu,.alert-pop,.modal,dialog,#wlDD,#wlRankInfo,#wlDeletePopup,#pcMobToolsStack,#pcMobNewsStack,#pcMobFavTfStack,#pcMobSheet) {
+  backdrop-filter:blur(17px);
+  -webkit-backdrop-filter:blur(17px);
+}
+html[data-pc-neutral="frost"] :is(header.top,#drawTools,#workspaceRail,#mobDock,#scaleCorner) button:not(.solid):not([data-tool-emphasis="minimal"]):not([data-tool-emphasis="contrast"]) {
+  background:var(--neutral-control);
+  border-color:var(--neutral-edge);
+  box-shadow:inset 0 1px #ffffff61,inset 0 -1px #0004,0 3px 9px #0004;
+}
+html[data-pc-neutral="frost"] :is(header.top,#drawTools,#workspaceRail,#mobDock,#scaleCorner) button:not(.solid):not([data-tool-emphasis="minimal"]):not([data-tool-emphasis="contrast"]):is(:hover,:focus-visible,.on,.active,[aria-pressed="true"],[aria-expanded="true"]) {
+  background:linear-gradient(155deg,#ffffff52,#ffffff25 70%);
+  border-color:#ffffff70;
+}
+html[data-pc-neutral="frost"] #mobDock button:not(.solid):not([data-tool-emphasis="minimal"]):not([data-tool-emphasis="contrast"]) {
+  backdrop-filter:blur(10px);
+  -webkit-backdrop-filter:blur(10px);
+}
+@media(max-width:767px) {
+  html[data-pc-neutral="frost"] #rightPanel:not(.hidden){background:var(--neutral-surface)!important}
+}
+@media(prefers-reduced-transparency:reduce) {
+  html[data-pc-neutral="frost"]{--neutral-chrome:#333;--neutral-surface:#292929;--neutral-card:#3b3b3b;--neutral-control:#4a4a4a}
+  html[data-pc-neutral="frost"] :is(header.top,#drawTools,#workspaceRail,#mobDock,#rightPanel,.pop,.draw-flyout,.ctx-menu,.alert-pop,.modal,dialog,#wlDD,#wlRankInfo,#wlDeletePopup,#pcMobToolsStack,#pcMobNewsStack,#pcMobFavTfStack,#pcMobSheet,#mobDock button) {
+    backdrop-filter:none;-webkit-backdrop-filter:none;
+  }
+}
+.pc-neutral-swatch.is-frost{background:linear-gradient(150deg,#dfebcf,#85a88b 43%,#406652 69%,#adc5a8);border:1px solid #ffffff70}
 
 @media(prefers-reduced-transparency:reduce) {
  html[data-pc-neutral="clear"] {--neutral-chrome:#141414;--neutral-surface:#181818;--neutral-card:#1c1c1c;--neutral-control:#232323} html[data-pc-neutral="clear"] :is(header.top,#drawTools,#workspaceRail,#mobDock,#rightPanel,.pop,.modal,dialog,#wlDD,#wlRankInfo,#wlDeletePopup){backdrop-filter:none;-webkit-backdrop-filter:none}
@@ -11487,7 +11526,7 @@ function computeCzfSignals(b) {
 /* ======================== CANVAS RENDERER ======================== */
 const cv = $('#cv'), cw = $('#cw'), mainChartInk = cv.getContext('2d');
 let ctx = mainChartInk, chartSize, chartPalette;
-const chartColorNames=['--accent','--accent-ink','--blue','--chart','--chart-fg','--chart-muted','--down','--fg','--grid','--line',
+const chartColorNames=['--accent','--accent-ink','--blue','--chart','--chart-fg','--chart-muted','--chart-up','--chart-down','--chart-line','--down','--fg','--grid','--line',
   '--font','--muted','--panel','--panel2','--tag','--tag-ink','--up','--violet'];
 function readChartPalette() {
   const css=getComputedStyle(document.documentElement);
@@ -11563,6 +11602,28 @@ function finishChartOpening() {
       Object.values(pineChartLanes).some(lane=>lane.work || lane.queue.size)) return;
   openingChart=-1;
   stagedChartCanvas=null;
+}
+// Static landscape drawn below all candles; it also survives chart export.
+function paintCamLandscape(ctx,w,h) {
+  if (!(w>0&&h>0)) return;
+  ctx.save();
+  const sky=ctx.createLinearGradient(0,0,w*.23,h);
+  sky.addColorStop(0,'#345749');sky.addColorStop(.53,'#496757');sky.addColorStop(1,'#223c32');
+  ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
+  const sun=ctx.createRadialGradient(w*.8,h*.2,0,w*.8,h*.2,Math.max(w,h)*.55);
+  sun.addColorStop(0,'#d4dbab46');sun.addColorStop(.65,'#b0c09217');sun.addColorStop(1,'#a9be8b00');
+  ctx.fillStyle=sun;ctx.fillRect(0,0,w,h);
+  ctx.scale(w,h);
+  ctx.beginPath();ctx.moveTo(0,.63);ctx.bezierCurveTo(.17,.65,.24,.51,.41,.57);
+  ctx.bezierCurveTo(.62,.67,.73,.39,1,.52);ctx.lineTo(1,1);ctx.lineTo(0,1);ctx.closePath();
+  ctx.fillStyle='#72947c50';ctx.fill();
+  ctx.beginPath();ctx.moveTo(0,.73);ctx.bezierCurveTo(.22,.57,.26,.73,.46,.67);
+  ctx.bezierCurveTo(.72,.59,.82,.69,1,.62);ctx.lineTo(1,1);ctx.lineTo(0,1);ctx.closePath();
+  ctx.fillStyle='#355f4db5';ctx.fill();
+  ctx.beginPath();ctx.moveTo(0,.87);ctx.bezierCurveTo(.26,.79,.4,.93,.62,.78);
+  ctx.bezierCurveTo(.75,.7,.88,.77,1,.73);ctx.lineTo(1,1);ctx.lineTo(0,1);ctx.closePath();
+  ctx.fillStyle='#2246389c';ctx.fill();
+  ctx.restore();
 }
 function draw() {
   const now=performance.now();
@@ -12709,7 +12770,7 @@ function* drawChart() {
   syncChartSeries();
   const d = digits, disp = state.type === 'ha' ? chartSeriesValue('ha',()=>haSeries(bars)) : bars;
   const closes = () => chartSeriesValue('closes',()=>bars.map(bar=>bar.c));
-  const up = state.set.upCol || C('--up') || '#00E676', dn = state.set.dnCol || C('--down') || '#FF3B6B', muted = C('--muted') || '#94A3B8', gridc = C('--grid') || 'rgba(148,163,184,.08)', fg = C('--chart-fg') || C('--fg') || '#F8FAFC', accent = C('--accent') || '#38BDF8', blue = C('--blue') || '#38BDF8', violet = C('--violet') || '#A78BFA', lineC = C('--line') || 'rgba(148,163,184,.22';
+  const up = state.set.upCol || C('--chart-up') || C('--up') || '#00E676', dn = state.set.dnCol || C('--chart-down') || C('--down') || '#FF3B6B', muted = (C('--chart-line') && C('--chart-muted')) || C('--muted') || '#94A3B8', gridc = C('--grid') || 'rgba(148,163,184,.08)', fg = C('--chart-fg') || C('--fg') || '#F8FAFC', accent = C('--accent') || '#38BDF8', blue = C('--blue') || '#38BDF8', violet = C('--violet') || '#A78BFA', lineC = C('--chart-line') || C('--line') || 'rgba(148,163,184,.22)';
 
   const S = {};
   if (nativeIndicatorVisible('ma')) {
@@ -12784,6 +12845,7 @@ function* drawChart() {
 
   yield;
   ctx.fillStyle = state.set.bgCol || C('--chart') || '#07090E'; ctx.fillRect(0, 0, w, h);
+  if (!state.set.bgCol && document.documentElement.dataset.pcNeutral==='frost') paintCamLandscape(ctx,w,h);
   if (state.set.bgMode === 'grad') { const gg = ctx.createLinearGradient(0, 0, 0, h); gg.addColorStop(0, 'rgba(79,140,255,.10)'); gg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = gg; ctx.fillRect(0, 0, w, h); }
   ctx.save(); ctx.translate(ox, 0);
   ctx.font = '11px "JetBrains Mono",ui-monospace,monospace';
@@ -19319,9 +19381,12 @@ function closeChartSettings(commit) {
   if (!csDialog.open) return;
   let worker = CFG.worker;
   const snapshot = csSnap;
+  const hadStudioDraft=!!studioThemeDraft;
+  studioThemeDraft=null;
   if (commit) {
     worker = workerSettingValue();
     if (worker === null) return;
+    if(hadStudioDraft)applyTheme(state.theme,false);
     csSnap = null;
     if (!saveState()) {
       csSnap = snapshot;
@@ -19387,7 +19452,7 @@ $('#chartSetBody').addEventListener('change', csChange);
 $('#chartSetBody').addEventListener('input', (e) => { if (['color','range','number','text'].includes(e.target.type)) csChange(e); });
 $('#csCalendarPane')?.addEventListener('change', () => { scheduleChartCalendar(); sched(); });
 $('#csNewsPane')?.addEventListener('change', () => { registerTimelineNews([], cachedNews); scheduleChartNews(); renderNewsList(); sched(); });
-$('#chartSetBody').addEventListener('click', (e) => { const tb = e.target.closest('[data-theme-pick]'); if (tb) { const _sc = $('#csScroller'), _st = _sc ? _sc.scrollTop : 0; if (state.studio) { delete state.studio.colors; delete state.studio.contrasts; } applyTheme(tb.dataset.themePick); const id = tb.dataset.themePick; renderChartSetModal(); if (_sc) _sc.scrollTop = _st; if (csDialog) csDialog.scrollTop = 0; $(`#chartSetBody [data-theme-pick="${id}"]`)?.focus({ preventScroll: true }); return; } if (e.target.closest('[data-cs-act="testSound"]')) playAlarmSound('ding', 1); });
+$('#chartSetBody').addEventListener('click', (e) => { const tb = e.target.closest('[data-theme-pick]'); if (tb) { const _sc = $('#csScroller'), _st = _sc ? _sc.scrollTop : 0; studioThemeDraft=null; applyTheme(tb.dataset.themePick); const id = tb.dataset.themePick; renderChartSetModal(); if (_sc) _sc.scrollTop = _st; if (csDialog) csDialog.scrollTop = 0; $(`#chartSetBody [data-theme-pick="${id}"]`)?.focus({ preventScroll: true }); return; } if (e.target.closest('[data-cs-act="testSound"]')) playAlarmSound('ding', 1); });
 const CS_TPL = {
   reset: () => { state.set = JSON.parse(JSON.stringify(DEF_STATE.set)); state.type = 'candle'; },
   pro: () => { Object.assign(state.set, { bodyUp: '#26a69a', bodyDn: '#ef5350', borderUp: '#26a69a', borderDn: '#ef5350', wickUp: '#26a69a', wickDn: '#ef5350', upCol: '#26a69a', dnCol: '#ef5350', grid: true, hGrid: true, vGrid: false, vol: true, crossStyle: 'dashed', countdown: true, lnPrev: true, lblPrev: true }); state.set.stat = Object.assign({}, state.set.stat, { title: true, market: true, vals: true, chg: true }); },
@@ -19630,14 +19695,15 @@ for (const [kind, label, base] of [
   }});
 }
 for(const [kind,glass,name,base] of [
-  ['clear','clear','Tam Şeffaf',{bg:'#343434',surface:'#343434',muted:'#424242',border:'#595959',chart:'#343434'}],
+  ['clear','clear','Tam Şeffaf',{bg:'#343434',surface:'#343434',muted:'#424242',border:'#595959',chart:'#f2f2f0',chartText:'#232624',chartMuted:'#545b56',chartUp:'#087654',chartDown:'#b23853',chartLine:'#a5aca7'}],
   ['black','smoke','Tam Siyah',{bg:'#000000',surface:'#000000',muted:'#101010',border:'#303030',chart:'#000000'}],
+  ['frost','clear','Cam',{bg:'#263b32',surface:'#344940',muted:'#42574d',border:'#708579',chart:'#35584a'}],
 ]) THEMES.push({id:'glass-neutral-'+kind,glass,neutral:kind,tone:'dark',name,p:{
   ...base,text:'#F3F3F3',textMuted:'#B6B6B6',accent:'#A6E3B8',info:'#D5E6F5',up:'#71E5AF',down:'#FF9BAE',
-  warning:'#FFD893',grid:'#ffffff0d',selection:'#ffffff17'
+  warning:'#FFD893',grid:kind==='clear'?'#303b321c':'#ffffff0d',selection:'#ffffff17'
 }});
 const THEME_MAP = Object.fromEntries(THEMES.map(t => [t.id, t]));
-const THEME_KEYS = ['--bg','--panel','--panel2','--panel3','--line','--fg','--muted','--chart-fg','--chart-muted','--accent','--accent-ink','--up','--down','--blue','--violet','--teal','--grid','--chart','--hover','--sel','--tag','--tag-ink','--warn','--btn-bg','--btn-border','--btn-hover','--btn-border-hover'];
+const THEME_KEYS = ['--bg','--panel','--panel2','--panel3','--line','--fg','--muted','--chart-fg','--chart-muted','--chart-up','--chart-down','--chart-line','--accent','--accent-ink','--up','--down','--blue','--violet','--teal','--grid','--chart','--hover','--sel','--tag','--tag-ink','--warn','--btn-bg','--btn-border','--btn-hover','--btn-border-hover'];
 const _h2r = (h) => { h = h.replace('#', ''); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); };
 const _mix = (a, b, k) => { const x = _h2r(a), y = _h2r(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * k).toString(16).padStart(2, '0')).join(''); };
 const _lum = (h) => { const [r, g, b] = _h2r(h).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * r + .7152 * g + .0722 * b; };
@@ -19659,7 +19725,7 @@ for (const t of THEMES) if (t.p) { const p = t.p, L = t.tone === 'light';
     '--accent': p.accent, '--accent-ink': _lum(p.accent) > .38 ? '#1b2430' : '#ffffff', '--up': p.up, '--down': p.down, '--blue': p.accent, '--violet': p.info, '--teal': p.up,
     '--grid': p.grid || _rgba(p.border, L ? .7 : .55), '--chart': p.chart || (L ? p.surface : p.bg), '--hover': L ? _mix(p.surface, p.text, .12) : _rgba(p.text, .11), '--sel': p.selection || _rgba(p.accent, L ? .22 : .24),
     '--tag': L ? p.text : _mix(p.border, p.text, .16), '--tag-ink': L ? p.surface : p.text, '--warn': p.warning,
-    '--chart-fg': p.text, '--chart-muted': p.textMuted, '--btn-bg': btnBg, '--btn-border': btnBorder, '--btn-hover': btnHover, '--btn-border-hover': btnBorderHover }; }
+    '--chart-fg': p.chartText || p.text, '--chart-muted': p.chartMuted || p.textMuted, '--chart-up': p.chartUp || '', '--chart-down': p.chartDown || '', '--chart-line': p.chartLine || '', '--btn-bg': btnBg, '--btn-border': btnBorder, '--btn-hover': btnHover, '--btn-border-hover': btnBorderHover }; }
 const formerThemes={
   dark:'dark-basalt', light:'light-plaster', mist:'dark-basalt', 'deep-ocean':'dark-indigo', 'coal-ink':'dark-bronze',
   'morning-cloud':'light-plaster','glacier-air':'light-glacier','warm-paper':'light-sand',night:'dark-titanium',
@@ -19673,6 +19739,13 @@ function customThemesList() {
 }
 function findCustomTheme(id) {
   return customThemesList().find(t => t.id === id) || null;
+}
+function applyCustomNeutralSurfaces(root,outer) {
+  if(!/^#[\da-f]{6}$/i.test(outer))return;
+  const ink=_autoInkPair(outer),fg=ink.fg;
+  const vars={ink:fg,muted:ink.muted,edge:_rgba(fg,.27),chrome:_rgba(outer,.74),surface:_rgba(outer,.84),
+    card:_rgba(_mix(outer,fg,.08),.78),control:_rgba(_mix(outer,fg,.16),.90),'ink-surface':outer};
+  for(const [key,value] of Object.entries(vars))root.style.setProperty('--neutral-'+key,value);
 }
 function applyCustomThemeObject(ct, root = document.documentElement) {
   if (!ct) return;
@@ -19738,12 +19811,17 @@ function resolveThemeId(id) {
 }
 function applyTheme(id, save = true) {
   const rid = resolveThemeId(id), custom = findCustomTheme(rid), root = document.documentElement;
-  const glass = !custom && THEME_MAP[rid]?.glass,neutral=!custom&&THEME_MAP[rid]?.neutral;
+  const inherited=custom&&Object.hasOwn(THEME_MAP,custom.basePreset)?THEME_MAP[custom.basePreset]:null;
+  const source=inherited || (!custom&&THEME_MAP[rid]);
+  const glass=source?.glass,neutral=source?.neutral;
   if(neutral)root.dataset.pcNeutral=neutral;else delete root.dataset.pcNeutral;
   if (glass) root.dataset.pcGlass = glass; else delete root.dataset.pcGlass;
   THEME_KEYS.forEach(k => root.style.removeProperty(k));
+  for(const k of ['ink','muted','edge','chrome','surface','card','control','ink-surface'])root.style.removeProperty('--neutral-'+k);
   if (custom) {
     applyCustomThemeObject(custom, root);
+    if(neutral&&inherited?.p?.surface?.toLowerCase()!==String(custom.outer||'').toLowerCase())applyCustomNeutralSurfaces(root,custom.outer);
+    if(neutral==='frost'&&inherited.p.chart.toLowerCase()===String(custom.inner||'').toLowerCase())state.set.bgCol='';
     root.setAttribute('data-theme', rid);
   } else {
     const T = THEME_MAP[rid];
@@ -19756,9 +19834,9 @@ function applyTheme(id, save = true) {
     state.set.upCol = state.set.dnCol = '';
     state.set.bodyUp = state.set.wickUp = state.set.borderUp = '';
     state.set.bodyDn = state.set.wickDn = state.set.borderDn = '';
-    applyStudioPalette(root);
     root.setAttribute('data-theme', rid); root.setAttribute('data-tone', T.tone); root.style.colorScheme = T.tone;
   }
+  applyStudioPalette(root,id);
   readChartPalette();
   let mt = document.querySelector('meta[name=theme-color]'); if (!mt) { mt = document.createElement('meta'); mt.name = 'theme-color'; document.head.appendChild(mt); }
   mt.content = chartColor('--panel') || (root.getAttribute('data-tone') === 'light' ? '#ffffff' : '#0e1218');
@@ -19796,7 +19874,7 @@ function themePalette(current) {
   }).join('');
   const neutrals=THEMES.filter(t=>t.neutral);
   const neutralGroup=`<section class="th-group pc-glass-colors"><h4>Renksiz Temalar</h4><div class="th-palette">${neutrals.map(t=>
-    `<button type="button" class="th-card${current===t.id?' on':''}" aria-pressed="${current===t.id}" data-theme-pick="${t.id}"><span class="pc-color-swatch pc-neutral-swatch${t.neutral==='clear'?' is-clear':''}" aria-hidden="true"></span><b>${t.name}</b></button>`
+    `<button type="button" class="th-card${current===t.id?' on':''}" aria-pressed="${current===t.id}" data-theme-pick="${t.id}"><span class="pc-color-swatch pc-neutral-swatch${t.neutral==='clear'?' is-clear':t.neutral==='frost'?' is-frost':''}" aria-hidden="true"></span><b>${t.name}</b></button>`
   ).join('')}</div></section>`;
   return `<div class="cs-themes">${glassGroups}${neutralGroup}<details class="th-legacy"${THEME_MAP[current]?.glass ? '' : ' open'}><summary>Önceki temalar</summary>${groups.map(([tone,label]) =>
     `<section class="th-group"><h4>${label}</h4><div class="th-palette">${THEMES.filter(theme => !theme.glass && theme.tone === tone).map(card).join('')}</div></section>`
@@ -19936,6 +20014,17 @@ const studioColors = {
   up:['Yükseliş','--up'],
   down:['Düşüş','--down']
 };
+let studioThemeDraft=null;
+function studioThemePalette(id=state.theme,write=false) {
+  const key=id==='auto'?'auto':resolveThemeId(id);
+  if(studioThemeDraft?.key===key)return studioThemeDraft;
+  if(!write)return {};
+  return (studioThemeDraft={key,colors:{},contrasts:{}});
+}
+function studioThemeColor(css,key,variable) {
+  const chartKey=key==='up'?'--chart-up':key==='down'?'--chart-down':'';
+  return (chartKey&&css.getPropertyValue(chartKey).trim())||css.getPropertyValue(variable).trim();
+}
 function adjustStudioHexContrast(hex, pct) {
   if (!/^#[0-9a-f]{6}$/i.test(hex)) return hex;
   const f = Math.max(0.5, Math.min(1.5, (Number(pct) || 100) / 100));
@@ -19952,30 +20041,33 @@ function adjustStudioHexContrast(hex, pct) {
 }
 function renderStudioPalette() {
   const css = getComputedStyle(document.documentElement);
-  const prefs = studioPrefs(), palette = prefs.colors || {}, contrasts = prefs.contrasts || {};
+  const prefs = studioThemePalette(), palette = prefs.colors || {}, contrasts = prefs.contrasts || {};
+  const picked=resolveThemeId(state.theme);
+  const name=state.theme==='auto'?'Otomatik':findCustomTheme(picked)?.name || THEME_MAP[picked]?.name || '';
   const activeKey = studioColors[prefs.activeColor] ? prefs.activeColor : 'outer';
   const colors = Object.entries(studioColors).map(([key,[label,variable]]) => {
-    const raw = palette[key] || css.getPropertyValue(variable).trim();
+    const raw = palette[key] || studioThemeColor(css,key,variable);
     const safe = /^#[0-9a-f]{6}$/i.test(raw) ? raw : '#69778d';
     const isOn = key === activeKey;
     return `<div class="studio-color ${isOn?'on':''}" data-studio-select="${key}" role="button" tabindex="0"><input type="color" data-studio-color="${key}" value="${safe}" aria-label="${label}"><span>${label}</span></div>`;
   }).join('');
   const activeLabel = studioColors[activeKey][0];
   const activeContrast = Number(contrasts[activeKey]) || 100;
-  return `<div class="studio-colors">${colors}</div><label class="studio-option studio-contrast"><span class="studio-contrast-lbl">Karşıtlık · <em id="studioContrastTarget">${activeLabel}</em></span><input type="range" min="50" max="150" value="${activeContrast}" data-studio-option="contrast"><output>%${activeContrast}</output></label><div class="studio-reset-row"><button type="button" class="btn line studio-reset" data-studio-reset>Renk ayarlarını sıfırla</button><button type="button" id="openThemeDesignerBtn" class="btn solid studio-design-btn" data-open-theme-designer>✦ Tema Tasarla</button></div>`;
+  return `<p class="note" style="margin:0 0 7px">Düzenlenen tema: <strong>${esc(name)}</strong></p><div class="studio-colors">${colors}</div><label class="studio-option studio-contrast"><span class="studio-contrast-lbl">Karşıtlık · <em id="studioContrastTarget">${activeLabel}</em></span><input type="range" min="50" max="150" value="${activeContrast}" data-studio-option="contrast"><output>%${activeContrast}</output></label><div class="studio-reset-row"><button type="button" class="btn line studio-reset" data-studio-reset>Taslağı sıfırla</button><button type="button" class="btn solid studio-design-btn" data-studio-create-theme ${Object.keys(studioColors).some(k=>palette[k]||(Number(contrasts[k])||100)!==100)?'':'disabled'}>Kendi Temanı Oluştur</button><button type="button" id="openThemeDesignerBtn" class="btn solid studio-design-btn" data-open-theme-designer>✦ Tema Tasarla</button></div>`;
 }
-function applyStudioPalette(root) {
-  if(root.dataset.pcNeutral)return;
-  const prefs = studioPrefs(), colors = prefs.colors || {}, contrasts = prefs.contrasts || {};
+function applyStudioPalette(root,id) {
+  const prefs=studioThemePalette(id),colors=prefs.colors||{},contrasts=prefs.contrasts||{};
+  const changed=key=>/^#[0-9a-f]{6}$/i.test(colors[key])||(Number(contrasts[key])||100)!==100;
+  if(!Object.keys(studioColors).some(changed))return;
   const css = getComputedStyle(root);
   const resolved = {};
   for (const [key,[,variable]] of Object.entries(studioColors)) {
-    const baseHex = /^#[\da-f]{6}$/i.test(colors[key]) ? colors[key] : css.getPropertyValue(variable).trim();
+    const baseHex = /^#[\da-f]{6}$/i.test(colors[key]) ? colors[key] : studioThemeColor(css,key,variable);
     const cPct = Number(contrasts[key]) || 100;
     const finalHex = /^#[\da-f]{6}$/i.test(baseHex) ? adjustStudioHexContrast(baseHex, cPct) : '';
     if (finalHex) {
-      root.style.setProperty(variable, finalHex);
-      resolved[key] = finalHex;
+      if(changed(key))root.style.setProperty(variable,finalHex);
+      resolved[key]=finalHex;
     }
   }
   const hasCustomText = !!(colors.text || (Number(contrasts.text)||100) !== 100);
@@ -19987,6 +20079,16 @@ function applyStudioPalette(root) {
       ? resolved.text : outerInk.fg;
     const useMuted = _mix(resolved.outer, useFg, outerInk.isL ? .68 : .66);
     root.style.setProperty('--bg', outerInk.isL ? _mix(resolved.outer, '#FFFFFF', .35) : _mix(resolved.outer, '#000000', .32));
+    if(root.dataset.pcNeutral){
+      root.style.setProperty('--neutral-ink',useFg);
+      root.style.setProperty('--neutral-muted',useMuted);
+      root.style.setProperty('--neutral-edge',_rgba(useFg,.27));
+      root.style.setProperty('--neutral-ink-surface',resolved.outer);
+      root.style.setProperty('--neutral-chrome',_rgba(resolved.outer,.74));
+      root.style.setProperty('--neutral-surface',_rgba(resolved.outer,.84));
+      root.style.setProperty('--neutral-card',_rgba(_mix(resolved.outer,useFg,.08),.78));
+      root.style.setProperty('--neutral-control',_rgba(_mix(resolved.outer,useFg,.16),.90));
+    }
     root.style.setProperty('--panel2', outerInk.isL ? _mix(resolved.outer, '#FFFFFF', .38) : _mix(resolved.outer, useFg, .07));
     root.style.setProperty('--panel3', outerInk.isL ? _mix(resolved.outer, useFg, .08) : _mix(resolved.outer, useFg, .14));
     root.style.setProperty('--fg', useFg);
@@ -20000,7 +20102,7 @@ function applyStudioPalette(root) {
     root.style.setProperty('--btn-hover', _mix(resolved.outer, useFg, outerInk.isL ? .15 : .21));
   }
   const effectiveChart = (hasCustomInner && resolved.inner) ? resolved.inner : (/^#[\da-f]{6}$/i.test(state.set.bgCol) ? state.set.bgCol : resolved.inner);
-  if (/^#[\da-f]{6}$/i.test(effectiveChart)) {
+  if ((hasCustomInner||hasCustomText) && /^#[\da-f]{6}$/i.test(effectiveChart)) {
     const chartInk = _autoInkPair(effectiveChart);
     const chartFg = (hasCustomText && /^#[\da-f]{6}$/i.test(resolved.text) && _contrastRatio(resolved.text, effectiveChart) >= 4.5)
       ? resolved.text : chartInk.fg;
@@ -20019,19 +20121,21 @@ function applyStudioPalette(root) {
     if (!effectiveChart || !/^#[\da-f]{6}$/i.test(effectiveChart) || _contrastRatio(resolved.text, effectiveChart) >= 4.5) {
       state.set.txtCol = resolved.text;
     }
-  } else if (!hasCustomInner) {
-    state.set.txtCol = '';
   }
   if (resolved.up && (colors.up || (Number(contrasts.up)||100) !== 100)) {
-    state.set.bodyUp = state.set.wickUp = state.set.borderUp = resolved.up;
+    state.set.upCol = state.set.bodyUp = state.set.wickUp = state.set.borderUp = resolved.up;
+    root.style.setProperty('--chart-up',resolved.up);
   }
   if (resolved.down && (colors.down || (Number(contrasts.down)||100) !== 100)) {
-    state.set.bodyDn = state.set.wickDn = state.set.borderDn = resolved.down;
+    state.set.dnCol = state.set.bodyDn = state.set.wickDn = state.set.borderDn = resolved.down;
+    root.style.setProperty('--chart-down',resolved.down);
   }
 }
 const studioBody=$('#chartSetBody');
 function syncStudioContrastBar() {
-  const prefs = state.studio ||= {};
+  const prefs=studioThemePalette();
+  const create=studioBody.querySelector('[data-studio-create-theme]');
+  if(create)create.disabled=!Object.keys(studioColors).some(k=>prefs.colors?.[k]||(Number(prefs.contrasts?.[k])||100)!==100);
   const key = studioColors[prefs.activeColor] ? prefs.activeColor : 'outer';
   const val = Number(prefs.contrasts?.[key]) || 100;
   studioBody.querySelectorAll('[data-studio-select]').forEach(el => el.classList.toggle('on', el.dataset.studioSelect === key));
@@ -20047,7 +20151,7 @@ function syncStudioContrastBar() {
 studioBody.addEventListener('input', event => {
   const target = event.target, {studioOption, studioColor} = target.dataset;
   if (!studioOption && !studioColor) return;
-  const prefs = state.studio ||= {};
+  const prefs=studioThemePalette(state.theme,true);
   if (studioColor) {
     prefs.activeColor = studioColor;
     (prefs.colors ||= {})[studioColor] = target.value;
@@ -20057,8 +20161,7 @@ studioBody.addEventListener('input', event => {
   } else if (studioOption === 'contrast') {
     const key = studioColors[prefs.activeColor] ? prefs.activeColor : 'outer';
     (prefs.contrasts ||= {})[key] = Number(target.value);
-    const out = target.parentElement?.querySelector('output');
-    if (out) out.textContent = '%' + target.value;
+    syncStudioContrastBar();
     applyTheme(state.theme, false);
     sched();
   }
@@ -20066,7 +20169,7 @@ studioBody.addEventListener('input', event => {
 studioBody.addEventListener('change',event=>{
   const target=event.target, {studioTool,studioOption,studioColor}=target.dataset;
   if (!studioTool && !studioOption && !studioColor) return;
-  const prefs=state.studio ||= {};
+  const prefs=(studioColor||studioOption==='contrast')?studioThemePalette(state.theme,true):(state.studio ||= {});
   if (studioTool) (prefs.hidden ||= {})[studioTool]=!target.checked;
   else if (studioColor) {
     prefs.activeColor = studioColor;
@@ -20077,16 +20180,16 @@ studioBody.addEventListener('change',event=>{
   else if (studioOption==='contrast') {
     const key = studioColors[prefs.activeColor] ? prefs.activeColor : 'outer';
     (prefs.contrasts ||= {})[key] = Number(target.value);
-    target.parentElement.querySelector('output').textContent='%'+target.value;
+    syncStudioContrastBar();
   } else if (['econ','news'].includes(studioOption)) state.set.ev[studioOption]=target.checked;
   else prefs[studioOption]=target.checked;
-  if (studioColor || studioOption==='contrast') { applyTheme(state.theme,false); saveState(); sched(); }
+  if (studioColor || studioOption==='contrast') { applyTheme(state.theme,false); sched(); }
   else { applyStudioToolbar(); sched(); }
 });
 studioBody.addEventListener('click',event=>{
   const selBox = event.target.closest('[data-studio-select]');
   if (selBox) {
-    const prefs = state.studio ||= {};
+    const prefs=studioThemePalette(state.theme,true);
     prefs.activeColor = selBox.dataset.studioSelect;
     syncStudioContrastBar();
     return;
@@ -20095,10 +20198,7 @@ studioBody.addEventListener('click',event=>{
   if (!move && !reset) return;
   const prefs=state.studio ||= {}, group=activeCsTab.replace('toolbar-','');
   if (group==='themes') {
-    delete prefs.colors;
-    delete prefs.contrasts;
-    delete prefs.contrast;
-    delete prefs.activeColor;
+    studioThemeDraft=null;
     state.set.bgCol = '';
     state.set.txtCol = '';
     state.set.bodyUp = state.set.wickUp = state.set.borderUp = '';
@@ -21538,11 +21638,34 @@ function tdCurrentDefaults() {
     shadow: document.documentElement.getAttribute('data-ui-shadow') || 'medium',
     ripple: document.documentElement.getAttribute('data-ui-ripple') !== 'off',
     rippleCol: tdHexOr(css.getPropertyValue('--accent'), '#38BDF8'),
-    up: tdHexOr(state.set.bodyUp || css.getPropertyValue('--up'), '#00E676'),
-    down: tdHexOr(state.set.bodyDn || css.getPropertyValue('--down'), '#FF3B6B'),
+    up: tdHexOr(state.set.bodyUp || studioThemeColor(css,'up','--up'), '#00E676'),
+    down: tdHexOr(state.set.bodyDn || studioThemeColor(css,'down','--down'), '#FF3B6B'),
     borderOn: state.set.borderOn !== false,
     wickOn: state.set.wickOn !== false
   };
+}
+function saveStudioThemeDraft() {
+  const palette=studioThemePalette();
+  if(!Object.keys(studioColors).some(key=>palette.colors?.[key]||(Number(palette.contrasts?.[key])||100)!==100))return;
+  const base=resolveThemeId(state.theme),current=findCustomTheme(base);
+  const list=customThemesList(),names=new Set(list.map(t=>t.name));
+  let n=1;while(names.has('Özel Temam '+n))n++;
+  const id='custom_'+Date.now().toString(36)+'_'+n;
+  const theme={...tdCurrentDefaults(),id,name:'Özel Temam '+n,createdAt:Date.now(),
+    basePreset:current?.basePreset || (Object.hasOwn(THEME_MAP,base)?base:'')};
+  const previous=state.theme,snapshotTheme=csSnap?.theme,preview=studioThemeDraft;
+  list.push(theme);studioThemeDraft=null;
+  applyTheme(id,false);
+  if(csSnap)csSnap.theme=id;
+  if(!saveState()){
+    list.pop();if(csSnap)csSnap.theme=snapshotTheme;
+    studioThemeDraft=preview;applyTheme(previous,false);
+    toast('Özel tema kaydedilemedi.');return;
+  }
+  toast('"'+theme.name+'" özel teması oluşturuldu.');
+  renderChartSetModal();
+  const card=$('#chartSetBody [data-theme-pick="'+id+'"]');
+  card?.focus({preventScroll:true});card?.scrollIntoView({block:'nearest'});
 }
 function tdPreviewLive() {
   if (!tdDraft) return;
@@ -21657,6 +21780,8 @@ function closeThemeDesigner(commit = false) {
     applyTheme(state.theme, false);
   }
   tdDraft = null; tdEditingId = null; tdPrevSnap = null;
+  studioThemeDraft=null;
+  applyTheme(state.theme,false);
   openChartSetModal('themes');
 }
 $('#tdBody')?.addEventListener('input', (e) => {
@@ -21738,6 +21863,7 @@ document.addEventListener('pointerdown', (e) => {
 
 // Wire Tema Tasarla, Edit & Delete custom theme inside #chartSetBody
 $('#chartSetBody').addEventListener('click', (e) => {
+  if(e.target.closest('[data-studio-create-theme]')){saveStudioThemeDraft();return;}
   if (e.target.closest('[data-open-theme-designer]')) { openThemeDesigner(null); return; }
   const ed = e.target.closest('[data-ct-edit]');
   if (ed) { e.stopPropagation(); openThemeDesigner(ed.dataset.ctEdit); return; }

@@ -1,0 +1,118 @@
+"""Verify both existing neutral skins and the new landscape finish on desktop and mobile."""
+import os
+from math import sin
+from time import time
+from playwright.sync_api import sync_playwright,expect
+
+URL=os.environ.get("PUSULA_TEST_URL","http://127.0.0.1:8818/")
+step=4*3600000
+epoch=int(time()*1000)//step*step
+bars=[]
+for i in range(180):
+    t=epoch-(180-i)*step
+    c=100+5*sin(i/7)+i/25
+    bars.append([t,str(c),str(c+1),str(c-1),str(c),'100',t+step-1,'10000',20,'40','4000','0'])
+
+def check(browser,width):
+    page=browser.new_page(viewport={"width":width,"height":850},is_mobile=width<768,has_touch=width<768,locale="tr-TR",service_workers="block")
+    page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
+    page.route("https://fapi.binance.com/fapi/v1/klines?**",lambda r:r.fulfill(json=bars,headers={"access-control-allow-origin":"*"}))
+    page.route_web_socket("**/*",lambda ws:None)
+    page.add_init_script("""if(!localStorage.getItem('pusula_terminal_v5'))
+        localStorage.setItem('pusula_terminal_v5',JSON.stringify({symKey:'BTCUSDT.P',tfKey:'4s'}));""")
+    page.goto(URL)
+    html=page.locator("html")
+    chart=page.locator("#cv")
+    expect(chart).to_be_visible()
+    old=chart.bounding_box()
+    page.evaluate("openChartSetModal('themes')")
+    clear=page.get_by_role("button",name="Tam Şeffaf",exact=True)
+    black=page.get_by_role("button",name="Tam Siyah",exact=True)
+    cam=page.get_by_role("button",name="Cam",exact=True)
+    expect(clear).to_be_visible()
+    expect(black).to_be_visible()
+    expect(cam).to_be_visible()
+    cam.click()
+    expect(html).to_have_attribute("data-pc-neutral","frost")
+    expect(cam).to_have_attribute("aria-pressed","true")
+    assert cam.locator(".pc-neutral-swatch").evaluate("e=>getComputedStyle(e).backgroundImage").startswith("linear-gradient")
+    assert page.locator("#csScroller").evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+    pop=page.locator("#chartSetModal")
+    assert pop.evaluate("e=>getComputedStyle(e).backdropFilter")=="blur(17px)"
+    page.locator("#chartSetDone").click()
+    assert chart.bounding_box()==old
+    colors="""() => {
+      const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+      const px=(x,y)=>Array.from(ctx.getImageData(Math.floor(cv.width*x),Math.floor(cv.height*y),1,1).data);
+      const above=px(.68,.22), below=px(.83,.67);
+      return above[1]>above[0]+7 && above[1]>above[2]+6 && below[1]>below[0]+7 && above[1]>below[1]+5;
+    }"""
+    page.wait_for_function(colors)
+    if os.getenv("CAM_CAPTURE_DIR"):
+        expect(pop).to_be_hidden()
+        page.wait_for_timeout(400)
+        page.screenshot(path=os.path.join(os.environ["CAM_CAPTURE_DIR"],f"cam-{width}.png"))
+    page.reload()
+    expect(html).to_have_attribute("data-pc-neutral","frost")
+    page.wait_for_function(colors)
+    page.evaluate("openChartSetModal('themes')")
+    clear.click()
+    expect(html).to_have_attribute("data-pc-neutral","clear")
+    assert html.evaluate("e=>getComputedStyle(e).getPropertyValue('--chart').trim()")=="#f2f2f0"
+    assert html.evaluate("e=>getComputedStyle(e).getPropertyValue('--bg').trim()")=="#343434"
+    assert html.evaluate("e=>getComputedStyle(e).getPropertyValue('--chart-muted').trim()")=="#545b56"
+    page.locator("#chartSetDone").click()
+    page.wait_for_function("""() => {
+      const c=document.getElementById('cv'),ctx=c.getContext('2d'),p=ctx.getImageData(Math.floor(c.width*.69),Math.floor(c.height*.22),1,1).data;
+      return p[0]>225 && p[1]>225 && p[2]>225;
+    }""")
+    page.evaluate("openChartSetModal('themes')")
+    black.click()
+    expect(html).to_have_attribute("data-pc-neutral","black")
+    assert html.evaluate("e=>getComputedStyle(e).getPropertyValue('--chart').trim()")=="#000000"
+    page.get_by_role('button',name='Cam',exact=True).click()
+    box=page.locator('[data-studio-color="inner"]')
+    create=page.get_by_role('button',name='Kendi Temanı Oluştur',exact=True)
+    expect(create).to_be_disabled()
+    expect(box).to_have_value('#35584a')
+    box.fill('#e4e5e3')
+    expect(create).to_be_enabled()
+    assert html.evaluate("e=>getComputedStyle(e).getPropertyValue('--chart').trim()")=="#e4e5e3"
+    page.locator('#chartSetDone').click()
+    assert html.evaluate("e=>getComputedStyle(e).getPropertyValue('--chart').trim()")=="#35584a"
+    page.evaluate("openChartSetModal('themes')")
+    expect(create).to_be_disabled()
+    expect(box).to_have_value('#35584a')
+    expect(page.locator('#chartSetBody [data-theme-pick^="custom_"]')).to_have_count(0)
+    box.fill('#e9e9e7')
+    page.get_by_role('button',name='Tam Şeffaf',exact=True).click()
+    expect(box).to_have_value('#f2f2f0')
+    page.get_by_role('button',name='Cam',exact=True).click()
+    expect(box).to_have_value('#35584a')
+    page.locator('[data-studio-select="inner"]').click()
+    palette=page.locator('#settingsColorPalette')
+    expect(palette).to_be_visible()
+    palette.locator('[data-value="#ffffff"]').click()
+    expect(box).to_have_value('#ffffff')
+    create.click()
+    custom=page.get_by_role('button',name='Özel Temam 1',exact=True)
+    expect(custom).to_have_attribute('aria-pressed','true')
+    expect(html).to_have_attribute('data-pc-neutral','frost')
+    expect(box).to_have_value('#ffffff')
+    page.reload()
+    expect(html).to_have_attribute('data-theme',__import__('re').compile(r'^custom_'))
+    page.evaluate("openChartSetModal('themes')")
+    expect(custom).to_be_visible()
+    expect(box).to_have_value('#ffffff')
+    page.get_by_role('button',name='Cam',exact=True).click()
+    expect(box).to_have_value('#35584a')
+    page.get_by_role('button',name='Tam Şeffaf',exact=True).click()
+    expect(box).to_have_value('#f2f2f0')
+    page.close()
+    print(f"Cam canvas and theme switching verified {width}px",flush=True)
+
+if __name__=="__main__":
+    with sync_playwright() as p:
+        browser=p.chromium.launch(executable_path=os.getenv("CHROMIUM") or None,args=["--no-sandbox"])
+        for width in (1366,390):
+            check(browser,width)
