@@ -102,12 +102,12 @@ function pairMatches(raw,query){
  return [...new Set(raw)].filter(s=>/^[A-Z0-9]{2,14}USDT\.P$/.test(s)&&s.includes(q))
   .sort((a,b)=>Number(b===q+'.P'||b===q+'USDT.P')-Number(a===q+'.P'||a===q+'USDT.P')||Number(b.startsWith(q))-Number(a.startsWith(q))||a.localeCompare(b)).slice(0,5);
 }
-const scanMetrics=['volume','volatility','oi','cvd','funding'];
+const scanMetrics=['volume','volatility','oi','cvd','funding'],defaultPositionLimit=50;
 function scanSettings(raw={}){
  const limits=[25,50,75,100],count=Number(raw?.scanLimit);
  const max=Number(raw?.positionLimit);
  const oi=Number(raw?.oiScorePercent),oiScorePercent=[1,3,5,10].includes(oi)?oi:0;
- return {positionLimit:Number.isSafeInteger(max)&&max>=1&&max<=1000?max:3,scanLimit:limits.includes(count)?count:100,cap:[80,160,240].includes(Number(raw?.cap))?Number(raw.cap):0,oiScorePercent,filters:Object.fromEntries(scanMetrics.map(key=>{
+ return {positionLimit:Number.isSafeInteger(max)&&max>=1&&max<=1000?max:defaultPositionLimit,scanLimit:limits.includes(count)?count:100,cap:[80,160,240].includes(Number(raw?.cap))?Number(raw.cap):0,oiScorePercent,filters:Object.fromEntries(scanMetrics.map(key=>{
   const n=Number(raw?.filters?.[key]);return [key,key==='oi'?oiScorePercent:[2,3,5,10].includes(n)?n:0];
  }))};
 }
@@ -556,6 +556,6 @@ async function signal12(raw,end,opts){
  return {side:entry?.side||0,rule:entry?.rule||null,line:entry?.line||null,qualityScore:score??null,entryWhy:reason,signalAt:history.at(-1)?.t,fourHistory:history};
 }
 
-return {chartOptions,upperOptions,frameLabel,candleSpec,timeframe,warmup,pairMatches,scanMetrics,scanSettings,activeFilters,scanRatio,selectionScores,rankedAt,combinedReports,stopSettings,usesStops,replayStops,autoStopVariants,autoReplay,replayUniverse,prepareBacktest,normalize,H,WARM,backtest,direction,validate,testFrames,latestSignal,liveSignal,WARM12,backtest12,signal12,entryRule,exitRule,pendingExit,test12Frames,tradeRisk,tradeAlert,qualityWeights,maxQuality,qualityScore,qualityThreshold,entryStatus,settings};
+return {chartOptions,upperOptions,frameLabel,candleSpec,timeframe,warmup,pairMatches,scanMetrics,defaultPositionLimit,scanSettings,activeFilters,scanRatio,selectionScores,rankedAt,combinedReports,stopSettings,usesStops,replayStops,autoStopVariants,autoReplay,replayUniverse,prepareBacktest,normalize,H,WARM,backtest,direction,validate,testFrames,latestSignal,liveSignal,WARM12,backtest12,signal12,entryRule,exitRule,pendingExit,test12Frames,tradeRisk,tradeAlert,qualityWeights,maxQuality,qualityScore,qualityThreshold,entryStatus,settings};
 });
 

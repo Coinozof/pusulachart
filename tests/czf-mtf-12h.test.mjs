@@ -303,3 +303,11 @@ test('a configured 5% remaining stop waits for partial profit and never loosens 
   assert.match(replayStop(armed,{startStop:10,partialPct:0,remainderStop:5},side).trades[0].reason,/SAT|AL/);
  }
 });
+
+test('a new configuration defaults to 50 positions but explicit existing limits stay unchanged',()=>{
+ assert.equal(B.defaultPositionLimit,50);
+ assert.equal(B.scanSettings().positionLimit,50);
+ assert.equal(B.scanSettings({positionLimit:3}).positionLimit,3);
+ assert.equal(B.scanSettings({positionLimit:12}).positionLimit,12);
+ assert.equal(B.scanSettings({positionLimit:0}).positionLimit,50);
+});
