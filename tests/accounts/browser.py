@@ -1668,7 +1668,9 @@ def phone_avwap_test_runner(browser, devices):
     phone.keyboard.press("Escape")
     phone.tap("#pcMobRadarBtn")
     phone.tap("#scAvwap3xPerfBtn")
-    expect(phone.locator('[data-radar-bot="AVWAP-3X"] .radar-bot-kur')).not_to_be_visible()
+    mobile_start=phone.locator('[data-radar-bot="AVWAP-3X"] .radar-bot-kur')
+    expect(mobile_start).to_be_visible()
+    expect(mobile_start).to_be_disabled()
     expect(phone.locator("#scAvwap3xgStart")).not_to_be_visible()
     expect(phone.locator("#scAvwap3xgMobileStart")).not_to_be_visible()
     expect(phone.locator("#scAvwap3xgRisk")).not_to_be_visible()
@@ -2160,6 +2162,66 @@ def radar_saved_bot_settings(browser):
     print("PASS per-bot settings save/reload, reset draft, run uses current unsaved settings without replacing saved defaults")
 
 
+def mobile_radar_card_actions(browser, devices):
+    for width in (320,390,430):
+        options={**devices["iPhone 13"],"viewport":{"width":width,"height":844}}
+        page=browser.new_page(**options,locale="tr-TR")
+        page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
+        page.route_web_socket("**/*",lambda ws:None)
+        instrument_chart(page)
+        page.goto(URL)
+        page.evaluate("workspaceTest.setDockPanel('scan',true)")
+        rows=page.locator('#scBotRows [data-radar-bot]')
+        expect(rows).to_have_count(10)
+        for row in rows.all():
+            expect(row).to_have_attribute("data-readonly","true")
+            buttons=row.locator(".radar-bot-action")
+            expect(buttons).to_have_count(5)
+            for action in buttons.all():
+                expect(action).to_be_visible()
+            for selector in (".radar-bot-kur",".radar-bot-stop",".radar-bot-clear"):
+                expect(row.locator(selector)).to_be_disabled()
+            assert row.evaluate("(e)=>e.scrollWidth<=e.clientWidth+1")
+
+        czf=page.locator("#czfMtfRadarRow")
+        for label,selector in (("Filtreler","#czfMtfMobileFilters"),("Tarihler","#czfMtfMobileDates")):
+            fold=czf.get_by_role("button",name=label,exact=True)
+            panel=czf.locator(selector)
+            expect(panel).to_be_hidden()
+            fold.tap()
+            expect(fold).to_have_attribute("aria-expanded","true")
+            expect(panel).to_be_visible()
+            assert panel.evaluate("""p=>{
+                const b=p.getBoundingClientRect(), r=p.closest('[data-radar-bot]').getBoundingClientRect();
+                return b.bottom<=r.bottom && b.left>=r.left && b.right<=r.right &&
+                    getComputedStyle(p).position==='static';
+            }""")
+            for control in panel.locator("select,input").all():
+                control.scroll_into_view_if_needed()
+                assert control.evaluate("""e=>{
+                    const r=e.getBoundingClientRect();
+                    return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===e;
+                }""")
+            if label=="Filtreler":
+                panel.locator('[data-czf-filter="volume"]').select_option("2")
+                expect(panel.locator('[data-czf-filter="volume"]')).to_have_value("2")
+            else:
+                panel.locator('input[name="start"]').fill("2026-11-02")
+                expect(panel.locator('input[name="start"]')).to_have_value("2026-11-02")
+            fold.tap()
+            expect(panel).to_be_hidden()
+        gear=czf.locator(".radar-gear")
+        gear.tap()
+        expect(gear).to_have_attribute("aria-expanded","true")
+        gear.tap()
+        expect(gear).to_have_attribute("aria-expanded","false")
+        rows.last.locator(".radar-bot-backtest").tap()
+        expect(rows.last.locator('[name="pair"]')).to_be_visible()
+        assert page.evaluate("pcRadarAlarmBridge.list().length===0")
+        page.close()
+    print("PASS all mobile Radar actions, CZF in-flow controls and touch targets at 320/390/430px")
+
+
 def radar_glass_responsive_controls(browser, devices):
     for phone_mode in (False,True):
         options=devices.get("iPhone 15",devices["iPhone 13"]) if phone_mode else {"viewport":{"width":1366,"height":900}}
@@ -2189,9 +2251,9 @@ def radar_glass_responsive_controls(browser, devices):
         expect(gear).to_have_accessible_name("AVWAP-3XG ayarları")
         expect(gear).to_have_attribute("aria-expanded","false")
         if phone_mode:
-            expect(row.locator(".radar-bot-reset")).not_to_be_visible()
-            expect(row.locator(".radar-bot-notify")).not_to_be_visible()
-            expect(row.locator(".radar-bot-kur")).not_to_be_visible()
+            for selector in (".radar-bot-reset",".radar-bot-notify",".radar-bot-kur",".radar-bot-stop",".radar-bot-clear"):
+                expect(row.locator(selector)).to_be_visible()
+                expect(row.locator(selector)).to_be_disabled()
             expect(page.locator("#sc-btn-data")).not_to_be_visible()
             page.locator("#scRadarAdvanced").tap()
             expect(page.locator("#sc-btn-data")).to_be_visible()
@@ -2222,6 +2284,7 @@ def radar_glass_responsive_controls(browser, devices):
 
 def run(browser, devices):
     radar_glass_responsive_controls(browser, devices)
+    mobile_radar_card_actions(browser, devices)
     radar_saved_bot_settings(browser)
     radar_stop_and_clear_safety(browser)
     radar_scan_and_bot_rows_are_separate(browser, devices)
