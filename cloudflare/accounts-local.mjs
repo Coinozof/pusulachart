@@ -10,6 +10,8 @@ const mf=new Miniflare({modules:true,scriptPath:fileURLToPath(new URL('./account
   compatibilityDate:'2026-03-01',compatibilityFlags:['nodejs_compat'],bindings:{APP_ORIGIN:origin,AVWAP_PILOT_HANDLE_HASH:'b3d735f951a43591210c758e2ad1918cdc620d6950b8a53abf74dc5e64e80d7c'},
   outboundService:async request=>{
     const url=new URL(request.url);
+    if(url.href==='https://www.tradingview.com/watchlists/32145/')
+      return new Response('<script type="application/prs.init-data+json">'+JSON.stringify({sharedWatchlist:{list:{id:32145,name:'Bağlantı testi',symbols:['###Vadeli','BINANCE:LITUSDT.P','BINANCE:SENTUSDT.P','INDEX:BTCUSD','###Spot','BINANCE:BTCUSDT']}}})+'</script>',{headers:{'Content-Type':'text/html'}});
     if (url.href!=='https://fapi.binance.com/fapi/v1/ticker/bookTicker' || request.method!=='GET')
       return new Response(null,{status:404});
     return Response.json([{symbol:'BTCUSDT',bidPrice:'103',askPrice:'103.1',time:Date.now()}]);
@@ -19,7 +21,7 @@ await mf.ready;
 const server=createServer(async(req,res)=>{
   try {
     if(req.headers.host!==new URL(origin).host) return res.writeHead(403).end();
-    if(['/v1/account','/v1/account/workspace'].includes(req.url) && req.method==='POST'){
+    if(['/v1/account','/v1/account/workspace','/v1/public/watchlist'].includes(req.url) && req.method==='POST'){
       const response=await mf.dispatchFetch(origin+req.url,{method:'POST',body:req,duplex:'half',headers:{
         origin:req.headers.origin||'','content-type':req.headers['content-type']||'',
         authorization:req.headers.authorization||''
@@ -27,7 +29,7 @@ const server=createServer(async(req,res)=>{
       res.writeHead(response.status,{'Content-Type':'application/json','Cache-Control':'no-store'});
       return res.end(await response.text());
     }
-    const script=['/account-workspace.js','/avwap3x-sim.js','/avwap3x-panel.js','/avwap3x-universe.js','/radar-backtest.js','/czf-mtf-backtest.js','/czf-mtf-row.js','/bootstrap-4h.js','/radar-trade-export.js'].find(path=>path===req.url.split('?')[0]);
+    const script=['/account-workspace.js','/avwap3x-sim.js','/avwap3x-panel.js','/avwap3x-universe.js','/radar-backtest.js','/czf-mtf-backtest.js','/czf-mtf-row.js','/bootstrap-4h.js','/radar-trade-export.js','/watchlist-import.js'].find(path=>path===req.url.split('?')[0]);
     if(script && req.method==='GET'){
       const js=await readFile(new URL('..'+script,import.meta.url));
       return res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8'}).end(js);
