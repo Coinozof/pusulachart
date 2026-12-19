@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612191548">
+<meta name="pusula-release" content="202612191600">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -25095,11 +25095,12 @@ function getWlVal(sym, col) {
   const s = resolveSym(sym), t = T[s.s], m = wlMetrics.get(s.s) || {};
   if (col === 'sym') return s.s;
   if (col === 'sig') { const g = wlSignals.get(s.s); return !g ? null : g.side==='AL'?2:g.side==='SAT'?-2:0; }
-  if (col === 'price') return t && t.live ? t.price : null;
+  const price=currentWatchTrade(s)?.price ?? (t?.live?t.price:null);
+  if (col === 'price') return price;
   if (col==='pct' || col==='change') {
-    const u3w = typeof getUtc3ChangeInfo === 'function' ? getUtc3ChangeInfo(s.s, t?.live ? t.price : NaN) : null;
+    const u3w = typeof getUtc3ChangeInfo === 'function' ? getUtc3ChangeInfo(s.s, price ?? NaN) : null;
     if (u3w) return col==='pct' ? u3w.pct : u3w.chg;
-    return t?.live && t.open>0 ? (col==='pct' ? (t.price/t.open-1)*100 : t.price-t.open) : null;
+    return price!=null && t?.open>0 ? (col==='pct' ? (price/t.open-1)*100 : price-t.open) : null;
   }
   if (col==='volume') return t?.live && t.q>0 ? t.q : null;
   if (col==='funding' && state.watchMetricPeriods?.funding) return m['funding_'+state.watchMetricPeriods.funding] ?? null;
@@ -26072,14 +26073,15 @@ function renderWatchlist() {
           const pill = !g ? '<span style="color:var(--muted)">--</span>' : g.side==='AL' ? '<span class="sig-pill al">AL</span>' : g.side==='SAT' ? '<span class="sig-pill sat">SAT</span>' : `<span class="sig-pill mix">${g.b}A/${g.s}S</span>`;
           html += `<td style="text-align:center" title="${esc(g?g.tip:curTf.k)}">${pill}</td>`;
         } else if (c.id === 'price') {
-          const price = t?.live ? fmtWatchPrice(t.price, sObj.d) : '--';
-          html += `<td class="tr wl-price" title="${price}">${watchPriceLabel(price)}</td>`;
+          const last=currentWatchTrade(sObj)?.price ?? (t?.live?t.price:null);
+          const price=last!=null?fmtWatchPrice(last,sObj.d):'--', status=watchTradeLabel(sObj);
+          html+=`<td class="tr wl-price" title="${esc(status?price+' · '+status:price)}"><span class="wl-stream-last">${watchPriceLabel(price)}</span></td>`;
         } else if (c.id === 'pct') {
           const ch=getWlVal(sObj.s,'pct');
           html += `<td class="tr"><span class="wl-pct-chip ${ch==null?'':ch>=0?'up':'down'}">${ch==null?'—':(ch>=0?'+':'')+ch.toFixed(2)+'%'}</span></td>`;
         } else if (c.id==='change' || c.id==='volume') {
           const value=getWlVal(sObj.s,c.id);
-          html+=`<td class="tr">${value==null?'—':c.id==='change'?(value>=0?'+':'')+fmt(value,sObj.d):fmtVol(value)}</td>`;
+          html+=`<td class="tr"><span${c.id==='change'?' class="wl-stream-change"':''}>${value==null?'—':c.id==='change'?(value>=0?'+':'')+fmt(value,sObj.d):fmtVol(value)}</span></td>`;
         } else if (c.id==='funding' || c.id==='oi') {
           html += `<td class="tr">${fmtCellPct(getWlVal(sObj.s,c.id), c.id==='funding'?3:2)}</td>`;
         }
@@ -26092,6 +26094,7 @@ function renderWatchlist() {
     if (!sort) html+=sectionAt(fl.pairs.length);
   }
   watchRows.innerHTML = html || '<tr><td class="wl-empty">Kayıtlı liste yok. Üstteki + ile liste oluşturun.</td></tr>';
+  syncWatchTradeStreams();
   if (focusedRow) {
     watchRowsFor(focusedRow.dataset.wlist).find(row=>row.dataset.wpair===focusedRow.dataset.wpair)
       ?.querySelector('.wl-grip')?.focus({preventScroll:true});
@@ -26180,6 +26183,128 @@ window.addEventListener('resize',hideWatchPairHint);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)hideWatchPairHint();});
 
 let wlDrag = null;
+/* BEGIN watchlist trade stream: display only, never updates T or alarms */
+const watchTradeSources=Object.freeze({
+ bn:['wss://data-stream.binance.vision/stream','trade',0],
+ bnf:['wss://fstream.binance.com/market/stream','aggTrade',1],
+ bnd:['wss://fstream.binance.com/market/stream','aggTrade',2]
+});
+const watchTradeConnections=new Map(),watchTradeTicks=new Map(),watchTradeElements=new Map();
+const watchTradeDirty=new Set(),watchTradeMaxAge=30_000;
+let watchTradeFrame=0;
+function watchTradeKey(m){return m.src+':'+m.id;}
+function watchTradeVisible(){
+ return !document.hidden&&!state.paused&&state.sideOpen&&state.sideTab==='watch'&&
+   !$('#rightPanel').classList.contains('hidden')&&!$('#card-watch').classList.contains('hidden');
+}
+function decodeWatchTrade(raw,source,ids,now=Date.now()){
+ const spec=watchTradeSources[source];
+ if(!spec||typeof raw!=='string'||raw.length>4096)return null;
+ let msg;try{msg=JSON.parse(raw);}catch(_){return null;}
+ const [,type,venue]=spec, d=msg?.data, id=d?.s;
+ if(typeof id!=='string'||!ids.has(id)||msg.stream!==id.toLowerCase()+'@'+type||d.e!==type||(venue&&d.st!==venue))return null;
+ const price=Number(d.p),at=d.T,seq=type==='trade'?d.t:d.a;
+ return price>0&&Number.isFinite(price)&&Number.isSafeInteger(at)&&Number.isSafeInteger(seq)&&seq>=0&&
+   at>=now-watchTradeMaxAge&&at<=now+10_000?{id,price,at,seq}:null;
+}
+function currentWatchTrade(m){
+ const connection=watchTradeConnections.get(m.src),tick=watchTradeTicks.get(watchTradeKey(m));
+ return connection?.socket?.readyState===1&&watchTradeVisible()&&tick&&Date.now()-tick.at<=watchTradeMaxAge?tick:null;
+}
+function watchTradeLabel(m){
+ return m.src==='bna'?'Binance Alpha · dönemsel fiyat':!Object.hasOwn(watchTradeSources,m.src)?'':
+   currentWatchTrade(m)?'Binance · canlı işlem akışı':'Binance · son alınan fiyat (canlı akış bekleniyor)';
+}
+function paintWatchTrades(){
+ watchTradeFrame=0;
+ for(const key of watchTradeDirty){
+   for(const row of watchTradeElements.get(key)||[]){
+     const m=resolveSym(row.dataset.wsym),tick=currentWatchTrade(m);
+     if(!tick)continue;
+     const price=row.querySelector('.wl-stream-last');
+     if(price){
+       const label=fmtWatchPrice(tick.price,m.d), visible=watchPriceLabel(label);
+       if(price.textContent!==visible)price.textContent=visible;
+       price.parentElement.title=label+' · '+watchTradeLabel(m);
+     }
+     const pct=getWlVal(m.s,'pct'),chip=row.querySelector('.wl-pct-chip'),bar=row.querySelector('.wl-bar');
+     if(pct!=null){
+       const label=(pct>=0?'+':'')+pct.toFixed(2)+'%';
+       if(chip&&chip.textContent!==label)chip.textContent=label;
+       for(const e of [chip,bar])if(e){e.classList.toggle('up',pct>=0);e.classList.toggle('down',pct<0);}
+     }
+     const change=row.querySelector('.wl-stream-change'),value=getWlVal(m.s,'change');
+     if(change&&value!=null){const label=(value>=0?'+':'')+fmt(value,m.d);if(change.textContent!==label)change.textContent=label;}
+   }
+ }
+ watchTradeDirty.clear();
+}
+function connectWatchTrades(source,group){
+ if(watchTradeConnections.get(source)!==group||!watchTradeVisible())return;
+ const [url,type]=watchTradeSources[source];
+ const streams=[...group.ids].map(id=>encodeURIComponent(id.toLowerCase())+'@'+type).join('/');
+ const retry=()=>{
+   if(watchTradeConnections.get(source)!==group)return;
+   clearTimeout(group.timeout);group.socket=null;
+   for(const id of group.ids)watchTradeTicks.delete(source+':'+id);
+   if(watchTradeVisible()){
+     const wait=Math.min(30_000,2500*2**Math.min(group.failures++,4));
+     group.retry=setTimeout(()=>connectWatchTrades(source,group),wait);
+   }
+ };
+ let socket;try{socket=new WebSocket(url+'?streams='+streams);}catch(_){retry();return;}
+ group.socket=socket;
+ group.timeout=setTimeout(()=>{if(socket.readyState===0)socket.close();},10_000);
+ socket.onopen=()=>clearTimeout(group.timeout);
+ socket.onerror=()=>socket.close();
+ socket.onclose=()=>{if(group.socket===socket)retry();};
+ socket.onmessage=({data})=>{
+   if(group.socket!==socket||watchTradeConnections.get(source)!==group||!watchTradeVisible())return;
+   const tick=decodeWatchTrade(data,source,group.ids);
+   if(!tick)return;
+   const key=source+':'+tick.id, prev=watchTradeTicks.get(key);
+   if(prev&&(tick.seq<=prev.seq||tick.at<prev.at))return;
+   group.failures=0;watchTradeTicks.set(key,tick);watchTradeDirty.add(key);
+   if(!watchTradeFrame)watchTradeFrame=requestAnimationFrame(paintWatchTrades);
+ };
+}
+function syncWatchTradeStreams(){
+ const groups=new Map();
+ watchTradeElements.clear();
+ if(watchTradeVisible()){
+   const rendered=new Set();
+   for(const row of watchRows.querySelectorAll('[data-wsym]')){
+     const m=resolveSym(row.dataset.wsym);
+     if(!m||!Object.hasOwn(watchTradeSources,m.src)||!/^[\p{L}\p{N}\p{M}_]{1,40}$/u.test(m.id))continue;
+     const key=watchTradeKey(m);
+     if(!watchTradeElements.has(key))watchTradeElements.set(key,[]);
+     watchTradeElements.get(key).push(row);rendered.add(key);
+   }
+   const list=watchActiveList(), pairs=list?list.pairs:state.favLists.flatMap(l=>l.pairs);
+   let slots=50;
+   for(const sym of pairs){
+     const m=resolveSym(sym);if(!m||!rendered.has(watchTradeKey(m)))continue;
+     if(!groups.has(m.src))groups.set(m.src,new Set());
+     const ids=groups.get(m.src);
+     if(!ids.has(m.id)){ids.add(m.id);if(--slots===0)break;}
+   }
+ }
+ for(const [source,group] of watchTradeConnections){
+   const desired=groups.get(source);
+   if(desired?.size===group.ids.size&&[...desired].every(id=>group.ids.has(id))){groups.delete(source);continue;}
+   watchTradeConnections.delete(source);
+   clearTimeout(group.timeout);clearTimeout(group.retry);
+   for(const id of group.ids)watchTradeTicks.delete(source+':'+id);
+   group.socket?.close();
+ }
+ for(const [source,ids] of groups){
+   const group={ids,socket:null,failures:0};watchTradeConnections.set(source,group);connectWatchTrades(source,group);
+ }
+}
+document.addEventListener('visibilitychange',syncWatchTradeStreams);
+new MutationObserver(syncWatchTradeStreams).observe($('#rightPanel'),{attributes:true,attributeFilter:['class','data-mobile-tab']});
+/* END watchlist trade stream */
+
 
 function watchRowsFor(listId) {
   return [...watchRows.querySelectorAll('[data-wlist]')].filter(row=>row.dataset.wlist===listId);
@@ -49929,6 +50054,7 @@ setInterval(() => {
   updateQuote(); updateLiveUI(); syncSpotTaker();
   updateTradeJournal();
   if (state.sideOpen && state.sideTab === 'watch' && !$('#rightPanel').classList.contains('hidden')) renderWatchlist();
+  else if(watchTradeConnections.size)syncWatchTradeStreams();
   if (!$('#dock').classList.contains('collapsed') && ['scan','position'].includes(dockTab())) renderDock();
 }, 1000);
 setInterval(() => { updateTopSessionDot(); checkCalAlerts(); }, 15000);
