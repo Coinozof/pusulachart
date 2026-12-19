@@ -2459,6 +2459,50 @@ def czf_oto_test_manual_start(browser, devices):
     print('PASS Oto Test starts only on its separate button, reuses data, returns 255 runs and never saves settings')
 
 
+def watchlist_provider_import(browser,devices):
+    for mode in ("binance","cap","file"):
+        phone=mode=="cap"
+        opts=devices["iPhone 13"] if phone else {"viewport":{"width":1366,"height":900}}
+        page=browser.new_page(**opts,locale="tr-TR")
+        page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
+        page.route_web_socket("**/*",lambda ws:None)
+        instrument_chart(page)
+        headers={"access-control-allow-origin":"*"}
+        symbols=[{"symbol":key+"USDT","baseAsset":key,"contractType":"PERPETUAL","quoteAsset":"USDT","status":"TRADING"} for key in ("BTC","ETH")]
+        symbols.append({"symbol":"OLDUSDT","baseAsset":"OLD","contractType":"PERPETUAL","quoteAsset":"USDT","status":"BREAK"})
+        page.route(re.compile(r"https://(fapi|www)\.binance\.com/fapi/v1/exchangeInfo"),lambda r:r.fulfill(json={"symbols":symbols},headers=headers))
+        page.route(re.compile(r"https://(fapi|www)\.binance\.com/fapi/v1/ticker/24hr"),lambda r:r.fulfill(json=[{"symbol":"BTCUSDT","quoteVolume":"900"},{"symbol":"ETHUSDT","quoteVolume":"500"}],headers=headers))
+        page.route("https://pro-api.coinmarketcap.com/public-api/v3/cryptocurrency/listings/latest?**",lambda r:r.fulfill(json={"data":[{"symbol":"ETH"},{"symbol":"NONE"},{"symbol":"BTC"}]},headers=headers))
+        page.route("https://data.example.com/symbols.csv",lambda r:r.fulfill(body="symbol\nBINANCE:BTCUSDT.P\n",content_type="text/csv",headers=headers))
+        page.goto(URL)
+        page.evaluate("""() => {
+          if(document.querySelector('#rightPanel').classList.contains('hidden')) document.querySelector('#btnWatch').click();
+          document.querySelector('#wlBtnLists').click();
+        }""")
+        page.get_by_role("button",name="Liste ekle",exact=True).click()
+        page.locator("#wlRefName").fill("Boş hedef")
+        page.get_by_role("button",name="Oluştur",exact=True).click()
+        target=page.evaluate("workspaceTest.state.watchActiveId")
+        before=page.evaluate("workspaceTest.state.favLists.length")
+        page.get_by_role("button",name="Listeyi Al",exact=True).click()
+        expect(page.get_by_label("Liste paylaşım bağlantısı")).to_be_visible()
+        expect(page.locator("#wlImportName")).to_have_value("Boş hedef")
+        if mode=="file":
+            page.get_by_label("Liste paylaşım bağlantısı").fill("https://data.example.com/symbols.csv")
+            page.get_by_role("button",name="Bağlantıyı oku",exact=True).click()
+        else:
+            page.get_by_role("button",name="Binance" if mode=="binance" else "CoinMarketCap",exact=True).click()
+        expect(page.get_by_role("button",name="Seçili listeye ekle",exact=True)).to_be_enabled()
+        assert page.evaluate("id=>workspaceTest.state.favLists.find(l=>l.id===id).pairs.length",target)==0
+        page.get_by_role("button",name="Seçili listeye ekle",exact=True).click()
+        assert page.evaluate("workspaceTest.state.favLists.length")==before
+        actual=page.evaluate("id=>workspaceTest.state.favLists.find(l=>l.id===id)",target)
+        expected={"binance":["BTCUSDT.P","ETHUSDT.P"],"cap":["ETHUSDT.P","BTCUSDT.P"],"file":["BTCUSDT.P"]}
+        assert actual["name"]=="Boş hedef" and actual["pairs"]==expected[mode]
+        page.close()
+    print("PASS Binance, CoinMarketCap and public CSV links preview and only fill the selected empty watchlist on approval")
+
+
 def external_watchlist_import(browser,devices):
     for phone in (False,True):
         options=devices["iPhone 13"] if phone else {"viewport":{"width":1366,"height":900}}
@@ -2575,6 +2619,7 @@ def run(browser, devices):
     czf_oto_test_manual_start(browser, devices)
     czf_phone_management(browser, devices)
     external_watchlist_import(browser, devices)
+    watchlist_provider_import(browser, devices)
     custom_timeframe_persistence(browser, devices)
     radar_saved_bot_settings(browser)
     radar_stop_and_clear_safety(browser)

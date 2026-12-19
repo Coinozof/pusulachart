@@ -32,3 +32,33 @@ test('a TradingView link selects a numeric public list ID, never a destination h
  assert.equal(A.tradingViewId('https://www.tradingview.com/watchlists/12345678'),'12345678');
  for(const url of ['http://tr.tradingview.com/watchlists/371/','https://fake-tradingview.com/watchlists/371/', 'https://tradingview.com.evil.invalid/watchlists/371/','https://tradingview.com/watchlists/371/extra','https://user@tradingview.com/watchlists/371/'])assert.equal(A.tradingViewId(url),null);
 });
+
+test('one import URL recognizes official catalogs and public HTTPS data files without accepting arbitrary web pages or local hosts',()=>{
+ assert.deepEqual(A.linkSource('https://www.binance.com/tr/markets/overview'),{key:'binance'});
+ assert.deepEqual(A.linkSource('https://www.binance.com/en/futures/BTCUSDT'),{key:'binance',pair:'BTCUSDT'});
+ assert.deepEqual(A.linkSource('https://coinmarketcap.com/tr/all/views/all/'),{key:'cap'});
+ assert.equal(A.linkSource('https://tr.tradingview.com/watchlists/21561897/').key,'tradingview');
+ assert.equal(A.linkSource('https://example.com/shared/symbols.CSV?export=1').key,'file');
+ for(const url of ['https://localhost/data.csv','https://127.0.0.1/data.csv','https://staging.lan/data.csv',
+   'https://[::1]/data.csv','http://data.example.com/x.txt','https://u:p@data.example.com/x.csv',
+   'https://binance.com.example.net/markets/overview','https://coinmarketcap.com/watchlist/abc',
+   'https://www.binance.com/en/my/watchlist','https://example.com/my/list'])
+  assert.equal(A.linkSource(url),null,url);
+});
+
+const instrument=(symbol,opts={})=>({symbol,baseAsset:symbol.replace(/USDT$/,''),status:'TRADING',contractType:'PERPETUAL',quoteAsset:'USDT',...opts});
+test('Binance catalog filters active USDT perpetuals and ranks with futures quote volume',()=>{
+ const info={symbols:[instrument('BTCUSDT'),instrument('ETHUSDT'),instrument('OLDUSDT',{status:'BREAK'}),instrument('DELUSDT',{contractType:'CURRENT_QUARTER'}),instrument('SOLUSDC',{quoteAsset:'USDC'})]};
+ assert.deepEqual(A.binancePicks(info,[{symbol:'BTCUSDT',quoteVolume:'8'},{symbol:'ETHUSDT',quoteVolume:'9'},{symbol:'OLDUSDT',quoteVolume:'1000'}]),['ETHUSDT.P','BTCUSDT.P']);
+ assert.deepEqual(A.binancePicks(info,null,25,'BTCUSDT'),['BTCUSDT.P']);
+ assert.deepEqual(A.binancePicks(info,null,25,'OLDUSDT'),[]);
+});
+test('CoinMarketCap rank is preserved, unlisted coins and ambiguous symbols are not guessed',()=>{
+ const info={symbols:['ETHUSDT','BTCUSDT','ALTUSDT','1000PEPEUSDT'].map(x=>instrument(x))};
+ assert.deepEqual(A.capPicks(info,[{symbol:'ETH'},{symbol:'MISS'},{symbol:'ALT'},{symbol:'PEPE'},{symbol:'ALT'},{symbol:'BTC'}]),['ETHUSDT.P','BTCUSDT.P']);
+});
+test('public export must be a bounded real CSV or TXT response',async()=>{
+ assert.equal(await A.fileText(new Response('symbol\nBINANCE:BTCUSDT.P',{headers:{'content-type':'text/csv'}})),'symbol\nBINANCE:BTCUSDT.P');
+ await assert.rejects(A.fileText(new Response('<html>login</html>',{headers:{'content-type':'text/html'}})),/doğrudan/);
+ await assert.rejects(A.fileText(new Response('x'.repeat(A.limit+1))),/250 KB/);
+});

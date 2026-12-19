@@ -11,6 +11,81 @@
      !/^(?:www\.|tr\.|(?:[a-z]{2}|[a-z]{2}-[a-z]{2})\.)?tradingview\.com$/i.test(url.hostname))return null;
   return url.pathname.match(/^\/watchlists\/(\d{1,12})\/?$/)?.[1]||null;
  }
+ const providerHosts={
+  binance:'https://www.binance.com/en/markets/overview',
+  cap:'https://coinmarketcap.com/all/views/all/',
+  capAPI:'https://pro-api.coinmarketcap.com/public-api/v3/cryptocurrency/listings/latest?limit=100'
+ };
+ function linkSource(raw){
+  let url;try{url=new URL(trim(raw));}catch{return null;}
+  if(url.protocol!=='https:'||url.username||url.password||url.port)return null;
+  const h=url.hostname,p=url.pathname.toLowerCase().replace(/\/$/,'');
+  const tv=tradingViewId(url.href);
+  if(tv)return {key:'tradingview',id:tv};
+  if(/^(?:www\.)?binance\.com$/.test(h)){
+   const route=p.replace(/^\/[a-z]{2}(?:-[a-z]{2})?(?=\/)/,'');
+   const pair=route.match(/^\/futures\/([a-z0-9]{2,24}usdt)$/)?.[1];
+   if(pair)return {key:'binance',pair:pair.toUpperCase()};
+   if(/^\/(?:markets(?:\/overview)?|futures(?:\/markets)?)$/.test(route))return {key:'binance'};
+  }
+  if(h==='fapi.binance.com'&&p==='/fapi/v1/exchangeinfo')return {key:'binance'};
+  if(/^(?:www\.)?coinmarketcap\.com$/.test(h)&&
+     /^(?:|\/all\/views\/all|\/currencies)$/.test(p.replace(/^\/[a-z]{2}(?:-[a-z]{2})?(?=\/|$)/,'')))return {key:'cap'};
+  // Standard public export files are read by the browser, not relayed through an app server.
+  // Refuse IP literals, reserved/local names, and arbitrary HTML pages; fetch also requires CORS.
+  if(!/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]{1,62}$/i.test(h)||
+     /\.(?:localhost|local|internal|test|example|invalid|lan|home|onion)$/i.test(h))return null;
+  if(/\.(?:csv|txt)$/i.test(p))return {key:'file',url:url.href};
+  return null;
+ }
+ function activeUsdM(rows){
+  if(!Array.isArray(rows))throw Error('Binance vadeli parite listesi alınamadı.');
+  return rows.filter(x=>x?.status==='TRADING'&&x.contractType==='PERPETUAL'&&x.quoteAsset==='USDT'&&
+   typeof x.symbol==='string'&&/^[A-Z0-9]{2,24}USDT$/.test(x.symbol)&&typeof x.baseAsset==='string');
+ }
+ function binancePicks(exchangeInfo,tickers,limit=25,pair=''){
+  const active=activeUsdM(exchangeInfo?.symbols);
+  if(pair)return active.some(x=>x.symbol===pair)?[pair+'.P']:[];
+  if(!Array.isArray(tickers))throw Error('Binance hacim verisi alınamadı.');
+  const rank=new Map(tickers.filter(x=>Number.isFinite(+x?.quoteVolume)&&+x.quoteVolume>0).map(x=>[x.symbol,+x.quoteVolume]));
+  return [...new Set(active.filter(a=>rank.has(a.symbol)).sort((a,b)=>rank.get(b.symbol)-rank.get(a.symbol)||
+   a.symbol.localeCompare(b.symbol)).map(a=>a.symbol+'.P'))].slice(0,Math.min(250,limit));
+ }
+ function capPicks(exchangeInfo,ranked,limit=25){
+  const active=activeUsdM(exchangeInfo?.symbols);
+  if(!Array.isArray(ranked)||!ranked.length)throw Error('Piyasa değeri sıralaması alınamadı.');
+  const groups=new Map(),counts=new Map(),seen=new Set();
+  for(const r of active)groups.set(r.baseAsset,[...(groups.get(r.baseAsset)||[]),r.symbol]);
+  for(const x of ranked)if(typeof x?.symbol==='string'){
+   const k=x.symbol.toUpperCase();counts.set(k,(counts.get(k)||0)+1);
+  }
+  const out=[];
+  for(const item of ranked){
+   const k=typeof item?.symbol==='string'?item.symbol.toUpperCase():'', contracts=groups.get(k);
+   // Do not guess a multiplier or choose amongst ambiguous coins/contracts.
+   if(counts.get(k)!==1||contracts?.length!==1||seen.has(contracts[0]))continue;
+   seen.add(contracts[0]);out.push(contracts[0]+'.P');
+   if(out.length>=limit)break;
+  }
+  return out;
+ }
+ async function fileText(res){
+  if(!res.ok)throw Error('Dosya bağlantısı okunamadı.');
+  const type=(res.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
+  if(!['text/plain','text/csv','text/tab-separated-values','application/csv','application/octet-stream'].includes(type))throw Error('Bu adres doğrudan CSV/TXT dosyası döndürmüyor.');
+  const reader=res.body?.getReader(),decoder=new TextDecoder();
+  if(!reader)throw Error('Dosya boş.');
+  let size=0,text='';
+  while(true){
+   const {done,value}=await reader.read();
+   if(done)break;
+   size+=value.length;if(size>limit){await reader.cancel();throw Error('Dosya en fazla 250 KB olabilir.');}
+   text+=decoder.decode(value,{stream:true});
+  }
+  text+=decoder.decode();
+  if(/^\s*<(?:!doctype|html|head|script|\?xml)/i.test(text))throw Error('Bu adres dosya yerine web sayfası döndürüyor.');
+  return text;
+ }
  function symbol(raw,exchange=''){
   const text=trim(raw).toUpperCase(), parts=text.split(':');
   if(parts.length>2)return null;
@@ -89,5 +164,5 @@
    return {name:getName(name.slice(0,32-suffix.length)+suffix),pairs:parsed.pairs.slice(start,end),sections:slice};
   });
  }
- return {parse,plan,symbol,tradingViewId,limit};
+ return {parse,plan,symbol,tradingViewId,linkSource,binancePicks,capPicks,fileText,providerHosts,limit};
 });
