@@ -118,16 +118,19 @@ function mount(host,load,getRules,market){
  form.elements.start.value=date(today-90*day);form.elements.end.value=date(today-day);form.elements.end.max=date(today-day);form.elements.start.max=date(today-day);
  reflect();
  toggle.addEventListener('click',()=>form.requestSubmit());
+ const matrixView=window.PusulaCzfRuleBuilder?.mountResults(card,()=>{if(form.reportValidity())run(true)},autoButton);
  let controller=null;
  cancel.addEventListener('click',()=>controller?.abort());
  form.addEventListener('submit',e=>{e.preventDefault();run(false);});
  autoButton.addEventListener('click',()=>{
-  if(variants.length){showAuto(autoResult.hidden);return;}
+  if(matrixView?.has()&&host._czfMatrix?.selections().plan){matrixView.toggle();return;}
+  if(variants.length&&!host._czfMatrix?.selections().plan){showAuto(autoResult.hidden);return;}
   if(form.reportValidity())run(true);
  });
  autoRerun.addEventListener('click',()=>{if(form.reportValidity())run(true);});
  async function run(auto){
   if(controller)return;
+  matrixView?.reset();
   if(auto){showAuto(false);variants=[];autoRows.replaceChildren();}
   status.title='';
   list.replaceChildren();metrics.replaceChildren();summary.hidden=true;setDetail(false);exportReport?.reset();
@@ -141,6 +144,22 @@ function mount(host,load,getRules,market){
   if(!Number.isFinite(from)||!Number.isFinite(to)||from>=to||to>today||to-from>370*day||!(margin>=1&&margin<=1000000)||!(leverage>=1&&leverage<=10)){status.textContent='Geçerli tutar ve en fazla 370 günlük tamamlanmış bir tarih aralığı seç.';return;}
   controller=new AbortController();const signal=controller.signal;toggle.disabled=true;autoButton.disabled=true;cancel.hidden=false;
   try{
+   const builder=host._czfMatrix?.selections();
+   if(builder?.plan&&matrixView){
+    const result=await window.PusulaCzfRuleBuilder.execute({config:builder,auto,load,universe:market.universe,pair,list:selection?.list,
+      from,to,size,limit:rules.positionLimit,signal,onProgress:q=>{status.textContent=q},pine:window.PusulaPine});
+    signal.throwIfAborted();
+    const scope=pair||'Binance USDⓈ-M';
+    const info=result.coverage+'/'+result.total+' parite · '+result.rows.length+' kural · gerçek emir yok. Çıkış, seçilen gösterge fonksiyonuna göre; klasik stoplar bu ayrı modda uygulanmaz.';
+    matrixView.show(result.rows,info,auto);
+    if(!auto){
+     const first=result.rows[0];
+     renderResult(scope,first.label,first.out,null,{valid:result.coverage,total:result.total});
+     exportReport?.show(first.out.trades,{bot:host.dataset.radarBot,pair:scope,frame:first.label,from:date(from),to:date(to-day)});
+    }
+    status.textContent=result.skips.length?result.skips.length+' parite işlenemedi.':'Kurallar testi tamamlandı.';
+    status.title=result.skips.join('\n');return;
+   }
    if(!auto&&rules.avwapStop.startsWith('upper')&&Math.round(rules.upper*api.H)%Math.round(rules.chart*api.H)!==0)
     throw Error('Üst AVWAP stopu için grafik zamanı üst zamanı tam bölmeli.');
    if(rules.cap&&!pair)throw Error('Bu tarihler için doğrulanmış piyasa değeri sıralaması bağlı değil. Piyasa Değeri filtresini boş bırakarak test yapabilirsin.');
