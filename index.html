@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612191520">
+<meta name="pusula-release" content="202612191523">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -3053,14 +3053,14 @@ body:has(#wlDD[data-watch-card=columns]:not(.hidden)) #card-watch.watch-menu-ope
 #wlDD .wl-import-summary{font-size:11px;overflow-wrap:anywhere}
 #wlDD .wl-import-footer{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
 #wlDD .wl-import-footer button{min-width:0;min-height:32px;white-space:nowrap;padding-inline:4px}
-#wlDD .wl-rank-heading,#wlDD .wl-rank-fields{display:grid;grid-template-columns:minmax(0,1fr) 24px;align-items:center;gap:5px}
+#wlDD .wl-rank-heading,#wlDD .wl-rank-fields{display:grid;grid-template-columns:minmax(0,2fr) minmax(68px,1fr) 24px;align-items:center;gap:5px}
 #wlDD .wl-rank-heading{margin-block-end:3px}
 #wlDD .wl-rank-heading label{margin:0}
 #wlDD .wl-rank-heading small{text-align:right;font-size:9px;line-height:1}
 #wlDD .wl-rank-fields select{width:100%;min-width:0}
 #wlDD .wl-rank-fields .wl-rank-info{box-sizing:border-box;width:24px;min-width:24px;max-width:24px;height:24px;min-height:24px;max-height:24px;padding:0;border-radius:5px!important;background:var(--watch-pill);color:var(--fg)}
 #wlDD .wl-rank-info[aria-expanded=true]{box-shadow:inset 0 0 0 1px var(--accent)}
-#wlDD .wl-rank-pop{position:fixed;inset:auto;margin:0;box-sizing:border-box;max-width:min(235px,calc(100vw - 16px));padding:8px 10px;border:1px solid color-mix(in srgb,var(--fg) 15%,var(--bg));border-radius:8px;background:var(--bg);color:var(--fg);box-shadow:0 5px 20px #0006;font:inherit;line-height:1.35}
+#wlDD .wl-rank-pop{pointer-events:none;position:fixed;inset:auto;margin:0;box-sizing:border-box;max-width:min(235px,calc(100vw - 16px));padding:8px 10px;border:1px solid color-mix(in srgb,var(--fg) 15%,var(--bg));border-radius:8px;background:var(--bg);color:var(--fg);box-shadow:0 5px 20px #0006;font:inherit;line-height:1.35}
 #wlDD .wl-rank-info:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 
 #wlDD .wl-import-menu-actions{display:flex;gap:5px;flex-wrap:wrap}
@@ -25124,8 +25124,9 @@ function watchImportMenu(){
       ${['Kripto','TradFi','Alpha'].map(group=>`<fieldset style="min-width:0;margin:0 0 6px;border:1px solid var(--line);border-radius:8px;padding:6px"><legend>${group}</legend><div class="wl-import-menu-actions">${Object.entries(api.binanceMarkets).filter(([,m])=>m.group===group).map(([key,m])=>`<button type="button" class="btn" data-watch-action="import-binance-market" data-market="${key}" aria-pressed="false">${m.label}</button>`).join('')}</div></fieldset>`).join('')}
     </div>
     <div class="wl-rank-control">
-      <div class="wl-rank-heading"><label for="wlImportOrder">Binance sıralaması</label><small>Bilgi</small></div>
+      <div class="wl-rank-heading"><label for="wlImportOrder">Binance sıralaması</label><label for="wlImportFirst">İlk</label><small>Bilgi</small></div>
       <div class="wl-rank-fields"><select class="inp" id="wlImportOrder"><option value="" ${draft.order===''?'selected':''}>Seçin</option>${Object.entries(api.sortLabels).map(([key,label])=>'<option value="'+key+'" '+((draft.order??'volume')===key?'selected':'')+'>'+label+'</option>').join('')}</select>
+        <select class="inp" id="wlImportFirst"><option value="">Seçiniz</option>${[25,50,100,200,500].map(n=>'<option value="'+n+'" '+(Number(draft.first)===n?'selected':'')+'>İlk '+n+'</option>').join('')}</select>
         <button type="button" class="wl-ref-button wl-rank-info" data-watch-action="import-rank-info" popovertarget="wlRankInfo" aria-label="Sıralama hakkında bilgi" aria-controls="wlRankInfo" aria-expanded="false">i</button>
       </div>
       <div class="wl-rank-pop" id="wlRankInfo" popover="auto" role="status" aria-label="Sıralama açıklaması"></div>
@@ -25143,9 +25144,13 @@ function watchImportMenu(){
     </div>
   </form>`;
 }
+function watchImportFirst(){
+  const first=Number($('#wlImportFirst')?.value);
+  return [25,50,100,200,500].includes(first)?first:null;
+}
 function watchImportDraft(){
   return {name:$('#wlImportName')?.value||'',link:$('#wlImportLink')?.value||'',text:$('#wlImportText')?.value||'',
-    order:$('#wlImportOrder')?.value??'volume',split:!!$('#wlImportSplit')?.checked,skip:!!$('#wlImportSkip')?.checked};
+    order:$('#wlImportOrder')?.value??'volume',first:watchImportFirst(),split:!!$('#wlImportSplit')?.checked,skip:!!$('#wlImportSkip')?.checked};
 }
 async function readWatchDailyMetrics(rows,mode,signal,progress){
   const api=window.PusulaWatchlistImport,now=Date.now(),day=86400000,today=Math.floor(now/day)*day;
@@ -25195,7 +25200,8 @@ function syncWatchMarketSorts(market){
 }
 function syncWatchRankInfo(){
   const api=window.PusulaWatchlistImport,info=$('#wlRankInfo');
-  if(info)info.textContent=api.sortDescription($('#wlImportOrder').value,api.linkSource($('#wlImportLink').value)?.market);
+  if(info)info.textContent=api.sortDescription($('#wlImportOrder').value,api.linkSource($('#wlImportLink').value)?.market)+($('#wlImportOrder').value?' İlk: sayı seçmezsen tüm pariteler alınır; seçersen sıralamanın başından o kadar parite alınır.':'');
+  positionWatchRankInfo();
 }
 function positionWatchRankInfo(){
   const pop=$('#wlRankInfo'),anchor=wlDD.querySelector('[data-watch-action=import-rank-info]');
@@ -25226,7 +25232,7 @@ async function readWatchImportLink(){
   if(!draft||draft.type!=='import'||!status||draft.loading)return;
   const link=$('#wlImportLink').value.trim(),source=api.linkSource(link);
   syncWatchMarketSorts(source?.market);
-  const order=api.rankMode($('#wlImportOrder')?.value);
+  const order=api.rankMode($('#wlImportOrder')?.value),first=watchImportFirst();
   if(!source){status.textContent='Bu adres desteklenmiyor. Binance veya CoinMarketCap piyasa bağlantısı ya da herkese açık doğrudan CSV/TXT adresi gir.';return;}
   if(source.key==='binance'&&!source.pair&&!$('#wlImportOrder').value){status.textContent='Sıralama seçin.';return;}
   const button=$('#wlImportRead'),controller=new AbortController();draft.loading=true;draft.controller=controller;button.disabled=true;$('#wlImportSave').disabled=true;
@@ -25235,7 +25241,7 @@ async function readWatchImportLink(){
   const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(source.key==='binance'&&!source.pair&&['oi','cvd'].includes(order)?480000:25000)]);
   const options={credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal};
   try{
-    let name,text,catalog=null,series=false;
+    let name,text,catalog=null,series=false,total=null;
     if(source.key==='file'){
       const res=await fetch(source.url,options);
       text=await api.fileText(res);
@@ -25292,9 +25298,11 @@ async function readWatchImportLink(){
         name='CoinMarketCap • Vadeli';
       }
       if(!symbols.length)throw Error('Seçili piyasada aktarılabilir aktif parite bulunamadı.');
+      if(series){total=symbols.length;if(first!==null)symbols=symbols.slice(0,first);}
       text=symbols.map(x=>'BINANCE:'+x).join('\n');
     }
-    if(watchListEdit!==draft||$('#wlImportLink')?.value.trim()!==link)return;
+    if(watchListEdit!==draft||controller.signal.aborted||$('#wlImportLink')?.value.trim()!==link||watchImportFirst()!==first)return;
+    draft.snapshotTotal=total;draft.snapshotFirst=series?first:null;
     draft.series=series;draft.seriesName=series?name:null;draft.catalog=catalog;draft.snapshotAt=series?Date.now():null;draft.snapshotOrder=series?order:null;
     if(!series)draft.readWarning='';
     if(!draft.targetId||series)$('#wlImportName').value=name.slice(0,32);
@@ -25330,6 +25338,7 @@ function previewWatchImport(save){
         (data.sections.length?' · '+data.sections.length+' bölüm':'')+
         (data.duplicates?' · '+data.duplicates+' tekrar ilk sıradaki haliyle tutuldu':'')+unsupported+' · '+lists.map(l=>l.name).join(', ')+
         (watchListEdit.snapshotAt?' · '+api.sortLabels[watchListEdit.snapshotOrder]+' · '+new Date(watchListEdit.snapshotAt).toLocaleString('tr-TR')+'. Kaydedince sıra sabit kalır.':'')+
+        (watchListEdit.snapshotAt&&watchListEdit.snapshotFirst!==null?' Binance listesinden '+watchListEdit.snapshotTotal+' paritenin ilk '+data.pairs.length+' tanesi.':'')+
         (watchListEdit.readWarning?' '+watchListEdit.readWarning:'');
       return;
     }
@@ -25806,13 +25815,18 @@ wlDD.addEventListener('input',event=>{
     $('#wlImportRead').disabled=false;
     $('#wlBinanceMarkets').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed','false'));
   }
-  if(['wlImportText','wlImportLink','wlImportOrder'].includes(event.target.id)){
-    watchListEdit.controller?.abort();
-    Object.assign(watchListEdit,{series:false,catalog:null,snapshotAt:null,readWarning:''});
+  const rankInput=['wlImportOrder','wlImportFirst'].includes(event.target.id);
+  const needsRead=rankInput&&window.PusulaWatchlistImport.linkSource($('#wlImportLink').value)?.key==='binance';
+  if(['wlImportText','wlImportLink','wlImportOrder','wlImportFirst'].includes(event.target.id)){
+    if(event.target.id!=='wlImportFirst'||needsRead){
+      watchListEdit.controller?.abort();
+      if(needsRead&&watchListEdit.snapshotAt){$('#wlImportText').value='';watchListEdit.text='';}
+      Object.assign(watchListEdit,{series:false,catalog:null,snapshotAt:null,readWarning:''});
+    }
   }
   $('#wlImportSave').disabled=true;
-  if(['wlImportOrder','wlImportLink'].includes(event.target.id))syncWatchRankInfo();
-  $('#wlImportStatus').textContent='Değişiklikleri görmek için Önizle’ye bas.';
+  if(['wlImportOrder','wlImportLink','wlImportFirst'].includes(event.target.id))syncWatchRankInfo();
+  $('#wlImportStatus').textContent=needsRead?'Bu seçimle yeniden Bağlantıyı Oku’ya bas.':'Değişiklikleri görmek için Önizle’ye bas.';
 });
 wlDD.addEventListener('change',async event=>{
   if(event.target.hasAttribute('data-watch-bulk-id')&&watchListEdit?.type==='bulk-delete'){

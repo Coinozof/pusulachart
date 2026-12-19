@@ -2735,7 +2735,20 @@ def watchlist_all_usdm_roundtrip(browser):
     page.locator('[data-market="usdm"]').click()
     page.locator('#wlImportRead').click()
     expect(page.locator("#wlImportStatus")).to_contain_text("Alfabetik A–Z")
-    assert page.locator("#wlImportText").input_value().splitlines()[0]=="BINANCE:BTCUSD1.P"
+    alphabet=page.locator("#wlImportText").input_value().splitlines()
+    assert alphabet[0]=="BINANCE:BTCUSD1.P"
+    first=page.locator("#wlImportFirst")
+    assert first.locator("option").all_text_contents()==["Seçiniz","İlk 25","İlk 50","İlk 100","İlk 200","İlk 500"]
+    expect(first).to_have_value("")
+    for cap,groups in ((25,1),(200,4)):
+        first.select_option(str(cap))
+        expect(page.locator("#wlImportSave")).to_be_disabled()
+        expect(page.locator("#wlImportText")).to_have_value("")
+        page.locator("#wlImportRead").click()
+        expect(page.locator("#wlImportStatus")).to_contain_text(f"{cap} sembol · {groups} liste")
+        assert page.locator("#wlImportText").input_value().splitlines()==alphabet[:cap]
+        assert page.evaluate("workspaceTest.state.favLists.length")==previous
+    first.select_option("")
     picker.select_option("volume")
     expect(page.locator("#wlImportSave")).to_be_disabled()
     page.locator('#wlImportRead').click()
