@@ -103,3 +103,34 @@ test('open interest uses two complete adjacent snapshots and CVD compares two cl
  assert.equal(A.dailyMetric([k(at-2*day,100,30),k(at-day,100,60),k(at,100,100)],'cvd',at),150);
  assert.equal(A.dailyMetric([k(at-2*day,100,50),k(at-day,100,60)],'cvd',at),null);
 });
+
+test('Binance market URLs and explanations keep distinct product identities',()=>{
+ for(const key of ['spot','usdm','coinm','tradFutures','tradSpot','alpha'])assert.deepEqual(A.linkSource(A.binanceMarkets[key].url),{key:'binance',market:key});
+ for(const key of ['usStocks','hkStocks'])assert.ok(A.binanceMarkets[key].note&&!A.binanceMarkets[key].url);
+ assert.equal(A.isTradFi({underlyingType:'COIN',underlyingSubType:['TradFi']}),true);
+ assert.equal(A.isTradFi({underlyingType:'HK_EQUITY'}),true);
+ assert.equal(A.isTradFi({underlyingType:'COIN'}),false);
+ assert.deepEqual(A.marketSorts('spot'),['volume','volatility','alphabet']);
+ assert.match(A.sortDescription('cvd'),/UTC/);
+ assert.match(A.sortDescription('volume','coinm'),/sözleşme adedi/);
+ assert.equal(A.sortDescription(''),'Sıralama seçin.');
+ assert.deepEqual(A.parse('BINANCE:ETHEURITE',new Map([['ETHEURITE',{}]])).pairs,['ETHEURITE']);
+ assert.deepEqual(A.spotCoinRanks([{src:'bnd',s:'A_PERP',id:'A_PERP',contractSize:10},{src:'bnd',s:'B_PERP',id:'B_PERP',contractSize:100}],[{symbol:'A_PERP',volume:'20'},{symbol:'B_PERP',volume:'3'}],'volume').pairs,['B_PERP','A_PERP']);
+});
+
+
+test('classified Spot markets use exact Binance product tags, not ticker suffix guesses',()=>{
+ const rows=[['AAPLBUSDT','AAPLB'],['BNTUSDT','BNT'],['MISSINGUSDT','MISSING']].map(([symbol,baseAsset])=>({symbol,baseAsset,quoteAsset:'USDT',status:'TRADING'}));
+ const p=[{s:'AAPLBUSDT',b:'AAPLB',q:'USDT',st:'TRADING',tags:['bStocks'],an:'Apple (bStocks)'},{s:'BNTUSDT',b:'BNT',q:'USDT',st:'TRADING',tags:['DeFi']}];
+ assert.deepEqual(A.spotProductsByMarket(rows,p,'spot').rows.map(x=>x.symbol),['BNTUSDT']);
+ const trad=A.spotProductsByMarket(rows,p,'tradSpot');
+ assert.deepEqual(trad.rows.map(x=>[x.symbol,x.baseAssetName]),[['AAPLBUSDT','Apple (bStocks)']]);
+ assert.equal(trad.unclassified,1);
+});
+
+
+test('Alpha uses exact API pair identity and never substitutes a Spot ticker',()=>{
+ const s={status:'TRADING',symbol:'ALPHA_42USDT',baseAsset:'ALPHA_42',quoteAsset:'USDT',pricePrecision:8};
+ const r=A.alphaCatalog({symbols:[s,{...s,symbol:'TOKENUSDT'},{...s,status:'HALT'}]},[{alphaId:'ALPHA_42',name:'Token Name',symbol:'TOKEN'}]);
+ assert.deepEqual(r.map(x=>[x.s,x.display,x.n,x.src]),[['ALPHA_42USDT','TOKEN/USDT','Token Name / USDT','bna']]);
+});
