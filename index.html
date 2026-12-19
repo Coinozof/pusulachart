@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612191533">
+<meta name="pusula-release" content="202612191548">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -3051,6 +3051,11 @@ body:has(#wlDD[data-watch-card=columns]:not(.hidden)) #card-watch.watch-menu-ope
 #wlDD .wl-import-form input[type=checkbox]{width:auto}
 #wlDD .wl-import-form .wl-import-split[hidden]{display:none}
 #wlDD .wl-import-summary{font-size:11px;overflow-wrap:anywhere}
+#watchPairHint{position:fixed;z-index:12000;pointer-events:none;width:max-content;max-width:min(270px,calc(100vw - 16px));padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--fg);box-shadow:0 6px 18px #0006;font:inherit;font-size:11px;line-height:1.35;overflow-wrap:anywhere}
+#watchPairHint[hidden]{display:none}
+#watchPairHint strong,#watchPairHint small{display:block}
+#watchPairHint small{margin-top:2px;color:var(--muted)}
+
 #wlDD .wl-import-footer{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
 #wlDD .wl-import-footer button{min-width:0;min-height:32px;white-space:nowrap;padding-inline:4px}
 #wlDD .wl-rank-heading,#wlDD .wl-rank-fields{display:grid;grid-template-columns:minmax(0,2fr) minmax(68px,1fr) 24px;align-items:center;gap:5px}
@@ -5695,9 +5700,9 @@ html[data-pc-neutral] {
   --pc-glass-control:var(--neutral-control);
 }
 html[data-pc-neutral="clear"] {
-  --neutral-chrome:#15151538;--neutral-surface:#16161663;
-  --neutral-card:#ffffff05;--neutral-control:#ffffff09;
-  --neutral-ink-surface:#161616;
+  --neutral-chrome:#35353530;--neutral-surface:#34343455;
+  --neutral-card:#ffffff0a;--neutral-control:#ffffff13;
+  --neutral-ink-surface:#343434;
 }
 html[data-pc-neutral="black"] {
   --neutral-chrome:#000;--neutral-surface:#000;
@@ -5739,6 +5744,15 @@ html[data-pc-neutral] #scanProWrap :is(.radar-round.radar-gear,.radar-bot-head .
 html[data-pc-neutral] #dock #scanAlarmCreateBtn {color:var(--accent)}
 .pc-neutral-swatch{background:linear-gradient(135deg,#222 0 50%,#393939 50% 100%)}
 .pc-neutral-swatch:not(.is-clear){background:#000}
+/* A swatch is a preview of a color, not a themed control surface. */
+#settingsColorPalette button.color-choice[data-value] {
+  background:var(--swatch)!important;border-radius:3px!important;
+  box-shadow:inset 0 0 0 1px #ffffff42!important;
+}
+#settingsColorPalette button.color-choice[data-value]:is(:hover,[aria-pressed=true]) {
+  box-shadow:inset 0 0 0 2px #ffffffc0!important;
+}
+
 @media(prefers-reduced-transparency:reduce) {
  html[data-pc-neutral="clear"] {--neutral-chrome:#141414;--neutral-surface:#181818;--neutral-card:#1c1c1c;--neutral-control:#232323} html[data-pc-neutral="clear"] :is(header.top,#drawTools,#workspaceRail,#mobDock,#rightPanel,.pop,.modal,dialog,#wlDD,#wlRankInfo,#wlDeletePopup){backdrop-filter:none;-webkit-backdrop-filter:none}
 }
@@ -19615,7 +19629,7 @@ for (const [kind, label, base] of [
   }});
 }
 for(const [kind,glass,name,base] of [
-  ['clear','clear','Tam Şeffaf',{bg:'#0B0B0B',surface:'#161616',muted:'#202020',border:'#343434',chart:'#0B0B0B'}],
+  ['clear','clear','Tam Şeffaf',{bg:'#343434',surface:'#343434',muted:'#424242',border:'#595959',chart:'#343434'}],
   ['black','smoke','Tam Siyah',{bg:'#000000',surface:'#000000',muted:'#101010',border:'#303030',chart:'#000000'}],
 ]) THEMES.push({id:'glass-neutral-'+kind,glass,neutral:kind,tone:'dark',name,p:{
   ...base,text:'#F3F3F3',textMuted:'#B6B6B6',accent:'#A6E3B8',info:'#D5E6F5',up:'#71E5AF',down:'#FF9BAE',
@@ -25999,9 +26013,9 @@ wlDD.addEventListener('change', (e) => {
   saveState(); renderWatchlist(); watchRefreshMenu(); scanWatchlistSignals(true);
 });
 
-function watchBinancePairName(market){
-  if(!isBinanceMarket(market)&&market?.src!=='bna')return '';
-  const name=String(market.n||'').split(' / ')[0].trim();
+function watchKnownPairName(market){
+  const raw=String(market.n||'').trim();
+  const name=(isBinanceMarket(market)||market.src==='bna'?raw.split(' / ')[0]:raw).trim();
   const listed=market.base&&['abd','cin','avrupa','japonya'].includes(market.c)?BYS[market.base]:null;
   const alias=market.base&&Object.hasOwn(binanceSearchNames,market.base)?binanceSearchNames[market.base][0]:'';
   if(listed?.src==='yf'&&listed.c===market.c&&(name===alias||name===market.base))return listed.n;
@@ -26048,12 +26062,12 @@ function renderWatchlist() {
       html += `<tr class="pair-row${isCur?' cur':''}"${isCur?' aria-current="true"':''} data-wsym="${esc(sObj.s)}" data-wlist="${esc(fl.id)}" data-wpair="${esc(sym)}">`;
       for (const c of cols) {
         if (c.id === 'sym') {
-          const disp=esc(sObj.src==='bna'?(sObj.display||sObj.s):sObj.s), fullName=watchBinancePairName(sObj);
+          const disp=esc(sObj.src==='bna'?(sObj.display||sObj.s):sObj.s);
           const change=getWlVal(sObj.s,'pct');
           const grip = pairs.length>1 ? `<button type="button" class="wl-grip"
             title="Sürükleyin veya yukarı/aşağı ok tuşlarını kullanın"
             aria-label="${esc(sObj.s)} sırasını değiştir"><span aria-hidden="true">⠿</span></button>` : '';
-          html += `<td class="sym-td"><span class="wl-pair-label">${grip}<i class="wl-bar ${change==null?'':change>=0?'up':'down'}" aria-hidden="true"></i><span class="wl-pair-code"${fullName?' title="'+esc(fullName)+'"':''}>${disp}</span>${isCur?'<span class="wl-current-mark" title="Grafikte açık" role="img" aria-label="Grafikte açık"></span>':''}</span></td>`;
+          html += `<td class="sym-td"><span class="wl-pair-label">${grip}<i class="wl-bar ${change==null?'':change>=0?'up':'down'}" aria-hidden="true"></i><span class="wl-pair-code" tabindex="0">${disp}</span>${isCur?'<span class="wl-current-mark" title="Grafikte açık" role="img" aria-label="Grafikte açık"></span>':''}</span></td>`;
         } else if (c.id === 'sig') {
           const pill = !g ? '<span style="color:var(--muted)">--</span>' : g.side==='AL' ? '<span class="sig-pill al">AL</span>' : g.side==='SAT' ? '<span class="sig-pill sat">SAT</span>' : `<span class="sig-pill mix">${g.b}A/${g.s}S</span>`;
           html += `<td style="text-align:center" title="${esc(g?g.tip:curTf.k)}">${pill}</td>`;
@@ -26086,6 +26100,85 @@ function renderWatchlist() {
 
 const watchRows = $('#wlBody');
 const watchScroll = watchRows.closest('.side-scroll');
+const watchPairHint=document.createElement('div');
+watchPairHint.id='watchPairHint';watchPairHint.hidden=true;watchPairHint.setAttribute('role','tooltip');
+const watchPairHintName=document.createElement('strong'),watchPairHintSource=document.createElement('small');
+watchPairHint.append(watchPairHintName,watchPairHintSource);document.body.appendChild(watchPairHint);
+let watchPairHintRow=null,watchPairHintTimer=null,watchPairHintEpoch=0,watchVerifiedCoinNames=null,watchVerifiedCoinPending=null,watchVerifiedCoinRetry=0;
+function hideWatchPairHint(){
+  clearTimeout(watchPairHintTimer);watchPairHintTimer=null;watchPairHintEpoch++;
+  watchPairHintRow?.querySelector('.wl-pair-code')?.removeAttribute('aria-describedby');
+  watchPairHintRow=null;watchPairHint.hidden=true;
+}
+function positionWatchPairHint(){
+  if(watchPairHint.hidden)return;
+  if(!watchPairHintRow?.isConnected||!watchRows.contains(watchPairHintRow)){hideWatchPairHint();return;}
+  const a=watchPairHintRow.getBoundingClientRect(),p=watchPairHint.getBoundingClientRect(),gap=6;
+  if(a.bottom<gap||a.top>innerHeight-gap){hideWatchPairHint();return;}
+  watchPairHint.style.left=Math.max(gap,Math.min(innerWidth-p.width-gap,a.left))+'px';
+  watchPairHint.style.top=Math.max(gap,Math.min(innerHeight-p.height-gap,a.top-p.height-gap>=gap?a.top-p.height-gap:a.bottom+gap))+'px';
+}
+function loadWatchVerifiedCoinNames(){
+  if(watchVerifiedCoinNames)return Promise.resolve(watchVerifiedCoinNames);
+  if(watchVerifiedCoinPending)return watchVerifiedCoinPending;
+  const url=window.PusulaWatchlistImport?.providerHosts?.spotProducts;
+  if(!url||Date.now()<watchVerifiedCoinRetry)return Promise.resolve(null);
+  watchVerifiedCoinPending=fetch(url,{credentials:'omit',redirect:'error',signal:AbortSignal.timeout(8000)})
+    .then(async res=>{if(!res.ok)throw Error('Binance products');return res.json();})
+    .then(body=>{
+      if(!Array.isArray(body?.data))throw Error('Binance products format');
+      const names=new Map();
+      for(const item of body.data){
+        const base=item?.b,name=typeof item?.an==='string'?item.an.trim():'';
+        if(item?.st!=='TRADING'||typeof base!=='string'||!name||name.length>160||!Array.isArray(item.tags)||
+           item.tags.some(t=>/^(bstocks|tcommodities)$/i.test(String(t))))continue;
+        if(!names.has(base))names.set(base,name);
+        else if(names.get(base)!==name)names.set(base,null);
+      }
+      watchVerifiedCoinNames=names;return names;
+    }).catch(()=>{watchVerifiedCoinRetry=Date.now()+120000;return null;})
+    .finally(()=>{watchVerifiedCoinPending=null;});
+  return watchVerifiedCoinPending;
+}
+function showWatchPairHint(row){
+  if(!row||watchPairHintRow===row||wlDrag)return;
+  hideWatchPairHint();watchPairHintRow=row;
+  const session=watchPairHintEpoch,market=resolveSym(row.dataset.wsym);
+  if(!market)return;
+  const known=watchKnownPairName(market);
+  const eligible=!known&&isBinanceMarket(market)&&market.c==='kripto'&&typeof market.base==='string';
+  const names=eligible?loadWatchVerifiedCoinNames():null;
+  watchPairHintTimer=setTimeout(async()=>{
+    const name=known||(names&&(await names)?.get(market.base));
+    if(session!==watchPairHintEpoch||watchPairHintRow!==row||!row.isConnected||!name)return;
+    watchPairHintName.textContent=name;
+    const code=row.querySelector('.wl-pair-code');
+    watchPairHintSource.textContent=(code?.textContent||market.s)+(market.src==='bna'?' · Binance Alpha':isBinanceMarket(market)?' · Binance '+binanceMarketLabel(market.src):'');
+    code?.setAttribute('aria-describedby','watchPairHint');
+    watchPairHint.hidden=false;positionWatchPairHint();
+  },1000);
+}
+const watchHintRowFor=target=>target instanceof Element?target.closest('tr[data-wsym]'):null;
+watchRows.addEventListener('pointerover',event=>{
+  if(event.pointerType==='touch'||event.buttons||!(event.target instanceof Element))return;
+  if(event.target.closest('button, a, input, [role=button]'))return;
+  showWatchPairHint(watchHintRowFor(event.target));
+});
+watchRows.addEventListener('pointerout',event=>{
+  if(watchPairHintRow&&watchHintRowFor(event.relatedTarget)!==watchPairHintRow)hideWatchPairHint();
+});
+watchRows.addEventListener('focusin',event=>{
+  if(event.target instanceof Element&&event.target.matches('.wl-pair-code'))showWatchPairHint(watchHintRowFor(event.target));
+});
+watchRows.addEventListener('focusout',event=>{
+  if(event.target instanceof Element&&event.target.matches('.wl-pair-code'))hideWatchPairHint();
+});
+watchRows.addEventListener('pointerdown',hideWatchPairHint);
+watchRows.addEventListener('keydown',event=>{if(event.key==='Escape')hideWatchPairHint();});
+watchScroll.addEventListener('scroll',hideWatchPairHint,{passive:true});
+window.addEventListener('resize',hideWatchPairHint);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hideWatchPairHint();});
+
 let wlDrag = null;
 
 function watchRowsFor(listId) {

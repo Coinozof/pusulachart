@@ -2480,6 +2480,9 @@ def watchlist_binance_pair_names(browser):
     page=browser.new_page(viewport={"width":1366,"height":900},locale="tr-TR",service_workers="block")
     page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
     page.route_web_socket("**/*",lambda ws:None)
+    page.route("https://www.binance.com/bapi/asset/v2/public/asset-service/product/get-products?**",lambda r:r.fulfill(
+        json={"data":[{"st":"TRADING","b":"FIXCOIN","an":"Fixture Binance Coin","tags":["DeFi"]}]},
+        headers={"access-control-allow-origin":"*"}))
     instrument_chart(page)
     page.goto(URL)
     page.evaluate("""() => {
@@ -2488,16 +2491,30 @@ def watchlist_binance_pair_names(browser):
         baseAsset:base,symbol:base+'USDT',quoteAsset:'USDT',contractType:'PERPETUAL',
         status:'TRADING',underlyingType,...extra},'bnf')).s;
       state.favLists=[{id:'names',name:'Ad kontrolü',pairs:[
-        market('AAPL','EQUITY'),market('TEST','COIN',{baseAssetName:'Örnek Varlık'}),market('NOEXACTNAME')
+        market('AAPL','EQUITY'),market('TEST','COIN',{baseAssetName:'Örnek Varlık'}),market('FIXCOIN'),market('NOEXACTNAME')
       ]}];state.watchActiveId='names';
       if(document.querySelector('#rightPanel').classList.contains('hidden')) document.querySelector('#btnWatch').click();
       renderWatchlist();
     }""")
     codes=page.locator("#wlBody .wl-pair-code")
     expect(codes.nth(0)).to_have_text("AAPLUSDT.P")
-    expect(codes.nth(0)).to_have_attribute("title","Apple Inc.")
-    expect(codes.nth(1)).to_have_attribute("title","Örnek Varlık")
-    assert codes.nth(2).get_attribute("title") is None
+    tip=page.locator("#watchPairHint")
+    page.clock.install()
+    page.locator("#wlBody tr[data-wsym]").nth(0).hover()
+    page.clock.run_for(900)
+    expect(tip).to_be_hidden()
+    page.clock.run_for(125)
+    expect(tip).to_contain_text("Apple Inc.")
+    page.locator("#wlBody tr[data-wsym]").nth(1).hover()
+    expect(tip).to_be_hidden()
+    page.clock.run_for(1025)
+    expect(tip).to_contain_text("Örnek Varlık")
+    codes.nth(2).hover()
+    page.clock.run_for(1025)
+    expect(tip).to_contain_text("Fixture Binance Coin")
+    codes.nth(3).hover()
+    page.clock.run_for(1050)
+    expect(tip).to_be_hidden()
     page.close()
     print("PASS watchlist shows verified Binance underlying names without guessing unknown names")
 
@@ -2842,7 +2859,15 @@ def neutral_workspace_themes(browser,devices):
         expect(page.locator("html")).to_have_attribute("data-pc-neutral","clear")
         expect(clear).to_have_attribute("aria-pressed","true")
         check_fit(page)
-        assert page.locator("html").evaluate("e=>getComputedStyle(e).getPropertyValue('--chart').trim()")=="#0B0B0B"
+        assert page.locator("html").evaluate("e=>getComputedStyle(e).getPropertyValue('--chart').trim()")=="#343434"
+        page.locator('[data-studio-color="outer"]').click()
+        palette=page.locator("#settingsColorPalette")
+        expect(palette).to_be_visible()
+        for hexval,rgb in (("#ffffff","rgb(255, 255, 255)"),("#ff3b5c","rgb(255, 59, 92)"),("#00d084","rgb(0, 208, 132)")):
+            sample=palette.locator('.color-grid [data-value="'+hexval+'"]')
+            assert sample.evaluate("e=>getComputedStyle(e).backgroundColor")==rgb
+        page.keyboard.press("Escape")
+        expect(palette).to_be_hidden()
         page.locator("#chartSetDone").click()
         page.reload()
         expect(page.locator("html")).to_have_attribute("data-pc-neutral","clear")
@@ -2852,7 +2877,7 @@ def neutral_workspace_themes(browser,devices):
         }""")
         menu=page.locator("#wlDD")
         expect(menu).to_be_visible()
-        assert menu.evaluate("e=>{const c=getComputedStyle(e);return c.backgroundImage==='none'&&/^rgba\(22, 22, 22, 0\./.test(c.backgroundColor)}")
+        assert menu.evaluate("e=>{const c=getComputedStyle(e);return c.backgroundImage==='none'&&/^rgba\(52, 52, 52, 0\./.test(c.backgroundColor)}")
         page.keyboard.press("Escape")
         page.evaluate("openChartSetModal('themes')")
         black=page.get_by_role("button",name="Tam Siyah",exact=True)
