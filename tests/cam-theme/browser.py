@@ -28,7 +28,7 @@ def check(browser,width):
     page.evaluate("openChartSetModal('themes')")
     clear=page.get_by_role("button",name="Tam Şeffaf",exact=True)
     black=page.get_by_role("button",name="Tam Siyah",exact=True)
-    cam=page.get_by_role("button",name="Cam",exact=True)
+    cam=page.get_by_role("button",name="Liquid Glass",exact=True)
     expect(clear).to_be_visible()
     expect(black).to_be_visible()
     expect(cam).to_be_visible()
@@ -45,7 +45,7 @@ def check(browser,width):
       const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
       const px=(x,y)=>Array.from(ctx.getImageData(Math.floor(cv.width*x),Math.floor(cv.height*y),1,1).data);
       const above=px(.68,.22), below=px(.83,.67);
-      return above[1]>above[0]+7 && above[1]>above[2]+6 && below[1]>below[0]+7 && above[1]>below[1]+5;
+      return [above,below].every(p=>p[3]===255 && Math.abs(p[0]-p[1])<=2 && Math.abs(p[1]-p[2])<=2 && p[0]>=38 && p[0]<=60);
     }"""
     page.wait_for_function(colors)
     if os.getenv("CAM_CAPTURE_DIR"):
@@ -70,25 +70,25 @@ def check(browser,width):
     black.click()
     expect(html).to_have_attribute("data-pc-neutral","black")
     assert html.evaluate("e=>getComputedStyle(e).getPropertyValue('--chart').trim()")=="#000000"
-    page.get_by_role('button',name='Cam',exact=True).click()
+    page.get_by_role('button',name='Liquid Glass',exact=True).click()
     box=page.locator('[data-studio-color="inner"]')
     create=page.get_by_role('button',name='Kendi Temanı Oluştur',exact=True)
     expect(create).to_be_disabled()
-    expect(box).to_have_value('#35584a')
+    expect(box).to_have_value('#292929')
     box.fill('#e4e5e3')
     expect(create).to_be_enabled()
     assert html.evaluate("e=>getComputedStyle(e).getPropertyValue('--chart').trim()")=="#e4e5e3"
     page.locator('#chartSetDone').click()
-    assert html.evaluate("e=>getComputedStyle(e).getPropertyValue('--chart').trim()")=="#35584a"
+    assert html.evaluate("e=>getComputedStyle(e).getPropertyValue('--chart').trim()")=="#292929"
     page.evaluate("openChartSetModal('themes')")
     expect(create).to_be_disabled()
-    expect(box).to_have_value('#35584a')
+    expect(box).to_have_value('#292929')
     expect(page.locator('#chartSetBody [data-theme-pick^="custom_"]')).to_have_count(0)
     box.fill('#e9e9e7')
     page.get_by_role('button',name='Tam Şeffaf',exact=True).click()
     expect(box).to_have_value('#f2f2f0')
-    page.get_by_role('button',name='Cam',exact=True).click()
-    expect(box).to_have_value('#35584a')
+    page.get_by_role('button',name='Liquid Glass',exact=True).click()
+    expect(box).to_have_value('#292929')
     page.locator('[data-studio-select="inner"]').click()
     palette=page.locator('#settingsColorPalette')
     expect(palette).to_be_visible()
@@ -104,12 +104,12 @@ def check(browser,width):
     page.evaluate("openChartSetModal('themes')")
     expect(custom).to_be_visible()
     expect(box).to_have_value('#ffffff')
-    page.get_by_role('button',name='Cam',exact=True).click()
-    expect(box).to_have_value('#35584a')
+    page.get_by_role('button',name='Liquid Glass',exact=True).click()
+    expect(box).to_have_value('#292929')
     page.get_by_role('button',name='Tam Şeffaf',exact=True).click()
     expect(box).to_have_value('#f2f2f0')
     page.close()
-    print(f"Cam canvas and theme switching verified {width}px",flush=True)
+    print(f"Liquid Glass neutral canvas and theme switching verified {width}px",flush=True)
 
 if __name__=="__main__":
     with sync_playwright() as p:
