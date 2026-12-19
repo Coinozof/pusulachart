@@ -2828,6 +2828,50 @@ def external_watchlist_import(browser,devices):
     page.close()
     print("PASS TradingView TXT and shared link import preserve type, order and sections without overwriting")
 
+def neutral_workspace_themes(browser,devices):
+    for mobile in (False,True):
+        opts=devices["iPhone 13"] if mobile else {"viewport":{"width":1366,"height":900}}
+        page=browser.new_page(**opts,locale="tr-TR",service_workers="block")
+        page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
+        page.route_web_socket("**/*",lambda ws:None)
+        instrument_chart(page)
+        page.goto(URL)
+        page.evaluate("openChartSetModal('themes')")
+        clear=page.get_by_role("button",name="Tam Şeffaf",exact=True)
+        clear.click()
+        expect(page.locator("html")).to_have_attribute("data-pc-neutral","clear")
+        expect(clear).to_have_attribute("aria-pressed","true")
+        check_fit(page)
+        assert page.locator("html").evaluate("e=>getComputedStyle(e).getPropertyValue('--chart').trim()")=="#0B0B0B"
+        page.locator("#chartSetDone").click()
+        page.reload()
+        expect(page.locator("html")).to_have_attribute("data-pc-neutral","clear")
+        page.evaluate("""() => {
+          if (document.querySelector('#rightPanel').classList.contains('hidden')) document.querySelector('#btnWatch').click();
+          document.querySelector('#wlBtnLists').click();
+        }""")
+        menu=page.locator("#wlDD")
+        expect(menu).to_be_visible()
+        assert menu.evaluate("e=>{const c=getComputedStyle(e);return c.backgroundImage==='none'&&/^rgba\(22, 22, 22, 0\./.test(c.backgroundColor)}")
+        page.keyboard.press("Escape")
+        page.evaluate("openChartSetModal('themes')")
+        black=page.get_by_role("button",name="Tam Siyah",exact=True)
+        black.click()
+        expect(page.locator("html")).to_have_attribute("data-pc-neutral","black")
+        assert page.locator("html").evaluate("e=>getComputedStyle(e).getPropertyValue('--chart').trim()")=="#000000"
+        page.locator("#chartSetDone").click()
+        page.evaluate("workspaceTest.setDockPanel('scan',true)")
+        bot=page.locator('[data-radar-bot="CZF MTF"]')
+        expect(bot).to_be_visible()
+        assert bot.evaluate("e=>{const c=getComputedStyle(e);return c.backgroundImage==='none'&&c.backgroundColor==='rgb(9, 9, 9)'}")
+        page.evaluate("openChartSetModal('themes')")
+        page.get_by_role("button",name="Şeffaf Cam: Limon",exact=True).click()
+        expect(page.locator("html")).to_have_attribute("data-theme","glass-clear-lime")
+        assert page.locator("html").get_attribute("data-pc-neutral") is None
+        page.close()
+    print("PASS neutral glass and black apply, persist, keep layout and switch back on desktop/phone")
+
+
 def radar_glass_responsive_controls(browser, devices):
     for phone_mode in (False,True):
         options=devices.get("iPhone 15",devices["iPhone 13"]) if phone_mode else {"viewport":{"width":1366,"height":900}}
@@ -2889,6 +2933,7 @@ def radar_glass_responsive_controls(browser, devices):
 
 
 def run(browser, devices):
+    neutral_workspace_themes(browser, devices)
     radar_glass_responsive_controls(browser, devices)
     mobile_radar_card_actions(browser, devices)
     radar_card_visual_states(browser, devices)
