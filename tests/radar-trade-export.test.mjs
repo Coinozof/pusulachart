@@ -23,3 +23,9 @@ test('text cells cannot become spreadsheet formulas while numeric losses remain 
  assert.match(csv,/;"SHORT";/);
  assert.match(csv,/;1,25;1,5;;-2,3;"USDT";;0;"'  =1\+1"/);
 });
+
+test('portfolio Backtest export preserves the actual per-trade symbol',()=>{
+ const B=E;
+ const rows=B.backtestRows([{sym:'BTCUSDT',side:1,net:2},{side:-1,net:3}],{bot:'CZF MTF',pair:'Favori liste',frame:'4s/12s'});
+ assert.deepEqual(Array.from(rows,r=>r[2]),['Favori liste','BTCUSDT']);
+});

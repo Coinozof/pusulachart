@@ -29,7 +29,7 @@
         number(r.pnl),r.quote,number(r.fees),number(r.bootstrapFunding??r.funding),r.reasonDetail||r.reason]);
   }
   function backtestRows(rows,{bot,pair,frame}){
-    return [...rows].reverse().map(r=>[bot,'Backtest',pair,frame,
+    return [...rows].reverse().map(r=>[bot,'Backtest',r.sym||pair,frame,
       r.side===1?'LONG':r.side===-1?'SHORT':r.side,
       utc(r.entryTime??r.at),utc(r.exitTime??r.exitAt),number(r.entry??r.price),number(r.exit),number(r.qty),
       number(r.net),'USDT',number(r.fees),number(r.funding),r.reason]);

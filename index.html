@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612191116">
+<meta name="pusula-release" content="202612191152">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -4807,6 +4807,17 @@ header.top #studioData{display:none!important}
 #scanProWrap .radar-bot-rules-btn{min-height:34px;padding:3px 7px}
 #scanProWrap .radar-bot-rules{border-top:1px solid var(--radar-edge);font-size:12px;line-height:1.45}
 #scanProWrap .radar-bot-rules ol{margin:7px 0 4px;padding-inline-start:23px}
+#scanProWrap .czf-stop-settings{display:grid;gap:5px;margin-top:8px}
+#scanProWrap .czf-stop-settings fieldset{margin:0;padding:4px 6px 6px;min-width:0;border:1px solid var(--line);border-radius:7px}
+#scanProWrap .czf-stop-settings legend{color:var(--text);padding-inline:4px}
+#scanProWrap .czf-stop-options{display:flex;flex-wrap:wrap;gap:4px}
+#scanProWrap .czf-stop-options label{position:relative;display:inline-flex;min-width:0}
+#scanProWrap .czf-stop-options input{position:absolute;opacity:0;width:100%;height:100%;inset:0;margin:0;cursor:pointer}
+#scanProWrap .czf-stop-options span{display:inline-flex;align-items:center;min-height:33px;padding:3px 8px;border:1px solid var(--line);border-radius:7px;background:var(--panel);box-sizing:border-box}
+#scanProWrap .czf-stop-settings fieldset:disabled{opacity:.55}
+#scanProWrap .czf-stop-options input:disabled{cursor:default}
+#scanProWrap .czf-stop-options input:checked+span{border-color:var(--accent);color:var(--accent);background:var(--panel2)}
+#scanProWrap .czf-stop-options input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
 #scanProWrap .radar-bot-rules-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:8px}
 .radar-backtest-form,.czf-mtf-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr));gap:8px;align-items:end;margin:8px 0}
 .radar-backtest-form label,.czf-mtf-form label{display:grid;gap:4px;min-width:0}
@@ -10256,9 +10267,9 @@ function* paintPineSteps(ctx,out,X){
 </script>
 <script src="./account-workspace.js?v=mobile-test-1"></script>
 <script src="./avwap3x-panel.js?v=9"></script>
-<script src="./czf-mtf-backtest.js?v=11"></script>
-<script src="./radar-trade-export.js?v=1"></script>
-<script src="./czf-mtf-row.js?v=14"></script>
+<script src="./czf-mtf-backtest.js?v=12"></script>
+<script src="./radar-trade-export.js?v=2"></script>
+<script src="./czf-mtf-row.js?v=15"></script>
 <script src="./bootstrap-4h.js?v=2"></script>
 <script src="./radar-backtest.js?v=4"></script>
 <script src="./avwap3x-universe.js?v=1"></script>
@@ -43051,6 +43062,12 @@ export default {
     select.replaceChildren(...[favorite.length?make('Favori Zaman Dilimlerim',favorite):null,others.length?make('Diğer Desteklenen Zamanlar',others):null].filter(Boolean));
     select.value=[...select.options].some(o=>o.value===value)?value:'4h';
   }
+  function readCzfMtfBacktestStops(host) {
+    const value=name=>host.querySelector('input[name="'+name+'"]:checked')?.value;
+    return window.PusulaCzfMtf.stopSettings({
+      startStop:value('czfStartStop'),partialPct:value('czfPartialPct'),remainderStop:value('czfRemainderStop'),avwapStop:value('czfAvwapStop')
+    });
+  }
   function readCzfMtfRules(host=document) {
     const api=window.PusulaCzfMtf;
     return {...api.settings({
@@ -43965,6 +43982,34 @@ export default {
           <p class="sc-ai-perf-sub">Seçim yoksa tüm aktif Binance USDⓈ-M USDT perpetual pariteleri. Filtreler, son 3 kapanışı önceki 100 kapanışla karşılaştırır ve birlikte uygulanır. Hacim USDT; oynaklık mumun yüzde aralığı; CVD mutlak net agresif alım-satım hacmi. OI son 3 kapanıştaki kontrat miktarı yüzde değişimiyle puan verir, elemez. Fonlama son 3 gerçek ödeme oranının büyüklüğünü önceki 100 ödeme ile karşılaştırır. Veri yoksa filtre geçilmez. Test Et seçili Grafik Zaman mumunun kapanışında bir kez tarar; güncel fiyat beklemek yeni parite taraması başlatmaz.</p>
           <p class="sc-ai-perf-sub">Sinyal Kalitesi: Zorunlu AVWAP koşullarını geçen sinyal 75 puan alır. Yalnız açık ölçütler eklenir: hacim +9, son 3 mumdaki pozitif OI değişimi +7, oynaklık +5, yönü destekleyen CVD +3, yön lehine fonlama +1 (üst sınırlar). Yeterli veri yoksa ilgili ölçüt puan eklemez. OI puan verir; kendi başına elemez. Bu puan kazanma olasılığı değildir.</p>
           <p class="sc-ai-perf-sub">Backtest: Kapanmış Binance USDⓈ-M vadeli mumları. Komisyon her yönde %0,10; fonlama ve likidasyon modellenmez. Kaldıraç yalnız işlem büyüklüğünü hesaplar. Gerçek emir gönderilmez.</p>
+          <div class="czf-stop-settings">
+            <strong>Çıkış seçenekleri · Backtest</strong>
+            <fieldset><legend>Başlangıç stopu</legend><div class="czf-stop-options">
+              <label><input type="radio" name="czfStartStop" value="0" checked><span>Kapalı</span></label>
+              <label><input type="radio" name="czfStartStop" value="2"><span>%2 zarar</span></label>
+              <label><input type="radio" name="czfStartStop" value="3"><span>%3 zarar</span></label>
+              <label><input type="radio" name="czfStartStop" value="4"><span>%4 zarar</span></label>
+              <label><input type="radio" name="czfStartStop" value="5"><span>%5 zarar</span></label>
+              <label><input type="radio" name="czfStartStop" value="10"><span>%10 zarar</span></label>
+            </div></fieldset>
+            <fieldset><legend>+%2 kârda kapatılacak pay</legend><div class="czf-stop-options">
+              <label><input type="radio" name="czfPartialPct" value="0" checked><span>Kapalı</span></label>
+              <label><input type="radio" name="czfPartialPct" value="25"><span>%25 kapat</span></label>
+              <label><input type="radio" name="czfPartialPct" value="50"><span>%50 kapat</span></label>
+            </div></fieldset>
+            <fieldset data-czf-remainder-options><legend>Kalan pozisyonun stopu</legend><div class="czf-stop-options">
+              <label><input type="radio" name="czfRemainderStop" value="2" checked><span>Girişten %2</span></label>
+              <label><input type="radio" name="czfRemainderStop" value="3"><span>Girişten %3</span></label>
+            </div><small>Kısmi kapanıştan sonra, zarara doğru uzaklık. Daha sıkı bir başlangıç stopu varsa gevşetilmez.</small></fieldset>
+            <fieldset><legend>#1 AVWAP kâr stopu</legend><div class="czf-stop-options">
+              <label><input type="radio" name="czfAvwapStop" value="off" checked><span>Kapalı</span></label>
+              <label><input type="radio" name="czfAvwapStop" value="chart5"><span>Grafik · +%5</span></label>
+              <label><input type="radio" name="czfAvwapStop" value="chart10"><span>Grafik · +%10</span></label>
+              <label><input type="radio" name="czfAvwapStop" value="upper5"><span>Üst zaman · +%5</span></label>
+              <label><input type="radio" name="czfAvwapStop" value="upper10"><span>Üst zaman · +%10</span></label>
+            </div><small>Eşiği gördükten sonra Long çizginin altında, Short çizginin üstünde mum kapanışında çıkar.</small></fieldset>
+            <p class="sc-ai-perf-sub">Yüzdeler kaldıraçsız fiyat hareketidir. Kapanış sırası bilinmiyorsa stop önce sayılır; fiyat boşluğu daha kötü bir çıkış üretebilir. Bu seçenekler yalnız Backtest içindir; Test Et kurulumları değişmez.</p>
+          </div>
           <div class="radar-bot-rules-actions">
             <button class="sc-ai-perf-btn" data-czf-rule-save type="button">Kaydet</button>
             <button class="sc-ai-perf-btn" data-czf-rule-reset type="button">Varsayılana Dön</button>
@@ -43972,17 +44017,25 @@ export default {
           </div>`;
         const mode=box.querySelector('#czfMtfRuleMode'),line=box.querySelector('#czfMtfRuleLine');
         const report=box.querySelector('[data-czf-rule-status]');
-        const reflect=()=>{line.disabled=mode.value==='signal';};
+        const reflect=()=>{
+          line.disabled=mode.value==='signal';
+          box.querySelector('[data-czf-remainder-options]').disabled=readCzfMtfBacktestStops(box).partialPct===0;
+        };
         const load=()=>{
           const strategy=readDesktopBotPrefs()[key]?.strategy;
           const config=window.PusulaCzfMtf.settings({line:strategy?.czfMtfRuleLine,mode:strategy?.czfMtfRuleMode});
-          mode.value=config.mode;line.value=String(config.line);reflect();
+          mode.value=config.mode;line.value=String(config.line);
+          const stops=window.PusulaCzfMtf.stopSettings(strategy?.czfMtfBacktestStops);
+          for(const [name,value] of Object.entries({czfStartStop:String(stops.startStop),czfPartialPct:String(stops.partialPct),czfRemainderStop:String(stops.remainderStop),czfAvwapStop:stops.avwapStop}))
+            box.querySelector('input[name="'+name+'"][value="'+value+'"]').checked=true;
+          reflect();
         };
         const save=(reset=false)=>{
           const config=reset?window.PusulaCzfMtf.settings():readCzfMtfRules(box);
           const prefs=readDesktopBotPrefs(),prev=prefs[key]||{};
           prefs[key]={...prev,strategy:{...prev.strategy,czfMtfRuleIndicator:config.indicator,
-            czfMtfRuleMode:config.mode,czfMtfRuleLine:String(config.line)}};
+            czfMtfRuleMode:config.mode,czfMtfRuleLine:String(config.line),
+            czfMtfBacktestStops:reset?window.PusulaCzfMtf.stopSettings():readCzfMtfBacktestStops(box)}};
           try{
             appStorage.setItem(desktopBotPrefsKey,JSON.stringify(prefs));
             load();
@@ -43992,8 +44045,10 @@ export default {
         box.querySelector('[data-czf-rule-save]').addEventListener('click',()=>save());
         box.querySelector('[data-czf-rule-reset]').addEventListener('click',()=>save(true));
         mode.addEventListener('change',reflect);
+        for(const input of box.querySelectorAll('input[name="czfPartialPct"]'))input.addEventListener('change',reflect);
+        load();
         rules.addEventListener('click',()=>{
-          load();report.textContent='';
+          report.textContent='';
           box.hidden=!box.hidden;rules.setAttribute('aria-expanded',String(!box.hidden));
         });
         btn.after(rules);
@@ -44086,7 +44141,7 @@ export default {
           const params=new URLSearchParams({symbol,interval:source.interval,startTime:String(from),
             endTime:String(to-1),limit:String((to-from)/source.step)});
           return binanceUsdMPublic('/klines?'+params,{signal,validate:Array.isArray});
-        },()=>readCzfMtfRules(section),{universe:czfUniverse,aux:czfLoadAux});
+        },()=>({...readCzfMtfRules(section),...readCzfMtfBacktestStops(section)}),{universe:czfUniverse,aux:czfLoadAux});
         btn.addEventListener('click',()=>{
           const willOpen=panel.hidden;
           for (const [other,pref] of radarBotPanels) {

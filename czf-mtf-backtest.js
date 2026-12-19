@@ -166,7 +166,113 @@ function selectionScores(bars,rules,aux,pair){
 function rankedAt(items,limit){
  return items.filter(x=>Number.isFinite(x.score)).sort((a,b)=>b.score-a.score||a.pair.localeCompare(b.pair)).slice(0,limit);
 }
+function stopSettings(raw={}){
+ const pct=Number(raw?.startStop),part=Number(raw?.partialPct);
+ return {startStop:[2,3,4,5,10].includes(pct)?pct:0,partialPct:part===25||part===50?part:0,remainderStop:Number(raw?.remainderStop)===3?3:2,
+  avwapStop:['chart5','chart10','upper5','upper10'].includes(raw?.avwapStop)?raw.avwapStop:'off'};
+}
+function usesStops(raw){const r=stopSettings(raw);return Boolean(r.startStop||r.partialPct||r.avwapStop!=='off');}
+const stagePnl=(p,price,size,fee,fraction)=>size*fraction*(p.side*(price/p.price-1)-fee*(1+price/p.price));
+function stopReplayBar(p,b,r,size,fee,step){
+ const {side,price}=p,worst=side===1?b.l:b.h,best=side===1?b.h:b.l;
+ const stopHit=x=>side*(worst-x)<=Math.abs(price)*1e-12;
+ const gapStop=x=>side*(b.o-x)<0?b.o:x;
+ const nextStop=Math.min(r.startStop||Infinity,r.remainderStop);
+ const prevPct=p.partial?nextStop:r.startStop;
+ const reason=p.partial?'Kalan pozisyon stopu: girişten %'+prevPct:'Başlangıç stopu: %'+prevPct;
+ if(prevPct){
+  const stop=price*(1-side*prevPct/100);
+  if(stopHit(stop))return {price:gapStop(stop),at:b.t+step,reason};
+ }
+ p.peak=Math.max(p.peak,side*(best/price-1)*100);
+ if(r.partialPct&&!p.partial){
+  const target=price*(1+side*.02);
+  if(side*(best-target)>=-Math.abs(price)*1e-12){
+   const fraction=r.partialPct/100;
+   p.remaining=1-fraction;
+   p.partial={at:b.t+step,price:target,pct:r.partialPct,net:stagePnl(p,target,size,fee,fraction)};
+   const stop=price*(1-side*nextStop/100);
+   // If ordering within this candle is unknown, don't assume the remaining
+   // position escaped its newly armed stop. An already-active stop wins first.
+   if(stopHit(stop))return {price:stop,at:b.t+step,reason:'Kalan pozisyon stopu: girişten %'+nextStop};
+  }
+ }
+ return null;
+}
+function avwapExit(p,now,opts){
+ const mode=opts.avwapStop;if(mode==='off')return null;
+ const minimum=mode.endsWith('10')?10:5;
+ if(p.peak+1e-9<minimum)return null;
+ const upper=mode.startsWith('upper');
+ if(upper&&!now.upperClosed)return null;
+ const line=upper?(p.side===1?now.stopUpperLo:now.stopUpperHi):(p.side===1?now.stopLo:now.stopHi);
+ if(Number.isFinite(line)&&Number.isFinite(now.c)&&p.side*(now.c-line)<0)
+  return (upper?'Üst zaman':'Grafik zaman')+' #1 AVWAP kâr stopu (+'+minimum+'%)';
+ return null;
+}
+function replayStops(prepared,rawRules,{from,to,size=100,fee=.001,single=false}){
+ const opts=stopSettings(rawRules), step=candleSpec(rawRules).step;
+ const {positionLimit,scanLimit}=scanSettings(rawRules),gated=activeFilters(rawRules).length>0;
+ const events=new Map(),series=new Map(),opens=new Map(),trades=[];
+ let net=0,mark=0,peak=0,drawdown=0,maxOpen=0;
+ for(const data of prepared){
+  if(!data.bars.length)continue;
+  const first=data.bars[0].t;series.set(data.pair,{first,bars:data.bars});
+  data.history.forEach((now,j)=>{
+   const b=data.bars[(now.t-first)/step];
+   if(j===0||now.t<from||now.t>=to||b?.t!==now.t)return;
+   const row={pair:data.pair,now,prev:data.history[j-1],score:data.scores?.get(now.t),price:b.o};
+   if(!events.has(now.t))events.set(now.t,[]);
+   events.get(now.t).push(row);
+  });
+ }
+ function close(pair,p,exit,exitAt,reason){
+  const result=(p.partial?.net||0)+stagePnl(p,exit,size,fee,p.remaining);
+  const {remaining,peak,...data}=p;
+  trades.push({...data,sym:pair,exit,exitAt,net:result,reason:p.partial?'%2 kârda %'+p.partial.pct+' kapandı · '+reason:reason});
+  net+=result;opens.delete(pair);
+ }
+ const barAt=(pair,t)=>{const s=series.get(pair);return s?.bars[(t-s.first)/step];};
+ const evaluate=(t,openPrice)=>{
+  mark=net;
+  for(const [pair,p] of opens){const b=barAt(pair,t);const px=(openPrice?b?.o:b?.c)??p.price;
+   mark+=(p.partial?.net||0)+stagePnl(p,px,size,fee,p.remaining);}
+  peak=Math.max(peak,mark);drawdown=Math.max(drawdown,peak-mark);
+ };
+ for(let at=from;at<to;at+=step){
+  const rows=events.get(at);
+  if(rows){
+   for(const row of rows){
+    const p=opens.get(row.pair);
+    const reason=p&&(exitRule(p,row.prev,row.now)||avwapExit(p,row.now,opts));
+    if(reason)close(row.pair,p,row.price,at,reason);
+   }
+   const chosen=gated?(single?rows.filter(r=>Number.isFinite(r.score)):rankedAt(rows,scanLimit)):rows;
+   const scored=chosen.map(row=>({...row,...entryStatus(row.prev,row.now,rawRules)}))
+    .filter(row=>row.entry&&!row.reason).sort((a,b)=>b.score-a.score||a.pair.localeCompare(b.pair));
+   for(const row of scored){
+    if(opens.size>=(single?1:positionLimit))break;
+    if(!opens.has(row.pair))opens.set(row.pair,{...row.entry,qualityScore:row.score,at,price:row.price,remaining:1,peak:0,volumeRatio:row.now.volumeRatio});
+   }
+   maxOpen=Math.max(maxOpen,opens.size);
+   if(!single)evaluate(at,true);
+  }
+  for(const [pair,p] of opens){
+   const b=barAt(pair,at);if(!b||b.t!==at)continue;
+   const done=stopReplayBar(p,b,opts,size,fee,step);
+   if(done)close(pair,p,done.price,done.at,done.reason);
+  }
+  if(single)evaluate(at,false);
+ }
+ const totalMark=[...opens].reduce((n,[pair,p])=>n+(p.partial?.net||0)+stagePnl(p,barAt(pair,to-step)?.c??p.price,size,fee,p.remaining),0);
+ const group=rows=>({n:rows.length,wins:rows.filter(r=>r.net>0).length,net:rows.reduce((n,r)=>n+r.net,0)});
+ const details=single?{open:opens.values().next().value||null}:{openCount:opens.size,maxOpen};
+ return {...group(trades),...tradeRisk(trades),trades,...details,unrealized:totalMark,drawdown,
+  long:group(trades.filter(r=>r.side===1)),short:group(trades.filter(r=>r.side===-1)),
+  byRule:{signal:group(trades.filter(r=>r.rule==='signal')),line:group(trades.filter(r=>r.rule==='line'))}};
+}
 function replayUniverse(prepared,rules,{from,to,size,fee=.001}){
+ if(usesStops(rules))return replayStops(prepared,rules,{from,to,size,fee});
  const events=new Map(),opens=new Map(),trades=[];
  const group=rows=>({n:rows.length,wins:rows.filter(r=>r.net>0).length,net:rows.reduce((sum,r)=>sum+r.net,0)});
  const {positionLimit,scanLimit}=scanSettings(rules),gated=activeFilters(rules).length>0;
@@ -297,7 +403,17 @@ async function indicatorHistory(bars,{pine,code,pair,signal,rules,aux}){
   inputs:{'VWAP · Üst Zaman Dilimi / Üst zaman dilimi':upperTf},
   ext:(ticker,tf)=>ticker===czfOffsetTicker?(isUpper(tf)?offsets:[]):
    ticker!==sym?[]:isUpper(tf)?higher:['D','1D','1440'].includes(tf)?daily:[]};
- const out=await (pine.runPaced||pine.run)(czfOffsetSource(code),four,opts);
+ const upperStop=stopSettings(rules).avwapStop.startsWith('upper'),upperMs=Math.round(upper*H),chartMs=Math.round(chart*H);
+ if(upperStop&&upperMs%chartMs!==0)throw Error('Üst AVWAP stopu için grafik zamanı üst zamanı tam bölmeli.');
+ let source=czfOffsetSource(code);
+ if(upperStop){
+  const marker="plot(av3HtfShow and av3HtfValid";
+  if(!source.includes(marker))throw Error('Üst #1 AVWAP hesap bloğu bulunamadı.');
+  const plots=['Low','High'].map(dir=>"plot(request.security('"+czfOffsetTicker+"', av3HtfTf, av3Htf"+dir+
+   "(ma1_len), gaps = barmerge.gaps_off, lookahead = barmerge.lookahead_on), title = 'CZF stop #1 "+dir+"')").join('\n');
+  source=source.replace(marker,plots+'\n'+marker);
+ }
+ const out=await (pine.runPaced||pine.run)(source,four,opts);
  signal?.throwIfAborted();
  if(out?.err)throw Error('CZF MTF gösterge hesabı başarısız: '+out.err);
  const read=title=>{
@@ -307,6 +423,7 @@ async function indicatorHistory(bars,{pine,code,pair,signal,rules,aux}){
  };
  const lows=[1,2,3].map(n=>read('#'+n+' Lowest AVWAP')),highs=[1,2,3].map(n=>read('#'+n+' Highest AVWAP'));
  const lo3=read('Üst TF · #3 Lowest AVWAP'),hi3=read('Üst TF · #3 Highest AVWAP');
+ const stopUpLo=upperStop?read('CZF stop #1 Low'):null,stopUpHi=upperStop?read('CZF stop #1 High'):null;
  const marks=new Map();
  for(const s of out.shapes||[]){
   const dir=s.title==='Ek gösterge · Long flip işareti'&&s.text==='AL'?1:
@@ -321,7 +438,8 @@ async function indicatorHistory(bars,{pine,code,pair,signal,rules,aux}){
   const oiChange=before>0&&Number.isFinite(current)?(current/before-1)*100:null;
   return {...legacy[i],chart,qualityMetrics:snapshots.get(b.t)||null,oiChange,buy:!!(marks.get(i)&1),sell:!!(marks.get(i)&2),
   lows:lows.map(p=>Number.isFinite(p[i])),highs:highs.map(p=>Number.isFinite(p[i])),
-  lo3:Number.isFinite(lo3[i]),hi3:Number.isFinite(hi3[i])};
+  lo3:Number.isFinite(lo3[i]),hi3:Number.isFinite(hi3[i]),stopLo:lows[0][i],stopHi:highs[0][i],
+  upperClosed:upperStop&&b.t%upperMs===0,stopUpperLo:stopUpLo?.[i],stopUpperHi:stopUpHi?.[i]};
  });
 }
 function entryRule(prev,now,opts){
@@ -404,6 +522,7 @@ async function prepareBacktest(raw,opts){
 }
 async function backtest12(raw,opts){
  const data=await prepareBacktest(raw,opts);
+ if(usesStops(opts.rules))return replayStops([{...data,pair:opts.pair}],opts.rules,{...opts,single:true});
  return test12Frames(data.bars,data.history,{...opts,eligible:data.scores?new Set(data.scores.keys()):null});
 }
 async function signal12(raw,end,opts){
@@ -413,6 +532,6 @@ async function signal12(raw,end,opts){
  return {side:entry?.side||0,rule:entry?.rule||null,line:entry?.line||null,qualityScore:score??null,entryWhy:reason,signalAt:history.at(-1)?.t,fourHistory:history};
 }
 
-return {chartOptions,upperOptions,frameLabel,candleSpec,timeframe,warmup,pairMatches,scanMetrics,scanSettings,activeFilters,scanRatio,selectionScores,rankedAt,combinedReports,replayUniverse,prepareBacktest,normalize,H,WARM,backtest,direction,validate,testFrames,latestSignal,liveSignal,WARM12,backtest12,signal12,entryRule,exitRule,pendingExit,test12Frames,tradeRisk,tradeAlert,qualityWeights,maxQuality,qualityScore,qualityThreshold,entryStatus,settings};
+return {chartOptions,upperOptions,frameLabel,candleSpec,timeframe,warmup,pairMatches,scanMetrics,scanSettings,activeFilters,scanRatio,selectionScores,rankedAt,combinedReports,stopSettings,usesStops,replayStops,replayUniverse,prepareBacktest,normalize,H,WARM,backtest,direction,validate,testFrames,latestSignal,liveSignal,WARM12,backtest12,signal12,entryRule,exitRule,pendingExit,test12Frames,tradeRisk,tradeAlert,qualityWeights,maxQuality,qualityScore,qualityThreshold,entryStatus,settings};
 });
 
