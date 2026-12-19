@@ -2472,8 +2472,31 @@ def czf_oto_test_manual_start(browser, devices):
         row.get_by_role('button',name='İptal').click()
         expect(row.locator('[data-czf-status]')).to_contain_text('iptal')
         expect(row.get_by_role('button',name='Oto Test')).to_be_enabled()
+        page.evaluate(r"""()=>{
+          const row=document.getElementById('oto-fixture');
+          const plan={study:'one',chart:30,entry:'signal',exit:'opposite',upperStudy:'',upper:null,condition:'none'};
+          const cfg={plan,studies:[{key:'one',id:'p_sqzmom_lb',name:'Squeeze',compatV6:true,code:'//@version=6\nindicator("Test")\nplot(close-open, "Momentum")'}],favorites:[30,240]};
+          row._czfMatrix={selections:()=>cfg};
+          window.matrixSame=()=>plan.study==='one'&&plan.upperStudy==='';
+        }""")
+        before_calls=page.evaluate('otoProbe.calls')
+        page.evaluate('() => new Promise(r=>requestAnimationFrame(r))')
+        assert page.evaluate('otoProbe.calls')==before_calls
+        opener.click()
+        result=row.locator('#czfRuleMatrixResults')
+        expect(result).to_be_visible(timeout=12000)
+        expect(result.locator('tbody tr')).to_have_count(4)
+        expect(opener).to_have_attribute('aria-expanded','true')
+        assert page.evaluate('matrixSame()')
+        count=page.evaluate('otoProbe.calls')
+        result.get_by_role('button',name='Kapat',exact=True).click()
+        expect(opener).to_have_attribute('aria-expanded','false')
+        opener.click()
+        expect(result).to_be_visible()
+        assert page.evaluate('otoProbe.calls')==count
         page.close()
     print('PASS Oto Test starts only on its separate button, reuses data, returns 255 runs and never saves settings')
+    print('PASS new rule matrix covers upper and no-upper variants, opens manually and preserves selection')
 
 
 def watchlist_binance_pair_names(browser):
