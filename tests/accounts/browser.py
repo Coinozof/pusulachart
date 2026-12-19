@@ -48,6 +48,7 @@ def instrument_chart(page, alarm_fixture=False, mtf_fixture=False, radar_visual_
     marker = "accountWorkspace.canApplyAutomatically(()=>"
     index = source.index(marker)
     helpers = """window.workspaceTest={state,account:()=>accountProfile,saveState,
+      binanceEntry,regSym,renderWatchlist,
       writeChartPreset,chartPresetKey,capturePreset,readChartPresets,CHART_STATE_STORAGE,
       archiveBacktest,sealBacktestReport,readBacktestArchive,backtestReportFormat,backtestEngineVersion,setDockPanel,sharedDashboardRows,activeTimeframe:()=>curTf.k};
 """
@@ -2475,6 +2476,32 @@ def czf_oto_test_manual_start(browser, devices):
     print('PASS Oto Test starts only on its separate button, reuses data, returns 255 runs and never saves settings')
 
 
+def watchlist_binance_pair_names(browser):
+    page=browser.new_page(viewport={"width":1366,"height":900},locale="tr-TR",service_workers="block")
+    page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
+    page.route_web_socket("**/*",lambda ws:None)
+    instrument_chart(page)
+    page.goto(URL)
+    page.evaluate("""() => {
+      const {state,binanceEntry,regSym,renderWatchlist}=workspaceTest;
+      const market=(base,underlyingType='COIN',extra={})=>regSym(binanceEntry({
+        baseAsset:base,symbol:base+'USDT',quoteAsset:'USDT',contractType:'PERPETUAL',
+        status:'TRADING',underlyingType,...extra},'bnf')).s;
+      state.favLists=[{id:'names',name:'Ad kontrolü',pairs:[
+        market('AAPL','EQUITY'),market('TEST','COIN',{baseAssetName:'Örnek Varlık'}),market('NOEXACTNAME')
+      ]}];state.watchActiveId='names';
+      if(document.querySelector('#rightPanel').classList.contains('hidden')) document.querySelector('#btnWatch').click();
+      renderWatchlist();
+    }""")
+    codes=page.locator("#wlBody .wl-pair-code")
+    expect(codes.nth(0)).to_have_text("AAPLUSDT.P")
+    expect(codes.nth(0)).to_have_attribute("title","Apple Inc.")
+    expect(codes.nth(1)).to_have_attribute("title","Örnek Varlık")
+    assert codes.nth(2).get_attribute("title") is None
+    page.close()
+    print("PASS watchlist shows verified Binance underlying names without guessing unknown names")
+
+
 def watchlist_delete_popup(browser,devices):
     for phone in (False, True):
         opts=devices["iPhone 13"] if phone else {"viewport":{"width":1366,"height":900}}
@@ -2736,6 +2763,7 @@ def run(browser, devices):
     czf_phone_management(browser, devices)
     external_watchlist_import(browser, devices)
     watchlist_delete_popup(browser, devices)
+    watchlist_binance_pair_names(browser)
     watchlist_provider_import(browser, devices)
     watchlist_all_usdm_roundtrip(browser)
     custom_timeframe_persistence(browser, devices)

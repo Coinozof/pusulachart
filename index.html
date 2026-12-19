@@ -18245,7 +18245,9 @@ function binanceEntry(item,source) {
   else if (type === 'KR_EQUITY' || (type === 'PREMARKET' && item.underlyingSubType?.includes('TradFi'))) c = 'diger';
   const sourceMarket = BYS[s];
   const listedMarket = c === 'maden' ? BYS[base+'USD'] : c === 'abd' ? BYS[base] : null;
-  const name = named[0] || sourceMarket?.n?.split(' / ')[0] || listedMarket?.n || base;
+  const providerName=[item.underlyingName,item.baseAssetName].find(value=>
+    typeof value==='string'&&value.trim()&&value.trim().length<=160&&!/[\u0000-\u001f\u007f]/u.test(value)&&value.trim()!==base);
+  const name = providerName?.trim() || listedMarket?.n || named[0] || sourceMarket?.n?.split(' / ')[0] || base;
   const tick = item.filters?.find(filter=>filter.filterType==='PRICE_FILTER')?.tickSize;
   const digits = typeof tick === 'string' ? (tick.split('.')[1] || '').replace(/0+$/,'').length : item.pricePrecision;
   const aliases = [base,base+quote,...named,...(contract && listedMarket ? [listedMarket.s,listedMarket.n] : [])];
@@ -25766,6 +25768,14 @@ wlDD.addEventListener('change', (e) => {
   saveState(); renderWatchlist(); watchRefreshMenu(); scanWatchlistSignals(true);
 });
 
+function watchBinancePairName(market){
+  if(!isBinanceMarket(market))return '';
+  const name=String(market.n||'').split(' / ')[0].trim();
+  const listed=market.base&&['abd','cin','avrupa','japonya'].includes(market.c)?BYS[market.base]:null;
+  const alias=market.base&&Object.hasOwn(binanceSearchNames,market.base)?binanceSearchNames[market.base][0]:'';
+  if(listed?.src==='yf'&&listed.c===market.c&&(name===alias||name===market.base))return listed.n;
+  return !name||[market.s,market.id,market.base,market.s+' (Binance)'].some(code=>code===name)?'':name;
+}
 function renderWatchlist() {
   if (wlDrag) { wlDrag.refresh=true; return; }
   setTimeout(() => { if (typeof window.pcRefreshRadarStars === 'function') window.pcRefreshRadarStars(); }, 0);
@@ -25807,12 +25817,12 @@ function renderWatchlist() {
       html += `<tr class="pair-row${isCur?' cur':''}"${isCur?' aria-current="true"':''} data-wsym="${esc(sObj.s)}" data-wlist="${esc(fl.id)}" data-wpair="${esc(sym)}">`;
       for (const c of cols) {
         if (c.id === 'sym') {
-          const disp=esc(sObj.s);
+          const disp=esc(sObj.s), fullName=watchBinancePairName(sObj);
           const change=getWlVal(sObj.s,'pct');
           const grip = pairs.length>1 ? `<button type="button" class="wl-grip"
             title="Sürükleyin veya yukarı/aşağı ok tuşlarını kullanın"
             aria-label="${esc(sObj.s)} sırasını değiştir"><span aria-hidden="true">⠿</span></button>` : '';
-          html += `<td class="sym-td"><span class="wl-pair-label">${grip}<i class="wl-bar ${change==null?'':change>=0?'up':'down'}" aria-hidden="true"></i><span>${disp}</span>${isCur?'<span class="wl-current-mark" title="Grafikte açık" role="img" aria-label="Grafikte açık"></span>':''}</span></td>`;
+          html += `<td class="sym-td"><span class="wl-pair-label">${grip}<i class="wl-bar ${change==null?'':change>=0?'up':'down'}" aria-hidden="true"></i><span class="wl-pair-code"${fullName?' title="'+esc(fullName)+'"':''}>${disp}</span>${isCur?'<span class="wl-current-mark" title="Grafikte açık" role="img" aria-label="Grafikte açık"></span>':''}</span></td>`;
         } else if (c.id === 'sig') {
           const pill = !g ? '<span style="color:var(--muted)">--</span>' : g.side==='AL' ? '<span class="sig-pill al">AL</span>' : g.side==='SAT' ? '<span class="sig-pill sat">SAT</span>' : `<span class="sig-pill mix">${g.b}A/${g.s}S</span>`;
           html += `<td style="text-align:center" title="${esc(g?g.tip:curTf.k)}">${pill}</td>`;
