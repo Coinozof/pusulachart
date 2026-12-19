@@ -281,6 +281,9 @@ def cloud_workspace(browser, devices):
 
     phone.context.set_offline(True)
     phone.evaluate("workspaceTest.state.favLists[0].name='ÇEVRİMDIŞI TELEFON';workspaceTest.saveState()")
+    # This leg represents switching from the offline phone to the desktop.
+    desktop.bring_to_front()
+    desktop.wait_for_function("!document.hidden")
     open_profile(desktop)
     # Arm before the edit: the automatic save may finish ahead of the manual click.
     with desktop.expect_response(lambda r: r.url.endswith('/v1/account/workspace')
@@ -290,6 +293,8 @@ def cloud_workspace(browser, devices):
     desktop.wait_for_function("window.workspaceTest && accountWorkspace.active() && !accountWorkspace.dirty()")
     if not desktop.locator('#accountWorkspaceStatus').is_visible():
         open_profile(desktop)
+    phone.bring_to_front()
+    phone.wait_for_function("!document.hidden")
     phone.context.set_offline(False)
     phone.tap("[data-cloud-sync=apply]")
     expect(phone.locator("[data-cloud-sync=use-cloud]")).to_be_visible()
