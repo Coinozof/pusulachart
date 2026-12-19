@@ -3031,6 +3031,10 @@ body:has(#wlDD[data-watch-card=columns]:not(.hidden)) #card-watch.watch-menu-ope
 #wlDD .wl-ref-form{padding:8px;border-radius:8px;background:color-mix(in srgb,var(--fg) 6%,var(--bg))}
 #wlDD .wl-ref-confirm{background:color-mix(in srgb,var(--down) 22%,transparent);flex-wrap:wrap;justify-content:flex-end}
 #wlDD .wl-ref-confirm span{flex-basis:100%}
+#wlDD .wl-delete-pop{position:fixed;inset:auto;margin:0;width:min(208px,calc(100vw - 16px));box-sizing:border-box;z-index:10001;padding:8px;border:1px solid color-mix(in srgb,var(--down) 38%,var(--bg));background:var(--bg);color:var(--fg);box-shadow:0 5px 20px #0006;font:inherit}
+#wlDD .wl-delete-pop:not(:popover-open){display:none}
+#wlDD .wl-delete-pop strong,#wlDD .wl-delete-pop span{flex-basis:100%;overflow-wrap:anywhere}
+#wlDD .wl-delete-pop button{min-height:34px;min-width:54px}
 #wlDD [data-watch-action=confirm]{background:var(--down);color:#fff}
 #wlDD .wl-ref-row>span:first-child,#wlDD .wl-ref-form input{flex:1;min-width:0}
 #wlDD .wl-ref-footer{justify-content:space-around;gap:8px;padding-top:6px;margin-top:2px;box-shadow:0 -1px 0 color-mix(in srgb,var(--fg) 8%,transparent)}
@@ -25067,16 +25071,15 @@ function watchListMenu() {
   const idAttr=id=>'data-watch-id="'+esc(id)+'"';
   const unit=(id,action,label,icon,extra='')=>watchRefButton(action,label,icon,idAttr(id)+' '+extra);
   const rows=state.favLists.map(list=>{
-    const id=list.id, on=list===active, confirming=watchListEdit?.type==='delete'&&watchListEdit.list?.id===id;
-    const confirm=confirming?`<div class="wl-ref-form wl-ref-confirm" role="group" aria-label="Liste silme onayı" ${idAttr(id)}><span>${esc(list.name)} silinsin mi?</span>${unit(id,'confirm','Onayla ve sil','Onayla ve Sil')}${watchRefButton('cancel','Vazgeç','Vazgeç')}</div>`:'';
+    const id=list.id, on=list===active;
     return `<div class="wl-ref-row ${on?'on':''}">
       ${watchRefButton('pick','Listeyi seç',esc(list.name),idAttr(id)+' style="display:block;flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" aria-pressed="'+on+'"')}
       <small>${list.pairs.length}</small>
       ${unit(id,'alarm','Listedeki paritelere alarm kur',watchIcon('M12 3a6 6 0 0 0-6 6v4l-2 3h16l-2-3V9a6 6 0 0 0-6-6Zm-2 16h4'))}
       ${unit(id,'rename','Liste adını düzenle',watchIcon('m4 16 12-12 4 4L8 20H4zM14 6l4 4'))}
       ${unit(id,'section','Listeye bölüm ekle',watchAddIcon)}
-      ${unit(id,'delete','Listeyi sil',watchTrash,'aria-expanded="'+confirming+'"')}
-    </div>${confirm}`;
+      ${unit(id,'delete','Listeyi sil',watchTrash,'aria-haspopup="dialog" aria-expanded="false"')}
+    </div>`;
   }).join('');
   let edit='';
   if (watchListEdit && watchListEdit.type!=='delete') {
@@ -25087,7 +25090,7 @@ function watchListMenu() {
   return watchRefHead('İzleme Listeleri')+(rows||'<p class="wl-note">Kayıtlı liste yok.</p>')+edit+
     '<div class="wl-ref-footer">'+watchRefButton('import','Listeyi Al',WATCH_REF_FOLDER+'<span>Listeyi Al</span>','')+
     watchRefButton('create','Liste ekle',WATCH_REF_CREATE)+
-    (active?unit(active.id,'delete-footer','Seçili listeyi sil',WATCH_REF_TRASH):'')+'</div>';
+    (active?unit(active.id,'delete-footer','Seçili listeyi sil',WATCH_REF_TRASH,'aria-haspopup="dialog" aria-expanded="false"'):'')+'</div>';
 }
 function watchImportMenu(){
   const draft=watchListEdit,target=draft.targetId&&state.favLists.find(l=>l.id===draft.targetId),api=window.PusulaWatchlistImport;
@@ -25495,6 +25498,37 @@ function applyWatchListEdit(name) {
   watchListEdit=null;
   saveState(); renderFavBar(); renderWatchlist(); watchRefreshMenu();
 }
+function closeWatchDeletePopup(restoreFocus=false){
+  if(watchListEdit?.type!=='delete')return;
+  const button=watchListEdit.trigger;
+  $('#wlDeletePopup')?.remove();
+  button?.setAttribute('aria-expanded','false');
+  watchListEdit=null;
+  if(restoreFocus)button?.focus({preventScroll:true});
+}
+function positionWatchDeletePopup(){
+  const popup=$('#wlDeletePopup'), button=watchListEdit?.trigger;
+  if(!popup||!button?.isConnected)return;
+  const row=button.getBoundingClientRect(), menu=wlDD.getBoundingClientRect();
+  if(row.bottom<=menu.top||row.top>=menu.bottom){closeWatchDeletePopup();return;}
+  const bounds=popup.getBoundingClientRect(), gap=6;
+  const above=row.top-bounds.height-gap;
+  const fallback=Math.min(row.bottom+gap,innerHeight-bounds.height-gap);
+  popup.style.top=Math.max(gap,above>=gap?above:fallback)+'px';
+  popup.style.left=Math.max(gap,Math.min(innerWidth-bounds.width-gap,row.right-bounds.width))+'px';
+}
+function openWatchDeletePopup(button,list){
+  closeWatchDeletePopup();
+  watchListEdit={type:'delete',list,trigger:button};
+  const yes=watchRefButton('confirm','Evet','Evet','data-watch-id="'+esc(list.id)+'"');
+  const no=watchRefButton('cancel','Hayır','Hayır');
+  wlDD.insertAdjacentHTML('beforeend','<div id="wlDeletePopup" class="wl-ref-form wl-ref-confirm wl-delete-pop" popover="manual" role="dialog" aria-labelledby="wlDeleteTitle" aria-describedby="wlDeleteDescription"><strong id="wlDeleteTitle">Onayla</strong><span id="wlDeleteDescription">'+esc(list.name)+' silinsin mi?</span>'+yes+no+'</div>');
+  const popup=$('#wlDeletePopup');
+  popup.showPopover();
+  button.setAttribute('aria-expanded','true');
+  positionWatchDeletePopup();
+  popup.querySelector('[data-watch-action=cancel]')?.focus({preventScroll:true});
+}
 function dispatchWatchRefAction(event) {
   const button=event.target.closest('[data-watch-action]');
   if (!button) return;
@@ -25519,11 +25553,7 @@ function dispatchWatchRefAction(event) {
   if (action==='start-list') { wlOpenDD('lists',$('#wlBtnLists')); watchListEdit={type:'create'}; watchRefreshMenu(true); return; }
   if ((action==='delete'||action==='delete-footer')&&list) {
     if (accountWorkspace.viewer()) { toast('Bu cihazda izleme listesi değiştirilemiyor.'); return; }
-    const scroll=wlDD.scrollTop;
-    watchListEdit={type:'delete',list};watchRefreshMenu();wlDD.scrollTop=scroll;
-    const confirm=wlDD.querySelector('.wl-ref-confirm');
-    confirm?.scrollIntoView({block:'nearest'});
-    confirm?.querySelector('[data-watch-action=cancel]')?.focus({preventScroll:true});
+    openWatchDeletePopup(button,list);
     return;
   }
   if (action==='create' || (list && ['rename','section'].includes(action))) {
@@ -25533,7 +25563,10 @@ function dispatchWatchRefAction(event) {
     if(watchListEdit?.type==='delete'&&list?.id===watchListEdit.list?.id)applyWatchListEdit('');
     return;
   }
-  if (action==='cancel') { watchListEdit?.controller?.abort();watchListEdit=null; watchRefreshMenu(); return; }
+  if (action==='cancel') {
+    if(watchListEdit?.type==='delete'){closeWatchDeletePopup(true);return;}
+    watchListEdit?.controller?.abort();watchListEdit=null;watchRefreshMenu();return;
+  }
   if (action==='quick') { watchAddPair(resolveSym(button.dataset.watchSymbol)); return; }
   if (action==='tab' || action==='mode') {
     if (action==='tab') watchDecisionTab=button.dataset.watchView;
@@ -25595,6 +25628,8 @@ const watchOverlayObserver=new ResizeObserver(positionWatchOverlay);
 watchOverlayObserver.observe($('#card-watch'));
 watchOverlayObserver.observe(wlDD);
 window.addEventListener('resize',positionWatchOverlay);
+window.addEventListener('resize',positionWatchDeletePopup);
+wlDD.addEventListener('scroll',positionWatchDeletePopup,{passive:true});
 function wlOpenDD(kind, btn, fromExternalAnchor=false) {
   if (!fromExternalAnchor && !wlDD.classList.contains('hidden') && wlDDKind===kind) { wlCloseDD(); return; }
   closeAllPops();
@@ -25616,6 +25651,7 @@ function wlCloseDD() {
   watchListEdit?.controller?.abort();
   if (wlDDKind === null) return;
   finishWatchColumnDrag();
+  closeWatchDeletePopup();
   wlDD.classList.add('hidden');
   wlDD.classList.remove('wl-anchored-pop');
   wlDDAnchorEl = null;
@@ -25668,6 +25704,7 @@ wlDD.addEventListener('submit',event=>{
 });
 document.addEventListener('keydown',event=>{
   if (event.key==='Escape' && wlDDKind && !event.defaultPrevented) {
+    if(watchListEdit?.type==='delete'){event.preventDefault();closeWatchDeletePopup(true);return;}
     const trigger=wlMenuButtons.find(button=>button.getAttribute('aria-expanded')==='true');
     wlCloseDD(); trigger?.focus();
   }
