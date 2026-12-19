@@ -65,9 +65,9 @@ function mount(host,box,getStudies,getFavorites,status){
  paint(true);
  host._czfMatrix={paint,selections,persist};
 }
-function mountResults(card){
- const p=document.createElement('section');p.className='czf-mtf-builder-results';p.hidden=true;p.setAttribute('aria-label','Kural kombinasyonları');
- p.innerHTML='<div class="czf-auto-heading"><strong>Kurallar · Test sonuçları</strong> <button type="button" class="sc-ai-perf-btn" data-m-close>Kapat</button> <button type="button" class="sc-ai-perf-btn" data-m-dl>CSV</button></div>'+
+function mountResults(card,onRerun,trigger){
+ const p=document.createElement('section');p.id='czfRuleMatrixResults';p.className='czf-mtf-builder-results';p.hidden=true;p.setAttribute('aria-label','Kural kombinasyonları');
+ p.innerHTML='<div class="czf-auto-heading"><strong>Kurallar · Test sonuçları</strong> <button type="button" class="sc-ai-perf-btn" data-m-close>Kapat</button> <button type="button" class="sc-ai-perf-btn" data-m-rerun>Oto Testi Yeniden Çalıştır</button> <button type="button" class="sc-ai-perf-btn" data-m-dl>CSV</button></div>'+
    '<p data-m-note></p><div class="czf-mtf-detail-scroll"><table class="czf-mtf-report-table"><thead><tr><th>Kural</th><th>Net USDT</th><th>Düşüş</th><th>İşlem</th><th>Açık K/Z</th></tr></thead><tbody></tbody></table></div>'+
    '<button type="button" class="sc-ai-perf-btn" data-m-more>Sonraki 100</button>';
  card.append(p);
@@ -80,7 +80,9 @@ function mountResults(card){
   }
   p.querySelector('[data-m-more]').hidden=take>=rows.length;
  }
- p.querySelector('[data-m-close]').onclick=()=>p.hidden=true;
+ const state=(open)=>{p.hidden=!open;if(trigger){trigger.setAttribute('aria-controls',p.id);trigger.setAttribute('aria-expanded',String(open));}};
+ p.querySelector('[data-m-close]').onclick=()=>{state(false);trigger?.focus();};
+ p.querySelector('[data-m-rerun]').onclick=()=>onRerun?.();
  p.querySelector('[data-m-more]').onclick=()=>{take+=100;paint();};
  p.querySelector('[data-m-dl]').onclick=()=>{
   if(!rows.length)return;
@@ -89,9 +91,9 @@ function mountResults(card){
   const url=URL.createObjectURL(new Blob(['\ufeff'+text],{type:'text/csv;charset=utf-8'}));
   const a=document.createElement('a');a.href=url;a.download='czf-mtf-kurallar.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  };
- return {has:()=>rows.length>0,hidden:()=>p.hidden,toggle:()=>p.hidden=!p.hidden,
-  reset:()=>{rows=[];p.hidden=true;},
-  show:(r,note)=>{rows=r;take=100;p.querySelector('[data-m-note]').textContent=note;p.hidden=false;paint();}};
+ return {has:()=>rows.length>0,hidden:()=>p.hidden,toggle:()=>state(p.hidden),
+  reset:()=>{rows=[];p.hidden=true;if(trigger){trigger.setAttribute('aria-controls','czfAutoResults');trigger.setAttribute('aria-expanded','false');}},
+  show:(r,note,auto)=>{rows=r;take=100;p.querySelector('[data-m-rerun]').hidden=!auto;p.querySelector('[data-m-note]').textContent=note;state(true);paint();}};
 }
 async function execute({config,auto,load,universe,pair,list,from,to,size,limit,signal,onProgress,pine}){
  const {plan,favorites,studies}=config;
