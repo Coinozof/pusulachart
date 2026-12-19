@@ -2313,13 +2313,12 @@ def radar_card_visual_states(browser, devices):
             expect(signal).to_have_css('color','rgb(255, 107, 119)')
             expect(signal.locator('.czf-radar-sweep')).to_have_css('animation-name','none')
             button = row.locator('.radar-gear')
-            before = button.evaluate("e=>getComputedStyle(e).boxShadow")
             button.click()
             expect(button).to_have_attribute('aria-expanded','true')
-            assert button.evaluate("e=>getComputedStyle(e).boxShadow")!=before
+            expect(button).to_have_css("box-shadow", re.compile(r"2px inset"))
             button.click()
             expect(button).to_have_attribute('aria-expanded','false')
-            assert button.evaluate("e=>getComputedStyle(e).boxShadow")==before
+            expect(button).not_to_have_css("box-shadow", re.compile(r"2px inset"))
         generic = rows.locator(':scope:not(#czfMtfRadarRow)').first.locator('.radar-bot-backtest')
         generic.click()
         expect(generic).to_have_attribute('aria-expanded','true')
@@ -2330,10 +2329,9 @@ def radar_card_visual_states(browser, devices):
         if width < 768: selectors += ['[aria-controls="czfMtfMobileDates"]','[aria-controls="czfMtfMobileFilters"]']
         for selector in selectors:
             button=czf.locator(selector)
-            before=button.evaluate("e=>getComputedStyle(e).boxShadow")
             button.click()
             expect(button).to_have_attribute('aria-expanded','true')
-            assert button.evaluate("e=>getComputedStyle(e).boxShadow")!=before
+            expect(button).to_have_css("box-shadow", re.compile(r"2px inset"))
             button.click()
             expect(button).to_have_attribute('aria-expanded','false')
         page.close()
