@@ -14,9 +14,9 @@ function mount(host,load,getRules,market){
  '<label><span class="czf-desktop-time-label">İşlem Başına USDT</span><span class="czf-mobile-time-label" aria-hidden="true">Tutar ($)</span> <input aria-label="İşlem başına USDT" name="margin" class="sel" type="number" value="100" min="1" max="1000000" step="0.01" required></label>'+
  '<label><span class="czf-desktop-time-label">İşlem Büyüklüğü</span><span class="czf-mobile-time-label" aria-hidden="true">Büyüklük</span> <output class="sel" data-czf-size><span class="czf-size-symbol" aria-hidden="true">$</span><span data-czf-size-number>100</span></output></label>'+
  '<button type="button" class="sc-ai-perf-btn radar-bot-compact czf-mtf-icon" data-czf-bot-detail title="Bot Detayı" aria-label="Bot Detayı" aria-expanded="false" aria-controls="czfMtfBotDetail"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 12h4l3-6 4 12 3-6h4"/></svg></button>'+
- '</form><div class="czf-auto-actions"><button type="button" class="sc-ai-perf-btn radar-bot-compact" data-czf-auto>Oto Test</button></div><button type="button" class="sc-ai-perf-btn" data-czf-cancel hidden>İptal</button>'+
+ '</form><div class="czf-auto-actions"><button type="button" class="sc-ai-perf-btn radar-bot-compact" data-czf-auto aria-expanded="false" aria-controls="czfAutoResults">Oto Test</button></div><button type="button" class="sc-ai-perf-btn" data-czf-cancel hidden>İptal</button>'+
  '<div data-czf-status role="status" aria-live="polite"></div>'+
- '<section data-czf-auto-results hidden aria-label="Oto Test sonuçları"><p data-czf-auto-coverage></p><label>Sırala <select class="sel" data-czf-auto-sort><option value="net">Net sonuç</option><option value="drawdown">En düşük düşüş</option><option value="factor">Kâr / zarar oranı</option></select></label><p data-czf-auto-base></p>'+
+ '<section id="czfAutoResults" data-czf-auto-results hidden aria-label="Oto Test sonuçları"><div class="czf-auto-heading"><strong>Oto Test sonuçları</strong> <button type="button" class="sc-ai-perf-btn radar-bot-compact" data-czf-auto-close>Kapat</button> <button type="button" class="sc-ai-perf-btn radar-bot-compact" data-czf-auto-rerun>Oto Testi Yeniden Çalıştır</button></div><p data-czf-auto-coverage></p><label>Sırala <select class="sel" data-czf-auto-sort><option value="net">Net sonuç</option><option value="drawdown">En düşük düşüş</option><option value="factor">Kâr / zarar oranı</option></select></label><p data-czf-auto-base></p>'+
  '<div class="czf-mtf-detail-scroll"><table class="czf-mtf-report-table"><thead><tr><th scope="col">Başlangıç stopu</th><th scope="col">+%2 kârda kapanan</th><th scope="col">Kalanın stopu</th><th scope="col">AVWAP stopu</th><th scope="col">Net (USDT)</th><th scope="col">Düşüş (USDT)</th><th scope="col">İşlem</th><th scope="col">Kazanma</th><th scope="col">Kâr / zarar</th><th scope="col">En kötü (USDT)</th><th scope="col">Açık K/Z (USDT)</th></tr></thead><tbody data-czf-auto-rows></tbody></table></div><p>Net sonuç yalnız kapanan işlemleri içerir. Düşüş, açık pozisyonlar da değerlenerek hesaplanır. Sonuçlar seçili döneme aittir; bot ayarı değişmez.</p></section>'+
  '<div class="czf-mtf-summary" aria-label="Backtest sonuçları" hidden><dl data-czf-metrics></dl>'+
  '<button type="button" class="sc-ai-perf-btn radar-bot-compact" data-czf-detail-toggle title="Backtest Detayı" aria-label="Backtest Detayı" aria-expanded="false" aria-controls="czfMtfBacktestDetail"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button></div>'+
@@ -85,6 +85,11 @@ function mount(host,load,getRules,market){
  }
  const autoButton=card.querySelector('[data-czf-auto]'),autoResult=card.querySelector('[data-czf-auto-results]');
  const autoSort=card.querySelector('[data-czf-auto-sort]'),autoRows=card.querySelector('[data-czf-auto-rows]');
+ const autoClose=card.querySelector('[data-czf-auto-close]'),autoRerun=card.querySelector('[data-czf-auto-rerun]');
+ const showAuto=open=>{autoResult.hidden=!open;autoButton.setAttribute('aria-expanded',String(open));};
+ const closeAuto=()=>{showAuto(false);autoButton.focus();};
+ autoClose.addEventListener('click',closeAuto);
+ autoResult.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeAuto();}});
  let variants=[];
  const factorValue=r=>r.profitFactor??-1;
  function renderAutoRows(){
@@ -116,10 +121,15 @@ function mount(host,load,getRules,market){
  let controller=null;
  cancel.addEventListener('click',()=>controller?.abort());
  form.addEventListener('submit',e=>{e.preventDefault();run(false);});
- autoButton.addEventListener('click',()=>{if(form.reportValidity())run(true);});
+ autoButton.addEventListener('click',()=>{
+  if(variants.length){showAuto(autoResult.hidden);return;}
+  if(form.reportValidity())run(true);
+ });
+ autoRerun.addEventListener('click',()=>{if(form.reportValidity())run(true);});
  async function run(auto){
   if(controller)return;
-  autoResult.hidden=true;variants=[];autoRows.replaceChildren();status.title='';
+  if(auto){showAuto(false);variants=[];autoRows.replaceChildren();}
+  status.title='';
   list.replaceChildren();metrics.replaceChildren();summary.hidden=true;setDetail(false);exportReport?.reset();
   const selection=getRules?.(),rules={...api.settings(selection),...api.timeframe(selection),...api.scanSettings(selection),...api.stopSettings(selection)},chosenFrame=frame();
   const pair=selection?.pair?.replace(/\.P$/,'')||'';
@@ -185,7 +195,7 @@ function mount(host,load,getRules,market){
     autoResult.querySelector('[data-czf-auto-coverage]').textContent=scope+' · '+chosenFrame+' · '+date(from)+' – '+date(to-day)+' UTC · '+valid+'/'+symbols.length+' parite · '+variants.length+' kombinasyon.'+
      (withUpper?'':' Üst AVWAP stopu uyumsuz zaman dilimleri nedeniyle denenmedi.');
     autoResult.querySelector('[data-czf-auto-base]').textContent='Tüm çıkış seçenekleri kapalı: '+usdt(base.net)+' net · '+usdt(base.drawdown)+' düşüş · '+base.n+' işlem.';
-    autoSort.value='net';renderAutoRows();autoResult.hidden=false;
+    autoSort.value='net';renderAutoRows();showAuto(true);
     status.textContent=missing.length?'Eksik Binance geçmişi nedeniyle hariç: '+missing.sort().join(', '):'Oto Test tamamlandı.';
     return;
    }

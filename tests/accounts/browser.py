@@ -2212,6 +2212,7 @@ def mobile_radar_card_actions(browser, devices):
             assert row.evaluate("(e)=>e.scrollWidth<=e.clientWidth+1")
 
         czf=page.locator("#czfMtfRadarRow")
+        expect(czf.locator(".radar-czf-position-limit")).to_have_value("50")
         for label,selector in (("Filtreler","#czfMtfMobileFilters"),("Tarihler","#czfMtfMobileDates")):
             fold=czf.get_by_role("button",name=label,exact=True)
             panel=czf.locator(selector)
@@ -2451,7 +2452,22 @@ def czf_oto_test_manual_start(browser, devices):
         expect(row.locator('[data-czf-auto-rows] tr')).to_have_count(255)
         assert page.evaluate('otoProbe') == {'calls':4,'ordinary':1,'auto':1}
         assert page.evaluate('otoUnchanged()')
-        row.get_by_role('button',name='Oto Test').click()
+        opener=row.get_by_role('button',name='Oto Test',exact=True)
+        expect(opener).to_have_attribute('aria-expanded','true')
+        row.get_by_role('button',name='Kapat',exact=True).click()
+        expect(row.locator('[data-czf-auto-results]')).to_be_hidden()
+        expect(opener).to_have_attribute('aria-expanded','false')
+        expect(opener).to_be_focused()
+        opener.click()
+        expect(row.locator('[data-czf-auto-results]')).to_be_visible()
+        expect(row.locator('[data-czf-auto-rows] tr')).to_have_count(255)
+        assert page.evaluate('otoProbe') == {'calls':4,'ordinary':1,'auto':1}
+        opener.click()
+        expect(row.locator('[data-czf-auto-results]')).to_be_hidden()
+        opener.click()
+        expect(row.locator('[data-czf-auto-results]')).to_be_visible()
+        assert page.evaluate('otoProbe') == {'calls':4,'ordinary':1,'auto':1}
+        row.get_by_role('button',name='Oto Testi Yeniden Çalıştır',exact=True).click()
         row.get_by_role('button',name='İptal').click()
         expect(row.locator('[data-czf-status]')).to_contain_text('iptal')
         expect(row.get_by_role('button',name='Oto Test')).to_be_enabled()
