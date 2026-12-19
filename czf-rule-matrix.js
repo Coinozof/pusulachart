@@ -1,7 +1,7 @@
 (function(root,make){const a=make();if(typeof module==='object'&&module.exports)module.exports=a;else root.PusulaCzfRuleMatrix=a})(globalThis,function(){
 'use strict';
 const fixed={
- p_czf_vwap_mtf:'czf',p_sqzmom_lb:'zero',
+ p_czf_vwap_mtf:'czf',p_czf_makine_rbb_vwap:'czf',p_czf_vwap_fib:'czf',p_sqzmom_lb:'zero',
  t_alphatrend:'alpha',p_rsi_pro:'rsi',p_rsi_pro_arsi_mtf:'arsi'
 };
 const catalog={
@@ -85,6 +85,12 @@ function classify(out,id,b){
  if(k==='czf'){
   const low=[1,2,3].map(n=>get('#'+n+' Lowest AVWAP')),high=[1,2,3].map(n=>get('#'+n+' Highest AVWAP'));
   for(let i=0;i<b.length;i++){seq[i].low=low.map(v=>Number.isFinite(v[i]));seq[i].high=high.map(v=>Number.isFinite(v[i]));}
+  for(const shape of out.shapes||[]){
+   if(!Number.isInteger(shape.barIndex)||!seq[shape.barIndex])continue;
+   if(shape.title==='Ek gösterge · Long flip işareti'&&shape.text==='AL')seq[shape.barIndex].buy=true;
+   if(shape.title==='Ek gösterge · Short flip işareti'&&shape.text==='SAT')seq[shape.barIndex].sell=true;
+  }
+  return seq;
  }
  if(k==='zero'){
   const osc=out.plots?.[0]?.v;
