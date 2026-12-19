@@ -6,14 +6,18 @@ import engine from '../czf-mtf-backtest.js';
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const runtime=html.slice(html.indexOf('  const czfMtfEventData = '),html.indexOf('  const botNotices = new Map();',html.indexOf('  const czfMtfEventData = ')));
 const frame=4*3600000, e=100000*frame;
-function harness(){
+function harness({mobile=false}={}){
  const key='CZF MTF',sym='BTCUSDT.P',al={id:'test',active:true,createdAt:e-1000,openEnded:true,exchange:'bnf',listId:'watch'};
+ if(mobile)al.runDevice='mobile';
  const journal=[], seen=[];let now=e+15000, side=1, ref=99,close=102, online=true, hasQuote=true, closedCount=0, history=[],entryRule='line',flags={lo2:true,hi2:true};
  const sandbox={
    window:{PusulaCzfMtf:{H:3600000,WARM12:1236*3600000,pendingExit:engine.pendingExit,settings:engine.settings,timeframe:engine.timeframe,candleSpec:engine.candleSpec,warmup:engine.warmup,frameLabel:engine.frameLabel,pairMatches:engine.pairMatches,scanSettings:engine.scanSettings,activeFilters:engine.activeFilters,rankedAt:engine.rankedAt,normalize:engine.normalize,selectionScores:engine.selectionScores,signal12:async(r,end)=>({signalAt:end, side,rule:entryRule, fourHistory:[{t:end-2*frame,lo2:true,hi2:true},...history,{t:end,c:close,lowRef:ref,highRef:ref,...flags}]})}},
    PINE_CATALOG:[{id:'mtf',code:'fixture'}],CZF_VWAP_MTF_ID:'mtf',PusulaPine:{},
    Date:{now:()=>now},registeredSimAlarm:x=>x===al,canScanSimAlarm:()=>true,isPhoneUI:()=>false,navigator:{get onLine(){return online;}},
    botFlattening:new Set(),radarInFlight:new Map(),desktopBotOpen:()=>journal.filter(r=>r.source==='ai_sim' && r.botTag===key && r.status==='open'),
+   mobileCzfValid:a=>mobile&&online&&a===al, mobileCzfBusy:false, phoneKey:()=> 'phone-A',
+   ownedMobileCzfRow:r=>r.source==='ai_sim_mobile'&&r.botTag===key&&r.mobileOwner==='phone-A',
+   mobileCzfOpen:()=>journal.filter(r=>r.source==='ai_sim_mobile'&&r.botTag===key&&r.mobileOwner==='phone-A'&&r.status==='open'),
    scannerMarkets:[['bnf','Binance',()=>true]],radarMarkets:async()=>({markets:[{s:sym}]}), URLSearchParams,
    state:{journal}, setDesktopBotDrain:()=>{al.botDraining=true;return true;},saveState:()=>true,
    binanceUsdMPublic:async path=>{seen.push(path);return Array(Number(new URLSearchParams(path.split('?')[1]).get('limit'))).fill(0);},
@@ -83,4 +87,19 @@ test('CZF reports a valid signal when the open trade limit prevents entry',async
  assert.equal(t.journal.length,1);
  assert.equal(t.scan.cycle.get(t.al.id).signals.get('BTCUSDT.P').status,'İşlem sınırı dolu (1/1)');
  assert.equal(t.scan.scanning.has(t.al.id),false);
+});
+
+
+test('the CZF phone scanner tags its own fills and never exits desktop or another phone positions',async()=>{
+ const t=harness({mobile:true});
+ t.journal.push({id:'desktop',status:'open',botTag:'CZF MTF',sym:'BTCUSDT.P',source:'ai_sim',radarAlarmId:t.al.id},
+   {id:'other',status:'open',botTag:'CZF MTF',sym:'BTCUSDT.P',source:'ai_sim_mobile',mobileOwner:'phone-B',radarAlarmId:t.al.id});
+ await t.run();await t.run();
+ assert.equal(t.journal.length,3);
+ assert.equal(t.journal[0].source,'ai_sim_mobile');assert.equal(t.journal[0].mobileOwner,'phone-A');
+ t.al.botDraining=true;
+ t.set(e+frame+20000,-1,110,109,[],{lo2:false});
+ await t.run();
+ assert.equal(t.journal[0].status,'closed');
+ assert.equal(t.journal[1].status,'open');assert.equal(t.journal[2].status,'open');
 });
