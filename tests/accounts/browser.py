@@ -48,7 +48,7 @@ def instrument_chart(page, alarm_fixture=False, mtf_fixture=False, radar_visual_
     marker = "accountWorkspace.canApplyAutomatically(()=>"
     index = source.index(marker)
     helpers = """window.workspaceTest={state,account:()=>accountProfile,saveState,
-      binanceEntry,regSym,renderWatchlist,
+      binanceEntry,regSym,renderWatchlist,loadMarketSeries,resolveSym,
       writeChartPreset,chartPresetKey,capturePreset,readChartPresets,CHART_STATE_STORAGE,
       archiveBacktest,sealBacktestReport,readBacktestArchive,backtestReportFormat,backtestEngineVersion,setDockPanel,sharedDashboardRows,activeTimeframe:()=>curTf.k};
 """
@@ -2604,6 +2604,9 @@ def watchlist_provider_import(browser,devices):
             page.get_by_role("button",name="Bağlantıyı oku",exact=True).click()
         else:
             page.get_by_role("button",name="Binance" if mode=="binance" else "CoinMarketCap",exact=True).click()
+            if mode=="binance":
+                page.locator('[data-market="usdm"]').click()
+                page.locator('#wlImportRead').click()
         expect(page.get_by_role("button",name="Seçili listeye ekle",exact=True)).to_be_enabled()
         assert page.evaluate("id=>workspaceTest.state.favLists.find(l=>l.id===id).pairs.length",target)==0
         page.get_by_role("button",name="Seçili listeye ekle",exact=True).click()
@@ -2615,8 +2618,62 @@ def watchlist_provider_import(browser,devices):
     print("PASS Binance, CoinMarketCap and public CSV links preview and only fill the selected empty watchlist on approval")
 
 
+def watchlist_binance_market_families(browser,devices):
+    import time
+    for mobile in (False,True):
+        page=browser.new_page(**(devices["iPhone 13"] if mobile else {"viewport":{"width":1366,"height":900}}),service_workers="block",locale="tr-TR")
+        page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
+        page.route_web_socket("**/*",lambda ws:None)
+        instrument_chart(page)
+        headers={"access-control-allow-origin":"*"}
+        def route(pattern,data):
+            page.route(re.compile(pattern),lambda r:r.fulfill(json=data,headers=headers))
+        def spot(code):
+            return dict(symbol=code+"USDT",baseAsset=code,quoteAsset="USDT",status="TRADING",isSpotTradingAllowed=True)
+        underlying=spot("AAPL")|dict(contractType="TRADIFI_PERPETUAL",underlyingType="EQUITY",underlyingSubType=["TradFi"])
+        usd=spot("BTC")|dict(contractType="PERPETUAL",underlyingType="COIN")
+        coin=spot("BTC")|dict(symbol="BTCUSD_PERP",quoteAsset="USD",contractStatus="TRADING",contractType="PERPETUAL")
+        route(r"https://data-api.binance.vision/api/v3/exchangeInfo",{"symbols":[spot("BTC"),spot("AAPLB")]})
+        route(r"https://www.binance.com/bapi/asset/v2/public/asset-service/product/get-products",{"data":[
+            dict(s="BTCUSDT",b="BTC",q="USDT",st="TRADING",tags=[],an="Bitcoin"),
+            dict(s="AAPLBUSDT",b="AAPLB",q="USDT",st="TRADING",tags=["bStocks"],an="Apple (bStocks)")
+        ]})
+        route(r"https://(fapi|www).binance.com/fapi/v1/exchangeInfo",{"symbols":[usd,underlying]})
+        route(r"https://dapi.binance.com/dapi/v1/exchangeInfo",{"symbols":[coin]})
+        route(r"https://www.binance.com/bapi/defi/v1/public/alpha-trade/get-exchange-info",{"data":{"symbols":[spot("ALPHA_42")]}})
+        route(r"https://www.binance.com/bapi/defi/v1/public/wallet-direct/buw/wallet/cex/alpha/all/token/list",{"data":[dict(alphaId="ALPHA_42",name="Fixture Token",symbol="TOKEN")]})
+        now=int(time.time()*1000)-3600000
+        route(r"https://www.binance.com/bapi/defi/v1/public/alpha-trade/klines",{"success":True,"data":[[now,"1","2","1","2","10",now+3599999,"15",1,5,8]]})
+        page.goto(URL)
+        page.evaluate("""() => {
+          workspaceTest.state.favLists=[];workspaceTest.state.watchActiveId=null;
+          if(document.querySelector('#rightPanel').classList.contains('hidden'))document.querySelector('#btnWatch').click();
+        }""")
+        for market,pair,prefix in [
+           ("spot","BTCUSDT","Kripto Spot"),("usdm","BTCUSDT.P","Kripto"),
+           ("coinm","BTCUSD_PERP","Kripto COIN-M"),("tradSpot","AAPLBUSDT","TradFi Spot"),
+           ("tradFutures","AAPLUSDT.P","TradFi Vadeli"),("alpha","ALPHA_42USDT","Binance Alpha")
+        ]:
+            page.locator("#wlBtnLists").click()
+            page.get_by_role("button",name="Listeyi Al",exact=True).click()
+            page.get_by_role("button",name="Binance",exact=True).click()
+            page.locator('[data-market="'+market+'"]').click()
+            page.locator("#wlImportOrder").select_option("alphabet")
+            page.locator("#wlImportRead").click()
+            expect(page.locator("#wlImportText")).to_have_value("BINANCE:"+pair)
+            expect(page.locator("#wlImportStatus")).to_contain_text("1 sembol")
+            page.locator("#wlImportSave").click()
+            assert page.evaluate("(p)=>workspaceTest.state.favLists.some(l=>l.name===p[0]+' 1'&&l.pairs.length===1&&l.pairs[0]===p[1])",[prefix,pair])
+        expect(page.locator("#wlBody .wl-pair-code")).to_have_text("TOKEN/USDT")
+        page.reload()
+        market=page.evaluate("""async () => { const s=workspaceTest.resolveSym('ALPHA_42USDT');const data=await workspaceTest.loadMarketSeries(s,{bi:'1h'},2);return [s.src,s.display,data.feed,data.bars[0].c]; }""")
+        assert market==["bna","TOKEN/USDT","bna",2]
+        page.close()
+    print("PASS six Binance venues: exact isolated catalogs, safe list save and Alpha chart after reload")
+
+
 def watchlist_all_usdm_roundtrip(browser):
-    page=browser.new_page(viewport={"width":1366,"height":900},locale="tr-TR")
+    page=browser.new_page(viewport={"width":1366,"height":900},locale="tr-TR",service_workers="block")
     page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
     page.route_web_socket("**/*",lambda ws:None)
     instrument_chart(page)
@@ -2636,14 +2693,29 @@ def watchlist_all_usdm_roundtrip(browser):
     page.get_by_role("button",name="Listeyi Al",exact=True).click()
     picker=page.locator("#wlImportOrder")
     expect(picker).to_have_value("volume")
-    expect(picker.locator("option")).to_have_count(6)
+    expect(picker.locator("option")).to_have_count(7)
+    page.get_by_role("button",name="Sıralama hakkında bilgi").click()
+    picker.select_option("")
+    expect(page.locator("#wlRankInfo")).to_have_text("Sıralama seçin.")
+    picker.select_option("cvd")
+    expect(page.locator("#wlRankInfo")).to_contain_text("UTC")
+    page.get_by_role("button",name="Sıralama hakkında bilgi").click()
+    expect(page.locator("#wlRankInfo")).to_be_hidden()
     picker.select_option("alphabet")
     page.get_by_role("button",name="Binance",exact=True).click()
+    expect(page.locator("#wlBinanceMarkets fieldset")).to_have_count(3)
+    expect(page.locator("#wlBinanceMarkets button")).to_have_count(8)
+    page.locator('[data-market="hkStocks"]').click()
+    expect(page.locator("#wlImportStatus")).to_contain_text("Hong Kong")
+    expect(page.locator("#wlImportRead")).to_be_disabled()
+    expect(page.locator("#wlImportSave")).to_be_disabled()
+    page.locator('[data-market="usdm"]').click()
+    page.locator('#wlImportRead').click()
     expect(page.locator("#wlImportStatus")).to_contain_text("Alfabetik A–Z")
     assert page.locator("#wlImportText").input_value().splitlines()[0]=="BINANCE:BTCUSD1.P"
     picker.select_option("volume")
     expect(page.locator("#wlImportSave")).to_be_disabled()
-    page.get_by_role("button",name="Binance",exact=True).click()
+    page.locator('#wlImportRead').click()
     expect(page.locator("#wlImportStatus")).to_contain_text("552 sembol · 12 liste")
     expect(page.locator("#wlImportStatus")).to_contain_text("24 saatlik hacim")
     expect(page.locator("#wlImportSplit")).to_be_checked()
@@ -2672,6 +2744,16 @@ def external_watchlist_import(browser,devices):
         page.evaluate("() => { if(document.querySelector('#rightPanel').classList.contains('hidden')) document.querySelector('#btnWatch').click(); document.querySelector('#wlBtnLists').click(); }")
         page.get_by_role("button",name="Listeyi Al",exact=True).click()
         expect(page.locator("#wlImportForm")).to_be_visible()
+        page.get_by_role("button",name="Binance",exact=True).click()
+        expect(page.locator("#wlBinanceMarkets")).to_be_visible()
+        page.locator('[data-market="spot"]').click()
+        expect(page.locator("#wlImportLink")).to_have_value("https://data-api.binance.vision/api/v3/exchangeInfo")
+        page.get_by_role("button",name="Sıralama hakkında bilgi").click()
+        expect(page.locator("#wlRankInfo")).to_contain_text("USDT")
+        page.get_by_role("button",name="Sıralama hakkında bilgi").click()
+        page.get_by_role("button",name="Binance",exact=True).click()
+        expect(page.locator("#wlBinanceMarkets")).to_be_hidden()
+
         assert page.locator("#wlDD").evaluate("(e)=>e.scrollWidth<=e.clientWidth+1")
         original=page.evaluate("workspaceTest.state.favLists.map(l=>l.id)")
         page.locator("#wlImportFile").set_input_files({"name":"TradingView Deneme.txt","mimeType":"text/plain",
@@ -2780,6 +2862,7 @@ def run(browser, devices):
     watchlist_delete_popup(browser, devices)
     watchlist_binance_pair_names(browser)
     watchlist_provider_import(browser, devices)
+    watchlist_binance_market_families(browser, devices)
     watchlist_all_usdm_roundtrip(browser)
     custom_timeframe_persistence(browser, devices)
     radar_saved_bot_settings(browser)
