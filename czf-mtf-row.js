@@ -118,7 +118,7 @@ function mount(host,load,getRules,market){
  form.elements.start.value=date(today-90*day);form.elements.end.value=date(today-day);form.elements.end.max=date(today-day);form.elements.start.max=date(today-day);
  reflect();
  toggle.addEventListener('click',()=>form.requestSubmit());
- const matrixView=window.PusulaCzfRuleBuilder?.mountResults(card);
+ const matrixView=window.PusulaCzfRuleBuilder?.mountResults(card,()=>{if(form.reportValidity())run(true)},autoButton);
  let controller=null;
  cancel.addEventListener('click',()=>controller?.abort());
  form.addEventListener('submit',e=>{e.preventDefault();run(false);});
@@ -151,7 +151,7 @@ function mount(host,load,getRules,market){
     signal.throwIfAborted();
     const scope=pair||'Binance USDⓈ-M';
     const info=result.coverage+'/'+result.total+' parite · '+result.rows.length+' kural · gerçek emir yok. Çıkış, seçilen gösterge fonksiyonuna göre; klasik stoplar bu ayrı modda uygulanmaz.';
-    matrixView.show(result.rows,info);
+    matrixView.show(result.rows,info,auto);
     if(!auto){
      const first=result.rows[0];
      renderResult(scope,first.label,first.out,null,{valid:result.coverage,total:result.total});
