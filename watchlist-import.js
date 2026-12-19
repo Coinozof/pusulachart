@@ -47,8 +47,12 @@ const validContractId=id=>typeof id==='string'&&/^[\p{L}\p{N}\p{M}_]{2,40}$/u.te
   return active;
  }
  const contractCode=x=>x.contractType.endsWith('PERPETUAL')?x.symbol+'.P':x.symbol;
- function binancePicks(exchangeInfo,tickers,limit=Infinity,pair=''){
-  const active=activeUsdM(exchangeInfo?.symbols);
+ const DAY=86400000;
+ const sortLabels={volume:'24 saatlik hacim',volatility:'24 saatlik oynaklık',oi:'Açık pozisyon artışı',
+  cvd:'CVD artışı',alphabet:'Alfabetik A–Z',onboard:'Borsaya en yeni eklenen'};
+ const rankMode=raw=>Object.hasOwn(sortLabels,raw)?raw:'volume';
+ function usdMRanks(exchangeInfo,tickers,mode='volume',extras=new Map()){
+  const active=activeUsdM(exchangeInfo?.symbols),rank=rankMode(mode);
   const index=new Map((Array.isArray(tickers)?tickers:[]).filter(x=>x&&typeof x.symbol==='string').map(x=>[x.symbol,x]));
   const valid=x=>Number.isFinite(+x)&&+x>0;
   const rate=asset=>{
@@ -56,14 +60,51 @@ const validContractId=id=>typeof id==='string'&&/^[\p{L}\p{N}\p{M}_]{2,40}$/u.te
    const direct=index.get(asset+'USDT')?.lastPrice,inverse=index.get('USDT'+asset)?.lastPrice;
    return valid(direct)?+direct:valid(inverse)?1/(+inverse):0;
   };
-  const normalized=x=>{
-   const volume=index.get(x.symbol)?.quoteVolume,factor=rate(x.quoteAsset);
-   return valid(volume)&&factor>0?+volume*factor:-1;
+  const score=x=>{
+   const r=index.get(x.symbol);
+   if(rank==='alphabet')return 0;
+   if(rank==='onboard')return valid(x.onboardDate)?+x.onboardDate:null;
+   if(rank==='oi'||rank==='cvd'){
+    const v=extras.get(x.symbol);return Number.isFinite(v)?v:null;
+   }
+   if(rank==='volatility'){
+    return valid(r?.openPrice)&&valid(r?.highPrice)&&valid(r?.lowPrice)&&+r.highPrice>=+r.lowPrice?
+     (r.highPrice-r.lowPrice)/r.openPrice*100:null;
+   }
+   const v=r?.quoteVolume,k=rate(x.quoteAsset);return valid(v)&&k>0?+v*k:null;
   };
-  const bySymbol=new Map(active.map(x=>[x.symbol,x]));
-  if(pair)return bySymbol.has(pair)?[contractCode(bySymbol.get(pair))]:[];
-  return [...new Set([...bySymbol.values()].sort((a,b)=>normalized(b)-normalized(a)||
-   a.symbol.localeCompare(b.symbol,'en')).map(contractCode))].slice(0,limit);
+  const rows=[...new Map(active.map(x=>[x.symbol,x])).values()].map(x=>({symbol:x.symbol,pair:contractCode(x),score:score(x)}));
+  rows.sort((a,b)=>Number(a.score===null)-Number(b.score===null)||
+   (a.score!==null&&b.score!==null?b.score-a.score:0)||a.symbol.localeCompare(b.symbol,'en',{numeric:true}));
+  return {pairs:rows.map(r=>r.pair),withoutScore:rows.filter(r=>r.score===null).length};
+ }
+ function binancePicks(exchangeInfo,tickers,limit=Infinity,pair=''){
+  if(pair){const x=activeUsdM(exchangeInfo?.symbols).find(r=>r.symbol===pair);return x?[contractCode(x)]:[];}
+  return usdMRanks(exchangeInfo,tickers).pairs.slice(0,limit);
+ }
+ function dailyMetric(rows,mode,today){
+  if(!Array.isArray(rows))return null;
+  const toNumber=value=>value===null||value===undefined||String(value).trim()===''?NaN:Number(value);
+  if(mode==='oi'){
+   const points=new Map();
+   for(const row of rows){
+    const t=Number(row?.timestamp),v=toNumber(row?.sumOpenInterest);
+    if(Number.isSafeInteger(t)&&t<=today&&Number.isFinite(v)&&v>0)points.set(t,v);
+   }
+   const byTime=[...points.keys()].sort((a,b)=>b-a),[last,prev]=byTime;
+   if(!Number.isFinite(prev)||last-prev!==DAY||last<today-DAY)return null;
+   return (points.get(last)/points.get(prev)-1)*100;
+  }
+  if(mode==='cvd'){
+   const delta=t=>{
+    const row=rows.find(r=>Number(r?.[0])===t&&Number(r?.[6])<today);
+    const total=toNumber(row?.[7]),buy=toNumber(row?.[10]);
+    return total>0&&buy>=0&&buy<=total?2*buy-total:null;
+   };
+   const latest=delta(today-DAY),previous=delta(today-2*DAY);
+   return latest!==null&&previous!==null&&Math.abs(previous)>1e-9?(latest-previous)/Math.abs(previous)*100:null;
+  }
+  return null;
  }
  function capPicks(exchangeInfo,ranked,limit=25){
   const active=activeUsdM(exchangeInfo?.symbols).filter(x=>x.contractType==='PERPETUAL'&&x.quoteAsset==='USDT');
@@ -180,5 +221,5 @@ const validContractId=id=>typeof id==='string'&&/^[\p{L}\p{N}\p{M}_]{2,40}$/u.te
    return {name:series?nextSeries():getName(name.slice(0,32-suffix.length)+suffix),pairs:parsed.pairs.slice(start,end),sections:slice};
   });
  }
- return {parse,plan,symbol,tradingViewId,linkSource,binancePicks,capPicks,fileText,providerHosts,limit};
+ return {parse,plan,symbol,tradingViewId,linkSource,binancePicks,usdMRanks,rankMode,sortLabels,dailyMetric,capPicks,fileText,providerHosts,limit};
 });

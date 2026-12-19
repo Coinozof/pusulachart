@@ -80,3 +80,26 @@ test('50-symbol groups are unlimited, named sequentially, and preserve every act
  assert.equal(groups.at(-1).pairs.length,28);assert.deepEqual(groups.flatMap(x=>x.pairs),picks);
  assert.throws(()=>A.plan(parsed,'Kripto',{split:false}),/en fazla 50/);
 });
+
+test('the six ranking choices keep missing metrics last instead of eliminating contracts',()=>{
+ const symbols=[instrument('AAA2USDT',{onboardDate:10}),instrument('AAA10USDT',{onboardDate:20}),instrument('ZUSDT')];
+ const catalog={symbols},tickers=[{symbol:'AAA2USDT',openPrice:'100',highPrice:'102',lowPrice:'100'},
+  {symbol:'AAA10USDT',openPrice:'100',highPrice:'140',lowPrice:'100'}];
+ assert.equal(Object.keys(A.sortLabels).length,6);
+ assert.deepEqual(A.usdMRanks(catalog,tickers,'alphabet').pairs,['AAA2USDT.P','AAA10USDT.P','ZUSDT.P']);
+ assert.deepEqual(A.usdMRanks(catalog,tickers,'onboard').pairs,['AAA10USDT.P','AAA2USDT.P','ZUSDT.P']);
+ assert.deepEqual(A.usdMRanks(catalog,tickers,'volatility'),{pairs:['AAA10USDT.P','AAA2USDT.P','ZUSDT.P'],withoutScore:1});
+ const points=new Map([['AAA2USDT',-10],['AAA10USDT',0],['ZUSDT',9]]);
+ for(const mode of ['oi','cvd'])assert.deepEqual(A.usdMRanks(catalog,tickers,mode,points).pairs,['ZUSDT.P','AAA10USDT.P','AAA2USDT.P']);
+});
+
+test('open interest uses two complete adjacent snapshots and CVD compares two closed UTC daily net flows',()=>{
+ const day=86400000, at=Date.UTC(2026,11,19);
+ const historical=[{timestamp:at+day,sumOpenInterest:'200'}, {timestamp:at,sumOpenInterest:'120'},{timestamp:at-day,sumOpenInterest:'100'}];
+ assert.ok(Math.abs(A.dailyMetric(historical,'oi',at)-20)<1e-9);
+ assert.equal(A.dailyMetric(historical.slice(0,2),'oi',at),null);
+ assert.equal(A.dailyMetric([{timestamp:at-day,sumOpenInterest:'120'},{timestamp:at-3*day,sumOpenInterest:'100'}],'oi',at),null);
+ const k=(t,total,taker)=>[t,0,0,0,0,0,t+day-1,total,0,0,taker];
+ assert.equal(A.dailyMetric([k(at-2*day,100,30),k(at-day,100,60),k(at,100,100)],'cvd',at),150);
+ assert.equal(A.dailyMetric([k(at-2*day,100,50),k(at-day,100,60)],'cvd',at),null);
+});

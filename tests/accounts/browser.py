@@ -2522,8 +2522,18 @@ def watchlist_all_usdm_roundtrip(browser):
         document.querySelector('#wlBtnLists').click();""")
     previous=page.evaluate("workspaceTest.state.favLists.length")
     page.get_by_role("button",name="Listeyi Al",exact=True).click()
+    picker=page.locator("#wlImportOrder")
+    expect(picker).to_have_value("volume")
+    expect(picker.locator("option")).to_have_count(6)
+    picker.select_option("alphabet")
+    page.get_by_role("button",name="Binance",exact=True).click()
+    expect(page.locator("#wlImportStatus")).to_contain_text("Alfabetik A–Z")
+    assert page.locator("#wlImportText").input_value().splitlines()[0]=="BINANCE:BTCUSD1.P"
+    picker.select_option("volume")
+    expect(page.locator("#wlImportSave")).to_be_disabled()
     page.get_by_role("button",name="Binance",exact=True).click()
     expect(page.locator("#wlImportStatus")).to_contain_text("552 sembol · 12 liste")
+    expect(page.locator("#wlImportStatus")).to_contain_text("24 saatlik hacim")
     expect(page.locator("#wlImportSplit")).to_be_checked()
     assert page.evaluate("workspaceTest.state.favLists.length")==previous
     page.locator("#wlImportSave").click()

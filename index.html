@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612191316">
+<meta name="pusula-release" content="202612191325">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -25092,12 +25092,13 @@ function watchListMenu() {
     watchRefButton('delete-mode','Liste sil',WATCH_REF_TRASH,'aria-pressed="'+watchDeleteMode+'"')+'</div>';
 }
 function watchImportMenu(){
-  const draft=watchListEdit,target=draft.targetId&&state.favLists.find(l=>l.id===draft.targetId);
+  const draft=watchListEdit,target=draft.targetId&&state.favLists.find(l=>l.id===draft.targetId),api=window.PusulaWatchlistImport;
   return watchRefHead('Listeyi Al')+`<form class="wl-import-form" id="wlImportForm">
     <label>${target?'Seçili boş liste':'Yeni listenin adı'}<input class="inp" id="wlImportName" maxlength="32" required autocomplete="off" ${target?'readonly':''} value="${esc(target?.name||draft.name||'')}"></label>
     <label>Liste paylaşım bağlantısı<input class="inp" id="wlImportLink" type="url" autocomplete="off" placeholder="https://…" value="${esc(draft.link||'')}"></label>
     <div class="wl-import-menu-actions"><button type="button" class="btn" data-watch-action="import-example-binance">Binance</button><button type="button" class="btn" data-watch-action="import-example-cap">CoinMarketCap</button></div>
-    <small>Binance: tüm aktif USD-M vadeli sözleşmeler, 24 saatlik karşılaştırılabilir hacme göre. Kayıt sonrası sıra değişmez. CoinMarketCap: güncel piyasa değerine göre Binance vadeli eşleşmeleri. Diğer kaynaklar: doğrudan, herkese açık CSV/TXT bağlantısı.</small>
+    <label>Binance sıralaması<select class="inp" id="wlImportOrder" aria-label="Binance sıralaması">${Object.entries(api.sortLabels).map(([key,label])=>'<option value="'+key+'" '+(api.rankMode(draft.order)===key?'selected':'')+'>'+label+'</option>').join('')}</select></label>
+    <small>Binance: tüm aktif USD-M vadeli sözleşmeler. Açık pozisyon ve CVD artışı son iki günlük veriyi karşılaştırır; okunması daha uzun sürebilir. Verisi eksik olanlar sona alınır. Kaydedilen sıra değişmez. CoinMarketCap piyasa değeri sırasını, CSV/TXT ise dosya sırasını korur.</small>
     <button type="button" class="btn" id="wlImportRead" data-watch-action="import-link">Bağlantıyı oku</button>
     <label>TXT veya CSV dosyası<input class="inp" id="wlImportFile" type="file" accept=".txt,.csv,text/plain,text/csv"></label>
     <label>Ya da sembolleri yapıştır<textarea class="inp" id="wlImportText" placeholder="Örn. BINANCE:BTCUSDT.P, BINANCE:ETHUSDT" spellcheck="false">${esc(draft.text||'')}</textarea></label>
@@ -25113,17 +25114,57 @@ function watchImportMenu(){
 }
 function watchImportDraft(){
   return {name:$('#wlImportName')?.value||'',link:$('#wlImportLink')?.value||'',text:$('#wlImportText')?.value||'',
-    split:!!$('#wlImportSplit')?.checked,skip:!!$('#wlImportSkip')?.checked};
+    order:$('#wlImportOrder')?.value||'volume',split:!!$('#wlImportSplit')?.checked,skip:!!$('#wlImportSkip')?.checked};
+}
+async function readWatchDailyMetrics(rows,mode,signal,progress){
+  const api=window.PusulaWatchlistImport,now=Date.now(),day=86400000,today=Math.floor(now/day)*day;
+  const values=new Map(), itemStop=new AbortController(), active=AbortSignal.any([signal,itemStop.signal]);
+  let cursor=0,done=0,limited=false,next=0;
+  const delay=async()=>{
+    const at=Math.max(Date.now(),next);next=at+360;
+    if(at>Date.now())await new Promise(resolve=>setTimeout(resolve,at-Date.now()));
+    active.throwIfAborted();
+  };
+  const worker=async()=>{
+    while(cursor<rows.length&&!active.aborted){
+      const row=rows[cursor++];
+      try{
+        await delay();
+        const q=new URLSearchParams({symbol:row.symbol});
+        let path;
+        if(mode==='oi'){
+          q.set('period','1d');q.set('limit','3');
+          path='/futures/data/openInterestHist';
+        }else{
+          q.set('interval','1d');q.set('limit','2');q.set('startTime',String(today-2*day));q.set('endTime',String(today-1));
+          path='/fapi/v1/klines';
+        }
+        const res=await fetch('https://fapi.binance.com'+path+'?'+q,{credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',
+          signal:AbortSignal.any([active,AbortSignal.timeout(9000)])});
+        if([403,418,429,451].includes(res.status)){limited=true;itemStop.abort();return;}
+        if(!res.ok)continue;
+        const data=await res.json(),value=api.dailyMetric(data,mode,today);
+        if(Number.isFinite(value))values.set(row.symbol,value);
+      }catch(error){
+        // A real CORS/transport rejection across the provider is not retried against other origins.
+        if(error instanceof TypeError&&!active.aborted){limited=true;itemStop.abort();}
+      }finally{done++;progress(done,rows.length);}
+    }
+  };
+  await Promise.all(Array.from({length:Math.min(4,rows.length)},worker));
+  signal.throwIfAborted();
+  return {values,limited};
 }
 async function readWatchImportLink(){
   const draft=watchListEdit,status=$('#wlImportStatus'),api=window.PusulaWatchlistImport;
   if(!draft||draft.type!=='import'||!status||draft.loading)return;
-  const link=$('#wlImportLink').value.trim(),source=api.linkSource(link);
+  const link=$('#wlImportLink').value.trim(),source=api.linkSource(link),order=api.rankMode($('#wlImportOrder')?.value);
   if(!source){status.textContent='Bu adres desteklenmiyor. Binance veya CoinMarketCap piyasa bağlantısı ya da herkese açık doğrudan CSV/TXT adresi gir.';return;}
-  const button=$('#wlImportRead');draft.loading=true;button.disabled=true;$('#wlImportSave').disabled=true;
+  const button=$('#wlImportRead'),controller=new AbortController();draft.loading=true;draft.controller=controller;button.disabled=true;$('#wlImportSave').disabled=true;
   const short={binance:'Binance',cap:'CoinMarketCap',tradingview:'Paylaşım',file:'Dosya'};
   status.textContent=short[source.key]+' okunuyor…';
-  const signal=AbortSignal.timeout(25000),options={credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal};
+  const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(source.key==='binance'&&!source.pair&&['oi','cvd'].includes(order)?480000:25000)]);
+  const options={credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal};
   try{
     let name,text,catalog=null,series=false;
     if(source.key==='file'){
@@ -25142,12 +25183,23 @@ async function readWatchImportLink(){
       const instruments=()=>binanceUsdMPublic('/exchangeInfo',{signal,ms:20000,validate:x=>Array.isArray(x?.symbols)});
       let symbols;
       if(source.key==='binance'){
-        const [venue,tickers]=await Promise.all([instruments(),source.pair?null:binanceUsdMPublic('/ticker/24hr',{signal,validate:Array.isArray}).catch(()=>null)]);
-        symbols=api.binancePicks(venue,tickers,Infinity,source.pair);
+        const marketStats=!source.pair&&['volume','volatility'].includes(order);
+        const [venue,tickers]=await Promise.all([instruments(),marketStats?binanceUsdMPublic('/ticker/24hr',{signal,validate:Array.isArray}).catch(()=>null):null]);
+        signal.throwIfAborted();
         catalog=new Map(venue.symbols.map(a=>binanceEntry(a,'bnf')).filter(Boolean).map(a=>[a.s,a]));
         series=!source.pair;
-        if(series&&!Array.isArray(tickers))draft.readWarning='Binance hacmi alınamadı; tüm sözleşmeler alfabetik önizlendi.';
-        else draft.readWarning='';
+        draft.readWarning='';
+        if(series){
+          const active=venue.symbols.filter(x=>x?.status==='TRADING');
+          const daily=['oi','cvd'].includes(order)?await readWatchDailyMetrics(active,order,signal,(i,n)=>{
+            if(watchListEdit===draft)status.textContent=api.sortLabels[order]+' okunuyor: '+i+' / '+n+' parite.';
+          }):null;
+          signal.throwIfAborted();
+          const result=api.usdMRanks(venue,tickers,order,daily?.values);
+          symbols=result.pairs;
+          if(result.withoutScore)draft.readWarning=result.withoutScore+' sözleşmede karşılaştırılabilir veri yok; listenin sonuna eklendi.';
+          if(daily?.limited)draft.readWarning='Binance bu isteklere sınır uyguladı. '+draft.readWarning;
+        }else symbols=api.binancePicks(venue,null,1,source.pair);
         name=source.pair||'Kripto';
       }else{
         const res=await fetch(api.providerHosts.capAPI,options);
@@ -25161,7 +25213,7 @@ async function readWatchImportLink(){
       text=symbols.map(x=>'BINANCE:'+x).join('\n');
     }
     if(watchListEdit!==draft||$('#wlImportLink')?.value.trim()!==link)return;
-    draft.series=series;draft.catalog=catalog;draft.snapshotAt=series?Date.now():null;
+    draft.series=series;draft.catalog=catalog;draft.snapshotAt=series?Date.now():null;draft.snapshotOrder=series?order:null;
     if(!series)draft.readWarning='';
     if(!draft.targetId||series)$('#wlImportName').value=name.slice(0,32);
     if(series)$('#wlImportSplit').checked=true;
@@ -25169,10 +25221,10 @@ async function readWatchImportLink(){
     $('#wlImportSkip').checked=false;
     previewWatchImport(false);
   }catch(error){
-    if(watchListEdit===draft&&$('#wlImportLink')?.value.trim()===link)
+    if(watchListEdit===draft&&!controller.signal.aborted&&$('#wlImportLink')?.value.trim()===link)
       status.textContent=error instanceof TypeError||error?.name==='TimeoutError'?
        'Bağlantı tarayıcıdan okunamadı. Varsa CSV veya TXT dosyasını indirip yükle.':error?.message||'Liste alınamadı.';
-  }finally{if(watchListEdit===draft){draft.loading=false;button.disabled=false;}}
+  }finally{if(watchListEdit===draft){draft.loading=false;draft.controller=null;button.disabled=false;}}
 }
 function previewWatchImport(save){
   const api=window.PusulaWatchlistImport,draft=watchImportDraft(),status=$('#wlImportStatus'),button=$('#wlImportSave');
@@ -25195,7 +25247,7 @@ function previewWatchImport(save){
       status.textContent=data.pairs.length+' sembol · '+(series||!target?lists.length+' liste':target.name+' listesine eklenecek')+
         (data.sections.length?' · '+data.sections.length+' bölüm':'')+
         (data.duplicates?' · '+data.duplicates+' tekrar ilk sıradaki haliyle tutuldu':'')+unsupported+' · '+lists.map(l=>l.name).join(', ')+
-        (watchListEdit.snapshotAt?' · Anlık sıra: '+new Date(watchListEdit.snapshotAt).toLocaleString('tr-TR')+'. Kaydedince sıra sabit kalır.':'')+
+        (watchListEdit.snapshotAt?' · '+api.sortLabels[watchListEdit.snapshotOrder]+' · '+new Date(watchListEdit.snapshotAt).toLocaleString('tr-TR')+'. Kaydedince sıra sabit kalır.':'')+
         (watchListEdit.readWarning?' '+watchListEdit.readWarning:'');
       return;
     }
@@ -25443,7 +25495,7 @@ function dispatchWatchRefAction(event) {
   if (!button) return;
   const action=button.dataset.watchAction;
   const list=state.favLists.find(entry=>entry.id===button.dataset.watchId);
-  if (action==='close') { wlCloseDD(); return; }
+  if (action==='close') { watchListEdit?.controller?.abort();wlCloseDD(); return; }
   if (action==='import') {
     const active=watchActiveList(),target=active&&!active.pairs.length?active:null;
     watchListEdit={type:'import',targetId:target?.id,name:target?.name||'',text:'',split:false};watchRefreshMenu();$('#wlImportLink')?.focus();return;
@@ -25465,7 +25517,7 @@ function dispatchWatchRefAction(event) {
     watchListEdit={type:action,list}; watchRefreshMenu(action!=='delete'); return;
   }
   if (action==='confirm') { applyWatchListEdit(''); return; }
-  if (action==='cancel') { watchListEdit=null; watchRefreshMenu(); return; }
+  if (action==='cancel') { watchListEdit?.controller?.abort();watchListEdit=null; watchRefreshMenu(); return; }
   if (action==='quick') { watchAddPair(resolveSym(button.dataset.watchSymbol)); return; }
   if (action==='tab' || action==='mode') {
     if (action==='tab') watchDecisionTab=button.dataset.watchView;
@@ -25545,6 +25597,7 @@ function wlOpenDD(kind, btn, fromExternalAnchor=false) {
   wlMenuButtons.forEach(button=>button.setAttribute('aria-expanded',String(button===btn)));
 }
 function wlCloseDD() {
+  watchListEdit?.controller?.abort();
   if (wlDDKind === null) return;
   finishWatchColumnDrag();
   wlDD.classList.add('hidden');
@@ -25567,7 +25620,8 @@ $('#wlPanelClose').onclick=closeSidePanel;
 wlDD.addEventListener('input',event=>{
   if(watchListEdit?.type!=='import'||!event.target.closest('#wlImportForm'))return;
   Object.assign(watchListEdit,watchImportDraft());
-  if(event.target.id==='wlImportText'||event.target.id==='wlImportLink'){
+  if(['wlImportText','wlImportLink','wlImportOrder'].includes(event.target.id)){
+    watchListEdit.controller?.abort();
     Object.assign(watchListEdit,{series:false,catalog:null,snapshotAt:null,readWarning:''});
   }
   $('#wlImportSave').disabled=true;
