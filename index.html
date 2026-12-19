@@ -3031,6 +3031,10 @@ body:has(#wlDD[data-watch-card=columns]:not(.hidden)) #card-watch.watch-menu-ope
 #wlDD .wl-ref-form{padding:8px;border-radius:8px;background:color-mix(in srgb,var(--fg) 6%,var(--bg))}
 #wlDD .wl-ref-confirm{background:color-mix(in srgb,var(--down) 22%,transparent);flex-wrap:wrap;justify-content:flex-end}
 #wlDD .wl-ref-confirm span{flex-basis:100%}
+#wlDD .wl-delete-pop{position:fixed;inset:auto;margin:0;width:min(208px,calc(100vw - 16px));box-sizing:border-box;z-index:10001;padding:8px;border:1px solid color-mix(in srgb,var(--down) 38%,var(--bg));background:var(--bg);color:var(--fg);box-shadow:0 5px 20px #0006;font:inherit}
+#wlDD .wl-delete-pop:not(:popover-open){display:none}
+#wlDD .wl-delete-pop strong,#wlDD .wl-delete-pop span{flex-basis:100%;overflow-wrap:anywhere}
+#wlDD .wl-delete-pop button{min-height:34px;min-width:54px}
 #wlDD [data-watch-action=confirm]{background:var(--down);color:#fff}
 #wlDD .wl-ref-row>span:first-child,#wlDD .wl-ref-form input{flex:1;min-width:0}
 #wlDD .wl-ref-footer{justify-content:space-around;gap:8px;padding-top:6px;margin-top:2px;box-shadow:0 -1px 0 color-mix(in srgb,var(--fg) 8%,transparent)}
@@ -18241,7 +18245,9 @@ function binanceEntry(item,source) {
   else if (type === 'KR_EQUITY' || (type === 'PREMARKET' && item.underlyingSubType?.includes('TradFi'))) c = 'diger';
   const sourceMarket = BYS[s];
   const listedMarket = c === 'maden' ? BYS[base+'USD'] : c === 'abd' ? BYS[base] : null;
-  const name = named[0] || sourceMarket?.n?.split(' / ')[0] || listedMarket?.n || base;
+  const providerName=[item.underlyingName,item.baseAssetName].find(value=>
+    typeof value==='string'&&value.trim()&&value.trim().length<=160&&!/[\u0000-\u001f\u007f]/u.test(value)&&value.trim()!==base);
+  const name = providerName?.trim() || listedMarket?.n || named[0] || sourceMarket?.n?.split(' / ')[0] || base;
   const tick = item.filters?.find(filter=>filter.filterType==='PRICE_FILTER')?.tickSize;
   const digits = typeof tick === 'string' ? (tick.split('.')[1] || '').replace(/0+$/,'').length : item.pricePrecision;
   const aliases = [base,base+quote,...named,...(contract && listedMarket ? [listedMarket.s,listedMarket.n] : [])];
@@ -25049,7 +25055,7 @@ const WATCH_REF_CREATE="<svg aria-hidden=\"true\" width=\"18\" height=\"18\" vie
 const WATCH_REF_TRASH="<svg aria-hidden=\"true\" width=\"17\" height=\"17\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"> <polyline points=\"3 6 5 6 21 6\"/> <path d=\"M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2\"/> <path d=\"M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6\"/> <line x1=\"10\" y1=\"11\" x2=\"10\" y2=\"17\"/> <line x1=\"14\" y1=\"11\" x2=\"14\" y2=\"17\"/> </svg>";
 const watchPeriods=[['30','30 dk'],['4','4 saat'],['D','Gün'],['W','Hafta']];
 const watchInterval={30:1800e3,4:14400e3,D:86400e3,W:604800e3};
-let watchListEdit=null, watchDeleteMode=false, watchSymbolPicker=null, watchDecisionTab='overview', watchDecisionMode='price';
+let watchListEdit=null, watchSymbolPicker=null, watchDecisionTab='overview', watchDecisionMode='price';
 function watchActiveList() {
   return state.favLists.find(list=>list.id===state.watchActiveId) || (state.watchActiveId==='all' ? null : state.favLists[0]) || null;
 }
@@ -25074,22 +25080,19 @@ function watchListMenu() {
       ${unit(id,'alarm','Listedeki paritelere alarm kur',watchIcon('M12 3a6 6 0 0 0-6 6v4l-2 3h16l-2-3V9a6 6 0 0 0-6-6Zm-2 16h4'))}
       ${unit(id,'rename','Liste adını düzenle',watchIcon('m4 16 12-12 4 4L8 20H4zM14 6l4 4'))}
       ${unit(id,'section','Listeye bölüm ekle',watchAddIcon)}
-      ${unit(id,'delete','Listeyi sil',watchTrash,watchDeleteMode?'style="color:var(--down)"':'')}
+      ${unit(id,'delete','Listeyi sil',watchTrash,'aria-haspopup="dialog" aria-expanded="false"')}
     </div>`;
   }).join('');
   let edit='';
-  if (watchListEdit) {
+  if (watchListEdit && watchListEdit.type!=='delete') {
     const {type,list}=watchListEdit;
-    if (type==='delete') edit=`<div class="wl-ref-form wl-ref-confirm"><span>${esc(list.name)} silinsin mi?</span>${watchRefButton('confirm','Onayla ve sil','Onayla ve Sil')}${watchRefButton('cancel','Vazgeç','×')}</div>`;
-    else {
-      const label={create:'Yeni boş liste',rename:'Liste adını düzenle',section:'Yeni bölüm'}[type];
-      edit=`<form id="wlRefEdit" class="wl-ref-form"><input id="wlRefName" class="inp" type="text" maxlength="32" required placeholder="${label}" aria-label="${label}" value="${type==='rename'?esc(list.name):''}"><button class="btn solid wl-ref-primary" type="submit">${type==='create'?'Oluştur':'Kaydet'}</button>${watchRefButton('cancel','Vazgeç','×')}</form>`;
-    }
+    const label={create:'Yeni boş liste',rename:'Liste adını düzenle',section:'Yeni bölüm'}[type];
+    edit=`<form id="wlRefEdit" class="wl-ref-form"><input id="wlRefName" class="inp" type="text" maxlength="32" required placeholder="${label}" aria-label="${label}" value="${type==='rename'?esc(list.name):''}"><button class="btn solid wl-ref-primary" type="submit">${type==='create'?'Oluştur':'Kaydet'}</button>${watchRefButton('cancel','Vazgeç','×')}</form>`;
   }
   return watchRefHead('İzleme Listeleri')+(rows||'<p class="wl-note">Kayıtlı liste yok.</p>')+edit+
     '<div class="wl-ref-footer">'+watchRefButton('import','Listeyi Al',WATCH_REF_FOLDER+'<span>Listeyi Al</span>','')+
     watchRefButton('create','Liste ekle',WATCH_REF_CREATE)+
-    watchRefButton('delete-mode','Liste sil',WATCH_REF_TRASH,'aria-pressed="'+watchDeleteMode+'"')+'</div>';
+    (active?unit(active.id,'delete-footer','Seçili listeyi sil',WATCH_REF_TRASH,'aria-haspopup="dialog" aria-expanded="false"'):'')+'</div>';
 }
 function watchImportMenu(){
   const draft=watchListEdit,target=draft.targetId&&state.favLists.find(l=>l.id===draft.targetId),api=window.PusulaWatchlistImport;
@@ -25481,14 +25484,52 @@ function applyWatchListEdit(name) {
     const sections=state.watchSections ||= {};
     (sections[list.id] ||= []).push({name,offset:list.pairs.length});
   } else if (type==='delete') {
-    state.favLists=state.favLists.filter(entry=>entry!==list);
-    state.wlHiddenLists=state.wlHiddenLists.filter(id=>id!==list.id);
-    delete state.wlSort[list.id];
-    if (state.watchSections) delete state.watchSections[list.id];
-    if (state.watchActiveId===list.id) state.watchActiveId=null;
+    if (accountWorkspace.viewer()) { toast('Bu cihazda izleme listesi değiştirilemiyor.'); return; }
+    const before={favLists:state.favLists,wlHiddenLists:state.wlHiddenLists,wlSort:state.wlSort,watchSections:state.watchSections,watchActiveId:state.watchActiveId};
+    const id=list.id;
+    if(!before.favLists.some(entry=>entry.id===id)){watchListEdit=null;watchRefreshMenu();return;}
+    state.favLists=before.favLists.filter(entry=>entry.id!==id);
+    state.wlHiddenLists=before.wlHiddenLists.filter(key=>key!==id);
+    state.wlSort={...before.wlSort};delete state.wlSort[id];
+    state.watchSections={...before.watchSections};delete state.watchSections[id];
+    if(state.watchActiveId===id)state.watchActiveId=state.favLists[0]?.id||null;
+    if(!saveState()){Object.assign(state,before);toast('Liste silinemedi; mevcut listeler korundu.');return;}
+    watchListEdit=null;renderFavBar();renderWatchlist();watchRefreshMenu();refreshWlMetrics();
+    toast('“'+list.name+'” listesi silindi.');return;
   }
   watchListEdit=null;
   saveState(); renderFavBar(); renderWatchlist(); watchRefreshMenu();
+}
+function closeWatchDeletePopup(restoreFocus=false){
+  if(watchListEdit?.type!=='delete')return;
+  const button=watchListEdit.trigger;
+  $('#wlDeletePopup')?.remove();
+  button?.setAttribute('aria-expanded','false');
+  watchListEdit=null;
+  if(restoreFocus)button?.focus({preventScroll:true});
+}
+function positionWatchDeletePopup(){
+  const popup=$('#wlDeletePopup'), button=watchListEdit?.trigger;
+  if(!popup||!button?.isConnected)return;
+  const row=button.getBoundingClientRect(), menu=wlDD.getBoundingClientRect();
+  if(row.bottom<=menu.top||row.top>=menu.bottom){closeWatchDeletePopup();return;}
+  const bounds=popup.getBoundingClientRect(), gap=6;
+  const above=row.top-bounds.height-gap;
+  const fallback=Math.min(row.bottom+gap,innerHeight-bounds.height-gap);
+  popup.style.top=Math.max(gap,above>=gap?above:fallback)+'px';
+  popup.style.left=Math.max(gap,Math.min(innerWidth-bounds.width-gap,row.right-bounds.width))+'px';
+}
+function openWatchDeletePopup(button,list){
+  closeWatchDeletePopup();
+  watchListEdit={type:'delete',list,trigger:button};
+  const yes=watchRefButton('confirm','Evet','Evet','data-watch-id="'+esc(list.id)+'"');
+  const no=watchRefButton('cancel','Hayır','Hayır');
+  wlDD.insertAdjacentHTML('beforeend','<div id="wlDeletePopup" class="wl-ref-form wl-ref-confirm wl-delete-pop" popover="manual" role="dialog" aria-labelledby="wlDeleteTitle" aria-describedby="wlDeleteDescription"><strong id="wlDeleteTitle">Onayla</strong><span id="wlDeleteDescription">'+esc(list.name)+' silinsin mi?</span>'+yes+no+'</div>');
+  const popup=$('#wlDeletePopup');
+  popup.showPopover();
+  button.setAttribute('aria-expanded','true');
+  positionWatchDeletePopup();
+  popup.querySelector('[data-watch-action=cancel]')?.focus({preventScroll:true});
 }
 function dispatchWatchRefAction(event) {
   const button=event.target.closest('[data-watch-action]');
@@ -25512,12 +25553,22 @@ function dispatchWatchRefAction(event) {
     saveState(); wlCloseDD(); renderWatchlist(); refreshWlMetrics(); return;
   }
   if (action==='start-list') { wlOpenDD('lists',$('#wlBtnLists')); watchListEdit={type:'create'}; watchRefreshMenu(true); return; }
-  if (action==='delete-mode') { watchDeleteMode=!watchDeleteMode; if (!watchDeleteMode) watchListEdit=null; watchRefreshMenu(); return; }
-  if (action==='create' || (list && ['rename','section','delete'].includes(action))) {
-    watchListEdit={type:action,list}; watchRefreshMenu(action!=='delete'); return;
+  if ((action==='delete'||action==='delete-footer')&&list) {
+    if (accountWorkspace.viewer()) { toast('Bu cihazda izleme listesi değiştirilemiyor.'); return; }
+    openWatchDeletePopup(button,list);
+    return;
   }
-  if (action==='confirm') { applyWatchListEdit(''); return; }
-  if (action==='cancel') { watchListEdit?.controller?.abort();watchListEdit=null; watchRefreshMenu(); return; }
+  if (action==='create' || (list && ['rename','section'].includes(action))) {
+    watchListEdit={type:action,list};watchRefreshMenu(true);return;
+  }
+  if (action==='confirm') {
+    if(watchListEdit?.type==='delete'&&list?.id===watchListEdit.list?.id)applyWatchListEdit('');
+    return;
+  }
+  if (action==='cancel') {
+    if(watchListEdit?.type==='delete'){closeWatchDeletePopup(true);return;}
+    watchListEdit?.controller?.abort();watchListEdit=null;watchRefreshMenu();return;
+  }
   if (action==='quick') { watchAddPair(resolveSym(button.dataset.watchSymbol)); return; }
   if (action==='tab' || action==='mode') {
     if (action==='tab') watchDecisionTab=button.dataset.watchView;
@@ -25579,6 +25630,8 @@ const watchOverlayObserver=new ResizeObserver(positionWatchOverlay);
 watchOverlayObserver.observe($('#card-watch'));
 watchOverlayObserver.observe(wlDD);
 window.addEventListener('resize',positionWatchOverlay);
+window.addEventListener('resize',positionWatchDeletePopup);
+wlDD.addEventListener('scroll',positionWatchDeletePopup,{passive:true});
 function wlOpenDD(kind, btn, fromExternalAnchor=false) {
   if (!fromExternalAnchor && !wlDD.classList.contains('hidden') && wlDDKind===kind) { wlCloseDD(); return; }
   closeAllPops();
@@ -25600,13 +25653,14 @@ function wlCloseDD() {
   watchListEdit?.controller?.abort();
   if (wlDDKind === null) return;
   finishWatchColumnDrag();
+  closeWatchDeletePopup();
   wlDD.classList.add('hidden');
   wlDD.classList.remove('wl-anchored-pop');
   wlDDAnchorEl = null;
   $('#card-watch').classList.remove('watch-menu-open');
   wlDDKind = null;
   watchSymbolPicker?.clear(); watchSymbolPicker=null;
-  watchListEdit=null; watchDeleteMode=false;
+  watchListEdit=null;
   wlMenuButtons.forEach(button => button.setAttribute('aria-expanded', 'false'));
 }
 function wlRefreshBadges() {
@@ -25652,6 +25706,7 @@ wlDD.addEventListener('submit',event=>{
 });
 document.addEventListener('keydown',event=>{
   if (event.key==='Escape' && wlDDKind && !event.defaultPrevented) {
+    if(watchListEdit?.type==='delete'){event.preventDefault();closeWatchDeletePopup(true);return;}
     const trigger=wlMenuButtons.find(button=>button.getAttribute('aria-expanded')==='true');
     wlCloseDD(); trigger?.focus();
   }
@@ -25713,6 +25768,14 @@ wlDD.addEventListener('change', (e) => {
   saveState(); renderWatchlist(); watchRefreshMenu(); scanWatchlistSignals(true);
 });
 
+function watchBinancePairName(market){
+  if(!isBinanceMarket(market))return '';
+  const name=String(market.n||'').split(' / ')[0].trim();
+  const listed=market.base&&['abd','cin','avrupa','japonya'].includes(market.c)?BYS[market.base]:null;
+  const alias=market.base&&Object.hasOwn(binanceSearchNames,market.base)?binanceSearchNames[market.base][0]:'';
+  if(listed?.src==='yf'&&listed.c===market.c&&(name===alias||name===market.base))return listed.n;
+  return !name||[market.s,market.id,market.base,market.s+' (Binance)'].some(code=>code===name)?'':name;
+}
 function renderWatchlist() {
   if (wlDrag) { wlDrag.refresh=true; return; }
   setTimeout(() => { if (typeof window.pcRefreshRadarStars === 'function') window.pcRefreshRadarStars(); }, 0);
@@ -25754,12 +25817,12 @@ function renderWatchlist() {
       html += `<tr class="pair-row${isCur?' cur':''}"${isCur?' aria-current="true"':''} data-wsym="${esc(sObj.s)}" data-wlist="${esc(fl.id)}" data-wpair="${esc(sym)}">`;
       for (const c of cols) {
         if (c.id === 'sym') {
-          const disp=esc(sObj.s);
+          const disp=esc(sObj.s), fullName=watchBinancePairName(sObj);
           const change=getWlVal(sObj.s,'pct');
           const grip = pairs.length>1 ? `<button type="button" class="wl-grip"
             title="Sürükleyin veya yukarı/aşağı ok tuşlarını kullanın"
             aria-label="${esc(sObj.s)} sırasını değiştir"><span aria-hidden="true">⠿</span></button>` : '';
-          html += `<td class="sym-td"><span class="wl-pair-label">${grip}<i class="wl-bar ${change==null?'':change>=0?'up':'down'}" aria-hidden="true"></i><span>${disp}</span>${isCur?'<span class="wl-current-mark" title="Grafikte açık" role="img" aria-label="Grafikte açık"></span>':''}</span></td>`;
+          html += `<td class="sym-td"><span class="wl-pair-label">${grip}<i class="wl-bar ${change==null?'':change>=0?'up':'down'}" aria-hidden="true"></i><span class="wl-pair-code"${fullName?' title="'+esc(fullName)+'"':''}>${disp}</span>${isCur?'<span class="wl-current-mark" title="Grafikte açık" role="img" aria-label="Grafikte açık"></span>':''}</span></td>`;
         } else if (c.id === 'sig') {
           const pill = !g ? '<span style="color:var(--muted)">--</span>' : g.side==='AL' ? '<span class="sig-pill al">AL</span>' : g.side==='SAT' ? '<span class="sig-pill sat">SAT</span>' : `<span class="sig-pill mix">${g.b}A/${g.s}S</span>`;
           html += `<td style="text-align:center" title="${esc(g?g.tip:curTf.k)}">${pill}</td>`;

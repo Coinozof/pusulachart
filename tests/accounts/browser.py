@@ -48,6 +48,7 @@ def instrument_chart(page, alarm_fixture=False, mtf_fixture=False, radar_visual_
     marker = "accountWorkspace.canApplyAutomatically(()=>"
     index = source.index(marker)
     helpers = """window.workspaceTest={state,account:()=>accountProfile,saveState,
+      binanceEntry,regSym,renderWatchlist,
       writeChartPreset,chartPresetKey,capturePreset,readChartPresets,CHART_STATE_STORAGE,
       archiveBacktest,sealBacktestReport,readBacktestArchive,backtestReportFormat,backtestEngineVersion,setDockPanel,sharedDashboardRows,activeTimeframe:()=>curTf.k};
 """
@@ -2475,6 +2476,86 @@ def czf_oto_test_manual_start(browser, devices):
     print('PASS Oto Test starts only on its separate button, reuses data, returns 255 runs and never saves settings')
 
 
+def watchlist_binance_pair_names(browser):
+    page=browser.new_page(viewport={"width":1366,"height":900},locale="tr-TR",service_workers="block")
+    page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
+    page.route_web_socket("**/*",lambda ws:None)
+    instrument_chart(page)
+    page.goto(URL)
+    page.evaluate("""() => {
+      const {state,binanceEntry,regSym,renderWatchlist}=workspaceTest;
+      const market=(base,underlyingType='COIN',extra={})=>regSym(binanceEntry({
+        baseAsset:base,symbol:base+'USDT',quoteAsset:'USDT',contractType:'PERPETUAL',
+        status:'TRADING',underlyingType,...extra},'bnf')).s;
+      state.favLists=[{id:'names',name:'Ad kontrolü',pairs:[
+        market('AAPL','EQUITY'),market('TEST','COIN',{baseAssetName:'Örnek Varlık'}),market('NOEXACTNAME')
+      ]}];state.watchActiveId='names';
+      if(document.querySelector('#rightPanel').classList.contains('hidden')) document.querySelector('#btnWatch').click();
+      renderWatchlist();
+    }""")
+    codes=page.locator("#wlBody .wl-pair-code")
+    expect(codes.nth(0)).to_have_text("AAPLUSDT.P")
+    expect(codes.nth(0)).to_have_attribute("title","Apple Inc.")
+    expect(codes.nth(1)).to_have_attribute("title","Örnek Varlık")
+    assert codes.nth(2).get_attribute("title") is None
+    page.close()
+    print("PASS watchlist shows verified Binance underlying names without guessing unknown names")
+
+
+def watchlist_delete_popup(browser,devices):
+    for phone in (False, True):
+        opts=devices["iPhone 13"] if phone else {"viewport":{"width":1366,"height":900}}
+        page=browser.new_page(**opts,locale="tr-TR",service_workers="block")
+        page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
+        page.route_web_socket("**/*",lambda ws:None)
+        instrument_chart(page)
+        page.goto(URL)
+        page.evaluate("""() => {
+          const st=workspaceTest.state;
+          st.favLists=Array.from({length:17},(_,i)=>({id:'fixture_'+i,name:'Deneme '+i,pairs:[]}));
+          st.watchActiveId='fixture_0';
+          if(document.querySelector('#rightPanel').classList.contains('hidden')) document.querySelector('#btnWatch').click();
+          document.querySelector('#wlBtnLists').click();
+        }""")
+        menu=page.locator("#wlDD")
+        row=menu.locator('[data-watch-action=delete][data-watch-id=fixture_0]')
+        menu.evaluate("(e)=>Promise.allSettled(e.getAnimations().map(a=>a.finished))")
+        before=menu.evaluate("(e)=>e.scrollTop")
+        rect=row.bounding_box()
+        row.tap() if phone else row.click()
+        box=menu.locator(".wl-ref-confirm")
+        expect(box).to_contain_text("Deneme 0")
+        expect(box).to_have_attribute("role","dialog")
+        expect(row).to_have_attribute("aria-expanded","true")
+        expect(box.get_by_role("button",name="Hayır")).to_be_focused()
+        assert before==menu.evaluate("(e)=>e.scrollTop")
+        assert all(abs(row.bounding_box()[key]-rect[key])<=1 for key in rect),(phone,rect,row.bounding_box())
+        assert box.evaluate("(e)=>{const b=e.getBoundingClientRect();return b.top>=0&&b.bottom<=innerHeight&&b.left>=0&&b.right<=innerWidth}")
+        upper=menu.locator('[data-watch-action=delete][data-watch-id=fixture_4]')
+        upper.click()
+        expect(box).to_contain_text("Deneme 4")
+        assert box.bounding_box()["y"]+box.bounding_box()["height"]<=upper.bounding_box()["y"]+1
+        page.keyboard.press("Escape")
+        expect(box).to_have_count(0)
+        row.click()
+        assert page.evaluate("workspaceTest.state.favLists.length")==17
+        box.get_by_role("button",name="Hayır").click()
+        expect(box).to_have_count(0)
+        row.click()
+        box.get_by_role("button",name="Evet").click()
+        expect(row).to_have_count(0)
+        assert page.evaluate("workspaceTest.state.favLists.length")==16
+        assert page.evaluate("workspaceTest.state.watchActiveId")=="fixture_1"
+        menu.get_by_role("button",name="Seçili listeyi sil").click()
+        expect(box).to_contain_text("Deneme 1")
+        box.get_by_role("button",name="Hayır").click()
+        page.reload()
+        assert page.evaluate("workspaceTest.state.favLists.length")==16
+        assert page.evaluate("workspaceTest.state.favLists[0].id")=="fixture_1"
+        page.close()
+    print("PASS anchored popup confirmation, cancel, exact watchlist deletion and reload on desktop and phone")
+
+
 def watchlist_provider_import(browser,devices):
     for mode in ("binance","cap","file"):
         phone=mode=="cap"
@@ -2681,6 +2762,8 @@ def run(browser, devices):
     czf_oto_test_manual_start(browser, devices)
     czf_phone_management(browser, devices)
     external_watchlist_import(browser, devices)
+    watchlist_delete_popup(browser, devices)
+    watchlist_binance_pair_names(browser)
     watchlist_provider_import(browser, devices)
     watchlist_all_usdm_roundtrip(browser)
     custom_timeframe_persistence(browser, devices)
