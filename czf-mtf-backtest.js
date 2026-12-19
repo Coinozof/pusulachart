@@ -263,15 +263,41 @@ function strictHours(raw,from,to,step=H){
   throw Error('Geçersiz veya kapanmamış Binance mumu.');
  const bars=normalize(raw);validate(bars,from,to,step);return bars;
 }
+// The six CZF AVWAP requests are all shifted by one source candle. Give
+// only those requests a clock slot for an unfinished higher candle so that
+// [1] refers to the same confirmed source bar in fresh scans and replay.
+// This separate series never feeds chart OHLCV, other security calls or fills.
+const czfOffsetTicker='PUSULA:CZF_AVWAP_CLOSED';
+const czfOffsetRequests={
+  av3HtfHighest:'av3HtfHigh(ma3_len)',av3HtfLowest:'av3HtfLow(ma3_len)',
+  av3HtfHighest2:'av3HtfHigh(ma2_len)',av3HtfLowest2:'av3HtfLow(ma2_len)',
+  av3HtfBarLow:'low[1]',av3HtfBarHigh:'high[1]'
+};
+function czfOffsetSource(code){
+ for(const [key,expr] of Object.entries(czfOffsetRequests)){
+  const call=key+' = request.security(syminfo.tickerid, av3HtfTf, '+expr+
+    ', gaps = barmerge.gaps_off, lookahead = barmerge.lookahead_on)';
+  if(!code.includes(call))throw Error('CZF MTF: kapanmış üst zaman isteği tanınmadı: '+key);
+  code=code.replace(call,call.replace('syminfo.tickerid',"'"+czfOffsetTicker+"'"));
+ }
+ return code;
+}
+function czfOffsetBars(higher,lastChartOpen,duration){
+ const t=higher.at(-1)?.closeTime;
+ if(!Number.isFinite(t)||!Number.isFinite(lastChartOpen)||t>lastChartOpen)return higher;
+ return [...higher,{t,closeTime:t+duration,confirmed:false,o:NaN,h:NaN,l:NaN,c:NaN,v:NaN}];
+}
 async function indicatorHistory(bars,{pine,code,pair,signal,rules,aux}){
  const {chart,upper}=timeframe(rules),step=candleSpec(rules).step,upperTf=upper>=24?(upper/24)+'D':String(Math.round(upper*60));
  const f4=aggregate(bars,chart,step),four=f4.map(chartBar),higher=aggregate(bars,upper,step).map(chartBar),daily=aggregate(bars,24,step).map(chartBar);
- const sym='BINANCE:'+pair+'.P';
+ const sym='BINANCE:'+pair+'.P',offsets=czfOffsetBars(higher,four.at(-1)?.t,Math.round(upper*H));
+ const isUpper=tf=>tf===upperTf||tf===String(Math.round(upper*60))||(upper===24&&tf==='D');
  signal?.throwIfAborted();
  const opts={tf:chart===24?'1D':String(Math.round(chart*60)),sym,lastConfirmed:true,compatV6:true,
   inputs:{'VWAP · Üst Zaman Dilimi / Üst zaman dilimi':upperTf},
-  ext:(ticker,tf)=>ticker!==sym?[]:(tf===upperTf||tf===String(Math.round(upper*60))||(upper===24&&tf==='D'))?higher:['D','1D','1440'].includes(tf)?daily:[]};
- const out=await (pine.runPaced||pine.run)(code,four,opts);
+  ext:(ticker,tf)=>ticker===czfOffsetTicker?(isUpper(tf)?offsets:[]):
+   ticker!==sym?[]:isUpper(tf)?higher:['D','1D','1440'].includes(tf)?daily:[]};
+ const out=await (pine.runPaced||pine.run)(czfOffsetSource(code),four,opts);
  signal?.throwIfAborted();
  if(out?.err)throw Error('CZF MTF gösterge hesabı başarısız: '+out.err);
  const read=title=>{

@@ -128,3 +128,44 @@ test('CZF 30 minute favorite uses native 30m candles and valid higher-time input
  const bad=tail.slice();bad[0]=[...bad[0].slice(0,6),bad[0][0]+B.H-1];
  await assert.rejects(()=>B.signal12(bad,end,{pair:'BTCUSDT',pine:{run:ctx.PusulaPine.run},code,rules}),/kapanmamış/);
 });
+
+test('partial 12h bucket never changes the confirmed AVWAP, entry, or exit between replay and a fresh scan',async()=>{
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8'),ctx=vm.createContext({});
+ vm.runInContext(html.match(/<script id="pineEngineSource">([\s\S]*?)<\/script>/)[1],ctx);
+ const code=ctx.PINE_CATALOG.find(i=>i.id==='p_czf_vwap_mtf').code, pine={run:ctx.PusulaPine.run};
+ const H=B.H, from=Date.UTC(2026,10,25), first=from-B.WARM12, to=from+8*24*H;
+ const raw=Array.from({length:(to-first)/H},(_,i)=>{
+  const t=first+i*H,p=100+7*Math.sin(i/61)+3*Math.cos(i/17)+2*Math.sin(i/6)+i/90;
+  return [t,p-.2,p+.9,p-.8,p,75+i%21,t+H-1];
+ });
+ const opts={from,to,pair:'SOLUSDT',pine,code,rules:{chart:4,upper:12}};
+ const frames=(await B.prepareBacktest(raw,opts)).history;
+ const signature=r=>[r.lo3,r.hi3,r.lows,r.highs,r.buy,r.sell];
+ const get=at=>frames.findIndex(b=>b.t===at);
+ for(const day of [1,5])for(const slot of [4,8,12]){
+  const t=from+(day*24+slot)*H,i=get(t);
+  const cut=raw.filter(r=>r[0]>=t-B.WARM12&&r[0]<t);
+  const seen={};
+  const scan=await B.signal12(cut,t,{...opts,pine:{run:(src,chart,opt)=>{
+   seen.closed=opt.ext('BINANCE:SOLUSDT.P','720');
+   seen.offset=opt.ext('PUSULA:CZF_AVWAP_CLOSED','720');
+   return pine.run(src,chart,opt);
+  }}});
+  assert.ok(seen.closed.every(bar=>bar.confirmed&&bar.closeTime<=t));
+  assert.equal(seen.offset.length,seen.closed.length+(slot===12?0:1));
+  if(slot!==12){
+   const last=seen.offset.at(-1);
+   assert.equal(last.t,seen.closed.at(-1).closeTime);
+   assert.equal(last.confirmed,false);
+   assert.ok([last.o,last.h,last.l,last.c,last.v].every(Number.isNaN));
+  }
+  assert.deepEqual(signature(scan.fourHistory.at(-1)),signature(frames[i]),'4h close '+new Date(t).toISOString());
+  assert.deepEqual({side:scan.side,rule:scan.rule},(()=>{const r=B.entryRule(frames[i-1],frames[i],opts.rules);
+   return {side:r?.side||0,rule:r?.rule||null};})());
+  for(const pos of [{side:1,rule:'line',line:2},{side:-1,rule:'signal'}])
+   assert.equal(B.exitRule(pos,...scan.fourHistory.slice(-2)),B.exitRule(pos,frames[i-1],frames[i]));
+ }
+ const cut=from+5*24*H+8*H, changed=raw.map(r=>r[0]<cut?r:[r[0],2000,2200,1900,2100,1000000,r[6]]);
+ const alternate=(await B.prepareBacktest(changed,opts)).history;
+ assert.deepEqual(alternate.filter(r=>r.t<=cut).map(signature),frames.filter(r=>r.t<=cut).map(signature));
+});
