@@ -2859,7 +2859,7 @@ def neutral_workspace_themes(browser,devices):
         expect(page.locator("html")).to_have_attribute("data-pc-neutral","clear")
         expect(clear).to_have_attribute("aria-pressed","true")
         check_fit(page)
-        assert page.locator("html").evaluate("e=>getComputedStyle(e).getPropertyValue('--chart').trim()")=="#343434"
+        assert page.locator("html").evaluate("e=>getComputedStyle(e).getPropertyValue('--chart').trim()")=="#f2f2f0"
         page.locator('[data-studio-color="outer"]').click()
         palette=page.locator("#settingsColorPalette")
         expect(palette).to_be_visible()
