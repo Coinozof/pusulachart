@@ -2350,6 +2350,65 @@ def radar_card_visual_states(browser, devices):
     print('PASS every bot: shared disclosure styling and centered live/idle radar on desktop and phone')
 
 
+def czf_phone_management(browser, devices):
+    phone=browser.new_page(**devices["iPhone 13"],locale="tr-TR")
+    phone.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
+    phone.route_web_socket("**/*",lambda ws:None)
+    script_paths=Path(__file__).resolve().parents[2]
+    raw=(script_paths/"index.html").read_text()
+    anchor="  window.pcSyncDesktopBotRows=syncDesktopBotRows;"
+    assert raw.count(anchor)==1
+    fixture=""";window.cfzPhoneFixture=()=>{
+      accountProfile={id:'isolated-phone-fixture'};
+      accountWorkspace.signedWorkspace=()=>true;
+      accountWorkspace.viewer=()=>true;
+      const row=document.getElementById('czfMtfRadarRow');
+      const make=(id,source,owner)=>({id,source,botTag:'CZF MTF',mobileOwner:owner,runDevice:source==='ai_sim_mobile'?'mobile':'desktop',
+        sym:'BTCUSDT.P',side:'LONG',tf:'4s',status:'open',entryAt:Date.now()-60000,entry:100,qty:1,value:100,testExchange:'bnf'});
+      window.phoneTest={running:()=>mobileCzf?.active===true,draining:()=>mobileCzf?.botDraining===true,
+        seed:()=>{state.journal.unshift(make('pc-fixture-desktop','ai_sim'),make('pc-fixture-other','ai_sim_mobile','other-device'),
+          make('pc-fixture-own','ai_sim_mobile',phoneKey()));
+          renderRadarOpenCounts();},
+        data:()=>state.journal.filter(r=>r.id?.startsWith('pc-fixture-')).map(r=>[r.id,r.status,r.exit]),
+        prefs:()=>readMobileCzfPrefs()};
+      syncDesktopBotRows();
+    };"""
+    html=raw.replace(anchor,anchor+fixture)
+    hook="accountWorkspace.canApplyAutomatically(()=>"
+    assert html.count(hook)==1
+    html=html.replace(hook,"window.openPhoneFixtureRadar=()=>setDockPanel('scan',true);\n"+hook)
+    phone.route(re.compile(r"^"+re.escape(URL)+r"(?:\?.*)?$"),lambda route:route.fulfill(status=200,content_type="text/html; charset=utf-8",body=html))
+    phone.goto(URL)
+    phone.evaluate("openPhoneFixtureRadar()")
+    czf=phone.locator("#czfMtfRadarRow")
+    expect(czf.locator('.radar-bot-kur')).to_be_disabled()
+    phone.evaluate('cfzPhoneFixture()')
+    expect(czf.locator('.radar-bot-kur')).to_be_enabled()
+    czf.locator('.radar-bot-kur').tap()
+    phone.wait_for_function('phoneTest.running()')
+    assert phone.evaluate('phoneTest.prefs().row.length')>4
+    expect(czf.locator('.radar-bot-stop')).to_be_enabled()
+    fresh=[False]
+    def phone_czf_book(route):
+        from time import time
+        quotes=[{"symbol":"BTCUSDT","bidPrice":"99","askPrice":"100","time":int(time()*1000)}] if fresh[0] else []
+        route.fulfill(json=quotes,headers={"access-control-allow-origin":"*"})
+    phone.route(re.compile(r"https://(fapi|www)\.binance\.com/fapi/v1/ticker/bookTicker"),phone_czf_book)
+    phone.evaluate('phoneTest.seed()')
+    czf.locator('.radar-bot-stop').tap()
+    phone.wait_for_function('phoneTest.draining()')
+    phone.on('dialog',lambda dialog:dialog.accept())
+    czf.locator('.radar-bot-clear').tap()
+    expect(czf.locator('.radar-bot-state')).to_contain_text('eksik işlemler açık kaldı')
+    assert all(r[1]=='open' for r in phone.evaluate('phoneTest.data()'))
+    fresh[0]=True
+    czf.locator('.radar-bot-clear').tap()
+    expect(czf.locator('.radar-bot-state')).to_contain_text('Telefon işlemleri kapandı')
+    assert phone.evaluate('phoneTest.data()')==[['pc-fixture-desktop','open',None],['pc-fixture-other','open',None],['pc-fixture-own','closed',99]]
+    phone.close()
+    print('PASS phone CZF controls: auth boundary, separate foreground run, drain, save, close only own with valid bid')
+
+
 def czf_oto_test_manual_start(browser, devices):
     for width in (320, 1366):
         options = {**devices["iPhone 13"],"viewport":{"width":width,"height":850}} if width < 768 else {"viewport":{"width":width,"height":850}}
@@ -2514,6 +2573,7 @@ def run(browser, devices):
     mobile_radar_card_actions(browser, devices)
     radar_card_visual_states(browser, devices)
     czf_oto_test_manual_start(browser, devices)
+    czf_phone_management(browser, devices)
     external_watchlist_import(browser, devices)
     custom_timeframe_persistence(browser, devices)
     radar_saved_bot_settings(browser)
