@@ -19,9 +19,9 @@ test('CSV identifies the symbol not prices, without changing unsupported source 
 test('large imports never silently trim, and opt-in split preserves all ordered symbols',()=>{
  const pairs=Array.from({length:27},(_,i)=>'ASSET'+i+'USDT.P');
  const d={pairs,sections:[{name:'İlk',offset:0},{name:'Son',offset:26}],unsupported:[]};
- assert.throws(()=>A.plan(d,'Kripto'),/en fazla 25/);
- assert.throws(()=>A.plan(d,'Kripto',{split:true,maxLists:1}),/yeterli boş/);
- const out=A.plan(d,'Kripto',{split:true,names:['Kripto 1/2']});
+ assert.throws(()=>A.plan(d,'Kripto',{maxPairs:25}),/en fazla 25/);
+ assert.throws(()=>A.plan(d,'Kripto',{split:true,maxPairs:25,maxLists:1}),/yeterli boş/);
+ const out=A.plan(d,'Kripto',{split:true,maxPairs:25,names:['Kripto 1/2']});
  assert.deepEqual(out.flatMap(x=>x.pairs),pairs);
  assert.deepEqual(out.map(x=>x.name),['Kripto 1/2 (2)','Kripto 2/2']);
  assert.deepEqual(out[1].sections,[{name:'İlk',offset:0},{name:'Son',offset:1}]);
@@ -31,4 +31,75 @@ test('a TradingView link selects a numeric public list ID, never a destination h
  assert.equal(A.tradingViewId('https://tr.tradingview.com/watchlists/12345678/?utm_source=test'),'12345678');
  assert.equal(A.tradingViewId('https://www.tradingview.com/watchlists/12345678'),'12345678');
  for(const url of ['http://tr.tradingview.com/watchlists/371/','https://fake-tradingview.com/watchlists/371/', 'https://tradingview.com.evil.invalid/watchlists/371/','https://tradingview.com/watchlists/371/extra','https://user@tradingview.com/watchlists/371/'])assert.equal(A.tradingViewId(url),null);
+});
+
+test('one import URL recognizes official catalogs and public HTTPS data files without accepting arbitrary web pages or local hosts',()=>{
+ assert.deepEqual(A.linkSource('https://www.binance.com/tr/markets/overview'),{key:'binance'});
+ assert.deepEqual(A.linkSource('https://www.binance.com/en/futures/BTCUSDT'),{key:'binance',pair:'BTCUSDT'});
+ assert.deepEqual(A.linkSource('https://coinmarketcap.com/tr/all/views/all/'),{key:'cap'});
+ assert.equal(A.linkSource('https://tr.tradingview.com/watchlists/21561897/').key,'tradingview');
+ assert.equal(A.linkSource('https://example.com/shared/symbols.CSV?export=1').key,'file');
+ for(const url of ['https://localhost/data.csv','https://127.0.0.1/data.csv','https://staging.lan/data.csv',
+   'https://[::1]/data.csv','http://data.example.com/x.txt','https://u:p@data.example.com/x.csv',
+   'https://binance.com.example.net/markets/overview','https://coinmarketcap.com/watchlist/abc',
+   'https://www.binance.com/en/my/watchlist','https://example.com/my/list'])
+  assert.equal(A.linkSource(url),null,url);
+});
+
+const instrument=(symbol,opts={})=>({symbol,baseAsset:symbol.replace(/USDT$/,''),status:'TRADING',contractType:'PERPETUAL',quoteAsset:'USDT',...opts});
+test('Binance catalog includes all active USD-M types and sorts by comparable futures quote volume',()=>{
+ const info={symbols:[instrument('BTCUSDT'),instrument('ETHUSDT'),instrument('OLDUSDT',{status:'BREAK'}),instrument('DELUSDT',{contractType:'CURRENT_QUARTER'}),instrument('SOLUSDC',{quoteAsset:'USDC'})]};
+ assert.deepEqual(A.binancePicks(info,[{symbol:'BTCUSDT',quoteVolume:'8'},{symbol:'ETHUSDT',quoteVolume:'9'},{symbol:'OLDUSDT',quoteVolume:'1000'}]),['ETHUSDT.P','BTCUSDT.P','DELUSDT','SOLUSDC.P']);
+ assert.deepEqual(A.binancePicks(info,null,25,'BTCUSDT'),['BTCUSDT.P']);
+ assert.deepEqual(A.binancePicks(info,null,25,'OLDUSDT'),[]);
+});
+test('CoinMarketCap rank is preserved, unlisted coins and ambiguous symbols are not guessed',()=>{
+ const info={symbols:['ETHUSDT','BTCUSDT','ALTUSDT','1000PEPEUSDT'].map(x=>instrument(x))};
+ assert.deepEqual(A.capPicks(info,[{symbol:'ETH'},{symbol:'MISS'},{symbol:'ALT'},{symbol:'PEPE'},{symbol:'ALT'},{symbol:'BTC'}]),['ETHUSDT.P','BTCUSDT.P']);
+});
+test('public export must be a bounded real CSV or TXT response',async()=>{
+ assert.equal(await A.fileText(new Response('symbol\nBINANCE:BTCUSDT.P',{headers:{'content-type':'text/csv'}})),'symbol\nBINANCE:BTCUSDT.P');
+ await assert.rejects(A.fileText(new Response('<html>login</html>',{headers:{'content-type':'text/html'}})),/doğrudan/);
+ await assert.rejects(A.fileText(new Response('x'.repeat(A.limit+1))),/250 KB/);
+});
+
+
+test('50-symbol groups are unlimited, named sequentially, and preserve every active cross-currency contract',()=>{
+ const raw={symbols:Array.from({length:828},(_,i)=>instrument('T'+i+'USDT'))};
+ raw.symbols[3]=instrument('牛来USDT');
+ raw.symbols[7]=instrument('BTCUSD1',{quoteAsset:'USD1'});
+ raw.symbols[11]=instrument('ETHBTC',{quoteAsset:'BTC'});
+ const volumes=[{symbol:'T0USDT',quoteVolume:'1000'},{symbol:'ETHBTC',quoteVolume:'1',lastPrice:'0.05'},
+  {symbol:'BTCUSDT',lastPrice:'40000'},{symbol:'BTCUSD1',quoteVolume:'900000'}];
+ const picks=A.binancePicks(raw,volumes);
+ assert.deepEqual(picks.slice(0,2),['ETHBTC.P','T0USDT.P']);
+ const parsed=A.parse(picks.map(x=>'BINANCE:'+x).join('\n'));
+ assert.equal(parsed.unsupported.length,0);assert.equal(parsed.pairs.length,828);
+ const groups=A.plan(parsed,'Kripto',{split:true,series:true,names:['Kripto 1','Reading List']});
+ assert.equal(groups.length,17);assert.equal(groups[0].name,'Kripto 2');
+ assert.equal(groups.at(-1).pairs.length,28);assert.deepEqual(groups.flatMap(x=>x.pairs),picks);
+ assert.throws(()=>A.plan(parsed,'Kripto',{split:false}),/en fazla 50/);
+});
+
+test('the six ranking choices keep missing metrics last instead of eliminating contracts',()=>{
+ const symbols=[instrument('AAA2USDT',{onboardDate:10}),instrument('AAA10USDT',{onboardDate:20}),instrument('ZUSDT')];
+ const catalog={symbols},tickers=[{symbol:'AAA2USDT',openPrice:'100',highPrice:'102',lowPrice:'100'},
+  {symbol:'AAA10USDT',openPrice:'100',highPrice:'140',lowPrice:'100'}];
+ assert.equal(Object.keys(A.sortLabels).length,6);
+ assert.deepEqual(A.usdMRanks(catalog,tickers,'alphabet').pairs,['AAA2USDT.P','AAA10USDT.P','ZUSDT.P']);
+ assert.deepEqual(A.usdMRanks(catalog,tickers,'onboard').pairs,['AAA10USDT.P','AAA2USDT.P','ZUSDT.P']);
+ assert.deepEqual(A.usdMRanks(catalog,tickers,'volatility'),{pairs:['AAA10USDT.P','AAA2USDT.P','ZUSDT.P'],withoutScore:1});
+ const points=new Map([['AAA2USDT',-10],['AAA10USDT',0],['ZUSDT',9]]);
+ for(const mode of ['oi','cvd'])assert.deepEqual(A.usdMRanks(catalog,tickers,mode,points).pairs,['ZUSDT.P','AAA10USDT.P','AAA2USDT.P']);
+});
+
+test('open interest uses two complete adjacent snapshots and CVD compares two closed UTC daily net flows',()=>{
+ const day=86400000, at=Date.UTC(2026,11,19);
+ const historical=[{timestamp:at+day,sumOpenInterest:'200'}, {timestamp:at,sumOpenInterest:'120'},{timestamp:at-day,sumOpenInterest:'100'}];
+ assert.ok(Math.abs(A.dailyMetric(historical,'oi',at)-20)<1e-9);
+ assert.equal(A.dailyMetric(historical.slice(0,2),'oi',at),null);
+ assert.equal(A.dailyMetric([{timestamp:at-day,sumOpenInterest:'120'},{timestamp:at-3*day,sumOpenInterest:'100'}],'oi',at),null);
+ const k=(t,total,taker)=>[t,0,0,0,0,0,t+day-1,total,0,0,taker];
+ assert.equal(A.dailyMetric([k(at-2*day,100,30),k(at-day,100,60),k(at,100,100)],'cvd',at),150);
+ assert.equal(A.dailyMetric([k(at-2*day,100,50),k(at-day,100,60)],'cvd',at),null);
 });
