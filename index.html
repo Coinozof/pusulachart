@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612191038">
+<meta name="pusula-release" content="202612191116">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -5125,6 +5125,54 @@ header.top #studioData{display:none!important}
   #scanProWrap .condition-scan-head {grid-template-columns:36px minmax(0,1fr) 36px 36px}
   #scanProWrap .radar-bot-titleline .avwap-radar-state {font-size:10px;white-space:normal}
 }
+/* Phone Radar: keep one place to find every action, including actions
+   that are disabled on this device. Expanded form sections use normal flow. */
+@media(max-width:767px){
+ #scanProWrap .radar-bot .radar-bot-head:has(.radar-bot-backtest){
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 40px 40px;grid-template-rows:auto auto;gap:4px
+ }
+ #scanProWrap .radar-bot .radar-bot-titleline{grid-row:1;grid-column:1/-1;min-width:0}
+ #scanProWrap .radar-bot .radar-bot-titleline .radar-bot-name{min-width:0;overflow-wrap:anywhere}
+ #scanProWrap .radar-bot[data-readonly="true"] .radar-bot-tools :is(.radar-bot-notify,.radar-bot-reset){display:inline-grid}
+ #scanProWrap .radar-bot .radar-bot-head .radar-bot-action{
+  display:inline-flex;align-items:center;justify-content:center;grid-row:2;grid-column:auto;
+  width:100%;min-width:0;height:36px;min-height:36px;white-space:nowrap;padding:2px;font-size:11px;box-shadow:none
+ }
+ #scanProWrap .radar-bot[data-readonly="true"] .radar-bot-head .radar-bot-clear.radar-bot-compact{display:inline-flex}
+ #scanProWrap .radar-bot[data-readonly="true"] .radar-bot-head :is(.radar-bot-kur,.radar-bot-stop,.radar-bot-clear):disabled{
+  color:var(--radar-muted);background:var(--radar-ink);border-color:var(--radar-edge);opacity:.8
+ }
+ #scanProWrap .radar-bot:not([data-readonly="true"]):has(.radar-bot-body .sc-ai-perf-panel:not([hidden])) .radar-bot-config{grid-row:3}
+ #scanProWrap #czfMtfRadarRow.radar-bot .radar-bot-head{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto}
+ #scanProWrap #czfMtfRadarRow .radar-bot-titleline{flex-wrap:wrap}
+ #scanProWrap #czfMtfRadarRow.radar-bot .radar-bot-config{grid-row:3}
+ #scanProWrap #czfMtfRadarRow .czf-actions-top{
+  grid-row:2;grid-column:1;margin:0;width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 40px 40px;gap:4px
+ }
+ #scanProWrap #czfMtfRadarRow .czf-actions-top .radar-bot-action{
+  grid-row:auto;width:100%;max-width:none;min-width:0;min-height:36px;height:36px;font-size:11px;padding:2px;justify-content:center
+ }
+ #scanProWrap #czfMtfRadarRow .czf-actions-top .czf-action-label{display:inline}
+ #scanProWrap #czfMtfRadarRow .czf-actions-top .radar-bot-action:not(.radar-bot-compact)>svg{display:none}
+ #scanProWrap #czfMtfRadarRow[data-readonly="true"] .radar-bot-state:not(:empty){display:inline}
+ #scanProWrap #czfMtfRadarRow .radar-czf-pair-wrap:has(.radar-czf-suggestions:not([hidden])){grid-column:1/-1}
+ #scanProWrap #czfMtfRadarRow .radar-czf-suggestions{position:static;width:100%;box-sizing:border-box}
+}
+.czf-mobile-time-label{display:none}
+@media(max-width:540px){
+ #scanProWrap #czfMtfRadarRow .czf-desktop-time-label{display:none}
+ #scanProWrap #czfMtfRadarRow .czf-mobile-time-label{display:inline;white-space:nowrap}
+ #scanProWrap #czfMtfRadarRow :is(.czf-compact-extra,.czf-compact-dates){
+  position:static;grid-column:1/-1;min-width:0;z-index:auto;padding:6px
+ }
+ #scanProWrap #czfMtfRadarRow .radar-bot-config .czf-compact-extra .sel{width:100%;min-height:32px}
+ #scanProWrap #czfMtfRadarRow .czf-compact-dates .czf-date-chip{min-height:36px}
+ #scanProWrap #czfMtfRadarRow .czf-date-range{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:6px}
+ #scanProWrap #czfMtfRadarRow .czf-compact-dates .czf-date-chip input{font-size:16px}
+ #scanProWrap #czfMtfRadarRow .czf-mtf-form label:has([data-czf-leverage]){grid-template-columns:minmax(0,1fr) auto}
+ #scanProWrap #czfMtfRadarRow .czf-mtf-form input[type="range"]{grid-column:1/-1}
+}
+
 @media(prefers-reduced-transparency:reduce) {
  #scanProWrap :is(.radar-market-context,.condition-scan,.radar-bot) {background:#1c273a;backdrop-filter:none}
 }
@@ -10210,7 +10258,7 @@ function* paintPineSteps(ctx,out,X){
 <script src="./avwap3x-panel.js?v=9"></script>
 <script src="./czf-mtf-backtest.js?v=11"></script>
 <script src="./radar-trade-export.js?v=1"></script>
-<script src="./czf-mtf-row.js?v=13"></script>
+<script src="./czf-mtf-row.js?v=14"></script>
 <script src="./bootstrap-4h.js?v=2"></script>
 <script src="./radar-backtest.js?v=4"></script>
 <script src="./avwap3x-universe.js?v=1"></script>
@@ -43590,9 +43638,17 @@ export default {
       const running=active && !draining;
       const busy=botFlattening.has(key);
       row.dataset.readonly=String(!desktop);
-      row.querySelector('.radar-bot-kur').disabled=busy || running || draining;
-      row.querySelector('.radar-bot-stop').disabled=busy || !running;
-      row.querySelector('.radar-bot-clear').disabled=busy || (!desktopBotOpen(key).length && (!alarms.length || running));
+      row.querySelector('.radar-bot-kur').disabled=!desktop || busy || running || draining;
+      row.querySelector('.radar-bot-stop').disabled=!desktop || busy || !running;
+      row.querySelector('.radar-bot-clear').disabled=!desktop || busy || (!desktopBotOpen(key).length && (!alarms.length || running));
+      row.querySelector('.radar-bot-reset').disabled=!desktop;
+      if(key!=='CZF MTF')row.querySelector('.radar-bot-notify').disabled=!desktop;
+      for(const selector of ['.radar-bot-kur','.radar-bot-stop','.radar-bot-clear','.radar-bot-reset','.radar-bot-notify']){
+        const button=row.querySelector(selector);
+        const label=button?.getAttribute?.('aria-label')||button?.textContent?.trim();
+        if(!label)continue;
+        button.title=!desktop&&button.disabled ? label+' · Bilgisayardan yönetilir' : label;
+      }
       const status=row.querySelector('.radar-bot-state');
       status.dataset.phase=busy || draining?'draining':running?'active':'idle';
       if(key==='CZF MTF'){
@@ -43635,7 +43691,7 @@ export default {
         if(message&&message.textContent!==label)message.textContent=label;
       }
       const remote=!desktop && key==='AVWAP-3X' ? phaseNames[runtimeStates.desktop?.phase] : '';
-      status.textContent=key==='CZF MTF'?(botNotices.get(key)||''):!desktop?(remote ? 'Bilgisayar: '+remote : 'Bilgisayardan yönetilir'):busy?'Anlık fiyatlar alınıyor…':
+      status.textContent=key==='CZF MTF'?(botNotices.get(key)||(!desktop?'Bilgisayardan yönetilir':'')):!desktop?(remote ? 'Bilgisayar: '+remote : 'Bilgisayardan yönetilir'):busy?'Anlık fiyatlar alınıyor…':
         botNotices.get(key) || (draining?'Yeni giriş kapalı · açık işlemler izleniyor':running?'Çalışıyor':'Durdu');
     }
   }
@@ -43856,8 +43912,8 @@ export default {
             <label>Borsa <select class="sel radar-row-ex"></select></label>
             <label>Liste <select class="sel radar-row-list"></select></label>
             ${czfMtf?'<div class="radar-czf-pair-wrap"><label>Parite <input class="sel radar-czf-pair" placeholder="Ara…" maxlength="20" autocomplete="off" spellcheck="false"></label><div class="radar-czf-suggestions" aria-label="Binance USDⓈ-M parite eşleşmeleri" hidden></div></div>':''}
-            <label>${czfMtf?'Grafik Zaman':'Zaman'} <select class="sel radar-row-tf"></select></label>
-            ${czfMtf?`<label>Üst Zaman <select class="sel radar-row-upper"></select></label><button type="button" class="sc-ai-perf-btn czf-mobile-fold" data-czf-fold aria-expanded="false" aria-controls="czfMtfMobileFilters">Filtreler</button><div class="czf-compact-extra" id="czfMtfMobileFilters">${[['volume','Hacim'],['volatility','Oynaklık'],['oi','OI Değişimi'],['cvd','CVD'],['funding','Fonlama']].map(([k,label])=>'<label>'+label+' <select class="sel" data-czf-filter="'+k+'"><option value="0">Seçiniz</option>'+(k==='oi'?[1,3,5,10]:[2,3,5,10]).map(n=>'<option value="'+n+'">'+(k==='oi'?'+'+n+'%':'≥'+n+'×')+'</option>').join('')+'</select></label>').join('')}<label>Filtre Limiti <select class="sel radar-czf-scan-limit"><option value="25">25</option><option value="50">50</option><option value="75">75</option><option value="100" selected>100</option></select></label><label>Piyasa Değeri <select class="sel radar-czf-market-cap"><option value="0">Seçiniz</option><option value="80">İlk 80</option><option value="160">İlk 160</option><option value="240">İlk 240</option></select></label><label class="czf-limit-label">İşlem Sınırı <input aria-label="Aynı Anda Açılabilecek İşlem Sayısı" title="Aynı anda açık kalabilecek en fazla işlem sayısı" class="sel radar-czf-position-limit" type="number" min="1" max="1000" step="1" value="3" required></label></div>`:''}
+            <label>${czfMtf?'<span class="czf-desktop-time-label">Grafik Zaman</span><span class="czf-mobile-time-label" aria-hidden="true">G. Zaman</span>':'Zaman'} <select class="sel radar-row-tf"${czfMtf?' aria-label="Grafik Zaman"':''}></select></label>
+            ${czfMtf?`<label><span class="czf-desktop-time-label">Üst Zaman</span><span class="czf-mobile-time-label" aria-hidden="true">Ü. Zaman</span> <select class="sel radar-row-upper" aria-label="Üst Zaman"></select></label><button type="button" class="sc-ai-perf-btn czf-mobile-fold" data-czf-fold aria-expanded="false" aria-controls="czfMtfMobileFilters">Filtreler</button><div class="czf-compact-extra" id="czfMtfMobileFilters">${[['volume','Hacim'],['volatility','Oynaklık'],['oi','OI Değişimi'],['cvd','CVD'],['funding','Fonlama']].map(([k,label])=>'<label>'+label+' <select class="sel" data-czf-filter="'+k+'"><option value="0">Seçiniz</option>'+(k==='oi'?[1,3,5,10]:[2,3,5,10]).map(n=>'<option value="'+n+'">'+(k==='oi'?'+'+n+'%':'≥'+n+'×')+'</option>').join('')+'</select></label>').join('')}<label>Filtre Limiti <select class="sel radar-czf-scan-limit"><option value="25">25</option><option value="50">50</option><option value="75">75</option><option value="100" selected>100</option></select></label><label>Piyasa Değeri <select class="sel radar-czf-market-cap"><option value="0">Seçiniz</option><option value="80">İlk 80</option><option value="160">İlk 160</option><option value="240">İlk 240</option></select></label><label class="czf-limit-label">İşlem Sınırı <input aria-label="Aynı Anda Açılabilecek İşlem Sayısı" title="Aynı anda açık kalabilecek en fazla işlem sayısı" class="sel radar-czf-position-limit" type="number" min="1" max="1000" step="1" value="3" required></label></div>`:''}
           </div>
           <button type="button" class="sc-ai-perf-btn radar-bot-action radar-bot-backtest">Backtest</button>
           <button type="button" class="sc-ai-perf-btn radar-bot-action radar-bot-kur">Botu Kur</button>
@@ -44006,6 +44062,7 @@ export default {
       if(czfMtf)section.addEventListener('change',()=>syncDesktopBotRows());
       section.querySelector('.radar-bot-kur').addEventListener('click',()=>startDesktopBotFromRow(section));
       section.querySelector('.radar-bot-stop').addEventListener('click',()=>{
+        if(isPhoneUI() || accountWorkspace.viewer())return;
         botNotices.delete(key);
         if (!setDesktopBotDrain(key)) {botNotices.set(key,'Bot durdurulamadı.');syncDesktopBotRows();return;}
         revealBotTrades(key);
@@ -44031,7 +44088,6 @@ export default {
           return binanceUsdMPublic('/klines?'+params,{signal,validate:Array.isArray});
         },()=>readCzfMtfRules(section),{universe:czfUniverse,aux:czfLoadAux});
         btn.addEventListener('click',()=>{
-          if (section.dataset.readonly==='true') return;
           const willOpen=panel.hidden;
           for (const [other,pref] of radarBotPanels) {
             if (other===key || !willOpen) continue;
