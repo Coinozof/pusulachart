@@ -5802,6 +5802,11 @@ html[data-pc-neutral="frost"] :is(.pop,.modal,dialog,#rightPanel,#wlDD,#wlRankIn
 html[data-pc-neutral="frost"] :is(#pcMobToolsStack,#pcMobFavTfStack,#pcMobNewsStack,.pop,.draw-flyout,.ctx-menu) button:not(.solid):not(.color-choice):not([data-tool-emphasis="minimal"]):not([data-tool-emphasis="contrast"]) {
   background:var(--neutral-control);border-color:var(--neutral-edge);
 }
+html[data-pc-neutral="frost"] #chartSetTabs button {position:relative}
+html[data-pc-neutral="frost"] .pc-liquid-trail {
+  position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:#ffffff18;border:1px solid #ffffff68;box-shadow:inset 0 1px #ffffff4d;
+}
 html[data-pc-neutral="frost"] #chartSetModal #chartSetTabs button:is(.active,.on,[aria-selected="true"]) {
   background:linear-gradient(155deg,#ffffff43,#ffffff14);
   border-color:#ffffff70;color:#f6f6f6;
@@ -19444,7 +19449,28 @@ $('#chartSetDone').onclick = () => closeChartSettings(true);
 csDialog.addEventListener('cancel', e => { e.preventDefault(); closeChartSettings(false); });
 $('#chartSetTabs').addEventListener('click', e => {
   const tab = e.target.closest('[data-cstab]');
-  if (tab) activateCsTab(tab.dataset.cstab);
+  if (!tab) return;
+  const nav=e.currentTarget;
+  const motion=document.documentElement.dataset.pcNeutral==='frost' &&
+    !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const previous=motion&&nav.querySelector('button.on');
+  const from=previous&&previous!==tab?previous.getBoundingClientRect():null;
+  activateCsTab(tab.dataset.cstab);
+  if(!from||!tab.animate||!tab.classList.contains('on'))return;
+  const to=tab.getBoundingClientRect(), distance=from.top-to.top;
+  if(!to.height||!distance)return;
+  nav.querySelector('.pc-liquid-trail')?.remove();
+  const glow=document.createElement('span');
+  glow.className='pc-liquid-trail';
+  glow.setAttribute('aria-hidden','true');
+  tab.prepend(glow);
+  const stretch=Math.min(1.28,1+Math.abs(distance)/430);
+  const a=glow.animate([
+    {transform:`translateY(${distance}px) scaleY(1)`,opacity:.65},
+    {transform:`translateY(${distance*.18}px) scaleY(${stretch})`,opacity:.9,offset:.65},
+    {transform:'translateY(0) scaleY(1)',opacity:0}
+  ],{duration:220,easing:'cubic-bezier(.22,.65,.3,1)'});
+  a.onfinish=a.oncancel=()=>glow.remove();
 });
 $$('[data-settings]').forEach(b => { b.onclick = () => openChartSetModal(b.dataset.settings); });
 function csChange(e) {
