@@ -255,3 +255,51 @@ test('upper #1 stop references the actual Pine calculation only on closed aligne
  const single=await B.backtest12(raw,opts);
  assert.ok(Number.isFinite(single.net));
 });
+
+test('Oto Test enumerates 255 effective combinations including the untouched baseline and 75% exits',()=>{
+ const variants=B.autoStopVariants({chart:4,upper:12,partialPct:50});
+ assert.equal(variants.length,255);
+ assert.deepEqual(variants[0],{startStop:0,partialPct:0,remainderStop:2,avwapStop:'off'});
+ assert.equal(new Set(variants.map(v=>JSON.stringify(v))).size,255);
+ assert.ok(variants.some(v=>v.startStop===10&&v.partialPct===75&&v.remainderStop===3&&v.avwapStop==='upper10'));
+ assert.ok(!variants.some(v=>v.startStop===2&&v.remainderStop>2));
+ assert.ok(variants.some(v=>v.startStop===10&&v.partialPct===75&&v.remainderStop===5));
+ const incompatible=B.autoStopVariants({chart:8,upper:12});
+ assert.equal(incompatible.length,153);
+ assert.ok(incompatible.every(v=>!v.avwapStop.startsWith('upper')));
+});
+
+test('Oto Test ranks comparable runs without mutating inputs and marks terminal losses',async()=>{
+ const data=stopBars({4:{h:103,l:99,c:100},5:{l:96,c:97},19:{l:90,c:90}},1,{exitAt:20});
+ const rules={chart:4,upper:12,partialPct:50,positionLimit:3};
+ const saved=JSON.stringify([data,rules]);
+ let progress;
+ const rows=await B.autoReplay(data,rules,{from:0,to:20*B.H,size:100,pause:async()=>{},onProgress:(i,n)=>{progress=[i,n];}});
+ assert.deepEqual(progress,[255,255]);
+ assert.equal(JSON.stringify([data,rules]),saved);
+ assert.equal(rows[0].n,0);
+ assert.ok(rows[0].drawdown>=10);
+ const result=rows.find(r=>r.startStop===10&&r.partialPct===75&&r.remainderStop===3&&r.avwapStop==='off');
+ assert.equal(result.n,1);
+ assert.ok(result.net>0);
+ const controller=new AbortController();
+ let rounds=0;
+ await assert.rejects(B.autoReplay(data,rules,{from:0,to:20*B.H,signal:controller.signal,pause:async()=>controller.abort(),onProgress:()=>rounds++}),{name:'AbortError'});
+ assert.equal(rounds,1);
+});
+
+
+test('a configured 5% remaining stop waits for partial profit and never loosens the initial long or short stop',()=>{
+ assert.equal(B.stopSettings({remainderStop:'5'}).remainderStop,5);
+ for(const side of [1,-1]){
+  const armed=side===1?{4:{h:103,l:99},5:{l:94}}:{4:{l:97,h:101},5:{h:106}};
+  const out=replayStop(armed,{startStop:10,partialPct:75,remainderStop:5},side);
+  assert.equal(out.trades[0].exit,100-5*side);
+  assert.equal(out.trades[0].partial.pct,75);
+  const protectedOut=replayStop(armed,{startStop:3,partialPct:75,remainderStop:5},side);
+  assert.equal(protectedOut.trades[0].exit,100-3*side);
+  const notArmed=side===1?{4:{l:94}}:{4:{h:106}};
+  assert.match(replayStop(notArmed,{startStop:10,partialPct:75,remainderStop:5},side).trades[0].reason,/SAT|AL/);
+  assert.match(replayStop(armed,{startStop:10,partialPct:0,remainderStop:5},side).trades[0].reason,/SAT|AL/);
+ }
+});
