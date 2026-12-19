@@ -103,3 +103,17 @@ test('open interest uses two complete adjacent snapshots and CVD compares two cl
  assert.equal(A.dailyMetric([k(at-2*day,100,30),k(at-day,100,60),k(at,100,100)],'cvd',at),150);
  assert.equal(A.dailyMetric([k(at-2*day,100,50),k(at-day,100,60)],'cvd',at),null);
 });
+
+test('Binance market URLs and explanations keep distinct product identities',()=>{
+ for(const key of ['spot','usdm','coinm','tradFutures'])assert.deepEqual(A.linkSource(A.binanceMarkets[key].url),{key:'binance',market:key});
+ for(const key of ['usStocks','hkStocks','tradSpot','alpha'])assert.ok(A.binanceMarkets[key].note&&!A.binanceMarkets[key].url);
+ assert.equal(A.isTradFi({underlyingType:'COIN',underlyingSubType:['TradFi']}),true);
+ assert.equal(A.isTradFi({underlyingType:'HK_EQUITY'}),true);
+ assert.equal(A.isTradFi({underlyingType:'COIN'}),false);
+ assert.deepEqual(A.marketSorts('spot'),['volume','volatility','alphabet']);
+ assert.match(A.sortDescription('cvd'),/UTC/);
+ assert.match(A.sortDescription('volume','coinm'),/sözleşme adedi/);
+ assert.equal(A.sortDescription(''),'Sıralama seçin.');
+ assert.deepEqual(A.parse('BINANCE:ETHEURITE',new Map([['ETHEURITE',{}]])).pairs,['ETHEURITE']);
+ assert.deepEqual(A.spotCoinRanks([{src:'bnd',s:'A_PERP',id:'A_PERP',contractSize:10},{src:'bnd',s:'B_PERP',id:'B_PERP',contractSize:100}],[{symbol:'A_PERP',volume:'20'},{symbol:'B_PERP',volume:'3'}],'volume').pairs,['B_PERP','A_PERP']);
+});
