@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612191523">
+<meta name="pusula-release" content="202612191533">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -5681,6 +5681,67 @@ html[data-pc-menu-design] :is(#pcMobSheet,#pcMobToolsStack,#pcMobNewsStack,#pcMo
  @starting-style {html[data-pc-menu-design] dialog[open] {opacity:0}}
 }
 @media(prefers-reduced-motion:reduce){html[data-pc-menu-design] :is(#pcMobSheet,#pcMobToolsStack,#pcMobNewsStack,#pcMobFavTfStack,#pcMobMktFilterPop).open,html[data-pc-menu-design] dialog {animation:none!important;transition:none!important}}
+</style>
+<style id="pcNeutralThemes">
+/* Color is reserved for meaningful ink and indicator marks, not surfaces. */
+html[data-pc-neutral] {
+  --neutral-ink:#f3f3f3;--neutral-muted:#b6b6b6;--neutral-edge:#ffffff29;
+  --neutral-active:#ffffff17;
+  --pc-glass-edge:var(--neutral-edge);
+  --pc-glass-depth:0 12px 32px #0008,inset 0 1px #ffffff25;
+  --pc-glass-chrome:var(--neutral-chrome);
+  --pc-glass-ambient:var(--neutral-surface);
+  --pc-glass-card:var(--neutral-card);
+  --pc-glass-control:var(--neutral-control);
+}
+html[data-pc-neutral="clear"] {
+  --neutral-chrome:#15151538;--neutral-surface:#16161663;
+  --neutral-card:#ffffff05;--neutral-control:#ffffff09;
+  --neutral-ink-surface:#161616;
+}
+html[data-pc-neutral="black"] {
+  --neutral-chrome:#000;--neutral-surface:#000;
+  --neutral-card:#090909;--neutral-control:#101010;
+  --neutral-ink-surface:#000;
+}
+html[data-pc-neutral] :is(.pop,.draw-flyout,.alert-pop,.indicator-style-popover,.ctx-menu,.float-dbar,#pcMobNewsStack,#pcMobToolsStack,#pcMobFavTfStack,#pcMobMktFilterPop,#pcMobSheet,.ord-kasa-menu,.soc-all-menu,.mobile-bottom-sheet,dialog,.modal,#pcSearchModal,.modal-bg > [role=dialog],#wlDD,#wlRankInfo,#wlDeletePopup,#rightPanel:not(.hidden),#dock:not(.collapsed) .dockbody) {
+  --pm-accent:#a6e3b8;--pm-edge:var(--neutral-edge);
+  --pm-glass:var(--neutral-surface);--pm-button:var(--neutral-control);
+  --panel:var(--neutral-ink-surface);--panel2:#1a1a1a;--panel3:#242424;
+  --fg:var(--neutral-ink);--muted:var(--neutral-muted);--line:var(--neutral-edge);
+  --accent:var(--pm-accent);--accent-ink:#101010;--hover:var(--neutral-active);--sel:var(--neutral-active);
+  background:var(--neutral-surface);color:var(--fg);border-color:var(--neutral-edge);
+  box-shadow:var(--pc-glass-depth);
+}
+html[data-pc-neutral="clear"] :is(header.top,#drawTools,#workspaceRail,#mobDock,#rightPanel,.pop,.modal,dialog,#wlDD,#wlRankInfo,#wlDeletePopup) {
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+}
+html[data-pc-neutral="black"] :is(.pop,.draw-flyout,.alert-pop,.ctx-menu,#rightPanel,.modal,dialog,#wlDD,#wlRankInfo,#wlDeletePopup) {
+  backdrop-filter:none;-webkit-backdrop-filter:none;
+}
+html[data-pc-neutral] :is(.mobile-bottom-sheet,dialog)::backdrop {background:#0006}
+html[data-pc-neutral] :is(header.top,#drawTools,#workspaceRail,#mobDock,#scaleCorner,#chartSetModal #chartSetTabs,.pop,.modal,dialog)
+ :is(button:not(.solid),[role=menuitem]):is(:hover,:focus-visible,.active,.on,[aria-expanded="true"],[aria-pressed="true"],[aria-selected="true"]) {
+  background:var(--neutral-active);border-color:var(--neutral-edge);
+  box-shadow:inset 0 0 0 1px var(--neutral-edge);
+}
+html[data-pc-neutral] :is(.btn.solid,.modal .btn.solid) {background:var(--neutral-control);color:var(--accent);border-color:var(--neutral-edge)}
+html[data-pc-neutral] #scanProWrap .radar-bot[data-radar-bot] {
+  background:var(--neutral-card);border-color:var(--neutral-edge);
+  --radar-ink:var(--neutral-ink-surface);--radar-glass:var(--neutral-card);
+}
+html[data-pc-neutral] #scanProWrap .radar-bot[data-radar-bot] .radar-bot-emblem,
+html[data-pc-neutral] #scanProWrap :is(.radar-round.radar-gear,.radar-bot-head .radar-bot-kur),
+html[data-pc-neutral] #dock #scanAlarmCreateBtn {
+  background:var(--neutral-control);border-color:var(--neutral-edge);
+}
+html[data-pc-neutral] #scanProWrap :is(.radar-round.radar-gear,.radar-bot-head .radar-bot-kur),
+html[data-pc-neutral] #dock #scanAlarmCreateBtn {color:var(--accent)}
+.pc-neutral-swatch{background:linear-gradient(135deg,#222 0 50%,#393939 50% 100%)}
+.pc-neutral-swatch:not(.is-clear){background:#000}
+@media(prefers-reduced-transparency:reduce) {
+ html[data-pc-neutral="clear"] {--neutral-chrome:#141414;--neutral-surface:#181818;--neutral-card:#1c1c1c;--neutral-control:#232323} html[data-pc-neutral="clear"] :is(header.top,#drawTools,#workspaceRail,#mobDock,#rightPanel,.pop,.modal,dialog,#wlDD,#wlRankInfo,#wlDeletePopup){backdrop-filter:none;-webkit-backdrop-filter:none}
+}
 </style>
 </head>
 <body>
@@ -19553,6 +19614,13 @@ for (const [kind, label, base] of [
     ...base,accent,info:accent,text:'#F5F8FF',textMuted:'#BBC7D7',up:'#71E5AF',down:'#FF9BAE',warning:'#FFD893'
   }});
 }
+for(const [kind,glass,name,base] of [
+  ['clear','clear','Tam Şeffaf',{bg:'#0B0B0B',surface:'#161616',muted:'#202020',border:'#343434',chart:'#0B0B0B'}],
+  ['black','smoke','Tam Siyah',{bg:'#000000',surface:'#000000',muted:'#101010',border:'#303030',chart:'#000000'}],
+]) THEMES.push({id:'glass-neutral-'+kind,glass,neutral:kind,tone:'dark',name,p:{
+  ...base,text:'#F3F3F3',textMuted:'#B6B6B6',accent:'#A6E3B8',info:'#D5E6F5',up:'#71E5AF',down:'#FF9BAE',
+  warning:'#FFD893',grid:'#ffffff0d',selection:'#ffffff17'
+}});
 const THEME_MAP = Object.fromEntries(THEMES.map(t => [t.id, t]));
 const THEME_KEYS = ['--bg','--panel','--panel2','--panel3','--line','--fg','--muted','--chart-fg','--chart-muted','--accent','--accent-ink','--up','--down','--blue','--violet','--teal','--grid','--chart','--hover','--sel','--tag','--tag-ink','--warn','--btn-bg','--btn-border','--btn-hover','--btn-border-hover'];
 const _h2r = (h) => { h = h.replace('#', ''); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); };
@@ -19655,7 +19723,8 @@ function resolveThemeId(id) {
 }
 function applyTheme(id, save = true) {
   const rid = resolveThemeId(id), custom = findCustomTheme(rid), root = document.documentElement;
-  const glass = !custom && THEME_MAP[rid]?.glass;
+  const glass = !custom && THEME_MAP[rid]?.glass,neutral=!custom&&THEME_MAP[rid]?.neutral;
+  if(neutral)root.dataset.pcNeutral=neutral;else delete root.dataset.pcNeutral;
   if (glass) root.dataset.pcGlass = glass; else delete root.dataset.pcGlass;
   THEME_KEYS.forEach(k => root.style.removeProperty(k));
   if (custom) {
@@ -19704,13 +19773,17 @@ function themePalette(current) {
     </div>`).join('');
   const customSec = `<section class="th-group"><h4>Özel Temalar</h4><div class="th-palette">${customCards || '<div style="grid-column:1/-1;font-size:11px;color:var(--muted);padding:6px 4px">Henüz özel tema kaydedilmedi. Yukarıdaki <b>✦ Tema Tasarla</b> butonuyla kendi temanızı oluşturabilirsiniz.</div>'}</div></section>`;
   const glassGroups = ['smoke','clear'].map(kind => {
-    const colors = THEMES.filter(t => t.glass === kind);
+    const colors = THEMES.filter(t => t.glass === kind && !t.neutral);
     return `<section class="th-group pc-glass-colors"><h4>${colors[0].glassLabel}</h4><div class="th-palette">${colors.map(t =>
       `<button type="button" class="th-card${current === t.id ? ' on' : ''}" aria-label="${t.glassLabel}: ${t.name}" aria-pressed="${current === t.id}" data-theme-pick="${t.id}">
         <span class="pc-color-swatch" style="--swatch:${t.p.accent}" aria-hidden="true"></span><b>${t.name}</b></button>`
     ).join('')}</div></section>`;
   }).join('');
-  return `<div class="cs-themes">${glassGroups}<details class="th-legacy"${THEME_MAP[current]?.glass ? '' : ' open'}><summary>Önceki temalar</summary>${groups.map(([tone,label]) =>
+  const neutrals=THEMES.filter(t=>t.neutral);
+  const neutralGroup=`<section class="th-group pc-glass-colors"><h4>Renksiz Temalar</h4><div class="th-palette">${neutrals.map(t=>
+    `<button type="button" class="th-card${current===t.id?' on':''}" aria-pressed="${current===t.id}" data-theme-pick="${t.id}"><span class="pc-color-swatch pc-neutral-swatch${t.neutral==='clear'?' is-clear':''}" aria-hidden="true"></span><b>${t.name}</b></button>`
+  ).join('')}</div></section>`;
+  return `<div class="cs-themes">${glassGroups}${neutralGroup}<details class="th-legacy"${THEME_MAP[current]?.glass ? '' : ' open'}><summary>Önceki temalar</summary>${groups.map(([tone,label]) =>
     `<section class="th-group"><h4>${label}</h4><div class="th-palette">${THEMES.filter(theme => !theme.glass && theme.tone === tone).map(card).join('')}</div></section>`
   ).join('')}</details>${customSec}<button type="button" class="th-card auto${current === 'auto' ? ' on' : ''}" title="Cihazın açık / koyu ayarını izler" aria-pressed="${current === 'auto'}" data-theme-pick="auto"><b>◐ Otomatik</b></button></div>`;
 }
@@ -19877,6 +19950,7 @@ function renderStudioPalette() {
   return `<div class="studio-colors">${colors}</div><label class="studio-option studio-contrast"><span class="studio-contrast-lbl">Karşıtlık · <em id="studioContrastTarget">${activeLabel}</em></span><input type="range" min="50" max="150" value="${activeContrast}" data-studio-option="contrast"><output>%${activeContrast}</output></label><div class="studio-reset-row"><button type="button" class="btn line studio-reset" data-studio-reset>Renk ayarlarını sıfırla</button><button type="button" id="openThemeDesignerBtn" class="btn solid studio-design-btn" data-open-theme-designer>✦ Tema Tasarla</button></div>`;
 }
 function applyStudioPalette(root) {
+  if(root.dataset.pcNeutral)return;
   const prefs = studioPrefs(), colors = prefs.colors || {}, contrasts = prefs.contrasts || {};
   const css = getComputedStyle(root);
   const resolved = {};
