@@ -1,0 +1,14 @@
+# Configure an owned domain in the service environment; do not deploy the example value.
+{$PUSULA_DOMAIN} {
+	root * /srv/pusulachart/public
+	encode gzip zstd
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+	@releaseProbe header Range *
+	header @releaseProbe Cache-Control "no-store"
+	@app path / /index.html /alert-sw.js /manifest.webmanifest
+	header @app Cache-Control "no-cache"
+	file_server
+}

@@ -1,0 +1,24 @@
+[Unit]
+Description=PusulaChart read-only USD-M observation
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=3
+
+[Service]
+Type=simple
+DynamicUser=yes
+StateDirectory=pusulachart-shadow
+StateDirectoryMode=0700
+LoadCredential=seed.json:/etc/pusulachart-shadow/seed.json
+ExecStart=/usr/bin/node /opt/pusulachart/ops/vps/shadow-runner.mjs %d/seed.json /var/lib/pusulachart-shadow/observation.json
+Restart=on-failure
+RestartSec=30s
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
