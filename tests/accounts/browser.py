@@ -2033,7 +2033,7 @@ def radar_stop_and_clear_safety(browser):
     mtf.locator("#czfMtfRuleLine").select_option("1")
     for name,value in (("czfStartStop","0"),("czfPartialPct","0"),("czfRemainderStop","2"),("czfAvwapStop","off")):
         expect(mtf.locator(f'input[name="{name}"][value="{value}"]')).to_be_checked()
-    for name,value in (("czfStartStop","10"),("czfPartialPct","75"),("czfRemainderStop","3"),("czfAvwapStop","upper10")):
+    for name,value in (("czfStartStop","10"),("czfPartialPct","75"),("czfRemainderStop","5"),("czfAvwapStop","upper10")):
         mtf.locator(f'input[name="{name}"][value="{value}"]').check()
     mtf.locator("[data-czf-rule-save]").click()
     expect(mtf.locator("[data-czf-rule-status]")).to_have_text("Ayarlar kaydedildi.")
@@ -2043,6 +2043,7 @@ def radar_stop_and_clear_safety(browser):
     expect(mtf.locator("#czfMtfRuleMode")).to_have_value("line")
     expect(mtf.locator('input[name="czfStartStop"][value="10"]')).to_be_checked()
     expect(mtf.locator('input[name="czfPartialPct"][value="75"]')).to_be_checked()
+    expect(mtf.locator('input[name="czfRemainderStop"][value="5"]')).to_be_checked()
     expect(mtf.locator('input[name="czfAvwapStop"][value="upper10"]')).to_be_checked()
     rules.click()
     expect(mtf.locator("#czfMtfRules")).not_to_be_visible()
@@ -2319,6 +2320,17 @@ def radar_card_visual_states(browser, devices):
             button.click()
             expect(button).to_have_attribute('aria-expanded','false')
             expect(button).not_to_have_css("box-shadow", re.compile(r"2px inset"))
+        czf=page.locator('#czfMtfRadarRow')
+        czf.locator('.radar-bot-rules-btn').click()
+        partial=czf.locator('input[name=czfPartialPct]')
+        expect(partial.locator(':scope[value="0"]')).to_be_checked()
+        remainder=czf.locator('input[name=czfRemainderStop][value="5"]')
+        expect(remainder).to_be_enabled()
+        remainder.check()
+        expect(remainder).to_be_checked()
+        partial.locator(':scope[value="75"]').check()
+        expect(remainder).to_be_checked()
+        czf.locator('.radar-bot-rules-btn').click()
         generic = rows.locator(':scope:not(#czfMtfRadarRow)').first.locator('.radar-bot-backtest')
         generic.click()
         expect(generic).to_have_attribute('aria-expanded','true')
@@ -2336,6 +2348,56 @@ def radar_card_visual_states(browser, devices):
             expect(button).to_have_attribute('aria-expanded','false')
         page.close()
     print('PASS every bot: shared disclosure styling and centered live/idle radar on desktop and phone')
+
+
+def czf_oto_test_manual_start(browser, devices):
+    for width in (320, 1366):
+        options = {**devices["iPhone 13"],"viewport":{"width":width,"height":850}} if width < 768 else {"viewport":{"width":width,"height":850}}
+        page = browser.new_page(**options)
+        page.route("**/*", lambda r: r.continue_() if r.request.url.startswith(URL) else r.abort())
+        page.route_web_socket("**/*", lambda ws:None)
+        page.goto(URL)
+        page.evaluate("""()=>{
+          const e=document.createElement('main');
+          e.id='oto-fixture';e.innerHTML='<div class="radar-bot-head"><button class="radar-bot-backtest">Backtest</button></div><input class="radar-czf-position-limit" value="3" type="number" required>';
+          document.body.replaceChildren(e);document.body.style.overflow='auto';
+          const api=PusulaCzfMtf,H=api.H;
+          window.otoProbe={calls:0,ordinary:0,auto:0};
+          const rules={chart:4,upper:12,pair:'BTCUSDT.P',mode:'signal',startStop:10,partialPct:75,remainderStop:5};
+          const before=JSON.stringify(rules);
+          window.otoUnchanged=()=>before===JSON.stringify(rules);
+          api.prepareBacktest=async(rows,opts)=>{
+            const times=[-4,0,4,8].map(x=>opts.from+x*H);
+            return {bars:rows.map(b=>({t:b[0],o:b[1],h:b[2],l:b[3],c:b[4]})),history:times.map((t,i)=>({t,c:100,lo3:true,buy:i===1,sell:i===2}))};
+          };
+          const normal=api.backtest12;
+          api.backtest12=async(...args)=>{otoProbe.ordinary++;return normal(...args);};
+          const auto=api.autoReplay;
+          api.autoReplay=async(...args)=>{otoProbe.auto++;return auto(...args);};
+          PusulaCzfMtfRow.mount(e,async(pair,from,to,signal,source)=>{
+            otoProbe.calls++;
+            return Array.from({length:(to-from)/source.step},(_,i)=>[from+i*source.step,100,103,99,102,8,from+(i+1)*source.step-1]);
+          },()=>rules,{});
+          for(const i of e.querySelectorAll('input[type=date]'))i.value='2026-01-02';
+        }""")
+        row=page.locator('#oto-fixture')
+        row.locator('input[name=margin]').fill('120')
+        page.evaluate('() => new Promise(r => requestAnimationFrame(()=>requestAnimationFrame(r)))')
+        assert page.evaluate('otoProbe') == {'calls':0,'ordinary':0,'auto':0}
+        row.get_by_role('button',name='Backtest',exact=True).click()
+        expect(row.locator('.czf-mtf-summary')).to_be_visible(timeout=12000)
+        assert page.evaluate('otoProbe') == {'calls':2,'ordinary':1,'auto':0}
+        row.get_by_role('button',name='Oto Test').click()
+        expect(row.locator('[data-czf-auto-results]')).to_be_visible(timeout=12000)
+        expect(row.locator('[data-czf-auto-rows] tr')).to_have_count(255)
+        assert page.evaluate('otoProbe') == {'calls':4,'ordinary':1,'auto':1}
+        assert page.evaluate('otoUnchanged()')
+        row.get_by_role('button',name='Oto Test').click()
+        row.get_by_role('button',name='İptal').click()
+        expect(row.locator('[data-czf-status]')).to_contain_text('iptal')
+        expect(row.get_by_role('button',name='Oto Test')).to_be_enabled()
+        page.close()
+    print('PASS Oto Test starts only on its separate button, reuses data, returns 255 runs and never saves settings')
 
 
 def external_watchlist_import(browser,devices):
@@ -2451,6 +2513,7 @@ def run(browser, devices):
     radar_glass_responsive_controls(browser, devices)
     mobile_radar_card_actions(browser, devices)
     radar_card_visual_states(browser, devices)
+    czf_oto_test_manual_start(browser, devices)
     external_watchlist_import(browser, devices)
     custom_timeframe_persistence(browser, devices)
     radar_saved_bot_settings(browser)
