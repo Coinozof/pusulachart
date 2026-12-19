@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612191546">
+<meta name="pusula-release" content="202612191548">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -5700,9 +5700,9 @@ html[data-pc-neutral] {
   --pc-glass-control:var(--neutral-control);
 }
 html[data-pc-neutral="clear"] {
-  --neutral-chrome:#15151538;--neutral-surface:#16161663;
-  --neutral-card:#ffffff05;--neutral-control:#ffffff09;
-  --neutral-ink-surface:#161616;
+  --neutral-chrome:#35353530;--neutral-surface:#34343455;
+  --neutral-card:#ffffff0a;--neutral-control:#ffffff13;
+  --neutral-ink-surface:#343434;
 }
 html[data-pc-neutral="black"] {
   --neutral-chrome:#000;--neutral-surface:#000;
@@ -5744,6 +5744,15 @@ html[data-pc-neutral] #scanProWrap :is(.radar-round.radar-gear,.radar-bot-head .
 html[data-pc-neutral] #dock #scanAlarmCreateBtn {color:var(--accent)}
 .pc-neutral-swatch{background:linear-gradient(135deg,#222 0 50%,#393939 50% 100%)}
 .pc-neutral-swatch:not(.is-clear){background:#000}
+/* A swatch is a preview of a color, not a themed control surface. */
+#settingsColorPalette button.color-choice[data-value] {
+  background:var(--swatch)!important;border-radius:3px!important;
+  box-shadow:inset 0 0 0 1px #ffffff42!important;
+}
+#settingsColorPalette button.color-choice[data-value]:is(:hover,[aria-pressed=true]) {
+  box-shadow:inset 0 0 0 2px #ffffffc0!important;
+}
+
 @media(prefers-reduced-transparency:reduce) {
  html[data-pc-neutral="clear"] {--neutral-chrome:#141414;--neutral-surface:#181818;--neutral-card:#1c1c1c;--neutral-control:#232323} html[data-pc-neutral="clear"] :is(header.top,#drawTools,#workspaceRail,#mobDock,#rightPanel,.pop,.modal,dialog,#wlDD,#wlRankInfo,#wlDeletePopup){backdrop-filter:none;-webkit-backdrop-filter:none}
 }
@@ -19620,7 +19629,7 @@ for (const [kind, label, base] of [
   }});
 }
 for(const [kind,glass,name,base] of [
-  ['clear','clear','Tam Şeffaf',{bg:'#0B0B0B',surface:'#161616',muted:'#202020',border:'#343434',chart:'#0B0B0B'}],
+  ['clear','clear','Tam Şeffaf',{bg:'#343434',surface:'#343434',muted:'#424242',border:'#595959',chart:'#343434'}],
   ['black','smoke','Tam Siyah',{bg:'#000000',surface:'#000000',muted:'#101010',border:'#303030',chart:'#000000'}],
 ]) THEMES.push({id:'glass-neutral-'+kind,glass,neutral:kind,tone:'dark',name,p:{
   ...base,text:'#F3F3F3',textMuted:'#B6B6B6',accent:'#A6E3B8',info:'#D5E6F5',up:'#71E5AF',down:'#FF9BAE',

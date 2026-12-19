@@ -2859,7 +2859,15 @@ def neutral_workspace_themes(browser,devices):
         expect(page.locator("html")).to_have_attribute("data-pc-neutral","clear")
         expect(clear).to_have_attribute("aria-pressed","true")
         check_fit(page)
-        assert page.locator("html").evaluate("e=>getComputedStyle(e).getPropertyValue('--chart').trim()")=="#0B0B0B"
+        assert page.locator("html").evaluate("e=>getComputedStyle(e).getPropertyValue('--chart').trim()")=="#343434"
+        page.locator('[data-studio-color="outer"]').click()
+        palette=page.locator("#settingsColorPalette")
+        expect(palette).to_be_visible()
+        for hexval,rgb in (("#ffffff","rgb(255, 255, 255)"),("#ff3b5c","rgb(255, 59, 92)"),("#00d084","rgb(0, 208, 132)")):
+            sample=palette.locator('.color-grid [data-value="'+hexval+'"]')
+            assert sample.evaluate("e=>getComputedStyle(e).backgroundColor")==rgb
+        page.keyboard.press("Escape")
+        expect(palette).to_be_hidden()
         page.locator("#chartSetDone").click()
         page.reload()
         expect(page.locator("html")).to_have_attribute("data-pc-neutral","clear")
@@ -2869,7 +2877,7 @@ def neutral_workspace_themes(browser,devices):
         }""")
         menu=page.locator("#wlDD")
         expect(menu).to_be_visible()
-        assert menu.evaluate("e=>{const c=getComputedStyle(e);return c.backgroundImage==='none'&&/^rgba\(22, 22, 22, 0\./.test(c.backgroundColor)}")
+        assert menu.evaluate("e=>{const c=getComputedStyle(e);return c.backgroundImage==='none'&&/^rgba\(52, 52, 52, 0\./.test(c.backgroundColor)}")
         page.keyboard.press("Escape")
         page.evaluate("openChartSetModal('themes')")
         black=page.get_by_role("button",name="Tam Siyah",exact=True)
