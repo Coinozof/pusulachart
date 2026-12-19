@@ -1,5 +1,6 @@
 // One SQLite Durable Object per canonical username. No account directory or client-supplied roles.
 import {Buffer} from 'node:buffer';
+import {routeWatchlistShare} from './watchlist-share.mjs';
 import {PILOT_INTERVAL,PILOT_DURATION,seedPilotRows,pilotQuotes,observePilot,comparePilot} from './exit-pilot.mjs';
 import {createHash, randomBytes, scrypt, timingSafeEqual} from 'node:crypto';
 
@@ -69,6 +70,7 @@ async function readBody(request,limit=4096) {
 
 async function route(request,env) {
   const path=new URL(request.url).pathname;
+  if(path==='/v1/public/watchlist')return routeWatchlistShare(request,env);
   const workspace=path==='/v1/account/workspace';
   if (!workspace && path!=='/v1/account') return fail(404,'not_found');
   if (request.method==='OPTIONS') return new Response(null,{status:204});

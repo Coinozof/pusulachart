@@ -49,7 +49,7 @@ def instrument_chart(page, alarm_fixture=False, mtf_fixture=False):
     index = source.index(marker)
     helpers = """window.workspaceTest={state,account:()=>accountProfile,saveState,
       writeChartPreset,chartPresetKey,capturePreset,readChartPresets,CHART_STATE_STORAGE,
-      archiveBacktest,sealBacktestReport,readBacktestArchive,backtestReportFormat,backtestEngineVersion,setDockPanel,sharedDashboardRows};
+      archiveBacktest,sealBacktestReport,readBacktestArchive,backtestReportFormat,backtestEngineVersion,setDockPanel,sharedDashboardRows,activeTimeframe:()=>curTf.k};
 """
     if mtf_fixture:
         helpers += "window.mtfTest={state,pineChartResults,openIndicatorSettings};"
@@ -281,6 +281,9 @@ def cloud_workspace(browser, devices):
 
     phone.context.set_offline(True)
     phone.evaluate("workspaceTest.state.favLists[0].name='ÇEVRİMDIŞI TELEFON';workspaceTest.saveState()")
+    # This leg represents switching from the offline phone to the desktop.
+    desktop.bring_to_front()
+    desktop.wait_for_function("!document.hidden")
     open_profile(desktop)
     # Arm before the edit: the automatic save may finish ahead of the manual click.
     with desktop.expect_response(lambda r: r.url.endswith('/v1/account/workspace')
@@ -290,6 +293,8 @@ def cloud_workspace(browser, devices):
     desktop.wait_for_function("window.workspaceTest && accountWorkspace.active() && !accountWorkspace.dirty()")
     if not desktop.locator('#accountWorkspaceStatus').is_visible():
         open_profile(desktop)
+    phone.bring_to_front()
+    phone.wait_for_function("!document.hidden")
     phone.context.set_offline(False)
     phone.tap("[data-cloud-sync=apply]")
     expect(phone.locator("[data-cloud-sync=use-cloud]")).to_be_visible()
@@ -2016,7 +2021,7 @@ def radar_stop_and_clear_safety(browser):
     mtf.locator("#czfMtfRuleLine").select_option("1")
     for name,value in (("czfStartStop","0"),("czfPartialPct","0"),("czfRemainderStop","2"),("czfAvwapStop","off")):
         expect(mtf.locator(f'input[name="{name}"][value="{value}"]')).to_be_checked()
-    for name,value in (("czfStartStop","10"),("czfPartialPct","25"),("czfRemainderStop","3"),("czfAvwapStop","upper10")):
+    for name,value in (("czfStartStop","10"),("czfPartialPct","75"),("czfRemainderStop","3"),("czfAvwapStop","upper10")):
         mtf.locator(f'input[name="{name}"][value="{value}"]').check()
     mtf.locator("[data-czf-rule-save]").click()
     expect(mtf.locator("[data-czf-rule-status]")).to_have_text("Ayarlar kaydedildi.")
@@ -2025,7 +2030,7 @@ def radar_stop_and_clear_safety(browser):
     expect(mtf.locator("#czfMtfRuleLine")).to_have_value("1")
     expect(mtf.locator("#czfMtfRuleMode")).to_have_value("line")
     expect(mtf.locator('input[name="czfStartStop"][value="10"]')).to_be_checked()
-    expect(mtf.locator('input[name="czfPartialPct"][value="25"]')).to_be_checked()
+    expect(mtf.locator('input[name="czfPartialPct"][value="75"]')).to_be_checked()
     expect(mtf.locator('input[name="czfAvwapStop"][value="upper10"]')).to_be_checked()
     rules.click()
     expect(mtf.locator("#czfMtfRules")).not_to_be_visible()
@@ -2050,7 +2055,7 @@ def radar_stop_and_clear_safety(browser):
         route.fulfill(json=[0]*int(q["limit"][0]),headers={"access-control-allow-origin":"*"})
     page.route(re.compile(r"https://(fapi|www)\.binance\.com/fapi/v1/klines\?"),czf_fixture)
     page.evaluate("""() => {window.PusulaCzfMtf.backtest12=async (_rows,o)=>{
-      if(o.rules.chart!==2||o.rules.upper!==8||o.size!==375||o.rules.startStop!==10||o.rules.partialPct!==25||o.rules.remainderStop!==3||o.rules.avwapStop!=='upper10')throw Error('Yanlış Backtest seçimi');
+      if(o.rules.chart!==2||o.rules.upper!==8||o.size!==375||o.rules.startStop!==10||o.rules.partialPct!==75||o.rules.remainderStop!==3||o.rules.avwapStop!=='upper10')throw Error('Yanlış Backtest seçimi');
       return {n:1,wins:1,net:12.5,drawdown:3,worst:12.5,longestLoss:0,profitFactor:Infinity,
         trades:[{side:1,at:o.from,exitAt:o.from+7200000,price:100,exit:104,rule:'line',line:1,reason:'AVWAP kayboldu',net:12.5}],
         long:{n:1,net:12.5},short:{n:0,net:0},byRule:{signal:{n:0,net:0},line:{n:1,net:12.5}}};
@@ -2232,6 +2237,85 @@ def mobile_radar_card_actions(browser, devices):
     print("PASS all mobile Radar actions, CZF in-flow controls and touch targets at 320/390/430px")
 
 
+
+
+def custom_timeframe_persistence(browser,devices):
+    for legacy in (False,True):
+        options=devices["iPhone 13"] if legacy else {"viewport":{"width":1366,"height":900}}
+        page=browser.new_page(**options,locale="tr-TR",service_workers="block")
+        page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
+        page.route_web_socket("**/*",lambda ws:None)
+        instrument_chart(page)
+        tf="9s" if legacy else "7s"
+        stored={"tfKey":tf,"favTfs":["1G",tf],"hiddenTfs":["5d"]}
+        if not legacy: stored["customTfs"]=[{"k":tf,"ms":17,"bi":"bad"}]
+        page.add_init_script(f"""if(!localStorage.getItem('pusula_terminal_v5'))
+            localStorage.setItem('pusula_terminal_v5',{json.dumps(json.dumps(stored))});""")
+        page.goto(URL)
+        for _ in range(2):
+            page.wait_for_function("window.workspaceTest?.activeTimeframe")
+            result=page.evaluate("""() => ({
+                t:workspaceTest.activeTimeframe(),f:workspaceTest.state.favTfs,h:workspaceTest.state.hiddenTfs,
+                c:workspaceTest.state.customTfs.map(t=>[t.k,t.ms,t.bi]),
+                rendered:document.querySelector('#tfs').textContent
+            })""")
+            assert result["t"]==tf and tf in result["f"] and "5d" in result["h"]
+            assert result["c"]==[[tf,int(tf[:-1])*3600000,"1h"]]
+            assert tf in result["rendered"]
+            page.reload()
+        page.close()
+    print("PASS custom and hidden timeframes, selected chart and favorites survive desktop/phone reloads")
+
+
+def external_watchlist_import(browser,devices):
+    for phone in (False,True):
+        options=devices["iPhone 13"] if phone else {"viewport":{"width":1366,"height":900}}
+        page=browser.new_page(**options,locale="tr-TR")
+        page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
+        page.route_web_socket("**/*",lambda ws:None)
+        instrument_chart(page)
+        page.goto(URL)
+        page.evaluate("() => { if(document.querySelector('#rightPanel').classList.contains('hidden')) document.querySelector('#btnWatch').click(); document.querySelector('#wlBtnLists').click(); }")
+        page.get_by_role("button",name="Listeyi Al",exact=True).click()
+        expect(page.locator("#wlImportForm")).to_be_visible()
+        assert page.locator("#wlDD").evaluate("(e)=>e.scrollWidth<=e.clientWidth+1")
+        original=page.evaluate("workspaceTest.state.favLists.map(l=>l.id)")
+        page.locator("#wlImportFile").set_input_files({"name":"TradingView Deneme.txt","mimeType":"text/plain",
+              "buffer":"###Vadeli,BINANCE:LITUSDT.P,BINANCE:SENTUSDT.P,###Spot,BINANCE:BTCUSDT".encode()})
+        expect(page.locator("#wlImportName")).to_have_value("TradingView Deneme")
+        expect(page.locator("#wlImportStatus")).to_contain_text("3 sembol")
+        page.locator("#wlImportSave").click()
+        state=page.evaluate("""() => {
+            const s=workspaceTest.state,id=s.watchActiveId, list=s.favLists.find(l=>l.id===id);
+            return {ids:s.favLists.map(l=>l.id),list,sections:s.watchSections[id]};
+        }""")
+        assert state["ids"][:-1]==original
+        assert state["list"]["pairs"]==["LITUSDT.P","SENTUSDT.P","BTCUSDT"]
+        assert state["sections"]==[{"name":"Vadeli","offset":0},{"name":"Spot","offset":2}]
+        page.close()
+    page=browser.new_page(viewport={"width":1366,"height":900},locale="tr-TR")
+    page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
+    page.route_web_socket("**/*",lambda ws:None)
+    instrument_chart(page)
+    page.goto(URL)
+    page.evaluate("""() => {
+       if(document.querySelector('#rightPanel').classList.contains('hidden')) document.querySelector('#btnWatch').click();
+       document.querySelector('#wlBtnLists').click();
+    }""")
+    page.get_by_role("button",name="Listeyi Al",exact=True).click()
+    page.locator("#wlImportLink").fill("https://tr.tradingview.com/watchlists/32145/")
+    page.locator("#wlImportRead").click()
+    expect(page.locator("#wlImportName")).to_have_value("Bağlantı testi")
+    expect(page.locator("#wlImportStatus")).to_contain_text("INDEX:BTCUSD")
+    expect(page.locator("#wlImportSave")).to_be_disabled()
+    page.locator("#wlImportSkip").check()
+    page.get_by_role("button",name="Önizle",exact=True).click()
+    expect(page.locator("#wlImportSave")).to_be_enabled()
+    page.locator("#wlImportSave").click()
+    assert page.evaluate("workspaceTest.state.favLists.at(-1).pairs.join(',')")=="LITUSDT.P,SENTUSDT.P,BTCUSDT"
+    page.close()
+    print("PASS TradingView TXT and shared link import preserve type, order and sections without overwriting")
+
 def radar_glass_responsive_controls(browser, devices):
     for phone_mode in (False,True):
         options=devices.get("iPhone 15",devices["iPhone 13"]) if phone_mode else {"viewport":{"width":1366,"height":900}}
@@ -2295,6 +2379,8 @@ def radar_glass_responsive_controls(browser, devices):
 def run(browser, devices):
     radar_glass_responsive_controls(browser, devices)
     mobile_radar_card_actions(browser, devices)
+    external_watchlist_import(browser, devices)
+    custom_timeframe_persistence(browser, devices)
     radar_saved_bot_settings(browser)
     radar_stop_and_clear_safety(browser)
     radar_scan_and_bot_rows_are_separate(browser, devices)

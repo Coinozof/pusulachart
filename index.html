@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612191152">
+<meta name="pusula-release" content="202612191217">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -3035,6 +3035,18 @@ body:has(#wlDD[data-watch-card=columns]:not(.hidden)) #card-watch.watch-menu-ope
 #wlDD .wl-ref-row>span:first-child,#wlDD .wl-ref-form input{flex:1;min-width:0}
 #wlDD .wl-ref-footer{justify-content:space-around;gap:8px;padding-top:6px;margin-top:2px;box-shadow:0 -1px 0 color-mix(in srgb,var(--fg) 8%,transparent)}
 #wlDD .wl-ref-footer>button{flex:1;height:32px;border-radius:8px}
+#wlDD .wl-ref-footer [data-watch-action="import"]{flex:1.6;gap:4px;white-space:nowrap}
+#wlDD .wl-import-form{display:grid;gap:7px;padding:4px 1px 7px}
+#wlDD .wl-import-form>label{display:grid;gap:3px;font-size:12px}
+#wlDD .wl-import-form :is(input,textarea){width:100%;min-width:0;box-sizing:border-box}
+#wlDD .wl-import-form textarea{min-height:68px;height:90px;max-height:180px;resize:vertical}
+#wlDD .wl-import-form .wl-import-split{display:flex;align-items:center;gap:5px}
+#wlDD .wl-import-form input[type=checkbox]{width:auto}
+#wlDD .wl-import-form .wl-import-split[hidden]{display:none}
+#wlDD .wl-import-summary{font-size:11px;overflow-wrap:anywhere}
+#wlDD .wl-import-menu-actions{display:flex;gap:5px;flex-wrap:wrap}
+#wlDD .wl-import-menu-actions button{flex:1;min-height:32px}
+
 #wlDD .wl-ref-button{display:inline-grid;place-items:center;border:0;background:transparent;color:var(--watch-text-secondary);border-radius:5px;min-width:20px;min-height:20px;padding:2px 4px;cursor:pointer;font:inherit}
 #wlDD .wl-ref-button:is(:hover,.on){background:var(--watch-pill);color:var(--fg)}
 #wlDD .wl-ref-button[data-tip]:hover::after{content:none}
@@ -10267,8 +10279,9 @@ function* paintPineSteps(ctx,out,X){
 </script>
 <script src="./account-workspace.js?v=mobile-test-1"></script>
 <script src="./avwap3x-panel.js?v=9"></script>
-<script src="./czf-mtf-backtest.js?v=12"></script>
+<script src="./czf-mtf-backtest.js?v=13"></script>
 <script src="./radar-trade-export.js?v=2"></script>
+<script src="./watchlist-import.js?v=1"></script>
 <script src="./czf-mtf-row.js?v=15"></script>
 <script src="./bootstrap-4h.js?v=2"></script>
 <script src="./radar-backtest.js?v=4"></script>
@@ -10878,7 +10891,7 @@ const DEF_STATE = {
     { id:'fl_dis', name:'DIŞ BORSA', pairs:['DJI','SPX','NDX','DXY','TSLA','NVDA'] },
     { id:'fl_forex', name:'FOREX', pairs:['EURUSD','USDTRY','EURTRY','GBPUSD','USDJPY'] }
   ],
-  favTfs: ['5d','30d','4s','1G','1H'], binanceSymbols: [], binanceContracts: {},
+  favTfs: ['5d','30d','4s','1G','1H'], customTfs: [], hiddenTfs: [], binanceSymbols: [], binanceContracts: {},
   wlCols: watchDefaultColumns, wlColumnOrder: watchColumnIds, watchActiveId:null, watchSections:{}, watchMetricPeriods:{}, watchLayoutVersion:2,
   wlSort: {},
   draw: {}, drawWorkspace: '', drawWorkspaces: {}, mainWorkspace: null, alarms: [], alarmHistory: [], alarmHistoryClearedAt: 0, alarmDefaults: {}, alarmTemplates: [], sigLogs: [], journal: [], journalSize: 1000, avwap3xgRisk: null, avwap3xgMobileRisk: null, avwap3xgRun: null, journalIndicator: '', pine: [], lib: { fav: [], user: [], act: [], edits: {}, deleted: [], group: 'gostergeler' },
@@ -10915,6 +10928,11 @@ try {
   if (raw) {
     const p = JSON.parse(raw);
     Object.keys(DEF_STATE).forEach(k => { if (p[k] !== undefined) state[k] = p[k]; });
+    // Older saves may still have the custom key in favorites/current chart.
+    // Restore only those surviving references; never resurrect explicit removals.
+    if(!Object.hasOwn(p,'customTfs'))state.customTfs=[
+      ...(Array.isArray(p.favTfs)?p.favTfs:[]),p.tfKey
+    ].filter(k=>typeof k==='string'&&/^[1-9]\d{0,2}[dsGHA]$/.test(k)&&!ALL_TFS.some(t=>t.k===k));
     if (p.magnetMode === undefined && p.magnet === true) state.magnetMode = 'weak';
     state.lib = {...DEF_STATE.lib,...p.lib};
     if (!state.lib.restoredPkg20261212) {
@@ -11136,7 +11154,8 @@ function saveState() {
 }
 
 let curSym = resolveSym(state.symKey) || SYMS[0];
-let curTf = ALL_TFS.find(x => x.k === state.tfKey) || ALL_TFS[6];
+syncCustomTfsToCatalog();
+let curTf = visibleTfs().find(x => x.k === state.tfKey) || ALL_TFS.find(x=>x.k==='1G');
 
 
 /* ======================== WORKER & LIVE DATA CONFIG ======================== */
@@ -18686,12 +18705,19 @@ function buildCustomTfObj(val, unit) {
   return { k, lbl: n + ' ' + lblMap[u], ms, bi, yi, yr, agg: agg || (u === 's' && n >= 2), custom: true };
 }
 function syncCustomTfsToCatalog() {
-  if (!Array.isArray(state.customTfs)) state.customTfs = [];
-  if (!Array.isArray(state.hiddenTfs)) state.hiddenTfs = [];
-  for (const item of state.customTfs) {
-    if (!item || !item.k) continue;
-    if (!ALL_TFS.some(x => x.k === item.k)) ALL_TFS.push(item);
+  const keys=new Set();
+  for(const item of Array.isArray(state.customTfs)?state.customTfs:[]){
+    const k=typeof item==='string'?item:item?.k;
+    if(typeof k==='string'&&/^[1-9]\d{0,2}[dsGHA]$/.test(k))keys.add(k);
   }
+  const builtIn=new Set(ALL_TFS.filter(t=>!t.custom).map(t=>t.k));
+  for(const key of builtIn)keys.delete(key);
+  for(let i=ALL_TFS.length-1;i>=0;i--)if(ALL_TFS[i].custom&&!keys.has(ALL_TFS[i].k))ALL_TFS.splice(i,1);
+  const existing=new Map(ALL_TFS.filter(t=>t.custom).map(t=>[t.k,t]));
+  const checked=[...keys].map(k=>existing.get(k)||buildCustomTfObj(+k.slice(0,-1),k.slice(-1)));
+  ALL_TFS.push(...checked.filter(tf=>!existing.has(tf.k)));
+  state.customTfs=checked;
+  state.hiddenTfs=[...new Set((Array.isArray(state.hiddenTfs)?state.hiddenTfs:[]).filter(k=>typeof k==='string'&&/^[1-9]\d{0,2}[dsGHA]$/.test(k)))];
   ALL_TFS.sort((a,b) => a.ms - b.ms);
 }
 syncCustomTfsToCatalog();
@@ -18730,7 +18756,7 @@ function visibleTfs() {
   const hid = new Set(Array.isArray(state.hiddenTfs) ? state.hiddenTfs : []);
   return ALL_TFS.filter(tf => !hid.has(tf.k));
 }
-function sortTfs(arr) { const ord = ALL_TFS.map(x => x.k); return arr.filter(k => ord.includes(k)).slice().sort((a,b) => ord.indexOf(a) - ord.indexOf(b)); }
+function sortTfs(arr) { const ord = visibleTfs().map(x => x.k); return [...new Set(Array.isArray(arr)?arr:[])].filter(k => ord.includes(k)).sort((a,b) => ord.indexOf(a) - ord.indexOf(b)); }
 function openTfPopAt(anchorEl) {
   const pop = $('#tfPop'), was = pop.classList.contains('hidden'); closeAllPops();
   if (was) {
@@ -20406,6 +20432,7 @@ function buildProfileChartSnapshot() {
       watchlists: base.watchlists,
       curList: base.curList,
       favTfs: base.favTfs,
+      customTfs: base.customTfs, hiddenTfs: base.hiddenTfs,
       favTools: base.favTools,
       flowVenues: base.flowVenues,
       calPrefs: base.calPrefs,
@@ -20428,7 +20455,7 @@ function applyProfileChartSnapshot(snap) {
   const d = snap.state;
   const chart = { ...DEF_STATE.set, ...(d.set || {}) };
   for (const k of ['stat', 'trade', 'ev']) chart[k] = { ...DEF_STATE.set[k], ...(d.set?.[k] || {}) };
-  const keys = ['type','theme','customThemes','studio','sideWidth','magnet','magnetMode','showDraw','ind','indCfg','indAppearance','lib','watchlists','curList','favTfs','favTools','flowVenues','calPrefs','newsPop','newsTr','newsSourcesOff','draw','drawWorkspace','drawWorkspaces','pine'];
+  const keys = ['type','theme','customThemes','studio','sideWidth','magnet','magnetMode','showDraw','ind','indCfg','indAppearance','lib','watchlists','curList','favTfs','customTfs','hiddenTfs','favTools','flowVenues','calPrefs','newsPop','newsTr','newsSourcesOff','draw','drawWorkspace','drawWorkspaces','pine'];
   for (const k of keys) {
     if (d[k] !== undefined) state[k] = JSON.parse(JSON.stringify(d[k]));
   }
@@ -20440,7 +20467,7 @@ function applyProfileChartSnapshot(snap) {
   }
   applyTheme(state.theme, false);
   view.manual = null;
-  rebuildFmt(); syncCtypeIcon(); syncCorner(); renderLeftTools();
+  rebuildFmt(); syncCtypeIcon(); syncCorner(); renderLeftTools(); renderTfs();
   try { renderWatchlist(); } catch (_) {}
   try { renderCalendar(); } catch (_) {}
   try { renderNewsList(); } catch (_) {}
@@ -24989,6 +25016,7 @@ const watchAddIcon=watchIcon('M12 4v16M4 12h16');
 const watchTrash=watchIcon('M4 6h16M9 6V4h6v2M6 6l1 14h10l1-14M10 10v6m4-6v6');
 function watchRefHead(label) { return '<div class="wl-ref-head"><span>'+label+'</span>'+watchRefButton('close','Kapat','×')+'</div>'; }
 function watchListMenu() {
+  if(watchListEdit?.type==='import')return watchImportMenu();
   const active=watchActiveList();
   const idAttr=id=>'data-watch-id="'+esc(id)+'"';
   const unit=(id,action,label,icon,extra='')=>watchRefButton(action,label,icon,idAttr(id)+' '+extra);
@@ -25013,9 +25041,90 @@ function watchListMenu() {
     }
   }
   return watchRefHead('İzleme Listeleri')+(rows||'<p class="wl-note">Kayıtlı liste yok.</p>')+edit+
-    '<div class="wl-ref-footer">'+watchRefButton('open','Listeyi aç',WATCH_REF_FOLDER)+
+    '<div class="wl-ref-footer">'+watchRefButton('import','Listeyi Al',WATCH_REF_FOLDER+'<span>Listeyi Al</span>',state.favLists.length>=MAX_FAVORITE_LISTS?'disabled':'')+
     watchRefButton('create','Liste ekle',WATCH_REF_CREATE,state.favLists.length>=MAX_FAVORITE_LISTS?'disabled':'')+
     watchRefButton('delete-mode','Liste sil',WATCH_REF_TRASH,'aria-pressed="'+watchDeleteMode+'"')+'</div>';
+}
+function watchImportMenu(){
+  const draft=watchListEdit;
+  return watchRefHead('Listeyi Al')+`<form class="wl-import-form" id="wlImportForm">
+    <label>Yeni listenin adı<input class="inp" id="wlImportName" maxlength="32" required autocomplete="off" value="${esc(draft.name||'')}"></label>
+    <label>TradingView paylaşım bağlantısı<input class="inp" id="wlImportLink" type="url" autocomplete="off" placeholder="https://tr.tradingview.com/watchlists/…" value="${esc(draft.link||'')}"></label>
+    <button type="button" class="btn" id="wlImportRead" data-watch-action="import-link">Bağlantıyı oku</button>
+    <label>TXT veya CSV dosyası<input class="inp" id="wlImportFile" type="file" accept=".txt,.csv,text/plain,text/csv"></label>
+    <label>Ya da sembolleri yapıştır<textarea class="inp" id="wlImportText" placeholder="Örn. BINANCE:BTCUSDT.P, BINANCE:ETHUSDT" spellcheck="false">${esc(draft.text||'')}</textarea></label>
+    <label class="wl-import-split"><input id="wlImportSplit" type="checkbox" ${draft.split?'checked':''}>25’i aşarsa listeyi böl, sembol atlama</label>
+    <label class="wl-import-split" id="wlImportSkipRow" hidden><input id="wlImportSkip" type="checkbox" ${draft.skip?'checked':''}>Yalnız desteklenmeyen sembolleri atla</label>
+    <div class="wl-import-summary" id="wlImportStatus" role="status" aria-live="polite">Önizleme mevcut listelerine dokunmaz.</div>
+    <div class="wl-import-menu-actions">
+      <button type="button" class="btn" data-watch-action="import-preview">Önizle</button>
+      <button class="btn solid wl-ref-primary" id="wlImportSave" type="submit" disabled>Yeni liste olarak al</button>
+      <button type="button" class="btn" data-watch-action="cancel">Vazgeç</button>
+    </div>
+  </form>`;
+}
+function watchImportDraft(){
+  return {name:$('#wlImportName')?.value||'',link:$('#wlImportLink')?.value||'',text:$('#wlImportText')?.value||'',
+    split:!!$('#wlImportSplit')?.checked,skip:!!$('#wlImportSkip')?.checked};
+}
+async function readWatchImportLink(){
+  const draft=watchListEdit,status=$('#wlImportStatus'),api=window.PusulaWatchlistImport;
+  const id=api?.tradingViewId($('#wlImportLink')?.value);
+  if(!draft||draft.type!=='import'||!status)return;
+  if(!id){status.textContent='Paylaşımı açık bir TradingView izleme listesi bağlantısı gir.';return;}
+  const button=$('#wlImportRead');button.disabled=true;$('#wlImportSave').disabled=true;
+  status.textContent='TradingView listesi okunuyor…';
+  try{
+    const endpoint=new URL('/v1/public/watchlist',new URL(ACCOUNT_API,location.href));
+    const res=await fetch(endpoint.href,{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id}),
+      credentials:'omit',signal:AbortSignal.timeout(13000)
+    });
+    if(!res.ok)throw Object.assign(Error('Liste alınamadı.'),{status:res.status});
+    const data=await res.json();
+    if(watchListEdit!==draft)return;
+    if(api.tradingViewId($('#wlImportLink')?.value)!==id)return;
+    if(!data||typeof data.name!=='string'||!Array.isArray(data.symbols)||!data.symbols.every(s=>typeof s==='string'))throw Error();
+    $('#wlImportName').value=data.name.slice(0,32);
+    const quote=field=>'"'+field.replace(/"/g,'""')+'"';
+    $('#wlImportText').value=data.symbols.map(quote).join(',');
+    $('#wlImportSkip').checked=false;
+    previewWatchImport(false);
+  }catch(error){if(watchListEdit===draft)status.textContent=error?.status===404?
+   'Paylaşım kapalı veya liste bulunamadı. TradingView’de Listeyi Paylaş açık olmalı.':
+   'Bağlantı okunamadı. Tekrar deneyebilir veya TradingView’den TXT indirip ekleyebilirsin.';}
+  finally{if(watchListEdit===draft)button.disabled=false;}
+}
+function previewWatchImport(save){
+  const api=window.PusulaWatchlistImport,draft=watchImportDraft(),status=$('#wlImportStatus'),button=$('#wlImportSave');
+  if(watchListEdit?.type!=='import'||!status||!api)return;
+  Object.assign(watchListEdit,draft);
+  try{
+    const data=api.parse(draft.text);
+    const skipRow=$('#wlImportSkipRow');
+    skipRow.hidden=data.unsupported.length===0;
+    const unsupported=data.unsupported.length?' · Desteklenmeyen: '+data.unsupported.slice(0,8).join(', ')+(data.unsupported.length>8?' …':''):'';
+    if(data.unsupported.length&&!draft.skip)throw Error(data.pairs.length+' sembol eşleşti'+unsupported+'. Aktarmak için seçim yap.');
+    let lists;
+    try{lists=api.plan({...data,unsupported:[]},draft.name,{names:state.favLists.map(l=>l.name),maxPairs:MAX_FAVORITE_PAIRS,maxLists:MAX_FAVORITE_LISTS,split:draft.split});}
+    catch(error){throw Error(data.pairs.length+' sembol eşleşti'+unsupported+'. '+error.message);}
+    if(!save){
+      button.disabled=false;
+      status.textContent=data.pairs.length+' sembol · '+lists.length+' yeni liste'+(data.sections.length?' · '+data.sections.length+' bölüm':'')+
+        (data.duplicates?' · '+data.duplicates+' tekrar ilk sıradaki haliyle tutuldu':'')+unsupported+' · '+lists.map(l=>l.name).join(', ');
+      return;
+    }
+    if(accountWorkspace.viewer())throw Error('Bu cihazda izleme listesi değiştirilemiyor.');
+    const before={favLists:state.favLists,watchSections:state.watchSections,watchActiveId:state.watchActiveId};
+    const idFor=()=> 'fl_'+(crypto.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2));
+    const added=lists.map(item=>({id:idFor(),name:item.name,pairs:item.pairs}));
+    state.watchSections={...state.watchSections};
+    lists.forEach((item,i)=>{if(item.sections.length)state.watchSections[added[i].id]=item.sections;});
+    state.favLists=[...state.favLists,...added];state.watchActiveId=added[0].id;
+    if(!saveState()){Object.assign(state,before);throw Error('Yeni liste kaydedilemedi; mevcut listeler korundu.');}
+    wlCloseDD();renderFavBar();renderWatchlist();refreshWlMetrics();
+    toast(data.pairs.length+' sembol '+added.length+' yeni listeye alındı.');
+  }catch(error){button.disabled=true;status.textContent=error.message;}
 }
 function watchColumnMenu() {
   const metric=(id,label)=>{
@@ -25243,7 +25352,12 @@ function dispatchWatchRefAction(event) {
   if (!button) return;
   const action=button.dataset.watchAction;
   const list=state.favLists.find(entry=>entry.id===button.dataset.watchId);
-  if (action==='close' || action==='open') { wlCloseDD(); return; }
+  if (action==='close') { wlCloseDD(); return; }
+  if (action==='import') {
+    watchListEdit={type:'import',name:'',text:'',split:false};watchRefreshMenu();$('#wlImportName')?.focus();return;
+  }
+  if(action==='import-preview'){previewWatchImport(false);return;}
+  if(action==='import-link'){void readWatchImportLink();return;}
   if (action==='pick' && list) {
     state.watchActiveId=list.id;
     state.wlHiddenLists=state.wlHiddenLists.filter(id=>id!==list.id);
@@ -25354,8 +25468,28 @@ $('#wlBtnLists').onclick = (e) => { e.stopPropagation(); wlOpenDD('lists', e.cur
 $('#wlBtnEng').onclick = (e) => { e.stopPropagation(); wlOpenDD('eng', e.currentTarget); };
 $('#wlAddBtn').onclick = e => { e.stopPropagation(); wlOpenDD('add',e.currentTarget); };
 $('#wlPanelClose').onclick=closeSidePanel;
+wlDD.addEventListener('input',event=>{
+  if(watchListEdit?.type!=='import'||!event.target.closest('#wlImportForm'))return;
+  Object.assign(watchListEdit,watchImportDraft());
+  $('#wlImportSave').disabled=true;
+  $('#wlImportStatus').textContent='Değişiklikleri görmek için Önizle’ye bas.';
+});
+wlDD.addEventListener('change',async event=>{
+  if(event.target.id!=='wlImportFile'||watchListEdit?.type!=='import')return;
+  const file=event.target.files?.[0],draft=watchListEdit;
+  if(!file)return;
+  try{
+    if(file.size>window.PusulaWatchlistImport.limit)throw Error('Dosya en fazla 250 KB olabilir.');
+    const text=await file.text();
+    if(watchListEdit!==draft||!$('#wlImportText'))return;
+    $('#wlImportText').value=text;
+    if(!$('#wlImportName').value.trim())$('#wlImportName').value=file.name.replace(/\.(txt|csv)$/i,'').slice(0,32);
+    previewWatchImport(false);
+  }catch(error){if(watchListEdit===draft)$('#wlImportStatus').textContent=error.message;}
+});
 wlDD.addEventListener('submit',event=>{
   event.preventDefault();
+  if(event.target.id==='wlImportForm'&&!$('#wlImportSave').disabled)previewWatchImport(true);
   if (event.target.id==='wlRefAddForm') watchSymbolPicker?.submit();
   if (event.target.id==='wlRefEdit') {
     const name=$('#wlRefName').value.trim();
@@ -43996,11 +44130,12 @@ export default {
               <label><input type="radio" name="czfPartialPct" value="0" checked><span>Kapalı</span></label>
               <label><input type="radio" name="czfPartialPct" value="25"><span>%25 kapat</span></label>
               <label><input type="radio" name="czfPartialPct" value="50"><span>%50 kapat</span></label>
+              <label><input type="radio" name="czfPartialPct" value="75"><span>%75 kapat</span></label>
             </div></fieldset>
             <fieldset data-czf-remainder-options><legend>Kalan pozisyonun stopu</legend><div class="czf-stop-options">
               <label><input type="radio" name="czfRemainderStop" value="2" checked><span>Girişten %2</span></label>
               <label><input type="radio" name="czfRemainderStop" value="3"><span>Girişten %3</span></label>
-            </div><small>Kısmi kapanıştan sonra, zarara doğru uzaklık. Daha sıkı bir başlangıç stopu varsa gevşetilmez.</small></fieldset>
+            </div><small>Kapatılacak payı seçince açılır. Stop, kısmi kapanıştan sonra geçerlidir; başlangıç stopu daha sıkıysa gevşetilmez.</small></fieldset>
             <fieldset><legend>#1 AVWAP kâr stopu</legend><div class="czf-stop-options">
               <label><input type="radio" name="czfAvwapStop" value="off" checked><span>Kapalı</span></label>
               <label><input type="radio" name="czfAvwapStop" value="chart5"><span>Grafik · +%5</span></label>
@@ -46498,6 +46633,25 @@ function startWS() {
   ws.onerror = () => { try { ws.close(); } catch (_) {} };
 }
 
+// A venue-wide snapshot covers appended contracts without a per-symbol cutoff.
+const futuresWatchQuoteCache=new Map();
+function loadFuturesWatchQuotes(source){
+ const now=Date.now(),prev=futuresWatchQuoteCache.get(source);
+ if(prev?.pending)return prev.pending;
+ if(prev?.until>now)return Promise.resolve(prev.quotes);
+ const valid=rows=>Array.isArray(rows)&&rows.some(q=>typeof q?.symbol==='string'&&Number.isFinite(+q.lastPrice)&&+q.lastPrice>0);
+ const path='/ticker/24hr';
+ const request=source==='bnf'
+  ?binanceUsdMPublic(path,{ms:6500,backupMs:8500,validate:valid})
+  :fetchJson(binanceFutureApi[source]+path,6500);
+ const pending=request.then(rows=>{
+  if(!valid(rows))throw Error('Binance vadeli kotasyon listesi alınamadı.');
+  const quotes=new Map(rows.filter(q=>typeof q?.symbol==='string'&&Number.isFinite(+q.lastPrice)&&+q.lastPrice>0).map(q=>[q.symbol,q]));
+  futuresWatchQuoteCache.set(source,{quotes,until:Date.now()+18000});return quotes;
+ }).catch(error=>{futuresWatchQuoteCache.delete(source);throw error;});
+ futuresWatchQuoteCache.set(source,{pending});
+ return pending;
+}
 function startPoll() {
   clearInterval(pollTimer);
   const seq = loadSeq, symbol = curSym, timeframe = curTf;
@@ -46592,19 +46746,44 @@ function startPoll() {
     } catch (_) {}
   }
   async function refreshFuturesQuotes() {
-    if (Date.now()-lastFuturesQuotes < 18000) return;
-    const markets = [...new Set(state.favLists.flatMap(list=>list.pairs))]
-      .map(resolveSym).filter(market=>isBinanceFuture(market) && market.s!==symbol.s).slice(0,12);
-    if (!markets.length) return;
-    lastFuturesQuotes = Date.now();
-    await Promise.all(markets.map(async market=>{
-      try {
-        const data = await fetchJson(binanceFutureApi[market.src]+'/ticker/24hr?symbol='+encodeURIComponent(market.id),5000);
-        const quote = Array.isArray(data) ? data.find(row=>row.symbol===market.id) : data;
-        if (seq === loadSeq && quote?.symbol === market.id && +quote.lastPrice>0) {
-          setPrice(market.s,+quote.lastPrice,+quote.openPrice);
+    const apply=(market,quote)=>{
+      if(!currentPoll()||quote?.symbol!==market.id||!Number.isFinite(+quote.lastPrice)||!(+quote.lastPrice>0))return;
+      const prev=Number(quote.openPrice);
+      setPrice(market.s,+quote.lastPrice,prev>0?prev:null);
+    };
+    async function recover(source,markets){
+      const rows=[...markets.values()];let cursor=0,throttled=false;
+      await Promise.all(Array.from({length:Math.min(4,rows.length)},async()=>{
+        while(currentPoll()&&!throttled&&cursor<rows.length){
+          const market=rows[cursor++],path='/ticker/24hr?symbol='+encodeURIComponent(market.id);
+          try{
+            const quote=source==='bnf'
+              ?await binanceUsdMPublic(path,{ms:5000,validate:q=>q?.symbol===market.id})
+              :await fetchJson(binanceFutureApi[source]+path,5000);
+            apply(market,quote);
+          }catch(e){if(e?.status===429||e?.status===418)throttled=true;}
         }
-      } catch (_) {}
+      }));
+    }
+    if(!currentPoll()||Date.now()-lastFuturesQuotes<18000)return;
+    const groups=new Map();
+    for(const key of new Set(state.favLists.flatMap(list=>list.pairs))){
+      const market=resolveSym(key);
+      if(!isBinanceFuture(market)||market.s===symbol.s)continue;
+      if(!groups.has(market.src))groups.set(market.src,new Map());
+      groups.get(market.src).set(market.s,market);
+    }
+    if(!groups.size)return;
+    lastFuturesQuotes=Date.now();
+    await Promise.all([...groups].map(async ([source,markets])=>{
+      try{
+        const quotes=await loadFuturesWatchQuotes(source);
+        if(!currentPoll())return;
+        for(const market of markets.values())apply(market,quotes.get(market.id));
+      }catch(error){
+        if(currentPoll()&&!error?.status)await recover(source,markets);
+        else if(currentPoll()&&error.status>=500)await recover(source,markets);
+      }
     }));
   }
   async function run() {
@@ -48060,7 +48239,7 @@ accountWorkspace.canApplyAutomatically(()=>!document.querySelector('dialog[open]
   && (dockTab()!=='pine' || $('#dock').classList.contains('collapsed'))
   && !document.activeElement?.matches('input,textarea,select,[contenteditable=true]'));
 // The existing graph and panels stay open while safe data changes are applied.
-const remoteChartFields=new Set(['favLists','favTfs','wlHiddenLists','wlCols','wlColumnOrder','watchActiveId',
+const remoteChartFields=new Set(['favLists','favTfs','customTfs','hiddenTfs','wlHiddenLists','wlCols','wlColumnOrder','watchActiveId',
   'watchSections','watchMetricPeriods','watchLayoutVersion','wlSort','binanceSymbols','binanceContracts',
   'draw','drawWorkspaces','journal','journalSize','avwap3xgRisk','avwap3xgMobileRisk','avwap3xgRun','journalIndicator','alarms','alarmHistory','alarmHistoryClearedAt',
   'alarmDefaults','alarmTemplates','sigLogs','calPrefs','newsTr','newsPop','newsSourcesOff','wlEngOff','lib','pine']);

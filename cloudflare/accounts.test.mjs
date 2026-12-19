@@ -308,3 +308,32 @@ test('desktop and phone AVWAP status are account scoped and independent of journ
   await send('revoke',{id:phone.devices.find(d=>!d.current).id},phone.token);
   assert.equal((await send('workspaceAvwapRuntime',{},phone.token)).states.desktop.phase,'stale');
 });
+
+test('public TradingView importer is origin gated, ID only, and preserves source order',async t=>{
+  const calls=[];
+  const list={id:371,name:'Sıralı deneme',symbols:['###Vadeli','BINANCE:SENTUSDT.P','BINANCE:LITUSDT.P','###Spot','BINANCE:BTCUSDT','INDEX:BTCUSD']};
+  const mf=new Miniflare({modules:true,scriptPath:'accounts.mjs',compatibilityDate:'2026-03-01',
+    compatibilityFlags:['nodejs_compat'],bindings:{APP_ORIGIN:origin},
+    outboundService:async req=>{
+      calls.push(req.url);
+      if(req.url==='https://www.tradingview.com/watchlists/888/')return new Response(null,{status:302,headers:{Location:'https://example.invalid/never-follow'}});
+      if(req.url!=='https://www.tradingview.com/watchlists/371/')return new Response('not shared',{status:404});
+      assert.equal(req.headers.get('authorization'),null);
+      assert.equal(req.headers.get('cookie'),null);
+      return new Response('<script type="application/prs.init-data+json">'+JSON.stringify({sharedWatchlist:{list}})+'</script>',{headers:{'Content-Type':'text/html; charset=utf-8'}});
+    },
+    durableObjects:{ACCOUNTS:{className:'AccountStore',useSQLite:true}}});
+  t.after(()=>mf.dispose());
+  const endpoint=(await mf.ready).origin+'/v1/public/watchlist';
+  const send=(id,site=origin)=>fetch(endpoint,{method:'POST',headers:{Origin:site,'Content-Type':'application/json'},body:JSON.stringify({id})});
+  assert.equal((await send('371','https://not-pusula.invalid')).status,403);
+  assert.equal((await send('https://not-pusula.invalid/')).status,400);
+  assert.equal((await send('371/?url=private')).status,400);
+  assert.deepEqual(calls,[]);
+  const good=await send('371');assert.equal(good.status,200);
+  assert.equal(good.headers.get('access-control-allow-origin'),origin);
+  assert.deepEqual(await good.json(),{name:list.name,symbols:list.symbols});
+  assert.equal((await send('999')).status,404);
+  assert.equal((await send('888')).status,502);
+  assert.deepEqual(calls,['https://www.tradingview.com/watchlists/371/','https://www.tradingview.com/watchlists/999/','https://www.tradingview.com/watchlists/888/']);
+});

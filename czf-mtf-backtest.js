@@ -168,7 +168,7 @@ function rankedAt(items,limit){
 }
 function stopSettings(raw={}){
  const pct=Number(raw?.startStop),part=Number(raw?.partialPct);
- return {startStop:[2,3,4,5,10].includes(pct)?pct:0,partialPct:part===25||part===50?part:0,remainderStop:Number(raw?.remainderStop)===3?3:2,
+ return {startStop:[2,3,4,5,10].includes(pct)?pct:0,partialPct:[25,50,75].includes(part)?part:0,remainderStop:Number(raw?.remainderStop)===3?3:2,
   avwapStop:['chart5','chart10','upper5','upper10'].includes(raw?.avwapStop)?raw.avwapStop:'off'};
 }
 function usesStops(raw){const r=stopSettings(raw);return Boolean(r.startStop||r.partialPct||r.avwapStop!=='off');}
