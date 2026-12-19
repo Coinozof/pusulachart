@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612191754">
+<meta name="pusula-release" content="202612191925">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -5753,15 +5753,15 @@ html[data-pc-neutral] #dock #scanAlarmCreateBtn {color:var(--accent)}
   box-shadow:inset 0 0 0 2px #ffffffc0!important;
 }
 
-/* Cam: neutral frosted surfaces over a soft green landscape. Geometry stays fixed. */
+/* Liquid Glass: translucent neutral smoke, with no color wash across the chart. */
 html[data-pc-neutral="frost"] {
   --neutral-edge:#ffffff47;
   --neutral-active:#ffffff2b;
-  --neutral-chrome:linear-gradient(160deg,#ffffff33,#ffffff0d 60%,#17171740);
-  --neutral-surface:linear-gradient(145deg,#4a4a4ad4,#272727d6 70%,#1f1f1fe0);
+  --neutral-chrome:linear-gradient(155deg,#484848a0,#242424b5 66%,#171717c4);
+  --neutral-surface:linear-gradient(145deg,#5252529c,#292929b5 68%,#202020c4);
   --neutral-card:linear-gradient(155deg,#ffffff25,#ffffff08 66%);
   --neutral-control:linear-gradient(155deg,#ffffff3d,#ffffff16 55%,#00000018);
-  --neutral-ink-surface:#243a32;
+  --neutral-ink-surface:#282828;
   --pc-glass-depth:inset 0 1px #ffffff42,0 10px 28px #0006;
 }
 html[data-pc-neutral="frost"] :is(header.top,#drawTools,#workspaceRail,#mobDock,#rightPanel,.pop,.draw-flyout,.ctx-menu,.alert-pop,.modal,dialog,#wlDD,#wlRankInfo,#wlDeletePopup,#pcMobToolsStack,#pcMobNewsStack,#pcMobFavTfStack,#pcMobSheet) {
@@ -5790,7 +5790,20 @@ html[data-pc-neutral="frost"] #mobDock button:not(.solid):not([data-tool-emphasi
     backdrop-filter:none;-webkit-backdrop-filter:none;
   }
 }
-.pc-neutral-swatch.is-frost{background:linear-gradient(150deg,#dfebcf,#85a88b 43%,#406652 69%,#adc5a8);border:1px solid #ffffff70}
+html[data-pc-neutral="frost"] :is(.pop,.modal,dialog,#rightPanel,#wlDD) {
+  --pm-accent:#e7e7e7;
+  --accent:var(--pm-accent);
+}
+html[data-pc-neutral="frost"] #chartSetModal #chartSetTabs button:is(.active,.on,[aria-selected="true"]) {
+  background:linear-gradient(155deg,#ffffff43,#ffffff14);
+  border-color:#ffffff70;color:#f6f6f6;
+}
+@media (prefers-reduced-motion:no-preference) {
+  html[data-pc-neutral="frost"] :is(header.top,#workspaceRail,#mobDock,#chartSetTabs) button {
+    transition:background-color .16s ease,border-color .16s ease,box-shadow .16s ease;
+  }
+}
+.pc-neutral-swatch.is-frost{background:linear-gradient(150deg,#b0b0b0,#6d6d6d 43%,#303030 70%,#565656);border:1px solid #ffffff70}
 
 @media(prefers-reduced-transparency:reduce) {
  html[data-pc-neutral="clear"] {--neutral-chrome:#141414;--neutral-surface:#181818;--neutral-card:#1c1c1c;--neutral-control:#232323} html[data-pc-neutral="clear"] :is(header.top,#drawTools,#workspaceRail,#mobDock,#rightPanel,.pop,.modal,dialog,#wlDD,#wlRankInfo,#wlDeletePopup){backdrop-filter:none;-webkit-backdrop-filter:none}
@@ -11603,28 +11616,6 @@ function finishChartOpening() {
   openingChart=-1;
   stagedChartCanvas=null;
 }
-// Static landscape drawn below all candles; it also survives chart export.
-function paintCamLandscape(ctx,w,h) {
-  if (!(w>0&&h>0)) return;
-  ctx.save();
-  const sky=ctx.createLinearGradient(0,0,w*.23,h);
-  sky.addColorStop(0,'#345749');sky.addColorStop(.53,'#496757');sky.addColorStop(1,'#223c32');
-  ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
-  const sun=ctx.createRadialGradient(w*.8,h*.2,0,w*.8,h*.2,Math.max(w,h)*.55);
-  sun.addColorStop(0,'#d4dbab46');sun.addColorStop(.65,'#b0c09217');sun.addColorStop(1,'#a9be8b00');
-  ctx.fillStyle=sun;ctx.fillRect(0,0,w,h);
-  ctx.scale(w,h);
-  ctx.beginPath();ctx.moveTo(0,.63);ctx.bezierCurveTo(.17,.65,.24,.51,.41,.57);
-  ctx.bezierCurveTo(.62,.67,.73,.39,1,.52);ctx.lineTo(1,1);ctx.lineTo(0,1);ctx.closePath();
-  ctx.fillStyle='#72947c50';ctx.fill();
-  ctx.beginPath();ctx.moveTo(0,.73);ctx.bezierCurveTo(.22,.57,.26,.73,.46,.67);
-  ctx.bezierCurveTo(.72,.59,.82,.69,1,.62);ctx.lineTo(1,1);ctx.lineTo(0,1);ctx.closePath();
-  ctx.fillStyle='#355f4db5';ctx.fill();
-  ctx.beginPath();ctx.moveTo(0,.87);ctx.bezierCurveTo(.26,.79,.4,.93,.62,.78);
-  ctx.bezierCurveTo(.75,.7,.88,.77,1,.73);ctx.lineTo(1,1);ctx.lineTo(0,1);ctx.closePath();
-  ctx.fillStyle='#2246389c';ctx.fill();
-  ctx.restore();
-}
 function draw() {
   const now=performance.now();
   const deadline=now+chartOpeningBudget;
@@ -12845,7 +12836,6 @@ function* drawChart() {
 
   yield;
   ctx.fillStyle = state.set.bgCol || C('--chart') || '#07090E'; ctx.fillRect(0, 0, w, h);
-  if (!state.set.bgCol && document.documentElement.dataset.pcNeutral==='frost') paintCamLandscape(ctx,w,h);
   if (state.set.bgMode === 'grad') { const gg = ctx.createLinearGradient(0, 0, 0, h); gg.addColorStop(0, 'rgba(79,140,255,.10)'); gg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = gg; ctx.fillRect(0, 0, w, h); }
   ctx.save(); ctx.translate(ox, 0);
   ctx.font = '11px "JetBrains Mono",ui-monospace,monospace';
@@ -19697,9 +19687,9 @@ for (const [kind, label, base] of [
 for(const [kind,glass,name,base] of [
   ['clear','clear','Tam Şeffaf',{bg:'#343434',surface:'#343434',muted:'#424242',border:'#595959',chart:'#f2f2f0',chartText:'#232624',chartMuted:'#545b56',chartUp:'#087654',chartDown:'#b23853',chartLine:'#a5aca7'}],
   ['black','smoke','Tam Siyah',{bg:'#000000',surface:'#000000',muted:'#101010',border:'#303030',chart:'#000000'}],
-  ['frost','clear','Cam',{bg:'#263b32',surface:'#344940',muted:'#42574d',border:'#708579',chart:'#35584a'}],
+  ['frost','clear','Liquid Glass',{bg:'#272727',surface:'#333333',muted:'#454545',border:'#696969',chart:'#292929',chartText:'#f2f2f2',chartMuted:'#b8b8b8'}],
 ]) THEMES.push({id:'glass-neutral-'+kind,glass,neutral:kind,tone:'dark',name,p:{
-  ...base,text:'#F3F3F3',textMuted:'#B6B6B6',accent:'#A6E3B8',info:'#D5E6F5',up:'#71E5AF',down:'#FF9BAE',
+  ...base,text:'#F3F3F3',textMuted:'#B6B6B6',accent:kind==='frost'?'#E0E0E0':'#A6E3B8',info:'#D5E6F5',up:'#71E5AF',down:'#FF9BAE',
   warning:'#FFD893',grid:kind==='clear'?'#303b321c':'#ffffff0d',selection:'#ffffff17'
 }});
 const THEME_MAP = Object.fromEntries(THEMES.map(t => [t.id, t]));
@@ -19821,7 +19811,6 @@ function applyTheme(id, save = true) {
   if (custom) {
     applyCustomThemeObject(custom, root);
     if(neutral&&inherited?.p?.surface?.toLowerCase()!==String(custom.outer||'').toLowerCase())applyCustomNeutralSurfaces(root,custom.outer);
-    if(neutral==='frost'&&inherited.p.chart.toLowerCase()===String(custom.inner||'').toLowerCase())state.set.bgCol='';
     root.setAttribute('data-theme', rid);
   } else {
     const T = THEME_MAP[rid];
