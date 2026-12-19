@@ -2658,6 +2658,29 @@ def watchlist_binance_market_families(browser,devices):
             page.get_by_role("button",name="Listeyi Al",exact=True).click()
             page.get_by_role("button",name="Binance",exact=True).click()
             page.locator('[data-market="'+market+'"]').click()
+            if market=="spot":
+                expect(page.locator("#wlImportSave")).to_have_text("Yeni Ekle")
+                assert page.locator(".wl-import-footer").evaluate("""e=>{
+                  const b=[...e.querySelectorAll('button')]; const y=b[0].getBoundingClientRect().top;
+                  return b.length===3&&b.every(x=>Math.abs(x.getBoundingClientRect().top-y)<1&&x.scrollWidth<=x.clientWidth+1);
+                }""")
+                info=page.get_by_role("button",name="Sıralama hakkında bilgi")
+                order=page.locator("#wlImportOrder")
+                assert info.evaluate("""e=>{ const a=e.getBoundingClientRect(), b=e.previousElementSibling.getBoundingClientRect(),
+                    c=e.closest('.wl-rank-control').querySelector('.wl-rank-heading small').getBoundingClientRect();
+                    return Math.abs(a.width-24)<1 && Math.abs(a.height-24)<1 &&
+                      a.left-b.right>=0 && a.left-b.right<=8 && Math.abs(a.right-c.right)<1 &&
+                      parseFloat(getComputedStyle(e).borderRadius)<=8; }""")
+                before=order.bounding_box()
+                info.click()
+                pop=page.locator("#wlRankInfo")
+                expect(pop).to_be_visible()
+                expect(info).to_have_attribute("aria-expanded","true")
+                assert pop.bounding_box()["y"]+pop.bounding_box()["height"]<=info.bounding_box()["y"]+1
+                assert abs(order.bounding_box()["y"]-before["y"])<=1
+                page.locator("#wlDD .wl-ref-head span").click()
+                expect(pop).to_be_hidden()
+                expect(info).to_have_attribute("aria-expanded","false")
             page.locator("#wlImportOrder").select_option("alphabet")
             page.locator("#wlImportRead").click()
             expect(page.locator("#wlImportText")).to_have_value("BINANCE:"+pair)
@@ -2712,7 +2735,20 @@ def watchlist_all_usdm_roundtrip(browser):
     page.locator('[data-market="usdm"]').click()
     page.locator('#wlImportRead').click()
     expect(page.locator("#wlImportStatus")).to_contain_text("Alfabetik A–Z")
-    assert page.locator("#wlImportText").input_value().splitlines()[0]=="BINANCE:BTCUSD1.P"
+    alphabet=page.locator("#wlImportText").input_value().splitlines()
+    assert alphabet[0]=="BINANCE:BTCUSD1.P"
+    first=page.locator("#wlImportFirst")
+    assert first.locator("option").all_text_contents()==["Seçiniz","İlk 25","İlk 50","İlk 100","İlk 200","İlk 500"]
+    expect(first).to_have_value("")
+    for cap,groups in ((25,1),(200,4)):
+        first.select_option(str(cap))
+        expect(page.locator("#wlImportSave")).to_be_disabled()
+        expect(page.locator("#wlImportText")).to_have_value("")
+        page.locator("#wlImportRead").click()
+        expect(page.locator("#wlImportStatus")).to_contain_text(f"{cap} sembol · {groups} liste")
+        assert page.locator("#wlImportText").input_value().splitlines()==alphabet[:cap]
+        assert page.evaluate("workspaceTest.state.favLists.length")==previous
+    first.select_option("")
     picker.select_option("volume")
     expect(page.locator("#wlImportSave")).to_be_disabled()
     page.locator('#wlImportRead').click()
