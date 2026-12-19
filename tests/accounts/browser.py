@@ -2424,6 +2424,7 @@ def czf_oto_test_manual_start(browser, devices):
           document.body.replaceChildren(e);document.body.style.overflow='auto';
           const api=PusulaCzfMtf,H=api.H;
           window.otoProbe={calls:0,ordinary:0,auto:0};
+          window.matrixKlines=[];
           const rules={chart:4,upper:12,pair:'BTCUSDT.P',mode:'signal',startStop:10,partialPct:75,remainderStop:5};
           const before=JSON.stringify(rules);
           window.otoUnchanged=()=>before===JSON.stringify(rules);
@@ -2437,6 +2438,7 @@ def czf_oto_test_manual_start(browser, devices):
           api.autoReplay=async(...args)=>{otoProbe.auto++;return auto(...args);};
           PusulaCzfMtfRow.mount(e,async(pair,from,to,signal,source)=>{
             otoProbe.calls++;
+            matrixKlines.push(source.interval);
             return Array.from({length:(to-from)/source.step},(_,i)=>[from+i*source.step,100,103,99,102,8,from+(i+1)*source.step-1]);
           },()=>rules,{});
           for(const i of e.querySelectorAll('input[type=date]'))i.value='2026-01-02';
@@ -2474,11 +2476,25 @@ def czf_oto_test_manual_start(browser, devices):
         expect(row.get_by_role('button',name='Oto Test')).to_be_enabled()
         page.evaluate(r"""()=>{
           const row=document.getElementById('oto-fixture');
-          const plan={study:'one',chart:30,entry:'signal',exit:'opposite',upperStudy:'',upper:null,condition:'none'};
-          const cfg={plan,studies:[{key:'one',id:'p_sqzmom_lb',name:'Squeeze',compatV6:true,code:'//@version=6\nindicator("Test")\nplot(close-open, "Momentum")'}],favorites:[30,240]};
-          row._czfMatrix={selections:()=>cfg};
-          window.matrixSame=()=>plan.study==='one'&&plan.upperStudy==='';
+          const cfg=[{key:'one',id:'p_sqzmom_lb',name:'Squeeze',compatV6:true,code:'//@version=6\nindicator("Test")\nplot(close-open, "Momentum")'}];
+          const wrap=document.createElement('div');
+          wrap.innerHTML='<div class="radar-backtest-form"></div><small></small>';
+          row.append(wrap);
+          PusulaCzfRuleBuilder.mount(row,wrap,()=>cfg,()=>[30,240],wrap.querySelector('small'));
+          window.matrixSame=()=>{const {plan}=row._czfMatrix.selections();return plan.study==='one'&&plan.upperStudy===''&&plan.upper===null;};
         }""")
+        chart=row.get_by_role('combobox',name='Grafik zamanı',exact=True)
+        expect(chart).to_be_enabled()
+        expect(chart).to_have_value('')
+        chart.select_option('30')
+        top=row.get_by_role('combobox',name='Üst zaman',exact=True)
+        expect(top).to_be_enabled()
+        expect(top).to_have_value('')
+        top.select_option('240')
+        row.get_by_role('combobox',name='Grafik göstergesi').select_option('one')
+        expect(chart).to_have_value('30')
+        expect(top).to_have_value('240')
+        assert page.evaluate('matrixSame()')
         before_calls=page.evaluate('otoProbe.calls')
         page.evaluate('() => new Promise(r=>requestAnimationFrame(r))')
         assert page.evaluate('otoProbe.calls')==before_calls
@@ -2486,6 +2502,7 @@ def czf_oto_test_manual_start(browser, devices):
         result=row.locator('#czfRuleMatrixResults')
         expect(result).to_be_visible(timeout=12000)
         expect(result.locator('tbody tr')).to_have_count(4)
+        assert sorted(page.evaluate('matrixKlines.slice('+str(before_calls)+')'))==['30m','4h']
         expect(opener).to_have_attribute('aria-expanded','true')
         assert page.evaluate('matrixSame()')
         count=page.evaluate('otoProbe.calls')
