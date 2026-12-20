@@ -2721,6 +2721,7 @@ def watchlist_binance_market_families(browser,devices):
             ("Gaming","Gaming","TSTGAME"),
             ("Fan","fan_token","TSTFAN"),
             ("Launchpool","launchpool","TSTPOOL"),
+            ("Megadrop","Megadrop","TSTMEGA"),
             ("Infrastructure","Infrastructure","TSTINFRA"),
             ("BSC","BSC","TSTBSC"),
             ("Payment","Payments","TSTPAY"),
@@ -2735,7 +2736,7 @@ def watchlist_binance_market_families(browser,devices):
         route(r"https://(fapi|www).binance.com/fapi/v1/exchangeInfo",{"symbols":[usd,underlying]})
         route(r"https://dapi.binance.com/dapi/v1/exchangeInfo",{"symbols":[coin]})
         route(r"https://www.binance.com/bapi/defi/v1/public/alpha-trade/get-exchange-info",{"data":{"symbols":[spot("ALPHA_42")]}})
-        route(r"https://www.binance.com/bapi/defi/v1/public/wallet-direct/buw/wallet/cex/alpha/all/token/list",{"data":[dict(alphaId="ALPHA_42",name="Fixture Token",symbol="TOKEN")]})
+        route(r"https://www.binance.com/bapi/defi/v1/public/wallet-direct/buw/wallet/cex/alpha/all/token/list",{"data":[dict(alphaId="ALPHA_42",name="Fixture Token",symbol="TOKEN",chainId="56",mulPoint=2)]})
         now=int(time.time()*1000)-3600000
         route(r"https://www.binance.com/bapi/defi/v1/public/alpha-trade/klines",{"success":True,"data":[[now,"1","2","1","2","10",now+3599999,"15",1,5,8]]})
         page.goto(URL)
@@ -2746,7 +2747,7 @@ def watchlist_binance_market_families(browser,devices):
         for market,pair,prefix in [
            ("spot","BTCUSDT","Kripto Spot"),("usdm","BTCUSDT.P","Kripto"),
            ("coinm","BTCUSD_PERP","Kripto COIN-M"),("tradSpot","AAPLBUSDT","TradFi Spot"),
-           ("tradFutures","AAPLUSDT.P","TradFi Vadeli"),("alpha","ALPHA_42USDT","Binance Alpha")
+           ("tradFutures","AAPLUSDT.P","TradFi Vadeli"),("alpha","ALPHA_42USDT","Binance Alpha BSC")
         ]:
             page.locator("#wlBtnLists").click()
             page.get_by_role("button",name="Listeyi Al",exact=True).click()
@@ -2757,8 +2758,13 @@ def watchlist_binance_market_families(browser,devices):
             group.click()
             expect(group).to_have_attribute("aria-expanded","true")
             expect(page.locator("#wlBinanceMarkets [data-binance-panel]:visible")).to_have_count(1)
-            expect(page.locator("#wlBinanceMarkets [data-market-types]:visible")).to_have_count(0)
-            page.locator('[data-market="'+market+'"]').click()
+            if market=="alpha":
+                sub=page.get_by_role("group",name="Alpha Alpha alt türleri")
+                expect(sub.get_by_role("button")).to_have_text(["Tümü","Points+","Tokenized Securities","BSC","Robinhood","Ethereum","Solana","Base","Arbitrum","Sonic","Sui","TRON"])
+                sub.get_by_role("button",name="BSC",exact=True).click()
+            else:
+                expect(page.locator("#wlBinanceMarkets [data-market-types]:visible")).to_have_count(0)
+                page.locator('[data-market="'+market+'"]').click()
             if market=="spot":
                 sub=page.get_by_role("group",name="Kripto Spot alt türleri")
                 expect(sub).to_be_visible()
@@ -2801,6 +2807,17 @@ def watchlist_binance_market_families(browser,devices):
         page.locator("#wlBtnLists").click()
         page.get_by_role("button",name="Listeyi Al",exact=True).click()
         page.get_by_role("button",name="Binance",exact=True).click()
+        page.get_by_role("button",name="Crypto",exact=True).click()
+        page.locator('[data-market="options"]').click()
+        options=page.get_by_role("group",name="Kripto Options alt türleri")
+        expect(options.get_by_role("button")).to_have_text(["BTC","ETH","XAU","XAG","BNB","SOL","XRP","DOGE","CL","BZ"])
+        options.get_by_role("button",name="BTC",exact=True).click()
+        expect(page.locator("#wlImportRead")).to_be_disabled()
+        expect(page.locator("#wlImportStatus")).to_contain_text("henüz bağlı değil")
+        page.get_by_role("button",name="TradFi",exact=True).click()
+        page.locator('[data-market="usStocks"]').click()
+        expect(page.locator("#wlSub-usStocks button")).to_have_text(["Stocks","ETFs"])
+        expect(page.locator("#wlImportRead")).to_be_disabled()
         page.get_by_role("button",name="Crypto",exact=True).click()
         page.locator('[data-market="spot"]').click()
         category=page.get_by_role("group",name="Kripto Spot alt türleri")

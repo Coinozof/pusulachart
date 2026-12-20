@@ -22,6 +22,7 @@
   spot:{group:'Kripto',label:'Spot',series:'Kripto Spot',url:'https://data-api.binance.vision/api/v3/exchangeInfo'},
   usdm:{group:'Kripto',label:'USD-M',series:'Kripto',url:'https://fapi.binance.com/fapi/v1/exchangeInfo#crypto'},
   coinm:{group:'Kripto',label:'COIN-M',series:'Kripto COIN-M',url:'https://dapi.binance.com/dapi/v1/exchangeInfo'},
+  options:{group:'Kripto',label:'Options',note:'Binance Options menüsü mevcut; PusulaChart’ta opsiyon kontratı içe aktarma henüz bağlı değil.'},
   usStocks:{group:'TradFi',label:'US Stocks',note:'Binance’in ABD hisse kataloğu API anahtarı gerektiriyor; bu bağlantı henüz kurulmadı.'},
   hkStocks:{group:'TradFi',label:'HK Stocks',note:'Binance Hong Kong hisse kataloğu için açık veri bağlantısı doğrulanmadı.'},
   tradSpot:{group:'TradFi',label:'Spot',series:'TradFi Spot',url:'https://data-api.binance.vision/api/v3/exchangeInfo#tradfi'},
@@ -40,27 +41,32 @@
   ["monitoring","Monitoring",["monitoring","monitoringtag"]],
   ["seed","Seed",["seed","seedtag"]],
   ["defi","DeFi",["defi"]],
-  ["storage","Storage",["storage"]],
+  ["storage","Storage",["storage","storagezone"]],
   ["nft","NFT",["nft"]],
   ["gaming","Gaming",["gaming","gamefi"]],
   ["fan","Fan",["fan","fantoken","fantokens"]],
   ["launchpool","Launchpool",["launchpool"]],
+  ["megadrop","Megadrop",["megadrop"]],
   ["infrastructure","Infrastructure",["infrastructure","infra"]],
   ["bnbchain","BSC",["bsc","bnbchain","bnbchainecosystem"]],
   ["payment","Payment",["payment","payments"]],
   ["launchpad","Launchpad",["launchpad"]]
  ];
  const spotTags=new Map(spotCategories.map(([key,,tags])=>[key,new Set(tags)]));
+ const alphaChains=new Map([['bsc','56'],['robinhood','4663'],['ethereum','1'],['solana','CT_501'],['base','8453'],['arbitrum','42161'],['sonic','146'],['sui','CT_784'],['tron','CT_195']]);
  const marketTypes={
   spot:spotCategories.map(([key,label])=>[key,label]),
   usdm:[['usdt','USDT'],['usdc','USDC'],['usd1','USD1'],['perpetual','Sürekli'],['delivery','Vade tarihli']],
   coinm:[['perpetual','Sürekli'],['delivery','Vade tarihli']],
   tradSpot:[['stocks','bStocks'],['commodities','tCommodities']],
   tradFutures:[['stocks','Hisse'],['etf','ETF / Endeks'],['commodities','Emtia'],['forex','Forex']],
-  alpha:[['u','U'],['usdt','USDT'],['usdc','USDC']]
+  options:['BTC','ETH','XAU','XAG','BNB','SOL','XRP','DOGE','CL','BZ'].map(code=>[code.toLowerCase(),code]),
+  usStocks:[['stocks','Stocks'],['etf','ETFs']],
+  alpha:[['points','Points+'],['securities','Tokenized Securities'],['bsc','BSC'],['robinhood','Robinhood'],['ethereum','Ethereum'],['solana','Solana'],['base','Base'],['arbitrum','Arbitrum'],['sonic','Sonic'],['sui','Sui'],['tron','TRON']]
  };
  function marketTypeOptions(market){
-  return Object.hasOwn(marketTypes,market)?[['all','Tümü'],...marketTypes[market]]:[];
+  if(!Object.hasOwn(marketTypes,market))return [];
+  return ['options','usStocks'].includes(market)?marketTypes[market]:[['all','Tümü'],...marketTypes[market]];
  }
  function filterMarketType(rows,market,type){
   if(!type||type==='all')return rows;
@@ -68,6 +74,11 @@
   return rows.filter(row=>{
    if(market==='spot'||market==='tradSpot'){
     return row.productTags?.some(t=>typeof t==='string'&&spotTags.get(type)?.has(t.toLowerCase().replace(/[^a-z0-9]/g,'')));
+   }
+   if(market==='alpha'){
+    if(type==='points')return row.alphaPoints;
+    if(type==='securities')return row.alphaSecurity;
+    return row.alphaChain===alphaChains.get(type);
    }
    if(market==='tradFutures'){
     const kind=String(row.underlyingType||'').toUpperCase();
@@ -105,7 +116,7 @@
    const tok=ids.get(x.baseAsset), n=typeof tok?.name==='string'?tok.name.trim().slice(0,160):'';
    const pub=typeof tok?.symbol==='string'?tok.symbol.trim().slice(0,25):'';
    const display=pub?pub+'/'+x.quoteAsset:x.symbol;
-   return [{s:x.symbol,id:x.symbol,n:(n||x.baseAsset)+' / '+x.quoteAsset,display,c:'kripto',src:'bna',base:x.baseAsset,quote:x.quoteAsset,d:Number.isInteger(x.pricePrecision)?Math.max(0,Math.min(12,x.pricePrecision)):8}];
+   return [{s:x.symbol,id:x.symbol,n:(n||x.baseAsset)+' / '+x.quoteAsset,display,c:'kripto',src:'bna',alphaChain:typeof tok?.chainId==='string'?tok.chainId:'',alphaPoints:Number(tok?.mulPoint)>1,alphaSecurity:tok?.stockState===true,base:x.baseAsset,quote:x.quoteAsset,d:Number.isInteger(x.pricePrecision)?Math.max(0,Math.min(12,x.pricePrecision)):8}];
   }).sort((a,b)=>a.display.localeCompare(b.display,'en',{numeric:true})||a.s.localeCompare(b.s,'en',{numeric:true}));
  }
  function spotProductsByMarket(rows,products,market){
