@@ -351,3 +351,23 @@ test('CZF-VWAP-FIB is a separate 21/55/89 study with no extra Fibonacci lines',(
   assert.deepEqual(fib.fills,orig.fills);
   assert.deepEqual(fib.alertConds,orig.alertConds);
 });
+
+test('every CZF AVWAP variant shares the two confirmed upper #3 lines',()=>{
+  const chart=prices(330,4*hour), higher=aggregate(chart,8*hour);
+  const inputs={'VWAP · Üst Zaman Dilimi / Üst zaman dilimi':'480','VWAP · Üst Zaman Dilimi / Orijinal görünürlük kuralını uygula':false};
+  function exec(id,extra={},frames=higher){
+    return run(id,chart,{tf:'240',inputs:{...inputs,...extra},ext:(s,t)=>s==='BINANCE:BTCUSDT'&&t==='480'?frames:[]});
+  }
+  const mtf=exec('p_czf_vwap_mtf'),fibBasis=exec('p_czf_makine_rbb_vwap',{'VWAP / #2 Length':55,'VWAP / #3 Length':89});
+  for(const id of ['p_czf_makine_rbb_vwap','p_czf_vwap_fib','s_czf_makine_rbb_vwap']){
+    const altered=higher.map((bar,i)=>i===higher.length-1?{...bar,h:bar.h*2,l:bar.l*.5,v:bar.v*100}:bar);
+    const out=exec(id),past=exec(id,{},altered);
+    for(const side of ['Highest','Lowest']){
+      const title='Üst TF · #3 '+side+' AVWAP';
+      const actual=numbers(out,title);
+      assert.ok(actual.some(Number.isFinite),id+' '+title);
+      same(actual,numbers(id==='p_czf_vwap_fib'?fibBasis:mtf,title),id+' '+title);
+      same(actual,numbers(past,title),id+' still-open higher bar not used');
+    }
+  }
+});
