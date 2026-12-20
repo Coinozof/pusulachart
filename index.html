@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612200835">
+<meta name="pusula-release" content="202612200852">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -3070,6 +3070,9 @@ body:has(#wlDD[data-watch-card=columns]:not(.hidden)) #card-watch.watch-menu-ope
 
 #wlDD .wl-import-menu-actions{display:flex;gap:5px;flex-wrap:wrap}
 #wlDD .wl-import-menu-actions button{flex:1;min-height:32px}
+#wlDD .wl-binance-group-head{margin:0 0 5px}
+#wlDD .wl-binance-group-head button[aria-expanded="true"]{outline:1px solid var(--accent);outline-offset:-1px}
+#wlDD .wl-binance-group-panel:not([hidden]){min-width:0;margin:0 0 6px;border:1px solid var(--line);border-radius:8px;padding:6px}
 #wlDD .wl-market-subtypes:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:6px;padding-top:5px;border-top:1px solid var(--line)}
 #wlDD .wl-market-subtypes button{flex:0 0 auto;min-height:29px;padding:3px 8px;font-size:.82em}
 #wlDD .wl-market-subtypes button[aria-pressed="true"]{outline:1px solid var(--accent);outline-offset:-1px}
@@ -25387,10 +25390,11 @@ function watchImportMenu(){
     <label>Liste paylaşım bağlantısı<input class="inp" id="wlImportLink" type="url" autocomplete="off" placeholder="https://…" value="${esc(draft.link||'')}"></label>
     <div class="wl-import-menu-actions"><button type="button" class="btn" data-watch-action="import-example-binance" aria-expanded="${Boolean(draft.binanceOpen)}" aria-controls="wlBinanceMarkets">Binance</button><button type="button" class="btn" data-watch-action="import-example-cap">CoinMarketCap</button></div>
     <div id="wlBinanceMarkets" ${draft.binanceOpen?'':'hidden'}>
+      <div class="wl-import-menu-actions wl-binance-group-head" aria-label="Binance ana başlıkları">${[['Kripto','Crypto'],['TradFi','TradFi'],['Alpha','Alpha']].map(([id,label])=>`<button type="button" class="btn" data-watch-action="import-binance-group" data-binance-group="${id}" aria-expanded="${draft.binanceGroup===id}" aria-controls="wlBinance-${id}">${label}</button>`).join('')}</div>
       ${['Kripto','TradFi','Alpha'].map(group=>{
         const entries=Object.entries(api.binanceMarkets).filter(([,m])=>m.group===group);
-        return `<fieldset style="min-width:0;margin:0 0 6px;border:1px solid var(--line);border-radius:8px;padding:6px"><legend>${group}</legend><div class="wl-import-menu-actions">${entries.map(([key,m])=>`<button type="button" class="btn" data-watch-action="import-binance-market" data-market="${key}" aria-pressed="${draft.binanceMarket===key}" ${api.marketTypeOptions(key).length?`aria-controls="wlSub-${key}"`:''}>${m.label}</button>`).join('')}</div>
-        ${entries.map(([key,m])=>{const options=api.marketTypeOptions(key);return options.length?`<div id="wlSub-${key}" class="wl-market-subtypes" role="group" aria-label="${group} ${m.label} alt türleri" data-market-types="${key}" ${draft.binanceMarket===key?'':'hidden'}><small>${key==='spot'?'Kategoriler · USDT':'Alt tür'}</small>${options.map(([type,label])=>`<button type="button" class="btn" data-watch-action="import-binance-type" data-submarket="${key}" data-subtype="${type}" aria-pressed="${draft.binanceMarket===key&&(draft.binanceSubtype||'all')===type}">${label}</button>`).join('')}</div>`:'';}).join('')}</fieldset>`;
+        return `<div id="wlBinance-${group}" class="wl-binance-group-panel" data-binance-panel="${group}" ${draft.binanceGroup===group?'':'hidden'}><div class="wl-import-menu-actions">${entries.map(([key,m])=>`<button type="button" class="btn" data-watch-action="import-binance-market" data-market="${key}" aria-pressed="${draft.binanceMarket===key}" ${api.marketTypeOptions(key).length?`aria-controls="wlSub-${key}" aria-expanded="${draft.binanceMarket===key}"`:''}>${key==='alpha'?'Alpha Piyasası':m.label}</button>`).join('')}</div>
+        ${entries.map(([key,m])=>{const options=api.marketTypeOptions(key);return options.length?`<div id="wlSub-${key}" class="wl-market-subtypes" role="group" aria-label="${group} ${m.label} alt türleri" data-market-types="${key}" ${draft.binanceMarket===key?'':'hidden'}><small>${key==='spot'?'Kategoriler · USDT':'Alt tür'}</small>${options.map(([type,label])=>`<button type="button" class="btn" data-watch-action="import-binance-type" data-submarket="${key}" data-subtype="${type}" aria-pressed="${draft.binanceMarket===key&&(draft.binanceSubtype||'all')===type}">${label}</button>`).join('')}</div>`:'';}).join('')}</div>`;
       }).join('')}
     </div>
     <div class="wl-rank-control">
@@ -25913,7 +25917,14 @@ function openWatchDeletePopup(button,list){
 function syncWatchBinanceTypes(){
   const panel=$('#wlBinanceMarkets'),market=watchListEdit?.binanceMarket,type=watchListEdit?.binanceSubtype||'all';
   if(!panel)return;
-  panel.querySelectorAll('[data-watch-action="import-binance-market"]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.market===market)));
+  const group=watchListEdit?.binanceGroup;
+  panel.querySelectorAll('[data-binance-group]').forEach(b=>b.setAttribute('aria-expanded',String(b.dataset.binanceGroup===group)));
+  panel.querySelectorAll('[data-binance-panel]').forEach(g=>{g.hidden=g.dataset.binancePanel!==group;});
+  panel.querySelectorAll('[data-watch-action="import-binance-market"]').forEach(b=>{
+    const active=String(b.dataset.market===market);
+    b.setAttribute('aria-pressed',active);
+    if(b.hasAttribute('aria-controls'))b.setAttribute('aria-expanded',active);
+  });
   panel.querySelectorAll('[data-market-types]').forEach(g=>{g.hidden=g.dataset.marketTypes!==market;});
   panel.querySelectorAll('[data-subtype]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.submarket===market&&b.dataset.subtype===type)));
 }
@@ -25932,9 +25943,23 @@ function dispatchWatchRefAction(event) {
     const panel=$('#wlBinanceMarkets');panel.hidden=!panel.hidden;watchListEdit.binanceOpen=!panel.hidden;
     button.setAttribute('aria-expanded',String(!panel.hidden));return;
   }
+  if(action==='import-binance-group'){
+    const draft=watchListEdit,group=button.dataset.binanceGroup;
+    if(draft?.type!=='import'||draft.loading||!['Kripto','TradFi','Alpha'].includes(group))return;
+    if(draft.binanceGroup===group){draft.binanceGroup=null;syncWatchBinanceTypes();return;}
+    const previous=window.PusulaWatchlistImport.binanceMarkets[draft.binanceMarket];
+    draft.binanceGroup=group;
+    if(previous&&previous.group!==group){
+      Object.assign(draft,{binanceMarket:null,binanceSubtype:'all',series:false,seriesName:null,catalog:null,snapshotAt:null,readWarning:'',link:'',text:''});
+      $('#wlImportLink').value='';$('#wlImportText').value='';$('#wlImportSave').disabled=true;$('#wlImportRead').disabled=false;
+      syncWatchMarketSorts();
+      $('#wlImportStatus').textContent='Bir piyasa seç.';
+    }
+    syncWatchBinanceTypes();return;
+  }
   if(action==='import-binance-market'||action==='import-binance-type'){
     const api=window.PusulaWatchlistImport,key=button.dataset.market||button.dataset.submarket,m=api.binanceMarkets[key];
-    if(!m||!$('#wlImportForm')||watchListEdit.loading)return;
+    if(!m||!$('#wlImportForm')||watchListEdit.loading||watchListEdit.binanceGroup!==m.group)return;
     const type=action==='import-binance-type'?button.dataset.subtype:'all';
     const label=api.marketTypeOptions(key).find(([id])=>id===type)?.[1];
     if(action==='import-binance-type'&&(!label||watchListEdit.binanceMarket!==key))return;
