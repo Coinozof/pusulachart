@@ -2591,6 +2591,13 @@ def watchlist_delete_popup(browser,devices):
         menu=page.locator("#wlDD")
         row=menu.locator('[data-watch-action=delete][data-watch-id=fixture_0]')
         menu.evaluate("(e)=>Promise.allSettled(e.getAnimations().map(a=>a.finished))")
+        assert menu.evaluate("""e=>{
+          const card=e.getBoundingClientRect(),row=e.querySelector('.wl-ref-row');
+          const title=row.querySelector('[data-watch-action=pick]').getBoundingClientRect();
+          const controls=[...row.querySelectorAll('button:not([data-watch-action=pick])')].map(b=>b.getBoundingClientRect());
+          return Math.abs(card.width-Math.min(288,innerWidth-12))<=1&&card.left>=0&&card.right<=innerWidth&&title.width>=125&&
+            row.getBoundingClientRect().right-controls.at(-1).right<=4&&controls.slice(1).every((b,i)=>b.left-controls[i].right<=3);
+        }""")
         before=menu.evaluate("(e)=>e.scrollTop")
         rect=row.bounding_box()
         row.tap() if phone else row.click()
@@ -2829,7 +2836,10 @@ def watchlist_binance_market_families(browser,devices):
             expect(pick).to_have_attribute("aria-pressed","true")
             page.locator("#wlImportOrder").select_option("alphabet")
             page.locator("#wlImportRead").click()
-            expect(page.locator("#wlImportText")).to_have_value("BINANCE:"+code+"USDT")
+            result=page.locator("#wlImportText")
+            expect(result).to_have_value("BINANCE:"+code+"USDT")
+            expect(result).to_be_in_viewport(ratio=0.85)
+            assert page.locator("#wlImportStatus").evaluate("e=>e.previousElementSibling.id==='wlImportRead'")
         page.get_by_role("button",name="Vazgeç",exact=True).click()
         page.reload()
         market=page.evaluate("""async () => { const s=workspaceTest.resolveSym('ALPHA_42USDT');const data=await workspaceTest.loadMarketSeries(s,{bi:'1h'},2);return [s.src,s.display,data.feed,data.bars[0].c]; }""")

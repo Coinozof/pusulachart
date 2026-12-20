@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612200909">
+<meta name="pusula-release" content="202612201116">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -3022,7 +3022,14 @@ body:has(#wlDD[data-watch-card=columns]:not(.hidden)) #card-watch.watch-menu-ope
 #wlDD :is(.wl-ref-head,.wl-ref-row,.wl-ref-footer,.wl-ref-form,.wl-ref-tabs,.wl-ref-add-head,.wl-ref-decision-head,.wl-ref-quick){display:flex;align-items:center;gap:4px;min-width:0}
 #wlDD .wl-ref-head{justify-content:space-between;text-transform:uppercase;letter-spacing:.04em;font-size:9.5px;color:var(--muted);font-weight:700;padding-inline:4px}
 #wlDD .wl-ref-row{justify-content:space-between;gap:4px;padding:3px 6px;border-radius:8px}
-#wlDD[data-watch-card=lists] .wl-ref-row{background:color-mix(in srgb,var(--fg) 4%,var(--bg))}
+#wlDD.watch-overlay[data-watch-card=lists]:not(:has(#wlImportForm)){width:min(288px,calc(100vw - 12px))}
+#wlDD[data-watch-card=lists] .wl-ref-row{background:color-mix(in srgb,var(--fg) 4%,var(--bg));gap:2px;padding-inline-end:3px}
+#wlDD[data-watch-card=lists] .wl-ref-row [data-watch-action=pick]{min-width:0;padding-inline:4px}
+#wlDD[data-watch-card=lists] .wl-ref-row .wl-ref-button:not([data-watch-action=pick]){flex:none;width:22px;height:22px;padding:0}
+#wlDD[data-watch-card=lists] .wl-ref-row .wl-bulk-check{flex:none;min-width:22px}
+@media(pointer:coarse){
+  #wlDD[data-watch-card=lists] .wl-ref-row .wl-ref-button:not([data-watch-action=pick]),#wlDD[data-watch-card=lists] .wl-ref-row .wl-bulk-check{width:26px;min-width:26px;height:28px}
+}
 #wlDD[data-watch-card=lists] .wl-ref-row.on{background:color-mix(in srgb,var(--fg) 12%,var(--bg))}
 #wlDD[data-watch-card=columns] .wl-ref-row:hover{background:color-mix(in srgb,var(--fg) 5%,transparent)}
 #wlDD input[type=checkbox]{accent-color:var(--up);width:14px;height:14px;flex:none;cursor:pointer;border-radius:4px;margin:0}
@@ -25407,11 +25414,11 @@ function watchImportMenu(){
       <div class="wl-rank-pop" id="wlRankInfo" popover="auto" role="status" aria-label="Sıralama açıklaması"></div>
     </div>
     <button type="button" class="btn" id="wlImportRead" data-watch-action="import-link">Bağlantıyı oku</button>
+    <div class="wl-import-summary" id="wlImportStatus" role="status" aria-live="polite">Önizleme mevcut listelerine dokunmaz.</div>
+    <label>Parite önizlemesi veya elle giriş<textarea class="inp" id="wlImportText" placeholder="Örn. BINANCE:BTCUSDT.P, BINANCE:ETHUSDT" spellcheck="false">${esc(draft.text||'')}</textarea></label>
     <label>TXT veya CSV dosyası<input class="inp" id="wlImportFile" type="file" accept=".txt,.csv,text/plain,text/csv"></label>
-    <label>Ya da sembolleri yapıştır<textarea class="inp" id="wlImportText" placeholder="Örn. BINANCE:BTCUSDT.P, BINANCE:ETHUSDT" spellcheck="false">${esc(draft.text||'')}</textarea></label>
     <label class="wl-import-split"><input id="wlImportSplit" type="checkbox" ${draft.split?'checked':''}>50’yi aşarsa listeyi böl, sembol atlama</label>
     <label class="wl-import-split" id="wlImportSkipRow" hidden><input id="wlImportSkip" type="checkbox" ${draft.skip?'checked':''}>Yalnız desteklenmeyen sembolleri atla</label>
-    <div class="wl-import-summary" id="wlImportStatus" role="status" aria-live="polite">Önizleme mevcut listelerine dokunmaz.</div>
     <div class="wl-import-footer">
       <button type="button" class="btn" data-watch-action="import-preview">Önizle</button>
       <button class="btn solid wl-ref-primary" id="wlImportSave" type="submit" aria-label="${target?'Seçili listeye ekle':'Yeni liste olarak al'}" disabled>${target?'Listeye Ekle':'Yeni Ekle'}</button>
@@ -25517,6 +25524,7 @@ async function readWatchImportLink(){
   const button=$('#wlImportRead'),controller=new AbortController();draft.loading=true;draft.controller=controller;button.disabled=true;$('#wlImportSave').disabled=true;
   const short={binance:'Binance',cap:'CoinMarketCap',tradingview:'Paylaşım',file:'Dosya'};
   status.textContent=short[source.key]+' okunuyor…';
+  status.scrollIntoView({block:'nearest',inline:'nearest'});
   const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(source.key==='binance'&&!source.pair&&['oi','cvd'].includes(order)?480000:25000)]);
   const options={credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal};
   try{
@@ -25592,10 +25600,13 @@ async function readWatchImportLink(){
     $('#wlImportText').value=text;
     $('#wlImportSkip').checked=false;
     previewWatchImport(false);
+    $('#wlImportText').scrollIntoView({block:'nearest',inline:'nearest'});
   }catch(error){
-    if(watchListEdit===draft&&!controller.signal.aborted&&$('#wlImportLink')?.value.trim()===link)
+    if(watchListEdit===draft&&!controller.signal.aborted&&$('#wlImportLink')?.value.trim()===link){
       status.textContent=error instanceof TypeError||error?.name==='TimeoutError'?
        'Bağlantı tarayıcıdan okunamadı. Varsa CSV veya TXT dosyasını indirip yükle.':error?.message||'Liste alınamadı.';
+      status.scrollIntoView({block:'nearest',inline:'nearest'});
+    }
   }finally{if(watchListEdit===draft){draft.loading=false;draft.controller=null;button.disabled=false;}}
 }
 function previewWatchImport(save){
