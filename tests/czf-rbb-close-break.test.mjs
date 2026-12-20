@@ -18,6 +18,7 @@ for(const id of ['p_czf_makine_rbb_vwap','p_czf_vwap_mtf','p_czf_vwap_fib','s_cz
  const val=(out,title,i)=>out.plots.find(p=>p.title===title).v[i];
  const a=run(d10),b=run(d20);
  assert.equal(val(a,'traceShort',at(d10,'10T08:00')),0);
+ assert.equal(val(b,'traceShort',at(d20,'19T20:00')),0);
  const red=at(d20,'20T15:30'),green=at(d20,'20T16:00');
  const short=at(d20,'20T17:00'),later=at(d20,'20T19:30');
  assert.ok(b.boxes.some(x=>x.left===red&&x.right===green+90&&x.text==='RBB-BeBB'));
