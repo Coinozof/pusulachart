@@ -1,0 +1,66 @@
+"""Exercise the live-depth layer with deterministic Binance snapshots on both layouts."""
+import json
+import os
+from time import time
+from playwright.sync_api import sync_playwright, expect
+
+URL=os.environ['PUSULA_TEST_URL']
+step=60000
+epoch=int(time()*1000)//step*step
+bars=[[epoch-i*step,'1000','1005','995','1000','100',epoch-i*step+step-1,'100000',42,'50','50000','0']
+      for i in range(179,-1,-1)]
+snapshot={"lastUpdateId":10,"bids":[[1000-i*.01,10] for i in range(1000)],
+          "asks":[[1000.01+i*.01,15] for i in range(1000)]}
+
+def check(browser,width):
+    page=browser.new_page(viewport={"width":width,"height":850},is_mobile=width<768,
+                          has_touch=width<768,service_workers="block")
+    page.add_init_script("""window.depthColors = new Set();
+      const fill=CanvasRenderingContext2D.prototype.fillRect;
+      CanvasRenderingContext2D.prototype.fillRect=function(...args){
+        if(['#3898ff','#a859f6'].includes(this.fillStyle)) window.depthColors.add(this.fillStyle);
+        return fill.apply(this,args);
+      };""")
+    page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
+    page.route("**/fapi/v1/klines?**",lambda r:r.fulfill(json=bars,headers={"access-control-allow-origin":"*"}))
+    page.route("**/fapi/v1/depth?**",lambda r:r.fulfill(json=snapshot,headers={"access-control-allow-origin":"*"}))
+    page.route_web_socket("**/*",lambda ws:None)
+    def depth(ws):
+        now=int(time()*1000)
+        ws.send(json.dumps({"e":"depthUpdate","s":"BTCUSDT","T":now,"U":9,"u":11,"pu":8,
+                            "b":[["1000","20"]],"a":[["1000.01","20"]]}))
+    # The application uses a raw stream where the stream name includes the symbol.
+    page.route_web_socket("**/btcusdt@depth@500ms",depth)
+    js_errors=[]
+    page.on("pageerror",lambda error:js_errors.append(str(error)))
+    page.goto(URL+"?symbol=BTCUSDT.P&tf=1d&indicator=n_depth_heatmap",wait_until="load")
+    expect(page.locator('#cv')).to_be_visible()
+    try:
+        page.wait_for_function("typeof syncDepthHeatmap==='function' && !!window.PusulaBinanceDepthHeatmap")
+        page.wait_for_function("syncDepthHeatmap()?.history.at(-1)?.bids.length===500")
+        page.wait_for_function("window.depthColors.size===2")
+    except Exception:
+        print("Depth diagnostics:",page.evaluate("""() => ({
+            module:!!window.PusulaBinanceDepthHeatmap, sync:typeof syncDepthHeatmap,
+            state:typeof depthHeatmapSession==='undefined'?null:{
+              symbol:depthHeatmapSession?.symbol, pending:depthHeatmapSession?.pending?.length,
+              samples:depthHeatmapSession?.history?.length
+            }, colors:[...window.depthColors]
+        })"""),"Errors:",js_errors,flush=True)
+        raise
+    page.evaluate("openIndicatorSettings('depthHeatmap')")
+    select=page.locator('#indPanelInputs select').filter(has=page.locator('option[value="500"]'))
+    expect(select).to_have_value("50")
+    select.select_option("500")
+    page.locator(".indicator-confirm").click()
+    page.reload()
+    page.wait_for_function("typeof modCfg==='function' && modCfg().depthHeatmap.levels==='500'")
+    page.evaluate("openIndicatorSettings('depthHeatmap')")
+    expect(select).to_have_value("500")
+    page.close()
+
+with sync_playwright() as p:
+    browser=p.chromium.launch(executable_path=os.environ.get("CHROMIUM"),args=["--no-sandbox"])
+    for width in (1366,390):
+        check(browser,width)
+        print("OK:",width,flush=True)
