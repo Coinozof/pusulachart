@@ -63,6 +63,12 @@ int lastHLBar = -1`,helpers,scan.slice(0,scanEnd),'plot(rawBuySignal ? 1 : 0,"bu
     assert.deepEqual(hits(run(code,bars([...setup,crosses],reverse),false),side),[]);
     const delayed=run(signalCode(true,'Sadece gövde'),bars([...setup,[99,100,94,95],[96,98,95,95.5],crosses],reverse));
     assert.deepEqual(hits(delayed,side),[5]);
+    const waiting=[101,102,98,100];
+    const atEight=run(code,bars([...setup,...Array.from({length:7},()=>waiting),crosses],reverse));
+    const atNine=run(code,bars([...setup,...Array.from({length:8},()=>waiting),crosses],reverse));
+    assert.deepEqual(hits(atEight,side),[10]);
+    assert.deepEqual(hits(atNine,side),[]);
+
     assert.equal(delayed.plots.find(x=>x.title===(reverse?'buyBottom':'sellTop')).v[5],reverse?101:99); // equality and a mere wick are not a close beyond the source candle.
     const doji=run(code,bars([setup[0],[98,99.8,97,98],setup[2],crosses],reverse));
     assert.deepEqual(hits(doji,side),[]);
