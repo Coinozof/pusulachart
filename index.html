@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612200909">
+<meta name="pusula-release" content="202612201112">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -25407,11 +25407,11 @@ function watchImportMenu(){
       <div class="wl-rank-pop" id="wlRankInfo" popover="auto" role="status" aria-label="Sıralama açıklaması"></div>
     </div>
     <button type="button" class="btn" id="wlImportRead" data-watch-action="import-link">Bağlantıyı oku</button>
+    <div class="wl-import-summary" id="wlImportStatus" role="status" aria-live="polite">Önizleme mevcut listelerine dokunmaz.</div>
+    <label>Parite önizlemesi veya elle giriş<textarea class="inp" id="wlImportText" placeholder="Örn. BINANCE:BTCUSDT.P, BINANCE:ETHUSDT" spellcheck="false">${esc(draft.text||'')}</textarea></label>
     <label>TXT veya CSV dosyası<input class="inp" id="wlImportFile" type="file" accept=".txt,.csv,text/plain,text/csv"></label>
-    <label>Ya da sembolleri yapıştır<textarea class="inp" id="wlImportText" placeholder="Örn. BINANCE:BTCUSDT.P, BINANCE:ETHUSDT" spellcheck="false">${esc(draft.text||'')}</textarea></label>
     <label class="wl-import-split"><input id="wlImportSplit" type="checkbox" ${draft.split?'checked':''}>50’yi aşarsa listeyi böl, sembol atlama</label>
     <label class="wl-import-split" id="wlImportSkipRow" hidden><input id="wlImportSkip" type="checkbox" ${draft.skip?'checked':''}>Yalnız desteklenmeyen sembolleri atla</label>
-    <div class="wl-import-summary" id="wlImportStatus" role="status" aria-live="polite">Önizleme mevcut listelerine dokunmaz.</div>
     <div class="wl-import-footer">
       <button type="button" class="btn" data-watch-action="import-preview">Önizle</button>
       <button class="btn solid wl-ref-primary" id="wlImportSave" type="submit" aria-label="${target?'Seçili listeye ekle':'Yeni liste olarak al'}" disabled>${target?'Listeye Ekle':'Yeni Ekle'}</button>
@@ -25517,6 +25517,7 @@ async function readWatchImportLink(){
   const button=$('#wlImportRead'),controller=new AbortController();draft.loading=true;draft.controller=controller;button.disabled=true;$('#wlImportSave').disabled=true;
   const short={binance:'Binance',cap:'CoinMarketCap',tradingview:'Paylaşım',file:'Dosya'};
   status.textContent=short[source.key]+' okunuyor…';
+  status.scrollIntoView({block:'nearest',inline:'nearest'});
   const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(source.key==='binance'&&!source.pair&&['oi','cvd'].includes(order)?480000:25000)]);
   const options={credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal};
   try{
@@ -25592,10 +25593,13 @@ async function readWatchImportLink(){
     $('#wlImportText').value=text;
     $('#wlImportSkip').checked=false;
     previewWatchImport(false);
+    $('#wlImportText').scrollIntoView({block:'nearest',inline:'nearest'});
   }catch(error){
-    if(watchListEdit===draft&&!controller.signal.aborted&&$('#wlImportLink')?.value.trim()===link)
+    if(watchListEdit===draft&&!controller.signal.aborted&&$('#wlImportLink')?.value.trim()===link){
       status.textContent=error instanceof TypeError||error?.name==='TimeoutError'?
        'Bağlantı tarayıcıdan okunamadı. Varsa CSV veya TXT dosyasını indirip yükle.':error?.message||'Liste alınamadı.';
+      status.scrollIntoView({block:'nearest',inline:'nearest'});
+    }
   }finally{if(watchListEdit===draft){draft.loading=false;draft.controller=null;button.disabled=false;}}
 }
 function previewWatchImport(save){
