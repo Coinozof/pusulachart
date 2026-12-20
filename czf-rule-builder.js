@@ -3,11 +3,11 @@
 const matrix=window.PusulaCzfRuleMatrix;
 if(!matrix)return;
 const klineSteps=[[1440,'1d'],[720,'12h'],[480,'8h'],[360,'6h'],[240,'4h'],[120,'2h'],[60,'1h'],[30,'30m'],[15,'15m'],[5,'5m'],[3,'3m'],[1,'1m']];
-function candlePages(minutes,from,to){
+function candlePages(minutes,from,to,warm=120){
  const groups=new Map();
  for(const t of minutes){
   const [n,interval]=klineSteps.find(([n])=>t%n===0),step=n*60000,frame=t*60000;
-  const begin=Math.floor(from/frame)*frame-120*frame,end=Math.floor(to/step)*step;
+  const begin=Math.floor(from/frame)*frame-warm*frame,end=Math.floor(to/step)*step;
   const group=groups.get(n)||{source:{step,interval},begin,end,frames:[]};
   group.begin=Math.min(group.begin,begin);group.frames.push(t);groups.set(n,group);
  }
@@ -25,7 +25,7 @@ function mount(host,box,getStudies,getFavorites,status){
   '<small data-cm-hint></small>';
  const fields=Object.fromEntries([...section.querySelectorAll('select')].map(e=>[e.dataset.cm,e]));
  const hint=section.querySelector('[data-cm-hint]');
- const legacy=box.querySelector('.radar-backtest-form');
+ const legacy=box.querySelector('[data-czf-classic-signals]')||box.querySelector('.radar-backtest-form');
  legacy.before(section);
  const label=n=>n>=60?format(n/60)+' sa':n+' dk';
  const options=(el,rows,wanted)=>{
@@ -34,14 +34,24 @@ function mount(host,box,getStudies,getFavorites,status){
   if(rows.some(r=>String(r[0])===current&&!r[2]))el.value=current;
  };
  let studies=[],favorites=[],saved=null;
- const localKey='pc-czf-matrix-pref-v1';
- try{const v=JSON.parse(window.localStorage.getItem(localKey)||'null');if(v&&typeof v==='object')saved=v;}catch(_){}
+ const source=box.querySelector('#czfMtfRuleIndicator');
+ let localKey=null,makine=false;
+ function sourcePrefs(){
+  makine=source?.value==='s_czf_makine_sta';
+  const key=makine?'pc-czf-makine-matrix-pref-v1':'pc-czf-matrix-pref-v1';
+  if(localKey===key)return false;
+  localKey=key;saved=null;
+  for(const f of Object.values(fields))f.selectedIndex=-1;
+  try{const v=JSON.parse(window.localStorage.getItem(localKey)||'null');if(v&&typeof v==='object')saved=v;}catch(_){}
+  return true;
+ }
  function paint(restore=false){
+  if(sourcePrefs())restore=true;
   studies=getStudies();favorites=matrix.times(getFavorites());
   const old=restore?saved:null;
   const byKey=k=>studies.find(x=>x.key===k);
   const rows=studies.map(x=>[x.key,x.name+(matrix.kind(x.id)?'':' · bu motora bağlı değil'),!matrix.kind(x.id)]);
-  options(fields.study,[['','Seçiniz'],...rows,['__classic','Klasik CZF MTF']],old?.study);
+  options(fields.study,[['','Seçiniz'],...rows,['__classic',makine?'Klasik CZF-Makine':'Klasik CZF MTF']],old?.study);
   const state=fields.study.value,hasStudy=Boolean(byKey(state));
   options(fields.chart,[['','Seçiniz'],...favorites.map(n=>[n,label(n)])],old?.chart);
   options(fields.entry,matrix.options(byKey(state)?.id,'entry'),old?.entry);
@@ -52,7 +62,7 @@ function mount(host,box,getStudies,getFavorites,status){
   options(fields.upper,[['','Seçiniz'],...upperTimes.map(n=>[n,label(n)])],old?.upperDraft??old?.upper);
   options(fields.condition,top?matrix.options(byKey(top)?.id,'upper'):[['none','Yok']],old?.condition);
   const classic=state==='__classic';
-  legacy.hidden=!classic&&(hasStudy||Boolean(fields.chart.value||top||fields.upper.value));
+  legacy.hidden=makine||!classic&&(hasStudy||Boolean(fields.chart.value||top||fields.upper.value));
   for(const k of ['chart','upperStudy','upper'])fields[k].disabled=classic||((k==='chart'||k==='upper')&&!favorites.length);
   fields.entry.disabled=fields.exit.disabled=!hasStudy;
   fields.condition.disabled=classic||!top;
@@ -79,7 +89,7 @@ function mount(host,box,getStudies,getFavorites,status){
  host._czfMatrix={paint,selections,persist};
 }
 function mountResults(card,onRerun,trigger){
- const p=document.createElement('section');p.id='czfRuleMatrixResults';p.className='czf-mtf-builder-results';p.hidden=true;p.setAttribute('aria-label','Seçili kuralın test sonucu');
+ const p=document.createElement('section');p.id=trigger?.getAttribute('aria-controls')||'czfRuleMatrixResults';p.className='czf-mtf-builder-results';p.hidden=true;p.setAttribute('aria-label','Seçili kuralın test sonucu');
  p.innerHTML='<div class="czf-auto-heading"><strong>Kurallar · Test sonuçları</strong> <button type="button" class="sc-ai-perf-btn" data-m-close>Kapat</button> <button type="button" class="sc-ai-perf-btn" data-m-rerun>Oto Testi Yeniden Çalıştır</button> <button type="button" class="sc-ai-perf-btn" data-m-dl>İşlemleri indir (CSV)</button></div>'+
   '<p data-m-note></p><dl class="czf-rule-stats" data-m-stats></dl>'+
   '<div class="czf-mtf-detail-scroll"><table class="czf-mtf-report-table"><thead><tr><th>Kural</th><th>Net USDT</th><th>En büyük zarar</th><th>En yüksek kâr</th><th>İşlem</th><th>Açık K/Z</th></tr></thead><tbody data-m-summary></tbody></table></div>'+
@@ -130,13 +140,16 @@ function mountResults(card,onRerun,trigger){
    state(true);paint();
   }};
 }
-async function execute({config,load,universe,pair,list,from,to,size,limit,signal,onProgress,pine}){
+async function execute({config,load,universe,pair,list,from,to,size,limit,signal,onProgress,pine,all=false}){
  const {plan,favorites,studies}=config;
- if(!matrix.valid(plan,studies,favorites))throw Error('Gösterge, grafik zamanı ve fonksiyonları seç. Üst koşul varsa üst zaman grafik zamanından büyük ve onun katı olmalı.');
- const mins=plan.upper?[plan.chart,plan.upper]:[plan.chart];
- const groups=candlePages(mins,from,to),byKey=new Map(studies.map(x=>[x.key,x]));
- const agenda=new Map([[plan.study+'|'+plan.chart,[byKey.get(plan.study),plan.chart]]]);
- if(plan.upper)agenda.set(plan.upperStudy+'|'+plan.upper,[byKey.get(plan.upperStudy),plan.upper]);
+ const plans=all?[...matrix.plans(studies,favorites)]:matrix.valid(plan,studies,favorites)?[plan]:[];
+ if(!plans.length)throw Error('Geçerli gösterge ve favori zaman seçimi yok.');
+ const mins=[...new Set(plans.flatMap(p=>p.upper?[p.chart,p.upper]:[p.chart]))];
+ const groups=candlePages(mins,from,to,all?300:120),byKey=new Map(studies.map(x=>[x.key,x])),agenda=new Map();
+ for(const p of plans){
+  agenda.set(p.study+'|'+p.chart,[byKey.get(p.study),p.chart]);
+  if(p.upper)agenda.set(p.upperStudy+'|'+p.upper,[byKey.get(p.upperStudy),p.upper]);
+ }
  const chosen=list||!pair?await universe({list},signal):[pair];
  const symbols=[...new Set(Array.isArray(chosen)?chosen:chosen?.symbols||[])];
  const roster=new Map();
@@ -169,15 +182,22 @@ async function execute({config,load,universe,pair,list,from,to,size,limit,signal
   }catch(e){if(signal.aborted||e?.status===429||e?.status===418)throw e;roster.set(s,{symbol:s,ok:false,reason:e?.message||'Mum verisi alınamadı.'});}
  }
  signal.throwIfAborted();
- onProgress('Seçili kural hesaplanıyor');
- const p=plan,a=byKey.get(p.study),b=p.upperStudy?byKey.get(p.upperStudy):null;
  const nm=(id,k,v)=>matrix.options(id,k).find(x=>x[0]===v)?.[1]||v;
- const label=a.name+' '+p.chart+'dk · '+nm(a.id,'entry',p.entry)+' → '+nm(a.id,'exit',p.exit)+(b?' · Üst: '+b.name+' '+p.upper+'dk '+nm(b.id,'upper',p.condition):' · Üst yok');
- const out=matrix.replay(prepared,p,{from,to,size,positionLimit:limit});
- for(const t of out.trades)roster.get(t.sym).closed++;
- for(const t of out.openTrades)roster.get(t.sym).open++;
+ const rows=[];
+ for(const p of plans){
+  signal.throwIfAborted();
+  onProgress('Kural · '+(rows.length+1)+' / '+plans.length);
+  const a=byKey.get(p.study),b=p.upperStudy?byKey.get(p.upperStudy):null;
+  const label=a.name+' '+p.chart+'dk · '+nm(a.id,'entry',p.entry)+' → '+nm(a.id,'exit',p.exit)+(b?' · Üst: '+b.name+' '+p.upper+'dk '+nm(b.id,'upper',p.condition):' · Üst yok');
+  const out=matrix.replay(prepared,p,{from,to,size,positionLimit:limit});
+  for(const t of out.trades)roster.get(t.sym).closed++;
+  for(const t of out.openTrades)roster.get(t.sym).open++;
+  rows.push({label,out});
+  if(all&&rows.length%8===0)await new Promise(r=>setTimeout(r,0));
+ }
  const result=[...roster.values()];
- return {rows:[{label,out}],roster:result,coverage:prepared.length,total:result.length,skips:result.filter(x=>!x.ok).map(x=>x.symbol+': '+x.reason)};
+ return {rows,roster:result,coverage:prepared.length,total:result.length,skips:result.filter(x=>!x.ok).map(x=>x.symbol+': '+x.reason)};
+
 }
 window.PusulaCzfRuleBuilder={mount,mountResults,execute};
 })();
