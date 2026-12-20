@@ -14,7 +14,7 @@ const rbbName='RBB · Görünüm', obName='BU-OB / BE-OB · Görünüm';
 const rbbToggle=rbbName+' / RBB bölgelerini göster', obToggle=obName+' / BU-OB / BE-OB bölgelerini göster';
 const bbToggle=obName+' / BU-BB / BE-BB bölgelerini göster';
 const rbbLength=rbbName+' / Sağa uzama (mum)', obLength=obName+' / Sağa uzama (mum)';
-const rbb=x=>/RBB|^BullBB /.test(x.text);
+const rbb=x=>/RBB|^BullBB |^BEAR-OB$|^BULL OB$/.test(x.text);
 const ob=x=>/^(Bu|Be)-OB$/.test(x.text);
 const other=x=>/^(Bu|Be)-(BB|MB)$/.test(x.text);
 const same=(a,b)=>assert.equal(JSON.stringify(a),JSON.stringify(b));
@@ -22,7 +22,7 @@ const tradeMarkers=o=>o.shapes.filter(x=>x.text==='LONG'||x.text==='SHORT');
 for(const id of ['p_czf_makine_rbb_vwap','p_czf_vwap_mtf','p_czf_vwap_fib','s_czf_makine_rbb_vwap']) test(id+' draws independent borderless RBB and OB zones',()=>{
   const item=catalog.find(x=>x.id===id);
   const run=(inputs={})=>{
-    const out=pine.run(item.code,chart,{tf:'60',sym:'BINANCE:BTCUSDT',lastConfirmed:true,compatV6:item.compatV6,inputs});
+    const out=pine.run(item.code,chart,{tf:'60',sym:'BINANCE:BTCUSDT',lastConfirmed:true,compatV6:item.compatV6,inputs:{'Piyasa yapısı / Swing uzunluğu':2,...inputs}});
     assert.equal(out.err,null);
     return out;
   };
