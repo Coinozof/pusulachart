@@ -3117,7 +3117,7 @@ def binance_liquidation_settings(browser, devices):
         page.route_web_socket("**/*",lambda ws:None)
         instrument_chart(page,mtf_fixture=True)
         page.goto(URL)
-        page.evaluate("() => mtfTest.openIndicatorSettings('hyperLiq')")
+        page.evaluate("() => {mtfTest.state.ind.hyperLiq=true;mtfTest.openIndicatorSettings('hyperLiq');}")
         src=page.locator("#liqLayerSources")
         for label in ("Hyperliquid · olası tasfiye seviyeleri","Binance · gerçekleşen tasfiyeler","Binance · seviye tahmini"):
             expect(src).to_contain_text(label)
