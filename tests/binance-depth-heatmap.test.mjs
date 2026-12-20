@@ -51,3 +51,16 @@ test('The depth control changes both sides instead of applying a combined budget
    assert.equal(out.filter(x=>x.side==='ask').length,depth);
  }
 });
+
+test('The heatmap is attached to the price scale, with liquidation levels beside it',()=>{
+ const desktop=api.stripLayout(1200), phone=api.stripLayout(340);
+ assert.deepEqual(desktop,{left:1056,right:1200,width:144,liquidationRight:1051});
+ assert.deepEqual(phone,{left:262,right:340,width:78,liquidationRight:257});
+ assert.equal(api.stripLayout(100),null);
+ for(const layout of [desktop,phone]){
+   assert.equal(layout.left+layout.width,layout.right);
+   assert.equal(api.stripTimeX(t-api.span,t,layout.width),0);
+   assert.equal(api.stripTimeX(t-api.span/2,t,layout.width),layout.width/2);
+   assert.equal(api.stripTimeX(t,t,layout.width),layout.width);
+ }
+});

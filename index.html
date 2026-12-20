@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612201253">
+<meta name="pusula-release" content="202612201338">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -10522,7 +10522,7 @@ function* paintPineSteps(ctx,out,X){
 <script src="./radar-trade-export.js?v=2"></script>
 <script src="./watchlist-import.js?v=6"></script>
 <script src="./binance-liquidations.js?v=5"></script>
-<script src="./binance-depth-heatmap.js?v=2"></script>
+<script src="./binance-depth-heatmap.js?v=3"></script>
 <script src="./czf-rule-matrix.js?v=2"></script>
 <script src="./czf-rule-builder.js?v=4"></script>
 <script src="./czf-mtf-row.js?v=21"></script>
@@ -12914,7 +12914,8 @@ function* drawChart() {
 
   /* MAIN PLOT */
   const depthHeatmap=syncDepthHeatmap();
-  if(showMain)paintDepthHeatmap(ctx,depthHeatmap,{pw,mainH,y});
+  const depthStrip=showMain&&depthHeatmap?window.PusulaBinanceDepthHeatmap.stripLayout(pw):null;
+  if(depthStrip)paintDepthHeatmap(ctx,depthHeatmap,{strip:depthStrip,mainH,y});
   const drawAxisTags = [], alarmTags = [], extraTags = [];
   const last = bars[n-1], lastCol = state.set.lastCol || (last.c>=last.o ? up : dn);
   const guideY = showMain && quickAlarmPreview !== null ? y(quickAlarmPreview) : null;
@@ -13602,8 +13603,9 @@ function* drawChart() {
   const hyperLevels=showMain?hyperMapBands(liquidationMap,last,liqCfg):[];
   const combined=showMain&&liqCfg.combineEstimate
     ? window.PusulaBinanceLiquidations?.combine(hyperLevels,binanceLiq?.model?.bands,last.c,liqCfg.bucket) : null;
-  const liquidationLevels=showMain ? paintHyperMap(ctx,combined||hyperLevels,{pw,mainH,y,cfg:liqCfg}) : [];
-  const binanceLiqMarks=showMain ? paintBinanceLiq(ctx,binanceLiq,{pw,mainH,y,mark:last.c,hideEstimate:!!combined}) : [];
+  const liquidationWidth=depthStrip?.liquidationRight??pw;
+  const liquidationLevels=showMain ? paintHyperMap(ctx,combined||hyperLevels,{pw:liquidationWidth,mainH,y,cfg:liqCfg}) : [];
+  const binanceLiqMarks=showMain ? paintBinanceLiq(ctx,binanceLiq,{pw:liquidationWidth,mainH,y,mark:last.c,hideEstimate:!!combined}) : [];
   subScales = [];
   let curSubY = mainH, rsiVals = null, oiHoverTip = '';
   if (hasRsi) {
@@ -22367,7 +22369,7 @@ function renderIndicatorSettings() {
   $('#indTitle').textContent = session.title;
   const notice = session.out?.err || session.out?.feedStatus;
   const error = session.key==='depthHeatmap'
-    ? '<p class="indicator-note">Binance USDⓈ-M · varsayılan 50 alış ve 50 satış seviyesi; her yönde 10–500 arası ayarlanabilir. Son 30 dakikanın bekleyen limit emirleri; renk, göreli USDT büyüklüğünü gösterir. Tasfiye tahmini veya gerçekleşen işlem değildir. Harita, açıldığından sonra veri geldikçe dolar. Bağlantı kesintilerinde boşluk kalır.</p>'
+    ? '<p class="indicator-note">Binance USDⓈ-M · varsayılan 50 alış ve 50 satış seviyesi; her yönde 10–500 arası ayarlanabilir. Son 30 dakikanın bekleyen limit emirleri; renk, göreli USDT büyüklüğünü gösterir. Tasfiye tahmini veya gerçekleşen işlem değildir. Harita sağ fiyat ölçeğine bitişiktir: solda eski, sağda yeni derinlik. Likidasyon seviyeleri solunda kalır. Harita açıldıktan sonra veri geldikçe dolar; bağlantı kesintilerinde boşluk kalır.</p>'
     : session.key==='hyperLiq'
     ? `<div class="indicator-note" id="liqLayerSources" aria-label="Tasfiye veri kaynakları">
         <p><strong>Hyperliquid · olası tasfiye seviyeleri</strong><br>Ironflow açık pozisyon haritası. Harita alınamazsa doğrudan Hyperliquid’den hesap örneklemi kullanılır.</p>
@@ -23822,16 +23824,18 @@ function depthHeatmapStatus(s){
   if(!s.socket||Date.now()-s.last>12000)return 'Derinlik akışı bekleniyor';
   return s.book?.bridged?'Canlı · '+s.history.length+' zaman örneği':'Emir defteri eşitleniyor';
 }
-function paintDepthHeatmap(ctx,s,{pw,mainH,y}){
-  if(!s?.history.length)return;
+function paintDepthHeatmap(ctx,s,{strip,mainH,y}){
+  if(!s)return;
   const cfg=modCfg().depthHeatmap;
   const depth=[10,20,50,100,200,500].includes(Number(cfg.levels))?Number(cfg.levels):50;
   const strength=Math.max(.1,Math.min(1,(Number(cfg.opacity)||60)/100));
-  const bands=window.PusulaBinanceDepthHeatmap.cells(s.history,{
-    x:t=>xOf(tToI(t)),y,width:pw,height:mainH,depth
-  });
+  const lib=window.PusulaBinanceDepthHeatmap, now=Date.now();
+  const bands=lib.cells(s.history,{x:t=>lib.stripTimeX(t,now,strip.width),y,width:strip.width,height:mainH,depth,now});
   ctx.save();
-  ctx.beginPath();ctx.rect(0,0,pw,mainH);ctx.clip();
+  ctx.translate(strip.left,0);
+  ctx.beginPath();ctx.rect(0,0,strip.width,mainH);ctx.clip();
+  ctx.fillStyle=cfg.bidColor;ctx.globalAlpha=.16;
+  ctx.fillRect(0,0,1,mainH);
   for(const b of bands){
     ctx.globalAlpha=b.alpha*strength;
     ctx.fillStyle=b.side==='bid'?cfg.bidColor:cfg.askColor;
