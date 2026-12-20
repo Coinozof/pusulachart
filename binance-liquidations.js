@@ -60,5 +60,27 @@
      return {...b,left:right-Math.max(3,maxWidth*ratio),right,intensity:Math.round(100*ratio)};
    });
  }
- return {pair,event,estimate,histogram,lookback};
+ function combine(hyper,binance,mark,percent){
+   if(!Array.isArray(hyper)||!Array.isArray(binance)||!positive(mark))return null;
+   const tick=Number(mark)*Math.max(.05,Math.min(2,Number(percent)||.2))/100;
+   const bins=new Map();
+   function add(rows,field,target){
+     for(const r of rows){
+       if(!positive(r?.price)||!positive(r?.[field])||!['long','short'].includes(r.side))continue;
+       const tickId=Math.round(r.price/tick), key=r.side+':'+tickId;
+       const b=bins.get(key)||{price:tickId*tick,side:r.side,hyper:0,binance:0};
+       b[target]+=Number(r[field]);
+       bins.set(key,b);
+     }
+   }
+   add(hyper,'value','hyper');add(binance,'score','binance');
+   const bands=[...bins.values()];
+   const hMax=bands.reduce((a,b)=>Math.max(a,b.hyper),0), bMax=bands.reduce((a,b)=>Math.max(a,b.binance),0);
+   if(!hMax||!bMax)return null;
+   return bands.map(b=>{
+     const hyperScore=100*b.hyper/hMax, binanceScore=100*b.binance/bMax;
+     return {price:b.price,side:b.side,combined:true,hyperScore,binanceScore,value:hyperScore+binanceScore};
+   }).sort((a,b)=>b.value-a.value);
+ }
+ return {pair,event,estimate,histogram,combine,lookback};
 });

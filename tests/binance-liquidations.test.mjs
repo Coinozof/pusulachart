@@ -28,3 +28,11 @@ test('Binance estimate bars are anchored at the price scale and grow by relative
  assert.deepEqual(bars.map(x=>[x.left,x.right,x.intensity]),[[160,200,100],[180,200,50]]);
  assert.deepEqual(api.histogram([],200,20),[]);
 });
+
+test('Matching price and direction bins add scores only after separate normalization',()=>{
+ const hyper=[{price:99.96,side:'long',value:10000},{price:103,side:'short',value:5000}];
+ const model=[{price:100.04,side:'long',score:5},{price:100,side:'short',score:10}];
+ assert.deepEqual(api.combine(hyper,model,100,.2).map(r=>[Math.round(r.price),r.side,r.hyperScore,r.binanceScore,r.value]),
+   [[100,'long',100,50,150],[100,'short',0,100,100],[103,'short',50,0,50]]);
+ assert.equal(api.combine(hyper,[],100,.2),null);
+});
