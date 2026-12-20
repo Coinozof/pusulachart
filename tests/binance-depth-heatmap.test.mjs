@@ -54,8 +54,8 @@ test('The depth control changes both sides instead of applying a combined budget
 
 test('The heatmap is attached to the price scale, with liquidation levels beside it',()=>{
  const desktop=api.stripLayout(1200), phone=api.stripLayout(340);
- assert.deepEqual(desktop,{left:1056,right:1200,width:144,liquidationRight:1051});
- assert.deepEqual(phone,{left:262,right:340,width:78,liquidationRight:257});
+ assert.deepEqual(desktop,{left:1128,right:1200,width:72,liquidationRight:1123});
+ assert.deepEqual(phone,{left:301,right:340,width:39,liquidationRight:296});
  assert.equal(api.stripLayout(100),null);
  for(const layout of [desktop,phone]){
    assert.equal(layout.left+layout.width,layout.right);
@@ -69,8 +69,9 @@ test('The first fresh sample draws readable right-edge bars, even when bid and a
  const snapshot={t,slot:Math.floor(t/api.step)*api.step,bids:[[100,4000]],asks:[[101,1000]]};
  const env={y:()=>100,height:400,width:28,now:t};
  const profile=api.liveProfile(snapshot,env);
- assert.deepEqual(profile.map(r=>[r.side,r.y,r.w,r.h]),[['bid',101,28,2],['ask',99,18,2]]);
+ assert.deepEqual(profile.map(r=>[r.side,r.y,r.w,r.h]),[['bid',99,28,3],['ask',96,21,3]]);
  assert.ok(profile.every(r=>r.alpha>=.65));
  assert.deepEqual(api.liveProfile(snapshot,{...env,now:t+api.staleMs+1}),[]);
  assert.deepEqual(api.liveProfile(null,env),[]);
+ assert.equal(api.liveProfile({...snapshot,asks:[]},env)[0].h,5);
 });

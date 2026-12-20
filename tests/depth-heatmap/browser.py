@@ -18,12 +18,12 @@ def check(browser,width):
     page.add_init_script("""window.depthColors = new Set(); window.depthPositions=[]; window.liveDepthBars=[];
       const fill=CanvasRenderingContext2D.prototype.fillRect;
       CanvasRenderingContext2D.prototype.fillRect=function(...args){
-        if(['#3898ff','#a859f6'].includes(this.fillStyle) && (args[3]===2||args[3]===3)){
+        if(['#3898ff','#a859f6'].includes(this.fillStyle) && (args[3]===3||args[3]===5)){
           window.depthColors.add(this.fillStyle);
           const transform=this.getTransform();
           window.depthPositions.push((transform.e+args[0]*transform.a)/this.canvas.width);
           if(window.depthPositions.length>100)window.depthPositions.shift();
-          if(args[2]>=8&&window.liveDepthBars.length<40)window.liveDepthBars.push(this.fillStyle);
+          if(args[2]>=14&&window.liveDepthBars.length<40)window.liveDepthBars.push(this.fillStyle);
         }
         return fill.apply(this,args);
       };""")

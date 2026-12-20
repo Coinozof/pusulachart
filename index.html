@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612201721">
+<meta name="pusula-release" content="202612201753">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -10522,7 +10522,7 @@ function* paintPineSteps(ctx,out,X){
 <script src="./radar-trade-export.js?v=2"></script>
 <script src="./watchlist-import.js?v=6"></script>
 <script src="./binance-liquidations.js?v=5"></script>
-<script src="./binance-depth-heatmap.js?v=4"></script>
+<script src="./binance-depth-heatmap.js?v=5"></script>
 <script src="./czf-rule-matrix.js?v=2"></script>
 <script src="./czf-rule-builder.js?v=4"></script>
 <script src="./czf-mtf-row.js?v=21"></script>
@@ -23830,8 +23830,8 @@ function paintDepthHeatmap(ctx,s,{strip,mainH,y}){
   const depth=[10,20,50,100,200,500].includes(Number(cfg.levels))?Number(cfg.levels):50;
   const strength=Math.max(.1,Math.min(1,(Number(cfg.opacity)||85)/100));
   const lib=window.PusulaBinanceDepthHeatmap, now=Date.now();
-  const lane=Math.min(52,Math.max(20,Math.round(strip.width*.42)));
-  const histWidth=strip.width-lane-3;
+  const lane=strip.width-3;
+  const histWidth=strip.width;
   const bands=lib.cells(s.history,{x:t=>lib.stripTimeX(t,now,histWidth),y,width:histWidth,height:mainH,depth,now});
   const live=s.socket?.readyState===1&&s.book?.bridged
     ?lib.liveProfile(s.history.at(-1),{y,height:mainH,width:lane,depth,now}):[];
@@ -23841,7 +23841,7 @@ function paintDepthHeatmap(ctx,s,{strip,mainH,y}){
   ctx.fillStyle=cfg.bidColor;ctx.globalAlpha=.16;
   ctx.fillRect(0,0,1,mainH);
   for(const b of bands){
-    ctx.globalAlpha=b.alpha*strength;
+    ctx.globalAlpha=b.alpha*strength*.6;
     ctx.fillStyle=b.side==='bid'?cfg.bidColor:cfg.askColor;
     ctx.fillRect(b.x,b.y,b.w,b.h);
   }

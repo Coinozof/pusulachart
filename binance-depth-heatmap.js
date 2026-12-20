@@ -80,16 +80,16 @@
  function stripLayout(plotWidth){
    const right=Number(plotWidth);
    if(!Number.isFinite(right)||right<120)return null;
-   const width=Math.min(144,Math.max(48,Math.round(right*.23)),Math.floor(right*.32));
+   const width=Math.floor(Math.min(144,Math.max(48,Math.round(right*.23)),Math.floor(right*.32))/2);
    const left=right-width;
    return {left,right,width,liquidationRight:left-5};
  }
  function stripTimeX(time,now,width){
    return (time-(now-span))*width/span;
  }
- function cells(history,{x,y,width,height,depth=50,now=Date.now()}){
+ function cells(history,{x,y,width,height,depth=50,now=Date.now(),row=3}){
    const out=new Map(), sizes=[];
-   const unit=2, row=3, start=now-span;
+   const unit=2, start=now-span;
    for(const s of history){
      if(s.t<=start||s.t>now+staleMs)continue;
      const right=Math.min(width,x(Math.min(now,s.slot+step))), left=Math.max(0,x(Math.max(start,s.slot)));
@@ -119,7 +119,7 @@
  // The current snapshot is a price profile, not an expansion of historical time.
  function liveProfile(sample,{y,height,width,depth=50,now=Date.now()}){
    if(!sample||Math.abs(now-sample.t)>staleMs||!(width>=8))return [];
-   const rows=cells([sample],{x:()=>1,y,width:2,height,depth,now});
+   const rows=cells([sample],{x:()=>1,y,width:2,height,depth,now,row:6});
    const peak=rows.reduce((v,r)=>Math.max(v,r.amount),0);
    if(!peak)return [];
    const mask=new Map();
@@ -127,8 +127,9 @@
    return rows.map(r=>{
      const intensity=Math.sqrt(r.amount/peak);
      const collision=mask.get(r.y)===3;
-     return {...r,y:r.y+(collision&&r.side==='bid'?2:0),h:collision?2:3,
-       w:Math.round(8+(width-8)*intensity),alpha:.65+.35*intensity};
+     const minBar=Math.min(14,width);
+     return {...r,y:r.y+(collision&&r.side==='bid'?3:0),h:collision?3:5,
+       w:Math.round(minBar+(width-minBar)*intensity),alpha:.65+.35*intensity};
    });
  }
  return {pair,socketUrl,read,fromSnapshot,apply,quote,append,prune,cells,stripLayout,stripTimeX,liveProfile,span,step,staleMs};
