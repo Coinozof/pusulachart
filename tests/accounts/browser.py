@@ -2676,6 +2676,7 @@ def watchlist_provider_import(browser,devices):
         else:
             page.get_by_role("button",name="Binance" if mode=="binance" else "CoinMarketCap",exact=True).click()
             if mode=="binance":
+                page.get_by_role("button",name="Crypto",exact=True).click()
                 page.locator('[data-market="usdm"]').click()
                 page.locator('#wlImportRead').click()
         expect(page.get_by_role("button",name="Seçili listeye ekle",exact=True)).to_be_enabled()
@@ -2729,6 +2730,13 @@ def watchlist_binance_market_families(browser,devices):
             page.locator("#wlBtnLists").click()
             page.get_by_role("button",name="Listeyi Al",exact=True).click()
             page.get_by_role("button",name="Binance",exact=True).click()
+            expect(page.locator("#wlBinanceMarkets [data-binance-panel]:visible")).to_have_count(0)
+            name="Alpha" if market=="alpha" else "TradFi" if market.startswith("trad") else "Crypto"
+            group=page.get_by_role("button",name=name,exact=True)
+            group.click()
+            expect(group).to_have_attribute("aria-expanded","true")
+            expect(page.locator("#wlBinanceMarkets [data-binance-panel]:visible")).to_have_count(1)
+            expect(page.locator("#wlBinanceMarkets [data-market-types]:visible")).to_have_count(0)
             page.locator('[data-market="'+market+'"]').click()
             if market=="spot":
                 sub=page.get_by_role("group",name="Kripto Spot alt türleri")
@@ -2769,6 +2777,7 @@ def watchlist_binance_market_families(browser,devices):
         page.locator("#wlBtnLists").click()
         page.get_by_role("button",name="Listeyi Al",exact=True).click()
         page.get_by_role("button",name="Binance",exact=True).click()
+        page.get_by_role("button",name="Crypto",exact=True).click()
         page.locator('[data-market="spot"]').click()
         category=page.get_by_role("group",name="Kripto Spot alt türleri")
         category.get_by_role("button",name="bStocks",exact=True).click()
@@ -2782,7 +2791,7 @@ def watchlist_binance_market_families(browser,devices):
         market=page.evaluate("""async () => { const s=workspaceTest.resolveSym('ALPHA_42USDT');const data=await workspaceTest.loadMarketSeries(s,{bi:'1h'},2);return [s.src,s.display,data.feed,data.bars[0].c]; }""")
         assert market==["bna","TOKEN/USDT","bna",2]
         page.close()
-    print("PASS six Binance venues: isolated catalogs, USDT-only Spot categories without quote control, safe list save and Alpha chart")
+    print("PASS Binance three-level menus, isolated catalogs, USDT-only Spot categories and safe list save")
 
 
 def watchlist_all_usdm_roundtrip(browser):
@@ -2816,12 +2825,16 @@ def watchlist_all_usdm_roundtrip(browser):
     expect(page.locator("#wlRankInfo")).to_be_hidden()
     picker.select_option("alphabet")
     page.get_by_role("button",name="Binance",exact=True).click()
-    expect(page.locator("#wlBinanceMarkets fieldset")).to_have_count(3)
+    expect(page.locator("#wlBinanceMarkets [data-binance-group]")).to_have_count(3)
+    expect(page.locator("#wlBinanceMarkets [data-binance-panel]:visible")).to_have_count(0)
     expect(page.locator('#wlBinanceMarkets [data-watch-action="import-binance-market"]')).to_have_count(8)
+    page.get_by_role("button",name="TradFi",exact=True).click()
     page.locator('[data-market="hkStocks"]').click()
     expect(page.locator("#wlImportStatus")).to_contain_text("Hong Kong")
     expect(page.locator("#wlImportRead")).to_be_disabled()
     expect(page.locator("#wlImportSave")).to_be_disabled()
+    page.get_by_role("button",name="Crypto",exact=True).click()
+    expect(page.locator("#wlBinance-TradFi")).to_be_hidden()
     page.locator('[data-market="usdm"]').click()
     subtype=page.get_by_role("group",name="Kripto USD-M alt türleri")
     expect(subtype).to_be_visible()
@@ -2882,6 +2895,7 @@ def external_watchlist_import(browser,devices):
         expect(page.locator("#wlImportForm")).to_be_visible()
         page.get_by_role("button",name="Binance",exact=True).click()
         expect(page.locator("#wlBinanceMarkets")).to_be_visible()
+        page.get_by_role("button",name="Crypto",exact=True).click()
         page.locator('[data-market="spot"]').click()
         expect(page.locator("#wlImportLink")).to_have_value("https://data-api.binance.vision/api/v3/exchangeInfo")
         page.get_by_role("button",name="Sıralama hakkında bilgi").click()
