@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import api from '../binance-liquidations.js';
+import {readFileSync} from "node:fs";
+import {runInNewContext} from "node:vm";
 const p='BTCUSDT', hour=3600000, now=100*hour+1000;
 test('Only exact USDT perpetual contracts and executed Binance snapshots are drawn',()=>{
  assert.equal(api.pair({src:'bnf',quote:'USDT',id:p}),p);
@@ -10,7 +12,7 @@ test('Only exact USDT perpetual contracts and executed Binance snapshots are dra
  assert.equal(api.event({data},p,now).price,100);
  assert.equal(api.event(data,'ETHUSDT',now),null);
  assert.equal(api.event({...data,o:{...data.o,X:'NEW',l:'0'}},p,now),null);
- assert.equal(api.event(data,p,now+api.lookback+1),null);
+ assert.equal(api.event(data,p,now+api.maxLookback+1),null);
 });
 test('Scenario bands use only matching and closed hourly data; stale and sparse data is rejected',()=>{
  const oi=Array.from({length:12},(_,i)=>({symbol:p,timestamp:(i+89)*hour,sumOpenInterest:String(100+i)}));
@@ -42,4 +44,51 @@ test('Reported fills stack as separate directional dot rows from the price scale
  assert.deepEqual(rows.map(x=>[x.count,x.dots,x.offset,x.time,x.right-x.left]),[[2,2,4,3,16],[1,1,-4,4,7],[1,1,0,5,7]]);
  const big=api.actualDotRows(Array.from({length:20},()=>({price:100,side:'long',time:4})),100,.2,100)[0];
  assert.equal(big.count,20);assert.equal(big.dots,3);
+});
+
+test('Actual dots retain by symbol through chart resets, tab hides and same-tab reloads',()=>{
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ const code=html.slice(html.indexOf('let binanceLiqSession='),html.indexOf('function paintBinanceLiq'));
+ const map=new Map(), sessionStorage={
+   getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)
+ };
+ let time=now+4*hour;
+ const config={binanceActual:true,binanceEstimate:false};
+ const document={hidden:false};
+ class Socket{close(){this.onclose?.()}}
+ function launch(){
+   const ctx={document,window:{PusulaBinanceLiquidations:{...api,event:(m,s)=>api.event(m,s,time),actualHistory:s=>api.actualHistory(s,()=>time)},sessionStorage},Date:{now:()=>time},WebSocket:Socket,
+     focusedIndicatorPane:false,replay:{active:false},curSym:{src:'bnf',quote:'USDT',id:p},sched(){},
+     modCfg:()=>({hyperLiq:config}),nativeIndicatorVisible:()=>true};
+   runInNewContext(code,ctx);
+   return ctx;
+ }
+ const first=launch();
+ const data={data:JSON.stringify({e:'forceOrder',o:{s:p,S:'SELL',X:'FILLED',ap:'100',l:'2',z:'2',T:time}})};
+ const state=first.syncBinanceLiq();
+ assert.equal(state.retentionLabel,'4 saat');
+ state.socket.onmessage(data);
+ state.socket.onmessage(data);
+ assert.equal(first.syncBinanceLiq().events.length,1);
+ document.hidden=true;
+ assert.equal(first.syncBinanceLiq(),null);
+ document.hidden=false;
+ assert.equal(first.syncBinanceLiq().events.length,1);
+ first.curSym.id='ETHUSDT';
+ assert.equal(first.syncBinanceLiq().events.length,0);
+ first.curSym.id=p;
+ assert.equal(first.syncBinanceLiq().events.length,1);
+ const reloaded=launch();
+ time+=2*hour;
+ assert.equal(reloaded.syncBinanceLiq().events.length,1);
+ config.binanceActualMinutes='60';
+ assert.equal(reloaded.syncBinanceLiq().events.length,0);
+ config.binanceActualMinutes='240';
+ assert.equal(reloaded.syncBinanceLiq().events.length,1);
+ time+=2*hour;
+ assert.equal(reloaded.syncBinanceLiq().events.length,0);
+ config.binanceActualMinutes='480';
+ assert.equal(reloaded.syncBinanceLiq().events.length,1);
+ time+=4*hour;
+ assert.equal(reloaded.syncBinanceLiq().events.length,0);
 });
