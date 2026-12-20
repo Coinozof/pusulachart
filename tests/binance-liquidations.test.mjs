@@ -36,3 +36,10 @@ test('Matching price and direction bins add scores only after separate normaliza
    [[100,'long',100,50,150],[100,'short',0,100,100],[103,'short',50,0,50]]);
  assert.equal(api.combine(hyper,[],100,.2),null);
 });
+
+test('Reported fills stack as separate directional dot rows from the price scale',()=>{
+ const rows=api.actualDotRows([{price:99.95,side:'long',time:2},{price:100.02,side:'long',time:3},{price:100,side:'short',time:4},{price:110,side:'long',time:5}],100,.2,100);
+ assert.deepEqual(rows.map(x=>[x.count,x.dots,x.offset,x.time,x.right-x.left]),[[2,2,4,3,16],[1,1,-4,4,7],[1,1,0,5,7]]);
+ const big=api.actualDotRows(Array.from({length:20},()=>({price:100,side:'long',time:4})),100,.2,100)[0];
+ assert.equal(big.count,20);assert.equal(big.dots,3);
+});

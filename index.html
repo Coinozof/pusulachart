@@ -10521,7 +10521,7 @@ function* paintPineSteps(ctx,out,X){
 <script src="./czf-mtf-backtest.js?v=15"></script>
 <script src="./radar-trade-export.js?v=2"></script>
 <script src="./watchlist-import.js?v=6"></script>
-<script src="./binance-liquidations.js?v=3"></script>
+<script src="./binance-liquidations.js?v=4"></script>
 <script src="./czf-rule-matrix.js?v=2"></script>
 <script src="./czf-rule-builder.js?v=4"></script>
 <script src="./czf-mtf-row.js?v=21"></script>
@@ -13599,7 +13599,7 @@ function* drawChart() {
   const combined=showMain&&liqCfg.combineEstimate
     ? window.PusulaBinanceLiquidations?.combine(hyperLevels,binanceLiq?.model?.bands,last.c,liqCfg.bucket) : null;
   const liquidationLevels=showMain ? paintHyperMap(ctx,combined||hyperLevels,{pw,mainH,y,cfg:liqCfg}) : [];
-  const binanceLiqMarks=showMain ? paintBinanceLiq(ctx,binanceLiq,{pw,mainH,y,hideEstimate:!!combined}) : [];
+  const binanceLiqMarks=showMain ? paintBinanceLiq(ctx,binanceLiq,{pw,mainH,y,mark:last.c,hideEstimate:!!combined}) : [];
   subScales = [];
   let curSubY = mainH, rsiVals = null, oiHoverTip = '';
   if (hasRsi) {
@@ -22363,7 +22363,7 @@ function renderIndicatorSettings() {
   const error = session.key==='hyperLiq'
     ? `<div class="indicator-note" id="liqLayerSources" aria-label="Tasfiye veri kaynakları">
         <p><strong>Hyperliquid · olası tasfiye seviyeleri</strong><br>Ironflow açık pozisyon haritası. Harita alınamazsa doğrudan Hyperliquid’den hesap örneklemi kullanılır.</p>
-        <p><strong>Binance · gerçekleşen tasfiyeler (noktalar)</strong><br>Binance USDⓈ-M, USDT pariteleri. Son 15 dakikada bildirilen dolumlar; akış tüm tasfiye emirlerini kapsamaz.</p>
+        <p><strong>Binance · gerçekleşen tasfiyeler (noktalar)</strong><br>Binance USDⓈ-M, USDT pariteleri. Aynı fiyat bandında son 15 dakikanın bildirimleri kalın noktalarla sağdan sola dizilir. Noktalar bildirim adedidir, tutar değildir; akış tüm tasfiye emirlerini kapsamaz.</p>
         <p><strong>Binance · seviye tahmini (sağ eksende histogram)</strong><br>Uzun çubuk daha yüksek göreli yoğunluk demektir. 24 saatlik açık pozisyon ve mark fiyat verisi, 10/25/50/100× senaryosu. Doğrulanmış pozisyonlar veya dolar tutarları değildir.</p>
         <p><strong>Tek histogram · koyu Binance, açık Hyperliquid</strong><br>Her fiyat aralığında kaynaklar ayrı ayrı 100 üzerinden ölçeklenir ve toplanır. Sağda koyu Binance; sol uçta açık Hyperliquid. Long yeşil, short turuncu. Toplam en çok 200 puandır; dolar tutarı değildir. Tek kaynak varsa o katman gösterilir.</p><p>Renkleri Stil sekmesinden değiştirebilirsin. Binance tek başına gösterildiğinde tahmin rengi kullanılır.</p>
       </div>` : notice ? `<p class="indicator-note" role="status">${settingEsc(notice)}</p>` : '';
@@ -23791,7 +23791,7 @@ function binanceLiqStatus(s){
   const e=s.mode.includes('e')?(s.model?'Binance tahmin: '+s.model.bands.length:s.controller?'Tahmin yükleniyor':'Tahmin verisi yok'):'';
   return [a,e].filter(Boolean).join(' · ');
 }
-function paintBinanceLiq(ctx,s,{pw,mainH,y,hideEstimate}){
+function paintBinanceLiq(ctx,s,{pw,mainH,y,mark,hideEstimate}){
   if(!s||pw<35)return [];
   const cfg=modCfg().hyperLiq, marks=[];
   ctx.save();
@@ -23804,12 +23804,21 @@ function paintBinanceLiq(ctx,s,{pw,mainH,y,hideEstimate}){
     ctx.fillRect(b.left,Math.round(yy)-1,b.right-b.left,3);
     marks.push({...b,yy,estimated:true});
   }
-  for(const e of s.events){
-    const yy=y(e.price), x=pw-7;
-    if(!Number.isFinite(yy)||yy<3||yy>mainH-3)continue;
+  for(const e of window.PusulaBinanceLiquidations.actualDotRows(s.events,mark,cfg.bucket,pw)){
+    const yy=y(e.price)+e.offset;
+    if(!Number.isFinite(yy)||yy<5||yy>mainH-5)continue;
     ctx.fillStyle=e.side==='long'?cfg.bnLongColor:cfg.bnShortColor;
-    ctx.beginPath();ctx.arc(x,yy,3.3,0,Math.PI*2);ctx.fill();
-    marks.push({...e,yy,left:x-5,right:x+5});
+    for(let i=0;i<e.dots;i++){
+      ctx.beginPath();ctx.arc(e.right-e.radius-i*e.step,yy,e.radius,0,Math.PI*2);ctx.fill();
+    }
+    let left=e.left;
+    if(e.count>e.dots){
+      const suffix='+'+(e.count-e.dots);
+      ctx.font='bold 10px sans-serif';ctx.textBaseline='middle';ctx.textAlign='right';
+      ctx.fillText(suffix,e.left-3,yy);
+      left-=ctx.measureText(suffix).width+4;
+    }
+    marks.push({...e,yy,left});
   }
   ctx.restore();
   return marks;
@@ -23822,7 +23831,7 @@ function binanceLiqTooltip(marks,mouse){
   if(!hit)return '';
   const side=hit.side==='long'?'Long':'Short', price=fmt(hit.price,curSym.d);
   return hit.estimated?'Binance seviye tahmini · '+side+' · '+price+'\nGöreli yoğunluk: '+hit.intensity+'/100 · dolar tutarı değil.'
-    :'Binance bildirilen tasfiye · '+side+' · '+price+'\n'+new Date(hit.time).toLocaleTimeString('tr-TR');
+    :'Binance bildirilen tasfiye · '+side+' · '+price+'\nSon 15 dk: '+hit.count+' bildirim · Son olay: '+new Date(hit.time).toLocaleTimeString('tr-TR');
 }
 setInterval(()=>{ if (hyperMap || binanceLiqSession || nativeIndicatorVisible('hyperLiq')) {syncHyperMap();syncBinanceLiq();} },5000);
 document.addEventListener('visibilitychange',()=>{ syncHyperMap();syncBinanceLiq();sched(); });

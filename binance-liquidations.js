@@ -82,5 +82,24 @@
      return {price:b.price,side:b.side,combined:true,hyperScore,binanceScore,value:hyperScore+binanceScore};
    }).sort((a,b)=>b.value-a.value);
  }
- return {pair,event,estimate,histogram,combine,lookback};
+ function actualDotRows(events,mark,pct,plotWidth){
+   if(!Array.isArray(events)||!positive(mark)||!Number.isFinite(plotWidth)||plotWidth<35)return [];
+   const bucketWidth=Number(mark)*Math.max(.05,Math.min(2,Number(pct)||.2))/100, groups=new Map(), positions=new Map();
+   const radius=3.5, step=9, right=plotWidth-1, maxDots=Math.max(1,Math.floor(plotWidth*.32/step));
+   for(const e of events){
+     if(!positive(e?.price)||!positive(e?.time)||!['long','short'].includes(e.side))continue;
+     const bin=Math.round(e.price/bucketWidth), key=e.side+':'+bin;
+     const row=groups.get(key)||{bin,price:bin*bucketWidth,side:e.side,time:0,count:0};
+     row.count++;
+     row.time=Math.max(row.time,e.time);
+     groups.set(key,row);
+     if(!positions.has(bin))positions.set(bin,new Set());
+     positions.get(bin).add(e.side);
+   }
+   return [...groups.values()].map(row=>{
+     const dots=Math.min(row.count,maxDots), offset=positions.get(row.bin).size===2?(row.side==='long'?4:-4):0;
+     return {...row,dots,offset,step,radius,right,left:right-2*radius-(dots-1)*step};
+   });
+ }
+ return {pair,event,estimate,histogram,combine,actualDotRows,lookback};
 });
