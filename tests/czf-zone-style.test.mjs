@@ -12,6 +12,7 @@ const chart=Array.from({length:450},(_,i)=>{
 });
 const rbbName='RBB · Görünüm', obName='BU-OB / BE-OB · Görünüm';
 const rbbToggle=rbbName+' / RBB bölgelerini göster', obToggle=obName+' / BU-OB / BE-OB bölgelerini göster';
+const bbToggle=obName+' / BU-BB / BE-BB bölgelerini göster';
 const rbbLength=rbbName+' / Sağa uzama (mum)', obLength=obName+' / Sağa uzama (mum)';
 const rbb=x=>/RBB|^BullBB /.test(x.text);
 const ob=x=>/^(Bu|Be)-OB$/.test(x.text);
@@ -25,7 +26,12 @@ for(const id of ['p_czf_makine_rbb_vwap','p_czf_vwap_mtf','p_czf_vwap_fib','s_cz
     assert.equal(out.err,null);
     return out;
   };
-  const normal=run(), noRbb=run({[rbbToggle]:false}), noOb=run({[obToggle]:false});
+  const normal=run(), noRbb=run({[rbbToggle]:false}), noOb=run({[obToggle]:false}), noBb=run({[bbToggle]:false});
+  assert.ok(normal.boxes.some(other));
+  assert.equal(noBb.boxes.filter(other).length,0);
+  same(noBb.boxes.filter(ob),normal.boxes.filter(ob));
+  same(noBb.boxes.filter(rbb),normal.boxes.filter(rbb));
+  same(tradeMarkers(noBb),tradeMarkers(normal));
   const shorter=run({[rbbLength]:12,[obLength]:12});
   const originalRbb=normal.boxes.filter(rbb), originalOb=normal.boxes.filter(ob);
   assert.ok(originalRbb.length&&originalOb.length);
@@ -47,4 +53,22 @@ for(const id of ['p_czf_makine_rbb_vwap','p_czf_vwap_mtf','p_czf_vwap_fib','s_cz
     same(variant.boxes.filter(other),normal.boxes.filter(other));
   }
   for(const key of [rbbLength,obLength]) assert.equal(normal.inputs.find(x=>x.key===key).def,90);
+});
+
+test('OB and BB settings render in the same row, with separate checkboxes',()=>{
+  const item=catalog.find(x=>x.id==='p_czf_makine_rbb_vwap');
+  const out=pine.run(item.code,chart,{tf:'60',lastConfirmed:true,compatV6:true});
+  const fields=[obToggle,bbToggle].map(key=>out.inputs.find(f=>f.key===key));
+  assert.equal(fields[0].group,fields[1].group);
+  assert.equal(fields[0].inline,fields[1].inline);
+  assert.equal(fields[0].def,true);
+  assert.equal(fields[1].def,true);
+  const start=html.indexOf('function renderIndicatorField(');
+  const end=html.indexOf('function indicatorLayerColors(',start);
+  const runner=createContext({fields,settingEsc:String,readIndicatorSetting:f=>f.def,indicatorSession:{fields:[]}});
+  const section=runInContext(html.slice(start,end)+'\nindicatorFieldGroups(fields,"Other");',runner);
+  assert.equal((section.match(/indicator-row indicator-inline/g)||[]).length,1);
+  assert.equal((section.match(/type="checkbox"/g)||[]).length,2);
+  assert.match(section,/<span>BU-OB \/ BE-OB<\/span>/);
+  assert.match(section,/<span>BU-BB \/ BE-BB<\/span>/);
 });
