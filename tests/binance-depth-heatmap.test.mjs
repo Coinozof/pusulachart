@@ -64,3 +64,13 @@ test('The heatmap is attached to the price scale, with liquidation levels beside
    assert.equal(api.stripTimeX(t,t,layout.width),layout.width);
  }
 });
+
+test('The first fresh sample draws readable right-edge bars, even when bid and ask share one pixel row',()=>{
+ const snapshot={t,slot:Math.floor(t/api.step)*api.step,bids:[[100,4000]],asks:[[101,1000]]};
+ const env={y:()=>100,height:400,width:28,now:t};
+ const profile=api.liveProfile(snapshot,env);
+ assert.deepEqual(profile.map(r=>[r.side,r.y,r.w,r.h]),[['bid',101,28,2],['ask',99,18,2]]);
+ assert.ok(profile.every(r=>r.alpha>=.65));
+ assert.deepEqual(api.liveProfile(snapshot,{...env,now:t+api.staleMs+1}),[]);
+ assert.deepEqual(api.liveProfile(null,env),[]);
+});

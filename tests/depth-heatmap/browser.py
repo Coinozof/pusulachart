@@ -15,14 +15,15 @@ snapshot={"lastUpdateId":10,"bids":[[1000-i*.01,10] for i in range(1000)],
 def check(browser,width):
     page=browser.new_page(viewport={"width":width,"height":850},is_mobile=width<768,
                           has_touch=width<768,service_workers="block")
-    page.add_init_script("""window.depthColors = new Set(); window.depthPositions=[];
+    page.add_init_script("""window.depthColors = new Set(); window.depthPositions=[]; window.liveDepthBars=[];
       const fill=CanvasRenderingContext2D.prototype.fillRect;
       CanvasRenderingContext2D.prototype.fillRect=function(...args){
-        if(['#3898ff','#a859f6'].includes(this.fillStyle) && args[3]===3){
+        if(['#3898ff','#a859f6'].includes(this.fillStyle) && (args[3]===2||args[3]===3)){
           window.depthColors.add(this.fillStyle);
           const transform=this.getTransform();
           window.depthPositions.push((transform.e+args[0]*transform.a)/this.canvas.width);
           if(window.depthPositions.length>100)window.depthPositions.shift();
+          if(args[2]>=8&&window.liveDepthBars.length<40)window.liveDepthBars.push(this.fillStyle);
         }
         return fill.apply(this,args);
       };""")
@@ -53,6 +54,7 @@ def check(browser,width):
         expect(status).to_contain_text("Canlı",timeout=15000)
         page.wait_for_function("window.depthColors.size===2")
         assert page.evaluate("window.depthPositions.every(x=>x>.65&&x<1)")
+        page.wait_for_function("new Set(window.liveDepthBars).size===2")
         select=settings()
         expect(select).to_have_value("50")
         select.select_option("500")
