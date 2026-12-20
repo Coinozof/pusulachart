@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612200814">
+<meta name="pusula-release" content="202612200835">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -10509,7 +10509,7 @@ function* paintPineSteps(ctx,out,X){
 <script src="./avwap3x-panel.js?v=9"></script>
 <script src="./czf-mtf-backtest.js?v=15"></script>
 <script src="./radar-trade-export.js?v=2"></script>
-<script src="./watchlist-import.js?v=4"></script>
+<script src="./watchlist-import.js?v=5"></script>
 <script src="./czf-rule-matrix.js?v=2"></script>
 <script src="./czf-rule-builder.js?v=4"></script>
 <script src="./czf-mtf-row.js?v=21"></script>
@@ -25390,7 +25390,7 @@ function watchImportMenu(){
       ${['Kripto','TradFi','Alpha'].map(group=>{
         const entries=Object.entries(api.binanceMarkets).filter(([,m])=>m.group===group);
         return `<fieldset style="min-width:0;margin:0 0 6px;border:1px solid var(--line);border-radius:8px;padding:6px"><legend>${group}</legend><div class="wl-import-menu-actions">${entries.map(([key,m])=>`<button type="button" class="btn" data-watch-action="import-binance-market" data-market="${key}" aria-pressed="${draft.binanceMarket===key}" ${api.marketTypeOptions(key).length?`aria-controls="wlSub-${key}"`:''}>${m.label}</button>`).join('')}</div>
-        ${entries.map(([key,m])=>{const options=api.marketTypeOptions(key);return options.length?`<div id="wlSub-${key}" class="wl-market-subtypes" role="group" aria-label="${group} ${m.label} alt türleri" data-market-types="${key}" ${draft.binanceMarket===key?'':'hidden'}><small>Alt tür</small>${options.map(([type,label])=>`<button type="button" class="btn" data-watch-action="import-binance-type" data-submarket="${key}" data-subtype="${type}" aria-pressed="${draft.binanceMarket===key&&(draft.binanceSubtype||'all')===type}">${label}</button>`).join('')}</div>`:'';}).join('')}</fieldset>`;
+        ${entries.map(([key,m])=>{const options=api.marketTypeOptions(key);return options.length?`<div id="wlSub-${key}" class="wl-market-subtypes" role="group" aria-label="${group} ${m.label} alt türleri" data-market-types="${key}" ${draft.binanceMarket===key?'':'hidden'}><small>${key==='spot'?'Kategoriler · USDT':'Alt tür'}</small>${options.map(([type,label])=>`<button type="button" class="btn" data-watch-action="import-binance-type" data-submarket="${key}" data-subtype="${type}" aria-pressed="${draft.binanceMarket===key&&(draft.binanceSubtype||'all')===type}">${label}</button>`).join('')}</div>`:'';}).join('')}</fieldset>`;
       }).join('')}
     </div>
     <div class="wl-rank-control">
@@ -25490,8 +25490,10 @@ async function readBinanceWatchMarket(market,order,signal,subtype){
     spot?fetchJson(api.providerHosts.spotProducts,20000,signal):['volume','volatility'].includes(order)?req('/ticker/24hr').catch(()=>null):null]);
   signal.throwIfAborted();
   if(!Array.isArray(venue?.symbols))throw Error('Binance piyasa listesi alınamadı.');
-  const classified=spot?api.spotProductsByMarket(venue.symbols,extra?.data,market):{rows:venue.symbols.filter(x=>!api.isTradFi(x)),tickers:extra,unclassified:0};
-  const rows=api.filterMarketType(classified.rows,market,subtype).map(x=>{
+  const spotCatalog=market==='spot'&&['stocks','commodities'].includes(subtype)?'tradSpot':market;
+  const classified=spot?api.spotProductsByMarket(venue.symbols,extra?.data,spotCatalog):{rows:venue.symbols.filter(x=>!api.isTradFi(x)),tickers:extra,unclassified:0};
+  const eligible=market==='spot'?classified.rows.filter(x=>x.quoteAsset==='USDT'):classified.rows;
+  const rows=api.filterMarketType(eligible,market,subtype).map(x=>{
     const entry=binanceEntry(x,src);
     return entry&&{...entry,onboardDate:x.onboardDate,contractSize:x.contractSize};
   }).filter(Boolean);

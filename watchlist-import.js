@@ -29,7 +29,7 @@
   alpha:{group:'Alpha',label:'Alpha',series:'Binance Alpha',url:'https://www.binance.com/bapi/defi/v1/public/alpha-trade/get-exchange-info'}
  };
  const marketTypes={
-  spot:[['usdt','USDT'],['usdc','USDC'],['u','U'],['usd1','USD1'],['usd','USD'],['bnb','BNB'],['btc','BTC'],['eth','ETH'],['try','TRY'],['eur','EUR']],
+  spot:[['stocks','bStocks'],['commodities','tCommodities'],['solana','Solana'],['rwa','RWA'],['meme','Meme'],['ai','AI'],['defi','DeFi'],['bnbchain','BNB Chain']],
   usdm:[['usdt','USDT'],['usdc','USDC'],['usd1','USD1'],['perpetual','Sürekli'],['delivery','Vade tarihli']],
   coinm:[['perpetual','Sürekli'],['delivery','Vade tarihli']],
   tradSpot:[['stocks','bStocks'],['commodities','tCommodities']],
@@ -43,7 +43,10 @@
   if(!type||type==='all')return rows;
   if(!marketTypeOptions(market).some(([key])=>key===type))throw Error('Bu piyasa için geçerli bir alt tür seç.');
   return rows.filter(row=>{
-   if(market==='tradSpot')return row.productTags?.some(t=>String(t).toLowerCase()===(type==='stocks'?'bstocks':'tcommodities'));
+   if(market==='spot'||market==='tradSpot'){
+    const patterns={stocks:/^bstocks$/i,commodities:/^tcommodities$/i,solana:/^solana(?:[ _-]ecosystem)?$/i,rwa:/^rwa$/i,meme:/^meme$/i,ai:/^ai$/i,defi:/^defi$/i,bnbchain:/^(?:bsc|bnbchain)$/i};
+    return row.productTags?.some(t=>patterns[type]?.test(String(t).trim()));
+   }
    if(market==='tradFutures'){
     const kind=String(row.underlyingType||'').toUpperCase();
     const tags=Array.isArray(row.underlyingSubType)?row.underlyingSubType:[], etf=/^(?:ETF|INDEX)$/.test(kind)||tags.some(t=>/^(?:ETF|INDEX)$/i.test(String(t).trim()));
