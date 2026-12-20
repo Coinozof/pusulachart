@@ -29,7 +29,7 @@
   alpha:{group:'Alpha',label:'Alpha',series:'Binance Alpha',url:'https://www.binance.com/bapi/defi/v1/public/alpha-trade/get-exchange-info'}
  };
  const marketTypes={
-  spot:[['usdt','USDT'],['usdc','USDC'],['u','U'],['usd1','USD1'],['usd','USD'],['bnb','BNB'],['btc','BTC'],['eth','ETH'],['try','TRY'],['eur','EUR']],
+  spot:[['stocks','bStocks'],['commodities','tCommodities'],['solana','Solana'],['rwa','RWA'],['meme','Meme'],['ai','AI'],['defi','DeFi'],['bnbchain','BNB Chain']],
   usdm:[['usdt','USDT'],['usdc','USDC'],['usd1','USD1'],['perpetual','Sürekli'],['delivery','Vade tarihli']],
   coinm:[['perpetual','Sürekli'],['delivery','Vade tarihli']],
   tradSpot:[['stocks','bStocks'],['commodities','tCommodities']],
@@ -39,11 +39,20 @@
  function marketTypeOptions(market){
   return Object.hasOwn(marketTypes,market)?[['all','Tümü'],...marketTypes[market]]:[];
  }
+ const spotQuotes=['USDT','USDC','U','USD1','USD','BNB','BTC','ETH','TRY','EUR'];
+ function filterSpotQuote(rows,quote){
+  if(!quote||quote==='all')return rows;
+  if(!spotQuotes.includes(quote))throw Error('Geçerli bir karşı para birimi seç.');
+  return rows.filter(x=>x.quoteAsset===quote);
+ }
  function filterMarketType(rows,market,type){
   if(!type||type==='all')return rows;
   if(!marketTypeOptions(market).some(([key])=>key===type))throw Error('Bu piyasa için geçerli bir alt tür seç.');
   return rows.filter(row=>{
-   if(market==='tradSpot')return row.productTags?.some(t=>String(t).toLowerCase()===(type==='stocks'?'bstocks':'tcommodities'));
+   if(market==='spot'||market==='tradSpot'){
+    const patterns={stocks:/^bstocks$/i,commodities:/^tcommodities$/i,solana:/^solana(?:[ _-]ecosystem)?$/i,rwa:/^rwa$/i,meme:/^meme$/i,ai:/^ai$/i,defi:/^defi$/i,bnbchain:/^(?:bsc|bnbchain)$/i};
+    return row.productTags?.some(t=>patterns[type]?.test(String(t).trim()));
+   }
    if(market==='tradFutures'){
     const kind=String(row.underlyingType||'').toUpperCase();
     const tags=Array.isArray(row.underlyingSubType)?row.underlyingSubType:[], etf=/^(?:ETF|INDEX)$/.test(kind)||tags.some(t=>/^(?:ETF|INDEX)$/i.test(String(t).trim()));
@@ -338,5 +347,5 @@ const validContractId=id=>typeof id==='string'&&/^[\p{L}\p{N}\p{M}_]{2,40}$/u.te
    return {name:series?nextSeries():getName(name.slice(0,32-suffix.length)+suffix),pairs:parsed.pairs.slice(start,end),sections:slice};
   });
  }
- return {parse,plan,symbol,tradingViewId,linkSource,binanceMarkets,marketTypeOptions,filterMarketType,isTradFi,marketSorts,alphaCatalog,spotProductsByMarket,spotCoinRanks,binancePicks,usdMRanks,rankMode,sortLabels,sortDescription,dailyMetric,capPicks,fileText,providerHosts,limit};
+ return {parse,plan,symbol,tradingViewId,linkSource,binanceMarkets,marketTypeOptions,filterMarketType,spotQuotes,filterSpotQuote,isTradFi,marketSorts,alphaCatalog,spotProductsByMarket,spotCoinRanks,binancePicks,usdMRanks,rankMode,sortLabels,sortDescription,dailyMetric,capPicks,fileText,providerHosts,limit};
 });
