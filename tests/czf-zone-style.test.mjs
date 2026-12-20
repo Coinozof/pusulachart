@@ -6,10 +6,8 @@ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const context=createContext({});
 runInContext(html.match(/<script id="pineEngineSource">([\s\S]*?)<\/script>/)[1],context);
 const {PusulaPine:pine,PINE_CATALOG:catalog}=context;
-const chart=Array.from({length:450},(_,i)=>{
-  const v=200+Math.sin(i/7)*20+Math.cos(i/29)*30+i/35+Math.sin(i/2)*3;
-  return {t:Date.UTC(2026,0,1)+3600000*i,o:v+Math.sin(i/3)*3,h:v+4,l:v-4,c:v,v:100,confirmed:true};
-});
+const data=JSON.parse(readFileSync(new URL('./czf-btc-30m-dec20.json',import.meta.url),'utf8'));
+const chart=data.bars.map(([o,h,l,c,v],i)=>({o,h,l,c,v,t:data.start+i*data.step,confirmed:true}));
 const rbbName='RBB · Görünüm', obName='BU-OB / BE-OB · Görünüm';
 const rbbToggle=rbbName+' / RBB bölgelerini göster', obToggle=obName+' / BU-OB / BE-OB bölgelerini göster';
 const bbToggle=obName+' / BU-BB / BE-BB bölgelerini göster';
@@ -22,7 +20,7 @@ const tradeMarkers=o=>o.shapes.filter(x=>x.text==='LONG'||x.text==='SHORT');
 for(const id of ['p_czf_makine_rbb_vwap','p_czf_vwap_mtf','p_czf_vwap_fib','s_czf_makine_rbb_vwap']) test(id+' draws independent borderless RBB and OB zones',()=>{
   const item=catalog.find(x=>x.id===id);
   const run=(inputs={})=>{
-    const out=pine.run(item.code,chart,{tf:'60',sym:'BINANCE:BTCUSDT',lastConfirmed:true,compatV6:item.compatV6,inputs:{'Piyasa yapısı / Swing uzunluğu':2,...inputs}});
+    const out=pine.run(item.code,chart,{tf:'30',sym:'BINANCE:BTCUSDT',lastConfirmed:true,compatV6:item.compatV6,inputs});
     assert.equal(out.err,null);
     return out;
   };
@@ -68,7 +66,7 @@ for(const id of ['p_czf_makine_rbb_vwap','p_czf_vwap_mtf','p_czf_vwap_fib','s_cz
 
 test('OB and BB settings render in the same row, with separate checkboxes',()=>{
   const item=catalog.find(x=>x.id==='p_czf_makine_rbb_vwap');
-  const out=pine.run(item.code,chart,{tf:'60',lastConfirmed:true,compatV6:true});
+  const out=pine.run(item.code,chart,{tf:'30',lastConfirmed:true,compatV6:true});
   const fields=[obToggle,bbToggle].map(key=>out.inputs.find(f=>f.key===key));
   assert.equal(fields[0].group,fields[1].group);
   assert.equal(fields[0].inline,fields[1].inline);
