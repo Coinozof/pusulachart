@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612201200">
+<meta name="pusula-release" content="202612201240">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -10521,7 +10521,7 @@ function* paintPineSteps(ctx,out,X){
 <script src="./czf-mtf-backtest.js?v=15"></script>
 <script src="./radar-trade-export.js?v=2"></script>
 <script src="./watchlist-import.js?v=6"></script>
-<script src="./binance-liquidations.js?v=4"></script>
+<script src="./binance-liquidations.js?v=5"></script>
 <script src="./czf-rule-matrix.js?v=2"></script>
 <script src="./czf-rule-builder.js?v=4"></script>
 <script src="./czf-mtf-row.js?v=21"></script>
@@ -22006,7 +22006,7 @@ function nativeIndicatorFields(key, cfg) {
     tpo:{inputs:[n('days','Gösterilecek gün',3,1,10),n('rows','Fiyat satırı sayısı',45,15,180),n('va','Değer alanı (%)',70,50,95)],
       style:[b('letters','TPO harfleri'),b('ib','İlk denge (IB)'),b('single','Tekli baskılar'),b('lines','POC / VAH / VAL çizgileri'),
         c('pocCol','Kontrol noktası (POC)','#facc15'),c('vaCol','Değer alanı','#4f8cff'),c('ibCol','İlk denge','#fb923c')]},
-    hyperLiq:{inputs:[n('bucket','Hesap örneklemi gruplama (%)',.2,.05,2,.05),n('levels','En fazla seviye',64,4,120),b('binanceActual','Binance · gerçekleşen tasfiyeler'),b('binanceEstimate','Binance · seviye tahmini'),b('combineEstimate','Hyperliquid + Binance · tek histogram')],
+    hyperLiq:{inputs:[n('bucket','Hesap örneklemi gruplama (%)',.2,.05,2,.05),n('levels','En fazla seviye',64,4,120),b('binanceActual','Binance · gerçekleşen tasfiyeler'),s('binanceActualMinutes','Tasfiye noktalarını tut','240',(window.PusulaBinanceLiquidations?.durations||[[240,'4 saat']]).map(([v,label])=>[String(v),label])),b('binanceEstimate','Binance · seviye tahmini'),b('combineEstimate','Hyperliquid + Binance · tek histogram')],
       style:[n('width','Harita genişliği (%)',26,10,40),c('longColor','Long tasfiye rengi','#19bd40'),c('shortColor','Short tasfiye rengi','#ed6813'),c('bnLongColor','Binance gerçekleşen long','#3bdbef'),c('bnShortColor','Binance gerçekleşen short','#ee5eae'),c('bnEstimateColor','Binance tahmin','#ae8cff'),c('combinedLongColor','Binance birleşik long · koyu yeşil','#167347'),c('combinedShortColor','Binance birleşik short · koyu turuncu','#aa4e16')]},
     spotTaker:{inputs:Object.keys(SPOT_TAKER).map(id => ({...b(id,FLOW_VENUES.find(venue => venue.id===id)?.name || id,false),path:['config','venues',id],group:'Veri kaynakları'})),
       style:[n('width','Çizgi kalınlığı',1.5,.5,5,.1),...Object.entries(SPOT_TAKER).map(([id,adapter]) =>
@@ -22363,7 +22363,7 @@ function renderIndicatorSettings() {
   const error = session.key==='hyperLiq'
     ? `<div class="indicator-note" id="liqLayerSources" aria-label="Tasfiye veri kaynakları">
         <p><strong>Hyperliquid · olası tasfiye seviyeleri</strong><br>Ironflow açık pozisyon haritası. Harita alınamazsa doğrudan Hyperliquid’den hesap örneklemi kullanılır.</p>
-        <p><strong>Binance · gerçekleşen tasfiyeler (noktalar)</strong><br>Binance USDⓈ-M, USDT pariteleri. Aynı fiyat bandında son 15 dakikanın bildirimleri kalın noktalarla sağdan sola dizilir. Noktalar bildirim adedidir, tutar değildir; akış tüm tasfiye emirlerini kapsamaz.</p>
+        <p><strong>Binance · gerçekleşen tasfiyeler (noktalar)</strong><br>Binance USDⓈ-M, USDT pariteleri. Aynı fiyat bandında seçili süre içindeki bildirimler kalın noktalarla sağdan sola dizilir. Varsayılan süre 4 saat; “Tasfiye noktalarını tut” ayarından değiştirilebilir. Aynı sekmede grafik yenilenince kayıtlı noktalar korunur. Akış kapalıyken kaçan bildirimler geriye dönük eklenmez. Noktalar bildirim adedidir, tutar değildir; akış tüm tasfiye emirlerini kapsamaz.</p>
         <p><strong>Binance · seviye tahmini (sağ eksende histogram)</strong><br>Uzun çubuk daha yüksek göreli yoğunluk demektir. 24 saatlik açık pozisyon ve mark fiyat verisi, 10/25/50/100× senaryosu. Doğrulanmış pozisyonlar veya dolar tutarları değildir.</p>
         <p><strong>Tek histogram · koyu Binance, açık Hyperliquid</strong><br>Her fiyat aralığında kaynaklar ayrı ayrı 100 üzerinden ölçeklenir ve toplanır. Sağda koyu Binance; sol uçta açık Hyperliquid. Long yeşil, short turuncu. Toplam en çok 200 puandır; dolar tutarı değildir. Tek kaynak varsa o katman gösterilir.</p><p>Renkleri Stil sekmesinden değiştirebilirsin. Binance tek başına gösterildiğinde tahmin rengi kullanılır.</p>
       </div>` : notice ? `<p class="indicator-note" role="status">${settingEsc(notice)}</p>` : '';
@@ -22616,7 +22616,7 @@ const MOD_DEFAULTS = {
   cme:{showFilled:false,maxGaps:10,minPct:.03,extend:true,upCol:'#26a69a',dnCol:'#ef5350'},
   sess:{tz:'Europe/Istanbul',on:{syd:true,tok:true,lon:true,ny:true,bist:false},bands:true,boxes:true,hud:true},
   tpo:{days:3,rows:45,letters:true,va:70,ib:true,single:true,lines:true,pocCol:'#facc15',vaCol:'#4f8cff',ibCol:'#fb923c'},
-  hyperLiq:{bucket:.2,levels:64,width:26,longColor:'#19bd40',shortColor:'#ed6813',binanceActual:true,binanceEstimate:true,combineEstimate:true,combinedLongColor:'#167347',combinedShortColor:'#aa4e16',bnLongColor:'#3bdbef',bnShortColor:'#ee5eae',bnEstimateColor:'#ae8cff'}
+  hyperLiq:{bucket:.2,levels:64,width:26,longColor:'#19bd40',shortColor:'#ed6813',binanceActual:true,binanceActualMinutes:'240',binanceEstimate:true,combineEstimate:true,combinedLongColor:'#167347',combinedShortColor:'#aa4e16',bnLongColor:'#3bdbef',bnShortColor:'#ee5eae',bnEstimateColor:'#ae8cff'}
 };
 function modCfg() {
   const current = state.modCfg || (state.modCfg = {});
@@ -23736,7 +23736,7 @@ function hyperMapTooltip(levels,mouse) {
   return 'Hyperliquid · '+side+' · '+price+'\n≈ $'+fmtK(hit.value)+' · '+hit.count+' pozisyon';
 }
 
-let binanceLiqSession=null;
+let binanceLiqSession=null, binanceLiqActualHistory=null;
 function stopBinanceLiq(){
   const s=binanceLiqSession;
   binanceLiqSession=null;
@@ -23756,7 +23756,13 @@ function syncBinanceLiq(){
   }
   const s=binanceLiqSession, now=Date.now();
   if(!s)return null;
-  s.events=s.events.filter(e=>e.time>=now-lib.lookback);
+  if(!binanceLiqActualHistory){
+    let storage;try{storage=window.sessionStorage;}catch{}
+    binanceLiqActualHistory=lib.actualHistory(storage);
+  }
+  const minutes=lib.retention(cfg.binanceActualMinutes);
+  s.retentionLabel=lib.durations.find(([n])=>n===minutes)[1];
+  s.events=s.mode.includes('a')?binanceLiqActualHistory.read(symbol,minutes):[];
   if(s.mode.includes('a')&&!s.socket&&now>=s.wsRetry){
     s.wsRetry=now+15000;
     try {
@@ -23765,8 +23771,8 @@ function syncBinanceLiq(){
       ws.onmessage=msg=>{
         if(binanceLiqSession!==s||s.socket!==ws||typeof msg.data!=='string'||msg.data.length>10000)return;
         let e;try{e=lib.event(JSON.parse(msg.data),symbol);}catch{return;}
-        if(!e||s.events.some(x=>x.key===e.key))return;
-        s.events=[e,...s.events].slice(0,128);
+        if(!e||!binanceLiqActualHistory.add(symbol,e))return;
+        s.events=binanceLiqActualHistory.read(symbol,modCfg().hyperLiq.binanceActualMinutes);
         sched();
       };
       ws.onclose=()=>{if(binanceLiqSession===s&&s.socket===ws){s.socket=null;sched();}};
@@ -23787,7 +23793,7 @@ function syncBinanceLiq(){
 }
 function binanceLiqStatus(s){
   if(!s)return '';
-  const a=s.mode.includes('a')?(s.socket?.readyState===1?'Binance bildirim: '+s.events.length:'Binance akışı bekleniyor'):'';
+  const a=s.mode.includes('a')?('Binance · son '+s.retentionLabel+': '+s.events.length+(s.socket?.readyState===1?'':' · bağlantı bekleniyor')):'';
   const e=s.mode.includes('e')?(s.model?'Binance tahmin: '+s.model.bands.length:s.controller?'Tahmin yükleniyor':'Tahmin verisi yok'):'';
   return [a,e].filter(Boolean).join(' · ');
 }
@@ -23818,7 +23824,7 @@ function paintBinanceLiq(ctx,s,{pw,mainH,y,mark,hideEstimate}){
       ctx.fillText(suffix,e.left-3,yy);
       left-=ctx.measureText(suffix).width+4;
     }
-    marks.push({...e,yy,left});
+    marks.push({...e,yy,left,retentionLabel:s.retentionLabel});
   }
   ctx.restore();
   return marks;
@@ -23831,7 +23837,7 @@ function binanceLiqTooltip(marks,mouse){
   if(!hit)return '';
   const side=hit.side==='long'?'Long':'Short', price=fmt(hit.price,curSym.d);
   return hit.estimated?'Binance seviye tahmini · '+side+' · '+price+'\nGöreli yoğunluk: '+hit.intensity+'/100 · dolar tutarı değil.'
-    :'Binance bildirilen tasfiye · '+side+' · '+price+'\nSon 15 dk: '+hit.count+' bildirim · Son olay: '+new Date(hit.time).toLocaleTimeString('tr-TR');
+    :'Binance bildirilen tasfiye · '+side+' · '+price+'\nSon '+hit.retentionLabel+': '+hit.count+' bildirim · Son olay: '+new Date(hit.time).toLocaleTimeString('tr-TR');
 }
 setInterval(()=>{ if (hyperMap || binanceLiqSession || nativeIndicatorVisible('hyperLiq')) {syncHyperMap();syncBinanceLiq();} },5000);
 document.addEventListener('visibilitychange',()=>{ syncHyperMap();syncBinanceLiq();sched(); });

@@ -4,15 +4,68 @@
  else root.PusulaBinanceLiquidations=api;
 })(globalThis,function(){
  'use strict';
- const hour=3600000, lookback=15*60000, leverages=[10,25,50,100];
+ const hour=3600000, lookback=4*hour, maxLookback=8*hour, leverages=[10,25,50,100];
  const positive=x=>(typeof x==='number'||typeof x==='string')&&Number.isFinite(Number(x))&&Number(x)>0?Number(x):null;
  function pair(symbol){return symbol?.src==='bnf'&&symbol?.quote==='USDT'&&/^[A-Z0-9]{2,32}USDT$/.test(symbol?.id??'')?symbol.id:''}
  function event(message,symbol,now=Date.now()){
    const e=message?.data??message, o=e?.o;
    if(e?.e!=='forceOrder'||o?.s!==symbol||!['BUY','SELL'].includes(o.S)||!['FILLED','PARTIALLY_FILLED'].includes(o.X))return null;
    const price=positive(o.ap),lot=positive(o.l),time=positive(o.T);
-   if(!price||!lot||!time||time<now-lookback||time>now+30000)return null;
+   if(!price||!lot||!time||time<=now-maxLookback||time>now+30000)return null;
    return {price,time,side:o.S==='SELL'?'long':'short',key:[time,o.S,price,lot,o.z].join(':')};
+ }
+ // Cache is independent of socket/model lifetimes and scoped to this browser tab.
+ const durations=[[15,'15 dk'],[30,'30 dk'],[60,'1 saat'],[120,'2 saat'],[240,'4 saat'],[480,'8 saat']];
+ function retention(value){
+   const minutes=Number(value);
+   return durations.some(([n])=>n===minutes)?minutes:lookback/60000;
+ }
+ function actualHistory(storage, now=Date.now){
+   const prefix='pusula.binance-actual.v1:', limit=29000, maxSymbols=8, cache=new Map();
+   const validSymbol=s=>typeof s==='string'&&/^[A-Z0-9]{2,32}USDT$/.test(s);
+   function valid(e,t){
+     return e&&typeof e.key==='string'&&e.key.length<=160&&positive(e.price)&&
+       typeof e.time==='number'&&e.time>t-maxLookback&&e.time<=t+30000&&['long','short'].includes(e.side);
+   }
+   function stored(symbol){
+     if(!validSymbol(symbol))return [];
+     const t=now(), storageKey=prefix+symbol;
+     if(!cache.has(symbol)){
+       let saved=[];
+       try{saved=JSON.parse(storage?.getItem(storageKey)||'[]');}catch{}
+       const seen=new Set();
+       cache.set(symbol,(Array.isArray(saved)?saved.slice(0,limit):[]).filter(e=>{
+         if(!valid(e,t)||seen.has(e.key))return false;
+         seen.add(e.key);return true;
+       }).sort((a,b)=>b.time-a.time));
+       if(cache.size>maxSymbols)cache.delete(cache.keys().next().value);
+     }
+     const rows=cache.get(symbol);
+     const recent=rows.filter(e=>valid(e,t));
+     if(recent.length!==rows.length)cache.set(symbol,recent);
+     return recent.length===rows.length?rows:recent;
+   }
+   function add(symbol,e){
+     if(!validSymbol(symbol)||!valid(e,now()))return false;
+     const rows=stored(symbol);
+     if(rows.some(x=>x.key===e.key))return false;
+     const next=[e,...rows].sort((a,b)=>b.time-a.time).slice(0,limit);
+     cache.set(symbol,next);
+     try{
+       const storageKey=prefix+symbol;
+       let names=JSON.parse(storage?.getItem(prefix+'symbols')||'[]');
+       if(!Array.isArray(names))names=[];
+       names=[symbol,...names.filter(x=>validSymbol(x)&&x!==symbol)];
+       for(const old of names.slice(maxSymbols))storage?.removeItem(prefix+old);
+       storage?.setItem(prefix+'symbols',JSON.stringify(names.slice(0,maxSymbols)));
+       storage?.setItem(storageKey,JSON.stringify(next));
+     }catch{}
+     return true;
+   }
+   return {read:(symbol,minutes)=>{
+     const cutoff=now()-retention(minutes)*60000;
+     return stored(symbol).filter(e=>e.time>cutoff);
+   },add};
  }
  function estimate(oi,candles,symbol,now=Date.now()){
    if(!Array.isArray(oi)||!Array.isArray(candles))return null;
@@ -101,5 +154,5 @@
      return {...row,dots,offset,step,radius,right,left:right-2*radius-(dots-1)*step};
    });
  }
- return {pair,event,estimate,histogram,combine,actualDotRows,lookback};
+ return {pair,event,estimate,histogram,combine,actualDotRows,actualHistory,retention,durations,lookback,maxLookback};
 });
