@@ -83,10 +83,7 @@ function mount(host,load,getRules,market){
  }
  const autoButton=card.querySelector('[data-czf-auto]');
  let lastAutoKey=null;
- const selectedKey=()=>{
-  const config=host._czfMatrix?.selections();
-  const rules=getRules?.();
-  if(rules?.makine&&config?.studies.length)return JSON.stringify([rules.indicator,config.favorites,config.studies,rules.pair,rules.list,rules.positionLimit,form.elements.start.value,form.elements.end.value,sizing().size]);
+ const selectedKey=(config=host._czfMatrix?.selections(),rules=getRules?.())=>{
   if(!config?.plan)return null;
   const studies=config.studies.filter(x=>[config.plan.study,config.plan.upperStudy].includes(x.key));
   return JSON.stringify([config.plan,studies,rules?.pair,rules?.list,rules?.positionLimit,form.elements.start.value,form.elements.end.value,sizing().size]);
@@ -123,11 +120,11 @@ function mount(host,load,getRules,market){
   controller=new AbortController();const signal=controller.signal;toggle.disabled=true;autoButton.disabled=true;cancel.hidden=false;
   try{
    const builder=host._czfMatrix?.selections();
-   if(auto&&!(matrixView&&(builder?.plan||selection?.makine&&builder?.studies.length)))throw Error('Oto Test için Kurallar kartında grafik göstergesi, zamanı, giriş ve çıkış seç.');
-   if((builder?.plan||auto&&selection?.makine)&&matrixView){
-    const key=auto?selectedKey():null;
+   if(auto&&!(matrixView&&builder?.plan))throw Error('Oto Test için Kurallar kartında grafik göstergesi, zamanı, giriş ve çıkış seç.');
+   if(builder?.plan&&matrixView){
+    const key=auto?selectedKey(builder,selection):null;
     const result=await window.PusulaCzfRuleBuilder.execute({config:builder,load,universe:market.ruleUniverse||market.universe,pair,list:selection?.list,
-      from,to,size,limit:rules.positionLimit,signal,onProgress:q=>{status.textContent=q},pine:window.PusulaPine,all:!!(auto&&selection?.makine)});
+      from,to,size,limit:rules.positionLimit,signal,onProgress:q=>{status.textContent=q},pine:window.PusulaPine});
     signal.throwIfAborted();
     const scope=selection?.list?(host.querySelector('.radar-row-list')?.selectedOptions?.[0]?.textContent||'Seçili liste'):pair||'Binance USDⓈ-M';
     const info=result.coverage+'/'+result.total+' parite · '+result.rows.length+' kural · gerçek emir yok. Çıkış, seçilen gösterge fonksiyonuna göre; klasik stoplar bu ayrı modda uygulanmaz.';
