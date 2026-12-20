@@ -22,3 +22,24 @@ test('Scenario bands use only matching and closed hourly data; stale and sparse 
  assert.equal(api.estimate(oi,candles,'ETHUSDT',now),null);
  assert.equal(api.estimate(oi,candles,p,now+3*hour),null);
 });
+
+test('Binance estimate bars are anchored at the price scale and grow by relative intensity',()=>{
+ const bars=api.histogram([{price:105,score:8},{price:98,score:4},{price:90,score:0}],200,20);
+ assert.deepEqual(bars.map(x=>[x.left,x.right,x.intensity]),[[160,200,100],[180,200,50]]);
+ assert.deepEqual(api.histogram([],200,20),[]);
+});
+
+test('Matching price and direction bins add scores only after separate normalization',()=>{
+ const hyper=[{price:99.96,side:'long',value:10000},{price:103,side:'short',value:5000}];
+ const model=[{price:100.04,side:'long',score:5},{price:100,side:'short',score:10}];
+ assert.deepEqual(api.combine(hyper,model,100,.2).map(r=>[Math.round(r.price),r.side,r.hyperScore,r.binanceScore,r.value]),
+   [[100,'long',100,50,150],[100,'short',0,100,100],[103,'short',50,0,50]]);
+ assert.equal(api.combine(hyper,[],100,.2),null);
+});
+
+test('Reported fills stack as separate directional dot rows from the price scale',()=>{
+ const rows=api.actualDotRows([{price:99.95,side:'long',time:2},{price:100.02,side:'long',time:3},{price:100,side:'short',time:4},{price:110,side:'long',time:5}],100,.2,100);
+ assert.deepEqual(rows.map(x=>[x.count,x.dots,x.offset,x.time,x.right-x.left]),[[2,2,4,3,16],[1,1,-4,4,7],[1,1,0,5,7]]);
+ const big=api.actualDotRows(Array.from({length:20},()=>({price:100,side:'long',time:4})),100,.2,100)[0];
+ assert.equal(big.count,20);assert.equal(big.dots,3);
+});

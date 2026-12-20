@@ -48,5 +48,58 @@
    if(samples<8)return null;
    return {asOf:last[6],bands:[...peaks.values()].sort((a,b)=>b.score-a.score).slice(0,32)};
  }
- return {pair,event,estimate,lookback};
+ function histogram(bands,plotWidth,widthPct){
+   if(!Array.isArray(bands)||!Number.isFinite(plotWidth)||plotWidth<35)return [];
+   const rows=bands.filter(x=>Number.isFinite(x?.price)&&Number.isFinite(x?.score)&&x.score>0);
+   const strongest=rows.reduce((a,b)=>Math.max(a,b.score),0);
+   const right=plotWidth;
+   const percent=Number.isFinite(Number(widthPct))?Math.max(10,Math.min(40,Number(widthPct))):26;
+   const maxWidth=right*percent/100;
+   return rows.map(b=>{
+     const ratio=b.score/strongest;
+     return {...b,left:right-Math.max(3,maxWidth*ratio),right,intensity:Math.round(100*ratio)};
+   });
+ }
+ function combine(hyper,binance,mark,percent){
+   if(!Array.isArray(hyper)||!Array.isArray(binance)||!positive(mark))return null;
+   const tick=Number(mark)*Math.max(.05,Math.min(2,Number(percent)||.2))/100;
+   const bins=new Map();
+   function add(rows,field,target){
+     for(const r of rows){
+       if(!positive(r?.price)||!positive(r?.[field])||!['long','short'].includes(r.side))continue;
+       const tickId=Math.round(r.price/tick), key=r.side+':'+tickId;
+       const b=bins.get(key)||{price:tickId*tick,side:r.side,hyper:0,binance:0};
+       b[target]+=Number(r[field]);
+       bins.set(key,b);
+     }
+   }
+   add(hyper,'value','hyper');add(binance,'score','binance');
+   const bands=[...bins.values()];
+   const hMax=bands.reduce((a,b)=>Math.max(a,b.hyper),0), bMax=bands.reduce((a,b)=>Math.max(a,b.binance),0);
+   if(!hMax||!bMax)return null;
+   return bands.map(b=>{
+     const hyperScore=100*b.hyper/hMax, binanceScore=100*b.binance/bMax;
+     return {price:b.price,side:b.side,combined:true,hyperScore,binanceScore,value:hyperScore+binanceScore};
+   }).sort((a,b)=>b.value-a.value);
+ }
+ function actualDotRows(events,mark,pct,plotWidth){
+   if(!Array.isArray(events)||!positive(mark)||!Number.isFinite(plotWidth)||plotWidth<35)return [];
+   const bucketWidth=Number(mark)*Math.max(.05,Math.min(2,Number(pct)||.2))/100, groups=new Map(), positions=new Map();
+   const radius=3.5, step=9, right=plotWidth-1, maxDots=Math.max(1,Math.floor(plotWidth*.32/step));
+   for(const e of events){
+     if(!positive(e?.price)||!positive(e?.time)||!['long','short'].includes(e.side))continue;
+     const bin=Math.round(e.price/bucketWidth), key=e.side+':'+bin;
+     const row=groups.get(key)||{bin,price:bin*bucketWidth,side:e.side,time:0,count:0};
+     row.count++;
+     row.time=Math.max(row.time,e.time);
+     groups.set(key,row);
+     if(!positions.has(bin))positions.set(bin,new Set());
+     positions.get(bin).add(e.side);
+   }
+   return [...groups.values()].map(row=>{
+     const dots=Math.min(row.count,maxDots), offset=positions.get(row.bin).size===2?(row.side==='long'?4:-4):0;
+     return {...row,dots,offset,step,radius,right,left:right-2*radius-(dots-1)*step};
+   });
+ }
+ return {pair,event,estimate,histogram,combine,actualDotRows,lookback};
 });
