@@ -2705,16 +2705,38 @@ def watchlist_binance_market_families(browser,devices):
         underlying=spot("AAPL")|dict(contractType="TRADIFI_PERPETUAL",underlyingType="EQUITY",underlyingSubType=["TradFi"])
         usd=spot("BTC")|dict(contractType="PERPETUAL",underlyingType="COIN")
         coin=spot("BTC")|dict(symbol="BTCUSD_PERP",quoteAsset="USD",contractStatus="TRADING",contractType="PERPETUAL")
-        route(r"https://data-api.binance.vision/api/v3/exchangeInfo",{"symbols":[spot("BTC"),spot("AAPLB"),spot("AAPLB")|dict(symbol="AAPLBUSDC",quoteAsset="USDC")]})
+        spot_categories=[
+            ("bStocks","bStocks","AAPLB"),
+            ("tCommodities","tCommodities","TSTCMD"),
+            ("Solana","Solana","TSTSOL"),
+            ("RWA","RWA","TSTRWA"),
+            ("L1/L2","Layer1_Layer2","TSTL2"),
+            ("AI","AI","TSTAI"),
+            ("Meme","Meme","TSTMEME"),
+            ("Monitoring","Monitoring","TSTMON"),
+            ("Seed","Seed","TSTSEED"),
+            ("DeFi","defi","TSTDEFI"),
+            ("Storage","storage-zone","TSTSTORE"),
+            ("NFT","NFT","TSTNFT"),
+            ("Gaming","Gaming","TSTGAME"),
+            ("Fan","fan_token","TSTFAN"),
+            ("Launchpool","launchpool","TSTPOOL"),
+            ("Megadrop","Megadrop","TSTMEGA"),
+            ("Infrastructure","Infrastructure","TSTINFRA"),
+            ("BSC","BSC","TSTBSC"),
+            ("Payment","Payments","TSTPAY"),
+            ("Launchpad","Launchpad","TSTPAD"),
+        ]
+        tagged=[(code,tag,quote) for _,tag,code in spot_categories for quote in ("USDT","USDC")]
+        route(r"https://data-api.binance.vision/api/v3/exchangeInfo",{"symbols":[spot("BTC")]+[
+            spot(code)|dict(symbol=code+quote,quoteAsset=quote) for code,_,quote in tagged]})
         route(r"https://www.binance.com/bapi/asset/v2/public/asset-service/product/get-products",{"data":[
-            dict(s="BTCUSDT",b="BTC",q="USDT",st="TRADING",tags=[],an="Bitcoin"),
-            dict(s="AAPLBUSDT",b="AAPLB",q="USDT",st="TRADING",tags=["bStocks"],an="Apple (bStocks)"),
-            dict(s="AAPLBUSDC",b="AAPLB",q="USDC",st="TRADING",tags=["bStocks"],an="Apple (bStocks)")
-        ]})
+            dict(s="BTCUSDT",b="BTC",q="USDT",st="TRADING",tags=[],an="Bitcoin")]+[
+            dict(s=code+quote,b=code,q=quote,st="TRADING",tags=[tag],an=code) for code,tag,quote in tagged]})
         route(r"https://(fapi|www).binance.com/fapi/v1/exchangeInfo",{"symbols":[usd,underlying]})
         route(r"https://dapi.binance.com/dapi/v1/exchangeInfo",{"symbols":[coin]})
         route(r"https://www.binance.com/bapi/defi/v1/public/alpha-trade/get-exchange-info",{"data":{"symbols":[spot("ALPHA_42")]}})
-        route(r"https://www.binance.com/bapi/defi/v1/public/wallet-direct/buw/wallet/cex/alpha/all/token/list",{"data":[dict(alphaId="ALPHA_42",name="Fixture Token",symbol="TOKEN")]})
+        route(r"https://www.binance.com/bapi/defi/v1/public/wallet-direct/buw/wallet/cex/alpha/all/token/list",{"data":[dict(alphaId="ALPHA_42",name="Fixture Token",symbol="TOKEN",chainId="56",mulPoint=2)]})
         now=int(time.time()*1000)-3600000
         route(r"https://www.binance.com/bapi/defi/v1/public/alpha-trade/klines",{"success":True,"data":[[now,"1","2","1","2","10",now+3599999,"15",1,5,8]]})
         page.goto(URL)
@@ -2725,7 +2747,7 @@ def watchlist_binance_market_families(browser,devices):
         for market,pair,prefix in [
            ("spot","BTCUSDT","Kripto Spot"),("usdm","BTCUSDT.P","Kripto"),
            ("coinm","BTCUSD_PERP","Kripto COIN-M"),("tradSpot","AAPLBUSDT","TradFi Spot"),
-           ("tradFutures","AAPLUSDT.P","TradFi Vadeli"),("alpha","ALPHA_42USDT","Binance Alpha")
+           ("tradFutures","AAPLUSDT.P","TradFi Vadeli"),("alpha","ALPHA_42USDT","Binance Alpha BSC")
         ]:
             page.locator("#wlBtnLists").click()
             page.get_by_role("button",name="Listeyi Al",exact=True).click()
@@ -2736,8 +2758,13 @@ def watchlist_binance_market_families(browser,devices):
             group.click()
             expect(group).to_have_attribute("aria-expanded","true")
             expect(page.locator("#wlBinanceMarkets [data-binance-panel]:visible")).to_have_count(1)
-            expect(page.locator("#wlBinanceMarkets [data-market-types]:visible")).to_have_count(0)
-            page.locator('[data-market="'+market+'"]').click()
+            if market=="alpha":
+                sub=page.get_by_role("group",name="Alpha Alpha alt türleri")
+                expect(sub.get_by_role("button")).to_have_text(["Tümü","Points+","Tokenized Securities","BSC","Robinhood","Ethereum","Solana","Base","Arbitrum","Sonic","Sui","TRON"])
+                sub.get_by_role("button",name="BSC",exact=True).click()
+            else:
+                expect(page.locator("#wlBinanceMarkets [data-market-types]:visible")).to_have_count(0)
+                page.locator('[data-market="'+market+'"]').click()
             if market=="spot":
                 sub=page.get_by_role("group",name="Kripto Spot alt türleri")
                 expect(sub).to_be_visible()
@@ -2768,7 +2795,10 @@ def watchlist_binance_market_families(browser,devices):
                 expect(info).to_have_attribute("aria-expanded","false")
             page.locator("#wlImportOrder").select_option("alphabet")
             page.locator("#wlImportRead").click()
-            expected=["AAPLBUSDC","AAPLBUSDT"] if market=="tradSpot" else [pair]
+            expected=(
+                sorted([pair]+[code+"USDT" for label,_,code in spot_categories if label not in ("bStocks","tCommodities")])
+                if market=="spot" else ["AAPLBUSDC","AAPLBUSDT","TSTCMDUSDC","TSTCMDUSDT"] if market=="tradSpot" else [pair]
+            )
             expect(page.locator("#wlImportText")).to_have_value("\n".join("BINANCE:"+v for v in expected))
             expect(page.locator("#wlImportStatus")).to_contain_text(str(len(expected))+" sembol")
             page.locator("#wlImportSave").click()
@@ -2778,14 +2808,28 @@ def watchlist_binance_market_families(browser,devices):
         page.get_by_role("button",name="Listeyi Al",exact=True).click()
         page.get_by_role("button",name="Binance",exact=True).click()
         page.get_by_role("button",name="Crypto",exact=True).click()
+        page.locator('[data-market="options"]').click()
+        options=page.get_by_role("group",name="Kripto Options alt türleri")
+        expect(options.get_by_role("button")).to_have_text(["BTC","ETH","XAU","XAG","BNB","SOL","XRP","DOGE","CL","BZ"])
+        options.get_by_role("button",name="BTC",exact=True).click()
+        expect(page.locator("#wlImportRead")).to_be_disabled()
+        expect(page.locator("#wlImportStatus")).to_contain_text("henüz bağlı değil")
+        page.get_by_role("button",name="TradFi",exact=True).click()
+        page.locator('[data-market="usStocks"]').click()
+        expect(page.locator("#wlSub-usStocks button")).to_have_text(["Stocks","ETFs"])
+        expect(page.locator("#wlImportRead")).to_be_disabled()
+        page.get_by_role("button",name="Crypto",exact=True).click()
         page.locator('[data-market="spot"]').click()
         category=page.get_by_role("group",name="Kripto Spot alt türleri")
-        category.get_by_role("button",name="bStocks",exact=True).click()
         expect(category.get_by_role("combobox")).to_have_count(0)
-        expect(category.get_by_role("button",name="bStocks",exact=True)).to_have_attribute("aria-pressed","true")
-        page.locator("#wlImportOrder").select_option("alphabet")
-        page.locator("#wlImportRead").click()
-        expect(page.locator("#wlImportText")).to_have_value("BINANCE:AAPLBUSDT")
+        expect(category.get_by_role("button")).to_have_text(["Tümü"]+[label for label,_,_ in spot_categories])
+        for label,_,code in spot_categories:
+            pick=category.get_by_role("button",name=label,exact=True)
+            pick.click()
+            expect(pick).to_have_attribute("aria-pressed","true")
+            page.locator("#wlImportOrder").select_option("alphabet")
+            page.locator("#wlImportRead").click()
+            expect(page.locator("#wlImportText")).to_have_value("BINANCE:"+code+"USDT")
         page.get_by_role("button",name="Vazgeç",exact=True).click()
         page.reload()
         market=page.evaluate("""async () => { const s=workspaceTest.resolveSym('ALPHA_42USDT');const data=await workspaceTest.loadMarketSeries(s,{bi:'1h'},2);return [s.src,s.display,data.feed,data.bars[0].c]; }""")
@@ -2827,7 +2871,8 @@ def watchlist_all_usdm_roundtrip(browser):
     page.get_by_role("button",name="Binance",exact=True).click()
     expect(page.locator("#wlBinanceMarkets [data-binance-group]")).to_have_count(3)
     expect(page.locator("#wlBinanceMarkets [data-binance-panel]:visible")).to_have_count(0)
-    expect(page.locator('#wlBinanceMarkets [data-watch-action="import-binance-market"]')).to_have_count(8)
+    expect(page.locator('#wlBinance-Kripto [data-watch-action="import-binance-market"]')).to_have_text(["Spot","USD-M","COIN-M","Options"])
+    expect(page.locator('#wlBinance-TradFi [data-watch-action="import-binance-market"]')).to_have_text(["US Stocks","HK Stocks","Spot","Futures"])
     page.get_by_role("button",name="TradFi",exact=True).click()
     page.locator('[data-market="hkStocks"]').click()
     expect(page.locator("#wlImportStatus")).to_contain_text("Hong Kong")
