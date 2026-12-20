@@ -52,22 +52,29 @@ test('normal backtest and live adapter use the same Pine direction, preserving r
  assert.ok(upper.fourHistory.every(x=>!(x.lo3&&x.hi3)));
  assert.equal(upper.signalAt,end);
 });
-test('Oto Test reports each compatible combination and retains omitted pairs with reasons',async()=>{
+test('Oto Test runs only the selected rule and retains omitted pairs with reasons',async()=>{
  const scope=createContext({setTimeout,window:{PusulaCzfRuleMatrix:matrix}});
  runInContext(read(new URL('../czf-rule-builder.js',import.meta.url),'utf8'),scope);
  const date=Date.UTC(2026,11,19), favorites=[30,60,120];
  const study={key:id,id,name:item.name,code:item.code,compatV6:true};
+ const requested=new Set();
  const load=async(sym,a,b,_signal,{step})=>{
+  requested.add(step);
   assert.equal(sym,'BTCUSDT');
   return Array.from({length:(b-a)/step},(_,i)=>{
    const t=a+i*step,p=100+12*Math.cos(t/step/9),c=p+Math.sin(t/step/2);
    return [t,p,Math.max(p,c)+1,Math.min(p,c)-1,c,500,t+step-1];
   });
  };
- const res=await scope.window.PusulaCzfRuleBuilder.execute({
-  config:{plan:null,studies:[study],favorites},load,universe:async()=>({symbols:['BTCUSDT.P'],excluded:[{symbol:'OLDUSDT',reason:'Listeden kaldırıldı'}]}),pair:'',list:'Favorites',from:date,to:date+86400000,size:100,limit:50,
-  signal:new AbortController().signal,onProgress(){},pine,all:true});
- assert.equal(res.total,2);assert.equal(res.coverage,1);assert.equal(res.rows.length,9);
- assert.equal(new Set(res.rows.map(r=>r.label)).size,9);
+ const plan={study:id,chart:60,entry:'signal',exit:'opposite',upperStudy:id,upper:120,condition:'sign'};
+ const config={plan,studies:[study],favorites};
+ const params={config,load,universe:async()=>({symbols:['BTCUSDT.P'],excluded:[{symbol:'OLDUSDT',reason:'Listeden kaldırıldı'}]}),pair:'',list:'Favorites',from:date,to:date+86400000,size:100,limit:50,
+  signal:new AbortController().signal,onProgress(){},pine};
+ await assert.rejects(scope.window.PusulaCzfRuleBuilder.execute({...params,config:{...config,plan:null}}),/Kurallar bölümünde/);
+ assert.equal(requested.size,0);
+ const res=await scope.window.PusulaCzfRuleBuilder.execute(params);
+ assert.equal(res.total,2);assert.equal(res.coverage,1);assert.equal(res.rows.length,1);
+ assert.match(res.rows[0].label,/CZF-Makine 60dk.*Üst: CZF-Makine 120dk Son kapanan AL \/ SAT yönü/);
+ assert.deepEqual([...requested].sort((a,b)=>a-b),[3600000,7200000]);
  assert.deepEqual(Array.from(res.skips),['OLDUSDT: Listeden kaldırıldı']);
 });

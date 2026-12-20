@@ -140,16 +140,16 @@ function mountResults(card,onRerun,trigger){
    state(true);paint();
   }};
 }
-async function execute({config,load,universe,pair,list,from,to,size,limit,signal,onProgress,pine,all=false}){
+async function execute({config,load,universe,pair,list,from,to,size,limit,signal,onProgress,pine}){
  const {plan,favorites,studies}=config;
- const plans=all?[...matrix.plans(studies,favorites)]:matrix.valid(plan,studies,favorites)?[plan]:[];
- if(!plans.length)throw Error('Geçerli gösterge ve favori zaman seçimi yok.');
- const mins=[...new Set(plans.flatMap(p=>p.upper?[p.chart,p.upper]:[p.chart]))];
- const groups=candlePages(mins,from,to,all?300:120),byKey=new Map(studies.map(x=>[x.key,x])),agenda=new Map();
- for(const p of plans){
-  agenda.set(p.study+'|'+p.chart,[byKey.get(p.study),p.chart]);
-  if(p.upper)agenda.set(p.upperStudy+'|'+p.upper,[byKey.get(p.upperStudy),p.upper]);
- }
+ if(!matrix.valid(plan,studies,favorites))throw Error('Kurallar bölümünde geçerli gösterge, zaman ve fonksiyonları seç.');
+ const byKey=new Map(studies.map(x=>[x.key,x])),agenda=new Map();
+ const study=byKey.get(plan.study),upperStudy=plan.upper?byKey.get(plan.upperStudy):null;
+ const mins=[...new Set([plan.chart,...(upperStudy?[plan.upper]:[])])];
+ const warm=[study,upperStudy].some(st=>matrix.kind(st?.id)==='makine')?300:120;
+ const groups=candlePages(mins,from,to,warm);
+ agenda.set(plan.study+'|'+plan.chart,[study,plan.chart]);
+ if(upperStudy)agenda.set(plan.upperStudy+'|'+plan.upper,[upperStudy,plan.upper]);
  const chosen=list||!pair?await universe({list},signal):[pair];
  const symbols=[...new Set(Array.isArray(chosen)?chosen:chosen?.symbols||[])];
  const roster=new Map();
@@ -183,18 +183,12 @@ async function execute({config,load,universe,pair,list,from,to,size,limit,signal
  }
  signal.throwIfAborted();
  const nm=(id,k,v)=>matrix.options(id,k).find(x=>x[0]===v)?.[1]||v;
- const rows=[];
- for(const p of plans){
-  signal.throwIfAborted();
-  onProgress('Kural · '+(rows.length+1)+' / '+plans.length);
-  const a=byKey.get(p.study),b=p.upperStudy?byKey.get(p.upperStudy):null;
-  const label=a.name+' '+p.chart+'dk · '+nm(a.id,'entry',p.entry)+' → '+nm(a.id,'exit',p.exit)+(b?' · Üst: '+b.name+' '+p.upper+'dk '+nm(b.id,'upper',p.condition):' · Üst yok');
-  const out=matrix.replay(prepared,p,{from,to,size,positionLimit:limit});
-  for(const t of out.trades)roster.get(t.sym).closed++;
-  for(const t of out.openTrades)roster.get(t.sym).open++;
-  rows.push({label,out});
-  if(all&&rows.length%8===0)await new Promise(r=>setTimeout(r,0));
- }
+ onProgress('Seçili kural test ediliyor');
+ const label=study.name+' '+plan.chart+'dk · '+nm(study.id,'entry',plan.entry)+' → '+nm(study.id,'exit',plan.exit)+(upperStudy?' · Üst: '+upperStudy.name+' '+plan.upper+'dk '+nm(upperStudy.id,'upper',plan.condition):' · Üst yok');
+ const out=matrix.replay(prepared,plan,{from,to,size,positionLimit:limit});
+ for(const t of out.trades)roster.get(t.sym).closed++;
+ for(const t of out.openTrades)roster.get(t.sym).open++;
+ const rows=[{label,out}];
  const result=[...roster.values()];
  return {rows,roster:result,coverage:prepared.length,total:result.length,skips:result.filter(x=>!x.ok).map(x=>x.symbol+': '+x.reason)};
 
