@@ -14,7 +14,7 @@ const rbbName='RBB · Görünüm', obName='BU-OB / BE-OB · Görünüm';
 const rbbToggle=rbbName+' / RBB bölgelerini göster', obToggle=obName+' / BU-OB / BE-OB bölgelerini göster';
 const bbToggle=obName+' / BU-BB / BE-BB bölgelerini göster';
 const rbbLength=rbbName+' / Sağa uzama (mum)', obLength=obName+' / Sağa uzama (mum)';
-const rbb=x=>/RBB|^BullBB /.test(x.text);
+const rbb=x=>/RBB|^BullBB |^BEAR-OB$|^BULL OB$/.test(x.text);
 const ob=x=>/^(Bu|Be)-OB$/.test(x.text);
 const other=x=>/^(Bu|Be)-(BB|MB)$/.test(x.text);
 const same=(a,b)=>assert.equal(JSON.stringify(a),JSON.stringify(b));
@@ -22,7 +22,7 @@ const tradeMarkers=o=>o.shapes.filter(x=>x.text==='LONG'||x.text==='SHORT');
 for(const id of ['p_czf_makine_rbb_vwap','p_czf_vwap_mtf','p_czf_vwap_fib','s_czf_makine_rbb_vwap']) test(id+' draws independent borderless RBB and OB zones',()=>{
   const item=catalog.find(x=>x.id===id);
   const run=(inputs={})=>{
-    const out=pine.run(item.code,chart,{tf:'60',sym:'BINANCE:BTCUSDT',lastConfirmed:true,compatV6:item.compatV6,inputs});
+    const out=pine.run(item.code,chart,{tf:'60',sym:'BINANCE:BTCUSDT',lastConfirmed:true,compatV6:item.compatV6,inputs:{'Piyasa yapısı / Swing uzunluğu':2,...inputs}});
     assert.equal(out.err,null);
     return out;
   };
@@ -35,14 +35,25 @@ for(const id of ['p_czf_makine_rbb_vwap','p_czf_vwap_mtf','p_czf_vwap_fib','s_cz
   const shorter=run({[rbbLength]:12,[obLength]:12});
   const originalRbb=normal.boxes.filter(rbb), originalOb=normal.boxes.filter(ob);
   assert.ok(originalRbb.length&&originalOb.length);
+  assert.ok(originalRbb.every(x=>x.text==='RBB-BeBB'||x.text==='RBB-BuBB'));
+  for (const x of originalRbb) {
+    assert.equal(x.bgcolor,x.text==='RBB-BeBB'?'rgba(217,88,104,0.180)':'rgba(39,159,157,0.180)');
+  }
   assert.ok(originalRbb.concat(originalOb).every(x=>x.border_width===0&&x.bgcolor));
+  const drawnZones=normal.boxes.filter(x=>rbb(x)||ob(x)||other(x));
+  assert.ok(drawnZones.every(x=>x.border_width===0&&x.bgcolor));
+  assert.ok(normal.boxes.filter(other).every(x=>['rgba(155,112,200,0.140)','rgba(136,147,157,0.140)'].includes(x.bgcolor)));
+  assert.ok(originalOb.every(x=>['rgba(114,142,218,0.140)','rgba(198,141,56,0.140)'].includes(x.bgcolor)));
+  assert.ok(normal.lines.length>0 && normal.lines.every(x=>x.y1===x.y2)); // horizontal MSB remains, diagonal ZigZag does not
+  assert.ok(!normal.inputs.some(x=>x.title==='Show Zigzag'));
+
   assert.ok(originalOb.some(x=>x.text==='Bu-OB')&&originalOb.some(x=>x.text==='Be-OB'));
   assert.notEqual(originalOb.find(x=>x.text==='Bu-OB').bgcolor,originalOb.find(x=>x.text==='Be-OB').bgcolor);
   same(noRbb.boxes.filter(ob),originalOb);
   same(noOb.boxes.filter(rbb),originalRbb);
   assert.equal(noOb.boxes.filter(ob).length,0);
   assert.equal(noRbb.boxes.filter(rbb).length,0);
-  assert.ok(noRbb.boxes.filter(x=>x.border_width===0&&!ob(x)).every(x=>!x.text&&Number.isNaN(x.bgcolor)));
+  assert.ok(noRbb.boxes.filter(x=>x.border_width===0&&!ob(x)&&!other(x)).every(x=>!x.text&&Number.isNaN(x.bgcolor)));
   for(const group of [rbb,ob]){
     const original=normal.boxes.filter(group), reduced=shorter.boxes.filter(group);
     assert.equal(original.length,reduced.length);
