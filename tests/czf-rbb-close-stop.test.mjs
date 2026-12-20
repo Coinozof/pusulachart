@@ -58,7 +58,8 @@ int lastHLBar = -1`,helpers,scan.slice(0,scanEnd),'plot(rawBuySignal ? 1 : 0,"bu
   for(const reverse of [false,true])test(id+' '+(reverse?'LONG':'SHORT')+' uses the confirmed break, later wick-boundary close and never promoted OB',()=>{
     const side=reverse?'buy':'sell', opposite=reverse?'sell':'buy';
     const code=signalCode();
-    const closed=run(code,bars([...setup,crosses],reverse));assert.deepEqual(hits(closed,side),[3]);assert.deepEqual(hits(closed,opposite),[]);
+    const wickBreak=[setup[0],setup[1],[99,102,98,99.8],crosses];
+    const closed=run(code,bars(wickBreak,reverse));assert.deepEqual(hits(closed,side),[3]);assert.deepEqual(hits(closed,opposite),[]);
     assert.deepEqual(hits(run(code,bars([...setup,crosses],reverse),false),side),[]);
     const delayed=run(signalCode(true,'Sadece gövde'),bars([...setup,[99,100,94,95],[96,98,95,95.5],crosses],reverse));
     assert.deepEqual(hits(delayed,side),[5]);
@@ -73,9 +74,9 @@ int lastHLBar = -1`,helpers,scan.slice(0,scanEnd),'plot(rawBuySignal ? 1 : 0,"bu
     const full=run(src,bars([...setup,...continuation,crosses],reverse));
     assert.equal(full.err,null);
   });
-  for(const reverse of [false,true])test(id+' flips at the source candle wick on a later close',()=>{
+  for(const reverse of [false,true])test(id+' flips at the latest signal candle wick on a later close',()=>{
     const strat=id.startsWith('s_');
-    const start=src.indexOf('var float activeRbbTop'),end=src.indexOf(strat?'plotshape(triggeredBuy':'// Dinamik alarm',start);
+    const start=src.indexOf('var float activeSignalHigh'),end=src.indexOf(strat?'plotshape(triggeredBuy':'// Dinamik alarm',start);
     const engine=src.slice(start,end);
     const code=[
       '//@version=6',strat?'strategy("Stop fixture",process_orders_on_close=true,pyramiding=0)':'indicator("Stop fixture")',
@@ -84,8 +85,8 @@ int lastHLBar = -1`,helpers,scan.slice(0,scanEnd),'plot(rawBuySignal ? 1 : 0,"bu
       'float rawBuyRbbTop = 105','float rawBuyRbbBottom = 95','float rawSellRbbTop = 105','float rawSellRbbBottom = 95',
       engine,'plot(triggeredBuy ? 1 : 0,"buy")','plot(triggeredSell ? 1 : 0,"sell")'
     ].join('\n');
-    const values=[[100,110,90,100],...Array.from({length:250},()=>[100,110,90,100]),
-      [100,110,90,95],[100,110,90,94],[100,110,90,105],[100,110,90,106]];
+    const values=[[100,105,95,100],...Array.from({length:250},()=>[100,110,90,100]),
+      [100,110,90,95],[100,110,90,94],[100,110,90,110],[100,112,90,111]];
     const sample=bars(values,reverse);
     const out=run(code,sample);
     assert.deepEqual(hits(out,reverse?'sell':'buy'),[0,254]);
