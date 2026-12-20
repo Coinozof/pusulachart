@@ -6,7 +6,10 @@
  'use strict';
  const span=30*60000, step=5000, staleMs=12000;
  function pair(symbol){
-   return symbol?.src==='bnf'&&symbol?.quote==='USDT'&&/^[A-Z0-9]{2,32}USDT$/.test(symbol?.id??'')?symbol.id:'';
+   const id=symbol?.id;
+   if(symbol?.src!=='bnf'||typeof id!=='string'||!/^[A-Z0-9]{2,32}USDT$/.test(id))return '';
+   // An explicit perpetual link resolves before the exchange catalogue supplies quote.
+   return symbol.quote==='USDT'||(symbol.quote==null&&symbol.s===id+'.P')?id:'';
  }
  function socketUrl(symbol){
    return 'wss://fstream.binance.com/public/ws/'+symbol.toLowerCase()+'@depth@500ms';

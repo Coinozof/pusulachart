@@ -7,6 +7,9 @@ const event=(o={})=>api.read({e:'depthUpdate',s:symbol,T:t,U:9,u:11,pu:8,b:[],a:
 test('USD-M stream parses exact symbol and discards stale or invalid deltas',()=>{
  assert.equal(api.pair({src:'bnf',quote:'USDT',id:symbol}),symbol);
  assert.equal(api.pair({src:'bn',quote:'USDT',id:symbol}),'');
+ assert.equal(api.pair({src:'bnf',s:symbol+'.P',id:symbol}),symbol);
+ assert.equal(api.pair({src:'bnf',s:symbol+'.P',id:symbol,quote:'USDC'}),'');
+ assert.equal(api.pair({src:'bnf',s:symbol,id:symbol}),'');
  assert.match(api.socketUrl(symbol),/public\/ws\/btcusdt@depth@500ms$/);
  assert.equal(event({s:'ETHUSDT'}),null);
  assert.equal(event({T:t-13000}),null);
