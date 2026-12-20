@@ -1,0 +1,24 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import api from '../binance-liquidations.js';
+const p='BTCUSDT', hour=3600000, now=100*hour+1000;
+test('Only exact USDT perpetual contracts and executed Binance snapshots are drawn',()=>{
+ assert.equal(api.pair({src:'bnf',quote:'USDT',id:p}),p);
+ assert.equal(api.pair({src:'bn',quote:'USDT',id:p}),'');
+ const data={e:'forceOrder',o:{s:p,S:'SELL',X:'FILLED',ap:'100',l:'2',z:'2',T:now}};
+ assert.equal(api.event(data,p,now).side,'long');
+ assert.equal(api.event({data},p,now).price,100);
+ assert.equal(api.event(data,'ETHUSDT',now),null);
+ assert.equal(api.event({...data,o:{...data.o,X:'NEW',l:'0'}},p,now),null);
+ assert.equal(api.event(data,p,now+api.lookback+1),null);
+});
+test('Scenario bands use only matching and closed hourly data; stale and sparse data is rejected',()=>{
+ const oi=Array.from({length:12},(_,i)=>({symbol:p,timestamp:(i+89)*hour,sumOpenInterest:String(100+i)}));
+ const candles=oi.map(x=>[x.timestamp-hour,0,0,0,100,0,x.timestamp-1]);
+ const out=api.estimate(oi,candles,p,now);
+ assert.ok(out.bands.length);
+ assert.ok(out.bands.every(x=>x.side==='long'?x.price<100:x.price>100));
+ assert.equal(api.estimate(oi.slice(0,5),candles,p,now),null);
+ assert.equal(api.estimate(oi,candles,'ETHUSDT',now),null);
+ assert.equal(api.estimate(oi,candles,p,now+3*hour),null);
+});
