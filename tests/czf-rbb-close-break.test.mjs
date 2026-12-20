@@ -1,28 +1,28 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { test } from 'node:test';
-import { createContext, runInContext } from 'node:vm';
+import {readFileSync} from 'node:fs';
+import {test} from 'node:test';
+import {createContext,runInContext} from 'node:vm';
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const ctx=createContext({});
 runInContext(html.match(/<script id="pineEngineSource">([\s\S]*?)<\/script>/)[1],ctx);
-const data=JSON.parse(readFileSync(new URL('./czf-btc-30m-dec20.json',import.meta.url),'utf8'));
-const rows=data.bars.map(([o,h,l,c,v],i)=>({o,h,l,c,v,t:data.start+i*data.step,confirmed:true}));
-const at=(stamp)=>rows.findIndex(r=>r.t===Date.parse(stamp));
-for(const id of ['p_czf_makine_rbb_vwap','p_czf_vwap_mtf','p_czf_vwap_fib','s_czf_makine_rbb_vwap']){
- test(id+' ignores wick-only structure breaks and anchors to the last red candle',()=>{
-  const item=ctx.PINE_CATALOG.find(x=>x.id===id);
-  const extra='\nplot(triggeredSell ? 1 : 0,"traceShort")\nplot(rawSellSignal ? 1 : 0,"traceRawShort")\n';
-  const run=code=>ctx.PusulaPine.run(code+extra,rows,{tf:'30',sym:'BINANCE:BTCUSDT.P',lastConfirmed:true,compatV6:true});
-  const before=item.code.replace('close > open and close > shortPivot and close[1] <= shortPivot','close > open and high > shortPivot and high[1] <= shortPivot').replace('close < open and close < longPivot and close[1] >= longPivot','close < open and low < longPivot and low[1] >= longPivot');
-  const legacy=run(before), result=run(item.code);
-  assert.equal(result.err,null);assert.equal(legacy.err,null);
-  const am=at('2026-12-20T05:00:00+03:00'), green=at('2026-12-20T16:00:00+03:00'), red=at('2026-12-20T15:30:00+03:00');
-  const short=out=>out.plots.find(p=>p.title==='traceShort').v[am];
-  assert.equal(short(legacy),1);assert.equal(short(result),0);
-  assert.ok(legacy.boxes.some(b=>b.left===green&&b.text==='RBB-BuBB'));
-  assert.ok(!result.boxes.some(b=>b.left===green&&b.text==='RBB-BuBB'));
-  assert.ok(rows[green].c>rows[green].o&&rows[red].c<rows[red].o);
-  assert.ok(result.boxes.some(b=>b.left===red&&b.right===green+90&&b.text==='RBB-BeBB'&&b.top===rows[red].h&&b.bottom===rows[red].l));
-  assert.equal(item.code.slice(item.code.indexOf('var float activeRbbTop')),before.slice(before.indexOf('var float activeRbbTop')));
- });
-}
+const dataset=day=>{
+ const d=JSON.parse(readFileSync(new URL('./czf-btc-30m-dec'+day+'.json',import.meta.url),'utf8'));
+ return d.bars.map(([o,h,l,c,v],i)=>({o,h,l,c,v,t:d.start+i*d.step,confirmed:true}));
+};
+const at=(rows,ts)=>rows.findIndex(r=>r.t===Date.parse('2026-12-'+ts+':00+03:00'));
+const d10=dataset(10),d20=dataset(20);
+for(const id of ['p_czf_makine_rbb_vwap','p_czf_vwap_mtf','p_czf_vwap_fib','s_czf_makine_rbb_vwap'])test(id+' pairs real pivots by direction and does not flip before the signal candle wick',()=>{
+ const item=ctx.PINE_CATALOG.find(x=>x.id===id);
+ const extra='\nplot(triggeredSell ? 1 : 0,"traceShort")\nplot(triggeredBuy ? 1 : 0,"traceLong")\nplot(activeSignalHigh,"traceHigh")\n';
+ const run=rows=>{const out=ctx.PusulaPine.run(item.code+extra,rows,{tf:'30',sym:'BINANCE:BTCUSDT.P',lastConfirmed:true,compatV6:true});assert.equal(out.err,null);return out;};
+ const val=(out,title,i)=>out.plots.find(p=>p.title===title).v[i];
+ const a=run(d10),b=run(d20);
+ assert.equal(val(a,'traceShort',at(d10,'10T08:00')),0);
+ const red=at(d20,'20T15:30'),green=at(d20,'20T16:00');
+ const short=at(d20,'20T17:00'),later=at(d20,'20T19:30');
+ assert.ok(b.boxes.some(x=>x.left===red&&x.right===green+90&&x.text==='RBB-BeBB'));
+ assert.equal(val(b,'traceShort',short),1);
+ assert.equal(val(b,'traceHigh',later),d20[short].h);
+ assert.ok(d20[later].c<d20[short].h);
+ assert.equal(val(b,'traceLong',later),0);
+});
