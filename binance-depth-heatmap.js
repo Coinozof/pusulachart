@@ -76,6 +76,17 @@
    while(i<history.length&&history[i].t<=cut)i++;
    if(i)history.splice(0,i);
  }
+ // Strip has its own rolling clock; candle zoom, scroll and timeframe leave it anchored.
+ function stripLayout(plotWidth){
+   const right=Number(plotWidth);
+   if(!Number.isFinite(right)||right<120)return null;
+   const width=Math.min(144,Math.max(48,Math.round(right*.23)),Math.floor(right*.32));
+   const left=right-width;
+   return {left,right,width,liquidationRight:left-5};
+ }
+ function stripTimeX(time,now,width){
+   return (time-(now-span))*width/span;
+ }
  function cells(history,{x,y,width,height,depth=50,now=Date.now()}){
    const out=new Map(), sizes=[];
    const unit=2, row=3, start=now-span;
@@ -105,5 +116,5 @@
    const ref=sizes[Math.floor((sizes.length-1)*.95)]||1;
    return [...out.values()].map(c=>({...c,alpha:.64*Math.sqrt(Math.min(1,c.amount/ref))}));
  }
- return {pair,socketUrl,read,fromSnapshot,apply,quote,append,prune,cells,span,step,staleMs};
+ return {pair,socketUrl,read,fromSnapshot,apply,quote,append,prune,cells,stripLayout,stripTimeX,span,step,staleMs};
 });
