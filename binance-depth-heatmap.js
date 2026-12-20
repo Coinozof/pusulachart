@@ -116,5 +116,20 @@
    const ref=sizes[Math.floor((sizes.length-1)*.95)]||1;
    return [...out.values()].map(c=>({...c,alpha:.64*Math.sqrt(Math.min(1,c.amount/ref))}));
  }
- return {pair,socketUrl,read,fromSnapshot,apply,quote,append,prune,cells,stripLayout,stripTimeX,span,step,staleMs};
+ // The current snapshot is a price profile, not an expansion of historical time.
+ function liveProfile(sample,{y,height,width,depth=50,now=Date.now()}){
+   if(!sample||Math.abs(now-sample.t)>staleMs||!(width>=8))return [];
+   const rows=cells([sample],{x:()=>1,y,width:2,height,depth,now});
+   const peak=rows.reduce((v,r)=>Math.max(v,r.amount),0);
+   if(!peak)return [];
+   const mask=new Map();
+   for(const r of rows)mask.set(r.y,(mask.get(r.y)||0)|(r.side==='bid'?1:2));
+   return rows.map(r=>{
+     const intensity=Math.sqrt(r.amount/peak);
+     const collision=mask.get(r.y)===3;
+     return {...r,y:r.y+(collision&&r.side==='bid'?2:0),h:collision?2:3,
+       w:Math.round(8+(width-8)*intensity),alpha:.65+.35*intensity};
+   });
+ }
+ return {pair,socketUrl,read,fromSnapshot,apply,quote,append,prune,cells,stripLayout,stripTimeX,liveProfile,span,step,staleMs};
 });
