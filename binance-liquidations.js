@@ -48,5 +48,17 @@
    if(samples<8)return null;
    return {asOf:last[6],bands:[...peaks.values()].sort((a,b)=>b.score-a.score).slice(0,32)};
  }
- return {pair,event,estimate,lookback};
+ function histogram(bands,plotWidth,widthPct){
+   if(!Array.isArray(bands)||!Number.isFinite(plotWidth)||plotWidth<35)return [];
+   const rows=bands.filter(x=>Number.isFinite(x?.price)&&Number.isFinite(x?.score)&&x.score>0);
+   const strongest=rows.reduce((a,b)=>Math.max(a,b.score),0);
+   const right=plotWidth;
+   const percent=Number.isFinite(Number(widthPct))?Math.max(10,Math.min(40,Number(widthPct))):26;
+   const maxWidth=right*percent/100;
+   return rows.map(b=>{
+     const ratio=b.score/strongest;
+     return {...b,left:right-Math.max(3,maxWidth*ratio),right,intensity:Math.round(100*ratio)};
+   });
+ }
+ return {pair,event,estimate,histogram,lookback};
 });

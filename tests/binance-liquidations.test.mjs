@@ -22,3 +22,9 @@ test('Scenario bands use only matching and closed hourly data; stale and sparse 
  assert.equal(api.estimate(oi,candles,'ETHUSDT',now),null);
  assert.equal(api.estimate(oi,candles,p,now+3*hour),null);
 });
+
+test('Binance estimate bars are anchored at the price scale and grow by relative intensity',()=>{
+ const bars=api.histogram([{price:105,score:8},{price:98,score:4},{price:90,score:0}],200,20);
+ assert.deepEqual(bars.map(x=>[x.left,x.right,x.intensity]),[[160,200,100],[180,200,50]]);
+ assert.deepEqual(api.histogram([],200,20),[]);
+});
