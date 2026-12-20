@@ -54,14 +54,15 @@ float lastLL = 90
 int lastHHBar = ${newer?-2:0}
 int lastLLBar = ${newer?-2:0}
 int lastLHBar = -1
-int lastHLBar = -1`,helpers,scan.slice(0,scanEnd),'plot(rawBuySignal ? 1 : 0,"buy")','plot(rawSellSignal ? 1 : 0,"sell")'].join('\n');
+int lastHLBar = -1`,helpers,scan.slice(0,scanEnd),'plot(rawBuySignal ? 1 : 0,"buy")','plot(rawSellSignal ? 1 : 0,"sell")','plot(rawSellRbbTop,"sellTop")','plot(rawBuyRbbBottom,"buyBottom")'].join('\n');
   for(const reverse of [false,true])test(id+' '+(reverse?'LONG':'SHORT')+' uses the confirmed break, later wick-boundary close and never promoted OB',()=>{
     const side=reverse?'buy':'sell', opposite=reverse?'sell':'buy';
     const code=signalCode();
     const closed=run(code,bars([...setup,crosses],reverse));assert.deepEqual(hits(closed,side),[3]);assert.deepEqual(hits(closed,opposite),[]);
     assert.deepEqual(hits(run(code,bars([...setup,crosses],reverse),false),side),[]);
     const delayed=run(signalCode(true,'Sadece gövde'),bars([...setup,[99,100,94,95],[96,98,95,95.5],crosses],reverse));
-    assert.deepEqual(hits(delayed,side),[5]); // equality and a mere wick are not a close beyond the source candle.
+    assert.deepEqual(hits(delayed,side),[5]);
+    assert.equal(delayed.plots.find(x=>x.title===(reverse?'buyBottom':'sellTop')).v[5],reverse?101:99); // equality and a mere wick are not a close beyond the source candle.
     const doji=run(code,bars([setup[0],[98,99.8,97,98],setup[2],crosses],reverse));
     assert.deepEqual(hits(doji,side),[]);
     assert.deepEqual(hits(run(signalCode(false),bars([...setup,crosses],reverse)),side),[]); // newest HH/LL overrides older HL/LH
@@ -71,30 +72,23 @@ int lastHLBar = -1`,helpers,scan.slice(0,scanEnd),'plot(rawBuySignal ? 1 : 0,"bu
     const full=run(src,bars([...setup,...continuation,crosses],reverse));
     assert.equal(full.err,null);
   });
-  for(const reverse of [false,true])test(id+' closes a stopped position without manufacturing an opposite signal',()=>{
+  for(const reverse of [false,true])test(id+' flips at the source candle wick on a later close',()=>{
     const strat=id.startsWith('s_');
-    const start=src.indexOf('var float activeRbbTop'),end=src.indexOf(strat?'plotshape(stoppedLong':'// Dinamik alarm',start);
+    const start=src.indexOf('var float activeRbbTop'),end=src.indexOf(strat?'plotshape(triggeredBuy':'// Dinamik alarm',start);
     const engine=src.slice(start,end);
     const code=[
       '//@version=6',strat?'strategy("Stop fixture",process_orders_on_close=true,pyramiding=0)':'indicator("Stop fixture")',
       'bool rawBuySignal = '+(reverse?'false':'bar_index == 0'),
       'bool rawSellSignal = '+(reverse?'bar_index == 0':'false'),
       'float rawBuyRbbTop = 105','float rawBuyRbbBottom = 95','float rawSellRbbTop = 105','float rawSellRbbBottom = 95',
-      engine,'plot(triggeredBuy ? 1 : 0,"buy")','plot(triggeredSell ? 1 : 0,"sell")',
-      'plot(stoppedLong ? 1 : 0,"stop-buy")','plot(stoppedShort ? 1 : 0,"stop-sell")'
+      engine,'plot(triggeredBuy ? 1 : 0,"buy")','plot(triggeredSell ? 1 : 0,"sell")'
     ].join('\n');
-    const sample=bars([[100,110,90,100],[100,110,90,95],[100,110,90,94]],reverse);
+    const values=[[100,110,90,100],...Array.from({length:250},()=>[100,110,90,100]),
+      [100,110,90,95],[100,110,90,94],[100,110,90,105],[100,110,90,106]];
+    const sample=bars(values,reverse);
     const out=run(code,sample);
-    assert.deepEqual(hits(out,reverse?'sell':'buy'),[0]);
-    assert.deepEqual(hits(out,reverse?'buy':'sell'),[]);
-    assert.deepEqual(hits(out,reverse?'stop-sell':'stop-buy'),[2]);
-    assert.deepEqual(hits(run(code,sample,false),reverse?'stop-sell':'stop-buy'),[]);
-    const gated=code.replace(reverse?'bool rawBuySignal = false':'bool rawSellSignal = false',
-      reverse?'bool rawBuySignal = bar_index == 2':'bool rawSellSignal = bar_index == 2');
-    const confirmedFlip=run(gated,sample);
-    assert.deepEqual(hits(confirmedFlip,reverse?'buy':'sell'),[2]);
-    assert.deepEqual(hits(confirmedFlip,reverse?'stop-sell':'stop-buy'),[]);
-    assert.deepEqual(hits(run(gated,sample,false),reverse?'buy':'sell'),[]);
-
+    assert.deepEqual(hits(out,reverse?'sell':'buy'),[0,254]);
+    assert.deepEqual(hits(out,reverse?'buy':'sell'),[252]);
+    assert.deepEqual(hits(run(code,sample,false),reverse?'sell':'buy'),[0]);
   });
 }
