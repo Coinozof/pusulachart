@@ -42,7 +42,7 @@ def check(browser,width):
         if toggle.count() and toggle.is_visible() and toggle.get_attribute("aria-expanded")=="false":
             toggle.click()
         layer.locator(".ind-orb-ball").click()
-        layer.get_by_role("button",name="Ayarlar",exact=True).click()
+        layer.locator('[data-indicator-settings="depthHeatmap"]').click()
         return page.locator('#indPanelInputs select').filter(has=page.locator('option[value="500"]'))
     try:
         expect(status).to_contain_text("Canlı",timeout=15000)
