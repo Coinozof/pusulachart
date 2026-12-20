@@ -28,8 +28,37 @@
   tradFutures:{group:'TradFi',label:'Futures',series:'TradFi Vadeli',url:'https://fapi.binance.com/fapi/v1/exchangeInfo#tradfi'},
   alpha:{group:'Alpha',label:'Alpha',series:'Binance Alpha',url:'https://www.binance.com/bapi/defi/v1/public/alpha-trade/get-exchange-info'}
  };
+ const marketTypes={
+  spot:[['usdt','USDT'],['usdc','USDC'],['u','U'],['usd1','USD1'],['usd','USD'],['bnb','BNB'],['btc','BTC'],['eth','ETH'],['try','TRY'],['eur','EUR']],
+  usdm:[['usdt','USDT'],['usdc','USDC'],['usd1','USD1'],['perpetual','Sürekli'],['delivery','Vade tarihli']],
+  coinm:[['perpetual','Sürekli'],['delivery','Vade tarihli']],
+  tradSpot:[['stocks','bStocks'],['commodities','tCommodities']],
+  tradFutures:[['stocks','Hisse'],['etf','ETF / Endeks'],['commodities','Emtia'],['forex','Forex']],
+  alpha:[['u','U'],['usdt','USDT'],['usdc','USDC']]
+ };
+ function marketTypeOptions(market){
+  return Object.hasOwn(marketTypes,market)?[['all','Tümü'],...marketTypes[market]]:[];
+ }
+ function filterMarketType(rows,market,type){
+  if(!type||type==='all')return rows;
+  if(!marketTypeOptions(market).some(([key])=>key===type))throw Error('Bu piyasa için geçerli bir alt tür seç.');
+  return rows.filter(row=>{
+   if(market==='tradSpot')return row.productTags?.some(t=>String(t).toLowerCase()===(type==='stocks'?'bstocks':'tcommodities'));
+   if(market==='tradFutures'){
+    const kind=String(row.underlyingType||'').toUpperCase();
+    const tags=Array.isArray(row.underlyingSubType)?row.underlyingSubType:[], etf=/^(?:ETF|INDEX)$/.test(kind)||tags.some(t=>/^(?:ETF|INDEX)$/i.test(String(t).trim()));
+    if(type==='etf')return etf;
+    if(type==='stocks')return /EQUITY|STOCK/.test(kind)&&!etf;
+    if(type==='commodities')return /COMM(?:ODITY|ODITIES)/.test(kind);
+    return /^(?:FX|FOREX)$/.test(kind);
+   }
+   if(type==='perpetual')return String(row.contractType||'').toUpperCase()==='PERPETUAL';
+   if(type==='delivery')return /^(?:(?:CURRENT|NEXT)_(?:MONTH|QUARTER)|DELIVERY)$/.test(String(row.contractType||'').toUpperCase());
+   return String(row.quoteAsset||row.quote||'').toUpperCase()===type.toUpperCase();
+  });
+ }
  function isTradFi(x){
-  return /(?:EQUITY|COMMODITY|^FX$|^INDEX$)/.test(x?.underlyingType||'')||
+  return /(?:EQUITY|COMMODITY|^FX$|^FOREX$|^INDEX$|^ETF$|^STOCK$)/i.test(x?.underlyingType||'')||
    (Array.isArray(x?.underlyingSubType)&&x.underlyingSubType.some(y=>/^tradfi$/i.test(y)));
  }
  function marketSorts(market){
@@ -64,7 +93,7 @@
    if(!identity||identity.b!==x.baseAsset||identity.q!==x.quoteAsset){unclassified++;continue;}
    const trad=identity.tags.some(t=>typeof t==='string'&&/^(bstocks|tcommodities)$/i.test(t));
    if(trad!==(market==='tradSpot'))continue;
-   out.push({...x,baseAssetName:identity.an});
+   out.push({...x,baseAssetName:identity.an,productTags:identity.tags});
   }
   return {rows:out,unclassified,tickers:[...byPair.values()].map(x=>({symbol:x.s,quoteVolume:x.qv,openPrice:x.o,highPrice:x.h,lowPrice:x.l,lastPrice:x.c}))};
  }
@@ -309,5 +338,5 @@ const validContractId=id=>typeof id==='string'&&/^[\p{L}\p{N}\p{M}_]{2,40}$/u.te
    return {name:series?nextSeries():getName(name.slice(0,32-suffix.length)+suffix),pairs:parsed.pairs.slice(start,end),sections:slice};
   });
  }
- return {parse,plan,symbol,tradingViewId,linkSource,binanceMarkets,isTradFi,marketSorts,alphaCatalog,spotProductsByMarket,spotCoinRanks,binancePicks,usdMRanks,rankMode,sortLabels,sortDescription,dailyMetric,capPicks,fileText,providerHosts,limit};
+ return {parse,plan,symbol,tradingViewId,linkSource,binanceMarkets,marketTypeOptions,filterMarketType,isTradFi,marketSorts,alphaCatalog,spotProductsByMarket,spotCoinRanks,binancePicks,usdMRanks,rankMode,sortLabels,sortDescription,dailyMetric,capPicks,fileText,providerHosts,limit};
 });
