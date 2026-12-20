@@ -1,0 +1,53 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import api from '../binance-depth-heatmap.js';
+const t=Date.now(), symbol='BTCUSDT';
+const snapshot={lastUpdateId:10,bids:Array.from({length:1000},(_,i)=>[1000-i,1]),asks:Array.from({length:1000},(_,i)=>[1001+i,1])};
+const event=(o={})=>api.read({e:'depthUpdate',s:symbol,T:t,U:9,u:11,pu:8,b:[],a:[],...o},symbol,t);
+test('USD-M stream parses exact symbol and discards stale or invalid deltas',()=>{
+ assert.equal(api.pair({src:'bnf',quote:'USDT',id:symbol}),symbol);
+ assert.equal(api.pair({src:'bn',quote:'USDT',id:symbol}),'');
+ assert.equal(api.pair({src:'bnf',s:symbol+'.P',id:symbol}),symbol);
+ assert.equal(api.pair({src:'bnf',s:symbol+'.P',id:symbol,quote:'USDC'}),'');
+ assert.equal(api.pair({src:'bnf',s:symbol,id:symbol}),'');
+ assert.match(api.socketUrl(symbol),/public\/ws\/btcusdt@depth@500ms$/);
+ assert.equal(event({s:'ETHUSDT'}),null);
+ assert.equal(event({T:t-13000}),null);
+ assert.equal(event({b:[[1000,-1]]}),null);
+ assert.equal(event({st:2}),null);
+});
+test('Snapshot and sequenced deltas give 500 actual levels per side; a gap is detected',()=>{
+ const book=api.fromSnapshot(snapshot);
+ assert.equal(api.apply(book,event({U:12,u:13,pu:11})),'gap');
+ assert.equal(api.apply(book,event({b:[[1000,0],[999,3]]})),'ok');
+ const q=api.quote(book,event());
+ assert.equal(q.bids.length,500);
+ assert.equal(q.asks.length,500);
+ assert.deepEqual(q.bids[0],[999,2997]);
+ assert.deepEqual(q.asks[0],[1001,1001]);
+ assert.equal(api.apply(book,event()),'old');
+ assert.equal(api.apply(book,event({U:15,u:15,pu:14})),'gap');
+ assert.equal(book.id,11);
+});
+test('History rolls after 30 minutes and gaps are never painted as observations',()=>{
+ const history=[], start=Math.floor(t/5000)*5000-20000;
+ assert.ok(api.append(history,{t:start,u:1,bids:[[100,1000]],asks:[[110,1100]]},t));
+ assert.ok(api.append(history,{t:start+10000,u:2,bids:[[90,900]],asks:[[110,1100]]},t));
+ const cells=api.cells(history,{x:ts=>(ts-start)/100,y:p=>p,width:250,height:200,now:t});
+ assert.equal(cells.length,4);
+ assert.ok(cells.every(c=>c.x<1||c.x>=100));
+ assert.ok(cells.every(c=>c.w===50));
+ assert.ok(cells.some(c=>c.side==='bid'&&c.x===0&&c.y===99));
+ assert.ok(cells.some(c=>c.side==='bid'&&c.x===100&&c.y===90));
+ api.prune(history,start+api.span);
+ assert.equal(history.length,1);
+});
+test('The depth control changes both sides instead of applying a combined budget',()=>{
+ const history=[{t:t-5000,slot:t-5000,bids:Array.from({length:500},(_,i)=>[2000-i*3,1]),asks:Array.from({length:500},(_,i)=>[2001+i*3,2])}];
+ const env={x:ms=>(ms-t+1000)/100,y:p=>p,width:80,height:3800,now:t};
+ for(const depth of [10,20,50,100,200,500]){
+   const out=api.cells(history,{...env,depth});
+   assert.equal(out.filter(x=>x.side==='bid').length,depth);
+   assert.equal(out.filter(x=>x.side==='ask').length,depth);
+ }
+});

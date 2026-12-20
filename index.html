@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612201240">
+<meta name="pusula-release" content="202612201253">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -10522,6 +10522,7 @@ function* paintPineSteps(ctx,out,X){
 <script src="./radar-trade-export.js?v=2"></script>
 <script src="./watchlist-import.js?v=6"></script>
 <script src="./binance-liquidations.js?v=5"></script>
+<script src="./binance-depth-heatmap.js?v=2"></script>
 <script src="./czf-rule-matrix.js?v=2"></script>
 <script src="./czf-rule-builder.js?v=4"></script>
 <script src="./czf-mtf-row.js?v=21"></script>
@@ -11110,7 +11111,7 @@ const DEF_STATE = {
   symKey: 'BTCUSDT', tfKey: '1G', type: 'candle', tool: 'cross', paused: false, magnet: false, magnetMode: 'off', keepDraw: false, hideInd: false, emoji: '🚀', savedDrawDef: {}, showDraw: true,
   theme: 'dark-basalt', studio: {}, customThemes: [], splitLayout: '1', splitPanes: [], splitActive: 0,
   splitSync: {symbol:false,timeframe:false,cursor:false,range:false}, splitTimeRange:null, splitViewports: [], indScale: {}, sideTab: 'watch', sideOpen: false, sideWidth: 280,
-  ind: { elliott: false, czf: true, arsiMtf: true, ma: false, ema: false, bb: false, vwap: false, rsi: false, spotTaker: false, hyperLiq: false },
+  ind: { elliott: false, czf: true, arsiMtf: true, ma: false, ema: false, bb: false, vwap: false, rsi: false, spotTaker: false, hyperLiq: false, depthHeatmap: false },
   indAppearance: {}, indicatorDefaults: {}, modCfg: {},
   indCfg: {
     czf: { showVwap: false, showRbb: false, showStruct: false, showTrade: true, ma1: 17, ma2: 50, ma3: 100 },
@@ -11952,7 +11953,8 @@ const nativeChartIndicators = [
   {key:'sess',name:'Seans Zamanlayıcı',settings:true},
   {key:'tpo',name:'TPO / Market Profile',alarm:'ind:tpo_poc',settings:true},
   {key:'spotTaker',name:'Spot Taker Hacim Farkı',settings:true},
-  {key:'hyperLiq',name:'Hyperliquid Liquidation Map',settings:true}
+  {key:'hyperLiq',name:'Hyperliquid Liquidation Map',settings:true},
+  {key:'depthHeatmap',name:'Emir Defteri Isı Haritası',settings:true}
 ];
 
 function chartIndicatorHidden(key) {
@@ -12911,6 +12913,8 @@ function* drawChart() {
   }
 
   /* MAIN PLOT */
+  const depthHeatmap=syncDepthHeatmap();
+  if(showMain)paintDepthHeatmap(ctx,depthHeatmap,{pw,mainH,y});
   const drawAxisTags = [], alarmTags = [], extraTags = [];
   const last = bars[n-1], lastCol = state.set.lastCol || (last.c>=last.o ? up : dn);
   const guideY = showMain && quickAlarmPreview !== null ? y(quickAlarmPreview) : null;
@@ -14055,6 +14059,7 @@ function* drawChart() {
       rsi:{name:'RSI '+state.indCfg.rsi.len,color:state.indCfg.rsi.col,value:readout('rsi',rsiValue,1)},
       cme:{value:replay.active?'Canlı grafikte kullanılabilir':MODS.cme.gaps.length ? String(MODS.cme.gaps.length) : ''},
       tpo:{value:replay.active?'Canlı grafikte kullanılabilir':readout('tpo',MODS.tpo.days.at(-1)?.poc)},
+      depthHeatmap:{value:depthHeatmapStatus(depthHeatmap),details:'Binance USDⓈ-M · seçili alış ve satış kademeleri · son 30 dk'},
       hyperLiq:{value:isIndicatorEnabled('hyperLiq') ? [hyperMapStatus(liquidationMap),binanceLiqStatus(binanceLiq)].filter(Boolean).join(' · ') : '',
         details:'Hyperliquid açık pozisyonları; Binance USDⓈ-M: bildirilen tasfiyeler ve ayrı senaryo tahmini'}
     };
@@ -22006,6 +22011,7 @@ function nativeIndicatorFields(key, cfg) {
     tpo:{inputs:[n('days','Gösterilecek gün',3,1,10),n('rows','Fiyat satırı sayısı',45,15,180),n('va','Değer alanı (%)',70,50,95)],
       style:[b('letters','TPO harfleri'),b('ib','İlk denge (IB)'),b('single','Tekli baskılar'),b('lines','POC / VAH / VAL çizgileri'),
         c('pocCol','Kontrol noktası (POC)','#facc15'),c('vaCol','Değer alanı','#4f8cff'),c('ibCol','İlk denge','#fb923c')]},
+    depthHeatmap:{inputs:[s('levels','Her yönde fiyat kademesi','50',[['10','10'],['20','20'],['50','50'],['100','100'],['200','200'],['500','500']])],style:[c('bidColor','Bekleyen alış','#3898ff'),c('askColor','Bekleyen satış','#a859f6'),n('opacity','Yoğunluk görünürlüğü (%)',60,10,100)]},
     hyperLiq:{inputs:[n('bucket','Hesap örneklemi gruplama (%)',.2,.05,2,.05),n('levels','En fazla seviye',64,4,120),b('binanceActual','Binance · gerçekleşen tasfiyeler'),s('binanceActualMinutes','Tasfiye noktalarını tut','240',(window.PusulaBinanceLiquidations?.durations||[[240,'4 saat']]).map(([v,label])=>[String(v),label])),b('binanceEstimate','Binance · seviye tahmini'),b('combineEstimate','Hyperliquid + Binance · tek histogram')],
       style:[n('width','Harita genişliği (%)',26,10,40),c('longColor','Long tasfiye rengi','#19bd40'),c('shortColor','Short tasfiye rengi','#ed6813'),c('bnLongColor','Binance gerçekleşen long','#3bdbef'),c('bnShortColor','Binance gerçekleşen short','#ee5eae'),c('bnEstimateColor','Binance tahmin','#ae8cff'),c('combinedLongColor','Binance birleşik long · koyu yeşil','#167347'),c('combinedShortColor','Binance birleşik short · koyu turuncu','#aa4e16')]},
     spotTaker:{inputs:Object.keys(SPOT_TAKER).map(id => ({...b(id,FLOW_VENUES.find(venue => venue.id===id)?.name || id,false),path:['config','venues',id],group:'Veri kaynakları'})),
@@ -22360,7 +22366,9 @@ function renderIndicatorSettings() {
   session.styleActions = [];
   $('#indTitle').textContent = session.title;
   const notice = session.out?.err || session.out?.feedStatus;
-  const error = session.key==='hyperLiq'
+  const error = session.key==='depthHeatmap'
+    ? '<p class="indicator-note">Binance USDⓈ-M · varsayılan 50 alış ve 50 satış seviyesi; her yönde 10–500 arası ayarlanabilir. Son 30 dakikanın bekleyen limit emirleri; renk, göreli USDT büyüklüğünü gösterir. Tasfiye tahmini veya gerçekleşen işlem değildir. Harita, açıldığından sonra veri geldikçe dolar. Bağlantı kesintilerinde boşluk kalır.</p>'
+    : session.key==='hyperLiq'
     ? `<div class="indicator-note" id="liqLayerSources" aria-label="Tasfiye veri kaynakları">
         <p><strong>Hyperliquid · olası tasfiye seviyeleri</strong><br>Ironflow açık pozisyon haritası. Harita alınamazsa doğrudan Hyperliquid’den hesap örneklemi kullanılır.</p>
         <p><strong>Binance · gerçekleşen tasfiyeler (noktalar)</strong><br>Binance USDⓈ-M, USDT pariteleri. Aynı fiyat bandında seçili süre içindeki bildirimler kalın noktalarla sağdan sola dizilir. Varsayılan süre 4 saat; “Tasfiye noktalarını tut” ayarından değiştirilebilir. Aynı sekmede grafik yenilenince kayıtlı noktalar korunur. Akış kapalıyken kaçan bildirimler geriye dönük eklenmez. Noktalar bildirim adedidir, tutar değildir; akış tüm tasfiye emirlerini kapsamaz.</p>
@@ -22616,6 +22624,7 @@ const MOD_DEFAULTS = {
   cme:{showFilled:false,maxGaps:10,minPct:.03,extend:true,upCol:'#26a69a',dnCol:'#ef5350'},
   sess:{tz:'Europe/Istanbul',on:{syd:true,tok:true,lon:true,ny:true,bist:false},bands:true,boxes:true,hud:true},
   tpo:{days:3,rows:45,letters:true,va:70,ib:true,single:true,lines:true,pocCol:'#facc15',vaCol:'#4f8cff',ibCol:'#fb923c'},
+  depthHeatmap:{levels:'50',bidColor:'#3898ff',askColor:'#a859f6',opacity:60},
   hyperLiq:{bucket:.2,levels:64,width:26,longColor:'#19bd40',shortColor:'#ed6813',binanceActual:true,binanceActualMinutes:'240',binanceEstimate:true,combineEstimate:true,combinedLongColor:'#167347',combinedShortColor:'#aa4e16',bnLongColor:'#3bdbef',bnShortColor:'#ee5eae',bnEstimateColor:'#ae8cff'}
 };
 function modCfg() {
@@ -22624,7 +22633,8 @@ function modCfg() {
     cme:{...MOD_DEFAULTS.cme,...current.cme},
     sess:{...MOD_DEFAULTS.sess,...current.sess,on:{...MOD_DEFAULTS.sess.on,...current.sess?.on}},
     tpo:{...MOD_DEFAULTS.tpo,...current.tpo},
-    hyperLiq:{...MOD_DEFAULTS.hyperLiq,...current.hyperLiq}
+    hyperLiq:{...MOD_DEFAULTS.hyperLiq,...current.hyperLiq},
+    depthHeatmap:{...MOD_DEFAULTS.depthHeatmap,...current.depthHeatmap}
   };
 }
 /* --- zaman dilimi yardımcıları --- */
@@ -22856,6 +22866,7 @@ const NATIVES = [
   { id:'n_cme', native:'cme', name:'CME Gaps (BTC / ETH vadeli)', group:'birlesik', desc:'CME vadeli hafta sonu boşlukları — açık / dolmuş, doluluk %', isNew:true },
   { id:'n_sess', native:'sess', name:'Seans Zamanlayıcı', group:'birlesik', desc:'Sidney · Tokyo · Londra · New York · BIST seans bantları + canlı geri sayım', isNew:true },
   { id:'n_spot_taker', native:'spotTaker', name:'Spot Taker Hacim Farkı', group:'birlesik', desc:'Her mumda borsa bazında spot taker alış eksi satış', isNew:true },
+  { id:'n_depth_heatmap', native:'depthHeatmap', name:'Emir Defteri Isı Haritası', group:'birlesik', desc:'Binance USDⓈ-M · son 30 dk bekleyen alış ve satış emirleri', isNew:true },
   { id:'n_hyper_liq', native:'hyperLiq', name:'Hyperliquid Liquidation Map', group:'birlesik', desc:'Hyperliquid açık pozisyon haritası · sağ eksende long ve short tasfiye aralıkları', isNew:true },
   { id:'n_tpo', native:'tpo', name:'TPO / Market Profile', group:'birlesik', desc:'30dk TPO harfleri, POC, değer alanı, IB, single print', isNew:true }
 ];
@@ -23735,6 +23746,106 @@ function hyperMapTooltip(levels,mouse) {
   if(hit.combined)return 'Birleşik tahmin · '+side+' · '+price+'\nBinance '+hit.binanceScore.toFixed(1)+'/100 + Hyperliquid '+hit.hyperScore.toFixed(1)+'/100 = '+hit.value.toFixed(1)+'/200 · dolar tutarı değil.';
   return 'Hyperliquid · '+side+' · '+price+'\n≈ $'+fmtK(hit.value)+' · '+hit.count+' pozisyon';
 }
+
+let depthHeatmapSession=null;
+function stopDepthHeatmapSocket(s){
+  const ws=s.socket;
+  s.socket=null;
+  s.controller?.abort();
+  s.controller=null;
+  s.book=null;
+  s.pending=[];
+  try{ws?.close();}catch{}
+}
+function syncDepthHeatmap(){
+  const lib=window.PusulaBinanceDepthHeatmap;
+  const enabled=lib&&nativeIndicatorVisible('depthHeatmap')&&!replay.active&&!focusedIndicatorPane;
+  const symbol=enabled?lib.pair(curSym):'';
+  if(depthHeatmapSession&&depthHeatmapSession.symbol!==symbol){
+    stopDepthHeatmapSocket(depthHeatmapSession);
+    depthHeatmapSession=null;
+  }
+  if(!symbol)return null;
+  const s=depthHeatmapSession||={symbol,socket:null,history:[],retry:0,last:0,controller:null,book:null,pending:[]};
+  const now=Date.now();
+  lib.prune(s.history,now);
+  if(document.hidden){stopDepthHeatmapSocket(s);return s;}
+  if(s.socket&&now-s.last>lib.staleMs)stopDepthHeatmapSocket(s);
+  if(s.socket||now<s.retry)return s;
+  s.last=now;s.retry=now+5000;
+  try {
+    const ws=s.socket=new WebSocket(lib.socketUrl(symbol));
+    const stop=()=>{
+      if(depthHeatmapSession!==s||s.socket!==ws)return;
+      stopDepthHeatmapSocket(s);s.retry=Date.now()+5000;sched();
+    };
+    const accept=e=>{
+      const result=lib.apply(s.book,e);
+      if(result==='gap'){stop();return false;}
+      if(result==='old')return true;
+      const prev=s.history.at(-1);
+      if(prev&&Math.floor(e.t/lib.step)*lib.step===prev.slot)return true;
+      const q=lib.quote(s.book,e);
+      if(!q){stop();return false;}
+      if(lib.append(s.history,q))sched();
+      return true;
+    };
+    ws.onmessage=message=>{
+      if(depthHeatmapSession!==s||s.socket!==ws||typeof message.data!=='string'||message.data.length>200000)return;
+      let e;try{e=lib.read(JSON.parse(message.data),symbol);}catch{return;}
+      if(!e)return;
+      s.last=Date.now();
+      if(s.book){accept(e);return;}
+      s.pending.push(e);
+      if(s.pending.length>100){stop();return;}
+      if(s.controller)return;
+      const c=s.controller=new AbortController();
+      void binanceUsdMPublic('/depth?symbol='+encodeURIComponent(symbol)+'&limit=1000',{
+        signal:c.signal,ms:6000,budgetMs:8000,validate:v=>Array.isArray(v?.bids)&&Array.isArray(v?.asks)
+      }).then(raw=>{
+        if(depthHeatmapSession!==s||s.socket!==ws)return;
+        s.controller=null;s.book=lib.fromSnapshot(raw);
+        if(!s.book){stop();return;}
+        const queued=s.pending;
+        s.pending=[];
+        for(const item of queued){if(!accept(item))break;}
+      }).catch(stop);
+    };
+    ws.onclose=stop;
+    ws.onerror=stop;
+  }catch{stopDepthHeatmapSocket(s);}
+  return s;
+}
+function depthHeatmapStatus(s){
+  if(replay.active)return 'Yalnız canlı grafikte';
+  if(!s)return 'Binance USDⓈ-M USDT paritesi seç';
+  if(!s.socket||Date.now()-s.last>12000)return 'Derinlik akışı bekleniyor';
+  return s.book?.bridged?'Canlı · '+s.history.length+' zaman örneği':'Emir defteri eşitleniyor';
+}
+function paintDepthHeatmap(ctx,s,{pw,mainH,y}){
+  if(!s?.history.length)return;
+  const cfg=modCfg().depthHeatmap;
+  const depth=[10,20,50,100,200,500].includes(Number(cfg.levels))?Number(cfg.levels):50;
+  const strength=Math.max(.1,Math.min(1,(Number(cfg.opacity)||60)/100));
+  const bands=window.PusulaBinanceDepthHeatmap.cells(s.history,{
+    x:t=>xOf(tToI(t)),y,width:pw,height:mainH,depth
+  });
+  ctx.save();
+  ctx.beginPath();ctx.rect(0,0,pw,mainH);ctx.clip();
+  for(const b of bands){
+    ctx.globalAlpha=b.alpha*strength;
+    ctx.fillStyle=b.side==='bid'?cfg.bidColor:cfg.askColor;
+    ctx.fillRect(b.x,b.y,b.w,b.h);
+  }
+  ctx.restore();
+}
+setInterval(()=>{
+  if(depthHeatmapSession||nativeIndicatorVisible('depthHeatmap')){
+    syncDepthHeatmap();
+    if(!document.hidden)sched();
+  }
+},3000);
+document.addEventListener('visibilitychange',()=>{if(depthHeatmapSession||nativeIndicatorVisible('depthHeatmap'))syncDepthHeatmap();});
 
 let binanceLiqSession=null, binanceLiqActualHistory=null;
 function stopBinanceLiq(){
@@ -50507,6 +50618,9 @@ if (linkedSymbol || linkedTimeframe) { rememberSplitMarket(); renderSplitLayout(
 if (linkedIndicator?.id==='n_hyper_liq') {
   state.ind.hyperLiq=true;
   setChartIndicatorHidden('hyperLiq',false);
+} else if (linkedIndicator?.id==='n_depth_heatmap') {
+  state.ind.depthHeatmap=true;
+  setChartIndicatorHidden('depthHeatmap',false);
 } else if (linkedIndicator) ensureAct(linkedIndicator.id);
 const initialViewport=normalizedSplitViewport(state.splitViewports[state.splitActive]);
 const initialChartReady = loadBars(interactiveSplitLayout() ? {bw:initialViewport.bw,off:initialViewport.off,manual:initialViewport.manual} : null);
