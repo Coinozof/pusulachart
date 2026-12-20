@@ -1,0 +1,73 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync as read} from 'node:fs';
+import {createContext,runInContext} from 'node:vm';
+import api from '../czf-mtf-backtest.js';
+import matrix from '../czf-rule-matrix.js';
+const html=read(new URL('../index.html',import.meta.url),'utf8');
+const cx=createContext({setTimeout,performance});
+runInContext(html.match(/<script id="pineEngineSource">([\s\S]*?)<\/script>/)[1],cx);
+const pine=cx.PusulaPine,catalog=cx.PINE_CATALOG;
+const id='s_czf_makine_sta';
+const item=catalog.find(x=>x.id===id);
+const {start,step,bars:values}=JSON.parse(read(new URL('./czf-btc-30m-dec20.json',import.meta.url),'utf8'));
+const bars=values.map(([o,h,l,c,v],i)=>({t:start+i*step,closeTime:start+(i+1)*step,confirmed:true,o,h,l,c,v}));
+const spec={tf:'30',sym:'BINANCE:BTCUSDT.P',lastConfirmed:true,compatV6:true};
+test('CZF-Makine preserves the uploaded Pine with an isolated library identity',()=>{
+ assert.equal(item.name,'CZF-Makine');assert.equal(item.compatV6,true);
+ assert.ok(catalog.some(x=>x.id==='p_czf_vwap_mtf'));
+ const c=pine.run(item.code,bars,spec);assert.equal(c.err,null);assert.ok(c.strat.trades.length>3);
+ const trades=Array.from(c.strat.trades,t=>[t.e,t.x,t.comment]);
+ assert.deepEqual(trades.slice(-3),[[158,211,'SAT (Ters Sinyal)'],[211,251,'AL (Ters Sinyal)'],[251,253,'SAT (Ters Sinyal)']]);
+ assert.equal(pine.run(item.code,bars,{...spec,compatV6:false}).strat.trades.length,0);
+});
+test('matrix exposes valid separate AL/SAT combinations, no nonexistent AVWAP',async()=>{
+ const rows=[{key:id,id,name:item.name,code:item.code,compatV6:true}];
+ const plans=[...matrix.plans(rows,[30,60,120])];
+ assert.equal(plans.length,9);
+ assert.ok(plans.every(p=>matrix.valid(p,rows,[30,60,120])));
+ assert.deepEqual([...matrix.options(id,'entry')],[['signal','AL / SAT']]);
+ const raw=bars.map(b=>[b.t,b.o,b.h,b.l,b.c,b.v,b.closeTime-1]);
+ const seq=await matrix.study(raw,rows[0],30,pine,'BTCUSDT',new Map());
+ const filled=pine.run(item.code,bars,spec).sigs.filter(x=>x.k==='entry');
+ assert.deepEqual(seq.flatMap((b,i)=>b.buy?[[i,1]]:b.sell?[[i,-1]]:[]),Array.from(filled,x=>[x.i,x.dir]));
+});
+test('normal backtest and live adapter use the same Pine direction, preserving raw flips',async()=>{
+ const end=bars.at(-1).closeTime,rules={makine:true,mode:'signal',chart:.5,upper:1,chosenUpper:null};
+ const warm=api.warmup(rules)/step;
+ const flat=Array.from({length:warm-bars.length},(_,i)=>({t:end-warm*step+i*step,o:44176.6,h:44176.6,l:44176.6,c:44176.6,v:1}));
+ const raw=[...flat,...bars].map(b=>[b.t,b.o,b.h,b.l,b.c,b.v,b.t+step-1]);
+ const options={pair:'BTCUSDT',code:item.code,pine,rules};
+ const live=await api.signal12(raw,end,options);
+ const out=pine.run(item.code,[...flat,...bars],spec);
+ const actions=new Map(Array.from(out.sigs.filter(x=>x.k==='entry'),x=>[x.i,x.dir]));
+ for(const [i,x] of live.fourHistory.entries()){
+  assert.equal(x.buy,actions.get(i)===1);
+  assert.equal(x.sell,actions.get(i)===-1);
+ }
+ const upperRules={...rules,chosenUpper:1};
+ const w=api.warmup(upperRules)/step;
+ const extended=Array.from({length:w-raw.length},(_,i)=>{const t=end-w*step+i*step;return [t,44176.6,44176.6,44176.6,44176.6,1,t+step-1]}).concat(raw);
+ const upper=await api.signal12(extended,end,{...options,rules:upperRules});
+ assert.ok(upper.fourHistory.every(x=>!(x.lo3&&x.hi3)));
+ assert.equal(upper.signalAt,end);
+});
+test('Oto Test reports each compatible combination and retains omitted pairs with reasons',async()=>{
+ const scope=createContext({setTimeout,window:{PusulaCzfRuleMatrix:matrix}});
+ runInContext(read(new URL('../czf-rule-builder.js',import.meta.url),'utf8'),scope);
+ const date=Date.UTC(2026,11,19), favorites=[30,60,120];
+ const study={key:id,id,name:item.name,code:item.code,compatV6:true};
+ const load=async(sym,a,b,_signal,{step})=>{
+  assert.equal(sym,'BTCUSDT');
+  return Array.from({length:(b-a)/step},(_,i)=>{
+   const t=a+i*step,p=100+12*Math.cos(t/step/9),c=p+Math.sin(t/step/2);
+   return [t,p,Math.max(p,c)+1,Math.min(p,c)-1,c,500,t+step-1];
+  });
+ };
+ const res=await scope.window.PusulaCzfRuleBuilder.execute({
+  config:{plan:null,studies:[study],favorites},load,universe:async()=>({symbols:['BTCUSDT.P'],excluded:[{symbol:'OLDUSDT',reason:'Listeden kaldırıldı'}]}),pair:'',list:'Favorites',from:date,to:date+86400000,size:100,limit:50,
+  signal:new AbortController().signal,onProgress(){},pine,all:true});
+ assert.equal(res.total,2);assert.equal(res.coverage,1);assert.equal(res.rows.length,9);
+ assert.equal(new Set(res.rows.map(r=>r.label)).size,9);
+ assert.deepEqual(Array.from(res.skips),['OLDUSDT: Listeden kaldırıldı']);
+});

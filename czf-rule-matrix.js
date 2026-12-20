@@ -1,10 +1,11 @@
 (function(root,make){const a=make();if(typeof module==='object'&&module.exports)module.exports=a;else root.PusulaCzfRuleMatrix=a})(globalThis,function(){
 'use strict';
 const fixed={
- p_czf_vwap_mtf:'czf',p_czf_makine_rbb_vwap:'czf',p_czf_vwap_fib:'czf',p_sqzmom_lb:'zero',
+ s_czf_makine_sta:'makine',p_czf_vwap_mtf:'czf',p_czf_makine_rbb_vwap:'czf',p_czf_vwap_fib:'czf',p_sqzmom_lb:'zero',
  t_alphatrend:'alpha',p_rsi_pro:'rsi',p_rsi_pro_arsi_mtf:'arsi'
 };
 const catalog={
+ makine:{entry:[['signal','AL / SAT']],exit:[['opposite','Ters AL / SAT']],upper:[['sign','Son kapanan AL / SAT yönü'],['signal','Son kapanışta AL / SAT']]},
  czf:{entry:[['signal','AL / SAT'],['birth1','#1 AVWAP doğuşu'],['birth2','#2 AVWAP doğuşu'],['birth3','#3 AVWAP doğuşu'],['both1','AL/SAT veya #1 doğuş'],['both2','AL/SAT veya #2 doğuş'],['both3','AL/SAT veya #3 doğuş']],exit:[['linked','Girişe göre'],['opposite','Ters AL / SAT'],['off1','#1 AVWAP kayboluşu'],['off2','#2 AVWAP kayboluşu'],['off3','#3 AVWAP kayboluşu']],upper:[['signal','Son kapanan AL / SAT'],['visible1','#1 AVWAP görünür'],['visible2','#2 AVWAP görünür'],['visible3','#3 AVWAP görünür'],['birth1','#1 AVWAP doğuşu'],['birth2','#2 AVWAP doğuşu'],['birth3','#3 AVWAP doğuşu']]},
  zero:{entry:[['signal','Sıfır kesişimi']],exit:[['opposite','Ters sıfır kesişimi']],upper:[['sign','Histogram sıfırın yönünde'],['signal','Son kapanan sıfır kesişimi']]},
  alpha:{entry:[['signal','AL / SAT']],exit:[['opposite','Ters AL / SAT']],upper:[['signal','Son kapanan AL / SAT']]},
@@ -82,6 +83,16 @@ function classify(out,id,b){
  const plot=(title)=>out.plots?.find(p=>p.title===title)?.v;
  const get=(title)=>{const v=plot(title);if(!v)throw Error('Gösterge çıktısı bulunamadı: '+title);return v};
  const seq=Array.from({length:b.length},(_,i)=>({at:b[i].closeTime,buy:false,sell:false,low:[],high:[],dir:0}));
+ if(k==='makine'){
+  if(!out.strat||!Array.isArray(out.sigs))throw Error('CZF-Makine strateji işlemleri okunamadı.');
+  const marks=new Map(out.sigs.filter(s=>s.k==='entry').map(s=>[s.i,s.dir]));
+  let dir=0;
+  for(let i=0;i<b.length;i++){
+   const a=marks.get(i);if(a===1||a===-1)dir=a;
+   seq[i].buy=a===1;seq[i].sell=a===-1;seq[i].dir=dir;
+  }
+  return seq;
+ }
  if(k==='czf'){
   const low=[1,2,3].map(n=>get('#'+n+' Lowest AVWAP')),high=[1,2,3].map(n=>get('#'+n+' Highest AVWAP'));
   for(let i=0;i<b.length;i++){seq[i].low=low.map(v=>Number.isFinite(v[i]));seq[i].high=high.map(v=>Number.isFinite(v[i]));}

@@ -95,7 +95,7 @@ function timeframe(raw={}){
  const upper=upperOptions.includes(Number(raw.upper))&&Number(raw.upper)>chart?Number(raw.upper):(chart<12?12:chart<24?24:72);
  return {chart,upper};
 }
-const warmup=rules=>103*timeframe(rules).upper*H;
+const warmup=rules=>{const {chart,upper}=timeframe(rules);return (rules?.makine?Math.max(300*chart,300*(rules.chosenUpper||chart)):103*upper)*H;};
 function pairMatches(raw,query){
  const q=String(query||'').trim().toUpperCase().replace(/[\s/.\-]/g,'').replace(/USDTP$/,'USDT');
  if(!q)return [];
@@ -371,8 +371,8 @@ function entryStatus(prev,now,rules){
  if(!now||!prev)return {reason:'Mum geçmişi eksik'};
  const entry=entryRule(prev,now,rules);
  if(!entry){
-  if(!now.lo3&&!now.hi3)return {reason:'Üst zaman çizgisi görünmüyor'};
-  return {reason:'Uygun AL/SAT veya yeni AVWAP sinyali yok'};
+  if(!now.lo3&&!now.hi3)return {reason:rules?.makine?'Üst zaman yönü henüz yok':'Üst zaman çizgisi görünmüyor'};
+  return {reason:rules?.makine?'Uygun CZF-Makine AL/SAT sinyali yok':'Uygun AL/SAT veya yeni AVWAP sinyali yok'};
  }
  const score=qualityScore(now,rules,entry.side);
  return {entry,score,reason:score<qualityThreshold(rules)?'Sinyal kalitesi eşiği altında':null};
@@ -417,7 +417,34 @@ function czfOffsetBars(higher,lastChartOpen,duration){
  if(!Number.isFinite(t)||!Number.isFinite(lastChartOpen)||t>lastChartOpen)return higher;
  return [...higher,{t,closeTime:t+duration,confirmed:false,o:NaN,h:NaN,l:NaN,c:NaN,v:NaN}];
 }
+async function makineHistory(bars,{pine,code,pair,signal,rules,aux}){
+ const {chart}=timeframe(rules),step=candleSpec(rules).step,upper=Number(rules.chosenUpper)||0;
+ if(upper&&(upper<=chart||Math.round(upper*H)%step))throw Error('CZF-Makine üst zamanı grafik zamanından büyük ve veri aralığıyla uyumlu olmalı.');
+ const source=(n)=>aggregate(bars,n,step);
+ const chartFrames=source(chart),higher=upper?source(upper):[];
+ async function signals(f,n){
+  signal?.throwIfAborted();
+  const result=await(pine.runPaced||pine.run)(code,f.map(chartBar),{tf:n>=24?n/24+'D':String(Math.round(n*60)),sym:'BINANCE:'+pair+'.P',lastConfirmed:true,compatV6:true});
+  signal?.throwIfAborted();
+  if(result?.err||!result?.strat||!Array.isArray(result.sigs))throw Error('CZF-Makine stratejisi çalışmadı: '+(result?.err||'strateji çıktısı yok'));
+  const out=new Map();
+  for(const a of result.sigs)if(a.k==='entry'&&(a.dir===1||a.dir===-1)&&f[a.i])out.set(a.i,a.dir);
+  return out;
+ }
+ const [marks,upperMarks]=await Promise.all([signals(chartFrames,chart),upper&&higher.length?signals(higher,upper):new Map()]);
+ const snapshots=observations(bars,rules,aux,pair),oi=new Map(samples(aux?.oi,'timestamp','sumOpenInterest',pair));
+ let h=0,dir=0;
+ return chartFrames.map((b,i)=>{
+  while(h<higher.length&&higher[h].t<=b.t){dir=upperMarks.get(h)||dir;h++;}
+  const side=marks.get(i),before=oi.get(b.t-Math.round(chart*3*H)),current=oi.get(b.t);
+  return {t:b.t,c:b.c,chart,qualityMetrics:snapshots.get(b.t)||null,
+   oiChange:before>0&&Number.isFinite(current)?(current/before-1)*100:null,
+   buy:side===1,sell:side===-1,lo3:!upper||dir===1,hi3:!upper||dir===-1,
+   lows:[],highs:[],stopLo:null,stopHi:null,upperClosed:false};
+ });
+}
 async function indicatorHistory(bars,{pine,code,pair,signal,rules,aux}){
+ if(rules?.makine)return makineHistory(bars,{pine,code,pair,signal,rules,aux});
  const {chart,upper}=timeframe(rules),step=candleSpec(rules).step,upperTf=upper>=24?(upper/24)+'D':String(Math.round(upper*60));
  const f4=aggregate(bars,chart,step),four=f4.map(chartBar),higher=aggregate(bars,upper,step).map(chartBar),daily=aggregate(bars,24,step).map(chartBar);
  const sym='BINANCE:'+pair+'.P',offsets=czfOffsetBars(higher,four.at(-1)?.t,Math.round(upper*H));
@@ -468,7 +495,7 @@ async function indicatorHistory(bars,{pine,code,pair,signal,rules,aux}){
 }
 function entryRule(prev,now,opts){
  if(!prev||!now)return null;
- const {line,mode}=settings(opts);
+ const {line}=settings(opts),mode=opts?.makine?'signal':settings(opts).mode;
  const rule=(side,signal)=>mode!=='line'&&signal?'signal':
    mode!=='signal'&&visible(now,side,line)&&!visible(prev,side,line)?'line':null;
  const long=now.lo3&&rule(1,now.buy),short=now.hi3&&rule(-1,now.sell);

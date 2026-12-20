@@ -22,7 +22,7 @@ function mount(host,load,getRules,market){
  '<div class="czf-mtf-detail-scroll"><table class="czf-mtf-report-table" aria-label="Geçmiş işlemler"><thead><tr><th scope="col">Parite</th><th scope="col">Yön</th><th scope="col">Giriş zamanı</th><th scope="col">Giriş fiyatı</th><th scope="col">Çıkış zamanı</th><th scope="col">Çıkış fiyatı</th><th scope="col">Giriş kuralı</th><th scope="col">Çıkış nedeni</th><th scope="col">Net (USDT)</th></tr></thead><tbody data-czf-trades></tbody></table></div></div>';
  const toggle=host.querySelector('.radar-bot-backtest'),head=host.querySelector('.radar-bot-head');
  if(!toggle||!head)return;
- const frame=()=>{const t=api.timeframe(getRules?.());return api.frameLabel(t.chart)+' / '+api.frameLabel(t.upper);};
+ const frame=()=>{const selection=getRules?.(),t=api.timeframe(selection);return api.frameLabel(t.chart)+(selection?.makine&&!selection?.chosenUpper?'':' / '+api.frameLabel(t.upper));};
  const form=card.querySelector('form'),status=card.querySelector('[data-czf-status]'),cancel=card.querySelector('[data-czf-cancel]'),details=card.querySelector('#czfMtfBacktestDetail'),list=card.querySelector('[data-czf-trades]');
  const fmt=n=>n.toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2});
  const sizing=()=>{
@@ -85,8 +85,9 @@ function mount(host,load,getRules,market){
  let lastAutoKey=null;
  const selectedKey=()=>{
   const config=host._czfMatrix?.selections();
-  if(!config?.plan)return null;
   const rules=getRules?.();
+  if(rules?.makine&&config?.studies.length)return JSON.stringify([rules.indicator,config.favorites,config.studies,rules.pair,rules.list,rules.positionLimit,form.elements.start.value,form.elements.end.value,sizing().size]);
+  if(!config?.plan)return null;
   const studies=config.studies.filter(x=>[config.plan.study,config.plan.upperStudy].includes(x.key));
   return JSON.stringify([config.plan,studies,rules?.pair,rules?.list,rules?.positionLimit,form.elements.start.value,form.elements.end.value,sizing().size]);
  };
@@ -111,7 +112,7 @@ function mount(host,load,getRules,market){
   lastAutoKey=null;
   status.title='';
   list.replaceChildren();metrics.replaceChildren();summary.hidden=true;setDetail(false);exportReport?.reset();
-  const selection=getRules?.(),rules={...api.settings(selection),...api.timeframe(selection),...api.scanSettings(selection),...api.stopSettings(selection)},chosenFrame=frame();
+  const selection=getRules?.(),rules={...api.settings(selection),...api.timeframe(selection),...api.scanSettings(selection),...api.stopSettings(selection),...(selection?.makine?{makine:true,mode:'signal',chosenUpper:selection?.chosenUpper,avwapStop:'off'}:{})},chosenFrame=frame();
   const pair=selection?.list?'':selection?.pair?.replace(/\.P$/,'')||'';
   const from=Date.parse(form.elements.start.value+'T00:00:00Z'),to=Date.parse(form.elements.end.value+'T00:00:00Z')+day;
   const {size,margin,leverage}=sizing();
@@ -122,11 +123,11 @@ function mount(host,load,getRules,market){
   controller=new AbortController();const signal=controller.signal;toggle.disabled=true;autoButton.disabled=true;cancel.hidden=false;
   try{
    const builder=host._czfMatrix?.selections();
-   if(auto&&!(builder?.plan&&matrixView))throw Error('Oto Test için Kurallar kartında grafik göstergesi, zamanı, giriş ve çıkış seç.');
-   if(builder?.plan&&matrixView){
+   if(auto&&!(matrixView&&(builder?.plan||selection?.makine&&builder?.studies.length)))throw Error('Oto Test için Kurallar kartında grafik göstergesi, zamanı, giriş ve çıkış seç.');
+   if((builder?.plan||auto&&selection?.makine)&&matrixView){
     const key=auto?selectedKey():null;
     const result=await window.PusulaCzfRuleBuilder.execute({config:builder,load,universe:market.ruleUniverse||market.universe,pair,list:selection?.list,
-      from,to,size,limit:rules.positionLimit,signal,onProgress:q=>{status.textContent=q},pine:window.PusulaPine});
+      from,to,size,limit:rules.positionLimit,signal,onProgress:q=>{status.textContent=q},pine:window.PusulaPine,all:!!(auto&&selection?.makine)});
     signal.throwIfAborted();
     const scope=selection?.list?(host.querySelector('.radar-row-list')?.selectedOptions?.[0]?.textContent||'Seçili liste'):pair||'Binance USDⓈ-M';
     const info=result.coverage+'/'+result.total+' parite · '+result.rows.length+' kural · gerçek emir yok. Çıkış, seçilen gösterge fonksiyonuna göre; klasik stoplar bu ayrı modda uygulanmaz.';
@@ -142,7 +143,7 @@ function mount(host,load,getRules,market){
    const picks=api.activeFilters(rules), cleanPair=p=>p.replace(/\.P$/,'');
    const symbols=pair?[pair+'.P']:await market.universe({list:selection?.list},signal);
    if(!symbols.length)throw Error('Seçimde geçerli Binance USDⓈ-M vadeli parite yok.');
-   const item=window.PINE_CATALOG?.find(x=>x.id==='p_czf_vwap_mtf');
+   const item=window.PINE_CATALOG?.find(x=>x.id===(selection?.makine?'s_czf_makine_sta':'p_czf_vwap_mtf'));
    if(!item?.code||!window.PusulaPine)throw Error('CZF MTF gösterge kodu yüklenemedi.');
    let done=0,next=0;const reports=[],prepared=[],missing=[];
    const source=api.candleSpec(rules);
