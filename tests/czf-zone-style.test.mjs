@@ -35,6 +35,10 @@ for(const id of ['p_czf_makine_rbb_vwap','p_czf_vwap_mtf','p_czf_vwap_fib','s_cz
   const shorter=run({[rbbLength]:12,[obLength]:12});
   const originalRbb=normal.boxes.filter(rbb), originalOb=normal.boxes.filter(ob);
   assert.ok(originalRbb.length&&originalOb.length);
+  assert.ok(originalRbb.every(x=>x.text==='RBB-BeBB'||x.text==='RBB-BuBB'));
+  for (const x of originalRbb) {
+    assert.equal(x.bgcolor,x.text==='RBB-BeBB'?'rgba(217,88,104,0.180)':'rgba(39,159,157,0.180)');
+  }
   assert.ok(originalRbb.concat(originalOb).every(x=>x.border_width===0&&x.bgcolor));
   assert.ok(originalOb.some(x=>x.text==='Bu-OB')&&originalOb.some(x=>x.text==='Be-OB'));
   assert.notEqual(originalOb.find(x=>x.text==='Bu-OB').bgcolor,originalOb.find(x=>x.text==='Be-OB').bgcolor);

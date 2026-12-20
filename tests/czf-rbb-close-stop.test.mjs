@@ -68,7 +68,8 @@ int lastHLBar = -1`,helpers,scan.slice(0,scanEnd),'plot(rawBuySignal ? 1 : 0,"bu
     assert.deepEqual(hits(run(signalCode(false),bars([...setup,crosses],reverse)),side),[]); // newest HH/LL overrides older HL/LH
     const ob=run(code,bars([...setup,...continuation,crosses],reverse));
     assert.deepEqual(hits(ob,side),[]);
-    assert.ok(ob.boxes.some(x=>x.text===(reverse?'BEAR-OB':'BULL OB')));
+    assert.ok(ob.boxes.some(x=>x.text===(reverse?'RBB-BuBB':'RBB-BeBB') && x.d));
+    assert.equal(ob.boxes.some(x=>!x.d),false);
     const full=run(src,bars([...setup,...continuation,crosses],reverse));
     assert.equal(full.err,null);
   });
