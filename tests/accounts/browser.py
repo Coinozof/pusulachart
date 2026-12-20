@@ -2704,10 +2704,11 @@ def watchlist_binance_market_families(browser,devices):
         underlying=spot("AAPL")|dict(contractType="TRADIFI_PERPETUAL",underlyingType="EQUITY",underlyingSubType=["TradFi"])
         usd=spot("BTC")|dict(contractType="PERPETUAL",underlyingType="COIN")
         coin=spot("BTC")|dict(symbol="BTCUSD_PERP",quoteAsset="USD",contractStatus="TRADING",contractType="PERPETUAL")
-        route(r"https://data-api.binance.vision/api/v3/exchangeInfo",{"symbols":[spot("BTC"),spot("AAPLB")]})
+        route(r"https://data-api.binance.vision/api/v3/exchangeInfo",{"symbols":[spot("BTC"),spot("AAPLB"),spot("AAPLB")|dict(symbol="AAPLBUSDC",quoteAsset="USDC")]})
         route(r"https://www.binance.com/bapi/asset/v2/public/asset-service/product/get-products",{"data":[
             dict(s="BTCUSDT",b="BTC",q="USDT",st="TRADING",tags=[],an="Bitcoin"),
-            dict(s="AAPLBUSDT",b="AAPLB",q="USDT",st="TRADING",tags=["bStocks"],an="Apple (bStocks)")
+            dict(s="AAPLBUSDT",b="AAPLB",q="USDT",st="TRADING",tags=["bStocks"],an="Apple (bStocks)"),
+            dict(s="AAPLBUSDC",b="AAPLB",q="USDC",st="TRADING",tags=["bStocks"],an="Apple (bStocks)")
         ]})
         route(r"https://(fapi|www).binance.com/fapi/v1/exchangeInfo",{"symbols":[usd,underlying]})
         route(r"https://dapi.binance.com/dapi/v1/exchangeInfo",{"symbols":[coin]})
@@ -2759,10 +2760,11 @@ def watchlist_binance_market_families(browser,devices):
                 expect(info).to_have_attribute("aria-expanded","false")
             page.locator("#wlImportOrder").select_option("alphabet")
             page.locator("#wlImportRead").click()
-            expect(page.locator("#wlImportText")).to_have_value("BINANCE:"+pair)
-            expect(page.locator("#wlImportStatus")).to_contain_text("1 sembol")
+            expected=["AAPLBUSDC","AAPLBUSDT"] if market=="tradSpot" else [pair]
+            expect(page.locator("#wlImportText")).to_have_value("\n".join("BINANCE:"+v for v in expected))
+            expect(page.locator("#wlImportStatus")).to_contain_text(str(len(expected))+" sembol")
             page.locator("#wlImportSave").click()
-            assert page.evaluate("(p)=>workspaceTest.state.favLists.some(l=>l.name===p[0]+' 1'&&l.pairs.length===1&&l.pairs[0]===p[1])",[prefix,pair])
+            assert page.evaluate("(p)=>workspaceTest.state.favLists.some(l=>l.name===p[0]+' 1'&&JSON.stringify(l.pairs)===JSON.stringify(p[1]))",[prefix,expected])
         expect(page.locator("#wlBody .wl-pair-code")).to_have_text("TOKEN/USDT")
         page.locator("#wlBtnLists").click()
         page.get_by_role("button",name="Listeyi Al",exact=True).click()
@@ -2770,23 +2772,17 @@ def watchlist_binance_market_families(browser,devices):
         page.locator('[data-market="spot"]').click()
         category=page.get_by_role("group",name="Kripto Spot alt türleri")
         category.get_by_role("button",name="bStocks",exact=True).click()
-        quote=category.get_by_role("combobox",name="Spot karşı para birimi")
-        quote.select_option("USDT")
+        expect(category.get_by_role("combobox")).to_have_count(0)
         expect(category.get_by_role("button",name="bStocks",exact=True)).to_have_attribute("aria-pressed","true")
         page.locator("#wlImportOrder").select_option("alphabet")
         page.locator("#wlImportRead").click()
         expect(page.locator("#wlImportText")).to_have_value("BINANCE:AAPLBUSDT")
-        quote.select_option("BTC")
-        expect(page.locator("#wlImportSave")).to_be_disabled()
-        page.locator("#wlImportRead").click()
-        expect(page.locator("#wlImportStatus")).to_contain_text("bStocks · BTC")
-        expect(page.locator("#wlImportText")).to_have_value("")
         page.get_by_role("button",name="Vazgeç",exact=True).click()
         page.reload()
         market=page.evaluate("""async () => { const s=workspaceTest.resolveSym('ALPHA_42USDT');const data=await workspaceTest.loadMarketSeries(s,{bi:'1h'},2);return [s.src,s.display,data.feed,data.bars[0].c]; }""")
         assert market==["bna","TOKEN/USDT","bna",2]
         page.close()
-    print("PASS six Binance venues: isolated catalogs, independent Spot category and quote, safe list save and Alpha chart")
+    print("PASS six Binance venues: isolated catalogs, USDT-only Spot categories without quote control, safe list save and Alpha chart")
 
 
 def watchlist_all_usdm_roundtrip(browser):

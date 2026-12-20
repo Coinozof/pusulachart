@@ -39,12 +39,6 @@
  function marketTypeOptions(market){
   return Object.hasOwn(marketTypes,market)?[['all','Tümü'],...marketTypes[market]]:[];
  }
- const spotQuotes=['USDT','USDC','U','USD1','USD','BNB','BTC','ETH','TRY','EUR'];
- function filterSpotQuote(rows,quote){
-  if(!quote||quote==='all')return rows;
-  if(!spotQuotes.includes(quote))throw Error('Geçerli bir karşı para birimi seç.');
-  return rows.filter(x=>x.quoteAsset===quote);
- }
  function filterMarketType(rows,market,type){
   if(!type||type==='all')return rows;
   if(!marketTypeOptions(market).some(([key])=>key===type))throw Error('Bu piyasa için geçerli bir alt tür seç.');
@@ -347,5 +341,5 @@ const validContractId=id=>typeof id==='string'&&/^[\p{L}\p{N}\p{M}_]{2,40}$/u.te
    return {name:series?nextSeries():getName(name.slice(0,32-suffix.length)+suffix),pairs:parsed.pairs.slice(start,end),sections:slice};
   });
  }
- return {parse,plan,symbol,tradingViewId,linkSource,binanceMarkets,marketTypeOptions,filterMarketType,spotQuotes,filterSpotQuote,isTradFi,marketSorts,alphaCatalog,spotProductsByMarket,spotCoinRanks,binancePicks,usdMRanks,rankMode,sortLabels,sortDescription,dailyMetric,capPicks,fileText,providerHosts,limit};
+ return {parse,plan,symbol,tradingViewId,linkSource,binanceMarkets,marketTypeOptions,filterMarketType,isTradFi,marketSorts,alphaCatalog,spotProductsByMarket,spotCoinRanks,binancePicks,usdMRanks,rankMode,sortLabels,sortDescription,dailyMetric,capPicks,fileText,providerHosts,limit};
 });
