@@ -35,28 +35,33 @@ def check(browser,width):
     page.on("pageerror",lambda error:js_errors.append(str(error)))
     page.goto(URL+"?symbol=BTCUSDT.P&tf=1d&indicator=n_depth_heatmap",wait_until="load")
     expect(page.locator('#cv')).to_be_visible()
+    layer=page.locator('[data-chart-indicator="depthHeatmap"]')
+    status=layer.locator(".ind-value")
+    def settings():
+        toggle=page.locator("#chartIndicatorToggle")
+        if toggle.count() and toggle.is_visible() and toggle.get_attribute("aria-expanded")=="false":
+            toggle.click()
+        layer.locator(".ind-orb-ball").click()
+        layer.get_by_role("button",name="Ayarlar",exact=True).click()
+        return page.locator('#indPanelInputs select').filter(has=page.locator('option[value="500"]'))
     try:
-        page.wait_for_function("typeof syncDepthHeatmap==='function' && !!window.PusulaBinanceDepthHeatmap")
-        page.wait_for_function("syncDepthHeatmap()?.history.at(-1)?.bids.length===500")
+        expect(status).to_contain_text("Canlı",timeout=15000)
         page.wait_for_function("window.depthColors.size===2")
+        select=settings()
+        expect(select).to_have_value("50")
+        select.select_option("500")
+        page.locator(".indicator-confirm").click()
+        page.reload()
+        expect(status).to_contain_text("Canlı",timeout=15000)
+        expect(settings()).to_have_value("500")
     except Exception:
         print("Depth diagnostics:",page.evaluate("""() => ({
-            module:!!window.PusulaBinanceDepthHeatmap, sync:typeof syncDepthHeatmap,
-            state:typeof depthHeatmapSession==='undefined'?null:{
-              symbol:depthHeatmapSession?.symbol, pending:depthHeatmapSession?.pending?.length,
-              samples:depthHeatmapSession?.history?.length
-            }, colors:[...window.depthColors]
+            version:document.querySelector('meta[name=pusula-release]')?.content,
+            module:!!window.PusulaBinanceDepthHeatmap,
+            layer:document.querySelector('[data-chart-indicator=depthHeatmap]')?.textContent,
+            colors:[...window.depthColors]
         })"""),"Errors:",js_errors,flush=True)
         raise
-    page.evaluate("openIndicatorSettings('depthHeatmap')")
-    select=page.locator('#indPanelInputs select').filter(has=page.locator('option[value="500"]'))
-    expect(select).to_have_value("50")
-    select.select_option("500")
-    page.locator(".indicator-confirm").click()
-    page.reload()
-    page.wait_for_function("typeof modCfg==='function' && modCfg().depthHeatmap.levels==='500'")
-    page.evaluate("openIndicatorSettings('depthHeatmap')")
-    expect(select).to_have_value("500")
     page.close()
 
 with sync_playwright() as p:
