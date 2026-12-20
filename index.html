@@ -22355,10 +22355,14 @@ function renderIndicatorSettings() {
   session.fields = [];
   session.styleActions = [];
   $('#indTitle').textContent = session.title;
-  const notice = session.key==='hyperLiq'
-    ? 'Hyperliquid: açık pozisyon haritası. Binance USDT vadeli: nokta = son 15 dakikada borsanın bildirdiği tasfiye (akış tüm emirleri kapsamaz); kesik mor = son 24 saatin açık pozisyon değişimi ve 10/25/50/100× varsayımıyla hesaplanan senaryo, gerçek pozisyon veya parasal tutar değil.'
-    : session.out?.err || session.out?.feedStatus;
-  const error = notice ? `<p class="indicator-note" role="status">${settingEsc(notice)}</p>` : '';
+  const notice = session.out?.err || session.out?.feedStatus;
+  const error = session.key==='hyperLiq'
+    ? `<div class="indicator-note" id="liqLayerSources" aria-label="Tasfiye veri kaynakları">
+        <p><strong>Hyperliquid · olası tasfiye seviyeleri</strong><br>Ironflow açık pozisyon haritası. Harita alınamazsa doğrudan Hyperliquid’den hesap örneklemi kullanılır.</p>
+        <p><strong>Binance · gerçekleşen tasfiyeler (noktalar)</strong><br>Binance USDⓈ-M, USDT pariteleri. Son 15 dakikada bildirilen dolumlar; akış tüm tasfiye emirlerini kapsamaz.</p>
+        <p><strong>Binance · seviye tahmini (kesik çizgi)</strong><br>24 saatlik açık pozisyon ve mark fiyat verisi, 10/25/50/100× senaryosu. Doğrulanmış pozisyonlar veya dolar tutarları değildir.</p>
+        <p>Katman renklerini Stil sekmesinden ayrı ayrı değiştirebilirsin.</p>
+      </div>` : notice ? `<p class="indicator-note" role="status">${settingEsc(notice)}</p>` : '';
   indicatorPanels.inputs.innerHTML = error + (indicatorFieldGroups(session.inputs,'Gösterge girdileri') || '<p class="indicator-note">Bu göstergenin hesaplama girdisi yok.</p>');
   indicatorPanels.style.innerHTML = (session.kind === 'pine' ? renderPineStyles(session) : indicatorStyleFields(session.style,'Görünüm')) + indicatorOutputFields(session);
   indicatorPanels.visibility.innerHTML = indicatorSection('Zaman dilimleri','<div class="indicator-periods">'+ALL_TFS.map(tf =>
