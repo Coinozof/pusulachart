@@ -3109,7 +3109,27 @@ def radar_glass_responsive_controls(browser, devices):
     print("PASS glass Radar width, phone toolbar, in-place icon settings, desktop inline edits")
 
 
+def binance_liquidation_settings(browser, devices):
+    for mobile in (False, True):
+        opts=devices["iPhone 13"] if mobile else {"viewport":{"width":1366,"height":900}}
+        page=browser.new_page(**opts,locale="tr-TR",service_workers="block")
+        page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
+        page.route_web_socket("**/*",lambda ws:None)
+        instrument_chart(page,mtf_fixture=True)
+        page.goto(URL)
+        page.evaluate("() => {mtfTest.state.ind.hyperLiq=true;mtfTest.openIndicatorSettings('hyperLiq');}")
+        src=page.locator("#liqLayerSources")
+        for label in ("Hyperliquid · olası tasfiye seviyeleri","Binance · gerçekleşen tasfiyeler","Binance · seviye tahmini"):
+            expect(src).to_contain_text(label)
+        page.locator("#indModalTabs").get_by_role("tab").nth(1).click()
+        for title in ("Long tasfiye rengi","Short tasfiye rengi","Binance gerçekleşen long","Binance gerçekleşen short","Binance tahmin"):
+            control=page.locator('#indPanelStyle').get_by_role("button",name=title,exact=True)
+            expect(control).to_have_attribute("data-style-kind","color")
+        page.close()
+
+
 def run(browser, devices):
+    binance_liquidation_settings(browser, devices)
     neutral_workspace_themes(browser, devices)
     radar_glass_responsive_controls(browser, devices)
     mobile_radar_card_actions(browser, devices)
