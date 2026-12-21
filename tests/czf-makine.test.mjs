@@ -128,3 +128,39 @@ test('Market filters use confirmed aggregated quote data, funding and OI points'
  assert.equal(api.qualityScore(map.get(at),rules,1),100);
  assert.equal(api.qualityScore(map.get(at),rules,-1),96);
 });
+
+function riskReplay({rules={},last={},upper=null,chartSignal={},to=6*3600000}={}){
+ const H=3600000, price=[100,100,100,100,100,100]; 
+ const chart=price.map((o,i)=>({t:i*H,closeTime:(i+1)*H,o,h:o+1,l:o-1,c:o,...(i===2?last:{})}));
+ const ch=chart.map((b,i)=>({at:b.closeTime,buy:i===1,sell:i===3,...(i===2?chartSignal:{})}));
+ const plan={study:'chart',chart:60,entry:'signal',exit:'opposite',upperStudy:upper?'up':'',upper:upper?180:null,condition:'sign'};
+ const series=new Map([['chart|60',ch],...(upper?[['up|180',upper]]:[])]);
+ const risk={stop:api.stopSettings(rules),check:api.stopReplayBar,avwap:api.avwapExit,pnl:api.stagePnl};
+ return matrix.replay([{pair:'BTCUSDT',series,bars:new Map([[60,chart]]),stopBars:chart}],plan,{from:0,to,size:100,fee:0,risk});
+}
+test('selected rule replay applies only enabled stops, partial fills and same-candle conservative order',()=>{
+ const last={h:105,l:96,c:99};
+ const stopped=riskReplay({rules:{startStop:3,partialPct:50},last});
+ assert.equal(stopped.trades[0].reason,'Başlangıç stopu: %3');assert.equal(stopped.trades[0].exit,97);
+ assert.equal(stopped.trades[0].partial,undefined);
+ const partial=riskReplay({rules:{startStop:4,partialPct:50,remainderStop:2},last:{...last,l:97}});
+ assert.equal(partial.trades[0].exit,98);assert.equal(partial.trades[0].partial.price,102);
+ assert.ok(Math.abs(partial.trades[0].net)<1e-9);
+ assert.match(partial.trades[0].reason,/%50 kapandı · Kalan pozisyon stopu/);
+ const signalOnly=riskReplay({last});
+ assert.equal(signalOnly.trades[0].reason,'Ters sinyal');
+ const final=riskReplay({rules:{startStop:3},last,to:3*3600000});
+ assert.equal(final.trades[0].exitAt,3*3600000);
+});
+
+test('AVWAP stop uses graph or confirmed upper line after the chosen profit trigger',()=>{
+ const H=3600000,last={h:106,l:99,c:100};
+ const graph=riskReplay({rules:{avwapStop:'chart5'},last,chartSignal:{stopLo:101}});
+ assert.match(graph.trades[0].reason,/Grafik zaman #1 AVWAP/);
+ const noTrigger=riskReplay({rules:{avwapStop:'chart10'},last,chartSignal:{stopLo:101}});
+ assert.equal(noTrigger.trades[0].reason,'Ters sinyal');
+ const confirmed=[{at:0,dir:1,stopLo:98},{at:3*H,dir:1,stopLo:101}];
+ const asYetUnclosed=[confirmed[0],{at:6*H,dir:1,stopLo:101}];
+ assert.match(riskReplay({rules:{avwapStop:'upper5'},last,upper:confirmed}).trades[0].reason,/Üst zaman #1 AVWAP/);
+ assert.equal(riskReplay({rules:{avwapStop:'upper5'},last,upper:asYetUnclosed}).trades[0].reason,'Ters sinyal');
+});

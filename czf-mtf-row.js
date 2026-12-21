@@ -86,7 +86,7 @@ function mount(host,load,getRules,market){
  const selectedKey=(config=host._czfMatrix?.selections(),rules=getRules?.())=>{
   if(!config?.plan)return null;
   const studies=config.studies.filter(x=>[config.plan.study,config.plan.upperStudy].includes(x.key));
-  return JSON.stringify([config.plan,studies,rules?.pair,rules?.list,api.scanSettings(rules),api.qualityThreshold(rules),form.elements.start.value,form.elements.end.value,sizing().size]);
+  return JSON.stringify([config.plan,studies,rules?.pair,rules?.list,api.scanSettings(rules),api.qualityThreshold(rules),api.stopSettings(rules),form.elements.start.value,form.elements.end.value,sizing().size]);
  };
  const exportReport=window.PusulaRadarTradeExport?.reportButton(card);
  const date=t=>new Date(t).toISOString().slice(0,10);
@@ -131,7 +131,11 @@ function mount(host,load,getRules,market){
     const filters=Object.entries(rules.filters).filter(([,n])=>n).map(([k,n])=>names[k]+(k==='oi'?' +%'+n:' ≥'+n+'×'));
     if(rules.quality)filters.push('Kalite ≥%'+rules.quality);
     if(api.activeFilters(rules).length)filters.push('Filtre limiti '+rules.scanLimit);
-    const info=result.coverage+'/'+result.total+' parite · '+result.rows.length+' kural · '+(filters.length?'Açık: '+filters.join(', '):'Ek filtre kapalı')+' · İşlem sınırı '+rules.positionLimit+' · Gerçek emir yok. Çıkış seçilen gösterge fonksiyonuna göre; klasik stoplar bu modda uygulanmaz.';
+    const stops=[];
+    if(rules.startStop)stops.push('Başlangıç stopu %'+rules.startStop);
+    if(rules.partialPct)stops.push('+%2 kârda %'+rules.partialPct+' kapat · kalan stop %'+Math.min(rules.startStop||Infinity,rules.remainderStop));
+    if(rules.avwapStop!=='off')stops.push((rules.avwapStop.startsWith('upper')?'Üst zaman':'Grafik zaman')+' #1 AVWAP stopu +%'+(rules.avwapStop.endsWith('10')?10:5));
+    const info=result.coverage+'/'+result.total+' parite · '+result.rows.length+' kural · '+(filters.length?'Açık: '+filters.join(', '):'Ek filtre kapalı')+' · İşlem sınırı '+rules.positionLimit+' · '+(stops.length?stops.join(', '):'Ek stop/kâr kuralı kapalı')+' · Gerçek emir yok.';
     lastAutoKey=key;
     matrixView.show(result,scope+' · '+info,auto);
     status.textContent=result.skips.length?result.skips.length+' parite atlandı; gerekçeleri listede.':'Kurallar testi tamamlandı.';
