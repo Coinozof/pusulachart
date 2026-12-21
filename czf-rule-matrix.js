@@ -41,9 +41,9 @@ function valid(p,rows,favorites){
  const ids=new Map(rows.map(x=>[x.key,x.id])),t=new Set(times(favorites));
  const id=ids.get(p?.study),up=ids.get(p?.upperStudy);
  const has=(id,k,v)=>options(id,k).some(x=>x[0]===v);
- return Boolean(t.has(p?.chart)&&has(id,'entry',p.entry)&&has(id,'exit',p.exit)&&
+ return Boolean(t.has(p?.chart)&&kind(id)&&(p.entry==='none'||has(id,'entry',p.entry))&&(p.exit==='none'||has(id,'exit',p.exit))&&
   (!p.upperStudy?(p.upper===null&&p.condition==='none'):
-    t.has(p.upper)&&p.upper>p.chart&&p.upper%p.chart===0&&has(up,'upper',p.condition)));
+    t.has(p.upper)&&p.upper>p.chart&&p.upper%p.chart===0&&kind(up)&&(p.condition==='none'||has(up,'upper',p.condition))));
 }
 function* plans(rows,favorites){
  const supported=rows.filter(x=>kind(x.id)),t=times(favorites);
@@ -177,6 +177,7 @@ async function study(raw,info,minutes,pine,pair,cache){
  return classify(out,info.id,b);
 }
 function okUpper(v,i,mode,side){
+ if(mode==='none')return true;
  const cur=v[i],prev=v[i-1];if(!cur)return false;
  const key=side===1?'low':'high',j=Number(mode.at(-1))-1;
  if(mode==='sign')return cur.dir===side;

@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612211000">
+<meta name="pusula-release" content="202612211023">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -6967,7 +6967,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                   <div class="sc-ai-perf-head">
                     <div>
                       <strong>CZF MTF Botu</strong>
-                      <label>Sinyal Kalitesi <select id="czfMtfRuleQuality" class="sel" title="Kazanma ihtimali değil, giriş önceliği puanı"><option value="0" selected>Alt sınır yok</option><option value="75">%75</option><option value="80">%80</option><option value="85">%85</option><option value="90">%90</option><option value="95">%95</option></select></label> <small data-czf-score-max></small>
+                      <label>Sinyal Kalitesi <select id="czfMtfRuleQuality" class="sel" title="Kazanma ihtimali değil, giriş önceliği puanı"><option value="0" selected>Seçiniz</option><option value="75">%75</option><option value="80">%80</option><option value="85">%85</option><option value="90">%90</option><option value="95">%95</option></select></label> <small data-czf-score-max></small>
                       <span class="sc-ai-perf-sub">Binance USDⓈ-M · Grafik Zaman kapanışında AL/SAT veya seçilen AVWAP; yalnız girişte seçili Üst Zamanın #3 AVWAP filtresi · Test Et; gerçek emir göndermez.</span>
                     </div>
                   </div>
@@ -10520,14 +10520,14 @@ function* paintPineSteps(ctx,out,X){
 </script>
 <script src="./account-workspace.js?v=mobile-test-1"></script>
 <script src="./avwap3x-panel.js?v=9"></script>
-<script src="./czf-mtf-backtest.js?v=19"></script>
+<script src="./czf-mtf-backtest.js?v=20"></script>
 <script src="./radar-trade-export.js?v=2"></script>
 <script src="./watchlist-import.js?v=6"></script>
 <script src="./binance-liquidations.js?v=5"></script>
 <script src="./binance-depth-heatmap.js?v=5"></script>
-<script src="./czf-rule-matrix.js?v=6"></script>
-<script src="./czf-rule-builder.js?v=9"></script>
-<script src="./czf-mtf-row.js?v=27"></script>
+<script src="./czf-rule-matrix.js?v=7"></script>
+<script src="./czf-rule-builder.js?v=10"></script>
+<script src="./czf-mtf-row.js?v=28"></script>
 <script src="./bootstrap-4h.js?v=2"></script>
 <script src="./radar-backtest.js?v=4"></script>
 <script src="./avwap3x-universe.js?v=1"></script>
@@ -43889,6 +43889,7 @@ export default {
     }
     if(bot==='CZF MTF'){
       const config=readBotEngineConfig(bot),wanted=config.indicator;
+      if(config.indicatorOff||config.chartOff){radarFormError('scNm','Test Et için bot göstergesi ve grafik zamanı seç.',exControl);return;}
       if(config.historyOnly){radarFormError('scNm','Bu gösterge geçmiş test içindir. Test Et için CZF MTF veya CZF-Makine seç.',exControl);return;}
       if(desktopBotOpen(bot).some(r=>(r.czfSignalSource==='s_czf_makine_sta')!==(wanted==='s_czf_makine_sta'))){
         radarFormError('scNm','Önce önceki göstergeyle açılan Test Et işlemlerinin kapanmasını bekle. Açık işlemler değişmedi.',exControl);return;
@@ -44356,7 +44357,7 @@ export default {
     row.querySelector('.radar-bot-head').after(card);
   }
   function refreshCzfFavoriteTimes(select){
-    const api=window.PusulaCzfMtf, value=select.value||'4h';
+    const api=window.PusulaCzfMtf, value=select.options.length?select.value:'4h';
     const favorite=[...new Set(getFavTfCatalog().map(t=>t.ms/api.H).filter(n=>api.chartOptions.includes(n)))];
     const signature=favorite.join('|');
     if(select.dataset.cfzFavorites===signature&&select.options.length)return;
@@ -44367,7 +44368,7 @@ export default {
       return group;
     };
     const others=api.chartOptions.filter(n=>!favorite.includes(n));
-    select.replaceChildren(...[favorite.length?make('Favori Zaman Dilimlerim',favorite):null,others.length?make('Diğer Desteklenen Zamanlar',others):null].filter(Boolean));
+    select.replaceChildren(new Option('Seçiniz',''),...[favorite.length?make('Favori Zaman Dilimlerim',favorite):null,others.length?make('Diğer Desteklenen Zamanlar',others):null].filter(Boolean));
     select.value=[...select.options].some(o=>o.value===value)?value:'4h';
   }
   function readCzfMtfBacktestStops(host) {
@@ -44381,9 +44382,10 @@ export default {
     let list=host.querySelector('.radar-row-list')?.value||'';
     const picked=host.querySelector('.radar-czf-pair')?.dataset.selected||'';
     if(forHistory&&host._czfLastScope==='pair'&&picked)list='';
-    const rawUpper=host.querySelector('.radar-row-upper')?.value;
-    const indicator=host.querySelector('#czfMtfRuleIndicator')?.value||'p_czf_vwap_mtf';
-    const makine=indicator==='s_czf_makine_sta',historyOnly=!makine&&indicator!=='p_czf_vwap_mtf';
+    const rawUpper=host.querySelector('.radar-row-upper')?.value,rawChart=host.querySelector('.radar-row-tf')?.value;
+    const indicator=host.querySelector('#czfMtfRuleIndicator')?.value??'p_czf_vwap_mtf';
+    const indicatorOff=indicator==='',chartOff=rawChart==='',upperOff=rawUpper==='';
+    const makine=indicator==='s_czf_makine_sta',historyOnly=!indicatorOff&&!makine&&indicator!=='p_czf_vwap_mtf';
     return {...api.settings({
       line:host.querySelector('#czfMtfRuleLine')?.value,
       mode:host.querySelector('#czfMtfRuleMode')?.value,quality:host.querySelector('#czfMtfRuleQuality')?.value
@@ -44394,7 +44396,7 @@ export default {
       scanLimit:host.querySelector('.radar-czf-scan-limit')?.value,cap:host.querySelector('.radar-czf-market-cap')?.value,positionLimit:host.querySelector('.radar-czf-position-limit')?.value,
       oiScorePercent:host.querySelector('[data-czf-filter="oi"]')?.value,
       filters:Object.fromEntries(api.scanMetrics.map(k=>[k,host.querySelector('[data-czf-filter="'+k+'"]')?.value]))
-    }),pair:list?'':picked,list,indicator,historyOnly,chosenUpper:rawUpper?Number(rawUpper):null,
+    }),pair:list?'':picked,list,indicator,historyOnly,indicatorOff,chartOff,upperOff,chosenUpper:rawUpper?Number(rawUpper):null,
       ...(makine?{makine:true,...(!forHistory?{mode:'signal'}:{})}:{})};
   }
   function mountCzfPairSearch(row,list,initial){
@@ -44504,6 +44506,7 @@ export default {
       !row.querySelector('.radar-czf-pair')?.reportValidity()||
       !row.querySelector('.radar-czf-position-limit')?.reportValidity())return;
     const config=readCzfMtfRules(row),wanted=config.indicator;
+    if(config.indicatorOff||config.chartOff){mobileCzfStatus('Test Et için bot göstergesi ve grafik zamanı seç.');return;}
     if(config.historyOnly){mobileCzfStatus('Bu gösterge geçmiş test içindir. Test Et için CZF MTF veya CZF-Makine seç.');return;}
     if(mobileCzfOpen().some(r=>(r.czfSignalSource==='s_czf_makine_sta')!==(wanted==='s_czf_makine_sta'))){
       mobileCzfStatus('Önce önceki göstergeyle açılan Test Et işlemlerinin kapanmasını bekle.');return;
@@ -44648,11 +44651,11 @@ export default {
       al.active && registeredSimAlarm(al) && canScanSimAlarm(al) && !isPhoneUI() && !botFlattening.has(key) && navigator.onLine!==false;
     if (!api?.signal12 || !allowed() || al.exchange!=='bnf' || radarInFlight.has(al.id)) return;
     const makine=al.botSetupStrategy?.indicator==='s_czf_makine_sta';
-    const rules={...api.settings(al.botSetupStrategy),...api.timeframe(al.botSetupStrategy),...api.scanSettings(al.botSetupStrategy),
+    const rules={...api.settings(al.botSetupStrategy),...api.timeframe(al.botSetupStrategy),...api.scanSettings(al.botSetupStrategy),upperOff:al.botSetupStrategy?.upperOff===true,
       ...(makine?{makine:true,mode:'signal',chosenUpper:al.botSetupStrategy.chosenUpper}: {})};
     const pair=al.botSetupStrategy?.pair||'',step=Math.round(rules.chart*api.H),warmup=api.warmup(rules);
     const sourceStep=api.candleSpec(rules);
-    const framesLabel=api.frameLabel(rules.chart)+(makine&&!rules.chosenUpper?'':' / '+api.frameLabel(rules.upper));
+    const framesLabel=api.frameLabel(rules.chart)+(rules.upperOff||makine&&!rules.chosenUpper?'':' / '+api.frameLabel(rules.upper));
     const now=Date.now(),event=Math.floor(now/step)*step;
     const open=ledger().filter(r=>r.radarAlarmId===al.id);
     if (!al.openEnded && al.expiresAt && now>=al.expiresAt && !al.botDraining) {
@@ -44743,7 +44746,7 @@ export default {
       if(!allowed()||!marketSymbols.length)return;
       const states=await runWithConcurrency(marketSymbols,4,async sym=>{
         if(!allowed())return null;
-        const id=(makine?'makine|'+(rules.chosenUpper||''):'czfmtf')+'|'+sym+'|'+event+'|'+rules.chart+'|'+rules.upper+'|'+rules.mode+'|'+rules.line+'|'+rules.quality+'|'+JSON.stringify(rules.filters), existing=czfMtfEventData.get(id);
+        const id=(makine?'makine|'+(rules.chosenUpper||''):'czfmtf')+'|'+sym+'|'+event+'|'+rules.chart+'|'+rules.upper+'|'+rules.upperOff+'|'+rules.mode+'|'+rules.line+'|'+rules.quality+'|'+JSON.stringify(rules.filters), existing=czfMtfEventData.get(id);
         if(existing?.result)return [sym,existing.result];
         if(existing && Date.now()-existing.at<180000)return null;
         try{
@@ -45394,7 +45397,7 @@ export default {
             <label>Liste <select class="sel radar-row-list"></select></label>
             ${czfMtf?'<div class="radar-czf-pair-wrap"><label>Parite <input class="sel radar-czf-pair" placeholder="Ara…" maxlength="20" autocomplete="off" spellcheck="false"></label><div class="radar-czf-suggestions" aria-label="Binance USDⓈ-M parite eşleşmeleri" hidden></div></div>':''}
             <label>${czfMtf?'<span class="czf-desktop-time-label">Grafik Zaman</span><span class="czf-mobile-time-label" aria-hidden="true">G. Zaman</span>':'Zaman'} <select class="sel radar-row-tf"${czfMtf?' aria-label="Grafik Zaman"':''}></select></label>
-            ${czfMtf?`<label><span class="czf-desktop-time-label">Üst Zaman</span><span class="czf-mobile-time-label" aria-hidden="true">Ü. Zaman</span> <select class="sel radar-row-upper" aria-label="Üst Zaman"></select></label><button type="button" class="sc-ai-perf-btn czf-mobile-fold" data-czf-fold aria-expanded="false" aria-controls="czfMtfMobileFilters">Filtreler</button><div class="czf-compact-extra" id="czfMtfMobileFilters">${[['volume','Hacim'],['volatility','Oynaklık'],['oi','OI Değişimi'],['cvd','CVD'],['funding','Fonlama']].map(([k,label])=>'<label>'+label+' <select class="sel" data-czf-filter="'+k+'"><option value="0">Seçiniz</option>'+(k==='oi'?[1,3,5,10]:[2,3,5,10]).map(n=>'<option value="'+n+'">'+(k==='oi'?'+'+n+'%':'≥'+n+'×')+'</option>').join('')+'</select></label>').join('')}<label>Filtre Limiti <select class="sel radar-czf-scan-limit"><option value="25">25</option><option value="50">50</option><option value="75">75</option><option value="100" selected>100</option></select></label><label>Piyasa Değeri <select class="sel radar-czf-market-cap"><option value="0">Seçiniz</option><option value="80">İlk 80</option><option value="160">İlk 160</option><option value="240">İlk 240</option></select></label><label class="czf-limit-label">İşlem Sınırı <input aria-label="Aynı Anda Açılabilecek İşlem Sayısı" title="Aynı anda açık kalabilecek en fazla işlem sayısı" class="sel radar-czf-position-limit" type="number" min="1" max="1000" step="1" value="${window.PusulaCzfMtf?.defaultPositionLimit||50}" required></label></div>`:''}
+            ${czfMtf?`<label><span class="czf-desktop-time-label">Üst Zaman</span><span class="czf-mobile-time-label" aria-hidden="true">Ü. Zaman</span> <select class="sel radar-row-upper" aria-label="Üst Zaman"></select></label><button type="button" class="sc-ai-perf-btn czf-mobile-fold" data-czf-fold aria-expanded="false" aria-controls="czfMtfMobileFilters">Filtreler</button><div class="czf-compact-extra" id="czfMtfMobileFilters">${[['volume','Hacim'],['volatility','Oynaklık'],['oi','OI Değişimi'],['cvd','CVD'],['funding','Fonlama']].map(([k,label])=>'<label>'+label+' <select class="sel" data-czf-filter="'+k+'"><option value="0">Seçiniz</option>'+(k==='oi'?[1,3,5,10]:[2,3,5,10]).map(n=>'<option value="'+n+'">'+(k==='oi'?'+'+n+'%':'≥'+n+'×')+'</option>').join('')+'</select></label>').join('')}<label>Filtre Limiti <select class="sel radar-czf-scan-limit"><option value="0">Seçiniz</option><option value="25">25</option><option value="50">50</option><option value="75">75</option><option value="100" selected>100</option></select></label><label>Piyasa Değeri <select class="sel radar-czf-market-cap"><option value="0">Seçiniz</option><option value="80">İlk 80</option><option value="160">İlk 160</option><option value="240">İlk 240</option></select></label><label class="czf-limit-label">İşlem Sınırı <input aria-label="Aynı Anda Açılabilecek İşlem Sayısı" title="Aynı anda açık kalabilecek en fazla işlem sayısı" class="sel radar-czf-position-limit" type="number" min="1" max="1000" step="1" value="${window.PusulaCzfMtf?.defaultPositionLimit||50}" required></label></div>`:''}
           </div>
           <button type="button" class="sc-ai-perf-btn radar-bot-action radar-bot-backtest">Backtest</button>
           <button type="button" class="sc-ai-perf-btn radar-bot-action radar-bot-kur">Botu Kur</button>
@@ -45435,12 +45438,12 @@ export default {
         rules.setAttribute('aria-expanded','false');rules.setAttribute('aria-controls','czfMtfRules');
         box.id='czfMtfRules';box.className='radar-backtest-panel radar-bot-rules';box.hidden=true;
         box.innerHTML=`<strong>CZF MTF · Kural seçimi</strong>
-          <div class="radar-backtest-form"><label>Bot göstergesi <select class="sel" id="czfMtfRuleIndicator"><option value="p_czf_vwap_mtf" selected>CZF MTF</option><option value="s_czf_makine_sta">CZF-Makine</option></select></label>
+          <div class="radar-backtest-form"><label>Bot göstergesi <select class="sel" id="czfMtfRuleIndicator"><option value="">Seçiniz</option><option value="p_czf_vwap_mtf" selected>CZF MTF</option><option value="s_czf_makine_sta">CZF-Makine</option></select></label>
           <small data-czf-source-hint></small></div>
           <div class="radar-backtest-form" data-czf-classic-signals>
-            <label>Grafik zaman · Giriş fonksiyonu <select class="sel" id="czfMtfRuleMode"><option value="both" selected>AL/SAT veya AVWAP doğuşu</option><option value="signal">Yalnız AL/SAT</option><option value="line">Yalnız AVWAP doğuşu</option></select></label>
-            <label>Grafik zaman · Giriş/çıkış çizgisi <select class="sel" id="czfMtfRuleLine"><option value="1">#1 AVWAP</option><option value="2" selected>#2 AVWAP</option><option value="3">#3 AVWAP</option></select></label>
-            <label>Üst zaman · Üst koşul <select class="sel" aria-label="Üst koşul" disabled><option>#3 AVWAP görünür</option></select></label>
+            <label>Grafik zaman · Giriş fonksiyonu <select class="sel" id="czfMtfRuleMode"><option value="none">Seçiniz</option><option value="both" selected>AL/SAT veya AVWAP doğuşu</option><option value="signal">Yalnız AL/SAT</option><option value="line">Yalnız AVWAP doğuşu</option></select></label>
+            <label>Grafik zaman · Giriş/çıkış çizgisi <select class="sel" id="czfMtfRuleLine"><option value="0">Seçiniz</option><option value="1">#1 AVWAP</option><option value="2" selected>#2 AVWAP</option><option value="3">#3 AVWAP</option></select></label>
+            <small>Üst zaman seçilirse klasik koşul: #3 AVWAP görünür.</small>
           </div>
           <small>Long: Lowest / AL; Short: Highest / SAT. Çizgiyle girilen işlemde seçili çizgi kaybolunca; sinyalle girilende ters sinyal gelince kapanır. Üst çizgi, giriş anında görünür olmalı.</small>
           <p class="sc-ai-perf-sub">Telefonda Test Et, bu cihazdaki oturumu yönetir. Ekran kapalıyken veya bağlantı yokken tarama duraklar.</p>
@@ -45499,8 +45502,8 @@ export default {
           ...(item.native==='czf'?{compute:computeCzfSignals}:{})
         });
         function refreshSource(){
-          const selected=source.value||'p_czf_vwap_mtf';
-          const choices=new Map([['p_czf_vwap_mtf','CZF MTF'],['s_czf_makine_sta','CZF-Makine']]);
+          const selected=source.value;
+          const choices=new Map([['','Seçiniz'],['p_czf_vwap_mtf','CZF MTF'],['s_czf_makine_sta','CZF-Makine']]);
           for(const it of libraryStudies())if(!choices.has(it.id))choices.set(it.id,it.name+(matrix.adapter(it)?' · Geçmiş test':' · Uyumlu sinyal yok'));
           if(selected&&!choices.has(selected))choices.set(selected,selected+' · artık listede yok');
           const sig=JSON.stringify([...choices]);if(source.dataset.options===sig)return;
@@ -45512,7 +45515,7 @@ export default {
           const makine=source.value==='s_czf_makine_sta',classic=source.value==='p_czf_vwap_mtf';
           legacy.hidden=!classic;
           line.disabled=false;
-          box.querySelector('[data-czf-source-hint]').textContent=makine?
+          box.querySelector('[data-czf-source-hint]').textContent=!source.value?'Bot göstergesi kapalı. Kurallar kartında ayrı grafik göstergesi seçilirse Oto Test yine çalışır.':makine?
             'CZF-Makine AL/SAT kullanılır. Test Et için üst zaman seçilirse kapanmış CZF-Makine yönü filtre olur.':
             classic?'Klasik CZF MTF kaynağı. Değişiklik yeni Test Et kurulumunda uygulanır.':'Bu kaynak geçmiş testte kullanılabilir. Test Et kaynakları CZF MTF ve CZF-Makine olarak kalır.';
           section._czfMatrix?.paint();
@@ -45522,7 +45525,7 @@ export default {
           const strategy=((isPhoneUI()?readMobileCzfPrefs():null)||readDesktopBotPrefs()[key])?.strategy;
           const config=window.PusulaCzfMtf.settings({line:strategy?.czfMtfRuleLine,mode:strategy?.czfMtfRuleMode});
           refreshSource();
-          const wanted=strategy?.czfMtfRuleIndicator||'p_czf_vwap_mtf';
+          const wanted=strategy?.czfMtfRuleIndicator??'p_czf_vwap_mtf';
           if(![...source.options].some(o=>o.value===wanted))source.add(new Option(wanted+' · artık listede yok',wanted));
           source.value=wanted;
           mode.value=config.mode;line.value=String(config.line);
@@ -45565,8 +45568,9 @@ export default {
           return list;
         },()=>getFavTfCatalog().map(t=>t.ms/60000),report,()=>{
           const bot=readCzfMtfRules(section,true);
-          return {study:source.value,chart:Math.round(bot.chart*60),upper:Math.round((bot.chosenUpper||bot.upper)*60),
-            classicSource:source.value==='p_czf_vwap_mtf',historyOnly:bot.historyOnly,mode:bot.mode,line:bot.line};
+          return {study:source.value,chart:bot.chartOff?0:Math.round(bot.chart*60),upper:bot.upperOff?0:Math.round((bot.chosenUpper||bot.upper)*60),
+            classicSource:source.value==='p_czf_vwap_mtf',historyOnly:bot.historyOnly,
+            mode:!bot.line?(bot.mode==='line'?'none':bot.mode==='both'?'signal':bot.mode):bot.mode,line:bot.line};
         });
         box.querySelector('[data-czf-rule-save]').addEventListener('click',()=>{
           report.textContent='';
@@ -45605,7 +45609,6 @@ export default {
       if (![...tf.options].some(x=>x.value===tfKey)) tf.add(new Option(shortTf(tfKey),tfKey));
       tf.value=tfKey; tf.disabled=bootstrap||key==='AVWAP-3X';
       if(czfMtf){
-        tf.querySelector('option[value=""]')?.remove();
         const api=window.PusulaCzfMtf,upper=section.querySelector('.radar-row-upper');
         const config=api.timeframe(current?.botSetupStrategy);
         tf.value=config.chart+'h';
@@ -45621,13 +45624,14 @@ export default {
               return group;
             };
             const other=eligible.filter(n=>!fav.includes(n));
-            upper.replaceChildren(...[fav.length?make('Favori Zaman Dilimlerim',fav):null,other.length?make('Diğer Desteklenen Zamanlar',other):null].filter(Boolean));
+            upper.replaceChildren(new Option('Seçiniz',''),...[fav.length?make('Favori Zaman Dilimlerim',fav):null,other.length?make('Diğer Desteklenen Zamanlar',other):null].filter(Boolean));
             upper.dataset.cfzFavorites=signature;
           }
           if([...upper.options].some(o=>o.value===chosen))upper.value=chosen;
         };
         section._czfRefreshTimes();
-        if([...upper.options].some(o=>o.value===String(config.upper)))upper.value=String(config.upper);
+        if(current?.botSetupStrategy?.upperOff)upper.value='';
+        else if([...upper.options].some(o=>o.value===String(config.upper)))upper.value=String(config.upper);
         tf.addEventListener('focus',()=>refreshCzfFavoriteTimes(tf));
         upper.addEventListener('focus',section._czfRefreshTimes);
         mountCzfPairSearch(section,list,current?.botSetupStrategy?.pair);

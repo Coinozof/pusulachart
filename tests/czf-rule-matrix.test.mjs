@@ -37,3 +37,21 @@ test('CZF and squeeze adapters use real named output types, not a hidden fallbac
  assert(k[1].buy);assert(k[2].sell);
  assert.throws(()=>M.classify({plots:[]},b.id,bar),/çıktısı/);
 });
+
+test('an explicit off rule neither falls back nor disables other rules',()=>{
+ const raw=Array.from({length:10},(_,i)=>[i*W,100,101,99,100,1,i*W+W-1]);
+ const bars=M.aggregate(raw,chart);
+ const seq=bars.map((x,i)=>({at:x.closeTime,buy:i===2,sell:i===4,dir:0,low:[],high:[]}));
+ const hi=[{at:8*W,dir:0,low:[],high:[]}];
+ const set={pair,bars:new Map([[chart,bars]]),series:new Map([['s|30',seq],['c|240',hi]])};
+ const base={study:'s',chart,entry:'signal',exit:'none',upperStudy:'c',upper,condition:'none'};
+ assert(M.valid(base,src,times));
+ const replay=(mods)=>M.replay([set],{...base,...mods},{from:W,to:10*W});
+ assert.equal(replay({}).openCount,1);
+ assert.equal(replay({}).n,0);
+ assert.equal(replay({exit:'opposite'}).n,1);
+ assert.equal(replay({entry:'none'}).openCount,0);
+ assert.equal(replay({condition:'visible3'}).openCount,0);
+ assert(!M.valid({...base,study:''},src,times));
+ assert(!M.valid({...base,chart:0},src,times));
+});

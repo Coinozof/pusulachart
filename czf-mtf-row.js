@@ -22,7 +22,7 @@ function mount(host,load,getRules,market){
  '<div class="czf-mtf-detail-scroll"><table class="czf-mtf-report-table" aria-label="Geçmiş işlemler"><thead><tr><th scope="col">Parite</th><th scope="col">Yön</th><th scope="col">Giriş zamanı</th><th scope="col">Giriş fiyatı</th><th scope="col">Çıkış zamanı</th><th scope="col">Çıkış fiyatı</th><th scope="col">Giriş kuralı</th><th scope="col">Çıkış nedeni</th><th scope="col">Net (USDT)</th></tr></thead><tbody data-czf-trades></tbody></table></div></div>';
  const toggle=host.querySelector('.radar-bot-backtest'),head=host.querySelector('.radar-bot-head');
  if(!toggle||!head)return;
- const frame=()=>{const selection=getRules?.(),t=api.timeframe(selection);return api.frameLabel(t.chart)+(selection?.makine&&!selection?.chosenUpper?'':' / '+api.frameLabel(t.upper));};
+ const frame=()=>{const selection=getRules?.(),t=api.timeframe(selection);return api.frameLabel(t.chart)+(selection?.upperOff||selection?.makine&&!selection?.chosenUpper?'':' / '+api.frameLabel(t.upper));};
  const form=card.querySelector('form'),status=card.querySelector('[data-czf-status]'),cancel=card.querySelector('[data-czf-cancel]'),details=card.querySelector('#czfMtfBacktestDetail'),list=card.querySelector('[data-czf-trades]');
  const fmt=n=>n.toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2});
  const sizing=()=>{
@@ -109,7 +109,7 @@ function mount(host,load,getRules,market){
   lastAutoKey=null;
   status.title='';
   list.replaceChildren();metrics.replaceChildren();summary.hidden=true;setDetail(false);exportReport?.reset();
-  const selection=getRules?.(),rules={...api.settings(selection),...api.timeframe(selection),...api.scanSettings(selection),...api.stopSettings(selection),...(selection?.makine?{makine:true,mode:'signal',chosenUpper:selection?.chosenUpper}:{})},chosenFrame=frame();
+  const selection=getRules?.(),rules={...api.settings(selection),...api.timeframe(selection),...api.scanSettings(selection),...api.stopSettings(selection),upperOff:selection?.upperOff,...(selection?.makine?{makine:true,mode:'signal',chosenUpper:selection?.chosenUpper}:{})},chosenFrame=frame();
   const pair=selection?.list?'':selection?.pair?.replace(/\.P$/,'')||'';
   const from=Date.parse(form.elements.start.value+'T00:00:00Z'),to=Date.parse(form.elements.end.value+'T00:00:00Z')+day;
   const {size,margin,leverage}=sizing();
@@ -120,6 +120,7 @@ function mount(host,load,getRules,market){
   controller=new AbortController();const signal=controller.signal;toggle.disabled=true;autoButton.disabled=true;cancel.hidden=false;
   try{
    const builder=host._czfMatrix?.selections({fallback:auto});
+   if(builder?.error)throw Error(builder.error);
    if(auto&&!(matrixView&&builder?.plan))throw Error('Oto Test için Kurallar kartında grafik göstergesi, zamanı, giriş ve çıkış seç.');
    if(builder?.plan&&matrixView){
     const key=auto?selectedKey(builder,selection):null;
@@ -130,7 +131,7 @@ function mount(host,load,getRules,market){
     const names={volume:'Hacim',volatility:'Oynaklık',oi:'OI puanı',cvd:'CVD',funding:'Fonlama'};
     const filters=Object.entries(rules.filters).filter(([,n])=>n).map(([k,n])=>names[k]+(k==='oi'?' +%'+n:' ≥'+n+'×'));
     if(rules.quality)filters.push('Kalite ≥%'+rules.quality);
-    if(api.activeFilters(rules).length)filters.push('Filtre limiti '+rules.scanLimit);
+    if(api.activeFilters(rules).length)filters.push(rules.scanLimit?'Filtre limiti '+rules.scanLimit:'Filtre limiti kapalı');
     const stops=[];
     if(rules.startStop)stops.push('Başlangıç stopu %'+rules.startStop);
     if(rules.partialPct){
@@ -144,6 +145,8 @@ function mount(host,load,getRules,market){
     status.textContent=result.skips.length?result.skips.length+' parite atlandı; gerekçeleri listede.':'Kurallar testi tamamlandı.';
     status.title=result.skips.join('\n');return;
    }
+   if(selection?.indicatorOff||selection?.chartOff)throw Error('Backtest için bot göstergesi ve grafik zamanı seç.');
+   if(selection?.upperOff&&rules.avwapStop.startsWith('upper'))throw Error('Üst AVWAP kâr stopu için bir üst zaman seç.');
    if(selection?.historyOnly)throw Error('Bu göstergeyi Oto Test veya Kurallar seçimiyle test et. Klasik Backtest motoru bu kaynağı kullanmaz.');
    if(selection?.makine&&rules.avwapStop!=='off')throw Error('CZF-Makine’de #1 AVWAP yok. Klasik Backtest için AVWAP kâr stopunu kapat.');
    if(Number.isFinite(selection?.chosenUpper)&&selection.chosenUpper<=rules.chart)throw Error('Klasik Backtest için üst zaman grafik zamanından büyük olmalı. Seçimlerin değişmedi.');
