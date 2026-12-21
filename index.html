@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612210909">
+<meta name="pusula-release" content="202612210936">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -10525,9 +10525,9 @@ function* paintPineSteps(ctx,out,X){
 <script src="./watchlist-import.js?v=6"></script>
 <script src="./binance-liquidations.js?v=5"></script>
 <script src="./binance-depth-heatmap.js?v=5"></script>
-<script src="./czf-rule-matrix.js?v=5"></script>
-<script src="./czf-rule-builder.js?v=8"></script>
-<script src="./czf-mtf-row.js?v=25"></script>
+<script src="./czf-rule-matrix.js?v=6"></script>
+<script src="./czf-rule-builder.js?v=9"></script>
+<script src="./czf-mtf-row.js?v=26"></script>
 <script src="./bootstrap-4h.js?v=2"></script>
 <script src="./radar-backtest.js?v=4"></script>
 <script src="./avwap3x-universe.js?v=1"></script>
@@ -11571,10 +11571,9 @@ function haSeries(b) {
   });
   return o;
 }
-function computeCzfSignals(b) {
+function computeCzfSignals(b,cfg=state.indCfg.czf) {
   const n = b.length; if (n < 20) return { signals:[], pos:[], v1:[], v2:[], v3:[], rbb:[] };
   const c = b.map(x => x.c), h = b.map(x => x.h), l = b.map(x => x.l);
-  const cfg = state.indCfg.czf;
   const v1 = ema(c, cfg.ma1||17), v2 = ema(c, cfg.ma2||50), v3 = ema(c, cfg.ma3||100);
   const ar = rsiCalc(c, 14), arAvg = sma(ar.map(x=>x==null?50:x), 9);
   const pos = new Array(n).fill(0), signals = [];
@@ -43889,7 +43888,8 @@ export default {
       return;
     }
     if(bot==='CZF MTF'){
-      const wanted=readBotEngineConfig(bot).indicator;
+      const config=readBotEngineConfig(bot),wanted=config.indicator;
+      if(config.historyOnly){radarFormError('scNm','Bu gösterge geçmiş test içindir. Test Et için CZF MTF veya CZF-Makine seç.',exControl);return;}
       if(desktopBotOpen(bot).some(r=>(r.czfSignalSource==='s_czf_makine_sta')!==(wanted==='s_czf_makine_sta'))){
         radarFormError('scNm','Önce önceki göstergeyle açılan Test Et işlemlerinin kapanmasını bekle. Açık işlemler değişmedi.',exControl);return;
       }
@@ -44235,7 +44235,7 @@ export default {
 
   function botFormSnapshot(row) {
     const {controls,fields}=rowBotSettings(row);
-    return {row:controls.map(el=>el.value),...(row.dataset.radarBot==='CZF MTF'?{czfDefaultsVersion:2,pair:row.querySelector('.radar-czf-pair')?.dataset.selected||''}:{}),strategy:Object.fromEntries(fields.map(el=>[el.id,
+    return {row:controls.map(el=>el.value),...(row.dataset.radarBot==='CZF MTF'?{czfDefaultsVersion:2,czfScope:row._czfLastScope||'',pair:row.querySelector('.radar-czf-pair')?.dataset.selected||''}:{}),strategy:Object.fromEntries(fields.map(el=>[el.id,
       el.type==='checkbox'?el.checked:el.value]))};
   }
 
@@ -44251,13 +44251,13 @@ export default {
       const saved=snapshot.row?.[i];
       set(control,row.dataset.radarBot==='CZF MTF'&&snapshot.czfDefaultsVersion!==2&&control.matches('[data-czf-filter="cvd"]')&&saved==='2'?'0':saved);
     });
-    if(row.dataset.radarBot==='CZF MTF')row._czfSetPair?.(snapshot.pair||'');
+    if(row.dataset.radarBot==='CZF MTF'){row._czfSetPair?.(snapshot.pair||'');row._czfLastScope=snapshot.czfScope==='pair'?'pair':'';}
     fields.forEach(field=>set(field,snapshot.strategy?.[field.id]));
     row._czfReflectSource?.();
     if (row.dataset.radarBot==='AVWAP-3X') avwap3xgPreview();
     if (row.dataset.radarBot==='CZF MTF') {
       const mode=row.querySelector('#czfMtfRuleMode'),line=row.querySelector('#czfMtfRuleLine');
-      if(mode&&line)line.disabled=mode.value==='signal';
+      if(mode&&line)line.disabled=false;
     }
   }
 
@@ -44376,11 +44376,14 @@ export default {
       startStop:value('czfStartStop'),partialPct:value('czfPartialPct'),remainderStop:value('czfRemainderStop'),avwapStop:value('czfAvwapStop')
     });
   }
-  function readCzfMtfRules(host=document) {
+  function readCzfMtfRules(host=document,forHistory=false) {
     const api=window.PusulaCzfMtf;
-    const list=host.querySelector('.radar-row-list')?.value||'';
+    let list=host.querySelector('.radar-row-list')?.value||'';
+    const picked=host.querySelector('.radar-czf-pair')?.dataset.selected||'';
+    if(forHistory&&host._czfLastScope==='pair'&&picked)list='';
     const rawUpper=host.querySelector('.radar-row-upper')?.value;
-    const makine=host.querySelector('#czfMtfRuleIndicator')?.value==='s_czf_makine_sta';
+    const indicator=host.querySelector('#czfMtfRuleIndicator')?.value||'p_czf_vwap_mtf';
+    const makine=indicator==='s_czf_makine_sta',historyOnly=!makine&&indicator!=='p_czf_vwap_mtf';
     return {...api.settings({
       line:host.querySelector('#czfMtfRuleLine')?.value,
       mode:host.querySelector('#czfMtfRuleMode')?.value,quality:host.querySelector('#czfMtfRuleQuality')?.value
@@ -44391,8 +44394,8 @@ export default {
       scanLimit:host.querySelector('.radar-czf-scan-limit')?.value,cap:host.querySelector('.radar-czf-market-cap')?.value,positionLimit:host.querySelector('.radar-czf-position-limit')?.value,
       oiScorePercent:host.querySelector('[data-czf-filter="oi"]')?.value,
       filters:Object.fromEntries(api.scanMetrics.map(k=>[k,host.querySelector('[data-czf-filter="'+k+'"]')?.value]))
-    }),pair:list?'':host.querySelector('.radar-czf-pair')?.dataset.selected||'',list,chosenUpper:rawUpper?Number(rawUpper):null,
-      ...(makine?{indicator:'s_czf_makine_sta',makine:true,mode:'signal'}:{})};
+    }),pair:list?'':picked,list,indicator,historyOnly,chosenUpper:rawUpper?Number(rawUpper):null,
+      ...(makine?{makine:true,...(!forHistory?{mode:'signal'}:{})}:{})};
   }
   function mountCzfPairSearch(row,list,initial){
     const input=row.querySelector('.radar-czf-pair'), menu=row.querySelector('.radar-czf-suggestions');
@@ -44417,7 +44420,7 @@ export default {
         const button=document.createElement('button');
         button.type='button';button.className='sc-ai-perf-btn';button.textContent=s.slice(0,-2);
         button.addEventListener('click',()=>{
-          ++seq;row._czfSetPair(s);input.focus();
+          ++seq;row._czfSetPair(s);row._czfLastScope='pair';input.focus();
         });
         menu.append(button);
       }
@@ -44436,7 +44439,7 @@ export default {
       if(e.key==='Escape'){e.preventDefault();dismiss();input.focus();dismiss();}
       if(e.target===input&&e.key==='ArrowDown'&&!menu.hidden){e.preventDefault();menu.querySelector('button')?.focus();}
     });
-    list.addEventListener('change',dismiss);
+    list.addEventListener('change',()=>{row._czfLastScope='list';dismiss();});
     row._czfSetPair(initial);
   }
   function readBotEngineConfig(key) {
@@ -44500,7 +44503,8 @@ export default {
     if(!czfPhoneOnline()||mobileCzf||mobileCzfStarting||mobileCzfBusy||
       !row.querySelector('.radar-czf-pair')?.reportValidity()||
       !row.querySelector('.radar-czf-position-limit')?.reportValidity())return;
-    const wanted=readCzfMtfRules(row).indicator;
+    const config=readCzfMtfRules(row),wanted=config.indicator;
+    if(config.historyOnly){mobileCzfStatus('Bu gösterge geçmiş test içindir. Test Et için CZF MTF veya CZF-Makine seç.');return;}
     if(mobileCzfOpen().some(r=>(r.czfSignalSource==='s_czf_makine_sta')!==(wanted==='s_czf_makine_sta'))){
       mobileCzfStatus('Önce önceki göstergeyle açılan Test Et işlemlerinin kapanmasını bekle.');return;
     }
@@ -45485,21 +45489,41 @@ export default {
         const mode=box.querySelector('#czfMtfRuleMode'),line=box.querySelector('#czfMtfRuleLine');
         const source=box.querySelector('#czfMtfRuleIndicator'),legacy=box.querySelector('[data-czf-classic-signals]');
         const report=box.querySelector('[data-czf-rule-status]');
+        const matrix=window.PusulaCzfRuleMatrix;
+        const libraryStudies=()=>libItems().filter(it=>matrix.family(it)||['p_czf_vwap_mtf','s_czf_makine_sta'].includes(it.id));
+        const nativeSettings=()=>structuredClone(state.indCfg.czf||{});
+        const asStudy=(item,key,inputs,name)=>({
+          key,id:matrix.adapter(item)||item.id,name:name||item.name,code:item.code,compatV6:item.compatV6,
+          inputs:item.native==='czf'?nativeSettings():structuredClone(inputs??state.indicatorDefaults?.[item.id]?.inputs??{}),
+          ...(item.native==='czf'?{compute:computeCzfSignals}:{})
+        });
+        function refreshSource(){
+          const selected=source.value||'p_czf_vwap_mtf';
+          const choices=new Map([['p_czf_vwap_mtf','CZF MTF'],['s_czf_makine_sta','CZF-Makine']]);
+          for(const it of libraryStudies())if(!choices.has(it.id))choices.set(it.id,it.name+(matrix.adapter(it)?' · Geçmiş test':' · Uyumlu sinyal yok'));
+          if(selected&&!choices.has(selected))choices.set(selected,selected+' · artık listede yok');
+          const sig=JSON.stringify([...choices]);if(source.dataset.options===sig)return;
+          source.dataset.options=sig;source.replaceChildren(...[...choices].map(([k,v])=>new Option(v,k)));
+          source.value=selected;
+        }
         const reflect=()=>{
-          const makine=source.value==='s_czf_makine_sta';
-          legacy.hidden=makine;
-          line.disabled=makine||mode.value==='signal';
-          box.querySelector('[data-czf-avwap-stop]').hidden=makine;
+          refreshSource();
+          const makine=source.value==='s_czf_makine_sta',classic=source.value==='p_czf_vwap_mtf';
+          legacy.hidden=!classic;
+          line.disabled=false;
           box.querySelector('[data-czf-source-hint]').textContent=makine?
-            'CZF-Makine AL/SAT kullanılır. Üst zaman seçilirse son kapanmış CZF-Makine yönü girişe filtre olur. Bu kaynakta AVWAP yoktur.':
-            'Klasik CZF MTF kaynağı. Değişiklik yeni Test Et kurulumunda uygulanır.';
+            'CZF-Makine AL/SAT kullanılır. Test Et için üst zaman seçilirse kapanmış CZF-Makine yönü filtre olur.':
+            classic?'Klasik CZF MTF kaynağı. Değişiklik yeni Test Et kurulumunda uygulanır.':'Bu kaynak geçmiş testte kullanılabilir. Test Et kaynakları CZF MTF ve CZF-Makine olarak kalır.';
           section._czfMatrix?.paint();
         };
         section._czfReflectSource=reflect;
         const load=()=>{
           const strategy=((isPhoneUI()?readMobileCzfPrefs():null)||readDesktopBotPrefs()[key])?.strategy;
           const config=window.PusulaCzfMtf.settings({line:strategy?.czfMtfRuleLine,mode:strategy?.czfMtfRuleMode});
-          source.value=strategy?.czfMtfRuleIndicator==='s_czf_makine_sta'?'s_czf_makine_sta':'p_czf_vwap_mtf';
+          refreshSource();
+          const wanted=strategy?.czfMtfRuleIndicator||'p_czf_vwap_mtf';
+          if(![...source.options].some(o=>o.value===wanted))source.add(new Option(wanted+' · artık listede yok',wanted));
+          source.value=wanted;
           mode.value=config.mode;line.value=String(config.line);
           const stops=window.PusulaCzfMtf.stopSettings(strategy?.czfMtfBacktestStops);
           for(const [name,value] of Object.entries({czfStartStop:String(stops.startStop),czfPartialPct:String(stops.partialPct),czfRemainderStop:String(stops.remainderStop),czfAvwapStop:stops.avwapStop}))
@@ -45507,7 +45531,7 @@ export default {
           reflect();
         };
         const save=(reset=false)=>{
-          const config=reset?window.PusulaCzfMtf.settings():readCzfMtfRules(box);
+          const config=reset?window.PusulaCzfMtf.settings():readCzfMtfRules(box,true);
           if(isPhoneUI()){
             const ok=saveMobileCzfPrefs(section,{czfMtfRuleIndicator:config.indicator,czfMtfRuleMode:config.mode,czfMtfRuleLine:String(config.line),
               czfMtfBacktestStops:reset?window.PusulaCzfMtf.stopSettings():readCzfMtfBacktestStops(box)});
@@ -45524,23 +45548,25 @@ export default {
             report.textContent=reset?'İlk varsayılan kurallara dönüldü.':'Ayarlar kaydedildi.';
           }catch(_){report.textContent='Kurallar kaydedilemedi.';}
         };
+        load();
         window.PusulaCzfRuleBuilder?.mount(section,box,()=>{
-          const item=PINE_CATALOG.find(row=>row.id==='s_czf_makine_sta');
-          const makine=item?{key:item.id,id:item.id,name:item.name,code:item.code,compatV6:true,inputs:{}}:null;
-          if(source.value==='s_czf_makine_sta')return makine?[makine]:[];
-          const list=[];
+          const list=libraryStudies().map(it=>asStudy(it,it.id));
+          const ids=new Set(list.map(it=>it.key));
           for(const inst of state.lib.act){
-            if(!chartIndicatorVisible('pine:'+inst.uid))continue;
             const item=libraryItem(inst.id);
-            if(item&&item.id!=='s_czf_makine_sta')list.push({key:'pine:'+inst.uid,id:item.id,name:item.name||item.shortName||item.id,
-              code:item.code,compatV6:item.compatV6,inputs:structuredClone(inst.inputs||{})});
+            if(item&&(ids.has(item.id)||chartIndicatorVisible('pine:'+inst.uid)))
+              list.push(asStudy(item,'pine:'+inst.uid,inst.inputs,(item.name||item.shortName||item.id)+' · Grafik'));
           }
-          for(const item of nativeChartIndicators)if(nativeIndicatorVisible(item.key))
+          for(const item of nativeChartIndicators)if(item.key!=='czf'&&nativeIndicatorVisible(item.key))
             list.push({key:'native:'+item.key,id:'native:'+item.key,name:item.name});
-          for(const [i,item] of state.pine.entries())if(chartIndicatorVisible('legacy:'+i))
-            list.push({key:'legacy:'+i,id:'legacy:'+i,name:item.name||'Özel gösterge'});
+          for(const [i,item] of state.pine.entries())if(matrix.family(item)||chartIndicatorVisible('legacy:'+i))
+            list.push(asStudy(item,'legacy:'+i,item.inputs,item.name||'Özel gösterge'));
           return list;
-        },()=>getFavTfCatalog().map(t=>t.ms/60000),report);
+        },()=>getFavTfCatalog().map(t=>t.ms/60000),report,()=>{
+          const bot=readCzfMtfRules(section,true);
+          return {study:source.value,chart:Math.round(bot.chart*60),upper:Math.round((bot.chosenUpper||bot.upper)*60),
+            classicSource:source.value==='p_czf_vwap_mtf',historyOnly:bot.historyOnly,mode:bot.mode,line:bot.line};
+        });
         box.querySelector('[data-czf-rule-save]').addEventListener('click',()=>{
           report.textContent='';
           const matrixSaved=section._czfMatrix?.persist();
@@ -45551,11 +45577,11 @@ export default {
         box.querySelector('[data-czf-rule-reset]').addEventListener('click',()=>{section._czfMatrix?.persist(true);save(true);});
         mode.addEventListener('change',reflect);source.addEventListener('change',reflect);
         for(const input of box.querySelectorAll('input[name="czfPartialPct"]'))input.addEventListener('change',reflect);
-        load();
+        source.addEventListener('focus',refreshSource);
         rules.addEventListener('click',()=>{
           report.textContent='';
           box.hidden=!box.hidden;rules.setAttribute('aria-expanded',String(!box.hidden));
-          if(!box.hidden)section._czfMatrix?.paint();
+          if(!box.hidden){refreshSource();section._czfMatrix?.paint();}
         });
         btn.after(rules);
         section.querySelector('.radar-bot-head').after(box);
@@ -45619,7 +45645,11 @@ export default {
         $('#scBotSetupList').value=list.value;
         $('#scBotSetupTf').value=tf.value;
       });
-      if(czfMtf)section.addEventListener('change',()=>syncDesktopBotRows());
+      if(czfMtf){
+        const edited=e=>{if(e.target.matches('input,select'))section._restoredBotPrefs=true;};
+        section.addEventListener('input',edited);
+        section.addEventListener('change',e=>{edited(e);syncDesktopBotRows();});
+      }
       section.querySelector('.radar-bot-kur').addEventListener('click',()=>czfMtf&&isPhoneUI()?startMobileCzf(section):startDesktopBotFromRow(section));
       section.querySelector('.radar-bot-stop').addEventListener('click',()=>{
         if(czfMtf&&isPhoneUI()){stopMobileCzf();return;}
@@ -45647,7 +45677,7 @@ export default {
           const params=new URLSearchParams({symbol,interval:source.interval,startTime:String(from),
             endTime:String(to-1),limit:String((to-from)/source.step)});
           return binanceUsdMPublic('/klines?'+params,{signal,validate:Array.isArray});
-        },()=>({...readCzfMtfRules(section),...readCzfMtfBacktestStops(section)}),{universe:czfUniverse,ruleUniverse:czfRuleUniverse,aux:czfLoadAux});
+        },()=>({...readCzfMtfRules(section,true),...readCzfMtfBacktestStops(section)}),{universe:czfUniverse,ruleUniverse:czfRuleUniverse,aux:czfLoadAux});
         btn.addEventListener('click',()=>{
           const willOpen=panel.hidden;
           for (const [other,pref] of radarBotPanels) {

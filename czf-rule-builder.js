@@ -14,7 +14,7 @@ function candlePages(minutes,from,to,warm=120,stopFrame=0){
  return [...groups.values()];
 }
 function format(n){return Number(n).toLocaleString('tr-TR',{maximumFractionDigits:2})}
-function mount(host,box,getStudies,getFavorites,status){
+function mount(host,box,getStudies,getFavorites,status,getBotSelection){
  const section=document.createElement('div');
  section.className='czf-matrix-box';
  section.innerHTML='<div class="czf-matrix-controls"><label>Grafik göstergesi<select class="sel" data-cm="study"></select></label>'+
@@ -31,58 +31,57 @@ function mount(host,box,getStudies,getFavorites,status){
  const options=(el,rows,wanted)=>{
   const current=wanted??el.value;
   el.replaceChildren(...rows.map(([value,name,disabled])=>{const o=new Option(name,String(value));o.disabled=Boolean(disabled);return o;}));
-  if(rows.some(r=>String(r[0])===current&&!r[2]))el.value=current;
+  if(current&& !rows.some(r=>String(r[0])===current))el.add(new Option(current+' · artık listede yok',current));
+  if([...el.options].some(o=>o.value===current))el.value=current;
  };
  let studies=[],favorites=[],saved=null;
- const source=box.querySelector('#czfMtfRuleIndicator');
- let localKey=null,makine=false;
- function sourcePrefs(){
-  makine=source?.value==='s_czf_makine_sta';
-  const key=makine?'pc-czf-makine-matrix-pref-v1':'pc-czf-matrix-pref-v1';
-  if(localKey===key)return false;
-  localKey=key;saved=null;
-  for(const f of Object.values(fields))f.selectedIndex=-1;
-  try{const v=JSON.parse(window.localStorage.getItem(localKey)||'null');if(v&&typeof v==='object')saved=v;}catch(_){}
-  return true;
- }
+ const source=box.querySelector('#czfMtfRuleIndicator'),localKey='pc-czf-independent-rules-v2';
+ try{
+  const legacyKey=source?.value==='s_czf_makine_sta'?'pc-czf-makine-matrix-pref-v1':'pc-czf-matrix-pref-v1';
+  const v=JSON.parse(window.localStorage.getItem(localKey)??window.localStorage.getItem(legacyKey)??'null');
+  if(v&&typeof v==='object')saved=v;
+ }catch(_){}
  function paint(restore=false){
-  if(sourcePrefs())restore=true;
   studies=getStudies();favorites=matrix.times(getFavorites());
   const old=restore?saved:null;
   const byKey=k=>studies.find(x=>x.key===k);
-  const rows=studies.map(x=>[x.key,x.name+(matrix.kind(x.id)?'':' · bu motora bağlı değil'),!matrix.kind(x.id)]);
-  options(fields.study,[['','Seçiniz'],...rows,['__classic',makine?'Klasik CZF-Makine':'Klasik CZF MTF']],old?.study);
-  const state=fields.study.value,hasStudy=Boolean(byKey(state));
+  const rows=studies.map(x=>[x.key,x.name+(matrix.kind(x.id)?'':' · uyumlu sinyal bulunamadı')]);
+  options(fields.study,[['','Seçiniz (bot göstergesi)'],...rows,['__classic','Klasik Backtest']],old?.study);
+  const state=fields.study.value;
   options(fields.chart,[['','Seçiniz'],...favorites.map(n=>[n,label(n)])],old?.chart);
-  options(fields.entry,matrix.options(byKey(state)?.id,'entry'),old?.entry);
-  options(fields.exit,matrix.options(byKey(state)?.id,'exit'),old?.exit);
+  options(fields.entry,[['','Gösterge varsayılanı'],...matrix.optionCatalog(byKey(state)?.id,'entry')],old?.entry);
+  options(fields.exit,[['','Gösterge varsayılanı'],...matrix.optionCatalog(byKey(state)?.id,'exit')],old?.exit);
   options(fields.upperStudy,[['','Üst koşul yok'],...rows],old?.upperStudy);
   const top=fields.upperStudy.value;
   const upperTimes=favorites;
   options(fields.upper,[['','Seçiniz'],...upperTimes.map(n=>[n,label(n)])],old?.upperDraft??old?.upper);
-  options(fields.condition,top?matrix.options(byKey(top)?.id,'upper'):[['none','Yok']],old?.condition);
-  const classic=state==='__classic';
-  legacy.hidden=makine||!classic&&(hasStudy||Boolean(fields.chart.value||top||fields.upper.value));
-  for(const k of ['chart','upperStudy','upper'])fields[k].disabled=classic||((k==='chart'||k==='upper')&&!favorites.length);
-  fields.entry.disabled=fields.exit.disabled=!hasStudy;
-  fields.condition.disabled=classic||!top;
-  hint.textContent=classic?'Klasik seçim ve kayıtlar korunur.':!favorites.length?'Önce desteklenen bir zaman dilimini favorilere ekle.':
-   'Gösterge ve zaman ayrı seçilir. Üst koşul için büyük ve uyumlu bir zaman seç. Oto Test yalnız seçtiğin kuralı çalıştırır; açık Test Et işlemleri değişmez.';
+  options(fields.condition,[['','Gösterge varsayılanı'],...matrix.optionCatalog(byKey(top)?.id,'upper')],old?.condition==='none'?'':old?.condition);
+  const bot=getBotSelection?.();
+  if(getBotSelection)legacy.hidden=!bot?.classicSource;
+  hint.textContent=state==='__classic'?'Klasik Backtest seçili; diğer kutulardaki seçimler korunur. Oto Test için bir grafik göstergesi seç.':
+   'Kutular bağımsızdır. Boş gösterge veya zaman için bot kartı kullanılır. Üst filtre için üst gösterge seç. Uyumsuz seçimler değiştirilmez; test nedenini gösterir.';
  }
- function selections(){
+ function selections({fallback=false}={}){
   paint();
-  const s=fields.study.value,active=s!=='__classic'&&Boolean(s||fields.chart.value||fields.upperStudy.value||fields.upper.value);
-  return {studies,favorites,plan:active?{study:s,chart:Number(fields.chart.value),entry:fields.entry.value,exit:fields.exit.value,
-   upperStudy:fields.upperStudy.value,upper:fields.upperStudy.value?Number(fields.upper.value):null,condition:fields.condition.value}:null};
+  const draft=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value]));
+  const bot=getBotSelection?.(),byKey=k=>studies.find(x=>x.key===k)?.id;
+  const active=draft.study!=='__classic'&&(Object.values(draft).some(Boolean)||(fallback||bot?.historyOnly)&&Boolean(bot?.study));
+  const study=draft.study||bot?.study||'',upperStudy=draft.upperStudy;
+  const chart=Number(draft.chart||bot?.chart||0),upper=upperStudy?Number(draft.upper||bot?.upper||0):null;
+  const pick=(key,id,role)=>draft[key]||matrix.options(id,role)[0]?.[0]||'';
+  const legacyEntry=!draft.study&&bot?.classicSource?(bot.mode==='signal'?'signal':(bot.mode==='line'?'birth':'both')+(bot.line||2)):'';
+  return {studies,favorites:matrix.times([...favorites,...(bot?[bot.chart,bot.upper]:[])]),draft,
+   plan:active?{study,chart,entry:draft.entry||legacyEntry||pick('entry',byKey(study),'entry'),exit:pick('exit',byKey(study),'exit'),
+   upperStudy,upper,condition:upperStudy?pick('condition',byKey(upperStudy),'upper'):'none'}:null};
  }
  function persist(reset=false){
-  const x=selections();if(x.plan&&!reset&&!matrix.valid(x.plan,x.studies,x.favorites)){status.textContent='Gösterge, grafik zamanı ve fonksiyonları seç; üst zaman grafik zamanından büyük ve onun katı olmalı.';return true;}
+  const x=selections();
   try{
-   saved=reset?null:!x.plan?(fields.study.value==='__classic'?{study:'__classic'}:null):{...Object.fromEntries(Object.entries(x.plan).map(([k,v])=>[k,String(v??'')])),upperDraft:fields.upper.value};
-   if(!saved)window.localStorage.removeItem(localKey);else window.localStorage.setItem(localKey,JSON.stringify(saved));
+   saved=reset?{}:x.draft;
+   window.localStorage.setItem(localKey,JSON.stringify(saved));
    if(reset)for(const field of Object.values(fields))field.value='';
-   paint(!reset);return Boolean(x.plan)&&!reset;
-  }catch(_){status.textContent='Kural bu cihazda kaydedilemedi.';return Boolean(x.plan);}
+   paint(!reset);return !reset;
+  }catch(_){status.textContent='Kural bu cihazda kaydedilemedi.';return true;}
  }
  Object.values(fields).forEach(x=>{x.addEventListener('change',()=>paint());x.addEventListener('focus',()=>paint());});
  paint(true);
@@ -144,13 +143,13 @@ async function execute({config,load,universe,pair,list,from,to,size,limit,signal
  const {plan,favorites,studies}=config;
  const api=window.PusulaCzfMtf,scan=api?.scanSettings(rules),hard=api?.activeFilters(rules)||[],threshold=api?.qualityThreshold(rules)||0;
  if(scan?.cap)throw Error('Geçmiş piyasa değeri sıralaması doğrulanamıyor. Test için Piyasa Değeri filtresini kapat.');
- if(!matrix.valid(plan,studies,favorites))throw Error('Kurallar bölümünde geçerli gösterge, zaman ve fonksiyonları seç.');
+ if(!matrix.valid(plan,studies,favorites))throw Error('Kurallar bölümünde gösterge, zaman veya fonksiyon uyumsuz. Seçimlerin değiştirilmedi; varsa üst zaman grafik zamanından büyük ve onun katı olmalı.');
  const byKey=new Map(studies.map(x=>[x.key,x])),agenda=new Map();
  const study=byKey.get(plan.study),upperStudy=plan.upper?byKey.get(plan.upperStudy):null;
  const stop=api?.stopSettings(rules),usesStop=api?.usesStops(rules)||false;
  const upperStop=stop?.avwapStop.startsWith('upper'),chartStop=stop?.avwapStop.startsWith('chart');
- if(chartStop&&matrix.kind(study.id)!=='czf')throw Error('Grafik #1 AVWAP kâr stopu için grafik göstergesi AVWAP desteklemeli.');
- if(upperStop&&matrix.kind(upperStudy?.id)!=='czf')throw Error('Üst #1 AVWAP kâr stopu için Kurallar’da AVWAP destekleyen üst gösterge ve üst zaman seç.');
+ if(chartStop&&!matrix.hasAvwap(study.id))throw Error('Grafik #1 AVWAP kâr stopu için grafik göstergesi AVWAP desteklemeli.');
+ if(upperStop&&!matrix.hasAvwap(upperStudy?.id))throw Error('Üst #1 AVWAP kâr stopu için Kurallar’da AVWAP destekleyen üst gösterge ve üst zaman seç.');
  const mins=[...new Set([plan.chart,...(upperStudy?[plan.upper]:[])])];
  const warm=[study,upperStudy].some(st=>matrix.kind(st?.id)==='makine')?300:120;
  const groups=candlePages(mins,from,to,warm,usesStop?plan.chart:0);

@@ -2034,9 +2034,11 @@ def radar_stop_and_clear_safety(browser):
     expect(mtf.locator("#czfMtfRuleIndicator")).to_have_value("p_czf_vwap_mtf")
     expect(mtf.locator("#czfMtfRuleLine")).to_have_value("2")
     mtf.locator("#czfMtfRuleMode").select_option("signal")
-    expect(mtf.locator("#czfMtfRuleLine")).to_be_disabled()
-    mtf.locator("#czfMtfRuleMode").select_option("line")
+    expect(mtf.locator("#czfMtfRuleLine")).to_be_enabled()
     mtf.locator("#czfMtfRuleLine").select_option("1")
+    expect(mtf.locator("#czfMtfRuleMode")).to_have_value("signal")
+    mtf.locator("#czfMtfRuleMode").select_option("line")
+    expect(mtf.locator("#czfMtfRuleLine")).to_have_value("1")
     for name,value in (("czfStartStop","0"),("czfPartialPct","0"),("czfRemainderStop","2"),("czfAvwapStop","off")):
         expect(mtf.locator(f'input[name="{name}"][value="{value}"]')).to_be_checked()
     for name,value in (("czfStartStop","10"),("czfPartialPct","75"),("czfRemainderStop","5"),("czfAvwapStop","upper10")):
