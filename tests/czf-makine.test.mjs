@@ -168,7 +168,7 @@ test('AVWAP stop uses graph or confirmed upper line after the chosen profit trig
 test('every built-in CZF or MTF Pine study runs its actual signal calculation',async()=>{
  const raw=bars.map(b=>[b.t,b.o,b.h,b.l,b.c,b.v,b.closeTime-1]);
  const studies=catalog.filter(matrix.family);
- assert.deepEqual(Array.from(studies,x=>x.id).sort(),['n_arsi','p_czf_makine_rbb_vwap','p_czf_vwap_fib','p_czf_vwap_mtf','p_rsi_pro_arsi_mtf','s_czf_makine_rbb_vwap','s_czf_makine_sta'].sort());
+ assert.deepEqual(Array.from(studies,x=>x.id).sort(),['n_arsi','p_czf_liq','p_czf_makine_rbb_vwap','p_czf_vwap_fib','p_czf_vwap_mtf','p_rsi_pro_arsi_mtf','s_czf_makine_rbb_vwap','s_czf_makine_sta'].sort());
  for(const item of studies){
   assert.equal(matrix.adapter(item),item.id);
   const seq=await matrix.study(raw,item,30,pine,'BTCUSDT',new Map());

@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import test from 'node:test';
+const s=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8').match(/<script id="pineEngineSource">([\s\S]*?)<\/script>/)[1];
+const cx=vm.createContext({performance,setTimeout}); vm.runInContext(s,cx);
+const item=cx.PINE_CATALOG.find(x=>x.id==='p_czf_liq');
+assert.equal(item.name,'CZF-LIQ');
+const code=item.code;
+const vec=Array.from({length:34},()=>[100,110,90,100]);
+vec.push([99,105,97,101],[101,102,85,95],[95,96,84,94],[94,106,93,103],[103,106,101,105],[105,107,104,106],[106,109,105,108]);
+const run=(rows,lastConfirmed=true)=>cx.PusulaPine.run(code,rows.map(([o,h,l,c],i)=>({t:i*1800000,closeTime:(i+1)*1800000,confirmed:lastConfirmed||i!==rows.length-1,o,h,l,c,v:100})),{tf:'30',sym:'BINANCE:BTCUSDT.P',compatV6:true,lastConfirmed});
+const plain=x=>JSON.parse(JSON.stringify(x));
+const mirror=rows=>rows.map(([o,h,l,c])=>[200-o,200-l,200-h,200-c]);
+for(const [rows,title] of [[vec,'Long'],[mirror(vec),'Short']])test('CZF-LIQ '+title+' needs the first strict confirmed close outside its zone',()=>{
+ const out=run(rows);assert.equal(out.err,null);
+ const events=plain(out.alertConds.map(a=>[a.title,a.bars]));
+ assert.deepEqual(events,title==='Long'?[['Long',[39]],['Short',[]]]:[['Long',[]],['Short',[39]]]);
+ assert.equal(out.shapes.length,1);assert.equal(out.boxes.length,1);
+ assert.equal(out.boxes[0].left,34);assert.equal(out.boxes[0].right,39);
+ const wickAndEqual=run(rows.slice(0,39));
+ assert.equal(wickAndEqual.shapes.length,0);assert.equal(wickAndEqual.boxes.length,1);
+ const open=run(rows.slice(0,40),false);assert.equal(open.shapes.length,0);
+});

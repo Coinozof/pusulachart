@@ -1,7 +1,7 @@
 (function(root,make){const a=make();if(typeof module==='object'&&module.exports)module.exports=a;else root.PusulaCzfRuleMatrix=a})(globalThis,function(){
 'use strict';
 const fixed={
- s_czf_makine_sta:'makine',p_czf_vwap_mtf:'czf',p_czf_makine_rbb_vwap:'czf',p_czf_vwap_fib:'czf',p_sqzmom_lb:'zero',
+ p_czf_liq:'liq',s_czf_makine_sta:'makine',p_czf_vwap_mtf:'czf',p_czf_makine_rbb_vwap:'czf',p_czf_vwap_fib:'czf',p_sqzmom_lb:'zero',
  t_alphatrend:'alpha',p_rsi_pro:'rsi',p_rsi_pro_arsi_mtf:'arsi',n_arsi:'arsiSade',n_czf:'nativeCzf',s_czf_makine_rbb_vwap:'czfStrategy'
 };
 const catalog={
@@ -13,6 +13,7 @@ const catalog={
  arsi:{entry:[['signal','ARSI / ortalama kesişimi']],exit:[['opposite','Ters ARSI kesişimi']],upper:[['sign','ARSI ortalamanın yönünde'],['signal','Son kapanan ARSI kesişimi']]}
 };
 catalog.arsiSade=catalog.arsi;
+catalog.liq=catalog.makine;
 catalog.nativeCzf=catalog.makine;
 catalog.czfStrategy={...catalog.czf,upper:[...catalog.czf.upper,['sign','Son kapanan AL / SAT yönü']]};
 function kind(id){return Object.hasOwn(fixed,id)?fixed[id]:null}
@@ -126,6 +127,16 @@ function classify(out,id,b){
    if(shape.title==='Ek gösterge · Long flip işareti'&&shape.text==='AL')seq[shape.barIndex].buy=true;
    if(shape.title==='Ek gösterge · Short flip işareti'&&shape.text==='SAT')seq[shape.barIndex].sell=true;
   }
+  return seq;
+ }
+ if(k==='liq'){
+  for(const [j,name]of ['Long','Short'].entries()){
+   const signal=out.alertConds?.find(x=>x.title===name);
+   if(!Array.isArray(signal?.bars))throw Error('CZF-LIQ sinyali bulunamadı: '+name);
+   for(const i of signal.bars)if(Number.isInteger(i)&&seq[i])seq[i][j===0?'buy':'sell']=true;
+  }
+  let dir=0;
+  for(const v of seq){if(v.buy!==v.sell)dir=v.buy?1:-1;v.dir=dir;}
   return seq;
  }
  if(k==='arsiSade'){
