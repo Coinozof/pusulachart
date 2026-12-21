@@ -7,6 +7,7 @@ from playwright.sync_api import expect, sync_playwright
 
 URL = os.environ["PUSULA_TEST_URL"]
 raw = json.loads((Path(__file__).resolve().parents[1] / "czf-btc-30m-dec20.json").read_text())
+raw["bars"] = raw["bars"][:90]  # keep the known candidate and confirmation in the phone viewport
 hour = 3600000
 offset = (int(time()*1000) - raw["start"] - (len(raw["bars"])+2)*raw["step"]) // hour * hour
 rows = []
@@ -28,16 +29,23 @@ with sync_playwright() as p:
         page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
         page.route("**/fapi/v1/klines?**",lambda r:r.fulfill(json=rows,headers={"access-control-allow-origin":"*"}))
         page.route_web_socket("**/*",lambda ws:None)
-        page.goto(URL+"?symbol=BTCUSDT.P&tf=30d&indicator=p_czf_liq",wait_until="load")
+        page.goto(URL+"?symbol=BTCUSDT.P&tf=30d",wait_until="load")
         expect(page.locator("#cv")).to_be_visible()
-        page.wait_for_function("typeof state!=='undefined' && state.lib.act.some(a=>a.id==='p_czf_liq')")
         page.locator("#openIndModalBtn").evaluate("el=>el.click()")
-        page.locator("#libQ").fill("CZF Dönüş")
+        search=page.locator("#libQ")
+        search.fill("CZF-LIQ")
+        liq=page.locator('#libMain .lib-row[data-id="p_czf_liq"] .lib-nm')
+        expect(liq).to_be_visible()
+        liq.click()
+        expect(liq).to_have_attribute("aria-pressed","true")
+        search.fill("CZF Dönüş")
         entry=page.locator('#libMain .lib-row[data-id="p_czf_donus"] .lib-nm')
-        expect(entry).to_have_count(1)
+        expect(entry).to_be_visible()
         entry.click()
+        expect(entry).to_have_attribute("aria-pressed","true")
+        search.fill("CZF-LIQ")
+        expect(liq).to_have_attribute("aria-pressed","true")
         page.locator("#libClose").click()
-        page.wait_for_function("state.lib.act.some(a=>a.id==='p_czf_donus') && state.lib.act.some(a=>a.id==='p_czf_liq')")
         page.wait_for_function("reversalDrawn.has('ADAY') && (reversalDrawn.has('LONG ONAY') || reversalDrawn.has('SHORT ONAY'))")
         print(f"CZF Dönüş: kütüphane, aday ve onay çizimi {width}px",flush=True)
         page.close()
