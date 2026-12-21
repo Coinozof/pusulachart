@@ -183,18 +183,19 @@ function rankedAt(items,limit){
 }
 function stopSettings(raw={}){
  const pct=Number(raw?.startStop),part=Number(raw?.partialPct);
- return {startStop:[2,3,4,5,10].includes(pct)?pct:0,partialPct:[25,50,75].includes(part)?part:0,remainderStop:[3,5].includes(Number(raw?.remainderStop))?Number(raw?.remainderStop):2,
+ return {startStop:[2,3,4,5,10].includes(pct)?pct:0,partialPct:[25,50,75].includes(part)?part:0,remainderStop:raw?.remainderStop!=null&&String(raw.remainderStop).trim()!==''&&[0,2,3,5].includes(Number(raw.remainderStop))?Number(raw.remainderStop):2,
   avwapStop:['chart5','chart10','upper5','upper10'].includes(raw?.avwapStop)?raw.avwapStop:'off'};
 }
 function usesStops(raw){const r=stopSettings(raw);return Boolean(r.startStop||r.partialPct||r.avwapStop!=='off');}
+const effectiveRemainderStop=r=>{const n=Math.min(r.startStop||Infinity,r.remainderStop||Infinity);return Number.isFinite(n)?n:0;};
 const stagePnl=(p,price,size,fee,fraction)=>size*fraction*(p.side*(price/p.price-1)-fee*(1+price/p.price));
 function stopReplayBar(p,b,r,size,fee,step){
  const {side,price}=p,worst=side===1?b.l:b.h,best=side===1?b.h:b.l;
  const stopHit=x=>side*(worst-x)<=Math.abs(price)*1e-12;
  const gapStop=x=>side*(b.o-x)<0?b.o:x;
- const nextStop=Math.min(r.startStop||Infinity,r.remainderStop);
+ const nextStop=effectiveRemainderStop(r);
  const prevPct=p.partial?nextStop:r.startStop;
- const reason=p.partial?'Kalan pozisyon stopu: girişten %'+prevPct:'Başlangıç stopu: %'+prevPct;
+ const reason=p.partial&&r.remainderStop?'Kalan pozisyon stopu: girişten %'+prevPct:'Başlangıç stopu: %'+prevPct;
  if(prevPct){
   const stop=price*(1-side*prevPct/100);
   if(stopHit(stop))return {price:gapStop(stop),at:b.t+step,reason};
@@ -209,7 +210,7 @@ function stopReplayBar(p,b,r,size,fee,step){
    const stop=price*(1-side*nextStop/100);
    // If ordering within this candle is unknown, don't assume the remaining
    // position escaped its newly armed stop. An already-active stop wins first.
-   if(stopHit(stop))return {price:stop,at:b.t+step,reason:'Kalan pozisyon stopu: girişten %'+nextStop};
+   if(nextStop&&stopHit(stop))return {price:stop,at:b.t+step,reason:'Kalan pozisyon stopu: girişten %'+nextStop};
   }
  }
  return null;
@@ -598,6 +599,6 @@ async function signal12(raw,end,opts){
  return {side:entry?.side||0,rule:entry?.rule||null,line:entry?.line||null,qualityScore:score??null,entryWhy:reason,signalAt:history.at(-1)?.t,fourHistory:history};
 }
 
-return {chartOptions,upperOptions,frameLabel,candleSpec,timeframe,warmup,pairMatches,scanMetrics,defaultPositionLimit,scanSettings,activeFilters,scanRatio,selectionScores,ruleMarketFrames,rankedAt,combinedReports,stopSettings,usesStops,stopReplayBar,avwapExit,stagePnl,replayStops,autoStopVariants,autoReplay,replayUniverse,prepareBacktest,normalize,H,WARM,backtest,direction,validate,testFrames,latestSignal,liveSignal,WARM12,backtest12,signal12,entryRule,exitRule,pendingExit,test12Frames,tradeRisk,tradeAlert,qualityWeights,maxQuality,qualityScore,qualityThreshold,entryStatus,settings};
+return {chartOptions,upperOptions,frameLabel,candleSpec,timeframe,warmup,pairMatches,scanMetrics,defaultPositionLimit,scanSettings,activeFilters,scanRatio,selectionScores,ruleMarketFrames,rankedAt,combinedReports,stopSettings,usesStops,effectiveRemainderStop,stopReplayBar,avwapExit,stagePnl,replayStops,autoStopVariants,autoReplay,replayUniverse,prepareBacktest,normalize,H,WARM,backtest,direction,validate,testFrames,latestSignal,liveSignal,WARM12,backtest12,signal12,entryRule,exitRule,pendingExit,test12Frames,tradeRisk,tradeAlert,qualityWeights,maxQuality,qualityScore,qualityThreshold,entryStatus,settings};
 });
 

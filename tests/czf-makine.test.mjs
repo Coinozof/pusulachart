@@ -187,3 +187,25 @@ test('independent function menus retain alternate values without pretending unsu
  assert.ok(!matrix.options('n_arsi','upper').some(([key])=>key==='visible3'));
  assert.ok(matrix.hasAvwap('s_czf_makine_rbb_vwap'));
 });
+
+test('remaining stop Off prevents a new stop but retains the existing protection',()=>{
+ const noNew=riskReplay({rules:{partialPct:50,remainderStop:'0'},last:{h:105,l:97,c:99}});
+ assert.equal(api.stopSettings({remainderStop:'0'}).remainderStop,0);
+ assert.equal(api.stopSettings({remainderStop:null}).remainderStop,2);
+ assert.equal(api.stopSettings({}).remainderStop,2);
+ assert.equal(noNew.trades[0].partial.pct,50);
+ assert.match(noNew.trades[0].reason,/Ters sinyal/);
+
+ const H=3600000,opts=api.stopSettings({partialPct:50,remainderStop:0,startStop:4});
+ const p={side:1,price:100,remaining:1,peak:0};
+ assert.equal(api.stopReplayBar(p,{t:0,o:100,h:103,l:98,c:101},opts,100,0,H),null);
+ assert.equal(p.remaining,.5);
+ const hit=api.stopReplayBar(p,{t:H,o:99,h:100,l:95,c:98},opts,100,0,H);
+ assert.equal(hit.price,96);
+
+ const q={side:-1,price:100,remaining:1,peak:0};
+ const off=api.stopSettings({partialPct:50,remainderStop:0});
+ assert.equal(api.stopReplayBar(q,{t:0,o:100,h:106,l:97,c:102},off,100,0,H),null);
+ assert.equal(q.remaining,.5);
+ assert.equal(api.stopReplayBar(q,{t:H,o:102,h:109,l:100,c:107},off,100,0,H),null);
+});
