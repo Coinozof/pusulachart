@@ -133,7 +133,10 @@ function mount(host,load,getRules,market){
     if(api.activeFilters(rules).length)filters.push('Filtre limiti '+rules.scanLimit);
     const stops=[];
     if(rules.startStop)stops.push('Başlangıç stopu %'+rules.startStop);
-    if(rules.partialPct)stops.push('+%2 kârda %'+rules.partialPct+' kapat · kalan stop %'+Math.min(rules.startStop||Infinity,rules.remainderStop));
+    if(rules.partialPct){
+     const remaining=api.effectiveRemainderStop(rules);
+     stops.push('+%2 kârda %'+rules.partialPct+' kapat · '+(rules.remainderStop?'kalan stop %'+remaining:remaining?'ek stop kapalı; başlangıç stopu %'+remaining+' kalır':'kalan stop kapalı'));
+    }
     if(rules.avwapStop!=='off')stops.push((rules.avwapStop.startsWith('upper')?'Üst zaman':'Grafik zaman')+' #1 AVWAP stopu +%'+(rules.avwapStop.endsWith('10')?10:5));
     const info=result.coverage+'/'+result.total+' parite · '+result.rows.length+' kural · '+(filters.length?'Açık: '+filters.join(', '):'Ek filtre kapalı')+' · İşlem sınırı '+rules.positionLimit+' · '+(stops.length?stops.join(', '):'Ek stop/kâr kuralı kapalı')+' · Gerçek emir yok.';
     lastAutoKey=key;
