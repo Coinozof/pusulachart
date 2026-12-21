@@ -107,7 +107,7 @@ function scanSettings(raw={}){
  const limits=[25,50,75,100],count=Number(raw?.scanLimit);
  const max=Number(raw?.positionLimit);
  const oi=Number(raw?.oiScorePercent),oiScorePercent=[1,3,5,10].includes(oi)?oi:0;
- return {positionLimit:Number.isSafeInteger(max)&&max>=1&&max<=1000?max:defaultPositionLimit,scanLimit:limits.includes(count)?count:100,cap:[80,160,240].includes(Number(raw?.cap))?Number(raw.cap):0,oiScorePercent,filters:Object.fromEntries(scanMetrics.map(key=>{
+ return {positionLimit:Number.isSafeInteger(max)&&max>=1&&max<=1000?max:defaultPositionLimit,scanLimit:raw.scanLimit===0||raw.scanLimit==='0'?0:limits.includes(count)?count:100,cap:[80,160,240].includes(Number(raw?.cap))?Number(raw.cap):0,oiScorePercent,filters:Object.fromEntries(scanMetrics.map(key=>{
   const n=Number(raw?.filters?.[key]);return [key,key==='oi'?oiScorePercent:[2,3,5,10].includes(n)?n:0];
  }))};
 }
@@ -179,7 +179,7 @@ function ruleMarketFrames(bars,minutes,rules,aux,pair){
  }));
 }
 function rankedAt(items,limit){
- return items.filter(x=>Number.isFinite(x.score)).sort((a,b)=>b.score-a.score||a.pair.localeCompare(b.pair)).slice(0,limit);
+ return items.filter(x=>Number.isFinite(x.score)).sort((a,b)=>b.score-a.score||a.pair.localeCompare(b.pair)).slice(0,limit===0?undefined:limit);
 }
 function stopSettings(raw={}){
  const pct=Number(raw?.startStop),part=Number(raw?.partialPct);
@@ -387,7 +387,7 @@ function entryStatus(prev,now,rules){
  if(!now||!prev)return {reason:'Mum geçmişi eksik'};
  const entry=entryRule(prev,now,rules);
  if(!entry){
-  if(!now.lo3&&!now.hi3)return {reason:rules?.makine?'Üst zaman yönü henüz yok':'Üst zaman çizgisi görünmüyor'};
+  if(!rules?.upperOff&&!now.lo3&&!now.hi3)return {reason:rules?.makine?'Üst zaman yönü henüz yok':'Üst zaman çizgisi görünmüyor'};
   return {reason:rules?.makine?'Uygun CZF-Makine AL/SAT sinyali yok':'Uygun AL/SAT veya yeni AVWAP sinyali yok'};
  }
  const score=qualityScore(now,rules,entry.side);
@@ -395,8 +395,8 @@ function entryStatus(prev,now,rules){
 }
 function settings(raw={}){
  const line=Number(raw?.line);
- return {indicator:'p_czf_vwap_mtf',line:[1,2,3].includes(line)?line:2,
-  mode:['both','signal','line'].includes(raw?.mode)?raw.mode:'both',quality:qualityThreshold(raw)};
+ return {indicator:'p_czf_vwap_mtf',line:[1,2,3].includes(line)||raw?.line==='0'||raw?.line===0?line:2,
+  mode:['both','signal','line','none'].includes(raw?.mode)?raw.mode:'both',quality:qualityThreshold(raw)};
 }
 function visible(frame,side,line){
  const values=side===1?frame?.lows:frame?.highs;
@@ -511,10 +511,12 @@ async function indicatorHistory(bars,{pine,code,pair,signal,rules,aux}){
 }
 function entryRule(prev,now,opts){
  if(!prev||!now)return null;
- const {line}=settings(opts),mode=opts?.makine?'signal':settings(opts).mode;
+ const {line,mode:configured}=settings(opts);
+ if(configured==='none')return null;
+ const mode=opts?.makine?'signal':configured;
  const rule=(side,signal)=>mode!=='line'&&signal?'signal':
-   mode!=='signal'&&visible(now,side,line)&&!visible(prev,side,line)?'line':null;
- const long=now.lo3&&rule(1,now.buy),short=now.hi3&&rule(-1,now.sell);
+   line&&mode!=='signal'&&visible(now,side,line)&&!visible(prev,side,line)?'line':null;
+ const long=(opts?.upperOff||now.lo3)&&rule(1,now.buy),short=(opts?.upperOff||now.hi3)&&rule(-1,now.sell);
  // Same-side overlaps choose the explicit AL/SAT path; opposing entries skip.
  const side=long&&!short?1:short&&!long?-1:0;
  if(!side)return null;

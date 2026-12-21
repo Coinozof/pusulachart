@@ -28,6 +28,7 @@ function mount(host,box,getStudies,getFavorites,status,getBotSelection){
  const legacy=box.querySelector('[data-czf-classic-signals]')||box.querySelector('.radar-backtest-form');
  legacy.before(section);
  const label=n=>n>=60?format(n/60)+' sa':n+' dk';
+ const off='__off', offRow=[off,'Seçiniz'];
  const options=(el,rows,wanted)=>{
   const current=wanted??el.value;
   el.replaceChildren(...rows.map(([value,name,disabled])=>{const o=new Option(name,String(value));o.disabled=Boolean(disabled);return o;}));
@@ -46,33 +47,38 @@ function mount(host,box,getStudies,getFavorites,status,getBotSelection){
   const old=restore?saved:null;
   const byKey=k=>studies.find(x=>x.key===k);
   const rows=studies.map(x=>[x.key,x.name+(matrix.kind(x.id)?'':' · uyumlu sinyal bulunamadı')]);
-  options(fields.study,[['','Seçiniz (bot göstergesi)'],...rows,['__classic','Klasik Backtest']],old?.study);
+  options(fields.study,[['','Bot göstergesini kullan'],offRow,...rows,['__classic','Klasik Backtest']],old?.study);
   const state=fields.study.value;
-  options(fields.chart,[['','Seçiniz'],...favorites.map(n=>[n,label(n)])],old?.chart);
-  options(fields.entry,[['','Gösterge varsayılanı'],...matrix.optionCatalog(byKey(state)?.id,'entry')],old?.entry);
-  options(fields.exit,[['','Gösterge varsayılanı'],...matrix.optionCatalog(byKey(state)?.id,'exit')],old?.exit);
-  options(fields.upperStudy,[['','Üst koşul yok'],...rows],old?.upperStudy);
+  options(fields.chart,[['','Bot zamanını kullan'],offRow,...favorites.map(n=>[n,label(n)])],old?.chart);
+  options(fields.entry,[['','Gösterge varsayılanı'],offRow,...matrix.optionCatalog(byKey(state)?.id,'entry')],old?.entry);
+  options(fields.exit,[['','Gösterge varsayılanı'],offRow,...matrix.optionCatalog(byKey(state)?.id,'exit')],old?.exit);
+  options(fields.upperStudy,[offRow,...rows],old?.upperStudy||undefined);
   const top=fields.upperStudy.value;
   const upperTimes=favorites;
-  options(fields.upper,[['','Seçiniz'],...upperTimes.map(n=>[n,label(n)])],old?.upperDraft??old?.upper);
-  options(fields.condition,[['','Gösterge varsayılanı'],...matrix.optionCatalog(byKey(top)?.id,'upper')],old?.condition==='none'?'':old?.condition);
+  options(fields.upper,[['','Bot zamanını kullan'],offRow,...upperTimes.map(n=>[n,label(n)])],old?.upperDraft??old?.upper);
+  options(fields.condition,[['','Gösterge varsayılanı'],offRow,...matrix.optionCatalog(byKey(top)?.id,'upper')],old?.condition==='none'?'':old?.condition);
   const bot=getBotSelection?.();
   if(getBotSelection)legacy.hidden=!bot?.classicSource;
   hint.textContent=state==='__classic'?'Klasik Backtest seçili; diğer kutulardaki seçimler korunur. Oto Test için bir grafik göstergesi seç.':
-   'Kutular bağımsızdır. Boş gösterge veya zaman için bot kartı kullanılır. Üst filtre için üst gösterge seç. Uyumsuz seçimler değiştirilmez; test nedenini gösterir.';
+   'Seçiniz yalnız o kuralı kapatır; varsayılanı geri getirmez. Grafik göstergesi ve zamanı olmadan test çalışmaz. Çıkış kapalıysa açık stop ve kâr kuralları yine uygulanır.';
  }
  function selections({fallback=false}={}){
   paint();
   const draft=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value]));
   const bot=getBotSelection?.(),byKey=k=>studies.find(x=>x.key===k)?.id;
-  const active=draft.study!=='__classic'&&(Object.values(draft).some(Boolean)||(fallback||bot?.historyOnly)&&Boolean(bot?.study));
-  const study=draft.study||bot?.study||'',upperStudy=draft.upperStudy;
-  const chart=Number(draft.chart||bot?.chart||0),upper=upperStudy?Number(draft.upper||bot?.upper||0):null;
+  const active=draft.study!=='__classic'&&(Object.entries(draft).some(([key,value])=>Boolean(value)&&!(key==='upperStudy'&&value===off))||fallback||bot?.historyOnly);
+  const study=draft.study===off?'':draft.study||bot?.study||'';
+  const chart=draft.chart===off?0:Number(draft.chart||bot?.chart||0);
+  const upper=draft.upper===off?0:Number(draft.upper||bot?.upper||0);
+  const needUpperStop=box.querySelector('input[name="czfAvwapStop"]:checked')?.value.startsWith('upper');
+  const upperStudy=draft.upperStudy===off||!upper||(draft.condition===off&&!needUpperStop)?'':draft.upperStudy;
   const pick=(key,id,role)=>draft[key]||matrix.options(id,role)[0]?.[0]||'';
-  const legacyEntry=!draft.study&&bot?.classicSource?(bot.mode==='signal'?'signal':(bot.mode==='line'?'birth':'both')+(bot.line||2)):'';
-  return {studies,favorites:matrix.times([...favorites,...(bot?[bot.chart,bot.upper]:[])]),draft,
-   plan:active?{study,chart,entry:draft.entry||legacyEntry||pick('entry',byKey(study),'entry'),exit:pick('exit',byKey(study),'exit'),
-   upperStudy,upper,condition:upperStudy?pick('condition',byKey(upperStudy),'upper'):'none'}:null};
+  const legacyEntry=!draft.study&&bot?.classicSource?(bot.mode==='none'?'none':bot.mode==='signal'?'signal':(bot.mode==='line'?'birth':'both')+bot.line):'';
+  const entry=draft.entry===off?'none':draft.entry||legacyEntry||pick('entry',byKey(study),'entry');
+  const error=active&&!study?'Grafik göstergesi kapalı. Oto Test için bir gösterge seç.':active&&!chart?'Grafik zamanı kapalı. Oto Test için bir zaman seç.':'';
+  return {studies,favorites:matrix.times([...favorites,...(bot?[bot.chart,bot.upper]:[])]),draft,error,
+   plan:active&&!error?{study,chart,entry,exit:draft.exit===off?'none':pick('exit',byKey(study),'exit'),
+   upperStudy,upper:upperStudy?upper:null,condition:upperStudy&&draft.condition!==off?pick('condition',byKey(upperStudy),'upper'):'none'}:null};
  }
  function persist(reset=false){
   const x=selections();
@@ -209,7 +215,7 @@ async function execute({config,load,universe,pair,list,from,to,size,limit,signal
   }catch(e){if(signal.aborted||e?.status===429||e?.status===418)throw e;roster.set(s,{symbol:s,ok:false,reason:e?.message||'Mum verisi alınamadı.'});}
  }
  signal.throwIfAborted();
- const nm=(id,k,v)=>matrix.options(id,k).find(x=>x[0]===v)?.[1]||v;
+ const nm=(id,k,v)=>v==='none'?'Kapalı':matrix.options(id,k).find(x=>x[0]===v)?.[1]||v;
  onProgress('Seçili kural test ediliyor');
  const label=study.name+' '+plan.chart+'dk · '+nm(study.id,'entry',plan.entry)+' → '+nm(study.id,'exit',plan.exit)+(upperStudy?' · Üst: '+upperStudy.name+' '+plan.upper+'dk '+nm(upperStudy.id,'upper',plan.condition):' · Üst yok');
  const policy=api?{gate:hard.length>0,rank:rows=>api.rankedAt(rows,scan.scanLimit),

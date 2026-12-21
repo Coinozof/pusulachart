@@ -209,3 +209,15 @@ test('remaining stop Off prevents a new stop but retains the existing protection
  assert.equal(q.remaining,.5);
  assert.equal(api.stopReplayBar(q,{t:H,o:102,h:109,l:100,c:107},off,100,0,H),null);
 });
+
+test('CZF optional scan cap and classic AVWAP fields can explicitly be disabled',()=>{
+ const rows=[{pair:'B',score:1},{pair:'A',score:2},{pair:'C',score:null}];
+ assert.equal(api.scanSettings({scanLimit:'0'}).scanLimit,0);
+ assert.equal(api.scanSettings({}).scanLimit,100);
+ assert.deepEqual(api.rankedAt(rows,0).map(x=>x.pair),['A','B']);
+ const prev={lo3:true,lows:[false,false,false]}, born={lo3:true,lows:[false,true,false]};
+ assert.equal(api.entryRule(prev,born,{mode:'line',line:0}),null);
+ assert.equal(api.entryRule(prev,{...born,buy:true},{mode:'none'}),null);
+ assert.equal(api.entryRule(prev,{...born,lo3:false,buy:true},{mode:'signal',upperOff:true}).side,1);
+ assert.equal(api.entryRule(prev,{...born,lo3:false,buy:true},{mode:'signal'}),null);
+});
