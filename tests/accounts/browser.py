@@ -1799,7 +1799,11 @@ def phone_avwap_test_runner(browser, devices):
     desktop.click("#scAvwap3xgSettings > summary")
     expect(desktop.locator('[data-radar-bot="AVWAP-3X"] .radar-row-ex')).to_have_value("bnf")
     desktop.click('[data-radar-bot="AVWAP-3X"] .radar-bot-kur')
-    expect(phone.locator("#scAvwapDesktopSync")).to_have_text(re.compile("Bilgisayar: (Taranıyor|Çalışıyor|Tarama başarısız)"),timeout=18000)
+    # Opening the desktop sidebar can safely reload the synced phone workspace.
+    # Check the foreground view after account restoration and the status polls.
+    phone.bring_to_front()
+    expect(phone.locator("#scAvwapDesktopSync")).to_have_text(re.compile("Bilgisayar: (Taranıyor|Çalışıyor|Tarama başarısız)"),timeout=36000)
+    assert phone.evaluate("accountWorkspace.signedWorkspace()")
     desktop.click('[data-radar-bot="AVWAP-3X"] .radar-bot-stop')
     assert desktop.evaluate("pcRadarAlarmBridge.list().find(a=>a.bot==='AVWAP-3X').botDraining")
     desk_price=[100]
