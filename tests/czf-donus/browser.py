@@ -7,7 +7,7 @@ from playwright.sync_api import expect, sync_playwright
 
 URL = os.environ["PUSULA_TEST_URL"]
 raw = json.loads((Path(__file__).resolve().parents[1] / "czf-btc-30m-dec20.json").read_text())
-raw["bars"] = raw["bars"][:162]  # 18 Dec candidate at 157 and confirmation at 158, next to the latest candle
+raw["bars"] = raw["bars"][:217]  # Keep 19 Dec candidate (208), short entry and long exit (211) visible on phones
 hour = 3600000
 offset = (int(time()*1000) - raw["start"] - (len(raw["bars"])+2)*raw["step"]) // hour * hour
 rows = []
@@ -23,7 +23,7 @@ with sync_playwright() as p:
         page.add_init_script("""window.reversalDrawn=new Set();
           const fill=CanvasRenderingContext2D.prototype.fillText;
           CanvasRenderingContext2D.prototype.fillText=function(value,...args){
-            if(['ADAY','LONG ONAY','SHORT ONAY'].includes(value))window.reversalDrawn.add(value);
+            if(['ADAY','LONG ONAY','SHORT ONAY','LONG ÇIKIŞ'].includes(value))window.reversalDrawn.add(value);
             return fill.call(this,value,...args);
           };""")
         page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
@@ -47,7 +47,7 @@ with sync_playwright() as p:
         expect(liq).to_have_attribute("aria-pressed","true")
         page.locator("#libClose").click()
         try:
-            page.wait_for_function("reversalDrawn.has('ADAY') && (reversalDrawn.has('LONG ONAY') || reversalDrawn.has('SHORT ONAY'))")
+            page.wait_for_function("reversalDrawn.has('ADAY') && reversalDrawn.has('SHORT ONAY') && reversalDrawn.has('LONG ÇIKIŞ')")
         except Exception:
             print("CZF Dönüş paint diagnostic", width, page.evaluate("""() => ({
               labels:[...reversalDrawn], size:[document.querySelector('#cv').width,document.querySelector('#cv').height],
@@ -57,3 +57,4 @@ with sync_playwright() as p:
             raise
         print(f"CZF Dönüş: kütüphane, aday ve onay çizimi {width}px",flush=True)
         page.close()
+
