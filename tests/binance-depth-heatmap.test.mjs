@@ -171,7 +171,7 @@ test('paint keeps ranked text visible at 0% and lets bars cross the strip withou
    const noop=()=>{};
    const ctx={save:noop,restore:noop,translate:noop,beginPath:noop,rect:noop,clip:noop,strokeText:noop,
       measureText:()=>({width:16}),
-      fillRect(x,y,w,h){if(this.fillStyle===cfg.askColor)fills.push({x,y,w,h,alpha:this.globalAlpha});},
+      fillRect(x,y,w,h){if(this.fillStyle==='#da2d37')fills.push({x,y,w,h,alpha:this.globalAlpha,color:this.fillStyle});},
       fillText(s){labels.push([s,this.fillStyle,this.globalAlpha]);}};
    env.paintDepthHeatmap(ctx,{history:[{}],liveSample:{},book:{bridged:true},socket:{readyState:1}},
       {strip:{width:78,left:320,right:398},mainH:120,y:()=>-1,price:500});
@@ -181,6 +181,7 @@ test('paint keeps ranked text visible at 0% and lets bars cross the strip withou
      assert.equal(fills.length,1);
      assert.ok(fills[0].x<0&&fills[0].x>=-320);
      assert.equal(fills[0].alpha,opacity/100);
+     assert.equal(fills[0].color,labels[0][1]);
    }
  }
 });

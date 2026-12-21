@@ -23900,11 +23900,13 @@ function paintDepthHeatmap(ctx,s,{strip,mainH,y,price}){
   }
   ctx.restore();
   const reach=groupMode?strip.left:0;
+  const labelStyles=groupMode?lib.bandLabelStyles(live):null;
   ctx.beginPath();ctx.rect(-reach,0,strip.width+reach,mainH);ctx.clip();
-  for(const b of live){
+  for(let i=0;i<live.length;i++){
+    const b=live[i];
     if(groupMode&&barOpacity===0)continue;
     ctx.globalAlpha=groupMode?barOpacity:b.alpha*strength;
-    ctx.fillStyle=b.side==='bid'?cfg.bidColor:cfg.askColor;
+    ctx.fillStyle=groupMode?labelStyles[i].color:(b.side==='bid'?cfg.bidColor:cfg.askColor);
     const x=(b.right??strip.width)-b.w;
     if(b.partial){
       for(let i=0;i<b.w;i+=5)ctx.fillRect(x+i,b.y,Math.min(3,b.w-i),b.h);
@@ -23912,7 +23914,6 @@ function paintDepthHeatmap(ctx,s,{strip,mainH,y,price}){
   }
   if(cfg.view!=='levels'&&live.length){
     ctx.globalAlpha=.9*strength;ctx.font='9px system-ui';ctx.textAlign='right';ctx.textBaseline='middle';
-    const labelStyles=lib.bandLabelStyles(live);
     ctx.globalAlpha=1;ctx.lineWidth=2;ctx.lineJoin='round';ctx.strokeStyle='#111827';
     for(let i=0;i<live.length;i++){
       const b=live[i],style=labelStyles[i];

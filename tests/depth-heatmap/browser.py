@@ -27,16 +27,17 @@ def check(browser,width):
       };
       const fill=CanvasRenderingContext2D.prototype.fillRect;
       CanvasRenderingContext2D.prototype.fillRect=function(...args){
-        if(['#3898ff','#a859f6'].includes(this.fillStyle)&&this.globalAlpha===.35){
+        if(['#179849','#da2d37'].includes(this.fillStyle)&&this.globalAlpha===.35){
           const m=this.getTransform();
+          if(!window.liveDepthBars.includes(this.fillStyle))window.liveDepthBars.push(this.fillStyle);
           window.bandFills.push([this.fillStyle,m.e+(args[0]+args[2])*m.a,args[1]+args[3]/2,args[0]]);
         }
-        if(['#3898ff','#a859f6'].includes(this.fillStyle) && (args[3]===3||args[3]===5)){
-          window.depthColors.add(this.fillStyle);
+        if(['#3898ff','#a859f6','#179849','#da2d37'].includes(this.fillStyle) && (args[3]===3||args[3]===5)){
+          if(['#3898ff','#a859f6'].includes(this.fillStyle))window.depthColors.add(this.fillStyle);
           const transform=this.getTransform();
           window.depthPositions.push((transform.e+args[0]*transform.a)/this.canvas.width);
           if(window.depthPositions.length>100)window.depthPositions.shift();
-          if(args[2]>=14&&!window.liveDepthBars.includes(this.fillStyle))window.liveDepthBars.push(this.fillStyle);
+          
         }
         return fill.apply(this,args);
       };""")
@@ -75,7 +76,7 @@ def check(browser,width):
         page.wait_for_function("window.bandColors.size===2 && bandLabels.some(x=>x[3]==='*5M') && bandLabels.some(x=>x[3]==='*3M')")
         assert page.evaluate("bandLabels.some(x=>x[0]==='#da2d37'&&x[3]==='*5M') && bandLabels.some(x=>x[0]==='#179849'&&x[3]==='*3M')")
         assert page.evaluate("""window.bandLabels.slice(-2).every(([color,left,y])=>
-          window.bandFills.some(([c,right,v])=>c===({'#179849':'#3898ff','#da2d37':'#a859f6'}[color])&&Math.abs(v-y)<.2&&right<=left-1))""")
+          window.bandFills.some(([c,right,v])=>c===color&&Math.abs(v-y)<.2&&right<=left-1))""")
         assert page.evaluate("bandFills.some(([,right,y,x])=>x<0)")  # visible overhang past the strip
         # A staged frame can draw the histogram into a scratch canvas and still
         # fail before posting the frame to the real canvas. Check without a tap.
