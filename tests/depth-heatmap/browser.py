@@ -44,6 +44,7 @@ def check(browser,width):
     page.route_web_socket("**/btcusdt@depth@500ms",depth)
     js_errors=[]
     page.on("pageerror",lambda error:js_errors.append(str(error)))
+    page.on("console",lambda msg:js_errors.append(msg.text) if msg.type=="error" and "[PusulaChart draw]" in msg.text else None)
     page.goto(URL+"?symbol=BTCUSDT.P&tf=1d&indicator=n_depth_heatmap",wait_until="load")
     expect(page.locator('#cv')).to_be_visible()
     layer=page.locator('[data-chart-indicator="depthHeatmap"]')
@@ -60,6 +61,14 @@ def check(browser,width):
         page.wait_for_function("window.depthColors.size===2")
         assert page.evaluate("window.depthPositions.every(x=>x>.65&&x<1)")
         page.wait_for_function("window.bandColors.size===2")
+        # A staged frame can draw the histogram into a scratch canvas and still
+        # fail before posting the frame to the real canvas. Check without a tap.
+        page.wait_for_function("""()=>{
+          const c=document.querySelector('#cv'),p=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+          for(let i=0,n=0;i<p.length;i+=4)if(p[i]+p[i+1]+p[i+2]>105&&++n>250)return true;
+          return false;
+        }""")
+        assert not [e for e in js_errors if 'reading' in e and "'x'" in e],js_errors
         select=settings()
         expect(select).to_have_value("1000")
         page.locator("#indPanelInputs select").filter(has=page.locator('option[value="bands"]')).select_option("levels")
