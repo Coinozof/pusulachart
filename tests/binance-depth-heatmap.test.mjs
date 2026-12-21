@@ -165,7 +165,7 @@ test('paint keeps ranked text visible at 0% and lets bars cross the strip withou
  const lib={...api,cells:()=>[],bandProfile:()=>[row],coverage:()=>({lo:100,hi:100})};
  const env=vm.createContext({window:{PusulaBinanceDepthHeatmap:lib},modCfg:()=>({depthHeatmap:cfg})});
  vm.runInContext(paint,env);
- for(const opacity of [0,35,100]){
+ for(const opacity of [undefined,0,35,100]){
    cfg.barOpacity=opacity;
    const fills=[],labels=[];
    const noop=()=>{};
@@ -176,11 +176,12 @@ test('paint keeps ranked text visible at 0% and lets bars cross the strip withou
    env.paintDepthHeatmap(ctx,{history:[{}],liveSample:{},book:{bridged:true},socket:{readyState:1}},
       {strip:{width:78,left:320,right:398},mainH:120,y:()=>-1,price:500});
    assert.deepEqual(labels,[['4M','#da2d37',1]]);
-   if(!opacity)assert.equal(fills.length,0);
+   if(opacity===0)assert.equal(fills.length,0);
    else{
      assert.equal(fills.length,1);
      assert.ok(fills[0].x<0&&fills[0].x>=-320);
-     assert.equal(fills[0].alpha,opacity/100);
+     assert.equal(fills[0].alpha,(opacity??20)/100);
+     assert.equal(fills[0].w,188); // half of the former 375px lane
      assert.equal(fills[0].color,labels[0][1]);
    }
  }
