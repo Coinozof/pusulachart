@@ -3161,7 +3161,7 @@ def radar_glass_responsive_controls(browser, devices):
             expect(inline_margin).to_have_count(0)
             disclosure=row.locator("#scAvwap3xgSettings")
             if not disclosure.evaluate("el=>el.open"):
-                disclosure.locator("summary").click()
+                disclosure.locator(":scope > summary").click()
             expect(expanded_margin).to_be_visible()
             if not wide_card:
                 expanded_margin.fill("32")
@@ -3174,7 +3174,7 @@ def radar_glass_responsive_controls(browser, devices):
             expect(inline_margin).to_have_count(0)
             gear.click()
             if not disclosure.evaluate("el=>el.open"):
-                disclosure.locator("summary").click()
+                disclosure.locator(":scope > summary").click()
             expect(expanded_margin).to_be_visible()
             expect(expanded_margin).to_have_value("32")
         page.context.close()
