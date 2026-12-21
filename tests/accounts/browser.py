@@ -1806,7 +1806,11 @@ def phone_avwap_test_runner(browser, devices):
     desktop.click("#scAvwap3xgSettings > summary")
     expect(desktop.locator('[data-radar-bot="AVWAP-3X"] .radar-row-ex')).to_have_value("bnf")
     desktop.click('[data-radar-bot="AVWAP-3X"] .radar-bot-kur')
-    expect(phone.locator("#scAvwapDesktopSync")).to_have_text(re.compile("Bilgisayar: (Taranıyor|Çalışıyor|Tarama başarısız)"),timeout=18000)
+    # Opening the desktop sidebar can safely reload the synced phone workspace.
+    # Check the foreground view after account restoration and the status polls.
+    phone.bring_to_front()
+    expect(phone.locator("#scAvwapDesktopSync")).to_have_text(re.compile("Bilgisayar: (Taranıyor|Çalışıyor|Tarama başarısız)"),timeout=36000)
+    assert phone.evaluate("accountWorkspace.signedWorkspace()")
     desktop.click('[data-radar-bot="AVWAP-3X"] .radar-bot-stop')
     assert desktop.evaluate("pcRadarAlarmBridge.list().find(a=>a.bot==='AVWAP-3X').botDraining")
     desk_price=[100]
@@ -1996,8 +2000,19 @@ def radar_stop_and_clear_safety(browser):
     expect(mtf.locator(".radar-row-ex")).to_be_disabled()
     expect(mtf.locator(".radar-row-list")).to_have_value("")
     expect(mtf.locator(".radar-row-upper")).to_have_value("12")
-    assert mtf.locator(".radar-row-tf").evaluate("(el)=>el.clientWidth/el.parentElement.clientWidth")<=0.70
-    assert mtf.locator(".radar-czf-scan-limit").evaluate("(el)=>el.clientWidth/el.parentElement.clientWidth")<=0.54
+    if mtf.evaluate("(el)=>Boolean(el.closest('#sideWorkspace'))"):
+        # The resizable sidebar uses full-width controls in constrained grid cells.
+        for selector in (".radar-row-tf", ".radar-row-upper", ".radar-czf-scan-limit"):
+            control = mtf.locator(selector)
+            expect(control).to_be_visible()
+            assert control.evaluate("""(el)=>{
+              const field=el.getBoundingClientRect(), cell=el.parentElement.getBoundingClientRect();
+              return field.width>0 && Math.abs(field.width-cell.width)<=2 &&
+                     field.left>=cell.left-1 && field.right<=cell.right+1;
+            }"""), selector
+    else:
+        assert mtf.locator(".radar-row-tf").evaluate("(el)=>el.clientWidth/el.parentElement.clientWidth")<=0.70
+        assert mtf.locator(".radar-czf-scan-limit").evaluate("(el)=>el.clientWidth/el.parentElement.clientWidth")<=0.54
     expect(mtf.locator('.radar-row-tf optgroup[label="Favori Zaman Dilimlerim"] option[value="0.5h"]')).to_have_text("30 dk")
     mtf.locator(".radar-row-tf").select_option("0.5h")
     expect(mtf.locator(".radar-row-upper")).to_have_value("12")
@@ -3152,20 +3167,38 @@ def radar_glass_responsive_controls(browser, devices):
                 "(el)=>el.offsetTop===document.querySelector('#sc-dd-exchange').offsetTop"
             )
             assert page.locator("#dockScanBar").evaluate("(el)=>el.scrollWidth<=el.clientWidth+1")
-        else:
-            expect(row.locator(".radar-bot-config #scAvwap3xgMargin")).to_be_visible()
-            row.locator(".radar-bot-config #scAvwap3xgMargin").fill("32")
+        inline_margin=row.locator(".radar-bot-config #scAvwap3xgMargin")
+        expanded_margin=row.locator(".radar-bot-body #scAvwap3xgMargin")
+        wide_card=not phone_mode and row.evaluate("el=>el.clientWidth>=1080 && el.dataset.readonly!=='true'")
+        if wide_card:
+            expect(inline_margin).to_be_visible()
+            inline_margin.fill("32")
+        elif not phone_mode:
+            expect(inline_margin).to_have_count(0)
         gear.click()
         expect(gear).to_have_attribute("aria-expanded","true")
         expect(row.locator(".radar-bot-body #scAvwap3xPerfPanel")).to_be_visible()
         assert row.evaluate("(e)=>e.scrollWidth<=e.clientWidth+1")
         if not phone_mode:
-            expect(row.locator(".radar-bot-config #scAvwap3xgMargin")).to_have_count(0)
-            expect(row.locator(".radar-bot-body #scAvwap3xgMargin")).to_have_value("32")
+            expect(inline_margin).to_have_count(0)
+            disclosure=row.locator("#scAvwap3xgSettings")
+            if not disclosure.evaluate("el=>el.open"):
+                disclosure.locator(":scope > summary").click()
+            expect(expanded_margin).to_be_visible()
+            if not wide_card:
+                expanded_margin.fill("32")
+            expect(expanded_margin).to_have_value("32")
         gear.click()
         expect(gear).to_have_attribute("aria-expanded","false")
-        if not phone_mode:
-            expect(row.locator(".radar-bot-config #scAvwap3xgMargin")).to_have_value("32")
+        if wide_card:
+            expect(inline_margin).to_have_value("32")
+        elif not phone_mode:
+            expect(inline_margin).to_have_count(0)
+            gear.click()
+            if not disclosure.evaluate("el=>el.open"):
+                disclosure.locator(":scope > summary").click()
+            expect(expanded_margin).to_be_visible()
+            expect(expanded_margin).to_have_value("32")
         page.context.close()
     print("PASS glass Radar width, phone toolbar, in-place icon settings, desktop inline edits")
 

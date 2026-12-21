@@ -14,7 +14,9 @@ const plain=x=>JSON.parse(JSON.stringify(x));
 const mirror=rows=>rows.map(([o,h,l,c])=>[200-o,200-l,200-h,200-c]);
 for(const [rows,title] of [[vec,'Long'],[mirror(vec),'Short']])test('CZF-LIQ '+title+' needs the first strict confirmed close outside its zone',()=>{
  const out=run(rows);assert.equal(out.err,null);
- const events=plain(out.alertConds.map(a=>[a.title,a.bars]));
+ const events=plain(out.alertConds.filter(a=>a.title==='Long'||a.title==='Short').map(a=>[a.title,a.bars]));
+ assert.deepEqual(plain(out.alertConds.slice(0,2).map(a=>a.id)),['12','13']);
+ assert.ok(out.alertConds.slice(2).every(a=>a.bars.length===0));
  assert.deepEqual(events,title==='Long'?[['Long',[39]],['Short',[]]]:[['Long',[]],['Short',[39]]]);
  assert.equal(out.shapes.length,1);assert.equal(out.boxes.length,1);
  assert.equal(out.boxes[0].left,34);assert.equal(out.boxes[0].right,39);

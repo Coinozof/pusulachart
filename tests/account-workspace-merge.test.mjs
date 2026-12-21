@@ -6,7 +6,7 @@ import {createContext,runInContext} from 'node:vm';
 const source=readFileSync(new URL('../account-workspace.js',import.meta.url),'utf8');
 const window={localStorage:{},sessionStorage:{getItem:()=>null,removeItem(){}},addEventListener(){}};
 const runtime=createContext({window,location:{hostname:'localhost'},navigator:{},document:{addEventListener(){}}});
-const anchor='  return {storage,layoutsKey,active,dirty,markup';
+const anchor='  return {storage,layoutsKey,active,dirty,';
 assert.ok(source.includes(anchor));
 runInContext(source.replace(anchor,'  window.testMerge=merge;\n'+anchor),runtime);
 const merge=(...args)=>JSON.parse(JSON.stringify(window.testMerge(...args)));
