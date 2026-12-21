@@ -86,7 +86,7 @@ function mount(host,load,getRules,market){
  const selectedKey=(config=host._czfMatrix?.selections(),rules=getRules?.())=>{
   if(!config?.plan)return null;
   const studies=config.studies.filter(x=>[config.plan.study,config.plan.upperStudy].includes(x.key));
-  return JSON.stringify([config.plan,studies,rules?.pair,rules?.list,rules?.positionLimit,form.elements.start.value,form.elements.end.value,sizing().size]);
+  return JSON.stringify([config.plan,studies,rules?.pair,rules?.list,api.scanSettings(rules),api.qualityThreshold(rules),form.elements.start.value,form.elements.end.value,sizing().size]);
  };
  const exportReport=window.PusulaRadarTradeExport?.reportButton(card);
  const date=t=>new Date(t).toISOString().slice(0,10);
@@ -124,10 +124,14 @@ function mount(host,load,getRules,market){
    if(builder?.plan&&matrixView){
     const key=auto?selectedKey(builder,selection):null;
     const result=await window.PusulaCzfRuleBuilder.execute({config:builder,load,universe:market.ruleUniverse||market.universe,pair,list:selection?.list,
-      from,to,size,limit:rules.positionLimit,signal,onProgress:q=>{status.textContent=q},pine:window.PusulaPine});
+      from,to,size,limit:rules.positionLimit,signal,onProgress:q=>{status.textContent=q},pine:window.PusulaPine,rules,loadAux:market.aux});
     signal.throwIfAborted();
     const scope=selection?.list?(host.querySelector('.radar-row-list')?.selectedOptions?.[0]?.textContent||'Seçili liste'):pair||'Binance USDⓈ-M';
-    const info=result.coverage+'/'+result.total+' parite · '+result.rows.length+' kural · gerçek emir yok. Çıkış, seçilen gösterge fonksiyonuna göre; klasik stoplar bu ayrı modda uygulanmaz.';
+    const names={volume:'Hacim',volatility:'Oynaklık',oi:'OI puanı',cvd:'CVD',funding:'Fonlama'};
+    const filters=Object.entries(rules.filters).filter(([,n])=>n).map(([k,n])=>names[k]+(k==='oi'?' +%'+n:' ≥'+n+'×'));
+    if(rules.quality)filters.push('Kalite ≥%'+rules.quality);
+    if(api.activeFilters(rules).length)filters.push('Filtre limiti '+rules.scanLimit);
+    const info=result.coverage+'/'+result.total+' parite · '+result.rows.length+' kural · '+(filters.length?'Açık: '+filters.join(', '):'Ek filtre kapalı')+' · İşlem sınırı '+rules.positionLimit+' · Gerçek emir yok. Çıkış seçilen gösterge fonksiyonuna göre; klasik stoplar bu modda uygulanmaz.';
     lastAutoKey=key;
     matrixView.show(result,scope+' · '+info,auto);
     status.textContent=result.skips.length?result.skips.length+' parite atlandı; gerekçeleri listede.':'Kurallar testi tamamlandı.';

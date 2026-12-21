@@ -140,8 +140,10 @@ function mountResults(card,onRerun,trigger){
    state(true);paint();
   }};
 }
-async function execute({config,load,universe,pair,list,from,to,size,limit,signal,onProgress,pine}){
+async function execute({config,load,universe,pair,list,from,to,size,limit,signal,onProgress,pine,rules={},loadAux}){
  const {plan,favorites,studies}=config;
+ const api=window.PusulaCzfMtf,scan=api?.scanSettings(rules),hard=api?.activeFilters(rules)||[],threshold=api?.qualityThreshold(rules)||0;
+ if(scan?.cap)throw Error('Geçmiş piyasa değeri sıralaması doğrulanamıyor. Test için Piyasa Değeri filtresini kapat.');
  if(!matrix.valid(plan,studies,favorites))throw Error('Kurallar bölümünde geçerli gösterge, zaman ve fonksiyonları seç.');
  const byKey=new Map(studies.map(x=>[x.key,x])),agenda=new Map();
  const study=byKey.get(plan.study),upperStudy=plan.upper?byKey.get(plan.upperStudy):null;
@@ -178,14 +180,35 @@ async function execute({config,load,universe,pair,list,from,to,size,limit,signal
     signal.throwIfAborted();onProgress('Gösterge · '+(j+1)+' / '+symbols.length+' · '+s+' · '+(++studyIndex)+' / '+agenda.size);
     series.set(key,await matrix.study(rawByFrame.get(t),st,t,pine,s,cache));
    }
-   prepared.push({pair:s,series,bars:cache});roster.set(s,{symbol:s,ok:true,closed:0,open:0});
+   let market,note='';
+   if(hard.length||scan?.oiScorePercent){
+    const auxRules={...rules,matrixMinutes:plan.chart};let aux={};
+    if(scan.filters.funding){
+     if(!loadAux)throw Error('Fonlama geçmişi kaynağı bağlı değil.');
+     aux=await loadAux(s,from,to,auxRules,signal);
+    }
+    if(scan.oiScorePercent){
+     try{
+      if(loadAux)Object.assign(aux,await loadAux(s,from,to,auxRules,signal,true));
+     }catch(e){if(signal.aborted||e?.status===429||e?.status===418)throw e;}
+    }
+    market=api.ruleMarketFrames(cache.get(plan.chart),plan.chart,rules,aux,s);
+    const window=[...market].filter(([t])=>t>=from&&t<to).map(([,x])=>x);
+    if(hard.some(([k])=>!window.some(x=>Number.isFinite(x.qualityMetrics?.[k]))))
+     throw Error('Açık filtrelerden en az biri için doğrulanmış geçmiş veri yok.');
+    if(scan.oiScorePercent&&window.some(x=>!Number.isFinite(x.oiChange)))
+     note='OI geçmişi eksik olan mumlarda OI puanı eklenmedi.';
+   }
+   prepared.push({pair:s,series,bars:cache,market});roster.set(s,{symbol:s,ok:true,closed:0,open:0,reason:note});
   }catch(e){if(signal.aborted||e?.status===429||e?.status===418)throw e;roster.set(s,{symbol:s,ok:false,reason:e?.message||'Mum verisi alınamadı.'});}
  }
  signal.throwIfAborted();
  const nm=(id,k,v)=>matrix.options(id,k).find(x=>x[0]===v)?.[1]||v;
  onProgress('Seçili kural test ediliyor');
  const label=study.name+' '+plan.chart+'dk · '+nm(study.id,'entry',plan.entry)+' → '+nm(study.id,'exit',plan.exit)+(upperStudy?' · Üst: '+upperStudy.name+' '+plan.upper+'dk '+nm(upperStudy.id,'upper',plan.condition):' · Üst yok');
- const out=matrix.replay(prepared,plan,{from,to,size,positionLimit:limit});
+ const policy=api?{gate:hard.length>0,rank:rows=>api.rankedAt(rows,scan.scanLimit),
+   score:(bar,side)=>api.qualityScore(bar,rules,side),threshold}:null;
+ const out=matrix.replay(prepared,plan,{from,to,size,positionLimit:limit,policy});
  for(const t of out.trades)roster.get(t.sym).closed++;
  for(const t of out.openTrades)roster.get(t.sym).open++;
  const rows=[{label,out}];

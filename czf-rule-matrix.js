@@ -62,10 +62,10 @@ function source(minutes){
 function aggregate(raw,n){
  const step=n*M, basic=raw.length>1?raw[1][0]-raw[0][0]:step, result=[];let b;
  for(const row of raw){
-  const [t,o,h,l,c,v]=row;
+  const [t,o,h,l,c,v,,q,buyQ]=row;
   const t0=Math.floor(t/step)*step;
-  if(!b||t0!==b.t){if(b&&b.first===b.t&&b.last+basic===b.closeTime)result.push(b);b={t:t0,closeTime:t0+step,first:t,last:t,basic:0,o,h,l,c,v,confirmed:true};}
-  else{b.basic=t-b.last;b.last=t;b.h=Math.max(b.h,h);b.l=Math.min(b.l,l);b.c=c;b.v+=v;}
+  if(!b||t0!==b.t){if(b&&b.first===b.t&&b.last+basic===b.closeTime)result.push(b);b={t:t0,closeTime:t0+step,first:t,last:t,basic:0,o,h,l,c,v,q:q??null,buyQ:buyQ??null,confirmed:true};}
+  else{b.basic=t-b.last;b.last=t;b.h=Math.max(b.h,h);b.l=Math.min(b.l,l);b.c=c;b.v+=v;b.q=b.q!=null&&q!=null?b.q+q:null;b.buyQ=b.buyQ!=null&&buyQ!=null?b.buyQ+buyQ:null;}
  }
  if(b&&b.first===b.t&&b.last+basic===b.closeTime)result.push(b);
  return result;
@@ -75,7 +75,11 @@ function checked(raw,begin,end,step){
  return raw.map((r,i)=>{
   const v=r.slice(0,7).map(Number);
   if(v.length!==7||!v.every(Number.isFinite)||v[0]!==begin+i*step||v[6]!==v[0]+step-1||!(v[3]>0&&v[3]<=Math.min(v[1],v[4])&&v[2]>=Math.max(v[1],v[4])&&v[5]>=0))throw Error('Binance mumlarında boşluk veya geçersiz fiyat var.');
-  return v;
+  const volumeAt=i=>{
+   const x=r[i];if(x==null||String(x).trim()==='')return null;
+   const n=Number(x);return Number.isFinite(n)&&n>=0?n:null;
+  };
+  return [...v,volumeAt(7),volumeAt(10)];
  });
 }
 function classify(out,id,b){
@@ -149,7 +153,7 @@ function okUpper(v,i,mode,side){
 function group(t){
  return {n:t.length,net:t.reduce((r,x)=>r+x.net,0),wins:t.filter(x=>x.net>0).length};
 }
-function replay(selections,p,{from,to,size=100,fee=.001,positionLimit=50}){
+function replay(selections,p,{from,to,size=100,fee=.001,positionLimit=50,policy=null}){
  const opens=new Map(),events=new Map(),latest=new Map(),trades=[];
  let net=0,peak=0,drawdown=0,mark=0,maxOpen=0;
  for(const set of selections){
@@ -161,7 +165,7 @@ function replay(selections,p,{from,to,size=100,fee=.001,positionLimit=50}){
    const cur=ch[i],q=px[i+1];
    if(cur.at<from||cur.at>=to||q.t!==cur.at)continue;
    while(up&&k+1<up.length&&up[k+1].at<=cur.at)k++;
-   const now={...cur,...(p.upperStudy?{upperOk:{1:okUpper(up,k,p.condition,1),'-1':okUpper(up,k,p.condition,-1)}}:{})};
+   const now={...cur,...set.market?.get(cur.at),...(p.upperStudy?{upperOk:{1:okUpper(up,k,p.condition,1),'-1':okUpper(up,k,p.condition,-1)}}:{})};
    const list=events.get(cur.at)||[];list.push({pair:set.pair,prev:ch[i-1],now,price:q.o});events.set(cur.at,list);
   }
   const last=px.findLast(q=>q.closeTime<=to);
@@ -176,8 +180,16 @@ function replay(selections,p,{from,to,size=100,fee=.001,positionLimit=50}){
    const q=opens.get(r.pair),reason=exit(r.prev,r.now,q,p.exit);
    if(reason){const n=pnl(q,r.price);trades.push({...q,sym:r.pair,exitAt:at,exit:r.price,reason,net:n,fees:fee*size*(1+r.price/q.price)});net+=n;opens.delete(r.pair);}
   }
-  for(const r of list)if(opens.size<positionLimit&&!opens.has(r.pair)){
-   const q=entry(r.prev,r.now,p);if(q)opens.set(r.pair,{...q,rule:q.via,at,price:r.price});
+  const eligible=policy?.gate?policy.rank(list.map(r=>({...r,score:r.now.scanScore}))):list;
+  const candidates=eligible.flatMap(r=>{
+   if(opens.has(r.pair))return [];
+   const q=entry(r.prev,r.now,p);if(!q)return [];
+   const score=policy?.score(r.now,q.side)??75;
+   return score>=(policy?.threshold??0)?[{r,q,score}]:[];
+  }).sort((a,b)=>b.score-a.score||a.r.pair.localeCompare(b.r.pair));
+  for(const {r,q,score} of candidates){
+   if(opens.size>=positionLimit)break;
+   opens.set(r.pair,{...q,rule:q.via,at,price:r.price,qualityScore:score});
   }
   maxOpen=Math.max(maxOpen,opens.size);mark=net;
   for(const [s,q]of opens)mark+=pnl(q,lastPrice.get(s)??q.price);

@@ -78,3 +78,53 @@ test('Oto Test runs only the selected rule and retains omitted pairs with reason
  assert.deepEqual([...requested].sort((a,b)=>a-b),[3600000,7200000]);
  assert.deepEqual(Array.from(res.skips),['OLDUSDT: Listeden kaldırıldı']);
 });
+test('Oto Test reuses selected bot filters and rejects cap without historical rankings',async()=>{
+ const scope=createContext({setTimeout,window:{PusulaCzfRuleMatrix:matrix,PusulaCzfMtf:api}});
+ runInContext(read(new URL('../czf-rule-builder.js',import.meta.url),'utf8'),scope);
+ const study={key:id,id,name:item.name,code:item.code,compatV6:true};
+ const config={plan:{study:id,chart:30,entry:'signal',exit:'opposite',upperStudy:'',upper:null,condition:'none'},studies:[study],favorites:[30,60]};
+ const calls=[];
+ const params={config,pair:'BTCUSDT',from:bars[140].t,to:bars.at(-1).closeTime,size:100,limit:50,signal:new AbortController().signal,onProgress(){},pine,
+  async load(sym,a,b,_signal,{step}){
+   return Array.from({length:(b-a)/step},(_,i)=>{
+    const t=a+i*step,q=bars[(t-start)/step]||{o:44176.6,h:44176.6,l:44176.6,c:44176.6,v:1};
+    return [t,q.o,q.h,q.l,q.c,q.v,t+step-1,100,10,0,60];
+   });
+  },
+  async loadAux(sym,from,to,rules,signal,scoreOnly){calls.push([rules.matrixMinutes,!!scoreOnly]);return {};}
+ };
+ const execute=scope.window.PusulaCzfRuleBuilder.execute;
+ await assert.rejects(execute({...params,rules:{cap:80}}),/piyasa değeri sıralaması/);
+ const base=await execute(params);
+ assert.ok(base.rows[0].out.trades.length>0);assert.equal(calls.length,0);
+ for(const key of ['volume','cvd']){
+  const gated=await execute({...params,rules:{filters:{[key]:2}}});
+  assert.equal(gated.coverage,1);assert.equal(gated.rows[0].out.trades.length+gated.rows[0].out.openCount,0);
+ }
+ const scored=await execute({...params,rules:{oiScorePercent:3,quality:80}});
+ assert.deepEqual(calls,[[30,true]]);
+ assert.match(scored.roster[0].reason,/OI geçmişi eksik/);
+ assert.equal(scored.rows[0].out.trades.length+scored.rows[0].out.openCount,0);
+ const funding=await execute({...params,rules:{filters:{funding:2}}});
+ assert.deepEqual(calls,[[30,true],[30,false]]);
+ assert.equal(funding.coverage,0);assert.match(funding.skips[0],/doğrulanmış geçmiş veri yok/);
+});
+
+test('Market filters use confirmed aggregated quote data, funding and OI points',()=>{
+ const step=60000,T=1760000000000-(1760000000000%(2*step));
+ const raw=Array.from({length:208},(_,i)=>{
+  const recent=i>=202, t=T+i*step;
+  return [t,100,recent?105:101,100,100,1,t+step-1,recent?500:100,1,0,recent?300:60];
+ });
+ const checked=matrix.checked(raw,T,T+208*step,step),agg=matrix.aggregate(checked,2);
+ assert.equal(agg.at(-1).q,1000);assert.equal(agg.at(-1).buyQ,600);
+ const at=agg.at(-1).closeTime, pair='BTCUSDT';
+ const aux={funding:Array.from({length:104},(_,i)=>({symbol:pair,fundingTime:at-(103-i)*step,fundingRate:i>=101?-.05:-.01})),
+  oi:[{symbol:pair,timestamp:at-6*step,sumOpenInterest:100},{symbol:pair,timestamp:at,sumOpenInterest:105}]};
+ const rules={filters:{volume:2,volatility:2,cvd:2,funding:2},oiScorePercent:5};
+ const map=api.ruleMarketFrames(agg,2,rules,aux,pair);
+ assert.ok(map.get(at).scanScore>=2);assert.equal(map.get(at).qualityMetrics.volume,5);
+ assert.ok(Math.abs(map.get(at).oiChange-5)<1e-9);
+ assert.equal(api.qualityScore(map.get(at),rules,1),100);
+ assert.equal(api.qualityScore(map.get(at),rules,-1),96);
+});

@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612210200">
+<meta name="pusula-release" content="202612210853">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -10518,14 +10518,14 @@ function* paintPineSteps(ctx,out,X){
 </script>
 <script src="./account-workspace.js?v=mobile-test-1"></script>
 <script src="./avwap3x-panel.js?v=9"></script>
-<script src="./czf-mtf-backtest.js?v=16"></script>
+<script src="./czf-mtf-backtest.js?v=17"></script>
 <script src="./radar-trade-export.js?v=2"></script>
 <script src="./watchlist-import.js?v=6"></script>
 <script src="./binance-liquidations.js?v=5"></script>
 <script src="./binance-depth-heatmap.js?v=5"></script>
-<script src="./czf-rule-matrix.js?v=3"></script>
-<script src="./czf-rule-builder.js?v=6"></script>
-<script src="./czf-mtf-row.js?v=23"></script>
+<script src="./czf-rule-matrix.js?v=4"></script>
+<script src="./czf-rule-builder.js?v=7"></script>
+<script src="./czf-mtf-row.js?v=24"></script>
 <script src="./bootstrap-4h.js?v=2"></script>
 <script src="./radar-backtest.js?v=4"></script>
 <script src="./avwap3x-universe.js?v=1"></script>
@@ -44602,9 +44602,11 @@ export default {
   async function czfLoadAux(symbol,from,to,rules,signal,scoreOnly=false){
     const api=window.PusulaCzfMtf,enabled=new Map(api.activeFilters(rules)),aux={};
     if(enabled.has('oi')||scoreOnly){
-      const chart=api.timeframe(rules).chart;
-      if(chart<5/60)throw Error('Binance, 1 dakikalık Open Interest geçmişi sunmuyor.');
-      const period=chart<1?Math.round(chart*60)+'m':chart===24?'1d':(chart===8?4:chart)+'h';
+      const custom=rules.matrixMinutes,chart=custom?custom/60:api.timeframe(rules).chart;
+      if(chart<5/60)throw Error('Seçilen zaman için Binance Open Interest geçmişi yok.');
+      const oiIntervals=[[1440,'1d'],[720,'12h'],[360,'6h'],[240,'4h'],[120,'2h'],[60,'1h'],[30,'30m'],[15,'15m'],[5,'5m']];
+      const period=custom?oiIntervals.find(([n])=>custom%n===0)?.[1]:(chart<1?Math.round(chart*60)+'m':chart===24?'1d':(chart===8?4:chart)+'h');
+      if(!period)throw Error('Seçilen zaman için uyumlu Open Interest geçmişi yok.');
       const step=Number.parseInt(period)*(period.endsWith('m')?60000:period.endsWith('d')?24*api.H:api.H);
       const oldest=Date.now()-30*86400000;
       const start=scoreOnly?Math.max(from-4*Math.round(chart*api.H),oldest+step):from-(103*chart+2)*api.H,end=to;
