@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612211458">
+<meta name="pusula-release" content="202612211514">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -23886,7 +23886,7 @@ function paintDepthHeatmap(ctx,s,{strip,mainH,y,price}){
   return cfg.view==='levels'?null:live;
 }
 function depthBandTooltip(strip,bands,mouse){
-  if(!strip||!bands?.length||mouse.x<strip.left||mouse.x>strip.right)return '';
+  if(!mouse||!strip||!bands?.length||mouse.x<strip.left||mouse.x>strip.right)return '';
   const hit=bands.find(b=>mouse.y>=b.y-4&&mouse.y<=b.y+b.h+4&&mouse.x>=strip.right-b.w-4);
   if(!hit)return '';
   let tip='Binance USDⓈ-M · '+(hit.side==='bid'?'Alış':'Satış')+' · '+fmt(hit.lo,curSym.d)+'–'+fmt(hit.hi,curSym.d)
