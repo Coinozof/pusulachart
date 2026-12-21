@@ -164,3 +164,26 @@ test('AVWAP stop uses graph or confirmed upper line after the chosen profit trig
  assert.match(riskReplay({rules:{avwapStop:'upper5'},last,upper:confirmed}).trades[0].reason,/Üst zaman #1 AVWAP/);
  assert.equal(riskReplay({rules:{avwapStop:'upper5'},last,upper:asYetUnclosed}).trades[0].reason,'Ters sinyal');
 });
+
+test('every built-in CZF or MTF Pine study runs its actual signal calculation',async()=>{
+ const raw=bars.map(b=>[b.t,b.o,b.h,b.l,b.c,b.v,b.closeTime-1]);
+ const studies=catalog.filter(matrix.family);
+ assert.deepEqual(Array.from(studies,x=>x.id).sort(),['n_arsi','p_czf_makine_rbb_vwap','p_czf_vwap_fib','p_czf_vwap_mtf','p_rsi_pro_arsi_mtf','s_czf_makine_rbb_vwap','s_czf_makine_sta'].sort());
+ for(const item of studies){
+  assert.equal(matrix.adapter(item),item.id);
+  const seq=await matrix.study(raw,item,30,pine,'BTCUSDT',new Map());
+  assert.equal(seq.length,bars.length,item.id);
+  assert.ok(seq.some(x=>x.buy||x.sell),item.id);
+  if(matrix.hasAvwap(item.id))assert.ok(seq.some(x=>x.low[0]||x.high[0]),item.id);
+ }
+ assert.equal(matrix.adapter({id:'custom',name:'Benim MTF',code:'//@version=6\nstrategy("User")'}),'s_czf_makine_sta');
+ assert.equal(matrix.adapter({id:'custom',name:'Renkli MTF',code:'//@version=6\nindicator("User")\nplot(close)'}),null);
+});
+
+test('independent function menus retain alternate values without pretending unsupported functions exist',()=>{
+ assert.ok(matrix.optionCatalog('s_czf_makine_sta','entry').some(([key])=>key==='birth3'));
+ assert.ok(!matrix.options('s_czf_makine_sta','entry').some(([key])=>key==='birth3'));
+ assert.ok(matrix.optionCatalog('n_arsi','upper').some(([key])=>key==='visible3'));
+ assert.ok(!matrix.options('n_arsi','upper').some(([key])=>key==='visible3'));
+ assert.ok(matrix.hasAvwap('s_czf_makine_rbb_vwap'));
+});

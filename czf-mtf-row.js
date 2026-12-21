@@ -83,7 +83,7 @@ function mount(host,load,getRules,market){
  }
  const autoButton=card.querySelector('[data-czf-auto]');
  let lastAutoKey=null;
- const selectedKey=(config=host._czfMatrix?.selections(),rules=getRules?.())=>{
+ const selectedKey=(config=host._czfMatrix?.selections({fallback:true}),rules=getRules?.())=>{
   if(!config?.plan)return null;
   const studies=config.studies.filter(x=>[config.plan.study,config.plan.upperStudy].includes(x.key));
   return JSON.stringify([config.plan,studies,rules?.pair,rules?.list,api.scanSettings(rules),api.qualityThreshold(rules),api.stopSettings(rules),form.elements.start.value,form.elements.end.value,sizing().size]);
@@ -109,7 +109,7 @@ function mount(host,load,getRules,market){
   lastAutoKey=null;
   status.title='';
   list.replaceChildren();metrics.replaceChildren();summary.hidden=true;setDetail(false);exportReport?.reset();
-  const selection=getRules?.(),rules={...api.settings(selection),...api.timeframe(selection),...api.scanSettings(selection),...api.stopSettings(selection),...(selection?.makine?{makine:true,mode:'signal',chosenUpper:selection?.chosenUpper,avwapStop:'off'}:{})},chosenFrame=frame();
+  const selection=getRules?.(),rules={...api.settings(selection),...api.timeframe(selection),...api.scanSettings(selection),...api.stopSettings(selection),...(selection?.makine?{makine:true,mode:'signal',chosenUpper:selection?.chosenUpper}:{})},chosenFrame=frame();
   const pair=selection?.list?'':selection?.pair?.replace(/\.P$/,'')||'';
   const from=Date.parse(form.elements.start.value+'T00:00:00Z'),to=Date.parse(form.elements.end.value+'T00:00:00Z')+day;
   const {size,margin,leverage}=sizing();
@@ -119,7 +119,7 @@ function mount(host,load,getRules,market){
   if(!Number.isFinite(from)||!Number.isFinite(to)||from>=to||to>today||to-from>370*day||!(margin>=1&&margin<=1000000)||!(leverage>=1&&leverage<=10)){status.textContent='Geçerli tutar ve en fazla 370 günlük tamamlanmış bir tarih aralığı seç.';return;}
   controller=new AbortController();const signal=controller.signal;toggle.disabled=true;autoButton.disabled=true;cancel.hidden=false;
   try{
-   const builder=host._czfMatrix?.selections();
+   const builder=host._czfMatrix?.selections({fallback:auto});
    if(auto&&!(matrixView&&builder?.plan))throw Error('Oto Test için Kurallar kartında grafik göstergesi, zamanı, giriş ve çıkış seç.');
    if(builder?.plan&&matrixView){
     const key=auto?selectedKey(builder,selection):null;
@@ -141,6 +141,8 @@ function mount(host,load,getRules,market){
     status.textContent=result.skips.length?result.skips.length+' parite atlandı; gerekçeleri listede.':'Kurallar testi tamamlandı.';
     status.title=result.skips.join('\n');return;
    }
+   if(selection?.historyOnly)throw Error('Bu göstergeyi Oto Test veya Kurallar seçimiyle test et. Klasik Backtest motoru bu kaynağı kullanmaz.');
+   if(selection?.makine&&rules.avwapStop!=='off')throw Error('CZF-Makine’de #1 AVWAP yok. Klasik Backtest için AVWAP kâr stopunu kapat.');
    if(Number.isFinite(selection?.chosenUpper)&&selection.chosenUpper<=rules.chart)throw Error('Klasik Backtest için üst zaman grafik zamanından büyük olmalı. Seçimlerin değişmedi.');
    if(rules.avwapStop.startsWith('upper')&&Math.round(rules.upper*api.H)%Math.round(rules.chart*api.H)!==0)
     throw Error('Üst AVWAP stopu için grafik zamanı üst zamanı tam bölmeli.');

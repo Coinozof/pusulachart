@@ -2,7 +2,7 @@
 'use strict';
 const fixed={
  s_czf_makine_sta:'makine',p_czf_vwap_mtf:'czf',p_czf_makine_rbb_vwap:'czf',p_czf_vwap_fib:'czf',p_sqzmom_lb:'zero',
- t_alphatrend:'alpha',p_rsi_pro:'rsi',p_rsi_pro_arsi_mtf:'arsi'
+ t_alphatrend:'alpha',p_rsi_pro:'rsi',p_rsi_pro_arsi_mtf:'arsi',n_arsi:'arsiSade',n_czf:'nativeCzf',s_czf_makine_rbb_vwap:'czfStrategy'
 };
 const catalog={
  makine:{entry:[['signal','AL / SAT']],exit:[['opposite','Ters AL / SAT']],upper:[['sign','Son kapanan AL / SAT yönü'],['signal','Son kapanışta AL / SAT']]},
@@ -12,8 +12,29 @@ const catalog={
  rsi:{entry:[['signal','RSI / ortalama kesişimi']],exit:[['opposite','Ters RSI kesişimi']],upper:[['sign','RSI ortalamanın yönünde'],['signal','Son kapanan RSI kesişimi']]},
  arsi:{entry:[['signal','ARSI / ortalama kesişimi']],exit:[['opposite','Ters ARSI kesişimi']],upper:[['sign','ARSI ortalamanın yönünde'],['signal','Son kapanan ARSI kesişimi']]}
 };
+catalog.arsiSade=catalog.arsi;
+catalog.nativeCzf=catalog.makine;
+catalog.czfStrategy={...catalog.czf,upper:[...catalog.czf.upper,['sign','Son kapanan AL / SAT yönü']]};
 function kind(id){return Object.hasOwn(fixed,id)?fixed[id]:null}
+const hasAvwap=id=>['czf','czfStrategy'].includes(kind(id));
 function options(id,role){const k=kind(id);return k&&Object.hasOwn(catalog[k],role)?catalog[k][role]:[]}
+function optionCatalog(id,role){
+ const labels={entry:{signal:'Gösterge sinyali'},exit:{opposite:'Ters gösterge sinyali'},upper:{signal:'Son kapanıştaki sinyal',sign:'Yön uyumu'}};
+ const merged=new Map();
+ for(const c of Object.values(catalog))for(const [key,name] of c[role]||[])if(!merged.has(key))merged.set(key,labels[role]?.[key]||name);
+ for(const [key,name] of options(id,role))merged.set(key,name);
+ return [...merged];
+}
+const family=item=>/czf|mtf/i.test([item?.id,item?.name,item?.shortName].join(' '));
+function adapter(item){
+ if(kind(item?.id))return item.id;
+ if(!family(item)||typeof item?.code!=='string')return null;
+ const plots=/#1 Lowest AVWAP/.test(item.code)&&/#1 Highest AVWAP/.test(item.code);
+ if(/^\s*strategy\s*\(/m.test(item.code))return plots?'s_czf_makine_rbb_vwap':'s_czf_makine_sta';
+ if(plots&&/Ek gösterge · Long flip işareti/.test(item.code)&&/Ek gösterge · Short flip işareti/.test(item.code))return 'p_czf_makine_rbb_vwap';
+ if(/Grafik ARSI/.test(item.code)&&/Grafik ARSI ortalaması/.test(item.code))return /ARSI ↗ MA Kesişimi/.test(item.code)?'p_rsi_pro_arsi_mtf':'n_arsi';
+ return null;
+}
 function validRate(x){return Number.isSafeInteger(x)&&x>=1&&x<=24*60}
 function times(values){return [...new Set((values||[]).map(Number).filter(validRate))].sort((a,b)=>a-b)}
 function valid(p,rows,favorites){
@@ -87,27 +108,36 @@ function classify(out,id,b){
  const plot=(title)=>out.plots?.find(p=>p.title===title)?.v;
  const get=(title)=>{const v=plot(title);if(!v)throw Error('Gösterge çıktısı bulunamadı: '+title);return v};
  const seq=Array.from({length:b.length},(_,i)=>({at:b[i].closeTime,buy:false,sell:false,low:[],high:[],dir:0}));
- if(k==='makine'){
-  if(!out.strat||!Array.isArray(out.sigs))throw Error('CZF-Makine strateji işlemleri okunamadı.');
+ if(k==='makine'||k==='czfStrategy'){
+  if(!out.strat||!Array.isArray(out.sigs))throw Error('Pine strateji işlemleri okunamadı.');
   const marks=new Map(out.sigs.filter(s=>s.k==='entry').map(s=>[s.i,s.dir]));
   let dir=0;
   for(let i=0;i<b.length;i++){
    const a=marks.get(i);if(a===1||a===-1)dir=a;
    seq[i].buy=a===1;seq[i].sell=a===-1;seq[i].dir=dir;
   }
-  return seq;
+  if(k==='makine')return seq;
  }
- if(k==='czf'){
+ if(k==='czf'||k==='czfStrategy'){
   const low=[1,2,3].map(n=>get('#'+n+' Lowest AVWAP')),high=[1,2,3].map(n=>get('#'+n+' Highest AVWAP'));
   for(let i=0;i<b.length;i++){seq[i].low=low.map(v=>Number.isFinite(v[i]));seq[i].high=high.map(v=>Number.isFinite(v[i]));seq[i].stopLo=low[0][i];seq[i].stopHi=high[0][i];}
-  for(const shape of out.shapes||[]){
+  for(const shape of k==='czf'?(out.shapes||[]):[]){
    if(!Number.isInteger(shape.barIndex)||!seq[shape.barIndex])continue;
    if(shape.title==='Ek gösterge · Long flip işareti'&&shape.text==='AL')seq[shape.barIndex].buy=true;
    if(shape.title==='Ek gösterge · Short flip işareti'&&shape.text==='SAT')seq[shape.barIndex].sell=true;
   }
   return seq;
  }
- if(k==='zero'){
+ if(k==='arsiSade'){
+  const a=get('Grafik ARSI'),avg=get('Grafik ARSI ortalaması');
+  for(let i=0;i<b.length;i++){
+   if(!Number.isFinite(a[i])||!Number.isFinite(avg[i]))continue;
+   const x=seq[i];x.dir=Math.sign(a[i]-avg[i]);
+   if(i&&Number.isFinite(a[i-1])&&Number.isFinite(avg[i-1])){
+    x.buy=x.dir>0&&a[i-1]<=avg[i-1];x.sell=x.dir<0&&a[i-1]>=avg[i-1];
+   }
+  }
+ }else if(k==='zero'){
   const osc=out.plots?.[0]?.v;
   if(!osc)throw Error('Squeeze histogramı alınamadı.');
   for(let i=0;i<b.length;i++){
@@ -133,6 +163,11 @@ function classify(out,id,b){
 async function study(raw,info,minutes,pine,pair,cache){
  const barsFor=n=>{if(!cache.has(n))cache.set(n,aggregate(raw,n));return cache.get(n);};
  const b=barsFor(minutes),sym='BINANCE:'+pair+'.P';
+ if(kind(info.id)==='nativeCzf'){
+  if(typeof info.compute!=='function')throw Error('Yerleşik CZF hesabı bağlı değil.');
+  const data=info.compute(b,info.inputs),actions=new Map(data.signals.map(x=>[x.i,x.type]));
+  return b.map((bar,i)=>({at:bar.closeTime,buy:actions.get(i)==='LONG',sell:actions.get(i)==='SHORT',dir:data.pos[i]||0,low:[],high:[]}));
+ }
  const tf=n=>n>=1440&&n%1440===0?(n%10080===0?(n/10080)+'W':(n/1440)+'D'):String(n);
  const out=await(pine.runPaced||pine.run)(info.code,b,{tf:tf(minutes),sym,lastConfirmed:true,compatV6:info.compatV6,inputs:info.inputs,
   ext:(ticker,m)=>{if(ticker!==sym)return [];const k=String(m).toUpperCase(),a=parseInt(k,10)||1;
@@ -251,6 +286,6 @@ function csvReport(headers,rows){
  };
  return '\uFEFF'+[headers,...rows].map(r=>r.map(cell).join(';')).join('\r\n')+'\r\n';
 }
-return {kind,options,times,plans,valid,entry,exit,source,aggregate,checked,classify,study,replay,tradeReport,csvReport};
+return {kind,hasAvwap,adapter,family,options,optionCatalog,times,plans,valid,entry,exit,source,aggregate,checked,classify,study,replay,tradeReport,csvReport};
 
 });
