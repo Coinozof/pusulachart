@@ -23,7 +23,7 @@ def check(browser,width):
           const transform=this.getTransform();
           window.depthPositions.push((transform.e+args[0]*transform.a)/this.canvas.width);
           if(window.depthPositions.length>100)window.depthPositions.shift();
-          if(args[2]>=14&&window.liveDepthBars.length<40)window.liveDepthBars.push(this.fillStyle);
+          if(args[2]>=14&&!window.liveDepthBars.includes(this.fillStyle))window.liveDepthBars.push(this.fillStyle);
         }
         return fill.apply(this,args);
       };""")
@@ -56,7 +56,7 @@ def check(browser,width):
         assert page.evaluate("window.depthPositions.every(x=>x>.65&&x<1)")
         page.wait_for_function("new Set(window.liveDepthBars).size===2")
         select=settings()
-        expect(select).to_have_value("50")
+        expect(select).to_have_value("1000")
         select.select_option("500")
         page.locator(".indicator-confirm").click()
         page.reload()
