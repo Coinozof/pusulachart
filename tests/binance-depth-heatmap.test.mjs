@@ -85,3 +85,18 @@ test('The first fresh sample draws readable right-edge bars, even when bid and a
   assert.equal(api.selectedDepth('500'),500);
   assert.equal(api.selectedDepth('other'),1000);
  });
+
+test('1000 USDT buckets use one shared scale, split exact boundaries and never fabricate remote rows',()=>{
+ const s={t,bids:[[45000,100],[44500,300],[44000,200],[43700,50]],asks:[[45002,100],[45500,100],[46001,200],[46900,40]]};
+ const d=api.bands(s,45001);
+ assert.equal(d.anchor,45001);
+ assert.deepEqual(d.groups.map(x=>[x.side,x.lo,x.hi,x.amount,x.partial]),[
+  ['bid',44001,45001,400,false],['bid',43001,44001,250,true],
+  ['ask',45001,46001,200,false],['ask',46001,47001,240,true]]);
+ assert.equal(d.groups[1].coveredLo,43700);
+ assert.equal(d.groups[3].coveredHi,46900);
+ assert.equal(api.bands(s,55000).anchor,45001);
+ const env={price:45001,y:p=>(48000-p)/10,height:1000,width:40,now:t};
+ assert.deepEqual(api.bandProfile(s,env).map(x=>x.w),[40,25,20,24]);
+ assert.deepEqual(api.bandProfile(s,{...env,now:t+api.staleMs+1}),[]);
+});

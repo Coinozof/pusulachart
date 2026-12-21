@@ -139,5 +139,43 @@
    const n=selectedDepth(depth),bids=Math.min(n,sample.bids.length),asks=Math.min(n,sample.asks.length);
    return {lo:sample.bids[bids-1][0],hi:sample.asks[asks-1][0],bids,asks};
  }
- return {depthChoices,maxDepth,selectedDepth,coverage,pair,socketUrl,read,fromSnapshot,apply,quote,append,prune,cells,stripLayout,stripTimeX,liveProfile,span,step,staleMs};
+ // Price buckets are anchored to the latest traded price when that price is
+ // inside the synchronized book spread, otherwise to the book midpoint.
+ function bands(sample,price,depth=maxDepth,band=1000){
+   const cap=coverage(sample,depth);
+   const bid=sample?.bids?.[0]?.[0],ask=sample?.asks?.[0]?.[0];
+   if(!cap||!(ask>bid)||!(band>0))return null;
+   const anchor=Number.isFinite(price)&&price>=bid&&price<=ask?price:(bid+ask)/2;
+   const groups=[];
+   for(const [side,rows,toward,count,limit] of [['bid',sample.bids,-1,cap.bids,cap.lo],['ask',sample.asks,1,cap.asks,cap.hi]]){
+     const totals=new Map();
+     for(let i=0;i<count;i++){
+       const [level,value]=rows[i],distance=toward*(level-anchor);
+       if(distance<0||!(value>0))continue;
+       const k=Math.floor(distance/band);
+       totals.set(k,(totals.get(k)||0)+value);
+     }
+     for(const [k,amount] of totals){
+       const edge=anchor+toward*k*band,far=anchor+toward*(k+1)*band;
+       const covered=toward===1?Math.min(far,limit):Math.max(far,limit);
+       groups.push({side,lo:Math.min(edge,far),hi:Math.max(edge,far),coveredLo:Math.min(edge,covered),
+         coveredHi:Math.max(edge,covered),partial:covered!==far,amount});
+     }
+   }
+   return {anchor,groups,coverage:cap};
+ }
+ function bandProfile(sample,{price,y,height,width,depth=maxDepth,now=Date.now()}){
+   if(!sample||Math.abs(now-sample.t)>staleMs||width<8)return [];
+   const data=bands(sample,price,depth);
+   if(!data)return [];
+   const peak=data.groups.reduce((v,b)=>Math.max(v,b.amount),0);
+   return data.groups.flatMap(b=>{
+     const a=y(b.coveredLo),c=y(b.coveredHi);
+     const top=Math.max(0,Math.min(a,c)),bottom=Math.min(height,Math.max(a,c));
+     if(!Number.isFinite(top+bottom)||bottom<top||top>=height)return [];
+     const h=Math.min(8,Math.max(2,bottom-top));
+     return [{...b,y:Math.min(height-h,Math.max(0,(top+bottom-h)/2)),h,w:Math.max(1,Math.round(width*(b.amount/peak))),alpha:b.partial?.65:.96}];
+   });
+ }
+ return {depthChoices,maxDepth,selectedDepth,coverage,bands,bandProfile,pair,socketUrl,read,fromSnapshot,apply,quote,append,prune,cells,stripLayout,stripTimeX,liveProfile,span,step,staleMs};
 });
