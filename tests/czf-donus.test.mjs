@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import test from 'node:test';
+const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const cx=vm.createContext({performance,setTimeout});
+vm.runInContext(html.match(/<script id="pineEngineSource">([\s\S]*?)<\/script>/)[1],cx);
+const item=cx.PINE_CATALOG.find(x=>x.id==='p_czf_donus');
+const previous=cx.PINE_CATALOG.find(x=>x.id==='p_czf_liq');
+const raw=JSON.parse(fs.readFileSync(new URL('./czf-btc-30m-dec20.json',import.meta.url)));
+const set=raw.bars.map(([o,h,l,c,v],i)=>({t:raw.start+i*raw.step,closeTime:raw.start+(i+1)*raw.step,o,h,l,c,v,confirmed:true}));
+const run=(bars=set,tf='30',study=item,lastConfirmed=true)=>cx.PusulaPine.run(study.code,bars,{tf,sym:'BINANCE:BTCUSDT.P',compatV6:true,lastConfirmed});
+const signals=out=>Array.from(out.shapes,x=>[x.i,x.title]);
+test('new library indicator is visual only and keeps CZF-LIQ separate',()=>{
+ assert.equal(item.name,'CZF Dönüş');
+ assert.equal(item.visualOnly,true);
+ assert.ok(previous?.code.includes('CZF-LIQ'));
+ assert.ok(html.includes('libItems().filter(it=>!it.visualOnly'));
+ assert.deepEqual(signals(run(set,'60')),[]);
+});
+test('BTC fixture marks the sweep first, strict close confirmation later, and cancels failed zones',()=>{
+ const out=run();assert.equal(out.err,null);
+ assert.ok(out.boxes.some(b=>b.left===47&&b.right===51&&b.text==='Aday iptal'));
+ const long=out.boxes.find(b=>b.left===69);
+ assert.equal(long.text,'Yukarı dönüş onaylandı');assert.equal(long.right,83);
+ assert.equal(set[69].l,long.bottom);assert.ok(set[69].c>long.top);
+ assert.ok(signals(out).some(([i,s])=>i===69&&s==='Yukarı dönüş adayı'));
+ assert.ok(signals(out).some(([i,s])=>i===83&&s==='Long onayı'));
+ assert.ok(signals(out).some(([,s])=>s==='Short onayı'));
+ const open=run(set.slice(0,84).map((b,i)=>i===83?{...b,confirmed:false}:b),'30',item,false);
+ assert.ok(!signals(open).some(([i])=>i===83));
+ const same=run(set.slice(0,84).map((b,i)=>i===83?{...b,c:set[82].c}:b));
+ assert.ok(!signals(same).some(([i,s])=>i===83&&s==='Long onayı'));
+});
+test('prefix replay matches full-chart signals, including mirrored counts',()=>{
+ const full=run();
+ for(const i of new Set([46,48,69,70,82,83,84,119,180,259,...signals(full).map(([i])=>i+1)])){
+   assert.deepEqual(signals(run(set.slice(0,i))),signals(full).filter(([j])=>j<i));
+ }
+ const mirror=set.map(b=>({...b,o:100000-b.o,c:100000-b.c,h:100000-b.l,l:100000-b.h}));
+ const reverse=new Map([['Yukarı dönüş adayı','Aşağı dönüş adayı'],['Aşağı dönüş adayı','Yukarı dönüş adayı'],['Long onayı','Short onayı'],['Short onayı','Long onayı']]);
+ const normalize=arr=>arr.map(a=>a.join(':')).sort();
+ assert.deepEqual(normalize(signals(run(mirror))),normalize(signals(full).map(([i,s])=>[i,reverse.get(s)])));
+});
