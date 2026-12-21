@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612211934">
+<meta name="pusula-release" content="202612212020">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -22021,7 +22021,7 @@ function nativeIndicatorFields(key, cfg) {
     tpo:{inputs:[n('days','Gösterilecek gün',3,1,10),n('rows','Fiyat satırı sayısı',45,15,180),n('va','Değer alanı (%)',70,50,95)],
       style:[b('letters','TPO harfleri'),b('ib','İlk denge (IB)'),b('single','Tekli baskılar'),b('lines','POC / VAH / VAL çizgileri'),
         c('pocCol','Kontrol noktası (POC)','#facc15'),c('vaCol','Değer alanı','#4f8cff'),c('ibCol','İlk denge','#fb923c')]},
-    depthHeatmap:{inputs:[s('view','Görünüm türü','bands',[['bands','Fiyat bantları'],['levels','Tek tek fiyat kademeleri']]),{...n('bandWidth','Anlık görünüm · Bant genişliği',250,50,1000,50),stepper:true},s('levels','Tek tek görünümde kademe sayısı','1000',[['10','10'],['20','20'],['50','50'],['100','100'],['200','200'],['500','500'],['1000','1.000 · En geniş']])],style:[c('bidColor','Bekleyen alış','#3898ff'),c('askColor','Bekleyen satış','#a859f6'),n('opacity','Yoğunluk görünürlüğü (%)',85,10,100),n('barOpacity','Çubuk opaklığı (%)',35,0,100)]},
+    depthHeatmap:{inputs:[s('view','Görünüm türü','bands',[['bands','Fiyat bantları'],['levels','Tek tek fiyat kademeleri']]),{...n('bandWidth','Anlık görünüm · Bant genişliği',250,50,1000,50),stepper:true},s('levels','Tek tek görünümde kademe sayısı','1000',[['10','10'],['20','20'],['50','50'],['100','100'],['200','200'],['500','500'],['1000','1.000 · En geniş']])],style:[c('bidColor','Bekleyen alış','#3898ff'),c('askColor','Bekleyen satış','#a859f6'),n('opacity','Yoğunluk görünürlüğü (%)',85,10,100),n('barOpacity','Çubuk opaklığı (%)',20,0,100)]},
     hyperLiq:{inputs:[n('bucket','Hesap örneklemi gruplama (%)',.2,.05,2,.05),n('levels','En fazla seviye',64,4,120),b('binanceActual','Binance · gerçekleşen tasfiyeler'),s('binanceActualMinutes','Tasfiye noktalarını tut','240',(window.PusulaBinanceLiquidations?.durations||[[240,'4 saat']]).map(([v,label])=>[String(v),label])),b('binanceEstimate','Binance · seviye tahmini'),b('combineEstimate','Hyperliquid + Binance · tek histogram')],
       style:[n('width','Harita genişliği (%)',26,10,40),c('longColor','Long tasfiye rengi','#19bd40'),c('shortColor','Short tasfiye rengi','#ed6813'),c('bnLongColor','Binance gerçekleşen long','#3bdbef'),c('bnShortColor','Binance gerçekleşen short','#ee5eae'),c('bnEstimateColor','Binance tahmin','#ae8cff'),c('combinedLongColor','Binance birleşik long · koyu yeşil','#167347'),c('combinedShortColor','Binance birleşik short · koyu turuncu','#aa4e16')]},
     spotTaker:{inputs:Object.keys(SPOT_TAKER).map(id => ({...b(id,FLOW_VENUES.find(venue => venue.id===id)?.name || id,false),path:['config','venues',id],group:'Veri kaynakları'})),
@@ -22648,7 +22648,7 @@ const MOD_DEFAULTS = {
   cme:{showFilled:false,maxGaps:10,minPct:.03,extend:true,upCol:'#26a69a',dnCol:'#ef5350'},
   sess:{tz:'Europe/Istanbul',on:{syd:true,tok:true,lon:true,ny:true,bist:false},bands:true,boxes:true,hud:true},
   tpo:{days:3,rows:45,letters:true,va:70,ib:true,single:true,lines:true,pocCol:'#facc15',vaCol:'#4f8cff',ibCol:'#fb923c'},
-  depthHeatmap:{view:'bands',bandWidth:250,levels:'1000',bidColor:'#3898ff',askColor:'#a859f6',opacity:85,barOpacity:35},
+  depthHeatmap:{view:'bands',bandWidth:250,levels:'1000',bidColor:'#3898ff',askColor:'#a859f6',opacity:85,barOpacity:20},
   hyperLiq:{bucket:.2,levels:64,width:26,longColor:'#19bd40',shortColor:'#ed6813',binanceActual:true,binanceActualMinutes:'240',binanceEstimate:true,combineEstimate:true,combinedLongColor:'#167347',combinedShortColor:'#aa4e16',bnLongColor:'#3bdbef',bnShortColor:'#ee5eae',bnEstimateColor:'#ae8cff'}
 };
 function modCfg() {
@@ -23864,8 +23864,8 @@ function paintDepthHeatmap(ctx,s,{strip,mainH,y,price}){
   const histWidth=strip.width;
   const bands=lib.cells(s.history,{x:t=>lib.stripTimeX(t,now,histWidth),y,width:histWidth,height:mainH,depth,now});
   const groupMode=cfg.view!=='levels';
-  const configuredBarOpacity=Number(cfg.barOpacity??35);
-  const barOpacity=Number.isFinite(configuredBarOpacity)?Math.max(0,Math.min(1,configuredBarOpacity/100)):.35;
+  const configuredBarOpacity=Number(cfg.barOpacity??20);
+  const barOpacity=Number.isFinite(configuredBarOpacity)?Math.max(0,Math.min(1,configuredBarOpacity/100)):.20;
   const sample=groupMode?s.liveSample:s.history.at(-1);
   const options={price,y,height:mainH,width:lane,depth,band:lib.selectedBand(cfg.bandWidth),now};
   let live=s.socket?.readyState===1&&s.book?.bridged
@@ -23878,7 +23878,7 @@ function paintDepthHeatmap(ctx,s,{strip,mainH,y,price}){
     const measures=labels.map(label=>Math.ceil(ctx.measureText(label).width));
     const room=Math.max(1,lane-Math.max(...measures)-4);
     const reach=room+strip.left;
-    live=live.map((b,i)=>({...b,label:labels[i],right:strip.width-measures[i]-5,w:Math.max(1,Math.round(b.w*reach/lane))}));
+    live=live.map((b,i)=>({...b,label:labels[i],right:strip.width-measures[i]-5,w:Math.max(1,Math.round(b.w*reach/(2*lane)))}));
   }
   ctx.translate(strip.left,0);
   ctx.save();ctx.beginPath();ctx.rect(0,0,strip.width,mainH);ctx.clip();

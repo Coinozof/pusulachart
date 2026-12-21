@@ -27,7 +27,7 @@ def check(browser,width):
       };
       const fill=CanvasRenderingContext2D.prototype.fillRect;
       CanvasRenderingContext2D.prototype.fillRect=function(...args){
-        if(['#179849','#da2d37'].includes(this.fillStyle)&&this.globalAlpha===.35){
+        if(['#179849','#da2d37'].includes(this.fillStyle)&&this.globalAlpha===.20){
           const m=this.getTransform();
           if(!window.liveDepthBars.includes(this.fillStyle))window.liveDepthBars.push(this.fillStyle);
           window.bandFills.push([this.fillStyle,m.e+(args[0]+args[2])*m.a,args[1]+args[3]/2,args[0]]);
@@ -154,3 +154,4 @@ with sync_playwright() as p:
     for width in (1366,390):
         check(browser,width)
         print("OK:",width,flush=True)
+
