@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612211023">
+<meta name="pusula-release" content="202612211458">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -10524,7 +10524,7 @@ function* paintPineSteps(ctx,out,X){
 <script src="./radar-trade-export.js?v=2"></script>
 <script src="./watchlist-import.js?v=6"></script>
 <script src="./binance-liquidations.js?v=5"></script>
-<script src="./binance-depth-heatmap.js?v=5"></script>
+<script src="./binance-depth-heatmap.js?v=7"></script>
 <script src="./czf-rule-matrix.js?v=7"></script>
 <script src="./czf-rule-builder.js?v=10"></script>
 <script src="./czf-mtf-row.js?v=28"></script>
@@ -12916,7 +12916,7 @@ function* drawChart() {
   /* MAIN PLOT */
   const depthHeatmap=syncDepthHeatmap();
   const depthStrip=showMain&&depthHeatmap?window.PusulaBinanceDepthHeatmap.stripLayout(pw):null;
-  if(depthStrip)paintDepthHeatmap(ctx,depthHeatmap,{strip:depthStrip,mainH,y});
+  const depthBands=depthStrip?paintDepthHeatmap(ctx,depthHeatmap,{strip:depthStrip,mainH,y,price:bars[n-1]?.c}):null;
   const drawAxisTags = [], alarmTags = [], extraTags = [];
   const last = bars[n-1], lastCol = state.set.lastCol || (last.c>=last.o ? up : dn);
   const guideY = showMain && quickAlarmPreview !== null ? y(quickAlarmPreview) : null;
@@ -13998,7 +13998,7 @@ function* drawChart() {
 
   let previousCursorIndex, previousTracking, cursorTimeIndex, cursorTimeLabel;
   repaintCursor = () => {
-    const chartTooltip=binanceLiqTooltip(binanceLiqMarks,mouse) || hyperMapTooltip(liquidationLevels,mouse) || oiHoverTip;
+    const chartTooltip=binanceLiqTooltip(binanceLiqMarks,mouse) || hyperMapTooltip(liquidationLevels,mouse) || depthBandTooltip(depthStrip,depthBands,mouse) || oiHoverTip;
     if (cv.title!==chartTooltip) cv.title=chartTooltip;
     const ctx=cursorInk;
     clearCursorInk();
@@ -14062,7 +14062,7 @@ function* drawChart() {
       rsi:{name:'RSI '+state.indCfg.rsi.len,color:state.indCfg.rsi.col,value:readout('rsi',rsiValue,1)},
       cme:{value:replay.active?'Canlı grafikte kullanılabilir':MODS.cme.gaps.length ? String(MODS.cme.gaps.length) : ''},
       tpo:{value:replay.active?'Canlı grafikte kullanılabilir':readout('tpo',MODS.tpo.days.at(-1)?.poc)},
-      depthHeatmap:{value:depthHeatmapStatus(depthHeatmap),details:'Binance USDⓈ-M · seçili alış ve satış kademeleri · son 30 dk'},
+      depthHeatmap:{value:depthHeatmapStatus(depthHeatmap),details:depthHeatmapDetails(depthHeatmap)},
       hyperLiq:{value:isIndicatorEnabled('hyperLiq') ? [hyperMapStatus(liquidationMap),binanceLiqStatus(binanceLiq)].filter(Boolean).join(' · ') : '',
         details:'Hyperliquid açık pozisyonları; Binance USDⓈ-M: bildirilen tasfiyeler ve ayrı senaryo tahmini'}
     };
@@ -22014,7 +22014,7 @@ function nativeIndicatorFields(key, cfg) {
     tpo:{inputs:[n('days','Gösterilecek gün',3,1,10),n('rows','Fiyat satırı sayısı',45,15,180),n('va','Değer alanı (%)',70,50,95)],
       style:[b('letters','TPO harfleri'),b('ib','İlk denge (IB)'),b('single','Tekli baskılar'),b('lines','POC / VAH / VAL çizgileri'),
         c('pocCol','Kontrol noktası (POC)','#facc15'),c('vaCol','Değer alanı','#4f8cff'),c('ibCol','İlk denge','#fb923c')]},
-    depthHeatmap:{inputs:[s('levels','Her yönde fiyat kademesi','50',[['10','10'],['20','20'],['50','50'],['100','100'],['200','200'],['500','500']])],style:[c('bidColor','Bekleyen alış','#3898ff'),c('askColor','Bekleyen satış','#a859f6'),n('opacity','Yoğunluk görünürlüğü (%)',85,10,100)]},
+    depthHeatmap:{inputs:[s('view','Anlık görünüm','bands',[['bands','1.000 USDT bantları'],['levels','Tek tek fiyat kademeleri']]),s('levels','Tek tek görünümde kademe sayısı','1000',[['10','10'],['20','20'],['50','50'],['100','100'],['200','200'],['500','500'],['1000','1.000 · En geniş']])],style:[c('bidColor','Bekleyen alış','#3898ff'),c('askColor','Bekleyen satış','#a859f6'),n('opacity','Yoğunluk görünürlüğü (%)',85,10,100)]},
     hyperLiq:{inputs:[n('bucket','Hesap örneklemi gruplama (%)',.2,.05,2,.05),n('levels','En fazla seviye',64,4,120),b('binanceActual','Binance · gerçekleşen tasfiyeler'),s('binanceActualMinutes','Tasfiye noktalarını tut','240',(window.PusulaBinanceLiquidations?.durations||[[240,'4 saat']]).map(([v,label])=>[String(v),label])),b('binanceEstimate','Binance · seviye tahmini'),b('combineEstimate','Hyperliquid + Binance · tek histogram')],
       style:[n('width','Harita genişliği (%)',26,10,40),c('longColor','Long tasfiye rengi','#19bd40'),c('shortColor','Short tasfiye rengi','#ed6813'),c('bnLongColor','Binance gerçekleşen long','#3bdbef'),c('bnShortColor','Binance gerçekleşen short','#ee5eae'),c('bnEstimateColor','Binance tahmin','#ae8cff'),c('combinedLongColor','Binance birleşik long · koyu yeşil','#167347'),c('combinedShortColor','Binance birleşik short · koyu turuncu','#aa4e16')]},
     spotTaker:{inputs:Object.keys(SPOT_TAKER).map(id => ({...b(id,FLOW_VENUES.find(venue => venue.id===id)?.name || id,false),path:['config','venues',id],group:'Veri kaynakları'})),
@@ -22373,7 +22373,7 @@ function renderIndicatorSettings() {
   $('#indTitle').textContent = session.title;
   const notice = session.out?.err || session.out?.feedStatus;
   const error = session.key==='depthHeatmap'
-    ? '<p class="indicator-note">Binance USDⓈ-M · varsayılan 50 alış ve 50 satış seviyesi; her yönde 10–500 arası ayarlanabilir. Son 30 dakikanın bekleyen limit emirleri; renk, göreli USDT büyüklüğünü gösterir. Tasfiye tahmini veya gerçekleşen işlem değildir. Harita sağ fiyat ölçeğine bitişiktir. Ölçeğe dayalı belirgin yatay çubuklar anlık defteri, daha soluk izler son 30 dakikanın gözlenen derinliğini gösterir. Likidasyon seviyeleri solunda kalır. Harita açıldıktan sonra veri geldikçe dolar; bağlantı kesintilerinde boşluk kalır.</p>'
+    ? '<p class="indicator-note">Binance USDⓈ-M · her yönde 10–1.000 kademe; varsayılan en geniş görünüm. Mor satış, mavi alış. Sağdaki çubuklar anlık defterin merkezinden başlayan bin USDT’lik bantlarda görülen bekleyen emirlerin toplam değerini gösterir. Kesikli çubuk ve yıldız, bandın yalnız bir kısmının görüldüğünü belirtir. Tek tek kademeleri Girdiler’den seçebilirsin. Daha soluk izler son 30 dakikanın gözlenen derinliğini gösterir. Kesik sınır çizgileri veri kapsamını işaretler; kapsam dışında boşluk, emir yok demek değildir. Renk göreli USDT büyüklüğünü gösterir. Likidasyon katmanı ayrı ve solda kalır.</p>'
     : session.key==='hyperLiq'
     ? `<div class="indicator-note" id="liqLayerSources" aria-label="Tasfiye veri kaynakları">
         <p><strong>Hyperliquid · olası tasfiye seviyeleri</strong><br>Ironflow açık pozisyon haritası. Harita alınamazsa doğrudan Hyperliquid’den hesap örneklemi kullanılır.</p>
@@ -22630,7 +22630,7 @@ const MOD_DEFAULTS = {
   cme:{showFilled:false,maxGaps:10,minPct:.03,extend:true,upCol:'#26a69a',dnCol:'#ef5350'},
   sess:{tz:'Europe/Istanbul',on:{syd:true,tok:true,lon:true,ny:true,bist:false},bands:true,boxes:true,hud:true},
   tpo:{days:3,rows:45,letters:true,va:70,ib:true,single:true,lines:true,pocCol:'#facc15',vaCol:'#4f8cff',ibCol:'#fb923c'},
-  depthHeatmap:{levels:'50',bidColor:'#3898ff',askColor:'#a859f6',opacity:85},
+  depthHeatmap:{view:'bands',levels:'1000',bidColor:'#3898ff',askColor:'#a859f6',opacity:85},
   hyperLiq:{bucket:.2,levels:64,width:26,longColor:'#19bd40',shortColor:'#ed6813',binanceActual:true,binanceActualMinutes:'240',binanceEstimate:true,combineEstimate:true,combinedLongColor:'#167347',combinedShortColor:'#aa4e16',bnLongColor:'#3bdbef',bnShortColor:'#ee5eae',bnEstimateColor:'#ae8cff'}
 };
 function modCfg() {
@@ -23828,17 +23828,23 @@ function depthHeatmapStatus(s){
   if(!s.socket||Date.now()-s.last>12000)return 'Derinlik akışı bekleniyor';
   return s.book?.bridged?'Canlı · '+s.history.length+' zaman örneği':'Emir defteri eşitleniyor';
 }
-function paintDepthHeatmap(ctx,s,{strip,mainH,y}){
+function depthHeatmapDetails(s){
+  const lib=window.PusulaBinanceDepthHeatmap, sample=s?.history.at(-1);
+  const coverage=s?.book?.bridged&&sample&&Date.now()-sample.t<=lib.staleMs?lib.coverage(sample,modCfg().depthHeatmap.view==='levels'?modCfg().depthHeatmap.levels:lib.maxDepth):null;
+  const range=coverage?' · '+fmt(coverage.lo,curSym.d)+'–'+fmt(coverage.hi,curSym.d)+' · '+coverage.bids+' alış / '+coverage.asks+' satış':'';
+  return 'Binance USDⓈ-M · son 30 dk'+range+' · Kapsam dışı boşluk emir yok demek değildir.';
+}
+function paintDepthHeatmap(ctx,s,{strip,mainH,y,price}){
   if(!s)return;
   const cfg=modCfg().depthHeatmap;
-  const depth=[10,20,50,100,200,500].includes(Number(cfg.levels))?Number(cfg.levels):50;
+  const depth=cfg.view==='levels'?window.PusulaBinanceDepthHeatmap.selectedDepth(cfg.levels):window.PusulaBinanceDepthHeatmap.maxDepth;
   const strength=Math.max(.1,Math.min(1,(Number(cfg.opacity)||85)/100));
   const lib=window.PusulaBinanceDepthHeatmap, now=Date.now();
   const lane=strip.width-3;
   const histWidth=strip.width;
   const bands=lib.cells(s.history,{x:t=>lib.stripTimeX(t,now,histWidth),y,width:histWidth,height:mainH,depth,now});
   const live=s.socket?.readyState===1&&s.book?.bridged
-    ?lib.liveProfile(s.history.at(-1),{y,height:mainH,width:lane,depth,now}):[];
+    ?(cfg.view==='levels'?lib.liveProfile:lib.bandProfile)(s.history.at(-1),{price,y,height:mainH,width:lane,depth,now}):[];
   ctx.save();
   ctx.translate(strip.left,0);
   ctx.beginPath();ctx.rect(0,0,strip.width,mainH);ctx.clip();
@@ -23849,12 +23855,44 @@ function paintDepthHeatmap(ctx,s,{strip,mainH,y}){
     ctx.fillStyle=b.side==='bid'?cfg.bidColor:cfg.askColor;
     ctx.fillRect(b.x,b.y,b.w,b.h);
   }
+  if(live.length){
+    const coverage=lib.coverage(s.history.at(-1),depth);
+    ctx.fillStyle='#8994a5';
+    ctx.globalAlpha=.42*strength;
+    for(const p of [coverage.lo,coverage.hi]){
+      const py=y(p);
+      if(!Number.isFinite(py)||py<0||py>=mainH)continue;
+      for(let x=1;x<strip.width-5;x+=6)ctx.fillRect(x,Math.floor(py),3,1);
+    }
+  }
   for(const b of live){
     ctx.globalAlpha=b.alpha*strength;
     ctx.fillStyle=b.side==='bid'?cfg.bidColor:cfg.askColor;
-    ctx.fillRect(strip.width-b.w,b.y,b.w,b.h);
+    const x=strip.width-b.w;
+    if(b.partial){
+      for(let i=0;i<b.w;i+=5)ctx.fillRect(x+i,b.y,Math.min(3,b.w-i),b.h);
+    }else ctx.fillRect(x,b.y,b.w,b.h);
+  }
+  if(cfg.view!=='levels'&&live.length){
+    ctx.globalAlpha=.9*strength;ctx.font='9px system-ui';ctx.textAlign='right';ctx.textBaseline='middle';
+    for(const b of live){
+      ctx.fillStyle=b.side==='bid'?cfg.bidColor:cfg.askColor;
+      const label=(b.partial?'* ':'')+'$'+fmtK(b.amount);
+      const labelY=b.side==='bid'?b.y+b.h+5:b.y-5;
+      if(labelY>7&&labelY<mainH-7)ctx.fillText(label,strip.width-2,labelY);
+    }
   }
   ctx.restore();
+  return cfg.view==='levels'?null:live;
+}
+function depthBandTooltip(strip,bands,mouse){
+  if(!strip||!bands?.length||mouse.x<strip.left||mouse.x>strip.right)return '';
+  const hit=bands.find(b=>mouse.y>=b.y-4&&mouse.y<=b.y+b.h+4&&mouse.x>=strip.right-b.w-4);
+  if(!hit)return '';
+  let tip='Binance USDⓈ-M · '+(hit.side==='bid'?'Alış':'Satış')+' · '+fmt(hit.lo,curSym.d)+'–'+fmt(hit.hi,curSym.d)
+    +'\nGörülen: '+fmtK(hit.amount)+' USDT';
+  if(hit.partial)tip+=' · Kısmi veri\nKapsam: '+fmt(hit.coveredLo,curSym.d)+'–'+fmt(hit.coveredHi,curSym.d);
+  return tip;
 }
 setInterval(()=>{
   if(depthHeatmapSession||nativeIndicatorVisible('depthHeatmap')){

@@ -15,7 +15,12 @@ snapshot={"lastUpdateId":10,"bids":[[1000-i*.01,10] for i in range(1000)],
 def check(browser,width):
     page=browser.new_page(viewport={"width":width,"height":850},is_mobile=width<768,
                           has_touch=width<768,service_workers="block")
-    page.add_init_script("""window.depthColors = new Set(); window.depthPositions=[]; window.liveDepthBars=[];
+    page.add_init_script("""window.depthColors = new Set(); window.depthPositions=[]; window.liveDepthBars=[]; window.bandColors=new Set();
+      const text=CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText=function(label,...args){
+        if(String(label).startsWith('* $')&&['#3898ff','#a859f6'].includes(this.fillStyle))window.bandColors.add(this.fillStyle);
+        return text.call(this,label,...args);
+      };
       const fill=CanvasRenderingContext2D.prototype.fillRect;
       CanvasRenderingContext2D.prototype.fillRect=function(...args){
         if(['#3898ff','#a859f6'].includes(this.fillStyle) && (args[3]===3||args[3]===5)){
@@ -23,7 +28,7 @@ def check(browser,width):
           const transform=this.getTransform();
           window.depthPositions.push((transform.e+args[0]*transform.a)/this.canvas.width);
           if(window.depthPositions.length>100)window.depthPositions.shift();
-          if(args[2]>=14&&window.liveDepthBars.length<40)window.liveDepthBars.push(this.fillStyle);
+          if(args[2]>=14&&!window.liveDepthBars.includes(this.fillStyle))window.liveDepthBars.push(this.fillStyle);
         }
         return fill.apply(this,args);
       };""")
@@ -51,16 +56,18 @@ def check(browser,width):
         layer.locator('[data-indicator-settings="depthHeatmap"]').click()
         return page.locator('#indPanelInputs select').filter(has=page.locator('option[value="500"]'))
     try:
-        expect(status).to_contain_text("Canlı",timeout=15000)
+        expect(status).to_contain_text("Canlı",timeout=28000)
         page.wait_for_function("window.depthColors.size===2")
         assert page.evaluate("window.depthPositions.every(x=>x>.65&&x<1)")
-        page.wait_for_function("new Set(window.liveDepthBars).size===2")
+        page.wait_for_function("window.bandColors.size===2")
         select=settings()
-        expect(select).to_have_value("50")
+        expect(select).to_have_value("1000")
+        page.locator("#indPanelInputs select").filter(has=page.locator('option[value="bands"]')).select_option("levels")
         select.select_option("500")
         page.locator(".indicator-confirm").click()
         page.reload()
-        expect(status).to_contain_text("Canlı",timeout=15000)
+        expect(status).to_contain_text("Canlı",timeout=28000)
+        page.wait_for_function("new Set(window.liveDepthBars).size===2")
         expect(settings()).to_have_value("500")
     except Exception:
         print("Depth diagnostics:",page.evaluate("""() => ({

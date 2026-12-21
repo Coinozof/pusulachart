@@ -16,13 +16,13 @@ test('USD-M stream parses exact symbol and discards stale or invalid deltas',()=
  assert.equal(event({b:[[1000,-1]]}),null);
  assert.equal(event({st:2}),null);
 });
-test('Snapshot and sequenced deltas give 500 actual levels per side; a gap is detected',()=>{
+test('Snapshot and sequenced deltas give up to 1000 actual levels per side; a gap is detected',()=>{
  const book=api.fromSnapshot(snapshot);
  assert.equal(api.apply(book,event({U:12,u:13,pu:11})),'gap');
  assert.equal(api.apply(book,event({b:[[1000,0],[999,3]]})),'ok');
  const q=api.quote(book,event());
- assert.equal(q.bids.length,500);
- assert.equal(q.asks.length,500);
+ assert.equal(q.bids.length,999);
+ assert.equal(q.asks.length,1000);
  assert.deepEqual(q.bids[0],[999,2997]);
  assert.deepEqual(q.asks[0],[1001,1001]);
  assert.equal(api.apply(book,event()),'old');
@@ -43,9 +43,9 @@ test('History rolls after 30 minutes and gaps are never painted as observations'
  assert.equal(history.length,1);
 });
 test('The depth control changes both sides instead of applying a combined budget',()=>{
- const history=[{t:t-5000,slot:t-5000,bids:Array.from({length:500},(_,i)=>[2000-i*3,1]),asks:Array.from({length:500},(_,i)=>[2001+i*3,2])}];
- const env={x:ms=>(ms-t+1000)/100,y:p=>p,width:80,height:3800,now:t};
- for(const depth of [10,20,50,100,200,500]){
+ const history=[{t:t-5000,slot:t-5000,bids:Array.from({length:1000},(_,i)=>[4000-i*3,1]),asks:Array.from({length:1000},(_,i)=>[4001+i*3,2])}];
+ const env={x:ms=>(ms-t+1000)/100,y:p=>p,width:80,height:7200,now:t};
+ for(const depth of [10,20,50,100,200,500,1000]){
    const out=api.cells(history,{...env,depth});
    assert.equal(out.filter(x=>x.side==='bid').length,depth);
    assert.equal(out.filter(x=>x.side==='ask').length,depth);
@@ -74,4 +74,29 @@ test('The first fresh sample draws readable right-edge bars, even when bid and a
  assert.deepEqual(api.liveProfile(snapshot,{...env,now:t+api.staleMs+1}),[]);
  assert.deepEqual(api.liveProfile(null,env),[]);
  assert.equal(api.liveProfile({...snapshot,asks:[]},env)[0].h,5);
+});
+
+ test('wide defaults to up to 1000 real levels per side and marks their exact price coverage',()=>{
+  const book=api.fromSnapshot(snapshot);
+  assert.equal(api.apply(book,event({b:[[0.5,1000]],a:[[3000,1000]]})),'ok');
+  const q=api.quote(book,event());
+  assert.deepEqual(api.coverage(q),{lo:1,hi:2000,bids:1000,asks:1000});
+  assert.deepEqual(api.coverage(q,50),{lo:951,hi:1050,bids:50,asks:50});
+  assert.equal(api.selectedDepth('500'),500);
+  assert.equal(api.selectedDepth('other'),1000);
+ });
+
+test('1000 USDT buckets use one shared scale, split exact boundaries and never fabricate remote rows',()=>{
+ const s={t,bids:[[45000,100],[44500,300],[44000,200],[43700,50]],asks:[[45002,100],[45500,100],[46001,200],[46900,40]]};
+ const d=api.bands(s,45001);
+ assert.equal(d.anchor,45001);
+ assert.deepEqual(d.groups.map(x=>[x.side,x.lo,x.hi,x.amount,x.partial]),[
+  ['bid',44001,45001,400,false],['bid',43001,44001,250,true],
+  ['ask',45001,46001,200,false],['ask',46001,47001,240,true]]);
+ assert.equal(d.groups[1].coveredLo,43700);
+ assert.equal(d.groups[3].coveredHi,46900);
+ assert.equal(api.bands(s,55000).anchor,45001);
+ const env={price:45001,y:p=>(48000-p)/10,height:1000,width:40,now:t};
+ assert.deepEqual(api.bandProfile(s,env).map(x=>x.w),[40,25,20,24]);
+ assert.deepEqual(api.bandProfile(s,{...env,now:t+api.staleMs+1}),[]);
 });
