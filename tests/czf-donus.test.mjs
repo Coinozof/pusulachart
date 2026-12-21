@@ -42,3 +42,40 @@ test('prefix replay matches full-chart signals, including mirrored counts',()=>{
  const normalize=arr=>arr.map(a=>a.join(':')).sort();
  assert.deepEqual(normalize(signals(run(mirror))),normalize(signals(full).map(([i,s])=>[i,reverse.get(s)])));
 });
+
+const runVote=(bars=set, extra={})=>cx.PusulaPine.run(item.code,bars,{
+ tf:'30',sym:'BINANCE:BTCUSDT.P',compatV6:true,lastConfirmed:true,inputs:{'Onay modu':'Çoğunluk Onayı'},...extra
+});
+const confirmations=out=>signals(out).filter(([,s])=>s.endsWith('onayı'));
+const values=(out,title)=>Array.from(out.plots.find(p=>p.title===title).v);
+test('majority requires 3 of 4, skips a classic signal with only two votes, and works in both directions',()=>{
+ const full=runVote();assert.equal(full.err,null);
+ assert.deepEqual(confirmations(full),[[159,'Long onayı'],[211,'Short onayı'],[251,'Long onayı']]);
+ assert.equal(values(full,'Kullanılan oy sayısı')[159],4);
+ assert.equal(values(full,'Long onay oyu')[83],2);
+ assert.ok(full.boxes.filter(b=>b.text.includes('onaylandı')).every(b=>b.text.endsWith('3/4')));
+ const unclosed=set.slice(0,160).map((b,i)=>i===159?{...b,confirmed:false}:b);
+ assert.deepEqual(confirmations(runVote(unclosed,{lastConfirmed:false})),[]);
+ for(const n of [70,84,159,160,212,253])assert.deepEqual(confirmations(runVote(set.slice(0,n))),confirmations(full).filter(([i])=>i<n));
+});
+test('three independently supplied series contribute only one breadth vote; missing or duplicate entries do not vote',()=>{
+ const inputs={'Onay modu':'Çoğunluk Onayı','Katılım sepeti 1':'TEST:A','Katılım sepeti 2':'TEST:B','Katılım sepeti 3':'TEST:C'};
+ const requests=new Set();
+ const feeds=Object.fromEntries(['TEST:A','TEST:B','TEST:C'].map((key,n)=>[key,set.map((b,i)=>{
+   const q=100*(n+1)+i;return {...b,o:q-.25,h:q+1,l:q-1,c:q};
+ })]));
+ const breadth=runVote(set,{inputs,ext:(sym,tf)=>{requests.add(sym);return feeds[sym]||[]}});
+ assert.equal(breadth.err,null);
+ assert.ok(['TEST:A','TEST:B','TEST:C'].every(k=>requests.has(k)));
+ const counted=values(breadth,'Kullanılan oy sayısı');
+ assert.equal(counted[83],5);
+ assert.ok(confirmations(breadth).some(([i,s])=>i===83&&s==='Long onayı'));
+ assert.equal(values(breadth,'Long onay oyu')[83],3);
+ assert.ok(breadth.boxes.some(b=>b.text.endsWith('3/5')));
+ for(const mode of ['missing','duplicate']){
+   const args=mode==='missing'?inputs:{...inputs,'Katılım sepeti 3':'TEST:A'};
+   const out=runVote(set,{inputs:args,ext:sym=>sym==='TEST:C'?[]:feeds[sym]||[]});
+   assert.equal(values(out,'Kullanılan oy sayısı')[83],4);
+   assert.deepEqual(confirmations(out),confirmations(runVote()));
+ }
+});
