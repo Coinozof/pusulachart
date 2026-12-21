@@ -3145,20 +3145,32 @@ def radar_glass_responsive_controls(browser, devices):
                 "(el)=>el.offsetTop===document.querySelector('#sc-dd-exchange').offsetTop"
             )
             assert page.locator("#dockScanBar").evaluate("(el)=>el.scrollWidth<=el.clientWidth+1")
-        else:
-            expect(row.locator(".radar-bot-config #scAvwap3xgMargin")).to_be_visible()
-            row.locator(".radar-bot-config #scAvwap3xgMargin").fill("32")
+        inline_margin=row.locator(".radar-bot-config #scAvwap3xgMargin")
+        expanded_margin=row.locator(".radar-bot-body #scAvwap3xgMargin")
+        wide_card=not phone_mode and row.evaluate("el=>el.clientWidth>=1080 && el.dataset.readonly!=='true'")
+        if wide_card:
+            expect(inline_margin).to_be_visible()
+            inline_margin.fill("32")
+        elif not phone_mode:
+            expect(inline_margin).to_have_count(0)
         gear.click()
         expect(gear).to_have_attribute("aria-expanded","true")
         expect(row.locator(".radar-bot-body #scAvwap3xPerfPanel")).to_be_visible()
         assert row.evaluate("(e)=>e.scrollWidth<=e.clientWidth+1")
         if not phone_mode:
-            expect(row.locator(".radar-bot-config #scAvwap3xgMargin")).to_have_count(0)
-            expect(row.locator(".radar-bot-body #scAvwap3xgMargin")).to_have_value("32")
+            expect(inline_margin).to_have_count(0)
+            expect(expanded_margin).to_be_visible()
+            if not wide_card:
+                expanded_margin.fill("32")
+            expect(expanded_margin).to_have_value("32")
         gear.click()
         expect(gear).to_have_attribute("aria-expanded","false")
-        if not phone_mode:
-            expect(row.locator(".radar-bot-config #scAvwap3xgMargin")).to_have_value("32")
+        if wide_card:
+            expect(inline_margin).to_have_value("32")
+        elif not phone_mode:
+            expect(inline_margin).to_have_count(0)
+            gear.click()
+            expect(expanded_margin).to_have_value("32")
         page.context.close()
     print("PASS glass Radar width, phone toolbar, in-place icon settings, desktop inline edits")
 
