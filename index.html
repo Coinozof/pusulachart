@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612210907">
+<meta name="pusula-release" content="202612210909">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -4859,6 +4859,8 @@ header.top #studioData{display:none!important}
 #scanProWrap .radar-bot-rules{border-top:1px solid var(--radar-edge);font-size:12px;line-height:1.45}
 #scanProWrap .radar-bot-rules ol{margin:7px 0 4px;padding-inline-start:23px}
 #scanProWrap .czf-stop-settings{display:grid;gap:5px;margin-top:8px}
+#scanProWrap .czf-stop-settings[hidden]{display:none}
+#scanProWrap .czf-stop-settings[data-czf-avwap-stop]{margin-top:12px;padding-top:8px;border-top:1px solid var(--line)}
 #scanProWrap .czf-stop-settings fieldset{margin:0;padding:4px 6px 6px;min-width:0;border:1px solid var(--line);border-radius:7px}
 #scanProWrap .czf-stop-settings legend{color:var(--text);padding-inline:4px}
 #scanProWrap .czf-stop-options{display:flex;flex-wrap:wrap;gap:4px}
@@ -45442,8 +45444,8 @@ export default {
           <p class="sc-ai-perf-sub">Seçim yoksa tüm aktif Binance USDⓈ-M USDT perpetual pariteleri. Filtreler, son 3 kapanışı önceki 100 kapanışla karşılaştırır ve birlikte uygulanır. Hacim USDT; oynaklık mumun yüzde aralığı; CVD mutlak net agresif alım-satım hacmi. OI son 3 kapanıştaki kontrat miktarı yüzde değişimiyle puan verir, elemez. Fonlama son 3 gerçek ödeme oranının büyüklüğünü önceki 100 ödeme ile karşılaştırır. Veri yoksa filtre geçilmez. Test Et seçili Grafik Zaman mumunun kapanışında bir kez tarar; güncel fiyat beklemek yeni parite taraması başlatmaz.</p>
           <p class="sc-ai-perf-sub">Sinyal Kalitesi: Zorunlu AVWAP koşullarını geçen sinyal 75 puan alır. Yalnız açık ölçütler eklenir: hacim +9, son 3 mumdaki pozitif OI değişimi +7, oynaklık +5, yönü destekleyen CVD +3, yön lehine fonlama +1 (üst sınırlar). Yeterli veri yoksa ilgili ölçüt puan eklemez. OI puan verir; kendi başına elemez. Bu puan kazanma olasılığı değildir.</p>
           <p class="sc-ai-perf-sub">Backtest: Kapanmış Binance USDⓈ-M vadeli mumları. Komisyon her yönde %0,10; fonlama ve likidasyon modellenmez. Kaldıraç yalnız işlem büyüklüğünü hesaplar. Gerçek emir gönderilmez.</p>
-          <div class="czf-stop-settings">
-            <strong>Çıkış seçenekleri · Backtest / Oto Test</strong>
+          <section class="czf-stop-settings" aria-labelledby="czfBasicStopTitle">
+            <strong id="czfBasicStopTitle">Stop ve kâr alma</strong>
             <fieldset><legend>Başlangıç stopu</legend><div class="czf-stop-options">
               <label><input type="radio" name="czfStartStop" value="0" checked><span>Kapalı</span></label>
               <label><input type="radio" name="czfStartStop" value="2"><span>%2 zarar</span></label>
@@ -45463,15 +45465,18 @@ export default {
               <label><input type="radio" name="czfRemainderStop" value="3"><span>Girişten %3</span></label>
               <label><input type="radio" name="czfRemainderStop" value="5"><span>Girişten %5</span></label>
             </div><small>Yüzde 2 kârda kısmi kapanış gerçekleşirse kalan pozisyona uygulanır. Başlangıç stopu daha sıkıysa gevşetilmez.</small></fieldset>
-            <fieldset><legend>#1 AVWAP kâr stopu</legend><div class="czf-stop-options">
+          </section>
+          <section class="czf-stop-settings" data-czf-avwap-stop aria-labelledby="czfAvwapStopTitle">
+            <strong id="czfAvwapStopTitle">AVWAP kâr stopu</strong>
+            <fieldset><legend>#1 AVWAP · Kâr eşiği</legend><div class="czf-stop-options">
               <label><input type="radio" name="czfAvwapStop" value="off" checked><span>Kapalı</span></label>
               <label><input type="radio" name="czfAvwapStop" value="chart5"><span>Grafik · +%5</span></label>
               <label><input type="radio" name="czfAvwapStop" value="chart10"><span>Grafik · +%10</span></label>
               <label><input type="radio" name="czfAvwapStop" value="upper5"><span>Üst zaman · +%5</span></label>
               <label><input type="radio" name="czfAvwapStop" value="upper10"><span>Üst zaman · +%10</span></label>
             </div><small>Eşiği gördükten sonra Long çizginin altında, Short çizginin üstünde mum kapanışında çıkar.</small></fieldset>
-            <p class="sc-ai-perf-sub">Yüzdeler kaldıraçsız fiyat hareketidir. Kapanış sırası bilinmiyorsa stop önce sayılır; fiyat boşluğu daha kötü bir çıkış üretebilir. Bu seçenekler Backtest ve Oto Test içindir; Test Et kurulumları değişmez.</p>
-          </div>
+          </section>
+          <p class="sc-ai-perf-sub">Yüzdeler kaldıraçsız fiyat hareketidir. Kapanış sırası bilinmiyorsa stop önce sayılır; fiyat boşluğu daha kötü bir çıkış üretebilir. Bu seçenekler Backtest ve Oto Test içindir; Test Et kurulumları değişmez.</p>
           <div class="radar-bot-rules-actions">
             <button class="sc-ai-perf-btn" data-czf-rule-save type="button">Kaydet</button>
             <button class="sc-ai-perf-btn" data-czf-rule-reset type="button">Varsayılana Dön</button>
@@ -45484,7 +45489,7 @@ export default {
           const makine=source.value==='s_czf_makine_sta';
           legacy.hidden=makine;
           line.disabled=makine||mode.value==='signal';
-          box.querySelector('[name="czfAvwapStop"]').closest('fieldset').hidden=makine;
+          box.querySelector('[data-czf-avwap-stop]').hidden=makine;
           box.querySelector('[data-czf-source-hint]').textContent=makine?
             'CZF-Makine AL/SAT kullanılır. Üst zaman seçilirse son kapanmış CZF-Makine yönü girişe filtre olur. Bu kaynakta AVWAP yoktur.':
             'Klasik CZF MTF kaynağı. Değişiklik yeni Test Et kurulumunda uygulanır.';
