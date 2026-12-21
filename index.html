@@ -5984,6 +5984,195 @@ html[data-pc-neutral="frost"] #chartSetModal #chartSetTabs button:is(.active,.on
   #sideToggle[aria-expanded=true] svg{transform:rotate(180deg)}
   #sideToggle:is(:hover,:focus-visible){color:var(--accent);outline:1px solid currentColor}
 }
+
+/* Only the reparented desktop dock uses these layouts. */
+.side-bot-toggle {display:none}
+@media (min-width:768px) {
+  #sideWorkspace {
+    container:workspace / inline-size;
+    --surface:color-mix(in srgb,var(--fg) 4%,var(--panel));
+    --edge:color-mix(in srgb,var(--fg) 13%,transparent);
+    --tint:color-mix(in srgb,var(--accent) 13%,var(--panel));
+  }
+  #sideWorkspaceTitle {font:680 13px var(--font);padding-left:3px}
+  #sideScanFilters:not([hidden]) {display:flex;align-items:center;gap:4px;height:26px;border:1px solid var(--edge);background:var(--surface);border-radius:6px;padding:0 7px;font:600 11px var(--font)}
+  #sideScanFilters[aria-expanded=true] {color:var(--accent);background:var(--tint)}
+  #sideWorkspace #dock {
+    position:relative;inset:auto;flex:1;min-height:0;max-height:none;height:auto!important;
+    background:transparent;box-shadow:none;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;overscroll-behavior:contain;
+  }
+  #sideWorkspace #dock :is(#dockResizer,#dockPanelTitle,#dockToggle,#jDockMinBtn,#dockMaxBtn) {display:none!important}
+  #sideWorkspace #dock>.dock-panel-header {
+    display:block;height:auto!important;min-height:0!important;flex:none;
+    overflow:visible;padding:9px!important;background:none;border:0;border-bottom:1px solid var(--edge);
+  }
+  #sideWorkspace #dock #dockBody,#sideWorkspace #dock #dockBody>.panel:not([hidden]) {
+    flex:none;min-height:0;height:auto;max-height:none;overflow:visible;min-width:0;
+  }
+  #sideWorkspace #dock #dockBody>.panel:not([hidden]) {padding:9px!important}
+  #sideWorkspace #dock :is(.sel,.inp) {min-width:0;max-width:100%;text-overflow:ellipsis}
+  #sideWorkspace :is(button,summary):focus-visible {outline:2px solid var(--accent);outline-offset:-2px}
+
+  /* Radar filters and summary */
+  #sideWorkspace:not(.show-scan-filters) #dock.scan-open>.dock-panel-header {display:none}
+  #sideWorkspace #dockScanBar:not([hidden]) {display:block;width:100%;height:auto;overflow:visible}
+  #sideWorkspace #scBarGrid {
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,100px),1fr))!important;
+    grid-template-rows:none;grid-auto-rows:auto;width:100%;min-width:0!important;height:auto;gap:7px;
+  }
+  #sideWorkspace #scBarGrid :is(.r1,.sc-retired-bot-col,.sc-col-resizer,[hidden]) {display:none!important}
+  #sideWorkspace #scBarGrid .r2:not(.sc-retired-bot-col) {
+    display:grid!important;grid-template-columns:minmax(0,1fr);gap:3px;align-content:end;
+    padding:0!important;min-width:0;height:auto;border:0;background:none;
+  }
+  #sideWorkspace #scBarGrid .r2::before {content:attr(data-mobile-title);text-align:left;font:600 10px var(--font);color:var(--muted)}
+  #sideWorkspace #scBarGrid .r2:has(#scanAlarmCreateBtn) {order:2;grid-column:1/-1}
+  #sideWorkspace #scBarGrid .r2>:is(button,select,input,.sc-subtf-cell) {width:100%!important;max-width:100%;height:28px!important}
+  #sideWorkspace #scBarGrid .sc-tf-sel {flex:1}
+  #sideWorkspace #dockScanBar #scRadarAdvanced {display:block;width:100%;margin-top:6px;height:26px}
+  #sideWorkspace #dockScanBar:not([data-advanced-open=true]) #scBarGrid .sc-mobile-advanced {display:none!important}
+  #sideWorkspace #dock #marketScanner,#sideWorkspace #dock #scanProWrap {
+    height:auto;max-height:none;overflow:visible;padding:0;min-width:0;
+  }
+  #sideWorkspace #scScanResults {max-width:100%;overflow:auto}
+  #sideWorkspace:not(.show-scan-filters) #scScanResults:has(.sc-empty-state) {display:none}
+  #sideWorkspace #scAiStatusBar {min-width:0;gap:8px}
+  #sideWorkspace .radar-market-context {padding:7px 9px;display:flex;flex-wrap:wrap;gap:4px 7px;background:var(--surface);border:1px solid var(--edge)}
+  #sideWorkspace .radar-market-context strong {font-size:11px}
+  #sideWorkspace .radar-market-context .sc-ai-pill {font-size:10px;height:auto;white-space:normal;text-align:left;box-shadow:none;border:0;padding:0;background:none;max-width:100%}
+  #sideWorkspace #scBotRows {display:grid;grid-template-columns:minmax(0,1fr);gap:6px;align-items:start}
+  #sideWorkspace #scAiBridgeBtn {grid-column:1/-1;min-height:30px}
+  @container workspace (min-width:620px) {
+    #sideWorkspace #scBotRows {grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+
+  /* Bot cards */
+  #sideWorkspace #scBotRows .radar-bot {min-width:0;border-radius:9px;box-shadow:none}
+  #sideWorkspace #scBotRows .radar-bot:is(:hover,.side-bot-open) {border-color:color-mix(in srgb,var(--accent) 42%,var(--edge))}
+  #sideWorkspace #scBotRows .radar-bot-head {
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 26px 26px;
+    grid-template-rows:auto;gap:6px 3px;padding:6px 7px;
+  }
+  #sideWorkspace #scBotRows :is(.sc-ai-perf-head,.sc-ai-bt-head,.sc-ai-calib-row,.sc-ai-crit-head) {flex-wrap:wrap;gap:5px}
+  #sideWorkspace #scBotRows :is(.sc-ai-perf-panel,.sc-ai-criteria) {white-space:normal;overflow-wrap:anywhere}
+  #sideWorkspace #scBotRows :is(.sc-ai-w-grid,.sc-br-grid) {grid-template-columns:repeat(auto-fit,minmax(100px,1fr))}
+  #sideWorkspace #scBotRows .radar-bot-titleline {
+    position:relative;display:flex;grid-column:1/-1;align-items:center;flex-wrap:wrap;gap:6px;min-height:28px;
+  }
+  #sideWorkspace #scBotRows .radar-bot-emblem {width:26px;height:26px;flex:none}
+  #sideWorkspace #scBotRows .radar-bot-name {font:650 12px var(--font)}
+  #sideWorkspace #scBotRows .radar-bot-state {margin-left:auto;max-width:100%;font-size:10px;white-space:normal}
+  #sideWorkspace #scBotRows .radar-bot-state:empty {display:none}
+  #sideWorkspace #scBotRows .radar-bot-state:empty+.side-bot-toggle {margin-left:auto}
+  #sideWorkspace .side-bot-toggle {
+    display:grid;place-items:center;margin-left:0;padding:0;width:20px;height:26px;
+    color:var(--muted);background:none;border:0;cursor:pointer;position:static;
+  }
+  #sideWorkspace .side-bot-toggle:after {content:"";position:absolute;inset:-6px -6px auto;height:40px;z-index:1}
+  #sideWorkspace .side-bot-toggle[aria-expanded=true] svg {transform:rotate(180deg);color:var(--accent)}
+  #sideWorkspace #scBotRows .radar-bot:not(.side-bot-open) :is(.radar-bot-tools,.radar-bot-action,.czf-actions-top,.radar-bot-config,#scAvwapRadarStatus),
+  #sideWorkspace #scBotRows .radar-bot:not(.side-bot-open)>:not(.radar-bot-head) {display:none!important}
+  #sideWorkspace #scBotRows .radar-bot-tools,#sideWorkspace #scBotRows .czf-actions-top {
+    flex:1 0 100%;flex-wrap:wrap;justify-content:flex-start;gap:4px;margin-left:0;
+  }
+  #sideWorkspace #scBotRows .radar-bot-tools .radar-round {width:27px;height:27px;min-height:0}
+  #sideWorkspace #scBotRows .side-bot-open:not([data-readonly=true]) .radar-bot-config {display:grid}
+  #sideWorkspace #scBotRows .radar-bot:not(#czfMtfRadarRow) .radar-bot-config>label:first-child {grid-column:1/-1}
+  #sideWorkspace #scBotRows .radar-bot-config {
+    grid-column:1/-1;grid-row:auto;grid-template-columns:repeat(auto-fit,minmax(89px,1fr));width:100%;gap:5px;
+  }
+  #sideWorkspace #scBotRows .radar-bot-config label {min-width:0;width:100%;white-space:normal}
+  #sideWorkspace #scBotRows .radar-bot-config .sel {width:100%;font-size:11px;padding-inline:3px}
+  #sideWorkspace #scBotRows .radar-bot-head .radar-bot-action {
+    grid-row:auto;grid-column:auto;min-width:0;min-height:28px;width:100%;height:100%;white-space:normal;justify-content:center;text-align:center;
+    padding:2px;font:600 10px/1.12 var(--font);
+  }
+  #sideWorkspace #scBotRows .czf-actions-top {display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 26px 26px}
+  #sideWorkspace #scBotRows :is(.radar-bot-body,.radar-bot-trades,.radar-bot-results,.radar-bot-admin,.sc-ai-perf-panel) {max-width:100%;overflow:auto;min-width:0}
+
+  /* Journal navigation, calendar and report lists */
+  #sideWorkspace #dockJournalTabs:not([hidden]) {
+    display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;padding:0;width:100%;height:auto;overflow:visible;
+  }
+  #sideWorkspace #dockJournalTabs button {
+    grid-column:span 3;padding:0 1px!important;height:27px;font:600 clamp(9px,3.65cqi,11px) var(--font)!important;justify-content:center;
+    border:1px solid var(--edge);border-radius:6px;background:var(--surface);color:var(--muted);
+  }
+  #sideWorkspace #dockJournalTabs button:nth-child(n+5) {grid-column:span 4}
+  #sideWorkspace #dockJournalTabs .j-lbl-full {display:inline}
+  #sideWorkspace #dockJournalTabs .j-lbl-short {display:none}
+  #sideWorkspace #dockJournalTabs button:is(:hover,[aria-pressed=true]) {background:var(--tint);color:var(--accent);border-color:currentColor}
+  #sideWorkspace #dock .journal #j-dashboard-controls:not([hidden]) {display:flex;flex-direction:column;align-items:stretch;gap:6px;height:auto;overflow:visible}
+  #sideWorkspace .journal-dashboard-primary {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;width:100%}
+  #sideWorkspace .journal-dashboard-primary select {width:100%!important;font-size:11px}
+  #sideWorkspace #dock :is(.journal-options,.journal-status-bar,.journal-risk,#j-dash-right-slot,#dockJournalRightSlot,#jMonthlyCounter,#j-status-right-slot):not([hidden]) {
+    flex-wrap:wrap;gap:5px;min-width:0;height:auto;max-width:100%;white-space:normal;
+  }
+  #sideWorkspace .journal-view-toggle button {flex:1;justify-content:center}
+  #sideWorkspace #dock #j-dash-right-slot {width:100%;margin:0}
+  #sideWorkspace #dock.journal-test-mode #dockJournalRightSlot {display:flex;gap:5px;margin:8px 0 0}
+  #sideWorkspace #dock #jMonthlyCounter:not([hidden]) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+  #sideWorkspace #dock .journal-options label {max-width:100%;flex-wrap:wrap}
+  #sideWorkspace #dock .journal-options select {min-width:0;max-width:100%}
+  #sideWorkspace #dock .journal-table {max-width:100%;overflow:auto}
+  #sideWorkspace #j-dash-right-slot button {flex:1;min-width:0;font-size:10px!important;padding:0 3px!important}
+  #sideWorkspace #dock #j-list {min-width:0;max-width:100%;width:100%;overflow:auto;flex:none}
+  #sideWorkspace #dock .journal-calendar {width:100%;min-width:0;table-layout:fixed;border-spacing:2px}
+  #sideWorkspace .journal-calendar th {font-size:10px;letter-spacing:0;padding-inline:0}
+  #sideWorkspace .journal-calendar td {padding:2px;height:43px;border-radius:5px;overflow:hidden}
+  #sideWorkspace .journal-calendar .j-pnl-box {display:flex;flex-direction:column;justify-content:space-between;gap:2px;min-width:0;align-items:stretch}
+  #sideWorkspace .journal-calendar .j-box-time {font-size:11px!important;text-align:center;padding:0}
+  #sideWorkspace .journal-calendar .j-box-net {font-size:clamp(8px,2.6cqi,12px);text-align:center;overflow:hidden;text-overflow:ellipsis}
+  @container workspace (max-width:520px) {
+    #sideWorkspace .journal-calendar .j-box-mid {display:none}
+  }
+  @container workspace (min-width:490px) {
+    #sideWorkspace .journal-dashboard-primary {grid-template-columns:repeat(auto-fit,minmax(104px,1fr))}
+    #sideWorkspace #dockJournalTabs:not([hidden]) {display:flex}
+    #sideWorkspace #dockJournalTabs button {flex:1 0 auto;padding-inline:4px!important}
+  }
+
+  /* Backtest toolbar and chart */
+  #sideWorkspace #dock #dockStratBar:not([hidden]) {
+    display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px 4px;
+    width:100%;height:auto;max-width:none;overflow:visible;padding:0;
+  }
+  #sideWorkspace #dock #dockStratBar>:is(select,button,.bt-date-wrap) {
+    width:100%!important;min-width:0!important;max-width:none!important;
+    height:30px!important;border-radius:6px!important;
+  }
+  #sideWorkspace #dockStratBar select {grid-column:1/-1;padding-inline:7px!important}
+  #sideWorkspace #bt-date-wrap {grid-column:1/5;grid-row:3;justify-content:space-between}
+  #sideWorkspace #dock #dockStratBar #bt-run {
+    grid-column:5/-1;grid-row:3;gap:6px;background:var(--tint)!important;color:var(--accent)!important;
+  }
+  #sideWorkspace #dock #dockStratBar>.bt-ib:not(#bt-export-csv) {font-size:0!important;padding:0!important;justify-content:center}
+  #sideWorkspace #dockStratBar>.bt-ib:not(#bt-export-csv):before {
+    content:"";display:block;width:16px;height:16px;background:currentColor;
+    mask:var(--tool-icon) center / contain no-repeat;
+  }
+  #sideWorkspace #bt-cap-pill {--tool-icon:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M20 8V5H5a2 2 0 0 0 0 4h16v12H5a2 2 0 0 1-2-2V7m18 6h-6v4h6' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg>")}
+  #sideWorkspace #bt-save-report {--tool-icon:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M4 3h12l5 5v13H3V3h1m4 0v6h8V3M7 21v-8h10v8' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg>")}
+  #sideWorkspace #bt-open-report {--tool-icon:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M3 19V5h7l2 3h8v3M3 19l3-8h16l-3 8H3' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg>")}
+  #sideWorkspace #bt-save-journal {--tool-icon:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M5 4h14v16H5zM3 8h4m-4 4h4m-4 4h4m6-7v6m-3-3h6' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg>")}
+  #sideWorkspace #bt-props-btn {--tool-icon:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10M7 4h4v4H7zm6 6h4v4h-4zm-6 6h4v4H7z' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg>")}
+  #sideWorkspace #bt-alarm-btn {--tool-icon:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M4 17h16l-2-3V9a6 6 0 1 0-12 0v5zm6 3q2 2 4 0M12 3V2' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg>")}
+  #sideWorkspace #bt-run {--tool-icon:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M6 4l13 8-13 8z' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg>")}
+  #sideWorkspace #bt-run:after {content:attr(aria-label);font:650 12px var(--font)}
+  #sideWorkspace #dock #dockStratBar>.bt-seg {grid-column:1/-1;order:5;display:grid;height:auto;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:3px}
+  #sideWorkspace #dock #dockStratBar .bt-seg button {font-size:0!important;height:28px!important;padding:0!important}
+  #sideWorkspace #dockStratBar [data-bt-tab]:after {content:attr(aria-label);font:600 11px var(--font)}
+  #sideWorkspace #dock #dockBody>[data-panel=strat]:not([hidden]) {padding:0!important}
+  #sideWorkspace #backtest {height:auto;flex:none;min-height:0;overflow:visible;padding:9px}
+  #sideWorkspace #bt-status {white-space:normal;line-height:1.5;font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+  #sideWorkspace #bt-result {flex:none;min-width:0}
+  #sideWorkspace #bt-metrics {grid-template-columns:repeat(auto-fit,minmax(105px,1fr))}
+  #sideWorkspace .bt-kpi-card {min-width:0;overflow-wrap:anywhere;padding:6px}
+  #sideWorkspace .bt-curve-wrap {flex:none;min-height:240px}
+  #sideWorkspace .bt-curve-bar>* {min-width:0;max-width:100%;flex-wrap:wrap}
+  #sideWorkspace .bt-canvas-box {min-height:190px}
+  #sideWorkspace #bt-result :is(#bt-trades,#bt-stats) {flex:none!important;max-width:100%}
+}
 </style>
 </head>
 <body>
@@ -7404,6 +7593,19 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
       </div>
 
       <div class="sidebody">
+        <section id="sideWorkspace" class="side-card hidden" aria-labelledby="sideWorkspaceTitle">
+          <header class="side-card-head">
+            <strong id="sideWorkspaceTitle"></strong>
+            <div class="panel-header-tools">
+              <button type="button" id="sideScanFilters" aria-expanded="false" aria-controls="dockScanBar" hidden>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M6 12h12m-9 6h6"/></svg>Tarama
+              </button>
+              <button type="button" id="sideWorkspaceClose" class="btn" title="Paneli kapat" aria-label="Paneli kapat">
+                <svg width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+              </button>
+            </div>
+          </header>
+        </section>
         <!-- 1. WATCHLIST CARD -->
         <section id="card-watch" class="side-card" aria-labelledby="sideTitle-watch">
           <header class="side-card-head">
@@ -17782,7 +17984,25 @@ window.pickSymbol = (sym) => { try { if (typeof pickSym === 'function' && typeof
 window.applyTheme = (...a) => { if (typeof applyTheme === 'function') return applyTheme(...a); };
 window.saveState = (...a) => { if (typeof saveState === 'function') return saveState(...a); };
 window.sched = (...a) => { if (typeof sched === 'function') return sched(...a); };
+// Keep a single set of controls, listeners and canvases as the dock changes location.
+const sideDockTabs=new Set(['scan','journal','strat']);
+const sideWorkspace=$('#sideWorkspace');
+const scanFiltersToggle=$('#sideScanFilters');
+$('#sideWorkspaceClose').onclick=closeSidePanel;
+scanFiltersToggle.onclick=()=>{
+  const expanded=scanFiltersToggle.getAttribute('aria-expanded')!=='true';
+  scanFiltersToggle.setAttribute('aria-expanded',String(expanded));
+  sideWorkspace.classList.toggle('show-scan-filters',expanded);
+  $('#dock').scrollTop=0;
+};
+function releaseSideDock() {
+  if (!sideWorkspace.contains($('#dock'))) return;
+  $('#chartRangeBar').before($('#dock'));
+  sideWorkspace.classList.add('hidden');
+  renderDockPanel(dockTab(),false);
+}
 function closeSidePanel() {
+  releaseSideDock();
   wlCloseDD();
   mountMobileCalendarNews(false);
   $('#rightPanel').classList.add('hidden');
@@ -17801,6 +18021,8 @@ function openSideTab(tab, toggle = false) {
     closeSidePanel();
     return;
   }
+  const inSidebar=!mobileDockMedia.matches && sideDockTabs.has(tab);
+  if (!inSidebar) releaseSideDock();
   if (tab !== 'watch') wlCloseDD();
   if (tab !== 'social') { const sc = $('#socialConnCard'); if (sc) sc.classList.add('hidden'); }
   mountMobileCalendarNews(combined);
@@ -17811,6 +18033,15 @@ function openSideTab(tab, toggle = false) {
   });
   $('#sideObjectHeader').classList.toggle('hidden',tab!=='obj');
   selectSideRail(tab);
+  if (inSidebar) {
+    sideWorkspace.classList.remove('hidden');
+    const dock=$('#dock');
+    if (dock.parentElement!==sideWorkspace) sideWorkspace.append(dock);
+    $('#sideWorkspaceTitle').textContent=$('#workspaceRail [data-dock="'+tab+'"]').getAttribute('aria-label');
+    scanFiltersToggle.hidden=tab!=='scan';
+    renderDockPanel(tab,true);
+    dock.scrollTop=0;
+  }
   if (window.innerWidth < 768 && !$('#dock').classList.contains('collapsed')) setDockPanel(dockTab(),false);
   if (tab === 'watch') { clearWlUnread(); renderWatchlist(); refreshWlMetrics(); }
   if (tab === 'cal' || combined) { clearCalUnread(); renderCalendar(); }
@@ -18423,7 +18654,13 @@ mobileDockMedia.addEventListener('change',()=>{
     if (mobileDrawDialog.open) mobileDrawDialog.close();
     if (mobilePineDialog.open) mobilePineDialog.close();
   }
-  if (state.sideOpen && ['cal','news'].includes(state.sideTab)) openSideTab(state.sideTab);
+  if (sideDockTabs.has(dockTab()) && !$('#dock').classList.contains('collapsed')) {
+    const tab=dockTab();
+    if (mobileDockMedia.matches) {
+      closeSidePanel();
+      renderDockPanel(tab,true);
+    } else openSideTab(tab);
+  } else if (state.sideOpen && ['cal','news'].includes(state.sideTab)) openSideTab(state.sideTab);
 });
 
 // Resizable Right Panel (Drag Left Edge + Double-click Reset)
@@ -31339,6 +31576,17 @@ $('#importJsonFile').onchange = (e) => {
 let currentDockTab = 'pine';
 function dockTab() { return currentDockTab; }
 function setDockPanel(tab,expanded) {
+  if (expanded && !mobileDockMedia.matches && sideDockTabs.has(tab)) {
+    openSideTab(tab);
+    return;
+  }
+  if (sideWorkspace.contains($('#dock'))) {
+    closeSidePanel();
+    if (!expanded) return;
+  }
+  renderDockPanel(tab,expanded);
+}
+function renderDockPanel(tab,expanded) {
   currentDockTab = tab;
   const dock = $('#dock');
   dock.dataset.dockKind=tab;
@@ -31346,7 +31594,7 @@ function setDockPanel(tab,expanded) {
   dock.classList.toggle('pine-open',expanded && tab === 'pine');
   dock.classList.toggle('backtest-open',expanded && tab === 'strat');
   dock.classList.toggle('scan-open',expanded && tab === 'scan');
-  if (expanded && tab === 'journal') dock.style.height = '';
+  if (expanded && tab === 'journal' && mobileDockMedia.matches) dock.style.height = '';
   dock.classList.toggle('journal-open',expanded && tab === 'journal');
   dock.classList.toggle('journal-dashboard',expanded && tab === 'journal' && journalView==='dashboard');
   dock.classList.toggle('journal-test-mode',expanded && tab === 'journal' && journalView==='backtest');
@@ -31366,10 +31614,12 @@ function setDockPanel(tab,expanded) {
     }, 25);
   }
   if (expanded && tab === 'strat') {
-    const parentH = dock.parentElement?.clientHeight || window.innerHeight;
-    const savedH = Number(appStorage.getItem('pusulachart_strat_dock_h_v1') || 0);
-    const targetH = (savedH >= 160 && savedH <= parentH * 0.9) ? savedH : Math.round(parentH * 0.50);
-    dock.style.height = targetH + 'px';
+    if (mobileDockMedia.matches) {
+      const parentH = dock.parentElement?.clientHeight || window.innerHeight;
+      const savedH = Number(appStorage.getItem('pusulachart_strat_dock_h_v1') || 0);
+      const targetH = (savedH >= 160 && savedH <= parentH * 0.9) ? savedH : Math.round(parentH * 0.50);
+      dock.style.height = targetH + 'px';
+    }
     setTimeout(() => {
       if (typeof window.pcSyncStratDock === 'function') {
         window.pcSyncStratDock({ restoreLast: true, blinkIfEmpty: true, autoRun: true, onOpen: true });
@@ -45680,6 +45930,23 @@ export default {
         <details class="radar-bot-admin" hidden>
           <summary>Kurulum ve alarm yönetimi</summary><div class="radar-bot-alarmcards"></div>
         </details>`;
+      const toggle=document.createElement('button');
+      toggle.type='button';
+      toggle.className='side-bot-toggle';
+      toggle.setAttribute('aria-label',section.querySelector('.radar-bot-name').textContent+' ayrıntıları');
+      toggle.setAttribute('aria-expanded','false');
+      toggle.innerHTML='<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>';
+      toggle.onclick=()=>{
+        const expanded=section.classList.toggle('side-bot-open');
+        toggle.setAttribute('aria-expanded',String(expanded));
+        if (expanded) section.scrollIntoView({block:'nearest'});
+      };
+      const tools=section.querySelector('.radar-bot-tools');
+      tools.before(toggle);
+      // Settings can also be opened by a shortcut outside the radar.
+      tools.addEventListener('click',event=>{
+        if (!mobileDockMedia.matches && event.target.closest('.radar-gear') && !section.classList.contains('side-bot-open')) toggle.click();
+      },true);
       const badge=btn.querySelector('[data-radar-open-count]');
       if (badge) section.querySelector('.radar-bot-count').append('· ',badge,' açık');
       btn.innerHTML=radarGlassIcon('gear');

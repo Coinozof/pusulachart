@@ -49,6 +49,13 @@ def instrument_chart(page, alarm_fixture=False, mtf_fixture=False, radar_visual_
     marker = "accountWorkspace.canApplyAutomatically(()=>"
     index = source.index(marker)
     helpers = """window.workspaceTest={state,account:()=>accountProfile,saveState,
+      openRadarControls(){
+        setDockPanel('scan',true);
+        const side=document.querySelector('#sideWorkspace');
+        if (!side.contains(document.querySelector('#dock'))) return;
+        side.querySelector('#sideScanFilters[aria-expanded=false]')?.click();
+        for (const button of side.querySelectorAll('.side-bot-toggle[aria-expanded=false]')) button.click();
+      },
       binanceEntry,regSym,renderWatchlist,loadMarketSeries,resolveSym,
       writeChartPreset,chartPresetKey,capturePreset,readChartPresets,CHART_STATE_STORAGE,
       archiveBacktest,sealBacktestReport,readBacktestArchive,backtestReportFormat,backtestEngineVersion,setDockPanel,sharedDashboardRows,activeTimeframe:()=>curTf.k};
@@ -718,7 +725,7 @@ def compact_avwap_controls(browser):
     page.route_web_socket("**/*",lambda ws:None)
     instrument_chart(page)
     page.goto(URL)
-    page.evaluate("workspaceTest.setDockPanel('scan',true)")
+    page.evaluate("workspaceTest.openRadarControls()")
     page.click("#scAvwap3xPerfBtn")
     expect(page.locator("#scAvwap3xgRisk")).not_to_be_visible()
     expect(page.locator("#scAvwap3xOptSymSel")).not_to_be_visible()
@@ -821,7 +828,7 @@ def avwap_live_scan_uses_usdm_backup(browser, strategy_error=False):
         route.fulfill(json=[{"symbol":"AVXTESTUSDT","askPrice":"101.50","bidPrice":"101.49","time":int(time()*1000)}],headers=headers)
     page.route("https://www.binance.com/fapi/v1/ticker/bookTicker",book)
     page.goto(URL)
-    page.evaluate("workspaceTest.setDockPanel('scan',true)")
+    page.evaluate("workspaceTest.openRadarControls()")
     page.click("#scAvwap3xPerfBtn")
     page.click("#scAvwap3xgSettings > summary")
     page.select_option("#scAvwap3xgVolumeTop","25")
@@ -1449,7 +1456,7 @@ def radar_alarm_cards_save_and_apply(browser, devices):
         page.route("https://fapi.binance.com/fapi/v1/ticker/bookTicker",
                    lambda r:r.fulfill(json=[],headers=headers))
         page.goto(URL)
-        page.evaluate("workspaceTest.setDockPanel('scan',true)")
+        page.evaluate("workspaceTest.openRadarControls()")
         bot='[data-radar-bot="AVWAP-3X"]'
         tap=lambda selector: page.locator(selector).click() if mode=="desktop" else page.locator(selector).tap()
         tap(bot+" .radar-bot-notify")
@@ -1787,7 +1794,7 @@ def phone_avwap_test_runner(browser, devices):
     expect(phone.locator("#scAvwapMobileScan")).to_be_enabled()
     phone.evaluate("document.querySelector('#scAvwap3xgStop').click()")
     expect(desktop.locator("#scAvwapMobileSync")).to_have_text("Mobil: Durdu",timeout=18000)
-    desktop.evaluate("workspaceTest.setDockPanel('scan',true)")
+    desktop.evaluate("workspaceTest.openRadarControls()")
     desktop.click("#scAvwap3xPerfBtn")
     expect(desktop.locator("#scAvwap3xgMobileStart")).to_be_disabled()
     desktop.click("#scAvwap3xDiagnostics > summary")
@@ -1840,7 +1847,7 @@ def radar_scan_and_bot_rows_are_separate(browser, devices):
             {id:'other_demo',sym:'UNIUSDT.P',tf:'4s',side:'SHORT',source:'ai_sim',botTag:'FVG 4S',status:'open',entry:55,entryAt:3}
           ];
           workspaceTest.saveState();
-          workspaceTest.setDockPanel('scan',true);
+          workspaceTest.openRadarControls();
         }""")
         expect(page.locator("#scBotRows [data-radar-bot]")).to_have_count(10)
         expect(page.locator("#scan-bar-bot")).not_to_be_visible()
@@ -1916,7 +1923,7 @@ def radar_stop_and_clear_safety(browser):
              for base in ["BTC","BTCA","BTCB","BTCC","BTCD","BTCE","ETH"]]
     page.route(re.compile(r"https://(fapi|www)\.binance\.com/fapi/v1/exchangeInfo"),lambda r:r.fulfill(json={"symbols":entries},headers={"access-control-allow-origin":"*"}))
     page.goto(URL)
-    page.evaluate("workspaceTest.setDockPanel('scan',true)")
+    page.evaluate("workspaceTest.openRadarControls()")
     bot=page.locator('[data-radar-bot="AVWAP-3X"]')
     expect(bot.locator(".radar-row-ex")).to_have_value("bnf")
     bot.locator(".radar-bot-kur").click()
@@ -2170,7 +2177,7 @@ def radar_saved_bot_settings(browser):
     page.route_web_socket("**/*",lambda ws:None)
     instrument_chart(page)
     page.goto(URL)
-    page.evaluate("workspaceTest.setDockPanel('scan',true)")
+    page.evaluate("workspaceTest.openRadarControls()")
     bot=page.locator('[data-radar-bot="AVWAP-3X"]')
     expect(bot.locator(".radar-row-ex")).to_have_value("bnf")
     bot.locator("#scAvwap3xPerfBtn").click()
@@ -2180,7 +2187,7 @@ def radar_saved_bot_settings(browser):
     expect(bot.locator(".radar-bot-state")).to_have_text("Ayarlar kaydedildi.")
     assert page.evaluate("pcRadarAlarmBridge.list().length") == 0
     page.reload()
-    page.evaluate("workspaceTest.setDockPanel('scan',true)")
+    page.evaluate("workspaceTest.openRadarControls()")
     expect(bot.locator(".radar-row-ex")).to_have_value("bnf")
     bot.locator("#scAvwap3xPerfBtn").click()
     page.click("#scAvwap3xgSettings > summary")
@@ -2206,7 +2213,7 @@ def mobile_radar_card_actions(browser, devices):
         page.route_web_socket("**/*",lambda ws:None)
         instrument_chart(page)
         page.goto(URL)
-        page.evaluate("workspaceTest.setDockPanel('scan',true)")
+        page.evaluate("workspaceTest.openRadarControls()")
         rows=page.locator('#scBotRows [data-radar-bot]')
         expect(rows).to_have_count(10)
         for row in rows.all():
@@ -2334,7 +2341,7 @@ def radar_card_visual_states(browser, devices):
         page.route_web_socket("**/*", lambda ws: None)
         instrument_chart(page, radar_visual_fixture=True)
         page.goto(URL)
-        page.evaluate("workspaceTest.setDockPanel('scan',true)")
+        page.evaluate("workspaceTest.openRadarControls()")
         rows = page.locator('#scBotRows [data-radar-bot]')
         expect(rows).to_have_count(10)
         accents=rows.evaluate_all("els=>els.map(e=>getComputedStyle(e).getPropertyValue('--bot-accent').trim())")
@@ -3091,7 +3098,7 @@ def neutral_workspace_themes(browser,devices):
         expect(page.locator("html")).to_have_attribute("data-pc-neutral","black")
         assert page.locator("html").evaluate("e=>getComputedStyle(e).getPropertyValue('--chart').trim()")=="#000000"
         page.locator("#chartSetDone").click()
-        page.evaluate("workspaceTest.setDockPanel('scan',true)")
+        page.evaluate("workspaceTest.openRadarControls()")
         bot=page.locator('[data-radar-bot="CZF MTF"]')
         expect(bot).to_be_visible()
         assert bot.evaluate("e=>{const c=getComputedStyle(e);return c.backgroundImage==='none'&&c.backgroundColor==='rgb(9, 9, 9)'}")
@@ -3120,7 +3127,7 @@ def radar_glass_responsive_controls(browser, devices):
         page.reload()
         expect(page.locator("html")).to_have_attribute("data-pc-glass","clear")
         assert page.locator("html").evaluate("(el)=>getComputedStyle(el).getPropertyValue('--accent').trim()") == "#D6EE8E"
-        page.evaluate("workspaceTest.setDockPanel('scan',true)")
+        page.evaluate("workspaceTest.openRadarControls()")
         bootstrap=page.locator('[data-radar-bot="BOOTSTRAP 4S"]')
         expect(bootstrap.locator(".radar-bot-backtest")).to_be_visible()
         bootstrap.locator(".radar-bot-backtest").click()

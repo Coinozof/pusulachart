@@ -66,6 +66,81 @@ def check_watch_header(page):
     tabs.first.click()
 
 
+def test_side_workspaces(page):
+    page.route("**/*", lambda r: r.continue_() if r.request.url.startswith(URL) else r.abort())
+    page.route_web_socket("**/*", lambda ws: None)
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(URL)
+    dock = page.locator("#dock")
+    side = page.locator("#sideWorkspace")
+    panel = page.locator("#rightPanel")
+    chart_height = page.locator("#chartViewport").bounding_box()["height"]
+
+    def check_widths():
+        for width in (240, 280, 460, 650, 920, 280):
+            panel.evaluate("(el,w) => el.style.width=w+'px'", width)
+            assert dock.evaluate("e => e.scrollWidth <= e.clientWidth+1"), width
+            assert dock.evaluate("""e => [...e.querySelectorAll('button,select')].every(b=>{
+                const r=b.getBoundingClientRect(),d=e.getBoundingClientRect();
+                return !r.width || (r.left>=d.left-1 && r.right<=d.right+1);
+            })"""), width
+
+    for tab in ("scan", "journal", "strat"):
+        trigger = page.locator(f'#workspaceRail [data-dock="{tab}"]')
+        trigger.click()
+        expect(trigger).to_have_attribute("aria-expanded", "true")
+        expect(side.locator(f'#dock [data-panel="{tab}"]')).to_be_visible()
+        expect(page.locator(".center > #dock")).to_have_count(0)
+        check_layout(page, True)
+        assert page.locator("#chartViewport").bounding_box()["height"] == chart_height
+        assert dock.bounding_box()["y"] == page.locator("header.top").bounding_box()["height"]
+        assert dock.bounding_box()["height"] + dock.bounding_box()["y"] == page.viewport_size["height"]
+        check_widths()
+        if tab == "scan":
+            buttons = page.locator(".side-bot-toggle")
+            expect(buttons.first).to_be_visible()
+            buttons.first.click()
+            expect(buttons.first).to_have_attribute("aria-expanded", "true")
+            expect(page.locator(".side-bot-open .radar-bot-config")).to_be_visible()
+            page.click("#sideScanFilters")
+            page.click("#scRadarAdvanced")
+            expect(page.locator("#sc-btn-data")).to_be_visible()
+            check_widths()
+            page.click("#sideScanFilters")
+            buttons.first.click()
+            expect(buttons.first).to_have_attribute("aria-expanded", "false")
+        elif tab == "journal":
+            expect(side.locator(".journal-calendar")).to_be_visible()
+            for view in ("all", "projection", "indicator", "backtest", "archive", "risk", "dashboard"):
+                side.locator(f'[data-j-view="{view}"]').click()
+                check_widths()
+        else:
+            expect(side.locator("#bt-strategy")).to_be_visible()
+            expect(side.locator("[data-bt-tab]")).to_have_count(3)
+        trigger.click()
+        check_layout(page, False)
+        page.click("#sideToggle")
+        expect(trigger).to_have_attribute("aria-expanded", "true")
+
+    page.reload()
+    expect(side.locator("#bt-strategy")).to_be_visible()
+    page.click("#btnWatch")
+    expect(side).to_be_hidden()
+    expect(page.locator("#card-watch")).to_be_visible()
+    page.click("#btnJournal")
+    page.click("#sideWorkspaceClose")
+    check_layout(page, False)
+    page.click('[data-rtab="radar"]')
+    page.set_viewport_size({"width": 390, "height": 844})
+    expect(page.locator(".center > #dock.scan-open")).to_be_visible()
+    expect(page.locator(".side-bot-toggle").first).to_be_hidden()
+    expect(panel).to_be_hidden()
+    page.set_viewport_size({"width": 1358, "height": 644})
+    expect(side.locator("#dock.scan-open")).to_be_visible()
+    assert not errors, errors
+
+
 def test_panel(page):
     page.route("**/*", lambda r: r.continue_() if r.request.url.startswith(URL) else r.abort())
     page.route_web_socket("**/*", lambda ws: None)
@@ -155,4 +230,5 @@ if __name__ == "__main__":
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=shutil.which("chromium"))
         test_panel(browser.new_page(viewport={"width": 1358, "height": 644}))
+        test_side_workspaces(browser.new_page(viewport={"width": 1358, "height": 644}))
         browser.close()
