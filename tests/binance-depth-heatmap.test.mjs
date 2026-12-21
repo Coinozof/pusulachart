@@ -127,3 +127,60 @@ test('valid distant updates contribute only to the observed partial bands; cance
  assert.equal(api.farLevels(book).farAsks.length,0);
  assert.equal(api.farLevels(api.fromSnapshot(snapshot)).farBids.length,0);
 });
+
+ test('all band options regroup the same distant and nearby amounts without losing depth',()=>{
+  const s={t,bids:[[45000,3],[44901,4]],asks:[[45002,5],[45500,6]],farBids:[[40000,70]],farAsks:[[55000,80]]};
+  for(const n of api.bandChoices){
+   const groups=api.bands(s,45001,1000,api.selectedBand(String(n))).groups;
+   assert(groups.every(g=>g.hi-g.lo===n));
+   assert(groups.some(g=>g.side==='ask'&&g.observed&&g.partial&&g.amount===80));
+   assert(groups.some(g=>g.side==='bid'&&g.observed&&g.partial&&g.amount===70));
+   assert.equal(groups.reduce((sum,g)=>sum+g.amount,0),168);
+  }
+  assert.deepEqual(api.bandChoices,Array.from({length:20},(_,i)=>(i+1)*50));
+  assert.equal(api.selectedBand(),250);assert.equal(api.selectedBand('2'),250);
+ });
+test('live labels rank each side independently, emphasize three, and lighten smaller values',()=>{
+ const rows=[2,100,10,40,50,1].flatMap((n,i)=>[
+   {side:'ask',amount:n*1000000,lo:2000+i},{side:'bid',amount:n,lo:1000-i}
+ ]);
+ const rank=api.bandLabelStyles(rows);
+ for(const offset of [0,1]){
+   const ordered=rows.map((r,i)=>[r,i]).filter((_,i)=>i%2===offset).sort((a,b)=>b[0].amount-a[0].amount);
+   const styles=ordered.map(([,i])=>rank[i]);
+   assert.deepEqual(styles.map(x=>x.top),[true,true,true,false,false,false]);
+   assert.equal(styles[0].color,offset?'#179849':'#da2d37');
+   const red=x=>parseInt(x.color.slice(1,3),16);
+   assert.ok(red(styles[3])<red(styles[4])&&red(styles[4])<red(styles[5]));
+ }
+});
+
+test('paint keeps ranked text visible at 0% and lets bars cross the strip without scaling opacity',async()=>{
+ const fs=await import('node:fs/promises');
+ const vm=await import('node:vm');
+ const html=await fs.readFile(new URL('../index.html',import.meta.url),'utf8');
+ const paint=html.slice(html.indexOf('function paintDepthHeatmap('),html.indexOf('function depthBandTooltip('));
+ const row={side:'ask',amount:4000000,y:20,h:4,w:75,partial:false};
+ const cfg={view:'bands',bidColor:'#3898ff',askColor:'#a859f6',bandWidth:250,opacity:85};
+ const lib={...api,cells:()=>[],bandProfile:()=>[row],coverage:()=>({lo:100,hi:100})};
+ const env=vm.createContext({window:{PusulaBinanceDepthHeatmap:lib},modCfg:()=>({depthHeatmap:cfg})});
+ vm.runInContext(paint,env);
+ for(const opacity of [0,35,100]){
+   cfg.barOpacity=opacity;
+   const fills=[],labels=[];
+   const noop=()=>{};
+   const ctx={save:noop,restore:noop,translate:noop,beginPath:noop,rect:noop,clip:noop,strokeText:noop,
+      measureText:()=>({width:16}),
+      fillRect(x,y,w,h){if(this.fillStyle===cfg.askColor)fills.push({x,y,w,h,alpha:this.globalAlpha});},
+      fillText(s){labels.push([s,this.fillStyle,this.globalAlpha]);}};
+   env.paintDepthHeatmap(ctx,{history:[{}],liveSample:{},book:{bridged:true},socket:{readyState:1}},
+      {strip:{width:78,left:320,right:398},mainH:120,y:()=>-1,price:500});
+   assert.deepEqual(labels,[['4M','#da2d37',1]]);
+   if(!opacity)assert.equal(fills.length,0);
+   else{
+     assert.equal(fills.length,1);
+     assert.ok(fills[0].x<0&&fills[0].x>=-320);
+     assert.equal(fills[0].alpha,opacity/100);
+   }
+ }
+});

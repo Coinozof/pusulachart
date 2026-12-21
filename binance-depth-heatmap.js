@@ -6,12 +6,31 @@
  'use strict';
  const span=30*60000, step=5000, staleMs=12000, maxDepth=1000;
  const bandSize=250, maxTimeframeMs=3600000, maxObserved=24000;
+ const bandChoices=Array.from({length:20},(_,i)=>(i+1)*50);
+ const selectedBand=value=>bandChoices.includes(Number(value))?Number(value):bandSize;
  const supportsTimeframe=ms=>Number.isFinite(ms)&&ms>0&&ms<=maxTimeframeMs;
  const sizeUnits=[[1e12,'T'],[1e9,'Mr'],[1e6,'M'],[1e3,'B']];
  function amountLabel(value){
    if(!Number.isFinite(value)||value<0)return '—';
    const tier=sizeUnits.find(([n])=>value>=n*.9995);
    return tier?Math.round(value/tier[0])+tier[1]:(value>0&&value<.5?'<1':String(Math.round(value)));
+ }
+ // Rank the labels separately so a large bid never washes out the ask side.
+ function bandLabelStyles(rows){
+   const result=new Array(rows.length);
+   for(const [side,pale,strong] of [['ask',[255,172,172],[218,45,55]],['bid',[167,243,187],[23,152,73]]]){
+     const ranked=rows.map((row,index)=>({row,index})).filter(({row})=>row.side===side&&Number.isFinite(row.amount)&&row.amount>0)
+       .sort((a,b)=>b.row.amount-a.row.amount||a.row.lo-b.row.lo||a.index-b.index);
+     const low=ranked.at(-1)?.row.amount||1, ceiling=ranked[3]?.row.amount||low;
+     const span=Math.log(ceiling)-Math.log(low);
+     ranked.forEach(({row,index},rank)=>{
+       const top=rank<3;
+       const t=top?1:span>0?.7*(Math.log(row.amount)-Math.log(low))/span:0;
+       const rgb=pale.map((base,i)=>Math.round(base+(strong[i]-base)*t));
+       result[index]={top,color:'#'+rgb.map(n=>n.toString(16).padStart(2,'0')).join('')};
+     });
+   }
+   return result;
  }
  const depthChoices=[10,20,50,100,200,500,maxDepth];
  const selectedDepth=value=>depthChoices.includes(Number(value))?Number(value):maxDepth;
@@ -197,5 +216,5 @@
      return [{...b,y:Math.min(height-h,Math.max(0,(top+bottom-h)/2)),h,w:Math.max(1,Math.round(width*(b.amount/peak))),alpha:b.partial?.65:.96}];
    });
  }
- return {bandSize,supportsTimeframe,amountLabel,depthChoices,maxDepth,selectedDepth,coverage,bands,bandProfile,farLevels,pair,socketUrl,read,fromSnapshot,apply,quote,append,prune,cells,stripLayout,stripTimeX,liveProfile,span,step,staleMs};
+ return {bandSize,bandLabelStyles,bandChoices,selectedBand,supportsTimeframe,amountLabel,depthChoices,maxDepth,selectedDepth,coverage,bands,bandProfile,farLevels,pair,socketUrl,read,fromSnapshot,apply,quote,append,prune,cells,stripLayout,stripTimeX,liveProfile,span,step,staleMs};
 });
