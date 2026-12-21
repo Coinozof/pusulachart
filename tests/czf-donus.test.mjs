@@ -113,3 +113,24 @@ test('exit stop starts at the sweep, only tightens, and triggers on close rather
  const liveSignals=confirmations(full);
  assert.deepEqual(liveSignals,[[83,'Long onayı'],[102,'Long onayı'],[158,'Long onayı'],[211,'Short onayı'],[251,'Long onayı']]);
 });
+
+const runBalanced=(bars=set,extra={},lastConfirmed=true)=>cx.PusulaPine.run(item.code,bars,{
+ tf:'30',sym:'BINANCE:BTCUSDT.P',compatV6:true,lastConfirmed,inputs:{'Onay modu':'Dengeli',...extra}
+});
+test('Balanced requires meaningful sweeps, counts structure once, and can confirm without ARSI',()=>{
+ const o=runBalanced();assert.equal(o.err,null);
+ assert.deepEqual(confirmations(o),[[158,'Long onayı'],[211,'Short onayı']]);
+ assert.ok(o.boxes.some(b=>b.left===157&&b.right===158&&b.text.endsWith('Yapı + Hacim')));
+ assert.ok(o.boxes.some(b=>b.left===208&&b.right===211&&b.text.endsWith('Yapı + Hacim')));
+ assert.equal(values(o,'Long onay oyu')[158],2);
+ assert.equal(values(o,'Short onay oyu')[211],2);
+ const permissive=runBalanced(set,{'Dengeli · Asgari fitil süpürmesi (ATR)':0});
+ assert.ok(confirmations(permissive).some(([i])=>i===102));
+ assert.ok(!confirmations(o).some(([i])=>i===102));
+ assert.deepEqual(confirmations(runBalanced(set,{'Dengeli · Bölgeden azami uzaklık (ATR)':1})),[]);
+ const noVolume=set.map(b=>({...b,v:0}));
+ const noVolumeOutput=runBalanced(noVolume);
+ assert.ok(!confirmations(noVolumeOutput).some(([i])=>i===158));
+ const open=set.slice(0,159).map((b,i)=>i===158?{...b,confirmed:false}:b);
+ assert.deepEqual(confirmations(runBalanced(open,{},false)),[]);
+});
