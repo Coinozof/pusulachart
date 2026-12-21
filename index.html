@@ -242,9 +242,6 @@ button{font:inherit;color:inherit}
 .split-symbol{min-width:0;overflow:hidden;text-overflow:ellipsis;display:block}
 .split-symbol small{color:var(--muted);font:inherit}
 .split-open-icon{width:21px;flex:none;justify-content:center;color:var(--muted)}
-.top #splitBtn{display:inline-flex;align-items:center;justify-content:center;gap:2px;width:40px!important;min-width:40px;padding:0 4px}
-.top #splitBtn .split-count{font:600 10px var(--mono);color:var(--muted)}
-.top #splitBtn[aria-expanded=true],.top #splitBtn.is-split,.top #splitBtn.is-split .split-count{color:var(--accent)}
 .split-menu{position:fixed;z-index:92;width:min(386px,calc(100vw - 16px));max-height:calc(100dvh - 58px);overflow:auto;overscroll-behavior:contain;padding:6px 9px 8px;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 12px 35px #0006}
 .split-menu h4{margin:1px 0 3px;padding:4px 4px 6px;font:650 13px var(--font);color:var(--fg)}
 .split-sync{display:flex;flex-wrap:wrap;align-items:center;gap:5px 12px;padding:6px 3px}
@@ -2771,7 +2768,6 @@ input.settings-color-swatch[type=color]:focus-visible,
 .top .ref-labelled{display:inline-flex;align-items:center;gap:5px;padding:0 8px;white-space:nowrap;font:600 11px var(--font)}
 .top :is(#studioMetrics,#studioData){background:var(--fg);color:var(--bg)}
 .top :is(#studioMetrics,#studioData):hover{background:var(--fg);color:var(--bg);opacity:.9}
-.top #studioProfile{display:grid;place-items:center;width:24px!important;min-width:24px;height:24px!important;border-radius:50%;background:var(--fg);color:var(--bg);font:750 11px var(--font)}
 .top #topAlarmBtn{color:var(--fg);box-shadow:none}
 @media(min-width:1051px){.top .ref-labelled{width:auto!important}.top .ref-labelled svg{width:16px!important;height:16px!important}}
 .body,.center{gap:0;padding:0}
@@ -3216,11 +3212,6 @@ header.top #openIndModalBtn,header.top #topAlarmBtn,header.top #studioMobileBtn{
 header.top #openIndModalBtn:hover,header.top #topAlarmBtn:hover,header.top #studioMobileBtn:hover{background:var(--btn-hover)!important;color:var(--fg)!important}
 header.top #topUndoBtn,header.top #topRedoBtn{width:28px!important;height:28px!important;padding:0!important;border:0!important;background:transparent!important;color:var(--fg)!important;border-radius:7px!important}
 header.top #topUndoBtn:hover,header.top #topRedoBtn:hover{background:var(--btn-hover)!important;color:var(--fg)!important}
-header.top #referenceSearch,header.top #splitBtn{width:30px!important;height:30px!important;border:0!important;background:transparent!important;color:var(--fg)!important;border-radius:7px!important}
-header.top #referenceSearch:hover,header.top #splitBtn:hover{background:var(--btn-hover)!important;color:var(--fg)!important}
-header.top #splitBtn .split-count{display:none!important}
-header.top #studioProfile{width:30px!important;height:30px!important;min-width:30px!important;padding:0!important;border-radius:999px!important;background:var(--fg)!important;color:var(--bg)!important;border:1px solid var(--fg)!important;font-size:13px!important;font-weight:800!important;display:inline-flex!important;align-items:center!important;justify-content:center!important}
-header.top #studioProfile:hover{opacity:.9!important}
 @media(min-width:768px){
   header.top #compactFavBtn,
   header.top #mobileChartToolsBtn,
@@ -3228,8 +3219,6 @@ header.top #studioProfile:hover{opacity:.9!important}
   header.top #chartPresetBtn,
   header.top #studioShot,
   header.top #liveStatusBtn{display:none!important}
-  header.top #chartSetBtn{display:inline-flex!important;width:28px!important;height:28px!important;padding:0!important;border:0!important;background:transparent!important;color:var(--fg)!important;border-radius:7px!important;align-items:center!important;justify-content:center!important}
-  header.top #chartSetBtn:hover{background:var(--hover)!important}
 }
 /* Bottom bar: flush time axis like image_572ec2 + crisp bottom-right O · L · ⚙ corner */
 #chartRangeBar{display:none!important}
@@ -4438,7 +4427,7 @@ header.top #tfs button[data-tf-trigger] .tf-chev{width:11px;height:11px;fill:non
 /* Web toolbar, rail, range bar, scale corner, modals & controls */
 .top .btn:not(#studioMetrics):not(#studioData):not(#studioProfile):not(.solid):not(.on),
 .top .tbtn:not(.on),.top #symq,.top #tfs button:not(.on),.top #ctypeBtn,.top #replayBtn:not(.on),
-.top #referenceSearch,.top #splitBtn,
+.corner-actions #splitBtn,
 .tools .tb,.workspace-rail button,
 #chartRangeBar .chart-ranges button,
 #favoriteDrawTools button:not(.fdt-grip),
@@ -4456,7 +4445,7 @@ header.top #tfs button[data-tf-trigger] .tf-chev{width:11px;height:11px;fill:non
 }
 .top .btn:not(#studioMetrics):not(#studioData):not(#studioProfile):not(.solid):not(.on):hover,
 .top .tbtn:not(.on):hover,.top #tfs button:not(.on):hover,.top #ctypeBtn:hover,.top #replayBtn:not(.on):hover,
-.top #referenceSearch:hover,.top #splitBtn:hover,
+.corner-actions #splitBtn:hover,
 .tools .tb:hover,.workspace-rail button:hover,
 #chartRangeBar .chart-ranges button:hover,
 #favoriteDrawTools button:not(.fdt-grip):hover,
@@ -5864,6 +5853,74 @@ html[data-pc-neutral="frost"] #chartSetModal #chartSetTabs button:is(.active,.on
 @media(prefers-reduced-transparency:reduce) {
  html[data-pc-neutral="clear"] {--neutral-chrome:#141414;--neutral-surface:#181818;--neutral-card:#1c1c1c;--neutral-control:#232323} html[data-pc-neutral="clear"] :is(header.top,#drawTools,#workspaceRail,#mobDock,#rightPanel,.pop,.modal,dialog,#wlDD,#wlRankInfo,#wlDeletePopup){backdrop-filter:none;-webkit-backdrop-filter:none}
 }
+/* The chart and its toolbar share a grid edge, including during a panel drag. */
+.corner-actions,#sideToggle{display:none}
+@media(min-width:768px){
+  .app{
+    display:grid;position:relative;
+    grid-template-columns:auto minmax(0,1fr) auto 38px;
+    grid-template-rows:var(--workspace-top) minmax(0,1fr) auto;
+  }
+  .app>.body{display:contents}
+  header.top{grid-area:1/1/2/3;min-width:0;z-index:29;container:toolbar / inline-size;padding-right:27px!important}
+  @container toolbar (max-width:980px){
+    .chart-brand-word{display:none}
+  }
+  @container toolbar (max-width:890px){
+    .ref-labelled>span:not(.rbadge){display:none}
+    header.top :is(#studioMetrics,#openIndModalBtn,#topAlarmBtn,#replayBtn){
+      width:30px!important;padding-inline:0!important;justify-content:center;
+    }
+  }
+  @container toolbar (max-width:640px){
+    header.top .top-l{gap:2px!important}
+    header.top #tfs button:not(.on):not([data-tf-trigger]){display:none!important}
+  }
+  @container toolbar (max-width:480px){
+    header.top #chartBrand{padding:0!important;gap:0!important}
+    header.top #tfs button{padding-inline:3px!important}
+    header.top .top-l{gap:1px!important}
+    header.top #chartBrand svg{width:24px!important}
+    header.top :is(#studioMetrics,#openIndModalBtn,#topAlarmBtn,#replayBtn){
+      min-width:26px;width:26px!important;
+    }
+  }
+  header.top .top-r{display:none!important}
+  #drawTools{grid-area:2/1/-1/2;min-height:0}
+  .center{grid-area:2/2/-1/3}
+  #rightPanel{grid-area:1/3/-1/4}
+  #workspaceRail{grid-area:1/4/3/5;min-height:0}
+  .corner-actions{
+    grid-area:3/4/4/5;display:flex;flex-direction:column;align-items:center;
+    padding:8px 0 6px;gap:6px;border-top:1px solid var(--line);
+    background:var(--panel);box-shadow:inset 1px 0 var(--line);
+  }
+  .corner-actions button{
+    display:inline-flex;align-items:center;justify-content:center;
+    width:30px;height:30px;min-width:0;padding:0;border-radius:7px;
+  }
+  .corner-actions #studioProfile{
+    background:var(--fg);color:var(--bg);border:1px solid var(--fg);
+    font:800 13px var(--font);border-radius:50%;
+  }
+  .corner-actions #studioProfile:hover{opacity:.9}
+  .corner-actions .split-count{display:none}
+  .corner-actions button svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round}
+  .corner-actions #splitBtn:is(.is-split,[aria-expanded=true]){color:var(--accent)!important}
+  .corner-actions button[data-studio-hidden]{display:none!important}
+  #profQuickMenu{top:auto!important;bottom:8px;left:auto!important;right:46px}
+  #sideResizer{touch-action:none}
+  #sideResizer:not(:hover):not(.dragging)::after{width:1px;background:var(--line)}
+  .app:not(.fs-focus) #sideToggle{
+    grid-area:1/3/2/4;position:absolute;left:0;top:50%;transform:translate(-100%,-50%);
+    z-index:45;display:grid;place-items:center;width:20px;height:28px;padding:0;
+    border:1px solid var(--btn-border);border-radius:7px 0 0 7px;cursor:pointer;
+    background:var(--btn-bg);color:var(--fg);box-shadow:0 2px 6px #0003;
+  }
+  #sideToggle svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  #sideToggle[aria-expanded=true] svg{transform:rotate(180deg)}
+  #sideToggle:is(:hover,:focus-visible){color:var(--accent);outline:1px solid currentColor}
+}
 </style>
 </head>
 <body>
@@ -5947,14 +6004,8 @@ html[data-pc-neutral="frost"] #chartSetModal #chartSetTabs button:is(.active,.on
     </div>
     <div class="top-r">
       <button type="button" id="studioMobileBtn" class="ref-labelled top-action btn ref-desktop" title="Mobil araçlar ve görünüm" aria-label="Mobil"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 17.5h2"/></svg><span>Mobil</span></button>
-      <button type="button" id="referenceSearch" class="ricon" title="Hızlı parite arama (Ctrl+F)" aria-label="Hızlı parite arama"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 1 0 0-13ZM15.5 15.5 21 21"/></svg></button>
-      <button id="splitBtn" type="button" class="ricon nt" aria-label="Grafik yerleşimi" aria-controls="splitMenu" aria-expanded="false" title="Grafik yerleşimi">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2.5"/></svg><span class="split-count" aria-hidden="true">1</span>
-      </button>
-      <button type="button" class="top-action btn ref-desktop" id="studioProfile" title="Profil" aria-label="Profil">C</button>
       <button id="chartPresetBtn" type="button" class="top-action btn" title="Grafik düzeni veya şablonu kaydet" aria-label="Grafik düzeni veya şablonu kaydet" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h13l3 3v13H4zM8 4v5h8V4m-8 16v-6h8v6"/></svg></button>
       <button type="button" class="top-action btn ref-desktop" id="studioShot" title="Ekran görüntüsü" aria-label="Ekran görüntüsü"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h4l2-3h4l2 3h4v13H4zM15 13a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg></button>
-      <button type="button" class="top-action btn ref-desktop" id="chartSetBtn" title="Grafik & Tema Ayarları" aria-label="Grafik ve tema ayarları"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg></button>
       <button id="liveStatusBtn" class="live-btn" title="Canlı veri durumu (Yenilemek için tıkla)" aria-label="Canlı veri durumunu yenile">
         <span id="liveDot" class="live-dot"></span>
       </button>
@@ -7270,6 +7321,9 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
     </main>
 
     <!-- Resizable right panel -->
+    <button id="sideToggle" type="button" aria-controls="rightPanel" aria-expanded="false" aria-label="Sağ paneli aç" title="Sağ paneli aç">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m10 3-5 5 5 5"/></svg>
+    </button>
     <aside class="side hidden" id="rightPanel">
       <div class="side-resizer" id="sideResizer" title="Sürükleyerek genişliği ayarlayın (Çift tık: varsayılan)"></div>
 
@@ -7484,6 +7538,13 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       <button type="button" class="ricon rrail-btn" data-rtab="library" title="Kütüphane" aria-label="Kütüphane" id="referenceLibrary"><svg viewBox="0 0 24 24" aria-hidden="true"><svg class="lucide lucide-book-open" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M12 7v14" /> <path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" /></svg></button>
       <button type="button" class="ricon rrail-btn" data-rtab="social" title="Sosyal Akış" aria-label="Sosyal Akış" id="referenceShare"><svg viewBox="0 0 24 24" aria-hidden="true"><svg class="lucide lucide-share-2" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <circle cx="18" cy="5" r="3" /> <circle cx="6" cy="12" r="3" /> <circle cx="18" cy="19" r="3" /> <line x1="8.59" x2="15.42" y1="13.51" y2="17.49" /> <line x1="15.41" x2="8.59" y1="6.51" y2="10.49" /></svg><span id="socBadge" class="rbadge soc hidden">0</span></button>
       <button type="button" class="ricon rrail-btn" data-rtab="alerts" title="Alarmlar" aria-label="Alarmlar" id="studioAlerts"><svg viewBox="0 0 24 24" aria-hidden="true"><svg class="lucide lucide-bell" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /> <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></svg><span id="radarAlarmBadge" class="rbadge hidden">0</span></button>
+    </nav>
+    <nav class="corner-actions" aria-label="Grafik ve hesap araçları">
+      <button id="splitBtn" type="button" class="ricon nt" aria-label="Grafik yerleşimi" aria-controls="splitMenu" aria-expanded="false" title="Grafik yerleşimi">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2.5"/></svg><span class="split-count" aria-hidden="true">1</span>
+      </button>
+      <button type="button" class="top-action btn ref-desktop" id="studioProfile" title="Profil" aria-label="Profil">C</button>
+      <button type="button" class="top-action btn ref-desktop" id="chartSetBtn" title="Grafik & Tema Ayarları" aria-label="Grafik ve tema ayarları"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg></button>
     </nav>
   </div>
   <nav class="mob-dock no-sb" id="mobDock" aria-label="Mobil araçlar">
@@ -17621,7 +17682,15 @@ splitMenu.addEventListener('keydown',event=>{
 renderSplitLayout();
 
 const sideRailTabs = {watch:'#btnWatch',cal:'#btnCal',news:'#btnNews',obj:'#btnObj'};
+const sideToggle = $('#sideToggle');
+sideToggle.onclick = () => {
+  if ($('#rightPanel').classList.contains('hidden')) openSideTab(state.sideTab || 'watch');
+  else closeSidePanel();
+};
 function selectSideRail(tab) {
+  sideToggle.setAttribute('aria-expanded',String(!!tab));
+  sideToggle.title = tab ? 'Sağ paneli kapat' : 'Sağ paneli aç';
+  sideToggle.setAttribute('aria-label',sideToggle.title);
   for (const [name,selector] of Object.entries(sideRailTabs)) {
     const button = $(selector), active = name === tab;
     button.classList.toggle('active',active);
@@ -19965,8 +20034,8 @@ function themePalette(current) {
 }
 
 const studioToolbars = {
-  top:['#chartBrand','.symbox','#addChartSymbol','#compactFavBtn','.tf-tools','#ctypeBtn','#studioMetrics','#openIndModalBtn','#studioData','#topAlarmBtn','#replayBtn','#topUndoBtn','#topRedoBtn','#referenceSearch','#splitBtn','#studioProfile','#chartPresetBtn','#studioShot','#topFsBtn','#liveStatusBtn'],
-  right:['#btnWatch','#workspaceRail [data-dock=scan]','#btnOrder','#workspaceRail [data-dock=journal]','#workspaceRail [data-dock=strat]','#btnNews','#btnCal','#referenceLibrary','#referenceShare','#studioAlerts'],
+  top:['#chartBrand','.symbox','#addChartSymbol','#compactFavBtn','.tf-tools','#ctypeBtn','#studioMetrics','#openIndModalBtn','#studioData','#topAlarmBtn','#replayBtn','#topUndoBtn','#topRedoBtn','#chartPresetBtn','#studioShot','#topFsBtn','#liveStatusBtn'],
+  right:['#btnWatch','#workspaceRail [data-dock=scan]','#btnOrder','#workspaceRail [data-dock=journal]','#workspaceRail [data-dock=strat]','#btnNews','#btnCal','#referenceLibrary','#referenceShare','#studioAlerts','#splitBtn','#studioProfile'],
   left:['cursor','lines','fib','pattern','forecast','shapes','text','emoji'].map(id=>'#drawTools [data-ltg='+id+']').concat(
     '#drawTools [data-fly=smart]','#drawTools [data-lt=measure]','#drawTools [data-fly=zoom]',
     '#drawTools [data-fly=magnet]','#drawTools [data-lt=keep]','#drawTools [data-lt=lockAll]',
@@ -20317,7 +20386,6 @@ studioBody.addEventListener('click',event=>{
     studioBody.querySelector(`[data-studio-index="${index}"][data-studio-move]:not(:disabled)`)?.focus();
   } else studioBody.querySelector('[data-studio-reset]')?.focus({ preventScroll: true });
 });
-$('#referenceSearch').onclick=()=>{ if (typeof pcOpenSearch === 'function') pcOpenSearch(); else { symq.focus(); openSymbolSearch(); } };
 $('#referenceLibrary').onclick=()=>$('#openIndModalBtn').click();
 $('#referenceShare').onclick=()=>openSideTab('social',true);
 $('#studioData').onclick=()=>openChartSetModal('venues');
@@ -51130,10 +51198,88 @@ window.__pcMobBridge = {
     sched();
   }
 };
+
+// The search dialog follows this script in the document.
+document.addEventListener('DOMContentLoaded', () => {
+  const sModal = document.getElementById('pcSearchModal');
+  const sIn = document.getElementById('pcSearchIn');
+  const sList = document.getElementById('pcSearchList');
+  const sTrash = document.getElementById('pcSearchTrashClose');
+  let sIdx = 0, sItems = [];
+
+  function buildSearchItems() {
+    const out = [];
+    if (typeof SYMS !== 'undefined' && Array.isArray(SYMS)) {
+      SYMS.slice(0, 20).forEach(sym => out.push({ cat: 'Parite', title: `${sym.s}${sym.n ? ' — ' + sym.n : ''}`, run: () => pickSym(sym) }));
+    }
+    if (typeof THEMES !== 'undefined' && Array.isArray(THEMES)) {
+      THEMES.forEach(th => out.push({ cat: 'Tema', title: th.name || th.id, run: () => { if (typeof applyTheme === 'function') applyTheme(th.id, false); } }));
+    }
+    out.push(
+      { cat: 'Panel', title: 'İzleme Listeleri', run: () => openSideTab('watch', false) },
+      { cat: 'Panel', title: 'Sosyal Medya Akışı', run: () => openSideTab('social', false) },
+      { cat: 'Panel', title: 'Ekonomik Takvim', run: () => openSideTab('cal', false) },
+      { cat: 'Panel', title: 'Piyasa Haberleri', run: () => openSideTab('news', false) },
+      { cat: 'Ayar',  title: 'Arayüz ve Tema Ayarları', run: () => { if (typeof openChartSetModal === 'function') openChartSetModal('themes'); } }
+    );
+    return out;
+  }
+
+  function renderSearchList() {
+    const q = (sIn.value || '').trim().toLowerCase();
+    const all = buildSearchItems();
+    sItems = q ? all.filter(x => x.title.toLowerCase().includes(q) || x.cat.toLowerCase().includes(q)) : all.slice(0, 12);
+    sIdx = Math.max(0, Math.min(sIdx, Math.max(0, sItems.length - 1)));
+    sList.innerHTML = sItems.map((it, i) => `
+      <button type="button" class="pcs-row ${i === sIdx ? 'sel' : ''}" data-pcs="${i}">
+        <span style="display:flex;align-items:center;gap:8px;min-width:0">
+          <span style="font-size:9.5px;font-weight:700;text-transform:uppercase;padding:2px 6px;border-radius:5px;background:color-mix(in srgb,var(--text) 10%,transparent);color:var(--muted)">${it.cat}</span>
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.title)}</span>
+        </span>
+      </button>
+    `).join('') || '<div style="padding:14px;text-align:center;font-size:11.5px;color:var(--muted)">Sonuç bulunamadı.</div>';
+    sList.querySelectorAll('[data-pcs]').forEach(b => b.onclick = () => {
+      const it = sItems[Number(b.dataset.pcs)];
+      pcCloseSearch();
+      if (it) it.run();
+    });
+  }
+
+  window.pcOpenSearch = function pcOpenSearch() {
+    if (!sModal || compactSplitToolbar.matches) return;
+    sIn.value = ''; sIdx = 0;
+    sModal.classList.remove('hidden');
+    renderSearchList();
+    sIn.focus();
+  };
+  window.pcCloseSearch = function pcCloseSearch() {
+    if (!sModal) return;
+    sIn.value = '';
+    sModal.classList.add('hidden');
+  };
+  compactSplitToolbar.addEventListener('change', window.pcCloseSearch);
+
+  if (sTrash) sTrash.onclick = pcCloseSearch;
+  if (sModal) sModal.onclick = e => { if (e.target === sModal) pcCloseSearch(); };
+  if (sIn) {
+    sIn.oninput = () => { sIdx = 0; renderSearchList(); };
+    sIn.onkeydown = e => {
+      if (e.key === 'ArrowDown') { e.preventDefault(); sIdx = (sIdx + 1) % Math.max(1, sItems.length); renderSearchList(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); sIdx = (sIdx - 1 + Math.max(1, sItems.length)) % Math.max(1, sItems.length); renderSearchList(); }
+      else if (e.key === 'Enter' && sItems[sIdx]) { e.preventDefault(); const it = sItems[sIdx]; pcCloseSearch(); it.run(); }
+      else if (e.key === 'Escape') { e.preventDefault(); pcCloseSearch(); }
+    };
+  }
+  window.addEventListener('keydown', e => {
+    if (compactSplitToolbar.matches) return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); pcOpenSearch(); }
+    else if ((e.ctrlKey || e.metaKey) && e.key === 'Escape') { e.preventDefault(); pcCloseSearch(); }
+  });
+});
 })();
 
 // =============================================================================
-// PusulaChart Live Social Feed + ⚙ Connections Card + Ctrl+F / Ctrl+ESC Search
+// PusulaChart Live Social Feed + ⚙ Connections Card
 // =============================================================================
 (() => {
   const DEFAULT_SOCIALS = [
@@ -52337,80 +52483,6 @@ window.__pcMobBridge = {
     pcPushSocialPost({ sid: conn[0].id, author: conn[0].handle || conn[0].name, ts: Date.now(), time: 'Şimdi', ticker: sym, text: txt });
     if (inp) inp.value = '';
   };
-
-  // --- Ctrl+F Open / Ctrl+ESC Close Quick Search Box with Trash Close Icon ---
-  const sModal = document.getElementById('pcSearchModal');
-  const sIn = document.getElementById('pcSearchIn');
-  const sList = document.getElementById('pcSearchList');
-  const sTrash = document.getElementById('pcSearchTrashClose');
-  let sIdx = 0, sItems = [];
-
-  function buildSearchItems() {
-    const out = [];
-    if (typeof SYMS !== 'undefined' && Array.isArray(SYMS)) {
-      SYMS.slice(0, 20).forEach(sym => out.push({ cat: 'Parite', title: `${sym.s}${sym.n ? ' — ' + sym.n : ''}`, run: () => { if (typeof switchSymbol === 'function') switchSymbol(sym.s); } }));
-    }
-    if (typeof THEMES !== 'undefined' && Array.isArray(THEMES)) {
-      THEMES.forEach(th => out.push({ cat: 'Tema', title: th.name || th.id, run: () => { if (typeof applyTheme === 'function') applyTheme(th.id, false); } }));
-    }
-    out.push(
-      { cat: 'Panel', title: 'İzleme Listeleri', run: () => openSideTab('watch', false) },
-      { cat: 'Panel', title: 'Sosyal Medya Akışı', run: () => openSideTab('social', false) },
-      { cat: 'Panel', title: 'Ekonomik Takvim', run: () => openSideTab('cal', false) },
-      { cat: 'Panel', title: 'Piyasa Haberleri', run: () => openSideTab('news', false) },
-      { cat: 'Ayar',  title: 'Arayüz ve Tema Ayarları', run: () => { if (typeof openChartSetModal === 'function') openChartSetModal('themes'); } }
-    );
-    return out;
-  }
-
-  function renderSearchList() {
-    const q = (sIn.value || '').trim().toLowerCase();
-    const all = buildSearchItems();
-    sItems = q ? all.filter(x => x.title.toLowerCase().includes(q) || x.cat.toLowerCase().includes(q)) : all.slice(0, 12);
-    sIdx = Math.max(0, Math.min(sIdx, Math.max(0, sItems.length - 1)));
-    sList.innerHTML = sItems.map((it, i) => `
-      <button type="button" class="pcs-row ${i === sIdx ? 'sel' : ''}" data-pcs="${i}">
-        <span style="display:flex;align-items:center;gap:8px;min-width:0">
-          <span style="font-size:9.5px;font-weight:700;text-transform:uppercase;padding:2px 6px;border-radius:5px;background:color-mix(in srgb,var(--text) 10%,transparent);color:var(--muted)">${it.cat}</span>
-          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${it.title}</span>
-        </span>
-      </button>
-    `).join('') || '<div style="padding:14px;text-align:center;font-size:11.5px;color:var(--muted)">Sonuç bulunamadı.</div>';
-    sList.querySelectorAll('[data-pcs]').forEach(b => b.onclick = () => {
-      const it = sItems[Number(b.dataset.pcs)];
-      pcCloseSearch();
-      if (it) it.run();
-    });
-  }
-
-  window.pcOpenSearch = function pcOpenSearch() {
-    if (!sModal) return;
-    sIn.value = ''; sIdx = 0;
-    sModal.classList.remove('hidden');
-    renderSearchList();
-    sIn.focus();
-  };
-  window.pcCloseSearch = function pcCloseSearch() {
-    if (!sModal) return;
-    sIn.value = '';
-    sModal.classList.add('hidden');
-  };
-
-  if (sTrash) sTrash.onclick = pcCloseSearch;
-  if (sModal) sModal.onclick = e => { if (e.target === sModal) pcCloseSearch(); };
-  if (sIn) {
-    sIn.oninput = () => { sIdx = 0; renderSearchList(); };
-    sIn.onkeydown = e => {
-      if (e.key === 'ArrowDown') { e.preventDefault(); sIdx = (sIdx + 1) % Math.max(1, sItems.length); renderSearchList(); }
-      else if (e.key === 'ArrowUp') { e.preventDefault(); sIdx = (sIdx - 1 + Math.max(1, sItems.length)) % Math.max(1, sItems.length); renderSearchList(); }
-      else if (e.key === 'Enter' && sItems[sIdx]) { e.preventDefault(); const it = sItems[sIdx]; pcCloseSearch(); it.run(); }
-      else if (e.key === 'Escape') { e.preventDefault(); pcCloseSearch(); }
-    };
-  }
-  window.addEventListener('keydown', e => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); pcOpenSearch(); }
-    else if ((e.ctrlKey || e.metaKey) && e.key === 'Escape') { e.preventDefault(); pcCloseSearch(); }
-  });
 })();
 
 
