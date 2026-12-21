@@ -44,3 +44,38 @@ test('confirmed double bottom has no early label and mirrors into double top',()
  const mirrored=dip.map(b=>({...b,o:220-b.o,h:220-b.l,l:220-b.h,c:220-b.c}));
  assert.deepEqual(sig(run(mirrored,'Çift tepe / dip')),[[52,'Short · Çift tepe']]);
 });
+
+test('daily filter uses only closed higher candles; the optional weekly direction never changes entries',()=>{
+ const H=3600000,D=24*H,W=7*D,MON=4*D;
+ const last=Date.UTC(2026,10,8,23);
+ const data=rejection.map((p,i)=>({...p,t:last+(i-rejection.length+1)*H,closeTime:last+(i-rejection.length+2)*H}));
+ const series=(period,offset,slope)=>{
+   const end=offset+Math.floor((data[0].t-offset)/period)*period;
+   return Array.from({length:35},(_,i)=>{
+    const t=end+(i-30)*period,c=300+slope*i;
+    return {t,closeTime:t+period,o:c,h:c+1,l:c-1,c,v:1,confirmed:true};
+   });
+ };
+ const d=series(D,0,1),w=series(W,MON,-1);
+ // Last chart candle closes precisely when both the daily and weekly candle close.
+ const t=data.at(-1).closeTime;
+ assert.equal(t%D,0); assert.equal((t-MON)%W,0);
+ const fmt=(feed,period)=>{
+   const i=feed.findIndex(x=>x.closeTime===t);
+   const r=feed.map(y=>({...y}));r[i]={...r[i],c:120,o:120,l:119,h:121,confirmed:false};
+   return r;
+ };
+ const reverseClosed=d.map(y=>y.closeTime===t?{...y,o:120,c:120,l:119,h:121}:y);
+ const runExt=(feed,weekly=w,dailyFilter=true,showContext=true,chart=data)=>cx.PusulaPine.run(item.code,chart,{
+  tf:'60',sym:'BTCUSDT.P',strictMtf:true,compatV6:true,lastConfirmed:true,
+  ext:(sym,tf)=>tf==='D'?feed:tf==='W'?weekly:[],
+  inputs:{Motif:'Sert ret','Günlük yön filtresi':dailyFilter,'Üst zaman yönünü göster':showContext},
+ });
+ const good=runExt(fmt(d,D),w);assert.equal(good.err,null);
+ assert.deepEqual(sig(good),[[data.length-1,'Long · Sert ret']]);
+ assert.equal(good.plots.find(x=>x.title.startsWith('Haftalık yön')).v.at(-1),-1);
+ const bad=runExt(reverseClosed,w);assert.equal(bad.err,null);assert.deepEqual(sig(bad),[]);
+ assert.deepEqual(sig(runExt([],w)),[],'no direction data is not an approval');
+ assert.deepEqual(sig(runExt([],w,false)),sig(good),'weekly context is observational');
+ for(const n of [28,39,41])assert.deepEqual(sig(runExt(fmt(d,D),w,true,true,data.slice(0,n))),sig(good).filter(([i])=>i<n));
+});
