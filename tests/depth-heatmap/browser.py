@@ -34,6 +34,10 @@ def check(browser,width):
         }
         if(['#3898ff','#a859f6','#179849','#da2d37'].includes(this.fillStyle) && (args[3]===3||args[3]===5)){
           if(['#3898ff','#a859f6'].includes(this.fillStyle))window.depthColors.add(this.fillStyle);
+          // Individual levels intentionally retain configured blue/purple colors.
+          // Historical cells have lower alpha and must not satisfy this live check.
+          if(['#3898ff','#a859f6'].includes(this.fillStyle)&&this.globalAlpha>.5&&args[2]>=14&&!window.liveDepthBars.includes(this.fillStyle))
+            window.liveDepthBars.push(this.fillStyle);
           const transform=this.getTransform();
           window.depthPositions.push((transform.e+args[0]*transform.a)/this.canvas.width);
           if(window.depthPositions.length>100)window.depthPositions.shift();
