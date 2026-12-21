@@ -21,6 +21,51 @@ def check_layout(page, opened):
     assert actions["x"] + actions["width"] == page.viewport_size["width"]
 
 
+def check_watch_header(page):
+    toolbar = page.locator("header.top").bounding_box()
+    style = "e => {const s=getComputedStyle(e);return [s.backgroundColor,s.border,s.borderRadius,s.height]}"
+    assert page.locator("#symq").evaluate(style) == page.locator("#ctypeBtn").evaluate(style)
+    for trigger, header in [("#btnNews", "#card-news .side-card-head"),
+                            ("#btnCal", "#card-cal .side-card-head"),
+                            ("#referenceShare", "#card-social .side-card-head"),
+                            ("#btnObj", "#sideObjectHeader"),
+                            ("#btnOrder", "#card-order .side-card-head"),
+                            ("#btnWatch", "#card-watch .side-card-head")]:
+        page.locator(trigger).evaluate("e => e.click()")
+        rect = page.locator(header).bounding_box()
+        assert rect["y"] == toolbar["y"] and rect["height"] == toolbar["height"], header
+
+    panel = page.locator("#rightPanel")
+    tabs = page.locator("#wlMarkets button")
+    settings = page.locator("#wlColsBtn")
+    expect(tabs).to_have_text(["KRİPTO", "EMTİA", "ABD", "ASYA", "AVRUPA", "FOREX"])
+    for width in (240, 265, 266, 340, 280):
+        panel.evaluate("e => e.style.width = '%dpx'" % width)
+        assert page.locator("#wlMarkets").evaluate("e => e.scrollWidth <= e.clientWidth"), width
+        edge = panel.bounding_box()
+        rect = settings.bounding_box()
+        assert 0 <= edge["x"] + edge["width"] - rect["x"] - rect["width"] <= 6
+    columns = page.locator("#wlBody tr:first-child th")
+    assert columns.all_inner_texts() == ["PARİTE", "Son", "Değişim%"]
+    assert columns.first.bounding_box()["height"] <= 19
+    expect(columns.first).to_have_css("border-top-width", "0px")
+
+    for i, name in enumerate(["KRİPTO", "ALTIN", "DIŞ BORSA", "ASYA", "AVRUPA", "FOREX"]):
+        tabs.nth(i).click()
+        expect(tabs.nth(i)).to_have_attribute("aria-pressed", "true")
+        expect(page.locator("#sideTitle-watch")).to_have_text(name)
+    page.reload()
+    tabs.nth(3).click()
+    settings.click()
+    expect(page.locator("#wlDD [data-column-row]").first).to_be_visible()
+    page.click('[data-watch-menu="lists"]')
+    choices = page.locator('#wlDD [data-watch-action="pick"]')
+    expect(choices.filter(has_text="ASYA")).to_have_count(1)
+    choices.filter(has_text="BIST").click()
+    expect(page.locator("#sideTitle-watch")).to_have_text("BIST")
+    tabs.first.click()
+
+
 def test_panel(page):
     page.route("**/*", lambda r: r.continue_() if r.request.url.startswith(URL) else r.abort())
     page.route_web_socket("**/*", lambda ws: None)
@@ -34,6 +79,7 @@ def test_panel(page):
         assert page.locator(button + " svg").bounding_box()["width"] >= 22
     toggle.click()
     expect(page.locator("#card-watch")).to_be_visible()
+    check_watch_header(page)
     for width in (768, 1024, 1358):
         page.set_viewport_size({"width": width, "height": 644})
         check_layout(page, True)
@@ -99,6 +145,10 @@ def test_panel(page):
     expect(toggle).to_be_hidden()
     expect(page.locator(".corner-actions")).to_be_hidden()
     expect(page.locator("#pcMobChartBar")).to_be_visible()
+    page.locator("#btnWatch").evaluate("e => e.click()")
+    expect(page.locator("#wlMarkets")).to_be_hidden()
+    expect(page.locator("#wlBtnLists")).to_be_visible()
+    expect(page.locator("#wlAddBtn")).to_be_visible()
 
 
 if __name__ == "__main__":

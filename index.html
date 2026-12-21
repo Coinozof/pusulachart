@@ -5850,7 +5850,7 @@ html[data-pc-neutral="frost"] #chartSetModal #chartSetTabs button:is(.active,.on
  html[data-pc-neutral="clear"] {--neutral-chrome:#141414;--neutral-surface:#181818;--neutral-card:#1c1c1c;--neutral-control:#232323} html[data-pc-neutral="clear"] :is(header.top,#drawTools,#workspaceRail,#mobDock,#rightPanel,.pop,.modal,dialog,#wlDD,#wlRankInfo,#wlDeletePopup){backdrop-filter:none;-webkit-backdrop-filter:none}
 }
 /* The chart and its toolbar share a grid edge, including during a panel drag. */
-.corner-actions,#sideToggle{display:none}
+.corner-actions,#sideToggle,#wlMarkets,.wl-menu-tools{display:none}
 @media(min-width:768px){
   .app{
     display:grid;position:relative;
@@ -5859,8 +5859,13 @@ html[data-pc-neutral="frost"] #chartSetModal #chartSetTabs button:is(.active,.on
   }
   .app>.body{display:contents}
   header.top{grid-area:1/1/2/3;min-width:0;z-index:29;container:toolbar / inline-size;padding-right:27px!important}
-  header.top .symbox input{width:100.8px!important;height:36px!important}
-  header.top .symbox,header.top .top-l{height:36px!important}
+  header.top .symbox input#symq{
+    width:100.8px!important;height:30px!important;border-radius:7px;
+    background:var(--btn-bg)!important;border:1px solid var(--btn-border)!important;
+  }
+  header.top .symbox input#symq:is(:hover,:focus){background:var(--btn-hover)!important}
+  header.top .symbox input#symq:focus-visible{outline:1px solid var(--accent);outline-offset:-1px}
+  header.top .top-l{height:36px!important}
   header.top :is(#topAlarmBtn,#replayBtn)>span:not(.rbadge){display:none}
   header.top :is(#topAlarmBtn,#replayBtn,#splitBtn){
     width:36px!important;height:32px!important;padding:0!important;justify-content:center;
@@ -5899,6 +5904,38 @@ html[data-pc-neutral="frost"] #chartSetModal #chartSetTabs button:is(.active,.on
   .center{grid-area:2/2/-1/3}
   #rightPanel{grid-area:1/3/-1/4}
   #workspaceRail{grid-area:1/4/3/5;min-height:0}
+  /* One baseline for the toolbar and every docked side panel. */
+  .app header.top,#rightPanel :is(.side-card-head,#sideObjectHeader){
+    height:var(--workspace-top)!important;min-height:var(--workspace-top);
+    border-bottom:0!important;box-shadow:inset 0 -1px var(--line)!important;
+  }
+  #rightPanel #card-watch .side-card-head{padding-inline:5px 3px;gap:2px}
+  #card-watch :is(.watch-left,#wlBtnEng,#wlPanelClose){display:none}
+  #card-watch #wlMarkets{
+    display:flex;align-items:center;justify-content:space-between;
+    gap:1px;min-width:0;overflow-x:auto;scrollbar-width:none;
+  }
+  #wlMarkets button{
+    flex:1 0 auto;padding:0 1px;height:28px;cursor:pointer;
+    border:1px solid transparent;color:var(--muted);background:transparent;
+    font:650 clamp(9px,3.45cqi,12px)/1 var(--font);letter-spacing:-.02em;
+  }
+  #wlMarkets button:is(:hover,:focus-visible){background:var(--hover);color:var(--fg)}
+  #wlMarkets button[aria-pressed=true]{background:var(--sel);color:var(--accent)}
+  #card-watch .wl-table tr:first-child th{border-top:0}
+  #card-watch #wlColsBtn{width:26px;height:28px}
+  #card-watch #wlColsBtn svg{width:18px;height:18px}
+  @container (max-width:265px){
+    #rightPanel #card-watch .side-card-head{padding-inline:3px 1px;gap:1px}
+    #wlMarkets button{font-size:8.5px;letter-spacing:-.035em;padding:0}
+    #card-watch #wlColsBtn{width:22px}
+  }
+  #wlDD .wl-menu-tools{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line);padding-bottom:6px}
+  #wlDD .wl-menu-tools button{background:var(--watch-pill);height:28px;color:var(--fg)}
+  #wlDD .wl-menu-tools button:hover{background:var(--hover)}
+  #wlDD .wl-menu-tools [data-watch-menu=lists]{display:block;flex:1;min-width:0;text-align:left;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+  #wlDD .wl-menu-tools svg{width:16px;height:16px}
+
   .corner-actions{
     grid-area:3/4/4/5;display:flex;flex-direction:column;align-items:center;
     padding:8px 0 6px;gap:6px;border-top:1px solid var(--line);
@@ -7370,6 +7407,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
         <!-- 1. WATCHLIST CARD -->
         <section id="card-watch" class="side-card" aria-labelledby="sideTitle-watch">
           <header class="side-card-head">
+            <div id="wlMarkets" role="group" aria-label="İzleme listesi kategorileri"></div>
             <div class="watch-left">
               <button id="wlBtnLists" type="button" class="wl-ib watch-select" title="İzleme Listesi Seç" aria-label="İzleme Listesi Seç" aria-controls="wlDD" aria-expanded="false"><span id="sideTitle-watch">İzleme listesi</span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="t1 shrink-0"> <path d="M2.4 4.8L9 13.4L15.6 4.8"/> <path d="M5.8 5.2L9 9.4L12.2 5.2" stroke="var(--up)" stroke-width="1.9"/> </svg></button>
               <button type="button" id="wlAddBtn" class="wl-ib watch-tool" title="Listeye Yeni Parite Ekle" aria-label="Listeye Yeni Parite Ekle" aria-controls="wlDD" aria-expanded="false" ><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.9" stroke-linecap="round"> <line x1="8" y1="2.2" x2="8" y2="13.8"/> <line x1="2.2" y1="8" x2="13.8" y2="8"/> </svg></button>
@@ -25773,6 +25811,65 @@ let watchListEdit=null, watchSymbolPicker=null, watchDecisionTab='overview', wat
 function watchActiveList() {
   return state.favLists.find(list=>list.id===state.watchActiveId) || (state.watchActiveId==='all' ? null : state.favLists[0]) || null;
 }
+// Desktop shortcuts reuse existing lists, including the original Turkish names.
+const watchMarketKey = name => String(name).trim().toUpperCase().normalize('NFD').replace(/\p{M}/gu,'');
+const watchMarkets = [
+  {key:'kripto',label:'KRİPTO'},
+  {key:'maden',label:'EMTİA',aliases:['ALTIN','MADEN']},
+  {key:'abd',label:'ABD',aliases:['DIŞ BORSA']},
+  {key:'asya',label:'ASYA'},
+  {key:'avrupa',label:'AVRUPA'},
+  {key:'forex',label:'FOREX'}
+].map(market=>({...market,names:[market.label,...(market.aliases || [])].map(watchMarketKey)}));
+function watchMarketList(market) {
+  for (const key of market.names) {
+    const list=state.favLists.find(item=>watchMarketKey(item.name)===key);
+    if (list) return list;
+  }
+}
+function newWatchListId() {
+  return 'fl_'+(crypto.randomUUID?.() || Date.now().toString(36)+Math.random().toString(36).slice(2));
+}
+function selectWatchList(list) {
+  state.watchActiveId=list.id;
+  state.wlHiddenLists=state.wlHiddenLists.filter(id=>id!==list.id);
+  saveState(); wlCloseDD(); renderWatchlist(); refreshWlMetrics();
+  if (!compactSplitToolbar.matches) $('#card-watch .side-scroll').scrollTop=0;
+}
+const watchMarketButtons = watchMarkets.map(market=>{
+  const button=document.createElement('button');
+  button.type='button';
+  button.textContent=market.label;
+  button.dataset.watchMarket=market.key;
+  button.setAttribute('aria-controls','wlBody');
+  button.onclick=()=>{
+    let list=watchMarketList(market);
+    if (!list) {
+      if (accountWorkspace.viewer()) { toast('Bu cihazda izleme listesi değiştirilemiyor.'); return; }
+      // Only initialize a missing category when explicitly opened.
+      const pairs=SYMS.filter(item=>matchesMarket(item,market.key)).map(item=>item.s).slice(0,MAX_FAVORITE_PAIRS);
+      list={id:newWatchListId(),name:market.label,pairs};
+      state.favLists.push(list);
+      renderFavBar();
+    }
+    selectWatchList(list);
+  };
+  $('#wlMarkets').appendChild(button);
+  return button;
+});
+function updateWatchMarkets(active) {
+  const settings=$('#wlColsBtn');
+  const label=settings.getAttribute('aria-label');
+  if (compactSplitToolbar.matches) { settings.title=label; return; }
+  const key=watchMarketKey(active?.name || '');
+  watchMarketButtons.forEach((button,i)=>{
+    const market=watchMarkets[i];
+    const selected=market.names.includes(key) && watchMarketList(market)===active;
+    if (button.ariaPressed!==String(selected)) button.setAttribute('aria-pressed',String(selected));
+  });
+  settings.title=active ? label+' · '+active.name : label;
+}
+compactSplitToolbar.addEventListener('change',()=>updateWatchMarkets(watchActiveList()));
 function watchSectionList(list) { const sections=state.watchSections?.[list.id]; return Array.isArray(sections) ? sections : []; }
 function watchRefButton(action,label,glyph,extra='') {
   return `<button type="button" class="wl-ref-button" data-watch-action="${action}" data-tip="${label}" aria-label="${label}" title="${label}" ${extra}>${glyph}</button>`;
@@ -26058,8 +26155,7 @@ function previewWatchImport(save){
     }
     if(accountWorkspace.viewer())throw Error('Bu cihazda izleme listesi değiştirilemiyor.');
     const before={favLists:state.favLists,watchSections:state.watchSections,watchActiveId:state.watchActiveId,binanceContracts:state.binanceContracts,binanceSymbols:state.binanceSymbols};
-    const idFor=()=> 'fl_'+(crypto.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2));
-    const added=lists.map((item,i)=>({id:target&&i===0?target.id:idFor(),name:target&&i===0&&!watchListEdit.series?target.name:item.name,pairs:item.pairs}));
+    const added=lists.map((item,i)=>({id:target&&i===0?target.id:newWatchListId(),name:target&&i===0&&!watchListEdit.series?target.name:item.name,pairs:item.pairs}));
     const selectedCatalog=data.pairs.map(s=>watchListEdit.catalog?.get(s)).filter(Boolean);
     if(selectedCatalog.length){
       state.binanceContracts={...state.binanceContracts};
@@ -26088,7 +26184,12 @@ function watchColumnMenu() {
         title="${name}" aria-label="${label} · ${name}" aria-pressed="${key===value}">${key}</button>`).join('')}</div>`;
   };
   const lock=watchIcon('M7 10h10v10H7zM9 10V7a3 3 0 0 1 6 0v3');
-  return watchRefHead('Sütunları Özelleştir')+state.wlColumnOrder.map(id=>{
+  const tools=`<div class="wl-menu-tools">
+    <button type="button" class="wl-ref-button" data-watch-menu="lists" title="İzleme listeleri" aria-label="İzleme listeleri">${esc(watchActiveList()?.name || 'Listeler')} ⌄</button>
+    <button type="button" class="wl-ref-button" data-watch-menu="add" title="Parite ekle" aria-label="Parite ekle">${watchAddIcon}</button>
+    <button type="button" class="wl-ref-button" data-watch-menu="eng" title="Karar motoru" aria-label="Karar motoru">${$('#wlBtnEng').querySelector('svg').outerHTML}</button>
+  </div>`;
+  return tools+watchRefHead('Sütunları Özelleştir')+state.wlColumnOrder.map(id=>{
     const {lbl}=watchColumnById.get(id);
     const fixed=id==='sym';
     return `<div class="wl-ref-row wl-col-row" data-column-row="${id}">
@@ -26283,7 +26384,7 @@ function applyWatchListEdit(name) {
   if (!watchListEdit) return;
   const {type,list}=watchListEdit;
   if (type==='create') {
-    const id='fl_'+(crypto.randomUUID?.() || Date.now().toString(36)+Math.random().toString(36).slice(2));
+    const id=newWatchListId();
     state.favLists.push({id,name,pairs:[]});
     state.watchActiveId=id;
   } else if (type==='rename') list.name=name;
@@ -26417,11 +26518,7 @@ function dispatchWatchRefAction(event) {
   }
   if(action==='import-preview'){previewWatchImport(false);return;}
   if(action==='import-link'){void readWatchImportLink();return;}
-  if (action==='pick' && list) {
-    state.watchActiveId=list.id;
-    state.wlHiddenLists=state.wlHiddenLists.filter(id=>id!==list.id);
-    saveState(); wlCloseDD(); renderWatchlist(); refreshWlMetrics(); return;
-  }
+  if (action==='pick' && list) { selectWatchList(list); return; }
   if (action==='start-list') { wlOpenDD('lists',$('#wlBtnLists')); watchListEdit={type:'create'}; watchRefreshMenu(true); return; }
   if(action==='bulk-delete'){
     if(accountWorkspace.viewer()){toast('Bu cihazda izleme listesi değiştirilemiyor.');return;}
@@ -26622,6 +26719,8 @@ document.addEventListener('keydown',event=>{
 document.addEventListener('click', e=>{ if (!e.composedPath().includes(wlDD) && !e.target.closest('.wl-ib')) wlCloseDD(); });
 wlDD.addEventListener('click', (e) => {
   const t = e.target;
+  const menu=t.closest('[data-watch-menu]');
+  if (menu) { wlOpenDD(menu.dataset.watchMenu,$('#wlColsBtn')); return; }
   if (t.closest('[data-wl-newlist-toggle]')) {
     const box = $('#wlNewListInline');
     if (box) {
@@ -26693,6 +26792,7 @@ function renderWatchlist() {
   const active=watchActiveList();
   const title=active?.name || 'İzleme listesi';
   if ($('#sideTitle-watch').textContent!==title) $('#sideTitle-watch').textContent=title;
+  updateWatchMarkets(active);
   const cols = state.wlColumnOrder.filter(id=>state.wlCols.includes(id)).map(id=>watchColumnById.get(id));
   const filt = $('#wlSigFilter').value;
   let html = '';
@@ -26717,7 +26817,7 @@ function renderWatchlist() {
     }
     const sections=watchSectionList(fl);
     const sectionAt=index=>sections.map((part,number)=>part.offset===index?`<tr class="wl-section"><td colspan="${cols.length}"><button type="button" class="wl-section-grip" draggable="true" data-section-handle="${number}" data-section-list="${esc(fl.id)}" aria-label="Bölümü taşı · yukarı veya aşağı ok">⠿</button>${esc(part.name)}<button type="button" class="btn" data-remove-watch-section="${number}" data-section-list="${esc(fl.id)}" aria-label="Bölümü kaldır">×</button></td></tr>`:'').join('');
-    if (!pairs.length) html += `<tr><td colspan="${cols.length}" class="wl-empty">Bu liste şu an boş.<br>Üstteki <b>+</b> butonuyla parite ekleyebilirsiniz.</td></tr>`;
+    if (!pairs.length) html += `<tr><td colspan="${cols.length}" class="wl-empty">Bu liste şu an boş.<br>${compactSplitToolbar.matches?'Üstteki <b>+</b> butonuyla':'Liste ayarlarından'} parite ekleyebilirsiniz.</td></tr>`;
     for (const sym of pairs) {
       if (!sort) html+=sectionAt(fl.pairs.indexOf(sym));
       const sObj = resolveSym(sym), t = T[sObj.s], g = wlSignals.get(sObj.s);
@@ -26755,7 +26855,7 @@ function renderWatchlist() {
     }
     if (!sort) html+=sectionAt(fl.pairs.length);
   }
-  watchRows.innerHTML = html || '<tr><td class="wl-empty">Kayıtlı liste yok. Üstteki + ile liste oluşturun.</td></tr>';
+  watchRows.innerHTML = html || `<tr><td class="wl-empty">Kayıtlı liste yok. ${compactSplitToolbar.matches?'Üstteki + ile liste oluşturun.':'Bir kategori seçin veya ayarlardan liste oluşturun.'}</td></tr>`;
   syncWatchTradeStreams();
   if (focusedRow) {
     watchRowsFor(focusedRow.dataset.wlist).find(row=>row.dataset.wpair===focusedRow.dataset.wpair)

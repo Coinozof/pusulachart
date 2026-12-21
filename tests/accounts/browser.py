@@ -2743,6 +2743,14 @@ def watchlist_provider_import(browser,devices):
     print("PASS Binance, CoinMarketCap and public CSV links preview and only fill the selected empty watchlist on approval")
 
 
+def open_watch_lists(page):
+    if page.locator("#wlBtnLists").is_visible():
+        page.click("#wlBtnLists")
+    else:
+        page.click("#wlColsBtn")
+        page.click('[data-watch-menu="lists"]')
+
+
 def watchlist_binance_market_families(browser,devices):
     import time
     for mobile in (False,True):
@@ -2802,7 +2810,7 @@ def watchlist_binance_market_families(browser,devices):
            ("coinm","BTCUSD_PERP","Kripto COIN-M"),("tradSpot","AAPLBUSDT","TradFi Spot"),
            ("tradFutures","AAPLUSDT.P","TradFi Vadeli"),("alpha","ALPHA_42USDT","Binance Alpha BSC")
         ]:
-            page.locator("#wlBtnLists").click()
+            open_watch_lists(page)
             page.get_by_role("button",name="Listeyi Al",exact=True).click()
             page.get_by_role("button",name="Binance",exact=True).click()
             expect(page.locator("#wlBinanceMarkets [data-binance-panel]:visible")).to_have_count(0)
@@ -2857,7 +2865,7 @@ def watchlist_binance_market_families(browser,devices):
             page.locator("#wlImportSave").click()
             assert page.evaluate("(p)=>workspaceTest.state.favLists.some(l=>l.name===p[0]+' 1'&&JSON.stringify(l.pairs)===JSON.stringify(p[1]))",[prefix,expected])
         expect(page.locator("#wlBody .wl-pair-code")).to_have_text("TOKEN/USDT")
-        page.locator("#wlBtnLists").click()
+        open_watch_lists(page)
         page.get_by_role("button",name="Listeyi Al",exact=True).click()
         page.get_by_role("button",name="Binance",exact=True).click()
         page.get_by_role("button",name="Crypto",exact=True).click()
