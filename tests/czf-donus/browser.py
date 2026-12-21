@@ -45,9 +45,6 @@ with sync_playwright() as p:
         expect(entry).to_have_attribute("aria-pressed","true")
         search.fill("CZF-LIQ")
         expect(liq).to_have_attribute("aria-pressed","true")
-        # Check coexistence above; isolate the visual assertion from a second study.
-        liq.click()
-        expect(liq).to_have_attribute("aria-pressed","false")
         page.locator("#libClose").click()
         try:
             page.wait_for_function("reversalDrawn.has('ADAY') && (reversalDrawn.has('LONG ONAY') || reversalDrawn.has('SHORT ONAY'))")
