@@ -2044,7 +2044,7 @@ def radar_stop_and_clear_safety(browser):
     for name,value in (("czfStartStop","10"),("czfPartialPct","75"),("czfRemainderStop","5"),("czfAvwapStop","upper10")):
         mtf.locator(f'input[name="{name}"][value="{value}"]').check()
     mtf.locator("[data-czf-rule-save]").click()
-    expect(mtf.locator("[data-czf-rule-status]")).to_have_text("Backtest ve bot göstergesi kaydedildi.")
+    expect(mtf.locator("[data-czf-rule-status]")).to_have_text("Ayarlar kaydedildi.")
     rules.click()
     rules.click()
     expect(mtf.locator("#czfMtfRuleLine")).to_have_value("1")
