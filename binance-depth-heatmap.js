@@ -96,7 +96,7 @@
  function stripLayout(plotWidth){
    const right=Number(plotWidth);
    if(!Number.isFinite(right)||right<120)return null;
-   const width=Math.round(Math.floor(Math.min(144,Math.max(48,Math.round(right*.23)),Math.floor(right*.32))/2)*1.2);
+   const width=Math.round(Math.floor(Math.min(144,Math.max(48,Math.round(right*.23)),Math.floor(right*.32))/2)*1.3);
    const left=right-width;
    return {left,right,width,liquidationRight:left-5};
  }

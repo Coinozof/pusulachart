@@ -54,8 +54,8 @@ test('The depth control changes both sides instead of applying a combined budget
 
 test('The heatmap is attached to the price scale, with liquidation levels beside it',()=>{
  const desktop=api.stripLayout(1200), phone=api.stripLayout(340);
- assert.deepEqual(desktop,{left:1114,right:1200,width:86,liquidationRight:1109});
- assert.deepEqual(phone,{left:293,right:340,width:47,liquidationRight:288});
+ assert.deepEqual(desktop,{left:1106,right:1200,width:94,liquidationRight:1101});
+ assert.deepEqual(phone,{left:289,right:340,width:51,liquidationRight:284});
  assert.equal(api.stripLayout(100),null);
  for(const layout of [desktop,phone]){
    assert.equal(layout.left+layout.width,layout.right);
