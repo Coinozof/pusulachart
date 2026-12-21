@@ -24233,14 +24233,14 @@ function stopBinanceLiq(){
   const s=binanceLiqSession;
   binanceLiqSession=null;
   s?.controller?.abort();
-  clearInterval(s?.weekTimer);
+  if(s?.weekTimer)clearInterval(s.weekTimer);
   s?.socket?.close();
 }
 function syncBinanceLiq(){
   const lib=window.PusulaBinanceLiquidations;
   const cfg=modCfg().hyperLiq;
   const enabled=lib&&!document.hidden&&!replay.active&&!focusedIndicatorPane&&nativeIndicatorVisible('hyperLiq');
-  const weekly=!!(lib&&!replay.active&&!focusedIndicatorPane&&state.lib.act.some(item=>item.id==='p_czf_liq'&&item.inputs?.['Gerçekleşmiş Tasfiye Desteği']===true));
+  const weekly=!!(lib&&!replay.active&&!focusedIndicatorPane&&typeof state!=='undefined'&&state.lib.act.some(item=>item.id==='p_czf_liq'&&item.inputs?.['Gerçekleşmiş Tasfiye Desteği']===true));
   const symbol=enabled||weekly?lib.pair(curSym):'';
   const actual=enabled&&cfg.binanceActual;
   const mode=(actual||weekly?'a':'')+(enabled&&cfg.binanceEstimate?'e':'');
@@ -24267,19 +24267,19 @@ function syncBinanceLiq(){
       const ws=s.socket=new WebSocket('wss://fstream.binance.com/market/ws/'+symbol.toLowerCase()+'@forceOrder');
       ws.onopen=()=>{
         if(binanceLiqSession!==s)return;
-        clearInterval(s.weekTimer);
-        liqWeekPulse(s);
+        if(s.weekTimer)clearInterval(s.weekTimer);
+        if(s.week)liqWeekPulse(s);
         s.weekTimer=setInterval(()=>{if(binanceLiqSession===s)liqWeekPulse(s);},5000);
         sched();
       };
       ws.onmessage=msg=>{
         if(binanceLiqSession!==s||s.socket!==ws||typeof msg.data!=='string'||msg.data.length>10000)return;
-        let e;try{const packet=JSON.parse(msg.data);liqWeekEvent(s,packet);e=lib.event(packet,symbol);}catch{return;}
+        let e;try{const packet=JSON.parse(msg.data);if(s.week)liqWeekEvent(s,packet);e=lib.event(packet,symbol);}catch{return;}
         if(!e||!binanceLiqActualHistory.add(symbol,e))return;
         s.events=nativeIndicatorVisible('hyperLiq')&&modCfg().hyperLiq.binanceActual?binanceLiqActualHistory.read(symbol,modCfg().hyperLiq.binanceActualMinutes):[];
         sched();
       };
-      ws.onclose=()=>{if(binanceLiqSession===s&&s.socket===ws){clearInterval(s.weekTimer);s.weekTick=0;s.socket=null;sched();}};
+      ws.onclose=()=>{if(binanceLiqSession===s&&s.socket===ws){if(s.weekTimer)clearInterval(s.weekTimer);s.weekTick=0;s.socket=null;sched();}};
     }catch{ s.socket=null; }
   }
   if(s.mode.includes('e')&&!s.controller&&now>=s.next){
