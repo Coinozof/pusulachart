@@ -28,12 +28,40 @@ def test_panel(page):
     expect(page.locator("#referenceSearch")).to_have_count(0)
     toggle = page.locator("#sideToggle")
     check_layout(page, False)
+    assert abs(page.locator("#symq").bounding_box()["width"] - 84 * 1.2) < 1
+    for button in ("#topAlarmBtn", "#replayBtn"):
+        expect(page.locator(button + " > span:not(.rbadge)")).to_be_hidden()
+        assert page.locator(button + " svg").bounding_box()["width"] >= 22
     toggle.click()
     expect(page.locator("#card-watch")).to_be_visible()
     for width in (768, 1024, 1358):
         page.set_viewport_size({"width": width, "height": 644})
         check_layout(page, True)
+        expect(page.locator("#tfs button:visible")).to_have_count(4)
+        expect(page.locator("#tfs button").nth(3)).to_have_attribute("aria-controls", "tfPop")
         assert page.locator(".top-l").evaluate("el => el.scrollWidth <= el.clientWidth")
+
+    trigger = page.locator("#tfs button").nth(3)
+    trigger.click()
+    expect(page.locator("#tfAllList [data-tf-pick]")).to_have_count(9)
+    form = page.locator("#tfCustomWrap")
+    assert form.bounding_box()["y"] >= page.locator("#tfAllList").evaluate("e=>e.getBoundingClientRect().bottom")
+    page.fill("#tfCustomVal", "7")
+    page.select_option("#tfCustomUnit", "s")
+    page.click("#tfCustomAddBtn")
+    expect(page.locator("#tfCustomAddBtn")).to_be_disabled()
+    page.click('[data-tf-pick="7s"]')
+    expect(trigger).to_have_text("7s")
+    page.reload()
+    expect(trigger).to_have_text("7s")
+    trigger.click()
+    expect(page.locator('[data-tf-pick="7s"]')).to_be_visible()
+    page.fill("#tfCustomVal", "7")
+    page.select_option("#tfCustomUnit", "s")
+    page.click("#tfCustomRemoveBtn")
+    trigger.click()
+    expect(page.locator('[data-tf-pick="7s"]')).to_have_count(0)
+    trigger.click()
 
     # Resize on the newly extended segment, then reopen the last selected panel.
     panel = page.locator("#rightPanel").bounding_box()
@@ -54,7 +82,7 @@ def test_panel(page):
 
     for button, popup in (("#studioProfile", "#profQuickMenu"), ("#splitBtn", "#splitMenu"),
                           ("#chartSetBtn", "#chartSetModal")):
-        page.click(".corner-actions " + button)
+        page.click(("header.top " if button == "#splitBtn" else ".corner-actions ") + button)
         menu = page.locator(popup)
         expect(menu).to_be_visible()
         rect = menu.bounding_box()

@@ -2261,6 +2261,43 @@ def mobile_radar_card_actions(browser, devices):
 
 
 
+def desktop_timeframe_account(browser):
+    handle, password = "tfs_" + secrets.token_hex(5), secrets.token_urlsafe(24)
+    page = device(browser, 1366)
+    page.on("dialog", lambda d:d.accept())
+    authenticate(page,handle,password,register=True)
+    with page.expect_navigation(wait_until='domcontentloaded'):
+        page.click('[data-cloud-sync=seed]')
+    page.wait_for_function("window.PusulaAccountWorkspace?.signedWorkspace()")
+    trigger = "#tfs [data-tf-trigger]"
+    row = '[data-tf-pick="17d"]'
+    page.click(trigger)
+    page.fill("#tfCustomVal","17")
+    page.click("#tfCustomAddBtn")
+    expect(page.locator(row)).to_be_visible()
+    page.wait_for_function("!PusulaAccountWorkspace.dirty()")
+    page.context.close()
+    # No shared browser storage. The new session must load the account copy.
+    second = device(browser,1366)
+    second.fill("[data-account-form=login] [name=handle]",handle)
+    second.fill("#accountLoginPassword",password)
+    with second.expect_navigation(wait_until='domcontentloaded'):
+        second.click('[data-account-form=login] button[type=submit]')
+    second.wait_for_function("window.PusulaAccountWorkspace?.signedWorkspace()")
+    second.click(trigger)
+    expect(second.locator(row)).to_be_visible()
+    second.fill('#tfCustomVal','17')
+    second.click('#tfCustomRemoveBtn')
+    expect(second.locator(row)).to_have_count(0)
+    second.wait_for_function("!PusulaAccountWorkspace.dirty()")
+    second.reload()
+    second.wait_for_function("window.PusulaAccountWorkspace?.signedWorkspace()")
+    second.click(trigger)
+    expect(second.locator(row)).to_have_count(0)
+    second.context.close()
+    print("PASS desktop interval changes persist across independent account sessions")
+
+
 def custom_timeframe_persistence(browser,devices):
     for legacy in (False,True):
         options=devices["iPhone 13"] if legacy else {"viewport":{"width":1366,"height":900}}
@@ -3152,6 +3189,7 @@ def run(browser, devices):
     watchlist_binance_market_families(browser, devices)
     watchlist_all_usdm_roundtrip(browser)
     custom_timeframe_persistence(browser, devices)
+    desktop_timeframe_account(browser)
     radar_saved_bot_settings(browser)
     radar_stop_and_clear_safety(browser)
     radar_scan_and_bot_rows_are_separate(browser, devices)

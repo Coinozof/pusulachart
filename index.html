@@ -3468,10 +3468,6 @@ header.top #replayBtn.on{background:var(--accent)!important;color:var(--accent-i
 #tfPop .tf-row.on .tf-code{color:var(--accent)}
 #tfPop .tf-star{width:26px;height:26px;padding:0;border:0;border-radius:6px;background:transparent;cursor:pointer;font-size:18px;line-height:1;display:grid;place-items:center;flex:none;transition:transform .12s ease,color .12s ease}
 #tfPop .tf-star:hover{transform:scale(1.12)}
-#tfPop .tf-del{width:22px;height:26px;padding:0;border:0;border-radius:6px;background:transparent;cursor:pointer;color:var(--muted);opacity:.55;display:grid;place-items:center;flex:none;transition:opacity .12s ease,color .12s ease,background .12s ease}
-#tfPop .tf-del svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
-#tfPop .tf-row:hover .tf-del{opacity:.85}
-#tfPop .tf-del:hover{opacity:1;color:var(--down);background:color-mix(in srgb,var(--down) 14%,transparent)}
 #tfAllBtn{display:none!important}
 header.top #tfs button[data-tf-trigger]{display:inline-flex!important;align-items:center;justify-content:center;gap:3px}
 header.top #tfs button[data-tf-trigger] .tf-chev{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round;opacity:.72;flex:none}
@@ -4427,7 +4423,7 @@ header.top #tfs button[data-tf-trigger] .tf-chev{width:11px;height:11px;fill:non
 /* Web toolbar, rail, range bar, scale corner, modals & controls */
 .top .btn:not(#studioMetrics):not(#studioData):not(#studioProfile):not(.solid):not(.on),
 .top .tbtn:not(.on),.top #symq,.top #tfs button:not(.on),.top #ctypeBtn,.top #replayBtn:not(.on),
-.corner-actions #splitBtn,
+header.top #splitBtn,
 .tools .tb,.workspace-rail button,
 #chartRangeBar .chart-ranges button,
 #favoriteDrawTools button:not(.fdt-grip),
@@ -4445,7 +4441,7 @@ header.top #tfs button[data-tf-trigger] .tf-chev{width:11px;height:11px;fill:non
 }
 .top .btn:not(#studioMetrics):not(#studioData):not(#studioProfile):not(.solid):not(.on):hover,
 .top .tbtn:not(.on):hover,.top #tfs button:not(.on):hover,.top #ctypeBtn:hover,.top #replayBtn:not(.on):hover,
-.corner-actions #splitBtn:hover,
+header.top #splitBtn:hover,
 .tools .tb:hover,.workspace-rail button:hover,
 #chartRangeBar .chart-ranges button:hover,
 #favoriteDrawTools button:not(.fdt-grip):hover,
@@ -5863,27 +5859,40 @@ html[data-pc-neutral="frost"] #chartSetModal #chartSetTabs button:is(.active,.on
   }
   .app>.body{display:contents}
   header.top{grid-area:1/1/2/3;min-width:0;z-index:29;container:toolbar / inline-size;padding-right:27px!important}
-  @container toolbar (max-width:980px){
+  header.top .symbox input{width:100.8px!important;height:36px!important}
+  header.top .symbox,header.top .top-l{height:36px!important}
+  header.top :is(#topAlarmBtn,#replayBtn)>span:not(.rbadge){display:none}
+  header.top :is(#topAlarmBtn,#replayBtn,#splitBtn){
+    width:36px!important;height:32px!important;padding:0!important;justify-content:center;
+  }
+  header.top :is(#topAlarmBtn,#replayBtn,#splitBtn) svg{width:23px!important;height:23px!important}
+  header.top #splitBtn svg{width:21px!important;height:21px!important}
+  header.top #splitBtn[data-studio-hidden]{display:none!important}
+  @container toolbar (max-width:845px){
     .chart-brand-word{display:none}
   }
-  @container toolbar (max-width:890px){
+  @container toolbar (max-width:750px){
     .ref-labelled>span:not(.rbadge){display:none}
     header.top :is(#studioMetrics,#openIndModalBtn,#topAlarmBtn,#replayBtn){
       width:30px!important;padding-inline:0!important;justify-content:center;
     }
   }
-  @container toolbar (max-width:640px){
-    header.top .top-l{gap:2px!important}
-    header.top #tfs button:not(.on):not([data-tf-trigger]){display:none!important}
-  }
-  @container toolbar (max-width:480px){
+  @container toolbar (max-width:645px){
     header.top #chartBrand{padding:0!important;gap:0!important}
-    header.top #tfs button{padding-inline:3px!important}
+    header.top #tfs button{min-width:22px!important;padding-inline:3px!important}
     header.top .top-l{gap:1px!important}
     header.top #chartBrand svg{width:24px!important}
-    header.top :is(#studioMetrics,#openIndModalBtn,#topAlarmBtn,#replayBtn){
-      min-width:26px;width:26px!important;
+    header.top .top-l :is(#studioMetrics,#openIndModalBtn,#topAlarmBtn,#replayBtn,#splitBtn,#topRedoBtn,#topUndoBtn,#addChartSymbol,#ctypeBtn){
+      min-width:24px;width:24px!important;padding-inline:0!important;
     }
+  }
+  @container toolbar (max-width:510px){
+    header.top .top-l #chartBrand{display:none!important}
+    header.top #tfs button{min-width:18px!important;padding-inline:1px!important;font-size:11px!important}
+    header.top .top-l :is(#topUndoBtn,#topRedoBtn){min-width:20px;width:20px!important}
+    header.top #tfs button[data-tf-trigger]{gap:0!important}
+    header.top #tfs .tf-all-label{display:none}
+    header.top #tfs .tf-chev{width:9px!important}
   }
   header.top .top-r{display:none!important}
   #drawTools{grid-area:2/1/-1/2;min-height:0}
@@ -5904,10 +5913,27 @@ html[data-pc-neutral="frost"] #chartSetModal #chartSetTabs button:is(.active,.on
     font:800 13px var(--font);border-radius:50%;
   }
   .corner-actions #studioProfile:hover{opacity:.9}
-  .corner-actions .split-count{display:none}
+  header.top .split-count{display:none}
   .corner-actions button svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round}
-  .corner-actions #splitBtn:is(.is-split,[aria-expanded=true]){color:var(--accent)!important}
+  header.top #splitBtn:is(.is-split,[aria-expanded=true]){color:var(--accent)!important}
   .corner-actions button[data-studio-hidden]{display:none!important}
+  #tfPop:not(.hidden){
+    display:flex;flex-direction:column;width:248px;max-height:calc(100dvh - 52px);
+    padding:8px;overflow:hidden;
+  }
+  #tfPopTitle{padding:4px 6px 8px;font-size:12px;font-weight:650}
+  #tfAllList{overflow:auto;min-height:0;overscroll-behavior:contain;scrollbar-width:thin}
+  #tfPop .tf-row{gap:6px;padding-block:2px}
+  #tfPop .tf-pick{height:29px;font-size:12px}
+  #tfPop .tf-code{font-size:11px}
+  #tfCustomWrap{flex:none;display:grid;gap:7px;margin-top:6px;padding:9px 3px 3px;border-top:1px solid var(--line)}
+  #tfCustomWrap label{font-weight:600;color:var(--muted);font-size:11px}
+  #tfCustomWrap>div{display:flex;gap:6px}
+  #tfCustomWrap :is(input,select,button){height:30px;min-width:0;padding:0 8px;font-size:12px;flex:1}
+  #tfCustomWrap select{flex:1.6}
+  #tfCustomWrap button{justify-content:center}
+  #tfCustomWrap button:disabled{opacity:.45;cursor:default}
+  #tfCustomRemoveBtn:not(:disabled):hover{color:var(--down)}
   #profQuickMenu{top:auto!important;bottom:8px;left:auto!important;right:46px}
   #sideResizer{touch-action:none}
   #sideResizer:not(:hover):not(.dragging)::after{width:1px;background:var(--line)}
@@ -5992,6 +6018,9 @@ html[data-pc-neutral="frost"] #chartSetModal #chartSetTabs button:is(.active,.on
       <button id="topAlarmBtn" type="button" class="ref-labelled top-action btn" title="Alarm merkezi" aria-label="Alarm merkezi" aria-haspopup="dialog" aria-controls="alarmCenter" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="12" r="7"/><path d="M11 8v4l2 1M4 3l-2 3m16-3 2 3m-3 12h6m-3-3v6"/></svg><span>Alarm</span><span id="alBadge" class="rbadge al hidden" aria-hidden="true">0</span></button>
       <button id="replayBtn" type="button" class="ref-labelled top-action btn" title="Çubuk Yeniden Oynat (Bar Replay)" aria-label="Yeniden Oynat">
         <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 19 2 12 11 5 11 19"/><polygon points="22 19 13 12 22 5 22 19"/></svg><span>Yeniden Oynat</span>
+      </button>
+      <button id="splitBtn" type="button" class="ricon nt" aria-label="Grafik yerleşimi" aria-controls="splitMenu" aria-expanded="false" title="Grafik yerleşimi">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2.5"/></svg><span class="split-count" aria-hidden="true">1</span>
       </button>
       <button id="topUndoBtn" type="button" class="top-action btn" title="Geri al" aria-label="Geri al"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5-5 5 5 5M3 10h10a6 6 0 0 1 6 6v2"/></svg></button>
       <button id="topRedoBtn" type="button" class="top-action btn" title="Yinele" aria-label="Yinele"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 5 5 5-5 5m5-5H11a6 6 0 0 0-6 6v2"/></svg></button>
@@ -7540,9 +7569,6 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       <button type="button" class="ricon rrail-btn" data-rtab="alerts" title="Alarmlar" aria-label="Alarmlar" id="studioAlerts"><svg viewBox="0 0 24 24" aria-hidden="true"><svg class="lucide lucide-bell" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /> <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></svg><span id="radarAlarmBadge" class="rbadge hidden">0</span></button>
     </nav>
     <nav class="corner-actions" aria-label="Grafik ve hesap araçları">
-      <button id="splitBtn" type="button" class="ricon nt" aria-label="Grafik yerleşimi" aria-controls="splitMenu" aria-expanded="false" title="Grafik yerleşimi">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2.5"/></svg><span class="split-count" aria-hidden="true">1</span>
-      </button>
       <button type="button" class="top-action btn ref-desktop" id="studioProfile" title="Profil" aria-label="Profil">C</button>
       <button type="button" class="top-action btn ref-desktop" id="chartSetBtn" title="Grafik & Tema Ayarları" aria-label="Grafik ve tema ayarları"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg></button>
     </nav>
@@ -7653,28 +7679,26 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
   <div id="compactFavItems"></div>
 </div>
 
-<div id="tfPop" class="pop hidden" style="width:188px;padding:5px">
-  <div id="tfPopTitle" style="font-size:9.5px;font-weight:600;color:var(--muted);padding:2px 5px 5px;letter-spacing:.03em;text-transform:uppercase">Zaman Dilimleri · Maks 8 ★</div>
-  <div id="tfAllList" style="max-height:264px;overflow:auto"></div>
-  <div id="tfCustomWrap" style="margin-top:4px;padding-top:4px;border-top:1px solid var(--line)">
-    <button id="tfCustomToggle" type="button" class="btn line" style="width:100%;height:26px;font-size:11px;justify-content:center;gap:4px;border:0;background:color-mix(in srgb,var(--fg) 6%,transparent)">+ Özel zaman ekle</button>
-    <div id="tfCustomForm" class="hidden" style="display:none;flex-direction:column;gap:5px;padding-top:5px">
-      <div style="display:flex;gap:4px;align-items:center">
-        <input id="tfCustomVal" type="number" min="1" max="999" value="3" class="inp mono" style="width:52px;height:25px;padding:0 6px;font-size:11.5px;text-align:center" aria-label="Süre değeri">
-        <select id="tfCustomUnit" class="sel" style="flex:1;height:25px;padding:0 5px;font-size:11px" aria-label="Birim">
-          <option value="d">Dakika</option>
-          <option value="s">Saat</option>
-          <option value="G">Gün</option>
-          <option value="H">Hafta</option>
-          <option value="A">Ay</option>
-        </select>
-      </div>
-      <div style="display:flex;gap:4px">
-        <button id="tfCustomAddBtn" type="button" class="btn solid" style="flex:1;height:24px;font-size:11px">Ekle</button>
-        <button id="tfCustomCancelBtn" type="button" class="btn line" style="height:24px;padding:0 8px;font-size:11px">İptal</button>
-      </div>
+<div id="tfPop" class="pop hidden" role="group" aria-labelledby="tfPopTitle">
+  <div id="tfPopTitle">Zaman dilimleri</div>
+  <div id="tfAllList"></div>
+  <form id="tfCustomWrap">
+    <label for="tfCustomVal">Zaman dilimi ekle / çıkar</label>
+    <div>
+      <input id="tfCustomVal" type="number" min="1" max="999" step="1" required value="3" class="inp mono" aria-label="Süre değeri">
+      <select id="tfCustomUnit" class="sel" aria-label="Birim">
+        <option value="d">Dakika</option>
+        <option value="s">Saat</option>
+        <option value="G">Gün</option>
+        <option value="H">Hafta</option>
+        <option value="A">Ay</option>
+      </select>
     </div>
-  </div>
+    <div>
+      <button id="tfCustomAddBtn" type="submit" class="btn solid">+ Ekle</button>
+      <button id="tfCustomRemoveBtn" type="button" class="btn line">− Çıkar</button>
+    </div>
+  </form>
 </div>
 
 <div id="ctypePop" class="pop hidden"></div>
@@ -10587,7 +10611,7 @@ function* paintPineSteps(ctx,out,X){
 }
 
 </script>
-<script src="./account-workspace.js?v=mobile-test-1"></script>
+<script src="./account-workspace.js?v=desktop-tf-1"></script>
 <script src="./avwap3x-panel.js?v=9"></script>
 <script src="./czf-mtf-backtest.js?v=20"></script>
 <script src="./radar-trade-export.js?v=2"></script>
@@ -16773,6 +16797,7 @@ function closeAllPops() {
   }
   $('#compactFavBtn').setAttribute('aria-expanded','false');
   ['symPop','favPop','compactFavPop','tfPop','ctypePop','chartTimezonePop','ctxMenu','splitMenu'].forEach(id => $('#'+id)?.classList.add('hidden'));
+  $('#tfs [data-tf-trigger]')?.setAttribute('aria-expanded','false');
   $('#splitBtn').setAttribute('aria-expanded','false');
 }
 function posPop(pop, anchor) {
@@ -19098,9 +19123,7 @@ function sortTfs(arr) { const ord = visibleTfs().map(x => x.k); return [...new S
 function openTfPopAt(anchorEl) {
   const pop = $('#tfPop'), was = pop.classList.contains('hidden'); closeAllPops();
   if (was) {
-    const form = $('#tfCustomForm'), tog = $('#tfCustomToggle');
-    if (form) { form.classList.add('hidden'); form.style.display = 'none'; }
-    if (tog) tog.style.display = '';
+    anchorEl.setAttribute('aria-expanded','true');
     renderTfAllList();
     posPop(pop, anchorEl);
   }
@@ -19108,26 +19131,38 @@ function openTfPopAt(anchorEl) {
 function renderTfs() {
   syncCustomTfsToCatalog();
   state.favTfs = sortTfs(state.favTfs).slice(0, MAX_FAV_TFS);
+  const isMob = compactSplitToolbar.matches;
   const favs = state.favTfs.length ? state.favTfs : [curTf.k];
-  const lastIdx = favs.length - 1;
-  const isMob = window.matchMedia('(max-width: 767px)').matches;
-  const curInFavs = favs.includes(curTf.k);
-  const chevSvg = '<svg class="tf-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6.2 8 10.2 12 6.2"/></svg>';
-  $('#tfs').innerHTML = favs.map((k, idx) => {
-    const isLast = idx === lastIdx;
-    if (isLast) {
-      const showKey = (isMob || !curInFavs) ? curTf.k : k;
-      const isOn = curTf.k === showKey;
-      return `<button type="button" class="${isOn?'on':''}" data-tf="${showKey}" data-tf-trigger="1" title="Tüm Zaman Dilimleri & Favori Seçimi" aria-label="Zaman dilimleri · ${esc(tfDisplayName(curTf))}" aria-controls="tfPop">${tfShortCode(showKey)}${chevSvg}</button>`;
-    }
-    return `<button type="button" class="${curTf.k===k?'on':''}" data-tf="${k}">${tfShortCode(k)}</button>`;
-  }).join('');
+  // The desktop has three shortcuts and a permanent fourth menu button.
+  // Keep the full favorite set for the list, mobile and saved workspaces.
+  const shortcuts = isMob ? favs.slice(0,-1)
+    : [...new Set([...favs,...visibleTfs().map(tf=>tf.k)])].slice(0,3);
+  // A user may have removed all but one or two intervals from the catalog.
+  while (!isMob && shortcuts.length < 3) shortcuts.push(null);
+  const showCurrent = isMob || !shortcuts.includes(curTf.k);
+  const expanded = !$('#tfPop').classList.contains('hidden');
+  const label = showCurrent ? tfShortCode(curTf) : `<span class="tf-all-label">${tfLangIsEn() ? 'All' : 'Tümü'}</span>`;
+  $('#tfs').innerHTML = shortcuts.map(k => k === null
+    ? '<button type="button" data-tf-add aria-label="Zaman dilimi ekle">+</button>'
+    : `<button type="button" class="${curTf.k===k?'on':''}" data-tf="${k}">${tfShortCode(k)}</button>`
+  ).join('') + `<button type="button" class="${showCurrent?'on':''}" data-tf-trigger="1"
+    ${showCurrent?'data-tf="'+curTf.k+'"':''} title="Tüm zaman dilimleri" aria-label="Tüm zaman dilimleri · ${esc(tfDisplayName(curTf))}"
+    aria-controls="tfPop" aria-expanded="${expanded}">${label}<svg class="tf-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6.2 8 10.2 12 6.2"/></svg></button>`;
   $('#tfCompactLbl').textContent = tfShortCode(curTf.k) + ' ';
   $('#tfMobileLabel').textContent = tfShortCode(curTf.k);
   $('#tfAllBtn')?.setAttribute('aria-label','Zaman dilimleri · '+tfDisplayName(curTf));
 }
-window.matchMedia('(max-width: 767px)').addEventListener?.('change', () => renderTfs());
+compactSplitToolbar.addEventListener('change', () => {
+  $('#tfPop').classList.add('hidden');
+  renderTfs();
+});
 $('#tfs').addEventListener('click', (e) => {
+  if (e.target.closest('[data-tf-add]')) {
+    e.stopPropagation();
+    if ($('#tfPop').classList.contains('hidden')) openTfPopAt($('#tfs [data-tf-trigger]'));
+    $('#tfCustomVal').select();
+    return;
+  }
   const trig = e.target.closest('[data-tf-trigger]');
   if (trig) { e.stopPropagation(); openTfPopAt(trig); return; }
   const b = e.target.closest('[data-tf]');
@@ -19162,19 +19197,15 @@ $('#tfAllBtn').onclick = (e) => {
 function renderTfAllList() {
   syncCustomTfsToCatalog();
   const list = visibleTfs();
-  const isEn = tfLangIsEn();
-  const ttl = $('#tfPopTitle');
-  if (ttl) ttl.textContent = isEn ? `Timeframes · Max ${MAX_FAV_TFS} ★` : `Zaman Dilimleri · Maks ${MAX_FAV_TFS} ★`;
-  const tog = $('#tfCustomToggle');
-  if (tog) tog.textContent = isEn ? '+ Add custom interval' : '+ Özel zaman ekle';
+  $('#tfPopTitle').textContent = tfLangIsEn() ? 'Timeframes' : 'Zaman dilimleri';
+  updateTfControls();
   $('#tfAllList').innerHTML = list.map(tf => {
     const isF = state.favTfs.includes(tf.k);
     const active = curTf.k === tf.k;
     const code = tfShortCode(tf);
     return `<div class="tf-row ${active?'on':''}">
       <button type="button" class="tf-pick" data-tf-pick="${tf.k}"><span>${esc(tfDisplayName(tf))}</span><span class="tf-code">${esc(code)}</span></button>
-      <button type="button" class="tf-star" data-tf-star="${tf.k}" title="${isF?'Favorilerden çıkar':'Favorilere ekle'}" style="color:${isF?'#facc15':'var(--muted)'}">${isF?'★':'☆'}</button>
-      <button type="button" class="tf-del" data-tf-del="${tf.k}" title="Zaman dilimini sil" aria-label="${esc(tfDisplayName(tf))} sil"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></button>
+      <button type="button" class="tf-star" data-tf-star="${tf.k}" aria-pressed="${isF}" aria-label="${esc(tfDisplayName(tf))} favorisi" title="${isF?'Favorilerden çıkar':'Favorilere ekle'}" style="color:${isF?'#facc15':'var(--muted)'}">${isF?'★':'☆'}</button>
     </div>`;
   }).join('');
 }
@@ -19185,73 +19216,51 @@ $('#tfAllList').addEventListener('click', (e) => {
     const k = st.dataset.tfStar;
     if (state.favTfs.includes(k)) { if (state.favTfs.length > 1) state.favTfs = state.favTfs.filter(x => x !== k); }
     else { if (state.favTfs.length >= MAX_FAV_TFS) { toast(`En fazla ${MAX_FAV_TFS} favori zaman dilimi seçilebilir.`); return; } state.favTfs.push(k); }
-    saveState(); renderTfs(); renderTfAllList(); return;
-  }
-  const del = e.target.closest('[data-tf-del]');
-  if (del) {
-    const k = del.dataset.tfDel;
-    const vis = visibleTfs();
-    if (vis.length <= 1) { toast('En az 1 zaman dilimi kalmalıdır.'); return; }
-    const idx = ALL_TFS.findIndex(x => x.k === k);
-    if (idx !== -1 && ALL_TFS[idx].custom) {
-      ALL_TFS.splice(idx, 1);
-      state.customTfs = (state.customTfs || []).filter(x => x.k !== k);
-    } else {
-      if (!Array.isArray(state.hiddenTfs)) state.hiddenTfs = [];
-      if (!state.hiddenTfs.includes(k)) state.hiddenTfs.push(k);
-    }
-    state.favTfs = state.favTfs.filter(x => x !== k);
-    if (!state.favTfs.length) {
-      const rem = visibleTfs();
-      if (rem[0]) state.favTfs.push(rem[0].k);
-    }
-    if (curTf.k === k) {
-      const next = visibleTfs()[0];
-      if (next) setTimeframe(next.k);
-    }
-    saveState(); renderTfs(); renderTfAllList(); return;
+    saveTimeframes(); return;
   }
   const pk = e.target.closest('[data-tf-pick]'); if (pk) setTimeframe(pk.dataset.tfPick);
 });
-$('#tfCustomToggle')?.addEventListener('click', (e) => {
-  e.stopPropagation();
-  const form = $('#tfCustomForm'), tog = $('#tfCustomToggle');
-  if (!form) return;
-  form.classList.remove('hidden');
-  form.style.display = 'flex';
-  if (tog) tog.style.display = 'none';
-  $('#tfCustomVal')?.focus();
-  $('#tfCustomVal')?.select();
-});
-$('#tfCustomCancelBtn')?.addEventListener('click', (e) => {
-  e.stopPropagation();
-  const form = $('#tfCustomForm'), tog = $('#tfCustomToggle');
-  if (form) { form.classList.add('hidden'); form.style.display = 'none'; }
-  if (tog) tog.style.display = '';
-});
-$('#tfCustomAddBtn')?.addEventListener('click', (e) => {
-  e.stopPropagation();
-  const val = parseInt($('#tfCustomVal')?.value, 10);
-  const unit = $('#tfCustomUnit')?.value || 'd';
-  if (!Number.isFinite(val) || val < 1 || val > 999) { toast('Geçerli bir süre değeri girin (1–999).'); return; }
-  const obj = buildCustomTfObj(val, unit);
-  state.hiddenTfs = (state.hiddenTfs || []).filter(x => x !== obj.k);
-  if (!ALL_TFS.some(x => x.k === obj.k)) {
-    if (!Array.isArray(state.customTfs)) state.customTfs = [];
-    state.customTfs.push(obj);
-    ALL_TFS.push(obj);
-    ALL_TFS.sort((a,b) => a.ms - b.ms);
-  }
-  saveState();
-  renderTfAllList();
+
+function updateTfControls() {
+  const input = $('#tfCustomVal');
+  const key = input.validity.valid ? input.valueAsNumber + $('#tfCustomUnit').value : '';
+  const present = visibleTfs().some(tf=>tf.k===key);
+  $('#tfCustomAddBtn').disabled = !key || present;
+  $('#tfCustomRemoveBtn').disabled = !present;
+  return key;
+}
+function saveTimeframes() {
   renderTfs();
-  const form = $('#tfCustomForm'), tog = $('#tfCustomToggle');
-  if (form) { form.classList.add('hidden'); form.style.display = 'none'; }
-  if (tog) tog.style.display = '';
-  toast(`${tfDisplayName(obj)} (${tfShortCode(obj)}) eklendi.`);
+  renderTfAllList();
+  if (!saveState()) { toast('Zaman dilimleri kaydedilemedi. Depolama alanını kontrol edin.'); return false; }
+  accountWorkspace.flush?.();
+  return true;
+}
+$('#tfCustomWrap').addEventListener('input',updateTfControls);
+$('#tfCustomWrap').addEventListener('submit', e => {
+  e.preventDefault();
+  const key = updateTfControls();
+  if (!key || $('#tfCustomAddBtn').disabled) return;
+  const tf = buildCustomTfObj(+key.slice(0,-1), key.slice(-1));
+  state.hiddenTfs = state.hiddenTfs.filter(k=>k!==key);
+  if (!ALL_TFS.some(item=>item.k===key)) state.customTfs.push(tf);
+  if (saveTimeframes()) {
+    $('#tfAllList [data-tf-pick="'+key+'"]')?.scrollIntoView({block:'nearest'});
+    toast(tfDisplayName(tf)+' eklendi.');
+  }
 });
-$('#tfCustomVal')?.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') { e.preventDefault(); $('#tfCustomAddBtn')?.click(); }
+$('#tfCustomRemoveBtn').addEventListener('click', () => {
+  const key = updateTfControls();
+  const list = visibleTfs(), tf = list.find(item=>item.k===key);
+  if (!tf) return;
+  if (list.length <= 1) { toast('En az 1 zaman dilimi kalmalıdır.'); return; }
+  if (tf.custom) state.customTfs = state.customTfs.filter(item=>item.k!==key);
+  else state.hiddenTfs.push(key);
+  state.favTfs = state.favTfs.filter(k=>k!==key);
+  const fallback = list.find(item=>item.k!==key).k;
+  if (!state.favTfs.length) state.favTfs.push(fallback);
+  if (curTf.k===key) setTimeframe(fallback);
+  if (saveTimeframes()) toast(tfDisplayName(tf)+' çıkarıldı.');
 });
 
 /* ======================== CHART TYPE ICON POPOVER, CHART SETTINGS MODAL, THEME, COMPACT MENU ======================== */
@@ -20034,8 +20043,8 @@ function themePalette(current) {
 }
 
 const studioToolbars = {
-  top:['#chartBrand','.symbox','#addChartSymbol','#compactFavBtn','.tf-tools','#ctypeBtn','#studioMetrics','#openIndModalBtn','#studioData','#topAlarmBtn','#replayBtn','#topUndoBtn','#topRedoBtn','#chartPresetBtn','#studioShot','#topFsBtn','#liveStatusBtn'],
-  right:['#btnWatch','#workspaceRail [data-dock=scan]','#btnOrder','#workspaceRail [data-dock=journal]','#workspaceRail [data-dock=strat]','#btnNews','#btnCal','#referenceLibrary','#referenceShare','#studioAlerts','#splitBtn','#studioProfile'],
+  top:['#chartBrand','.symbox','#addChartSymbol','#compactFavBtn','.tf-tools','#ctypeBtn','#studioMetrics','#openIndModalBtn','#studioData','#topAlarmBtn','#replayBtn','#splitBtn','#topUndoBtn','#topRedoBtn','#chartPresetBtn','#studioShot','#topFsBtn','#liveStatusBtn'],
+  right:['#btnWatch','#workspaceRail [data-dock=scan]','#btnOrder','#workspaceRail [data-dock=journal]','#workspaceRail [data-dock=strat]','#btnNews','#btnCal','#referenceLibrary','#referenceShare','#studioAlerts','#studioProfile'],
   left:['cursor','lines','fib','pattern','forecast','shapes','text','emoji'].map(id=>'#drawTools [data-ltg='+id+']').concat(
     '#drawTools [data-fly=smart]','#drawTools [data-lt=measure]','#drawTools [data-fly=zoom]',
     '#drawTools [data-fly=magnet]','#drawTools [data-lt=keep]','#drawTools [data-lt=lockAll]',
@@ -49879,6 +49888,7 @@ accountWorkspace.setLiveAdapter({
     if (patch.radar) window.pcRadarAlarmBridge.refreshFromWorkspace();
     if ('draw' in fields || 'drawWorkspaces' in fields) { drawHistories.clear(); selectedDrawId=null; drawingRevision++; }
     renderFavBar(); renderFavPop(); renderTfs(); renderWatchlist(); renderObjTree(); renderAlarms();
+    if (!$('#tfPop').classList.contains('hidden')) renderTfAllList();
     if (journalPanelOpen()) renderJournal();
     if (presetDialog.open) renderPresets();
     if ('calPrefs' in fields) renderCalendar();

@@ -128,6 +128,12 @@ window.PusulaAccountWorkspace = (() => {
       if (!document.hidden) sync();
     },delay);
   }
+  // Persist explicit edits immediately. Keep the queued sync as a retry when busy.
+  function flush() {
+    if (!dirty() || switching) return;
+    try { saveTab(); } catch { status='Bu sekmede yeterli depolama alanı yok. Eşitlemeden kapatmayın.'; render(); }
+    if (identity && !busy) sync();
+  }
   function deviceSeed() {
     const values=Object.create(null), local=native();
     for (let i=0;i<local.length;i++) {
@@ -845,7 +851,7 @@ window.PusulaAccountWorkspace = (() => {
     }
   };
   const mobileSession={...deviceSession,enabled:phone};
-  return {storage,layoutsKey,active,dirty,markup,signedWorkspace:()=>Boolean(active() && identity && !switching),render,control,pilotControl,setIdentity,close,deviceSession,mobileSession,canApplyAutomatically(check){ idle=check; },setLiveAdapter(adapter){live=adapter;},
+  return {storage,layoutsKey,active,dirty,flush,markup,signedWorkspace:()=>Boolean(active() && identity && !switching),render,control,pilotControl,setIdentity,close,deviceSession,mobileSession,canApplyAutomatically(check){ idle=check; },setLiveAdapter(adapter){live=adapter;},
     readJournalReport:()=>identity && active()?journalReport:null,
     removeJournalRows,
     avwapRuntime:values=>identity && active()?request('workspaceAvwapRuntime',values):Promise.resolve(null),
