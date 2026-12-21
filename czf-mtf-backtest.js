@@ -598,6 +598,6 @@ async function signal12(raw,end,opts){
  return {side:entry?.side||0,rule:entry?.rule||null,line:entry?.line||null,qualityScore:score??null,entryWhy:reason,signalAt:history.at(-1)?.t,fourHistory:history};
 }
 
-return {chartOptions,upperOptions,frameLabel,candleSpec,timeframe,warmup,pairMatches,scanMetrics,defaultPositionLimit,scanSettings,activeFilters,scanRatio,selectionScores,ruleMarketFrames,rankedAt,combinedReports,stopSettings,usesStops,replayStops,autoStopVariants,autoReplay,replayUniverse,prepareBacktest,normalize,H,WARM,backtest,direction,validate,testFrames,latestSignal,liveSignal,WARM12,backtest12,signal12,entryRule,exitRule,pendingExit,test12Frames,tradeRisk,tradeAlert,qualityWeights,maxQuality,qualityScore,qualityThreshold,entryStatus,settings};
+return {chartOptions,upperOptions,frameLabel,candleSpec,timeframe,warmup,pairMatches,scanMetrics,defaultPositionLimit,scanSettings,activeFilters,scanRatio,selectionScores,ruleMarketFrames,rankedAt,combinedReports,stopSettings,usesStops,stopReplayBar,avwapExit,stagePnl,replayStops,autoStopVariants,autoReplay,replayUniverse,prepareBacktest,normalize,H,WARM,backtest,direction,validate,testFrames,latestSignal,liveSignal,WARM12,backtest12,signal12,entryRule,exitRule,pendingExit,test12Frames,tradeRisk,tradeAlert,qualityWeights,maxQuality,qualityScore,qualityThreshold,entryStatus,settings};
 });
 

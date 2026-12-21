@@ -2434,6 +2434,7 @@ def czf_oto_test_manual_start(browser, devices):
           const before=JSON.stringify(rules);
           window.otoUnchanged=()=>before===JSON.stringify(rules);
           window.chooseFixtureList=()=>{rules.list='fixture-list';};
+          window.withoutRiskFixture=()=>{rules.startStop=0;rules.partialPct=0;};
           api.prepareBacktest=async(rows,opts)=>{
             const times=[-4,0,4,8].map(x=>opts.from+x*H);
             return {bars:rows.map(b=>({t:b[0],o:b[1],h:b[2],l:b[3],c:b[4]})),history:times.map((t,i)=>({t,c:100,lo3:true,buy:i===1,sell:i===2}))};
@@ -2525,6 +2526,12 @@ def czf_oto_test_manual_start(browser, devices):
         chart.select_option('240')
         opener.click()
         expect(result.locator('[data-m-summary] tr')).to_contain_text('Squeeze 240dk',timeout=12000)
+        assert page.evaluate('matrixKlines.slice('+str(count)+')')==['1h','1h']
+        expect(result.locator('[data-m-note]')).to_contain_text('Başlangıç stopu %10')
+        count=page.evaluate('otoProbe.calls')
+        page.evaluate('withoutRiskFixture()')
+        opener.click()
+        expect(result.locator('[data-m-note]')).to_contain_text('Ek stop/kâr kuralı kapalı',timeout=12000)
         assert page.evaluate('matrixKlines.slice('+str(count)+')')==['4h','4h']
         page.close()
     print('PASS CZF per-pair coverage, trade-level Excel CSV and stable metrics with independent timeframes')

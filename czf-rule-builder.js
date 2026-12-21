@@ -3,10 +3,10 @@
 const matrix=window.PusulaCzfRuleMatrix;
 if(!matrix)return;
 const klineSteps=[[1440,'1d'],[720,'12h'],[480,'8h'],[360,'6h'],[240,'4h'],[120,'2h'],[60,'1h'],[30,'30m'],[15,'15m'],[5,'5m'],[3,'3m'],[1,'1m']];
-function candlePages(minutes,from,to,warm=120){
+function candlePages(minutes,from,to,warm=120,stopFrame=0){
  const groups=new Map();
  for(const t of minutes){
-  const [n,interval]=klineSteps.find(([n])=>t%n===0),step=n*60000,frame=t*60000;
+  const [n,interval]=klineSteps.find(([n])=>t%n===0&&(t!==stopFrame||n<=60)),step=n*60000,frame=t*60000;
   const begin=Math.floor(from/frame)*frame-warm*frame,end=Math.floor(to/step)*step;
   const group=groups.get(n)||{source:{step,interval},begin,end,frames:[]};
   group.begin=Math.min(group.begin,begin);group.frames.push(t);groups.set(n,group);
@@ -101,7 +101,7 @@ function mountResults(card,onRerun,trigger){
  const heads=['Parite','Yön','Durum','Giriş (UTC)','Giriş fiyatı','Çıkış (UTC)','Çıkış fiyatı','Giriş sinyali','Çıkış nedeni','Net USDT','Açık K/Z USDT','Kural'];
  let all=[],take=100,rule='';
  const values=t=>[t.sym,t.side===1?'LONG':'SHORT',t.status,stamp(t.at),t.price,stamp(t.exitAt),t.exit,
-   t.rule==='signal'?'Gösterge sinyali':'#'+t.line+' AVWAP',t.reason,t.net,t.unrealized];
+   t.rule==='signal'?'Gösterge sinyali':'#'+t.line+' AVWAP',t.reason??(t.partial?'%2 kârda %'+t.partial.pct+' kapandı; kalanı açık':null),t.net,t.unrealized];
  function addRow(body,arr){
   const row=body.insertRow();for(const v of arr)row.insertCell().textContent=v==null?'—':String(v);
  }
@@ -147,9 +147,13 @@ async function execute({config,load,universe,pair,list,from,to,size,limit,signal
  if(!matrix.valid(plan,studies,favorites))throw Error('Kurallar bölümünde geçerli gösterge, zaman ve fonksiyonları seç.');
  const byKey=new Map(studies.map(x=>[x.key,x])),agenda=new Map();
  const study=byKey.get(plan.study),upperStudy=plan.upper?byKey.get(plan.upperStudy):null;
+ const stop=api?.stopSettings(rules),usesStop=api?.usesStops(rules)||false;
+ const upperStop=stop?.avwapStop.startsWith('upper'),chartStop=stop?.avwapStop.startsWith('chart');
+ if(chartStop&&matrix.kind(study.id)!=='czf')throw Error('Grafik #1 AVWAP kâr stopu için grafik göstergesi AVWAP desteklemeli.');
+ if(upperStop&&matrix.kind(upperStudy?.id)!=='czf')throw Error('Üst #1 AVWAP kâr stopu için Kurallar’da AVWAP destekleyen üst gösterge ve üst zaman seç.');
  const mins=[...new Set([plan.chart,...(upperStudy?[plan.upper]:[])])];
  const warm=[study,upperStudy].some(st=>matrix.kind(st?.id)==='makine')?300:120;
- const groups=candlePages(mins,from,to,warm);
+ const groups=candlePages(mins,from,to,warm,usesStop?plan.chart:0);
  agenda.set(plan.study+'|'+plan.chart,[study,plan.chart]);
  if(upperStudy)agenda.set(plan.upperStudy+'|'+plan.upper,[upperStudy,plan.upper]);
  const chosen=list||!pair?await universe({list},signal):[pair];
@@ -199,7 +203,10 @@ async function execute({config,load,universe,pair,list,from,to,size,limit,signal
     if(scan.oiScorePercent&&window.some(x=>!Number.isFinite(x.oiChange)))
      note='OI geçmişi eksik olan mumlarda OI puanı eklenmedi.';
    }
-   prepared.push({pair:s,series,bars:cache,market});roster.set(s,{symbol:s,ok:true,closed:0,open:0,reason:note});
+   const rawStop=usesStop?rawByFrame.get(plan.chart):null;
+   const stopStep=rawStop?.[0]?.[6]-rawStop?.[0]?.[0]+1;
+   const stopBars=rawStop?api.normalize(rawStop.filter(b=>b[0]>=from)):null;
+   prepared.push({pair:s,series,bars:cache,market,stopBars,stopStep});roster.set(s,{symbol:s,ok:true,closed:0,open:0,reason:note});
   }catch(e){if(signal.aborted||e?.status===429||e?.status===418)throw e;roster.set(s,{symbol:s,ok:false,reason:e?.message||'Mum verisi alınamadı.'});}
  }
  signal.throwIfAborted();
@@ -208,7 +215,8 @@ async function execute({config,load,universe,pair,list,from,to,size,limit,signal
  const label=study.name+' '+plan.chart+'dk · '+nm(study.id,'entry',plan.entry)+' → '+nm(study.id,'exit',plan.exit)+(upperStudy?' · Üst: '+upperStudy.name+' '+plan.upper+'dk '+nm(upperStudy.id,'upper',plan.condition):' · Üst yok');
  const policy=api?{gate:hard.length>0,rank:rows=>api.rankedAt(rows,scan.scanLimit),
    score:(bar,side)=>api.qualityScore(bar,rules,side),threshold}:null;
- const out=matrix.replay(prepared,plan,{from,to,size,positionLimit:limit,policy});
+ const risk=usesStop?{stop,check:api.stopReplayBar,avwap:api.avwapExit,pnl:api.stagePnl}:null;
+ const out=matrix.replay(prepared,plan,{from,to,size,positionLimit:limit,policy,risk});
  for(const t of out.trades)roster.get(t.sym).closed++;
  for(const t of out.openTrades)roster.get(t.sym).open++;
  const rows=[{label,out}];

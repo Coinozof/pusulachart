@@ -99,7 +99,7 @@ function classify(out,id,b){
  }
  if(k==='czf'){
   const low=[1,2,3].map(n=>get('#'+n+' Lowest AVWAP')),high=[1,2,3].map(n=>get('#'+n+' Highest AVWAP'));
-  for(let i=0;i<b.length;i++){seq[i].low=low.map(v=>Number.isFinite(v[i]));seq[i].high=high.map(v=>Number.isFinite(v[i]));}
+  for(let i=0;i<b.length;i++){seq[i].low=low.map(v=>Number.isFinite(v[i]));seq[i].high=high.map(v=>Number.isFinite(v[i]));seq[i].stopLo=low[0][i];seq[i].stopHi=high[0][i];}
   for(const shape of out.shapes||[]){
    if(!Number.isInteger(shape.barIndex)||!seq[shape.barIndex])continue;
    if(shape.title==='Ek gösterge · Long flip işareti'&&shape.text==='AL')seq[shape.barIndex].buy=true;
@@ -153,32 +153,65 @@ function okUpper(v,i,mode,side){
 function group(t){
  return {n:t.length,net:t.reduce((r,x)=>r+x.net,0),wins:t.filter(x=>x.net>0).length};
 }
-function replay(selections,p,{from,to,size=100,fee=.001,positionLimit=50,policy=null}){
- const opens=new Map(),events=new Map(),latest=new Map(),trades=[];
+function replay(selections,p,{from,to,size=100,fee=.001,positionLimit=50,policy=null,risk=null}){
+ const opens=new Map(),events=new Map(),latest=new Map(),trades=[],riskSeries=new Map();
  let net=0,peak=0,drawdown=0,mark=0,maxOpen=0;
  for(const set of selections){
   const ch=set.series.get(p.study+'|'+p.chart),up=p.upperStudy?set.series.get(p.upperStudy+'|'+p.upper):null;
   const px=set.bars.get(p.chart);
   if(!ch||!px||(p.upperStudy&&!up))continue;
+  if(risk&&set.stopBars?.length){
+   const bars=set.stopBars,step=set.stopStep||bars[1]?.t-bars[0].t||p.chart*60000;
+   riskSeries.set(set.pair,{bars,step,first:bars[0].t});
+  }
   let k=-1;
   for(let i=1;i<ch.length-1;i++){
    const cur=ch[i],q=px[i+1];
    if(cur.at<from||cur.at>=to||q.t!==cur.at)continue;
    while(up&&k+1<up.length&&up[k+1].at<=cur.at)k++;
    const now={...cur,...set.market?.get(cur.at),...(p.upperStudy?{upperOk:{1:okUpper(up,k,p.condition,1),'-1':okUpper(up,k,p.condition,-1)}}:{})};
-   const list=events.get(cur.at)||[];list.push({pair:set.pair,prev:ch[i-1],now,price:q.o});events.set(cur.at,list);
+   if(risk){
+   now.c=px[i].c;
+   now.upperClosed=up?.[k]?.at===cur.at;
+   if(now.upperClosed){now.stopUpperLo=up[k].stopLo;now.stopUpperHi=up[k].stopHi;}
+  }
+  const list=events.get(cur.at)||[];list.push({pair:set.pair,prev:ch[i-1],now,price:q.o});events.set(cur.at,list);
   }
   const last=px.findLast(q=>q.closeTime<=to);
   if(last)latest.set(set.pair,last.c);
  }
- const pnl=(p,x)=>size*(p.side*(x/p.price-1)-fee*(1+x/p.price));
+ const pnl=(p,x)=>risk?(p.partial?.net||0)+risk.pnl(p,x,size,fee,p.remaining):size*(p.side*(x/p.price-1)-fee*(1+x/p.price));
  const lastPrice=new Map();
+ function close(pair,q,price,at,reason){
+  const n=pnl(q,price),{remaining,peak:best,riskIndex,...details}=q;
+  const fraction=(q.partial?.pct||0)/100;
+  const fees=fee*size*(1+fraction*(q.partial?.price||0)/q.price+(1-fraction)*price/q.price);
+  trades.push({...details,sym:pair,exitAt:at,exit:price,reason:q.partial?'%2 kârda %'+q.partial.pct+' kapandı · '+reason:reason,net:n,fees});
+  net+=n;opens.delete(pair);
+ }
+ function advance(until){
+  if(!risk)return;
+  const stopped=[];
+  for(const [pair,q] of opens){
+   const series=riskSeries.get(pair);if(!series)continue;
+   const {bars,step,first}=series;
+   let i=Math.max(0,Math.ceil((q.at-first)/step),q.riskIndex||0);
+   for(;i<bars.length&&bars[i].t+step<=until;i++){
+    const b=bars[i];lastPrice.set(pair,b.c);
+    const hit=risk.check(q,b,risk.stop,size,fee,step);
+    if(hit){stopped.push({pair,q,...hit});break;}
+   }
+   q.riskIndex=i;
+  }
+  for(const h of stopped.sort((a,b)=>a.at-b.at||a.pair.localeCompare(b.pair)))close(h.pair,h.q,h.price,h.at,h.reason);
+ }
  for(const [at,list]of [...events].sort((x,y)=>x[0]-y[0])){
+  advance(at);
   list.sort((a,b)=>a.pair.localeCompare(b.pair));
   for(const r of list){
    lastPrice.set(r.pair,r.price);
-   const q=opens.get(r.pair),reason=exit(r.prev,r.now,q,p.exit);
-   if(reason){const n=pnl(q,r.price);trades.push({...q,sym:r.pair,exitAt:at,exit:r.price,reason,net:n,fees:fee*size*(1+r.price/q.price)});net+=n;opens.delete(r.pair);}
+   const q=opens.get(r.pair),reason=exit(r.prev,r.now,q,p.exit)||(q&&risk?.avwap(q,r.now,risk.stop));
+   if(reason)close(r.pair,q,r.price,at,reason);
   }
   const eligible=policy?.gate?policy.rank(list.map(r=>({...r,score:r.now.scanScore}))):list;
   const candidates=eligible.flatMap(r=>{
@@ -189,12 +222,14 @@ function replay(selections,p,{from,to,size=100,fee=.001,positionLimit=50,policy=
   }).sort((a,b)=>b.score-a.score||a.r.pair.localeCompare(b.r.pair));
   for(const {r,q,score} of candidates){
    if(opens.size>=positionLimit)break;
-   opens.set(r.pair,{...q,rule:q.via,at,price:r.price,qualityScore:score});
+   opens.set(r.pair,{...q,rule:q.via,at,price:r.price,qualityScore:score,...(risk?{remaining:1,peak:0}:{})});
   }
   maxOpen=Math.max(maxOpen,opens.size);mark=net;
   for(const [s,q]of opens)mark+=pnl(q,lastPrice.get(s)??q.price);
   peak=Math.max(mark,peak);drawdown=Math.max(drawdown,peak-mark);
  }
+ advance(to);
+ trades.sort((a,b)=>a.exitAt-b.exitAt||a.sym.localeCompare(b.sym));
  const openTrades=[...opens].map(([sym,q])=>{
   const markPrice=latest.get(sym)??q.price;
   return {...q,sym,markPrice,unrealized:pnl(q,markPrice)};
