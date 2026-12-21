@@ -5,6 +5,14 @@
 })(globalThis,function(){
  'use strict';
  const span=30*60000, step=5000, staleMs=12000, maxDepth=1000;
+ const bandSize=250, maxTimeframeMs=3600000, maxObserved=24000;
+ const supportsTimeframe=ms=>Number.isFinite(ms)&&ms>0&&ms<=maxTimeframeMs;
+ const sizeUnits=[[1e12,'T'],[1e9,'Mr'],[1e6,'M'],[1e3,'B']];
+ function amountLabel(value){
+   if(!Number.isFinite(value)||value<0)return '—';
+   const tier=sizeUnits.find(([n])=>value>=n*.9995);
+   return tier?Math.round(value/tier[0])+tier[1]:(value>0&&value<.5?'<1':String(Math.round(value)));
+ }
  const depthChoices=[10,20,50,100,200,500,maxDepth];
  const selectedDepth=value=>depthChoices.includes(Number(value))?Number(value):maxDepth;
  function pair(symbol){
@@ -39,16 +47,18 @@
  function fromSnapshot(s){
    const bids=levels(s?.bids),asks=levels(s?.asks);
    if(!Number.isSafeInteger(s?.lastUpdateId)||!bids?.length||!asks?.length)return null;
-   return {id:s.lastUpdateId,bridged:false,bids:new Map(bids.filter(x=>x[1]>0)),asks:new Map(asks.filter(x=>x[1]>0)),
+   return {id:s.lastUpdateId,bridged:false,farBids:new Map(),farAsks:new Map(),bids:new Map(bids.filter(x=>x[1]>0)),asks:new Map(asks.filter(x=>x[1]>0)),
      bidFloor:bids.length<maxDepth?0:bids.reduce((n,[p])=>Math.min(n,p),Infinity),askCeil:asks.length<maxDepth?Infinity:asks.reduce((n,[p])=>Math.max(n,p),0)};
  }
  function apply(book,e){
    if(e.u<book.id||(book.bridged&&e.u===book.id))return 'old';
    if(book.bridged?e.pu!==book.id:!(e.U<=book.id||e.pu===book.id))return 'gap';
-   for(const [rows,map] of [[e.bids,book.bids],[e.asks,book.asks]]){
+   for(const [rows,map,far,bid] of [[e.bids,book.bids,book.farBids,true],[e.asks,book.asks,book.farAsks,false]]){
      for(const [p,q] of rows){
-       if(map===book.bids?p<book.bidFloor:p>book.askCeil)continue;
-       if(q>0)map.set(p,q);else map.delete(p);
+       const isFar=bid?p<book.bidFloor:p>book.askCeil;
+       const target=isFar?far:map;
+       if(q===0)target.delete(p);
+       else if(!isFar||target.has(p)||target.size<maxObserved)target.set(p,q);
      }
    }
    book.id=e.u;book.bridged=true;
@@ -61,6 +71,10 @@
    const bids=top(book.bids,1,book.bidFloor),asks=top(book.asks,-1,book.askCeil);
    if(!bids.length||!asks.length||(book.bidFloor>0&&bids.length<500)||(book.askCeil<Infinity&&asks.length<500)||bids[0][0]>=asks[0][0])return null;
    return {t:e.t,u:e.u,bids,asks};
+ }
+ function farLevels(book){
+   const values=map=>[...map].map(([p,q])=>[p,p*q]);
+   return {farBids:values(book.farBids),farAsks:values(book.farAsks)};
  }
  function append(history,snapshot,now=Date.now()){
    prune(history,now);
@@ -82,7 +96,7 @@
  function stripLayout(plotWidth){
    const right=Number(plotWidth);
    if(!Number.isFinite(right)||right<120)return null;
-   const width=Math.floor(Math.min(144,Math.max(48,Math.round(right*.23)),Math.floor(right*.32))/2);
+   const width=Math.round(Math.floor(Math.min(144,Math.max(48,Math.round(right*.23)),Math.floor(right*.32))/2)*1.3);
    const left=right-width;
    return {left,right,width,liquidationRight:left-5};
  }
@@ -141,32 +155,38 @@
  }
  // Price buckets are anchored to the latest traded price when that price is
  // inside the synchronized book spread, otherwise to the book midpoint.
- function bands(sample,price,depth=maxDepth,band=1000){
+ function bands(sample,price,depth=maxDepth,band=bandSize){
    const cap=coverage(sample,depth);
    const bid=sample?.bids?.[0]?.[0],ask=sample?.asks?.[0]?.[0];
    if(!cap||!(ask>bid)||!(band>0))return null;
    const anchor=Number.isFinite(price)&&price>=bid&&price<=ask?price:(bid+ask)/2;
    const groups=[];
-   for(const [side,rows,toward,count,limit] of [['bid',sample.bids,-1,cap.bids,cap.lo],['ask',sample.asks,1,cap.asks,cap.hi]]){
+   for(const [side,rows,outer,toward,count,limit] of [['bid',sample.bids,sample.farBids,-1,cap.bids,cap.lo],['ask',sample.asks,sample.farAsks,1,cap.asks,cap.hi]]){
      const totals=new Map();
-     for(let i=0;i<count;i++){
-       const [level,value]=rows[i],distance=toward*(level-anchor);
-       if(distance<0||!(value>0))continue;
+     const add=([level,value],observed)=>{
+       const distance=toward*(level-anchor);
+       if(distance<0||!(value>0))return;
        const k=Math.floor(distance/band);
-       totals.set(k,(totals.get(k)||0)+value);
-     }
-     for(const [k,amount] of totals){
+       const r=totals.get(k)||{amount:0,seenLo:Infinity,seenHi:0,observed:false};
+       r.amount+=value;r.seenLo=Math.min(r.seenLo,level);r.seenHi=Math.max(r.seenHi,level);
+       r.observed||=observed;
+       totals.set(k,r);
+     };
+     for(let i=0;i<count;i++)add(rows[i],false);
+     for(const row of outer||[])if(toward*(row[0]-limit)>0)add(row,true);
+     for(const [k,r] of [...totals].sort((a,b)=>a[0]-b[0])){
        const edge=anchor+toward*k*band,far=anchor+toward*(k+1)*band;
        const covered=toward===1?Math.min(far,limit):Math.max(far,limit);
-       groups.push({side,lo:Math.min(edge,far),hi:Math.max(edge,far),coveredLo:Math.min(edge,covered),
-         coveredHi:Math.max(edge,covered),partial:covered!==far,amount});
+       const inRange=toward*(covered-edge)>=0;
+       groups.push({side,lo:Math.min(edge,far),hi:Math.max(edge,far),coveredLo:inRange?Math.min(edge,covered,r.seenLo):r.seenLo,
+         coveredHi:inRange?Math.max(edge,covered,r.seenHi):r.seenHi,partial:covered!==far||r.observed,observed:r.observed,amount:r.amount});
      }
    }
    return {anchor,groups,coverage:cap};
  }
- function bandProfile(sample,{price,y,height,width,depth=maxDepth,now=Date.now()}){
+ function bandProfile(sample,{price,y,height,width,depth=maxDepth,band=bandSize,now=Date.now()}){
    if(!sample||Math.abs(now-sample.t)>staleMs||width<8)return [];
-   const data=bands(sample,price,depth);
+   const data=bands(sample,price,depth,band);
    if(!data)return [];
    const peak=data.groups.reduce((v,b)=>Math.max(v,b.amount),0);
    return data.groups.flatMap(b=>{
@@ -177,5 +197,5 @@
      return [{...b,y:Math.min(height-h,Math.max(0,(top+bottom-h)/2)),h,w:Math.max(1,Math.round(width*(b.amount/peak))),alpha:b.partial?.65:.96}];
    });
  }
- return {depthChoices,maxDepth,selectedDepth,coverage,bands,bandProfile,pair,socketUrl,read,fromSnapshot,apply,quote,append,prune,cells,stripLayout,stripTimeX,liveProfile,span,step,staleMs};
+ return {bandSize,supportsTimeframe,amountLabel,depthChoices,maxDepth,selectedDepth,coverage,bands,bandProfile,farLevels,pair,socketUrl,read,fromSnapshot,apply,quote,append,prune,cells,stripLayout,stripTimeX,liveProfile,span,step,staleMs};
 });
