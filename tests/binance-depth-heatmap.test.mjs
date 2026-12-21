@@ -54,8 +54,8 @@ test('The depth control changes both sides instead of applying a combined budget
 
 test('The heatmap is attached to the price scale, with liquidation levels beside it',()=>{
  const desktop=api.stripLayout(1200), phone=api.stripLayout(340);
- assert.deepEqual(desktop,{left:1128,right:1200,width:72,liquidationRight:1123});
- assert.deepEqual(phone,{left:301,right:340,width:39,liquidationRight:296});
+ assert.deepEqual(desktop,{left:1114,right:1200,width:86,liquidationRight:1109});
+ assert.deepEqual(phone,{left:293,right:340,width:47,liquidationRight:288});
  assert.equal(api.stripLayout(100),null);
  for(const layout of [desktop,phone]){
    assert.equal(layout.left+layout.width,layout.right);
@@ -88,7 +88,7 @@ test('The first fresh sample draws readable right-edge bars, even when bid and a
 
 test('1000 USDT buckets use one shared scale, split exact boundaries and never fabricate remote rows',()=>{
  const s={t,bids:[[45000,100],[44500,300],[44000,200],[43700,50]],asks:[[45002,100],[45500,100],[46001,200],[46900,40]]};
- const d=api.bands(s,45001);
+ const d=api.bands(s,45001,1000,1000);
  assert.equal(d.anchor,45001);
  assert.deepEqual(d.groups.map(x=>[x.side,x.lo,x.hi,x.amount,x.partial]),[
   ['bid',44001,45001,400,false],['bid',43001,44001,250,true],
@@ -96,7 +96,34 @@ test('1000 USDT buckets use one shared scale, split exact boundaries and never f
  assert.equal(d.groups[1].coveredLo,43700);
  assert.equal(d.groups[3].coveredHi,46900);
  assert.equal(api.bands(s,55000).anchor,45001);
- const env={price:45001,y:p=>(48000-p)/10,height:1000,width:40,now:t};
+ const env={price:45001,y:p=>(48000-p)/10,height:1000,width:40,now:t,band:1000};
  assert.deepEqual(api.bandProfile(s,env).map(x=>x.w),[40,25,20,24]);
  assert.deepEqual(api.bandProfile(s,{...env,now:t+api.staleMs+1}),[]);
+});
+
+ test('250 USDT ranges continue away from price; timeframes stop above one hour',()=>{
+  const t=Date.now();const s={t,bids:[[45000,2],[44751,4],[44500,1]],asks:[[45002,8],[45251,4],[45999,2]]};
+  assert.deepEqual(api.bands(s,45001).groups.map(b=>[b.side,b.lo,b.hi,b.amount]),[['bid',44751,45001,2],['bid',44501,44751,4],['bid',44251,44501,1],['ask',45001,45251,8],['ask',45251,45501,4],['ask',45751,46001,2]]);
+  assert([5,10,15,30,60].every(n=>api.supportsTimeframe(n*60000)));
+  assert(!api.supportsTimeframe(61*60000));assert(!api.supportsTimeframe(86400000));
+  assert.equal(api.amountLabel(40770000),'41M');assert.equal(api.amountLabel(40400000),'40M');
+  assert.equal(api.amountLabel(40500000),'41M');assert.equal(api.amountLabel(750000),'750B');
+  assert.equal(api.amountLabel(1.4e9),'1Mr');assert.equal(api.amountLabel(5),'5');
+ });
+
+test('valid distant updates contribute only to the observed partial bands; cancels and disconnects remove them',()=>{
+ const book=api.fromSnapshot(snapshot);
+ assert.equal(api.apply(book,event({a:[[5500,2]],b:[[.5,8]]})),'ok');
+ const q=api.quote(book,event());
+ assert.equal(q.asks.at(-1)[0],2000);
+ const all=api.bands({...q,...api.farLevels(book)},1000.5);
+ const far=all.groups.find(g=>g.side==='ask'&&g.lo>5000);
+ assert.equal(far.amount,11000);assert(far.observed&&far.partial);
+ assert.equal(far.coveredLo,5500);assert.equal(far.coveredHi,5500);
+ assert(!all.groups.some(g=>g.lo>3000&&g.hi<5000));
+ assert.equal(api.apply(book,event({U:12,u:12,pu:11,a:[[5500,0]]})),'ok');
+ assert.equal(api.farLevels(book).farAsks.length,0);
+ assert.equal(api.apply(book,event({U:14,u:14,pu:13,a:[[5500,3]]})),'gap');
+ assert.equal(api.farLevels(book).farAsks.length,0);
+ assert.equal(api.farLevels(api.fromSnapshot(snapshot)).farBids.length,0);
 });

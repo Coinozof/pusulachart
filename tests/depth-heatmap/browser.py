@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright, expect
 URL=os.environ['PUSULA_TEST_URL']
 step=60000
 epoch=int(time()*1000)//step*step
-bars=[[epoch-i*step,'1000','1005','995','1000','100',epoch-i*step+step-1,'100000',42,'50','50000','0']
+bars=[[epoch-i*step,'1000','1360','640','1000','100',epoch-i*step+step-1,'100000',42,'50','50000','0']
       for i in range(179,-1,-1)]
 snapshot={"lastUpdateId":10,"bids":[[1000-i*.01,10] for i in range(1000)],
           "asks":[[1000.01+i*.01,15] for i in range(1000)]}
@@ -15,14 +15,22 @@ snapshot={"lastUpdateId":10,"bids":[[1000-i*.01,10] for i in range(1000)],
 def check(browser,width):
     page=browser.new_page(viewport={"width":width,"height":850},is_mobile=width<768,
                           has_touch=width<768,service_workers="block")
-    page.add_init_script("""window.depthColors = new Set(); window.depthPositions=[]; window.liveDepthBars=[]; window.bandColors=new Set();
+    page.add_init_script("""window.depthColors = new Set(); window.depthPositions=[]; window.liveDepthBars=[]; window.bandColors=new Set(); window.bandLabels=[]; window.bandFills=[];
       const text=CanvasRenderingContext2D.prototype.fillText;
       CanvasRenderingContext2D.prototype.fillText=function(label,...args){
-        if(String(label).startsWith('* $')&&['#3898ff','#a859f6'].includes(this.fillStyle))window.bandColors.add(this.fillStyle);
+        if(String(label).startsWith('*')&&String(label).endsWith('M')&&['#3898ff','#a859f6'].includes(this.fillStyle)){
+          window.bandColors.add(this.fillStyle);
+          const m=this.getTransform();
+          window.bandLabels.push([this.fillStyle,m.e+(args[0]-this.measureText(label).width)*m.a,args[1],String(label)]);
+        }
         return text.call(this,label,...args);
       };
       const fill=CanvasRenderingContext2D.prototype.fillRect;
       CanvasRenderingContext2D.prototype.fillRect=function(...args){
+        if(['#3898ff','#a859f6'].includes(this.fillStyle)&&this.globalAlpha>.5&&this.globalAlpha<.6){
+          const m=this.getTransform();
+          window.bandFills.push([this.fillStyle,m.e+(args[0]+args[2])*m.a,args[1]+args[3]/2]);
+        }
         if(['#3898ff','#a859f6'].includes(this.fillStyle) && (args[3]===3||args[3]===5)){
           window.depthColors.add(this.fillStyle);
           const transform=this.getTransform();
@@ -39,13 +47,13 @@ def check(browser,width):
     def depth(ws):
         now=int(time()*1000)
         ws.send(json.dumps({"e":"depthUpdate","s":"BTCUSDT","T":now,"U":9,"u":11,"pu":8,
-                            "b":[["1000","20"]],"a":[["1000.01","20"]]}))
+                            "b":[["1000","20"],["749","4000"]],"a":[["1000.01","20"],["1251","4000"]]}))
     # The application uses a raw stream where the stream name includes the symbol.
     page.route_web_socket("**/btcusdt@depth@500ms",depth)
     js_errors=[]
     page.on("pageerror",lambda error:js_errors.append(str(error)))
-    page.on("console",lambda msg:js_errors.append(msg.text) if msg.type=="error" and "[PusulaChart draw]" in msg.text else None)
-    page.goto(URL+"?symbol=BTCUSDT.P&tf=1d&indicator=n_depth_heatmap",wait_until="load")
+    page.on("console",lambda msg:js_errors.append(msg.text) if msg.type=="error" and "[PusulaChart " in msg.text else None)
+    page.goto(URL+"?symbol=BTCUSDT.P&tf=30d&indicator=n_depth_heatmap",wait_until="load")
     expect(page.locator('#cv')).to_be_visible()
     layer=page.locator('[data-chart-indicator="depthHeatmap"]')
     status=layer.locator(".ind-value")
@@ -60,7 +68,9 @@ def check(browser,width):
         expect(status).to_contain_text("Canlı",timeout=28000)
         page.wait_for_function("window.depthColors.size===2")
         assert page.evaluate("window.depthPositions.every(x=>x>.65&&x<1)")
-        page.wait_for_function("window.bandColors.size===2")
+        page.wait_for_function("window.bandColors.size===2 && bandLabels.some(x=>x[3]==='*5M') && bandLabels.some(x=>x[3]==='*3M')")
+        assert page.evaluate("""window.bandLabels.slice(-2).every(([color,left,y])=>
+          window.bandFills.some(([c,right,v])=>c===color&&Math.abs(v-y)<.2&&right<=left-1))""")
         # A staged frame can draw the histogram into a scratch canvas and still
         # fail before posting the frame to the real canvas. Check without a tap.
         page.wait_for_function("""()=>{
@@ -78,6 +88,9 @@ def check(browser,width):
         expect(status).to_contain_text("Canlı",timeout=28000)
         page.wait_for_function("new Set(window.liveDepthBars).size===2")
         expect(settings()).to_have_value("500")
+        page.goto(URL+"?symbol=BTCUSDT.P&tf=1G&indicator=n_depth_heatmap",wait_until="load")
+        expect(status).to_contain_text("1 saatlik veya daha kısa grafikte gösterilir",timeout=15000)
+        assert page.evaluate("new Set(window.liveDepthBars).size===0")
     except Exception:
         print("Depth diagnostics:",page.evaluate("""() => ({
             version:document.querySelector('meta[name=pusula-release]')?.content,
