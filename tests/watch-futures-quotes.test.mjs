@@ -16,7 +16,7 @@ function fixture({coins=[],deliver,failUsd=false}={}){
  const coin=coins.map(symbol=>({symbol,lastPrice:'101',openPrice:'100'}));
  const ctx=vm.createContext({Date:{now:()=>time},lastFuturesQuotes:0,symbol:{s:pairs[0]},currentPoll:()=>current,
   state:{favLists:[{pairs:keys.slice(0,9)},{pairs:[pairs[3],...keys.slice(9)]}]},binanceFutureApi:{bnd:'https://dapi.binance.com/dapi/v1'},
-  resolveSym:s=>s.endsWith('_PERP')?{s,src:'bnd',id:s}:{s,src:'bnf',id:s.slice(0,-2)},isBinanceFuture:()=>true,
+  watchAlarmSymbols:()=>new Set(),resolveSym:s=>s.endsWith('_PERP')?{s,src:'bnd',id:s}:{s,src:'bnf',id:s.slice(0,-2)},isBinanceFuture:()=>true,
   setPrice:(...args)=>applied.push(args),binanceUsdMPublic:async path=>{requests.push(['bnf',path]);if(failUsd)throw Error('temporarily unavailable');return deliver?deliver(usd):usd},
   fetchJson:async url=>{requests.push(['bnd',url]);return coin}
  });
