@@ -1,7 +1,7 @@
 (function(root,make){const a=make();if(typeof module==='object'&&module.exports)module.exports=a;else root.PusulaCzfRuleMatrix=a})(globalThis,function(){
 'use strict';
 const fixed={
- p_czf_liq:'liq',s_czf_makine_sta:'makine',p_czf_vwap_mtf:'czf',p_czf_makine_rbb_vwap:'czf',p_czf_vwap_fib:'czf',p_sqzmom_lb:'zero',
+ p_czf_liq:'liq',p_czf_liq_next:'liq',s_czf_makine_sta:'makine',p_czf_vwap_mtf:'czf',p_czf_makine_rbb_vwap:'czf',p_czf_vwap_fib:'czf',p_sqzmom_lb:'zero',
  t_alphatrend:'alpha',p_rsi_pro:'rsi',p_rsi_pro_arsi_mtf:'arsi',n_arsi:'arsiSade',n_czf:'nativeCzf',s_czf_makine_rbb_vwap:'czfStrategy'
 };
 const catalog={
@@ -192,7 +192,7 @@ async function study(raw,info,minutes,pine,pair,cache){
   return b.map((bar,i)=>({at:bar.closeTime,buy:actions.get(i)==='LONG',sell:actions.get(i)==='SHORT',dir:data.pos[i]||0,low:[],high:[]}));
  }
  const tf=n=>n>=1440&&n%1440===0?(n%10080===0?(n/10080)+'W':(n/1440)+'D'):String(n);
- const out=await(pine.runPaced||pine.run)(info.code,b,{tf:tf(minutes),sym,lastConfirmed:true,compatV6:info.compatV6,inputs:kind(info.id)==='liq'?liqInputs(info.inputs):info.inputs,
+ const out=await(pine.runPaced||pine.run)(info.code,b,{tf:tf(minutes),sym,lastConfirmed:true,compatV6:info.compatV6,inputs:info.id==='p_czf_liq'?liqInputs(info.inputs):info.inputs,
   ext:(ticker,m)=>{
    if(kind(info.id)==='liq'&&ticker==='PUSULA:LIQ_WEEK')return info.aux?.liqBars?.(b)||[];
    if(kind(info.id)==='liq'&&['PUSULA:LIQ_OI','PUSULA:LIQ_CVD'].includes(ticker)){
