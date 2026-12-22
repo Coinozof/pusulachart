@@ -133,7 +133,7 @@ function mount(host,load,getRules,market){
     const filters=Object.entries(rules.filters).filter(([,n])=>n).map(([k,n])=>names[k]+(k==='oi'?' +%'+n:' ≥'+n+'×'));
     if(rules.quality)filters.push('Kalite ≥%'+rules.quality);
     if(api.activeFilters(rules).length)filters.push(rules.scanLimit?'Filtre limiti '+rules.scanLimit:'Filtre limiti kapalı');
-    const stops=[];
+    const stops=[];if(rules.adaptiveStop)stops.push('Yapısal stop + %12 acil tavan');
     if(rules.startStop)stops.push('Başlangıç stopu %'+rules.startStop);
     if(rules.partialPct){
      const remaining=api.effectiveRemainderStop(rules);
@@ -147,6 +147,7 @@ function mount(host,load,getRules,market){
     status.title=result.skips.join('\n');return;
    }
    if(rules.quality&&rules.quality>api.maxQuality(rules))throw Error('Seçili kalite eşiğine açık desteklerle ulaşılamıyor; Kaliteyi Seçiniz yap veya destekleri seç.');
+   if(rules.adaptiveStop&&(!selection?.liq||rules.chart!==2))throw Error('Yapısal stop için LIQ-CZF ve 2 saatlik grafik seç.');
    if(selection?.indicatorOff||selection?.chartOff)throw Error('Backtest için bot göstergesi ve grafik zamanı seç.');
    if(selection?.upperOff&&rules.avwapStop.startsWith('upper'))throw Error('Üst AVWAP kâr stopu için bir üst zaman seç.');
    if(selection?.historyOnly)throw Error('Bu göstergeyi Oto Test veya Kurallar seçimiyle test et. Klasik Backtest motoru bu kaynağı kullanmaz.');

@@ -184,18 +184,39 @@ function rankedAt(items,limit){
 function stopSettings(raw={}){
  const pct=Number(raw?.startStop),part=Number(raw?.partialPct);
  return {startStop:[2,3,4,5,10].includes(pct)?pct:0,partialPct:[25,50,75,100].includes(part)?part:0,remainderStop:raw?.remainderStop!=null&&String(raw.remainderStop).trim()!==''&&[0,2,3,5].includes(Number(raw.remainderStop))?Number(raw.remainderStop):2,
-  avwapStop:['chart5','chart10','upper5','upper10'].includes(raw?.avwapStop)?raw.avwapStop:'off'};
+  avwapStop:['chart5','chart10','upper5','upper10'].includes(raw?.avwapStop)?raw.avwapStop:'off',...(raw?.adaptiveStop==='structure12'?{adaptiveStop:'structure12'}:{})};
 }
-function usesStops(raw){const r=stopSettings(raw);return Boolean(r.startStop||r.partialPct||r.avwapStop!=='off');}
+function usesStops(raw){const r=stopSettings(raw);return Boolean(r.startStop||r.partialPct||r.avwapStop!=='off'||r.adaptiveStop);}
 const effectiveRemainderStop=r=>{const n=Math.min(r.startStop||Infinity,r.remainderStop||Infinity);return Number.isFinite(n)?n:0;};
 const stagePnl=(p,price,size,fee,fraction)=>size*fraction*(p.side*(price/p.price-1)-fee*(1+price/p.price));
+// Causal LIQ-CZF stop: compute the signal candle extreme and 1h ATR using
+// only the 100 completed hourly candles preceding the simulated entry.
+function adaptiveAnchor(bars,index,side,step=H){
+ if(step!==H||!Array.isArray(bars)||index<101||!bars[index-1]||!bars[index-2])return null;
+ const t=bars[index-1].t+H;if(index<bars.length&&bars[index].t!==t)return null;
+ let atr=0;
+ for(let j=index-100;j<index;j++){
+  const b=bars[j],prev=bars[j-1];
+  if(b.t!==prev.t+H||![b.h,b.l,prev.c].every(Number.isFinite))return null;
+  const tr=Math.max(b.h-b.l,Math.abs(b.h-prev.c),Math.abs(b.l-prev.c));
+  atr=atr?(13*atr+tr)/14:tr;
+ }
+ const bound=side===1?Math.min(bars[index-1].l,bars[index-2].l):Math.max(bars[index-1].h,bars[index-2].h);
+ return atr>0&&bound>0?{atr,bound,signalAt:t}:null;
+}
+function adaptiveStopReason(p,barClose,at){
+ if(!p.adaptiveAnchor||!Number.isFinite(barClose)||!Number.isFinite(p.at)||at-p.at<12*H)return null;
+ const {side,price}=p,{bound,atr}=p.adaptiveAnchor;
+ if(!(price>0&&bound>0&&atr>0&&(side===1||side===-1)))return null;
+ return side*(barClose/price-1)<=-.05&&side*(barClose-bound)<-2*atr?'Yapısal stop: 12 saat, %5 zarar ve 2 ATR kırılım':null;
+}
 function stopReplayBar(p,b,r,size,fee,step){
  const {side,price}=p,worst=side===1?b.l:b.h,best=side===1?b.h:b.l;
  const stopHit=x=>side*(worst-x)<=Math.abs(price)*1e-12;
  const gapStop=x=>side*(b.o-x)<0?b.o:x;
  const nextStop=effectiveRemainderStop(r);
- const prevPct=p.partial?nextStop:r.startStop;
- const reason=p.partial&&r.remainderStop?'Kalan pozisyon stopu: girişten %'+prevPct:'Başlangıç stopu: %'+prevPct;
+ const fixed=p.partial?nextStop:r.startStop,prevPct=r.adaptiveStop?Math.min(fixed||Infinity,12):fixed;
+ const reason=r.adaptiveStop&&(!fixed||fixed>12)?'Yapısal stop: %12 acil zarar tavanı':p.partial&&r.remainderStop?'Kalan pozisyon stopu: girişten %'+prevPct:'Başlangıç stopu: %'+prevPct;
  if(prevPct){
   const stop=price*(1-side*prevPct/100);
   if(stopHit(stop))return {price:gapStop(stop),at:b.t+step,reason};
@@ -213,6 +234,10 @@ function stopReplayBar(p,b,r,size,fee,step){
    // position escaped its newly armed stop. An already-active stop wins first.
    if(nextStop&&stopHit(stop))return {price:stop,at:b.t+step,reason:'Kalan pozisyon stopu: girişten %'+nextStop};
   }
+ }
+ if(r.adaptiveStop){
+  const why=adaptiveStopReason(p,b.c,b.t+step);
+  if(why&&Number.isFinite(b.nextOpen)&&b.nextOpen>0)return {price:b.nextOpen,at:b.t+step,reason:why};
  }
  return null;
 }
@@ -269,14 +294,16 @@ function replayStops(prepared,rawRules,{from,to,size=100,fee=.001,single=false,c
     .filter(row=>row.entry&&!row.reason).sort((a,b)=>b.score-a.score||a.pair.localeCompare(b.pair));
    for(const row of scored){
     if(opens.size>=(single?1:positionLimit))break;
-    if(!opens.has(row.pair))opens.set(row.pair,{...row.entry,qualityScore:row.score,at,price:row.price,remaining:1,peak:0,volumeRatio:row.now.volumeRatio});
+    if(!opens.has(row.pair)){const seriesData=series.get(row.pair),anchor=opts.adaptiveStop&&seriesData?adaptiveAnchor(seriesData.bars,(at-seriesData.first)/step,row.entry.side,step):null;
+     if(opts.adaptiveStop&&!anchor)continue;
+     opens.set(row.pair,{...row.entry,qualityScore:row.score,at,price:row.price,remaining:1,peak:0,volumeRatio:row.now.volumeRatio,...(anchor?{adaptiveAnchor:anchor}:{})});}
    }
    maxOpen=Math.max(maxOpen,opens.size);
    if(comparableRisk||!single)evaluate(at,true);
   }
   for(const [pair,p] of opens){
    const b=barAt(pair,at);if(!b||b.t!==at)continue;
-   const done=stopReplayBar(p,b,opts,size,fee,step);
+   const next=barAt(pair,at+step),done=stopReplayBar(p,opts.adaptiveStop&&next?{...b,nextOpen:next.o}:b,opts,size,fee,step);
    if(done)close(pair,p,done.price,done.at,done.reason);
   }
   if(comparableRisk||single)evaluate(at,false);
@@ -620,11 +647,12 @@ async function backtest12(raw,opts){
 }
 async function signal12(raw,end,opts){
  if(!Number.isSafeInteger(end)||end%Math.round(timeframe(opts.rules).chart*H)!==0)throw Error('Geçersiz grafik mumu kapanışı.');
- const history=await indicatorHistory(strictHours(raw,end-warmup(opts.rules),end,candleSpec(opts.rules).step),opts);
+ const validated=strictHours(raw,end-warmup(opts.rules),end,candleSpec(opts.rules).step),history=await indicatorHistory(validated,opts);
  const {entry,score,reason}=entryStatus(history.at(-2),history.at(-1),opts.rules);
- return {side:entry?.side||0,rule:entry?.rule||null,line:entry?.line||null,qualityScore:score??null,entryWhy:reason,signalAt:history.at(-1)?.t,fourHistory:history};
+ const anchor=opts.rules?.adaptiveStop==='structure12'&&entry?adaptiveAnchor(validated,validated.length,entry.side,candleSpec(opts.rules).step):null;
+ return {side:entry?.side||0,rule:entry?.rule||null,line:entry?.line||null,qualityScore:score??null,entryWhy:opts.rules?.adaptiveStop==='structure12'&&entry&&!anchor?'Yapısal stop için geçmiş mum eksik':reason,signalAt:history.at(-1)?.t,fourHistory:history,...(anchor?{adaptiveAnchor:anchor}:{})};
 }
 
-return {chartOptions,upperOptions,frameLabel,candleSpec,timeframe,warmup,pairMatches,scanMetrics,defaultPositionLimit,scanSettings,activeFilters,scanRatio,selectionScores,ruleMarketFrames,rankedAt,combinedReports,stopSettings,usesStops,effectiveRemainderStop,stopReplayBar,avwapExit,stagePnl,replayStops,autoStopVariants,autoReplay,replayUniverse,prepareBacktest,normalize,H,WARM,backtest,direction,validate,testFrames,latestSignal,liveSignal,WARM12,backtest12,signal12,entryRule,exitRule,pendingExit,test12Frames,tradeRisk,tradeAlert,qualityWeights,maxQuality,qualityScore,qualityThreshold,entryStatus,settings};
+return {chartOptions,upperOptions,frameLabel,candleSpec,timeframe,warmup,pairMatches,scanMetrics,defaultPositionLimit,scanSettings,activeFilters,scanRatio,selectionScores,ruleMarketFrames,rankedAt,combinedReports,stopSettings,usesStops,effectiveRemainderStop,adaptiveAnchor,adaptiveStopReason,stopReplayBar,avwapExit,stagePnl,replayStops,autoStopVariants,autoReplay,replayUniverse,prepareBacktest,normalize,H,WARM,backtest,direction,validate,testFrames,latestSignal,liveSignal,WARM12,backtest12,signal12,entryRule,exitRule,pendingExit,test12Frames,tradeRisk,tradeAlert,qualityWeights,maxQuality,qualityScore,qualityThreshold,entryStatus,settings};
 });
 

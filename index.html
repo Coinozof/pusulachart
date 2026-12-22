@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612221807">
+<meta name="pusula-release" content="202612221926">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -10562,14 +10562,14 @@ function* paintPineSteps(ctx,out,X){
 </script>
 <script src="./account-workspace.js?v=202612221621"></script>
 <script src="./avwap3x-panel.js?v=9"></script>
-<script src="./czf-mtf-backtest.js?v=202612221800"></script>
+<script src="./czf-mtf-backtest.js?v=202612221926"></script>
 <script src="./radar-trade-export.js?v=2"></script>
 <script src="./watchlist-import.js?v=6"></script>
 <script src="./binance-liquidations.js?v=5"></script>
 <script src="./binance-depth-heatmap.js?v=11"></script>
-<script src="./czf-rule-matrix.js?v=202612221800"></script>
-<script src="./czf-rule-builder.js?v=202612221800"></script>
-<script src="./czf-mtf-row.js?v=202612221800"></script>
+<script src="./czf-rule-matrix.js?v=202612221926"></script>
+<script src="./czf-rule-builder.js?v=202612221926"></script>
+<script src="./czf-mtf-row.js?v=202612221926"></script>
 
 <script src="./radar-backtest.js?v=4"></script>
 <script src="./avwap3x-universe.js?v=1"></script>
@@ -39993,6 +39993,7 @@ export default {
       if(config.indicatorOff||config.chartOff){radarFormError('scNm','Test Et için bot göstergesi ve grafik zamanı seç.',exControl);return;}
       if(config.historyOnly){radarFormError('scNm','Bu gösterge geçmiş test içindir. Test Et için MTF-CZF, MAK-CZF veya LIQ-CZF seç.',exControl);return;}
       if(config.liq&&config.avwapStop!=='off'){radarFormError('scNm','LIQ-CZF AVWAP içermez. AVWAP kâr stopunu Seçiniz yap.',exControl);return;}
+      if(config.adaptiveStop&&(!config.liq||config.chart!==2)){radarFormError('scNm','Yapısal stop için LIQ-CZF ve 2 saatlik zaman seç.',exControl);return;}
       if(config.liq&&PusulaCzfRuleMatrix.liqRuleWarnings(config.liqInputs,Math.round(config.chart*60)).length){radarFormError('scNm',PusulaCzfRuleMatrix.liqRuleWarnings(config.liqInputs,Math.round(config.chart*60)).join(' '),exControl);return;}
       if(desktopBotOpen(bot).some(r=>(r.czfSignalSource||'p_czf_vwap_mtf')!==(wanted||'p_czf_vwap_mtf'))){
         radarFormError('scNm','Önce önceki göstergeyle açılan Test Et işlemlerinin kapanmasını bekle. Açık işlemler değişmedi.',exControl);return;
@@ -40467,7 +40468,7 @@ export default {
   function readCzfMtfBacktestStops(host) {
     const value=name=>host.querySelector('input[name="'+name+'"]:checked')?.value;
     return window.PusulaCzfMtf.stopSettings({
-      startStop:value('czfStartStop'),partialPct:value('czfPartialPct'),remainderStop:value('czfRemainderStop'),avwapStop:value('czfAvwapStop')
+      startStop:value('czfStartStop'),partialPct:value('czfPartialPct'),remainderStop:value('czfRemainderStop'),avwapStop:value('czfAvwapStop'),adaptiveStop:value('czfAdaptiveStop')
     });
   }
   function readCzfMtfRules(host=document,forHistory=false) {
@@ -40593,6 +40594,7 @@ export default {
     if(config.indicatorOff||config.chartOff){mobileCzfStatus('Test Et için bot göstergesi ve grafik zamanı seç.');return;}
     if(config.historyOnly){mobileCzfStatus('Bu gösterge geçmiş test içindir. Test Et için MTF-CZF, MAK-CZF veya LIQ-CZF seç.');return;}
     if(config.liq&&config.avwapStop!=='off'){mobileCzfStatus('LIQ-CZF AVWAP içermez. AVWAP kâr stopunu Seçiniz yap.');return;}
+    if(config.adaptiveStop&&(!config.liq||config.chart!==2)){mobileCzfStatus('Yapısal stop için LIQ-CZF ve 2 saatlik zaman seç.');return;}
     if(config.liq&&PusulaCzfRuleMatrix.liqRuleWarnings(config.liqInputs,Math.round(config.chart*60)).length){mobileCzfStatus(PusulaCzfRuleMatrix.liqRuleWarnings(config.liqInputs,Math.round(config.chart*60)).join(' '));return;}
     if(mobileCzfOpen().some(r=>(r.czfSignalSource||'p_czf_vwap_mtf')!==(wanted||'p_czf_vwap_mtf'))){
       mobileCzfStatus('Önce önceki göstergeyle açılan Test Et işlemlerinin kapanmasını bekle.');return;
@@ -40728,7 +40730,7 @@ export default {
     }
     return aux;
   }
-  const czfLiqRiskChecks=new Map();
+  const czfLiqRiskChecks=new Map(),czfLiqLastHourlyClose=new Map();
   async function checkCzfLiqRisk(al,rows,allowed){
     if(!rows.length||!allowed())return;
     const api=window.PusulaCzfMtf,now=Date.now(),prior=czfLiqRiskChecks.get(al.id)||0;
@@ -40743,8 +40745,24 @@ export default {
         const quote=prices.get(row.sym),px=quote?.venue==='usd-m'?PusulaAvwap3xSim.price(quote,row.side,false,Date.now()):null;
         if(!(px>0))continue;
         const risk=api.stopSettings(row.czfLiqRisk),direction=row.side==='SHORT'?-1:1,pct=(px/row.entry-1)*direction*100;
-        const stop=row.czfLiqPartialTaken?api.effectiveRemainderStop(risk):risk.startStop;
-        if(stop&&pct<=-stop){closeBotJournalTrade(row.sym,'CZF MTF',px,'LIQ-CZF · '+(row.czfLiqPartialTaken?'Kalan pozisyon':'Başlangıç')+' stopu',al.name,quote,al,row.id);continue;}
+        const fixedStop=row.czfLiqPartialTaken?api.effectiveRemainderStop(risk):risk.startStop,stop=risk.adaptiveStop?Math.min(fixedStop||Infinity,12):fixedStop;
+        if(stop&&pct<=-stop){closeBotJournalTrade(row.sym,'CZF MTF',px,risk.adaptiveStop&&(!fixedStop||fixedStop>12)?'LIQ-CZF · Yapısal %12 acil stop':'LIQ-CZF · '+(row.czfLiqPartialTaken?'Kalan pozisyon':'Başlangıç')+' stopu',al.name,quote,al,row.id);continue;}
+        if(risk.adaptiveStop&&row.czfLiqAdaptiveAnchor&&Date.now()-row.entryAt>=12*api.H){
+          const end=Math.floor(Date.now()/api.H)*api.H,key=row.sym+'|'+end;
+          let candle=czfLiqLastHourlyClose.get(key);
+          if(!candle){
+            try{const pair=row.sym.replace(/\.P$/,''),data=await binanceUsdMPublic('/klines?'+new URLSearchParams({symbol:pair,interval:'1h',startTime:String(end-api.H),endTime:String(end-1),limit:'1'}),{validate:Array.isArray});
+              if(data.length===1&&Number(data[0][0])===end-api.H&&Number(data[0][6])===end-1&&Number(data[0][4])>0){candle={close:Number(data[0][4]),at:end};if(czfLiqLastHourlyClose.size>500)czfLiqLastHourlyClose.clear();czfLiqLastHourlyClose.set(key,candle);}
+            }catch(_){}
+          }
+          const why=candle&&api.adaptiveStopReason({side:direction,price:row.entry,at:row.entryAt,adaptiveAnchor:row.czfLiqAdaptiveAnchor},candle.close,candle.at);
+          if(why&&allowed()&&row.status==='open'){
+            const refreshed=await PusulaAvwap3xSim.readQuotes([row.sym],avwap3xgBookJson,Date.now,{entryScan:true});
+            const q=refreshed.get(row.sym),price=q?.venue==='usd-m'?PusulaAvwap3xSim.price(q,row.side,false,Date.now()):null;
+            if(price>0&&allowed())closeBotJournalTrade(row.sym,'CZF MTF',price,why,al.name,q,al,row.id);
+            continue;
+          }
+        }
         if(!risk.partialPct||row.czfLiqPartialTaken||pct<2)continue;
         if(risk.partialPct===100){closeBotJournalTrade(row.sym,'CZF MTF',px,'LIQ-CZF · +%2 fiyat kârında tamamı kapandı',al.name,quote,al,row.id);continue;}
         const prior={...row},units=row.qty*risk.partialPct/100;
@@ -40818,7 +40836,7 @@ export default {
           ...(mobile?{mobileOwner:phoneKey()}:{}),
           testExchange:'bnf',radarAlarmId:al.id,sym:a.sym,side,tf:rules.chart<1?Math.round(rules.chart*60)+'d':rules.chart===24?'1G':rules.chart+'s',status:'open',reason:'open',
           entry:price,entryAt:Date.now(),czfMtfSignalAt:event,czfMtfEntryRule:a.signal.rule,czfSignalSource:sourceId,czfMtfLine:a.signal.line,exit:null,t:null,mark:price,
-          pnl:0,value:100,qty:100/price,quote:'USDT',avwapFeeFrac:.001,...(liq?{czfLiqRisk:api.stopSettings(rules),czfLiqExitOff:rules.liqExitMode==='none'}:{}),
+          pnl:0,value:100,qty:100/price,quote:'USDT',avwapFeeFrac:.001,...(liq?{czfLiqRisk:api.stopSettings(rules),czfLiqExitOff:rules.liqExitMode==='none',...(a.signal.adaptiveAnchor?{czfLiqAdaptiveAnchor:a.signal.adaptiveAnchor}:{})}:{}),
           note:'CZF MTF'+(liq?' / LIQ-CZF':makine?' / CZF-Makine':'')+' · Binance USDⓈ-M Test Et · '+framesLabel+' · '+(a.signal.rule==='signal'?'AL/SAT sinyali':'#'+a.signal.line+' AVWAP doğuşu')};
         state.journal.unshift(row);
         if(!saveState()){
@@ -41401,6 +41419,13 @@ export default {
               <label><input type="radio" name="czfRemainderStop" value="5"><span>Girişten %5</span></label>
             </div><small>Yüzde 2 kârda kısmi kapanıştan sonra uygulanır. Kapalı seçilirse yeni stop eklenmez; varsa başlangıç stopu korunur. Daha sıkı olan stop gevşetilmez.</small></fieldset>
           </section>
+          <section class="czf-stop-settings" aria-labelledby="czfAdaptiveStopTitle">
+            <strong id="czfAdaptiveStopTitle">LIQ-CZF · Yapısal zarar stopu</strong>
+            <fieldset><legend>2 saatlik giriş · Koruma</legend><div class="czf-stop-options">
+              <label><input type="radio" name="czfAdaptiveStop" value="off" checked><span>Seçiniz (Kapalı)</span></label>
+              <label><input type="radio" name="czfAdaptiveStop" value="structure12"><span>Yapısal stop + %12 acil tavan</span></label>
+            </div><small>Yalnız LIQ-CZF, 2 saat. 12 saat sonra zarar en az %5 ise ve kapanış sinyal mumunun sınırını 2 ATR aşmışsa çıkar. %12 acil tavan ilk andan itibaren izlenir. Sabit başlangıç stopu seçiliyse daha sıkı olan geçerli. Kâr hedefi değişmez. Fiyat boşlukları ve komisyon nedeniyle gerçekleşen zarar tavanı aşabilir.</small></fieldset>
+          </section>
           <section class="czf-stop-settings" data-czf-avwap-stop aria-labelledby="czfAvwapStopTitle">
             <strong id="czfAvwapStopTitle">AVWAP kâr stopu</strong>
             <fieldset><legend>#1 AVWAP · Kâr eşiği</legend><div class="czf-stop-options">
@@ -41468,7 +41493,7 @@ export default {
           for(const [i,key] of window.PusulaCzfRuleMatrix.liqInputKeys.entries())box.querySelector('#czfLiqRule'+i).value=strategy?.['czfLiqRule'+i]??(initial[key]?'1':'');
           box.querySelector('#czfLiqExitMode').value=strategy?.czfLiqExitMode??'opposite';box.querySelector('#czfLiqUpperMode').value=strategy?.czfLiqUpperMode??'sign';
           const stops=window.PusulaCzfMtf.stopSettings(strategy?.czfMtfBacktestStops);
-          for(const [name,value] of Object.entries({czfStartStop:String(stops.startStop),czfPartialPct:String(stops.partialPct),czfRemainderStop:String(stops.remainderStop),czfAvwapStop:stops.avwapStop}))
+          for(const [name,value] of Object.entries({czfStartStop:String(stops.startStop),czfPartialPct:String(stops.partialPct),czfRemainderStop:String(stops.remainderStop),czfAvwapStop:stops.avwapStop,czfAdaptiveStop:stops.adaptiveStop||'off'}))
             box.querySelector('input[name="'+name+'"][value="'+value+'"]').checked=true;
           reflect();
         };
