@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612222013">
+<meta name="pusula-release" content="202612222034">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -8328,7 +8328,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       </div>
       <div class="row">
         <button id="drawSetCancel" type="button" class="ds-ftr-btn">İptal</button>
-        <button id="drawSetOk" type="button" class="ds-ftr-btn primary">Kaydet</button>
+        <button id="drawSetOk" type="button" class="ds-ftr-btn primary" title="Kaydet ve bu aracın varsayılan stilini güncelle">Kaydet</button>
       </div>
     </div>
   </div>
@@ -11824,7 +11824,21 @@ function makeDrawStyle(type) {
   }
   const base = DE.defaultStyle(type, state.emoji || '🚀');
   const sv = state.savedDrawDef && state.savedDrawDef[type];
-  return sv ? Object.assign({}, base, sv, { vis: Object.assign({}, base.vis, sv.vis || {}) }) : base;
+  return sv ? Object.assign({}, base, structuredClone(sv), { vis: Object.assign({}, base.vis, sv.vis || {}) }) : base;
+}
+// Confirming a drawing's settings also remembers its reusable style for this tool.
+// Geometry, written text, and position sizing belong to the individual drawing,
+// not a newly created drawing. Keep any explicitly saved legacy sizing untouched.
+function rememberDrawingDefaults(drawing) {
+  if (!drawing || !DE.TOOL_MAP[drawing.type] || !drawing.style) return;
+  const prior = state.savedDrawDef?.[drawing.type] || {};
+  const copy = structuredClone(drawing.style);
+  for (const k of ['text','positionSizing','qty','account','riskPct','leverage']) {
+    if (k !== 'text' && Object.hasOwn(prior,k)) copy[k] = structuredClone(prior[k]);
+    else delete copy[k];
+  }
+  state.savedDrawDef = {...(state.savedDrawDef || {}),[drawing.type]:copy};
+  state._noFillDefV1 = true;
 }
 function migrateDrawing(o) {
   if (o.id && Array.isArray(o.pts) && o.style && o.pts.every(point=>Number.isFinite(point.p))) return o;
@@ -15703,9 +15717,13 @@ function openDrawTplMenu(anchor, drawId) {
     } else if (act === 'def') {
       pop.classList.add('hidden');
       patchDrawing(drawId, x => {
-        const sizing = x.style.positionSizing;
-        x.style = DE.defaultStyle(x.type, state.emoji);
-        if (sizing) x.style.positionSizing = sizing;
+        const previous = x.style;
+        x.style = makeDrawStyle(x.type);
+        // Applying a style does not replace the drawing's own text or position inputs.
+        for (const key of ['text','positionSizing','qty','account','riskPct','leverage']) {
+          if (Object.hasOwn(previous,key)) x.style[key] = structuredClone(previous[key]);
+          else delete x.style[key];
+        }
         return x;
       });
       if (dsId === drawId) renderDrawSettings();
@@ -16467,6 +16485,7 @@ $('#drawSetOk').onclick = () => {
   if (dsSymbol!==curSym.s) { $('#drawSetCancel').click(); return; }
   const drawing = drawingsOf().find(item=>item.id===dsId);
   if (drawing && DE.TOOL_MAP[drawing.type]?.pos && !savePositionTicket(drawing)) return;
+  if (drawing) rememberDrawingDefaults(drawing);
   if (dsBackup) pushDrawHist(dsBackup);
   dsBackup = null; dsId = null; dsSymbol = null; $('#drawSetModal').classList.add('hidden');
   commitDrawingChanges();
@@ -45647,7 +45666,7 @@ accountWorkspace.canApplyAutomatically(()=>!document.querySelector('dialog[open]
 // The existing graph and panels stay open while safe data changes are applied.
 const remoteChartFields=new Set(['favLists','favTfs','customTfs','hiddenTfs','wlHiddenLists','wlCols','wlColumnOrder','watchActiveId',
   'watchSections','watchMetricPeriods','watchLayoutVersion','wlSort','binanceSymbols','binanceContracts',
-  'draw','drawWorkspaces','journal','journalSize','avwap3xgRisk','avwap3xgMobileRisk','avwap3xgRun','journalIndicator','alarms','alarmHistory','alarmHistoryClearedAt',
+  'draw','drawWorkspaces','savedDrawDef','drawTemplates','_noFillDefV1','journal','journalSize','avwap3xgRisk','avwap3xgMobileRisk','avwap3xgRun','journalIndicator','alarms','alarmHistory','alarmHistoryClearedAt',
   'alarmDefaults','alarmTemplates','sigLogs','czfMtfNotify','calPrefs','newsTr','newsPop','newsSourcesOff','wlEngOff','lib','pine']);
 accountWorkspace.setLiveAdapter({
   onRemote(snapshot){announceWorkspaceAlarmEvents(JSON.parse(snapshot[CHART_STATE_STORAGE]||'{}').alarmHistory);},
