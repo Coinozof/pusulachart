@@ -147,6 +147,6 @@ test('BTC December 19 01:00 and 01:30 have no obsolete AV reversal; remaining al
    assert.equal(r.err,null);
    assert.equal(r.shapes.some(x=>[i,i+1].includes(x.i)&&/^(LONG|SHORT)/.test(x.text)),false);
    assert.equal(r.labels.some(x=>[i,i+1].includes(x.barIndex)&&/^(LONG|SHORT)/.test(x.text)),false);
-   assert.deepEqual(Array.from(r.alertConds,x=>x.id),['12','13','19','20','24','25','29','30','38','39','93','94','195','196']);
+   assert.deepEqual(Array.from(r.alertConds,x=>x.id),['12','13','19','20','24','25','29','30','38','39','93','94','195','196','301','302']);
  }
 });
