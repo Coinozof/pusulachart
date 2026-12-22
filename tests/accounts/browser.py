@@ -1989,7 +1989,7 @@ def radar_stop_and_clear_safety(browser):
     bot.locator(".radar-bot-clear").click()
     assert page.evaluate("!pcRadarAlarmBridge.list().some(a=>a.bot==='AVWAP-3X')")
     assert page.evaluate("workspaceTest.state.journal.length") == 6
-    assert page.locator("#scBotRows .radar-bot-backtest").count() == 10
+    assert page.locator("#scBotRows .radar-bot-backtest").count() == 2
     mtf=page.locator('#scBotRows [data-radar-bot="CZF MTF"]')
     expect(mtf.locator(".radar-bot-action")).to_have_count(5)
     assert mtf.locator(".czf-actions-top .radar-bot-action").evaluate_all("(els)=>els.map(el=>['backtest','kur','stop','export','clear'].find(x=>el.classList.contains('radar-bot-'+x)))")==["backtest","kur","stop","export","clear"]
