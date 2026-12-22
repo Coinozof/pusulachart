@@ -1,7 +1,7 @@
 import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';import test from 'node:test';
 const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),cx=vm.createContext({performance,setTimeout});vm.runInContext(html.match(/<script id="pineEngineSource">([\s\S]*?)<\/script>/)[1],cx);
 const item=cx.PINE_CATALOG.find(x=>x.id==='p_czf_liq_next'),H=3600000,rows=JSON.parse(fs.readFileSync(new URL('./rev-czf-btc-1h-december.json',import.meta.url),'utf8'));const bars=rows.map(([t,o,h,l,c,v])=>({t,o,h,l,c,v,closeTime:t+H,confirmed:true}));const key='1 Saat · Güçlü karşı trend teyidi';
-const run=(b,enabled=true,tf='60',confirmed=true)=>{const r=cx.PusulaPine.run(item.code,b,{tf,sym:'BTCUSDT.P',compatV6:true,lastConfirmed:confirmed,inputs:{[key]:enabled,"1 Saat · Sığ ve gecikmiş dönüş teyidi":false}});assert.equal(r.err,null);return r;};
+const run=(b,enabled=true,tf='60',confirmed=true)=>{const r=cx.PusulaPine.run(item.code,b,{tf,sym:'BTCUSDT.P',compatV6:true,lastConfirmed:confirmed,inputs:{[key]:enabled,"1 Saat · Zayıf son teyit filtresi":false,"1 Saat · Çift dip/tepe taban dönüşü":false,"1 Saat · Sığ ve gecikmiş dönüş teyidi":false}});assert.equal(r.err,null);return r;};
 const signals=r=>Array.from(r.shapes.filter(s=>s.text==='LONG'||s.text==='SHORT'),s=>[s.i,s.text]);
 test('one-hour December weak counter-trend longs filtered; original remains selectable',()=>{
  const a=bars.findIndex(x=>x.t===Date.UTC(2026,11,2,4)),b=bars.findIndex(x=>x.t===Date.UTC(2026,11,3,1));
