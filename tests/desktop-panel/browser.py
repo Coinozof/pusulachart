@@ -38,10 +38,16 @@ def check_watch_header(page):
     panel = page.locator("#rightPanel")
     tabs = page.locator("#wlMarkets [data-watch-market]")
     settings = page.locator("#wlColsBtn")
-    expect(tabs).to_have_text(["KRİPTO", "EMTİA", "ABD", "ASYA", "AVRUPA", "FOREX"])
+    labels = ["KRİPTO", "EMTİA", "ABD", "ASYA", "AVRUPA", "FOREX", "ENDEKS", "MAKRO", "ETF"]
+    def order():
+        return tabs.evaluate_all("items=>items.map(b=>b.getAttribute('aria-label'))")
+    assert order() == labels
+    expect(page.locator("#wlMarkets button svg")).to_have_count(10)
     for width in (240, 265, 266, 340, 280):
         panel.evaluate("e => e.style.width = '%dpx'" % width)
         assert page.locator("#wlMarkets").evaluate("e => e.scrollWidth <= e.clientWidth"), width
+        assert page.locator("#wlMarkets button").evaluate_all("""items=>items.every(b=>
+            Math.abs(b.offsetWidth-items[0].offsetWidth)<=1 && Math.abs(b.offsetWidth-b.offsetHeight)<=1)""")
         edge = panel.bounding_box()
         rect = settings.bounding_box()
         assert 0 <= edge["x"] + edge["width"] - rect["x"] - rect["width"] <= 6
@@ -52,9 +58,12 @@ def check_watch_header(page):
 
     favorite = page.locator("#wlFavorites")
     expect(favorite).to_have_accessible_name("Favoriler")
-    for i, name in enumerate(["EMTİA", "ABD", "ASYA", "AVRUPA", "FOREX"], 1):
-        tabs.nth(i).click()
-        expect(tabs.nth(i)).to_have_attribute("aria-pressed", "true")
+    for name in labels[1:] + ["ABD", "MAKRO"]:
+        page.locator(f'#wlMarkets [aria-label="{name}"]').click()
+        labels.remove(name)
+        labels.insert(0, name)
+        assert order() == labels
+        expect(tabs.first).to_have_attribute("aria-pressed", "true")
         expect(page.locator("#wlCategories [data-group]").first).to_have_text("Tümü")
         expect(columns).to_have_count(0)
         page.locator("#wlCategories [data-group]").nth(1).click()
@@ -73,7 +82,7 @@ def check_watch_header(page):
 
     page.route("**/exchangeInfo*", serve_market)
     page.route("**/get-products*", serve_market)
-    tabs.first.click()
+    page.locator('[data-watch-market="kripto"]').click()
     expect(page.locator("#wlDD button")).to_have_text(["Spot", "Vadeli"])
     page.click('[data-watch-action="spot"]')
     groups = page.locator("#wlCategories [data-group]")
@@ -82,12 +91,23 @@ def check_watch_header(page):
     expect(symbols).to_have_attribute("data-wsym", "SOLUSDT")
     groups.filter(has_text="RWA").click()
     expect(symbols).to_have_attribute("data-wsym", "LINKUSDT")
+    sequence = order()
+    expect(favorite.locator("svg")).to_have_css("fill", "none")
     favorite.click()
+    assert order() == sequence
+    assert favorite.locator("svg").evaluate("""svg=>{
+      const test=document.createElement('span');
+      test.style.color='var(--active-button)';
+      document.body.appendChild(test);
+      const same=getComputedStyle(svg).fill===getComputedStyle(test).color;
+      test.remove();return same;
+    }""")
     page.click('[data-watch-action="save-group"]')
     expect(page.locator("#sideTitle-watch")).to_have_text("Spot · RWA")
     page.reload()
+    assert order() == sequence
     expect(symbols).to_have_attribute("data-wsym", "LINKUSDT")
-    tabs.first.click()
+    page.locator('[data-watch-market="kripto"]').click()
     page.click('[data-watch-action="futures"]')
     groups.filter(has_text="Test").click()
     expect(symbols).to_have_count(2)
