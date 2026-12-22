@@ -82,7 +82,7 @@ test('trend breakout needs complete falling 4H structure, a breakout and follow-
 });
 test('one preset enables all alternatives and supports without changing established RBB alerts',()=>{
  const requested=[];
- const switches=['Çift Tepe/Dip + 3 Mum','Çift Tepe/Dip + Boyun Kırılımı','Çift Tepe/Dip + Yutan Mum','Sert Fitil Reddi','OI Uyumsuzluğu Puanı','CVD Uyumsuzluğu Puanı','MACD Histogram Uyumsuzluğu Puanı','Hacim-Fiyat Desteği','Üst Zaman Dilimi Desteği','Gerçekleşmiş Tasfiye Desteği','4 Saat Kapanış Teyidi','Dönüş Etiketinde Yıldızlar','Teyitleri Dönüş Bölgesinden Topla','Günlük MTF Çizgi ve Blok Dönüşü','Trend Değişimi · Kırılım ve Onay'];
+ const switches=['Çift Tepe/Dip + 3 Mum','Çift Tepe/Dip + Boyun Kırılımı','Çift Tepe/Dip + Yutan Mum','Sert Fitil Reddi','OI Uyumsuzluğu Puanı','CVD Uyumsuzluğu Puanı','MACD Histogram Uyumsuzluğu Puanı','Hacim-Fiyat Desteği','Üst Zaman Dilimi Desteği','Gerçekleşmiş Tasfiye Desteği','4 Saat Kapanış Teyidi','Dönüş Etiketinde Yıldızlar','Teyitleri Dönüş Bölgesinden Topla','Günlük MTF Çizgi ve Blok Dönüşü','Haftalık MTF Takip Çizgisi','Trend Değişimi · Kırılım ve Onay'];
  const opts=inputs=>({tf:'60',sym:'BTCUSDT.P',compatV6:true,lastConfirmed:true,inputs,ext:s=>{requested.push(s);return []}});
  vm.runInContext(html.match(/function effectiveCzfLiqInputs\(input\) \{[\s\S]*?\n\}/)[0],cx);
  const applied=cx.effectiveCzfLiqInputs({'Tüm Dönüşleri İzle':true});
