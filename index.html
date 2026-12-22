@@ -30312,9 +30312,15 @@ function indicatorAlarmHit(alarm,index,frame,symbol,rows,out) {
   if (kind === 'ev') return nativeIndicatorAlarmHit(alarm.src,index,frame,symbol,rows);
   if (isPineEventSrc(alarm.src)) {
     const result=out(uid);
-    if (!result || result.err || result.waitingForFeeds || result.need?.length) return null;
+    if (!result || result.err || result.waitingForFeeds) return null;
     const condition=(result.alertConds || []).find(entry=>kind==='pine_ac' && entry.id===tag && entry.bars.includes(index) ||
       kind==='pine_sig' && entry.bars.includes(index) && signalMatches(alarmDirection(entry.title) || alarmDirection(entry.message),tag));
+    // CZF-LIQ's price-only rules are independent of the optional daily/weekly
+    // context. An unavailable drawing/support feed must not silence their
+    // already-confirmed alert conditions. Other studies and MTF rules still wait.
+    const independentLiq=condition && alarmPineInstance(uid)?.id==='p_czf_liq' &&
+      /^(?:Long|Short)(?: · (?:Çift Dip \+ 3 Mum|Çift Tepe \+ 3 Mum|Boyun Kırılımı|Boğa Yutan Mum|Ayı Yutan Mum|Sert Fitil Reddi))?$/.test(condition.title);
+    if (result.need?.length && !independentLiq) return null;
     if (condition) return {overrideMsg:alarm.message || condition.message || condition.title,action:alarmDirection(condition.title)};
     if (kind==='pine_al' || kind==='pine_sig') {
       const hit=(result.alerts || []).find(entry=>entry.i===index && (kind==='pine_al' || signalMatches(alarmDirection(entry.message),tag)));
