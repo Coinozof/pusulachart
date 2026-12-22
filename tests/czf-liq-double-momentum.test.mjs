@@ -110,14 +110,10 @@ test('CZF-LIQ opt-in upper context requests prior-closed higher bars; missing co
  const plots=r.plots.filter(p=>String(p.key??p.title??'').includes('yıldızları'));
  assert.ok(plots.every(p=>Array.from(p.values??[]).every(x=>!x)));
 });
-test('AVWAP option waits for a retest, not merely a crossing or an open bar',()=>{
- const data=[[100,101,99,100],[101,102,100,101],[96,98,94,96],[99,101,98,100],[103,104,102,103],[106,107,105,106],[105,106,104,105],[102,103,101,102],[99,100,97,98],[98,103,96,98]].map(([o,h,l,c],i)=>({...b[i],o,h,l,c,v:10}));
- const runAV=(d,lastConfirmed)=>{const r=cx.PusulaPine.run(item.code,d,{tf:'D',sym:'BTCUSDT.P',compatV6:true,lastConfirmed,inputs:{'Çıpalı VWAP Kırılımı ve Geri Test':true}});assert.equal(r.err,null);return tags(r).filter(([,s])=>s.endsWith(' AV'));};
- assert.deepEqual(runAV(data.slice(0,-1),true),[]);
- assert.deepEqual(runAV(data,false),[]);
- assert.deepEqual(runAV(data,true),[[9,'SHORT AV']]);
- const mirror=data.map(x=>({...x,o:200-x.o,h:200-x.l,l:200-x.h,c:200-x.c}));
- assert.deepEqual(runAV(mirror,true),[[9,'LONG AV']]);
+test('removed AVWAP settings cannot produce any labels or alerts',()=>{
+  const r=cx.PusulaPine.run(item.code,b,{tf:'D',sym:'BTCUSDT.P',compatV6:true,lastConfirmed:true,inputs:{'Çıpalı VWAP Kırılımı ve Geri Test':true}});
+  assert.equal(r.err,null);assert.ok(!r.inputs.some(x=>/VWAP/i.test(x.title)));assert.ok(!r.alertConds.some(x=>/VWAP/i.test(x.title)));
+  assert.ok(!r.shapes.some(x=>/ AV$/.test(x.text)));
 });
 
 test('unified optional display keeps one tag and preserves both independently verified alert events',()=>{
