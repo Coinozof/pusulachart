@@ -82,7 +82,7 @@ test('trend breakout needs complete falling 4H structure, a breakout and follow-
 });
 test('one preset enables all alternatives and supports without changing established RBB alerts',()=>{
  const requested=[];
- const switches=['Çift Tepe/Dip + 3 Mum','Çift Tepe/Dip + Boyun Kırılımı','Çift Tepe/Dip + Yutan Mum','Sert Fitil Reddi','Çıpalı VWAP Kırılımı ve Geri Test','OI Uyumsuzluğu Puanı','CVD Uyumsuzluğu Puanı','MACD Histogram Uyumsuzluğu Puanı','Hacim-Fiyat Desteği','Üst Zaman Dilimi Desteği','Gerçekleşmiş Tasfiye Desteği','4 Saat Kapanış Teyidi','Dönüş Etiketinde Yıldızlar','Teyitleri İki Mumda Topla','Trend Değişimi · Kırılım ve Onay'];
+ const switches=['Çift Tepe/Dip + 3 Mum','Çift Tepe/Dip + Boyun Kırılımı','Çift Tepe/Dip + Yutan Mum','Sert Fitil Reddi','Çıpalı VWAP Kırılımı ve Geri Test','OI Uyumsuzluğu Puanı','CVD Uyumsuzluğu Puanı','MACD Histogram Uyumsuzluğu Puanı','Hacim-Fiyat Desteği','Üst Zaman Dilimi Desteği','Gerçekleşmiş Tasfiye Desteği','4 Saat Kapanış Teyidi','Dönüş Etiketinde Yıldızlar','Teyitleri Dönüş Bölgesinden Topla','Trend Değişimi · Kırılım ve Onay'];
  const opts=inputs=>({tf:'60',sym:'BTCUSDT.P',compatV6:true,lastConfirmed:true,inputs,ext:s=>{requested.push(s);return []}});
  vm.runInContext(html.match(/function effectiveCzfLiqInputs\(input\) \{[\s\S]*?\n\}/)[0],cx);
  const applied=cx.effectiveCzfLiqInputs({'Tüm Dönüşleri İzle':true});
@@ -101,11 +101,12 @@ test('one preset enables all alternatives and supports without changing establis
  assert.ok(html.includes('LIQ_WEEK')&&html.includes("item.inputs?.['Tüm Dönüşleri İzle']===true")&&html.includes("inst.inputs?.['Tüm Dönüşleri İzle']===true"));
 });
 
-test('grouped watch waits for two closed bars and retains the matching 4H star on one final label',()=>{
- const on={...opt,'Teyitleri İki Mumda Topla':true};
- assert.deepEqual(sig(run(bars.slice(0,40),fixture,on)),[]);
- assert.deepEqual(sig(run(bars.slice(0,41),fixture,on,false)),[]);
- assert.deepEqual(sig(run(bars.slice(0,41),fixture,on)),[[40,'LONG|★']]);
- assert.deepEqual(sig(run(bars,fixture,on)),[[40,'LONG|★']]);
+test('zone-window stars stop at the confirmed label; no fixed wait or post-close repaint',()=>{
+ const on={...opt,'Teyitleri Dönüş Bölgesinden Topla':true};
+ const extra=fixture.replace('bool bullVol = volumeOn and not na(flowBullAt) and bar_index - flowBullAt <= 6','bool bullVol = bar_index == 36 or bar_index == 37');
+ assert.deepEqual(sig(run(bars.slice(0,38),extra,on)),[]);
+ assert.deepEqual(sig(run(bars.slice(0,39),extra,on,false)),[]);
+ assert.deepEqual(sig(run(bars.slice(0,39),extra,on)),[[38,'LONG|★']]);
+ assert.deepEqual(sig(run(bars,extra,on)),[[38,'LONG|★']]);
  assert.ok(html.includes("ctx.fillStyle='#f6c945'")&&html.includes('stars:l.czfSupportStars'));
 });
