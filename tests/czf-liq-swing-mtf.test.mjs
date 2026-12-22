@@ -13,7 +13,7 @@ const run=(bars,code=orig,inputs=opt,lastConfirmed=true,tf='60')=>{
   assert.equal(r.err,null);
   return r;
 };
-const fixture=orig.replace('bool anyBull = longSignal or extraLong or neckLong or engulfLong or wickLong or markAvLong or trendLong','bool anyBull = barstate.isconfirmed and volume > 100 && volume < 200').replace('bool anyBear = shortSignal or extraShort or neckShort or engulfShort or wickShort or markAvShort or trendShort','bool anyBear = barstate.isconfirmed and volume >= 200').replaceAll(' && ',' and ');
+const fixture=orig.replace('bool anyBull = longSignal or extraLong or neckLong or engulfLong or wickLong or trendLong','bool anyBull = barstate.isconfirmed and volume > 100 && volume < 200').replace('bool anyBear = shortSignal or extraShort or neckShort or engulfShort or wickShort or trendShort','bool anyBear = barstate.isconfirmed and volume >= 200').replaceAll(' && ',' and ');
 const sig=r=>Array.from(r.labels).filter(l=>/^(LONG|SHORT)/.test(l.text)).map(l=>[l.barIndex,l.text]);
 const bars=candles([
  ...Array.from({length:32},()=>[104,106,102,104]),
@@ -82,7 +82,7 @@ test('trend breakout needs complete falling 4H structure, a breakout and follow-
 });
 test('one preset enables all alternatives and supports without changing established RBB alerts',()=>{
  const requested=[];
- const switches=['Çift Tepe/Dip + 3 Mum','Çift Tepe/Dip + Boyun Kırılımı','Çift Tepe/Dip + Yutan Mum','Sert Fitil Reddi','Çıpalı VWAP Kırılımı ve Geri Test','OI Uyumsuzluğu Puanı','CVD Uyumsuzluğu Puanı','MACD Histogram Uyumsuzluğu Puanı','Hacim-Fiyat Desteği','Üst Zaman Dilimi Desteği','Gerçekleşmiş Tasfiye Desteği','4 Saat Kapanış Teyidi','Dönüş Etiketinde Yıldızlar','Teyitleri Dönüş Bölgesinden Topla','Trend Değişimi · Kırılım ve Onay'];
+ const switches=['Çift Tepe/Dip + 3 Mum','Çift Tepe/Dip + Boyun Kırılımı','Çift Tepe/Dip + Yutan Mum','Sert Fitil Reddi','OI Uyumsuzluğu Puanı','CVD Uyumsuzluğu Puanı','MACD Histogram Uyumsuzluğu Puanı','Hacim-Fiyat Desteği','Üst Zaman Dilimi Desteği','Gerçekleşmiş Tasfiye Desteği','4 Saat Kapanış Teyidi','Dönüş Etiketinde Yıldızlar','Teyitleri Dönüş Bölgesinden Topla','Trend Değişimi · Kırılım ve Onay'];
  const opts=inputs=>({tf:'60',sym:'BTCUSDT.P',compatV6:true,lastConfirmed:true,inputs,ext:s=>{requested.push(s);return []}});
  vm.runInContext(html.match(/function effectiveCzfLiqInputs\(input\) \{[\s\S]*?\n\}/)[0],cx);
  const applied=cx.effectiveCzfLiqInputs({'Tüm Dönüşleri İzle':true});
@@ -103,7 +103,7 @@ test('one preset enables all alternatives and supports without changing establis
 
 test('zone-window stars stop at the confirmed label; no fixed wait or post-close repaint',()=>{
  const on={...opt,'Teyitleri Dönüş Bölgesinden Topla':true};
- const extra=fixture.replace('bool bullCandidate = newRbbBull or newTrendBull or newBullShape or bottomRejectAt == bar_index or avDnBreak == bar_index or anyBull','bool bullCandidate = bar_index == 37').replace('bool bullVol = volumeOn and not na(flowBullAt) and bar_index - flowBullAt <= 6','bool bullVol = bar_index == 36 or bar_index == 37');
+ const extra=fixture.replace('bool bullCandidate = newRbbBull or newTrendBull or newBullShape or bottomRejectAt == bar_index or anyBull','bool bullCandidate = bar_index == 37').replace('bool bullVol = volumeOn and not na(flowBullAt) and bar_index - flowBullAt <= 6','bool bullVol = bar_index == 36 or bar_index == 37');
  assert.deepEqual(sig(run(bars.slice(0,38),extra,on)),[]);
  assert.deepEqual(sig(run(bars.slice(0,39),extra,on,false)),[]);
  assert.deepEqual(sig(run(bars.slice(0,39),extra,on)),[[38,'LONG|★']]);
@@ -133,4 +133,20 @@ test('watch box stays neutral until the opposite edge and confirmation, and does
  const ended=run(xs,hooks,on);
  assert.deepEqual(sig(ended),[[33,'LONG'],[42,'SHORT']]);
  assert.equal(ended.plots.find(x=>x.title==='Birleşik dönüş yönü').v.at(-1),-1);
+});
+test('BTC December 19 01:00 and 01:30 have no obsolete AV reversal; remaining alarm identities stay stable',()=>{
+ const x=JSON.parse(fs.readFileSync(new URL('./czf-btc-30m-dec20.json',import.meta.url)));
+ const chart=x.bars.map(([o,h,l,c,v],i)=>({t:x.start+i*x.step,closeTime:x.start+(i+1)*x.step,o,h,l,c,v,confirmed:true}));
+ const i=chart.findIndex(b=>b.t===Date.UTC(2026,11,18,22));
+ assert.equal(i,173);
+ vm.runInContext(html.match(/function effectiveCzfLiqInputs\(input\) \{[\s\S]*?\n\}/)[0],cx);
+ const map=vm.runInContext('('+html.match(/alertConditionIds:(\{'Long · Trend Değişimi':[^}]+\})/)[1]+')',cx);
+ for(const grouped of [false,true]){
+   const inputs={...cx.effectiveCzfLiqInputs({'Tüm Dönüşleri İzle':true}),'Dönüş Etiketinde Yıldızlar':grouped,'Teyitleri Dönüş Bölgesinden Topla':grouped,'Çıpalı VWAP Kırılımı ve Geri Test':true};
+   const r=cx.PusulaPine.run(orig,chart,{tf:'30',sym:'BTCUSDT.P',compatV6:true,lastConfirmed:true,inputs,alertConditionIds:map});
+   assert.equal(r.err,null);
+   assert.equal(r.shapes.some(x=>[i,i+1].includes(x.i)&&/^(LONG|SHORT)/.test(x.text)),false);
+   assert.equal(r.labels.some(x=>[i,i+1].includes(x.barIndex)&&/^(LONG|SHORT)/.test(x.text)),false);
+   assert.deepEqual(Array.from(r.alertConds,x=>x.id),['12','13','19','20','24','25','29','30','38','39','93','94']);
+ }
 });
