@@ -1284,6 +1284,16 @@ def instrument_news_and_drawings(page):
         const r=cv.getBoundingClientRect();
         return [r.left+L.pw*.48,r.top+L.mainH*.45];
       },
+      cornerFixture:()=>{
+        const a=snapPoint({x:L.pw*.22,y:L.mainH*.28}),b=snapPoint({x:L.pw*.52,y:L.mainH*.58});
+        finishDraft({id:'fixture-four-corners',type:'rect',pts:[a,b],style:makeDrawStyle('rect'),locked:false,hidden:false});
+        return drawingHandles(drawingsOf().find(d=>d.id==='fixture-four-corners'),getDrawEnv());
+      },
+      cornerWidthBars:()=>{const o=drawingsOf().find(d=>d.id==='fixture-four-corners');return Math.abs(tToI(o.pts[1].t)-tToI(o.pts[0].t));},
+      cornerViewport:()=>{
+        const r=cv.getBoundingClientRect(),o=drawingsOf().find(d=>d.id==='fixture-four-corners');
+        return drawingHandles(o,getDrawEnv()).map(h=>[r.left+(L.ox||0)+h[0],r.top+h[1]]);
+      },
       lockedLinePoint:()=>{
         const r=cv.getBoundingClientRect();
         const x=L.pw*.52, y=scale.y(drawingsOf().find(d=>d.id===selectedDrawId).pts[0].p);
@@ -1445,6 +1455,24 @@ def floating_drawing_toolbar(browser, devices):
         assert page.evaluate(selected+".style.fill")
         click('[data-fm="back"]')
         page.wait_for_function("chartUiTest.drawingsOf()[0].id==='fixture-rect'")
+        handles=page.evaluate("chartUiTest.cornerFixture()")
+        assert len(handles)==4 and len({tuple(h) for h in handles})==4
+        assert page.evaluate('chartUiTest.cornerWidthBars()')==10
+        before=page.evaluate("chartUiTest.drawingsOf().find(d=>d.id==='fixture-four-corners').pts")
+        x,y=page.evaluate("chartUiTest.cornerViewport()[3]")
+        if mode=="desktop":
+            page.mouse.move(x,y); page.mouse.down(); page.mouse.move(x+35,y-20,steps=5); page.mouse.up()
+        else:
+            session=page.context.new_cdp_session(page)
+            session.send("Input.dispatchTouchEvent",{"type":"touchStart","touchPoints":[{"x":x,"y":y}]})
+            session.send("Input.dispatchTouchEvent",{"type":"touchMove","touchPoints":[{"x":x+20,"y":y-10}]})
+            session.send("Input.dispatchTouchEvent",{"type":"touchMove","touchPoints":[{"x":x+35,"y":y-20}]})
+            session.send("Input.dispatchTouchEvent",{"type":"touchEnd","touchPoints":[]})
+            session.detach()
+        after=page.evaluate("chartUiTest.drawingsOf().find(d=>d.id==='fixture-four-corners').pts")
+        assert len(after)==2 and [p['p'] for p in after]==[p['p'] for p in before]
+        assert max(p['t'] for p in after)>max(p['t'] for p in before)
+        click('[data-fd="del"]')
         page.reload(wait_until="domcontentloaded")
         assert page.evaluate("chartUiTest.drawingsOf().find(d=>d.id==='fixture-vline').locked")
         assert page.evaluate("chartUiTest.makeDrawStyle('hline').width")==5
