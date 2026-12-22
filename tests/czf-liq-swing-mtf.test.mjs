@@ -1,0 +1,79 @@
+import fs from 'node:fs';
+import vm from 'node:vm';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),cx=vm.createContext({performance,setTimeout});
+vm.runInContext(html.match(/<script id="pineEngineSource">([\s\S]*?)<\/script>/)[1],cx);
+const orig=cx.PINE_CATALOG.find(x=>x.id==='p_czf_liq').code;
+const U=3600000;
+const candles=(p,tf=60,st=Date.UTC(2026,9,1))=>p.map(([o,h,l,c,v=100],i)=>({o,h,l,c,v,t:st+i*tf*60000,closeTime:st+(i+1)*tf*60000,confirmed:true}));
+const opt={'Dönüş Etiketinde Yıldızlar':true,'4 Saat Kapanış Teyidi':true};
+const run=(bars,code=orig,inputs=opt,lastConfirmed=true,tf='60')=>{
+  const r=cx.PusulaPine.run(code,bars,{tf,sym:'BTCUSDT.P',compatV6:true,lastConfirmed,inputs});
+  assert.equal(r.err,null);
+  return r;
+};
+const fixture=orig.replace('bool anyBull = longSignal or extraLong or neckLong or engulfLong or wickLong or markAvLong or trendLong','bool anyBull = barstate.isconfirmed and volume > 100 && volume < 200').replace('bool anyBear = shortSignal or extraShort or neckShort or engulfShort or wickShort or markAvShort or trendShort','bool anyBear = barstate.isconfirmed and volume >= 200').replaceAll(' && ',' and ');
+const sig=r=>Array.from(r.labels).filter(l=>/^(LONG|SHORT)/.test(l.text)).map(l=>[l.barIndex,l.text]);
+const bars=candles([
+ ...Array.from({length:32},()=>[104,106,102,104]),
+ [103,104,100,102],[102,104,101,103],[103,105,102,104],[104,106,103,105],
+ [104,105,98,99],[99,102,97,101],[101,104,100,103,101],[103,105,102,104],
+ [104,106,103,105,101],[105,106,104,105],[105,106,103,104],[104,105,102,104],
+]);
+test('4H confirmation is added only at completed close without moving the first label, and counts once',()=>{
+ const soFar=bars.slice(0,39),atClose=bars.slice(0,40);
+ assert.deepEqual(sig(run(soFar,fixture)),[[38,'LONG']]);
+ assert.deepEqual(sig(run(atClose,fixture,opt,false)),[[38,'LONG']]);
+ const out=run(atClose,fixture);
+ assert.deepEqual(sig(out),[[38,'LONG|★']]);
+ const timing=out.plots.find(p=>p.title==='Long 4S kapanış teyidi').v;
+ assert.equal(timing[39],1);
+ assert.ok(timing.slice(0,39).every(Number.isNaN));
+ assert.deepEqual(sig(run(bars,fixture)),[[38,'LONG|★']]);
+ assert.deepEqual(sig(run(bars,fixture,{'Dönüş Etiketinde Yıldızlar':true})),[[38,'LONG']]);
+ const noMid=bars.filter((_,i)=>i!==37);
+ assert.equal(run(noMid,fixture).plots.find(p=>p.title==='Long 4S kapanış teyidi').v.some(x=>x===1),false);
+});
+test('short mirror and 30-minute boundaries are symmetric',()=>{
+ const refl=bars.map(b=>({...b,o:220-b.o,c:220-b.c,h:220-b.l,l:220-b.h,v:b.v===101?201:100}));
+ assert.deepEqual(sig(run(refl.slice(0,40),fixture)),[[38,'SHORT|★']]);
+ const half=bars.flatMap(b=>[{...b,c:b.o,v:100,closeTime:b.t+U/2},{...b,t:b.t+U/2}]);
+ const closed=run(half.slice(0,80),fixture,opt,true,'30');
+ assert.deepEqual(sig(closed),[[77,'LONG|★']]);
+ assert.deepEqual(sig(run(half.slice(0,80),fixture,opt,false,'30')),[[77,'LONG']]);
+});
+test('repeat on the same swing is grouped, separately confirmed pivot at the same price gets a new label',()=>{
+ const fresh=candles([
+ ...Array.from({length:27},()=>[104,106,102,104]),
+ [104,105,100,101],[101,103,98,101],[101,104,100,103],[103,105,102,104,101],
+ [104,105,103,104,101],[104,107,103,106],[106,108,105,107],
+ [107,107,103,104],[104,105,101,102],[102,104,98,101],[101,105,100,104],
+ [104,106,103,105,101],[105,107,104,106,101]
+ ]);
+ assert.deepEqual(sig(run(fresh,fixture,{'Dönüş Etiketinde Yıldızlar':true})),[[30,'LONG'],[38,'LONG']]);
+});
+test('trend breakout needs complete falling 4H structure, first breakout only arms, next close confirms',()=>{
+ const d=candles([
+ ...Array.from({length:24},()=>[121,125,120,121]),
+ [123,126,120,123],[119,121,115,119],[119,122,119,121],[120,121,119,120],
+ [120,123,118,121],[116,119,110,117],[117,121,115,118],[118,121,115,118],
+ [118,120,114,118],[112,116,105,113],[113,117,110,115],[115,117,110,114],
+ [114,126,113,124],[124,129,124,127]
+ ]);
+ const enabled={'Trend Değişimi · Kırılım ve Onay':true};
+ const trades=r=>Array.from(r.shapes).filter(l=>/ TD$/.test(l.text)).map(l=>[l.i,l.text]);
+ const armed=run(d.slice(0,-1),orig,enabled);
+ assert.deepEqual(trades(armed),[]);
+ assert.equal(armed.plots.find(p=>p.title==='Long trend kırılımı izlemede').v.at(-1),123);
+ assert.deepEqual(trades(run(d,orig,enabled)),[[37,'LONG TD']]);
+ assert.deepEqual(trades(run(d,orig,enabled,false)),[]);
+ assert.deepEqual(trades(run(d,orig,{})),[]);
+ assert.deepEqual(trades(run(d.filter((_,i)=>i!==27),orig,enabled)),[]);
+ const wick=d.map((b,i)=>i===36?{...b,c:123}:i===37?{...b,c:122,l:122}:b);
+ assert.deepEqual(trades(run(wick,orig,enabled)),[]);
+ const stopped=d.map((b,i)=>i===37?{...b,c:122,l:122}:b).concat([{...d[37],t:d[37].t+U,closeTime:d[37].closeTime+U}]);
+ assert.deepEqual(trades(run(stopped,orig,enabled)),[]);
+ const mirror=d.map(b=>({...b,o:250-b.o,c:250-b.c,h:250-b.l,l:250-b.h}));
+ assert.deepEqual(trades(run(mirror,orig,enabled)),[[37,'SHORT TD']]);
+});
