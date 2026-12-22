@@ -5,7 +5,7 @@ import test from 'node:test';
 const s=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8').match(/<script id="pineEngineSource">([\s\S]*?)<\/script>/)[1];
 const cx=vm.createContext({performance,setTimeout}); vm.runInContext(s,cx);
 const item=cx.PINE_CATALOG.find(x=>x.id==='p_czf_liq');
-assert.equal(item.name,'CZF-LIQ');
+assert.equal(item.name,'LIQ-CZF');
 const code=item.code;
 const vec=Array.from({length:34},()=>[100,110,90,100]);
 vec.push([99,105,97,101],[101,102,85,95],[95,96,84,94],[94,106,93,103],[103,106,101,105],[105,107,104,106],[106,109,105,108]);

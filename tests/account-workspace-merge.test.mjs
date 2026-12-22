@@ -66,3 +66,20 @@ test('merges phone test rows without editing a desktop position in the same symb
   const wrap=(...rows)=>({journal:rows});
   assert.deepEqual(merge(wrap(base,phone),wrap(base,closed),wrap(refreshed,phone)).value,wrap(refreshed,closed));
 });
+
+test('alarm history from both devices merges even for legacy rows without an id',()=>{
+ const old={sym:'BTCUSDT',title:'Eski',t:1};
+ const phone={eventId:'phone',sym:'BTCUSDT.P',t:2,notice:{sound:true}};
+ const web={eventId:'web',sym:'ETHUSDT.P',t:3,notice:{sound:true}};
+ const result=merge({alarmHistory:[old]},{alarmHistory:[phone,old]},{alarmHistory:[web,old]});
+ assert.deepEqual(result.value.alarmHistory,[web,phone,old]);
+ const same=merge({alarmHistory:[old]},{alarmHistory:[phone,old]},{alarmHistory:[{...phone,t:3,received:true},old]});
+ assert.equal(same.value.alarmHistory.length,2);assert.equal(same.value.alarmHistory[0].received,true);
+});
+test('simultaneous one-shot firing does not conflict or double the count',()=>{
+ const rule={id:'al_1',status:'active',trigger:'once',fireCount:0,notify:{sound:true}};
+ const fired=t=>({...rule,status:'done',fireCount:1,lastTriggeredAt:t});
+ const result=merge({alarms:[rule]},{alarms:[fired(1000)]},{alarms:[fired(1100)]});
+ assert.equal(result.value.alarms[0].status,'done');assert.equal(result.value.alarms[0].fireCount,1);
+ assert.equal(result.value.alarms[0].lastTriggeredAt,1100);
+});

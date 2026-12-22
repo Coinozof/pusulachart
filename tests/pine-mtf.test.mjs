@@ -288,7 +288,7 @@ test('CZF-VWAP-MTF preserves chart AVWAP and uses confirmed prices from the sele
   });
   const chart=pricesFor(4*hour);
   const id='p_czf_vwap_mtf', item=catalog.find(item=>item.id===id);
-  assert.equal(item.name,'CZF-VWAP-MTF');
+  assert.equal(item.name,'MTF-CZF');
   assert.equal(item.group,'priceaction');
   const key='VWAP · Üst Zaman Dilimi / Üst zaman dilimi';
   const requested=[];
@@ -339,7 +339,7 @@ test('CZF-VWAP-MTF preserves chart AVWAP and uses confirmed prices from the sele
 
 test('CZF-VWAP-FIB is a separate 21/55/89 study with no extra Fibonacci lines',()=>{
   const id='p_czf_vwap_fib', item=catalog.find(item=>item.id===id);
-  assert.equal(item.name,'CZF-VWAP-FIB');
+  assert.equal(item.name,'FIB-CZF');
   assert.equal(item.group,'priceaction');
   const chart=prices(420),inputs={'VWAP / Nubia: Always show':true};
   const fib=run(id,chart,{inputs});
