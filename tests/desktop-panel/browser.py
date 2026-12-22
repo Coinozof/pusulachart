@@ -36,7 +36,7 @@ def check_watch_header(page):
         assert rect["y"] == toolbar["y"] and rect["height"] == toolbar["height"], header
 
     panel = page.locator("#rightPanel")
-    tabs = page.locator("#wlMarkets button")
+    tabs = page.locator("#wlMarkets [data-watch-market]")
     settings = page.locator("#wlColsBtn")
     expect(tabs).to_have_text(["KRİPTO", "EMTİA", "ABD", "ASYA", "AVRUPA", "FOREX"])
     for width in (240, 265, 266, 340, 280):
@@ -50,20 +50,58 @@ def check_watch_header(page):
     assert columns.first.bounding_box()["height"] <= 19
     expect(columns.first).to_have_css("border-top-width", "0px")
 
-    for i, name in enumerate(["KRİPTO", "ALTIN", "DIŞ BORSA", "ASYA", "AVRUPA", "FOREX"]):
+    favorite = page.locator("#wlFavorites")
+    expect(favorite).to_have_accessible_name("Favoriler")
+    for i, name in enumerate(["EMTİA", "ABD", "ASYA", "AVRUPA", "FOREX"], 1):
         tabs.nth(i).click()
         expect(tabs.nth(i)).to_have_attribute("aria-pressed", "true")
-        expect(page.locator("#sideTitle-watch")).to_have_text(name)
+        expect(page.locator("#wlCategories [data-group]").first).to_have_text("Tümü")
+        expect(columns).to_have_count(0)
+        page.locator("#wlCategories [data-group]").nth(1).click()
+        expect(page.locator("#wlBody .pair-row").first).to_be_visible()
+
+    def serve_market(route):
+        rows = [dict(symbol=base+"USDT", baseAsset=base, quoteAsset="USDT", status="TRADING",
+                     underlyingSubType=["Crypto", "Test"], contractType="PERPETUAL")
+                for base in ("SOL", "LINK")]
+        if "get-products" in route.request.url:
+            data = {"data": [dict(s=row["symbol"], st="TRADING", b=row["baseAsset"], q="USDT", tags=[tag])
+                             for row, tag in zip(rows, ("Solana", "RWA"))]}
+        else:
+            data = {"symbols": rows}
+        route.fulfill(json=data, headers={"Access-Control-Allow-Origin": "*"})
+
+    page.route("**/exchangeInfo*", serve_market)
+    page.route("**/get-products*", serve_market)
+    tabs.first.click()
+    expect(page.locator("#wlDD button")).to_have_text(["Spot", "Vadeli"])
+    page.click('[data-watch-action="spot"]')
+    groups = page.locator("#wlCategories [data-group]")
+    expect(groups).to_have_count(18)
+    symbols = page.locator("#wlBody .pair-row")
+    expect(symbols).to_have_attribute("data-wsym", "SOLUSDT")
+    groups.filter(has_text="RWA").click()
+    expect(symbols).to_have_attribute("data-wsym", "LINKUSDT")
+    favorite.click()
+    page.click('[data-watch-action="save-group"]')
+    expect(page.locator("#sideTitle-watch")).to_have_text("Spot · RWA")
     page.reload()
-    tabs.nth(3).click()
+    expect(symbols).to_have_attribute("data-wsym", "LINKUSDT")
+    tabs.first.click()
+    page.click('[data-watch-action="futures"]')
+    groups.filter(has_text="Test").click()
+    expect(symbols).to_have_count(2)
+    expect(symbols.first).to_have_attribute("data-wsym", "LINKUSDT.P")
     settings.click()
     expect(page.locator("#wlDD [data-column-row]").first).to_be_visible()
     page.click('[data-watch-menu="lists"]')
     choices = page.locator('#wlDD [data-watch-action="pick"]')
-    expect(choices.filter(has_text="ASYA")).to_have_count(1)
+    expect(choices.filter(has_text="ASYA")).to_have_count(0)
     choices.filter(has_text="BIST").click()
     expect(page.locator("#sideTitle-watch")).to_have_text("BIST")
-    tabs.first.click()
+    expect(page.locator("#wlCategories")).to_be_hidden()
+    expect(columns.first).to_be_visible()
+
 
 
 def test_side_workspaces(page):
