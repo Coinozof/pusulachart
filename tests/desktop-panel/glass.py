@@ -45,11 +45,13 @@ def check_glass(page):
             assert palette["chart"] == ("#000000" if kind == "smoke" else "#101114")
             accent = palette["accent"]
             accents.add(accent)
+            expect(page.locator('[data-studio-color="highlight"]')).to_have_value(accent.lower())
+            rgb = ", ".join(str(v) for v in bytes.fromhex(accent[1:]))
+            expect(page.locator("#replayBtn .icon-trace")).to_have_css("stroke", f"rgb({rgb})")
             ratios.extend(contrast(palette[a], palette[b]) for a,b in (
                 ("accent", "accent-ink"), ("accent", "panel"), ("fg", "panel"), ("muted", "panel")))
             for selector in ("#btnWatch", "#tfs .on", "#chartSetDone"):
                 el = page.locator(selector).first
-                rgb = ", ".join(str(v) for v in bytes.fromhex(accent[1:]))
                 expect(el).to_have_css("background-color", f"rgb({rgb})")
                 assert el.evaluate("e=>parseFloat(getComputedStyle(e).borderRadius)>=14")
             for selector in ("#rightPanel", "#chartSetModal"):
@@ -69,6 +71,7 @@ def check_glass(page):
 
     page.set_viewport_size({"width": 390, "height": 844})
     expect(root).not_to_have_attribute("data-pc-liquid", "")
+    expect(page.locator("#replayBtn .icon-trace")).to_be_hidden()
     for kind in ("smoke", "clear"):
         for key, original in PHONE_COLORS.items():
             page.evaluate("name=>applyTheme(name,false)", f"glass-{kind}-{key}")
@@ -95,9 +98,16 @@ def check_palette(page):
         assert values == list(palette.values()), values
         expect(page.locator("#tfs .on").first).to_have_css("background-color", "rgb(146, 136, 251)")
         expect(page.locator('#drawTools [data-ltg="lines"] circle').first).to_have_css("stroke", "rgb(255, 204, 52)")
-        for button in ("#replayBtn", "#btnWatch", "#tfs .on"):
-            mark = page.locator(button).first.evaluate("e=>getComputedStyle(e,'::before').backgroundColor")
-            assert mark == "rgb(255, 204, 52)", (button, mark)
+        mark = "rgb(255, 204, 52)"
+        for selector in ("#replayBtn .icon-trace", "#topAlarmBtn [data-icon-accent]", "#btnWatch [data-icon-accent]",
+                         "#drawTools [data-ltg=text] [data-icon-accent]", "#chartSetTabs [data-cstab=themes] [data-icon-accent]",
+                         "#workspaceRail [data-rtab=radar] [data-icon-accent]", "#ctypeBtn [data-icon-accent]"):
+            expect(page.locator(selector).first).to_have_css("stroke", mark)
+        expect(page.locator("#replayBtn .icon-trace")).to_have_attribute("d", "M11 19 2 12 11 5")
+        expect(page.locator("#replayBtn polygon").last).not_to_have_css("stroke", mark)
+        for button in ("#replayBtn", "#btnWatch", "#tfs .on", "#chartSetDone"):
+            content = page.locator(button).first.evaluate("e=>getComputedStyle(e,'::before').content")
+            assert content == "none", (button, content)
 
     page.evaluate("openChartSetModal('themes')")
     page.click('[data-theme-pick="glass-smoke-lime"]')
@@ -109,8 +119,13 @@ def check_palette(page):
         page.set_viewport_size({"width": width, "height": 768})
         assert page.locator(".chip-name").evaluate_all("""labels=>labels.every(label=>
             label.offsetHeight<=15 && label.offsetWidth<=label.parentElement.clientWidth-16)""")
+    page.click('[data-studio-select="highlight"]')
+    page.locator("#settingsColorPalette .color-hex").fill(palette["highlight"])
+    page.click("#settingsColorPalette .color-add")
+    expect(page.locator(".chip-sample .sample-icon path").first).to_have_css("stroke", "rgb(255, 204, 52)")
     for key, color in palette.items():
-        page.locator(f'[data-studio-color="{key}"]').fill(color)
+        if key != "highlight":
+            page.locator(f'[data-studio-color="{key}"]').fill(color)
     verify()
     expect(page.locator("#symq")).to_have_css("background-color", "rgb(50, 49, 70)")
     page.click("#chartSetDone")
@@ -155,7 +170,7 @@ def check_palette(page):
     page.set_viewport_size({"width": 390, "height": 844})
     page.evaluate("openChartSetModal('themes')")
     expect(page.locator("[data-studio-color]")).to_have_count(5)
-    print("PASS independent desktop palette, marks, candle sync, save, copy, edit, cancel and mobile settings")
+    print("PASS independent desktop palette, icon strokes, candle sync, save, copy, edit, cancel and mobile settings")
 
 
 if __name__ == "__main__":
