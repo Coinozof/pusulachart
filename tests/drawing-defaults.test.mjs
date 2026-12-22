@@ -30,4 +30,5 @@ test('only successful confirm saves automatic defaults; remote in-place updates 
  const cancel=html.slice(html.indexOf("$('#drawSetClose').onclick ="),html.indexOf('renderLeftTools();',html.indexOf("$('#drawSetClose').onclick =")));
  assert.ok(!cancel.includes('rememberDrawingDefaults'));
  assert.match(html,/const remoteChartFields=new Set\([\s\S]*?'savedDrawDef'/);
+ assert.match(html,/savedDrawDef: \{\}, drawTemplates: \{\}, _noFillDefV1: false/); // restore the migration marker instead of clearing fill after reload
 });
