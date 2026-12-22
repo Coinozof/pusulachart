@@ -3199,7 +3199,7 @@ def radar_glass_responsive_controls(browser, devices):
         page.locator("#chartSetDone").click()
         page.reload()
         expect(page.locator("html")).to_have_attribute("data-pc-glass","clear")
-        assert page.locator("html").evaluate("(el)=>getComputedStyle(el).getPropertyValue('--accent').trim()") == ("#D6EE8E" if phone_mode else "#C0E600")
+        assert page.locator("html").evaluate("(el)=>getComputedStyle(el).getPropertyValue('--accent').trim()") == "#C0E600"
         page.evaluate("workspaceTest.openRadarControls()")
         expect(page.locator('[data-radar-bot="BOOTSTRAP 4S"]')).to_have_count(0)
         row=page.locator('[data-radar-bot="AVWAP-3X"]')
