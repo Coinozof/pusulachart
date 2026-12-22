@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612221009">
+<meta name="pusula-release" content="202612221515">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -27419,7 +27419,7 @@ window.addEventListener('resize',hideWatchPairHint);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)hideWatchPairHint();});
 
 let wlDrag = null;
-/* BEGIN watchlist trade stream: display only, never updates T or alarms */
+/* BEGIN watchlist trade stream: display and validated local price alarms; never updates T */
 const watchTradeSources=Object.freeze({
  bn:['wss://data-stream.binance.vision/stream','trade',0],
  bnf:['wss://fstream.binance.com/market/stream','aggTrade',1],
@@ -27427,11 +27427,21 @@ const watchTradeSources=Object.freeze({
 });
 const watchTradeConnections=new Map(),watchTradeTicks=new Map(),watchTradeElements=new Map();
 const watchTradeDirty=new Set(),watchTradeMaxAge=30_000;
+const watchAlarmTargets=new Map();
 let watchTradeFrame=0;
 function watchTradeKey(m){return m.src+':'+m.id;}
 function watchTradeVisible(){
  return !document.hidden&&!state.paused&&state.sideOpen&&state.sideTab==='watch'&&
    !$('#rightPanel').classList.contains('hidden')&&!$('#card-watch').classList.contains('hidden');
+}
+function watchAlarmSymbols(){
+ return new Set((state.alarms||[]).filter(a=>a.status==='active'&&!a.sharedGroup&&a.src==='price'&&!a.indicatorMonitor&&a.trigger!=='bar_close'&&(a.openEnded||!a.expiresAt||a.expiresAt>Date.now())).map(a=>a.sym));
+}
+function watchTradeNeeded(){return !document.hidden&&!state.paused&&(watchTradeVisible()||watchAlarmSymbols().size>0);}
+function currentAlarmTrade(m){
+ if(!m)return null;
+ const tick=watchTradeTicks.get(watchTradeKey(m)), group=watchTradeConnections.get(m.src);
+ return group?.socket?.readyState===1&&tick&&Date.now()-tick.at<=10000?tick:null;
 }
 function decodeWatchTrade(raw,source,ids,now=Date.now()){
  const spec=watchTradeSources[source];
@@ -27476,14 +27486,14 @@ function paintWatchTrades(){
  watchTradeDirty.clear();
 }
 function connectWatchTrades(source,group){
- if(watchTradeConnections.get(source)!==group||!watchTradeVisible())return;
+ if(watchTradeConnections.get(source)!==group||!watchTradeNeeded())return;
  const [url,type]=watchTradeSources[source];
  const streams=[...group.ids].map(id=>encodeURIComponent(id.toLowerCase())+'@'+type).join('/');
  const retry=()=>{
    if(watchTradeConnections.get(source)!==group)return;
    clearTimeout(group.timeout);group.socket=null;
    for(const id of group.ids)watchTradeTicks.delete(source+':'+id);
-   if(watchTradeVisible()){
+   if(watchTradeNeeded()){
      const wait=Math.min(30_000,2500*2**Math.min(group.failures++,4));
      group.retry=setTimeout(()=>connectWatchTrades(source,group),wait);
    }
@@ -27495,18 +27505,24 @@ function connectWatchTrades(source,group){
  socket.onerror=()=>socket.close();
  socket.onclose=()=>{if(group.socket===socket)retry();};
  socket.onmessage=({data})=>{
-   if(group.socket!==socket||watchTradeConnections.get(source)!==group||!watchTradeVisible())return;
+   if(group.socket!==socket||watchTradeConnections.get(source)!==group||document.hidden||state.paused)return;
    const tick=decodeWatchTrade(data,source,group.ids);
    if(!tick)return;
    const key=source+':'+tick.id, prev=watchTradeTicks.get(key);
    if(prev&&(tick.seq<=prev.seq||tick.at<prev.at))return;
    group.failures=0;watchTradeTicks.set(key,tick);watchTradeDirty.add(key);
+   if(Date.now()-tick.at<=10000&&!replay.active){
+     // Match resolved symbols to the exact venue, not a similarly named spot pair.
+     for(const sym of watchAlarmTargets.get(key)||[]){
+       checkPriceAlarms(sym,prev?.price,tick.price,'trade',true);
+     }
+   }
    if(!watchTradeFrame)watchTradeFrame=requestAnimationFrame(paintWatchTrades);
  };
 }
 function syncWatchTradeStreams(){
  const groups=new Map();
- watchTradeElements.clear();
+ watchTradeElements.clear();watchAlarmTargets.clear();
  if(watchTradeVisible()){
    const rendered=new Set();
    for(const row of watchRows.querySelectorAll('[data-wsym]')){
@@ -27523,6 +27539,17 @@ function syncWatchTradeStreams(){
      if(!groups.has(m.src))groups.set(m.src,new Set());
      const ids=groups.get(m.src);
      if(!ids.has(m.id)){ids.add(m.id);if(--slots===0)break;}
+   }
+ }
+ if(!document.hidden&&!state.paused){
+   for(const sym of watchAlarmSymbols()){
+     const m=resolveSym(sym);
+     if(!m||!Object.hasOwn(watchTradeSources,m.src)||!m.id)continue;
+     const key=watchTradeKey(m);
+     if(!watchAlarmTargets.has(key))watchAlarmTargets.set(key,new Set());
+     watchAlarmTargets.get(key).add(m.s);
+     if(!groups.has(m.src))groups.set(m.src,new Set());
+     groups.get(m.src).add(m.id);
    }
  }
  for(const [source,group] of watchTradeConnections){
@@ -28758,8 +28785,9 @@ function calcDefaultAlarmExpiry(now = Date.now()) {
   return { openEnded: false, expiresAt: d.getTime(), validity: v };
 }
 function getDefaultAlarmTrigger(src = 'price') {
-  const def = state.alarmDefaults?.trigger;
-  if (def && ['once','bar','close','every'].includes(def)) {
+  const configured=state.alarmDefaults?.trigger;
+  const def=configured==='close'?'bar_close':configured;
+  if (def && ['once','bar','bar_close','minute','every'].includes(def)) {
     return (src !== 'price' && def === 'every') ? 'bar' : def;
   }
   const bucket = state.alarmDefaults?.[isPineEventSrc(src) ? 'event' : String(src).startsWith('drawing:') ? 'drawing' : 'series'];
@@ -28782,7 +28810,7 @@ function commitTvAlarm(alarm,editId = null,remember = false) {
   const previous = state.alarms[index], previousDefaults = state.alarmDefaults;
   if (previous?.sharedGroup || (!previous && sharedGroup && toSharedRule(alarm)))
     return sharedChange(previous,alarm);
-  if (localPineAlarm(alarm)) alarm.monitorFrom=Date.now();
+  if (localPineAlarm(alarm)||priceCloseMonitor(alarm)) alarm.monitorFrom=Date.now();
   if (previous) {
     alarm.createdAt = previous.createdAt;
     alarm.fireCount = previous.fireCount;
@@ -28808,6 +28836,12 @@ function commitTvAlarm(alarm,editId = null,remember = false) {
   alarmPrevVal.delete(alarm.id);
   alarmLastBarTs.delete(alarm.id);
   priceAlarmPrevTick.delete(alarm.id);
+  if(alarm.src==='price'&&!alarm.indicatorMonitor&&!priceCloseMonitor(alarm)){
+    const tick=currentAlarmTrade(resolveSym(alarm.sym)), quote=T[alarm.sym], now=Date.now();
+    if(tick)priceAlarmPrevTick.set(alarm.id,{v:tick.price,t:now,source:'trade'});
+    else if(quote?.live&&Number.isFinite(quote.price)&&now-quote.ts<=10000)priceAlarmPrevTick.set(alarm.id,{v:quote.price,t:now,source:'quote'});
+  }
+  syncWatchTradeStreams();
   renderAlarms(); sched();
   return true;
 }
@@ -28884,7 +28918,11 @@ function playAlarmSound(tone = alarmToneDefault, durSec = alarmDurationDefault, 
     const Context = window.AudioContext || window.webkitAudioContext;
     if (!Context) return;
     if (!tvaAudioCtx) tvaAudioCtx = new Context();
-    if (tvaAudioCtx.state !== 'running') tvaAudioCtx.resume().catch(() => {});
+    if(tvaAudioCtx.state!=='running'){
+      const ctx=tvaAudioCtx, started=Date.now();
+      void ctx.resume().then(()=>{if(ctx===tvaAudioCtx&&ctx.state==='running'&&Date.now()-started<5000)playAlarmSound(tone,durSec,force);}).catch(()=>{});
+      return;
+    }
     const channel = tone === 'calendar' ? 'calendar' : 'alarm';
     for (const source of playingAlarmSources[channel]) { try { source.stop(); } catch (_) {} }
     playingAlarmSources[channel] = [];
@@ -29548,17 +29586,22 @@ function checkChartIndicatorAlarms() {
   runIndicatorAlarms(curSym,curTf,bars);
 }
 
-function checkPriceAlarms(s, prevTick, curTick) {
+function priceCloseMonitor(a) {return a.src==='price'&&a.trigger==='bar_close';}
+function checkPriceAlarms(s, prevTick, curTick, sampleSource='quote', onlyPrice=false) {
   if (replay.active || state.paused || !Number.isFinite(curTick) || curTick <= 0) return;
-  if (s === curSym.s && (isLoading || !marketFeedOnline)) return;
+  if (sampleSource!=='trade' && s === curSym.s && (isLoading || !marketFeedOnline)) return;
   const now = Date.now();
   const barArr = (s === curSym.s && bars.length) ? bars : (barsCache.get(s + '_' + curTf.k) || null);
   const lastBarTs = barArr && barArr.length ? barArr[barArr.length-1].t : Math.floor(now / curTf.ms) * curTf.ms;
   state.alarms.forEach(a => {
-    if (a.indicatorMonitor || localPineAlarm(a) || a.sym !== s || a.status !== 'active' || serverMonitorsAlarm(a)) return;
+    if (a.indicatorMonitor || localPineAlarm(a) || priceCloseMonitor(a) || a.sym !== s || a.status !== 'active' || serverMonitorsAlarm(a)) return;
+    if (onlyPrice && a.src!=='price') return;
+    if (a.src==='price' && sampleSource!=='trade' && currentAlarmTrade(resolveSym(s))) return;
     if (!a.openEnded && a.expiresAt && now > a.expiresAt) { a.status = 'done'; saveState(); renderAlarms(); return; }
     if (a.trigger === 'minute' && a.lastTriggeredAt && (now - a.lastTriggeredAt) < 60000) return;
-    if (a.trigger === 'bar' && a.lastBarFired === lastBarTs) return;
+    const alarmFrame=ALL_TFS.find(f=>f.k===(a.tf||curTf.k))||curTf;
+    const alarmBarTs=a.src==='price'&&alarmFrame.k!==curTf.k ? Math.floor(now/alarmFrame.ms)*alarmFrame.ms : lastBarTs;
+    if (a.trigger === 'bar' && a.lastBarFired === alarmBarTs) return;
     if (a.trigger === 'bar_close') {
       const prevSeenTs = alarmLastBarTs.get(a.id);
       alarmLastBarTs.set(a.id, lastBarTs);
@@ -29647,10 +29690,11 @@ function checkPriceAlarms(s, prevTick, curTick) {
     let prevV;
     if (a.src === 'price') {
       const prevRec = priceAlarmPrevTick.get(a.id);
-      priceAlarmPrevTick.set(a.id, { v: curV, t: now });
+      priceAlarmPrevTick.set(a.id, { v: curV, t: now, source:sampleSource });
       // First live tick after creation/reload or stale gap (>25s tab sleep/reconnect): seed baseline only, never false-fire
-      if (!prevRec || !Number.isFinite(prevRec.v) || (now - prevRec.t) > 25000) return;
+      if (!prevRec || !Number.isFinite(prevRec.v) || (now - prevRec.t) > 25000 || (prevRec.source||'quote')!==sampleSource) return;
       prevV = prevRec.v;
+      if(curV===prevV&&a.trigger==='every')return;
     } else {
       const prevRaw = alarmPrevVal.get(a.id);
       prevV = Number.isFinite(prevRaw) ? prevRaw : curV;
@@ -29664,7 +29708,7 @@ function checkPriceAlarms(s, prevTick, curTick) {
       if (tgt == null || !isFinite(tgt)) return;
     }
     // Sanity check for feed-resync jumps on price crossing alarms: reject >1.5% single-tick jump when current price isn't even near target (>0.5% away)
-    if (a.src === 'price' && Number.isFinite(tgt) && tgt > 0 && prevV > 0 &&
+    if (a.src === 'price' && sampleSource!=='trade' && Number.isFinite(tgt) && tgt > 0 && prevV > 0 &&
         (a.op === 'crossing' || a.op === 'crossing_up' || a.op === 'crossing_down')) {
       const tickJumpPct = Math.abs(curV - prevV) / prevV;
       const distToTgtPct = Math.abs(curV - tgt) / tgt;
@@ -29697,7 +29741,7 @@ function checkPriceAlarms(s, prevTick, curTick) {
         break;
       }
     }
-    if (hit) { a.lastBarFired = lastBarTs; fireTvAlarm(a, curV); }
+    if (hit) { a.lastBarFired = alarmBarTs; fireTvAlarm(a, curV, a.src==='price'?{deliveryPrice:curV}:null); }
   });
 }
 
@@ -30343,7 +30387,7 @@ function runIndicatorAlarms(symbol,frame,rows) {
   };
   for (const alarm of state.alarms) {
     const pine=localPineAlarm(alarm);
-    if (alarm.sharedGroup || (!alarm.indicatorMonitor && !pine) || alarm.sym!==symbol.s ||
+    if (alarm.sharedGroup || (!alarm.indicatorMonitor && !pine && !priceCloseMonitor(alarm)) || serverMonitorsAlarm(alarm) || alarm.sym!==symbol.s ||
       (alarm.tf || curTf.k)!==frame.k || alarm.status!=='active') continue;
     if (!alarm.openEnded && alarm.expiresAt && now>alarm.expiresAt) {alarm.status='done';saveState();renderAlarms();continue;}
     if (alarm.trigger==='minute' && now-(alarm.lastTriggeredAt||0)<60000) continue;
@@ -30352,7 +30396,7 @@ function runIndicatorAlarms(symbol,frame,rows) {
     const closeOnly=alarm.trigger==='bar_close' || (pine && event && alarmPineInstance(uid)?.id===FLOW_TREND_ID);
     const checkClosingCall=pine && (kind==='pine_al'||kind==='pine_sig'||kind.startsWith('pine_ord'));
     const candidates=closeOnly?[confirmed]:checkClosingCall&&confirmed>=0&&confirmed<latest?[confirmed,latest]:[latest];
-    const armedAt=pine?Math.max(pineAlarmResumeAt,alarm.monitorFrom||alarm.createdAt||0):(alarm.createdAt||0);
+    const armedAt=(pine||priceCloseMonitor(alarm))?Math.max(pineAlarmResumeAt,alarm.monitorFrom||alarm.createdAt||0):(alarm.createdAt||0);
     for (const index of candidates) {
       const bar=rows[index], closing=index===confirmed;
       if (!bar) continue;
@@ -30363,8 +30407,8 @@ function runIndicatorAlarms(symbol,frame,rows) {
       if (!hit) continue;
       alarm.lastBarFired=bar.t;
       const price=hit.price ?? bar.c;
-      const eventKey=pine&&oncePerBar?{eventId:['local-pine',alarm.id,alarm.monitorFrom||alarm.createdAt,bar.t].join(':')}:null;
-      const eventTime=closing&&pine?end:undefined;
+      const eventKey=(pine||priceCloseMonitor(alarm))&&oncePerBar?{eventId:[pine?'local-pine':'local-price-close',alarm.id,alarm.monitorFrom||alarm.createdAt,bar.t].join(':')}:null;
+      const eventTime=closing&&(pine||priceCloseMonitor(alarm))?end:undefined;
       fireTvAlarm(alarm,price,{...hit,...eventKey,eventTime,deliveryPrice:price},bar);
       if (alarm.trigger==='once'||alarm.trigger==='minute') break;
     }
@@ -30375,7 +30419,7 @@ async function pollIndicatorAlarms() {
   if (replay.active || state.paused) return;
   const groups=new Map();
   for (const alarm of state.alarms) {
-    if (alarm.sharedGroup || (!alarm.indicatorMonitor && !localPineAlarm(alarm)) || alarm.status!=='active') continue;
+    if (alarm.sharedGroup || (!alarm.indicatorMonitor && !localPineAlarm(alarm) && !priceCloseMonitor(alarm)) || serverMonitorsAlarm(alarm) || alarm.status!=='active') continue;
     const symbol=resolveSym(alarm.sym), frame=ALL_TFS.find(entry=>entry.k===(alarm.tf||curTf.k));
     if (symbol && frame) groups.set(symbol.s+'|'+frame.k,{symbol,frame});
   }
@@ -31009,7 +31053,7 @@ $('#tvaSaveBtn').onclick = async () => {
   if (obj.aiMonitor && typeof window.pcOnAiAlarmSaved === 'function') {
     window.pcOnAiAlarmSaved(obj, tvaAiRadarCtx);
   }
-  if (obj.indicatorMonitor || localPineAlarm(obj)) void pollIndicatorAlarms();
+  if (obj.indicatorMonitor || localPineAlarm(obj)||priceCloseMonitor(obj)) void pollIndicatorAlarms();
   closeAlarmEditor();
   if (isShared) return;
   toast(editAlarmId ? '⏰ Alarm güncellendi.' : `⏰ Alarm oluşturuldu: ${obj.name}`);
@@ -48388,8 +48432,8 @@ function setPrice(s, price, open, allowAlarm = true) {
     t.pc = pct; t.pct = pct; t.chg = pct;
   }
   t.live = true; t.ts = Date.now();
-  if (allowAlarm && was && prev !== price) checkPriceAlarms(s, prev, price);
-  else if (!allowAlarm && typeof resetPriceAlarmBaselineForSym === 'function') resetPriceAlarmBaselineForSym(s);
+  if (allowAlarm && was) checkPriceAlarms(s, prev, price,'quote',prev===price);
+  else if (!allowAlarm && !currentAlarmTrade(resolveSym(s))) resetPriceAlarmBaselineForSym(s);
 }
 const FULL_HISTORY_LIMIT = Number.MAX_SAFE_INTEGER;
 const HISTORY_PAGE_SIZE = 1000;
@@ -48682,7 +48726,7 @@ function setMarketProvenance(series) {
   marketProvenance = series?.provenance || null;
   marketReceivedAt = series?.receivedAt || 0;
 }
-function updateMarketQuote(symbol,series) {
+function updateMarketQuote(symbol,series,allowAlarm=false) {
   const rows = series.bars;
   const previous = series.prevClose > 0 ? series.prevClose : rows.at(-2)?.c || rows.at(-1).o;
   const price = series.price > 0 ? series.price : rows.at(-1).c;
@@ -48692,7 +48736,7 @@ function updateMarketQuote(symbol,series) {
   const u3Bar = getUtc3OpenFromBars(rows);
   if (u3Bar && u3Bar.open > 0 && u3Bar.exact) setUtc3RefOpen(symbol.s, u3Bar.open, u3Bar.dayStartMs, true);
   else ensureUtc3OpenForSymbol(symbol);
-  setPrice(symbol.s,price,u3Bar?.open > 0 ? u3Bar.open : previous,false);
+  setPrice(symbol.s,price,u3Bar?.open > 0 ? u3Bar.open : previous,allowAlarm);
 }
 
 function requestOlderHistory(force=false) {
@@ -48884,7 +48928,7 @@ function startPoll() {
         setMarketProvenance(stored);
         marketIntervalMismatch = false;
         rememberMarketSeries(symbol,timeframe,stored);
-        updateMarketQuote(symbol,requestedLast ? {feed,bars} : series);
+        updateMarketQuote(symbol,requestedLast ? {feed,bars} : series,!recovery&&feed===series.feed&&first!==undefined);
       }
       if (first === undefined) fillRisk(true);
       updateLiveUI();
@@ -48957,7 +49001,7 @@ function startPoll() {
     }
     if(!currentPoll()||Date.now()-lastFuturesQuotes<18000)return;
     const groups=new Map();
-    for(const key of new Set(state.favLists.flatMap(list=>list.pairs))){
+    for(const key of new Set([...state.favLists.flatMap(list=>list.pairs),...watchAlarmSymbols()])){
       const market=resolveSym(key);
       if(!isBinanceFuture(market)||market.s===symbol.s)continue;
       if(!groups.has(market.src))groups.set(market.src,new Map());
@@ -50511,8 +50555,9 @@ function unlockAlarmAudio() {
     if (tvaAudioCtx.state !== 'running') tvaAudioCtx.resume().catch(() => {});
   } catch (_) {}
 }
-window.addEventListener('pointerup', unlockAlarmAudio, {passive:true});
-window.addEventListener('keydown', unlockAlarmAudio, {passive:true});
+for(const type of ['pointerdown','pointerup','touchend','click','keydown'])
+  window.addEventListener(type,unlockAlarmAudio,{passive:true,capture:true});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)unlockAlarmAudio();});
 
 /* Web Push is optional. The standalone HTML keeps local alarm delivery. */
 const pushStatus = $('#pushStatus');
@@ -51425,7 +51470,7 @@ setInterval(() => {
   updateQuote(); updateLiveUI(); syncSpotTaker();
   updateTradeJournal();
   if (state.sideOpen && state.sideTab === 'watch' && !$('#rightPanel').classList.contains('hidden')) renderWatchlist();
-  else if(watchTradeConnections.size)syncWatchTradeStreams();
+  else if(watchTradeConnections.size||watchAlarmSymbols().size)syncWatchTradeStreams();
   if (!$('#dock').classList.contains('collapsed') && ['scan','position'].includes(dockTab())) renderDock();
 }, 1000);
 setInterval(() => { updateTopSessionDot(); checkCalAlerts(); }, 15000);
