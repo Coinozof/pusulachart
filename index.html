@@ -6166,6 +6166,184 @@ html[data-pc-neutral="frost"] #chartSetModal #chartSetTabs button:is(.active,.on
   #sideWorkspace #bt-result :is(#bt-trades,#bt-stats) {flex:none!important;max-width:100%}
 }
 </style>
+<style id="desktopLiquidGlass">
+/* The twelve color presets opt into this material on desktop only. */
+html[data-pc-liquid] {
+  --lens-edge:#ffffff24;
+  --lens-rim:inset 0 1px 0 #ffffff21,inset 0 -1px 0 #0004,0 2px 5px #0003;
+  --lens-control:linear-gradient(168deg,#ffffff10,transparent 58%,#ffffff04),color-mix(in srgb,var(--btn-bg) 65%,var(--bg));
+  --lens-hover:linear-gradient(155deg,#ffffff15,transparent 70%),var(--btn-hover);
+  --lens-tint:color-mix(in srgb,var(--accent) 17%,var(--panel));
+  --lens-text:color-mix(in srgb,var(--accent) 61%,#fff);
+  --lens-active:linear-gradient(165deg,#ffffff3d,transparent 65%),var(--accent);
+  --lens-card:linear-gradient(155deg,#ffffff08,transparent 68%),color-mix(in srgb,var(--panel) 95%,var(--fg));
+  --lens-sheen:radial-gradient(ellipse at 0 0,#ffffff12,transparent 62%);
+  --lens-depth:inset 0 1px #ffffff32,inset 0 -1px #ffffff08,0 18px 54px #0008;
+  --lens-blur:blur(22px) saturate(140%);
+  --pc-glass-edge:var(--lens-edge);
+  --pc-glass-depth:var(--lens-depth);
+  --pc-glass-control:var(--lens-control);
+  --pc-glass-card:var(--lens-card);
+  --pc-glass-chrome:linear-gradient(170deg,#ffffff06,transparent 62%),var(--bg);
+  --pc-glass-ambient:var(--lens-sheen),color-mix(in srgb,var(--panel) 93%,transparent);
+  accent-color:var(--accent);
+}
+html[data-pc-liquid][data-pc-glass=clear] {
+  --lens-edge:#ffffff38;
+  --lens-rim:inset 0 1px 0 #ffffff49,inset 0 -1px 0 #ffffff0d,0 2px 6px #0004;
+  --lens-control:linear-gradient(152deg,#ffffff25,#ffffff06 49%,#0001 85%,#ffffff14),color-mix(in srgb,var(--btn-bg) 72%,transparent);
+  --lens-card:linear-gradient(158deg,#ffffff15,#ffffff04 64%,#ffffff08),color-mix(in srgb,var(--panel) 66%,transparent);
+  --lens-sheen:radial-gradient(ellipse at 5% -15%,color-mix(in srgb,var(--accent) 21%,transparent),transparent 60%),linear-gradient(132deg,#ffffff12,transparent 56%,#ffffff08);
+  --lens-depth:inset 0 1px 0 #ffffff59,inset 0 -1px 0 #ffffff1f,0 20px 65px #0009;
+  --pc-glass-chrome:var(--lens-sheen),color-mix(in srgb,var(--panel) 82%,transparent);
+  --pc-glass-ambient:var(--lens-sheen),color-mix(in srgb,var(--panel) 74%,transparent);
+}
+/* Let the selected palette reach menus that otherwise use a fixed blue-green scheme. */
+html[data-pc-liquid] :is(#rightPanel:not(.hidden),#dock:not(.collapsed) .dockbody,dialog,.modal,.pop,.draw-flyout,.alert-pop,.indicator-style-popover,.ctx-menu,.float-dbar,.ord-kasa-menu,.soc-all-menu,#pcSearchModal,#wlDD,#wlDeletePopup,#wlRankInfo) {
+  --panel:inherit;--panel2:inherit;--panel3:inherit;--fg:inherit;--muted:inherit;--line:inherit;
+  --accent:inherit;--accent-ink:inherit;--hover:inherit;--sel:inherit;
+  --pm-glass:var(--pc-glass-ambient);--pm-button:var(--lens-control);--pm-edge:var(--lens-edge);--pm-accent:var(--accent);
+  color:var(--fg);background:var(--pc-glass-ambient);border-color:var(--lens-edge);
+}
+html[data-pc-liquid] :is(dialog,.modal,.pop,.ctx-menu,.draw-flyout,.alert-pop,.indicator-style-popover,.float-dbar,#pcSearchModal,#wlDD,#wlDeletePopup,#wlRankInfo) {
+  border-radius:20px;box-shadow:var(--lens-depth);
+  -webkit-backdrop-filter:var(--lens-blur);backdrop-filter:var(--lens-blur);
+}
+html[data-pc-liquid] :is(dialog,.modal)::backdrop {background:#0006}
+html[data-pc-liquid] :is(header.top,#workspaceRail,#drawTools,.corner-actions,#scaleCorner) {
+  background:var(--pc-glass-chrome)!important;border-color:var(--lens-edge);
+}
+html[data-pc-liquid] :is(header.top,#workspaceRail,#drawTools,.corner-actions) {
+  -webkit-backdrop-filter:var(--lens-blur);backdrop-filter:var(--lens-blur)
+}
+/* Keep the desktop button states together, above the legacy !important button rules. */
+@layer liquid-controls {
+  html[data-pc-liquid] :where(header.top button:not(#chartBrand),#symq,#workspaceRail button,#drawTools button,.corner-actions button,#scaleCorner button,#chartIndicatorToggle,.ci-orb,#wlMarkets button) {
+    border-radius:999px!important;
+  }
+  html[data-pc-liquid] :where(header.top button:not(#chartBrand),#workspaceRail button,#drawTools button,#scaleCorner button,.corner-actions button,#symq,#chartIndicatorToggle,.ci-orb,#sideToggle):where(:not([data-tool-emphasis],#studioProfile)) {
+    background:var(--lens-control)!important;border:1px solid var(--lens-edge)!important;
+    color:var(--fg)!important;box-shadow:var(--lens-rim)!important;
+  }
+  html[data-pc-liquid] :where(header.top button:not(#chartBrand),#workspaceRail button,#drawTools button,.corner-actions button,#symq,#sideToggle):where(:not([data-tool-emphasis],#studioProfile,:disabled)):is(:hover,:focus-visible) {
+    background:var(--lens-hover)!important;border-color:color-mix(in srgb,var(--accent) 65%,transparent)!important;
+  }
+  html[data-pc-liquid] #sideToggle {border-radius:14px 0 0 14px!important}
+  html[data-pc-liquid] header.top .symbox input#symq {padding-inline:9px!important;text-overflow:ellipsis!important}
+  html[data-pc-liquid] header.top #studioMetrics:not([data-tool-emphasis]),
+  html[data-pc-liquid] header.top button:not(#chartBrand):is([aria-expanded=true],.on),
+  html[data-pc-liquid] #chartSetTabs button.on,
+  html[data-pc-liquid] #wlMarkets button[aria-pressed=true],
+  html[data-pc-liquid] #sideWorkspace :is(.bt-seg button.on,#dockJournalTabs button[aria-pressed=true],#sideScanFilters[aria-expanded=true]) {
+    color:var(--lens-text)!important;background:var(--lens-tint)!important;
+    border-color:color-mix(in srgb,var(--accent) 32%,transparent)!important;box-shadow:inset 0 1px #ffffff12!important;
+  }
+  html[data-pc-liquid] header.top #studioMetrics :is(span,svg) {color:inherit!important;stroke:currentColor!important}
+  html[data-pc-liquid] header.top #tfs button.on,
+  html[data-pc-liquid] :is(#workspaceRail,#drawTools) button:is(.active,.on,[aria-pressed=true],[aria-expanded=true]):not([data-tool-emphasis]),
+  html[data-pc-liquid] :is(.btn.solid,.btn.primary,#chartSetDone,#drawSetOk,.indicator-confirm) {
+    color:var(--accent-ink)!important;background:var(--lens-active)!important;
+    border-color:var(--accent)!important;box-shadow:inset 0 1px #fff7,0 2px 7px #0004!important;
+  }
+  html[data-pc-liquid] :is(#workspaceRail,#drawTools) button:is(.active,.on,[aria-expanded=true])>svg {color:inherit!important;stroke:currentColor!important}
+}
+html[data-pc-liquid] :is(.modal,.pop,dialog,#rightPanel,#dock,#wlDD,.draw-flyout) :is(.btn,.sel,.inp,.bt-ib,.sc-ai-perf-btn,.wl-ib,.wl-ref-button,.cs-x,.seg button,input[type=search],select) {
+  border-radius:16px!important;
+}
+html[data-pc-liquid] :is(.modal,.pop,dialog,#rightPanel,#dock,#wlDD) .btn:not(.primary,.solid,.up,.dn,.danger,.buy,.sell) {
+  --btn-bg:var(--lens-control);--btn-border:var(--lens-edge);--btn-hover:var(--lens-hover);
+  box-shadow:var(--lens-rim)
+}
+html[data-pc-liquid] :is(.modal,.pop,dialog,#rightPanel,#dock) :is(input.inp,.sel,select:not([multiple])) {
+  background-color:color-mix(in srgb,var(--bg) 74%,transparent);border-color:var(--lens-edge);color:var(--fg);
+}
+html[data-pc-liquid] option {background:var(--panel);color:var(--fg)}
+html[data-pc-liquid] :is(button,input,select,summary):focus-visible {outline:2px solid var(--accent);outline-offset:-2px}
+
+/* Sidebar and its compact data rows */
+html[data-pc-liquid] #rightPanel :is(.side-card,.side-card-head,#sideObjectHeader,#dock,#dock .dockbody,#scanProWrap,#dockScanBar) {
+  background:transparent;--fg:inherit;--muted:inherit;--accent:inherit;--radar-text:var(--fg);--radar-muted:var(--muted);--radar-edge:var(--lens-edge);
+}
+html[data-pc-liquid] #rightPanel:not(.hidden) {background:var(--pc-glass-ambient)!important}
+html[data-pc-liquid] #rightPanel .side-card {box-shadow:none;background:transparent!important}
+html[data-pc-liquid] #rightPanel #wlMarkets button {color:var(--muted);height:25px}
+html[data-pc-liquid] #rightPanel #wlMarkets button:hover {background:var(--hover);color:var(--fg)}
+html[data-pc-liquid] #card-watch .side-scroll {padding-inline:4px}
+html[data-pc-liquid] #card-watch .wl-table th {color:var(--muted);background:var(--panel);border-color:var(--lens-edge)}
+html[data-pc-liquid] #card-watch .wl-table .pair-row {--wl-row:color-mix(in srgb,var(--panel) 95%,var(--fg))}
+html[data-pc-liquid] #card-watch .wl-table .pair-row:hover {--wl-row:var(--btn-bg)}
+html[data-pc-liquid] #card-watch .wl-table .pair-row.cur {--wl-row:var(--lens-tint);color:var(--lens-text)}
+html[data-pc-liquid] #card-watch .wl-table .pair-row td {height:28px;background:linear-gradient(#ffffff06,transparent),var(--wl-row)}
+html[data-pc-liquid] #card-watch .wl-table .pair-row td:first-child {border-radius:12px 0 0 12px;padding-left:6px}
+html[data-pc-liquid] #card-watch .wl-table .pair-row td:last-child {border-radius:0 12px 12px 0}
+html[data-pc-liquid] #card-watch .wl-table .pair-row td:only-child {border-radius:12px}
+html[data-pc-liquid] :is(#newsList>a,#calList>div:has([data-cbell])) {
+  border-radius:16px!important;background:var(--lens-card)!important;box-shadow:inset 0 1px #ffffff0c
+}
+html[data-pc-liquid] #tfPop :is(.tf-row,.tf-pick,.tf-star) {border-radius:16px}
+html[data-pc-liquid] #tfPop .tf-row.on {background:var(--lens-tint)}
+html[data-pc-liquid] #tfPop .tf-row.on :is(.tf-pick,.tf-code) {color:var(--lens-text)}
+html[data-pc-liquid] #rightPanel #scAiBridgeBtn {background:var(--lens-tint);color:var(--lens-text);border-color:var(--lens-edge);border-radius:16px}
+html[data-pc-liquid] #rightPanel #sideWorkspace #scBotRows .radar-bot,
+html[data-pc-liquid] #rightPanel :is(.bt-kpi-card,.radar-market-context) {
+  border:1px solid var(--lens-edge);border-radius:16px;background:var(--lens-card);box-shadow:inset 0 1px #ffffff0c;
+}
+html[data-pc-liquid] #rightPanel #sideWorkspace #scBotRows .radar-bot.side-bot-open {border-color:color-mix(in srgb,var(--accent) 52%,transparent)}
+html[data-pc-liquid] #sideWorkspace #scBotRows :is(.radar-bot-head,.radar-bot-results) {background:transparent}
+html[data-pc-liquid] #sideWorkspace #scBotRows .radar-bot-name {color:var(--fg)}
+html[data-pc-liquid] #sideWorkspace #scBotRows .radar-bot-state {color:var(--muted)}
+html[data-pc-liquid] #sideWorkspace #scBotRows .radar-bot-state[data-phase=active] {background:var(--lens-tint);color:var(--lens-text)}
+html[data-pc-liquid] #sideWorkspace :is(#dockJournalTabs button,#sideScanFilters,.journal-view-toggle,.bt-seg,.bt-date-wrap,.bt-seg button) {border-radius:18px!important}
+html[data-pc-liquid] #sideWorkspace #dock #dockStratBar>:is(select,button,.bt-date-wrap) {border-radius:16px!important}
+
+/* A palette sample shows the material as well as the selected accent. */
+@media (min-width:768px) {
+  #chartSetModal .pc-glass-colors:has([data-theme-pick^="glass-smoke-"]) .pc-color-swatch {--sample-base:#080809;--sample-light:#fff1}
+  #chartSetModal .pc-glass-colors:has([data-theme-pick^="glass-clear-"]) .pc-color-swatch {--sample-base:#292a2e;--sample-light:#ffffff4a}
+  #chartSetModal .pc-glass-colors .pc-color-swatch:not(.pc-neutral-swatch) {
+    position:relative;overflow:hidden;height:26px;border-radius:20px;box-shadow:inset 0 1px #ffffff38,inset 0 -1px #ffffff12;
+    background:linear-gradient(160deg,var(--sample-light),transparent 54%,#ffffff08),
+      radial-gradient(ellipse at right bottom,color-mix(in srgb,var(--sample) 38%,transparent),transparent 73%),var(--sample-base);
+  }
+  #chartSetModal .pc-color-swatch:not(.pc-neutral-swatch):before,
+  #chartSetModal .pc-color-swatch:not(.pc-neutral-swatch):after {
+    content:"";position:absolute;top:5px;bottom:5px;left:6px;width:16px;border-radius:20px;
+    background:linear-gradient(145deg,var(--sample-light),#ffffff0b);box-shadow:inset 0 1px #fff7,0 1px 2px #0004;
+  }
+  #chartSetModal .pc-color-swatch:not(.pc-neutral-swatch):after {
+    left:auto;right:6px;width:45%;background:linear-gradient(165deg,#ffffff55,transparent 63%),var(--sample);
+  }
+}
+html[data-pc-liquid] #chartSetModal {border-radius:24px}
+html[data-pc-liquid] #chartSetModal :is(.cs-hdr,.cs-ftr,#chartSetTabs) {background:#0002;border-color:var(--lens-edge)}
+html[data-pc-liquid] #chartSetModal #chartSetTabs button {
+  position:relative;border-radius:20px!important;background:none;border:1px solid transparent;box-shadow:none;font-size:12px;color:var(--muted)
+}
+html[data-pc-liquid] #chartSetModal #chartSetTabs button:hover {color:var(--fg);background:var(--hover)}
+html[data-pc-liquid] #chartSetTabs .ref-setting-icon {color:inherit}
+html[data-pc-liquid] #chartSetTabs button.on .ref-setting-icon {color:var(--accent)}
+html[data-pc-liquid] .pc-liquid-trail {position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:var(--lens-rim);background:var(--sel);border:1px solid var(--lens-edge)}
+html[data-pc-liquid] #chartSetModal :is(.cs-box,.studio-color,.studio-contrast) {border-radius:15px;background:var(--lens-card);border:1px solid var(--lens-edge)}
+html[data-pc-liquid] #chartSetModal .studio-color.on {background:var(--lens-tint);border-color:var(--accent);box-shadow:none}
+html[data-pc-liquid] #chartSetModal .studio-color input::-webkit-color-swatch {border:1px solid #fff5;border-radius:12px}
+html[data-pc-liquid] #chartSetModal .th-group h4 {font-size:12px;color:var(--fg);margin:8px 0 5px;font-weight:650}
+html[data-pc-liquid] #chartSetModal .pc-glass-colors .th-palette {gap:6px}
+html[data-pc-liquid] #chartSetModal .pc-glass-colors .th-card {
+  border-radius:15px!important;padding:6px;gap:5px;background:var(--lens-card)!important;
+  box-shadow:inset 0 1px #ffffff0d;border:1px solid var(--lens-edge)!important;
+}
+html[data-pc-liquid] #chartSetModal .pc-glass-colors .th-card b {font-size:11px;font-weight:600;color:var(--fg)}
+html[data-pc-liquid] #chartSetModal .pc-glass-colors .th-card:is(:hover,.on) {border-color:var(--accent)!important}
+html[data-pc-liquid] #chartSetModal .pc-glass-colors .th-card.on {background:var(--lens-tint)!important}
+html[data-pc-liquid] #chartSetModal .pc-glass-colors .th-card.on b {color:var(--lens-text)}
+html[data-pc-liquid] #chartSetModal .cs-ftr .btn {padding-inline:16px}
+@media(prefers-reduced-transparency:reduce) {
+  html[data-pc-liquid][data-pc-glass] {
+    --lens-blur:none;--lens-control:var(--btn-bg);--lens-card:var(--panel2);
+    --pc-glass-ambient:var(--panel);--pc-glass-chrome:var(--bg);
+  }
+}
+</style>
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" style="position:absolute">
@@ -19292,7 +19470,7 @@ $('#chartSetTabs').addEventListener('click', e => {
   const tab = e.target.closest('[data-cstab]');
   if (!tab) return;
   const nav=e.currentTarget;
-  const motion=document.documentElement.dataset.pcNeutral==='frost' &&
+  const motion=document.documentElement.matches('[data-pc-neutral="frost"],[data-pc-liquid]') &&
     !matchMedia('(prefers-reduced-motion: reduce)').matches;
   const previous=motion&&nav.querySelector('button.on');
   const from=previous&&previous!==tab?previous.getBoundingClientRect():null;
@@ -19555,14 +19733,15 @@ const THEMES = [
   {id:'light-sunrise',name:'Gün Doğumu',tone:'light',p:{bg:'#FFFCF7',surface:'#F7E0CC',muted:'#FCEEE1',border:'#FCEEE1',text:'#1A0D06',textMuted:'#593E2D',accent:'#C2410C',up:'#0E8032',down:'#C81444',warning:'#1D4ED8',info:'#C2410C',chart:'#FFFCF7',grid:'rgba(34, 18, 9, 0.072)',line:'rgba(34, 18, 9, 0.18)',selection:'rgba(34, 18, 9, 0.11)'}},
 ];
 const GLASS_COLORS = [
-  ['blue','Safir','#8CB9FF'], ['lime','Limon','#D6EE8E'], ['mint','Zümrüt','#69E3C6'],
-  ['violet','Ametist','#C8ADFE'], ['amber','Kehribar','#FFCB84'], ['rose','Pembe','#FFABC7']
+  // Key, label, phone accent, desktop accent
+  ['blue','Safir','#8CB9FF','#66B5FF'], ['lime','Limon','#D6EE8E','#C0E600'], ['mint','Zümrüt','#69E3C6','#44EDB5'],
+  ['violet','Ametist','#C8ADFE','#BE9BFF'], ['amber','Kehribar','#FFCB84','#FFBB48'], ['rose','Pembe','#FFABC7','#FF86B1']
 ];
 for (const [kind, label, base] of [
   ['smoke','Koyu Cam',{bg:'#0B111B',surface:'#172131',muted:'#223047',border:'#35465D',chart:'#0E1622'}],
   ['clear','Şeffaf Cam',{bg:'#171C22',surface:'#292F37',muted:'#333E46',border:'#4A525B',chart:'#181D23'}],
-]) for (const [color,name,accent] of GLASS_COLORS) {
-  THEMES.push({id:'glass-'+kind+'-'+color,name,tone:'dark',glass:kind,glassLabel:label,p:{
+]) for (const [color,name,accent,desktopAccent] of GLASS_COLORS) {
+  THEMES.push({id:'glass-'+kind+'-'+color,name,tone:'dark',glass:kind,glassLabel:label,desktopAccent,p:{
     ...base,accent,info:accent,text:'#F5F8FF',textMuted:'#BBC7D7',up:'#71E5AF',down:'#FF9BAE',warning:'#FFD893'
   }});
 }
@@ -19587,17 +19766,48 @@ const _autoInkPair = (bgHex) => {
     ? { fg: _mix(bgHex, '#050810', 0.92), muted: _mix(bgHex, '#050810', 0.68), isL: true }
     : { fg: _mix(bgHex, '#FFFFFF', 0.94), muted: _mix(bgHex, '#E2E8F0', 0.68), isL: false };
 };
-for (const t of THEMES) if (t.p) { const p = t.p, L = t.tone === 'light';
-  t.sw = [p.bg, p.surface, p.accent, p.up, p.down];
+function themeVariables(p, tone) {
+  const L = tone === 'light';
   const btnBg = L ? _mix(p.surface, p.text, .075) : _mix(p.muted, p.text, .12);
   const btnBorder = L ? _mix(p.surface, p.text, .36) : _mix(p.muted, p.text, .32);
   const btnHover = L ? _mix(p.surface, p.text, .14) : _mix(p.muted, p.text, .20);
   const btnBorderHover = L ? _mix(p.accent, p.text, .38) : _mix(p.accent, p.text, .42);
-  t.vars = { '--bg': p.bg, '--panel': p.surface, '--panel2': L ? _mix(p.surface, '#ffffff', .38) : _mix(p.muted, p.text, .07), '--panel3': L ? _mix(p.surface, p.text, .08) : _mix(p.muted, p.text, .14), '--line': L ? _rgba(p.text, .24) : _rgba(p.text, .22), '--fg': p.text, '--muted': p.textMuted,
+  return { '--bg': p.bg, '--panel': p.surface, '--panel2': L ? _mix(p.surface, '#ffffff', .38) : _mix(p.muted, p.text, .07), '--panel3': L ? _mix(p.surface, p.text, .08) : _mix(p.muted, p.text, .14), '--line': L ? _rgba(p.text, .24) : _rgba(p.text, .22), '--fg': p.text, '--muted': p.textMuted,
     '--accent': p.accent, '--accent-ink': _lum(p.accent) > .38 ? '#1b2430' : '#ffffff', '--up': p.up, '--down': p.down, '--blue': p.accent, '--violet': p.info, '--teal': p.up,
     '--grid': p.grid || _rgba(p.border, L ? .7 : .55), '--chart': p.chart || (L ? p.surface : p.bg), '--hover': L ? _mix(p.surface, p.text, .12) : _rgba(p.text, .11), '--sel': p.selection || _rgba(p.accent, L ? .22 : .24),
     '--tag': L ? p.text : _mix(p.border, p.text, .16), '--tag-ink': L ? p.surface : p.text, '--warn': p.warning,
-    '--chart-fg': p.chartText || p.text, '--chart-muted': p.chartMuted || p.textMuted, '--chart-up': p.chartUp || '', '--chart-down': p.chartDown || '', '--chart-line': p.chartLine || '', '--btn-bg': btnBg, '--btn-border': btnBorder, '--btn-hover': btnHover, '--btn-border-hover': btnBorderHover }; }
+    '--chart-fg': p.chartText || p.text, '--chart-muted': p.chartMuted || p.textMuted, '--chart-up': p.chartUp || '', '--chart-down': p.chartDown || '', '--chart-line': p.chartLine || '', '--btn-bg': btnBg, '--btn-border': btnBorder, '--btn-hover': btnHover, '--btn-border-hover': btnBorderHover };
+}
+for (const t of THEMES) if (t.p) {
+  const p=t.p;
+  t.sw=[p.bg,p.surface,p.accent,p.up,p.down];
+  t.vars=themeVariables(p,t.tone);
+  if (!t.desktopAccent) continue;
+  const clear=t.glass==='clear', accent=t.desktopAccent;
+  t.desktopVars=themeVariables({
+    ...p,accent,info:accent,text:'#FAFAFB',textMuted:clear?'#C9CBD0':'#C1C2C6',
+    bg:clear?'#101114':'#000000',surface:clear?'#202125':'#101012',
+    muted:clear?'#232429':'#151517',chart:clear?'#101114':'#000000',
+    grid:clear?'#FFFFFF15':'#FFFFFF10',up:'#4AE4AB',down:'#FF7992',
+    selection:_rgba(accent,.18)
+  },t.tone);
+  t.desktopVars['--accent-ink']='#101113';
+}
+function setPresetVariables(root, preset) {
+  const liquid=!!preset.desktopVars && !compactSplitToolbar.matches;
+  root.toggleAttribute('data-pc-liquid', liquid);
+  const vars=liquid ? preset.desktopVars : preset.vars;
+  if (vars) for (const [key,value] of Object.entries(vars)) root.style.setProperty(key,value);
+}
+compactSplitToolbar.addEventListener('change',()=>{
+  const root=document.documentElement;
+  const preset=THEME_MAP[root.dataset.theme];
+  if (!preset?.desktopVars) return;
+  setPresetVariables(root,preset);
+  applyStudioPalette(root,preset.id);
+  readChartPalette();
+  sched();
+});
 const formerThemes={
   dark:'dark-basalt', light:'light-plaster', mist:'dark-basalt', 'deep-ocean':'dark-indigo', 'coal-ink':'dark-bronze',
   'morning-cloud':'light-plaster','glacier-air':'light-glacier','warm-paper':'light-sand',night:'dark-titanium',
@@ -19691,12 +19901,13 @@ function applyTheme(id, save = true) {
   THEME_KEYS.forEach(k => root.style.removeProperty(k));
   for(const k of ['ink','muted','edge','chrome','surface','card','control','ink-surface'])root.style.removeProperty('--neutral-'+k);
   if (custom) {
+    root.removeAttribute('data-pc-liquid');
     applyCustomThemeObject(custom, root);
     if(neutral&&inherited?.p?.surface?.toLowerCase()!==String(custom.outer||'').toLowerCase())applyCustomNeutralSurfaces(root,custom.outer);
     root.setAttribute('data-theme', rid);
   } else {
     const T = THEME_MAP[rid];
-    if (T.vars) Object.entries(T.vars).forEach(([k, v]) => root.style.setProperty(k, v));
+    setPresetVariables(root,T);
     root.removeAttribute('data-ui-shadow');
     root.removeAttribute('data-ui-ripple');
     root.style.removeProperty('--ui-ripple-col');
@@ -19740,7 +19951,7 @@ function themePalette(current) {
     const colors = THEMES.filter(t => t.glass === kind && !t.neutral);
     return `<section class="th-group pc-glass-colors"><h4>${colors[0].glassLabel}</h4><div class="th-palette">${colors.map(t =>
       `<button type="button" class="th-card${current === t.id ? ' on' : ''}" aria-label="${t.glassLabel}: ${t.name}" aria-pressed="${current === t.id}" data-theme-pick="${t.id}">
-        <span class="pc-color-swatch" style="--swatch:${t.p.accent}" aria-hidden="true"></span><b>${t.name}</b></button>`
+        <span class="pc-color-swatch" style="--swatch:${t.p.accent};--sample:${t.desktopAccent}" aria-hidden="true"></span><b>${t.name}</b></button>`
     ).join('')}</div></section>`;
   }).join('');
   const neutrals=THEMES.filter(t=>t.neutral);
