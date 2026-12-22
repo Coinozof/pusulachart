@@ -5926,6 +5926,23 @@ html[data-pc-neutral="frost"] #chartSetModal #chartSetTabs button:is(.active,.on
   #wlMarkets [data-watch-market]:is([aria-pressed=true],[aria-expanded=true]) svg{width:80%;height:80%}
   #wlMarkets #wlFavorites svg{width:100%;height:100%;background:none;box-shadow:none;color:var(--fg)}
   #wlMarkets #wlFavorites:is([aria-pressed=true],[aria-expanded=true]) svg{color:var(--active-button);fill:currentColor}
+  #watchMarketHint{
+    position:fixed;z-index:12000;pointer-events:none;width:max-content;max-width:calc(100vw - 16px);
+    padding:7px 12px;border-radius:11px;color:var(--fg);font:650 12px/1.3 var(--font);
+    background:linear-gradient(135deg,color-mix(in srgb,var(--hint-color) 12%,transparent),transparent 72%),
+      color-mix(in srgb,var(--panel) 94%,transparent);
+    border:1px solid color-mix(in srgb,var(--hint-color) 42%,var(--line));
+    box-shadow:0 5px 18px #0004,inset 0 1px #ffffff16;backdrop-filter:blur(15px);
+  }
+  #watchMarketHint::before{
+    content:"";position:absolute;top:-5px;left:var(--tip-x);transform:translateX(-50%);
+    border:5px solid transparent;border-top:0;border-bottom-color:var(--hint-color);
+  }
+  #watchMarketHint small{display:block;margin-top:2px;font-size:11px;font-weight:500;color:var(--muted)}
+  @media(prefers-reduced-motion:no-preference){
+    #watchMarketHint:not([hidden]){animation:marketHintIn .13s ease-out}
+    @keyframes marketHintIn{from{opacity:0;transform:translateY(-3px)}}
+  }
   #wlMarkets button:hover svg{filter:brightness(1.12)}
   #wlMarkets button:focus-visible{outline:1px solid var(--button-mark);outline-offset:0}
   #card-watch .wl-table tr:first-child th{border-top:0}
@@ -7389,7 +7406,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
         <!-- 1. WATCHLIST CARD -->
         <section id="card-watch" class="side-card" aria-labelledby="sideTitle-watch">
           <header class="side-card-head">
-            <div id="wlMarkets" role="group" aria-label="İzleme listesi kategorileri"><button type="button" id="wlFavorites" aria-label="Favoriler" aria-controls="wlDD" aria-expanded="false" title="Favoriler"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 1.6l3.3 6.8 7.4 1.1-5.35 5.2 1.26 7.38L12 18.6l-6.61 3.48 1.26-7.38-5.35-5.2 7.4-1.1Z"/></svg></button></div>
+            <div id="wlMarkets" role="group" aria-label="İzleme listesi kategorileri"><button type="button" id="wlFavorites" aria-label="Favoriler" aria-controls="wlDD" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 1.6l3.3 6.8 7.4 1.1-5.35 5.2 1.26 7.38L12 18.6l-6.61 3.48 1.26-7.38-5.35-5.2 7.4-1.1Z"/></svg></button></div>
             <div class="watch-left">
               <button id="wlBtnLists" type="button" class="wl-ib watch-select" title="İzleme Listesi Seç" aria-label="İzleme Listesi Seç" aria-controls="wlDD" aria-expanded="false"><span id="sideTitle-watch">İzleme listesi</span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="t1 shrink-0"> <path d="M2.4 4.8L9 13.4L15.6 4.8"/> <path d="M5.8 5.2L9 9.4L12.2 5.2" stroke="var(--up)" stroke-width="1.9"/> </svg></button>
               <button type="button" id="wlAddBtn" class="wl-ib watch-tool" title="Listeye Yeni Parite Ekle" aria-label="Listeye Yeni Parite Ekle" aria-controls="wlDD" aria-expanded="false" ><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.9" stroke-linecap="round"> <line data-icon-accent x1="8" y1="2.2" x2="8" y2="13.8"/> <line x1="2.2" y1="8" x2="13.8" y2="8"/> </svg></button>
@@ -26361,7 +26378,6 @@ const watchFavorites=$('#wlFavorites'), marketRow=$('#wlCategories');
 const watchMarketButtons=watchMarkets.map(market=>{
   const button=document.createElement('button');
   button.type='button';
-  button.title=market.label;
   button.setAttribute('aria-label',market.label);
   button.style.setProperty('--badge',market.color);
   button.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">'+market.art+'</svg>';
@@ -26398,9 +26414,60 @@ watchFavorites.onclick=e=>{
   e.stopPropagation();
   wlOpenDD('lists',watchFavorites);
 };
+// Keep the label outside the scrolling panel so edge icons are never clipped.
+const marketHint=document.createElement('div');
+marketHint.id='watchMarketHint';
+marketHint.setAttribute('role','tooltip');
+marketHint.hidden=true;
+document.body.appendChild(marketHint);
+let marketHintOwner=null, marketHintTimer;
+function hideMarketHint(){
+  clearTimeout(marketHintTimer);
+  marketHintOwner?.removeAttribute('aria-describedby');
+  marketHintOwner=null;
+  marketHint.hidden=true;
+}
+function showMarketHint(button,delay){
+  if(compactSplitToolbar.matches)return;
+  hideMarketHint();
+  marketHintOwner=button;
+  marketHintTimer=setTimeout(()=>{
+    if(!button.getClientRects().length||button.getAttribute('aria-expanded')==='true')return;
+    const name=button.getAttribute('aria-label');
+    marketHint.textContent=button.dataset.watchMarket && name.length>3
+      ? name[0]+name.slice(1).toLocaleLowerCase('tr-TR') : name;
+    if(button.dataset.activeList){
+      const detail=document.createElement('small');
+      detail.textContent=button.dataset.activeList;
+      marketHint.append(detail);
+    }
+    marketHint.style.setProperty('--hint-color',button.style.getPropertyValue('--badge')||'var(--active-button)');
+    marketHint.hidden=false;
+    const rect=button.getBoundingClientRect(),center=rect.left+rect.width/2;
+    const left=Math.max(8,Math.min(center-marketHint.offsetWidth/2,innerWidth-marketHint.offsetWidth-8));
+    marketHint.style.left=left+'px';
+    marketHint.style.top=(rect.bottom+9)+'px';
+    marketHint.style.setProperty('--tip-x',(center-left)+'px');
+    button.setAttribute('aria-describedby',marketHint.id);
+  },delay);
+}
+for(const button of [watchFavorites,...watchMarketButtons,$('#wlColsBtn')]){
+  button.addEventListener('pointerenter',e=>{
+    if(e.pointerType!=='touch'&&!e.buttons)showMarketHint(button,240);
+  });
+  button.addEventListener('focus',()=>{if(button.matches(':focus-visible'))showMarketHint(button,0);});
+  for(const event of ['pointerleave','blur','pointerdown','click']){
+    button.addEventListener(event,()=>{if(marketHintOwner===button)hideMarketHint();});
+  }
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')hideMarketHint();});
+window.addEventListener('blur',hideMarketHint);
+window.addEventListener('resize',hideMarketHint);
 function updateWatchMarkets(active){
-  const settings=$('#wlColsBtn'), label=settings.getAttribute('aria-label');
-  settings.title=active&&!compactSplitToolbar.matches ? label+' · '+active.name : label;
+  const settings=$('#wlColsBtn');
+  if(compactSplitToolbar.matches)settings.title=settings.getAttribute('aria-label');
+  else settings.removeAttribute('title');
+  settings.dataset.activeList=active?.name||'';
   watchFavorites.setAttribute('aria-pressed',String(!marketView && !!state.watchActiveId));
   watchMarketButtons.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.watchMarket===marketView?.market)));
 }

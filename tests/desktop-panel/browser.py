@@ -58,6 +58,21 @@ def check_watch_header(page):
 
     favorite = page.locator("#wlFavorites")
     expect(favorite).to_have_accessible_name("Favoriler")
+    hint = page.locator("#watchMarketHint")
+    for icon, text in [(favorite, "Favoriler"), (tabs.first, "Kripto"), (settings, "Liste ve Sütun Ayarları")]:
+        icon.hover()
+        expect(hint).to_be_visible()
+        expect(hint).to_contain_text(text)
+        bounds = hint.bounding_box()
+        assert 0 <= bounds["x"] <= page.viewport_size["width"] - bounds["width"]
+        page.keyboard.press("Escape")
+        expect(hint).to_be_hidden()
+    page.mouse.move(50, 50)
+    favorite.focus()
+    page.keyboard.press("Tab")
+    expect(tabs.first).to_be_focused()
+    expect(hint).to_have_text("Kripto")
+    expect(hint).to_be_visible()
     for name in labels[1:] + ["ABD", "MAKRO"]:
         page.locator(f'#wlMarkets [aria-label="{name}"]').click()
         labels.remove(name)
