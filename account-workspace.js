@@ -128,12 +128,6 @@ window.PusulaAccountWorkspace = (() => {
       if (!document.hidden) sync();
     },delay);
   }
-  // Persist explicit edits immediately. Keep the queued sync as a retry when busy.
-  function flush() {
-    if (!dirty() || switching) return;
-    try { saveTab(); } catch { status='Bu sekmede yeterli depolama alanı yok. Eşitlemeden kapatmayın.'; render(); }
-    if (identity && !busy) sync();
-  }
   function deviceSeed() {
     const values=Object.create(null), local=native();
     for (let i=0;i<local.length;i++) {
@@ -245,6 +239,18 @@ window.PusulaAccountWorkspace = (() => {
   // Reordering the same records differently, or deleting while editing one record, remains a conflict.
   const collections=new Set(['favLists','alarms','alarmHistory','alarmTemplates','journal','pine','layouts','radar']);
   function mergeList(original,ours,theirs,path) {
+    if(path==='alarmHistory'){
+      const key=r=>r?.eventId||JSON.stringify([r?.id,r?.t,r?.sym,r?.title||r?.name,r?.price,r?.msg||r?.message]);
+      const base=new Set(original.map(key)), L=new Map(ours.map(r=>[key(r),r])), R=new Map(theirs.map(r=>[key(r),r]));
+      const value=[];
+      for(const id of new Set([...L.keys(),...R.keys()])){
+        const l=L.get(id),r=R.get(id);
+        if(base.has(id)&&(!l||!r))continue;
+        const row=l&&r?{...(l.t<=r.t?r:l),...(l.t<=r.t?l:r),...(l.notice||r.notice?{notice:l.notice||r.notice}:{}),...(l.received||r.received?{received:true}:{})}:l||r;
+        if(row)value.push(row);
+      }
+      return {value:value.sort((a,b)=>(b.t||0)-(a.t||0)).slice(0,80)};
+    }
     const byId=items=>{
       const map=new Map();
       for (const row of items) {
@@ -264,7 +270,10 @@ window.PusulaAccountWorkspace = (() => {
     const value=[];
     for (const id of new Set([...first.keys(),...second.keys()])) {
       const b=before.get(id),l=local.get(id),r=remote.get(id);
-      const item=path==='journal' && closureOverLiveMark(b,l,r) ? {value:l}
+      const runtimeKeys=new Set(['status','fireCount','lastTriggeredAt','lastBarFired']);
+      const sameRule=(x,y)=>x&&y&&eq(Object.fromEntries(Object.entries(x).filter(([k])=>!runtimeKeys.has(k))),Object.fromEntries(Object.entries(y).filter(([k])=>!runtimeKeys.has(k))));
+      const bothFired=path==='alarms'&&sameRule(b,l)&&sameRule(b,r)&&b.status==='active'&&[l.status,r.status].every(s=>s==='active'||s==='done')&&Number(l.fireCount||0)>Number(b.fireCount||0)&&Number(r.fireCount||0)>Number(b.fireCount||0);
+      const item=bothFired ? {value:{...l,status:l.status==='done'||r.status==='done'?'done':'active',fireCount:Math.max(l.fireCount||0,r.fireCount||0),lastTriggeredAt:Math.max(l.lastTriggeredAt||0,r.lastTriggeredAt||0),lastBarFired:Math.max(l.lastBarFired||0,r.lastBarFired||0)}} : path==='journal' && closureOverLiveMark(b,l,r) ? {value:l}
         : path==='journal' && closureOverLiveMark(b,r,l) ? {value:r} : merge(b,l,r);
       if (item.conflict) return item;
       if (item.value!==undefined) value.push(item.value);
@@ -375,6 +384,7 @@ window.PusulaAccountWorkspace = (() => {
       const remote=head.revision===revision ? base : clean(head.data);
       acceptJournal(remote,head.revision);
       const changed=head.revision!==revision;
+      if(changed)try{live?.onRemote?.(remote);}catch(_){};
       if (mode==='import-test') {
         if (phone()) return;
         const patch=testOnlyPatch(remote,true);
@@ -851,7 +861,7 @@ window.PusulaAccountWorkspace = (() => {
     }
   };
   const mobileSession={...deviceSession,enabled:phone};
-  return {storage,layoutsKey,active,dirty,flush,markup,signedWorkspace:()=>Boolean(active() && identity && !switching),render,control,pilotControl,setIdentity,close,deviceSession,mobileSession,canApplyAutomatically(check){ idle=check; },setLiveAdapter(adapter){live=adapter;},
+  return {storage,layoutsKey,active,dirty,markup,signedWorkspace:()=>Boolean(active() && identity && !switching),render,control,pilotControl,setIdentity,close,deviceSession,mobileSession,canApplyAutomatically(check){ idle=check; },setLiveAdapter(adapter){live=adapter;},
     readJournalReport:()=>identity && active()?journalReport:null,
     removeJournalRows,
     avwapRuntime:values=>identity && active()?request('workspaceAvwapRuntime',values):Promise.resolve(null),

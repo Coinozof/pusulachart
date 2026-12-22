@@ -604,7 +604,7 @@ def mobile_radar_open_counts(browser, devices):
     phone.tap("#scAvwap3xPerfBtn")
     expect(phone.locator("#marketScanner #accountBotPanel, #marketScanner [data-bot-refresh]")).to_have_count(0)
     for page in (desktop, phone):
-        expect(page.locator("[data-radar-open-count]")).to_have_text(["1","1","1","1","1","2","1","1","1","1"])
+        expect(page.locator("[data-radar-open-count]")).to_have_text(["2","1"])
     desktop.bring_to_front()
     open_profile(desktop)
     expect(desktop.locator("#accountBotSharingState")).to_contain_text("kapalı")
@@ -619,12 +619,12 @@ def mobile_radar_open_counts(browser, devices):
     expect(desktop.locator("#accountWorkspaceStatus")).to_contain_text("eşitlendi")
     phone.bring_to_front()
     expect(phone.locator("#scAvwap3xPerfCnt")).to_have_text("0", timeout=22000)
-    expect(phone.locator("#scAvwap3xsPerfCnt")).to_have_text("1")
+    expect(phone.locator("#scAvwap3xsPerfCnt")).to_have_count(0)
     expect(phone.locator("#czfMtfRadarRow [data-radar-open-count]")).to_have_text("0", timeout=22000)
-    expect(phone.locator('[data-radar-bot="BOOTSTRAP 4S"] [data-radar-open-count]')).to_have_text("0", timeout=22000)
+    expect(phone.locator('[data-radar-bot="BOOTSTRAP 4S"]')).to_have_count(0)
     phone.context.close()
     desktop.context.close()
-    print("PASS ten desktop and iPhone radar open-position counters, alias matching, no duplicate bot, automatic close update")
+    print("PASS two desktop and iPhone radar open-position counters, alias matching, no duplicate bot, automatic close update")
 
 
 def market_connection_recovers(browser, devices):
@@ -1571,10 +1571,10 @@ def czf_mtf_library(browser, devices):
             else:
                 page.click("#openIndModalBtn")
         open_library()
-        page.fill("#libQ","CZF-VWAP-MTF")
+        page.fill("#libQ","MTF-CZF")
         indicator=page.locator(selector)
         expect(indicator).to_have_count(1)
-        expect(indicator).to_contain_text("CZF-VWAP-MTF")
+        expect(indicator).to_contain_text("MTF-CZF")
         expect(indicator).to_have_attribute("aria-pressed","false")
         indicator.tap() if mobile else indicator.click()
         expect(indicator).to_have_attribute("aria-pressed","true")
@@ -1600,15 +1600,15 @@ def czf_mtf_library(browser, devices):
             }""",arg=frame)
         page.reload(wait_until="domcontentloaded")
         open_library()
-        page.fill("#libQ","CZF-VWAP-MTF")
+        page.fill("#libQ","MTF-CZF")
         expect(indicator).to_have_attribute("aria-pressed","true")
         page.fill("#libQ","")
         page.click('#libCats [data-g="gostergeler"]')
         expect(indicator).to_have_count(1)
         expect(page.locator('#libMain [data-id="p_czf_makine_rbb_vwap"]')).to_have_count(1)
         fib=page.locator('#libMain [data-id="p_czf_vwap_fib"] .lib-nm')
-        expect(fib).to_have_attribute("title","CZF-VWAP-FIB")
-        page.fill("#libQ","CZF-VWAP-FIB")
+        expect(fib).to_have_attribute("title","FIB-CZF")
+        page.fill("#libQ","FIB-CZF")
         expect(fib).to_have_attribute("aria-pressed","false")
         fib.tap() if mobile else fib.click()
         expect(fib).to_have_attribute("aria-pressed","true")
@@ -1624,7 +1624,7 @@ def czf_mtf_library(browser, devices):
         }""",timeout=30000)
         page.reload(wait_until="domcontentloaded")
         open_library()
-        page.fill("#libQ","CZF-VWAP-FIB")
+        page.fill("#libQ","FIB-CZF")
         expect(fib).to_have_attribute("aria-pressed","true")
         page.context.close()
     print("PASS CZF MTF and FIB on desktop and iPhone: menu, MTF hours, FIB 21/55/89, coexistence and reload")
@@ -1853,7 +1853,7 @@ def radar_scan_and_bot_rows_are_separate(browser, devices):
           workspaceTest.saveState();
           workspaceTest.openRadarControls();
         }""")
-        expect(page.locator("#scBotRows [data-radar-bot]")).to_have_count(10)
+        expect(page.locator("#scBotRows [data-radar-bot]")).to_have_count(2)
         expect(page.locator("#scan-bar-bot")).not_to_be_visible()
         page.select_option("#scan-bar-exchange","bnf")
         page.click("#scanAlarmCreateBtn")
@@ -2155,12 +2155,7 @@ def radar_stop_and_clear_safety(browser):
     page.set_viewport_size({"width":320,"height":750})
     assert mtf.evaluate("(r)=>r.scrollWidth<=r.clientWidth+1")
     page.set_viewport_size({"width":1366,"height":900})
-    bootstrap=page.locator('#scBotRows [data-radar-bot="BOOTSTRAP 4S"]')
-    expect(bootstrap.locator(".radar-bot-action")).to_have_count(5)
-    expect(bootstrap.locator(".radar-bot-export")).to_have_accessible_name("Geçmiş işlemleri indir (CSV)")
-    expect(bootstrap.locator(".radar-bot-export")).to_be_disabled()
-    expect(bootstrap.locator(".radar-bot-clear")).to_have_accessible_name("Bot İşlemlerini Temizle")
-    assert bootstrap.locator(".radar-bot-clear").evaluate("(b)=>b===b.parentElement.lastElementChild && b.getBoundingClientRect().width<=40")
+    expect(page.locator('#scBotRows [data-radar-bot="BOOTSTRAP 4S"]')).to_have_count(0)
     row_export=bot.locator(".radar-bot-export")
     expect(row_export).to_be_enabled()
     with page.expect_download() as receipt:
@@ -2170,20 +2165,11 @@ def radar_stop_and_clear_safety(browser):
     content=Path(download.path()).read_text(encoding="utf-8-sig")
     assert "PASTUSDT.P" in content and "FRESHLONGUSDT.P" in content
     assert "OTHERUSDT.P" not in content and "PHONEUSDT.P" not in content
-    bootstrap.locator(".radar-bot-backtest").click()
-    expect(bootstrap.locator('[name="pair"]')).to_have_value("ETHUSDT")
-    expect(bootstrap.locator('[name="size"]')).to_have_value("10000")
-    expect(bootstrap.locator('[name="frame"]')).to_have_value("4h")
-    bootstrap.locator(".radar-bot-kur").click()
-    assert page.evaluate("pcRadarAlarmBridge.list().some(a=>a.bot==='BOOTSTRAP 4S' && a.exchange==='bnf' && a.tf==='4h' && a.active)")
-    bootstrap.locator(".radar-bot-stop").click()
-    expect(bootstrap.locator(".radar-bot-clear")).to_be_enabled()
-    bootstrap.locator(".radar-bot-clear").click()
     assert page.evaluate("!pcRadarAlarmBridge.list().some(a=>a.bot==='BOOTSTRAP 4S')")
     assert page.evaluate("workspaceTest.state.journal.length") == 6
     assert bot.locator(".radar-bot-kur").evaluate("(k) => k.previousElementSibling.matches('.radar-bot-backtest') && k.previousElementSibling.getBoundingClientRect().right <= k.getBoundingClientRect().left")
     page.context.close()
-    print("PASS bot drain, selected setup removal, fresh quote safety, journal preservation, and ten backtest buttons")
+    print("PASS bot drain, selected setup removal, fresh quote safety, journal preservation, and two backtest buttons")
 
 
 def radar_saved_bot_settings(browser):
@@ -2230,7 +2216,7 @@ def mobile_radar_card_actions(browser, devices):
         page.goto(URL)
         page.evaluate("workspaceTest.openRadarControls()")
         rows=page.locator('#scBotRows [data-radar-bot]')
-        expect(rows).to_have_count(10)
+        expect(rows).to_have_count(2)
         for row in rows.all():
             expect(row).to_have_attribute("data-readonly","true")
             buttons=row.locator(".radar-bot-action")
@@ -2358,11 +2344,11 @@ def radar_card_visual_states(browser, devices):
         page.goto(URL)
         page.evaluate("workspaceTest.openRadarControls()")
         rows = page.locator('#scBotRows [data-radar-bot]')
-        expect(rows).to_have_count(10)
+        expect(rows).to_have_count(2)
         accents=rows.evaluate_all("els=>els.map(e=>getComputedStyle(e).getPropertyValue('--bot-accent').trim())")
-        assert len(set(accents)) == 10
+        assert len(set(accents)) == 2
         assert rows.locator(':scope[data-radar-bot="CZF MTF"]').evaluate("e=>getComputedStyle(e).getPropertyValue('--bot-accent').trim()") == '#edf69d'
-        assert rows.locator(':scope[data-radar-bot="AVWAP-2X"]').evaluate("e=>getComputedStyle(e).getPropertyValue('--bot-accent').trim()") == '#ffadaf'
+        assert rows.locator(':scope[data-radar-bot="AVWAP-3X"]').evaluate("e=>getComputedStyle(e).getPropertyValue('--bot-accent').trim()") == '#a9c8ff'
         assert all(row.evaluate("e=>getComputedStyle(e).backgroundImage.includes('gradient')") for row in rows.all())
         for row in rows.all():
             signal = row.locator('[data-czf-radar]')
@@ -3143,12 +3129,7 @@ def radar_glass_responsive_controls(browser, devices):
         expect(page.locator("html")).to_have_attribute("data-pc-glass","clear")
         assert page.locator("html").evaluate("(el)=>getComputedStyle(el).getPropertyValue('--accent').trim()") == "#D6EE8E"
         page.evaluate("workspaceTest.openRadarControls()")
-        bootstrap=page.locator('[data-radar-bot="BOOTSTRAP 4S"]')
-        expect(bootstrap.locator(".radar-bot-backtest")).to_be_visible()
-        bootstrap.locator(".radar-bot-backtest").click()
-        expect(bootstrap.locator('[name="pair"]')).to_be_visible()
-        assert bootstrap.evaluate("(e)=>e.scrollWidth<=e.clientWidth+1")
-        bootstrap.locator(".radar-bot-backtest").click()
+        expect(page.locator('[data-radar-bot="BOOTSTRAP 4S"]')).to_have_count(0)
         row=page.locator('[data-radar-bot="AVWAP-3X"]')
         gear=row.locator('.radar-gear')
         expect(gear).to_have_accessible_name("AVWAP-3XG ayarları")

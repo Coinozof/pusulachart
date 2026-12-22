@@ -12,9 +12,9 @@ const set=raw.bars.map(([o,h,l,c,v],i)=>({t:raw.start+i*raw.step,closeTime:raw.s
 const run=(bars=set,tf='30',study=item,lastConfirmed=true)=>cx.PusulaPine.run(study.code,bars,{tf,sym:'BINANCE:BTCUSDT.P',compatV6:true,lastConfirmed});
 const signals=out=>Array.from(out.shapes,x=>[x.i,x.title]);
 test('new library indicator is visual only and keeps CZF-LIQ separate',()=>{
- assert.equal(item.name,'CZF Dönüş');
+ assert.equal(item.name,'DON-CZF');
  assert.equal(item.visualOnly,true);
- assert.ok(previous?.code.includes('CZF-LIQ'));
+ assert.ok(previous?.code.includes('LIQ-CZF'));
  assert.ok(html.includes('libItems().filter(it=>!it.visualOnly'));
  assert.deepEqual(signals(run(set,'60')),[]);
 });

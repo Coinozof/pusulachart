@@ -546,7 +546,7 @@ function pendingExit(row,history){
  return null;
 }
 function tradeAlert(row,kind){
- if(row?.botTag!=='CZF MTF'||row.source!=='ai_sim'||!row.id)return null;
+ if(row?.botTag!=='CZF MTF'||!['ai_sim','ai_sim_mobile'].includes(row.source)||!row.id)return null;
  const closing=kind==='exit';
  if((kind!=='entry'&&!closing)||(closing?row.status!=='closed':row.status!=='open'))return null;
  const price=closing?row.exit:row.entry,at=closing?row.t:row.entryAt;

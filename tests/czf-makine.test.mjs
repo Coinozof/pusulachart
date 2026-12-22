@@ -14,7 +14,7 @@ const {start,step,bars:values}=JSON.parse(read(new URL('./czf-btc-30m-dec20.json
 const bars=values.map(([o,h,l,c,v],i)=>({t:start+i*step,closeTime:start+(i+1)*step,confirmed:true,o,h,l,c,v}));
 const spec={tf:'30',sym:'BINANCE:BTCUSDT.P',lastConfirmed:true,compatV6:true};
 test('CZF-Makine preserves the uploaded Pine with an isolated library identity',()=>{
- assert.equal(item.name,'CZF-Makine');assert.equal(item.compatV6,true);
+ assert.equal(item.name,'MAK-CZF');assert.equal(item.compatV6,true);
  assert.ok(catalog.some(x=>x.id==='p_czf_vwap_mtf'));
  const c=pine.run(item.code,bars,spec);assert.equal(c.err,null);assert.ok(c.strat.trades.length>3);
  const trades=Array.from(c.strat.trades,t=>[t.e,t.x,t.comment]);
@@ -74,7 +74,7 @@ test('Oto Test runs only the selected rule and retains omitted pairs with reason
  assert.equal(requested.size,0);
  const res=await scope.window.PusulaCzfRuleBuilder.execute(params);
  assert.equal(res.total,2);assert.equal(res.coverage,1);assert.equal(res.rows.length,1);
- assert.match(res.rows[0].label,/CZF-Makine 60dk.*Üst: CZF-Makine 120dk Son kapanan AL \/ SAT yönü/);
+ assert.match(res.rows[0].label,/MAK-CZF 60dk.*Üst: MAK-CZF 120dk Son kapanan AL \/ SAT yönü/);
  assert.deepEqual([...requested].sort((a,b)=>a-b),[3600000,7200000]);
  assert.deepEqual(Array.from(res.skips),['OLDUSDT: Listeden kaldırıldı']);
 });
