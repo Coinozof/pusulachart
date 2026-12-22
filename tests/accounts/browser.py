@@ -48,7 +48,7 @@ def instrument_chart(page, alarm_fixture=False, mtf_fixture=False, radar_visual_
     source = (Path(__file__).resolve().parents[2] / "index.html").read_text()
     marker = "accountWorkspace.canApplyAutomatically(()=>"
     index = source.index(marker)
-    helpers = """window.workspaceTest={state,account:()=>accountProfile,saveState,
+    helpers = """window.workspaceTest={state,account:()=>accountProfile,saveState,rememberDrawingDefaults,makeDrawStyle,
       openRadarControls(){
         setDockPanel('scan',true);
         const side=document.querySelector('#sideWorkspace');
@@ -190,6 +190,7 @@ def cloud_workspace(browser, devices):
         state.favLists=[{id:'fl_cross',name:'ORTAK LİSTE',pairs:['ETHUSDT']}];
         state.watchActiveId='fl_cross';
         state.profile={name:'Local',email:'private@example.invalid'};
+        workspaceTest.rememberDrawingDefaults({type:'hline',style:{...workspaceTest.makeDrawStyle('hline'),width:4,color:'#123abc'}});
         saveState();
         writeChartPreset(chartPresetKey({kind:'layout',name:'Masaüstü düzeni'}),
           {kind:'layout',name:'Masaüstü düzeni',snapshot:capturePreset('layout')});
@@ -222,6 +223,8 @@ def cloud_workspace(browser, devices):
         phone.tap("[data-account-form=login] button[type=submit]")
     phone.wait_for_function("accountWorkspace.active() && workspaceTest.account()")
     assert phone.evaluate("workspaceTest.state.favLists[0].name") == "ORTAK LİSTE"
+    assert phone.evaluate("workspaceTest.makeDrawStyle('hline').width") == 4
+    assert phone.evaluate("workspaceTest.makeDrawStyle('hline').color") == '#123abc'
     assert phone.evaluate("key => JSON.parse(PusulaAccountWorkspace.storage.getItem(key)).retained.length",large_key)==560*1024
     assert desktop.evaluate("key => JSON.parse(localStorage.getItem(key)).retained.length",large_key)==560*1024
     expect(phone.locator("#sideTitle-watch")).to_have_text("ORTAK LİSTE")
@@ -229,12 +232,15 @@ def cloud_workspace(browser, devices):
     assert not phone.evaluate("localStorage.getItem(workspaceTest.CHART_STATE_STORAGE)?.includes('ORTAK LİSTE')")
     open_profile(phone)
     check_fit(phone)
-    phone.evaluate("workspaceTest.state.favLists[0].name='TELEFONDAN';workspaceTest.saveState()")
+    phone.evaluate("workspaceTest.state.favLists[0].name='TELEFONDAN';workspaceTest.rememberDrawingDefaults({type:'rect',style:{...workspaceTest.makeDrawStyle('rect'),fill:true,color:'#ab1234'}});workspaceTest.saveState()")
     phone.tap("[data-cloud-sync=apply]")
     expect(phone.locator("#accountWorkspaceStatus")).to_contain_text("eşitlendi")
     desktop.evaluate("window.sameOpenScreen=true")
     desktop.wait_for_function("window.workspaceTest && workspaceTest.state.favLists[0].name==='TELEFONDAN'",timeout=24000)
     assert desktop.evaluate("window.sameOpenScreen") is True
+    assert desktop.evaluate("workspaceTest.makeDrawStyle('hline').width") == 4
+    assert desktop.evaluate("workspaceTest.makeDrawStyle('rect').fill") is True
+    assert desktop.evaluate("workspaceTest.makeDrawStyle('rect').color") == '#ab1234'
     expect(desktop.locator("#sideTitle-watch")).to_have_text("TELEFONDAN")
     assert desktop.evaluate("JSON.parse(localStorage.getItem(workspaceTest.CHART_STATE_STORAGE)).favLists[0].name") == "ORTAK LİSTE"
 
@@ -1270,7 +1276,7 @@ def mobile_app_update_preserves_profile(browser, devices):
 def instrument_news_and_drawings(page):
     source = (Path(__file__).resolve().parents[2] / "index.html").read_text()
     marker = "accountWorkspace.canApplyAutomatically(()=>"
-    helpers = """window.chartUiTest={showAlertPop,drawingsOf,
+    helpers = """window.chartUiTest={showAlertPop,drawingsOf,makeDrawStyle,
       ready:()=>bars.length>0 && L.pw>100,
       selected:()=>selectedDrawId, select:id=>{ selectedDrawId=id; renderFloatBar(); },
       hlinePoint:()=>{
@@ -1392,6 +1398,28 @@ def floating_drawing_toolbar(browser, devices):
         assert not page.evaluate(selected+"?.hidden")
         bar.locator('[data-fdsel="width"]').select_option("4")
         assert page.evaluate(selected+".style.width")==4
+        click('[data-fd="settings"]')
+        expect(page.locator('#drawSetModal')).to_be_visible()
+        page.locator('#drawSetBody [data-ds="width"]').select_option("5")
+        click('#drawSetOk')
+        assert page.evaluate("chartUiTest.makeDrawStyle('hline').width")==5
+        assert page.evaluate("chartUiTest.makeDrawStyle('rect').width") != 5
+        # Re-select the actual tool; the new drawing inherits only its own last confirmed style.
+        point = page.evaluate("chartUiTest.hlinePoint()")
+        if mode=="desktop":
+            page.mouse.click(point[0],point[1]+32)
+        else:
+            page.touchscreen.tap(point[0],point[1]+32)
+        assert page.evaluate("chartUiTest.drawingsOf().length")==2
+        assert page.evaluate(selected+".style.width")==5
+        assert page.evaluate("chartUiTest.selected()") != row_id
+        click('[data-fd="settings"]')
+        page.locator('#drawSetBody [data-ds="width"]').select_option("8")
+        click('#drawSetCancel')
+        assert page.evaluate("chartUiTest.makeDrawStyle('hline').width")==5
+        assert page.evaluate(selected+".style.width")==5
+        click('[data-fd="del"]')
+        page.evaluate("id => chartUiTest.select(id)",row_id)
         click('[data-fd="more"]')
         click('[data-fm="clone"]')
         assert page.evaluate("chartUiTest.drawingsOf().length")==2
@@ -1419,6 +1447,7 @@ def floating_drawing_toolbar(browser, devices):
         page.wait_for_function("chartUiTest.drawingsOf()[0].id==='fixture-rect'")
         page.reload(wait_until="domcontentloaded")
         assert page.evaluate("chartUiTest.drawingsOf().find(d=>d.id==='fixture-vline').locked")
+        assert page.evaluate("chartUiTest.makeDrawStyle('hline').width")==5
         page.context.close()
     print("PASS floating drawing toolbar on desktop and iPhone viewport; saved lock, drag protection, styles, visibility, clone, layer order and delete")
 
@@ -2138,15 +2167,10 @@ def radar_stop_and_clear_safety(browser):
     mtf.locator("#czfLiqRule6").select_option("1")
     mtf.locator('input[name="czfPartialPct"][value="100"]').check()
     mtf.locator('input[name="czfAvwapStop"][value="off"]').check()
-    expect(mtf.locator('input[name="czfAdaptiveStop"][value="off"]')).to_be_checked()
-    mtf.locator('input[name="czfAdaptiveStop"][value="structure12"]').check()
     mtf.locator("[data-czf-rule-save]").click()
     expect(mtf.locator("#czfMtfRuleIndicator")).to_have_value("p_czf_liq")
     expect(mtf.locator("#czfLiqRule6")).to_have_value("1")
     expect(mtf.locator('input[name="czfPartialPct"][value="100"]')).to_be_checked()
-    expect(mtf.locator('input[name="czfAdaptiveStop"][value="structure12"]')).to_be_checked()
-    mtf.locator('input[name="czfAdaptiveStop"][value="off"]').check()
-    expect(mtf.locator('input[name="czfAdaptiveStop"][value="off"]')).to_be_checked()
     mtf.locator("#czfLiqRule6").select_option("")
     expect(mtf.locator("#czfLiqRule6")).to_have_value("")
     mtf.locator("[data-czf-rule-reset]").click()

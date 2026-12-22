@@ -83,3 +83,12 @@ test('simultaneous one-shot firing does not conflict or double the count',()=>{
  assert.equal(result.value.alarms[0].status,'done');assert.equal(result.value.alarms[0].fireCount,1);
  assert.equal(result.value.alarms[0].lastTriggeredAt,1100);
 });
+
+test('drawing style defaults edited on different devices merge by tool without changing drawings',()=>{
+  const before={savedDrawDef:{hline:{width:1},rect:{color:'#111111'}},draw:{BTCUSDT:[{id:'saved-line'}]}};
+  const phone=structuredClone(before),desktop=structuredClone(before);
+  phone.savedDrawDef.hline.width=4;desktop.savedDrawDef.rect.color='#aa55cc';
+  const result=merge(before,phone,desktop).value;
+  assert.deepEqual(result.savedDrawDef,{hline:{width:4},rect:{color:'#aa55cc'}});
+  assert.deepEqual(result.draw,before.draw);
+});
