@@ -109,7 +109,7 @@ function mount(host,load,getRules,market){
   lastAutoKey=null;
   status.title='';
   list.replaceChildren();metrics.replaceChildren();summary.hidden=true;setDetail(false);exportReport?.reset();
-  const selection=getRules?.(),rules={...api.settings(selection),...api.timeframe(selection),...api.scanSettings(selection),...api.stopSettings(selection),upperOff:selection?.upperOff,...(selection?.makine?{makine:true,mode:'signal',chosenUpper:selection?.chosenUpper}:{})},chosenFrame=frame();
+  const selection=getRules?.(),rules={...api.settings(selection),...api.timeframe(selection),...api.scanSettings(selection),...api.stopSettings(selection),upperOff:selection?.upperOff,...(selection?.makine?{makine:true,mode:'signal',chosenUpper:selection?.chosenUpper}:{}),...(selection?.liq?{liq:true,liqInputs:selection.liqInputs,liqExitMode:selection.liqExitMode,liqUpperMode:selection.liqUpperMode,mode:selection.mode==='none'?'none':'signal',line:0,chosenUpper:selection.chosenUpper}:{})},chosenFrame=frame();
   const pair=selection?.list?'':selection?.pair?.replace(/\.P$/,'')||'';
   const from=Date.parse(form.elements.start.value+'T00:00:00Z'),to=Date.parse(form.elements.end.value+'T00:00:00Z')+day;
   const {size,margin,leverage}=sizing();
@@ -120,6 +120,7 @@ function mount(host,load,getRules,market){
   controller=new AbortController();const signal=controller.signal;toggle.disabled=true;autoButton.disabled=true;cancel.hidden=false;
   try{
    const builder=host._czfMatrix?.selections({fallback:auto});
+   if(selection?.liq){const issues=window.PusulaCzfRuleMatrix.liqRuleWarnings(selection.liqInputs,Math.round(rules.chart*60));if(issues.length&&!builder?.plan)throw Error(issues.join(' '));}
    if(builder?.error)throw Error(builder.error);
    if(auto&&!(matrixView&&builder?.plan))throw Error('Oto Test için Kurallar kartında grafik göstergesi, zamanı, giriş ve çıkış seç.');
    if(builder?.plan&&matrixView){
@@ -145,10 +146,11 @@ function mount(host,load,getRules,market){
     status.textContent=result.skips.length?result.skips.length+' parite atlandı; gerekçeleri listede.':'Kurallar testi tamamlandı.';
     status.title=result.skips.join('\n');return;
    }
+   if(rules.quality&&rules.quality>api.maxQuality(rules))throw Error('Seçili kalite eşiğine açık desteklerle ulaşılamıyor; Kaliteyi Seçiniz yap veya destekleri seç.');
    if(selection?.indicatorOff||selection?.chartOff)throw Error('Backtest için bot göstergesi ve grafik zamanı seç.');
    if(selection?.upperOff&&rules.avwapStop.startsWith('upper'))throw Error('Üst AVWAP kâr stopu için bir üst zaman seç.');
    if(selection?.historyOnly)throw Error('Bu göstergeyi Oto Test veya Kurallar seçimiyle test et. Klasik Backtest motoru bu kaynağı kullanmaz.');
-   if(selection?.makine&&rules.avwapStop!=='off')throw Error('CZF-Makine’de #1 AVWAP yok. Klasik Backtest için AVWAP kâr stopunu kapat.');
+   if((selection?.makine||selection?.liq)&&rules.avwapStop!=='off')throw Error('Bu göstergede #1 AVWAP yok. Klasik Backtest için AVWAP kâr stopunu kapat.');
    if(Number.isFinite(selection?.chosenUpper)&&selection.chosenUpper<=rules.chart)throw Error('Klasik Backtest için üst zaman grafik zamanından büyük olmalı. Seçimlerin değişmedi.');
    if(rules.avwapStop.startsWith('upper')&&Math.round(rules.upper*api.H)%Math.round(rules.chart*api.H)!==0)
     throw Error('Üst AVWAP stopu için grafik zamanı üst zamanı tam bölmeli.');
@@ -156,7 +158,7 @@ function mount(host,load,getRules,market){
    const picks=api.activeFilters(rules), cleanPair=p=>p.replace(/\.P$/,'');
    const symbols=pair?[pair+'.P']:await market.universe({list:selection?.list},signal);
    if(!symbols.length)throw Error('Seçimde geçerli Binance USDⓈ-M vadeli parite yok.');
-   const item=window.PINE_CATALOG?.find(x=>x.id===(selection?.makine?'s_czf_makine_sta':'p_czf_vwap_mtf'));
+   const item=window.PINE_CATALOG?.find(x=>x.id===(selection?.liq?'p_czf_liq':selection?.makine?'s_czf_makine_sta':'p_czf_vwap_mtf'));
    if(!item?.code||!window.PusulaPine)throw Error('CZF MTF gösterge kodu yüklenemedi.');
    let done=0,next=0;const reports=[],prepared=[],missing=[];
    const source=api.candleSpec(rules);
@@ -171,7 +173,7 @@ function mount(host,load,getRules,market){
      all.push(...page);cursor=pageTo;
     }
     const aux=picks.length?await market.aux(sym,from,to,rules,signal):{};
-    if(rules.oiScorePercent&&!aux.oi&&typeof market.aux==='function'){
+    if((rules.oiScorePercent||rules.liqInputs?.['OI Uyumsuzluğu Puanı'])&&!aux.oi&&typeof market.aux==='function'){
      const opt=await market.aux(sym,from,to,rules,signal,true).catch(()=>null);
      if(opt?.oi)aux.oi=opt.oi;
     }

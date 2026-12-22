@@ -52,11 +52,11 @@ function mount(host,box,getStudies,getFavorites,status,getBotSelection){
   options(fields.chart,[['','Bot zamanını kullan'],offRow,...favorites.map(n=>[n,label(n)])],old?.chart);
   options(fields.entry,[['','Gösterge varsayılanı'],offRow,...matrix.optionCatalog(byKey(state)?.id,'entry')],old?.entry);
   options(fields.exit,[['','Gösterge varsayılanı'],offRow,...matrix.optionCatalog(byKey(state)?.id,'exit')],old?.exit);
-  options(fields.upperStudy,[offRow,...rows],old?.upperStudy||undefined);
+  options(fields.upperStudy,[['','Bot üst göstergesini kullan'],offRow,...rows],old?.upperStudy??undefined);
   const top=fields.upperStudy.value;
   const upperTimes=favorites;
   options(fields.upper,[['','Bot zamanını kullan'],offRow,...upperTimes.map(n=>[n,label(n)])],old?.upperDraft??old?.upper);
-  options(fields.condition,[['','Gösterge varsayılanı'],offRow,...matrix.optionCatalog(byKey(top)?.id,'upper')],old?.condition==='none'?'':old?.condition);
+  options(fields.condition,[['','Gösterge varsayılanı'],offRow,...matrix.optionCatalog(byKey(top)?.id,'upper')],old?.condition==='none'?off:old?.condition);
   const bot=getBotSelection?.();
   if(getBotSelection)legacy.hidden=!bot?.classicSource;
   hint.textContent=state==='__classic'?'Klasik Backtest seçili; diğer kutulardaki seçimler korunur. Oto Test için bir grafik göstergesi seç.':
@@ -71,14 +71,14 @@ function mount(host,box,getStudies,getFavorites,status,getBotSelection){
   const chart=draft.chart===off?0:Number(draft.chart||bot?.chart||0);
   const upper=draft.upper===off?0:Number(draft.upper||bot?.upper||0);
   const needUpperStop=box.querySelector('input[name="czfAvwapStop"]:checked')?.value.startsWith('upper');
-  const upperStudy=draft.upperStudy===off||!upper||(draft.condition===off&&!needUpperStop)?'':draft.upperStudy;
+  const upperStudy=draft.upperStudy===off||!upper||(draft.condition===off&&!needUpperStop)?'':draft.upperStudy||((byKey(study)==='p_czf_liq'&&bot?.upper)?study:'');
   const pick=(key,id,role)=>draft[key]||matrix.options(id,role)[0]?.[0]||'';
-  const legacyEntry=!draft.study&&bot?.classicSource?(bot.mode==='none'?'none':bot.mode==='signal'?'signal':(bot.mode==='line'?'birth':'both')+bot.line):'';
+  const legacyEntry=!draft.study&&byKey(study)==='p_czf_liq'?(bot?.mode==='none'?'none':'signal'):!draft.study&&bot?.classicSource?(bot.mode==='none'?'none':bot.mode==='signal'?'signal':(bot.mode==='line'?'birth':'both')+bot.line):'';
   const entry=draft.entry===off?'none':draft.entry||legacyEntry||pick('entry',byKey(study),'entry');
   const error=active&&!study?'Grafik göstergesi kapalı. Oto Test için bir gösterge seç.':active&&!chart?'Grafik zamanı kapalı. Oto Test için bir zaman seç.':'';
   return {studies,favorites:matrix.times([...favorites,...(bot?[bot.chart,bot.upper]:[])]),draft,error,
-   plan:active&&!error?{study,chart,entry,exit:draft.exit===off?'none':pick('exit',byKey(study),'exit'),
-   upperStudy,upper:upperStudy?upper:null,condition:upperStudy&&draft.condition!==off?pick('condition',byKey(upperStudy),'upper'):'none'}:null};
+   plan:active&&!error?{study,chart,entry,exit:draft.exit===off?'none':draft.exit||((byKey(study)==='p_czf_liq'&&bot?.exitMode)||pick('exit',byKey(study),'exit')),
+   upperStudy,upper:upperStudy?upper:null,condition:upperStudy&&draft.condition!==off?(draft.condition||((byKey(upperStudy)==='p_czf_liq'&&bot?.upperMode)||pick('condition',byKey(upperStudy),'upper'))):'none'}:null};
  }
  function persist(reset=false){
   const x=selections();
@@ -148,6 +148,7 @@ function mountResults(card,onRerun,trigger){
 async function execute({config,load,universe,pair,list,from,to,size,limit,signal,onProgress,pine,rules={},loadAux}){
  const {plan,favorites,studies}=config;
  const api=window.PusulaCzfMtf,scan=api?.scanSettings(rules),hard=api?.activeFilters(rules)||[],threshold=api?.qualityThreshold(rules)||0;
+ if(threshold&&threshold>api.maxQuality(rules))throw Error('Seçili kalite eşiğine açık desteklerle ulaşılamıyor; kaliteyi Seçiniz yap veya destekleri seç.');
  if(scan?.cap)throw Error('Geçmiş piyasa değeri sıralaması doğrulanamıyor. Test için Piyasa Değeri filtresini kapat.');
  if(!matrix.valid(plan,studies,favorites))throw Error('Kurallar bölümünde gösterge, zaman veya fonksiyon uyumsuz. Seçimlerin değiştirilmedi; varsa üst zaman grafik zamanından büyük ve onun katı olmalı.');
  const byKey=new Map(studies.map(x=>[x.key,x])),agenda=new Map();
@@ -157,7 +158,11 @@ async function execute({config,load,universe,pair,list,from,to,size,limit,signal
  if(chartStop&&!matrix.hasAvwap(study.id))throw Error('Grafik #1 AVWAP kâr stopu için grafik göstergesi AVWAP desteklemeli.');
  if(upperStop&&!matrix.hasAvwap(upperStudy?.id))throw Error('Üst #1 AVWAP kâr stopu için Kurallar’da AVWAP destekleyen üst gösterge ve üst zaman seç.');
  const mins=[...new Set([plan.chart,...(upperStudy?[plan.upper]:[])])];
- const warm=[study,upperStudy].some(st=>matrix.kind(st?.id)==='makine')?300:120;
+ const liqSelected=[study,upperStudy].some(st=>matrix.kind(st?.id)==='liq');
+ const liqWarm=liqSelected?Math.max(120,...[study,upperStudy].filter(st=>st?.id==='p_czf_liq').map(st=>{const v=matrix.liqInputs(st.inputs);return Math.ceil((v['Haftalık MTF Takip Çizgisi']?28*1440:v['Günlük MTF Çizgi ve Blok Dönüşü']?4*1440:0)/Math.min(...mins));})):120;
+ const warm=liqSelected?liqWarm:[study,upperStudy].some(st=>matrix.kind(st?.id)==='makine')?300:120;
+ const warnings=matrix.liqRuleWarnings(study?.id==='p_czf_liq'?study.inputs:{},plan.chart);
+ if(warnings.length)throw Error(warnings.join(' '));
  const groups=candlePages(mins,from,to,warm,usesStop?plan.chart:0);
  agenda.set(plan.study+'|'+plan.chart,[study,plan.chart]);
  if(upperStudy)agenda.set(plan.upperStudy+'|'+plan.upper,[upperStudy,plan.upper]);
@@ -184,12 +189,22 @@ async function execute({config,load,universe,pair,list,from,to,size,limit,signal
     }
     for(const t of g.frames){rawByFrame.set(t,data);cache.set(t,matrix.aggregate(data,t));}
    }
-   let studyIndex=0;
+   let studyIndex=0;const liqNotes=[];
    for(const [key,[st,t]]of agenda){
     signal.throwIfAborted();onProgress('Gösterge · '+(j+1)+' / '+symbols.length+' · '+s+' · '+(++studyIndex)+' / '+agenda.size);
-    series.set(key,await matrix.study(rawByFrame.get(t),st,t,pine,s,cache));
+    let inputStudy=st;
+    if(st.id==='p_czf_liq'){
+     const inp=matrix.liqInputs(st.inputs);
+     if(inp['Gerçekleşmiş Tasfiye Desteği'])liqNotes.push('Geçmiş gerçek tasfiye arşivi yok; destek puanı hesaplanmadı.');
+     if(inp['OI Uyumsuzluğu Puanı']){
+      let aux={};try{if(loadAux)aux=await loadAux(s,from,to,{...rules,matrixMinutes:t},signal,true);}catch(e){if(signal.aborted||e?.status===429||e?.status===418)throw e;}
+      if(!aux?.oi?.length)liqNotes.push('OI geçmişi yok; destek puanı hesaplanmadı.');
+      inputStudy={...st,aux};
+     }
+    }
+    series.set(key,await matrix.study(rawByFrame.get(t),inputStudy,t,pine,s,cache));
    }
-   let market,note='';
+   let market,note=[...new Set(liqNotes)].join(' ');
    if(hard.length||scan?.oiScorePercent){
     const auxRules={...rules,matrixMinutes:plan.chart};let aux={};
     if(scan.filters.funding){
@@ -206,7 +221,7 @@ async function execute({config,load,universe,pair,list,from,to,size,limit,signal
     if(hard.some(([k])=>!window.some(x=>Number.isFinite(x.qualityMetrics?.[k]))))
      throw Error('Açık filtrelerden en az biri için doğrulanmış geçmiş veri yok.');
     if(scan.oiScorePercent&&window.some(x=>!Number.isFinite(x.oiChange)))
-     note='OI geçmişi eksik olan mumlarda OI puanı eklenmedi.';
+     note+=(note?' ':'')+'OI geçmişi eksik olan mumlarda OI puanı eklenmedi.';
    }
    const rawStop=usesStop?rawByFrame.get(plan.chart):null;
    const stopStep=rawStop?.[0]?.[6]-rawStop?.[0]?.[0]+1;

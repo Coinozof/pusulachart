@@ -13,7 +13,20 @@ const catalog={
  arsi:{entry:[['signal','ARSI / ortalama kesişimi']],exit:[['opposite','Ters ARSI kesişimi']],upper:[['sign','ARSI ortalamanın yönünde'],['signal','Son kapanan ARSI kesişimi']]}
 };
 catalog.arsiSade=catalog.arsi;
-catalog.liq=catalog.makine;
+catalog.liq={entry:[['signal','Long / Short (açık dönüş kuralları)']],exit:[['opposite','Ters Long / Short']],upper:[['sign','Son kapanan Long / Short yönü'],['signal','Son kapanışta Long / Short']]};
+const liqInputKeys=['Çift Tepe/Dip + 3 Mum','Çift Tepe/Dip + Boyun Kırılımı','Çift Tepe/Dip + Yutan Mum','Sert Fitil Reddi','Trend Değişimi · Kırılım ve Onay','Günlük MTF Çizgi ve Blok Dönüşü','2 Saat · Hacimli Dip/Tepe Dönüşü','OI Uyumsuzluğu Puanı','CVD Uyumsuzluğu Puanı','MACD Histogram Uyumsuzluğu Puanı','Hacim-Fiyat Desteği','Üst Zaman Dilimi Desteği','Gerçekleşmiş Tasfiye Desteği','4 Saat Kapanış Teyidi','Dönüş Etiketinde Yıldızlar','Teyitleri Dönüş Bölgesinden Topla','Haftalık MTF Takip Çizgisi'];
+function liqInputs(input={}){
+ const result=Object.fromEntries(liqInputKeys.map(k=>[k,input[k]===true||(input['Tüm Dönüşleri İzle']===true&&k!=='2 Saat · Hacimli Dip/Tepe Dönüşü')]));
+ return result;
+}
+function liqRuleWarnings(input,minutes){const x=liqInputs(input),warnings=[];
+ if(x['2 Saat · Hacimli Dip/Tepe Dönüşü']&&minutes!==120)warnings.push('Hacimli dönüş yalnız 2 saatlikte çalışır.');
+ if(x['Trend Değişimi · Kırılım ve Onay']&&![15,30,60].includes(minutes))warnings.push('Trend kırılımı onayı yalnız 15/30/60 dakikada çalışır.');
+ if(x['Günlük MTF Çizgi ve Blok Dönüşü']&&![30,60].includes(minutes))warnings.push('Günlük çizgi görünür; blok dönüş sinyali yalnız 30/60 dakikada çalışır.');
+ return warnings;
+}
+const liqAlert=/^(Long|Short)(?: · (?:Çift Dip \+ 3 Mum|Çift Tepe \+ 3 Mum|Boyun Kırılımı|Boğa Yutan Mum|Ayı Yutan Mum|Sert Fitil Reddi|Trend Değişimi|Günlük MTF Blok Dönüşü|2S Hacimli Dönüş))?$/;
+
 catalog.nativeCzf=catalog.makine;
 catalog.czfStrategy={...catalog.czf,upper:[...catalog.czf.upper,['sign','Son kapanan AL / SAT yönü']]};
 function kind(id){return Object.hasOwn(fixed,id)?fixed[id]:null}
@@ -84,10 +97,10 @@ function source(minutes){
 function aggregate(raw,n){
  const step=n*M, basic=raw.length>1?raw[1][0]-raw[0][0]:step, result=[];let b;
  for(const row of raw){
-  const [t,o,h,l,c,v,,q,buyQ]=row;
-  const t0=Math.floor(t/step)*step;
-  if(!b||t0!==b.t){if(b&&b.first===b.t&&b.last+basic===b.closeTime)result.push(b);b={t:t0,closeTime:t0+step,first:t,last:t,basic:0,o,h,l,c,v,q:q??null,buyQ:buyQ??null,confirmed:true};}
-  else{b.basic=t-b.last;b.last=t;b.h=Math.max(b.h,h);b.l=Math.min(b.l,l);b.c=c;b.v+=v;b.q=b.q!=null&&q!=null?b.q+q:null;b.buyQ=b.buyQ!=null&&buyQ!=null?b.buyQ+buyQ:null;}
+  const [t,o,h,l,c,v,,q,buyQ,buyV]=row;
+  const origin=n>=10080&&n%10080===0?Date.UTC(1970,0,5):0;const t0=Math.floor((t-origin)/step)*step+origin;
+  if(!b||t0!==b.t){if(b&&b.first===b.t&&b.last+basic===b.closeTime)result.push(b);b={t:t0,closeTime:t0+step,first:t,last:t,basic:0,o,h,l,c,v,q:q??null,buyQ:buyQ??null,buyV:buyV??null,confirmed:true};}
+  else{b.basic=t-b.last;b.last=t;b.h=Math.max(b.h,h);b.l=Math.min(b.l,l);b.c=c;b.v+=v;b.q=b.q!=null&&q!=null?b.q+q:null;b.buyQ=b.buyQ!=null&&buyQ!=null?b.buyQ+buyQ:null;b.buyV=b.buyV!=null&&buyV!=null?b.buyV+buyV:null;}
  }
  if(b&&b.first===b.t&&b.last+basic===b.closeTime)result.push(b);
  return result;
@@ -101,7 +114,7 @@ function checked(raw,begin,end,step){
    const x=r[i];if(x==null||String(x).trim()==='')return null;
    const n=Number(x);return Number.isFinite(n)&&n>=0?n:null;
   };
-  return [...v,volumeAt(7),volumeAt(10)];
+  return [...v,volumeAt(7),volumeAt(10),volumeAt(9)];
  });
 }
 function classify(out,id,b){
@@ -130,13 +143,12 @@ function classify(out,id,b){
   return seq;
  }
  if(k==='liq'){
-  for(const [j,name]of ['Long','Short'].entries()){
-   const signal=out.alertConds?.find(x=>x.title===name);
-   if(!Array.isArray(signal?.bars))throw Error('CZF-LIQ sinyali bulunamadı: '+name);
-   for(const i of signal.bars)if(Number.isInteger(i)&&seq[i])seq[i][j===0?'buy':'sell']=true;
+  if(!out.alertConds?.some(x=>x.title==='Long')||!out.alertConds?.some(x=>x.title==='Short'))throw Error('LIQ-CZF Long/Short çıkışı yok.');
+  for(const event of out.alertConds){const match=liqAlert.exec(event.title);if(!match||!Array.isArray(event.bars))continue;
+   for(const i of event.bars)if(Number.isInteger(i)&&seq[i])seq[i][match[1]==='Long'?'buy':'sell']=true;
   }
   let dir=0;
-  for(const v of seq){if(v.buy!==v.sell)dir=v.buy?1:-1;v.dir=dir;}
+  for(const v of seq){if(v.buy&&v.sell){v.buy=false;v.sell=false;}if(v.buy!==v.sell)dir=v.buy?1:-1;v.dir=dir;}
   return seq;
  }
  if(k==='arsiSade'){
@@ -180,10 +192,27 @@ async function study(raw,info,minutes,pine,pair,cache){
   return b.map((bar,i)=>({at:bar.closeTime,buy:actions.get(i)==='LONG',sell:actions.get(i)==='SHORT',dir:data.pos[i]||0,low:[],high:[]}));
  }
  const tf=n=>n>=1440&&n%1440===0?(n%10080===0?(n/10080)+'W':(n/1440)+'D'):String(n);
- const out=await(pine.runPaced||pine.run)(info.code,b,{tf:tf(minutes),sym,lastConfirmed:true,compatV6:info.compatV6,inputs:info.inputs,
-  ext:(ticker,m)=>{if(ticker!==sym)return [];const k=String(m).toUpperCase(),a=parseInt(k,10)||1;
+ const out=await(pine.runPaced||pine.run)(info.code,b,{tf:tf(minutes),sym,lastConfirmed:true,compatV6:info.compatV6,inputs:kind(info.id)==='liq'?liqInputs(info.inputs):info.inputs,
+  ext:(ticker,m)=>{
+   if(kind(info.id)==='liq'&&ticker==='PUSULA:LIQ_WEEK')return info.aux?.liqBars?.(b)||[];
+   if(kind(info.id)==='liq'&&['PUSULA:LIQ_OI','PUSULA:LIQ_CVD'].includes(ticker)){
+    const oi=ticker.endsWith('_OI'),data=new Map((info.aux?.oi||[]).filter(r=>r.symbol===pair&&Number(r.sumOpenInterest)>0).map(r=>[Number(r.timestamp),Number(r.sumOpenInterest)]));
+    let segment=0,total=0,prevEnd=0;
+    return b.map(bar=>{const x=oi?data.get(bar.closeTime):bar.buyV!=null?2*bar.buyV-bar.v:NaN;
+     const ok=Number.isFinite(x)&&(oi?x>0:bar.v>0&&Math.abs(x)<=bar.v);
+     if(!ok||prevEnd!==bar.t)total=0;
+     if(ok&&prevEnd!==bar.t)segment++;
+     prevEnd=ok?bar.closeTime:0;if(ok&&!oi)total+=x;
+     const value=ok?(oi?x:total):NaN;
+     return {t:bar.t,closeTime:bar.closeTime,o:ok?segment:0,h:value,l:value,c:value,v:0,confirmed:ok};
+    });
+   }
+   if(ticker!==sym)return [];const k=String(m).toUpperCase(),a=parseInt(k,10)||1;
    const n=k.endsWith('D')?a*1440:k.endsWith('W')?a*10080:Number(k);
-   return Number.isFinite(n)&&n>=minutes&&n%minutes===0?barsFor(n):[];}});
+   if(!Number.isFinite(n)||n<minutes||(kind(info.id)!=='liq'&&n%minutes!==0))return [];
+   const rows=barsFor(n);
+   if(kind(info.id)==='liq'&&n>minutes&&rows.length&&rows.at(-1).closeTime<=b.at(-1)?.t){const t=rows.at(-1).closeTime;return [...rows,{t,closeTime:t+n*M,o:NaN,h:NaN,l:NaN,c:NaN,v:NaN,confirmed:false}];}
+   return rows;}});
  if(out?.err)throw Error(info.name+': '+out.err);
  return classify(out,info.id,b);
 }
@@ -298,6 +327,6 @@ function csvReport(headers,rows){
  };
  return '\uFEFF'+[headers,...rows].map(r=>r.map(cell).join(';')).join('\r\n')+'\r\n';
 }
-return {kind,hasAvwap,adapter,family,options,optionCatalog,times,plans,valid,entry,exit,source,aggregate,checked,classify,study,replay,tradeReport,csvReport};
+return {liqInputKeys,liqInputs,liqRuleWarnings,kind,hasAvwap,adapter,family,options,optionCatalog,times,plans,valid,entry,exit,source,aggregate,checked,classify,study,replay,tradeReport,csvReport};
 
 });

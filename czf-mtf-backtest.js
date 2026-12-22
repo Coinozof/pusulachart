@@ -1,7 +1,7 @@
 (function(root,f){const api=f();if(typeof module==='object'&&module.exports)module.exports=api;else root.PusulaCzfMtf=api})(globalThis,function(){
 'use strict';
 const H=3600000,WARM=101*8*H;
-function normalize(raw){return raw.map(r=>Array.isArray(r)?{t:+r[0],o:+r[1],h:+r[2],l:+r[3],c:+r[4],v:+r[5],q:r[7]==null?null:+r[7],buyQ:r[10]==null?null:+r[10]}:r);}
+function normalize(raw){return raw.map(r=>Array.isArray(r)?{t:+r[0],o:+r[1],h:+r[2],l:+r[3],c:+r[4],v:+r[5],q:r[7]==null?null:+r[7],buyQ:r[10]==null?null:+r[10],buyV:r[9]==null?null:+r[9]}:r);}
 function validate(bars,from,to,step=H){
  if(bars.length!==(to-from)/step)throw Error('Eksik Binance mum verisi; test çalıştırılmadı.');
  for(let i=0;i<bars.length;i++){const {t,o,h,l,c,v}=bars[i];
@@ -95,7 +95,7 @@ function timeframe(raw={}){
  const upper=upperOptions.includes(Number(raw.upper))&&Number(raw.upper)>chart?Number(raw.upper):(chart<12?12:chart<24?24:72);
  return {chart,upper};
 }
-const warmup=rules=>{const {chart,upper}=timeframe(rules);return (rules?.makine?Math.max(300*chart,300*(rules.chosenUpper||chart)):103*upper)*H;};
+const warmup=rules=>{const {chart,upper}=timeframe(rules);return (rules?.liq?Math.ceil(Math.max(rules.liqInputs?.["Haftalık MTF Takip Çizgisi"]?24*28:rules.liqInputs?.["Günlük MTF Çizgi ve Blok Dönüşü"]?24*4:0,120*chart,rules.chosenUpper?120*rules.chosenUpper:0)/chart)*chart:rules?.makine?Math.max(300*chart,300*(rules.chosenUpper||chart)):103*upper)*H;};
 function pairMatches(raw,query){
  const q=String(query||'').trim().toUpperCase().replace(/[\s/.\-]/g,'').replace(/USDTP$/,'USDT');
  if(!q)return [];
@@ -183,7 +183,7 @@ function rankedAt(items,limit){
 }
 function stopSettings(raw={}){
  const pct=Number(raw?.startStop),part=Number(raw?.partialPct);
- return {startStop:[2,3,4,5,10].includes(pct)?pct:0,partialPct:[25,50,75].includes(part)?part:0,remainderStop:raw?.remainderStop!=null&&String(raw.remainderStop).trim()!==''&&[0,2,3,5].includes(Number(raw.remainderStop))?Number(raw.remainderStop):2,
+ return {startStop:[2,3,4,5,10].includes(pct)?pct:0,partialPct:[25,50,75,100].includes(part)?part:0,remainderStop:raw?.remainderStop!=null&&String(raw.remainderStop).trim()!==''&&[0,2,3,5].includes(Number(raw.remainderStop))?Number(raw.remainderStop):2,
   avwapStop:['chart5','chart10','upper5','upper10'].includes(raw?.avwapStop)?raw.avwapStop:'off'};
 }
 function usesStops(raw){const r=stopSettings(raw);return Boolean(r.startStop||r.partialPct||r.avwapStop!=='off');}
@@ -204,6 +204,7 @@ function stopReplayBar(p,b,r,size,fee,step){
  if(r.partialPct&&!p.partial){
   const target=price*(1+side*.02);
   if(side*(best-target)>=-Math.abs(price)*1e-12){
+   if(r.partialPct===100)return {price:target,at:b.t+step,reason:"%2 fiyat kârında pozisyonun tamamı kapandı"};
    const fraction=r.partialPct/100;
    p.remaining=1-fraction;
    p.partial={at:b.t+step,price:target,pct:r.partialPct,net:stagePnl(p,target,size,fee,fraction)};
@@ -459,7 +460,30 @@ async function makineHistory(bars,{pine,code,pair,signal,rules,aux}){
    lows:[],highs:[],stopLo:null,stopHi:null,upperClosed:false};
  });
 }
+async function liqHistory(bars,{pine,code,pair,signal,rules,aux}){
+ const matrix=globalThis.PusulaCzfRuleMatrix||(typeof require==='function'?require('./czf-rule-matrix.js'):null);
+ if(!matrix)throw Error('LIQ-CZF çalışma motoru bulunamadı.');
+ const {chart}=timeframe(rules),step=candleSpec(rules).step,upper=rules.upperOff?0:Number(rules.chosenUpper)||0;
+ if(upper&&(upper<=chart||Math.round(upper*H)%step))throw Error('LIQ-CZF üst zaman grafik zamanından büyük ve veriyle uyumlu olmalı.');
+ if(stopSettings(rules).avwapStop!=='off')throw Error('LIQ-CZF AVWAP içermiyor; AVWAP kâr stopunu Seçiniz yap.');
+ const raw=bars.map(b=>[b.t,b.o,b.h,b.l,b.c,b.v,b.t+step-1,b.q,b.buyQ,b.buyV]);
+ const cache=new Map(),info={id:'p_czf_liq',name:'LIQ-CZF',code,compatV6:true,inputs:matrix.liqInputs(rules.liqInputs),aux};
+ const chartMinutes=Math.round(chart*60),upperMinutes=Math.round(upper*60);
+ signal?.throwIfAborted();
+ const marks=await matrix.study(raw,info,chartMinutes,pine,pair,cache);
+ const top=upper?await matrix.study(raw,info,upperMinutes,pine,pair,cache):[];
+ signal?.throwIfAborted();
+ const snapshots=observations(bars,rules,aux,pair),oi=new Map(samples(aux?.oi,'timestamp','sumOpenInterest',pair));
+ const chartFrames=aggregate(bars,chart,step);let h=0,dir=0;
+ return chartFrames.map((b,i)=>{
+  while(h<top.length&&top[h].at<=b.t){dir=rules.liqUpperMode==='signal'?(top[h].buy?1:top[h].sell?-1:0):top[h].dir;h++;}
+  const {buy,sell}=marks[i]||{},before=oi.get(b.t-Math.round(chart*3*H)),current=oi.get(b.t);
+  return {t:b.t,c:b.c,chart,qualityMetrics:snapshots.get(b.t)||null,oiChange:before>0&&Number.isFinite(current)?(current/before-1)*100:null,
+   buy:!!buy,sell:!!sell,lo3:!upper||dir===1,hi3:!upper||dir===-1,lows:[],highs:[],stopLo:null,stopHi:null,upperClosed:false};
+ });
+}
 async function indicatorHistory(bars,{pine,code,pair,signal,rules,aux}){
+ if(rules?.liq)return liqHistory(bars,{pine,code,pair,signal,rules,aux});
  if(rules?.makine)return makineHistory(bars,{pine,code,pair,signal,rules,aux});
  const {chart,upper}=timeframe(rules),step=candleSpec(rules).step,upperTf=upper>=24?(upper/24)+'D':String(Math.round(upper*60));
  const f4=aggregate(bars,chart,step),four=f4.map(chartBar),higher=aggregate(bars,upper,step).map(chartBar),daily=aggregate(bars,24,step).map(chartBar);
@@ -513,7 +537,7 @@ function entryRule(prev,now,opts){
  if(!prev||!now)return null;
  const {line,mode:configured}=settings(opts);
  if(configured==='none')return null;
- const mode=opts?.makine?'signal':configured;
+ const mode=opts?.makine||opts?.liq?'signal':configured;
  const rule=(side,signal)=>mode!=='line'&&signal?'signal':
    line&&mode!=='signal'&&visible(now,side,line)&&!visible(prev,side,line)?'line':null;
  const long=(opts?.upperOff||now.lo3)&&rule(1,now.buy),short=(opts?.upperOff||now.hi3)&&rule(-1,now.sell);
@@ -521,10 +545,10 @@ function entryRule(prev,now,opts){
  const side=long&&!short?1:short&&!long?-1:0;
  if(!side)return null;
  const trigger=side===1?long:short;
- return {side,rule:trigger,...(trigger==='line'?{line}: {})};
+ return {side,rule:trigger,...(trigger==='line'?{line}: {}),...(opts?.liq&&opts.liqExitMode==='none'?{liqExitOff:true}:{})};
 }
 function exitRule(pos,prev,now){
- if(!pos||!now)return null;
+ if(!pos||!now||pos.liqExitOff)return null;
  const long=pos.side===1,n=now.chart||4,label=n<1?frameLabel(n):n+'s';
  if(pos.rule==='signal')return long&&now.sell?label+' SAT sinyali':!long&&now.buy?label+' AL sinyali':null;
  if(pos.rule==='line'){
@@ -536,7 +560,7 @@ function exitRule(pos,prev,now){
   'Eski CZF MTF · 4s #1 '+(long?'Lowest altı':'Highest üstü'):null;
 }
 function pendingExit(row,history){
- const pos={side:row.side==='LONG'?1:-1,rule:row.czfMtfEntryRule,line:row.czfMtfLine};
+ const pos={side:row.side==='LONG'?1:-1,rule:row.czfMtfEntryRule,line:row.czfMtfLine,liqExitOff:row.czfLiqExitOff===true};
  for(let i=1;i<history.length;i++){
   const now=history[i];
   if(now.t<=row.entryAt)continue;
