@@ -53,27 +53,30 @@ test('repeat on the same swing is grouped, separately confirmed pivot at the sam
  ]);
  assert.deepEqual(sig(run(fresh,fixture,{'Dönüş Etiketinde Yıldızlar':true})),[[30,'LONG'],[38,'LONG']]);
 });
-test('trend breakout needs complete falling 4H structure, first breakout only arms, next close confirms',()=>{
+test('trend breakout needs complete falling 4H structure, a breakout and follow-through are not enough without an Order Block retest',()=>{
  const d=candles([
  ...Array.from({length:24},()=>[121,125,120,121]),
  [123,126,120,123],[119,121,115,119],[119,122,119,121],[120,121,119,120],
  [120,123,118,121],[116,119,110,117],[117,121,115,118],[118,121,115,118],
  [118,120,114,118],[112,116,105,113],[113,117,110,115],[115,117,110,114],
- [114,126,113,124],[124,129,124,127]
+ [114,126,113,124],[124,129,124,127],[117,125,116,122]
  ]);
  const enabled={'Trend Değişimi · Kırılım ve Onay':true};
  const trades=r=>Array.from(r.shapes).filter(l=>/ TD$/.test(l.text)).map(l=>[l.i,l.text]);
- const armed=run(d.slice(0,-1),orig,enabled);
+ const armed=run(d.slice(0,37),orig,enabled);
  assert.deepEqual(trades(armed),[]);
- assert.equal(armed.plots.find(p=>p.title==='Long trend kırılımı izlemede').v.at(-1),123);
- assert.deepEqual(trades(run(d,orig,enabled)),[[37,'LONG TD']]);
+ assert.equal(armed.plots.find(p=>p.title==='Long trend kırılımı izlemede').v.at(-1),117);
+ assert.deepEqual(trades(run(d.slice(0,38),orig,enabled)),[]);
+ assert.deepEqual(trades(run(d,orig,enabled)),[[38,'LONG TD']]);
  assert.deepEqual(trades(run(d,orig,enabled,false)),[]);
  assert.deepEqual(trades(run(d,orig,{})),[]);
  assert.deepEqual(trades(run(d.filter((_,i)=>i!==27),orig,enabled)),[]);
- const wick=d.map((b,i)=>i===36?{...b,c:123}:i===37?{...b,c:122,l:122}:b);
+ const wick=d.map((b,i)=>i===36?{...b,c:123}:i===37?{...b,c:109,l:108}:b);
  assert.deepEqual(trades(run(wick,orig,enabled)),[]);
- const stopped=d.map((b,i)=>i===37?{...b,c:122,l:122}:b).concat([{...d[37],t:d[37].t+U,closeTime:d[37].closeTime+U}]);
+ const stopped=d.map((b,i)=>i===37?{...b,c:109,l:108}:b).concat([{...d[37],t:d[37].t+U,closeTime:d[37].closeTime+U}]);
  assert.deepEqual(trades(run(stopped,orig,enabled)),[]);
+ const red=d.map((b,i)=>i===38?{...b,o:124}:b);
+ assert.deepEqual(trades(run(red,orig,enabled)),[]);
  const mirror=d.map(b=>({...b,o:250-b.o,c:250-b.c,h:250-b.l,l:250-b.h}));
- assert.deepEqual(trades(run(mirror,orig,enabled)),[[37,'SHORT TD']]);
+ assert.deepEqual(trades(run(mirror,orig,enabled)),[[38,'SHORT TD']]);
 });
