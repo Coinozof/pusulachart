@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright, expect
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'accounts'))
 from browser import URL,authenticate,open_profile
 HTML=(Path(__file__).resolve().parents[2]/'index.html').read_text()
-HTML=HTML.replace('accountWorkspace.canApplyAutomatically(()=>','''window.relayFixture={state,openTvAlarmModal,checkPriceAlarms,saveState,account:()=>accountWorkspace.signedWorkspace()};
+HTML=HTML.replace('accountWorkspace.canApplyAutomatically(()=>','''window.relayFixture={state,openTvAlarmModal,checkPriceAlarms,fireTvAlarm,saveState,account:()=>accountWorkspace.signedWorkspace()};
 accountWorkspace.canApplyAutomatically(()=>''')
 HTML=HTML.replace('  function mountCzfMtfAlerts(row,button){','  window.relayCzf=notifyCzfMtfTrade;\n  function mountCzfMtfAlerts(row,button){')
 HTML=HTML.replace('  function broadcastAllDevicesAlarm(', '  window.relayRadar=notifySavedRadarSettings;\n  function broadcastAllDevicesAlarm(')
@@ -54,6 +54,15 @@ def bot_event(source,dest,key):
     dest.wait_for_function('(n)=>relaySounds>n',arg=n,timeout=30000)
     print('PASS cross-device bot alarm',key,flush=True)
 
+def study_event(source,dest):
+    front(source);n=dest.evaluate('relaySounds');local=source.evaluate('relaySounds')
+    # Exercise the actual confirmed-study event delivery entry point after the separately tested signal evaluator.
+    source.evaluate('''()=>{const a={id:'al_test_study',sym:'ADAUSDT.P',tf:'30d',src:'ind:rsi',srcLabel:'RSI',op:'crossing_up',status:'active',trigger:'once',name:'RSI test',val1:50,val2:50,message:'RSI kapanış',createdAt:Date.now(),openEnded:true,notify:{sound:true,pop:true,desktop:false,hook:false,tone:'double',dur:1}};relayFixture.state.alarms.push(a);relayFixture.fireTvAlarm(a,55,{deliveryPrice:105,eventId:'cross_rsi_close',eventTime:Date.now()});}''')
+    source.wait_for_function('(n)=>relaySounds>n',arg=local);sync(source,'true');front(dest)
+    dest.wait_for_function('(n)=>relaySounds>n',arg=n,timeout=30000)
+    dest.wait_for_function("relayFixture.state.alarmHistory.some(a=>a.eventId==='cross_rsi_close')",timeout=30000)
+    print('PASS cross-device confirmed indicator alarm',flush=True)
+
 if __name__=='__main__':
     with sync_playwright() as pw:
         b=pw.chromium.launch(executable_path=os.getenv('CHROMIUM') or None,args=['--no-sandbox'])
@@ -67,6 +76,7 @@ if __name__=='__main__':
         phone.wait_for_function('relayFixture.account()')
         alarm(phone,'ETHUSDT.P');front(desktop);desktop.wait_for_function('relayFixture.state.alarms.some(a=>a.sym==="ETHUSDT.P")',timeout=30000);trigger_and_receive(desktop,phone,'ETHUSDT.P')
         alarm(desktop,'BTCUSDT.P');front(phone);phone.wait_for_function('relayFixture.state.alarms.some(a=>a.sym==="BTCUSDT.P")',timeout=30000);trigger_and_receive(phone,desktop,'BTCUSDT.P')
+        study_event(phone,desktop)
         bot_event(phone,desktop,'czf');bot_event(desktop,phone,'avwap')
         for p in (desktop,phone):expect(p.locator('#scBotRows [data-radar-bot]')).to_have_count(2)
         b.close()
