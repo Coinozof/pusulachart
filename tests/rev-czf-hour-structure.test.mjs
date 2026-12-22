@@ -1,0 +1,12 @@
+import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';import test from 'node:test';
+const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),cx=vm.createContext({performance,setTimeout});vm.runInContext(html.match(/<script id="pineEngineSource">([\s\S]*?)<\/script>/)[1],cx);
+const item=cx.PINE_CATALOG.find(x=>x.id==='p_czf_liq_next'),H=3600000,rows=JSON.parse(fs.readFileSync(new URL('./rev-czf-btc-1h-oct-dec.json',import.meta.url),'utf8'));const bars=rows.map(([t,o,h,l,c,v])=>({t,o,h,l,c,v,closeTime:t+H,confirmed:true}));const key='1 Saat · Sığ ve gecikmiş dönüş teyidi';
+const run=(b,enabled=true,tf='60')=>{const r=cx.PusulaPine.run(item.code,b,{tf,sym:'BTCUSDT.P',compatV6:true,lastConfirmed:true,inputs:{[key]:enabled}});assert.equal(r.err,null);return r;};
+const sig=r=>Array.from(r.shapes.filter(s=>s.text==='LONG'||s.text==='SHORT'),s=>[s.i,s.text]);
+const at=(m,d,h)=>bars.findIndex(x=>x.t===Date.UTC(2026,m-1,d,h-3));
+test('four marked early longs suppressed; adjacent turns and existing corrections preserved',()=>{
+ const old=sig(run(bars,false)),now=sig(run(bars,true));for(const [m,d,h,dir,keep] of [[10,12,22,'LONG',false],[11,17,14,'LONG',false],[11,18,0,'LONG',false],[12,4,15,'LONG',false],[10,15,17,'LONG',true],[11,19,2,'LONG',true],[11,21,9,'LONG',true],[11,22,11,'LONG',true],[11,23,19,'SHORT',true],[11,25,20,'LONG',true],[12,5,20,'LONG',true],[12,7,18,'LONG',true]]){const i=at(m,d,h);assert.ok(old.some(x=>x[0]===i&&x[1]===dir));assert.equal(now.some(x=>x[0]===i&&x[1]===dir),keep);}
+ for(const [m,d,h] of [[11,24,14],[11,25,11],[12,2,7],[12,3,4]])assert.ok(!now.some(x=>x[0]===at(m,d,h)&&x[1]==='LONG'));assert.ok(now.every(x=>old.some(y=>x[0]===y[0]&&x[1]===y[1])));
+ const prefix=bars.slice(0,at(12,4,15)+1);assert.deepEqual(sig(run(prefix,true)),now.filter(x=>x[0]<prefix.length));const result=run(bars,true);for(const name of ['Long','Short'])assert.deepEqual(Array.from(result.alertConds.find(x=>x.title===name).bars),now.filter(s=>s[1]===name.toUpperCase()).map(s=>s[0]));
+});
+test('new one-hour confirmation does not alter 2h or 3h',()=>{for(const size of [2,3]){const data=[];for(let i=0;i+size<=bars.length;i+=size){const a=bars.slice(i,i+size);data.push({t:a[0].t,o:a[0].o,h:Math.max(...a.map(x=>x.h)),l:Math.min(...a.map(x=>x.l)),c:a.at(-1).c,v:a.reduce((x,y)=>x+y.v,0),closeTime:a.at(-1).closeTime,confirmed:true});}assert.deepEqual(sig(run(data,true,String(size*60))),sig(run(data,false,String(size*60))));}});
