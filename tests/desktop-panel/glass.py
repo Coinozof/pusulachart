@@ -1,12 +1,12 @@
-"""Check the twelve desktop glass presets on a local HTTP server with Playwright."""
+"""Check the shared desktop and mobile glass presets on a local HTTP server with Playwright."""
 import os
 import shutil
 
 from playwright.sync_api import expect, sync_playwright
 
 URL = "http://127.0.0.1:" + os.getenv("PORT", "8000") + "/"
-PHONE_COLORS = dict(blue="#8CB9FF", lime="#D6EE8E", mint="#69E3C6",
-                    violet="#C8ADFE", amber="#FFCB84", rose="#FFABC7")
+GLASS_COLORS = dict(blue="#66B5FF", lime="#C0E600", mint="#44EDB5",
+                    violet="#BE9BFF", amber="#FFBB48", rose="#FF86B1")
 
 
 def contrast(a, b):
@@ -18,19 +18,24 @@ def contrast(a, b):
     return (high + .05) / (low + .05)
 
 
-def check_glass(page):
+def load_local(page):
     errors = []
     page.on("pageerror", lambda exc: errors.append(str(exc)))
     page.route("**/*", lambda r: r.continue_() if r.request.url.startswith(URL) else r.abort())
     page.route_web_socket("**/*", lambda ws: None)
     page.goto(URL)
+    return errors
+
+
+def check_glass(page):
+    errors = load_local(page)
     page.click("#btnWatch")
     root = page.locator("html")
     page.evaluate("openChartSetModal('themes')")
     accents = set()
     ratios = []
     for kind in ("smoke", "clear"):
-        for key in PHONE_COLORS:
+        for key in GLASS_COLORS:
             name = f"glass-{kind}-{key}"
             button = page.locator(f'[data-theme-pick="{name}"]')
             button.click()
@@ -44,6 +49,7 @@ def check_glass(page):
             }""")
             assert palette["chart"] == ("#000000" if kind == "smoke" else "#101114")
             accent = palette["accent"]
+            assert accent == GLASS_COLORS[key]
             accents.add(accent)
             expect(page.locator('[data-studio-color="highlight"]')).to_have_value(accent.lower())
             rgb = ", ".join(str(v) for v in bytes.fromhex(accent[1:]))
@@ -70,14 +76,17 @@ def check_glass(page):
     expect(root).to_have_attribute("data-pc-liquid", "")
 
     page.set_viewport_size({"width": 390, "height": 844})
-    expect(root).not_to_have_attribute("data-pc-liquid", "")
-    expect(page.locator("#replayBtn .icon-trace")).to_be_hidden()
+    expect(root).to_have_attribute("data-pc-liquid", "")
+    expect(page.locator("#pcMobTfBtn")).to_be_visible()
     for kind in ("smoke", "clear"):
-        for key, original in PHONE_COLORS.items():
+        for key, original in GLASS_COLORS.items():
             page.evaluate("name=>applyTheme(name,false)", f"glass-{kind}-{key}")
             assert root.evaluate("e=>getComputedStyle(e).getPropertyValue('--accent').trim()") == original
+            rgb = ", ".join(str(v) for v in bytes.fromhex(original[1:]))
+            expect(page.locator("#pcMobRadarBtn [data-icon-accent]").first).to_have_css("stroke", f"rgb({rgb})")
+            expect(page.locator("#pcMobTfBtn")).to_have_css("background-color", f"rgb({rgb})")
             assert root.evaluate("e=>getComputedStyle(e).getPropertyValue('--chart').trim()") == (
-                "#0E1622" if kind == "smoke" else "#181D23")
+                "#000000" if kind == "smoke" else "#101114")
     page.set_viewport_size({"width": 1366, "height": 768})
     expect(root).to_have_attribute("data-pc-liquid", "")
     assert not errors, errors
@@ -169,8 +178,83 @@ def check_palette(page):
     page.click("#chartSetCancel")
     page.set_viewport_size({"width": 390, "height": 844})
     page.evaluate("openChartSetModal('themes')")
-    expect(page.locator("[data-studio-color]")).to_have_count(5)
+    expect(page.locator("[data-studio-color]")).to_have_count(8)
+    for key, color in palette.items():
+        expect(page.locator(f'[data-studio-color="{key}"]')).to_have_value(color)
+    expect(page.locator("#pcMobTfBtn")).to_have_css("background-color", "rgb(146, 136, 251)")
+    expect(page.locator("#pcMobSettingsBtn [data-icon-accent]")).to_have_css("stroke", "rgb(255, 204, 52)")
     print("PASS independent desktop palette, icon strokes, candle sync, save, copy, edit, cancel and mobile settings")
+
+
+def check_mobile(browser, desktop):
+    desktop.click("#chartSetCancel")
+    desktop.set_viewport_size({"width": 1366, "height": 768})
+    desktop.evaluate("openChartSetModal('social')")
+    with desktop.expect_download() as backup:
+        desktop.click("#csSyncExportBtn")
+    theme = desktop.locator("html").get_attribute("data-theme")
+    phone = browser.new_page(viewport={"width": 390, "height": 844}, reduced_motion="reduce",
+                             is_mobile=True, has_touch=True, locale="tr-TR")
+    phone.set_default_timeout(7500)
+    errors = load_local(phone)
+    phone.tap("#pcMobSettingsBtn")
+    phone.tap("[data-mobile-themes]")
+    phone.tap('[data-cstab="social"]')
+    phone.locator("#csSyncFileIn").set_input_files(backup.value.path())
+    expect(phone.locator("html")).to_have_attribute("data-theme", theme)
+    phone.tap("#chartSetDone")
+    phone.reload()
+    expect(phone.locator("html")).to_have_attribute("data-theme", theme)
+    expect(phone.locator("#pcMobTfBtn")).to_have_css("background-color", "rgb(146, 136, 251)")
+    phone.tap("#pcMobSettingsBtn")
+    phone.tap("[data-mobile-themes]")
+    phone.tap('[data-theme-pick="glass-smoke-lime"]')
+    expect(phone.locator('[data-studio-color="highlight"]')).to_have_value("#ffcc34")
+    expect(phone.locator('[data-studio-color="up"]')).to_have_value("#29efbc")
+    print("PASS desktop backup restores custom themes and preset overrides on a separate phone")
+    phone.tap('[data-studio-select="highlight"]')
+    phone.locator("#settingsColorPalette .color-hex").fill("#42eac7")
+    phone.tap("#settingsColorPalette .color-add")
+    for width in (320, 360, 390, 430, 844, 390):
+        phone.set_viewport_size({"width": width, "height": 390 if width == 844 else 844})
+        expect(phone.locator('[data-studio-color="highlight"]')).to_have_value("#42eac7")
+        assert phone.locator("#csScroller").evaluate("e=>e.scrollWidth<=e.clientWidth+1"), width
+        assert phone.locator(".chip-name").evaluate_all("""labels=>labels.length===8 &&
+            labels.every(e=>e.scrollWidth<=e.clientWidth+1)"""), width
+    phone.tap("#chartSetDone")
+    phone.reload()
+    phone.tap("#pcMobSettingsBtn")
+    mark = "rgb(66, 234, 199)"
+    replay = phone.locator('[data-mact="replay"]')
+    expect(replay.locator(".icon-trace")).to_have_attribute("d", "M11 19 2 12 11 5")
+    expect(replay.locator(".icon-trace")).to_have_css("stroke", mark)
+    expect(replay.locator("polygon").last).not_to_have_css("stroke", mark)
+    expect(phone.locator("#pcMobRadarBtn [data-icon-accent]").first).to_have_css("stroke", mark)
+    phone.tap("[data-mobile-themes]")
+    phone.tap('[data-cstab="symbol"]')
+    phone.locator('[data-cs="upCol"]').fill("#2699bc")
+    phone.tap('[data-cstab="themes"]')
+    expect(phone.locator('[data-studio-color="up"]')).to_have_value("#2699bc")
+    phone.tap("#chartSetCancel")
+    phone.tap("#pcMobSettingsBtn")
+    phone.tap("[data-mobile-themes]")
+    expect(phone.locator('[data-studio-color="up"]')).to_have_value("#29efbc")
+    phone.tap('[data-cstab="social"]')
+    phone.tap("#csSyncCopyBtn")
+    code = phone.locator("#csSyncCodeIn")
+    expect(code).not_to_have_value("")
+    desktop.locator("#csSyncCodeIn").fill(code.input_value())
+    desktop.click("#csSyncApplyBtn")
+    desktop.click("#chartSetDone")
+    desktop.reload()
+    expect(desktop.locator("#replayBtn .icon-trace")).to_have_css("stroke", mark)
+    expect(desktop.locator("#tfs .on").first).to_have_css("background-color", "rgb(146, 136, 251)")
+    print("PASS phone sync code restores independent icon and active colors on desktop")
+    phone.tap('[data-cstab="themes"]')
+    phone.tap("#openThemeDesignerBtn")
+    expect(phone.locator("#tdBody .td-cmeta code")).to_have_count(8)
+    assert not errors, errors
+    print("PASS mobile touch, draft across rotation, save, reload, replay accent, candle cancel and designer")
 
 
 if __name__ == "__main__":
@@ -179,4 +263,5 @@ if __name__ == "__main__":
         page = browser.new_page(viewport={"width": 1366, "height": 768}, reduced_motion="reduce")
         check_glass(page)
         check_palette(page)
+        check_mobile(browser, page)
         browser.close()

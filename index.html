@@ -6166,8 +6166,8 @@ html[data-pc-neutral="frost"] #chartSetModal #chartSetTabs button:is(.active,.on
   #sideWorkspace #bt-result :is(#bt-trades,#bt-stats) {flex:none!important;max-width:100%}
 }
 </style>
-<style id="desktopLiquidGlass">
-/* The twelve color presets opt into this material on desktop only. */
+<style id="liquidGlass">
+/* Shared material for the twelve glass presets and their custom copies. */
 html[data-pc-liquid] {
   --lens-edge:#ffffff24;
   --lens-rim:inset 0 1px 0 #ffffff21,inset 0 -1px 0 #0004,0 2px 5px #0003;
@@ -6297,7 +6297,7 @@ html[data-pc-liquid] #sideWorkspace :is(#dockJournalTabs button,#sideScanFilters
 html[data-pc-liquid] #sideWorkspace #dock #dockStratBar>:is(select,button,.bt-date-wrap) {border-radius:16px!important}
 
 /* A palette sample shows the material as well as the selected accent. */
-@media (min-width:768px) {
+@media all {
   #chartSetModal .pc-glass-colors:has([data-theme-pick^="glass-smoke-"]) .pc-color-swatch {--sample-base:#080809;--sample-light:#fff1}
   #chartSetModal .pc-glass-colors:has([data-theme-pick^="glass-clear-"]) .pc-color-swatch {--sample-base:#292a2e;--sample-light:#ffffff4a}
   #chartSetModal .pc-glass-colors .pc-color-swatch:not(.pc-neutral-swatch) {
@@ -6338,10 +6338,9 @@ html[data-pc-liquid] #chartSetModal .pc-glass-colors .th-card.on {background:var
 html[data-pc-liquid] #chartSetModal .pc-glass-colors .th-card.on b {color:var(--lens-text)}
 html[data-pc-liquid] #chartSetModal .cs-ftr .btn {padding-inline:16px}
 
-/* Traced portions of continuous outlines are desktop decoration only. */
-.icon-trace {display:none;pointer-events:none;fill:none}
-@media (min-width:768px) {
-  svg .icon-trace {display:inline;stroke-linecap:round;stroke-linejoin:round}
+/* Color the same icon details on both layouts. */
+@media all {
+  svg .icon-trace {pointer-events:none;fill:none;stroke-linecap:round;stroke-linejoin:round}
   :root {--active-button:var(--accent);--button-mark:var(--accent)}
   @layer liquid-controls {
     html[data-button-palette]:not([data-pc-liquid]) :where(header.top button:not(#chartBrand),#symq,#workspaceRail button,#drawTools button,.corner-actions button,#sideToggle):not([data-tool-emphasis],#studioProfile) {
@@ -6430,7 +6429,77 @@ html[data-pc-liquid] #chartSetModal .cs-ftr .btn {padding-inline:16px}
   #chartSetModal .studio-contrast input {accent-color:var(--active-button)}
   #chartSetModal .studio-contrast-lbl em {color:var(--lens-text,var(--fg))}
 }
-@media (min-width:768px) and (max-width:850px) {
+@media (max-width:767px) {
+  /* Keep the phone shell's geometry and safe-area padding. */
+  @layer liquid-controls {
+    html[data-pc-liquid] :is(#pcMobChartBar,#pcMobHomeNav) {
+      background:var(--pc-glass-chrome)!important;border-color:var(--lens-edge)!important;
+    }
+    html[data-pc-liquid] :is(#pcMobSheet,#pcMobToolsStack,#pcMobFavTfStack,#pcMobNewsStack,#pcMobMktFilterPop) {
+      background:var(--pc-glass-ambient)!important;border-color:var(--lens-edge)!important;
+      -webkit-backdrop-filter:var(--lens-blur);backdrop-filter:var(--lens-blur);
+    }
+    html[data-button-palette] :is(#pcMobChartBar .mob-sym-pill,#pcMobChartBar .mob-solo-btn,#pcMobTopRight button,
+      #pcMobUndoBtn,#pcMobRedoBtn,#pcMobFavTfStack button,#pcMobToolsStack button,#pcMobNewsStack button,
+      #pcMobSheet .ms-tile,#pcMobSheet .dm-tile,#pcMobSheet .dm-tab,#pcMobSheet .ms-close,
+      #pcMobHome .mh-tab,#pcMobHome .mh-wl-chip,#pcMobMiniBar) {
+      background:var(--lens-control,var(--btn-bg))!important;color:var(--button-ink)!important;
+      border-color:var(--lens-edge,var(--btn-border))!important;box-shadow:var(--lens-rim,none)!important;
+    }
+    html[data-button-palette] #pcMobSymBtn {color:var(--button-ink)!important}
+    html[data-button-palette] :is(#pcMobChartBar .mob-tf-btn,#pcMobFavTfStack button.on,#pcMobTfStrip button.on,
+      #pcMobSheet .dm-tab.on,#pcMobSheet .ms-tab.on,#pcMobHome .mh-tab.on,#pcMobHome .mh-wl-chip.on) {
+      background:var(--lens-active,var(--active-button))!important;color:var(--active-ink)!important;
+      border-color:var(--active-button)!important;box-shadow:inset 0 1px #fff5!important;
+    }
+    html[data-button-palette] :is(#pcMobChartBar .mob-solo-btn.on,#pcMobTopRight button.on,
+      #pcMobSheet .ms-tile.on,#pcMobSheet .dm-tile.on,#pcMobHomeNav button.on,#pcMobSheet [data-mobile-themes]) {
+      color:var(--fg)!important;background:var(--lens-tint,var(--sel))!important;
+      border-color:color-mix(in srgb,var(--active-button) 50%,transparent)!important;
+    }
+    #pcMobSheet .dm-tile svg>circle:first-of-type:not(:only-child),
+    #pcMobSheet .dm-tile svg:not(:has(circle))>:is(path,rect,line,polyline):last-child:not(:only-child,[stroke=none]) {
+      stroke:var(--button-mark)!important;
+    }
+  }
+  #pcMobSettingsBtn,[data-mobile-themes],#chartSetModal,#themeDesignerCard,#settingsColorPalette {touch-action:manipulation}
+  #pcMobSheet .ms-head-tools:has([data-mobile-themes]) {display:flex;justify-content:end}
+  #pcMobSheet [data-mobile-themes] {
+    display:flex;gap:6px;align-items:center;min-height:36px;border-radius:24px;padding:0 10px;font:650 12px var(--font);color:var(--fg)
+  }
+  #pcMobSheet .ms-tile,#pcMobHomeNav button {border-radius:17px}
+  #chartSetModal #chartSetTabs {scroll-padding-inline:10px;mask-image:linear-gradient(90deg,transparent,#000 10px,#000 calc(100% - 10px),transparent)}
+  #chartSetModal .cs-ftr {height:auto;min-height:54px;gap:6px;padding:8px 12px calc(10px + env(safe-area-inset-bottom,0px))}
+  #chartSetModal .studio-reset-row {display:grid;grid-template-columns:auto 1fr;gap:6px}
+  #chartSetModal .studio-reset-row button {min-width:0;min-height:38px;padding:6px 8px;font-size:11px}
+  #chartSetModal #openThemeDesignerBtn {grid-column:1/-1}
+  #chartSetModal .studio-contrast {padding:7px 8px;gap:6px;min-height:42px}
+  #chartSetModal .studio-contrast input {width:0;min-width:34px}
+  #chartSetModal .studio-contrast-lbl {font-size:11px}
+  #chartSetModal label.studio-color {
+    grid-template-columns:24px minmax(0,1fr);gap:4px 8px;padding:8px 11px;min-height:52px;
+  }
+  #chartSetModal label.studio-color .chip-name {grid-column:2;grid-row:1;font-size:11.5px}
+  #chartSetModal label.studio-color .chip-sample {grid-column:1;grid-row:1/3;justify-self:center;width:21px;height:21px}
+  #chartSetModal label[data-studio-select=highlight] .chip-sample {width:25px;height:25px}
+  #chartSetModal label.studio-color code {grid-column:2;grid-row:2}
+  #themeDesignerCard .td-grid2 {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #themeDesignerCard .td-cfield {min-height:42px;gap:6px}
+  #themeDesignerCard .td-ftr .btn {min-height:36px}
+  #themeDesignerCard .td-seg button {height:32px}
+}
+@media (max-width:360px) {
+  #chartSetModal label.studio-color {padding:7px;gap:4px 6px}
+  #chartSetModal label.studio-color .chip-name {font-size:10.5px}
+  #chartSetModal .studio-contrast-lbl {font-size:10px}
+  #chartSetModal .studio-reset-row button {font-size:10.5px;padding-inline:4px}
+  #themeDesignerCard .td-pill-tag {display:none}
+  #themeDesignerCard .td-body {padding-inline:8px}
+  #themeDesignerCard .td-sec {padding-inline:7px}
+  #themeDesignerCard .td-cfield {padding-inline:5px}
+  #themeDesignerCard .td-cmeta span {white-space:normal}
+}
+@media (max-width:850px) {
   #chartSetModal .studio-colors {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(prefers-reduced-transparency:reduce) {
@@ -10582,6 +10651,8 @@ const accountWorkspace = window.PusulaAccountWorkspace || {
   botMarkup:()=>'',renderBotState(){},toggleBots(){},installBots(){},viewer:()=>false,setLiveAdapter(){}
 };
 const appStorage=accountWorkspace.storage;
+// The device-sync panel runs outside the chart closure.
+const quickChartSync={};
 // A local copy can be re-exported without fetching from file:// or other offline schemes.
 const offlineProjectHtml = location.protocol==='https:' || location.protocol==='http:'
   ? null : '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
@@ -19440,7 +19511,9 @@ function activateCsTab(tab) {
   if (tab === 'profile' && typeof renderProfileStudio === 'function') {
     renderProfileStudio();
     if (accountSession) accountRequest('session',{},true);
-    if (nav && innerWidth<=767) nav.scrollIntoView({block:'nearest',inline:'nearest'});
+  }
+  if (nav && compactSplitToolbar.matches) {
+    nav.scrollIntoView({block:'nearest',inline:tab==='themes'?'start':'nearest'});
   }
   renderChartSetModal();
   const scroller=$('#csScroller');
@@ -19495,9 +19568,8 @@ $('#csVenueList').addEventListener('click', e => {
 });
 function renderChartSetModal() {
   const body = $('#chartSetBody'), css = getComputedStyle(document.documentElement);
-  const candleColor=(key,variable)=>compactSplitToolbar.matches?css.getPropertyValue(variable).trim():studioThemeColor(css,key,variable);
-  const UP = state.set.upCol || candleColor('up','--up') || '#2fb88a';
-  const DN = state.set.dnCol || candleColor('down','--down') || '#ef5f6b';
+  const UP = state.set.upCol || studioThemeColor(css,'up','--up') || '#2fb88a';
+  const DN = state.set.dnCol || studioThemeColor(css,'down','--down') || '#ef5f6b';
   const SEC = (t) => `<div class="cs-sec">${t}</div>`;
   const CK = (lab, k, hint, ind, on) => `<div class="cs-ckrow"><label class="cs-ck${ind ? ' ind' : ''}"><input type="checkbox" data-cs="${k}" ${(on !== undefined ? on : csv(k)) ? 'checked' : ''}><i></i><span>${lab}</span></label></div>${hint ? `<div class="cs-hint">${hint}</div>` : ''}`;
   const SL = (lab, k, opts, num) => `<label class="cs-row"><span>${lab}</span><select class="sel" data-cs="${k}" ${num ? 'data-num="1"' : ''}>${opts.map(o => `<option value="${o[0]}" ${String(csv(k)) === String(o[0]) ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></label>`;
@@ -19508,8 +19580,8 @@ function renderChartSetModal() {
   const T = activeCsTab; let h = '';
   if (T === 'symbol') {
     h = SEC('Mumlar') + SL('Grafik tipi', 'type', Object.entries(CTYPE_NAMES)) + CK('Önceki kapanışa göre çubuk rengi', 'pcColor') +
-      ROW(compactSplitToolbar.matches?'Yükselen / Düşen ana renk':'Yükseliş / Düşüş', CL('upCol', UP) + CL('dnCol', DN)) +
-      CKC(compactSplitToolbar.matches?'Temel hat':'Gövde', 'bodyOn', CL('bodyUp', UP) + CL('bodyDn', DN)) + CKC('Kenarlar', 'borderOn', CL('borderUp', UP) + CL('borderDn', DN)) + CKC('Fitil', 'wickOn', CL('wickUp', UP) + CL('wickDn', DN)) +
+      ROW('Yükseliş / Düşüş', CL('upCol', UP) + CL('dnCol', DN)) +
+      CKC('Gövde', 'bodyOn', CL('bodyUp', UP) + CL('bodyDn', DN)) + CKC('Kenarlar', 'borderOn', CL('borderUp', UP) + CL('borderDn', DN)) + CKC('Fitil', 'wickOn', CL('wickUp', UP) + CL('wickDn', DN)) +
       SEC('Veri değişimi') + SL('Hassasiyet', 'prec', [[-1, 'Varsayılan'], ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map(n => [n, n + ' ondalık'])], true) +
       SL('Zaman dilimi', 'tz', [['Europe/Istanbul', '(UTC+3) İstanbul'], ['UTC', '(UTC) Evrensel'], ['Europe/London', 'Londra'], ['Europe/Berlin', 'Frankfurt / Berlin'], ['America/New_York', 'New York'], ['America/Chicago', 'Chicago'], ['Asia/Dubai', 'Dubai'], ['Asia/Hong_Kong', 'Hong Kong'], ['Asia/Tokyo', 'Tokyo'], ['Australia/Sydney', 'Sidney']]) +
       SEC('Genel') + CK('Hacim histogramı', 'vol') + CK('Mıknatıs (OHLC yapışma)', 'magnet', '', 0, state.magnet) + CK('Çizimleri göster', 'showDraw', '', 0, state.showDraw);
@@ -19568,7 +19640,7 @@ function csApply(k, val) {
   const S = state.set;
   if (k === 'type') { state.type = val; syncCtypeIcon(); }
   else if (k === 'theme') { applyTheme(val, false); }
-  else if (!compactSplitToolbar.matches && /^(upCol|dnCol|(body|border|wick)(Up|Dn))$/.test(k)) {
+  else if (/^(upCol|dnCol|(body|border|wick)(Up|Dn))$/.test(k)) {
     const prefs=studioThemePalette(state.theme,true);
     if (k==='upCol'||k==='dnCol') {
       const key=k==='upCol'?'up':'down';
@@ -19926,17 +19998,19 @@ const THEMES = [
   {id:'light-sunrise',name:'Gün Doğumu',tone:'light',p:{bg:'#FFFCF7',surface:'#F7E0CC',muted:'#FCEEE1',border:'#FCEEE1',text:'#1A0D06',textMuted:'#593E2D',accent:'#C2410C',up:'#0E8032',down:'#C81444',warning:'#1D4ED8',info:'#C2410C',chart:'#FFFCF7',grid:'rgba(34, 18, 9, 0.072)',line:'rgba(34, 18, 9, 0.18)',selection:'rgba(34, 18, 9, 0.11)'}},
 ];
 const GLASS_COLORS = [
-  // Key, label, phone accent, desktop accent
-  ['blue','Safir','#8CB9FF','#66B5FF'], ['lime','Limon','#D6EE8E','#C0E600'], ['mint','Zümrüt','#69E3C6','#44EDB5'],
-  ['violet','Ametist','#C8ADFE','#BE9BFF'], ['amber','Kehribar','#FFCB84','#FFBB48'], ['rose','Pembe','#FFABC7','#FF86B1']
+  ['blue','Safir','#66B5FF'], ['lime','Limon','#C0E600'], ['mint','Zümrüt','#44EDB5'],
+  ['violet','Ametist','#BE9BFF'], ['amber','Kehribar','#FFBB48'], ['rose','Pembe','#FF86B1']
 ];
-for (const [kind, label, base] of [
-  ['smoke','Koyu Cam',{bg:'#0B111B',surface:'#172131',muted:'#223047',border:'#35465D',chart:'#0E1622'}],
-  ['clear','Şeffaf Cam',{bg:'#171C22',surface:'#292F37',muted:'#333E46',border:'#4A525B',chart:'#181D23'}],
-]) for (const [color,name,accent,desktopAccent] of GLASS_COLORS) {
-  THEMES.push({id:'glass-'+kind+'-'+color,name,tone:'dark',glass:kind,glassLabel:label,desktopAccent,p:{
-    ...base,accent,info:accent,text:'#F5F8FF',textMuted:'#BBC7D7',up:'#71E5AF',down:'#FF9BAE',warning:'#FFD893'
-  }});
+for (const [kind,label] of [['smoke','Koyu Cam'],['clear','Şeffaf Cam']]) {
+  const clear=kind==='clear';
+  for (const [color,name,accent] of GLASS_COLORS) {
+    THEMES.push({id:'glass-'+kind+'-'+color,name,tone:'dark',glass:kind,glassLabel:label,liquid:true,p:{
+      accent,info:accent,text:'#FAFAFB',textMuted:clear?'#C9CBD0':'#C1C2C6',warning:'#FFD893',
+      bg:clear?'#101114':'#000000',surface:clear?'#202125':'#101012',border:clear?'#4A525B':'#35465D',
+      muted:clear?'#232429':'#151517',chart:clear?'#101114':'#000000',
+      grid:clear?'#FFFFFF15':'#FFFFFF10',up:'#4AE4AB',down:'#FF7992'
+    }});
+  }
 }
 for(const [kind,glass,name,base] of [
   ['clear','clear','Tam Şeffaf',{bg:'#343434',surface:'#343434',muted:'#424242',border:'#595959',chart:'#f2f2f0',chartText:'#232624',chartMuted:'#545b56',chartUp:'#087654',chartDown:'#b23853',chartLine:'#a5aca7'}],
@@ -19975,29 +20049,16 @@ for (const t of THEMES) if (t.p) {
   const p=t.p;
   t.sw=[p.bg,p.surface,p.accent,p.up,p.down];
   t.vars=themeVariables(p,t.tone);
-  if (!t.desktopAccent) continue;
-  const clear=t.glass==='clear', accent=t.desktopAccent;
-  t.desktopVars=themeVariables({
-    ...p,accent,info:accent,text:'#FAFAFB',textMuted:clear?'#C9CBD0':'#C1C2C6',
-    bg:clear?'#101114':'#000000',surface:clear?'#202125':'#101012',
-    muted:clear?'#232429':'#151517',chart:clear?'#101114':'#000000',
-    grid:clear?'#FFFFFF15':'#FFFFFF10',up:'#4AE4AB',down:'#FF7992',
-    selection:_rgba(accent,.18)
-  },t.tone);
-  t.desktopVars['--accent-ink']='#101113';
-  t.desktopVars['--btn-bg']=clear?'#393B42':'#212124';
+  if (t.liquid) {
+    t.vars['--sel']=_rgba(p.accent,.18);
+    t.vars['--accent-ink']='#101113';
+    t.vars['--btn-bg']=t.glass==='clear'?'#393B42':'#212124';
+  }
 }
 function setPresetVariables(root, preset) {
-  const liquid=!!preset.desktopVars && !compactSplitToolbar.matches;
-  root.toggleAttribute('data-pc-liquid', liquid);
-  const vars=liquid ? preset.desktopVars : preset.vars;
-  if (vars) for (const [key,value] of Object.entries(vars)) root.style.setProperty(key,value);
+  root.toggleAttribute('data-pc-liquid',!!preset.liquid);
+  for (const [key,value] of Object.entries(preset.vars)) root.style.setProperty(key,value);
 }
-compactSplitToolbar.addEventListener('change',()=>{
-  studioColors=compactSplitToolbar.matches ? mobileStudioColors : desktopStudioColors;
-  applyTheme(state.theme,false);
-  if (csDialog.open && ['themes','symbol'].includes(activeCsTab)) renderChartSetModal();
-});
 const formerThemes={
   dark:'dark-basalt', light:'light-plaster', mist:'dark-basalt', 'deep-ocean':'dark-indigo', 'coal-ink':'dark-bronze',
   'morning-cloud':'light-plaster','glacier-air':'light-glacier','warm-paper':'light-sand',night:'dark-titanium',
@@ -20063,13 +20124,11 @@ function applyCustomThemeObject(ct, root = document.documentElement) {
     '--btn-hover': _mix(outer, fg, isL ? .15 : .21),
     '--btn-border-hover': _mix(activeBg, fg, .40)
   };
-  if (!compactSplitToolbar.matches) {
-    if (validStudioColor(ct.button)) vars['--btn-bg']=ct.button;
-    vars['--button-mark']=validStudioColor(ct.highlight)?ct.highlight:activeBg;
-    vars['--active-button']=activeBg;
-    vars['--chart-up']=up;
-    vars['--chart-down']=down;
-  }
+  if (validStudioColor(ct.button)) vars['--btn-bg']=ct.button;
+  vars['--button-mark']=validStudioColor(ct.highlight)?ct.highlight:activeBg;
+  vars['--active-button']=activeBg;
+  vars['--chart-up']=up;
+  vars['--chart-down']=down;
   Object.entries(vars).forEach(([k, v]) => root.style.setProperty(k, v));
   root.setAttribute('data-tone', isL ? 'light' : 'dark');
   root.style.colorScheme = isL ? 'light' : 'dark';
@@ -20080,7 +20139,7 @@ function applyCustomThemeObject(ct, root = document.documentElement) {
   state.set.txtCol = chartMuted;
   state.set.upCol = state.set.bodyUp = state.set.wickUp = state.set.borderUp = up;
   state.set.dnCol = state.set.bodyDn = state.set.wickDn = state.set.borderDn = down;
-  if (!compactSplitToolbar.matches) applyCandleParts(ct.candleParts);
+  applyCandleParts(ct.candleParts);
   state.set.borderOn = ct.borderOn !== false;
   state.set.wickOn = ct.wickOn !== false;
 }
@@ -20101,7 +20160,7 @@ function applyTheme(id, save = true) {
   root.removeAttribute('data-button-palette');
   for(const k of ['ink','muted','edge','chrome','surface','card','control','ink-surface'])root.style.removeProperty('--neutral-'+k);
   if (custom) {
-    root.toggleAttribute('data-pc-liquid',!!inherited?.desktopVars && !compactSplitToolbar.matches);
+    root.toggleAttribute('data-pc-liquid',!!inherited?.liquid);
     applyCustomThemeObject(custom, root);
     if(neutral&&inherited?.p?.surface?.toLowerCase()!==String(custom.outer||'').toLowerCase())applyCustomNeutralSurfaces(root,custom.outer);
     root.setAttribute('data-theme', rid);
@@ -20119,7 +20178,7 @@ function applyTheme(id, save = true) {
     root.setAttribute('data-theme', rid); root.setAttribute('data-tone', T.tone); root.style.colorScheme = T.tone;
   }
   applyStudioPalette(root,id);
-  if (!compactSplitToolbar.matches) finishDesktopPalette(root,custom,id);
+  finishThemePalette(root,custom,id);
   readChartPalette();
   let mt = document.querySelector('meta[name=theme-color]'); if (!mt) { mt = document.createElement('meta'); mt.name = 'theme-color'; document.head.appendChild(mt); }
   mt.content = chartColor('--panel') || (root.getAttribute('data-tone') === 'light' ? '#ffffff' : '#0e1218');
@@ -20139,7 +20198,7 @@ function themePalette(current) {
   const customs = customThemesList();
   const customCards = customs.map(ct => `
     <div class="th-card-wrap">
-      <button type="button" class="th-card${current === ct.id ? ' on' : ''}" aria-pressed="${current === ct.id}" data-theme-pick="${esc(ct.id)}" ${compactSplitToolbar.matches?'':`title="${esc(ct.name)}"`}>
+      <button type="button" class="th-card${current === ct.id ? ' on' : ''}" aria-pressed="${current === ct.id}" data-theme-pick="${esc(ct.id)}" title="${esc(ct.name)}">
         <span class="th-sw custom-sw" aria-hidden="true" style="--theme-preview:${ct.inner};--theme-outer:${ct.outer};--theme-up:${ct.up};--theme-down:${ct.down};--theme-active:${ct.activeBg};--theme-active-ink:${ct.activeInk}"><i></i><i></i><i></i></span>
         <b>${esc(ct.name)}</b>
       </button>
@@ -20150,10 +20209,9 @@ function themePalette(current) {
     </div>`).join('');
   const customSec = `<section class="th-group"><h4>Özel Temalar</h4><div class="th-palette">${customCards || '<div style="grid-column:1/-1;font-size:11px;color:var(--muted);padding:6px 4px">Henüz özel tema kaydedilmedi. Yukarıdaki <b>✦ Tema Tasarla</b> butonuyla kendi temanızı oluşturabilirsiniz.</div>'}</div></section>`;
   function glassSample(t) {
-    if (compactSplitToolbar.matches) return '';
     const prefs=studioThemePalette(t.id);
     const color=key=>{
-      const fallback=t.desktopVars[desktopStudioColors[key][1]] || t.desktopAccent;
+      const fallback=t.vars[studioColors[key][1]] || t.p.accent;
       const raw=prefs.colors?.[key];
       return adjustStudioHexContrast(validStudioColor(raw)?raw:fallback,prefs.contrasts?.[key]);
     };
@@ -20163,7 +20221,7 @@ function themePalette(current) {
     const colors = THEMES.filter(t => t.glass === kind && !t.neutral);
     return `<section class="th-group pc-glass-colors"><h4>${colors[0].glassLabel}</h4><div class="th-palette">${colors.map(t =>
       `<button type="button" class="th-card${current === t.id ? ' on' : ''}" ${glassSample(t)} aria-label="${t.glassLabel}: ${t.name}" aria-pressed="${current === t.id}" data-theme-pick="${t.id}">
-        <span class="pc-color-swatch" style="--swatch:${t.p.accent}" aria-hidden="true">${compactSplitToolbar.matches?'':iconSample}</span><b>${t.name}</b></button>`
+        <span class="pc-color-swatch" style="--swatch:${t.p.accent}" aria-hidden="true">${iconSample}</span><b>${t.name}</b></button>`
     ).join('')}</div></section>`;
   }).join('');
   const neutrals=THEMES.filter(t=>t.neutral);
@@ -20301,14 +20359,7 @@ $('#chartSetBody').addEventListener('change',event=>{
   applyStudioToolbar();
   sched();
 });
-const mobileStudioColors = {
-  outer:['Dış yüzey','--panel'],
-  inner:['Grafik zemini','--chart'],
-  text:['Metin rengi','--fg'],
-  up:['Yükseliş','--up'],
-  down:['Düşüş','--down']
-};
-const desktopStudioColors = {
+const studioColors = {
   outer:['Dış yüzey zemin','--panel','Dış zemin'],
   button:['Dış yüzey buton','--btn-bg','Buton zemini'],
   highlight:['Buton üstü vurgu rengi','--button-mark','Vurgu noktası'],
@@ -20322,9 +20373,8 @@ function studioLabel(key) {
   const [label,,short]=studioColors[key];
   return short || label;
 }
-let studioColors=compactSplitToolbar.matches ? mobileStudioColors : desktopStudioColors;
-const validStudioColor=value=>/^#[0-9a-f]{6}$/i.test(value);
-function finishDesktopPalette(root,custom,id=state.theme) {
+const validStudioColor=value=>typeof value==='string' && /^#[0-9a-f]{6}$/i.test(value);
+function finishThemePalette(root,custom,id=state.theme) {
   const css=getComputedStyle(root);
   const read=k=>css.getPropertyValue(k).trim();
   const button=read('--btn-bg'), active=read('--active-button')||read('--accent');
@@ -20341,15 +20391,15 @@ function finishDesktopPalette(root,custom,id=state.theme) {
 let studioThemeDraft=null;
 function studioThemePalette(id=state.theme,write=false) {
   const key=id==='auto'?'auto':resolveThemeId(id);
-  const desktop=!compactSplitToolbar.matches;
-  if(studioThemeDraft?.key===key && studioThemeDraft.desktop===desktop)return studioThemeDraft;
-  const saved=desktop && state.studio?.desktopPalettes?.[key];
+  if(studioThemeDraft?.key===key)return studioThemeDraft;
+  // Both layouts use the original storage key to preserve existing profiles.
+  const saved=state.studio?.desktopPalettes?.[key];
   if(!write)return saved || {};
-  return (studioThemeDraft={key,desktop,colors:{...saved?.colors},contrasts:{...saved?.contrasts},parts:{...saved?.parts}});
+  return (studioThemeDraft={key,colors:{...saved?.colors},contrasts:{...saved?.contrasts},parts:{...saved?.parts}});
 }
 function commitStudioPalette() {
   const prefs=studioThemePalette();
-  if (!prefs.desktop) return;
+  if (prefs!==studioThemeDraft) return;
   const {key,colors,contrasts,parts}=prefs;
   // Neutral finishes keep their existing preview / create-copy workflow.
   const saved=THEME_MAP[key]?.neutral ? {
@@ -20360,6 +20410,48 @@ function commitStudioPalette() {
   if (Object.keys(parts).length || Object.keys(studioColors).some(k=>saved.colors[k] || saved.contrasts[k])) palettes[key]=saved;
   else delete palettes[key];
 }
+quickChartSync.read = () => {
+  const {theme,studio,symKey,tfKey,set,customThemes}=committedChartState();
+  return {theme,themePalettes:studio?.desktopPalettes || {},symKey,tfKey,set,customThemes};
+};
+quickChartSync.apply = p => {
+  // Older social-only exports included placeholder chart fields.
+  if (!p.set && !p.themePalettes && !p.customThemes?.length) return;
+  if (Array.isArray(p.customThemes)) {
+    const colors=['outer','inner','text','up','down','activeBg','activeInk','button','highlight','rippleCol'];
+    const themes=p.customThemes.filter(t=>t && /^custom_[a-z0-9_]+$/i.test(t.id) && typeof t.name==='string' &&
+      colors.every(k=>t[k]==null || validStudioColor(t[k])));
+    if (csSnap && !csSnap.customThemes) csSnap.customThemes=state.customThemes;
+    const byId=new Map(customThemesList().map(t=>[t.id,t]));
+    for (const theme of themes) byId.set(theme.id,theme);
+    state.customThemes=[...byId.values()];
+  }
+  if (p.themePalettes && typeof p.themePalettes==='object' && !Array.isArray(p.themePalettes)) {
+    const palettes={};
+    for (const [id,prefs] of Object.entries(p.themePalettes)) {
+      if (!prefs || (id!=='auto' && resolveThemeId(id)!==id)) continue;
+      const colors={},contrasts={},parts={};
+      for (const key of Object.keys(studioColors)) {
+        if (validStudioColor(prefs.colors?.[key])) colors[key]=prefs.colors[key];
+        const pct=Number(prefs.contrasts?.[key]);
+        if (pct>=50 && pct<=150) contrasts[key]=pct;
+      }
+      for (const [key,color] of Object.entries(prefs.parts||{})) {
+        if (/^(body|border|wick)(Up|Dn)$/.test(key) && validStudioColor(color)) parts[key]=color;
+      }
+      palettes[id]={colors,contrasts,parts};
+    }
+    state.studio.desktopPalettes={...state.studio.desktopPalettes,...palettes};
+  }
+  studioThemeDraft=null;
+  if (p.set && typeof p.set==='object') {
+    for (const [key,value] of Object.entries(p.set)) {
+      if (!Object.hasOwn(DEF_STATE.set,key) || value==null || Array.isArray(value)) continue;
+      if (typeof value===typeof DEF_STATE.set[key]) state.set[key]=value;
+    }
+  }
+  applyTheme(typeof p.theme==='string' ? p.theme : state.theme,false);
+};
 function studioThemeColor(css,key,variable) {
   const chartKey=key==='up'?'--chart-up':key==='down'?'--chart-down':'';
   return (chartKey&&css.getPropertyValue(chartKey).trim())||css.getPropertyValue(variable).trim();
@@ -20388,18 +20480,15 @@ function renderStudioPalette() {
     const raw = palette[key] || studioThemeColor(css,key,variable);
     const safe = /^#[0-9a-f]{6}$/i.test(raw) ? raw : '#69778d';
     const isOn = key === activeKey;
-    if (!compactSplitToolbar.matches) {
-      const hex=adjustStudioHexContrast(safe, Number(contrasts[key])||100);
-      return `<label class="studio-color ${isOn?'on':''}" data-studio-select="${key}" style="--chip:${hex}">
-        <input type="color" data-studio-color="${key}" value="${safe}" title="${label}" aria-label="${label}" aria-haspopup="dialog">
-        <span class="chip-name">${studioLabel(key)}</span><span class="chip-sample" aria-hidden="true">${key==='highlight'?iconSample:''}</span><code>${hex.toUpperCase()}</code>
-      </label>`;
-    }
-    return `<div class="studio-color ${isOn?'on':''}" data-studio-select="${key}" role="button" tabindex="0"><input type="color" data-studio-color="${key}" value="${safe}" aria-label="${label}"><span>${label}</span></div>`;
+    const hex=adjustStudioHexContrast(safe, Number(contrasts[key])||100);
+    return `<label class="studio-color ${isOn?'on':''}" data-studio-select="${key}" style="--chip:${hex}">
+      <input type="color" data-studio-color="${key}" value="${safe}" title="${label}" aria-label="${label}" aria-haspopup="dialog">
+      <span class="chip-name">${studioLabel(key)}</span><span class="chip-sample" aria-hidden="true">${key==='highlight'?iconSample:''}</span><code>${hex.toUpperCase()}</code>
+    </label>`;
   }).join('');
   const activeLabel = studioLabel(activeKey);
   const activeContrast = Number(contrasts[activeKey]) || 100;
-  const hint=!compactSplitToolbar.matches && THEME_MAP[picked]?.neutral
+  const hint=THEME_MAP[picked]?.neutral
     ? ' · Yüzey ve grafik renklerini saklamak için “Kendi Temanı Oluştur”u seçin.' : '';
   return `<p class="note" style="margin:0 0 7px">Düzenlenen tema: <strong>${esc(name)}</strong>${hint}</p><div class="studio-colors">${colors}</div><label class="studio-option studio-contrast"><span class="studio-contrast-lbl">Karşıtlık · <em id="studioContrastTarget">${activeLabel}</em></span><input type="range" min="50" max="150" value="${activeContrast}" data-studio-option="contrast"><output>%${activeContrast}</output></label><div class="studio-reset-row"><button type="button" class="btn line studio-reset" data-studio-reset>Taslağı sıfırla</button><button type="button" class="btn solid studio-design-btn" data-studio-create-theme ${Object.keys(studioColors).some(k=>palette[k]||(Number(contrasts[k])||100)!==100)?'':'disabled'}>Kendi Temanı Oluştur</button><button type="button" id="openThemeDesignerBtn" class="btn solid studio-design-btn" data-open-theme-designer>✦ Tema Tasarla</button></div>`;
 }
@@ -20423,8 +20512,8 @@ function applyStudioPalette(root,id) {
   const hasCustomInner = !!(colors.inner || (Number(contrasts.inner)||100) !== 100);
   if (resolved.outer && hasCustomOuter) {
     const outerInk = _autoInkPair(resolved.outer);
-    const useFg = (hasCustomText && /^#[\da-f]{6}$/i.test(resolved.text) && _contrastRatio(resolved.text, resolved.outer) >= 4.5)
-      ? resolved.text : (!compactSplitToolbar.matches && _contrastRatio(resolved.text,resolved.outer)>=4.5 ? resolved.text : outerInk.fg);
+    const useFg = validStudioColor(resolved.text) && _contrastRatio(resolved.text,resolved.outer)>=4.5
+      ? resolved.text : outerInk.fg;
     const useMuted = _mix(resolved.outer, useFg, outerInk.isL ? .68 : .66);
     root.style.setProperty('--bg', outerInk.isL ? _mix(resolved.outer, '#FFFFFF', .35) : _mix(resolved.outer, '#000000', .32));
     if(root.dataset.pcNeutral){
@@ -20445,7 +20534,6 @@ function applyStudioPalette(root,id) {
     root.style.setProperty('--hover', _mix(resolved.outer, useFg, outerInk.isL ? .11 : .12));
     root.style.setProperty('--tag', outerInk.isL ? useFg : _mix(resolved.outer, useFg, .20));
     root.style.setProperty('--tag-ink', outerInk.isL ? resolved.outer : useFg);
-    if (compactSplitToolbar.matches) root.style.setProperty('--btn-bg', _mix(resolved.outer, useFg, outerInk.isL ? .08 : .13));
     root.style.setProperty('--btn-border', _mix(resolved.outer, useFg, outerInk.isL ? .34 : .32));
     root.style.setProperty('--btn-hover', _mix(resolved.outer, useFg, outerInk.isL ? .15 : .21));
   }
@@ -20564,10 +20652,8 @@ studioBody.addEventListener('click',event=>{
   const prefs=state.studio ||= {}, group=activeCsTab.replace('toolbar-','');
   if (group==='themes') {
     studioThemeDraft=null;
-    if (!compactSplitToolbar.matches) {
-      const draft=studioThemePalette(state.theme,true);
-      draft.colors={}; draft.contrasts={}; draft.parts={};
-    }
+    const draft=studioThemePalette(state.theme,true);
+    draft.colors={}; draft.contrasts={}; draft.parts={};
     state.set.bgCol = '';
     state.set.txtCol = '';
     state.set.bodyUp = state.set.wickUp = state.set.borderUp = '';
@@ -22001,19 +22087,17 @@ function tdCurrentDefaults() {
     outer: tdHexOr(css.getPropertyValue('--panel'), '#131926'),
     inner: tdHexOr(state.set.bgCol || css.getPropertyValue('--chart'), '#07090E'),
     text: tdHexOr(css.getPropertyValue('--fg'), '#F8FAFC'),
-    ...(!compactSplitToolbar.matches && {
-      basePreset:findCustomTheme(state.theme)?.basePreset || resolveThemeId(state.theme),
-      candleParts:{...findCustomTheme(state.theme)?.candleParts,...studioThemePalette().parts},
-      button:tdHexOr(css.getPropertyValue('--btn-bg'),'#212124'),
-      highlight:tdHexOr(css.getPropertyValue('--button-mark'),tdHexOr(css.getPropertyValue('--accent'),'#38BDF8'))
-    }),
-    activeBg: tdHexOr(css.getPropertyValue(compactSplitToolbar.matches?'--accent':'--active-button'), '#38BDF8'),
-    activeInk: tdHexOr(css.getPropertyValue(compactSplitToolbar.matches?'--accent-ink':'--active-ink'), '#0B0E14'),
+    basePreset:findCustomTheme(state.theme)?.basePreset || resolveThemeId(state.theme),
+    candleParts:{...findCustomTheme(state.theme)?.candleParts,...studioThemePalette().parts},
+    button:tdHexOr(css.getPropertyValue('--btn-bg'),'#212124'),
+    highlight:tdHexOr(css.getPropertyValue('--button-mark'),tdHexOr(css.getPropertyValue('--accent'),'#38BDF8')),
+    activeBg: tdHexOr(css.getPropertyValue('--active-button'), '#38BDF8'),
+    activeInk: tdHexOr(css.getPropertyValue('--active-ink'), '#0B0E14'),
     shadow: document.documentElement.getAttribute('data-ui-shadow') || 'medium',
     ripple: document.documentElement.getAttribute('data-ui-ripple') !== 'off',
     rippleCol: tdHexOr(css.getPropertyValue('--accent'), '#38BDF8'),
-    up: tdHexOr((compactSplitToolbar.matches?state.set.bodyUp:state.set.upCol) || studioThemeColor(css,'up','--up'), '#00E676'),
-    down: tdHexOr((compactSplitToolbar.matches?state.set.bodyDn:state.set.dnCol) || studioThemeColor(css,'down','--down'), '#FF3B6B'),
+    up: tdHexOr(state.set.upCol || studioThemeColor(css,'up','--up'), '#00E676'),
+    down: tdHexOr(state.set.dnCol || studioThemeColor(css,'down','--down'), '#FF3B6B'),
     borderOn: state.set.borderOn !== false,
     wickOn: state.set.wickOn !== false
   };
@@ -22044,10 +22128,8 @@ function saveStudioThemeDraft() {
 function tdPreviewLive() {
   if (!tdDraft) return;
   applyCustomThemeObject(tdDraft, document.documentElement);
-  if (!compactSplitToolbar.matches) {
-    applyCandleParts(studioThemePalette(tdEditingId || state.theme).parts);
-    finishDesktopPalette(document.documentElement,tdDraft);
-  }
+  applyCandleParts(studioThemePalette(tdEditingId || state.theme).parts);
+  finishThemePalette(document.documentElement,tdDraft);
   readChartPalette();
   sched();
 }
@@ -22056,9 +22138,9 @@ function renderThemeDesigner() {
   if (!body || !tdDraft) return;
   const d = tdDraft;
   const cf = (k, lbl) => `
-    <label class="td-cfield" ${compactSplitToolbar.matches?'':`title="${lbl}"`}>
+    <label class="td-cfield" title="${lbl}">
       <input type="color" data-td-col="${k}" value="${esc(d[k])}" aria-label="${lbl}">
-      <div class="td-cmeta"><span>${!compactSplitToolbar.matches && studioColors[k] ? studioLabel(k) : lbl}</span><code data-td-hex="${k}">${esc(d[k])}</code></div>
+      <div class="td-cmeta"><span>${studioLabel(k)}</span><code data-td-hex="${k}">${esc(d[k])}</code></div>
     </label>`;
   const shOpts = [['none','Yok'],['soft','Hafif'],['medium','Orta'],['deep','Derin']].map(([v, l]) =>
     `<button type="button" data-td-shadow="${v}" class="${d.shadow===v?'on':''}">${l}</button>`).join('');
@@ -22069,26 +22151,10 @@ function renderThemeDesigner() {
         <input id="tdNameIn" type="text" maxlength="32" value="${esc(d.name)}" placeholder="Tema adı girin...">
       </div>
     </div>
-    ${compactSplitToolbar.matches?`    <div class="td-sec">
-      <div class="td-sec-title"><span>Araç Çubukları, Grafik &amp; Yazı</span></div>
-      <div class="td-grid3">
-        ${cf('outer', 'Araç / Dış Yüzey')}
-        ${cf('inner', 'Grafik Zemini')}
-        ${cf('text', 'Yazı Rengi')}
-      </div>
-    </div>
-    <div class="td-sec">
-      <div class="td-sec-title"><span>Aktif Buton (Satır) Vurgusu</span></div>
-      <div class="td-grid2">
-        ${cf('activeBg', 'Aktif Buton (Satır)')}
-        ${cf('activeInk', 'Aktif Buton Yazısı')}
-      </div>
-    </div>
-`:`
     <div class="td-sec">
       <div class="td-sec-title"><span>Tema renkleri</span></div>
-      <div class="td-grid2">${Object.entries(desktopStudioColors).map(([key,[name]])=>cf(key,name)).join('')}</div>
-    </div>`}
+      <div class="td-grid2">${Object.entries(studioColors).map(([key,[name]])=>cf(key,name)).join('')}</div>
+    </div>
     <div class="td-sec">
       <div class="td-sec-title"><span>Buton &amp; Araç Çubuğu Efektleri</span></div>
       <div>
@@ -22105,10 +22171,6 @@ function renderThemeDesigner() {
     </div>
     <div class="td-sec">
       <div class="td-sec-title"><span>Mum Ayarları</span></div>
-      ${compactSplitToolbar.matches?`<div class="td-grid2">
-        ${cf('up', 'Yükseliş Mumu')}
-        ${cf('down', 'Düşüş Mumu')}
-      </div>`:''}
       <div class="td-row" style="margin-top:2px">
         <label class="td-chk"><input type="checkbox" id="tdBorderChk" ${d.borderOn?'checked':''}><span>Mum kenarlıkları</span></label>
         <label class="td-chk"><input type="checkbox" id="tdWickChk" ${d.wickOn?'checked':''}><span>Mum fitilleri</span></label>
@@ -22128,11 +22190,11 @@ function openThemeDesigner(editId = null) {
   };
   const existing = editId ? findCustomTheme(editId) : null;
   tdDraft = existing ? JSON.parse(JSON.stringify(existing)) : tdCurrentDefaults();
-  if (existing && !compactSplitToolbar.matches) {
+  if (existing) {
     const prefs=studioThemePalette(editId);
     tdDraft.button ||= validStudioColor(existing.outer) && validStudioColor(existing.text) ? _mix(existing.outer,existing.text,.13) : '#212124';
     tdDraft.highlight ||= existing.activeBg;
-    for (const key of Object.keys(desktopStudioColors)) {
+    for (const key of Object.keys(studioColors)) {
       const base=prefs.colors?.[key] || tdDraft[key];
       tdDraft[key]=adjustStudioHexContrast(base,prefs.contrasts?.[key]);
     }
@@ -22156,7 +22218,7 @@ function closeThemeDesigner(commit = false) {
       const idx = list.findIndex(t => t.id === tdEditingId);
       if (idx >= 0) list[idx] = { ...tdDraft, id: tdEditingId, updatedAt: Date.now() };
       else list.push({ ...tdDraft, id: tdEditingId, createdAt: Date.now() });
-      if (!compactSplitToolbar.matches && state.studio?.desktopPalettes?.[tdEditingId]) {
+      if (state.studio?.desktopPalettes?.[tdEditingId]) {
         const prefs=state.studio.desktopPalettes[tdEditingId];
         prefs.colors={};prefs.contrasts={};
       }
@@ -47005,7 +47067,7 @@ window.__pcMobBridge = {
     if (!$('#dock').classList.contains('collapsed')) setDockPanel(dockTab(), false);
     if (!$('#rightPanel').classList.contains('hidden')) closeSidePanel();
   },
-  openSettings: () => openChartSetModal('chart'),
+  openSettings: (section='chart') => openChartSetModal(section),
   openAlarm: () => $('#topAlarmBtn')?.click(),
   toggleReplay: () => { if (replay.active) exitReplay(); else enterReplay(); },
   openInd: () => $('#openIndModalBtn')?.click(),
@@ -47690,11 +47752,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const payload = {
       v: 2,
       ts: Date.now(),
-      theme: typeof state !== 'undefined' ? state.theme : 'dark-basalt',
-      symKey: typeof state !== 'undefined' ? state.symKey : 'BTCUSDT',
-      tfKey: typeof state !== 'undefined' ? state.tfKey : '1h',
-      set: typeof state !== 'undefined' ? state.set : null,
-      customThemes: (typeof state !== 'undefined' && Array.isArray(state.customThemes)) ? state.customThemes : [],
+      ...quickChartSync.read(),
       socials: pcSocials.map(({ id, handle, feedUrl, connected }) => ({ id, handle, feedUrl: feedUrl || '', connected })),
       followed: pcFollowed
     };
@@ -47719,13 +47777,7 @@ document.addEventListener('DOMContentLoaded', () => {
       pcFollowed = p.followed.filter(x => x && x.id && x.sid && (x.handle || x.feedUrl));
       saveFollowed();
     }
-    if (typeof state !== 'undefined') {
-      if (Array.isArray(p.customThemes)) state.customThemes = p.customThemes;
-      if (p.set && typeof p.set === 'object') state.set = Object.assign({}, state.set || {}, p.set);
-      if (p.theme && typeof applyTheme === 'function') applyTheme(p.theme, false);
-      if (typeof saveState === 'function') saveState();
-      if (typeof sched === 'function') sched();
-    }
+    quickChartSync.apply(p);
     pcRenderSocial();
     pcSyncSocialFeeds(false);
     return p;
@@ -47862,7 +47914,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const code = root.querySelector('#csSyncCodeIn')?.value || '';
       try {
         applyQuickSyncCode(code);
-        pcSocSyncMsg = { err: false, text: 'Cihaz eşitleme başarıyla uygulandı!' };
+        pcSocSyncMsg = { err: false, text: 'Tema ve grafik ayarlarını saklamak için Kaydet’e dokunun.' };
         if (typeof toast === 'function') toast('Cihaz ayarları eşitlendi.');
       } catch (e) {
         pcSocSyncMsg = { err: true, text: 'Geçersiz eşitleme kodu: ' + (e.message || 'Kontrol edin.') };
@@ -47896,7 +47948,7 @@ document.addEventListener('DOMContentLoaded', () => {
           const txt = await f.text();
           const parsed = JSON.parse(txt);
           applyQuickSyncCode(parsed.syncCode || txt);
-          pcSocSyncMsg = { err: false, text: 'Yedek dosyası başarıyla yüklendi!' };
+          pcSocSyncMsg = { err: false, text: 'Yedek yüklendi. Tema ve grafik ayarlarını saklamak için Kaydet’e dokunun.' };
         } catch (e) {
           pcSocSyncMsg = { err: true, text: 'Yedek okunamadı: ' + (e.message || 'Geçersiz dosya.') };
         }
@@ -48398,16 +48450,16 @@ document.addEventListener('DOMContentLoaded', () => {
 <!-- ======================== MOBILE TRADINGVIEW-STYLE FULLSCREEN SHELL (<= 767px) ======================== -->
 <div id="pcMobTopRight" aria-label="Grafik kısayolları">
   <button id="pcMobNewsHubBtn" type="button" aria-label="Haberler, Takvim ve Sosyal Medya" title="Haber · Takvim · Sosyal">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H16a2 2 0 0 1 2 2v13a3 3 0 0 1-3 3H6.5A2.5 2.5 0 0 1 4 18.5v-13Z"/><path d="M18 8h1.5A1.5 1.5 0 0 1 21 9.5v8.5a3 3 0 0 1-3 3"/><path d="M8 8h6M8 12h6M8 16h4"/><circle cx="19" cy="4.5" r="2" fill="var(--accent)" stroke="none"/></svg>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H16a2 2 0 0 1 2 2v13a3 3 0 0 1-3 3H6.5A2.5 2.5 0 0 1 4 18.5v-13Z"/><path d="M18 8h1.5A1.5 1.5 0 0 1 21 9.5v8.5a3 3 0 0 1-3 3"/><path data-icon-accent d="M8 8h6M8 12h6M8 16h4"/><circle cx="19" cy="4.5" r="2" fill="var(--accent)" stroke="none"/></svg>
   </button>
   <button id="pcMobToHomeBtn" type="button" aria-label="İzleme listesine dön" title="İzleme listesi">
-    <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+    <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/><path class="icon-trace" d="M6 9l6 6"/></svg>
   </button>
 </div>
 <div id="pcMobNewsStack" role="menu" aria-label="Haber ve sosyal akış">
-  <button type="button" data-mnews="news" title="Haberler" aria-label="Haberler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8M15 18h-5M10 6h8v4h-8V6Z"/></svg></button>
-  <button type="button" data-mnews="cal" title="Ekonomik Takvim" aria-label="Ekonomik Takvim"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/></svg></button>
-  <button type="button" data-mnews="social" title="Sosyal Medya" aria-label="Sosyal Medya"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4m0-11-6.8 4"/></svg></button>
+  <button type="button" data-mnews="news" title="Haberler" aria-label="Haberler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path data-icon-accent d="M18 14h-8M15 18h-5M10 6h8v4h-8V6Z"/></svg></button>
+  <button type="button" data-mnews="cal" title="Ekonomik Takvim" aria-label="Ekonomik Takvim"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path data-icon-accent d="M8 2v4M16 2v4M3 10h18"/></svg></button>
+  <button type="button" data-mnews="social" title="Sosyal Medya" aria-label="Sosyal Medya"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle data-icon-accent cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4m0-11-6.8 4"/></svg></button>
 </div>
 <div id="pcMobLeftStack" aria-label="Hızlı işlem ve geri al">
   <button id="pcMobTradeFab" type="button" aria-label="Emir ve İşlem" title="Emir & İşlem">
@@ -48423,10 +48475,10 @@ document.addEventListener('DOMContentLoaded', () => {
   </button>
   <div class="mob-undo-row">
     <button id="pcMobUndoBtn" type="button" aria-label="Geri al" title="Geri al">
-      <svg viewBox="0 0 24 24"><path d="m9 14-4-4 4-4"/><path d="M5 10h10a5 5 0 0 1 0 10h-2"/></svg>
+      <svg viewBox="0 0 24 24"><path data-icon-accent d="m9 14-4-4 4-4"/><path d="M5 10h10a5 5 0 0 1 0 10h-2"/></svg>
     </button>
     <button id="pcMobRedoBtn" type="button" aria-label="Yinele" title="Yinele">
-      <svg viewBox="0 0 24 24"><path d="m15 14 4-4-4-4"/><path d="M19 10H9a5 5 0 0 0 0 10h2"/></svg>
+      <svg viewBox="0 0 24 24"><path data-icon-accent d="m15 14 4-4-4-4"/><path d="M19 10H9a5 5 0 0 0 0 10h2"/></svg>
     </button>
   </div>
 </div>
@@ -48438,16 +48490,16 @@ document.addEventListener('DOMContentLoaded', () => {
     <button type="button" class="mob-tf-btn" id="pcMobTfBtn">4s</button>
   </div>
   <button type="button" class="mob-solo-btn" id="pcMobToolsMidBtn" aria-label="Gösterge, Metrik ve Veriler" title="Gösterge · Metrik · Veri">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2.2" fill="var(--panel2)"/><circle cx="15" cy="12" r="2.2" fill="var(--panel2)"/><circle cx="10" cy="17" r="2.2" fill="var(--panel2)"/></svg>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/><circle data-icon-accent cx="9" cy="7" r="2.2" fill="var(--panel2)"/><circle data-icon-accent cx="15" cy="12" r="2.2" fill="var(--panel2)"/><circle data-icon-accent cx="10" cy="17" r="2.2" fill="var(--panel2)"/></svg>
   </button>
   <button type="button" class="mob-solo-btn" id="pcMobDrawOpen" aria-label="Çizim araçları" title="Çizim Araçları">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m17 3 4 4L8 20H4v-4L17 3Z"/></svg>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m17 3 4 4L8 20H4v-4L17 3Z"/><path class="icon-trace" d="M4 16v4h4"/></svg>
   </button>
   <button type="button" class="mob-solo-btn" id="pcMobRadarBtn" aria-label="Piyasa Radarı" title="Piyasa Radarı">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.07 4.93A10 10 0 0 0 6.99 3.34M2.29 9.62A10 10 0 1 0 21.31 8.35M16.24 7.76A6 6 0 1 0 8.23 16.67"/><circle cx="12" cy="12" r="2"/><path d="m13.41 10.59 5.66-5.66"/></svg>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.07 4.93A10 10 0 0 0 6.99 3.34M2.29 9.62A10 10 0 1 0 21.31 8.35M16.24 7.76A6 6 0 1 0 8.23 16.67"/><circle data-icon-accent cx="12" cy="12" r="2"/><path data-icon-accent d="m13.41 10.59 5.66-5.66"/></svg>
   </button>
   <button type="button" class="mob-solo-btn" id="pcMobSettingsBtn" aria-label="Ayarlar, Kaydet ve Profil" title="Ayarlar · Kaydet · Profil">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><circle cx="12" cy="12" r="3"/></svg>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><circle data-icon-accent cx="12" cy="12" r="3"/></svg>
   </button>
   <div id="pcMobTfStrip" role="group" aria-label="Zaman dilimleri"></div>
 </div>
@@ -48510,10 +48562,10 @@ document.addEventListener('DOMContentLoaded', () => {
     <svg viewBox="0 0 24 24" style="width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round"><path d="m18 15-6-6-6 6"/></svg>
   </button>
   <nav id="pcMobHomeNav" aria-label="Alt gezinme">
-    <button type="button" class="on" data-mhtab="watch"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>İzleme Listesi</span></button>
-    <button type="button" data-mhtab="explore"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5 5-2Z"/></svg><span>Keşfet</span></button>
-    <button type="button" data-mhtab="alerts"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span>Alarmlar</span></button>
-    <button type="button" data-mhtab="menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Menü</span></button>
+    <button type="button" class="on" data-mhtab="watch"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/><path class="icon-trace" d="M4 12h16"/></svg><span>İzleme Listesi</span></button>
+    <button type="button" data-mhtab="explore"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path data-icon-accent d="m15.5 8.5-2 5-5 2 2-5 5-2Z"/></svg><span>Keşfet</span></button>
+    <button type="button" data-mhtab="alerts"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path data-icon-accent d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span>Alarmlar</span></button>
+    <button type="button" data-mhtab="menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/><path class="icon-trace" d="M4 12h16"/></svg><span>Menü</span></button>
   </nav>
 </section>
 
@@ -48654,6 +48706,7 @@ document.addEventListener('DOMContentLoaded', () => {
     backdrop.classList.remove('open');
     if (typeof closeDrawQuickPop === 'function') closeDrawQuickPop();
     if (byId('pcMobSheetHeadTools')) byId('pcMobSheetHeadTools').innerHTML = '';
+    if (activeMobPanel === 'settings') byId('pcMobSettingsBtn')?.classList.remove('on');
     if (['draw','settings','tfset'].includes(activeMobPanel)) activeMobPanel = null;
   }
   function closeAllMobPanels() {
@@ -49081,6 +49134,11 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   byId('pcMobSheetHeadTools')?.addEventListener('click', e => {
+    if (e.target.closest('[data-mobile-themes]')) {
+      closeSheet();
+      api()?.openSettings('themes');
+      return;
+    }
     const qb = e.target.closest('[data-mdquick]');
     if (!qb) return;
     const id = qb.dataset.mdquick;
@@ -49127,20 +49185,21 @@ document.addEventListener('DOMContentLoaded', () => {
     byId('pcMobSettingsBtn')?.classList.add('on');
     openSheet('Ayarlar & Profil', `
       <div class="ms-grid3">
-        <button type="button" class="ms-tile" data-mact="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M4.9 4.9l2.1 2.1m10 10 2.1 2.1M2 12h3m14 0h3M4.9 19.1 7 17m10-10 2.1-2.1"/></svg><span>Grafik Ayarları</span></button>
-        <button type="button" class="ms-tile" data-mact="save"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5Z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></svg><span>Grafik Kaydet</span></button>
-        <button type="button" class="ms-tile" data-mact="profile"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg><span>Profil</span></button>
+        <button type="button" class="ms-tile" data-mact="settings"><svg viewBox="0 0 24 24"><circle data-icon-accent cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M4.9 4.9l2.1 2.1m10 10 2.1 2.1M2 12h3m14 0h3M4.9 19.1 7 17m10-10 2.1-2.1"/></svg><span>Grafik Ayarları</span></button>
+        <button type="button" class="ms-tile" data-mact="save"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5Z"/><path data-icon-accent d="M8 4v5h7V4M8 20v-6h8v6"/></svg><span>Grafik Kaydet</span></button>
+        <button type="button" class="ms-tile" data-mact="profile"><svg viewBox="0 0 24 24"><circle data-icon-accent cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg><span>Profil</span></button>
       </div>
       <div class="ms-sec">GRAFİK & ARAÇLAR</div>
       <div class="ms-grid2">
-        <button type="button" class="ms-tile" data-mact="split"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 4v16"/></svg><span>Ekran Yerleşimi</span></button>
-        <button type="button" class="ms-tile" data-mact="ctype"><svg viewBox="0 0 24 24"><path d="M7 4v16M17 4v16"/><rect x="5" y="8" width="4" height="8" rx="1"/><rect x="15" y="7" width="4" height="9" rx="1"/></svg><span>Grafik Türü</span></button>
-        <button type="button" class="ms-tile" data-mact="alarm"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="7"/><path d="M12 9v4l2.5 1.5M5 4 3 6m16-2 2 2"/></svg><span>Alarmlar</span></button>
-        <button type="button" class="ms-tile" data-mact="replay"><svg viewBox="0 0 24 24"><polygon points="11 19 2 12 11 5 11 19"/><polygon points="22 19 13 12 22 5 22 19"/></svg><span>Tekrar Oynat</span></button>
-        <button type="button" class="ms-tile" data-mact="layers"><svg viewBox="0 0 24 24"><polygon points="12 3 21 8 12 13 3 8 12 3"/><path d="m3 13 9 5 9-5m-18 4 9 5 9-5"/></svg><span>Nesne Ağacı</span></button>
-        <button type="button" class="ms-tile" data-mact="pine"><svg viewBox="0 0 24 24"><path d="m8 6-5 6 5 6m8-12 5 6-5 6m-2-14-4 16"/></svg><span>Pine Editörü</span></button>
+        <button type="button" class="ms-tile" data-mact="split"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path data-icon-accent d="M12 4v16"/></svg><span>Ekran Yerleşimi</span></button>
+        <button type="button" class="ms-tile" data-mact="ctype"><svg viewBox="0 0 24 24"><path d="M7 4v16M17 4v16"/><rect x="5" y="8" width="4" height="8" rx="1"/><rect data-icon-accent x="15" y="7" width="4" height="9" rx="1"/></svg><span>Grafik Türü</span></button>
+        <button type="button" class="ms-tile" data-mact="alarm"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="7"/><path d="M12 9v4l2.5 1.5M5 4 3 6m16-2 2 2"/><path class="icon-trace" d="M12 9v4l2.5 1.5"/></svg><span>Alarmlar</span></button>
+        <button type="button" class="ms-tile" data-mact="replay"><svg viewBox="0 0 24 24"><polygon points="11 19 2 12 11 5 11 19"/><polygon points="22 19 13 12 22 5 22 19"/><path class="icon-trace" d="M11 19 2 12 11 5"/></svg><span>Tekrar Oynat</span></button>
+        <button type="button" class="ms-tile" data-mact="layers"><svg viewBox="0 0 24 24"><polygon data-icon-accent points="12 3 21 8 12 13 3 8 12 3"/><path d="m3 13 9 5 9-5m-18 4 9 5 9-5"/></svg><span>Nesne Ağacı</span></button>
+        <button type="button" class="ms-tile" data-mact="pine"><svg viewBox="0 0 24 24"><path d="m8 6-5 6 5 6m8-12 5 6-5 6m-2-14-4 16"/><path class="icon-trace" d="M14 4l-4 16"/></svg><span>Pine Editörü</span></button>
       </div>
-    `);
+    `, {headTools:'<button type="button" data-mobile-themes aria-haspopup="dialog">'+
+      byId('chartSetTabs').querySelector('[data-cstab="themes"]').innerHTML+'</button>'});
   });
 
   // 4. Top-Right News Hub Button -> 3 buttons anchored to left of right price-scale wall (Haber, Ekonomik Takvim, Sosyal Medya)
@@ -49718,6 +49777,8 @@ document.addEventListener('DOMContentLoaded', () => {
   }, { passive: false });
   let lastTouchEnd = 0;
   document.addEventListener('touchend', e => {
+    // Theme controls use touch-action:manipulation so rapid successive taps are safe.
+    if (e.target.closest('#pcMobSettingsBtn,[data-mobile-themes],#chartSetModal,#themeDesignerCard,#settingsColorPalette')) return;
     if (e.target.closest('#cw,input,textarea,select,#libModal,#indModal,#profStudioRoot,#j-clear-all-btn,#jClearConfirmModal,#scBotRows,#dockScanBar,#fdMorePop,#fdTplPop,#drawSetModal,#alertPop,#scanAlarmNameModal,#pcRadarAlarmEditDlg,#scanAlarmsGrid,#pcMobRadarBtn,#scAvwap3xPerfBtn,[data-j-view],[data-mact=profile]')) return;
     const now = Date.now();
     if (now - lastTouchEnd <= 280) e.preventDefault();
