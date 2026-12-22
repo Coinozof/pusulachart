@@ -103,10 +103,34 @@ test('one preset enables all alternatives and supports without changing establis
 
 test('zone-window stars stop at the confirmed label; no fixed wait or post-close repaint',()=>{
  const on={...opt,'Teyitleri Dönüş Bölgesinden Topla':true};
- const extra=fixture.replace('bool bullVol = volumeOn and not na(flowBullAt) and bar_index - flowBullAt <= 6','bool bullVol = bar_index == 36 or bar_index == 37');
+ const extra=fixture.replace('bool bullCandidate = newRbbBull or newTrendBull or newBullShape or bottomRejectAt == bar_index or avDnBreak == bar_index or anyBull','bool bullCandidate = bar_index == 37').replace('bool bullVol = volumeOn and not na(flowBullAt) and bar_index - flowBullAt <= 6','bool bullVol = bar_index == 36 or bar_index == 37');
  assert.deepEqual(sig(run(bars.slice(0,38),extra,on)),[]);
  assert.deepEqual(sig(run(bars.slice(0,39),extra,on,false)),[]);
  assert.deepEqual(sig(run(bars.slice(0,39),extra,on)),[[38,'LONG|★']]);
  assert.deepEqual(sig(run(bars,extra,on)),[[38,'LONG|★']]);
  assert.ok(html.includes("ctx.fillStyle='#f6c945'")&&html.includes('stars:l.czfSupportStars'));
+});
+
+test('watch box stays neutral until the opposite edge and confirmation, and does not relabel continuation',()=>{
+ const on={'Dönüş Etiketinde Yıldızlar':true,'Teyitleri Dönüş Bölgesinden Topla':true};
+ const hooks=fixture.replace(/bool bullCandidate = [^\n]+/,'bool bullCandidate = bar_index == 32')
+   .replace(/bool bearCandidate = [^\n]+/,'bool bearCandidate = bar_index == 36 or bar_index == 40')
+   .replace(/bool anyBull = [^\n]+/,'bool anyBull = barstate.isconfirmed and (bar_index == 33 or bar_index == 38)')
+   .replace(/bool anyBear = [^\n]+/,'bool anyBear = barstate.isconfirmed and (bar_index == 37 or bar_index == 42)');
+ const xs=candles([
+  ...Array.from({length:32},()=>[103,106,100,103]),
+  [100,102,98,100],[103,106,101,105],[106,109,105,108],[108,112,107,111],
+  [111,114,109,112],[112,113,110,112],[113,116,111,115],[115,116,113,114],
+  [114,116,112,114],[114,115,113,114],[113,114,110,111],[111,112,108,109]
+ ]);
+ const before=run(xs.slice(0,33),hooks,on);
+ assert.deepEqual(sig(before),[]);
+ assert.ok(before.boxes.some(x=>x.left===32&&String(x.extend).endsWith('right')&&x.border_width===0),JSON.stringify(before.boxes));
+ const continuation=run(xs.slice(0,40),hooks,on);
+ assert.deepEqual(sig(continuation),[[33,'LONG']]);
+ assert.equal(continuation.plots.find(x=>x.title==='Birleşik dönüş yönü').v.at(-1),1);
+ assert.deepEqual(sig(run(xs.slice(0,43),hooks,on,false)),[[33,'LONG']]);
+ const ended=run(xs,hooks,on);
+ assert.deepEqual(sig(ended),[[33,'LONG'],[42,'SHORT']]);
+ assert.equal(ended.plots.find(x=>x.title==='Birleşik dönüş yönü').v.at(-1),-1);
 });
