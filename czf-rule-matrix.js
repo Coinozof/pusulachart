@@ -274,7 +274,7 @@ function replay(selections,p,{from,to,size=100,fee=.001,positionLimit=50,policy=
    let i=Math.max(0,Math.ceil((q.at-first)/step),q.riskIndex||0);
    for(;i<bars.length&&bars[i].t+step<=until;i++){
     const b=bars[i];lastPrice.set(pair,b.c);
-    const hit=risk.check(q,b,risk.stop,size,fee,step);
+    const next=bars[i+1],hit=risk.check(q,risk.stop?.adaptiveStop&&next?{...b,nextOpen:next.o}:b,risk.stop,size,fee,step);
     if(hit){stopped.push({pair,q,...hit});break;}
    }
    q.riskIndex=i;
@@ -298,7 +298,9 @@ function replay(selections,p,{from,to,size=100,fee=.001,positionLimit=50,policy=
   }).sort((a,b)=>b.score-a.score||a.r.pair.localeCompare(b.r.pair));
   for(const {r,q,score} of candidates){
    if(opens.size>=positionLimit)break;
-   opens.set(r.pair,{...q,rule:q.via,at,price:r.price,qualityScore:score,...(risk?{remaining:1,peak:0}:{})});
+   const series=riskSeries.get(r.pair),anchor=risk?.stop?.adaptiveStop&&series?risk.anchor(series.bars,(at-series.first)/series.step,q.side,series.step):null;
+   if(risk?.stop?.adaptiveStop&&!anchor)continue;
+   opens.set(r.pair,{...q,rule:q.via,at,price:r.price,qualityScore:score,...(risk?{remaining:1,peak:0}:{}),...(anchor?{adaptiveAnchor:anchor}:{})});
   }
   maxOpen=Math.max(maxOpen,opens.size);mark=net;
   for(const [s,q]of opens)mark+=pnl(q,lastPrice.get(s)??q.price);

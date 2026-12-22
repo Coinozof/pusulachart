@@ -154,6 +154,7 @@ async function execute({config,load,universe,pair,list,from,to,size,limit,signal
  const byKey=new Map(studies.map(x=>[x.key,x])),agenda=new Map();
  const study=byKey.get(plan.study),upperStudy=plan.upper?byKey.get(plan.upperStudy):null;
  const stop=api?.stopSettings(rules),usesStop=api?.usesStops(rules)||false;
+ if(stop?.adaptiveStop&&(study.id!=='p_czf_liq'||plan.chart!==120))throw Error('Yapısal stop yalnız LIQ-CZF ve 2 saatlik giriş için kullanılabilir.');
  const upperStop=stop?.avwapStop.startsWith('upper'),chartStop=stop?.avwapStop.startsWith('chart');
  if(chartStop&&!matrix.hasAvwap(study.id))throw Error('Grafik #1 AVWAP kâr stopu için grafik göstergesi AVWAP desteklemeli.');
  if(upperStop&&!matrix.hasAvwap(upperStudy?.id))throw Error('Üst #1 AVWAP kâr stopu için Kurallar’da AVWAP destekleyen üst gösterge ve üst zaman seç.');
@@ -225,7 +226,7 @@ async function execute({config,load,universe,pair,list,from,to,size,limit,signal
    }
    const rawStop=usesStop?rawByFrame.get(plan.chart):null;
    const stopStep=rawStop?.[0]?.[6]-rawStop?.[0]?.[0]+1;
-   const stopBars=rawStop?api.normalize(rawStop.filter(b=>b[0]>=from)):null;
+   const stopBars=rawStop?api.normalize(stop?.adaptiveStop?rawStop:rawStop.filter(b=>b[0]>=from)):null;
    prepared.push({pair:s,series,bars:cache,market,stopBars,stopStep});roster.set(s,{symbol:s,ok:true,closed:0,open:0,reason:note});
   }catch(e){if(signal.aborted||e?.status===429||e?.status===418)throw e;roster.set(s,{symbol:s,ok:false,reason:e?.message||'Mum verisi alınamadı.'});}
  }
@@ -235,7 +236,7 @@ async function execute({config,load,universe,pair,list,from,to,size,limit,signal
  const label=study.name+' '+plan.chart+'dk · '+nm(study.id,'entry',plan.entry)+' → '+nm(study.id,'exit',plan.exit)+(upperStudy?' · Üst: '+upperStudy.name+' '+plan.upper+'dk '+nm(upperStudy.id,'upper',plan.condition):' · Üst yok');
  const policy=api?{gate:hard.length>0,rank:rows=>api.rankedAt(rows,scan.scanLimit),
    score:(bar,side)=>api.qualityScore(bar,rules,side),threshold}:null;
- const risk=usesStop?{stop,check:api.stopReplayBar,avwap:api.avwapExit,pnl:api.stagePnl}:null;
+ const risk=usesStop?{stop,check:api.stopReplayBar,avwap:api.avwapExit,pnl:api.stagePnl,anchor:api.adaptiveAnchor}:null;
  const out=matrix.replay(prepared,plan,{from,to,size,positionLimit:limit,policy,risk});
  for(const t of out.trades)roster.get(t.sym).closed++;
  for(const t of out.openTrades)roster.get(t.sym).open++;
