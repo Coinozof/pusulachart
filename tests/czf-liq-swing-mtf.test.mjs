@@ -80,3 +80,32 @@ test('trend breakout needs complete falling 4H structure, a breakout and follow-
  const mirror=d.map(b=>({...b,o:250-b.o,c:250-b.c,h:250-b.l,l:250-b.h}));
  assert.deepEqual(trades(run(mirror,orig,enabled)),[[38,'SHORT TD']]);
 });
+test('one preset enables all alternatives and supports without changing established RBB alerts',()=>{
+ const requested=[];
+ const switches=['Çift Tepe/Dip + 3 Mum','Çift Tepe/Dip + Boyun Kırılımı','Çift Tepe/Dip + Yutan Mum','Sert Fitil Reddi','Çıpalı VWAP Kırılımı ve Geri Test','OI Uyumsuzluğu Puanı','CVD Uyumsuzluğu Puanı','MACD Histogram Uyumsuzluğu Puanı','Hacim-Fiyat Desteği','Üst Zaman Dilimi Desteği','Gerçekleşmiş Tasfiye Desteği','4 Saat Kapanış Teyidi','Dönüş Etiketinde Yıldızlar','Teyitleri İki Mumda Topla','Trend Değişimi · Kırılım ve Onay'];
+ const opts=inputs=>({tf:'60',sym:'BTCUSDT.P',compatV6:true,lastConfirmed:true,inputs,ext:s=>{requested.push(s);return []}});
+ vm.runInContext(html.match(/function effectiveCzfLiqInputs\(input\) \{[\s\S]*?\n\}/)[0],cx);
+ const applied=cx.effectiveCzfLiqInputs({'Tüm Dönüşleri İzle':true});
+ const preset=cx.PusulaPine.run(orig,bars,opts(applied));
+ assert.ok(preset.inputs.some(x=>x.title==='Tüm Dönüşleri İzle'));
+ const manual=cx.PusulaPine.run(orig,bars,opts(Object.fromEntries(switches.map(s=>[s,true]))));
+ const old=run(bars,orig,{});
+ assert.equal(preset.err,null);
+ assert.equal(manual.err,null);
+ const tags=r=>Array.from(r.labels,l=>[l.barIndex,l.text,l.tooltip]);
+ const alerts=r=>Array.from(r.alertConds,x=>[x.id,x.title,Array.from(x.bars)]);
+ assert.deepEqual(tags(preset),tags(manual));
+ assert.deepEqual(alerts(preset),alerts(manual));
+ assert.deepEqual(alerts(preset).filter(x=>x[0]==='12'||x[0]==='13'),alerts(old).filter(x=>x[0]==='12'||x[0]==='13'));
+ assert.ok(['PUSULA:LIQ_OI','PUSULA:LIQ_CVD','PUSULA:LIQ_WEEK'].every(x=>requested.includes(x)));
+ assert.ok(html.includes('LIQ_WEEK')&&html.includes("item.inputs?.['Tüm Dönüşleri İzle']===true")&&html.includes("inst.inputs?.['Tüm Dönüşleri İzle']===true"));
+});
+
+test('grouped watch waits for two closed bars and retains the matching 4H star on one final label',()=>{
+ const on={...opt,'Teyitleri İki Mumda Topla':true};
+ assert.deepEqual(sig(run(bars.slice(0,40),fixture,on)),[]);
+ assert.deepEqual(sig(run(bars.slice(0,41),fixture,on,false)),[]);
+ assert.deepEqual(sig(run(bars.slice(0,41),fixture,on)),[[40,'LONG|★']]);
+ assert.deepEqual(sig(run(bars,fixture,on)),[[40,'LONG|★']]);
+ assert.ok(html.includes("ctx.fillStyle='#f6c945'")&&html.includes('stars:l.czfSupportStars'));
+});
