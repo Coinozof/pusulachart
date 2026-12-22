@@ -54,3 +54,19 @@ test('regular chart refresh enables alarms only for consecutive fresh same-feed 
  assert.ok(html.includes('updateMarketQuote(symbol,requestedLast ? {feed,bars} : series,!recovery&&feed===series.feed&&first!==undefined)'));
  assert.ok(html.includes('updateMarketQuote(symbol,series);'));
 });
+test('confirmed RBB survives unavailable optional weekly/daily feeds, other studies and dependent MTF alerts still wait',()=>{
+ const ctx=vm.createContext({performance,setTimeout});
+ vm.runInContext(html.match(/<script id="pineEngineSource">([\s\S]*?)<\/script>/)[1],ctx);
+ const code=ctx.PINE_CATALOG.find(x=>x.id==='p_czf_liq').code;
+ const raw=JSON.parse(fs.readFileSync(new URL('./czf-btc-30m-dec20.json',import.meta.url),'utf8'));
+ const bars=raw.bars.map(([o,h,l,c,v],i)=>({o,h,l,c,v,t:raw.start+i*raw.step,closeTime:raw.start+(i+1)*raw.step,confirmed:true}));
+ const out=ctx.PusulaPine.run(code,bars,{tf:'30',sym:'BTCUSDT.P',compatV6:true,lastConfirmed:true,inputs:{'Haftalık MTF Takip Çizgisi':true,'Günlük MTF Çizgi ve Blok Dönüşü':true},ext:()=>null});
+ assert.equal(out.err,null);assert.ok(out.need.some(x=>x.tf==='W'));assert.ok(out.need.some(x=>x.tf==='D'));
+ const a=out.alertConds.find(x=>x.title==='Long');assert.ok(a.bars.includes(55));
+ const c=vm.createContext({id:'p_czf_liq',result:out,alarmPineInstance:()=>({id:c.id}),isPineEventSrc:()=>true,alarmDirection:t=>t.startsWith('Long')?'buy':'sell',alarm:{src:'pine_ac:fixture:'+a.id},bars});
+ vm.runInContext(extract('function indicatorAlarmHit(alarm,index,frame,symbol,rows,out)', 'function signalMatches'),c);
+ assert.equal(vm.runInContext('indicatorAlarmHit(alarm,55,null,null,bars,()=>result)?.action',c),'buy');
+ c.id='p_other';assert.equal(vm.runInContext('indicatorAlarmHit(alarm,55,null,null,bars,()=>result)',c),null);
+ c.id='p_czf_liq';c.result={...out,alertConds:[{id:'dep',title:'Long · Günlük MTF Blok Dönüşü',bars:[55]}]};c.alarm={src:'pine_ac:fixture:dep'};
+ assert.equal(vm.runInContext('indicatorAlarmHit(alarm,55,null,null,bars,()=>result)',c),null);
+});
