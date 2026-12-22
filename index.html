@@ -5914,17 +5914,14 @@ html[data-pc-neutral="frost"] #chartSetModal #chartSetTabs button:is(.active,.on
       padding:0!important;border:0!important;border-radius:50%!important;cursor:pointer;
       background:transparent!important;box-shadow:none!important;color:var(--fg)!important;
     }
+    html #card-watch #wlMarkets button:hover{background:color-mix(in srgb,var(--fg) 10%,transparent)!important}
     html #card-watch #wlMarkets button[data-watch-market]:is([aria-pressed=true],[aria-expanded=true]){
-      background:var(--active-button)!important;
+      color:var(--active-button)!important;
+      background:color-mix(in srgb,var(--active-button) 12%,transparent)!important;
     }
   }
-  #wlMarkets svg{
-    width:92%;height:92%;border-radius:50%;overflow:hidden;pointer-events:none;
-    background:linear-gradient(160deg,#fff3,transparent 48%,#0002),var(--badge);
-    box-shadow:inset 0 0 0 1px #ffffff38,0 1px 3px #0004;
-  }
-  #wlMarkets [data-watch-market]:is([aria-pressed=true],[aria-expanded=true]) svg{width:80%;height:80%}
-  #wlMarkets #wlFavorites svg{width:100%;height:100%;background:none;box-shadow:none;color:var(--fg)}
+  #wlMarkets svg{width:min(90%,22px);height:auto;pointer-events:none}
+  #wlMarkets #wlFavorites svg{width:min(100%,25px)}
   #wlMarkets #wlFavorites:is([aria-pressed=true],[aria-expanded=true]) svg{color:var(--active-button);fill:currentColor}
   #watchMarketHint{
     position:fixed;z-index:12000;pointer-events:none;width:max-content;max-width:calc(100vw - 16px);
@@ -5932,7 +5929,6 @@ html[data-pc-neutral="frost"] #chartSetModal #chartSetTabs button:is(.active,.on
     font:550 10.5px/1.25 var(--font);
   }
   #watchMarketHint small{display:block;font-size:10px;color:var(--muted)}
-  #wlMarkets button:hover svg{filter:brightness(1.12)}
   #wlMarkets button:focus-visible{outline:1px solid var(--button-mark);outline-offset:0}
   #card-watch .wl-table tr:first-child th{border-top:0}
   #wlDD[data-watch-card=crypto]{width:114px!important;min-width:0!important;padding:5px;max-height:none}
@@ -6297,8 +6293,6 @@ html[data-pc-liquid] #rightPanel :is(.side-card,.side-card-head,#sideObjectHeade
 }
 html[data-pc-liquid] #rightPanel:not(.hidden) {background:var(--pc-glass-ambient)!important}
 html[data-pc-liquid] #rightPanel .side-card {box-shadow:none;background:transparent!important}
-html[data-pc-liquid] #rightPanel #wlMarkets button {color:var(--muted);height:25px}
-html[data-pc-liquid] #rightPanel #wlMarkets button:hover {background:var(--hover);color:var(--fg)}
 html[data-pc-liquid] #card-watch .side-scroll {padding-inline:4px}
 html[data-pc-liquid] #card-watch .wl-table th {color:var(--muted);background:var(--panel);border-color:var(--lens-edge)}
 html[data-pc-liquid] #card-watch .wl-table .pair-row {--wl-row:color-mix(in srgb,var(--panel) 95%,var(--fg))}
@@ -26341,15 +26335,15 @@ function watchActiveList() {
   return state.favLists.find(list=>list.id===state.watchActiveId) || (state.watchActiveId==='all' ? null : state.favLists[0]) || null;
 }
 const watchMarkets=[
-  {key:'kripto',label:'KRİPTO',color:'#fa9219',art:'<g transform="rotate(14 12 12)"><path d="M8 6h6a3 3 0 0 1 0 6H9h6a3 3 0 0 1 0 6H8M10 6v12M11 4v2m3-2v2m-3 12v2m3-2v2"/></g>'},
-  {key:'maden',label:'EMTİA',color:'#784114',art:'<path fill="#ffcb42" stroke="#ffe694" stroke-width="1" d="M9.5 6h5l1.5 5H8zM5 13h5l1.5 5H3.5zm9 0h5l1.5 5h-8z"/>'},
-  {key:'abd',label:'ABD',color:'#fff',art:'<path stroke="#e94455" d="M0 2h24M0 6h24M0 10h24M0 14h24M0 18h24M0 22h24"/><path fill="#234692" stroke="none" d="M0 0h13v13H0z"/><path d="M5 5h.1M9 5h.1M7 8h.1M3 10.5h.1M10 10.5h.1"/>'},
-  {key:'asya',label:'ASYA',color:'#e33852',art:'<circle fill="#ffdb6d" stroke="none" cx="12" cy="8.5" r="4.5"/><path d="m3 17 6-6 4 4 3-3 5 5M7 19h10"/>'},
-  {key:'avrupa',label:'AVRUPA',color:'#2356c5',art:Array.from({length:12},(_,i)=>'<path transform="rotate('+i*30+' 12 12)" stroke="#ffe565" stroke-width="2.5" d="M12 4.5h.01"/>').join('')},
-  {key:'forex',label:'FOREX',color:'#05896d',art:'<path d="M5 9h14l-4-4m4 10H5l4 4"/>'},
-  {key:'endeks',label:'ENDEKS',color:'#007ec4',art:'<path d="M5 18h14M5 14l5-5 3 3 6-6m-5 0h5v5"/>'},
-  {key:'makro',label:'MAKRO',color:'#894ccb',art:'<path d="m4 9 8-5 8 5H4Zm3 3v4m5-4v4m5-4v4M4 19h16"/>'},
-  {key:'etf',label:'ETF',color:'#ca397b',art:'<path d="m4 9 8-5 8 5-8 4zM4 13l8 4 8-4M5 17l7 3 7-3"/>'}
+  {key:'kripto',label:'KRİPTO',path:'M6 5h8a3.5 3.5 0 0 1 0 7H8h7a3.5 3.5 0 0 1 0 7H6M8 5v14M10 2v3m4-3v3m-4 14v3m4-3v3'},
+  {key:'maden',label:'EMTİA',path:'M9.5 4.5h5l2 6h-9zM4 13.5h5l2 6H2zm11 0h5l2 6h-9z'},
+  {key:'abd',label:'ABD',path:'M3 21V4h18v13H3M3 10.5h8V4m0 3.25h10m-10 3.25h10M3 13.75h18'},
+  {key:'asya',label:'ASYA',path:'M2 4q10 3 20 0M4 10h16M7 6 6 21M17 6l1 15M12 6v4'},
+  {key:'avrupa',label:'AVRUPA',path:'M19 5.5A8 8 0 0 0 6 12a8 8 0 0 0 13 6.5M3 10h12M3 14h11'},
+  {key:'forex',label:'FOREX',path:'M3 8h18l-5-5m5 13H3l5 5'},
+  {key:'endeks',label:'ENDEKS',path:'M3 20h18M3 15l6-6 4 4 8-9m-6 0h6v6'},
+  {key:'makro',label:'MAKRO',path:'M2 9l10-6 10 6H2Zm4 3v6m6-6v6m6-6v6M3 21h18'},
+  {key:'etf',label:'ETF',path:'M2 7.5 12 3l10 4.5L12 12zM2 12l10 4.5L22 12M2 16.5 12 21l10-4.5'}
 ];
 function newWatchListId() {
   return 'fl_'+(crypto.randomUUID?.() || Date.now().toString(36)+Math.random().toString(36).slice(2));
@@ -26368,9 +26362,8 @@ const watchMarketButtons=watchMarkets.map(market=>{
   const button=document.createElement('button');
   button.type='button';
   button.setAttribute('aria-label',market.label);
-  button.style.setProperty('--badge',market.color);
-  button.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">'+market.art+'</svg>';
   button.dataset.watchMarket=market.key;
+  button.innerHTML=`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="${market.path}"/></svg>`;
   button.setAttribute('aria-controls',market.key==='kripto'?'wlDD':'wlCategories');
   button.onclick=e=>{
     e.stopPropagation();
@@ -26439,8 +26432,9 @@ function showMarketHint(button,delay){
   },delay);
 }
 for(const button of [watchFavorites,...watchMarketButtons,$('#wlColsBtn')]){
-  button.addEventListener('pointerenter',e=>{
-    if(e.pointerType!=='touch'&&!e.buttons)showMarketHint(button,240);
+  // Moving an icon under a stationary pointer should not open its label.
+  button.addEventListener('pointermove',e=>{
+    if(e.pointerType!=='touch'&&!e.buttons&&marketHintOwner!==button)showMarketHint(button,240);
   });
   button.addEventListener('focus',()=>{if(button.matches(':focus-visible'))showMarketHint(button,0);});
   for(const event of ['pointerleave','blur','pointerdown','click']){

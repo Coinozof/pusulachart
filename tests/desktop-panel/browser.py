@@ -42,7 +42,11 @@ def check_watch_header(page):
     def order():
         return tabs.evaluate_all("items=>items.map(b=>b.getAttribute('aria-label'))")
     assert order() == labels
-    expect(page.locator("#wlMarkets button svg")).to_have_count(10)
+    icons = page.locator("#wlMarkets button svg")
+    expect(icons).to_have_count(10)
+    assert icons.evaluate_all("""icons => icons.every(icon =>
+        icon.getAttribute('stroke') === 'currentColor' && icon.getAttribute('fill') === 'none' &&
+        getComputedStyle(icon).backgroundImage === 'none')""")
     for width in (240, 265, 266, 340, 280):
         panel.evaluate("e => e.style.width = '%dpx'" % width)
         assert page.locator("#wlMarkets").evaluate("e => e.scrollWidth <= e.clientWidth"), width
