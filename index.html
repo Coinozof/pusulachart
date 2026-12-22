@@ -6171,11 +6171,11 @@ html[data-pc-neutral="frost"] #chartSetModal #chartSetTabs button:is(.active,.on
 html[data-pc-liquid] {
   --lens-edge:#ffffff24;
   --lens-rim:inset 0 1px 0 #ffffff21,inset 0 -1px 0 #0004,0 2px 5px #0003;
-  --lens-control:linear-gradient(168deg,#ffffff10,transparent 58%,#ffffff04),color-mix(in srgb,var(--btn-bg) 65%,var(--bg));
-  --lens-hover:linear-gradient(155deg,#ffffff15,transparent 70%),var(--btn-hover);
-  --lens-tint:color-mix(in srgb,var(--accent) 17%,var(--panel));
-  --lens-text:color-mix(in srgb,var(--accent) 61%,#fff);
-  --lens-active:linear-gradient(165deg,#ffffff3d,transparent 65%),var(--accent);
+  --lens-control:linear-gradient(168deg,#ffffff10,transparent 58%,#ffffff04),var(--btn-bg);
+  --lens-hover:linear-gradient(155deg,#ffffff20,transparent 70%),color-mix(in srgb,var(--btn-bg) 90%,var(--button-mark));
+  --lens-tint:color-mix(in srgb,var(--active-button) 17%,var(--panel));
+  --lens-text:color-mix(in srgb,var(--active-button) 61%,var(--fg));
+  --lens-active:linear-gradient(165deg,#ffffff3d,transparent 65%),var(--active-button);
   --lens-card:linear-gradient(155deg,#ffffff08,transparent 68%),color-mix(in srgb,var(--panel) 95%,var(--fg));
   --lens-sheen:radial-gradient(ellipse at 0 0,#ffffff12,transparent 62%);
   --lens-depth:inset 0 1px #ffffff32,inset 0 -1px #ffffff08,0 18px 54px #0008;
@@ -6223,7 +6223,7 @@ html[data-pc-liquid] :is(header.top,#workspaceRail,#drawTools,.corner-actions) {
   }
   html[data-pc-liquid] :where(header.top button:not(#chartBrand),#workspaceRail button,#drawTools button,#scaleCorner button,.corner-actions button,#symq,#chartIndicatorToggle,.ci-orb,#sideToggle):where(:not([data-tool-emphasis],#studioProfile)) {
     background:var(--lens-control)!important;border:1px solid var(--lens-edge)!important;
-    color:var(--fg)!important;box-shadow:var(--lens-rim)!important;
+    color:var(--button-ink)!important;box-shadow:var(--lens-rim)!important;
   }
   html[data-pc-liquid] :where(header.top button:not(#chartBrand),#workspaceRail button,#drawTools button,.corner-actions button,#symq,#sideToggle):where(:not([data-tool-emphasis],#studioProfile,:disabled)):is(:hover,:focus-visible) {
     background:var(--lens-hover)!important;border-color:color-mix(in srgb,var(--accent) 65%,transparent)!important;
@@ -6242,8 +6242,8 @@ html[data-pc-liquid] :is(header.top,#workspaceRail,#drawTools,.corner-actions) {
   html[data-pc-liquid] header.top #tfs button.on,
   html[data-pc-liquid] :is(#workspaceRail,#drawTools) button:is(.active,.on,[aria-pressed=true],[aria-expanded=true]):not([data-tool-emphasis]),
   html[data-pc-liquid] :is(.btn.solid,.btn.primary,#chartSetDone,#drawSetOk,.indicator-confirm) {
-    color:var(--accent-ink)!important;background:var(--lens-active)!important;
-    border-color:var(--accent)!important;box-shadow:inset 0 1px #fff7,0 2px 7px #0004!important;
+    color:var(--active-ink)!important;background:var(--lens-active)!important;
+    border-color:var(--active-button)!important;box-shadow:inset 0 1px #fff7,0 2px 7px #0004!important;
   }
   html[data-pc-liquid] :is(#workspaceRail,#drawTools) button:is(.active,.on,[aria-expanded=true])>svg {color:inherit!important;stroke:currentColor!important}
 }
@@ -6308,10 +6308,12 @@ html[data-pc-liquid] #sideWorkspace #dock #dockStratBar>:is(select,button,.bt-da
   #chartSetModal .pc-color-swatch:not(.pc-neutral-swatch):before,
   #chartSetModal .pc-color-swatch:not(.pc-neutral-swatch):after {
     content:"";position:absolute;top:5px;bottom:5px;left:6px;width:16px;border-radius:20px;
-    background:linear-gradient(145deg,var(--sample-light),#ffffff0b);box-shadow:inset 0 1px #fff7,0 1px 2px #0004;
+    background:radial-gradient(circle at 31% 69%,var(--sample-mark) 1.5px,transparent 2px),
+      linear-gradient(145deg,var(--sample-light),#ffffff0b),var(--sample-button);box-shadow:inset 0 1px #fff7,0 1px 2px #0004;
   }
   #chartSetModal .pc-color-swatch:not(.pc-neutral-swatch):after {
-    left:auto;right:6px;width:45%;background:linear-gradient(165deg,#ffffff55,transparent 63%),var(--sample);
+    left:auto;right:6px;width:45%;background:radial-gradient(circle at 12% 66%,var(--sample-mark) 1.5px,#1118 2px,transparent 2.8px),
+      linear-gradient(165deg,#ffffff55,transparent 63%),var(--sample);
   }
 }
 html[data-pc-liquid] #chartSetModal {border-radius:24px}
@@ -6337,6 +6339,77 @@ html[data-pc-liquid] #chartSetModal .pc-glass-colors .th-card:is(:hover,.on) {bo
 html[data-pc-liquid] #chartSetModal .pc-glass-colors .th-card.on {background:var(--lens-tint)!important}
 html[data-pc-liquid] #chartSetModal .pc-glass-colors .th-card.on b {color:var(--lens-text)}
 html[data-pc-liquid] #chartSetModal .cs-ftr .btn {padding-inline:16px}
+
+@media (min-width:768px) {
+  :root {--active-button:var(--accent);--button-mark:var(--accent)}
+  header.top .symbox::after {
+    content:"";position:absolute;pointer-events:none;bottom:3px;left:calc(50% - 1.5px);
+    width:3px;height:3px;border-radius:50%;background:var(--button-mark);box-shadow:0 0 0 1px #08090b99;
+  }
+  @layer liquid-controls {
+    html[data-button-palette]:not([data-pc-liquid]) :where(header.top button:not(#chartBrand),#symq,#workspaceRail button,#drawTools button,.corner-actions button,#sideToggle):not([data-tool-emphasis],#studioProfile) {
+      background:var(--btn-bg)!important;color:var(--button-ink)!important;
+    }
+    html[data-button-palette]:not([data-pc-liquid]) :is(header.top,#workspaceRail,#drawTools) button:is(.on,.active,[aria-pressed=true],[aria-expanded=true]):not([data-tool-emphasis]),
+    html[data-button-palette]:not([data-pc-liquid]) :is(.btn.primary,.btn.solid,#chartSetDone) {
+      background:var(--active-button)!important;color:var(--active-ink)!important;
+    }
+    html[data-button-palette] :where(.modal,dialog,.pop,#rightPanel) .btn:not(.primary,.solid,.up,.dn,.danger,.buy,.sell,.on,.active) {
+      color:var(--button-ink)!important;background:var(--lens-control,var(--btn-bg))!important;
+    }
+    #drawTools button svg [stroke="var(--up)"] {stroke:var(--button-mark)!important}
+    #drawTools button svg [fill="var(--up)"] {fill:var(--button-mark)!important}
+    #chartBrand .chart-brand-word span {color:var(--button-mark)!important}
+  }
+
+  /* A drawing tool's existing SVG node doubles as its accent. Keep other marks
+     outside the icon bounds and leave functional badges and color samples alone. */
+  @layer button-details {
+    :where(button) {position:relative}
+    :where(button:not(.th-card,.side-bot-toggle,[role=switch],[data-color],[data-value],:has(svg [stroke="var(--up)"],svg [fill="var(--up)"])))::before {
+      content:"";position:absolute;pointer-events:none;z-index:1;
+      width:4px;height:4px;left:5px;bottom:4px;border-radius:50%;
+      background:var(--button-mark);box-shadow:0 0 0 1px #08090bcc,0 0 5px color-mix(in srgb,var(--button-mark) 44%,transparent);
+    }
+    :where(#tfs,#wlMarkets,.seg,.cs-ftr,.studio-reset-row) button::before {
+      left:calc(50% - 1.5px);bottom:2px;width:3px;height:3px;
+    }
+    #pcScaleModeBtns button::before {width:2px;height:2px;bottom:1px;left:2px}
+    #chartSetTabs button::before {left:7px;bottom:6px;width:3px;height:3px}
+    #chartSetModal button.th-card::before {
+      content:"";position:absolute;left:9px;bottom:9px;width:4px;height:4px;
+      border-radius:50%;background:var(--sample-mark,var(--button-mark));pointer-events:none;
+    }
+  }
+  #chartSetModal .studio-colors {grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:9px 0}
+  #chartSetModal label.studio-color {
+    position:relative;grid-template-columns:18px 1fr;justify-items:start;align-items:center;
+    gap:7px 8px;padding:9px 8px;border:1px solid color-mix(in srgb,var(--fg) 16%,transparent);
+    border-radius:13px;background:linear-gradient(135deg,color-mix(in srgb,var(--chip) 8%,transparent),transparent 85%),var(--panel2);
+    box-shadow:inset 0 1px #ffffff0c;
+  }
+  #chartSetModal label.studio-color .chip-name {grid-column:1/-1;font:600 11px/14px var(--font);letter-spacing:-.15px}
+  #chartSetModal .th-card-wrap .th-card b {max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  #chartSetModal .studio-colors .chip-name {white-space:nowrap}
+  #chartSetModal label.studio-color code {font:500 11px/1.1 var(--mono,monospace);letter-spacing:.045em;color:var(--muted)}
+  #chartSetModal label.studio-color .chip-sample {
+    width:17px;height:17px;border-radius:50%;background:linear-gradient(150deg,#ffffff40,transparent 48%),var(--chip);
+    box-shadow:0 0 0 1px color-mix(in srgb,var(--fg) 35%,transparent),0 0 10px color-mix(in srgb,var(--chip) 22%,transparent);
+  }
+  #chartSetModal label.studio-color input[data-studio-color] {
+    position:absolute;inset:0;width:100%!important;height:100%!important;margin:0;opacity:0;cursor:pointer;
+  }
+  #chartSetModal label.studio-color:is(.on,:focus-within,:hover) {
+    border-color:var(--active-button)!important;background:color-mix(in srgb,var(--active-button) 8%,var(--panel))!important;
+    box-shadow:inset 0 1px #ffffff1c;
+  }
+  #chartSetModal .studio-contrast {padding:7px 11px;gap:10px}
+  #chartSetModal .studio-contrast input {accent-color:var(--active-button)}
+  #chartSetModal .studio-contrast-lbl em {color:var(--lens-text,var(--fg))}
+}
+@media (min-width:768px) and (max-width:850px) {
+  #chartSetModal .studio-colors {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 @media(prefers-reduced-transparency:reduce) {
   html[data-pc-liquid][data-pc-glass] {
     --lens-blur:none;--lens-control:var(--btn-bg);--lens-card:var(--panel2);
@@ -19326,7 +19399,9 @@ $('#csVenueList').addEventListener('click', e => {
 });
 function renderChartSetModal() {
   const body = $('#chartSetBody'), css = getComputedStyle(document.documentElement);
-  const UP = state.set.upCol || css.getPropertyValue('--up').trim() || '#2fb88a', DN = state.set.dnCol || css.getPropertyValue('--down').trim() || '#ef5f6b';
+  const candleColor=(key,variable)=>compactSplitToolbar.matches?css.getPropertyValue(variable).trim():studioThemeColor(css,key,variable);
+  const UP = state.set.upCol || candleColor('up','--up') || '#2fb88a';
+  const DN = state.set.dnCol || candleColor('down','--down') || '#ef5f6b';
   const SEC = (t) => `<div class="cs-sec">${t}</div>`;
   const CK = (lab, k, hint, ind, on) => `<div class="cs-ckrow"><label class="cs-ck${ind ? ' ind' : ''}"><input type="checkbox" data-cs="${k}" ${(on !== undefined ? on : csv(k)) ? 'checked' : ''}><i></i><span>${lab}</span></label></div>${hint ? `<div class="cs-hint">${hint}</div>` : ''}`;
   const SL = (lab, k, opts, num) => `<label class="cs-row"><span>${lab}</span><select class="sel" data-cs="${k}" ${num ? 'data-num="1"' : ''}>${opts.map(o => `<option value="${o[0]}" ${String(csv(k)) === String(o[0]) ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></label>`;
@@ -19337,8 +19412,8 @@ function renderChartSetModal() {
   const T = activeCsTab; let h = '';
   if (T === 'symbol') {
     h = SEC('Mumlar') + SL('Grafik tipi', 'type', Object.entries(CTYPE_NAMES)) + CK('Önceki kapanışa göre çubuk rengi', 'pcColor') +
-      ROW('Yükselen / Düşen ana renk', CL('upCol', UP) + CL('dnCol', DN)) +
-      CKC('Temel hat', 'bodyOn', CL('bodyUp', UP) + CL('bodyDn', DN)) + CKC('Kenarlar', 'borderOn', CL('borderUp', UP) + CL('borderDn', DN)) + CKC('Fitil', 'wickOn', CL('wickUp', UP) + CL('wickDn', DN)) +
+      ROW(compactSplitToolbar.matches?'Yükselen / Düşen ana renk':'Yükseliş / Düşüş', CL('upCol', UP) + CL('dnCol', DN)) +
+      CKC(compactSplitToolbar.matches?'Temel hat':'Gövde', 'bodyOn', CL('bodyUp', UP) + CL('bodyDn', DN)) + CKC('Kenarlar', 'borderOn', CL('borderUp', UP) + CL('borderDn', DN)) + CKC('Fitil', 'wickOn', CL('wickUp', UP) + CL('wickDn', DN)) +
       SEC('Veri değişimi') + SL('Hassasiyet', 'prec', [[-1, 'Varsayılan'], ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map(n => [n, n + ' ondalık'])], true) +
       SL('Zaman dilimi', 'tz', [['Europe/Istanbul', '(UTC+3) İstanbul'], ['UTC', '(UTC) Evrensel'], ['Europe/London', 'Londra'], ['Europe/Berlin', 'Frankfurt / Berlin'], ['America/New_York', 'New York'], ['America/Chicago', 'Chicago'], ['Asia/Dubai', 'Dubai'], ['Asia/Hong_Kong', 'Hong Kong'], ['Asia/Tokyo', 'Tokyo'], ['Australia/Sydney', 'Sidney']]) +
       SEC('Genel') + CK('Hacim histogramı', 'vol') + CK('Mıknatıs (OHLC yapışma)', 'magnet', '', 0, state.magnet) + CK('Çizimleri göster', 'showDraw', '', 0, state.showDraw);
@@ -19397,6 +19472,23 @@ function csApply(k, val) {
   const S = state.set;
   if (k === 'type') { state.type = val; syncCtypeIcon(); }
   else if (k === 'theme') { applyTheme(val, false); }
+  else if (!compactSplitToolbar.matches && /^(upCol|dnCol|(body|border|wick)(Up|Dn))$/.test(k)) {
+    const prefs=studioThemePalette(state.theme,true);
+    if (k==='upCol'||k==='dnCol') {
+      const key=k==='upCol'?'up':'down';
+      prefs.colors[key]=val;
+      delete prefs.contrasts[key];
+      applyTheme(state.theme,false);
+      const suffix=key==='up'?'Up':'Dn';
+      for(const part of ['body','border','wick']) {
+        const control=$('#chartSetBody [data-cs="'+part+suffix+'"]');
+        if (control) control.value=state.set[part+suffix] || val;
+      }
+    } else {
+      (prefs.parts ||= {})[k]=val;
+      S[k]=val;
+    }
+  }
   else if (k === 'magnet') { state.magnet = val; state.magnetMode = val ? 'weak' : 'off'; renderLeftTools(); }
   else if (k === 'showDraw') { state.showDraw = val; renderLeftTools(); }
   else if (k === 'symMode') { S.lblLast = val === 'both' || val === 'value'; S.lnLast = val === 'both' || val === 'line'; S.last = S.lblLast || S.lnLast; }
@@ -19410,15 +19502,19 @@ function closeChartSettings(commit) {
   if (!csDialog.open) return;
   let worker = CFG.worker;
   const snapshot = csSnap;
-  const hadStudioDraft=!!studioThemeDraft;
-  studioThemeDraft=null;
+  const draft=studioThemeDraft;
   if (commit) {
     worker = workerSettingValue();
     if (worker === null) return;
-    if(hadStudioDraft)applyTheme(state.theme,false);
+    if (draft) {
+      commitStudioPalette();
+      studioThemeDraft=null;
+      applyTheme(state.theme,false);
+    }
     csSnap = null;
     if (!saveState()) {
       csSnap = snapshot;
+      studioThemeDraft=draft;
       toast('Grafik ayarları tarayıcıya kaydedilemedi.');
       return;
     }
@@ -19428,6 +19524,7 @@ function closeChartSettings(commit) {
   const newsChanged = commit && ['newsTr','newsSourcesOff'].some(changed);
   const workerChanged = commit && CFG.worker !== worker;
   if (!commit) {
+    studioThemeDraft=null;
     Object.assign(state, csSnap);
     applyStudioToolbar();
     applyTheme(state.theme, false);
@@ -19733,15 +19830,15 @@ const THEMES = [
   {id:'light-sunrise',name:'Gün Doğumu',tone:'light',p:{bg:'#FFFCF7',surface:'#F7E0CC',muted:'#FCEEE1',border:'#FCEEE1',text:'#1A0D06',textMuted:'#593E2D',accent:'#C2410C',up:'#0E8032',down:'#C81444',warning:'#1D4ED8',info:'#C2410C',chart:'#FFFCF7',grid:'rgba(34, 18, 9, 0.072)',line:'rgba(34, 18, 9, 0.18)',selection:'rgba(34, 18, 9, 0.11)'}},
 ];
 const GLASS_COLORS = [
-  // Key, label, phone accent, desktop accent
-  ['blue','Safir','#8CB9FF','#66B5FF'], ['lime','Limon','#D6EE8E','#C0E600'], ['mint','Zümrüt','#69E3C6','#44EDB5'],
-  ['violet','Ametist','#C8ADFE','#BE9BFF'], ['amber','Kehribar','#FFCB84','#FFBB48'], ['rose','Pembe','#FFABC7','#FF86B1']
+  // Key, label, phone accent, desktop selection and toolbar detail
+  ['blue','Safir','#8CB9FF','#66B5FF','#65F6EE'], ['lime','Limon','#D6EE8E','#C0E600','#66FBC6'], ['mint','Zümrüt','#69E3C6','#44EDB5','#DAFF76'],
+  ['violet','Ametist','#C8ADFE','#BE9BFF','#76E6FF'], ['amber','Kehribar','#FFCB84','#FFBB48','#FF907C'], ['rose','Pembe','#FFABC7','#FF86B1','#FFE092']
 ];
 for (const [kind, label, base] of [
   ['smoke','Koyu Cam',{bg:'#0B111B',surface:'#172131',muted:'#223047',border:'#35465D',chart:'#0E1622'}],
   ['clear','Şeffaf Cam',{bg:'#171C22',surface:'#292F37',muted:'#333E46',border:'#4A525B',chart:'#181D23'}],
-]) for (const [color,name,accent,desktopAccent] of GLASS_COLORS) {
-  THEMES.push({id:'glass-'+kind+'-'+color,name,tone:'dark',glass:kind,glassLabel:label,desktopAccent,p:{
+]) for (const [color,name,accent,desktopAccent,highlight] of GLASS_COLORS) {
+  THEMES.push({id:'glass-'+kind+'-'+color,name,tone:'dark',glass:kind,glassLabel:label,desktopAccent,highlight,p:{
     ...base,accent,info:accent,text:'#F5F8FF',textMuted:'#BBC7D7',up:'#71E5AF',down:'#FF9BAE',warning:'#FFD893'
   }});
 }
@@ -19792,6 +19889,8 @@ for (const t of THEMES) if (t.p) {
     selection:_rgba(accent,.18)
   },t.tone);
   t.desktopVars['--accent-ink']='#101113';
+  t.desktopVars['--btn-bg']=clear?'#393B42':'#212124';
+  t.desktopVars['--button-mark']=t.highlight;
 }
 function setPresetVariables(root, preset) {
   const liquid=!!preset.desktopVars && !compactSplitToolbar.matches;
@@ -19800,13 +19899,9 @@ function setPresetVariables(root, preset) {
   if (vars) for (const [key,value] of Object.entries(vars)) root.style.setProperty(key,value);
 }
 compactSplitToolbar.addEventListener('change',()=>{
-  const root=document.documentElement;
-  const preset=THEME_MAP[root.dataset.theme];
-  if (!preset?.desktopVars) return;
-  setPresetVariables(root,preset);
-  applyStudioPalette(root,preset.id);
-  readChartPalette();
-  sched();
+  studioColors=compactSplitToolbar.matches ? mobileStudioColors : desktopStudioColors;
+  applyTheme(state.theme,false);
+  if (csDialog.open && ['themes','symbol'].includes(activeCsTab)) renderChartSetModal();
 });
 const formerThemes={
   dark:'dark-basalt', light:'light-plaster', mist:'dark-basalt', 'deep-ocean':'dark-indigo', 'coal-ink':'dark-bronze',
@@ -19873,6 +19968,13 @@ function applyCustomThemeObject(ct, root = document.documentElement) {
     '--btn-hover': _mix(outer, fg, isL ? .15 : .21),
     '--btn-border-hover': _mix(activeBg, fg, .40)
   };
+  if (!compactSplitToolbar.matches) {
+    if (validStudioColor(ct.button)) vars['--btn-bg']=ct.button;
+    vars['--button-mark']=validStudioColor(ct.highlight)?ct.highlight:activeBg;
+    vars['--active-button']=activeBg;
+    vars['--chart-up']=up;
+    vars['--chart-down']=down;
+  }
   Object.entries(vars).forEach(([k, v]) => root.style.setProperty(k, v));
   root.setAttribute('data-tone', isL ? 'light' : 'dark');
   root.style.colorScheme = isL ? 'light' : 'dark';
@@ -19883,6 +19985,7 @@ function applyCustomThemeObject(ct, root = document.documentElement) {
   state.set.txtCol = chartMuted;
   state.set.upCol = state.set.bodyUp = state.set.wickUp = state.set.borderUp = up;
   state.set.dnCol = state.set.bodyDn = state.set.wickDn = state.set.borderDn = down;
+  if (!compactSplitToolbar.matches) applyCandleParts(ct.candleParts);
   state.set.borderOn = ct.borderOn !== false;
   state.set.wickOn = ct.wickOn !== false;
 }
@@ -19899,9 +20002,11 @@ function applyTheme(id, save = true) {
   if(neutral)root.dataset.pcNeutral=neutral;else delete root.dataset.pcNeutral;
   if (glass) root.dataset.pcGlass = glass; else delete root.dataset.pcGlass;
   THEME_KEYS.forEach(k => root.style.removeProperty(k));
+  for (const k of ['--button-mark','--active-button','--active-ink','--button-ink']) root.style.removeProperty(k);
+  root.removeAttribute('data-button-palette');
   for(const k of ['ink','muted','edge','chrome','surface','card','control','ink-surface'])root.style.removeProperty('--neutral-'+k);
   if (custom) {
-    root.removeAttribute('data-pc-liquid');
+    root.toggleAttribute('data-pc-liquid',!!inherited?.desktopVars && !compactSplitToolbar.matches);
     applyCustomThemeObject(custom, root);
     if(neutral&&inherited?.p?.surface?.toLowerCase()!==String(custom.outer||'').toLowerCase())applyCustomNeutralSurfaces(root,custom.outer);
     root.setAttribute('data-theme', rid);
@@ -19919,6 +20024,7 @@ function applyTheme(id, save = true) {
     root.setAttribute('data-theme', rid); root.setAttribute('data-tone', T.tone); root.style.colorScheme = T.tone;
   }
   applyStudioPalette(root,id);
+  if (!compactSplitToolbar.matches) finishDesktopPalette(root,custom,id);
   readChartPalette();
   let mt = document.querySelector('meta[name=theme-color]'); if (!mt) { mt = document.createElement('meta'); mt.name = 'theme-color'; document.head.appendChild(mt); }
   mt.content = chartColor('--panel') || (root.getAttribute('data-tone') === 'light' ? '#ffffff' : '#0e1218');
@@ -19937,7 +20043,7 @@ function themePalette(current) {
   const customs = customThemesList();
   const customCards = customs.map(ct => `
     <div class="th-card-wrap">
-      <button type="button" class="th-card${current === ct.id ? ' on' : ''}" aria-pressed="${current === ct.id}" data-theme-pick="${esc(ct.id)}">
+      <button type="button" class="th-card${current === ct.id ? ' on' : ''}" aria-pressed="${current === ct.id}" data-theme-pick="${esc(ct.id)}" ${compactSplitToolbar.matches?'':`title="${esc(ct.name)}"`}>
         <span class="th-sw custom-sw" aria-hidden="true" style="--theme-preview:${ct.inner};--theme-outer:${ct.outer};--theme-up:${ct.up};--theme-down:${ct.down};--theme-active:${ct.activeBg};--theme-active-ink:${ct.activeInk}"><i></i><i></i><i></i></span>
         <b>${esc(ct.name)}</b>
       </button>
@@ -19947,11 +20053,21 @@ function themePalette(current) {
       </div>
     </div>`).join('');
   const customSec = `<section class="th-group"><h4>Özel Temalar</h4><div class="th-palette">${customCards || '<div style="grid-column:1/-1;font-size:11px;color:var(--muted);padding:6px 4px">Henüz özel tema kaydedilmedi. Yukarıdaki <b>✦ Tema Tasarla</b> butonuyla kendi temanızı oluşturabilirsiniz.</div>'}</div></section>`;
+  function glassSample(t) {
+    if (compactSplitToolbar.matches) return '';
+    const prefs=studioThemePalette(t.id);
+    const color=key=>{
+      const fallback=t.desktopVars[desktopStudioColors[key][1]] || t.desktopAccent;
+      const raw=prefs.colors?.[key];
+      return adjustStudioHexContrast(validStudioColor(raw)?raw:fallback,prefs.contrasts?.[key]);
+    };
+    return `style="--sample:${color('activeBg')};--sample-mark:${color('highlight')};--sample-button:${color('button')}"`;
+  }
   const glassGroups = ['smoke','clear'].map(kind => {
     const colors = THEMES.filter(t => t.glass === kind && !t.neutral);
     return `<section class="th-group pc-glass-colors"><h4>${colors[0].glassLabel}</h4><div class="th-palette">${colors.map(t =>
-      `<button type="button" class="th-card${current === t.id ? ' on' : ''}" aria-label="${t.glassLabel}: ${t.name}" aria-pressed="${current === t.id}" data-theme-pick="${t.id}">
-        <span class="pc-color-swatch" style="--swatch:${t.p.accent};--sample:${t.desktopAccent}" aria-hidden="true"></span><b>${t.name}</b></button>`
+      `<button type="button" class="th-card${current === t.id ? ' on' : ''}" ${glassSample(t)} aria-label="${t.glassLabel}: ${t.name}" aria-pressed="${current === t.id}" data-theme-pick="${t.id}">
+        <span class="pc-color-swatch" style="--swatch:${t.p.accent}" aria-hidden="true"></span><b>${t.name}</b></button>`
     ).join('')}</div></section>`;
   }).join('');
   const neutrals=THEMES.filter(t=>t.neutral);
@@ -20089,19 +20205,63 @@ $('#chartSetBody').addEventListener('change',event=>{
   applyStudioToolbar();
   sched();
 });
-const studioColors = {
+const mobileStudioColors = {
   outer:['Dış yüzey','--panel'],
   inner:['Grafik zemini','--chart'],
   text:['Metin rengi','--fg'],
   up:['Yükseliş','--up'],
   down:['Düşüş','--down']
 };
+const desktopStudioColors = {
+  outer:['Dış yüzey zemin','--panel','Dış zemin'],
+  button:['Dış yüzey buton','--btn-bg','Buton zemini'],
+  highlight:['Buton üstü vurgu rengi','--button-mark','Vurgu noktası'],
+  activeBg:['Aktif buton rengi','--active-button','Aktif buton'],
+  inner:['Grafik','--chart'],
+  text:['Metin','--fg'],
+  up:['Yükseliş','--up'],
+  down:['Düşüş','--down']
+};
+function studioLabel(key) {
+  const [label,,short]=studioColors[key];
+  return short || label;
+}
+let studioColors=compactSplitToolbar.matches ? mobileStudioColors : desktopStudioColors;
+const validStudioColor=value=>/^#[0-9a-f]{6}$/i.test(value);
+function finishDesktopPalette(root,custom,id=state.theme) {
+  const css=getComputedStyle(root);
+  const read=k=>css.getPropertyValue(k).trim();
+  const button=read('--btn-bg'), active=read('--active-button')||read('--accent');
+  const ink=(background,preferred)=>_contrastRatio(background,preferred)>=4.5 ? preferred :
+    _contrastRatio(background,'#111217')>=4.5 ? '#111217' : _contrastRatio(background,'#ffffff')>=4.5 ? '#ffffff' : '#000000';
+  root.style.setProperty('--button-ink',ink(button,read('--fg')));
+  root.style.setProperty('--active-ink',ink(active,read('--accent-ink')));
+  root.style.setProperty('--active-button',active);
+  if (!validStudioColor(read('--button-mark'))) root.style.setProperty('--button-mark',read('--accent'));
+  const prefs=studioThemePalette(id);
+  root.toggleAttribute('data-button-palette',!!custom?.button || !!prefs.colors?.button || !!prefs.contrasts?.button ||
+    active!==read('--accent') || root.hasAttribute('data-pc-liquid'));
+}
 let studioThemeDraft=null;
 function studioThemePalette(id=state.theme,write=false) {
   const key=id==='auto'?'auto':resolveThemeId(id);
-  if(studioThemeDraft?.key===key)return studioThemeDraft;
-  if(!write)return {};
-  return (studioThemeDraft={key,colors:{},contrasts:{}});
+  const desktop=!compactSplitToolbar.matches;
+  if(studioThemeDraft?.key===key && studioThemeDraft.desktop===desktop)return studioThemeDraft;
+  const saved=desktop && state.studio?.desktopPalettes?.[key];
+  if(!write)return saved || {};
+  return (studioThemeDraft={key,desktop,colors:{...saved?.colors},contrasts:{...saved?.contrasts},parts:{...saved?.parts}});
+}
+function commitStudioPalette() {
+  const prefs=studioThemePalette();
+  if (!prefs.desktop) return;
+  const {key,colors,contrasts,parts}=prefs;
+  // Neutral finishes keep their existing preview / create-copy workflow.
+  const saved=THEME_MAP[key]?.neutral ? {
+    colors:{up:colors.up,down:colors.down},contrasts:{up:contrasts.up,down:contrasts.down},parts
+  } : {colors,contrasts,parts};
+  const palettes=state.studio.desktopPalettes ||= {};
+  if (Object.keys(parts).length || Object.keys(studioColors).some(k=>saved.colors[k] || saved.contrasts[k])) palettes[key]=saved;
+  else delete palettes[key];
 }
 function studioThemeColor(css,key,variable) {
   const chartKey=key==='up'?'--chart-up':key==='down'?'--chart-down':'';
@@ -20131,16 +20291,25 @@ function renderStudioPalette() {
     const raw = palette[key] || studioThemeColor(css,key,variable);
     const safe = /^#[0-9a-f]{6}$/i.test(raw) ? raw : '#69778d';
     const isOn = key === activeKey;
+    if (!compactSplitToolbar.matches) {
+      const hex=adjustStudioHexContrast(safe, Number(contrasts[key])||100);
+      return `<label class="studio-color ${isOn?'on':''}" data-studio-select="${key}" style="--chip:${hex}">
+        <input type="color" data-studio-color="${key}" value="${safe}" title="${label}" aria-label="${label}" aria-haspopup="dialog">
+        <span class="chip-name">${studioLabel(key)}</span><span class="chip-sample" aria-hidden="true"></span><code>${hex.toUpperCase()}</code>
+      </label>`;
+    }
     return `<div class="studio-color ${isOn?'on':''}" data-studio-select="${key}" role="button" tabindex="0"><input type="color" data-studio-color="${key}" value="${safe}" aria-label="${label}"><span>${label}</span></div>`;
   }).join('');
-  const activeLabel = studioColors[activeKey][0];
+  const activeLabel = studioLabel(activeKey);
   const activeContrast = Number(contrasts[activeKey]) || 100;
-  return `<p class="note" style="margin:0 0 7px">Düzenlenen tema: <strong>${esc(name)}</strong></p><div class="studio-colors">${colors}</div><label class="studio-option studio-contrast"><span class="studio-contrast-lbl">Karşıtlık · <em id="studioContrastTarget">${activeLabel}</em></span><input type="range" min="50" max="150" value="${activeContrast}" data-studio-option="contrast"><output>%${activeContrast}</output></label><div class="studio-reset-row"><button type="button" class="btn line studio-reset" data-studio-reset>Taslağı sıfırla</button><button type="button" class="btn solid studio-design-btn" data-studio-create-theme ${Object.keys(studioColors).some(k=>palette[k]||(Number(contrasts[k])||100)!==100)?'':'disabled'}>Kendi Temanı Oluştur</button><button type="button" id="openThemeDesignerBtn" class="btn solid studio-design-btn" data-open-theme-designer>✦ Tema Tasarla</button></div>`;
+  const hint=!compactSplitToolbar.matches && THEME_MAP[picked]?.neutral
+    ? ' · Yüzey ve grafik renklerini saklamak için “Kendi Temanı Oluştur”u seçin.' : '';
+  return `<p class="note" style="margin:0 0 7px">Düzenlenen tema: <strong>${esc(name)}</strong>${hint}</p><div class="studio-colors">${colors}</div><label class="studio-option studio-contrast"><span class="studio-contrast-lbl">Karşıtlık · <em id="studioContrastTarget">${activeLabel}</em></span><input type="range" min="50" max="150" value="${activeContrast}" data-studio-option="contrast"><output>%${activeContrast}</output></label><div class="studio-reset-row"><button type="button" class="btn line studio-reset" data-studio-reset>Taslağı sıfırla</button><button type="button" class="btn solid studio-design-btn" data-studio-create-theme ${Object.keys(studioColors).some(k=>palette[k]||(Number(contrasts[k])||100)!==100)?'':'disabled'}>Kendi Temanı Oluştur</button><button type="button" id="openThemeDesignerBtn" class="btn solid studio-design-btn" data-open-theme-designer>✦ Tema Tasarla</button></div>`;
 }
 function applyStudioPalette(root,id) {
   const prefs=studioThemePalette(id),colors=prefs.colors||{},contrasts=prefs.contrasts||{};
   const changed=key=>/^#[0-9a-f]{6}$/i.test(colors[key])||(Number(contrasts[key])||100)!==100;
-  if(!Object.keys(studioColors).some(changed))return;
+  if(!Object.keys(studioColors).some(changed) && !Object.keys(prefs.parts||{}).length)return;
   const css = getComputedStyle(root);
   const resolved = {};
   for (const [key,[,variable]] of Object.entries(studioColors)) {
@@ -20158,7 +20327,7 @@ function applyStudioPalette(root,id) {
   if (resolved.outer && hasCustomOuter) {
     const outerInk = _autoInkPair(resolved.outer);
     const useFg = (hasCustomText && /^#[\da-f]{6}$/i.test(resolved.text) && _contrastRatio(resolved.text, resolved.outer) >= 4.5)
-      ? resolved.text : outerInk.fg;
+      ? resolved.text : (!compactSplitToolbar.matches && _contrastRatio(resolved.text,resolved.outer)>=4.5 ? resolved.text : outerInk.fg);
     const useMuted = _mix(resolved.outer, useFg, outerInk.isL ? .68 : .66);
     root.style.setProperty('--bg', outerInk.isL ? _mix(resolved.outer, '#FFFFFF', .35) : _mix(resolved.outer, '#000000', .32));
     if(root.dataset.pcNeutral){
@@ -20179,7 +20348,7 @@ function applyStudioPalette(root,id) {
     root.style.setProperty('--hover', _mix(resolved.outer, useFg, outerInk.isL ? .11 : .12));
     root.style.setProperty('--tag', outerInk.isL ? useFg : _mix(resolved.outer, useFg, .20));
     root.style.setProperty('--tag-ink', outerInk.isL ? resolved.outer : useFg);
-    root.style.setProperty('--btn-bg', _mix(resolved.outer, useFg, outerInk.isL ? .08 : .13));
+    if (compactSplitToolbar.matches) root.style.setProperty('--btn-bg', _mix(resolved.outer, useFg, outerInk.isL ? .08 : .13));
     root.style.setProperty('--btn-border', _mix(resolved.outer, useFg, outerInk.isL ? .34 : .32));
     root.style.setProperty('--btn-hover', _mix(resolved.outer, useFg, outerInk.isL ? .15 : .21));
   }
@@ -20212,6 +20381,13 @@ function applyStudioPalette(root,id) {
     state.set.dnCol = state.set.bodyDn = state.set.wickDn = state.set.borderDn = resolved.down;
     root.style.setProperty('--chart-down',resolved.down);
   }
+  // Individually chosen bodies, wicks and borders win over the two base colors.
+  applyCandleParts(prefs.parts);
+}
+function applyCandleParts(parts) {
+  for (const [key,value] of Object.entries(parts||{})) {
+    if (/^(body|border|wick)(Up|Dn)$/.test(key) && validStudioColor(value)) state.set[key]=value;
+  }
 }
 const studioBody=$('#chartSetBody');
 function syncStudioContrastBar() {
@@ -20220,9 +20396,19 @@ function syncStudioContrastBar() {
   if(create)create.disabled=!Object.keys(studioColors).some(k=>prefs.colors?.[k]||(Number(prefs.contrasts?.[k])||100)!==100);
   const key = studioColors[prefs.activeColor] ? prefs.activeColor : 'outer';
   const val = Number(prefs.contrasts?.[key]) || 100;
-  studioBody.querySelectorAll('[data-studio-select]').forEach(el => el.classList.toggle('on', el.dataset.studioSelect === key));
+  const preview=studioBody.querySelector('.pc-glass-colors [aria-pressed=true]');
+  studioBody.querySelectorAll('[data-studio-select]').forEach(el => {
+    const field=el.dataset.studioSelect;
+    el.classList.toggle('on',field===key);
+    if(!el.querySelector('code'))return;
+    const hex=adjustStudioHexContrast(el.querySelector('input').value,Number(prefs.contrasts?.[field])||100);
+    const variable={highlight:'--sample-mark',button:'--sample-button',activeBg:'--sample'}[field];
+    if (preview && variable) preview.style.setProperty(variable,hex);
+    el.style.setProperty('--chip',hex);
+    el.querySelector('code').textContent=hex.toUpperCase();
+  });
   const lbl = studioBody.querySelector('#studioContrastTarget');
-  if (lbl) lbl.textContent = studioColors[key][0];
+  if (lbl) lbl.textContent = studioLabel(key);
   const rng = studioBody.querySelector('[data-studio-option="contrast"]');
   if (rng) {
     rng.value = String(val);
@@ -20281,6 +20467,10 @@ studioBody.addEventListener('click',event=>{
   const prefs=state.studio ||= {}, group=activeCsTab.replace('toolbar-','');
   if (group==='themes') {
     studioThemeDraft=null;
+    if (!compactSplitToolbar.matches) {
+      const draft=studioThemePalette(state.theme,true);
+      draft.colors={}; draft.contrasts={}; draft.parts={};
+    }
     state.set.bgCol = '';
     state.set.txtCol = '';
     state.set.bodyUp = state.set.wickUp = state.set.borderUp = '';
@@ -21714,13 +21904,19 @@ function tdCurrentDefaults() {
     outer: tdHexOr(css.getPropertyValue('--panel'), '#131926'),
     inner: tdHexOr(state.set.bgCol || css.getPropertyValue('--chart'), '#07090E'),
     text: tdHexOr(css.getPropertyValue('--fg'), '#F8FAFC'),
-    activeBg: tdHexOr(css.getPropertyValue('--accent'), '#38BDF8'),
-    activeInk: tdHexOr(css.getPropertyValue('--accent-ink'), '#0B0E14'),
+    ...(!compactSplitToolbar.matches && {
+      basePreset:findCustomTheme(state.theme)?.basePreset || resolveThemeId(state.theme),
+      candleParts:{...findCustomTheme(state.theme)?.candleParts,...studioThemePalette().parts},
+      button:tdHexOr(css.getPropertyValue('--btn-bg'),'#212124'),
+      highlight:tdHexOr(css.getPropertyValue('--button-mark'),'#66FBC6')
+    }),
+    activeBg: tdHexOr(css.getPropertyValue(compactSplitToolbar.matches?'--accent':'--active-button'), '#38BDF8'),
+    activeInk: tdHexOr(css.getPropertyValue(compactSplitToolbar.matches?'--accent-ink':'--active-ink'), '#0B0E14'),
     shadow: document.documentElement.getAttribute('data-ui-shadow') || 'medium',
     ripple: document.documentElement.getAttribute('data-ui-ripple') !== 'off',
     rippleCol: tdHexOr(css.getPropertyValue('--accent'), '#38BDF8'),
-    up: tdHexOr(state.set.bodyUp || studioThemeColor(css,'up','--up'), '#00E676'),
-    down: tdHexOr(state.set.bodyDn || studioThemeColor(css,'down','--down'), '#FF3B6B'),
+    up: tdHexOr((compactSplitToolbar.matches?state.set.bodyUp:state.set.upCol) || studioThemeColor(css,'up','--up'), '#00E676'),
+    down: tdHexOr((compactSplitToolbar.matches?state.set.bodyDn:state.set.dnCol) || studioThemeColor(css,'down','--down'), '#FF3B6B'),
     borderOn: state.set.borderOn !== false,
     wickOn: state.set.wickOn !== false
   };
@@ -21751,6 +21947,10 @@ function saveStudioThemeDraft() {
 function tdPreviewLive() {
   if (!tdDraft) return;
   applyCustomThemeObject(tdDraft, document.documentElement);
+  if (!compactSplitToolbar.matches) {
+    applyCandleParts(studioThemePalette(tdEditingId || state.theme).parts);
+    finishDesktopPalette(document.documentElement,tdDraft);
+  }
   readChartPalette();
   sched();
 }
@@ -21759,9 +21959,9 @@ function renderThemeDesigner() {
   if (!body || !tdDraft) return;
   const d = tdDraft;
   const cf = (k, lbl) => `
-    <label class="td-cfield">
-      <input type="color" data-td-col="${k}" value="${d[k]}">
-      <div class="td-cmeta"><span>${lbl}</span><code data-td-hex="${k}">${d[k]}</code></div>
+    <label class="td-cfield" ${compactSplitToolbar.matches?'':`title="${lbl}"`}>
+      <input type="color" data-td-col="${k}" value="${esc(d[k])}" aria-label="${lbl}">
+      <div class="td-cmeta"><span>${!compactSplitToolbar.matches && studioColors[k] ? studioLabel(k) : lbl}</span><code data-td-hex="${k}">${esc(d[k])}</code></div>
     </label>`;
   const shOpts = [['none','Yok'],['soft','Hafif'],['medium','Orta'],['deep','Derin']].map(([v, l]) =>
     `<button type="button" data-td-shadow="${v}" class="${d.shadow===v?'on':''}">${l}</button>`).join('');
@@ -21772,7 +21972,7 @@ function renderThemeDesigner() {
         <input id="tdNameIn" type="text" maxlength="32" value="${esc(d.name)}" placeholder="Tema adı girin...">
       </div>
     </div>
-    <div class="td-sec">
+    ${compactSplitToolbar.matches?`    <div class="td-sec">
       <div class="td-sec-title"><span>Araç Çubukları, Grafik &amp; Yazı</span></div>
       <div class="td-grid3">
         ${cf('outer', 'Araç / Dış Yüzey')}
@@ -21787,6 +21987,11 @@ function renderThemeDesigner() {
         ${cf('activeInk', 'Aktif Buton Yazısı')}
       </div>
     </div>
+`:`
+    <div class="td-sec">
+      <div class="td-sec-title"><span>Tema renkleri</span></div>
+      <div class="td-grid2">${Object.entries(desktopStudioColors).map(([key,[name]])=>cf(key,name)).join('')}</div>
+    </div>`}
     <div class="td-sec">
       <div class="td-sec-title"><span>Buton &amp; Araç Çubuğu Efektleri</span></div>
       <div>
@@ -21803,10 +22008,10 @@ function renderThemeDesigner() {
     </div>
     <div class="td-sec">
       <div class="td-sec-title"><span>Mum Ayarları</span></div>
-      <div class="td-grid2">
+      ${compactSplitToolbar.matches?`<div class="td-grid2">
         ${cf('up', 'Yükseliş Mumu')}
         ${cf('down', 'Düşüş Mumu')}
-      </div>
+      </div>`:''}
       <div class="td-row" style="margin-top:2px">
         <label class="td-chk"><input type="checkbox" id="tdBorderChk" ${d.borderOn?'checked':''}><span>Mum kenarlıkları</span></label>
         <label class="td-chk"><input type="checkbox" id="tdWickChk" ${d.wickOn?'checked':''}><span>Mum fitilleri</span></label>
@@ -21826,6 +22031,15 @@ function openThemeDesigner(editId = null) {
   };
   const existing = editId ? findCustomTheme(editId) : null;
   tdDraft = existing ? JSON.parse(JSON.stringify(existing)) : tdCurrentDefaults();
+  if (existing && !compactSplitToolbar.matches) {
+    const prefs=studioThemePalette(editId);
+    tdDraft.button ||= validStudioColor(existing.outer) && validStudioColor(existing.text) ? _mix(existing.outer,existing.text,.13) : '#212124';
+    tdDraft.highlight ||= existing.activeBg;
+    for (const key of Object.keys(desktopStudioColors)) {
+      const base=prefs.colors?.[key] || tdDraft[key];
+      tdDraft[key]=adjustStudioHexContrast(base,prefs.contrasts?.[key]);
+    }
+  }
   if (csDialog.open) csDialog.close();
   const card = $('#themeDesignerCard');
   card.style.left = '50%'; card.style.top = '50%'; card.style.transform = 'translate(-50%,-50%)';
@@ -21845,6 +22059,10 @@ function closeThemeDesigner(commit = false) {
       const idx = list.findIndex(t => t.id === tdEditingId);
       if (idx >= 0) list[idx] = { ...tdDraft, id: tdEditingId, updatedAt: Date.now() };
       else list.push({ ...tdDraft, id: tdEditingId, createdAt: Date.now() });
+      if (!compactSplitToolbar.matches && state.studio?.desktopPalettes?.[tdEditingId]) {
+        const prefs=state.studio.desktopPalettes[tdEditingId];
+        prefs.colors={};prefs.contrasts={};
+      }
       state.theme = tdEditingId;
     } else {
       const newId = 'custom_' + Date.now().toString(36);
@@ -21953,6 +22171,7 @@ $('#chartSetBody').addEventListener('click', (e) => {
     e.stopPropagation();
     const id = dl.dataset.ctDel;
     state.customThemes = customThemesList().filter(t => t.id !== id);
+    if (state.studio?.desktopPalettes) delete state.studio.desktopPalettes[id];
     if (state.theme === id) applyTheme('dark-basalt', true);
     else saveState();
     renderChartSetModal();
