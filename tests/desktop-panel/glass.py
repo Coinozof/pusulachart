@@ -81,8 +81,87 @@ def check_glass(page):
     print("PASS save, reload, cancel, mobile palettes and resize")
 
 
+def check_palette(page):
+    palette = dict(outer="#171622", button="#323146", highlight="#ffcc34", activeBg="#9288fb",
+                   inner="#0b0c11", text="#f9faff", up="#26ffa9", down="#ff5588")
+    props = ["panel", "btn-bg", "button-mark", "active-button", "chart", "fg", "chart-up", "chart-down"]
+    root = page.locator("html")
+
+    def verify():
+        values = root.evaluate("""(el, props) => {
+            const style = getComputedStyle(el);
+            return props.map(k=>style.getPropertyValue('--'+k).trim().toLowerCase());
+        }""", props)
+        assert values == list(palette.values()), values
+        expect(page.locator("#tfs .on").first).to_have_css("background-color", "rgb(146, 136, 251)")
+        expect(page.locator('#drawTools [data-ltg="lines"] circle').first).to_have_css("stroke", "rgb(255, 204, 52)")
+        for button in ("#replayBtn", "#btnWatch", "#tfs .on"):
+            mark = page.locator(button).first.evaluate("e=>getComputedStyle(e,'::before').backgroundColor")
+            assert mark == "rgb(255, 204, 52)", (button, mark)
+
+    page.evaluate("openChartSetModal('themes')")
+    page.click('[data-theme-pick="glass-smoke-lime"]')
+    expect(page.locator("[data-studio-color]")).to_have_count(8)
+    expect(page.locator(".chip-name")).to_have_text([
+        "Dış zemin", "Buton zemini", "Vurgu noktası", "Aktif buton", "Grafik", "Metin", "Yükseliş", "Düşüş"])
+    expect(page.locator('[data-studio-color="highlight"]')).to_have_attribute("title", "Buton üstü vurgu rengi")
+    for width in (768, 851, 1366):
+        page.set_viewport_size({"width": width, "height": 768})
+        assert page.locator(".chip-name").evaluate_all("""labels=>labels.every(label=>
+            label.offsetHeight<=15 && label.offsetWidth<=label.parentElement.clientWidth-16)""")
+    for key, color in palette.items():
+        page.locator(f'[data-studio-color="{key}"]').fill(color)
+    verify()
+    expect(page.locator("#symq")).to_have_css("background-color", "rgb(50, 49, 70)")
+    page.click("#chartSetDone")
+    page.reload()
+    verify()
+    page.evaluate("openChartSetModal('symbol')")
+    expect(page.locator('[data-cs="upCol"]')).to_have_value(palette["up"])
+    page.locator('[data-cs="wickUp"]').fill("#ffee11")
+    palette.update(up="#29efbc", down="#fe4581")
+    page.locator('[data-cs="upCol"]').fill(palette["up"])
+    page.locator('[data-cs="dnCol"]').fill(palette["down"])
+    expect(page.locator('[data-cs="bodyUp"]')).to_have_value(palette["up"])
+    expect(page.locator('[data-cs="wickUp"]')).to_have_value("#ffee11")
+    page.click('[data-cstab="themes"]')
+    for key in ("up", "down"):
+        expect(page.locator(f'[data-studio-color="{key}"]')).to_have_value(palette[key])
+    page.click("#chartSetDone")
+    page.reload()
+    verify()
+    page.evaluate("openChartSetModal('symbol')")
+    expect(page.locator('[data-cs="wickUp"]')).to_have_value("#ffee11")
+    page.click('[data-cstab="themes"]')
+    page.click("[data-studio-reset]")
+    page.click("#chartSetCancel")
+    verify()
+    page.evaluate("openChartSetModal('themes')")
+    page.click('[data-theme-pick="glass-clear-blue"]')
+    expect(page.locator('[data-studio-color="highlight"]')).not_to_have_value(palette["highlight"])
+    page.click('[data-theme-pick="glass-smoke-lime"]')
+    page.click("[data-studio-create-theme]")
+    verify()
+    page.click("[data-ct-edit]")
+    expect(page.locator("#tdBody .td-cmeta code")).to_have_count(8)
+    page.click("#tdSaveBtn")
+    verify()
+    page.click("#chartSetDone")
+    page.reload()
+    verify()
+    page.evaluate("openChartSetModal('symbol')")
+    expect(page.locator('[data-cs="wickUp"]')).to_have_value("#ffee11")
+    page.click("#chartSetCancel")
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.evaluate("openChartSetModal('themes')")
+    expect(page.locator("[data-studio-color]")).to_have_count(5)
+    print("PASS independent desktop palette, marks, candle sync, save, copy, edit, cancel and mobile settings")
+
+
 if __name__ == "__main__":
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=shutil.which("chromium"))
-        check_glass(browser.new_page(viewport={"width": 1366, "height": 768}, reduced_motion="reduce"))
+        page = browser.new_page(viewport={"width": 1366, "height": 768}, reduced_motion="reduce")
+        check_glass(page)
+        check_palette(page)
         browser.close()
