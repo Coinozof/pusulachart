@@ -61,7 +61,7 @@ def instrument_chart(page, alarm_fixture=False, mtf_fixture=False, radar_visual_
       archiveBacktest,sealBacktestReport,readBacktestArchive,backtestReportFormat,backtestEngineVersion,setDockPanel,sharedDashboardRows,activeTimeframe:()=>curTf.k};
 """
     if mtf_fixture:
-        helpers += "window.mtfTest={state,pineChartResults,openIndicatorSettings};"
+        helpers += "window.mtfTest={state,pineChartResults,openIndicatorSettings,indicatorSessionActive:()=>!!indicatorSession};"
     html = source[:index] + helpers + source[index:]
     if radar_visual_fixture:
         visual = """window.testRadarVisual=(key,scanning)=>{
@@ -3300,6 +3300,9 @@ def indicator_numeric_editing(browser, devices):
         page.route_web_socket("**/*",lambda ws:None)
         instrument_chart(page,mtf_fixture=True)
         page.goto(URL,wait_until="domcontentloaded")
+        def closed():
+            expect(page.locator('#indModal')).not_to_be_visible()
+            page.wait_for_function("!mtfTest.indicatorSessionActive()")
         def edit(locator, old, value):
             expect(locator).to_have_value(old)
             locator.focus()
@@ -3316,6 +3319,7 @@ def indicator_numeric_editing(browser, devices):
         rows=page.locator('#indPanelInputs input[aria-label="Fiyat satırı sayısı"]')
         edit(rows,"45","30")
         page.locator('.indicator-confirm').click()
+        closed()
         expect(page.locator('#indModal')).not_to_be_visible()
         page.evaluate("() => mtfTest.openIndicatorSettings('tpo')")
         expect(rows).to_have_value("30")
@@ -3327,14 +3331,17 @@ def indicator_numeric_editing(browser, devices):
         edit(rows,"30","4")
         # Enter commits/clamps to the declared minimum (15).
         rows.press("Enter")
+        closed()
         expect(page.locator('#indModal')).not_to_be_visible()
         page.evaluate("() => mtfTest.openIndicatorSettings('tpo')")
         expect(rows).to_have_value("15")
         edit(rows,"15","60")
         page.locator('#indCancelBtn').click()
+        closed()
         page.evaluate("() => mtfTest.openIndicatorSettings('tpo')")
         expect(rows).to_have_value("15")
         page.locator('#indCancelBtn').click()
+        closed()
         # Pine indicator via the same library entry as a user.
         if mobile:
             page.tap("#pcMobToolsMidBtn")
@@ -3353,6 +3360,7 @@ def indicator_numeric_editing(browser, devices):
         edit(pivot,"3","10")
         edit(opacity,"30","15")
         page.locator('.indicator-confirm').click()
+        closed()
         expect(page.locator('#indModal')).not_to_be_visible()
         page.reload(wait_until="domcontentloaded")
         page.wait_for_function("window.mtfTest && mtfTest.state.lib.act.some(i=>i.id==='p_czf_liq_next')")
@@ -3364,14 +3372,17 @@ def indicator_numeric_editing(browser, devices):
         page.locator('#indTitle').click()
         expect(opacity).to_have_value("15")
         page.locator('#indCancelBtn').click()
+        closed()
         # Float input and stepper (two separate styles of numeric controls).
         page.evaluate("() => {mtfTest.state.ind.cme=true;mtfTest.openIndicatorSettings('cme')}")
         gap=page.locator('#indPanelInputs input[aria-label="En küçük boşluk (%)"]')
         edit(gap,"0.03","0.25")
         page.locator('.indicator-confirm').click()
+        closed()
         page.evaluate("() => mtfTest.openIndicatorSettings('cme')")
         expect(gap).to_have_value("0.25")
         page.locator('#indCancelBtn').click()
+        closed()
         page.evaluate("() => {mtfTest.state.ind.depthHeatmap=true;mtfTest.openIndicatorSettings('depthHeatmap')}")
         band=page.locator('#indPanelInputs input[aria-label="Anlık görünüm · Bant genişliği"]')
         edit(band,"250","125")
@@ -3380,9 +3391,11 @@ def indicator_numeric_editing(browser, devices):
         page.locator('#indPanelInputs [data-ind-step="-1"]').click()
         expect(band).to_have_value("100")
         page.locator('.indicator-confirm').click()
+        closed()
         page.evaluate("() => mtfTest.openIndicatorSettings('depthHeatmap')")
         expect(band).to_have_value("100")
         page.locator('#indCancelBtn').click()
+        closed()
         page.context.close()
         print("PASS indicator numbers clear/type, min clamp, Enter/cancel, reload, Pine alpha, float & stepper", "mobile" if mobile else "desktop",flush=True)
 
