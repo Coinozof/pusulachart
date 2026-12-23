@@ -14892,7 +14892,7 @@ cv.addEventListener('pointermove', (e) => {
     cv.style.cursor = 'grabbing';
     if (a && (drag.moved || Math.abs(p.y-drag.y) > (e.pointerType === 'touch' ? 8 : 4))) {
       const np = roundAlarmPrice(scale.inv(Math.max(4,Math.min(L.mainH-4,p.y))));
-      if (drag.vi === 1) a.val2 = np; else { a.val1 = np; a.price = np; }
+      drag.previewPrice = np;
       drag.moved = true;
       syncScaleAlarmOverlay();
     }
@@ -15120,7 +15120,8 @@ cv.addEventListener('pointerup', (e) => {
   if (drag && drag.mode === 'alarm') {
     const alarm = state.alarms.find(item => item.id === drag.id);
     if (alarm && drag.moved) {
-      saveState(); renderAlarms(); toast(`Alarm seviyesi güncellendi: ${fmt(drag.vi===1?alarm.val2:alarm.val1,curSym.d)}`);
+      saveAlarmLinePosition(alarm,drag.vi,drag.previewPrice);
+      renderAlarms();
     } else if (alarm && Math.hypot(p.x-drag.x,p.y-drag.y) <= 9) {
       activateChartAlarm({alarm,index:drag.vi});
     }
@@ -28116,7 +28117,7 @@ function connectWatchTrades(source,group){
    if(Date.now()-tick.at<=10000&&!replay.active){
      // Match resolved symbols to the exact venue, not a similarly named spot pair.
      for(const sym of watchAlarmTargets.get(key)||[]){
-       checkPriceAlarms(sym,prev?.price,tick.price,'trade',true);
+       checkPriceAlarms(sym,prev?.price,tick.price,'trade',true,tick.at);
      }
    }
    if(!watchTradeFrame)watchTradeFrame=requestAnimationFrame(paintWatchTrades);
@@ -29390,7 +29391,43 @@ function resetPriceAlarmBaselineForSym(sym) {
 const alarmChannelOps = new Set(['enter_channel','exit_channel','inside_channel','outside_channel']);
 function priceAlarmLevels(alarm) {
   if (!alarm || alarm.sym !== curSym.s || alarm.status !== 'active' || alarm.src !== 'price' || alarm.targetMode === 'series' || String(alarm.op).startsWith('moving_')) return [];
-  return alarmChannelOps.has(alarm.op) ? [alarm.val1,alarm.val2] : [alarm.val1];
+  const levels=alarmChannelOps.has(alarm.op) ? [alarm.val1,alarm.val2] : [alarm.val1];
+  if(drag?.mode==='alarm' && drag.id===alarm.id && Number.isFinite(drag.previewPrice))levels[drag.vi]=drag.previewPrice;
+  return levels;
+}
+const quickPriceTemplate='{{ticker}} ({{interval}}) · Fiyat {{close}} seviyesinde alarm tetiklendi ({{time}})';
+function automaticPriceName(a){
+  if(a.src!=='price'||a.targetMode==='series'||alarmChannelOps.has(a.op)||String(a.op).startsWith('moving_'))return false;
+  if(typeof a.autoPriceName==='boolean')return a.autoPriceName;
+  // Older quick alarms have no marker. Only recognize their exact generated name and template.
+  const prefix=a.sym+' · ';
+  return a.name?.startsWith(prefix) && /^-?[0-9]{1,3}(?:\.[0-9]{3})*(?:,[0-9]+)?$/.test(a.name.slice(prefix.length)) &&
+    (a.message===quickPriceTemplate || a.message===a.name+' — '+prefix+quickPriceTemplate || a.message===a.name+' — '+quickPriceTemplate);
+}
+function priceAlarmLabel(a){
+  if(!automaticPriceName(a)||!Number.isFinite(a.val1))return a.name;
+  const precision=state.set.prec>=0?state.set.prec:resolveSym(a.sym)?.d;
+  return a.sym+' · '+fmt(a.val1,precision);
+}
+function syncPriceLabel(a,previous){
+  if(a.src!=='price'||!previous)return;
+  a.autoPriceName=Boolean(automaticPriceName(previous)&&(a.name===previous.name||a.name===priceAlarmLabel(previous))&&a.sym===previous.sym);
+  if(!a.autoPriceName)return;
+  const prefix=a.name+' — ';
+  a.name=priceAlarmLabel(a);
+  if(a.message?.startsWith(prefix))a.message=a.name+' — '+a.message.slice(prefix.length);
+}
+function saveAlarmLinePosition(alarm,index,value){
+  if(alarm.status!=='active'||!Number.isFinite(value)||value===(index?alarm.val2:alarm.val1))return;
+  const next={...alarm,priceEditedAt:Date.now()};
+  if(index===1)next.val2=value;
+  else {next.val1=value;next.price=value;}
+  syncPriceLabel(next,alarm);
+  const i=state.alarms.indexOf(alarm);
+  if(i<0)return;
+  state.alarms[i]=next;
+  if(!saveState()){state.alarms[i]=alarm;return;}
+  priceAlarmPrevTick.delete(alarm.id);
 }
 function hitPriceAlarm(y,tolerance) {
   if (state.set.alarmLines === false || !scale.y) return null;
@@ -29444,6 +29481,8 @@ function commitTvAlarm(alarm,editId = null,remember = false) {
   const index = editId ? state.alarms.findIndex(item => item.id === editId) : -1;
   if (editId && index < 0) return false;
   const previous = state.alarms[index], previousDefaults = state.alarmDefaults;
+  syncPriceLabel(alarm,previous);
+  if(previous && alarm.src==='price')alarm.priceEditedAt=Date.now();
   if (previous?.sharedGroup || (!previous && sharedGroup && toSharedRule(alarm)))
     return sharedChange(previous,alarm);
   if (localPineAlarm(alarm)||priceCloseMonitor(alarm)) alarm.monitorFrom=Date.now();
@@ -29505,7 +29544,7 @@ function createQuickPriceAlarm(price) {
     id:newAlarmId(),sym,tf:curTf.k,src:'price',srcLabel:'Fiyat',op:'crossing',targetMode:'value',
     val1:price,val2:price,price,targetSer:'',targetSerLabel:'',moveVal:1,moveBars:1,trigger:getDefaultAlarmTrigger('price'),
     openEnded:defExp.openEnded,expiresAt:defExp.expiresAt,name:`${sym} · ${alarmPriceText(price)}`,
-    message:'{{ticker}} ({{interval}}) · Fiyat {{close}} seviyesinde alarm tetiklendi ({{time}})',
+    message:quickPriceTemplate,autoPriceName:true,
     notify:defaultAlarmNotification(),status:'active',createdAt:now,lastTriggeredAt:0,fireCount:0
   };
   quickAlarmFocus = alarm.id;
@@ -30096,7 +30135,12 @@ function evalAlertSeriesValue(a, barArr) {
   return null;
 }
 
-function formatAlertMsg(a, curPrice, evMeta = null, eventBar = null) {
+function priceAlarmMessage(a){
+  if(!automaticPriceName(a))return a.message;
+  if(a.message===a.name+' — '+a.sym+' · '+quickPriceTemplate || a.message===a.name+' — '+quickPriceTemplate)return quickPriceTemplate;
+  return a.message;
+}
+function formatAlertMsg(a, curPrice, evMeta = null, eventBar = null, noticeAt = null) {
   const sObj = resolveSym(a.sym);
   const b = eventBar || ((a.sym === curSym.s && bars.length) ? bars[bars.length-1] : { o:curPrice, h:curPrice, l:curPrice, c:curPrice, v:0 });
   const map = {
@@ -30107,7 +30151,7 @@ function formatAlertMsg(a, curPrice, evMeta = null, eventBar = null) {
     '{{low}}': fmt(b.l, sObj.d),
     '{{volume}}': fmtK(b.v || 0),
     '{{interval}}': a.tf || curTf.k,
-    '{{time}}': eventBar ? new Date(eventBar.t).toISOString().replace('.000Z', 'Z') : fHMS.format(new Date()),
+    '{{time}}': Number.isFinite(noticeAt) ? fHMS.format(noticeAt) : eventBar ? new Date(eventBar.t).toISOString().replace('.000Z', 'Z') : fHMS.format(new Date()),
     '{{exchange}}': (sObj.c || 'PUSULA').toUpperCase(),
     '{{signal}}': evMeta?.action==='buy'?'LONG':evMeta?.action==='sell'?'SHORT':'',
     '{{strategy.order.action}}': (evMeta && evMeta.action) || '',
@@ -30140,14 +30184,21 @@ async function sendWebhookPayload(targetUrl, payload) {
   return { ok: true, status: r.status };
 }
 
-function fireTvAlarm(a, curVal, evMeta = null, eventBar = null) {
+function fireTvAlarm(a, curVal, evMeta = null, eventBar = null, sampleTime = null) {
   const now = Date.now(), sObj = resolveSym(a.sym);
   const priceNow = evMeta?.deliveryPrice ?? (T[sObj.s]?.live ? T[sObj.s].price : curVal);
-  const renderedMsg = formatAlertMsg(a, priceNow, evMeta, eventBar);
+  const priceNotice=a.src==='price' && a.targetMode!=='series';
+  const at=evMeta?.eventTime ?? sampleTime ?? now;
+  const title=priceAlarmLabel(a);
+  const message=formatAlertMsg(priceNotice?{...a,message:priceAlarmMessage(a)}:a,priceNow,evMeta,eventBar,priceNotice?at:null);
+  const renderedMsg=priceNotice && a.notify?.hook ? formatAlertMsg(a,priceNow,evMeta,eventBar) : message;
   const nf=a.notify||{}, eventId=evMeta?.eventId||localAlarmEventId(a,now);
+  const fresh=!priceNotice || priceNoticeFresh(a,at,now);
   if (!rememberAlarmTrigger({
-    t: evMeta?.eventTime ?? now, sym: a.sym, tf: a.tf || curTf.k,
-    price: priceNow, title: a.name || (a.sym + ' Alarmı'), msg: renderedMsg, eventId, alarmId:a.id, notice:workspaceAlarmNotice(nf,now),
+    t: at, sym: a.sym, tf: a.tf || curTf.k,
+    price: priceNow, title: title || (a.sym + ' Alarmı'), msg: message, eventId, alarmId:a.id,
+    ...(priceNotice && Number.isFinite(a.val1) && !alarmChannelOps.has(a.op) && !String(a.op).startsWith('moving_') ? {level:a.val1}:{}),
+    ...(fresh?{notice:workspaceAlarmNotice(nf,now)}:{}),
     group: getAlarmGroupKey(a)
   })) return;
   a.lastTriggeredAt = now;
@@ -30157,23 +30208,25 @@ function fireTvAlarm(a, curVal, evMeta = null, eventBar = null) {
   if (alarmCenter.open && activeAlarmCenterTab === 'history') renderAlarmHistory();
   sched();
 
-  notifyNativeHost({type:'alarm', id:a.id, symbol:a.sym, title:a.name || a.sym, message:renderedMsg,
-    price:priceNow, sound:nf.sound !== false && state.set.alarmSound !== false});
-  if (!workspaceAlarmPlayed(eventId) && nf.sound !== false && (!evMeta?.systemDelivered || !document.hidden)) playAlarmSound(nf.tone || alarmToneDefault,nf.dur || alarmDurationDefault);
-  if (nf.pop !== false) {
+  const announce=fresh && !workspaceAlarmPlayed(eventId);
+  const audible=announce && nf.sound!==false && (!priceNotice || claimPriceSound(a.id,now));
+  if(announce)notifyNativeHost({type:'alarm', id:a.id, symbol:a.sym, title:title || a.sym, message,
+    price:priceNow, sound:audible && state.set.alarmSound !== false});
+  if (audible && (!evMeta?.systemDelivered || !document.hidden)) playAlarmSound(nf.tone || alarmToneDefault,nf.dur || alarmDurationDefault);
+  if (announce && nf.pop !== false) {
     showAlertPop({
       mode: 'tv-alarm', badge: '⏰ ALARM TETİKLENDİ',
       badgeBg: 'rgba(250,204,21,.22)', badgeCol: '#facc15',
       meta: `${a.sym} · ${a.tf || curTf.k}`,
-      title: a.name || `${a.sym} · ${TVA_OPS[a.op] || a.op}`,
-      sub: `${esc(renderedMsg)}`,
+      title: automaticPriceName(a) ? 'Alarm seviyesi · '+title : title || `${a.sym} · ${TVA_OPS[a.op] || a.op}`,
+      sub: esc(message),
       durationMs: 5000, blinkClass: 'pop-blink-buy',
       actionLbl: 'Grafikte aç →', payload: { sym: a.sym }
     });
-  } else {
+  } else if(announce) {
     unreadAl++; updateAlBadge();
   }
-  deliverIndicatorAlarm(a,renderedMsg,priceNow,now,evMeta);
+  if(announce)deliverIndicatorAlarm(priceNotice?{...a,name:title,notify:{...nf,sound:audible}}:a,message,priceNow,priceNotice?at:now,evMeta);
   let posOrderMeta = null;
   if (String(a.src || '').startsWith('drawing:')) {
     const [rawDrawId, subKey] = String(a.src).slice(8).split('@');
@@ -30224,7 +30277,7 @@ function checkChartIndicatorAlarms() {
 }
 
 function priceCloseMonitor(a) {return a.src==='price'&&a.trigger==='bar_close';}
-function checkPriceAlarms(s, prevTick, curTick, sampleSource='quote', onlyPrice=false) {
+function checkPriceAlarms(s, prevTick, curTick, sampleSource='quote', onlyPrice=false, sampleTime=null) {
   if (replay.active || state.paused || !Number.isFinite(curTick) || curTick <= 0) return;
   if (sampleSource!=='trade' && s === curSym.s && (isLoading || !marketFeedOnline)) return;
   const now = Date.now();
@@ -30378,7 +30431,7 @@ function checkPriceAlarms(s, prevTick, curTick, sampleSource='quote', onlyPrice=
         break;
       }
     }
-    if (hit) { a.lastBarFired = alarmBarTs; fireTvAlarm(a, curV, a.src==='price'?{deliveryPrice:curV}:null); }
+    if (hit) { a.lastBarFired = alarmBarTs; fireTvAlarm(a, curV, a.src==='price'?{deliveryPrice:curV}:null,null,sampleTime); }
   });
 }
 
@@ -30426,7 +30479,8 @@ function getUnifiedAlarmItems() {
     const grp = getAlarmGroupKey(a);
     const meta = ALARM_GROUP_META[grp] || ALARM_GROUP_META.price;
     const cond = summarizeAlarmCond(a);
-    const detail = (a.name && a.name !== a.sym && !cond.includes(a.name)) ? `${a.name} · ${cond}` : cond;
+    const label=priceAlarmLabel(a);
+    const detail = (label && label !== a.sym && !cond.includes(label)) ? `${label} · ${cond}` : cond;
     items.push({
       id: a.id, origin: 'chart', group: grp, groupLabel: meta.label, groupCls: meta.cls,
       sym: a.sym || curSym.s, tf: a.tf || '1G', status: a.status || 'active',
@@ -30616,14 +30670,17 @@ function renderAlarmHistory() {
   $('#alClearLogsBtn').disabled = rows.length===0;
   $('#alarmCenterHistory').innerHTML = rows.map(row=>{
     const d = Number.isFinite(row.t) ? new Date(row.t) : null;
-    const timestamp = d ? `${String(d.getDate()).padStart(2,'0')}.${String(d.getMonth()+1).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}` : '';
-    const fullTs = d ? fFull.format(d) : '';
+    const timestamp = d ? fAxisCalendar.format(d).slice(5).split('-').reverse().join('.')+' '+fHMS.format(d) : '';
+    const fullTs = d ? fAxisCalendar.format(d)+' '+fHMS.format(d)+' ('+fHMS.resolvedOptions().timeZone+')' : '';
     const price = Number.isFinite(row.price) ? fmt(row.price) : '';
     const delivery = alarmDeliveryText(row);
     const grp = (row.group && ALARM_GROUP_META[row.group]) ? row.group : 'price';
     const meta = ALARM_GROUP_META[grp];
-    const lineMsg = row.msg || row.title || price || 'Alarm tetiklendi';
-    const tip = [fullTs, meta.label, `${row.sym} ${row.tf||''}`.trim(), row.title, row.msg, delivery].filter(Boolean).join(' · ');
+    const decimals=Number.isFinite(row.level)?resolveSym(row.sym)?.d:undefined;
+    const levelInfo=Number.isFinite(row.level) && Number.isFinite(row.price)
+      ? `Seviye ${fmt(row.level,decimals)} · Olay fiyatı ${fmt(row.price,decimals)}` : '';
+    const lineMsg = levelInfo ? [levelInfo,row.msg].filter(Boolean).join(' · ') : row.msg || row.title || price || 'Alarm tetiklendi';
+    const tip = [fullTs, meta.label, `${row.sym} ${row.tf||''}`.trim(), levelInfo, row.title, row.msg, delivery].filter(Boolean).join(' · ');
     return `<button type="button" class="tva-log-row" data-logsym="${esc(row.sym)}" data-logtf="${esc(row.tf||'')}" title="${esc(tip)}">
       <span class="tva-log-time">${esc(timestamp)}</span>
       <span class="tva-grp-badge ${meta.cls}">${meta.label}</span>
@@ -30633,6 +30690,18 @@ function renderAlarmHistory() {
   }).join('') || '<p class="note" style="padding:12px;text-align:center">Henüz tetiklenen alarm yok.</p>';
 }
 const workspaceAlarmSessionAt=Date.now();
+const priceNoticeSounds=new Map();
+function priceNoticeFresh(alarm,at,now){
+  return Number.isFinite(at) && at>=(alarm?.priceEditedAt||0) && now-at<=90000 && at-now<=10000;
+}
+// Coalesce sound while a popup is on screen. Distinct events remain in the history.
+function claimPriceSound(id,now){
+  if(!id)return true;
+  for(const [key,end] of priceNoticeSounds)if(end<=now)priceNoticeSounds.delete(key);
+  if(priceNoticeSounds.has(id))return false;
+  priceNoticeSounds.set(id,now+5000);
+  return true;
+}
 const workspaceAlarmSeen=new Set();
 function workspaceAlarmPlayed(id){
   if(workspaceAlarmSeen.has(id))return true;
@@ -30654,8 +30723,9 @@ function announceWorkspaceAlarmEvents(rows){
     const n=row?.notice,id=row?.eventId;
     if(typeof id!=='string'||!n||!Number.isFinite(n.at)||n.at<workspaceAlarmSessionAt||now-n.at>90000||n.at>now+5000)continue;
     if(state.alarmHistory.some(item=>item.eventId===id || row.alarmId&&item.alarmId===row.alarmId&&item.price===row.price&&Math.abs((item.notice?.at||item.t)-n.at)<3000))continue;
+    if(row.group==='price'&&!priceNoticeFresh(state.alarms?.find(a=>a.id===row.alarmId),row.t,now))continue;
     if(workspaceAlarmPlayed(id))continue;
-    if(n.sound===true)playAlarmSound(n.tone,n.duration);
+    if(n.sound===true&&(row.group!=='price'||claimPriceSound(row.alarmId,now)))playAlarmSound(n.tone,n.duration);
     if(n.pop===true)showAlertPop({mode:'tv-alarm',badge:'⏰ ALARM TETİKLENDİ',badgeBg:'rgba(250,204,21,.22)',badgeCol:'#facc15',meta:[row.sym,row.tf].filter(Boolean).join(' · '),title:row.title||'Ortak alarm',sub:esc(row.msg||''),durationMs:5000,actionLbl:'Grafikte aç →',payload:{sym:row.sym}});
     else {unreadAl++;updateAlBadge();}
   }
@@ -31429,8 +31499,8 @@ function openTvAlarmModal(preset = {}) {
   $('#tvaExpIn').disabled = $('#tvaOpenEnded').checked;
 
   const selSrcObj = srcs.find(x => x.id === $('#tvaSrcSel').value);
-  $('#tvaNameIn').value = existing ? (existing.name || '') : (selSrcObj ? selSrcObj.label : `${symKey} Alarmı`);
-  $('#tvaMsgIn').value = existing ? (existing.message || '')
+  $('#tvaNameIn').value = existing ? (priceAlarmLabel(existing) || '') : (selSrcObj ? selSrcObj.label : `${symKey} Alarmı`);
+  $('#tvaMsgIn').value = existing ? (priceAlarmMessage(existing) || '')
     : (initSrc.startsWith('pine_ord') ? '{"ticker":"{{ticker}}","action":"{{strategy.order.action}}","qty":"{{strategy.order.contracts}}","price":"{{strategy.order.price}}","id":"{{strategy.order.id}}","msg":"{{strategy.order.alert_message}}"}'
     : (selSrcObj && selSrcObj.defaultMsg) ? selSrcObj.defaultMsg
     : `{{ticker}} ({{interval}}) · Fiyat {{close}} seviyesinde alarm tetiklendi ({{time}})`);
@@ -46590,7 +46660,7 @@ function backgroundRule(a) {
       !['once','minute','every'].includes(a.trigger) || !serverMarketSupported(symbol) || !/^al_[a-z0-9_]{1,60}$/i.test(a.id)
       || !/^[A-Z0-9]{3,20}$/.test(symbol.id) || !Number.isFinite(a.val1) || a.val1 <= 0) return null;
   return {id:a.id,symbol:symbol.src==='bnf'?symbol.s:symbol.id,op:a.op,trigger:a.trigger,level:a.val1,expires:a.openEnded ? 0 : a.expiresAt || 0,
-    name:a.name,sound:a.notify.sound !== false && (csSnap?.set || state.set).alarmSound !== false};
+    name:priceAlarmLabel(a),sound:a.notify.sound !== false && (csSnap?.set || state.set).alarmSound !== false};
 }
 function backgroundRules() { return state.alarms.filter(alarm=>!alarm.sharedGroup).map(backgroundRule).filter(Boolean).slice(0,60); }
 function queuePushRules() {
@@ -46639,7 +46709,7 @@ function serverMonitorsAlarm(alarm) {
 }
 async function systemAlarmNotification(title, body, alarm) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
-  const options = {body, tag:alarm.id, renotify:true, silent:alarm.notify?.sound === false || state.set.alarmSound === false, data:{symbol:alarm.sym}};
+  const options = {body, tag:alarm.id, renotify:alarm.notify?.sound!==false, silent:alarm.notify?.sound === false || state.set.alarmSound === false, data:{symbol:alarm.sym}};
   try {
     if (pushRegistration?.active) await pushRegistration.showNotification(title,options);
     else {
@@ -46822,14 +46892,15 @@ const playedSharedEvents = new Set();
 
 function signalSharedEvent(event) {
   const id = event.eventId;
-  const time = event.eventTime ?? event.t;
+  const time = event.t ?? event.eventTime;
   if (document.visibilityState !== 'visible' || typeof id !== 'string' ||
       !Number.isFinite(time) || time < sharedSoundSince || Date.now()-time>90_000 || playedSharedEvents.has(id)) return;
   playedSharedEvents.add(id);
   if(workspaceAlarmPlayed(id))return;
   if (playedSharedEvents.size > 100) playedSharedEvents.delete(playedSharedEvents.values().next().value);
   const alarm = state.alarms.find(item=>item.id===event.id && item.sharedGroup);
-  if (event.sound !== false && alarm?.notify?.sound !== false)
+  if(alarm?.src==='price'&&!priceNoticeFresh(alarm,time,Date.now()))return;
+  if (event.sound !== false && alarm?.notify?.sound !== false && (alarm?.src!=='price'||claimPriceSound(alarm.id,Date.now())))
     playAlarmSound(event.tone || alarm?.notify?.tone,event.duration || alarm?.notify?.dur);
   if ((event.pop ?? alarm?.notify?.pop) !== false) {
     const sym = event.symbol || event.sym || alarm?.sym;
@@ -47140,7 +47211,9 @@ if (pushAvailable) {
       }
       if (pushedRules.has(id) && document.visibilityState === 'visible') {
         const alarm = state.alarms.find(a => a.id === id && a.status === 'active');
-        if (alarm && Number.isFinite(price)) fireTvAlarm(alarm,price,{systemDelivered:true,deliveryPrice:price,eventId,eventTime});
+        const at=event.data.t ?? eventTime;
+        if (alarm && Number.isFinite(price) && priceNoticeFresh(alarm,at,Date.now()))
+          fireTvAlarm(alarm,price,{systemDelivered:true,deliveryPrice:price,eventId,eventTime:at});
       }
       void syncBackgroundAlarmHistory();
       refreshSharedAlarms();

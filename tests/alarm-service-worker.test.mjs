@@ -49,3 +49,20 @@ test('the background history stays bounded and opening a notification preserves 
   assert.equal(target.searchParams.get('symbol'),'ETHUSDT');
   assert.equal(target.searchParams.get('tf'),'1G');
 });
+
+test('delayed push retains the original time without playing a late sound',async()=>{
+  const sw=serviceWorker(),at=Date.now()-120000;
+  await sw.receive({id:'example',eventId:'notice',t:at,eventTime:Date.now(),sound:true});
+  assert.equal(sw.shown[0].options.timestamp,at);
+  assert.equal(sw.shown[0].options.silent,true);
+  assert.equal([...sw.history.values()][0].t,at);
+});
+
+test('two close price notices for one alert share sound but keep both rows and do not mute a different alert',async()=>{
+  const sw=serviceWorker(),t=Date.now();
+  await sw.receive({id:'a',eventId:'a1',t,price:101});
+  await sw.receive({id:'a',eventId:'a2',t,price:102});
+  await sw.receive({id:'b',eventId:'b1',t,price:102});
+  assert.deepEqual(sw.shown.map(n=>n.options.silent),[false,true,false]);
+  assert.equal(sw.history.size,3);
+});

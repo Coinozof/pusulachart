@@ -24,16 +24,26 @@ async function rememberPush(message) {
   const keys=await cache.keys();
   await Promise.all(keys.slice(0,Math.max(0,keys.length-80)).map(request=>cache.delete(request)));
 }
+const recentPriceSounds=new Map();
 self.addEventListener('push', event => {
   let message;
   try { message=event.data?.json(); } catch (_) { return; }
   if (!message || typeof message.id !== 'string') return;
   event.waitUntil((async()=>{
+    const at=message.t ?? message.eventTime;
+    const now=Date.now(), age=now-at;
+    const delayed=Number.isFinite(at) && (age>90000 || age< -10000);
+    // Separate pushes can arrive for the same notification while its sound is playing.
+    for(const [id,until] of recentPriceSounds)if(until<=now)recentPriceSounds.delete(id);
+    const repeat=Number.isFinite(message.price)&&recentPriceSounds.has(message.id);
+    const silent=delayed||repeat||message.sound===false;
+    if(!silent&&Number.isFinite(message.price))recentPriceSounds.set(message.id,now+5000);
     await self.registration.showNotification(message.title || 'PusulaChart', {
       body: message.body || '',
       tag: message.eventId || message.id,
       renotify: !message.eventId,
-      silent: message.sound === false,
+      ...(Number.isFinite(at)?{timestamp:at}:{}),
+      silent,
       data: { symbol: message.symbol, tf:message.tf }
     });
     await rememberPush(message).catch(()=>{});
