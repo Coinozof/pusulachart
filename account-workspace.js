@@ -84,6 +84,56 @@ window.PusulaAccountWorkspace = (() => {
     ? '/v1/account/workspace' : 'https://pusula-hesap.coinozof.workers.dev/v1/account/workspace';
   const active=()=>Boolean(boot);
   const dirty=()=>active() && !equalMaps(data,base);
+  const draftKey=id=>'pusula.account.pending-settings.v1.'+id;
+  const excludedDraftFields=new Set(['journal','alarmHistory','sigLogs','avwap3xgRun']);
+  const entry=(before,after)=>({before,after});
+  function draftChanges(before,next) {
+    const changes=Object.create(null);
+    for(const key of new Set([...Object.keys(before||{}),...Object.keys(next||{})])) {
+      if(!synced(key) || before?.[key]===next?.[key]) continue;
+      if(key===chartKey && before?.[key] && next?.[key]) {
+        const old=JSON.parse(before[key]), now=JSON.parse(next[key]), fields=Object.create(null);
+        for(const f of new Set([...Object.keys(old),...Object.keys(now)])) {
+          if(!excludedDraftFields.has(f) && !eq(old[f],now[f])) fields[f]=entry(old[f],now[f]);
+        }
+        if(Object.keys(fields).length) changes[key]={fields};
+      } else changes[key]=entry(before?.[key],next?.[key]);
+    }
+    return changes;
+  }
+  function readDraft(account) {
+    try {
+      const raw=JSON.parse(native().getItem(draftKey(account.id)));
+      if(raw?.id===account.id && raw.handle===account.handle && Number.isSafeInteger(raw.revision) && raw.revision>0 && object(raw.changes)) return raw;
+    }catch{}
+    return null;
+  }
+  function writeDraft(next=data,reference=base,rev=revision) {
+    if(!active() || switching || !boot?.id) return;
+    const owner=identity||boot;
+    const changes=draftChanges(reference,next);
+    if(Object.keys(changes).length) native().setItem(draftKey(owner.id),JSON.stringify({id:owner.id,handle:owner.handle,revision:rev,changes}));
+    else native().removeItem(draftKey(owner.id));
+  }
+  // Restore only after the matching account has authenticated. Rebase the
+  // changed fields onto the latest workspace, leaving unrelated records alone.
+  function restoreDraft(remote,record) {
+    const before={...remote},ours={...remote};
+    const put=(target,key,value)=>{if(value===undefined)delete target[key];else target[key]=value;};
+    for(const [key,change] of Object.entries(record?.changes||{})) {
+      if(!synced(key)||!object(change))continue;
+      if(key===chartKey && object(change.fields)) {
+        const original=JSON.parse(remote[key]||'{}'),local={...original},prior={...original};
+        for(const [field,values] of Object.entries(change.fields)) {
+          if(excludedDraftFields.has(field)||['__proto__','constructor','prototype'].includes(field)||!object(values))continue;
+          put(prior,field,values.before);put(local,field,values.after);
+        }
+        before[key]=JSON.stringify(prior);ours[key]=JSON.stringify(local);
+      } else {put(before,key,change.before);put(ours,key,change.after);}
+    }
+    const cleanBefore=clean(before),cleanOurs=clean(ours),merged=mergeMaps(cleanBefore,cleanOurs,remote);
+    return {before:cleanBefore,ours:cleanOurs,merged};
+  }
   // Browser-only connections must not take over an account workspace, or vice versa.
   const separate=key=>boot && (key.startsWith('pusula.push.') || key==='pusula.workspace-sync.v1')
     ? 'pusula.device.'+boot.id+'.'+key : key;
@@ -94,12 +144,18 @@ window.PusulaAccountWorkspace = (() => {
       if (switching) return;
       const safe=clean({[key]:String(value)})[key];
       if (safe===undefined || data[key]===safe) return;
+      // A successful settings save must already survive a closed browser.
+      const candidate={...data,[key]:safe};
+      if(Object.keys(draftChanges(data,candidate)).length) writeDraft(candidate);
       data[key]=safe;
       queue(2000);
     },
     removeItem(key) {
       if (!active() || !synced(key)) return native().removeItem(separate(key));
-      if (!switching && Object.hasOwn(data,key)) { delete data[key]; queue(2000); }
+      if (!switching && Object.hasOwn(data,key)) {
+        const candidate={...data};delete candidate[key];
+        writeDraft(candidate);delete data[key];queue(2000);
+      }
     },
     key(i) { return active()?Object.keys(data)[i]??null:native().key(i); },
     get length() { return active()?Object.keys(data).length:native().length; }
@@ -223,10 +279,10 @@ window.PusulaAccountWorkspace = (() => {
     }
     return response.json();
   }
-  function enter(next,rev,time) {
+  function enter(next,rev,time,reference) {
     switching=true;
     try {
-      saveTab({data:next,revision:rev,at:time});
+      saveTab({data:next,revision:rev,at:time,...(reference?{base:reference}:{})});
       const url=new URL(location.href);
       url.searchParams.delete('hesap');
       location.replace(url.href);
@@ -293,10 +349,10 @@ window.PusulaAccountWorkspace = (() => {
     }
     return {value};
   }
-  function combine(remote) {
+  function mergeMaps(reference,localData,remote) {
     const result=Object.create(null);
-    for (const key of new Set([...Object.keys(base),...Object.keys(data),...Object.keys(remote)])) {
-      const before=base[key], local=data[key], next=remote[key];
+    for (const key of new Set([...Object.keys(reference),...Object.keys(localData),...Object.keys(remote)])) {
+      const before=reference[key], local=localData[key], next=remote[key];
       if (local===next || local===before) { if (next!==undefined) result[key]=next; }
       else if (next===before) { if(local!==undefined) result[key]=local; }
       else if ([chartKey,layoutsKey,'pusulachart_radar_alarms_v3'].includes(key) && before && local && next) {
@@ -307,6 +363,7 @@ window.PusulaAccountWorkspace = (() => {
     }
     return result;
   }
+  function combine(remote){return mergeMaps(base,data,remote);}
   async function publishPendingTestRows(remote,head,current) {
     if (phone()) return;
     const patch=testOnlyPatch(remote,false);
@@ -372,7 +429,15 @@ window.PusulaAccountWorkspace = (() => {
       if (!active()) {
         if (head.revision) {
           if (mode==='seed') status='Bulutta bir çalışma alanı var. İlk kopya önceki sürümün üzerine yazılmaz.';
-          else if (mode==='open') enter(clean(head.data),head.revision,head.at);
+          else if (mode==='open') {
+            const remote=clean(head.data),draft=readDraft(current);
+            if(!draft) enter(remote,head.revision,head.at);
+            else {
+              const restored=restoreDraft(remote,draft);
+              if(restored.merged) enter(restored.merged,head.revision,head.at,remote);
+              else enter(restored.ours,draft.revision,head.at,restored.before);
+            }
+          }
           else status='Bulut çalışma alanınız hazır. Bu cihazda açabilirsiniz.';
         } else if (mode==='seed') {
           const seed=deviceSeed();
@@ -412,7 +477,7 @@ window.PusulaAccountWorkspace = (() => {
         if (mode==='auto' && !document.hidden) await publishPendingTestRows(remote,head,current);
         return;
       }
-      if (mode==='use-cloud' && changed) { enter(remote,head.revision,head.at); return; }
+      if (mode==='use-cloud' && changed) { native().removeItem(draftKey(current.id)); enter(remote,head.revision,head.at); return; }
       const next=mode==='use-device' ? {...data} : merged;
       if (!next) {
         pending='conflict';
@@ -433,16 +498,17 @@ window.PusulaAccountWorkspace = (() => {
           return;
         }
         const patch=live?.plan(next,data);
-        if (!patch) { enter(next,saved.revision,saved.at); return; }
+        if (!patch) { native().removeItem(draftKey(current.id));enter(next,saved.revision,saved.at); return; }
         // Update storage before rendering, so handlers using the facade read the same revision.
         for (const key of Object.keys(data)) if (!Object.hasOwn(next,key)) delete data[key];
         Object.assign(data,next);
-        try { live.apply(patch); } catch { enter(next,saved.revision,saved.at); return; }
+        try { live.apply(patch); } catch { native().removeItem(draftKey(current.id));enter(next,saved.revision,saved.at); return; }
       }
       base=next;
       revision=saved.revision;
       at=saved.at;
       pending=null;
+      writeDraft();
       saveTab();
       status=dirty()?'Yeni değişiklikler eşitleniyor…':'Cihazlar arasında eşitlendi.';
       if (dirty()) queue(1000);
@@ -465,6 +531,24 @@ window.PusulaAccountWorkspace = (() => {
     if (identity?.id===account.id && identity?.token===session.token) return;
     identity={id:account.id,handle:account.handle,exitPilot:account.exitPilot===true,token:session.token,expired};
     // Cached data is revealed only after the matching account has authenticated.
+    if(active()){
+      const draft=readDraft(identity);
+      if(draft){
+        const restored=restoreDraft(base,draft);
+        const recovered=restored.merged;
+        if(recovered){
+          // Merge with any unsent runtime state still in this tab. A rejected
+          // merge must not replace the draft or silently erase other edits.
+          const combined=mergeMaps(base,data,recovered);
+          if(combined && !equalMaps(combined,data)){
+            const original={...data};
+            const patch=live?.plan(combined,original);
+            if(patch){for(const key of Object.keys(data))if(!Object.hasOwn(combined,key))delete data[key];Object.assign(data,combined);live.apply(patch);saveTab();}
+            else {enter(combined,revision,at,base);return;}
+          }
+        }
+      }
+    }
     if (active() && journalReport) window.dispatchEvent(new Event('pusula-cloud-test-journal'));
     botResult=null; botWarning=''; botAt=null;
     renderBotState(); updateBotStatus();
@@ -861,7 +945,13 @@ window.PusulaAccountWorkspace = (() => {
     }
   };
   const mobileSession={...deviceSession,enabled:phone};
-  return {storage,layoutsKey,active,dirty,markup,signedWorkspace:()=>Boolean(active() && identity && !switching),render,control,pilotControl,setIdentity,close,deviceSession,mobileSession,canApplyAutomatically(check){ idle=check; },setLiveAdapter(adapter){live=adapter;},
+  async function flushSettings(){
+    if(!active()||!identity||switching)return !active();
+    if(timer){clearTimeout(timer);timer=0;}
+    await sync();
+    return !dirty()&&!switching;
+  }
+  return {storage,layoutsKey,active,dirty,flushSettings,markup,signedWorkspace:()=>Boolean(active() && identity && !switching),render,control,pilotControl,setIdentity,close,deviceSession,mobileSession,canApplyAutomatically(check){ idle=check; },setLiveAdapter(adapter){live=adapter;},
     readJournalReport:()=>identity && active()?journalReport:null,
     removeJournalRows,
     avwapRuntime:values=>identity && active()?request('workspaceAvwapRuntime',values):Promise.resolve(null),

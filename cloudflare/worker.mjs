@@ -2,6 +2,8 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import webPush from 'web-push';
 import { normalizeRules, matchPriceSample, ruleSignature } from './price-alerts.mjs';
 import { SharedAlarms } from './shared-alarms.mjs';
+import { closedCandles } from './indicator-alarms.mjs';
+import { revCzfSignals,REV_VERSION } from './rev-czf-generated.mjs';
 import { LiquidationMaps } from './liquidation-map.mjs';
 
 const origin = 'https://coinozof.github.io';
@@ -24,24 +26,32 @@ const spotPriceEndpoints = [
   'https://api-gcp.binance.com/api/v3/ticker/price'
 ];
 
-async function readSpotPrices(symbols) {
+async function readMarketPrices(symbols) {
+  const spot=new Set([...symbols].filter(s=>!s.endsWith('.P')));
+  const futures=new Set([...symbols].filter(s=>s.endsWith('.P')));
+  const prices=new Map();
+  const groups=[[spot,spotPriceEndpoints,false],[futures,['https://fapi.binance.com/fapi/v1/ticker/price','https://www.binance.com/fapi/v1/ticker/price'],true]];
+  await Promise.all(groups.map(async ([wanted,endpoints,usdm])=>{
+    if(!wanted.size)return;
   const failures = [];
-  for (const endpoint of spotPriceEndpoints) {
+  for (const endpoint of endpoints) {
     try {
       const response = await fetch(endpoint,{signal:AbortSignal.timeout(5000)});
-      if (!response.ok) { failures.push('HTTP '+response.status); continue; }
+      if (!response.ok) { failures.push('HTTP '+response.status); if(usdm&&response.status<500)break;continue; }
       const rows = await response.json();
       if (!Array.isArray(rows)) { failures.push('geçersiz yanıt'); continue; }
-      const prices = new Map();
+      let found=0;
       for (const row of rows) {
-        const price = Number(row?.price);
-        if (symbols.has(row?.symbol) && Number.isFinite(price) && price > 0) prices.set(row.symbol,price);
+        const price = Number(row?.price), symbol=row?.symbol+(usdm?'.P':'');
+        if (wanted.has(symbol) && Number.isFinite(price) && price > 0) {prices.set(symbol,price);found++;}
       }
-      if (prices.size) return prices;
+      if(found) return;
       failures.push('sembol fiyatı yok');
     } catch (error) { failures.push(error.name); }
   }
-  throw Error('Binance Spot fiyat kontrolü başarısız ('+failures.join(', ')+').');
+  }));
+  if(!prices.size)throw Error('Binance fiyat kontrolü başarısız.');
+  return prices;
 }
 
 export default {
@@ -104,8 +114,30 @@ export class AlarmStore {
     }
     const health = [...this.sql.exec("SELECT value FROM settings WHERE id='tick'")][0];
     const feedOnline = Date.now() - Number(health?.value) < 150000;
+    if (path.endsWith('/config') && url.searchParams.get('probe')==='rev-usdm') {
+      // Fixed, public market probe, no account data and at most one run per five minutes.
+      const cached=[...this.sql.exec("SELECT value FROM settings WHERE id='rev-usdm-health'")][0];
+      const previous=cached?JSON.parse(cached.value):null;
+      if(previous && Date.now()-previous.at<300_000)return ok(previous);
+      this.revProbe ||= (async()=>{
+        const now=Date.now();
+        const result={at:now,version:REV_VERSION,priceAvailable:false,candleCount:0,calculated:false};
+        try{const prices=await readMarketPrices(new Set(['BTCUSDT.P']));result.priceAvailable=prices.has('BTCUSDT.P');}catch{}
+        try{
+          const candles=await closedCandles('BTCUSDT.P','30d',now,'usdm');
+          result.candleCount=candles.length;
+          result.lastCloseTime=candles.at(-1)?.closeTime||null;
+          if(candles.length>=500&&now-result.lastCloseTime<=1800000+60000){
+            const signals=revCzfSignals(candles,{},'30','BTCUSDT.P');result.calculated=signals.length===candles.length;
+          }
+        }catch{}
+        this.sql.exec("INSERT OR REPLACE INTO settings VALUES ('rev-usdm-health',?)",JSON.stringify(result));
+        return result;
+      })().finally(()=>{this.revProbe=null;});
+      return ok(await this.revProbe);
+    }
     if (path.endsWith('/config')) return ok({publicKey:this.keys.publicKey,enrollmentRequired:true,feedOnline,telegram:!!this.env.TELEGRAM_BOT_TOKEN,
-      sharedAlarms:true,routedAlarms:true,serverIndicatorAlarms:true,serverPriceCloseAlarms:true,deliveryHistory:true,lockScreenTest:true});
+      sharedAlarms:true,routedAlarms:true,serverIndicatorAlarms:true,serverRevCzfAlarms:202612231635,serverUsdmAlarms:true,serverPriceCloseAlarms:true,deliveryHistory:true,lockScreenTest:true});
     const bearer = req.headers.get('Authorization');
     const token = bearer?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
     if (bearer && !token) return fail('Geçersiz cihaz anahtarı.',401);
@@ -338,7 +370,7 @@ export class AlarmStore {
     if (!symbols.size) return this.shared.deliver(sendShared,now);
     let prices;
     try {
-      prices = await readSpotPrices(symbols);
+      prices = await readMarketPrices(symbols);
     } catch (error) {
       await this.shared.deliver(sendShared,now);
       throw error;

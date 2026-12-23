@@ -119,3 +119,60 @@ test('confirmed watchlist prices, one event, retries, and a private delayed lock
 
   } finally { await mf.dispose(); }
 });
+
+test('REV-CZF USD-M confirmed label reaches a paired phone with no page computing it; futures price is not spot',async()=>{
+  const {revCzfSignals,REV_VERSION}=await import('./rev-czf-generated.mjs');
+  const data=JSON.parse(readFileSync(new URL('../tests/czf-btc-30m-dec20.json',import.meta.url)));
+  const step=data.step;
+  const candles=data.bars.map(([open,high,low,close,volume],i)=>({openTime:data.start+i*step,closeTime:data.start+(i+1)*step,open,high,low,close,volume}));
+  const settings={'RBB pivot sağ/sol mum':6};
+  const labels=revCzfSignals(candles,settings,'30','BTCUSDT.P');
+  const index=labels.findLastIndex((s,i)=>s&&i>120);
+  assert.ok(index>120);
+  const expected=labels[index]&1?'LONG':'SHORT';
+  // Whole UTC day shift keeps the 30m daily-tier state unchanged and places
+  // the test signal after server rule enrollment, with no future bars.
+  const target=candles[index].closeTime;
+  const shift=Math.ceil((Date.now()+step-target)/86400000)*86400000;
+  const close=target+shift;
+  const enrollment=randomBytes(32).toString('hex'),sent=[];
+  const mf=new Miniflare({modules:true,scriptPath:'dist/worker.js',compatibilityDate:'2026-03-01',compatibilityFlags:['nodejs_compat'],
+    durableObjects:{ALARMS:{className:'AlarmStore',useSQLite:true}},bindings:{DEVICE_ENROLLMENT_KEY:enrollment},outboundService:async req=>{
+      const url=new URL(req.url);
+      if(url.pathname==='/fapi/v1/klines'){
+        assert.equal(url.searchParams.get('symbol'),'BTCUSDT');assert.equal(url.searchParams.get('interval'),'30m');
+        const end=Number(url.searchParams.get('endTime'));
+        return Response.json(candles.map(c=>[c.openTime+shift,c.open,c.high,c.low,c.close,c.volume,c.closeTime+shift-1]).filter(r=>r[6]<=end));
+      }
+      if(url.pathname==='/fapi/v1/ticker/price')return Response.json([{symbol:'BTCUSDT',price:'105'}]);
+      if(url.hostname==='fcm.googleapis.com'){sent.push(url.pathname.split('/').at(-1));return new Response(null,{status:201});}
+      throw Error('Unexpected source '+url.hostname+url.pathname);
+    }});
+  try{
+    const {origin}=await mf.ready,worker=await mf.getWorker();
+    const post=async(action,body,auth={})=>{
+      const r=await fetch(origin+'/api/alert-push/'+action,{method:'POST',headers:{Origin:'https://coinozof.github.io','Content-Type':'application/json',...auth},body:JSON.stringify(body)});
+      const value=await r.json();assert.equal(r.status,200,JSON.stringify(value));return value;
+    };
+    const enroll=async device=>{
+      const ecdh=createECDH('prime256v1'),subscription={endpoint:'https://fcm.googleapis.com/fcm/send/'+device,keys:{p256dh:ecdh.generateKeys().toString('base64url'),auth:randomBytes(16).toString('base64url')}};
+      const result=await post('sync',{alarms:[],subscription,deviceKind:device},{'X-Pusula-Enrollment':enrollment});
+      return {Authorization:'Bearer '+result.token};
+    };
+    const phone=await enroll('phone'),desk=await enroll('desktop');
+    const group=(await post('shared-start',{},desk)).group,invite=await post('shared-invite',{},desk);
+    await post('shared-join',{code:invite.code},phone);
+    const common={symbol:'BTCUSDT.P',tf:'30d',status:'active',channels:['phone'],expires:0};
+    await post('shared-save',{group,changes:[
+      {id:'al_rev_server',rev:0,rule:{...common,id:'al_rev_server',kind:'indicator',exchange:'BINANCE',market:'usdm',study:{id:'rev-czf',version:REV_VERSION,input:{direction:'either',settings}},trigger:'bar_close',message:'{{signal}} {{ticker}}'}},
+      {id:'al_usdm_price',rev:0,rule:{...common,id:'al_usdm_price',op:'greater',level:100,trigger:'once',message:'{{ticker}} {{close}}'}}
+    ]},desk);
+    await worker.scheduled({scheduledTime:close});
+    const snapshot=await post('shared-list',{},phone);
+    const event=snapshot.events.find(e=>e.sym==='BTCUSDT.P'&&e.t===close&&e.body.includes(expected));
+    assert.ok(event,JSON.stringify(snapshot.events));assert.match(event.body,new RegExp(expected+' BTCUSDT\\.P'));
+    assert.ok(snapshot.events.some(e=>e.body==='BTCUSDT.P 105'));
+    assert.ok(sent.length>=2);assert.ok(sent.every(device=>device==='phone'));
+    const before=sent.length;await worker.scheduled({scheduledTime:close});assert.equal(sent.length,before);
+  }finally{await mf.dispose();}
+});

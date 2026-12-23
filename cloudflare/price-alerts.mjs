@@ -11,7 +11,7 @@ export function normalizeRules(input) {
   const rules = new Map();
   for (const row of input) {
     if (!row || typeof row.id !== 'string' || !/^al_[a-z0-9_]{1,60}$/i.test(row.id)
-        || typeof row.symbol !== 'string' || !/^[A-Z0-9]{3,20}$/.test(row.symbol)
+        || typeof row.symbol !== 'string' || !/^[A-Z0-9]{3,20}(?:\.P)?$/.test(row.symbol)
         || !Object.hasOwn(operations,row.op) || !['once','every','minute'].includes(row.trigger)
         || !Number.isFinite(row.level) || row.level <= 0 || !Number.isFinite(row.expires)) throw new Error('Geçersiz alarm kuralı.');
     rules.set(row.id, {
