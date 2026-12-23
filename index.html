@@ -5912,6 +5912,29 @@ html[data-pc-glass] #scanProWrap :is(.radar-round.radar-gear,.condition-scan-ico
   border-color: var(--up, #22c55e);
   color: var(--up, #22c55e);
 }
+.alfa-bt-report {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, #f59e0b 35%, var(--line, rgba(255,255,255,.12)));
+  background: color-mix(in srgb, #f59e0b 6%, var(--bg, #0b0e14));
+}
+.alfa-bt-report-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text, #e5e7eb);
+}
+.alfa-bt-report-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 6px;
+}
 .alfa-bt-bar {
   display: flex;
   flex-wrap: wrap;
@@ -7419,7 +7442,6 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                     <button type="button" id="scAvwap3xPerfBtn" class="sc-ai-perf-btn" title="AVWAP-3XG — 3x Highest AVWAP (#1+#2+#3, #3 Lowest yok) SHORT · #3 Lowest oluşunca STOP · Tersi LONG">📐 AVWAP-3XG (<span id="scAvwap3xPerfCnt" data-radar-open-count="AVWAP-3X">—</span>)</button>
                     <button type="button" id="scCzfMtfPerfBtn" class="sc-ai-perf-btn">CZF MTF (<span data-radar-open-count="CZF MTF">—</span>)</button>
                     <button type="button" id="scAlfaBotBtn" class="sc-ai-perf-btn" title="Alfa Bot — Seçili listedeki 20+ pariteyi aynı anda tarar, grafik üzerinde takip edilen bölgeleri ve işlemleri çizer, tarih aralığı backtest, Excel ve İşlem Günlüğü (Test Et) desteği sunar">⚡ Alfa Bot (<span id="scAlfaBotBadge">Kapalı</span>)</button>
-                    <button type="button" id="scIctBotBtn" class="sc-ai-perf-btn" title="Bağımsız ICT araştırma botu, yalnız Test Et ve Backtest">ICT Bot (<span id="ictBadge">Kapalı</span>)</button>
                     <button type="button" id="scAiBridgeBtn" class="sc-ai-perf-btn" title="7/24 Telegram, Discord, Webhook ve sessiz saat bildirim köprüsü ayarları">📡 7/24 Köprü (<span id="scAiBridgeCnt">1</span>)</button>
                   </div>
                 </div>
@@ -7624,6 +7646,21 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                     <div class="alfa-kpi"><span>Grafik FVG / Liq</span><strong id="scAlfaKpiFvgLiq">0 / 0</strong></div>
                   </div>
 
+                  <div id="scAlfaBtReport" class="alfa-bt-report" hidden>
+                    <div class="alfa-bt-report-head">
+                      <span id="scAlfaBtRepTitle">📊 Backtest Raporu</span>
+                      <span id="scAlfaBtRepAudit" class="alfa-pill run">✓ SL/TP Doğrulandı</span>
+                    </div>
+                    <div class="alfa-bt-report-grid">
+                      <div class="alfa-kpi"><span>Net PnL / Getiri</span><strong id="scAlfaBtRepPnl">$0.00 (%0.00)</strong></div>
+                      <div class="alfa-kpi"><span>Kazanma Oranı</span><strong id="scAlfaBtRepWr">%0 (0K / 0Z)</strong></div>
+                      <div class="alfa-kpi"><span>Profit Factor</span><strong id="scAlfaBtRepPf">0.00</strong></div>
+                      <div class="alfa-kpi"><span>Maks. Düşüş (DD)</span><strong id="scAlfaBtRepDd">%0.00</strong></div>
+                      <div class="alfa-kpi"><span>Çıkış (TP2/BE/SL/Açık)</span><strong id="scAlfaBtRepDist">0 / 0 / 0 / 0</strong></div>
+                      <div class="alfa-kpi"><span>Ort. R:R / Güven</span><strong id="scAlfaBtRepAvg">0.0R · %0</strong></div>
+                    </div>
+                  </div>
+
                   <div id="scAlfaSettingsBox" class="alfa-settings" hidden>
                     <div class="alfa-sec-title">Strateji & Confluence Ayarları (Değişiklikler Anında Uygulanır)</div>
                     <div class="alfa-settings-grid">
@@ -7720,7 +7757,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                   <div id="scAlfaTabTrades" class="alfa-tbl-wrap" hidden>
                     <table class="alfa-tbl" aria-label="Alfa Bot İşlemleri">
                       <thead>
-                        <tr><th>Parite</th><th>Yön</th><th>Durum</th><th>Giriş / Zaman</th><th>TP1 / Zaman</th><th>Çıkış (TP2) / Zaman</th><th>SL</th><th>R:R</th><th>Güven</th><th>Net PnL</th><th>Sebep / Confluence</th></tr>
+                        <tr><th>Parite</th><th>Yön</th><th>Durum</th><th>Giriş / Zaman</th><th>TP1 / Zaman</th><th>Çıkış (TP2) / Zaman</th><th>Başlangıç SL / Güncel</th><th>R:R</th><th>Güven</th><th>Net PnL</th><th>Sebep / Confluence</th></tr>
                       </thead>
                       <tbody id="scAlfaTradesBody">
                         <tr><td colspan="11" style="color:var(--muted);text-align:center;padding:12px">Henüz işlem oluşmadı.</td></tr>
@@ -7749,31 +7786,6 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                       </tbody>
                     </table>
                   </div>
-                </div>
-                <div id="scIctBotPanel" class="sc-ai-perf-panel" hidden>
-                  <div class="sc-ai-perf-head"><div><strong>ICT Bot • Araştırma / Test Et</strong><span class="sc-ai-perf-sub">Binance USDⓈ-M · Gerçek emir yok · Yalnız kapanmış mumlar · Her model bağımsız · Sonuçlar varsayımsal</span></div></div>
-                  <div class="alfa-scope-bar">
-                    <label>Liste <select id="ictList"></select></label>
-                    <label>Zaman <select id="ictTf"><option value="5m">5 dk</option><option value="15m">15 dk</option><option value="30m">30 dk</option><option value="1h">1 sa</option><option value="2h" selected>2 sa</option><option value="4h">4 sa</option></select></label>
-                    <label>Model <select id="ictModel"><option value="2022">ICT 2022 · Sweep / MSS / FVG</option><option value="ob">ICT Order Block</option><option value="breaker">ICT Breaker</option><option value="ote">ICT OTE + FVG</option><option value="silver">ICT Silver Bullet (NY)</option></select></label>
-                    <label>Giriş <select id="ictEntry"><option value="edge">Bölge yakın kenarı</option><option value="mid">Bölge %50</option></select></label>
-                    <label>Hedef <select id="ictTarget"><option value="liquidity">Karşı likidite</option><option value="fixed">Sabit R:R</option></select></label>
-                    <label><input type="checkbox" id="ictBias" checked> Günlük yön</label>
-                    <label>Pivot <input type="number" id="ictPivot" min="1" max="12" value="3" style="width:52px"></label>
-                    <label>Min R:R <input type="number" id="ictRR" min="1" max="10" step=".25" value="2" style="width:63px"></label>
-                    <label>USDT/işlem <input id="ictNotional" type="number" min="10" max="100000" value="100" style="width:76px"></label>
-                    <label>TP1 % (1R) <input id="ictPartial" type="number" min="0" max="90" value="0" style="width:55px"></label><label><input type="checkbox" id="ictBE" checked> TP1 sonra BE</label>
-                    <label>Komisyon %/taraf <input id="ictFee" type="number" min="0" max="1" step=".01" value=".05" style="width:64px"></label>
-                    <label>Kayma %/taraf <input id="ictSlip" type="number" min="0" max="1" step=".01" value=".02" style="width:64px"></label>
-                    <label><input type="checkbox" id="ictOverlay" checked> Grafik bölgeleri</label>
-                  </div>
-                  <div class="alfa-scope-bar"><label>Başlangıç <input id="ictFrom" type="date"></label><label>Bitiş <input id="ictTo" type="date"></label><button type="button" id="ictBacktest" class="sc-ai-perf-btn">Backtest</button><button type="button" id="ictStart" class="sc-ai-perf-btn">Test Et (bu cihaz)</button><button type="button" id="ictStop" class="sc-ai-perf-btn" disabled>Durdur</button><button type="button" id="ictCancel" class="sc-ai-perf-btn">İptal</button><button type="button" id="ictCSV" class="sc-ai-perf-btn">CSV</button></div>
-                  <div id="ictStatus" role="status" class="alfa-live-note">Hazır. Geçmiş test ve ileriye dönük Test Et ayrıdır. Uygulama kapalıyken tarama çalışmaz.</div>
-                  <div id="ictSummary" class="alfa-live-note">—</div>
-                  <details open><summary>Parite özeti</summary><div class="alfa-tbl-wrap"><table class="alfa-tbl"><thead><tr><th>Parite</th><th>Zaman</th><th>Günlük yön</th><th>Kapanan</th><th>Net USDT</th><th>Durum</th></tr></thead><tbody id="ictPairsBody"></tbody></table></div></details>
-                  <details><summary>İşlem defteri (giriş / çıkış ve masraflar)</summary><div class="alfa-tbl-wrap"><table class="alfa-tbl"><thead><tr><th>Parite</th><th>Yön</th><th>Model</th><th>Sinyal</th><th>Giriş zamanı</th><th>Limit</th><th>Giriş</th><th>İlk SL</th><th>TP1</th><th>TP1 gerçekleşen</th><th>TP2</th><th>Çıkış zamanı</th><th>Çıkış</th><th>Komisyon</th><th>Fonlama</th><th>Net</th><th>Neden</th></tr></thead><tbody id="ictTradesBody"></tbody></table></div></details>
-                  <details><summary>Aylık net</summary><div class="alfa-tbl-wrap"><table class="alfa-tbl"><thead><tr><th>Ay (UTC)</th><th>Net USDT</th></tr></thead><tbody id="ictMonthsBody"></tbody></table></div></details>
-                  <details><summary>Takip bölgeleri</summary><div class="alfa-tbl-wrap"><table class="alfa-tbl"><thead><tr><th>Parite</th><th>Bölge</th><th>Yön</th><th>Alt</th><th>Üst</th><th>Onay</th></tr></thead><tbody id="ictZonesBody"></tbody></table></div></details>
                 </div>
                 <div id="scAiBridgePanel" class="sc-ai-bridge-panel" hidden>
                   <div class="sc-br-grid">
@@ -14343,9 +14355,6 @@ function* drawChart() {
   paintPaperLevels(ctx,y,pw,mainH,C);
   if (typeof window.__pcPaintAlfaBot === 'function') {
     try { window.__pcPaintAlfaBot(ctx, { bars, xOf, y, i0, i1, pw, bw, mainH, curSym, curTf, fmt, C }); } catch (e) { console.error('[AlfaBot paint]', e); }
-  }
-  if (typeof window.__pcPaintIctBot === 'function') {
-    try { window.__pcPaintIctBot(ctx, { bars, xOf, y, i0, i1, pw, bw, mainH, curSym, curTf }); } catch (e) { console.error('[ICT Bot paint]', e); }
   }
   /* TRADINGVIEW ALARMS & LAST LINE */
   state.alarms.forEach(a => {
@@ -43472,11 +43481,6 @@ function paperOpenPnl(trade,mark) {
   return gross===null ? null : gross-trade.entryFee-paperFeeAt(trade,mark);
 }
 
-// Independent ICT host: public USD-M only; never substitute spot or private account data.
-window.__pcIctHost = () => ({
-  ...window.__pcAlfaHost(),
-  request: (route, params, signal) => binanceUsdMPublic(route+'?'+new URLSearchParams(params), {signal,validate:Array.isArray,ms:8000,backupMs:8000})
-});
 window.__pcAlfaHost = () => ({
   bars,
   curSym,
@@ -51377,7 +51381,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.addEventListener('touchend', e => {
     // Theme controls use touch-action:manipulation so rapid successive taps are safe.
     if (e.target.closest('#pcMobSettingsBtn,[data-mobile-themes],#chartSetModal,#themeDesignerCard,#settingsColorPalette')) return;
-    if (e.target.closest('#cw,input,textarea,select,#libModal,#indModal,#profStudioRoot,#j-clear-all-btn,#jClearConfirmModal,#scBotRows,#dockScanBar,#fdMorePop,#fdTplPop,#drawSetModal,#alertPop,#scanAlarmNameModal,#pcRadarAlarmEditDlg,#scanAlarmsGrid,#pcMobRadarBtn,#scAvwap3xPerfBtn,#scAlfaBotBtn,#scAlfaBotPanel,#scIctBotBtn,#scIctBotPanel,[data-j-view],[data-mact=profile]')) return;
+    if (e.target.closest('#cw,input,textarea,select,#libModal,#indModal,#profStudioRoot,#j-clear-all-btn,#jClearConfirmModal,#scBotRows,#dockScanBar,#fdMorePop,#fdTplPop,#drawSetModal,#alertPop,#scanAlarmNameModal,#pcRadarAlarmEditDlg,#scanAlarmsGrid,#pcMobRadarBtn,#scAvwap3xPerfBtn,#scAlfaBotBtn,#scAlfaBotPanel,[data-j-view],[data-mact=profile]')) return;
     const now = Date.now();
     if (now - lastTouchEnd <= 280) e.preventDefault();
     lastTouchEnd = now;
@@ -51873,6 +51877,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     let equity = Number(cfg.initialEquity) || 10000;
     const initEq = equity;
+    let peakEquity = equity;
+    let maxDdPct = 0;
     const feeRate = (Number(cfg.commissionPct) || 0.05) / 100;
     const tp1Ratio = Math.max(0.1, Math.min(0.95, (Number(cfg.tp1CloseRatio) || 90) / 100));
     const positions = [];
@@ -52089,13 +52095,38 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       }
 
+      // 1. Mitigate broken zones BEFORE evaluating entries so broken OB/QML never triggers a wrong-side stop!
+      for (let zi = 0; zi < zones.length; zi++) {
+        const z = zones[zi];
+        if (z.mitigated) continue;
+        if (z.kind === 'DEMAND' && c.c < z.bottom) {
+          z.mitigated = true;
+          if (z.tag === 'VALID_OB') zones.push({ kind: 'SUPPLY', tag: 'BREAKER', top: z.top, bottom: z.bottom, originIdx: z.originIdx, bosIdx: i, mitigated: false, strength: 2 });
+        } else if (z.kind === 'SUPPLY' && c.c > z.top) {
+          z.mitigated = true;
+          if (z.tag === 'VALID_OB') zones.push({ kind: 'DEMAND', tag: 'BREAKER', top: z.top, bottom: z.bottom, originIdx: z.originIdx, bosIdx: i, mitigated: false, strength: 2 });
+        }
+      }
+
+      // Track equity curve & drawdown
+      let curEq = equity;
+      if (openPos) {
+        curEq += openPos.direction === 'LONG'
+          ? (c.c - openPos.entry) * openPos.remQty
+          : (openPos.entry - c.c) * openPos.remQty;
+      }
+      if (curEq > peakEquity) peakEquity = curEq;
+      const curDdFromPeak = peakEquity > 0 ? ((peakEquity - curEq) / peakEquity) * 100 : 0;
+      if (curDdFromPeak > maxDdPct) maxDdPct = curDdFromPeak;
+
       const ddPct = ((initEq - equity) / initEq) * 100;
       const inTradeWindow = (!minTradeTs || c.t >= minTradeTs) && (!maxTradeTs || c.t <= maxTradeTs);
       if (i >= Math.max(20, sw * 4) && !openPos && inTradeWindow && ddPct < (Number(cfg.maxDailyDdPct) || 5)) {
         const prev = bars[i - 1];
         const activeZ = zones.filter(z => !z.mitigated);
-        const demHit = [...activeZ].reverse().find(z => z.kind === 'DEMAND' && c.l <= z.top && c.h >= z.bottom);
-        const supHit = [...activeZ].reverse().find(z => z.kind === 'SUPPLY' && c.l <= z.top && c.h >= z.bottom);
+        // Demand hit MUST hold above zone bottom on close; Supply hit MUST hold below zone top on close
+        const demHit = [...activeZ].reverse().find(z => z.kind === 'DEMAND' && c.l <= z.top && c.h >= z.bottom && c.c >= z.bottom);
+        const supHit = [...activeZ].reverse().find(z => z.kind === 'SUPPLY' && c.l <= z.top && c.h >= z.bottom && c.c <= z.top);
         const patterns = detectCandlePatternsAt(bars, i, atr);
 
         let bullDvg = false, bearDvg = false;
@@ -52134,28 +52165,41 @@ document.addEventListener('DOMContentLoaded', () => {
         const minRR = Number(cfg.minRR) || 2.0;
         const slBuf = Number(cfg.slAtrBuffer) || 0.1;
         const activeLiq = liq.filter(lv => !lv.swept);
+        const minRiskDist = Math.max(atr * 0.2, c.c * 0.0005);
 
         let sig = null;
         if ((demHit || rangeDevL) && lScore >= minConf && lScore >= sScore && (!cfg.strictHtfAlignment || htfTrend === 'UP')) {
           const entry = c.c;
-          const slBase = demHit ? demHit.bottom : Math.min(prev.l, c.l);
+          // Structural stop strictly BELOW both zone bottom and trigger candle wick
+          const slBase = demHit ? Math.min(demHit.bottom, c.l) : Math.min(prev.l, c.l);
           const sl = slBase - atr * slBuf;
-          const risk = Math.max(entry - sl, 1e-9);
-          const eqhTargets = activeLiq.filter(lv => lv.kind === 'EQH' && lv.price > entry + risk * minRR).map(lv => lv.price).sort((a, b) => a - b);
-          const tp1 = (rsiRange && rsiRange.eq > entry + risk) ? rsiRange.eq : entry + risk * 1.5;
-          const tp2 = eqhTargets.length ? eqhTargets[0] : (rsiRange && rsiRange.high > entry + risk * minRR ? rsiRange.high : entry + risk * (minRR + 1));
-          const rr = (tp2 - entry) / risk;
-          if (rr >= minRR) sig = { direction: 'LONG', entry, sl, tp1, tp2, rr, confidence: Math.min(100, lScore), reasons: lReasons };
+          const risk = entry - sl;
+          if (Number.isFinite(sl) && sl > 0 && sl < entry && risk >= minRiskDist) {
+            const eqhTargets = activeLiq.filter(lv => lv.kind === 'EQH' && lv.price >= entry + risk * minRR).map(lv => lv.price).sort((a, b) => a - b);
+            const tp2 = eqhTargets.length ? eqhTargets[0] : (rsiRange && rsiRange.high >= entry + risk * minRR ? rsiRange.high : entry + risk * Math.max(minRR, 2.5));
+            const tp1Cand = (rsiRange && rsiRange.eq > entry + risk * 0.8 && rsiRange.eq < tp2 - risk * 0.25) ? rsiRange.eq : (entry + risk * 1.5);
+            const tp1 = Math.min(tp1Cand, entry + (tp2 - entry) * 0.65);
+            const rr = (tp2 - entry) / risk;
+            if (sl < entry && tp1 > entry && tp2 > tp1 && rr >= minRR) {
+              sig = { direction: 'LONG', entry, sl, tp1, tp2, rr, confidence: Math.min(100, lScore), reasons: lReasons };
+            }
+          }
         } else if ((supHit || rangeDevS) && sScore >= minConf && (!cfg.strictHtfAlignment || htfTrend === 'DOWN')) {
           const entry = c.c;
-          const slBase = supHit ? supHit.top : Math.max(prev.h, c.h);
+          // Structural stop strictly ABOVE both zone top and trigger candle wick
+          const slBase = supHit ? Math.max(supHit.top, c.h) : Math.max(prev.h, c.h);
           const sl = slBase + atr * slBuf;
-          const risk = Math.max(sl - entry, 1e-9);
-          const eqlTargets = activeLiq.filter(lv => lv.kind === 'EQL' && lv.price < entry - risk * minRR).map(lv => lv.price).sort((a, b) => b - a);
-          const tp1 = (rsiRange && rsiRange.eq < entry - risk) ? rsiRange.eq : entry - risk * 1.5;
-          const tp2 = eqlTargets.length ? eqlTargets[0] : (rsiRange && rsiRange.low < entry - risk * minRR ? rsiRange.low : entry - risk * (minRR + 1));
-          const rr = (entry - tp2) / risk;
-          if (rr >= minRR) sig = { direction: 'SHORT', entry, sl, tp1, tp2, rr, confidence: Math.min(100, sScore), reasons: sReasons };
+          const risk = sl - entry;
+          if (Number.isFinite(sl) && sl > entry && risk >= minRiskDist) {
+            const eqlTargets = activeLiq.filter(lv => lv.kind === 'EQL' && lv.price <= entry - risk * minRR).map(lv => lv.price).sort((a, b) => b - a);
+            const tp2 = eqlTargets.length ? eqlTargets[0] : (rsiRange && rsiRange.low <= entry - risk * minRR ? rsiRange.low : entry - risk * Math.max(minRR, 2.5));
+            const tp1Cand = (rsiRange && rsiRange.eq < entry - risk * 0.8 && rsiRange.eq > tp2 + risk * 0.25) ? rsiRange.eq : (entry - risk * 1.5);
+            const tp1 = Math.max(tp1Cand, entry - (entry - tp2) * 0.65);
+            const rr = (entry - tp2) / risk;
+            if (sl > entry && tp1 < entry && tp2 < tp1 && tp2 > 0 && rr >= minRR) {
+              sig = { direction: 'SHORT', entry, sl, tp1, tp2, rr, confidence: Math.min(100, sScore), reasons: sReasons };
+            }
+          }
         }
 
         if (sig) {
@@ -52195,23 +52239,13 @@ document.addEventListener('DOMContentLoaded', () => {
               beActive: false,
               status: cfg.mode === 'PAPER' ? 'OPEN' : 'SIGNAL',
               realizedPnl: -entryFee,
+              unrealPnl: 0,
+              lastPrice: sig.entry,
               closeReason: cfg.mode === 'PAPER' ? '' : 'SİNYAL'
             };
             positions.push(pos);
             if (cfg.mode === 'PAPER') openPos = pos;
           }
-        }
-      }
-
-      for (let zi = 0; zi < zones.length; zi++) {
-        const z = zones[zi];
-        if (z.mitigated) continue;
-        if (z.kind === 'DEMAND' && c.c < z.bottom) {
-          z.mitigated = true;
-          if (z.tag === 'VALID_OB') zones.push({ kind: 'SUPPLY', tag: 'BREAKER', top: z.top, bottom: z.bottom, originIdx: z.originIdx, bosIdx: i, mitigated: false, strength: 2 });
-        } else if (z.kind === 'SUPPLY' && c.c > z.top) {
-          z.mitigated = true;
-          if (z.tag === 'VALID_OB') zones.push({ kind: 'DEMAND', tag: 'BREAKER', top: z.top, bottom: z.bottom, originIdx: z.originIdx, bosIdx: i, mitigated: false, strength: 2 });
         }
       }
 
@@ -52237,6 +52271,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const closed = positions.filter(p => p.status === 'CLOSED');
     const wins = closed.filter(p => p.realizedPnl > 0).length;
     const losses = closed.filter(p => p.realizedPnl <= 0).length;
+    const grossProfit = closed.reduce((s, p) => s + (p.realizedPnl > 0 ? p.realizedPnl : 0), 0);
+    const grossLoss = closed.reduce((s, p) => s + (p.realizedPnl < 0 ? Math.abs(p.realizedPnl) : 0), 0);
     const lastPrice = n ? bars[n - 1].c : 0;
     let unrealPnl = 0;
     if (openPos && lastPrice > 0) {
@@ -52264,6 +52300,9 @@ document.addEventListener('DOMContentLoaded', () => {
       openPos,
       equity: equity + unrealPnl,
       netPnl: (equity + unrealPnl) - initEq,
+      grossProfit,
+      grossLoss,
+      maxDdPct,
       wins,
       losses,
       closedCount: closed.length
@@ -52814,6 +52853,44 @@ document.addEventListener('DOMContentLoaded', () => {
     if ($('scAlfaKpiZones')) $('scAlfaKpiZones').textContent = String(curSnap ? curSnap.zones.length : 0);
     if ($('scAlfaKpiFvgLiq')) $('scAlfaKpiFvgLiq').textContent = curSnap ? `${curSnap.fvgs.length} / ${curSnap.liq.length}` : '0 / 0';
 
+    // Backtest Report Panel (rendered in BACKTEST mode with full SL/TP audit)
+    const btRep = $('scAlfaBtReport');
+    if (btRep) {
+      btRep.hidden = state.viewMode !== 'BACKTEST';
+      if (state.viewMode === 'BACKTEST') {
+        const grossP = snaps.reduce((a, s) => a + (s.grossProfit || 0), 0);
+        const grossL = snaps.reduce((a, s) => a + (s.grossLoss || 0), 0);
+        const pf = grossL > 0 ? (grossP / grossL) : (grossP > 0 ? 99.9 : 0);
+        const maxDd = snaps.reduce((m, s) => Math.max(m, s.maxDdPct || 0), 0);
+        const tp2Cnt = allTrades.filter(p => p.closeReason === 'TP2_TARGET').length;
+        const beCnt = allTrades.filter(p => p.closeReason === 'BE_STOP').length;
+        const slCnt = allTrades.filter(p => p.closeReason === 'STOP_LOSS').length;
+        const openCnt = allTrades.filter(p => p.status === 'OPEN').length;
+        const avgRR = allTrades.length ? (allTrades.reduce((a, p) => a + (p.rr || 0), 0) / allTrades.length) : 0;
+        const avgConf = allTrades.length ? Math.round(allTrades.reduce((a, p) => a + (p.confidence || 0), 0) / allTrades.length) : 0;
+        const invalidGeo = allTrades.filter(p => {
+          const isl = Number.isFinite(p.initSl) ? p.initSl : p.sl;
+          return p.direction === 'LONG' ? !(isl < p.entry && p.tp1 > p.entry && p.tp2 > p.tp1) : !(isl > p.entry && p.tp1 < p.entry && p.tp2 < p.tp1);
+        }).length;
+        const baseEq = (Number(state.cfg.initialEquity) || 10000) * Math.max(1, snaps.length);
+        const retPct = baseEq > 0 ? (totalPnl / baseEq) * 100 : 0;
+        if ($('scAlfaBtRepTitle')) $('scAlfaBtRepTitle').textContent = `📊 Alfa Bot Backtest Raporu · ${state.backtestRangeLabel} · ${tf} (${snaps.length} Parite)`;
+        if ($('scAlfaBtRepAudit')) {
+          $('scAlfaBtRepAudit').textContent = invalidGeo === 0 ? '✓ Tüm Başlangıç SL/TP Doğrulandı' : `⚠ ${invalidGeo} Hatalı SL/TP`;
+          $('scAlfaBtRepAudit').className = 'alfa-pill ' + (invalidGeo === 0 ? 'run' : 'bear');
+        }
+        if ($('scAlfaBtRepPnl')) {
+          $('scAlfaBtRepPnl').textContent = `${fmtPnl(totalPnl)} (${retPct >= 0 ? '+' : ''}${retPct.toFixed(2)}%)`;
+          $('scAlfaBtRepPnl').style.color = totalPnl > 0 ? 'var(--up,#22c55e)' : totalPnl < 0 ? 'var(--down,#ef4444)' : '';
+        }
+        if ($('scAlfaBtRepWr')) $('scAlfaBtRepWr').textContent = `%${wr} (${totalWins}K / ${totalClosed - totalWins}Z)`;
+        if ($('scAlfaBtRepPf')) $('scAlfaBtRepPf').textContent = pf >= 99 ? '∞' : pf.toFixed(2);
+        if ($('scAlfaBtRepDd')) $('scAlfaBtRepDd').textContent = `%${maxDd.toFixed(2)}`;
+        if ($('scAlfaBtRepDist')) $('scAlfaBtRepDist').textContent = `${tp2Cnt} / ${beCnt} / ${slCnt} / ${openCnt}`;
+        if ($('scAlfaBtRepAvg')) $('scAlfaBtRepAvg').textContent = `${avgRR.toFixed(2)}R · %${avgConf}`;
+      }
+    }
+
     if ($('scAlfaPairsTabCnt')) $('scAlfaPairsTabCnt').textContent = String(snaps.length);
     if ($('scAlfaTradesTabCnt')) $('scAlfaTradesTabCnt').textContent = String(allTrades.length);
     if ($('scAlfaAlarmsTabCnt')) $('scAlfaAlarmsTabCnt').textContent = String(state.alarmLog.length);
@@ -52855,10 +52932,14 @@ document.addEventListener('DOMContentLoaded', () => {
         tBody.innerHTML = sortedTrades.slice(0, 80).map(p => {
           const dirCol = p.direction === 'LONG' ? 'var(--up,#22c55e)' : 'var(--down,#ef4444)';
           const stTxt = p.status === 'OPEN' ? (p.tp1Hit ? 'AÇIK (TP1+BE)' : 'AÇIK') : (p.closeReason || p.status);
-          const pnlCol = p.realizedPnl >= 0 ? 'var(--up,#22c55e)' : 'var(--down,#ef4444)';
+          const dispPnl = p.status === 'CLOSED' ? (p.realizedPnl || 0) : ((p.realizedPnl || 0) + (p.unrealPnl || 0));
+          const pnlCol = dispPnl >= 0 ? 'var(--up,#22c55e)' : 'var(--down,#ef4444)';
           const tp1TimeStr = p.tp1Hit ? `🎯 ${fmtDateTime(p.tp1Ts)}` : 'Bekliyor';
           const exitPriceStr = p.status === 'CLOSED' ? fmtPrice(p.exitPrice, p.sym) : `Hedef: ${fmtPrice(p.tp2, p.sym)}`;
           const exitTimeStr = p.status === 'CLOSED' ? `⏱ ${fmtDateTime(p.exitTs)}` : 'Açık pozisyon';
+          const initSlVal = Number.isFinite(p.initSl) ? p.initSl : p.sl;
+          const slSub = p.beActive ? `<span class="alfa-ts-sub">BE: ${fmtPrice(p.sl, p.sym)}</span>` : '<span class="alfa-ts-sub">İlk Stop</span>';
+          const pnlSub = p.status === 'OPEN' ? '<span class="alfa-ts-sub">Anlık (Açık)</span>' : '';
           return `<tr>
             <td><button type="button" class="alfa-sym-btn ${p.sym === curS ? 'active-sym' : ''}" data-alfa-pick="${p.sym}">${p.sym}</button></td>
             <td style="color:${dirCol};font-weight:700">${p.direction}</td>
@@ -52866,10 +52947,10 @@ document.addEventListener('DOMContentLoaded', () => {
             <td><strong>${fmtPrice(p.entry, p.sym)}</strong><span class="alfa-ts-sub">Giriş: ${fmtDateTime(p.entryTs)}</span></td>
             <td><strong>${fmtPrice(p.tp1, p.sym)}</strong><span class="alfa-ts-sub">${tp1TimeStr}</span></td>
             <td><strong>${exitPriceStr}</strong><span class="alfa-ts-sub">${exitTimeStr}</span></td>
-            <td>${fmtPrice(p.sl, p.sym)}</td>
+            <td><strong>${fmtPrice(initSlVal, p.sym)}</strong>${slSub}</td>
             <td>${p.rr.toFixed(1)}R</td>
             <td>%${p.confidence}</td>
-            <td style="color:${pnlCol};font-weight:600">${fmtPnl(p.realizedPnl)}</td>
+            <td style="color:${pnlCol};font-weight:600">${fmtPnl(dispPnl)}${pnlSub}</td>
             <td class="alfa-reasons">${p.reasons.join(' + ')}</td>
           </tr>`;
         }).join('');
@@ -52997,7 +53078,7 @@ document.addEventListener('DOMContentLoaded', () => {
       'Giriş Fiyatı', 'Giriş Zamanı',
       'TP1 Fiyatı', 'TP1 Zamanı',
       'Çıkış / Hedef Fiyatı', 'Çıkış Zamanı',
-      'Stop Loss', 'R:R', 'Güven (%)', 'Net PnL (USDT)', 'Sebep / Confluence'
+      'Başlangıç SL', 'Güncel SL / BE', 'R:R', 'Güven (%)', 'Net PnL (USDT)', 'Sebep / Confluence'
     ];
     const headHtml = '<tr>' + headers.map(h =>
       `<th style="background:#1e293b;color:#ffffff;font-weight:700;border:1px solid #cbd5e1;padding:6px 8px">${escXml(h)}</th>`
@@ -53016,7 +53097,8 @@ document.addEventListener('DOMContentLoaded', () => {
         p.tp1Hit ? fmtDateTime(p.tp1Ts) : 'Bekliyor',
         p.status === 'CLOSED' ? fmtPrice(p.exitPrice, p.sym) : fmtPrice(p.tp2, p.sym),
         p.status === 'CLOSED' ? fmtDateTime(p.exitTs) : 'Açık pozisyon',
-        fmtPrice(p.sl, p.sym),
+        fmtPrice(Number.isFinite(p.initSl) ? p.initSl : p.sl, p.sym),
+        p.beActive ? ('BE ' + fmtPrice(p.sl, p.sym)) : fmtPrice(p.sl, p.sym),
         (p.rr || 0).toFixed(2) + 'R',
         '%' + (p.confidence || 0),
         fmtPnl(p.status === 'CLOSED' ? p.realizedPnl : ((p.realizedPnl || 0) + (p.unrealPnl || 0))),
@@ -53477,7 +53559,5 @@ document.addEventListener('DOMContentLoaded', () => {
 })();
 </script>
 
-<script src="ict-model.js?v=20261224ict1"></script>
-<script src="ict-panel.js?v=20261224ict1"></script>
 </body>
 </html>
