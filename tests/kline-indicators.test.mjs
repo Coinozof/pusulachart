@@ -1,0 +1,18 @@
+import fs from 'node:fs';import vm from 'node:vm';import test from 'node:test';import assert from 'node:assert/strict';
+const h=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),cx=vm.createContext({performance,setTimeout});vm.runInContext(h.match(/<script id="pineEngineSource">([\s\S]*?)<\/script>/)[1],cx);
+const ids=['ao','bias','brar','bbi','cr','dma','emv','psy','roc','trix','vr','pvt','kdj'];
+const bars=Array.from({length:300},(_,i)=>{const c=100+Math.sin(i*.2)*5+i*.1;return {t:3600000*i,o:c-.2,h:c+1,l:c-1,c,v:100+i%20,confirmed:true,closeTime:3600000*(i+1)}});
+const sum=a=>a.reduce((a,b)=>a+b,0), ma=(a,n)=>a.map((_,i)=>i<n-1||a.slice(i-n+1,i+1).some(v=>!Number.isFinite(v))?NaN:sum(a.slice(i-n+1,i+1))/n), div=(a,b)=>b===0?0:a/b*100;
+const c=bars.map(b=>b.c),mid=bars.map(b=>(b.h+b.l)/2),vol=bars.map(b=>b.v),before=(i)=>c[Math.max(0,i-1)];
+const rolling=(a,n)=>ma(a,n).map(x=>x*n), ratio=(a,b,n)=>rolling(a,n).map((x,i)=>div(x,rolling(b,n)[i]));
+const ao=ma(mid,5).map((x,i)=>x-ma(mid,34)[i]);
+const bias=[6,12,24].map(n=>ma(c,n).map((x,i)=>div(c[i]-x,x)));
+const br=ratio(bars.map((b,i)=>b.h-before(i)),bars.map((b,i)=>before(i)-b.l),26),ar=ratio(bars.map(b=>b.h-b.o),bars.map(b=>b.o-b.l),26);
+const bbi=[3,6,12,24].map(n=>ma(c,n));const bbiV=c.map((_,i)=>sum(bbi.map(x=>x[i]))/4);
+const cr=ratio(bars.map((b,i)=>Math.max(0,b.h-mid[Math.max(i-1,0)])),bars.map((b,i)=>Math.max(0,mid[Math.max(i-1,0)]-b.l)),26);const crMa=[10,20,40,60].map(n=>{const a=ma(cr,n),offset=Math.ceil(n/2.5+1);return a.map((_,i)=>a[i-offset]??NaN)});
+const dma=ma(c,10).map((x,i)=>x-ma(c,50)[i]);const emv=bars.map((b,i)=>i?(mid[i]-mid[i-1])*1e8*(b.h-b.l)/b.v:NaN);const psy=ma(c.map((x,i)=>x>before(i)?1:0),12).map(x=>100*x);const roc=c.map((x,i)=>i>=12?div(x-c[i-12],c[i-12]):NaN);
+const ema=(a,n)=>{let e=NaN;const seed=ma(a,n);return a.map((v,i)=>e=Number.isFinite(e)?(2*v+(n-1)*e)/(n+1):seed[i]);};const e3=ema(ema(ema(c,12),12),12);const trix=e3.map((x,i)=>Number.isFinite(x)?Number.isFinite(e3[i-1])?div(x-e3[i-1],e3[i-1]):0:NaN);
+const vu=vol.map((v,i)=>c[i]>before(i)?v:0),vd=vol.map((v,i)=>c[i]<before(i)?v:0),vf=vol.map((v,i)=>c[i]===before(i)?v/2:0);const vr=ratio(vu.map((x,i)=>x+vf[i]),vd.map((x,i)=>x+vf[i]),26);
+let pv=0,k=50,d=50;const pvt=c.map((x,i)=>pv+=(x-before(i))/before(i)*vol[i]);const kdj=c.map((x,i)=>{if(i<8)return [NaN,NaN,NaN];const w=bars.slice(i-8,i+1),hi=Math.max(...w.map(b=>b.h)),lo=Math.min(...w.map(b=>b.l));k=(2*k+100*(x-lo)/(hi-lo||1))/3;d=(2*d+k)/3;return [k,d,3*k-2*d]});
+const expected={ao:[ao],bias,brar:[br,ar],bbi:[bbiV],cr:[cr,...crMa],dma:[dma,ma(dma,10)],emv:[emv,ma(emv,14)],psy:[psy,ma(psy,6)],roc:[roc,ma(roc,6)],trix:[trix,ma(trix,9)],vr:[vr,ma(vr,6)],pvt:[pvt],kdj:[0,1,2].map(j=>kdj.map(row=>row[j]))};
+for(const id of ids)test(id+' OHLCV reference matches and no future bars required',()=>{const item=cx.PINE_CATALOG.find(x=>x.id==='kline_'+id);assert.ok(item);const o=cx.PusulaPine.run(item.code,bars,{tf:'60',sym:'BTCUSDT.P',compatV6:true,lastConfirmed:true});assert.equal(o.err,null);assert.equal(o.plots.length,expected[id].length);for(let j=0;j<o.plots.length;j++)for(let i=0;i<bars.length;i++){const want=expected[id][j][i],got=o.plots[j].v[i];if(Number.isFinite(want))assert.ok(Math.abs(want-got)<1e-7*Math.max(1,Math.abs(want)),`${id} ${j} bar ${i} expected ${want} got ${got}`);else assert.ok(!Number.isFinite(got),`${id} ${j} premature ${i}: ${got}`);}});
