@@ -42,3 +42,28 @@ test('rolling 1000 closed USD-M bars agree with full 1h chart at sampled recent 
   const sample=[1000,1300,1700,2100,2600,candles.length];
   for(const end of sample)assert.equal(revCzfSignals(candles.slice(end-1000,end),{},'60','BTCUSDT.P').at(-1),full[end-1]);
 });
+
+test('RBB confirmations and flips color only their own labels, with identical alarm IDs and bars',()=>{
+ const x=JSON.parse(fs.readFileSync(new URL('./czf-btc-30m-dec20.json',import.meta.url)));
+ const bars=x.bars.map(([o,h,l,c,v],i)=>({t:x.start+i*x.step,closeTime:x.start+(i+1)*x.step,o,h,l,c,v,confirmed:true}));
+ const before=src.replace('rbbOutputLong ? #2563EB : longColor','longColor').replace('rbbOutputShort ? #EA580C : shortColor','shortColor');
+ const counts={LONG:0,SHORT:0,normal:0};
+ for(const tf of ['30','60']){
+  const opts={inputs:{'RBB pivot sağ/sol mum':6},tf,sym:'BTCUSDT.P',compatV6:true,lastConfirmed:true};
+  const previous=context.PusulaPine.run(before,bars,opts);
+  const actual=context.PusulaPine.run(src+'\nplot(rbbOutputLong?1:0,title="RBBL")\nplot(rbbOutputShort?1:0,title="RBBS")',bars,opts);
+  assert.equal(actual.err,null);assert.equal(previous.err,null);
+  assert.deepEqual(actual.alertConds,previous.alertConds);
+  const markers=r=>r.shapes.filter(s=>['LONG','SHORT'].includes(s.text));
+  const old=markers(previous),now=markers(actual);assert.equal(now.length,old.length);
+  for(let i=0;i<now.length;i++){
+   const a=now[i],b=old[i],rbb=actual.plots.find(p=>p.title===(a.text==='LONG'?'RBBL':'RBBS')).v[a.barIndex]===1;
+   assert.deepEqual({...a,color:b.color},{...b});
+   if(rbb){assert.equal(a.color.toUpperCase(),a.text==='LONG'?'#2563EB':'#EA580C');counts[a.text]++;}
+   else{assert.equal(a.color,b.color);counts.normal++;}
+  }
+ }
+ assert.ok(counts.LONG>0&&counts.SHORT>0&&counts.normal>0,JSON.stringify(counts));
+ let signature=2166136261;for(let i=0;i<src.length;i++)signature=Math.imul(signature^src.charCodeAt(i),16777619);
+ assert.ok(html.includes(`![3394986946,${signature>>>0}].includes(signature>>>0)`));
+});
