@@ -349,7 +349,9 @@ td{padding:4.5px 7px;border-bottom:1px solid var(--line)}
 .wl-pair-label{display:flex;align-items:center;gap:3px}
 .wl-grip{display:inline-grid;place-content:center;height:16px;width:15px;border:0;background:none;color:var(--muted);padding:0;line-height:1;font-size:14px;cursor:grab;touch-action:none}
 .wl-grip:is(:hover,:focus-visible){color:var(--accent)}
-.wl-grip:active,.wl-dragging .wl-grip{cursor:grabbing}
+.wl-grip:active,.wl-table .wl-dragging,.wl-dragging .wl-grip{cursor:grabbing}
+.wl-table .pair-row:has(.wl-grip){user-select:none}
+.wl-table .pair-row:has(.wl-grip):not(.wl-dragging) .wl-pair-code{cursor:grab}
 .wl-table .wl-dragging{opacity:.6}
 .wl-table .wl-drop-before td{box-shadow:inset 0 2px var(--accent)}
 .wl-table .wl-drop-after td{box-shadow:inset 0 -2px var(--accent)}
@@ -11412,7 +11414,7 @@ const DEF_STATE = {
     { id:'fl_forex', name:'FOREX', pairs:['EURUSD','USDTRY','EURTRY','GBPUSD','USDJPY'] }
   ],
   favTfs: ['5d','30d','4s','1G','1H'], customTfs: [], hiddenTfs: [], binanceSymbols: [], binanceContracts: {},
-  wlCols: watchDefaultColumns, wlColumnOrder: watchColumnIds, watchActiveId:null, watchMarketExtras:{}, watchSections:{}, watchMetricPeriods:{}, watchLayoutVersion:2,
+  wlCols: watchDefaultColumns, wlColumnOrder: watchColumnIds, watchActiveId:null, watchMarketExtras:{}, watchMarketOrder:{}, watchSections:{}, watchMetricPeriods:{}, watchLayoutVersion:2,
   wlSort: {},
   draw: {}, drawWorkspace: '', drawWorkspaces: {}, mainWorkspace: null, alarms: [], alarmHistory: [], alarmHistoryClearedAt: 0, alarmDefaults: {}, alarmTemplates: [], sigLogs: [], journal: [], journalSize: 1000, avwap3xgRisk: null, avwap3xgMobileRisk: null, avwap3xgRun: null, journalIndicator: '', pine: [], lib: { fav: [], user: [], act: [], edits: {}, deleted: [], group: 'gostergeler' },
   profile: { name:'PusulaChart Trader', email:'' }, compareSymbols: [],
@@ -26703,6 +26705,7 @@ async function chooseMarketGroup(view,i){
   if(view!==marketView||view.index!==i)return;
   view.basePairs=Array.from(new Set(entries.map(m=>(BYS[m.s]||regSym(m)).s))).sort();
   view.groupKey=JSON.stringify([view.market,view.kind,label]);
+  view.id='market_'+encodeURIComponent(view.groupKey);
   const add=marketRow.querySelector('[data-market-add]');
   if(add)add.disabled=false;
   marketPage(0);
@@ -26711,7 +26714,14 @@ async function chooseMarketGroup(view,i){
 function marketPage(page){
   const view=marketView, pages=$('#wlPages');
   const extras=state.watchMarketExtras?.[view.groupKey];
-  view.all=[...new Set([...view.basePairs,...(Array.isArray(extras)?extras.filter(s=>typeof s==='string'&&resolveSym(s)):[])])];
+  const available=new Set(view.basePairs);
+  if(Array.isArray(extras))for(const sym of extras){
+    if(typeof sym==='string' && resolveSym(sym))available.add(sym);
+  }
+  // Only current symbols participate. New listings follow the saved order.
+  const saved=state.watchMarketOrder?.[view.groupKey];
+  const ordered=Array.isArray(saved)?saved.filter(sym=>available.delete(sym)):[];
+  view.all=ordered.concat([...available]);
   const count=Math.ceil(view.all.length/MAX_FAVORITE_PAIRS);
   page=Math.max(0,Math.min(page,count-1));
   view.page=page;
@@ -27290,9 +27300,14 @@ function editMarketExtra(market,remove=false){
   if(view.basePairs.includes(symbol)||(!remove&&view.all.includes(symbol))){
     watchFeedback(symbol+' zaten listede.');return;
   }
-  const extras=view.all.slice(view.basePairs.length).filter(s=>s!==symbol);
+  const base=new Set(view.basePairs);
+  const extras=view.all.filter(s=>!base.has(s)&&s!==symbol);
   if(!remove)extras.push(symbol);
-  if(!saveWatchMutation({watchMarketExtras:{...state.watchMarketExtras,[key]:extras}},market))return;
+  const patch={watchMarketExtras:{...state.watchMarketExtras,[key]:extras}};
+  if(state.watchMarketOrder?.[key]){
+    patch.watchMarketOrder={...state.watchMarketOrder,[key]:view.all.filter(s=>s!==symbol)};
+  }
+  if(!saveWatchMutation(patch,market))return;
   wlCloseDD();
   marketPage(remove?view.page:Math.floor((view.basePairs.length+extras.length-1)/MAX_FAVORITE_PAIRS));
   watchFeedback(symbol+(remove?' listeden çıkarıldı.':' listeye eklendi.'));
@@ -27756,6 +27771,7 @@ function renderWatchlist() {
   if ($('#sideTitle-watch').textContent!==title) $('#sideTitle-watch').textContent=title;
   updateWatchMarkets(active);
   const cols = state.wlColumnOrder.filter(id=>state.wlCols.includes(id)).map(id=>watchColumnById.get(id));
+  const canReorder=!accountWorkspace.viewer();
   const filt = marketView?'all':$('#wlSigFilter').value;
   let html = '';
   for (const fl of marketView?[marketView]:state.favLists) {
@@ -27793,7 +27809,7 @@ function renderWatchlist() {
         if (c.id === 'sym') {
           const disp=esc(sObj.src==='bna'?(sObj.display||sObj.s):sObj.s);
           const change=getWlVal(sObj.s,'pct');
-          const grip = !marketView && pairs.length>1 ? `<button type="button" class="wl-grip"
+          const grip = canReorder && pairs.length>1 ? `<button type="button" class="wl-grip"
             title="Sürükleyin veya yukarı/aşağı ok tuşlarını kullanın"
             aria-label="${esc(sObj.s)} sırasını değiştir"><span aria-hidden="true">⠿</span></button>` : '';
           html += `<td class="sym-td"><span class="wl-pair-label">${grip}<i class="wl-bar ${change==null?'':change>=0?'up':'down'}" aria-hidden="true"></i><span class="wl-pair-code" tabindex="0">${disp}</span>${isCur?'<span class="wl-current-mark" title="Grafikte açık" role="img" aria-label="Grafikte açık"></span>':''}</span></td>`;
@@ -28160,7 +28176,9 @@ function watchRowsFor(listId) {
 }
 
 function moveWatchPair(listId, order, pair, anchor, after) {
-  const list = state.favLists.find(item=>item.id===listId);
+  if(accountWorkspace.viewer())return false;
+  const view=marketView?.id===listId && marketView.groupKey ? marketView : null;
+  const list=view||state.favLists.find(item=>item.id===listId);
   const current = list?.pairs;
   if (!current || pair===anchor || !order.includes(pair) || !order.includes(anchor)) return false;
   const visible = new Set(order);
@@ -28170,14 +28188,26 @@ function moveWatchPair(listId, order, pair, anchor, after) {
   reordered.splice(reordered.indexOf(anchor)+Number(after),0,pair);
   if (order.every((sym,i)=>sym===reordered[i])) return false;
   let index=0;
-  list.pairs=current.map(sym=>visible.has(sym)?reordered[index++]:sym);
+  const next=current.map(sym=>visible.has(sym)?reordered[index++]:sym);
+  const previousOrder=state.watchMarketOrder;
+  if(view){
+    // Replace only this page, including when a column sort changed the displayed order.
+    const all=view.all.slice();
+    all.splice(view.page*MAX_FAVORITE_PAIRS,current.length,...next);
+    state.watchMarketOrder={...previousOrder,[view.groupKey]:all};
+  }else list.pairs=next;
   const sort=state.wlSort[listId];
   delete state.wlSort[listId];
   if (!saveState()) {
+    state.watchMarketOrder=previousOrder;
     list.pairs=current;
     if (sort) state.wlSort[listId]=sort;
-    toast('Yeni izleme listesi sırası kaydedilemedi.');
+    watchFeedback('Yeni izleme listesi sırası kaydedilemedi.');
     return false;
+  }
+  if(view){
+    view.all=state.watchMarketOrder[view.groupKey];
+    view.pairs=next;
   }
   return true;
 }
@@ -28185,7 +28215,8 @@ function moveWatchPair(listId, order, pair, anchor, after) {
 function markWatchDrop(drag,row) {
   const target=row!==drag.row ? row : null;
   const bounds=target?.getBoundingClientRect();
-  const after=Boolean(bounds && drag.y>=bounds.top+bounds.height/2);
+  const offset=bounds && drag.y-bounds.top-bounds.height/2;
+  const after=Boolean(bounds && (target.tagName==='TR' && Math.abs(offset)<1 ? target.rowIndex>drag.row.rowIndex : offset>=0));
   if (drag.target===target && drag.after===after) return;
   drag.target?.classList.remove('wl-drop-before','wl-drop-after');
   drag.target=target;
@@ -28198,7 +28229,13 @@ function watchDragScrollDelta(container,drag) {
   return drag.y<rect.top+22 ? -8 : drag.y>rect.bottom-22 ? 8 : 0;
 }
 function positionWatchDrop(drag) {
-  const row=document.elementFromPoint(drag.x,drag.y)?.closest('[data-wlist]');
+  const hit=document.elementFromPoint(drag.x,drag.y);
+  let row=hit?.closest('[data-wlist]');
+  // Table border spacing leaves a narrow gap between adjacent rows.
+  if(!row && hit?.closest('.wl-table') && !hit.closest('th,td')){
+    row=document.elementFromPoint(drag.x,drag.y+2)?.closest('[data-wlist]') ||
+        document.elementFromPoint(drag.x,drag.y-2)?.closest('[data-wlist]');
+  }
   markWatchDrop(drag,row?.dataset.wlist===drag.listId ? row : null);
 }
 function scrollWatchDrag(drag) {
@@ -28224,23 +28261,27 @@ function finishWatchDrag(event, drop) {
   }
   wlDrag=null;
   if (drag.frame) cancelAnimationFrame(drag.frame);
-  if (watchRows.hasPointerCapture?.(drag.pointer)) watchRows.releasePointerCapture(drag.pointer);
+  if (drag.capture.hasPointerCapture?.(drag.pointer)) drag.capture.releasePointerCapture(drag.pointer);
   drag.row.classList.remove('wl-dragging');
   drag.target?.classList.remove('wl-drop-before','wl-drop-after');
   if (drop && drag.target) moveWatchPair(drag.listId,drag.order,drag.row.dataset.wpair,drag.target.dataset.wpair,drag.after);
-  if (drag.moved || drag.refresh) renderWatchlist();
+  if (drag.moved) renderWatchlist();
+  else if(drag.refresh)requestAnimationFrame(renderWatchlist);
 }
 
 watchRows.addEventListener('pointerdown',event=>{
+  if(event.button!==0 || wlDrag || !event.isPrimary)return;
+  const row=event.target.closest('[data-wlist]');
+  if(!row?.querySelector('.wl-grip'))return;
   const handle=event.target.closest('.wl-grip');
-  if (!handle || event.button!==0 || wlDrag) return;
-  const row=handle.closest('[data-wlist]'), listId=row.dataset.wlist;
-  const rows=watchRowsFor(listId);
-  if (rows.length<2) return;
-  event.preventDefault();
-  handle.focus({preventScroll:true});
-  wlDrag={pointer:event.pointerId,row,listId,order:rows.map(item=>item.dataset.wpair),y0:event.clientY};
-  watchRows.setPointerCapture?.(event.pointerId);
+  // Leave touch scrolling, row actions and ordinary mouse clicks intact.
+  if(!handle && (event.pointerType!=='mouse'||event.target.closest('button,a,input,select,[role=button]')))return;
+  const listId=row.dataset.wlist,rows=watchRowsFor(listId);
+  if(rows.length<2)return;
+  if(handle){event.preventDefault();handle.focus({preventScroll:true});}
+  const capture=handle||row;
+  wlDrag={pointer:event.pointerId,capture,row,listId,order:rows.map(item=>item.dataset.wpair),y0:event.clientY};
+  capture.setPointerCapture(event.pointerId);
 });
 watchRows.addEventListener('pointermove',event=>{
   const drag=wlDrag;
@@ -28255,6 +28296,13 @@ watchRows.addEventListener('pointermove',event=>{
 watchRows.addEventListener('pointerup',event=>finishWatchDrag(event,true));
 watchRows.addEventListener('pointercancel',event=>finishWatchDrag(event,false));
 watchRows.addEventListener('lostpointercapture',event=>finishWatchDrag(event,false));
+function cancelWatchDrag(){
+  if(wlDrag)finishWatchDrag({pointerId:wlDrag.pointer},false);
+}
+window.addEventListener('blur',cancelWatchDrag);
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape' && wlDrag){event.preventDefault();cancelWatchDrag();}
+});
 function moveWatchSection(listId, sectionIndex, offset) {
   const list=state.favLists.find(item=>item.id===listId);
   if (!list) return;
@@ -46426,7 +46474,7 @@ accountWorkspace.canApplyAutomatically(()=>!document.querySelector('dialog[open]
   && !document.activeElement?.matches('input,textarea,select,[contenteditable=true]'));
 // The existing graph and panels stay open while safe data changes are applied.
 const remoteChartFields=new Set(['favLists','favTfs','customTfs','hiddenTfs','wlHiddenLists','wlCols','wlColumnOrder','watchActiveId',
-  'watchMarketExtras','watchSections','watchMetricPeriods','watchLayoutVersion','wlSort','binanceSymbols','binanceContracts',
+  'watchMarketExtras','watchMarketOrder','watchSections','watchMetricPeriods','watchLayoutVersion','wlSort','binanceSymbols','binanceContracts',
   'draw','drawWorkspaces','savedDrawDef','drawTemplates','_noFillDefV1','journal','journalSize','avwap3xgRisk','avwap3xgMobileRisk','avwap3xgRun','journalIndicator','alarms','alarmHistory','alarmHistoryClearedAt',
   'alarmDefaults','alarmTemplates','sigLogs','czfMtfNotify','calPrefs','newsTr','newsPop','newsSourcesOff','wlEngOff','lib','pine']);
 accountWorkspace.setLiveAdapter({
@@ -46459,7 +46507,7 @@ accountWorkspace.setLiveAdapter({
     if (Object.hasOwn(fields,'alarms')) fields.alarms=[...fields.alarms,...state.alarms.filter(rule=>rule.sharedGroup)];
     if (Object.hasOwn(fields,'lib')) fields.lib={...DEF_STATE.lib,...fields.lib};
     Object.assign(state,fields);
-    if(marketView?.groupKey && 'watchMarketExtras' in fields)marketPage(marketView.page);
+    if(marketView?.groupKey && ('watchMarketExtras' in fields || 'watchMarketOrder' in fields))marketPage(marketView.page);
     if(Object.hasOwn(fields,'alarms'))syncWatchTradeStreams();
     if (Object.hasOwn(fields,'journal')) renderRadarOpenCounts();
     if ('avwap3xgRisk' in fields || ('avwap3xgMobileRisk' in fields && accountWorkspace.viewer())) window.pcRenderAvwap3xgRisk?.();

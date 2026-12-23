@@ -236,6 +236,31 @@ def test_side_workspaces(page):
 
 
 
+def drag_watch_pair(page, source, target, selector=".wl-pair-code", cancel=False):
+    rows = page.locator("#wlBody .pair-row")
+    before = rows.evaluate_all("rows => rows.map(row => row.dataset.wpair)")
+    rows.nth(source).locator(selector).hover()
+    # Read both locations together since live updates can replace the rows.
+    start, end = rows.evaluate_all("""(rows, [i, j, selector]) =>
+        [rows[i].querySelector(selector), rows[j]].map(el => {
+            const rect = el.getBoundingClientRect()
+            return [rect.left + rect.width / 2, rect.top + rect.height / 2]
+        })""", [source, target, selector])
+    page.mouse.move(*start)
+    page.mouse.down()
+    try:
+        page.mouse.move(*end, steps=6)
+        marker = ".wl-drop-after" if target > source else ".wl-drop-before"
+        expect(page.locator("#wlBody " + marker)).to_have_attribute("data-wpair", before[target])
+        if cancel:
+            page.keyboard.press("Escape")
+    finally:
+        page.mouse.up()
+    if not cancel:
+        before.insert(target, before.pop(source))
+    assert rows.evaluate_all("rows => rows.map(row => row.dataset.wpair)") == before
+
+
 def check_personal_favorites(page):
     menu = page.locator("#wlDD")
     favorites = page.locator("#wlFavorites")
@@ -282,21 +307,32 @@ def check_personal_favorites(page):
     choices.last.click()
     expect(rows).to_have_count(2)
     expect(rows.nth(1)).to_have_attribute("data-wsym", original[1])
+    selected = page.locator("#symq").input_value()
+    first_favorite = original[1]
+    drag_watch_pair(page, 0, 1)
+    expect(page.locator("#symq")).to_have_value(selected)
     page.locator('[data-watch-market="abd"]').click()
+    drag_watch_pair(page, 0, 2, cancel=True)
     page.locator("[data-market-add]").click()
     expect(menu.locator("#wlRefTarget")).to_have_value("")
     menu.locator('[data-watch-symbol="THYAO.IS"]').click()
     expect(rows).to_have_count(len(original)+1)
     expect(rows.last).to_have_attribute("data-wsym", "THYAO.IS")
+    drag_watch_pair(page, len(original), 0, ".wl-grip")
+    drag_watch_pair(page, 1, 3, "td.wl-price")
+    original.insert(2, original.pop(0))
+    page.locator("#wlCategories [data-group]").nth(1).click()
+    drag_watch_pair(page, 0, 1)
     page.reload()
     if not page.locator("#card-watch").is_visible():
         page.locator("#sideToggle").click()
     favorites.click()
     expect(choices).to_have_text(["Birinci", "İkinci"])
-    page.keyboard.press("Escape")
+    choices.last.click()
+    expect(rows.first).to_have_attribute("data-wsym", first_favorite)
     page.locator('[data-watch-market="abd"]').click()
-    expect(rows.last).to_have_attribute("data-wsym", "THYAO.IS")
-    rows.last.click(button="right")
+    expect(rows.first).to_have_attribute("data-wsym", "THYAO.IS")
+    rows.first.click(button="right")
     action("pair-remove-extra")
     assert rows.evaluate_all("rows => rows.map(row => row.dataset.wsym)") == original
 
