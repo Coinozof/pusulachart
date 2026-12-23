@@ -441,10 +441,19 @@ def alarm_profile_durable_restart(browser, devices):
     phone.locator('#tvaSaveBtn').click()
     phone.wait_for_function("workspaceTest.state.alarms.some(a=>a.id==='al_durable'&&a.name==='After offline edit')")
     assert phone.evaluate("""() => Object.keys(localStorage).some(k=>k.startsWith('pusula.account.pending-settings.v1.')&&localStorage.getItem(k).includes('After offline edit'))""")
-    # Abruptly lose the tab-only workspace cache while retaining the authenticated browser.
-    phone.evaluate("sessionStorage.removeItem('pusula_account_workspace_v1')")
-    phone.context.set_offline(False)
-    phone.reload(wait_until="domcontentloaded")
+    # Close the offline page before network is restored, so no late sync can save it.
+    # Reuse only the test account's session token, not the tab workspace cache.
+    session=phone.evaluate("sessionStorage.getItem('pusula_account_session_v1')")
+    ctx=phone.context
+    phone.close()
+    ctx.set_offline(False)
+    phone=ctx.new_page()
+    phone.set_default_timeout(15000)
+    phone.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
+    phone.route_web_socket("**/*",lambda ws:None)
+    instrument_chart(phone)
+    phone.add_init_script("sessionStorage.setItem('pusula_account_session_v1',"+json.dumps(session)+")")
+    phone.goto(URL,wait_until="domcontentloaded")
     phone.wait_for_function("accountWorkspace.signedWorkspace() && workspaceTest.state.alarms.some(a=>a.id==='al_durable'&&a.name==='After offline edit')",timeout=30000)
     phone.wait_for_function("!accountWorkspace.dirty()",timeout=30000)
     assert phone.evaluate("workspaceTest.state.alarms.find(a=>a.id==='al_durable').val1")==51000

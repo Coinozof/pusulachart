@@ -46738,6 +46738,8 @@ const pendingSharedAlarmKey='pusula.push.pending-alarm-save.v1';
 let promotingBackground=false;
 async function promoteBackgroundAlarms(){
   if(promotingBackground||!pushToken||!pushChannels.push||readSharedAlarmDraft()||!pushConfig?.serverRevCzfAlarms)return;
+  // Do not create two isolated groups automatically from the same profile on phone and desktop.
+  if(!sharedGroup&&alarmDeviceKind()!=='phone')return;
   const changes=[];
   for(const a of state.alarms){
     if(a.sharedGroup||a.serverOptOut||a.status!=='active'||a.notify?.hook||a.expiresAt&&!a.openEnded&&a.expiresAt<=Date.now())continue;
