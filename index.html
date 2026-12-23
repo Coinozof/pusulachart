@@ -1729,7 +1729,7 @@ body.sc-col-resizing,body.sc-col-resizing *{cursor:col-resize!important;user-sel
 .wl-ref-newlist-btn{width:100%;height:26px;border:1px dashed color-mix(in srgb,var(--accent) 55%,var(--line));border-radius:6px;background:color-mix(in srgb,var(--accent) 8%,transparent);color:var(--accent);font:700 11px/1 var(--font);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px}
 .wl-ref-newlist-btn:hover{background:color-mix(in srgb,var(--accent) 16%,transparent)}
 .wl-ref-newlist-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px}
-.wl-ref-newlist-form[hidden]{display:none!important}
+.wl-ref-newlist[hidden],.wl-ref-newlist-form[hidden]{display:none!important}
 #wlRefTarget.pc-blink-2{animation:pcPulseBlink2 1.2s ease-in-out 2;border-color:var(--accent)!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 35%,transparent)}
 .sc-nm-ai-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:6px;border:1px solid rgba(139,92,246,.4);background:rgba(139,92,246,.1);font:650 11px/1.2 var(--font);color:var(--fg);cursor:pointer}
 .sc-nm-ai-row input{accent-color:#7c3aed;width:14px;height:14px;margin:0}
@@ -2958,6 +2958,9 @@ canvas{image-rendering:auto}
 #card-watch .wl-table{width:100%;min-width:max-content;border-collapse:separate;border-spacing:0 2px}
 #card-watch .wl-table th{position:sticky;top:0;z-index:2;background:var(--panel);font:650 10px var(--font);color:var(--muted);padding:2px 5px 4px;border-bottom:1px solid var(--line)}
 #card-watch .wl-table th.sym-th:first-child{z-index:5}
+#card-watch .wl-header-add{display:inline-grid;place-items:center;vertical-align:middle;width:20px;height:18px;margin:-4px 0 -4px 3px;padding:0;border:none;border-radius:4px;background:transparent;color:var(--up);cursor:pointer}
+#card-watch .wl-header-add:is(:hover,:focus-visible){background:var(--sel);color:var(--fg)}
+#card-watch .wl-header-add:focus-visible{outline:1px solid currentColor}
 #card-watch .wl-table .pair-row{--wl-row:color-mix(in srgb,var(--fg) 5.5%,var(--bg));position:relative;color:var(--fg)}
 #card-watch .wl-table .pair-row:hover{--wl-row:color-mix(in srgb,var(--fg) 10%,var(--bg))}
 #card-watch .wl-table .pair-row.cur{--wl-row:color-mix(in srgb,var(--accent) 18%,var(--bg))}
@@ -27293,8 +27296,13 @@ function watchRefreshMenu(focus=false) {
   positionWatchOverlay();
   if (focus) $('#wlRefName')?.focus();
 }
-// Only store additions. A refreshed market catalogue still supplies every built-in row.
-function editMarketExtra(market,remove=false){
+// Quick additions return the target list to manual order so the new row is last.
+function watchAppendSort(id){
+  const wlSort={...state.wlSort};
+  delete wlSort[id];
+  return wlSort;
+}
+function editMarketExtra(market,remove=false,quick=false){
   const view=marketView, key=view?.groupKey;
   if(!key||!market||accountWorkspace.viewer())return;
   const symbol=market.s;
@@ -27305,6 +27313,7 @@ function editMarketExtra(market,remove=false){
   const extras=view.all.filter(s=>!base.has(s)&&s!==symbol);
   if(!remove)extras.push(symbol);
   const patch={watchMarketExtras:{...state.watchMarketExtras,[key]:extras}};
+  if(quick)patch.wlSort=watchAppendSort(view.id);
   if(state.watchMarketOrder?.[key]){
     patch.watchMarketOrder={...state.watchMarketOrder,[key]:view.all.filter(s=>s!==symbol)};
   }
@@ -27315,17 +27324,27 @@ function editMarketExtra(market,remove=false){
   if(!remove)watchRowsFor(view.id).find(row=>row.dataset.wsym===symbol)?.scrollIntoView({block:'nearest'});
 }
 function watchAddPair(market) {
-  if(accountWorkspace.viewer())return;
-  if($('#wlRefTarget')?.value===''){editMarketExtra(market);return;}
-  const list=state.favLists.find(entry=>entry.id===$('#wlRefTarget')?.value);
-  if (!list || !market) return;
-  if (list.pairs.includes(market.s)) { toast(market.s+' zaten listede.'); return; }
-  if (list.pairs.length>=MAX_FAVORITE_PAIRS) { toast('Bir listede en fazla '+MAX_FAVORITE_PAIRS+' parite olabilir.'); return; }
+  const target=$('#wlRefTarget'), quick=target?.dataset.quickList;
+  if(accountWorkspace.viewer()||!market||!target)return;
+  if(quick && quick!==(marketView?.id||target.value)){wlCloseDD();return;}
+  if(target.value===''){editMarketExtra(market,false,Boolean(quick));return;}
+  const list=state.favLists.find(entry=>entry.id===target.value);
+  if(!list)return;
+  if(list.pairs.includes(market.s)){watchFeedback(market.s+' zaten listede.');return;}
+  if(list.pairs.length>=MAX_FAVORITE_PAIRS){watchFeedback('Bir listede en fazla '+MAX_FAVORITE_PAIRS+' parite olabilir.');return;}
+  const patch=quick ? {wlSort:watchAppendSort(list.id)} : {
+    watchActiveId:list.id,wlHiddenLists:state.wlHiddenLists.filter(id=>id!==list.id)
+  };
+  list.pairs.push(market.s);
+  if(!saveWatchMutation(patch,market)){list.pairs.pop();return;}
   stopMarketView();
-  list.pairs.push(rememberSelectedMarket(market).s);
-  state.watchActiveId=list.id;
-  state.wlHiddenLists=state.wlHiddenLists.filter(id=>id!==list.id);
-  saveState(); renderFavBar(); renderWatchlist(); refreshWlMetrics();
+  if(quick){wlCloseDD();$('#wlSigFilter').value='all';}
+  renderFavBar();renderWatchlist();refreshWlMetrics();
+  if(quick){
+    watchFeedback(market.s+' listeye eklendi.');
+    watchRowsFor(list.id).find(row=>row.dataset.wpair===market.s)?.scrollIntoView({block:'nearest'});
+    return;
+  }
   watchSymbolPicker?.clear();
   const search=$('#wlRefSearch');
   if (search) { search.value=''; search.focus(); }
@@ -27778,10 +27797,15 @@ function renderWatchlist() {
   for (const fl of marketView?[marketView]:state.favLists) {
     if (active ? fl!==active : state.wlHiddenLists.includes(fl.id)) continue;
     const sort = state.wlSort[fl.id];
+    const add=canReorder && (!marketView || marketView.groupKey)
+      ? `<button type="button" class="wl-header-add" data-add-to-list="${esc(fl.id)}" aria-controls="wlDD"
+          aria-label="${esc(fl.name)} listesine parite ekle" title="Liste sonuna parite ekle">
+          <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>`
+      : '';
     html += '<tr>';
     for (const c of cols) {
       const isS = sort && sort.col === c.id, arr = isS ? (sort.dir===-1?' ▼':' ▲') : '';
-      if (c.id === 'sym') html += `<th class="sym-th" data-wsort="${fl.id}" data-wcol="${c.id}" data-wtip="${c.id}">${active?c.lbl:esc(fl.name)}${arr}</th>`;
+      if (c.id === 'sym') html += `<th class="sym-th" data-wsort="${fl.id}" data-wcol="${c.id}" data-wtip="${c.id}">${active?c.lbl:esc(fl.name)}${add}${arr}</th>`;
       else html += `<th class="${c.id==='sig'?'':'tr'}" data-wsort="${fl.id}" data-wcol="${c.id}" data-wtip="${c.id}" style="${isS?'color:var(--accent)':''}">${c.lbl}${arr}</th>`;
     }
     html += '</tr>';
@@ -28356,6 +28380,20 @@ watchRows.addEventListener('keydown',event=>{
 });
 
 watchRows.addEventListener('click', (e) => {
+  const add=e.target.closest('[data-add-to-list]');
+  if(add){
+    e.stopPropagation();
+    if(accountWorkspace.viewer())return;
+    wlOpenDD('add',add);
+    const target=$('#wlRefTarget');
+    if(wlDDKind==='add' && target){
+      target.dataset.quickList=add.dataset.addToList;
+      target.value=marketView?'':add.dataset.addToList;
+      target.disabled=true;
+      wlDD.querySelector('.wl-ref-newlist').hidden=true;
+    }
+    return;
+  }
   if (e.target.closest('.wl-grip,[data-section-handle]')) return;
   const section=e.target.closest('[data-remove-watch-section]');
   if (section) {
@@ -28401,6 +28439,7 @@ watchRows.addEventListener('click', (e) => {
   const tip = $('#wlTip'), tb = $('#wlBody');
   const hide = () => tip.classList.add('hidden');
   tb.addEventListener('mouseover', (e) => {
+    if(e.target.closest('[data-add-to-list]')){hide();return;}
     const th = e.target.closest('th[data-wtip]'); if (!th) { hide(); return; }
     const def = WL_COLS.find(x => x.id === th.dataset.wtip); if (!def) return;
     $('#wlTipT').textContent = def.lbl; $('#wlTipD').textContent = def.desc;
