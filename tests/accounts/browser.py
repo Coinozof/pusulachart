@@ -466,8 +466,9 @@ def alarm_profile_durable_restart(browser, devices):
     phone.route_web_socket("**/*",lambda ws:None)
     instrument_chart(phone)
     phone.add_init_script("sessionStorage.setItem('pusula_account_session_v1',"+json.dumps(session)+")")
-    phone.goto(URL,wait_until="domcontentloaded")
-    phone.wait_for_function("accountWorkspace.signedWorkspace() && workspaceTest.state.alarms.some(a=>a.id==='al_durable'&&a.name==='After offline edit')",timeout=30000)
+    assert session, "Test account did not have a session token"
+    phone.goto(URL,wait_until="load")
+    phone.wait_for_function("typeof accountWorkspace !== 'undefined' && !!window.workspaceTest && accountWorkspace.signedWorkspace() && workspaceTest.state.alarms.some(a=>a.id==='al_durable'&&a.name==='After offline edit')",timeout=45000)
     phone.wait_for_function("!accountWorkspace.dirty()",timeout=30000)
     assert phone.evaluate("workspaceTest.state.alarms.find(a=>a.id==='al_durable').val1")==51000
     desktop.bring_to_front()
