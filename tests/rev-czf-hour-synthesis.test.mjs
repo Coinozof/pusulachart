@@ -4,7 +4,7 @@ const item=cx.PINE_CATALOG.find(x=>x.id==='p_czf_liq_next'),H=3600000;
 const keys=['1 Saat · Seçici ikinci dönüş onayı','1 Saat · Anlamlı dönüş yapısı','1 Saat · Tamamlanmış dip/tepe teyidi','1 Saat · Hareket gücü teyidi (seçici)','1 Saat · Bozulan dönüşü yeniden izle'];
 const read=f=>JSON.parse(fs.readFileSync(new URL(f,import.meta.url),'utf8')).map(([t,o,h,l,c,v])=>({t,o,h,l,c,v,closeTime:t+H,confirmed:true}));
 const bars=read('./rev-czf-btc-1h-aug-dec.json'),old=read('./rev-czf-btc-1h-2025-aug-oct.json');
-const run=(b,inputs={},tf='60')=>{const r=cx.PusulaPine.run(item.code,b,{tf,sym:'BTCUSDT.P',compatV6:true,lastConfirmed:true,inputs});assert.equal(r.err,null);return r;};
+const run=(b,inputs={},tf='60')=>{const r=cx.PusulaPine.run(item.code,b,{tf,sym:'BTCUSDT.P',compatV6:true,lastConfirmed:true,inputs:{"RBB ana dönüş kuralı (34/8)":false,...inputs}});assert.equal(r.err,null);return r;};
 const sig=r=>Array.from(r.shapes.filter(x=>x.text==='LONG'||x.text==='SHORT'),s=>[s.i,s.text]);
 const at=(b,y,m,d,h)=>b.findIndex(x=>x.t===Date.UTC(y,m-1,d,h-3)),has=(s,i,d)=>s.some(x=>x[0]===i&&x[1]===d);
 const opts=n=>Object.fromEntries(keys.map((k,j)=>[k,j<n]));
