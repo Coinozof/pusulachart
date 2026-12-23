@@ -30778,7 +30778,7 @@ function indicatorAlarmHit(alarm,index,frame,symbol,rows,out) {
       const action=alarmDirection(condition.title) || alarmDirection(condition.message);
       let message=alarm.message || condition.message || condition.title;
       // A combined REV alert must identify the actual confirmed label, not the chosen menu label.
-      if (isRevSignalAlarm(alarm.src) && kind==='pine_sig' && tag==='either' && !message.includes('{{signal}}'))
+      if (kind==='pine_sig' && tag==='either' && isRevSignalAlarm(alarm.src) && !message.includes('{{signal}}'))
         message=(action==='buy'?'LONG':'SHORT')+' | '+message;
       return {overrideMsg:message,action};
     }
