@@ -29,7 +29,7 @@ function summarize(trades,from,to,size){
 }
 function mount(host,run){
  const details=document.createElement('div');details.className='radar-backtest-panel';details.hidden=true;
- details.innerHTML='<form class="radar-backtest-form"><label>Parite <input name="pair" class="sel" value="BTCUSDT" pattern="[A-Za-z0-9]{1,20}[Uu][Ss][Dd][Tt]" required maxlength="24"></label><label>Zaman <select name="frame" class="sel"></select></label><label>Başlangıç (UTC) <input name="start" class="sel" type="date" required></label><label>Bitiş (UTC, dahil) <input name="end" class="sel" type="date" required></label><label>İşlem başına USDT <input name="size" class="sel" type="number" value="100" min="1" max="1000000" step="any" required></label><button class="sc-ai-perf-btn" type="submit">Geçmiş Testi Çalıştır</button><button class="sc-ai-perf-btn" type="button" data-cancel hidden>İptal</button></form><small>Binance USDⓈ-M · Tek parite · Simülasyon; emir göndermez. Açık işlemler kapalı işlem kârına dahil değildir.</small><div role="status" aria-live="polite"></div><button class="sc-ai-perf-btn" type="button" data-radar-csv hidden>Backtest işlemlerini indir (CSV)</button><details hidden><summary>Kapalı işlemler</summary><div class="radar-backtest-trades"></div></details>';
+ details.innerHTML='<form class="radar-backtest-form"><label>Parite <input name="pair" class="sel" value="BTCUSDT" pattern="[A-Za-z0-9]{1,20}[Uu][Ss][Dd][Tt]" required maxlength="24"></label><label>Zaman <select name="frame" class="sel"></select></label><label>Başlangıç (UTC) <input name="start" class="sel" type="date" required></label><label>Bitiş (UTC, dahil) <input name="end" class="sel" type="date" required></label><label>İşlem başına USDT <input name="size" class="sel" type="number" value="100" min="1" max="1000000" step="any" required></label><button class="sc-ai-perf-btn" type="submit">Geçmiş Testi Çalıştır</button><button class="sc-ai-perf-btn" type="button" data-cancel hidden>İptal</button></form><small>Binance USDⓈ-M · Tek parite · Simülasyon; emir göndermez. Açık işlemler kapalı işlem kârına dahil değildir.</small><div role="status" aria-live="polite"></div><div data-pc-radar-analytics class="pc-analytics-chart" role="img" aria-label="Bot geçmiş test kâr zararı" hidden></div><button class="sc-ai-perf-btn" type="button" data-radar-csv hidden>Backtest işlemlerini indir (CSV)</button><details hidden><summary>Kapalı işlemler</summary><div class="radar-backtest-trades"></div></details>';
  const button=host.querySelector('.radar-bot-backtest'),form=details.querySelector('form'),status=details.querySelector('[role=status]'),trades=details.querySelector('details'),list=trades.lastElementChild;
  const exportReport=globalThis.PusulaRadarTradeExport?.reportButton(details);
  const today=Math.floor(Date.now()/DAY)*DAY,date=t=>new Date(t).toISOString().slice(0,10), fmt=n=>n.toLocaleString('tr-TR',{maximumFractionDigits:2,minimumFractionDigits:2});
@@ -57,6 +57,8 @@ function mount(host,run){
  form.addEventListener('submit',async e=>{
   e.preventDefault();if(controller)return;
   list.replaceChildren();trades.hidden=true;exportReport?.reset();
+  const chart=details.querySelector('[data-pc-radar-analytics]');
+  if(chart){globalThis.PusulaAnalytics?.destroy(chart);chart.hidden=true;}
   const pair=form.elements.pair.value.trim().toUpperCase(),from=Date.parse(form.elements.start.value+'T00:00:00Z'),to=Date.parse(form.elements.end.value+'T00:00:00Z')+DAY,
    size=Number(form.elements.size.value),frame=form.elements.frame.value,step=frames[frame];
   if(!/^[A-Z0-9]{1,20}USDT$/.test(pair)||!(to>from&&to<=today&&to-from<=370*DAY&&size>=1&&size<=1000000&&step)){status.textContent='Geçerli parite, tutar ve en fazla 370 tamamlanmış gün seç.';return;}
@@ -71,6 +73,7 @@ function mount(host,run){
     const div=document.createElement('div');div.textContent=(t.side==='LONG'?'Long':'Short')+' · '+new Date(t.entryTime).toISOString().slice(0,16).replace('T',' ')+' UTC · '+String(t.entry)+' → '+String(t.exit)+' · '+fmt(t.net)+' USDT'+(t.reason?' · '+t.reason:'');list.append(div);
    }
    trades.hidden=!n;
+   if(chart&&n){chart.hidden=false;globalThis.PusulaAnalytics?.mount(chart,{kind:'performance',rows:out.rows,unit:'USDT',timezone:'UTC'});}
    exportReport?.show(out.rows,{bot:host.dataset.radarBot,pair,frame,from:date(from),to:date(to-DAY)});
   }catch(e){status.textContent=controller.signal.aborted?'Backtest iptal edildi.':(e?.message||'Binance vadeli verisi alınamadı.');}
   finally{controller=null;submit.disabled=false;cancel.hidden=true;}
