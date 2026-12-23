@@ -111,8 +111,68 @@ def check(browser,width):
     page.close()
     print(f"Liquid Glass neutral canvas and theme switching verified {width}px",flush=True)
 
+
+def check_new_finishes(browser,width):
+    page=browser.new_page(viewport={"width":width,"height":850},is_mobile=width<768,has_touch=width<768,locale="tr-TR",service_workers="block")
+    page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
+    page.route("https://fapi.binance.com/fapi/v1/klines?**",lambda r:r.fulfill(json=bars,headers={"access-control-allow-origin":"*"}))
+    page.route_web_socket("**/*",lambda ws:None)
+    page.goto(URL)
+    html=page.locator("html")
+    chart=page.locator("#cv")
+    expect(chart).to_be_visible()
+    initial=chart.bounding_box()
+    def open_themes():
+        if width<768:
+            page.locator('#pcMobSettingsBtn').click()
+            page.locator('[data-mobile-themes]').click()
+        else:
+            page.locator('#studioProfile').click()
+            page.locator('[data-pqm=profileSettings]').click()
+            page.locator('[data-cstab=themes]').click()
+        expect(page.locator('#chartSetModal')).to_be_visible()
+    def css(var): return html.evaluate("(e,v)=>getComputedStyle(e).getPropertyValue(v).trim()",var)
+    open_themes()
+    for ident,name,finish,chart_color in (('neo-white','Neumorfik Beyaz','neo','#F2F3F5'),('neo-black','Neumorfik Siyah','neo','#14161A'),('crystal-glass','Kristal Cam','crystal','#F4F2EE')):
+        card=page.get_by_role('button',name=name,exact=True)
+        expect(card).to_have_count(1)
+        card.click()
+        expect(card).to_have_attribute('aria-pressed','true')
+        expect(html).to_have_attribute('data-theme',ident)
+        expect(html).to_have_attribute('data-pc-finish',finish)
+        assert css('--chart').lower()==chart_color.lower()
+        assert page.locator('#csScroller').evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+        assert page.locator('#chartSetModal').evaluate('e=>getComputedStyle(e).boxShadow')!='none'
+        assert page.locator('#chartViewport').evaluate('e=>getComputedStyle(e).backdropFilter')=='none'
+        # All existing designer fields including the top control colors remain available.
+        for field in ('outer','button','highlight','activeBg','inner','text','up','down'):
+            expect(page.locator('[data-studio-color="'+field+'"]')).to_have_count(1)
+        page.locator('[data-studio-color=button]').fill('#4b5c6d')
+        assert css('--btn-bg')=='#4b5c6d'
+        page.locator('[data-studio-color=activeBg]').fill('#23674b')
+        assert css('--active-button')=='#23674b'
+        page.locator('[data-studio-color=inner]').fill('#e8e9e7')
+        assert css('--chart')=='#e8e9e7'
+        page.locator('#chartSetDone').click()
+        assert chart.bounding_box()==initial
+        page.reload()
+        expect(html).to_have_attribute('data-theme',ident)
+        expect(html).to_have_attribute('data-pc-finish',finish)
+        assert css('--btn-bg')=='#4b5c6d' and css('--chart')=='#e8e9e7'
+        assert css('--active-button')=='#23674b'
+        if os.getenv('CAM_CAPTURE_DIR'):
+            page.screenshot(path=os.path.join(os.environ['CAM_CAPTURE_DIR'],f'{ident}-{width}.png'))
+        open_themes()
+    page.get_by_role('button',name='Tam Siyah',exact=True).click()
+    expect(html).to_have_attribute('data-pc-neutral','black')
+    assert html.get_attribute('data-pc-finish') is None
+    page.locator('#chartSetDone').click()
+    page.close()
+    print(f'PASS three tactile finishes: existing menu, editable colors, reload, layout and rollback {width}px',flush=True)
+
 if __name__=="__main__":
     with sync_playwright() as p:
         browser=p.chromium.launch(executable_path=os.getenv("CHROMIUM") or None,args=["--no-sandbox"])
         for width in (1366,390):
             check(browser,width)
+            check_new_finishes(browser,width)
