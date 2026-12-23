@@ -1,14 +1,14 @@
 import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';import test from 'node:test';
 const H=3600000,cx=vm.createContext({performance,setTimeout}),h=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');vm.runInContext(h.match(/<script id="pineEngineSource">([\s\S]*?)<\/script>/)[1],cx);
-const src=cx.PINE_CATALOG.find(x=>x.id==='p_czf_liq_next').code,start=src.indexOf('// Ana dönüş kuralı:'),end=src.indexOf('plotshape(longSignal,');const code='//@version=6\nindicator("RBB fixture")\nbool longSignal = false\nbool shortSignal = false\n'+src.slice(start,end)+'\nplot(rbbMainLong?1:0,title="RL")\nplot(rbbMainShort?1:0,title="RS")';
+const src=cx.PINE_CATALOG.find(x=>x.id==='p_czf_liq_next').code,start=src.indexOf('// Ana dönüş kuralı:'),end=src.indexOf('plotshape(longSignal,');const code='//@version=6\nindicator("REV-CZF")\nbool longSignal = false\nbool shortSignal = false\n'+src.slice(start,end)+'\nplot(rbbMainLong?1:0,title="RL")\nplot(rbbMainShort?1:0,title="RS")';
 const run=(a,mirror=false,lastConfirmed=true)=>{const b=a.map(([o,h,l,c],i)=>({t:Date.UTC(2026,0,1)+i*H,o:mirror?200-o:o,h:mirror?200-l:h,l:mirror?200-h:l,c:mirror?200-c:c,v:100,confirmed:i!==a.length-1||lastConfirmed,closeTime:Date.UTC(2026,0,1)+(i+1)*H}));const r=cx.PusulaPine.run(code,b,{tf:'60',sym:'BTCUSDT.P',compatV6:true,lastConfirmed});assert.equal(r.err,null);return r.plots.find(p=>p.title===(mirror?'RL':'RS')).v.flatMap((v,i)=>v===1?[i]:[])};
 const flat=()=>[105,106,104,105];const seed=()=>{let a=Array.from({length:42},flat);a[10]=[100,120,95,103];a[25]=[104,110,103,107];a.push([105,106,100,101]);return a};const breach=[101,121,101,119],close=[119,119,98,99],wick=[119,119,98,101],wait=[115,119,107,115];
-test('34-bar extrema, mirrored eight-bar boundary, strict close, confirmed bars and uninterrupted runs',()=>{for(const m of [false,true]){
+test('34-bar extrema, mirrored twelve-bar boundary, strict close, confirmed bars and uninterrupted runs',()=>{for(const m of [false,true]){
  let a=seed();a.push(breach,close);assert.deepEqual(Array.from(run(a,m)),[44]);
  a=seed();a.push([101,115,101,114],close);assert.deepEqual(Array.from(run(a,m)),[],'break latest swing but not 34 extreme');
- a=seed();a.push(breach,wick,...Array.from({length:6},()=>wait),close);assert.deepEqual(Array.from(run(a,m)),[51],'8th candle inclusive; wick not signal');
- a=seed();a.push(breach,...Array.from({length:8},()=>wait),close);assert.deepEqual(Array.from(run(a,m)),[],'9th expired');
- a=seed();a.push(breach,[119,125,117,124],...Array.from({length:7},()=>wait),close);assert.deepEqual(Array.from(run(a,m)),[52],'new extreme inside run resets clock');
+ a=seed();a.push(breach,wick,...Array.from({length:10},()=>wait),close);assert.deepEqual(Array.from(run(a,m)),[55],'12th candle inclusive; wick not signal');
+ a=seed();a.push(breach,...Array.from({length:12},()=>wait),close);assert.deepEqual(Array.from(run(a,m)),[],'13th expired');
+ a=seed();a.push(breach,[119,125,117,124],...Array.from({length:11},()=>wait),close);assert.deepEqual(Array.from(run(a,m)),[56],'new extreme inside run resets clock');
  a=seed();a.push(breach,close);assert.deepEqual(Array.from(run(a,m,false)),[],'unclosed confirmation');
  a=seed();a.push(flat(),breach,close);assert.deepEqual(Array.from(run(a,m)),[],'doji breaks run');
 }
@@ -30,7 +30,7 @@ test('same-bar opposite synthesis label and alert remain intact while the confir
     assert.equal(on.boxes.filter(x=>!x.d).length,2);
   }
 });
-test('opposite-color wick sweeps a stricter new extreme without invalidating active RBB, mirrored',()=>{for(const m of [false,true]){let a=seed();a.push(breach,[119,125,105,111],close);assert.deepEqual(Array.from(run(a,m)),[45]);a=seed();a.push(breach,[119,125,98,99],close);assert.deepEqual(Array.from(run(a,m)),[45]);a=seed();a.push(breach,[124,125,122,123],close);assert.deepEqual(Array.from(run(a,m)),[]);a=seed();a.push(breach,...Array.from({length:8},()=>wait),[119,125,105,111],close);assert.deepEqual(Array.from(run(a,m)),[]);}});
+test('opposite-color wick sweeps a stricter new extreme without invalidating active RBB, mirrored',()=>{for(const m of [false,true]){let a=seed();a.push(breach,[119,125,105,111],close);assert.deepEqual(Array.from(run(a,m)),[45]);a=seed();a.push(breach,[119,125,98,99],close);assert.deepEqual(Array.from(run(a,m)),[45]);a=seed();a.push(breach,[124,125,122,123],close);assert.deepEqual(Array.from(run(a,m)),[]);a=seed();a.push(breach,...Array.from({length:12},()=>wait),[119,125,105,111],close);assert.deepEqual(Array.from(run(a,m)),[]);}});
 
 test('BTCUSDT 30m 18 Dec: last green wick preserves 16:00 candidate, 17:30 RBB confirms without duplicate',()=>{
   const x=JSON.parse(fs.readFileSync(new URL('./czf-btc-30m-dec20.json',import.meta.url),'utf8'));
@@ -45,3 +45,5 @@ test('BTCUSDT 30m 18 Dec: last green wick preserves 16:00 candidate, 17:30 RBB c
 
 test('overlap deletes exactly within 120 confirmed bars, but older overlapping history remains',()=>{for(const mirror of [false,true]){for(const [n,count] of [[117,2],[118,4]]){const a=seed();a.push(breach,close,...Array.from({length:n},flat),[108,109,103,104],[104,131,104,129],[129,129,102,102]);const z=runBoxes(a,mirror);assert.equal(z.length,count);if(n===118)assert.equal(z[0].left,42);}}});
 test('REV-CZF historical box opt-in avoids global 500 box eviction; other indicators unchanged',()=>{const b=Array.from({length:510},(_,i)=>({t:Date.UTC(2026,0,1)+i*H,o:100,h:102,l:99,c:101,v:100,confirmed:true,closeTime:Date.UTC(2026,0,1)+(i+1)*H}));const code=(title,flag)=>'//@version=6\nindicator("'+title+'",overlay=true,pc_keep_rbb_history='+flag+')\nbox.new(bar_index,high,bar_index+1,low)';for(const [title,flag,count] of [['REV-CZF','true',510],['REV-CZF','false',500],['Other','true',500]]){const r=cx.PusulaPine.run(code(title,flag),b,{tf:'60',sym:'BTCUSDT.P',compatV6:true,lastConfirmed:true});assert.equal(r.err,null);assert.equal(r.boxes.filter(z=>!z.d).length,count);}});
+
+test('34/12 toggle retains historical input key, and the visible label shows new interval',()=>{const a=seed();a.push(breach,close);const b=a.map(([o,h,l,c],i)=>({t:Date.UTC(2026,0,1)+i*H,o,h,l,c,v:100,confirmed:true,closeTime:Date.UTC(2026,0,1)+(i+1)*H}));const r=cx.PusulaPine.run(src,b,{tf:'60',sym:'BTCUSDT.P',compatV6:true,lastConfirmed:true,inputs:{'RBB ana dönüş kuralı (34/8)':false}});assert.equal(r.err,null);const x=r.inputs.find(x=>x.title==='RBB ana dönüş kuralı (34/12)');assert.equal(x.key,'RBB ana dönüş kuralı (34/8)');assert.equal(r.boxes.filter(z=>!z.d).length,0);});
