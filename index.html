@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612231955">
+<meta name="pusula-release" content="202612232025">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -2859,7 +2859,10 @@ input.settings-color-swatch[type=color]:focus-visible,
 .reference-mobile-proxy{display:none!important}
 .ref-explore-list{display:grid;gap:5px;padding:8px}
 .ref-explore-list .btn{justify-content:flex-start;min-height:38px}
-#referenceMetrics{width:min(335px,calc(100vw - 20px))}
+#referenceMetrics{width:min(620px,calc(100vw - 20px))}
+.pc-analytics-chart{width:100%;height:220px;min-width:0;position:relative;color:var(--muted);font-size:11px;overflow:hidden;border:1px solid var(--line);border-radius:8px;background:var(--panel);margin:8px 0;box-sizing:border-box}
+.pc-analytics-chart[hidden]{display:none!important}.pc-analytics-title{font-size:11px;color:var(--muted);display:block;margin-top:8px}
+@media(max-width:600px){.pc-analytics-chart{height:190px}#referenceMetrics{width:min(100vw - 20px,620px)}}
 .studio-move .ref-setting-icon{width:13px;height:13px;vertical-align:middle}
 .ref-toolbar-detail h4{margin:4px 0 8px;font-size:13px}
 .app :is(.top,.tools,.workspace-rail,#mobDock,#scaleCorner) [data-tool-emphasis=contrast]{color:var(--bg);background:var(--fg)}
@@ -7711,7 +7714,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 </div>
 
 <dialog id="referenceExplore" class="mobile-bottom-sheet" aria-labelledby="referenceExploreTitle"><header class="mobile-bottom-head"><strong id="referenceExploreTitle">Keşfet</strong><button type="button" id="referenceExploreClose" aria-label="Kapat">×</button></header><div class="ref-explore-list"><button type="button" class="btn line" data-reference-action="#studioMetrics">Metrikler</button><button type="button" class="btn line" data-reference-action="#studioData">Veriler</button><button type="button" class="btn line" data-reference-action="#mobDock [data-mtab=news]">Haber ve takvim</button><button type="button" class="btn line" data-reference-action="#mobDock [data-dock=scan]">Piyasa radarı</button><button type="button" class="btn line" data-reference-action="#mobilePineBtn">Pine, strateji ve günlük</button><button type="button" class="btn line" data-reference-action="#studioAlerts">Alarmlar</button><button type="button" class="btn line" data-reference-action="#chartSetBtn">Ayarlar</button></div></dialog>
-<dialog id="referenceMetrics" class="modal workspace-dialog" aria-labelledby="referenceMetricsTitle"><header class="modal-hdr"><strong id="referenceMetricsTitle">Piyasa metrikleri</strong><button type="button" id="referenceMetricsClose" class="btn" aria-label="Kapat">×</button></header><div class="modal-body"><strong id="referenceMetricsSymbol"></strong><dl id="referenceMetricsRows"></dl></div></dialog>
+<dialog id="referenceMetrics" class="modal workspace-dialog" aria-labelledby="referenceMetricsTitle"><header class="modal-hdr"><strong id="referenceMetricsTitle">Piyasa metrikleri</strong><button type="button" id="referenceMetricsClose" class="btn" aria-label="Kapat">×</button></header><div class="modal-body"><strong id="referenceMetricsSymbol"></strong><dl id="referenceMetricsRows"></dl><small class="pc-analytics-title">Son 120 mum · kapanış ve hacim</small><div id="referenceMetricsChart" class="pc-analytics-chart" role="img" aria-label="Kapanış fiyatı ve mum hacmi"></div></div></dialog>
 <dialog id="mobileDrawMenu" class="mobile-bottom-sheet" data-keep-pop aria-labelledby="mobileDrawTitle"><header class="mobile-bottom-head"><button id="mobileDrawBack" type="button" aria-label="Çizim gruplarına dön" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button><h2 id="mobileDrawTitle">Çizim araçları</h2><button id="mobileDrawClose" type="button" aria-label="Çizim menüsünü kapat">×</button></header><div class="mobile-draw-body"><div id="mobileDrawGroups"></div><div id="mobileDrawContent" hidden></div></div></dialog><dialog id="mobilePineMenu" class="mobile-bottom-sheet" data-keep-pop aria-labelledby="mobilePineTitle"><header class="mobile-bottom-head"><h2 id="mobilePineTitle">Pine ve strateji</h2><button id="mobilePineClose" type="button" aria-label="Pine menüsünü kapat">×</button></header><div class="mobile-pine-body"><div class="mobile-card-set"><button class="mobile-card" type="button" data-mobile-pine="pine"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 6-5 6 5 6m8-12 5 6-5 6m-2-14-4 16"/></svg><span>Pine Script</span></button><button class="mobile-card" type="button" data-mobile-pine="strat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v15h16M7 15l4-4 3 2 5-6m-4 0h4v4"/></svg><span>Strateji backtest</span></button><button class="mobile-card" type="button" data-mobile-pine="journal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h12a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm2 0v16m3-12h5m-5 4h5"/></svg><span>İşlem günlüğü</span></button><button class="mobile-card" type="button" data-mobile-pine="position"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v15h16M7 15l4-4 3 2 5-6m-7-1h7v6"/></svg><span>İşlemler</span></button></div></div></dialog>
 <dialog id="paperTicket" class="modal workspace-dialog" aria-labelledby="paperTicketTitle">
   <form id="paperForm">
@@ -10769,9 +10772,10 @@ function* paintPineSteps(ctx,out,X){
 <script src="./binance-depth-heatmap.js?v=11"></script>
 <script src="./czf-rule-matrix.js?v=202612222013"></script>
 <script src="./czf-rule-builder.js?v=202612221926"></script>
-<script src="./czf-mtf-row.js?v=202612221926"></script>
+<script src="./czf-mtf-row.js?v=echarts1"></script>
 
-<script src="./radar-backtest.js?v=4"></script>
+<script src="./pusula-analytics.js?v=1"></script>
+<script src="./radar-backtest.js?v=5"></script>
 <script src="./avwap3x-universe.js?v=1"></script>
 <script>
 // Standalone HTML exports must still function if the companion script is absent.
@@ -20868,6 +20872,7 @@ $('#studioMetrics').onclick=()=>{
   $('#referenceMetricsSymbol').textContent=curSym.s+' · '+curTf.lbl;
   $('#referenceMetricsRows').innerHTML=rows.map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+esc(value)+'</dd></div>').join('');
   if (!referenceMetrics.open) referenceMetrics.showModal();
+  window.PusulaAnalytics?.mount($('#referenceMetricsChart'),{kind:'market',rows:bars,timezone:state.set.tz});
 };
 $('#referenceMetricsClose').onclick=()=>referenceMetrics.close();
 $('#referenceMobileChart').onclick=()=>{
@@ -43379,6 +43384,11 @@ function captureDashboardClear(trades, unit, timezone, prefix='') {
     (tr.quote || (tr.sym+' birimi'))===unit && (!prefix || journalPeriodKey(tr.t,'day',timezone).startsWith(prefix)));
   journalClearScope={rows,shared:sharedJournalDashboard(),label:[$('#j-dash-source')?.selectedOptions[0]?.textContent,prefix,unit].filter(Boolean).join(' · ')};
 }
+let journalAnalyticsPayload=null;
+function journalAnalyticsMarkup(rows,unit,html,timezone){
+  journalAnalyticsPayload={kind:'performance',rows:rows.map(r=>({t:r.key??r.t,net:r.net??r.pnl})),unit,timezone};
+  return '<small class="pc-analytics-title">Kapanan işlemler · dönemsel ve birikimli K/Z</small><div id="pcJournalAnalytics" class="pc-analytics-chart" role="img" aria-label="Kapanan işlemlerin dönemsel ve birikimli kâr zararı"></div>'+html;
+}
 function renderJournalDashboard(trades, sharedTimezone) {
   const calendar=journalLayout==='calendar';
   const period=$('#j-period').value || 'month';
@@ -43398,7 +43408,7 @@ function renderJournalDashboard(trades, sharedTimezone) {
   const visible=periods.filter(row=>row.unit===unit);
   if (!calendar) {
     captureDashboardClear(trades,unit,tz);
-    return journalPeriodTable(visible,period);
+    return journalAnalyticsMarkup(visible,unit,journalPeriodTable(visible,period),tz);
   }
 
   const today=journalPeriodKey(Date.now(),'day',tz), currentMonth=today.slice(0,7), currentYear=today.slice(0,4);
@@ -43411,7 +43421,7 @@ function renderJournalDashboard(trades, sharedTimezone) {
     setJournalOptions('#j-year',years,displayYear);
     const monthly=visible.filter(row=>row.key.startsWith(displayYear+'-'));
     captureDashboardClear(trades,unit,tz,displayYear);
-    return journalMonthGrid(monthly,displayYear,currentMonth,unit);
+    return journalAnalyticsMarkup(monthly,unit,journalMonthGrid(monthly,displayYear,currentMonth,unit),tz);
   }
 
   const monthsWithData=[...new Set(periods.map(row=>row.key.slice(0,7)))];
@@ -43422,7 +43432,7 @@ function renderJournalDashboard(trades, sharedTimezone) {
   setJournalOptions('#j-month',months,displayMonth);
   const daily=visible.filter(row=>row.key.startsWith(displayMonth));
   captureDashboardClear(trades,unit,tz,displayMonth);
-  return journalCalendar(daily,displayMonth,today,unit,period);
+  return journalAnalyticsMarkup(daily,unit,journalCalendar(daily,displayMonth,today,unit,period),tz);
 }
 
 const journalTestFilters={scan:'',sym:'',side:'',status:'',device:''};
@@ -43517,13 +43527,17 @@ const journalBacktestReport={catalog:null,id:'',record:null,pending:false,read:n
 
 let activeJournalDayPop=null, activeJournalDayCell=null;
 function writeJournalHtml(html, force=false) {
-  if (journalRenderedHtml===html) return;
+  if (journalRenderedHtml===html) {
+    const chart=$('#pcJournalAnalytics');if(chart&&journalAnalyticsPayload)window.PusulaAnalytics?.mount(chart,journalAnalyticsPayload);
+    return;
+  }
   const out=$('#j-list');
   if (!force && document.activeElement && out.contains(document.activeElement) && document.activeElement.classList.contains('j-th-flt')) return;
   const scroll=out.firstElementChild?.scrollLeft || 0;
   out.innerHTML=html;
   if (out.firstElementChild) out.firstElementChild.scrollLeft=scroll;
   journalRenderedHtml=html;
+  const chart=$('#pcJournalAnalytics');if(chart&&journalAnalyticsPayload)window.PusulaAnalytics?.mount(chart,journalAnalyticsPayload);
 }
 function renderJournalBacktests() {
   const archive=journalBacktestReport, picker=$('#j-bt-run');
@@ -43756,7 +43770,11 @@ function renderJournal() {
     const filterOpts={ scans: allScans, syms: allSyms, sides: allSides, statuses: allStatuses, keepHeader: aiRows.length > 0 || allScans.length > 0 };
     journalDisplayedTestRows=filteredRows;
     journalClearScope={rows:filteredRows,shared:false,label:'Test Et · Ekrandaki filtre'};
-    writeJournalHtml(renderJournalRows(filteredRows, filterOpts));
+    const closed=filteredRows.filter(r=>r.status==='closed'&&Number.isFinite(r.pnl)&&Number.isFinite(r.t));
+    const units=[...new Set(closed.map(r=>r.quote||r.sym+' birimi'))];
+    const perfUnit=units.includes('USD')?'USD':units.includes('USDT')?'USDT':units.length===1?units[0]:'';
+    const reportHtml=renderJournalRows(filteredRows,filterOpts);
+    writeJournalHtml(perfUnit?journalAnalyticsMarkup(journalTotals(closed,'day',state.set.tz).filter(r=>r.unit===perfUnit),perfUnit,reportHtml,state.set.tz):reportHtml);
     return;
   }
   if (sharedJournalDashboard()) {

@@ -18,7 +18,7 @@ function mount(host,load,getRules,market){
  '<div data-czf-status role="status" aria-live="polite"></div>'+
  '<div class="czf-mtf-summary" aria-label="Backtest sonuçları" hidden><dl data-czf-metrics></dl>'+
  '<button type="button" class="sc-ai-perf-btn radar-bot-compact" data-czf-detail-toggle title="Backtest Detayı" aria-label="Backtest Detayı" aria-expanded="false" aria-controls="czfMtfBacktestDetail"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button></div>'+
- '<div id="czfMtfBacktestDetail" hidden><button class="sc-ai-perf-btn" type="button" data-radar-csv hidden>Backtest işlemlerini indir (CSV)</button>'+
+ '<div data-pc-czf-analytics class="pc-analytics-chart" role="img" aria-label="CZF MTF geçmiş test kâr zararı" hidden></div><div id="czfMtfBacktestDetail" hidden><button class="sc-ai-perf-btn" type="button" data-radar-csv hidden>Backtest işlemlerini indir (CSV)</button>'+
  '<div class="czf-mtf-detail-scroll"><table class="czf-mtf-report-table" aria-label="Geçmiş işlemler"><thead><tr><th scope="col">Parite</th><th scope="col">Yön</th><th scope="col">Giriş zamanı</th><th scope="col">Giriş fiyatı</th><th scope="col">Çıkış zamanı</th><th scope="col">Çıkış fiyatı</th><th scope="col">Giriş kuralı</th><th scope="col">Çıkış nedeni</th><th scope="col">Net (USDT)</th></tr></thead><tbody data-czf-trades></tbody></table></div></div>';
  const toggle=host.querySelector('.radar-bot-backtest'),head=host.querySelector('.radar-bot-head');
  if(!toggle||!head)return;
@@ -80,6 +80,8 @@ function mount(host,load,getRules,market){
    cell.colSpan=9;cell.textContent='Bu tarih aralığında kapanan işlem yok.';row.append(cell);list.append(row);
   }
   summary.hidden=false;
+  const chart=card.querySelector('[data-pc-czf-analytics]');
+  if(chart&&out.trades.length){chart.hidden=false;window.PusulaAnalytics?.mount(chart,{kind:'performance',rows:out.trades,unit:'USDT',timezone:'UTC'});}
  }
  const autoButton=card.querySelector('[data-czf-auto]');
  let lastAutoKey=null;
@@ -109,6 +111,7 @@ function mount(host,load,getRules,market){
   lastAutoKey=null;
   status.title='';
   list.replaceChildren();metrics.replaceChildren();summary.hidden=true;setDetail(false);exportReport?.reset();
+  const chart=card.querySelector('[data-pc-czf-analytics]');if(chart){window.PusulaAnalytics?.destroy(chart);chart.hidden=true;}
   const selection=getRules?.(),rules={...api.settings(selection),...api.timeframe(selection),...api.scanSettings(selection),...api.stopSettings(selection),upperOff:selection?.upperOff,...(selection?.makine?{makine:true,mode:'signal',chosenUpper:selection?.chosenUpper}:{}),...(selection?.liq?{liq:true,liqInputs:selection.liqInputs,liqExitMode:selection.liqExitMode,liqUpperMode:selection.liqUpperMode,mode:selection.mode==='none'?'none':'signal',line:0,chosenUpper:selection.chosenUpper}:{})},chosenFrame=frame();
   const pair=selection?.list?'':selection?.pair?.replace(/\.P$/,'')||'';
   const from=Date.parse(form.elements.start.value+'T00:00:00Z'),to=Date.parse(form.elements.end.value+'T00:00:00Z')+day;
