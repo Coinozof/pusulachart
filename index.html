@@ -5707,6 +5707,7 @@ html[data-pc-glass] #scanProWrap :is(.radar-round.radar-gear,.condition-scan-ico
 }
 .alfa-pill.bull { color: var(--up, #22c55e); }
 .alfa-pill.bear { color: var(--down, #ef4444); }
+.alfa-pill.warn { color: #f59e0b; border-color: rgba(245,158,11,.45); }
 .alfa-scope-bar {
   display: flex;
   flex-wrap: wrap;
@@ -5860,7 +5861,7 @@ html[data-pc-glass] #scanProWrap :is(.radar-round.radar-gear,.condition-scan-ico
 }
 .alfa-tbl-wrap {
   margin-top: 6px;
-  max-height: 250px;
+  max-height: 260px;
   overflow: auto;
   border: 1px solid var(--line, rgba(255,255,255,.08));
   border-radius: 7px;
@@ -5875,6 +5876,7 @@ html[data-pc-glass] #scanProWrap :is(.radar-round.radar-gear,.condition-scan-ico
   text-align: left;
   border-bottom: 1px solid var(--line, rgba(255,255,255,.07));
   white-space: nowrap;
+  vertical-align: top;
 }
 .alfa-tbl th {
   position: sticky;
@@ -5882,12 +5884,19 @@ html[data-pc-glass] #scanProWrap :is(.radar-round.radar-gear,.condition-scan-ico
   background: var(--panel, #131722);
   color: var(--muted, #94a3b8);
   font-weight: 600;
+  z-index: 1;
 }
 .alfa-tbl td.alfa-reasons {
   white-space: normal;
-  min-width: 150px;
-  max-width: 260px;
+  min-width: 145px;
+  max-width: 240px;
   color: var(--muted, #94a3b8);
+}
+.alfa-ts-sub {
+  display: block;
+  font-size: 9.5px;
+  color: var(--muted, #94a3b8);
+  margin-top: 1px;
 }
 .alfa-sym-btn {
   padding: 2px 7px;
@@ -5902,6 +5911,37 @@ html[data-pc-glass] #scanProWrap :is(.radar-round.radar-gear,.condition-scan-ico
 .alfa-sym-btn.active-sym {
   border-color: var(--up, #22c55e);
   color: var(--up, #22c55e);
+}
+.alfa-bt-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 7px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--line, rgba(255,255,255,.1));
+  background: color-mix(in srgb, var(--bg, #0b0e14) 48%, transparent);
+}
+.alfa-bt-bar label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--muted, #94a3b8);
+}
+.alfa-bt-bar select,
+.alfa-bt-bar input[type="date"] {
+  padding: 4px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--line, rgba(255,255,255,.16));
+  background: var(--bg, #0b0e14);
+  color: var(--text, #e5e7eb);
+  font-size: 11.5px;
+}
+#scAlfaBotPanel button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 .alfa-sec-title {
   font-size: 11px;
@@ -7378,7 +7418,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                   <div id="scBotRows">
                     <button type="button" id="scAvwap3xPerfBtn" class="sc-ai-perf-btn" title="AVWAP-3XG — 3x Highest AVWAP (#1+#2+#3, #3 Lowest yok) SHORT · #3 Lowest oluşunca STOP · Tersi LONG">📐 AVWAP-3XG (<span id="scAvwap3xPerfCnt" data-radar-open-count="AVWAP-3X">—</span>)</button>
                     <button type="button" id="scCzfMtfPerfBtn" class="sc-ai-perf-btn">CZF MTF (<span data-radar-open-count="CZF MTF">—</span>)</button>
-                    <button type="button" id="scAlfaBotBtn" class="sc-ai-perf-btn" title="Alfa Trade Club Çoklu Parite PA/SMC Bot — Seçili listedeki 20+ pariteyi aynı anda tarar, grafik üzerinde takip edilen bölgeleri ve işlemleri çizer">⚡ Alfa PA Bot (<span id="scAlfaBotBadge">Kapalı</span>)</button>
+                    <button type="button" id="scAlfaBotBtn" class="sc-ai-perf-btn" title="Alfa Bot — Seçili listedeki 20+ pariteyi aynı anda tarar, grafik üzerinde takip edilen bölgeleri ve işlemleri çizer, tarih aralığı backtest, Excel ve İşlem Günlüğü (Test Et) desteği sunar">⚡ Alfa Bot (<span id="scAlfaBotBadge">Kapalı</span>)</button>
                     <button type="button" id="scAiBridgeBtn" class="sc-ai-perf-btn" title="7/24 Telegram, Discord, Webhook ve sessiz saat bildirim köprüsü ayarları">📡 7/24 Köprü (<span id="scAiBridgeCnt">1</span>)</button>
                   </div>
                 </div>
@@ -7507,7 +7547,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                 <div id="scAlfaBotPanel" class="sc-ai-perf-panel" hidden>
                   <div class="alfa-head">
                     <div class="alfa-title-wrap">
-                      <h3>⚡ Alfa Trade Club Birleşik Bot</h3>
+                      <h3>⚡ Alfa Bot</h3>
                       <span id="scAlfaSymBadge" class="alfa-pill">—</span>
                       <span id="scAlfaStatePill" class="alfa-pill">Durduruldu</span>
                       <span id="scAlfaTrendPill" class="alfa-pill">HTF: — · Open: —</span>
@@ -7516,6 +7556,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                       <button type="button" id="scAlfaStartBtn" class="sc-ai-perf-btn alfa-btn-primary" title="Seçili listedeki tüm paritelerde botu aynı anda başlat">▶ Listeyi Başlat</button>
                       <button type="button" id="scAlfaStopBtn" class="sc-ai-perf-btn alfa-btn-danger" disabled>⏹ Durdur</button>
                       <button type="button" id="scAlfaReanalyzeBtn" class="sc-ai-perf-btn" title="Seçili listedeki tüm pariteleri güncel ayarlarla yeniden tara">🔄 Yeniden Tara</button>
+                      <button type="button" id="scAlfaAlarmBtn" class="sc-ai-perf-btn on" title="İşleme giriş, TP1 ve çıkış bildirimlerini (kâr/zarar bilgisiyle) aç/kapat">🔔 Alarm: Açık</button>
                       <button type="button" id="scAlfaOverlayBtn" class="sc-ai-perf-btn on" title="Grafik üzerindeki bölge ve işlem çizimlerini aç/kapat">👁 Çizimler: Açık</button>
                       <button type="button" id="scAlfaSettingsBtn" class="sc-ai-perf-btn" title="Bot strateji, risk ve grafik katmanı ayarlarını aç">⚙ Ayarlar</button>
                       <button type="button" id="scAlfaResetBtn" class="sc-ai-perf-btn" title="Tüm paritelerin işlemlerini, KPI'ları ve grafik çizimlerini temizle">🗑 Sıfırla</button>
@@ -7527,20 +7568,51 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                       <select id="scAlfaListSel" title="Botun aynı anda tarayacağı parite listesi (20+ parite destekler)"></select>
                     </label>
                     <label>Zaman Dilimi
-                      <select id="scAlfaTfSel" title="Çoklu parite tarama zaman dilimi">
+                      <select id="scAlfaTfSel" title="Otomatik grafik zamanı veya tüm zaman dilimleri">
                         <option value="auto" selected>Grafik Zamanı (Otomatik)</option>
+                        <option value="1m">1 dk</option>
+                        <option value="3m">3 dk</option>
                         <option value="5m">5 dk</option>
                         <option value="15m">15 dk</option>
                         <option value="30m">30 dk</option>
                         <option value="1h">1 sa</option>
+                        <option value="2h">2 sa</option>
                         <option value="4h">4 sa</option>
+                        <option value="6h">6 sa</option>
+                        <option value="8h">8 sa</option>
+                        <option value="12h">12 sa</option>
                         <option value="1d">1 gün</option>
+                        <option value="3d">3 gün</option>
+                        <option value="1w">1 hf</option>
                       </select>
                     </label>
                     <span id="scAlfaPairCountPill" class="alfa-pill">0 Parite</span>
                   </div>
 
-                  <div id="scAlfaLiveNote" class="alfa-live-note" role="status">Bot hazır. Seçili listedeki tüm paritelerde başlatmak için ▶ Listeyi Başlat butonuna basın.</div>
+                  <div class="alfa-bt-bar">
+                    <label>Tarih Aralığı
+                      <select id="scAlfaBtRangeSel" title="Geçmiş tarih aralığı seçerek gerçekleşmiş mumlar üzerinden backtest yapın">
+                        <option value="" selected>Seçiniz</option>
+                        <option value="3d">Son 3 Gün</option>
+                        <option value="7d">Son 7 Gün</option>
+                        <option value="15d">Son 15 Gün</option>
+                        <option value="30d">Son 30 Gün</option>
+                        <option value="60d">Son 60 Gün</option>
+                        <option value="custom">Özel Tarih Aralığı</option>
+                      </select>
+                    </label>
+                    <label id="scAlfaBtFromWrap" hidden>Başlangıç
+                      <input type="date" id="scAlfaBtFrom">
+                    </label>
+                    <label id="scAlfaBtToWrap" hidden>Bitiş
+                      <input type="date" id="scAlfaBtTo">
+                    </label>
+                    <button type="button" id="scAlfaBtRunBtn" class="sc-ai-perf-btn alfa-btn-primary" disabled title="Geçmiş tarih aralığı seçildiğinde gerçekleşmiş mumlar üzerinden backtest çalıştırır">📊 Backtest Yap</button>
+                    <button type="button" id="scAlfaExcelBtn" class="sc-ai-perf-btn" title="Aşağıda listelenen işlemleri Excel (.xls) dosyası olarak bilgisayara indir">📥 Excel</button>
+                    <span id="scAlfaModePill" class="alfa-pill">Canlı (İleriye Dönük)</span>
+                  </div>
+
+                  <div id="scAlfaLiveNote" class="alfa-live-note" role="status">Alfa Bot hazır. Canlı başlatıldığında yalnızca başlatma anından sonra oluşan mum yapılarında işlem açar.</div>
 
                   <div id="scAlfaKpis" class="alfa-kpis">
                     <div class="alfa-kpi"><span>Taranan Parite</span><strong id="scAlfaKpiPairs">0 / 0</strong></div>
@@ -7608,6 +7680,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                     <div class="alfa-checks">
                       <label><input type="checkbox" id="scAlfaCfgBeOnTp1" checked> TP1 sonrası Stop'u Girişe Çek (BE)</label>
                       <label><input type="checkbox" id="scAlfaCfgStrictHtf"> Sıkı HTF Trend Uyumu</label>
+                      <label><input type="checkbox" id="scAlfaCfgAlarmOn" checked> Alarm & Bildirimler (Giriş / TP / Çıkış)</label>
                       <label><input type="checkbox" id="scAlfaCfgSound" checked> Sesli Sinyal Alarmı</label>
                       <label><input type="checkbox" id="scAlfaCfgDrawZones" checked> Valid OB / QML / Breaker / OTE</label>
                       <label><input type="checkbox" id="scAlfaCfgDrawFvg" checked> Imbalance (FVG)</label>
@@ -7620,6 +7693,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
 
                     <div class="alfa-actions" style="margin-top:10px">
                       <button type="button" id="scAlfaSaveCfgBtn" class="sc-ai-perf-btn alfa-btn-primary">💾 Ayarları Kaydet & Uygula</button>
+                      <button type="button" id="scAlfaTestAlarmBtn" class="sc-ai-perf-btn" title="Örnek giriş/TP/çıkış bildirimi ve ses testi gönder">🔔 Test Alarmı</button>
                       <button type="button" id="scAlfaDefaultCfgBtn" class="sc-ai-perf-btn">↺ Varsayılana Dön</button>
                     </div>
                   </div>
@@ -7627,6 +7701,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                   <div class="alfa-tabs">
                     <button type="button" class="alfa-tab-btn active" data-alfa-tab="pairs">Pariteler (<span id="scAlfaPairsTabCnt">0</span>)</button>
                     <button type="button" class="alfa-tab-btn" data-alfa-tab="trades">Tüm İşlemler (<span id="scAlfaTradesTabCnt">0</span>)</button>
+                    <button type="button" class="alfa-tab-btn" data-alfa-tab="alarms">🔔 Alarmlar (<span id="scAlfaAlarmsTabCnt">0</span>)</button>
                     <button type="button" class="alfa-tab-btn" data-alfa-tab="zones">Grafik Bölgeleri (<span id="scAlfaZonesTabCnt">0</span>)</button>
                   </div>
 
@@ -7644,10 +7719,21 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                   <div id="scAlfaTabTrades" class="alfa-tbl-wrap" hidden>
                     <table class="alfa-tbl" aria-label="Alfa Bot İşlemleri">
                       <thead>
-                        <tr><th>Parite</th><th>Yön</th><th>Durum</th><th>Giriş</th><th>SL</th><th>TP1 / TP2</th><th>R:R</th><th>Güven</th><th>PnL</th><th>Sebep / Confluence</th></tr>
+                        <tr><th>Parite</th><th>Yön</th><th>Durum</th><th>Giriş / Zaman</th><th>TP1 / Zaman</th><th>Çıkış (TP2) / Zaman</th><th>SL</th><th>R:R</th><th>Güven</th><th>Net PnL</th><th>Sebep / Confluence</th></tr>
                       </thead>
                       <tbody id="scAlfaTradesBody">
-                        <tr><td colspan="10" style="color:var(--muted);text-align:center;padding:12px">Henüz işlem oluşmadı.</td></tr>
+                        <tr><td colspan="11" style="color:var(--muted);text-align:center;padding:12px">Henüz işlem oluşmadı.</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <div id="scAlfaTabAlarms" class="alfa-tbl-wrap" hidden>
+                    <table class="alfa-tbl" aria-label="Alfa Bot Alarm Bildirimleri">
+                      <thead>
+                        <tr><th>Zaman</th><th>Olay</th><th>Parite</th><th>Yön</th><th>Fiyat</th><th>Kâr / Zarar</th><th>Detay</th></tr>
+                      </thead>
+                      <tbody id="scAlfaAlarmsBody">
+                        <tr><td colspan="7" style="color:var(--muted);text-align:center;padding:12px">Henüz alarm bildirimi oluşmadı. Giriş, TP1 ve çıkış olayları kâr/zarar bilgisiyle burada listelenir.</td></tr>
                       </tbody>
                     </table>
                   </div>
@@ -43373,11 +43459,15 @@ window.__pcAlfaHost = () => ({
       else if (typeof pickSym === 'function' && typeof resolveSym === 'function') pickSym(resolveSym(symStr));
     } catch (_) {}
   },
-  fetchKlines: async (symStr, tfKey, limit = 200) => {
+  fetchKlines: async (symStr, tfKey, limit = 220) => {
     const clean = String(symStr || '').toUpperCase().replace(/\.P$/i, '').replace(/[^A-Z0-9]/g, '');
     if (!clean) return [];
-    const tfMap = { '1m':'1m','3m':'3m','5m':'5m','15m':'15m','30m':'30m','30d':'30m','1h':'1h','2h':'2h','4h':'4h','6h':'6h','8h':'8h','12h':'12h','1d':'1d','1w':'1w' };
-    const interval = tfMap[String(tfKey || '30m').toLowerCase()] || '30m';
+    const tfMap = {
+      '1m':'1m','3m':'3m','5m':'5m','15m':'15m','30m':'30m','30d':'30m',
+      '1h':'1h','2h':'2h','4h':'4h','6h':'6h','8h':'8h','12h':'12h',
+      '1d':'1d','3d':'3d','1w':'1w','1M':'1M'
+    };
+    const interval = tfMap[String(tfKey || '30m')] || tfMap[String(tfKey || '30m').toLowerCase()] || '30m';
     const qs = new URLSearchParams({ symbol: clean, interval, limit: String(limit) });
     let raw = null;
     if (typeof binanceUsdMPublic === 'function') {
@@ -43400,6 +43490,145 @@ window.__pcAlfaHost = () => ({
       c: Number(k[4]),
       v: Number(k[5])
     })).filter(b => Number.isFinite(b.c));
+  },
+  fetchKlinesRange: async (symStr, tfKey, startMs, endMs) => {
+    const clean = String(symStr || '').toUpperCase().replace(/\.P$/i, '').replace(/[^A-Z0-9]/g, '');
+    if (!clean || !Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) return [];
+    const tfMap = {
+      '1m':'1m','3m':'3m','5m':'5m','15m':'15m','30m':'30m','30d':'30m',
+      '1h':'1h','2h':'2h','4h':'4h','6h':'6h','8h':'8h','12h':'12h',
+      '1d':'1d','3d':'3d','1w':'1w','1M':'1M'
+    };
+    const tfMsMap = {
+      '1m':60e3,'3m':180e3,'5m':300e3,'15m':900e3,'30m':1800e3,
+      '1h':3600e3,'2h':7200e3,'4h':14400e3,'6h':21600e3,'8h':28800e3,'12h':43200e3,
+      '1d':86400e3,'3d':259200e3,'1w':604800e3,'1M':2592000e3
+    };
+    const interval = tfMap[String(tfKey || '30m')] || tfMap[String(tfKey || '30m').toLowerCase()] || '30m';
+    const stepMs = tfMsMap[interval] || 1800e3;
+    const warmupMs = Math.min(stepMs * 120, 30 * 86400e3);
+    let cursor = Math.max(0, startMs - warmupMs);
+    const out = [];
+    const seen = new Set();
+    let pages = 0;
+    while (cursor < endMs && pages < 8) {
+      pages += 1;
+      const qs = new URLSearchParams({
+        symbol: clean,
+        interval,
+        startTime: String(Math.floor(cursor)),
+        endTime: String(Math.floor(endMs)),
+        limit: '1000'
+      });
+      let raw = null;
+      if (typeof binanceUsdMPublic === 'function') {
+        try {
+          raw = await binanceUsdMPublic('/klines?' + qs, { ms: 7500, backupMs: 9000, validate: Array.isArray });
+        } catch (_) {}
+      }
+      if (!Array.isArray(raw) || !raw.length) {
+        try {
+          const res = await fetch('https://api.binance.com/api/v3/klines?' + qs);
+          if (res.ok) raw = await res.json();
+        } catch (_) {}
+      }
+      if (!Array.isArray(raw) || !raw.length) break;
+      let lastT = cursor;
+      for (const k of raw) {
+        const t = Number(k[0]);
+        if (!Number.isFinite(t) || seen.has(t)) continue;
+        seen.add(t);
+        const bar = { t, o: Number(k[1]), h: Number(k[2]), l: Number(k[3]), c: Number(k[4]), v: Number(k[5]) };
+        if (Number.isFinite(bar.c)) { out.push(bar); lastT = t; }
+      }
+      if (raw.length < 1000 || lastT + stepMs <= cursor) break;
+      cursor = lastT + stepMs;
+    }
+    out.sort((a, b) => a.t - b.t);
+    return out;
+  },
+  syncAlfaJournal: (tradesList, cfgRef, isBacktest) => {
+    try {
+      if (typeof state === 'undefined' || !Array.isArray(state.journal)) return 0;
+      if (!Array.isArray(tradesList) || !tradesList.length) return 0;
+      let changed = 0;
+      const initEq = Number(cfgRef?.initialEquity) || 10000;
+      const riskPct = Number(cfgRef?.riskPct) || 1;
+      for (const p of tradesList) {
+        if (!p || !p.id || p.mode === 'SIGNAL_ONLY') continue;
+        const jId = 'alfa_' + p.id;
+        const isClosed = p.status === 'CLOSED';
+        const pnlVal = Number((isClosed ? (p.realizedPnl || 0) : ((p.realizedPnl || 0) + (p.unrealPnl || 0))).toFixed(2));
+        const initSl = Number.isFinite(p.initSl) ? p.initSl : p.sl;
+        const riskCash = Number((Math.abs(p.entry - initSl) * (p.qty || 0)).toFixed(2));
+        const tradeRisk = p.entry > 0 ? Number(((Math.abs(p.entry - initSl) / p.entry) * 100).toFixed(2)) : riskPct;
+        const closeReasonCode = isClosed
+          ? (p.closeReason === 'TP2_TARGET' ? 'tp' : p.closeReason === 'BE_STOP' ? 'be' : 'sl')
+          : 'open';
+        const rowData = {
+          id: jId,
+          source: 'ai_sim',
+          botTag: 'ALFA BOT',
+          sym: p.sym,
+          tf: p.tf || (typeof curTf !== 'undefined' && curTf?.k) || '30m',
+          side: p.direction,
+          status: isClosed ? 'closed' : 'open',
+          reason: closeReasonCode,
+          reasonDetail: isClosed ? (p.closeReason || 'KAPANDI') : (p.tp1Hit ? 'TP1 Alındı (BE)' : 'Açık'),
+          entry: p.entry,
+          entryAt: p.entryTs || Date.now(),
+          stop: p.sl,
+          initStop: initSl,
+          target: p.tp2,
+          tp1: p.tp1,
+          tp2: p.tp2,
+          tp1Taken: !!p.tp1Hit,
+          beArmed: !!p.beActive,
+          exit: isClosed ? p.exitPrice : null,
+          t: isClosed ? (p.exitTs || Date.now()) : null,
+          mark: isClosed ? p.exitPrice : (p.lastPrice || p.entry),
+          pnl: pnlVal,
+          realizedPartialPnl: Number((p.tp1Pnl || 0).toFixed(2)),
+          qty: p.qty || 0,
+          value: Number(((p.entry || 0) * (p.qty || 0)).toFixed(2)),
+          quote: 'USDT',
+          riskCash,
+          tradeRisk,
+          account: initEq,
+          accountRisk: initEq > 0 ? Number(((riskCash / initEq) * 100).toFixed(2)) : riskPct,
+          aiGrade: p.confidence >= 80 ? 'A+' : p.confidence >= 65 ? 'A' : 'B',
+          aiConfidence: p.confidence || 0,
+          note: `${isBacktest ? 'ALFA BOT [Backtest]' : 'ALFA BOT'} · ${p.direction} (%${p.confidence || 0}) · ${(p.rr || 0).toFixed(1)}R · ${(p.reasons || []).join(' + ')}`
+        };
+        const idx = state.journal.findIndex(r => r && r.id === jId);
+        if (idx >= 0) {
+          state.journal[idx] = Object.assign({}, state.journal[idx], rowData);
+        } else {
+          state.journal.unshift(rowData);
+        }
+        changed += 1;
+      }
+      if (changed > 0) {
+        if (typeof saveState === 'function') saveState();
+        if (typeof renderJournal === 'function') renderJournal();
+        if (typeof renderRadarOpenCounts === 'function') renderRadarOpenCounts();
+      }
+      return changed;
+    } catch (_) {
+      return 0;
+    }
+  },
+  clearAlfaJournal: () => {
+    try {
+      if (typeof state === 'undefined' || !Array.isArray(state.journal)) return;
+      const before = state.journal.length;
+      state.journal = state.journal.filter(r => !(r && r.botTag === 'ALFA BOT' && String(r.id || '').startsWith('alfa_')));
+      if (state.journal.length !== before) {
+        if (typeof saveState === 'function') saveState();
+        if (typeof renderJournal === 'function') renderJournal();
+        if (typeof renderRadarOpenCounts === 'function') renderRadarOpenCounts();
+      }
+    } catch (_) {}
   }
 });
 
@@ -51131,10 +51360,9 @@ document.addEventListener('DOMContentLoaded', () => {
 (() => {
   'use strict';
 
-  const STORAGE_KEY = 'pusulachart_alfa_bot_v2';
+  const STORAGE_KEY = 'pusulachart_alfa_bot_v4';
   const MAX_CONCURRENCY = 5;
 
-  // Exact defaults from user configuration screenshot
   const DEFAULT_CFG = {
     mode: 'PAPER',
     swingLen: 7,
@@ -51153,6 +51381,7 @@ document.addEventListener('DOMContentLoaded', () => {
     moveToBeOnTp1: true,
     strictHtfAlignment: false,
     maxDailyDdPct: 5.0,
+    alarmEnabled: true,
     soundEnabled: true,
     drawZones: true,
     drawFvg: true,
@@ -51185,15 +51414,20 @@ document.addEventListener('DOMContentLoaded', () => {
     overlayVisible: stored.overlayVisible !== false,
     listMode: stored.listMode || 'radar_auto',
     tfMode: stored.tfMode || 'auto',
+    startedAtTs: Number.isFinite(stored.startedAtTs) ? stored.startedAtTs : (stored.running ? Date.now() : null),
+    viewMode: 'LIVE', // 'LIVE' | 'BACKTEST'
+    backtestRangeLabel: '',
     cfg: Object.assign({}, DEFAULT_CFG, stored.cfg || {}),
-    snapshotsBySym: {},   // { [normSym]: snapshot }
-    targetPairs: [],      // normalized symbol list currently managed (supports 20+ pairs)
+    snapshotsBySym: {},
+    targetPairs: [],
     scanning: false,
     scanToken: 0,
     scanCount: 0,
     lastChartSig: '',
+    lastAutoTf: '',
     lastPollAt: 0,
-    alertedKeys: new Set()
+    emittedEvents: new Set(),
+    alarmLog: [] // [{ ts, kind, sym, direction, price, pnl, detail }]
   };
 
   function persistState() {
@@ -51202,6 +51436,7 @@ document.addEventListener('DOMContentLoaded', () => {
       overlayVisible: state.overlayVisible,
       listMode: state.listMode,
       tfMode: state.tfMode,
+      startedAtTs: state.startedAtTs,
       cfg: state.cfg
     });
   }
@@ -51226,6 +51461,19 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  function fmtDateTime(ts) {
+    if (!Number.isFinite(ts) || ts <= 0) return '—';
+    const d = new Date(ts);
+    if (Number.isNaN(d.getTime())) return '—';
+    const pad = n => String(n).padStart(2, '0');
+    return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  function fmtPnl(val) {
+    if (!Number.isFinite(val)) return '—';
+    return (val >= 0 ? '+$' : '-$') + Math.abs(val).toFixed(2);
+  }
+
   let noteTimer = null;
   function setLiveNote(msg, kind = 'flash') {
     const el = document.getElementById('scAlfaLiveNote');
@@ -51240,28 +51488,54 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  function playBeep() {
-    if (!state.cfg.soundEnabled) return;
+  function playAlarmTone(kind = 'entry') {
+    if (!state.cfg.soundEnabled || !state.cfg.alarmEnabled) return;
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       const ac = new AC();
-      const osc = ac.createOscillator();
-      const gain = ac.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(980, ac.currentTime);
-      gain.gain.setValueAtTime(0.06, ac.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + 0.22);
-      osc.connect(gain);
-      gain.connect(ac.destination);
-      osc.start();
-      osc.stop(ac.currentTime + 0.24);
+      const notes = kind === 'tp' ? [880, 1175] : kind === 'loss' ? [440, 330] : [740, 988];
+      notes.forEach((freq, idx) => {
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = 'sine';
+        const t0 = ac.currentTime + idx * 0.13;
+        osc.frequency.setValueAtTime(freq, t0);
+        gain.gain.setValueAtTime(0.055, t0);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.18);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(t0);
+        osc.stop(t0 + 0.2);
+      });
     } catch (_) {}
   }
 
   function notify(msg) {
     const h = getHost();
     if (h && typeof h.toast === 'function') h.toast(msg);
+  }
+
+  function pushBrowserNotification(title, body) {
+    try {
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        new Notification(title, { body });
+      }
+    } catch (_) {}
+  }
+
+  function recordAlarm(evt, announce = true) {
+    state.alarmLog.unshift(evt);
+    if (state.alarmLog.length > 100) state.alarmLog.length = 100;
+    if (!announce || !state.cfg.alarmEnabled) return;
+
+    const pnlPart = Number.isFinite(evt.pnl) ? ` · Kâr/Zarar: ${fmtPnl(evt.pnl)}` : '';
+    const msg = `${evt.icon} ALFA ${evt.kind} | ${evt.sym} ${evt.direction} @ ${fmtPrice(evt.price, evt.sym)}${pnlPart} (${evt.detail})`;
+    notify(msg);
+    pushBrowserNotification(`Alfa Bot — ${evt.kind} (${evt.sym})`, `${evt.direction} @ ${fmtPrice(evt.price, evt.sym)}${pnlPart} · ${evt.detail}`);
+    const toneKind = evt.kind === 'TP1' || (evt.kind === 'ÇIKIŞ' && (evt.pnl || 0) >= 0) ? 'tp'
+      : (evt.kind === 'ÇIKIŞ' && (evt.pnl || 0) < 0) ? 'loss' : 'entry';
+    playAlarmTone(toneKind);
   }
 
   function fmtPrice(v, symOverride) {
@@ -51350,7 +51624,6 @@ document.addEventListener('DOMContentLoaded', () => {
         if (fl) pairs = extractPairsFromList(fl);
       }
       if (!pairs.length) {
-        // Fallback: first non-empty favList, else all favorites
         const firstNonEmpty = lists.find(l => extractPairsFromList(l).length > 0);
         if (firstNonEmpty) pairs = extractPairsFromList(firstNonEmpty);
       }
@@ -51368,13 +51641,10 @@ document.addEventListener('DOMContentLoaded', () => {
       pairs = [...set];
     }
 
-    // Final fallback: top 20 USDT pairs from SYMS or current chart symbol
     if (!pairs.length && Array.isArray(h?.syms) && h.syms.length) {
       pairs = h.syms.map(x => normSym(x?.s || x)).filter(s => s && s.endsWith('USDT')).slice(0, 20);
     }
     if (!pairs.length && curS) pairs = [curS];
-
-    // Cap at 50 max for safety while comfortably supporting 20+ pair lists
     return pairs.slice(0, 50);
   }
 
@@ -51385,7 +51655,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // =========================================================================
-  // ALFA STRATEGY ENGINE (1:1 Port of alfa_bot/strategies.py + execution.py)
+  // ALFA STRATEGY ENGINE (1:1 Port with Full Entry / TP1 / Exit Timestamps)
   // =========================================================================
   function calcAtrSeries(bars, period = 14) {
     const n = bars.length;
@@ -51540,7 +51810,9 @@ document.addEventListener('DOMContentLoaded', () => {
     return patterns;
   }
 
-  function runAlfaAnalysis(bars, symName, tfKey, cfg) {
+  function runAlfaAnalysis(bars, symName, tfKey, cfg, opts = {}) {
+    const minTradeTs = Number.isFinite(opts.minTradeTs) ? opts.minTradeTs : 0;
+    const maxTradeTs = Number.isFinite(opts.maxTradeTs) ? opts.maxTradeTs : 0;
     const n = bars.length;
     const sw = Math.max(2, Math.min(15, Number(cfg.swingLen) || 7));
     const atrSeries = calcAtrSeries(bars, 14);
@@ -51574,6 +51846,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     for (let i = 0; i < n; i++) {
       const c = bars[i];
+      if (maxTradeTs && c.t > maxTradeTs) break;
       const atr = atrSeries[i] || Math.max((c.h - c.l), 1e-9);
       let barEvent = null;
 
@@ -51718,7 +51991,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const fee = exitP * openPos.remQty * feeRate;
             openPos.realizedPnl += (gross - fee);
             equity += (gross - fee);
-            openPos.remQty = 0; openPos.status = 'CLOSED'; openPos.exitIdx = i; openPos.exitPrice = exitP;
+            openPos.remQty = 0; openPos.status = 'CLOSED'; openPos.exitIdx = i; openPos.exitTs = c.t; openPos.exitPrice = exitP;
             openPos.closeReason = openPos.beActive ? 'BE_STOP' : 'STOP_LOSS';
             openPos = null;
           } else {
@@ -51726,10 +51999,12 @@ document.addEventListener('DOMContentLoaded', () => {
               const cQty = Math.min(openPos.qty * tp1Ratio, openPos.remQty);
               const gross = (openPos.tp1 - openPos.entry) * cQty;
               const fee = openPos.tp1 * cQty * feeRate;
-              openPos.realizedPnl += (gross - fee);
-              equity += (gross - fee);
+              const netTp1 = gross - fee;
+              openPos.realizedPnl += netTp1;
+              openPos.tp1Pnl = netTp1;
+              equity += netTp1;
               openPos.remQty = Math.max(0, openPos.remQty - cQty);
-              openPos.tp1Hit = true; openPos.tp1Idx = i;
+              openPos.tp1Hit = true; openPos.tp1Idx = i; openPos.tp1Ts = c.t;
               if (cfg.moveToBeOnTp1) { openPos.sl = openPos.entry; openPos.beActive = true; }
             }
             if (openPos && c.h >= openPos.tp2) {
@@ -51738,7 +52013,7 @@ document.addEventListener('DOMContentLoaded', () => {
               const fee = exitP * openPos.remQty * feeRate;
               openPos.realizedPnl += (gross - fee);
               equity += (gross - fee);
-              openPos.remQty = 0; openPos.status = 'CLOSED'; openPos.exitIdx = i; openPos.exitPrice = exitP;
+              openPos.remQty = 0; openPos.status = 'CLOSED'; openPos.exitIdx = i; openPos.exitTs = c.t; openPos.exitPrice = exitP;
               openPos.closeReason = 'TP2_TARGET';
               openPos = null;
             }
@@ -51750,7 +52025,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const fee = exitP * openPos.remQty * feeRate;
             openPos.realizedPnl += (gross - fee);
             equity += (gross - fee);
-            openPos.remQty = 0; openPos.status = 'CLOSED'; openPos.exitIdx = i; openPos.exitPrice = exitP;
+            openPos.remQty = 0; openPos.status = 'CLOSED'; openPos.exitIdx = i; openPos.exitTs = c.t; openPos.exitPrice = exitP;
             openPos.closeReason = openPos.beActive ? 'BE_STOP' : 'STOP_LOSS';
             openPos = null;
           } else {
@@ -51758,10 +52033,12 @@ document.addEventListener('DOMContentLoaded', () => {
               const cQty = Math.min(openPos.qty * tp1Ratio, openPos.remQty);
               const gross = (openPos.entry - openPos.tp1) * cQty;
               const fee = openPos.tp1 * cQty * feeRate;
-              openPos.realizedPnl += (gross - fee);
-              equity += (gross - fee);
+              const netTp1 = gross - fee;
+              openPos.realizedPnl += netTp1;
+              openPos.tp1Pnl = netTp1;
+              equity += netTp1;
               openPos.remQty = Math.max(0, openPos.remQty - cQty);
-              openPos.tp1Hit = true; openPos.tp1Idx = i;
+              openPos.tp1Hit = true; openPos.tp1Idx = i; openPos.tp1Ts = c.t;
               if (cfg.moveToBeOnTp1) { openPos.sl = openPos.entry; openPos.beActive = true; }
             }
             if (openPos && c.l <= openPos.tp2) {
@@ -51770,7 +52047,7 @@ document.addEventListener('DOMContentLoaded', () => {
               const fee = exitP * openPos.remQty * feeRate;
               openPos.realizedPnl += (gross - fee);
               equity += (gross - fee);
-              openPos.remQty = 0; openPos.status = 'CLOSED'; openPos.exitIdx = i; openPos.exitPrice = exitP;
+              openPos.remQty = 0; openPos.status = 'CLOSED'; openPos.exitIdx = i; openPos.exitTs = c.t; openPos.exitPrice = exitP;
               openPos.closeReason = 'TP2_TARGET';
               openPos = null;
             }
@@ -51779,7 +52056,8 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       const ddPct = ((initEq - equity) / initEq) * 100;
-      if (i >= Math.max(20, sw * 4) && !openPos && ddPct < (Number(cfg.maxDailyDdPct) || 5)) {
+      const inTradeWindow = (!minTradeTs || c.t >= minTradeTs) && (!maxTradeTs || c.t <= maxTradeTs);
+      if (i >= Math.max(20, sw * 4) && !openPos && inTradeWindow && ddPct < (Number(cfg.maxDailyDdPct) || 5)) {
         const prev = bars[i - 1];
         const activeZ = zones.filter(z => !z.mitigated);
         const demHit = [...activeZ].reverse().find(z => z.kind === 'DEMAND' && c.l <= z.top && c.h >= z.bottom);
@@ -51856,13 +52134,18 @@ document.addEventListener('DOMContentLoaded', () => {
             const entryFee = cfg.mode === 'PAPER' ? sig.entry * qty * feeRate : 0;
             if (cfg.mode === 'PAPER') equity -= entryFee;
             const pos = {
-              id: symName + '_' + sig.direction + '_' + i,
+              id: symName + '_' + sig.direction + '_' + c.t,
               sym: symName,
+              tf: tfKey,
               direction: sig.direction,
               mode: cfg.mode,
               entryIdx: i,
               entryTs: c.t,
+              tp1Idx: null,
+              tp1Ts: null,
+              tp1Pnl: null,
               exitIdx: null,
+              exitTs: null,
               entry: sig.entry,
               exitPrice: null,
               initSl: sig.sl,
@@ -51875,7 +52158,6 @@ document.addEventListener('DOMContentLoaded', () => {
               qty,
               remQty: qty,
               tp1Hit: false,
-              tp1Idx: null,
               beActive: false,
               status: cfg.mode === 'PAPER' ? 'OPEN' : 'SIGNAL',
               realizedPnl: -entryFee,
@@ -51927,6 +52209,8 @@ document.addEventListener('DOMContentLoaded', () => {
       unrealPnl = openPos.direction === 'LONG'
         ? (lastPrice - openPos.entry) * openPos.remQty
         : (openPos.entry - lastPrice) * openPos.remQty;
+      openPos.lastPrice = lastPrice;
+      openPos.unrealPnl = unrealPnl;
     }
 
     return {
@@ -51952,11 +52236,83 @@ document.addEventListener('DOMContentLoaded', () => {
     };
   }
 
+  // Detect & emit Entry / TP1 / Exit alarms (with PnL) across scans
+  function processAlarmsForSnapshot(prevSnap, nextSnap, isInitialSeed) {
+    if (!nextSnap || !Array.isArray(nextSnap.positions)) return;
+    const prevById = new Map();
+    if (prevSnap && Array.isArray(prevSnap.positions)) {
+      for (const p of prevSnap.positions) prevById.set(p.id, p);
+    }
+
+    const lastBarIdx = nextSnap.barCount - 1;
+    for (const p of nextSnap.positions) {
+      const prev = prevById.get(p.id);
+      const entryKey = p.id + ':ENTRY';
+      const tp1Key = p.id + ':TP1';
+      const exitKey = p.id + ':EXIT';
+
+      // 1. Entry event
+      if (!state.emittedEvents.has(entryKey)) {
+        state.emittedEvents.add(entryKey);
+        const isLiveNew = !isInitialSeed && (!prev) && (lastBarIdx - p.entryIdx <= 2);
+        if (isLiveNew || (isInitialSeed && p.status === 'OPEN')) {
+          recordAlarm({
+            ts: p.entryTs || Date.now(),
+            icon: p.direction === 'LONG' ? '🟢' : '🔴',
+            kind: 'GİRİŞ',
+            sym: p.sym,
+            direction: p.direction,
+            price: p.entry,
+            pnl: null,
+            detail: `SL:${fmtPrice(p.sl, p.sym)} · TP1:${fmtPrice(p.tp1, p.sym)} · Güven %${p.confidence}`
+          }, isLiveNew);
+        }
+      }
+
+      // 2. TP1 event
+      if (p.tp1Hit && !state.emittedEvents.has(tp1Key)) {
+        state.emittedEvents.add(tp1Key);
+        const isLiveNew = !isInitialSeed && (!prev || !prev.tp1Hit);
+        if (isLiveNew || (isInitialSeed && p.tp1Idx !== null && lastBarIdx - p.tp1Idx <= 15)) {
+          recordAlarm({
+            ts: p.tp1Ts || Date.now(),
+            icon: '🎯',
+            kind: 'TP1',
+            sym: p.sym,
+            direction: p.direction,
+            price: p.tp1,
+            pnl: Number.isFinite(p.tp1Pnl) ? p.tp1Pnl : p.realizedPnl,
+            detail: `%${state.cfg.tp1CloseRatio} kâr alındı${p.beActive ? ' · Stop→BE' : ''}`
+          }, isLiveNew);
+        }
+      }
+
+      // 3. Exit / Close event
+      if (p.status === 'CLOSED' && !state.emittedEvents.has(exitKey)) {
+        state.emittedEvents.add(exitKey);
+        const isLiveNew = !isInitialSeed && (!prev || prev.status !== 'CLOSED');
+        if (isLiveNew || (isInitialSeed && p.exitIdx !== null && lastBarIdx - p.exitIdx <= 15)) {
+          const isProfit = (p.realizedPnl || 0) >= 0;
+          recordAlarm({
+            ts: p.exitTs || Date.now(),
+            icon: isProfit ? '✅' : '🛑',
+            kind: 'ÇIKIŞ',
+            sym: p.sym,
+            direction: p.direction,
+            price: p.exitPrice,
+            pnl: p.realizedPnl,
+            detail: `${p.closeReason || 'KAPANDI'} · ${p.rr.toFixed(1)}R`
+          }, isLiveNew);
+        }
+      }
+    }
+  }
+
   // =========================================================================
-  // CHART CANVAS RENDERER (Renders Active Pair from Multi-Pair Snapshots)
+  // CHART CANVAS RENDERER (Clean Ultra-Transparent Fills + Thin Dotted Distinction)
   // =========================================================================
   window.__pcPaintAlfaBot = function paintAlfaBotOverlay(ctx, env) {
-    if (!state.running || !state.overlayVisible) return;
+    if ((!state.running && state.viewMode !== 'BACKTEST') || !state.overlayVisible) return;
     const { bars, xOf, y, i0, i1, pw, mainH, curSym, curTf } = env;
     if (!bars || !bars.length || !curSym) return;
     const snap = state.snapshotsBySym[normSym(curSym.s)];
@@ -51968,6 +52324,7 @@ document.addEventListener('DOMContentLoaded', () => {
     ctx.clip();
     ctx.textBaseline = 'middle';
 
+    // 1. Demand / Supply Zones: Fill-only for VALID_OB; ultra-thin dotted outline only to distinguish QML / BREAKER / OTE
     if (state.cfg.drawZones && snap.zones.length) {
       for (const z of snap.zones) {
         const yTop = y(z.top), yBot = y(z.bottom);
@@ -51979,33 +52336,44 @@ document.addEventListener('DOMContentLoaded', () => {
         const boxH = Math.max(4, Math.abs(yBot - yTop));
 
         const isDem = z.kind === 'DEMAND';
-        let fill = isDem ? 'rgba(34, 197, 94, 0.14)' : 'rgba(239, 68, 68, 0.14)';
-        let stroke = isDem ? 'rgba(34, 197, 94, 0.75)' : 'rgba(239, 68, 68, 0.75)';
-        if (z.tag === 'QML') { fill = isDem ? 'rgba(16, 185, 129, 0.22)' : 'rgba(244, 63, 94, 0.22)'; stroke = isDem ? '#10b981' : '#f43f5e'; }
-        else if (z.tag === 'BREAKER') { fill = 'rgba(245, 158, 11, 0.15)'; stroke = 'rgba(245, 158, 11, 0.85)'; }
-        else if (z.tag === 'OTE') { fill = 'rgba(59, 130, 246, 0.12)'; stroke = 'rgba(59, 130, 246, 0.65)'; }
+        let fill = isDem ? 'rgba(34, 197, 94, 0.075)' : 'rgba(239, 68, 68, 0.075)';
+        let txtCol = isDem ? 'rgba(74, 222, 128, 0.80)' : 'rgba(248, 113, 113, 0.80)';
+        let dottedStroke = null; // VALID_OB has NO box border — fill only!
+
+        if (z.tag === 'QML') {
+          fill = isDem ? 'rgba(16, 185, 129, 0.09)' : 'rgba(244, 63, 94, 0.09)';
+          txtCol = isDem ? 'rgba(52, 211, 153, 0.85)' : 'rgba(251, 113, 133, 0.85)';
+          dottedStroke = isDem ? 'rgba(16, 185, 129, 0.42)' : 'rgba(244, 63, 94, 0.42)';
+        } else if (z.tag === 'BREAKER') {
+          fill = 'rgba(245, 158, 11, 0.075)';
+          txtCol = 'rgba(251, 191, 36, 0.85)';
+          dottedStroke = 'rgba(245, 158, 11, 0.42)';
+        } else if (z.tag === 'OTE') {
+          fill = 'rgba(59, 130, 246, 0.065)';
+          txtCol = 'rgba(96, 165, 250, 0.82)';
+          dottedStroke = 'rgba(59, 130, 246, 0.38)';
+        }
 
         ctx.fillStyle = fill;
         ctx.fillRect(xStart, boxY, boxW, boxH);
-        ctx.strokeStyle = stroke;
-        ctx.lineWidth = z.tag === 'QML' ? 1.4 : 1;
-        ctx.setLineDash(z.tag === 'OTE' ? [4, 3] : []);
-        ctx.strokeRect(xStart, boxY, boxW, boxH);
-        ctx.setLineDash([]);
 
-        const lbl = (isDem ? 'DEMAND' : 'SUPPLY') + ' · ' + z.tag;
-        ctx.font = '600 9.5px sans-serif';
-        const tw = ctx.measureText(lbl).width + 8;
-        const lx = Math.min(pw - tw - 4, xStart + 4);
-        const ly = boxY + 8;
-        ctx.fillStyle = stroke;
-        ctx.fillRect(lx, ly - 6, tw, 12);
-        ctx.fillStyle = '#0b0e14';
+        if (dottedStroke) {
+          ctx.strokeStyle = dottedStroke;
+          ctx.lineWidth = 0.65;
+          ctx.setLineDash([1.5, 3]);
+          ctx.strokeRect(xStart, boxY, boxW, boxH);
+          ctx.setLineDash([]);
+        }
+
+        const lbl = (isDem ? 'DEM' : 'SUP') + ' · ' + z.tag;
+        ctx.font = '600 9px sans-serif';
+        ctx.fillStyle = txtCol;
         ctx.textAlign = 'left';
-        ctx.fillText(lbl, lx + 4, ly + 0.5);
+        ctx.fillText(lbl, Math.min(pw - 68, xStart + 5), boxY + 8);
       }
     }
 
+    // 2. Imbalance (FVG): Fill-only, ultra-transparent (no border)
     if (state.cfg.drawFvg && snap.fvgs.length) {
       for (const f of snap.fvgs) {
         const yTop = y(f.top), yBot = y(f.bottom);
@@ -52016,68 +52384,68 @@ document.addEventListener('DOMContentLoaded', () => {
         const boxY = Math.min(yTop, yBot);
         const boxH = Math.max(3, Math.abs(yBot - yTop));
         const isBull = f.kind === 'BULL_FVG';
-        ctx.fillStyle = isBull ? 'rgba(56, 189, 248, 0.12)' : 'rgba(168, 85, 247, 0.12)';
+        ctx.fillStyle = isBull ? 'rgba(56, 189, 248, 0.065)' : 'rgba(168, 85, 247, 0.065)';
         ctx.fillRect(xStart, boxY, boxW, boxH);
-        ctx.strokeStyle = isBull ? 'rgba(56, 189, 248, 0.55)' : 'rgba(168, 85, 247, 0.55)';
-        ctx.lineWidth = 0.8;
-        ctx.strokeRect(xStart, boxY, boxW, boxH);
 
-        ctx.font = '600 9px sans-serif';
-        ctx.fillStyle = isBull ? '#38bdf8' : '#c084fc';
+        ctx.font = '600 8.5px sans-serif';
+        ctx.fillStyle = isBull ? 'rgba(56, 189, 248, 0.72)' : 'rgba(192, 132, 252, 0.72)';
         ctx.textAlign = 'right';
         ctx.fillText(isBull ? 'FVG+' : 'FVG-', pw - 6, boxY + boxH / 2);
       }
     }
 
+    // 3. EQH / EQL Liquidity Lines
     if (state.cfg.drawLiq && snap.liq.length) {
       for (const lv of snap.liq) {
         const yy = y(lv.price);
         if (!Number.isFinite(yy) || yy < 6 || yy > mainH - 6) continue;
         const xStart = Math.max(0, xOf(lv.idx));
-        const col = lv.kind === 'EQH' ? '#f59e0b' : '#06b6d4';
+        const col = lv.kind === 'EQH' ? 'rgba(245, 158, 11, 0.7)' : 'rgba(6, 182, 212, 0.7)';
         ctx.strokeStyle = col;
-        ctx.lineWidth = 1.1;
-        ctx.setLineDash([5, 4]);
+        ctx.lineWidth = 0.85;
+        ctx.setLineDash([4, 4]);
         ctx.beginPath();
         ctx.moveTo(xStart, yy);
         ctx.lineTo(pw, yy);
         ctx.stroke();
         ctx.setLineDash([]);
-        ctx.font = '700 9.5px sans-serif';
+        ctx.font = '700 9px sans-serif';
         ctx.fillStyle = col;
         ctx.textAlign = 'right';
         ctx.fillText('$$$ ' + lv.kind, pw - 6, yy - 6);
       }
     }
 
+    // 4. Alfa RSI Range & Deviations
     if (state.cfg.drawRange && snap.rsiRange) {
       const rr = snap.rsiRange;
       const xStart = Math.max(0, xOf(rr.createdIdx));
       const lvls = [
-        { p: rr.high, lbl: 'RSI Range 1.0', col: 'rgba(244, 63, 94, 0.8)', dash: [6, 3] },
-        { p: rr.eq, lbl: 'Range EQ 0.5', col: 'rgba(148, 163, 184, 0.75)', dash: [3, 3] },
-        { p: rr.low, lbl: 'RSI Range 0.0', col: 'rgba(34, 197, 94, 0.8)', dash: [6, 3] },
-        { p: rr.devUp1272, lbl: 'Dev +1.272', col: 'rgba(244, 63, 94, 0.45)', dash: [2, 4] },
-        { p: rr.devDn0272, lbl: 'Dev -0.272', col: 'rgba(34, 197, 94, 0.45)', dash: [2, 4] }
+        { p: rr.high, lbl: 'RSI Range 1.0', col: 'rgba(244, 63, 94, 0.65)', dash: [5, 3] },
+        { p: rr.eq, lbl: 'Range EQ 0.5', col: 'rgba(148, 163, 184, 0.55)', dash: [2, 3] },
+        { p: rr.low, lbl: 'RSI Range 0.0', col: 'rgba(34, 197, 94, 0.65)', dash: [5, 3] },
+        { p: rr.devUp1272, lbl: 'Dev +1.272', col: 'rgba(244, 63, 94, 0.35)', dash: [1.5, 4] },
+        { p: rr.devDn0272, lbl: 'Dev -0.272', col: 'rgba(34, 197, 94, 0.35)', dash: [1.5, 4] }
       ];
       for (const lv of lvls) {
         const yy = y(lv.p);
         if (!Number.isFinite(yy) || yy < 6 || yy > mainH - 6) continue;
         ctx.strokeStyle = lv.col;
-        ctx.lineWidth = 1;
+        ctx.lineWidth = 0.8;
         ctx.setLineDash(lv.dash);
         ctx.beginPath();
         ctx.moveTo(xStart, yy);
         ctx.lineTo(pw, yy);
         ctx.stroke();
         ctx.setLineDash([]);
-        ctx.font = '600 9px sans-serif';
+        ctx.font = '600 8.5px sans-serif';
         ctx.fillStyle = lv.col;
         ctx.textAlign = 'left';
         ctx.fillText(lv.lbl, Math.min(pw - 76, xStart + 4), yy - 6);
       }
     }
 
+    // 5. Open Strategy Levels
     if (state.cfg.drawOpen && snap.openLevels) {
       const ol = snap.openLevels;
       const oLvls = [
@@ -52089,16 +52457,16 @@ document.addEventListener('DOMContentLoaded', () => {
         const yy = y(lv.p);
         if (!Number.isFinite(yy) || yy < 8 || yy > mainH - 8) continue;
         ctx.strokeStyle = lv.col;
-        ctx.globalAlpha = 0.45;
-        ctx.lineWidth = 1;
+        ctx.globalAlpha = 0.35;
+        ctx.lineWidth = 0.8;
         ctx.setLineDash([2, 3]);
         ctx.beginPath();
-        ctx.moveTo(pw * 0.65, yy);
+        ctx.moveTo(pw * 0.68, yy);
         ctx.lineTo(pw, yy);
         ctx.stroke();
         ctx.setLineDash([]);
-        ctx.globalAlpha = 0.9;
-        ctx.font = '600 9px sans-serif';
+        ctx.globalAlpha = 0.78;
+        ctx.font = '600 8.5px sans-serif';
         ctx.fillStyle = lv.col;
         ctx.textAlign = 'right';
         ctx.fillText(lv.lbl, pw - 6, yy - 6);
@@ -52106,6 +52474,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
 
+    // 6. BOS / CHoCH / Sweep Events
     if (state.cfg.drawEvents && snap.events.length) {
       for (const ev of snap.events) {
         if (ev.idx < i0 - 2 || ev.idx > i1 + 2) continue;
@@ -52114,10 +52483,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const x1 = Math.max(0, xOf(ev.fromIdx));
         const x2 = xOf(ev.idx);
         const isBull = ev.type.startsWith('BULL_');
-        const col = ev.type.includes('SWEEP') ? '#f59e0b' : (isBull ? '#22c55e' : '#ef4444');
+        const col = ev.type.includes('SWEEP') ? 'rgba(245, 158, 11, 0.75)' : (isBull ? 'rgba(34, 197, 94, 0.75)' : 'rgba(239, 68, 68, 0.75)');
         ctx.strokeStyle = col;
-        ctx.lineWidth = 1.1;
-        ctx.setLineDash(ev.type.includes('SWEEP') ? [2, 2] : [4, 2]);
+        ctx.lineWidth = 0.9;
+        ctx.setLineDash(ev.type.includes('SWEEP') ? [1.5, 2.5] : [3, 2]);
         ctx.beginPath();
         ctx.moveTo(x1, yy);
         ctx.lineTo(x2, yy);
@@ -52125,13 +52494,14 @@ document.addEventListener('DOMContentLoaded', () => {
         ctx.setLineDash([]);
 
         const tag = ev.type.replace('BULL_', '').replace('BEAR_', '');
-        ctx.font = '700 9px sans-serif';
+        ctx.font = '700 8.5px sans-serif';
         ctx.fillStyle = col;
         ctx.textAlign = 'center';
         ctx.fillText(tag, (x1 + x2) / 2, isBull ? yy - 7 : yy + 8);
       }
     }
 
+    // 7. Trades (Entry / Exit Markers + Ultra-Transparent Active Position Zones)
     if (state.cfg.drawTrades && snap.positions.length) {
       for (const p of snap.positions) {
         const isLong = p.direction === 'LONG';
@@ -52150,10 +52520,10 @@ document.addEventListener('DOMContentLoaded', () => {
           ctx.fill();
 
           const lbl = (isLong ? 'ALFA LONG ' : 'ALFA SHORT ') + p.confidence + '%';
-          ctx.font = '700 9.5px sans-serif';
+          ctx.font = '700 9px sans-serif';
           const tw = ctx.measureText(lbl).width + 8;
           const ly = isLong ? ey + 13 : ey - 13;
-          ctx.fillStyle = isLong ? 'rgba(22, 163, 74, 0.92)' : 'rgba(220, 38, 38, 0.92)';
+          ctx.fillStyle = isLong ? 'rgba(22, 163, 74, 0.85)' : 'rgba(220, 38, 38, 0.85)';
           ctx.fillRect(ex - tw / 2, ly - 6.5, tw, 13);
           ctx.fillStyle = '#ffffff';
           ctx.textAlign = 'center';
@@ -52167,8 +52537,8 @@ document.addEventListener('DOMContentLoaded', () => {
           const resCol = win ? '#22c55e' : '#ef4444';
 
           ctx.strokeStyle = resCol;
-          ctx.globalAlpha = 0.65;
-          ctx.lineWidth = 1.2;
+          ctx.globalAlpha = 0.55;
+          ctx.lineWidth = 1.0;
           ctx.setLineDash([3, 3]);
           ctx.beginPath();
           ctx.moveTo(x1, y1);
@@ -52180,22 +52550,18 @@ document.addEventListener('DOMContentLoaded', () => {
           if (p.exitIdx >= i0 - 2 && p.exitIdx <= i1 + 2) {
             ctx.fillStyle = resCol;
             ctx.beginPath();
-            ctx.arc(x2, y2, 4.5, 0, Math.PI * 2);
+            ctx.arc(x2, y2, 4, 0, Math.PI * 2);
             ctx.fill();
-            ctx.strokeStyle = '#0b0e14';
-            ctx.lineWidth = 1.2;
-            ctx.stroke();
 
             const shortReason = p.closeReason === 'TP2_TARGET' ? 'TP2' : p.closeReason === 'BE_STOP' ? 'BE' : 'SL';
-            const pnlTxt = (p.realizedPnl >= 0 ? '+$' : '-$') + Math.abs(p.realizedPnl).toFixed(0);
-            const tag = shortReason + ' ' + pnlTxt;
-            ctx.font = '700 9.5px sans-serif';
+            const tag = shortReason + ' ' + fmtPnl(p.realizedPnl);
+            ctx.font = '700 9px sans-serif';
             const tw = ctx.measureText(tag).width + 8;
             ctx.fillStyle = resCol;
-            ctx.fillRect(x2 - tw / 2, y2 - 18, tw, 13);
+            ctx.fillRect(x2 - tw / 2, y2 - 17, tw, 13);
             ctx.fillStyle = '#0b0e14';
             ctx.textAlign = 'center';
-            ctx.fillText(tag, x2, y2 - 11.5);
+            ctx.fillText(tag, x2, y2 - 10.5);
           }
         }
 
@@ -52204,25 +52570,26 @@ document.addEventListener('DOMContentLoaded', () => {
           const yEntry = y(p.entry), ySl = y(p.sl), yTp1 = y(p.tp1), yTp2 = y(p.tp2);
           const w = Math.max(20, pw - xStart);
 
+          // Fill-only ultra-transparent TP/SL shading
           if (Number.isFinite(yEntry) && Number.isFinite(yTp2)) {
-            ctx.fillStyle = 'rgba(34, 197, 94, 0.10)';
+            ctx.fillStyle = 'rgba(34, 197, 94, 0.055)';
             ctx.fillRect(xStart, Math.min(yEntry, yTp2), w, Math.abs(yTp2 - yEntry));
           }
           if (Number.isFinite(yEntry) && Number.isFinite(ySl)) {
-            ctx.fillStyle = 'rgba(239, 68, 68, 0.10)';
+            ctx.fillStyle = 'rgba(239, 68, 68, 0.055)';
             ctx.fillRect(xStart, Math.min(yEntry, ySl), w, Math.abs(ySl - yEntry));
           }
 
           const lines = [
             { yy: yEntry, col: '#3b82f6', txt: 'ALFA GİRİŞ ' + fmtPrice(p.entry), dash: [] },
             { yy: ySl, col: p.beActive ? '#eab308' : '#ef4444', txt: (p.beActive ? 'BE STOP ' : 'SL ') + fmtPrice(p.sl), dash: [4, 3] },
-            { yy: yTp1, col: '#10b981', txt: 'TP1 (%' + state.cfg.tp1CloseRatio + ') ' + fmtPrice(p.tp1), dash: [3, 3] },
-            { yy: yTp2, col: '#22c55e', txt: 'TP2 ' + fmtPrice(p.tp2), dash: [5, 3] }
+            { yy: yTp1, col: '#10b981', txt: 'TP1 (%' + state.cfg.tp1CloseRatio + ') ' + fmtPrice(p.tp1), dash: [2, 3] },
+            { yy: yTp2, col: '#22c55e', txt: 'TP2 ' + fmtPrice(p.tp2), dash: [4, 3] }
           ];
           for (const ln of lines) {
             if (!Number.isFinite(ln.yy) || ln.yy < 6 || ln.yy > mainH - 6) continue;
             ctx.strokeStyle = ln.col;
-            ctx.lineWidth = 1.3;
+            ctx.lineWidth = 1.1;
             ctx.setLineDash(ln.dash);
             ctx.beginPath();
             ctx.moveTo(xStart, ln.yy);
@@ -52230,7 +52597,7 @@ document.addEventListener('DOMContentLoaded', () => {
             ctx.stroke();
             ctx.setLineDash([]);
 
-            ctx.font = '700 9.5px sans-serif';
+            ctx.font = '700 9px sans-serif';
             const tw = ctx.measureText(ln.txt).width + 10;
             ctx.fillStyle = ln.col;
             ctx.fillRect(pw - tw - 4, ln.yy - 7, tw, 14);
@@ -52244,13 +52611,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const totalManaged = Object.keys(state.snapshotsBySym).length || 1;
     const hudTxt = `⚡ ALFA BOT · ${snap.sym} (${curTf?.k || snap.tf}) · Liste:${totalManaged} · Swing:${snap.swingLen} · HTF:${snap.htfTrend} · ${snap.zones.length} Bölge · ${snap.positions.length} İşlem`;
-    ctx.font = '600 10.5px sans-serif';
+    ctx.font = '600 10px sans-serif';
     const hudW = ctx.measureText(hudTxt).width + 16;
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
-    ctx.strokeStyle = 'rgba(34, 197, 94, 0.65)';
-    ctx.lineWidth = 1;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
     ctx.fillRect(10, 10, hudW, 20);
-    ctx.strokeRect(10, 10, hudW, 20);
     ctx.fillStyle = '#e2e8f0';
     ctx.textAlign = 'left';
     ctx.fillText(hudTxt, 18, 20.5);
@@ -52281,6 +52645,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if ($('scAlfaCfgMaxDd')) $('scAlfaCfgMaxDd').value = c.maxDailyDdPct;
     if ($('scAlfaCfgBeOnTp1')) $('scAlfaCfgBeOnTp1').checked = !!c.moveToBeOnTp1;
     if ($('scAlfaCfgStrictHtf')) $('scAlfaCfgStrictHtf').checked = !!c.strictHtfAlignment;
+    if ($('scAlfaCfgAlarmOn')) $('scAlfaCfgAlarmOn').checked = !!c.alarmEnabled;
     if ($('scAlfaCfgSound')) $('scAlfaCfgSound').checked = !!c.soundEnabled;
     if ($('scAlfaCfgDrawZones')) $('scAlfaCfgDrawZones').checked = !!c.drawZones;
     if ($('scAlfaCfgDrawFvg')) $('scAlfaCfgDrawFvg').checked = !!c.drawFvg;
@@ -52318,6 +52683,7 @@ document.addEventListener('DOMContentLoaded', () => {
       maxDailyDdPct: num('scAlfaCfgMaxDd', state.cfg.maxDailyDdPct, 1, 50),
       moveToBeOnTp1: $('scAlfaCfgBeOnTp1') ? !!$('scAlfaCfgBeOnTp1').checked : state.cfg.moveToBeOnTp1,
       strictHtfAlignment: $('scAlfaCfgStrictHtf') ? !!$('scAlfaCfgStrictHtf').checked : state.cfg.strictHtfAlignment,
+      alarmEnabled: $('scAlfaCfgAlarmOn') ? !!$('scAlfaCfgAlarmOn').checked : state.cfg.alarmEnabled,
       soundEnabled: $('scAlfaCfgSound') ? !!$('scAlfaCfgSound').checked : state.cfg.soundEnabled,
       drawZones: $('scAlfaCfgDrawZones') ? !!$('scAlfaCfgDrawZones').checked : state.cfg.drawZones,
       drawFvg: $('scAlfaCfgDrawFvg') ? !!$('scAlfaCfgDrawFvg').checked : state.cfg.drawFvg,
@@ -52355,6 +52721,20 @@ document.addEventListener('DOMContentLoaded', () => {
       for (const p of s.positions) allTrades.push(p);
     }
 
+    updateBacktestControls();
+    const modePill = $('scAlfaModePill');
+    if (modePill) {
+      if (state.viewMode === 'BACKTEST') {
+        modePill.textContent = `📊 Backtest: ${state.backtestRangeLabel}`;
+        modePill.className = 'alfa-pill warn';
+      } else if (state.running && state.startedAtTs) {
+        modePill.textContent = `▶ Canlı (${fmtDateTime(state.startedAtTs)} sonrası)`;
+        modePill.className = 'alfa-pill run';
+      } else {
+        modePill.textContent = 'Canlı (İleriye Dönük)';
+        modePill.className = 'alfa-pill';
+      }
+    }
     const badge = $('scAlfaBotBadge');
     const statePill = $('scAlfaStatePill');
     const mainBtn = $('scAlfaBotBtn');
@@ -52370,6 +52750,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if ($('scAlfaStartBtn')) $('scAlfaStartBtn').disabled = state.running;
     if ($('scAlfaStopBtn')) $('scAlfaStopBtn').disabled = !state.running;
+    if ($('scAlfaAlarmBtn')) {
+      $('scAlfaAlarmBtn').textContent = state.cfg.alarmEnabled ? '🔔 Alarm: Açık' : '🔕 Alarm: Kapalı';
+      $('scAlfaAlarmBtn').classList.toggle('on', !!state.cfg.alarmEnabled);
+    }
     if ($('scAlfaOverlayBtn')) {
       $('scAlfaOverlayBtn').textContent = state.overlayVisible ? '👁 Çizimler: Açık' : '👁 Çizimler: Kapalı';
       $('scAlfaOverlayBtn').classList.toggle('on', state.overlayVisible);
@@ -52388,7 +52772,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const wr = totalClosed ? Math.round((totalWins / totalClosed) * 100) : 0;
     if ($('scAlfaKpiPairs')) $('scAlfaKpiPairs').textContent = `${snaps.length} / ${pairs.length}`;
     if ($('scAlfaKpiPnl')) {
-      $('scAlfaKpiPnl').textContent = (totalPnl >= 0 ? '+$' : '-$') + Math.abs(totalPnl).toFixed(2);
+      $('scAlfaKpiPnl').textContent = fmtPnl(totalPnl);
       $('scAlfaKpiPnl').style.color = totalPnl === 0 ? '' : (totalPnl > 0 ? 'var(--up, #22c55e)' : 'var(--down, #ef4444)');
     }
     if ($('scAlfaKpiWr')) $('scAlfaKpiWr').textContent = `${totalTrades} · %${wr}`;
@@ -52398,6 +52782,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if ($('scAlfaPairsTabCnt')) $('scAlfaPairsTabCnt').textContent = String(snaps.length);
     if ($('scAlfaTradesTabCnt')) $('scAlfaTradesTabCnt').textContent = String(allTrades.length);
+    if ($('scAlfaAlarmsTabCnt')) $('scAlfaAlarmsTabCnt').textContent = String(state.alarmLog.length);
     if ($('scAlfaZonesTabCnt')) $('scAlfaZonesTabCnt').textContent = String(curSnap ? (curSnap.zones.length + curSnap.fvgs.length + curSnap.liq.length) : 0);
 
     // Tab 1: Pariteler Özeti
@@ -52414,48 +52799,72 @@ document.addEventListener('DOMContentLoaded', () => {
             : `<span class="alfa-pill">Beklemede</span>`;
           const pWr = s.closedCount ? Math.round((s.wins / s.closedCount) * 100) : 0;
           const pnlCol = s.netPnl > 0 ? 'var(--up,#22c55e)' : s.netPnl < 0 ? 'var(--down,#ef4444)' : 'var(--muted)';
-          const pnlStr = (s.netPnl >= 0 ? '+$' : '-$') + Math.abs(s.netPnl).toFixed(2);
           return `<tr>
             <td><button type="button" class="alfa-sym-btn ${isCur ? 'active-sym' : ''}" data-alfa-pick="${s.sym}" title="Grafikte aç ve bölgeleri gör">${s.sym}</button></td>
             <td>${s.htfTrend} / ${s.openLevels?.bias || '—'}</td>
             <td>${stHtml}</td>
             <td>${s.zones.length} / ${s.fvgs.length} / ${s.liq.length}</td>
             <td>${s.positions.length} · %${pWr}</td>
-            <td style="color:${pnlCol};font-weight:600">${pnlStr}</td>
+            <td style="color:${pnlCol};font-weight:600">${fmtPnl(s.netPnl)}</td>
           </tr>`;
         }).join('');
       }
     }
 
-    // Tab 2: Tüm İşlemler (Tüm Liste)
+    // Tab 2: Tüm İşlemler (Giriş, TP1 ve Çıkış Zamanlarıyla Detaylı)
     const tBody = $('scAlfaTradesBody');
     if (tBody) {
       if (!allTrades.length) {
-        tBody.innerHTML = '<tr><td colspan="10" style="color:var(--muted);text-align:center;padding:12px">Seçili listede mevcut ayarlarla henüz işlem oluşmadı.</td></tr>';
+        tBody.innerHTML = '<tr><td colspan="11" style="color:var(--muted);text-align:center;padding:12px">Seçili listede mevcut ayarlarla henüz işlem oluşmadı.</td></tr>';
       } else {
         const sortedTrades = [...allTrades].sort((a, b) => Number(b.status === 'OPEN') - Number(a.status === 'OPEN') || (b.entryTs || 0) - (a.entryTs || 0));
         tBody.innerHTML = sortedTrades.slice(0, 80).map(p => {
           const dirCol = p.direction === 'LONG' ? 'var(--up,#22c55e)' : 'var(--down,#ef4444)';
           const stTxt = p.status === 'OPEN' ? (p.tp1Hit ? 'AÇIK (TP1+BE)' : 'AÇIK') : (p.closeReason || p.status);
           const pnlCol = p.realizedPnl >= 0 ? 'var(--up,#22c55e)' : 'var(--down,#ef4444)';
-          const pnlStr = (p.realizedPnl >= 0 ? '+$' : '-$') + Math.abs(p.realizedPnl).toFixed(2);
+          const tp1TimeStr = p.tp1Hit ? `🎯 ${fmtDateTime(p.tp1Ts)}` : 'Bekliyor';
+          const exitPriceStr = p.status === 'CLOSED' ? fmtPrice(p.exitPrice, p.sym) : `Hedef: ${fmtPrice(p.tp2, p.sym)}`;
+          const exitTimeStr = p.status === 'CLOSED' ? `⏱ ${fmtDateTime(p.exitTs)}` : 'Açık pozisyon';
           return `<tr>
             <td><button type="button" class="alfa-sym-btn ${p.sym === curS ? 'active-sym' : ''}" data-alfa-pick="${p.sym}">${p.sym}</button></td>
             <td style="color:${dirCol};font-weight:700">${p.direction}</td>
             <td><span class="alfa-pill ${p.status === 'OPEN' ? 'run' : ''}">${stTxt}</span></td>
-            <td>${fmtPrice(p.entry, p.sym)}</td>
+            <td><strong>${fmtPrice(p.entry, p.sym)}</strong><span class="alfa-ts-sub">Giriş: ${fmtDateTime(p.entryTs)}</span></td>
+            <td><strong>${fmtPrice(p.tp1, p.sym)}</strong><span class="alfa-ts-sub">${tp1TimeStr}</span></td>
+            <td><strong>${exitPriceStr}</strong><span class="alfa-ts-sub">${exitTimeStr}</span></td>
             <td>${fmtPrice(p.sl, p.sym)}</td>
-            <td>${fmtPrice(p.tp1, p.sym)} / ${fmtPrice(p.tp2, p.sym)}</td>
             <td>${p.rr.toFixed(1)}R</td>
             <td>%${p.confidence}</td>
-            <td style="color:${pnlCol};font-weight:600">${pnlStr}</td>
+            <td style="color:${pnlCol};font-weight:600">${fmtPnl(p.realizedPnl)}</td>
             <td class="alfa-reasons">${p.reasons.join(' + ')}</td>
           </tr>`;
         }).join('');
       }
     }
 
-    // Tab 3: Grafik Bölgeleri (Seçili Grafikteki Parite)
+    // Tab 3: Alarm Bildirimleri Geçmişi
+    const aBody = $('scAlfaAlarmsBody');
+    if (aBody) {
+      if (!state.alarmLog.length) {
+        aBody.innerHTML = '<tr><td colspan="7" style="color:var(--muted);text-align:center;padding:12px">Henüz alarm bildirimi oluşmadı. Giriş, TP1 ve çıkış olayları kâr/zarar bilgisiyle burada listelenir.</td></tr>';
+      } else {
+        aBody.innerHTML = state.alarmLog.slice(0, 60).map(a => {
+          const dirCol = a.direction === 'LONG' ? 'var(--up,#22c55e)' : 'var(--down,#ef4444)';
+          const pnlCol = !Number.isFinite(a.pnl) ? 'var(--muted)' : (a.pnl >= 0 ? 'var(--up,#22c55e)' : 'var(--down,#ef4444)');
+          return `<tr>
+            <td>${fmtDateTime(a.ts)}</td>
+            <td><span class="alfa-pill ${a.kind === 'TP1' ? 'run' : a.kind === 'GİRİŞ' ? 'warn' : ''}">${a.icon} ${a.kind}</span></td>
+            <td><button type="button" class="alfa-sym-btn" data-alfa-pick="${a.sym}">${a.sym}</button></td>
+            <td style="color:${dirCol};font-weight:700">${a.direction}</td>
+            <td>${fmtPrice(a.price, a.sym)}</td>
+            <td style="color:${pnlCol};font-weight:700">${Number.isFinite(a.pnl) ? fmtPnl(a.pnl) : '—'}</td>
+            <td class="alfa-reasons">${a.detail}</td>
+          </tr>`;
+        }).join('');
+      }
+    }
+
+    // Tab 4: Grafik Bölgeleri
     const zBody = $('scAlfaZonesBody');
     if (zBody) {
       const rows = [];
@@ -52476,17 +52885,237 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  function syncSnapshotsToJournal(isBacktest = false) {
+    const h = getHost();
+    if (!h || typeof h.syncAlfaJournal !== 'function') return;
+    const allPos = [];
+    for (const s of Object.values(state.snapshotsBySym)) {
+      if (s && Array.isArray(s.positions)) {
+        for (const p of s.positions) allPos.push(p);
+      }
+    }
+    if (allPos.length) h.syncAlfaJournal(allPos, state.cfg, isBacktest);
+  }
+
+  function updateBacktestControls() {
+    const sel = $('scAlfaBtRangeSel');
+    const btn = $('scAlfaBtRunBtn');
+    const fromWrap = $('scAlfaBtFromWrap');
+    const toWrap = $('scAlfaBtToWrap');
+    const fromEl = $('scAlfaBtFrom');
+    const toEl = $('scAlfaBtTo');
+    if (!sel || !btn) return;
+    const val = sel.value || '';
+    const isCustom = val === 'custom';
+    if (fromWrap) fromWrap.hidden = !isCustom;
+    if (toWrap) toWrap.hidden = !isCustom;
+    if (isCustom) {
+      const todayIso = new Date().toISOString().slice(0, 10);
+      if (toEl && !toEl.value) toEl.value = todayIso;
+      if (fromEl && !fromEl.value) {
+        const d14 = new Date(Date.now() - 14 * 86400e3).toISOString().slice(0, 10);
+        fromEl.value = d14;
+      }
+      if (toEl) toEl.max = todayIso;
+      if (fromEl) fromEl.max = todayIso;
+      const sMs = fromEl && fromEl.value ? Date.parse(fromEl.value + 'T00:00:00Z') : NaN;
+      const eMs = toEl && toEl.value ? Date.parse(toEl.value + 'T23:59:59Z') : NaN;
+      btn.disabled = !(Number.isFinite(sMs) && Number.isFinite(eMs) && eMs > sMs);
+    } else {
+      btn.disabled = (val === '');
+    }
+  }
+
+  function resolveBacktestWindow() {
+    const sel = $('scAlfaBtRangeSel');
+    const val = sel ? (sel.value || '') : '';
+    if (!val) return null;
+    const now = Date.now();
+    if (val === 'custom') {
+      const fromV = $('scAlfaBtFrom')?.value || '';
+      const toV = $('scAlfaBtTo')?.value || '';
+      const startMs = Date.parse(fromV + 'T00:00:00Z');
+      const endMs = Math.min(now, Date.parse(toV + 'T23:59:59Z'));
+      if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) return null;
+      return { startMs, endMs, label: `${fromV} → ${toV}` };
+    }
+    const daysMap = { '3d': 3, '7d': 7, '15d': 15, '30d': 30, '60d': 60 };
+    const days = daysMap[val] || 7;
+    return { startMs: now - days * 86400e3, endMs: now, label: `Son ${days} Gün` };
+  }
+
+  function exportAlfaTradesToExcel() {
+    const allTrades = [];
+    for (const s of Object.values(state.snapshotsBySym)) {
+      if (s && Array.isArray(s.positions)) {
+        for (const p of s.positions) allTrades.push(p);
+      }
+    }
+    if (!allTrades.length) {
+      setLiveNote('⚠ Excel olarak indirilecek işlem bulunamadı. Önce canlı işlem oluşmasını bekleyin veya Backtest çalıştırın.', 'warn');
+      notify('⚠ Alfa Bot: İndirilecek işlem bulunamadı.');
+      return false;
+    }
+    allTrades.sort((a, b) => Number(b.status === 'OPEN') - Number(a.status === 'OPEN') || (b.entryTs || 0) - (a.entryTs || 0));
+    const escXml = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const headers = [
+      'Parite', 'Zaman Dilimi', 'Mod', 'Yön', 'Durum',
+      'Giriş Fiyatı', 'Giriş Zamanı',
+      'TP1 Fiyatı', 'TP1 Zamanı',
+      'Çıkış / Hedef Fiyatı', 'Çıkış Zamanı',
+      'Stop Loss', 'R:R', 'Güven (%)', 'Net PnL (USDT)', 'Sebep / Confluence'
+    ];
+    const headHtml = '<tr>' + headers.map(h =>
+      `<th style="background:#1e293b;color:#ffffff;font-weight:700;border:1px solid #cbd5e1;padding:6px 8px">${escXml(h)}</th>`
+    ).join('') + '</tr>';
+    const rowsHtml = allTrades.map(p => {
+      const stTxt = p.status === 'OPEN' ? (p.tp1Hit ? 'AÇIK (TP1+BE)' : 'AÇIK') : (p.closeReason || p.status);
+      const cols = [
+        p.sym,
+        p.tf || resolveActiveTf(),
+        state.viewMode === 'BACKTEST' ? `Backtest (${state.backtestRangeLabel})` : 'Canlı',
+        p.direction,
+        stTxt,
+        fmtPrice(p.entry, p.sym),
+        fmtDateTime(p.entryTs),
+        fmtPrice(p.tp1, p.sym),
+        p.tp1Hit ? fmtDateTime(p.tp1Ts) : 'Bekliyor',
+        p.status === 'CLOSED' ? fmtPrice(p.exitPrice, p.sym) : fmtPrice(p.tp2, p.sym),
+        p.status === 'CLOSED' ? fmtDateTime(p.exitTs) : 'Açık pozisyon',
+        fmtPrice(p.sl, p.sym),
+        (p.rr || 0).toFixed(2) + 'R',
+        '%' + (p.confidence || 0),
+        fmtPnl(p.status === 'CLOSED' ? p.realizedPnl : ((p.realizedPnl || 0) + (p.unrealPnl || 0))),
+        (p.reasons || []).join(' + ')
+      ];
+      return '<tr>' + cols.map(v =>
+        `<td style="border:1px solid #cbd5e1;padding:4px 8px;mso-number-format:'\\@'">${escXml(v)}</td>`
+      ).join('') + '</tr>';
+    }).join('');
+    const titleBanner = `Alfa Bot İşlem Listesi (${state.viewMode === 'BACKTEST' ? 'Backtest: ' + state.backtestRangeLabel : 'Canlı'}) — ${allTrades.length} İşlem`;
+    const htmlDoc = `\uFEFF<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="UTF-8"><style>table{border-collapse:collapse;font-family:Calibri,Arial,sans-serif;font-size:11pt}</style></head><body><table><tr><th colspan="${headers.length}" style="text-align:left;font-size:12pt;padding:8px;background:#0f172a;color:#f8fafc">${escXml(titleBanner)}</th></tr>${headHtml}${rowsHtml}</table></body></html>`;
+    const blob = new Blob([htmlDoc], { type: 'application/vnd.ms-excel;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const now = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`;
+    a.href = url;
+    a.download = `Alfa_Bot_islemler_${stamp}.xls`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    setLiveNote(`📥 ${allTrades.length} işlem Excel (.xls) olarak indirildi (${nowTimeStr()}).`, 'flash');
+    notify(`📥 Alfa Bot: ${allTrades.length} işlem Excel olarak indirildi.`);
+    return true;
+  }
+
+  async function runDateRangeBacktest() {
+    const win = resolveBacktestWindow();
+    if (!win) {
+      setLiveNote('⚠ Backtest için lütfen "Seçiniz" dışında geçerli bir geçmiş tarih aralığı seçin.', 'warn');
+      return;
+    }
+    const h = getHost();
+    if (!h) return;
+    readCfgFromForm();
+    populateListSelector();
+    const pairs = resolveTargetPairs();
+    if (!pairs.length) {
+      setLiveNote('⚠ Backtest yapılacak parite bulunamadı.', 'warn');
+      return;
+    }
+    const token = ++state.scanToken;
+    state.running = false;
+    state.viewMode = 'BACKTEST';
+    state.backtestRangeLabel = win.label;
+    state.overlayVisible = true;
+    state.targetPairs = pairs;
+    state.scanning = true;
+    state.snapshotsBySym = {};
+    const tf = resolveActiveTf();
+    const curS = normSym(h.curSym?.s || '');
+
+    setLiveNote(`⏳ Alfa Bot Backtest (${win.label} · ${tf}) — ${pairs.length} paritenin gerçekleşmiş mumları çekiliyor...`, 'flash');
+    renderPanel();
+
+    let done = 0;
+    const queue = [...pairs];
+    async function worker() {
+      while (queue.length && token === state.scanToken) {
+        const sym = queue.shift();
+        let symBars = null;
+        if (typeof h.fetchKlinesRange === 'function') {
+          try {
+            symBars = await h.fetchKlinesRange(sym, tf, win.startMs, win.endMs);
+          } catch (_) {
+            symBars = null;
+          }
+        }
+        if ((!Array.isArray(symBars) || symBars.length < 25) && sym === curS && Array.isArray(h.bars) && h.bars.length >= 25) {
+          symBars = h.bars;
+        }
+        if (token !== state.scanToken) return;
+        if (Array.isArray(symBars) && symBars.length >= 25) {
+          const nextSnap = runAlfaAnalysis(symBars, sym, tf, state.cfg, {
+            minTradeTs: win.startMs,
+            maxTradeTs: win.endMs
+          });
+          state.snapshotsBySym[sym] = nextSnap;
+        }
+        done += 1;
+        if (done % 3 === 0 || done === pairs.length) {
+          renderPanel();
+          if (typeof h.sched === 'function') h.sched();
+        }
+      }
+    }
+    const workers = [];
+    const count = Math.min(MAX_CONCURRENCY, pairs.length);
+    for (let w = 0; w < count; w++) workers.push(worker());
+    await Promise.all(workers);
+
+    if (token !== state.scanToken) return;
+    state.scanning = false;
+    syncSnapshotsToJournal(true);
+    document.querySelectorAll('[data-alfa-tab]').forEach(b => b.classList.toggle('active', b.dataset.alfaTab === 'trades'));
+    if ($('scAlfaTabPairs')) $('scAlfaTabPairs').hidden = true;
+    if ($('scAlfaTabTrades')) $('scAlfaTabTrades').hidden = false;
+    if ($('scAlfaTabAlarms')) $('scAlfaTabAlarms').hidden = true;
+    if ($('scAlfaTabZones')) $('scAlfaTabZones').hidden = true;
+
+    renderPanel();
+    if (typeof h.sched === 'function') h.sched();
+
+    const snaps = Object.values(state.snapshotsBySym);
+    const tradeCnt = snaps.reduce((acc, s) => acc + s.positions.length, 0);
+    const totalPnl = snaps.reduce((acc, s) => acc + (s.netPnl || 0), 0);
+    setLiveNote(
+      `📊 Backtest tamamlandı (${win.label} · ${tf}) · ${snaps.length}/${pairs.length} parite · ${tradeCnt} İşlem · Net PnL: ${fmtPnl(totalPnl)} · İşlemler Test Et günlüğüne aktarıldı.`,
+      'flash'
+    );
+    notify(`📊 Alfa Bot Backtest (${win.label}): ${tradeCnt} işlem · ${fmtPnl(totalPnl)}`);
+  }
+
   function evaluateCurrentChartOnly() {
+    if (state.viewMode !== 'LIVE' || !state.running) return;
     const h = getHost();
     if (!h || !Array.isArray(h.bars) || h.bars.length < 25 || !h.curSym) return;
     const curS = normSym(h.curSym.s);
     const tf = resolveActiveTf();
     if (state.tfMode !== 'auto' && state.tfMode !== (h.curTf?.k || '')) return;
     const last = h.bars[h.bars.length - 1];
-    const sig = `${curS}|${tf}|${h.bars.length}|${last.t}|${last.c}|${state.cfg.swingLen}|${state.cfg.minConfidence}`;
+    const sig = `${curS}|${tf}|${h.bars.length}|${last.t}|${last.c}|${state.cfg.swingLen}|${state.cfg.minConfidence}|${state.startedAtTs}`;
     if (sig === state.lastChartSig && state.snapshotsBySym[curS]) return;
     state.lastChartSig = sig;
-    state.snapshotsBySym[curS] = runAlfaAnalysis(h.bars, curS, tf, state.cfg);
+    const prevSnap = state.snapshotsBySym[curS] || null;
+    const nextSnap = runAlfaAnalysis(h.bars, curS, tf, state.cfg, {
+      minTradeTs: state.startedAtTs || Date.now()
+    });
+    state.snapshotsBySym[curS] = nextSnap;
+    processAlarmsForSnapshot(prevSnap, nextSnap, !prevSnap);
+    if (nextSnap.positions.length) syncSnapshotsToJournal(false);
     renderPanel();
     if (typeof h.sched === 'function') h.sched();
   }
@@ -52507,10 +53136,10 @@ document.addEventListener('DOMContentLoaded', () => {
     state.scanCount += 1;
     state.lastPollAt = Date.now();
     const tf = resolveActiveTf();
+    state.lastAutoTf = tf;
     const curS = normSym(h.curSym?.s || '');
     const useLiveChartBars = (state.tfMode === 'auto' || state.tfMode === (h.curTf?.k || '')) && Array.isArray(h.bars) && h.bars.length >= 25;
 
-    // Remove snapshots no longer in the selected list
     const pairSet = new Set(pairs);
     for (const k of Object.keys(state.snapshotsBySym)) {
       if (!pairSet.has(k)) delete state.snapshotsBySym[k];
@@ -52537,17 +53166,12 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         if (token !== state.scanToken || !state.running) return;
         if (Array.isArray(symBars) && symBars.length >= 25) {
-          const prevOpen = state.snapshotsBySym[sym]?.openPos?.id || null;
-          const snap = runAlfaAnalysis(symBars, sym, tf, state.cfg);
-          state.snapshotsBySym[sym] = snap;
-          if (snap.openPos && snap.openPos.id !== prevOpen && prevOpen !== null) {
-            const aKey = `${sym}_${snap.openPos.id}`;
-            if (!state.alertedKeys.has(aKey)) {
-              state.alertedKeys.add(aKey);
-              playBeep();
-              notify(`⚡ Alfa Bot ${snap.openPos.direction}: ${sym} @ ${fmtPrice(snap.openPos.entry, sym)}`);
-            }
-          }
+          const prevSnap = state.snapshotsBySym[sym] || null;
+          const nextSnap = runAlfaAnalysis(symBars, sym, tf, state.cfg, {
+            minTradeTs: state.startedAtTs || Date.now()
+          });
+          state.snapshotsBySym[sym] = nextSnap;
+          processAlarmsForSnapshot(prevSnap, nextSnap, !prevSnap);
         }
         done += 1;
         if (done % 4 === 0 || done === pairs.length) {
@@ -52564,6 +53188,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (token !== state.scanToken) return;
     state.scanning = false;
+    syncSnapshotsToJournal(false);
     renderPanel();
     if (typeof h.sched === 'function') h.sched();
 
@@ -52612,9 +53237,27 @@ document.addEventListener('DOMContentLoaded', () => {
     if (id === 'scAlfaStartBtn') {
       readCfgFromForm();
       state.running = true;
+      state.viewMode = 'LIVE';
+      state.backtestRangeLabel = '';
+      state.startedAtTs = Date.now();
       state.overlayVisible = true;
+      state.snapshotsBySym = {};
+      state.lastChartSig = '';
       persistState();
-      void scanAllPairs('▶ Liste başlatıldı');
+      if (state.cfg.alarmEnabled && typeof Notification !== 'undefined' && Notification.permission === 'default') {
+        try { Notification.requestPermission(); } catch (_) {}
+      }
+      void scanAllPairs('▶ Canlı takip başlatıldı (yalnızca yeni mumlar)');
+      return;
+    }
+
+    if (id === 'scAlfaBtRunBtn') {
+      void runDateRangeBacktest();
+      return;
+    }
+
+    if (id === 'scAlfaExcelBtn') {
+      exportAlfaTradesToExcel();
       return;
     }
 
@@ -52627,16 +53270,53 @@ document.addEventListener('DOMContentLoaded', () => {
       const h = getHost();
       if (h && typeof h.sched === 'function') h.sched();
       setLiveNote(`⏹ Bot durduruldu (${nowTimeStr()}). Grafik çizimleri gizlendi.`, 'flash');
-      notify('⏹ Alfa PA Bot durduruldu.');
+      notify('⏹ Alfa Bot durduruldu.');
       return;
     }
 
     if (id === 'scAlfaReanalyzeBtn') {
       readCfgFromForm();
+      if (state.viewMode === 'BACKTEST' && resolveBacktestWindow()) {
+        void runDateRangeBacktest();
+        return;
+      }
       state.running = true;
+      state.viewMode = 'LIVE';
+      if (!state.startedAtTs) state.startedAtTs = Date.now();
       state.overlayVisible = true;
       persistState();
       void scanAllPairs(`🔄 Yeniden tarama (#${state.scanCount + 1})`);
+      return;
+    }
+
+    if (id === 'scAlfaAlarmBtn') {
+      state.cfg.alarmEnabled = !state.cfg.alarmEnabled;
+      persistState();
+      syncFormFromCfg();
+      renderPanel();
+      if (state.cfg.alarmEnabled && typeof Notification !== 'undefined' && Notification.permission === 'default') {
+        try { Notification.requestPermission(); } catch (_) {}
+      }
+      setLiveNote(state.cfg.alarmEnabled ? '🔔 İşlem giriş, TP1 ve çıkış alarmları açıldı.' : '🔕 Bot alarmları kapatıldı.', 'flash');
+      return;
+    }
+
+    if (id === 'scAlfaTestAlarmBtn') {
+      const h = getHost();
+      const sym = normSym(h?.curSym?.s || 'BTCUSDT');
+      const price = h?.bars?.length ? h.bars[h.bars.length - 1].c : 95000;
+      recordAlarm({
+        ts: Date.now(),
+        icon: '🎯',
+        kind: 'TP1',
+        sym,
+        direction: 'LONG',
+        price,
+        pnl: 142.50,
+        detail: 'Test bildirimi · %90 kısmi kâr + BE'
+      }, true);
+      renderPanel();
+      setLiveNote(`🔔 Test alarmı gönderildi (${nowTimeStr()}).`, 'flash');
       return;
     }
 
@@ -52667,7 +53347,7 @@ document.addEventListener('DOMContentLoaded', () => {
         renderPanel();
         setLiveNote(`💾 Ayarlar kaydedildi (${nowTimeStr()}) · Swing:${state.cfg.swingLen}, RSI:${state.cfg.rsiPeriod}.`, 'flash');
       }
-      notify('💾 Alfa PA Bot ayarları kaydedildi ve uygulandı.');
+      notify('💾 Alfa Bot ayarları kaydedildi ve uygulandı.');
       return;
     }
 
@@ -52680,7 +53360,7 @@ document.addEventListener('DOMContentLoaded', () => {
         renderPanel();
         setLiveNote(`↺ Ayarlar varsayılana döndürüldü (${nowTimeStr()}).`, 'flash');
       }
-      notify('↺ Alfa PA Bot ayarları varsayılana döndürüldü.');
+      notify('↺ Alfa Bot ayarları varsayılana döndürüldü.');
       return;
     }
 
@@ -52691,13 +53371,18 @@ document.addEventListener('DOMContentLoaded', () => {
       state.snapshotsBySym = {};
       state.targetPairs = [];
       state.lastChartSig = '';
-      state.alertedKeys.clear();
+      state.startedAtTs = null;
+      state.viewMode = 'LIVE';
+      state.backtestRangeLabel = '';
+      state.emittedEvents.clear();
+      state.alarmLog = [];
       persistState();
-      renderPanel();
       const h = getHost();
+      if (h && typeof h.clearAlfaJournal === 'function') h.clearAlfaJournal();
+      renderPanel();
       if (h && typeof h.sched === 'function') h.sched();
-      setLiveNote(`🗑 Tüm paritelerin işlemleri, KPI'ları ve grafik çizimleri sıfırlandı (${nowTimeStr()}).`, 'flash');
-      notify('🗑 Alfa PA Bot işlemleri ve hafızası sıfırlandı.');
+      setLiveNote(`🗑 Tüm paritelerin işlemleri, alarmları, KPI'ları ve grafik çizimleri sıfırlandı (${nowTimeStr()}).`, 'flash');
+      notify('🗑 Alfa Bot işlemleri ve hafızası sıfırlandı.');
       return;
     }
 
@@ -52706,15 +53391,20 @@ document.addEventListener('DOMContentLoaded', () => {
       document.querySelectorAll('[data-alfa-tab]').forEach(b => b.classList.toggle('active', b === target));
       if ($('scAlfaTabPairs')) $('scAlfaTabPairs').hidden = tab !== 'pairs';
       if ($('scAlfaTabTrades')) $('scAlfaTabTrades').hidden = tab !== 'trades';
+      if ($('scAlfaTabAlarms')) $('scAlfaTabAlarms').hidden = tab !== 'alarms';
       if ($('scAlfaTabZones')) $('scAlfaTabZones').hidden = tab !== 'zones';
     }
   });
 
-  // Live settings & list/timeframe selector reactivity
+  // Live settings & scope reactivity
   let cfgDebounce = null;
   function handleSettingMutation(e) {
     const t = e.target;
     if (!t) return;
+    if (t.id === 'scAlfaBtRangeSel' || t.id === 'scAlfaBtFrom' || t.id === 'scAlfaBtTo') {
+      updateBacktestControls();
+      return;
+    }
     const isScope = t.id === 'scAlfaListSel' || t.id === 'scAlfaTfSel' || t.id === 'scan-bar-list';
     const isInSettings = t.closest && t.closest('#scAlfaSettingsBox');
     if (!isScope && !isInSettings) return;
@@ -52722,24 +53412,30 @@ document.addEventListener('DOMContentLoaded', () => {
     cfgDebounce = setTimeout(() => {
       readCfgFromForm();
       if (state.running) {
-        void scanAllPairs(isScope ? '📋 Liste güncellendi' : '⚙ Ayar güncellendi');
+        void scanAllPairs(isScope ? '📋 Liste/Zaman güncellendi' : '⚙ Ayar güncellendi');
       } else {
         renderPanel();
-        setLiveNote(`⚙ Ayar güncellendi (Swing:${state.cfg.swingLen}, RSI:${state.cfg.rsiPeriod}, Kaldıraç:${state.cfg.maxLeverage}x, TP1:%${state.cfg.tp1CloseRatio}).`, 'flash');
+        setLiveNote(`⚙ Ayar güncellendi (Swing:${state.cfg.swingLen}, RSI:${state.cfg.rsiPeriod}, Zaman:${resolveActiveTf()}).`, 'flash');
       }
     }, 150);
   }
   document.addEventListener('change', handleSettingMutation);
   document.addEventListener('input', handleSettingMutation);
 
-  // Initial sync & periodic multi-pair refresh loop
+  // Initial sync & live auto-TF + multi-pair refresh loop
   populateListSelector();
   syncFormFromCfg();
   renderPanel();
   setInterval(() => {
-    if (!state.running) return;
+    if (!state.running || state.viewMode !== 'LIVE') return;
+    const curAutoTf = resolveActiveTf();
+    // Auto-follow chart timeframe changes when tfMode === 'auto'
+    if (state.tfMode === 'auto' && state.lastAutoTf && curAutoTf !== state.lastAutoTf && !state.scanning) {
+      state.lastAutoTf = curAutoTf;
+      void scanAllPairs(`⏱ Grafik zamanı (${curAutoTf})`);
+      return;
+    }
     evaluateCurrentChartOnly();
-    // Refresh all 20+ pairs in the list every 45 seconds automatically
     if (!state.scanning && Date.now() - state.lastPollAt >= 45000) {
       void scanAllPairs('⏱ Otomatik güncelleme');
     }
