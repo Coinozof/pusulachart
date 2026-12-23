@@ -30,3 +30,15 @@ test('same-bar opposite synthesis label and alert remain intact while the confir
     assert.equal(on.boxes.filter(x=>!x.d).length,2);
   }
 });
+test('opposite-color wick sweeps a stricter new extreme without invalidating active RBB, mirrored',()=>{for(const m of [false,true]){let a=seed();a.push(breach,[119,125,105,111],close);assert.deepEqual(Array.from(run(a,m)),[45]);a=seed();a.push(breach,[119,125,98,99],close);assert.deepEqual(Array.from(run(a,m)),[45]);a=seed();a.push(breach,...Array.from({length:8},()=>wait),[119,125,105,111],close);assert.deepEqual(Array.from(run(a,m)),[]);}});
+
+test('BTCUSDT 30m 18 Dec: last green wick preserves 16:00 candidate, 17:30 RBB confirms without duplicate',()=>{
+  const x=JSON.parse(fs.readFileSync(new URL('./czf-btc-30m-dec20.json',import.meta.url),'utf8'));
+  const b=x.bars.map(([o,h,l,c,v],i)=>({t:x.start+i*x.step,o,h,l,c,v,closeTime:x.start+(i+1)*x.step,confirmed:true}));
+  const i=b.findIndex(x=>x.t===Date.UTC(2026,11,18,14,30));
+  assert.equal(b[i].c,44745.9);
+  const r=cx.PusulaPine.run(src+'\nplot(rbbMainLong?1:0,title="RBB LONG CHECK")',b.slice(0,i+1),{tf:'30',sym:'BTCUSDT.P',compatV6:true,lastConfirmed:true});
+  assert.equal(r.err,null);assert.equal(r.plots.find(p=>p.title==='RBB LONG CHECK').v[i],1);
+  assert.equal(r.shapes.filter(s=>s.text==='LONG'&&s.i===i).length,1);
+  assert.ok(r.boxes.some(z=>!z.d&&z.bottom===44445.3&&z.top===44577.8));
+});
