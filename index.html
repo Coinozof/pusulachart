@@ -7419,6 +7419,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                     <button type="button" id="scAvwap3xPerfBtn" class="sc-ai-perf-btn" title="AVWAP-3XG — 3x Highest AVWAP (#1+#2+#3, #3 Lowest yok) SHORT · #3 Lowest oluşunca STOP · Tersi LONG">📐 AVWAP-3XG (<span id="scAvwap3xPerfCnt" data-radar-open-count="AVWAP-3X">—</span>)</button>
                     <button type="button" id="scCzfMtfPerfBtn" class="sc-ai-perf-btn">CZF MTF (<span data-radar-open-count="CZF MTF">—</span>)</button>
                     <button type="button" id="scAlfaBotBtn" class="sc-ai-perf-btn" title="Alfa Bot — Seçili listedeki 20+ pariteyi aynı anda tarar, grafik üzerinde takip edilen bölgeleri ve işlemleri çizer, tarih aralığı backtest, Excel ve İşlem Günlüğü (Test Et) desteği sunar">⚡ Alfa Bot (<span id="scAlfaBotBadge">Kapalı</span>)</button>
+                    <button type="button" id="scIctBotBtn" class="sc-ai-perf-btn" title="Bağımsız ICT araştırma botu, yalnız Test Et ve Backtest">ICT Bot (<span id="ictBadge">Kapalı</span>)</button>
                     <button type="button" id="scAiBridgeBtn" class="sc-ai-perf-btn" title="7/24 Telegram, Discord, Webhook ve sessiz saat bildirim köprüsü ayarları">📡 7/24 Köprü (<span id="scAiBridgeCnt">1</span>)</button>
                   </div>
                 </div>
@@ -7748,6 +7749,31 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                       </tbody>
                     </table>
                   </div>
+                </div>
+                <div id="scIctBotPanel" class="sc-ai-perf-panel" hidden>
+                  <div class="sc-ai-perf-head"><div><strong>ICT Bot • Araştırma / Test Et</strong><span class="sc-ai-perf-sub">Binance USDⓈ-M · Gerçek emir yok · Yalnız kapanmış mumlar · Her model bağımsız · Sonuçlar varsayımsal</span></div></div>
+                  <div class="alfa-scope-bar">
+                    <label>Liste <select id="ictList"></select></label>
+                    <label>Zaman <select id="ictTf"><option value="5m">5 dk</option><option value="15m">15 dk</option><option value="30m">30 dk</option><option value="1h">1 sa</option><option value="2h" selected>2 sa</option><option value="4h">4 sa</option></select></label>
+                    <label>Model <select id="ictModel"><option value="2022">ICT 2022 · Sweep / MSS / FVG</option><option value="ob">ICT Order Block</option><option value="breaker">ICT Breaker</option><option value="ote">ICT OTE + FVG</option><option value="silver">ICT Silver Bullet (NY)</option></select></label>
+                    <label>Giriş <select id="ictEntry"><option value="edge">Bölge yakın kenarı</option><option value="mid">Bölge %50</option></select></label>
+                    <label>Hedef <select id="ictTarget"><option value="liquidity">Karşı likidite</option><option value="fixed">Sabit R:R</option></select></label>
+                    <label><input type="checkbox" id="ictBias" checked> Günlük yön</label>
+                    <label>Pivot <input type="number" id="ictPivot" min="1" max="12" value="3" style="width:52px"></label>
+                    <label>Min R:R <input type="number" id="ictRR" min="1" max="10" step=".25" value="2" style="width:63px"></label>
+                    <label>USDT/işlem <input id="ictNotional" type="number" min="10" max="100000" value="100" style="width:76px"></label>
+                    <label>TP1 % (1R) <input id="ictPartial" type="number" min="0" max="90" value="0" style="width:55px"></label><label><input type="checkbox" id="ictBE" checked> TP1 sonra BE</label>
+                    <label>Komisyon %/taraf <input id="ictFee" type="number" min="0" max="1" step=".01" value=".05" style="width:64px"></label>
+                    <label>Kayma %/taraf <input id="ictSlip" type="number" min="0" max="1" step=".01" value=".02" style="width:64px"></label>
+                    <label><input type="checkbox" id="ictOverlay" checked> Grafik bölgeleri</label>
+                  </div>
+                  <div class="alfa-scope-bar"><label>Başlangıç <input id="ictFrom" type="date"></label><label>Bitiş <input id="ictTo" type="date"></label><button type="button" id="ictBacktest" class="sc-ai-perf-btn">Backtest</button><button type="button" id="ictStart" class="sc-ai-perf-btn">Test Et (bu cihaz)</button><button type="button" id="ictStop" class="sc-ai-perf-btn" disabled>Durdur</button><button type="button" id="ictCancel" class="sc-ai-perf-btn">İptal</button><button type="button" id="ictCSV" class="sc-ai-perf-btn">CSV</button></div>
+                  <div id="ictStatus" role="status" class="alfa-live-note">Hazır. Geçmiş test ve ileriye dönük Test Et ayrıdır. Uygulama kapalıyken tarama çalışmaz.</div>
+                  <div id="ictSummary" class="alfa-live-note">—</div>
+                  <details open><summary>Parite özeti</summary><div class="alfa-tbl-wrap"><table class="alfa-tbl"><thead><tr><th>Parite</th><th>Zaman</th><th>Günlük yön</th><th>Kapanan</th><th>Net USDT</th><th>Durum</th></tr></thead><tbody id="ictPairsBody"></tbody></table></div></details>
+                  <details><summary>İşlem defteri (giriş / çıkış ve masraflar)</summary><div class="alfa-tbl-wrap"><table class="alfa-tbl"><thead><tr><th>Parite</th><th>Yön</th><th>Model</th><th>Sinyal</th><th>Giriş zamanı</th><th>Limit</th><th>Giriş</th><th>İlk SL</th><th>TP1</th><th>TP1 gerçekleşen</th><th>TP2</th><th>Çıkış zamanı</th><th>Çıkış</th><th>Komisyon</th><th>Fonlama</th><th>Net</th><th>Neden</th></tr></thead><tbody id="ictTradesBody"></tbody></table></div></details>
+                  <details><summary>Aylık net</summary><div class="alfa-tbl-wrap"><table class="alfa-tbl"><thead><tr><th>Ay (UTC)</th><th>Net USDT</th></tr></thead><tbody id="ictMonthsBody"></tbody></table></div></details>
+                  <details><summary>Takip bölgeleri</summary><div class="alfa-tbl-wrap"><table class="alfa-tbl"><thead><tr><th>Parite</th><th>Bölge</th><th>Yön</th><th>Alt</th><th>Üst</th><th>Onay</th></tr></thead><tbody id="ictZonesBody"></tbody></table></div></details>
                 </div>
                 <div id="scAiBridgePanel" class="sc-ai-bridge-panel" hidden>
                   <div class="sc-br-grid">
@@ -14317,6 +14343,9 @@ function* drawChart() {
   paintPaperLevels(ctx,y,pw,mainH,C);
   if (typeof window.__pcPaintAlfaBot === 'function') {
     try { window.__pcPaintAlfaBot(ctx, { bars, xOf, y, i0, i1, pw, bw, mainH, curSym, curTf, fmt, C }); } catch (e) { console.error('[AlfaBot paint]', e); }
+  }
+  if (typeof window.__pcPaintIctBot === 'function') {
+    try { window.__pcPaintIctBot(ctx, { bars, xOf, y, i0, i1, pw, bw, mainH, curSym, curTf }); } catch (e) { console.error('[ICT Bot paint]', e); }
   }
   /* TRADINGVIEW ALARMS & LAST LINE */
   state.alarms.forEach(a => {
@@ -43443,6 +43472,11 @@ function paperOpenPnl(trade,mark) {
   return gross===null ? null : gross-trade.entryFee-paperFeeAt(trade,mark);
 }
 
+// Independent ICT host: public USD-M only; never substitute spot or private account data.
+window.__pcIctHost = () => ({
+  ...window.__pcAlfaHost(),
+  request: (route, params, signal) => binanceUsdMPublic(route+'?'+new URLSearchParams(params), {signal,validate:Array.isArray,ms:8000,backupMs:8000})
+});
 window.__pcAlfaHost = () => ({
   bars,
   curSym,
@@ -51343,7 +51377,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.addEventListener('touchend', e => {
     // Theme controls use touch-action:manipulation so rapid successive taps are safe.
     if (e.target.closest('#pcMobSettingsBtn,[data-mobile-themes],#chartSetModal,#themeDesignerCard,#settingsColorPalette')) return;
-    if (e.target.closest('#cw,input,textarea,select,#libModal,#indModal,#profStudioRoot,#j-clear-all-btn,#jClearConfirmModal,#scBotRows,#dockScanBar,#fdMorePop,#fdTplPop,#drawSetModal,#alertPop,#scanAlarmNameModal,#pcRadarAlarmEditDlg,#scanAlarmsGrid,#pcMobRadarBtn,#scAvwap3xPerfBtn,#scAlfaBotBtn,#scAlfaBotPanel,[data-j-view],[data-mact=profile]')) return;
+    if (e.target.closest('#cw,input,textarea,select,#libModal,#indModal,#profStudioRoot,#j-clear-all-btn,#jClearConfirmModal,#scBotRows,#dockScanBar,#fdMorePop,#fdTplPop,#drawSetModal,#alertPop,#scanAlarmNameModal,#pcRadarAlarmEditDlg,#scanAlarmsGrid,#pcMobRadarBtn,#scAvwap3xPerfBtn,#scAlfaBotBtn,#scAlfaBotPanel,#scIctBotBtn,#scIctBotPanel,[data-j-view],[data-mact=profile]')) return;
     const now = Date.now();
     if (now - lastTouchEnd <= 280) e.preventDefault();
     lastTouchEnd = now;
@@ -53443,5 +53477,7 @@ document.addEventListener('DOMContentLoaded', () => {
 })();
 </script>
 
+<script src="ict-model.js?v=20261224ict1"></script>
+<script src="ict-panel.js?v=20261224ict1"></script>
 </body>
 </html>
