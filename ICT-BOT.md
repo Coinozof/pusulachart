@@ -1,0 +1,24 @@
+# ICT Bot — bağımsız araştırma / Test Et
+
+Bu motor gerçek emir göndermez. ICT'nin 2022 yaklaşımının açık, nedensel bir mekanik uyarlamasıdır; ICT'nin bütün takdire dayalı tüm eğitimlerinin birebir kopyası veya kârlılık garantisi değildir. Alfa PA Bot, CZF MTF ve AVWAP-3XG'yi değiştirmez.
+
+## Kaynaklar ve uygulama
+- [ICT 2022, bölüm 3](https://www.youtube.com/watch?v=nQfHZ2DEJ8c): dış likidite alındıktan sonra kısa vadeli yapı değişimi. Giriş için fitil kırılımı ve güçlü kapanış farklı sinyallerdir. Motor sıkı varyantta güçlü kapanış arar.
+- [ICT 2022, bölüm 6](https://www.youtube.com/watch?v=Bkt8B3kLATQ): üç mum FVG; yalnızca dönüş hareketi içindeki uygun boşlukta geri dönüş emri. Boşluk üçüncü mum kapandıktan sonra bilinir.
+- [ICT 2022, bölüm 7](https://info.quagmyre.com/xwiki/bin/view/Forex/The-Inner-Circle-Trader/ICT-Youtube-Series-2022/ICT-YT-2022-02-09-ICT-Mentorship-2022-Episode-7-srt/): hedeflenen günlük likidite ve fiyat aralığı. Günlük yön için önceki günün tepe/dibinin kapanışla kırılması, botun açıkça tanımlanmış mekanik yaklaşımıdır, resmi sabit ICT formülü değildir.
+- [ICT 2022, bölüm 18](https://info.quagmyre.com/xwiki/bin/view/Forex/The-Inner-Circle-Trader/ICT-Youtube-Series-2022/ICT-YT-2022-04-08-ICT-Mentorship-2022-Episode-18-srt/): order block tek mumla sınırlı değil; ardışık karşı yön mumları ve dengesizlik bağlamı. Mekanik seçenek ayrı.
+- [ICT Breaker Block](https://www.youtube.com/watch?v=UrS-mtGHtAA): geçersizleşen blok, ters yapı ve geri test. Mekanik deneysel seçenek; ayrı test edilir.
+- [OTE](https://www.youtube.com/watch?v=Cg0-CFJOJvg): düzeltmenin yaklaşık %62–79 bölgesi; botun sıkı sürümü FVG ile örtüşme arar.
+- [Silver Bullet](https://www.youtube.com/watch?v=tRq1hyGGtl4): New York yerel saati 03–04, 10–11, 14–15. Yaz/kış saati IANA zaman dilimiyle yönetilir; kriptoya endeks puanları taşınmaz. Bu motor 5/15 dk test için genel sweep/MSS/FVG zincirini bu pencereyle sınırlar.
+- [ICT ileri piyasa yapısı](https://info.quagmyre.com/xwiki/bin/view/Forex/The-Inner-Circle-Trader/ICT-Youtube-Series-2022/ICT-YT-2022-02-25-ICT-Mentorship-2022-Episode-12-srt/): kısa ve orta vade swing ayrımı. Sağ mum sayısı tamamlanmadan geçmiş pivot biliniyor varsayılmaz.
+- [PD Arrays](https://info.quagmyre.com/xwiki/bin/view/Forex/The-Inner-Circle-Trader/ICT-2016-Premium-Mentorship-Core-Content-Lectures/52-ICT-Mentorship-Core-Content-Month-5-Defining-HTF-PD-Arrays/): kapsam geniş; IFVG/BPR çizimleri araştırma amaçlıdır, bunlar tek başına giriş üretmez.
+
+## Sabit mekanik kararlar
+- Varsayılan 2 saat, sağ/sol üç mum pivot, önceki kapalı UTC gün/hafta seviyeleri, göreli eşit tepe/dip için 0.15 ATR toleransı. Bunlar geliştirme varsayımlarıdır, ICT'nin evrensel sayısal eşikleri değildir. Piyasa fiyat seviyeleri varsayılan stop havuzlarıdır, gerçek açık emir veya tasfiye sayısı değildir.
+- Süpürmede seviye aşılır ve fiyat içeri kapanır; iki taraf birden süpürülürse giriş yok. Sonra kısa vadeli ters yapı kapanışla kırılır, ATR'nin 0.8'i kadar yönlü mum gövdesi aranır. Aynı hareketin FVG'si üçüncü mumla onaylanır. Altı sinyal mumu içinde oluşmayan aday ve geciken emir iptal edilir.
+- Limit kenarı veya %50; ilk beklenen gerçekleşme yalnız sonraki veri mumunda; stop süpürme ucu + 0.1 ATR tamponu. Zıt likidite hedefi ya da sabit R hedefi bağımsız seçim. Yeterli hedef mesafesi yoksa işlem açılmaz. En fazla 48 saat. İsteğe bağlı 1R TP1 yüzdesi ve başabaş stop; BE komisyon nedeniyle net sıfır garanti etmez. Bir paritede aynı anda bir pozisyon. Girdi başına sabit notional, kaldıraç/bileşik kâr yok.
+- USD-M fiyat/fonlama, komisyon ve kayma dahil. Veri eksik ise parite açıkça hata gösterir; spot fiyat kullanılmaz. Aynı veri mumu içinde önce stop varsayılır; giriş mumunda kâr yazılmaz. OHLC dokunuşu gerçek emir dolumunun kanıtı değildir. Canlı Test Et yalnız tarayıcı açıkken çalışır, borsada emir açmaz, sunucu/telefon kapalı bildirim garantisi vermez.
+- OTE, breaker ve OB alternatif modellerdir, hepsini aynı işleme zorlamak yerine ayrı ayrı ölçülür. Market Maker Buy/Sell'in bütün takdire dayalı safhaları, SMT, ekonomik takvim ve Power of 3 henüz otomatik karar zorunluluğu değildir. Bu geniş ICT ailesinin daha sonraki ölçüm alanlarıdır.
+
+## Araştırma koşulları ve doğrulama
+İlk bağımsız altı parite pilotunda 17 aylık gerçek veri, 100 USDT/işlem, %0.05 komisyon ve %0.02 kayma her tarafta, geçmiş fonlama ile 2 saatlik sweep/MSS/FVG araştırma varyantı pozitif fakat düşük kâr üretti. Henüz üretim stratejisi olarak doğrulanmadı. [Bağımsız BTC/ETH Silver Bullet araştırması](https://www.fillbo.com/learn/research/silver-bullet-backtest) da basitleştirilmiş uygulamanın maliyet sonrası zayıf kalabileceğini gösteriyor. Her model ayrı dönemlerde, gerçekçi maliyetlerle ve açılan pozisyonlar da dahil yeniden değerlendirilmeli. Kullanıcının eski bot işlemlerine dokunulmaz.
