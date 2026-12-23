@@ -56,8 +56,12 @@ def check_watch_header(page):
         rect = settings.bounding_box()
         assert 0 <= edge["x"] + edge["width"] - rect["x"] - rect["width"] <= 6
     columns = page.locator("#wlBody tr:first-child th")
-    assert columns.all_inner_texts() == ["PARİTE", "Son", "Değişim%"]
-    assert columns.first.bounding_box()["height"] <= 19
+    column_labels = ["PARİTE", "Son", "Değişim%"]
+    expect(columns).to_have_text(column_labels, use_inner_text=True)
+    def header_bounds():
+        return page.evaluate("() => document.querySelector('#wlBody th').getBoundingClientRect().toJSON()")
+    initial = header_bounds()
+    assert initial["height"] <= 19
     expect(columns.first).to_have_css("border-top-width", "0px")
 
     favorite = page.locator("#wlFavorites")
@@ -77,6 +81,16 @@ def check_watch_header(page):
     expect(tabs.first).to_be_focused()
     expect(hint).to_have_text("Kripto")
     expect(hint).to_be_visible()
+
+    def check_market_columns():
+        expect(columns).to_have_text(column_labels, use_inner_text=True)
+        categories, heading, row = page.evaluate("""() =>
+            ['#wlCategories', '#wlBody th', '#wlBody tr:nth-child(2)'].map(selector =>
+                document.querySelector(selector).getBoundingClientRect().toJSON())""")
+        assert heading["height"] > 0 and categories["height"] > 0
+        assert heading["top"] >= categories["bottom"] - 0.5
+        assert row["top"] >= heading["bottom"] - 0.5
+
     for name in labels[1:] + ["ABD", "MAKRO"]:
         page.locator(f'#wlMarkets [aria-label="{name}"]').click()
         labels.remove(name)
@@ -84,9 +98,10 @@ def check_watch_header(page):
         assert order() == labels
         expect(tabs.first).to_have_attribute("aria-pressed", "true")
         expect(page.locator("#wlCategories [data-group]").first).to_have_text("Tümü")
-        expect(columns).to_have_count(0)
+        check_market_columns()
         page.locator("#wlCategories [data-group]").nth(1).click()
         expect(page.locator("#wlBody .pair-row").first).to_be_visible()
+        check_market_columns()
 
     def serve_market(route):
         rows = [dict(symbol=base+"USDT", baseAsset=base, quoteAsset="USDT", status="TRADING",
@@ -106,6 +121,7 @@ def check_watch_header(page):
     page.click('[data-watch-action="spot"]')
     groups = page.locator("#wlCategories [data-group]")
     expect(groups).to_have_count(18)
+    check_market_columns()
     symbols = page.locator("#wlBody .pair-row")
     expect(symbols).to_have_attribute("data-wsym", "SOLUSDT")
     groups.filter(has_text="RWA").click()
@@ -140,6 +156,7 @@ def check_watch_header(page):
     expect(page.locator("#sideTitle-watch")).to_have_text("BIST")
     expect(page.locator("#wlCategories")).to_be_hidden()
     expect(columns.first).to_be_visible()
+    assert abs(header_bounds()["y"] - initial["y"]) < 1
 
 
 
@@ -216,6 +233,72 @@ def test_side_workspaces(page):
     page.set_viewport_size({"width": 1358, "height": 644})
     expect(side.locator("#dock.scan-open")).to_be_visible()
     assert not errors, errors
+
+
+
+def check_personal_favorites(page):
+    menu = page.locator("#wlDD")
+    favorites = page.locator("#wlFavorites")
+    choices = menu.locator('[data-watch-action="pick"]')
+    rows = page.locator("#wlBody .pair-row")
+    def action(name):
+        menu.locator(f'[data-watch-action="{name}"]').click()
+    def open_pair():
+        rows.first.click(button="right")
+        expect(menu).to_have_attribute("data-watch-card", "pair")
+    def create(name):
+        menu.locator("#wlPairName").fill(name)
+        menu.locator("#wlPairCreate button").click()
+        expect(menu).to_be_hidden()
+
+    favorites.click()
+    expect(choices).to_have_count(0)
+    page.keyboard.press("Escape")
+    page.locator('[data-watch-market="abd"]').click()
+    original = rows.evaluate_all("rows => rows.map(row => row.dataset.wsym)")
+    open_pair()
+    create("Birinci")
+    open_pair()
+    create("İkinci")
+    expect(rows).to_have_count(len(original))
+    favorites.click()
+    expect(choices).to_have_text(["Birinci", "İkinci"])
+    choices.first.click()
+    expect(rows).to_have_attribute("data-wsym", original[0])
+    open_pair()
+    expect(menu.locator("#wlPairTarget")).to_have_count(0)
+    page.keyboard.press("Escape")
+
+    page.locator('[data-watch-market="abd"]').click()
+    rows.nth(1).click(button="right")
+    action("pair-add")
+    favorites.click()
+    choices.first.click()
+    expect(rows).to_have_count(2)
+    rows.nth(1).click(button="right")
+    action("pair-move")
+    expect(rows).to_have_count(1)
+    favorites.click()
+    choices.last.click()
+    expect(rows).to_have_count(2)
+    expect(rows.nth(1)).to_have_attribute("data-wsym", original[1])
+    page.locator('[data-watch-market="abd"]').click()
+    page.locator("[data-market-add]").click()
+    expect(menu.locator("#wlRefTarget")).to_have_value("")
+    menu.locator('[data-watch-symbol="THYAO.IS"]').click()
+    expect(rows).to_have_count(len(original)+1)
+    expect(rows.last).to_have_attribute("data-wsym", "THYAO.IS")
+    page.reload()
+    if not page.locator("#card-watch").is_visible():
+        page.locator("#sideToggle").click()
+    favorites.click()
+    expect(choices).to_have_text(["Birinci", "İkinci"])
+    page.keyboard.press("Escape")
+    page.locator('[data-watch-market="abd"]').click()
+    expect(rows.last).to_have_attribute("data-wsym", "THYAO.IS")
+    rows.last.click(button="right")
+    action("pair-remove-extra")
+    assert rows.evaluate_all("rows => rows.map(row => row.dataset.wsym)") == original
 
 
 def test_panel(page):
@@ -306,6 +389,13 @@ def test_panel(page):
 if __name__ == "__main__":
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=shutil.which("chromium"))
+        page = browser.new_page(viewport={"width": 1358, "height": 644})
+        page.route("**/*", lambda r: r.continue_() if r.request.url.startswith(URL) else r.abort())
+        page.route_web_socket("**/*", lambda ws: None)
+        page.goto(URL)
+        page.locator("#sideToggle").click()
+        check_personal_favorites(page)
+        page.close()
         test_panel(browser.new_page(viewport={"width": 1358, "height": 644}))
         test_side_workspaces(browser.new_page(viewport={"width": 1358, "height": 644}))
         browser.close()
