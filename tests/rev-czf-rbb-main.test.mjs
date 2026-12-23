@@ -3,10 +3,12 @@ const H=3600000,cx=vm.createContext({performance,setTimeout}),h=fs.readFileSync(
 const src=cx.PINE_CATALOG.find(x=>x.id==='p_czf_liq_next').code,start=src.indexOf('// Ana dönüş kuralı:'),end=src.indexOf('plotshape(longSignal,');const code='//@version=6\nindicator("REV-CZF")\nbool longSignal = false\nbool shortSignal = false\n'+src.slice(start,end)+'\nplot(rbbMainLong?1:0,title="RL")\nplot(rbbMainShort?1:0,title="RS")';
 const run=(a,mirror=false,lastConfirmed=true)=>{const b=a.map(([o,h,l,c],i)=>({t:Date.UTC(2026,0,1)+i*H,o:mirror?200-o:o,h:mirror?200-l:h,l:mirror?200-h:l,c:mirror?200-c:c,v:100,confirmed:i!==a.length-1||lastConfirmed,closeTime:Date.UTC(2026,0,1)+(i+1)*H}));const r=cx.PusulaPine.run(code,b,{tf:'60',sym:'BTCUSDT.P',compatV6:true,lastConfirmed});assert.equal(r.err,null);return r.plots.find(p=>p.title===(mirror?'RL':'RS')).v.flatMap((v,i)=>v===1?[i]:[])};
 const flat=()=>[105,106,104,105];const seed=()=>{let a=Array.from({length:42},flat);a[10]=[100,120,95,103];a[25]=[104,110,103,107];a.push([105,106,100,101]);return a};const breach=[101,121,101,119],close=[119,119,98,99],wick=[119,119,98,101],wait=[115,119,107,115];
-test('confirmed pivot, mirrored twelve-bar boundary, strict close, confirmed bars and uninterrupted runs',()=>{for(const m of [false,true]){
+test('confirmed pivot, mirrored twelve-bar boundary, strict wick breach, confirmed bars and uninterrupted runs',()=>{for(const m of [false,true]){
  let a=seed();a.push(breach,close);assert.deepEqual(Array.from(run(a,m)),[44]);
  a=seed();a.push([101,115,101,114],[114,115,98,99]);assert.deepEqual(Array.from(run(a,m)),[44],'prior 34-bar extreme no longer required');
- a=seed();a.push(breach,wick,...Array.from({length:10},()=>wait),close);assert.deepEqual(Array.from(run(a,m)),[55],'12th candle inclusive; wick not signal');
+ a=seed();a.push(breach,wick,...Array.from({length:10},()=>wait),close);assert.deepEqual(Array.from(run(a,m)),[44],'first wick breach despite inside close');
+ a=seed();a.push(breach,[119,119,100,101],...Array.from({length:10},()=>wait),wick);assert.deepEqual(Array.from(run(a,m)),[55],'12th candle inclusive; equality not a breach');
+ a=seed();a.push(breach,wick);assert.deepEqual(Array.from(run(a,m,false)),[],'open candle wick not yet confirmed');
  a=seed();a.push(breach,...Array.from({length:12},()=>wait),close);assert.deepEqual(Array.from(run(a,m)),[],'13th expired');
  a=seed();a.push(breach,[119,125,117,124],...Array.from({length:11},()=>wait),close);assert.deepEqual(Array.from(run(a,m)),[56],'new extreme inside run resets clock');
  a=seed();a.push(breach,close);assert.deepEqual(Array.from(run(a,m,false)),[],'unclosed confirmation');
