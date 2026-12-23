@@ -429,13 +429,20 @@ def alarm_profile_durable_restart(browser, devices):
     desktop.keyboard.press("Escape")
     phone=device(browser,390,instrument=True)
     phone.on("dialog",lambda dialog: dialog.accept())
-    authenticate(phone,handle,password)
-    phone.wait_for_function("accountWorkspace.signedWorkspace() && workspaceTest.state.alarms.some(a=>a.id==='al_durable')")
+    phone.goto(URL+"?hesap=giris")
+    phone.wait_for_selector("[data-account-form=login]")
+    phone.fill("[name=handle]",handle)
+    phone.fill("#accountLoginPassword",password)
+    with phone.expect_navigation(wait_until="domcontentloaded"):
+        phone.click("[data-account-form=login] button[type=submit]")
+    phone.wait_for_function("accountWorkspace.signedWorkspace() && workspaceTest.state.alarms.some(a=>a.id==='al_durable')",timeout=30000)
     phone.keyboard.press("Escape")
     phone.context.set_offline(True)
     # Existing alarm dialog updates the same ID, and saving creates a durable account draft.
     phone.evaluate("workspaceTest.openTvAlarmModal({editId:'al_durable'})")
+    phone.locator('[data-tvatab=message]').click()
     phone.locator('#tvaNameIn').fill('After offline edit')
+    phone.locator('[data-tvatab=settings]').click()
     phone.locator('#tvaDescIn').fill('My edited alarm')
     phone.locator('#tvaVal1').fill('51000')
     phone.locator('#tvaSaveBtn').click()
@@ -457,6 +464,8 @@ def alarm_profile_durable_restart(browser, devices):
     phone.wait_for_function("accountWorkspace.signedWorkspace() && workspaceTest.state.alarms.some(a=>a.id==='al_durable'&&a.name==='After offline edit')",timeout=30000)
     phone.wait_for_function("!accountWorkspace.dirty()",timeout=30000)
     assert phone.evaluate("workspaceTest.state.alarms.find(a=>a.id==='al_durable').val1")==51000
+    desktop.bring_to_front()
+    desktop.wait_for_function("!document.hidden")
     desktop.wait_for_function("workspaceTest.state.alarms.some(a=>a.id==='al_durable'&&a.name==='After offline edit')",timeout=30000)
     assert desktop.evaluate("workspaceTest.state.alarms.find(a=>a.id==='al_durable').val1")==51000
     assert phone.evaluate("workspaceTest.state.alarms.filter(a=>a.id==='al_durable').length")==1
