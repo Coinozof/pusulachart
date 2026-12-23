@@ -8,7 +8,7 @@ with sync_playwright() as p:
   page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
   page.route_web_socket('**/*',lambda ws:None)
   page.goto(URL,wait_until='load')
-  page.wait_for_function('typeof PusulaICT?.run === "function" && document.querySelector("#scIctBotBtn").onclick !== null')
+  page.wait_for_function('typeof window.PusulaICT?.run === "function" && document.querySelector("#scIctBotBtn").onclick !== null')
   page.evaluate('''()=>{window.__pcIctHost=()=>({curSym:{s:'BTCUSDT.P'},favLists:[{id:'twenty',name:'20 Parite',pairs:Array.from({length:20},(_,i)=>'COIN'+i+'USDT.P')}],request:async(route,params)=>{if(route==='/fundingRate')return [{fundingTime:Number(params.startTime)+3600000,fundingRate:'0.0001'}];const st=Number(params.startTime),en=Number(params.endTime),step=3600000;const n=Math.min(1500,Math.floor((en-st)/step)+1);return Array.from({length:n},(_,i)=>{let t=st+i*step,px=100+Math.sin(t/step/7)*5;return [t,px,px+1,px-1,px+.1,100]});},sched:()=>{}});document.querySelector('#scIctBotBtn').click();}''')
   assert not page.locator('#scIctBotPanel').evaluate('e=>e.hidden')
   assert page.locator('#scAlfaBotBtn').count()==1
