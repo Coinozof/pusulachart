@@ -314,11 +314,19 @@ def cloud_workspace(browser, devices):
     open_profile(desktop)
     # Resolve the previous journal import before making the conflicting edit.
     # The profile dialog deliberately blocks automatic application of a pending cloud revision.
+    # Applying may hot-update or navigate. Wait for the sync to finish, not merely
+    # for dirty() to be false (it can already be false while the request is running).
     desktop.locator('[data-cloud-sync=apply]').click()
-    desktop.wait_for_function("window.workspaceTest && accountWorkspace.active() && !accountWorkspace.dirty()")
+    desktop.wait_for_function("""() => {
+        if (!window.workspaceTest || !accountWorkspace.signedWorkspace() || accountWorkspace.dirty()) return false;
+        const status=document.querySelector('#accountWorkspaceStatus');
+        const apply=document.querySelector('[data-cloud-sync=apply]');
+        return (!status || status.textContent.includes('eşitlendi')) && (!apply || !apply.disabled);
+    }""",timeout=25000)
     if not desktop.locator('#accountWorkspaceStatus').is_visible():
         open_profile(desktop)
     expect(desktop.locator('#accountWorkspaceStatus')).to_contain_text('eşitlendi',timeout=25000)
+    assert desktop.evaluate("workspaceTest.state.favLists[0].name") == "TELEFONDAN"
     # Arm before the edit: the automatic save may finish ahead of the manual click.
     with desktop.expect_response(lambda r: r.url.endswith('/v1/account/workspace')
             and r.request.post_data_json.get('action')=='workspaceSave'
