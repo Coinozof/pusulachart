@@ -137,7 +137,7 @@ export class AlarmStore {
       return ok(await this.revProbe);
     }
     if (path.endsWith('/config')) return ok({publicKey:this.keys.publicKey,enrollmentRequired:true,feedOnline,telegram:!!this.env.TELEGRAM_BOT_TOKEN,
-      sharedAlarms:true,routedAlarms:true,serverIndicatorAlarms:true,serverRevCzfAlarms:202612231635,serverUsdmAlarms:true,serverPriceCloseAlarms:true,deliveryHistory:true,lockScreenTest:true});
+      sharedAlarms:true,routedAlarms:true,serverIndicatorAlarms:true,serverRevCzfAlarms:REV_VERSION,serverUsdmAlarms:true,serverPriceCloseAlarms:true,deliveryHistory:true,lockScreenTest:true});
     const bearer = req.headers.get('Authorization');
     const token = bearer?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
     if (bearer && !token) return fail('Geçersiz cihaz anahtarı.',401);

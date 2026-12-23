@@ -80,3 +80,15 @@ test('lower high inside bullish run does not reset the twelve-bar window; mirror
    assert.deepEqual(Array.from(run(a,m)),[]);
  }
 });
+
+test('nonoverlapping RBB regions keep independent repeating 90-bar flip tracking, overlaps retire older regions',()=>{
+ const decl=src.slice(src.indexOf('var array<int> rbbFlipAt'),src.indexOf('if rbbMainEnabled and barstate.isconfirmed and bar_index >= 2*rbbPivotBars'));
+ const flip=src.slice(src.indexOf('// Every unexpired RBB'),src.indexOf('bool rbbOutputLong'));
+ const run=(overlap)=>{
+  const p='//@version=6\nindicator("flip test")\nbool rbbMainEnabled=true\nbool rbbMainLong=bar_index==3\nbool rbbMainShort=bar_index==1\nfloat rbbMainLongBoundary='+ (overlap?'105':'126')+'\nfloat rbbMainLongZoneLow='+ (overlap?'99':'120')+'\nfloat rbbMainShortZoneHigh=106\nfloat rbbMainShortBoundary=100\n'+decl+flip+'\nplot(rbbFlipLong?1:0,title="L")\nplot(rbbFlipShort?1:0,title="S")';
+  const bars=Array.from({length:94},(_,i)=>{let c=[99,99,99,125,110,99,107][i]??105;if(i===91)c=99;if(i===92)c=107;return {t:Date.UTC(2026,0,1)+i*H,o:c,h:c+1,l:c-1,c,v:100,confirmed:true,closeTime:Date.UTC(2026,0,1)+(i+1)*H};});
+  const r=cx.PusulaPine.run(p,bars,{tf:'60',sym:'BTCUSDT.P',compatV6:true,lastConfirmed:true});assert.equal(r.err,null);
+  const hits=t=>Array.from(r.plots.find(p=>p.title===t).v).flatMap((v,i)=>v===1?[i]:[]);return {L:hits('L'),S:hits('S')};
+ };
+ const a=run(false),b=run(true);assert.ok(a.L.includes(6),'older short zone flips long after later zone');assert.ok(a.S.includes(5),'old zone flips back short');assert.ok(a.S.includes(91),'90th subsequent candle still valid');assert.ok(!a.L.includes(92),'91st candle expired');assert.ok(!b.L.includes(6),'overlap retires old zone; new zone remains');
+});
