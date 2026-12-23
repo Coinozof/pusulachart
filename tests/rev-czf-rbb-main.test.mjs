@@ -16,8 +16,8 @@ test('confirmed pivot, mirrored twelve-bar boundary, strict close, confirmed bar
 
 const runBoxes=(a,mirror=false,inputs={})=>{const b=a.map(([o,h,l,c],i)=>({t:Date.UTC(2026,0,1)+i*H,o:mirror?200-o:o,h:mirror?200-l:h,l:mirror?200-h:l,c:mirror?200-c:c,v:100,confirmed:true,closeTime:Date.UTC(2026,0,1)+(i+1)*H}));const r=cx.PusulaPine.run(code,b,{tf:'60',sym:'BTCUSDT.P',compatV6:true,lastConfirmed:true,inputs});assert.equal(r.err,null);return r.boxes.filter(b=>!b.d);};
 test('confirmed RBB boxes: pastel mirror colors, no border, 90+54 bar fixed geometry, archival persistence and recent overlap wins',()=>{for(const mirror of [false,true]){let a=seed();a.push(breach,close);let z=runBoxes(a,mirror);assert.equal(z.length,2);assert.equal(z[1].left,z[0].right);assert.equal(z[1].right-z[0].left,144);assert.equal(z[1].border_width,0);assert.equal(z[1].bgcolor.split(",").at(-1),"0.150)");assert.equal(z[0].bgcolor.split(",").at(-1),"0.300)");assert.equal(z[0].border_width,0);assert.ok(z[0].border_color==null||Number.isNaN(z[0].border_color));assert.equal(z[0].right-z[0].left,90);assert.ok(z[0].bgcolor.includes(mirror?'128,191,255':'242,139,130'));assert.equal(runBoxes(a,mirror,{'RBB bölgelerini göster':false}).length,0);assert.equal(runBoxes(a,mirror,{'RBB ana dönüş kuralı (34/8)':false}).length,0);let small=runBoxes(a,mirror,{'RBB bölge uzunluğu':30});assert.equal(small[0].right-small[0].left,30);assert.equal(small[1].left,small[0].right);assert.equal(small[1].right-small[0].left,144);a.push(...Array.from({length:45},flat),[108,109,103,104],[104,131,104,129]);assert.equal(runBoxes(a,mirror).length,2);a.push([129,129,102,102]);z=runBoxes(a,mirror);assert.equal(z.length,2);assert.equal(z[0].left,90);a=seed();a.push(breach,close,...Array.from({length:45},flat),[113,114,109,110],[110,131,110,129],[129,129,108,108]);assert.equal(runBoxes(a,mirror).length,4);a=seed();a.push(breach,close,...Array.from({length:89},flat));assert.equal(runBoxes(a,mirror).length,2);a.push(...Array.from({length:53},flat));assert.equal(runBoxes(a,mirror).length,2);a.push(flat());assert.equal(runBoxes(a,mirror).length,2);assert.equal(runBoxes(a,mirror)[1].right-runBoxes(a,mirror)[0].left,144);}});
-test('RBB default independently adds signals, disabled restores existing synthesis, no duplicate if synthesis already signaled same extreme',()=>{const a=seed();a.push(breach,close);const b=a.map(([o,h,l,c],i)=>({t:Date.UTC(2026,0,1)+i*H,o,h,l,c,v:100,confirmed:true,closeTime:Date.UTC(2026,0,1)+(i+1)*H}));const synthetic=code.replace('bool shortSignal = false','bool shortSignal = bar_index == 43')+'\nplot(shortSignal?1:0,title="OUT")';const r=cx.PusulaPine.run(synthetic,b,{tf:'60',sym:'BTCUSDT.P',compatV6:true,lastConfirmed:true});assert.equal(r.err,null);assert.deepEqual(Array.from(r.plots.find(p=>p.title==='OUT').v).flatMap((v,i)=>v===1?[i]:[]),[43]);assert.equal(r.boxes.filter(x=>!x.d).length,2);});
-test('same-bar opposite synthesis label and alert remain intact while the confirmed RBB box appears',()=>{
+test('RBB default independently adds signals, disabled restores existing synthesis, RBB first confirmed close cannot be suppressed by earlier synthesis',()=>{const a=seed();a.push(breach,close);const b=a.map(([o,h,l,c],i)=>({t:Date.UTC(2026,0,1)+i*H,o,h,l,c,v:100,confirmed:true,closeTime:Date.UTC(2026,0,1)+(i+1)*H}));const synthetic=code.replace('bool shortSignal = false','bool shortSignal = bar_index == 43')+'\nplot(shortSignal?1:0,title="OUT")';const r=cx.PusulaPine.run(synthetic,b,{tf:'60',sym:'BTCUSDT.P',compatV6:true,lastConfirmed:true});assert.equal(r.err,null);assert.deepEqual(Array.from(r.plots.find(p=>p.title==='OUT').v).flatMap((v,i)=>v===1?[i]:[]),[43,44]);assert.equal(r.boxes.filter(x=>!x.d).length,2);});
+test('same-bar RBB overrides the opposite synthesis label; toggle off restores original signal',()=>{
   for(const mirror of [false,true]){
     const a=seed();a.push(breach,close);
     const b=a.map(([o,h,l,c],i)=>({t:Date.UTC(2026,0,1)+i*H,o:mirror?200-o:o,h:mirror?200-l:h,l:mirror?200-h:l,c:mirror?200-c:c,v:100,confirmed:true,closeTime:Date.UTC(2026,0,1)+(i+1)*H}));
@@ -26,7 +26,11 @@ test('same-bar opposite synthesis label and alert remain intact while the confir
     const result=enabled=>cx.PusulaPine.run(synthetic,b,{tf:'60',sym:'BTCUSDT.P',compatV6:true,lastConfirmed:true,inputs:{'RBB ana dönüş kuralı (34/8)':enabled}});
     const on=result(true),off=result(false);
     assert.equal(on.err,null);assert.equal(off.err,null);
-    for(const title of ['LONG OUT','SHORT OUT'])assert.deepEqual(Array.from(on.plots.find(p=>p.title===title).v),Array.from(off.plots.find(p=>p.title===title).v));
+    const own=mirror?'LONG OUT':'SHORT OUT',opposite=mirror?'SHORT OUT':'LONG OUT';
+    assert.equal(on.plots.find(p=>p.title===own).v[44],1);
+    assert.equal(on.plots.find(p=>p.title===opposite).v[44],0);
+    assert.equal(off.plots.find(p=>p.title===own).v[44],0);
+    assert.equal(off.plots.find(p=>p.title===opposite).v[44],1);
     assert.equal(on.boxes.filter(x=>!x.d).length,2);
   }
 });
@@ -52,4 +56,25 @@ test('confirmed pivot markers use selected left/right window and display HH LH H
  fixture[10]=[100,120,90,101];fixture[22]=[100,115,92,101];fixture[34]=[100,125,88,101];
  const markers=(n,show=true,limit=fixture.length,lastConfirmed=true)=>{const bars=fixture.slice(0,limit).map(([o,h,l,c],i)=>({t:Date.UTC(2026,0,1)+i*H,o,h,l,c,v:100,confirmed:i!==limit-1||lastConfirmed,closeTime:Date.UTC(2026,0,1)+(i+1)*H}));const r=cx.PusulaPine.run(src,bars,{tf:'60',sym:'BTCUSDT.P',compatV6:true,lastConfirmed,inputs:{'RBB pivot sağ/sol mum':n,'RBB HH/LH/HL/LL pivotları göster':show}});assert.equal(r.err,null);return Array.from(r.shapes.filter(x=>x.title?.startsWith('RBB ')),x=>[x.i,x.barIndex,x.text]);};
  for(const n of [3,4,5,6,10]){const marks=markers(n);for(const [i,j] of marks)assert.equal(j-i,n);assert.ok(marks.some(x=>x[0]===10&&x[1]===10+n&&x[2]==='H'));assert.ok(marks.some(x=>x[0]===22&&x[2]==='LH'));assert.ok(marks.some(x=>x[0]===22&&x[2]==='HL'));assert.ok(marks.some(x=>x[0]===34&&x[2]==='HH'));assert.ok(marks.some(x=>x[0]===34&&x[2]==='LL'));assert.equal(markers(n,false).length,0);assert.equal(markers(n,true,10+n).some(x=>x[0]===10),false);assert.equal(markers(n,true,10+n+1,false).some(x=>x[0]===10),false);}
+});
+
+test('flip repeats both ways within 90 confirmed bars, not on wick, same side, interior or bar 91',()=>{
+ for(const mirror of [false,true]){
+  const a=seed();a.push(breach,close,[99,107,98,105],[105,107,104,105],[105,108,104,107],[107,109,106,108],[108,109,100,102],[102,105,99,99.5]);
+  // short region is [100,106], so first 107 close flips LONG, then 99.5 flips SHORT.
+  while(a.length<134) a.push([105,106,104,105]);
+  a.push([105,109,105,108],[108,109,98,99]);
+  const bars=a.map(([o,h,l,c],i)=>({t:Date.UTC(2026,0,1)+i*H,o:mirror?200-o:o,h:mirror?200-l:h,l:mirror?200-h:l,c:mirror?200-c:c,v:100,confirmed:true,closeTime:Date.UTC(2026,0,1)+(i+1)*H}));
+  const result=cx.PusulaPine.run(code+'\nplot(rbbFlipLong?1:0,title="FL")\nplot(rbbFlipShort?1:0,title="FS")',bars,{tf:'60',sym:'BTCUSDT.P',compatV6:true,lastConfirmed:true});
+  assert.equal(result.err,null);
+  const hits=t=>Array.from(result.plots.find(p=>p.title===t).v).flatMap((v,i)=>v===1?[i]:[]);
+  assert.deepEqual(hits(mirror?'FS':'FL'),[47,134]);
+  assert.deepEqual(hits(mirror?'FL':'FS'),[50]);
+ }
+});
+test('lower high inside bullish run does not reset the twelve-bar window; mirror',()=>{
+ for(const m of [false,true]){
+   const a=seed();a.push(breach,[110,120,109,111],...Array.from({length:11},()=>wait),close);
+   assert.deepEqual(Array.from(run(a,m)),[]);
+ }
 });
