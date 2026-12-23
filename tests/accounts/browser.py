@@ -61,7 +61,7 @@ def instrument_chart(page, alarm_fixture=False, mtf_fixture=False, radar_visual_
       archiveBacktest,sealBacktestReport,readBacktestArchive,backtestReportFormat,backtestEngineVersion,setDockPanel,sharedDashboardRows,activeTimeframe:()=>curTf.k};
 """
     if mtf_fixture:
-        helpers += "window.mtfTest={state,pineChartResults,openIndicatorSettings,indicatorSessionActive:()=>!!indicatorSession};"
+        helpers += "window.mtfTest={state,pineChartResults,openIndicatorSettings,indicatorSessionActive:()=>!!indicatorSession,openTvAlarmModal};"
     html = source[:index] + helpers + source[index:]
     if radar_visual_fixture:
         visual = """window.testRadarVisual=(key,scanning)=>{
@@ -3357,7 +3357,7 @@ def indicator_numeric_editing(browser, devices):
         page.evaluate("() => mtfTest.openIndicatorSettings('pine:'+mtfTest.state.lib.act.find(i=>i.id==='p_czf_liq_next').uid)")
         pivot=page.locator('#indPanelInputs input[aria-label="RBB pivot sağ/sol mum"]')
         opacity=page.locator('#indPanelInputs input[aria-label="RBB LONG dolgu opaklığı (%)"]')
-        edit(pivot,"3","10")
+        edit(pivot,"6","10")
         edit(opacity,"30","15")
         page.locator('.indicator-confirm').click()
         closed()
@@ -3373,6 +3373,23 @@ def indicator_numeric_editing(browser, devices):
         expect(opacity).to_have_value("15")
         page.locator('#indCancelBtn').click()
         closed()
+        # REV-CZF's actual alarm editor: one combined or direction-specific recurring alarm.
+        uid=page.evaluate("mtfTest.state.lib.act.find(i=>i.id==='p_czf_liq_next').uid")
+        base="pine_sig:"+uid+":"
+        page.evaluate("(src)=>mtfTest.openTvAlarmModal({src})",base+"either")
+        source=page.locator('#tvaSrcSel')
+        desc=page.locator('#tvaDescIn')
+        expect(source).to_have_value(base+"either")
+        expect(desc).to_have_value("{{signal}} | {{ticker}} | {{interval}} | Kapanış: {{close}}")
+        expect(page.locator('#tvaFrequency')).to_have_value("bar_close")
+        source.select_option(base+"buy")
+        expect(desc).to_have_value("LONG | {{ticker}} | {{interval}} | Kapanış: {{close}}")
+        source.select_option(base+"sell")
+        expect(desc).to_have_value("SHORT | {{ticker}} | {{interval}} | Kapanış: {{close}}")
+        source.select_option(base+"either")
+        page.locator('#tvaOpenEnded').check()
+        page.locator('#tvaSaveBtn').click()
+        page.wait_for_function("(src)=>mtfTest.state.alarms.some(a=>a.src===src && a.trigger==='bar_close' && a.message.startsWith('{{signal}}'))",arg=base+"either")
         # Float input and stepper (two separate styles of numeric controls).
         page.evaluate("() => {mtfTest.state.ind.cme=true;mtfTest.openIndicatorSettings('cme')}")
         gap=page.locator('#indPanelInputs input[aria-label="En küçük boşluk (%)"]')
