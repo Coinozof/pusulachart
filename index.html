@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612231410">
+<meta name="pusula-release" content="202612231520">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -23054,17 +23054,30 @@ function applyIndicatorFieldChange(event) {
   } else if (field.type === 'color' && field.alpha) {
     const wrapper = control.closest('.indicator-color');
     const hex = wrapper.querySelector('[type=color]').value, alpha = wrapper.querySelector('[type=number]');
-    const opacity = Math.max(0,Math.min(100,alpha.valueAsNumber || 0));
-    alpha.value = String(opacity);
+    const typedOpacity = alpha.valueAsNumber;
+    const editing = control===alpha && event.type==='input';
+    // An empty or incomplete numeric edit is intentional while typing.
+    // Retain the previous valid preview until a valid number is entered.
+    if (editing && (!Number.isFinite(typedOpacity) || typedOpacity<0 || typedOpacity>100)) return;
+    const opacity = Number.isFinite(typedOpacity)
+      ? Math.max(0,Math.min(100,typedOpacity)) : pineLibColor(readIndicatorSetting(field)).opacity;
+    if (!editing) alpha.value = String(opacity);
     value = opacity === 100 ? hex : PusulaPine.rgba(hex,100-opacity);
   } else if (field.type === 'int' || field.type === 'float') {
-    if(field.stepper&&event.type==='input')return;
+    const editing = event.type==='input';
+    if(field.stepper&&editing)return;
     value = control.valueAsNumber;
-    if (!Number.isFinite(value)) { control.value = readIndicatorSetting(field); return; }
+    if (!Number.isFinite(value)) {
+      if (!editing) control.value = String(readIndicatorSetting(field));
+      return;
+    }
+    if (editing && (value<(field.min??-Infinity) || value>(field.max??Infinity) ||
+        (field.type==='int' && !Number.isInteger(value)))) return;
     if(field.stepper)value=(field.min??0)+Math.round((value-(field.min??0))/field.step)*field.step;
     if (field.type === 'int') value = Math.round(value);
     value = Math.max(field.min ?? -Infinity,Math.min(field.max ?? Infinity,value));
-    control.value = String(value);
+    // Do not rewrite the live input: it moves the caret and prevents deleting/retyping.
+    if (!editing) control.value = String(value);
   }
   writeIndicatorSetting(field,field.convert ? field.convert(value) : value);
   if (activeIndicatorStyle && indicatorStylePopoverBody.contains(control)) {
@@ -23101,6 +23114,11 @@ $('#indForm').onsubmit = event => {
   event.preventDefault();
   const session = indicatorSession;
   if (!session) return;
+  // Enter can submit while a number still has focus, before its change event.
+  const focused = document.activeElement;
+  if (focused?.matches('#indForm input[type="number"][data-ind-field]')) {
+    applyIndicatorFieldChange({target:focused,type:'change'});
+  }
   const {key,kind,config,appearance} = session;
   const updates = [];
   const set = (target,key,value) => { updates.push([target,key,target[key],Object.hasOwn(target,key)]); target[key] = value; };
