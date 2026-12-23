@@ -56,7 +56,7 @@ def instrument_chart(page, alarm_fixture=False, mtf_fixture=False, radar_visual_
         side.querySelector('#sideScanFilters[aria-expanded=false]')?.click();
         for (const button of side.querySelectorAll('.side-bot-toggle[aria-expanded=false]')) button.click();
       },
-      binanceEntry,regSym,renderWatchlist,loadMarketSeries,resolveSym,
+      binanceEntry,regSym,renderWatchlist,loadMarketSeries,resolveSym,openTvAlarmModal,
       writeChartPreset,chartPresetKey,capturePreset,readChartPresets,CHART_STATE_STORAGE,
       archiveBacktest,sealBacktestReport,readBacktestArchive,backtestReportFormat,backtestEngineVersion,setDockPanel,sharedDashboardRows,activeTimeframe:()=>curTf.k};
 """
@@ -411,6 +411,48 @@ def cloud_workspace(browser, devices):
     phone.context.close()
     desktop.context.close()
     print("PASS desktop import, iPhone viewport, in-place sync, shared report archive, local preservation, offline conflict and revocation")
+
+
+def alarm_profile_durable_restart(browser, devices):
+    handle,password="durable_"+secrets.token_hex(5),secrets.token_urlsafe(24)
+    desktop=device(browser,1366,instrument=True)
+    desktop.on("dialog",lambda dialog: dialog.accept())
+    authenticate(desktop,handle,password,register=True)
+    with desktop.expect_navigation(wait_until="domcontentloaded"):
+        desktop.click("[data-cloud-sync=seed]")
+    desktop.wait_for_function("accountWorkspace.signedWorkspace()")
+    desktop.evaluate("""() => {
+      workspaceTest.state.alarms=[{id:'al_durable',sym:'BTCUSDT.P',tf:'30d',src:'price',name:'Before',message:'Before',op:'greater',val1:50000,val2:50000,trigger:'once',targetMode:'value',openEnded:true,status:'paused',createdAt:Date.now(),notify:{sound:true,pop:true,desktop:false}}];
+      if(!workspaceTest.saveState())throw Error('initial save failed');
+    }""")
+    desktop.wait_for_function("!accountWorkspace.dirty()",timeout=25000)
+    desktop.keyboard.press("Escape")
+    phone=device(browser,390,instrument=True)
+    phone.on("dialog",lambda dialog: dialog.accept())
+    authenticate(phone,handle,password)
+    phone.wait_for_function("accountWorkspace.signedWorkspace() && workspaceTest.state.alarms.some(a=>a.id==='al_durable')")
+    phone.keyboard.press("Escape")
+    phone.context.set_offline(True)
+    # Existing alarm dialog updates the same ID, and saving creates a durable account draft.
+    phone.evaluate("workspaceTest.openTvAlarmModal({editId:'al_durable'})")
+    phone.locator('#tvaNameIn').fill('After offline edit')
+    phone.locator('#tvaDescIn').fill('My edited alarm')
+    phone.locator('#tvaVal1').fill('51000')
+    phone.locator('#tvaSaveBtn').click()
+    phone.wait_for_function("workspaceTest.state.alarms.some(a=>a.id==='al_durable'&&a.name==='After offline edit')")
+    assert phone.evaluate("""() => Object.keys(localStorage).some(k=>k.startsWith('pusula.account.pending-settings.v1.')&&localStorage.getItem(k).includes('After offline edit'))""")
+    # Abruptly lose the tab-only workspace cache while retaining the authenticated browser.
+    phone.evaluate("sessionStorage.removeItem('pusula_account_workspace_v1')")
+    phone.context.set_offline(False)
+    phone.reload(wait_until="domcontentloaded")
+    phone.wait_for_function("accountWorkspace.signedWorkspace() && workspaceTest.state.alarms.some(a=>a.id==='al_durable'&&a.name==='After offline edit')",timeout=30000)
+    phone.wait_for_function("!accountWorkspace.dirty()",timeout=30000)
+    assert phone.evaluate("workspaceTest.state.alarms.find(a=>a.id==='al_durable').val1")==51000
+    desktop.wait_for_function("workspaceTest.state.alarms.some(a=>a.id==='al_durable'&&a.name==='After offline edit')",timeout=30000)
+    assert desktop.evaluate("workspaceTest.state.alarms.find(a=>a.id==='al_durable').val1")==51000
+    assert phone.evaluate("workspaceTest.state.alarms.filter(a=>a.id==='al_durable').length")==1
+    phone.context.close();desktop.context.close()
+    print("PASS offline edit / lost tab cache / same alarm and value on other device",flush=True)
 
 
 def desktop_bot_view(browser, devices):
@@ -3419,6 +3461,7 @@ def indicator_numeric_editing(browser, devices):
 
 def run(browser, devices):
     indicator_numeric_editing(browser, devices)
+    alarm_profile_durable_restart(browser, devices)
     binance_liquidation_settings(browser, devices)
     neutral_workspace_themes(browser, devices)
     radar_glass_responsive_controls(browser, devices)

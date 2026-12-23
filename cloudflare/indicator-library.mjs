@@ -1,3 +1,4 @@
+import {REV_VERSION,revCzfSignals,revCzfInputs} from './rev-czf-generated.mjs';
 const comparisons = {
   crossing_up:(a,b,n)=>a<=n && b>n,
   crossing_down:(a,b,n)=>a>=n && b<n,
@@ -61,8 +62,38 @@ const closePrice = {
   defaultMessage: (symbol,fields)=>symbol+' · Mum kapanışı '+fields.close
 };
 
+// Only built-in, statically compiled REV-CZF; arbitrary user Pine never executes on the server.
+const revFields=revCzfInputs().filter(f=>f.type==='bool'||f.type==='int'||f.type==='float');
+const rev={
+  normalize({study}){
+    const direction=study.input?.direction;
+    const raw=study.input?.settings;
+    if(!['buy','sell','either'].includes(direction)||!raw||typeof raw!=='object'||Array.isArray(raw))return null;
+    const settings={};
+    for(const field of revFields){
+      if(!Object.hasOwn(raw,field.key))continue;
+      const value=raw[field.key];
+      if(field.type==='bool' ? typeof value!=='boolean' : !Number.isFinite(value)||(field.type==='int'&&!Number.isInteger(value))||(field.min!=null&&value<field.min)||(field.max!=null&&value>field.max))return null;
+      settings[field.key]=value;
+    }
+    return {study:{id:'rev-czf',version:REV_VERSION,input:{direction,settings}},op:'crossing',level:0};
+  },
+  conditionKey:()=>[],
+  calculate(candles,input,rule){
+    if(candles.length<120)return null;
+    const en={ '1d':'1','3d':'3','5d':'5','15d':'15','30d':'30','1s':'60','2s':'120','3s':'180','4s':'240','6s':'360','8s':'480','12s':'720','1G':'D','1H':'W'};
+    if(!en[rule.tf])return null;
+    return revCzfSignals(candles,input.settings,en[rule.tf],rule.symbol);
+  },
+  matches(rule,_prior,now) {
+    const direction=rule.study.input.direction;
+    return !!(now&(direction==='buy'?1:direction==='sell'?2:3));
+  },
+  fields(value,rule){return {signal:rule.study.input.direction==='sell'||!(value&1)?'SHORT':'LONG'};},
+  defaultMessage(symbol,fields){return fields.signal+' | '+symbol+' | '+fields.interval+' | Kapanış: '+fields.close;}
+};
 // Keep implementations for active versions so saved alarms retain their settings and behavior.
-const library = new Map([['rsi', new Map([[1, rsi]])],['price-close', new Map([[1, closePrice]])]]);
+const library = new Map([['rsi', new Map([[1, rsi]])],['price-close', new Map([[1, closePrice]])],['rev-czf',new Map([[REV_VERSION,rev]])]]);
 
 export function findIndicatorStudy(study) {
   return library.get(study?.id)?.get(study?.version);

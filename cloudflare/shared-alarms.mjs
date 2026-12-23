@@ -126,7 +126,8 @@ export class SharedAlarms {
     const tf = typeof raw.tf === 'string' && /^\d{1,3}[dsGHA]$/u.test(raw.tf) ? raw.tf : '';
     const createdAt = Number.isSafeInteger(raw.createdAt) && raw.createdAt > 0 ? Math.min(raw.createdAt,Date.now()) : Date.now();
     const message = typeof raw.message === 'string' ? raw.message.slice(0,300) : '';
-    return {...rule,tf,createdAt,message,
+    const channels=Array.isArray(raw.channels)?raw.channels.filter(x=>['push','phone','desktop','telegram','discord','email'].includes(x)):null;
+    return {...rule,tf,createdAt,message,...(!isIndicatorRule(rule)&&channels?{channels,channelOwner:device}:{}),
       tone:tones.has(raw.tone) ? raw.tone : 'double',
       duration:[1,5,10].includes(raw.duration) ? raw.duration : 10,
       pop:raw.pop !== false};
@@ -224,7 +225,12 @@ export class SharedAlarms {
         if (count > alarmLimit) return fail('En fazla 60 ortak alarm kaydedilebilir.',409);
         for (const {change,previous} of rows) {
           if (change.rule === null) this.sql.exec("UPDATE alarm_shared SET status='deleted',rev=rev+1 WHERE group_id=? AND id=?",group,change.id);
-          else this.put(group,change.rule,previous,null,device);
+          else {
+            const priorState=!previous&&!isIndicatorRule(change.rule)?JSON.parse(this.one('SELECT state FROM devices WHERE id=?',device)?.state||'{}')[change.id]:null;
+            const matched=priorState?.sig===ruleSignature(change.rule)?priorState:null;
+            const rule=matched?.last&&change.rule.trigger==='once'?{...change.rule,status:'done'}:change.rule;
+            this.put(group,rule,previous,matched,device);
+          }
         }
         for (const member of this.members(group)) this.removeLegacy(member.id);
         return ok(this.snapshot(device));

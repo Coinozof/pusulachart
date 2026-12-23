@@ -1,23 +1,24 @@
 import { findIndicatorStudy } from './indicator-library.mjs';
 
 const frames = new Map([
-  ['1d',['1m',60_000]],['5d',['5m',300_000]],['15d',['15m',900_000]],['30d',['30m',1_800_000]],
-  ['1s',['1h',3_600_000]],['4s',['4h',14_400_000]],['1G',['1d',86_400_000]],['1H',['1w',604_800_000]]
+  ['1d',['1m',60_000]],['3d',['3m',180_000]],['5d',['5m',300_000]],['15d',['15m',900_000]],['30d',['30m',1_800_000]],
+  ['1s',['1h',3_600_000]],['2s',['2h',7_200_000]],['4s',['4h',14_400_000]],['6s',['6h',21_600_000]],['8s',['8h',28_800_000]],['12s',['12h',43_200_000]],['1G',['1d',86_400_000]],['1H',['1w',604_800_000]]
 ]);
 const deliveryChannels = ['push','phone','desktop','telegram','discord','email'];
 const endpoints = ['https://data-api.binance.vision','https://api-gcp.binance.com'];
+const futuresEndpoints=['https://fapi.binance.com','https://www.binance.com'];
 export const isIndicatorRule = rule => rule.kind === 'indicator';
 
 export function normalizeIndicatorRule(raw,device) {
   const settings = findIndicatorStudy(raw.study)?.normalize(raw);
-  if (!settings || raw.exchange!=='BINANCE' || raw.market!=='spot' ||
-      !/^[A-Z0-9]{3,20}$/.test(raw.symbol || '') || !frames.has(raw.tf) ||
+  if (!settings || raw.exchange!=='BINANCE' || !['spot','usdm'].includes(raw.market) ||
+      !(raw.market==='spot'?/^[A-Z0-9]{3,20}$/:/^[A-Z0-9]{3,20}\.P$/).test(raw.symbol || '') || !frames.has(raw.tf) ||
       !['bar_close','once'].includes(raw.trigger) || !Number.isSafeInteger(raw.expires) || raw.expires<0 ||
       !Array.isArray(raw.channels) || raw.channels.length>6 || raw.channels.some(key=>!deliveryChannels.includes(key))) {
     throw new Error('Geçersiz gösterge alarmı.');
   }
   const channels=deliveryChannels.filter(key=>raw.channels.includes(key));
-  return { id:raw.id,kind:'indicator',exchange:'BINANCE',market:'spot',symbol:raw.symbol,tf:raw.tf,
+  return { id:raw.id,kind:'indicator',exchange:'BINANCE',market:raw.market,symbol:raw.symbol,tf:raw.tf,
     ...settings,trigger:raw.trigger,expires:raw.expires,
     channels,channelOwner:device,name:String(raw.name || raw.symbol).slice(0,100),sound:raw.sound!==false };
 }
@@ -33,12 +34,12 @@ function contiguous(candles,step) {
   return candles.slice(start);
 }
 
-async function closedCandles(symbol,frame,now) {
+export async function closedCandles(symbol,frame,now,market) {
   const [interval,step]=frames.get(frame);
-  for (const host of endpoints) {
+  for (const host of market==='usdm'?futuresEndpoints:endpoints) {
     try {
-      const response=await fetch(host+'/api/v3/klines?'+new URLSearchParams({symbol,interval,limit:'1000',endTime:String(now-1)}),{signal:AbortSignal.timeout(5000)});
-      if(!response.ok) continue;
+      const response=await fetch(host+(market==='usdm'?'/fapi/v1/klines?':'/api/v3/klines?')+new URLSearchParams({symbol:symbol.replace(/\.P$/,''),interval,limit:'1000',endTime:String(now-1)}),{signal:AbortSignal.timeout(5000)});
+      if(!response.ok) {if(market==='usdm'&&response.status<500)return [];continue;}
       const rows=await response.json();
       if(!Array.isArray(rows)) continue;
       const candles=rows.filter(row=>Array.isArray(row)&&Number.isSafeInteger(row[0])&&Number.isSafeInteger(row[6])&&
@@ -72,13 +73,13 @@ export class IndicatorAlarms {
       const due=Math.floor((now-offset)/step)*step+offset;
       if(due<=Math.max(state.bar || 0,state.start || rule.createdAt)) continue;
       const key=rule.symbol+'|'+rule.tf;
-      const group=groups.get(key)||{symbol:rule.symbol,tf:rule.tf,rules:[]};
+      const group=groups.get(key)||{symbol:rule.symbol,tf:rule.tf,market:rule.market,rules:[]};
       group.rules.push({...row,rule,study});
       groups.set(key,group);
     }
     const batch=groups.size<=6 ? [...groups.values()] : this.rotate([...groups.values()],6);
     await Promise.all(batch.map(async group=>{
-      const candles=await closedCandles(group.symbol,group.tf,now);
+      const candles=await closedCandles(group.symbol,group.tf,now,group.market);
       if(!candles.length) return;
       const last=candles.at(-1);
       const health=this.shared.one("SELECT value FROM settings WHERE id='candle-tick'");
@@ -88,7 +89,7 @@ export class IndicatorAlarms {
       for (const row of group.rules) {
         const key = JSON.stringify(row.rule.study);
         if (!calculated.has(key)) {
-          calculated.set(key, row.study.calculate(candles, row.rule.study.input));
+          try{calculated.set(key, row.study.calculate(candles, row.rule.study.input,row.rule));}catch(error){console.error('Gösterge hesaplanamadı',row.rule.study.id,error.name);calculated.set(key,null);}
         }
         const values = calculated.get(key);
         if (values) this.apply(row,candles,values,now);
@@ -121,7 +122,7 @@ export class IndicatorAlarms {
         if(candle.closeTime<=after || rule.expires && candle.closeTime>=rule.expires || !study.matches(rule,values[i-1],values[i])) continue;
         const eventId=rule.id+':'+row.rev+':'+candle.closeTime;
         const fields={ticker:rule.symbol,interval:rule.tf,close:candle.close,open:candle.open,high:candle.high,low:candle.low,
-          volume:candle.volume,exchange:rule.exchange,time:new Date(candle.closeTime).toISOString(),...study.fields(values[i])};
+          volume:candle.volume,exchange:rule.exchange,time:new Date(candle.closeTime).toISOString(),...study.fields(values[i],rule)};
         const body=rule.message ? rule.message.replace(/\{\{(\w+)\}\}/g,(token,key)=>Object.hasOwn(fields,key)?fields[key]:token)
           : study.defaultMessage(rule.symbol,fields);
         const message={id:rule.id,eventId,eventTime:now,t:candle.closeTime,tf:rule.tf,title:rule.name,

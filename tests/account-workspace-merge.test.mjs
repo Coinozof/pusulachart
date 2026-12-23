@@ -92,3 +92,20 @@ test('drawing style defaults edited on different devices merge by tool without c
   assert.deepEqual(result.savedDrawDef,{hline:{width:4},rect:{color:'#aa55cc'}});
   assert.deepEqual(result.draw,before.draw);
 });
+
+test('durable profile draft survives tab loss, restores alarm edit, and never replaces other device changes',()=>{
+  const key='pusula_terminal_v5',id='a'.repeat(32),owner={id,handle:'fixture'};
+  const before={alarms:[{id:'al_1',name:'Alarm',notify:{sound:true},trigger:'bar_close'}],set:{tz:'UTC'},journal:[{id:'j',status:'open'}]};
+  const after={...before,alarms:[{...before.alarms[0],notify:{sound:false},name:'New'}],set:{tz:'Europe/Istanbul'},journal:[{id:'j',status:'closed'}]};
+  const cloud={...before,alarms:[before.alarms[0],{id:'al_other',name:'Desktop'}],journal:[{id:'j',status:'open'},{id:'j2',status:'closed'}]};
+  const win={localStorage:{},sessionStorage:{getItem:()=>null,removeItem(){}},addEventListener(){}};
+  const runtime=createContext({window:win,location:{hostname:'localhost'},navigator:{},document:{addEventListener(){}}});
+  runInContext(source.replace(anchor,'  window.testDraft={draftChanges,restoreDraft};\n'+anchor),runtime);
+  const changes=win.testDraft.draftChanges({[key]:JSON.stringify(before)},{[key]:JSON.stringify(after)});
+  assert.ok(changes[key].fields.alarms);assert.ok(changes[key].fields.set);assert.ok(!changes[key].fields.journal);
+  const restored=win.testDraft.restoreDraft({[key]:JSON.stringify(cloud)},{...owner,revision:1,changes});
+  const result=JSON.parse(restored.merged[key]);assert.deepEqual(result.alarms,[after.alarms[0],cloud.alarms[1]]);
+  assert.deepEqual(result.set,after.set);assert.deepEqual(result.journal,cloud.journal);
+  const conflict=win.testDraft.restoreDraft({[key]:JSON.stringify({...cloud,alarms:[{...before.alarms[0],name:'Concurrent'},cloud.alarms[1]]})},{...owner,revision:1,changes});
+  assert.equal(conflict.merged,null);
+});

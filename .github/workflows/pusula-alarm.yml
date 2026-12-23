@@ -1,0 +1,57 @@
+name: Pusula Alarm - Cloudflare
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/pusula-alarm.yml'
+      - 'cloudflare/worker.mjs'
+      - 'cloudflare/price-alerts.mjs'
+      - 'cloudflare/shared-alarms.mjs'
+      - 'cloudflare/indicator-alarms.mjs'
+      - 'cloudflare/indicator-library.mjs'
+      - 'cloudflare/rev-czf-generated.mjs'
+      - 'cloudflare/server-alarms.test.mjs'
+permissions:
+  contents: read
+concurrency:
+  group: pusula-alarm-production
+  cancel-in-progress: false
+jobs:
+  alarm:
+    if: github.repository == 'Coinozof/pusulachart' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: cloudflare
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install and verify alarm worker
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm test
+          node --test ../tests/rev-czf-server-parity.test.mjs
+      - name: Deploy only existing pusula-alarm
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [[ -z "$CLOUDFLARE_API_TOKEN" ]]; then
+            echo '::error::CLOUDFLARE_API_TOKEN missing; alarm Worker not deployed.'
+            exit 1
+          fi
+          ./node_modules/.bin/wrangler deploy --config wrangler.toml --name pusula-alarm
+      - name: Verify public server capability
+        run: |
+          curl --fail --silent --show-error --retry 3 https://pusula-alarm.coinozof.workers.dev/api/alert-push/config | node -e 'let x="";process.stdin.on("data",s=>x+=s).on("end",()=>{let c=JSON.parse(x);if(c.serverRevCzfAlarms!==202612231635||c.serverUsdmAlarms!==true||!c.lockScreenTest)process.exit(1);console.log("REV-CZF and USD-M price alarms supported.");});'
+      - name: Verify live USD-M market and REV-CZF computation
+        run: |
+          curl --fail --silent --show-error --retry 3 'https://pusula-alarm.coinozof.workers.dev/api/alert-push/config?probe=rev-usdm' | node -e 'let x="";process.stdin.on("data",s=>x+=s).on("end",()=>{let c=JSON.parse(x);console.log(JSON.stringify(c));if(!c.priceAvailable||!c.calculated)process.exit(1);});'
