@@ -312,11 +312,19 @@ def cloud_workspace(browser, devices):
     desktop.bring_to_front()
     desktop.wait_for_function("!document.hidden")
     open_profile(desktop)
+    # Resolve the previous journal import before making the conflicting edit.
+    # The profile dialog deliberately blocks automatic application of a pending cloud revision.
+    desktop.locator('[data-cloud-sync=apply]').click()
+    desktop.wait_for_function("window.workspaceTest && accountWorkspace.active() && !accountWorkspace.dirty()")
+    if not desktop.locator('#accountWorkspaceStatus').is_visible():
+        open_profile(desktop)
+    expect(desktop.locator('#accountWorkspaceStatus')).to_contain_text('eşitlendi',timeout=25000)
     # Arm before the edit: the automatic save may finish ahead of the manual click.
     with desktop.expect_response(lambda r: r.url.endswith('/v1/account/workspace')
             and r.request.post_data_json.get('action')=='workspaceSave'
             and 'İKİNCİ MASAÜSTÜ' in (r.request.post_data or '') and r.ok,timeout=25000):
         desktop.evaluate("workspaceTest.state.favLists[0].name='İKİNCİ MASAÜSTÜ';workspaceTest.saveState()")
+        desktop.locator('[data-cloud-sync=apply]').click()
     desktop.wait_for_function("window.workspaceTest && accountWorkspace.active() && !accountWorkspace.dirty()")
     if not desktop.locator('#accountWorkspaceStatus').is_visible():
         open_profile(desktop)
