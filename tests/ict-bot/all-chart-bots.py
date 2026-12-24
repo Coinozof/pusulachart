@@ -37,6 +37,17 @@ with sync_playwright() as p:
   page.evaluate("""()=>document.querySelector('#chartBotOrb-avwap .ict-drawer button:last-child').click()""")
   expect(page.locator('#chartBotOrb-avwap')).not_to_be_visible()
   expect(page.locator('#chartBotOrb-czf')).to_be_visible()
-  print('PASS all five bot chart controls and exact paper/backtest entry markers',width,flush=True)
+  page.evaluate("openChartSetModal('themes')");page.get_by_role('button',name='Tam Şeffaf',exact=True).click();page.locator('#chartSetDone').click()
+  expect(page.locator('html')).to_have_attribute('data-pc-neutral','clear')
+  # Verify the live bot circles use a 1px theme accent ring and no opaque drawer.
+  colors=page.locator('#chartBotOrb-czf .ict-ball').evaluate("""e=>{const c=getComputedStyle(e),p=document.createElement('span');p.style.color='var(--pc-ui-accent,var(--accent))';e.append(p);const accent=getComputedStyle(p).color;p.remove();return [c.borderTopWidth,c.borderTopColor,accent,c.backgroundImage]}""")
+  assert colors[0]=='1px' and colors[1]==colors[2] and 'radial-gradient' in colors[3],colors
+  # The actual indicator row is used; inject a style-only fixture if data loading has produced no indicators yet.
+  page.evaluate("""()=>{const row=document.querySelector('#chartIndicatorRow'),cells=document.querySelector('#chartIndicatorCells');if(!cells.querySelector('.ind-pill')){const p=document.createElement('span');p.className='ind-pill orb-open';p.innerHTML='<span class="ind-orb-ball">TEST</span><span class="ind-orb-drawer"><button>Ayarlar</button></span>';cells.append(p);row.classList.remove('hidden')}else cells.querySelector('.ind-pill').classList.add('orb-open')}""")
+  alpha="""e=>{const c=document.createElement('canvas');c.width=c.height=1;const x=c.getContext('2d');x.fillStyle=getComputedStyle(e).backgroundColor;x.fillRect(0,0,1,1);return x.getImageData(0,0,1,1).data[3]}"""
+  for sel in ('#chartIndicatorRow','#chartIndicatorCells','#chartIndicatorListContent','#chartIndicatorRow .ind-pill','#ictChartBots','#chartBotOrb-czf .ict-drawer'):
+   loc=page.locator(sel).first;assert loc.evaluate(alpha)==0,sel;assert loc.evaluate('e=>getComputedStyle(e).backdropFilter')=='none',sel
+  assert 'radial-gradient' in page.locator('#chartIndicatorRow .ind-orb-ball').first.evaluate('e=>getComputedStyle(e).backgroundImage')
+  print('PASS all five bot chart controls, exact paper/backtest entry markers and clear chart orbs',width,flush=True)
   page.close()
  b.close()
