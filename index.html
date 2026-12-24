@@ -44910,11 +44910,6 @@ function captureDashboardClear(trades, unit, timezone, prefix='') {
     (tr.quote || (tr.sym+' birimi'))===unit && (!prefix || journalPeriodKey(tr.t,'day',timezone).startsWith(prefix)));
   journalClearScope={rows,shared:sharedJournalDashboard(),label:[$('#j-dash-source')?.selectedOptions[0]?.textContent,prefix,unit].filter(Boolean).join(' · ')};
 }
-let journalAnalyticsPayload=null;
-function journalAnalyticsMarkup(rows,unit,html,timezone){
-  journalAnalyticsPayload={kind:'performance',rows:rows.map(r=>({t:r.key??r.t,net:r.net??r.pnl})),unit,timezone};
-  return '<small class="pc-analytics-title">Kapanan işlemler · dönemsel ve birikimli K/Z</small><div id="pcJournalAnalytics" class="pc-analytics-chart" role="img" aria-label="Kapanan işlemlerin dönemsel ve birikimli kâr zararı"></div>'+html;
-}
 function renderJournalDashboard(trades, sharedTimezone) {
   const calendar=journalLayout==='calendar';
   const period=$('#j-period').value || 'month';
@@ -44934,7 +44929,7 @@ function renderJournalDashboard(trades, sharedTimezone) {
   const visible=periods.filter(row=>row.unit===unit);
   if (!calendar) {
     captureDashboardClear(trades,unit,tz);
-    return journalAnalyticsMarkup(visible,unit,journalPeriodTable(visible,period),tz);
+    return journalPeriodTable(visible,period);
   }
 
   const today=journalPeriodKey(Date.now(),'day',tz), currentMonth=today.slice(0,7), currentYear=today.slice(0,4);
@@ -44947,7 +44942,7 @@ function renderJournalDashboard(trades, sharedTimezone) {
     setJournalOptions('#j-year',years,displayYear);
     const monthly=visible.filter(row=>row.key.startsWith(displayYear+'-'));
     captureDashboardClear(trades,unit,tz,displayYear);
-    return journalAnalyticsMarkup(monthly,unit,journalMonthGrid(monthly,displayYear,currentMonth,unit),tz);
+    return journalMonthGrid(monthly,displayYear,currentMonth,unit);
   }
 
   const monthsWithData=[...new Set(periods.map(row=>row.key.slice(0,7)))];
@@ -44958,7 +44953,7 @@ function renderJournalDashboard(trades, sharedTimezone) {
   setJournalOptions('#j-month',months,displayMonth);
   const daily=visible.filter(row=>row.key.startsWith(displayMonth));
   captureDashboardClear(trades,unit,tz,displayMonth);
-  return journalAnalyticsMarkup(daily,unit,journalCalendar(daily,displayMonth,today,unit,period),tz);
+  return journalCalendar(daily,displayMonth,today,unit,period);
 }
 
 const journalTestFilters={scan:'',sym:'',side:'',status:'',device:''};
@@ -45053,17 +45048,13 @@ const journalBacktestReport={catalog:null,id:'',record:null,pending:false,read:n
 
 let activeJournalDayPop=null, activeJournalDayCell=null;
 function writeJournalHtml(html, force=false) {
-  if (journalRenderedHtml===html) {
-    const chart=$('#pcJournalAnalytics');if(chart&&journalAnalyticsPayload)window.PusulaAnalytics?.mount(chart,journalAnalyticsPayload);
-    return;
-  }
+  if (journalRenderedHtml===html) return;
   const out=$('#j-list');
   if (!force && document.activeElement && out.contains(document.activeElement) && document.activeElement.classList.contains('j-th-flt')) return;
   const scroll=out.firstElementChild?.scrollLeft || 0;
   out.innerHTML=html;
   if (out.firstElementChild) out.firstElementChild.scrollLeft=scroll;
   journalRenderedHtml=html;
-  const chart=$('#pcJournalAnalytics');if(chart&&journalAnalyticsPayload)window.PusulaAnalytics?.mount(chart,journalAnalyticsPayload);
 }
 function renderJournalBacktests() {
   const archive=journalBacktestReport, picker=$('#j-bt-run');
@@ -45296,11 +45287,7 @@ function renderJournal() {
     const filterOpts={ scans: allScans, syms: allSyms, sides: allSides, statuses: allStatuses, keepHeader: aiRows.length > 0 || allScans.length > 0 };
     journalDisplayedTestRows=filteredRows;
     journalClearScope={rows:filteredRows,shared:false,label:'Test Et · Ekrandaki filtre'};
-    const closed=filteredRows.filter(r=>r.status==='closed'&&Number.isFinite(r.pnl)&&Number.isFinite(r.t));
-    const units=[...new Set(closed.map(r=>r.quote||r.sym+' birimi'))];
-    const perfUnit=units.includes('USD')?'USD':units.includes('USDT')?'USDT':units.length===1?units[0]:'';
-    const reportHtml=renderJournalRows(filteredRows,filterOpts);
-    writeJournalHtml(perfUnit?journalAnalyticsMarkup(journalTotals(closed,'day',state.set.tz).filter(r=>r.unit===perfUnit),perfUnit,reportHtml,state.set.tz):reportHtml);
+    writeJournalHtml(renderJournalRows(filteredRows,filterOpts));
     return;
   }
   if (sharedJournalDashboard()) {
