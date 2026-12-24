@@ -9,14 +9,17 @@ const add=(e)=>events.push(e);
  function session(t){const parts=ny.formatToParts(new Date(t));const h=Number(parts.find(p=>p.type==='hour').value);const m=Number(parts.find(p=>p.type==='minute').value);return [3,10,14].includes(h)?(h*60+m):null;}
  const inSession=t=>model!=='silver'||session(t)!==null;
  const windowEnd=t=>{const m=session(t);return m===null?t:t+(60-(m%60))*60000;};const close=(t,px,why)=>{const p=pos,ep=px*(1-slip*p.side),gross=(p.partialGross||0)+p.side*p.remaining*(ep-p.entry),cost=p.fee+(p.partialFee||0)+fee*p.remaining*ep,net=gross+p.fund-cost;ledger.push({...p,exit:t,exitPrice:ep,gross,commission:cost,net,reason:why});eq+=net;pos=null;};
-for(let i=0;i<bars.length;i++){const b=bars[i],prev=bars[i-1],tc=b.t+period;if(b.t>=E)break;
+function execute(rows){
  // execute existing orders only on subsequently opened hourly bars; conservative stop-first.
- for(const [t,o,h,l,c] of b.rows){if(t<B||t>=E)continue;
+ for(const [t,o,h,l,c] of rows){if(t<B||t>=E)continue;
   if(pos&&pos.entryTime<t)pos.fund-=pos.side*(funding[t]||0)*pos.remaining*o;
   if(order&&!pos){const p=order;if(t>=p.expiry||!inSession(t)){order=null;}else if(p.side===1?o<=p.stop||o>=p.target:o>=p.stop||o<=p.target){order=null;}else{const touched=p.side===1?l<=p.limit:h>=p.limit;const targetTouched=p.side===1?h>=p.target:l<=p.target;if(touched){const entry=(p.side===1?Math.min(o,p.limit):Math.max(o,p.limit))*(1+slip*p.side);if(p.side*(entry-p.stop)>0&&p.side*(p.target-entry)>0){pos={...p,entryTime:t,entry,qty:100/entry,remaining:100/entry,initialStop:p.stop,tp1:entry+p.side*Math.abs(entry-p.stop),partialDone:false,partialGross:0,partialFee:0,fee:100*fee,fund:0};add({type:'ENTRY',t,side:p.side,entry,signal:p.signal});}order=null;}else if(targetTouched)order=null;}}
   if(pos){const p=pos;if(cfg.timeFirst&&t>=p.entryTime+48*H)close(t,o,'TIME');else if(p.side===1?l<=p.stop:h>=p.stop)close(t,p.side===1?Math.min(o,p.stop):Math.max(o,p.stop),'STOP');else if(p.entryTime!==t){if(partial>0&&!p.partialDone&&(p.side===1?h>=p.tp1:l<=p.tp1)){const xp=p.tp1*(1-slip*p.side),q=p.qty*partial;p.partialDone=true;p.partialExit=t;p.partialPrice=xp;p.remaining-=q;p.partialGross=p.side*q*(xp-p.entry);p.partialFee=fee*q*xp;if(moveBE)p.stop=p.entry;add({type:'TP1',t,side:p.side,price:xp});}if(p.side===1?h>=p.target:l<=p.target){if(p.partialExit===t&&moveBE&&(p.side===1?l<=p.stop:h>=p.stop))close(t,p.stop,'BE_STOP_SAME_BAR');else close(t,p.side===1?Math.max(o,p.target):Math.min(o,p.target),'TARGET');}else if(p.partialExit===t&&moveBE&&(p.side===1?l<=p.stop:h>=p.stop))close(t,p.stop,'BE_STOP_SAME_BAR');else if(t>=p.entryTime+48*H)close(t,o,'TIME');}}
   const marked=eq+(pos?pos.side*pos.remaining*(c-pos.entry)+pos.fund-pos.fee-fee*pos.remaining*c+(pos.partialGross||0)-(pos.partialFee||0):0);peak=Math.max(peak,marked);maxDD=Math.max(maxDD,peak-marked);
  }
+}
+for(let i=0;i<bars.length;i++){const b=bars[i],prev=bars[i-1],tc=b.t+period;if(b.t>=E)break;
+ execute(b.rows);
  // All signal decisions below occur only once the 2h/4h candle closes.
  const oldATR=atr;const tr=Math.max(b.h-b.l,prev?Math.abs(b.h-prev.c):0,prev?Math.abs(b.l-prev.c):0);atr=i===0?tr:atr+(tr-atr)/Math.min(14,i+1);
  while(day+1<days.length&&days[day+1].t+24*H<=tc){day++;if(day>=1){if(days[day].c>days[day-1].h)bias=1;else if(days[day].c<days[day-1].l)bias=-1;}}
@@ -56,6 +59,13 @@ for(let i=0;i<bars.length;i++){const b=bars[i],prev=bars[i-1],tc=b.t+period;if(b
     const limit=entryMode==='mid'?(lo+hi)/2:s===1?hi:lo,stop=q.extreme-s*.1*oldATR,risk=s*(limit-stop);const all=s===1?high:low;const remaining=all.filter(x=>!used.has(x.id)&&s*(x.price-limit)>=rrMin*risk).sort((x,y)=>s*(x.price-y.price));const target=targetMode==='fixed'?limit+s*rrMin*risk:remaining[0]?.price;if(risk>0&&stop>0&&target>0&&risk/limit<=riskMax&&Number.isFinite(target)&&s*(target-limit)>=rrMin*risk-1e-8){order={side:s,signal:tc,limit,stop,target,expiry:model==='silver'?Math.min(tc+6*period,windowEnd(tc)):tc+6*period,gapLow:lo,gapHigh:hi,zoneKind,sweep:q.sweep,mss:q.level,model};add({type:'FVG_ORDER',t:tc,...order});}context=null;}}
  }
 }
+// A trailing incomplete signal candle cannot create signals. Its already closed,
+ // contiguous base candles can execute orders and positions created earlier.
+ const last=bars.at(-1),next=last?last.t+period:NaN;
+ if(last&&next<E){
+  const tail=raw.filter(r=>r[0]>=next&&r[0]<next+period&&r[0]+unit<=E);
+  if(tail.length>0&&tail.length<n&&tail.every((r,i)=>r[0]===next+i*unit))execute(tail);
+ }
 return {ledger,events,pending:order,open:pos,maxDD,net:eq,bias,zones:[...imbalances,...pdZones,...brokenZones,...balanceRanges].filter(z=>z.active).slice(-30),liquidity:{high:ph,low:pl}};}
 return {run,aggregate};
 });
