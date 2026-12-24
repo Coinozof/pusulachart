@@ -170,9 +170,61 @@ def check_new_finishes(browser,width):
     page.close()
     print(f'PASS three tactile finishes: existing menu, editable colors, reload, layout and rollback {width}px',flush=True)
 
+def check_all_palette_contrast(browser,width):
+    page=browser.new_page(viewport={"width":width,"height":850},is_mobile=width<768,has_touch=width<768,locale="tr-TR",service_workers="block")
+    page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
+    page.route_web_socket("**/*",lambda ws:None)
+    page.goto(URL)
+    result=page.evaluate(r"""async () => {
+      const canvas=document.createElement('canvas');canvas.width=canvas.height=1;const ctx=canvas.getContext('2d',{willReadFrequently:true});const rgb=v=>{ctx.clearRect(0,0,1,1);ctx.fillStyle=v;ctx.fillRect(0,0,1,1);return [...ctx.getImageData(0,0,1,1).data].slice(0,3);};
+      const lum=v=>rgb(v).map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((t,v,i)=>t+v*[.2126,.7152,.0722][i],0);
+      const contrast=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);
+      const failures=[], seen=[];
+      const check=(id,label,a,b)=>{if(!a||!b||contrast(a,b)<4.45)failures.push({id,label,a,b,ratio:contrast(a,b)});};
+      const css=(el,k)=>getComputedStyle(el).getPropertyValue(k).trim();
+      const root=document.documentElement;
+      openChartSetModal('themes');
+      const ids=[...new Set([...document.querySelectorAll('#chartSetBody [data-theme-pick]')].map(e=>e.dataset.themePick))].filter(id=>id!=='auto'&&!id.startsWith('custom_'));
+      for(const id of ids) {
+        openChartSetModal('themes');[...document.querySelectorAll('#chartSetBody [data-theme-pick]')].find(e=>e.dataset.themePick===id).click();openChartSetModal('symbol');const t={id};seen.push(id);await new Promise(r=>setTimeout(r,260));
+        const dialog=document.querySelector('#chartSetModal'),hdr=dialog.querySelector('.cs-hdr'),ftr=dialog.querySelector('.cs-ftr'),row=dialog.querySelector('.cs-row'),label=dialog.querySelector('.cs-sec'),sel=dialog.querySelector('#chartSetBody select'),active=dialog.querySelector('#chartSetTabs button.on'), save=dialog.querySelector('#chartSetDone');
+        const panel=css(root,'--pc-ui-panel'),panel2=css(root,'--pc-ui-panel2');
+        check(t.id,'modal labels',css(row,'color'),panel);
+        check(t.id,'section label',css(label,'color'),panel);
+        check(t.id,'header',css(hdr,'color'),css(hdr,'background-color'));
+        check(t.id,'footer',css(ftr,'color'),css(ftr,'background-color'));
+        check(t.id,'select',css(sel,'color'),css(sel,'background-color'));
+        if(active)check(t.id,'selected tab',css(active,'color'),css(active,'background-color'));
+        check(t.id,'save',css(save,'color'),css(save,'background-color'));
+        const radar=document.querySelector('#scanProWrap');
+        check(t.id,'radar text',css(radar,'--fg'),panel);
+        check(t.id,'radar mute',css(radar,'--muted'),panel2);
+        for(const k of ['accent','up','down','warn'])check(t.id,k+' text',css(root,'--pc-ui-'+k+'-text'),panel);
+        if(css(dialog,'--fg')!==css(root,'--pc-ui-fg'))failures.push({id:t.id,label:'nested palette mismatch'});
+        if(css(radar,'--fg')!==css(root,'--pc-ui-fg'))failures.push({id:t.id,label:'radar palette mismatch'});
+      }
+      return {seen,failures};
+    }""")
+    assert len(result['seen'])==30,result
+    assert not result['failures'],result['failures']
+    # Switch back through the pictured light crystal modal, then verify color changes immediately.
+    page.evaluate("openChartSetModal('themes');document.querySelector('[data-theme-pick=crystal-glass]').click();openChartSetModal('symbol')")
+    assert page.locator('#chartSetModal').evaluate("e=>getComputedStyle(e).colorScheme")=='light'
+    page.evaluate("openChartSetModal('themes');document.querySelector('[data-theme-pick=neo-black]').click();openChartSetModal('symbol')")
+    assert page.locator('#chartSetModal').evaluate("e=>getComputedStyle(e).colorScheme")=='dark'
+    page.evaluate("document.querySelector('#chartSetTabs [data-cstab=themes]').click()")
+    page.locator('[data-studio-color=outer]').fill('#f2e9dd')
+    page.locator('[data-studio-color=text]').fill('#ffffff')
+    page.locator('[data-studio-color=button]').fill('#1e2832')
+    custom=page.evaluate("()=>{const r=getComputedStyle(document.documentElement);return {fg:r.getPropertyValue('--fg').trim(),button:r.getPropertyValue('--button-ink').trim(),tone:document.documentElement.dataset.tone}}")
+    assert custom['tone']=='light' and custom['fg'].lower()!='#ffffff' and custom['button'].lower() in ('#ffffff','#f3f4f6'),custom
+    page.close()
+    print(f'PASS all 30 theme menus, header/footer, labels, fields, selected controls and radar contrast {width}px',flush=True)
+
 if __name__=="__main__":
     with sync_playwright() as p:
         browser=p.chromium.launch(executable_path=os.getenv("CHROMIUM") or None,args=["--no-sandbox"])
         for width in (1366,390):
             check(browser,width)
             check_new_finishes(browser,width)
+            check_all_palette_contrast(browser,width)
