@@ -46,8 +46,8 @@ with sync_playwright() as p:
   assert not page.locator('#ictOrb').evaluate('e=>e.hidden') and not page.locator('#ictRegimeOrb').evaluate('e=>e.hidden')
   assert page.locator('#ictOrb .ict-ball').get_attribute('aria-expanded')=='true'
   page.wait_for_timeout(350)
-  pos=page.evaluate("()=>{const a=document.querySelector('#ictOrb .ict-ball').getBoundingClientRect(),b=document.querySelector('#ictRegimeOrb .ict-ball').getBoundingClientRect(),d=document.querySelector('#ictOrb .ict-drawer').getBoundingClientRect();return {ax:a.x,ay:a.y,bx:b.x,by:b.y,dh:d.height,dy:d.y,ab:a.bottom,first:document.querySelector('#legend').firstElementChild.id}}")
-  assert pos['first']=='ictChartBots' and abs(pos['ay']-pos['by'])<2 and pos['bx']>pos['ax'] and pos['dy']>=pos['ab'] and pos['dh']>60,pos
+  pos=page.evaluate("()=>{const a=document.querySelector('#ictOrb .ict-ball').getBoundingClientRect(),b=document.querySelector('#ictRegimeOrb .ict-ball').getBoundingClientRect(),d=document.querySelector('#ictOrb .ict-drawer').getBoundingClientRect();return {ax:a.x,ay:a.y,bx:b.x,by:b.y,dh:d.height,dy:d.y,ab:a.bottom,parent:document.querySelector('#ictChartBots').parentElement.id,chartTop:document.querySelector('#cw').getBoundingClientRect().top}}")
+  assert pos['parent']=='cw' and abs(pos['ay']-pos['chartTop'])<5 and abs(pos['ay']-pos['by'])<2 and pos['bx']>pos['ax'] and pos['dy']>=pos['ab'] and pos['dh']>60,pos
 
   page.evaluate("()=>document.querySelector('#ictChartSettings').click()")
   assert page.locator('#ictSettingsCard #ictStart').count()==1
