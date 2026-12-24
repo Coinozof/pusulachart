@@ -7029,6 +7029,13 @@ html[data-pc-menu-design] :is(.pop,.draw-flyout,.alert-pop,.indicator-style-popo
  --pm-button:var(--pc-ui-control-material)!important;
 }
 /* Menus and panel headers are readable even when the chart underneath uses a different tone. */
+/* Keep glass chrome translucent, but give opened forms a legible backing even
+   when a white chart sits behind a dark glass theme (and vice versa). */
+html[data-pc-liquid] :is(dialog,.modal,.pop,.ctx-menu,.draw-flyout,.alert-pop,.indicator-style-popover,#pcMobSheet,#rightPanel,#dock .dockbody) {
+ background:linear-gradient(145deg,color-mix(in srgb,var(--pc-ui-panel2) 96%,transparent),color-mix(in srgb,var(--pc-ui-panel) 96%,transparent))!important;
+ color:var(--pc-ui-fg);
+}
+
 html[data-pc-menu-design]:not([data-pc-liquid]):not([data-pc-finish]) :is(dialog,.modal,.pop,.ctx-menu,.draw-flyout,.alert-pop,.indicator-style-popover,#pcMobSheet,#rightPanel,#dock .dockbody) {
  background:var(--pc-ui-panel-material);color:var(--pc-ui-fg);
 }

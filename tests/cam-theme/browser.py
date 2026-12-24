@@ -211,6 +211,12 @@ def check_all_palette_contrast(browser,width):
     assert page.locator('#chartSetModal').evaluate("e=>getComputedStyle(e).colorScheme")=='light'
     page.evaluate("applyTheme('neo-black',false);renderChartSetModal()")
     assert page.locator('#chartSetModal').evaluate("e=>getComputedStyle(e).colorScheme")=='dark'
+    page.evaluate("document.querySelector('#chartSetTabs [data-cstab=themes]').click()")
+    page.locator('[data-studio-color=outer]').fill('#f2e9dd')
+    page.locator('[data-studio-color=text]').fill('#ffffff')
+    page.locator('[data-studio-color=button]').fill('#1e2832')
+    custom=page.evaluate("()=>{const r=getComputedStyle(document.documentElement);return {fg:r.getPropertyValue('--fg').trim(),button:r.getPropertyValue('--button-ink').trim(),tone:document.documentElement.dataset.tone}}")
+    assert custom['tone']=='light' and custom['fg'].lower()!='#ffffff' and custom['button'].lower() in ('#ffffff','#f3f4f6'),custom
     page.close()
     print(f'PASS all 30 theme menus, header/footer, labels, fields, selected controls and radar contrast {width}px',flush=True)
 
