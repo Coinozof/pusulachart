@@ -186,7 +186,7 @@ def check_all_palette_contrast(browser,width):
       openChartSetModal('themes');
       const ids=[...new Set([...document.querySelectorAll('#chartSetBody [data-theme-pick]')].map(e=>e.dataset.themePick))].filter(id=>id!=='auto'&&!id.startsWith('custom_'));
       for(const id of ids) {
-        openChartSetModal('themes');document.querySelector('#chartSetBody [data-theme-pick=+id+]').click();openChartSetModal('symbol');const t={id};seen.push(id);
+        openChartSetModal('themes');[...document.querySelectorAll('#chartSetBody [data-theme-pick]')].find(e=>e.dataset.themePick===id).click();openChartSetModal('symbol');const t={id};seen.push(id);
         const dialog=document.querySelector('#chartSetModal'),hdr=dialog.querySelector('.cs-hdr'),ftr=dialog.querySelector('.cs-ftr'),row=dialog.querySelector('.cs-row'),label=dialog.querySelector('.cs-sec'),sel=dialog.querySelector('#chartSetBody select'),active=dialog.querySelector('#chartSetTabs button.on'), save=dialog.querySelector('#chartSetDone');
         const panel=css(root,'--pc-ui-panel'),panel2=css(root,'--pc-ui-panel2');
         check(t.id,'modal labels',css(row,'color'),panel);
