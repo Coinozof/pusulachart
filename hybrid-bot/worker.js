@@ -1,6 +1,6 @@
 /* Generated from the independent paper source modules. No trading or network side effects. */
 'use strict';
-importScripts('../ict-model.js?v=20261225yanstd1','../ict-portfolio.js?v=20261225yanstd1');
+importScripts('../sniper-model.js?v=20261225sniper1','../ict-model.js?v=20261225sniper1','../ict-portfolio.js?v=20261225yanstd1');
 const modules={"alfa-candidates.js":function(module,exports,require){
 'use strict';
 // Extracted from production 7f68ad68088e6f0bf91e898749b150941d9a216a, candidate-only research.
