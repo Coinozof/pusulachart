@@ -1,9 +1,9 @@
-'use strict';const A=require('./adapter.cjs'),E=require('./engine.cjs'),H=3600000;
+'use strict';const A=require('./adapter.cjs'),E=require('./engine.cjs'),I=require('../ict-model.js'),H=3600000;
 // Captured plans are fixed before the next complete UTC candle opens. No backfill.
 function init(now){if(!Number.isFinite(now))throw Error('invalid clock');const start=Math.ceil(now/H)*H;return {version:1,start,lastBoundary:null,candidates:[],inactive:[],checkpoint:null,paused:false};}
 function paused(s){return {...s,paused:true};}
 function digest(r){return JSON.stringify([r.final,r.maxDd,r.entries,r.ledger,r.openPositions,r.pendingOrders]);}
-function freeze(p,at,observedAt){if(observedAt<at||observedAt>=at+H)throw Error('Capture missed its execution hour');return p.candidates.filter(c=>c.decisionAt===at&&c.signalAt<=at&&(c.engine!=='ICT'||c.expiry>at+H)).map(c=>({...c,originalDecisionAt:at,decisionAt:at+H,observedAt,pulseSnapshot:p.context(c.symbol,at)}));}
+function freeze(p,at,observedAt){if(observedAt<at||observedAt>=at+H)throw Error('Capture missed its execution hour');return p.candidates.filter(c=>c.decisionAt===at&&c.signalAt<=at&&(c.engine!=='ICT'||c.expiry>at+H)&&(!c.ynSpread||I.spreadAllowed(p.spreadQuotes?.[c.symbol],observedAt,c.ynAtr))).map(c=>({...c,originalDecisionAt:at,decisionAt:at+H,observedAt,pulseSnapshot:p.context(c.symbol,at)}));}
 function runPrepared(p,state,boundary,now,config){if(!state||state.version!==1||!Number.isSafeInteger(state.start)||state.start%H||!Number.isSafeInteger(boundary)||boundary%H||boundary<state.start||now<boundary||now>=boundary+H)throw Error('Forward clock/state invalid');
  if(state.lastBoundary!=null&&boundary<=state.lastBoundary)throw Error('Already processed or stale boundary');
  let s=JSON.parse(JSON.stringify(state));const previous=s.lastBoundary??s.start;
