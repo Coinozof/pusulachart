@@ -25,6 +25,19 @@ with sync_playwright() as p:
     control=page.locator('#'+pref+'Mq'+name)
     expect(control).to_be_visible();expect(control).not_to_be_checked()
    expect(page.locator('#'+pref+'MqZone')).to_have_value('normal')
+   for name in ('Adr','Week'):
+    control=page.locator('#'+pref+'Kl'+name)
+    expect(control).to_be_visible();expect(control).not_to_be_checked()
+   page.locator('#'+pref+'KlAdr').check()
+   if pref=='ictRegime':
+    ipda=page.locator('#ictRegimeKlIpda')
+    expect(ipda).to_be_disabled();expect(ipda).not_to_be_checked()
+    page.locator('#ictRegimeRegimeHorizon').select_option('2')
+    expect(ipda).to_be_enabled();ipda.check()
+    page.locator('#ictRegimeRegimeHorizon').select_option('6')
+    expect(ipda).to_be_disabled()
+   else:expect(page.locator('#ictKlIpda')).to_have_count(0)
+
    page.locator('#'+pref+'MqZone').select_option('BPR')
    page.locator('#'+pref+'MqPo3').check()
    expect(page.locator('#'+pref+'SnapshotJSON')).to_be_visible()
@@ -48,9 +61,16 @@ with sync_playwright() as p:
    expect(page.locator('#'+pref+'MqPo3')).to_be_checked()
    expect(page.locator('#'+pref+'MqSwingSmt')).not_to_be_checked()
    expect(page.locator('#'+pref+'MqZone')).to_have_value('BPR')
+   expect(page.locator('#'+pref+'KlAdr')).to_be_checked()
+   expect(page.locator('#'+pref+'KlWeek')).not_to_be_checked()
+   if pref=='ictRegime':
+    expect(page.locator('#ictRegimeKlIpda')).to_be_disabled()
+    expect(page.locator('#ictRegimeKlIpda')).to_be_checked()
+
    if pref=='ictRegime':expect(page.locator('#ictRegimeRegimeHorizon')).to_have_value('6')
    else:expect(page.locator('#ictTf')).to_have_value('6h')
    btn.click()
   print('PASS independent ICT SMC settings, defaults, 6h and persistence',width,flush=True)
   page.close()
  b.close()
+
