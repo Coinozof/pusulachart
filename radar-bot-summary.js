@@ -1,7 +1,7 @@
 /* Read-only summaries: never initiate a quote request, trade, or scan. */
 (function(root){
 'use strict';
-const keys=['avwap','czf','alfa','ict','ict-regime'];
+const keys=['avwap','czf','alfa','ict'];
 const tags={'AVWAP-3X':'avwap','AVWAP-3XG':'avwap','CZF MTF':'czf','ALFA BOT':'alfa'};
 const isFiniteNumber=x=>typeof x==='number'&&Number.isFinite(x);
 const empty=()=>({open:0,closed:0,long:0,short:0,pnl:0,closedPnl:0,known:true});
@@ -39,8 +39,7 @@ const icons={
  avwap:'<path d="M3 17 9 11 13 14 21 5M3 12 9 7 13 10 20 3M3 22 9 16 13 19 21 10"/>',
  czf:'<path d="M3 7h18M3 12h18M3 17h18"/><circle cx="8" cy="7" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="17" r="2"/>',
  alfa:'<path d="m12 3 8 18h-4l-4-10-4 10H4L12 3Z"/><path d="M8 16h8"/>',
- ict:'<path d="M3 18h18M6 14V5m6 12V8m6 6V4M4 9h4m2 3h4m2-5h4"/>',
- 'ict-regime':'<path d="M3 16 8 9l4 4 4-7 5 4M3 21h18"/><path d="M17 3h4v4"/>'
+ ict:'<path d="M3 18h18M6 14V5m6 12V8m6 6V4M4 9h4m2 3h4m2-5h4"/>'
 };
 const cells=new Map(),summary=new Map(),phase=new Map();
 function draw(k){

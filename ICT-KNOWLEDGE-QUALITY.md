@@ -39,3 +39,6 @@ Kaynak: [SrsBlack/ict-knowledge-library](https://github.com/SrsBlack/ict-knowled
 ## Karar
 
 ADR birleşik Rejim performansını iki dönemde artırdı; bağımsız 6s zararını azalttı. Haftalık açılış birleşikte 2023–24 artıya geçti, yakın dönem neti düştü ancak DD ciddi azaldı; bağımsız 4s iki dönemde daha iyi. IPDA 2s Rejim netini iki dönemde artırdı, yakın dönemde DD biraz arttı; diğer zamanlarda ve bağımsız botta karışık/zayıf, bu nedenle sadece Rejim 2s. Her seçenek araştırma ayarıdır, diğer zamanlarda ve birleşimlerde kârlılık iddiası yok. Bütün seçenekler kapalıyken mevcut motor aynı; yeni ağ isteği veya emir gönderimi yok.
+
+## Tek ICT kartı
+25 Aralık: Ayrı eski rejim kartı ve çalışma örneği kaldırıldı. Tek ICT kartında bağımsız sabit tutar, seçili model ortak kasa (1/2/4/6 saat), otomatik BTC rejimi ortak kasa (2/4/6 saat) seçilir. Ortak kasa aynı anda en fazla 3 pozisyon ve 1x nominal; kısmi TP bağımsız modda. Otomatik mod eski 48 saat çıkışı ve BTC 30 günlük rejim kurallarını korur. IPDA yalnız otomatik 2s. Mevcut ayarlar ve geçmiş kayıtlar silinmez, eski ayrı çalışma otomatik başlatılmaz.

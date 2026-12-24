@@ -89,14 +89,14 @@ def check(browser,width):
     for sel in ('#dock.scan-open .dockbody','#marketScanner','#scanProWrap','#scBotRows'):
       assert page.locator(sel).evaluate(ALPHA)==0,sel
     assert_button_same(page,'#scBotRows .radar-bot[data-radar-bot]')
-    for key,button_id,panel_id in [('alfa','scAlfaBotBtn','scAlfaBotPanel'),('ict','scIctBotBtn','scIctBotPanel'),('ict-regime','scIctRegimeBotBtn','scIctRegimeBotPanel')]:
+    for key,button_id,panel_id in [('alfa','scAlfaBotBtn','scAlfaBotPanel'),('ict','scIctBotBtn','scIctBotPanel')]:
       card=page.locator('[data-research-bot="'+key+'"]');btn=card.locator('#'+button_id);panel=card.locator('#'+panel_id)
       expect(card).to_have_count(1);expect(panel).to_have_count(1);expect(panel).not_to_be_visible();expect(btn).to_have_attribute('aria-expanded','false')
       btn.scroll_into_view_if_needed();btn.click();expect(panel).to_be_visible();expect(btn).to_have_attribute('aria-expanded','true')
-      for other in ('alfa','ict','ict-regime'):
+      for other in ('alfa','ict'):
         if other!=key:expect(page.locator('[data-research-bot="'+other+'"] .research-bot-settings')).to_have_attribute('aria-expanded','false')
       btn.click();expect(panel).not_to_be_visible();expect(btn).to_have_attribute('aria-expanded','false')
-    print(f'PASS {width}px clear drawing material / floating tools / Radar backgrounds and 3 independent in-place bot cards',flush=True)
+    print(f'PASS {width}px clear drawing material / floating tools / Radar backgrounds and 2 independent in-place bot cards',flush=True)
     page.close()
 if __name__=='__main__':
     with sync_playwright() as p:
