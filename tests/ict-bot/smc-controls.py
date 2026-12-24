@@ -13,6 +13,8 @@ with sync_playwright() as p:
    btn=page.locator('#sc'+pref[0].upper()+pref[1:]+'BotBtn')
    panel=page.locator('#sc'+pref[0].upper()+pref[1:]+'BotPanel')
    if not panel.is_visible():btn.click()
+   detail=page.locator('#'+pref+'Advanced')
+   if detail.get_attribute('open') is None:detail.locator('summary').click()
    for name in ('Clusters','Structure','Sessions','Quality'):
     control=page.locator('#'+pref+'Smc'+name)
     expect(control).to_be_visible();expect(control).not_to_be_checked()
@@ -37,6 +39,8 @@ with sync_playwright() as p:
    btn=page.locator('#sc'+pref[0].upper()+pref[1:]+'BotBtn')
    panel=page.locator('#sc'+pref[0].upper()+pref[1:]+'BotPanel')
    if not panel.is_visible():btn.click()
+   detail=page.locator('#'+pref+'Advanced')
+   if detail.get_attribute('open') is None:detail.locator('summary').click()
    expect(page.locator('#'+pref+'SmcSessions')).to_be_checked()
    expect(page.locator('#'+pref+'SmcQuality')).not_to_be_checked()
    expect(page.locator('#'+pref+'HtfCisd')).to_be_checked()
