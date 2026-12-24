@@ -20,7 +20,8 @@ with sync_playwright() as p:
    if pref=='ictRegime':page.locator('#ictRegimeRegimeHorizon').select_option('6')
    else:page.locator('#ictTf').select_option('6h')
    btn.click()
-  page.reload();page.locator('#pcMobRadarBtn' if width<768 else '#workspaceRail [data-dock=scan]').click()
+  page.reload();page.wait_for_function('!!document.querySelector("#ictSmcSessions")')
+  if not page.locator('#scIctBotBtn').is_visible():page.locator('#pcMobRadarBtn' if width<768 else '#workspaceRail [data-dock=scan]').click()
   for pref in ('ict','ictRegime'):
    btn=page.locator('#sc'+pref[0].upper()+pref[1:]+'BotBtn')
    panel=page.locator('#sc'+pref[0].upper()+pref[1:]+'BotPanel')
