@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612242234">
+<meta name="pusula-release" content="202612242305">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -6028,6 +6028,8 @@ html[data-pc-menu-design] :is(#rightPanel:not(.hidden),#dock:not(.collapsed) .do
 html[data-pc-menu-design] :is(#chartSetTabs,.mobile-bottom-head,.cs-hdr,.dock-tabbar) {transition:background-color .18s ease}
 html[data-pc-menu-design] :is(.mobile-bottom-sheet,dialog)::backdrop {background:#080f1a80}
 @keyframes pc-menu-across{from{translate:-7px 0;opacity:.48}to{translate:0 0;opacity:1}}
+/* Keep the edge-clamped watchlist news card inside the narrow viewport during its opening animation. */
+html[data-pc-menu-design] #wlDD[data-watch-card="pairnews"]:not(.hidden){animation-name:pc-panel-fade;}
 @keyframes pc-menu-in{from{scale:.986;opacity:.48}to{scale:1;opacity:1}}
 @keyframes pc-menu-up{from{translate:0 11px;opacity:.48}to{translate:0 0;opacity:1}}
 @keyframes pc-panel-fade{from{opacity:.60}to{opacity:1}}
@@ -7181,6 +7183,26 @@ html #mobileNewsCalendar [data-news-pane=news] #newsList>a .mono {color:var(--pc
 html #mobileNewsCalendar [data-news-pane=news] #newsList>a :is(.row)>span:first-child {background:var(--pc-ui-panel2)!important;color:var(--pc-ui-fg)!important}
 html :is(#card-order .ord-seg .buy-on,#pcMobTradeDrawer .mtd-side .buy.on,#card-order .ord-submit,#pcMobTradeDrawer .mtd-submit) {color:var(--pc-ui-up-ink)}
 html :is(#card-order .ord-seg .sell-on,#pcMobTradeDrawer .mtd-side .sell.on) {color:var(--pc-ui-down-ink)}
+/* Trading journal and strategy report tables must never inherit a dark translucent backplane. */
+html #dock :is(.journal-table,.journal-table table,.journal-table tbody) {
+ background:var(--pc-ui-panel)!important;color:var(--pc-ui-fg)!important;border-color:var(--pc-ui-line)!important;
+}
+html #dock .journal-table tbody td {
+ background:var(--pc-ui-panel)!important;color:var(--pc-ui-fg)!important;border-color:var(--pc-ui-line)!important;
+}
+html #dock .journal-table tbody tr:hover td {background:var(--pc-ui-panel2)!important}
+html #dock .journal-table thead th {background:var(--pc-ui-panel2)!important;color:var(--pc-ui-muted)!important;border-color:var(--pc-ui-line)!important}
+html #dock .journal-table tbody td.up {color:var(--pc-ui-up-text)!important}
+html #dock .journal-table tbody td.down {color:var(--pc-ui-down-text)!important}
+html #dock .journal-table tbody td small {color:var(--pc-ui-muted)!important}
+html #dock .journal-table .j-sym-link {background:transparent!important;color:var(--pc-ui-fg)!important}
+html #dock .journal-table .j-sym-link:is(:hover,:focus-visible) {color:var(--pc-ui-accent-text)!important}
+html #dock .journal-table .sc-badge {background:var(--pc-ui-panel2)!important;color:var(--pc-ui-muted)!important;border-color:var(--pc-ui-line)!important}
+html #dock .journal-table .sc-badge:is(.ai-al,.al,.ai-aplus) {color:var(--pc-ui-up-text)!important}
+html #dock .journal-table .sc-badge:is(.ai-sat,.sat) {color:var(--pc-ui-down-text)!important}
+html #dock .journal-table .sc-badge.ai-veto {color:var(--pc-ui-warn-text)!important}
+html #dock .journal-table .sc-badge:is(.ai-rank,.j-tf-badge) {color:var(--pc-ui-accent-text)!important}
+html #dock .journal-table tr.j-closed-sep td {border-top:2px solid color-mix(in srgb,var(--pc-ui-accent) 48%,var(--pc-ui-line))!important}
 </style>
 
 <style id="pcMobileRadarSettingsHeight">
@@ -7332,19 +7354,54 @@ html[data-pc-neutral] #scanProWrap .research-bot-card {background:var(--neutral-
 html[data-pc-liquid] #rightPanel #sideWorkspace #scBotRows .research-bot-card {background:var(--pc-glass-card);border-color:var(--lens-edge)}
 </style>
 <style id="pcLegacyRadarCards">
-/* AVWAP and CZF use the same single-row heading and in-card disclosure as the
-   three research bots. No existing trading control or field is recreated. */
+/* Common bot card standard: title left, Settings right, in-card secondary actions. */
 html #scanProWrap #scBotRows .legacy-compact:not(.side-bot-open) .radar-bot-head{display:block!important;min-width:0;padding:8px 9px!important}
-html #scanProWrap #scBotRows .legacy-compact:not(.side-bot-open) .radar-bot-titleline{display:flex!important;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;grid-template:none!important}
-html #scanProWrap #scBotRows .legacy-compact:not(.side-bot-open) :is(.radar-bot-config,.radar-bot-tools,.radar-bot-action,.czf-actions-top,#scAvwapRadarStatus,.bot-chart-show),
-html #scanProWrap #scBotRows .legacy-compact:not(.side-bot-open)>:not(.radar-bot-head,.legacy-bot-explanation){display:none!important}
+html #scanProWrap #scBotRows .legacy-compact .radar-bot-titleline{display:flex!important;align-items:center;gap:6px;flex-wrap:nowrap;min-width:0;grid-template:none!important;grid-column:1/-1}
+html #scanProWrap #scBotRows .legacy-compact .radar-bot-titleline .radar-bot-name{flex:1 1 auto;min-width:0;white-space:normal;overflow-wrap:anywhere}
+html #scanProWrap #scBotRows .legacy-compact:not(.side-bot-open) :is(.radar-bot-config,.legacy-bot-detail-tools,.radar-bot-tools,.radar-bot-action,.czf-actions-top,#scAvwapRadarStatus,.bot-chart-show),
+html #scanProWrap #scBotRows .legacy-compact:not(.side-bot-open)>:not(.radar-bot-head){display:none!important}
 html #scanProWrap #scBotRows .legacy-compact :is(.legacy-overview-bridge,.legacy-unified-rules){display:none!important}
-html #scanProWrap #scBotRows .legacy-compact :is(.research-bot-settings,.legacy-bot-info){display:inline-flex!important;align-items:center;justify-content:center;gap:5px;flex:none;min-width:0;width:auto!important;height:auto!important;min-height:32px;padding:3px 9px;border-radius:9px;touch-action:manipulation}
+html #scanProWrap #scBotRows .legacy-compact :is(.research-bot-settings,.legacy-bot-info:not([hidden])){display:inline-flex!important;align-items:center;justify-content:center;gap:5px;flex:none;min-width:0;width:auto!important;height:auto!important;min-height:32px;padding:3px 9px;border-radius:9px;touch-action:manipulation}
+html #scanProWrap #scBotRows .legacy-compact .legacy-bot-info[hidden]{display:none!important}
+html #scanProWrap #scBotRows .legacy-compact .legacy-bot-detail-tools{display:flex;align-items:center;flex-wrap:wrap;min-width:0;gap:5px;grid-column:1/-1}
+html #scanProWrap #scBotRows .legacy-compact .legacy-bot-detail-tools .radar-bot-tools{display:flex;flex-wrap:wrap;margin-left:0}
 html #scanProWrap #scBotRows .legacy-compact-count{font-size:10px;color:var(--muted);white-space:nowrap}
 html #scanProWrap #scBotRows .legacy-compact .research-bot-settings svg{width:15px;height:15px;pointer-events:none;flex:none}
-html #scanProWrap #scBotRows .legacy-compact>.legacy-bot-explanation:not([hidden]){display:block!important;margin:0 8px 8px;padding:10px;white-space:normal;overflow-wrap:anywhere}
+html #scanProWrap #scBotRows .legacy-compact.side-bot-open>.legacy-bot-explanation:not([hidden]){display:block!important;margin:0 8px 8px;padding:10px;white-space:normal;overflow-wrap:anywhere}
 html #scanProWrap #scBotRows .legacy-compact>.legacy-bot-explanation[hidden]{display:none!important}
 html #scanProWrap #scBotRows .legacy-bot-explanation :is(small,p){display:block;margin:7px 0;line-height:1.45}
+</style>
+<style id="pcRadarBotSummary">
+html #scanProWrap #scBotRows .pc-summary-card .radar-bot-head{min-width:0}
+html #scanProWrap #scBotRows .pc-summary-card .radar-bot-titleline{display:flex!important;flex-wrap:nowrap!important;align-items:center;gap:6px;min-width:0}
+html #scanProWrap #scBotRows .pc-summary-card .radar-bot-titleline .radar-bot-emblem{display:grid!important;flex:none;width:26px;height:26px;border-radius:50%}
+html #scanProWrap #scBotRows .pc-summary-card .radar-bot-name{flex:1 1 auto;overflow-wrap:anywhere;min-width:0}
+html #scanProWrap #scBotRows .pc-summary-card .research-bot-settings{background:var(--pc-ui-control-material,var(--panel2))!important;color:var(--pc-ui-fg,var(--fg))!important;border:1px solid var(--pc-ui-line,var(--line))!important;box-shadow:none!important;flex:none}
+html #scanProWrap #scBotRows .pc-summary-card .research-bot-settings[aria-expanded=true]{border-color:var(--pc-ui-accent,var(--accent))!important}
+html #scanProWrap #scBotRows .pc-summary-card[data-radar-bot] .radar-bot-emblem{background:color-mix(in srgb,var(--up) 8%,var(--pc-ui-panel))!important;color:var(--pc-ui-up-text)!important}
+html #scanProWrap #scBotRows .pc-summary-card .radar-bot-titleline .pc-summary-old-state{display:none!important}
+html #scanProWrap #scBotRows .pc-summary-state{font-size:10px;color:var(--pc-ui-muted,var(--muted));background:var(--pc-ui-panel2,var(--panel2));padding:3px 6px;border-radius:999px;white-space:nowrap;flex:none}
+html #scanProWrap #scBotRows .pc-summary-state[data-phase=active]{color:var(--pc-ui-up-text,var(--up));background:color-mix(in srgb,var(--up) 12%,var(--pc-ui-panel))}
+html #scanProWrap #scBotRows .pc-summary-state[data-phase=draining]{color:var(--pc-ui-warn-text,var(--warn))}
+html #scanProWrap #scBotRows .pc-bot-summary{display:flex;align-items:center;flex-wrap:wrap;gap:4px 9px;grid-column:1/-1;min-width:0;margin-top:5px;color:var(--pc-ui-muted,var(--muted));font-size:10px;font-variant-numeric:tabular-nums;line-height:1.45}
+html #scanProWrap #scBotRows .pc-bot-summary span{white-space:nowrap}
+html #scanProWrap #scBotRows .pc-bot-summary b{color:var(--pc-ui-fg,var(--fg));font-weight:700}
+html #scanProWrap #scBotRows .pc-bot-summary :is(.pc-summary-long b,[data-tone=up]){color:var(--pc-ui-up-text,var(--up))}
+html #scanProWrap #scBotRows .pc-bot-summary :is(.pc-summary-short b,[data-tone=down]){color:var(--pc-ui-down-text,var(--down))}
+html #scanProWrap #scBotRows .pc-bot-summary[data-stale=true] .pc-summary-pnl:after{content:' · Son veri';color:var(--pc-ui-muted,var(--muted))}
+html #scanProWrap #scBotRows .pc-summary-card .legacy-compact-count{display:none!important}
+</style>
+<style id="pcMarketAnalysisPreview">
+#scAiStatusBar .pc-market-summary-head{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;flex-basis:100%;width:100%}
+#scAiStatusBar .pc-market-ai-icon{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;min-height:32px;padding:0;flex:none}
+#scAiStatusBar .pc-market-ai-icon svg{pointer-events:none}
+#pcMarketAnalysisTip{position:fixed;z-index:10060;pointer-events:none;background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:5px 9px;box-shadow:0 3px 12px #0003;font:11px var(--font);white-space:nowrap}
+#pcMarketAnalysisTip[hidden],#pcMarketAnalysisPanel[hidden]{display:none!important}
+#pcMarketAnalysisPanel{display:grid;gap:8px;min-width:0;max-width:100%;padding:10px}
+#pcMarketAnalysisPanel header,#pcMarketAnalysisPanel dl div{display:flex;justify-content:space-between;align-items:center;gap:6px}
+#pcMarketAnalysisPanel dl{margin:0;display:grid;gap:5px}
+#pcMarketAnalysisPanel dd{margin:0;text-align:right;overflow-wrap:anywhere;color:var(--fg)}
+#pcMarketAnalysisPanel .pc-market-analysis-note{margin:0;color:var(--muted);font-size:11px;line-height:1.45}
 </style>
 </head>
 <body>
@@ -7806,11 +7863,17 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                 <section id="scScanResults" aria-label="Koşul taramaları"><div id="scanAlarmsGrid" class="sc-alarms-grid"></div></section>
                 <div id="scAiStatusBar" class="sc-ai-status-bar">
                   <div class="sc-ai-pills radar-market-context" aria-label="Piyasa özeti">
-                    <strong>Piyasa özeti</strong>
+                    <div class="pc-market-summary-head"><strong>Piyasa özeti</strong><button type="button" id="pcMarketAnalysisBtn" class="sc-ai-perf-btn pc-market-ai-icon" aria-label="Genel Piyasa Analizi" aria-describedby="pcMarketAnalysisTip" aria-controls="pcMarketAnalysisPanel" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6L12 3z"/><path data-icon-accent d="M19 2v5m-2.5-2.5h5M5 16v5m-2.5-2.5h5"/></svg></button></div>
                     <span id="scBtcRegimePill" class="sc-ai-pill" title="Bitcoin fiyat değişimine göre yorum; duyarlılık endeksi değildir.">Bitcoin fiyat yönü: Veri bekleniyor</span>
                     <span id="scDerivFeedPill" class="sc-ai-pill ai" title="Sayı, Binance vadeli fonlama verisi alınan pariteleri gösterir; fonlama yüzdesi değildir. Açık pozisyon verisi parite bazında sorgulanır.">Vadeli veri: Bekleniyor</span>
                     <span id="scAiCalibPill" class="sc-ai-pill" title="AI tetikleme güven eşiği kalibrasyon ayarı">AI Eşik: Standart</span>
                   </div>
+                  <section id="pcMarketAnalysisPanel" class="radar-market-context pc-market-analysis-panel" hidden aria-label="Genel Piyasa Analizi">
+                    <header><strong>Genel Piyasa Analizi</strong><button type="button" class="sc-ai-perf-btn" id="pcMarketAnalysisClose" aria-label="Kapat">×</button></header>
+                    <p class="pc-market-analysis-note">Piyasa Nabzı Motoru · bağımsız gözlem. Canlı ortak veri bağlantısı henüz kurulmadı; mevcut piyasa verileri aşağıdadır.</p>
+                    <dl><div><dt>Bitcoin fiyat yönü</dt><dd id="pcMarketDirection">Veri bekleniyor</dd></div><div><dt>Vadeli veri kapsamı</dt><dd id="pcMarketCoverage">Veri bekleniyor</dd></div></dl>
+                    <p class="pc-market-analysis-note">Teknik botlara karar puanı aktarılmaz.</p>
+                  </section>
                   <div id="avwapPriceWatch" data-state="idle">
                     <strong>AVWAP-3XG fiyat takibi</strong>
                     <strong data-price-state role="status">Kontrol bekleniyor</strong>
@@ -12631,6 +12694,7 @@ function renderRadarOpenCounts() {
     counts.set(bot,(counts.get(bot)||0)+1);
   }
   window.pcRenderBotRows?.(rows);
+  window.pcRadarSummary?.setJournal(rows);
   for (const badge of radarOpenBadges) {
     const label=rows===null ? '—' : String(counts.get(badge.dataset.radarOpenCount)||0);
     if (badge.textContent!==label) {
@@ -12648,6 +12712,7 @@ function visibleBotTestRows() {
   for (const row of owned) byId.set(row.id,row);
   return [...byId.values()];
 }
+window.__pcRadarSummaryRows=visibleBotTestRows;
 window.addEventListener('pusula-cloud-test-journal',renderRadarOpenCounts);
 window.addEventListener('pusula-cloud-radar-reset',renderRadarOpenCounts);
 let onAlarmStateSaved = () => {}, onWorkspaceStateSaved = () => {};
@@ -43137,6 +43202,10 @@ export default {
       }
       const status=row.querySelector('.radar-bot-state');
       status.dataset.phase=busy || draining?'draining':running?'active':'idle';
+      const remotePhases=key==='AVWAP-3X'&&!desktop?[runtimeStates.desktop?.phase,runtimeStates.mobile?.phase]:[];
+      const summaryPhase=busy||draining?'draining':running||remotePhases.some(p=>p==='running'||p==='scanning')?'active':!desktop&&!mobile&&!remotePhases.includes('stopped')?'unknown':'idle';
+      row.dataset.pcSummaryPhase=summaryPhase;
+      window.pcRadarSummary?.setPhase(key==='AVWAP-3X'?'avwap':'czf',summaryPhase);
       if(key==='CZF MTF'){
         refreshCzfFavoriteTimes(row.querySelector('.radar-row-tf'));
         row._czfRefreshTimes?.();
@@ -43923,7 +43992,7 @@ export default {
       info.setAttribute('aria-expanded','false');info.setAttribute('aria-label',row.querySelector('.radar-bot-name').textContent+' açıklama');
       const explanation=document.createElement('div');
       explanation.className='legacy-bot-explanation radar-backtest-panel';explanation.hidden=true;explanation.id='legacyBotInfo-'+(key==='CZF MTF'?'czf':'avwap');
-      info.setAttribute('aria-controls',explanation.id);gear.after(info);
+      info.setAttribute('aria-controls',explanation.id);
       const heading=document.createElement('strong');heading.textContent=row.querySelector('.radar-bot-name').textContent+' · Çalışma mantığı';explanation.append(heading);
       const ruleBox=key==='CZF MTF'?row.querySelector('#czfMtfRules'):null, ruleButton=row.querySelector('.radar-bot-rules-btn');
       // Move only static help copy, not fieldsets, inputs, dynamic source hints or status output.
@@ -43940,8 +44009,14 @@ export default {
       legacyToggle?.classList.add('legacy-overview-bridge');
       legacyToggle?.addEventListener('click',()=>{row.dataset.legacyOverview=String(row.classList.contains('side-bot-open'));});
       const count=row.querySelector('[data-radar-open-count]');if(count){const badge=document.createElement('span');badge.className='legacy-compact-count';badge.append(count,document.createTextNode(' açık'));title.insertBefore(badge,gear);const old=row.querySelector('.radar-bot-count');if(old)old.replaceChildren();}
+      // Keep the collapsed title strictly name + settings. Move, never clone, existing controls.
+      const detailTools=document.createElement('div');detailTools.className='legacy-bot-detail-tools';
+      for(const child of [...title.children])if(child!==gear&&!child.classList.contains('radar-bot-name'))detailTools.append(child);
+      detailTools.append(info);title.after(detailTools);
       const sync=()=>{
         const open=!panel.hidden;
+        info.hidden=!open;
+        if(!open){explanation.hidden=true;info.setAttribute('aria-expanded','false');}
         row.classList.toggle('side-bot-open',open||row.dataset.legacyOverview==='true');
         gear.setAttribute('aria-expanded',String(open));legacyToggle?.setAttribute('aria-expanded',String(row.classList.contains('side-bot-open')));
         if(ruleBox&&ruleButton&&ruleBox.hidden===open)ruleButton.click();
@@ -43951,6 +44026,28 @@ export default {
       sync();
     }
   }
+  // Preview entry point for independent Market Pulse; no data fetch or bot side effects.
+  function initMarketAnalysisIcon(){
+    const icon=$('#pcMarketAnalysisBtn'),panel=$('#pcMarketAnalysisPanel'),close=$('#pcMarketAnalysisClose');
+    if(!icon||!panel||!close)return;
+    const tip=document.createElement('span');tip.id='pcMarketAnalysisTip';tip.setAttribute('role','tooltip');tip.textContent='Genel Piyasa Analizi';tip.hidden=true;document.body.append(tip);
+    const hideTip=()=>{tip.hidden=true;};
+    const showTip=e=>{
+      if(e.pointerType==='touch')return;
+      const r=icon.getBoundingClientRect(),x=e.clientX??(r.left+r.width/2),y=e.clientY??r.top;
+      tip.hidden=false;
+      tip.style.left=Math.max(6,Math.min(innerWidth-tip.offsetWidth-6,x-tip.offsetWidth/2))+'px';
+      tip.style.top=Math.max(4,y-tip.offsetHeight-10)+'px';
+    };
+    const sync=()=>{if(panel.hidden)return;$('#pcMarketDirection').textContent=$('#scBtcRegimePill')?.textContent||'Veri bekleniyor';$('#pcMarketCoverage').textContent=$('#scDerivFeedPill')?.textContent||'Veri bekleniyor';};
+    const setOpen=open=>{panel.hidden=!open;icon.setAttribute('aria-expanded',String(open));hideTip();if(open)sync();};
+    icon.addEventListener('pointerenter',showTip);icon.addEventListener('pointermove',showTip);icon.addEventListener('pointerleave',hideTip);
+    icon.addEventListener('focus',showTip);icon.addEventListener('blur',hideTip);icon.addEventListener('click',()=>setOpen(panel.hidden));
+    close.addEventListener('click',()=>{setOpen(false);icon.focus({preventScroll:true});});
+    panel.addEventListener('keydown',e=>{if(e.key==='Escape'){setOpen(false);icon.focus({preventScroll:true});}});
+    for(const id of ['scBtcRegimePill','scDerivFeedPill']){const n=$('#'+id);if(n)new MutationObserver(sync).observe(n,{childList:true,characterData:true,subtree:true});}
+  }
+  initMarketAnalysisIcon();
   initRadarBotRows();
   standardizeLegacyRadarCards();
   initResearchRadarCards();
@@ -44890,11 +44987,6 @@ function captureDashboardClear(trades, unit, timezone, prefix='') {
     (tr.quote || (tr.sym+' birimi'))===unit && (!prefix || journalPeriodKey(tr.t,'day',timezone).startsWith(prefix)));
   journalClearScope={rows,shared:sharedJournalDashboard(),label:[$('#j-dash-source')?.selectedOptions[0]?.textContent,prefix,unit].filter(Boolean).join(' · ')};
 }
-let journalAnalyticsPayload=null;
-function journalAnalyticsMarkup(rows,unit,html,timezone){
-  journalAnalyticsPayload={kind:'performance',rows:rows.map(r=>({t:r.key??r.t,net:r.net??r.pnl})),unit,timezone};
-  return '<small class="pc-analytics-title">Kapanan işlemler · dönemsel ve birikimli K/Z</small><div id="pcJournalAnalytics" class="pc-analytics-chart" role="img" aria-label="Kapanan işlemlerin dönemsel ve birikimli kâr zararı"></div>'+html;
-}
 function renderJournalDashboard(trades, sharedTimezone) {
   const calendar=journalLayout==='calendar';
   const period=$('#j-period').value || 'month';
@@ -44914,7 +45006,7 @@ function renderJournalDashboard(trades, sharedTimezone) {
   const visible=periods.filter(row=>row.unit===unit);
   if (!calendar) {
     captureDashboardClear(trades,unit,tz);
-    return journalAnalyticsMarkup(visible,unit,journalPeriodTable(visible,period),tz);
+    return journalPeriodTable(visible,period);
   }
 
   const today=journalPeriodKey(Date.now(),'day',tz), currentMonth=today.slice(0,7), currentYear=today.slice(0,4);
@@ -44927,7 +45019,7 @@ function renderJournalDashboard(trades, sharedTimezone) {
     setJournalOptions('#j-year',years,displayYear);
     const monthly=visible.filter(row=>row.key.startsWith(displayYear+'-'));
     captureDashboardClear(trades,unit,tz,displayYear);
-    return journalAnalyticsMarkup(monthly,unit,journalMonthGrid(monthly,displayYear,currentMonth,unit),tz);
+    return journalMonthGrid(monthly,displayYear,currentMonth,unit);
   }
 
   const monthsWithData=[...new Set(periods.map(row=>row.key.slice(0,7)))];
@@ -44938,7 +45030,7 @@ function renderJournalDashboard(trades, sharedTimezone) {
   setJournalOptions('#j-month',months,displayMonth);
   const daily=visible.filter(row=>row.key.startsWith(displayMonth));
   captureDashboardClear(trades,unit,tz,displayMonth);
-  return journalAnalyticsMarkup(daily,unit,journalCalendar(daily,displayMonth,today,unit,period),tz);
+  return journalCalendar(daily,displayMonth,today,unit,period);
 }
 
 const journalTestFilters={scan:'',sym:'',side:'',status:'',device:''};
@@ -44992,7 +45084,7 @@ function renderJournalRows(trades, filterOpts=null) {
     else if (seenOpen && !markedClosedSep) { markedClosedSep=true; rowCls=' class="j-closed-sep"'; }
     const tfLabel = trade.tf ? String(trade.tf) : '—';
     const tfCellHtml = trade.tf
-      ? `<span class="sc-badge" style="background:rgba(59,130,246,.14);color:var(--accent);border:1px solid rgba(59,130,246,.32);font-family:var(--mono);font-weight:700" title="İşlemin açıldığı zaman dilimi: ${esc(tfLabel)}">${esc(tfLabel)}</span>`
+      ? `<span class="sc-badge j-tf-badge" style="font-family:var(--mono);font-weight:700" title="İşlemin açıldığı zaman dilimi: ${esc(tfLabel)}">${esc(tfLabel)}</span>`
       : '—';
     return `<tr${rowCls}><td><span class="sc-badge ${isAiSim?'ai-al':'neu'}" title="İşlemi açan bot / tarama">${esc(scanShort)}${isAiSim && journalBotTag(trade.botTag)==='AVWAP-3XG' ? ' · '+esc(botTestDeviceName(trade)) : ''}</span></td>
       <td><button type="button" class="j-sym-link" data-jsym="${esc(trade.sym)}" data-jtf="${esc(trade.tf || '')}" title="Üstteki grafikte aç">${esc(trade.sym)}</button>${buyTag}${tp1Tag}</td>
@@ -45033,17 +45125,13 @@ const journalBacktestReport={catalog:null,id:'',record:null,pending:false,read:n
 
 let activeJournalDayPop=null, activeJournalDayCell=null;
 function writeJournalHtml(html, force=false) {
-  if (journalRenderedHtml===html) {
-    const chart=$('#pcJournalAnalytics');if(chart&&journalAnalyticsPayload)window.PusulaAnalytics?.mount(chart,journalAnalyticsPayload);
-    return;
-  }
+  if (journalRenderedHtml===html) return;
   const out=$('#j-list');
   if (!force && document.activeElement && out.contains(document.activeElement) && document.activeElement.classList.contains('j-th-flt')) return;
   const scroll=out.firstElementChild?.scrollLeft || 0;
   out.innerHTML=html;
   if (out.firstElementChild) out.firstElementChild.scrollLeft=scroll;
   journalRenderedHtml=html;
-  const chart=$('#pcJournalAnalytics');if(chart&&journalAnalyticsPayload)window.PusulaAnalytics?.mount(chart,journalAnalyticsPayload);
 }
 function renderJournalBacktests() {
   const archive=journalBacktestReport, picker=$('#j-bt-run');
@@ -45276,11 +45364,7 @@ function renderJournal() {
     const filterOpts={ scans: allScans, syms: allSyms, sides: allSides, statuses: allStatuses, keepHeader: aiRows.length > 0 || allScans.length > 0 };
     journalDisplayedTestRows=filteredRows;
     journalClearScope={rows:filteredRows,shared:false,label:'Test Et · Ekrandaki filtre'};
-    const closed=filteredRows.filter(r=>r.status==='closed'&&Number.isFinite(r.pnl)&&Number.isFinite(r.t));
-    const units=[...new Set(closed.map(r=>r.quote||r.sym+' birimi'))];
-    const perfUnit=units.includes('USD')?'USD':units.includes('USDT')?'USDT':units.length===1?units[0]:'';
-    const reportHtml=renderJournalRows(filteredRows,filterOpts);
-    writeJournalHtml(perfUnit?journalAnalyticsMarkup(journalTotals(closed,'day',state.set.tz).filter(r=>r.unit===perfUnit),perfUnit,reportHtml,state.set.tz):reportHtml);
+    writeJournalHtml(renderJournalRows(filteredRows,filterOpts));
     return;
   }
   if (sharedJournalDashboard()) {
@@ -53591,6 +53675,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const badge = $('scAlfaBotBadge');
     const statePill = $('scAlfaStatePill');
     const mainBtn = $('scAlfaBotBtn');
+    window.pcRadarSummary?.setPhase('alfa',state.running?'active':'idle');
     if (state.running) {
       if (badge) badge.textContent = totalOpen > 0 ? `${totalOpen} Açık · ${snaps.length}P` : `${snaps.length || pairs.length} Parite`;
       if (statePill) { statePill.textContent = state.scanning ? 'Taranıyor...' : 'Çalışıyor'; statePill.className = 'alfa-pill run'; }
@@ -54339,10 +54424,11 @@ document.addEventListener('DOMContentLoaded', () => {
 })();
 </script>
 
+<script src="radar-bot-summary.js?v=20261224summary1"></script>
 <script src="ict-model.js?v=20261224mq1"></script>
 <script src="ict-regime.js?v=20261224mq1"></script>
-<script src="ict-panel.js?v=20261224mq1"></script>
-<script src="bot-chart-tools.js?v=20261224chart1"></script>
+<script src="ict-panel.js?v=20261224mqsummary1"></script>
+<script src="bot-chart-tools.js?v=20261224card2"></script>
 <script id="pcChartGroupCollector">
 (()=>{
  function boot(){

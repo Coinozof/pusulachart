@@ -697,11 +697,14 @@ def mobile_radar_open_counts(browser, devices):
     with phone.expect_navigation(wait_until="domcontentloaded"):
         phone.tap("[data-account-form=login] button[type=submit]")
     phone.wait_for_function("accountWorkspace.active() && PusulaAccountWorkspace.readTestJournal() !== null")
-    if not phone.locator("#scAvwap3xPerfCnt").is_visible():
+    avwap_gear=phone.locator('[data-radar-bot="AVWAP-3X"] .radar-gear')
+    if not avwap_gear.is_visible():
         phone.tap("#pcMobRadarBtn")
-    phone.locator("#scAvwap3xPerfCnt").scroll_into_view_if_needed()
-    expect(phone.locator("#scAvwap3xPerfCnt")).to_be_in_viewport()
-    phone.tap("#scAvwap3xPerfBtn")
+    avwap_gear.scroll_into_view_if_needed()
+    expect(avwap_gear).to_be_in_viewport()
+    expect(phone.locator("#scAvwap3xPerfCnt")).not_to_be_visible()
+    avwap_gear.tap()
+    expect(phone.locator("#scAvwap3xPerfCnt")).to_be_visible()
     expect(phone.locator("#scAvwap3xgLeverage")).to_have_value("6")
     expect(phone.locator("#scAvwap3xgBalance")).to_have_value("1000")
     expect(phone.locator("#scAvwap3xgScoreFloor")).to_have_count(0)
@@ -711,7 +714,8 @@ def mobile_radar_open_counts(browser, devices):
     expect(phone.locator("#scAvwap3xgMargin")).to_have_value("25")
     expect(phone.locator("#scAvwap3xgMaxOpen")).to_have_value("9")
     expect(phone.locator("#scAvwap3xgMaxScan")).to_have_value("4")
-    phone.tap("#scAvwap3xPerfBtn")
+    avwap_gear.tap()
+    expect(phone.locator("#scAvwap3xPerfCnt")).not_to_be_visible()
     expect(phone.locator("#marketScanner #accountBotPanel, #marketScanner [data-bot-refresh]")).to_have_count(0)
     for page in (desktop, phone):
         expect(page.locator("[data-radar-open-count]")).to_have_text(["2","1"])
@@ -2157,7 +2161,7 @@ def radar_stop_and_clear_safety(browser):
     expect(mtf.locator(".radar-bot-action")).to_have_count(5)
     assert mtf.locator(".czf-actions-top .radar-bot-action").evaluate_all("(els)=>els.map(el=>['backtest','kur','stop','export','clear'].find(x=>el.classList.contains('radar-bot-'+x)))")==["backtest","kur","stop","export","clear"]
     expect(mtf.locator('.radar-bot-rules-btn')).to_be_hidden()
-    expect(mtf.locator('.legacy-bot-info')).to_be_visible()
+    expect(mtf.locator('.legacy-bot-info')).to_be_hidden()
     assert mtf.locator(".czf-actions-top .radar-bot-backtest").bounding_box()["height"]<38
     expect(mtf.locator(".radar-row-ex")).to_have_value("bnf")
     expect(mtf.locator(".radar-row-tf")).to_have_value("4h")
@@ -2186,6 +2190,8 @@ def radar_stop_and_clear_safety(browser):
     mtf.locator("#czfMtfRuleQuality").select_option("75")
     expect(mtf.locator("[data-czf-score-max]")).to_have_text("Açık ölçütlerle puan tavanı: %75")
     mtf.locator(".radar-gear").click()
+    mtf.locator(".radar-gear").click()
+    expect(mtf.locator(".legacy-bot-info")).to_be_visible()
     bell=mtf.get_by_role("button",name="CZF MTF Bildirimleri")
     bell.click()
     expect(mtf.locator("#czfMtfAlerts")).to_be_visible()
@@ -2198,6 +2204,8 @@ def radar_stop_and_clear_safety(browser):
     expect(mtf.locator('#czfMtfAlerts [name="entry"]')).to_be_checked()
     expect(mtf.locator('#czfMtfAlerts [name="exit"]')).to_be_checked()
     bell.click()
+    mtf.locator(".radar-gear").click()
+    expect(mtf.locator(".legacy-bot-info")).to_be_hidden()
     mtf.locator(".radar-czf-pair").fill("btc")
     expect(mtf.locator(".radar-czf-suggestions button")).to_have_count(5)
     expect(mtf.locator(".radar-czf-suggestions button").first).to_have_text("BTCUSDT")

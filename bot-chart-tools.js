@@ -36,7 +36,7 @@ function proxyAction(parent,original,name){
 }
 function mount(key,label,short){
  const root=source(key),row=q('#ictChartBots'),cw=q('#cw');if(!root||!row||!cw)return;
- const host=key==='alfa'?q('.alfa-actions',root):q('.radar-bot-titleline',root);
+ const host=key==='alfa'?q('.alfa-actions',root):(q('.legacy-bot-detail-tools',root)||q('.radar-bot-titleline',root));
  const show=btn(label+' grafikte göster','Grafikte göster');show.className='sc-ai-perf-btn bot-chart-show';show.dataset.chartBot=key;host.append(show);
  const setup=prefs[key]||{attached:false,visible:true};prefs[key]=setup;
  const orb=document.createElement('div');orb.className='ict-orb';orb.id='chartBotOrb-'+key;orb.dataset.chartBot=key;
