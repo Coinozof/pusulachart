@@ -72,5 +72,5 @@ function mount(){
 }
 const api={journalSummaries,ictSummary,mount,setPhase,setJournal,setICT,setStale:k=>{const s=summary.get(k)||empty();summary.set(k,{...s,stale:true});draw(k);},resetICT:k=>{summary.set(k,{...empty(),known:false});draw(k);}};
 if(typeof module==='object')module.exports=api;
-if(root&&root.document){root.pcRadarSummary=api;mount();try{setJournal(root.__pcRadarSummaryRows?.()??null);}catch{}}
+if(root&&root.document){const style=document.createElement('style');style.id='pcRadarSummaryActiveSettings';style.textContent='html #scanProWrap #scBotRows .pc-summary-card .research-bot-settings[aria-expanded=true]{box-shadow:inset 0 0 0 2px var(--pc-ui-accent,var(--accent))!important}';document.head.append(style);root.pcRadarSummary=api;mount();try{setJournal(root.__pcRadarSummaryRows?.()??null);}catch{}}
 })(typeof window==='object'?window:null);
