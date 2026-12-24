@@ -7036,6 +7036,9 @@ html[data-pc-liquid] :is(dialog,.modal,.pop,.ctx-menu,.draw-flyout,.alert-pop,.i
  color:var(--pc-ui-fg);
 }
 
+/* Retain neutral glass's flat smoke and pure-black card finish. */
+html[data-pc-neutral="clear"] :is(#wlDD,#wlRankInfo,#wlDeletePopup,dialog,.modal,.pop,.ctx-menu,.draw-flyout,.alert-pop) {background:rgba(var(--pc-ui-panel-rgb,52,52,52),.94)!important}
+html[data-pc-neutral="black"] #scanProWrap .radar-bot[data-radar-bot] {background:var(--neutral-card,#090909)!important}
 html[data-pc-menu-design]:not([data-pc-liquid]):not([data-pc-finish]) :is(dialog,.modal,.pop,.ctx-menu,.draw-flyout,.alert-pop,.indicator-style-popover,#pcMobSheet,#rightPanel,#dock .dockbody) {
  background:var(--pc-ui-panel-material);color:var(--pc-ui-fg);
 }
@@ -21321,6 +21324,7 @@ function finishThemePalette(root,custom,id=state.theme) {
   // Root aliases are computed once, so nested dialogs cannot replace them with stale local dark colors.
   for(const key of aliases)root.style.setProperty('--pc-ui-'+key,read('--'+key));
   root.style.setProperty('--pc-ui-scheme',actualTone);
+  root.style.setProperty('--pc-ui-panel-rgb',_h2r(panel).join(', '));
   root.style.setProperty('--pc-ui-fg',fg);root.style.setProperty('--pc-ui-muted',muted);
   for(const name of ['accent','up','down','warn','blue','violet','teal']){
     const val=read('--'+name);

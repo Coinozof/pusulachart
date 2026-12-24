@@ -175,8 +175,8 @@ def check_all_palette_contrast(browser,width):
     page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
     page.route_web_socket("**/*",lambda ws:None)
     page.goto(URL)
-    result=page.evaluate("""() => {
-      const rgb=v=>{const e=document.createElement('span');e.style.color=v;document.body.append(e);const c=getComputedStyle(e).color.match(/[\d.]+/g).slice(0,3).map(Number);e.remove();return c;};
+    result=page.evaluate(r"""() => {
+      const rgb=v=>{const e=document.createElement('span');e.style.color=v;document.body.append(e);const v2=getComputedStyle(e).color,c=v2.match(/[\d.]+/g).slice(0,3).map(Number);e.remove();return v2.startsWith('color(srgb')?c.map(x=>x*255):c;};
       const lum=v=>rgb(v).map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((t,v,i)=>t+v*[.2126,.7152,.0722][i],0);
       const contrast=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);
       const failures=[], seen=[];
