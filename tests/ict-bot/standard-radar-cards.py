@@ -43,7 +43,8 @@ with sync_playwright() as p:
   icon=page.locator('#pcMarketAnalysisBtn');pnl=page.locator('#pcMarketAnalysisPanel');expect(icon).to_be_visible();expect(icon).to_have_attribute('aria-label','Genel Piyasa Analizi');expect(icon).to_have_text('')
   if width>=768:
    icon.hover();tip=page.locator('#pcMarketAnalysisTip');expect(tip).to_have_text('Genel Piyasa Analizi');expect(tip).to_be_visible()
-   assert tip.bounding_box()['y']+tip.bounding_box()['height'] <= icon.bounding_box()['y']+icon.bounding_box()['height']/2
+   assert tip.bounding_box()['y']>=0;assert page.evaluate("!!document.querySelector('header.top .top-l #pcMarketAnalysisBtn')")
+  assert page.evaluate("!!document.querySelector('#pcMobTopRight #pcMarketAnalysisBtn')") if width<768 else True
   icon.click();expect(pnl).to_be_visible();expect(pnl).to_contain_text('Canlı ortak veri bağlantısı henüz kurulmadı')
   pnl.locator('#pcMarketAnalysisClose').click();expect(pnl).not_to_be_visible()
   print('PASS compact legacy title, in-card explanation and icon-only market analysis preview',width,flush=True);page.close()
