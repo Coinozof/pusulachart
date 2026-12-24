@@ -25,7 +25,10 @@ def run(browser,width):
   try:page.wait_for_function("([id,v])=>{const p=document.getElementById(id);return Math.abs(p.getBoundingClientRect().height/innerHeight-v)<.04 && !p.classList.contains('collapsed') && (id!=='pcMobSheet'||p.classList.contains('open'))}",arg=[key,value])
   except Exception as exc:raise AssertionError(f'{key} restored: expected={value},actual={height(panel)},class={panel.get_attribute("class")},style={panel.get_attribute("style")},errors={errors},prefs='+str(page.evaluate("JSON.parse(localStorage.getItem('pusula_terminal_v5'))?.mobilePanelSizes"))) from exc
  def close_settings():
-  page.locator('#pcMobSheetClose').tap();expect(settings).not_to_have_class(__import__('re').compile('(^| )open( |$)'))
+  page.evaluate("""()=>{window.closeTrace=[];for(const type of ['pointerdown','pointerup','touchstart','touchend','click'])document.addEventListener(type,e=>{if(window.closeTrace)window.closeTrace.push([e.type,e.target.id,e.target.className?.baseVal||e.target.className,e.defaultPrevented])},{capture:true,once:true})}""")
+  page.locator('#pcMobSheetClose').tap()
+  try:expect(settings).not_to_have_class(__import__('re').compile('(^| )open( |$)'))
+  except Exception as exc:raise AssertionError(f'Close events: {page.evaluate("window.closeTrace")}; JS errors: {errors}; close button: {page.locator("#pcMobSheetClose").bounding_box()}') from exc
  def drag(panel,dy):
   grip=panel.locator(':scope > .panel-height-grip')
   box=grip.bounding_box();x=box['x']+box['width']/2;y=box['y']+box['height']/2

@@ -7171,6 +7171,7 @@ html :is(#card-order .ord-seg .sell-on,#pcMobTradeDrawer .mtd-side .sell.on) {co
  html body #pcMobSheet:not([data-mobile-height="quick-settings"])>.panel-height-grip{display:none!important}
  html body #pcMobSheet[data-mobile-height="quick-settings"].open .ms-grip{display:none!important}
  html body #pcMobSheet[data-mobile-height="quick-settings"]>.ms-head{flex:none}
+ html body #pcMobSheet[data-mobile-height="quick-settings"] #pcMobSheetClose{touch-action:manipulation!important;flex:none;}
  html body #pcMobSheet[data-mobile-height="quick-settings"]>.ms-body{min-height:0;flex:1 1 auto}
  html body #chartSetModal[data-mobile-height="settings"][open]{
    inset:auto 0 0!important;margin:0 auto!important;
@@ -50748,6 +50749,12 @@ document.addEventListener('DOMContentLoaded', () => {
     backdrop.classList.add('open');
   }
   byId('pcMobSheetClose').onclick = closeSheet;
+  byId('pcMobSheetClose').addEventListener('touchend',event=>{
+    if(activeMobPanel!=='settings'||sheet.dataset.mobileHeight!=='quick-settings'||event.touches.length||event.changedTouches.length!==1)return;
+    const {clientX,clientY}=event.changedTouches[0];
+    if(document.elementFromPoint(clientX,clientY)?.closest('#pcMobSheetClose')!==event.currentTarget)return;
+    event.preventDefault();event.stopPropagation();closeSheet();
+  },{passive:false});
   backdrop.onclick = closeSheet;
 
   byId('pcMobUndoBtn').onclick = () => {
