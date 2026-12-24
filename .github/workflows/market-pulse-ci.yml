@@ -1,0 +1,27 @@
+name: Market Pulse Shadow CI
+on:
+  pull_request:
+    paths:
+      - 'market-pulse/**'
+      - '.github/workflows/market-pulse-ci.yml'
+permissions:
+  contents: read
+jobs:
+  shadow-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: market-pulse
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: node --test test-engine.js
+      - run: npm install --no-save --no-package-lock playwright@1.58.0
+      - run: npx playwright install --with-deps chromium
+      - run: node test-panel.mjs

@@ -1,0 +1,5 @@
+'use strict'; const fs=require('node:fs'),path=require('node:path'),p=require('./market-pulse-engine.js');const root=__dirname;
+function compute(raw){const by={};for(const [s,r] of Object.entries(raw.rawBars||{})){by[s]=r.rows.map(x=>p.normalizeKline(x,r.receivedAt,r.source)).filter(Boolean);}const snap=p.analyze({barsBySymbol:by,observations:raw.observations,universe:raw.universe,at:raw.asOf});return {...snap,synthetic:raw.synthetic===true,collector:{startedAt:raw.startAt,finishedAt:raw.asOf,receivedSymbolCount:Object.keys(by).length,errors:raw.errors}};}
+function fromFile(){return compute(JSON.parse(fs.readFileSync(process.env.PULSE_RAW_PATH||path.join(root,'live-raw.json'),'utf8')))}
+if(require.main===module){const v=fromFile();fs.writeFileSync(path.join(root,'live-snapshot.json'),JSON.stringify(v,null,2));console.log(JSON.stringify({asOf:new Date(v.asOf).toISOString(),global:v.global,ready:Object.values(v.bySymbol).filter(x=>x.status==='READY').length,optionalGlobal:v.optionalGlobal,BNB:v.bySymbol.BNBUSDT,collector:v.collector},null,2));}
+module.exports={compute,fromFile};
