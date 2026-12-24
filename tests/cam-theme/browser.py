@@ -183,10 +183,11 @@ def check_all_palette_contrast(browser,width):
       const check=(id,label,a,b)=>{if(!a||!b||contrast(a,b)<4.45)failures.push({id,label,a,b,ratio:contrast(a,b)});};
       const css=(el,k)=>getComputedStyle(el).getPropertyValue(k).trim();
       const root=document.documentElement;
-      openChartSetModal('symbol');
-      for(const t of THEMES) {
-        applyTheme(t.id,false);renderChartSetModal();seen.push(t.id);
-        const dialog=document.querySelector('#chartSetModal'),hdr=dialog.querySelector('.cs-hdr'),ftr=dialog.querySelector('.cs-ftr'),row=dialog.querySelector('.cs-row'),label=dialog.querySelector('.cs-sec'),sel=dialog.querySelector('select'),active=dialog.querySelector('#chartSetTabs button.on'), save=dialog.querySelector('#chartSetDone');
+      openChartSetModal('themes');
+      const ids=[...new Set([...document.querySelectorAll('#chartSetBody [data-theme-pick]')].map(e=>e.dataset.themePick))].filter(id=>id!=='auto'&&!id.startsWith('custom_'));
+      for(const id of ids) {
+        openChartSetModal('themes');document.querySelector('#chartSetBody [data-theme-pick=+id+]').click();openChartSetModal('symbol');const t={id};seen.push(id);
+        const dialog=document.querySelector('#chartSetModal'),hdr=dialog.querySelector('.cs-hdr'),ftr=dialog.querySelector('.cs-ftr'),row=dialog.querySelector('.cs-row'),label=dialog.querySelector('.cs-sec'),sel=dialog.querySelector('#chartSetBody select'),active=dialog.querySelector('#chartSetTabs button.on'), save=dialog.querySelector('#chartSetDone');
         const panel=css(root,'--pc-ui-panel'),panel2=css(root,'--pc-ui-panel2');
         check(t.id,'modal labels',css(row,'color'),panel);
         check(t.id,'section label',css(label,'color'),panel);
@@ -207,9 +208,9 @@ def check_all_palette_contrast(browser,width):
     assert len(result['seen'])==30,result
     assert not result['failures'],result['failures']
     # Switch back through the pictured light crystal modal, then verify color changes immediately.
-    page.evaluate("applyTheme('crystal-glass',false);renderChartSetModal()")
+    page.evaluate("openChartSetModal('themes');document.querySelector('[data-theme-pick=crystal-glass]').click();openChartSetModal('symbol')")
     assert page.locator('#chartSetModal').evaluate("e=>getComputedStyle(e).colorScheme")=='light'
-    page.evaluate("applyTheme('neo-black',false);renderChartSetModal()")
+    page.evaluate("openChartSetModal('themes');document.querySelector('[data-theme-pick=neo-black]').click();openChartSetModal('symbol')")
     assert page.locator('#chartSetModal').evaluate("e=>getComputedStyle(e).colorScheme")=='dark'
     page.evaluate("document.querySelector('#chartSetTabs [data-cstab=themes]').click()")
     page.locator('[data-studio-color=outer]').fill('#f2e9dd')
