@@ -19,6 +19,13 @@ with sync_playwright() as p:
    for name in ('Fractal','Dual','Cisd','Smt','Range'):
     control=page.locator('#'+pref+'Htf'+name)
     expect(control).to_be_visible();expect(control).not_to_be_checked()
+   for name in ('Pivot5','Displacement','StrictMss','Po3','Lifecycle','Gaps','SwingSmt'):
+    control=page.locator('#'+pref+'Mq'+name)
+    expect(control).to_be_visible();expect(control).not_to_be_checked()
+   expect(page.locator('#'+pref+'MqZone')).to_have_value('normal')
+   page.locator('#'+pref+'MqZone').select_option('BPR')
+   page.locator('#'+pref+'MqPo3').check()
+   expect(page.locator('#'+pref+'SnapshotJSON')).to_be_visible()
    page.locator('#'+pref+'HtfCisd').check()
    page.locator('#'+pref+'SmcSessions').check()
    if pref=='ictRegime':page.locator('#ictRegimeRegimeHorizon').select_option('6')
@@ -34,6 +41,9 @@ with sync_playwright() as p:
    expect(page.locator('#'+pref+'SmcQuality')).not_to_be_checked()
    expect(page.locator('#'+pref+'HtfCisd')).to_be_checked()
    expect(page.locator('#'+pref+'HtfSmt')).not_to_be_checked()
+   expect(page.locator('#'+pref+'MqPo3')).to_be_checked()
+   expect(page.locator('#'+pref+'MqSwingSmt')).not_to_be_checked()
+   expect(page.locator('#'+pref+'MqZone')).to_have_value('BPR')
    if pref=='ictRegime':expect(page.locator('#ictRegimeRegimeHorizon')).to_have_value('6')
    else:expect(page.locator('#ictTf')).to_have_value('6h')
    btn.click()

@@ -10,17 +10,18 @@ function regimeAt(btc,signal,unit=H){
 function candidates(data,btc,settings){
  const map=new Map(btc.map(r=>[r[0],r[4]])),cfg={...settings,baseMs:H,gate:false,pivot:3,entry:'edge',rrMin:2,partial:0,moveBE:false,timeFirst:true},bySym=new Map(),all=[];
  for(const [sym,d] of [...data].sort(([a],[b])=>a.localeCompare(b))){
-  const events=[],zones=[],pending=[],bias=regimeAt(map,cfg.end,H);
+  const events=[],zones=[],zoneRecords=[],pending=[],bias=regimeAt(map,cfg.end,H);
   for(const hours of ([2,4,6].includes(settings.regimeHours)?[settings.regimeHours]:[2,4,6]))for(const model of ['2022','ob']){
-   const comparisonRows=settings.smc?.htfSmt?(sym==='BTCUSDT'?(data.get('ETHUSDT')?.rows||settings.smtEthRows):btc):undefined;
+   const comparisonRows=(settings.smc?.htfSmt||settings.smc?.mqSwingSmt)?(sym==='BTCUSDT'?(data.get('ETHUSDT')?.rows||settings.smtEthRows):btc):undefined;
    const r=ict.run(d.rows,d.f,{...cfg,barsPerSignal:hours,model,target:model==='2022'?'liquidity':'fixed',comparisonRows});
    const isEligible=p=>regimeAt(map,p.signal,H)===model;
    for(const p of [...r.ledger,...(r.open?[r.open]:[])])if(isEligible(p))all.push({...p,sym,hours});
-   for(const p of r.events.filter(p=>p.type==='FVG_ORDER'?isEligible(p):['SSL_SWEEP','BSL_SWEEP','MSS','BOS','CHOCH','CISD','SMT'].includes(p.type)&&regimeAt(map,p.t,H)===model))events.push({...p,hours});
+   for(const p of r.events.filter(p=>p.type==='FVG_ORDER'?isEligible(p):['SSL_SWEEP','BSL_SWEEP','MSS','BOS','CHOCH','CISD','SMT','SMT_SWING','PO3_ACCUMULATION','PO3_MANIPULATION','PO3_DISTRIBUTION','PO3_INVALIDATED','PO3_EXPIRED'].includes(p.type)&&regimeAt(map,p.t,H)===model))events.push({...p,hours});
    if(r.pending&&isEligible(r.pending))pending.push({...r.pending,hours});
-   if(settings.smc?.quality)zones.push(...r.zones.filter(z=>regimeAt(map,z.time,H)===model).map(z=>({...z,hours})));
+   if(settings.smc?.quality||settings.smc?.mqLifecycle||['IFVG','BPR'].includes(settings.smc?.mqZone)||settings.smc?.mqGaps)zones.push(...r.zones.filter(z=>regimeAt(map,z.time,H)===model).map(z=>({...z,hours})));
+   if(r.zoneRecords)zoneRecords.push(...r.zoneRecords.filter(z=>regimeAt(map,z.time,H)===model).map(z=>({...z,hours})));
   }
-  bySym.set(sym,{sym,tf:[2,4,6].includes(settings.regimeHours)?settings.regimeHours+'h':'2/4/6h',cfg:{...settings,smtEthRows:undefined,notional:100},events,zones,pendings:pending,pending:pending[0]||null,ledger:[],open:null,net:0,bias:bias==='2022'?1:bias==='ob'?-1:0,asOf:d.rows.at(-1)[0]+H});
+  bySym.set(sym,{sym,tf:[2,4,6].includes(settings.regimeHours)?settings.regimeHours+'h':'2/4/6h',cfg:{...settings,smtEthRows:undefined,notional:100},events,zones,...(zoneRecords.length?{zoneRecords:zoneRecords.slice(-200)}:{}),pendings:pending,pending:pending[0]||null,ledger:[],open:null,net:0,bias:bias==='2022'?1:bias==='ob'?-1:0,asOf:d.rows.at(-1)[0]+H});
  }
  return {all,bySym};
 }
