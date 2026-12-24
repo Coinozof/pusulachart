@@ -205,6 +205,7 @@ function mount(host,load,getRules,market){
    status.textContent=missing.length?missing.length+' parite eksik Binance geçmişi nedeniyle hariç tutuldu.':'';
    status.title=missing.join(', ');
    renderResult(scope,chosenFrame,out,rules.line,single?null:{valid,total:symbols.length});
+   window.__pcOtherBotBacktest?.('czf',out.trades,single?pair:null);
    exportReport?.show(out.trades,{bot:host.dataset.radarBot,pair:scope,frame:chosenFrame,from:date(from),to:date(to-day)});
   }catch(err){status.textContent=signal.aborted?'Geçmiş test iptal edildi.':(err?.message||'Binance verisi alınamadı.');}
   finally{controller=null;toggle.disabled=false;autoButton.disabled=false;cancel.hidden=true;}

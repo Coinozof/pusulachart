@@ -1,0 +1,42 @@
+"""Chart settings safe area and all five independent bot layers, using explicit simulated fills."""
+import os
+from playwright.sync_api import sync_playwright,expect
+URL=os.getenv('PUSULA_TEST_URL','http://127.0.0.1:8894/')
+with sync_playwright() as p:
+ b=p.chromium.launch(executable_path=os.getenv('CHROMIUM') or None,args=['--no-sandbox'])
+ for width in (1366,390,320):
+  page=b.new_page(viewport={'width':width,'height':850},is_mobile=width<768,has_touch=width<768,locale='tr-TR',service_workers='block')
+  page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
+  page.route_web_socket('**/*',lambda ws:None)
+  page.goto(URL);page.wait_for_function('document.querySelectorAll(".bot-chart-show").length===3 && !!document.querySelector("#ictRegimeOrb")')
+  # Use the actual Radar buttons; no synthetic trade signals in the real app.
+  page.evaluate("""()=>{for(const b of document.querySelectorAll('.bot-chart-show,#ictShowChart,#ictRegimeShowChart'))b.click()}""")
+  balls=page.locator('#ictChartBots .ict-orb:not([hidden]) .ict-ball');expect(balls).to_have_count(5)
+  boxes=[balls.nth(i).bounding_box() for i in range(5)];assert all(abs(x['y']-boxes[0]['y'])<2 for x in boxes),boxes
+  assert all(boxes[i]['x']>boxes[i-1]['x'] for i in range(1,5)),boxes
+  page.locator('#ictRegimeOrb .ict-ball').click()
+  page.locator('#ictRegimeChartSettings').click()
+  card=page.locator('#ictRegimeSettingsCard');expect(card).to_be_visible()
+  close=card.locator('header button');expect(close).to_be_visible()
+  assert close.evaluate("""e=>{const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}"""),'close button covered'
+  if width<768:
+   a=card.bounding_box();r=page.locator('#pcMobTopRight').bounding_box()
+   assert a['x']+a['width']<=r['x']+1,(a,r)
+  close.click();expect(card).not_to_be_visible()
+  for key in ('alfa','avwap','czf'):
+   orb=page.locator('#chartBotOrb-'+key);orb.locator('.ict-ball').click();orb.get_by_role('button',name={'alfa':'Alfa Bot ayarları','avwap':'AVWAP-3XG ayarları','czf':'CZF MTF ayarları'}[key]).click()
+   c=page.locator('#chartBotCard-'+key);expect(c).to_be_visible();expect(c.locator('.bot-chart-fields label').first).to_be_visible();c.locator('header button').click()
+  # Recorded paper and backtest rows use actual entry price and containing candle.
+  out=page.evaluate("""()=>{const t=Date.UTC(2026,10,1,1),h=3600000,env={bars:[{t:t-h,h:104,l:97},{t:t+h,h:105,l:96}],xOf:i=>30+i*50,y:p=>200-p,i0:0,i1:1,pw:100,mainH:200,bw:50,curSym:{s:'BTCUSDT',src:'bn'},curTf:{ms:h*2}};
+   window.__pcChartBotTrades=()=>[{sym:'BTCUSDT.P',key:'avwap',side:'LONG',entryAt:t,entry:101.25},{sym:'ETHUSDT.P',key:'avwap',side:'LONG',entryAt:t,entry:102}];
+   window.__pcOtherBotBacktest('czf',[{sym:'BTCUSDT',side:-1,at:t,price:99.75}]);
+   let paths=[],current=[],labels=[];const ctx={save(){},restore(){},beginPath(){current=[]},rect(){},clip(){},moveTo(x,y){current.push([x,y])},lineTo(x,y){current.push([x,y])},closePath(){},fill(){paths.push(current)},fillText(t){labels.push(t)}};
+   window.__pcPaintOtherBots(ctx,env);return {paths,labels}}""")
+  assert len(out['paths'])==4 and all('USD-M' in x for x in out['labels']),out
+  assert out['paths'][1][0]==[49,98.75] and out['paths'][3][0]==[49,100.25],out
+  page.evaluate("""()=>document.querySelector('#chartBotOrb-avwap .ict-drawer button:last-child').click()""")
+  expect(page.locator('#chartBotOrb-avwap')).not_to_be_visible()
+  expect(page.locator('#chartBotOrb-czf')).to_be_visible()
+  print('PASS all five bot chart controls and exact paper/backtest entry markers',width,flush=True)
+  page.close()
+ b.close()

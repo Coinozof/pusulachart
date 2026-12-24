@@ -69,7 +69,7 @@ function setupChart(){
   for(const event of ['pointerdown','dblclick','wheel','touchstart'])el.addEventListener(event,e=>e.stopPropagation(),{passive:true});
   return {el,close};
  }
- const sc=makeCard(label+' · Ayarlar','ictSettingsCard');card=sc.el;const note=document.createElement('small');note.textContent='Çalışan Test Et oturumunun ayarları sabittir; yeni ayarlar bir sonraki başlatmada kullanılır.';card.append(note);
+ const sc=makeCard(label+' · Ayarlar','ictSettingsCard');card=sc.el;const note=document.createElement('small');note.textContent='USD-M işlem fiyatları gösterilir (Spot grafikte USD-M etiketiyle). Çalışan Test Et ayarları sabittir; yeni ayarlar sonraki başlatmada kullanılır.';card.append(note);
  const status=document.createElement('small');status.className='ict-chart-status';card.append(status);
  const ac=makeCard(label+' · Alarm','ictAlarmCard');alarmCard=ac.el;const options=document.createElement('div');options.className='ict-alarm-options';
  for(const [key,title]of [['enabled','Alarm etkin'],['long','LONG giriş'],['short','SHORT giriş'],['tp','TP1'],['exit','Çıkış / stop / hedef'],['sound','Sesli alarm'],['notification','Cihaz bildirimi']]){
@@ -78,11 +78,11 @@ function setupChart(){
  const save=button('Alarmı kaydet','Alarmı kaydet');const warning=document.createElement('small');warning.textContent='Yalnız Test Et çalışırken, bu cihazda yeni olaylar için tetiklenir. Backtest ve kapalı uygulamada bildirim yok.';const log=document.createElement('div');log.className='ict-alarm-log';log.textContent='Henüz bildirim yok.';alarmCard.append(options,warning,save,log);
  save.onclick=async()=>{const was=alarmPrefs.enabled;for(const [k] of Object.entries(alarmPrefs)){const input=$( 'ictAlarm_'+k);if(input)alarmPrefs[k]=input.checked;}if(alarmPrefs.enabled&&!was)alarmPrefs.armedAt=now();syncOrb();if(alarmPrefs.enabled&&(alarmPrefs.notification||alarmPrefs.sound)){try{await host()?.requestBotPermission?.();}catch{}}warning.textContent=alarmPrefs.enabled?'Alarm kaydedildi. Test Et sırasında bu cihazda çalışır.':'Alarm kapatıldı.';};
  const closeSettings=()=>{for(let i=0;i<groups.length;i++)anchors[i].after(groups[i]);card.hidden=true;persist();};
- sc.close.onclick=closeSettings;ac.close.onclick=()=>alarmCard.hidden=true;
- settingsBtn.onclick=()=>{alarmCard.hidden=true;for(const el of groups)card.append(el);status.textContent=$('ictStatus').textContent;card.hidden=false;lists();};
+ sc.close.onclick=closeSettings;ac.close.onclick=()=>alarmCard.hidden=true;card.addEventListener('ict-close',closeSettings);alarmCard.addEventListener('ict-close',()=>alarmCard.hidden=true);const closeOther=()=>document.querySelectorAll('.ict-chart-card:not([hidden])').forEach(el=>{if(el!==card&&el!==alarmCard)el.dispatchEvent(new Event('ict-close'));});
+ settingsBtn.onclick=()=>{closeOther();alarmCard.hidden=true;for(const el of groups)card.append(el);status.textContent=$('ictStatus').textContent+(snapshots.size?'':' · Henüz grafik işlemi yok; Backtest veya Test Et çalıştır.');card.hidden=false;lists();};
  const observer=new MutationObserver(()=>{status.textContent=$('ictStatus').textContent;});observer.observe($('ictStatus'),{childList:true,subtree:true,characterData:true});
  card.addEventListener('change',persist);
- alarmBtn.onclick=()=>{closeSettings();alarmCard.hidden=false;};
+ alarmBtn.onclick=()=>{closeOther();closeSettings();alarmCard.hidden=false;};
  ball.onclick=()=>{const open=orb.classList.toggle('open');ball.setAttribute('aria-expanded',String(open));};
  eye.onclick=()=>{overlay.checked=!overlay.checked;persist();syncOrb();host()?.sched?.();};
  remove.onclick=()=>{attached=false;orb.classList.remove('open');ball.setAttribute('aria-expanded','false');closeSettings();alarmCard.hidden=true;syncOrb();host()?.sched?.();};
@@ -91,15 +91,15 @@ function setupChart(){
  overlay.onchange=()=>{persist();syncOrb();host()?.sched?.();};
  syncOrb();
 }
-return {boot,paint:(ctx,e)=>{if(!attached||!$('ictOverlay')?.checked)return;const r=snapshots.get(norm(e.curSym?.s));if(!r||!String(e.curSym?.s).endsWith('.P'))return;paint(ctx,e,r,regime);}};
+return {boot,paint:(ctx,e)=>{if(!attached||!$('ictOverlay')?.checked)return;const r=snapshots.get(norm(e.curSym?.s));const src=e.curSym?.src;const isUsdM=src==='bnf'||String(e.curSym?.s).endsWith('.P');const isSpot=src==='bn';if(!r||(!isUsdM&&!isSpot))return;paint(ctx,e,r,regime,isSpot&&!isUsdM);}};
 }
-function paint(ctx,e,r,regime){
+function paint(ctx,e,r,regime,spotReference=false){
  const {bars,xOf,y,i0,i1,pw,mainH,bw}=e;if(!bars?.length)return;
  // timestamp containment, NOT the next bar; also works when chart TF differs.
  const idx=t=>{let a=0,b=bars.length;while(a<b){const m=(a+b)>>1;if(bars[m].t<=t)a=m+1;else b=m;}return a-1;};
- const chartMs=bars.length>1?bars.at(-1).t-bars.at(-2).t:3600000;
+ const chartMs=Number(e.curTf?.ms)|| (bars.length>1?bars.at(-1).t-bars.at(-2).t:3600000);
  const valid=t=>Number.isFinite(t)&&t>=bars[0].t&&t<bars.at(-1).t+chartMs;
- const color=side=>side===1?'#2563eb':'#ea580c',name=regime?'ICT REJİM':'ICT';
+ const color=side=>side===1?'#2563eb':'#ea580c',name=(regime?'ICT REJİM':'ICT')+(spotReference?' USD-M':'');
  const tri=(a,b,c)=>{ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.lineTo(...c);ctx.closePath();ctx.fill();};
  ctx.save();ctx.beginPath();ctx.rect(0,0,pw,mainH);ctx.clip();ctx.font='10px sans-serif';ctx.textBaseline='top';
  const orders=(r.events||[]).filter(z=>z.type==='FVG_ORDER').map(z=>({...z,kind:z.zoneKind,lo:z.gapLow,hi:z.gapHigh,time:z.signal,end:z.expiry}));
@@ -120,10 +120,10 @@ function paint(ctx,e,r,regime){
   const x=xOf(i),yy=y(p.entry),candle=bars[i],high=y(candle.h),low=y(candle.l);if(![x,yy,high,low].every(Number.isFinite))continue;
   const pad=regime?18:5,sz=5,up=p.side===1;ctx.fillStyle=color(p.side);
   // Direction: LONG below candle pointing up; SHORT above pointing down.
-  const cy=up?low+pad:high-pad;
+  const cy=up?Math.min(mainH-10,low+pad):Math.max(10,high-pad);
   if(up)tri([x,cy],[x-sz,cy+9],[x+sz,cy+9]);else tri([x,cy],[x-sz,cy-9],[x+sz,cy-9]);
   // Exact fill level: triangle points left toward the entry candle; not the signal/limit price.
-  const px=x+Math.max(3,bw*.38)+(regime?10:0);tri([px,yy],[px+8,yy-4],[px+8,yy+4]);
+  const px=Math.min(pw-9,x+Math.max(3,bw*.38)+(regime?10:0));if(yy>=0&&yy<=mainH)tri([px,yy],[px+8,yy-4],[px+8,yy+4]);
   ctx.fillText(name+(up?' L':' S')+' '+Number(p.entry).toLocaleString('tr-TR',{maximumFractionDigits:8}),px+10,yy-6+(regime?12:0));
   const end=Math.min(i1,p.exit!=null?idx(p.exit):i+24);
   for(const [v,c]of [[p.entry,color(p.side)],[p.initialStop??p.stop,'#e45454'],[p.target,'#21bb7a']]){if(!Number.isFinite(v))continue;ctx.strokeStyle=c;ctx.beginPath();ctx.moveTo(x,y(v));ctx.lineTo(xOf(Math.max(i,end)),y(v));ctx.stroke();}

@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612241510">
+<meta name="pusula-release" content="202612241540">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -7001,7 +7001,25 @@ html[data-pc-finish] .prof-auth-tabs {border-radius:12px;box-shadow:var(--finish
 .ict-chart-card .ict-alarm-options{display:grid;gap:8px}
 .ict-chart-card .ict-alarm-log{font-size:10px;max-height:100px;overflow:auto;white-space:pre-wrap}
 .ict-chart-card small{display:block;color:var(--muted);margin:5px 0}
-@media(max-width:600px){.ict-orb .ict-ball{width:30px;height:30px}.ict-chart-card{left:32px;top:38px;width:calc(100% - 44px);padding:8px;max-height:calc(100% - 50px)}.ict-drawer button{height:32px;width:32px}}
+/* Reserve the right price scale / floating shortcut lane. On very narrow screens
+   place the card below the bot row instead of behind the right-hand buttons. */
+.ict-chart-card header>button{flex:0 0 auto;min-width:30px;min-height:30px}
+.ict-chart-card header>strong{min-width:0;overflow-wrap:anywhere}
+.ict-chart-card .alfa-scope-bar>*{min-width:0;max-width:100%}
+@media(max-width:767px){
+  .ict-orb .ict-ball{width:30px;height:30px}
+  .ict-chart-card{left:12px;right:56px;top:76px;width:auto;max-width:none;padding:8px;max-height:calc(100% - 88px)}
+  .ict-drawer button{height:32px;width:32px}
+  #cw:has(.ict-chart-card:not([hidden])) #ictChartBots .ict-drawer{visibility:hidden;pointer-events:none}
+}
+@media(max-width:360px){.ict-chart-card{right:50px;left:8px}}
+ .bot-chart-show{font-size:10px!important;white-space:nowrap;min-height:26px;flex:none}
+ .bot-chart-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .bot-chart-fields label{display:flex;flex-direction:column;align-items:flex-start;min-width:0;overflow-wrap:anywhere}
+ .bot-chart-fields label:has(input[type=checkbox],input[type=radio]){flex-direction:row;align-items:center}
+ .bot-chart-fields :is(select,input:not([type=checkbox],[type=radio])){width:100%;min-width:0;box-sizing:border-box;padding:4px}
+ .bot-chart-actions{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}
+ @media(max-width:380px){.bot-chart-fields{grid-template-columns:1fr}}
 </style>
 
 <style id="pcThemeContrast">
@@ -11653,7 +11671,7 @@ function* paintPineSteps(ctx,out,X){
 <script src="./binance-depth-heatmap.js?v=11"></script>
 <script src="./czf-rule-matrix.js?v=202612222013"></script>
 <script src="./czf-rule-builder.js?v=202612221926"></script>
-<script src="./czf-mtf-row.js?v=echarts1"></script>
+<script src="./czf-mtf-row.js?v=chartbots1"></script>
 
 <script src="./pusula-analytics.js?v=1"></script>
 <script src="./radar-backtest.js?v=5"></script>
@@ -14676,6 +14694,7 @@ function* drawChart() {
   if (typeof window.__pcPaintIctBot === 'function') {
     try { window.__pcPaintIctBot(ctx, { bars, xOf, y, i0, i1, pw, bw, mainH, curSym, curTf }); } catch (e) { console.error('[ICT Bot paint]', e); }
   }
+  if(typeof window.__pcPaintOtherBots==='function') {try{window.__pcPaintOtherBots(ctx,{bars,xOf,y,i0,i1,pw,bw,mainH,curSym,curTf});}catch(e){console.error('[Radar bot paint]',e);}}
   /* TRADINGVIEW ALARMS & LAST LINE */
   state.alarms.forEach(a => {
     priceAlarmLevels(a).forEach((pv, vi) => {
@@ -42150,6 +42169,9 @@ export default {
     return tag==='AI' ? 'ARSI' : tag;
   }
 
+  // Read-only chart adapter: only actual recorded paper trades, never synthesize entries.
+  window.__pcChartBotTrades=()=> (visibleBotTestRows()||[]).filter(r=>isBotTestRow(r)&&radarUsdMRow(r)&&['open','closed'].includes(r.status)&&['AVWAP-3X','CZF MTF'].includes(botJournalTag(r))).map(r=>({...r,key:botJournalTag(r)==='AVWAP-3X'?'avwap':'czf'}));
+
   function revealBotTrades(key) {
     const row=$('#scBotRows')?.querySelector('[data-radar-bot="'+CSS.escape(key)+'"]');
     if (row && key!=='CZF MTF') row.querySelector('.radar-bot-results').open=true;
@@ -43138,6 +43160,7 @@ export default {
     const result=runAvwap3xCore(replayBars,{...cfg,tradeFrom:from,historical:true});
     if(!result?.ok||!Array.isArray(result.trades))throw Error('Strateji bu veri aralığında çalıştırılamadı.');
     const normalized=result.trades.map(t=>({...t,entryTime:t.entryTime??replayBars[t.entryIdx]?.t,exitTime:t.exitTime??replayBars[t.exitIdx]?.t,open:t.outcome==='AÇIK'}));
+    window.__pcOtherBotBacktest?.('avwap',normalized,pair);
     const fees='%'+Number(cfg.feePct||0).toLocaleString('tr-TR')+' gidiş-dönüş';
     return {...A.summarize(normalized,from,to,size),frame,note:'Maliyet '+fees+'; fonlama nakit akışı hariç. Tek pariteli mum simülasyonu; canlı tarama sıralaması ve emir defteri dahil değil.'};
   }
@@ -52798,6 +52821,7 @@ document.addEventListener('DOMContentLoaded', () => {
       sym: symName,
       tf: tfKey,
       barCount: n,
+      chartTimes: bars.map(c=>c.t),
       swingLen: sw,
       htfTrend,
       mtfTrend: trend,
@@ -52896,11 +52920,19 @@ document.addEventListener('DOMContentLoaded', () => {
   // CHART CANVAS RENDERER (Clean Ultra-Transparent Fills + Thin Dotted Distinction)
   // =========================================================================
   window.__pcPaintAlfaBot = function paintAlfaBotOverlay(ctx, env) {
-    if ((!state.running && state.viewMode !== 'BACKTEST') || !state.overlayVisible) return;
+    if (!state.overlayVisible) return;
     const { bars, xOf, y, i0, i1, pw, mainH, curSym, curTf } = env;
     if (!bars || !bars.length || !curSym) return;
-    const snap = state.snapshotsBySym[normSym(curSym.s)];
-    if (!snap) return;
+    const raw = state.snapshotsBySym[normSym(curSym.s)];
+    if (!raw) return;
+    const idx=t=>{if(!Number.isFinite(t))return -1;let a=0,b=bars.length;while(a<b){let m=(a+b)>>1;if(bars[m].t<=t)a=m+1;else b=m;}return a-1};
+    const mapIdx=i=>idx(raw.chartTimes?.[i]);
+    const same=raw.chartTimes?.length&&raw.chartTimes[0]===bars[0].t&&raw.chartTimes.at(-1)===bars.at(-1).t;
+    const map=(arr,keys)=>(arr||[]).map(z=>({...z,...Object.fromEntries(keys.map(k=>[k,same?z[k]:mapIdx(z[k])]))})).filter(z=>z[keys[0]]>=0);
+    const snap={...raw,zones:map(raw.zones,['originIdx']),fvgs:map(raw.fvgs,['idx']),liq:map(raw.liq,['idx']),events:map(raw.events,['idx','fromIdx']),rsiRange:raw.rsiRange?{...raw.rsiRange,createdIdx:mapIdx(raw.rsiRange.createdIdx)}:null,positions:(raw.positions||[]).map(p=>({...p,entryIdx:idx(p.entryTs),exitIdx:p.exitTs==null?null:idx(p.exitTs)}))};
+    // If a trade is outside the loaded candles, do not place it on the first or last candle.
+    const lastEnd=bars.at(-1).t+(Number(curTf?.ms)||(bars.length>1?bars.at(-1).t-bars.at(-2).t:3600000));
+    snap.positions=snap.positions.filter(p=>p.entryTs>=bars[0].t&&p.entryTs<lastEnd);
 
     ctx.save();
     ctx.beginPath();
@@ -53102,6 +53134,8 @@ document.addEventListener('DOMContentLoaded', () => {
           else { ctx.moveTo(ex, ey + 6); ctx.lineTo(ex - 5, ey - 4); ctx.lineTo(ex + 5, ey - 4); }
           ctx.closePath();
           ctx.fill();
+          const priceY=y(p.entry),px=Math.min(pw-9,ex+Math.max(4,env.bw*.38));
+          if(Number.isFinite(priceY)&&priceY>=0&&priceY<=mainH){ctx.beginPath();ctx.moveTo(px,priceY);ctx.lineTo(px+8,priceY-4);ctx.lineTo(px+8,priceY+4);ctx.closePath();ctx.fill();}
 
           const lbl = (isLong ? 'ALFA LONG ' : 'ALFA SHORT ') + p.confidence + '%';
           ctx.font = '700 9px sans-serif';
@@ -54072,6 +54106,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 <script src="ict-model.js?v=20261224clock1"></script>
 <script src="ict-regime.js?v=20261224ict2"></script>
-<script src="ict-panel.js?v=20261224ict2"></script>
+<script src="ict-panel.js?v=20261224ict3"></script>
+<script src="bot-chart-tools.js?v=20261224chart1"></script>
 </body>
 </html>
