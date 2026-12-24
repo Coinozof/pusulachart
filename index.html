@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612241635">
+<meta name="pusula-release" content="202612241645">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -7272,6 +7272,21 @@ html :is(#card-order .ord-seg .sell-on,#pcMobTradeDrawer .mtd-side .sell.on) {co
  html[data-pc-neutral="clear"] body #cw #ictChartBots .ict-orb[data-running="true"] .ict-ball{box-shadow:inset 0 1px 1px #ffffffe8,inset 0 -2px 3px #29403921,0 0 4px var(--up,#22c55e)!important}
 }
 </style>
+<style id="pcDrawingDropletLens">
+/* The drawing palette uses the same clear sculpted lens as the chart orbs,
+   preserving its existing tile shapes, sizes, labels, favorite and selected state. */
+@layer liquid-controls {
+ html[data-pc-neutral="clear"] body :is(#pcMobSheet.draw-mode .dm-tile:not(.on),#drawFlyout .draw-fly-item:not(.on),#mobileDrawMenu .mobile-card:not(.on),#favoriteDrawTools button:not(.on,.fdt-grip)){
+   background:radial-gradient(ellipse at 27% 12%,rgba(255,255,255,.82),rgba(255,255,255,.22) 28%,transparent 58%),radial-gradient(ellipse at 78% 88%,rgba(255,255,255,.53),transparent 25%),linear-gradient(150deg,rgba(255,255,255,.25),rgba(255,255,255,.04) 53%,rgba(50,83,71,.13))!important;
+   box-shadow:inset 0 1px 1px #ffffffe0,inset 0 -2px 3px #29403925,0 2px 4px #243c3522!important;
+   backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+ }
+ html[data-pc-neutral="clear"] body :is(#pcMobSheet.draw-mode .dm-tile.on,#drawFlyout .draw-fly-item.on,#favoriteDrawTools button.on){
+   background:radial-gradient(ellipse at 27% 12%,rgba(255,255,255,.42),transparent 58%),linear-gradient(150deg,color-mix(in srgb,var(--pc-ui-accent) 19%,transparent),color-mix(in srgb,var(--pc-ui-accent) 8%,transparent)),linear-gradient(150deg,rgba(255,255,255,.22),rgba(50,83,71,.09))!important;
+   box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--pc-ui-accent) 62%,transparent),inset 0 1px 1px #ffffffb0,0 2px 4px #243c3522!important;
+ }
+}
+</style>
 <style id="pcChartOrbCollectors">
 /* First row is reserved for bots even when none is attached. The indicator row
    keeps its independent second-row anchor and vertical direction. */
@@ -7307,6 +7322,21 @@ html #scanProWrap .research-bot-card .radar-bot-body {min-width:0;max-width:100%
 html #scanProWrap .research-bot-card .sc-ai-perf-panel {margin:0;border:0;border-top:1px solid var(--line);border-radius:0;min-width:0;max-width:100%;box-sizing:border-box;overflow-x:auto}
 html[data-pc-neutral] #scanProWrap .research-bot-card {background:var(--neutral-card);border-color:var(--neutral-edge)}
 html[data-pc-liquid] #rightPanel #sideWorkspace #scBotRows .research-bot-card {background:var(--pc-glass-card);border-color:var(--lens-edge)}
+</style>
+<style id="pcLegacyRadarCards">
+/* AVWAP and CZF use the same single-row heading and in-card disclosure as the
+   three research bots. No existing trading control or field is recreated. */
+html #scanProWrap #scBotRows .legacy-compact:not(.side-bot-open) .radar-bot-head{display:block!important;min-width:0;padding:8px 9px!important}
+html #scanProWrap #scBotRows .legacy-compact:not(.side-bot-open) .radar-bot-titleline{display:flex!important;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;grid-template:none!important}
+html #scanProWrap #scBotRows .legacy-compact:not(.side-bot-open) :is(.radar-bot-config,.radar-bot-tools,.radar-bot-action,.czf-actions-top,#scAvwapRadarStatus,.bot-chart-show),
+html #scanProWrap #scBotRows .legacy-compact:not(.side-bot-open)>:not(.radar-bot-head,.legacy-bot-explanation){display:none!important}
+html #scanProWrap #scBotRows .legacy-compact :is(.legacy-overview-bridge,.legacy-unified-rules){display:none!important}
+html #scanProWrap #scBotRows .legacy-compact :is(.research-bot-settings,.legacy-bot-info){display:inline-flex!important;align-items:center;justify-content:center;gap:5px;flex:none;min-width:0;width:auto!important;height:auto!important;min-height:32px;padding:3px 9px;border-radius:9px;touch-action:manipulation}
+html #scanProWrap #scBotRows .legacy-compact-count{font-size:10px;color:var(--muted);white-space:nowrap}
+html #scanProWrap #scBotRows .legacy-compact .research-bot-settings svg{width:15px;height:15px;pointer-events:none;flex:none}
+html #scanProWrap #scBotRows .legacy-compact>.legacy-bot-explanation:not([hidden]){display:block!important;margin:0 8px 8px;padding:10px;white-space:normal;overflow-wrap:anywhere}
+html #scanProWrap #scBotRows .legacy-compact>.legacy-bot-explanation[hidden]{display:none!important}
+html #scanProWrap #scBotRows .legacy-bot-explanation :is(small,p){display:block;margin:7px 0;line-height:1.45}
 </style>
 </head>
 <body>
@@ -43847,7 +43877,54 @@ export default {
       new MutationObserver(reflect).observe(panel,{attributes:true,attributeFilter:['hidden']});reflect();
     }
   }
+  function standardizeLegacyRadarCards(){
+    const host=$('#scBotRows');
+    if(!host)return;
+    for(const [key,id] of [['AVWAP-3X','scAvwap3xPerfPanel'],['CZF MTF','scCzfMtfPerfPanel']]){
+      const row=host.querySelector('[data-radar-bot="'+key+'"]'),panel=$('#'+id);
+      if(!row||!panel)continue;
+      const title=row.querySelector('.radar-bot-titleline'),gear=row.querySelector('.radar-gear'),legacyToggle=row.querySelector('.side-bot-toggle');
+      if(!title||!gear)continue;
+      row.classList.add('legacy-compact');
+      // Reuse the real gear, original IDs and event listeners. The old secondary
+      // rule control remains a private bridge for existing rule load/save logic.
+      gear.classList.add('research-bot-settings');
+      gear.innerHTML=radarGlassIcon('gear')+'<span>Ayarlar</span>';
+      title.insertBefore(gear,row.querySelector('.radar-bot-tools'));
+      const info=document.createElement('button');info.type='button';info.className='sc-ai-perf-btn legacy-bot-info';info.textContent='Açıklama';
+      info.setAttribute('aria-expanded','false');info.setAttribute('aria-label',row.querySelector('.radar-bot-name').textContent+' açıklama');
+      const explanation=document.createElement('div');
+      explanation.className='legacy-bot-explanation radar-backtest-panel';explanation.hidden=true;explanation.id='legacyBotInfo-'+(key==='CZF MTF'?'czf':'avwap');
+      info.setAttribute('aria-controls',explanation.id);gear.after(info);
+      const heading=document.createElement('strong');heading.textContent=row.querySelector('.radar-bot-name').textContent+' · Çalışma mantığı';explanation.append(heading);
+      const ruleBox=key==='CZF MTF'?row.querySelector('#czfMtfRules'):null, ruleButton=row.querySelector('.radar-bot-rules-btn');
+      // Move only static help copy, not fieldsets, inputs, dynamic source hints or status output.
+      const copyRoot=ruleBox||panel;
+      const descriptions=[...copyRoot.querySelectorAll('p.sc-ai-perf-sub,small')].filter(el=>!el.id&&!el.matches('[role],[data-czf-source-hint],[data-liq-compat],[data-czf-rule-status]')&&el.textContent.trim()&&!el.closest('button,summary,output,h3')&&![...el.attributes].some(a=>a.name.startsWith('data-')));
+      for(const el of descriptions)explanation.append(el);
+      if(key==='AVWAP-3X'){
+        const p=document.createElement('p');p.className='sc-ai-perf-sub';p.textContent='Üç Highest AVWAP (#1, #2, #3) aynı yönde ve #3 Lowest yokken SHORT; ters koşul LONG. #3 karşıt AVWAP çıkış ve seçili kâr alma ayarları kullanılır. Test Et sanal işlemdir; gerçek emir gönderilmez. Mobil tarama için sayfa ekranda açık olmalıdır.';explanation.append(p);
+      }
+      row.append(explanation);
+      info.addEventListener('click',()=>{explanation.hidden=!explanation.hidden;info.setAttribute('aria-expanded',String(!explanation.hidden));});
+      if(ruleButton)ruleButton.classList.add('legacy-unified-rules');
+      // Preserve the existing internal overview toggle for external callers.
+      legacyToggle?.classList.add('legacy-overview-bridge');
+      legacyToggle?.addEventListener('click',()=>{row.dataset.legacyOverview=String(row.classList.contains('side-bot-open'));});
+      const count=row.querySelector('[data-radar-open-count]');if(count){const badge=document.createElement('span');badge.className='legacy-compact-count';badge.append(count,document.createTextNode(' açık'));title.insertBefore(badge,gear);const old=row.querySelector('.radar-bot-count');if(old)old.replaceChildren();}
+      const sync=()=>{
+        const open=!panel.hidden;
+        row.classList.toggle('side-bot-open',open||row.dataset.legacyOverview==='true');
+        gear.setAttribute('aria-expanded',String(open));legacyToggle?.setAttribute('aria-expanded',String(row.classList.contains('side-bot-open')));
+        if(ruleBox&&ruleButton&&ruleBox.hidden===open)ruleButton.click();
+        if(open&&key==='AVWAP-3X'&&row.dataset.legacyOverview!=='true'){const risk=row.querySelector('#scAvwap3xgSettings');if(risk)risk.open=true;}
+      };
+      new MutationObserver(sync).observe(panel,{attributes:true,attributeFilter:['hidden']});
+      sync();
+    }
+  }
   initRadarBotRows();
+  standardizeLegacyRadarCards();
   initResearchRadarCards();
 
   initCompactRadarToolbar();
