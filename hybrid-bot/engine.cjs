@@ -4,7 +4,7 @@ const H=3600000,clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const DEFAULT={initial:1000,risk:.01,maxRisk:.03,maxExposure:1,maxPositions:3,fee:.0005,slip:.0002,dailyLoss:.05,minNotional:10,alphaPartial:.9,technicalWeight:15,pulseWeight:20,agreementWeight:8,calibrationWeight:12,lookback:24*H,minScore:0,mode:'both'};
 function decisionScore(c,t,context,other,history,cfg){
  if(c.signalAt>t)throw Error('future signal');
- const p=context?.(c.symbol,t),valid=p&&p.status==='READY'&&Number.isFinite(p.score)&&Math.abs(p.score)<=1&&Number.isFinite(p.asOf)&&p.asOf<=t&&t-p.asOf<4*H;
+ const p=Object.hasOwn(c,'pulseSnapshot')?c.pulseSnapshot:context?.(c.symbol,t),valid=p&&p.status==='READY'&&Number.isFinite(p.score)&&Math.abs(p.score)<=1&&Number.isFinite(p.asOf)&&p.asOf<=t&&t-p.asOf<4*H;
  const alignment=valid?c.side*p.score:0;
  const corroboration=other?.side&&other.signalAt<=t&&t-other.signalAt<=cfg.lookback?c.side*other.side:0;
  const h=history.filter(x=>x.exitAt<=t&&Number.isFinite(x.netR)).slice(-100);
@@ -14,7 +14,7 @@ function decisionScore(c,t,context,other,history,cfg){
  const score=clamp(50+cfg.technicalWeight*technical+cfg.pulseWeight*alignment+cfg.agreementWeight*corroboration+cfg.calibrationWeight*clamp(reliability,-1,1),0,100);
  return {score,technical,alignment:valid?alignment:null,pulseAsOf:valid?p.asOf:null,corroboration,calibrationSamples:h.length,reliability};
 }
-function run({barsBySymbol,candidates,context,fundingBySymbol={},start,end,config={}}){
+function run({barsBySymbol,candidates,context,fundingBySymbol={},start,end,config={},inactiveWindows=[]}){
  const cfg={...DEFAULT,...config};if(!Number.isFinite(start)||!Number.isFinite(end)||start%H||end%H||end<=start)throw Error('invalid date window');
  const bars=new Map(Object.entries(barsBySymbol).map(([s,rows])=>[s,new Map(rows.map(b=>[b.t,b]))]));
  const schedule=new Map(),funding=new Map(),active=new Map(),pending=new Map(),marks=new Map(),latest={ALFA:new Map(),ICT:new Map()},history={ALFA:[],ICT:[]},ledger=[],entries=[],monthly=new Map();
@@ -36,6 +36,8 @@ function run({barsBySymbol,candidates,context,fundingBySymbol={},start,end,confi
  for(let t=start;t<end;t+=H){const date=new Date(t).toISOString().slice(0,10);if(day!==date){day=date;dayStart=eq();locked=false;}
   for(const [s,p]of active){const b=bars.get(s).get(t);if(!b)throw Error('missing active candle '+s+' '+t);marks.set(s,b.o);}
   for(const f of funding.get(t)||[]){const p=active.get(f.s);if(!p||p.entryAt>=t)continue;const m=f.mark>0?f.mark:marks.get(f.s);if(!(m>0))throw Error('missing funding mark');const n=-p.side*p.rem*m*f.rate;cash+=n;p.realized+=n;p.funding+=n;stats.funding+=n;}
+  // A stopped/disconnected forward session cannot invent entries or observed intrabar exits.
+  if(inactiveWindows.some(w=>t>=w.from&&t<w.to)){pending.clear();for(const [s,p]of active)marks.set(s,bars.get(s).get(t).c);const mark=eq();peak=Math.max(peak,mark);maxDd=Math.max(maxDd,(peak-mark)/Math.max(peak,1e-9));lock();monthly.set(date.slice(0,7),mark);continue;}
   for(const p of [...active.values()]){const b=bars.get(p.symbol).get(t),s=p.side;if(p.engine==='ICT'&&t>=p.entryAt+48*H){close(p,p.rem,b.o,t,'TIME');continue;}if(s*(b.o-p.stop)<=0){close(p,p.rem,b.o,t,'GAP_STOP');continue;}if(p.engine==='ALFA'&&!p.tp1Done&&s*(b.o-p.tp1)>=0){close(p,Math.min(p.rem,p.qty*cfg.alphaPartial),p.tp1,t,'TP1');p.tp1Done=true;p.stop=p.entry;}const target=p.engine==='ALFA'?p.tp2:p.target;if(active.has(p.symbol)&&s*(b.o-target)>=0)close(p,p.rem,p.engine==='ALFA'?target:b.o,t,'TARGET');}
   for(const [s,p] of pending){const b=bars.get(s).get(t);if(!b)throw Error('missing pending candle '+s);if(t>=p.expiry||p.side*(b.o-p.stop)<=0||p.side*(b.o-p.target)>=0){pending.delete(s);stats.expired++;}}
   lock();const cs=schedule.get(t)||[];for(const c of cs){const old=latest[c.engine].get(c.symbol);if(!old||c.signalAt>old.signalAt)latest[c.engine].set(c.symbol,c);else if(c.signalAt===old.signalAt&&c.side!==old.side)latest[c.engine].set(c.symbol,{...c,side:0});}
@@ -48,6 +50,6 @@ function run({barsBySymbol,candidates,context,fundingBySymbol={},start,end,confi
   for(const [s,p]of active){marks.set(s,bars.get(s).get(t).c);}const mark=eq();peak=Math.max(peak,mark);maxDd=Math.max(maxDd,(peak-mark)/Math.max(peak,1e-9));lock();monthly.set(date.slice(0,7),mark);
  }
  const final=eq(),byEngine=Object.fromEntries(['ALFA','ICT'].map(e=>{const a=ledger.filter(p=>p.engine===e);return[e,{closed:a.length,net:a.reduce((s,p)=>s+p.realized,0),win:a.length?a.filter(p=>p.realized>0).length/a.length:0}]}));
- return {initial:cfg.initial,final,net:final-cfg.initial,maxDd,closed:ledger.length,open:active.size,pending:pending.size,win:ledger.length?ledger.filter(p=>p.realized>0).length/ledger.length:0,byEngine,peakRisk,peakExposure,stats,monthly:[...monthly],ledger,entries,openPositions:[...active.values()]};
+ return {initial:cfg.initial,final,net:final-cfg.initial,maxDd,closed:ledger.length,open:active.size,pending:pending.size,win:ledger.length?ledger.filter(p=>p.realized>0).length/ledger.length:0,byEngine,peakRisk,peakExposure,stats,monthly:[...monthly],ledger,entries,openPositions:[...active.values()],pendingOrders:[...pending.values()]};
 }
 module.exports={run,decisionScore,DEFAULT};

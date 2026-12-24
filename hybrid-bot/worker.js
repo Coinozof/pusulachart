@@ -747,7 +747,7 @@ const H=3600000,clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const DEFAULT={initial:1000,risk:.01,maxRisk:.03,maxExposure:1,maxPositions:3,fee:.0005,slip:.0002,dailyLoss:.05,minNotional:10,alphaPartial:.9,technicalWeight:15,pulseWeight:20,agreementWeight:8,calibrationWeight:12,lookback:24*H,minScore:0,mode:'both'};
 function decisionScore(c,t,context,other,history,cfg){
  if(c.signalAt>t)throw Error('future signal');
- const p=context?.(c.symbol,t),valid=p&&p.status==='READY'&&Number.isFinite(p.score)&&Math.abs(p.score)<=1&&Number.isFinite(p.asOf)&&p.asOf<=t&&t-p.asOf<4*H;
+ const p=Object.hasOwn(c,'pulseSnapshot')?c.pulseSnapshot:context?.(c.symbol,t),valid=p&&p.status==='READY'&&Number.isFinite(p.score)&&Math.abs(p.score)<=1&&Number.isFinite(p.asOf)&&p.asOf<=t&&t-p.asOf<4*H;
  const alignment=valid?c.side*p.score:0;
  const corroboration=other?.side&&other.signalAt<=t&&t-other.signalAt<=cfg.lookback?c.side*other.side:0;
  const h=history.filter(x=>x.exitAt<=t&&Number.isFinite(x.netR)).slice(-100);
@@ -757,7 +757,7 @@ function decisionScore(c,t,context,other,history,cfg){
  const score=clamp(50+cfg.technicalWeight*technical+cfg.pulseWeight*alignment+cfg.agreementWeight*corroboration+cfg.calibrationWeight*clamp(reliability,-1,1),0,100);
  return {score,technical,alignment:valid?alignment:null,pulseAsOf:valid?p.asOf:null,corroboration,calibrationSamples:h.length,reliability};
 }
-function run({barsBySymbol,candidates,context,fundingBySymbol={},start,end,config={}}){
+function run({barsBySymbol,candidates,context,fundingBySymbol={},start,end,config={},inactiveWindows=[]}){
  const cfg={...DEFAULT,...config};if(!Number.isFinite(start)||!Number.isFinite(end)||start%H||end%H||end<=start)throw Error('invalid date window');
  const bars=new Map(Object.entries(barsBySymbol).map(([s,rows])=>[s,new Map(rows.map(b=>[b.t,b]))]));
  const schedule=new Map(),funding=new Map(),active=new Map(),pending=new Map(),marks=new Map(),latest={ALFA:new Map(),ICT:new Map()},history={ALFA:[],ICT:[]},ledger=[],entries=[],monthly=new Map();
@@ -779,6 +779,8 @@ function run({barsBySymbol,candidates,context,fundingBySymbol={},start,end,confi
  for(let t=start;t<end;t+=H){const date=new Date(t).toISOString().slice(0,10);if(day!==date){day=date;dayStart=eq();locked=false;}
   for(const [s,p]of active){const b=bars.get(s).get(t);if(!b)throw Error('missing active candle '+s+' '+t);marks.set(s,b.o);}
   for(const f of funding.get(t)||[]){const p=active.get(f.s);if(!p||p.entryAt>=t)continue;const m=f.mark>0?f.mark:marks.get(f.s);if(!(m>0))throw Error('missing funding mark');const n=-p.side*p.rem*m*f.rate;cash+=n;p.realized+=n;p.funding+=n;stats.funding+=n;}
+  // A stopped/disconnected forward session cannot invent entries or observed intrabar exits.
+  if(inactiveWindows.some(w=>t>=w.from&&t<w.to)){pending.clear();for(const [s,p]of active)marks.set(s,bars.get(s).get(t).c);const mark=eq();peak=Math.max(peak,mark);maxDd=Math.max(maxDd,(peak-mark)/Math.max(peak,1e-9));lock();monthly.set(date.slice(0,7),mark);continue;}
   for(const p of [...active.values()]){const b=bars.get(p.symbol).get(t),s=p.side;if(p.engine==='ICT'&&t>=p.entryAt+48*H){close(p,p.rem,b.o,t,'TIME');continue;}if(s*(b.o-p.stop)<=0){close(p,p.rem,b.o,t,'GAP_STOP');continue;}if(p.engine==='ALFA'&&!p.tp1Done&&s*(b.o-p.tp1)>=0){close(p,Math.min(p.rem,p.qty*cfg.alphaPartial),p.tp1,t,'TP1');p.tp1Done=true;p.stop=p.entry;}const target=p.engine==='ALFA'?p.tp2:p.target;if(active.has(p.symbol)&&s*(b.o-target)>=0)close(p,p.rem,p.engine==='ALFA'?target:b.o,t,'TARGET');}
   for(const [s,p] of pending){const b=bars.get(s).get(t);if(!b)throw Error('missing pending candle '+s);if(t>=p.expiry||p.side*(b.o-p.stop)<=0||p.side*(b.o-p.target)>=0){pending.delete(s);stats.expired++;}}
   lock();const cs=schedule.get(t)||[];for(const c of cs){const old=latest[c.engine].get(c.symbol);if(!old||c.signalAt>old.signalAt)latest[c.engine].set(c.symbol,c);else if(c.signalAt===old.signalAt&&c.side!==old.side)latest[c.engine].set(c.symbol,{...c,side:0});}
@@ -791,7 +793,7 @@ function run({barsBySymbol,candidates,context,fundingBySymbol={},start,end,confi
   for(const [s,p]of active){marks.set(s,bars.get(s).get(t).c);}const mark=eq();peak=Math.max(peak,mark);maxDd=Math.max(maxDd,(peak-mark)/Math.max(peak,1e-9));lock();monthly.set(date.slice(0,7),mark);
  }
  const final=eq(),byEngine=Object.fromEntries(['ALFA','ICT'].map(e=>{const a=ledger.filter(p=>p.engine===e);return[e,{closed:a.length,net:a.reduce((s,p)=>s+p.realized,0),win:a.length?a.filter(p=>p.realized>0).length/a.length:0}]}));
- return {initial:cfg.initial,final,net:final-cfg.initial,maxDd,closed:ledger.length,open:active.size,pending:pending.size,win:ledger.length?ledger.filter(p=>p.realized>0).length/ledger.length:0,byEngine,peakRisk,peakExposure,stats,monthly:[...monthly],ledger,entries,openPositions:[...active.values()]};
+ return {initial:cfg.initial,final,net:final-cfg.initial,maxDd,closed:ledger.length,open:active.size,pending:pending.size,win:ledger.length?ledger.filter(p=>p.realized>0).length/ledger.length:0,byEngine,peakRisk,peakExposure,stats,monthly:[...monthly],ledger,entries,openPositions:[...active.values()],pendingOrders:[...pending.values()]};
 }
 module.exports={run,decisionScore,DEFAULT};
 
@@ -803,13 +805,34 @@ function frame4(raw){const out=[];for(let i=0;i<raw.length;i++){const r=raw[i];i
 function prepare(x){if(x.market!=='BINANCE_USDM'||!Number.isSafeInteger(x.start)||!Number.isSafeInteger(x.end)||x.start%x.unit!==0||x.end%x.unit!==0||x.unit!==H||x.end<=x.start)throw Error('UTC kapanmış USD-M saatlik mumlar gerekli.');const symbols=Object.keys(x.bars).sort();if(!symbols.length||symbols.some(s=>!/^[A-Z0-9]{2,25}USDT$/.test(s)))throw Error('Geçersiz USD-M parite listesi.');const tradeSymbols=x.tradeSymbols||symbols;if(!tradeSymbols.length||tradeSymbols.some(s=>!symbols.includes(s)))throw Error('İşlem evreni eksik.');const data=new Map(),bars={},four={},funding={};
  for(const s of symbols){const raw=x.bars[s],a=A.canonical(raw);if(a.length!==raw.length||!a.length||a[0].t>x.start-30*24*H||a.at(-1).t!==x.end-H||a.some((b,i)=>i&&b.t!==a[i-1].t+H))throw Error(s+' mumlarında boşluk, tekrar veya yetersiz ısınma verisi.');if(!Array.isArray(x.funding[s])||!x.funding[s].length)throw Error(s+' fonlama verisi eksik.');if(raw.some(r=>r.length<11||+r[6]!==+r[0]+H-1))throw Error(s+' kapalı mum veya taker hacmi eksik.');bars[s]=a;four[s]=frame4(raw);funding[s]=x.funding[s];const f={},fm={},by=new Map(a.map(b=>[b.t,b]));for(const z of funding[s]){const t=Math.floor(Math.round(Number(z.fundingTime)/60000)*60000/H)*H,rate=Number(z.fundingRate),b=by.get(t);if(!b||!Number.isFinite(rate))continue;f[t]=(f[t]||0)+rate;fm[t]=(fm[t]||0)+rate*(Number(z.markPrice)>0?Number(z.markPrice):b.o);}data.set(s,{rows:a.map(b=>[b.t,b.o,b.h,b.l,b.c,b.v]),f,fm});}
  const pulseCache=new Map();function context(symbol,t){const at=Math.floor(t/F)*F;if(!pulseCache.has(at)){const by={};for(const s of symbols){const a=four[s];let lo=0,hi=a.length;while(lo<hi){const m=(lo+hi)>>1;if(a[m].closeAt<=at)lo=m+1;else hi=m;}by[s]=a.slice(Math.max(0,lo-73),lo);}const p=Pulse.analyze({barsBySymbol:by,observations:x.observations||[],universe:symbols,at,minimumAltCoverage:10});pulseCache.set(at,p);}const q=pulseCache.get(at).bySymbol[symbol];return q?{status:q.status,score:q.contextScore,asOf:q.closedBarAt}:null;}
- const alpha=[];for(const s of tradeSymbols){const cfg={...x.alpha,...{strictHtfAlignment:x.alpha?.strictHtfAlignment!==false}};const b=A.candidatesFor(bars[s],s,x.alphaFrame||6,cfg,{requireLtf:!!x.alphaRequireLtf,minTradeTs:x.start,maxTradeTs:x.end});alpha.push(...b.ready.filter(c=>c.entryAt>=x.start&&c.entryAt<x.end).map(c=>({...c,engine:'ALFA',decisionAt:c.entryAt})));}
- const icfg={start:x.start,end:x.end,baseMs:H,barsPerSignal:4,model:'2022',target:'liquidity',gate:true,rrMin:2,pivot:3,entry:'edge',...x.ict,balance:x.risk?.initial??1000,fee:x.risk?.fee??.0005,slip:x.risk?.slip??.0002};if(!['shared','auto'].includes(icfg.portfolioMode))throw Error('ICT ortak kasa seçili model veya otomatik rejim gerekli.');if(icfg.portfolioMode==='auto'&&!data.has('BTCUSDT'))throw Error('BTC rejim verisi eksik.');const chosen=new Map(tradeSymbols.map(s=>[s,data.get(s)]));const ict=P.candidates(chosen,data.get('BTCUSDT')?.rows||[],{...icfg,smtEthRows:data.get('ETHUSDT')?.rows});const orders=[];for(const [symbol,r]of ict.bySym)for(const e of r.events)if(e.type==='FVG_ORDER'&&e.signal>=x.start&&e.signal<x.end)orders.push({...e,engine:'ICT',symbol,id:`${symbol}:${e.signal}:${e.hours}:${e.side}:${e.model}`,signalAt:e.signal,decisionAt:e.signal,reasons:[e.model,`${e.hours}h`,e.zoneKind]});
+ const alpha=[];for(const s of tradeSymbols){const cfg={...x.alpha,...{strictHtfAlignment:x.alpha?.strictHtfAlignment!==false}};const b=A.candidatesFor(bars[s],s,x.alphaFrame||6,cfg,{requireLtf:!!x.alphaRequireLtf,minTradeTs:x.start,maxTradeTs:x.end});alpha.push(...b.ready.filter(c=>c.entryAt>=x.start&&(x.includeEnd?c.entryAt<=x.end:c.entryAt<x.end)).map(c=>({...c,engine:'ALFA',decisionAt:c.entryAt})));}
+ const icfg={start:x.start,end:x.includeEnd?x.end+H:x.end,baseMs:H,barsPerSignal:4,model:'2022',target:'liquidity',gate:true,rrMin:2,pivot:3,entry:'edge',...x.ict,balance:x.risk?.initial??1000,fee:x.risk?.fee??.0005,slip:x.risk?.slip??.0002};if(!['shared','auto'].includes(icfg.portfolioMode))throw Error('ICT ortak kasa seçili model veya otomatik rejim gerekli.');if(icfg.portfolioMode==='auto'&&!data.has('BTCUSDT'))throw Error('BTC rejim verisi eksik.');const chosen=new Map(tradeSymbols.map(s=>[s,data.get(s)]));const ict=P.candidates(chosen,data.get('BTCUSDT')?.rows||[],{...icfg,smtEthRows:data.get('ETHUSDT')?.rows});const orders=[];for(const [symbol,r]of ict.bySym)for(const e of r.events)if(e.type==='FVG_ORDER'&&e.signal>=x.start&&(x.includeEnd?e.signal<=x.end:e.signal<x.end))orders.push({...e,engine:'ICT',symbol,id:`${symbol}:${e.signal}:${e.hours}:${e.side}:${e.model}`,signalAt:e.signal,decisionAt:e.signal,reasons:[e.model,`${e.hours}h`,e.zoneKind]});
  return {barsBySymbol:bars,candidates:[...alpha,...orders],context,fundingBySymbol:funding,start:x.start,end:x.end,counts:{alfa:alpha.length,ict:orders.length,tradeSymbols:tradeSymbols.length,pulseSymbols:symbols.length}};
 }
 function backtest(x){const p=prepare(x),common={...x.risk};const config={alfa:{...common,mode:'ALFA',minScore:0,pulseWeight:0,agreementWeight:0,calibrationWeight:0},ict:{...common,mode:'ICT',minScore:0,pulseWeight:0,agreementWeight:0,calibrationWeight:0},union:{...common,minScore:0,pulseWeight:0,agreementWeight:0,calibrationWeight:0},hybrid:{...common}};const results={};for(const [name,cfg]of Object.entries(config))results[name]=E.run({...p,config:cfg});return {mode:'PAPER_BACKTEST',counts:p.counts,results};}
 module.exports={prepare,backtest,frame4};
 
+},
+"forward.cjs":function(module,exports,require){
+'use strict';const A=require('./adapter.cjs'),E=require('./engine.cjs'),H=3600000;
+// Captured plans are fixed before the next complete UTC candle opens. No backfill.
+function init(now){if(!Number.isFinite(now))throw Error('invalid clock');const start=Math.ceil(now/H)*H;return {version:1,start,lastBoundary:null,candidates:[],inactive:[],checkpoint:null,paused:false};}
+function paused(s){return {...s,paused:true};}
+function digest(r){return JSON.stringify([r.final,r.maxDd,r.entries,r.ledger,r.openPositions,r.pendingOrders]);}
+function freeze(p,at,observedAt){if(observedAt<at||observedAt>=at+H)throw Error('Capture missed its execution hour');return p.candidates.filter(c=>c.decisionAt===at&&c.signalAt<=at&&(c.engine!=='ICT'||c.expiry>at+H)).map(c=>({...c,originalDecisionAt:at,decisionAt:at+H,observedAt,pulseSnapshot:p.context(c.symbol,at)}));}
+function runPrepared(p,state,boundary,now,config){if(!state||state.version!==1||!Number.isSafeInteger(state.start)||state.start%H||!Number.isSafeInteger(boundary)||boundary%H||boundary<state.start||now<boundary||now>=boundary+H)throw Error('Forward clock/state invalid');
+ if(state.lastBoundary!=null&&boundary<=state.lastBoundary)throw Error('Already processed or stale boundary');
+ let s=JSON.parse(JSON.stringify(state));const previous=s.lastBoundary??s.start;
+ // Never silently re-evaluate a prior observed ledger if the exchange revises historical data.
+ if(s.checkpoint&&previous>s.start){const r=E.run({...p,start:s.start,end:previous,candidates:s.candidates,config,inactiveWindows:s.inactive});if(digest(r)!==s.checkpoint)throw Error('Eski mum/işlem kaydı değişti; oturum durduruldu.');}
+ // Explicit stop or missed hourly observation cancels older unobserved plans and leaves existing positions for gap-open checking.
+ if(s.paused||boundary>previous+H){s.candidates=s.candidates.filter(c=>c.decisionAt<previous);if(boundary>previous)s.inactive.push({from:previous,to:boundary});}
+ s.paused=false;let result=null;if(boundary>s.start){result=E.run({...p,start:s.start,end:boundary,candidates:s.candidates,config,inactiveWindows:s.inactive});s.checkpoint=digest(result);}
+ const batch=freeze(p,boundary,now);s.candidates.push(...batch);s.lastBoundary=boundary;
+ return {mode:'PAPER_FORWARD',state:s,result,planned:batch.length,asOf:boundary,counts:p.counts};}
+function tick(input,state,boundary,now){const p=A.prepare({...input,start:state.start-H,end:boundary,includeEnd:true});return runPrepared(p,state,boundary,now,input.risk);}
+module.exports={init,paused,freeze,runPrepared,tick,digest};
+
 }},cache={};
 function localRequire(key){if(key==='../ict-model.js')return self.PusulaICT;if(key==='../ict-portfolio.js')return self.PusulaICTPortfolio;key=key.replace(/^\.\//,'');if(!modules[key]&&modules[key+'.js'])key+='.js';if(!modules[key])throw Error('Unknown module '+key);if(cache[key])return cache[key].exports;const m={exports:{}};cache[key]=m;modules[key](m,m.exports,localRequire);return m.exports;}
-self.onmessage=e=>{try{if(e.data?.type!=='BACKTEST')throw Error('Only historical paper backtest allowed');postMessage({ok:true,result:localRequire('adapter.cjs').backtest(e.data.input)});}catch(err){postMessage({ok:false,error:err?.message||String(err)});}};
+self.onmessage=e=>{try{if(e.data?.type==='BACKTEST')postMessage({ok:true,result:localRequire('adapter.cjs').backtest(e.data.input)});else if(e.data?.type==='FORWARD')postMessage({ok:true,result:localRequire('forward.cjs').tick(e.data.input,e.data.state,e.data.boundary,Date.now())});else throw Error('Only paper tests allowed');}catch(err){postMessage({ok:false,error:err?.message||String(err)});}};
