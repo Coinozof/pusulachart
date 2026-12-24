@@ -1,0 +1,169 @@
+//@version=6
+// Independent compact adaptation of Matswm86 LiqSweep+iFVG (MIT); not the original full indicator.
+// NY 09:30-16:00; hourly variant starts at 10:00, no partial-hour inference.
+// Only latest live gap per direction; first touch consumes session level.
+indicator("Seans Sweep + iFVG", shorttitle="SEANS IFVG", overlay=true)
+showLevels=input.bool(true,"Seans seviyeleri")
+ttl=input.int(180,"Süpürme süresi (dakika)",minval=15,maxval=720)
+minGap=input.float(0.1,"Minimum FVG / ATR",minval=0)
+raidBuf=input.float(0.05,"Süpürme tamponu / ATR",minval=0)
+tfOk=timeframe.isintraday and (timeframe.multiplier==5 or timeframe.multiplier==15 or timeframe.multiplier==30 or timeframe.multiplier==60)
+nyStart=timeframe.multiplier==60 ? "1000-1600" : "0930-1600"
+gap=not na(time[1]) and time-time[1]!=timeframe.multiplier*60000
+var float runningAtr=na
+var int warm=0
+if barstate.isconfirmed and gap
+    runningAtr:=na
+    warm:=0
+atr=warm>=14 ? runningAtr : na
+ny=not na(time(timeframe.period,nyStart,"America/New_York"))
+lo=not na(time(timeframe.period,"0300-1100","America/New_York"))
+as=not na(time(timeframe.period,"2000-0100","America/New_York"))
+entryWin=not na(time(timeframe.period,"0100-1500","America/New_York"))
+
+var float nyHi=na
+var float nyLo=na
+var float nyLiveHi=na
+var float nyLiveLo=na
+var bool nyFull=false
+if tfOk and barstate.isconfirmed
+    if gap
+        nyHi:=na
+        nyLo:=na
+        nyLiveHi:=na
+        nyLiveLo:=na
+        nyFull:=false
+    if ny and (not ny[1] or gap)
+        nyHi:=high
+        nyLo:=low
+        nyFull:=hour(time,"America/New_York")== (timeframe.multiplier==60 ? 10 : 9) and minute(time,"America/New_York")== (timeframe.multiplier==60 ? 0 : 30)
+    else if ny
+        nyHi:=math.max(nz(nyHi,high),high)
+        nyLo:=math.min(nz(nyLo,low),low)
+    else if ny[1] and not gap and nyFull
+        nyLiveHi:=nyHi
+        nyLiveLo:=nyLo
+
+var float loHi=na
+var float loLo=na
+var float loLiveHi=na
+var float loLiveLo=na
+var bool loFull=false
+if tfOk and barstate.isconfirmed
+    if gap
+        loHi:=na
+        loLo:=na
+        loLiveHi:=na
+        loLiveLo:=na
+        loFull:=false
+    if lo and (not lo[1] or gap)
+        loHi:=high
+        loLo:=low
+        loFull:=hour(time,"America/New_York")==3 and minute(time,"America/New_York")==0
+    else if lo
+        loHi:=math.max(nz(loHi,high),high)
+        loLo:=math.min(nz(loLo,low),low)
+    else if lo[1] and not gap and loFull
+        loLiveHi:=loHi
+        loLiveLo:=loLo
+
+var float asHi=na
+var float asLo=na
+var float asLiveHi=na
+var float asLiveLo=na
+var bool asFull=false
+if tfOk and barstate.isconfirmed
+    if gap
+        asHi:=na
+        asLo:=na
+        asLiveHi:=na
+        asLiveLo:=na
+        asFull:=false
+    if as and (not as[1] or gap)
+        asHi:=high
+        asLo:=low
+        asFull:=hour(time,"America/New_York")==20 and minute(time,"America/New_York")==0
+    else if as
+        asHi:=math.max(nz(asHi,high),high)
+        asLo:=math.min(nz(asLo,low),low)
+    else if as[1] and not gap and asFull
+        asLiveHi:=asHi
+        asLiveLo:=asLo
+var int armL=na
+var int armS=na
+var int armLi=na
+var int armSi=na
+var float bullLo=na
+var float bearHi=na
+var int bullI=na
+var int bearI=na
+buy=false
+sell=false
+raidL=false
+raidS=false
+if tfOk and barstate.isconfirmed
+    if gap
+        armL:=na
+        armS:=na
+        bullLo:=na
+        bearHi:=na
+    if not na(nyLiveHi) and high>=nyLiveHi
+        raidS:=raidS or (not na(atr) and high>nyLiveHi+raidBuf*atr)
+        nyLiveHi:=na
+    if not na(nyLiveLo) and low<=nyLiveLo
+        raidL:=raidL or (not na(atr) and low<nyLiveLo-raidBuf*atr)
+        nyLiveLo:=na
+    if not na(loLiveHi) and high>=loLiveHi
+        raidS:=raidS or (not na(atr) and high>loLiveHi+raidBuf*atr)
+        loLiveHi:=na
+    if not na(loLiveLo) and low<=loLiveLo
+        raidL:=raidL or (not na(atr) and low<loLiveLo-raidBuf*atr)
+        loLiveLo:=na
+    if not na(asLiveHi) and high>=asLiveHi
+        raidS:=raidS or (not na(atr) and high>asLiveHi+raidBuf*atr)
+        asLiveHi:=na
+    if not na(asLiveLo) and low<=asLiveLo
+        raidL:=raidL or (not na(atr) and low<asLiveLo-raidBuf*atr)
+        asLiveLo:=na
+    if raidL and raidS
+        armL:=na
+        armS:=na
+    else if raidL
+        armL:=time_close
+        armLi:=bar_index
+    else if raidS
+        armS:=time_close
+        armSi:=bar_index
+    if not na(armL) and time_close-armL>ttl*60000
+        armL:=na
+    if not na(armS) and time_close-armS>ttl*60000
+        armS:=na
+    if not na(bearHi) and close>bearHi
+        if not na(armL) and time_close>armL and bearI>=armLi-30 and entryWin
+            buy:=true
+            armL:=na
+        bearHi:=na
+    if not na(bullLo) and close<bullLo
+        if not na(armS) and time_close>armS and bullI>=armSi-30 and entryWin
+            sell:=true
+            armS:=na
+        bullLo:=na
+    if not na(atr) and low>high[2] and low-high[2]>=minGap*atr
+        bullLo:=high[2]
+        bullI:=bar_index
+    if not na(atr) and high<low[2] and low[2]-high>=minGap*atr
+        bearHi:=low[2]
+        bearI:=bar_index
+    tr=gap or na(close[1]) ? high-low : math.max(high-low,math.max(math.abs(high-close[1]),math.abs(low-close[1])))
+    runningAtr:=warm==0 ? tr : runningAtr+(tr-runningAtr)/math.min(14,warm+1)
+    warm:=warm+1
+plot(showLevels and tfOk ? nyLiveHi : na,"New York Üst",color=color.orange,style=plot.style_linebr)
+plot(showLevels and tfOk ? nyLiveLo : na,"New York Alt",color=color.orange,style=plot.style_linebr)
+plot(showLevels and tfOk ? loLiveHi : na,"Londra Üst",color=color.blue,style=plot.style_linebr)
+plot(showLevels and tfOk ? loLiveLo : na,"Londra Alt",color=color.blue,style=plot.style_linebr)
+plot(showLevels and tfOk ? asLiveHi : na,"Asya Üst",color=color.purple,style=plot.style_linebr)
+plot(showLevels and tfOk ? asLiveLo : na,"Asya Alt",color=color.purple,style=plot.style_linebr)
+plotshape(buy and not sell, title="LONG", style=shape.triangleup, location=location.belowbar, color=color.lime, text="iFVG L")
+plotshape(sell and not buy, title="SHORT", style=shape.triangledown, location=location.abovebar, color=color.orange, text="iFVG S")
+alertcondition(buy and not sell, title="LONG", message="Seans Sweep iFVG LONG")
+alertcondition(sell and not buy, title="SHORT", message="Seans Sweep iFVG SHORT")
