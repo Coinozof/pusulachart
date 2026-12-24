@@ -7100,6 +7100,11 @@ html #scanProWrap :is(.radar-bot-kur,.radar-bot-save,.radar-round.radar-gear),ht
  background:var(--pc-ui-selected-bg)!important;color:var(--active-ink)!important;border-color:var(--pc-ui-selected-bg)!important;
 }
 html #scanProWrap :is(.condition-scan-icon,.radar-round:not(.radar-gear,.czf-radar-indicator),.radar-bot-stop) {background:var(--pc-ui-control-material)!important;color:var(--button-ink)!important;border-color:var(--pc-ui-line)!important}
+/* Running/idle is semantic state, not ordinary control ink. */
+html #scanProWrap .radar-bot-head .radar-round.czf-radar-indicator {
+ background:var(--pc-ui-control-material)!important;color:var(--pc-ui-radar-idle,#ff6b77)!important;border-color:var(--pc-ui-line)!important;
+}
+html #scanProWrap .radar-bot-head .radar-round.czf-radar-indicator[data-scanning=true] {color:var(--pc-ui-radar-running,#42e695)!important}
 html #scanProWrap :is(.radar-bot-clear,.condition-scan-remove) {background:color-mix(in srgb,var(--down) 9%,var(--pc-ui-panel))!important;color:var(--pc-ui-down-text)!important;border-color:var(--pc-ui-line)!important}
 html #scanProWrap :is(.radar-bot-state[data-phase=active],.radar-bot-emblem,.sc-ai-pill.bull,.sc-badge.al) {background:color-mix(in srgb,var(--up) 8%,var(--pc-ui-panel))!important;color:var(--pc-ui-up-text)!important;border-color:var(--pc-ui-line)!important}
 html #scanProWrap :is(.sc-ai-pill.veto,.sc-ai-pill.bear,.sc-badge.sat) {background:color-mix(in srgb,var(--down) 8%,var(--pc-ui-panel))!important;color:var(--pc-ui-down-text)!important}
@@ -21345,6 +21350,8 @@ function finishThemePalette(root,custom,id=state.theme) {
     root.style.setProperty('--pc-ui-'+name+'-text',contrastOn(panels,val));
     if(validStudioColor(val))root.style.setProperty('--pc-ui-'+name+'-ink',ink(val,fg));
   }
+  root.style.setProperty('--pc-ui-radar-idle',contrastOn([...panels,button].filter(validStudioColor),'#ff6b77',3));
+  root.style.setProperty('--pc-ui-radar-running',contrastOn([...panels,button].filter(validStudioColor),'#42e695',3));
   root.style.setProperty('--button-ink',ink(button,fg));
 
   root.style.setProperty('--active-ink',ink(active,read('--accent-ink')));
