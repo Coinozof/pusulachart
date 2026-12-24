@@ -17,8 +17,6 @@ def run(browser,width):
         if u.startswith(URL):return r.continue_()
         if 'api.rss2json.com' in u and 'news.google.com' in urllib.parse.unquote(u):
             requests.append(urllib.parse.unquote(u))
-            stamp=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d %H:%M:%S')
-            return r.fulfill(json={'status':'ok','items':[{'title':'Ethereum haber %d - Kaynak'%i,'pubDate':stamp,'link':'https://example.com/eth/%d'%i} for i in range(7)]+[{'title':'Bitcoin ilgisiz - Kaynak','pubDate':stamp,'link':'https://example.com/btc/irrelevant'}]})
         return r.abort()
     page.route("**/*",route)
     page.route(re.compile("^"+re.escape(URL)+r"(?:\?.*)?$"),lambda r:r.fulfill(status=200,content_type="text/html; charset=utf-8",body=html))
@@ -29,7 +27,7 @@ def run(browser,width):
     page.evaluate("""() => {
       const f=pairNewsFixture; f.state.favLists=[{id:'news-test',name:'Haber Testi',pairs:['BTCUSDT','ETHUSDT']}];
       f.state.watchActiveId='news-test';f.openSideTab('watch');
-      f.setNews(Array.from({length:7},(_,i)=>({orig:'Bitcoin haber '+i,src:'Test',url:'https://example.com/btc/'+i,ts:Date.now()-i*1000})));
+      f.setNews([...Array.from({length:7},(_,i)=>({orig:'Bitcoin haber '+i,src:'Test',url:'https://example.com/btc/'+i,ts:Date.now()-i*1000})),{orig:'Ethereum haber',src:'Test',url:'https://example.com/eth/0',ts:Date.now()}]);
       f.renderWatchlist();
     }""")
     btc=page.locator("[data-wsym='BTCUSDT']")
@@ -50,16 +48,16 @@ def run(browser,width):
     if width>=768:eth.hover()
     eth.locator("[data-watch-pair-news]").click()
     expect(pop).to_contain_text("ETHUSDT")
-    expect(pop.locator(".wl-pair-news-item")).to_have_count(5)
-    assert len(requests)==1 and "Ethereum" in requests[0]
+    expect(pop.locator(".wl-pair-news-item")).to_have_count(1)
+    assert not requests
     assert all("Ethereum" in x for x in pop.locator(".wl-pair-news-title").all_text_contents())
     pop.locator("[data-watch-action=close]").click()
     if width>=768:eth.hover()
     eth.locator("[data-watch-pair-news]").click()
-    expect(pop.locator(".wl-pair-news-item")).to_have_count(5);assert len(requests)==1
+    expect(pop.locator(".wl-pair-news-item")).to_have_count(1);assert not requests
     pop.locator("[data-watch-action=close]").click();expect(pop).not_to_be_visible()
     assert page.evaluate("pairNewsFixture.state.favLists[0].pairs")==["BTCUSDT","ETHUSDT"]
-    page.close();print("PASS watchlist scoped news and bounded on-demand request",width)
+    page.close();print("PASS watchlist scoped news with zero extra requests",width)
 if __name__=="__main__":
     with sync_playwright() as p:
         browser=p.chromium.launch(executable_path=os.getenv("CHROMIUM") or None,args=['--no-sandbox'])

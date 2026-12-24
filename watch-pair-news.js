@@ -1,4 +1,4 @@
-/* On-demand watchlist news: bounded in-memory cache, no background requests. */
+/* Watchlist news: reuse the existing news feed, with no additional network requests. */
 (function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory();else root.PusulaPairNews=factory();})(globalThis,function(){
 'use strict';
 const KNOWN={BTC:'Bitcoin',ETH:'Ethereum',SOL:'Solana',XRP:'Ripple',DOGE:'Dogecoin',ADA:'Cardano',AVAX:'Avalanche',LINK:'Chainlink',DOT:'Polkadot',LTC:'Litecoin',BCH:'Bitcoin Cash',AAVE:'Aave',ATOM:'Cosmos',BNB:'BNB',NEAR:'NEAR Protocol',TRX:'Tron',UNI:'Uniswap',XLM:'Stellar',FIL:'Filecoin',ETC:'Ethereum Classic',SUI:'Sui'};
@@ -38,37 +38,5 @@ function select(items,a,now=Date.now()){
  for(const it of sorted){const url=safeUrl(it.url),title=dedupTitle(safeStr(it.orig));if(seenUrl.has(url)||seenTitle.has(title))continue;seenUrl.add(url);seenTitle.add(title);out.push({...it,url});if(out.length===5)break;}
  return out;
 }
-function queryUrl(a){
- if(!a.queryable)return null;
- const terms=a.names.concat(a.base?[a.base]:[]).filter(x=>/^[\p{L}\p{N} .&'/-]{2,80}$/u.test(x)).slice(0,3);
- if(!terms.length)return null;
- const name=terms.map(t=>'"'+t+'"').join(' OR ');
- const q='('+name+') '+(a.crypto?'(kripto OR crypto OR token)':'(borsa OR finans OR piyasa)')+' when:30d';
- const rss='https://news.google.com/rss/search?'+new URLSearchParams({q,hl:'tr',gl:'TR',ceid:'TR:tr'});
- return 'https://api.rss2json.com/v1/api.json?rss_url='+encodeURIComponent(rss);
-}
-function fromRss(body){if(body?.status!=='ok'||!Array.isArray(body.items))throw Error('Haber kaynağı kullanılamıyor');return body.items.slice(0,20).map(it=>{
- const raw=safeStr(it.title),i=raw.lastIndexOf(' - '),title=i>0?raw.slice(0,i):raw,src=i>0?raw.slice(i+3):'Haber';
- const iso=safeStr(it.pubDate).replace(' ','T');const ts=Date.parse(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(iso)?iso:iso+'Z');
- return {orig:title,src,url:safeUrl(it.link),ts};
- }).filter(x=>x.orig&&x.url&&Number.isFinite(x.ts));}
-function createLoader(fetcher,{ttlMs=300000,maxEntries=32,clock=Date.now}={}){
- const cache=new Map(),pending=new Map();
- async function load(a,existing=[],signal){
-  const initial=select(existing,a,clock());
-  if(initial.length>=5||!a.queryable)return {items:initial,source:'current',unavailable:false};
-  const hit=cache.get(a.key);if(hit&&clock()-hit.at<ttlMs)return {items:select([...initial,...hit.items],a,clock()),source:'cached',unavailable:false};
-  const url=queryUrl(a);if(!url)return {items:initial,source:'current',unavailable:false};
-  // Only one pending request per asset. No per-row preload. A close/other pair never writes to UI.
-  if(!pending.has(a.key)){
-   const work=Promise.resolve().then(()=>fetcher(url,signal)).then(fromRss).then(items=>{
-    if(cache.size>=maxEntries)cache.delete(cache.keys().next().value);cache.set(a.key,{at:clock(),items});return items;
-   }).finally(()=>pending.delete(a.key));pending.set(a.key,work);
-  }
-  try{const items=await pending.get(a.key);return {items:select([...initial,...items],a,clock()),source:'lookup',unavailable:false};}
-  catch{return {items:initial,source:'current',unavailable:true};}
- }
- return {load};
-}
-return Object.freeze({asset,related,safeUrl,select,queryUrl,fromRss,createLoader});
+return Object.freeze({asset,related,safeUrl,select});
 });

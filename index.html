@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612242015">
+<meta name="pusula-release" content="202612242045">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -11769,7 +11769,7 @@ function* paintPineSteps(ctx,out,X){
 <script src="./czf-mtf-backtest.js?v=202612221926"></script>
 <script src="./radar-trade-export.js?v=2"></script>
 <script src="./watchlist-import.js?v=6"></script>
-<script src="./watch-pair-news.js?v=1"></script>
+<script src="./watch-pair-news.js?v=2"></script>
 <script src="./binance-liquidations.js?v=5"></script>
 <script src="./binance-depth-heatmap.js?v=11"></script>
 <script src="./czf-rule-matrix.js?v=202612222013"></script>
@@ -28655,7 +28655,6 @@ function wlOpenDD(kind, btn, fromExternalAnchor=false, pair=null) {
   wlMenuButtons.forEach(button=>button.setAttribute('aria-expanded',String(button===btn)));
 }
 function wlCloseDD() {
-  if(wlDDKind==='pairnews'){watchPairNewsEpoch++;watchPairNewsController?.abort();watchPairNewsController=null;}
   watchListEdit?.controller?.abort();
   if (wlDDKind === null) return;
   finishWatchColumnDrag();
@@ -28907,29 +28906,22 @@ watchRows.addEventListener('contextmenu',event=>{
   wlOpenDD('pair',null,false,pair);
   wlDD.querySelector('select,input')?.focus({preventScroll:true});
 });
-// Small scoped menu: first reuse existing news; query only on demand when fewer than five match.
-let watchPairNewsEpoch=0,watchPairNewsController=null,watchPairNewsResult=null;
-const watchPairNewsLoader=window.PusulaPairNews?.createLoader((url,signal)=>fetchJson(url,6000,signal));
+// Pure view of the existing feed; no extra provider, timer, cache or network request.
+let watchPairNewsResult=[];
 function watchPairNewsMenu(){
-  const context=watchPairContext,r=watchPairNewsResult;
-  const items=r?.items||[];
+  const context=watchPairContext,items=watchPairNewsResult;
   const rows=items.map(n=>`<a class="wl-pair-news-item" href="${esc(n.url)}" target="_blank" rel="noopener noreferrer"><span class="wl-pair-news-title" title="${esc(state.newsTr&&n.tr?n.tr:n.orig)}">${esc(state.newsTr&&n.tr?n.tr:n.orig)}</span><span class="wl-pair-news-meta">${esc(n.src||'Haber')} · ${esc(new Date(n.ts).toLocaleString('tr-TR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))}</span></a>`).join('');
-  const status=!r?'Haberler aranıyor…':r.loading?'Diğer ilgili haberler aranıyor…':r.unavailable?'Ek haber kaynağı yanıt vermedi.':items.length?'':'Bu parite için doğrulanmış güncel haber bulunamadı.';
-  return watchRefHead(esc(context.symbol)+' · Haberler')+'<div class="wl-pair-news-status" role="status">'+esc(status||('Son '+items.length+' ilgili haber'))+'</div>'+rows;
+  const status=items.length?'Mevcut akışta son '+items.length+' ilgili haber':'Mevcut haber akışında bu pariteye ait haber bulunamadı.';
+  return watchRefHead(esc(context.symbol)+' · Haberler')+'<div class="wl-pair-news-status" role="status">'+esc(status)+'</div>'+rows;
 }
-async function openWatchPairNews(btn,row){
+function openWatchPairNews(btn,row){
   const symbol=row.dataset.wsym,market=resolveSym(symbol),api=window.PusulaPairNews;
-  if(!symbol||!market||!api||!watchPairNewsLoader)return;
+  if(!symbol||!market||!api)return;
   if(wlDDKind==='pairnews'&&watchPairContext?.symbol===symbol){wlCloseDD();return;}
   const box=btn.getBoundingClientRect(),asset=api.asset(market,watchKnownPairName(market));
-  const existing=Array.isArray(cachedNews)?cachedNews:[];
-  watchPairNewsResult={items:api.select(existing,asset),loading:true};
+  watchPairNewsResult=api.select(Array.isArray(cachedNews)?cachedNews:[],asset);
   wlOpenDD('pairnews',null,false,{symbol,x:Math.max(6,box.right-Math.min(310,innerWidth-12)),y:box.bottom+4});
-  const id=++watchPairNewsEpoch,controller=new AbortController();watchPairNewsController=controller;
   wlDD.querySelector('[data-watch-action=close]')?.focus({preventScroll:true});
-  const r=await watchPairNewsLoader.load(asset,existing,controller.signal);
-  if(controller.signal.aborted||id!==watchPairNewsEpoch||wlDDKind!=='pairnews'||watchPairContext?.symbol!==symbol)return;
-  watchPairNewsResult=r;const hadFocus=wlDD.contains(document.activeElement);wlDD.innerHTML=watchPairNewsMenu();positionWatchOverlay();if(hadFocus)wlDD.querySelector('[data-watch-action=close]')?.focus({preventScroll:true});
 }
 function watchPairMenu(){
   const {symbol,listId,group}=watchPairContext;

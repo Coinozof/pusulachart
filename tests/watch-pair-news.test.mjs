@@ -12,14 +12,10 @@ test('only relevant asset, newest five, no duplicate and no unsafe link',()=>{
 test('known names and no quote token, future timestamp rejected',()=>{
  assert.equal(api.related(n('USDT haber',1),btc),false);assert.equal(api.related(n('BTC yükseliyor',1),btc),true);
  assert.equal(api.select([{...n('Bitcoin',1),ts:now+600000}],btc,now).length,0);
- assert.match(decodeURIComponent(api.queryUrl(eth)),/Ethereum/);
+ assert.equal(api.select([n('Bitcoin haber',1)],eth,now).length,0);
 });
-test('no background calls; existing five avoids request; one on-demand request, bounded cache',async()=>{
- let calls=0;const loader=api.createLoader(async()=>{calls++;return {status:'ok',items:[{title:'Bitcoin haber - Kaynak',pubDate:'2026-12-24 11:30:00',link:'https://example.com/article'}]};},{clock:()=>now});
- assert.equal(calls,0);await loader.load(btc,Array.from({length:5},(_,i)=>n('Bitcoin '+i,i)));assert.equal(calls,0);
- let a=await loader.load(btc,[]);assert.equal(a.items.length,1);assert.equal(calls,1);a=await loader.load(btc,[]);assert.equal(a.items.length,1);assert.equal(calls,1);await loader.load(eth,[]);assert.equal(calls,2);
-});
-test('source failure returns the existing matches honestly',async()=>{
- const loader=api.createLoader(async()=>{throw Error('503')},{clock:()=>now});
- const r=await loader.load(btc,[n('Bitcoin haber',1),n('Ethereum haber',2)]);assert.equal(r.unavailable,true);assert.equal(r.items.length,1);
+test('no additional source, fetch or cache methods exposed and short results remain short',()=>{
+ assert.equal(api.createLoader,undefined);assert.equal(api.queryUrl,undefined);
+ assert.equal(api.select([n('Ethereum news',1),n('Bitcoin rises',2)],btc,now).length,1);
+ assert.equal(api.select([],btc,now).length,0);
 });
