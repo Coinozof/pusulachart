@@ -6,8 +6,8 @@ ALPHA="""e=>{const c=document.createElement('canvas');c.width=c.height=1;const x
 STYLE="""e=>{const c=getComputedStyle(e);return [c.backgroundColor,c.backgroundImage,c.color,c.borderColor]}"""
 def assert_frost(locator):
     expect(locator).to_be_visible()
-    alpha=locator.evaluate(ALPHA); assert 38<alpha<140,(alpha,locator.get_attribute('id'))
-    assert 'blur(10px)' in locator.evaluate('e=>getComputedStyle(e).backdropFilter')
+    alpha=locator.evaluate(ALPHA); assert alpha==0,(alpha,locator.get_attribute('id'))
+    assert locator.evaluate('e=>getComputedStyle(e).backdropFilter')=='none'
 
 def assert_button_same(page,selector):
     loc=page.locator(selector).first;expect(loc).to_be_visible()
@@ -20,13 +20,16 @@ def assert_button_same(page,selector):
 def visible_backdrop(page,locator,*,frost=True):
     # Synthetic chart-color fixture below the real menu; measure composited screenshots,
     # rather than assuming backdrop-filter CSS means the underlying picture actually shows.
-    locator.evaluate("""e=>{const f=document.createElement('div');f.id='glassTestBackdrop';const z=Number(getComputedStyle(e).zIndex)||85;f.style='position:fixed;inset:0;pointer-events:none;z-index:'+(z-1)+';background:rgb(190,50,50)';e.before(f)}""")
+    locator.evaluate("""e=>{const f=document.createElement('div');f.id='glassTestBackdrop';const z=Number(getComputedStyle(e).zIndex)||85;f.style='position:fixed;inset:0;pointer-events:auto;z-index:'+(z-1)+';background:rgb(190,50,50)';f.onclick=()=>window.__glassBehindClicks=(window.__glassBehindClicks||0)+1;window.__glassBehindClicks=0;e.before(f)}""")
     box=locator.bounding_box()
     if locator.get_attribute('id')=='pcMobSheet':
       # Sample the empty gutter between the tool tiles, not the opaque header controls.
       tiles=locator.locator('.dm-tile')
       a=tiles.nth(0).bounding_box();b=tiles.nth(1).bounding_box()
       x=int((a['x']+a['width']+b['x'])/2);y=int(a['y']+a['height']/2)
+    elif locator.get_attribute('id')=='pcMobToolsStack':
+      buttons=locator.locator('button');a=buttons.nth(0).bounding_box();b=buttons.nth(1).bounding_box()
+      x=int(a['x']+a['width']/2);y=int((a['y']+a['height']+b['y'])/2)
     elif locator.get_attribute('id')=='dock':
       # Outer gutter, away from the Radar header and card bodies.
       x=int(box['x']+5);y=int(box['y']+min(90,box['height']/3))
@@ -44,6 +47,12 @@ def visible_backdrop(page,locator,*,frost=True):
       # cannot pass. Drawing gaps retain the stronger 55-point requirement.
       threshold=42 if locator.get_attribute('id')=='dock' else 55
       assert max(abs(x-y) for x,y in zip(a,b))>threshold,(locator.get_attribute('id'),a,b)
+      # Click an empty part of the clear panel. It must receive the hit, not the live target underneath.
+      pt=locator.evaluate("""(e,p)=>{const hit=(x,y)=>{const z=document.elementFromPoint(x,y);return z&&e.contains(z)&&!z.closest('button,input,select,textarea,a,[role=button],[role=menuitem],label')};if(hit(p.x,p.y))return [p.x,p.y];const r=e.getBoundingClientRect();for(let y=r.top+5;y<r.bottom-5;y+=5)for(let x=r.left+5;x<r.right-5;x+=5)if(hit(x,y))return [x,y];return null}""",{'x':x,'y':y})
+      assert pt,locator.get_attribute('id')
+      if page.evaluate('navigator.maxTouchPoints>0'):page.touchscreen.tap(*pt)
+      else:page.mouse.click(*pt)
+      assert page.evaluate('window.__glassBehindClicks')==0,'Click passed through clear glass'
     finally:page.evaluate("document.querySelector('#glassTestBackdrop').remove()")
 
 def check(browser,width):
@@ -55,6 +64,10 @@ def check(browser,width):
     expect(page.locator('html')).to_have_attribute('data-pc-neutral','clear')
     page.reload();expect(page.locator('html')).to_have_attribute('data-pc-neutral','clear')
     assert page.locator('#chartViewport').evaluate('e=>getComputedStyle(e).backdropFilter')=='none'
+    # Check the visible glass lens rather than a flat fill; original semantics and sizing are unchanged.
+    control=page.locator('#pcMobToolsMidBtn' if width<768 else '#workspaceRail [data-dock=scan]')
+    assert 'radial-gradient' in control.evaluate('e=>getComputedStyle(e).backgroundImage')
+    assert 'inset' in control.evaluate('e=>getComputedStyle(e).boxShadow')
     if width<768:
       page.locator('#pcMobDrawOpen').click();sheet=page.locator('#pcMobSheet.draw-mode');assert_frost(sheet)
       for sel in ('.ms-head','.ms-body','.dm-grid-wrap','.dm-grid'):
@@ -63,7 +76,7 @@ def check(browser,width):
       page.locator('#pcMobSheetClose').click()
       page.locator('#pcMobToolsMidBtn').click();stack=page.locator('#pcMobToolsStack.open');expect(stack).to_be_visible();assert stack.evaluate(ALPHA)==0
       for code in ('ind','metrics','data'):expect(stack.locator('[data-mtool5="'+code+'"]').first).to_be_visible()
-      assert_button_same(page,'#pcMobToolsStack button');page.locator('#pcMobToolsMidBtn').click()
+      assert_button_same(page,'#pcMobToolsStack button');visible_backdrop(page,stack);page.locator('#pcMobToolsMidBtn').click()
       page.locator('#pcMobRadarBtn').click()
       radar=page.locator('#dock.scan-open');assert_frost(radar);visible_backdrop(page,radar)
     else:

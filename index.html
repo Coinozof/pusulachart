@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612241540">
+<meta name="pusula-release" content="202612241555">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -7203,24 +7203,24 @@ html :is(#card-order .ord-seg .sell-on,#pcMobTradeDrawer .mtd-side .sell.on) {co
 }
 </style>
 <style id="pcClearDrawingFrost">
-/* Tam Şeffaf: transmissive surroundings, not altered button or bot-card material. */
+/* Tam Şeffaf: clear glass surroundings, no obscuring blur, no click-through. */
 @layer liquid-controls {
  html[data-pc-neutral="clear"] body :is(#pcMobSheet.draw-mode,#drawFlyout.draw-flyout,#mobileDrawMenu,.dm-quick-pop,#dock.scan-open:not(.collapsed),#rightPanel:not(.hidden):has(#dock.scan-open)) {
-   background:color-mix(in srgb,var(--neutral-ink-surface,#eff3f1) 28%,transparent)!important;
-   -webkit-backdrop-filter:blur(10px) saturate(1.08)!important;
-   backdrop-filter:blur(10px) saturate(1.08)!important;
+   background:transparent!important;
+   -webkit-backdrop-filter:none!important;
+   backdrop-filter:none!important;
+   pointer-events:auto!important;
    color:var(--pc-ui-fg)!important;
  }
  html[data-pc-neutral="clear"] body #pcMobSheet.draw-mode :is(.ms-head,.ms-body,.dm-tabs,.dm-grid-wrap,.dm-grid) {background:transparent!important}
  html[data-pc-neutral="clear"] body #mobileDrawContent #drawFlyout {background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
- html[data-pc-neutral="clear"] body:has(#pcMobSheet.draw-mode.open) #pcMobSheetBackdrop {background:rgba(232,239,236,.04)!important}
+ html[data-pc-neutral="clear"] body:has(#pcMobSheet.draw-mode.open) #pcMobSheetBackdrop {background:transparent!important;pointer-events:auto!important}
  /* These are floating individual controls. A wrapper must not paint a white rectangle. */
  html[data-pc-neutral="clear"] body :is(#pcMobToolsStack,#pcMobFavTfStack,#pcMobNewsStack) {
    background:transparent!important;box-shadow:none!important;
    -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
  }
- /* One frosted surface behind Radar; all nested layout wrappers remain clear.
-    Do not touch .radar-bot, the bot panels, or the actual buttons. */
+ /* Clear surroundings behind Radar; card bodies retain their own material. */
  html[data-pc-neutral="clear"] body #dock.scan-open :is(.dockbody,.dock-panel-header,[data-panel="scan"],#marketScanner,#scanProWrap,#scAiStatusBar,#scScanResults,#scanAlarmsGrid,#scBotRows),
  html[data-pc-neutral="clear"] body #rightPanel:has(#dock.scan-open) :is(#sideWorkspace,#dock.scan-open) {
    background:transparent!important;
@@ -7229,6 +7229,25 @@ html :is(#card-order .ord-seg .sell-on,#pcMobTradeDrawer .mtd-side .sell.on) {co
  @media(prefers-reduced-transparency:reduce) {
   html[data-pc-neutral="clear"] body :is(#pcMobSheet.draw-mode,#drawFlyout.draw-flyout,#mobileDrawMenu,.dm-quick-pop,#dock.scan-open:not(.collapsed),#rightPanel:not(.hidden):has(#dock.scan-open)) {background:var(--neutral-ink-surface,#eff3f1)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
  }
+}
+</style>
+<style id="pcClearWaterControls">
+/* Keep visual transmission and hit testing separate. Open transparent wrappers
+   intercept pointer/touch events; closed wrappers keep their existing behavior. */
+@layer liquid-controls {
+ html[data-pc-neutral="clear"] body :is(#pcMobToolsStack.open,#pcMobFavTfStack.open,#pcMobNewsStack.open) {pointer-events:auto!important}
+ /* Specular rounded highlight and shallow concave/convex shading on existing
+    controls. Never change size, palette, label or selection state. */
+ html[data-pc-neutral="clear"] body :is(button,[role="button"]):not(.color-choice,.th-card,.dm-fav-ico,[data-color],[data-studio-color],[data-value],[data-theme],[data-swatch],.pc-neutral-swatch,.solid,.primary,.danger,.buy,.sell,.radar-bot-kur,.radar-bot-save,.radar-bot-stop,[hidden]) {
+   background-image:radial-gradient(ellipse at 27% 8%,rgba(255,255,255,.84),rgba(255,255,255,.28) 29%,transparent 60%),linear-gradient(165deg,rgba(255,255,255,.22),transparent 52%,rgba(37,67,58,.10))!important;
+   box-shadow:inset 0 1px 1px rgba(255,255,255,.91),inset 0 -2px 3px rgba(41,64,57,.13),0 2px 5px rgba(30,50,45,.13)!important;
+ }
+ html[data-pc-neutral="clear"] body :is(button,[role="button"]):not(.color-choice,.th-card,[data-color],[data-studio-color],[data-value],[data-theme],[data-swatch],[hidden]):is(:active,.on,.active,.solid,.primary,.danger,.buy,.sell,.radar-bot-kur,.radar-bot-save,.radar-bot-stop,[aria-pressed=true],[aria-selected=true]) {
+   background-image:radial-gradient(ellipse at 27% 8%,rgba(255,255,255,.37),transparent 61%),linear-gradient(165deg,rgba(255,255,255,.09),transparent 58%,rgba(29,57,45,.15))!important;
+   box-shadow:inset 0 1px 2px rgba(255,255,255,.52),inset 0 -2px 3px rgba(41,64,57,.20),0 1px 3px rgba(30,50,45,.11)!important;
+ }
+ html[data-pc-neutral="clear"] body .ict-orb[data-running="true"] .ict-ball {box-shadow:inset 0 1px 1px #ffffffe8,inset 0 -2px 3px #29403921,0 0 0 2px var(--up,#22c55e)!important}
+ html[data-pc-neutral="clear"] body button:focus-visible{outline:2px solid var(--pc-ui-accent,#277b5e);outline-offset:2px}
 }
 </style>
 <style id="pcResearchRadarCards">
