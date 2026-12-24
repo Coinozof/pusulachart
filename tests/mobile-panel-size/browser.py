@@ -20,6 +20,12 @@ def run(browser,width):
   expect(panel).to_have_attribute('data-mobile-height',key)
   page.wait_for_function("(sel)=>{const p=document.querySelector(sel);return Math.abs(p.getBoundingClientRect().height/innerHeight-.5)<.035}",arg='#'+panel.get_attribute('id'))
   expect(panel.locator(':scope > .panel-height-grip')).to_be_visible()
+ def restored(panel,value):
+  key=panel.get_attribute('id')
+  try:page.wait_for_function("([id,v])=>{const p=document.getElementById(id);return Math.abs(p.getBoundingClientRect().height/innerHeight-v)<.04 && !p.classList.contains('collapsed') && (id!=='pcMobSheet'||p.classList.contains('open'))}",arg=[key,value])
+  except Exception as exc:raise AssertionError(f'{key} restored: expected={value},actual={height(panel)},class={panel.get_attribute("class")},style={panel.get_attribute("style")},errors={errors},prefs='+str(page.evaluate("JSON.parse(localStorage.getItem('pusula_terminal_v5'))?.mobilePanelSizes"))) from exc
+ def close_settings():
+  page.locator('#pcMobSheetClose').tap();expect(settings).not_to_have_class(__import__('re').compile('(^| )open( |$)'))
  def drag(panel,dy):
   grip=panel.locator(':scope > .panel-height-grip')
   box=grip.bounding_box();x=box['x']+box['width']/2;y=box['y']+box['height']/2
@@ -37,30 +43,32 @@ def run(browser,width):
  page.wait_for_function("document.querySelector('#dock').getBoundingClientRect().height / innerHeight > .84")
  old=height(radar)
  page.locator('#pcMobRadarBtn').tap();expect(radar).to_have_class(__import__('re').compile('collapsed'))
- page.locator('#pcMobRadarBtn').tap();assert abs(height(radar)-old)<.04
+ page.locator('#pcMobRadarBtn').tap();restored(radar,old)
  # Drag down and save a distinct, non-default Radar height.
  drag(radar,195);rh=height(radar);assert .48<rh<.80,rh
  page.locator('#pcMobRadarBtn').tap()
  page.locator('#pcMobSettingsBtn').tap();half(settings,'quick-settings')
  drag(settings,-165);sh=height(settings);assert .65<sh<.86,sh
- page.locator('#pcMobSheetClose').tap()
- page.locator('#pcMobSettingsBtn').tap();assert abs(height(settings)-sh)<.04
- page.locator('#pcMobSheetClose').tap()
+ close_settings()
+ page.locator('#pcMobSettingsBtn').tap();restored(settings,sh)
+ close_settings()
  # Both saved values reside in the synchronized terminal profile, not stale panel cache.
  prefs=page.evaluate("JSON.parse(localStorage.getItem('pusula_terminal_v5')).mobilePanelSizes")
  assert abs(prefs['scan']/100-rh)<.03 and abs(prefs['quick-settings']/100-sh)<.03,prefs
  page.reload();page.locator('#pcMobRadarBtn').tap()
  expect(radar).to_have_attribute('data-mobile-height','scan')
- assert abs(height(radar)-rh)<.04
+ restored(radar,rh)
  page.locator('#pcMobRadarBtn').tap()
  page.locator('#pcMobSettingsBtn').tap();expect(settings).to_have_attribute('data-mobile-height','quick-settings')
- assert abs(height(settings)-sh)<.04
- page.locator('#pcMobSheetClose').tap()
+ restored(settings,sh)
+ close_settings()
  page.locator('#pcMobDrawOpen').tap()
  expect(settings).to_have_class(__import__('re').compile('draw-mode'))
  assert settings.get_attribute('data-mobile-height') is None and .25<height(settings)<.40
  expect(settings.locator(':scope > .panel-height-grip')).not_to_be_visible()
+ page.wait_for_timeout(350)
  page.locator('#pcMobSheetClose').tap()
+ page.wait_for_timeout(350)
  page.locator('#pcMobTradeFab').tap()
  trade=page.locator('#pcMobTradeDrawer');expect(trade).to_have_class(__import__('re').compile('open'))
  assert trade.get_attribute('data-mobile-height') is None and .23<height(trade)<.38
