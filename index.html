@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612241350">
+<meta name="pusula-release" content="202612241510">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -7183,6 +7183,48 @@ html :is(#card-order .ord-seg .sell-on,#pcMobTradeDrawer .mtd-side .sell.on) {co
  }
  html body :is(#dock[data-mobile-height="scan"],#pcMobSheet[data-mobile-height="quick-settings"],#chartSetModal[data-mobile-height="settings"]) .panel-height-grip::before{width:42px;height:4px;border-radius:5px;opacity:.8}
 }
+</style>
+<style id="pcClearDrawingFrost">
+/* Tam Şeffaf: transmissive surroundings, not altered button or bot-card material. */
+@layer liquid-controls {
+ html[data-pc-neutral="clear"] body :is(#pcMobSheet.draw-mode,#drawFlyout.draw-flyout,#mobileDrawMenu,.dm-quick-pop,#dock.scan-open:not(.collapsed),#rightPanel:not(.hidden):has(#dock.scan-open)) {
+   background:color-mix(in srgb,var(--neutral-ink-surface,#eff3f1) 28%,transparent)!important;
+   -webkit-backdrop-filter:blur(10px) saturate(1.08)!important;
+   backdrop-filter:blur(10px) saturate(1.08)!important;
+   color:var(--pc-ui-fg)!important;
+ }
+ html[data-pc-neutral="clear"] body #pcMobSheet.draw-mode :is(.ms-head,.ms-body,.dm-tabs,.dm-grid-wrap,.dm-grid) {background:transparent!important}
+ html[data-pc-neutral="clear"] body #mobileDrawContent #drawFlyout {background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+ html[data-pc-neutral="clear"] body:has(#pcMobSheet.draw-mode.open) #pcMobSheetBackdrop {background:rgba(232,239,236,.04)!important}
+ /* These are floating individual controls. A wrapper must not paint a white rectangle. */
+ html[data-pc-neutral="clear"] body :is(#pcMobToolsStack,#pcMobFavTfStack,#pcMobNewsStack) {
+   background:transparent!important;box-shadow:none!important;
+   -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+ }
+ /* One frosted surface behind Radar; all nested layout wrappers remain clear.
+    Do not touch .radar-bot, the bot panels, or the actual buttons. */
+ html[data-pc-neutral="clear"] body #dock.scan-open :is(.dockbody,.dock-panel-header,[data-panel="scan"],#marketScanner,#scanProWrap,#scAiStatusBar,#scScanResults,#scanAlarmsGrid,#scBotRows),
+ html[data-pc-neutral="clear"] body #rightPanel:has(#dock.scan-open) :is(#sideWorkspace,#dock.scan-open) {
+   background:transparent!important;
+   -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+ }
+ @media(prefers-reduced-transparency:reduce) {
+  html[data-pc-neutral="clear"] body :is(#pcMobSheet.draw-mode,#drawFlyout.draw-flyout,#mobileDrawMenu,.dm-quick-pop,#dock.scan-open:not(.collapsed),#rightPanel:not(.hidden):has(#dock.scan-open)) {background:var(--neutral-ink-surface,#eff3f1)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+ }
+}
+</style>
+<style id="pcResearchRadarCards">
+/* The three independent engines use the existing Radar card language, never share runtime controls. */
+html #scanProWrap .research-bot-card .radar-bot-head {display:block!important;min-width:0;grid-template:none!important;padding:8px 9px!important}
+html #scanProWrap .research-bot-card .radar-bot-titleline {display:flex!important;align-items:center;flex-wrap:wrap;gap:6px;min-width:0}
+html #scanProWrap .research-bot-card .radar-bot-name {flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+html #scanProWrap .research-bot-card .radar-bot-state {margin-left:0;max-width:100%;white-space:normal}
+html #scanProWrap .research-bot-card .research-bot-settings {display:inline-flex!important;align-items:center;justify-content:center;gap:5px;flex:none;min-height:32px;min-width:0;padding:3px 9px;border-radius:9px;cursor:pointer;touch-action:manipulation}
+html #scanProWrap .research-bot-card .research-bot-settings svg {width:15px;height:15px;flex:none;pointer-events:none}
+html #scanProWrap .research-bot-card .radar-bot-body {min-width:0;max-width:100%;overflow:visible}
+html #scanProWrap .research-bot-card .sc-ai-perf-panel {margin:0;border:0;border-top:1px solid var(--line);border-radius:0;min-width:0;max-width:100%;box-sizing:border-box;overflow-x:auto}
+html[data-pc-neutral] #scanProWrap .research-bot-card {background:var(--neutral-card);border-color:var(--neutral-edge)}
+html[data-pc-liquid] #rightPanel #sideWorkspace #scBotRows .research-bot-card {background:var(--pc-glass-card);border-color:var(--lens-edge)}
 </style>
 </head>
 <body>
@@ -43692,7 +43734,34 @@ export default {
     applyRadarColWidths(false);
   }
 
+
+  // Independent research bots retain their original buttons, panel IDs and listeners.
+  // Only compose a self-contained visual card; do not register them in the legacy execution engine.
+  function initResearchRadarCards(){
+    const host=$('#scBotRows');if(!host)return;
+    for(const [id,panelId,badgeId,name,key] of [
+      ['scAlfaBotBtn','scAlfaBotPanel','scAlfaBotBadge','Alfa Bot','alfa'],
+      ['scIctBotBtn','scIctBotPanel','ictBadge','ICT Bot','ict'],
+      ['scIctRegimeBotBtn','scIctRegimeBotPanel','ictRegimeBadge','ICT Rejim Bot','ict-regime']]){
+      const button=$('#'+id),panel=$('#'+panelId),badge=$('#'+badgeId);
+      if(!button||!panel||!badge||button.closest('[data-research-bot]'))continue;
+      const card=document.createElement('section');card.className='radar-bot research-bot-card';card.dataset.researchBot=key;
+      const head=document.createElement('div');head.className='radar-bot-head';
+      const title=document.createElement('div');title.className='radar-bot-titleline';
+      const emblem=document.createElement('span');emblem.className='radar-bot-emblem';emblem.innerHTML=radarGlassIcon('bot');
+      const label=document.createElement('strong');label.className='radar-bot-name';label.textContent=name;
+      const status=document.createElement('span');status.className='radar-bot-state';status.setAttribute('role','status');status.append(badge);
+      button.replaceChildren();button.innerHTML=radarGlassIcon('gear')+'<span>Ayarlar</span>';
+      button.classList.add('research-bot-settings');button.setAttribute('aria-controls',panel.id);button.setAttribute('aria-label',name+' ayarları');button.title=name+' ayarları';
+      const body=document.createElement('div');body.className='radar-bot-body';body.append(panel);
+      title.append(emblem,label,status,button);head.append(title);card.append(head,body);
+      host.insertBefore(card,$('#scAiBridgeBtn'));
+      const reflect=()=>{const opened=!panel.hidden;card.classList.toggle('side-bot-open',opened);button.setAttribute('aria-expanded',String(opened));};
+      new MutationObserver(reflect).observe(panel,{attributes:true,attributeFilter:['hidden']});reflect();
+    }
+  }
   initRadarBotRows();
+  initResearchRadarCards();
 
   initCompactRadarToolbar();
   initRadarColResizers();

@@ -70,7 +70,7 @@ def check(browser,width):
         page.locator('#pcMobDrawOpen').click()
         sheet=page.locator('#pcMobSheet')
         expect(sheet).to_be_visible()
-        assert sheet.evaluate("""e=>{const c=getComputedStyle(e),p=c.backgroundColor.match(/[0-9.]+/g).map(Number);return p.slice(0,3).every(x=>x>210)&&p[3]>.7&&p[3]<1&&c.backdropFilter.includes('blur')}""")
+        assert sheet.evaluate("""e=>{const c=getComputedStyle(e),canvas=document.createElement('canvas');canvas.width=canvas.height=1;const ctx=canvas.getContext('2d');ctx.fillStyle=c.backgroundColor;ctx.fillRect(0,0,1,1);const p=ctx.getImageData(0,0,1,1).data;return [...p.slice(0,3)].every(x=>x>210)&&p[3]>38&&p[3]<140&&c.backdropFilter.includes('blur')}""")
         assert sheet.locator('.dm-tile').first.evaluate("""e=>{const c=getComputedStyle(e),p=c.color.match(/[0-9.]+/g).map(Number);return p.slice(0,3).every(x=>x<100)}""")
         page.locator('#pcMobSheetClose').click()
     page.evaluate("openChartSetModal('themes')")
