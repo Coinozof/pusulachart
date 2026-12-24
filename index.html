@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612241320">
+<meta name="pusula-release" content="202612241350">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -7156,6 +7156,34 @@ html #mobileNewsCalendar [data-news-pane=news] #newsList>a :is(.row)>span:first-
 html :is(#card-order .ord-seg .buy-on,#pcMobTradeDrawer .mtd-side .buy.on,#card-order .ord-submit,#pcMobTradeDrawer .mtd-submit) {color:var(--pc-ui-up-ink)}
 html :is(#card-order .ord-seg .sell-on,#pcMobTradeDrawer .mtd-side .sell.on) {color:var(--pc-ui-down-ink)}
 </style>
+
+<style id="pcMobileRadarSettingsHeight">
+@media(max-width:767px){
+ html body #dock[data-mobile-height="scan"]:not(.collapsed),
+ html body #pcMobSheet[data-mobile-height="quick-settings"].open {
+   --mobile-adjustable-bottom:var(--mob-bar-h,calc(58px + env(safe-area-inset-bottom,0px)));
+   position:fixed!important;top:auto!important;bottom:var(--mobile-adjustable-bottom)!important;
+   height:var(--mobile-panel-height,50dvh)!important;min-height:0!important;
+   max-height:calc(100dvh - var(--mobile-adjustable-bottom) - env(safe-area-inset-top,0px))!important;
+   box-sizing:border-box!important;
+ }
+ html body #dock[data-mobile-height="scan"]:not(.collapsed)>#dockResizer{display:none!important}
+ html body #pcMobSheet:not([data-mobile-height="quick-settings"])>.panel-height-grip{display:none!important}
+ html body #pcMobSheet[data-mobile-height="quick-settings"].open .ms-grip{display:none!important}
+ html body #pcMobSheet[data-mobile-height="quick-settings"]>.ms-head{flex:none}
+ html body #pcMobSheet[data-mobile-height="quick-settings"] #pcMobSheetClose{touch-action:manipulation!important;flex:none;}
+ html body #pcMobSheet[data-mobile-height="quick-settings"]>.ms-body{min-height:0;flex:1 1 auto}
+ html body #chartSetModal[data-mobile-height="settings"][open]{
+   inset:auto 0 0!important;margin:0 auto!important;
+   height:var(--mobile-panel-height,50dvh)!important;max-height:calc(100dvh - env(safe-area-inset-top,0px))!important;min-height:0!important;
+ }
+ html body :is(#dock[data-mobile-height="scan"],#pcMobSheet[data-mobile-height="quick-settings"],#chartSetModal[data-mobile-height="settings"]) .panel-height-grip{
+   display:grid!important;place-items:center;width:100%;min-height:24px;height:24px;flex:0 0 24px;padding:0;margin:0;
+   touch-action:none;cursor:ns-resize;background:transparent;color:var(--pc-ui-muted,var(--muted));user-select:none;-webkit-user-select:none;
+ }
+ html body :is(#dock[data-mobile-height="scan"],#pcMobSheet[data-mobile-height="quick-settings"],#chartSetModal[data-mobile-height="settings"]) .panel-height-grip::before{width:42px;height:4px;border-radius:5px;opacity:.8}
+}
+</style>
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" style="position:absolute">
@@ -12214,7 +12242,7 @@ const DEF_STATE = {
   wlSort: {},
   draw: {}, drawWorkspace: '', drawWorkspaces: {}, mainWorkspace: null, alarms: [], alarmHistory: [], alarmHistoryClearedAt: 0, alarmDefaults: {}, alarmTemplates: [], sigLogs: [], journal: [], journalSize: 1000, avwap3xgRisk: null, avwap3xgMobileRisk: null, avwap3xgRun: null, journalIndicator: '', pine: [], lib: { fav: [], user: [], act: [], edits: {}, deleted: [], group: 'gostergeler' },
   profile: { name:'PusulaChart Trader', email:'' }, compareSymbols: [],
-  marketScanner: {},
+  marketScanner: {}, mobilePanelSizes: {},
   calPrefs: { countries:['USD','EUR','CNY','TRY','JPY'], inds:['rates','inflation','jobs','gdp','pmi','trade','sentiment'], alerts:{} },
   newsTr: true, newsPop: true, newsSourcesOff: [], flowVenues: ['binance','bybit','kraken','coinbase','bitfinex','bitstamp','gemini','poloniex']
 };
@@ -19218,13 +19246,30 @@ const mobilePanelStorage = 'pusula.mobile.panel.heights';
 let mobilePanelHeights = {};
 try { mobilePanelHeights = JSON.parse(appStorage.getItem(mobilePanelStorage)) || {}; } catch (_) {}
 
+const profilePanelKeys=new Set(['scan','settings','quick-settings']);
+function profilePanelSize(key){
+  const value=state.mobilePanelSizes?.[key];
+  return Number.isFinite(value)?Math.max(20,Math.min(100,value)):50;
+}
+function rememberProfilePanelSize(key,value){
+  if(!state.mobilePanelSizes||typeof state.mobilePanelSizes!=='object'||Array.isArray(state.mobilePanelSizes))state.mobilePanelSizes={};
+  state.mobilePanelSizes[key]=Math.round(Math.max(20,Math.min(100,value)));
+}
+function saveProfilePanelSize(){
+  try {
+    const stored=JSON.parse(appStorage.getItem(CHART_STATE_STORAGE)||'null');
+    if(stored&&typeof stored==='object')appStorage.setItem(CHART_STATE_STORAGE,JSON.stringify({...stored,mobilePanelSizes:{...state.mobilePanelSizes}}));
+    else saveState();
+  } catch (_) { saveState(); }
+  if(accountWorkspace.active()&&accountWorkspace.flushSettings)void accountWorkspace.flushSettings();
+}
 function mobilePanelHeight(panel, key, fallback) {
   if (!mobileDockMedia.matches) {
     panel.removeAttribute('data-mobile-height');
     panel.style.removeProperty('--mobile-panel-height');
     return;
   }
-  const stored = mobilePanelHeights[key];
+  const stored = profilePanelKeys.has(key)?profilePanelSize(key):mobilePanelHeights[key];
   panel.dataset.mobileHeight = key;
   panel.style.setProperty('--mobile-panel-height', (Number.isFinite(stored) ? stored : fallback) + 'dvh');
   panel.querySelector(':scope > .panel-height-grip, :scope > form > .panel-height-grip')
@@ -19243,11 +19288,12 @@ function addMobilePanelGrip(panel, getKey, fallback, container=panel) {
   container.prepend(grip);
   let drag=null;
   const resize=(key,value)=>{
-    mobilePanelHeights[key]=Math.round(Math.min(100,Math.max(20,value)));
+    if(profilePanelKeys.has(key))rememberProfilePanelSize(key,value);
+    else mobilePanelHeights[key]=Math.round(Math.min(100,Math.max(20,value)));
     mobilePanelHeight(panel,key,fallback(key));
     if (panel.id==='dock') sched();
   };
-  const save=()=>{ try { appStorage.setItem(mobilePanelStorage,JSON.stringify(mobilePanelHeights)); } catch (_) {} };
+  const save=key=>{if(profilePanelKeys.has(key)){saveProfilePanelSize();return;}try { appStorage.setItem(mobilePanelStorage,JSON.stringify(mobilePanelHeights)); } catch (_) {} };
   grip.onpointerdown=event=>{
     if(event.button!==0 || !mobileDockMedia.matches) return;
     event.preventDefault();
@@ -19259,30 +19305,32 @@ function addMobilePanelGrip(panel, getKey, fallback, container=panel) {
     if(drag?.id!==event.pointerId) return;
     resize(drag.key,drag.height+(drag.start-event.clientY)/innerHeight*100);
   };
-  const finish=event=>{ if(drag?.id===event.pointerId) { drag=null;save(); } };
+  const finish=event=>{ if(drag?.id===event.pointerId) {const key=drag.key;drag=null;save(key); } };
   grip.onpointerup=grip.onpointercancel=grip.onlostpointercapture=finish;
   grip.onkeydown=event=>{
     if(!['ArrowUp','ArrowDown','Home','End'].includes(event.key)) return;
     event.preventDefault();
     const key=getKey(), value=panel.getBoundingClientRect().height/innerHeight*100;
     resize(key,({Home:20,End:100})[event.key] ?? value+(event.key==='ArrowUp'?5:-5));
-    save();
+    save(key);
   };
+  grip.ondblclick=()=>{const key=getKey();if(profilePanelKeys.has(key)){resize(key,50);save(key);}};
 }
 
 function setupMobilePanelHeights() {
   const dock=$('#dock'), side=$('#rightPanel'), settings=$('#chartSetModal');
-  const heights={draw:50,pineMenu:44,news:100,watch:100,obj:75,scan:100,settings:96};
+  const heights={draw:50,pineMenu:44,news:100,watch:100,obj:75,scan:50,settings:50};
   const fallback=key=>heights[key] ?? 53;
   const update=()=>{
     const tab=dockTab(), radar=mobileDockMedia.matches && tab==='scan' && !dock.classList.contains('collapsed');
     dock.toggleAttribute('data-mobile-radar',radar);
     if (mobileDockMedia.matches && !dock.classList.contains('collapsed')) mobilePanelHeight(dock,tab,fallback(tab));
-    else dock.removeAttribute('data-mobile-height');
+    else {dock.removeAttribute('data-mobile-height');dock.style.removeProperty('--mobile-panel-height');}
     if (!side.classList.contains('hidden')) mobilePanelHeight(side,state.sideTab,fallback(state.sideTab));
     if (mobileDrawDialog.open) mobilePanelHeight(mobileDrawDialog,'draw',heights.draw);
     if (mobilePineDialog.open) mobilePanelHeight(mobilePineDialog,'pineMenu',heights.pineMenu);
     if (settings.open) mobilePanelHeight(settings,'settings',heights.settings);
+    else {settings.removeAttribute('data-mobile-height');settings.style.removeProperty('--mobile-panel-height');}
   };
   addMobilePanelGrip(mobileDrawDialog,()=> 'draw',fallback);
   addMobilePanelGrip(mobilePineDialog,()=> 'pineMenu',fallback);
@@ -33663,6 +33711,7 @@ if ($('#jDockMinBtn')) $('#jDockMinBtn').onclick = () => setDockPanel(dockTab(),
   });
   const maxBtn = $('#dockMaxBtn');
   if (maxBtn) maxBtn.onclick = () => {
+    if(mobileDockMedia.matches&&dockTab()==='scan') {rememberProfilePanelSize('scan',profilePanelSize('scan')>75?50:100);mobilePanelHeight(dk,'scan',50);saveProfilePanelSize();return;}
     const parentH = dk.parentElement?.clientHeight || window.innerHeight;
     const curH = dk.getBoundingClientRect().height;
     const isMax = curH > parentH * 0.78;
@@ -47611,7 +47660,19 @@ accountWorkspace.canApplyAutomatically(()=>!document.querySelector('dialog[open]
 const remoteChartFields=new Set(['favLists','favTfs','customTfs','hiddenTfs','wlHiddenLists','wlCols','wlColumnOrder','watchActiveId',
   'watchMarketExtras','watchMarketOrder','watchSections','watchMetricPeriods','watchLayoutVersion','wlSort','binanceSymbols','binanceContracts',
   'draw','drawWorkspaces','savedDrawDef','drawTemplates','_noFillDefV1','journal','journalSize','avwap3xgRisk','avwap3xgMobileRisk','avwap3xgRun','journalIndicator','alarms','alarmHistory','alarmHistoryClearedAt',
-  'alarmDefaults','alarmTemplates','sigLogs','czfMtfNotify','calPrefs','newsTr','newsPop','newsSourcesOff','wlEngOff','lib','pine']);
+  'alarmDefaults','alarmTemplates','sigLogs','czfMtfNotify','calPrefs','newsTr','newsPop','newsSourcesOff','wlEngOff','lib','pine','mobilePanelSizes']);
+// Opening an unconfigured Radar materializes an empty filter and presets array.
+// That is not a scanner-rule edit and need not reload the other device.
+function emptyRadarPreferences(prefs){
+  if(prefs==null)return true;
+  if(typeof prefs!=='object'||Array.isArray(prefs)||Object.keys(prefs).some(k=>!['filters','presets'].includes(k)))return false;
+  if(prefs.presets!=null&&(!Array.isArray(prefs.presets)||prefs.presets.length))return false;
+  if(prefs.filters==null)return true;
+  if(!Array.isArray(prefs.filters)||prefs.filters.length>1)return false;
+  return prefs.filters.every(row=>row&&typeof row==='object'&&Object.keys(row).every(k=>['indicator','condition','series','mode','threshold','numericCondition'].includes(k))
+    && !row.indicator&&!row.condition&&!row.numericCondition&&[undefined,'','0'].includes(row.series)
+    && [undefined,'','level','series:0'].includes(row.mode)&&[undefined,null,'',0].includes(row.threshold));
+}
 accountWorkspace.setLiveAdapter({
   onRemote(snapshot){announceWorkspaceAlarmEvents(JSON.parse(snapshot[CHART_STATE_STORAGE]||'{}').alarmHistory);},
   plan(next,current){
@@ -47628,7 +47689,7 @@ accountWorkspace.setLiveAdapter({
       if(key!==CHART_STATE_STORAGE || !next[key]) return null;
       const before=JSON.parse(current[key]||'{}'), after=JSON.parse(next[key]);
       const fields=[...new Set([...Object.keys(before),...Object.keys(after)])].filter(k=>JSON.stringify(before[k])!==JSON.stringify(after[k]));
-      if(fields.some(k=>!remoteChartFields.has(k) || !Object.hasOwn(after,k))) return null;
+      if(fields.some(k=>!Object.hasOwn(after,k)||(!remoteChartFields.has(k)&&!(k==='marketScanner'&&emptyRadarPreferences(before[k])&&emptyRadarPreferences(after[k]))))) return null;
       if (dockTab()==='pine' && !$('#dock').classList.contains('collapsed') &&
           (fields.includes('lib') || fields.includes('pine'))) return null;
       patch.chart=Object.fromEntries(fields.map(k=>[k,after[k]]));
@@ -47642,6 +47703,13 @@ accountWorkspace.setLiveAdapter({
     if (Object.hasOwn(fields,'alarms')) fields.alarms=[...fields.alarms,...state.alarms.filter(rule=>rule.sharedGroup)];
     if (Object.hasOwn(fields,'lib')) fields.lib={...DEF_STATE.lib,...fields.lib};
     Object.assign(state,fields);
+    // Profile panel dimensions are safe live data; never reload the chart for a resize.
+    if (Object.hasOwn(fields,'mobilePanelSizes') && mobileDockMedia.matches) {
+      const radar=$('#dock'), quick=$('#pcMobSheet'), settings=$('#chartSetModal');
+      if (dockTab()==='scan'&&!radar.classList.contains('collapsed')) mobilePanelHeight(radar,'scan',50);
+      if (quick?.classList.contains('open')&&quick.dataset.mobileHeight==='quick-settings') mobilePanelHeight(quick,'quick-settings',50);
+      if (settings.open) mobilePanelHeight(settings,'settings',50);
+    }
     if(marketView?.groupKey && ('watchMarketExtras' in fields || 'watchMarketOrder' in fields))marketPage(marketView.page);
     if(Object.hasOwn(fields,'alarms'))syncWatchTradeStreams();
     if (Object.hasOwn(fields,'journal')) renderRadarOpenCounts();
@@ -49018,6 +49086,8 @@ window.__pcMobBridge = {
   redo: () => $('#topRedoBtn')?.click(),
   openSide: (tab) => openSideTab(tab, false),
   openDock: (tab) => setDockPanel(tab, true),
+  installQuickSettingsGrip: panel => addMobilePanelGrip(panel,()=>'quick-settings',()=>50),
+  applyQuickSettingsHeight: panel => mobilePanelHeight(panel,'quick-settings',50),
   openTestJournal: () => { selectJournalView('backtest'); setDockPanel('journal',true); },
   closePanels: () => {
     if (!$('#dock').classList.contains('collapsed')) setDockPanel(dockTab(), false);
@@ -50657,7 +50727,15 @@ document.addEventListener('DOMContentLoaded', () => {
   byId('pcMobActiveToolExit')?.addEventListener('click', () => { api()?.setTool('cross'); syncMobBar(); });
 
   let activeMobPanel = null;
+  // Add the existing accessible drag grip only to the settings sheet, never the drawing sheet.
+  api()?.installQuickSettingsGrip(sheet);
+  const clearQuickSettingsHeight=()=>{
+    if(sheet.dataset.mobileHeight==='quick-settings'){
+      sheet.removeAttribute('data-mobile-height');sheet.style.removeProperty('--mobile-panel-height');
+    }
+  };
   function closeSheet() {
+    clearQuickSettingsHeight();
     sheet.classList.remove('open', 'draw-mode');
     backdrop.classList.remove('open');
     if (typeof closeDrawQuickPop === 'function') closeDrawQuickPop();
@@ -50666,6 +50744,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (['draw','settings','tfset'].includes(activeMobPanel)) activeMobPanel = null;
   }
   function closeAllMobPanels() {
+    clearQuickSettingsHeight();
     activeMobPanel = null;
     byId('pcMobFavTfStack')?.classList.remove('open');
     byId('pcMobToolsStack')?.classList.remove('open');
@@ -50683,6 +50762,8 @@ document.addEventListener('DOMContentLoaded', () => {
     api()?.closePanels?.();
   }
   function openSheet(title, htmlStr, opts = {}) {
+    if(activeMobPanel==='settings'&&!opts.drawMode)api()?.applyQuickSettingsHeight(sheet);
+    else clearQuickSettingsHeight();
     sheet.classList.toggle('draw-mode', !!opts.drawMode);
     byId('pcMobSheetTitle').textContent = title;
     if (byId('pcMobSheetHeadTools')) byId('pcMobSheetHeadTools').innerHTML = opts.headTools || '';
@@ -50691,6 +50772,12 @@ document.addEventListener('DOMContentLoaded', () => {
     backdrop.classList.add('open');
   }
   byId('pcMobSheetClose').onclick = closeSheet;
+  byId('pcMobSheetClose').addEventListener('touchend',event=>{
+    if(activeMobPanel!=='settings'||sheet.dataset.mobileHeight!=='quick-settings'||event.touches.length||event.changedTouches.length!==1)return;
+    const {clientX,clientY}=event.changedTouches[0];
+    if(document.elementFromPoint(clientX,clientY)?.closest('#pcMobSheetClose')!==event.currentTarget)return;
+    event.preventDefault();event.stopPropagation();closeSheet();
+  },{passive:false});
   backdrop.onclick = closeSheet;
 
   byId('pcMobUndoBtn').onclick = () => {
@@ -51734,7 +51821,8 @@ document.addEventListener('DOMContentLoaded', () => {
   let lastTouchEnd = 0;
   document.addEventListener('touchend', e => {
     // Theme controls use touch-action:manipulation so rapid successive taps are safe.
-    if (e.target.closest('#pcMobSettingsBtn,[data-mobile-themes],#chartSetModal,#themeDesignerCard,#settingsColorPalette')) return;
+    if (e.target.closest('#pcMobSettingsBtn,[data-mobile-themes],#chartSetModal,#themeDesignerCard,#settingsColorPalette,#pcMobSheet[data-mobile-height="quick-settings"],#dock[data-mobile-height="scan"] > .panel-height-grip')) return;
+    if (e.target.id==='pcMobSheetBackdrop' && sheet.dataset.mobileHeight==='quick-settings') return;
     if (e.target.closest('#cw,input,textarea,select,#libModal,#indModal,#profStudioRoot,#j-clear-all-btn,#jClearConfirmModal,#scBotRows,#dockScanBar,#fdMorePop,#fdTplPop,#drawSetModal,#alertPop,#scanAlarmNameModal,#pcRadarAlarmEditDlg,#scanAlarmsGrid,#pcMobRadarBtn,#scAvwap3xPerfBtn,#scAlfaBotBtn,#scAlfaBotPanel,#scIctBotBtn,#scIctBotPanel,#scIctRegimeBotBtn,#scIctRegimeBotPanel,#ictEye,#ictRegimeEye,[data-j-view],[data-mact=profile]')) return;
     const now = Date.now();
     if (now - lastTouchEnd <= 280) e.preventDefault();
