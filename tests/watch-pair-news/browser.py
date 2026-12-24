@@ -23,8 +23,9 @@ def run(browser,width):
     page.route("**/*",route)
     page.route(re.compile("^"+re.escape(URL)+r"(?:\?.*)?$"),lambda r:r.fulfill(status=200,content_type="text/html; charset=utf-8",body=html))
     page.route_web_socket("**/*",lambda ws:None)
+    page.on("pageerror",lambda e:print("PAGE ERROR",str(e)))
     page.goto(URL,wait_until="domcontentloaded")
-    page.wait_for_function("!!window.pairNewsFixture")
+    page.wait_for_function("!!window.pairNewsFixture && !!window.PusulaPairNews")
     page.evaluate("""() => {
       const f=pairNewsFixture; f.state.favLists=[{id:'news-test',name:'Haber Testi',pairs:['BTCUSDT','ETHUSDT']}];
       f.state.watchActiveId='news-test';f.openSideTab('watch');
