@@ -153,6 +153,29 @@ function swingSmtTracker(){
   return high===low?null:{side:low?1:-1,t:bars[i].t+period,i,level:low?z.l:z.h,sourceTime:z.t};
  }};
 }
+// Knowledge-library-inspired crypto adaptations, using only closed and contiguous candles.
+function adr5Exhaustion(days,j){
+ if(j<5)return null;const a=days.slice(j-5,j+1);
+ if(a.some((z,i)=>i&&z.t!==a[i-1].t+24*H))return null;
+ const avg=a.slice(0,5).reduce((v,z)=>v+z.h-z.l,0)/5;
+ return avg>0?(a[5].h-a[5].l)/avg:null;
+}
+function anchoredIpda(days,j){
+ if(j<0)return [];
+ const dt=new Date(days[j].t),anchor=Date.UTC(dt.getUTCFullYear(),dt.getUTCMonth()-1,1),D=24*H;
+ const before=days.slice(0,j+1).filter(z=>z.t<anchor),after=days.slice(0,j+1).filter(z=>z.t>=anchor),out=[];
+ if(!before.length||before.at(-1).t+D!==anchor)return out;
+ for(const n of [20,40,60]){
+  const w=before.slice(-n);
+  if(w.length!==n||w.some((z,i)=>i&&z.t!==w[i-1].t+D))continue;
+  for(const side of [1,-1]){
+   const field=side===1?'h':'l',ext=w.reduce((a,b)=>side*(b[field]-a[field])>=0?b:a);
+   if(after.some(z=>side*(z[field]-ext[field])>0))continue;
+   out.push({price:ext[field],id:'ipda:'+side+':'+ext.t,kind:'IPDA'+n,i:-1,side});
+  }
+ }
+ return [...new Map(out.map(z=>[z.id,z])).values()];
+}
 function run(raw,funding,cfg={}){const unit=cfg.baseMs??H,n=cfg.barsPerSignal??cfg.hours??2,period=n*unit,B=cfg.start??Date.parse('2025-07-01'),E=cfg.end??Date.parse('2026-12-01'),fee=cfg.fee??.0005,slip=cfg.slip??.0002,gate=cfg.gate??true,rrMin=cfg.rrMin??2, targetMode=cfg.target??'liquidity',model=cfg.model??'2022',pivot=cfg.smc?.mqPivot5?5:(cfg.pivot??3),entryMode=cfg.entry??'edge',riskMax=cfg.maxStopPct??.10,partial=Math.max(0,Math.min(.9,cfg.partial??0)),moveBE=cfg.moveBE??true;const bars=aggregate(raw,n,unit),days=aggregate(raw,24*H/unit,unit);let day=-1,bias=0,ph=[],pl=[],pdZones=[],brokenZones=[],imbalances=[],balanceRanges=[],intrH=null,intrL=null,context=null,order=null,pos=null,atr=0,eq=0,peak=0,maxDD=0,ledger=[],events=[],lastDay=-1,prevDay=null,lastWeek=NaN,weekLevels=null,used=new Set();
 const add=(e)=>events.push(e);
 const enhanced=cfg.smc||{},structure=enhanced.structure?structureTracker():null,sessions=enhanced.sessions?sessionTracker(unit):null;
@@ -166,6 +189,7 @@ const book=enhanced.mqLifecycle||zoneEntry?zoneBook(period):null;
 const po3=enhanced.mqPo3?po3Tracker(unit,period):null,gaps=enhanced.mqGaps?openingGapTracker(unit):null;
 const needBodies=enhanced.mqDisplacement||enhanced.mqStrictMss||po3;
 let bodies=[],trendHigh=[],trendLow=[],recentPo=null;
+let ipda=[],adrRatio=null,weekOpen=null,weekOpenStart=null;
 
  const ny=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
  function session(t){const parts=ny.formatToParts(new Date(t));const h=Number(parts.find(p=>p.type==='hour').value);const m=Number(parts.find(p=>p.type==='minute').value);return [3,10,14].includes(h)?(h*60+m):null;}
@@ -190,12 +214,13 @@ for(let i=0;i<bars.length;i++){const b=bars[i],prev=bars[i-1],tc=b.t+period;if(b
  const struct=structure?.step(b,tc,oldKnownH,oldKnownL);if(struct&&tc>B&&tc<E)add(struct);
  if(sessions){sessionLevels=sessions.levels(b.t);sessions.advance(b.rows,tc);}
  if(higher)ht=higher.step(tc,b);
+ if(enhanced.klWeek){const D=24*H,w=Math.floor((b.t+3*D)/(7*D))*7*D-3*D;if(w!==weekOpenStart){weekOpenStart=w;weekOpen=b.t===w?b.o:null;}}
  if(enhanced.htfSmt){const side=smtDirection(bars,i,comparison,period);if(side){smt={side,t:tc,i};if(tc>B&&tc<E)add({type:'SMT',t:tc,side,level:side===1?b.l:b.h});}}
  if(swingComparator){const e=swingComparator.step(bars,i,comparison,pivot,period);if(e){swingSmt=e;if(tc>B&&tc<E)add({type:'SMT_SWING',...e});}}
  const priorTrend=trendHigh.length===2&&trendLow.length===2?Math.sign(trendHigh[1].price-trendHigh[0].price)===Math.sign(trendLow[1].price-trendLow[0].price)?Math.sign(trendHigh[1].price-trendHigh[0].price):0:0;
  const tr=Math.max(b.h-b.l,prev?Math.abs(b.h-prev.c):0,prev?Math.abs(b.l-prev.c):0);atr=i===0?tr:atr+(tr-atr)/Math.min(14,i+1);
  while(day+1<days.length&&days[day+1].t+24*H<=tc){day++;if(day>=1){if(days[day].c>days[day-1].h)bias=1;else if(days[day].c<days[day-1].l)bias=-1;}}
- if(day!==lastDay){lastDay=day;prevDay=day>=0?days[day]:null;}
+ if(day!==lastDay){lastDay=day;prevDay=day>=0?days[day]:null;if(enhanced.klAdr)adrRatio=adr5Exhaustion(days,day);if(enhanced.klIpda)ipda=anchoredIpda(days,day);}
  // pivots appear at confirmation time, not at the original candle.
  if(i>=2){const p=bars[i-1];if(p.h>bars[i-2].h&&p.h>b.h)intrH={price:p.h,id:`ih:${p.t}`,i:i-1};if(p.l<bars[i-2].l&&p.l<b.l)intrL={price:p.l,id:`il:${p.t}`,i:i-1};}
  if(i>=2*pivot){const j=i-pivot,p=bars[j],w=bars.slice(j-pivot,j+pivot+1);if(w.every((x,k)=>k===pivot||p.h>x.h))ph.push({price:p.h,id:`h:${p.t}`,i:j});if(w.every((x,k)=>k===pivot||p.l<x.l))pl.push({price:p.l,id:`l:${p.t}`,i:j});}
@@ -220,6 +245,7 @@ for(let i=0;i<bars.length;i++){const b=bars[i],prev=bars[i-1],tc=b.t+period;if(b
  for(const z of brokenZones){if(z.active&&z.time<tc&&(z.side===1?b.c<z.lo:b.c>z.hi)){z.active=false;z.invalidated=tc;}}
  for(const z of balanceRanges){if(z.active&&z.time<tc&&(b.c<z.lo||b.c>z.hi)){z.active=false;z.invalidated=tc;}}
  imbalances=imbalances.slice(-200);pdZones=pdZones.slice(-100);brokenZones=brokenZones.slice(-100);balanceRanges=balanceRanges.slice(-100);if(prevDay){high.push({price:prevDay.h,id:`dh:${prevDay.t}`,i:-1});low.push({price:prevDay.l,id:`dl:${prevDay.t}`,i:-1});}
+ if(enhanced.klIpda)for(const z of ipda)(z.side===1?high:low).push(z);
  const highs=high.filter(x=>!used.has(x.id)&&b.h>x.price),lows=low.filter(x=>!used.has(x.id)&&b.l<x.price);const swH=highs.filter(x=>b.c<x.price),swL=lows.filter(x=>b.c>x.price);
  // Mark any traded-through pool consumed only after its current-bar sweep is evaluated.
  for(const p of [...highs,...lows]){used.add(p.id);for(const id of p.memberIds||[])used.add(id);}
@@ -253,7 +279,10 @@ for(let i=0;i<bars.length;i++){const b=bars[i],prev=bars[i-1],tc=b.t+period;if(b
     if(zoneEntry){selectedDerived=book.select(zoneEntry,s,Math.min(lo,q.extreme),Math.max(hi,q.level));if(!selectedDerived){context=null;continue;}lo=selectedDerived.lo;hi=selectedDerived.hi;zoneKind=zoneEntry;}
     const limit=entryMode==='mid'?(lo+hi)/2:s===1?hi:lo,stop=q.extreme-s*.1*oldATR,risk=s*(limit-stop);
     if(enhanced.htfRange&&(!ht?.first||s*(limit-(ht.first.h+ht.first.l)/2)>0)){context=null;continue;}
-    const all=s===1?high:low;const remaining=all.filter(x=>!used.has(x.id)&&s*(x.price-limit)>=rrMin*risk).sort((x,y)=>s*(x.price-y.price));const target=targetMode==='fixed'?limit+s*rrMin*risk:remaining[0]?.price;if(risk>0&&stop>0&&target>0&&risk/limit<=riskMax&&Number.isFinite(target)&&s*(target-limit)>=rrMin*risk-1e-8){order={side:s,signal:tc,limit,stop,target,expiry:model==='silver'?Math.min(tc+6*period,windowEnd(tc)):tc+6*period,gapLow:lo,gapHigh:hi,zoneKind,sweep:q.sweep,mss:q.level,model,...(selectedDerived?{zoneId:selectedDerived.id,zoneState:selectedDerived.state,relatedZoneIds:selectedDerived.relatedIds}:{}),...(po3?{po3Stage:po3.state.stage,po3At:po3.state.t}:{}),...(enhanced.mqDisplacement||enhanced.mqStrictMss?{strongDisplacement:true}:{}),...(higher?{htf1:ht.firstHours+'h',htf2:ht.secondLabel,htfFractal:ht.model?.stage??null,htfOpen:ht.first?.o??null,htfMid:ht.first?(ht.first.h+ht.first.l)/2:null}:{}),...(enhanced.htfCisd?{cisdLevel:q.cisdLevel}:{}),...(enhanced.htfSmt?{smtAt:smt.t}:{}),...(enhanced.mqSwingSmt?{swingSmtAt:swingSmt.t}:{}),...(quality?{quality:quality.score,relativeVolume:quality.relativeVolume,...(ob?{obVolumeRatio:ob.volumeRatio}:{})}:{}),...(structure?{structure:structural.type,structureScore:structural.type==='CHOCH'?2:1}:{}),...(q.sources?{sweepSources:q.sources}:{})};add({type:'FVG_ORDER',t:tc,...order});}context=null;}}
+    const all=s===1?high:low;const remaining=all.filter(x=>!used.has(x.id)&&s*(x.price-limit)>=rrMin*risk).sort((x,y)=>s*(x.price-y.price));const target=targetMode==='fixed'?limit+s*rrMin*risk:remaining[0]?.price;
+    if(enhanced.klAdr&&(adrRatio===null||adrRatio>2)){context=null;continue;}
+    if(enhanced.klWeek&&(!Number.isFinite(weekOpen)||s*(limit-weekOpen)<=0)){context=null;continue;}
+    if(risk>0&&stop>0&&target>0&&risk/limit<=riskMax&&Number.isFinite(target)&&s*(target-limit)>=rrMin*risk-1e-8){order={side:s,signal:tc,limit,stop,target,expiry:model==='silver'?Math.min(tc+6*period,windowEnd(tc)):tc+6*period,gapLow:lo,gapHigh:hi,zoneKind,sweep:q.sweep,mss:q.level,model,...(enhanced.klAdr?{adrRatio}:{}),...(enhanced.klWeek?{weekOpen}:{}),...(enhanced.klIpda?{ipdaTarget:targetMode==='liquidity'&&remaining[0]?.kind?.startsWith('IPDA')?remaining[0].kind:null}:{}),...(selectedDerived?{zoneId:selectedDerived.id,zoneState:selectedDerived.state,relatedZoneIds:selectedDerived.relatedIds}:{}),...(po3?{po3Stage:po3.state.stage,po3At:po3.state.t}:{}),...(enhanced.mqDisplacement||enhanced.mqStrictMss?{strongDisplacement:true}:{}),...(higher?{htf1:ht.firstHours+'h',htf2:ht.secondLabel,htfFractal:ht.model?.stage??null,htfOpen:ht.first?.o??null,htfMid:ht.first?(ht.first.h+ht.first.l)/2:null}:{}),...(enhanced.htfCisd?{cisdLevel:q.cisdLevel}:{}),...(enhanced.htfSmt?{smtAt:smt.t}:{}),...(enhanced.mqSwingSmt?{swingSmtAt:swingSmt.t}:{}),...(quality?{quality:quality.score,relativeVolume:quality.relativeVolume,...(ob?{obVolumeRatio:ob.volumeRatio}:{})}:{}),...(structure?{structure:structural.type,structureScore:structural.type==='CHOCH'?2:1}:{}),...(q.sources?{sweepSources:q.sources}:{})};add({type:'FVG_ORDER',t:tc,...order});}context=null;}}
  }
 }
 // A trailing incomplete signal candle cannot create signals. Its already closed,
@@ -264,5 +293,5 @@ for(let i=0;i<bars.length;i++){const b=bars[i],prev=bars[i-1],tc=b.t+period;if(b
   if(tail.length>0&&tail.length<n&&tail.every((r,i)=>r[0]===next+i*unit))execute(tail);
  }
 return {ledger,events,pending:order,open:pos,maxDD,net:eq,bias,zones:(book?[...book.records,...brokenZones]:[...imbalances,...pdZones,...brokenZones,...balanceRanges]).concat(gaps?gaps.records:[]).filter(z=>z.active).slice(-30),...(book||gaps?{zoneRecords:[...(book?.records||[]),...(gaps?.records||[])].slice(-200)}:{}),liquidity:{high:ph,low:pl}};}
-return {run,aggregate,clusterPools,structureTracker,sessionTracker,formationQuality,calendarBars,htfContext,cisdLevel,smtDirection,displacementRule,zoneBook,lifecycle,po3Tracker,openingGapTracker,swingSmtTracker};
+return {run,aggregate,clusterPools,structureTracker,sessionTracker,formationQuality,calendarBars,htfContext,cisdLevel,smtDirection,displacementRule,zoneBook,lifecycle,po3Tracker,openingGapTracker,swingSmtTracker,adr5Exhaustion,anchoredIpda};
 });

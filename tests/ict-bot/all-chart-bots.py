@@ -1,4 +1,4 @@
-"""Chart settings safe area and all five independent bot layers, using explicit simulated fills."""
+"""Chart settings safe area and all four independent bot layers, using explicit simulated fills."""
 import os
 from playwright.sync_api import sync_playwright,expect
 URL=os.getenv('PUSULA_TEST_URL','http://127.0.0.1:8894/')
@@ -8,21 +8,22 @@ with sync_playwright() as p:
   page=b.new_page(viewport={'width':width,'height':850},is_mobile=width<768,has_touch=width<768,locale='tr-TR',service_workers='block')
   page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
   page.route_web_socket('**/*',lambda ws:None)
-  page.goto(URL);page.wait_for_function('document.querySelectorAll(".bot-chart-show").length===3 && !!document.querySelector("#ictRegimeOrb")')
+  page.goto(URL);page.wait_for_function('document.querySelectorAll(".bot-chart-show").length===3 && !!document.querySelector("#ictOrb")')
+  expect(page.locator('#scIctRegimeBotBtn,#ictRegimeOrb')).to_have_count(0)
   # The top bot row remains reserved even before any bot is displayed.
   page.wait_for_function('!!document.querySelector("#chartBotGroupToggle")');expect(page.locator('#chartBotGroupToggle')).not_to_be_visible()
   assert page.locator('#cw > .legend').evaluate('e=>getComputedStyle(e).top')=='37px'
   # Use the actual Radar buttons; no synthetic trade signals in the real app.
-  page.evaluate("""()=>{for(const b of document.querySelectorAll('.bot-chart-show,#ictShowChart,#ictRegimeShowChart'))b.click()}""")
-  balls=page.locator('#ictChartBots .ict-orb:not([hidden]) .ict-ball');expect(balls).to_have_count(5)
-  boxes=[balls.nth(i).bounding_box() for i in range(5)];assert all(abs(x['y']-boxes[0]['y'])<2 for x in boxes),boxes
-  assert all(boxes[i]['x']>boxes[i-1]['x'] for i in range(1,5)),boxes
+  page.evaluate("""()=>{for(const b of document.querySelectorAll('.bot-chart-show,#ictShowChart'))b.click()}""")
+  balls=page.locator('#ictChartBots .ict-orb:not([hidden]) .ict-ball');expect(balls).to_have_count(4)
+  boxes=[balls.nth(i).bounding_box() for i in range(4)];assert all(abs(x['y']-boxes[0]['y'])<2 for x in boxes),boxes
+  assert all(boxes[i]['x']>boxes[i-1]['x'] for i in range(1,4)),boxes
   collector=page.locator('#chartBotGroupToggle');expect(collector).to_be_visible();expect(collector).to_have_attribute('aria-expanded','true')
-  collector.click();expect(collector).to_have_attribute('aria-expanded','false');expect(collector.locator('.bot-group-count')).to_have_text('5');expect(collector.locator('.bot-group-count')).to_be_visible();expect(balls.first).not_to_be_visible()
+  collector.click();expect(collector).to_have_attribute('aria-expanded','false');expect(collector.locator('.bot-group-count')).to_have_text('4');expect(collector.locator('.bot-group-count')).to_be_visible();expect(balls.first).not_to_be_visible()
   collector.click();expect(collector).to_have_attribute('aria-expanded','true');expect(balls.first).to_be_visible()
-  page.locator('#ictRegimeOrb .ict-ball').click()
-  page.locator('#ictRegimeChartSettings').click()
-  card=page.locator('#ictRegimeSettingsCard');expect(card).to_be_visible()
+  page.locator('#ictOrb .ict-ball').click()
+  page.locator('#ictChartSettings').click()
+  card=page.locator('#ictSettingsCard');expect(card).to_be_visible()
   close=card.locator('header button');expect(close).to_be_visible()
   assert close.evaluate("""e=>{const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}"""),'close button covered'
   if width<768:
@@ -64,6 +65,6 @@ with sync_playwright() as p:
    if ind.get_attribute('aria-expanded')=='false':ind.click()
    ind.click();expect(ind).to_have_attribute('aria-expanded','false');expect(ind.locator('.indicator-toggle-count')).to_be_visible();expect(ind.locator('.indicator-toggle-count')).to_have_text(count)
    ind.click();expect(ind).to_have_attribute('aria-expanded','true')
-  print('PASS all five bot chart controls, exact entry markers, clear orbs and independent collectors',width,flush=True)
+  print('PASS all four bot chart controls, exact entry markers, clear orbs and independent collectors',width,flush=True)
   page.close()
  b.close()

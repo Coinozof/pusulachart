@@ -1,5 +1,5 @@
-// Research/paper only. Independent BTC regime router and shared capital allocator.
-(function(root,factory){const api=factory(typeof module==='object'&&module.exports?require('./ict-model.js'):root.PusulaICT);if(typeof module==='object'&&module.exports)module.exports=api;else root.PusulaICTRegime=api;})(globalThis,function(ict){
+// Research/paper only. ICT shared capital allocator and optional BTC regime router.
+(function(root,factory){const api=factory(typeof module==='object'&&module.exports?require('./ict-model.js'):root.PusulaICT);if(typeof module==='object'&&module.exports)module.exports=api;else root.PusulaICTPortfolio=api;})(globalThis,function(ict){
 'use strict';
 const H=3600000,D=24*H;
 function regimeAt(btc,signal,unit=H){
@@ -8,20 +8,23 @@ function regimeAt(btc,signal,unit=H){
  const change=a-b;return change>b*.05?'2022':change< -b*.05?'ob':'cash';
 }
 function candidates(data,btc,settings){
- const map=new Map(btc.map(r=>[r[0],r[4]])),cfg={...settings,baseMs:H,gate:false,pivot:3,entry:'edge',rrMin:2,partial:0,moveBE:false,timeFirst:true},bySym=new Map(),all=[];
+ const auto=settings.portfolioMode!=='shared',map=new Map((btc||[]).map(r=>[r[0],r[4]])),cfg=auto?{...settings,baseMs:H,gate:false,pivot:3,entry:'edge',rrMin:2,partial:0,moveBE:false,timeFirst:true}:{...settings,baseMs:H,partial:0,moveBE:false},bySym=new Map(),all=[];
+ const hoursList=auto?([2,4,6].includes(settings.regimeHours)?[settings.regimeHours]:[2,4,6]):[settings.barsPerSignal];
+ if(hoursList.some(h=>![1,2,4,6].includes(h)))throw Error('Ortak kasa 1/2/4/6 saatlik kapanmış mumlarda çalışır.');
+ if(auto&&!map.size)throw Error('Otomatik BTC rejimi için BTC verisi gerekli.');
  for(const [sym,d] of [...data].sort(([a],[b])=>a.localeCompare(b))){
-  const events=[],zones=[],zoneRecords=[],pending=[],bias=regimeAt(map,cfg.end,H);
-  for(const hours of ([2,4,6].includes(settings.regimeHours)?[settings.regimeHours]:[2,4,6]))for(const model of ['2022','ob']){
+  const events=[],zones=[],zoneRecords=[],pending=[];let bias=auto?regimeAt(map,cfg.end,H):null;
+  for(const hours of hoursList)for(const model of (auto?['2022','ob']:[settings.model||'2022'])){
    const comparisonRows=(settings.smc?.htfSmt||settings.smc?.mqSwingSmt)?(sym==='BTCUSDT'?(data.get('ETHUSDT')?.rows||settings.smtEthRows):btc):undefined;
-   const r=ict.run(d.rows,d.f,{...cfg,barsPerSignal:hours,model,target:model==='2022'?'liquidity':'fixed',comparisonRows});
-   const isEligible=p=>regimeAt(map,p.signal,H)===model;
+   const r=ict.run(d.rows,d.f,{...cfg,barsPerSignal:hours,model,target:auto?(model==='2022'?'liquidity':'fixed'):settings.target,comparisonRows});
+   if(!auto)bias=r.bias;const isEligible=p=>!auto||regimeAt(map,p.signal,H)===model;
    for(const p of [...r.ledger,...(r.open?[r.open]:[])])if(isEligible(p))all.push({...p,sym,hours});
-   for(const p of r.events.filter(p=>p.type==='FVG_ORDER'?isEligible(p):['SSL_SWEEP','BSL_SWEEP','MSS','BOS','CHOCH','CISD','SMT','SMT_SWING','PO3_ACCUMULATION','PO3_MANIPULATION','PO3_DISTRIBUTION','PO3_INVALIDATED','PO3_EXPIRED'].includes(p.type)&&regimeAt(map,p.t,H)===model))events.push({...p,hours});
+   for(const p of r.events.filter(p=>p.type==='FVG_ORDER'?isEligible(p):['SSL_SWEEP','BSL_SWEEP','MSS','BOS','CHOCH','CISD','SMT','SMT_SWING','PO3_ACCUMULATION','PO3_MANIPULATION','PO3_DISTRIBUTION','PO3_INVALIDATED','PO3_EXPIRED'].includes(p.type)&&(!auto||regimeAt(map,p.t,H)===model)))events.push({...p,hours});
    if(r.pending&&isEligible(r.pending))pending.push({...r.pending,hours});
-   if(settings.smc?.quality||settings.smc?.mqLifecycle||['IFVG','BPR'].includes(settings.smc?.mqZone)||settings.smc?.mqGaps)zones.push(...r.zones.filter(z=>regimeAt(map,z.time,H)===model).map(z=>({...z,hours})));
-   if(r.zoneRecords)zoneRecords.push(...r.zoneRecords.filter(z=>regimeAt(map,z.time,H)===model).map(z=>({...z,hours})));
+   if(settings.smc?.quality||settings.smc?.mqLifecycle||['IFVG','BPR'].includes(settings.smc?.mqZone)||settings.smc?.mqGaps)zones.push(...r.zones.filter(z=>(!auto||regimeAt(map,z.time,H)===model)).map(z=>({...z,hours})));
+   if(r.zoneRecords)zoneRecords.push(...r.zoneRecords.filter(z=>(!auto||regimeAt(map,z.time,H)===model)).map(z=>({...z,hours})));
   }
-  bySym.set(sym,{sym,tf:[2,4,6].includes(settings.regimeHours)?settings.regimeHours+'h':'2/4/6h',cfg:{...settings,smtEthRows:undefined,notional:100},events,zones,...(zoneRecords.length?{zoneRecords:zoneRecords.slice(-200)}:{}),pendings:pending,pending:pending[0]||null,ledger:[],open:null,net:0,bias:bias==='2022'?1:bias==='ob'?-1:0,asOf:d.rows.at(-1)[0]+H});
+  bySym.set(sym,{sym,tf:hoursList.length===1?hoursList[0]+'h':'2/4/6h',cfg:{...settings,smtEthRows:undefined,notional:100},events,zones,...(zoneRecords.length?{zoneRecords:zoneRecords.slice(-200)}:{}),pendings:pending,pending:pending[0]||null,ledger:[],open:null,net:0,bias:auto?(bias==='2022'?1:bias==='ob'?-1:0):bias,asOf:d.rows.at(-1)[0]+H});
  }
  return {all,bySym};
 }

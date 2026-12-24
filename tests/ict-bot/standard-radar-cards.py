@@ -8,11 +8,12 @@ with sync_playwright() as p:
   page=b.new_page(viewport={'width':width,'height':850},is_mobile=width<768,has_touch=width<768,locale='tr-TR',service_workers='block')
   page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
   page.route_web_socket('**/*',lambda ws:None)
-  page.goto(URL);page.wait_for_function('document.querySelectorAll(".pc-summary-card").length===5')
+  page.goto(URL);page.wait_for_function('document.querySelectorAll(".pc-summary-card").length===4')
   page.locator('#pcMobRadarBtn' if width<768 else '#workspaceRail [data-dock=scan]').click()
+  expect(page.locator('#scIctRegimeBotBtn,#scIctRegimeBotPanel')).to_have_count(0)
   cards=page.locator('#scBotRows .pc-summary-card')
-  expect(cards).to_have_count(5)
-  assert len(set(cards.locator('.radar-bot-emblem svg').evaluate_all('(els)=>els.map(e=>e.innerHTML)')))==5
+  expect(cards).to_have_count(4)
+  assert len(set(cards.locator('.radar-bot-emblem svg').evaluate_all('(els)=>els.map(e=>e.innerHTML)')))==4
   for card in cards.all():
    expect(card.locator('.radar-bot-emblem')).to_be_visible()
    expect(card.locator('.pc-summary-state')).to_be_visible()
