@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612241600">
+<meta name="pusula-release" content="202612241625">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -7248,6 +7248,28 @@ html :is(#card-order .ord-seg .sell-on,#pcMobTradeDrawer .mtd-side .sell.on) {co
  }
  html[data-pc-neutral="clear"] body .ict-orb[data-running="true"] .ict-ball {box-shadow:inset 0 1px 1px #ffffffe8,inset 0 -2px 3px #29403921,0 0 0 2px var(--up,#22c55e)!important}
  html[data-pc-neutral="clear"] body button:focus-visible{outline:2px solid var(--pc-ui-accent,#277b5e);outline-offset:2px}
+}
+</style>
+<style id="pcChartOrbMaterials">
+@layer liquid-controls {
+ /* Bot identity is solely a fine accent perimeter, not a separate ribbon.
+    Use the live theme accent and leave the actual row and hit areas unchanged. */
+ html body #cw #ictChartBots .ict-orb .ict-ball{border:1px solid var(--pc-ui-accent,var(--accent))!important}
+ html[data-pc-neutral="clear"] body #cw :is(#chartIndicatorRow,#chartIndicatorListContent,#chartIndicatorCells,#ictChartBots,#chartIndicatorRow .ind-orb-drawer,#ictChartBots .ict-drawer) {
+   background:transparent!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+ }
+ html[data-pc-neutral="clear"] body #cw #chartIndicatorRow .ind-pill{
+   background:transparent!important;box-shadow:none!important;border-color:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+ }
+ html[data-pc-neutral="clear"] body #cw :is(#chartIndicatorRow .ind-orb-ball,#ictChartBots .ict-orb .ict-ball){
+   color:var(--chart-fg,var(--pc-ui-fg))!important;
+   background:radial-gradient(ellipse at 27% 12%,rgba(255,255,255,.82),rgba(255,255,255,.22) 28%,transparent 58%),radial-gradient(ellipse at 78% 88%,rgba(255,255,255,.53),transparent 25%),linear-gradient(150deg,rgba(255,255,255,.25),rgba(255,255,255,.04) 53%,rgba(50,83,71,.13))!important;
+   box-shadow:inset 0 1px 1px #ffffffe0,inset 0 -2px 3px #29403925,0 2px 4px #243c3522!important;
+   backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+ }
+ html[data-pc-neutral="clear"] body #cw #chartIndicatorRow .ind-pill.orb-open .ind-orb-drawer :is(b,.ind-value){color:var(--chart-fg,var(--pc-ui-fg))!important}
+ html[data-pc-neutral="clear"] body #cw #ictChartBots .ict-drawer{border-color:transparent!important}
+ html[data-pc-neutral="clear"] body #cw #ictChartBots .ict-orb[data-running="true"] .ict-ball{box-shadow:inset 0 1px 1px #ffffffe8,inset 0 -2px 3px #29403921,0 0 4px var(--up,#22c55e)!important}
 }
 </style>
 <style id="pcResearchRadarCards">
@@ -53246,16 +53268,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
 
-    const totalManaged = Object.keys(state.snapshotsBySym).length || 1;
-    const hudTxt = `⚡ ALFA BOT · ${snap.sym} (${curTf?.k || snap.tf}) · Liste:${totalManaged} · Swing:${snap.swingLen} · HTF:${snap.htfTrend} · ${snap.zones.length} Bölge · ${snap.positions.length} İşlem`;
-    ctx.font = '600 10px sans-serif';
-    const hudW = ctx.measureText(hudTxt).width + 16;
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
-    ctx.fillRect(10, 10, hudW, 20);
-    ctx.fillStyle = '#e2e8f0';
-    ctx.textAlign = 'left';
-    ctx.fillText(hudTxt, 18, 20.5);
-
+    // Summary stays in the Alfa Radar card; chart shows only actual overlays.
     ctx.restore();
   };
 
@@ -54133,8 +54146,8 @@ document.addEventListener('DOMContentLoaded', () => {
    ending in a blank region must neither choose a tool nor reach the chart.
    Scrolling, dragging grips and actual controls keep their native handlers. */
 (()=>{
- const shells='#pcMobSheet.draw-mode.open,#drawFlyout.draw-flyout,#mobileDrawMenu[open],.dm-quick-pop,#dock.scan-open:not(.collapsed),#pcMobToolsStack.open,#pcMobFavTfStack.open,#pcMobNewsStack.open';
- const actions='button,input,select,textarea,a,label,[role=button],[role=menuitem],[contenteditable],[data-mdtool],[data-mdcat],.panel-height-grip,.ms-grip,.dock-resizer';
+ const shells='#pcMobSheet.draw-mode.open,#drawFlyout.draw-flyout,#mobileDrawMenu[open],.dm-quick-pop,#dock.scan-open:not(.collapsed),#pcMobToolsStack.open,#pcMobFavTfStack.open,#pcMobNewsStack.open,#chartIndicatorRow .ind-pill.orb-open,#ictChartBots .ict-orb.open .ict-drawer';
+ const actions='button,input,select,textarea,a,label,[role=button],[role=menuitem],[contenteditable],[data-mdtool],[data-mdcat],.panel-height-grip,.ms-grip,.dock-resizer,.ind-orb-ball';
  let blank=null;
  const gap=(x,y)=>{
   if(document.documentElement.dataset.pcNeutral!=='clear')return false;
