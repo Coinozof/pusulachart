@@ -2157,7 +2157,7 @@ def radar_stop_and_clear_safety(browser):
     expect(mtf.locator(".radar-bot-action")).to_have_count(5)
     assert mtf.locator(".czf-actions-top .radar-bot-action").evaluate_all("(els)=>els.map(el=>['backtest','kur','stop','export','clear'].find(x=>el.classList.contains('radar-bot-'+x)))")==["backtest","kur","stop","export","clear"]
     expect(mtf.locator('.radar-bot-rules-btn')).to_be_hidden()
-    expect(mtf.locator('.legacy-bot-info')).to_be_visible()
+    expect(mtf.locator('.legacy-bot-info')).to_be_hidden()
     assert mtf.locator(".czf-actions-top .radar-bot-backtest").bounding_box()["height"]<38
     expect(mtf.locator(".radar-row-ex")).to_have_value("bnf")
     expect(mtf.locator(".radar-row-tf")).to_have_value("4h")
@@ -2186,6 +2186,8 @@ def radar_stop_and_clear_safety(browser):
     mtf.locator("#czfMtfRuleQuality").select_option("75")
     expect(mtf.locator("[data-czf-score-max]")).to_have_text("Açık ölçütlerle puan tavanı: %75")
     mtf.locator(".radar-gear").click()
+    mtf.locator(".radar-gear").click()
+    expect(mtf.locator(".legacy-bot-info")).to_be_visible()
     bell=mtf.get_by_role("button",name="CZF MTF Bildirimleri")
     bell.click()
     expect(mtf.locator("#czfMtfAlerts")).to_be_visible()
@@ -2198,6 +2200,8 @@ def radar_stop_and_clear_safety(browser):
     expect(mtf.locator('#czfMtfAlerts [name="entry"]')).to_be_checked()
     expect(mtf.locator('#czfMtfAlerts [name="exit"]')).to_be_checked()
     bell.click()
+    mtf.locator(".radar-gear").click()
+    expect(mtf.locator(".legacy-bot-info")).to_be_hidden()
     mtf.locator(".radar-czf-pair").fill("btc")
     expect(mtf.locator(".radar-czf-suggestions button")).to_have_count(5)
     expect(mtf.locator(".radar-czf-suggestions button").first).to_have_text("BTCUSDT")
