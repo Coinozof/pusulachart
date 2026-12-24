@@ -20,12 +20,22 @@ def assert_button_same(page,selector):
 def visible_backdrop(page,locator,*,frost=True):
     # Synthetic chart-color fixture below the real menu; measure composited screenshots,
     # rather than assuming backdrop-filter CSS means the underlying picture actually shows.
-    page.evaluate("""()=>{let e=document.createElement('div');e.id='glassTestBackdrop';e.style='position:fixed;inset:0;pointer-events:none;z-index:80;background:rgb(190,50,50)';document.body.append(e)}""")
-    box=locator.bounding_box();x=int(box['x']+box['width']/2);y=int(box['y']+min(8,box['height']/3))
+    locator.evaluate("""e=>{const f=document.createElement('div');f.id='glassTestBackdrop';const z=Number(getComputedStyle(e).zIndex)||85;f.style='position:fixed;inset:0;pointer-events:none;z-index:'+(z-1)+';background:rgb(190,50,50)';e.before(f)}""")
+    box=locator.bounding_box()
+    if locator.get_attribute('id')=='pcMobSheet':
+      # Sample the empty gutter between the tool tiles, not the opaque header controls.
+      tiles=locator.locator('.dm-tile')
+      a=tiles.nth(0).bounding_box();b=tiles.nth(1).bounding_box()
+      x=int((a['x']+a['width']+b['x'])/2);y=int(a['y']+a['height']/2)
+    elif locator.get_attribute('id')=='dock':
+      # Outer gutter, away from the Radar header and card bodies.
+      x=int(box['x']+5);y=int(box['y']+min(90,box['height']/3))
+    else:
+      x=int(box['x']+box['width']/2);y=int(box['y']+min(8,box['height']/3))
     def sample(rgb):
       page.evaluate("v=>document.querySelector('#glassTestBackdrop').style.background=v",rgb)
-      page.wait_for_timeout(120)
-      png=base64.b64encode(page.screenshot(clip={'x':x-3,'y':y-3,'width':6,'height':6})).decode()
+      page.wait_for_timeout(300)
+      png=base64.b64encode(page.screenshot(clip={'x':x-1,'y':y-1,'width':2,'height':2})).decode()
       return page.evaluate("""async b=>{const i=new Image();i.src='data:image/png;base64,'+b;await i.decode();const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const g=c.getContext('2d');g.drawImage(i,0,0);const d=g.getImageData(0,0,c.width,c.height).data;return [0,1,2].map(k=>Array.from({length:d.length/4},(_,n)=>d[4*n+k]).reduce((a,b)=>a+b,0)/(d.length/4))}""",png)
     try:
       a=sample('rgb(190,50,50)');b=sample('rgb(50,50,190)')
