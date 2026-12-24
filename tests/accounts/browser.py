@@ -3246,7 +3246,7 @@ def neutral_workspace_themes(browser,devices):
         }""")
         menu=page.locator("#wlDD")
         expect(menu).to_be_visible()
-        assert menu.evaluate("e=>{const c=getComputedStyle(e);return c.backgroundImage==='none'&&/^rgba\(52, 52, 52, 0\./.test(c.backgroundColor)}")
+        assert menu.evaluate("e=>{const c=getComputedStyle(e);const p=c.backgroundColor.match(/[0-9.]+/g).map(Number);return p.slice(0,3).every(x=>x>210)&&p[3]>.7&&p[3]<1&&c.backdropFilter.includes('blur')}")
         page.keyboard.press("Escape")
         page.evaluate("openChartSetModal('themes')")
         black=page.get_by_role("button",name="Tam Siyah",exact=True)

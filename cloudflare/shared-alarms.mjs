@@ -36,6 +36,7 @@ export class SharedAlarms {
     this.storage = storage;
     this.sql = storage.sql;
     this.sql.exec('CREATE TABLE IF NOT EXISTS alarm_members (device TEXT PRIMARY KEY, group_id TEXT NOT NULL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS alarm_account_groups (account_key TEXT PRIMARY KEY, group_id TEXT NOT NULL UNIQUE)');
     this.sql.exec('CREATE INDEX IF NOT EXISTS alarm_members_group ON alarm_members(group_id)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS alarm_invites (code TEXT PRIMARY KEY, device TEXT NOT NULL UNIQUE, group_id TEXT NOT NULL, expires INTEGER NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS alarm_shared (group_id TEXT NOT NULL, id TEXT NOT NULL, rule TEXT NOT NULL, status TEXT NOT NULL, rev INTEGER NOT NULL, state TEXT NOT NULL, PRIMARY KEY(group_id,id))');
@@ -100,7 +101,7 @@ export class SharedAlarms {
   }
 
   archiveGroup(group) {
-    if (!group || this.members(group).length) return;
+    if (!group || this.members(group).length || this.one('SELECT account_key FROM alarm_account_groups WHERE group_id=?',group)) return;
     this.sql.exec('DELETE FROM alarm_shared WHERE group_id=?',group);
     this.sql.exec('DELETE FROM alarm_events WHERE group_id=?',group);
     this.sql.exec('DELETE FROM alarm_delivery_status WHERE scope=?',group);
@@ -109,7 +110,7 @@ export class SharedAlarms {
 
   leave(device) {
     const group = this.group(device);
-    const detached = group && this.members(group).length === 1 ? this.snapshot(device).alarms : [];
+    const detached = group && this.members(group).length === 1 && !this.one('SELECT account_key FROM alarm_account_groups WHERE group_id=?',group) ? this.snapshot(device).alarms : [];
     this.sql.exec('DELETE FROM alarm_invites WHERE device=?',device);
     this.sql.exec('DELETE FROM alarm_delivery WHERE device=?',device);
     this.sql.exec("DELETE FROM alarm_indicator_delivery WHERE device=? AND event NOT LIKE 'lock-test:%'",device);
