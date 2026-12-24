@@ -230,6 +230,18 @@ def cloud_workspace(browser, devices):
     expect(phone.locator("#sideTitle-watch")).to_have_text("ORTAK LİSTE")
     assert phone.evaluate("workspaceTest.readChartPresets().some(record=>record.name==='Masaüstü düzeni')")
     assert not phone.evaluate("localStorage.getItem(workspaceTest.CHART_STATE_STORAGE)?.includes('ORTAK LİSTE')")
+    phone.locator('#pcMobRadarBtn').tap()
+    radar_grip=phone.locator('#dock > .panel-height-grip')
+    expect(radar_grip).to_be_visible()
+    radar_grip.press('End')
+    assert phone.evaluate("workspaceTest.state.mobilePanelSizes.scan")==100
+    phone.locator('#pcMobRadarBtn').tap()
+    phone.locator('#pcMobSettingsBtn').tap()
+    settings_grip=phone.locator('#pcMobSheet > .panel-height-grip')
+    expect(settings_grip).to_be_visible()
+    settings_grip.press('ArrowUp')
+    assert phone.evaluate("workspaceTest.state.mobilePanelSizes['quick-settings']")>=54
+    phone.locator('#pcMobSheetClose').tap()
     open_profile(phone)
     check_fit(phone)
     phone.evaluate("workspaceTest.state.favLists[0].name='TELEFONDAN';workspaceTest.rememberDrawingDefaults({type:'rect',style:{...workspaceTest.makeDrawStyle('rect'),fill:true,color:'#ab1234'}});workspaceTest.saveState()")
@@ -241,6 +253,9 @@ def cloud_workspace(browser, devices):
     assert desktop.evaluate("workspaceTest.makeDrawStyle('hline').width") == 4
     assert desktop.evaluate("workspaceTest.makeDrawStyle('rect').fill") is True
     assert desktop.evaluate("workspaceTest.makeDrawStyle('rect').color") == '#ab1234'
+    assert desktop.evaluate("workspaceTest.state.mobilePanelSizes.scan")==100
+    assert desktop.evaluate("workspaceTest.state.mobilePanelSizes['quick-settings']")>=54
+
     expect(desktop.locator("#sideTitle-watch")).to_have_text("TELEFONDAN")
     assert desktop.evaluate("JSON.parse(localStorage.getItem(workspaceTest.CHART_STATE_STORAGE)).favLists[0].name") == "ORTAK LİSTE"
 

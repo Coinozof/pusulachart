@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612241320">
+<meta name="pusula-release" content="202612241350">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -7156,6 +7156,33 @@ html #mobileNewsCalendar [data-news-pane=news] #newsList>a :is(.row)>span:first-
 html :is(#card-order .ord-seg .buy-on,#pcMobTradeDrawer .mtd-side .buy.on,#card-order .ord-submit,#pcMobTradeDrawer .mtd-submit) {color:var(--pc-ui-up-ink)}
 html :is(#card-order .ord-seg .sell-on,#pcMobTradeDrawer .mtd-side .sell.on) {color:var(--pc-ui-down-ink)}
 </style>
+
+<style id="pcMobileRadarSettingsHeight">
+@media(max-width:767px){
+ html body #dock[data-mobile-height="scan"]:not(.collapsed),
+ html body #pcMobSheet[data-mobile-height="quick-settings"].open {
+   --mobile-adjustable-bottom:var(--mob-bar-h,calc(58px + env(safe-area-inset-bottom,0px)));
+   position:fixed!important;top:auto!important;bottom:var(--mobile-adjustable-bottom)!important;
+   height:var(--mobile-panel-height,50dvh)!important;min-height:0!important;
+   max-height:calc(100dvh - var(--mobile-adjustable-bottom) - env(safe-area-inset-top,0px))!important;
+   box-sizing:border-box!important;
+ }
+ html body #dock[data-mobile-height="scan"]:not(.collapsed)>#dockResizer{display:none!important}
+ html body #pcMobSheet:not([data-mobile-height="quick-settings"])>.panel-height-grip{display:none!important}
+ html body #pcMobSheet[data-mobile-height="quick-settings"].open .ms-grip{display:none!important}
+ html body #pcMobSheet[data-mobile-height="quick-settings"]>.ms-head{flex:none}
+ html body #pcMobSheet[data-mobile-height="quick-settings"]>.ms-body{min-height:0;flex:1 1 auto}
+ html body #chartSetModal[data-mobile-height="settings"][open]{
+   inset:auto 0 0!important;margin:0 auto!important;
+   height:var(--mobile-panel-height,50dvh)!important;max-height:calc(100dvh - env(safe-area-inset-top,0px))!important;min-height:0!important;
+ }
+ html body :is(#dock[data-mobile-height="scan"],#pcMobSheet[data-mobile-height="quick-settings"],#chartSetModal[data-mobile-height="settings"]) .panel-height-grip{
+   display:grid!important;place-items:center;width:100%;min-height:24px;height:24px;flex:0 0 24px;padding:0;margin:0;
+   touch-action:none;cursor:ns-resize;background:transparent;color:var(--pc-ui-muted,var(--muted));user-select:none;-webkit-user-select:none;
+ }
+ html body :is(#dock[data-mobile-height="scan"],#pcMobSheet[data-mobile-height="quick-settings"],#chartSetModal[data-mobile-height="settings"]) .panel-height-grip::before{width:42px;height:4px;border-radius:5px;opacity:.8}
+}
+</style>
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" style="position:absolute">
@@ -12214,7 +12241,7 @@ const DEF_STATE = {
   wlSort: {},
   draw: {}, drawWorkspace: '', drawWorkspaces: {}, mainWorkspace: null, alarms: [], alarmHistory: [], alarmHistoryClearedAt: 0, alarmDefaults: {}, alarmTemplates: [], sigLogs: [], journal: [], journalSize: 1000, avwap3xgRisk: null, avwap3xgMobileRisk: null, avwap3xgRun: null, journalIndicator: '', pine: [], lib: { fav: [], user: [], act: [], edits: {}, deleted: [], group: 'gostergeler' },
   profile: { name:'PusulaChart Trader', email:'' }, compareSymbols: [],
-  marketScanner: {},
+  marketScanner: {}, mobilePanelSizes: {},
   calPrefs: { countries:['USD','EUR','CNY','TRY','JPY'], inds:['rates','inflation','jobs','gdp','pmi','trade','sentiment'], alerts:{} },
   newsTr: true, newsPop: true, newsSourcesOff: [], flowVenues: ['binance','bybit','kraken','coinbase','bitfinex','bitstamp','gemini','poloniex']
 };
@@ -19218,13 +19245,26 @@ const mobilePanelStorage = 'pusula.mobile.panel.heights';
 let mobilePanelHeights = {};
 try { mobilePanelHeights = JSON.parse(appStorage.getItem(mobilePanelStorage)) || {}; } catch (_) {}
 
+const profilePanelKeys=new Set(['scan','settings','quick-settings']);
+function profilePanelSize(key){
+  const value=state.mobilePanelSizes?.[key];
+  return Number.isFinite(value)?Math.max(20,Math.min(100,value)):50;
+}
+function rememberProfilePanelSize(key,value){
+  if(!state.mobilePanelSizes||typeof state.mobilePanelSizes!=='object'||Array.isArray(state.mobilePanelSizes))state.mobilePanelSizes={};
+  state.mobilePanelSizes[key]=Math.round(Math.max(20,Math.min(100,value)));
+}
+function saveProfilePanelSize(){
+  saveState();
+  if(accountWorkspace.active()&&accountWorkspace.flushSettings)void accountWorkspace.flushSettings();
+}
 function mobilePanelHeight(panel, key, fallback) {
   if (!mobileDockMedia.matches) {
     panel.removeAttribute('data-mobile-height');
     panel.style.removeProperty('--mobile-panel-height');
     return;
   }
-  const stored = mobilePanelHeights[key];
+  const stored = profilePanelKeys.has(key)?profilePanelSize(key):mobilePanelHeights[key];
   panel.dataset.mobileHeight = key;
   panel.style.setProperty('--mobile-panel-height', (Number.isFinite(stored) ? stored : fallback) + 'dvh');
   panel.querySelector(':scope > .panel-height-grip, :scope > form > .panel-height-grip')
@@ -19243,11 +19283,12 @@ function addMobilePanelGrip(panel, getKey, fallback, container=panel) {
   container.prepend(grip);
   let drag=null;
   const resize=(key,value)=>{
-    mobilePanelHeights[key]=Math.round(Math.min(100,Math.max(20,value)));
+    if(profilePanelKeys.has(key))rememberProfilePanelSize(key,value);
+    else mobilePanelHeights[key]=Math.round(Math.min(100,Math.max(20,value)));
     mobilePanelHeight(panel,key,fallback(key));
     if (panel.id==='dock') sched();
   };
-  const save=()=>{ try { appStorage.setItem(mobilePanelStorage,JSON.stringify(mobilePanelHeights)); } catch (_) {} };
+  const save=key=>{if(profilePanelKeys.has(key)){saveProfilePanelSize();return;}try { appStorage.setItem(mobilePanelStorage,JSON.stringify(mobilePanelHeights)); } catch (_) {} };
   grip.onpointerdown=event=>{
     if(event.button!==0 || !mobileDockMedia.matches) return;
     event.preventDefault();
@@ -19259,30 +19300,32 @@ function addMobilePanelGrip(panel, getKey, fallback, container=panel) {
     if(drag?.id!==event.pointerId) return;
     resize(drag.key,drag.height+(drag.start-event.clientY)/innerHeight*100);
   };
-  const finish=event=>{ if(drag?.id===event.pointerId) { drag=null;save(); } };
+  const finish=event=>{ if(drag?.id===event.pointerId) {const key=drag.key;drag=null;save(key); } };
   grip.onpointerup=grip.onpointercancel=grip.onlostpointercapture=finish;
   grip.onkeydown=event=>{
     if(!['ArrowUp','ArrowDown','Home','End'].includes(event.key)) return;
     event.preventDefault();
     const key=getKey(), value=panel.getBoundingClientRect().height/innerHeight*100;
     resize(key,({Home:20,End:100})[event.key] ?? value+(event.key==='ArrowUp'?5:-5));
-    save();
+    save(key);
   };
+  grip.ondblclick=()=>{const key=getKey();if(profilePanelKeys.has(key)){resize(key,50);save(key);}};
 }
 
 function setupMobilePanelHeights() {
   const dock=$('#dock'), side=$('#rightPanel'), settings=$('#chartSetModal');
-  const heights={draw:50,pineMenu:44,news:100,watch:100,obj:75,scan:100,settings:96};
+  const heights={draw:50,pineMenu:44,news:100,watch:100,obj:75,scan:50,settings:50};
   const fallback=key=>heights[key] ?? 53;
   const update=()=>{
     const tab=dockTab(), radar=mobileDockMedia.matches && tab==='scan' && !dock.classList.contains('collapsed');
     dock.toggleAttribute('data-mobile-radar',radar);
     if (mobileDockMedia.matches && !dock.classList.contains('collapsed')) mobilePanelHeight(dock,tab,fallback(tab));
-    else dock.removeAttribute('data-mobile-height');
+    else {dock.removeAttribute('data-mobile-height');dock.style.removeProperty('--mobile-panel-height');}
     if (!side.classList.contains('hidden')) mobilePanelHeight(side,state.sideTab,fallback(state.sideTab));
     if (mobileDrawDialog.open) mobilePanelHeight(mobileDrawDialog,'draw',heights.draw);
     if (mobilePineDialog.open) mobilePanelHeight(mobilePineDialog,'pineMenu',heights.pineMenu);
     if (settings.open) mobilePanelHeight(settings,'settings',heights.settings);
+    else {settings.removeAttribute('data-mobile-height');settings.style.removeProperty('--mobile-panel-height');}
   };
   addMobilePanelGrip(mobileDrawDialog,()=> 'draw',fallback);
   addMobilePanelGrip(mobilePineDialog,()=> 'pineMenu',fallback);
@@ -33663,6 +33706,7 @@ if ($('#jDockMinBtn')) $('#jDockMinBtn').onclick = () => setDockPanel(dockTab(),
   });
   const maxBtn = $('#dockMaxBtn');
   if (maxBtn) maxBtn.onclick = () => {
+    if(mobileDockMedia.matches&&dockTab()==='scan') {rememberProfilePanelSize('scan',profilePanelSize('scan')>75?50:100);mobilePanelHeight(dk,'scan',50);saveProfilePanelSize();return;}
     const parentH = dk.parentElement?.clientHeight || window.innerHeight;
     const curH = dk.getBoundingClientRect().height;
     const isMax = curH > parentH * 0.78;
@@ -50657,7 +50701,15 @@ document.addEventListener('DOMContentLoaded', () => {
   byId('pcMobActiveToolExit')?.addEventListener('click', () => { api()?.setTool('cross'); syncMobBar(); });
 
   let activeMobPanel = null;
+  // Add the existing accessible drag grip only to the settings sheet, never the drawing sheet.
+  addMobilePanelGrip(sheet,()=> 'quick-settings',()=>50);
+  const clearQuickSettingsHeight=()=>{
+    if(sheet.dataset.mobileHeight==='quick-settings'){
+      sheet.removeAttribute('data-mobile-height');sheet.style.removeProperty('--mobile-panel-height');
+    }
+  };
   function closeSheet() {
+    clearQuickSettingsHeight();
     sheet.classList.remove('open', 'draw-mode');
     backdrop.classList.remove('open');
     if (typeof closeDrawQuickPop === 'function') closeDrawQuickPop();
@@ -50666,6 +50718,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (['draw','settings','tfset'].includes(activeMobPanel)) activeMobPanel = null;
   }
   function closeAllMobPanels() {
+    clearQuickSettingsHeight();
     activeMobPanel = null;
     byId('pcMobFavTfStack')?.classList.remove('open');
     byId('pcMobToolsStack')?.classList.remove('open');
@@ -50683,6 +50736,8 @@ document.addEventListener('DOMContentLoaded', () => {
     api()?.closePanels?.();
   }
   function openSheet(title, htmlStr, opts = {}) {
+    if(activeMobPanel==='settings'&&!opts.drawMode)mobilePanelHeight(sheet,'quick-settings',50);
+    else clearQuickSettingsHeight();
     sheet.classList.toggle('draw-mode', !!opts.drawMode);
     byId('pcMobSheetTitle').textContent = title;
     if (byId('pcMobSheetHeadTools')) byId('pcMobSheetHeadTools').innerHTML = opts.headTools || '';
