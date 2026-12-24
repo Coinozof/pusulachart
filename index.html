@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612241555">
+<meta name="pusula-release" content="202612241600">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -54127,5 +54127,31 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="ict-regime.js?v=20261224ict2"></script>
 <script src="ict-panel.js?v=20261224ict3"></script>
 <script src="bot-chart-tools.js?v=20261224chart1"></script>
+<script id="pcClearGlassTouchGuard">
+/* Mobile browsers can adjust a touch in a narrow transparent gap to a nearby
+   button. Use the physical touch coordinate instead: a tap starting and
+   ending in a blank region must neither choose a tool nor reach the chart.
+   Scrolling, dragging grips and actual controls keep their native handlers. */
+(()=>{
+ const shells='#pcMobSheet.draw-mode.open,#drawFlyout.draw-flyout,#mobileDrawMenu[open],.dm-quick-pop,#dock.scan-open:not(.collapsed),#pcMobToolsStack.open,#pcMobFavTfStack.open,#pcMobNewsStack.open';
+ const actions='button,input,select,textarea,a,label,[role=button],[role=menuitem],[contenteditable],[data-mdtool],[data-mdcat],.panel-height-grip,.ms-grip,.dock-resizer';
+ let blank=null;
+ const gap=(x,y)=>{
+  if(document.documentElement.dataset.pcNeutral!=='clear')return false;
+  const actual=document.elementFromPoint(x,y);
+  return !!actual?.closest(shells)&&!actual.closest(actions);
+ };
+ document.addEventListener('touchstart',e=>{
+  const t=e.changedTouches[0];blank=e.touches.length===1&&t&&gap(t.clientX,t.clientY)?{id:t.identifier,x:t.clientX,y:t.clientY}:null;
+ },{capture:true,passive:true});
+ document.addEventListener('touchmove',e=>{if(!blank)return;const t=Array.from(e.changedTouches).find(t=>t.identifier===blank.id);if(t&&Math.hypot(t.clientX-blank.x,t.clientY-blank.y)>8)blank=null;},{capture:true,passive:true});
+ document.addEventListener('touchcancel',()=>{blank=null;},{capture:true,passive:true});
+ document.addEventListener('touchend',e=>{
+  const b=blank;blank=null;if(!b)return;const t=Array.from(e.changedTouches).find(t=>t.identifier===b.id);
+  if(t&&Math.hypot(t.clientX-b.x,t.clientY-b.y)<=8){e.preventDefault();e.stopImmediatePropagation();}
+ },{capture:true,passive:false});
+ document.addEventListener('click',e=>{if(e.detail>0&&gap(e.clientX,e.clientY)){e.preventDefault();e.stopImmediatePropagation();}},{capture:true});
+})();
+</script>
 </body>
 </html>
