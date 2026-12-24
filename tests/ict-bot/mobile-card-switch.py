@@ -25,6 +25,11 @@ with sync_playwright() as p:
   tap('#pcMobNewsHubBtn');expect(page.locator('#pcMobSheet')).not_to_be_visible();expect(page.locator('#pcMobNewsStack')).to_have_class('open')
   tap('#pcMobNewsHubBtn');expect(page.locator('#pcMobNewsStack')).not_to_have_class('open')
   open_bot();rect=card.bounding_box();chart=page.locator('#cw').bounding_box();x=int(chart['x']+chart['width']*.55);y=int(min(chart['y']+chart['height']-35,rect['y']+rect['height']+40));page.touchscreen.tap(x,y);expect(card).not_to_be_visible();expect(orb.locator('.ict-ball')).to_have_attribute('aria-expanded','false')
+  # Expanded research controls remain scrollable and leave a genuine chart dismissal area.
+  open_bot();tap('#ictRegimeAdvanced summary');expect(page.locator('#ictRegimeMqPo3')).to_be_visible()
+  rect=card.bounding_box();chart=page.locator('#cw').bounding_box()
+  assert rect['y']+rect['height']<=chart['y']+chart['height']-45,(rect,chart)
+  x=int(chart['x']+chart['width']*.55);y=int(min(chart['y']+chart['height']-35,rect['y']+rect['height']+40));page.touchscreen.tap(x,y);expect(card).not_to_be_visible()
   print('PASS mobile single card + bot drawer, actual touch group switching',width,flush=True)
   page.close()
  b.close()

@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612242240">
+<meta name="pusula-release" content="202612242305">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -7371,6 +7371,26 @@ html #scanProWrap #scBotRows .legacy-compact.side-bot-open>.legacy-bot-explanati
 html #scanProWrap #scBotRows .legacy-compact>.legacy-bot-explanation[hidden]{display:none!important}
 html #scanProWrap #scBotRows .legacy-bot-explanation :is(small,p){display:block;margin:7px 0;line-height:1.45}
 </style>
+<style id="pcRadarBotSummary">
+html #scanProWrap #scBotRows .pc-summary-card .radar-bot-head{min-width:0}
+html #scanProWrap #scBotRows .pc-summary-card .radar-bot-titleline{display:flex!important;flex-wrap:nowrap!important;align-items:center;gap:6px;min-width:0}
+html #scanProWrap #scBotRows .pc-summary-card .radar-bot-titleline .radar-bot-emblem{display:grid!important;flex:none;width:26px;height:26px;border-radius:50%}
+html #scanProWrap #scBotRows .pc-summary-card .radar-bot-name{flex:1 1 auto;overflow-wrap:anywhere;min-width:0}
+html #scanProWrap #scBotRows .pc-summary-card .research-bot-settings{background:var(--pc-ui-control-material,var(--panel2))!important;color:var(--pc-ui-fg,var(--fg))!important;border:1px solid var(--pc-ui-line,var(--line))!important;box-shadow:none!important;flex:none}
+html #scanProWrap #scBotRows .pc-summary-card .research-bot-settings[aria-expanded=true]{border-color:var(--pc-ui-accent,var(--accent))!important}
+html #scanProWrap #scBotRows .pc-summary-card[data-radar-bot] .radar-bot-emblem{background:color-mix(in srgb,var(--up) 8%,var(--pc-ui-panel))!important;color:var(--pc-ui-up-text)!important}
+html #scanProWrap #scBotRows .pc-summary-card .radar-bot-titleline .pc-summary-old-state{display:none!important}
+html #scanProWrap #scBotRows .pc-summary-state{font-size:10px;color:var(--pc-ui-muted,var(--muted));background:var(--pc-ui-panel2,var(--panel2));padding:3px 6px;border-radius:999px;white-space:nowrap;flex:none}
+html #scanProWrap #scBotRows .pc-summary-state[data-phase=active]{color:var(--pc-ui-up-text,var(--up));background:color-mix(in srgb,var(--up) 12%,var(--pc-ui-panel))}
+html #scanProWrap #scBotRows .pc-summary-state[data-phase=draining]{color:var(--pc-ui-warn-text,var(--warn))}
+html #scanProWrap #scBotRows .pc-bot-summary{display:flex;align-items:center;flex-wrap:wrap;gap:4px 9px;grid-column:1/-1;min-width:0;margin-top:5px;color:var(--pc-ui-muted,var(--muted));font-size:10px;font-variant-numeric:tabular-nums;line-height:1.45}
+html #scanProWrap #scBotRows .pc-bot-summary span{white-space:nowrap}
+html #scanProWrap #scBotRows .pc-bot-summary b{color:var(--pc-ui-fg,var(--fg));font-weight:700}
+html #scanProWrap #scBotRows .pc-bot-summary :is(.pc-summary-long b,[data-tone=up]){color:var(--pc-ui-up-text,var(--up))}
+html #scanProWrap #scBotRows .pc-bot-summary :is(.pc-summary-short b,[data-tone=down]){color:var(--pc-ui-down-text,var(--down))}
+html #scanProWrap #scBotRows .pc-bot-summary[data-stale=true] .pc-summary-pnl:after{content:' · Son veri';color:var(--pc-ui-muted,var(--muted))}
+html #scanProWrap #scBotRows .pc-summary-card .legacy-compact-count{display:none!important}
+</style>
 <style id="pcMarketAnalysisPreview">
 #scAiStatusBar .pc-market-summary-head{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;flex-basis:100%;width:100%}
 #scAiStatusBar .pc-market-ai-icon{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;min-height:32px;padding:0;flex:none}
@@ -12674,6 +12694,7 @@ function renderRadarOpenCounts() {
     counts.set(bot,(counts.get(bot)||0)+1);
   }
   window.pcRenderBotRows?.(rows);
+  window.pcRadarSummary?.setJournal(rows);
   for (const badge of radarOpenBadges) {
     const label=rows===null ? '—' : String(counts.get(badge.dataset.radarOpenCount)||0);
     if (badge.textContent!==label) {
@@ -12691,6 +12712,7 @@ function visibleBotTestRows() {
   for (const row of owned) byId.set(row.id,row);
   return [...byId.values()];
 }
+window.__pcRadarSummaryRows=visibleBotTestRows;
 window.addEventListener('pusula-cloud-test-journal',renderRadarOpenCounts);
 window.addEventListener('pusula-cloud-radar-reset',renderRadarOpenCounts);
 let onAlarmStateSaved = () => {}, onWorkspaceStateSaved = () => {};
@@ -43180,6 +43202,10 @@ export default {
       }
       const status=row.querySelector('.radar-bot-state');
       status.dataset.phase=busy || draining?'draining':running?'active':'idle';
+      const remotePhases=key==='AVWAP-3X'&&!desktop?[runtimeStates.desktop?.phase,runtimeStates.mobile?.phase]:[];
+      const summaryPhase=busy||draining?'draining':running||remotePhases.some(p=>p==='running'||p==='scanning')?'active':!desktop&&!mobile&&!remotePhases.includes('stopped')?'unknown':'idle';
+      row.dataset.pcSummaryPhase=summaryPhase;
+      window.pcRadarSummary?.setPhase(key==='AVWAP-3X'?'avwap':'czf',summaryPhase);
       if(key==='CZF MTF'){
         refreshCzfFavoriteTimes(row.querySelector('.radar-row-tf'));
         row._czfRefreshTimes?.();
@@ -53649,6 +53675,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const badge = $('scAlfaBotBadge');
     const statePill = $('scAlfaStatePill');
     const mainBtn = $('scAlfaBotBtn');
+    window.pcRadarSummary?.setPhase('alfa',state.running?'active':'idle');
     if (state.running) {
       if (badge) badge.textContent = totalOpen > 0 ? `${totalOpen} Açık · ${snaps.length}P` : `${snaps.length || pairs.length} Parite`;
       if (statePill) { statePill.textContent = state.scanning ? 'Taranıyor...' : 'Çalışıyor'; statePill.className = 'alfa-pill run'; }
@@ -54397,9 +54424,10 @@ document.addEventListener('DOMContentLoaded', () => {
 })();
 </script>
 
-<script src="ict-model.js?v=20261224clock1"></script>
-<script src="ict-regime.js?v=20261224ict2"></script>
-<script src="ict-panel.js?v=20261224ict3"></script>
+<script src="radar-bot-summary.js?v=20261224summary1"></script>
+<script src="ict-model.js?v=20261224mq1"></script>
+<script src="ict-regime.js?v=20261224mq1"></script>
+<script src="ict-panel.js?v=20261224mqsummary1"></script>
 <script src="bot-chart-tools.js?v=20261224card2"></script>
 <script id="pcChartGroupCollector">
 (()=>{

@@ -1,4 +1,4 @@
-"""User-facing compact legacy Radar cards: only name/settings, in-card explanation."""
+"""User-facing compact legacy Radar cards: shared identity and transaction summary, in-card explanation."""
 import os
 from playwright.sync_api import sync_playwright,expect
 URL=os.getenv('PUSULA_TEST_URL','http://127.0.0.1:8789/')
@@ -8,13 +8,29 @@ with sync_playwright() as p:
   page=b.new_page(viewport={'width':width,'height':850},is_mobile=width<768,has_touch=width<768,locale='tr-TR',service_workers='block')
   page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
   page.route_web_socket('**/*',lambda ws:None)
-  page.goto(URL);page.wait_for_function('document.querySelectorAll(".legacy-compact").length===2')
+  page.goto(URL);page.wait_for_function('document.querySelectorAll(".pc-summary-card").length===5')
   page.locator('#pcMobRadarBtn' if width<768 else '#workspaceRail [data-dock=scan]').click()
+  cards=page.locator('#scBotRows .pc-summary-card')
+  expect(cards).to_have_count(5)
+  assert len(set(cards.locator('.radar-bot-emblem svg').evaluate_all('(els)=>els.map(e=>e.innerHTML)')))==5
+  for card in cards.all():
+   expect(card.locator('.radar-bot-emblem')).to_be_visible()
+   expect(card.locator('.pc-summary-state')).to_be_visible()
+   expect(card.locator('.pc-bot-summary')).to_be_visible()
+   assert card.evaluate('(el)=>el.querySelector(".pc-bot-summary").scrollWidth<=el.clientWidth+1')
+  page.evaluate("""() => {const r=(id,botTag,status,side,pnl)=>({id,botTag,status,side,pnl,source:'ai_sim'});window.pcRadarSummary.setJournal([r('1','AVWAP-3X','open','LONG',5),r('2','AVWAP-3XG','open','SHORT',-2),r('3','AVWAP-3X','closed','SHORT',7),r('4','CZF MTF','open','SHORT',-3)]);window.pcRadarSummary.setPhase('avwap','active')}""")
+  av=page.locator('[data-radar-bot="AVWAP-3X"]')
+  expect(av.locator('[data-stat=open]')).to_have_text('2')
+  expect(av.locator('[data-stat=closed]')).to_have_text('1')
+  expect(av.locator('[data-stat=long]')).to_have_text('1')
+  expect(av.locator('[data-stat=short]')).to_have_text('1')
+  expect(av.locator('[data-stat=pnl]')).to_have_text('+3,00 $')
+  expect(av.locator('.pc-summary-state')).to_have_text('Açık')
   for key,panel in [('AVWAP-3X','scAvwap3xPerfPanel'),('CZF MTF','scCzfMtfPerfPanel')]:
    row=page.locator('[data-radar-bot="'+key+'"]');gear=row.locator('.radar-gear');info=row.locator('.legacy-bot-info');pnl=row.locator('#'+panel);ex=row.locator('.legacy-bot-explanation')
    expect(gear).to_be_visible();expect(gear).to_have_text('Ayarlar');expect(gear).to_have_attribute('aria-expanded','false');expect(pnl).not_to_be_visible();expect(row.locator('.radar-bot-config')).not_to_be_visible()
-   expect(info).not_to_be_visible();expect(ex).not_to_be_visible();expect(row.locator('.radar-bot-titleline > *')).to_have_count(2)
-   assert row.locator('.radar-bot-titleline > *').evaluate_all('(els)=>els.every(e=>e.matches(".radar-bot-name,.radar-gear"))')
+   expect(info).not_to_be_visible();expect(ex).not_to_be_visible();expect(row.locator('.radar-bot-titleline > *')).to_have_count(4)
+   assert row.locator('.radar-bot-titleline > *').evaluate_all('(els)=>els.every(e=>e.matches(".radar-bot-name,.radar-gear,.radar-bot-emblem,.pc-summary-state"))')
    gear.click();expect(pnl).to_be_visible();expect(gear).to_have_attribute('aria-expanded','true');expect(info).to_be_visible()
    info.click();expect(ex).to_be_visible();assert len(ex.inner_text())>45;expect(pnl).to_be_visible()
    if key=='CZF MTF':
