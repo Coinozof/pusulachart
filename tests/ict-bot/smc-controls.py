@@ -16,6 +16,10 @@ with sync_playwright() as p:
    for name in ('Clusters','Structure','Sessions','Quality'):
     control=page.locator('#'+pref+'Smc'+name)
     expect(control).to_be_visible();expect(control).not_to_be_checked()
+   for name in ('Fractal','Dual','Cisd','Smt','Range'):
+    control=page.locator('#'+pref+'Htf'+name)
+    expect(control).to_be_visible();expect(control).not_to_be_checked()
+   page.locator('#'+pref+'HtfCisd').check()
    page.locator('#'+pref+'SmcSessions').check()
    if pref=='ictRegime':page.locator('#ictRegimeRegimeHorizon').select_option('6')
    else:page.locator('#ictTf').select_option('6h')
@@ -28,6 +32,8 @@ with sync_playwright() as p:
    if not panel.is_visible():btn.click()
    expect(page.locator('#'+pref+'SmcSessions')).to_be_checked()
    expect(page.locator('#'+pref+'SmcQuality')).not_to_be_checked()
+   expect(page.locator('#'+pref+'HtfCisd')).to_be_checked()
+   expect(page.locator('#'+pref+'HtfSmt')).not_to_be_checked()
    if pref=='ictRegime':expect(page.locator('#ictRegimeRegimeHorizon')).to_have_value('6')
    else:expect(page.locator('#ictTf')).to_have_value('6h')
    btn.click()

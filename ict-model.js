@@ -36,10 +36,52 @@ function formationQuality(gap,atr,body,volume,average){
  const width=atr>0&&gap>=.15*atr,impulse=atr>0&&body>=atr,relativeVolume=Number.isFinite(average)&&average>0?volume/average:null;
  return {score:Number(width)+Number(impulse)+Number(relativeVolume!==null&&relativeVolume>=1.2),width,impulse,relativeVolume};
 }
+// Independently implemented ICT concepts; no TradingView drawing code or GPL source included.
+function calendarBars(raw,unit,kind){
+ const groups=[];let x=null;
+ function bounds(t){const d=new Date(t),day=24*H;if(kind==='month')return [Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1),Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1)];const start=Math.floor((t+3*day)/(7*day))*7*day-3*day;return [start,start+7*day];}
+ function finish(){if(x&&x.count===(x.end-x.t)/unit&&x.first===x.t&&x.last+unit===x.end&&x.contiguous)groups.push(x);}
+ for(const r of raw){const [t,end]=bounds(r[0]);if(!x||x.t!==t){finish();x={t,end,o:r[1],h:r[2],l:r[3],c:r[4],first:r[0],last:r[0],count:1,contiguous:true};}else{x.contiguous=x.contiguous&&r[0]===x.last+unit;x.last=r[0];x.h=Math.max(x.h,r[2]);x.l=Math.min(x.l,r[3]);x.c=r[4];x.count++;}}
+ finish();return groups;
+}
+function htfContext(raw,unit,period){
+ const firstHours=period<=H?4:period<=2*H?12:24,other=period<H?'day':'week';
+ const first=aggregate(raw,firstHours*H/unit,unit).map(z=>({t:z.t,end:z.t+firstHours*H,o:z.o,h:z.h,l:z.l,c:z.c}));
+ const second=other==='day'?aggregate(raw,24*H/unit,unit).map(z=>({t:z.t,end:z.t+24*H,o:z.o,h:z.h,l:z.l,c:z.c})):calendarBars(raw,unit,'week');
+ const months=calendarBars(raw,unit,'month');let i=0,j=0,k=0,last=null,next=null,mon=null,model=null;
+ return {step(tc,b){
+  while(i<first.length&&first[i].end<=tc){const z=first[i++];
+   if(last&&last.end===z.t){
+    const lower=z.l<last.l&&z.c>last.l&&z.c<last.h,upper=z.h>last.h&&z.c<last.h&&z.c>last.l;
+    if(model){if(model.stage>=4||(model.side===1?z.l<model.stop:z.h>model.stop))model=null;else{model.stage++;model.stop=model.side===1?z.l:z.h;}}
+    if(lower!==upper){model={side:lower?1:-1,stage:2,formed:z.end,stop:lower?z.l:z.h,level:lower?last.l:last.h};}
+   }else model=null;last=z;
+  }
+  while(j<second.length&&second[j].end<=tc)next=second[j++];
+  while(k<months.length&&months[k].end<=tc)mon=months[k++];
+  if(model&&last&&b.t>=last.end&&(model.side===1?b.l<model.stop:b.h>model.stop))model=null;
+  return {first:last,second:next,month:mon,model:model?{...model}:null,firstHours,secondLabel:other==='day'?'1D':'1W'};
+ }};
+}
+function cisdLevel(bars,i,side){
+ let j=i;if(side*(bars[j].c-bars[j].o)>=0)j--;
+ if(j<0||side*(bars[j].c-bars[j].o)>=0)return null;
+ const end=j;while(j>0&&end-j<5&&side*(bars[j-1].c-bars[j-1].o)<0)j--;
+ return bars[j].o;
+}
+function smtDirection(bars,i,peer,period,lookback=20){
+ if(i<lookback)return 0;const a=bars[i],p=peer.get(a.t);if(!p)return 0;let hi=-Infinity,lo=Infinity,ph=-Infinity,pl=Infinity;
+ for(let j=i-lookback;j<i;j++){const z=bars[j],q=peer.get(z.t);if(!q||z.t!==a.t-(i-j)*period)return 0;hi=Math.max(hi,z.h);lo=Math.min(lo,z.l);ph=Math.max(ph,q.h);pl=Math.min(pl,q.l);}
+ const low=(a.l<lo)!==(p.l<pl),high=(a.h>hi)!==(p.h>ph);return low===high?0:low?1:-1;
+}
 function run(raw,funding,cfg={}){const unit=cfg.baseMs??H,n=cfg.barsPerSignal??cfg.hours??2,period=n*unit,B=cfg.start??Date.parse('2025-07-01'),E=cfg.end??Date.parse('2026-12-01'),fee=cfg.fee??.0005,slip=cfg.slip??.0002,gate=cfg.gate??true,rrMin=cfg.rrMin??2, targetMode=cfg.target??'liquidity',model=cfg.model??'2022',pivot=cfg.pivot??3,entryMode=cfg.entry??'edge',riskMax=cfg.maxStopPct??.10,partial=Math.max(0,Math.min(.9,cfg.partial??0)),moveBE=cfg.moveBE??true;const bars=aggregate(raw,n,unit),days=aggregate(raw,24*H/unit,unit);let day=-1,bias=0,ph=[],pl=[],pdZones=[],brokenZones=[],imbalances=[],balanceRanges=[],intrH=null,intrL=null,context=null,order=null,pos=null,atr=0,eq=0,peak=0,maxDD=0,ledger=[],events=[],lastDay=-1,prevDay=null,lastWeek=NaN,weekLevels=null,used=new Set();
 const add=(e)=>events.push(e);
 const enhanced=cfg.smc||{},structure=enhanced.structure?structureTracker():null,sessions=enhanced.sessions?sessionTracker(unit):null;
 let sessionLevels=[],oldKnownH=null,oldKnownL=null,volumes=[];
+const higher=enhanced.htfFractal||enhanced.htfDual||enhanced.htfRange?htfContext(raw,unit,period):null;
+const comparison=enhanced.htfSmt?new Map(aggregate(cfg.comparisonRows||[],n,unit).map(z=>[z.t,z])):null;
+if(enhanced.htfSmt&&!comparison.size)throw Error('SMT için kapanmış karşılaştırma paritesi verisi gerekli');
+let ht=null,smt=null;
 
  const ny=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
  function session(t){const parts=ny.formatToParts(new Date(t));const h=Number(parts.find(p=>p.type==='hour').value);const m=Number(parts.find(p=>p.type==='minute').value);return [3,10,14].includes(h)?(h*60+m):null;}
@@ -60,6 +102,8 @@ for(let i=0;i<bars.length;i++){const b=bars[i],prev=bars[i-1],tc=b.t+period;if(b
  const oldATR=atr;const volume=b.rows.reduce((sum,r)=>sum+(Number.isFinite(r[5])?r[5]:0),0),avgVolume=volumes.length===20?volumes.reduce((a,b)=>a+b,0)/20:NaN;volumes.push(volume);if(volumes.length>20)volumes.shift();
  const struct=structure?.step(b,tc,oldKnownH,oldKnownL);if(struct&&tc>B&&tc<E)add(struct);
  if(sessions){sessionLevels=sessions.levels(b.t);sessions.advance(b.rows,tc);}
+ if(higher)ht=higher.step(tc,b);
+ if(comparison){const side=smtDirection(bars,i,comparison,period);if(side){smt={side,t:tc,i};if(tc>B&&tc<E)add({type:'SMT',t:tc,side,level:side===1?b.l:b.h});}}
  const tr=Math.max(b.h-b.l,prev?Math.abs(b.h-prev.c):0,prev?Math.abs(b.l-prev.c):0);atr=i===0?tr:atr+(tr-atr)/Math.min(14,i+1);
  while(day+1<days.length&&days[day+1].t+24*H<=tc){day++;if(day>=1){if(days[day].c>days[day-1].h)bias=1;else if(days[day].c<days[day-1].l)bias=-1;}}
  if(day!==lastDay){lastDay=day;prevDay=day>=0?days[day]:null;}
@@ -75,6 +119,7 @@ for(let i=0;i<bars.length;i++){const b=bars[i],prev=bars[i-1],tc=b.t+period;if(b
   else{const a=xs.at(-2),z=xs.at(-1);if(a&&z&&Math.abs(a.price-z.price)<=oldATR*.15)arr.push({price:prefix==='eqh'?Math.max(a.price,z.price):Math.min(a.price,z.price),id:`${prefix}:${a.id}:${z.id}`,i:z.i});}
  }
  for(const z of sessionLevels){high.push({price:z.hi,id:'sh:'+z.name+':'+z.key,kind:z.name,i:-1});low.push({price:z.lo,id:'sl:'+z.name+':'+z.key,kind:z.name,i:-1});}
+ if(enhanced.htfRange&&ht){for(const [kind,z] of [['HTF1',ht.first],['ÖNCEKİ AY',ht.month]])if(z&&z.end<=b.t){high.push({price:z.h,id:kind+'h:'+z.t,kind,i:-1});low.push({price:z.l,id:kind+'l:'+z.t,kind,i:-1});}}
  // Prior completed week, no partial week or current-day high used as an old target.
  const weekStart=Math.floor((tc+3*24*H)/(7*24*H))*7*24*H-3*24*H;if(weekStart!==lastWeek){lastWeek=weekStart;const week=days.filter(d=>d.t>=weekStart-7*24*H&&d.t<weekStart&&d.t+24*H<=tc);weekLevels=week.length===7?[Math.max(...week.map(d=>d.h)),Math.min(...week.map(d=>d.l))]:null;}if(weekLevels){high.push({price:weekLevels[0],id:`wh:${weekStart}`,i:-1});low.push({price:weekLevels[1],id:`wl:${weekStart}`,i:-1});}
  // Imbalance arrays: record formation at third candle close, and only flip after a later close.
@@ -91,10 +136,16 @@ for(let i=0;i<bars.length;i++){const b=bars[i],prev=bars[i-1],tc=b.t+period;if(b
  if(i<30||tc<=B||tc>=E)continue;
  if(context){if(i-context.i>6||(context.side===1?b.l<context.extreme:b.h>context.extreme))context=null;}
  if(order&&(gate&&order.side!==bias))order=null;
- if(inSession(tc-1)&&!pos&&!order&&swL.length&&!swH.length&&(!gate||bias===1)&&intrH&&intrH.i<i-1){context={side:1,i,extreme:b.l,level:intrH.price,sweep:Math.min(...swL.map(x=>x.price)),...(enhanced.clusters||enhanced.sessions?{sources:swL.filter(x=>x.kind).map(x=>({kind:x.kind,count:x.count||1,price:x.price}))}:{}),mss:false,mssIndex:null};add({type:'SSL_SWEEP',t:tc,price:context.sweep});}
- else if(inSession(tc-1)&&!pos&&!order&&swH.length&&!swL.length&&(!gate||bias===-1)&&intrL&&intrL.i<i-1){context={side:-1,i,extreme:b.h,level:intrL.price,sweep:Math.max(...swH.map(x=>x.price)),...(enhanced.clusters||enhanced.sessions?{sources:swH.filter(x=>x.kind).map(x=>({kind:x.kind,count:x.count||1,price:x.price}))}:{}),mss:false,mssIndex:null};add({type:'BSL_SWEEP',t:tc,price:context.sweep});}
- if(context&&!pos&&!order){if(!inSession(tc-1)){context=null;continue;}const q=context,s=q.side;if(gate&&s!==bias){context=null;continue;}if(i>q.i&&!q.mss&&s*(b.c-q.level)>0&&s*(b.c-b.o)>=.8*oldATR){q.mss=true;q.mssIndex=i;add({type:'MSS',t:tc,side:s,level:q.level});}
+ if(inSession(tc-1)&&!pos&&!order&&swL.length&&!swH.length&&(!gate||bias===1)&&intrH&&intrH.i<i-1){context={side:1,i,extreme:b.l,level:intrH.price,sweep:Math.min(...swL.map(x=>x.price)),...(enhanced.clusters||enhanced.sessions?{sources:swL.filter(x=>x.kind).map(x=>({kind:x.kind,count:x.count||1,price:x.price}))}:{}),mss:false,mssIndex:null,...(enhanced.htfCisd?{cisdLevel:cisdLevel(bars,i,1),cisd:false}:{})};add({type:'SSL_SWEEP',t:tc,price:context.sweep});}
+ else if(inSession(tc-1)&&!pos&&!order&&swH.length&&!swL.length&&(!gate||bias===-1)&&intrL&&intrL.i<i-1){context={side:-1,i,extreme:b.h,level:intrL.price,sweep:Math.max(...swH.map(x=>x.price)),...(enhanced.clusters||enhanced.sessions?{sources:swH.filter(x=>x.kind).map(x=>({kind:x.kind,count:x.count||1,price:x.price}))}:{}),mss:false,mssIndex:null,...(enhanced.htfCisd?{cisdLevel:cisdLevel(bars,i,-1),cisd:false}:{})};add({type:'BSL_SWEEP',t:tc,price:context.sweep});}
+ if(context&&!pos&&!order){if(!inSession(tc-1)){context=null;continue;}const q=context,s=q.side;
+ if(enhanced.htfCisd&&!q.cisd&&i>q.i&&Number.isFinite(q.cisdLevel)&&s*(b.c-q.cisdLevel)>0){q.cisd=true;add({type:'CISD',t:tc,side:s,level:q.cisdLevel});}
+ if(gate&&s!==bias){context=null;continue;}if(i>q.i&&!q.mss&&s*(b.c-q.level)>0&&s*(b.c-b.o)>=.8*oldATR){q.mss=true;q.mssIndex=i;add({type:'MSS',t:tc,side:s,level:q.level});}
   if(q.mss&&i>=2&&i-q.mssIndex<=2&&i-2>=q.i){const a=bars[i-2],mid=bars[i-1],gap=s===1?b.l-a.h:a.l-b.h;if(gap>0.05*oldATR&&s*(mid.c-mid.o)>0){const gapLow=s===1?a.h:b.h,gapHigh=s===1?b.l:a.l;let lo=gapLow,hi=gapHigh,zoneKind='FVG';
+    if(enhanced.htfCisd&&!q.cisd){context=null;continue;}
+    if(enhanced.htfFractal&&(!ht?.model||ht.model.side!==s)){context=null;continue;}
+    if(enhanced.htfDual&&(!ht?.first||!ht?.second||s*(ht.first.c-ht.first.o)<=0||s*(ht.second.c-ht.second.o)<=0)){context=null;continue;}
+    if(enhanced.htfSmt&&(!comparison.has(b.t)||!smt||smt.side!==s||smt.i<q.i-2||i-smt.i>6)){context=null;continue;}
     const structural=structure?.last;
     if(structure&&(!structural||structural.side!==s||structural.t<bars[q.i].t||structural.t>tc)){context=null;continue;}
     const quality=enhanced.quality?formationQuality(gap,oldATR,Math.abs(bars[q.mssIndex].c-bars[q.mssIndex].o),volume,avgVolume):null;
@@ -105,7 +156,9 @@ for(let i=0;i<bars.length;i++){const b=bars[i],prev=bars[i-1],tc=b.t+period;if(b
     if(model==='ob'){if(!ob||(quality&&(ob.volumeRatio===null||ob.volumeRatio<.8))){context=null;continue;}lo=ob.lo;hi=ob.hi;zoneKind='OB';}
     else if(model==='breaker'){const br=[...brokenZones].reverse().find(z=>z.active&&z.side===s&&z.time<=tc&&z.hi>=q.extreme&&z.lo<=Math.max(b.h,q.level)&&z.hi>=Math.min(b.l,q.level));if(!br){context=null;continue;}lo=br.lo;hi=br.hi;zoneKind='BREAKER';}
     else if(model==='ote'){const extreme=s===1?Math.max(...bars.slice(q.i,i+1).map(x=>x.h)):Math.min(...bars.slice(q.i,i+1).map(x=>x.l));const span=Math.abs(extreme-q.extreme);lo=s===1?extreme-.79*span:extreme+.62*span;hi=s===1?extreme-.62*span:extreme+.79*span;zoneKind='OTE';if(hi<gapLow||lo>gapHigh){context=null;continue;}lo=Math.max(lo,gapLow);hi=Math.min(hi,gapHigh);}
-    const limit=entryMode==='mid'?(lo+hi)/2:s===1?hi:lo,stop=q.extreme-s*.1*oldATR,risk=s*(limit-stop);const all=s===1?high:low;const remaining=all.filter(x=>!used.has(x.id)&&s*(x.price-limit)>=rrMin*risk).sort((x,y)=>s*(x.price-y.price));const target=targetMode==='fixed'?limit+s*rrMin*risk:remaining[0]?.price;if(risk>0&&stop>0&&target>0&&risk/limit<=riskMax&&Number.isFinite(target)&&s*(target-limit)>=rrMin*risk-1e-8){order={side:s,signal:tc,limit,stop,target,expiry:model==='silver'?Math.min(tc+6*period,windowEnd(tc)):tc+6*period,gapLow:lo,gapHigh:hi,zoneKind,sweep:q.sweep,mss:q.level,model,...(quality?{quality:quality.score,relativeVolume:quality.relativeVolume,...(ob?{obVolumeRatio:ob.volumeRatio}:{})}:{}),...(structure?{structure:structural.type,structureScore:structural.type==='CHOCH'?2:1}:{}),...(q.sources?{sweepSources:q.sources}:{})};add({type:'FVG_ORDER',t:tc,...order});}context=null;}}
+    const limit=entryMode==='mid'?(lo+hi)/2:s===1?hi:lo,stop=q.extreme-s*.1*oldATR,risk=s*(limit-stop);
+    if(enhanced.htfRange&&(!ht?.first||s*(limit-(ht.first.h+ht.first.l)/2)>0)){context=null;continue;}
+    const all=s===1?high:low;const remaining=all.filter(x=>!used.has(x.id)&&s*(x.price-limit)>=rrMin*risk).sort((x,y)=>s*(x.price-y.price));const target=targetMode==='fixed'?limit+s*rrMin*risk:remaining[0]?.price;if(risk>0&&stop>0&&target>0&&risk/limit<=riskMax&&Number.isFinite(target)&&s*(target-limit)>=rrMin*risk-1e-8){order={side:s,signal:tc,limit,stop,target,expiry:model==='silver'?Math.min(tc+6*period,windowEnd(tc)):tc+6*period,gapLow:lo,gapHigh:hi,zoneKind,sweep:q.sweep,mss:q.level,model,...(higher?{htf1:ht.firstHours+'h',htf2:ht.secondLabel,htfFractal:ht.model?.stage??null,htfOpen:ht.first?.o??null,htfMid:ht.first?(ht.first.h+ht.first.l)/2:null}:{}),...(enhanced.htfCisd?{cisdLevel:q.cisdLevel}:{}),...(comparison?{smtAt:smt.t}:{}),...(quality?{quality:quality.score,relativeVolume:quality.relativeVolume,...(ob?{obVolumeRatio:ob.volumeRatio}:{})}:{}),...(structure?{structure:structural.type,structureScore:structural.type==='CHOCH'?2:1}:{}),...(q.sources?{sweepSources:q.sources}:{})};add({type:'FVG_ORDER',t:tc,...order});}context=null;}}
  }
 }
 // A trailing incomplete signal candle cannot create signals. Its already closed,
@@ -116,5 +169,5 @@ for(let i=0;i<bars.length;i++){const b=bars[i],prev=bars[i-1],tc=b.t+period;if(b
   if(tail.length>0&&tail.length<n&&tail.every((r,i)=>r[0]===next+i*unit))execute(tail);
  }
 return {ledger,events,pending:order,open:pos,maxDD,net:eq,bias,zones:[...imbalances,...pdZones,...brokenZones,...balanceRanges].filter(z=>z.active).slice(-30),liquidity:{high:ph,low:pl}};}
-return {run,aggregate,clusterPools,structureTracker,sessionTracker,formationQuality};
+return {run,aggregate,clusterPools,structureTracker,sessionTracker,formationQuality,calendarBars,htfContext,cisdLevel,smtDirection};
 });
