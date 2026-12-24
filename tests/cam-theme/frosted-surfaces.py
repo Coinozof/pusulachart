@@ -21,6 +21,8 @@ def visible_backdrop(page,locator,*,frost=True):
     # Synthetic chart-color fixture below the real menu; measure composited screenshots,
     # rather than assuming backdrop-filter CSS means the underlying picture actually shows.
     locator.evaluate("""e=>{const f=document.createElement('div');f.id='glassTestBackdrop';const z=Number(getComputedStyle(e).zIndex)||85;f.style='position:fixed;inset:0;pointer-events:auto;z-index:'+(z-1)+';background:rgb(190,50,50)';f.onclick=()=>window.__glassBehindClicks=(window.__glassBehindClicks||0)+1;window.__glassBehindClicks=0;e.before(f)}""")
+    # Floating tool stacks animate upward; measure after their final layout.
+    page.wait_for_timeout(400)
     box=locator.bounding_box()
     if locator.get_attribute('id')=='pcMobSheet':
       # Sample the empty gutter between the tool tiles, not the opaque header controls.
@@ -28,8 +30,9 @@ def visible_backdrop(page,locator,*,frost=True):
       a=tiles.nth(0).bounding_box();b=tiles.nth(1).bounding_box()
       x=int((a['x']+a['width']+b['x'])/2);y=int(a['y']+a['height']/2)
     elif locator.get_attribute('id')=='pcMobToolsStack':
-      buttons=locator.locator('button');a=buttons.nth(0).bounding_box();b=buttons.nth(1).bounding_box()
+      buttons=locator.locator('button');a,b=sorted([buttons.nth(0).bounding_box(),buttons.nth(1).bounding_box()],key=lambda box:box['y'])
       x=int(a['x']+a['width']/2);y=int((a['y']+a['height']+b['y'])/2)
+      assert locator.evaluate("(e,p)=>document.elementFromPoint(p.x,p.y)===e",{'x':x,'y':y}),'Stack sample was not in the actual empty gap'
     elif locator.get_attribute('id')=='dock':
       # Outer gutter, away from the Radar header and card bodies.
       x=int(box['x']+5);y=int(box['y']+min(90,box['height']/3))
