@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612250205">
+<meta name="pusula-release" content="202612250215">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -7393,11 +7393,13 @@ html #scanProWrap #scBotRows .pc-summary-card .legacy-compact-count{display:none
 </style>
 <style id="pcMarketAnalysisPreview">
 #scAiStatusBar .pc-market-summary-head{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;flex-basis:100%;width:100%}
-#scAiStatusBar .pc-market-ai-icon{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;min-height:32px;padding:0;flex:none}
-#scAiStatusBar .pc-market-ai-icon svg{pointer-events:none}
+#pcMarketAnalysisBtn{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;min-height:32px;padding:0;flex:none}
+#pcMarketAnalysisBtn svg{pointer-events:none}
 #pcMarketAnalysisTip{position:fixed;z-index:10060;pointer-events:none;background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:5px 9px;box-shadow:0 3px 12px #0003;font:11px var(--font);white-space:nowrap}
 #pcMarketAnalysisTip[hidden],#pcMarketAnalysisPanel[hidden]{display:none!important}
-#pcMarketAnalysisPanel{display:grid;gap:8px;min-width:0;max-width:100%;padding:10px}
+#pcMarketAnalysisPanel{position:fixed;z-index:10045;display:grid;gap:9px;min-width:0;width:min(440px,calc(100vw - 16px));max-height:calc(100dvh - 70px - env(safe-area-inset-bottom,0px));overflow:auto;padding:13px;border:1px solid var(--line);border-radius:14px;background:var(--panel2);color:var(--fg);box-shadow:0 12px 32px #0004}
+#pcMarketAnalysisPanel [hidden]{display:none!important}#pcMarketAnalysisPanel .pc-pulse-tabs{display:flex;flex-wrap:wrap;gap:4px}#pcMarketAnalysisPanel .pc-pulse-tabs button[aria-pressed="true"]{outline:1px solid var(--accent);color:var(--accent)}#pcMarketAnalysisPanel .pc-pulse-actions{display:flex;justify-content:space-between;align-items:center;gap:6px}#pcMarketAnalysisPanel .pc-pulse-row{display:grid;grid-template-columns:1fr auto;gap:4px;border-bottom:1px solid var(--line);padding:6px 0}#pcMarketAnalysisPanel .pc-pulse-row small{grid-column:1/-1;color:var(--muted);font-size:10px}#pcMarketAnalysisPanel .pc-pulse-links{display:grid;gap:7px}#pcMarketAnalysisPanel .pc-pulse-links a{color:var(--accent);text-decoration:underline}#pcMarketAnalysisBtn{flex-shrink:0;min-width:30px}
+@media(max-width:767px){#pcMarketAnalysisBtn{width:36px!important;height:36px!important;min-height:36px!important}#pcMarketAnalysisPanel{max-height:calc(100dvh - 130px - env(safe-area-inset-bottom,0px));width:min(410px,calc(100vw - 16px))}}
 #pcMarketAnalysisPanel header,#pcMarketAnalysisPanel dl div{display:flex;justify-content:space-between;align-items:center;gap:6px}
 #pcMarketAnalysisPanel dl{margin:0;display:grid;gap:5px}
 #pcMarketAnalysisPanel dd{margin:0;text-align:right;overflow-wrap:anywhere;color:var(--fg)}
@@ -7470,6 +7472,7 @@ html #scanProWrap #scBotRows .pc-summary-card .legacy-compact-count{display:none
       <button type="button" class="ref-labelled top-action btn ref-desktop" id="studioMetrics" title="Metrikler" aria-label="Metrikler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M7 16v-5M17 16v-7"/><path data-icon-accent d="M12 16V6"/></svg><span>Metrikler</span></button>
       <button id="openIndModalBtn" type="button" class="ref-labelled top-action btn" title="Gösterge kütüphanesi" aria-label="Gösterge kütüphanesi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/><circle data-icon-accent cx="9" cy="7" r="2" fill="var(--bg)"/><circle data-icon-accent cx="15" cy="12" r="2" fill="var(--bg)"/><circle data-icon-accent cx="10" cy="17" r="2" fill="var(--bg)"/></svg><span>Göstergeler</span></button>
       <button type="button" class="ref-labelled top-action btn ref-desktop" id="studioData" title="Veri kaynakları" aria-label="Veri kaynakları"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse data-icon-accent cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.66 3.13 3 7 3s7-1.34 7-3V6M5 12v6c0 1.66 3.13 3 7 3s7-1.34 7-3v-6"/></svg><span>Veriler</span></button>
+      <button type="button" id="pcMarketAnalysisBtn" class="top-action btn pc-market-ai-icon" aria-label="Genel Piyasa Analizi" aria-describedby="pcMarketAnalysisTip" aria-controls="pcMarketAnalysisPanel" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6L12 3z"/><path data-icon-accent d="M19 2v5m-2.5-2.5h5M5 16v5m-2.5-2.5h5"/></svg></button>
       <button id="topAlarmBtn" type="button" class="ref-labelled top-action btn" title="Alarm merkezi" aria-label="Alarm merkezi" aria-haspopup="dialog" aria-controls="alarmCenter" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="12" r="7"/><path d="M4 3l-2 3m16-3 2 3"/><path data-icon-accent d="M11 8v4l2 1M17 18h6m-3-3v6"/></svg><span>Alarm</span><span id="alBadge" class="rbadge al hidden" aria-hidden="true">0</span></button>
       <button id="replayBtn" type="button" class="ref-labelled top-action btn" title="Çubuk Yeniden Oynat (Bar Replay)" aria-label="Yeniden Oynat">
         <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 19 2 12 11 5 11 19"/><polygon points="22 19 13 12 22 5 22 19"/><path class="icon-trace" d="M11 19 2 12 11 5"/></svg><span>Yeniden Oynat</span>
@@ -7496,7 +7499,19 @@ html #scanProWrap #scBotRows .pc-summary-card .legacy-compact-count{display:none
     </div>
   </header>
 
-  <dialog id="mobileChartToolsDialog" aria-labelledby="mobileChartToolsTitle">
+  <section id="pcMarketAnalysisPanel" class="radar-market-context pc-market-analysis-panel" hidden role="dialog" aria-label="Piyasa Nabzı · Genel Piyasa Analizi" data-keep-pop>
+<header><strong>Piyasa Nabzı</strong><button type="button" class="btn line" id="pcMarketAnalysisClose" aria-label="Kapat">×</button></header>
+<p class="pc-market-analysis-note">Gölge mod · gerçek, kaynaklı veriler; bot kararına müdahale yok. Canlı ortak veri bağlantısı henüz kurulmadı. Bu ekran mevcut önbelleği ve isteğe bağlı seçili parite gözlemini kullanır.</p>
+<div class="pc-pulse-tabs" role="group" aria-label="Piyasa Nabzı bölümleri"><button type="button" data-pulse-tab="overview" class="btn line" aria-pressed="true">Genel</button><button type="button" data-pulse-tab="flow" class="btn line" aria-pressed="false">Emir akışı</button><button type="button" data-pulse-tab="macro" class="btn line" aria-pressed="false">Makro</button><button type="button" data-pulse-tab="sources" class="btn line" aria-pressed="false">Kaynaklar</button></div>
+<div class="pc-pulse-actions"><strong id="pcPulseSymbol">—</strong><button class="btn line" id="pcPulseRefresh" type="button">Verileri güncelle</button></div>
+<p id="pcPulseStatus" class="pc-market-analysis-note" role="status">Ek sorgu yok. Güncelle dersen yalnız seçili parite ve genel metrikler alınır.</p>
+<div data-pulse-pane="overview"><dl><div><dt>Bitcoin fiyat yönü</dt><dd id="pcMarketDirection">Veri bekleniyor</dd></div><div><dt>Vadeli veri kapsamı</dt><dd id="pcMarketCoverage">Veri bekleniyor</dd></div><div><dt>Güncel fonlama genişliği</dt><dd id="pcPulseBreadth">—</dd></div></dl><div id="pcPulseGlobal"></div></div>
+<div data-pulse-pane="flow" hidden><div id="pcPulseFlow"></div><p class="pc-market-analysis-note">Taker alış payı net sermaye girişi değildir. OI tek başına long/short yönünü göstermez. Likidasyon toplamı için kesintisiz veri yok; uydurulmaz.</p></div>
+<div data-pulse-pane="macro" hidden><div class="pc-pulse-actions"><strong>Makro gözlem</strong><button class="btn line" id="pcPulseMacroRefresh" type="button">Makro güncelle</button></div><div id="pcPulseMacro"></div><p class="pc-market-analysis-note">Makro fiyatlar kaynak ve zaman damgası ile gösterilir. COT ve takvim aşağıdaki doğrulanmış araştırma bağlantılarındadır. Takvim ve haberler mevcut PusulaChart akışında kalır; ayrı sürekli sorgu açılmaz.</p><div class="pc-pulse-links"><a href="https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm" target="_blank" rel="noopener noreferrer">FOMC takvimi</a><a href="https://www.bls.gov/schedule/" target="_blank" rel="noopener noreferrer">ABD ekonomik veri takvimi</a><a href="https://home.treasury.gov/resource-center/data-chart-center/interest-rates" target="_blank" rel="noopener noreferrer">ABD tahvil faizleri</a><a href="https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm" target="_blank" rel="noopener noreferrer">CFTC COT pozisyonları</a><a href="https://www.cboe.com/tradable_products/vix/" target="_blank" rel="noopener noreferrer">VIX volatilite</a></div></div>
+<div data-pulse-pane="sources" hidden><div class="pc-pulse-links"><a href="https://developers.binance.com/docs/derivatives/usds-margined-futures/market-data/rest-api" target="_blank" rel="noopener noreferrer">Binance USD-M verileri</a><a href="https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals" target="_blank" rel="noopener noreferrer">Hyperliquid fiyat, OI, fonlama</a><a href="https://www.coingecko.com/" target="_blank" rel="noopener noreferrer">CoinGecko dominans</a><a href="https://alternative.me/crypto/fear-and-greed-index/" target="_blank" rel="noopener noreferrer">Korku ve açgözlülük</a><a href="https://defillama.com/stablecoins" target="_blank" rel="noopener noreferrer">Stablecoin arzı</a><a href="https://mempool.space/" target="_blank" rel="noopener noreferrer">BTC ağ koşulları</a><a href="https://github.com/SoCloseSociety/TradeBobbyTerminal" target="_blank" rel="noopener noreferrer">TradeBobby araştırma kaynağı</a></div><p class="pc-market-analysis-note">Ortak sunucu kaydı: Piyasa Nabzı gölge veri servisi. Bu kartta eksik/eski veriler açıkça gösterilir. Yeni ölçümler varsayılan olarak bot puanına dahil edilmez.</p></div>
+<p class="pc-market-analysis-note">Teknik botlar bağımsız. Gözlem puanı olasılık veya yatırım tavsiyesi değildir.</p>
+</section>
+<dialog id="mobileChartToolsDialog" aria-labelledby="mobileChartToolsTitle">
     <div class="mobile-chart-tools-head">
       <h2 id="mobileChartToolsTitle">Grafik araçları</h2>
       <button type="button" id="mobileChartToolsClose" class="mobile-chart-tools-close" aria-label="Grafik araçlarını kapat">×</button>
@@ -7863,17 +7878,12 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                 <section id="scScanResults" aria-label="Koşul taramaları"><div id="scanAlarmsGrid" class="sc-alarms-grid"></div></section>
                 <div id="scAiStatusBar" class="sc-ai-status-bar">
                   <div class="sc-ai-pills radar-market-context" aria-label="Piyasa özeti">
-                    <div class="pc-market-summary-head"><strong>Piyasa özeti</strong><button type="button" id="pcMarketAnalysisBtn" class="sc-ai-perf-btn pc-market-ai-icon" aria-label="Genel Piyasa Analizi" aria-describedby="pcMarketAnalysisTip" aria-controls="pcMarketAnalysisPanel" aria-expanded="false"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6L12 3z"/><path data-icon-accent d="M19 2v5m-2.5-2.5h5M5 16v5m-2.5-2.5h5"/></svg></button></div>
+                    <div class="pc-market-summary-head"><strong>Piyasa özeti</strong></div>
                     <span id="scBtcRegimePill" class="sc-ai-pill" title="Bitcoin fiyat değişimine göre yorum; duyarlılık endeksi değildir.">Bitcoin fiyat yönü: Veri bekleniyor</span>
                     <span id="scDerivFeedPill" class="sc-ai-pill ai" title="Sayı, Binance vadeli fonlama verisi alınan pariteleri gösterir; fonlama yüzdesi değildir. Açık pozisyon verisi parite bazında sorgulanır.">Vadeli veri: Bekleniyor</span>
                     <span id="scAiCalibPill" class="sc-ai-pill" title="AI tetikleme güven eşiği kalibrasyon ayarı">AI Eşik: Standart</span>
                   </div>
-                  <section id="pcMarketAnalysisPanel" class="radar-market-context pc-market-analysis-panel" hidden aria-label="Genel Piyasa Analizi">
-                    <header><strong>Genel Piyasa Analizi</strong><button type="button" class="sc-ai-perf-btn" id="pcMarketAnalysisClose" aria-label="Kapat">×</button></header>
-                    <p class="pc-market-analysis-note">Piyasa Nabzı Motoru · bağımsız gözlem. Canlı ortak veri bağlantısı henüz kurulmadı; mevcut piyasa verileri aşağıdadır.</p>
-                    <dl><div><dt>Bitcoin fiyat yönü</dt><dd id="pcMarketDirection">Veri bekleniyor</dd></div><div><dt>Vadeli veri kapsamı</dt><dd id="pcMarketCoverage">Veri bekleniyor</dd></div></dl>
-                    <p class="pc-market-analysis-note">Teknik botlara karar puanı aktarılmaz.</p>
-                  </section>
+                  
                   <div id="avwapPriceWatch" data-state="idle">
                     <strong>AVWAP-3XG fiyat takibi</strong>
                     <strong data-price-state role="status">Kontrol bekleniyor</strong>
@@ -40435,7 +40445,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
           const fr = Number(r?.lastFundingRate);
           const mp = Number(r?.markPrice);
           if (sym && Number.isFinite(fr)) {
-            nextMap.set(sym, { funding: fr, markPrice: Number.isFinite(mp) ? mp : null });
+            nextMap.set(sym, { funding: fr, markPrice: Number.isFinite(mp) ? mp : null,eventAt:r.time!=null?Number(r.time):null });
             if (typeof T !== 'undefined' && T[sym]) T[sym].funding = fr;
           }
         }
@@ -44016,10 +44026,34 @@ export default {
       const r=icon.getBoundingClientRect(),x=e.clientX??(r.left+r.width/2),y=e.clientY??r.top;
       tip.hidden=false;
       tip.style.left=Math.max(6,Math.min(innerWidth-tip.offsetWidth-6,x-tip.offsetWidth/2))+'px';
-      tip.style.top=Math.max(4,y-tip.offsetHeight-10)+'px';
+      tip.style.top=(y-tip.offsetHeight-10>=4?y-tip.offsetHeight-10:r.bottom+6)+'px';
     };
-    const sync=()=>{if(panel.hidden)return;$('#pcMarketDirection').textContent=$('#scBtcRegimePill')?.textContent||'Veri bekleniyor';$('#pcMarketCoverage').textContent=$('#scDerivFeedPill')?.textContent||'Veri bekleniyor';};
-    const setOpen=open=>{panel.hidden=!open;icon.setAttribute('aria-expanded',String(open));hideTip();if(open)sync();};
+    document.body.append(panel);
+    const media=matchMedia('(max-width:767px)');
+    const moveIcon=()=>{const dest=media.matches?$('#pcMobTopRight'):document.querySelector('header.top .top-l');if(!dest)return;if(media.matches)dest.prepend(icon);else dest.insertBefore(icon,$('#topAlarmBtn'));};
+    moveIcon();document.addEventListener('DOMContentLoaded',moveIcon,{once:true});media.addEventListener('change',()=>{moveIcon();if(!panel.hidden)position();});
+    function position(){const r=icon.getBoundingClientRect(),w=panel.offsetWidth,anchor=media.matches?Math.max(r.bottom,$('#pcMobTopRight')?.getBoundingClientRect().bottom||0):r.bottom,top=Math.max(8,Math.min(anchor+7,innerHeight-100));panel.style.left=Math.max(8,Math.min(innerWidth-w-8,r.right-w))+'px';panel.style.top=top+'px';panel.style.maxHeight='min(calc(100dvh - '+(top+8)+'px), calc(100dvh - 70px - env(safe-area-inset-bottom,0px)))';}
+    let controller=null,refreshing=false;
+    const current=()=>String(typeof curSym!=='undefined'?curSym?.s||'BTCUSDT':'BTCUSDT').toUpperCase().replace(/\.P$/,'');
+    const percent=x=>(x*100).toLocaleString('tr-TR',{maximumFractionDigits:4})+'%';
+    const number=x=>Number(x).toLocaleString('tr-TR',{maximumFractionDigits:3,notation:Math.abs(x)>100000?'compact':'standard'});
+    function ensure(){if(!controller&&window.PusulaBrowserPulse){controller=window.PusulaBrowserPulse.create({get:async u=>{if(typeof fetchJson==='function')return fetchJson(u,6000);const r=await fetch(u,{signal:AbortSignal.timeout(6000)});if(!r.ok)throw Error('Kaynak yanıt vermedi');return r.json();},post:async(u,b)=>{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b),signal:AbortSignal.timeout(6000)});if(!r.ok)throw Error('Kaynak yanıt vermedi');return r.json();}});}return controller;}
+    function renderRows(el,rows){el.replaceChildren();for(const [label,metric,fmt]of rows){const d=document.createElement('div');d.className='pc-pulse-row';const l=document.createElement('span'),v=document.createElement('strong'),m=document.createElement('small');l.textContent=label;v.textContent=metric?.status==='READY'?fmt(metric.value):'—';m.textContent=metric?.source?metric.source+' · '+(metric.status==='READY'?'Güncel':metric.status==='STALE'?'Eski veri':'Veri yok')+' · '+new Date(metric.eventAt).toLocaleTimeString('tr-TR'):'Kaynak henüz okunmadı';d.append(l,v,m);el.append(d);}}
+    const sync=()=>{if(panel.hidden)return;$('#pcMarketDirection').textContent=$('#scBtcRegimePill')?.textContent||'Veri bekleniyor';$('#pcMarketCoverage').textContent=$('#scDerivFeedPill')?.textContent||'Veri bekleniyor';
+      const sym=current();$('#pcPulseSymbol').textContent=sym;const o=ensure()?.view(sym),m=o?.metrics||{},at=Date.now(),ctx=window.PusulaOrderflowContext;
+      const breadth=ctx?.localFundingOverview([...premIndexCache.map.values()],premIndexCache.at,at);$('#pcPulseBreadth').textContent=breadth?.status==='READY'?breadth.count+' parite · Pozitif '+percent(breadth.positive)+' / Negatif '+percent(breadth.negative):'Güncel doğrulanmış veri yok';
+      const cached=premIndexCache.map.get(sym);if(!m.binanceFunding||m.binanceFunding.status!=='READY')m.binanceFunding=cached&&Number.isFinite(cached.eventAt)&&at-cached.eventAt<120000&&at>=cached.eventAt?{status:'READY',source:'BINANCE_USDM',eventAt:cached.eventAt,value:cached.funding}:m.binanceFunding;
+      const diagnostics=ctx?.diagnostic(m,at);renderRows($('#pcPulseMacro'),[['VIX',m.vix,number],['DXY',m.dxy,number],['ABD 10 yıl (yüzde)',m.us10y,x=>number(x)+'%'],['Altın vadeli (USD)',m.gold,number],['BTC hızlı ağ ücreti (sat/vB)',m.btcFee,number]]);renderRows($('#pcPulseGlobal'),[['Korku / açgözlülük',m.fearGreed,x=>Math.round(x)+'/100'],['BTC dominans',m.btcDominance,percent],['ETH dominans',m.ethDominance,percent],['Toplam piyasa değeri (USD)',m.globalMcap,number]]);
+      renderRows($('#pcPulseFlow'),[['Binance fonlama (bildirilen)',m.binanceFunding,percent],['Binance fonlama / saat',{...m.binanceFundingHourly,unit:'fraction_per_hour'},percent],['Hyperliquid fonlama / saat',{...m.hyperFundingHourly,unit:'fraction_per_hour'},percent],['Fonlama farkı / saat',ctx?.fundingGap({...m.binanceFundingHourly,unit:'fraction_per_hour'},{...m.hyperFundingHourly,unit:'fraction_per_hour'},at),percent],['OI 24 saat değişim',m.openInterestChange,percent],['Taker alış payı',m.takerBuyShare,percent],['Üst yatırımcı pozisyon L/S',m.topPositionRatio,number],['Genel hesap L/S',m.globalAccountRatio,number],['Hyperliquid OI (baz)',m.hyperOpenInterest,number],['Hyperliquid mark/oracle farkı',m.hyperOracleBasis,percent]]);
+      if(diagnostics?.warnings.length){const p=document.createElement('p');p.className='pc-market-analysis-note';p.textContent=diagnostics.warnings.map(w=>({LONG_CROWD:'Long kalabalıklaşma',SHORT_CROWD:'Short kalabalıklaşma',OI_DOWN_FLOW_NOT_CAPITAL:'OI düşüyor; taker hacmi net sermaye girişi değil',POSITION_ACCOUNT_DIVERGENCE:'Pozisyon ve hesap oranı ayrışıyor'})[w]).join(' · ');$('#pcPulseFlow').append(p);}
+    };
+    const setOpen=open=>{panel.hidden=!open;icon.setAttribute('aria-expanded',String(open));hideTip();if(open){sync();position();}};
+    window.__pcClosePulsePanel=()=>setOpen(false);
+    panel.addEventListener('click',e=>{const b=e.target.closest('[data-pulse-tab]');if(!b)return;for(const x of panel.querySelectorAll('[data-pulse-tab]'))x.setAttribute('aria-pressed',String(x===b));for(const x of panel.querySelectorAll('[data-pulse-pane]'))x.hidden=x.dataset.pulsePane!==b.dataset.pulseTab;});
+    $('#pcPulseRefresh').onclick=async()=>{if(refreshing)return;const c=ensure();if(!c){$('#pcPulseStatus').textContent='Gözlem modülü bulunamadı.';return;}refreshing=true;$('#pcPulseRefresh').disabled=true;$('#pcPulseStatus').textContent='Genel ve seçili parite kaynakları okunuyor…';try{const result=await c.refresh(current());const count=Object.values(result.metrics).filter(x=>x.status==='READY').length;$('#pcPulseStatus').textContent=count+' güncel ölçüm · eksik/eski kaynaklar ayrı gösteriliyor.';sync();}catch(e){$('#pcPulseStatus').textContent='Kaynak alınamadı; mevcut eski veri karar için kullanılmaz.';}finally{refreshing=false;$('#pcPulseRefresh').disabled=false;}};
+    $('#pcPulseMacroRefresh').onclick=async()=>{const c=ensure(),b=$('#pcPulseMacroRefresh');if(!c||b.disabled)return;b.disabled=true;$('#pcPulseStatus').textContent='Makro kaynaklar okunuyor…';try{await c.refreshMacro();sync();$('#pcPulseStatus').textContent='Makro gözlem güncellendi; erişilemeyen kaynaklar boş.';}catch{ $('#pcPulseStatus').textContent='Makro kaynaklara erişilemedi.';}finally{b.disabled=false;}};
+    window.addEventListener('resize',()=>{if(!panel.hidden)position();});
+    document.addEventListener('pointerdown',e=>{if(media.matches||panel.hidden||!(e.target instanceof Element)||panel.contains(e.target)||icon.contains(e.target))return;setOpen(false);},true);
     icon.addEventListener('pointerenter',showTip);icon.addEventListener('pointermove',showTip);icon.addEventListener('pointerleave',hideTip);
     icon.addEventListener('focus',showTip);icon.addEventListener('blur',hideTip);icon.addEventListener('click',()=>setOpen(panel.hidden));
     close.addEventListener('click',()=>{setOpen(false);icon.focus({preventScroll:true});});
@@ -51068,6 +51102,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (['draw','settings','tfset'].includes(activeMobPanel)) activeMobPanel = null;
   }
   function closeAllMobPanels() {
+    window.__pcClosePulsePanel?.();
     clearQuickSettingsHeight();
     activeMobPanel = null;
     byId('pcMobFavTfStack')?.classList.remove('open');
@@ -52140,7 +52175,7 @@ document.addEventListener('DOMContentLoaded', () => {
     sheet:'#pcMobDrawOpen,#pcMobSettingsBtn,#pcMobTfBtn',
     trade:'#pcMobTradeFab',dock:'#pcMobRadarBtn,[data-dock]',
     side:'#pcMobNewsHubBtn,#pcMobToHomeBtn,#pcMobSymBtn',
-    tools:'#pcMobToolsMidBtn',news:'#pcMobNewsHubBtn',fav:'#pcMobTfBtn'
+    tools:'#pcMobToolsMidBtn',news:'#pcMobNewsHubBtn',fav:'#pcMobTfBtn',pulse:'#pcMarketAnalysisBtn'
   };
   function openMobileGroups(){
     return [
@@ -52150,7 +52185,7 @@ document.addEventListener('DOMContentLoaded', () => {
       [document.querySelector('#rightPanel:not(.hidden)'),'side'],
       [toolsStack?.classList.contains('open')?toolsStack:null,'tools'],
       [newsStack?.classList.contains('open')?newsStack:null,'news'],
-      [favTfStack?.classList.contains('open')?favTfStack:null,'fav']
+      [favTfStack?.classList.contains('open')?favTfStack:null,'fav'],[document.querySelector('#pcMarketAnalysisPanel:not([hidden])'),'pulse']
     ].filter(([e])=>e&&e.getClientRects().length);
   }
   let suppressBlankClickUntil=0;
@@ -54417,6 +54452,8 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="star-panel.js?v=20261225star1"></script>
 <script src="bakome-panel.js?v=20261225bak1"></script>
 <script src="darula-panel.js?v=20261225dar1"></script>
+<script src="market-pulse/orderflow-context.js?v=20261225pulse2"></script>
+<script src="market-pulse/browser-context.js?v=20261225pulse2"></script>
 <script src="bot-chart-tools.js?v=20261224card2"></script>
 <script id="pcChartGroupCollector">
 (()=>{
