@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612241625">
+<meta name="pusula-release" content="202612241635">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -7270,6 +7270,29 @@ html :is(#card-order .ord-seg .sell-on,#pcMobTradeDrawer .mtd-side .sell.on) {co
  html[data-pc-neutral="clear"] body #cw #chartIndicatorRow .ind-pill.orb-open .ind-orb-drawer :is(b,.ind-value){color:var(--chart-fg,var(--pc-ui-fg))!important}
  html[data-pc-neutral="clear"] body #cw #ictChartBots .ict-drawer{border-color:transparent!important}
  html[data-pc-neutral="clear"] body #cw #ictChartBots .ict-orb[data-running="true"] .ict-ball{box-shadow:inset 0 1px 1px #ffffffe8,inset 0 -2px 3px #29403921,0 0 4px var(--up,#22c55e)!important}
+}
+</style>
+<style id="pcChartOrbCollectors">
+/* First row is reserved for bots even when none is attached. The indicator row
+   keeps its independent second-row anchor and vertical direction. */
+html body #cw>.legend{top:37px!important}
+#ictChartBots.bot-orbs-collapsed>.ict-orb{display:none!important}
+#chartBotGroupToggle[hidden]{display:none!important}
+@layer liquid-controls {
+ html body #cw :is(#chartBotGroupToggle,#chartIndicatorToggle){
+   box-sizing:border-box;pointer-events:auto!important;flex:none;display:grid!important;place-items:center;
+   width:28px!important;height:28px!important;min-width:28px!important;min-height:28px!important;
+   padding:0!important;border-radius:50%!important;border:1px solid color-mix(in srgb,var(--chart-fg,var(--fg)) 68%,transparent)!important;
+   background:transparent!important;background-image:none!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+   color:var(--chart-fg,var(--fg))!important;cursor:pointer;font:700 11px/1 var(--mono);touch-action:manipulation;
+ }
+ html body #cw #chartBotGroupToggle[hidden]{display:none!important}
+ html body #cw :is(#chartBotGroupToggle,#chartIndicatorToggle) :is(svg,.ind-chev-svg){width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+ html body #cw :is(#chartBotGroupToggle,#chartIndicatorToggle)[aria-expanded=true] :is(.indicator-toggle-count,.bot-group-count){display:none!important}
+ html body #cw :is(#chartBotGroupToggle,#chartIndicatorToggle)[aria-expanded=false] svg{display:none!important}
+ html body #cw :is(#chartBotGroupToggle,#chartIndicatorToggle)[aria-expanded=false] :is(.indicator-toggle-count,.bot-group-count){display:block!important;color:currentColor!important}
+ html body #cw :is(#chartBotGroupToggle,#chartIndicatorToggle):focus-visible{outline:2px solid var(--pc-ui-accent,var(--accent));outline-offset:2px}
+ @media(max-width:767px){html body #cw :is(#chartBotGroupToggle,#chartIndicatorToggle){width:30px!important;height:30px!important;min-width:30px!important;min-height:30px!important}}
 }
 </style>
 <style id="pcResearchRadarCards">
@@ -51942,6 +51965,81 @@ document.addEventListener('DOMContentLoaded', () => {
       renderHome();
     }
   }, 1500);
+  // Mobile chart groups: one open group at a time. A press inside a card is
+  // never treated as an outside press; no order, alarm, form, or strategy logic
+  // is invoked by a dismissal. Existing owner buttons retain toggle behavior.
+  const mobileGroupOwners={
+    sheet:'#pcMobDrawOpen,#pcMobSettingsBtn,#pcMobTfBtn',
+    trade:'#pcMobTradeFab',dock:'#pcMobRadarBtn,[data-dock]',
+    side:'#pcMobNewsHubBtn,#pcMobToHomeBtn,#pcMobSymBtn',
+    tools:'#pcMobToolsMidBtn',news:'#pcMobNewsHubBtn',fav:'#pcMobTfBtn'
+  };
+  function openMobileGroups(){
+    return [
+      [sheet.classList.contains('open')?sheet:null,'sheet'],
+      [tradeDrawer?.classList.contains('open')?tradeDrawer:null,'trade'],
+      [document.querySelector('#dock:not(.collapsed)'),'dock'],
+      [document.querySelector('#rightPanel:not(.hidden)'),'side'],
+      [toolsStack?.classList.contains('open')?toolsStack:null,'tools'],
+      [newsStack?.classList.contains('open')?newsStack:null,'news'],
+      [favTfStack?.classList.contains('open')?favTfStack:null,'fav']
+    ].filter(([e])=>e&&e.getClientRects().length);
+  }
+  let suppressBlankClickUntil=0;
+  const chartBotCards=()=>[...document.querySelectorAll('.ict-chart-card:not([hidden])')];
+  function hideChartBotMenus(target){let closed=false;for(const orb of document.querySelectorAll('#ictChartBots .ict-orb.open')){if(orb.contains(target))continue;orb.classList.remove('open');orb.querySelector('.ict-ball')?.setAttribute('aria-expanded','false');closed=true;}return closed;}
+  function hideChartBotCards(target){
+    let closed=false;
+    for(const card of chartBotCards()){
+      if(card.contains(target))continue;
+      card.dispatchEvent(new Event('ict-close'));closed=true;
+    }
+    return closed;
+  }
+  // Close old chart settings before a new outside control receives its normal click.
+  // In particular the Haber and down-arrow buttons must work on the first touch.
+  document.addEventListener('click',e=>{
+    if(!e.isTrusted||!matchMedia('(max-width:767px)').matches||!(e.target instanceof Element))return;
+    const target=e.target;if(Date.now()<suppressBlankClickUntil&&target.closest('#cw,#chartViewport')&&!target.closest('button,[role=button],.ind-orb-ball')){suppressBlankClickUntil=0;e.preventDefault();e.stopImmediatePropagation();return;}
+    const botCard=target.closest('.ict-chart-card:not([hidden])');
+    if(botCard||target===backdrop)return;
+    const groups=openMobileGroups();
+    // Genuine modal editors/confirmation dialogs continue using their own close/Cancel paths.
+    if(target.closest('dialog[open],#chartSetModal:not(.hidden),#profStudioRoot,#libModal[open],#indModal[open],#wlDD,#wlRankInfo,#wlDeletePopup,.pop,.modal,.ctx-menu,.draw-flyout'))return;
+    // A bot card is independent of bot runtime and is always dismissed by its existing close event.
+    const closedBot=hideChartBotCards(target),closedMenu=hideChartBotMenus(target);
+    const owned=groups.some(([el,kind])=>el.contains(target)||target.closest(mobileGroupOwners[kind]));
+    // Native mobile buttons already close/toggle their prior bottom panel.
+    if(!owned&&groups.length)closeAllMobPanels();
+    // Tapping the chart's blank canvas only dismisses. It never selects a tool or opens an order.
+    if((closedBot||closedMenu||(!owned&&groups.length))&&!target.closest('button,[role=button],input,select,textarea,label,a,.ind-orb-ball,[data-keep-pop]')){
+      if(target.closest('#cw,#chartViewport')||target===backdrop){e.preventDefault();e.stopImmediatePropagation();}
+    }
+  },true);
+  // An initial blank chart touch while a card is present is a dismissal,
+  // not a chart drawing/order gesture. A second touch works as normal.
+  document.addEventListener('pointerdown',e=>{
+    if(!matchMedia('(max-width:767px)').matches||!(e.target instanceof Element))return;
+    const t=e.target;
+    if(!t.closest('#cw,#chartViewport')||t.closest('.ict-chart-card,.ict-orb,#chartIndicatorRow,#rightPanel,#dock,button,[role=button],input,select,textarea,label,a,[data-keep-pop],.pop,.draw-flyout'))return;
+    const groups=openMobileGroups();
+    if(!groups.length&&!chartBotCards().length&&!document.querySelector('#ictChartBots .ict-orb.open'))return;
+    if(document.querySelector('dialog[open]'))return;
+    hideChartBotCards(t);hideChartBotMenus(t);if(groups.length)closeAllMobPanels();
+    suppressBlankClickUntil=Date.now()+650;
+    e.preventDefault();e.stopImmediatePropagation();
+  },{capture:true,passive:false});
+  // A see-through sheet backdrop captures blank presses. Where a real, visible
+  // chart toolbar button is underneath the *outside* part of the sheet,
+  // transfer only that intended control once; never forward to chart or order fields.
+  backdrop.addEventListener('click',e=>{
+    if(!matchMedia('(max-width:767px)').matches||!sheet.classList.contains('open'))return;
+    const hit=document.elementsFromPoint(e.clientX,e.clientY).map(x=>x.closest('#pcMobTopRight button,#pcMobChartBar button,#pcMobTradeFab,#ictChartBots .ict-ball,#chartIndicatorRow .ind-orb-ball')).find(x=>x&&!x.disabled&&x.getClientRects().length);
+    hideChartBotCards(hit||backdrop);hideChartBotMenus(hit||backdrop);
+    if(!hit)return;
+    e.preventDefault();e.stopImmediatePropagation();closeAllMobPanels();hit.click();
+  },true);
+
   // Prevent browser pinch-zoom & double-tap zoom on outer mobile frame; keep chart (#cw) free
   document.addEventListener('touchmove', e => {
     if (e.touches && e.touches.length > 1 && !e.target.closest('#cw')) {
@@ -54140,6 +54238,22 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="ict-regime.js?v=20261224ict2"></script>
 <script src="ict-panel.js?v=20261224ict3"></script>
 <script src="bot-chart-tools.js?v=20261224chart1"></script>
+<script id="pcChartGroupCollector">
+(()=>{
+ function boot(){
+  const row=document.getElementById('ictChartBots');if(!row||document.getElementById('chartBotGroupToggle'))return;
+  const button=document.createElement('button');button.type='button';button.id='chartBotGroupToggle';button.hidden=true;button.setAttribute('aria-controls','ictChartBots');
+  button.innerHTML='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m10 3-5 5 5 5"/></svg><span class="bot-group-count" aria-hidden="true"></span>';
+  let collapsed=false;try{collapsed=localStorage.getItem('pusula_chart_bots_collapsed_v1')==='1'}catch{}
+  function reflect(){const count=row.querySelectorAll(':scope>.ict-orb:not([hidden])').length;button.hidden=count===0;button.querySelector('.bot-group-count').textContent=String(count);row.classList.toggle('bot-orbs-collapsed',collapsed&&count>0);button.setAttribute('aria-expanded',String(!collapsed));button.title=collapsed?count+' botu aç':'Botları sola topla';button.setAttribute('aria-label',button.title);}
+  button.addEventListener('click',e=>{e.stopPropagation();collapsed=!collapsed;if(collapsed){for(const c of document.querySelectorAll('.ict-chart-card:not([hidden])'))c.dispatchEvent(new Event('ict-close'));for(const orb of row.querySelectorAll('.ict-orb.open')){orb.classList.remove('open');orb.querySelector('.ict-ball')?.setAttribute('aria-expanded','false');}}try{localStorage.setItem('pusula_chart_bots_collapsed_v1',collapsed?'1':'0')}catch{}reflect()});
+  button.addEventListener('pointerdown',e=>e.stopPropagation());row.append(button);
+  new MutationObserver(records=>{if(!records.some(m=>m.type==='childList'&&m.target===row||m.type==='attributes'&&m.target.classList?.contains('ict-orb')))return;if(row.lastElementChild!==button)row.append(button);reflect()}).observe(row,{childList:true,attributes:true,subtree:true,attributeFilter:['hidden']});
+  reflect();
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
+})();
+</script>
 <script id="pcClearGlassTouchGuard">
 /* Mobile browsers can adjust a touch in a narrow transparent gap to a nearby
    button. Use the physical touch coordinate instead: a tap starting and

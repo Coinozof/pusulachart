@@ -9,11 +9,17 @@ with sync_playwright() as p:
   page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
   page.route_web_socket('**/*',lambda ws:None)
   page.goto(URL);page.wait_for_function('document.querySelectorAll(".bot-chart-show").length===3 && !!document.querySelector("#ictRegimeOrb")')
+  # The top bot row remains reserved even before any bot is displayed.
+  page.wait_for_function('!!document.querySelector("#chartBotGroupToggle")');expect(page.locator('#chartBotGroupToggle')).not_to_be_visible()
+  assert page.locator('#cw > .legend').evaluate('e=>getComputedStyle(e).top')=='37px'
   # Use the actual Radar buttons; no synthetic trade signals in the real app.
   page.evaluate("""()=>{for(const b of document.querySelectorAll('.bot-chart-show,#ictShowChart,#ictRegimeShowChart'))b.click()}""")
   balls=page.locator('#ictChartBots .ict-orb:not([hidden]) .ict-ball');expect(balls).to_have_count(5)
   boxes=[balls.nth(i).bounding_box() for i in range(5)];assert all(abs(x['y']-boxes[0]['y'])<2 for x in boxes),boxes
   assert all(boxes[i]['x']>boxes[i-1]['x'] for i in range(1,5)),boxes
+  collector=page.locator('#chartBotGroupToggle');expect(collector).to_be_visible();expect(collector).to_have_attribute('aria-expanded','true')
+  collector.click();expect(collector).to_have_attribute('aria-expanded','false');expect(collector.locator('.bot-group-count')).to_have_text('5');expect(collector.locator('.bot-group-count')).to_be_visible();expect(balls.first).not_to_be_visible()
+  collector.click();expect(collector).to_have_attribute('aria-expanded','true');expect(balls.first).to_be_visible()
   page.locator('#ictRegimeOrb .ict-ball').click()
   page.locator('#ictRegimeChartSettings').click()
   card=page.locator('#ictRegimeSettingsCard');expect(card).to_be_visible()
@@ -48,6 +54,16 @@ with sync_playwright() as p:
   for sel in ('#chartIndicatorRow','#chartIndicatorCells','#chartIndicatorListContent','#chartIndicatorRow .ind-pill','#ictChartBots','#chartBotOrb-czf .ict-drawer'):
    loc=page.locator(sel).first;assert loc.evaluate(alpha)==0,sel;assert loc.evaluate('e=>getComputedStyle(e).backdropFilter')=='none',sel
   assert 'radial-gradient' in page.locator('#chartIndicatorRow .ind-orb-ball').first.evaluate('e=>getComputedStyle(e).backgroundImage')
-  print('PASS all five bot chart controls, exact paper/backtest entry markers and clear chart orbs',width,flush=True)
+  # The collector control has only its outline and count/arrow, never a filled lens.
+  for sel in ('#chartBotGroupToggle','#chartIndicatorToggle'):
+   loc=page.locator(sel);assert loc.evaluate(alpha)==0,sel;assert loc.evaluate('e=>getComputedStyle(e).backgroundImage')=='none',sel
+  # Test the existing vertical collection handler with the displayed count.
+  ind=page.locator('#chartIndicatorToggle')
+  if ind.is_visible():
+   count=ind.locator('.indicator-toggle-count').text_content()
+   if ind.get_attribute('aria-expanded')=='false':ind.click()
+   ind.click();expect(ind).to_have_attribute('aria-expanded','false');expect(ind.locator('.indicator-toggle-count')).to_be_visible();expect(ind.locator('.indicator-toggle-count')).to_have_text(count)
+   ind.click();expect(ind).to_have_attribute('aria-expanded','true')
+  print('PASS all five bot chart controls, exact entry markers, clear orbs and independent collectors',width,flush=True)
   page.close()
  b.close()
