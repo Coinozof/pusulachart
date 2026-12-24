@@ -51,6 +51,7 @@ function syncOrb(){
 function setupChart(){
  try{const v=JSON.parse(localStorage.getItem(cfgKey+'_chart')||'{}');attached=!!v.attached;alarmPrefs={...alarmPrefs,...v.alarmPrefs};}catch{}
  const panel=$('scIctBotPanel'),overlay=$('ictOverlay'),label=regime?'ICT Rejim Bot':'ICT Bot',row=document.getElementById('ictChartBots'),cw=document.getElementById('cw');
+ row.parentElement.prepend(row); // Always the first horizontal chart row, even with comparison symbols.
  const button=(title,html)=>{const b=document.createElement('button');b.type='button';b.title=title;b.setAttribute('aria-label',title);b.innerHTML=html;return b;};
  orb=document.createElement('div');orb.id=prefix('ictOrb');orb.className='ict-orb';orb.hidden=true;
  const ball=button(label,regime?'ICT-R':'ICT');ball.className='ict-ball';ball.setAttribute('aria-expanded','false');
