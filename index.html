@@ -44032,7 +44032,7 @@ export default {
     const media=matchMedia('(max-width:767px)');
     const moveIcon=()=>{const dest=media.matches?$('#pcMobTopRight'):document.querySelector('header.top .top-l');if(!dest)return;if(media.matches)dest.prepend(icon);else dest.insertBefore(icon,$('#topAlarmBtn'));};
     moveIcon();document.addEventListener('DOMContentLoaded',moveIcon,{once:true});media.addEventListener('change',()=>{moveIcon();if(!panel.hidden)position();});
-    function position(){const r=icon.getBoundingClientRect(),w=panel.offsetWidth;panel.style.left=Math.max(8,Math.min(innerWidth-w-8,r.right-w))+'px';panel.style.top=Math.max(8,Math.min(r.bottom+7,innerHeight-100))+'px';}
+    function position(){const r=icon.getBoundingClientRect(),w=panel.offsetWidth,anchor=media.matches?Math.max(r.bottom,$('#pcMobTopRight')?.getBoundingClientRect().bottom||0):r.bottom,top=Math.max(8,Math.min(anchor+7,innerHeight-100));panel.style.left=Math.max(8,Math.min(innerWidth-w-8,r.right-w))+'px';panel.style.top=top+'px';panel.style.maxHeight='min(calc(100dvh - '+(top+8)+'px), calc(100dvh - 70px - env(safe-area-inset-bottom,0px)))';}
     let controller=null,refreshing=false;
     const current=()=>String(typeof curSym!=='undefined'?curSym?.s||'BTCUSDT':'BTCUSDT').toUpperCase().replace(/\.P$/,'');
     const percent=x=>(x*100).toLocaleString('tr-TR',{maximumFractionDigits:4})+'%';
