@@ -3,8 +3,44 @@
 // Research-only, independent ICT 2022 adaptation. Times are opening ms UTC; input 1h closed bars.
 const H=3600000;
 function aggregate(raw,n,unit=H){let out=[],a=null; for(const r of raw){const t=Math.floor(r[0]/(n*unit))*n*unit;if(!a||a.t!==t){if(a&&a.rows.length===n&&a.rows[0][0]===a.t&&a.rows.at(-1)[0]===a.t+(n-1)*unit)out.push(a);a={t,o:r[1],h:r[2],l:r[3],c:r[4],rows:[r]};}else{a.h=Math.max(a.h,r[2]);a.l=Math.min(a.l,r[3]);a.c=r[4];a.rows.push(r);}} if(a&&a.rows.length===n&&a.rows[0][0]===a.t&&a.rows.at(-1)[0]===a.t+(n-1)*unit)out.push(a);return out;}
+function clusterPools(xs,tolerance,prefix){
+ const sorted=[...xs].sort((a,b)=>a.price-b.price||a.i-b.i),groups=[];
+ for(const x of sorted){const g=groups.at(-1);if(g&&x.price-g[0].price<=tolerance)g.push(x);else groups.push([x]);}
+ return groups.filter(g=>g.length>=2).map(g=>({price:prefix==='eqh'?g.at(-1).price:g[0].price,id:prefix+':'+g.map(x=>x.id).sort().join('|'),i:Math.max(...g.map(x=>x.i)),count:g.length,memberIds:g.map(x=>x.id),kind:'POOL'}));
+}
+function structureTracker(){
+ let high=null,low=null,direction=0,last=null,broken=new Set();
+ return {step(b,tc,h,l){
+  // A pivot discovered at the current close is not tradable during this candle.
+  high=h||high;low=l||low;
+  const p=high&&b.c>high.price&&!broken.has(high.id)?[1,high]:low&&b.c<low.price&&!broken.has(low.id)?[-1,low]:null;
+  if(!p)return null;
+  const [side,z]=p;broken.add(z.id);const type=direction&&direction!==side?'CHOCH':'BOS';direction=side;
+  return last={type,side,t:tc,level:z.price};
+ },get last(){return last;}};
+}
+const sessionClockCache=new Map();
+function sessionTracker(unit){
+ // Local venue time, DST handled by IANA zones. All boundaries lie on full hourly candles.
+ const sessions=[['ASIA','Asia/Tokyo',9,13],['LONDON','Europe/London',7,10],['NEW_YORK','America/New_York',8,11]].map(([name,tz,from,to])=>({name,from,to,fmt:new Intl.DateTimeFormat('en-CA',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23'}),current:null,last:null}));
+ return {advance(rows,tc){
+  for(const r of rows){const [t,o,h,l]=r;let clocks=sessionClockCache.get(t);if(!clocks){clocks=sessions.map(s=>{const p=Object.fromEntries(s.fmt.formatToParts(new Date(t)).map(x=>[x.type,x.value]));return {hour:+p.hour,key:p.year+'-'+p.month+'-'+p.day};});if(sessionClockCache.size>=100000)sessionClockCache.delete(sessionClockCache.keys().next().value);sessionClockCache.set(t,clocks);}
+  for(let j=0;j<sessions.length;j++){const s=sessions[j],{hour,key}=clocks[j];
+   const active=hour>=s.from&&hour<s.to;
+   if(s.current&&(!active||s.current.key!==key)){const z=s.current;if(z.count===(s.to-s.from)*H/unit)s.last={...z,time:t,name:s.name};s.current=null;}
+   if(active){if(!s.current)s.current={key,hi:h,lo:l,count:0};s.current.hi=Math.max(s.current.hi,h);s.current.lo=Math.min(s.current.lo,l);s.current.count++;if(s.current.count===(s.to-s.from)*H/unit){s.last={...s.current,time:t+unit,name:s.name};s.current=null;}}
+  }}
+ },levels(t){return sessions.map(s=>s.last).filter(z=>z&&z.time<=t);}};
+}
+function formationQuality(gap,atr,body,volume,average){
+ const width=atr>0&&gap>=.15*atr,impulse=atr>0&&body>=atr,relativeVolume=Number.isFinite(average)&&average>0?volume/average:null;
+ return {score:Number(width)+Number(impulse)+Number(relativeVolume!==null&&relativeVolume>=1.2),width,impulse,relativeVolume};
+}
 function run(raw,funding,cfg={}){const unit=cfg.baseMs??H,n=cfg.barsPerSignal??cfg.hours??2,period=n*unit,B=cfg.start??Date.parse('2025-07-01'),E=cfg.end??Date.parse('2026-12-01'),fee=cfg.fee??.0005,slip=cfg.slip??.0002,gate=cfg.gate??true,rrMin=cfg.rrMin??2, targetMode=cfg.target??'liquidity',model=cfg.model??'2022',pivot=cfg.pivot??3,entryMode=cfg.entry??'edge',riskMax=cfg.maxStopPct??.10,partial=Math.max(0,Math.min(.9,cfg.partial??0)),moveBE=cfg.moveBE??true;const bars=aggregate(raw,n,unit),days=aggregate(raw,24*H/unit,unit);let day=-1,bias=0,ph=[],pl=[],pdZones=[],brokenZones=[],imbalances=[],balanceRanges=[],intrH=null,intrL=null,context=null,order=null,pos=null,atr=0,eq=0,peak=0,maxDD=0,ledger=[],events=[],lastDay=-1,prevDay=null,lastWeek=NaN,weekLevels=null,used=new Set();
 const add=(e)=>events.push(e);
+const enhanced=cfg.smc||{},structure=enhanced.structure?structureTracker():null,sessions=enhanced.sessions?sessionTracker(unit):null;
+let sessionLevels=[],oldKnownH=null,oldKnownL=null,volumes=[];
+
  const ny=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
  function session(t){const parts=ny.formatToParts(new Date(t));const h=Number(parts.find(p=>p.type==='hour').value);const m=Number(parts.find(p=>p.type==='minute').value);return [3,10,14].includes(h)?(h*60+m):null;}
  const inSession=t=>model!=='silver'||session(t)!==null;
@@ -21,42 +57,55 @@ function execute(rows){
 for(let i=0;i<bars.length;i++){const b=bars[i],prev=bars[i-1],tc=b.t+period;if(b.t>=E)break;
  execute(b.rows);
  // All signal decisions below occur only once the 2h/4h candle closes.
- const oldATR=atr;const tr=Math.max(b.h-b.l,prev?Math.abs(b.h-prev.c):0,prev?Math.abs(b.l-prev.c):0);atr=i===0?tr:atr+(tr-atr)/Math.min(14,i+1);
+ const oldATR=atr;const volume=b.rows.reduce((sum,r)=>sum+(Number.isFinite(r[5])?r[5]:0),0),avgVolume=volumes.length===20?volumes.reduce((a,b)=>a+b,0)/20:NaN;volumes.push(volume);if(volumes.length>20)volumes.shift();
+ const struct=structure?.step(b,tc,oldKnownH,oldKnownL);if(struct&&tc>B&&tc<E)add(struct);
+ if(sessions){sessionLevels=sessions.levels(b.t);sessions.advance(b.rows,tc);}
+ const tr=Math.max(b.h-b.l,prev?Math.abs(b.h-prev.c):0,prev?Math.abs(b.l-prev.c):0);atr=i===0?tr:atr+(tr-atr)/Math.min(14,i+1);
  while(day+1<days.length&&days[day+1].t+24*H<=tc){day++;if(day>=1){if(days[day].c>days[day-1].h)bias=1;else if(days[day].c<days[day-1].l)bias=-1;}}
  if(day!==lastDay){lastDay=day;prevDay=day>=0?days[day]:null;}
  // pivots appear at confirmation time, not at the original candle.
  if(i>=2){const p=bars[i-1];if(p.h>bars[i-2].h&&p.h>b.h)intrH={price:p.h,id:`ih:${p.t}`,i:i-1};if(p.l<bars[i-2].l&&p.l<b.l)intrL={price:p.l,id:`il:${p.t}`,i:i-1};}
  if(i>=2*pivot){const j=i-pivot,p=bars[j],w=bars.slice(j-pivot,j+pivot+1);if(w.every((x,k)=>k===pivot||p.h>x.h))ph.push({price:p.h,id:`h:${p.t}`,i:j});if(w.every((x,k)=>k===pivot||p.l<x.l))pl.push({price:p.l,id:`l:${p.t}`,i:j});}
+ if(structure){const h=ph.at(-1),l=pl.at(-1);if(h&&(!oldKnownH||h.i>oldKnownH.i))oldKnownH=h;if(l&&(!oldKnownL||l.i>oldKnownL.i))oldKnownL=l;}
  ph=ph.filter(x=>i-x.i<=120&&!used.has(x.id));pl=pl.filter(x=>i-x.i<=120&&!used.has(x.id));
  const high=[...ph],low=[...pl];
  // Relative equal highs/lows are inferred price pools, not actual liquidation orders.
- for(const [xs,arr,prefix] of [[ph,high,'eqh'],[pl,low,'eql']]){const a=xs.at(-2),z=xs.at(-1);if(a&&z&&Math.abs(a.price-z.price)<=oldATR*.15)arr.push({price:prefix==='eqh'?Math.max(a.price,z.price):Math.min(a.price,z.price),id:`${prefix}:${a.id}:${z.id}`,i:z.i});}
+ for(const [xs,arr,prefix] of [[ph,high,'eqh'],[pl,low,'eql']]){
+  if(enhanced.clusters){const pools=clusterPools(xs,oldATR*.15,prefix),member=new Set(pools.flatMap(z=>z.memberIds));for(let k=arr.length-1;k>=0;k--)if(member.has(arr[k].id))arr.splice(k,1);arr.push(...pools);}
+  else{const a=xs.at(-2),z=xs.at(-1);if(a&&z&&Math.abs(a.price-z.price)<=oldATR*.15)arr.push({price:prefix==='eqh'?Math.max(a.price,z.price):Math.min(a.price,z.price),id:`${prefix}:${a.id}:${z.id}`,i:z.i});}
+ }
+ for(const z of sessionLevels){high.push({price:z.hi,id:'sh:'+z.name+':'+z.key,kind:z.name,i:-1});low.push({price:z.lo,id:'sl:'+z.name+':'+z.key,kind:z.name,i:-1});}
  // Prior completed week, no partial week or current-day high used as an old target.
  const weekStart=Math.floor((tc+3*24*H)/(7*24*H))*7*24*H-3*24*H;if(weekStart!==lastWeek){lastWeek=weekStart;const week=days.filter(d=>d.t>=weekStart-7*24*H&&d.t<weekStart&&d.t+24*H<=tc);weekLevels=week.length===7?[Math.max(...week.map(d=>d.h)),Math.min(...week.map(d=>d.l))]:null;}if(weekLevels){high.push({price:weekLevels[0],id:`wh:${weekStart}`,i:-1});low.push({price:weekLevels[1],id:`wl:${weekStart}`,i:-1});}
  // Imbalance arrays: record formation at third candle close, and only flip after a later close.
- if(i>=2){const a=bars[i-2],mid=bars[i-1];let f=null;if(b.l>a.h&&mid.c>mid.o)f={side:1,lo:a.h,hi:b.l};else if(b.h<a.l&&mid.c<mid.o)f={side:-1,lo:b.h,hi:a.l};if(f){f={...f,time:tc,kind:'FVG',active:true};for(const old of imbalances.filter(x=>x.active&&x.side!==f.side)){let lo=Math.max(old.lo,f.lo),hi=Math.min(old.hi,f.hi);if(hi>lo)balanceRanges.push({time:tc,lo,hi,kind:'BPR',active:true});}imbalances.push(f);}}
- for(const z of imbalances){if(z.active&&z.time<tc&&(z.side===1?b.c<z.lo:b.c>z.hi)){z.active=false;z.invalidated=tc;pdZones.push({...z,side:-z.side,time:tc,active:true,kind:'IFVG'});}}
+ if(i>=2){const a=bars[i-2],mid=bars[i-1];let f=null;if(b.l>a.h&&mid.c>mid.o)f={side:1,lo:a.h,hi:b.l};else if(b.h<a.l&&mid.c<mid.o)f={side:-1,lo:b.h,hi:a.l};if(f){f={...f,time:tc,kind:'FVG',active:true};for(const old of imbalances.filter(x=>x.active&&x.side!==f.side)){let lo=Math.max(old.lo,f.lo),hi=Math.min(old.hi,f.hi);if(hi>lo)balanceRanges.push({time:tc,lo,hi,kind:'BPR',active:true});}if(enhanced.quality){f.fill=0;const prev=imbalances.at(-1);if(prev&&prev.active&&prev.side===f.side&&prev.time===tc-period&&Math.max(prev.lo,f.lo)<=Math.min(prev.hi,f.hi)){f.combinedLow=Math.min(prev.combinedLow??prev.lo,f.lo);f.combinedHigh=Math.max(prev.combinedHigh??prev.hi,f.hi);}}
+ imbalances.push(f);}}
+ for(const z of imbalances){if(enhanced.quality&&z.active&&z.time<tc){const depth=z.side===1?(z.hi-b.l)/(z.hi-z.lo):(b.h-z.lo)/(z.hi-z.lo);z.fill=Math.max(z.fill||0,Math.max(0,Math.min(1,depth)));if(depth>=0&&z.firstTouch==null)z.firstTouch=tc;}if(z.active&&z.time<tc&&(z.side===1?b.c<z.lo:b.c>z.hi)){z.active=false;z.invalidated=tc;pdZones.push({...z,side:-z.side,time:tc,active:true,kind:'IFVG'});}}
  for(const z of pdZones){if(z.active&&z.time<tc&&(z.side===1?b.c<z.lo:b.c>z.hi)){z.active=false;z.invalidated=tc;if(z.kind==='OB')brokenZones.push({...z,side:-z.side,time:tc,active:true,kind:'BREAKER'});}}
  for(const z of brokenZones){if(z.active&&z.time<tc&&(z.side===1?b.c<z.lo:b.c>z.hi)){z.active=false;z.invalidated=tc;}}
  for(const z of balanceRanges){if(z.active&&z.time<tc&&(b.c<z.lo||b.c>z.hi)){z.active=false;z.invalidated=tc;}}
  imbalances=imbalances.slice(-200);pdZones=pdZones.slice(-100);brokenZones=brokenZones.slice(-100);balanceRanges=balanceRanges.slice(-100);if(prevDay){high.push({price:prevDay.h,id:`dh:${prevDay.t}`,i:-1});low.push({price:prevDay.l,id:`dl:${prevDay.t}`,i:-1});}
  const highs=high.filter(x=>!used.has(x.id)&&b.h>x.price),lows=low.filter(x=>!used.has(x.id)&&b.l<x.price);const swH=highs.filter(x=>b.c<x.price),swL=lows.filter(x=>b.c>x.price);
  // Mark any traded-through pool consumed only after its current-bar sweep is evaluated.
- for(const p of [...highs,...lows])used.add(p.id);
+ for(const p of [...highs,...lows]){used.add(p.id);for(const id of p.memberIds||[])used.add(id);}
  if(i<30||tc<=B||tc>=E)continue;
  if(context){if(i-context.i>6||(context.side===1?b.l<context.extreme:b.h>context.extreme))context=null;}
  if(order&&(gate&&order.side!==bias))order=null;
- if(inSession(tc-1)&&!pos&&!order&&swL.length&&!swH.length&&(!gate||bias===1)&&intrH&&intrH.i<i-1){context={side:1,i,extreme:b.l,level:intrH.price,sweep:Math.min(...swL.map(x=>x.price)),mss:false,mssIndex:null};add({type:'SSL_SWEEP',t:tc,price:context.sweep});}
- else if(inSession(tc-1)&&!pos&&!order&&swH.length&&!swL.length&&(!gate||bias===-1)&&intrL&&intrL.i<i-1){context={side:-1,i,extreme:b.h,level:intrL.price,sweep:Math.max(...swH.map(x=>x.price)),mss:false,mssIndex:null};add({type:'BSL_SWEEP',t:tc,price:context.sweep});}
+ if(inSession(tc-1)&&!pos&&!order&&swL.length&&!swH.length&&(!gate||bias===1)&&intrH&&intrH.i<i-1){context={side:1,i,extreme:b.l,level:intrH.price,sweep:Math.min(...swL.map(x=>x.price)),...(enhanced.clusters||enhanced.sessions?{sources:swL.filter(x=>x.kind).map(x=>({kind:x.kind,count:x.count||1,price:x.price}))}:{}),mss:false,mssIndex:null};add({type:'SSL_SWEEP',t:tc,price:context.sweep});}
+ else if(inSession(tc-1)&&!pos&&!order&&swH.length&&!swL.length&&(!gate||bias===-1)&&intrL&&intrL.i<i-1){context={side:-1,i,extreme:b.h,level:intrL.price,sweep:Math.max(...swH.map(x=>x.price)),...(enhanced.clusters||enhanced.sessions?{sources:swH.filter(x=>x.kind).map(x=>({kind:x.kind,count:x.count||1,price:x.price}))}:{}),mss:false,mssIndex:null};add({type:'BSL_SWEEP',t:tc,price:context.sweep});}
  if(context&&!pos&&!order){if(!inSession(tc-1)){context=null;continue;}const q=context,s=q.side;if(gate&&s!==bias){context=null;continue;}if(i>q.i&&!q.mss&&s*(b.c-q.level)>0&&s*(b.c-b.o)>=.8*oldATR){q.mss=true;q.mssIndex=i;add({type:'MSS',t:tc,side:s,level:q.level});}
   if(q.mss&&i>=2&&i-q.mssIndex<=2&&i-2>=q.i){const a=bars[i-2],mid=bars[i-1],gap=s===1?b.l-a.h:a.l-b.h;if(gap>0.05*oldATR&&s*(mid.c-mid.o)>0){const gapLow=s===1?a.h:b.h,gapHigh=s===1?b.l:a.l;let lo=gapLow,hi=gapHigh,zoneKind='FVG';
+    const structural=structure?.last;
+    if(structure&&(!structural||structural.side!==s||structural.t<bars[q.i].t||structural.t>tc)){context=null;continue;}
+    const quality=enhanced.quality?formationQuality(gap,oldATR,Math.abs(bars[q.mssIndex].c-bars[q.mssIndex].o),volume,avgVolume):null;
+    if(quality&&quality.score<2){context=null;continue;}
     // ICT order block: consecutive opposing candles before the displacement, with the gap as evidence.
     let zEnd=q.mssIndex-1,zStart=zEnd;while(zStart>q.i&&s*(bars[zStart-1].c-bars[zStart-1].o)<0)zStart--;
-    let ob=null;if(zEnd>=q.i&&s*(bars[zEnd].c-bars[zEnd].o)<0){const z=bars.slice(zStart,zEnd+1);ob={side:s,lo:Math.min(...z.map(x=>x.l)),hi:Math.max(...z.map(x=>x.h)),time:tc,kind:'OB',active:true};pdZones.push(ob);}
-    if(model==='ob'){if(!ob){context=null;continue;}lo=ob.lo;hi=ob.hi;zoneKind='OB';}
+    let ob=null;if(zEnd>=q.i&&s*(bars[zEnd].c-bars[zEnd].o)<0){const z=bars.slice(zStart,zEnd+1);ob={side:s,lo:Math.min(...z.map(x=>x.l)),hi:Math.max(...z.map(x=>x.h)),time:tc,kind:'OB',active:true};if(quality){const zvol=z.reduce((sum,k)=>sum+k.rows.reduce((v,r)=>v+(Number.isFinite(r[5])?r[5]:0),0),0);ob.volumeRatio=Number.isFinite(avgVolume)&&avgVolume>0?zvol/(z.length*avgVolume):null;}pdZones.push(ob);}
+    if(model==='ob'){if(!ob||(quality&&(ob.volumeRatio===null||ob.volumeRatio<.8))){context=null;continue;}lo=ob.lo;hi=ob.hi;zoneKind='OB';}
     else if(model==='breaker'){const br=[...brokenZones].reverse().find(z=>z.active&&z.side===s&&z.time<=tc&&z.hi>=q.extreme&&z.lo<=Math.max(b.h,q.level)&&z.hi>=Math.min(b.l,q.level));if(!br){context=null;continue;}lo=br.lo;hi=br.hi;zoneKind='BREAKER';}
     else if(model==='ote'){const extreme=s===1?Math.max(...bars.slice(q.i,i+1).map(x=>x.h)):Math.min(...bars.slice(q.i,i+1).map(x=>x.l));const span=Math.abs(extreme-q.extreme);lo=s===1?extreme-.79*span:extreme+.62*span;hi=s===1?extreme-.62*span:extreme+.79*span;zoneKind='OTE';if(hi<gapLow||lo>gapHigh){context=null;continue;}lo=Math.max(lo,gapLow);hi=Math.min(hi,gapHigh);}
-    const limit=entryMode==='mid'?(lo+hi)/2:s===1?hi:lo,stop=q.extreme-s*.1*oldATR,risk=s*(limit-stop);const all=s===1?high:low;const remaining=all.filter(x=>!used.has(x.id)&&s*(x.price-limit)>=rrMin*risk).sort((x,y)=>s*(x.price-y.price));const target=targetMode==='fixed'?limit+s*rrMin*risk:remaining[0]?.price;if(risk>0&&stop>0&&target>0&&risk/limit<=riskMax&&Number.isFinite(target)&&s*(target-limit)>=rrMin*risk-1e-8){order={side:s,signal:tc,limit,stop,target,expiry:model==='silver'?Math.min(tc+6*period,windowEnd(tc)):tc+6*period,gapLow:lo,gapHigh:hi,zoneKind,sweep:q.sweep,mss:q.level,model};add({type:'FVG_ORDER',t:tc,...order});}context=null;}}
+    const limit=entryMode==='mid'?(lo+hi)/2:s===1?hi:lo,stop=q.extreme-s*.1*oldATR,risk=s*(limit-stop);const all=s===1?high:low;const remaining=all.filter(x=>!used.has(x.id)&&s*(x.price-limit)>=rrMin*risk).sort((x,y)=>s*(x.price-y.price));const target=targetMode==='fixed'?limit+s*rrMin*risk:remaining[0]?.price;if(risk>0&&stop>0&&target>0&&risk/limit<=riskMax&&Number.isFinite(target)&&s*(target-limit)>=rrMin*risk-1e-8){order={side:s,signal:tc,limit,stop,target,expiry:model==='silver'?Math.min(tc+6*period,windowEnd(tc)):tc+6*period,gapLow:lo,gapHigh:hi,zoneKind,sweep:q.sweep,mss:q.level,model,...(quality?{quality:quality.score,relativeVolume:quality.relativeVolume,...(ob?{obVolumeRatio:ob.volumeRatio}:{})}:{}),...(structure?{structure:structural.type,structureScore:structural.type==='CHOCH'?2:1}:{}),...(q.sources?{sweepSources:q.sources}:{})};add({type:'FVG_ORDER',t:tc,...order});}context=null;}}
  }
 }
 // A trailing incomplete signal candle cannot create signals. Its already closed,
@@ -67,5 +116,5 @@ for(let i=0;i<bars.length;i++){const b=bars[i],prev=bars[i-1],tc=b.t+period;if(b
   if(tail.length>0&&tail.length<n&&tail.every((r,i)=>r[0]===next+i*unit))execute(tail);
  }
 return {ledger,events,pending:order,open:pos,maxDD,net:eq,bias,zones:[...imbalances,...pdZones,...brokenZones,...balanceRanges].filter(z=>z.active).slice(-30),liquidity:{high:ph,low:pl}};}
-return {run,aggregate};
+return {run,aggregate,clusterPools,structureTracker,sessionTracker,formationQuality};
 });
