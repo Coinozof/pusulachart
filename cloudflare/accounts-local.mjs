@@ -29,7 +29,7 @@ const server=createServer(async(req,res)=>{
       res.writeHead(response.status,{'Content-Type':'application/json','Cache-Control':'no-store'});
       return res.end(await response.text());
     }
-    const script=['/ict-model.js','/ict-panel.js','/pusula-analytics.js','/vendor/echarts-6.1.0.min.js','/binance-depth-heatmap.js','/account-workspace.js','/avwap3x-sim.js','/avwap3x-panel.js','/avwap3x-universe.js','/radar-backtest.js','/czf-mtf-backtest.js','/czf-mtf-row.js','/czf-rule-matrix.js','/czf-rule-builder.js','/radar-trade-export.js','/watchlist-import.js'].find(path=>path===req.url.split('?')[0]);
+    const script=['/ict-model.js','/ict-regime.js','/ict-panel.js','/pusula-analytics.js','/vendor/echarts-6.1.0.min.js','/binance-depth-heatmap.js','/account-workspace.js','/avwap3x-sim.js','/avwap3x-panel.js','/avwap3x-universe.js','/radar-backtest.js','/czf-mtf-backtest.js','/czf-mtf-row.js','/czf-rule-matrix.js','/czf-rule-builder.js','/radar-trade-export.js','/watchlist-import.js'].find(path=>path===req.url.split('?')[0]);
     if(script && req.method==='GET'){
       const js=await readFile(new URL('..'+script,import.meta.url));
       return res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8'}).end(js);
