@@ -7042,6 +7042,20 @@ html[data-pc-neutral="black"] #scanProWrap .radar-bot[data-radar-bot] {backgroun
 html[data-pc-menu-design]:not([data-pc-liquid]):not([data-pc-finish]) :is(dialog,.modal,.pop,.ctx-menu,.draw-flyout,.alert-pop,.indicator-style-popover,#pcMobSheet,#rightPanel,#dock .dockbody) {
  background:var(--pc-ui-panel-material);color:var(--pc-ui-fg);
 }
+/* Apply the new palette atomically to the setting controls. */
+@layer liquid-controls {
+ html #chartSetModal #chartSetTabs button:is(.on,[aria-selected=true]) {
+  background:var(--pc-ui-selected-bg)!important;color:var(--active-ink)!important;
+ }
+ html #chartSetModal #chartSetTabs button:is(.on,[aria-selected=true]) svg,
+ html #chartSetModal #chartSetTabs button:is(.on,[aria-selected=true]) svg [data-icon-accent] {
+  color:var(--active-ink)!important;stroke:currentColor!important;
+ }
+ html #chartSetModal .cs-body :is(select,input:not([type=color],[type=checkbox],[type=radio],[type=range]),textarea) {
+  background:var(--pc-ui-panel2)!important;color:var(--pc-ui-fg)!important;
+ }
+}
+html #chartSetModal :is(.cs-hdr,.cs-ftr,#chartSetTabs,#chartSetTabs button) {transition:none!important}
 html #chartSetModal :is(.cs-hdr,.cs-ftr,.cs-foot,#chartSetTabs) {
  background:var(--pc-ui-panel2)!important;color:var(--pc-ui-fg)!important;border-color:var(--pc-ui-line)!important;
 }

@@ -175,8 +175,8 @@ def check_all_palette_contrast(browser,width):
     page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
     page.route_web_socket("**/*",lambda ws:None)
     page.goto(URL)
-    result=page.evaluate(r"""() => {
-      const rgb=v=>{const e=document.createElement('span');e.style.color=v;document.body.append(e);const v2=getComputedStyle(e).color,c=v2.match(/[\d.]+/g).slice(0,3).map(Number);e.remove();return v2.startsWith('color(srgb')?c.map(x=>x*255):c;};
+    result=page.evaluate(r"""async () => {
+      const canvas=document.createElement('canvas');canvas.width=canvas.height=1;const ctx=canvas.getContext('2d',{willReadFrequently:true});const rgb=v=>{ctx.clearRect(0,0,1,1);ctx.fillStyle=v;ctx.fillRect(0,0,1,1);return [...ctx.getImageData(0,0,1,1).data].slice(0,3);};
       const lum=v=>rgb(v).map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((t,v,i)=>t+v*[.2126,.7152,.0722][i],0);
       const contrast=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);
       const failures=[], seen=[];
@@ -186,7 +186,7 @@ def check_all_palette_contrast(browser,width):
       openChartSetModal('themes');
       const ids=[...new Set([...document.querySelectorAll('#chartSetBody [data-theme-pick]')].map(e=>e.dataset.themePick))].filter(id=>id!=='auto'&&!id.startsWith('custom_'));
       for(const id of ids) {
-        openChartSetModal('themes');[...document.querySelectorAll('#chartSetBody [data-theme-pick]')].find(e=>e.dataset.themePick===id).click();openChartSetModal('symbol');const t={id};seen.push(id);
+        openChartSetModal('themes');[...document.querySelectorAll('#chartSetBody [data-theme-pick]')].find(e=>e.dataset.themePick===id).click();openChartSetModal('symbol');const t={id};seen.push(id);await new Promise(r=>setTimeout(r,260));
         const dialog=document.querySelector('#chartSetModal'),hdr=dialog.querySelector('.cs-hdr'),ftr=dialog.querySelector('.cs-ftr'),row=dialog.querySelector('.cs-row'),label=dialog.querySelector('.cs-sec'),sel=dialog.querySelector('#chartSetBody select'),active=dialog.querySelector('#chartSetTabs button.on'), save=dialog.querySelector('#chartSetDone');
         const panel=css(root,'--pc-ui-panel'),panel2=css(root,'--pc-ui-panel2');
         check(t.id,'modal labels',css(row,'color'),panel);
