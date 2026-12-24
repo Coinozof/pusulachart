@@ -47656,7 +47656,7 @@ accountWorkspace.canApplyAutomatically(()=>!document.querySelector('dialog[open]
 const remoteChartFields=new Set(['favLists','favTfs','customTfs','hiddenTfs','wlHiddenLists','wlCols','wlColumnOrder','watchActiveId',
   'watchMarketExtras','watchMarketOrder','watchSections','watchMetricPeriods','watchLayoutVersion','wlSort','binanceSymbols','binanceContracts',
   'draw','drawWorkspaces','savedDrawDef','drawTemplates','_noFillDefV1','journal','journalSize','avwap3xgRisk','avwap3xgMobileRisk','avwap3xgRun','journalIndicator','alarms','alarmHistory','alarmHistoryClearedAt',
-  'alarmDefaults','alarmTemplates','sigLogs','czfMtfNotify','calPrefs','newsTr','newsPop','newsSourcesOff','wlEngOff','lib','pine']);
+  'alarmDefaults','alarmTemplates','sigLogs','czfMtfNotify','calPrefs','newsTr','newsPop','newsSourcesOff','wlEngOff','lib','pine','mobilePanelSizes']);
 accountWorkspace.setLiveAdapter({
   onRemote(snapshot){announceWorkspaceAlarmEvents(JSON.parse(snapshot[CHART_STATE_STORAGE]||'{}').alarmHistory);},
   plan(next,current){
@@ -47687,6 +47687,13 @@ accountWorkspace.setLiveAdapter({
     if (Object.hasOwn(fields,'alarms')) fields.alarms=[...fields.alarms,...state.alarms.filter(rule=>rule.sharedGroup)];
     if (Object.hasOwn(fields,'lib')) fields.lib={...DEF_STATE.lib,...fields.lib};
     Object.assign(state,fields);
+    // Profile panel dimensions are safe live data; never reload the chart for a resize.
+    if (Object.hasOwn(fields,'mobilePanelSizes') && mobileDockMedia.matches) {
+      const radar=$('#dock'), quick=$('#pcMobSheet'), settings=$('#chartSetModal');
+      if (dockTab()==='scan'&&!radar.classList.contains('collapsed')) mobilePanelHeight(radar,'scan',50);
+      if (quick?.classList.contains('open')&&quick.dataset.mobileHeight==='quick-settings') mobilePanelHeight(quick,'quick-settings',50);
+      if (settings.open) mobilePanelHeight(settings,'settings',50);
+    }
     if(marketView?.groupKey && ('watchMarketExtras' in fields || 'watchMarketOrder' in fields))marketPage(marketView.page);
     if(Object.hasOwn(fields,'alarms'))syncWatchTradeStreams();
     if (Object.hasOwn(fields,'journal')) renderRadarOpenCounts();
