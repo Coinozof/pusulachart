@@ -4,11 +4,15 @@ from playwright.sync_api import sync_playwright, expect
 URL=os.getenv('PUSULA_TEST_URL','http://127.0.0.1:8894/')
 
 def run(browser,width):
- page=browser.new_page(viewport={'width':width,'height':820},is_mobile=True,has_touch=True,locale='tr-TR',service_workers='block')
+ page=browser.new_page(viewport={'width':width,'height':820},is_mobile=True,has_touch=True,device_scale_factor=3,locale='tr-TR',service_workers='block',user_agent='Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 Safari/605.1.15')
  page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
  page.route_web_socket('**/*',lambda ws:None)
  page.add_init_script("""if(!localStorage.getItem('pusula.mobile.panel.heights'))localStorage.setItem('pusula.mobile.panel.heights',JSON.stringify({scan:20,settings:96}));""")
+ errors=[]
+ page.on('pageerror',lambda e:errors.append(str(e)))
  page.goto(URL)
+ try:page.wait_for_function('!!window.__pcMobBridge && !!document.querySelector("#pcMobSheet > .panel-height-grip")',timeout=10000)
+ except Exception as exc:raise AssertionError(f'Mobile startup errors: {errors}') from exc
  radar=page.locator('#dock')
  settings=page.locator('#pcMobSheet')
  def height(panel):return panel.evaluate('(e)=>e.getBoundingClientRect().height/innerHeight')
@@ -25,7 +29,9 @@ def run(browser,width):
   cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
   cdp.detach()
   page.wait_for_timeout(200)
- page.locator('#pcMobRadarBtn').tap();half(radar,'scan')
+ page.locator('#pcMobRadarBtn').tap()
+ try:half(radar,'scan')
+ except Exception as exc:raise AssertionError(f'Radar startup: {errors}; state='+str(page.evaluate("({width:innerWidth,media:matchMedia(\"(max-width: 767px)\").matches,button:document.querySelector(\"#pcMobRadarBtn\").className,dock:document.querySelector(\"#dock\").className,tab:document.querySelector(\"#dock\").dataset.dockKind})"))) from exc
  drag(radar,-290);assert height(radar)>.80,height(radar)
  radar.locator(':scope > .panel-height-grip').press('End')
  page.wait_for_function("document.querySelector('#dock').getBoundingClientRect().height / innerHeight > .84")
