@@ -63,6 +63,11 @@ def instrument_chart(page, alarm_fixture=False, mtf_fixture=False, radar_visual_
     if mtf_fixture:
         helpers += "window.mtfTest={state,pineChartResults,openIndicatorSettings,indicatorSessionActive:()=>!!indicatorSession,openTvAlarmModal};"
     html = source[:index] + helpers + source[index:]
+    # Diagnostic names only, no account data, to explain any legacy full reload.
+    marker_adapter="accountWorkspace.setLiveAdapter({"
+    assert html.count(marker_adapter)==1
+    html=html.replace(marker_adapter,"""(()=>{const install=accountWorkspace.setLiveAdapter.bind(accountWorkspace);accountWorkspace.setLiveAdapter=adapter=>install({...adapter,plan(next,current){const result=adapter.plan(next,current);const keys=[...new Set([...Object.keys(next),...Object.keys(current)])].filter(k=>next[k]!==current[k]);const old=JSON.parse(current[CHART_STATE_STORAGE]||'{}'), newer=JSON.parse(next[CHART_STATE_STORAGE]||'{}');const fields=[...new Set([...Object.keys(old),...Object.keys(newer)])].filter(k=>JSON.stringify(old[k])!==JSON.stringify(newer[k]));console.log('PANEL_SYNC_DIAG plan '+JSON.stringify({keys,fields,ok:!!result,snapshot:!!csSnap,drag:!!drag,draft:!!draft,dialogs:[...document.querySelectorAll('dialog[open]')].map(x=>x.id),active:document.activeElement?.id}));return result;},apply(patch){try{return adapter.apply(patch);}catch(err){console.log('PANEL_SYNC_DIAG apply error '+err.message);throw err;}}});})();
+accountWorkspace.setLiveAdapter({""",1)
     if radar_visual_fixture:
         visual = """window.testRadarVisual=(key,scanning)=>{
           const row=[...document.querySelectorAll('#scBotRows [data-radar-bot]')].find(e=>e.dataset.radarBot===key);
@@ -185,6 +190,8 @@ def cloud_workspace(browser, devices):
     handle, password = "sync_" + secrets.token_hex(5), secrets.token_urlsafe(24)
     desktop = device(browser, 1366, instrument=True)
     desktop.on("dialog", lambda dialog: dialog.accept())
+    desktop.on("console",lambda msg:print(msg.text,flush=True) if msg.text.startswith("PANEL_SYNC_DIAG") else None)
+    desktop.on("pageerror",lambda err:print("PANEL_SYNC_DIAG JS error",err,flush=True))
     desktop.evaluate('''() => {
         const {state,saveState,writeChartPreset,chartPresetKey,capturePreset}=workspaceTest;
         state.favLists=[{id:'fl_cross',name:'ORTAK LİSTE',pairs:['ETHUSDT']}];
@@ -3500,6 +3507,7 @@ def indicator_numeric_editing(browser, devices):
 
 
 def run(browser, devices):
+    cloud_workspace(browser, devices)
     indicator_numeric_editing(browser, devices)
     alarm_profile_durable_restart(browser, devices)
     binance_liquidation_settings(browser, devices)
@@ -3530,7 +3538,6 @@ def run(browser, devices):
     mobile_app_update_preserves_profile(browser, devices)
     mobile_journal_shortcut(browser, devices)
     local_to_cloud(browser)
-    cloud_workspace(browser, devices)
     desktop_bot_view(browser, devices)
     cloud_exit_pilot(browser, devices)
     avwap_price_watch(browser, devices)

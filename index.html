@@ -19256,7 +19256,11 @@ function rememberProfilePanelSize(key,value){
   state.mobilePanelSizes[key]=Math.round(Math.max(20,Math.min(100,value)));
 }
 function saveProfilePanelSize(){
-  saveState();
+  try {
+    const stored=JSON.parse(appStorage.getItem(CHART_STATE_STORAGE)||'null');
+    if(stored&&typeof stored==='object')appStorage.setItem(CHART_STATE_STORAGE,JSON.stringify({...stored,mobilePanelSizes:{...state.mobilePanelSizes}}));
+    else saveState();
+  } catch (_) { saveState(); }
   if(accountWorkspace.active()&&accountWorkspace.flushSettings)void accountWorkspace.flushSettings();
 }
 function mobilePanelHeight(panel, key, fallback) {
