@@ -59,13 +59,20 @@ def check(browser,width):
     clear.click()
     expect(html).to_have_attribute("data-pc-neutral","clear")
     assert html.evaluate("e=>getComputedStyle(e).getPropertyValue('--chart').trim()")=="#f2f2f0"
-    assert html.evaluate("e=>getComputedStyle(e).getPropertyValue('--bg').trim()")=="#343434"
+    assert html.evaluate("e=>getComputedStyle(e).getPropertyValue('--bg').trim()")=="#eff3f1"
     assert html.evaluate("e=>getComputedStyle(e).getPropertyValue('--chart-muted').trim()")=="#545b56"
     page.locator("#chartSetDone").click()
     page.wait_for_function("""() => {
       const c=document.getElementById('cv'),ctx=c.getContext('2d'),p=ctx.getImageData(Math.floor(c.width*.69),Math.floor(c.height*.22),1,1).data;
       return p[0]>225 && p[1]>225 && p[2]>225;
     }""")
+    if width<768:
+        page.locator('#pcMobDrawOpen').click()
+        sheet=page.locator('#pcMobSheet')
+        expect(sheet).to_be_visible()
+        assert sheet.evaluate("""e=>{const c=getComputedStyle(e),p=c.backgroundColor.match(/[0-9.]+/g).map(Number);return p.slice(0,3).every(x=>x>210)&&p[3]>.7&&p[3]<1&&c.backdropFilter.includes('blur')}""")
+        assert sheet.locator('.dm-tile').first.evaluate("""e=>{const c=getComputedStyle(e),p=c.color.match(/[0-9.]+/g).map(Number);return p.slice(0,3).every(x=>x<100)}""")
+        page.locator('#pcMobSheetClose').click()
     page.evaluate("openChartSetModal('themes')")
     black.click()
     expect(html).to_have_attribute("data-pc-neutral","black")

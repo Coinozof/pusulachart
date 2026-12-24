@@ -20,6 +20,21 @@ const stamp = time => new Date(time).toLocaleTimeString('tr-TR',{timeZone:'Europ
 const post = (url, body) => fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),redirect:'manual',signal:AbortSignal.timeout(5000)});
 const chat = m => '🔔 ' + m.title + '\n' + m.body + '\n' + stamp(m.t ?? m.time ?? m.eventTime ?? Date.now()) + ' (TSİ)';
 const channelList = (sub, ch, env) => ({push:!!sub, telegram:!!(ch.tg && env.TELEGRAM_BOT_TOKEN), discord:!!ch.dc});
+// A trusted profile session can enroll a device without sharing the administrator code.
+ // Credentials are validated only by the existing account Worker through a fixed service binding.
+async function verifiedAlarmAccount(env,proof) {
+  if (!env.ACCOUNT_AUTH || typeof proof?.handle!=='string' || !/^[a-z][a-z0-9_]{3,29}$/.test(proof.handle) ||
+      typeof proof?.token!=='string' || !/^[0-9a-f]{64}$/.test(proof.token)) return null;
+  try {
+    const response=await env.ACCOUNT_AUTH.fetch('https://pusula-hesap.coinozof.workers.dev/v1/account',{
+      method:'POST',headers:{'Content-Type':'application/json',Origin:origin,Authorization:'Bearer '+proof.token},
+      body:JSON.stringify({action:'session',handle:proof.handle}),signal:AbortSignal.timeout(8000)});
+    if(!response.ok)return null;
+    const data=await response.json();
+    return data.account?.handle===proof.handle && /^[0-9a-f]{32}$/.test(data.account.id)
+      ? digest('pusula-alarm-account:'+data.account.id).toString('hex') : null;
+  }catch{return null;}
+}
 const configuredAlarmEmail = env => Boolean(env.RESEND_API_KEY && /^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(env.ALARM_EMAIL_FROM || '') && /^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(env.ALARM_EMAIL_TO || ''));
 const spotPriceEndpoints = [
   'https://data-api.binance.vision/api/v3/ticker/price',
@@ -114,29 +129,31 @@ export class AlarmStore {
     }
     const health = [...this.sql.exec("SELECT value FROM settings WHERE id='tick'")][0];
     const feedOnline = Date.now() - Number(health?.value) < 150000;
-    if (path.endsWith('/config') && url.searchParams.get('probe')==='rev-usdm') {
+    if (path.endsWith('/config') && ['rev-spot','rev-usdm'].includes(url.searchParams.get('probe'))) {
       // Fixed, public market probe, no account data and at most one run per five minutes.
-      const cached=[...this.sql.exec("SELECT value FROM settings WHERE id='rev-usdm-health'")][0];
+      const market=url.searchParams.get('probe')==='rev-spot'?'spot':'usdm', symbol=market==='spot'?'BTCUSDT':'BTCUSDT.P', cacheKey='rev-'+market+'-health';
+      const cached=[...this.sql.exec('SELECT value FROM settings WHERE id=?',cacheKey)][0];
       const previous=cached?JSON.parse(cached.value):null;
       if(previous && Date.now()-previous.at<300_000)return ok(previous);
-      this.revProbe ||= (async()=>{
+      this.revProbes ||= {};
+      this.revProbes[market] ||= (async()=>{
         const now=Date.now();
         const result={at:now,version:REV_VERSION,priceAvailable:false,candleCount:0,calculated:false};
-        try{const prices=await readMarketPrices(new Set(['BTCUSDT.P']));result.priceAvailable=prices.has('BTCUSDT.P');}catch{}
+        try{const prices=await readMarketPrices(new Set([symbol]));result.priceAvailable=prices.has(symbol);}catch{}
         try{
-          const candles=await closedCandles('BTCUSDT.P','30d',now,'usdm');
+          const candles=await closedCandles(symbol,'30d',now,market);
           result.candleCount=candles.length;
           result.lastCloseTime=candles.at(-1)?.closeTime||null;
           if(candles.length>=500&&now-result.lastCloseTime<=1800000+60000){
-            const signals=revCzfSignals(candles,{},'30','BTCUSDT.P');result.calculated=signals.length===candles.length;
+            const signals=revCzfSignals(candles,{},'30',symbol);result.calculated=signals.length===candles.length;
           }
         }catch{}
-        this.sql.exec("INSERT OR REPLACE INTO settings VALUES ('rev-usdm-health',?)",JSON.stringify(result));
+        this.sql.exec("INSERT OR REPLACE INTO settings VALUES (?,?)",cacheKey,JSON.stringify(result));
         return result;
-      })().finally(()=>{this.revProbe=null;});
-      return ok(await this.revProbe);
+      })().finally(()=>{delete this.revProbes[market];});
+      return ok(await this.revProbes[market]);
     }
-    if (path.endsWith('/config')) return ok({publicKey:this.keys.publicKey,enrollmentRequired:true,feedOnline,telegram:!!this.env.TELEGRAM_BOT_TOKEN,
+    if (path.endsWith('/config')) return ok({publicKey:this.keys.publicKey,enrollmentRequired:true,accountEnrollment:!!this.env.ACCOUNT_AUTH,feedOnline,telegram:!!this.env.TELEGRAM_BOT_TOKEN,
       sharedAlarms:true,routedAlarms:true,serverIndicatorAlarms:true,serverRevCzfAlarms:REV_VERSION,serverUsdmAlarms:true,serverPriceCloseAlarms:true,deliveryHistory:true,lockScreenTest:true});
     const bearer = req.headers.get('Authorization');
     const token = bearer?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
@@ -161,11 +178,8 @@ export class AlarmStore {
       return ok({detached});
     }
     if (/\/(channels|telegram-link|test|deliver)$/.test(path)) return this.channelAction(path.split('/').pop(), token, id, req);
-    if (!token && (!this.env.DEVICE_ENROLLMENT_KEY || this.env.DEVICE_ENROLLMENT_KEY.length < 32 ||
-      !timingSafeEqual(digest(req.headers.get('X-Pusula-Enrollment') || ''),digest(this.env.DEVICE_ENROLLMENT_KEY))))
-      return fail('Cihaz kayıt kodu geçersiz.',401);
     const old = [...this.sql.exec('SELECT * FROM devices WHERE id=?',id)][0];
-    let rules, sub, deviceKind;
+    let rules, sub, deviceKind, accountProof;
     try {
       const reader = req.body.getReader(), chunks = [];
       let size = 0;
@@ -176,11 +190,17 @@ export class AlarmStore {
         chunks.push(value);
       }
       const input = JSON.parse(Buffer.concat(chunks).toString());
+      accountProof=input.account;
       deviceKind = ['phone','desktop'].includes(input.deviceKind) ? input.deviceKind : null;
       rules = this.shared.excludeLegacy(id,normalizeRules(input.alarms));
       sub = input.subscription ? JSON.stringify(subscription(input.subscription)) : old?.sub || '';
     } catch { return fail('Abonelik veya alarm geçersiz.',400); }
     if (token && !old) return fail('Aboneliği yeniden etkinleştir.',410);
+    const accountKey=accountProof ? await verifiedAlarmAccount(this.env,accountProof) : null;
+    if(accountProof&&!accountKey)return fail('Profil oturumu doğrulanamadı. Yeniden giriş yap.',401);
+    if (!token && !accountKey && (!this.env.DEVICE_ENROLLMENT_KEY || this.env.DEVICE_ENROLLMENT_KEY.length < 32 ||
+      !timingSafeEqual(digest(req.headers.get('X-Pusula-Enrollment') || ''),digest(this.env.DEVICE_ENROLLMENT_KEY))))
+      return fail('Cihaz kayıt kodu geçersiz.',401);
     if (!old && [...this.sql.exec('SELECT count(*) AS n FROM devices')][0].n >= 50) return fail('Cihaz sınırı doldu.',429);
     const issued = token || randomBytes(32).toString('hex');
     const previous = JSON.parse(old?.state || '{}'), state = {};
@@ -190,9 +210,26 @@ export class AlarmStore {
     const ch=JSON.parse(old?.ch || '{}');
     const kindChanged=Boolean(deviceKind && ch.deviceKind!==deviceKind);
     if (kindChanged) ch.deviceKind=deviceKind;
-    if (!old || old.sub !== sub || old.rules !== serialized || kindChanged)
-      this.sql.exec('INSERT OR REPLACE INTO devices (id,sub,rules,state,ch) VALUES(?,?,?,?,?)',deviceId,sub,serialized,JSON.stringify(state),JSON.stringify(ch));
-    return ok({token:issued,count:rules.length,feedOnline,channels:this.deviceChannels({id:deviceId,sub},ch),completed:rules.filter(r => r.trigger === 'once' && state[r.id].last).map(r => r.id)});
+    // Validate membership before persisting any device; never merge unrelated legacy groups.
+    let accountGroup=null;
+    if(accountKey) {
+      const existingGroup=this.shared.group(deviceId), mapped=this.shared.one('SELECT group_id FROM alarm_account_groups WHERE account_key=?',accountKey)?.group_id;
+      const owner=existingGroup&&this.shared.one('SELECT account_key FROM alarm_account_groups WHERE group_id=?',existingGroup)?.account_key;
+      if(owner&&owner!==accountKey || existingGroup&&mapped&&existingGroup!==mapped)
+        return fail('Bu cihaz farklı bir alarm grubuna bağlı. Alarm Merkezi’nde mevcut bağlantıyı kontrol et.',409);
+      accountGroup=mapped||existingGroup||randomBytes(16).toString('hex');
+      if(!existingGroup&&this.shared.members(accountGroup).length>=8)return fail('Profilde en fazla 8 alarm cihazı bağlanabilir.',409);
+    }
+    this.shared.storage.transactionSync(()=>{
+      if (!old || old.sub !== sub || old.rules !== serialized || kindChanged)
+        this.sql.exec('INSERT OR REPLACE INTO devices (id,sub,rules,state,ch) VALUES(?,?,?,?,?)',deviceId,sub,serialized,JSON.stringify(state),JSON.stringify(ch));
+      if(accountGroup) {
+        this.sql.exec('INSERT OR IGNORE INTO alarm_account_groups VALUES(?,?)',accountKey,accountGroup);
+        this.sql.exec('INSERT OR IGNORE INTO alarm_members VALUES(?,?)',deviceId,accountGroup);
+        this.shared.removeLegacy(deviceId);
+      }
+    });
+    return ok({token:issued,count:rules.length,feedOnline,accountLinked:!!accountGroup,group:this.shared.group(deviceId)||null,channels:this.deviceChannels({id:deviceId,sub},ch),completed:rules.filter(r => r.trigger === 'once' && state[r.id].last).map(r => r.id)});
   }
   kinds(sub, ch) { return [sub && 'push', ch.tg && this.env.TELEGRAM_BOT_TOKEN && 'tg', ch.dc && 'dc'].filter(Boolean); }
   send(kind, sub, ch, m) {

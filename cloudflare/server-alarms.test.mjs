@@ -176,3 +176,49 @@ test('REV-CZF USD-M confirmed label reaches a paired phone with no page computin
     const before=sent.length;await worker.scheduled({scheduledTime:close});assert.equal(sent.length,before);
   }finally{await mf.dispose();}
 });
+
+test('profile enrollment validates session, links phone and desktop, preserves isolated accounts and sends server alarm',async()=>{
+  const accountA={handle:'test_alpha',token:'a'.repeat(64)},accountB={handle:'test_beta',token:'b'.repeat(64)};
+  const proofId={'test_alpha':'1'.repeat(32),'test_beta':'2'.repeat(32)}, sent=[];
+  const minute=60_000,close=Math.ceil(Date.now()/minute)*minute+3*minute;
+  const mf=new Miniflare({modules:true,scriptPath:'dist/worker.js',compatibilityDate:'2026-03-01',compatibilityFlags:['nodejs_compat'],
+    durableObjects:{ALARMS:{className:'AlarmStore',useSQLite:true}},serviceBindings:{ACCOUNT_AUTH:async req=>{
+      const data=await req.json(),proof=data.handle===accountA.handle?accountA:data.handle===accountB.handle?accountB:null;
+      assert.equal(req.headers.get('Origin'),'https://coinozof.github.io');assert.equal(data.action,'session');
+      return proof&&req.headers.get('Authorization')==='Bearer '+proof.token?Response.json({account:{handle:data.handle,id:proofId[data.handle]}}):Response.json({error:'expired'},{status:401});
+    }},outboundService:async req=>{
+      const url=new URL(req.url);
+      if(url.pathname==='/api/v3/klines'){
+        const edge=Math.floor((Number(url.searchParams.get('endTime'))+1)/minute)*minute;
+        return Response.json(Array.from({length:20},(_,i)=>{const t=edge-(20-i)*minute,px=t+minute>=close?130:80;return [t,px,px,px,px,5,t+minute-1]}));
+      }
+      if(url.hostname==='fcm.googleapis.com'){assert.equal(req.headers.get('Content-Encoding'),'aes128gcm');sent.push(url.pathname);return new Response(null,{status:201});}
+      throw Error('Unexpected host '+url.hostname);
+    }});
+  try{
+    const {origin}=await mf.ready,worker=await mf.getWorker();
+    const post=async(action,body={},token=null,status=200)=>{
+      const r=await fetch(origin+'/api/alert-push/'+action,{method:'POST',headers:{Origin:'https://coinozof.github.io','Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)});const data=await r.json();assert.equal(r.status,status,JSON.stringify(data));return data;
+    };
+    const config=await (await fetch(origin+'/api/alert-push/config')).json();assert.equal(config.accountEnrollment,true);
+    await post('sync',{alarms:[],account:{...accountA,token:'c'.repeat(64)},deviceKind:'desktop'},null,401);
+    const desktop=await post('sync',{alarms:[],account:accountA,deviceKind:'desktop'});
+    assert.ok(desktop.accountLinked&&desktop.group);assert.equal(desktop.channels.push,false);
+    const ecdh=createECDH('prime256v1'),subscription={endpoint:'https://fcm.googleapis.com/fcm/send/profile-phone',keys:{p256dh:ecdh.generateKeys().toString('base64url'),auth:randomBytes(16).toString('base64url')}};
+    const phone=await post('sync',{alarms:[],account:accountA,deviceKind:'phone',subscription});
+    assert.equal(phone.group,desktop.group);assert.ok(phone.channels.phone);
+    const oth=await post('sync',{alarms:[],account:accountB,deviceKind:'desktop'});assert.notEqual(oth.group,desktop.group);
+    await post('sync',{alarms:[],account:accountB,deviceKind:'desktop'},desktop.token,409);
+    const rule={id:'al_profile_watch',symbol:'BTCUSDT',kind:'indicator',exchange:'BINANCE',market:'spot',tf:'1d',op:'crossing_up',study:{id:'price-close',version:1,input:{}},level:100,trigger:'bar_close',status:'active',channels:['phone'],expires:0};
+    const saved=await post('shared-save',{group:desktop.group,changes:[{id:rule.id,rev:0,rule}]},desktop.token);
+    assert.equal(saved.alarms.length,1);assert.equal((await post('shared-list',{},phone.token)).alarms[0].id,rule.id);
+    assert.equal((await post('shared-list',{},oth.token)).alarms.length,0);
+    await worker.scheduled({scheduledTime:close-60000});await worker.scheduled({scheduledTime:close});
+    assert.deepEqual(sent,['/fcm/send/profile-phone']);
+    // Removing delivery devices does not erase profile alarms.
+    await post('remove',{},desktop.token);await post('remove',{},phone.token);
+    const relink=await post('sync',{alarms:[],account:accountA,deviceKind:'desktop'});
+    assert.equal(relink.group,desktop.group);
+    assert.equal((await post('shared-list',{},relink.token)).alarms.length,1);
+  }finally{await mf.dispose();}
+});

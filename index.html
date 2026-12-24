@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612241235">
+<meta name="pusula-release" content="202612241320">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -635,7 +635,13 @@ td{padding:4.5px 7px;border-bottom:1px solid var(--line)}
 .tva-trig-btn.on{border-color:var(--blue);background:rgba(90,162,255,.14)}
 .tva-trig-btn.on b{color:var(--pc-ui-blue-text,var(--blue))}
 .tva-field{display:flex;flex-direction:column;gap:4px}
-#tvaServerRsi[hidden]{display:none}
+#tvaServerRsi[hidden],#tvaServerRsi [hidden],#tvaServerSetup[hidden],#tvaSaveFeedback[hidden],#alarmSavedFeedback[hidden]{display:none!important}
+#tvaSaveFeedback{padding:8px 12px;border-top:1px solid var(--line);color:var(--fg);white-space:normal;overflow-wrap:anywhere;font-size:12px}
+#tvaSaveFeedback[data-error=true]{border-left:3px solid var(--down)}
+#tvaServerSetup{margin-top:6px;display:flex;flex-direction:column;gap:5px}
+#tvaServerSetup button{min-height:36px;white-space:normal}
+#alarmSavedFeedback{padding:8px 12px;overflow-wrap:anywhere;color:var(--fg);font-size:12px;background:var(--panel2);border:1px solid var(--line);border-radius:8px}
+#alarmSavedFeedback[data-floating=true]{pointer-events:none;position:fixed;z-index:1100;top:calc(env(safe-area-inset-top,0px) + 44px);left:12px;right:12px;max-width:500px;margin:auto;box-shadow:0 8px 24px #0003}
 .tva-field > label{font-size:11px;font-weight:600;color:var(--muted)}
 .tva-template{padding:7px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);display:flex;flex-direction:column;gap:5px}
 #tvAlarmModal .modal{width:min(426px,94vw);border-radius:14px;overflow:hidden}
@@ -6058,9 +6064,11 @@ html[data-pc-neutral] {
   --pc-glass-control:var(--neutral-control);
 }
 html[data-pc-neutral="clear"] {
-  --neutral-chrome:#35353530;--neutral-surface:#34343455;
-  --neutral-card:#ffffff0a;--neutral-control:#ffffff13;
-  --neutral-ink-surface:#343434;
+  --neutral-ink:#26312f;--neutral-muted:#4b5954;--neutral-edge:#41564f38;--neutral-active:#277b5e1c;
+  --neutral-chrome:rgba(244,247,246,.72);--neutral-surface:rgba(244,247,246,.82);
+  --neutral-card:rgba(255,255,255,.64);--neutral-control:rgba(251,253,252,.77);
+  --neutral-ink-surface:#eff3f1;
+  --pc-glass-depth:0 12px 28px #152e251e,inset 0 1px #ffffffa0;
 }
 html[data-pc-neutral="black"] {
   --neutral-chrome:#000;--neutral-surface:#000;
@@ -6101,6 +6109,7 @@ html[data-pc-neutral] #dock #scanAlarmCreateBtn {
 html[data-pc-neutral] #scanProWrap :is(.radar-round.radar-gear,.radar-bot-head .radar-bot-kur),
 html[data-pc-neutral] #dock #scanAlarmCreateBtn {color:var(--pc-ui-accent-text,var(--accent))}
 .pc-neutral-swatch{background:linear-gradient(135deg,#222 0 50%,#393939 50% 100%)}
+ .pc-neutral-swatch.is-clear{background:linear-gradient(135deg,#edf2ef 0%,#ffffff 52%,#d9e3de 100%);border:1px solid #b7c5bf}
 .pc-neutral-swatch:not(.is-clear){background:#000}
 /* A swatch is a preview of a color, not a themed control surface. */
 #settingsColorPalette button.color-choice[data-value] {
@@ -6179,7 +6188,7 @@ html[data-pc-neutral="frost"] #chartSetModal #chartSetTabs button:is(.active,.on
 .pc-neutral-swatch.is-frost{background:linear-gradient(150deg,#b0b0b0,#6d6d6d 43%,#303030 70%,#565656);border:1px solid #ffffff70}
 
 @media(prefers-reduced-transparency:reduce) {
- html[data-pc-neutral="clear"] {--neutral-chrome:#141414;--neutral-surface:#181818;--neutral-card:#1c1c1c;--neutral-control:#232323} html[data-pc-neutral="clear"] :is(header.top,#drawTools,#workspaceRail,#mobDock,#rightPanel,.pop,.modal,dialog,#wlDD,#wlRankInfo,#wlDeletePopup){backdrop-filter:none;-webkit-backdrop-filter:none}
+ html[data-pc-neutral="clear"] {--neutral-chrome:#eff3f1;--neutral-surface:#f4f7f6;--neutral-card:#ffffff;--neutral-control:#edf2ef} html[data-pc-neutral="clear"] :is(header.top,#drawTools,#workspaceRail,#mobDock,#rightPanel,.pop,.modal,dialog,#wlDD,#wlRankInfo,#wlDeletePopup){backdrop-filter:none;-webkit-backdrop-filter:none}
 }
 /* The chart and its toolbar share a grid edge, including during a panel drag. */
 .corner-actions,#sideToggle,#wlMarkets,.wl-menu-tools{display:none}
@@ -7037,7 +7046,29 @@ html[data-pc-liquid] :is(dialog,.modal,.pop,.ctx-menu,.draw-flyout,.alert-pop,.i
 }
 
 /* Retain neutral glass's flat smoke and pure-black card finish. */
-html[data-pc-neutral="clear"] :is(#wlDD,#wlRankInfo,#wlDeletePopup,dialog,.modal,.pop,.ctx-menu,.draw-flyout,.alert-pop) {background:rgba(var(--pc-ui-panel-rgb,52,52,52),.94)!important}
+/* Tam Şeffaf: light frosted material, not a flat dark/gray fill.
+   Blur only the opened surface, never the chart canvas. A custom outer tint still applies. */
+html[data-pc-neutral="clear"] :is(#wlDD,#wlRankInfo,#wlDeletePopup,dialog,.modal,.pop,.ctx-menu,.draw-flyout,.alert-pop,.indicator-style-popover,#pcMobSheet,#pcMobToolsStack,#pcMobFavTfStack,#pcMobNewsStack,#pcMobMktFilterPop,#rightPanel,#dock .dockbody,.ict-chart-card) {
+ background:var(--neutral-surface)!important;color:var(--pc-ui-fg)!important;border-color:var(--neutral-edge)!important;
+ backdrop-filter:blur(17px) saturate(1.04);-webkit-backdrop-filter:blur(17px) saturate(1.04);
+}
+html[data-pc-neutral="clear"] :is(header.top,#drawTools,#workspaceRail,#mobDock,#pcMobChartBar,#pcMobHomeNav) {
+ background:var(--neutral-chrome)!important;color:var(--pc-ui-fg)!important;
+ backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+}
+html[data-pc-neutral="clear"] #pcMobSheetBackdrop {background:rgba(232,239,236,.14)}
+html[data-pc-neutral="clear"] :is(.mobile-bottom-sheet,dialog)::backdrop {background:rgba(230,239,235,.19)}
+html[data-pc-neutral="clear"] #pcMobSheet :is(.dm-tile,.dm-tab,.ms-tab,.ms-tile,button):not(.on,.active,[aria-pressed=true],[aria-selected=true],.solid) {
+ background:var(--neutral-control)!important;color:var(--pc-ui-fg)!important;border-color:var(--neutral-edge)!important;
+}
+html[data-pc-neutral="clear"] #pcMobSheet :is(.dm-tab,.ms-tab,.dm-tile,.ms-tile):is(.on,.active,[aria-pressed=true],[aria-selected=true]) {
+ background:color-mix(in srgb,var(--neutral-control),var(--pc-ui-accent) 15%)!important;color:var(--pc-ui-accent-text)!important;border-color:var(--pc-ui-accent)!important;
+}
+@media(prefers-reduced-transparency:reduce) {
+ html[data-pc-neutral="clear"] :is(#pcMobSheet,.modal,dialog,.pop,.draw-flyout,#wlDD,#rightPanel,#dock .dockbody,header.top,#mobDock) {
+ backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+ }
+}
 html[data-pc-neutral="black"] #scanProWrap .radar-bot[data-radar-bot] {background:var(--neutral-card,#090909)!important}
 html[data-pc-menu-design]:not([data-pc-liquid]):not([data-pc-finish]) :is(dialog,.modal,.pop,.ctx-menu,.draw-flyout,.alert-pop,.indicator-style-popover,#pcMobSheet,#rightPanel,#dock .dockbody) {
  background:var(--pc-ui-panel-material);color:var(--pc-ui-fg);
@@ -9132,6 +9163,12 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
           <small id="tvaServerWatchInfo" class="note" hidden></small>
         </div>
         <p id="tvaFrameStatus" class="note" role="status"></p>
+        <div id="tvaServerSetup" hidden>
+          <label id="tvaEnrollmentLabel" for="tvaEnrollmentCode" hidden>Cihaz kayıt kodu (profil oturumu yoksa)</label>
+          <input id="tvaEnrollmentCode" class="inp" type="password" autocomplete="new-password" hidden>
+          <button id="tvaServerConnect" type="button" class="btn line">Telefon bildirimini bağla</button>
+          <small id="tvaServerSetupStatus" class="note" role="status"></small>
+        </div>
         <div id="tvaChanRow" class="tva-field hidden">
           <label>Kanal Sınırları (Üst / Alt)</label>
           <div class="row" style="gap:6px;flex-wrap:nowrap">
@@ -9261,6 +9298,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         </div>
       </div>
     </div>
+    <p id="tvaSaveFeedback" role="alert" hidden></p>
     <div class="modal-ftr">
       <button id="tvaTestFireBtn" class="btn line" style="font-size:11px;color:var(--warn)!important">🔔 Önizle</button>
       <div class="row" style="gap:6px">
@@ -20936,12 +20974,12 @@ for (const [kind,label] of [['smoke','Koyu Cam'],['clear','Şeffaf Cam']]) {
   }
 }
 for(const [kind,glass,name,base] of [
-  ['clear','clear','Tam Şeffaf',{bg:'#343434',surface:'#343434',muted:'#424242',border:'#595959',chart:'#f2f2f0',chartText:'#232624',chartMuted:'#545b56',chartUp:'#087654',chartDown:'#b23853',chartLine:'#a5aca7'}],
+  ['clear','clear','Tam Şeffaf',{bg:'#eff3f1',surface:'#f4f7f6',muted:'#e5ebe8',border:'#b7c5bf',chart:'#f2f2f0',chartText:'#232624',chartMuted:'#545b56',chartUp:'#087654',chartDown:'#b23853',chartLine:'#a5aca7'}],
   ['black','smoke','Tam Siyah',{bg:'#000000',surface:'#000000',muted:'#101010',border:'#303030',chart:'#000000'}],
   ['frost','clear','Liquid Glass',{bg:'#272727',surface:'#333333',muted:'#454545',border:'#696969',chart:'#292929',chartText:'#f2f2f2',chartMuted:'#b8b8b8'}],
-]) THEMES.push({id:'glass-neutral-'+kind,glass,neutral:kind,tone:'dark',name,p:{
-  ...base,text:'#F3F3F3',textMuted:'#B6B6B6',accent:kind==='frost'?'#E0E0E0':'#A6E3B8',info:'#D5E6F5',up:'#71E5AF',down:'#FF9BAE',
-  warning:'#FFD893',grid:kind==='clear'?'#303b321c':'#ffffff0d',selection:'#ffffff17'
+]) THEMES.push({id:'glass-neutral-'+kind,glass,neutral:kind,tone:kind==='clear'?'light':'dark',name,p:{
+  ...base,text:kind==='clear'?'#26312f':'#F3F3F3',textMuted:kind==='clear'?'#4b5954':'#B6B6B6',accent:kind==='clear'?'#23724f':kind==='frost'?'#E0E0E0':'#A6E3B8',info:kind==='clear'?'#375e79':'#D5E6F5',up:kind==='clear'?'#087654':'#71E5AF',down:kind==='clear'?'#b23853':'#FF9BAE',
+  warning:kind==='clear'?'#89510d':'#FFD893',grid:kind==='clear'?'#303b321c':'#ffffff0d',selection:kind==='clear'?'#277b5e1c':'#ffffff17'
 }});
 // Separate presets: existing themes and saved profiles retain their IDs.
 THEMES.push(
@@ -31392,6 +31430,22 @@ function selectAlarmCenterTab(tab) {
   if (tab==='history') { clearAlUnread(); renderAlarmHistory(); void syncBackgroundAlarmHistory(); }
 }
 
+function alarmSaveFeedback(message='',error=true) {
+  const node=$('#tvaSaveFeedback');
+  node.hidden=!message;node.textContent=message;node.dataset.error=String(error);
+  if(message&&error)node.scrollIntoView({block:'nearest'});
+}
+let alarmSavedFeedbackTimer;
+function showSavedAlarm(message) {
+  closeAlarmEditor();
+  let node=$('#alarmSavedFeedback');
+  if(!node){node=document.createElement('p');node.id='alarmSavedFeedback';node.setAttribute('role','status');}
+  const inCenter=alarmCenter.open;
+  (inCenter?alarmCenter.querySelector('.alarm-center-shell'):document.body).prepend(node);
+  node.dataset.floating=String(!inCenter);node.hidden=false;node.textContent=message;renderAlarms();
+  clearTimeout(alarmSavedFeedbackTimer);
+  if(!inCenter)alarmSavedFeedbackTimer=setTimeout(()=>{node.hidden=true;},10000);
+}
 function openAlarmCenter(tab=activeAlarmCenterTab, toggle=false) {
   if (!alarmEditor.classList.contains('hidden')) return;
   if (alarmCenter.open && toggle) { alarmCenter.close(); return; }
@@ -31805,7 +31859,7 @@ function updateAlarmFrameStatus() {
   if (src==='server:rsi') toggle.checked=true;
   if (!available) toggle.checked=false;
   if (available && !price && !rev && editor.dataset.source!==src && src!=='server:rsi') $('#tvaServerLength').value=serverRsiInput(src);
-  if(available && (price||rev) && !editAlarmId && pushToken && pushChannels.push && editor.dataset.source!==src) toggle.checked=true;
+  if(available && (price||rev) && !editAlarmId && (pushToken || alarmAccountProof()) && editor.dataset.source!==src) toggle.checked=true;
   editor.dataset.source=src;
   $('#tvaServerLength').disabled=!toggle.checked;
   $('#tvaServerLength').hidden=$('#tvaServerLengthLabel').hidden=price||Boolean(rev);
@@ -31826,9 +31880,18 @@ function updateAlarmFrameStatus() {
   $('#tvaFrameStatus').textContent=!available || !toggle.checked
     ? (price||isRevSignalAlarm(src)?'Arka plan için sunucu desteği ve bildirim bağlantısı gerekli; aksi halde açık uygulamada izlenir.':'Gösterge hesaplaması PusulaChart açıkken izlenir.')
     : !ready ? 'Alarm sunucusu bu kuralı desteklemiyor.'
-    : !pushToken ? 'Önce Alarm Merkezi’nde arka plan bildirimini aç.'
-    : (symbol?.src==='bnf'?'Binance USDⓈ-M · ':'Binance Spot · ')+(rev?'REV-CZF kapanmış mum alarmı':price?'Fiyat alarmı (sunucu örneklemesi)':'RSI kapanmış mum alarmı')+' · telefon kapalıyken sunucuda izlenir.';
+    : !pushToken ? 'Oluştur ile profil bağlantısı kurulur; telefon bildirimi için aşağıdaki bağlantıyı etkinleştir.'
+    : !pushChannels.phone ? 'Sunucu alarmı kurulabilir; telefon bildirimi henüz bağlı değil.'
+    : (symbol?.src==='bnf'?'Binance USDⓈ-M · ':'Binance Spot · ')+(rev?'REV-CZF kapanmış mum alarmı':price?'Fiyat alarmı (sunucu örneklemesi)':'RSI kapanmış mum alarmı')+' · uygulama kapalıyken sunucuda izlenir.';
+  const setup=$('#tvaServerSetup'),needs=available&&toggle.checked&&(!pushToken||!pushChannels.phone);
+  setup.hidden=!needs;
+  $('#tvaEnrollmentCode').hidden=$('#tvaEnrollmentLabel').hidden=!needs||!!pushToken||!!alarmAccountProof()||!pushConfig?.enrollmentRequired;
+  $('#tvaServerConnect').textContent=alarmDeviceKind()==='phone'?'Telefon bildirimini bağla':'Profil / bildirim bağlantısını kur';
+  $('#tvaServerSetupStatus').textContent=needs&&!pushAvailable&&alarmDeviceKind()==='phone'
+    ? 'iPhone’da Safari → Paylaş → Ana Ekrana Ekle; ana ekrandan açıp bildirim izni ver. Profil alarmı yine kaydedilebilir.'
+    : needs&&!pushToken&&!alarmAccountProof()?'Bulut profiline giriş yap veya cihaz kayıt kodunu gir.':'';
 }
+
 $('#tvaServerWatch').onchange=updateAlarmFrameStatus;
 $('#tvaTfSel').addEventListener('change',updateAlarmFrameStatus);
 $('#tvaServerEnabled').onchange = () => {
@@ -32036,7 +32099,7 @@ function setAlarmRoutes(notify) {
 function renderTvaChannelStatus() {
   if (typeof pushChannels === 'undefined') return;
   const current = alarmDeviceKind(), local = typeof Notification!=='undefined' && Notification.permission==='granted';
-  const linked = {phone:pushChannels.phone || current==='phone' && local,desktop:pushChannels.desktop || current==='desktop' && local,
+  const linked = {phone:pushChannels.phone || current==='phone' && pushChannels.push,desktop:pushChannels.desktop || current==='desktop' && pushChannels.push,
     telegram:pushChannels.telegram,email:pushChannels.email,discord:pushChannels.discord,hook:!!validAlarmWebhook($('#tvaHookUrl').value)};
   for (const line of $$('#tvaPane-notify [data-alarm-channel]')) {
     const key = line.dataset.alarmChannel;
@@ -32057,7 +32120,7 @@ function connectTvaChannel(channel) {
     return;
   }
   if ((channel==='phone' || channel==='desktop') && channel===alarmDeviceKind() && typeof Notification!=='undefined' && Notification.permission==='default') {
-    void requestAlarmPermission().then(renderTvaChannelStatus);
+    void connectAlarmDevice({enableNative:true,code:$('#tvaEnrollmentCode').value.trim()}).then(renderTvaChannelStatus).catch(e=>alarmSaveFeedback(e.message));
     return;
   }
   const settings = $('#tvaConnectionHelp');
@@ -32241,6 +32304,7 @@ function openTvAlarmModal(preset = {}) {
 
   $('#tvaModalTitle').textContent = existing ? '⏰ Alarmı Düzenle' : `⏰ Alarm Oluştur · ${symKey}`;
   $('#tvaSaveBtn').textContent = existing ? 'Kaydet' : 'Oluştur';
+  alarmSaveFeedback();
   $('#tvaSymIn').value = symKey;
   $('#tvaServerRsi').dataset.source='';
   $('#tvaServerEnabled').checked=!!(existing?.serverStudy||existing?.sharedGroup);
@@ -32527,8 +32591,9 @@ window.pcOpenRadarRowAlarmModal = function(sym, alarmName, radarAlarmId, aiEval,
 };
 
 $('#tvaSaveBtn').onclick = async () => {
+  alarmSaveFeedback();
   const symbol = resolveSym($('#tvaSymIn').value.trim()) || { s: $('#tvaSymIn').value.trim().toUpperCase(), d: 4 };
-  if (!symbol || !symbol.s) {toast('Geçerli bir parite seç.');return;}
+  if (!symbol || !symbol.s) {alarmSaveFeedback('Geçerli bir parite seç.');return;}
   const sym = symbol.s;
   const isAiMode = Boolean($('#tvaAiModeBtn')?.classList.contains('on'));
   const srcV = $('#tvaSrcSel').value || (isAiMode ? 'ai:radar' : '');
@@ -32537,10 +32602,10 @@ $('#tvaSaveBtn').onclick = async () => {
   const isMove = !isAiMode && !isPineEventSrc(srcV) && !srcV.startsWith('drawing:') && String(op).startsWith('moving_');
   const val1 = isChan ? parseFloat($('#tvaChanUp').value) : parseFloat($('#tvaVal1').value);
   const val2 = isChan ? parseFloat($('#tvaChanLo').value) : val1;
-  if (!isAiMode && (!srcV || (isChan && !Number.isFinite(val2)))) {toast('Geçerli bir koşul ve değer seç.');return;}
+  if (!isAiMode && (!srcV || (isChan && !Number.isFinite(val2)))) {alarmSaveFeedback('Geçerli bir koşul ve değer seç.');return;}
   const hookUrl=validAlarmWebhook($('#tvaHookUrl').value.trim());
-  if ($('#tvaNotifHook').checked && !hookUrl) {toast('Geçerli bir HTTPS webhook adresi gir.');return;}
-  if (!isAiMode && !isPineEventSrc(srcV) && !srcV.startsWith('drawing:') && !isMove && $('#tvaTargetMode').value === 'value' && !isFinite(val1)) { toast('Lütfen geçerli bir hedef değer girin.'); return; }
+  if ($('#tvaNotifHook').checked && !hookUrl) {alarmSaveFeedback('Geçerli bir HTTPS webhook adresi gir.');return;}
+  if (!isAiMode && !isPineEventSrc(srcV) && !srcV.startsWith('drawing:') && !isMove && $('#tvaTargetMode').value === 'value' && !isFinite(val1)) { alarmSaveFeedback('Lütfen geçerli bir hedef değer girin.'); return; }
   const trigBtn = $('#tvaTrigGrid .tva-trig-btn.on');
   const srcOpt = $('#tvaSrcSel').selectedOptions[0], tgtOpt = $('#tvaTargetSer').selectedOptions[0];
   const alarmTitle = $('#tvaNameIn').value.trim() || (isAiMode ? `${tvaAiRadarCtx?.alarmName || 'AI Radar'} · ${sym}` : `${sym} · ${TVA_OPS[op]}`);
@@ -32587,20 +32652,28 @@ $('#tvaSaveBtn').onclick = async () => {
     const price=srcV==='price',rev=serverRevInput(srcV);
     const length=Number($('#tvaServerLength').value);
     const supported=rev?pushConfig?.serverRevCzfAlarms===revServerVersion:price?pushConfig?.serverPriceCloseAlarms:pushConfig?.serverIndicatorAlarms;
-    if (!supported || !pushToken || (!sharedGroup && !pushConfig?.serverPriceCloseAlarms)) {toast($('#tvaFrameStatus').textContent);return;}
-    const channels=obj.notify.routes ?? previous?.serverChannels ?? (obj.notify.desktop ? ['push'] : []);
+    if (!supported) {alarmSaveFeedback('Bu alarm için sunucu desteği henüz hazır değil.');return;}
+    if (!pushToken || alarmAccountProof()&&!alarmProfileLinked || (alarmDeviceKind()==='phone'&&pushAvailable&&!pushChannels.push)) {
+      const button=$('#tvaSaveBtn');button.disabled=true;
+      alarmSaveFeedback('Profil ve bildirim bağlantısı hazırlanıyor…',false);
+      try { await connectAlarmDevice({enableNative:alarmDeviceKind()==='phone',code:$('#tvaEnrollmentCode').value.trim()}); }
+      catch(error){alarmSaveFeedback(error.message);return;}
+      finally{button.disabled=false;}
+    }
+    if(!pushToken){alarmSaveFeedback('Önce profil veya cihaz bağlantısını kur.');return;}
+    const channels=obj.notify.routes ?? previous?.serverChannels ?? ['phone','desktop'];
     const validThreshold=Number.isFinite(val1) && (price ? val1>0 : val1>=0 && val1<=100);
     const validTrigger=price?['once','every','minute','bar_close'].includes(obj.trigger):['once','bar_close'].includes(obj.trigger);
     if ((!price&&!rev && (!Number.isInteger(length) || length<1 || length>200)) || obj.notify.hook ||
         !validTrigger || (!rev && (!backgroundOperators.has(op)||obj.targetMode!=='value'||!validThreshold)) ||
         !serverMarketSupported(symbol) || (rev&&!revServerFrames.has(obj.tf)) || obj.tf==='1A') {
-      toast(rev?'REV-CZF sunucuda mum kapanışında veya tek seferlik izlenir. Desteklenen zaman dilimini seç.'
+      alarmSaveFeedback(rev?'REV-CZF sunucuda mum kapanışında veya tek seferlik izlenir. Desteklenen zaman dilimini seç.'
         :price?'Sunucu fiyat alarmı için pozitif sabit eşik ve desteklenen sıklığı seç.'
         :'Sunucu RSI için 1–200 uzunluk, 0–100 arası sabit eşik ve mum kapanışı veya tek sefer seç.');return;
     }
-    if(!channels.length){toast('Arka plan alarmı için Telefon veya Masaüstü bildirim kanalını seç.');return;}
+    if(!channels.length){alarmSaveFeedback('Arka plan alarmı için Telefon veya Masaüstü bildirim kanalını seç.');return;}
     if (previous?.sharedGroup && previous.sharedRev!==sharedEditorRevision) {
-      toast('Bu alarm başka bir cihazda değişti. Ayarları yeniden aç.');return;
+      alarmSaveFeedback('Bu alarm başka bir cihazda değişti. Ayarları yeniden aç.');return;
     }
     obj.serverMarket=symbol.src==='bnf'?'usdm':'spot';
     if(rev) obj.serverStudy={id:'rev-czf',version:revServerVersion,input:previous?.serverStudy?.id==='rev-czf'&&srcV.includes('lib@p_czf_liq_next')?{...previous.serverStudy.input,direction:rev.direction}:rev};
@@ -32609,8 +32682,8 @@ $('#tvaSaveBtn').onclick = async () => {
     obj.serverChannels=channels;
     const isBatch=price && !previous && Boolean($('#tvaServerWatch').value);
     const targets=isBatch?serverWatchlistSymbols():[sym];
-    if (!targets.length) {toast('Bu listede Binance Spot paritesi yok.');return;}
-    if (targets.length>60) {toast('Bir defada en fazla 60 ortak alarm kaydedilebilir.');return;}
+    if (!targets.length) {alarmSaveFeedback('Bu listede Binance Spot paritesi yok.');return;}
+    if (targets.length>60) {alarmSaveFeedback('Bir defada en fazla 60 ortak alarm kaydedilebilir.');return;}
     const changes=targets.map(symbol=>{
       const id=isBatch?newAlarmId():obj.id;
       const name=isBatch?(obj.name.startsWith(sym+' · ') ? symbol+obj.name.slice(sym.length) : obj.name+' · '+symbol):obj.name;
@@ -32618,27 +32691,29 @@ $('#tvaSaveBtn').onclick = async () => {
     });
     const button=$('#tvaSaveBtn');
     button.disabled=true;
+    alarmSaveFeedback('Alarm sunucuya kaydediliyor…',false);
     try {
-      await saveSharedAlarmDraft(changes);
+      const saved=await saveSharedAlarmDraft(changes);
+      if(!saved)throw Error('Alarm kaydı bekliyor; sunucu onayı alınmadı.');
       if (previous && !previous.sharedGroup) {
         state.alarms=state.alarms.filter(item=>item.id!==previous.id || item.sharedGroup);
         saveState();
       }
-      closeAlarmEditor();
-      toast(isBatch?targets.length+' alarm sunucuya kaydedildi.':'Alarm sunucuya kaydedildi.');
-    } catch(error) {toast(error.message);}
+      const status=isBatch?targets.length+' alarm sunucuya kaydedildi.':'Alarm sunucuya kaydedildi.';
+      showSavedAlarm(status+(channels.includes('phone')&&!pushChannels.phone?' Telefon bildirimi henüz bağlı değil; Alarm Merkezi → Ayarlar’dan etkinleştir.':''));
+    } catch(error) {alarmSaveFeedback(error.message);}
     finally {button.disabled=false;}
     return;
   }
   if (previous?.sharedGroup && (obj.notify.routes || obj.indicatorMonitor || previous.serverStudy)) {
-    toast('Bu ortak fiyat alarmı için cihaz bildirimleri Alarm Merkezi üzerinden yönetilir.'); return;
+    alarmSaveFeedback('Bu ortak fiyat alarmı için cihaz bildirimleri Alarm Merkezi üzerinden yönetilir.'); return;
   }
   const isShared = editAlarmId
     ? state.alarms.some(item=>item.id===editAlarmId && item.sharedGroup)
     : Boolean(sharedGroup && toSharedRule(obj));
   if (editAlarmId && sharedEditorRevision!==null &&
       state.alarms.find(item=>item.id===editAlarmId)?.sharedRev!==sharedEditorRevision) {
-    toast('Bu alarm başka bir cihazda değişti. Ayarları yeniden aç.');
+    alarmSaveFeedback('Bu alarm başka bir cihazda değişti. Ayarları yeniden aç.');
     return;
   }
   if (!commitTvAlarm(obj,editAlarmId,true)) return;
@@ -32646,12 +32721,11 @@ $('#tvaSaveBtn').onclick = async () => {
     window.pcOnAiAlarmSaved(obj, tvaAiRadarCtx);
   }
   if (obj.indicatorMonitor || localPineAlarm(obj)||priceCloseMonitor(obj)) void pollIndicatorAlarms();
-  closeAlarmEditor();
-  if (isShared) return;
+  if (isShared) {showSavedAlarm('Alarm düzenlemesi sunucuyla eşitleniyor.');return;}
   if(accountWorkspace.active() && accountWorkspace.flushSettings){
     const synced=await accountWorkspace.flushSettings();
-    toast(synced?'⏰ Alarm profilinde kaydedildi.':'⏰ Alarm cihazda kaydedildi; bulut eşitlemesi bekleniyor.');
-  }else toast(editAlarmId ? '⏰ Alarm güncellendi.' : `⏰ Alarm oluşturuldu: ${obj.name}`);
+    showSavedAlarm((synced?'⏰ Alarm profilinde kaydedildi.':'⏰ Alarm cihazda kaydedildi; bulut eşitlemesi bekleniyor.')+' Bu kural açık uygulamada izlenir.');
+  }else showSavedAlarm((editAlarmId ? '⏰ Alarm güncellendi.' : `⏰ Alarm oluşturuldu: ${obj.name}`)+' Bu kural açık uygulamada izlenir.');
 };
 
 $('#alSearchIn').addEventListener('input', renderAlarms);
@@ -47616,6 +47690,52 @@ let pushToken = '';
 try { pushToken = appStorage.getItem('pusula.push.token') || ''; } catch (_) {}
 let pushConfig = null, pushRegistration = null, pushSyncTimer, pushSyncing = false, pushSyncAgain = false;
 let pushedRules = new Map(), pushMarketOnline = false, pushChannels = {};
+let alarmProfileLinked=false;
+function alarmAccountProof(){
+  if(!pushConfig?.accountEnrollment||!accountSession||!accountProfile||pushOrigin!=='https://pusula-alarm.coinozof.workers.dev')return null;
+  return {handle:accountSession.handle,token:accountSession.token};
+}
+async function connectAlarmDevice({enableNative=false,code=''}={}){
+  // iOS requires direct activation while a user gesture is still available.
+  const permission=enableNative&&pushAvailable?requestAlarmPermission().catch(()=> 'denied'):Promise.resolve('unsupported');
+  if(!pushConfig||enableNative&&pushAvailable&&!pushRegistration&&Notification.permission==='granted')await configurePush();
+  if(!pushConfig)throw Error('Alarm sunucusuna ulaşılamadı. Bağlantıyı kontrol et.');
+  const account=alarmAccountProof();
+  if(!pushToken&&!account&&!code)throw Error('Bulut profiline giriş yap veya cihaz kayıt kodunu gir.');
+  let subscription=null,permissionResult=await permission;
+  try {
+  if(enableNative&&pushAvailable&&permissionResult==='granted'&&pushRegistration){
+    const key=pushConfig.publicKey.replace(/-/g,'+').replace(/_/g,'/');
+    const bytes=Uint8Array.from(atob(key.padEnd(Math.ceil(key.length/4)*4,'=')),c=>c.charCodeAt(0));
+    subscription=await pushRegistration.pushManager.getSubscription();
+    const existing=subscription?.options.applicationServerKey;
+    if(subscription&&existing&&(existing.byteLength!==bytes.length||new Uint8Array(existing).some((v,i)=>v!==bytes[i]))){await subscription.unsubscribe();subscription=null;}
+    subscription ||= await pushRegistration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes});
+  }
+  }catch(error){subscription=null;permissionResult='denied';}
+  const rules=backgroundRules();
+  if(account&&pushOrigin!=='https://pusula-alarm.coinozof.workers.dev')throw Error('Profil alarm bağlantısı değişti. Tekrar dene.');
+  const payload={alarms:rules,...(subscription?{subscription}:{}),...(account?{account}:{})};
+  let result;
+  try{result=await pushApi('sync',payload,code);}
+  catch(error){if(error.status!==410||!account)throw error;pushTokenSave('');alarmProfileLinked=false;result=await pushApi('sync',payload,code);}
+  pushTokenSave(result.token);alarmProfileLinked=Boolean(result.accountLinked||alarmProfileLinked);
+  pushedRules=new Map(rules.map(rule=>[rule.id,JSON.stringify(rule)]));pushMarketOnline=result.feedOnline;
+  pushChannels=result.channels||{};showChannels();
+  if(result.group)await sharedRequest('shared-list',{});
+  $('#tvaEnrollmentCode').value='';
+  showPushStatus(pushChannels.push?'Bu cihazın arka plan bildirimi bağlı.':pushChannels.phone?'Profil bağlı; telefon bildirimi hazır.':'Profil bağlı; telefon bildirimini henüz etkinleştir.');
+  updateAlarmFrameStatus();
+  return result;
+}
+$('#tvaServerConnect').onclick=async()=>{
+  const btn=$('#tvaServerConnect');btn.disabled=true;
+  alarmSaveFeedback('Profil ve bildirim bağlantısı hazırlanıyor…',false);
+  try{await connectAlarmDevice({enableNative:true,code:$('#tvaEnrollmentCode').value.trim()});
+    alarmSaveFeedback(pushChannels.phone?'Telefon bildirimi bağlı. Şimdi Oluştur’a dokun.':'Profil bağlı. Telefon bildirimi için ana ekrandan açıp izin ver.',false);
+  }catch(error){alarmSaveFeedback(error.message);}
+  finally{btn.disabled=false;}
+};
 const backgroundOperators = new Set(['crossing','crossing_up','crossing_down','greater','less']);
 
 function pushTokenSave(token) {
@@ -47668,7 +47788,9 @@ async function syncPushRules(force = false) {
   pushSyncing = true;
   try {
     const subscription = await pushRegistration?.pushManager.getSubscription();
-    const result = await pushApi('sync',{...(subscription ? {subscription} : {}),alarms:rules});
+    const account=!alarmProfileLinked?alarmAccountProof():null;
+    const result = await pushApi('sync',{...(subscription ? {subscription} : {}),alarms:rules,...(account?{account}:{})});
+    alarmProfileLinked=Boolean(result.accountLinked||alarmProfileLinked);
     pushedRules = new Map(rules.map(rule => [rule.id,JSON.stringify(rule)]));
     pushMarketOnline = result.feedOnline;
     pushChannels = result.channels || {}; showChannels(); refreshSharedAlarms();
@@ -47681,7 +47803,7 @@ async function syncPushRules(force = false) {
     pushedRules.clear();
     pushMarketOnline = false;
     if (error.status === 410) {
-      pushTokenSave('');
+      pushTokenSave('');alarmProfileLinked=false;
       resetSharedAlarms();
       for (const field of [pushCode,$('#pushCodeLabel')]) field.hidden = !pushConfig?.enrollmentRequired;
       pushConnection.open = true;
@@ -47719,11 +47841,13 @@ async function configurePush() {
   pushConfig = null;
   try {
     if (pushAvailable) {
-      const registration = await navigator.serviceWorker.register('./alert-sw.js');
-      if (!registration.active) {
-        pushRegistration = await Promise.race([navigator.serviceWorker.ready,
-          new Promise((_, reject) => setTimeout(() => reject(new Error('Bildirim servisi başlatılamadı.')),8000))]);
-      } else pushRegistration = registration;
+      try {
+        const registration = await navigator.serviceWorker.register('./alert-sw.js');
+        if (!registration.active) {
+          pushRegistration = await Promise.race([navigator.serviceWorker.ready,
+            new Promise((_, reject) => setTimeout(() => reject(new Error('Bildirim servisi başlatılamadı.')),8000))]);
+        } else pushRegistration = registration;
+      }catch{pushRegistration=null;}
     }
     if (!pushOrigin && location.hostname.endsWith('.github.io')) {
       showPushStatus('Arka plan bildirimleri için alarm sunucusunun HTTPS adresini kaydet.');
@@ -47737,11 +47861,12 @@ async function configurePush() {
       try{const health=await pushApi('config?probe=rev-usdm');config.usdmVerified=Boolean(health.priceAvailable&&health.calculated);}catch{}
     }
     updateSharedControls();
-    for (const field of [pushCode,$('#pushCodeLabel')]) field.hidden = !config.enrollmentRequired || !!pushToken;
+    if(!alarmEditor.classList.contains('hidden'))updateAlarmFrameStatus();
+    for (const field of [pushCode,$('#pushCodeLabel')]) field.hidden = !config.enrollmentRequired || !!pushToken || !!alarmAccountProof();
     if (pushToken) await syncPushRules(true);
     else {
-      if (config.enrollmentRequired) pushConnection.open = true;
-      showPushStatus(config.enrollmentRequired ? 'Cihaz kayıt kodunu girip arka planı aç.' : 'Arka plan bildirimlerini bu cihazda aç.');
+      if (config.enrollmentRequired&&!alarmAccountProof()) pushConnection.open = true;
+      showPushStatus(alarmAccountProof()?'Profil ile arka plan bildirimini aç.':config.enrollmentRequired ? 'Bulut profiline giriş yap veya cihaz kayıt kodunu girip arka planı aç.' : 'Arka plan bildirimlerini bu cihazda aç.');
     }
     if (!pushAvailable) showPushStatus(/iPhone|iPad|iPod/i.test(navigator.userAgent)?'iPhone: Safari Paylaş → Ana Ekrana Ekle. Ana ekrandan PusulaChart’ı açıp Arka planı aç ve bildirim izni ver.':'Bu tarayıcıda sistem bildirimi yok; desteklenen tarayıcı veya Telegram/Discord kullan.');
   } catch (error) {
@@ -47766,7 +47891,7 @@ pushButton.onclick = async () => {
     pushButton.disabled = true;
     try {
       const result = await pushApi('remove',{});
-      pushTokenSave(''); pushedRules.clear(); pushMarketOnline = false; pushChannels = {}; showChannels(); resetSharedAlarms(result.detached);
+      pushTokenSave(''); alarmProfileLinked=false; pushedRules.clear(); pushMarketOnline = false; pushChannels = {}; showChannels(); resetSharedAlarms(result.detached);
       const subscription = await pushRegistration?.pushManager.getSubscription();
       await subscription?.unsubscribe();
       for (const field of [pushCode,$('#pushCodeLabel')]) field.hidden = !pushConfig?.enrollmentRequired;
@@ -47775,32 +47900,11 @@ pushButton.onclick = async () => {
     finally { pushButton.disabled = false; }
     return;
   }
-  if (!pushRegistration || !pushConfig) { await configurePush(); if (!pushConfig) { pushConnection.open = true; return; } toast('Arka plan bildirimi için düğmeye tekrar dokun.'); return; }
-  const code = pushCode.value.trim();
-  if (!pushToken && pushConfig.enrollmentRequired && !code) { pushConnection.open = true; pushCode.focus(); return; }
-  pushButton.disabled = true;
-  try {
-    if (await requestAlarmPermission() !== 'granted') throw new Error('Bu cihaz bildirim izni vermedi.');
-    const key = pushConfig.publicKey.replace(/-/g,'+').replace(/_/g,'/');
-    const bytes = Uint8Array.from(atob(key.padEnd(Math.ceil(key.length/4)*4,'=')), c => c.charCodeAt(0));
-    let subscription = await pushRegistration.pushManager.getSubscription();
-    const existingKey = subscription?.options.applicationServerKey;
-    if (subscription && existingKey && (existingKey.byteLength !== bytes.length ||
-        new Uint8Array(existingKey).some((value,i) => value !== bytes[i]))) {
-      await subscription.unsubscribe();
-      subscription = null;
-    }
-    subscription ||= await pushRegistration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes});
-    const rules = backgroundRules(), result = await pushApi('sync',{subscription,alarms:rules},code);
-    pushCode.value = '';
-    pushCode.hidden = $('#pushCodeLabel').hidden = true;
-    pushTokenSave(result.token);
-    pushedRules = new Map(rules.map(rule => [rule.id,JSON.stringify(rule)]));
-    pushMarketOnline = result.feedOnline;
-    pushChannels = result.channels || {}; showChannels(); refreshSharedAlarms();
-    showPushStatus(result.count + ' cihaz alarmı eşitlendi. ' + (pushMarketOnline ? 'Son fiyat kontrolü başarılı.' : 'İlk fiyat kontrolü bekleniyor.'));
-  } catch (error) { showPushStatus(error.message); }
-  finally { pushButton.disabled = false; }
+  pushButton.disabled=true;
+  try { await connectAlarmDevice({enableNative:true,code:pushCode.value.trim()});pushCode.value='';pushCode.hidden=$('#pushCodeLabel').hidden=true;refreshSharedAlarms(); }
+  catch(error){showPushStatus(error.message);if(!pushToken){pushConnection.open=true;pushCode.hidden=$('#pushCodeLabel').hidden=false;}}
+  finally{pushButton.disabled=false;}
+
 };
 $('#pushTest').onclick = async () => {
   playAlarmSound('ding',1,true);
