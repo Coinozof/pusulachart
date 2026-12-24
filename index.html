@@ -49062,6 +49062,8 @@ window.__pcMobBridge = {
   redo: () => $('#topRedoBtn')?.click(),
   openSide: (tab) => openSideTab(tab, false),
   openDock: (tab) => setDockPanel(tab, true),
+  installQuickSettingsGrip: panel => addMobilePanelGrip(panel,()=>'quick-settings',()=>50),
+  applyQuickSettingsHeight: panel => mobilePanelHeight(panel,'quick-settings',50),
   openTestJournal: () => { selectJournalView('backtest'); setDockPanel('journal',true); },
   closePanels: () => {
     if (!$('#dock').classList.contains('collapsed')) setDockPanel(dockTab(), false);
@@ -50702,7 +50704,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   let activeMobPanel = null;
   // Add the existing accessible drag grip only to the settings sheet, never the drawing sheet.
-  addMobilePanelGrip(sheet,()=> 'quick-settings',()=>50);
+  api()?.installQuickSettingsGrip(sheet);
   const clearQuickSettingsHeight=()=>{
     if(sheet.dataset.mobileHeight==='quick-settings'){
       sheet.removeAttribute('data-mobile-height');sheet.style.removeProperty('--mobile-panel-height');
@@ -50736,7 +50738,7 @@ document.addEventListener('DOMContentLoaded', () => {
     api()?.closePanels?.();
   }
   function openSheet(title, htmlStr, opts = {}) {
-    if(activeMobPanel==='settings'&&!opts.drawMode)mobilePanelHeight(sheet,'quick-settings',50);
+    if(activeMobPanel==='settings'&&!opts.drawMode)api()?.applyQuickSettingsHeight(sheet);
     else clearQuickSettingsHeight();
     sheet.classList.toggle('draw-mode', !!opts.drawMode);
     byId('pcMobSheetTitle').textContent = title;
