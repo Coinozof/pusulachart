@@ -52,9 +52,8 @@ def instrument_chart(page, alarm_fixture=False, mtf_fixture=False, radar_visual_
       openRadarControls(){
         setDockPanel('scan',true);
         const side=document.querySelector('#sideWorkspace');
-        if (!side.contains(document.querySelector('#dock'))) return;
-        side.querySelector('#sideScanFilters[aria-expanded=false]')?.click();
-        for (const button of side.querySelectorAll('.side-bot-toggle[aria-expanded=false]')) button.click();
+        if (side.contains(document.querySelector('#dock'))) side.querySelector('#sideScanFilters[aria-expanded=false]')?.click();
+        for (const button of document.querySelectorAll('#scBotRows .side-bot-toggle[aria-expanded=false]')) button.click();
       },
       binanceEntry,regSym,renderWatchlist,loadMarketSeries,resolveSym,openTvAlarmModal,
       writeChartPreset,chartPresetKey,capturePreset,readChartPresets,CHART_STATE_STORAGE,
@@ -2155,7 +2154,8 @@ def radar_stop_and_clear_safety(browser):
     mtf=page.locator('#scBotRows [data-radar-bot="CZF MTF"]')
     expect(mtf.locator(".radar-bot-action")).to_have_count(5)
     assert mtf.locator(".czf-actions-top .radar-bot-action").evaluate_all("(els)=>els.map(el=>['backtest','kur','stop','export','clear'].find(x=>el.classList.contains('radar-bot-'+x)))")==["backtest","kur","stop","export","clear"]
-    assert mtf.locator("[data-czf-bot-detail]").evaluate("(el)=>el.previousElementSibling.classList.contains('radar-bot-rules-btn')")
+    expect(mtf.locator('.radar-bot-rules-btn')).to_be_hidden()
+    expect(mtf.locator('.legacy-bot-info')).to_be_visible()
     assert mtf.locator(".czf-actions-top .radar-bot-backtest").bounding_box()["height"]<38
     expect(mtf.locator(".radar-row-ex")).to_have_value("bnf")
     expect(mtf.locator(".radar-row-tf")).to_have_value("4h")
@@ -2210,9 +2210,9 @@ def radar_stop_and_clear_safety(browser):
     expect(mtf.locator("[data-czf-filter=volume]")).to_have_value("0")
     expect(mtf.locator(".radar-czf-market-cap")).to_have_value("0")
     mtf.locator(".radar-czf-position-limit").fill("4")
-    rules=mtf.locator(".radar-bot-rules-btn")
-    expect(rules).to_have_text("Kurallar")
-    assert rules.evaluate("(b)=>b.previousElementSibling.classList.contains('radar-gear')")
+    rules=mtf.locator(".radar-gear")
+    expect(rules).to_have_text("Ayarlar")
+    expect(mtf.locator('.radar-bot-rules-btn')).to_be_hidden()
     expect(mtf.locator("#czfMtfRules")).not_to_be_visible()
     rules.click()
     expect(mtf.locator("#czfMtfRuleIndicator")).to_have_value("p_czf_vwap_mtf")
@@ -2552,7 +2552,7 @@ def radar_card_visual_states(browser, devices):
             expect(button).to_have_attribute('aria-expanded','false')
             expect(button).not_to_have_css("box-shadow", re.compile(r"2px inset"))
         czf=page.locator('#czfMtfRadarRow')
-        czf.locator('.radar-bot-rules-btn').click()
+        czf.locator('.radar-gear').click()
         partial=czf.locator('input[name=czfPartialPct]')
         expect(partial.locator(':scope[value="0"]')).to_be_checked()
         remainder=czf.locator('input[name=czfRemainderStop][value="5"]')
@@ -2561,14 +2561,14 @@ def radar_card_visual_states(browser, devices):
         expect(remainder).to_be_checked()
         partial.locator(':scope[value="75"]').check()
         expect(remainder).to_be_checked()
-        czf.locator('.radar-bot-rules-btn').click()
+        czf.locator('.radar-gear').click()
         generic = rows.locator(':scope:not(#czfMtfRadarRow)').first.locator('.radar-bot-backtest')
         generic.click()
         expect(generic).to_have_attribute('aria-expanded','true')
         generic.click()
         expect(generic).to_have_attribute('aria-expanded','false')
         czf=page.locator('#czfMtfRadarRow')
-        selectors=['.radar-bot-rules-btn','[data-czf-bot-detail]','.radar-bot-notify']
+        selectors=['.radar-gear','[data-czf-bot-detail]','.radar-bot-notify']
         if width < 768: selectors += ['[aria-controls="czfMtfMobileDates"]','[aria-controls="czfMtfMobileFilters"]']
         for selector in selectors:
             button=czf.locator(selector)
