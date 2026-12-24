@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612241645">
+<meta name="pusula-release" content="202612242045">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -2984,9 +2984,11 @@ canvas{image-rendering:auto}
 #card-watch .wl-row-delete{position:absolute;right:3px;top:50%;transform:translateY(-50%);width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;padding:0;color:var(--pc-ui-down-text,var(--down));background:color-mix(in srgb,var(--panel2) 94%,transparent);border:1px solid color-mix(in srgb,var(--down) 38%,var(--line));border-radius:5px;box-shadow:0 2px 6px rgba(0,0,0,.28);opacity:0;pointer-events:none;cursor:pointer;z-index:6;transition:opacity .12s ease,background .12s ease,color .12s ease}
 #card-watch .wl-row-delete:hover{background:var(--down);color:var(--pc-ui-down-ink);border-color:var(--down)}
 #card-watch .pair-row:is(:hover,:focus-within) .wl-row-delete{opacity:1;pointer-events:auto}
-#card-watch .wl-row-bot{position:absolute;right:27px;top:50%;transform:translateY(-50%);width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;border:1px solid color-mix(in srgb,var(--accent) 45%,var(--line));border-radius:4px;background:color-mix(in srgb,var(--accent) 16%,var(--bg));color:var(--pc-ui-accent-text,var(--accent));cursor:pointer;font-size:11px;padding:0;opacity:0;pointer-events:none;transition:opacity .12s,background .12s}
-#card-watch .wl-row-bot:hover{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
-#card-watch .pair-row:is(:hover,:focus-within) .wl-row-bot{opacity:1;pointer-events:auto}
+#card-watch .wl-row-news{position:absolute;right:27px;top:50%;transform:translateY(-50%);width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;border:1px solid color-mix(in srgb,var(--accent) 45%,var(--line));border-radius:4px;background:color-mix(in srgb,var(--accent) 16%,var(--bg));color:var(--pc-ui-accent-text,var(--accent));cursor:pointer;font-size:11px;padding:0;opacity:0;pointer-events:none;transition:opacity .12s,background .12s}
+#card-watch .wl-row-news:hover{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+#card-watch .pair-row:is(:hover,:focus-within) .wl-row-news{opacity:1;pointer-events:auto}
+@media(hover:none){#card-watch .pair-row .wl-row-news{opacity:1;pointer-events:auto}#card-watch .pair-row:has(.wl-row-news) td:last-child{padding-inline-end:52px}}
+
 .pop-item[data-fl-open] [data-fl-rem]{opacity:0;pointer-events:none;transition:opacity .12s ease,color .12s ease,background .12s ease;display:inline-flex;align-items:center;justify-content:center}
 .pop-item[data-fl-open]:is(:hover,:focus-within) [data-fl-rem]{opacity:1;pointer-events:auto}
 .pop-item[data-fl-open] [data-fl-rem]:hover{color:var(--pc-ui-down-text,var(--down))!important;background:rgba(239,68,68,.14)!important}
@@ -3010,6 +3012,12 @@ html[data-tone=light] #wlDD{--watch-pill:color-mix(in srgb,var(--fg) 9.5%,transp
 #wlDD[data-watch-card=add]{width:var(--watch-add-width,280px)}
 #wlDD[data-watch-card=columns]{gap:3px;font-size:11.5px}
 #wlDD[data-watch-card=pair]{width:min(260px,calc(100vw - 12px));grid-template-columns:minmax(0,1fr);position:fixed}
+#wlDD[data-watch-card=pairnews]{width:min(310px,calc(100vw - 12px));position:fixed;grid-template-columns:minmax(0,1fr);gap:5px}
+#wlDD[data-watch-card=pairnews] .wl-pair-news-item{display:grid;gap:3px;min-width:0;padding:7px 8px;border-radius:7px;border:1px solid var(--line);color:var(--fg);background:var(--panel);text-decoration:none}
+#wlDD[data-watch-card=pairnews] .wl-pair-news-item:is(:hover,:focus-visible){border-color:var(--accent);background:var(--hover)}
+#wlDD[data-watch-card=pairnews] .wl-pair-news-title{font-weight:650;line-height:1.3;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#wlDD[data-watch-card=pairnews] .wl-pair-news-meta{font-size:10px;color:var(--muted);overflow-wrap:anywhere}
+#wlDD[data-watch-card=pairnews] .wl-pair-news-status{font-size:11px;color:var(--muted);padding:4px;white-space:normal}
 #wlDD[data-watch-card=pair] :is(input,select){width:100%;min-width:0;height:30px}
 #wlDD[data-watch-card=pair] label{font-weight:600;margin-top:4px}
 #wlDD .wl-pair-actions{display:flex;gap:6px}
@@ -11761,6 +11769,7 @@ function* paintPineSteps(ctx,out,X){
 <script src="./czf-mtf-backtest.js?v=202612221926"></script>
 <script src="./radar-trade-export.js?v=2"></script>
 <script src="./watchlist-import.js?v=6"></script>
+<script src="./watch-pair-news.js?v=2"></script>
 <script src="./binance-liquidations.js?v=5"></script>
 <script src="./binance-depth-heatmap.js?v=11"></script>
 <script src="./czf-rule-matrix.js?v=202612222013"></script>
@@ -28568,6 +28577,7 @@ function dispatchWatchRefAction(event) {
 
 function wlDDHtml(kind) {
   if(kind==='pair')return watchPairMenu();
+  if(kind==='pairnews')return watchPairNewsMenu();
   if(kind==='crypto')return '<button class="wl-ref-button" data-watch-action="spot">Spot</button><button class="wl-ref-button" data-watch-action="futures">Vadeli</button>';
   if (kind==='lists'||kind==='favorites') return watchListMenu();
   if (kind==='add') return watchAddMenu();
@@ -28577,7 +28587,7 @@ function wlDDHtml(kind) {
 }
 function positionWatchOverlay() {
   if (!wlDDKind || wlDD.classList.contains('hidden')) return;
-  if(wlDDKind==='pair'){
+  if(wlDDKind==='pair'||wlDDKind==='pairnews'){
     const {x,y}=watchPairContext;
     wlDD.style.left=Math.max(6,Math.min(x,innerWidth-wlDD.offsetWidth-6))+'px';
     wlDD.style.top=Math.max(6,Math.min(y,innerHeight-wlDD.offsetHeight-6))+'px';
@@ -28867,8 +28877,8 @@ function renderWatchlist() {
         }
       }
       const wlTrashBtn = `<button type="button" class="wl-row-delete" data-remove-watch-pair title="Listeden sil" aria-label="${esc(sObj.s)} paritesini listeden sil"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button>`;
-      const wlBotBtn = `<button type="button" class="wl-row-bot" data-avwap-bot-pair="${esc(sObj.s)}" title="AVWAP-CZF Çapraz Oto-Test Başlat" aria-label="${esc(sObj.s)} için AVWAP-CZF Oto-Test">🎯</button>`;
-      if (!marketView && html.endsWith('</td>')) html = html.slice(0, -5) + wlBotBtn + wlTrashBtn + '</td>';
+      const wlNewsBtn = `<button type="button" class="wl-row-news" data-watch-pair-news="${esc(sObj.s)}" title="Parite haberleri" aria-label="${esc(sObj.s)} haberleri" aria-haspopup="true" aria-controls="wlDD"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10v4l4 1 12 5V4L7 9zM7 15l3 6h3l-2-5M22 8v8"/></svg></button>`;
+      if (!marketView && html.endsWith('</td>')) html = html.slice(0, -5) + wlNewsBtn + wlTrashBtn + '</td>';
       html += '</tr>';
     }
     if (!sort) html+=sectionAt(fl.pairs.length);
@@ -28896,6 +28906,23 @@ watchRows.addEventListener('contextmenu',event=>{
   wlOpenDD('pair',null,false,pair);
   wlDD.querySelector('select,input')?.focus({preventScroll:true});
 });
+// Pure view of the existing feed; no extra provider, timer, cache or network request.
+let watchPairNewsResult=[];
+function watchPairNewsMenu(){
+  const context=watchPairContext,items=watchPairNewsResult;
+  const rows=items.map(n=>`<a class="wl-pair-news-item" href="${esc(n.url)}" target="_blank" rel="noopener noreferrer"><span class="wl-pair-news-title" title="${esc(state.newsTr&&n.tr?n.tr:n.orig)}">${esc(state.newsTr&&n.tr?n.tr:n.orig)}</span><span class="wl-pair-news-meta">${esc(n.src||'Haber')} · ${esc(new Date(n.ts).toLocaleString('tr-TR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))}</span></a>`).join('');
+  const status=items.length?'Mevcut akışta son '+items.length+' ilgili haber':'Mevcut haber akışında bu pariteye ait haber bulunamadı.';
+  return watchRefHead(esc(context.symbol)+' · Haberler')+'<div class="wl-pair-news-status" role="status">'+esc(status)+'</div>'+rows;
+}
+function openWatchPairNews(btn,row){
+  const symbol=row.dataset.wsym,market=resolveSym(symbol),api=window.PusulaPairNews;
+  if(!symbol||!market||!api)return;
+  if(wlDDKind==='pairnews'&&watchPairContext?.symbol===symbol){wlCloseDD();return;}
+  const box=btn.getBoundingClientRect(),asset=api.asset(market,watchKnownPairName(market));
+  watchPairNewsResult=api.select(Array.isArray(cachedNews)?cachedNews:[],asset);
+  wlOpenDD('pairnews',null,false,{symbol,x:Math.max(6,box.right-Math.min(310,innerWidth-12)),y:box.bottom+4});
+  wlDD.querySelector('[data-watch-action=close]')?.focus({preventScroll:true});
+}
 function watchPairMenu(){
   const {symbol,listId,group}=watchPairContext;
   const lists=personalWatchLists();
@@ -29053,6 +29080,7 @@ watchRows.addEventListener('focusout',event=>{
 watchRows.addEventListener('pointerdown',hideWatchPairHint);
 watchRows.addEventListener('keydown',event=>{if(event.key==='Escape')hideWatchPairHint();});
 watchScroll.addEventListener('scroll',hideWatchPairHint,{passive:true});
+watchScroll.addEventListener('scroll',()=>{if(wlDDKind==='pairnews')wlCloseDD();},{passive:true});
 window.addEventListener('resize',hideWatchPairHint);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)hideWatchPairHint();});
 
@@ -29397,11 +29425,11 @@ watchRows.addEventListener('click', (e) => {
     state.watchSections?.[section.dataset.sectionList]?.splice(Number(section.dataset.removeWatchSection),1);
     saveState(); renderWatchlist(); return;
   }
-  const avBotBtn = e.target.closest('[data-avwap-bot-pair]');
-  if (avBotBtn) {
+  const newsBtn = e.target.closest('[data-watch-pair-news]');
+  if (newsBtn) {
     e.stopPropagation();
-    const pairSym = avBotBtn.dataset.avwapBotPair;
-    if (pairSym && typeof window.pcRunAvwapWatchlistTest === 'function') window.pcRunAvwapWatchlistTest(pairSym);
+    const row=newsBtn.closest('[data-wsym]');
+    if(row)openWatchPairNews(newsBtn,row);
     return;
   }
   if (e.target.closest('[data-remove-watch-pair]')) {
