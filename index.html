@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612241625">
+<meta name="pusula-release" content="202612241630">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -51942,6 +51942,81 @@ document.addEventListener('DOMContentLoaded', () => {
       renderHome();
     }
   }, 1500);
+  // Mobile chart groups: one open group at a time. A press inside a card is
+  // never treated as an outside press; no order, alarm, form, or strategy logic
+  // is invoked by a dismissal. Existing owner buttons retain toggle behavior.
+  const mobileGroupOwners={
+    sheet:'#pcMobDrawOpen,#pcMobSettingsBtn,#pcMobTfBtn',
+    trade:'#pcMobTradeFab',dock:'#pcMobRadarBtn,[data-dock]',
+    side:'#pcMobNewsHubBtn,#pcMobToHomeBtn,#pcMobSymBtn',
+    tools:'#pcMobToolsMidBtn',news:'#pcMobNewsHubBtn',fav:'#pcMobTfBtn'
+  };
+  function openMobileGroups(){
+    return [
+      [sheet.classList.contains('open')?sheet:null,'sheet'],
+      [tradeDrawer?.classList.contains('open')?tradeDrawer:null,'trade'],
+      [document.querySelector('#dock:not(.collapsed)'),'dock'],
+      [document.querySelector('#rightPanel:not(.hidden)'),'side'],
+      [toolsStack?.classList.contains('open')?toolsStack:null,'tools'],
+      [newsStack?.classList.contains('open')?newsStack:null,'news'],
+      [favTfStack?.classList.contains('open')?favTfStack:null,'fav']
+    ].filter(([e])=>e&&e.getClientRects().length);
+  }
+  let suppressBlankClickUntil=0;
+  const chartBotCards=()=>[...document.querySelectorAll('.ict-chart-card:not([hidden])')];
+  function hideChartBotMenus(target){let closed=false;for(const orb of document.querySelectorAll('#ictChartBots .ict-orb.open')){if(orb.contains(target))continue;orb.classList.remove('open');orb.querySelector('.ict-ball')?.setAttribute('aria-expanded','false');closed=true;}return closed;}
+  function hideChartBotCards(target){
+    let closed=false;
+    for(const card of chartBotCards()){
+      if(card.contains(target))continue;
+      card.dispatchEvent(new Event('ict-close'));closed=true;
+    }
+    return closed;
+  }
+  // Close old chart settings before a new outside control receives its normal click.
+  // In particular the Haber and down-arrow buttons must work on the first touch.
+  document.addEventListener('click',e=>{
+    if(!e.isTrusted||!matchMedia('(max-width:767px)').matches||!(e.target instanceof Element))return;
+    const target=e.target;if(Date.now()<suppressBlankClickUntil&&target.closest('#cw,#chartViewport')&&!target.closest('button,[role=button],.ind-orb-ball')){suppressBlankClickUntil=0;e.preventDefault();e.stopImmediatePropagation();return;}
+    const botCard=target.closest('.ict-chart-card:not([hidden])');
+    if(botCard||target===backdrop)return;
+    const groups=openMobileGroups();
+    // Genuine modal editors/confirmation dialogs continue using their own close/Cancel paths.
+    if(target.closest('dialog[open],#chartSetModal:not(.hidden),#profStudioRoot,#libModal[open],#indModal[open]'))return;
+    // A bot card is independent of bot runtime and is always dismissed by its existing close event.
+    const closedBot=hideChartBotCards(target),closedMenu=hideChartBotMenus(target);
+    const owned=groups.some(([el,kind])=>el.contains(target)||target.closest(mobileGroupOwners[kind]));
+    // Native mobile buttons already close/toggle their prior bottom panel.
+    if(!owned&&groups.length)closeAllMobPanels();
+    // Tapping the chart's blank canvas only dismisses. It never selects a tool or opens an order.
+    if((closedBot||closedMenu||(!owned&&groups.length))&&!target.closest('button,[role=button],input,select,textarea,label,a,.ind-orb-ball,[data-keep-pop]')){
+      if(target.closest('#cw,#chartViewport')||target===backdrop){e.preventDefault();e.stopImmediatePropagation();}
+    }
+  },true);
+  // An initial blank chart touch while a card is present is a dismissal,
+  // not a chart drawing/order gesture. A second touch works as normal.
+  document.addEventListener('pointerdown',e=>{
+    if(!matchMedia('(max-width:767px)').matches||!(e.target instanceof Element))return;
+    const t=e.target;
+    if(!t.closest('#cw,#chartViewport')||t.closest('.ict-chart-card,.ict-orb,#chartIndicatorRow,#rightPanel,#dock,button,[role=button],input,select,textarea,label,a,[data-keep-pop],.pop,.draw-flyout'))return;
+    const groups=openMobileGroups();
+    if(!groups.length&&!chartBotCards().length&&!document.querySelector('#ictChartBots .ict-orb.open'))return;
+    if(document.querySelector('dialog[open]'))return;
+    hideChartBotCards(t);hideChartBotMenus(t);if(groups.length)closeAllMobPanels();
+    suppressBlankClickUntil=Date.now()+650;
+    e.preventDefault();e.stopImmediatePropagation();
+  },{capture:true,passive:false});
+  // A see-through sheet backdrop captures blank presses. Where a real, visible
+  // chart toolbar button is underneath the *outside* part of the sheet,
+  // transfer only that intended control once; never forward to chart or order fields.
+  backdrop.addEventListener('click',e=>{
+    if(!matchMedia('(max-width:767px)').matches||!sheet.classList.contains('open'))return;
+    const hit=document.elementsFromPoint(e.clientX,e.clientY).map(x=>x.closest('#pcMobTopRight button,#pcMobChartBar button,#pcMobTradeFab,#ictChartBots .ict-ball,#chartIndicatorRow .ind-orb-ball')).find(x=>x&&!x.disabled&&x.getClientRects().length);
+    hideChartBotCards(hit||backdrop);hideChartBotMenus(hit||backdrop);
+    if(!hit)return;
+    e.preventDefault();e.stopImmediatePropagation();closeAllMobPanels();hit.click();
+  },true);
+
   // Prevent browser pinch-zoom & double-tap zoom on outer mobile frame; keep chart (#cw) free
   document.addEventListener('touchmove', e => {
     if (e.touches && e.touches.length > 1 && !e.target.closest('#cw')) {
