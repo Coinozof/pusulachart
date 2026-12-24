@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612242045">
+<meta name="pusula-release" content="202612242155">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -7181,6 +7181,26 @@ html #mobileNewsCalendar [data-news-pane=news] #newsList>a .mono {color:var(--pc
 html #mobileNewsCalendar [data-news-pane=news] #newsList>a :is(.row)>span:first-child {background:var(--pc-ui-panel2)!important;color:var(--pc-ui-fg)!important}
 html :is(#card-order .ord-seg .buy-on,#pcMobTradeDrawer .mtd-side .buy.on,#card-order .ord-submit,#pcMobTradeDrawer .mtd-submit) {color:var(--pc-ui-up-ink)}
 html :is(#card-order .ord-seg .sell-on,#pcMobTradeDrawer .mtd-side .sell.on) {color:var(--pc-ui-down-ink)}
+/* Trading journal and strategy report tables must never inherit a dark translucent backplane. */
+html #dock :is(.journal-table,.journal-table table,.journal-table tbody) {
+ background:var(--pc-ui-panel)!important;color:var(--pc-ui-fg)!important;border-color:var(--pc-ui-line)!important;
+}
+html #dock .journal-table tbody td {
+ background:var(--pc-ui-panel)!important;color:var(--pc-ui-fg)!important;border-color:var(--pc-ui-line)!important;
+}
+html #dock .journal-table tbody tr:hover td {background:var(--pc-ui-panel2)!important}
+html #dock .journal-table thead th {background:var(--pc-ui-panel2)!important;color:var(--pc-ui-muted)!important;border-color:var(--pc-ui-line)!important}
+html #dock .journal-table tbody td.up {color:var(--pc-ui-up-text)!important}
+html #dock .journal-table tbody td.down {color:var(--pc-ui-down-text)!important}
+html #dock .journal-table tbody td small {color:var(--pc-ui-muted)!important}
+html #dock .journal-table .j-sym-link {background:transparent!important;color:var(--pc-ui-fg)!important}
+html #dock .journal-table .j-sym-link:is(:hover,:focus-visible) {color:var(--pc-ui-accent-text)!important}
+html #dock .journal-table .sc-badge {background:var(--pc-ui-panel2)!important;color:var(--pc-ui-muted)!important;border-color:var(--pc-ui-line)!important}
+html #dock .journal-table .sc-badge:is(.ai-al,.al,.ai-aplus) {color:var(--pc-ui-up-text)!important}
+html #dock .journal-table .sc-badge:is(.ai-sat,.sat) {color:var(--pc-ui-down-text)!important}
+html #dock .journal-table .sc-badge.ai-veto {color:var(--pc-ui-warn-text)!important}
+html #dock .journal-table .sc-badge:is(.ai-rank,.j-tf-badge) {color:var(--pc-ui-accent-text)!important}
+html #dock .journal-table tr.j-closed-sep td {border-top:2px solid color-mix(in srgb,var(--pc-ui-accent) 48%,var(--pc-ui-line))!important}
 </style>
 
 <style id="pcMobileRadarSettingsHeight">
@@ -44992,7 +45012,7 @@ function renderJournalRows(trades, filterOpts=null) {
     else if (seenOpen && !markedClosedSep) { markedClosedSep=true; rowCls=' class="j-closed-sep"'; }
     const tfLabel = trade.tf ? String(trade.tf) : '—';
     const tfCellHtml = trade.tf
-      ? `<span class="sc-badge" style="background:rgba(59,130,246,.14);color:var(--accent);border:1px solid rgba(59,130,246,.32);font-family:var(--mono);font-weight:700" title="İşlemin açıldığı zaman dilimi: ${esc(tfLabel)}">${esc(tfLabel)}</span>`
+      ? `<span class="sc-badge j-tf-badge" style="font-family:var(--mono);font-weight:700" title="İşlemin açıldığı zaman dilimi: ${esc(tfLabel)}">${esc(tfLabel)}</span>`
       : '—';
     return `<tr${rowCls}><td><span class="sc-badge ${isAiSim?'ai-al':'neu'}" title="İşlemi açan bot / tarama">${esc(scanShort)}${isAiSim && journalBotTag(trade.botTag)==='AVWAP-3XG' ? ' · '+esc(botTestDeviceName(trade)) : ''}</span></td>
       <td><button type="button" class="j-sym-link" data-jsym="${esc(trade.sym)}" data-jtf="${esc(trade.tf || '')}" title="Üstteki grafikte aç">${esc(trade.sym)}</button>${buyTag}${tp1Tag}</td>
