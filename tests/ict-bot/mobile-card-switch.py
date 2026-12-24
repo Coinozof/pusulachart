@@ -26,7 +26,7 @@ with sync_playwright() as p:
   tap('#pcMobNewsHubBtn');expect(page.locator('#pcMobNewsStack')).not_to_have_class('open')
   open_bot();rect=card.bounding_box();chart=page.locator('#cw').bounding_box();x=int(chart['x']+chart['width']*.55);y=int(min(chart['y']+chart['height']-35,rect['y']+rect['height']+40));page.touchscreen.tap(x,y);expect(card).not_to_be_visible();expect(orb.locator('.ict-ball')).to_have_attribute('aria-expanded','false')
   # Expanded research controls remain scrollable and leave a genuine chart dismissal area.
-  open_bot();tap('#ictAdvanced summary');expect(page.locator('#ictMqPo3')).to_be_visible()
+  open_bot();summary=page.locator('#ictAdvanced summary');summary.scroll_into_view_if_needed();summary.tap();expect(page.locator('#ictAdvanced')).to_have_attribute('open','');control=page.locator('#ictMqPo3');expect(control).to_be_visible();control.scroll_into_view_if_needed();expect(control).to_be_in_viewport()
   rect=card.bounding_box();chart=page.locator('#cw').bounding_box()
   assert rect['y']+rect['height']<=chart['y']+chart['height']-45,(rect,chart)
   x=int(chart['x']+chart['width']*.55);y=int(min(chart['y']+chart['height']-35,rect['y']+rect['height']+40));page.touchscreen.tap(x,y);expect(card).not_to_be_visible()
