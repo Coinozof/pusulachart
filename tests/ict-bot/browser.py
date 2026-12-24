@@ -66,7 +66,9 @@ with sync_playwright() as p:
   assert out['second'][0][0]==[30,78] and out['second'][1][0]==[59,100.25],out
   assert page.locator('#ictEye').get_attribute('aria-pressed')=='true'
   assert page.locator('#ictRegimeEye').get_attribute('aria-pressed')=='false'
-  page.evaluate("()=>{document.querySelector('#ictRegimeStart').click();document.querySelector('#ictRegimeChartRemove').click()}")
+  page.evaluate("()=>{document.querySelector('#ictRegimeStart').click()}")
+  page.wait_for_function("document.querySelector('#ictRegimeStart').disabled && !document.querySelector('#ictRegimeStop').disabled")
+  page.evaluate("()=>document.querySelector('#ictRegimeChartRemove').click()")
   assert page.locator('#ictRegimeOrb').evaluate('e=>e.hidden')
   assert page.locator('#ictRegimeStart').is_disabled() and page.locator('#ictRegimeStop').is_enabled()
   page.evaluate("()=>document.querySelector('#ictRegimeStop').click()")
