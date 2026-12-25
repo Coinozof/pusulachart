@@ -24,9 +24,18 @@ with sync_playwright() as p:
    tf='1w' if key in ('star','fractal','darula') else '5m';s.select_option(tf)
    pg.locator('#'+key+'List').select_option('fl:runtime-list')
    pg.locator('#'+key+'Forward').click()
-   cfg=pg.evaluate("k=>JSON.parse(sessionStorage.getItem('pc-paper-runtime-v1:'+k)).value.settings",key)
+   # The single-tab Web Lock is granted asynchronously. Wait for the actual
+   # started state (not a fixed sleep), then inspect the persisted session.
+   expect(pg.locator('#'+key+'Stop')).to_be_enabled()
+   session=pg.evaluate("k=>({record:JSON.parse(sessionStorage.getItem('pc-paper-runtime-v1:'+k)),active:sessionStorage.getItem('pc-paper-runtime-v1:'+k+':active')})",key)
+   assert session['record'] and session['record']['version']==1 and session['active']=='1',(key,session)
+   cfg=session['record']['value']['settings']
    assert cfg['symbols']==['BTCUSDT','ETHUSDT'] and (cfg.get('mode') or cfg.get('hours') or cfg.get('frame'))==tf and cfg['strategy']==vals[-1],(key,cfg)
-   pg.locator('#'+key+'Stop').click();pg.locator('#'+key+'Settings').click()
+   pg.locator('#'+key+'Stop').click()
+   expect(pg.locator('#'+key+'Stop')).to_be_disabled()
+   pg.wait_for_function("k=>sessionStorage.getItem('pc-paper-runtime-v1:'+k+':active')===null",arg=key)
+   assert pg.evaluate("k=>JSON.parse(sessionStorage.getItem('pc-paper-runtime-v1:'+k)).value.settings",key)==cfg
+   pg.locator('#'+key+'Settings').click()
   pg.locator('#scAlfaBotBtn').click()
   expect(pg.locator('#alfaPa2Frame')).to_be_visible();expect(pg.locator('#alfaPa2Frame')).to_have_value('all');expect(pg.locator('#scAlfaSettingsBtn')).not_to_be_visible();expect(pg.locator('#alfaPa2Variant')).to_be_visible();expect(pg.locator('#alfaPa2Variant')).to_have_value('all')
   assert pg.locator('#alfaPa2Frame').evaluate("e=>[...e.options].filter(x=>!x.hidden).map(x=>x.value)")==frames
