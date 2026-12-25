@@ -24,17 +24,24 @@ def route_local(route):
  route.continue_()
 with sync_playwright() as p:
  b=p.chromium.launch(executable_path=os.getenv('CHROMIUM') or None,args=['--no-sandbox','--disable-background-networking'])
- for width in (1366,390):
+ for width,empty in ((1366,False),(390,False),(1366,True),(390,True)):
   c=b.new_context(viewport={'width':width,'height':830},locale='tr-TR',service_workers='block')
   c.route('**/*',route_local)
   c.route_web_socket('**/*',lambda ws:None)
-  c.add_init_script("""(()=>{window.fixtureOwner=localStorage.getItem('fixture-owner')||'acctA';Date.now=()=>Date.UTC(2024,5,1,12,1);window.fixtureKey=k=>'pc-paper-device-v2:acctA:runtime:'+k;if(window.fixtureOwner==='acctA'&&!localStorage.getItem('fixture-init')){const old=Date.UTC(2024,5,1,11,0),cfg={gridV2:true,tf:'5m',model:'ob',baseMs:300000,portfolioMode:'fixed',smc:{}};localStorage.setItem(window.fixtureKey('ict'),JSON.stringify({version:2,owner:'acctA',id:'ict',stamp:'initial',active:true,value:{startLive:old-300000,liveConfig:cfg,livePairs:['BTCUSDT'],lastObservedBoundary:old,lastGoodEnd:old,observedLanes:{},snapshots:[],portfolio:null,sent:[]}}));localStorage.setItem('fixture-init','1');}})()""")
+  c.add_init_script("""(()=>{window.fixtureOwner=localStorage.getItem('fixture-owner')||'acctA';Date.now=()=>Date.UTC(2024,5,1,12,1);window.fixtureKey=k=>'pc-paper-device-v2:acctA:runtime:'+k;if(window.fixtureOwner==='acctA'&&!localStorage.getItem('fixture-init')){const old=Date.UTC(2024,5,1,11,0),cfg={gridV2:true,tf:EMPTY?'15m':'5m',interval:EMPTY?'15m':'5m',model:'ob',baseMs:EMPTY?900000:300000,portfolioMode:'fixed',smc:{}};localStorage.setItem(window.fixtureKey('ict'),JSON.stringify({version:2,owner:'acctA',id:'ict',stamp:'initial',active:true,value:{startLive:old-cfg.baseMs,liveConfig:cfg,livePairs:['BTCUSDT'],lastObservedBoundary:old,lastGoodEnd:old,observedLanes:EMPTY?{}:{'BTCUSDT|0.08333333333333333|ob':{'1717239600000':{from:1717239900000,side:1,limit:100,stop:95,target:110}}},snapshots:[],portfolio:null,sent:[]}}));localStorage.setItem('fixture-init','1');}})()""".replace("EMPTY","true" if empty else "false"))
   def new():
    q=c.new_page();q.set_default_timeout(15000);q.goto(URL,wait_until='load');expect(q.locator('#seniorBotCard')).to_have_count(1);expect(q.locator('#hybridBotCard')).to_have_count(1);return q
   def record(q,k):return q.evaluate("k=>JSON.parse(localStorage.getItem(fixtureKey(k)))",k)
   q=new()
-  expect(q.locator('#ictBadge')).to_have_text('Bekliyor');expect(q.locator('#ictStop')).to_be_enabled()
-  assert record(q,'ict')['stamp']=='initial';expect(q.locator('#ictStatus')).to_contain_text('veri boşluğu');expect(q.locator('[data-research-bot=ict] .pc-summary-state')).to_have_text('Bekliyor')
+  expect(q.locator('#ictBadge')).to_have_text('Açık' if empty else 'Bekliyor');expect(q.locator('#ictStop')).to_be_enabled()
+  if not empty:
+   assert record(q,'ict')['stamp']=='initial';expect(q.locator('#ictStatus')).to_contain_text('veri boşluğu');expect(q.locator('[data-research-bot=ict] .pc-summary-state')).to_have_text('Bekliyor')
+  initial=record(q,'ict')['value']
+  assert bool(initial['observedLanes']) != empty and initial['snapshots']==[]
+  if empty:
+   # Network reads are blocked: restart must retain the verified boundary and cannot fabricate orders.
+   assert initial['lastObservedBoundary']==1717239600000
+
   q.evaluate("""()=>{document.getElementById('seniorStart').click();document.getElementById('hybridForward').click()}""")
   expect(q.locator('#seniorBadge')).to_have_text('Açık');expect(q.locator('#hybridBadge')).to_have_text('Açık')
   senior=record(q,'senior')['value'];hybrid=record(q,'hybrid')['value']
@@ -44,14 +51,16 @@ with sync_playwright() as p:
   for k in ('ict','senior','hybrid'):assert record(q,k)['active']
   q.close();q=new()
   assert q.evaluate("['ict','senior','hybrid'].every(k=>sessionStorage.getItem('pc-paper-runtime-v1:'+k)===null)")
-  expect(q.locator('#seniorBadge')).to_have_text('Açık');expect(q.locator('#hybridBadge')).to_have_text('Açık');expect(q.locator('#ictBadge')).to_have_text('Bekliyor')
-  assert record(q,'senior')['value']['state']['start']==senior['state']['start'];assert record(q,'hybrid')['value']['state']['start']==hybrid['state']['start'];assert record(q,'ict')['stamp']=='initial'
+  expect(q.locator('#seniorBadge')).to_have_text('Açık');expect(q.locator('#hybridBadge')).to_have_text('Açık');expect(q.locator('#ictBadge')).to_have_text('Açık' if empty else 'Bekliyor')
+  assert record(q,'senior')['value']['state']['start']==senior['state']['start'];assert record(q,'hybrid')['value']['state']['start']==hybrid['state']['start']
+  assert record(q,'ict')['value']['startLive']==initial['startLive'] and record(q,'ict')['value']['observedLanes']==initial['observedLanes'] and record(q,'ict')['value']['snapshots']==initial['snapshots'] and record(q,'ict')['value']['lastObservedBoundary']==initial['lastObservedBoundary']
+  if not empty:assert record(q,'ict')['stamp']=='initial'
   q.evaluate("""()=>{document.getElementById('ictStop').click();document.getElementById('seniorStop').click();document.getElementById('hybridStop').click()}""")
   for k in ('ict','senior','hybrid'):assert not record(q,k)['active'],k
   q.close();q=new();expect(q.locator('#seniorBadge')).to_have_text('Kapalı');expect(q.locator('#hybridBadge')).to_have_text('Kapalı');expect(q.locator('#ictBadge')).to_have_text('Kapalı')
   q.evaluate("localStorage.setItem('fixture-owner','acctB')");q.close();q=new()
   for k in ('ict','senior','hybrid'):assert not q.evaluate("k=>localStorage.getItem('pc-paper-device-v2:acctB:runtime:'+k)",k)
   expect(q.locator('#seniorBadge')).to_have_text('Kapalı');expect(q.locator('#hybridBadge')).to_have_text('Kapalı');expect(q.locator('#ictBadge')).to_have_text('Kapalı')
-  print('PASS account owner, ICT safe waiting + manual stop, Senior/Hybrid pagehide close/reopen same checkpoint, no account leakage',width,flush=True)
+  print('PASS account owner, ICT safe waiting + manual stop, Senior/Hybrid pagehide close/reopen same checkpoint, no account leakage',width,'empty' if empty else 'accepted order',flush=True)
   c.close()
  b.close()
