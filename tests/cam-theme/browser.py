@@ -216,7 +216,12 @@ def check_all_palette_contrast(browser,width):
       }
       return {seen,failures};
     }""")
-    assert len(result['seen'])==30,result
+    assert len(result['seen'])==40,result
+    assert {i for i in result['seen'] if i.startswith('palette-')}=={
+        'palette-midnight-blue','palette-rosewood','palette-sage-sand','palette-mocha-earth',
+        'palette-lavender-mist','palette-onyx-black','palette-slate-gray','palette-crimson-red',
+        'palette-amber-gold','palette-deep-teal'},result
+    assert len([i for i in result['seen'] if not i.startswith('palette-')])==30,result
     assert not result['failures'],result['failures']
     # Switch back through the pictured light crystal modal, then verify color changes immediately.
     page.evaluate("openChartSetModal('themes');document.querySelector('[data-theme-pick=crystal-glass]').click();openChartSetModal('symbol')")
@@ -230,7 +235,7 @@ def check_all_palette_contrast(browser,width):
     custom=page.evaluate("()=>{const r=getComputedStyle(document.documentElement);return {fg:r.getPropertyValue('--fg').trim(),button:r.getPropertyValue('--button-ink').trim(),tone:document.documentElement.dataset.tone}}")
     assert custom['tone']=='light' and custom['fg'].lower()!='#ffffff' and custom['button'].lower() in ('#ffffff','#f3f4f6'),custom
     page.close()
-    print(f'PASS all 30 theme menus, header/footer, labels, fields, selected controls and radar contrast {width}px',flush=True)
+    print(f'PASS all 40 theme menus, header/footer, labels, fields, selected controls and radar contrast {width}px',flush=True)
 
 if __name__=="__main__":
     with sync_playwright() as p:
