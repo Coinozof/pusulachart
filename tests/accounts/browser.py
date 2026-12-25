@@ -849,7 +849,7 @@ def binance_usdm_chart_backup(browser):
             attempts.append((url.hostname,int(query["limit"][0])))
             headers={"access-control-allow-origin":"*"}
             if url.hostname=="fapi.binance.com":
-                return route.fulfill(status=primary_status,json={"error":"fixture"},headers=headers)
+                return route.fulfill(status=primary_status,json={"error":"fixture"},headers={**headers,"retry-after":"120"} if primary_status==429 else headers)
             ms=1800000
             latest=int(time()*1000)//ms*ms
             prices=[[latest-(59-i)*ms,"44000","44100","43900","44000","10",latest-(58-i)*ms-1,
@@ -864,11 +864,18 @@ def binance_usdm_chart_backup(browser):
             expect(page.locator("#chartConnectionNotice")).not_to_be_visible()
             assert attempts[:2]==[("fapi.binance.com",1000),("www.binance.com",1000)],attempts
         else:
-            expect(page.locator("#chartConnectionText")).to_contain_text("yeniden deneniyor")
+            expect(page.locator("#chartConnectionText")).to_contain_text("Binance geçici istek sınırı")
+            expect(page.locator("#chartConnectionText")).to_contain_text("sonrası yeniden denenecek")
             assert attempts and all(host=="fapi.binance.com" for host,_ in attempts),attempts
             assert page.title()=="BTCUSDT.P · PusulaChart",page.title()
+            assert page.evaluate("Number(localStorage.getItem('pc.futures.rest.cooldown.bnf')) > Date.now()")
+            request_count=len(attempts)
+            page.click("#chartConnectionRetry")
+            page.wait_for_timeout(6500) # automatic polling must not send new calls during Retry-After
+            expect(page.locator("#chartConnectionText")).to_contain_text("Binance geçici istek sınırı")
+            assert len(attempts)==request_count,attempts
         page.context.close()
-    print("PASS BTCUSDT.P 30m: Binance backup restores chart on 503; no host switch on 429")
+    print("PASS BTCUSDT.P 30m: Binance backup restores chart on 503; 429 respects cooldown without retries or host switch")
 
 
 def compact_avwap_controls(browser):

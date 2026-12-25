@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612251900">
+<meta name="pusula-release" content="202612251957">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -7594,7 +7594,7 @@ html #scAiStatusBar #pcRadarAiSettings[aria-expanded=true]{border-color:var(--pc
  html body:has(#pcMobHome.open) #wlDD.watch-overlay{position:fixed!important;box-sizing:border-box;max-width:calc(100vw - 16px);max-height:min(75dvh,calc(100dvh - 16px));overflow-y:auto;overflow-x:hidden;z-index:10050!important}
  html body:has(#pcMobHome.open) #wlDD[data-watch-card=crypto]{width:124px;max-height:none}
  html body:has(#pcMobHome.open) #wlDD[data-watch-card=crypto] button{min-height:38px;display:flex;align-items:center;justify-content:flex-start;padding:4px 12px}
- html #pcMobHome #pcMobHomeBody .mh-row[data-mhsym]{display:grid!important;grid-template-columns:26px minmax(0,1fr) 32px minmax(max(48px,calc(48px + var(--mobile-watch-font-offset,0px)*4)),.48fr) minmax(max(72px,calc(72px + var(--mobile-watch-font-offset,0px)*6)),.68fr);align-items:center;gap:4px!important;padding:6px 7px!important;min-height:var(--mobile-watch-row-height,42px);max-width:100%;box-sizing:border-box}
+ html #pcMobHome #pcMobHomeBody .mh-row[data-mhsym]{display:grid!important;grid-template-columns:26px minmax(0,1fr) 36px minmax(max(48px,calc(48px + var(--mobile-watch-font-offset,0px)*4)),.48fr) minmax(max(72px,calc(72px + var(--mobile-watch-font-offset,0px)*6)),.68fr);align-items:center;gap:4px!important;padding:6px 7px!important;min-height:var(--mobile-watch-row-height,42px);max-width:100%;box-sizing:border-box}
  html #pcMobHome #pcMobHomeBody .mh-row[data-mhsym] .mh-ico{width:26px!important;height:26px!important;font-size:11px!important}
  html #pcMobHome #pcMobHomeBody .mh-row[data-mhsym] .mh-sym{font-size:calc(13px + var(--mobile-watch-font-offset,0px))!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
  html #pcMobHome #pcMobHomeBody .mh-row[data-mhsym] .mh-sub{display:none!important}
@@ -7603,10 +7603,8 @@ html #scAiStatusBar #pcRadarAiSettings[aria-expanded=true]{border-color:var(--pc
  html #pcMobHome #pcMobHomeBody .mh-row[data-mhsym] .mh-daytrend{grid-column:3;grid-row:1;display:block;width:100%;height:22px;min-width:0;pointer-events:none;color:var(--muted)}
  html #pcMobHome #pcMobHomeBody .mh-daytrend[data-direction=up]{color:var(--up)}
  html #pcMobHome #pcMobHomeBody .mh-daytrend[data-direction=down]{color:var(--down)}
- html #pcMobHome #pcMobHomeBody .mh-daytrend .mh-day-zero{stroke:var(--muted);stroke-opacity:.45;stroke-dasharray:2 2}
- html #pcMobHome #pcMobHomeBody .mh-daytrend .mh-day-line{stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round}
- html #pcMobHome #pcMobHomeBody .mh-daytrend .mh-day-point{fill:currentColor}
- @media(max-width:360px){html #pcMobHome #pcMobHomeBody .mh-row[data-mhsym]{grid-template-columns:26px minmax(0,1fr) 24px minmax(max(46px,calc(46px + var(--mobile-watch-font-offset,0px)*4)),.44fr) minmax(max(72px,calc(72px + var(--mobile-watch-font-offset,0px)*6)),.68fr);gap:3px!important}}
+ html #pcMobHome #pcMobHomeBody .mh-daytrend .mh-day-line{stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+ @media(max-width:360px){html #pcMobHome #pcMobHomeBody .mh-row[data-mhsym]{grid-template-columns:26px minmax(0,1fr) 26px minmax(max(46px,calc(46px + var(--mobile-watch-font-offset,0px)*4)),.44fr) minmax(max(72px,calc(72px + var(--mobile-watch-font-offset,0px)*6)),.68fr);gap:3px!important}}
  html #pcMobHome #pcMobHomeBody .mh-row[data-mhsym] .mh-chg{grid-column:4;grid-row:1;font-size:calc(11px + var(--mobile-watch-font-offset,0px))!important;text-align:right;margin:0;white-space:nowrap}
  html #pcMobHome[data-mobile-daytrend=hidden] #pcMobHomeBody .mh-row[data-mhsym]{grid-template-columns:26px minmax(0,1fr) minmax(max(50px,calc(50px + var(--mobile-watch-font-offset,0px)*4)),.54fr) minmax(max(72px,calc(72px + var(--mobile-watch-font-offset,0px)*6)),.75fr)}
  html #pcMobHome[data-mobile-daytrend=hidden] #pcMobHomeBody .mh-row[data-mhsym] .mh-daytrend{display:none!important}
@@ -46678,13 +46676,60 @@ $('#jClearConfirmBtn')?.addEventListener('click', async () => {
 });
 
 /* ======================== LIVE STREAMING LAYER (BINANCE WS/REST + WORKER + FALLBACKS) ======================== */
+// Respect Binance futures' IP rate-limit/ban across all UI requests using
+// this shared public-data client, including manual refresh and polling.
+// Scope the lock to the actual futures venue; never switch to spot.
+function binanceFuturesVenue(url){
+  try{
+    const u=new URL(url),host=u.hostname,path=u.pathname;
+    if(host==='fapi.binance.com'||host==='www.binance.com'&&path.startsWith('/fapi/'))return 'bnf';
+    if(host==='dapi.binance.com')return 'bnd';
+  }catch(_){}
+  return null;
+}
+function binanceFuturesCooldownUntil(venue){
+  if(venue!=='bnf'&&venue!=='bnd')return 0;
+  const memory=window.__pcFuturesRestCooldown||=(Object.create(null));
+  let persisted=0;
+  try{persisted=Number(localStorage.getItem('pc.futures.rest.cooldown.'+venue))||0;}catch(_){}
+  return Math.max(memory[venue]||0,persisted);
+}
+function setBinanceFuturesCooldown(venue,until){
+  if(!venue||!Number.isFinite(until))return;
+  const memory=window.__pcFuturesRestCooldown||=(Object.create(null));
+  memory[venue]=Math.max(binanceFuturesCooldownUntil(venue),until);
+  try{localStorage.setItem('pc.futures.rest.cooldown.'+venue,String(memory[venue]));}catch(_){}
+}
+async function recordBinanceFuturesLimit(venue,response){
+  if(!venue||![418,429].includes(response.status))return 0;
+  const now=Date.now(),header=response.headers?.get('Retry-After');
+  const seconds=header==null?NaN:Number(header);
+  const retry=Number.isFinite(seconds)?now+Math.max(0,seconds)*1000:Date.parse(header||'');
+  // Persist immediately, before waiting for the error body, to stop other
+  // callers. The Binance body may expose the exact ban time when CORS
+  // doesn't expose the Retry-After header.
+  let until=Math.max(now+(response.status===418?15*60000:60000),Number.isFinite(retry)?retry:0);
+  setBinanceFuturesCooldown(venue,until);
+  try{
+    const data=await response.json();
+    const match=String(data?.msg||'').match(/banned until (\d{13})/i);
+    if(match)until=Math.max(until,Number(match[1]));
+    setBinanceFuturesCooldown(venue,until);
+  }catch(_){}
+  return until;
+}
 async function fetchJson(url, ms = 8500, parent) {
+  const venue=binanceFuturesVenue(url),until=binanceFuturesCooldownUntil(venue);
+  if(until>Date.now())throw Object.assign(Error('Binance geçici istek sınırı'),{status:429,retryAt:until});
   const ac = new AbortController(), stop = ()=>ac.abort();
   if (parent?.aborted) stop();
   else parent?.addEventListener('abort',stop,{once:true});
   const t=setTimeout(stop,ms);
-  try { const r=await fetch(url,{signal:ac.signal}); if (!r.ok) throw Object.assign(Error('HTTP '+r.status), {status:r.status}); return await r.json(); }
-  finally { clearTimeout(t); parent?.removeEventListener('abort',stop); }
+  try {
+    const r=await fetch(url,{signal:ac.signal});
+    if(!r.ok){const retryAt=await recordBinanceFuturesLimit(venue,r);throw Object.assign(Error('HTTP '+r.status),{status:r.status,retryAt});}
+    return await r.json();
+  }finally {clearTimeout(t);parent?.removeEventListener('abort',stop);}
 }
 function spotBarNet(total, buy) {
   if (total == null || buy == null || total === '' || buy === '') return null;
@@ -46766,47 +46811,49 @@ function setUtc3RefOpen(sym, openPrice, dayStartMs = getUtc3DayStartMs(), exact 
   }
 }
 
-function ensureUtc3OpenForSymbol(symOrObj, nowMs = Date.now()) {
-  try {
-    const m = typeof symOrObj === 'string' ? (typeof resolveSym === 'function' ? resolveSym(symOrObj) : null) : symOrObj;
-    if (!m || !m.s) return;
-    const sym = m.s;
-    const dayStart = getUtc3DayStartMs(nowMs);
-    const cache = getUtc3Cache();
-    const cached = cache.get(sym);
-    if (cached && cached.dayStartMs === dayStart && cached.open > 0 && cached.exact) return;
-    if (cached && cached.pending && cached.dayStartMs === dayStart) return;
-    if (cached && cached.dayStartMs === dayStart && (Date.now() - (cached.fetchedAt || 0)) < 60000) return;
-
-    const isSpot = m.src === 'bn';
-    const isFut = typeof isBinanceFuture === 'function' && isBinanceFuture(m);
-    if (!isSpot && !isFut) return;
-
-    const entry = { dayStartMs: dayStart, open: cached?.dayStartMs === dayStart ? cached.open : 0, exact: false, fetchedAt: Date.now(), pending: null };
-    cache.set(sym, entry);
-    entry.pending = (async () => {
-      try {
-        let openPx = NaN;
-        if (isSpot && typeof bnKlines === 'function') {
-          const rows = await bnKlines(m.id, '1h', 1, null, dayStart, true);
-          if (Array.isArray(rows) && rows.length && Number(rows[0].t) === dayStart && rows[0].o > 0) openPx = rows[0].o;
-        } else if (isFut && typeof binanceFutureApi !== 'undefined' && binanceFutureApi[m.src]) {
-          const url = `${binanceFutureApi[m.src]}/klines?symbol=${encodeURIComponent(m.id)}&interval=1h&startTime=${dayStart}&limit=1`;
-          const rows = await fetchJson(url, 5000);
-          if (Array.isArray(rows) && rows.length && +rows[0][0] === dayStart && +rows[0][1] > 0) openPx = +rows[0][1];
-        }
-        if (Number.isFinite(openPx) && openPx > 0) {
-          setUtc3RefOpen(sym, openPx, dayStart, true);
-          if (typeof renderWatch === 'function') renderWatch();
-          if (typeof sched === 'function') sched();
-        } else {
-          entry.pending = null;
-        }
-      } catch (_) {
-        entry.pending = null;
-      }
-    })();
-  } catch (_) {}
+// Load verified 03:00 opens gradually instead of issuing dozens of
+// concurrent REST calls when a favorite list/profile is opened.
+var utc3OpenQueue,utc3OpenTimer,utc3OpenBusy;
+function scheduleUtc3OpenQueue(delay=500){
+  if(utc3OpenTimer||utc3OpenBusy||!utc3OpenQueue?.size)return;
+  utc3OpenTimer=setTimeout(()=>{utc3OpenTimer=null;void pumpUtc3OpenQueue();},delay);
+}
+async function pumpUtc3OpenQueue(){
+  if(utc3OpenBusy||!utc3OpenQueue?.size)return;
+  if(foregroundMarketLoad){scheduleUtc3OpenQueue();return;}
+  const selected=curSym?.s;
+  const sym=utc3OpenQueue.has(selected)?selected:utc3OpenQueue.keys().next().value;
+  const {m,entry,dayStart}=utc3OpenQueue.get(sym);utc3OpenQueue.delete(sym);
+  const cache=getUtc3Cache(),cached=cache.get(sym);
+  if(cached!==entry||dayStart!==getUtc3DayStartMs()||binanceFuturesCooldownUntil(m.src)>Date.now()){
+    entry.pending=null;scheduleUtc3OpenQueue();return;
+  }
+  utc3OpenBusy=true;
+  try{
+    let openPx=NaN;
+    const rows=await binanceMarketKlines(m,'1h',1,null,dayStart,true);
+    if(Array.isArray(rows)&&rows.length&&Number(rows[0].t)===dayStart&&rows[0].o>0)openPx=rows[0].o;
+    if(Number.isFinite(openPx)&&openPx>0&&dayStart===getUtc3DayStartMs()){
+      setUtc3RefOpen(sym,openPx,dayStart,true);
+      if(typeof renderWatch==='function')renderWatch();
+      if(typeof sched==='function')sched();
+    }
+  }catch(_){}finally{
+    entry.pending=null;entry.fetchedAt=Date.now();utc3OpenBusy=false;
+    scheduleUtc3OpenQueue(1000);
+  }
+}
+function ensureUtc3OpenForSymbol(symOrObj, nowMs=Date.now()){
+  try{
+    const m=typeof symOrObj==='string'?resolveSym(symOrObj):symOrObj;
+    if(!m?.s||!isBinanceMarket(m)||binanceFuturesCooldownUntil(m.src)>Date.now())return;
+    const sym=m.s,dayStart=getUtc3DayStartMs(nowMs),cache=getUtc3Cache(),cached=cache.get(sym);
+    if(cached?.dayStartMs===dayStart&&(cached.exact&&cached.open>0||cached.pending||Date.now()-(cached.fetchedAt||0)<60000))return;
+    utc3OpenQueue||=new Map();
+    if(utc3OpenQueue.size>=150)return;
+    const entry={dayStartMs:dayStart,open:cached?.dayStartMs===dayStart?cached.open:0,exact:false,fetchedAt:Date.now(),pending:true};
+    cache.set(sym,entry);utc3OpenQueue.set(sym,{m,entry,dayStart});scheduleUtc3OpenQueue();
+  }catch(_){}
 }
 
 function getUtc3ChangeInfo(sym, livePrice, fallbackBars = null, nowMs = Date.now()) {
@@ -46848,15 +46895,8 @@ function getUtc3ChangeInfo(sym, livePrice, fallbackBars = null, nowMs = Date.now
 }
 
 function syncWatchlistUtc3Opens() {
-  const syms = new Set();
-  if (typeof curSym !== 'undefined' && curSym?.s) syms.add(curSym.s);
-  if (Array.isArray(state?.favLists)) {
-    for (const fl of state.favLists) {
-      for (const p of (fl?.pairs || [])) syms.add(p);
-    }
-  }
-  syms.add('BTCUSDT');
-  for (const s of syms) ensureUtc3OpenForSymbol(s);
+  const syms=new Set([curSym?.s,'BTCUSDT',...(watchActiveList()?.pairs||[])]);
+  for(const s of syms)if(s)ensureUtc3OpenForSymbol(s);
 }
 
 setInterval(() => {
@@ -47707,6 +47747,7 @@ function chartFeedStatus() {
   if (state.paused) return 'Akış duraklatıldı';
   if (marketIntervalMismatch) return 'Kaynak bu zaman dilimini döndürmedi';
   if (pendingSpotBar) return 'Eksik mumlar tamamlanıyor';
+  if(!bars.length&&binanceFuturesCooldownUntil(curSym.src)>Date.now())return 'Binance geçici istek sınırı · '+new Date(binanceFuturesCooldownUntil(curSym.src)).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})+' sonrası yeniden denenecek';
   if (!bars.length) return curSym.src==='yf' && !CFG.worker && !curSym.fx
     ? 'Veri kaynağı gerekli · Ayarlar → Veri kaynakları' : 'Piyasa verisi alınamadı';
   if (!marketFeedOnline) return 'Son alınan piyasa verisi';
@@ -47752,7 +47793,7 @@ function updateLiveUI() {
     const unavailable=!isLoading && !bars.length && !replay.active && !state.paused;
     notice.hidden=!unavailable;
     const label=$('#chartConnectionText');
-    const message=marketIntervalMismatch ? status : status+' · Otomatik yeniden deneniyor';
+    const message=marketIntervalMismatch||binanceFuturesCooldownUntil(curSym.src)>Date.now() ? status : status+' · Otomatik yeniden deneniyor';
     if (unavailable && label.textContent!==message) label.textContent=message;
   }
   const label = (activeMarketFeed ? chartFeedName()+' · '+curTf.lbl+' · ' : '')+status;
@@ -50189,6 +50230,57 @@ const startBackgroundMarkets = () => {
   else setTimeout(refresh,0);
 };
 Promise.race([initialChartReady,new Promise(resolve=>setTimeout(resolve,5000))]).then(startBackgroundMarkets,startBackgroundMarkets);
+// Mobile-only intraday sparklines: bounded requests for visible rows, real
+// 30-minute closes plus today's opening and the existing current quote.
+// The daily history cache is independent of strategy and chart state.
+const mobileSparkCache=new Map(),mobileSparkSourceCooldown=new Map();
+const mobileSparkStep=30*60*1000;
+let mobileSparkInFlight=0;
+function mobileSparkData(m,now=Date.now()){
+  const entry=mobileSparkCache.get(m.s);
+  return entry?.day===getUtc3DayStartMs(now)&&entry.points?.length?entry:null;
+}
+function mobileSparkRows(m,rows,now,day){
+  const actual=rows.filter(b=>b.t>=day&&b.t<=now&&b.o>0&&b.c>0).sort((a,b)=>a.t-b.t);
+  if(!actual.length)return null;
+  const exact=actual[0].t===day,crypto=isBinanceMarket(m)||m.src==='bna';
+  if(crypto&&!exact)return null;
+  const points=[[actual[0].t,actual[0].o]];
+  for(const bar of actual){
+    const close=Math.min(now,bar.closeTime??bar.t+mobileSparkStep);
+    if(close>points.at(-1)[0])points.push([close,bar.c]);
+  }
+  return {points,open:actual[0].o,exact};
+}
+function requestMobileSparks(symbols){
+  if(state.mobileWatchDayTrend===false||document.hidden||foregroundMarketLoad||!document.querySelector('#pcMobHome.open'))return;
+  const now=Date.now(),day=getUtc3DayStartMs(now),slot=Math.floor(now/mobileSparkStep);
+  for(const sym of symbols){
+    if(mobileSparkInFlight>=3)break;
+    const m=resolveSym(sym);if(!m?.s||mobileSparkSourceCooldown.get(m.src)>now||binanceFuturesCooldownUntil(m.src)>now)continue;
+    const old=mobileSparkCache.get(m.s);
+    if(old?.pending||old?.day===day&&(old.slot===slot||old.retryAt>now))continue;
+    const entry={...(old?.day===day?old:{}),day,pending:true,retryAt:0};
+    mobileSparkCache.delete(m.s);mobileSparkCache.set(m.s,entry);
+    for(const [key,val] of mobileSparkCache)if(mobileSparkCache.size>200&&!val.pending)mobileSparkCache.delete(key);
+    mobileSparkInFlight++;
+    (async()=>{
+      try{
+        const frame={...ALL_TFS.find(t=>t.bi==='30m'),yr:'5d'};
+        const rows=isBinanceMarket(m)
+          ? await binanceMarketKlines(m,'30m',48,now,day,true)
+          : (await loadMarketSeries(m,frame,48,{background:true})).bars;
+        if(getUtc3DayStartMs()!==day)return;
+        const result=mobileSparkRows(m,rows,Date.now(),day);
+        if(result){Object.assign(entry,result,{slot});if(result.exact)setUtc3RefOpen(m.s,result.open,day,true);}
+        else entry.retryAt=Date.now()+120000;
+      }catch(error){
+        entry.retryAt=Date.now()+120000;
+        if([403,418,429,451].includes(error?.status))mobileSparkSourceCooldown.set(m.src,Date.now()+15*60000);
+      }finally {entry.pending=false;mobileSparkInFlight--;}
+    })();
+  }
+}
 window.__pcMobBridge = {
   getCurrent: () => {
     const lastBar = bars.length ? bars[bars.length - 1] : null;
@@ -50296,6 +50388,7 @@ window.__pcMobBridge = {
     if (m) pickSym(m);
   },
   getWatchlists: () => (state.favLists || []).map(fl => ({ id: fl.id, name: fl.name || 'Liste', short: String(fl.name || 'List').trim().slice(0, 4), count: (fl.pairs || []).length })),
+  requestMobileSparks,
   getWatchlistPairs: (listId, q) => {
     const query = (q || '').trim().toUpperCase();
     const market=marketView&&marketView.id===listId?marketView:null;
@@ -50304,11 +50397,24 @@ window.__pcMobBridge = {
     const pool=query?raw.filter(({m})=>m.s.toUpperCase().includes(query)||(m.n||'').toUpperCase().includes(query)):raw;
     return pool.map(({pair,m})=>{
       const p=getWlVal(m.s,'price'),pc=getWlVal(m.s,'pct');
-      // Reuse the existing verified daily open cache; never use a rolling 24h
-      // approximation as the 03:00 direction icon or request an extra history.
-      const ref=getUtc3Cache().get(m.s);
-      const dayPct=ref?.exact&&ref.dayStartMs===getUtc3DayStartMs()&&ref.open>0&&Number.isFinite(p)&&p>0?(p/ref.open-1)*100:null;
-      return {pair,s:m.s,n:m.n||m.s,c:m.c||'',px:p!=null&&Number.isFinite(p)?fmtWatchPrice(p,m.d??2):'—',pct:dayPct??(pc!=null&&Number.isFinite(pc)?pc:null),dayPct};
+      const day=getUtc3DayStartMs(),ref=getUtc3Cache().get(m.s),spark=mobileSparkData(m);
+      const exactOpen=spark?.exact?spark.open:ref?.exact&&ref.dayStartMs===day?ref.open:null;
+      const open=exactOpen??spark?.open;
+      const last=spark?.points.at(-1);
+      const quoteAt=currentWatchTrade(m)?.at??T[m.s]?.ts;
+      const hasQuote=Number.isFinite(p)&&p>0&&(!last||quoteAt>=last[0]);
+      const px=hasQuote?p:last?.[1];
+      const pct=open>0&&px>0?(px/open-1)*100:null;
+      const dayPct=exactOpen>0&&px>0?(px/exactOpen-1)*100:null;
+      const points=spark?.points.map(x=>x.slice())||[];
+      // The latest sampled candle already contains a real market close.
+      // Append the actual current quote, never invent intermediate points.
+      if(points.length&&hasQuote){
+        const t=Math.min(Date.now(),quoteAt);
+        if(t>points.at(-1)[0])points.push([t,p]);
+        else points.at(-1)[1]=p;
+      }
+      return {pair,s:m.s,n:m.n||m.s,c:m.c||'',px:Number.isFinite(px)?fmtWatchPrice(px,m.d??2):'—',pct:pct??(pc!=null&&Number.isFinite(pc)?pc:null),dayPct,sparkPct:pct,sparkPoints:points,sparkSession:!!spark&&!spark.exact};
     });
   },
   removeWatchlistPair: (listId,pair) => removeWatchFavoritePair(listId,pair),
@@ -53022,28 +53128,37 @@ document.addEventListener('DOMContentLoaded', () => {
     if(mobileSearchKey!==key){mobileSearchKey=key;mobileMarketPicker.render(q,true);}
     return true;
   }
-  // A two-endpoint daily direction indicator, not a fabricated intraday
-  // price history. The horizontal dotted reference is the verified 03:00 open.
-  function mobileDayTrend(pct){
-    if(!Number.isFinite(pct))return {direction:'unknown',y:12,title:'TSİ 03:00 açılışı doğrulanmadı'};
+  // A genuine price sparkline, no arrow, baseline, or synthetic path.
+  function mobileDayTrend(item){
+    const points=item.sparkPoints||[],pct=item.sparkPct;
+    if(!Number.isFinite(pct)||points.length<2)return {direction:'unknown',path:'',title:'Gün içi fiyat verisi bekleniyor'};
     const direction=pct>0?'up':pct<0?'down':'flat';
-    return {direction,y:(12-Math.sign(pct)*Math.min(9,Math.abs(pct)*3)).toFixed(2),title:'TSİ 03:00 açılıştan güncele '+(pct>=0?'+':'−')+'%'+Math.abs(pct).toFixed(2)};
+    const lo=Math.min(...points.map(p=>p[1])),hi=Math.max(...points.map(p=>p[1]));
+    const start=points[0][0],end=points.at(-1)[0],span=Math.max(1,end-start);
+    const path=points.map(([t,p],i)=>(i?'L':'M')+(2+36*(t-start)/span).toFixed(2)+' '+(hi===lo?12:3+18*(hi-p)/(hi-lo)).toFixed(2)).join('');
+    const title=(item.sparkSession?'Bugünkü seans açılışından':'TSİ 03:00 açılıştan')+' güncele '+(pct>=0?'+':'−')+'%'+Math.abs(pct).toFixed(2);
+    return {direction,path,title};
   }
-  function mobileTrendMarkup(pct){
-    const d=mobileDayTrend(pct),known=d.direction!=='unknown';
-    return '<svg class="mh-daytrend" data-direction="'+d.direction+'" viewBox="0 0 40 24" role="img" aria-label="'+d.title+'"><title>'+d.title+'</title><path class="mh-day-zero" d="M1 12H39"/><path class="mh-day-line" '+(known?'':'visibility="hidden"')+' d="M2 12L37 '+d.y+'"/><circle class="mh-day-point" '+(known?'':'visibility="hidden"')+' cx="37" cy="'+d.y+'" r="1.7"/></svg>';
+  function mobileTrendMarkup(item){
+    const d=mobileDayTrend(item);
+    return '<svg class="mh-daytrend" data-direction="'+d.direction+'" viewBox="0 0 40 24" preserveAspectRatio="none" role="img" aria-label="'+d.title+'"><title>'+d.title+'</title><path class="mh-day-line" d="'+d.path+'"/></svg>';
   }
-  function updateMobileTrend(row,pct){
+  function updateMobileTrend(row,item){
     const svg=row.querySelector('.mh-daytrend');if(!svg)return;
-    const d=mobileDayTrend(pct),known=d.direction!=='unknown';
-    if(svg.dataset.direction===d.direction&&svg.getAttribute('aria-label')===d.title)return;
-    svg.dataset.direction=d.direction;svg.setAttribute('aria-label',d.title);svg.querySelector('title').textContent=d.title;
-    const line=svg.querySelector('.mh-day-line'),point=svg.querySelector('.mh-day-point');
-    line.setAttribute('d','M2 12L37 '+d.y);point.setAttribute('cy',d.y);
-    for(const el of [line,point])known?el.removeAttribute('visibility'):el.setAttribute('visibility','hidden');
+    const d=mobileDayTrend(item),line=svg.querySelector('.mh-day-line');
+    if(svg.dataset.direction===d.direction&&svg.getAttribute('aria-label')===d.title&&line.getAttribute('d')===d.path)return;
+    svg.dataset.direction=d.direction;svg.setAttribute('aria-label',d.title);svg.querySelector('title').textContent=d.title;line.setAttribute('d',d.path);
+  }
+  function requestVisibleMobileSparks(){
+    if(!home.classList.contains('open')||homeTab!=='watch'||home.dataset.mobileDaytrend==='hidden'||document.hidden)return;
+    const body=byId('pcMobHomeBody'),bounds=body.getBoundingClientRect();
+    const syms=[...body.querySelectorAll('.mh-row[data-mhsym]')].filter(row=>{
+      const r=row.getBoundingClientRect();return r.bottom>bounds.top&&r.top<bounds.bottom&&r.width>0;
+    }).map(row=>row.dataset.mhsym);
+    api()?.requestMobileSparks?.(syms);
   }
   function mobileWatchPct(item){return Number.isFinite(item.pct)?(item.pct>=0?'+':'−')+'%'+Math.abs(item.pct).toFixed(2):'—';}
-  function mobileWatchPctTitle(item){return Number.isFinite(item.dayPct)?'TSİ 03:00 açılışına göre değişim':'Borsa değişimi; TSİ 03:00 açılışı doğrulanmadı';}
+  function mobileWatchPctTitle(item){return Number.isFinite(item.dayPct)?'TSİ 03:00 açılışına göre değişim':item.sparkSession?'Bugünkü seans açılışına göre değişim':'Borsa değişimi; TSİ 03:00 açılışı doğrulanmadı';}
   function renderHome() {
     const b = api(); if (!b) return;
     const catsEl = byId('pcMobHomeCats');
@@ -53077,7 +53192,7 @@ document.addEventListener('DOMContentLoaded', () => {
           if (!item) return;
           const pxEl = row.querySelector('.mh-price');
           if (pxEl && pxEl.textContent !== item.px) pxEl.textContent = item.px;
-          updateMobileTrend(row,item.dayPct);
+          updateMobileTrend(row,item);
           const chgEl = row.querySelector('.mh-chg');
           if (chgEl) {
             const chgTxt = mobileWatchPct(item);chgEl.title=mobileWatchPctTitle(item);
@@ -53085,6 +53200,7 @@ document.addEventListener('DOMContentLoaded', () => {
             chgEl.className = 'mh-chg ' + (item.pct != null ? (item.pct >= 0 ? 'up' : 'dn') : '');
           }
         });
+        requestVisibleMobileSparks();
         return;
       }
       closeMobWatchSwipe();
@@ -53096,7 +53212,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <button type="button" class="mh-row" data-mhsym="${escapeSwipeText(item.s)}">
             <span class="mh-ico" style="background:${PAL[i % PAL.length]}">${symLogoInner(item.s, item.c, i)}</span>
             <div style="min-width:0"><div class="mh-sym">${item.s}</div><div class="mh-sub">${item.n}</div></div>
-            ${mobileTrendMarkup(item.dayPct)}<div class="mh-px"><div class="mh-price">${item.px}</div><div class="mh-chg ${cls}" title="${mobileWatchPctTitle(item)}">${chgTxt}</div></div>
+            ${mobileTrendMarkup(item)}<div class="mh-px"><div class="mh-price">${item.px}</div><div class="mh-chg ${cls}" title="${mobileWatchPctTitle(item)}">${chgTxt}</div></div>
           </button>`;
         // Actual members of an editable favorite list can be removed/reordered;
         // market/catalog rows retain the same right-swipe copy action only.
@@ -53105,6 +53221,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const star=`<button type="button" class="mh-swipe-star" data-mhcopy aria-label="${escapeSwipeText(item.s)} favori listesine ekle" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.8 6.4.9-4.6 4.5 1.1 6.4-5.7-3-5.7 3 1.1-6.4-4.6-4.5 6.4-.9Z"/></svg><span>Favori</span></button>`;
         return `<div class="mh-swipe-row" data-mhlist="${editable?escapeSwipeText(activeWlId):''}" data-mhpair="${editable?escapeSwipeText(item.pair):''}" data-mhcopy-symbol="${escapeSwipeText(item.s)}" data-swipe-open="false" data-swipe-side="">${rowHtml}${trash}${star}</div>`;
       }).join('');
+      requestVisibleMobileSparks();
     } else if (homeTab === 'explore') {
       bodyEl.dataset.watchSig = '';
       catsEl.style.display = 'none';
