@@ -16,7 +16,7 @@ concurrency:
 jobs:
   workspace:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     env:
       WRANGLER_SEND_METRICS: 'false'
       PORT: '8789'
@@ -74,11 +74,11 @@ jobs:
           PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/ict-bot/all-chart-bots.py
           PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/cam-theme/frosted-surfaces.py
           PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/mobile-panel-size/browser.py
+          PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/ict-bot/browser.py
           python tests/accounts/browser.py
           PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/alarm-creation/browser.py
           PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/cam-theme/browser.py
           PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/analytics/browser.py
-          PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/ict-bot/browser.py
           PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/kline-indicators/browser.py
           PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/czf-donus/browser.py
           python tests/workspace-alarms/browser.py
