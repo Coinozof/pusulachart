@@ -16,7 +16,7 @@ with sync_playwright() as p:
    page.locator('#'+key+'Settings').click()
    mode=page.locator('#'+key+field)
    visible=mode.evaluate("e=>[...e.options].map(o=>o.value)")
-   assert visible==['all','5m','15m','30m','1h','2h','4h','6h','1d','1w'],(key,visible)
+   assert visible==['all','15m','30m','1h','2h','4h','6h','1d','1w'],(key,visible)
    expected='all' if key in ('hybrid','senior') else 'all8'
    # Standalone restored eight-frame accounts still use the original 15m execution clock.
    expect(mode.locator('option[value="'+expected+'"]')).to_have_count(0 if expected=='all8' else 1)
@@ -46,7 +46,7 @@ with sync_playwright() as p:
   expect(page.locator('#czfMultiWatchMode option[value="all8"]')).to_have_count(0)
   expect(page.locator('#alfaPa2Frame option[value="all8"]')).to_have_count(0)
   for sel in ['#scAvwap3xgFrames','#czfMultiWatchMode','#alfaPa2Frame','#ictTf']:
-   assert page.locator(sel).evaluate("e=>[...e.options].map(o=>o.value)")==['all','5m','15m','30m','1h','2h','4h','6h','1d','1w'],sel
+   assert page.locator(sel).evaluate("e=>[...e.options].map(o=>o.value)")==['all','15m','30m','1h','2h','4h','6h','1d','1w'],sel
   page.close()
  b.close()
 print('PASS exact standard frame selectors, legacy 8-frame sessions and real paper start/stop persistence on desktop/mobile')

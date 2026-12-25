@@ -3,11 +3,12 @@
  */
 (function(root){'use strict';
 const ids=new Set(['starHours','sniperMode','bakomeFrame','fractalFrame','darulaFrame','apexFrame','alfaPa2Frame','ictTf','hybridAlphaFrame','seniorMode','scAvwap3xgFrames','czfMultiWatchMode']);
-const modern=new Set(['all','5m','15m','30m','1h','2h','4h','6h','1d','1w']);
+const modern=new Set(['all','15m','30m','1h','2h','4h','6h','1d','1w']);
 const is=el=>!!el&&ids.has(el.dataset?.originalId||el.id);
 const get=el=>{const v=el?.value||(is(el)?el.dataset.pcLegacyTime:'')||'';if(is(el)&&v&&!modern.has(v)&&el.parentElement&&!el.nextElementSibling?.classList.contains('pc-legacy-bot-time'))note(el,v);return v;};
 const legacyLabel=(el,v)=>{
  const id=el.dataset.originalId||el.id;
+ if(v==='5m')return '5 dakika (kaldırıldı; yeni sinyal yok)';
  if(v==='all8')return '15 dk–1 gün (8 zaman)';
  if(v==='validated')return '12 saat';
  if(v==='single')return id==='scAvwap3xgFrames'?'30 dakika':'Kayıtlı grafik/üst zaman';
@@ -44,5 +45,6 @@ if(typeof document!=='undefined'){
  document.addEventListener('DOMContentLoaded',()=>requestAnimationFrame(reconcile),{once:true});
  document.addEventListener('click',e=>{if(e.target.closest?.('#scBotRows,#pcMobRadarBtn,[id^="chartBotCard-"]'))queueMicrotask(reconcile);},true);
 }
-root.PusulaBotTime={is,get,set,resetLegacy};
+function newChoice(el){const v=get(el);if(v==='5m'){set(el,'15m');return '15m';}return v;}
+root.PusulaBotTime={is,get,set,resetLegacy,newChoice};
 })(globalThis);

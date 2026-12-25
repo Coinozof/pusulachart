@@ -11,9 +11,9 @@ function regimeAt(btc,signal,unit=H){
 }
 const GRID_HOURS=Object.freeze({'5m':1/12,'15m':.25,'30m':.5,'1h':1,'2h':2,'4h':4,'6h':6,'1d':24,'1w':168});
 const GRID_MODELS=Object.freeze(['2022','ob','breaker','ote','silver']);
-function frameHours(frame){if(frame==='all')return Object.values(GRID_HOURS);if(frame==='12h')return [12];if(!GRID_HOURS[frame])throw Error('Bilinmeyen zaman');return [GRID_HOURS[frame]];}
+function frameHours(frame){if(frame==='all')return Object.values(GRID_HOURS).filter(h=>h>=.25);if(frame==='12h')return [12];if(!GRID_HOURS[frame])throw Error('Bilinmeyen zaman');return [GRID_HOURS[frame]];}
 function modelKeys(model){if(model==='all')return GRID_MODELS;if(!GRID_MODELS.includes(model))throw Error('Bilinmeyen ICT modeli');return [model];}
-function baseUnit(frame){const low=Math.min(...frameHours(frame))*H;return Math.min(H,low);}
+function baseUnit(frame){if(frame==='all')return 300000;const low=Math.min(...frameHours(frame))*H;return Math.min(H,low);}
 function warmDays(frame){return Math.ceil(Math.max(38,38*Math.max(...frameHours(frame))/24));}
 function clipWarm(raw,from){let l=0,h=raw.length;while(l<h){const m=(l+h)>>1;if(raw[m][0]<from)l=m+1;else h=m;}return l?raw.slice(l):raw;}
 // Higher-timeframe warm-up uses actual native exchange candles, never fabricated lower bars.
@@ -26,7 +26,8 @@ async function gridSources(read,symbol,start,end,signal,old={},needDays=false){
 }
 function candidates(data,btc,settings){
  const grid=settings.gridV2===true,eight=!grid&&settings.portfolioMode==='all8',unit=grid?settings.baseMs:eight?900000:H,auto=grid?settings.portfolioMode==='auto':!eight&&settings.portfolioMode!=='shared',map=new Map((btc||[]).map(r=>[r[0],r[4]])),cfg=auto?{...settings,baseMs:unit,gate:false,pivot:3,entry:'edge',rrMin:2,partial:0,moveBE:false,timeFirst:true}:{...settings,baseMs:unit,partial:grid&&settings.portfolioMode==='fixed'?settings.partial:0,moveBE:grid&&settings.portfolioMode==='fixed'?settings.moveBE:false},bySym=new Map(),all=[];
- const hoursList=grid?frameHours(settings.tf):eight?(settings.model==='silver'?[.25]:[.25,.5,1,2,4,6,12,24]):auto?([2,4,6].includes(settings.regimeHours)?[settings.regimeHours]:[2,4,6]):[settings.barsPerSignal];
+ const oldFive=grid&&cfg.observedGrid&&Object.keys(cfg.observedGrid.lanes||{}).some(k=>k.split('|')[1]===String(1/12));
+ const hoursList=grid?(settings.tf==='all'&&oldFive?[1/12,...frameHours(settings.tf)]:frameHours(settings.tf).filter(h=>h>=.25||oldFive)):eight?(settings.model==='silver'?[.25]:[.25,.5,1,2,4,6,12,24]):auto?([2,4,6].includes(settings.regimeHours)?[settings.regimeHours]:[2,4,6]):[settings.barsPerSignal];
  if(!grid&&!eight&&hoursList.some(h=>![1,2,4,6].includes(h)))throw Error('Ortak kasa 1/2/4/6 saatlik kapanmış mumlarda çalışır.');
  if(auto&&!map.size)throw Error('Otomatik BTC rejimi için BTC verisi gerekli.');
  for(const [sym,d] of [...data].sort(([a],[b])=>a.localeCompare(b))){
@@ -38,7 +39,7 @@ function candidates(data,btc,settings){
    const useRows=coarse?d.sources.hours:d.rows,raw=grid?clipWarm(useRows,settings.start-warmDays*D):d.rows;
    const peer=coarse?((sym==='BTCUSDT'?data.get('ETHUSDT')?.sources?.hours||settings.smtEthHours:data.get('BTCUSDT')?.sources?.hours||settings.smtBtcHours)??[]):comparisonRows;
    if(grid&&!coverage[hours]){const duration=raw.length?(raw.at(-1)[0]+signalUnit-raw[0][0]):0;coverage[hours]={warmup:duration<31*hours*H,sourceMs:signalUnit,executionMs:unit};}
-   const r=ict.run(raw,d.f,{...cfg,...(grid&&cfg.smc?{smc:{...cfg.smc,klIpda:hours===2&&cfg.smc.klIpda,ynNested:[2,4,6].includes(hours)&&cfg.smc.ynNested}}:{}),baseMs:signalUnit,...(coarse?{executionRows:d.rows,executionMs:unit}:{}),...(cfg.observedGrid?{observedGrid:{...cfg.observedGrid,accepted:cfg.observedGrid.lanes[[sym,hours,model].join('|')]||{}}}:{}),barsPerSignal:hours*H/signalUnit,model,spreadObservations:d.spreads,target:auto?(model==='2022'?'liquidity':'fixed'):settings.target,comparisonRows:grid&&peer?clipWarm(peer,settings.start-warmDays*D):peer});
+   const r=ict.run(raw,d.f,{...cfg,...(grid&&cfg.smc?{smc:{...cfg.smc,klIpda:hours===2&&cfg.smc.klIpda,ynNested:[2,4,6].includes(hours)&&cfg.smc.ynNested}}:{}),baseMs:signalUnit,...(coarse?{executionRows:d.rows,executionMs:unit}:{}),...(cfg.observedGrid?{observedGrid:{...cfg.observedGrid,...(hours<.25?{captureAt:-1}:{}),accepted:cfg.observedGrid.lanes[[sym,hours,model].join('|')]||{}}}:{}),barsPerSignal:hours*H/signalUnit,model,spreadObservations:d.spreads,target:auto?(model==='2022'?'liquidity':'fixed'):settings.target,comparisonRows:grid&&peer?clipWarm(peer,settings.start-warmDays*D):peer});
    if(!auto)bias=r.bias;const isEligible=p=>{if(!auto)return true;const regime=regimeAt(map,p.signal??p.t,unit);return regime===model;};
    for(const p of [...r.ledger,...(r.open?[r.open]:[])])if(isEligible(p))all.push({...p,sym,hours,...(weekly?{weekly:weekly(p.signal)}:{})});
    for(const p of r.events.filter(p=>p.type==='FVG_ORDER'?isEligible(p):['SSL_SWEEP','BSL_SWEEP','MSS','BOS','CHOCH','CISD','SMT','SMT_SWING','PO3_ACCUMULATION','PO3_MANIPULATION','PO3_DISTRIBUTION','PO3_INVALIDATED','PO3_EXPIRED'].includes(p.type)&&(!auto||(grid?isEligible(p):regimeAt(map,p.t,unit)===model))))events.push({...p,hours,model});

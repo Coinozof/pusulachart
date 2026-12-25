@@ -17,7 +17,7 @@ with sync_playwright() as p:
    page.evaluate('(k)=>document.getElementById(k+"Settings").click()',key)
   # The modern simultaneous selection must be real, and Safari must have
   # no legacy native options (not even hidden ones).
-  frames=['all','5m','15m','30m','1h','2h','4h','6h','1d','1w']
+  frames=['all','15m','30m','1h','2h','4h','6h','1d','1w']
   for id in ('starHours','bakomeFrame','darulaFrame','apexFrame','sniperMode','fractalFrame','hybridAlphaFrame','seniorMode'):
    mode=page.locator('#'+id)
    assert mode.evaluate("el=>[...el.options].map(o=>o.value)")==frames,id

@@ -5,8 +5,8 @@ import os
 from playwright.sync_api import sync_playwright,expect
 url=os.environ.get('PUSULA_TEST_URL','http://127.0.0.1:8789/')
 ids=['starHours','sniperMode','bakomeFrame','fractalFrame','darulaFrame','apexFrame','alfaPa2Frame','ictTf','hybridAlphaFrame','seniorMode','scAvwap3xgFrames','czfMultiWatchMode']
-frames=['all','5m','15m','30m','1h','2h','4h','6h','1d','1w']
-labels=['Tüm zamanlar','5 dakika','15 dakika','30 dakika','1 saat','2 saat','4 saat','6 saat','1 gün','1 hafta']
+frames=['all','15m','30m','1h','2h','4h','6h','1d','1w']
+labels=['Tüm zamanlar','15 dakika','30 dakika','1 saat','2 saat','4 saat','6 saat','1 gün','1 hafta']
 legacy={'starHours':'all8','sniperMode':'both','bakomeFrame':'60','fractalFrame':'6','darulaFrame':'multi','apexFrame':'30','alfaPa2Frame':'12','ictTf':'12h','hybridAlphaFrame':'12h','seniorMode':'validated','scAvwap3xgFrames':'single','czfMultiWatchMode':'all8'}
 seed="""if(!sessionStorage.getItem('safari-test-seeded')){
  sessionStorage.setItem('safari-test-seeded','1');
@@ -48,6 +48,10 @@ with sync_playwright() as p:
    assert page.evaluate("JSON.parse(sessionStorage.getItem('pc-paper-runtime-v1:apex:form')).apexFrame")=='30'
   else:
    for id in ids:expect(page.locator('#'+id)).to_have_value('all')
+  field.evaluate("e=>PusulaBotTime.set(e,'5m')")
+  assert field.evaluate("e=>PusulaBotTime.get(e)")=='5m'
+  assert field.evaluate("e=>PusulaBotTime.newChoice(e)")=='15m'
+  expect(field).to_have_value('15m')
   field.select_option('1w')
   expect(field).to_have_value('1w')
   assert field.evaluate('e=>PusulaBotTime.get(e)')=='1w'

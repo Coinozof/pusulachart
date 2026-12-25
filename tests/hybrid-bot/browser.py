@@ -18,7 +18,7 @@ with sync_playwright() as p:
   page.locator('#hybridYnSpread').check();page.locator('#hybridRun').click();expect(page.locator('#hybridStatus')).to_contain_text('Gerçek tarihsel kotasyon yok');assert page.evaluate('window.__hybridRequests.length')==0;page.locator('#hybridYnSpread').uncheck();page.locator('#hybridYnAtr').check();page.locator('#hybridYnStage').check();page.locator('#hybridSnPerfect').check();
   page.locator('#hybridRun').click();expect(page.locator('#hybridResult table')).to_be_visible(timeout=30000);expect(page.locator('#hybridResult tr')).to_have_count(5);expect(page.locator('#hybridExport')).to_be_enabled();assert page.evaluate('window.__hybridRequests.every(x=>["/klines","/fundingRate"].includes(x))')
   # Exercise both independent engines across the new native 5-minute through weekly grid.
-  assert page.locator('#hybridAlphaFrame option').evaluate_all("a=>a.map(x=>x.value)")==['all','5m','15m','30m','1h','2h','4h','6h','1d','1w']
+  assert page.locator('#hybridAlphaFrame option').evaluate_all("a=>a.map(x=>x.value)")==['all','15m','30m','1h','2h','4h','6h','1d','1w']
   page.locator('#hybridAlphaFrame').select_option('all');page.locator('#hybridICTModel').select_option('all');page.locator('#hybridRun').click()
   expect(page.locator('#hybridStatus')).to_contain_text('aday',timeout=120000);expect(page.locator('#hybridResult tr')).to_have_count(5)
   page.evaluate("Date.now=()=>Date.UTC(2024,5,1,12,1);window.__hybridRequests=[]")

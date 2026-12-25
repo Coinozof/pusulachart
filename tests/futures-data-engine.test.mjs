@@ -99,3 +99,13 @@ test('foreground catalogue and chart reserve works even with older saturated bac
  await f.advance(1000);assert.ok(log.includes(catalogue),'reserved foreground slot must not wait for older background work');
  await front;await f.advance(85000);await Promise.all(background);
 });
+
+test('bot incremental closed-bar requests budget the actual candle count, not 1500',async()=>{
+ const scope=require('../bot-scope.js'),seen=[];
+ const host={centralFuturesData:true,request:async(r,p)=>{seen.push(p);return page(p.startTime,p.limit);}};
+ await scope.read(host,'/klines',{symbol:'BTCUSDT',interval:'5m',startTime:T-M,endTime:T-1,limit:1500});
+ assert.equal(seen[0].limit,1);
+ assert.equal(cost(market(url('BTCUSDT',T-M,T-1,seen[0].limit))),1);
+ await scope.read(host,'/klines',{symbol:'BTCUSDT',interval:'5m',startTime:T-1500*M,endTime:T-1,limit:1500});
+ assert.equal(seen[1].limit,1500);
+});

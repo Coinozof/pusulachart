@@ -2515,7 +2515,7 @@ def radar_stop_and_clear_safety(browser):
     zaman = mtf.locator("#czfMultiWatchMode")
     expect(zaman).to_be_visible()
     expect(zaman).to_have_value("all")
-    assert zaman.evaluate("e=>Array.from(e.options).map(o=>o.value)")==["all","5m","15m","30m","1h","2h","4h","6h","1d","1w"]
+    assert zaman.evaluate("e=>Array.from(e.options).map(o=>o.value)")==["all","15m","30m","1h","2h","4h","6h","1d","1w"]
     expect(zaman.locator("option").first).to_have_text("Tüm zamanlar")
     expect(mtf.locator(".radar-row-tf")).to_be_hidden()
     expect(mtf.locator(".radar-row-tf")).to_have_value("4h")
@@ -2736,10 +2736,10 @@ def radar_stop_and_clear_safety(browser):
     expect(mtf.locator(".radar-row-tf")).to_have_value("12h")
     expect(mtf.locator(".radar-row-upper")).to_have_value("24")
     assert page.evaluate("workspaceTest.state.journal.length") == 6
-    zaman.select_option("5m")
+    zaman.select_option("15m")
     expect(mtf.locator(".radar-row-tf")).to_be_hidden()
     mtf.locator(".radar-bot-kur").click()
-    assert page.evaluate("pcRadarAlarmBridge.list().some(a=>a.bot==='CZF MTF'&&a.active&&a.tf==='5m'&&a.botSetupStrategy?.timeMode==='5m'&&a.botSetupStrategy?.chart===5/60)")
+    assert page.evaluate("pcRadarAlarmBridge.list().some(a=>a.bot==='CZF MTF'&&a.active&&a.tf==='15m'&&a.botSetupStrategy?.timeMode==='15m'&&a.botSetupStrategy?.chart===.25)")
     assert page.evaluate("workspaceTest.state.journal.length") == 6
     page.context.close()
     print("PASS bot drain, selected setup removal, fresh quote safety, journal preservation, and two backtest buttons")

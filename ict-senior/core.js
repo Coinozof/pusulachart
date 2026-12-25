@@ -1,6 +1,6 @@
 /* ICT Senior: only observed, closed USD-M market data and paper setup tracking. */
 (function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory(require('../engine/ict-model.js'),require('../../darula-upgrade/hybrid-bot/market-pulse-engine.js'));else root.PusulaSeniorLive=factory(root.PusulaICT,root.PiyasaNabziMotoru);})(typeof globalThis!=='undefined'?globalThis:this,function(I,Pulse){'use strict';
-const H=3600000,D=24*H,allFrames=[5/60,.25,.5,1,2,4,6,12,24,168],modes=['2022','ob','ote','silver','breaker'];
+const H=3600000,D=24*H,allFrames=[.25,.5,1,2,4,6,12,24,168],modes=['2022','ob','ote','silver','breaker'];
 const variants={baseline:{},structural:{clusters:true,structure:true,quality:true,mqDisplacement:true},rejection:{opkRejection:true,brooksChase:true,bakFvgMin:true},liquidity:{phaseProfile:true,mqLifecycle:true,bakFvgMin:true},htf:{htfDual:true,htfCisd:true},myict:{myBias:true,myC2:true},ipda:{klWeek:true,klIpda:true,klAdr:true},smt:{htfSmt:true,mqSwingSmt:true},po3:{mqPo3:true,mqDisplacement:true},evidence:{fibEvidence:true,fibNetRR:true},sniper:{snPerfect:true},phase:{phaseOte:true,phaseProfile:true},regime:{starRiskGuard:true},session:{sessions:true,sessionIFVG:true},nested:{ynNested:true,ynAtr:true}};
 const clamp=x=>Math.max(-1,Math.min(1,x));const finite=Number.isFinite;
 function boundary(t,tf){const w=tf*H,a=tf===168?4*D:0;return Number.isInteger(w)&&(t-a)%w===0;}
