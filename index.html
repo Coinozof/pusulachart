@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612251648">
+<meta name="pusula-release" content="202612251703">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -20533,6 +20533,12 @@ function updateTopSessionDot() {
 
 /* ======================== FAVORITE LISTS ======================== */
 const MAX_FAVORITE_PAIRS = 50;
+// Only the explicitly seeded ordinary list may grow beyond the standard 50-member limit.
+// Existing member count is never treated as a reason to discard any saved instrument.
+function favoritePairLimit(list){
+  const seed=state.marketCapFirst50Seed;
+  return Math.max(MAX_FAVORITE_PAIRS,list?.pairs?.length||0,seed?.listId===list?.id?Number(seed.capacity)||100:0);
+}
 const favoriteSearchInput = $('#favSearchIn');
 const favoriteSymbolSearch = attachSymbolSearch(favoriteSearchInput,$('#favSearchSug'),{
   exclude:()=>state.favLists.find(list=>list.id===openFavId)?.pairs || [],
@@ -20545,14 +20551,14 @@ function renderFavBar() {
   $('#compactFavCount').textContent = String(count);
   $('#compactAddFavBtn').classList.remove('hidden');
   $('#compactFavItems').innerHTML = state.favLists.map(fl =>
-    '<button type="button" class="pop-item" data-cfl="'+esc(fl.id)+'"><span>'+esc(fl.name)+'</span><small class="mono">'+fl.pairs.length+ '/'+MAX_FAVORITE_PAIRS+'</small></button>'
+    '<button type="button" class="pop-item" data-cfl="'+esc(fl.id)+'"><span>'+esc(fl.name)+'</span><small class="mono">'+fl.pairs.length+ '/'+favoritePairLimit(fl)+'</small></button>'
   ).join('');
 }
 function renderFavPop() {
   const fl = state.favLists.find(x => x.id === openFavId);
   if (!fl) { $('#favPop').classList.add('hidden'); return; }
   $('#favNameIn').value = fl.name;
-  $('#favCntTxt').textContent = `${fl.pairs.length} / ${MAX_FAVORITE_PAIRS}`;
+  $('#favCntTxt').textContent = `${fl.pairs.length} / ${favoritePairLimit(fl)}`;
   $('#favPairsList').innerHTML = fl.pairs.length ? fl.pairs.map(sym => {
     const sObj = resolveSym(sym), t = T[sObj.s];
     const pTxt = t && t.live ? watchPriceLabel(fmtWatchPrice(t.price, sObj.d)) : '--';
@@ -20610,7 +20616,7 @@ $('#favDelListBtn').onclick = () => {
 function addPairToFav(sObj) {
   const fl = state.favLists.find(x => x.id === openFavId); if (!fl) return;
   if (fl.pairs.includes(sObj.s)) { toast(sObj.s + ' zaten listede.'); return; }
-  if (fl.pairs.length >= MAX_FAVORITE_PAIRS) { toast('Bir listede en fazla '+MAX_FAVORITE_PAIRS+' parite olabilir.'); return; }
+  if (fl.pairs.length >= favoritePairLimit(fl)) { toast('Bu listede en fazla '+favoritePairLimit(fl)+' parite olabilir.'); return; }
   fl.pairs.push(sObj.s); saveState(); favoriteSearchInput.value = ''; favoriteSymbolSearch.clear();
   renderFavPop(); renderWatchlist(); refreshWlMetrics();
 }
@@ -28236,7 +28242,8 @@ function watchListMenu() {
   const tools=compactSplitToolbar.matches||watchListEdit?'':'<div class="wl-ref-footer">'+listTool+'<button class="wl-ref-button" data-watch-menu="columns">Ayarlar</button></div>'+
     (marketView?.pairs.length&&!accountWorkspace.viewer()?watchRefButton('save-group','Kategoriyi favorilere ekle','★ '+esc(marketView.name)+' ekle · '+marketView.all.length):'');
   const empty=personal?'Henüz favori listeniz yok.':'Kayıtlı liste yok.';
-  const capAction=!watchListEdit&&!bulk&&marketCapSeedAvailable()?'<div class="wl-ref-footer">'+watchRefButton('cap50-once','Market Cap İlk 50 · bir kez oluştur','+ Market Cap İlk 50','id="wlCap50Once" '+(marketCapSeedBusy?'disabled':'') )+'</div>':'';
+  const capTarget=marketCapSeedTarget(),capName=capTarget?.name||'';
+  const capAction=!watchListEdit&&!bulk&&marketCapSeedAvailable()&&capTarget?'<div class="wl-ref-footer">'+watchRefButton('cap50-once',esc(capName)+' · Market Cap İlk 50 ekle (bir kez)','+ Market Cap İlk 50 → '+esc(capName),'id="wlCap50Once" data-cap-target="'+esc(capTarget.id)+'" '+(marketCapSeedBusy?'disabled':'') )+'</div>':'';
   return watchRefHead(personal?'Favoriler':'İzleme Listeleri')+tools+(rows||'<p class="wl-note">'+empty+'</p>')+edit+capAction+
     (bulk?'<div class="wl-ref-footer wl-bulk-footer">'+
       watchRefButton('bulk-cancel','Vazgeç','Vazgeç')+
@@ -28721,23 +28728,39 @@ function canEditWatchFavorites(){
   const context=window.__pcPaperContext?.();
   return watchFavoritesAccountReady&&!accountPending&&(!context?.pending||!!context.owner)&&(!accountWorkspace.active()||accountWorkspace.signedWorkspace?.());
 }
-const MARKET_CAP_SEED_ID='fl_market_cap_ilk50_once_v1',MARKET_CAP_SEED_NAME='Market Cap İlk 50';
 let marketCapSeedBusy=false;
-function marketCapSeedAvailable(){return !state.marketCapFirst50Seed&&!state.favLists.some(l=>l.id===MARKET_CAP_SEED_ID||normTr(String(l.name||'')).trim()===normTr(MARKET_CAP_SEED_NAME));}
+// Use the visible/explicit existing list first. Otherwise choose the unambiguous
+// traditional Favorites or KRİPTO list; never guess among unrelated lists.
+function marketCapSeedTarget(preferredId){
+  const lists=state.favLists||[];
+  if(preferredId!=null)return lists.find(l=>l.id===preferredId)||(!preferredId&&!lists.length?{id:'',name:'Favoriler',pairs:[]}:null);
+  const active=!marketView&&lists.find(l=>l.id===state.watchActiveId);
+  if(active)return active;
+  const classic=lists.filter(l=>['FAVORILER','FAVORI','KLASIK FAVORILER'].includes(normTr(String(l.name||'')).trim()));
+  if(classic.length===1)return classic[0];
+  const crypto=lists.find(l=>l.id==='fl_kripto');
+  if(crypto)return crypto;
+  if(lists.length===1)return lists[0];
+  return lists.length?null:{id:'',name:'Favoriler',pairs:[]};
+}
+function marketCapSeedAvailable(){return !state.marketCapFirst50Seed;}
 function showMarketCapSeedReport(report){
   const dialog=document.createElement('dialog');dialog.id='marketCapSeedReport';dialog.style.cssText='max-width:min(92vw,460px);max-height:80vh;overflow:auto;padding:16px;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:var(--fg);';
-  const heading=document.createElement('h3');heading.id='marketCapSeedReportTitle';heading.textContent=MARKET_CAP_SEED_NAME+' oluşturuldu';dialog.setAttribute('aria-labelledby',heading.id);dialog.append(heading);
-  const note=document.createElement('p');note.textContent=`CoinGecko ilk 50 · ${report.futuresCount} USDⓈ-M vadeli + ${report.spotCount} Spot = ${report.added} doğrulanmış parite. Liste bir defalık oluşturuldu; bundan sonra ekleme ve silme size ait.`;dialog.append(note);
-  const stamp=document.createElement('small');stamp.textContent='İlk oluşturma: '+new Date(report.at).toLocaleString('tr-TR');dialog.append(stamp);
+  const heading=document.createElement('h3');heading.id='marketCapSeedReportTitle';heading.textContent=report.listName+' · İlk 50 eklendi';dialog.setAttribute('aria-labelledby',heading.id);dialog.append(heading);
+  const note=document.createElement('p');note.textContent=`CoinGecko ilk 50 · ${report.futuresCount} USDⓈ-M vadeli + ${report.spotCount} Spot = ${report.matched} doğrulanmış parite. ${report.added} yeni parite eklendi, ${report.alreadyPresent} parite zaten listede. Eski üyeler ve sıraları korundu. Bundan sonra ekleme ve silme size ait.`;dialog.append(note);
+  const botNote=document.createElement('p');botNote.textContent='Bu mevcut liste bot seçimlerinde de görünür. Spot pariteler USD-M botlarında kullanılamaz. Alfa V2 ve toplu bot başlatma 20, diğer araştırma botları 50 parite/oturum sınırını korur; daha büyük kapsam için ayrı çalışma listesi gerekebilir.';dialog.append(botNote);
+  const stamp=document.createElement('small');stamp.textContent='Bir defalık ekleme: '+new Date(report.at).toLocaleString('tr-TR');dialog.append(stamp);
   const title=document.createElement('p');title.textContent=report.skipped.length?'Eklenemeyen '+report.skipped.length+' varlık (51+ ile doldurulmadı):':'İlk 50 varlığın tamamı eşleşti.';dialog.append(title);
   if(report.skipped.length){const list=document.createElement('ul');for(const item of report.skipped){const li=document.createElement('li');li.textContent=`#${item.rank} ${item.symbol} — ${item.reason}`;list.append(li);}dialog.append(list);}
   const close=document.createElement('button');close.type='button';close.className='btn solid';close.id='marketCapSeedDone';close.textContent='Tamam';close.onclick=()=>dialog.close();dialog.append(close);
   dialog.addEventListener('close',()=>dialog.remove(),{once:true});document.body.append(dialog);dialog.showModal();
 }
-async function createMarketCapFirst50(){
+async function createMarketCapFirst50(targetId){
   if(marketCapSeedBusy)return null;
-  if(!canEditWatchFavorites()){toast('Profil doğrulanmadan liste oluşturulamaz.');return null;}
-  if(!marketCapSeedAvailable()){toast('Market Cap İlk 50 daha önce oluşturulmuş veya bu isimde liste var. Mevcut kayıtlar değiştirilmedi.');return null;}
+  if(!canEditWatchFavorites()){toast('Profil doğrulanmadan liste değiştirilemez.');return null;}
+  if(!marketCapSeedAvailable()){toast('Market Cap İlk 50 daha önce eklendi. Mevcut kayıtlar değiştirilmedi.');return null;}
+  const initialTarget=marketCapSeedTarget(targetId);
+  if(!initialTarget){toast('Önce ekleme yapılacak favori listesini seçin.');return null;}
   const owner=accountWorkspace.paperOwner?.()||null,cloud=accountWorkspace.active();marketCapSeedBusy=true;
   try{
     if(!window.__pcReadMarketCapRanking||!window.PusulaWatchlistImport?.capFirst50)throw Error('Piyasa değeri kaynağı hazır değil.');
@@ -28745,11 +28768,15 @@ async function createMarketCapFirst50(){
     // Cached catalogue data is usable only when its last successful read is recent.
     for(const src of ['bnf','bn']){const v=binanceCatalogs.get(src);if(!v?.checkedAt||Date.now()-v.checkedAt>=15*60000)throw Error('Binance piyasa kataloğu güncel olarak doğrulanamadı.');}
     const result=PusulaWatchlistImport.capFirst50(ranked,usdM,spot);
-    if(!canEditWatchFavorites()||(accountWorkspace.paperOwner?.()||null)!==owner||accountWorkspace.active()!==cloud)throw Error('Profil değişti; liste oluşturulmadı.');
-    if(!marketCapSeedAvailable())throw Error('Market Cap İlk 50 zaten var; mevcut listeye dokunulmadı.');
-    const list={id:MARKET_CAP_SEED_ID,name:MARKET_CAP_SEED_NAME,pairs:result.markets.map(m=>m.s)};
-    const report={version:1,at:Date.now(),source:'CoinGecko',rankCount:50,added:list.pairs.length,futuresCount:result.futuresCount,spotCount:result.spotCount,skipped:result.skipped};
-    const patch={favLists:[...state.favLists,list],watchActiveId:list.id,marketCapFirst50Seed:report,binanceSymbols:[...state.binanceSymbols],binanceContracts:{...state.binanceContracts}};
+    if(!canEditWatchFavorites()||(accountWorkspace.paperOwner?.()||null)!==owner||accountWorkspace.active()!==cloud)throw Error('Profil değişti; liste değiştirilmedi.');
+    const target=marketCapSeedTarget(initialTarget.id);
+    if(!target||!marketCapSeedAvailable())throw Error('Hedef liste değişti veya İlk 50 zaten eklendi; mevcut kayıtlar korundu.');
+    const exists=!!target.id,previous=target.pairs,seen=new Set(previous.map(p=>String(p).replace(/^BINANCE:/i,'').toUpperCase())),additions=result.markets.map(m=>m.s).filter(p=>!seen.has(p));
+    // Spot and USD-M are different instruments, not duplicates of each other.
+    const list={...target,id:exists?target.id:newWatchListId(),pairs:[...previous,...additions]};
+    const report={version:2,at:Date.now(),source:'CoinGecko',listId:list.id,listName:list.name,rankCount:50,matched:result.markets.length,added:additions.length,alreadyPresent:result.markets.length-additions.length,futuresCount:result.futuresCount,spotCount:result.spotCount,capacity:Math.max(100,list.pairs.length),skipped:result.skipped};
+    const patch={favLists:exists?state.favLists.map(l=>l.id===target.id?list:l):[list],marketCapFirst50Seed:report,binanceSymbols:[...state.binanceSymbols],binanceContracts:{...state.binanceContracts}};
+    if(!exists)patch.watchActiveId=list.id;
     const spotKeys=new Set(patch.binanceSymbols);
     for(const {s,id,n,c,src,base,quote,relatedChina,d} of result.markets){
       patch.binanceContracts[s]={s,id,n,c,src,base,quote,relatedChina,d};if(src==='bn')spotKeys.add(s);
@@ -28757,9 +28784,9 @@ async function createMarketCapFirst50(){
     patch.binanceSymbols=[...spotKeys];
     const before=Object.fromEntries(Object.keys(patch).map(k=>[k,state[k]]));Object.assign(state,patch);
     if(!saveState()){Object.assign(state,before);throw Error('Liste kaydedilemedi; mevcut kayıtlar korundu.');}
-    // The committed list is already durable. A display failure must not claim that it wasn't created.
-    try{result.markets.forEach(regSym);stopMarketView();renderFavBar();renderWatchlist();refreshWlMetrics();window.pcRefreshRadarStars?.();}catch(_){}
-    try{showMarketCapSeedReport(report);}catch(_){toast(`${MARKET_CAP_SEED_NAME}: ${report.added}/50 · Atlanan: ${report.skipped.map(x=>x.symbol).join(', ')||'yok'}`);}
+    // Existing list selection, other lists and section offsets are unaffected.
+    try{result.markets.forEach(regSym);renderFavBar();renderFavPop();renderWatchlist();refreshWlMetrics();window.pcRefreshRadarStars?.();}catch(_){}
+    try{showMarketCapSeedReport(report);}catch(_){toast(`${report.listName}: ${report.added} yeni / ${report.matched} doğrulandı · Atlanan: ${report.skipped.map(x=>x.symbol).join(', ')||'yok'}`);}
     return list.id;
   }catch(error){toast((error?.message||'Market Cap İlk 50 alınamadı.')+' Tekrar deneyebilirsiniz.');return null;}
   finally{marketCapSeedBusy=false;}
@@ -28769,7 +28796,7 @@ function appendWatchFavorite(market,listId){
   const list=state.favLists.find(entry=>entry.id===listId);
   if(!list||!market){toast('Önce bir favori listesi seçin.');return false;}
   if(list.pairs.includes(market.s)){toast(market.s+' zaten listede.');return false;}
-  if(list.pairs.length>=MAX_FAVORITE_PAIRS){toast('Bir listede en fazla '+MAX_FAVORITE_PAIRS+' parite olabilir.');return false;}
+  if(list.pairs.length>=favoritePairLimit(list)){toast('Bu listede en fazla '+favoritePairLimit(list)+' parite olabilir.');return false;}
   const lists=state.favLists.map(entry=>entry===list?{...entry,pairs:[...entry.pairs,market.s]}:entry);
   if(!saveWatchMutation({favLists:lists,watchActiveId:list.id,wlHiddenLists:state.wlHiddenLists.filter(id=>id!==list.id)},market)){
     toast('Liste kaydedilemedi; mevcut kayıtlar korundu.');return false;
@@ -28887,7 +28914,7 @@ function dispatchWatchRefAction(event) {
   if(action==='save-group'){saveMarketGroup();return;}
   if(action==='cap50-once'){
     button.disabled=true;button.textContent='İlk 50 okunuyor…';
-    void createMarketCapFirst50().then(id=>{if(id)wlCloseDD();else if(wlDDKind==='lists'||wlDDKind==='favorites')watchRefreshMenu();});return;
+    void createMarketCapFirst50(button.dataset.capTarget).then(id=>{if(id)wlCloseDD();else if(wlDDKind==='lists'||wlDDKind==='favorites')watchRefreshMenu();});return;
   }
   const list=state.favLists.find(entry=>entry.id===button.dataset.watchId);
   if (action==='close') { watchListEdit?.controller?.abort();wlCloseDD(); return; }
@@ -29343,7 +29370,7 @@ function watchPairMenu(){
   const members=lists.filter(list=>list.pairs.includes(symbol));
   const targets=lists.filter(list=>!list.pairs.includes(symbol));
   const options=(items,limit=false)=>items.map(list=>`<option value="${esc(list.id)}" ${list.id===listId?'selected':''}
-    ${limit&&list.pairs.length>=MAX_FAVORITE_PAIRS?'disabled':''}>${esc(list.name)} (${list.pairs.length}/${MAX_FAVORITE_PAIRS})</option>`).join('');
+    ${limit&&list.pairs.length>=favoritePairLimit(list)?'disabled':''}>${esc(list.name)} (${list.pairs.length}/${favoritePairLimit(list)})</option>`).join('');
   const extra=group&&marketView?.groupKey===group&&!marketView.basePairs.includes(symbol);
   return watchRefHead(esc(symbol)+' · Favoriler')+
     (members.length?`<label for="wlPairSource">Kayıtlı olduğu liste</label>
@@ -29417,7 +29444,7 @@ function editPairFavorite(action){
   const target=create?{id:newWatchListId(),name,pairs:[]}:lists.find(l=>l.id===$('#wlPairTarget')?.value);
   if(!target){watchFeedback('Uygun bir hedef liste seçin.');return;}
   if(target.pairs.includes(symbol)){watchFeedback('Parite zaten bu listede.');return;}
-  if(target.pairs.length>=MAX_FAVORITE_PAIRS){watchFeedback('Bu liste dolu.');return;}
+  if(target.pairs.length>=favoritePairLimit(target)){watchFeedback('Bu liste dolu.');return;}
   const added={...target,pairs:[...target.pairs,symbol]};
   const patch={favLists:state.favLists.map(list=>list===target?added:list)};
   if(create)patch.favLists.push(added);
@@ -37054,7 +37081,7 @@ function transferRadarMatches() {
   const selected=scannerResult.matches.filter(({market})=>scannerSelected.has(market.s));
   const known=new Set(list.pairs.map(pair=>resolveSym(pair)?.s || pair));
   const additions=selected.filter(({market})=>!known.has(market.s));
-  const accepted=additions.slice(0,Math.max(0,MAX_FAVORITE_PAIRS-list.pairs.length));
+  const accepted=additions.slice(0,Math.max(0,favoritePairLimit(list)-list.pairs.length));
   const previous=list.pairs;
   const previousSymbols=state.binanceSymbols, previousContracts=state.binanceContracts;
   if(accepted.length) {
@@ -37072,7 +37099,7 @@ function transferRadarMatches() {
   }
   const duplicates=selected.length-additions.length, overflow=additions.length-accepted.length;
   scannerForm.transferMsg.textContent=accepted.length+' eklendi'+(duplicates?' · '+duplicates+' zaten listede':'')+
-    (overflow?' · '+overflow+' parite sığmadı (en çok '+MAX_FAVORITE_PAIRS+')':'');
+    (overflow?' · '+overflow+' parite sığmadı (en çok '+favoritePairLimit(list)+')':'');
   scannerForm.transferMsg.hidden=false;
 }
 
@@ -50064,7 +50091,7 @@ window.__pcMobBridge = {
     return out;
   },
   activeWatchlist:()=>watchActiveList()?.id||'',
-  marketCapSeedAvailable,marketCapSeedBusy:()=>marketCapSeedBusy,createMarketCapFirst50,
+  marketCapSeedAvailable,marketCapSeedTarget:(id)=>{const l=marketCapSeedTarget(id);return l&&{id:l.id,name:l.name};},marketCapSeedBusy:()=>marketCapSeedBusy,createMarketCapFirst50,
   addWatchlistPair:(market,listId)=>appendWatchFavorite(market,listId),
   bindMarketSearch:(input,list,opts)=>attachSymbolSearch(input,list,{...opts,limit:40}),
   watchlistContains:(listId,symbol)=>state.favLists.find(x=>x.id===listId)?.pairs.includes(symbol)===true,
@@ -52849,7 +52876,8 @@ document.addEventListener('DOMContentLoaded', () => {
         mobWlOrder = [activeWlId, ...mobWlOrder.filter(id => id !== activeWlId)];
       }
       const chips = mobWlOrder.map(id => ['fl:' + id, wlMap.get(id).name]);
-      const capAction=b.marketCapSeedAvailable?.()?`<button type="button" class="mh-cat" data-mh-cap50="1" ${b.marketCapSeedBusy?.()?'disabled':''}>${b.marketCapSeedBusy?.()?'İlk 50 okunuyor…':'+ Market Cap İlk 50'}</button>`:'';
+      const capTarget=b.marketCapSeedTarget?.(activeMktFilter?undefined:(activeWlId||undefined));
+      const capAction=b.marketCapSeedAvailable?.()&&capTarget?`<button type="button" class="mh-cat" data-mh-cap50="1" data-cap-target="${escapeSwipeText(capTarget.id)}" aria-label="Market Cap İlk 50 → ${escapeSwipeText(capTarget.name)} (bir kez)" ${b.marketCapSeedBusy?.()?'disabled':''}>${b.marketCapSeedBusy?.()?'İlk 50 okunuyor…':'+ Market Cap İlk 50 → '+escapeSwipeText(capTarget.name)}</button>`:'';
       catsEl.innerHTML = capAction+chips.map(([id, lbl]) =>
         `<button type="button" class="mh-cat ${homeCat===id?'on':''}" data-mhcat="${id}">${lbl}</button>`
       ).join('');
@@ -52931,7 +52959,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const cap=e.target.closest('[data-mh-cap50]');
     if(cap){
       if(cap.disabled)return;cap.disabled=true;cap.textContent='İlk 50 okunuyor…';
-      void api()?.createMarketCapFirst50?.().then(id=>{if(id){activeMktFilter=null;homeCat='fl:'+id;mobWlOrder=[id,...mobWlOrder.filter(x=>x!==id)];byId('pcMobHomeSearch').value='';}renderHome();});return;
+      void api()?.createMarketCapFirst50?.(cap.dataset.capTarget).then(id=>{if(id){activeMktFilter=null;homeCat='fl:'+id;mobWlOrder=[id,...mobWlOrder.filter(x=>x!==id)];byId('pcMobHomeSearch').value='';}renderHome();});return;
     }
     const btn = e.target.closest('[data-mhcat]');
     if (!btn) return;
