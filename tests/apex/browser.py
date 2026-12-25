@@ -13,7 +13,7 @@ with sync_playwright() as p:
   page.locator('#apexSettings').click();expect(page.locator('#apexBody')).to_be_visible();assert page.evaluate('window.__apexRequests.length')==0
   page.locator('#apexFrom').fill('2024-06-01');page.locator('#apexTo').fill('2024-06-02');page.locator('#apexRun').click();expect(page.locator('#apexResult table')).to_be_visible(timeout=30000);expect(page.locator('#apexResult tr').first).to_be_visible();expect(page.locator('#apexExport')).to_be_enabled();assert page.evaluate('window.__apexRequests.every(x=>["/klines","/fundingRate"].includes(x))')
   page.evaluate("Date.now=()=>Date.UTC(2024,5,1,12,1);window.__apexRequests=[]")
-  page.locator('#apexForward').click();expect(page.locator('#apexBadge')).to_have_text('Test Et');assert page.evaluate('window.__apexRequests.length')==0
-  page.locator('#apexStop').click();expect(page.locator('#apexForward')).to_have_text('Test Et · Devam');page.locator('#apexForward').click();expect(page.locator('#apexBadge')).to_have_text('Test Et');page.locator('#apexStop').click();assert page.evaluate('window.__apexRequests.length')==0
+  page.locator('#apexForward').click();expect(page.locator('#apexBadge')).to_have_text('Açık');assert page.evaluate('window.__apexRequests.length')==0
+  page.locator('#apexStop').click();expect(page.locator('#apexForward')).to_have_text('Test Et · Devam');page.locator('#apexForward').click();expect(page.locator('#apexBadge')).to_have_text('Açık');page.locator('#apexStop').click();assert page.evaluate('window.__apexRequests.length')==0
   print('PASS separate APEX radar card, real worker, explicit forward pause',w,flush=True);page.close()
  b.close()

@@ -13,7 +13,7 @@ with sync_playwright() as p:
   page.locator('#bakomeSettings').click();expect(page.locator('#bakomeBody')).to_be_visible();assert page.evaluate('window.__bakomeRequests.length')==0
   page.locator('#bakomeFrom').fill('2024-06-01');page.locator('#bakomeTo').fill('2024-06-02');page.locator('#bakomeRun').click();expect(page.locator('#bakomeResult table')).to_be_visible(timeout=30000);expect(page.locator('#bakomeResult tr').first).to_be_visible();expect(page.locator('#bakomeExport')).to_be_enabled();assert page.evaluate('window.__bakomeRequests.every(x=>["/klines","/fundingRate"].includes(x))')
   page.evaluate("Date.now=()=>Date.UTC(2024,5,1,12,1);window.__bakomeRequests=[]")
-  page.locator('#bakomeForward').click();expect(page.locator('#bakomeBadge')).to_have_text('Test Et');assert page.evaluate('window.__bakomeRequests.length')==0
-  page.locator('#bakomeStop').click();expect(page.locator('#bakomeForward')).to_have_text('Test Et · Devam');page.locator('#bakomeForward').click();expect(page.locator('#bakomeBadge')).to_have_text('Test Et');page.locator('#bakomeStop').click();assert page.evaluate('window.__bakomeRequests.length')==0
+  page.locator('#bakomeForward').click();expect(page.locator('#bakomeBadge')).to_have_text('Açık');assert page.evaluate('window.__bakomeRequests.length')==0
+  page.locator('#bakomeStop').click();expect(page.locator('#bakomeForward')).to_have_text('Test Et · Devam');page.locator('#bakomeForward').click();expect(page.locator('#bakomeBadge')).to_have_text('Açık');page.locator('#bakomeStop').click();assert page.evaluate('window.__bakomeRequests.length')==0
   print('PASS separate BAKOME radar card, real worker, explicit forward pause',w,flush=True);page.close()
  b.close()

@@ -9,7 +9,7 @@ const redraw=()=>window.__pcIctHost?.()?.sched?.();
 const btn=(title,html)=>{const b=document.createElement('button');b.type='button';b.title=title;b.setAttribute('aria-label',title);b.innerHTML=html;return b};
 const eyeIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="ict-eye-slash" d="m3 3 18 18"/></svg>';
 const bellIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 20a2 2 0 0 0 4 0"/></svg>';
-const research=[['hybrid','Alfa + ICT Hibrit Bot','HBR'],['sniper','Sniper SMC Bot','SNP'],['star','STAR-EA Bot','STAR'],['bakome','BAKOME Gold Scalper','BAK'],['darula','Darula ICT-EA Bot','DAR'],['apex','APEX Kill Zone Bot','APEX'],['senior','ICT Senior Bot','ICT-S']];
+const research=[['hybrid','Alfa + ICT Hibrit Bot','HBR'],['sniper','Sniper SMC Bot','SNP'],['star','STAR-EA Bot','STAR'],['bakome','BAKOME Gold Scalper','BAK'],['darula','Darula ICT-EA Bot','DAR'],['apex','APEX Kill Zone Bot','APEX'],['senior','ICT Senior Bot','ICT-S'],['fractal','Fractal Ultra Pro Bot','FRCT']];
 const researchKeys=new Set(research.map(x=>x[0]));
 const labels=[['alfa','Alfa Bot','ALFA'],['avwap','AVWAP-3XG','3XG'],['czf','CZF MTF','CZF'],...research];
 const source=(key)=>researchKeys.has(key)?q('#'+key+'BotCard'):key==='alfa'?q('#scAlfaBotPanel'):q('[data-radar-bot="'+(key==='avwap'?'AVWAP-3X':'CZF MTF')+'"]');
@@ -52,15 +52,20 @@ function mount(key,label,short){
  const close=()=>{card.querySelector('.bot-chart-actions')?.dispatchEvent(new Event('bot-release'));card.querySelectorAll('.bot-chart-fields label').forEach(l=>l.dispatchEvent(new Event('bot-release')));card.hidden=true;card.replaceChildren()};card.addEventListener('ict-close',close);
  const alfaEye=q('#scAlfaOverlayBtn');
  const setAlfaVisible=(v)=>{if(key==='alfa'&&alfaEye&&alfaEye.classList.contains('on')!==v)alfaEye.click()};
- const sync=()=>{orb.hidden=!setup.attached;orb.dataset.visible=String(setup.visible);eye.setAttribute('aria-pressed',String(setup.visible));eye.querySelector('.ict-eye-slash').style.display=setup.visible?'none':'';show.textContent=setup.attached&&setup.visible?'Grafikte göster ✓':'Grafikte göster';show.classList.toggle('on',setup.attached&&setup.visible);const status=key==='alfa'?q('#scAlfaStatePill')?.textContent:(isResearch?q('#'+key+'Badge'):q('.radar-bot-state',root))?.textContent;orb.dataset.running=String(/çalışıyor|aktif|test et/i.test(status||'')&&!/durdur|kapalı/i.test(status||''));save()};
+ const sync=()=>{orb.hidden=!setup.attached;orb.dataset.visible=String(setup.visible);eye.setAttribute('aria-pressed',String(setup.visible));eye.querySelector('.ict-eye-slash').style.display=setup.visible?'none':'';show.textContent=setup.attached&&setup.visible?'Grafikte göster ✓':'Grafikte göster';show.classList.toggle('on',setup.attached&&setup.visible);const status=key==='alfa'?(q('#alfaPa2Badge')?.textContent==='Açık'?'Açık':q('#scAlfaStatePill')?.textContent):(isResearch?q('#'+key+'Badge'):q('.radar-bot-state',root))?.textContent;orb.dataset.running=String(/çalışıyor|aktif|test et|açık/i.test(status||'')&&!/durdur|kapalı/i.test(status||''));const badge=isResearch?q('#'+key+'Badge'):null;if(badge)badge.dataset.phase=orb.dataset.running==='true'?'active':'idle';save()};
  show.onclick=()=>{setup.attached=setup.visible=true;setAlfaVisible(true);sync();row.dispatchEvent(new CustomEvent('pc-bot-show',{detail:orb}));redraw()};
  ball.onclick=()=>ball.setAttribute('aria-expanded',String(orb.classList.toggle('open')));
  eye.onclick=()=>{setup.visible=!setup.visible;setAlfaVisible(setup.visible);sync();redraw()};
  remove.onclick=()=>{setup.attached=false;setup.visible=false;setAlfaVisible(false);orb.classList.remove('open');ball.setAttribute('aria-expanded','false');close();sync();redraw()};
  function open(alarmMode){
   closeCards(card);close();const h=document.createElement('header'),title=document.createElement('strong'),x=btn('Kapat','×');title.textContent=label+(alarmMode?' · Alarm':' · Ayarlar');h.append(title,x);x.onclick=close;card.append(h);
-  if(isResearch&&alarmMode){const l=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=!!setup.alarm;l.append(check,document.createTextNode(' Yeni sanal girişte bu sekmede bildirim ve ses'));check.onchange=()=>{setup.alarm=check.checked;save();if(check.checked){try{window.__pcIctHost?.()?.soundBot?.();}catch{}}};card.append(l);const n=document.createElement('p');n.textContent='Yalnız ileri sanal testte gerçekleşen yeni girişler; geçmiş backtest için alarm yok.';card.append(n);card.hidden=false;return;}
-  if(isResearch&&!alarmMode){const sel=q('#'+key+'List');if(sel){const v=sel.value,lists=window.__pcIctHost?.()?.favLists||[];sel.replaceChildren(new Option('Grafikteki parite','current'),...lists.map(x=>new Option(x.name||x.id,'fl:'+x.id)));if([...sel.options].some(o=>o.value===v))sel.value=v;}}
+  if(isResearch&&alarmMode){
+    const fields=[['enabled','Bot alarmı açık'],['entry','İşlem açıldığında'],['tp','TP gerçekleştiğinde'],['exit','İşlem kapandığında'],['sound','Sesli bildirim']];
+    const cfg=setup.alarmPrefs||(setup.alarmPrefs={enabled:!!setup.alarm,entry:true,tp:true,exit:true,sound:true,armedAt:Date.now()});
+    for(const [k,label]of fields){const l=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=!!cfg[k];l.append(check,document.createTextNode(' '+label));check.onchange=()=>{cfg[k]=check.checked;if(k==='enabled'&&check.checked){cfg.armedAt=Date.now();window.__pcIctHost?.()?.requestBotPermission?.();}save();};card.append(l);}
+    const n=document.createElement('p');n.textContent='Yalnız gerçekleşen ileri sanal giriş/TP/çıkışlar. Bilgisayar ve telefon için arka plan bildirimi ve cihaz eşleştirmesi gerekir.';card.append(n);card.hidden=false;return;}
+
+  if(isResearch&&!alarmMode){const sel=q('#'+key+'List');if(sel&&!sel.disabled){const v=sel.value,lists=window.__pcIctHost?.()?.favLists||[];if(window.PusulaBotScope)window.PusulaBotScope.fill(sel,window.__pcIctHost?.(),{validated:key==='senior'});else{sel.replaceChildren(new Option('Grafikteki parite','current'),...lists.map(x=>new Option(x.name||x.id,'fl:'+x.id)));if([...sel.options].some(o=>o.value===v))sel.value=v;}}}
   if(alarmMode&&key==='avwap'){const original=q('.radar-bot-notify',root);if(original&&!original.disabled){close();original.click();return;}const n=document.createElement('small');n.textContent='AVWAP-3XG bildirimleri masaüstünde yönetilir.';card.append(n);card.hidden=false;return;}
   if(alarmMode&&key==='czf'&&q('#czfMtfAlerts')?.hidden)q('.radar-bot-notify',root)?.click();
   if(!alarmMode&&key==='alfa'&&q('#scAlfaSettingsBox')?.hidden)q('#scAlfaSettingsBtn')?.click();
@@ -68,8 +73,9 @@ function mount(key,label,short){
   const a=document.createElement('div');a.className='bot-chart-actions';card.append(a);
   if(alarmMode){proxyAction(a,key==='alfa'?q('#scAlfaSaveCfgBtn'):q('[data-czf-save-alerts]',root),'Kaydet');if(key==='alfa')proxyAction(a,q('#scAlfaTestAlarmBtn'),'Test Alarmı');}
   else if(isResearch){for(const [id,t] of [[key+(key==='senior'?'Start':'Forward'),'▶ Test Et · Başlat/Devam'],[key+'Stop','⏹ Durdur'],[key+'Run','Backtest'],[key+'New','Yeni sanal oturum']])proxyAction(a,q('#'+id),t);}
-  else if(key==='alfa'){for(const [id,t] of [['scAlfaSaveCfgBtn','Kaydet'],['scAlfaStartBtn','Test Et'],['scAlfaStopBtn','Eski oturumu durdur'],['alfaPa2Start','V2 Test Et · Başlat/Devam'],['alfaPa2Stop','V2 Durdur']])proxyAction(a,q('#'+id),t);}
+  else if(key==='alfa'){for(const [id,t] of [['scAlfaSaveCfgBtn','Kaydet'],['scAlfaStartBtn','Test Et'],['scAlfaStopBtn','Durdur'],['alfaPa2Start','V2 Başlat'],['alfaPa2Stop','V2 Durdur'],['alfaPa2New','V2 Yeni oturum']])proxyAction(a,q('#'+id),t);}
   else{for(const [sel,t] of [['.radar-bot-save','Kaydet'],['.radar-bot-kur','Botu Kur'],['.radar-bot-stop','Botu Durdur']])proxyAction(a,q(sel,root),t);}
+  if(isResearch||key==='avwap'||key==='czf'||key==='alfa'){const sym=norm(window.__pcIctHost?.()?.curSym?.s),watch=[...(researchWatch.get(key)||[]),...(key==='czf'?(researchWatch.get('czf-multi')||[]):key==='alfa'?(researchWatch.get('alfa-v2')||[]):[]),...(researchPending.get(key)||[])].filter(p=>norm(p.symbol||p.sym)===sym&&sameFrame(p,window.__pcIctHost?.()?.curTf?.ms)&&(!p.expiry||p.expiry>Date.now()));const section=document.createElement('div');section.className='sc-ai-perf-panel';const tt=document.createElement('strong');tt.textContent='Seçili parite · gerçek kurulum takibi';section.append(tt);for(const p of watch.slice(0,12)){const row=document.createElement('p');row.textContent=[p.signalTf??p.tf??p.mode,p.side===1?'LONG':'SHORT',p.score!=null?'Puan '+p.score:'',window.PusulaBotScope?.describe({...p,scenario:p.scenario||p.model||p.mode,checks:p.checks||p.reasons})||'',p.limit?'Giriş '+p.limit:'',p.stop?'SL '+p.stop:'',p.target?'TP '+p.target:''].filter(Boolean).join(' · ');section.append(row);}if(!watch.length)section.append(document.createTextNode(' — Henüz gözlenen kurulum yok.'));card.append(section);}
   if(!f.childElementCount){const n=document.createElement('small');n.textContent='Bu cihazda düzenlenebilir ayar yok.';card.append(n)}
   card.hidden=false;
  }
@@ -79,11 +85,16 @@ function mount(key,label,short){
 }
 function norm(s){return String(s||'').toUpperCase().replace(/^BINANCE:/,'').replace(/\.P$/,'')}
 function stamp(v){return typeof v==='number'?v:Date.parse(v)}
-const trade=(p,key,bt)=>({sym:norm(p.sym||p.symbol||p.pair),t:stamp(p.entryAt??p.entryTs??p.entryTime??p.at),entry:Number(p.entryPrice??p.entry??p.price),side:p.side===1||String(p.side).toUpperCase()==='LONG'?1:p.side===-1||String(p.side).toUpperCase()==='SHORT'?-1:0,exit:stamp(p.exitAt??p.exitTs??p.exitTime??p.t),stop:Number(p.stop??p.sl),target:Number(p.target??p.tp),key,bt});
-const researchResults=new Map(),researchPending=new Map(),seenForward=new Map();let alfaV2Rows=[],alfaV2Watch=[];window.__pcAlfaV2Watch=rows=>{alfaV2Watch=Array.isArray(rows)?rows:[];redraw()};window.__pcAlfaV2ChartResult=rows=>{alfaV2Rows=Array.isArray(rows)?rows:[];redraw()};
+function tfMs(v){if(Number.isFinite(v))return v*3600000;const m=String(v||'').trim().match(/^(\d+(?:\.\d+)?)\s*(dk|d|m|sa|s|h|G|H|w)/);if(!m)return null;return +m[1]*({dk:60000,d:60000,m:60000,sa:3600000,s:3600000,h:3600000,G:86400000,H:604800000,w:604800000}[m[2]]||0);}
+function sameFrame(p,ms){const x=tfMs(p.signalTf??p.tf??p.hours??(p.mode==='swing'?4:null));return !x||!ms||x===ms||tfMs(p.htf)===ms;}
+
+const trade=(p,key,bt)=>({sym:norm(p.sym||p.symbol||p.pair),t:stamp(p.entryAt??p.entryTs??p.entryTime??p.at),entry:Number(p.entryPrice??p.entry??p.price),side:p.side===1||String(p.side).toUpperCase()==='LONG'?1:p.side===-1||String(p.side).toUpperCase()==='SHORT'?-1:0,exit:stamp(p.exitAt??p.exitTs??p.exitTime??p.t),stop:Number(p.stop??p.sl),target:Number(p.target??p.tp??p.tp2),tp1:Number(p.tp1),tf:p.signalTf??p.tf??p.hours??(p.mode==='swing'?4:null),key,bt});
+const researchResults=new Map(),researchPending=new Map(),researchWatch=new Map(),seenForward=new Map();let alfaV2Rows=[];window.__pcAlfaV2ChartResult=rows=>{alfaV2Rows=Array.isArray(rows)?rows:[];redraw()};window.__pcAlfaV2Watch=rows=>{researchWatch.set('alfa-v2',(rows||[]).map(x=>({...x,limit:x.entryReference,target:x.tp2,score:x.confidence,expiry:x.entryAt+90000,checks:x.reasons})));redraw();};
+window.__pcResearchWatch=(key,watch)=>{researchWatch.set(key,watch?.plans||[]);redraw();};
+const alerted=new Set();window.__pcResearchAlarmEvents=(key,events)=>{const cfg=prefs[key]?.alarmPrefs;if(!cfg?.enabled)return;for(const x of events){if(!cfg[x.kind]||x.time<(cfg.armedAt||0)||Date.now()-x.time>3600000||alerted.has(x.id))continue;alerted.add(x.id);if(alerted.size>2500)alerted.delete(alerted.values().next().value);try{window.__pcRelayResearchBotEvent?.(x,cfg);}catch{}}};
 window.__pcResearchBotResult=(key,result,backtest)=>{if(!researchKeys.has(key))return;
  const list=result?[...(result.ledger||[]),...(result.openPositions||[])].map(r=>trade(r,key,!!backtest)):[];researchResults.set(key,list);researchPending.set(key,!backtest&&result?result.pendingOrders||[]:[]);
- if(!backtest&&result){const seen=seenForward.get(key),now=new Set(list.filter(p=>p.side&&Number.isFinite(p.t)).map(p=>p.sym+'|'+p.side+'|'+p.t));if(seen&&prefs[key]?.alarm){for(const p of list){const id=p.sym+'|'+p.side+'|'+p.t;if(!now.has(id)||seen.has(id)||Date.now()-p.t>3600000)continue;seen.add(id);try{window.__pcIctHost?.()?.toast?.(research.find(x=>x[0]===key)[1]+' · '+p.sym+' '+(p.side===1?'LONG':'SHORT')+' (sanal)');window.__pcIctHost?.()?.soundBot?.();}catch{}}}seenForward.set(key,now);}else if(!result)seenForward.delete(key);redraw();
+ if(!backtest&&result){const seen=seenForward.get(key),now=new Set(list.filter(p=>p.side&&Number.isFinite(p.t)).map(p=>p.sym+'|'+p.side+'|'+p.t));if(seen&&prefs[key]?.alarm&&!prefs[key]?.alarmPrefs){for(const p of list){const id=p.sym+'|'+p.side+'|'+p.t;if(!now.has(id)||seen.has(id)||Date.now()-p.t>3600000)continue;seen.add(id);try{window.__pcIctHost?.()?.toast?.(research.find(x=>x[0]===key)[1]+' · '+p.sym+' '+(p.side===1?'LONG':'SHORT')+' (sanal)');window.__pcIctHost?.()?.soundBot?.();}catch{}}}seenForward.set(key,now);}else if(!result)seenForward.delete(key);redraw();
 };
 window.__pcOtherBotBacktest=(key,rows,sym)=>{results.set(key,rows.map(r=>trade({...r,sym:r.sym||sym},key,true)));redraw()};
 window.__pcPaintOtherBots=(ctx,e)=>{
@@ -94,9 +105,13 @@ window.__pcPaintOtherBots=(ctx,e)=>{
  for(const [key,label]of [['avwap','3XG'],['czf','CZF'],['alfa-v2','ALFA2'],...research.map(([k,l,short])=>[k,short])]){
   const pref=controls.get(key==='alfa-v2'?'alfa':key)?.setup;if(!pref?.attached||!pref.visible)continue;
   const list=[...rows.filter(r=>r.key===key).map(r=>trade(r,key,false)),...(results.get(key)||[]),...(researchResults.get(key)||[]),...(key==='alfa-v2'?alfaV2Rows.map(p=>trade(p,key,false)):[])];
-  if(key==='alfa-v2')for(const p of alfaV2Rows.filter(x=>x.status==='OPEN'&&norm(x.sym)===sym)){for(const [v,name,col]of [[p.entry,'Giriş','#2563eb'],[p.sl,p.beActive?'BE':'SL','#ef4444'],[p.tp1,'TP1','#16a34a'],[p.tp2,'TP2','#16a34a']]){if(!Number.isFinite(v))continue;const yy=y(v);if(yy<0||yy>mainH)continue;ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=1;ctx.setLineDash?.([3,3]);ctx.beginPath();ctx.moveTo(Math.max(0,pw-150),yy);ctx.lineTo(pw,yy);ctx.stroke?.();ctx.fillText('ALFA2 '+name+' '+v.toLocaleString('tr-TR',{maximumFractionDigits:8}),Math.max(0,pw-150),yy-7);}ctx.setLineDash?.([]);}
-  for(const p of key==='alfa-v2'?alfaV2Watch.map(x=>({...x,limit:x.entryReference,target:x.tp2,score:x.confidence})):(researchPending.get(key)||[])){if(norm(p.symbol||p.sym)!==sym||!Number.isFinite(p.limit)||!Number.isFinite(p.stop)||!Number.isFinite(p.target))continue;const c=p.side===1?'#2563eb':'#ea580c';ctx.strokeStyle=c;ctx.fillStyle=c;ctx.lineWidth=1;ctx.setLineDash?.([4,4]);for(const [value,kind] of [[p.limit,'Bekleyen'],[p.stop,'SL'],[p.target,'TP']]){const yy=y(value);if(yy<0||yy>mainH)continue;ctx.beginPath();ctx.moveTo(Math.max(0,pw-145),yy);ctx.lineTo(pw,yy);ctx.stroke?.();ctx.fillText(label+' '+kind+(kind==='Bekleyen'&&Number.isFinite(p.score)?' '+p.score.toFixed(0):''),Math.max(0,pw-145),yy-7);}ctx.setLineDash?.([]);}
-  for(const p of list){if(p.sym!==sym||!p.side||!Number.isFinite(p.t)||!(p.entry>0)||p.t<bars[0].t||p.t>=bars.at(-1).t+span)continue;const i=find(p.t);if(i<i0||i>i1)continue;const x=xOf(i),yy=y(p.entry),bar=bars[i],long=p.side===1,col=long?'#2563eb':'#ea580c',py=long?Math.min(mainH-10,y(bar.l)+10):Math.max(10,y(bar.h)-10);ctx.fillStyle=col;
+  for(const p of [...new Map([...(researchWatch.get(key)||[]),...(key==='czf'?(researchWatch.get('czf-multi')||[]):key==='alfa'?(researchWatch.get('alfa-v2')||[]):[]),...(researchPending.get(key)||[])].filter(p=>!Number.isFinite(p.expiry)||p.expiry>Date.now()).map(p=>[(p.symbol||p.sym)+'|'+(p.signalTf??p.tf??p.mode)+'|'+p.side+'|'+p.limit,p])).values()]){if(norm(p.symbol||p.sym)!==sym||!sameFrame(p,span)||!Number.isFinite(p.limit))continue;const c=p.side===1?'#2563eb':'#ea580c';ctx.strokeStyle=c;ctx.fillStyle=c;ctx.lineWidth=1;
+    if(Number.isFinite(p.zoneLo)&&Number.isFinite(p.zoneHi)&&p.zoneHi>p.zoneLo){const a=y(p.zoneHi),b=y(p.zoneLo);if(Number.isFinite(a)&&Number.isFinite(b)){ctx.fillStyle=p.side===1?'rgba(37,99,235,.13)':'rgba(234,88,12,.13)';ctx.fillRect?.(Math.max(0,pw-190),Math.min(a,b),Math.min(pw,190),Math.max(1,Math.abs(a-b)));ctx.fillStyle=c;}}
+    ctx.setLineDash?.([4,4]);for(const [value,kind] of [[p.limit,'Bekleyen'],[p.stop,'SL'],[p.target,'TP']]){if(!Number.isFinite(value)||value<=0)continue;const yy=y(value);if(yy<0||yy>mainH)continue;ctx.beginPath();ctx.moveTo(Math.max(0,pw-145),yy);ctx.lineTo(pw,yy);ctx.stroke?.();ctx.fillText(label+' '+kind+(kind==='Bekleyen'?' '+(p.signalTf??p.tf??p.mode??'')+(Number.isFinite(p.score)?' '+p.score.toFixed(0):''):'') ,Math.max(0,pw-145),yy-7);}ctx.setLineDash?.([]);}
+  for(const p of list){if(p.sym!==sym||!sameFrame(p,span)||!p.side||!Number.isFinite(p.t)||!(p.entry>0)||p.t<bars[0].t||p.t>=bars.at(-1).t+span)continue;const i=find(p.t);if(i<i0||i>i1)continue;const x=xOf(i),yy=y(p.entry),bar=bars[i],long=p.side===1,col=long?'#2563eb':'#ea580c',py=long?Math.min(mainH-10,y(bar.l)+10):Math.max(10,y(bar.h)-10);ctx.fillStyle=col;
+   if(!Number.isFinite(p.exit)&&!p.bt&&Number.isFinite(p.stop)){
+     ctx.setLineDash?.([3,3]);for(const [level,kind,color]of [[p.entry,'GİRİŞ',col],[p.stop,'SL','#ef4444'],[p.tp1,'TP1','#16a34a'],[p.target,'TP','#16a34a']]){if(!Number.isFinite(level)||level<=0)continue;const pos=y(level);if(pos<0||pos>mainH)continue;ctx.strokeStyle=color;ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(Math.max(x,0),pos);ctx.lineTo(pw,pos);ctx.stroke?.();ctx.fillText(label+' '+kind,Math.max(0,pw-95),pos-7);}ctx.setLineDash?.([]);ctx.fillStyle=col;
+   }
    const tri=(a,b,c)=>{ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.lineTo(...c);ctx.closePath();ctx.fill()};
    tri([x,py],[x-5,py+(long?9:-9)],[x+5,py+(long?9:-9)]);
    const px=Math.min(pw-9,x+Math.max(3,bw*.38));if(yy>=0&&yy<=mainH){tri([px,yy],[px+8,yy-4],[px+8,yy+4]);ctx.fillText(label+' '+(p.bt?'BT':'PAPER')+' '+(e.curSym.src==='bn'?'USD-M ':'')+p.entry.toLocaleString('tr-TR',{maximumFractionDigits:8}),px+10,yy);}
@@ -106,4 +121,27 @@ window.__pcPaintOtherBots=(ctx,e)=>{
 };
 function boot(){for(const args of labels)mount(...args);const rows=q('#scBotRows');if(rows)new MutationObserver(()=>{for(const args of research)mount(...args)}).observe(rows,{childList:true});}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
+
+// Explicit device-local action; opening Radar alone never starts a bot.
+function mountBatch(){
+ const choose=q('#scPaperStartList'),start=q('#scPaperStartBtn'),status=q('#scPaperStartStatus');if(!choose||!start||start.dataset.ready)return;
+ start.dataset.ready='1';
+ function fill(){const h=window.__pcIctHost?.(),v=choose.value;choose.replaceChildren(new Option('Liste seçin',''),...(h?.favLists||[]).map(l=>new Option(l.name||l.id,'fl:'+l.id)));if([...choose.options].some(o=>o.value===v))choose.value=v;}
+ choose.addEventListener('pointerdown',fill);choose.addEventListener('focus',fill);fill();
+ start.onclick=async()=>{const scope=choose.value,api=window.PusulaBotScope,h=window.__pcIctHost?.();try{if(!scope)throw Error('Önce favori listeyi seçin.');api.resolve(h,scope,{max:20});}catch(e){status.textContent=e.message;return;}start.disabled=true;
+  let count=0;const targets=[['ict','Start'],...research.map(([k])=>[k,k==='senior'?'Start':'Forward'])];
+  for(const [key,action] of targets){const b=q('#'+key+action),sel=q('#'+key+'List');if(!b||b.disabled||!sel)continue;
+    if(!sel.disabled){api.fill(sel,h,{validated:key==='senior'});sel.value=scope;if(sel.value!==scope)continue;}
+    const mode=q('#'+key+({star:'Hours',bakome:'Frame',darula:'Frame',apex:'Frame',fractal:'Frame',sniper:'Mode',senior:'Mode'}[key]||''));
+    if(!sel.disabled&&mode&&!mode.disabled){if([...mode.options].some(x=>x.value==='multi'))mode.value='multi';else if(key==='sniper')mode.value='both';else if(key==='senior')mode.value='all';}
+    if(key==='ict'&&!sel.disabled){const m=q('#ictMode');if(m){m.value='auto';m.dispatchEvent(new Event('change',{bubbles:true}));}const f=q('#ictAutoHorizon');if(f)f.value='0';}
+    if(key==='hybrid'&&!sel.disabled){q('#hybridAlphaFrame').value='multi';q('#hybridICTMode').value='auto';q('#hybridAutoHours').value='0';}
+    b.click();count++;status.textContent=count+' bot için sanal başlatma istendi; durum kartlarında kontrol edin.';await new Promise(r=>setTimeout(r,2500));
+  }
+  const czf=q('#czfMtfRadarRow'),czfStart=q('.radar-bot-kur',czf||document),czfList=q('.radar-row-list',czf||document);
+  if(czf&&czfStart&&!czfStart.disabled&&czfList&&[...czfList.options].some(o=>o.value===scope.slice(3))){czfList.value=scope.slice(3);czfList.dispatchEvent(new Event('change',{bubbles:true}));czfStart.click();count++;}
+  start.disabled=false;status.textContent=count?'Başlatma tamamlandı. Gerçek emir yok; veri eksikse ilgili bot durur.':'Yeni başlatılacak araştırma botu yok.';
+ };
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mountBatch,{once:true});else mountBatch();
 })();

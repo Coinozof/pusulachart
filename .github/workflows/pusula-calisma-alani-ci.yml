@@ -35,7 +35,7 @@ jobs:
           npm test
           ./node_modules/.bin/wrangler deploy --dry-run --config wrangler.accounts.toml --outdir /tmp/pusula-account-build
       - name: Uygulama birim testleri
-        run: node --test tests/*.test.mjs market-pulse/test-engine.js market-pulse/test-context.js
+        run: node --test tests/*.test.mjs tests/scope-journal.test.cjs tests/fractal.test.cjs tests/alfa-v2/pa-context.test.cjs market-pulse/test-engine.js market-pulse/test-context.js
       - name: Yerel masaüstü ve telefon tarayıcı testi
         run: |
           python3 -m venv /tmp/pusula-python
@@ -55,6 +55,7 @@ jobs:
           PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/ict-bot/smc-controls.py
           PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/watch-pair-news/browser.py
           PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/ict-bot/standard-radar-cards.py
+          PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/scope-journal-browser.py
           PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/hybrid-bot/browser.py
           PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/sniper/browser.py
           PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/star/browser.py
