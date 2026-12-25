@@ -18,7 +18,7 @@ with sync_playwright() as p:
   if not body.is_visible():page.locator('#'+key+'Settings').click()
  for k in KEYS:
   reveal(k)
-  page.locator('#'+k+'Cash').fill('1550')
+  page.locator('#'+k+'Cash').fill('1500')
   page.locator('#'+k+'Cash').dispatch_event('change')
   start=page.locator('#'+k+('Start' if k=='senior' else 'Forward'))
   start.click()
@@ -30,7 +30,7 @@ with sync_playwright() as p:
  for k in KEYS:
   reveal(k)
   expect(page.locator('#'+k+'Stop')).to_be_enabled(timeout=10000)
-  assert page.locator('#'+k+'Cash').input_value()=='1550'
+  assert page.locator('#'+k+'Cash').input_value()=='1500'
   page.locator('#'+k+'Stop').click()
   expect(page.locator('#'+k+'Stop')).to_be_disabled()
  assert page.evaluate("keys=>keys.every(k=>sessionStorage.getItem('pc-paper-runtime-v1:'+k+':active')===null)",KEYS)
@@ -39,6 +39,6 @@ with sync_playwright() as p:
  for k in KEYS:
   reveal(k)
   expect(page.locator('#'+k+'Stop')).to_be_disabled()
-  assert page.locator('#'+k+'Cash').input_value()=='1550'
+  assert page.locator('#'+k+'Cash').input_value()=='1500'
  page.close();browser.close()
 print('PASS explicit paper session reload, settings and explicit stops')
