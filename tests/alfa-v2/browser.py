@@ -1,0 +1,25 @@
+import os
+from playwright.sync_api import sync_playwright,expect
+URL=os.getenv('PUSULA_TEST_URL','http://127.0.0.1:8789/')
+with sync_playwright() as p:
+ b=p.chromium.launch(executable_path=os.getenv('CHROMIUM') or None,args=['--no-sandbox'])
+ for w in (1366,390):
+  page=b.new_page(viewport={'width':w,'height':850},is_mobile=w<768,has_touch=w<768,locale='tr-TR',service_workers='block')
+  page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort());page.route_web_socket('**/*',lambda ws:None)
+  page.goto(URL,wait_until='domcontentloaded')
+  page.locator('#pcMobRadarBtn' if w<768 else '#workspaceRail [data-dock=scan]').click()
+  page.locator('#scAlfaBotBtn').click()
+  expect(page.locator('#alfaPa2Root')).to_be_visible()
+  page.locator('#scAlfaStartBtn').click();expect(page.locator('#alfaPa2Status')).to_contain_text('Eski motorun');expect(page.locator('#alfaPa2Start')).to_be_enabled();expect(page.locator('#alfaPa2Stop')).to_be_disabled()
+  page.evaluate("""()=>{const old=window.__pcIctHost;window.__paRequests=[];window.__paClock=Date.UTC(2024,5,1,12,0);Date.now=()=>window.__paClock;window.__pcIctHost=()=>({...old(),curSym:{s:'BTCUSDT.P'},request:async(route,p)=>{window.__paRequests.push(route);if(route==='/klines'){const M=900000,a=[];for(let t=p.startTime;t<=p.endTime&&a.length<p.limit;t+=M){const q=100+Math.sin(t/M/17)*10;a.push([t,q,q+2,q-2,q+.1,100,t+M-1,10000,10,50,5500,0]);}return a;}if(route==='/ticker/bookTicker')return[{symbol:'BTCUSDT',bidPrice:'100',askPrice:'100.1',time:window.__paClock}];if(route==='/fundingRate')return[];throw Error('Unexpected '+route);}});}""")
+  page.locator('#alfaPa2Frame').select_option('multi');page.locator('#alfaPa2Variant').select_option('trigger');page.locator('#alfaPa2Cash').fill('1500')
+  assert page.evaluate('window.__paRequests.length')==0
+  page.locator('#alfaPa2Start').click();expect(page.locator('#alfaPa2Badge')).to_have_text('Açık');expect(page.locator('#alfaPa2Cash')).to_be_disabled()
+  expect(page.locator('#alfaPa2Status')).to_contain_text('yeni aday',timeout=90000)
+  assert page.evaluate('window.__paRequests.length>0&&window.__paRequests.every(x=>["/klines","/ticker/bookTicker","/fundingRate"].includes(x))')
+  page.locator('#alfaPa2Stop').click();expect(page.locator('#alfaPa2Badge')).to_have_text('Kapalı')
+  assert page.evaluate('JSON.parse(localStorage.getItem("pusula_alfa_pa2_paper_v1")).state.cfg.initial')==1500
+  page.locator('#alfaPa2New').click();expect(page.locator('#alfaPa2Cash')).to_be_enabled()
+  print('PASS Alpha PA v2 explicit paper controls and actual worker',w,flush=True)
+  page.close()
+ b.close()
