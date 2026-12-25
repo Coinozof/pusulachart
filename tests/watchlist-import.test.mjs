@@ -57,6 +57,25 @@ test('CoinMarketCap rank is preserved, unlisted coins and ambiguous symbols are 
  const info={symbols:['ETHUSDT','BTCUSDT','ALTUSDT','1000PEPEUSDT'].map(x=>instrument(x))};
  assert.deepEqual(A.capPicks(info,[{symbol:'ETH'},{symbol:'MISS'},{symbol:'ALT'},{symbol:'PEPE'},{symbol:'ALT'},{symbol:'BTC'}]),['ETHUSDT.P','BTCUSDT.P']);
 });
+test('one-time USD-M first 50 uses consecutive global ranks, exact active perpetuals, and deeper eligible ranks without Spot',()=>{
+ const ranks=Array.from({length:70},(_,i)=>({id:'asset-'+(i+1),symbol:'COIN'+(i+1),name:'Asset '+(i+1),market_cap_rank:i+1,market_cap:100000-i}));
+ ranks[1].symbol='USDT';ranks[3].symbol='DUP';ranks[50].symbol='DUP';
+ const entry=(base,extra={})=>({s:base+'USDT.P',id:base+'USDT',base,quote:'USDT',src:'bnf',c:'kripto',contractType:'PERPETUAL',status:'TRADING',...extra});
+ const futures=[...ranks.filter(x=>![2,5,6,7,8,9,10,51].includes(x.market_cap_rank)).map(x=>entry(x.symbol)),
+   entry('COIN5',{src:'bn',s:'COIN5USDT'}),entry('1000COIN6'),entry('COIN7',{quote:'USDC'}),entry('COIN8',{c:'abd',tradFi:true}),entry('COIN9',{status:'PENDING_TRADING'}),entry('COIN10',{contractType:'CURRENT_QUARTER',s:'COIN10USDT'})];
+ const incomplete=A.capUsdMFirst50(ranks.slice(0,50),futures);
+ assert.equal(incomplete.complete,false);assert.equal(incomplete.markets.length,43);
+ const result=A.capUsdMFirst50([...ranks].reverse(),futures);
+ assert.equal(result.complete,true);assert.equal(result.markets.length,50);
+ assert.deepEqual(result.marketRanks.slice(0,5),[1,3,11,12,13]);
+ assert.deepEqual(result.skipped.map(x=>x.rank),[2,4,5,6,7,8,9,10,51]);
+ assert.equal(result.lastRank,59);assert.equal(result.scanned,70);
+ assert.ok(result.markets.every(x=>x.src==='bnf'&&x.s.endsWith('.P')&&x.quote==='USDT'&&x.contractType==='PERPETUAL'));
+ assert.ok(!result.markets.some(x=>x.base==='DUP'||x.base==='1000COIN6'));
+ assert.throws(()=>A.capUsdMFirst50(ranks.filter(x=>x.market_cap_rank!==7),futures),/eksik/);
+ assert.throws(()=>A.capUsdMFirst50([...ranks,ranks[0]],futures),/doğrulanamadı/);
+ assert.throws(()=>A.capUsdMFirst50(ranks,[]),/kataloğu/);
+});
 test('public export must be a bounded real CSV or TXT response',async()=>{
  assert.equal(await A.fileText(new Response('symbol\nBINANCE:BTCUSDT.P',{headers:{'content-type':'text/csv'}})),'symbol\nBINANCE:BTCUSDT.P');
  await assert.rejects(A.fileText(new Response('<html>login</html>',{headers:{'content-type':'text/html'}})),/doğrudan/);

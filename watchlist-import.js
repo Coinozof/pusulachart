@@ -276,6 +276,36 @@ const validContractId=id=>typeof id==='string'&&/^[\p{L}\p{N}\p{M}_]{2,40}$/u.te
   }
   return out;
  }
+ // Ranked snapshot of the first N eligible active Binance USD-M USDT perpetuals.
+ // The caller may supply additional consecutive CoinGecko pages; never use a partial
+ // or ambiguous rank prefix and never invent a multiplier, quote, or contract.
+ function capUsdMFirst50(ranked,usdM,count=50){
+  if(!Array.isArray(ranked)||!ranked.length||!Array.isArray(usdM)||!usdM.length||!Number.isInteger(count)||count<1)throw Error('Piyasa değeri veya Binance vadeli kataloğu doğrulanamadı.');
+  const byRank=new Map(),counts=new Map(),ids=new Set();
+  for(const item of ranked){
+   const key=trim(item?.symbol).toUpperCase(),rank=item?.market_cap_rank;
+   if(!Number.isInteger(rank)||rank<1||!key||!trim(item?.id)||!Number.isFinite(item.market_cap)||!(item.market_cap>0)||byRank.has(rank)||ids.has(item.id))throw Error('Piyasa değeri sıralaması doğrulanamadı.');
+   byRank.set(rank,item);ids.add(item.id);counts.set(key,(counts.get(key)||0)+1);
+  }
+  if([...Array(byRank.size)].some((_,i)=>!byRank.has(i+1)))throw Error('Piyasa değeri sıralamasında eksik sıra var; liste oluşturulmadı.');
+  const catalog=new Map();
+  for(const m of usdM){
+   const key=trim(m?.base).toUpperCase(),symbol=key+'USDT';
+   if(!key||m.src!=='bnf'||m.quote!=='USDT'||m.contractType!=='PERPETUAL'||m.status!=='TRADING'||m.id!==symbol||m.s!==symbol+'.P')continue;
+   if(m.tradFi||m.c!=='kripto'&&!['PAXG','XAUT'].includes(key))continue;
+   catalog.set(key,[...(catalog.get(key)||[]),m]);
+  }
+  const markets=[],skipped=[],marketRanks=[],seen=new Set();
+  for(let rank=1;rank<=byRank.size;rank++){
+   const item=byRank.get(rank),key=trim(item.symbol).toUpperCase(),f=catalog.get(key)||[];
+   const omit=reason=>skipped.push({rank,symbol:key,name:trim(item.name)||key,reason});
+   if(counts.get(key)!==1||f.length>1){omit('Belirsiz sembol veya parite eşleşmesi');continue;}
+   const m=f[0];if(!m||seen.has(m.s)){omit('Aktif Binance USD-M USDT perpetual doğrulanamadı');continue;}
+   markets.push(m);marketRanks.push(rank);seen.add(m.s);
+   if(markets.length===count)break;
+  }
+  return {markets,marketRanks,skipped,complete:markets.length===count,lastRank:marketRanks.at(-1)||0,scanned:byRank.size};
+ }
  async function fileText(res){
   if(!res.ok)throw Error('Dosya bağlantısı okunamadı.');
   const type=(res.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
@@ -374,5 +404,5 @@ const validContractId=id=>typeof id==='string'&&/^[\p{L}\p{N}\p{M}_]{2,40}$/u.te
    return {name:series?nextSeries():getName(name.slice(0,32-suffix.length)+suffix),pairs:parsed.pairs.slice(start,end),sections:slice};
   });
  }
- return {parse,plan,symbol,tradingViewId,linkSource,binanceMarkets,marketTypeOptions,filterMarketType,isTradFi,marketSorts,alphaCatalog,spotProductsByMarket,spotCoinRanks,binancePicks,usdMRanks,rankMode,sortLabels,sortDescription,dailyMetric,capPicks,fileText,providerHosts,limit};
+ return {parse,plan,symbol,tradingViewId,linkSource,binanceMarkets,marketTypeOptions,filterMarketType,isTradFi,marketSorts,alphaCatalog,spotProductsByMarket,spotCoinRanks,binancePicks,usdMRanks,rankMode,sortLabels,sortDescription,dailyMetric,capPicks,capUsdMFirst50,fileText,providerHosts,limit};
 });

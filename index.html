@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612251607">
+<meta name="pusula-release" content="202612251735">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -3655,11 +3655,35 @@ header.top #tfs button[data-tf-trigger] .tf-chev{width:11px;height:11px;fill:non
     transition:transform .16s ease;pointer-events:none;cursor:pointer;
   }
   #pcMobHome .mh-swipe-trash svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-  #pcMobHome .mh-swipe-row[data-swipe-open=true] .mh-swipe-trash{pointer-events:auto}
-  #pcMobHome .mh-swipe-row.swiping :is(.mh-row,.mh-swipe-trash){transition:none}
+  #pcMobHome .mh-swipe-row[data-swipe-side=trash] .mh-swipe-trash{pointer-events:auto}
+  #pcMobHome .mh-swipe-star{
+    position:absolute;left:0;top:0;bottom:0;width:68px;z-index:1;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    border:0;border-radius:10px 0 0 10px;background:var(--accent);color:var(--pc-ui-accent-ink,#fff);
+    font:650 11px/1 var(--font);transform:translate3d(calc(-68px + var(--mh-swipe-x)),0,0);
+    transition:transform .16s ease;pointer-events:none;cursor:pointer;
+  }
+  #pcMobHome .mh-swipe-star svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  #pcMobHome .mh-swipe-row[data-swipe-side=star] .mh-swipe-star{pointer-events:auto}
+  #pcMobHome .mh-swipe-row.swiping :is(.mh-row,.mh-swipe-trash,.mh-swipe-star){transition:none}
+  #pcMobHome .mh-swipe-row{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  #pcMobHome .mh-swipe-row.mh-drag-origin>.mh-row{opacity:.28}
+  #pcMobHome .mh-swipe-row.mh-drop-before:before,#pcMobHome .mh-swipe-row.mh-drop-after:after{content:'';position:absolute;z-index:3;left:3px;right:3px;height:2px;background:var(--accent);border-radius:2px;pointer-events:none}
+  #pcMobHome .mh-swipe-row.mh-drop-before:before{top:0}
+  #pcMobHome .mh-swipe-row.mh-drop-after:after{bottom:0}
+  #pcMobHome .mh-drag-ghost{position:fixed;z-index:110;pointer-events:none;box-shadow:0 8px 22px #0004,0 0 0 1px var(--accent);background:var(--panel2);border-radius:10px;opacity:.96;overflow:hidden;transform:scale(1.025)}
+  #pcMobHome .mh-drag-ghost>.mh-row{height:100%;pointer-events:none;transform:none;transition:none}
+  #pcMobHome #pcMobWatchCopy{position:absolute;inset:0;z-index:112;display:grid;place-items:center;background:#0004;padding:18px}
+  #pcMobHome #pcMobWatchCopy[hidden]{display:none}
+  #pcMobHome .mh-copy-card{width:min(100%,350px);max-height:75%;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 30px #0004;padding:12px;color:var(--fg)}
+  #pcMobHome .mh-copy-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;font-weight:700}
+  #pcMobHome .mh-copy-target{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;border:1px solid var(--line);border-radius:9px;background:var(--panel2);color:var(--fg);padding:12px;margin:4px 0;min-height:44px}
+  #pcMobHome .mh-copy-target:disabled{opacity:.55;cursor:default}
+  #pcMobHome .mh-copy-target small{color:var(--muted);white-space:nowrap}
+  #pcMobHome .mh-copy-close{display:grid;place-items:center;width:34px;height:34px;border:0;border-radius:8px;background:var(--panel2);color:var(--fg);font-size:20px}
   #pcMobHome #pcMobWatchDeleteStatus{padding:5px 14px;color:var(--pc-ui-down-text,var(--down));font:650 12px var(--font)}
   #pcMobHome #pcMobWatchDeleteStatus[hidden]{display:none}
-  @media(prefers-reduced-motion:reduce){#pcMobHome .mh-swipe-row :is(.mh-row,.mh-swipe-trash){transition:none}}
+  @media(prefers-reduced-motion:reduce){#pcMobHome .mh-swipe-row :is(.mh-row,.mh-swipe-trash,.mh-swipe-star){transition:none}}
 
   #pcMobHome .mh-ico{
     width:34px;height:34px;border-radius:50%;flex:none;display:grid;place-items:center;
@@ -7545,6 +7569,39 @@ html #scAiStatusBar #pcRadarAiSettings[aria-expanded=true]{border-color:var(--pc
 #pcMarketAnalysisPanel dl{margin:0;display:grid;gap:5px}
 #pcMarketAnalysisPanel dd{margin:0;text-align:right;overflow-wrap:anywhere;color:var(--fg)}
 #pcMarketAnalysisPanel .pc-market-analysis-note{margin:0;color:var(--muted);font-size:11px;line-height:1.45}
+</style>
+<style id="mobile-shared-watchlist-style">
+@media(max-width:767px){
+ html:has(#pcMobHome.open #pcMobHomeCats[data-shared-watch=true]) #wlDD button{touch-action:manipulation}
+ html #pcMobHome #pcMobHomeCats[data-shared-watch=true]{display:flex!important;flex-direction:column;align-items:stretch;gap:3px!important;padding:0 10px 5px;overflow:visible!important;touch-action:auto;min-width:0}
+ html #pcMobHome #wlMarkets{display:flex!important;align-items:center;gap:5px;overflow-x:auto;min-width:0;scrollbar-width:none;touch-action:pan-x;padding:2px 1px 4px}
+ html #pcMobHome #wlMarkets button{flex:0 0 auto;display:flex;align-items:center;gap:4px;height:32px;min-width:0;padding:4px 10px;border-radius:99px;white-space:nowrap;font:650 12px var(--font);color:var(--fg);background:var(--panel2)}
+ html #pcMobHome #wlMarkets button::after{content:attr(aria-label)}
+ html #pcMobHome #wlMarkets button svg{width:15px;height:15px;flex:none}
+ html #pcMobHome #wlMarkets button:is([aria-pressed=true],[aria-expanded=true]){background:var(--fg)!important;color:var(--bg)!important}
+ html #pcMobHome #wlMarkets button:is([aria-pressed=true],[aria-expanded=true]) svg{color:inherit}
+ html #pcMobHome .watch-left{display:flex!important;align-items:center;gap:6px;min-width:0;justify-content:space-between}
+ html #pcMobHome #wlBtnLists{flex:1;min-width:0;text-align:left;display:flex;justify-content:space-between;align-items:center;padding:3px 9px;font:650 12px var(--font);min-height:28px}
+ html #pcMobHome #sideTitle-watch{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ html #pcMobHome #wlAddBtn{width:32px;height:28px;flex:none}
+ html #pcMobHome #wlCategories:not([hidden]){display:flex;align-items:center;gap:3px;padding:1px 0;border-bottom:1px solid var(--line);min-width:0}
+ html #pcMobHome #wlCategories div{display:flex;flex:1;min-width:0;gap:3px;overflow-x:auto;scrollbar-width:none;touch-action:pan-x}
+ html #pcMobHome #wlCategories button,html #pcMobHome #wlCategories span{flex:none;font:600 11px var(--font);padding:4px 6px;white-space:nowrap}
+ html #pcMobHome #wlCategories button[aria-pressed=true]{background:var(--sel);color:var(--accent)}
+ html #pcMobHome #wlPages:not([hidden]){display:flex;align-items:center;justify-content:space-between;font:600 11px var(--font);gap:4px}
+ html #pcMobHome #wlPages button{min-width:32px;min-height:24px}
+ html #pcMobHome #wlUsSummary{max-height:35dvh!important}
+ html body:has(#pcMobHome.open) #wlDD.watch-overlay{position:fixed!important;box-sizing:border-box;max-width:calc(100vw - 16px);max-height:min(75dvh,calc(100dvh - 16px));overflow-y:auto;overflow-x:hidden;z-index:10050!important}
+ html body:has(#pcMobHome.open) #wlDD[data-watch-card=crypto]{width:124px;max-height:none}
+ html body:has(#pcMobHome.open) #wlDD[data-watch-card=crypto] button{min-height:38px;display:flex;align-items:center;justify-content:flex-start;padding:4px 12px}
+ html #pcMobHome #pcMobHomeBody .mh-row[data-mhsym]{display:grid!important;grid-template-columns:26px minmax(0,1fr) minmax(50px,.54fr) minmax(66px,.75fr);align-items:center;gap:6px!important;padding:6px 7px!important;min-height:42px;max-width:100%;box-sizing:border-box}
+ html #pcMobHome #pcMobHomeBody .mh-row[data-mhsym] .mh-ico{width:26px!important;height:26px!important;font-size:11px!important}
+ html #pcMobHome #pcMobHomeBody .mh-row[data-mhsym] .mh-sym{font-size:13px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+ html #pcMobHome #pcMobHomeBody .mh-row[data-mhsym] .mh-sub{display:none!important}
+ html #pcMobHome #pcMobHomeBody .mh-row[data-mhsym] .mh-px{display:contents}
+ html #pcMobHome #pcMobHomeBody .mh-row[data-mhsym] .mh-price{grid-column:4;grid-row:1;font-size:12px!important;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ html #pcMobHome #pcMobHomeBody .mh-row[data-mhsym] .mh-chg{grid-column:3;grid-row:1;font-size:11px!important;text-align:right;margin:0;white-space:nowrap}
+}
 </style>
 </head>
 <body>
@@ -11990,7 +12047,7 @@ function* paintPineSteps(ctx,out,X){
 <script src="./bot-time-select.js?v=20261225safari1"></script>
 <script src="./czf-mtf-backtest.js?v=202612251259"></script>
 <script src="./radar-trade-export.js?v=2"></script>
-<script src="./watchlist-import.js?v=6"></script>
+<script src="./watchlist-import.js?v=20261225cap50"></script>
 <script src="./watch-pair-news.js?v=2"></script>
 <script src="./binance-liquidations.js?v=5"></script>
 <script src="./binance-depth-heatmap.js?v=11"></script>
@@ -12627,7 +12684,7 @@ const DEF_STATE = {
   ],
   favTfs: ['5d','30d','4s','1G','1H'], customTfs: [], hiddenTfs: [], binanceSymbols: [], binanceContracts: {},
   wlCols: watchDefaultColumns, wlColumnOrder: watchColumnIds, watchActiveId:null, watchMarketExtras:{}, watchMarketOrder:{}, watchSections:{}, watchMetricPeriods:{}, watchLayoutVersion:2,
-  wlSort: {},
+  wlSort: {}, marketCapUsdMFirst50Seed:null,
   draw: {}, drawWorkspace: '', drawWorkspaces: {}, mainWorkspace: null, alarms: [], alarmHistory: [], alarmHistoryClearedAt: 0, alarmDefaults: {}, alarmTemplates: [], sigLogs: [], journal: [], journalSize: 1000, avwap3xgRisk: null, avwap3xgMobileRisk: null, avwap3xgRun: null, journalIndicator: '', pine: [], lib: { fav: [], user: [], act: [], edits: {}, deleted: [], group: 'gostergeler' },
   profile: { name:'PusulaChart Trader', email:'' }, compareSymbols: [],
   marketScanner: {}, mobilePanelSizes: {},
@@ -20139,7 +20196,8 @@ function binanceEntry(item,source) {
   const digits = typeof tick === 'string' ? (tick.split('.')[1] || '').replace(/0+$/,'').length : item.pricePrecision;
   const aliases = [base,base+quote,...named,...(contract && listedMarket ? [listedMarket.s,listedMarket.n] : [])];
   if (source === 'bnd' && perpetual) aliases.push(id.replace(/_PERP$/,'.P'));
-  return {s,id,n:name+' / '+quote,c,src:source,base,quote,aliases,relatedChina:c==='abd' && binanceChineseListings.has(base),
+  return {s,id,n:name+' / '+quote,c,src:source,base,quote,aliases,contractType:item.contractType,status:item.status||item.contractStatus,
+    tradFi:(Array.isArray(item.underlyingSubType)&&item.underlyingSubType.some(t=>String(t).toLowerCase()==='tradfi'))||(/EQUITY|^FX$|^FOREX$|^INDEX$|^ETF$|^STOCK$/i.test(type||'')||type==='COMMODITY'&&!['PAXG','XAUT'].includes(base)),relatedChina:c==='abd' && binanceChineseListings.has(base),
     p:sourceMarket?.p || 1,d:Number.isInteger(digits) ? Math.min(digits,12) : sourceMarket?.d ?? 4};
 }
 const binanceUsdMPublicBackup = 'https://www.binance.com/fapi/v1';
@@ -20189,7 +20247,8 @@ function loadBinanceVenue(source) {
     : Promise.any(urls.map(async url=>parse(await fetchJson(url,source==='bn'?12000:8000))));
   cached.promise = request.then(items=>{
     cached.items = items;
-    cached.expires = Date.now()+15*60000;
+    cached.checkedAt=Date.now();
+    cached.expires = cached.checkedAt+15*60000;
     return items;
   },()=>{
     cached.expires = Date.now()+30000;
@@ -28232,10 +28291,12 @@ function watchListMenu() {
     edit=`<form id="wlRefEdit" class="wl-ref-form"><input id="wlRefName" class="inp" type="text" maxlength="32" required placeholder="${label}" aria-label="${label}" value="${type==='rename'?esc(list.name):''}"><button class="btn solid wl-ref-primary" type="submit">${type==='create'?'Oluştur':'Kaydet'}</button>${watchRefButton('cancel','Vazgeç','×')}</form>`;
   }
   const listTool=personal?'<button class="wl-ref-button" data-watch-menu="lists">Tüm listeler</button>':'<button class="wl-ref-button" data-watch-menu="add">+ Parite</button>';
-  const tools=compactSplitToolbar.matches||watchListEdit?'':'<div class="wl-ref-footer">'+listTool+'<button class="wl-ref-button" data-watch-menu="columns">Ayarlar</button></div>'+
+  const mobileWatch=!!document.querySelector('#pcMobHome.open #pcMobHomeCats[data-shared-watch=true]');
+  const tools=watchListEdit||compactSplitToolbar.matches&&!mobileWatch?'':'<div class="wl-ref-footer">'+listTool+(mobileWatch?'':'<button class="wl-ref-button" data-watch-menu="columns">Ayarlar</button>')+'</div>'+
     (marketView?.pairs.length&&!accountWorkspace.viewer()?watchRefButton('save-group','Kategoriyi favorilere ekle','★ '+esc(marketView.name)+' ekle · '+marketView.all.length):'');
   const empty=personal?'Henüz favori listeniz yok.':'Kayıtlı liste yok.';
-  return watchRefHead(personal?'Favoriler':'İzleme Listeleri')+tools+(rows||'<p class="wl-note">'+empty+'</p>')+edit+
+  const capAction=!watchListEdit&&!bulk&&marketCapSeedAvailable()?'<div class="wl-ref-footer">'+watchRefButton('cap50-once','Piyasa değeri · İlk 50 USD-M vadeli pariteyi bir kez oluştur','+ İlk 50 (USD-M)','id="wlCap50Once" '+(marketCapSeedBusy?'disabled':'') )+'</div>':'';
+  return watchRefHead(personal?'Favoriler':'İzleme Listeleri')+tools+(rows||'<p class="wl-note">'+empty+'</p>')+edit+capAction+
     (bulk?'<div class="wl-ref-footer wl-bulk-footer">'+
       watchRefButton('bulk-cancel','Vazgeç','Vazgeç')+
       '<small id="wlBulkCount" role="status">'+bulk.ids.size+' seçili</small>'+
@@ -28719,6 +28780,46 @@ function canEditWatchFavorites(){
   const context=window.__pcPaperContext?.();
   return watchFavoritesAccountReady&&!accountPending&&(!context?.pending||!!context.owner)&&(!accountWorkspace.active()||accountWorkspace.signedWorkspace?.());
 }
+const MARKET_CAP_SEED_ID='fl_usdm_ilk50_once_v1',MARKET_CAP_SEED_NAME='İlk 50';
+let marketCapSeedBusy=false;
+function marketCapSeedAvailable(){return !state.marketCapUsdMFirst50Seed&&!state.favLists.some(l=>l.id===MARKET_CAP_SEED_ID||normTr(String(l.name||'')).trim()===normTr(MARKET_CAP_SEED_NAME));}
+function showMarketCapSeedReport(report){
+  const dialog=document.createElement('dialog');dialog.id='marketCapSeedReport';dialog.style.cssText='max-width:min(92vw,460px);max-height:80vh;overflow:auto;padding:16px;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:var(--fg);';
+  const heading=document.createElement('h3');heading.id='marketCapSeedReportTitle';heading.textContent=MARKET_CAP_SEED_NAME+' oluşturuldu';dialog.setAttribute('aria-labelledby',heading.id);dialog.append(heading);
+  const note=document.createElement('p');note.textContent=`Piyasa değeri sırasına göre doğrulanmış 50 Binance USDⓈ-M USDT perpetual paritesi eklendi. Spot veya başka kotasyon yok. Son uygun paritenin küresel sırası #${report.lastRank}. Liste yalnız bu kez oluşturuldu; bundan sonra ekleme ve silme size ait.`;dialog.append(note);
+  const stamp=document.createElement('small');stamp.textContent='İlk oluşturma: '+new Date(report.at).toLocaleString('tr-TR');dialog.append(stamp);
+  const botNote=document.createElement('p');botNote.textContent='Bu normal favori listesi bot seçimlerinde görünür. Alfa V2 ve toplu başlatma 20, diğer araştırma botları 50 parite/oturum sınırını korur.';dialog.append(botNote);
+  const title=document.createElement('p');title.textContent=report.skipped.length?'Uygun olmayan veya eşleşmesi belirsiz '+report.skipped.length+' üst sıra atlandı.':'İlk 50 küresel sıranın tamamı uygun bulundu.';dialog.append(title);
+  if(report.skipped.length){const list=document.createElement('ul');for(const item of report.skipped){const li=document.createElement('li');li.textContent=`#${item.rank} ${item.symbol} — ${item.reason}`;list.append(li);}dialog.append(list);}
+  const close=document.createElement('button');close.type='button';close.className='btn solid';close.id='marketCapSeedDone';close.textContent='Tamam';close.onclick=()=>dialog.close();dialog.append(close);
+  dialog.addEventListener('close',()=>dialog.remove(),{once:true});document.body.append(dialog);dialog.showModal();
+}
+async function createMarketCapFirst50(){
+  if(marketCapSeedBusy)return null;
+  if(!canEditWatchFavorites()){toast('Profil doğrulanmadan liste oluşturulamaz.');return null;}
+  if(!marketCapSeedAvailable()){toast('İlk 50 daha önce oluşturulmuş veya bu isimde liste var. Mevcut kayıtlar değiştirilmedi.');return null;}
+  const owner=accountWorkspace.paperOwner?.()||null,cloud=accountWorkspace.active();marketCapSeedBusy=true;
+  try{
+    if(!window.__pcReadMarketCapRanking||!window.PusulaWatchlistImport?.capUsdMFirst50)throw Error('Piyasa değeri kaynağı hazır değil.');
+    const usdM=await loadBinanceVenue('bnf'),v=binanceCatalogs.get('bnf');
+    if(!v?.checkedAt||Date.now()-v.checkedAt>=15*60000)throw Error('Binance vadeli kataloğu güncel olarak doğrulanamadı.');
+    const result=await window.__pcReadMarketCapRanking(usdM);
+    if(!result.complete||result.markets.length!==50)throw Error('50 eşleşme tamamlanamadı.');
+    if(!canEditWatchFavorites()||(accountWorkspace.paperOwner?.()||null)!==owner||accountWorkspace.active()!==cloud)throw Error('Profil değişti; liste oluşturulmadı.');
+    if(!marketCapSeedAvailable())throw Error('İlk 50 zaten var; mevcut listeye dokunulmadı.');
+    const list={id:MARKET_CAP_SEED_ID,name:MARKET_CAP_SEED_NAME,pairs:result.markets.map(m=>m.s)};
+    const report={version:1,at:Date.now(),source:'CoinGecko',venue:'Binance USD-M USDT perpetual',listId:list.id,rankCount:50,added:50,lastRank:result.lastRank,scanned:result.scanned,marketRanks:result.marketRanks,skipped:result.skipped};
+    const patch={favLists:[...state.favLists,list],watchActiveId:list.id,marketCapUsdMFirst50Seed:report,binanceContracts:{...state.binanceContracts}};
+    for(const {s,id,n,c,src,base,quote,relatedChina,d} of result.markets)patch.binanceContracts[s]={s,id,n,c,src,base,quote,relatedChina,d};
+    const before=Object.fromEntries(Object.keys(patch).map(k=>[k,state[k]]));Object.assign(state,patch);
+    if(!saveState()){Object.assign(state,before);throw Error('Liste kaydedilemedi; mevcut kayıtlar korundu.');}
+    // The committed list is already durable. A display failure must not claim that it wasn't created.
+    try{result.markets.forEach(regSym);stopMarketView();renderFavBar();renderWatchlist();refreshWlMetrics();window.pcRefreshRadarStars?.();window.pcRefreshNativeBotLists?.();}catch(_){}
+    try{showMarketCapSeedReport(report);}catch(_){toast(`${MARKET_CAP_SEED_NAME}: ${report.added}/50 · Atlanan: ${report.skipped.map(x=>x.symbol).join(', ')||'yok'}`);}
+    return list.id;
+  }catch(error){toast((error?.message||'İlk 50 alınamadı.')+' Tekrar deneyebilirsiniz.');return null;}
+  finally{marketCapSeedBusy=false;}
+}
 function appendWatchFavorite(market,listId){
   if(!canEditWatchFavorites()){toast('Profil doğrulanmadan liste değiştirilemez.');return false;}
   const list=state.favLists.find(entry=>entry.id===listId);
@@ -28731,6 +28832,30 @@ function appendWatchFavorite(market,listId){
   }
   stopMarketView();renderFavBar();renderWatchlist();refreshWlMetrics();window.pcRefreshRadarStars?.();
   toast(market.s+' · '+list.name+' listesine eklendi.');return true;
+}
+function watchFavoriteContainsCanonical(list,symbol){
+  return !!list?.pairs.some(pair=>pair===symbol||resolveSym(pair)?.s===symbol);
+}
+function copyWatchFavorite(symbol,listId){
+  if(!canEditWatchFavorites())return false;
+  const list=state.favLists.find(entry=>entry.id===listId),market=resolveSym(symbol);
+  if(!list||!market||watchFavoriteContainsCanonical(list,market.s)||list.pairs.length>=MAX_FAVORITE_PAIRS)return false;
+  const lists=state.favLists.map(entry=>entry===list?{...entry,pairs:[...entry.pairs,market.s]}:entry);
+  if(!saveWatchMutation({favLists:lists},market))return false;
+  renderFavBar();renderWatchlist();refreshWlMetrics();window.pcRefreshRadarStars?.();
+  toast(market.s+' · '+list.name+' listesine eklendi.');return true;
+}
+function reorderMobileWatchFavorite(listId,order,pair,anchor,after){
+  if(!canEditWatchFavorites()||marketView||watchActiveList()?.id!==listId)return false;
+  const list=state.favLists.find(item=>item.id===listId);
+  if(!list||!Array.isArray(order)||order.length!==list.pairs.length||!order.every((p,i)=>p===list.pairs[i])||!order.includes(pair)||!order.includes(anchor)||pair===anchor)return false;
+  const next=order.filter(p=>p!==pair);next.splice(next.indexOf(anchor)+Number(!!after),0,pair);
+  if(next.every((p,i)=>p===order[i]))return false;
+  const previousLists=state.favLists,previousSort=state.wlSort;
+  state.favLists=previousLists.map(item=>item===list?{...item,pairs:next}:item);
+  state.wlSort={...previousSort};delete state.wlSort[listId];
+  if(!saveState()){state.favLists=previousLists;state.wlSort=previousSort;return false;}
+  renderFavBar();renderWatchlist();return true;
 }
 function watchAddPair(market) {
   if($('#wlRefTarget')?.value===''){editMarketExtra(market);return;}
@@ -28840,6 +28965,10 @@ function dispatchWatchRefAction(event) {
   if(action.startsWith('pair-')){editPairFavorite(action);return;}
   if(action==='spot'||action==='futures'){browseWatchMarket('kripto',action);return;}
   if(action==='save-group'){saveMarketGroup();return;}
+  if(action==='cap50-once'){
+    button.disabled=true;button.textContent='İlk 50 okunuyor…';
+    void createMarketCapFirst50().then(id=>{if(id)wlCloseDD();else if(wlDDKind==='lists'||wlDDKind==='favorites')watchRefreshMenu();});return;
+  }
   const list=state.favLists.find(entry=>entry.id===button.dataset.watchId);
   if (action==='close') { watchListEdit?.controller?.abort();wlCloseDD(); return; }
   if (action==='import') {
@@ -28975,6 +29104,18 @@ function positionWatchOverlay() {
     return;
   }
   wlDD.classList.remove('wl-anchored-pop');
+  const mobileMenu=document.querySelector('#pcMobHome.open #pcMobHomeCats[data-shared-watch=true]');
+  if(mobileMenu){
+    const owner=wlMenuButtons.find(b=>b.getAttribute('aria-expanded')==='true');
+    const anchor=(owner&&mobileMenu.contains(owner)?owner:mobileMenu.querySelector('#wlMarkets'))?.getBoundingClientRect();
+    if(!anchor)return;
+    wlDD.style.setProperty('--watch-add-width',Math.min(360,innerWidth-16)+'px');
+    const width=Math.min(wlDD.offsetWidth,innerWidth-16);
+    const height=Math.min(wlDD.offsetHeight,innerHeight-16);
+    wlDD.style.left=Math.max(8,Math.min(anchor.left,innerWidth-width-8))+'px';
+    wlDD.style.top=Math.max(8,Math.min(anchor.bottom+4,innerHeight-height-8))+'px';
+    return;
+  }
   const header=$('#card-watch .side-card-head').getBoundingClientRect();
   const adding=wlDDKind==='add';
   const width=adding ? (header.width > 120 ? header.width : 280) : wlDD.offsetWidth;
@@ -29014,10 +29155,10 @@ function wlOpenDD(kind, btn, fromExternalAnchor=false, pair=null) {
   wlDD.innerHTML=wlDDHtml(kind);
   wlDD.classList.remove('hidden');
   if (!wlDDAnchorEl && !pair) $('#card-watch').classList.add('watch-menu-open');
+  wlMenuButtons.forEach(button=>button.setAttribute('aria-expanded',String(button===btn)));
   positionWatchOverlay();
   if (kind==='add') bindWatchAddSearch();
   if (wlDDAnchorEl) requestAnimationFrame(() => positionWatchOverlay());
-  wlMenuButtons.forEach(button=>button.setAttribute('aria-expanded',String(button===btn)));
 }
 function wlCloseDD() {
   watchListEdit?.controller?.abort();
@@ -29250,6 +29391,7 @@ function renderWatchlist() {
   }
   watchRows.innerHTML = html || `<tr><td class="wl-empty">Kayıtlı liste yok. ${compactSplitToolbar.matches?'Üstteki + ile liste oluşturun.':'Bir kategori seçin veya ayarlardan liste oluşturun.'}</td></tr>`;
   syncWatchTradeStreams();
+  document.dispatchEvent(new Event('pc-watch-view-rendered'));
   if (focusedRow) {
     watchRowsFor(focusedRow.dataset.wlist).find(row=>row.dataset.wpair===focusedRow.dataset.wpair)
       ?.querySelector('.wl-grip')?.focus({preventScroll:true});
@@ -29477,8 +29619,8 @@ const watchAlarmTargets=new Map();
 let watchTradeFrame=0;
 function watchTradeKey(m){return m.src+':'+m.id;}
 function watchTradeVisible(){
- return !document.hidden&&!state.paused&&state.sideOpen&&state.sideTab==='watch'&&
-   !$('#rightPanel').classList.contains('hidden')&&!$('#card-watch').classList.contains('hidden');
+ return !document.hidden&&!state.paused&&(!!document.querySelector('#pcMobHome.open #pcMobHomeCats[data-shared-watch=true]')||
+   state.sideOpen&&state.sideTab==='watch'&&!$('#rightPanel').classList.contains('hidden')&&!$('#card-watch').classList.contains('hidden'));
 }
 function watchAlarmSymbols(){
  return new Set((state.alarms||[]).filter(a=>a.status==='active'&&!a.sharedGroup&&a.src==='price'&&!a.indicatorMonitor&&a.trigger!=='bar_close'&&(a.openEnded||!a.expiresAt||a.expiresAt>Date.now())).map(a=>a.sym));
@@ -40067,6 +40209,12 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     sel.replaceChildren(new Option('Borsa hacim sıralaması',''),...pairChoices.map(k=>new Option((k===live?'Grafikteki parite: ':'Seçili parite: ')+k.slice(5),k)),new Option('Tüm favoriler','all'),...state.favLists.map(l=>new Option(l.name||l.id,l.id)));
     if([...sel.options].some(o=>o.value===stored))sel.value=stored;
   }
+  window.pcRefreshNativeBotLists=()=>{
+    for(const select of document.querySelectorAll('#scBotRows .radar-row-list')){
+      if(!select.disabled)fillSel(select,[['all','Tüm favoriler'],...state.favLists.map(l=>[l.id,l.name])]);
+    }
+    const avwap=$('#scAvwap3xgList');if(avwap&&!avwap.disabled)fillAvwapScopes(avwap,avwap.value);
+  };
   function renderAvwap3xgRisk() {
     const settings = avwap3xgConfig(avwapRiskDraft());
     const sel=$('#scAvwap3xgList');fillAvwapScopes(sel,settings.listId);
@@ -43242,6 +43390,21 @@ export default {
     czfCapCache={at:Date.now(),rows:rows.slice().sort((a,b)=>a.market_cap_rank-b.market_cap_rank)};
     return czfCapCache.rows.slice(0,count);
   }
+  // A user-requested one-time watchlist shares this already established public data cache.
+  window.__pcReadMarketCapRanking=async(usdM)=>{
+    await czfMarketCap(50);
+    const ranked=czfCapCache.rows.slice(),root='https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=250&page=';
+    for(let page=1;page<=20;page++){
+      let result;
+      try{result=PusulaWatchlistImport.capUsdMFirst50(ranked,usdM);}catch(error){if(page===1)czfCapCache=null;throw error;}
+      if(result.complete)return result;
+      if(ranked.length<page*250||page===20)break;
+      const batch=await fetchJson(root+(page+1),15000);
+      if(!Array.isArray(batch)||!batch.length)break;
+      ranked.push(...batch);
+    }
+    throw Error('50 doğrulanmış USD-M USDT perpetual paritesi bulunamadı; liste oluşturulmadı.');
+  };
   async function czfUniverse({pair,list,cap},signal){
     const api=window.PusulaCzfMtf;
     if(pair)return api.pairMatches([pair],pair);
@@ -48771,7 +48934,7 @@ accountWorkspace.canApplyAutomatically(()=>!document.querySelector('dialog[open]
   && (dockTab()!=='pine' || $('#dock').classList.contains('collapsed'))
   && !document.activeElement?.matches('input,textarea,select,[contenteditable=true]'));
 // The existing graph and panels stay open while safe data changes are applied.
-const remoteChartFields=new Set(['favLists','favTfs','customTfs','hiddenTfs','wlHiddenLists','wlCols','wlColumnOrder','watchActiveId',
+const remoteChartFields=new Set(['favLists','marketCapUsdMFirst50Seed','favTfs','customTfs','hiddenTfs','wlHiddenLists','wlCols','wlColumnOrder','watchActiveId',
   'watchMarketExtras','watchMarketOrder','watchSections','watchMetricPeriods','watchLayoutVersion','wlSort','binanceSymbols','binanceContracts',
   'draw','drawWorkspaces','savedDrawDef','drawTemplates','_noFillDefV1','journal','journalSize','avwap3xgRisk','avwap3xgMobileRisk','avwap3xgRun','journalIndicator','alarms','alarmHistory','alarmHistoryClearedAt',
   'alarmDefaults','alarmTemplates','sigLogs','czfMtfNotify','calPrefs','newsTr','newsPop','newsSourcesOff','wlEngOff','lib','pine','mobilePanelSizes']);
@@ -48829,6 +48992,7 @@ accountWorkspace.setLiveAdapter({
     if (Object.hasOwn(fields,'journal')) renderRadarOpenCounts();
     if ('avwap3xgRisk' in fields || ('avwap3xgMobileRisk' in fields && accountWorkspace.viewer())) window.pcRenderAvwap3xgRisk?.();
     if ('avwap3xgRun' in fields || 'avwap3xgRisk' in fields || patch.radar) window.pcAvwap3xgSyncRun?.();
+    if ('favLists' in fields) window.pcRefreshNativeBotLists?.();
     if ('lib' in fields || 'pine' in fields) { pineCache.clear(); wlSignals.clear(); scanWatchlistSignals(true); }
     if (patch.radar) window.pcRadarAlarmBridge.refreshFromWorkspace();
     if ('draw' in fields || 'drawWorkspaces' in fields) { drawHistories.clear(); selectedDrawId=null; drawingRevision++; }
@@ -50013,7 +50177,38 @@ window.__pcMobBridge = {
     return out;
   },
   activeWatchlist:()=>watchActiveList()?.id||'',
+  mobileWatchView:()=>marketView?{id:marketView.id,market:marketView.market,kind:marketView.kind,name:marketView.name,message:marketView.message||'',pairs:marketView.pairs.slice()}:null,
+  mobileWatchMount:(host)=>{
+    const items=['#wlMarkets','#card-watch .watch-left','#wlCategories','#wlUsSummary','#wlPages'];
+    if(host){
+      if(host.dataset.sharedWatch==='true')return;
+      host.dataset.sharedWatch='true';
+      for(const selector of items){
+        const el=$(selector);if(!el)continue;
+        const marker=document.createComment('mobile watch mount');el.before(marker);el._mobileWatchMarker=marker;host.append(el);
+      }
+      renderWatchlist();refreshWlMetrics();
+    }else{
+      const host=document.getElementById('pcMobHomeCats');
+      if(host?.dataset.sharedWatch!=='true')return;
+      wlCloseDD();stopMarketView();
+      for(const el of [...host.children]){
+        const marker=el._mobileWatchMarker;
+        if(marker){marker.replaceWith(el);delete el._mobileWatchMarker;}
+      }
+      delete host.dataset.sharedWatch;
+      renderWatchlist();
+    }
+  },
+  mobileBrowseMarket:(market,kind)=>browseWatchMarket(market,kind),
+  mobileWatchRefresh:()=>{renderWatchlist();refreshWlMetrics();},
+  marketCapSeedAvailable,marketCapSeedBusy:()=>marketCapSeedBusy,createMarketCapFirst50,
   addWatchlistPair:(market,listId)=>appendWatchFavorite(market,listId),
+  canEditWatchlist:()=>canEditWatchFavorites(),
+  copyWatchlistPair:(symbol,listId)=>copyWatchFavorite(symbol,listId),
+  watchlistContainsCanonical:(listId,symbol)=>watchFavoriteContainsCanonical(state.favLists.find(x=>x.id===listId),symbol),
+  watchlistCapacity:MAX_FAVORITE_PAIRS,
+  reorderWatchlistPair:(listId,order,pair,anchor,after)=>reorderMobileWatchFavorite(listId,order,pair,anchor,after),
   bindMarketSearch:(input,list,opts)=>attachSymbolSearch(input,list,{...opts,limit:40}),
   watchlistContains:(listId,symbol)=>state.favLists.find(x=>x.id===listId)?.pairs.includes(symbol)===true,
   getMarkets: (cat, q) => {
@@ -50057,14 +50252,13 @@ window.__pcMobBridge = {
   getWatchlists: () => (state.favLists || []).map(fl => ({ id: fl.id, name: fl.name || 'Liste', short: String(fl.name || 'List').trim().slice(0, 4), count: (fl.pairs || []).length })),
   getWatchlistPairs: (listId, q) => {
     const query = (q || '').trim().toUpperCase();
-    const fl = (state.favLists || []).find(x => x.id === listId);
-    const raw = fl ? (fl.pairs || []).map(pair => ({pair,m:resolveSym(pair)})).filter(x=>x.m) : window.__pcMobBridge.getWatchlistSymbols().map(m=>({pair:null,m}));
-    const pool = query ? raw.filter(({m}) => m.s.toUpperCase().includes(query) || (m.n || '').toUpperCase().includes(query)) : raw;
-    return pool.slice(0, 60).map(({pair,m}) => {
-      const tq = T[m.s] || {};
-      const p = Number.isFinite(tq.p) ? tq.p : getWlVal(m.s, 'price');
-      const pc = Number.isFinite(tq.pc) ? tq.pc : getWlVal(m.s, 'pct');
-      return { pair, s: m.s, n: m.n || m.s, c: m.c || '', px: Number.isFinite(p) ? fmt(p, m.d ?? 2) : (m.s === curSym.s && bars.length ? fmt(bars[bars.length - 1].c, m.d ?? 2) : '—'), pct: Number.isFinite(pc) ? pc : null };
+    const market=marketView&&marketView.id===listId?marketView:null;
+    const fl=market||(state.favLists||[]).find(x=>x.id===listId);
+    const raw=fl?(fl.pairs||[]).map(pair=>({pair:market?null:pair,m:resolveSym(pair)})).filter(x=>x.m):[];
+    const pool=query?raw.filter(({m})=>m.s.toUpperCase().includes(query)||(m.n||'').toUpperCase().includes(query)):raw;
+    return pool.map(({pair,m})=>{
+      const p=getWlVal(m.s,'price'),pc=getWlVal(m.s,'pct');
+      return {pair,s:m.s,n:m.n||m.s,c:m.c||'',px:p!=null&&Number.isFinite(p)?fmtWatchPrice(p,m.d??2):'—',pct:pc!=null&&Number.isFinite(pc)?pc:null};
     });
   },
   removeWatchlistPair: (listId,pair) => removeWatchFavoritePair(listId,pair),
@@ -51923,11 +52117,13 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     homeTab = tab;
     home.classList.add('open');
+    api()?.mobileWatchMount(tab==='watch'?byId('pcMobHomeCats'):null);
     home.querySelectorAll('#pcMobHomeNav button').forEach(btn => btn.classList.toggle('on', btn.dataset.mhtab === tab));
     renderHome();
   }
   function closeHome() {
     home.classList.remove('open');
+    api()?.mobileWatchMount(null);
     mobileMarketPicker?.clear();mobileSearchKey='';activeMktFilter=null;
     if(mobSearchInp)mobSearchInp.value='';mobSearchActive=false;syncMobSearchLead();syncMktFilterIcon();
     syncMobBar();
@@ -52079,7 +52275,7 @@ document.addEventListener('DOMContentLoaded', () => {
   ];
   let activeMktFilter = null;
   const mktPop = byId('pcMobMktFilterPop');
-  const searchMarketFilter=()=>activeMktFilter||api()?.getCurrent()?.category||'tumu';
+  const searchMarketFilter=()=>activeMktFilter||api()?.mobileWatchView()?.market||api()?.getCurrent()?.category||'tumu';
   function syncMktFilterIcon(){
     const found=MOB_MKT_CATS.find(x=>x[0]===searchMarketFilter())||MOB_MKT_CATS[0],button=byId('pcMobAllRailBtn');
     if(button){button.innerHTML=`<svg viewBox="0 0 64 64" aria-hidden="true">${found[2]}${MOB_MKT_SHEEN}</svg>`;button.title=found[1];button.setAttribute('aria-label','Arama piyasası: '+found[1]);}
@@ -52101,7 +52297,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const btn = e.target.closest('[data-mmkt]');
     if (!btn) return;
     const id = btn.dataset.mmkt;
-    activeMktFilter = id;
+    activeMktFilter=id;
     syncMktFilterIcon();
     mktPop.classList.remove('open');
     renderHome();
@@ -52784,32 +52980,23 @@ document.addEventListener('DOMContentLoaded', () => {
     syncMobBar();
     if (homeTab === 'watch') {
       catsEl.style.display = 'flex';
-      const wls = b.getWatchlists ? b.getWatchlists() : [];
-      const wlMap = new Map(wls.map(w => [w.id, w]));
-      mobWlOrder = mobWlOrder.filter(id => wlMap.has(id));
-      for (const w of wls) { if (!mobWlOrder.includes(w.id)) mobWlOrder.push(w.id); }
-      let activeWlId = homeCat.startsWith('fl:') ? homeCat.slice(3) : '';
-      if (!wlMap.has(activeWlId)) {
-        activeWlId = mobWlOrder[0] || '';
-        homeCat = activeWlId ? ('fl:' + activeWlId) : '';
-      }
-      if (activeWlId && mobWlOrder[0] !== activeWlId) {
-        mobWlOrder = [activeWlId, ...mobWlOrder.filter(id => id !== activeWlId)];
-      }
-      const chips = mobWlOrder.map(id => ['fl:' + id, wlMap.get(id).name]);
-      catsEl.innerHTML = chips.map(([id, lbl]) =>
-        `<button type="button" class="mh-cat ${homeCat===id?'on':''}" data-mhcat="${id}">${lbl}</button>`
-      ).join('');
+      const wls=b.getWatchlists?.()||[];
+      const market=b.mobileWatchView?.();
+      const chosen=b.activeWatchlist?.();
+      let activeWlId=!market&&wls.some(w=>w.id===chosen)?chosen:'';
+      homeCat=market?'market:'+market.id:activeWlId?'fl:'+activeWlId:'';
       if(q.trim()&&renderMobileMarketSearch(bodyEl,q)){bodyEl.dataset.watchSig='';return;}
       if(mobileSearchResults.parentElement===bodyEl){mobileMarketPicker?.clear();mobileSearchKey='';mobileSearchResults.remove();bodyEl.dataset.watchSig='';}
-      const list = activeMktFilter ? b.getMarkets(activeMktFilter, q) : (homeCat.startsWith('fl:') ? b.getWatchlistPairs(homeCat.slice(3), q) : b.getMarkets('wl', q));
+      const list=market?b.getWatchlistPairs(market.id,q):activeWlId?b.getWatchlistPairs(activeWlId,q):[];
+      if(activeMktFilter&&market&&activeMktFilter!==market.market)activeMktFilter=null;
       if (!list.length) {
         closeMobWatchSwipe();
         bodyEl.dataset.watchSig = '';
-        bodyEl.innerHTML = '<div style="padding:28px 12px;text-align:center;color:var(--muted);font-size:13px">Eşleşen parite bulunamadı.</div>';
+        const note=document.createElement('div');note.style.cssText='padding:28px 12px;text-align:center;color:var(--muted);font-size:13px';note.textContent=market?.message||(activeWlId?'Bu liste boş. + ile parite ekleyin.':'Favoriler menüsünden liste oluşturun veya seçin.');bodyEl.replaceChildren(note);
         return;
       }
-      const sig = JSON.stringify([homeCat,activeMktFilter||'',q,list.map(x=>[x.s,x.pair])]);
+      const canEdit=b.canEditWatchlist?.()===true;
+      const sig = JSON.stringify([homeCat,activeMktFilter||'',q,canEdit,list.map(x=>[x.s,x.pair])]);
       if (bodyEl.dataset.watchSig === sig) {
         // In-place price & % update only — never rebuild DOM or flicker icons!
         const map = new Map(list.map(it => [it.s, it]));
@@ -52838,9 +53025,12 @@ document.addEventListener('DOMContentLoaded', () => {
             <div style="min-width:0"><div class="mh-sym">${item.s}</div><div class="mh-sub">${item.n}</div></div>
             <div class="mh-px"><div class="mh-price">${item.px}</div><div class="mh-chg ${cls}">${chgTxt}</div></div>
           </button>`;
-        // Only actual members of the currently selected personal list can be removed.
-        if(activeMktFilter||q.trim()||!activeWlId||typeof item.pair!=='string')return rowHtml;
-        return `<div class="mh-swipe-row" data-mhlist="${escapeSwipeText(activeWlId)}" data-mhpair="${escapeSwipeText(item.pair)}" data-swipe-open="false">${rowHtml}<button type="button" class="mh-swipe-trash" data-mhremove aria-label="${escapeSwipeText(item.s)} paritesini seçili listeden sil" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 10v6M14 10v6"/></svg><span>Sil</span></button></div>`;
+        // Actual members of an editable favorite list can be removed/reordered;
+        // market/catalog rows retain the same right-swipe copy action only.
+        const editable=canEdit&&!activeMktFilter&&!q.trim()&&activeWlId&&typeof item.pair==='string';
+        const trash=editable?`<button type="button" class="mh-swipe-trash" data-mhremove aria-label="${escapeSwipeText(item.s)} paritesini seçili listeden sil" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 10v6M14 10v6"/></svg><span>Sil</span></button>`:'';
+        const star=`<button type="button" class="mh-swipe-star" data-mhcopy aria-label="${escapeSwipeText(item.s)} favori listesine ekle" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.8 6.4.9-4.6 4.5 1.1 6.4-5.7-3-5.7 3 1.1-6.4-4.6-4.5 6.4-.9Z"/></svg><span>Favori</span></button>`;
+        return `<div class="mh-swipe-row" data-mhlist="${editable?escapeSwipeText(activeWlId):''}" data-mhpair="${editable?escapeSwipeText(item.pair):''}" data-mhcopy-symbol="${escapeSwipeText(item.s)}" data-swipe-open="false" data-swipe-side="">${rowHtml}${trash}${star}</div>`;
       }).join('');
     } else if (homeTab === 'explore') {
       bodyEl.dataset.watchSig = '';
@@ -52874,6 +53064,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  byId('pcMobHomeCats').addEventListener('click',e=>{if(e.target.closest('#wlMarkets,#wlCategories,#wlBtnLists')){activeMktFilter=null;syncMktFilterIcon();}} ,true);
+  document.addEventListener('pc-watch-view-rendered',()=>{
+    if(home.classList.contains('open')&&homeTab==='watch')requestAnimationFrame(()=>renderHome());
+  });
   byId('pcMobHomeCats').addEventListener('click', e => {
     const btn = e.target.closest('[data-mhcat]');
     if (!btn) return;
@@ -52936,110 +53130,200 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!btn) return;
     openHome(btn.dataset.mhtab);
   });
-  // Swipe-to-reveal is intentionally ephemeral: no selection or journal mutation on a swipe.
-  const mobWatchBody=byId('pcMobHomeBody'),WATCH_SWIPE_WIDTH=68;
-  let mobWatchSwipe=null,mobWatchOpen=null,mobWatchSuppress=null,mobWatchTrashTap=null,mobWatchNoteTimer=0;
-  function paintMobWatchSwipe(row,offset,open=false){
+  // Horizontal actions and hold-to-reorder are local gestures; only an explicit
+  // button tap or a completed long-press drop mutates the selected favorites.
+  const mobWatchBody=byId('pcMobHomeBody'),WATCH_SWIPE_WIDTH=68,WATCH_HOLD_MS=430;
+  let mobWatchSwipe=null,mobWatchOpen=null,mobWatchSuppress=null,mobWatchActionTap=null,mobWatchNoteTimer=0,mobWatchTouch=null,mobWatchCopy=null;
+  function paintMobWatchSwipe(row,offset,side=''){
     if(!row)return;
-    row.style.setProperty('--mh-swipe-x',offset+'px');row.dataset.swipeOpen=String(open);
-    const trash=row.querySelector('[data-mhremove]');
-    if(trash){trash.tabIndex=open?0:-1;trash.setAttribute('aria-hidden',String(!open));}
+    row.style.setProperty('--mh-swipe-x',offset+'px');row.dataset.swipeOpen=String(!!side);row.dataset.swipeSide=side;
+    for(const [key,type] of [['data-mhremove','trash'],['data-mhcopy','star']]){
+      const button=row.querySelector('['+key+']');if(button){button.tabIndex=side===type?0:-1;button.setAttribute('aria-hidden',String(side!==type));}
+    }
+  }
+  function clearMobWatchDrag(s){
+    if(!s)return;clearTimeout(s.hold);if(s.frame)cancelAnimationFrame(s.frame);s.frame=0;
+    s.target?.classList.remove('mh-drop-before','mh-drop-after');s.row.classList.remove('swiping','mh-drag-origin');s.ghost?.remove();
   }
   function closeMobWatchSwipe(){
-    mobWatchTrashTap=null;
-    if(mobWatchSwipe){mobWatchSwipe.row.classList.remove('swiping');paintMobWatchSwipe(mobWatchSwipe.row,0);mobWatchSwipe=null;}
+    mobWatchActionTap=null;
+    if(mobWatchSwipe){const s=mobWatchSwipe;mobWatchSwipe=null;clearMobWatchDrag(s);paintMobWatchSwipe(s.row,0);}
     if(mobWatchOpen){paintMobWatchSwipe(mobWatchOpen,0);mobWatchOpen=null;}
+  }
+  function closeMobWatchCopy(){if(mobWatchCopy){mobWatchCopy.remove();mobWatchCopy=null;}}
+  function eligibleMobWatchRow(row){return !!(row?.dataset.mhlist&&row.dataset.mhpair&&row.isConnected&&homeTab==='watch'&&!activeMktFilter&&homeCat==='fl:'+row.dataset.mhlist&&api()?.canEditWatchlist?.());}
+  function mobWatchListRows(listId){return [...mobWatchBody.querySelectorAll('.mh-swipe-row')].filter(row=>row.dataset.mhlist===listId&&row.dataset.mhpair);}
+  function positionMobWatchDrag(s,y){
+    s.dragY=y;s.ghost.style.top=(y-s.grabY)+'px';
+    const bounds=mobWatchBody.getBoundingClientRect();
+    const rows=mobWatchListRows(s.listId).filter(row=>row!==s.row&&row.getBoundingClientRect().bottom>=bounds.top&&row.getBoundingClientRect().top<=bounds.bottom);
+    const target=rows.reduce((nearest,row)=>{const rect=row.getBoundingClientRect(),dist=Math.abs(y-rect.top-rect.height/2);return !nearest||dist<nearest.dist?{row,rect,dist}:nearest;},null);
+    s.target?.classList.remove('mh-drop-before','mh-drop-after');s.target=target?.row||null;s.after=!!target&&y>=target.rect.top+target.rect.height/2;
+    s.target?.classList.add(s.after?'mh-drop-after':'mh-drop-before');
+  }
+  function scrollMobWatchDrag(s){
+    if(mobWatchSwipe!==s||!s.drag)return;
+    const bounds=mobWatchBody.getBoundingClientRect(),margin=46,y=s.dragY;
+    const delta=y<bounds.top+margin?-Math.min(14,(bounds.top+margin-y)*.24):y>bounds.bottom-margin?Math.min(14,(y-bounds.bottom+margin)*.24):0;
+    if(delta){mobWatchBody.scrollTop+=delta;positionMobWatchDrag(s,y);}
+    s.frame=requestAnimationFrame(()=>scrollMobWatchDrag(s));
+  }
+  function beginMobWatchDrag(s){
+    if(mobWatchSwipe!==s||s.horizontal||!eligibleMobWatchRow(s.row)||mobWatchListRows(s.row.dataset.mhlist).length<2)return;
+    const source=s.row.querySelector('.mh-row'),rect=s.row.getBoundingClientRect();if(!source||!rect.height)return;
+    s.listId=s.row.dataset.mhlist;s.order=mobWatchListRows(s.listId).map(row=>row.dataset.mhpair);s.drag=true;s.grabY=s.y-rect.top;s.dragY=s.y;
+    if(mobWatchOpen){paintMobWatchSwipe(mobWatchOpen,0);mobWatchOpen=null;}
+    const ghost=document.createElement('div');ghost.className='mh-swipe-row mh-drag-ghost';ghost.setAttribute('aria-hidden','true');
+    const copy=source.cloneNode(true);copy.removeAttribute('data-mhsym');copy.tabIndex=-1;ghost.append(copy);
+    Object.assign(ghost.style,{left:rect.left+'px',top:rect.top+'px',width:rect.width+'px',height:rect.height+'px'});home.append(ghost);s.ghost=ghost;
+    s.row.classList.add('mh-drag-origin');s.frame=requestAnimationFrame(()=>scrollMobWatchDrag(s));
   }
   mobWatchBody.addEventListener('pointerdown',e=>{
     if(e.pointerType!=='touch'||!e.isPrimary)return;
-    // The next intentional tap must never be mistaken for the previous swipe.
-    mobWatchSuppress=null;mobWatchTrashTap=null;
-    const trash=e.target.closest('[data-mhremove]');
-    if(trash){const row=trash.closest('.mh-swipe-row');if(row&&row===mobWatchOpen)mobWatchTrashTap={trash,row,pointer:e.pointerId,x:e.clientX,y:e.clientY};return;}
-    const row=e.target.closest('.mh-swipe-row');
-    if(!row||homeTab!=='watch'||activeMktFilter)return;
-    if(mobWatchOpen&&mobWatchOpen!==row)closeMobWatchSwipe();
-    mobWatchSwipe={row,pointer:e.pointerId,x:e.clientX,y:e.clientY,base:mobWatchOpen===row?-WATCH_SWIPE_WIDTH:0,horizontal:false};
+    mobWatchSuppress=null;mobWatchActionTap=null;
+    const action=e.target.closest('[data-mhremove],[data-mhcopy]');
+    if(action){const row=action.closest('.mh-swipe-row'),side=action.hasAttribute('data-mhremove')?'trash':'star';if(row&&row===mobWatchOpen&&row.dataset.swipeSide===side)mobWatchActionTap={action,row,side,pointer:e.pointerId,x:e.clientX,y:e.clientY};return;}
+    const row=e.target.closest('.mh-swipe-row');if(!row||homeTab!=='watch')return;
+    if(mobWatchSwipe||mobWatchOpen&&mobWatchOpen!==row)closeMobWatchSwipe();
+    const base=mobWatchOpen===row?(row.dataset.swipeSide==='trash'?-WATCH_SWIPE_WIDTH:WATCH_SWIPE_WIDTH):0;
+    const s=mobWatchSwipe={row,pointer:e.pointerId,x:e.clientX,y:e.clientY,base,horizontal:false,touch:mobWatchTouch};
+    if(!base&&eligibleMobWatchRow(row))s.hold=setTimeout(()=>beginMobWatchDrag(s),WATCH_HOLD_MS);
   });
+  mobWatchBody.addEventListener('touchstart',e=>{
+    if(e.touches.length!==1){closeMobWatchSwipe();return;}
+    mobWatchTouch=e.changedTouches[0]?.identifier??null;
+    if(mobWatchSwipe)mobWatchSwipe.touch=mobWatchTouch;
+  },{passive:true});
+  mobWatchBody.addEventListener('touchmove',e=>{
+    const s=mobWatchSwipe;if(!s?.drag)return;
+    const touch=[...e.changedTouches].find(t=>t.identifier===s.touch);if(!touch)return;
+    if(e.cancelable)e.preventDefault();positionMobWatchDrag(s,touch.clientY);
+  },{passive:false});
   mobWatchBody.addEventListener('pointermove',e=>{
     const s=mobWatchSwipe;if(!s||e.pointerId!==s.pointer)return;
+    if(s.drag){if(e.cancelable)e.preventDefault();positionMobWatchDrag(s,e.clientY);return;}
     const dx=e.clientX-s.x,dy=e.clientY-s.y;
     if(!s.horizontal){
-      if(Math.max(Math.abs(dx),Math.abs(dy))<10)return;
+      if(Math.max(Math.abs(dx),Math.abs(dy))<10)return;clearTimeout(s.hold);
       if(Math.abs(dy)>=Math.abs(dx)*.85){closeMobWatchSwipe();return;}
       if(Math.abs(dx)<Math.abs(dy)*1.2)return;
       s.horizontal=true;s.row.classList.add('swiping');
     }
     if(e.cancelable)e.preventDefault();
-    paintMobWatchSwipe(s.row,Math.max(-WATCH_SWIPE_WIDTH,Math.min(0,s.base+dx)));
+    const min=eligibleMobWatchRow(s.row)?-WATCH_SWIPE_WIDTH:0;
+    paintMobWatchSwipe(s.row,Math.max(min,Math.min(WATCH_SWIPE_WIDTH,s.base+dx)));
   },{passive:false});
-  function finishMobWatchSwipe(e,cancel){
+  function finishMobWatchSwipe(e,cancel,fromTouch=false){
     const s=mobWatchSwipe;if(!s||e.pointerId!==s.pointer)return;
-    mobWatchSwipe=null;
+    if(cancel&&s.drag&&s.touch!=null&&!fromTouch)return; // Touch Events own an active native drag after pointer cancellation.
+    mobWatchSwipe=null;clearTimeout(s.hold);
+    if(s.drag){
+      if(!cancel&&Math.abs(e.clientY-s.y)>10)positionMobWatchDrag(s,e.clientY);
+      const target=s.target,after=s.after,move=!cancel&&Math.abs(e.clientY-s.y)>10&&target&&eligibleMobWatchRow(s.row);
+      clearMobWatchDrag(s);paintMobWatchSwipe(s.row,0);
+      mobWatchSuppress={row:s.row,removed:true,until:performance.now()+550};
+      if(e.cancelable)e.preventDefault();e.stopPropagation?.();
+      if(move){const changed=api()?.reorderWatchlistPair?.(s.listId,s.order,s.row.dataset.mhpair,target.dataset.mhpair,after);if(changed)renderHome();}
+      return;
+    }
     if(!s.horizontal){
-      // A native vertical pan may cancel the pointer before the move threshold.
       if(cancel){closeMobWatchSwipe();return;}
-      // The existing chart selection remains a tap, never a pan. Some mobile
-      // touch paths omit the synthesized click; use the same exact row action.
       const rowButton=s.row.querySelector('[data-mhsym]');
-      if(!cancel&&rowButton&&Math.hypot(e.clientX-s.x,e.clientY-s.y)<=10&&document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-mhsym]')===rowButton){
+      if(rowButton&&Math.hypot(e.clientX-s.x,e.clientY-s.y)<=10&&document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-mhsym]')===rowButton){
         if(e.cancelable)e.preventDefault();e.stopPropagation();
         mobWatchSuppress={row:s.row,until:performance.now()+550};const sym=rowButton.dataset.mhsym;
-        closeMobWatchSwipe();closeHome();api()?.pickSymbol(sym);setTimeout(syncMobBar,80);
+        closeMobWatchSwipe();closeMobWatchCopy();closeHome();api()?.pickSymbol(sym);setTimeout(syncMobBar,80);
       }
       return;
     }
-    s.row.classList.remove('swiping');
-    const dx=e.clientX-s.x;
-    const open=cancel?s.base<0:s.base<0?dx<24:dx<=-34;
+    s.row.classList.remove('swiping');const dx=e.clientX-s.x;
+    let side='';if(cancel)side=s.base<0?'trash':s.base>0?'star':'';
+    else if(s.base<0)side=dx<24?'trash':'';else if(s.base>0)side=dx>-24?'star':'';
+    else if(dx<=-34&&eligibleMobWatchRow(s.row))side='trash';else if(dx>=34)side='star';
+    if(side==='trash'&&!eligibleMobWatchRow(s.row))side='';
     if(mobWatchOpen&&mobWatchOpen!==s.row)paintMobWatchSwipe(mobWatchOpen,0);
-    mobWatchOpen=open?s.row:null;paintMobWatchSwipe(s.row,open?-WATCH_SWIPE_WIDTH:0,open);
+    mobWatchOpen=side?s.row:null;paintMobWatchSwipe(s.row,side==='trash'?-WATCH_SWIPE_WIDTH:side==='star'?WATCH_SWIPE_WIDTH:0,side);
     if(!cancel){mobWatchSuppress={row:s.row,until:performance.now()+550};if(e.cancelable)e.preventDefault();}
   }
   mobWatchBody.addEventListener('pointerup',e=>finishMobWatchSwipe(e,false),{passive:false});
-  mobWatchBody.addEventListener('pointercancel',e=>{if(mobWatchTrashTap?.pointer===e.pointerId)mobWatchTrashTap=null;finishMobWatchSwipe(e,true);});
+  mobWatchBody.addEventListener('pointercancel',e=>{if(mobWatchActionTap?.pointer===e.pointerId)mobWatchActionTap=null;finishMobWatchSwipe(e,true);});
   mobWatchBody.addEventListener('lostpointercapture',e=>finishMobWatchSwipe(e,true));
+  function finishMobWatchTouch(e,cancel){
+    const s=mobWatchSwipe,touch=[...e.changedTouches].find(t=>t.identifier===mobWatchTouch);if(!touch)return;mobWatchTouch=null;
+    if(s?.drag&&s.touch===touch.identifier)finishMobWatchSwipe({pointerId:s.pointer,clientX:touch.clientX,clientY:touch.clientY,cancelable:e.cancelable,preventDefault:()=>e.preventDefault(),stopPropagation:()=>e.stopPropagation()},cancel,true);
+  }
+  mobWatchBody.addEventListener('touchend',e=>finishMobWatchTouch(e,false),{passive:false});
+  mobWatchBody.addEventListener('touchcancel',e=>finishMobWatchTouch(e,true),{passive:false});
+  mobWatchBody.addEventListener('contextmenu',e=>{if(e.target.closest('.mh-swipe-row'))e.preventDefault();});
   mobWatchBody.addEventListener('click',e=>{
-    if(mobWatchSuppress&&performance.now()<mobWatchSuppress.until&&(mobWatchSuppress.removed||mobWatchSuppress.row.contains(e.target)&&!e.target.closest('[data-mhremove]'))){
+    if(mobWatchSuppress&&performance.now()<mobWatchSuppress.until&&(mobWatchSuppress.removed||mobWatchSuppress.row.contains(e.target)&&!e.target.closest('[data-mhremove],[data-mhcopy]'))){
       mobWatchSuppress=null;e.preventDefault();e.stopImmediatePropagation();return;
     }
     mobWatchSuppress=null;
   },true);
-  document.addEventListener('pointerdown',e=>{
-    if(mobWatchOpen&&!mobWatchOpen.contains(e.target))closeMobWatchSwipe();
-  },true);
-  // Dismiss for intentional gestures, never for asynchronous scroll events.
-  // WebKit scroll-into-view and inertial scrolling can fire after a fresh
-  // left swipe; generic scroll events must not hide its explicit trash target.
-  mobWatchBody.addEventListener('wheel',()=>{if(mobWatchOpen)closeMobWatchSwipe();},{passive:true});
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)closeMobWatchSwipe();});
-  document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMobWatchSwipe();});
-  new MutationObserver(()=>{if(!home.classList.contains('open'))closeMobWatchSwipe();}).observe(home,{attributes:true,attributeFilter:['class']});
+  document.addEventListener('pointerdown',e=>{if(mobWatchOpen&&!mobWatchOpen.contains(e.target))closeMobWatchSwipe();},true);
+  // Asynchronous browser scroll events do not dismiss a freshly revealed action.
+  mobWatchBody.addEventListener('wheel',()=>{if(mobWatchOpen||mobWatchSwipe)closeMobWatchSwipe();},{passive:true});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){closeMobWatchSwipe();closeMobWatchCopy();}});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMobWatchSwipe();closeMobWatchCopy();}});
+  new MutationObserver(()=>{if(!home.classList.contains('open')){closeMobWatchSwipe();closeMobWatchCopy();}}).observe(home,{attributes:true,attributeFilter:['class']});
   function mobWatchFeedback(text){
     let n=byId('pcMobWatchDeleteStatus');if(!n){n=document.createElement('div');n.id='pcMobWatchDeleteStatus';n.setAttribute('role','status');mobWatchBody.before(n);}
     n.hidden=false;n.textContent=text;clearTimeout(mobWatchNoteTimer);mobWatchNoteTimer=setTimeout(()=>{n.hidden=true},3500);
   }
   function removeMobWatchRow(row){
-    const b=api();
-    if(!b||!row||row!==mobWatchOpen||homeTab!=='watch'||activeMktFilter||homeCat!=='fl:'+row.dataset.mhlist)return false;
+    const b=api();if(!b||row!==mobWatchOpen||row.dataset.swipeSide!=='trash'||!eligibleMobWatchRow(row))return false;
     const {mhlist,mhpair}=row.dataset;closeMobWatchSwipe();
     if(b.removeWatchlistPair?.(mhlist,mhpair)){renderHome();return true;}
     mobWatchFeedback('Parite silinemedi; liste korundu.');return false;
   }
-  // The touch endpoint must land inside the same revealed trash button, with
-  // no intervening pan. Some iPhone browser paths omit the follow-up click.
+  function openMobWatchCopy(row){
+    const b=api();if(!b||row!==mobWatchOpen||row.dataset.swipeSide!=='star'||!row.dataset.mhcopySymbol)return false;
+    const symbol=row.dataset.mhcopySymbol;closeMobWatchSwipe();closeMobWatchCopy();
+    const lists=b.getWatchlists?.()||[],cap=b.watchlistCapacity||50;
+    const overlay=document.createElement('div');overlay.id='pcMobWatchCopy';overlay.innerHTML=`<div class="mh-copy-card" role="dialog" aria-modal="true" aria-label="Favori listesi seç"><div class="mh-copy-head"><span>${escapeSwipeText(symbol)} · Favori listesi seç</span><button type="button" class="mh-copy-close" data-mhcopy-close aria-label="Kapat">×</button></div>${lists.length?lists.map(list=>{const member=b.watchlistContainsCanonical?.(list.id,symbol),full=list.count>=cap;return `<button type="button" class="mh-copy-target" data-mhcopy-target="${escapeSwipeText(list.id)}" ${member||full?'disabled':''}><span>${escapeSwipeText(list.name)}</span><small>${member?'Zaten kayıtlı':full?'Liste dolu':list.count+'/'+cap}</small></button>`;}).join(''):'<p>Henüz favori listeniz yok.</p>'}</div>`;
+    let nextPress=null,interacted=false;
+    const activate=target=>{
+      if(target===overlay||target?.matches('[data-mhcopy-close]')){closeMobWatchCopy();return true;}
+      if(!target?.matches('[data-mhcopy-target]')||target.disabled)return false;
+      if(b.copyWatchlistPair?.(symbol,target.dataset.mhcopyTarget)){closeMobWatchCopy();renderHome();}
+      else{closeMobWatchCopy();mobWatchFeedback('Parite eklenemedi; mevcut listeler korundu.');}
+      return true;
+    };
+    overlay.addEventListener('pointerdown',e=>{
+      interacted=true;const target=e.target===overlay?overlay:e.target.closest('[data-mhcopy-target],[data-mhcopy-close]');
+      if(e.pointerType==='touch'&&target)nextPress={target,id:e.pointerId,x:e.clientX,y:e.clientY};
+    });
+    overlay.addEventListener('pointerup',e=>{
+      const press=nextPress;nextPress=null;if(!press||press.id!==e.pointerId||Math.hypot(e.clientX-press.x,e.clientY-press.y)>12)return;
+      const hit=document.elementFromPoint(e.clientX,e.clientY),target=hit===overlay?overlay:hit?.closest('[data-mhcopy-target],[data-mhcopy-close]');
+      if(target!==press.target)return;
+      if(e.cancelable)e.preventDefault();e.stopPropagation();
+      if(activate(target))mobWatchSuppress={row,removed:true,until:performance.now()+550};
+    },{passive:false});
+    overlay.addEventListener('pointercancel',()=>{nextPress=null;});
+    overlay.addEventListener('click',e=>{
+      // A compatibility click from the star's opening touch can target the
+      // newly mounted backdrop. It isn't an intentional picker dismissal.
+      if(!interacted&&e.detail!==0)return;
+      activate(e.target===overlay?overlay:e.target.closest('[data-mhcopy-target],[data-mhcopy-close]'));
+    });
+    home.append(overlay);mobWatchCopy=overlay;return true;
+  }
   mobWatchBody.addEventListener('pointerup',e=>{
-    const tap=mobWatchTrashTap;mobWatchTrashTap=null;
+    const tap=mobWatchActionTap;mobWatchActionTap=null;
     if(!tap||tap.pointer!==e.pointerId||Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>12)return;
-    if(document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-mhremove]')!==tap.trash)return;
+    if(document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-mhremove],[data-mhcopy]')!==tap.action)return;
     if(e.cancelable)e.preventDefault();e.stopPropagation();
-    const removed=removeMobWatchRow(tap.row);
-    mobWatchSuppress={row:tap.row,removed,until:performance.now()+550};
+    const activated=tap.side==='trash'?removeMobWatchRow(tap.row):openMobWatchCopy(tap.row);
+    mobWatchSuppress={row:tap.row,removed:activated,until:performance.now()+550};
   },{passive:false});
   byId('pcMobHomeBody').addEventListener('click', e => {
     const b = api(); if (!b) return;
     const trash=e.target.closest('[data-mhremove]');
     if(trash){e.preventDefault();e.stopPropagation();removeMobWatchRow(trash.closest('.mh-swipe-row'));return;}
+    const star=e.target.closest('[data-mhcopy]');
+    if(star){e.preventDefault();e.stopPropagation();openMobWatchCopy(star.closest('.mh-swipe-row'));return;}
     const symRow = e.target.closest('[data-mhsym]');
     if (symRow) {
       const sym = symRow.dataset.mhsym;
@@ -53156,6 +53440,9 @@ document.addEventListener('DOMContentLoaded', () => {
     // Theme controls use touch-action:manipulation so rapid successive taps are safe.
     if (e.target.closest('#pcMobSettingsBtn,[data-mobile-themes],#chartSetModal,#themeDesignerCard,#settingsColorPalette,#pcRadarAiCard,#pcMarketAnalysisPanel,#pcMobHome,#pcMobSheet[data-mobile-height="quick-settings"],#dock[data-mobile-height="scan"] > .panel-height-grip')) return;
     if (e.target.id==='pcMobSheetBackdrop' && sheet.dataset.mobileHeight==='quick-settings') return;
+    // The shared mobile watch menu is mounted outside #pcMobHome. Native
+    // taps there must also be exempt from the outer frame double-tap guard.
+    if (e.target.closest('#wlDD') && document.querySelector('#pcMobHome.open #pcMobHomeCats[data-shared-watch=true]')) return;
     if (e.target.closest('#cw,input,textarea,select,#libModal,#indModal,#profStudioRoot,#j-clear-all-btn,#jClearConfirmModal,#scBotRows,#dockScanBar,#fdMorePop,#fdTplPop,#drawSetModal,#alertPop,#scanAlarmNameModal,#pcRadarAlarmEditDlg,#scanAlarmsGrid,#pcMobRadarBtn,#scAvwap3xPerfBtn,#scAlfaBotBtn,#scAlfaBotPanel,#scIctBotBtn,#scIctBotPanel,#ictEye,[data-j-view],[data-mact=profile]')) return;
     const now = Date.now();
     if (now - lastTouchEnd <= 280) e.preventDefault();

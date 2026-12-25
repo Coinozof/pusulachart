@@ -1,0 +1,75 @@
+"""Mobile and desktop consume identical market navigation/catalog, with compact mobile rows."""
+import os,re
+from playwright.sync_api import sync_playwright,expect
+URL=os.getenv('PUSULA_TEST_URL','http://127.0.0.1:8789/')
+ENGINE=os.getenv('PUSULA_TEST_BROWSER','chromium')
+HEADINGS=['Favoriler','KRİPTO','EMTİA','ABD','ASYA','AVRUPA','FOREX','ENDEKS','MAKRO','ETF']
+def fixture(page):
+    page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
+    page.route_web_socket('**/*',lambda ws:None)
+    heads={'access-control-allow-origin':'*'}
+    bases=['BTC','ETH','SOL']+[f'PCFIX{i:02d}' for i in range(62)]
+    spot=[{'symbol':x+'USDT','baseAsset':x,'quoteAsset':'USDT','status':'TRADING','isSpotTradingAllowed':True,'filters':[{'filterType':'PRICE_FILTER','tickSize':'0.01000000'}]} for x in bases]
+    future=[{**x,'contractType':'PERPETUAL','underlyingType':'COIN','underlyingSubType':['Layer-1']} for x in spot]
+    products=[{'s':x['symbol'],'b':x['baseAsset'],'q':'USDT','an':x['baseAsset'],'st':'TRADING','tags':['solana']} for x in spot]
+    page.route(re.compile(r'https://.*?/api/v3/exchangeInfo(?:\?.*)?$'),lambda r:r.fulfill(json={'symbols':spot},headers=heads))
+    page.route(re.compile(r'https://.*?/fapi/v1/exchangeInfo(?:\?.*)?$'),lambda r:r.fulfill(json={'symbols':future},headers=heads))
+    page.route(re.compile(r'https://www\.binance\.com/bapi/asset/v2/public/asset-service/product/get-products.*'),lambda r:r.fulfill(json={'data':products},headers=heads))
+    return page
+def symbols(page,mobile):
+    selector='#pcMobHomeBody .mh-row[data-mhsym]' if mobile else '#wlBody [data-wsym]'
+    attr='data-mhsym' if mobile else 'data-wsym'
+    return page.locator(selector).evaluate_all(f'(rows)=>rows.map(r=>r.getAttribute("{attr}"))')
+def ensure_bounds(page,selector):
+    box=page.locator(selector).bounding_box()
+    w,h=page.evaluate('()=>[innerWidth,innerHeight]')
+    assert box['x']>=-1 and box['x']+box['width']<=w+1 and box['y']>=-1 and box['y']+box['height']<=h+1,(selector,box,w,h)
+def market(page,mobile,kind):
+    page.locator('#wlMarkets [data-watch-market=kripto]').click()
+    expect(page.locator('#wlDD')).to_be_visible()
+    if mobile:ensure_bounds(page,'#wlDD')
+    page.locator('#wlDD [data-watch-action='+kind+']').click()
+    expect(page.locator('#wlCategories [data-group]')).not_to_have_count(0,timeout=20000)
+    expect(page.locator('#wlPages')).to_be_visible(timeout=20000)
+    page.wait_for_function("(mobile)=>document.querySelectorAll(mobile?'#pcMobHomeBody .mh-row[data-mhsym]':'#wlBody [data-wsym]').length===50",arg=mobile,timeout=20000)
+    first=symbols(page,mobile)
+    page.locator('#wlPages button').last.click()
+    page.wait_for_function("(mobile)=>document.querySelectorAll(mobile?'#pcMobHomeBody .mh-row[data-mhsym]':'#wlBody [data-wsym]').length===15",arg=mobile)
+    return first+symbols(page,mobile)
+with sync_playwright() as p:
+    browser=p.webkit.launch() if ENGINE=='webkit' else p.chromium.launch(executable_path=os.getenv('CHROMIUM') or None,args=['--no-sandbox'])
+    mobile=fixture(browser.new_page(**p.devices['iPhone 13'],locale='tr-TR',service_workers='block'))
+    desktop=fixture(browser.new_page(viewport={'width':1366,'height':900},locale='tr-TR',service_workers='block'))
+    for page,mob in [(mobile,True),(desktop,False)]:
+        page.goto(URL);page.wait_for_function('window.__pcMobBridge && window.__pcPaperContext')
+        if mob:
+            page.locator('#pcMobSymBtn').tap();expect(page.locator('#pcMobHome')).to_be_visible()
+            expect(page.locator('#pcMobHome #wlMarkets')).to_be_visible()
+            rows=page.locator('#pcMobHomeBody .mh-row[data-mhsym]');expect(rows.first).to_be_visible()
+            dimensions=rows.first.evaluate("""r=>{const b=r.getBoundingClientRect(),f=x=>r.querySelector(x).getBoundingClientRect();return {height:b.height,ico:f('.mh-ico'),sym:f('.mh-sym'),chg:f('.mh-chg'),price:f('.mh-price'),sub:getComputedStyle(r.querySelector('.mh-sub')).display}}""")
+            assert dimensions['height']<=46 and dimensions['ico']['width']<=28 and dimensions['sub']=='none',dimensions
+            assert dimensions['ico']['right']<=dimensions['sym']['left'] and dimensions['sym']['right']<=dimensions['chg']['left'] and dimensions['chg']['right']<=dimensions['price']['left'],dimensions
+            assert abs(dimensions['ico']['y']+dimensions['ico']['height']/2-(dimensions['price']['y']+dimensions['price']['height']/2))<3,dimensions
+            expect(page.locator('#pcMobHome #wlColsBtn')).to_have_count(0)
+            page.locator('#wlFavorites').tap();ensure_bounds(page,'#wlDD')
+            expect(page.locator('#wlDD [data-watch-action=create]')).to_be_visible()
+            expect(page.locator('#wlDD [data-watch-action=import]')).to_be_visible()
+            expect(page.locator('#wlDD [data-watch-menu=columns]')).to_have_count(0)
+            page.locator('#wlDD [data-watch-action=create]').tap();page.locator('#wlRefName').fill('Mobil Test');page.locator('#wlRefEdit button[type=submit]').tap()
+            expect(page.locator('#sideTitle-watch')).to_have_text('Mobil Test')
+            if not page.locator('#wlDD').is_visible():page.locator('#wlFavorites').tap()
+            page.locator('#wlDD [data-watch-action=import]').tap();ensure_bounds(page,'#wlDD')
+            expect(page.locator('#wlImportForm')).to_be_visible();page.locator('#wlDD [data-watch-action=close]').tap()
+        elif not page.locator('#card-watch').is_visible():page.locator('#btnWatch').click()
+        actual=page.locator('#wlMarkets button').evaluate_all("(rows)=>rows.map(r=>r.getAttribute('aria-label'))")
+        assert actual==HEADINGS,actual
+    for kind in ('futures','spot'):
+        a=market(mobile,True,kind);b=market(desktop,False,kind)
+        assert a==b and len(set(a))==65,(kind,a,b)
+        assert all(x.endswith('.P')==(kind=='futures') for x in a)
+    mobile.locator('#pcMobMiniBar').tap();expect(mobile.locator('#pcMobHome')).not_to_be_visible()
+    expect(mobile.locator('#card-watch #wlMarkets')).to_have_count(1)
+    mobile.locator('#pcMobSymBtn').tap();expect(mobile.locator('#pcMobHome #wlMarkets')).to_be_visible()
+    expect(mobile.locator('#sideTitle-watch')).to_have_text('Mobil Test')
+    print('PASS shared menu headings, compact fixed row, create/import menu bounds, futures/spot full catalog pagination, original desktop DOM restored',ENGINE,flush=True)
+    browser.close()
