@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612250927">
+<meta name="pusula-release" content="202612251057">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -7892,6 +7892,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                     <strong data-price-state role="status">Kontrol bekleniyor</strong>
                     <span data-price-detail></span>
                   </div>
+                  <div id="scPaperStartAll" class="alfa-scope-bar" style="display:flex;flex-wrap:wrap;gap:5px;margin:6px 0"><label>Sanal botların çalışma listesi <select id="scPaperStartList"><option value="">Liste seçin</option></select></label><button type="button" id="scPaperStartBtn" class="sc-ai-perf-btn">Sanal botları başlat</button><small id="scPaperStartStatus" role="status"></small></div>
                   <div id="scBotRows">
                     <button type="button" id="scAvwap3xPerfBtn" class="sc-ai-perf-btn" title="AVWAP-3XG — 3x Highest AVWAP (#1+#2+#3, #3 Lowest yok) SHORT · #3 Lowest oluşunca STOP · Tersi LONG">📐 AVWAP-3XG (<span id="scAvwap3xPerfCnt" data-radar-open-count="AVWAP-3X">—</span>)</button>
                     <button type="button" id="scCzfMtfPerfBtn" class="sc-ai-perf-btn">CZF MTF (<span data-radar-open-count="CZF MTF">—</span>)</button>
@@ -7917,7 +7918,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                       <output id="scAvwapDesktopSync" aria-label="Bilgisayar bot durumu">Bilgisayar: durum bekleniyor</output>
                       <output id="scAvwapMobileSync" aria-label="Mobil bot durumu">Mobil: durum bekleniyor</output>
                     </div>
-                    <span id="scAvwap3xgStatus" class="avwap-console-note" role="status"></span>
+                    <span id="scAvwap3xgMultiWatch" class="avwap-console-note"></span><span id="scAvwap3xgStatus" class="avwap-console-note" role="status"></span>
                     <span id="scAvwap3xgScanStatus" class="avwap-console-note" role="status"></span>
                     <small id="scAvwapMobileHelp" class="avwap-console-note" hidden>Mobil tarama için sayfayı ekranda açık tutun.</small>
                   </header>
@@ -7937,7 +7938,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                     </div>
                     <div class="avwap3xg-scan">
                       <label for="scAvwap3xgExchange">Tarama borsası<select class="sel" id="scAvwap3xgExchange" title="Kaydet botun varsayılan borsasını günceller."></select></label>
-                      <label for="scAvwap3xgVolumeTop">Hacme göre ilk pariteler
+                      <label>Çalışma listesi <select class="sel" id="scAvwap3xgList"><option value="">Borsa hacim sıralaması</option></select></label><label>Zaman dilimi <select class="sel" id="scAvwap3xgFrames"><option value="all8">Çoklu · 15dk–1G (işlem)</option><option value="single">30 dk · işlem</option><option value="multi">Çoklu · 15dk/30dk/1s/4s (30dk işlem)</option></select></label><label for="scAvwap3xgVolumeTop">Hacme göre ilk pariteler
                         <select class="sel" id="scAvwap3xgVolumeTop" title="Son 500 kapanmış 4 saatlik mumun karşıt para hacmi">
                           <option value="25">İlk 25 parite</option><option value="50">İlk 50 parite</option>
                           <option value="75">İlk 75 parite</option><option value="100" selected>İlk 100 parite</option>
@@ -11821,7 +11822,7 @@ function* paintPineSteps(ctx,out,X){
 }
 
 </script>
-<script src="./account-workspace.js?v=202612231735"></script>
+<script src="./account-workspace.js?v=20261225scope1"></script>
 <script src="./avwap3x-panel.js?v=9"></script>
 <script src="./czf-mtf-backtest.js?v=202612221926"></script>
 <script src="./radar-trade-export.js?v=2"></script>
@@ -12290,7 +12291,10 @@ const ALL_TFS = [
   { k:'15d', lbl:'15 Dakika', ms:9e5, bi:'15m', yi:'15m', yr:'1mo' },
   { k:'30d', lbl:'30 Dakika', ms:18e5, bi:'30m', yi:'30m', yr:'1mo' },
   { k:'1s', lbl:'1 Saat', ms:36e5, bi:'1h', yi:'60m', yr:'3mo' },
+  { k:'2s', lbl:'2 Saat', ms:72e5, bi:'2h', yi:'60m', yr:'6mo', agg:true },
   { k:'4s', lbl:'4 Saat', ms:144e5, bi:'4h', yi:'60m', yr:'6mo', agg:true },
+  { k:'6s', lbl:'6 Saat', ms:216e5, bi:'6h', yi:'60m', yr:'6mo', agg:true },
+  { k:'12s', lbl:'12 Saat', ms:432e5, bi:'12h', yi:'60m', yr:'6mo', agg:true },
   { k:'1G', lbl:'1 Gün', ms:864e5, bi:'1d', yi:'1d', yr:'max' },
   { k:'1H', lbl:'1 Hafta', ms:6048e5, bi:'1w', yi:'1wk', yr:'max' },
   { k:'1A', lbl:'1 Ay', ms:2592e6, bi:'1M', yi:'1mo', yr:'max' }
@@ -12700,13 +12704,24 @@ function renderRadarOpenCounts() {
 function visibleBotTestRows() {
   if (!accountWorkspace.mobileSession?.enabled()) return state.journal || [];
   const cloud=accountWorkspace.readTestJournal();
-  const owned=[...(window.pcMobileAvwapRows?.()||[]),...(window.pcMobileCzfRows?.()||[])];
+  const owned=[...(window.pcMobileAvwapRows?.()||[]),...(window.pcMobileCzfRows?.()||[]),...(state.journal||[]).filter(r=>r.researchPaper&&r.source==='ai_sim_mobile'&&r.mobileOwner===localStorage.getItem('pusula.research-paper.device.v1'))];
   if (cloud===null && !owned.length) return null;
   const byId=new Map((cloud||[]).map(row=>[row.id,row]));
   for (const row of owned) byId.set(row.id,row);
   return [...byId.values()];
 }
 window.__pcRadarSummaryRows=visibleBotTestRows;
+window.__pcSyncResearchJournal=(key,result,start,marks={})=>{
+  const api=window.PusulaResearchJournal;if(!api||!result)return;
+  try{const idKey='pusula.research-paper.device.v1',seenKey=idKey+'.seen';
+    let device=localStorage.getItem(idKey);if(!device){device=crypto.randomUUID();localStorage.setItem(idKey,device);}
+    const mobile=Boolean(accountWorkspace.mobileSession?.enabled()),seen=new Set(JSON.parse(localStorage.getItem(seenKey)||'[]'));
+    const events=api.events(key,result,start,device);window.__pcResearchAlarmEvents?.(key,events);const u=api.rows(key,result,start,device,mobile,marks),m=api.merge(state.journal||[],u,seen);if(!m.changed)return;
+    const prev=state.journal;state.journal=m.rows;if(!saveState()){state.journal=prev;return;}
+    localStorage.setItem(seenKey,JSON.stringify([...seen]));if(journalPanelOpen())renderJournal();
+  }catch(e){console.warn('Sanal işlem günlüğü kaydı başarısız',e);}
+};
+
 window.addEventListener('pusula-cloud-test-journal',renderRadarOpenCounts);
 window.addEventListener('pusula-cloud-radar-reset',renderRadarOpenCounts);
 let onAlarmStateSaved = () => {}, onWorkspaceStateSaved = () => {};
@@ -38412,7 +38427,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
           const openTrTf = Array.isArray(state.journal)
             ? (state.journal.find(r => r && r.source === 'ai_sim' && r.status === 'open' && normPairKey(r.sym) === normPairKey(h.sym) && (!al.bot || !r.botTag || r.botTag === al.bot))?.tf || '')
             : '';
-          const rowTfKey = avwap3xg ? PusulaAvwap3xSim.frameKey : (h.autoTfK || openTrTf || al.tf || '');
+          const rowTfKey = avwap3xg ? (h.autoTfK||openTrTf||PusulaAvwap3xSim.frameKey) : (h.autoTfK || openTrTf || al.tf || '');
           const rowTfText = avwap3xg ? '30 dk' : rowTfKey ? shortTf(rowTfKey) : 'Oto';
           const rowTfTip = avwap3xg ? 'AVWAP-3XG: sabit 30 dakika' : `Seçili zaman dilimi: ${rowTfText}`;
           const rowTfHtml = rowTfKey
@@ -39490,7 +39505,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     if (!snap && Array.isArray(barList) && barList.length >= 24) snap = runAvwap3xCore(barList, cfg);
     const ev = snap?.lastEval || null;
     if (h && ev) h.avwap3xEval = ev;
-    const tfTag = '30 dk';
+    const tfTag = h?.avwap8?h.autoTfLbl:'30 dk';
     if (!ev) return { conf: 0, confidence: 0, score: 0, grade: 'WAIT', decision: 'BEKLE', signalDir: 'NÖTR', shouldOpen: false, reasons: ['AVWAP-3XG için min. 24 mum bekleniyor'], vetoes: [], rrPlan: null, avwap3xEval: null };
     const price = ev.price;
     const pStr = typeof fmtAiPrice === 'function' ? fmtAiPrice(price) : String(price);
@@ -39527,6 +39542,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     const quote=String(raw||'USDT').trim().toUpperCase().replace(/\.P$/,'');
     return quote==='TL' ? 'TRY' : quote;
   };
+  const avwapMultiWatch=new Map();
   const avwap3xgRankNotice = new Map(), avwap3xgRankRetry = new Map();
   function updateAvwap3xgScanStatus() {
     const el=$('#scAvwap3xgScanStatus');
@@ -39614,8 +39630,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
 
   const avwap3xgFields = { leverage:'#scAvwap3xgLeverage', balance:'#scAvwap3xgBalance', margin:'#scAvwap3xgMargin',
     maxOpen:'#scAvwap3xgMaxOpen', maxPerScan:'#scAvwap3xgMaxScan',
-    exchange:'#scAvwap3xgExchange', volumeTop:'#scAvwap3xgVolumeTop' };
-  const avwap3xgConfig = raw => ({...PusulaAvwap3xSim.settings(raw),...PusulaAvwapUniverse.config(raw),exchange:'bnf'});
+    exchange:'#scAvwap3xgExchange', volumeTop:'#scAvwap3xgVolumeTop',listId:'#scAvwap3xgList',frames:'#scAvwap3xgFrames' };
+  const avwap3xgConfig = raw => ({...PusulaAvwap3xSim.settings(raw),...PusulaAvwapUniverse.config(raw),exchange:'bnf',listId:String(raw?.listId||''),frames:['all8','multi'].includes(raw?.frames)?raw.frames:'single'});
   const isPhoneUI=()=>Boolean(accountWorkspace.mobileSession?.enabled());
   const isAvwapPhone=()=>accountWorkspace.viewer();
   let mobileAvwap=null, mobileStarting=false, mobileUnlock=null, mobileKey=null;
@@ -39721,6 +39737,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   }
   function renderAvwap3xgRisk() {
     const settings = avwap3xgConfig(avwapRiskDraft());
+    const sel=$('#scAvwap3xgList');if(sel)sel.replaceChildren(new Option('Borsa hacim sıralaması',''),new Option('Tüm favoriler','all'),...state.favLists.map(l=>new Option(l.name||l.id,l.id)));
     for (const [key,selector] of Object.entries(avwap3xgFields)) {
       const input = $(selector);
       if (input) input.value = settings[key] ?? '';
@@ -39818,7 +39835,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       }
       mobileAvwap={id:'ral_avwap3xg_mobile_'+phoneKey(),name:'AVWAP-3XG · Telefon',desc:'Telefon · Test Et',
         bot:'AVWAP-3X',botLabel:'AVWAP-3XG',quote:'USDT',exchange:'bnf',tf:PusulaAvwap3xSim.frameKey,
-        active:true,openEnded:true,createdAt:Date.now(),mobileSettings:settings,avwap3xCfg:strategy,
+        active:true,openEnded:true,createdAt:Date.now(),mobileSettings:settings,listId:settings.listId,avwap3xCfg:strategy,
         hits:[],triggeredCount:0,notify:{...(radarAlarms.find(a=>a.bot==='AVWAP-3X')?.notify||defaultAlarmNotification()),hook:false,hookUrl:''}};
       const held=new Promise(resolve=>{mobileUnlock=resolve;});
       avwap3xgStatus();
@@ -39841,12 +39858,12 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     if (!radarAlarms.some(avwap3xgAlarmActive)) {
       let alarm=radarAlarms.find(a=>a?.bot==='AVWAP-3X' && !a.expired &&
         (a.openEnded || !a.expiresAt || a.expiresAt>Date.now()));
-      if (alarm) alarm.active=true;
+      if (alarm) {alarm.active=true;alarm.listId=avwap3xgSettings().listId;}
       else {
         alarm={id:'ral_avwap3xg_default_'+Date.now(),name:'AVWAP-3XG',desc:'AVWAP-3XG · Test Et',
           bot:'AVWAP-3X',botLabel:'AVWAP-3XG',quote:'USDT',exchange:'',useAvwap3xgDefaults:true,
           exchangeLabel:scannerMarkets.find(([id])=>id===avwap3xgSettings().exchange)?.[1] || 'Binance',
-          exchangeShort:'Binance',tf:PusulaAvwap3xSim.frameKey,active:true,openEnded:true,createdAt:Date.now(),open:true,
+          exchangeShort:'Binance',listId:avwap3xgSettings().listId,tf:PusulaAvwap3xSim.frameKey,active:true,openEnded:true,createdAt:Date.now(),open:true,
           avwap3xCfg:getAvwap3xSettings(),hits:[],triggeredCount:0,notify:{pop:false,sound:false,hook:false}};
         radarAlarms.unshift(alarm);
       }
@@ -40319,7 +40336,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         if (!ev3 || !Number.isFinite(ev3.price)) continue;
         const sym = PusulaAvwap3xSim.key(h.sym);
         const openRow = (state.journal || []).find(t => ownsSimRow(t) && t.status === 'open' && t.botTag === 'AVWAP-3X' && PusulaAvwap3xSim.key(t.sym) === sym);
-        if (!openRow || (openRow.avwap3xAlarmId && openRow.avwap3xAlarmId!==al.id) || (openRow.side === 'SHORT' ? !ev3.l3Vis : !ev3.h3Vis)) continue;
+        if (!openRow || (h.avwap8&&(h.autoTfK!==openRow.tf||h.avwapSignalCloseAt<=openRow.entryAt)) || (openRow.avwap3xAlarmId && openRow.avwap3xAlarmId!==al.id) || (openRow.side === 'SHORT' ? !ev3.l3Vis : !ev3.h3Vis)) continue;
         const quote = avwapQuotes.get(sym);
         const now = Date.now();
         const closePrice = PusulaAvwap3xSim.price(quote, openRow.side, false, now);
@@ -41167,6 +41184,7 @@ export default {
     const ledger=mobile ? state.journal.filter(ownedMobileRow) : state.journal.filter(row=>row?.source!=='ai_sim_mobile');
     const risk = avwap3x ? PusulaAvwap3xSim.size(ledger, state.journalSize, sideStr, mobile ? radarAl.mobileSettings : (radarAl.botSetupRisk || state.avwap3xgRisk)) : null;
     if (avwap3x && !risk) return null;
+    if(avwap3x && hit.avwap8 && ledger.some(r=>r.botTag==='AVWAP-3X'&&r.sym===sym&&r.avwap3xAlarmId===radarAl.id&&r.tf===hit.autoTfK&&r.avwap3xSignalAt===hit.avwapSignalCloseAt))return null;
     const ADD_NOTIONAL = risk?.notional ?? 100;
     const fillPlan = avwap3x ? PusulaAvwap3xSim.entry(ledger, sym, sideStr, bookQuote,
       parsePriceNumber(hit.signalClose ?? aiEv?.rrPlan?.entry), aiEv?.rrPlan, parsePriceNumber, now) : null;
@@ -41272,7 +41290,7 @@ export default {
       sym,
       ...(radarAl?.id ? {radarAlarmId:radarAl.id} : {}),
       ...(futures ? {testExchange:'bnf'} : radarAl?.exchange ? {testExchange:radarAl.exchange} : {}),
-      tf: avwap3x ? PusulaAvwap3xSim.frameKey : (hit?.autoTfK || radarAl?.tf || curTf?.k || '15d'),
+      tf: avwap3x ? (hit.avwap8?hit.autoTfK:PusulaAvwap3xSim.frameKey) : (hit?.autoTfK || radarAl?.tf || curTf?.k || '15d'),
       side: sideStr,
       status: 'open',
       reason: 'open',
@@ -41284,6 +41302,7 @@ export default {
         avwap3xLeverage: risk.x, avwap3xMargin: risk.margin, avwap3xMarginRemaining: risk.margin,
         avwap3xAiScore: entryQuality.score, avwap3xDistancePct: 100*entryQuality.distance,
         avwap3xgFlow: hit.avwap3xgFlow || null,
+        ...(hit.avwap8?{avwap3xSignalAt:hit.avwapSignalCloseAt,avwap3xWeekly:hit.weekly||null}:{}),
         ...(radarAl.id ? {avwap3xAlarmId:radarAl.id,avwap3xStrategy:getAvwap3xSettings(radarAl)} : {})
       } : {}),
       stop,
@@ -41631,7 +41650,7 @@ export default {
     const isAvwap3xBot = al.bot === 'AVWAP-3X';
     if (al.scanOnly) renderRadarAlarms();
     if (isAvwap3xBot) avwapLastScanStart.set(al, Date.now());
-    const config = isAvwap3xBot ? (al.botSetupRisk || avwap3xgSettings()) : null;
+    const config = isAvwap3xBot ? (al.mobileSettings || al.botSetupRisk || avwap3xgSettings()) : null;
     const futures=radarUsdMBot(al.bot);
     const exchange = futures ? 'bnf' : al.exchange;
     const quote = futures ? 'USDT' : al.quote || '';
@@ -41662,18 +41681,18 @@ export default {
       else {
         const candidates=PusulaAvwapUniverse.candidates(catalog?.markets,exchange,quote);
         const open=new Set((state.journal||[]).filter(r=>ownsSimRow(r) && r.status==='open' && r.botTag==='AVWAP-3X').map(r=>r.sym));
-        const manage=candidates.filter(m=>open.has(m.s));
+        const manage=[...new Map([...candidates.filter(m=>open.has(m.s)),...[...open].map(resolveSym).filter(m=>m&&m.src==='bnf')].map(m=>[m.s,m])).values()];
         let ranked=[];
         const retryKey=[exchange,quote,al.listId || ''].join('|');
         try {
           if (Date.now()<(avwap3xgRankRetry.get(retryKey)||0)) throw Error('Hacim verisi yeniden denenmeyi bekliyor.');
-          ranked=await avwap3xgRankMarkets(candidates,exchange,quote,config.volumeTop,alive,
+          ranked=al.listId ? candidates.map(market=>({market})) : await avwap3xgRankMarkets(candidates,exchange,quote,config.volumeTop,alive,
             (n,total)=>{if(n===0 || n%10===0 || n===total) notice(`500 mum hacmi: ${n}/${total}`);});
           if (!ranked.length) {
             phase='stopped';
             issue='500 kapanmış mumu olan parite bulunamadı.';
           }
-          notice(ranked.length ? `${quote} · Hacimde ilk ${ranked.length} parite` : issue);
+          notice(ranked.length ? (al.listId?'Favori liste · '+ranked.length+' parite':quote+' · Hacimde ilk '+ranked.length+' parite') : issue);
         } catch (error) {
           if (!alive()) return;
           if (!avwap3xgRankRetry.has(retryKey) || Date.now()>=avwap3xgRankRetry.get(retryKey)) {
@@ -41688,9 +41707,43 @@ export default {
         markets=[...ranked.map(r=>r.market),...manage.filter(m=>!eligible.has(m.s))];
       }
       let checked=0, withCandles=0;
+      const notifyWatch=()=>window.__pcResearchWatch?.('avwap',{plans:[...avwapMultiWatch.entries()].filter(([k])=>k.startsWith(al.id+'|')).flatMap(([k,v])=>Object.entries(v).filter(([tf])=>tf!=='weekly').flatMap(([tf,x])=>[{symbol:k.split('|').at(-1),tf,side:1,limit:x.lo,scenario:'Lowest '+x.lCnt+'/3',observed:!x.long,score:x.lCnt,expiry:x.boundary+2*({'15d':900000,'30d':1800000,'1s':3600000,'2s':7200000,'4s':14400000,'6s':21600000,'12s':43200000,'1G':86400000}[tf]||1800000)},{symbol:k.split('|').at(-1),tf,side:-1,limit:x.hi,scenario:'Highest '+x.hCnt+'/3',observed:!x.short,score:x.hCnt,expiry:x.boundary+2*({'15d':900000,'30d':1800000,'1s':3600000,'2s':7200000,'4s':14400000,'6s':21600000,'12s':43200000,'1G':86400000}[tf]||1800000)}].filter(p=>p.limit>0)).concat(v.weekly?[{symbol:k.split('|').at(-1),tf:'1w',side:0,limit:v.weekly.open,zoneLo:v.weekly.low,zoneHi:v.weekly.high,scenario:'Son kapanan hafta',observed:true,expiry:v.weekly.boundary+604800000}]:[]))});
+      const avwapEightKeys=['15d','30d','1s','2s','4s','6s','12s','1G'];
+      const eightFrame=k=>ALL_TFS.find(x=>x.k===k)||buildCustomTfObj(+k.slice(0,-1),k.slice(-1));
+      const avwap8scan=async market=>{
+        const key=al.id+'|'+market.s,old=avwapMultiWatch.get(key)||{},now=Date.now(),cfg=getAvwap3xSettings(al);
+        const openRow=(state.journal||[]).find(r=>ownsSimRow(r)&&r.status==='open'&&r.botTag==='AVWAP-3X'&&r.sym===market.s&&(!r.avwap3xAlarmId||r.avwap3xAlarmId===al.id));
+        const wanted=[...new Set([...avwapEightKeys,...(openRow?.tf?[openRow.tf]:[])])];
+        for(const k of wanted){
+          const f=eightFrame(k);if(!f||!scanRunning()||(!alive()&&!openRow))break;
+          const boundary=Math.floor(now/f.ms)*f.ms;
+          if(old[k]?.boundary===boundary&&old[k]?.eval)continue;
+          try{
+            const v=await loadMarketSeriesCached(market,f,150,true),i=latestConfirmedBarIndex(v?.bars||[],f,now);
+            if(i<23)continue;const cl=v.bars.slice(0,i+1),c=cl.at(-1),at=pineBarCloseTime(c,f);
+            if(at!==boundary||cl.slice(-24).some((b,j,arr)=>j&&b.t!==arr[j-1].t+f.ms))continue;
+            const e=runAvwap3xCore(cl,cfg).lastEval;if(!e)continue;
+            const exitEval=openRow&&openRow.tf===k&&openRow.avwap3xStrategy?runAvwap3xCore(cl,openRow.avwap3xStrategy).lastEval:null;
+            old[k]={boundary,long:e.longReady===true,short:e.shortReady===true,hi:e.h3Val,lo:e.l3Val,hCnt:e.hCnt,lCnt:e.lCnt,eval:e,exitEval,price:c.c,flow:PusulaAvwap3xSim.flowDeltas(cl)};
+          }catch(_){}
+        }
+        const weekEnd=Math.floor((now+3*86400000)/604800000)*604800000-3*86400000;
+        if(old.weekly?.boundary!==weekEnd&&alive())try{const f=eightFrame('1H'),v=await loadMarketSeriesCached(market,f,4,true),i=latestConfirmedBarIndex(v?.bars||[],f,now),b=v?.bars?.[i];if(b&&pineBarCloseTime(b,f)===weekEnd)old.weekly={boundary:weekEnd,open:b.o,close:b.c,high:b.h,low:b.l,direction:Math.sign(b.c-b.o)};}catch(_){}
+        avwapMultiWatch.set(key,old);
+        const fresh=(k,x)=>x?.eval&&x.boundary>=al.createdAt&&now>=x.boundary&&now-x.boundary<Math.min(15*60000,eightFrame(k).ms);
+        const eligibleFrames=wanted.filter(k=>fresh(k,old[k])&&(old[k].long!==old[k].short)).sort((a,b)=>{
+          const quality=k=>{const x=old[k];return PusulaAvwap3xSim.proximity(x.price,x.long?x.lo:x.hi)?.score??0;};
+          return quality(b)-quality(a)||eightFrame(b).ms-eightFrame(a).ms;
+        });
+        const k=openRow?.tf||eligibleFrames[0]||wanted.find(k=>old[k]?.eval),x=old[k];
+        if(!k||!x?.eval)return null;withCandles++;
+        const h={sym:market.s,avwap8:true,autoTfK:k,autoTfLbl:eightFrame(k).lbl,priceStr:watchPriceLabel(fmtWatchPrice(x.price,x.price<1?8:2)),chg:0,chgStr:'—',volumeEntryEligible:!openRow&&eligible.has(market.s)&&eligibleFrames.includes(k),signalClose:x.price,avwapSignalCloseAt:x.boundary,avwap3xgFlow:x.flow,avwap3xSnap:{lastEval:x.eval},avwap3xExitEval:x.exitEval||x.eval,weekly:old.weekly||null};
+        h.rrPlan=evaluateAvwap3xRadarRow(h,al).rrPlan;return h;
+      };
       const scanCandidate = async (market) => {
         if (!scanRunning()) return null;
         if (isAvwap3xBot && (!avwap3xgAllowed() || runEpoch!==avwap3xgRunEpoch)) return null;
+        if(isAvwap3xBot&&config.frames==='all8')return avwap8scan(market);
         const frame = baseFrame;
         const barCount = isAvwap3xBot ? 150 : 90;
         const series = await loadMarketSeriesCached(market, frame, barCount, futures);
@@ -41729,7 +41782,20 @@ export default {
           const openRow=(state.journal||[]).find(row=>ownsSimRow(row) && row.status==='open' &&
             row.botTag==='AVWAP-3X' && row.sym===market.s && row.avwap3xAlarmId===al.id);
           if (openRow?.avwap3xStrategy) h.avwap3xExitEval=runAvwap3xCore(closed, openRow.avwap3xStrategy).lastEval;
-          h.rrPlan = evaluateAvwap3xRadarRow(h, al).rrPlan;
+          const decision=evaluateAvwap3xRadarRow(h, al);h.rrPlan=decision.rrPlan;
+          const watchKey=al.id+'|'+market.s,ws=avwapMultiWatch.get(watchKey)||{},ev=h.avwap3xSnap?.lastEval;
+          if(ev){ws['30d']={boundary:h.avwapSignalCloseAt,long:ev.longReady===true,short:ev.shortReady===true,hi:ev.h3Val,lo:ev.l3Val,hCnt:ev.hCnt,lCnt:ev.lCnt};avwapMultiWatch.set(watchKey,ws);}
+          if(config.frames==='multi'&&al.listId){
+            const scopeKey=al.id+'|'+market.s, old=avwapMultiWatch.get(scopeKey)||{};
+            for(const k of ['15d','1s','4s']){
+              const f=ALL_TFS.find(x=>x.k===k);if(!f)continue;
+              const unit={'15d':900000,'1s':3600000,'4s':14400000}[k],boundary=Math.floor(Date.now()/unit)*unit;
+              if(old[k]?.boundary===boundary&&old[k]?.eval)continue;
+              try{const v=await loadMarketSeriesCached(market,f,150,true);const i=latestConfirmedBarIndex(v?.bars||[],f);if(i<23)continue;const x=runAvwap3xCore(v.bars.slice(0,i+1),getAvwap3xSettings(al)).lastEval;old[k]={boundary,long:x?.longReady===true,short:x?.shortReady===true,hi:x?.h3Val,lo:x?.l3Val,hCnt:x?.hCnt,lCnt:x?.lCnt};}catch{}
+            }
+            avwapMultiWatch.set(scopeKey,old);const n=[...avwapMultiWatch.entries()].filter(([k])=>k.startsWith(al.id+'|')).flatMap(([k,v])=>Object.entries(v).filter(([,x])=>x.long||x.short).map(([f,x])=>k.split('|').at(-1)+' '+f+' '+(x.long?'LONG':'SHORT')));
+            const el=$('#scAvwap3xgMultiWatch');if(el)el.textContent='Çoklu kurulum gözlemi (yalnız 30dk işlem): '+(n.slice(0,20).join(' · ')||'Henüz teyit yok.');
+          }
           return h;
         }
 
@@ -41875,6 +41941,7 @@ export default {
       const hits = await runWithConcurrency(markets, 6, market=>scanCandidate(market).finally(()=>{
         if (++checked%10===0 && checked<markets.length) notice(`Bot taraması: ${checked}/${markets.length} parite kontrol edildi${scanSuffix}.`);
       }));
+      if(isAvwap3xBot&&alive())notifyWatch();
       if (isAvwap3xBot && !alive()) return;
       const book = futures && registeredSimAlarm(al) && al.active
         ? await PusulaAvwap3xSim.readQuotes(hits.filter(Boolean).map(h=>PusulaAvwap3xSim.key(h.sym)).filter(PusulaAvwap3xSim.isUsdtPerpetual), avwap3xgBookJson, Date.now, {entryScan:true}) : undefined;
@@ -42385,7 +42452,7 @@ export default {
 
   const desktopBotPrefsKey='pusulachart_desktop_bot_row_prefs_v1';
   const botPanelFields={
-    'CZF MTF':['czfMtfRuleIndicator','czfMtfRuleLine','czfMtfRuleMode','czfMtfRuleQuality','czfLiqExitMode','czfLiqUpperMode',...Array.from({length:17},(_,i)=>'czfLiqRule'+i)],
+    'CZF MTF':['czfMultiWatchMode','czfMtfRuleIndicator','czfMtfRuleLine','czfMtfRuleMode','czfMtfRuleQuality','czfLiqExitMode','czfLiqUpperMode',...Array.from({length:17},(_,i)=>'czfLiqRule'+i)],
     'AVWAP-3X':Object.values(avwap3xgFields).map(sel=>sel.slice(1)).concat(['scAvwap3xLen1Inp','scAvwap3xLen2Inp','scAvwap3xLen3Inp','scAvwap3xFeePctInp','scAvwap3xTpModeSel']),
   };
 
@@ -42488,7 +42555,8 @@ export default {
         title,sub:esc(body),meta:data.symbol,durationMs:8000,actionLbl:'Alarm geçmişi →',payload:{sym:data.symbol}});
       if(!workspaceAlarmPlayed(data.id)&&prefs.sound)playAlarmSound('double',5);
     }catch(_){}
-    window.pcLogAlarmCenterEvent?.({sym:data.symbol,tf:row.tf,price:data.price,title,msg:body,group:'bot',eventId:data.id,notice:workspaceAlarmNotice({sound:prefs.sound===true,pop:true,tone:'double',dur:5})});
+    const fresh=window.pcLogAlarmCenterEvent?.({sym:data.symbol,tf:row.tf,price:data.price,title,msg:body,group:'bot',eventId:data.id,notice:workspaceAlarmNotice({sound:prefs.sound===true,pop:true,tone:'double',dur:5})});
+    if(fresh)deliverIndicatorAlarm({id:data.id,name:title,sym:data.symbol,tf:row.tf,notify:{sound:prefs.sound===true,routes:['phone','desktop']}},body,data.price,Date.now(),{localSilent:true,radarRelay:true});
     return data;
   }
   function mountCzfMtfAlerts(row,button){
@@ -42565,7 +42633,7 @@ export default {
       scanLimit:host.querySelector('.radar-czf-scan-limit')?.value,cap:host.querySelector('.radar-czf-market-cap')?.value,positionLimit:host.querySelector('.radar-czf-position-limit')?.value,
       oiScorePercent:host.querySelector('[data-czf-filter="oi"]')?.value,
       filters:Object.fromEntries(api.scanMetrics.map(k=>[k,host.querySelector('[data-czf-filter="'+k+'"]')?.value]))
-    }),pair:list?'':picked,list,indicator,historyOnly,indicatorOff,chartOff,upperOff,chosenUpper:rawUpper?Number(rawUpper):null,
+    }),multiWatch:host.querySelector('#czfMultiWatchMode')?.value==='multi',all8:host.querySelector('#czfMultiWatchMode')?.value==='all8',pair:list?'':picked,list,indicator,historyOnly,indicatorOff,chartOff,upperOff,chosenUpper:rawUpper?Number(rawUpper):null,
       ...(makine?{makine:true,...(!forHistory?{mode:'signal'}:{})}:{}),...(liq?{liq:true,liqInputs,liqExitMode,liqUpperMode,upperOff:upperOff||liqUpperMode==='none',chosenUpper:upperOff||liqUpperMode==='none'?null:Number(rawUpper),mode:host.querySelector('#czfMtfRuleMode')?.value==='none'?'none':'signal',line:0,...readCzfMtfBacktestStops(host)}:{})};
   }
   function mountCzfPairSearch(row,list,initial){
@@ -42732,7 +42800,7 @@ export default {
     if(czfPhoneOnline())void evaluateRadarAlarm(mobileCzf);
   }
   const czfMtfEventData = new Map(),czfMtfWatched=new Map(),czfMtfCycle=new Map(),czfMtfScanning=new Set();
-  let czfCapCache=null;
+  let czfCapCache=null;const czfMultiRuns=new Map(),czfMultiPlans=new Map();
   async function czfMarketCap(count,signal){
     if(!count)return null;
     if(czfCapCache&&Date.now()-czfCapCache.at<300000)return czfCapCache.rows.slice(0,count);
@@ -42849,7 +42917,41 @@ export default {
       }
     }catch(_){/* No verified quote: no simulated fill. */}finally{radarInFlight.delete(al.id);}
   }
-  async function scanCzfMtfPaper(al) {
+  async function observeCzfMulti(al,allowed){
+    if(!al.botSetupStrategy?.multiWatch||!al.listId||!allowed()||al.botSetupStrategy?.indicator!==CZF_VWAP_MTF_ID)return;
+    const api=window.PusulaCzfMtf,opts=al.botSetupStrategy,h=window.__pcIctHost?.(),hour=api.H,now=Date.now(),end=Math.floor(now/hour)*hour;
+    const jobs=[[2,6],[4,12],[6,24]].filter(([tf,upper])=>end%(tf*hour)===0&&!(tf===+opts.chart&&upper===+opts.upper));
+    const runKey=al.id+'|'+end;if(!jobs.length||czfMultiRuns.has(runKey))return;czfMultiRuns.set(runKey,1);if(czfMultiRuns.size>100)czfMultiRuns.delete(czfMultiRuns.keys().next().value);
+    const status=$('#czfMtfRadarRow [data-czf-multi-status]');
+    try{const syms=await czfUniverse({list:al.listId,cap:opts.cap});if(!syms?.length||syms.length>50)throw Error('Çoklu gözlem için 1–50 vadeli parite seç.');if(!allowed())return;
+      const maxWarm=Math.max(...jobs.map(([chart,upper])=>api.warmup({...opts,chart,upper}))),first=end-maxWarm,chartLib=PINE_CATALOG.find(x=>x.id===CZF_VWAP_MTF_ID);
+      await runWithConcurrency(syms,3,async sym=>{if(!allowed())return;const raw=[];for(let t=first;t<end;t+=1500*hour){if(!allowed())return;const v=await window.PusulaBotScope.read(h,'/klines',{symbol:sym.replace(/\.P$/,''),interval:'1h',startTime:t,endTime:end-1,limit:Math.min(1500,(end-t)/hour)});if(!Array.isArray(v))return;raw.push(...v);}for(const [chart,upper]of jobs){if(!allowed())return;const rules={...opts,chart,upper},warm=api.warmup(rules),subset=raw.filter(r=>+r[0]>=end-warm&&+r[0]+hour<=end);try{const x=await api.signal12(subset,end,{pair:sym.replace(/\.P$/,''),pine:PusulaPine,code:chartLib.code,rules}),b=x.fourHistory?.at(-1),id=al.id+'|'+sym+'|'+chart;if(x.side&&b)czfMultiPlans.set(id,{symbol:sym,side:x.side,tf:chart+'s / '+upper+'s',limit:b.c??b.close,score:x.qualityScore,scenario:(x.rule||'')+' · '+(x.entryWhy||'Teknik kurulum, gözlem'),expiry:end+chart*hour});else czfMultiPlans.delete(id);}catch{}}});
+      if(allowed()){const plans=[...czfMultiPlans.entries()].filter(([k,p])=>k.startsWith(al.id+'|')&&p.expiry>Date.now()).map(([,p])=>p);window.__pcResearchWatch?.('czf-multi',{plans});if(status)status.textContent='Çoklu kurulum gözlemi · '+syms.length+' parite · '+plans.length+' aday (yalnız ana zaman işlem açar).';}
+    }catch(e){if(status)status.textContent=e.message;}
+  }
+  const czfEightBusy=new Set(),czfEightWatch=new Map(),czfEightWeeks=new Map();
+  async function czfWeeklyContext(sym,end){const D=86400000,W=7*D,close=Math.floor((end+3*D)/W)*W-3*D,key=sym+'|'+close;
+    if(czfEightWeeks.has(key))return czfEightWeeks.get(key);
+    const h=window.__pcIctHost?.();if(!h)return null;
+    const task=window.PusulaBotScope.read(h,'/klines',{symbol:sym.replace(/\.P$/,''),interval:'1w',startTime:close-W,endTime:close-1,limit:1}).then(rows=>{
+      const r=rows?.[0];if(!r||+r[0]!==close-W||+r[6]!==close-1)return null;
+      return {start:+r[0],end:close,open:+r[1],high:+r[2],low:+r[3],close:+r[4],direction:Math.sign(+r[4]-+r[1])};
+    }).catch(()=>null);
+    if(czfEightWeeks.size>=150)czfEightWeeks.delete(czfEightWeeks.keys().next().value);czfEightWeeks.set(key,task);const r=await task;if(!r)czfEightWeeks.delete(key);return r;
+  }
+  async function scanCzfMtfPaper(al,frameOverride=null) {
+    if(al.botSetupStrategy?.all8&&!frameOverride){
+      if(czfEightBusy.has(al.id))return;czfEightBusy.add(al.id);
+      try{
+        const grid=[[.25,1],[.5,2],[1,4],[2,6],[4,12],[6,24],[12,48],[24,72]],defs=al.botSetupStrategy;
+        // Current original chart/upper route is retained for trades opened under that configuration.
+        const legacy=window.PusulaCzfMtf.timeframe(defs),jobs=grid.map(([chart,upper])=>chart===legacy.chart?{chart,upper:legacy.upper}:{chart,upper});
+        if(!jobs.some(j=>j.chart===legacy.chart))jobs.push(legacy);
+        // At simultaneous boundaries evaluate shorter frames last, without sharing entry state.
+        for(const j of jobs.sort((a,b)=>b.chart-a.chart)){if(!al.active)break;await scanCzfMtfPaper(al,j);}
+      }finally{czfEightBusy.delete(al.id);}
+      return;
+    }
     const api=window.PusulaCzfMtf, key='CZF MTF';
     const mobile=al.runDevice==='mobile';
     const ledger=()=>mobile ? mobileCzfOpen() : desktopBotOpen(key);
@@ -42857,14 +42959,17 @@ export default {
     const allowed=()=>mobile ? mobileCzfValid(al)&&!mobileCzfBusy :
       al.active && registeredSimAlarm(al) && canScanSimAlarm(al) && !isPhoneUI() && !botFlattening.has(key) && navigator.onLine!==false;
     if (!api?.signal12 || !allowed() || al.exchange!=='bnf' || radarInFlight.has(al.id)) return;
+    if(!frameOverride&&al.botSetupStrategy?.multiWatch)void observeCzfMulti(al,allowed);
     const sourceId=al.botSetupStrategy?.indicator||CZF_VWAP_MTF_ID,makine=sourceId==='s_czf_makine_sta',liq=sourceId==='p_czf_liq';
-    const rules={...api.settings(al.botSetupStrategy),...api.timeframe(al.botSetupStrategy),...api.scanSettings(al.botSetupStrategy),upperOff:al.botSetupStrategy?.upperOff===true,
+    const rules={...api.settings(al.botSetupStrategy),...api.timeframe(frameOverride||al.botSetupStrategy),...api.scanSettings(al.botSetupStrategy),upperOff:al.botSetupStrategy?.upperOff===true,
       ...(makine?{makine:true,mode:'signal',chosenUpper:al.botSetupStrategy.chosenUpper}: {}),...(liq?{liq:true,liqInputs:al.botSetupStrategy.liqInputs,liqExitMode:al.botSetupStrategy.liqExitMode,liqUpperMode:al.botSetupStrategy.liqUpperMode,mode:al.botSetupStrategy.mode==='none'?'none':'signal',chosenUpper:al.botSetupStrategy.chosenUpper,...api.stopSettings(al.botSetupStrategy)}:{})};
     const pair=al.botSetupStrategy?.pair||'',step=Math.round(rules.chart*api.H),warmup=api.warmup(rules);
     const sourceStep=api.candleSpec(rules);
     const framesLabel=api.frameLabel(rules.chart)+(rules.upperOff||makine&&!rules.chosenUpper?'':' / '+api.frameLabel(rules.upper));
     const now=Date.now(),event=Math.floor(now/step)*step;
-    const open=ledger().filter(r=>r.radarAlarmId===al.id);
+    const frameKey=rules.chart<1?Math.round(rules.chart*60)+'d':rules.chart===24?'1G':rules.chart+'s';
+    const open=ledger().filter(r=>r.radarAlarmId===al.id&&(!frameOverride||r.tf===frameKey));
+    const cycleKey=frameOverride?al.id+'|'+frameKey:al.id;
     if(liq)await checkCzfLiqRisk(al,open.filter(r=>r.czfLiqRisk),allowed);
     if(!allowed())return;
     if (!al.openEnded && al.expiresAt && now>=al.expiresAt && !al.botDraining) {
@@ -42875,11 +42980,11 @@ export default {
       event>=al.createdAt && Date.now()-event<=15*60000 && (al.openEnded || !al.expiresAt || Date.now()<al.expiresAt);
     const manage=open.filter(r=>r.entryAt<event);
     if(now-event<10000)return;
-    const previous=czfMtfCycle.get(al.id),sameSetup=previous?.setupAt===al.createdAt;
-    if ((!canEnter() && !manage.length) && !(sameSetup&&previous.pending.some(a=>a.exit))) return;
+    const previous=czfMtfCycle.get(cycleKey),sameSetup=previous?.setupAt===al.createdAt,initialObserve=!!frameOverride&&!sameSetup;
+    if ((!initialObserve&&!canEnter()&&!manage.length) && !(sameSetup&&previous.pending.some(a=>a.exit))) return;
     if (czfMtfEventData.size>300) czfMtfEventData.clear();
     const record=(sym,next)=>{
-      const cycle=czfMtfCycle.get(al.id);
+      const cycle=czfMtfCycle.get(cycleKey);
       if(cycle?.event===event&&cycle.signals.has(sym))cycle.signals.get(sym).status=next;
     };
     const flush=async(actions,signalEvent)=>{
@@ -42902,13 +43007,14 @@ export default {
         if(state.journal.some(t=>sameDevice(t)&&t.botTag===key&&t.sym===a.sym&&t.czfMtfSignalAt===event))continue;
         const limit=api.scanSettings(al.botSetupStrategy).positionLimit;
         if(opened.length>=limit){record(a.sym,'İşlem sınırı dolu ('+opened.length+'/'+limit+')');continue;}
+        if(frameOverride){const rows=state.journal.filter(sameDevice).map(r=>({...r,source:'ai_sim'}));if(PusulaAvwap3xSim.budget(rows,state.journalSize).free<100){record(a.sym,'Ortak sanal kasa yetersiz');continue;}}
         const side=a.signal.side>0?'LONG':'SHORT',quote=prices.get(a.sym);
         const price=quote?.venue==='usd-m'?PusulaAvwap3xSim.price(quote,side,true,Date.now()):null;
         if(price===null){record(a.sym,'Vadeli fiyat bekleniyor');retry.push({...a,row:null,exit:null});continue;}
         const row={id:'czfmtf_'+al.id+'_'+a.sym+'_'+event,source:mobile?'ai_sim_mobile':'ai_sim',runDevice:mobile?'mobile':'desktop',botTag:key,
           ...(mobile?{mobileOwner:phoneKey()}:{}),
           testExchange:'bnf',radarAlarmId:al.id,sym:a.sym,side,tf:rules.chart<1?Math.round(rules.chart*60)+'d':rules.chart===24?'1G':rules.chart+'s',status:'open',reason:'open',
-          entry:price,entryAt:Date.now(),czfMtfSignalAt:event,czfMtfEntryRule:a.signal.rule,czfSignalSource:sourceId,czfMtfLine:a.signal.line,exit:null,t:null,mark:price,
+          entry:price,entryAt:Date.now(),czfMtfSignalAt:event,...(frameOverride?{czfMtfChart:rules.chart,czfMtfUpper:rules.upper,czfWeekly:a.signal.weekly||null}:{}),czfMtfEntryRule:a.signal.rule,czfSignalSource:sourceId,czfMtfLine:a.signal.line,exit:null,t:null,mark:price,
           pnl:0,value:100,qty:100/price,quote:'USDT',avwapFeeFrac:.001,...(liq?{czfLiqRisk:api.stopSettings(rules),czfLiqExitOff:rules.liqExitMode==='none',...(a.signal.adaptiveAnchor?{czfLiqAdaptiveAnchor:a.signal.adaptiveAnchor}:{})}:{}),
           note:'CZF MTF'+(liq?' / LIQ-CZF':makine?' / CZF-Makine':'')+' · Binance USDⓈ-M Test Et · '+framesLabel+' · '+(a.signal.rule==='signal'?'AL/SAT sinyali':'#'+a.signal.line+' AVWAP doğuşu')};
         state.journal.unshift(row);
@@ -42932,13 +43038,13 @@ export default {
         }
         return;
       }
-      if(czfMtfCycle.size>30)czfMtfCycle.clear();
+      if(czfMtfCycle.size>300)czfMtfCycle.clear();
       const cycle={event,setupAt:al.createdAt,quoteAt:now,pending:[],signals:new Map()};
-      czfMtfCycle.set(al.id,cycle);
+      czfMtfCycle.set(cycleKey,cycle);if(frameOverride)czfMtfCycle.set(al.id,cycle);
       czfMtfScanning.add(al.id);syncDesktopBotRows();
       if(sameSetup&&previous.pending.some(a=>a.exit))cycle.pending=await flush(previous.pending,previous.event);
       let selected=[];
-      if(canEnter()) {
+      if(canEnter()||initialObserve) {
         const uniKey='universe|'+pair+'|'+al.listId+'|'+rules.cap+'|'+event;
         selected=czfMtfEventData.get(uniKey);
         if(!selected){
@@ -43006,7 +43112,7 @@ export default {
               result.qualityScore=qualified.score??null;result.entryWhy=qualified.reason;
             }
           }
-          result.scanScore=score;
+          result.scanScore=score;if(frameOverride)result.weekly=await czfWeeklyContext(sym,event);
           czfMtfEventData.set(id,{result});
           return [sym,result];
         }catch(_){
@@ -43019,12 +43125,17 @@ export default {
       const selectedSet=new Set(selected), ranked=api.activeFilters(rules).length?
         api.rankedAt(states.filter(Boolean).filter(([sym])=>selectedSet.has(sym)).map(([pair,result])=>({pair,score:result.scanScore})),rules.scanLimit).map(x=>x.pair):selected;
       const candidates=new Set(ranked);
+      const watches=states.filter(Boolean).flatMap(([sym,x])=>{const b=x.fourHistory?.at(-1);if(!b)return [];const a=x.side?[{symbol:sym,tf:frameKey,side:x.side,score:x.qualityScore,limit:b.close??b.c,scenario:api.frameLabel(rules.chart)+' / '+api.frameLabel(rules.upper)+' · '+(x.rule||'')+' '+(x.entryWhy||'Yapı onaylı'),expiry:event+step}]:[];
+        if(frameOverride){for(const [kind,side,levels] of [['Lowest',1,[b.lowRef]],['Highest',-1,[b.highRef]]]){if(!Array.isArray(levels))continue;for(const [i,v]of levels.entries())if(Number.isFinite(v)&&v>0)a.push({symbol:sym,tf:frameKey,side,limit:v,scenario:kind+' #'+(i+1),observed:true,expiry:event+step});}if(x.weekly)a.push({symbol:sym,tf:'1w',side:0,limit:x.weekly.open,zoneLo:x.weekly.low,zoneHi:x.weekly.high,scenario:'Son kapanan hafta',observed:true,expiry:x.weekly.end+604800000});}
+        return a;});
+      if(frameOverride){czfEightWatch.set(cycleKey,watches);window.__pcResearchWatch?.('czf',{plans:[...czfEightWatch.entries()].filter(([k])=>k.startsWith(al.id+'|')).flatMap(([,v])=>v).filter(p=>p.expiry>Date.now())});const status=$('#czfMtfRadarRow [data-czf-multi-status]');if(status)status.textContent='8 zaman taraması · '+[...czfEightWatch.keys()].filter(k=>k.startsWith(al.id+'|')).length+'/8 zaman okundu.';}
+      else window.__pcResearchWatch?.('czf',{plans:watches});
       if(allowed())czfMtfWatched.set(al.id,{setupAt:al.createdAt,event,pairs:[...new Set([...ranked,...manage.map(r=>r.sym)])]});
       const ordered=ranked.slice().sort((a,b)=>(barsBySym.get(b)?.qualityScore??-1)-(barsBySym.get(a)?.qualityScore??-1)||a.localeCompare(b));
       for(const sym of new Set([...ordered,...marketSymbols])){
         const signal=barsBySym.get(sym);
         if(!signal){cycle.signals.set(sym,{sym,side:'—',status:'Binance mum verisi yok'});continue;}
-        const row=ledger().find(t=>t.sym===sym && t.radarAlarmId===al.id);
+        const row=ledger().find(t=>t.sym===sym && t.radarAlarmId===al.id&&(!frameOverride||t.tf===frameKey));
         const exit=row && api.pendingExit(row,signal.fourHistory);
         const enter=canEnter() && candidates.has(sym) && signal.signalAt===event && signal.side!==0 && !signal.entryWhy &&
           !state.journal.some(t=>sameDevice(t)&&t.botTag===key&&t.sym===sym&&t.czfMtfSignalAt===event);
@@ -43403,7 +43514,7 @@ export default {
             <label>Liste <select class="sel radar-row-list"></select></label>
             ${czfMtf?'<div class="radar-czf-pair-wrap"><label>Parite <input class="sel radar-czf-pair" placeholder="Ara…" maxlength="20" autocomplete="off" spellcheck="false"></label><div class="radar-czf-suggestions" aria-label="Binance USDⓈ-M parite eşleşmeleri" hidden></div></div>':''}
             <label>${czfMtf?'<span class="czf-desktop-time-label">Grafik Zaman</span><span class="czf-mobile-time-label" aria-hidden="true">G. Zaman</span>':'Zaman'} <select class="sel radar-row-tf"${czfMtf?' aria-label="Grafik Zaman"':''}></select></label>
-            ${czfMtf?`<label><span class="czf-desktop-time-label">Üst Zaman</span><span class="czf-mobile-time-label" aria-hidden="true">Ü. Zaman</span> <select class="sel radar-row-upper" aria-label="Üst Zaman"></select></label><button type="button" class="sc-ai-perf-btn czf-mobile-fold" data-czf-fold aria-expanded="false" aria-controls="czfMtfMobileFilters">Filtreler</button><div class="czf-compact-extra" id="czfMtfMobileFilters">${[['volume','Hacim'],['volatility','Oynaklık'],['oi','OI Değişimi'],['cvd','CVD'],['funding','Fonlama']].map(([k,label])=>'<label>'+label+' <select class="sel" data-czf-filter="'+k+'"><option value="0">Seçiniz</option>'+(k==='oi'?[1,3,5,10]:[2,3,5,10]).map(n=>'<option value="'+n+'">'+(k==='oi'?'+'+n+'%':'≥'+n+'×')+'</option>').join('')+'</select></label>').join('')}<label>Filtre Limiti <select class="sel radar-czf-scan-limit"><option value="0">Seçiniz</option><option value="25">25</option><option value="50">50</option><option value="75">75</option><option value="100" selected>100</option></select></label><label>Piyasa Değeri <select class="sel radar-czf-market-cap"><option value="0">Seçiniz</option><option value="80">İlk 80</option><option value="160">İlk 160</option><option value="240">İlk 240</option></select></label><label class="czf-limit-label">İşlem Sınırı <input aria-label="Aynı Anda Açılabilecek İşlem Sayısı" title="Aynı anda açık kalabilecek en fazla işlem sayısı" class="sel radar-czf-position-limit" type="number" min="1" max="1000" step="1" value="${window.PusulaCzfMtf?.defaultPositionLimit||50}" required></label></div>`:''}
+            ${czfMtf?`<label><span class="czf-desktop-time-label">Üst Zaman</span><span class="czf-mobile-time-label" aria-hidden="true">Ü. Zaman</span> <select class="sel radar-row-upper" aria-label="Üst Zaman"></select></label><label>Kurulum taraması <select id="czfMultiWatchMode" class="sel"><option value="all8">Çoklu · 15dk–1G (işlem)</option><option value="single">Seçili grafik/üst zaman</option><option value="multi">Çoklu · 2s/6s, 4s/12s, 6s/24s (seçili zaman işlem)</option></select></label><button type="button" class="sc-ai-perf-btn czf-mobile-fold" data-czf-fold aria-expanded="false" aria-controls="czfMtfMobileFilters">Filtreler</button><div class="czf-compact-extra" id="czfMtfMobileFilters">${[['volume','Hacim'],['volatility','Oynaklık'],['oi','OI Değişimi'],['cvd','CVD'],['funding','Fonlama']].map(([k,label])=>'<label>'+label+' <select class="sel" data-czf-filter="'+k+'"><option value="0">Seçiniz</option>'+(k==='oi'?[1,3,5,10]:[2,3,5,10]).map(n=>'<option value="'+n+'">'+(k==='oi'?'+'+n+'%':'≥'+n+'×')+'</option>').join('')+'</select></label>').join('')}<label>Filtre Limiti <select class="sel radar-czf-scan-limit"><option value="0">Seçiniz</option><option value="25">25</option><option value="50">50</option><option value="75">75</option><option value="100" selected>100</option></select></label><label>Piyasa Değeri <select class="sel radar-czf-market-cap"><option value="0">Seçiniz</option><option value="80">İlk 80</option><option value="160">İlk 160</option><option value="240">İlk 240</option></select></label><label class="czf-limit-label">İşlem Sınırı <input aria-label="Aynı Anda Açılabilecek İşlem Sayısı" title="Aynı anda açık kalabilecek en fazla işlem sayısı" class="sel radar-czf-position-limit" type="number" min="1" max="1000" step="1" value="${window.PusulaCzfMtf?.defaultPositionLimit||50}" required></label></div>`:''}
           </div>
           <button type="button" class="sc-ai-perf-btn radar-bot-action radar-bot-backtest">Backtest</button>
           <button type="button" class="sc-ai-perf-btn radar-bot-action radar-bot-kur">Botu Kur</button>
@@ -43412,7 +43523,7 @@ export default {
           <button type="button" class="sc-ai-perf-btn radar-bot-action radar-bot-compact radar-bot-clear" title="Bot İşlemlerini Temizle" aria-label="Bot İşlemlerini Temizle">${radarGlassIcon('trash')}</button>
         </div>
         ${czfMtf?
-          '<div id="czfMtfBotDetail" class="radar-bot-results" hidden><strong>İşlem açtığı pariteler</strong> <span class="radar-bot-count"></span><div class="radar-bot-trades"></div><strong>Takip ettiği pariteler</strong><div data-czf-watch-status></div><div class="czf-mtf-watch" data-czf-watched></div><strong>Son taramada tespit edilen sinyaller</strong><ul data-czf-signal-list></ul><div data-czf-no-signal>Henüz sinyal yok.</div></div>':
+          '<div id="czfMtfBotDetail" class="radar-bot-results" hidden><strong>İşlem açtığı pariteler</strong> <span class="radar-bot-count"></span><div class="radar-bot-trades"></div><strong>Takip ettiği pariteler</strong><div data-czf-watch-status></div><div data-czf-multi-status class="sc-ai-perf-sub"></div><div class="czf-mtf-watch" data-czf-watched></div><strong>Son taramada tespit edilen sinyaller</strong><ul data-czf-signal-list></ul><div data-czf-no-signal>Henüz sinyal yok.</div></div>':
           '<details class="radar-bot-results"><summary>Parite işlemleri <span class="radar-bot-count"></span></summary><div class="radar-bot-trades"></div></details>'}
         <div class="radar-bot-body"></div>
         <details class="radar-bot-admin" hidden>
@@ -43653,6 +43764,7 @@ export default {
       if(czfMtf){
         const api=window.PusulaCzfMtf,upper=section.querySelector('.radar-row-upper');
         const config=api.timeframe(current?.botSetupStrategy);
+        section.querySelector('#czfMultiWatchMode').value=current?.botSetupStrategy?current.botSetupStrategy.all8?'all8':current.botSetupStrategy.multiWatch?'multi':'single':'all8';
         tf.value=config.chart+'h';
         section._czfRefreshTimes=()=>{
           const chosen=upper.value;
@@ -44038,7 +44150,7 @@ export default {
         row.classList.toggle('side-bot-open',open||row.dataset.legacyOverview==='true');
         gear.setAttribute('aria-expanded',String(open));legacyToggle?.setAttribute('aria-expanded',String(row.classList.contains('side-bot-open')));
         if(ruleBox&&ruleButton&&ruleBox.hidden===open)ruleButton.click();
-        if(open&&key==='AVWAP-3X'&&row.dataset.legacyOverview!=='true'){const risk=row.querySelector('#scAvwap3xgSettings');if(risk)risk.open=true;}
+        if(open&&key==='AVWAP-3X'&&row.dataset.legacyOverview!=='true'){const risk=row.querySelector('#scAvwap3xgSettings');if(risk)risk.open=true;const sel=$('#scAvwap3xgList');if(sel){const previous=sel.value;sel.replaceChildren(new Option('Borsa hacim sıralaması',''),new Option('Tüm favoriler','all'),...state.favLists.map(l=>new Option(l.name||l.id,l.id)));sel.value=previous;}}
       };
       new MutationObserver(sync).observe(panel,{attributes:true,attributeFilter:['hidden']});
       sync();
@@ -44270,6 +44382,13 @@ function paperOpenPnl(trade,mark) {
 }
 
 // Independent ICT host: public USD-M only; never substitute spot or private account data.
+window.__pcRelayResearchBotEvent=(x,prefs)=>{
+  const title=x.bot+' · '+(x.kind==='entry'?'İşlem Açıldı':x.kind==='tp'?x.detail:'İşlem Kapandı'),body=x.sym+' '+(x.side===1?'LONG':'SHORT')+' · '+x.tf+' · '+fmt(x.price,8)+' · '+x.detail+' (Sanal)';
+  const notify={sound:prefs.sound!==false,pop:true,desktop:true,routes:['phone','desktop']};
+  const fresh=window.pcLogAlarmCenterEvent?.({sym:x.sym,tf:x.tf,price:x.price,title,msg:body,group:'bot',eventId:x.id,notice:workspaceAlarmNotice(notify)});
+  if(!fresh)return;if(!workspaceAlarmPlayed(x.id)&&notify.sound)playAlarmSound();
+  deliverIndicatorAlarm({id:x.id,name:title,sym:x.sym,tf:x.tf,notify},body,x.price,Date.now(),{localSilent:true,radarRelay:true});
+};
 window.__pcIctHost = () => ({
   ...window.__pcAlfaHost(),
   notifyBot: (title, body, alarm) => systemAlarmNotification(title,body,alarm),
@@ -45133,10 +45252,10 @@ function renderJournalRows(trades, filterOpts=null) {
     const onChart=trade.source==='projection' && trade.sym===curSym.s && trade.tf===curTf.k && !replay.active && !isLoading && marketFeedOnline;
     const paper=trade.source==='paper';
     const isAiSim=isBotTestRow(trade);
-    const liveAiMark=isAiSim ? ((typeof T!=='undefined' && Number.isFinite(T[trade.sym]?.p)) ? T[trade.sym].p : (trade.sym===curSym?.s && bars.length ? bars.at(-1)?.c : trade.mark)) : null;
+    const liveAiMark=isAiSim && trade.researchPaper ? trade.mark : isAiSim ? ((typeof T!=='undefined' && Number.isFinite(T[trade.sym]?.p)) ? T[trade.sym].p : (trade.sym===curSym?.s && bars.length ? bars.at(-1)?.c : trade.mark)) : null;
     const mark=isAiSim ? (liveAiMark ?? trade.mark ?? trade.entry) : paper ? paperTradeMark(trade) : onChart ? (bars.at(-1)?.c ?? trade.mark) : trade.mark;
     const dirDiff=trade.side==='SHORT' ? (trade.entry - mark) : (mark - trade.entry);
-    const pnl=trade.status==='closed' ? trade.pnl : trade.status==='open' ? (isAiSim ? ((trade.realizedPartialPnl || 0) + dirDiff * (trade.qty || ((trade.value || 100) / (trade.entry || 1)))) : paper ? paperOpenPnl(trade,mark) : journalPnl(trade,mark)) : null;
+    const pnl=trade.researchPaper ? trade.pnl : trade.status==='closed' ? trade.pnl : trade.status==='open' ? (isAiSim ? ((trade.realizedPartialPnl || 0) + dirDiff * (trade.qty || ((trade.value || 100) / (trade.entry || 1)))) : paper ? paperOpenPnl(trade,mark) : journalPnl(trade,mark)) : null;
     const scanShort=isAiSim ? journalBotTag(trade.botTag) : paper ? (paperTypeNames[trade.kind] || 'Deneme') : trade.source==='indicator' ? (trade.title || 'Göst').slice(0,10) : trade.source==='projection' ? 'L/S' : 'Elle';
     const status=journalStatusLabel(trade);
     const statusTip=trade.reasonDetail || (trade.reason && !journalLabels[trade.reason] ? trade.reason : status);
@@ -45357,7 +45476,7 @@ function renderJournal() {
     const statusOf=(r)=>journalStatusLabel(r);
     const uniqSort=(arr)=>[...new Set(arr.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'tr'));
     const radarBots=(window.pcRadarAlarmBridge?.list() || []).map(row=>row?.bot).filter(Boolean).map(journalBotTag);
-    const allScans=uniqSort([...aiRows.map(scanOf),...radarBots]);
+    const allScans=uniqSort([...aiRows.map(scanOf),...radarBots,'AVWAP-3XG','CZF MTF','ALFA BOT',...Object.values(window.PusulaResearchJournal?.labels||{})]);
     const allSyms=uniqSort(aiRows.map(symOf));
     const allSides=uniqSort(aiRows.map(sideOf));
     const allStatuses=uniqSort(aiRows.map(statusOf));
@@ -53946,6 +54065,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function syncSnapshotsToJournal(isBacktest = false) {
+    if(isBacktest)return;
     const h = getHost();
     if (!h || typeof h.syncAlfaJournal !== 'function') return;
     const allPos = [];
@@ -54504,37 +54624,42 @@ document.addEventListener('DOMContentLoaded', () => {
 })();
 </script>
 
+<script src="bot-runtime-state.js?v=20261225resume1"></script>
 <script src="radar-bot-summary.js?v=20261225single1"></script>
-<script src="sniper-model.js?v=20261225dar1"></script>
-<script src="star-model.js?v=20261225star1"></script>
+<script src="sniper-model.js?v=20261225eight1"></script>
+<script src="star-model.js?v=20261225eight1"></script>
 <script src="session-ifvg.js?v=20261225ifvg1"></script>
-<script src="bakome-model.js?v=20261225bak1"></script>
-<script src="darula-model.js?v=20261225dar1"></script>
+<script src="bakome-model.js?v=20261225eight1"></script>
+<script src="darula-model.js?v=20261225eight1"></script>
 <script src="phase-context.js?v=20261225phase1"></script>
 <script src="fib-evidence.js?v=20261225fib1"></script>
 <script src="myict-context.js?v=20261225myict1"></script>
 <script src="brooks-context.js?v=20261225quality1"></script>
 <script src="rejection-context.js?v=20261225quality1"></script>
 <script src="ict-model.js?v=20261225quality1"></script>
-<script src="ict-portfolio.js?v=20261225yanstd1"></script>
-<script src="ict-panel.js?v=20261225quality1"></script>
-<script src="hybrid-bot/panel.js?v=20261225controls1"></script>
-<script src="sniper-panel.js?v=20261225controls1"></script>
-<script src="star-panel.js?v=20261225controls1"></script>
-<script src="bakome-panel.js?v=20261225controls1"></script>
-<script src="darula-panel.js?v=20261225controls1"></script>
-<script src="apex-panel.js?v=20261225controls1" defer></script>
+<script src="ict-portfolio.js?v=20261225eight1"></script>
+<script src="research-journal.js?v=20261225scope2"></script>
+<script src="bot-scope.js?v=20261225eight1"></script>
+<script src="ict-panel.js?v=20261225eight1"></script>
+<script src="hybrid-bot/panel.js?v=20261225eight1"></script>
+<script src="sniper-panel.js?v=20261225eight1"></script>
+<script src="star-panel.js?v=20261225eight1"></script>
+<script src="bakome-panel.js?v=20261225eight1"></script>
+<script src="darula-panel.js?v=20261225eight1"></script>
+<script src="apex-panel.js?v=20261225eight1" defer></script>
+<script src="fractal-panel.js?v=20261225eight1" defer></script>
 <script src="ict-senior/manifest.js?v=20261225senior1" defer></script>
-<script src="ict-senior/panel.js?v=20261225controls1" defer></script>
+<script src="ict-senior/panel.js?v=20261225eight1" defer></script>
 <script src="us-stock-summary.js?v=20261225us1"></script>
 <script src="watch-macro-quotes.js?v=20261225macro1"></script>
 <script src="market-pulse/orderflow-context.js?v=20261225pulse2"></script>
 <script src="market-pulse/meaningful-change.js?v=20261225pulse3"></script>
 <script src="market-pulse/browser-context.js?v=20261225pulse5"></script>
-<script src="bot-chart-tools.js?v=20261225pa2"></script>
+<script src="bot-chart-tools.js?v=20261225eight1"></script>
 <script src="alfa-pa-v2/paper-session.js?v=20261225pa2" defer></script>
 <script src="alfa-pa-v2/research.js?v=20261225pa2" defer></script>
-<script src="alfa-pa-v2/panel.js?v=20261225pa2" defer></script>
+<script src="alfa-pa-v2/panel.js?v=20261225eight1" defer></script>
+
 <script id="pcChartGroupCollector">
 (()=>{
  function boot(){

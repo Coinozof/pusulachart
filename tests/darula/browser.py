@@ -13,7 +13,7 @@ with sync_playwright() as p:
   page.locator('#darulaSettings').click();expect(page.locator('#darulaBody')).to_be_visible();assert page.evaluate('window.__darulaRequests.length')==0
   page.locator('#darulaFrom').fill('2024-06-01');page.locator('#darulaTo').fill('2024-06-02');page.locator('#darulaRun').click();expect(page.locator('#darulaResult table')).to_be_visible(timeout=30000);expect(page.locator('#darulaResult tr').first).to_be_visible();expect(page.locator('#darulaExport')).to_be_enabled();assert page.evaluate('window.__darulaRequests.every(x=>["/klines","/fundingRate"].includes(x))')
   page.evaluate("Date.now=()=>Date.UTC(2024,5,1,12,1);window.__darulaRequests=[]")
-  page.locator('#darulaForward').click();expect(page.locator('#darulaBadge')).to_have_text('Test Et');assert page.evaluate('window.__darulaRequests.length')==0
-  page.locator('#darulaStop').click();expect(page.locator('#darulaForward')).to_have_text('Test Et · Devam');page.locator('#darulaForward').click();expect(page.locator('#darulaBadge')).to_have_text('Test Et');page.locator('#darulaStop').click();assert page.evaluate('window.__darulaRequests.length')==0
+  page.locator('#darulaForward').click();expect(page.locator('#darulaBadge')).to_have_text('Açık');assert page.evaluate('window.__darulaRequests.length')==0
+  page.locator('#darulaStop').click();expect(page.locator('#darulaForward')).to_have_text('Test Et · Devam');page.locator('#darulaForward').click();expect(page.locator('#darulaBadge')).to_have_text('Açık');page.locator('#darulaStop').click();assert page.evaluate('window.__darulaRequests.length')==0
   print('PASS separate Darula radar card, real worker, explicit forward pause',w,flush=True);page.close()
  b.close()

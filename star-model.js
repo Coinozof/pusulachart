@@ -39,10 +39,10 @@ function classify(bars,i){
 function permits(p,side){return !!p&&p.side===side&&p.score>=68;}
 function riskGuard(p,side){return !!p&&p.kind!== "COMPRESSION"&&(!p.exhausted||p.side===side&&p.kind.startsWith("REVERSAL"));}
 function candidates(raw,symbol,cfg={}){
- const unit=cfg.unit??M, hours=cfg.hours??1,period=hours*H;if(![1,2,4].includes(hours)||![M,H].includes(unit)||period%unit)throw Error('STAR: 1/2/4 saat, kapanmış mumlar gerekli');
- const bars=exec.aggregate(raw,period,unit),higher=exec.aggregate(raw,4*H,unit),indices=[];let k=-1;
+ const unit=cfg.unit??M, hours=cfg.all8?cfg.signalMinutes/60:cfg.hours??1,period=hours*H;if(!(cfg.all8?[.25,.5,1,2,4,6,12,24]:[1,2,4]).includes(hours)||![M,H].includes(unit)||period%unit)throw Error('STAR: 1/2/4 saat, kapanmış mumlar gerekli');
+ const htf=cfg.all8?Math.max(4*H,period*2):4*H, bars=exec.aggregate(raw,period,unit),higher=exec.aggregate(raw,htf,unit),indices=[];let k=-1;
  for(let i=32;i<bars.length;i++){
-  const b=bars[i],at=b.t+period;while(k+1<higher.length&&higher[k+1].t+4*H<=at)k++;
+  const b=bars[i],at=b.t+period;while(k+1<higher.length&&higher[k+1].t+htf<=at)k++;
   let p=classify(bars,i);if(!p||!p.side||p.score<(cfg.minScore??68)||k<15)continue;
   const s=p.side,win=higher.slice(k-14,k+1),direction=Math.sign(win.slice(-4).reduce((a,x)=>a+x.c,0)/4-win.reduce((a,x)=>a+x.c,0)/15);
   if(p.kind!=='FAKEOUT'&&p.kind!=='RANGE_FADE'&&!p.kind.startsWith('REVERSAL')&&direction!==s)continue;

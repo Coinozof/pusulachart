@@ -13,7 +13,7 @@ with sync_playwright() as p:
   page.locator('#sniperSettings').click();expect(page.locator('#sniperBody')).to_be_visible();assert page.evaluate('window.__sniperRequests.length')==0
   page.locator('#sniperFrom').fill('2024-06-01');page.locator('#sniperTo').fill('2024-06-02');page.locator('#sniperRun').click();expect(page.locator('#sniperResult table')).to_be_visible(timeout=30000);expect(page.locator('#sniperResult tr')).to_have_count(3);expect(page.locator('#sniperExport')).to_be_enabled();assert page.evaluate('window.__sniperRequests.every(x=>["/klines","/fundingRate"].includes(x))')
   page.evaluate("Date.now=()=>Date.UTC(2024,5,1,12,1);window.__sniperRequests=[]")
-  page.locator('#sniperForward').click();expect(page.locator('#sniperBadge')).to_have_text('Test Et');assert page.evaluate('window.__sniperRequests.length')==0
-  page.locator('#sniperStop').click();expect(page.locator('#sniperForward')).to_have_text('Test Et · Devam');page.locator('#sniperForward').click();expect(page.locator('#sniperBadge')).to_have_text('Test Et');page.locator('#sniperStop').click();assert page.evaluate('window.__sniperRequests.length')==0
+  page.locator('#sniperForward').click();expect(page.locator('#sniperBadge')).to_have_text('Açık');assert page.evaluate('window.__sniperRequests.length')==0
+  page.locator('#sniperStop').click();expect(page.locator('#sniperForward')).to_have_text('Test Et · Devam');page.locator('#sniperForward').click();expect(page.locator('#sniperBadge')).to_have_text('Açık');page.locator('#sniperStop').click();assert page.evaluate('window.__sniperRequests.length')==0
   print('PASS separate Sniper radar card, real worker, explicit forward pause',w,flush=True);page.close()
  b.close()
