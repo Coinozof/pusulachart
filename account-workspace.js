@@ -85,6 +85,19 @@ window.PusulaAccountWorkspace = (() => {
     ? '/v1/account/workspace' : 'https://pusula-hesap.coinozof.workers.dev/v1/account/workspace';
   const active=()=>Boolean(boot);
   const dirty=()=>active() && !equalMaps(data,base);
+  // The device runtime is scoped to the verified login even before a cloud workspace exists.
+  const paperOwner=()=>identity&&!switching?identity.id:null;
+  function liveSaveText(){
+    if(!active())return 'Açık · bu cihaza kaydedilir';
+    if(!paperOwner())return 'Profil doğrulanıyor…';
+    if(pending==='conflict')return 'Açık · değişiklikler bu cihazda korunuyor; bulut çatışması var';
+    if(navigator.onLine===false)return 'Açık · cihazda kaydedildi, bağlantı bekleniyor';
+    if(pending==='changes')return 'Açık · cihazda kaydedildi, bulutta yeni değişiklik var';
+    if(dirty())return 'Açık · cihazda kaydedildi, buluta eşitleniyor';
+    return 'Açık · bulut profili güncel';
+  }
+  function renderLiveSave(){for(const node of document.querySelectorAll('[data-profile-live-save]'))node.textContent=liveSaveText();}
+
   const draftKey=id=>'pusula.account.pending-settings.v1.'+id;
   const excludedDraftFields=new Set(['journal','alarmHistory','sigLogs','avwap3xgRun']);
   const entry=(before,after)=>({before,after});
@@ -97,7 +110,15 @@ window.PusulaAccountWorkspace = (() => {
         for(const f of new Set([...Object.keys(old),...Object.keys(now)])) {
           if(!excludedDraftFields.has(f) && !eq(old[f],now[f])) fields[f]=entry(old[f],now[f]);
         }
-        if(Object.keys(fields).length) changes[key]={fields};
+        // Keep only independent paper execution changes in the private pending draft.
+        // Never cache an entire stale journal or a pure unrealized mark as a replacement.
+        const priorRows=new Map(journalOf(old).filter(isTestRow).map(row=>[row.id,row]));
+        const paperRows=[];
+        for(const row of journalOf(now).filter(isTestRow)){
+          const before=priorRows.get(row.id);
+          if(!before || (before.status==='open' && !eq(withoutLiveMark(before),withoutLiveMark(row))))paperRows.push(entry(before,row));
+        }
+        if(Object.keys(fields).length||paperRows.length) changes[key]={fields,...(paperRows.length?{paperRows}:{})};
       } else changes[key]=entry(before?.[key],next?.[key]);
     }
     return changes;
@@ -129,6 +150,24 @@ window.PusulaAccountWorkspace = (() => {
           if(excludedDraftFields.has(field)||['__proto__','constructor','prototype'].includes(field)||!object(values))continue;
           put(prior,field,values.before);put(local,field,values.after);
         }
+        if(Array.isArray(change.paperRows)){
+          const rows=journalOf(original).slice(),positions=new Map(rows.map((row,index)=>[row?.id,index]));
+          for(const edit of change.paperRows){
+            const row=edit?.after,old=edit?.before;
+            if(!isTestRow(row)||(old&&(!isTestRow(old)||old.id!==row.id||old.status!=='open')))continue;
+            const index=positions.get(row.id),current=rows[index];
+            if(index===undefined){
+              // An existing position deleted remotely must not reappear.
+              if(!old){positions.set(row.id,rows.length);rows.push(row);}
+            }else if(current?.status==='open'&&(
+                (old&&eq(current,old))||
+                (!old&&isSameTestClosure(old,row,current))||
+                closureOverLiveMark(old,row,current)||
+                (old&&row.status==='open'&&eq(withoutLiveMark(old),withoutLiveMark(current)))))rows[index]=row;
+            // A concurrent closure or conflicting execution always wins over the stale local draft.
+          }
+          local.journal=rows;
+        }
         before[key]=JSON.stringify(prior);ours[key]=JSON.stringify(local);
       } else {put(before,key,change.before);put(ours,key,change.after);}
     }
@@ -147,15 +186,19 @@ window.PusulaAccountWorkspace = (() => {
       if (safe===undefined || data[key]===safe) return;
       // A successful settings save must already survive a closed browser.
       const candidate={...data,[key]:safe};
-      if(Object.keys(draftChanges(data,candidate)).length) writeDraft(candidate);
+      const important=Object.keys(draftChanges(data,candidate)).length>0;
+      if(important)writeDraft(candidate);
       data[key]=safe;
-      queue(2000);
+      // Durable account draft is already on this device before returning. A best-effort
+      // tab snapshot also covers reloads where the network cannot finish its request.
+      if(important){try{saveTab();}catch{}renderLiveSave();}
+      queue(important?250:2000);
     },
     removeItem(key) {
       if (!active() || !synced(key)) return native().removeItem(separate(key));
       if (!switching && Object.hasOwn(data,key)) {
         const candidate={...data};delete candidate[key];
-        writeDraft(candidate);delete data[key];queue(2000);
+        writeDraft(candidate);delete data[key];try{saveTab();}catch{}renderLiveSave();queue(250);
       }
     },
     key(i) { return active()?Object.keys(data)[i]??null:native().key(i); },
@@ -177,13 +220,26 @@ window.PusulaAccountWorkspace = (() => {
     if (previous===null) tab().removeItem(cacheKey);
     else tab().setItem(cacheKey,previous);
   }
+  let queuedAt=0;
   function queue(delay) {
-    if (!active() || switching || timer) return;
+    if (!active() || switching) return;
+    const due=Date.now()+delay;
+    if(timer&&queuedAt<=due)return;
+    if(timer)clearTimeout(timer);
+    queuedAt=due;
     timer=setTimeout(()=>{
-      timer=0;
+      timer=0;queuedAt=0;
       try { saveTab(); } catch { status='Bu sekmede yeterli depolama alanı yok. Eşitlemeden kapatmayın.'; render(); }
       if (!document.hidden) sync();
     },delay);
+  }
+  function persistOnSuspend(){
+    if(!active()||switching)return;
+    if(timer){clearTimeout(timer);timer=0;queuedAt=0;}
+    try{saveTab();}catch{}
+    // Browsers may suspend the network immediately; the local per-account draft
+    // remains the recovery source. A submitted request still uses revision checks.
+    if(identity&&dirty()&&!busy&&navigator.onLine!==false)void sync();
   }
   function deviceSeed() {
     const values=Object.create(null), local=native();
@@ -566,6 +622,7 @@ window.PusulaAccountWorkspace = (() => {
       }
     }
     if (active() && journalReport) window.dispatchEvent(new Event('pusula-cloud-test-journal'));
+    if(paperOwner())window.dispatchEvent(new Event('pusula-paper-account-ready'));
     botResult=null; botWarning=''; botAt=null;
     renderBotState(); updateBotStatus();
     sync(active()?'auto':'open');
@@ -577,7 +634,7 @@ window.PusulaAccountWorkspace = (() => {
     },8000);
   }
   function close() {
-    identity=null;queuedTestImport=null;
+    identity=null;queuedTestImport=null;window.dispatchEvent(new Event('pusula-paper-account-ready'));
     pending=null;
     history=null;
     status=''; importNotice=''; journalRevision=null; journalReport=null; testRows=null;
@@ -663,6 +720,7 @@ window.PusulaAccountWorkspace = (() => {
       <strong>Bulut çalışma alanı</strong>
       <p class="account-note">Grafik, çizim, yerleşim, izleme listesi, gösterge ve kişisel alarm ayarlarınızı aynı hesapla açın. Eski yerel veriler silinmez.</p>
       <p role="status" class="account-note" id="accountWorkspaceStatus"></p>
+      <p class="account-note" role="status">Anlık profil kaydı: <span data-profile-live-save></span></p>
       <div class="prof-actions">
         ${active()?'<button class="btn line" type="button" data-cloud-sync="apply">Şimdi eşitle</button><button class="btn line" type="button" data-cloud-sync="history">Sürüm geçmişi</button>'
         :'<button class="btn line" type="button" data-cloud-sync="open">Buluttaki alanı aç</button><button class="btn line" type="button" data-cloud-sync="seed">Bu cihazdan ilk kopyayı oluştur</button>'}
@@ -675,6 +733,7 @@ window.PusulaAccountWorkspace = (() => {
     </div>`+(identity?.exitPilot?pilotMarkup():'');
   }
   function render() {
+    renderLiveSave();
     const card=document.getElementById('accountWorkspaceCard');
     if (!card) return;
     card.querySelector('#accountWorkspaceStatus').textContent=status||'Bağlantı denetleniyor…';
@@ -863,11 +922,12 @@ window.PusulaAccountWorkspace = (() => {
   window.addEventListener('beforeunload',event=>{
     if (dirty() && !switching) { event.preventDefault(); event.returnValue=true; }
   });
-  window.addEventListener('pagehide',()=>{ if (active() && !switching) try { saveTab(); } catch {} });
-  window.addEventListener('online',()=>{ if (active()) sync(); });
+  window.addEventListener('pagehide',persistOnSuspend);
+  window.addEventListener('online',()=>{ renderLiveSave();if (active()) sync(); });
+  window.addEventListener('offline',renderLiveSave);
   document.addEventListener('visibilitychange',()=>{
     if (active() && !document.hidden) sync();
-    if (active() && document.hidden && !switching) try { saveTab(); } catch {}
+    if(document.hidden)persistOnSuspend();
   });
   // This device-local store is intentionally outside the workspace and backups.
   // It remembers a revocable session, never a password, on trusted browser profiles.
@@ -967,7 +1027,7 @@ window.PusulaAccountWorkspace = (() => {
     await sync();
     return !dirty()&&!switching;
   }
-  return {storage,layoutsKey,active,dirty,flushSettings,markup,signedWorkspace:()=>Boolean(active() && identity && !switching),render,control,pilotControl,setIdentity,close,deviceSession,mobileSession,canApplyAutomatically(check){ idle=check; },setLiveAdapter(adapter){live=adapter;},
+  return {storage,layoutsKey,active,dirty,flushSettings,markup,paperOwner,liveSaveText,renderLiveSave,signedWorkspace:()=>Boolean(active() && identity && !switching),render,control,pilotControl,setIdentity,close,deviceSession,mobileSession,canApplyAutomatically(check){ idle=check; },setLiveAdapter(adapter){live=adapter;},
     readJournalReport:()=>identity && active()?journalReport:null,
     removeJournalRows,
     avwapRuntime:values=>identity && active()?request('workspaceAvwapRuntime',values):Promise.resolve(null),

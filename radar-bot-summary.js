@@ -45,13 +45,13 @@ const cells=new Map(),summary=new Map(),phase=new Map();
 function draw(k){
  const c=cells.get(k);if(!c)return;
  const s=summary.get(k)||empty(),p=phase.get(k)||'idle',known=s.known!==false;
- const state=p==='active'?'Açık':p==='draining'?'Kapanıyor':p==='unknown'?'Durum —':'Kapalı';
+ const state=p==='active'?'Açık':p==='draining'?'Kapanıyor':p==='waiting'?'Bekliyor':p==='unknown'?'Durum —':'Kapalı';
  const txt=(v)=>known?v:'—', money=v=>isFiniteNumber(v)?(v>0?'+':'')+v.toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})+' $':'—';
  const vals={state,open:txt(s.open),closed:txt(s.closed),long:txt(s.long),short:txt(s.short),pnl:known?money(s.pnl):'—',closedPnl:known?money(s.closedPnl):'—'};
  for(const [name,val] of Object.entries(vals)){if(c[name].textContent!==String(val))c[name].textContent=String(val);}
  c.state.dataset.phase=p;c.pnl.dataset.tone=isFiniteNumber(s.pnl)&&known?(s.pnl>0?'up':s.pnl<0?'down':'neutral'):'neutral';
- c.root.dataset.stale=String(!!s.stale);
- c.root.title=s.stale?'Son geçerli test verisi; güncel veri eksik.':p==='idle'?'Son kayıtlı test işlemleri; bot kapalı.':'Mevcut test kayıtları ve son hesaplanan açık K/Z; yeni fiyat sorgusu yok.';
+ c.root.dataset.stale=String(!!s.stale||p==='waiting');
+ c.root.title=p==='waiting'?'Kayıtlı çalışma bekliyor; son geçerli test verisi, güncel veri değil.':s.stale?'Son geçerli test verisi; güncel veri eksik.':p==='idle'?'Son kayıtlı test işlemleri; bot kapalı.':'Mevcut test kayıtları ve son hesaplanan açık K/Z; yeni fiyat sorgusu yok.';
 }
 function setPhase(k,p){phase.set(k,p);draw(k);}
 function setJournal(rows){for(const[k,v]of Object.entries(journalSummaries(rows))){summary.set(k,v);draw(k);}}

@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612251444">
+<meta name="pusula-release" content="202612251542">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -4884,6 +4884,7 @@ header.top #studioData{display:none!important}
 #scanProWrap .radar-bot-head:has(.radar-bot-backtest) .radar-bot-export{grid-column:5}
 #scanProWrap .radar-bot-head:has(.radar-bot-backtest) .radar-bot-clear{grid-column:6}
 #scanProWrap .radar-bot[data-readonly="true"] .radar-bot-backtest{display:inline-flex;flex:none;height:auto;min-height:34px}
+#scanProWrap .radar-bot[data-phone-can-stop="true"] .radar-bot-stop{display:inline-flex}
 .radar-backtest-panel{padding:8px 10px;overflow-wrap:anywhere}
 .radar-backtest-panel [role=status]{margin:8px 0}
 #scanProWrap .radar-bot-rules-btn{min-height:34px;padding:3px 7px}
@@ -7403,7 +7404,7 @@ html #scanProWrap #scBotRows .pc-summary-card[data-radar-bot] .radar-bot-emblem{
 html #scanProWrap #scBotRows .pc-summary-card .radar-bot-titleline .pc-summary-old-state{display:none!important}
 html #scanProWrap #scBotRows .pc-summary-state{font-size:10px;color:var(--pc-ui-muted,var(--muted));background:var(--pc-ui-panel2,var(--panel2));padding:3px 6px;border-radius:999px;white-space:nowrap;flex:none}
 html #scanProWrap #scBotRows .pc-summary-state[data-phase=active]{color:var(--pc-ui-up-text,var(--up));background:color-mix(in srgb,var(--up) 12%,var(--pc-ui-panel))}
-html #scanProWrap #scBotRows .pc-summary-state[data-phase=draining]{color:var(--pc-ui-warn-text,var(--warn))}
+html #scanProWrap #scBotRows .pc-summary-state:is([data-phase=draining],[data-phase=waiting]){color:var(--pc-ui-warn-text,var(--warn))}
 html #scanProWrap #scBotRows .pc-bot-summary{display:flex;align-items:center;flex-wrap:wrap;gap:4px 9px;grid-column:1/-1;min-width:0;margin-top:5px;color:var(--pc-ui-muted,var(--muted));font-size:10px;font-variant-numeric:tabular-nums;line-height:1.45}
 html #scanProWrap #scBotRows .pc-bot-summary span{white-space:nowrap}
 html #scanProWrap #scBotRows .pc-bot-summary b{color:var(--pc-ui-fg,var(--fg));font-weight:700}
@@ -9033,7 +9034,8 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       </div>
     </form>
     <div class="preset-auto">
-      <label><input id="chartPresetAutoEnabled" type="checkbox" aria-describedby="chartPresetAutoStatus">Otomatik kayıt</label>
+      <small>Anlık profil kaydı: <span data-profile-live-save>Açık · bu cihaza kaydedilir</span></small>
+      <label><input id="chartPresetAutoEnabled" type="checkbox" aria-describedby="chartPresetAutoStatus">Ayrı otomatik yerleşim yedeği</label>
       <button id="chartPresetAutoLoad" type="button" class="btn line" disabled>Son kaydı aç</button>
       <small id="chartPresetAutoStatus" role="status"></small>
     </div>
@@ -11961,7 +11963,7 @@ function* paintPineSteps(ctx,out,X){
 }
 
 </script>
-<script src="./account-workspace.js?v=20261225scope2"></script>
+<script src="./account-workspace.js?v=202612251532"></script>
 <script src="./avwap3x-panel.js?v=202612251259"></script>
 <script src="./bot-time-select.js?v=20261225safari1"></script>
 <script src="./czf-mtf-backtest.js?v=202612251259"></script>
@@ -12681,6 +12683,7 @@ try {
 
 const CHART_PRESET_PREFIX = 'pusula.chart-preset.v1.';
 const CHART_AUTOSAVE_KEY = 'pusula.chart-autosave.v1';
+let profileLayoutAutosaveReady=false;
 
 function validChartPreset(record) {
   return record && (record.kind==='layout' || record.kind==='indicators') &&
@@ -20466,8 +20469,9 @@ function pickSym(x, paneView = null) {
   updateTopSessionDot();
   closeAllPops();
   selectedDrawId = null;
+  // A phone may suspend animation frames immediately after a confirmed selection.
+  saveState();
   requestAnimationFrame(() => {
-    saveState();
     renderFloatBar();
     renderLeftTools();
     renderWatchlist();
@@ -20728,7 +20732,7 @@ function setTimeframe(k) {
   closeAllPops();
   const loading = loadBars();
   renderTfs();
-  requestAnimationFrame(() => { saveState(); });
+  saveState();
   const chartRequest = loadSeq;
   loading.then(()=>{
     const scan = () => { if (chartRequest===loadSeq) scanWatchlistSignals(true); };
@@ -22557,7 +22561,7 @@ async function restoreAccountSession() {
   accountSession={handle:candidate.handle,token:candidate.token};
   if (candidate===saved) rememberedAccountToken=candidate.token;
   try { sessionStorage.setItem(ACCOUNT_SESSION,JSON.stringify(accountSession)); } catch {}
-  accountRequest('session',{},true);
+  await accountRequest('session',{},true);
 }
 window.addEventListener('online',()=>{
   if (accountSession && !accountProfile) accountRequest('session',{},true);
@@ -22811,7 +22815,6 @@ function syncReferenceAvatar() {
 
 /* === PROFILE LAYOUT MANAGER & QUICK DROPDOWN === */
 const GUEST_LAYOUTS_KEY = 'pusulachart_guest_layouts_v1';
-let _profAutoSaveTimer = 0;
 
 function ensureAccountLayouts(acc) {
   if (!acc) return [];
@@ -22839,22 +22842,24 @@ function readLayoutStore() {
   const list = profReadAccounts();
   const em = profActiveEmail();
   const idx = list.findIndex(a => (a.email || '').toLowerCase() === em);
-  if (idx >= 0) {
+  if (!accountWorkspace.active() && !accountProfile && idx >= 0) {
+    const fresh=!Array.isArray(list[idx].layouts)||!list[idx].layouts.length;
     ensureAccountLayouts(list[idx]);
-    return { mode: 'account', accounts: list, idx, holder: list[idx] };
+    return { mode: 'account', accounts: list, idx, holder: list[idx], fresh };
   }
   const storageKey = accountWorkspace.active() ? accountWorkspace.layoutsKey
     : accountProfile ? 'pusula_layouts_v1_'+accountProfile.id : GUEST_LAYOUTS_KEY;
   let guest = null;
   try { guest = JSON.parse(appStorage.getItem(storageKey) || 'null'); } catch (_) {}
-  if (!guest || !Array.isArray(guest.layouts) || !guest.layouts.length) {
+  const fresh=!guest || !Array.isArray(guest.layouts) || !guest.layouts.length;
+  if (fresh) {
     const id = 'lay_' + Date.now().toString(36);
     guest = {
       autoSync: true, shareLayout: false, activeLayoutId: id,
       layouts: [{ id, name: 'Varsayılan Yerleşim', sym: curSym?.s || 'BTCUSDT', tf: curTf?.k || '4S', starred: true, shared: false, updatedAt: Date.now(), snapshot: buildProfileChartSnapshot() }]
     };
   }
-  return { mode: 'guest', holder: guest, storageKey };
+  return { mode: 'guest', holder: guest, storageKey, fresh };
 }
 
 function writeLayoutStore(store) {
@@ -22873,9 +22878,7 @@ function getActiveLayoutObj(store) {
   return lays.find(l => l.id === store.holder.activeLayoutId) || lays[0] || null;
 }
 
-function profSaveActiveLayout(silent = false) {
-  const store = readLayoutStore();
-  const snap = buildProfileChartSnapshot();
+function profSaveActiveLayout(silent = false,store=readLayoutStore(),snap=buildProfileChartSnapshot()) {
   const cur = getActiveLayoutObj(store);
   if (cur) {
     cur.sym = curSym?.s || cur.sym || 'BTCUSDT';
@@ -22894,14 +22897,19 @@ function profSaveActiveLayout(silent = false) {
 }
 
 function scheduleProfileAutoSave() {
-  clearTimeout(_profAutoSaveTimer);
-  // The active cloud chart already saves on change. Named layouts update on explicit save.
-  if (accountWorkspace.active()) return;
-  _profAutoSaveTimer = setTimeout(() => {
-    const store = readLayoutStore();
-    if (store.holder.autoSync !== false) profSaveActiveLayout(true);
-  }, 900);
+  // Active cloud chart changes are written immediately through accountWorkspace.storage.
+  // Named saved cloud variants stay independent: do not overwrite one another on two devices.
+  if (!profileLayoutAutosaveReady || accountWorkspace.active()) return;
+  try{
+    const store=readLayoutStore();if(store.holder.autoSync===false)return;
+    const cur=getActiveLayoutObj(store),snap=buildProfileChartSnapshot();
+    // Local active layouts used to wait 900ms, so a close before that lost the snapshot.
+    // Compare chart content (not timestamps) to avoid rewriting on paper price updates.
+    if(!store.fresh&&cur?.snapshot&&cur.snapshot.worker===snap.worker&&JSON.stringify(cur.snapshot.state)===JSON.stringify(snap.state))return;
+    profSaveActiveLayout(true,store,snap);
+  }catch{/* Active chart state was already saved; never roll back a paper record for a layout copy. */}
 }
+profileLayoutAutosaveReady=true;
 
 function profLoadLayoutById(id) {
   const store = readLayoutStore();
@@ -23117,7 +23125,8 @@ function renderProfileQuickMenu() {
   const acc = accountProfile || profGetActiveAccount();
   const store = readLayoutStore();
   const cur = getActiveLayoutObj(store);
-  const autoSaveOn = store.holder.autoSync !== false;
+  const cloudLiveSave=accountWorkspace.active();
+  const autoSaveOn = cloudLiveSave || store.holder.autoSync !== false;
   const shareOn = Boolean(cur?.shared);
   const recent = (store.holder.layouts || []).slice().sort((a,b) => (a.id===store.holder.activeLayoutId?-1:b.id===store.holder.activeLayoutId?1:0) || (b.starred?1:0)-(a.starred?1:0) || (b.updatedAt||0)-(a.updatedAt||0)).slice(0, 6);
 
@@ -23128,9 +23137,10 @@ function renderProfileQuickMenu() {
         <span class="pqm-kbd">Ctrl + S</span>
       </button>
       <label class="pqm-row-toggle">
-        <span>Otomatik kaydet</span>
-        <span class="pqm-switch"><input type="checkbox" id="pqmAutoSaveChk" ${autoSaveOn?'checked':''}><span class="pqm-slider"></span></span>
+        <span>${cloudLiveSave?'Anlık profil kaydı':'Otomatik kaydet'}</span>
+        <span class="pqm-switch"><input type="checkbox" id="pqmAutoSaveChk" ${autoSaveOn?'checked':''} ${cloudLiveSave?'disabled aria-label="Aktif çalışma alanı otomatik kaydedilir"':''}><span class="pqm-slider"></span></span>
       </label>
+      ${cloudLiveSave?'<small data-profile-live-save style="display:block;padding:2px 10px;font-size:11px;color:var(--muted)"></small><small style="display:block;padding:2px 10px;font-size:10px;color:var(--muted)">Adlı yerleşimler ayrı ve elle kaydedilir.</small>':''}
       <label class="pqm-row-toggle">
         <span class="pqm-item-left"><span>Yerleşimi paylaş</span><span class="pqm-info-ico" title="Aktif yerleşim için paylaşılabilir bağlantı oluşturur">i</span></span>
         <span class="pqm-switch"><input type="checkbox" id="pqmShareChk" ${shareOn?'checked':''}><span class="pqm-slider"></span></span>
@@ -23179,10 +23189,13 @@ function renderProfileQuickMenu() {
     </div>
   `;
 
+  accountWorkspace.renderLiveSave?.();
   _pqmEl.querySelector('#pqmAutoSaveChk')?.addEventListener('change', (e) => {
+    if(accountWorkspace.active())return;
     const st = readLayoutStore();
     st.holder.autoSync = e.target.checked;
     writeLayoutStore(st);
+    if(e.target.checked)scheduleProfileAutoSave();
     toast(e.target.checked ? 'Otomatik kaydetme açıldı.' : 'Otomatik kaydetme kapatıldı.');
     renderProfileStudio();
   });
@@ -23568,7 +23581,8 @@ $('#profImportFile')?.addEventListener('change', (e) => {
   rd.readAsText(f);
 });
 
-restoreAccountSession();
+window.__pcPaperContext=()=>({owner:accountWorkspace.paperOwner?.()||(accountWorkspace.signedWorkspace()?accountProfile?.id:null),pending:Boolean(accountSession||accountWorkspace.active()),workspace:accountWorkspace.signedWorkspace(),mobile:Boolean(accountWorkspace.mobileSession?.enabled())});
+window.__pcPaperStartup=restoreAccountSession();
 syncReferenceAvatar();
 
 /* ======================== PREMIUM TEMA TASARIM STÜDYOSU ======================== */
@@ -39844,8 +39858,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   const avwapSetupTf=mode=>window.PusulaCzfMtf.standardTime(mode)?(mode==='all'?'':window.PusulaCzfMtf.selectedTimes(mode)[0][1]):PusulaAvwap3xSim.frameKey;
   const avwap3xgConfig = raw => ({...PusulaAvwap3xSim.settings(raw),...PusulaAvwapUniverse.config(raw),exchange:'bnf',listId:String(raw?.listId||''),frames:window.PusulaCzfMtf.standardTime(raw?.frames)||['all8','multi','single'].includes(raw?.frames)?raw.frames:raw?.frames==null?'all':'single'});
   const isPhoneUI=()=>Boolean(accountWorkspace.mobileSession?.enabled());
-  const isAvwapPhone=()=>accountWorkspace.viewer();
-  let mobileAvwap=null, mobileStarting=false, mobileUnlock=null, mobileKey=null;
+  const isAvwapPhone=()=>isPhoneUI();
+  let mobileAvwap=null, mobileStarting=false, mobileStopPending=false, mobileUnlock=null, mobileKey=null;
   const avwapRecovery=PusulaAvwap3xSim.createRecoveryWatch();
   let avwapConnectionEpoch=0;
   let runtimeStates={},runtimeBusy=false,runtimePending=false,runtimeGeneration=0,lastRuntimePhase=null;
@@ -39900,16 +39914,46 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     } catch {}
     return null;
   }
+  // A phone's explicitly started paper run is private to that authenticated account and device.
+  // It is not a workspace setting or an inferred continuation of an old journal.
+  const nativePhoneAccount=()=>accountWorkspace.signedWorkspace?.() ? (typeof accountWorkspace.paperOwner==='function' ? accountWorkspace.paperOwner()||'' : accountProfile?.id||'') : '';
+  const nativePhoneReady=()=>isPhoneUI()&&!!nativePhoneAccount()&&!!navigator.locks;
+  const nativePhoneOnline=()=>nativePhoneReady()&&!document.hidden&&navigator.onLine!==false;
+  const nativeIntentKey=(kind,account,owner)=>account&&owner?'pusula.native.mobile.run.v1:'+kind+':'+encodeURIComponent(account)+':'+owner:'';
+  function readNativeIntent(kind,account=nativePhoneAccount(),owner=phoneKey()){
+    if(!account||account!==nativePhoneAccount())return null;
+    try{
+      const key=nativeIntentKey(kind,account,owner),x=key&&JSON.parse(localStorage.getItem(key)||'null');
+      if(!x||x.v!==1||x.kind!==kind||x.account!==account||x.owner!==owner||!Number.isFinite(x.run?.createdAt)||x.run.accountId!==account||x.run.id!==(kind==='avwap'?'ral_avwap3xg_mobile_':'czfmtf_phone_')+owner||x.run.exchange!=='bnf')return null;
+      if(kind==='avwap'&&(x.run.bot!=='AVWAP-3X'||!x.run.mobileSettings||!x.run.avwap3xCfg)||kind==='czf'&&(x.run.bot!=='CZF MTF'||!x.run.botSetupStrategy))return null;
+      if(x.phase!=='active'&&(kind!=='czf'||x.phase!=='draining'))return null;
+      return x;
+    }catch(_){return null;}
+  }
+  function saveNativeIntent(kind,run,phase='active'){
+    const account=run?.accountId,owner=phoneKey(),key=nativeIntentKey(kind,account,owner);
+    if(!key||account!==nativePhoneAccount())return false;
+    try{
+      const {entryAfter,hits,allBotHits,triggeredCount,...snapshot}=run;
+      localStorage.setItem(key,JSON.stringify({v:1,kind,account,owner,phase,run:snapshot}));return true;
+    }catch(_){return false;}
+  }
+  function clearNativeIntent(kind,account=nativePhoneAccount(),owner=phoneKey()){
+    if(!account||account!==nativePhoneAccount())return false;
+    const key=nativeIntentKey(kind,account,owner);
+    if(!key)return false;
+    try{localStorage.removeItem(key);return true;}catch(_){return false;}
+  }
   const ownedMobileRow=row=>row?.source==='ai_sim_mobile' && row.botTag==='AVWAP-3X' &&
     Boolean(phoneKey()) && row.mobileOwner===phoneKey();
   const ownsSimRow=row=>retainedRadarBot(row?.botTag) && (isAvwapPhone() ? ownedMobileRow(row) : row?.source==='ai_sim');
-  const mobileCanRun=()=>Boolean(mobileAvwap && !document.hidden && navigator.onLine!==false && accountWorkspace.signedWorkspace());
+  const mobileCanRun=()=>Boolean(mobileAvwap && mobileAvwap.active && mobileAvwap.accountId===nativePhoneAccount() && nativePhoneOnline());
   const canScanSimAlarm=al=>isAvwapPhone() ? mobileCanRun() && al===mobileAvwap : !accountWorkspace.viewer();
   const registeredSimAlarm=al=>isAvwapPhone() ? al===mobileAvwap : radarAlarms.includes(al);
   const avwapRiskField=()=>isPhoneUI()?'avwap3xgMobileRisk':'avwap3xgRisk';
   const avwapRiskDraft=()=>state[avwapRiskField()] || state.avwap3xgRisk;
   const avwap3xgSettings = () => mobileAvwap?.mobileSettings || avwap3xgConfig(avwapRiskDraft());
-  window.pcMobileAvwapRows=()=>isAvwapPhone() ? state.journal.filter(ownedMobileRow) : [];
+  window.pcMobileAvwapRows=()=>isAvwapPhone()&&nativePhoneAccount() ? state.journal.filter(ownedMobileRow) : [];
   for(const [id,label] of scannerMarkets) {
     const option=new Option(id==='bnf' ? label : label+' · Test Et yalnız USDⓈ-M',id);
     option.disabled=id!=='bnf';
@@ -39933,16 +39977,17 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   }
   function avwap3xgStatus(message) {
     const phone=isPhoneUI(), running=phone ? Boolean(mobileAvwap) : avwap3xgRunning();
+    const pending=phone&&!!readNativeIntent('avwap');
     $('#scAvwap3xgStart').disabled = phone || running;
-    $('#scAvwap3xgMobileStart').disabled = !phone || running || mobileStarting;
+    $('#scAvwap3xgMobileStart').disabled = !phone || running || mobileStarting || mobileStopPending || pending;
     $('#scAvwap3xgStart').hidden = phone || running;
-    $('#scAvwap3xgMobileStart').hidden = !phone || running;
-    $('#scAvwap3xgStop').hidden = !running;
-    $('#scAvwap3xgStop').disabled = !running;
+    $('#scAvwap3xgMobileStart').hidden = !phone || running || pending;
+    $('#scAvwap3xgStop').hidden = !(running||pending);
+    $('#scAvwap3xgStop').disabled = !(running||pending)||mobileStopPending;
     $('#scAvwapMobileScan').hidden=!phone;
     $('#scAvwapMobileScan').disabled=!running || (phone && navigator.onLine===false);
     $('#scAvwapMobileHelp').hidden=!phone;
-    $('#scAvwap3xgStatus').textContent = message || (running ? (phone ? 'Bu telefonda çalışıyor · Test Et' : 'Çalışıyor') : 'Durdu');
+    $('#scAvwap3xgStatus').textContent = message || (running ? (phone ? 'Bu telefonda çalışıyor · Test Et' : 'Çalışıyor') : phone&&readNativeIntent('avwap')?'Bekliyor · telefon yeniden hazır olduğunda devam edecek.':'Durdu');
     refreshAvwapRadarWidgets();
     renderRuntimeStates();
   }
@@ -40017,56 +40062,89 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     avwap3xgStatus('Yeni botlar için varsayılanlar kaydedildi.');
   });
   let avwap3xgRunEpoch=0;
-  function stopMobileAvwap(message='Telefon taraması durdu. Açık test kayıtları korundu.') {
+  function releaseMobileAvwap(message='Telefon taraması duraklatıldı. Açık test kayıtları korundu.') {
     if (!mobileAvwap && !mobileStarting) return;
-    mobileAvwap=null; mobileStarting=false; ++avwap3xgRunEpoch;
+    if(mobileAvwap)mobileAvwap.active=false;
+    mobileAvwap=null; mobileStarting=false; ++avwap3xgRunEpoch; ++avwapConnectionEpoch;
     avwapRecovery.clear(); avwap3xgRankNotice.clear();
     mobileUnlock?.(); mobileUnlock=null;
     renderAvwap3xPerfPanel(); avwap3xgStatus(message);
     void syncAvwapRuntime(true);
   }
-  function startMobileAvwap(setup = null) {
-    if (setup instanceof Event) setup = null;
-    if (mobileAvwap || mobileStarting) return;
-    if (!accountWorkspace.signedWorkspace()) {
-      avwap3xgStatus('Önce Profil’den bulut hesabınıza giriş yapın ve çalışma alanını açın.'); return;
+  function stopMobileAvwap(message='Telefon taraması durdu. Açık test kayıtları korundu.') {
+    if(mobileStopPending)return;
+    const failed='Tarama durdu ancak kalıcı durdurma kaydedilemedi. Tarayıcı depolamasını kontrol edin.';
+    if(mobileAvwap){
+      const ok=clearNativeIntent('avwap',mobileAvwap.accountId);releaseMobileAvwap(ok?message:failed);return;
     }
-    const settings=avwap3xgConfig({...avwap3xgForm(),...(setup ? {exchange:setup.exchange} : {})});
-    if (settings.exchange!=='bnf') {
-      avwap3xgStatus('Telefonda Test Et için Binance USDⓈ-M seçin.'); return;
-    }
-    if (!avwap3xgFormValid()) return;
-    if (!navigator.locks || !phoneKey(true)) {
-      avwap3xgStatus('Bu tarayıcı güvenli tek sekme kilidini desteklemiyor.'); return;
-    }
-    if (document.hidden || navigator.onLine===false) {
-      avwap3xgStatus('Başlatmak için internet bağlantısı ve açık ekran gerekir.'); return;
-    }
-    const strategy=setup?.strategy || readAvwap3xStrategyDefaults(), epoch=++avwap3xgRunEpoch;
-    mobileStarting=true;
-    avwap3xgStatus('Telefon taraması başlatılıyor…');
-    void navigator.locks.request('pusula.avwap3xg.mobile', {ifAvailable:true}, async lock=>{
-      if (epoch!==avwap3xgRunEpoch) return;
+    const account=nativePhoneAccount(),owner=phoneKey();
+    if(!readNativeIntent('avwap',account,owner)){if(mobileStarting)releaseMobileAvwap(message);return;}
+    if(!navigator.locks){avwap3xgStatus('Bu tarayıcıda güvenli durdurma kilidi kullanılamıyor.');return;}
+    // The other tab may actually own this run; only its lock holder can change the durable intent.
+    if(mobileStarting)releaseMobileAvwap();
+    mobileStopPending=true;
+    void navigator.locks.request('pusula.avwap3xg.mobile',{ifAvailable:true},lock=>{
+      if(account!==nativePhoneAccount()||owner!==phoneKey())return;
+      if(!lock){avwap3xgStatus('Diğer sekme çalışıyor. Durdurmak için o sekmeyi kullanın.');return;}
+      avwap3xgStatus(clearNativeIntent('avwap',account,owner)?message:failed);
+    }).catch(()=>avwap3xgStatus('Bekleyen telefon taraması durdurulamadı.')).finally(()=>{
+      mobileStopPending=false;avwap3xgStatus($('#scAvwap3xgStatus').textContent);
+    });
+  }
+  function acquireMobileAvwap(run,resume=false) {
+    if(mobileAvwap||mobileStarting||mobileStopPending||!nativePhoneOnline()||run.accountId!==nativePhoneAccount())return;
+    const account=run.accountId,owner=phoneKey(),epoch=++avwap3xgRunEpoch;
+    mobileStarting=true;avwap3xgStatus('Telefon taraması başlatılıyor…');
+    void navigator.locks.request('pusula.avwap3xg.mobile',{ifAvailable:true},async lock=>{
+      if(epoch!==avwap3xgRunEpoch)return;
       mobileStarting=false;
-      if (!lock) { avwap3xgStatus('Bu telefonda başka bir sekme botu çalıştırıyor.'); return; }
-      if (document.hidden || navigator.onLine===false || !accountWorkspace.signedWorkspace()) {
-        avwap3xgStatus('Başlatmak için çalışma alanı ve açık ekran gerekir.'); return;
+      if(!lock){avwap3xgStatus('Bu telefonda başka bir sekme botu çalıştırıyor.');return;}
+      if(!nativePhoneOnline()||account!==nativePhoneAccount()||owner!==phoneKey())return;
+      if(resume){
+        const saved=readNativeIntent('avwap',account,owner);
+        if(!saved)return;
+        run={...saved.run,entryAfter:Date.now()};
+      }else if(!saveNativeIntent('avwap',run)){
+        avwap3xgStatus('Telefon taraması kaydedilemedi; bot başlatılmadı.');return;
       }
-      mobileAvwap={id:'ral_avwap3xg_mobile_'+phoneKey(),name:'AVWAP-3XG · Telefon',desc:'Telefon · Test Et',
-        bot:'AVWAP-3X',botLabel:'AVWAP-3XG',quote:'USDT',exchange:'bnf',tf:avwapSetupTf(settings.frames),
-        active:true,openEnded:true,createdAt:Date.now(),mobileSettings:settings,listId:settings.listId,avwap3xCfg:strategy,
-        hits:[],triggeredCount:0,notify:{...(radarAlarms.find(a=>a.bot==='AVWAP-3X')?.notify||defaultAlarmNotification()),hook:false,hookUrl:''}};
+      mobileAvwap={...run,active:true,hits:[],triggeredCount:0};
+      // A reopened process has missed quotes. Resolve every still-open own position
+      // at the first valid live book, before partial/line logic or a new entry.
+      if(resume)for(const row of ownedAvwapPositions())avwapRecovery.gap(row,Date.now());
       const held=new Promise(resolve=>{mobileUnlock=resolve;});
-      avwap3xgStatus();
-      revealBotTrades('AVWAP-3X');
-      void evaluateRadarAlarm(mobileAvwap);
-      void syncAvwapRuntime(true);
+      avwap3xgStatus();revealBotTrades('AVWAP-3X');
+      if(resume)void window.pcPollAiSimLivePrices?.(true);
+      void evaluateRadarAlarm(mobileAvwap);void syncAvwapRuntime(true);
       await held;
     }).catch(()=>{
-      if (epoch!==avwap3xgRunEpoch) return;
-      mobileStarting=false;
-      avwap3xgStatus('Telefon taraması başlatılamadı.');
+      if(epoch!==avwap3xgRunEpoch)return;
+      mobileStarting=false;avwap3xgStatus('Telefon taraması başlatılamadı.');
     });
+  }
+  function resumeMobileAvwap(){
+    if(mobileAvwap&&mobileAvwap.accountId!==nativePhoneAccount())releaseMobileAvwap();
+    if(mobileAvwap||mobileStarting||mobileStopPending)return;
+    const saved=readNativeIntent('avwap');if(saved){if(nativePhoneOnline())acquireMobileAvwap(saved.run,true);else avwap3xgStatus();}
+  }
+  function startMobileAvwap(setup = null) {
+    if(setup instanceof Event)setup=null;
+    if(mobileAvwap||mobileStarting||mobileStopPending)return;
+    if(!nativePhoneAccount()){
+      avwap3xgStatus('Önce Profil’den bulut hesabınıza giriş yapın ve çalışma alanını açın.');return;
+    }
+    const settings=avwap3xgConfig({...avwap3xgForm(),...(setup?{exchange:setup.exchange}:{})});
+    if(settings.exchange!=='bnf'){
+      avwap3xgStatus('Telefonda Test Et için Binance USDⓈ-M seçin.');return;
+    }
+    if(!avwap3xgFormValid())return;
+    const owner=phoneKey(true),accountId=nativePhoneAccount();
+    if(!navigator.locks||!owner){avwap3xgStatus('Bu tarayıcı güvenli tek sekme kilidini desteklemiyor.');return;}
+    if(!nativePhoneOnline()){avwap3xgStatus('Başlatmak için internet bağlantısı ve açık ekran gerekir.');return;}
+    if(readNativeIntent('avwap',accountId,owner)){resumeMobileAvwap();return;}
+    const strategy=setup?.strategy||readAvwap3xStrategyDefaults();
+    acquireMobileAvwap({id:'ral_avwap3xg_mobile_'+owner,accountId,name:'AVWAP-3XG · Telefon',desc:'Telefon · Test Et',
+      bot:'AVWAP-3X',botLabel:'AVWAP-3XG',quote:'USDT',exchange:'bnf',tf:avwapSetupTf(settings.frames),active:true,openEnded:true,createdAt:Date.now(),mobileSettings:settings,listId:settings.listId,avwap3xCfg:strategy,
+      notify:{...(radarAlarms.find(a=>a.bot==='AVWAP-3X')?.notify||defaultAlarmNotification()),hook:false,hookUrl:''}});
   }
   function startAvwap3xg() {
     if (isPhoneUI()) return;
@@ -40119,26 +40197,30 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     selectJournalView('backtest'); setDockPanel('journal',true);
   });
   document.addEventListener('visibilitychange',()=>{
-    if (document.hidden) stopMobileAvwap('Ekran kapandığı için tarama durdu. Devam etmek için Mobilden Başlat’a dokunun.');
+    if(document.hidden)releaseMobileAvwap('Ekran kapalı: tarama duraklatıldı; tekrar açılınca devam edecek.');
+    else resumeMobileAvwap();
   });
-  window.addEventListener('pagehide',()=>stopMobileAvwap());
+  window.addEventListener('pagehide',()=>releaseMobileAvwap());
+  window.addEventListener('pageshow',resumeMobileAvwap);
+  window.addEventListener('pusula-paper-account-ready',resumeMobileAvwap);
   function ownedAvwapPositions() {
     return (state.journal||[]).filter(row=>ownsSimRow(row) && row.botTag==='AVWAP-3X' && row.status==='open');
   }
   window.addEventListener('offline',()=>{
-    ++avwapConnectionEpoch; ++avwap3xgRunEpoch;
+    ++avwapConnectionEpoch; ++avwap3xgRunEpoch;if(mobileStarting&&!mobileAvwap)mobileStarting=false;
     const now=Date.now();
     for (const row of ownedAvwapPositions()) avwapRecovery.gap(row,now);
     if (mobileAvwap) avwap3xgStatus('Bağlantı kesildi. Geri geldiğinde önce açık işlemlerin fiyatı kontrol edilecek.');
   });
   window.addEventListener('online',()=>{
+    resumeMobileAvwap();
     if (mobileAvwap) avwap3xgStatus(ownedAvwapPositions().length ? 'Bağlantı geldi. İlk geçerli alış/satış fiyatı bekleniyor.' : undefined);
     void window.pcPollAiSimLivePrices?.(true);
   });
   window.addEventListener('pusula-cloud-radar-reset',()=>{
     if (!accountWorkspace.signedWorkspace()) {
       ++runtimeGeneration; lastRuntimePhase=null; runtimeStates={};
-      stopMobileAvwap(); renderRuntimeStates();
+      releaseMobileAvwap(); renderRuntimeStates();
     }
   });
   setInterval(()=>{void syncAvwapRuntime();},12000);
@@ -41402,6 +41484,7 @@ export default {
     if (avwap3x && (!PusulaAvwap3xSim.isUsdtPerpetual(sym) || bookQuote?.venue !== 'usd-m' ||
         !entryQuality.ok)) return null;
     const mobile=radarAl===mobileAvwap && mobileCanRun();
+    if(mobile&&Number.isFinite(radarAl.entryAfter)&&(!Number.isFinite(hit.avwapSignalCloseAt)||hit.avwapSignalCloseAt<radarAl.entryAfter))return null;
     const ledger=mobile ? state.journal.filter(ownedMobileRow) : state.journal.filter(row=>row?.source!=='ai_sim_mobile');
     const risk = avwap3x ? PusulaAvwap3xSim.size(ledger, state.journalSize, sideStr, mobile ? radarAl.mobileSettings : (radarAl.botSetupRisk || state.avwap3xgRisk)) : null;
     if (avwap3x && !risk) return null;
@@ -41957,7 +42040,7 @@ export default {
         const weekEnd=Math.floor((now+3*86400000)/604800000)*604800000-3*86400000;
         if(old.weekly?.boundary!==weekEnd&&alive())try{const f=eightFrame('1H'),v=await loadMarketSeriesCached(market,f,4,true),i=latestConfirmedBarIndex(v?.bars||[],f,now),b=v?.bars?.[i];if(b&&pineBarCloseTime(b,f)===weekEnd)old.weekly={boundary:weekEnd,open:b.o,close:b.c,high:b.h,low:b.l,direction:Math.sign(b.c-b.o)};}catch(_){}
         avwapMultiWatch.set(key,old);
-        const fresh=(k,x)=>x?.eval&&x.boundary>=al.createdAt&&Date.now()>=x.boundary&&Date.now()-x.boundary<Math.min(15*60000,eightFrame(k).ms);
+        const fresh=(k,x)=>x?.eval&&x.boundary>=Math.max(al.createdAt,al.entryAfter||0)&&Date.now()>=x.boundary&&Date.now()-x.boundary<Math.min(15*60000,eightFrame(k).ms);
         const eligibleFrames=avwapEightKeys.filter(k=>fresh(k,old[k])&&(old[k].long!==old[k].short)).sort((a,b)=>{
           const quality=k=>{const x=old[k];return PusulaAvwap3xSim.proximity(x.price,x.long?x.lo:x.hi)?.score??0;};
           return quality(b)-quality(a)||eightFrame(b).ms-eightFrame(a).ms;
@@ -42659,7 +42742,7 @@ export default {
     }
   }
   // Bu sayaç yalnızca zamanı kontrol eder; fiyat isteği vadesi gelen taramada yapılır.
-  setInterval(()=>{finishDrainingBots();scanAvwapWhenDue();tickMobileCzf();}, 5000);
+  setInterval(()=>{finishDrainingBots();resumeMobileAvwap();scanAvwapWhenDue();tickMobileCzf();}, 5000);
   accountWorkspace.installBots(()=>radarAlarms.map(al => al?.bot === 'AVWAP-3X'
     ? {...al, tf:avwapSetupTf(al.botSetupRisk?.frames), active:avwap3xgAllowed() && al.active, bot:'AVWAP-3XG', name:PusulaAvwap3xSim.label(al.name)}
     : al),collectAvwapPriceWatch,scanIsOpen);
@@ -42924,20 +43007,20 @@ export default {
   // CZF MTF uses the same closed 4h/12h frames as its backtest. Prices below
   // are public USDⓈ-M quotes for paper fills; no private/order endpoint is used.
   const czfPhoneKey='CZF MTF';
-  let mobileCzf=null,mobileCzfUnlock=null,mobileCzfBusy=false,mobileCzfStarting=false;
+  let mobileCzf=null,mobileCzfUnlock=null,mobileCzfBusy=false,mobileCzfStarting=false,mobileCzfStopPending=false,mobileCzfEpoch=0;
   // Include only local, still-active runs. Reading this list does not query a device or start a scanner.
   window.__pcNativeWatchActiveIds=key=>{
     if(!['avwap','czf','czf-multi'].includes(key))return [];
     const label=key==='avwap'?'AVWAP-3X':'CZF MTF',local=key==='avwap'?mobileAvwap:mobileCzf,now=Date.now();
     return [...new Set([...radarAlarms,local].filter(a=>a?.bot===label&&a.id!=null&&a.active&&!a.expired&&!a.botDraining&&(a.openEnded||!a.expiresAt||a.expiresAt>now)).map(a=>String(a.id)))];
   };
-  const czfPhoneAccount=()=>accountWorkspace.signedWorkspace() ? accountProfile?.id||'' : '';
-  const czfPhoneReady=()=>isPhoneUI() && Boolean(czfPhoneAccount()) && Boolean(navigator.locks);
-  const czfPhoneOnline=()=>czfPhoneReady() && !document.hidden && navigator.onLine!==false;
+  const czfPhoneAccount=nativePhoneAccount;
+  const czfPhoneReady=nativePhoneReady;
+  const czfPhoneOnline=nativePhoneOnline;
   const ownedMobileCzfRow=r=>r?.source==='ai_sim_mobile' && r.botTag===czfPhoneKey &&
     Boolean(phoneKey()) && r.mobileOwner===phoneKey();
   const mobileCzfOpen=()=>state.journal.filter(r=>ownedMobileCzfRow(r)&&r.status==='open'&&radarUsdMRow(r));
-  window.pcMobileCzfRows=()=>isPhoneUI()?state.journal.filter(ownedMobileCzfRow):[];
+  window.pcMobileCzfRows=()=>isPhoneUI()&&czfPhoneAccount()?state.journal.filter(ownedMobileCzfRow):[];
   const mobileCzfValid=al=>al===mobileCzf && al?.active && al.accountId===czfPhoneAccount() && czfPhoneOnline();
   const mobileCzfPrefsKey=()=>czfPhoneAccount()?'pusula.czfmtf.mobile.prefs.v1:'+czfPhoneAccount():'';
   function readMobileCzfPrefs(){
@@ -42960,7 +43043,7 @@ export default {
   }
   function releaseMobileCzf(){
     if(mobileCzf)mobileCzf.active=false;
-    mobileCzf=null;
+    mobileCzf=null;mobileCzfStarting=false;++mobileCzfEpoch;
     mobileCzfUnlock?.();mobileCzfUnlock=null;
   }
   function makeMobileCzf(row,owner,accountId){
@@ -42969,7 +43052,7 @@ export default {
       exchange:'bnf',listId:rules.list,tf:rules.timeMode==='all'?'':rules.timeMode||rules.chart+'h',active:true,openEnded:true,createdAt:Date.now(),botSetupStrategy:rules};
   }
   function startMobileCzf(row){
-    if(!czfPhoneOnline()||mobileCzf||mobileCzfStarting||mobileCzfBusy||
+    if(!czfPhoneOnline()||mobileCzf||mobileCzfStarting||mobileCzfBusy||mobileCzfStopPending||
       !row.querySelector('.radar-czf-pair')?.reportValidity()||
       !row.querySelector('.radar-czf-position-limit')?.reportValidity())return;
     const config=readCzfMtfRules(row),wanted=config.indicator;
@@ -42983,30 +43066,68 @@ export default {
     }
     const owner=phoneKey(true),accountId=czfPhoneAccount();
     if(!owner){mobileCzfStatus('Bu telefonda güvenli cihaz kaydı oluşturulamadı.');return;}
+    if(readNativeIntent('czf',accountId,owner)){resumeMobileCzf();return;}
+    acquireMobileCzf(makeMobileCzf(row,owner,accountId),row);
+  }
+  function acquireMobileCzf(run,row=null){
+    if(!czfPhoneOnline()||mobileCzf||mobileCzfStarting||mobileCzfBusy||mobileCzfStopPending||run.accountId!==czfPhoneAccount())return;
+    const accountId=run.accountId,owner=phoneKey(),epoch=++mobileCzfEpoch,resume=!row;
     mobileCzfStarting=true;mobileCzfStatus('Telefon taraması başlatılıyor…');
     void navigator.locks.request('pusula.czfmtf.mobile',{ifAvailable:true},async lock=>{
+      if(epoch!==mobileCzfEpoch)return;
       mobileCzfStarting=false;
       if(!lock){mobileCzfStatus('Bu telefonda başka bir sekme CZF MTF’yi yönetiyor.');return;}
-      if(!czfPhoneOnline()||accountId!==czfPhoneAccount()){mobileCzfStatus('Başlatmak için ekran ve bağlantı açık olmalı.');return;}
-      if(!saveMobileCzfPrefs(row)){mobileCzfStatus('Telefon ayarları kaydedilemedi.');return;}
-      mobileCzf=makeMobileCzf(row,owner,accountId);
+      if(!czfPhoneOnline()||accountId!==czfPhoneAccount()||owner!==phoneKey())return;
+      if(resume){
+        const saved=readNativeIntent('czf',accountId,owner);if(!saved)return;
+        if(saved.phase==='draining'&&!mobileCzfOpen().length){clearNativeIntent('czf',accountId,owner);mobileCzfStatus('Bu telefonda durdu; işlem geçmişi korundu.');return;}
+        run={...saved.run,botDraining:saved.phase==='draining',entryAfter:Date.now()};
+      }else if(!saveMobileCzfPrefs(row)||!saveNativeIntent('czf',run)){
+        mobileCzfStatus('Telefon ayarları kaydedilemedi; bot başlatılmadı.');return;
+      }
+      mobileCzf={...run,active:true};
       const held=new Promise(resolve=>{mobileCzfUnlock=resolve;});
       mobileCzfStatus();void evaluateRadarAlarm(mobileCzf);
       await held;
-    }).catch(()=>{mobileCzfStarting=false;mobileCzfStatus('Telefon taraması başlatılamadı.');});
+    }).catch(()=>{if(epoch!==mobileCzfEpoch)return;mobileCzfStarting=false;mobileCzfStatus('Telefon taraması başlatılamadı.');});
+  }
+  function resumeMobileCzf(){
+    if(mobileCzf&&mobileCzf.accountId!==czfPhoneAccount())releaseMobileCzf();
+    if(!czfPhoneOnline()||mobileCzf||mobileCzfStarting||mobileCzfBusy||mobileCzfStopPending)return;
+    const saved=readNativeIntent('czf');if(saved)acquireMobileCzf(saved.run);
   }
   function stopMobileCzf(){
-    if(!mobileCzf||mobileCzfBusy)return;
-    if(mobileCzfOpen().length){mobileCzf.botDraining=true;mobileCzfStatus('Yeni girişler durdu; açık telefon işlemleri izleniyor.');}
-    else{releaseMobileCzf();mobileCzfStatus('Bu telefonda durdu.');}
+    if(mobileCzfBusy||mobileCzfStopPending)return;
+    const stop=run=>{
+      if(mobileCzfOpen().length){
+        if(!saveNativeIntent('czf',run,'draining')){clearNativeIntent('czf',run.accountId);run.botDraining=true;mobileCzfStatus('Yeni girişler durdu ancak kalıcı izleme kaydedilemedi.');return;}
+        run.botDraining=true;mobileCzfStatus('Yeni girişler durdu; açık telefon işlemleri izleniyor.');
+      }else{
+        const ok=clearNativeIntent('czf',run.accountId);if(mobileCzf===run)releaseMobileCzf();mobileCzfStatus(ok?'Bu telefonda durdu.':'Durdu ancak kalıcı durdurma kaydedilemedi.');
+      }
+    };
+    if(mobileCzf){stop(mobileCzf);return;}
+    const account=czfPhoneAccount(),owner=phoneKey(),saved=readNativeIntent('czf',account,owner);
+    if(!saved||saved.phase!=='active')return;
+    if(!navigator.locks){mobileCzfStatus('Bu tarayıcıda güvenli durdurma kilidi kullanılamıyor.');return;}
+    if(mobileCzfStarting)releaseMobileCzf();
+    mobileCzfStopPending=true;syncDesktopBotRows();
+    void navigator.locks.request('pusula.czfmtf.mobile',{ifAvailable:true},lock=>{
+      if(account!==czfPhoneAccount()||owner!==phoneKey())return;
+      if(!lock){mobileCzfStatus('Diğer sekme CZF MTF’yi yönetiyor. Durdurmak için o sekmeyi kullanın.');return;}
+      const current=readNativeIntent('czf',account,owner);if(current?.phase==='active')stop(current.run);
+    }).catch(()=>mobileCzfStatus('Bekleyen telefon taraması durdurulamadı.')).finally(()=>{
+      mobileCzfStopPending=false;syncDesktopBotRows();
+    });
   }
   async function clearMobileCzf(row){
-    if(!czfPhoneOnline()||mobileCzfStarting||mobileCzfBusy||!mobileCzfOpen().length)return;
+    if(!czfPhoneOnline()||mobileCzfStarting||mobileCzfBusy||mobileCzfStopPending||!mobileCzfOpen().length)return;
     if(!confirm('Sadece bu telefonun açık CZF MTF Test Et işlemleri güncel vadeli fiyatla kapatılacak. Diğer cihazlar ve geçmiş kayıtlar değişmeyecek. Devam edilsin mi?'))return;
     const accountId=czfPhoneAccount(),owner=phoneKey(),al=mobileCzf;
     mobileCzfBusy=true;
-    const run=async active=>{
+    const run=async(active,persist=!!al)=>{
       if(!owner||!czfPhoneOnline()||accountId!==czfPhoneAccount())return;
+      if(persist&&!saveNativeIntent('czf',active,'draining')){clearNativeIntent('czf',active.accountId);active.botDraining=true;mobileCzfStatus('Yeni girişler durdu ancak kalıcı izleme kaydedilemedi.');return;}
       active.botDraining=true;
       const rows=mobileCzfOpen(),symbols=rows.map(r=>PusulaAvwap3xSim.key(r.sym));
       const book=await PusulaAvwap3xSim.readQuotes(symbols,avwap3xgBookJson,Date.now,{entryScan:true});
@@ -43021,22 +43142,23 @@ export default {
       if(al)await run(al);
       else await navigator.locks.request('pusula.czfmtf.mobile',{ifAvailable:true},async lock=>{
         if(!lock){mobileCzfStatus('CZF MTF’yi yöneten diğer telefon sekmesini kapat.');return;}
-        const temp=makeMobileCzf(row,owner,accountId);
+        const saved=readNativeIntent('czf',accountId,owner);
+        const temp=saved?{...saved.run,active:true,botDraining:true}:makeMobileCzf(row,owner,accountId);
         mobileCzf=temp;
-        try{await run(temp);}finally{releaseMobileCzf();}
+        try{await run(temp,!!saved);}finally{if(saved&&!mobileCzfOpen().length)clearNativeIntent('czf',accountId,owner);releaseMobileCzf();}
       });
     }catch(_){mobileCzfStatus('Güncel vadeli fiyat alınamadı; kayıtlar korundu.');}
     finally{
       mobileCzfBusy=false;
-      if(mobileCzf&&!mobileCzfOpen().length)releaseMobileCzf();
+      if(mobileCzf&&!mobileCzfOpen().length){clearNativeIntent('czf',mobileCzf.accountId);releaseMobileCzf();}
       syncDesktopBotRows();
     }
   }
   function tickMobileCzf(){
-    if(!mobileCzf)return;
+    if(!mobileCzf){resumeMobileCzf();return;}
     if(mobileCzf.accountId!==czfPhoneAccount()){releaseMobileCzf();return;}
     if(mobileCzf.botDraining&&!mobileCzfBusy&&!mobileCzfOpen().length){
-      releaseMobileCzf();mobileCzfStatus('Bu telefonda durdu; işlem geçmişi korundu.');return;
+      clearNativeIntent('czf',mobileCzf.accountId);releaseMobileCzf();mobileCzfStatus('Bu telefonda durdu; işlem geçmişi korundu.');return;
     }
     if(czfPhoneOnline())void evaluateRadarAlarm(mobileCzf);
   }
@@ -43228,7 +43350,7 @@ export default {
     }
     // Run at the selected UTC chart candle close (Türkiye = UTC+3). Never rescan the market within the same candle.
     const canEnter=()=>!manageOnly && !al.botDraining && !al.expired && Number.isFinite(al.createdAt) &&
-      event>=al.createdAt && Date.now()-event<Math.min(step,15*60000+1) && (al.openEnded || !al.expiresAt || Date.now()<al.expiresAt);
+      event>=Math.max(al.createdAt,al.entryAfter||0) && Date.now()-event<Math.min(step,15*60000+1) && (al.openEnded || !al.expiresAt || Date.now()<al.expiresAt);
     const manage=open.filter(r=>r.entryAt<event);
     if(now-event<10000)return;
     const previous=czfMtfCycle.get(cycleKey),sameSetup=previous?.setupAt===al.createdAt,initialObserve=!!frameOverride&&!sameSetup;
@@ -43583,10 +43705,14 @@ export default {
       const count=mobile?mobileCzfOpen().length:desktopBotOpen(key).length;
       const draining=alarms.some(a=>a.botDraining) && count>0;
       const running=active && !draining;
-      const busy=mobile?mobileCzfBusy||mobileCzfStarting:botFlattening.has(key);
+      const busy=mobile?mobileCzfBusy||mobileCzfStarting||mobileCzfStopPending:botFlattening.has(key);
+      const savedPhoneIntent=isPhoneUI()&&readNativeIntent(key==='AVWAP-3X'?'avwap':'czf');
+      const avwapPhoneStop=key==='AVWAP-3X'&&nativePhoneReady()&&!!(mobileAvwap||savedPhoneIntent);
+      row.dataset.phoneCanStop=String(avwapPhoneStop);
       row.dataset.readonly=String(!desktop&&!mobile);
       row.querySelector('.radar-bot-kur').disabled=(!desktop&&!mobile) || busy || running || draining || (mobile&&!czfPhoneOnline());
-      row.querySelector('.radar-bot-stop').disabled=(!desktop&&!mobile) || busy || !running;
+      // A saved active CZF phone intent can be stopped even before a foreground lock is reacquired.
+      row.querySelector('.radar-bot-stop').disabled=avwapPhoneStop?mobileStopPending:(!desktop&&!mobile) || (mobile?mobileCzfBusy||mobileCzfStopPending:busy) || !(running||(mobile&&savedPhoneIntent?.phase==='active'));
       row.querySelector('.radar-bot-clear').disabled=mobile ? busy||!count||!czfPhoneOnline() : !desktop||busy||(!count&&(!alarms.length||running));
       row.querySelector('.radar-bot-reset').disabled=!desktop&&!mobile;
       if(key!=='CZF MTF')row.querySelector('.radar-bot-notify').disabled=!desktop;
@@ -43599,7 +43725,9 @@ export default {
       const status=row.querySelector('.radar-bot-state');
       status.dataset.phase=busy || draining?'draining':running?'active':'idle';
       const remotePhases=key==='AVWAP-3X'&&!desktop?[runtimeStates.desktop?.phase,runtimeStates.mobile?.phase]:[];
-      const summaryPhase=busy||draining?'draining':running||remotePhases.some(p=>p==='running'||p==='scanning')?'active':!desktop&&!mobile&&!remotePhases.includes('stopped')?'unknown':'idle';
+      const ownsPhoneRun=key==='AVWAP-3X'?mobileCanRun():mobileCzfValid(mobileCzf);
+      const awaitingPhoneRun=!!savedPhoneIntent&&!ownsPhoneRun;
+      const summaryPhase=awaitingPhoneRun?'waiting':busy||draining?'draining':running||ownsPhoneRun||remotePhases.some(p=>p==='running'||p==='scanning')?'active':!desktop&&!mobile&&!remotePhases.includes('stopped')?'unknown':'idle';
       row.dataset.pcSummaryPhase=summaryPhase;
       window.pcRadarSummary?.setPhase(key==='AVWAP-3X'?'avwap':'czf',summaryPhase);
       if(key==='CZF MTF'){
@@ -43636,7 +43764,7 @@ export default {
         if(message&&message.textContent!==label)message.textContent=label;
       }
       const remote=!desktop && key==='AVWAP-3X' ? phaseNames[runtimeStates.desktop?.phase] : '';
-      status.textContent=key==='CZF MTF'?(mobile&&mobileCzf&&!czfPhoneOnline()?'Bu telefon: tarama duraklatıldı.':botNotices.get(key)||
+      status.textContent=awaitingPhoneRun?(botNotices.get(key)||'Bekliyor · telefon taraması yeniden hazır olduğunda devam edecek.'):key==='CZF MTF'?(mobile&&mobileCzf&&!czfPhoneOnline()?'Bu telefon: tarama duraklatıldı.':botNotices.get(key)||
         (mobile?(running?'Bu telefonda · Test Et':draining?'Bu telefon: açık işlemler izleniyor.':'Bu telefon · Test Et durdu'):!desktop?'Telefon yönetimi için bulut çalışma alanını açın.':'')):!desktop?(remote ? 'Bilgisayar: '+remote : 'Bilgisayardan yönetilir'):busy?'Anlık fiyatlar alınıyor…':
         botNotices.get(key) || (draining?'Yeni giriş kapalı · açık işlemler izleniyor':running?'Çalışıyor':'Durdu');
     }
@@ -43644,12 +43772,14 @@ export default {
 
   window.pcSyncDesktopBotRows=syncDesktopBotRows;
   document.addEventListener('visibilitychange',()=>{
-    if(!mobileCzf)return;
+    if(document.hidden){if(mobileCzf||mobileCzfStarting)releaseMobileCzf();}
+    else tickMobileCzf();
     syncDesktopBotRows();
-    if(!document.hidden)tickMobileCzf();
   });
-  for(const event of ['online','offline','pusula-cloud-test-journal'])
-    window.addEventListener(event,()=>{if(mobileCzf){tickMobileCzf();syncDesktopBotRows();}});
+  window.addEventListener('pagehide',()=>{if(mobileCzf||mobileCzfStarting)releaseMobileCzf();});
+  window.addEventListener('pusula-cloud-radar-reset',()=>{if(mobileCzf&&mobileCzf.accountId!==czfPhoneAccount())releaseMobileCzf();});
+  for(const event of ['pageshow','online','offline','pusula-cloud-test-journal','pusula-paper-account-ready'])
+    window.addEventListener(event,()=>{tickMobileCzf();syncDesktopBotRows();});
 
 
   function startDesktopBotFromRow(row) {
@@ -44080,6 +44210,7 @@ export default {
       section.querySelector('.radar-bot-kur').addEventListener('click',()=>czfMtf&&isPhoneUI()?startMobileCzf(section):startDesktopBotFromRow(section));
       section.querySelector('.radar-bot-stop').addEventListener('click',()=>{
         if(czfMtf&&isPhoneUI()){stopMobileCzf();return;}
+        if(key==='AVWAP-3X'&&isPhoneUI()){if(nativePhoneReady())stopMobileAvwap();return;}
         if(isPhoneUI() || accountWorkspace.viewer())return;
         botNotices.delete(key);
         if (!setDesktopBotDrain(key)) {botNotices.set(key,'Bot durdurulamadı.');syncDesktopBotRows();return;}
@@ -48010,6 +48141,7 @@ let lastAutoFingerprint = null, autoStorageError = false;
 let chartWasVisible = document.visibilityState==='visible';
 
 function renderPresetAutosave() {
+  accountWorkspace.renderLiveSave?.();
   const saved=readChartAutosave();
   presetAutoToggle.checked=saved.enabled===true;
   presetAutoLoad.disabled=!saved.snapshot;
@@ -54993,8 +55125,8 @@ document.addEventListener('DOMContentLoaded', () => {
 </script>
 
 <script src="alfa-pa-v2/legacy-journal.js?v=202612251259"></script>
-<script src="bot-runtime-state.js?v=20261225safari1"></script>
-<script src="radar-bot-summary.js?v=20261225single1"></script>
+<script src="bot-runtime-state.js?v=202612251532"></script>
+<script src="radar-bot-summary.js?v=202612251532"></script>
 <script src="sniper-model.js?v=202612251259"></script>
 <script src="star-model.js?v=202612251259"></script>
 <script src="session-ifvg.js?v=20261225ifvg1"></script>
@@ -55009,16 +55141,16 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="ict-portfolio.js?v=202612251259"></script>
 <script src="research-journal.js?v=20261225scope2"></script>
 <script src="bot-scope.js?v=202612251259"></script>
-<script src="ict-panel.js?v=20261225safari1"></script>
-<script src="hybrid-bot/panel.js?v=20261225safari1"></script>
-<script src="sniper-panel.js?v=20261225safari1"></script>
-<script src="star-panel.js?v=20261225safari1"></script>
-<script src="bakome-panel.js?v=20261225safari1"></script>
-<script src="darula-panel.js?v=20261225safari1"></script>
-<script src="apex-panel.js?v=20261225safari1" defer></script>
-<script src="fractal-panel.js?v=20261225safari1" defer></script>
+<script src="ict-panel.js?v=202612251532"></script>
+<script src="hybrid-bot/panel.js?v=202612251532"></script>
+<script src="sniper-panel.js?v=202612251532"></script>
+<script src="star-panel.js?v=202612251532"></script>
+<script src="bakome-panel.js?v=202612251532"></script>
+<script src="darula-panel.js?v=202612251532"></script>
+<script src="apex-panel.js?v=202612251532" defer></script>
+<script src="fractal-panel.js?v=202612251532" defer></script>
 <script src="ict-senior/manifest.js?v=20261225senior1" defer></script>
-<script src="ict-senior/panel.js?v=20261225safari1" defer></script>
+<script src="ict-senior/panel.js?v=202612251532" defer></script>
 <script src="us-stock-summary.js?v=20261225us1"></script>
 <script src="watch-macro-quotes.js?v=20261225macro1"></script>
 <script src="market-pulse/orderflow-context.js?v=20261225pulse2"></script>
@@ -55029,7 +55161,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="bot-chart-tools.js?v=20261225safari1"></script>
 <script src="alfa-pa-v2/paper-session.js?v=202612251259" defer></script>
 <script src="alfa-pa-v2/research.js?v=20261225pa2" defer></script>
-<script src="alfa-pa-v2/panel.js?v=20261225safari1" defer></script>
+<script src="alfa-pa-v2/panel.js?v=202612251532" defer></script>
 
 <script id="pcChartGroupCollector">
 (()=>{

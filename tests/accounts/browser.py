@@ -44,7 +44,7 @@ def authenticate(page, handle, password, register=False):
         || localStorage.getItem('pusulachart_accounts_v1')""")
 
 
-def instrument_chart(page, alarm_fixture=False, mtf_fixture=False, radar_visual_fixture=False):
+def instrument_chart(page, alarm_fixture=False, mtf_fixture=False, radar_visual_fixture=False, native_intent_fixture=False):
     source = (Path(__file__).resolve().parents[2] / "index.html").read_text()
     marker = "accountWorkspace.canApplyAutomatically(()=>"
     index = source.index(marker)
@@ -57,7 +57,8 @@ def instrument_chart(page, alarm_fixture=False, mtf_fixture=False, radar_visual_
       },
       binanceEntry,regSym,renderWatchlist,loadMarketSeries,resolveSym,openTvAlarmModal,
       writeChartPreset,chartPresetKey,capturePreset,readChartPresets,CHART_STATE_STORAGE,
-      archiveBacktest,sealBacktestReport,readBacktestArchive,backtestReportFormat,backtestEngineVersion,setDockPanel,sharedDashboardRows,activeTimeframe:()=>curTf.k};
+      archiveBacktest,sealBacktestReport,readBacktestArchive,backtestReportFormat,backtestEngineVersion,setDockPanel,sharedDashboardRows,activeTimeframe:()=>curTf.k,
+      pickSym,setTimeframe,applyTheme,applyDrawings,drawingsOf,readLayoutStore};
 """
     if mtf_fixture:
         helpers += "window.mtfTest={state,pineChartResults,openIndicatorSettings,indicatorSessionActive:()=>!!indicatorSession,openTvAlarmModal};"
@@ -79,6 +80,23 @@ accountWorkspace.setLiveAdapter({""",1)
         marker = "  function reflectBotRadar(row,alarms) {"
         assert html.count(marker) == 1
         html = html.replace(marker, visual + "\n" + marker)
+    if native_intent_fixture:
+        marker = "  window.pcSyncDesktopBotRows=syncDesktopBotRows;"
+        assert html.count(marker)==1
+        html=html.replace(marker,marker+"""window.__nativeAccount='native-resume-fixture';
+        accountWorkspace.paperOwner=()=>window.__nativeAccount||null;
+        accountWorkspace.signedWorkspace=()=>!!window.__nativeAccount&&window.__nativeWorkspaceReady!==false;
+        accountWorkspace.viewer=()=>accountWorkspace.signedWorkspace()&&isPhoneUI();
+        window.nativeIntentTest={
+          auth(id){window.__nativeAccount=id;window.dispatchEvent(new Event('pusula-paper-account-ready'));},
+          workspace(ready){window.__nativeWorkspaceReady=ready;window.dispatchEvent(new Event('pusula-paper-account-ready'));},
+          snap(){const snap=r=>r?{id:r.id,createdAt:r.createdAt,entryAfter:r.entryAfter||null,draining:!!r.botDraining,
+             account:r.accountId,settings:r.mobileSettings||r.botSetupStrategy,strategy:r.avwap3xCfg||null}:null;
+            return {avwap:snap(mobileAvwap),czf:snap(mobileCzf),owner:phoneKey()};},
+          stored(){return ['avwap','czf'].map(kind=>readNativeIntent(kind)?.phase||null);},
+          visibility(hidden){window.__nativeHidden=hidden;document.dispatchEvent(new Event('visibilitychange'));},
+          pick(){return nativePhoneAccount();}
+        };""")
     if alarm_fixture:
         marker = "  // Two-Stage Parallel Scanner"
         assert html.count(marker) == 1
@@ -1244,6 +1262,107 @@ def mobile_journal_shortcut(browser, devices):
     print('PASS mobile Göstergeler: İşlem Günlüğü below Test Et; both shortcuts open distinct views')
 
 
+def profile_immediate_close_recovery(browser, devices):
+    """Actual account transport, an iPhone-like cold start, and a suspended paint queue."""
+    def prepare(page):
+        page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
+        page.route_web_socket('**/*',lambda ws:None)
+        instrument_chart(page)
+        page.on('dialog',lambda d:d.accept())
+        return page
+    change_chart="""()=>{
+      const h=workspaceTest,raf=window.requestAnimationFrame;
+      try { window.requestAnimationFrame=()=>0; h.pickSym(h.resolveSym('ETHUSDT'));h.setTimeframe('5d'); }
+      finally {window.requestAnimationFrame=raf;}
+      const current=JSON.parse(accountWorkspace.storage.getItem(h.CHART_STATE_STORAGE));
+      return [current.symKey,current.tfKey];
+    }"""
+    local_context=browser.new_context(**devices['iPhone 13'],locale='tr-TR',service_workers='block')
+    local=prepare(local_context.new_page());local.goto(URL)
+    assert local.evaluate(change_chart)==['ETHUSDT','5d']
+    local.evaluate("workspaceTest.applyTheme('auto')")
+    local.evaluate("""()=>{workspaceTest.applyDrawings([{id:'local-durable-line',type:'hline',pts:[{t:Date.now()-1000,p:100}],style:workspaceTest.makeDrawStyle('hline')}]);workspaceTest.state.favLists[0].name='ANLIK YEREL';workspaceTest.saveState()}""")
+    assert local.evaluate("JSON.parse(localStorage.getItem('pusulachart_guest_layouts_v1')).layouts[0].sym")=="ETHUSDT"
+    local.close();local=prepare(local_context.new_page());local.goto(URL)
+    assert local.evaluate("[workspaceTest.state.symKey,workspaceTest.activeTimeframe(),workspaceTest.state.theme,workspaceTest.state.favLists[0].name,workspaceTest.drawingsOf().some(x=>x.id==='local-durable-line')]")==['ETHUSDT','5d','auto','ANLIK YEREL',True]
+    local_context.close()
+    print('PASS immediate local symbol/frame/theme/drawing/watchlist and profile layout across new tab, no manual save',flush=True)
+
+    handle,password='liveprofile_'+secrets.token_hex(5),secrets.token_urlsafe(24)
+    desktop=device(browser,1366,instrument=True);desktop.on('dialog',lambda d:d.accept())
+    desktop.evaluate("""()=>{const h=workspaceTest,t=Date.now()-60000,
+      row=(id,sym,status='open')=>({id,sym,status,botTag:'AVWAP-3X',source:'ai_sim',tf:'4s',side:'LONG',entry:100,qty:1,value:100,entryAt:t,mark:100,pnl:status==='closed'?1:0,...(status==='closed'?{t:t+1000,exit:101}:{})});
+      h.state.journal=[row('old-closed-profile','BTCUSDT','closed'),row('remote-closure-profile','ETHUSDT'),row('remote-deleted-profile','LINKUSDT')];
+      h.state.favLists=[{id:'liveprofile-list',name:'ESKI LISTE',pairs:['BTCUSDT']}];h.state.watchActiveId='liveprofile-list';h.saveState();
+      const store=h.readLayoutStore().holder;store.autoSync=false;localStorage.setItem('pusulachart_guest_layouts_v1',JSON.stringify(store));
+    }""")
+    authenticate(desktop,handle,password,register=True)
+    desktop.wait_for_function("accountWorkspace.paperOwner() && !accountWorkspace.active()")
+    verified_owner=desktop.evaluate('accountWorkspace.paperOwner()')
+    with desktop.expect_navigation(wait_until='domcontentloaded'):desktop.click('[data-cloud-sync=seed]')
+    desktop.wait_for_function("accountWorkspace.paperOwner()")
+    assert desktop.evaluate('accountWorkspace.paperOwner()')==verified_owner
+    saved_layout=desktop.evaluate("accountWorkspace.storage.getItem(accountWorkspace.layoutsKey)")
+    assert saved_layout and json.loads(saved_layout)['autoSync'] is False
+    owner=desktop.evaluate('accountWorkspace.paperOwner()')
+    # A normal online edit persists without waiting for a manual save button.
+    with desktop.expect_response(lambda r:r.url.endswith('/v1/account/workspace') and r.request.post_data_json.get('action')=='workspaceSave' and 'AKTIF LISTE' in (r.request.post_data or '') and r.ok,timeout=25000):
+        desktop.evaluate("workspaceTest.state.favLists[0].name='AKTIF LISTE';workspaceTest.saveState()")
+    desktop.wait_for_function('!accountWorkspace.dirty()')
+    context=browser.new_context(**devices['iPhone 13'],locale='tr-TR',service_workers='block')
+    phone=prepare(context.new_page());phone.goto(URL+'?hesap=giris')
+    phone.fill('[name=handle]',handle);phone.fill('#accountLoginPassword',password)
+    with phone.expect_navigation(wait_until='domcontentloaded'):phone.tap('[data-account-form=login] button[type=submit]')
+    phone.wait_for_function('accountWorkspace.paperOwner()')
+    phone.wait_for_function("async()=>Boolean(await accountWorkspace.mobileSession.read())")
+    assert phone.evaluate('accountWorkspace.paperOwner()')==owner
+    context.set_offline(True)
+    assert phone.evaluate(change_chart)==['ETHUSDT','5d']
+    # Real theme entry point; profile write is on even when an old named-layout toggle is false.
+    phone.evaluate("openChartSetModal('themes')")
+    phone.get_by_role('button',name='Tam Şeffaf',exact=True).tap()
+    phone.locator('#chartSetDone').tap()
+    expect(phone.locator('html')).to_have_attribute('data-pc-neutral','clear')
+    phone.evaluate("""()=>{const h=workspaceTest,t=Date.now()-1000;
+      h.applyDrawings([{id:'profile-durable-line',type:'hline',pts:[{t,p:103}],style:h.makeDrawStyle('hline')}]);
+      h.state.favLists[0].name='TELEFON ANLIK';h.state.favLists[0].pairs.push('ETHUSDT');
+      const draft=h.state.journal.find(r=>r.id==='remote-closure-profile');draft.mark=102;draft.pnl=2;draft.tp1Taken=true;
+      const deleted=h.state.journal.find(r=>r.id==='remote-deleted-profile');Object.assign(deleted,{status:'closed',t:Date.now(),exit:102,pnl:2});
+      h.state.journal.push({id:'new-durable-paper-profile',sym:'ADAUSDT.P',status:'open',botTag:'STAR BOT',source:'ai_sim_mobile',researchPaper:true,mobileOwner:'profile-test-device',tf:'5m',side:'LONG',entry:100,qty:1,initialQty:1,value:100,entryAt:t,mark:100,pnl:0});
+      if(!h.saveState())throw Error('profile fixture commit failed');
+    }""")
+    phone.tap('#pcMobRadarBtn');phone.locator('#starSettings').tap();phone.locator('.bot-chart-show[data-chart-bot=star]').tap()
+    expect(phone.locator('#chartBotOrb-star')).not_to_have_attribute('hidden','')
+    open_profile(phone)
+    expect(phone.locator('#accountWorkspaceCard [data-profile-live-save]')).to_contain_text('bağlantı bekleniyor')
+    # Simulate background suspension and then a genuinely new tab/browser storage restore.
+    phone.evaluate("""()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));window.dispatchEvent(new PageTransitionEvent('pagehide'));}""")
+    assert phone.evaluate("""()=>{const d=JSON.parse(localStorage.getItem('pusula.account.pending-settings.v1.'+accountWorkspace.paperOwner())||'{}'),c=d.changes?.[workspaceTest.CHART_STATE_STORAGE];return c?.fields?.favLists?.after?.[0]?.name==='TELEFON ANLIK' && c.paperRows.some(x=>x.after.id==='new-durable-paper-profile')}""")
+    persisted=context.storage_state(indexed_db=True)
+    context.close()
+    desktop.bring_to_front()
+    with desktop.expect_response(lambda r:r.url.endswith('/v1/account/workspace') and r.request.post_data_json.get('action')=='workspaceSave' and 'desktop-remote-added' in (r.request.post_data or '') and r.ok,timeout=25000):
+        desktop.evaluate("""()=>{const h=workspaceTest,r=h.state.journal.find(x=>x.id==='remote-closure-profile');Object.assign(r,{status:'closed',t:Date.now(),exit:107,pnl:7});h.state.journal=h.state.journal.filter(r=>r.id!=='remote-deleted-profile');h.state.favLists.push({id:'desktop-remote-added',name:'MASAÜSTÜ EKİ',pairs:['SOLUSDT']});h.saveState()}""")
+    desktop.wait_for_function('!accountWorkspace.dirty()')
+    reopened_context=browser.new_context(**devices['iPhone 13'],locale='tr-TR',service_workers='block',storage_state=persisted)
+    second=prepare(reopened_context.new_page())
+    second.add_init_script("if(!sessionStorage.getItem('profile-test-first-tab'))sessionStorage.setItem('profile-test-first-tab',String(!sessionStorage.getItem('pusula_account_workspace_v1')))")
+    second.goto(URL)
+    second.wait_for_function("window.PusulaAccountWorkspace?.paperOwner() && window.workspaceTest?.state.favLists[0].name==='TELEFON ANLIK'",timeout=30000)
+    assert second.evaluate("sessionStorage.getItem('profile-test-first-tab')")=="true"
+    assert second.evaluate("[workspaceTest.state.symKey,workspaceTest.activeTimeframe(),workspaceTest.state.favLists[0].pairs.includes('ETHUSDT'),workspaceTest.drawingsOf().some(x=>x.id==='profile-durable-line'),workspaceTest.state.favLists.some(x=>x.id==='desktop-remote-added')]")==['ETHUSDT','5d',True,True,True]
+    expect(second.locator('html')).to_have_attribute('data-pc-neutral','clear')
+    assert second.evaluate('accountWorkspace.storage.getItem(accountWorkspace.layoutsKey)')==saved_layout
+    second.wait_for_function("!document.getElementById('chartBotOrb-star').hidden")
+    assert second.evaluate("""()=>{const rows=workspaceTest.state.journal,r=rows.find(x=>x.id==='remote-closure-profile');return rows.filter(x=>x.id==='new-durable-paper-profile').length===1&&r.status==='closed'&&r.pnl===7&&!rows.some(x=>x.id==='remote-deleted-profile')&&rows.find(x=>x.id==='old-closed-profile').pnl===1}""")
+    second.wait_for_function('!accountWorkspace.dirty()',timeout=30000)
+    open_profile(second)
+    expect(second.locator('#accountWorkspaceCard [data-profile-live-save]')).to_contain_text('bulut profili güncel')
+    desktop.wait_for_function("accountWorkspace.readJournalReport()?.rows.some(x=>x.id==='new-durable-paper-profile')",timeout=30000)
+    reopened_context.close();desktop.context.close()
+    print('PASS immediate online cloud save, offline iPhone cold restore, exact chart, bot overlay, independent layout, preserved remote closure/deletion and new paper row',flush=True)
+
+
 def account_reopen_session(browser, devices, mobile):
     handle, password = 'restore_' + secrets.token_hex(5), secrets.token_urlsafe(24)
     desktop = device(browser, 1366, instrument=True)
@@ -1313,6 +1432,7 @@ def account_reopen_session(browser, devices, mobile):
     assert second.locator('#accountDevices .account-device').count()==2
     second.click('[data-account=logout]')
     second.wait_for_selector('[data-account-form=login]')
+    second.wait_for_function("window.PusulaAccountWorkspace && !window.PusulaAccountWorkspace.paperOwner()")
     signed_out = second.context.storage_state(indexed_db=True)
     assert token not in json.dumps(signed_out)
     second.context.close()
@@ -2081,6 +2201,142 @@ def phone_avwap_test_runner(browser, devices):
     print("PASS signed-in iPhone: foreground start, volume and strategy scan, quote fill, stop, shared journal, desktop isolation and offline pause")
 
 
+def native_mobile_runs_resume(browser, devices):
+    """Isolated phone identity fixture, local-only intent, actual locks and paper recovery.
+    Real account authentication itself is exercised by phone_avwap_test_runner.
+    """
+    from time import time
+    context=browser.new_context(**devices['iPhone 13'],locale='tr-TR',service_workers='block')
+    context.add_init_script("Object.defineProperty(document,'hidden',{configurable:true,get:()=>window.__nativeHidden===true})")
+    fresh=[False]
+    headers={'access-control-allow-origin':'*'}
+    def prepare(workspace_ready=True):
+        page=context.new_page();page.set_default_timeout(15000)
+        if not workspace_ready:page.add_init_script("window.__nativeWorkspaceReady=false")
+        page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
+        page.route_web_socket('**/*',lambda ws:None)
+        instrument_chart(page,native_intent_fixture=True)
+        def book(r):
+            now=int(time()*1000)
+            r.fulfill(json=[{'symbol':sym,'bidPrice':str(px),'askPrice':str(px+.1),'time':now}
+                         for sym,px in [('RESUMEUSDT',95),('CZFDRAINUSDT',101)]] if fresh[0] else [],headers=headers)
+        page.route('https://fapi.binance.com/fapi/v1/ticker/bookTicker',book)
+        return page
+    phone=prepare();phone.goto(URL)
+    phone.wait_for_function('nativeIntentTest.pick()')
+    assert phone.evaluate('nativeIntentTest.stored()')==[None,None]
+    phone.evaluate("workspaceTest.openRadarControls()")
+    phone.evaluate("""() => {const a=document.querySelector('#scAvwap3xgFrames'),c=document.querySelector('#czfMultiWatchMode');
+      a.value='5m';a.dispatchEvent(new Event('change',{bubbles:true}));
+      document.querySelector('#scAvwap3xgMargin').value='23';c.value='2h';c.dispatchEvent(new Event('change',{bubbles:true}));
+      document.querySelector('.radar-czf-position-limit').value='7';
+      document.querySelector('#scAvwap3xgMobileStart').click();
+      document.querySelector('#czfMtfRadarRow .radar-bot-kur').click();}""")
+    phone.wait_for_function('nativeIntentTest.snap().avwap && nativeIntentTest.snap().czf')
+    initial=phone.evaluate('nativeIntentTest.snap()')
+    assert initial['avwap']['settings']['frames']=='5m' and initial['avwap']['settings']['margin']==23
+    assert initial['czf']['settings']['timeMode']=='2h' and initial['czf']['settings']['positionLimit']==7
+    assert phone.evaluate('nativeIntentTest.stored()')==['active','active']
+    # A second same-device tab is not another runner despite reading the same intents.
+    peer=prepare();peer.goto(URL);peer.wait_for_function('nativeIntentTest.pick()')
+    assert peer.evaluate('nativeIntentTest.stored()')==['active','active']
+    assert peer.evaluate("""async()=>await Promise.all(['pusula.avwap3xg.mobile','pusula.czfmtf.mobile'].map(k=>navigator.locks.request(k,{ifAvailable:true},lock=>!!lock)))""")==[False,False]
+    assert peer.evaluate('nativeIntentTest.snap().avwap===null && nativeIntentTest.snap().czf===null')
+    peer.evaluate("workspaceTest.openRadarControls()")
+    peer.wait_for_function("!document.querySelector('[data-radar-bot=\"AVWAP-3X\"] .radar-bot-stop').disabled && !document.querySelector('#czfMtfRadarRow .radar-bot-stop').disabled")
+    expect(peer.locator('[data-radar-bot="AVWAP-3X"] .radar-bot-stop')).to_be_visible()
+    expect(peer.locator('#czfMtfRadarRow .radar-bot-stop')).to_be_visible()
+    peer.evaluate("document.querySelector('[data-radar-bot=\"AVWAP-3X\"] .radar-bot-stop').click();document.querySelector('#czfMtfRadarRow .radar-bot-stop').click()")
+    peer.wait_for_function("document.querySelector('#scAvwap3xgStatus').textContent.includes('Diğer sekme') && document.querySelector('#czfMtfRadarRow .radar-bot-state').textContent.includes('Diğer sekme')")
+    assert peer.evaluate('nativeIntentTest.stored()')==['active','active']
+    assert phone.evaluate('nativeIntentTest.snap().avwap!==null && nativeIntentTest.snap().czf!==null')
+    peer.close()
+    # Another authenticated identity on the same device cannot read or run these intents.
+    phone.evaluate("nativeIntentTest.auth('different-account-fixture')")
+    phone.wait_for_function('nativeIntentTest.snap().avwap===null && nativeIntentTest.snap().czf===null')
+    assert phone.evaluate('nativeIntentTest.stored()')==[None,None]
+    phone.evaluate("nativeIntentTest.auth('native-resume-fixture')")
+    phone.wait_for_function('nativeIntentTest.snap().avwap && nativeIntentTest.snap().czf')
+    # Foreground closure releases both native locks but not the intent. Resume does not use changed controls.
+    phone.evaluate('nativeIntentTest.visibility(true)')
+    phone.wait_for_function('nativeIntentTest.snap().avwap===null && nativeIntentTest.snap().czf===null')
+    assert phone.evaluate('nativeIntentTest.stored()')==['active','active']
+    phone.evaluate("document.querySelector('#scAvwap3xgMargin').value='99';nativeIntentTest.visibility(false)")
+    phone.wait_for_function('nativeIntentTest.snap().avwap?.entryAfter && nativeIntentTest.snap().czf?.entryAfter')
+    for bot in ('avwap','czf'):
+        resumed=phone.evaluate('nativeIntentTest.snap()')[bot]
+        assert resumed['id']==initial[bot]['id'] and resumed['createdAt']==initial[bot]['createdAt'] and resumed['settings']==initial[bot]['settings'] and resumed['entryAfter']>=resumed['createdAt']
+    # Persist two own open paper records and independent desktop / other phone rows.
+    phone.evaluate("""() => {const {avwap,czf,owner}=nativeIntentTest.snap(),n=Date.now();
+      const row=(id,tag,sym,source='ai_sim_mobile',mobileOwner=owner)=>({id,botTag:tag,sym,source,mobileOwner,status:'open',runDevice:source==='ai_sim'?'desktop':'mobile',testExchange:'bnf',side:'LONG',entry:100,entryAt:n-60000,qty:1,value:100,stop:98,tp1:103,tp2:105,target:105,tf:tag==='AVWAP-3X'?'5d':'2s',pnl:0});
+      workspaceTest.state.journal=[{...row('resume-av','AVWAP-3X','RESUMEUSDT.P'),avwap3xAlarmId:avwap.id,radarAlarmId:avwap.id},
+        {...row('resume-czf','CZF MTF','CZFDRAINUSDT.P'),radarAlarmId:czf.id,czfMtfChart:2,czfMtfUpper:12},
+        row('resume-desktop','AVWAP-3X','RESUMEUSDT.P','ai_sim',''),row('resume-other','CZF MTF','CZFDRAINUSDT.P','ai_sim_mobile','foreign')];workspaceTest.saveState();}
+      """)
+    phone.evaluate("workspaceTest.openRadarControls();document.querySelector('#czfMtfRadarRow .radar-bot-stop').click()")
+    phone.wait_for_function('nativeIntentTest.snap().czf?.draining')
+    assert phone.evaluate('nativeIntentTest.stored()')==['active','draining']
+    phone.close()
+    fresh[0]=True
+    phone=prepare(workspace_ready=False);phone.goto(URL)
+    phone.wait_for_function("typeof nativeIntentTest!=='undefined' && accountWorkspace.paperOwner()==='native-resume-fixture'")
+    # A remembered identity is not a loaded account workspace. Neither native
+    # run may read the old intent or manage local/stale journal rows yet.
+    assert not phone.evaluate('accountWorkspace.signedWorkspace()')
+    assert not phone.evaluate('nativeIntentTest.pick()')
+    assert phone.evaluate('nativeIntentTest.stored()')==[None,None]
+    assert phone.evaluate('nativeIntentTest.snap().avwap===null && nativeIntentTest.snap().czf===null')
+    assert phone.evaluate("""()=>Object.keys(localStorage).filter(k=>k.startsWith('pusula.native.mobile.run.v1:')).map(k=>JSON.parse(localStorage.getItem(k)).phase).sort()""")==['active','draining']
+    assert phone.evaluate("""()=>workspaceTest.state.journal.filter(r=>r.id.startsWith('resume-')).every(r=>r.status==='open')""")
+    phone.evaluate("nativeIntentTest.workspace(true)")
+    phone.wait_for_function('nativeIntentTest.pick()')
+    phone.wait_for_function('nativeIntentTest.snap().avwap?.entryAfter && nativeIntentTest.snap().czf?.draining',timeout=30000)
+    resumed=phone.evaluate('nativeIntentTest.snap()')
+    assert resumed['avwap']['id']==initial['avwap']['id'] and resumed['avwap']['settings']==initial['avwap']['settings']
+    assert resumed['czf']['id']==initial['czf']['id'] and resumed['czf']['settings']==initial['czf']['settings']
+    assert resumed['czf']['entryAfter']>resumed['czf']['createdAt']
+    phone.wait_for_function("workspaceTest.state.journal.find(r=>r.id==='resume-av')?.status==='closed'",timeout=30000)
+    assert phone.evaluate("workspaceTest.state.journal.find(r=>r.id==='resume-av').avwap3xRecovery.action")=='stop'
+    assert phone.evaluate("workspaceTest.state.journal.find(r=>r.id==='resume-av').exit")==95
+    phone.evaluate("workspaceTest.openRadarControls()")
+    phone.on('dialog',lambda dialog:dialog.accept())
+    phone.evaluate("document.querySelector('#czfMtfRadarRow .radar-bot-clear').click()")
+    phone.wait_for_function("workspaceTest.state.journal.find(r=>r.id==='resume-czf')?.status==='closed' && nativeIntentTest.snap().czf===null")
+    assert phone.evaluate("workspaceTest.state.journal.filter(r=>['resume-desktop','resume-other'].includes(r.id)).every(r=>r.status==='open')")
+    assert phone.evaluate('nativeIntentTest.stored()')==['active',None]
+    phone.evaluate("document.querySelector('#scAvwap3xgStop').click()")
+    phone.wait_for_function('nativeIntentTest.snap().avwap===null')
+    assert phone.evaluate('nativeIntentTest.stored()')==[None,None]
+    phone.close();phone=prepare();phone.goto(URL);phone.wait_for_function('nativeIntentTest.pick()')
+    phone.wait_for_function("workspaceTest.state.journal.filter(r=>r.id.startsWith('resume-')).length===4")
+    assert phone.evaluate('nativeIntentTest.stored()')==[None,None]
+    assert phone.evaluate('nativeIntentTest.snap().avwap===null && nativeIntentTest.snap().czf===null')
+    # Offline awaiting intent: explicit stop works without a live runtime; CZF keeps draining its existing paper position.
+    fresh[0]=False
+    phone.evaluate("workspaceTest.openRadarControls();document.querySelector('#scAvwap3xgMobileStart').click();document.querySelector('#czfMtfRadarRow .radar-bot-kur').click()")
+    phone.wait_for_function('nativeIntentTest.snap().avwap && nativeIntentTest.snap().czf')
+    phone.evaluate("""() => {const {czf,owner}=nativeIntentTest.snap();workspaceTest.state.journal.push({id:'pending-stop-czf',botTag:'CZF MTF',sym:'CZFDRAINUSDT.P',source:'ai_sim_mobile',mobileOwner:owner,status:'open',runDevice:'mobile',testExchange:'bnf',side:'LONG',entry:100,entryAt:Date.now()-60000,qty:1,value:100,tf:'2s',radarAlarmId:czf.id,czfMtfChart:2,czfMtfUpper:12,pnl:0});workspaceTest.saveState();nativeIntentTest.visibility(true);}""")
+    phone.wait_for_function('nativeIntentTest.snap().avwap===null && nativeIntentTest.snap().czf===null')
+    context.set_offline(True);phone.wait_for_function('navigator.onLine===false')
+    phone.evaluate('nativeIntentTest.visibility(false)')
+    phone.wait_for_function("!document.querySelector('[data-radar-bot=\"AVWAP-3X\"] .radar-bot-stop').disabled && !document.querySelector('#czfMtfRadarRow .radar-bot-stop').disabled")
+    expect(phone.locator('[data-radar-bot="AVWAP-3X"] .radar-bot-stop')).to_be_visible()
+    expect(phone.locator('#czfMtfRadarRow .radar-bot-stop')).to_be_visible()
+    phone.evaluate("document.querySelector('[data-radar-bot=\"AVWAP-3X\"] .radar-bot-stop').click();document.querySelector('#czfMtfRadarRow .radar-bot-stop').click()")
+    phone.wait_for_function("nativeIntentTest.stored()[0]===null && nativeIntentTest.stored()[1]==='draining'")
+    assert phone.evaluate('nativeIntentTest.snap().avwap===null && nativeIntentTest.snap().czf===null')
+    context.set_offline(False)
+    phone.wait_for_function('nativeIntentTest.snap().czf?.draining')
+    assert phone.evaluate('nativeIntentTest.snap().avwap===null')
+    fresh[0]=True
+    phone.on('dialog',lambda dialog:dialog.accept())
+    phone.evaluate("document.querySelector('#czfMtfRadarRow .radar-bot-clear').click()")
+    phone.wait_for_function("workspaceTest.state.journal.find(r=>r.id==='pending-stop-czf')?.status==='closed' && nativeIntentTest.snap().czf===null")
+    assert phone.evaluate('nativeIntentTest.stored()')==[None,None]
+    context.close()
+    print('PASS native phone active intent: foreground/close/reopen, exact configs, own locks, recovery, durable CZF drain, stopped remains stopped, separate journal')
+
+
 def radar_scan_and_bot_rows_are_separate(browser, devices):
     for width in (1366, 390, 320):
         page=browser.new_page(viewport={"width":width,"height":820}, locale="tr-TR")
@@ -2726,6 +2982,7 @@ def czf_phone_management(browser, devices):
     fixture=""";window.cfzPhoneFixture=()=>{
       accountProfile={id:'isolated-phone-fixture'};
       accountWorkspace.signedWorkspace=()=>true;
+      accountWorkspace.paperOwner=()=>accountProfile.id;
       accountWorkspace.viewer=()=>true;
       const row=document.getElementById('czfMtfRadarRow');
       const make=(id,source,owner)=>({id,source,botTag:'CZF MTF',mobileOwner:owner,runDevice:source==='ai_sim_mobile'?'mobile':'desktop',
@@ -3644,6 +3901,7 @@ def indicator_numeric_editing(browser, devices):
 
 
 def run(browser, devices):
+    profile_immediate_close_recovery(browser, devices)
     cloud_workspace(browser, devices)
     indicator_numeric_editing(browser, devices)
     alarm_profile_durable_restart(browser, devices)
@@ -3666,6 +3924,7 @@ def run(browser, devices):
     radar_stop_and_clear_safety(browser)
     radar_scan_and_bot_rows_are_separate(browser, devices)
     phone_avwap_test_runner(browser, devices)
+    native_mobile_runs_resume(browser, devices)
     czf_mtf_library(browser, devices)
     radar_alarm_cards_save_and_apply(browser, devices)
     news_popup_holds_on_hover(browser, devices)

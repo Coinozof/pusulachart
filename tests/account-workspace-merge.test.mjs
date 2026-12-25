@@ -45,16 +45,26 @@ test('an offline mobile tab shows its confirmed journal, not its unsent draft',(
       data:{[key]:JSON.stringify({journal:[open]})},base:{[key]:JSON.stringify({journal:[closed]})}}),
     pusula_account_session_v1:JSON.stringify({handle:'fixture',token:'a'.repeat(64)})
   };
-  const events=[];
-  const window={localStorage:{},sessionStorage:{getItem:k=>st[k]??null},addEventListener(){},dispatchEvent:e=>events.push(e.type)};
+  const events=[],ownersAtReady=[];
+  const window={localStorage:{},sessionStorage:{getItem:k=>st[k]??null},addEventListener(){},dispatchEvent:e=>{
+    events.push(e.type);
+    if(e.type==='pusula-paper-account-ready')ownersAtReady.push(window.PusulaAccountWorkspace.paperOwner());
+  }};
   runInContext(source,createContext({window,location:{hostname:'localhost'},navigator:{userAgent:'iPhone'},
-    document:{addEventListener(){},getElementById:()=>null},TextEncoder,AbortSignal,Event,
+    document:{addEventListener(){},getElementById:()=>null,querySelectorAll:()=>[]},TextEncoder,AbortSignal,Event,
     setInterval:()=>1,clearInterval(){}, fetch:()=>new Promise(()=>{})}));
+  const api=window.PusulaAccountWorkspace;
   assert.deepEqual(events,[]);
-  window.PusulaAccountWorkspace.setIdentity({id:'a'.repeat(32),handle:'fixture'},{token:'a'.repeat(64)},()=>{});
-  assert.deepEqual(events,['pusula-cloud-test-journal']);
-  assert.deepEqual(JSON.parse(JSON.stringify(window.PusulaAccountWorkspace.readJournalReport().rows)),[closed]);
-  assert.deepEqual(JSON.parse(window.PusulaAccountWorkspace.storage.getItem(key)).journal,[open]);
+  assert.equal(api.paperOwner(),null); // a cached tab is not an authenticated runtime owner
+  const identity={id:'a'.repeat(32),handle:'fixture'},session={token:'a'.repeat(64)};
+  api.setIdentity(identity,session,()=>{});
+  assert.deepEqual(events,['pusula-cloud-test-journal','pusula-paper-account-ready']);
+  assert.deepEqual(ownersAtReady,[identity.id]);
+  assert.equal(api.paperOwner(),identity.id);
+  assert.deepEqual(JSON.parse(JSON.stringify(api.readJournalReport().rows)),[closed]);
+  assert.deepEqual(JSON.parse(api.storage.getItem(key)).journal,[open]);
+  api.setIdentity(identity,session,()=>{});
+  assert.deepEqual(events,['pusula-cloud-test-journal','pusula-paper-account-ready']); // no duplicate resume on revalidation
 });
 
 test('merges phone test rows without editing a desktop position in the same symbol',()=>{
