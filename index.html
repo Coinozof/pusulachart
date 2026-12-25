@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612251935">
+<meta name="pusula-release" content="202612251957">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -46676,13 +46676,60 @@ $('#jClearConfirmBtn')?.addEventListener('click', async () => {
 });
 
 /* ======================== LIVE STREAMING LAYER (BINANCE WS/REST + WORKER + FALLBACKS) ======================== */
+// Respect Binance futures' IP rate-limit/ban across all UI requests using
+// this shared public-data client, including manual refresh and polling.
+// Scope the lock to the actual futures venue; never switch to spot.
+function binanceFuturesVenue(url){
+  try{
+    const u=new URL(url),host=u.hostname,path=u.pathname;
+    if(host==='fapi.binance.com'||host==='www.binance.com'&&path.startsWith('/fapi/'))return 'bnf';
+    if(host==='dapi.binance.com')return 'bnd';
+  }catch(_){}
+  return null;
+}
+function binanceFuturesCooldownUntil(venue){
+  if(venue!=='bnf'&&venue!=='bnd')return 0;
+  const memory=window.__pcFuturesRestCooldown||=(Object.create(null));
+  let persisted=0;
+  try{persisted=Number(localStorage.getItem('pc.futures.rest.cooldown.'+venue))||0;}catch(_){}
+  return Math.max(memory[venue]||0,persisted);
+}
+function setBinanceFuturesCooldown(venue,until){
+  if(!venue||!Number.isFinite(until))return;
+  const memory=window.__pcFuturesRestCooldown||=(Object.create(null));
+  memory[venue]=Math.max(binanceFuturesCooldownUntil(venue),until);
+  try{localStorage.setItem('pc.futures.rest.cooldown.'+venue,String(memory[venue]));}catch(_){}
+}
+async function recordBinanceFuturesLimit(venue,response){
+  if(!venue||![418,429].includes(response.status))return 0;
+  const now=Date.now(),header=response.headers?.get('Retry-After');
+  const seconds=header==null?NaN:Number(header);
+  const retry=Number.isFinite(seconds)?now+Math.max(0,seconds)*1000:Date.parse(header||'');
+  // Persist immediately, before waiting for the error body, to stop other
+  // callers. The Binance body may expose the exact ban time when CORS
+  // doesn't expose the Retry-After header.
+  let until=Math.max(now+(response.status===418?15*60000:60000),Number.isFinite(retry)?retry:0);
+  setBinanceFuturesCooldown(venue,until);
+  try{
+    const data=await response.json();
+    const match=String(data?.msg||'').match(/banned until (\d{13})/i);
+    if(match)until=Math.max(until,Number(match[1]));
+    setBinanceFuturesCooldown(venue,until);
+  }catch(_){}
+  return until;
+}
 async function fetchJson(url, ms = 8500, parent) {
+  const venue=binanceFuturesVenue(url),until=binanceFuturesCooldownUntil(venue);
+  if(until>Date.now())throw Object.assign(Error('Binance geçici istek sınırı'),{status:429,retryAt:until});
   const ac = new AbortController(), stop = ()=>ac.abort();
   if (parent?.aborted) stop();
   else parent?.addEventListener('abort',stop,{once:true});
   const t=setTimeout(stop,ms);
-  try { const r=await fetch(url,{signal:ac.signal}); if (!r.ok) throw Object.assign(Error('HTTP '+r.status), {status:r.status}); return await r.json(); }
-  finally { clearTimeout(t); parent?.removeEventListener('abort',stop); }
+  try {
+    const r=await fetch(url,{signal:ac.signal});
+    if(!r.ok){const retryAt=await recordBinanceFuturesLimit(venue,r);throw Object.assign(Error('HTTP '+r.status),{status:r.status,retryAt});}
+    return await r.json();
+  }finally {clearTimeout(t);parent?.removeEventListener('abort',stop);}
 }
 function spotBarNet(total, buy) {
   if (total == null || buy == null || total === '' || buy === '') return null;
@@ -46764,47 +46811,49 @@ function setUtc3RefOpen(sym, openPrice, dayStartMs = getUtc3DayStartMs(), exact 
   }
 }
 
-function ensureUtc3OpenForSymbol(symOrObj, nowMs = Date.now()) {
-  try {
-    const m = typeof symOrObj === 'string' ? (typeof resolveSym === 'function' ? resolveSym(symOrObj) : null) : symOrObj;
-    if (!m || !m.s) return;
-    const sym = m.s;
-    const dayStart = getUtc3DayStartMs(nowMs);
-    const cache = getUtc3Cache();
-    const cached = cache.get(sym);
-    if (cached && cached.dayStartMs === dayStart && cached.open > 0 && cached.exact) return;
-    if (cached && cached.pending && cached.dayStartMs === dayStart) return;
-    if (cached && cached.dayStartMs === dayStart && (Date.now() - (cached.fetchedAt || 0)) < 60000) return;
-
-    const isSpot = m.src === 'bn';
-    const isFut = typeof isBinanceFuture === 'function' && isBinanceFuture(m);
-    if (!isSpot && !isFut) return;
-
-    const entry = { dayStartMs: dayStart, open: cached?.dayStartMs === dayStart ? cached.open : 0, exact: false, fetchedAt: Date.now(), pending: null };
-    cache.set(sym, entry);
-    entry.pending = (async () => {
-      try {
-        let openPx = NaN;
-        if (isSpot && typeof bnKlines === 'function') {
-          const rows = await bnKlines(m.id, '1h', 1, null, dayStart, true);
-          if (Array.isArray(rows) && rows.length && Number(rows[0].t) === dayStart && rows[0].o > 0) openPx = rows[0].o;
-        } else if (isFut && typeof binanceFutureApi !== 'undefined' && binanceFutureApi[m.src]) {
-          const url = `${binanceFutureApi[m.src]}/klines?symbol=${encodeURIComponent(m.id)}&interval=1h&startTime=${dayStart}&limit=1`;
-          const rows = await fetchJson(url, 5000);
-          if (Array.isArray(rows) && rows.length && +rows[0][0] === dayStart && +rows[0][1] > 0) openPx = +rows[0][1];
-        }
-        if (Number.isFinite(openPx) && openPx > 0) {
-          setUtc3RefOpen(sym, openPx, dayStart, true);
-          if (typeof renderWatch === 'function') renderWatch();
-          if (typeof sched === 'function') sched();
-        } else {
-          entry.pending = null;
-        }
-      } catch (_) {
-        entry.pending = null;
-      }
-    })();
-  } catch (_) {}
+// Load verified 03:00 opens gradually instead of issuing dozens of
+// concurrent REST calls when a favorite list/profile is opened.
+var utc3OpenQueue,utc3OpenTimer,utc3OpenBusy;
+function scheduleUtc3OpenQueue(delay=500){
+  if(utc3OpenTimer||utc3OpenBusy||!utc3OpenQueue?.size)return;
+  utc3OpenTimer=setTimeout(()=>{utc3OpenTimer=null;void pumpUtc3OpenQueue();},delay);
+}
+async function pumpUtc3OpenQueue(){
+  if(utc3OpenBusy||!utc3OpenQueue?.size)return;
+  if(foregroundMarketLoad){scheduleUtc3OpenQueue();return;}
+  const selected=curSym?.s;
+  const sym=utc3OpenQueue.has(selected)?selected:utc3OpenQueue.keys().next().value;
+  const {m,entry,dayStart}=utc3OpenQueue.get(sym);utc3OpenQueue.delete(sym);
+  const cache=getUtc3Cache(),cached=cache.get(sym);
+  if(cached!==entry||dayStart!==getUtc3DayStartMs()||binanceFuturesCooldownUntil(m.src)>Date.now()){
+    entry.pending=null;scheduleUtc3OpenQueue();return;
+  }
+  utc3OpenBusy=true;
+  try{
+    let openPx=NaN;
+    const rows=await binanceMarketKlines(m,'1h',1,null,dayStart,true);
+    if(Array.isArray(rows)&&rows.length&&Number(rows[0].t)===dayStart&&rows[0].o>0)openPx=rows[0].o;
+    if(Number.isFinite(openPx)&&openPx>0&&dayStart===getUtc3DayStartMs()){
+      setUtc3RefOpen(sym,openPx,dayStart,true);
+      if(typeof renderWatch==='function')renderWatch();
+      if(typeof sched==='function')sched();
+    }
+  }catch(_){}finally{
+    entry.pending=null;entry.fetchedAt=Date.now();utc3OpenBusy=false;
+    scheduleUtc3OpenQueue(1000);
+  }
+}
+function ensureUtc3OpenForSymbol(symOrObj, nowMs=Date.now()){
+  try{
+    const m=typeof symOrObj==='string'?resolveSym(symOrObj):symOrObj;
+    if(!m?.s||!isBinanceMarket(m)||binanceFuturesCooldownUntil(m.src)>Date.now())return;
+    const sym=m.s,dayStart=getUtc3DayStartMs(nowMs),cache=getUtc3Cache(),cached=cache.get(sym);
+    if(cached?.dayStartMs===dayStart&&(cached.exact&&cached.open>0||cached.pending||Date.now()-(cached.fetchedAt||0)<60000))return;
+    utc3OpenQueue||=new Map();
+    if(utc3OpenQueue.size>=150)return;
+    const entry={dayStartMs:dayStart,open:cached?.dayStartMs===dayStart?cached.open:0,exact:false,fetchedAt:Date.now(),pending:true};
+    cache.set(sym,entry);utc3OpenQueue.set(sym,{m,entry,dayStart});scheduleUtc3OpenQueue();
+  }catch(_){}
 }
 
 function getUtc3ChangeInfo(sym, livePrice, fallbackBars = null, nowMs = Date.now()) {
@@ -46846,15 +46895,8 @@ function getUtc3ChangeInfo(sym, livePrice, fallbackBars = null, nowMs = Date.now
 }
 
 function syncWatchlistUtc3Opens() {
-  const syms = new Set();
-  if (typeof curSym !== 'undefined' && curSym?.s) syms.add(curSym.s);
-  if (Array.isArray(state?.favLists)) {
-    for (const fl of state.favLists) {
-      for (const p of (fl?.pairs || [])) syms.add(p);
-    }
-  }
-  syms.add('BTCUSDT');
-  for (const s of syms) ensureUtc3OpenForSymbol(s);
+  const syms=new Set([curSym?.s,'BTCUSDT',...(watchActiveList()?.pairs||[])]);
+  for(const s of syms)if(s)ensureUtc3OpenForSymbol(s);
 }
 
 setInterval(() => {
@@ -47705,6 +47747,7 @@ function chartFeedStatus() {
   if (state.paused) return 'Akış duraklatıldı';
   if (marketIntervalMismatch) return 'Kaynak bu zaman dilimini döndürmedi';
   if (pendingSpotBar) return 'Eksik mumlar tamamlanıyor';
+  if(!bars.length&&binanceFuturesCooldownUntil(curSym.src)>Date.now())return 'Binance geçici istek sınırı · '+new Date(binanceFuturesCooldownUntil(curSym.src)).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})+' sonrası yeniden denenecek';
   if (!bars.length) return curSym.src==='yf' && !CFG.worker && !curSym.fx
     ? 'Veri kaynağı gerekli · Ayarlar → Veri kaynakları' : 'Piyasa verisi alınamadı';
   if (!marketFeedOnline) return 'Son alınan piyasa verisi';
@@ -47750,7 +47793,7 @@ function updateLiveUI() {
     const unavailable=!isLoading && !bars.length && !replay.active && !state.paused;
     notice.hidden=!unavailable;
     const label=$('#chartConnectionText');
-    const message=marketIntervalMismatch ? status : status+' · Otomatik yeniden deneniyor';
+    const message=marketIntervalMismatch||binanceFuturesCooldownUntil(curSym.src)>Date.now() ? status : status+' · Otomatik yeniden deneniyor';
     if (unavailable && label.textContent!==message) label.textContent=message;
   }
   const label = (activeMarketFeed ? chartFeedName()+' · '+curTf.lbl+' · ' : '')+status;
@@ -50210,11 +50253,11 @@ function mobileSparkRows(m,rows,now,day){
   return {points,open:actual[0].o,exact};
 }
 function requestMobileSparks(symbols){
-  if(state.mobileWatchDayTrend===false||document.hidden||!document.querySelector('#pcMobHome.open'))return;
+  if(state.mobileWatchDayTrend===false||document.hidden||foregroundMarketLoad||!document.querySelector('#pcMobHome.open'))return;
   const now=Date.now(),day=getUtc3DayStartMs(now),slot=Math.floor(now/mobileSparkStep);
   for(const sym of symbols){
     if(mobileSparkInFlight>=3)break;
-    const m=resolveSym(sym);if(!m?.s||mobileSparkSourceCooldown.get(m.src)>now)continue;
+    const m=resolveSym(sym);if(!m?.s||mobileSparkSourceCooldown.get(m.src)>now||binanceFuturesCooldownUntil(m.src)>now)continue;
     const old=mobileSparkCache.get(m.s);
     if(old?.pending||old?.day===day&&(old.slot===slot||old.retryAt>now))continue;
     const entry={...(old?.day===day?old:{}),day,pending:true,retryAt:0};
@@ -50229,7 +50272,7 @@ function requestMobileSparks(symbols){
           : (await loadMarketSeries(m,frame,48,{background:true})).bars;
         if(getUtc3DayStartMs()!==day)return;
         const result=mobileSparkRows(m,rows,Date.now(),day);
-        if(result){Object.assign(entry,result,{slot});}
+        if(result){Object.assign(entry,result,{slot});if(result.exact)setUtc3RefOpen(m.s,result.open,day,true);}
         else entry.retryAt=Date.now()+120000;
       }catch(error){
         entry.retryAt=Date.now()+120000;

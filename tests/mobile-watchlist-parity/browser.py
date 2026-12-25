@@ -14,7 +14,7 @@ def fixture(page):
     source=(Path(__file__).resolve().parents[2]/'index.html').read_text()
     marker='window.__pcMobBridge = {'
     assert source.count(marker)==1
-    html=source.replace(marker,"window.__watchDayFixture={setUtc3RefOpen,setPrice,getUtc3DayStartMs,getUtc3Cache,renderWatchlist,mobileSparkCache,mobileSparkRows};"+marker)
+    html=source.replace(marker,"window.__watchDayFixture={setUtc3RefOpen,setPrice,getUtc3DayStartMs,getUtc3Cache,renderWatchlist,mobileSparkCache,mobileSparkRows,resolveSym,binanceFuturesCooldownUntil};"+marker)
     page.route(re.compile(r'^'+re.escape(URL)+r'(?:\?.*)?$'),lambda r:r.fulfill(status=200,content_type='text/html; charset=utf-8',body=html))
 
     heads={'access-control-allow-origin':'*'}
@@ -159,4 +159,41 @@ with sync_playwright() as p:
     small.locator('#wlFavorites').tap();small.locator('[data-watch-action=mobile-font-minus]').tap();small.locator('[data-watch-action=mobile-height-plus]').tap();small.locator('#wlMobileTrendToggle').tap()
     small.reload();small.wait_for_function('window.__pcMobBridge');small.locator('#pcMobSymBtn').tap();small.locator('#wlFavorites').tap();expect(small.locator('#wlMobileFontValue')).to_have_text('12');expect(small.locator('#wlMobileRowHeightValue')).to_have_text('44');expect(small.locator('#wlMobileTrendToggle')).not_to_be_checked();expect(small.locator('.mh-daytrend').first).to_be_hidden()
     print('PASS 320px graph/percentage/price fit, daily direction and independent preferences persist after reload',ENGINE,flush=True)
+    # A real BTCUSDT.P favorite tap with daily timeframe: exchange denial,
+    # no refresh storm/spot substitution, then actual futures candles after expiry.
+    f=fixture(browser.new_page(**p.devices['iPhone 13'],locale='tr-TR',service_workers='block'))
+    chart_calls=[];recover={'ok':False}
+    def futures_daily(route):
+        u=route.request.url
+        from urllib.parse import urlparse,parse_qs
+        params=parse_qs(urlparse(u).query)
+        limit=int(params.get('limit',['1000'])[0])
+        if limit>=240:
+            chart_calls.append(u)
+            if not recover['ok']:
+                route.fulfill(status=418,json={'code':-1003,'msg':'Too many requests'},headers={'access-control-allow-origin':'*','retry-after':'1200'})
+                return
+        day=int(time.time()//86400)*86400000
+        data=[[day-(39-i)*86400000,'100','112','90','105','10',day-(38-i)*86400000-1,'0',1,'5','0','0'] for i in range(40)]
+        route.fulfill(json=data,headers={'access-control-allow-origin':'*'})
+    f.route(re.compile(r'https://fapi\.binance\.com/fapi/v1/klines\?.*symbol=BTCUSDT(?:&|$).*interval=1d(?:&|$).*'),futures_daily)
+    f.goto(URL);f.wait_for_function('window.__pcMobBridge && window.__watchDayFixture')
+    f.evaluate("()=>__pcMobBridge.setTf('1G')")
+    f.locator('#pcMobSymBtn').tap();expect(f.locator('#pcMobHome')).to_be_visible()
+    f.evaluate("()=>{const b=__pcMobBridge,id=b.activeWatchlist();if(!b.watchlistContainsCanonical(id,'BTCUSDT.P'))b.addWatchlistPair(__watchDayFixture.resolveSym('BTCUSDT.P'),id)}")
+    target=f.locator('.mh-row[data-mhsym="BTCUSDT.P"]');expect(target).to_be_visible(timeout=15000);target.tap()
+    expect(f.locator('#chartConnectionText')).to_contain_text('Binance geçici istek sınırı',timeout=20000)
+    assert f.evaluate("()=>__pcMobBridge.getCurrent().sym")== 'BTCUSDT.P'
+    count=len(chart_calls);assert count==1,chart_calls
+    f.locator('#chartConnectionRetry').tap();f.wait_for_timeout(6500)
+    assert len(chart_calls)==count,chart_calls
+    assert f.evaluate("()=>__watchDayFixture.binanceFuturesCooldownUntil('bnf')>Date.now()")
+    # Simulate expiry of the exchange ban, not bypassing a real ban.
+    recover['ok']=True
+    f.evaluate("()=>{localStorage.removeItem('pc.futures.rest.cooldown.bnf');window.__pcFuturesRestCooldown.bnf=0}")
+    f.locator('#chartConnectionRetry').tap()
+    expect(f.locator('#chartConnectionNotice')).to_be_hidden(timeout=20000)
+    f.wait_for_function("()=>__pcMobBridge.getCurrent().sym==='BTCUSDT.P'&&__pcMobBridge.getCurrent().rawPrice===105",timeout=20000)
+    assert len(chart_calls)>=2 and all('fapi.binance.com' in u for u in chart_calls)
+    print('PASS BTCUSDT.P favorite taps, 418 cooldown and real USD-M candle recovery',ENGINE,flush=True)
     browser.close()

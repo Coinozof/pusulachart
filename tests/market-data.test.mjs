@@ -126,3 +126,43 @@ test('cancels backups and ignores late host failures after a symbol switch',asyn
   assert.equal(calls,1);
   assert.equal(timers.size,0);
 });
+
+test('Binance futures 418 respects Retry-After and body ban until, including reload and backup; resumes only after expiry',async()=>{
+  let now=Date.UTC(2026,11,25,16),calls=[];
+  const data=new Map(),localStorage={getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)};
+  let reject=true;
+  const make=()=>createContext({window:{},localStorage,URL,Date:{now:()=>now,parse:Date.parse},AbortController,setTimeout,clearTimeout,
+    fetch:async u=>{calls.push(u);return reject&&u.includes('fapi.binance.com')
+      ?new Response(JSON.stringify({code:-1003,msg:'IP banned until '+(now+5400000)}),{status:418,headers:{'Retry-After':'1800'}})
+      :Response.json([42]);}});
+  const src=region('function binanceFuturesVenue(','function spotBarNet(');
+  let ctx=make();runInContext(src,ctx);
+  const primary='https://fapi.binance.com/fapi/v1/klines?symbol=BTCUSDT',backup='https://www.binance.com/fapi/v1/klines';
+  await assert.rejects(ctx.fetchJson(primary),{status:418,retryAt:now+5400000});
+  await assert.rejects(ctx.fetchJson(backup),{status:429});
+  assert.equal(calls.length,1);
+  ctx=make();runInContext(src,ctx); // reload still honors the ban
+  await assert.rejects(ctx.fetchJson(primary),{status:429});
+  assert.equal(calls.length,1);
+  assert.deepEqual(await ctx.fetchJson('https://data-api.binance.vision/api/v3/klines'),[42]);
+  assert.deepEqual(await ctx.fetchJson('https://dapi.binance.com/dapi/v1/klines'),[42]);
+  now+=5400001;reject=false;assert.deepEqual(await ctx.fetchJson(primary),[42]);
+  assert.equal(calls.length,4);
+});
+
+test('daily open queue keeps fifty favorite symbols from flooding Binance and prioritizes selected chart',async()=>{
+ const requests=[],cache=new Map(),timers=[];const today=Date.UTC(2026,11,25);let now=today+3*hour,allowed=true,release;
+ const markets=Array.from({length:50},(_,i)=>({s:'FIX'+i+'USDT.P',id:'FIX'+i+'USDT',src:'bnf'}));
+ const ctx=createContext({Date:{now:()=>now},curSym:markets[49],foregroundMarketLoad:{},getUtc3DayStartMs:()=>today,
+  getUtc3Cache:()=>cache,isBinanceMarket:()=>true,resolveSym:s=>markets.find(m=>m.s===s),binanceFuturesCooldownUntil:()=>allowed?0:now+hour,
+  setUtc3RefOpen:(s,open,dayStartMs)=>cache.set(s,{open,dayStartMs,exact:true}),setTimeout:f=>{timers.push(f);return timers.length},
+  binanceMarketKlines:async m=>{requests.push(m.s);return new Promise(r=>{release=()=>r([{t:today,o:100}])})}});
+ runInContext(region('var utc3OpenQueue,','function getUtc3ChangeInfo('),ctx);
+ for(const m of markets)ctx.ensureUtc3OpenForSymbol(m);
+ assert.equal(requests.length,0);assert.equal(timers.length,1);
+ timers.shift()();assert.equal(requests.length,0); // foreground chart isn't interrupted
+ ctx.foregroundMarketLoad=null;timers.shift()();await Promise.resolve();assert.deepEqual(requests,[markets[49].s]);
+ for(const m of markets)ctx.ensureUtc3OpenForSymbol(m);assert.equal(requests.length,1);
+ release();await Promise.resolve();await Promise.resolve();await Promise.resolve();
+ allowed=false;while(timers.length)timers.shift()();assert.equal(requests.length,1); // cooldown: no backlog burst
+});
