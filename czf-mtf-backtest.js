@@ -437,6 +437,39 @@ function strictHours(raw,from,to,step=H){
   throw Error('Geçersiz veya kapanmamış Binance mumu.');
  const bars=normalize(raw);validate(bars,from,to,step);return bars;
 }
+// Closed, validated source candles shared across frames, with bounded per-source memory.
+function createClosedHistory(budgets={'15m':50000,'30m':50000,'1h':250000}){
+ const stores=new Map();
+ function store(interval){let m=stores.get(interval);if(!m){m=new Map();stores.set(interval,m);}return m;}
+ const compact=r=>r.slice(0,11).map(x=>x==null?null:Number(x));
+ async function load({symbol,interval,step,from,to,page,allowed=()=>true}){
+  if(!Number.isSafeInteger(from)||!Number.isSafeInteger(to)||from>=to||from%step||to%step)throw Error('Geçersiz kapalı mum aralığı.');
+  const m=store(interval),prior=m.get(symbol),cap=budgets[interval]||10000;
+  let rows=[];
+  async function fetchRange(a,b){const out=[];for(let t=a;t<b;){
+   if(!allowed())throw Error('Tarama süresi doldu.');
+   const n=Math.min(1000,(b-t)/step),raw=await page(t,n);
+   strictHours(raw,t,t+n*step,step);out.push(...raw.map(compact));t+=n*step;
+  }return out;}
+  if(prior&&prior.from<to&&prior.to>from){
+   const a=Math.max(from,prior.from),b=Math.min(to,prior.to);
+   rows=[...await fetchRange(from,a),...prior.rows.slice((a-prior.from)/step,(b-prior.from)/step),...await fetchRange(b,to)];
+  }else rows=await fetchRange(from,to);
+  strictHours(rows,from,to,step);
+  if(rows.length<=cap){
+   // Preserve the union, not just the smaller frame's slice, for subsequent closes.
+   const prefix=prior&&prior.from<from&&prior.to>=from?prior.rows.slice(0,(from-prior.from)/step):[];
+   const suffix=prior&&prior.to>to&&prior.from<=to?prior.rows.slice((to-prior.from)/step):[];
+   let own=[...prefix,...rows,...suffix],start=from-prefix.length*step,end=to+suffix.length*step;
+   if(own.length>cap){const trim=own.length-cap;own=own.slice(trim);start+=trim*step;}
+   m.delete(symbol);m.set(symbol,{rows:own,from:start,to:end});
+   let count=[...m.values()].reduce((n,x)=>n+x.rows.length,0);
+   for(const [k,v] of m){if(count<=cap)break;if(k===symbol)continue;m.delete(k);count-=v.rows.length;}
+  }
+  return rows;
+ }
+ return {load};
+}
 // The six CZF AVWAP requests are all shifted by one source candle. Give
 // only those requests a clock slot for an unfinished higher candle so that
 // [1] refers to the same confirmed source bar in fresh scans and replay.
@@ -653,6 +686,6 @@ async function signal12(raw,end,opts){
  return {side:entry?.side||0,rule:entry?.rule||null,line:entry?.line||null,qualityScore:score??null,entryWhy:opts.rules?.adaptiveStop==='structure12'&&entry&&!anchor?'Yapısal stop için geçmiş mum eksik':reason,signalAt:history.at(-1)?.t,fourHistory:history,...(anchor?{adaptiveAnchor:anchor}:{})};
 }
 
-return {chartOptions,upperOptions,frameLabel,candleSpec,timeframe,warmup,pairMatches,scanMetrics,defaultPositionLimit,scanSettings,activeFilters,scanRatio,selectionScores,ruleMarketFrames,rankedAt,combinedReports,stopSettings,usesStops,effectiveRemainderStop,adaptiveAnchor,adaptiveStopReason,stopReplayBar,avwapExit,stagePnl,replayStops,autoStopVariants,autoReplay,replayUniverse,prepareBacktest,normalize,H,WARM,backtest,direction,validate,testFrames,latestSignal,liveSignal,WARM12,backtest12,signal12,entryRule,exitRule,pendingExit,test12Frames,tradeRisk,tradeAlert,qualityWeights,maxQuality,qualityScore,qualityThreshold,entryStatus,settings};
+return {createClosedHistory,chartOptions,upperOptions,frameLabel,candleSpec,timeframe,warmup,pairMatches,scanMetrics,defaultPositionLimit,scanSettings,activeFilters,scanRatio,selectionScores,ruleMarketFrames,rankedAt,combinedReports,stopSettings,usesStops,effectiveRemainderStop,adaptiveAnchor,adaptiveStopReason,stopReplayBar,avwapExit,stagePnl,replayStops,autoStopVariants,autoReplay,replayUniverse,prepareBacktest,normalize,H,WARM,backtest,direction,validate,testFrames,latestSignal,liveSignal,WARM12,backtest12,signal12,entryRule,exitRule,pendingExit,test12Frames,tradeRisk,tradeAlert,qualityWeights,maxQuality,qualityScore,qualityThreshold,entryStatus,settings};
 });
 

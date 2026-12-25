@@ -11824,7 +11824,7 @@ function* paintPineSteps(ctx,out,X){
 </script>
 <script src="./account-workspace.js?v=20261225scope1"></script>
 <script src="./avwap3x-panel.js?v=9"></script>
-<script src="./czf-mtf-backtest.js?v=202612221926"></script>
+<script src="./czf-mtf-backtest.js?v=202612251219"></script>
 <script src="./radar-trade-export.js?v=2"></script>
 <script src="./watchlist-import.js?v=6"></script>
 <script src="./watch-pair-news.js?v=2"></script>
@@ -42930,6 +42930,7 @@ export default {
     }catch(e){if(status)status.textContent=e.message;}
   }
   const czfEightBusy=new Set(),czfEightWatch=new Map(),czfEightWeeks=new Map();
+  const czfEightCoverage=new Map();let czfClosedHistory=null;
   async function czfWeeklyContext(sym,end){const D=86400000,W=7*D,close=Math.floor((end+3*D)/W)*W-3*D,key=sym+'|'+close;
     if(czfEightWeeks.has(key))return czfEightWeeks.get(key);
     const h=window.__pcIctHost?.();if(!h)return null;
@@ -42939,7 +42940,7 @@ export default {
     }).catch(()=>null);
     if(czfEightWeeks.size>=150)czfEightWeeks.delete(czfEightWeeks.keys().next().value);czfEightWeeks.set(key,task);const r=await task;if(!r)czfEightWeeks.delete(key);return r;
   }
-  async function scanCzfMtfPaper(al,frameOverride=null) {
+  async function scanCzfMtfPaper(al,frameOverride=null,manageOnly=false) {
     if(al.botSetupStrategy?.all8&&!frameOverride){
       if(czfEightBusy.has(al.id))return;czfEightBusy.add(al.id);
       try{
@@ -42947,8 +42948,11 @@ export default {
         // Current original chart/upper route is retained for trades opened under that configuration.
         const legacy=window.PusulaCzfMtf.timeframe(defs),jobs=grid.map(([chart,upper])=>chart===legacy.chart?{chart,upper:legacy.upper}:{chart,upper});
         if(!jobs.some(j=>j.chart===legacy.chart))jobs.push(legacy);
-        // At simultaneous boundaries evaluate shorter frames last, without sharing entry state.
-        for(const j of jobs.sort((a,b)=>b.chart-a.chart)){if(!al.active)break;await scanCzfMtfPaper(al,j);}
+        // Protect existing positions first without scanning the full list, then shortest due entries.
+        const rows=(al.runDevice==='mobile'?mobileCzfOpen():desktopBotOpen('CZF MTF')).filter(r=>r.radarAlarmId===al.id);
+        const frameKey=j=>j.chart<1?Math.round(j.chart*60)+'d':j.chart===24?'1G':j.chart+'s';
+        for(const j of jobs.filter(j=>rows.some(r=>r.tf===frameKey(j)))){if(!al.active)break;await scanCzfMtfPaper(al,j,true);}
+        for(const j of jobs.sort((a,b)=>a.chart-b.chart)){if(!al.active)break;await scanCzfMtfPaper(al,j);}
       }finally{czfEightBusy.delete(al.id);}
       return;
     }
@@ -42969,14 +42973,14 @@ export default {
     const now=Date.now(),event=Math.floor(now/step)*step;
     const frameKey=rules.chart<1?Math.round(rules.chart*60)+'d':rules.chart===24?'1G':rules.chart+'s';
     const open=ledger().filter(r=>r.radarAlarmId===al.id&&(!frameOverride||r.tf===frameKey));
-    const cycleKey=frameOverride?al.id+'|'+frameKey:al.id;
+    const cycleKey=frameOverride?al.id+'|'+frameKey+(manageOnly?'|exit':''):al.id;
     if(liq)await checkCzfLiqRisk(al,open.filter(r=>r.czfLiqRisk),allowed);
     if(!allowed())return;
     if (!al.openEnded && al.expiresAt && now>=al.expiresAt && !al.botDraining) {
       if(!setDesktopBotDrain(key) || !open.length)return;
     }
     // Run at the selected UTC chart candle close (Türkiye = UTC+3). Never rescan the market within the same candle.
-    const canEnter=()=>!al.botDraining && !al.expired && Number.isFinite(al.createdAt) &&
+    const canEnter=()=>!manageOnly && !al.botDraining && !al.expired && Number.isFinite(al.createdAt) &&
       event>=al.createdAt && Date.now()-event<=15*60000 && (al.openEnded || !al.expiresAt || Date.now()<al.expiresAt);
     const manage=open.filter(r=>r.entryAt<event);
     if(now-event<10000)return;
@@ -43040,7 +43044,7 @@ export default {
       }
       if(czfMtfCycle.size>300)czfMtfCycle.clear();
       const cycle={event,setupAt:al.createdAt,quoteAt:now,pending:[],signals:new Map()};
-      czfMtfCycle.set(cycleKey,cycle);if(frameOverride)czfMtfCycle.set(al.id,cycle);
+      czfMtfCycle.set(cycleKey,cycle);if(frameOverride&&!manageOnly)czfMtfCycle.set(al.id,cycle);
       czfMtfScanning.add(al.id);syncDesktopBotRows();
       if(sameSetup&&previous.pending.some(a=>a.exit))cycle.pending=await flush(previous.pending,previous.event);
       let selected=[];
@@ -43054,13 +43058,15 @@ export default {
         if(!selected?.length){botNotices.set(key,'Binance vadeli parite listesi veya piyasa değeri verisi bulunamadı.');selected=[];}
       }
       const marketSymbols=[...new Set([...manage.map(r=>r.sym),...selected])];
-      if(allowed() && (canEnter() || marketSymbols.length)){
+      if(!manageOnly && allowed() && (canEnter() || marketSymbols.length)){
         if(czfMtfWatched.size>20)czfMtfWatched.clear();
         czfMtfWatched.set(al.id,{setupAt:al.createdAt,event,pairs:marketSymbols});
       }
       if(!allowed()||!marketSymbols.length)return;
+      const managing=new Set(manage.map(r=>r.sym));
       const states=await runWithConcurrency(marketSymbols,4,async sym=>{
-        if(!allowed())return null;
+        const due=()=>allowed()&&(!frameOverride||managing.has(sym)||canEnter());
+        if(!due())return null;
         const id=(liq?'liq|'+JSON.stringify(rules.liqInputs)+'|'+(rules.chosenUpper||''):makine?'makine|'+(rules.chosenUpper||''):'czfmtf')+'|'+sym+'|'+event+'|'+rules.chart+'|'+rules.upper+'|'+rules.upperOff+'|'+rules.mode+'|'+rules.line+'|'+rules.quality+'|'+JSON.stringify(rules.filters), existing=czfMtfEventData.get(id);
         if(existing?.result)return [sym,existing.result];
         if(existing && Date.now()-existing.at<180000)return null;
@@ -43071,12 +43077,19 @@ export default {
           const page=(start,n)=>binanceUsdMPublic('/klines?'+new URLSearchParams({symbol:pair,interval:sourceStep.interval,
             startTime:String(start),endTime:String(start+n*sourceStep.step-1),limit:String(n)}),{validate:Array.isArray});
           const first=event-warmup,pages=[];
-          for(let i=0;i<count;i+=1000){
-            if(!allowed())return null;
-            pages.push(await page(first+i*sourceStep.step,Math.min(1000,count-i)));
+          let raw;
+          if(frameOverride){
+            czfClosedHistory ||= api.createClosedHistory();
+            raw=await czfClosedHistory.load({symbol:pair,interval:sourceStep.interval,step:sourceStep.step,from:first,to:event,page,allowed:due});
+          }else{
+            for(let i=0;i<count;i+=1000){
+              if(!allowed())return null;
+              pages.push(await page(first+i*sourceStep.step,Math.min(1000,count-i)));
+            }
+            if(pages.some((rows,i)=>rows.length!==Math.min(1000,count-i*1000)))return null;
+            raw=pages.flat();
           }
-          if(pages.some((rows,i)=>rows.length!==Math.min(1000,count-i*1000)))return null;
-          const raw=pages.flat();
+          if(!due())return null;
           let score=null,aux=null;
           if(!al.botDraining&&api.activeFilters(rules).length){
             aux=await czfLoadAux(pair,event,event,rules).catch(()=>null);
@@ -43112,7 +43125,7 @@ export default {
               result.qualityScore=qualified.score??null;result.entryWhy=qualified.reason;
             }
           }
-          result.scanScore=score;if(frameOverride)result.weekly=await czfWeeklyContext(sym,event);
+          result.scanScore=score;if(frameOverride)result.weekly=window.PusulaBotScope.lastClosedWeek(raw,event,sourceStep.step)||await czfWeeklyContext(sym,event);
           czfMtfEventData.set(id,{result});
           return [sym,result];
         }catch(_){
@@ -43128,16 +43141,22 @@ export default {
       const watches=states.filter(Boolean).flatMap(([sym,x])=>{const b=x.fourHistory?.at(-1);if(!b)return [];const a=x.side?[{symbol:sym,tf:frameKey,side:x.side,score:x.qualityScore,limit:b.close??b.c,scenario:api.frameLabel(rules.chart)+' / '+api.frameLabel(rules.upper)+' · '+(x.rule||'')+' '+(x.entryWhy||'Yapı onaylı'),expiry:event+step}]:[];
         if(frameOverride){for(const [kind,side,levels] of [['Lowest',1,[b.lowRef]],['Highest',-1,[b.highRef]]]){if(!Array.isArray(levels))continue;for(const [i,v]of levels.entries())if(Number.isFinite(v)&&v>0)a.push({symbol:sym,tf:frameKey,side,limit:v,scenario:kind+' #'+(i+1),observed:true,expiry:event+step});}if(x.weekly)a.push({symbol:sym,tf:'1w',side:0,limit:x.weekly.open,zoneLo:x.weekly.low,zoneHi:x.weekly.high,scenario:'Son kapanan hafta',observed:true,expiry:x.weekly.end+604800000});}
         return a;});
-      if(frameOverride){czfEightWatch.set(cycleKey,watches);window.__pcResearchWatch?.('czf',{plans:[...czfEightWatch.entries()].filter(([k])=>k.startsWith(al.id+'|')).flatMap(([,v])=>v).filter(p=>p.expiry>Date.now())});const status=$('#czfMtfRadarRow [data-czf-multi-status]');if(status)status.textContent='8 zaman taraması · '+[...czfEightWatch.keys()].filter(k=>k.startsWith(al.id+'|')).length+'/8 zaman okundu.';}
-      else window.__pcResearchWatch?.('czf',{plans:watches});
-      if(allowed())czfMtfWatched.set(al.id,{setupAt:al.createdAt,event,pairs:[...new Set([...ranked,...manage.map(r=>r.sym)])]});
+      if(frameOverride&&!manageOnly){
+        czfEightWatch.set(cycleKey,watches);czfEightCoverage.set(cycleKey,{ok:barsBySym.size,total:marketSymbols.length,event,chart:rules.chart});
+        if(czfEightWatch.size>100)czfEightWatch.delete(czfEightWatch.keys().next().value);
+        if(czfEightCoverage.size>100)czfEightCoverage.delete(czfEightCoverage.keys().next().value);
+        window.__pcResearchWatch?.('czf',{plans:[...czfEightWatch.entries()].filter(([k])=>k.startsWith(al.id+'|')).flatMap(([,v])=>v).filter(p=>p.expiry>Date.now())});
+        const status=$('#czfMtfRadarRow [data-czf-multi-status]'),coverage=[...czfEightCoverage.entries()].filter(([k])=>k.startsWith(al.id+'|')).map(([,v])=>v).filter(v=>v.event===Math.floor(Date.now()/(v.chart*api.H))*v.chart*api.H);
+        if(status)status.textContent='8 zaman taraması · '+coverage.filter(v=>v.ok===v.total).length+'/8 tam · '+coverage.filter(v=>v.ok!==v.total).length+' eksik zaman.';
+      }else if(!manageOnly)window.__pcResearchWatch?.('czf',{plans:watches});
+      if(!manageOnly&&allowed())czfMtfWatched.set(al.id,{setupAt:al.createdAt,event,pairs:[...new Set([...ranked,...manage.map(r=>r.sym)])]});
       const ordered=ranked.slice().sort((a,b)=>(barsBySym.get(b)?.qualityScore??-1)-(barsBySym.get(a)?.qualityScore??-1)||a.localeCompare(b));
       for(const sym of new Set([...ordered,...marketSymbols])){
         const signal=barsBySym.get(sym);
         if(!signal){cycle.signals.set(sym,{sym,side:'—',status:'Binance mum verisi yok'});continue;}
         const row=ledger().find(t=>t.sym===sym && t.radarAlarmId===al.id&&(!frameOverride||t.tf===frameKey));
         const exit=row && api.pendingExit(row,signal.fourHistory);
-        const enter=canEnter() && candidates.has(sym) && signal.signalAt===event && signal.side!==0 && !signal.entryWhy &&
+        const enter=canEnter() && (!frameOverride||!api.activeFilters(rules).length||barsBySym.size===marketSymbols.length) && candidates.has(sym) && signal.signalAt===event && signal.side!==0 && !signal.entryWhy &&
           !state.journal.some(t=>sameDevice(t)&&t.botTag===key&&t.sym===sym&&t.czfMtfSignalAt===event);
         cycle.signals.set(sym,{sym,side:signal.side>0?'Long':signal.side<0?'Short':'—',
           score:candidates.has(sym)?signal.qualityScore??null:null,
