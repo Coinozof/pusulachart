@@ -15,10 +15,14 @@ with sync_playwright() as p:
    choices=page.locator('#'+key+'List option').all_text_contents()
    assert 'Sanal test listesi' in choices,(key,choices)
    page.evaluate('(k)=>document.getElementById(k+"Settings").click()',key)
-  assert page.locator('#starHours option[value=multi]').count()==1
-  assert page.locator('#bakomeFrame option[value=multi]').count()==1
-  assert page.locator('#darulaFrame option[value=multi]').count()==1
-  assert page.locator('#apexFrame option[value=multi]').count()==1
+  # The modern simultaneous selection must be real, and Safari must have
+  # no legacy native options (not even hidden ones).
+  frames=['all','5m','15m','30m','1h','2h','4h','6h','1d','1w']
+  for id in ('starHours','bakomeFrame','darulaFrame','apexFrame','sniperMode','fractalFrame','hybridAlphaFrame','seniorMode'):
+   mode=page.locator('#'+id)
+   assert mode.evaluate("el=>[...el.options].map(o=>o.value)")==frames,id
+   assert mode.evaluate("el=>PusulaBotTime.get(el)")=='all',id
+   assert mode.evaluate("el=>PusulaBotScope.frameList(PusulaBotTime.get(el))")==frames[1:],id
   # A local synthetic fixture is used ONLY in this isolated test browser, never in production.
   rows=page.evaluate("""()=>{const start=Date.now()-1000,p={symbol:'BTCUSDT',side:1,entry:100,entryAt:start+100,qty:2,entryFee:1};window.__pcSyncResearchJournal('sniper',{openPositions:[p]},start,{BTCUSDT:103});window.__pcSyncResearchJournal('sniper',{openPositions:[p]},start,{BTCUSDT:103});return (window.__pcRadarSummaryRows()||[]).filter(r=>r.researchPaper).map(r=>({tag:r.botTag,s:r.sym,pnl:r.pnl}));}""")
   assert rows==[{'tag':'SNIPER SMC BOT','s':'BTCUSDT.P','pnl':5}],rows
