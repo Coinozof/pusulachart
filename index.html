@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612252142">
+<meta name="pusula-release" content="202612252202">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -27883,7 +27883,7 @@ function getWlVal(sym, col) {
   if (col==='pct' || col==='change') {
     const u3w = typeof getUtc3ChangeInfo === 'function' ? getUtc3ChangeInfo(s.s, price ?? NaN) : null;
     if (u3w) return col==='pct' ? u3w.pct : u3w.chg;
-    return price!=null && t?.open>0 ? (col==='pct' ? (price/t.open-1)*100 : price-t.open) : null;
+    return price!=null && t?.live && t.marketOpenValid && t.open>0 ? (col==='pct' ? (price/t.open-1)*100 : price-t.open) : null;
   }
   if (col==='volume') return t?.live && t.q>0 ? t.q : null;
   if (col==='funding' && state.watchMetricPeriods?.funding) return m['funding_'+state.watchMetricPeriods.funding] ?? null;
@@ -46743,9 +46743,9 @@ function futuresDataBroker(){
   }});
   return window.__pcFuturesDataBroker=broker;
 }
-async function fetchJson(url,ms=8500,parent,options={}){
+async function fetchJson(url,ms=8500,parent,{priority:requestedPriority=false,...options}={}){
   if(!binanceFuturesVenue(url))return fetchJsonTransport(url,ms,parent,options);
-  let priority=/\/(?:ticker\/bookTicker|exchangeInfo)(?:\?|$)/.test(url);
+  let priority=requestedPriority||/\/(?:ticker\/bookTicker|exchangeInfo)(?:\?|$)/.test(url);
   try{
     const u=new URL(url);
     if(parent&&foregroundMarketLoad?.signal===parent||binanceFuturesVenue(url)===curSym?.src&&u.pathname.endsWith('/klines')&&!u.searchParams.has('startTime')&&!u.searchParams.has('endTime')&&u.searchParams.get('symbol')===curSym.id&&u.searchParams.get('interval')===curTf.bi)priority=true;
@@ -46824,6 +46824,8 @@ function setUtc3RefOpen(sym, openPrice, dayStartMs = getUtc3DayStartMs(), exact 
   if (t) {
     t.utc3DayStart = dayStartMs;
     t.utc3Open = openPrice;
+    t.utc3OpenExact = Boolean(exact);
+    t.marketOpenValid = true;
     t.open = openPrice;
     if (t.live && Number.isFinite(t.price) && openPrice > 0) {
       const pct = (t.price / openPrice - 1) * 100;
@@ -46887,7 +46889,7 @@ function getUtc3ChangeInfo(sym, livePrice, fallbackBars = null, nowMs = Date.now
     if (cached && cached.dayStartMs === dayStart && Number.isFinite(cached.open) && cached.open > 0) {
       refOpen = cached.open;
     }
-    if (!refOpen && t && t.utc3DayStart === dayStart && Number.isFinite(t.utc3Open) && t.utc3Open > 0) {
+    if (!refOpen && t && t.utc3DayStart === dayStart && t.utc3OpenExact && Number.isFinite(t.utc3Open) && t.utc3Open > 0) {
       refOpen = t.utc3Open;
     }
     if (!refOpen && Array.isArray(fallbackBars) && fallbackBars.length) {
@@ -46900,7 +46902,7 @@ function getUtc3ChangeInfo(sym, livePrice, fallbackBars = null, nowMs = Date.now
     if (sym && (!cached || cached.dayStartMs !== dayStart || !cached.exact)) {
       ensureUtc3OpenForSymbol(sym, nowMs);
     }
-    if (!refOpen && t && Number.isFinite(t.open) && t.open > 0) {
+    if (!refOpen && t?.live && t.marketOpenValid && Number.isFinite(t.open) && t.open > 0) {
       if (t.utc3DayStart && t.utc3DayStart !== dayStart && Number.isFinite(livePrice) && livePrice > 0) {
         refOpen = livePrice;
       } else {
@@ -46931,6 +46933,8 @@ setInterval(() => {
         if (!tk || !Number.isFinite(tk.price) || tk.price <= 0) continue;
         tk.utc3DayStart = curDayStart;
         tk.utc3Open = tk.price;
+        tk.utc3OpenExact = false;
+        tk.marketOpenValid = false;
         tk.open = tk.price;
         tk.pc = 0; tk.pct = 0; tk.chg = 0;
       }
@@ -46950,18 +46954,23 @@ function setPrice(s, price, open, allowAlarm = true) {
   if (cached && cached.dayStartMs === dayStart && cached.open > 0) {
     t.utc3DayStart = dayStart;
     t.utc3Open = cached.open;
+    t.utc3OpenExact = Boolean(cached.exact);
+    t.marketOpenValid = true;
     t.open = cached.open;
   } else if (t.utc3DayStart && t.utc3DayStart !== dayStart) {
     t.utc3DayStart = dayStart;
     t.utc3Open = price;
+    t.utc3OpenExact = false;
+    t.marketOpenValid = false;
     t.open = price;
   } else if (open && isFinite(open) && !(t.utc3DayStart === dayStart && t.utc3Open > 0)) {
     t.open = open;
+    t.marketOpenValid = true;
   }
-  if (t.open > 0) {
+  if (t.marketOpenValid && t.open > 0) {
     const pct = (price / t.open - 1) * 100;
     t.pc = pct; t.pct = pct; t.chg = pct;
-  }
+  } else {t.pc=null;t.pct=null;t.chg=null;}
   t.live = true; t.ts = Date.now();
   if (allowAlarm && was) checkPriceAlarms(s, prev, price,'quote',prev===price);
   else if (!allowAlarm && !currentAlarmTrade(resolveSym(s))) resetPriceAlarmBaselineForSym(s);
@@ -47065,11 +47074,11 @@ async function bnKlines(id, interval, limit = 500, endTime = null, startTime = n
   if (!bounded && !background) conn.rest = 'hata';
   throw new Error('Binance REST');
 }
-function binanceMarketKlines(market,interval,limit=500,endTime=null,startTime=null,background=false,signal) {
+function binanceMarketKlines(market,interval,limit=500,endTime=null,startTime=null,background=false,signal,options={}) {
   if (market.src === 'bn') return bnKlines(market.id,interval,limit,endTime,startTime,background,signal);
-  return binanceFuturesKlines(market,interval,limit,endTime,startTime,signal);
+  return binanceFuturesKlines(market,interval,limit,endTime,startTime,signal,options);
 }
-async function binanceFuturesKlines(market,interval,limit,endTime,startTime,signal,{usdMBackup=false}={}) {
+async function binanceFuturesKlines(market,interval,limit,endTime,startTime,signal,{usdMBackup=false,priority=false}={}) {
   const params = new URLSearchParams({symbol:market.id,interval,limit:String(Math.max(1,Math.min(HISTORY_PAGE_SIZE,limit)))});
   if (Number.isFinite(endTime)) params.set('endTime',String(Math.floor(endTime)));
   if (Number.isFinite(startTime)) params.set('startTime',String(Math.floor(startTime)));
@@ -47078,7 +47087,7 @@ async function binanceFuturesKlines(market,interval,limit,endTime,startTime,sign
   const data = usdMBackup && market.src==='bnf'
     ? await binanceUsdMPublic('/klines?'+params,{ms:6500,backupMs:8500,signal,
         validate:rows=>Array.isArray(rows) && rows.length>0 && Number.isFinite(+rows.at(-1)?.[0]) && +rows.at(-1)?.[4]>0})
-    : await fetchJson(primary+'/klines?'+params,6500,signal);
+    : await fetchJson(primary+'/klines?'+params,6500,signal,{priority});
   if (!Array.isArray(data)) throw Error('Binance Vadeli mum verisi alınamadı');
   const coin = market.src === 'bnd';
   return sanitizeBars(data.map((row,i)=>({
@@ -50274,7 +50283,7 @@ function mobileSparkRows(m,rows,now,day){
   return {points,open:actual[0].o,exact};
 }
 function requestMobileSparks(symbols){
-  if(state.mobileWatchDayTrend===false||document.hidden||foregroundMarketLoad||!document.querySelector('#pcMobHome.open'))return;
+  if(state.mobileWatchDayTrend===false||document.hidden||!document.querySelector('#pcMobHome.open'))return;
   const now=Date.now(),day=getUtc3DayStartMs(now),slot=Math.floor(now/mobileSparkStep);
   for(const sym of symbols){
     if(mobileSparkInFlight>=3)break;
@@ -50289,7 +50298,7 @@ function requestMobileSparks(symbols){
       try{
         const frame={...ALL_TFS.find(t=>t.bi==='30m'),yr:'5d'};
         const rows=isBinanceMarket(m)
-          ? await binanceMarketKlines(m,'30m',48,now,day,true)
+          ? await binanceMarketKlines(m,'30m',48,now,day,true,undefined,{priority:true})
           : (await loadMarketSeries(m,frame,48,{background:true})).bars;
         if(getUtc3DayStartMs()!==day)return;
         const result=mobileSparkRows(m,rows,Date.now(),day);
@@ -50297,7 +50306,7 @@ function requestMobileSparks(symbols){
         else entry.retryAt=Date.now()+120000;
       }catch(error){
         entry.retryAt=Date.now()+120000;
-        if([403,418,429,451].includes(error?.status))mobileSparkSourceCooldown.set(m.src,Date.now()+15*60000);
+        if([403,418,429,451].includes(error?.status))mobileSparkSourceCooldown.set(m.src,Math.max(Date.now()+120000,error?.retryAt||0,binanceFuturesCooldownUntil(m.src)));
       }finally {entry.pending=false;mobileSparkInFlight--;}
     })();
   }
@@ -50417,7 +50426,8 @@ window.__pcMobBridge = {
     const raw=fl?(fl.pairs||[]).map(pair=>({pair:market?null:pair,m:resolveSym(pair)})).filter(x=>x.m):[];
     const pool=query?raw.filter(({m})=>m.s.toUpperCase().includes(query)||(m.n||'').toUpperCase().includes(query)):raw;
     return pool.map(({pair,m})=>{
-      const p=getWlVal(m.s,'price'),pc=getWlVal(m.s,'pct');
+      const p=getWlVal(m.s,'price'),crypto=isBinanceMarket(m)||m.src==='bna',pc=crypto?null:getWlVal(m.s,'pct');
+      if(isBinanceMarket(m))ensureUtc3OpenForSymbol(m);
       const day=getUtc3DayStartMs(),ref=getUtc3Cache().get(m.s),spark=mobileSparkData(m);
       const exactOpen=spark?.exact?spark.open:ref?.exact&&ref.dayStartMs===day?ref.open:null;
       const open=exactOpen??spark?.open;
@@ -53179,7 +53189,7 @@ document.addEventListener('DOMContentLoaded', () => {
     api()?.requestMobileSparks?.(syms);
   }
   function mobileWatchPct(item){return Number.isFinite(item.pct)?(item.pct>=0?'+':'−')+'%'+Math.abs(item.pct).toFixed(2):'—';}
-  function mobileWatchPctTitle(item){return Number.isFinite(item.dayPct)?'TSİ 03:00 açılışına göre değişim':item.sparkSession?'Bugünkü seans açılışına göre değişim':'Borsa değişimi; TSİ 03:00 açılışı doğrulanmadı';}
+  function mobileWatchPctTitle(item){return !Number.isFinite(item.pct)?'TSİ 03:00 açılışı bekleniyor':Number.isFinite(item.dayPct)?'TSİ 03:00 açılışına göre değişim':item.sparkSession?'Bugünkü seans açılışına göre değişim':'Borsa değişimi; TSİ 03:00 açılışı doğrulanmadı';}
   function renderHome() {
     const b = api(); if (!b) return;
     const catsEl = byId('pcMobHomeCats');

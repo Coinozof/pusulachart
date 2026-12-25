@@ -14,7 +14,7 @@ def fixture(page):
     source=(Path(__file__).resolve().parents[2]/'index.html').read_text()
     marker='window.__pcMobBridge = {'
     assert source.count(marker)==1
-    html=source.replace(marker,"window.__watchDayFixture={setUtc3RefOpen,setPrice,getUtc3DayStartMs,getUtc3Cache,renderWatchlist,mobileSparkCache,mobileSparkRows,resolveSym,binanceFuturesCooldownUntil};"+marker)
+    html=source.replace(marker,"window.__watchDayFixture={setUtc3RefOpen,setPrice,getUtc3DayStartMs,getUtc3Cache,renderWatchlist,mobileSparkCache,mobileSparkRows,resolveSym,binanceFuturesCooldownUntil,T,watchTradeConnections,watchTradeTicks,getWlVal};"+marker)
     page.route(re.compile(r'^'+re.escape(URL)+r'(?:\?.*)?$'),lambda r:r.fulfill(status=200,content_type='text/html; charset=utf-8',body=html))
 
     heads={'access-control-allow-origin':'*'}
@@ -152,6 +152,37 @@ with sync_playwright() as p:
         a=market(mobile,True,kind);b=market(desktop,False,kind)
         assert a==b and len(set(a))==65,(kind,a,b)
         assert all(x.endswith('.P')==(kind=='futures') for x in a)
+    # A futures stream price can arrive before its real reference and candles.
+    # A seeded registration price of 1 must not produce +4,944,910%.
+    market(mobile,True,'futures')
+    sym=mobile.locator('#pcMobHomeBody .mh-row[data-mhsym]').first.get_attribute('data-mhsym')
+    result=mobile.evaluate("""s=>{
+      const f=__watchDayFixture,b=__pcMobBridge,m=f.resolveSym(s),k=m.src+':'+m.id;
+      const old=f.T[s],oldRef=f.getUtc3Cache().get(s),oldSpark=f.mobileSparkCache.get(s);
+      const oldConnection=f.watchTradeConnections.get(m.src),oldTick=f.watchTradeTicks.get(k);
+      try {
+        f.T[s]={price:1,open:1,prev:1,live:false,ts:0};
+        f.getUtc3Cache().delete(s);f.mobileSparkCache.delete(s);
+        f.watchTradeConnections.set(m.src,{socket:{readyState:1}});
+        f.watchTradeTicks.set(k,{price:49450.1,at:Date.now(),seq:100});
+        const get=()=>b.getWatchlistPairs(b.mobileWatchView().id,'').find(x=>x.s===s);
+        const missing=get(),desktopMissing=f.getWlVal(s,'pct');
+        f.setPrice(s,49450.1,null,false);
+        const noOpen=get(),desktopNoOpen=f.getWlVal(s,'pct');
+        f.setUtc3RefOpen(s,49200,f.getUtc3DayStartMs(),true);
+        const verified=get();
+        return {missing,desktopMissing,noOpen,desktopNoOpen,verified};
+      }finally{
+        f.T[s]=old;if(oldRef)f.getUtc3Cache().set(s,oldRef);else f.getUtc3Cache().delete(s);
+        if(oldSpark)f.mobileSparkCache.set(s,oldSpark);else f.mobileSparkCache.delete(s);
+        if(oldConnection)f.watchTradeConnections.set(m.src,oldConnection);else f.watchTradeConnections.delete(m.src);
+        if(oldTick)f.watchTradeTicks.set(k,oldTick);else f.watchTradeTicks.delete(k);
+      }
+    }""",sym)
+    assert result['missing']['pct'] is None and result['missing']['sparkPoints']==[] and result['missing']['px']!='—',result
+    assert result['noOpen']['pct'] is None and result['desktopMissing'] is None and result['desktopNoOpen'] is None,result
+    assert abs(result['verified']['pct']-(49450.1/49200-1)*100)<1e-9,result
+    print('PASS futures stream before reference: real price, no seed percentage; verified daily open restores correct percentage',ENGINE,flush=True)
     mobile.locator('#pcMobMiniBar').tap();expect(mobile.locator('#pcMobHome')).not_to_be_visible()
     expect(mobile.locator('#card-watch #wlMarkets')).to_have_count(1)
     mobile.locator('#pcMobSymBtn').tap();expect(mobile.locator('#pcMobHome #wlMarkets')).to_be_visible()
