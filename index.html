@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612250808">
+<meta name="pusula-release" content="202612250850">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -4739,7 +4739,7 @@ header.top #studioData{display:none!important}
 }
 
 #scAiStatusBar{display:grid;grid-template-columns:minmax(0,1fr)}
-#scBotRows{display:grid;gap:5px;min-width:0;width:100%}
+#scBotRows{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;min-width:0;width:100%}
 .radar-bot{background:var(--panel);border:1px solid var(--line);border-radius:8px;min-width:0}
 .radar-bot-head{display:flex;align-items:center;gap:4px 7px;padding:6px 8px;min-width:0}
 .radar-bot-name{flex:1;min-width:0;font-size:12px;overflow-wrap:anywhere}
@@ -6422,9 +6422,8 @@ html[data-pc-neutral="frost"] #chartSetModal #chartSetTabs button:is(.active,.on
   #sideWorkspace .radar-market-context .sc-ai-pill {font-size:10px;height:auto;white-space:normal;text-align:left;box-shadow:none;border:0;padding:0;background:none;max-width:100%}
   #sideWorkspace #scBotRows {display:grid;grid-template-columns:minmax(0,1fr);gap:6px;align-items:start}
   #sideWorkspace #scAiBridgeBtn {grid-column:1/-1;min-height:30px}
-  @container workspace (min-width:620px) {
-    #sideWorkspace #scBotRows {grid-template-columns:repeat(2,minmax(0,1fr))}
-  }
+  /* Radar cards always occupy one full-width row, including a widened dock. */
+  #sideWorkspace #scBotRows > * {grid-column:1/-1;min-width:0;max-width:100%}
 
   /* Bot cards */
   #sideWorkspace #scBotRows .radar-bot {min-width:0;border-radius:9px;box-shadow:none}
