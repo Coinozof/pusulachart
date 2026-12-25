@@ -50,21 +50,23 @@ with sync_playwright() as p:
   page.goto(url);page.wait_for_function("typeof window.__radarNativeSmoke==='function' && document.getElementById('czfMultiWatchMode')")
   page.locator('#pcMobRadarBtn' if width<768 else '#workspaceRail [data-dock=scan]').click()
   for field in ['scAvwap3xgFrames','czfMultiWatchMode']:
-   expected=['all','5m','15m','30m','1h','2h','4h','6h','1d','1w']
+   expected=['all','15m','30m','1h','2h','4h','6h','1d','1w']
    assert page.locator('#'+field).evaluate("e=>Array.from(e.options).map(o=>o.value)")==expected
    assert page.locator('#'+field).input_value()=='all'
   assert page.locator('#czfMtfRuleMode').input_value()=='both'
   if width>768:
    for kind in ['CZF MTF','AVWAP-3X']:
-    for mode,key,interval in [('5m','5d','5m'),('1w','1H','1d' if kind=='CZF MTF' else '1w')]:
+    for mode,key,interval in [('15m','15d','15m'),('1w','1H','1d' if kind=='CZF MTF' else '1w')]:
      v=page.evaluate("([bot,mode])=>__radarNativeSmoke(bot,mode)",[kind,mode])
      assert [v['trades'],interval in v['log']]==[[['BTCUSDT.P',key,101,'open']],True],v
      print(kind,mode,'PASS',v,flush=True)
    for kind in ['CZF MTF','AVWAP-3X']:
+    retired=page.evaluate("bot=>__radarNativeSmoke(bot,'5m')",kind)
+    assert not retired['trades'],retired
     v=page.evaluate("bot=>__radarNativeSmoke(bot,'all')",kind)
     assert len(v['trades'])==1,v
-    if kind=='CZF MTF':assert sorted(set(round(c*60) for c,u in v['wk']))==[5,15,30,60,120,240,360,1440,10080],v
-    else:assert sorted(set(v['log']))==sorted(['5m','15m','30m','1h','2h','4h','6h','1d','1w']),v
-    print(kind,'all nine dispatch PASS',flush=True)
+    if kind=='CZF MTF':assert sorted(set(round(c*60) for c,u in v['wk']))==[15,30,60,120,240,360,1440,10080],v
+    else:assert sorted(set(v['log']))==sorted(['15m','30m','1h','2h','4h','6h','1d','1w']),v
+    print(kind,'all eight dispatch PASS',flush=True)
   print('Native form and defaults:',width,'PASS',flush=True);page.close()
  b.close()

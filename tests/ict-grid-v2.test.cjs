@@ -1,13 +1,14 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const {run,aggregate}=require('../ict-model.js'),P=require('../ict-portfolio.js'),H=3600000,D=24*H,F=300000;
 const clock=Date.UTC(2025,0,6),range=(n,u)=>Array.from({length:n},(_,i)=>[clock+i*u,100,103,99,101,10,clock+(i+1)*u-1]);
-test('nine execution frames; all five real ICT model runs per symbol; selection and legacy 12h stay distinct',()=>{
+test('eight signal frames; all five real ICT model runs per symbol; selection and legacy 12h stay distinct',()=>{
  const calls=[],ctx=vm.createContext({PusulaICT:{run(rows,f,c){calls.push([c.model,c.barsPerSignal*c.baseMs,c.executionRows?.length]);return {zones:[],events:[],ledger:[],bias:0};}}});
  vm.runInContext(fs.readFileSync(require.resolve('../ict-portfolio.js'),'utf8'),ctx);const q=ctx.PusulaICTPortfolio;
  const d=new Map([['ETHUSDT',{rows:range(24,F),f:{},sources:{hours:range(2,H)}}]]);
  const cfg={gridV2:true,tf:'all',model:'all',portfolioMode:'shared',baseMs:F,start:clock,end:clock+2*H};
- q.candidates(d,[],cfg);assert.equal(calls.length,45);assert.equal(new Set(calls.map(a=>a[0])).size,5);assert.deepEqual([...new Set(calls.map(a=>a[1]))],[F,900000,H/2,H,2*H,4*H,6*H,D,7*D]);
- assert.ok(calls.filter(a=>a[1]>=H).every(a=>a[2]===24));calls.length=0;q.candidates(d,[],{...cfg,tf:'5m',model:'ob'});assert.deepEqual(calls,[['ob',F,undefined]]);
+ q.candidates(d,[],cfg);assert.equal(calls.length,40);assert.equal(new Set(calls.map(a=>a[0])).size,5);assert.deepEqual([...new Set(calls.map(a=>a[1]))],[900000,H/2,H,2*H,4*H,6*H,D,7*D]);
+ assert.ok(calls.filter(a=>a[1]>=H).every(a=>a[2]===24));calls.length=0;q.candidates(d,[],{...cfg,tf:'5m',model:'ob'});assert.deepEqual(calls,[]);
+ q.candidates(d,[],{...cfg,tf:'5m',model:'ob',observedGrid:{captureAt:cfg.end,lanes:{['ETHUSDT|'+1/12+'|ob']:{[clock]:clock+F}}}});assert.deepEqual(calls,[['ob',F,undefined]]);
  assert.equal(P.frameHours('12h')[0],12);assert.ok(!P.frameHours('all').includes(12));
 });
 test('weekly signal candle opens Monday, never at the Unix Thursday epoch',()=>{

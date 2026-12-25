@@ -7,7 +7,7 @@ ENGINE = os.getenv("PUSULA_BROWSER_ENGINE", "chromium")
 FRAME_IDS = ("starHours", "sniperMode", "bakomeFrame", "fractalFrame",
              "darulaFrame", "apexFrame", "alfaPa2Frame", "ictTf",
              "hybridAlphaFrame", "seniorMode", "scAvwap3xgFrames", "czfMultiWatchMode")
-FRAME_VALUES = ["all", "5m", "15m", "30m", "1h", "2h", "4h", "6h", "1d", "1w"]
+FRAME_VALUES = ["all", "15m", "30m", "1h", "2h", "4h", "6h", "1d", "1w"]
 
 GEOMETRY = """r => {
   const head = r.querySelector('.radar-bot-head');

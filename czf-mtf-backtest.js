@@ -7,8 +7,8 @@ const D=24*H,W=7*D, radarFrames=Object.freeze([
  ['6h','6s',6,24,'6 saat'],['1d','1G',24,72,'1 gün'],['1w','1H',168,336,'1 hafta']
 ].map(Object.freeze));
 const standardTime=v=>v==='all'||radarFrames.some(r=>r[0]===v);
-const selectedTimes=v=>v==='all'?radarFrames:radarFrames.filter(r=>r[0]===v);
-const timeChoices=()=>[['all','Tüm zamanlar'],...radarFrames.map(([v,,,__,label])=>[v,label])];
+const selectedTimes=v=>radarFrames.filter(r=>r[0]!=='5m'&&(v==='all'||r[0]===v));
+const timeChoices=()=>[['all','Tüm zamanlar'],...selectedTimes('all').map(([v,,,__,label])=>[v,label])];
 const closingAt=(t,width)=>{const origin=width>=W&&width%W===0?4*D:0;return Math.floor((t-origin)/width)*width+origin;};
 const chartKey=n=>radarFrames.find(x=>x[2]===n)?.[1]||(n<1?Math.round(n*60)+'d':n+'s');
 function scanTimes(mode,defs={}){
@@ -16,7 +16,7 @@ function scanTimes(mode,defs={}){
  const source=mode==='all8'?old:selectedTimes(mode).map(x=>[x[2],x[3]]);
  const legacy=timeframe(defs);
  const jobs=source.map(([chart,upper])=>({chart,upper:chart===legacy.chart&&legacy.upper>chart?legacy.upper:upper}));
- if(mode==='all8'&&!jobs.some(j=>j.chart===legacy.chart))jobs.push(legacy);
+ if(mode==='all8'&&legacy.chart>=.25&&!jobs.some(j=>j.chart===legacy.chart))jobs.push(legacy);
  return jobs;
 }
 function normalize(raw){return raw.map(r=>Array.isArray(r)?{t:+r[0],o:+r[1],h:+r[2],l:+r[3],c:+r[4],v:+r[5],q:r[7]==null?null:+r[7],buyQ:r[10]==null?null:+r[10],buyV:r[9]==null?null:+r[9]}:r);}

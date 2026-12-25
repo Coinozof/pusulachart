@@ -15,7 +15,8 @@ with sync_playwright() as p:
   assert page.locator('#seniorMode').evaluate('e=>PusulaBotTime.get(e)')=='validated';assert page.locator('#seniorMode option[value=validated]').count()==0;page.locator('#seniorCash').fill('1500');page.locator('#seniorRisk').fill('0.5');page.locator('#seniorReport').click();expect(page.locator('#seniorResults table')).to_be_visible();expect(page.locator('#seniorResearch')).to_contain_text('%2 hedefi karşılanmadı')
   page.locator('#seniorStart').click();expect(page.locator('#seniorBadge')).to_have_text('Açık');expect(page.locator('#seniorCash')).to_be_disabled()
   expect(page.locator('#seniorPulse')).to_contain_text('20/20',timeout=120000);expect(page.locator('#seniorWatch')).to_contain_text('12s')
-  expect(page.locator('#seniorStatus')).to_contain_text('5dk gözlem güncellendi',timeout=120000)
+  expect(page.locator('#seniorStatus')).to_contain_text('yeni işlem adayı',timeout=120000)
+  assert '5dk' not in page.locator('#seniorWatch tr td:first-child').all_text_contents()
   page.locator('#seniorStop').click();expect(page.locator('#seniorBadge')).to_have_text('Kapalı')
   assert page.evaluate('JSON.parse(localStorage.getItem("pc-ict-senior-paper-ICT-SENIOR-20261225-V1")).state.settings.initial')==1500
   assert page.evaluate('window.__seniorRequests.length>0&&window.__seniorRequests.every(x=>["/klines","/fundingRate"].includes(x))')
