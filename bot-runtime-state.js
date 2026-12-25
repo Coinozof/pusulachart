@@ -1,19 +1,99 @@
-/* Per-tab paper state. No start on a new tab or a new account; reload resumes only an explicit prior session. */
+/* Explicit local paper intent. Authenticated runs are scoped to this browser
+ * profile + verified account; guest runs retain the previous per-tab contract.
+ * A suspended document is never represented as an executing service.
+ */
 (function(root,make){const api=make();if(typeof module==='object'&&module.exports)module.exports=api;else root.PusulaPaperRuntime=api;})(globalThis,function(){'use strict';
-function create(id,{storage=globalThis.sessionStorage,locks=globalThis.navigator?.locks}={}){const key='pc-paper-runtime-v1:'+id,intent=key+':active',cfg=key+':form';let release=null,pending=false;
- const read=k=>{try{return JSON.parse(storage.getItem(k)||'null')}catch{return null}};
- const off=()=>{try{storage.removeItem(intent)}catch{}};
- function save(value,active){try{if(!active)off();storage.setItem(key,JSON.stringify({version:1,value}));if(active)storage.setItem(intent,'1');return true;}catch{off();return false;}}
- function load(){const x=read(key);return x?.version===1?x.value:null;}
- function wasActive(){try{return storage.getItem(intent)==='1'&&!!load();}catch{return false;}}
- function clear(){off();try{storage.removeItem(key)}catch{}}
- function unlock(){pending=false;const done=release;release=null;done?.();}
- function start(fn,onBlocked=()=>{},auto=false){if(pending||release)return;pending=true;
-  if(!locks?.request){pending=false;if(auto){onBlocked('Tarayıcı tek sekme kilidi desteklemiyor; elle Devam seç.');return;}fn();return;}
-  void locks.request('pusula-paper-runtime:'+id,{ifAvailable:true},async lock=>{pending=false;if(!lock){onBlocked('Bu bot başka bir sekmede çalışıyor; mevcut oturum korunuyor.');return;}let done;const hold=new Promise(r=>done=r);release=done;let ok=false;try{ok=fn()!==false;}catch(e){onBlocked(e.message||'Oturum başlatılamadı.');}if(!ok)unlock();await hold;}).catch(e=>{pending=false;onBlocked(e.message||'Tek sekme kilidi kurulamadı.');});
+const context=()=>globalThis.__pcPaperContext?.()||{owner:null,pending:false,mobile:false};
+const safeStorage=name=>{try{return globalThis[name]??null;}catch{return null;}};
+function ready(fn){
+ if(typeof document==='undefined'){fn();return;}
+ let done=false;
+ const run=()=>{if(done)return;const c=context();if(c.pending&&!c.owner){
+  const rows=document.getElementById('scBotRows');if(rows&&!document.getElementById('pcPaperAuthWait')){const n=document.createElement('p');n.id='pcPaperAuthWait';n.className='sc-ai-perf-sub';n.textContent='Sanal botlar: profil doğrulanınca kayıtlı çalışma durumu yüklenecek.';rows.append(n);}return;
  }
- function restoreForm(card){const val=read(cfg);if(!val)return;for(const el of card.querySelectorAll('input[id],select[id]')){if(!Object.hasOwn(val,el.id))continue;const v=val[el.id];if(el.type==='checkbox')el.checked=!!v;else if(globalThis.PusulaBotTime?.is(el))globalThis.PusulaBotTime.set(el,v);else if(el.tagName!=='SELECT'||[...el.options].some(o=>o.value===String(v)))el.value=String(v);}}
- function persistForm(card){try{storage.setItem(cfg,JSON.stringify(Object.fromEntries([...card.querySelectorAll('input[id],select[id]')].map(e=>[e.id,e.type==='checkbox'?e.checked:globalThis.PusulaBotTime?.is(e)?globalThis.PusulaBotTime.get(e):e.value]))));}catch{}}
+ done=true;document.getElementById('pcPaperAuthWait')?.remove();window.removeEventListener('pusula-paper-account-ready',run);fn();};
+ window.addEventListener('pusula-paper-account-ready',run);
+ if(globalThis.__pcPaperStartup)Promise.resolve(globalThis.__pcPaperStartup).catch(()=>{}).then(run);else run();
+}
+function create(id,opts={}){
+ const storage=Object.hasOwn(opts,'storage')?opts.storage:safeStorage('sessionStorage'),locks=Object.hasOwn(opts,'locks')?opts.locks:globalThis.navigator?.locks;
+ const scoped=!Object.hasOwn(opts,'storage'),identity=scoped?context():{owner:null,pending:false,mobile:false},owner=identity.owner||null;
+ const key='pc-paper-runtime-v1:'+id,intent=key+':active',cfg=key+':form',prefix=owner?'pc-paper-device-v2:'+owner+':':'';
+ const recordKey=prefix+'runtime:'+id,formKey=prefix+'form:'+id;
+ let durable=null;try{durable=owner?globalThis.localStorage:null;}catch{}
+ let release=null,pending=false,epoch=0,preserving=false,stamp=null,foreign=false,attached=false,locked=false;
+ const read=(store,k)=>{try{return JSON.parse(store?.getItem(k)||'null');}catch{return null;}};
+ const record=()=>{const r=read(durable,recordKey);return r?.version===2&&r.owner===owner&&r.id===id?r:null;};
+ if(owner)stamp=record()?.stamp??null;
+ let workspaceRequired=!!record()?.workspaceRequired;
+ const isCurrent=()=>{if(!scoped)return true;const c=context();return owner?c.owner===owner&&(!workspaceRequired||c.workspace===true):!c.owner&&!c.pending;};
+ const allowed=()=>isCurrent()&&(!scoped||(!globalThis.document?.hidden||!identity.mobile)&&globalThis.navigator?.onLine!==false);
+ const localKey=k=>prefix+'data:'+k;
+ const dataStorage=owner?{getItem:k=>isCurrent()?durable?.getItem(localKey(k))??null:null,setItem:(k,v)=>{if(!isCurrent()&&!preserving)throw Error('Profil değişti');durable.setItem(localKey(k),v);},removeItem:k=>{if(!isCurrent())throw Error('Profil değişti');durable.removeItem(localKey(k));}}:safeStorage('localStorage');
+ const sameRevision=()=>!owner||(record()?.stamp??null)===stamp;
+ const off=()=>{
+  if(preserving)return true;
+  if(owner){try{const r=record();if(!r)return true;if(foreign||!sameRevision()||(!isCurrent()&&!locked))return false;return storeRecord(r.value,false);}catch{return false;}}
+  try{storage.removeItem(intent);return true;}catch{return false;}
+ };
+ function storeRecord(value,active){
+  if(!durable||(!isCurrent()&&!preserving)||(!locked&&(foreign||!sameRevision())))return false;
+  try{const next=globalThis.crypto?.randomUUID?.()||String(Date.now())+':'+Math.random();const required=workspaceRequired||context().workspace===true;durable.setItem(recordKey,JSON.stringify({version:2,owner,id,stamp:next,active:!!active,workspaceRequired:required,value}));workspaceRequired=required;stamp=next;return true;}catch{return false;}
+ }
+ function save(value,active){
+  const shouldRun=preserving?true:!!active;
+  if(owner)return storeRecord(value,shouldRun);
+  try{if(!shouldRun)off();storage.setItem(key,JSON.stringify({version:1,value}));if(shouldRun)storage.setItem(intent,'1');return true;}catch{if(!preserving)off();return false;}
+ }
+ function load(){if(owner){if(!isCurrent())return null;const x=record();if((x?.stamp??null)!==stamp&&!locked)return null;stamp=x?.stamp??null;return x?.value??null;}const x=read(storage,key);return x?.version===1?x.value:null;}
+ function wasActive(){try{return owner?!!record()?.active:storage.getItem(intent)==='1'&&read(storage,key)?.version===1;}catch{return false;}}
+ function canStop(){return isCurrent()&&!foreign&&sameRevision();}
+ function canArchive(){return canStop()&&!wasActive()&&!pending&&!locked;}
+ function clear(){if(owner){if(!canArchive())return false;try{durable.removeItem(recordKey);stamp=null;return true;}catch{return false;}}off();try{storage.removeItem(key);return true;}catch{return false;}}
+ function unlock(){if(pending)epoch++;pending=false;locked=false;const done=release;release=null;done?.();}
+ function markWaiting(message,onBlocked,auto){
+  onBlocked(message);
+  if(auto&&scoped&&typeof document!=='undefined'){const tag=id==='alfa-v2'?'alfaPa2':id,badge=document.getElementById(tag+'Badge'),stop=document.getElementById(tag+'Stop'),fresh=document.getElementById(tag+'New');if(badge&&badge.textContent!=='Açık')badge.textContent='Bekliyor';if(stop&&wasActive())stop.disabled=!canStop();if(fresh&&wasActive())fresh.disabled=true;if(id==='alfa-v2'||id==='ict')globalThis.pcRadarSummary?.setPhase(id==='alfa-v2'?'alfa':'ict','waiting');}
+ }
+ function start(fn,onBlocked=()=>{},auto=false){
+  if(pending||release||locked)return;
+  if(auto&&!wasActive())return;
+  if(!allowed()){markWaiting('Profil, bağlantı ve açık ekran bekleniyor. Kayıtlı oturum korunuyor.',onBlocked,auto);return;}
+  if(owner&&!durable){markWaiting('Cihaz depolaması kullanılamıyor; oturum başlatılmadı.',onBlocked,auto);return;}
+  if(!sameRevision()){markWaiting('Bu oturum başka bir sekmede güncellendi. Sayfayı yeniden açın.',onBlocked,auto);return;}
+  pending=true;const ticket=++epoch;
+  if(!locks?.request){pending=false;if(auto||owner){markWaiting('Güvenli tek sekme kilidi kullanılamıyor; kayıtlı çalışma korunuyor.',onBlocked,auto);return;}locked=true;try{if(fn()===false)unlock();}catch(e){unlock();onBlocked(e.message||'Oturum başlatılamadı.');}return;}
+  void locks.request('pusula-paper-runtime:'+id,{ifAvailable:true},async lock=>{
+   if(ticket!==epoch)return;pending=false;
+   if(!lock){foreign=true;markWaiting('Bu bot başka bir sekmede çalışıyor; mevcut oturum korunuyor.',onBlocked,auto);return;}
+   foreign=false;
+   if(!allowed()||!sameRevision()||(auto&&!wasActive())){markWaiting('Oturum veya bağlantı değişti. Yeniden açınca kayıt kontrol edilecek.',onBlocked,auto);return;}
+   let done;const hold=new Promise(r=>done=r);release=done;locked=true;let ok=false;
+   try{ok=fn({auto})!==false;}catch(e){markWaiting(e.message||'Oturum başlatılamadı.',onBlocked,auto);}
+   if(!ok){unlock();if(auto&&wasActive()&&scoped&&typeof document!=='undefined'){const tag=id==='alfa-v2'?'alfaPa2':id,badge=document.getElementById(tag+'Badge'),stop=document.getElementById(tag+'Stop');if(badge&&badge.textContent!=='Açık')badge.textContent='Bekliyor';if(stop)stop.disabled=!canStop();if(id==='alfa-v2'||id==='ict')globalThis.pcRadarSummary?.setPhase(id==='alfa-v2'?'alfa':'ict','waiting');}}
+   await hold;
+  }).catch(e=>{if(ticket!==epoch)return;pending=false;markWaiting(e.message||'Tek sekme kilidi kurulamadı.',onBlocked,auto);});
+ }
+ function form(){return owner?read(durable,formKey):read(storage,cfg);}
+ function restoreForm(card){const val=form();if(!val)return;for(const el of card.querySelectorAll('input[id],select[id]')){if(!Object.hasOwn(val,el.id))continue;const v=val[el.id];if(el.type==='checkbox')el.checked=!!v;else if(globalThis.PusulaBotTime?.is(el))globalThis.PusulaBotTime.set(el,v);else if(el.tagName!=='SELECT'||[...el.options].some(o=>o.value===String(v)))el.value=String(v);}}
+ function persistForm(card){try{if(!isCurrent())return;const raw=JSON.stringify(Object.fromEntries([...card.querySelectorAll('input[id],select[id]')].map(e=>[e.id,e.type==='checkbox'?e.checked:globalThis.PusulaBotTime?.is(e)?globalThis.PusulaBotTime.get(e):e.value])));if(owner)durable.setItem(formKey,raw);else storage.setItem(cfg,raw);}catch{}}
  function bindForm(card){restoreForm(card);card.addEventListener('change',()=>persistForm(card));card.addEventListener('input',()=>persistForm(card));}
- return {save,load,wasActive,clear,off,unlock,start,bindForm,restoreForm,persistForm};}
-return {create};});
+ function attach({begin,pause,blocked=()=>{}}){
+  if(attached||typeof window==='undefined')return;attached=true;
+  // On suspension, abort work and checkpoint it as enabled, not stopped.
+  // Explicit stop is still the only action which clears the enabled intent.
+  const suspend=()=>{if(pending){epoch++;pending=false;}if(!locked)return;
+   preserving=wasActive();try{pause?.();}finally{preserving=false;unlock();}if(wasActive())markWaiting('Tarama bekliyor; ekrana/bağlantıya dönünce kayıtlı oturum denetlenecek.',blocked,true);};
+  const resume=()=>{if(!locked&&!pending&&wasActive()&&(owner?context().owner===owner:isCurrent()))start(begin,blocked,true);};
+  window.addEventListener('pagehide',suspend);
+  window.addEventListener('pageshow',resume);
+  window.addEventListener('offline',suspend);
+  window.addEventListener('online',resume);
+  window.addEventListener('pusula-paper-account-ready',()=>{if(!isCurrent())suspend();resume();});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden&&identity.mobile)suspend();else if(!document.hidden)resume();});
+  resume();
+ }
+ return {save,load,wasActive,clear,off,unlock,start,attach,canStop,canArchive,isCurrent,form,bindForm,restoreForm,persistForm,dataStorage};
+}
+return {create,ready};
+});
