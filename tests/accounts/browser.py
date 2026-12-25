@@ -2234,14 +2234,14 @@ def native_mobile_runs_resume(browser, devices):
     assert phone.evaluate('nativeIntentTest.stored()')==[None,None]
     phone.evaluate("workspaceTest.openRadarControls()")
     phone.evaluate("""() => {const a=document.querySelector('#scAvwap3xgFrames'),c=document.querySelector('#czfMultiWatchMode');
-      a.value='5m';a.dispatchEvent(new Event('change',{bubbles:true}));
+      a.value='15m';a.dispatchEvent(new Event('change',{bubbles:true}));
       document.querySelector('#scAvwap3xgMargin').value='23';c.value='2h';c.dispatchEvent(new Event('change',{bubbles:true}));
       document.querySelector('.radar-czf-position-limit').value='7';
       document.querySelector('#scAvwap3xgMobileStart').click();
       document.querySelector('#czfMtfRadarRow .radar-bot-kur').click();}""")
     phone.wait_for_function('nativeIntentTest.snap().avwap && nativeIntentTest.snap().czf')
     initial=phone.evaluate('nativeIntentTest.snap()')
-    assert initial['avwap']['settings']['frames']=='5m' and initial['avwap']['settings']['margin']==23
+    assert initial['avwap']['settings']['frames']=='15m' and initial['avwap']['settings']['margin']==23
     assert initial['czf']['settings']['timeMode']=='2h' and initial['czf']['settings']['positionLimit']==7
     assert phone.evaluate('nativeIntentTest.stored()')==['active','active']
     # A second same-device tab is not another runner despite reading the same intents.
