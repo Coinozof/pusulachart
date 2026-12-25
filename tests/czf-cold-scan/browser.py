@@ -10,7 +10,7 @@ hook=r"""
   window.__czfColdScanFixture=async()=>{
     const event=Date.UTC(2026,11,25),H=3600000,M=60000,syms=Array.from({length:100},(_,i)=>'COIN'+i+'USDT.P');
     let calls=0,clock=event+10000,historyHits=[],plans=[],weeks=new Map();
-    const realNow=Date.now,origQuote=PusulaAvwap3xSim.readQuotes,origSignal=PusulaCzfMtf.signal12,origExit=PusulaCzfMtf.pendingExit,origUniverse=czfUniverse,origWeek=czfWeeklyContext,origPublic=binanceUsdMPublic,origWatch=window.__pcResearchWatch;
+    const realNow=Date.now,origQuote=avwap3xgBookJson,origSignal=PusulaCzfMtf.signal12,origExit=PusulaCzfMtf.pendingExit,origUniverse=czfUniverse,origWeek=czfWeeklyContext,origPublic=binanceUsdMPublic,origWatch=window.__pcResearchWatch;
     Date.now=()=>clock+Math.floor(calls/4)*2000;
     czfUniverse=async()=>syms;
     czfWeeklyContext=async(sym,at)=>{if(!weeks.has(sym)){calls++;const D=86400000,W=7*D,close=Math.floor((at+3*D)/W)*W-3*D;weeks.set(sym,{start:close-W,end:close,open:100,high:101,low:99,close:100.5,direction:1});}return weeks.get(sym);};
@@ -24,7 +24,7 @@ hook=r"""
     PusulaCzfMtf.signal12=async(_raw,at,{pair,rules})=>{const side=pair==='COIN99USDT'&&[.25,.5].includes(rules.chart)?1:0;
       return {side,rule:side?'signal':null,line:null,qualityScore:side?100:null,entryWhy:'',signalAt:at,fourHistory:[{t:at-H,c:100},{t:at,c:100}]};};
     PusulaCzfMtf.pendingExit=()=>null;
-    PusulaAvwap3xSim.readQuotes=async sym=>new Map(sym.map(s=>[s,{venue:'usd-m',bid:100,ask:101,receivedAt:Date.now(),exchangeAt:Date.now()}]));
+    avwap3xgBookJson=async()=>syms.map(s=>({symbol:s.replace(/\.P$/,''),bidPrice:'100',askPrice:'101',time:Date.now()}));
     window.__pcResearchWatch=(key,value)=>{if(key==='czf')plans=value.plans||[];};
     const al={id:'cold-fixture',name:'Fixture CZF',bot:'CZF MTF',runDevice:'desktop',active:true,exchange:'bnf',createdAt:event-H*48,openEnded:true,listId:'fake-list',botSetupStrategy:{all8:true,chart:4,upper:12,indicator:'p_czf_vwap_mtf',positionLimit:10,scanLimit:100,filters:{}}};
     const old={id:'old-czf',source:'ai_sim',runDevice:'desktop',botTag:'CZF MTF',testExchange:'bnf',radarAlarmId:al.id,sym:syms[0],side:'LONG',tf:'4s',status:'open',entry:100,entryAt:event-H*8,czfMtfSignalAt:event-H*8,qty:1,value:100,pnl:0};
@@ -38,7 +38,7 @@ hook=r"""
       return {first: first?{tf:first.tf,entry:first.entry,lag:first.entryAt-event,status:first.status}:null,firstCount,firstCalls,
         firstPlans,warmCalls:calls,oldPreserved:state.journal.some(r=>r.id===old.id&&r.status==='open'&&r.entry===100),
         duplicateCount:state.journal.filter(r=>r.sym===syms.at(-1)).length,warm15:historyHits.some(x=>x.interval==='15m')&&historyHits.filter(x=>x.interval==='15m').every(x=>x.n===1)};
-    }finally{al.active=false;radarAlarms=radarAlarms.filter(x=>x!==al);Date.now=realNow;PusulaAvwap3xSim.readQuotes=origQuote;PusulaCzfMtf.signal12=origSignal;PusulaCzfMtf.pendingExit=origExit;czfUniverse=origUniverse;czfWeeklyContext=origWeek;binanceUsdMPublic=origPublic;window.__pcResearchWatch=origWatch;}
+    }finally{al.active=false;radarAlarms=radarAlarms.filter(x=>x!==al);Date.now=realNow;avwap3xgBookJson=origQuote;PusulaCzfMtf.signal12=origSignal;PusulaCzfMtf.pendingExit=origExit;czfUniverse=origUniverse;czfWeeklyContext=origWeek;binanceUsdMPublic=origPublic;window.__pcResearchWatch=origWatch;}
   };
 """
 html=source.replace(marker,marker+'\n'+hook)
