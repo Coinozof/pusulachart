@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612251604">
+<meta name="pusula-release" content="202612251607">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -52938,7 +52938,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   // Swipe-to-reveal is intentionally ephemeral: no selection or journal mutation on a swipe.
   const mobWatchBody=byId('pcMobHomeBody'),WATCH_SWIPE_WIDTH=68;
-  let mobWatchSwipe=null,mobWatchOpen=null,mobWatchSuppress=null,mobWatchTrashTap=null,mobWatchNoteTimer=0,mobWatchOpenTop=0;
+  let mobWatchSwipe=null,mobWatchOpen=null,mobWatchSuppress=null,mobWatchTrashTap=null,mobWatchNoteTimer=0;
   function paintMobWatchSwipe(row,offset,open=false){
     if(!row)return;
     row.style.setProperty('--mh-swipe-x',offset+'px');row.dataset.swipeOpen=String(open);
@@ -52977,6 +52977,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const s=mobWatchSwipe;if(!s||e.pointerId!==s.pointer)return;
     mobWatchSwipe=null;
     if(!s.horizontal){
+      // A native vertical pan may cancel the pointer before the move threshold.
+      if(cancel){closeMobWatchSwipe();return;}
       // The existing chart selection remains a tap, never a pan. Some mobile
       // touch paths omit the synthesized click; use the same exact row action.
       const rowButton=s.row.querySelector('[data-mhsym]');
@@ -52991,7 +52993,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const dx=e.clientX-s.x;
     const open=cancel?s.base<0:s.base<0?dx<24:dx<=-34;
     if(mobWatchOpen&&mobWatchOpen!==s.row)paintMobWatchSwipe(mobWatchOpen,0);
-    mobWatchOpen=open?s.row:null;mobWatchOpenTop=mobWatchBody.scrollTop;paintMobWatchSwipe(s.row,open?-WATCH_SWIPE_WIDTH:0,open);
+    mobWatchOpen=open?s.row:null;paintMobWatchSwipe(s.row,open?-WATCH_SWIPE_WIDTH:0,open);
     if(!cancel){mobWatchSuppress={row:s.row,until:performance.now()+550};if(e.cancelable)e.preventDefault();}
   }
   mobWatchBody.addEventListener('pointerup',e=>finishMobWatchSwipe(e,false),{passive:false});
@@ -53006,7 +53008,10 @@ document.addEventListener('DOMContentLoaded', () => {
   document.addEventListener('pointerdown',e=>{
     if(mobWatchOpen&&!mobWatchOpen.contains(e.target))closeMobWatchSwipe();
   },true);
-  mobWatchBody.addEventListener('scroll',()=>{if(mobWatchOpen&&!mobWatchSwipe&&Math.abs(mobWatchBody.scrollTop-mobWatchOpenTop)>1)closeMobWatchSwipe();},{passive:true});
+  // Dismiss for intentional gestures, never for asynchronous scroll events.
+  // WebKit scroll-into-view and inertial scrolling can fire after a fresh
+  // left swipe; generic scroll events must not hide its explicit trash target.
+  mobWatchBody.addEventListener('wheel',()=>{if(mobWatchOpen)closeMobWatchSwipe();},{passive:true});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)closeMobWatchSwipe();});
   document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMobWatchSwipe();});
   new MutationObserver(()=>{if(!home.classList.contains('open'))closeMobWatchSwipe();}).observe(home,{attributes:true,attributeFilter:['class']});
