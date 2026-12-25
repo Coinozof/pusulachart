@@ -1,0 +1,11 @@
+/* Independent state-change detector for Piyasa Nabzı observations. 
+ * Reference concept: jiabgaafar/ICT-Scanner; no upstream source copied.
+ * No polling, alerts, storage, or network side effects. */
+(function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.PusulaPulseChange=api;})(globalThis,function(){'use strict';
+const metrics={binanceFundingHourly:0.000025,hyperFundingHourly:0.000025,openInterestChange:.015,takerBuyShare:.08,topPositionRatio:.2,globalAccountRatio:.2,btcDominance:.005};
+function valid(x,at){return x?.status==='READY'&&Number.isFinite(x.value)&&Number.isFinite(x.availableAt)&&Number.isFinite(x.eventAt)&&x.eventAt<=x.availableAt&&x.availableAt<=at;}
+function meaningful(previous,current){const reasons=[];if(!current||!Number.isFinite(current.at)||typeof current.symbol!=='string')return {changed:false,reasons};if(!previous||previous.symbol!==current.symbol)return {changed:true,reasons:['FIRST_OBSERVATION']};if(current.at<=previous.at)return {changed:false,reasons};for(const [key,threshold] of Object.entries(metrics)){const a=previous.metrics?.[key],b=current.metrics?.[key],av=valid(a,previous.at),bv=valid(b,current.at);if(av!==bv){reasons.push(key+(bv?':AVAILABLE':':UNAVAILABLE'));continue;}if(!av||!bv||a.source!==b.source||b.eventAt<=a.eventAt)continue;if(Math.abs(b.value-a.value)>=threshold)reasons.push(key+':CHANGE');}
+return {changed:reasons.length>0,reasons};}
+function closedRvol(klines,unit,at,n=20){if(!Array.isArray(klines)||!Number.isInteger(n)||n<1||!(unit>0)||!Number.isFinite(at))return null;const x=klines.filter(r=>Array.isArray(r)&&Number.isFinite(+r[0])&&+r[0]+unit<=at).slice(-(n+1));if(x.length!==n+1||x.some((r,i)=>i&&+r[0]!==+x[i-1][0]+unit))return null;const v=x.map(r=>Number(r[7]));if(v.some(z=>!Number.isFinite(z)||z<0))return null;const avg=v.slice(0,n).reduce((a,b)=>a+b,0)/n;return avg>0?{rvol:v[n]/avg,at:+x[n][0]+unit}:null;}
+function quoteTakerShare(k){if(!Array.isArray(k)||k[7]===null||k[10]===null)return null;const total=Number(k[7]),buy=Number(k[10]);return total>0&&Number.isFinite(buy)&&buy>=0&&buy<=total?buy/total:null;}
+return {meaningful,closedRvol,quoteTakerShare};});

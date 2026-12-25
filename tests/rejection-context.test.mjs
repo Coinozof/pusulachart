@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import R from '../rejection-context.js';
+test('mirror fitil test, strong direction and ATR floor',()=>{assert.equal(R.rejection({o:100,h:104,l:90,c:103},1,5).qualified,true);assert.equal(R.rejection({o:100,h:110,l:96,c:97},-1,5).qualified,true);assert.equal(R.rejection({o:100,h:104,l:90,c:91},1,5).qualified,false);assert.equal(R.rejection({o:100,h:104,l:90,c:103},1,100).qualified,false);assert.equal(R.rejection({o:100,h:90,l:104,c:103},1,5),null)});
