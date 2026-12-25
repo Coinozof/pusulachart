@@ -9,7 +9,7 @@ assert source.count(marker)==1
 hook=r"""
   window.__czfColdScanFixture=async()=>{
     const event=Date.UTC(2026,11,25),H=3600000,M=60000,syms=Array.from({length:100},(_,i)=>'COIN'+i+'USDT.P');
-    let calls=0,clock=event+10000,historyHits=[],plans=[],weeks=new Map();
+    let calls=0,clock=event+10000,historyHits=[],plans=[],seen15=[],weeks=new Map();
     const realNow=Date.now,origQuote=avwap3xgBookJson,origSignal=PusulaCzfMtf.signal12,origExit=PusulaCzfMtf.pendingExit,origUniverse=czfUniverse,origWeek=czfWeeklyContext,origPublic=binanceUsdMPublic,origWatch=window.__pcResearchWatch;
     Date.now=()=>clock+Math.floor(calls/4)*2000;
     czfUniverse=async()=>syms;
@@ -25,14 +25,14 @@ hook=r"""
       return {side,rule:side?'signal':null,line:null,qualityScore:side?100:null,entryWhy:'',signalAt:at,fourHistory:[{t:at-H,c:100},{t:at,c:100}]};};
     PusulaCzfMtf.pendingExit=()=>null;
     avwap3xgBookJson=async()=>syms.map(s=>({symbol:s.replace(/\.P$/,''),bidPrice:'100',askPrice:'101',time:Date.now()}));
-    window.__pcResearchWatch=(key,value)=>{if(key==='czf')plans=value.plans||[];};
+    window.__pcResearchWatch=(key,value)=>{if(key==='czf'){plans=value.plans||[];for(const p of plans)if(p.symbol===syms.at(-1)&&p.tf==='15d'&&p.expiry>Date.now())seen15.push({symbol:p.symbol,tf:p.tf,lag:Date.now()-event});}};
     const al={id:'cold-fixture',name:'Fixture CZF',bot:'CZF MTF',runDevice:'desktop',active:true,exchange:'bnf',createdAt:event-H*48,openEnded:true,listId:'fake-list',botSetupStrategy:{all8:true,chart:4,upper:12,indicator:'p_czf_vwap_mtf',positionLimit:10,scanLimit:100,filters:{}}};
     const old={id:'old-czf',source:'ai_sim',runDevice:'desktop',botTag:'CZF MTF',testExchange:'bnf',radarAlarmId:al.id,sym:syms[0],side:'LONG',tf:'4s',status:'open',entry:100,entryAt:event-H*8,czfMtfSignalAt:event-H*8,qty:1,value:100,pnl:0};
     radarAlarms.push(al);state.journal=[old];
     try{
       await scanCzfMtfPaper(al);
       const first=state.journal.find(r=>r.sym===syms.at(-1)),firstCount=state.journal.filter(r=>r.sym===syms.at(-1)).length,
-        firstCalls=calls,firstPlans=plans.map(p=>({symbol:p.symbol,tf:p.tf}));
+        firstCalls=calls,firstPlans=seen15.slice();
       clock=event+15*M+10000;calls=0;historyHits=[];
       await scanCzfMtfPaper(al);
       return {first: first?{tf:first.tf,entry:first.entry,lag:first.entryAt-event,status:first.status}:null,firstCount,firstCalls,
@@ -53,7 +53,7 @@ with sync_playwright() as p:
  result=page.evaluate('()=>window.__czfColdScanFixture()')
  assert result['first'] and result['first']['tf']=='15d' and result['first']['entry']==101 and result['first']['lag']<=900000,result
  assert result['firstCount']==1 and result['duplicateCount']==1 and result['oldPreserved'],result
- assert {'symbol':'COIN99USDT.P','tf':'15d'} in result['firstPlans'],result
+ assert any(p['symbol']=='COIN99USDT.P' and p['tf']=='15d' and p['lag']<=900000 for p in result['firstPlans']),result
  assert result['warm15'] and result['warmCalls']<=110,result
  print('PASS CZF cold 100-symbol short-frame deadline, old paper position, no duplicate, warm closed history',result,flush=True)
  page.close();b.close()
