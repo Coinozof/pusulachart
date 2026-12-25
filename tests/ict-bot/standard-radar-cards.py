@@ -8,13 +8,14 @@ with sync_playwright() as p:
   page=b.new_page(viewport={'width':width,'height':850},is_mobile=width<768,has_touch=width<768,locale='tr-TR',service_workers='block')
   page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
   page.route_web_socket('**/*',lambda ws:None)
-  page.goto(URL);page.wait_for_function('document.querySelectorAll(".pc-summary-card").length===10')
+  page.goto(URL);page.wait_for_function('document.querySelectorAll(".pc-summary-card").length===11')
   page.locator('#pcMobRadarBtn' if width<768 else '#workspaceRail [data-dock=scan]').click()
   expect(page.locator('#scIctRegimeBotBtn,#scIctRegimeBotPanel')).to_have_count(0)
   cards=page.locator('#scBotRows .pc-summary-card')
-  expect(cards).to_have_count(10)
+  expect(cards).to_have_count(11)
   expect(page.locator('#apexBotCard')).to_have_count(1)
-  assert len(set(cards.locator('.radar-bot-emblem svg').evaluate_all('(els)=>els.map(e=>e.innerHTML)')))==10
+  expect(page.locator('#seniorBotCard')).to_have_count(1)
+  assert len(set(cards.locator('.radar-bot-emblem svg').evaluate_all('(els)=>els.map(e=>e.innerHTML)')))==11
   for card in cards.all():
    expect(card.locator('.radar-bot-emblem')).to_be_visible()
    expect(card.locator('.pc-summary-state')).to_be_visible()
