@@ -12,7 +12,7 @@ with sync_playwright() as p:
   page.evaluate('''()=>{const old=window.__pcIctHost;window.__seniorRequests=[];window.__seniorClock=Date.UTC(2024,5,1,12,0);Date.now=()=>window.__seniorClock;window.__pcIctHost=()=>({...old(),request:async(route,p)=>{window.__seniorRequests.push(route);if(route==='/klines'){const M={'5m':300000,'15m':900000,'2h':7200000}[p.interval];if(!M)throw Error('wrong TF');const a=[];for(let t=p.startTime;t<=p.endTime&&a.length<p.limit;t+=M){const q=100+Math.sin(t/M/17)*10;a.push([t,q,q+2,q-2,q+.1,100,t+M-1,10000,10,50,5500,0]);}return a;}if(route==='/fundingRate')return[];throw Error('Unexpected '+route);}});}''')
   page.locator('#seniorSettings').click();expect(page.locator('#seniorBody')).to_be_visible();assert page.evaluate('window.__seniorRequests.length')==0
   page.locator('#seniorMode').select_option('validated');page.locator('#seniorCash').fill('1500');page.locator('#seniorRisk').fill('0.5');page.locator('#seniorReport').click();expect(page.locator('#seniorResults table')).to_be_visible();expect(page.locator('#seniorResearch')).to_contain_text('%2 hedefi karşılanmadı')
-  page.locator('#seniorStart').click();expect(page.locator('#seniorBadge')).to_have_text('Test Et');expect(page.locator('#seniorCash')).to_be_disabled()
+  page.locator('#seniorStart').click();expect(page.locator('#seniorBadge')).to_have_text('Açık');expect(page.locator('#seniorCash')).to_be_disabled()
   expect(page.locator('#seniorPulse')).to_contain_text('20/20',timeout=120000);expect(page.locator('#seniorWatch')).to_contain_text('12s')
   expect(page.locator('#seniorStatus')).to_contain_text('5dk gözlem güncellendi',timeout=120000)
   page.locator('#seniorStop').click();expect(page.locator('#seniorBadge')).to_have_text('Kapalı')

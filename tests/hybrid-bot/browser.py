@@ -18,8 +18,8 @@ with sync_playwright() as p:
   page.locator('#hybridYnSpread').check();page.locator('#hybridRun').click();expect(page.locator('#hybridStatus')).to_contain_text('Gerçek tarihsel kotasyon yok');assert page.evaluate('window.__hybridRequests.length')==0;page.locator('#hybridYnSpread').uncheck();page.locator('#hybridYnAtr').check();page.locator('#hybridYnStage').check();page.locator('#hybridSnPerfect').check();
   page.locator('#hybridRun').click();expect(page.locator('#hybridResult table')).to_be_visible(timeout=30000);expect(page.locator('#hybridResult tr')).to_have_count(5);expect(page.locator('#hybridExport')).to_be_enabled();assert page.evaluate('window.__hybridRequests.every(x=>["/klines","/fundingRate"].includes(x))')
   page.evaluate("Date.now=()=>Date.UTC(2024,5,1,12,1);window.__hybridRequests=[]")
-  page.locator('#hybridForward').click();expect(page.locator('#hybridBadge')).to_have_text('Test Et');assert page.evaluate('window.__hybridRequests.length')==0
+  page.locator('#hybridForward').click();expect(page.locator('#hybridBadge')).to_have_text('Açık');assert page.evaluate('window.__hybridRequests.length')==0
   page.locator('#hybridStop').click();expect(page.locator('#hybridBadge')).to_have_text('Duraklatıldı');expect(page.locator('#hybridForward')).to_have_text('Test Et · Devam');expect(page.locator('#hybridExport')).to_be_enabled()
-  page.locator('#hybridForward').click();expect(page.locator('#hybridBadge')).to_have_text('Test Et');page.locator('#hybridStop').click();expect(page.locator('#hybridBadge')).to_have_text('Duraklatıldı');assert page.evaluate('window.__hybridRequests.length')==0
+  page.locator('#hybridForward').click();expect(page.locator('#hybridBadge')).to_have_text('Açık');page.locator('#hybridStop').click();expect(page.locator('#hybridBadge')).to_have_text('Duraklatıldı');assert page.evaluate('window.__hybridRequests.length')==0
   page.locator('#hybridSettings').click();expect(page.locator('#hybridBody')).not_to_be_visible();print('PASS hybrid independent Radar card, worker, no background requests',w,flush=True);page.close()
  b.close()
