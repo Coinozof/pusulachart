@@ -205,7 +205,7 @@ window.PusulaAccountWorkspace = (() => {
     (!original || original.status==='open') && row.status==='closed' &&
     Number.isFinite(row.entryAt) && row.entryAt>0 && Number.isFinite(row.t) &&
     row.t>=row.entryAt && Number.isFinite(row.pnl) &&
-    ['source','mobileOwner','sym','side','entryAt','tf','botTag','entry','qty','value','realizedPartialPnl'].every(key=>eq(row[key],remote[key]));
+    (row.researchPaper===true&&remote.researchPaper===true?['source','mobileOwner','sym','side','entryAt','tf','botTag','entry','initialQty','value']:['source','mobileOwner','sym','side','entryAt','tf','botTag','entry','qty','value','realizedPartialPnl']).every(key=>eq(row[key],remote[key]));
   // A price refresh of a still-open position must not win against its closing fill.
   // Other changes to the open row (e.g. a partial fill or a stop edit) still require a merge.
   const withoutLiveMark=row=>Object.fromEntries(Object.entries(row).filter(([key])=>key!=='mark' && key!=='pnl'));
@@ -215,7 +215,7 @@ window.PusulaAccountWorkspace = (() => {
   }
   // Start with the server's snapshot. Only independently attributable Test Et rows
   // may be added or advanced; an unresolved edit in any other field stays put.
-  function testOnlyPatch(remote,importLocal) {
+  function testOnlyPatch(remote,importLocal,researchOnly=false) {
     const chart=JSON.parse(remote[chartKey]||'{}');
     const rows=journalOf(chart).slice();
     const positions=new Map(rows.map((row,index)=>[row?.id,index]));
@@ -228,6 +228,7 @@ window.PusulaAccountWorkspace = (() => {
       count++;
     };
     for (const row of journalOf(JSON.parse(data[chartKey]||'{}')).filter(isTestRow)) {
+      if(researchOnly&&!(row.researchPaper===true&&row.source==='ai_sim_mobile'&&row.mobileOwner===native().getItem('pusula.research-paper.device.v1')))continue;
       const original=before.get(row.id);
       const index=positions.get(row.id);
       if (index===undefined && !original) add(row);
@@ -365,8 +366,7 @@ window.PusulaAccountWorkspace = (() => {
   }
   function combine(remote){return mergeMaps(base,data,remote);}
   async function publishPendingTestRows(remote,head,current) {
-    if (phone()) return;
-    const patch=testOnlyPatch(remote,false);
+    const patch=testOnlyPatch(remote,false,phone());
     if (!patch) return;
     const saved=await request('workspaceSave',{revision:head.revision,data:patch.data});
     if (identity===current) acceptJournal(patch.data,saved.revision);
