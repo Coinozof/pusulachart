@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612250927">
+<meta name="pusula-release" content="202612250952">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -7408,6 +7408,26 @@ html #scanProWrap #scBotRows .pc-summary-card .legacy-compact-count{display:none
 #pcMarketAnalysisPanel dd{margin:0;text-align:right;overflow-wrap:anywhere;color:var(--fg)}
 #pcMarketAnalysisPanel .pc-market-analysis-note{margin:0;color:var(--muted);font-size:11px;line-height:1.45}
 </style>
+<style id="pc-us-design">
+#wlUsSummary:not([hidden]){display:block;box-sizing:border-box;padding:10px 12px;max-height:min(58vh,520px);overflow:auto;overflow-x:hidden;border-bottom:1px solid var(--line);color:var(--fg);font-size:12px;background:var(--panel)}
+#wlUsSummary .pc-us-header{display:flex;align-items:center;gap:6px;margin-bottom:7px}
+#wlUsSummary .pc-us-header>strong{flex:1;font-size:13px;line-height:1.3}
+#wlUsSummary .pc-us-action{min-height:28px;padding:4px 9px;border:1px solid var(--line);border-radius:7px;background:var(--panel2);color:var(--fg);font:inherit;cursor:pointer}
+#wlUsSummary .pc-us-action:hover:not(:disabled){border-color:var(--accent)}
+#wlUsSummary #wlUsNote{margin:0 0 9px;font-size:11px;line-height:1.45;color:var(--muted)}
+#wlUsSummary .pc-us-section{margin-top:10px}
+#wlUsSummary .pc-us-title{display:block;margin:0 0 6px;font-size:11px;font-weight:700;color:var(--muted)}
+#wlUsSummary .pc-us-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,132px),1fr));grid-auto-rows:1fr;gap:6px}
+#wlUsSummary button.pc-us-card{box-sizing:border-box;display:grid;grid-template-rows:minmax(30px,auto) auto;gap:4px;min-width:0;width:100%;min-height:64px;height:100%;padding:8px 9px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--fg);box-shadow:inset 0 1px 0 color-mix(in srgb,var(--fg) 6%,transparent),0 1px 3px #0001;text-align:left;white-space:normal;cursor:pointer;font:inherit}
+#wlUsSummary button.pc-us-card:hover:not(:disabled){border-color:var(--accent);background:var(--hover)}
+#wlUsSummary button.pc-us-card:focus-visible,#wlUsSummary .pc-us-action:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+#wlUsSummary button.pc-us-card:disabled{cursor:default;opacity:.65}
+#wlUsSummary .pc-us-name{display:block;line-height:1.28;font-size:11px;overflow-wrap:anywhere;align-self:start;font-weight:650}
+#wlUsSummary .pc-us-metrics{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:3px 6px;font-variant-numeric:tabular-nums}
+#wlUsSummary .pc-us-price{font-size:12px;font-weight:750;white-space:nowrap}
+#wlUsSummary .pc-us-change{font-size:10px;white-space:nowrap;font-weight:700}
+#wlUsSummary .pc-us-source{display:block;margin-top:9px;line-height:1.4;color:var(--muted);font-size:10px}
+</style>
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" style="position:absolute">
@@ -8543,7 +8563,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
             </div>
           </header>
           <div id="wlCategories" role="group" aria-label="Piyasa alt başlıkları" hidden></div>
-          <section id="wlUsSummary" hidden aria-label="ABD piyasa özeti" style="padding:8px;max-height:min(55vh,460px);overflow:auto;border-bottom:1px solid var(--line);font-size:11px;background:var(--panel)"><div style="display:flex;align-items:center;gap:6px"><strong style="flex:1">ABD Piyasa Özeti</strong><button type="button" id="wlUsRefresh" class="wl-ib" aria-label="ABD verilerini güncelle">Güncelle</button><button type="button" id="wlUsClose" class="wl-ib" aria-label="ABD piyasa özetini kapat">×</button></div><p id="wlUsNote" role="status"></p><div id="wlUsRows"></div><small>Kaynak: mevcut Pusula veri bağlantısı. Son mevcut fiyatlar gecikmeli olabilir. Sektör kapsamı yalnız 11 ETF.</small></section>
+          <section id="wlUsSummary" hidden aria-label="ABD piyasa özeti"><div class="pc-us-header"><strong>ABD Piyasa Özeti</strong><button type="button" id="wlUsRefresh" class="pc-us-action" aria-label="ABD verilerini güncelle">Güncelle</button><button type="button" id="wlUsClose" class="pc-us-action" aria-label="ABD piyasa özetini kapat">×</button></div><p id="wlUsNote" role="status"></p><div id="wlUsRows"></div><small class="pc-us-source">Kaynak: mevcut Pusula veri bağlantısı. Son mevcut fiyatlar gecikmeli olabilir. Sektör kapsamı yalnız 11 ETF.</small></section>
           <div class="side-scroll">
             <table class="wl-table"><tbody id="wlBody"></tbody></table>
           </div>
@@ -27898,12 +27918,12 @@ async function toggleUsSummary(view,force=false){
     const data=await usSummaryLoader({force});if(seq!==usSummarySeq||view!==marketView||panel.hidden)return;
     note.textContent=data.covered+'/15 fiyat · Sektörler: '+data.breadth.up+' yükselen, '+data.breadth.down+' düşen, '+data.breadth.flat+' yatay ('+data.breadth.covered+'/11 değişim mevcut).';
     const body=document.createElement('div');for(const group of ['index','sector']){
-      const h=document.createElement('strong');h.textContent=group==='index'?'Ana endeksler':'Sektör performansı';h.style.display='block';h.style.margin='7px 0 3px';body.append(h);
-      const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:5px';for(const x of data.rows.filter(y=>y.group===group)){
-        const el=document.createElement('button');el.type='button';el.className='sc-ai-perf-btn';el.disabled=x.price===null;el.style.cssText='min-width:0;text-align:left;white-space:normal;padding:5px;line-height:1.45;border-color:var(--line);background:var(--panel2)';
-        const name=document.createElement('strong');name.textContent=x.name;name.style.display='block';const val=document.createElement('span');val.textContent=x.price===null?'Veri yok':x.price.toLocaleString('tr-TR',{maximumFractionDigits:2});val.style.display='block';const ch=document.createElement('b');ch.textContent=Number.isFinite(x.change)?(x.change>0?'+':'')+x.change.toFixed(2)+'%':'Değişim yok';ch.style.color=x.change>0?'var(--up)':x.change<0?'var(--down)':'var(--muted)';el.title=x.time?new Date(x.time).toLocaleString('tr-TR')+' · son mevcut borsa verisi':'Kaynak veri yok';el.append(name,val,ch);
+      const sec=document.createElement('section');sec.className='pc-us-section';const h=document.createElement('strong');h.className='pc-us-title';h.textContent=group==='index'?'Ana endeksler':'Sektör performansı';sec.append(h);
+      const grid=document.createElement('div');grid.className='pc-us-grid';for(const x of data.rows.filter(y=>y.group===group)){
+        const el=document.createElement('button');el.type='button';el.className='pc-us-card';el.disabled=x.price===null;
+        const name=document.createElement('strong');name.className='pc-us-name';name.textContent=x.name;const metrics=document.createElement('span');metrics.className='pc-us-metrics';const val=document.createElement('span');val.className='pc-us-price';val.textContent=x.price===null?'Veri yok':x.price.toLocaleString('tr-TR',{maximumFractionDigits:2});const ch=document.createElement('b');ch.className='pc-us-change';ch.textContent=Number.isFinite(x.change)?(x.change>0?'+':'')+x.change.toFixed(2)+'%':'Değişim yok';ch.style.color=x.change>0?'var(--up)':x.change<0?'var(--down)':'var(--muted)';el.title=x.time?new Date(x.time).toLocaleString('tr-TR')+' · son mevcut borsa verisi':'Kaynak veri yok';metrics.append(val,ch);el.append(name,metrics);
         el.onclick=()=>{const instrument=resolveSym(x.s)||regSym({s:x.s,n:x.name,id:x.id,c:x.group==='index'?'abd':'etf',src:'yf',d:2,p:x.price});pickSym(instrument);};grid.append(el);
-      }body.append(grid);
+      }sec.append(grid);body.append(sec);
     }box.replaceChildren(body);
   }catch(e){if(seq===usSummarySeq){note.textContent=e.message;box.replaceChildren();}}finally{if(seq===usSummarySeq)refresh.disabled=false;}
 }
