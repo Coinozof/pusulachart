@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612251957">
+<meta name="pusula-release" content="202612252052">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -8087,6 +8087,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
               <div id="scanProWrap" class="sc-pro-wrap">
                 <section id="scScanResults" aria-label="Koşul taramaları" hidden><div id="scanAlarmsGrid" class="sc-alarms-grid"></div></section>
                 <div id="scAiStatusBar" class="sc-ai-status-bar">
+                  <div id="pcFuturesDataStatus" class="sc-ai-perf-sub" role="status" hidden></div>
                   <section id="pcRadarAiCard" aria-label="AI Modu">
                     <div class="pc-radar-ai-head">
                       <div class="pc-radar-ai-brand"><span class="pc-radar-ai-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6L12 3zM19 2v5m-2.5-2.5h5M5 16v5m-2.5-2.5h5"/></svg></span><strong>AI Modu</strong></div>
@@ -12054,6 +12055,7 @@ function* paintPineSteps(ctx,out,X){
 }
 
 </script>
+<script src="./futures-data-engine.js?v=202612252052"></script>
 <script src="./account-workspace.js?v=202612251532"></script>
 <script src="./avwap3x-panel.js?v=202612251259"></script>
 <script src="./bot-time-select.js?v=20261225safari1"></script>
@@ -20216,6 +20218,8 @@ const binanceUsdMPublicBackup = 'https://www.binance.com/fapi/v1';
 let binanceUsdMPublicBackupUntil = 0;
 async function binanceUsdMPublic(path,{validate,ms=8000,backupMs=ms,signal,budgetMs=Infinity}={}) {
   const deadline=Date.now()+budgetMs;
+  const requestSignal=Number.isFinite(budgetMs)&&typeof AbortSignal.timeout==='function'?
+    (signal?AbortSignal.any([signal,AbortSignal.timeout(Math.max(1,budgetMs))]):AbortSignal.timeout(Math.max(1,budgetMs))):signal;
   const primary = binanceFutureApi.bnf;
   const preferBackup = Date.now()<binanceUsdMPublicBackupUntil;
   const bases = preferBackup ? [binanceUsdMPublicBackup,primary] : [primary,binanceUsdMPublicBackup];
@@ -20224,13 +20228,13 @@ async function binanceUsdMPublic(path,{validate,ms=8000,backupMs=ms,signal,budge
     try {
       const remaining=deadline-Date.now();
       if (remaining<=0) throw Error('Binance USDⓈ-M veri isteği zaman aşımına uğradı.');
-      const data = await fetchJson(base+path,Math.min(remaining,base===primary ? ms : backupMs),signal);
+      const data = await fetchJson(base+path,Math.min(remaining,base===primary ? ms : backupMs),requestSignal);
       if (!validate(data)) throw Error('Binance USDⓈ-M veri yanıtı geçersiz.');
       if (!preferBackup || base===primary) binanceUsdMPublicBackupUntil = base===primary ? 0 : Date.now()+60000;
       return data;
     } catch (error) {
       // Only temporary failures can use the other public Binance host, not 4xx/kota/access refusals.
-      if (signal?.aborted || (error.status && error.status<500) || i===bases.length-1) throw error;
+      if (requestSignal?.aborted || (error.status && error.status<500) || i===bases.length-1) throw error;
     }
   }
 }
@@ -28398,15 +28402,11 @@ async function readWatchDailyMetrics(rows,mode,signal,progress){
           q.set('interval','1d');q.set('limit','2');q.set('startTime',String(today-2*day));q.set('endTime',String(today-1));
           path='/fapi/v1/klines';
         }
-        const res=await fetch('https://fapi.binance.com'+path+'?'+q,{credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',
-          signal:AbortSignal.any([active,AbortSignal.timeout(9000)])});
-        if([403,418,429,451].includes(res.status)){limited=true;itemStop.abort();return;}
-        if(!res.ok)continue;
-        const data=await res.json(),value=api.dailyMetric(data,mode,today);
+        const data=await fetchJson('https://fapi.binance.com'+path+'?'+q,9000,active,{credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'}),value=api.dailyMetric(data,mode,today);
         if(Number.isFinite(value))values.set(row.symbol,value);
       }catch(error){
         // A real CORS/transport rejection across the provider is not retried against other origins.
-        if(error instanceof TypeError&&!active.aborted){limited=true;itemStop.abort();}
+        if([403,418,429,451].includes(error?.status)||error instanceof TypeError&&!active.aborted){limited=true;itemStop.abort();}
       }finally{done++;progress(done,rows.length);}
     }
   };
@@ -45148,6 +45148,7 @@ window.__pcRelayResearchBotEvent=(x,prefs)=>{
 };
 window.__pcIctHost = () => ({
   ...window.__pcAlfaHost(),
+  centralFuturesData:true,
   notifyBot: (title, body, alarm) => systemAlarmNotification(title,body,alarm),
   soundBot: () => playAlarmSound(),
   requestBotPermission: () => {unlockAlarmAudio();return requestAlarmPermission();},
@@ -46718,7 +46719,7 @@ async function recordBinanceFuturesLimit(venue,response){
   }catch(_){}
   return until;
 }
-async function fetchJson(url, ms = 8500, parent) {
+async function fetchJsonTransport(url, ms = 8500, parent,options={}) {
   const venue=binanceFuturesVenue(url),until=binanceFuturesCooldownUntil(venue);
   if(until>Date.now())throw Object.assign(Error('Binance geçici istek sınırı'),{status:429,retryAt:until});
   const ac = new AbortController(), stop = ()=>ac.abort();
@@ -46726,10 +46727,30 @@ async function fetchJson(url, ms = 8500, parent) {
   else parent?.addEventListener('abort',stop,{once:true});
   const t=setTimeout(stop,ms);
   try {
-    const r=await fetch(url,{signal:ac.signal});
+    const r=await fetch(url,{...options,signal:ac.signal});
+    if(venue){const used=r.headers?.get('X-MBX-USED-WEIGHT-1M');if(used!=null)window.__pcFuturesDataBroker?.observeWeight?.(Number(used));}
     if(!r.ok){const retryAt=await recordBinanceFuturesLimit(venue,r);throw Object.assign(Error('HTTP '+r.status),{status:r.status,retryAt});}
     return await r.json();
   }finally {clearTimeout(t);parent?.removeEventListener('abort',stop);}
+}
+function futuresDataBroker(){
+  if(window.__pcFuturesDataBroker)return window.__pcFuturesDataBroker;
+  if(!window.PusulaFuturesData)throw Object.assign(Error('Ortak Binance veri motoru yüklenemedi; yenileyin.'),{status:409});
+  let storage=null;try{storage=localStorage;}catch(_){}
+  const broker=window.PusulaFuturesData.create({storage,locks:window.navigator?.locks,cooldown:binanceFuturesCooldownUntil,onChange:v=>{
+    const el=document.getElementById('pcFuturesDataStatus');
+    if(el){el.hidden=!v.queued;el.textContent='Ortak Binance veri sırası: '+v.queued+' bekleyen · '+v.running+' alınan'+(v.guardUntil>Date.now()?' · İstek bütçesi bekleniyor':'');}
+  }});
+  return window.__pcFuturesDataBroker=broker;
+}
+async function fetchJson(url,ms=8500,parent,options={}){
+  if(!binanceFuturesVenue(url))return fetchJsonTransport(url,ms,parent,options);
+  let priority=/\/ticker\/bookTicker(?:\?|$)/.test(url);
+  try{
+    const u=new URL(url);
+    if(parent&&foregroundMarketLoad?.signal===parent||binanceFuturesVenue(url)===curSym?.src&&u.pathname.endsWith('/klines')&&!u.searchParams.has('startTime')&&!u.searchParams.has('endTime')&&u.searchParams.get('symbol')===curSym.id&&u.searchParams.get('interval')===curTf.bi)priority=true;
+  }catch(_){}
+  return futuresDataBroker().request(url,{priority,signal:parent,send:(u,signal)=>fetchJsonTransport(u,ms,signal,options)});
 }
 function spotBarNet(total, buy) {
   if (total == null || buy == null || total === '' || buy === '') return null;
@@ -55826,7 +55847,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="ict-model.js?v=202612251259"></script>
 <script src="ict-portfolio.js?v=202612251259"></script>
 <script src="research-journal.js?v=20261225scope2"></script>
-<script src="bot-scope.js?v=202612251259"></script>
+<script src="bot-scope.js?v=202612252052"></script>
 <script src="ict-panel.js?v=202612251532"></script>
 <script src="hybrid-bot/panel.js?v=202612251532"></script>
 <script src="sniper-panel.js?v=202612251532"></script>
