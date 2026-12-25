@@ -1,6 +1,6 @@
 /* Generated from the independent paper source modules. No trading or network side effects. */
 'use strict';
-importScripts('../sniper-model.js?v=20261225dar1','../star-model.js?v=20261225star1','../session-ifvg.js?v=20261225ifvg1','../bakome-model.js?v=20261225bak1','../darula-model.js?v=20261225dar1','../phase-context.js?v=20261225phase1','../ict-model.js?v=20261225phase1','../ict-portfolio.js?v=20261225yanstd1');
+importScripts('../sniper-model.js?v=20261225dar1','../star-model.js?v=20261225star1','../session-ifvg.js?v=20261225ifvg1','../bakome-model.js?v=20261225bak1','../darula-model.js?v=20261225dar1','../phase-context.js?v=20261225phase1','../fib-evidence.js?v=20261225fib1','../myict-context.js?v=20261225myict1','../brooks-context.js?v=20261225quality1','../rejection-context.js?v=20261225quality1','../ict-model.js?v=20261225quality1','../ict-portfolio.js?v=20261225yanstd1');
 const modules={"alfa-candidates.js":function(module,exports,require){
 'use strict';
 // Extracted from production 7f68ad68088e6f0bf91e898749b150941d9a216a, candidate-only research.
