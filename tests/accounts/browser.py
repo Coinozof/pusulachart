@@ -946,7 +946,12 @@ def avwap_live_scan_uses_usdm_backup(browser, strategy_error=False):
     page.click("#scAvwap3xPerfBtn")
     page.click("#scAvwap3xgSettings > summary")
     page.select_option("#scAvwap3xgVolumeTop","25")
+    # Exercise the historical fixed 30m configuration and its USD-M backup
+    # contract; the new nine-frame scanner is tested separately.
+    expect(page.locator("#scAvwap3xgFrames")).to_have_value("all")
+    page.select_option("#scAvwap3xgFrames","single")
     page.click("#scAvwap3xgSave")
+    assert page.evaluate("workspaceTest.state.avwap3xgRisk.frames")== "single"
     page.click("#scAvwap3xgSettings > summary")
     card=page.locator('[data-radar-bot="AVWAP-3X"]')
     expect(card.locator(".radar-row-ex")).to_have_value("bnf")
@@ -1601,14 +1606,20 @@ def radar_alarm_cards_save_and_apply(browser, devices):
         page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
         page.route_web_socket("**/*",lambda ws:None)
         instrument_chart(page, alarm_fixture=True)
+        ms30=1800000
+        boundary=(int(time()*1000)//ms30+1)*ms30
+        clock=[boundary-6*60*1000]
+        page.add_init_script(f"window.__alarmFixtureNow={clock[0]};Date.now=()=>window.__alarmFixtureNow;")
         markets=[{"symbol":"ALARMCARDUSDT","baseAsset":"ALARMCARD","quoteAsset":"USDT",
                   "status":"TRADING","contractType":"PERPETUAL"}]
         page.route("https://fapi.binance.com/fapi/v1/exchangeInfo",lambda r:r.fulfill(json={"symbols":markets},headers=headers))
         def klines(route):
             q=parse_qs(urlsplit(route.request.url).query)
             if q.get("symbol") != ["ALARMCARDUSDT"]: return route.abort()
-            n=int(q["limit"][0]);ms=1800000 if q["interval"]==["30m"] else 14400000
-            end=int(q.get("endTime",[int(time()*1000)//ms*ms-1])[0])
+            n=int(q["limit"][0]);ms={"30m":ms30,"4h":14400000,"1w":604800000}.get(q["interval"][0])
+            if not ms:return route.abort()
+            latest=((clock[0]+3*86400000)//ms*ms-3*86400000 if ms==604800000 else clock[0]//ms*ms)-1
+            end=min(latest,int(q.get("endTime",[latest])[0]))
             rows=[]
             for i in range(n):
                 ct=end-(n-1-i)*ms
@@ -1624,6 +1635,12 @@ def radar_alarm_cards_save_and_apply(browser, devices):
         page.evaluate("workspaceTest.openRadarControls()")
         bot='[data-radar-bot="AVWAP-3X"]'
         tap=lambda selector: page.locator(selector).click() if mode=="desktop" else page.locator(selector).tap()
+        # The native setting is independent of the chart; explicitly test its 30m mode.
+        tap("#scAvwap3xPerfBtn")
+        if not page.locator("#scAvwap3xgRisk").is_visible():tap("#scAvwap3xgSettings > summary")
+        page.select_option("#scAvwap3xgFrames","30m")
+        tap("#scAvwap3xgSave")
+        tap("#scAvwap3xPerfBtn")
         tap(bot+" .radar-bot-notify")
         expect(page.locator("#scanAlarmNameModal")).to_be_visible()
         page.fill("#scanAlarmNameInput","İlk bağımsız alarm")
@@ -1644,8 +1661,20 @@ def radar_alarm_cards_save_and_apply(browser, devices):
         assert page.evaluate("""() => {
           const a=pcRadarAlarmBridge.list()[0],h=a.allBotHits[0];
           return a.avwap3xCfg.len1===8 && a.avwap3xCfg.feePct===0 && a.avwap3xCfg.tpMode==='pure' &&
-            a.notify.sound===false && a.notify.pop===true && h.avwap3xEval.shortReady===true;
+            a.botSetupRisk.frames==='30m' && a.notify.sound===false && a.notify.pop===true && h.avwap3xEval.shortReady===true &&
+            h.autoTfK==='30d' && h.avwapSignalCloseAt<a.createdAt && !h.volumeEntryEligible;
         }"""),mode
+        page.evaluate("""() => {
+          const a=pcRadarAlarmBridge.list()[0],now=Date.now();
+          const quote={venue:'usd-m',bid:100,ask:100.1,receivedAt:now,exchangeAt:now-10};
+          testApplyRadarAlarmHits(a,a.allBotHits,new Map([['ALARMCARDUSDT.P',quote]]));
+        }""")
+        # Old setup is visible, but even a fresh quote must not open a historical candle.
+        assert page.evaluate("!workspaceTest.state.journal.some(t=>t.sym==='ALARMCARDUSDT.P')")
+        clock[0]=boundary+2000
+        page.evaluate("t=>window.__alarmFixtureNow=t",clock[0])
+        # Let the actual scheduled radar scan run again against the first new closed candle.
+        page.wait_for_function("t=>pcRadarAlarmBridge.list()[0]?.allBotHits?.[0]?.avwapSignalCloseAt===t && pcRadarAlarmBridge.list()[0]?.allBotHits?.[0]?.volumeEntryEligible===true",arg=boundary,timeout=20000)
         page.evaluate("""() => {
           const a=pcRadarAlarmBridge.list()[0],now=Date.now();
           const quote={venue:'usd-m',bid:100,ask:100.1,receivedAt:now,exchangeAt:now-10};
@@ -1653,7 +1682,7 @@ def radar_alarm_cards_save_and_apply(browser, devices):
         }""")
         page.wait_for_function("""() => {
           const a=pcRadarAlarmBridge.list()[0], t=workspaceTest.state.journal.find(t=>t.sym==='ALARMCARDUSDT.P');
-          return a?.avwap3xCfg.len1===8 && a.avwap3xCfg.feePct===0 && a.tf==='30d' &&
+          return a?.avwap3xCfg.len1===8 && a.avwap3xCfg.feePct===0 && a.botSetupRisk.frames==='30m' && t?.tf==='30d' && t.avwap3xSignalAt>a.createdAt &&
             t?.radarAlarmId===a.id && t.avwap3xStrategy.len1===8 &&
             t.tp1===null && t.tp2===null && t.avwapFeeFrac===0;
         }""",timeout=20000)
@@ -1680,7 +1709,7 @@ def radar_alarm_cards_save_and_apply(browser, devices):
         assert page.evaluate("""() => {
           const a=pcRadarAlarmBridge.list()[0],t=workspaceTest.state.journal.find(t=>t.sym==='ALARMCARDUSDT.P');
           return a.avwap3xCfg.len1===2 && a.avwap3xCfg.feePct===.24 && a.avwap3xCfg.tpMode==='net_2' &&
-            a.notify.pop===false && a.notify.tone==='chime' && a.notify.dur===10 && t.avwap3xStrategy.len1===8 && t.tp1===null;
+            a.notify.pop===false && a.notify.tone==='chime' && a.notify.dur===10 && t.avwap3xStrategy.len1===8 && t.tp1===null && t.status==='open' && a.allBotHits[0].avwap3xExitEval.h1Vis===true && workspaceTest.state.journal.filter(t=>t.sym==='ALARMCARDUSDT.P').length===1;
         }"""),mode
         tap(bot+" .radar-bot-notify")
         expect(page.locator("#scNmAv3Len1")).to_have_value("8")
@@ -1825,12 +1854,21 @@ def phone_avwap_test_runner(browser, devices):
               "status":"TRADING","contractType":"PERPETUAL"}]
     phone.route("https://fapi.binance.com/fapi/v1/exchangeInfo",lambda r:r.fulfill(json={"symbols":markets},headers=headers))
     requests=[]
+    # Start just before a deterministic 30-minute closing boundary. The
+    # browser and the exchange fixtures share that clock; no real waiting
+    # for the next bar or historical fills are allowed.
+    boundary=(int(time()*1000)//1800000+1)*1800000
+    clock={"frozen":boundary-60000,"offset":0}
+    def exchange_now():
+        return clock["frozen"] if clock["frozen"] is not None else int(time()*1000)+clock["offset"]
     def candles(route):
         q=parse_qs(urlsplit(route.request.url).query)
         if q.get("symbol") != ["MOBILETESTUSDT"]: return route.abort()
-        n=int(q["limit"][0]); minutes=30 if q["interval"]==["30m"] else 240
+        n=int(q["limit"][0]); minutes={"30m":30,"4h":240,"1w":10080}[q["interval"][0]]
         ms=60000*minutes
-        end=int(q.get("endTime",[int(time()*1000)//ms*ms-1])[0])
+        now=exchange_now()
+        offset=3*86400000 if minutes==10080 else 0
+        end=int(q.get("endTime",[(now+offset)//ms*ms-offset-1])[0])
         requests.append(minutes)
         rows=[]
         for i in range(n):
@@ -1841,14 +1879,17 @@ def phone_avwap_test_runner(browser, devices):
     phone.route("https://fapi.binance.com/fapi/v1/klines?**",candles)
     price=[100]
     quotes=[0]
+    entry_quotes=[0]
     def book(route):
         from time import sleep
         quotes[0]+=1
-        if quotes[0]==1:
-            # A response past the old 2.5s deadline with a fresh exchange time must still fill.
-            sleep(3.2)
+        if exchange_now()>=boundary:
+            entry_quotes[0]+=1
+            if entry_quotes[0]==1:
+                # A response past the old 2.5s deadline with a fresh exchange time must still fill.
+                sleep(3.2)
         route.fulfill(json=[{"symbol":"MOBILETESTUSDT","bidPrice":str(price[0]),
-          "askPrice":str(price[0]+0.1),"time":int(time()*1000)}],headers=headers)
+          "askPrice":str(price[0]+0.1),"time":exchange_now()}],headers=headers)
     phone.route("https://fapi.binance.com/fapi/v1/ticker/bookTicker",book)
     phone.goto(URL+"?hesap=giris")
     phone.fill("[data-account-form=login] [name=handle]",handle)
@@ -1869,10 +1910,13 @@ def phone_avwap_test_runner(browser, devices):
     expect(phone.locator("#scAvwap3xgRisk")).to_be_visible()
     phone.select_option("#scAvwap3xgExchange","bnf")
     phone.select_option("#scAvwap3xgVolumeTop","25")
+    expect(phone.locator("#scAvwap3xgFrames")).to_have_value("all")
+    phone.select_option("#scAvwap3xgFrames","30m")
     phone.fill("#scAvwap3xgMargin","20")
     phone.tap("#scAvwap3xgSave")
     phone.tap("#scAvwap3xgSettings > summary")
     assert phone.evaluate("workspaceTest.state.avwap3xgMobileRisk.margin") == 20
+    assert phone.evaluate("workspaceTest.state.avwap3xgMobileRisk.frames") == "30m"
     assert phone.evaluate("workspaceTest.state.avwap3xgRisk") is None
     phone.evaluate("""() => new Promise(ready => navigator.locks.request('pusula.avwap3xg.mobile',
       () => new Promise(done => {window.releaseTestLock=done; ready();})))""")
@@ -1880,11 +1924,24 @@ def phone_avwap_test_runner(browser, devices):
     expect(phone.locator("#scAvwap3xgStatus")).to_contain_text("başka bir sekme")
     assert not requests
     phone.evaluate("window.releaseTestLock()")
+    phone.evaluate("""at=>{window.avwapFixtureRealNow=Date.now.bind(Date);Date.now=()=>at}""",clock["frozen"])
     phone.evaluate("document.querySelector('#scAvwap3xgMobileStart').click()")
     expect(phone.locator("#scAvwap3xgStatus")).to_contain_text("Bu telefonda çalışıyor")
     expect(phone.locator("#scAvwap3xgScanStatus")).to_contain_text("1/1 parite değerlendirildi",timeout=30000)
     open_test="workspaceTest.state.journal.find(r=>r.source==='ai_sim_mobile')"
+    # The last close was before the new bot existed. Scan it, but do not
+    # enter. Advance beyond the next close, past the series cache TTL.
+    assert phone.evaluate(open_test) is None
+    assert not entry_quotes[0]
+    clock["offset"]=boundary+2000-int(time()*1000)
+    clock["frozen"]=None
+    phone.evaluate("offset=>{Date.now=()=>window.avwapFixtureRealNow()+offset}",clock["offset"])
+    phone.tap("#scAvwapMobileScan")
+    phone.wait_for_function(open_test+"?.status==='open'",timeout=30000)
     assert phone.evaluate(open_test+"?.entry")==100, phone.locator("#scAvwap3xPerfBody").inner_text()
+    assert phone.evaluate(open_test+"?.tf")=="30d"
+    assert phone.evaluate(open_test+"?.avwap3xSignalAt")==boundary
+    assert entry_quotes[0]>0
     assert phone.evaluate(open_test+"?.side")=="SHORT"
     assert phone.evaluate(open_test+"?.avwap3xMargin")==20
     phone.tap("#scAvwap3xDiagnostics > summary")
@@ -2098,6 +2155,12 @@ def radar_stop_and_clear_safety(browser):
     bot=page.locator('[data-radar-bot="AVWAP-3X"]')
     expect(bot.locator(".radar-row-ex")).to_have_value("bnf")
     bot.locator(".radar-bot-kur").click()
+    assert page.evaluate("pcRadarAlarmBridge.list().some(a=>a.bot==='AVWAP-3X'&&a.botSetupRisk?.frames==='all'&&!a.tf)")
+    assert page.evaluate("pcRadarAlarmBridge.timeLabel(pcRadarAlarmBridge.list()[0])")=="Tüm zamanlar"
+    page.evaluate("window.pcOpenRadarAlarmEditor(pcRadarAlarmBridge.list()[0].id)")
+    expect(page.locator("#pcRaeTf")).to_be_disabled()
+    expect(page.locator("#pcRaeTf option")).to_have_text("Tüm zamanlar")
+    page.locator("#pcRaeCancelBtn").click()
     page.evaluate("""() => {
       const alarm=pcRadarAlarmBridge.list().find(a=>a.bot==='AVWAP-3X');
       const row=(id,side,tag,source='ai_sim')=>({id,sym:id+'USDT.P',side,botTag:tag,source,testExchange:'bnf',
@@ -2164,13 +2227,20 @@ def radar_stop_and_clear_safety(browser):
     expect(mtf.locator('.legacy-bot-info')).to_be_hidden()
     assert mtf.locator(".czf-actions-top .radar-bot-backtest").bounding_box()["height"]<38
     expect(mtf.locator(".radar-row-ex")).to_have_value("bnf")
+    zaman = mtf.locator("#czfMultiWatchMode")
+    expect(zaman).to_be_visible()
+    expect(zaman).to_have_value("all")
+    assert zaman.evaluate("e=>Array.from(e.options).filter(o=>!o.hidden).map(o=>o.value)")==["all","5m","15m","30m","1h","2h","4h","6h","1d","1w"]
+    expect(zaman.locator("option").first).to_have_text("Tüm zamanlar")
+    expect(mtf.locator(".radar-row-tf")).to_be_hidden()
     expect(mtf.locator(".radar-row-tf")).to_have_value("4h")
+    assert mtf.locator('.radar-row-tf option[value="12h"]').count()==1, "Saved 12h legacy runs still have their original field"
     expect(mtf.locator(".radar-row-ex")).to_be_disabled()
     expect(mtf.locator(".radar-row-list")).to_have_value("")
     expect(mtf.locator(".radar-row-upper")).to_have_value("12")
     if mtf.evaluate("(el)=>Boolean(el.closest('#sideWorkspace'))"):
         # The resizable sidebar uses full-width controls in constrained grid cells.
-        for selector in (".radar-row-tf", ".radar-row-upper", ".radar-czf-scan-limit"):
+        for selector in ("#czfMultiWatchMode", ".radar-row-upper", ".radar-czf-scan-limit"):
             control = mtf.locator(selector)
             expect(control).to_be_visible()
             assert control.evaluate("""(el)=>{
@@ -2179,12 +2249,11 @@ def radar_stop_and_clear_safety(browser):
                      field.left>=cell.left-1 && field.right<=cell.right+1;
             }"""), selector
     else:
-        assert mtf.locator(".radar-row-tf").evaluate("(el)=>el.clientWidth/el.parentElement.clientWidth")<=0.70
+        assert zaman.evaluate("(el)=>el.clientWidth/el.parentElement.clientWidth")<=1.0
         assert mtf.locator(".radar-czf-scan-limit").evaluate("(el)=>el.clientWidth/el.parentElement.clientWidth")<=0.54
-    expect(mtf.locator('.radar-row-tf optgroup[label="Favori Zaman Dilimlerim"] option[value="0.5h"]')).to_have_text("30 dk")
-    mtf.locator(".radar-row-tf").select_option("0.5h")
+    zaman.select_option("30m")
     expect(mtf.locator(".radar-row-upper")).to_have_value("12")
-    mtf.locator(".radar-row-tf").select_option("4h")
+    zaman.select_option("4h")
     mtf.locator(".radar-gear").click()
     expect(mtf.locator("#czfMtfRuleQuality")).to_have_value("0")
     mtf.locator("#czfMtfRuleQuality").select_option("75")
@@ -2211,10 +2280,11 @@ def radar_stop_and_clear_safety(browser):
     expect(mtf.locator(".radar-czf-suggestions button").first).to_have_text("BTCUSDT")
     mtf.get_by_role("button",name="BTCUSDT",exact=True).click()
     expect(mtf.locator(".radar-czf-pair")).to_have_value("BTCUSDT")
-    mtf.locator(".radar-row-tf").select_option("12h")
+    mtf.locator(".radar-row-upper").select_option("12")
+    expect(zaman).to_have_value("4h")
     mtf.locator(".radar-row-upper").select_option("8")
-    expect(mtf.locator(".radar-row-tf")).to_have_value("12h")
-    mtf.locator(".radar-row-tf").select_option("2h")
+    expect(zaman).to_have_value("4h")
+    zaman.select_option("2h")
     expect(mtf.locator(".radar-row-upper")).to_have_value("8")
     expect(mtf.locator("[data-czf-filter=cvd]")).to_have_value("0")
     expect(mtf.locator("[data-czf-filter=volume]")).to_have_value("0")
@@ -2295,8 +2365,15 @@ def radar_stop_and_clear_safety(browser):
     mtf.get_by_role("button",name="Backtest Detayı").click()
     expect(mtf.locator("#czfMtfBacktestDetail")).not_to_be_visible()
     mtf.locator(".radar-bot-kur").click()
-    assert page.evaluate("pcRadarAlarmBridge.list().some(a=>a.bot==='CZF MTF' && a.exchange==='bnf' && a.tf==='2h' && a.active && a.botSetupStrategy?.upper===8 && a.botSetupStrategy?.pair==='BTCUSDT.P' && a.botSetupStrategy?.positionLimit===4 && a.botSetupStrategy?.quality===75 && a.botSetupStrategy?.scanLimit===100 && a.botSetupStrategy?.line===1 && a.botSetupStrategy?.mode==='line')")
+    assert page.evaluate("pcRadarAlarmBridge.list().some(a=>a.bot==='CZF MTF' && a.exchange==='bnf' && a.tf==='2h' && a.active && a.botSetupStrategy?.timeMode==='2h' && a.botSetupStrategy?.chart===2 && a.botSetupStrategy?.upper===8 && a.botSetupStrategy?.pair==='BTCUSDT.P' && a.botSetupStrategy?.positionLimit===4 && a.botSetupStrategy?.quality===75 && a.botSetupStrategy?.scanLimit===100 && a.botSetupStrategy?.line===1 && a.botSetupStrategy?.mode==='line')")
     expect(mtf.locator(".radar-bot-stop")).to_be_enabled()
+    assert page.evaluate("pcRadarAlarmBridge.timeLabel(pcRadarAlarmBridge.list().find(a=>a.bot==='CZF MTF'))")=="2 saat"
+    page.evaluate("window.pcOpenRadarAlarmEditor(pcRadarAlarmBridge.list().find(a=>a.bot==='CZF MTF').id)")
+    expect(page.locator("#pcRaeTf")).to_be_disabled()
+    expect(page.locator("#pcRaeTf option")).to_have_text("2 saat")
+    page.locator("#pcRaeCancelBtn").click()
+    # Keep a snapshot only in this ephemeral browser to verify restoration of an older 12h run.
+    old_run=page.evaluate("() => {const a=structuredClone(pcRadarAlarmBridge.list().find(a=>a.bot==='CZF MTF')); a.active=false;a.tf='12h';a.botSetupStrategy.chart=12;a.botSetupStrategy.upper=24;delete a.botSetupStrategy.timeMode;return a;}")
     assert page.evaluate("pcRadarAlarmBridge.list().filter(a=>a.bot==='CZF MTF').every(a=>!('startStop' in a.botSetupStrategy)&&!('partialPct' in a.botSetupStrategy)&&!('avwapStop' in a.botSetupStrategy))")
     mtf.get_by_role("button",name="Bot Detayı").click()
     expect(mtf.locator("#czfMtfBotDetail")).to_be_visible()
@@ -2363,6 +2440,20 @@ def radar_stop_and_clear_safety(browser):
     assert page.evaluate("!pcRadarAlarmBridge.list().some(a=>a.bot==='BOOTSTRAP 4S')")
     assert page.evaluate("workspaceTest.state.journal.length") == 6
     assert bot.locator(".radar-bot-kur").evaluate("(k) => k.previousElementSibling.matches('.radar-bot-backtest') && k.previousElementSibling.getBoundingClientRect().right <= k.getBoundingClientRect().left")
+    # Reopen a saved legacy run in a fresh document: never reinterpret it as a new nine-frame run.
+    page.evaluate("old => localStorage.setItem('pusulachart_radar_alarms_v3',JSON.stringify([old]))",old_run)
+    page.reload()
+    page.evaluate("workspaceTest.openRadarControls()")
+    expect(zaman).to_have_value("single")
+    expect(mtf.locator(".radar-row-tf")).to_be_visible()
+    expect(mtf.locator(".radar-row-tf")).to_have_value("12h")
+    expect(mtf.locator(".radar-row-upper")).to_have_value("24")
+    assert page.evaluate("workspaceTest.state.journal.length") == 6
+    zaman.select_option("5m")
+    expect(mtf.locator(".radar-row-tf")).to_be_hidden()
+    mtf.locator(".radar-bot-kur").click()
+    assert page.evaluate("pcRadarAlarmBridge.list().some(a=>a.bot==='CZF MTF'&&a.active&&a.tf==='5m'&&a.botSetupStrategy?.timeMode==='5m'&&a.botSetupStrategy?.chart===5/60)")
+    assert page.evaluate("workspaceTest.state.journal.length") == 6
     page.context.close()
     print("PASS bot drain, selected setup removal, fresh quote safety, journal preservation, and two backtest buttons")
 

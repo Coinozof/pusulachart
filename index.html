@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612251328">
+<meta name="pusula-release" content="202612251344">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -31743,7 +31743,7 @@ function getUnifiedAlarmItems() {
     const detail = condParts.filter(Boolean).join(' · ') || r.desc || 'Tarama Alarmı';
     items.push({
       id: r.id, origin: 'radar', group: grp, groupLabel: meta.label, groupCls: meta.cls,
-      sym: pairScope, tf: r.tf || '4S', status: st,
+      sym: pairScope, tf: r.bot ? (window.pcRadarAlarmBridge.timeLabel?.(r)||r.tf||'') : r.tf||'4S', status: st,
       detail, trigTxt: r.triggeredCount ? `${r.triggeredCount} eşleşme` : 'Canlı Tarama',
       fireCount: r.triggeredCount || 0, expTxt: formatAlarmExpShort(r),
       createdAt: r.createdAt || 0, lastTriggeredAt: r.lastCheckAt || 0,
@@ -33226,11 +33226,11 @@ function openRadarAlarmEditDialog(id) {
   $('#pcRaeDesc').value = al.desc || '';
   const tfSel = $('#pcRaeTf');
   if (tfSel) {
-    const fixed = al.bot === 'AVWAP-3X';
+    const fixed = al.bot==='AVWAP-3X'||(al.bot==='CZF MTF'&&window.PusulaCzfMtf.standardTime(al.botSetupStrategy?.timeMode));
     tfSel.disabled = fixed;
-    tfSel.innerHTML = fixed ? `<option value="${PusulaAvwap3xSim.frameKey}">30 dk (Sabit)</option>` :
+    tfSel.innerHTML = fixed ? `<option value="${esc(al.tf||'')}">${esc(window.pcRadarAlarmBridge.timeLabel(al))}</option>` :
       `<option value="">Otomatik</option>` + ALL_TFS.map(tf => `<option value="${esc(tf.k)}">${esc(tf.lbl)} (${esc(tf.k)})</option>`).join('');
-    tfSel.value = fixed ? PusulaAvwap3xSim.frameKey : (al.tf || '');
+    tfSel.value = al.tf || '';
   }
   $('#pcRaeStatus').value = (al.active !== false && !al.expired) ? 'active' : 'paused';
   $('#pcRaeStatus').hidden=$('#pcRaeStatusLabel').hidden=Boolean(al.bot);
@@ -38424,6 +38424,15 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     }
   });
 
+  function nativeRadarTimeLabel(al){
+    const avwap=al.bot==='AVWAP-3X',risk=al.mobileSettings||al.botSetupRisk||{},rules=al.botSetupStrategy||{};
+    const mode=avwap?risk.frames:al.bot==='CZF MTF'?rules.timeMode||(rules.all8?'all8':rules.multiWatch?'multi':null):null;
+    const choice=window.PusulaCzfMtf.timeChoices().find(([value])=>value===mode);
+    if(choice)return choice[1];
+    if(mode==='all8')return 'Çoklu zaman';
+    if(mode==='multi')return avwap?'30 dk · çoklu takip':shortTf(al.tf)+' · çoklu takip';
+    return avwap?'30 dk':shortTf(al.tf);
+  }
   function renderRadarAlarms() {
     const isHitOpenedByBot = (h, alObj) => {
       if (!h || !h.sym) return false;
@@ -38540,7 +38549,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
           <div class="sc-g" title="${isBotAlarm ? `İşlem Açılan: ${openedCnt} · Puanlanan (İşlemsiz): ${scoredOnlyCnt}` : ''}"><span class="sc-alarm-cnt${cnt > 0 ? ' hit' : ''}">${cnt} · ${esc(al.quote || 'Tümü')}</span></div>
           <div class="sc-g" title="${esc(al.exchangeLabel)}">${esc(al.exchangeLabel)}</div>
           <div class="sc-g" title="${esc(al.listLabel || 'Tümü')}">${esc(al.listLabel || 'Tümü')}</div>
-          <div class="sc-g">${al.bot === 'AVWAP-3X' ? '30 dk' : esc(shortTf(al.tf))}</div>
+          <div class="sc-g">${esc(nativeRadarTimeLabel(al))}</div>
           <div class="sc-g">${al.bot ? `<span class="sc-badge ai-al">${esc(PusulaAvwap3xSim.label(al.bot))}</span>` : '—'}</div>
           <div class="sc-g">${esc(al.indShort || '—')}</div>
           <div class="sc-g">${esc(al.metricShort || '—')}</div>
@@ -39708,6 +39717,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   const avwap3xgFields = { leverage:'#scAvwap3xgLeverage', balance:'#scAvwap3xgBalance', margin:'#scAvwap3xgMargin',
     maxOpen:'#scAvwap3xgMaxOpen', maxPerScan:'#scAvwap3xgMaxScan',
     exchange:'#scAvwap3xgExchange', volumeTop:'#scAvwap3xgVolumeTop',listId:'#scAvwap3xgList',frames:'#scAvwap3xgFrames' };
+  const avwapSetupTf=mode=>window.PusulaCzfMtf.standardTime(mode)?(mode==='all'?'':window.PusulaCzfMtf.selectedTimes(mode)[0][1]):PusulaAvwap3xSim.frameKey;
   const avwap3xgConfig = raw => ({...PusulaAvwap3xSim.settings(raw),...PusulaAvwapUniverse.config(raw),exchange:'bnf',listId:String(raw?.listId||''),frames:window.PusulaCzfMtf.standardTime(raw?.frames)||['all8','multi','single'].includes(raw?.frames)?raw.frames:raw?.frames==null?'all':'single'});
   const isPhoneUI=()=>Boolean(accountWorkspace.mobileSession?.enabled());
   const isAvwapPhone=()=>accountWorkspace.viewer();
@@ -39919,7 +39929,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         avwap3xgStatus('Başlatmak için çalışma alanı ve açık ekran gerekir.'); return;
       }
       mobileAvwap={id:'ral_avwap3xg_mobile_'+phoneKey(),name:'AVWAP-3XG · Telefon',desc:'Telefon · Test Et',
-        bot:'AVWAP-3X',botLabel:'AVWAP-3XG',quote:'USDT',exchange:'bnf',tf:PusulaAvwap3xSim.frameKey,
+        bot:'AVWAP-3X',botLabel:'AVWAP-3XG',quote:'USDT',exchange:'bnf',tf:avwapSetupTf(settings.frames),
         active:true,openEnded:true,createdAt:Date.now(),mobileSettings:settings,listId:settings.listId,avwap3xCfg:strategy,
         hits:[],triggeredCount:0,notify:{...(radarAlarms.find(a=>a.bot==='AVWAP-3X')?.notify||defaultAlarmNotification()),hook:false,hookUrl:''}};
       const held=new Promise(resolve=>{mobileUnlock=resolve;});
@@ -39948,7 +39958,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
         alarm={id:'ral_avwap3xg_default_'+Date.now(),name:'AVWAP-3XG',desc:'AVWAP-3XG · Test Et',
           bot:'AVWAP-3X',botLabel:'AVWAP-3XG',quote:'USDT',exchange:'',useAvwap3xgDefaults:true,
           exchangeLabel:scannerMarkets.find(([id])=>id===avwap3xgSettings().exchange)?.[1] || 'Binance',
-          exchangeShort:'Binance',listId:avwap3xgSettings().listId,tf:PusulaAvwap3xSim.frameKey,active:true,openEnded:true,createdAt:Date.now(),open:true,botSetupRisk:{...avwap3xgSettings()},
+          exchangeShort:'Binance',listId:avwap3xgSettings().listId,tf:avwapSetupTf(avwap3xgSettings().frames),active:true,openEnded:true,createdAt:Date.now(),open:true,botSetupRisk:{...avwap3xgSettings()},
           avwap3xCfg:getAvwap3xSettings(),hits:[],triggeredCount:0,notify:{pop:false,sound:false,hook:false}};
         radarAlarms.unshift(alarm);
       }
@@ -41804,14 +41814,20 @@ export default {
         for(const k of wanted){
           const f=eightFrame(k);if(!f||!scanRunning()||(!alive()&&!openRow))break;
           const boundary=window.PusulaCzfMtf.closingAt(now,f.ms);
+          // Re-evaluate the same confirmed candle after an alarm strategy edit or a new open
+          // position: an existing position always keeps its original exit strategy.
+          const exitCfg=openRow?.tf===k&&openRow.avwap3xStrategy?PusulaAvwap3xSim.strategy(openRow.avwap3xStrategy):null;
+          const strategyKey=JSON.stringify([cfg,exitCfg]);
+          if(old[k]?.strategyKey!==strategyKey)delete old[k];
           if(old[k]?.boundary===boundary&&old[k]?.eval)continue;
           try{
-            const v=await loadMarketSeriesCached(market,f,Math.max(150,2+(Number(cfg.len1)||0),2+(Number(cfg.len2)||0),2+(Number(cfg.len3)||0)),true),i=latestConfirmedBarIndex(v?.bars||[],f,now);
-            const required=Math.max(24,Number(cfg.len1)||0,Number(cfg.len2)||0,Number(cfg.len3)||0);if(i+1<required)continue;const cl=v.bars.slice(0,i+1),c=cl.at(-1),at=pineBarCloseTime(c,f);
+            const required=Math.max(24,...[cfg,exitCfg].filter(Boolean).flatMap(x=>[Number(x.len1)||0,Number(x.len2)||0,Number(x.len3)||0]));
+            const v=await loadMarketSeriesCached(market,f,Math.max(150,2+required),true),i=latestConfirmedBarIndex(v?.bars||[],f,now);
+            if(i+1<required)continue;const cl=v.bars.slice(0,i+1),c=cl.at(-1),at=pineBarCloseTime(c,f);
             if(at!==boundary||cl.slice(-required).some((b,j,arr)=>j&&b.t!==arr[j-1].t+f.ms))continue;
             const e=runAvwap3xCore(cl,cfg).lastEval;if(!e)continue;
-            const exitEval=openRow&&openRow.tf===k&&openRow.avwap3xStrategy?runAvwap3xCore(cl,openRow.avwap3xStrategy).lastEval:null;
-            old[k]={boundary,long:e.longReady===true,short:e.shortReady===true,hi:e.h3Val,lo:e.l3Val,hCnt:e.hCnt,lCnt:e.lCnt,eval:e,exitEval,price:c.c,flow:PusulaAvwap3xSim.flowDeltas(cl,cl.length,f.ms)};
+            const exitEval=exitCfg?runAvwap3xCore(cl,exitCfg).lastEval:null;if(exitCfg&&!exitEval)continue;
+            old[k]={boundary,strategyKey,long:e.longReady===true,short:e.shortReady===true,hi:e.h3Val,lo:e.l3Val,hCnt:e.hCnt,lCnt:e.lCnt,eval:e,exitEval,price:c.c,flow:PusulaAvwap3xSim.flowDeltas(cl,cl.length,f.ms)};
           }catch(_){}
         }
         const weekEnd=Math.floor((now+3*86400000)/604800000)*604800000-3*86400000;
@@ -42090,15 +42106,18 @@ export default {
       const existing = radarAlarms.find(a => a.bot === bot);
       const ex = $('#scBotSetupExchange'), list = $('#scBotSetupList'), tf = $('#scBotSetupTf');
       const bootstrap=bot==='BOOTSTRAP 4S',czfMtf=bot==='CZF MTF';
-      const chart=czfMtf?readCzfMtfRules($('#czfMtfRadarRow')).chart:4;
+      const rules=czfMtf?readCzfMtfRules($('#czfMtfRadarRow')):null,chart=rules?.chart??4;
+      const standard=czfMtf?rules?.timeMode:bot==='AVWAP-3X'?avwap3xgForm().frames:null;
+      const choice=window.PusulaCzfMtf.timeChoices().find(([mode])=>mode===standard);
+      const nativeTf=choice?(standard==='all'?'':czfMtf?standard:avwapSetupTf(standard)):null;
       fillSel(ex, scannerMarkets.filter(([id])=>!radarUsdMBot(bot)||id==='bnf').map(([id,label])=>[id,label]));
       ex.disabled=radarUsdMBot(bot);
       fillSel(list, [['all','Tüm favoriler'],...(state.favLists||[]).map(l=>[l.id,l.name])]);
-      fillSel(tf, czfMtf||bootstrap ? [[chart+'h',chart<1?Math.round(chart*60)+' dk':chart+' sa']] : bot==='AVWAP-3X' ? [[PusulaAvwap3xSim.frameKey,'30 dk (Sabit)']]
+      fillSel(tf, choice ? [[nativeTf,choice[1]]] : czfMtf||bootstrap ? [[chart+'h',chart<1?Math.round(chart*60)+' dk':chart+' sa']] : bot==='AVWAP-3X' ? [[PusulaAvwap3xSim.frameKey,'30 dk (Sabit)']]
         : getFavTfCatalog().map(t=>[t.k,shortTf(t.k)]));
       ex.value = radarUsdMBot(bot) ? 'bnf' : existing?.exchange || (bot==='AVWAP-3X' ? avwap3xgForm().exchange || 'bnf' : 'bnf');
       list.value = existing?.listId || '';
-      const expectedTf = (czfMtf||bootstrap ? chart+'h' : bot==='AVWAP-3X' ? PusulaAvwap3xSim.frameKey : existing?.tf ||
+      const expectedTf = (choice ? nativeTf : czfMtf||bootstrap ? chart+'h' : bot==='AVWAP-3X' ? PusulaAvwap3xSim.frameKey : existing?.tf ||
         (bot==='FVG 4S' ? '4h' : bot==='AVWAP-CZF' ? '1h' : curTf?.k || '30d'));
       if (expectedTf && ![...tf.options].some(x=>x.value===expectedTf)) tf.add(new Option(shortTf(expectedTf),expectedTf));
       tf.value = expectedTf;
@@ -42250,7 +42269,7 @@ export default {
       exchangeShort: exVal ? exLabel.split(' ')[0] : ((listRaw && listRaw !== '__catalog__') ? 'Liste' : 'Binance'),
       listId: (!listRaw || listRaw === '__catalog__') ? '' : listRaw,
       listLabel: (listRaw && listRaw !== '__catalog__') ? (listControl.selectedOptions[0]?.textContent || '') : '',
-      tf: bot === 'AVWAP-3X' ? PusulaAvwap3xSim.frameKey : (tfVal || ''),
+      tf: bot === 'AVWAP-3X' && !window.PusulaCzfMtf.standardTime(avwap3xgForm().frames) ? PusulaAvwap3xSim.frameKey : (tfVal || ''),
       bot,
       botLabel: PusulaAvwap3xSim.label(bot),
       ind: indVal,
@@ -42311,12 +42330,14 @@ export default {
     list: () => radarAlarms.slice(),
     get: (id) => radarAlarms.find(x => x.id === id) || null,
     strategy:getAvwap3xSettings,
+    timeLabel:nativeRadarTimeLabel,
     update: (id, patch) => {
       const index=radarAlarms.findIndex(x=>x.id===id);
       if (index<0 || !patch) return false;
       const old=radarAlarms[index], updated={...old,...patch};
       if(!availableRadarAlarm(updated))return false;
-      if (updated.bot === 'AVWAP-3X') updated.tf=PusulaAvwap3xSim.frameKey;
+      if (updated.bot==='AVWAP-3X') updated.tf=avwapSetupTf(updated.botSetupRisk?.frames);
+      if(updated.bot==='CZF MTF'&&window.PusulaCzfMtf.standardTime(updated.botSetupStrategy?.timeMode))updated.tf=updated.botSetupStrategy.timeMode==='all'?'':updated.botSetupStrategy.timeMode;
       const next=radarAlarms.slice();
       next[index]=updated;
       if (!saveRadarAlarms(next)) return false;
@@ -42516,7 +42537,7 @@ export default {
   // Bu sayaç yalnızca zamanı kontrol eder; fiyat isteği vadesi gelen taramada yapılır.
   setInterval(()=>{finishDrainingBots();scanAvwapWhenDue();tickMobileCzf();}, 5000);
   accountWorkspace.installBots(()=>radarAlarms.map(al => al?.bot === 'AVWAP-3X'
-    ? {...al, tf:PusulaAvwap3xSim.frameKey, active:avwap3xgAllowed() && al.active, bot:'AVWAP-3XG', name:PusulaAvwap3xSim.label(al.name)}
+    ? {...al, tf:avwapSetupTf(al.botSetupRisk?.frames), active:avwap3xgAllowed() && al.active, bot:'AVWAP-3XG', name:PusulaAvwap3xSim.label(al.name)}
     : al),collectAvwapPriceWatch,scanIsOpen);
   renderRadarOpenCounts();
 
@@ -42820,7 +42841,7 @@ export default {
   function makeMobileCzf(row,owner,accountId){
     const rules=readCzfMtfRules(row);
     return {id:'czfmtf_phone_'+owner,accountId,bot:czfPhoneKey,name:'CZF MTF · Bu telefon',runDevice:'mobile',
-      exchange:'bnf',listId:rules.list,active:true,openEnded:true,createdAt:Date.now(),botSetupStrategy:rules};
+      exchange:'bnf',listId:rules.list,tf:rules.timeMode==='all'?'':rules.timeMode||rules.chart+'h',active:true,openEnded:true,createdAt:Date.now(),botSetupStrategy:rules};
   }
   function startMobileCzf(row){
     if(!czfPhoneOnline()||mobileCzf||mobileCzfStarting||mobileCzfBusy||
@@ -43525,7 +43546,8 @@ export default {
     openAlarmNamePrompt(key);
     $('#scBotSetupExchange').value=ex;
     if(key==='AVWAP-3X')fillAvwapScopes($('#scBotSetupList'),avwap3xgForm().listId);else $('#scBotSetupList').value=list;
-    $('#scBotSetupTf').value=tf;
+    const standard=key==='CZF MTF'?row.querySelector('#czfMultiWatchMode')?.value:key==='AVWAP-3X'?avwap3xgForm().frames:null;
+    if(!window.PusulaCzfMtf.standardTime(standard))$('#scBotSetupTf').value=tf;
     const existing=radarAlarms.find(a=>a.bot===key && !a.expired);
     if (existing) {
       if (!readBotDraft(key)) {
