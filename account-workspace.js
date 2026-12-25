@@ -53,6 +53,7 @@ window.PusulaAccountWorkspace = (() => {
   let base=boot ? (object(boot.base) ? clean(boot.base) : {...data}) : null;
   let revision=boot?.revision||0, at=boot?.at||null;
   let identity=null, legacy=null, timer=0, checker=0, busy=false, switching=false;
+  let importingTest=false, queuedTestImport=null;
   let pending=null, history=null, status='', importNotice='', idle=()=>false, live=null, lastEdit=Date.now();
   // Reporting follows the last confirmed cloud revision on both devices, even
   // while another workspace field waits for conflict resolution or a safe reload.
@@ -371,11 +372,15 @@ window.PusulaAccountWorkspace = (() => {
     const saved=await request('workspaceSave',{revision:head.revision,data:patch.data});
     if (identity===current) acceptJournal(patch.data,saved.revision);
   }
+  function runQueuedTestImport() {
+    const owner=queuedTestImport; queuedTestImport=null;
+    if (owner && owner===identity && !switching) void sync('import-test');
+  }
   async function removeJournalRows(selected) {
     if (!identity || !active() || switching) throw Error('Bulut çalışma alanı hazır değil.');
     if (busy) throw Error('Eşitleme sürüyor. Biraz sonra tekrar deneyin.');
     const current=identity;
-    busy=true;
+    busy=true;render();
     try {
       // Only remove rows that exactly match the confirmed screen, on the latest workspace revision.
       const remaining=new Map();
@@ -404,16 +409,27 @@ window.PusulaAccountWorkspace = (() => {
       acceptJournal(next,saved.revision);
       return count;
     } finally {
-      busy=false;
+      busy=false;render();runQueuedTestImport();
       if (identity===current) setTimeout(()=>sync(),0);
     }
   }
 
   async function sync(mode='auto',version) {
-    if (!identity || busy || switching) return;
-    busy=true;
-    if (mode==='import-test') { importNotice='Test Et kayıtları denetleniyor…'; render(); }
-    if (mode!=='auto' && mode!=='import-test' && mode!=='history') { status='İşlem sürüyor…'; render(); }
+    if (!identity || switching) return;
+    if (busy) {
+      // A confirmed import must not disappear if an automatic read is in flight.
+      // Do not enqueue another import during the import itself, or after sign-out.
+      if (mode==='import-test' && !importingTest && active() && !phone()) {
+        queuedTestImport=identity;importNotice='Test Et aktarımı mevcut eşitlemeden sonra başlayacak…';render();
+      }
+      return;
+    }
+    busy=true;importingTest=mode==='import-test';
+    if (importingTest) importNotice='Test Et kayıtları denetleniyor…';
+    if (mode!=='auto' && mode!=='import-test' && mode!=='history') status='İşlem sürüyor…';
+    // Automatic polling owns the same workspace lock as manual actions.
+    // Reflect it before awaiting the network, not only on completion.
+    render();
     const current=identity;
     try {
       if (mode==='history') {
@@ -521,7 +537,7 @@ window.PusulaAccountWorkspace = (() => {
         if (log) log.textContent='Sürüm geçmişi alınamadı. Tekrar deneyin.';
       } else if (identity===current) status=error.status || error.workspaceMessage
         ? error.message : 'Eşitleme yapılamadı. Bu sekmedeki değişiklikler korunuyor; yeniden deneyin.';
-    } finally { busy=false; render(); }
+    } finally { busy=false;importingTest=false;render();runQueuedTestImport(); }
   }
   function setIdentity(account,session,expired) {
     if (boot && (boot.id!==account.id || boot.handle!==account.handle)) {
@@ -561,7 +577,7 @@ window.PusulaAccountWorkspace = (() => {
     },8000);
   }
   function close() {
-    identity=null;
+    identity=null;queuedTestImport=null;
     pending=null;
     history=null;
     status=''; importNotice=''; journalRevision=null; journalReport=null; testRows=null;
