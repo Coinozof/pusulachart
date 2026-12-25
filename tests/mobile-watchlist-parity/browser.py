@@ -1,5 +1,6 @@
 """Mobile and desktop consume identical market navigation/catalog, with compact mobile rows."""
 import os,re
+from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
 URL=os.getenv('PUSULA_TEST_URL','http://127.0.0.1:8789/')
 ENGINE=os.getenv('PUSULA_TEST_BROWSER','chromium')
@@ -7,6 +8,13 @@ HEADINGS=['Favoriler','KRİPTO','EMTİA','ABD','ASYA','AVRUPA','FOREX','ENDEKS',
 def fixture(page):
     page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
     page.route_web_socket('**/*',lambda ws:None)
+    # Only the browser test exposes the real runtime quote/reference functions.
+    source=(Path(__file__).resolve().parents[2]/'index.html').read_text()
+    marker='window.__pcMobBridge = {'
+    assert source.count(marker)==1
+    html=source.replace(marker,"window.__watchDayFixture={setUtc3RefOpen,setPrice,getUtc3DayStartMs,getUtc3Cache,renderWatchlist};"+marker)
+    page.route(re.compile(r'^'+re.escape(URL)+r'(?:\?.*)?$'),lambda r:r.fulfill(status=200,content_type='text/html; charset=utf-8',body=html))
+
     heads={'access-control-allow-origin':'*'}
     bases=['BTC','ETH','SOL']+[f'PCFIX{i:02d}' for i in range(62)]
     spot=[{'symbol':x+'USDT','baseAsset':x,'quoteAsset':'USDT','status':'TRADING','isSpotTradingAllowed':True,'filters':[{'filterType':'PRICE_FILTER','tickSize':'0.01000000'}]} for x in bases]
@@ -46,36 +54,48 @@ with sync_playwright() as p:
             page.locator('#pcMobSymBtn').tap();expect(page.locator('#pcMobHome')).to_be_visible()
             expect(page.locator('#pcMobHome #wlMarkets')).to_be_visible()
             rows=page.locator('#pcMobHomeBody .mh-row[data-mhsym]');expect(rows.first).to_be_visible()
-            dimensions=rows.first.evaluate("""r=>{const b=r.getBoundingClientRect(),f=x=>r.querySelector(x).getBoundingClientRect();return {height:b.height,ico:f('.mh-ico'),sym:f('.mh-sym'),chg:f('.mh-chg'),price:f('.mh-price'),sub:getComputedStyle(r.querySelector('.mh-sub')).display}}""")
+            dimensions=rows.first.evaluate("""r=>{const b=r.getBoundingClientRect(),f=x=>r.querySelector(x).getBoundingClientRect();return {height:b.height,ico:f('.mh-ico'),sym:f('.mh-sym'),trend:f('.mh-daytrend'),chg:f('.mh-chg'),price:f('.mh-price'),sub:getComputedStyle(r.querySelector('.mh-sub')).display}}""")
             assert dimensions['height']<=46 and dimensions['ico']['width']<=28 and dimensions['sub']=='none',dimensions
-            assert dimensions['ico']['right']<=dimensions['sym']['left'] and dimensions['sym']['right']<=dimensions['chg']['left'] and dimensions['chg']['right']<=dimensions['price']['left'],dimensions
+            assert dimensions['ico']['right']<=dimensions['sym']['left'] and dimensions['sym']['right']<=dimensions['trend']['left'] and dimensions['trend']['right']<=dimensions['chg']['left'] and dimensions['chg']['right']<=dimensions['price']['left'],dimensions
             assert abs(dimensions['ico']['y']+dimensions['ico']['height']/2-(dimensions['price']['y']+dimensions['price']['height']/2))<3,dimensions
             expect(page.locator('#pcMobHome #wlColsBtn')).to_have_count(0)
             page.locator('#wlFavorites').tap();ensure_bounds(page,'#wlDD')
             expect(page.locator('#wlDD [data-watch-action=create]')).to_be_visible()
             expect(page.locator('#wlDD [data-watch-action=import]')).to_be_visible()
             expect(page.locator('#wlDD [data-watch-menu=columns]')).to_have_count(0)
-            # Font preference must be immediate, mobile-only and keep row geometry.
+            # New default is the previous live size; settings independent.
             font=lambda: rows.first.evaluate("r=>['.mh-sym','.mh-chg','.mh-price'].map(s=>parseFloat(getComputedStyle(r.querySelector(s)).fontSize))")
-            assert font()==[15,13,14],font()
-            expect(page.locator('#wlMobileFontValue')).to_have_text('15')
+            assert font()==[13,11,12],font()
+            expect(page.locator('#wlMobileFontValue')).to_have_text('13')
             page.locator('[data-watch-action=mobile-font-minus]').tap()
-            expect(page.locator('#wlMobileFontValue')).to_have_text('14')
-            assert font()==[14,12,13],font()
-            page.locator('[data-watch-action=mobile-font-plus]').tap()
-            page.locator('[data-watch-action=mobile-font-plus]').tap()
+            expect(page.locator('#wlMobileFontValue')).to_have_text('12')
+            assert font()==[12,10,11],font()
+            for _ in range(4):page.locator('[data-watch-action=mobile-font-plus]').tap()
             expect(page.locator('#wlMobileFontValue')).to_have_text('16')
             assert font()==[16,14,15],font()
             assert rows.first.bounding_box()['height']==dimensions['height']
             expect(page.locator('[data-watch-action=mobile-font-plus]')).to_be_disabled()
-            page.locator('[data-watch-action=mobile-font-minus]').tap()
-            assert font()==[15,13,14],font()
+            for _ in range(3):page.locator('[data-watch-action=mobile-font-minus]').tap()
+            assert font()==[13,11,12],font()
             expect(page.locator('#wlMobileRowHeightValue')).to_have_text('42')
             page.locator('[data-watch-action=mobile-height-plus]').tap()
             expect(page.locator('#wlMobileRowHeightValue')).to_have_text('44')
-            assert rows.first.bounding_box()['height']==44 and font()==[15,13,14]
+            assert rows.first.bounding_box()['height']==44 and font()==[13,11,12]
             page.locator('[data-watch-action=mobile-height-minus]').tap()
             assert rows.first.bounding_box()['height']==42
+
+            # True 03:00 reference, both directions, flat and stale/missing reference.
+            symbol=rows.first.get_attribute('data-mhsym')
+            trend=rows.first.locator('.mh-daytrend')
+            for price,direction,label in [(110,'up','+%10.00'),(95,'down','−%5.00'),(100,'flat','+%0.00')]:
+                page.evaluate("(v)=>{const [s,px]=v,{setUtc3RefOpen,setPrice,getUtc3DayStartMs,renderWatchlist}=__watchDayFixture;setUtc3RefOpen(s,100,getUtc3DayStartMs(),true);setPrice(s,px,null,false);renderWatchlist()}",[symbol,price])
+                expect(trend).to_have_attribute('data-direction',direction)
+                expect(rows.first.locator('.mh-chg')).to_have_text(label)
+                end=float(trend.locator('.mh-day-point').get_attribute('cy'))
+                assert (end<12 if direction=='up' else end>12 if direction=='down' else end==12),end
+            page.evaluate("s=>{const {getUtc3Cache,getUtc3DayStartMs,renderWatchlist}=__watchDayFixture;getUtc3Cache().set(s,{dayStartMs:getUtc3DayStartMs()-86400000,open:100,exact:true});renderWatchlist()}",symbol)
+            expect(trend).to_have_attribute('data-direction','unknown')
+            expect(trend.locator('.mh-day-line')).to_have_attribute('visibility','hidden')
 
             page.locator('#wlDD [data-watch-action=create]').tap();page.locator('#wlRefName').fill('Mobil Test');page.locator('#wlRefEdit button[type=submit]').tap()
             expect(page.locator('#sideTitle-watch')).to_have_text('Mobil Test')
@@ -98,9 +118,9 @@ with sync_playwright() as p:
     small=fixture(browser.new_page(**{**p.devices['iPhone 13'],'viewport':{'width':320,'height':568}},locale='tr-TR',service_workers='block'))
     small.goto(URL);small.wait_for_function('window.__pcMobBridge');small.locator('#pcMobSymBtn').tap()
     row=small.locator('#pcMobHomeBody .mh-row[data-mhsym]').first;expect(row).to_be_visible()
-    fit=row.evaluate("r=>{const sym=r.querySelector('.mh-sym'),pct=r.querySelector('.mh-chg'),price=r.querySelector('.mh-price');sym.textContent='BTCUSDT.P';pct.textContent='+12.34%';price.textContent='105,123.45';return {row:r.getBoundingClientRect().width,scroll:r.scrollWidth,parts:[sym,pct,price].map(x=>[x.clientWidth,x.scrollWidth]),height:r.getBoundingClientRect().height}}")
+    fit=row.evaluate("r=>{const sym=r.querySelector('.mh-sym'),pct=r.querySelector('.mh-chg'),price=r.querySelector('.mh-price');sym.textContent='BTCUSDT.P';pct.textContent='+%12.34';price.textContent='105,123.45';return {row:r.getBoundingClientRect().width,scroll:r.scrollWidth,parts:[sym,pct,price].map(x=>[x.clientWidth,x.scrollWidth]),height:r.getBoundingClientRect().height}}")
     assert fit['scroll']<=fit['row']+1 and all(a>=b-1 for a,b in fit['parts']) and fit['height']<=46,fit
     small.locator('#wlFavorites').tap();small.locator('[data-watch-action=mobile-font-minus]').tap();small.locator('[data-watch-action=mobile-height-plus]').tap()
-    small.reload();small.wait_for_function('window.__pcMobBridge');small.locator('#pcMobSymBtn').tap();small.locator('#wlFavorites').tap();expect(small.locator('#wlMobileFontValue')).to_have_text('14');expect(small.locator('#wlMobileRowHeightValue')).to_have_text('44')
-    print('PASS 320px font fit, preference persists after reload',ENGINE,flush=True)
+    small.reload();small.wait_for_function('window.__pcMobBridge');small.locator('#pcMobSymBtn').tap();small.locator('#wlFavorites').tap();expect(small.locator('#wlMobileFontValue')).to_have_text('12');expect(small.locator('#wlMobileRowHeightValue')).to_have_text('44')
+    print('PASS 320px graph/percentage/price fit, daily direction and independent preferences persist after reload',ENGINE,flush=True)
     browser.close()
