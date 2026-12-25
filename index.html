@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612251542">
+<meta name="pusula-release" content="202612251607">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -3645,6 +3645,22 @@ header.top #tfs button[data-tf-trigger] .tf-chev{width:11px;height:11px;fill:non
     border-radius:12px;background:transparent;color:var(--fg);text-align:left;cursor:pointer;
   }
   #pcMobHome .mh-row:active{background:var(--hover)}
+  #pcMobHome .mh-swipe-row{--mh-swipe-x:0px;position:relative;overflow:hidden;isolation:isolate;border-radius:12px;touch-action:pan-y}
+  #pcMobHome .mh-swipe-row .mh-row{transform:translate3d(var(--mh-swipe-x),0,0);transition:transform .16s ease}
+  #pcMobHome .mh-swipe-trash{
+    position:absolute;right:0;top:0;bottom:0;width:68px;z-index:1;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    border:0;border-radius:0 10px 10px 0;background:var(--down);color:var(--pc-ui-down-ink,#fff);
+    font:650 11px/1 var(--font);transform:translate3d(calc(68px + var(--mh-swipe-x)),0,0);
+    transition:transform .16s ease;pointer-events:none;cursor:pointer;
+  }
+  #pcMobHome .mh-swipe-trash svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  #pcMobHome .mh-swipe-row[data-swipe-open=true] .mh-swipe-trash{pointer-events:auto}
+  #pcMobHome .mh-swipe-row.swiping :is(.mh-row,.mh-swipe-trash){transition:none}
+  #pcMobHome #pcMobWatchDeleteStatus{padding:5px 14px;color:var(--pc-ui-down-text,var(--down));font:650 12px var(--font)}
+  #pcMobHome #pcMobWatchDeleteStatus[hidden]{display:none}
+  @media(prefers-reduced-motion:reduce){#pcMobHome .mh-swipe-row :is(.mh-row,.mh-swipe-trash){transition:none}}
+
   #pcMobHome .mh-ico{
     width:34px;height:34px;border-radius:50%;flex:none;display:grid;place-items:center;
     font:800 12px var(--font);color:#fff;
@@ -3656,6 +3672,12 @@ header.top #tfs button[data-tf-trigger] .tf-chev{width:11px;height:11px;fill:non
   #pcMobHome .mh-chg{font:600 11.5px/1.2 var(--mono);margin-top:2px}
   #pcMobHome .mh-chg.up{color:var(--pc-ui-up-text,var(--up))}
   #pcMobHome .mh-chg.dn{color:var(--pc-ui-down-text,var(--down))}
+  #pcMobSymbolSearchResults .mh-search-result{display:flex;align-items:center;gap:7px;border-bottom:1px solid color-mix(in srgb,var(--fg) 8%,transparent)}
+  #pcMobSymbolSearchResults .symbol-result{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:1;min-width:0;padding:13px 8px;border:0;background:transparent;color:var(--fg);text-align:left;touch-action:manipulation}
+  #pcMobSymbolSearchResults .symbol-result-name{display:flex;flex-direction:column;align-items:flex-start;min-width:0;gap:3px}
+  #pcMobSymbolSearchResults .symbol-result-name small{max-width:160px}
+  #pcMobSymbolSearchResults .mh-search-add{flex:none;width:38px;height:38px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--pc-ui-up-text,var(--up));font:700 21px var(--font);touch-action:manipulation}
+  #pcMobSymbolSearchResults .mh-search-add:disabled{opacity:.55;color:var(--muted)}
 
   /* Floating Mini-Chart Bar above Home Tabs (Video 00:33-00:52) */
   #pcMobMiniBar{
@@ -20043,6 +20065,10 @@ function matchesMarket(market,category) {
     (category === 'cin' && market.relatedChina) ||
     (category === 'kripto' && market.src === 'bn');
 }
+function defaultSymbolMarketCategory(market) {
+  const c=market?.c;
+  return c==='japonya'||c==='cin'?'asya':['kripto','maden','forex','bist','abd','avrupa','asya'].includes(c)?c:'tumu';
+}
 function symbolSearchKey(raw) {
   const query = symbolLookupKey(raw).replace(/^BINANCE:/,'');
   return /^[A-Z0-9]{2,10}\/[A-Z0-9]{2,10}$/.test(query) ? query.replace('/','') : query;
@@ -20065,7 +20091,7 @@ function symbolMatchScore(market, query) {
   return name.includes(query) ? 5 : Infinity;
 }
 const binanceSearchNames = {
-  BTC:['Bitcoin'],ETH:['Ethereum'],BNB:['BNB'],SOL:['Solana'],XRP:['Ripple'],DOGE:['Dogecoin'],
+  BTC:['Bitcoin'],ETH:['Ethereum'],BNB:['BNB'],SOL:['Solana'],XRP:['Ripple'],DOGE:['Dogecoin'],FET:['Artificial Superintelligence Alliance','Fetch.ai','Fetch AI'],
   XAU:['Ons Altın','Altın','XAUUSD','Gold'],XAG:['Ons Gümüş','Gümüş','XAGUSD','Silver'],
   XPT:['Platin','XPTUSD','Platinum'],XPD:['Paladyum','XPDUSD','Palladium'],
   PAXG:['PAX Gold (altın tokeni)'],XAUT:['Tether Gold (altın tokeni)'],
@@ -20151,7 +20177,7 @@ function loadBinanceVenue(source) {
   if (cached.promise) return cached.promise;
   if (cached.expires>now) return Promise.resolve(cached.items);
   const urls = source === 'bn'
-    ? BN_REST.slice(0,2).map(host=>host+'/api/v3/exchangeInfo?symbolStatus=TRADING')
+    ? BN_REST.slice(0,2).map(host=>host+'/api/v3/exchangeInfo?symbolStatus=TRADING&showPermissionSets=false')
     : [binanceFutureApi[source]+'/exchangeInfo'];
   const parse = data => {
     if (!Array.isArray(data?.symbols) || !data.symbols.length) throw Error('Binance kataloğu alınamadı');
@@ -20160,7 +20186,7 @@ function loadBinanceVenue(source) {
   const request = source==='bnf'
     // The full catalog is over 1 MB before compression. Count the body in the timeout.
     ? binanceUsdMPublic('/exchangeInfo',{ms:20000,validate:data=>parse(data).length>0}).then(parse)
-    : Promise.any(urls.map(async url=>parse(await fetchJson(url,4000))));
+    : Promise.any(urls.map(async url=>parse(await fetchJson(url,source==='bn'?12000:8000))));
   cached.promise = request.then(items=>{
     cached.items = items;
     cached.expires = Date.now()+15*60000;
@@ -20219,7 +20245,7 @@ function directSymbolResult(query,category) {
   if (market && matchesMarket(market,category)) return market;
   return category === 'tumu' ? resolveSym(query) : null;
 }
-function attachSymbolSearch(input,list,{onSelect,category=()=> 'tumu',exclude=()=>[],limit=12,active=()=>true}={}) {
+function attachSymbolSearch(input,list,{onSelect,category=()=> 'tumu',exclude=()=>[],limit=12,active=()=>true,onAdd=null,isAdded=()=>false,addLabel=()=> 'Favorilere ekle'}={}) {
   let query = '', results = [], selected = -1, binancePending = false, listedPending = false;
   let submitRequested = false, timer = 0, revision = 0;
   input.setAttribute('role','combobox');
@@ -20283,12 +20309,13 @@ function attachSymbolSearch(input,list,{onSelect,category=()=> 'tumu',exclude=()
     }
     addMarkets(local);
     if (current) for (const [source,venue] of binanceCatalogs) replaceVenue(source,venue.items);
-    const searchBinance = current.length>0;
-    const searchWorker = current.length>=2 && !!CFG.worker && !options.binanceOnly;
-    binancePending = searchBinance && ['bn','bnf','bnd'].some(source => {
-      const venue = binanceCatalogs.get(source);
-      return !venue || venue.expires<=Date.now();
-    });
+    // A listed-market category never waits for unrelated crypto catalogues.
+    const searchBinance = current.length>0 && ['tumu','kripto','maden','forex','abd','asya','cin'].includes(filter);
+    const searchWorker = current.length>=2 && !!CFG.worker && !options.binanceOnly && (filter!=='kripto'||/-(USD|EUR|TRY|BTC|ETH)$/.test(current));
+    const pendingVenues=new Set(searchBinance?['bn','bnf','bnd'].filter(source=>{
+      const venue=binanceCatalogs.get(source);return !venue||venue.expires<=Date.now();
+    }):[]);
+    binancePending=pendingVenues.size>0;
     listedPending = searchWorker;
     function paint() {
       const marked = results[selected]?.s;
@@ -20315,7 +20342,7 @@ function attachSymbolSearch(input,list,{onSelect,category=()=> 'tumu',exclude=()
       const quoteOrder = {USDT:0,USDC:1,USD:2};
       rankedBinance.sort((a,b)=>a.score-b.score || (quoteOrder[a.market.quote]??3)-(quoteOrder[b.market.quote]??3) ||
         Number(isBinanceFuture(a.market))-Number(isBinanceFuture(b.market)));
-      const others = binancePending || options.binanceOnly ? [] : [...ordinary.values()]
+      const others = options.binanceOnly ? [] : [...ordinary.values()]
         .filter(market=>!excluded.has(market.s)).sort((a,b)=>symbolMatchScore(a,current)-symbolMatchScore(b,current));
       const reserve = Math.min(others.length,Math.max(1,Math.floor(limit/4)));
       results = rankedBinance.slice(0,limit-reserve).map(item=>item.market);
@@ -20325,11 +20352,14 @@ function attachSymbolSearch(input,list,{onSelect,category=()=> 'tumu',exclude=()
       const markup = results.map((market,index) => {
         const id = list.id+'-'+index;
         if (selected===index) input.setAttribute('aria-activedescendant',id);
-        return '<button type="button" class="pop-item symbol-result" id="'+id+'" role="option" tabindex="-1" data-symbol-option="'+index+'" aria-selected="'+String(selected===index)+'">'+
+        const result='<button type="button" class="pop-item symbol-result" id="'+id+'" role="option" tabindex="-1" data-symbol-option="'+index+'" aria-selected="'+String(selected===index)+'">'+
           '<span class="symbol-result-name"><b class="mono">'+esc(market.s)+'</b><small>'+esc(market.n)+'</small></span>'+
           '<span class="symbol-result-market">'+symbolMarketBadge(market)+'</span></button>';
+        if(!onAdd)return result;
+        const added=isAdded(market),label=added?market.s+' listede':market.s+' · '+addLabel();
+        return '<div class="mh-search-result">'+result+'<button type="button" class="mh-search-add" data-symbol-add="'+index+'" aria-label="'+esc(label)+'" title="'+esc(label)+'" '+(added?'disabled':'')+'>'+(added?'✓':'+')+'</button></div>';
       }).join('');
-      const status = binancePending ? 'Binance aranıyor…' : listedPending ? 'Diğer kaynaklar aranıyor…' : 'Eşleşen parite yok';
+      const status = binancePending ? 'Binance aranıyor…' : listedPending ? 'Diğer kaynaklar aranıyor…' : onAdd&&filter!=='tumu'?'Bu piyasada eşleşme yok. Tümü filtresini deneyin.':'Eşleşen parite yok';
       list.innerHTML = markup + (binancePending || listedPending || !markup ? '<div class="symbol-search-note" role="status">'+status+'</div>' : '');
       list.classList.remove('hidden');
       input.setAttribute('aria-expanded','true');
@@ -20342,11 +20372,11 @@ function attachSymbolSearch(input,list,{onSelect,category=()=> 'tumu',exclude=()
     paint();
     if (searchBinance || searchWorker) timer = setTimeout(() => {
       if (!isCurrent()) return;
-      if (searchBinance) loadBinanceExchangeInfo().then(venues=>{
-        if (!isCurrent()) return;
-        venues.forEach((markets,index)=>replaceVenue(['bn','bnf','bnd'][index],markets));
-        binancePending = false;
-        paint();
+      // Render each confirmed venue as soon as it responds; a slower futures venue
+      // must not hide the Spot result a user already wants to add.
+      for(const source of pendingVenues)loadBinanceVenue(source).then(markets=>{
+        if(!isCurrent())return;
+        replaceVenue(source,markets);pendingVenues.delete(source);binancePending=pendingVenues.size>0;paint();
       });
       if (searchWorker) searchListedSymbols(current,filter).then(markets=>{
         if (!isCurrent()) return;
@@ -20356,11 +20386,24 @@ function attachSymbolSearch(input,list,{onSelect,category=()=> 'tumu',exclude=()
       });
     },220);
   }
-  list.addEventListener('pointerdown',event => { if (event.target.closest('[data-symbol-option]')) event.preventDefault(); });
-  list.addEventListener('click',event => {
+  list.addEventListener('pointerdown',event => { if (!onAdd && event.target.closest('[data-symbol-option]')) event.preventDefault(); });
+  const activateResult=event=>{
+    const add=event.target.closest('[data-symbol-add]');
+    if(add&&onAdd){
+      event.stopPropagation();const market=results[Number(add.dataset.symbolAdd)];
+      if(market&&!add.disabled&&onAdd(market)){add.disabled=true;add.textContent='✓';add.setAttribute('aria-label',market.s+' listede');add.title=market.s+' listede';}
+      return;
+    }
     const option = event.target.closest('[data-symbol-option]');
     if (option) choose(results[Number(option.dataset.symbolOption)]);
-  });
+  };
+  list.addEventListener('click',activateResult);
+  if(onAdd)list.addEventListener('touchend',event=>{
+    if(event.touches.length||event.changedTouches.length!==1)return;
+    const target=event.target.closest('[data-symbol-option],[data-symbol-add]'),{clientX,clientY}=event.changedTouches[0];
+    if(!target||target.disabled||document.elementFromPoint(clientX,clientY)?.closest('[data-symbol-option],[data-symbol-add]')!==target)return;
+    event.preventDefault();event.stopPropagation();activateResult(event);
+  },{passive:false});
   input.addEventListener('keydown',event => {
     if (event.isComposing || list.classList.contains('hidden')) return;
     if (event.key === 'Enter') {
@@ -20416,7 +20459,7 @@ function openSymbolSearch() {
   if (!symPop.classList.contains('hidden')) return;
   closeAllPops();
   symq.select();
-  selectSymbolCategory(activeSymCat || 'tumu');
+  selectSymbolCategory(defaultSymbolMarketCategory(curSym));
   topSymbolSearch.render('',true);
   posPop(symPop,$('.symbox'));
   symSearchButton?.setAttribute('aria-expanded','true');
@@ -28670,18 +28713,28 @@ function editMarketExtra(market,remove=false){
   watchFeedback(symbol+(remove?' listeden çıkarıldı.':' listeye eklendi.'));
   if(!remove)watchRowsFor(view.id).find(row=>row.dataset.wsym===symbol)?.scrollIntoView({block:'nearest'});
 }
+let watchFavoritesAccountReady=false;
+Promise.resolve(window.__pcPaperStartup).catch(()=>{}).then(()=>{watchFavoritesAccountReady=true;});
+function canEditWatchFavorites(){
+  const context=window.__pcPaperContext?.();
+  return watchFavoritesAccountReady&&!accountPending&&(!context?.pending||!!context.owner)&&(!accountWorkspace.active()||accountWorkspace.signedWorkspace?.());
+}
+function appendWatchFavorite(market,listId){
+  if(!canEditWatchFavorites()){toast('Profil doğrulanmadan liste değiştirilemez.');return false;}
+  const list=state.favLists.find(entry=>entry.id===listId);
+  if(!list||!market){toast('Önce bir favori listesi seçin.');return false;}
+  if(list.pairs.includes(market.s)){toast(market.s+' zaten listede.');return false;}
+  if(list.pairs.length>=MAX_FAVORITE_PAIRS){toast('Bir listede en fazla '+MAX_FAVORITE_PAIRS+' parite olabilir.');return false;}
+  const lists=state.favLists.map(entry=>entry===list?{...entry,pairs:[...entry.pairs,market.s]}:entry);
+  if(!saveWatchMutation({favLists:lists,watchActiveId:list.id,wlHiddenLists:state.wlHiddenLists.filter(id=>id!==list.id)},market)){
+    toast('Liste kaydedilemedi; mevcut kayıtlar korundu.');return false;
+  }
+  stopMarketView();renderFavBar();renderWatchlist();refreshWlMetrics();window.pcRefreshRadarStars?.();
+  toast(market.s+' · '+list.name+' listesine eklendi.');return true;
+}
 function watchAddPair(market) {
-  if(accountWorkspace.viewer())return;
   if($('#wlRefTarget')?.value===''){editMarketExtra(market);return;}
-  const list=state.favLists.find(entry=>entry.id===$('#wlRefTarget')?.value);
-  if (!list || !market) return;
-  if (list.pairs.includes(market.s)) { toast(market.s+' zaten listede.'); return; }
-  if (list.pairs.length>=MAX_FAVORITE_PAIRS) { toast('Bir listede en fazla '+MAX_FAVORITE_PAIRS+' parite olabilir.'); return; }
-  stopMarketView();
-  list.pairs.push(rememberSelectedMarket(market).s);
-  state.watchActiveId=list.id;
-  state.wlHiddenLists=state.wlHiddenLists.filter(id=>id!==list.id);
-  saveState(); renderFavBar(); renderWatchlist(); refreshWlMetrics();
+  if(!appendWatchFavorite(market,$('#wlRefTarget')?.value))return;
   watchSymbolPicker?.clear();
   const search=$('#wlRefSearch');
   if (search) { search.value=''; search.focus(); }
@@ -29258,6 +29311,21 @@ function watchPairMenu(){
       <button class="btn" type="submit">Oluştur ve ekle</button>
     </form>`+
     (extra?watchRefButton('pair-remove-extra','Eklediğim pariteyi bu kategoriden çıkar','Bu kategoriden çıkar'):'');
+}
+// Mobile list gestures must never remove a symbol from another list or market catalog.
+function removeWatchFavoritePair(listId,pair){
+  const profile=window.__pcPaperContext?.();
+  if(typeof canEditWatchFavorites==='function'&&!canEditWatchFavorites() || profile?.pending&&!profile.owner || accountWorkspace.active()&&!accountWorkspace.signedWorkspace())return false;
+  const list=state.favLists.find(item=>item.id===listId);
+  const index=list?.pairs.indexOf(pair)??-1;
+  if(!list||index<0)return false;
+  const previousLists=state.favLists,previousSections=state.watchSections;
+  state.favLists=previousLists.map(item=>item===list?{...list,pairs:list.pairs.filter((_,i)=>i!==index)}:item);
+  const sections=watchSectionList(list);
+  if(sections.length)state.watchSections={...previousSections,[listId]:sections.map(part=>part.offset>index?{...part,offset:part.offset-1}:part)};
+  if(!saveState()){state.favLists=previousLists;state.watchSections=previousSections;return false;}
+  renderFavBar();renderWatchlist();refreshWlMetrics();
+  return true;
 }
 let watchFeedbackTimer;
 function watchFeedback(text){
@@ -49921,6 +49989,7 @@ window.__pcMobBridge = {
     return {
       sym: curSym.s,
       name: curSym.n || curSym.s,
+      category:defaultSymbolMarketCategory(curSym),
       dec: curSym.d ?? 2,
       tfKey: curTf.k,
       tfShort: tfShortCode(curTf),
@@ -49943,6 +50012,10 @@ window.__pcMobBridge = {
     }
     return out;
   },
+  activeWatchlist:()=>watchActiveList()?.id||'',
+  addWatchlistPair:(market,listId)=>appendWatchFavorite(market,listId),
+  bindMarketSearch:(input,list,opts)=>attachSymbolSearch(input,list,{...opts,limit:40}),
+  watchlistContains:(listId,symbol)=>state.favLists.find(x=>x.id===listId)?.pairs.includes(symbol)===true,
   getMarkets: (cat, q) => {
     const query = (q || '').trim().toUpperCase();
     let pool = [];
@@ -49956,6 +50029,9 @@ window.__pcMobBridge = {
       }
       for (const m of SYMS) {
         if ((cat === 'wl' || cat === 'tumu' || matchesMarket(m, cat)) && !seen.has(m.s)) { seen.add(m.s); pool.push(m); }
+      }
+      for(const venue of binanceCatalogs.values())for(const m of venue.items||[]){
+        if((cat==='wl'||matchesMarket(m,cat))&&!seen.has(m.s)){seen.add(m.s);pool.push(m);}
       }
     }
     if (query) {
@@ -49982,15 +50058,16 @@ window.__pcMobBridge = {
   getWatchlistPairs: (listId, q) => {
     const query = (q || '').trim().toUpperCase();
     const fl = (state.favLists || []).find(x => x.id === listId);
-    const raw = fl ? (fl.pairs || []).map(p => resolveSym(p)).filter(Boolean) : window.__pcMobBridge.getWatchlistSymbols();
-    const pool = query ? raw.filter(m => m.s.toUpperCase().includes(query) || (m.n || '').toUpperCase().includes(query)) : raw;
-    return pool.slice(0, 60).map(m => {
+    const raw = fl ? (fl.pairs || []).map(pair => ({pair,m:resolveSym(pair)})).filter(x=>x.m) : window.__pcMobBridge.getWatchlistSymbols().map(m=>({pair:null,m}));
+    const pool = query ? raw.filter(({m}) => m.s.toUpperCase().includes(query) || (m.n || '').toUpperCase().includes(query)) : raw;
+    return pool.slice(0, 60).map(({pair,m}) => {
       const tq = T[m.s] || {};
       const p = Number.isFinite(tq.p) ? tq.p : getWlVal(m.s, 'price');
       const pc = Number.isFinite(tq.pc) ? tq.pc : getWlVal(m.s, 'pct');
-      return { s: m.s, n: m.n || m.s, c: m.c || '', px: Number.isFinite(p) ? fmt(p, m.d ?? 2) : (m.s === curSym.s && bars.length ? fmt(bars[bars.length - 1].c, m.d ?? 2) : '—'), pct: Number.isFinite(pc) ? pc : null };
+      return { pair, s: m.s, n: m.n || m.s, c: m.c || '', px: Number.isFinite(p) ? fmt(p, m.d ?? 2) : (m.s === curSym.s && bars.length ? fmt(bars[bars.length - 1].c, m.d ?? 2) : '—'), pct: Number.isFinite(pc) ? pc : null };
     });
   },
+  removeWatchlistPair: (listId,pair) => removeWatchFavoritePair(listId,pair),
   getTfs: () => visibleTfs().map(tf => ({ k: tf.k, short: tfShortCode(tf), lbl: tfDisplayName(tf), active: tf.k === curTf.k, fav: state.favTfs.includes(tf.k) })),
   getFavTfs: () => sortTfs(state.favTfs).slice(0, MAX_FAV_TFS).map(k => ({ k, short: tfShortCode(k), active: k === curTf.k })),
   setTf: (k) => setTimeframe(k),
@@ -51664,6 +51741,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (!bar || !home || !sheet) return;
 
   const api = () => window.__pcMobBridge;
+  const escapeSwipeText=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   let homeTab = 'watch', homeCat = '', drawCat = 'fav', mobWlOrder = [];
   const CAT_LIST = [['wl','İzleme'],['tumu','Tümü'],['kripto','Kripto'],['bist','BIST'],['abd','ABD'],['forex','Forex'],['maden','Maden'],['avrupa','Avrupa'],['asya','Asya']];
   const PAL = ['#f59e0b','#3b82f6','#10b981','#ef4444','#8b5cf6','#06b6d4','#ec4899'];
@@ -51839,6 +51917,10 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   function openHome(tab = 'watch') {
+    if(!home.classList.contains('open')){
+      activeMktFilter=null;const active=api()?.activeWatchlist?.();if(active)homeCat='fl:'+active;
+      syncMktFilterIcon();
+    }
     homeTab = tab;
     home.classList.add('open');
     home.querySelectorAll('#pcMobHomeNav button').forEach(btn => btn.classList.toggle('on', btn.dataset.mhtab === tab));
@@ -51846,6 +51928,8 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   function closeHome() {
     home.classList.remove('open');
+    mobileMarketPicker?.clear();mobileSearchKey='';activeMktFilter=null;
+    if(mobSearchInp)mobSearchInp.value='';mobSearchActive=false;syncMobSearchLead();syncMktFilterIcon();
     syncMobBar();
   }
   byId('pcMobToHomeBtn').onclick = () => openHome('watch');
@@ -51995,10 +52079,15 @@ document.addEventListener('DOMContentLoaded', () => {
   ];
   let activeMktFilter = null;
   const mktPop = byId('pcMobMktFilterPop');
+  const searchMarketFilter=()=>activeMktFilter||api()?.getCurrent()?.category||'tumu';
+  function syncMktFilterIcon(){
+    const found=MOB_MKT_CATS.find(x=>x[0]===searchMarketFilter())||MOB_MKT_CATS[0],button=byId('pcMobAllRailBtn');
+    if(button){button.innerHTML=`<svg viewBox="0 0 64 64" aria-hidden="true">${found[2]}${MOB_MKT_SHEEN}</svg>`;button.title=found[1];button.setAttribute('aria-label','Arama piyasası: '+found[1]);}
+  }
   function renderMktFilterPop() {
     if (!mktPop) return;
     mktPop.innerHTML = MOB_MKT_CATS.map(([id, lbl, svg]) =>
-      `<button type="button" data-mmkt="${id}" class="${(activeMktFilter||'tumu')===id?'on':''}"><svg viewBox="0 0 64 64" aria-hidden="true">${svg}${MOB_MKT_SHEEN}</svg><span>${lbl}</span></button>`
+      `<button type="button" data-mmkt="${id}" class="${searchMarketFilter()===id?'on':''}"><svg viewBox="0 0 64 64" aria-hidden="true">${svg}${MOB_MKT_SHEEN}</svg><span>${lbl}</span></button>`
     ).join('');
   }
   byId('pcMobAllRailBtn')?.addEventListener('click', e => {
@@ -52013,11 +52102,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!btn) return;
     const id = btn.dataset.mmkt;
     activeMktFilter = id;
-    const found = MOB_MKT_CATS.find(x => x[0] === id);
-    if (found && byId('pcMobAllRailBtn')) {
-      byId('pcMobAllRailBtn').innerHTML = `<svg viewBox="0 0 64 64" aria-hidden="true">${found[2]}${MOB_MKT_SHEEN}</svg>`;
-      byId('pcMobAllRailBtn').title = found[1];
-    }
+    syncMktFilterIcon();
     mktPop.classList.remove('open');
     renderHome();
   });
@@ -52673,6 +52758,24 @@ document.addEventListener('DOMContentLoaded', () => {
     else if (k === 'watch-home') openHome('watch');
   });
 
+  // Mobile search uses the same validated exchange/listed-symbol engine as desktop.
+  const mobileSearchResults=document.createElement('div');mobileSearchResults.id='pcMobSymbolSearchResults';
+  let mobileMarketPicker=null,mobileSearchKey='';
+  const selectedMobileList=()=>homeCat.startsWith('fl:')?homeCat.slice(3):api()?.activeWatchlist?.();
+  function renderMobileMarketSearch(body,q){
+    const b=api();if(!b?.bindMarketSearch)return false;
+    if(!mobileMarketPicker)mobileMarketPicker=b.bindMarketSearch(byId('pcMobHomeSearch'),mobileSearchResults,{
+      category:searchMarketFilter,active:()=>home.classList.contains('open')&&homeTab==='watch'&&!!byId('pcMobHomeSearch')?.value.trim(),
+      onSelect:market=>{closeHome();b.pickSymbol(market.s);setTimeout(syncMobBar,80);},
+      onAdd:market=>b.addWatchlistPair(market,selectedMobileList()),
+      isAdded:market=>b.watchlistContains(selectedMobileList(),market.s),
+      addLabel:()=>((b.getWatchlists()||[]).find(x=>x.id===selectedMobileList())?.name||'Favori listesi')+' listesine ekle'
+    });
+    const key=searchMarketFilter()+'|'+selectedMobileList()+'|'+q;
+    if(mobileSearchResults.parentElement!==body){body.replaceChildren(mobileSearchResults);mobileSearchKey='';}
+    if(mobileSearchKey!==key){mobileSearchKey=key;mobileMarketPicker.render(q,true);}
+    return true;
+  }
   function renderHome() {
     const b = api(); if (!b) return;
     const catsEl = byId('pcMobHomeCats');
@@ -52697,13 +52800,16 @@ document.addEventListener('DOMContentLoaded', () => {
       catsEl.innerHTML = chips.map(([id, lbl]) =>
         `<button type="button" class="mh-cat ${homeCat===id?'on':''}" data-mhcat="${id}">${lbl}</button>`
       ).join('');
+      if(q.trim()&&renderMobileMarketSearch(bodyEl,q)){bodyEl.dataset.watchSig='';return;}
+      if(mobileSearchResults.parentElement===bodyEl){mobileMarketPicker?.clear();mobileSearchKey='';mobileSearchResults.remove();bodyEl.dataset.watchSig='';}
       const list = activeMktFilter ? b.getMarkets(activeMktFilter, q) : (homeCat.startsWith('fl:') ? b.getWatchlistPairs(homeCat.slice(3), q) : b.getMarkets('wl', q));
       if (!list.length) {
+        closeMobWatchSwipe();
         bodyEl.dataset.watchSig = '';
         bodyEl.innerHTML = '<div style="padding:28px 12px;text-align:center;color:var(--muted);font-size:13px">Eşleşen parite bulunamadı.</div>';
         return;
       }
-      const sig = `${homeCat}|${activeMktFilter||''}|${q}|${list.map(x=>x.s).join(',')}`;
+      const sig = JSON.stringify([homeCat,activeMktFilter||'',q,list.map(x=>[x.s,x.pair])]);
       if (bodyEl.dataset.watchSig === sig) {
         // In-place price & % update only — never rebuild DOM or flicker icons!
         const map = new Map(list.map(it => [it.s, it]));
@@ -52721,16 +52827,20 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         return;
       }
+      closeMobWatchSwipe();
       bodyEl.dataset.watchSig = sig;
       bodyEl.innerHTML = list.map((item, i) => {
         const chgTxt = item.pct != null ? `${item.pct >= 0 ? '+' : ''}${item.pct.toFixed(2)}%` : '';
         const cls = item.pct != null ? (item.pct >= 0 ? 'up' : 'dn') : '';
-        return `
-          <button type="button" class="mh-row" data-mhsym="${item.s}">
+        const rowHtml = `
+          <button type="button" class="mh-row" data-mhsym="${escapeSwipeText(item.s)}">
             <span class="mh-ico" style="background:${PAL[i % PAL.length]}">${symLogoInner(item.s, item.c, i)}</span>
             <div style="min-width:0"><div class="mh-sym">${item.s}</div><div class="mh-sub">${item.n}</div></div>
             <div class="mh-px"><div class="mh-price">${item.px}</div><div class="mh-chg ${cls}">${chgTxt}</div></div>
           </button>`;
+        // Only actual members of the currently selected personal list can be removed.
+        if(activeMktFilter||q.trim()||!activeWlId||typeof item.pair!=='string')return rowHtml;
+        return `<div class="mh-swipe-row" data-mhlist="${escapeSwipeText(activeWlId)}" data-mhpair="${escapeSwipeText(item.pair)}" data-swipe-open="false">${rowHtml}<button type="button" class="mh-swipe-trash" data-mhremove aria-label="${escapeSwipeText(item.s)} paritesini seçili listeden sil" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 10v6M14 10v6"/></svg><span>Sil</span></button></div>`;
       }).join('');
     } else if (homeTab === 'explore') {
       bodyEl.dataset.watchSig = '';
@@ -52773,10 +52883,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const id = homeCat.slice(3);
       mobWlOrder = [id, ...mobWlOrder.filter(x => x !== id)];
     }
-    if (byId('pcMobAllRailBtn')) {
-      byId('pcMobAllRailBtn').innerHTML = `<svg viewBox="0 0 64 64" aria-hidden="true">${MOB_MKT_CATS[0][2]}${MOB_MKT_SHEEN}</svg>`;
-      byId('pcMobAllRailBtn').title = 'Tümü';
-    }
+    syncMktFilterIcon();
     renderHome();
     const catsEl = byId('pcMobHomeCats');
     if (catsEl) catsEl.scrollTo({ left: 0, behavior: 'smooth' });
@@ -52829,8 +52936,110 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!btn) return;
     openHome(btn.dataset.mhtab);
   });
+  // Swipe-to-reveal is intentionally ephemeral: no selection or journal mutation on a swipe.
+  const mobWatchBody=byId('pcMobHomeBody'),WATCH_SWIPE_WIDTH=68;
+  let mobWatchSwipe=null,mobWatchOpen=null,mobWatchSuppress=null,mobWatchTrashTap=null,mobWatchNoteTimer=0;
+  function paintMobWatchSwipe(row,offset,open=false){
+    if(!row)return;
+    row.style.setProperty('--mh-swipe-x',offset+'px');row.dataset.swipeOpen=String(open);
+    const trash=row.querySelector('[data-mhremove]');
+    if(trash){trash.tabIndex=open?0:-1;trash.setAttribute('aria-hidden',String(!open));}
+  }
+  function closeMobWatchSwipe(){
+    mobWatchTrashTap=null;
+    if(mobWatchSwipe){mobWatchSwipe.row.classList.remove('swiping');paintMobWatchSwipe(mobWatchSwipe.row,0);mobWatchSwipe=null;}
+    if(mobWatchOpen){paintMobWatchSwipe(mobWatchOpen,0);mobWatchOpen=null;}
+  }
+  mobWatchBody.addEventListener('pointerdown',e=>{
+    if(e.pointerType!=='touch'||!e.isPrimary)return;
+    // The next intentional tap must never be mistaken for the previous swipe.
+    mobWatchSuppress=null;mobWatchTrashTap=null;
+    const trash=e.target.closest('[data-mhremove]');
+    if(trash){const row=trash.closest('.mh-swipe-row');if(row&&row===mobWatchOpen)mobWatchTrashTap={trash,row,pointer:e.pointerId,x:e.clientX,y:e.clientY};return;}
+    const row=e.target.closest('.mh-swipe-row');
+    if(!row||homeTab!=='watch'||activeMktFilter)return;
+    if(mobWatchOpen&&mobWatchOpen!==row)closeMobWatchSwipe();
+    mobWatchSwipe={row,pointer:e.pointerId,x:e.clientX,y:e.clientY,base:mobWatchOpen===row?-WATCH_SWIPE_WIDTH:0,horizontal:false};
+  });
+  mobWatchBody.addEventListener('pointermove',e=>{
+    const s=mobWatchSwipe;if(!s||e.pointerId!==s.pointer)return;
+    const dx=e.clientX-s.x,dy=e.clientY-s.y;
+    if(!s.horizontal){
+      if(Math.max(Math.abs(dx),Math.abs(dy))<10)return;
+      if(Math.abs(dy)>=Math.abs(dx)*.85){closeMobWatchSwipe();return;}
+      if(Math.abs(dx)<Math.abs(dy)*1.2)return;
+      s.horizontal=true;s.row.classList.add('swiping');
+    }
+    if(e.cancelable)e.preventDefault();
+    paintMobWatchSwipe(s.row,Math.max(-WATCH_SWIPE_WIDTH,Math.min(0,s.base+dx)));
+  },{passive:false});
+  function finishMobWatchSwipe(e,cancel){
+    const s=mobWatchSwipe;if(!s||e.pointerId!==s.pointer)return;
+    mobWatchSwipe=null;
+    if(!s.horizontal){
+      // A native vertical pan may cancel the pointer before the move threshold.
+      if(cancel){closeMobWatchSwipe();return;}
+      // The existing chart selection remains a tap, never a pan. Some mobile
+      // touch paths omit the synthesized click; use the same exact row action.
+      const rowButton=s.row.querySelector('[data-mhsym]');
+      if(!cancel&&rowButton&&Math.hypot(e.clientX-s.x,e.clientY-s.y)<=10&&document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-mhsym]')===rowButton){
+        if(e.cancelable)e.preventDefault();e.stopPropagation();
+        mobWatchSuppress={row:s.row,until:performance.now()+550};const sym=rowButton.dataset.mhsym;
+        closeMobWatchSwipe();closeHome();api()?.pickSymbol(sym);setTimeout(syncMobBar,80);
+      }
+      return;
+    }
+    s.row.classList.remove('swiping');
+    const dx=e.clientX-s.x;
+    const open=cancel?s.base<0:s.base<0?dx<24:dx<=-34;
+    if(mobWatchOpen&&mobWatchOpen!==s.row)paintMobWatchSwipe(mobWatchOpen,0);
+    mobWatchOpen=open?s.row:null;paintMobWatchSwipe(s.row,open?-WATCH_SWIPE_WIDTH:0,open);
+    if(!cancel){mobWatchSuppress={row:s.row,until:performance.now()+550};if(e.cancelable)e.preventDefault();}
+  }
+  mobWatchBody.addEventListener('pointerup',e=>finishMobWatchSwipe(e,false),{passive:false});
+  mobWatchBody.addEventListener('pointercancel',e=>{if(mobWatchTrashTap?.pointer===e.pointerId)mobWatchTrashTap=null;finishMobWatchSwipe(e,true);});
+  mobWatchBody.addEventListener('lostpointercapture',e=>finishMobWatchSwipe(e,true));
+  mobWatchBody.addEventListener('click',e=>{
+    if(mobWatchSuppress&&performance.now()<mobWatchSuppress.until&&(mobWatchSuppress.removed||mobWatchSuppress.row.contains(e.target)&&!e.target.closest('[data-mhremove]'))){
+      mobWatchSuppress=null;e.preventDefault();e.stopImmediatePropagation();return;
+    }
+    mobWatchSuppress=null;
+  },true);
+  document.addEventListener('pointerdown',e=>{
+    if(mobWatchOpen&&!mobWatchOpen.contains(e.target))closeMobWatchSwipe();
+  },true);
+  // Dismiss for intentional gestures, never for asynchronous scroll events.
+  // WebKit scroll-into-view and inertial scrolling can fire after a fresh
+  // left swipe; generic scroll events must not hide its explicit trash target.
+  mobWatchBody.addEventListener('wheel',()=>{if(mobWatchOpen)closeMobWatchSwipe();},{passive:true});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)closeMobWatchSwipe();});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMobWatchSwipe();});
+  new MutationObserver(()=>{if(!home.classList.contains('open'))closeMobWatchSwipe();}).observe(home,{attributes:true,attributeFilter:['class']});
+  function mobWatchFeedback(text){
+    let n=byId('pcMobWatchDeleteStatus');if(!n){n=document.createElement('div');n.id='pcMobWatchDeleteStatus';n.setAttribute('role','status');mobWatchBody.before(n);}
+    n.hidden=false;n.textContent=text;clearTimeout(mobWatchNoteTimer);mobWatchNoteTimer=setTimeout(()=>{n.hidden=true},3500);
+  }
+  function removeMobWatchRow(row){
+    const b=api();
+    if(!b||!row||row!==mobWatchOpen||homeTab!=='watch'||activeMktFilter||homeCat!=='fl:'+row.dataset.mhlist)return false;
+    const {mhlist,mhpair}=row.dataset;closeMobWatchSwipe();
+    if(b.removeWatchlistPair?.(mhlist,mhpair)){renderHome();return true;}
+    mobWatchFeedback('Parite silinemedi; liste korundu.');return false;
+  }
+  // The touch endpoint must land inside the same revealed trash button, with
+  // no intervening pan. Some iPhone browser paths omit the follow-up click.
+  mobWatchBody.addEventListener('pointerup',e=>{
+    const tap=mobWatchTrashTap;mobWatchTrashTap=null;
+    if(!tap||tap.pointer!==e.pointerId||Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>12)return;
+    if(document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-mhremove]')!==tap.trash)return;
+    if(e.cancelable)e.preventDefault();e.stopPropagation();
+    const removed=removeMobWatchRow(tap.row);
+    mobWatchSuppress={row:tap.row,removed,until:performance.now()+550};
+  },{passive:false});
   byId('pcMobHomeBody').addEventListener('click', e => {
     const b = api(); if (!b) return;
+    const trash=e.target.closest('[data-mhremove]');
+    if(trash){e.preventDefault();e.stopPropagation();removeMobWatchRow(trash.closest('.mh-swipe-row'));return;}
     const symRow = e.target.closest('[data-mhsym]');
     if (symRow) {
       const sym = symRow.dataset.mhsym;
@@ -52945,7 +53154,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let lastTouchEnd = 0;
   document.addEventListener('touchend', e => {
     // Theme controls use touch-action:manipulation so rapid successive taps are safe.
-    if (e.target.closest('#pcMobSettingsBtn,[data-mobile-themes],#chartSetModal,#themeDesignerCard,#settingsColorPalette,#pcRadarAiCard,#pcMarketAnalysisPanel,#pcMobSheet[data-mobile-height="quick-settings"],#dock[data-mobile-height="scan"] > .panel-height-grip')) return;
+    if (e.target.closest('#pcMobSettingsBtn,[data-mobile-themes],#chartSetModal,#themeDesignerCard,#settingsColorPalette,#pcRadarAiCard,#pcMarketAnalysisPanel,#pcMobHome,#pcMobSheet[data-mobile-height="quick-settings"],#dock[data-mobile-height="scan"] > .panel-height-grip')) return;
     if (e.target.id==='pcMobSheetBackdrop' && sheet.dataset.mobileHeight==='quick-settings') return;
     if (e.target.closest('#cw,input,textarea,select,#libModal,#indModal,#profStudioRoot,#j-clear-all-btn,#jClearConfirmModal,#scBotRows,#dockScanBar,#fdMorePop,#fdTplPop,#drawSetModal,#alertPop,#scanAlarmNameModal,#pcRadarAlarmEditDlg,#scanAlarmsGrid,#pcMobRadarBtn,#scAvwap3xPerfBtn,#scAlfaBotBtn,#scAlfaBotPanel,#scIctBotBtn,#scIctBotPanel,#ictEye,[data-j-view],[data-mact=profile]')) return;
     const now = Date.now();
