@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612251722">
+<meta name="pusula-release" content="202612251735">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -7572,6 +7572,7 @@ html #scAiStatusBar #pcRadarAiSettings[aria-expanded=true]{border-color:var(--pc
 </style>
 <style id="mobile-shared-watchlist-style">
 @media(max-width:767px){
+ html:has(#pcMobHome.open #pcMobHomeCats[data-shared-watch=true]) #wlDD button{touch-action:manipulation}
  html #pcMobHome #pcMobHomeCats[data-shared-watch=true]{display:flex!important;flex-direction:column;align-items:stretch;gap:3px!important;padding:0 10px 5px;overflow:visible!important;touch-action:auto;min-width:0}
  html #pcMobHome #wlMarkets{display:flex!important;align-items:center;gap:5px;overflow-x:auto;min-width:0;scrollbar-width:none;touch-action:pan-x;padding:2px 1px 4px}
  html #pcMobHome #wlMarkets button{flex:0 0 auto;display:flex;align-items:center;gap:4px;height:32px;min-width:0;padding:4px 10px;border-radius:99px;white-space:nowrap;font:650 12px var(--font);color:var(--fg);background:var(--panel2)}
@@ -29223,20 +29224,6 @@ wlDD.addEventListener('change',async event=>{
     previewWatchImport(false);
   }catch(error){if(watchListEdit===draft)$('#wlImportStatus').textContent=error.message;}
 });
-// Mobile Chromium may suppress the synthesized click when a focused field
-// blurs on a touch submit. Commit only a deliberate same-button tap.
-let mobileWatchFormPress=null;
-wlDD.addEventListener('pointerdown',event=>{
-  const button=event.target.closest('button[type=submit]');
-  mobileWatchFormPress=event.pointerType==='touch'&&document.querySelector('#pcMobHome.open #pcMobHomeCats[data-shared-watch=true]')&&button&&!button.disabled?{button,id:event.pointerId,x:event.clientX,y:event.clientY}:null;
-});
-wlDD.addEventListener('pointercancel',()=>{mobileWatchFormPress=null;});
-wlDD.addEventListener('pointerup',event=>{
-  const press=mobileWatchFormPress;mobileWatchFormPress=null;
-  if(!press||press.id!==event.pointerId||Math.hypot(event.clientX-press.x,event.clientY-press.y)>12||document.elementFromPoint(event.clientX,event.clientY)?.closest('button[type=submit]')!==press.button)return;
-  if(event.cancelable)event.preventDefault();
-  press.button.form?.requestSubmit(press.button);
-},{passive:false});
 wlDD.addEventListener('submit',event=>{
   event.preventDefault();
   if(event.target.id==='wlImportForm'&&!$('#wlImportSave').disabled)previewWatchImport(true);
@@ -53453,6 +53440,9 @@ document.addEventListener('DOMContentLoaded', () => {
     // Theme controls use touch-action:manipulation so rapid successive taps are safe.
     if (e.target.closest('#pcMobSettingsBtn,[data-mobile-themes],#chartSetModal,#themeDesignerCard,#settingsColorPalette,#pcRadarAiCard,#pcMarketAnalysisPanel,#pcMobHome,#pcMobSheet[data-mobile-height="quick-settings"],#dock[data-mobile-height="scan"] > .panel-height-grip')) return;
     if (e.target.id==='pcMobSheetBackdrop' && sheet.dataset.mobileHeight==='quick-settings') return;
+    // The shared mobile watch menu is mounted outside #pcMobHome. Native
+    // taps there must also be exempt from the outer frame double-tap guard.
+    if (e.target.closest('#wlDD') && document.querySelector('#pcMobHome.open #pcMobHomeCats[data-shared-watch=true]')) return;
     if (e.target.closest('#cw,input,textarea,select,#libModal,#indModal,#profStudioRoot,#j-clear-all-btn,#jClearConfirmModal,#scBotRows,#dockScanBar,#fdMorePop,#fdTplPop,#drawSetModal,#alertPop,#scanAlarmNameModal,#pcRadarAlarmEditDlg,#scanAlarmsGrid,#pcMobRadarBtn,#scAvwap3xPerfBtn,#scAlfaBotBtn,#scAlfaBotPanel,#scIctBotBtn,#scIctBotPanel,#ictEye,[data-j-view],[data-mact=profile]')) return;
     const now = Date.now();
     if (now - lastTouchEnd <= 280) e.preventDefault();
