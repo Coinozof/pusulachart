@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612251703">
+<meta name="pusula-release" content="202612251704">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -50139,7 +50139,8 @@ window.__pcMobBridge = {
     const fl = (state.favLists || []).find(x => x.id === listId);
     const raw = fl ? (fl.pairs || []).map(pair => ({pair,m:resolveSym(pair)})).filter(x=>x.m) : window.__pcMobBridge.getWatchlistSymbols().map(m=>({pair:null,m}));
     const pool = query ? raw.filter(({m}) => m.s.toUpperCase().includes(query) || (m.n || '').toUpperCase().includes(query)) : raw;
-    return pool.slice(0, 60).map(({pair,m}) => {
+    // The actual selected favorite list is editable in full; only the broad aggregate browse is bounded.
+    return (fl?pool:pool.slice(0,60)).map(({pair,m}) => {
       const tq = T[m.s] || {};
       const p = Number.isFinite(tq.p) ? tq.p : getWlVal(m.s, 'price');
       const pc = Number.isFinite(tq.pc) ? tq.pc : getWlVal(m.s, 'pct');

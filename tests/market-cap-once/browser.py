@@ -6,7 +6,8 @@ URL=os.getenv('PUSULA_TEST_URL','http://127.0.0.1:8789/')
 ENGINE=os.getenv('PUSULA_TEST_BROWSER','chromium')
 DEFAULT_ID='fl_kripto'
 CLASSIC_ID='fl_classic'
-CLASSIC=[{'id':'fl_unrelated','name':'Diğer Liste','pairs':['ASELS.IS']},{'id':CLASSIC_ID,'name':'Favoriler','pairs':['BTCUSDT','BTCUSDT.P','ETHUSDT','SOLUSDT','BNBUSDT','XRPUSDT','HUMAUSDT']}]
+OLD=['OLD'+str(i).zfill(2) for i in range(1,30)]
+CLASSIC=[{'id':'fl_unrelated','name':'Diğer Liste','pairs':['ASELS.IS']},{'id':CLASSIC_ID,'name':'Favoriler','pairs':['BTCUSDT','BTCUSDT.P','ETHUSDT','SOLUSDT','BNBUSDT','XRPUSDT','HUMAUSDT']+[s+'USDT.P' for s in OLD]}]
 keys=['BTC','ETH','USDT','XRP','USDC','MISSING','FET','SOL','DUP','PC10']+['PC'+str(i) for i in range(11,50)]+['DUP','AFTER']
 ranks=[{'id':'cap-'+str(i),'symbol':s.lower(),'name':s,'market_cap_rank':i,'market_cap':100000000-i} for i,s in enumerate(keys,1)]
 excluded={3,6,9,50};spot_only={5,10}
@@ -19,7 +20,7 @@ def configure(page,counter,fail_first=False):
         row={'symbol':s+'USDT','baseAsset':s,'quoteAsset':'USDT','status':'TRADING','isSpotTradingAllowed':True,'baseAssetName':s}
         if future:row.update(contractType='PERPETUAL',underlyingType='COIN')
         return row
-    futures=[entry(s,True) for i,s in enumerate(keys,1) if i not in {3,5,6,10,50}]+[entry('1000PC10',True)]
+    futures=[entry(s,True) for i,s in enumerate(keys,1) if i not in {3,5,6,10,50}]+[entry('1000PC10',True)]+[entry(s,True) for s in OLD]
     spot=[entry('BTC',False),entry('USDC',False),entry('PC10',False)]
     page.route(re.compile(r'https://(?:data-api\.binance\.vision|api\.binance\.com)/api/v3/exchangeInfo.*'),lambda r:r.fulfill(json={'symbols':spot},headers=h))
     page.route(re.compile(r'https://(?:fapi\.binance\.com|www\.binance\.com)/fapi/v1/exchangeInfo.*'),lambda r:r.fulfill(json={'symbols':futures},headers=h))
@@ -95,10 +96,14 @@ def mobile_seed(page,counter,target=DEFAULT_ID):
     action=page.locator('[data-mh-cap50]');expect(action).to_contain_text(before[target]['name']);expect(action).to_have_attribute('data-cap-target',target)
     action.tap();pairs=appended(before,target);add=len(pairs)-len(before[target]['pairs']);report(page,before[target]['name'],add,len(expected)-add);check(page,before,target,pairs)
     assert len(pairs)>50,len(pairs)
+    expect(page.locator('.mh-swipe-row')).to_have_count(len(pairs))
+    assert page.locator('.mh-swipe-row').last.get_attribute('data-mhpair')==pairs[-1]
     expect(page.locator('#pcMobHomeCats [data-mhcat="fl:'+target+'"]')).to_have_class(re.compile(r'\bon\b'))
     expect(page.locator('[data-mh-cap50]')).to_have_count(0)
     # A selected ordinary list remains editable above the historical 50-member cap.
     swipe_remove(page,'BTCUSDT.P');pairs=[x for x in pairs if x!='BTCUSDT.P'];check(page,before,target,pairs)
+    if len(pairs)>60:
+        tail=pairs[-1];swipe_remove(page,tail);pairs=pairs[:-1];check(page,before,target,pairs)
     page.locator('#pcMobHomeSearch').fill('AFTER');row=page.locator('#pcMobSymbolSearchResults .mh-search-result').filter(has=page.get_by_text('AFTERUSDT.P',exact=True));expect(row).to_be_visible(timeout=20000);row.locator('.mh-search-add').tap();expect(row.locator('.mh-search-add')).to_be_disabled()
     pairs=[*pairs,'AFTERUSDT.P'];check(page,before,target,pairs)
     page.locator('#pcMobHomeSearch').fill('');assert counter[0]==1
@@ -112,7 +117,7 @@ with sync_playwright() as p:
     action=desktop.locator('#wlCap50Once');expect(action).to_contain_text('Favoriler');expect(action).to_have_attribute('data-cap-target',CLASSIC_ID)
     action.click();expect(action).to_be_enabled(timeout=30000);assert lists(desktop)==before and counter[0]==1
     action.click();report(desktop,'Favoriler',45,1);check(desktop,before,CLASSIC_ID);assert counter[0]==2
-    assert len(lists(desktop)[CLASSIC_ID]['pairs'])==52
+    assert len(lists(desktop)[CLASSIC_ID]['pairs'])==81
     assert persisted(desktop)['watchActiveId'] is None and persisted(desktop)['watchSections'][CLASSIC_ID]==[{'id':'sec_seed','name':'Korunan bölüm','offset':2}]
     check_bot_lists(desktop,CLASSIC_ID)
     desktop.reload();desktop.wait_for_function('window.__pcMobBridge');check(desktop,before,CLASSIC_ID);assert counter[0]==2
