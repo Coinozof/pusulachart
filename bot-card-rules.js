@@ -27,7 +27,7 @@ const templates=(el,k)=>{if(el.dataset.factoryValue!==undefined)return el.datase
 function reset(k,note){
  if(isLocked(k)){remember(k,true);note.textContent='Varsayılanlar sonraki yeni oturum için seçildi. Mevcut oturum ve kayıtlar değişmedi.';return;}
  const native=['czf','avwap'].includes(k)&&scope(k)[0]?.querySelector('.radar-bot-reset');if(native){if(native.disabled){note.textContent='Ayarlar bu cihazda düzenlenemiyor.';return;}native.click();}
- else{const touched=[];for(const el of fields(k)){const v=templates(el,k);if(v===null)continue;const check=el.type==='checkbox'||el.type==='radio';if(check?el.checked===v:el.value===String(v))continue;if(check)el.checked=v;else el.value=v;touched.push(el);}
+ else{const touched=[];for(const el of fields(k)){const v=templates(el,k);if(v===null)continue;const check=el.type==='checkbox'||el.type==='radio';if(check?el.checked===v:window.PusulaBotTime.get(el)===String(v))continue;if(check)el.checked=v;else window.PusulaBotTime.set(el,v);touched.push(el);}
  // Field change handlers update form preferences; never invoke New, Clear, Start, Stop, or journal operations.
  for(const el of touched)el.dispatchEvent(new Event('change',{bubbles:true}));}
  remember(k,false);note.textContent=native?'Varsayılanlar formda; Kaydet ile saklayabilirsin. İşlem kayıtları değişmedi.':'Varsayılan ayarlar geri yüklendi. Sanal işlem kayıtları değişmedi.';
@@ -42,7 +42,7 @@ function install(k,host,mirror=false){if(!RULES[k]||!host||host.querySelector(':
  if(['apex','sniper','fractal'].includes(k))add(1,'Seçili hedef',k+'RR');if(['star','sniper'].includes(k))add(0,'Asgari puan',k+'Score');
  if(k==='senior'||k==='hybrid')add(0,'Asgari puan',k+'MinScore');
  body.replaceChildren();RULES[k].forEach((s,i)=>{const item=document.createElement('li'),tag=document.createElement('strong');tag.textContent=['Giriş: ','Kâr alma: ','Çıkış: '][i];item.append(tag,document.createTextNode(s+(extra[i].length?' Form ayarı: '+extra[i].join(' · ')+'.':'')));body.append(item);});}
- render();rules.onclick=()=>{body.hidden=!body.hidden;if(!body.hidden)render();rules.setAttribute('aria-expanded',String(!body.hidden));};resetBtn.onclick=()=>{reset(k,hint);if(mirror)document.querySelectorAll('#chartBotCard-'+k+' [data-original-id]').forEach(cl=>{const orig=$(cl.dataset.originalId);if(orig){cl.value=orig.value;cl.checked=orig.checked;}});};hint.setAttribute('role','status');
+ render();rules.onclick=()=>{body.hidden=!body.hidden;if(!body.hidden)render();rules.setAttribute('aria-expanded',String(!body.hidden));};resetBtn.onclick=()=>{reset(k,hint);if(mirror)document.querySelectorAll('#chartBotCard-'+k+' [data-original-id]').forEach(cl=>{const orig=$(cl.dataset.originalId);if(orig){window.PusulaBotTime.set(cl,window.PusulaBotTime.get(orig));cl.checked=orig.checked;}});};hint.setAttribute('role','status');
  if(!mirror&&!['avwap','czf'].includes(k)){const alarm=document.createElement('button');alarm.type='button';alarm.className='sc-ai-perf-btn';alarm.textContent='Alarm';alarm.title='Bu botun alarm ayarları';alarm.onclick=()=>{const a=k==='ict'?$('ictChartAlarm'):q('#chartBotOrb-'+k+' .ict-drawer button:nth-child(2)');if(!a){hint.textContent='Alarm ayarları henüz hazır değil.';return;}
  const mobile=$('pcMobRadarBtn'),visible=host.getClientRects().length>0;
  if(visible&&mobile&&getComputedStyle(mobile).display!=='none'&&matchMedia('(max-width:767px)').matches)mobile.click();a.click();};wrap.append(alarm);}

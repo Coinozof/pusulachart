@@ -51,7 +51,7 @@ with sync_playwright() as p:
   page.locator('#pcMobRadarBtn' if width<768 else '#workspaceRail [data-dock=scan]').click()
   for field in ['scAvwap3xgFrames','czfMultiWatchMode']:
    expected=['all','5m','15m','30m','1h','2h','4h','6h','1d','1w']
-   assert page.locator('#'+field).evaluate("e=>Array.from(e.options).filter(o=>!o.hidden).map(o=>o.value)")==expected
+   assert page.locator('#'+field).evaluate("e=>Array.from(e.options).map(o=>o.value)")==expected
    assert page.locator('#'+field).input_value()=='all'
   assert page.locator('#czfMtfRuleMode').input_value()=='both'
   if width>768:

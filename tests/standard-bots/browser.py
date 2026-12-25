@@ -16,7 +16,7 @@ with sync_playwright() as p:
   for key,f in fields.items():
    pg.locator('#'+key+'Settings').click()
    s=pg.locator('#'+key+f);expect(s).to_have_value('all')
-   assert s.evaluate("e=>[...e.options].filter(x=>!x.hidden).map(x=>x.value)")==frames
+   assert s.evaluate("e=>[...e.options].map(x=>x.value)")==frames
    assert s.evaluate("e=>e.closest('label').firstChild.textContent.trim()")=='Zaman'
    md=pg.locator('#'+key+'Strategy');assert md.evaluate("e=>e.closest('label').firstChild.textContent.trim()")=='Model'
    vals=md.evaluate("e=>[...e.options].map(x=>x.value)");assert len(vals)==1 or vals[0]=='all'
@@ -38,6 +38,8 @@ with sync_playwright() as p:
    pg.locator('#'+key+'Settings').click()
   pg.locator('#scAlfaBotBtn').click()
   expect(pg.locator('#alfaPa2Frame')).to_be_visible();expect(pg.locator('#alfaPa2Frame')).to_have_value('all');expect(pg.locator('#scAlfaSettingsBtn')).not_to_be_visible();expect(pg.locator('#alfaPa2Variant')).to_be_visible();expect(pg.locator('#alfaPa2Variant')).to_have_value('all')
-  assert pg.locator('#alfaPa2Frame').evaluate("e=>[...e.options].filter(x=>!x.hidden).map(x=>x.value)")==frames
-  print('PASS 7 card controls, selected models, favorite scope and real paper start/stop',w,flush=True);pg.close()
+  assert pg.locator('#alfaPa2Frame').evaluate("e=>[...e.options].map(x=>x.value)")==frames
+  for id in ['hybridAlphaFrame','seniorMode','ictTf','scAvwap3xgFrames','czfMultiWatchMode']:
+   assert pg.locator('#'+id).evaluate('e=>[...e.options].map(x=>x.value)')==frames,id
+  print('PASS 12 card controls, selected models, favorite scope and real paper start/stop',w,flush=True);pg.close()
  b.close()
