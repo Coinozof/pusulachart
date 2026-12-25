@@ -10,6 +10,7 @@ with sync_playwright() as pw:
   page.add_init_script("""localStorage.setItem('pusulachart_alfa_bot_v4',JSON.stringify({running:true,listMode:'all_favs',tfMode:'auto',runTf:'5m',startedAtTs:Date.UTC(2024,0,1)}));""")
   page.goto(url,wait_until='domcontentloaded')
   page.wait_for_function("typeof window.__pcAlfaHost==='function' && !!document.getElementById('alfaPa2Root')")
+  assert page.evaluate("typeof window.PusulaLegacyAlfa?.mark === 'function'"), "legacy-journal.js was not served/loaded"
   page.evaluate("""()=>{const old=window.__pcAlfaHost;window.__testFetch=[];window.__pcAlfaHost=()=>({...old(),favs:['BTCUSDT','ETHUSDT'],favLists:[{id:'ledger',name:'Günlük',pairs:['BTCUSDT','ETHUSDT']}],fetchKlines:async(s,tf)=>{window.__testFetch.push(tf);return []}});
     window.__mark=105;const originalIct=window.__pcIctHost;window.__pcIctHost=()=>({...originalIct(),request:async(r,p)=>{if(r!=='/ticker/bookTicker')throw Error('missing fixture');return [{symbol:'BTCUSDT',bidPrice:String(window.__mark),askPrice:String(window.__mark+.01),time:Date.now()}];}});
     const h=window.__pcAlfaHost(),t=Date.UTC(2024,0,1,0,5);
