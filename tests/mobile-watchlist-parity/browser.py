@@ -113,12 +113,19 @@ with sync_playwright() as p:
             assert path.count('L')>=5,path
             ys=[float(y) for y in re.findall(r'[ML][0-9.]+ ([0-9.]+)',path)]
             assert len(ys)>=6 and ys[1]>ys[2] and ys[2]<ys[3] and ys[3]>ys[4],ys
+            stroke_colors={}
             for price,direction,label in [(110,'up','+%10.00'),(95,'down','−%5.00'),(100,'flat','+%0.00')]:
                 page.evaluate("(v)=>{const [s,px]=v,{setUtc3RefOpen,setPrice,getUtc3DayStartMs,renderWatchlist}=__watchDayFixture;setUtc3RefOpen(s,100,getUtc3DayStartMs(),true);setPrice(s,px,null,false);renderWatchlist()}",[symbol,price])
                 expect(trend).to_have_attribute('data-direction',direction)
                 expect(rows.first.locator('.mh-chg')).to_have_text(label)
                 expect(line).not_to_have_attribute('d','')
                 assert line.get_attribute('d').count('L')>=5
+                # DOM direction alone is not sufficient: the actual painted SVG stroke
+                # must match the visible semantic percentage color in the current theme.
+                stroke_colors[direction]=line.evaluate('e=>getComputedStyle(e).stroke')
+                if direction!='flat':
+                    assert stroke_colors[direction]==rows.first.locator('.mh-chg').evaluate('e=>getComputedStyle(e).color'),stroke_colors
+            assert len(set(stroke_colors.values()))==3,stroke_colors
             page.evaluate("s=>{const {getUtc3Cache,getUtc3DayStartMs,renderWatchlist,mobileSparkCache}=__watchDayFixture;getUtc3Cache().set(s,{dayStartMs:getUtc3DayStartMs()-86400000,open:100,exact:true});const e=mobileSparkCache.get(s);e.day-=86400000;e.pending=true;renderWatchlist()}",symbol)
             expect(trend).to_have_attribute('data-direction','unknown')
             expect(line).to_have_attribute('d','')
