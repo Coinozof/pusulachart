@@ -27,8 +27,28 @@ with sync_playwright() as p:
   expect(page.locator('.premium-color-picker .color-choice')).to_have_count(60)
   page.get_by_role('button',name='Midnight Blue #536684',exact=True).click()
   expect(field).to_have_value('#536684')
+  # Choosing a swatch must close the picker, even within a mobile color label.
+  expect(page.locator('#settingsColorPalette')).to_have_count(0)
   assert page.locator('html').evaluate("e=>getComputedStyle(e).getPropertyValue('--btn-bg').trim().toLowerCase()")=='#536684'
-  page.locator('#chartSetDone').click()
+  # Exercise physical touch on phones as well as the original click sequence.
+  action=lambda target: target.tap() if w<768 else target.click()
+  action(field)
+  action(page.locator('#settingsColorPalette .color-grid [data-value="#ffffff"]'))
+  expect(field).to_have_value('#ffffff')
+  expect(page.locator('#settingsColorPalette')).to_have_count(0)
+  # The browser-owned color picker cannot be automated directly; ensure the
+  # native-picker button still invokes it exactly once and dismisses the palette.
+  field.evaluate("(e)=>{window.__nativePickerCalls=0;e.showPicker=()=>window.__nativePickerCalls++}")
+  action(field)
+  action(page.locator('#settingsColorPalette .color-custom'))
+  assert page.evaluate('window.__nativePickerCalls')==1
+  expect(page.locator('#settingsColorPalette')).to_have_count(0)
+  action(field)
+  action(page.get_by_role('button',name='Midnight Blue #536684',exact=True))
+  expect(field).to_have_value('#536684')
+  expect(page.locator('#settingsColorPalette')).to_have_count(0)
+  action(page.locator('#chartSetDone'))
+  expect(page.locator('#chartSetModal')).not_to_be_visible()
   page.reload()
   expect(page.locator('html')).to_have_attribute('data-theme','palette-mocha-earth')
   assert page.locator('html').evaluate("e=>getComputedStyle(e).getPropertyValue('--chart').trim().toLowerCase()")=='#111522'

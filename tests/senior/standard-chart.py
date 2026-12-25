@@ -9,7 +9,7 @@ with sync_playwright() as p:
   page.goto(URL,wait_until='domcontentloaded')
   radar=page.locator('#pcMobRadarBtn' if w<768 else '#workspaceRail [data-dock=scan]')
   radar.click()
-  for key in ['hybrid','sniper','star','bakome','darula','apex','senior']:
+  for key in ['hybrid','sniper','star','bakome','darula','apex','senior','fractal']:
    settings=page.locator('#'+key+'Settings')
    settings.click()
    body=page.locator('#'+key+'Body')
@@ -40,3 +40,4 @@ with sync_playwright() as p:
   print('PASS all research chart tools and genuine linked settings',w,flush=True)
   page.close()
  b.close()
+

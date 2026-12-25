@@ -34,8 +34,10 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           npm test
           ./node_modules/.bin/wrangler deploy --dry-run --config wrangler.accounts.toml --outdir /tmp/pusula-account-build
+      - name: Bot gerçek kurulum ayrımı
+        run: node --test tests/bot-setup-view/select.test.cjs
       - name: Uygulama birim testleri
-        run: node --test tests/*.test.mjs tests/us-stock-summary.test.cjs market-pulse/test-engine.js market-pulse/test-context.js
+        run: node --test tests/*.test.mjs tests/us-stock-summary.test.cjs tests/timeframes.test.cjs tests/standard-bots/standalone.cjs tests/scope-journal.test.cjs tests/fractal.test.cjs tests/alfa-v2/pa-context.test.cjs market-pulse/test-engine.js market-pulse/test-context.js
       - name: Yerel masaüstü ve telefon tarayıcı testi
         run: |
           python3 -m venv /tmp/pusula-python
@@ -51,10 +53,12 @@ jobs:
             sleep 1
           done
           curl --fail --silent "http://127.0.0.1:$PORT/account-workspace.js" >/dev/null
+          PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/czf-cold-scan/browser.py
           PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/cam-theme/journal-theme.py
           PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/ict-bot/smc-controls.py
           PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/watch-pair-news/browser.py
           PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/ict-bot/standard-radar-cards.py
+          PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/scope-journal-browser.py
           PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/hybrid-bot/browser.py
           PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/sniper/browser.py
           PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/star/browser.py
@@ -64,19 +68,26 @@ jobs:
           PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/senior/browser.py
           PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/senior/standard-chart.py
           PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/alfa-v2/browser.py
+          PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/alfa-v2/ledger-isolation.py
+          PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/alfa-v2/visible-ledger.py
+          PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/runtime/browser.py
+          PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/all-eight/browser.py
+          PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/standard-bots/browser.py
+          PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/radar-native-frames-browser.py
           PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/watch-macro/browser.py
           PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/us-stock-summary/browser.py
           PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/premium-palettes/browser.py
           PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/pulse/browser.py
           PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/ict-bot/mobile-card-switch.py
+          PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/bot-setup-view/browser.py
           PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/ict-bot/all-chart-bots.py
           PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/cam-theme/frosted-surfaces.py
           PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/mobile-panel-size/browser.py
+          PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/ict-bot/browser.py
           python tests/accounts/browser.py
           PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/alarm-creation/browser.py
           PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/cam-theme/browser.py
           PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/analytics/browser.py
-          PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/ict-bot/browser.py
           PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/kline-indicators/browser.py
           PUSULA_TEST_URL="http://127.0.0.1:$PORT/" python tests/czf-donus/browser.py
           python tests/workspace-alarms/browser.py

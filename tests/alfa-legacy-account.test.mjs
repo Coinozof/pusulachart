@@ -1,0 +1,17 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {createRequire} from 'node:module';const J=createRequire(import.meta.url)('../alfa-pa-v2/legacy-journal.js');
+const T=1704067200000,p={id:'alfa_abc',sym:'BTCUSDT',botTag:'ALFA BOT',entryAt:T,entry:100,mark:100,status:'open',side:'LONG',qty:2,pnl:-.1,stop:95,tp1:108,tp2:115},q=(bid,t)=>({symbol:'BTCUSDT',bidPrice:bid,askPrice:bid+.1,time:t}),cfg={tp1CloseRatio:50,commissionPct:.05,moveToBeOnTp1:true};
+test('legacy first fresh executable quote reprices existing row, correctly partials and exits; no reopened closed row',()=>{const a=J.mark(p,q(106,T+1000),cfg,T+1000);assert.equal(a.id,p.id);assert.equal(a.pnl,11.9);const b=J.mark(a,q(109,T+2000),cfg,T+2000);assert.equal(b.remainingQty,1);assert.equal(b.tp1Taken,true);assert.equal(b.stop,100);assert.equal(J.mark(b,q(109,T+2000),cfg,T+2001),null);const c=J.mark(b,q(98,T+60000),cfg,T+60000);assert.equal(c.reason,'be');assert.equal(c.exit,98);assert.equal(c.remainingQty,0);assert.equal(c.pnl,+(9-2-.1-(109+98)*.0005).toFixed(2));assert.equal(J.mark(c,q(120,T+61000),cfg,T+61000),null);});
+test('archived/hypothetical records or unknown legacy partial size are never rewritten; USD-M mark must be fresh',()=>{assert.equal(J.mark(p,q(105,T),cfg,T+20000),null);assert.equal(J.mark(p,{...q(104,T+1),symbol:'ETHUSDT'},cfg,T+1),null);for(const patch of [{note:'ALFA BOT [Backtest]'},{tp1Taken:true},{engineVersion:'ALFA_PA2'},{status:'closed'}])assert.equal(J.mark({...p,...patch},q(105,T+1),cfg,T+1),null);});
+test('short stop uses ask; target gap uses actual executable bid and deterministic fee',()=>{const s={...p,side:'SHORT',stop:105,tp1:92,tp2:85};const a=J.mark(s,{symbol:'BTCUSDT',bidPrice:105,askPrice:107,time:T+1},cfg,T+1);assert.equal(a.reason,'sl');assert.equal(a.exit,107);assert.equal(a.pnl,Number((-14-.1-214*.0005).toFixed(2)));const b=J.mark(p,q(120,T+1),cfg,T+1);assert.equal(b.reason,'tp');assert.equal(b.tp1Taken,true);assert.equal(b.exit,120);assert.equal(b.pnl,Number((40-.1-240*.0005).toFixed(2)));});
+
+import fs from 'node:fs';import vm from 'node:vm';
+test('upgrade on closing candle never clones unowned legacy fill, but a different fresh signal may be admitted',()=>{
+ const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),start=html.indexOf('  function syncSnapshotsToJournal('),end=html.indexOf('  function updateBacktestControls()',start);assert.ok(start>=0&&end>start);
+ const now=Date.UTC(2026,11,25,12,0,30),bar=now-330000,session=now-86400000;
+ const candidate={id:'BTCUSDT_LONG_'+bar,sym:'BTCUSDT',direction:'LONG',entry:102,entryTs:bar,status:'OPEN',mode:'PAPER'};
+ const stored={id:'alfa_'+candidate.id,sym:'BTCUSDT',side:'LONG',tf:'5d',entry:102,entryAt:bar,status:'open',pnl:1};
+ const writes=[],host={legacyJournal:since=>since?[]:[stored],syncAlfaJournal:x=>writes.push(x),journalOwner:()=>'local-owner'},state={viewMode:'LIVE',startedAtTs:session,cfg:{},snapshotsBySym:{BTCUSDT:{tf:'5m',chartTimes:[bar],positions:[candidate]}}};
+ const box=vm.createContext({state,getHost:()=>host,normSym:v=>v,chartTfForAlfa:v=>v==='5d'?'5m':v,Date:{now:()=>now}});vm.runInContext(html.slice(start,end),box);
+ box.syncSnapshotsToJournal();assert.equal(writes.length,0);assert.equal(stored.pnl,1);
+ candidate.id='ETHUSDT_LONG_'+bar;candidate.sym='ETHUSDT';box.syncSnapshotsToJournal();assert.equal(writes.length,1);assert.match(writes[0][0].id,/^lg2\|/);assert.equal(writes[0][0].paperRunOwner,'local-owner');assert.equal(writes[0][0].paperSessionStart,session);
+});
