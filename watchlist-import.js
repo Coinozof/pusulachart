@@ -276,6 +276,37 @@ const validContractId=id=>typeof id==='string'&&/^[\p{L}\p{N}\p{M}_]{2,40}$/u.te
   }
   return out;
  }
+ // A one-time global rank snapshot: no filling the gaps with ranks 51+.
+ // Markets are normalized entries from Binance's authenticated-free exchangeInfo catalogues.
+ function capFirst50(ranked,usdM,spot){
+  if(!Array.isArray(ranked)||!Array.isArray(usdM)||!Array.isArray(spot)||!usdM.length||!spot.length)throw Error('Piyasa değeri veya Binance kataloğu doğrulanamadı.');
+  const byRank=new Map(),counts=new Map(),ids=new Set();
+  for(const item of ranked){
+   const key=trim(item?.symbol).toUpperCase();if(key)counts.set(key,(counts.get(key)||0)+1);
+   const rank=item?.market_cap_rank;if(!Number.isInteger(rank)||rank<1||rank>50)continue;
+   if(!key||!trim(item?.id)||!Number.isFinite(item.market_cap)||!(item.market_cap>0)||byRank.has(rank)||ids.has(item.id))throw Error('İlk 50 piyasa değeri sırası doğrulanamadı.');
+   byRank.set(rank,item);ids.add(item.id);
+  }
+  if(byRank.size!==50)throw Error('İlk 50 piyasa değeri sırası eksik; liste oluşturulmadı.');
+  const catalog=(items,src)=>{
+   const out=new Map();for(const m of items){const key=trim(m?.base).toUpperCase(),symbol=key+'USDT';
+    if(!key||m.src!==src||m.quote!=='USDT'||m.id!==symbol||m.s!==(src==='bnf'?symbol+'.P':symbol))continue;
+    if(src==='bnf'&&m.c!=='kripto'&&!['PAXG','XAUT'].includes(key))continue;
+    if(src==='bn'&&m.c!=='kripto'&&!['PAXG','XAUT'].includes(key))continue;
+    out.set(key,[...(out.get(key)||[]),m]);
+   }return out;
+  };
+  const futures=catalog(usdM,'bnf'),cash=catalog(spot,'bn'),markets=[],skipped=[];
+  for(let rank=1;rank<=50;rank++){
+   const item=byRank.get(rank),key=trim(item.symbol).toUpperCase(),f=futures.get(key)||[],s=cash.get(key)||[];
+   const omit=reason=>skipped.push({rank,symbol:key,name:trim(item.name)||key,reason});
+   if(counts.get(key)!==1||f.length>1||(!f.length&&s.length>1)){omit('Belirsiz sembol veya parite eşleşmesi');continue;}
+   const m=f[0]||s[0];if(!m){omit('Binance USDT perpetual/spot paritesi doğrulanamadı');continue;}
+   markets.push(m);
+  }
+  if(!markets.length)throw Error('İlk 50 içinde doğrulanmış Binance USDT paritesi yok; liste oluşturulmadı.');
+  return {markets,skipped,futuresCount:markets.filter(m=>m.src==='bnf').length,spotCount:markets.filter(m=>m.src==='bn').length};
+ }
  async function fileText(res){
   if(!res.ok)throw Error('Dosya bağlantısı okunamadı.');
   const type=(res.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
@@ -374,5 +405,5 @@ const validContractId=id=>typeof id==='string'&&/^[\p{L}\p{N}\p{M}_]{2,40}$/u.te
    return {name:series?nextSeries():getName(name.slice(0,32-suffix.length)+suffix),pairs:parsed.pairs.slice(start,end),sections:slice};
   });
  }
- return {parse,plan,symbol,tradingViewId,linkSource,binanceMarkets,marketTypeOptions,filterMarketType,isTradFi,marketSorts,alphaCatalog,spotProductsByMarket,spotCoinRanks,binancePicks,usdMRanks,rankMode,sortLabels,sortDescription,dailyMetric,capPicks,fileText,providerHosts,limit};
+ return {parse,plan,symbol,tradingViewId,linkSource,binanceMarkets,marketTypeOptions,filterMarketType,isTradFi,marketSorts,alphaCatalog,spotProductsByMarket,spotCoinRanks,binancePicks,usdMRanks,rankMode,sortLabels,sortDescription,dailyMetric,capPicks,capFirst50,fileText,providerHosts,limit};
 });

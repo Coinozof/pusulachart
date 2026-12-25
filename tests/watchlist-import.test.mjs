@@ -57,6 +57,23 @@ test('CoinMarketCap rank is preserved, unlisted coins and ambiguous symbols are 
  const info={symbols:['ETHUSDT','BTCUSDT','ALTUSDT','1000PEPEUSDT'].map(x=>instrument(x))};
  assert.deepEqual(A.capPicks(info,[{symbol:'ETH'},{symbol:'MISS'},{symbol:'ALT'},{symbol:'PEPE'},{symbol:'ALT'},{symbol:'BTC'}]),['ETHUSDT.P','BTCUSDT.P']);
 });
+test('one-time global top 50 uses exact ranks, verified USDT futures first and spot fallback; never fills skipped ranks',()=>{
+ const ranks=Array.from({length:52},(_,i)=>({id:'asset-'+(i+1),symbol:'COIN'+(i+1),name:'Asset '+(i+1),market_cap_rank:i+1,market_cap:100000-i}));
+ ranks[1].symbol='USDT'; // no self-trade against USDT
+ ranks[3].symbol='DUP';ranks[49].symbol='DUP';
+ const entry=(base,src,extra={})=>({s:base+'USDT'+(src==='bnf'?'.P':''),id:base+'USDT',base,quote:'USDT',src,c:'kripto',...extra});
+ const futures=[...ranks.filter(x=>![2,5,6,7,8,9,10].includes(x.market_cap_rank)).map(x=>entry(x.symbol,'bnf')),
+   entry('1000COIN6','bnf'),entry('COIN7','bnf',{quote:'USDC'}),entry('COIN8','bnf',{c:'abd'}),entry('COIN10','bnf',{id:'COIN10USDT_261231'})];
+ const spot=[entry('COIN1','bn'),entry('COIN5','bn'),entry('COIN6','bn'),entry('COIN7','bn'),entry('COIN9','bn'),entry('COIN51','bn')];
+ const result=A.capFirst50([...ranks].reverse(),futures,spot);
+ assert.deepEqual(result.markets.slice(0,6).map(x=>x.s),['COIN1USDT.P','COIN3USDT.P','COIN5USDT','COIN6USDT','COIN7USDT','COIN9USDT']);
+ assert.deepEqual(result.skipped.map(x=>x.rank),[2,4,8,10,50]);
+ assert.equal(result.markets.length,45);assert.equal(result.futuresCount,41);assert.equal(result.spotCount,4);
+ assert.ok(!result.markets.some(x=>x.base==='COIN51'||x.base==='COIN52'||x.base==='DUP'||x.base==='1000COIN6'));
+ assert.throws(()=>A.capFirst50(ranks.slice(0,49),futures,spot),/eksik/);
+ assert.throws(()=>A.capFirst50([...ranks,ranks[0]],futures,spot),/doğrulanamadı/);
+ assert.throws(()=>A.capFirst50(ranks,[],spot),/kataloğu/);
+});
 test('public export must be a bounded real CSV or TXT response',async()=>{
  assert.equal(await A.fileText(new Response('symbol\nBINANCE:BTCUSDT.P',{headers:{'content-type':'text/csv'}})),'symbol\nBINANCE:BTCUSDT.P');
  await assert.rejects(A.fileText(new Response('<html>login</html>',{headers:{'content-type':'text/html'}})),/doğrudan/);
