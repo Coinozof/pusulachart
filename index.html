@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612250905">
+<meta name="pusula-release" content="202612250927">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -8543,6 +8543,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
             </div>
           </header>
           <div id="wlCategories" role="group" aria-label="Piyasa alt başlıkları" hidden></div>
+          <section id="wlUsSummary" hidden aria-label="ABD piyasa özeti" style="padding:8px;max-height:min(55vh,460px);overflow:auto;border-bottom:1px solid var(--line);font-size:11px;background:var(--panel)"><div style="display:flex;align-items:center;gap:6px"><strong style="flex:1">ABD Piyasa Özeti</strong><button type="button" id="wlUsRefresh" class="wl-ib" aria-label="ABD verilerini güncelle">Güncelle</button><button type="button" id="wlUsClose" class="wl-ib" aria-label="ABD piyasa özetini kapat">×</button></div><p id="wlUsNote" role="status"></p><div id="wlUsRows"></div><small>Kaynak: mevcut Pusula veri bağlantısı. Son mevcut fiyatlar gecikmeli olabilir. Sektör kapsamı yalnız 11 ETF.</small></section>
           <div class="side-scroll">
             <table class="wl-table"><tbody id="wlBody"></tbody></table>
           </div>
@@ -27725,6 +27726,7 @@ function updateWatchMarkets(active){
 function stopMarketView(){
   marketView?.controller.abort();
   marketView=null;
+  if($('#wlUsSummary'))$('#wlUsSummary').hidden=true;
   marketRow.hidden=true;marketRow.onclick=null;
   $('#wlPages').hidden=true;
 }
@@ -27856,7 +27858,7 @@ async function browseWatchMarket(market,kind){
     if(!view.groups.some(([,items])=>items?.length))throw Error();
     marketRow.innerHTML=(kind?'<span>'+label+'</span>':'')+
       '<button data-step="-1" aria-label="Önceki başlıklar">‹</button><div>'+view.groups.map(([title],i)=>
-        '<button data-group="'+i+'">'+esc(title)+'</button>').join('')+'</div><button data-step="1" aria-label="Sonraki başlıklar">›</button>';
+        '<button data-group="'+i+'">'+esc(title)+'</button>').join('')+(market==='abd'?'<button data-us-summary aria-pressed="false" aria-controls="wlUsSummary">Piyasa Özeti</button>':'')+'</div><button data-step="1" aria-label="Sonraki başlıklar">›</button>';
     if(!accountWorkspace.viewer()){
       marketRow.insertAdjacentHTML('beforeend','<button class="wl-ib" data-market-add aria-controls="wlDD" aria-label="Bu listeye parite ekle" title="Bu listeye parite ekle">+</button>');
     }
@@ -27873,6 +27875,8 @@ async function browseWatchMarket(market,kind){
     marketRow.onclick=e=>{
       const b=e.target.closest('button');
       if(b?.hasAttribute('data-market-add')){e.stopPropagation();wlOpenDD('add',b);return;}
+      if(b?.hasAttribute('data-us-summary')){toggleUsSummary(view);return;}
+      if(b?.hasAttribute('data-group'))closeUsSummary();
       if(b?.dataset.step)strip.scrollBy({left:+b.dataset.step*strip.clientWidth*.75,behavior:'smooth'});
       else if(b)chooseMarketGroup(view,+b.dataset.group);
     };
@@ -27884,6 +27888,27 @@ async function browseWatchMarket(market,kind){
     showMarketMessage(view,'Piyasa verisi alınamadı.');
   }
 }
+let usSummaryLoader=null,usSummaryEndpoint=null,usSummarySeq=0;
+function closeUsSummary(){const panel=$('#wlUsSummary');if(panel)panel.hidden=true;marketRow.querySelector('[data-us-summary]')?.setAttribute('aria-pressed','false');usSummarySeq++;}
+async function toggleUsSummary(view,force=false){
+  const panel=$('#wlUsSummary'),btn=marketRow.querySelector('[data-us-summary]'),note=$('#wlUsNote'),box=$('#wlUsRows'),refresh=$('#wlUsRefresh');if(!panel||!view||view!==marketView||view.market!=='abd')return;
+  if(!force&&!panel.hidden){closeUsSummary();return;}panel.hidden=false;btn?.setAttribute('aria-pressed','true');const seq=++usSummarySeq;refresh.disabled=true;note.textContent='Gerçek ABD fiyatları alınıyor…';
+  try{if(!CFG.worker||!window.PusulaUSSummary)throw Error('Pusula veri bağlantısı hazır değil.');
+    if(!usSummaryLoader||usSummaryEndpoint!==CFG.worker){const worker=CFG.worker;usSummaryEndpoint=worker;usSummaryLoader=window.PusulaUSSummary.create(ids=>fetchJson(worker+'/quotes?symbols='+encodeURIComponent(ids.join(',')),12000));}
+    const data=await usSummaryLoader({force});if(seq!==usSummarySeq||view!==marketView||panel.hidden)return;
+    note.textContent=data.covered+'/15 fiyat · Sektörler: '+data.breadth.up+' yükselen, '+data.breadth.down+' düşen, '+data.breadth.flat+' yatay ('+data.breadth.covered+'/11 değişim mevcut).';
+    const body=document.createElement('div');for(const group of ['index','sector']){
+      const h=document.createElement('strong');h.textContent=group==='index'?'Ana endeksler':'Sektör performansı';h.style.display='block';h.style.margin='7px 0 3px';body.append(h);
+      const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:5px';for(const x of data.rows.filter(y=>y.group===group)){
+        const el=document.createElement('button');el.type='button';el.className='sc-ai-perf-btn';el.disabled=x.price===null;el.style.cssText='min-width:0;text-align:left;white-space:normal;padding:5px;line-height:1.45;border-color:var(--line);background:var(--panel2)';
+        const name=document.createElement('strong');name.textContent=x.name;name.style.display='block';const val=document.createElement('span');val.textContent=x.price===null?'Veri yok':x.price.toLocaleString('tr-TR',{maximumFractionDigits:2});val.style.display='block';const ch=document.createElement('b');ch.textContent=Number.isFinite(x.change)?(x.change>0?'+':'')+x.change.toFixed(2)+'%':'Değişim yok';ch.style.color=x.change>0?'var(--up)':x.change<0?'var(--down)':'var(--muted)';el.title=x.time?new Date(x.time).toLocaleString('tr-TR')+' · son mevcut borsa verisi':'Kaynak veri yok';el.append(name,val,ch);
+        el.onclick=()=>{const instrument=resolveSym(x.s)||regSym({s:x.s,n:x.name,id:x.id,c:x.group==='index'?'abd':'etf',src:'yf',d:2,p:x.price});pickSym(instrument);};grid.append(el);
+      }body.append(grid);
+    }box.replaceChildren(body);
+  }catch(e){if(seq===usSummarySeq){note.textContent=e.message;box.replaceChildren();}}finally{if(seq===usSummarySeq)refresh.disabled=false;}
+}
+$('#wlUsRefresh').onclick=()=>toggleUsSummary(marketView,true);
+$('#wlUsClose').onclick=closeUsSummary;
 function saveMarketGroup(){
   if(!marketView?.pairs.length||accountWorkspace.viewer())return;
   try{
@@ -54501,6 +54526,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="apex-panel.js?v=20261225controls1" defer></script>
 <script src="ict-senior/manifest.js?v=20261225senior1" defer></script>
 <script src="ict-senior/panel.js?v=20261225controls1" defer></script>
+<script src="us-stock-summary.js?v=20261225us1"></script>
 <script src="watch-macro-quotes.js?v=20261225macro1"></script>
 <script src="market-pulse/orderflow-context.js?v=20261225pulse2"></script>
 <script src="market-pulse/meaningful-change.js?v=20261225pulse3"></script>
