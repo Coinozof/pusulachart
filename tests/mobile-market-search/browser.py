@@ -19,7 +19,7 @@ def setup(page):
 def mobile_add(page,pick_chart=True):
     page.locator('#pcMobSymBtn').tap();expect(page.locator('#pcMobHome')).to_be_visible()
     expect(page.locator('#pcMobAllRailBtn')).to_have_attribute('title','Kripto')
-    list_id=page.locator('#pcMobHomeCats .on').get_attribute('data-mhcat')[3:]
+    list_id=page.evaluate('window.__pcMobBridge.activeWatchlist()')
     before=page.evaluate('(id)=>__pcMobBridge.getWatchlistPairs(id,"").map(x=>x.s)',list_id)
     assert 'FETUSDT' not in before
     # Rapid actual touch actions: explicit BIST stays selected, then Kripto shows actual catalog rows.
