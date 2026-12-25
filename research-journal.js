@@ -1,8 +1,8 @@
 /* Only actually observed forward paper fills, never candidate/backtest rows. */
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.PusulaResearchJournal=api;})(globalThis,function(){'use strict';
-const labels={ict:'ICT BOT',hybrid:'ALFA + ICT HİBRİT BOT',senior:'ICT SENIOR BOT',sniper:'SNIPER SMC BOT',star:'STAR SENARYO BOT',bakome:'BAKOME SCALPER BOT',darula:'DARULA ICT-EA BOT',apex:'APEX KILL ZONE BOT'};
+const labels={ict:'ICT BOT',hybrid:'ALFA + ICT HİBRİT BOT',senior:'ICT SENIOR BOT',sniper:'SNIPER SMC BOT',star:'STAR SENARYO BOT',bakome:'BAKOME SCALPER BOT',darula:'DARULA ICT-EA BOT',apex:'APEX KILL ZONE BOT',fractal:'FRACTAL ULTRA PRO BOT'};
 const num=(v,d=0)=>Number.isFinite(v)?v:d;
-function tf(x,key){if(typeof x==='string')return x.replace(/^(\d+)m$/,'$1d').replace(/^(\d+)h$/,'$1s');if(Number.isFinite(x))return x<1?Math.round(x*60)+'d':x===24?'1G':x===168?'1H':x+'s';return ({sniper:'15d',star:'1s',bakome:'15d',darula:'1s',apex:'15d'})[key]||'';}
+function tf(x,key){if(typeof x==='string')return x.replace(/^(\d+)m$/,'$1d').replace(/^(\d+)h$/,'$1s');if(Number.isFinite(x))return x<1?Math.round(x*60)+'d':x===24?'1G':x===168?'1H':x+'s';return ({sniper:'15d',star:'1s',bakome:'15d',darula:'1s',apex:'15d',fractal:'15d'})[key]||'';}
 function rows(key,result,session,device,mobile,marks={}){if(!labels[key]||!result||!Number.isFinite(session)||!device)return [];const out=[];
  for(const [closed,arr] of [[true,result.ledger],[false,result.openPositions]])for(const p of arr||[]){
   const s=p.symbol||p.sym,entry=p.entry,at=p.entryAt??p.entryTime,side=p.side,initialQty=num(p.initialQty,key==='senior'&&p.partialDone?p.qty*2:p.qty),qty=closed?initialQty:num(p.rem,num(p.remaining,p.qty)),exitAt=p.exitAt??p.exit,exit=p.exitPrice??p.fills?.at(-1)?.price;

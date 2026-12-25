@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612250902">
+<meta name="pusula-release" content="202612250925">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -44420,7 +44420,8 @@ window.__pcAlfaHost = () => ({
         const isClosed = p.status === 'CLOSED';
         const pnlVal = Number((isClosed ? (p.realizedPnl || 0) : ((p.realizedPnl || 0) + (p.unrealPnl || 0))).toFixed(2));
         const initSl = Number.isFinite(p.initSl) ? p.initSl : p.sl;
-        const riskCash = Number((Math.abs(p.entry - initSl) * (p.qty || 0)).toFixed(2));
+        const v2=typeof p.id==='string'&&p.id.startsWith('pa2-');
+        const riskCash = Number((v2&&Number.isFinite(p.riskCash)?p.riskCash:Math.abs(p.entry - initSl)*(p.qty||0)).toFixed(2));
         const tradeRisk = p.entry > 0 ? Number(((Math.abs(p.entry - initSl) / p.entry) * 100).toFixed(2)) : riskPct;
         const closeReasonCode = isClosed
           ? (p.closeReason === 'TP2_TARGET' ? 'tp' : p.closeReason === 'BE_STOP' ? 'be' : 'sl')
@@ -44449,6 +44450,7 @@ window.__pcAlfaHost = () => ({
           mark: isClosed ? p.exitPrice : (p.lastPrice || p.entry),
           pnl: pnlVal,
           realizedPartialPnl: Number((p.tp1Pnl || 0).toFixed(2)),
+          ...(v2 ? {engineVersion:'ALFA_PA2',signalAt:p.signalTs,fees:p.fees,funding:p.funding,slippage:p.slippage,realizedFills:p.fills,entryQuote:p.fills?.[0],exitQuote:isClosed?p.fills?.at(-1):null} : {}),
           qty: p.qty || 0,
           value: Number(((p.entry || 0) * (p.qty || 0)).toFixed(2)),
           quote: 'USDT',
@@ -54542,22 +54544,27 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="rejection-context.js?v=20261225quality1"></script>
 <script src="ict-model.js?v=20261225quality1"></script>
 <script src="ict-portfolio.js?v=20261225yanstd1"></script>
-<script src="research-journal.js?v=20261225scope1"></script>
-<script src="bot-scope.js?v=20261225scope1"></script>
-<script src="ict-panel.js?v=20261225scope1"></script>
-<script src="hybrid-bot/panel.js?v=20261225scope1"></script>
+<script src="research-journal.js?v=20261225scope2"></script>
+<script src="bot-scope.js?v=20261225scope2"></script>
+<script src="ict-panel.js?v=20261225scope2"></script>
+<script src="hybrid-bot/panel.js?v=20261225scope2"></script>
 <script src="sniper-panel.js?v=20261225scope1"></script>
 <script src="star-panel.js?v=20261225scope1"></script>
 <script src="bakome-panel.js?v=20261225scope1"></script>
 <script src="darula-panel.js?v=20261225scope1"></script>
 <script src="apex-panel.js?v=20261225scope1" defer></script>
+<script src="fractal-panel.js?v=20261225fractal1" defer></script>
 <script src="ict-senior/manifest.js?v=20261225senior1" defer></script>
-<script src="ict-senior/panel.js?v=20261225scope1" defer></script>
+<script src="ict-senior/panel.js?v=20261225scope2" defer></script>
 <script src="watch-macro-quotes.js?v=20261225macro1"></script>
 <script src="market-pulse/orderflow-context.js?v=20261225pulse2"></script>
 <script src="market-pulse/meaningful-change.js?v=20261225pulse3"></script>
 <script src="market-pulse/browser-context.js?v=20261225pulse5"></script>
-<script src="bot-chart-tools.js?v=20261225scope1"></script>
+<script src="bot-chart-tools.js?v=20261225scope2"></script>
+<script src="alfa-pa-v2/paper-session.js?v=20261225pa2" defer></script>
+<script src="alfa-pa-v2/research.js?v=20261225pa2" defer></script>
+<script src="alfa-pa-v2/panel.js?v=20261225pa3" defer></script>
+
 <script id="pcChartGroupCollector">
 (()=>{
  function boot(){

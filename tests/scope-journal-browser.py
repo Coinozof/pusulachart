@@ -10,7 +10,7 @@ with sync_playwright() as p:
   page.goto(URL)
   page.wait_for_function('!!document.querySelector("#seniorList") && !!window.PusulaResearchJournal && !!document.querySelector("#sniperList")')
   page.evaluate("""()=>{const original=window.__pcIctHost;window.__pcIctHost=()=>({...original(),favLists:[{id:'scope-test',name:'Sanal test listesi',pairs:['BTCUSDT.P','ETHUSDT.P']}],curSym:{s:'BTCUSDT.P'}});}""")
-  for key in ('sniper','star','bakome','darula','apex','senior','hybrid'):
+  for key in ('sniper','star','bakome','darula','apex','senior','hybrid','fractal'):
    page.evaluate('(k)=>document.getElementById(k+"Settings").click()',key)
    choices=page.locator('#'+key+'List option').all_text_contents()
    assert 'Sanal test listesi' in choices,(key,choices)

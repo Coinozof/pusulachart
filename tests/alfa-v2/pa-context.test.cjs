@@ -1,0 +1,2 @@
+const {test}=require('node:test'),a=require('node:assert/strict'),C=require('../../alfa-pa-v2/pa-context.js');
+test('future append does not change closed context',()=>{const H=3600000,D=24*H,t=10*D,make=(n,u)=>Array.from({length:n},(_,i)=>({t:i*u,o:100+i*.01,c:100+i*.01+.1,l:99+i*.01,h:101+i*.01}));const main=make(121,2*H),days=make(11,D),x=C.at(main,days,t,2,1);a.deepEqual(x,C.at([...main,...make(10,2*H).map(x=>({...x,t:x.t+121*2*H,h:100000}))],[...days,{t:11*D,o:1,c:1,h:10000,l:0}],t,2,1));a.ok(x&&Number.isFinite(x.pivot));});
