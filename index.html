@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612251704">
+<meta name="pusula-release" content="202612251705">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -28785,7 +28785,7 @@ async function createMarketCapFirst50(targetId){
     const before=Object.fromEntries(Object.keys(patch).map(k=>[k,state[k]]));Object.assign(state,patch);
     if(!saveState()){Object.assign(state,before);throw Error('Liste kaydedilemedi; mevcut kayıtlar korundu.');}
     // Existing list selection, other lists and section offsets are unaffected.
-    try{result.markets.forEach(regSym);renderFavBar();renderFavPop();renderWatchlist();refreshWlMetrics();window.pcRefreshRadarStars?.();}catch(_){}
+    try{result.markets.forEach(regSym);renderFavBar();renderFavPop();renderWatchlist();refreshWlMetrics();window.pcRefreshRadarStars?.();window.pcRefreshNativeBotLists?.();}catch(_){}
     try{showMarketCapSeedReport(report);}catch(_){toast(`${report.listName}: ${report.added} yeni / ${report.matched} doğrulandı · Atlanan: ${report.skipped.map(x=>x.symbol).join(', ')||'yok'}`);}
     return list.id;
   }catch(error){toast((error?.message||'Market Cap İlk 50 alınamadı.')+' Tekrar deneyebilirsiniz.');return null;}
@@ -40143,6 +40143,13 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     sel.replaceChildren(new Option('Borsa hacim sıralaması',''),...pairChoices.map(k=>new Option((k===live?'Grafikteki parite: ':'Seçili parite: ')+k.slice(5),k)),new Option('Tüm favoriler','all'),...state.favLists.map(l=>new Option(l.name||l.id,l.id)));
     if([...sel.options].some(o=>o.value===stored))sel.value=stored;
   }
+  // Update only list choices; do not save settings, restart a session, or dispatch a change.
+  window.pcRefreshNativeBotLists=()=>{
+    for(const select of document.querySelectorAll('#scBotRows .radar-row-list')){
+      if(!select.disabled)fillSel(select,[['all','Tüm favoriler'],...state.favLists.map(l=>[l.id,l.name])]);
+    }
+    const avwap=$('#scAvwap3xgList');if(avwap&&!avwap.disabled)fillAvwapScopes(avwap,avwap.value);
+  };
   function renderAvwap3xgRisk() {
     const settings = avwap3xgConfig(avwapRiskDraft());
     const sel=$('#scAvwap3xgList');fillAvwapScopes(sel,settings.listId);
@@ -48907,6 +48914,7 @@ accountWorkspace.setLiveAdapter({
     if (Object.hasOwn(fields,'journal')) renderRadarOpenCounts();
     if ('avwap3xgRisk' in fields || ('avwap3xgMobileRisk' in fields && accountWorkspace.viewer())) window.pcRenderAvwap3xgRisk?.();
     if ('avwap3xgRun' in fields || 'avwap3xgRisk' in fields || patch.radar) window.pcAvwap3xgSyncRun?.();
+    if ('favLists' in fields) window.pcRefreshNativeBotLists?.();
     if ('lib' in fields || 'pine' in fields) { pineCache.clear(); wlSignals.clear(); scanWatchlistSignals(true); }
     if (patch.radar) window.pcRadarAlarmBridge.refreshFromWorkspace();
     if ('draw' in fields || 'drawWorkspaces' in fields) { drawHistories.clear(); selectedDrawId=null; drawingRevision++; }

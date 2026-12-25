@@ -71,6 +71,12 @@ def check_bot_lists(page,target,mobile=False):
     page.locator('#starSettings').click()
     select=page.locator('#starList');expect(select).to_be_visible();select.select_option('fl:'+target);expect(select).to_have_value('fl:'+target)
     page.locator('#starSettings').click()
+    page.locator('#scAvwap3xPerfBtn').click()
+    select=page.locator('#scAvwap3xgList');expect(select).to_be_visible();select.select_option(target);expect(select).to_have_value(target)
+    page.locator('#scAvwap3xPerfBtn').click()
+    page.locator('#scCzfMtfPerfBtn').click()
+    select=page.locator('#czfMtfRadarRow .radar-row-list');expect(select).to_be_visible();select.select_option(target);expect(select).to_have_value(target)
+    page.locator('#scCzfMtfPerfBtn').click()
     # Existing source is the actual selected list, and bot limit remains explicit.
     size=page.evaluate("""id=>{const h=__pcIctHost();try{return PusulaBotScope.resolve(h,'fl:'+id,{max:20}).length;}catch(e){return e.message;}}""",target)
     assert '20 parite/oturum' in size,size
@@ -131,6 +137,7 @@ with sync_playwright() as p:
     counter=[0];empty=configure(b.new_page(viewport={'width':1366,'height':900},locale='tr-TR',service_workers='block'),counter);fixture(empty,[]);start(empty);assert lists(empty)=={};desktop_menu(empty)
     empty.locator('#wlCap50Once').click();report(empty,'Favoriler',46,0)
     found=lists(empty);assert len(found)==1 and next(iter(found.values()))=={'name':'Favoriler','pairs':expected},found
+    check_bot_lists(empty,next(iter(found)))
     empty.context.close();print('PASS no existing favorites creates only ordinary Favoriler',ENGINE,flush=True)
     counter=[0];mobile=configure(b.new_page(**p.devices['iPhone 13'],locale='tr-TR',service_workers='block'),counter);fixture(mobile,CLASSIC,'fl_unrelated');start(mobile);before,pairs=mobile_seed(mobile,counter,CLASSIC_ID)
     mobile.reload();mobile.wait_for_function('window.__pcMobBridge');check(mobile,before,CLASSIC_ID,pairs);assert counter[0]==1
