@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612250718">
+<meta name="pusula-release" content="202612250808">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -7321,7 +7321,11 @@ html #dock .journal-table tr.j-closed-sep td {border-top:2px solid color-mix(in 
 /* First row is reserved for bots even when none is attached. The indicator row
    keeps its independent second-row anchor and vertical direction. */
 html body #cw>.legend{top:37px!important}
-#ictChartBots.bot-orbs-collapsed>.ict-orb{display:none!important}
+#ictChartBots.bot-orbs-collapsed>.ict-orb,#ictChartBots>.ict-orb[data-page-off="true"]{display:none!important}
+#ictChartBots .pc-bot-page[hidden]{display:none!important}
+#ictChartBots .pc-bot-page{pointer-events:auto;flex:none;width:26px;height:28px;padding:0;background:transparent;border:1px solid var(--pc-ui-line,var(--line));color:var(--pc-ui-fg,var(--fg));border-radius:50%;font-size:15px;touch-action:manipulation}
+#ictChartBots{width:max-content;max-width:100%}.ict-orb{flex:none}
+#ictChartBots.bot-orbs-collapsed .pc-bot-page{display:none!important}
 #chartBotGroupToggle[hidden]{display:none!important}
 @layer liquid-controls {
  html body #cw :is(#chartBotGroupToggle,#chartIndicatorToggle){
@@ -54488,19 +54492,19 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="ict-model.js?v=20261225quality1"></script>
 <script src="ict-portfolio.js?v=20261225yanstd1"></script>
 <script src="ict-panel.js?v=20261225quality1"></script>
-<script src="hybrid-bot/panel.js?v=20261225quality1"></script>
-<script src="sniper-panel.js?v=20261225sniper1"></script>
-<script src="star-panel.js?v=20261225star1"></script>
-<script src="bakome-panel.js?v=20261225bak1"></script>
-<script src="darula-panel.js?v=20261225dar1"></script>
-<script src="apex-panel.js?v=20261225apex1" defer></script>
+<script src="hybrid-bot/panel.js?v=20261225controls1"></script>
+<script src="sniper-panel.js?v=20261225controls1"></script>
+<script src="star-panel.js?v=20261225controls1"></script>
+<script src="bakome-panel.js?v=20261225controls1"></script>
+<script src="darula-panel.js?v=20261225controls1"></script>
+<script src="apex-panel.js?v=20261225controls1" defer></script>
 <script src="ict-senior/manifest.js?v=20261225senior1" defer></script>
-<script src="ict-senior/panel.js?v=20261225senior1" defer></script>
+<script src="ict-senior/panel.js?v=20261225controls1" defer></script>
 <script src="watch-macro-quotes.js?v=20261225macro1"></script>
 <script src="market-pulse/orderflow-context.js?v=20261225pulse2"></script>
 <script src="market-pulse/meaningful-change.js?v=20261225pulse3"></script>
 <script src="market-pulse/browser-context.js?v=20261225pulse5"></script>
-<script src="bot-chart-tools.js?v=20261224card2"></script>
+<script src="bot-chart-tools.js?v=20261225controls1"></script>
 <script id="pcChartGroupCollector">
 (()=>{
  function boot(){
@@ -54508,10 +54512,21 @@ document.addEventListener('DOMContentLoaded', () => {
   const button=document.createElement('button');button.type='button';button.id='chartBotGroupToggle';button.hidden=true;button.setAttribute('aria-controls','ictChartBots');
   button.innerHTML='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m10 3-5 5 5 5"/></svg><span class="bot-group-count" aria-hidden="true"></span>';
   let collapsed=false;try{collapsed=localStorage.getItem('pusula_chart_bots_collapsed_v1')==='1'}catch{}
-  function reflect(){const count=row.querySelectorAll(':scope>.ict-orb:not([hidden])').length;button.hidden=count===0;button.querySelector('.bot-group-count').textContent=String(count);row.classList.toggle('bot-orbs-collapsed',collapsed&&count>0);button.setAttribute('aria-expanded',String(!collapsed));button.title=collapsed?count+' botu aç':'Botları sola topla';button.setAttribute('aria-label',button.title);}
+  let page=0,focusOrb=null;
+  const prev=document.createElement('button'),next=document.createElement('button');for(const [b,t,l] of [[prev,'‹','Önceki bot simgeleri'],[next,'›','Sonraki bot simgeleri']]){b.type='button';b.className='pc-bot-page';b.textContent=t;b.title=l;b.setAttribute('aria-label',l);b.hidden=true;b.addEventListener('pointerdown',e=>e.stopPropagation());}
+  function paginate(){const orbs=[...row.querySelectorAll(':scope>.ict-orb:not([hidden])')],legend=row.parentElement,available=legend?.clientWidth||row.parentElement?.parentElement?.clientWidth||320,small=matchMedia('(max-width:767px)').matches,width=small?36:38;
+    const allFit=orbs.length*width+34<=available,cap=allFit?Math.max(1,orbs.length):Math.max(1,Math.floor((available-98)/width)),pages=Math.ceil(orbs.length/cap);
+    if(focusOrb){const i=orbs.indexOf(focusOrb);if(i>=0)page=Math.floor(i/cap);focusOrb=null;}page=Math.max(0,Math.min(page,pages-1));prev.hidden=next.hidden=allFit||collapsed;prev.disabled=page===0;next.disabled=page>=pages-1;
+    for(const o of row.querySelectorAll(':scope>.ict-orb')){const i=orbs.indexOf(o),off=i>=0&&!allFit&&(i<page*cap||i>=(page+1)*cap);o.dataset.pageOff=String(off);if(off&&o.classList.contains('open')){o.classList.remove('open');o.querySelector('.ict-ball')?.setAttribute('aria-expanded','false');}}
+  }
+  prev.onclick=e=>{e.stopPropagation();page--;paginate();};next.onclick=e=>{e.stopPropagation();page++;paginate();};
+  row.addEventListener('pc-bot-show',e=>{focusOrb=e.detail;paginate();});row.append(prev,next);
+  if(typeof ResizeObserver==='function')new ResizeObserver(paginate).observe(row.parentElement);
+
+  function reflect(){const count=row.querySelectorAll(':scope>.ict-orb:not([hidden])').length;button.hidden=count===0;button.querySelector('.bot-group-count').textContent=String(count);row.classList.toggle('bot-orbs-collapsed',collapsed&&count>0);button.setAttribute('aria-expanded',String(!collapsed));button.title=collapsed?count+' botu aç':'Botları sola topla';button.setAttribute('aria-label',button.title);paginate();}
   button.addEventListener('click',e=>{e.stopPropagation();collapsed=!collapsed;if(collapsed){for(const c of document.querySelectorAll('.ict-chart-card:not([hidden])'))c.dispatchEvent(new Event('ict-close'));for(const orb of row.querySelectorAll('.ict-orb.open')){orb.classList.remove('open');orb.querySelector('.ict-ball')?.setAttribute('aria-expanded','false');}}try{localStorage.setItem('pusula_chart_bots_collapsed_v1',collapsed?'1':'0')}catch{}reflect()});
   button.addEventListener('pointerdown',e=>e.stopPropagation());row.append(button);
-  new MutationObserver(records=>{if(!records.some(m=>m.type==='childList'&&m.target===row||m.type==='attributes'&&m.target.classList?.contains('ict-orb')))return;if(row.lastElementChild!==button)row.append(button);reflect()}).observe(row,{childList:true,attributes:true,subtree:true,attributeFilter:['hidden']});
+  new MutationObserver(records=>{if(!records.some(m=>m.type==='childList'&&m.target===row||m.type==='attributes'&&m.target.classList?.contains('ict-orb')))return;if(row.lastElementChild!==button){row.append(prev,next,button);}reflect()}).observe(row,{childList:true,attributes:true,subtree:true,attributeFilter:['hidden']});
   reflect();
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
