@@ -138,15 +138,15 @@ test('Binance futures 418 respects Retry-After and body ban until, including rel
   const src=region('function binanceFuturesVenue(','function spotBarNet(');
   let ctx=make();runInContext(src,ctx);
   const primary='https://fapi.binance.com/fapi/v1/klines?symbol=BTCUSDT',backup='https://www.binance.com/fapi/v1/klines';
-  await assert.rejects(ctx.fetchJson(primary),{status:418,retryAt:now+5400000});
-  await assert.rejects(ctx.fetchJson(backup),{status:429});
+  await assert.rejects(ctx.fetchJsonTransport(primary),{status:418,retryAt:now+5400000});
+  await assert.rejects(ctx.fetchJsonTransport(backup),{status:429});
   assert.equal(calls.length,1);
   ctx=make();runInContext(src,ctx); // reload still honors the ban
-  await assert.rejects(ctx.fetchJson(primary),{status:429});
+  await assert.rejects(ctx.fetchJsonTransport(primary),{status:429});
   assert.equal(calls.length,1);
-  assert.deepEqual(await ctx.fetchJson('https://data-api.binance.vision/api/v3/klines'),[42]);
-  assert.deepEqual(await ctx.fetchJson('https://dapi.binance.com/dapi/v1/klines'),[42]);
-  now+=5400001;reject=false;assert.deepEqual(await ctx.fetchJson(primary),[42]);
+  assert.deepEqual(await ctx.fetchJsonTransport('https://data-api.binance.vision/api/v3/klines'),[42]);
+  assert.deepEqual(await ctx.fetchJsonTransport('https://dapi.binance.com/dapi/v1/klines'),[42]);
+  now+=5400001;reject=false;assert.deepEqual(await ctx.fetchJsonTransport(primary),[42]);
   assert.equal(calls.length,4);
 });
 

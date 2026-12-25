@@ -196,4 +196,28 @@ with sync_playwright() as p:
     f.wait_for_function("()=>__pcMobBridge.getCurrent().sym==='BTCUSDT.P'&&__pcMobBridge.getCurrent().rawPrice===105",timeout=20000)
     assert len(chart_calls)>=2 and all('fapi.binance.com' in u for u in chart_calls)
     print('PASS BTCUSDT.P favorite taps, 418 cooldown and real USD-M candle recovery',ENGINE,flush=True)
+    # Eleven callers through the actual common ICT/other-bot host, followed by
+    # Alfa's own range loader with a different limit, reuse one verified page.
+    step=300000
+    start=int(time.time()*1000)//86400000*86400000-200*step
+    end=start+150*step-1
+    shared_calls=[]
+    def shared_history(route):
+        from urllib.parse import urlparse,parse_qs
+        params=parse_qs(urlparse(route.request.url).query)
+        if params.get('startTime')!=[str(start)]:return route.fallback()
+        shared_calls.append(route.request.url)
+        rows=[[start+i*step,'100','105','95','103','2',start+(i+1)*step-1,'206',5,'1','103','0'] for i in range(150)]
+        route.fulfill(json=rows,headers={'access-control-allow-origin':'*'})
+    f.route(re.compile(r'https://fapi\.binance\.com/fapi/v1/klines\?.*interval=5m(?:&|$).*'),shared_history)
+    output=f.evaluate('''async ([start,end,step])=>{
+      const h=window.__pcIctHost(),params={symbol:'BTCUSDT',interval:'5m',startTime:start,endTime:end,limit:1500};
+      if(!h.centralFuturesData)throw Error('Ortak veri motoru hosta bağlanmadı');
+      const all=await Promise.all(Array.from({length:11},()=>window.PusulaBotScope.read(h,'/klines',params)));
+      const alfa=await window.__pcAlfaHost().fetchKlinesRange('BTCUSDT.P','5m',start+120*step,end);
+      return [all.map(x=>x.length),alfa.length,alfa[0]?.c,window.__pcFuturesDataBroker.status().cacheHits];
+    }''',[start,end,step])
+    assert output[0]==[150]*11 and output[1:3]==[150,103] and output[3]>=11,output
+    assert len(shared_calls)==1,shared_calls
+    print('PASS eleven bot callers and Alfa share genuine USD-M range without redundant requests',ENGINE,flush=True)
     browser.close()
