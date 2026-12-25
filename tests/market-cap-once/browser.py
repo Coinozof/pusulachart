@@ -113,7 +113,15 @@ with sync_playwright() as p:
         desk.wait_for_function('window.PusulaAccountWorkspace?.signedWorkspace()');original=lists(desk)
         phone=configure(b.new_page(**p.devices['iPhone 13'],locale='tr-TR',service_workers='block'),phone_count);phone.goto(URL+'?hesap=giris');phone.fill('[name=handle]',handle);phone.fill('#accountLoginPassword',password)
         with phone.expect_navigation(wait_until='domcontentloaded'):phone.tap('[data-account-form=login] button[type=submit]')
-        phone.wait_for_function('window.PusulaAccountWorkspace?.signedWorkspace()');before,pairs=mobile_seed(phone,phone_count);assert before==original
+        phone.wait_for_function('window.PusulaAccountWorkspace?.signedWorkspace()');phone.wait_for_function('window.__pcMobBridge?.canEditWatchlist()')
+        mobile_menu(phone)
+        phone.locator('[data-watch-action=mobile-font-plus]').tap();expect(phone.locator('#wlMobileFontValue')).to_have_text('14')
+        phone.locator('[data-watch-action=mobile-height-plus]').tap();expect(phone.locator('#wlMobileRowHeightValue')).to_have_text('44')
+        phone.locator('#wlMobileTrendToggle').tap();expect(phone.locator('#wlMobileTrendToggle')).not_to_be_checked()
+        phone.locator('#wlDD [data-watch-action=close]').tap()
+        phone.wait_for_function('!PusulaAccountWorkspace.dirty()',timeout=30000)
+        desk.wait_for_function('workspaceTest.state.mobileWatchFontOffset===1 && workspaceTest.state.mobileWatchRowHeight===44 && workspaceTest.state.mobileWatchDayTrend===false',timeout=30000)
+        before,pairs=mobile_seed(phone,phone_count);assert before==original
         phone.wait_for_function('!PusulaAccountWorkspace.dirty()',timeout=30000)
         desk.wait_for_function('([id,pairs])=>JSON.stringify(workspaceTest.state.favLists.find(l=>l.id===id)?.pairs)===JSON.stringify(pairs)',arg=[ID,pairs],timeout=30000)
         check(desk,original,pairs);assert desk_count==[] and phone_count==[1,2]

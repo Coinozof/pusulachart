@@ -97,6 +97,12 @@ with sync_playwright() as p:
             expect(trend).to_have_attribute('data-direction','unknown')
             expect(trend.locator('.mh-day-line')).to_have_attribute('visibility','hidden')
 
+            toggle=page.locator('#wlMobileTrendToggle');expect(toggle).to_be_checked()
+            before_width=rows.first.locator('.mh-sym').bounding_box()['width']
+            toggle.tap();expect(toggle).not_to_be_checked();expect(trend).to_be_hidden()
+            assert rows.first.locator('.mh-sym').bounding_box()['width']>before_width
+            toggle.tap();expect(toggle).to_be_checked();expect(trend).to_be_visible()
+
             page.locator('#wlDD [data-watch-action=create]').tap();page.locator('#wlRefName').fill('Mobil Test');page.locator('#wlRefEdit button[type=submit]').tap()
             expect(page.locator('#sideTitle-watch')).to_have_text('Mobil Test')
             if not page.locator('#wlDD').is_visible():page.locator('#wlFavorites').tap()
@@ -120,7 +126,7 @@ with sync_playwright() as p:
     row=small.locator('#pcMobHomeBody .mh-row[data-mhsym]').first;expect(row).to_be_visible()
     fit=row.evaluate("r=>{const sym=r.querySelector('.mh-sym'),pct=r.querySelector('.mh-chg'),price=r.querySelector('.mh-price');sym.textContent='BTCUSDT.P';pct.textContent='+%12.34';price.textContent='105,123.45';return {row:r.getBoundingClientRect().width,scroll:r.scrollWidth,parts:[sym,pct,price].map(x=>[x.clientWidth,x.scrollWidth]),height:r.getBoundingClientRect().height}}")
     assert fit['scroll']<=fit['row']+1 and all(a>=b-1 for a,b in fit['parts']) and fit['height']<=46,fit
-    small.locator('#wlFavorites').tap();small.locator('[data-watch-action=mobile-font-minus]').tap();small.locator('[data-watch-action=mobile-height-plus]').tap()
-    small.reload();small.wait_for_function('window.__pcMobBridge');small.locator('#pcMobSymBtn').tap();small.locator('#wlFavorites').tap();expect(small.locator('#wlMobileFontValue')).to_have_text('12');expect(small.locator('#wlMobileRowHeightValue')).to_have_text('44')
+    small.locator('#wlFavorites').tap();small.locator('[data-watch-action=mobile-font-minus]').tap();small.locator('[data-watch-action=mobile-height-plus]').tap();small.locator('#wlMobileTrendToggle').tap()
+    small.reload();small.wait_for_function('window.__pcMobBridge');small.locator('#pcMobSymBtn').tap();small.locator('#wlFavorites').tap();expect(small.locator('#wlMobileFontValue')).to_have_text('12');expect(small.locator('#wlMobileRowHeightValue')).to_have_text('44');expect(small.locator('#wlMobileTrendToggle')).not_to_be_checked();expect(small.locator('.mh-daytrend').first).to_be_hidden()
     print('PASS 320px graph/percentage/price fit, daily direction and independent preferences persist after reload',ENGINE,flush=True)
     browser.close()

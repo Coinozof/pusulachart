@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612251851">
+<meta name="pusula-release" content="202612251900">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -7608,6 +7608,13 @@ html #scAiStatusBar #pcRadarAiSettings[aria-expanded=true]{border-color:var(--pc
  html #pcMobHome #pcMobHomeBody .mh-daytrend .mh-day-point{fill:currentColor}
  @media(max-width:360px){html #pcMobHome #pcMobHomeBody .mh-row[data-mhsym]{grid-template-columns:26px minmax(0,1fr) 24px minmax(max(46px,calc(46px + var(--mobile-watch-font-offset,0px)*4)),.44fr) minmax(max(72px,calc(72px + var(--mobile-watch-font-offset,0px)*6)),.68fr);gap:3px!important}}
  html #pcMobHome #pcMobHomeBody .mh-row[data-mhsym] .mh-chg{grid-column:4;grid-row:1;font-size:calc(11px + var(--mobile-watch-font-offset,0px))!important;text-align:right;margin:0;white-space:nowrap}
+ html #pcMobHome[data-mobile-daytrend=hidden] #pcMobHomeBody .mh-row[data-mhsym]{grid-template-columns:26px minmax(0,1fr) minmax(max(50px,calc(50px + var(--mobile-watch-font-offset,0px)*4)),.54fr) minmax(max(72px,calc(72px + var(--mobile-watch-font-offset,0px)*6)),.75fr)}
+ html #pcMobHome[data-mobile-daytrend=hidden] #pcMobHomeBody .mh-row[data-mhsym] .mh-daytrend{display:none!important}
+ html #pcMobHome[data-mobile-daytrend=hidden] #pcMobHomeBody .mh-row[data-mhsym] .mh-chg{grid-column:3}
+ html #pcMobHome[data-mobile-daytrend=hidden] #pcMobHomeBody .mh-row[data-mhsym] .mh-price{grid-column:4}
+ html #wlDD #wlMobileTrend label{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:32px;gap:8px;cursor:pointer}
+ html #wlDD #wlMobileTrend input{width:18px;height:18px;accent-color:var(--up);flex:none}
+
 }
 </style>
 </head>
@@ -12694,7 +12701,7 @@ const DEF_STATE = {
   wlSort: {}, marketCapUsdMFirst50Seed:null,
   draw: {}, drawWorkspace: '', drawWorkspaces: {}, mainWorkspace: null, alarms: [], alarmHistory: [], alarmHistoryClearedAt: 0, alarmDefaults: {}, alarmTemplates: [], sigLogs: [], journal: [], journalSize: 1000, avwap3xgRisk: null, avwap3xgMobileRisk: null, avwap3xgRun: null, journalIndicator: '', pine: [], lib: { fav: [], user: [], act: [], edits: {}, deleted: [], group: 'gostergeler' },
   profile: { name:'PusulaChart Trader', email:'' }, compareSymbols: [],
-  marketScanner: {}, mobilePanelSizes: {}, mobileWatchFontOffset:0, mobileWatchRowHeight:42,
+  marketScanner: {}, mobilePanelSizes: {}, mobileWatchFontOffset:0, mobileWatchRowHeight:42, mobileWatchDayTrend:true,
   calPrefs: { countries:['USD','EUR','CNY','TRY','JPY'], inds:['rates','inflation','jobs','gdp','pmi','trade','sentiment'], alerts:{} },
   newsTr: true, newsPop: true, newsSourcesOff: [], flowVenues: ['binance','bybit','kraken','coinbase','bitfinex','bitstamp','gemini','poloniex']
 };
@@ -28275,7 +28282,7 @@ const watchTrash=watchIcon('M4 6h16M9 6V4h6v2M6 6l1 14h10l1-14M10 10v6m4-6v6');
 function watchRefHead(label) { return '<div class="wl-ref-head"><span>'+label+'</span>'+watchRefButton('close','Kapat','×')+'</div>'; }
 function mobileWatchFontOffset(){const n=state.mobileWatchFontOffset;return Number.isInteger(n)?Math.min(3,Math.max(-2,n)):0;}
 function mobileWatchRowHeight(){const n=state.mobileWatchRowHeight;return Number.isInteger(n)?Math.min(56,Math.max(38,2*Math.round(n/2))):42;}
-function applyMobileWatchFont(){const style=document.getElementById('pcMobHome')?.style;style?.setProperty('--mobile-watch-font-offset',mobileWatchFontOffset()+'px');style?.setProperty('--mobile-watch-row-height',mobileWatchRowHeight()+'px');}
+function applyMobileWatchFont(){const home=document.getElementById('pcMobHome');if(!home)return;home.style.setProperty('--mobile-watch-font-offset',mobileWatchFontOffset()+'px');home.style.setProperty('--mobile-watch-row-height',mobileWatchRowHeight()+'px');home.dataset.mobileDaytrend=state.mobileWatchDayTrend===false?'hidden':'visible';}
 function watchMobileFontMenu(){
   const n=mobileWatchFontOffset(),h=mobileWatchRowHeight();
   return '<div class="wl-ref-footer" style="justify-content:space-between" id="wlMobileFont"><span>Yazı boyutu</span>'+
@@ -28285,7 +28292,8 @@ function watchMobileFontMenu(){
     '<div class="wl-ref-footer" style="justify-content:space-between" id="wlMobileRowHeight"><span>Satır yüksekliği</span>'+
     watchRefButton('mobile-height-minus','Satırı daralt','−','style="flex:0 0 32px" '+(h===38?'disabled':''))+
     '<strong role="status" id="wlMobileRowHeightValue">'+h+'</strong>'+
-    watchRefButton('mobile-height-plus','Satırı genişlet','+','style="flex:0 0 32px" '+(h===56?'disabled':''))+'</div>';
+    watchRefButton('mobile-height-plus','Satırı genişlet','+','style="flex:0 0 32px" '+(h===56?'disabled':''))+'</div>'+
+    '<div class="wl-ref-footer" id="wlMobileTrend"><label for="wlMobileTrendToggle">Günlük mini grafik<input type="checkbox" id="wlMobileTrendToggle" '+(state.mobileWatchDayTrend===false?'':'checked')+'></label></div>';
 }
 function watchListMenu() {
   if(watchListEdit?.type==='import')return watchImportMenu();
@@ -28987,7 +28995,7 @@ function dispatchWatchRefAction(event) {
   if(action==='spot'||action==='futures'){browseWatchMarket('kripto',action);return;}
   if(action==='save-group'){saveMarketGroup();return;}
   if(['mobile-font-minus','mobile-font-plus','mobile-height-minus','mobile-height-plus'].includes(action)){
-    if(!document.querySelector('#pcMobHome.open #pcMobHomeCats[data-shared-watch=true]')||accountWorkspace.viewer())return;
+    if(!document.querySelector('#pcMobHome.open #pcMobHomeCats[data-shared-watch=true]')||!canEditWatchFavorites())return;
     const font=action.startsWith('mobile-font'),key=font?'mobileWatchFontOffset':'mobileWatchRowHeight',before=state[key],delta=action.endsWith('plus')?1:-1;
     state[key]=font?Math.min(3,Math.max(-2,mobileWatchFontOffset()+delta)):Math.min(56,Math.max(38,mobileWatchRowHeight()+2*delta));
     if(!saveState()){state[key]=before;toast('Liste görünümü kaydedilemedi.');return;}
@@ -29234,6 +29242,14 @@ wlDD.addEventListener('input',event=>{
   $('#wlImportStatus').textContent=needsRead?'Bu seçimle yeniden Bağlantıyı Oku’ya bas.':'Değişiklikleri görmek için Önizle’ye bas.';
 });
 wlDD.addEventListener('change',async event=>{
+  if(event.target.id==='wlMobileTrendToggle'){
+    const control=event.target,before=state.mobileWatchDayTrend;
+    if(!document.querySelector('#pcMobHome.open #pcMobHomeCats[data-shared-watch=true]')||!canEditWatchFavorites()){control.checked=before!==false;return;}
+    state.mobileWatchDayTrend=control.checked;
+    if(!saveState()){state.mobileWatchDayTrend=before;control.checked=before!==false;toast('Liste görünümü kaydedilemedi.');return;}
+    applyMobileWatchFont();return;
+  }
+
   if(event.target.hasAttribute('data-watch-bulk-id')&&watchListEdit?.type==='bulk-delete'){
     const id=event.target.dataset.watchBulkId,ids=watchListEdit.ids;
     if(event.target.checked)ids.add(id);else ids.delete(id);
@@ -48966,7 +48982,7 @@ accountWorkspace.canApplyAutomatically(()=>!document.querySelector('dialog[open]
 const remoteChartFields=new Set(['favLists','marketCapUsdMFirst50Seed','favTfs','customTfs','hiddenTfs','wlHiddenLists','wlCols','wlColumnOrder','watchActiveId',
   'watchMarketExtras','watchMarketOrder','watchSections','watchMetricPeriods','watchLayoutVersion','wlSort','binanceSymbols','binanceContracts',
   'draw','drawWorkspaces','savedDrawDef','drawTemplates','_noFillDefV1','journal','journalSize','avwap3xgRisk','avwap3xgMobileRisk','avwap3xgRun','journalIndicator','alarms','alarmHistory','alarmHistoryClearedAt',
-  'alarmDefaults','alarmTemplates','sigLogs','czfMtfNotify','calPrefs','newsTr','newsPop','newsSourcesOff','wlEngOff','lib','pine','mobilePanelSizes','mobileWatchFontOffset','mobileWatchRowHeight']);
+  'alarmDefaults','alarmTemplates','sigLogs','czfMtfNotify','calPrefs','newsTr','newsPop','newsSourcesOff','wlEngOff','lib','pine','mobilePanelSizes','mobileWatchFontOffset','mobileWatchRowHeight','mobileWatchDayTrend']);
 // Opening an unconfigured Radar materializes an empty filter and presets array.
 // That is not a scanner-rule edit and need not reload the other device.
 function emptyRadarPreferences(prefs){
@@ -49009,7 +49025,7 @@ accountWorkspace.setLiveAdapter({
     if (Object.hasOwn(fields,'alarms')) fields.alarms=[...fields.alarms,...state.alarms.filter(rule=>rule.sharedGroup)];
     if (Object.hasOwn(fields,'lib')) fields.lib={...DEF_STATE.lib,...fields.lib};
     Object.assign(state,fields);
-    if(Object.hasOwn(fields,'mobileWatchFontOffset')||Object.hasOwn(fields,'mobileWatchRowHeight'))applyMobileWatchFont();
+    if(Object.hasOwn(fields,'mobileWatchFontOffset')||Object.hasOwn(fields,'mobileWatchRowHeight')||Object.hasOwn(fields,'mobileWatchDayTrend'))applyMobileWatchFont();
     // Profile panel dimensions are safe live data; never reload the chart for a resize.
     if (Object.hasOwn(fields,'mobilePanelSizes') && mobileDockMedia.matches) {
       const radar=$('#dock'), quick=$('#pcMobSheet'), settings=$('#chartSetModal');
