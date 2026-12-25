@@ -1,0 +1,13 @@
+/* Independent PAPER crypto adaptation of BAKOME Gold Scalper ideas, without MT5 orders or source code.
+ * True three-bar gaps, causal sweep, closed H1 EMA34/H4 EMA200, actual price-unit ATR.
+ */
+(function(root,make){const api=make(typeof module==='object'&&module.exports?require('./sniper-model.js'):root.PusulaSniper);if(typeof module==='object'&&module.exports)module.exports=api;else root.PusulaBakome=api;})(globalThis,function(exec){'use strict';
+const M=900000,H=3600000,D=24*H;
+function ema(bars,n,period){let s=0,e=null,k=0;const out=[];for(let i=0;i<bars.length;i++){if(i&&bars[i].t!==bars[i-1].t+period){s=0;e=null;k=0;}if(e===null){s+=bars[i].c;k++;out.push({at:bars[i].t+period,value:k>=n?s/n:null,count:k});if(k>=n)e=s/n;}else{e+=(bars[i].c-e)*2/(n+1);out.push({at:bars[i].t+period,value:e,count:n});}}return out;}
+function emaContext(raw,unit){const fast=ema(exec.aggregate(raw,H,unit),34,H),slow=ema(exec.aggregate(raw,4*H,unit),200,4*H);const before=(a,t)=>{let l=0,r=a.length;while(l<r){const m=(l+r)>>1;if(a[m].at<=t)l=m+1;else r=m;}return a[l-1];};return (t,c)=>{const f=before(fast,t),s=before(slow,t);if(!f||!s||f.value===null||s.value===null||t-f.at>=H||t-s.at>=4*H)return 0;return c>f.value&&c>s.value?1:c<f.value&&c<s.value?-1:0;};}
+const ny=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'2-digit',hourCycle:'h23'});
+function allowed(t){return [3,10,14].includes(Number(ny.format(t)));}
+function candidates(raw,symbol,cfg={}){const unit=cfg.unit??M;if(unit!==M)throw Error('15m closed execution required');const bars=exec.aggregate(raw,M,unit),bias=emaContext(raw,unit),out=[];for(let i=55;i<bars.length;i++){const b=bars[i],a=bars[i-2],mid=bars[i-1],at=b.t+M,atr=exec.priorAtr(bars,i);if(!atr||!allowed(b.t))continue;const side=bias(at,b.c);if(!side)continue;const lo=side===1?a.h:b.h,hi=side===1?b.l:a.l;if(!(hi-lo>=.5*atr&&side*(mid.c-mid.o)>=.8*atr))continue;let sweep=null;for(let j=i-2;j>=i-8;j--){const z=bars[j],w=bars.slice(j-50,j),level=side===1?Math.min(...w.map(z=>z.l)):Math.max(...w.map(z=>z.h));if(side===1?z.l<level&&z.c>level:z.h>level&&z.c<level){sweep=z;break;}}if(!sweep)continue;const limit=(lo+hi)/2,stop=limit-side*2*atr,target=limit+side*3*atr;if(!(stop>0&&target>0))continue;out.push({id:symbol+':bakome:'+at,symbol,mode:'day',scenario:'SWEEP_FVG_EMA',side,limit,stop,target,atr,score:80,signalAt:at,decisionAt:at,expiry:at+4*M,bakTrail:cfg.trail!==false});}return out;}
+function simulate(input){return exec.simulate({...input,config:{...input.config,maxPositions:2,maxDaily:10,dailyProfitCap:.08,minGrossRR:1.3}});}
+return {M,H,D,ema,emaContext,allowed,candidates,simulate};
+});
