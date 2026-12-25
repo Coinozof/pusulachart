@@ -1,0 +1,7 @@
+# APEX Kill Zone — bağımsız sanal kripto denemesi
+
+Reference: https://github.com/meegol/apex-killzone-engine — 5m equity index futures source; independently implemented 15m Binance USD-M adaptation, no copied upstream code. The upstream short backtest is not evidence of crypto success.
+Only fully closed 4-hour groups, contiguous completed NY-time Asia/London sessions, session liquidation-level sweep or 1H/4H gap tap, CISD/inversion plus 1.3x historical body confirmation. Prior bar only. NY signal window 09:30–11; limit from following candle, session close 16:00. Optional break-even after a completed 1.5R close, with fees/slippage accounted for; cannot alter earlier stop. One position and one daily entry across selected list. No live orders or default activation.
+Real 20-pair July–November 2026 test, $1000 shared cash, 1% risk, 1x, commission/slippage/funding:
+2R -2.19%, DD 8.61%, 69 closed; 3R -4.75%; 4R -6.01%; 3R BE -3.19%; 4R BE -3.74%. All negative. Older archive is hourly (not valid for this exact intraday setup); not used as evidence. No profitability claim; paper forward only.
+Trader reference https://github.com/ysabanci/trader: existing public source requests now retain last response, last success and last failure per selected symbol and global endpoint; no additional request, never trade on transport health. Future centrally shared stream/owner-isolated persistence and server-side alerts require separate architecture work, not deployed here.

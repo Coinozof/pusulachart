@@ -39,7 +39,7 @@ with sync_playwright() as p:
   panel.locator('[data-pulse-tab="evidence"]').click();expect(panel.locator('#pcFibEvidenceRun')).to_be_visible()
   initial=len(seen);panel.locator('#pcFibEvidenceRun').click();expect(panel.locator('#pcFibEvidenceStatus')).not_to_have_text('Hesaplanmadı.');assert len(seen)==initial
   panel.locator('[data-pulse-tab="macro"]').click();expect(panel.locator("#pcPulseMacroStatus")).to_contain_text("5 güncel makro ölçüm",timeout=30000);expect(panel.locator("#pcPulseMacro")).to_contain_text("PUSULA_VERI_YAHOO");assert any("pusula-veri.coinozof.workers.dev/quotes" in x for x in seen)
-  panel.locator('[data-pulse-tab="sources"]').click();expect(panel.locator('[data-pulse-pane="sources"]')).to_contain_text('TradeBobby')
+  initial=len(seen);panel.locator('[data-pulse-tab="sources"]').click();expect(panel.locator('[data-pulse-pane="sources"]')).to_contain_text('TradeBobby');expect(panel.locator('#pcPulseHealth')).to_contain_text('pusula-veri.coinozof.workers.dev/quotes');expect(panel.locator('#pcPulseHealth')).to_contain_text('Son istek:');assert len(seen)==initial
   panel.locator('#pcMarketAnalysisClose').click();expect(panel).not_to_be_visible()
   icon.click();expect(panel).to_be_visible();icon.click();expect(panel).not_to_be_visible()
   if w<768:
