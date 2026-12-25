@@ -12,8 +12,8 @@ function create(id,{storage=globalThis.sessionStorage,locks=globalThis.navigator
   if(!locks?.request){pending=false;if(auto){onBlocked('Tarayıcı tek sekme kilidi desteklemiyor; elle Devam seç.');return;}fn();return;}
   void locks.request('pusula-paper-runtime:'+id,{ifAvailable:true},async lock=>{pending=false;if(!lock){onBlocked('Bu bot başka bir sekmede çalışıyor; mevcut oturum korunuyor.');return;}let done;const hold=new Promise(r=>done=r);release=done;let ok=false;try{ok=fn()!==false;}catch(e){onBlocked(e.message||'Oturum başlatılamadı.');}if(!ok)unlock();await hold;}).catch(e=>{pending=false;onBlocked(e.message||'Tek sekme kilidi kurulamadı.');});
  }
- function restoreForm(card){const val=read(cfg);if(!val)return;for(const el of card.querySelectorAll('input[id],select[id]')){if(!Object.hasOwn(val,el.id))continue;const v=val[el.id];if(el.type==='checkbox')el.checked=!!v;else if(el.tagName!=='SELECT'||[...el.options].some(o=>o.value===String(v)))el.value=String(v);}}
- function persistForm(card){try{storage.setItem(cfg,JSON.stringify(Object.fromEntries([...card.querySelectorAll('input[id],select[id]')].map(e=>[e.id,e.type==='checkbox'?e.checked:e.value]))));}catch{}}
+ function restoreForm(card){const val=read(cfg);if(!val)return;for(const el of card.querySelectorAll('input[id],select[id]')){if(!Object.hasOwn(val,el.id))continue;const v=val[el.id];if(el.type==='checkbox')el.checked=!!v;else if(globalThis.PusulaBotTime?.is(el))globalThis.PusulaBotTime.set(el,v);else if(el.tagName!=='SELECT'||[...el.options].some(o=>o.value===String(v)))el.value=String(v);}}
+ function persistForm(card){try{storage.setItem(cfg,JSON.stringify(Object.fromEntries([...card.querySelectorAll('input[id],select[id]')].map(e=>[e.id,e.type==='checkbox'?e.checked:globalThis.PusulaBotTime?.is(e)?globalThis.PusulaBotTime.get(e):e.value]))));}catch{}}
  function bindForm(card){restoreForm(card);card.addEventListener('change',()=>persistForm(card));card.addEventListener('input',()=>persistForm(card));}
  return {save,load,wasActive,clear,off,unlock,start,bindForm,restoreForm,persistForm};}
 return {create};});

@@ -949,7 +949,9 @@ def avwap_live_scan_uses_usdm_backup(browser, strategy_error=False):
     # Exercise the historical fixed 30m configuration and its USD-M backup
     # contract; the new nine-frame scanner is tested separately.
     expect(page.locator("#scAvwap3xgFrames")).to_have_value("all")
-    page.select_option("#scAvwap3xgFrames","single")
+    page.evaluate("""()=>{workspaceTest.state.avwap3xgRisk={...(workspaceTest.state.avwap3xgRisk||{}),frames:'single'};pcRenderAvwap3xgRisk()}""")
+    assert page.locator("#scAvwap3xgFrames").evaluate("el=>PusulaBotTime.get(el)")=="single"
+    expect(page.locator("#scAvwap3xgFrames option[value=single]")).to_have_count(0)
     page.click("#scAvwap3xgSave")
     assert page.evaluate("workspaceTest.state.avwap3xgRisk.frames")== "single"
     page.click("#scAvwap3xgSettings > summary")
@@ -2230,7 +2232,7 @@ def radar_stop_and_clear_safety(browser):
     zaman = mtf.locator("#czfMultiWatchMode")
     expect(zaman).to_be_visible()
     expect(zaman).to_have_value("all")
-    assert zaman.evaluate("e=>Array.from(e.options).filter(o=>!o.hidden).map(o=>o.value)")==["all","5m","15m","30m","1h","2h","4h","6h","1d","1w"]
+    assert zaman.evaluate("e=>Array.from(e.options).map(o=>o.value)")==["all","5m","15m","30m","1h","2h","4h","6h","1d","1w"]
     expect(zaman.locator("option").first).to_have_text("Tüm zamanlar")
     expect(mtf.locator(".radar-row-tf")).to_be_hidden()
     expect(mtf.locator(".radar-row-tf")).to_have_value("4h")
@@ -2444,7 +2446,9 @@ def radar_stop_and_clear_safety(browser):
     page.evaluate("old => localStorage.setItem('pusulachart_radar_alarms_v3',JSON.stringify([old]))",old_run)
     page.reload()
     page.evaluate("workspaceTest.openRadarControls()")
-    expect(zaman).to_have_value("single")
+    expect(zaman).to_have_value("")
+    assert zaman.evaluate("el=>PusulaBotTime.get(el)")=="single"
+    expect(zaman.locator("option[value=single]")).to_have_count(0)
     expect(mtf.locator(".radar-row-tf")).to_be_visible()
     expect(mtf.locator(".radar-row-tf")).to_have_value("12h")
     expect(mtf.locator(".radar-row-upper")).to_have_value("24")
