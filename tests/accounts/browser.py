@@ -380,21 +380,41 @@ def cloud_workspace(browser, devices):
     phone.wait_for_function("window.workspaceTest && accountWorkspace.active() && !accountWorkspace.dirty()")
     desktop.context.set_offline(False)
     expect(desktop.locator('[data-cloud-sync=use-cloud]')).to_be_visible(timeout=23000)
-    # Seed the legacy record at the actual click, before the importer reads
-    # device storage. Journal order is unrelated and may change after a sync.
+    # Hold a real automatic workspace read before it reaches the network. The
+    # shared workspace lock must visibly disable manual actions while busy.
+    desktop.bring_to_front()
     desktop.evaluate("""() => {
-      document.addEventListener('click',event=>{
-        if (!event.target.closest('[data-cloud-sync=import-test]')) return;
-        const key=workspaceTest.CHART_STATE_STORAGE, raw=JSON.parse(localStorage.getItem(key)||'{}');
-        const now=Date.now();
-        raw.journal=[...(raw.journal||[]),{id:'conflict_import',sym:'BNBUSDT',status:'closed',
-          botTag:'AVWAP-3X',source:'ai_sim',quote:'USD',side:'LONG',tf:'4s',
-          entry:100,exit:105,qty:1,value:100,entryAt:now-60000,t:now,pnl:5}];
-        localStorage.setItem(key,JSON.stringify(raw));
-      },{once:true,capture:true});
+      const read=window.fetch.bind(window);
+      window.fetch=async (url,opts)=>{
+        if(String(url).endsWith('/v1/account/workspace') && JSON.parse(opts?.body||'{}').action==='workspaceGet'){
+          window.fetch=read;
+          await new Promise(resolve=>window.releaseImportSync=resolve);
+        }
+        return read(url,opts);
+      };
+      window.dispatchEvent(new Event('online'));
     }""")
-    desktop.click('[data-cloud-sync=import-test]')
-    expect(desktop.locator('#accountTestImportStatus')).to_contain_text('1 Test Et kaydı')
+    desktop.wait_for_function("typeof window.releaseImportSync==='function'",timeout=20000)
+    importer=desktop.locator('[data-cloud-sync=import-test]')
+    expect(importer).to_be_disabled()
+    desktop.evaluate("window.releaseImportSync()")
+    expect(importer).to_be_enabled(timeout=20000)
+    # Seed native storage independently of a one-shot capture listener. Account
+    # autosave uses its own storage and must not consume or replace this row.
+    desktop.evaluate("""() => {
+      const key=workspaceTest.CHART_STATE_STORAGE, raw=JSON.parse(localStorage.getItem(key)||'{}');
+      const now=Date.now();
+      raw.journal=[...(raw.journal||[]),{id:'conflict_import',sym:'BNBUSDT',status:'closed',
+        botTag:'AVWAP-3X',source:'ai_sim',quote:'USD',side:'LONG',tf:'4s',
+        entry:100,exit:105,qty:1,value:100,entryAt:now-60000,t:now,pnl:5}];
+      localStorage.setItem(key,JSON.stringify(raw));
+    }""")
+    assert desktop.evaluate("JSON.parse(localStorage.getItem(workspaceTest.CHART_STATE_STORAGE)).journal.some(r=>r.id==='conflict_import') && !accountWorkspace.readJournalReport().rows.some(r=>r.id==='conflict_import')")
+    # Observe the actual new server revision, not the status left by the earlier
+    # idempotent import. The transferred row and both conflicting edits are checked below.
+    with desktop.expect_response(lambda r:r.url.endswith('/v1/account/workspace') and r.request.post_data_json.get('action')=='workspaceSave' and 'conflict_import' in (r.request.post_data or '') and r.ok,timeout=25000):
+        importer.click()
+    expect(desktop.locator('#accountTestImportStatus')).to_contain_text('1 Test Et kaydı',timeout=15000)
     expect(desktop.locator('[data-cloud-sync=use-cloud]')).to_be_visible()
     assert desktop.evaluate("workspaceTest.state.favLists[0].name")=='SAKLI MASAÜSTÜ'
     desktop.bring_to_front()
