@@ -79,33 +79,37 @@ def check(browser,width):
     assert html.evaluate("e=>getComputedStyle(e).getPropertyValue('--chart').trim()")=="#000000"
     page.get_by_role('button',name='Liquid Glass',exact=True).click()
     box=page.locator('[data-studio-color="inner"]')
-    create=page.get_by_role('button',name='Kendi Temanı Oluştur',exact=True)
-    expect(create).to_be_disabled()
+    create=page.get_by_role('button',name='Özel tema olarak kaydet',exact=True)
+    expect(create).to_be_enabled()
     expect(box).to_have_value('#292929')
     box.fill('#e4e5e3')
     expect(create).to_be_enabled()
     assert html.evaluate("e=>getComputedStyle(e).getPropertyValue('--chart').trim()")=="#e4e5e3"
     page.locator('#chartSetDone').click()
-    assert html.evaluate("e=>getComputedStyle(e).getPropertyValue('--chart').trim()")=="#292929"
+    assert html.evaluate("e=>getComputedStyle(e).getPropertyValue('--chart').trim()")=="#e4e5e3"
     page.evaluate("openChartSetModal('themes')")
-    expect(create).to_be_disabled()
-    expect(box).to_have_value('#292929')
+    expect(create).to_be_enabled()
+    expect(box).to_have_value('#e4e5e3')
     expect(page.locator('#chartSetBody [data-theme-pick^="custom_"]')).to_have_count(0)
     box.fill('#e9e9e7')
     page.get_by_role('button',name='Tam Şeffaf',exact=True).click()
     expect(box).to_have_value('#f2f2f0')
     page.get_by_role('button',name='Liquid Glass',exact=True).click()
-    expect(box).to_have_value('#292929')
+    expect(box).to_have_value('#e4e5e3')
     page.locator('[data-studio-select="inner"]').click()
     palette=page.locator('#settingsColorPalette')
     expect(palette).to_be_visible()
     palette.locator('[data-value="#ffffff"]').click()
     expect(box).to_have_value('#ffffff')
+    page.locator('#studioThemeName').fill('Özel Temam 1')
     create.click()
     custom=page.get_by_role('button',name='Özel Temam 1',exact=True)
-    expect(custom).to_have_attribute('aria-pressed','true')
+    expect(custom).to_have_attribute('aria-pressed','false')
     expect(html).to_have_attribute('data-pc-neutral','frost')
+    expect(box).to_have_value('#292929')
+    custom.click()
     expect(box).to_have_value('#ffffff')
+    page.locator('#chartSetDone').click()
     page.reload()
     expect(html).to_have_attribute('data-theme',__import__('re').compile(r'^custom_'))
     page.evaluate("openChartSetModal('themes')")
@@ -154,12 +158,12 @@ def check_new_finishes(browser,width):
         # All existing designer fields including the top control colors remain available.
         for field in ('outer','button','highlight','activeBg','inner','text','up','down'):
             expect(page.locator('[data-studio-color="'+field+'"]')).to_have_count(1)
+        page.locator('[data-studio-color=inner]').fill('#e8e9e7')
+        assert css('--chart')=='#e8e9e7'
         page.locator('[data-studio-color=button]').fill('#4b5c6d')
         assert css('--btn-bg')=='#4b5c6d'
         page.locator('[data-studio-color=activeBg]').fill('#23674b')
         assert css('--active-button')=='#23674b'
-        page.locator('[data-studio-color=inner]').fill('#e8e9e7')
-        assert css('--chart')=='#e8e9e7'
         page.locator('#chartSetDone').click()
         assert chart.bounding_box()==initial
         page.reload()

@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612251053">
+<meta name="pusula-release" content="202612251102">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -2477,6 +2477,7 @@ input.settings-color-swatch[type=color]:focus-visible,
 
 .premium-palette-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
 .premium-palette-card{min-width:0;display:flex;align-items:center;flex-direction:column;gap:5px;padding:8px 6px;min-height:58px}
+.studio-custom-name{display:flex;flex:1 1 100%;align-items:center;gap:7px;min-width:0;color:var(--muted);font-size:11px}.studio-custom-name input{flex:1;min-width:0;max-width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--fg)}
 .premium-palette-card b{font-size:11px;line-height:1.15;white-space:normal;text-align:center}
 .premium-palette-strip{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));width:100%;height:22px;overflow:hidden;border-radius:6px;border:1px solid var(--line)}
 .premium-palette-strip i{background:var(--palette-color);min-width:0}
@@ -21737,14 +21738,8 @@ function commitStudioPalette() {
   const prefs=studioThemePalette();
   if (prefs!==studioThemeDraft) return;
   const {key,colors,contrasts,parts}=prefs;
-  // Neutral finishes keep their existing preview / create-copy workflow.
-  const saved=THEME_MAP[key]?.neutral ? {
-    colors:{up:colors.up,down:colors.down,highlight:colors.highlight},
-    contrasts:{up:contrasts.up,down:contrasts.down,highlight:contrasts.highlight},parts
-  } : {colors,contrasts,parts};
   const palettes=state.studio.desktopPalettes ||= {};
-  if (Object.keys(parts).length || Object.keys(studioColors).some(k=>saved.colors[k] || saved.contrasts[k])) palettes[key]=saved;
-  else delete palettes[key];
+  palettes[key]={colors:{...colors},contrasts:{...contrasts},parts:{...parts}};
 }
 quickChartSync.read = () => {
   const {theme,studio,symKey,tfKey,set,customThemes}=committedChartState();
@@ -21806,6 +21801,35 @@ function adjustStudioHexContrast(hex, pct) {
   });
   return '#' + out.map(c => c.toString(16).padStart(2, '0')).join('');
 }
+function premiumAutoPalette(hex) {
+  if(!validStudioColor(hex))return null;
+  const inner=hex.toLowerCase(),rgb=_h2r(inner);
+  const distance=c=>{const v=_h2r(c);return (v[0]-rgb[0])**2*.30+(v[1]-rgb[1])**2*.52+(v[2]-rgb[2])**2*.18;};
+  const nearest=PREMIUM_COLOR_PALETTES.map(p=>({p,dist:Math.min(...p.colors.map(distance))})).sort((a,b)=>a.dist-b.dist)[0].p.colors;
+  const light=_lum(inner)>.30,[dark,midDark,bridge,mid,soft,pale]=nearest;
+  const outer=light?_mix(inner,pale,.45):_mix(inner,midDark,.62);
+  const button=light?_mix(outer,soft,.48):_mix(outer,bridge,.50);
+  const chooseText=(preferred,backgrounds)=>[preferred,light?dark:pale,'#111217','#ffffff'].find(c=>backgrounds.every(b=>_contrastRatio(c,b)>=4.5))||(_lum(outer)>.3?'#111217':'#ffffff');
+  const text=chooseText(light?dark:pale,[outer,button]);
+  const ensure=(color,bg,ratio=3)=>_contrastRatio(color,bg)>=ratio?color:(_contrastRatio('#111217',bg)>_contrastRatio('#ffffff',bg)?'#111217':'#ffffff');
+  const highlight=ensure(light?midDark:soft,button),activeBg=ensure(light?bridge:soft,outer);
+  const candle=(base,alt)=>_contrastRatio(inner,base)>=3?base:alt;
+  const up=light?candle('#087654','#064E3B'):candle('#69E6AF','#A8F5CF'),down=light?candle('#B23853','#9F1239'):candle('#FF8CA3','#FFC3CF');
+  return {inner,outer,button,highlight,activeBg,text,up,down};
+}
+function applyStudioColorChoice(prefs,key,value) {
+  if(!validStudioColor(value))return;
+  prefs.activeColor=key;
+  if(key==='inner'){
+    const c=premiumAutoPalette(value);
+    if(c){prefs.colors={...prefs.colors,...c};prefs.contrasts={};prefs.parts={};for(const [k,v]of Object.entries(c)){const input=studioBody.querySelector('[data-studio-color="'+k+'"]');if(input)input.value=v;}}
+  }else (prefs.colors ||= {})[key]=value;
+}
+function resetThemePalette(id) {
+  const key=id==='auto'?'auto':resolveThemeId(id);
+  (state.studio.desktopPalettes ||= {})[key]={colors:{},contrasts:{},parts:{}};
+  if(studioThemeDraft?.key===key)studioThemeDraft=null;
+}
 function renderStudioPalette() {
   const css = getComputedStyle(document.documentElement);
   const prefs = studioThemePalette(), palette = prefs.colors || {}, contrasts = prefs.contrasts || {};
@@ -21824,9 +21848,8 @@ function renderStudioPalette() {
   }).join('');
   const activeLabel = studioLabel(activeKey);
   const activeContrast = Number(contrasts[activeKey]) || 100;
-  const hint=THEME_MAP[picked]?.neutral
-    ? ' · Yüzey ve grafik renklerini saklamak için “Kendi Temanı Oluştur”u seçin.' : '';
-  return `<p class="note" style="margin:0 0 7px">Düzenlenen tema: <strong>${esc(name)}</strong>${hint}</p><div class="studio-colors">${colors}</div><label class="studio-option studio-contrast"><span class="studio-contrast-lbl">Karşıtlık · <em id="studioContrastTarget">${activeLabel}</em></span><input type="range" min="50" max="150" value="${activeContrast}" data-studio-option="contrast"><output>%${activeContrast}</output></label><div class="studio-reset-row"><button type="button" class="btn line studio-reset" data-studio-reset>Taslağı sıfırla</button><button type="button" class="btn solid studio-design-btn" data-studio-create-theme ${Object.keys(studioColors).some(k=>palette[k]||(Number(contrasts[k])||100)!==100)?'':'disabled'}>Kendi Temanı Oluştur</button><button type="button" id="openThemeDesignerBtn" class="btn solid studio-design-btn" data-open-theme-designer>✦ Tema Tasarla</button></div>`;
+  const hint=' · Grafik rengini seçince diğer renkler uyumlu şekilde atanır; tek tek değiştirebilirsiniz.';
+  return `<p class="note" style="margin:0 0 7px">Düzenlenen tema: <strong>${esc(name)}</strong>${hint}</p><div class="studio-colors">${colors}</div><label class="studio-option studio-contrast"><span class="studio-contrast-lbl">Karşıtlık · <em id="studioContrastTarget">${activeLabel}</em></span><input type="range" min="50" max="150" value="${activeContrast}" data-studio-option="contrast"><output>%${activeContrast}</output></label><div class="studio-reset-row"><button type="button" class="btn line studio-reset" data-studio-reset>Varsayılana dön</button><button type="button" id="openThemeDesignerBtn" class="btn line studio-design-btn" data-open-theme-designer>Gelişmiş tasarım</button><label class="studio-custom-name"><span>Yeni özel tema adı</span><input id="studioThemeName" type="text" maxlength="32" value="" placeholder="Özel tema adı"></label><button type="button" class="btn solid studio-design-btn" data-studio-create-theme>Özel tema olarak kaydet</button></div>`;
 }
 function applyStudioPalette(root,id) {
   const prefs=studioThemePalette(id),colors=prefs.colors||{},contrasts=prefs.contrasts||{};
@@ -21914,7 +21937,7 @@ const studioBody=$('#chartSetBody');
 function syncStudioContrastBar() {
   const prefs=studioThemePalette();
   const create=studioBody.querySelector('[data-studio-create-theme]');
-  if(create)create.disabled=!Object.keys(studioColors).some(k=>prefs.colors?.[k]||(Number(prefs.contrasts?.[k])||100)!==100);
+  if(create)create.disabled=false;
   const key = studioColors[prefs.activeColor] ? prefs.activeColor : 'outer';
   const val = Number(prefs.contrasts?.[key]) || 100;
   const preview=studioBody.querySelector('.pc-glass-colors [aria-pressed=true]');
@@ -21938,12 +21961,12 @@ function syncStudioContrastBar() {
   }
 }
 studioBody.addEventListener('input', event => {
+  if(event.target.id==='studioThemeName'){event.target.setCustomValidity('');return;}
   const target = event.target, {studioOption, studioColor} = target.dataset;
   if (!studioOption && !studioColor) return;
   const prefs=studioThemePalette(state.theme,true);
   if (studioColor) {
-    prefs.activeColor = studioColor;
-    (prefs.colors ||= {})[studioColor] = target.value;
+    applyStudioColorChoice(prefs,studioColor,target.value);
     syncStudioContrastBar();
     applyTheme(state.theme, false);
     sched();
@@ -21961,8 +21984,7 @@ studioBody.addEventListener('change',event=>{
   const prefs=(studioColor||studioOption==='contrast')?studioThemePalette(state.theme,true):(state.studio ||= {});
   if (studioTool) (prefs.hidden ||= {})[studioTool]=!target.checked;
   else if (studioColor) {
-    prefs.activeColor = studioColor;
-    (prefs.colors ||= {})[studioColor]=target.value;
+    if(prefs.colors?.[studioColor]?.toLowerCase()!==target.value.toLowerCase())applyStudioColorChoice(prefs,studioColor,target.value);
     syncStudioContrastBar();
   }
   else if (studioOption==='width') { if (Number(target.value)) state.sideWidth=Number(target.value); }
@@ -21995,7 +22017,6 @@ studioBody.addEventListener('click',event=>{
     state.set.bodyUp = state.set.wickUp = state.set.borderUp = '';
     state.set.bodyDn = state.set.wickDn = state.set.borderDn = '';
     applyTheme(state.theme,false);
-    saveState();
     sched();
   } else if (Object.hasOwn(studioToolbars,group)) {
     const order=studioOrder(group);
@@ -23441,31 +23462,25 @@ function tdCurrentDefaults() {
 }
 function saveStudioThemeDraft() {
   const palette=studioThemePalette();
-  if(!Object.keys(studioColors).some(key=>palette.colors?.[key]||(Number(palette.contrasts?.[key])||100)!==100))return;
-  const base=resolveThemeId(state.theme),current=findCustomTheme(base);
-  const list=customThemesList(),names=new Set(list.map(t=>t.name));
-  let n=1;while(names.has('Özel Temam '+n))n++;
-  const id='custom_'+Date.now().toString(36)+'_'+n;
-  const theme={...tdCurrentDefaults(),id,name:'Özel Temam '+n,createdAt:Date.now(),
-    basePreset:current?.basePreset || (Object.hasOwn(THEME_MAP,base)?base:'')};
-  const previous=state.theme,snapshotTheme=csSnap?.theme,preview=studioThemeDraft;
-  list.push(theme);studioThemeDraft=null;
-  applyTheme(id,false);
-  if(csSnap)csSnap.theme=id;
-  if(!saveState()){
-    list.pop();if(csSnap)csSnap.theme=snapshotTheme;
-    studioThemeDraft=preview;applyTheme(previous,false);
-    toast('Özel tema kaydedilemedi.');return;
-  }
-  toast('"'+theme.name+'" özel teması oluşturuldu.');
+  const base=resolveThemeId(state.theme),current=findCustomTheme(base),source=state.theme,list=customThemesList(),input=$('#studioThemeName');
+  const name=String(input?.value||'').trim().slice(0,32);
+  if(!name){input?.setCustomValidity('Yeni özel tema için bir isim girin.');input?.reportValidity();return;}
+  if(list.some(t=>t.name?.toLocaleLowerCase('tr-TR')===name.toLocaleLowerCase('tr-TR'))){input?.setCustomValidity('Bu isim zaten kullanılıyor.');input?.reportValidity();return;}
+  const id='custom_'+Date.now().toString(36)+'_'+list.length;
+  const theme={...tdCurrentDefaults(),id,name,createdAt:Date.now(),basePreset:current?.basePreset||(Object.hasOwn(THEME_MAP,base)?base:'')};
+  const before={theme:state.theme,set:JSON.parse(JSON.stringify(state.set)),studio:JSON.parse(JSON.stringify(state.studio||{})),snap:csSnap?JSON.parse(JSON.stringify(csSnap)):null,draft:studioThemeDraft};
+  list.push(theme);resetThemePalette(source);studioThemeDraft=null;applyTheme(source,false);
+  if(csSnap){csSnap.theme=source;for(const k of ['bgCol','txtCol','upCol','dnCol','bodyUp','bodyDn','wickUp','wickDn','borderUp','borderDn'])csSnap.set[k]=state.set[k];csSnap.studio ||= {};csSnap.studio.desktopPalettes ||= {};csSnap.studio.desktopPalettes[source==='auto'?'auto':base]={colors:{},contrasts:{},parts:{}};}
+  if(!saveState()){list.pop();state.studio=before.studio;state.set=before.set;state.theme=before.theme;csSnap=before.snap;studioThemeDraft=before.draft;applyTheme(before.theme,false);toast('Özel tema kaydedilemedi.');return;}
+  if(typeof autoSyncActiveProfileChart==='function')autoSyncActiveProfileChart();
+  toast('"'+name+'" özel teması kaydedildi; önceki tema varsayılana döndü.');
   renderChartSetModal();
-  const card=$('#chartSetBody [data-theme-pick="'+id+'"]');
-  card?.focus({preventScroll:true});card?.scrollIntoView({block:'nearest'});
 }
+
 function tdPreviewLive() {
   if (!tdDraft) return;
   applyCustomThemeObject(tdDraft, document.documentElement);
-  applyCandleParts(studioThemePalette(tdEditingId || state.theme).parts);
+  applyCandleParts(tdDraft.candleParts||{});
   finishThemePalette(document.documentElement,tdDraft);
   readChartPalette();
   sched();
@@ -23546,6 +23561,7 @@ function openThemeDesigner(editId = null) {
 function closeThemeDesigner(commit = false) {
   const card = $('#themeDesignerCard');
   if (!card || card.classList.contains('hidden')) return;
+  if(commit&&tdDraft&&!tdEditingId){const f=$('#tdNameIn'),name=String(f?.value||'').trim();if(!name||customThemesList().some(t=>t.name?.toLocaleLowerCase('tr-TR')===name.toLocaleLowerCase('tr-TR'))){f?.setCustomValidity(name?'Bu isim zaten kullanılıyor.':'Özel tema adı girin.');f?.reportValidity();return;}}
   card.classList.add('hidden');
   if (commit && tdDraft) {
     const name = ($('#tdNameIn')?.value.trim() || tdDraft.name || 'Özel Tema').slice(0, 32);
@@ -23563,8 +23579,9 @@ function closeThemeDesigner(commit = false) {
     } else {
       const newId = 'custom_' + Date.now().toString(36);
       list.push({ ...tdDraft, id: newId, createdAt: Date.now() });
-      state.theme = newId;
+      const source=tdPrevSnap?.theme||state.theme;resetThemePalette(source);state.theme=source;studioThemeDraft=null;
     }
+    if(csSnap){csSnap=null;}
     applyTheme(state.theme, true);
     if (typeof autoSyncActiveProfileChart === 'function') autoSyncActiveProfileChart();
     toast(`"${name}" özel teması kaydedildi.`);
@@ -23583,13 +23600,13 @@ $('#tdBody')?.addEventListener('input', (e) => {
   if (!tdDraft) return;
   const colK = e.target.dataset.tdCol;
   if (colK) {
-    tdDraft[colK] = e.target.value.toUpperCase();
+    if(colK==='inner'){const c=premiumAutoPalette(e.target.value);if(c){Object.assign(tdDraft,c);tdDraft.candleParts={};tdDraft.activeInk=_autoInkPair(c.activeBg).fg;for(const [key,value]of Object.entries(c)){const field=$('#tdBody [data-td-col="'+key+'"]'),code=$('#tdBody [data-td-hex="'+key+'"]');if(field)field.value=value;if(code)code.textContent=value.toUpperCase();}}}else tdDraft[colK]=e.target.value.toUpperCase();
     const hexEl = $(`#tdBody [data-td-hex="${colK}"]`);
     if (hexEl) hexEl.textContent = tdDraft[colK];
     tdPreviewLive();
     return;
   }
-  if (e.target.id === 'tdNameIn') tdDraft.name = e.target.value;
+  if (e.target.id === 'tdNameIn') {e.target.setCustomValidity('');tdDraft.name=e.target.value;}
 });
 $('#tdBody')?.addEventListener('change', (e) => {
   if (!tdDraft) return;

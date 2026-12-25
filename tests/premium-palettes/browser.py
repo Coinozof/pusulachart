@@ -16,6 +16,9 @@ with sync_playwright() as p:
    expect(page.locator('html')).to_have_attribute('data-theme','palette-'+ident)
    assert page.locator('html').evaluate("e=>getComputedStyle(e).getPropertyValue('--chart').trim().toLowerCase()")==color
    expect(card).to_have_attribute('aria-pressed','true')
+  inner=page.locator('[data-studio-color=inner]');inner.fill('#111522')
+  # New chart choice assigns the other color inputs; manual override still works.
+  assert page.locator('[data-studio-color=outer]').input_value()!='#382a28'
   field=page.locator('[data-studio-color=button]');field.click()
   expect(page.locator('.premium-color-picker')).to_be_visible()
   expect(page.locator('.premium-color-picker .color-choice')).to_have_count(60)
@@ -25,6 +28,23 @@ with sync_playwright() as p:
   page.locator('#chartSetDone').click()
   page.reload()
   expect(page.locator('html')).to_have_attribute('data-theme','palette-mocha-earth')
+  assert page.locator('html').evaluate("e=>getComputedStyle(e).getPropertyValue('--chart').trim().toLowerCase()")=='#111522'
+  assert page.locator('html').evaluate("e=>getComputedStyle(e).getPropertyValue('--btn-bg').trim().toLowerCase()")=='#536684'
+  page.evaluate("openChartSetModal('themes')")
+  page.locator('#studioThemeName').fill('Murat Premium Test')
+  page.get_by_role('button',name='Özel tema olarak kaydet',exact=True).click()
+  expect(page.get_by_role('button',name='Murat Premium Test',exact=True)).to_be_visible()
+  expect(page.locator('html')).to_have_attribute('data-theme','palette-mocha-earth')
+  expect(page.locator('[data-studio-color=inner]')).to_have_value('#211b1a')
+  page.get_by_role('button',name='Murat Premium Test',exact=True).click()
+  expect(page.locator('[data-studio-color=inner]')).to_have_value('#111522')
+  expect(page.locator('[data-studio-color=button]')).to_have_value('#536684')
+  page.locator('[data-studio-color=inner]').fill('#101f22')
+  page.get_by_role('button',name='Varsayılana dön',exact=True).click()
+  expect(page.locator('[data-studio-color=inner]')).to_have_value('#111522')
+  page.locator('#chartSetDone').click()
+  page.reload()
+  assert page.locator('html').evaluate("e=>getComputedStyle(e).getPropertyValue('--chart').trim().toLowerCase()")=='#111522'
   print('PASS 10 theme presets and 60 designer swatches',w,flush=True)
   page.close()
  b.close()

@@ -11,3 +11,15 @@ test('four exact reference palettes and six original extensions, theme and desig
  const lum=h=>h.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((s,v,i)=>s+v*[.2126,.7152,.0722][i],0);
  for(const p of values){const [bg,surface,,,accent,text]=p.colors;assert.ok((lum(text)+.05)/(lum(surface)+.05)>=4.5,p.name);assert.ok((lum(accent)+.05)/(lum(bg)+.05)>=4.5,p.name);}
 });
+test('selecting chart color produces complete coherent editable palette in light and dark',()=>{
+ const ctx={};
+ const a=html.indexOf('const PREMIUM_COLOR_PALETTES='),b=html.indexOf('const defaultCustomColors',a);
+ const c=html.indexOf('const _h2r ='),d=html.indexOf('const _autoInkPair',c);
+ const e=html.indexOf('function premiumAutoPalette('),f=html.indexOf('function applyStudioColorChoice(',e);
+ vm.runInNewContext(html.slice(a,b)+html.slice(c,d)+"\nconst validStudioColor=x=>/^#[0-9a-f]{6}$/i.test(x);\n"+html.slice(e,f)+"\nthis.auto=premiumAutoPalette;this.contrast=_contrastRatio;",ctx);
+ for(const hex of ['#111522','#dce3ef','#1d1015','#f1dde0','#17251f','#f1ebdd','#211b1a','#e8d8ce','#000000','#ffffff','#e9e9e7','#d32544','#676a71']){
+  const x=ctx.auto(hex);assert.equal(x.inner,hex);assert.equal(Object.keys(x).length,8);
+  assert.ok(Object.values(x).every(v=>/^#[0-9a-f]{6}$/i.test(v)));
+  assert.ok(ctx.contrast(x.text,x.outer)>=4.5,hex+' outer');assert.ok(ctx.contrast(x.text,x.button)>=4.5,hex+' button');assert.notEqual(x.up,x.down);
+ }
+});
