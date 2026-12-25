@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612251259">
+<meta name="pusula-release" content="202612251328">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -17027,6 +17027,9 @@ customColorHex.addEventListener('keydown',event=>{
 settingsColorPalette.addEventListener('click',event=>{
   const input=settingsColorInput;
   if (!input) return;
+  // Removing a clicked swatch can otherwise activate its enclosing color label
+  // on mobile, reopening the palette and covering the settings footer.
+  if (event.target.closest('button')) event.preventDefault();
   event.stopPropagation();
   const remove=event.target.closest('[data-remove-color]');
   if (remove) {
