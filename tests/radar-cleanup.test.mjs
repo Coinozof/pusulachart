@@ -3,6 +3,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+// The native CZF implementation depends on the shared production phone/account
+// helpers defined earlier in the page. Execute that real source in the VM too.
+const nativeHelpers=html.slice(html.indexOf('  function phoneKey(create=false)'),html.indexOf('  const ownedMobileRow='));
+assert.ok(nativeHelpers.includes('const nativePhoneAccount')&&nativeHelpers.includes('function clearNativeIntent'));
+
+const mobileCanRunSrc=html.slice(html.indexOf('  const mobileCanRun='),html.indexOf('  const canScanSimAlarm='));
+assert.ok(mobileCanRunSrc.includes('nativePhoneOnline'));
 const src=html.slice(html.indexOf('  const botFlattening = new Set();'),html.indexOf('  window.pcSyncDesktopBotRows=syncDesktopBotRows;'));
 const key='AVWAP-CZF';
 function setup({position=false,confirmed=true,persist=true,active=false,price=100}={}) {
@@ -15,7 +22,8 @@ function setup({position=false,confirmed=true,persist=true,active=false,price=10
   const journal=[history,...(position?[open]:[]),mobile];
   const notices=[], dialogs=[];
   const $=sel=>sel==='#scBotRows'?{querySelector:()=>row,querySelectorAll:()=>[row]}:null;
-  const context=vm.createContext({radarAlarms:[a,other],isPhoneUI:()=>false,accountWorkspace:{viewer:()=>false},navigator:{onLine:true},runtimeStates:{},phaseNames:{},
+  const context=vm.createContext({radarAlarms:[a,other],isPhoneUI:()=>false,accountWorkspace:{viewer:()=>false,paperOwner:()=>null},navigator:{onLine:true},runtimeStates:{},phaseNames:{},
+    document:{hidden:false},mobileAvwap:null,mobileStopPending:false,mobileKey:null,localStorage:{getItem:()=>null,setItem(){},removeItem(){}},
     window:{confirm:msg=>{dialogs.push(msg);return confirmed;}},
     state:{journal},botJournalTag:r=>r.botTag,saveRadarAlarms:()=>persist,renderRadarAlarms:()=>{},renderRadarOpenCounts:()=>{},
     radarInFlight:new Map(),radarRescanPending:new Set(['own','other']),avwapRadarScanStates:new Map(),avwap3xgRankNotice:new Map(),CSS:{escape:s=>s},$,resolveSym:()=>null,avwap3xgBookJson:()=>{},revealBotTrades:()=>{},
@@ -23,7 +31,7 @@ function setup({position=false,confirmed=true,persist=true,active=false,price=10
     closeBotJournalTrade:()=>{notices.push('close');open.status='closed';return true;},
   });
   vm.runInContext(html.slice(html.indexOf('  function radarUsdMBot('),html.indexOf('  function avwapEntryQuality(')),context);
-  vm.runInContext(src,context);
+  vm.runInContext(nativeHelpers+'\n'+mobileCanRunSrc+'\n'+src,context);
   const sync=()=>context.syncDesktopBotRows();
   const clear=()=>context.flattenDesktopBot(key);
   const button=()=>row.querySelector('.radar-bot-clear');
