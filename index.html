@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612252052">
+<meta name="pusula-release" content="202612252105">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -8087,7 +8087,6 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
               <div id="scanProWrap" class="sc-pro-wrap">
                 <section id="scScanResults" aria-label="Koşul taramaları" hidden><div id="scanAlarmsGrid" class="sc-alarms-grid"></div></section>
                 <div id="scAiStatusBar" class="sc-ai-status-bar">
-                  <div id="pcFuturesDataStatus" class="sc-ai-perf-sub" role="status" hidden></div>
                   <section id="pcRadarAiCard" aria-label="AI Modu">
                     <div class="pc-radar-ai-head">
                       <div class="pc-radar-ai-brand"><span class="pc-radar-ai-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6L12 3zM19 2v5m-2.5-2.5h5M5 16v5m-2.5-2.5h5"/></svg></span><strong>AI Modu</strong></div>
@@ -8119,6 +8118,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                     </div>
                   </section>
                   
+                  <div id="pcFuturesDataStatus" class="sc-ai-perf-sub" role="status" hidden></div>
                   <div id="avwapPriceWatch" data-state="idle">
                     <strong>AVWAP-3XG fiyat takibi</strong>
                     <strong data-price-state role="status">Kontrol bekleniyor</strong>
@@ -12055,7 +12055,7 @@ function* paintPineSteps(ctx,out,X){
 }
 
 </script>
-<script src="./futures-data-engine.js?v=202612252052"></script>
+<script src="./futures-data-engine.js?v=202612252105"></script>
 <script src="./account-workspace.js?v=202612251532"></script>
 <script src="./avwap3x-panel.js?v=202612251259"></script>
 <script src="./bot-time-select.js?v=20261225safari1"></script>
@@ -46745,7 +46745,7 @@ function futuresDataBroker(){
 }
 async function fetchJson(url,ms=8500,parent,options={}){
   if(!binanceFuturesVenue(url))return fetchJsonTransport(url,ms,parent,options);
-  let priority=/\/ticker\/bookTicker(?:\?|$)/.test(url);
+  let priority=/\/(?:ticker\/bookTicker|exchangeInfo)(?:\?|$)/.test(url);
   try{
     const u=new URL(url);
     if(parent&&foregroundMarketLoad?.signal===parent||binanceFuturesVenue(url)===curSym?.src&&u.pathname.endsWith('/klines')&&!u.searchParams.has('startTime')&&!u.searchParams.has('endTime')&&u.searchParams.get('symbol')===curSym.id&&u.searchParams.get('interval')===curTf.bi)priority=true;
@@ -55847,7 +55847,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="ict-model.js?v=202612251259"></script>
 <script src="ict-portfolio.js?v=202612251259"></script>
 <script src="research-journal.js?v=20261225scope2"></script>
-<script src="bot-scope.js?v=202612252052"></script>
+<script src="bot-scope.js?v=202612252105"></script>
 <script src="ict-panel.js?v=202612251532"></script>
 <script src="hybrid-bot/panel.js?v=202612251532"></script>
 <script src="sniper-panel.js?v=202612251532"></script>

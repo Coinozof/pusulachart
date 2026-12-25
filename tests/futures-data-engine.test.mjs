@@ -87,3 +87,15 @@ test('real exchange used-weight header can pause the queue before a 429',async()
  await f.advance(59999);assert.equal(n,0);
  await f.advance(1001);await result;assert.equal(n,1);
 });
+
+test('foreground catalogue and chart reserve works even with older saturated background queue',async()=>{
+ const f=fake(),b=create(f.clock),log=[];
+ const send=async u=>{log.push(u);return []};
+ const background=Array.from({length:60},(_,i)=>b.request(url('PAIR'+i+'USDT',T-1500*M,T-1),{send}));
+ await f.advance(40000);
+ assert.equal(log.length,50);
+ const catalogue=base+'/exchangeInfo';
+ const front=b.request(catalogue,{priority:true,send});
+ await f.advance(1000);assert.ok(log.includes(catalogue),'reserved foreground slot must not wait for older background work');
+ await front;await f.advance(85000);await Promise.all(background);
+});

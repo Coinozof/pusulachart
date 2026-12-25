@@ -106,9 +106,10 @@ function create({now=Date.now,storage=null,locks=null,setTimer=setTimeout,clearT
      while(running<maxConcurrent&&queue.length){
        queue=queue.filter(j=>{if(j.waiters.size)return true;active.delete(j.id);return false;});
        if(!queue.length)break;
-       // Foreground chart and executable bid/ask have priority, but promote
-       // old historical work after 30s so it cannot starve forever.
-       const t=now();queue.sort((a,b)=>(+(b.priority||t-b.added>30000))-(+(a.priority||t-a.added>30000))||a.added-b.added);
+       // Priority must remain ahead of old background jobs: otherwise a
+       // saturated background budget would block the reserved foreground
+       // allowance even when it can safely admit the foreground request.
+       const t=now();queue.sort((a,b)=>Number(b.priority)-Number(a.priority)||a.added-b.added);
        const job=queue[0],until=cooldown(venueKey(job.m));
        if(until>t){queue.shift();result(job,error('Binance geçici istek sınırı',{status:429,retryAt:until}));continue;}
        const shared=getPage(job.m,t);if(shared){queue.shift();result(job,null,shared);continue;}
