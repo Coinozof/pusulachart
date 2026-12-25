@@ -75,7 +75,10 @@ function mount(key,label,short){
   else if(isResearch){for(const [id,t] of [[key+(key==='senior'?'Start':'Forward'),'▶ Test Et · Başlat/Devam'],[key+'Stop','⏹ Durdur'],[key+'Run','Backtest'],[key+'New','Yeni sanal oturum']])proxyAction(a,q('#'+id),t);}
   else if(key==='alfa'){for(const [id,t] of [[root.dataset.alfaMain==='v2'?'alfaPa2SaveCfg':'scAlfaSaveCfgBtn','Kaydet'],['scAlfaStartBtn','Listeyi Başlat / Devam'],['scAlfaStopBtn','Durdur']])proxyAction(a,q('#'+id),t);}
   else{for(const [sel,t] of [['.radar-bot-save','Kaydet'],['.radar-bot-kur','Botu Kur'],['.radar-bot-stop','Botu Durdur']])proxyAction(a,q(sel,root),t);}
-  if(isResearch||key==='avwap'||key==='czf'||key==='alfa'){const sym=norm(window.__pcIctHost?.()?.curSym?.s),watch=[...(researchWatch.get(key)||[]),...(key==='czf'?(researchWatch.get('czf-multi')||[]):key==='alfa'?(researchWatch.get('alfa-v2')||[]):[]),...(researchPending.get(key)||[])].filter(p=>norm(p.symbol||p.sym)===sym&&sameFrame(p,window.__pcIctHost?.()?.curTf?.ms)&&(!p.expiry||p.expiry>Date.now()));const section=document.createElement('div');section.className='sc-ai-perf-panel';const tt=document.createElement('strong');tt.textContent='Seçili parite · gerçek kurulum takibi';section.append(tt);for(const p of watch.slice(0,12)){const row=document.createElement('p');row.textContent=[p.signalTf??p.tf??p.mode,p.side===1?'LONG':'SHORT',p.score!=null?'Puan '+p.score:'',window.PusulaBotScope?.describe({...p,scenario:p.scenario||p.model||p.mode,checks:p.checks||p.reasons})||'',p.limit?'Giriş '+p.limit:'',p.stop?'SL '+p.stop:'',p.target?'TP '+p.target:''].filter(Boolean).join(' · ');section.append(row);}if(!watch.length)section.append(document.createTextNode(' — Henüz gözlenen kurulum yok.'));card.append(section);}
+  if(!alarmMode){
+   window.PusulaBotCards?.install(key,card,true);
+   const section=document.createElement('section');section.className='sc-ai-perf-panel';section.dataset.setupList=key;card.append(section);renderWatchList(key,section);
+  }
   if(!f.childElementCount){const n=document.createElement('small');n.textContent='Bu cihazda düzenlenebilir ayar yok.';card.append(n)}
   card.hidden=false;
  }
@@ -89,25 +92,45 @@ function tfMs(v){if(v==='1d')return 86400000;if(v==='1w')return 604800000;if(Num
 function sameFrame(p,ms){const x=tfMs(p.signalTf??p.tf??p.hours??(p.mode==='swing'?4:null));if(p.observed||p.setupTf||p.signalTf)return !!ms&&(x===ms||tfMs(p.setupTf)===ms||tfMs(p.htf)===ms);return !x||!ms||x===ms||tfMs(p.htf)===ms;}
 
 const trade=(p,key,bt)=>({sym:norm(p.sym||p.symbol||p.pair),t:stamp(p.entryAt??p.entryTs??p.entryTime??p.at),entry:Number(p.entryPrice??p.entry??p.price),side:p.side===1||String(p.side).toUpperCase()==='LONG'?1:p.side===-1||String(p.side).toUpperCase()==='SHORT'?-1:0,exit:stamp(p.exitAt??p.exitTs??p.exitTime??p.t),stop:Number(p.stop??p.sl),target:Number(p.target??p.tp??p.tp2),tp1:Number(p.tp1),tf:(key==='czf'&&p.tf==='1d'?'1m':p.signalTf??p.tf??p.hours)??(p.mode==='swing'?4:null),key,bt});
-const researchResults=new Map(),researchPending=new Map(),researchWatch=new Map(),seenForward=new Map();let alfaV2Rows=[];window.__pcAlfaV2ChartResult=rows=>{alfaV2Rows=Array.isArray(rows)?rows:[];redraw()};window.__pcAlfaV2Watch=rows=>{researchWatch.set('alfa-v2',(rows||[]).map(x=>({...x,limit:x.entryReference??x.limit,target:x.tp2??x.target,score:x.confidence??x.score,expiry:x.expiry??x.entryAt+90000,checks:x.reasons??x.checks})));redraw();};
-window.__pcResearchWatch=(key,watch)=>{researchWatch.set(key,[...(watch?.plans||[]),...(watch?.observations||[])]);redraw();};
+const researchResults=new Map(),researchPending=new Map(),researchWatch=new Map(),seenForward=new Map();let alfaV2Rows=[];
+const V=window.PusulaSetupView,filled=new Map(),nativeStreams=new Map();
+function watchFor(k){const streams=nativeStreams.get(k);if(!streams)return researchWatch.get(k)||{};
+ const active=window.__pcNativeWatchActiveIds?.(k==='czf-multi'?'czf':k),ids=Array.isArray(active)?new Set(active.map(String)):null;
+ const out={plans:[],observations:[]};for(const [id,x] of streams){if(ids&&!ids.has(id)){streams.delete(id);continue;}out.plans.push(...x.plans);out.observations.push(...x.observations);}return out;}
+
+function running(k){if(k==='alfa-v2')return q('#alfaPa2Stop')?.disabled===false;if(researchKeys.has(k))return q('#'+k+'Stop')?.disabled===false;return true;}
+function watched(key,symbol,ms){
+ const k=key==='alfa'?'alfa-v2':key,w=watchFor(k),extra=k==='czf'?watchFor('czf-multi'):null;
+ if(!running(k))return [];
+ const plans=(w.plans||[]).filter(p=>!p.id||!filled.get(k)?.has(p.id));
+ return V.select([['pending',researchPending.get(k)],['candidate',plans],['structure',w.observations],['reference',extra?.plans]],symbol,ms,Date.now(),k);
+}
+function renderWatchList(key,el,view){const h=view||window.__pcIctHost?.(),plans=watched(key,h?.curSym?.s,h?.curTf?.ms),title=document.createElement('strong');el.dataset.setupContext=norm(h?.curSym?.s)+'|'+h?.curTf?.ms;el.dataset.nextExpiry=String(Math.min(Infinity,...plans.map(p=>p.expiry??Infinity)));title.textContent='Kurulum takibi · '+(h?.curSym?.s||'—')+' · '+(h?.curTf?.ms?V.frame(h.curTf.ms):'—');el.replaceChildren(title);
+ for(const p of plans){const row=document.createElement('p');row.textContent=V.lineText(p);el.append(row);}if(!plans.length)el.append(document.createTextNode(' · Bu parite ve zamanda etkin kurulum yok.'));}
+function refresh(key){const ui=key==='alfa-v2'?'alfa':key==='czf-multi'?'czf':key,el=q('#chartBotCard-'+ui+' [data-setup-list]');if(el)renderWatchList(ui,el);redraw();}
+window.__pcAlfaV2ChartResult=rows=>{alfaV2Rows=Array.isArray(rows)?rows:[];redraw()};
+window.__pcAlfaV2Pending=rows=>{researchPending.set('alfa-v2',Array.isArray(rows)?rows:[]);refresh('alfa-v2')};
+window.__pcAlfaV2Watch=rows=>{researchWatch.set('alfa-v2',{plans:(rows||[]).map(x=>({...x,limit:x.entryReference??x.limit,target:x.tp2??x.target,score:x.confidence??x.score,expiry:x.expiry??x.entryAt+90000,checks:x.reasons??x.checks}))});refresh('alfa-v2');};
+window.__pcResearchWatch=(key,watch)=>{const data={plans:watch?.plans||[],observations:watch?.observations||[]};
+ if(watch?.runId!=null&&['czf','czf-multi','avwap'].includes(key)){if(!nativeStreams.has(key))nativeStreams.set(key,new Map());const m=nativeStreams.get(key),id=String(watch.runId);m.delete(id);m.set(id,data);if(m.size>100)m.delete(m.keys().next().value);}
+ else researchWatch.set(key,data);refresh(key);};
 const alerted=new Set();window.__pcResearchAlarmEvents=(key,events)=>{const cfg=prefs[key]?.alarmPrefs;if(!cfg?.enabled)return;for(const x of events){if(!cfg[x.kind]||x.time<(cfg.armedAt||0)||Date.now()-x.time>3600000||alerted.has(x.id))continue;alerted.add(x.id);if(alerted.size>2500)alerted.delete(alerted.values().next().value);try{window.__pcRelayResearchBotEvent?.(x,cfg);}catch{}}};
 window.__pcResearchBotResult=(key,result,backtest)=>{if(!researchKeys.has(key))return;
- const list=result?[...(result.ledger||[]),...(result.openPositions||[])].map(r=>trade(r,key,!!backtest)):[];researchResults.set(key,list);researchPending.set(key,!backtest&&result?result.pendingOrders||[]:[]);
+ const list=result?[...(result.ledger||[]),...(result.openPositions||[])].map(r=>trade(r,key,!!backtest)):[];researchResults.set(key,list);if(!backtest){researchPending.set(key,result?.pendingOrders||[]);filled.set(key,new Set([...(result?.ledger||[]),...(result?.openPositions||[])].map(p=>p.id).filter(Boolean)));}refresh(key);
  if(!backtest&&result){const seen=seenForward.get(key),now=new Set(list.filter(p=>p.side&&Number.isFinite(p.t)).map(p=>p.sym+'|'+p.side+'|'+p.t));if(seen&&prefs[key]?.alarm&&!prefs[key]?.alarmPrefs){for(const p of list){const id=p.sym+'|'+p.side+'|'+p.t;if(!now.has(id)||seen.has(id)||Date.now()-p.t>3600000)continue;seen.add(id);try{window.__pcIctHost?.()?.toast?.(research.find(x=>x[0]===key)[1]+' · '+p.sym+' '+(p.side===1?'LONG':'SHORT')+' (sanal)');window.__pcIctHost?.()?.soundBot?.();}catch{}}}seenForward.set(key,now);}else if(!result)seenForward.delete(key);redraw();
 };
 window.__pcOtherBotBacktest=(key,rows,sym)=>{results.set(key,rows.map(r=>trade({...r,sym:r.sym||sym},key,true)));redraw()};
 window.__pcPaintOtherBots=(ctx,e)=>{
  const {bars,xOf,y,i0,i1,pw,mainH,bw}=e;if(!bars?.length||!e.curSym||!['bn','bnf'].includes(e.curSym.src))return;
  const sym=norm(e.curSym.s),span=Number(e.curTf?.ms)||(bars.length>1?bars.at(-1).t-bars.at(-2).t:3600000),find=t=>{let a=0,b=bars.length;while(a<b){const m=(a+b)>>1;if(bars[m].t<=t)a=m+1;else b=m}return a-1};
+ const opened=q('.ict-chart-card:not([hidden]) [data-setup-list]');if(opened&&(opened.dataset.setupContext!==sym+'|'+span||Number(opened.dataset.nextExpiry)<=Date.now()))renderWatchList(opened.dataset.setupList,opened,e);
  const rows=window.__pcChartBotTrades?.()||[];
  ctx.save();ctx.beginPath();ctx.rect(0,0,pw,mainH);ctx.clip();ctx.font='bold 10px sans-serif';ctx.textAlign='left';ctx.textBaseline='middle';
  for(const [key,label]of [['avwap','3XG'],['czf','CZF'],['alfa-v2','ALFA'],...research.map(([k,l,short])=>[k,short])]){
   const pref=controls.get(key==='alfa-v2'?'alfa':key)?.setup;if(!pref?.attached||!pref.visible)continue;
   const list=[...rows.filter(r=>r.key===key).map(r=>trade(r,key,false)),...(results.get(key)||[]),...(researchResults.get(key)||[]),...(key==='alfa-v2'?alfaV2Rows.map(p=>trade(p,key,false)):[])];
-  for(const p of [...new Map([...(researchWatch.get(key)||[]),...(key==='czf'?(researchWatch.get('czf-multi')||[]):key==='alfa'?(researchWatch.get('alfa-v2')||[]):[]),...(researchPending.get(key)||[])].filter(p=>!Number.isFinite(p.expiry)||p.expiry>Date.now()).map(p=>[(p.symbol||p.sym)+'|'+(p.signalTf??p.tf??p.mode)+'|'+p.side+'|'+p.limit,p])).values()]){if(norm(p.symbol||p.sym)!==sym||!sameFrame(p,span)||!Number.isFinite(p.limit))continue;const c=p.side===1?'#2563eb':p.side===-1?'#ea580c':'#7b8794';ctx.strokeStyle=c;ctx.fillStyle=c;ctx.lineWidth=1;
-    if(Number.isFinite(p.zoneLo)&&Number.isFinite(p.zoneHi)&&p.zoneHi>p.zoneLo){const a=y(p.zoneHi),b=y(p.zoneLo);if(Number.isFinite(a)&&Number.isFinite(b)){ctx.fillStyle=p.side===1?'rgba(37,99,235,.13)':'rgba(234,88,12,.13)';ctx.fillRect?.(Math.max(0,pw-190),Math.min(a,b),Math.min(pw,190),Math.max(1,Math.abs(a-b)));ctx.fillStyle=c;}}
-    ctx.setLineDash?.([4,4]);for(const [value,kind] of [[p.limit,p.observed?'Yapı':'Bekleyen'],[p.stop,'SL'],[p.target,'TP']]){if(!Number.isFinite(value)||value<=0)continue;const yy=y(value);if(yy<0||yy>mainH)continue;ctx.beginPath();ctx.moveTo(Math.max(0,pw-145),yy);ctx.lineTo(pw,yy);ctx.stroke?.();ctx.fillText(label+' '+kind+(kind==='Yapı'?' '+String(p.scenario||'').slice(0,34):kind==='Bekleyen'?' '+(p.signalTf??p.tf??p.mode??'')+(Number.isFinite(p.score)?' '+p.score.toFixed(0):''):'') ,Math.max(0,pw-145),yy-7);}ctx.setLineDash?.([]);}
+  const active=watched(key,sym,span);
+  V.draw(ctx,e,active,label+(e.curSym.src==='bn'?' USD-M':''),find);
   for(const p of list){if(p.sym!==sym||!sameFrame(p,span)||!p.side||!Number.isFinite(p.t)||!(p.entry>0)||p.t<bars[0].t||p.t>=bars.at(-1).t+span)continue;const i=find(p.t);if(i<i0||i>i1)continue;const x=xOf(i),yy=y(p.entry),bar=bars[i],long=p.side===1,col=long?'#2563eb':'#ea580c',py=long?Math.min(mainH-10,y(bar.l)+10):Math.max(10,y(bar.h)-10);ctx.fillStyle=col;
    if(!Number.isFinite(p.exit)&&!p.bt&&Number.isFinite(p.stop)){
      ctx.setLineDash?.([3,3]);for(const [level,kind,color]of [[p.entry,'GİRİŞ',col],[p.stop,'SL','#ef4444'],[p.tp1,'TP1','#16a34a'],[p.target,'TP','#16a34a']]){if(!Number.isFinite(level)||level<=0)continue;const pos=y(level);if(pos<0||pos>mainH)continue;ctx.strokeStyle=color;ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(Math.max(x,0),pos);ctx.lineTo(pw,pos);ctx.stroke?.();ctx.fillText(label+' '+kind,Math.max(0,pw-95),pos-7);}ctx.setLineDash?.([]);ctx.fillStyle=col;
@@ -119,6 +142,8 @@ window.__pcPaintOtherBots=(ctx,e)=>{
  }
  ctx.restore();
 };
+window.__pcLegacyAlfaOverlayVisible=()=>{const x=controls.get('alfa')?.setup;return !!(x?.attached&&x.visible)};
+document.addEventListener('click',e=>{const b=e.target.closest?.('button');if(!b||b.disabled)return;let k=research.find(([key])=>b.id===key+'Stop'||b.id===key+'New')?.[0];if(['scAlfaStopBtn','alfaPa2Stop','alfaPa2New'].includes(b.id))k='alfa-v2';if(!k)return;researchWatch.delete(k);researchPending.delete(k);refresh(k);},true);
 function boot(){for(const args of labels)mount(...args);const rows=q('#scBotRows');if(rows)new MutationObserver(()=>{for(const args of research)mount(...args)}).observe(rows,{childList:true});}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
 

@@ -13,20 +13,26 @@ with sync_playwright() as p:
   page.locator('#pcMobRadarBtn' if width<768 else '#workspaceRail [data-dock=scan]').click()
   for key,field in [('sniper','Mode'),('star','Hours'),('bakome','Frame'),('darula','Frame'),('apex','Frame'),('fractal','Frame'),('hybrid','AlphaFrame'),('senior','Mode')]:
    page.locator('#'+key+'Settings').click()
-   mode=page.locator('#'+key+field);expect(mode.locator('option[value="all8"]')).to_have_count(1)
-   page.locator('#'+key+'List').select_option('fl:all8test');mode.select_option('all8')
+   mode=page.locator('#'+key+field)
+   visible=mode.evaluate("e=>[...e.options].filter(o=>!o.hidden).map(o=>o.value)")
+   assert visible==['all','5m','15m','30m','1h','2h','4h','6h','1d','1w'],(key,visible)
+   expected='all' if key in ('hybrid','senior') else 'all8'
+   # Standalone restored eight-frame accounts still use the original 15m execution clock.
+   expect(mode.locator('option[value="'+expected+'"]')).to_have_count(1)
+   page.locator('#'+key+'List').select_option('fl:all8test');mode.select_option(expected)
    page.locator('#'+key+('Start' if key=='senior' else 'Forward')).click();expect(page.locator('#'+key+'Stop')).to_be_enabled()
    saved=page.evaluate("k=>JSON.parse(sessionStorage.getItem('pc-paper-runtime-v1:'+k))?.value",key)
    assert saved is not None,key
    if key!='senior':
-    cfg=saved['settings'];assert (cfg.get('hours') or cfg.get('frame') or cfg.get('mode') or cfg.get('alphaFrame'))=='all8',key
+    cfg=saved['settings'];assert (cfg.get('hours') or cfg.get('frame') or cfg.get('mode') or cfg.get('alphaFrame'))==expected,key
     assert (cfg.get('symbols') or cfg.get('tradeSymbols'))==['BTCUSDT','ETHUSDT'],key
    page.locator('#'+key+'Stop').click();expect(page.locator('#'+key+'Stop')).to_be_disabled()
    page.locator('#'+key+'Settings').click()
   expect(page.locator('#scAvwap3xgFrames option[value="all8"]')).to_have_count(1)
   expect(page.locator('#czfMultiWatchMode option[value="all8"]')).to_have_count(1)
   expect(page.locator('#alfaPa2Frame option[value="all8"]')).to_have_count(1)
-  expect(page.locator('#ictMode option[value="all8"]')).to_have_count(1)
+  for sel in ['#scAvwap3xgFrames','#czfMultiWatchMode','#alfaPa2Frame','#ictTf']:
+   assert page.locator(sel).evaluate("e=>[...e.options].filter(o=>!o.hidden).map(o=>o.value)")==['all','5m','15m','30m','1h','2h','4h','6h','1d','1w'],sel
   page.close()
  b.close()
-print('PASS exact 8-frame settings and real paper start/stop persistence on desktop/mobile')
+print('PASS exact standard frame selectors, legacy 8-frame sessions and real paper start/stop persistence on desktop/mobile')

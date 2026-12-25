@@ -7,6 +7,7 @@ with sync_playwright() as p:
  for w in (1366,390):
   page=b.new_page(viewport={'width':w,'height':850},is_mobile=w<768,has_touch=w<768,locale='tr-TR',service_workers='block')
   page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort());page.route_web_socket('**/*',lambda ws:None)
+  page.add_init_script("""if(!sessionStorage.getItem('fixture-start')){localStorage.setItem('pc-ict-senior-paper-ICT-SENIOR-20261225-V1-settings',JSON.stringify({mode:'validated',minScore:0}));sessionStorage.setItem('fixture-start','1');}""")
   page.goto(URL,wait_until='domcontentloaded');expect(page.locator('#seniorBotCard')).to_have_count(1);expect(page.locator('#hybridBotCard')).to_have_count(1)
   page.locator('#pcMobRadarBtn' if w<768 else '#workspaceRail [data-dock=scan]').click()
   page.evaluate('''()=>{const old=window.__pcIctHost;window.__seniorRequests=[];window.__seniorClock=Date.UTC(2024,5,1,12,0);Date.now=()=>window.__seniorClock;window.__pcIctHost=()=>({...old(),request:async(route,p)=>{window.__seniorRequests.push(route);if(route==='/klines'){const M={'5m':300000,'15m':900000,'2h':7200000}[p.interval];if(!M)throw Error('wrong TF');const a=[];for(let t=p.startTime;t<=p.endTime&&a.length<p.limit;t+=M){const q=100+Math.sin(t/M/17)*10;a.push([t,q,q+2,q-2,q+.1,100,t+M-1,10000,10,50,5500,0]);}return a;}if(route==='/fundingRate')return[];throw Error('Unexpected '+route);}});}''')

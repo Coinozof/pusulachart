@@ -48,14 +48,14 @@ test('forward direct scanner evaluates only frames that have actually closed',()
  S.combine('star','all8',[],'BTCUSDT',{onlyAt:12*H+M},engine);
  assert.deepEqual(seen,[15]);
 });
-test('Alfa actual browser MTF engine supports eight frames and closes weeks on Monday',()=>{
+test('Alfa actual browser MTF supports nine new frames, legacy 12h, and Monday week closes',()=>{
  const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
  const ctx=vm.createContext({console});ctx.globalThis=ctx;
  for(const f of ['candidates.js','mtf.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../alfa-pa-v2',f),'utf8'),ctx);
  const A=ctx.PusulaAlfaMtfV2,from=Date.UTC(2026,10,30),rows=Array.from({length:60*96},(_,i)=>{const o=100+Math.sin(i/13)*2+i/1000,c=o+.3*Math.sin(i);return [from+i*M,o,Math.max(o,c)+.2,Math.min(o,c)-.2,c,1000];});
- assert.deepEqual(Object.keys(A.MAP).map(Number).sort((a,b)=>a-b),[.25,.5,1,2,4,6,12,24]);
+ assert.deepEqual(Object.keys(A.MAP).map(Number).sort((a,b)=>a-b),[1/12,.25,.5,1,2,4,6,12,24,168]);
  const b=A.canonical(rows),weeks=A.aggregate(b,7*D,M);assert.ok(weeks.length>=8);assert.ok(weeks.every(x=>new Date(x.t).getUTCDay()===1));
- for(const frame of [.25,.5,1,2,4,6,12,24]){const x=A.candidatesFor(b,'BTCUSDT',frame,{},{});assert.ok(x.mainCount>0);}
+ for(const frame of [.25,.5,1,2,4,6,12,24,168]){const x=A.candidatesFor(b,'BTCUSDT',frame,{},{});assert.ok(x.mainCount>0);} const five=Array.from({length:96*3},(_,i)=>{const o=100+Math.sin(i/13),c=o+.3*Math.sin(i);return [from+i*300000,o,Math.max(o,c)+.2,Math.min(o,c)-.2,c,1000]});assert.equal(A.candidatesFor(A.canonical(five,300000),'BTCUSDT',1/12, {}, {unit:300000}).mainCount,five.length);
 });
 test('ICT all8 uses eight actual model time scales and one 15m shared allocation',()=>{
  const P=require('../ict-portfolio'),unit=M,start=Date.UTC(2026,5,1),n=60*96;

@@ -39,7 +39,7 @@ function classify(bars,i){
 function permits(p,side){return !!p&&p.side===side&&p.score>=68;}
 function riskGuard(p,side){return !!p&&p.kind!== "COMPRESSION"&&(!p.exhausted||p.side===side&&p.kind.startsWith("REVERSAL"));}
 function candidates(raw,symbol,cfg={}){
- const unit=cfg.unit??M, hours=cfg.all8?cfg.signalMinutes/60:cfg.hours??1,period=hours*H;if(!(cfg.all8?[.25,.5,1,2,4,6,12,24]:[1,2,4]).includes(hours)||![M,H].includes(unit)||period%unit)throw Error('STAR: 1/2/4 saat, kapanmış mumlar gerekli');
+ const unit=cfg.unit??M, hours=cfg.all8?cfg.signalMinutes/60:cfg.hours??1,period=hours*H;if(!(cfg.all8?[1/12,.25,.5,1,2,4,6,12,24,168]:[1,2,4]).includes(hours)||![300000,M,H].includes(unit)||period%unit)throw Error('STAR: 1/2/4 saat, kapanmış mumlar gerekli');
  const htf=cfg.all8?Math.max(4*H,period*2):4*H, bars=exec.aggregate(raw,period,unit),higher=exec.aggregate(raw,htf,unit),indices=[];let k=-1;
  for(let i=32;i<bars.length;i++){
   const b=bars[i],at=b.t+period;while(k+1<higher.length&&higher[k+1].t+htf<=at)k++;
@@ -51,7 +51,7 @@ function candidates(raw,symbol,cfg={}){
   const limit=(b.o+b.c)/2, stop=s===1?Math.min(b.l,limit-.65*p.atr)-.1*p.atr:Math.max(b.h,limit+.65*p.atr)+.1*p.atr;
   const risk=s*(limit-stop);if(!(stop>0&&risk>0&&risk/p.atr<=2.2&&risk/limit>.0005))continue;
   const target=limit+s*3*risk;if(target<=0)continue;
-  indices.push({id:symbol+':star:'+at,symbol,mode:'day',side:s,limit,stop,target,score:p.score,scenario:p.kind,signalAt:at,decisionAt:at,expiry:at+6*period,atr:p.atr,higherDirection:direction});
+  indices.push({id:symbol+':star:'+at,symbol,mode:'day',side:s,limit,stop,target,score:p.score,scenario:p.kind,entryKind:"Teyit mumunun gövde ortası",triggerLevel:p.level,signalCandle:{open:b.o,close:b.c,high:b.h,low:b.l},signalAt:at,decisionAt:at,expiry:at+6*period,atr:p.atr,higherDirection:direction});
  }
  return indices;
 }

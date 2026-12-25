@@ -20,11 +20,11 @@ function contexts(raw,unit,period=H){
 }
 function trendAllowed(x,side){return !!x&&x.bias!==0&&!(x.run>=24&&x.bias===-side);}
 function pressureAllowed(x){return !!x&&x.pressure!==null&&x.pressure<=.8;}
-function candidates(raw,symbol,cfg={}){const unit=cfg.unit??M,period=(cfg.signalHours??1)*H;if(![M,H].includes(unit)||!(cfg.all8?[M,2*M,H,2*H,4*H,6*H,12*H,D]:[H,2*H,4*H]).includes(period)||period%unit)throw Error('Darula: 1/2/4h signal, 15m/hour execution');const ctx=contexts(raw,unit,period),bars=ctx.bars,out=[];for(let i=107;i<bars.length;i++){const b=bars[i],p=bars[i-1],q=ctx.rows[i],at=b.t+period,atr=exec.priorAtr(bars,i);if(!(q.weekOpen>0&&atr>0&&pressureAllowed(q)))continue;const side=b.c>q.weekOpen?1:b.c<q.weekOpen?-1:0;if(!side||!trendAllowed(q,side)||!(side*(p.o-p.c)>0&&side*(b.c-p.o)>=0&&(Math.abs(p.c-p.o)/(p.h-p.l))>.1))continue;
+function candidates(raw,symbol,cfg={}){const unit=cfg.unit??M,period=(cfg.signalHours??1)*H;if(![300000,M,H].includes(unit)||!(cfg.all8?[300000,M,2*M,H,2*H,4*H,6*H,12*H,D,7*D]:[H,2*H,4*H]).includes(period)||period%unit)throw Error('Darula: 1/2/4h signal, 15m/hour execution');const ctx=contexts(raw,unit,period),bars=ctx.bars,out=[];for(let i=107;i<bars.length;i++){const b=bars[i],p=bars[i-1],q=ctx.rows[i],at=b.t+period,atr=exec.priorAtr(bars,i);if(!(q.weekOpen>0&&atr>0&&pressureAllowed(q)))continue;const side=b.c>q.weekOpen?1:b.c<q.weekOpen?-1:0;if(!side||!trendAllowed(q,side)||!(side*(p.o-p.c)>0&&side*(b.c-p.o)>=0&&(Math.abs(p.c-p.o)/(p.h-p.l))>.1))continue;
  const prior=bars.slice(i-106,i-9);if(prior.length!==97)continue;const level=side===1?Math.min(...prior.map(z=>z.c)):Math.max(...prior.map(z=>z.c));if(side*(p.c-level)>0)continue;
  const limit=p.o,stop=side===1?p.l-.05*atr:p.h+.05*atr,risk=side*(limit-stop);if(!(stop>0&&risk>=.2*atr&&risk<=2.5*atr))continue;
  const rr=q.older>0&&q.mean>q.older?4:3,target=limit+side*rr*risk;if(target<=0)continue;
- out.push({id:symbol+':darula:'+at,symbol,mode:'day',scenario:'WEEK_OPEN_RECLAIM',side,limit,stop,target,signalAt:at,decisionAt:at,expiry:at+3*period,score:75,darTrail:cfg.trail!==false});
+ out.push({id:symbol+':darula:'+at,symbol,mode:'day',scenario:'WEEK_OPEN_RECLAIM',entryKind:'Önceki mum açılışı',triggerLevel:level,weekOpen:q.weekOpen,side,limit,stop,target,signalAt:at,decisionAt:at,expiry:at+3*period,score:75,darTrail:cfg.trail!==false});
  }return out;}
 function simulate(input){return exec.simulate({...input,config:{...input.config,maxPositions:1,maxDaily:1}});}
 return {H,M,D,contexts,trendAllowed,pressureAllowed,candidates,simulate};

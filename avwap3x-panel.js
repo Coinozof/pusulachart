@@ -63,14 +63,14 @@
   const frameKey = '30d', frameMs = 30 * 60 * 1000;
   const pressureWindow = 3;
   // Input is chronological and closed. Use two disjoint, consecutive windows.
-  function flowDeltas(bars, end = bars?.length) {
+  function flowDeltas(bars, end = bars?.length, intervalMs=frameMs) {
     if (!Array.isArray(bars) || !Number.isInteger(end) || end < pressureWindow * 2 || end > bars.length) return { pressure: null };
     const recent = bars.slice(end - pressureWindow * 2, end);
     let past = 0, current = 0;
     for (let i = 0; i < recent.length; i++) {
       const bar = recent[i];
       if (bar?.confirmed === false || !Number.isFinite(bar?.t) ||
-          (i && bar.t - recent[i - 1].t !== frameMs) ||
+          (i && bar.t - recent[i - 1].t !== intervalMs) ||
           !Number.isFinite(bar.v) || bar.v <= 0 ||
           !Number.isFinite(bar.takerNet) || Math.abs(bar.takerNet) > bar.v) return { pressure: null };
       const imbalance = bar.takerNet / bar.v;

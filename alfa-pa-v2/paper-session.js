@@ -27,18 +27,33 @@ function advance(old,input){
   p.unrealPnl=p.side*(exitRef-p.entry)*p.remQty;
  }
  lock(s);
- const candidates=Array.isArray(input.candidates)?[...input.candidates]:[];
+ const pending=s.pendingLimits||(s.pendingLimits={}),candidates=[];
+ for(const [id,c] of Object.entries(pending))if(!Number.isSafeInteger(c.expiry)||now>=c.expiry){delete pending[id];s.seen[id]=now;}
+ for(const c of (Array.isArray(input.candidates)?input.candidates:[])){
+   if(!c||typeof c.id!=='string'||!c.id||s.seen[c.id]||!/^([A-Z0-9]{2,25})USDT$/.test(c.symbol))continue;
+   if(c.entryKind==='limit'){
+     if(![-1,1].includes(c.side)||!finite(c.limit)||c.limit<=0||!Number.isSafeInteger(c.entryAt)||!Number.isSafeInteger(c.signalAt)||c.signalAt<s.start||c.entryAt<c.signalAt||c.entryAt>now||now-c.entryAt>90000||!Number.isSafeInteger(c.expiry)||c.expiry<=now||c.expiry-c.entryAt>7*DAY)continue;
+     if(!pending[c.id]&&Object.keys(pending).length<256)pending[c.id]=c;
+   } else if(c.entryKind==null||c.entryKind==='market_after_confirmation')candidates.push(c);
+ }
+ candidates.push(...Object.values(pending));
  candidates.sort((a,b)=>(b.confidence??0)-(a.confidence??0)||String(a.symbol).localeCompare(String(b.symbol))||String(a.id).localeCompare(String(b.id)));
- for(const c of candidates){if(typeof c.id!=='string'||!c.id||s.seen[c.id])continue;s.seen[c.id]=now;
+ for(const c of candidates){if(typeof c.id!=='string'||!c.id||s.seen[c.id])continue;const limit=c.entryKind==='limit';if(!limit)s.seen[c.id]=now;
   const q=qs[c.symbol];if(stale||input.fundingReady===false||s.locked||s.positions[c.symbol]||Object.keys(s.positions).length>=cfg.maxPositions||!quote(q,now))continue;
-  if(![-1,1].includes(c.side)||!Number.isSafeInteger(c.signalAt)||!Number.isSafeInteger(c.entryAt)||c.signalAt<s.start||c.entryAt<c.signalAt||c.entryAt>now||now-c.entryAt>90000||q.exchangeAt<c.entryAt||!finite(c.confidence)||c.confidence<0||c.confidence>100)continue;
-  const dir=c.side,ref=dir===1?q.ask:q.bid,entry=ref*(1+dir*sl),stop=c.stop,tp1=c.tp1,tp2=c.tp2,stopFill=stop*(1-dir*sl),dist=dir*(entry-stopFill)+f*(entry+stopFill);
+  if(![-1,1].includes(c.side)||!Number.isSafeInteger(c.signalAt)||!Number.isSafeInteger(c.entryAt)||c.signalAt<s.start||c.entryAt<c.signalAt||c.entryAt>now||(!limit&&now-c.entryAt>90000)||q.exchangeAt<c.entryAt||!finite(c.confidence)||c.confidence<0||c.confidence>100)continue;
+  const dir=c.side,ref=dir===1?q.ask:q.bid;
+  if(limit){
+    if(dir*((dir===1?q.bid:q.ask)-c.stop)<=0||dir*(ref-c.tp1)>=0){delete pending[c.id];s.seen[c.id]=now;continue;}
+    if(dir*(ref-c.limit)>0)continue;
+    delete pending[c.id];s.seen[c.id]=now;
+  }
+  const slipped=ref*(1+dir*sl),entry=limit?(dir===1?Math.min(c.limit,slipped):Math.max(c.limit,slipped)):slipped,stop=c.stop,tp1=c.tp1,tp2=c.tp2,stopFill=stop*(1-dir*sl),dist=dir*(entry-stopFill)+f*(entry+stopFill);
   if(![entry,stop,tp1,tp2,dist].every(finite)||Math.min(entry,stop,tp1,tp2)<=0||!(dir*(entry-stop)>0&&dir*(tp1-entry)>0&&dir*(tp2-tp1)>0&&dist>0))continue;
   const net2=dir*(tp2*(1-dir*sl)-entry)-f*(entry+tp2*(1-dir*sl)),net1=dir*(tp1*(1-dir*sl)-entry)-f*(entry+tp1*(1-dir*sl));
   if(dir*(tp2-entry)/Math.abs(entry-stop)<cfg.minFinalRR||net1<=0||net2<=0)continue;
   const eq=equity(s),cap=cfg.portfolioRiskPct/100,cost=Math.abs(entry-(dir===1?q.bid:q.ask))+f*entry,qty=Math.min(eq*cfg.riskPct/100/(dist+cost*cfg.riskPct/100),(eq*cap-reserve(s))/(dist+cost*cap),(eq*cfg.leverage-exposure(s))/(entry+cost*cfg.leverage));
   if(!(qty>0&&qty*entry>=cfg.minNotional))continue;const commission=qty*entry*f;s.cash-=commission;s.fees+=commission;s.slippage+=qty*Math.abs(entry-ref);
-  const p={id:s.id+'|'+c.id,sym:c.symbol,tf:c.tf||'',direction:dir===1?'LONG':'SHORT',side:dir,mode:'PAPER',status:'OPEN',signalTs:c.signalAt,entryTs:now,entry,initSl:stop,sl:stop,tp1,tp2,rr:dir*(tp2-entry)/Math.abs(entry-stop),confidence:c.confidence,reasons:c.reasons||[],qty,remQty:qty,riskCash:qty*dist,mark:dir===1?q.bid:q.ask,lastPrice:dir===1?q.bid:q.ask,realizedPnl:-commission,unrealPnl:dir*((dir===1?q.bid:q.ask)-entry)*qty,tp1Hit:false,beActive:false,tp1Ts:null,exitTs:null,funding:0,fees:commission,slippage:qty*Math.abs(entry-ref),fundingApplied:[],fills:[{kind:'ENTRY',at:now,price:entry,ref,qty,fee:commission,exchangeAt:q.exchangeAt,receivedAt:q.receivedAt}]};
+  const p={id:s.id+'|'+c.id,sym:c.symbol,tf:c.tf||'',direction:dir===1?'LONG':'SHORT',side:dir,mode:'PAPER',entryKind:limit?'limit':'market_after_confirmation',entryReference:c.entryReference??(limit?c.limit:null),status:'OPEN',signalTs:c.signalAt,entryTs:now,entry,initSl:stop,sl:stop,tp1,tp2,rr:dir*(tp2-entry)/Math.abs(entry-stop),confidence:c.confidence,reasons:c.reasons||[],qty,remQty:qty,riskCash:qty*dist,mark:dir===1?q.bid:q.ask,lastPrice:dir===1?q.bid:q.ask,realizedPnl:-commission,unrealPnl:dir*((dir===1?q.bid:q.ask)-entry)*qty,tp1Hit:false,beActive:false,tp1Ts:null,exitTs:null,funding:0,fees:commission,slippage:qty*Math.abs(entry-ref),fundingApplied:[],fills:[{kind:'ENTRY',at:now,price:entry,ref,qty,fee:commission,exchangeAt:q.exchangeAt,receivedAt:q.receivedAt}]};
   s.positions[c.symbol]=p;event(s,{kind:'ENTRY',at:now,id:p.id,symbol:p.sym,price:entry});lock(s);
  }
  // Expired candidate IDs cannot be replayed, so retain a modest recent set.
