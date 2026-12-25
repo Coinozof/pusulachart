@@ -1,18 +1,20 @@
 """Mobile and desktop consume identical market navigation/catalog, with compact mobile rows."""
-import os,re
+import os,re,time
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
 URL=os.getenv('PUSULA_TEST_URL','http://127.0.0.1:8789/')
 ENGINE=os.getenv('PUSULA_TEST_BROWSER','chromium')
 HEADINGS=['Favoriler','KRİPTO','EMTİA','ABD','ASYA','AVRUPA','FOREX','ENDEKS','MAKRO','ETF']
 def fixture(page):
+    # The fixture has five half-hour bars; keep that test valid just after UTC midnight.
+    page.add_init_script("(()=>{const raw=Date.now.bind(Date),elapsed=raw()%86400000;if(elapsed<10800000){const offset=10800000-elapsed;Date.now=()=>raw()+offset}})()")
     page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
     page.route_web_socket('**/*',lambda ws:None)
     # Only the browser test exposes the real runtime quote/reference functions.
     source=(Path(__file__).resolve().parents[2]/'index.html').read_text()
     marker='window.__pcMobBridge = {'
     assert source.count(marker)==1
-    html=source.replace(marker,"window.__watchDayFixture={setUtc3RefOpen,setPrice,getUtc3DayStartMs,getUtc3Cache,renderWatchlist};"+marker)
+    html=source.replace(marker,"window.__watchDayFixture={setUtc3RefOpen,setPrice,getUtc3DayStartMs,getUtc3Cache,renderWatchlist,mobileSparkCache,mobileSparkRows};"+marker)
     page.route(re.compile(r'^'+re.escape(URL)+r'(?:\?.*)?$'),lambda r:r.fulfill(status=200,content_type='text/html; charset=utf-8',body=html))
 
     heads={'access-control-allow-origin':'*'}
@@ -23,6 +25,20 @@ def fixture(page):
     page.route(re.compile(r'https://.*?/api/v3/exchangeInfo(?:\?.*)?$'),lambda r:r.fulfill(json={'symbols':spot},headers=heads))
     page.route(re.compile(r'https://.*?/fapi/v1/exchangeInfo(?:\?.*)?$'),lambda r:r.fulfill(json={'symbols':future},headers=heads))
     page.route(re.compile(r'https://www\.binance\.com/bapi/asset/v2/public/asset-service/product/get-products.*'),lambda r:r.fulfill(json={'data':products},headers=heads))
+    # Public candle response: real-shaped deterministic fixture, no runtime test hooks for fetching.
+    requests=[]
+    def day_bars(route):
+        requests.append(route.request.url)
+        day=int(time.time()//86400)*86400000
+        prices=[96,104,98,106,101]
+        rows=[]
+        for i,close in enumerate(prices):
+            t=day+i*1800000
+            op=100 if i==0 else prices[i-1]
+            rows.append([t,str(op),str(max(op,close)),str(min(op,close)),str(close),'1',t+1799999,'0',1,'0.5','0','0'])
+        route.fulfill(json=rows,headers=heads)
+    page.route(re.compile(r'https://.*?/(?:api/v3|fapi/v1|dapi/v1)/klines\?.*(?:interval=30m.*limit=48|limit=48.*interval=30m).*'),day_bars)
+    page.spark_requests=requests
     return page
 def symbols(page,mobile):
     selector='#pcMobHomeBody .mh-row[data-mhsym]' if mobile else '#wlBody [data-wsym]'
@@ -84,23 +100,37 @@ with sync_playwright() as p:
             page.locator('[data-watch-action=mobile-height-minus]').tap()
             assert rows.first.bounding_box()['height']==42
 
-            # True 03:00 reference, both directions, flat and stale/missing reference.
+            # The actual candle payload creates a jagged, ordered polyline,
+            # never an arrow or a two-endpoint stand-in. The latest quote sets color.
             symbol=rows.first.get_attribute('data-mhsym')
             trend=rows.first.locator('.mh-daytrend')
+            line=trend.locator('.mh-day-line')
+            page.wait_for_function("s=>__watchDayFixture.mobileSparkCache.get(s)?.points?.length>=6",arg=symbol,timeout=20000)
+            assert any('interval=30m' in u and 'limit=48' in u for u in page.spark_requests)
+            expect(trend.locator('circle')).to_have_count(0)
+            expect(line).not_to_have_attribute('d','')
+            path=line.get_attribute('d')
+            assert path.count('L')>=5,path
+            ys=[float(y) for y in re.findall(r'[ML][0-9.]+ ([0-9.]+)',path)]
+            assert len(ys)>=6 and ys[1]>ys[2] and ys[2]<ys[3] and ys[3]>ys[4],ys
             for price,direction,label in [(110,'up','+%10.00'),(95,'down','−%5.00'),(100,'flat','+%0.00')]:
                 page.evaluate("(v)=>{const [s,px]=v,{setUtc3RefOpen,setPrice,getUtc3DayStartMs,renderWatchlist}=__watchDayFixture;setUtc3RefOpen(s,100,getUtc3DayStartMs(),true);setPrice(s,px,null,false);renderWatchlist()}",[symbol,price])
                 expect(trend).to_have_attribute('data-direction',direction)
                 expect(rows.first.locator('.mh-chg')).to_have_text(label)
-                end=float(trend.locator('.mh-day-point').get_attribute('cy'))
-                assert (end<12 if direction=='up' else end>12 if direction=='down' else end==12),end
-            page.evaluate("s=>{const {getUtc3Cache,getUtc3DayStartMs,renderWatchlist}=__watchDayFixture;getUtc3Cache().set(s,{dayStartMs:getUtc3DayStartMs()-86400000,open:100,exact:true});renderWatchlist()}",symbol)
+                expect(line).not_to_have_attribute('d','')
+                assert line.get_attribute('d').count('L')>=5
+            page.evaluate("s=>{const {getUtc3Cache,getUtc3DayStartMs,renderWatchlist,mobileSparkCache}=__watchDayFixture;getUtc3Cache().set(s,{dayStartMs:getUtc3DayStartMs()-86400000,open:100,exact:true});const e=mobileSparkCache.get(s);e.day-=86400000;e.pending=true;renderWatchlist()}",symbol)
             expect(trend).to_have_attribute('data-direction','unknown')
-            expect(trend.locator('.mh-day-line')).to_have_attribute('visibility','hidden')
-
+            expect(line).to_have_attribute('d','')
             toggle=page.locator('#wlMobileTrendToggle');expect(toggle).to_be_checked()
             before_width=rows.first.locator('.mh-sym').bounding_box()['width']
             toggle.tap();expect(toggle).not_to_be_checked();expect(trend).to_be_hidden()
             assert rows.first.locator('.mh-sym').bounding_box()['width']>before_width
+            page.wait_for_timeout(1600)
+            count=len(page.spark_requests)
+            page.evaluate("()=>__watchDayFixture.mobileSparkCache.clear()")
+            page.wait_for_timeout(1700)
+            assert len(page.spark_requests)==count, (count,page.spark_requests)
             toggle.tap();expect(toggle).to_be_checked();expect(trend).to_be_visible()
 
             page.locator('#wlDD [data-watch-action=create]').tap();page.locator('#wlRefName').fill('Mobil Test');page.locator('#wlRefEdit button[type=submit]').tap()
