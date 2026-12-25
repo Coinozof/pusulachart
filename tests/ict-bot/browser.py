@@ -9,15 +9,22 @@ with sync_playwright() as p:
   page.route_web_socket('**/*',lambda ws:None)
   page.goto(URL,wait_until='load')
   page.wait_for_function('typeof window.PusulaICT?.run === "function" && document.querySelector("#scIctBotBtn").onclick !== null')
-  page.evaluate('''()=>{window.__pcIctHost=()=>({curSym:{s:'BTCUSDT.P'},favLists:[{id:'twenty',name:'20 Parite',pairs:Array.from({length:20},(_,i)=>'COIN'+i+'USDT.P')}],request:async(route,params)=>{if(route==='/fundingRate')return [{fundingTime:Number(params.startTime)+3600000,fundingRate:'0.0001'}];const st=Number(params.startTime),en=Number(params.endTime),step=3600000;const n=Math.min(1500,Math.floor((en-st)/step)+1);return Array.from({length:n},(_,i)=>{let t=st+i*step,px=100+Math.sin(t/step/7)*5;return [t,px,px+1,px-1,px+.1,100]});},sched:()=>{}});document.querySelector('#scIctBotBtn').click();}''')
+  page.evaluate('''()=>{window.__ictIntervals=new Set();window.__pcIctHost=()=>({curSym:{s:'BTCUSDT.P'},favLists:[{id:'twenty',name:'20 Parite',pairs:Array.from({length:20},(_,i)=>'COIN'+i+'USDT.P')},{id:'one',name:'Tek Test Paritesi',pairs:['BTCUSDT.P']}],request:async(route,params)=>{if(route==='/fundingRate')return [{fundingTime:Number(params.startTime)+3600000,fundingRate:'0.0001'}];window.__ictIntervals.add(params.interval);const st=Number(params.startTime),en=Number(params.endTime),step=params.interval==='15m'?900000:3600000;const n=Math.min(1500,Math.floor((en-st)/step)+1);return Array.from({length:n},(_,i)=>{let t=st+i*step,px=100+Math.sin(t/step/7)*5;return [t,px,px+1,px-1,px+.1,100]});},sched:()=>{}});document.querySelector('#scIctBotBtn').click();}''')
   assert not page.locator('#scIctBotPanel').evaluate('e=>e.hidden')
   assert page.locator('#scAlfaBotBtn').count()==1
-  page.evaluate('''()=>{const f=document.querySelector('#ictFrom'),t=document.querySelector('#ictTo');f.value='2026-11-01';t.value='2026-11-03';document.querySelector('#ictList').value='fl:twenty';document.querySelector('#ictBacktest').click();}''')
+  page.evaluate('''()=>{const f=document.querySelector('#ictFrom'),t=document.querySelector('#ictTo');f.value='2026-11-01';t.value='2026-11-03';document.querySelector('#ictList').value='fl:twenty';const m=document.querySelector('#ictMode');m.value='fixed';m.dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('#ictBacktest').click();}''')
   page.wait_for_function('document.querySelector("#ictStatus").textContent.includes("20/20 parite")',timeout=30000)
   assert page.locator('#ictPairsBody tr').count()==20
   assert page.locator('#ictTradesBody').count()==1
   assert page.locator('#ictMonthsBody').count()==1
   print('PASS 20-pair ICT panel with deterministic data',width,flush=True)
+  # Exercise the independent eight-frame portfolio with contiguous 15-minute source data.
+  page.evaluate("""()=>{const m=document.querySelector('#ictMode');m.value='all8';m.dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('#ictList').value='fl:one';document.querySelector('#ictBacktest').click()}""")
+  page.wait_for_function('document.querySelector("#ictStatus").textContent.includes("1/1 parite")',timeout=90000)
+  assert 'ORTAK KASA' in page.locator('#ictSummary').inner_text()
+  assert page.locator('#ictPairsBody tr').count()==1
+  assert page.evaluate("window.__ictIntervals.has('15m')")
+  print('PASS eight-frame ICT portfolio with contiguous 15m source',width,flush=True)
   page.close()
  b.close()
 # One ICT runtime, manual and portfolio modes execute sequentially in the same panel.
