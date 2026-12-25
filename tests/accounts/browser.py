@@ -2263,12 +2263,20 @@ def radar_stop_and_clear_safety(browser):
     expect(mtf.locator("[data-czf-size]")).to_have_text("$0")
     mtf.locator(".radar-bot-backtest").click()
     expect(mtf.locator("[data-czf-status]")).to_contain_text("0× işlem büyüklüğünü sıfırlar")
+    # The historical fixture is only for the selected BTC 1h source; independent
+    # background/chart candles can now request other intervals without using this fixture.
+    from urllib.parse import urlsplit, parse_qs
+    fixture_requests=[]
+    def is_czf_history(url):
+        parts=urlsplit(url)
+        q=parse_qs(parts.query)
+        return parts.hostname in ("fapi.binance.com","www.binance.com") and parts.path=="/fapi/v1/klines" and q.get("symbol")==["BTCUSDT"] and q.get("interval")==["1h"]
     def czf_fixture(route):
-        from urllib.parse import urlsplit, parse_qs
         q=parse_qs(urlsplit(route.request.url).query)
         assert q["symbol"]==["BTCUSDT"] and q["interval"]==["1h"]
+        fixture_requests.append(q)
         route.fulfill(json=[0]*int(q["limit"][0]),headers={"access-control-allow-origin":"*"})
-    page.route(re.compile(r"https://(fapi|www)\.binance\.com/fapi/v1/klines\?"),czf_fixture)
+    page.route(is_czf_history,czf_fixture)
     page.evaluate("""() => {window.PusulaCzfMtf.backtest12=async (_rows,o)=>{
       if(o.rules.chart!==2||o.rules.upper!==8||o.size!==375||o.rules.startStop!==10||o.rules.partialPct!==75||o.rules.remainderStop!==5||o.rules.avwapStop!=='upper10')throw Error('Yanlış Backtest seçimi');
       return {n:1,wins:1,net:12.5,drawdown:3,worst:12.5,longestLoss:0,profitFactor:Infinity,
@@ -2278,6 +2286,7 @@ def radar_stop_and_clear_safety(browser):
     mtf.locator('[name="leverage"]').fill("3")
     mtf.locator(".radar-bot-backtest").click()
     expect(mtf.locator("[data-czf-metrics]")).to_contain_text("12,50 USDT")
+    assert fixture_requests, "Selected BTC 1h history must be requested for the CZF backtest"
     expect(mtf.locator("#czfMtfBacktestDetail")).not_to_be_visible()
     mtf.get_by_role("button",name="Backtest Detayı").click()
     expect(mtf.locator("[data-czf-trades] tr")).to_have_count(1)
