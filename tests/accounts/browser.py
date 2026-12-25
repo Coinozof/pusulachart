@@ -85,10 +85,11 @@ accountWorkspace.setLiveAdapter({""",1)
         assert html.count(marker)==1
         html=html.replace(marker,marker+"""window.__nativeAccount='native-resume-fixture';
         accountWorkspace.paperOwner=()=>window.__nativeAccount||null;
-        accountWorkspace.signedWorkspace=()=>!!window.__nativeAccount;
-        accountWorkspace.viewer=()=>!!window.__nativeAccount&&isPhoneUI();
+        accountWorkspace.signedWorkspace=()=>!!window.__nativeAccount&&window.__nativeWorkspaceReady!==false;
+        accountWorkspace.viewer=()=>accountWorkspace.signedWorkspace()&&isPhoneUI();
         window.nativeIntentTest={
           auth(id){window.__nativeAccount=id;window.dispatchEvent(new Event('pusula-paper-account-ready'));},
+          workspace(ready){window.__nativeWorkspaceReady=ready;window.dispatchEvent(new Event('pusula-paper-account-ready'));},
           snap(){const snap=r=>r?{id:r.id,createdAt:r.createdAt,entryAfter:r.entryAfter||null,draining:!!r.botDraining,
              account:r.accountId,settings:r.mobileSettings||r.botSetupStrategy,strategy:r.avwap3xCfg||null}:null;
             return {avwap:snap(mobileAvwap),czf:snap(mobileCzf),owner:phoneKey()};},
@@ -2209,8 +2210,9 @@ def native_mobile_runs_resume(browser, devices):
     context.add_init_script("Object.defineProperty(document,'hidden',{configurable:true,get:()=>window.__nativeHidden===true})")
     fresh=[False]
     headers={'access-control-allow-origin':'*'}
-    def prepare():
+    def prepare(workspace_ready=True):
         page=context.new_page();page.set_default_timeout(15000)
+        if not workspace_ready:page.add_init_script("window.__nativeWorkspaceReady=false")
         page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
         page.route_web_socket('**/*',lambda ws:None)
         instrument_chart(page,native_intent_fixture=True)
@@ -2276,7 +2278,17 @@ def native_mobile_runs_resume(browser, devices):
     assert phone.evaluate('nativeIntentTest.stored()')==['active','draining']
     phone.close()
     fresh[0]=True
-    phone=prepare();phone.goto(URL)
+    phone=prepare(workspace_ready=False);phone.goto(URL)
+    phone.wait_for_function("typeof nativeIntentTest!=='undefined' && accountWorkspace.paperOwner()==='native-resume-fixture'")
+    # A remembered identity is not a loaded account workspace. Neither native
+    # run may read the old intent or manage local/stale journal rows yet.
+    assert not phone.evaluate('accountWorkspace.signedWorkspace()')
+    assert not phone.evaluate('nativeIntentTest.pick()')
+    assert phone.evaluate('nativeIntentTest.stored()')==[None,None]
+    assert phone.evaluate('nativeIntentTest.snap().avwap===null && nativeIntentTest.snap().czf===null')
+    assert phone.evaluate("""()=>Object.keys(localStorage).filter(k=>k.startsWith('pusula.native.mobile.run.v1:')).map(k=>JSON.parse(localStorage.getItem(k)).phase).sort()""")==['active','draining']
+    assert phone.evaluate("""()=>workspaceTest.state.journal.filter(r=>r.id.startsWith('resume-')).every(r=>r.status==='open')""")
+    phone.evaluate("nativeIntentTest.workspace(true)")
     phone.wait_for_function('nativeIntentTest.pick()')
     phone.wait_for_function('nativeIntentTest.snap().avwap?.entryAfter && nativeIntentTest.snap().czf?.draining',timeout=30000)
     resumed=phone.evaluate('nativeIntentTest.snap()')

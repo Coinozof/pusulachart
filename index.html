@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612251532">
+<meta name="pusula-release" content="202612251542">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -39858,7 +39858,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   const avwapSetupTf=mode=>window.PusulaCzfMtf.standardTime(mode)?(mode==='all'?'':window.PusulaCzfMtf.selectedTimes(mode)[0][1]):PusulaAvwap3xSim.frameKey;
   const avwap3xgConfig = raw => ({...PusulaAvwap3xSim.settings(raw),...PusulaAvwapUniverse.config(raw),exchange:'bnf',listId:String(raw?.listId||''),frames:window.PusulaCzfMtf.standardTime(raw?.frames)||['all8','multi','single'].includes(raw?.frames)?raw.frames:raw?.frames==null?'all':'single'});
   const isPhoneUI=()=>Boolean(accountWorkspace.mobileSession?.enabled());
-  const isAvwapPhone=()=>accountWorkspace.viewer();
+  const isAvwapPhone=()=>isPhoneUI();
   let mobileAvwap=null, mobileStarting=false, mobileStopPending=false, mobileUnlock=null, mobileKey=null;
   const avwapRecovery=PusulaAvwap3xSim.createRecoveryWatch();
   let avwapConnectionEpoch=0;
@@ -39916,11 +39916,12 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   }
   // A phone's explicitly started paper run is private to that authenticated account and device.
   // It is not a workspace setting or an inferred continuation of an old journal.
-  const nativePhoneAccount=()=>typeof accountWorkspace.paperOwner==='function' ? (accountWorkspace.paperOwner()||'') : (accountWorkspace.signedWorkspace?.() ? accountProfile?.id||'' : '');
+  const nativePhoneAccount=()=>accountWorkspace.signedWorkspace?.() ? (typeof accountWorkspace.paperOwner==='function' ? accountWorkspace.paperOwner()||'' : accountProfile?.id||'') : '';
   const nativePhoneReady=()=>isPhoneUI()&&!!nativePhoneAccount()&&!!navigator.locks;
   const nativePhoneOnline=()=>nativePhoneReady()&&!document.hidden&&navigator.onLine!==false;
   const nativeIntentKey=(kind,account,owner)=>account&&owner?'pusula.native.mobile.run.v1:'+kind+':'+encodeURIComponent(account)+':'+owner:'';
   function readNativeIntent(kind,account=nativePhoneAccount(),owner=phoneKey()){
+    if(!account||account!==nativePhoneAccount())return null;
     try{
       const key=nativeIntentKey(kind,account,owner),x=key&&JSON.parse(localStorage.getItem(key)||'null');
       if(!x||x.v!==1||x.kind!==kind||x.account!==account||x.owner!==owner||!Number.isFinite(x.run?.createdAt)||x.run.accountId!==account||x.run.id!==(kind==='avwap'?'ral_avwap3xg_mobile_':'czfmtf_phone_')+owner||x.run.exchange!=='bnf')return null;
@@ -39938,6 +39939,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     }catch(_){return false;}
   }
   function clearNativeIntent(kind,account=nativePhoneAccount(),owner=phoneKey()){
+    if(!account||account!==nativePhoneAccount())return false;
     const key=nativeIntentKey(kind,account,owner);
     if(!key)return false;
     try{localStorage.removeItem(key);return true;}catch(_){return false;}
@@ -39951,7 +39953,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   const avwapRiskField=()=>isPhoneUI()?'avwap3xgMobileRisk':'avwap3xgRisk';
   const avwapRiskDraft=()=>state[avwapRiskField()] || state.avwap3xgRisk;
   const avwap3xgSettings = () => mobileAvwap?.mobileSettings || avwap3xgConfig(avwapRiskDraft());
-  window.pcMobileAvwapRows=()=>isAvwapPhone() ? state.journal.filter(ownedMobileRow) : [];
+  window.pcMobileAvwapRows=()=>isAvwapPhone()&&nativePhoneAccount() ? state.journal.filter(ownedMobileRow) : [];
   for(const [id,label] of scannerMarkets) {
     const option=new Option(id==='bnf' ? label : label+' · Test Et yalnız USDⓈ-M',id);
     option.disabled=id!=='bnf';
@@ -43018,7 +43020,7 @@ export default {
   const ownedMobileCzfRow=r=>r?.source==='ai_sim_mobile' && r.botTag===czfPhoneKey &&
     Boolean(phoneKey()) && r.mobileOwner===phoneKey();
   const mobileCzfOpen=()=>state.journal.filter(r=>ownedMobileCzfRow(r)&&r.status==='open'&&radarUsdMRow(r));
-  window.pcMobileCzfRows=()=>isPhoneUI()?state.journal.filter(ownedMobileCzfRow):[];
+  window.pcMobileCzfRows=()=>isPhoneUI()&&czfPhoneAccount()?state.journal.filter(ownedMobileCzfRow):[];
   const mobileCzfValid=al=>al===mobileCzf && al?.active && al.accountId===czfPhoneAccount() && czfPhoneOnline();
   const mobileCzfPrefsKey=()=>czfPhoneAccount()?'pusula.czfmtf.mobile.prefs.v1:'+czfPhoneAccount():'';
   function readMobileCzfPrefs(){

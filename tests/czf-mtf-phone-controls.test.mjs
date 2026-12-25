@@ -14,9 +14,9 @@ function harness(){
  const own={source:'ai_sim_mobile',botTag:key,status:'open',mobileOwner:owner,sym,side:'LONG',id:'own'};
  const other={...own,id:'other',mobileOwner:'other-phone'},desktop={...own,id:'desktop',source:'ai_sim'};
  const history={...own,id:'history',status:'closed'},state={journal:[own,other,desktop,history]};
- const saves=new Map([['pusula.avwap3xg.mobile-owner.v1',owner]]),notices=new Map(); let scans=0,ownsLock=false,quote=null,signed=true,approve=true,account='alice';
+ const saves=new Map([['pusula.avwap3xg.mobile-owner.v1',owner]]),notices=new Map(); let scans=0,ownsLock=false,quote=null,signed=true,workspace=true,approve=true,account='alice';
  const s=vm.createContext({
-  accountWorkspace:{signedWorkspace:()=>signed,paperOwner:()=>signed?account:null}, accountProfile:{id:'alice'},window:{},mobileKey:null,
+  accountWorkspace:{signedWorkspace:()=>signed&&workspace,paperOwner:()=>signed?account:null}, accountProfile:{id:'alice'},window:{},mobileKey:null,
   navigator:{onLine:true,locks:{request:async(_,opts,fn)=>{
    assert.equal(opts.ifAvailable,true);
    if(ownsLock)return fn(null);ownsLock=true;
@@ -36,7 +36,7 @@ function harness(){
  const api=vm.runInContext(nativeHelpers+'\n'+src+'\n({startMobileCzf,stopMobileCzf,clearMobileCzf,tickMobileCzf,releaseMobileCzf,resumeMobileCzf,get:()=>mobileCzf,ownedMobileCzfRow,saveMobileCzfPrefs,readNativeIntent})',s);
  const row={querySelector:()=>({reportValidity:()=>true})};
  return {s,api,row,own,other,desktop,history,state,saves,scans:()=>scans,quote:q=>{quote=q;},sign:b=>{signed=b;},
-  approve:b=>{approve=b;},account:id=>{account=id;},locked:()=>ownsLock,block:()=>{ownsLock=true;},unblock:()=>{ownsLock=false;},intent:()=>api.readNativeIntent('czf')};
+  approve:b=>{approve=b;},account:id=>{account=id;},workspace:ready=>{workspace=ready;},locked:()=>ownsLock,block:()=>{ownsLock=true;},unblock:()=>{ownsLock=false;},intent:()=>api.readNativeIntent('czf')};
 }
 test('phone start uses a single local lock and durably remembers its exact setup; stop drains and can resume after foreground release',async()=>{
  const t=harness();t.api.startMobileCzf(t.row);t.api.startMobileCzf(t.row);
@@ -90,4 +90,20 @@ test('explicit Stop on a suspended run acquires the real same-device lock and pe
  assert.equal(t.api.get().botDraining,true);assert.equal(t.api.get().id,initial.run.id);
  t.quote({venue:'usd-m',bid:98,ask:99});await t.api.clearMobileCzf(t.row);
  assert.equal(t.intent(),null);assert.equal(t.own.status,'closed');assert.equal(t.other.status,'open');assert.equal(t.desktop.status,'open');
+});
+
+test('verified account without loaded cloud workspace never starts or reads native intent; exact saved run resumes only after activation',async()=>{
+ const t=harness();t.workspace(false);
+ assert.equal(t.s.accountWorkspace.paperOwner(),'alice');assert.equal(t.s.accountWorkspace.signedWorkspace(),false);
+ t.api.startMobileCzf(t.row);assert.equal(t.api.get(),null);assert.equal(t.scans(),0);assert.equal(t.intent(),null);
+ t.workspace(true);t.api.startMobileCzf(t.row);const initial=t.intent();
+ assert.ok(initial&&initial.phase==='active');assert.equal(t.scans(),1);
+ t.api.releaseMobileCzf();await new Promise(resolve=>setImmediate(resolve));
+ const saved=[...t.saves.entries()].find(([k])=>k.startsWith('pusula.native.mobile.run.v1:czf:'));
+ t.workspace(false);assert.equal(t.s.accountWorkspace.paperOwner(),'alice');assert.equal(t.intent(),null);
+ t.api.tickMobileCzf();t.api.stopMobileCzf();assert.equal(t.scans(),1);assert.equal(t.api.get(),null);assert.equal(t.saves.get(saved[0]),saved[1]);
+ assert.equal(t.api.readNativeIntent('czf','alice',initial.owner),null);
+ t.workspace(true);t.api.resumeMobileCzf();assert.equal(t.api.get().id,initial.run.id);
+ assert.equal(t.api.get().createdAt,initial.run.createdAt);assert.ok(t.api.get().entryAfter>=initial.run.createdAt);
+ assert.equal(t.scans(),2);assert.equal(t.own.status,'open');assert.equal(t.desktop.status,'open');
 });
