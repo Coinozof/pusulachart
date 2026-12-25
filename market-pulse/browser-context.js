@@ -9,7 +9,9 @@ function status(row,key,at){if(!row||!finite(row.eventAt)||!finite(row.available
 const fapi='https://fapi.binance.com';
 function create({get,post,now=Date.now}){
  const global={},pairs=new Map();let gp=null,globalAt=0,globalWait=5*MIN,mp=null,macroAt=0,macroWait=15*MIN;const last=new Map(),pairWait=new Map(),inflight=new Map();const RETRY=8000;
- const run=(url,body)=>Promise.resolve().then(()=>body?post(url,body):get(url)).then(value=>({value,at:now(),ok:value!==null&&value!==undefined})).catch(()=>({value:null,at:now(),ok:false}));
+ const health=new Map();
+ function track(url,result){const u=new URL(url),pair=u.searchParams.get('symbol')||'',key=u.hostname+u.pathname+'|'+pair;if(!health.has(key)&&health.size>=144)health.delete(health.keys().next().value);const old=health.get(key)||{};health.set(key,{source:u.hostname,path:u.pathname,pair,attemptAt:result.at,lastSuccess:result.ok?result.at:old.lastSuccess??null,lastFailure:result.ok?old.lastFailure??null:result.at,status:result.ok?'RECEIVED':'FAILED'});return result;}
+ const run=(url,body)=>Promise.resolve().then(()=>body?post(url,body):get(url)).then(value=>({value,at:now(),ok:value!==null&&value!==undefined})).catch(()=>({value:null,at:now(),ok:false})).then(result=>track(url,result));
  function set(dst,key,value,source,event,at){const x=observation(value,source,event,at,key);if(x)dst[key]=x;}
  async function globalRefresh(){
  if(gp)return gp;if(globalAt&&now()-globalAt<globalWait)return;
@@ -41,7 +43,7 @@ function create({get,post,now=Date.now}){
  const rows=Array.isArray(oi.value)?oi.value.filter(x=>x.symbol===symbol&&Number(x.timestamp)<=oi.at).sort((a,b)=>Number(a.timestamp)-Number(b.timestamp)):[];const b=rows.at(-1),a=rows.find(x=>Number(x.timestamp)===Number(b?.timestamp)-24*H);const av=numeric(a?.sumOpenInterest),bv=numeric(b?.sumOpenInterest);if(av>0&&bv>0)set(p,'openInterestChange',bv/av-1,'BINANCE_USDM',b.timestamp,oi.at);
  pairWait.set(symbol,[fr,ints,hyper,accounts,top,taker,oi].every(x=>x.ok)?MIN:RETRY);last.set(symbol,now());})().finally(()=>inflight.delete(symbol));inflight.set(symbol,promise);return promise;
  }
- function view(symbol){const p=pairs.get(symbol)||{},at=now(),out={};for(const k of Object.keys(defs))out[k]=status(global[k]||p[k],k,at);return {at,symbol,metrics:out};}
+ function view(symbol){const p=pairs.get(symbol)||{},at=now(),out={};for(const k of Object.keys(defs))out[k]=status(global[k]||p[k],k,at);return {at,symbol,metrics:out,health:[...health.values()].filter(x=>!x.pair||x.pair===symbol).map(x=>({...x}))};}
  async function refresh(symbol){await Promise.all([globalRefresh(),pairRefresh(symbol)]);return view(symbol);}
  return {view,refresh,refreshMacro};
 }
