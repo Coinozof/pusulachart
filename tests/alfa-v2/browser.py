@@ -11,7 +11,8 @@ with sync_playwright() as p:
   page.locator('#scAlfaBotBtn').click()
   expect(page.locator('#alfaPa2Root')).to_be_visible()
   page.locator('#scAlfaStartBtn').click();expect(page.locator('#alfaPa2Status')).to_contain_text('Eski motorun');expect(page.locator('#alfaPa2Start')).to_be_enabled();expect(page.locator('#alfaPa2Stop')).to_be_disabled()
-  page.evaluate("""()=>{const old=window.__pcIctHost;window.__paRequests=[];window.__paClock=Date.UTC(2024,5,1,12,0);Date.now=()=>window.__paClock;window.__pcIctHost=()=>({...old(),curSym:{s:'BTCUSDT.P'},request:async(route,p)=>{window.__paRequests.push(route);if(route==='/klines'){const M=900000,a=[];for(let t=p.startTime;t<=p.endTime&&a.length<p.limit;t+=M){const q=100+Math.sin(t/M/17)*10;a.push([t,q,q+2,q-2,q+.1,100,t+M-1,10000,10,50,5500,0]);}return a;}if(route==='/ticker/bookTicker')return[{symbol:'BTCUSDT',bidPrice:'100',askPrice:'100.1',time:window.__paClock}];if(route==='/fundingRate')return[];throw Error('Unexpected '+route);}});}""")
+  page.evaluate("""()=>{const old=window.__pcIctHost;window.__paRequests=[];window.__paClock=Date.UTC(2024,5,1,12,0);Date.now=()=>window.__paClock;window.__pcIctHost=()=>({...old(),curSym:{s:'BTCUSDT.P'},favLists:[{id:'my-fav',name:'KRİPTO TEST',pairs:[{sym:'BTCUSDT.P'},'ETHUSDT.P','AAPL']}],favs:['SOLUSDT.P'],request:async(route,p)=>{window.__paRequests.push(route);if(route==='/klines'){const M=900000,a=[];for(let t=p.startTime;t<=p.endTime&&a.length<p.limit;t+=M){const q=100+Math.sin(t/M/17)*10;a.push([t,q,q+2,q-2,q+.1,100,t+M-1,10000,10,50,5500,0]);}return a;}if(route==='/ticker/bookTicker')return[{symbol:'BTCUSDT',bidPrice:'100',askPrice:'100.1',time:window.__paClock}];if(route==='/fundingRate')return[];throw Error('Unexpected '+route);}});}""")
+  page.locator('#alfaPa2List').focus();expect(page.locator('#alfaPa2List option[value="fl:my-fav"]')).to_have_text('KRİPTO TEST (2 USD-M parite)');expect(page.locator('#alfaPa2List option[value="all_favs"]')).to_have_count(1);page.locator('#alfaPa2List').select_option('fl:my-fav')
   page.locator('#alfaPa2Frame').select_option('multi');page.locator('#alfaPa2Variant').select_option('trigger');page.locator('#alfaPa2Cash').fill('1500')
   assert page.evaluate('window.__paRequests.length')==0
   page.locator('#alfaPa2Start').click();expect(page.locator('#alfaPa2Badge')).to_have_text('Açık');expect(page.locator('#alfaPa2Cash')).to_be_disabled()
@@ -19,6 +20,8 @@ with sync_playwright() as p:
   assert page.evaluate('window.__paRequests.length>0&&window.__paRequests.every(x=>["/klines","/ticker/bookTicker","/fundingRate"].includes(x))')
   page.locator('#alfaPa2Stop').click();expect(page.locator('#alfaPa2Badge')).to_have_text('Kapalı')
   assert page.evaluate('JSON.parse(localStorage.getItem("pusula_alfa_pa2_paper_v1")).state.cfg.initial')==1500
+  assert page.evaluate('JSON.parse(localStorage.getItem("pusula_alfa_pa2_paper_v1")).settings.symbols')==["BTCUSDT","ETHUSDT"]
+  assert page.evaluate('JSON.parse(localStorage.getItem("pusula_alfa_pa2_paper_v1")).settings.scope')=="fl:my-fav"
   page.locator('#alfaPa2New').click();expect(page.locator('#alfaPa2Cash')).to_be_enabled()
   print('PASS Alpha PA v2 explicit paper controls and actual worker',w,flush=True)
   page.close()
