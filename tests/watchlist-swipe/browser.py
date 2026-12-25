@@ -67,6 +67,13 @@ with sync_playwright() as p:
  assert list_state()==before and page.evaluate('__swipeFixture.current()')==current
  if ENGINE=='chromium':assert scroll.evaluate('e=>e.scrollTop')>0
  # The explicit trash tap deletes only ETH from the selected A list.
+ swipe(eth,-82,0);opened(eth)
+ # An unrelated delayed scroll/scroll-into-view from WebKit must not dismiss
+ # the freshly revealed action; a real vertical touch gesture must dismiss it.
+ scroll.evaluate("""async e=>{e.scrollTop=Math.max(0,e.scrollTop-5);e.dispatchEvent(new Event('scroll'));await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));}""")
+ opened(eth)
+ swipe(eth,0,-48);closed(eth)
+ assert list_state()==before and page.evaluate('__swipeFixture.current()')==current
  swipe(eth,-82,0);opened(eth);eth.locator('[data-mhremove]').tap()
  expect(eth).to_have_count(0)
  after=list_state();assert 'ETHUSDT.P' not in after[0]['pairs'] and after[1]==before[1]
