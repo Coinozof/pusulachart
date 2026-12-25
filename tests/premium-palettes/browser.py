@@ -4,11 +4,13 @@ from playwright.sync_api import sync_playwright,expect
 URL=os.getenv('PUSULA_TEST_URL','http://127.0.0.1:8789/')
 with sync_playwright() as p:
  b=p.chromium.launch(executable_path=os.getenv('CHROMIUM') or None,args=['--no-sandbox'])
- for w in (1366,390):
+ for w in (1366,390,320):
   page=b.new_page(viewport={'width':w,'height':850},is_mobile=w<768,has_touch=w<768,locale='tr-TR',service_workers='block')
   page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
   page.route_web_socket('**/*',lambda ws:None)
   page.goto(URL);page.evaluate("openChartSetModal('themes')")
+  page.get_by_role('button',name='Tam Şeffaf',exact=True).click()
+  assert page.locator('#csScroller').evaluate('(e)=>e.scrollWidth<=e.clientWidth+1')
   group=page.locator('.premium-palette-group');expect(group).to_be_visible()
   expect(group.locator('.premium-palette-card')).to_have_count(10)
   for ident,color in [('midnight-blue','#111522'),('rosewood','#1d1015'),('sage-sand','#17251f'),('mocha-earth','#211b1a')]:
@@ -16,6 +18,7 @@ with sync_playwright() as p:
    expect(page.locator('html')).to_have_attribute('data-theme','palette-'+ident)
    assert page.locator('html').evaluate("e=>getComputedStyle(e).getPropertyValue('--chart').trim().toLowerCase()")==color
    expect(card).to_have_attribute('aria-pressed','true')
+   assert page.locator('#csScroller').evaluate('(e)=>e.scrollWidth<=e.clientWidth+1')
   inner=page.locator('[data-studio-color=inner]');inner.fill('#111522')
   # New chart choice assigns the other color inputs; manual override still works.
   assert page.locator('[data-studio-color=outer]').input_value()!='#382a28'
