@@ -68,7 +68,7 @@ function mount(key,label,short){
   const a=document.createElement('div');a.className='bot-chart-actions';card.append(a);
   if(alarmMode){proxyAction(a,key==='alfa'?q('#scAlfaSaveCfgBtn'):q('[data-czf-save-alerts]',root),'Kaydet');if(key==='alfa')proxyAction(a,q('#scAlfaTestAlarmBtn'),'Test Alarmı');}
   else if(isResearch){for(const [id,t] of [[key+(key==='senior'?'Start':'Forward'),'▶ Test Et · Başlat/Devam'],[key+'Stop','⏹ Durdur'],[key+'Run','Backtest'],[key+'New','Yeni sanal oturum']])proxyAction(a,q('#'+id),t);}
-  else if(key==='alfa'){for(const [id,t] of [['scAlfaSaveCfgBtn','Kaydet'],['scAlfaStartBtn','Test Et'],['scAlfaStopBtn','Durdur']])proxyAction(a,q('#'+id),t);}
+  else if(key==='alfa'){for(const [id,t] of [['scAlfaSaveCfgBtn','Kaydet'],['scAlfaStartBtn','Test Et'],['scAlfaStopBtn','Eski oturumu durdur'],['alfaPa2Start','V2 Test Et · Başlat/Devam'],['alfaPa2Stop','V2 Durdur']])proxyAction(a,q('#'+id),t);}
   else{for(const [sel,t] of [['.radar-bot-save','Kaydet'],['.radar-bot-kur','Botu Kur'],['.radar-bot-stop','Botu Durdur']])proxyAction(a,q(sel,root),t);}
   if(!f.childElementCount){const n=document.createElement('small');n.textContent='Bu cihazda düzenlenebilir ayar yok.';card.append(n)}
   card.hidden=false;
@@ -79,8 +79,8 @@ function mount(key,label,short){
 }
 function norm(s){return String(s||'').toUpperCase().replace(/^BINANCE:/,'').replace(/\.P$/,'')}
 function stamp(v){return typeof v==='number'?v:Date.parse(v)}
-const trade=(p,key,bt)=>({sym:norm(p.sym||p.symbol||p.pair),t:stamp(p.entryAt??p.entryTime??p.at),entry:Number(p.entryPrice??p.entry??p.price),side:p.side===1||String(p.side).toUpperCase()==='LONG'?1:p.side===-1||String(p.side).toUpperCase()==='SHORT'?-1:0,exit:stamp(p.exitAt??p.exitTime??p.t),stop:Number(p.stop??p.sl),target:Number(p.target??p.tp),key,bt});
-const researchResults=new Map(),researchPending=new Map(),seenForward=new Map();
+const trade=(p,key,bt)=>({sym:norm(p.sym||p.symbol||p.pair),t:stamp(p.entryAt??p.entryTs??p.entryTime??p.at),entry:Number(p.entryPrice??p.entry??p.price),side:p.side===1||String(p.side).toUpperCase()==='LONG'?1:p.side===-1||String(p.side).toUpperCase()==='SHORT'?-1:0,exit:stamp(p.exitAt??p.exitTs??p.exitTime??p.t),stop:Number(p.stop??p.sl),target:Number(p.target??p.tp),key,bt});
+const researchResults=new Map(),researchPending=new Map(),seenForward=new Map();let alfaV2Rows=[];window.__pcAlfaV2ChartResult=rows=>{alfaV2Rows=Array.isArray(rows)?rows:[];redraw()};
 window.__pcResearchBotResult=(key,result,backtest)=>{if(!researchKeys.has(key))return;
  const list=result?[...(result.ledger||[]),...(result.openPositions||[])].map(r=>trade(r,key,!!backtest)):[];researchResults.set(key,list);researchPending.set(key,!backtest&&result?result.pendingOrders||[]:[]);
  if(!backtest&&result){const seen=seenForward.get(key),now=new Set(list.filter(p=>p.side&&Number.isFinite(p.t)).map(p=>p.sym+'|'+p.side+'|'+p.t));if(seen&&prefs[key]?.alarm){for(const p of list){const id=p.sym+'|'+p.side+'|'+p.t;if(!now.has(id)||seen.has(id)||Date.now()-p.t>3600000)continue;seen.add(id);try{window.__pcIctHost?.()?.toast?.(research.find(x=>x[0]===key)[1]+' · '+p.sym+' '+(p.side===1?'LONG':'SHORT')+' (sanal)');window.__pcIctHost?.()?.soundBot?.();}catch{}}}seenForward.set(key,now);}else if(!result)seenForward.delete(key);redraw();
@@ -91,9 +91,10 @@ window.__pcPaintOtherBots=(ctx,e)=>{
  const sym=norm(e.curSym.s),span=Number(e.curTf?.ms)||(bars.length>1?bars.at(-1).t-bars.at(-2).t:3600000),find=t=>{let a=0,b=bars.length;while(a<b){const m=(a+b)>>1;if(bars[m].t<=t)a=m+1;else b=m}return a-1};
  const rows=window.__pcChartBotTrades?.()||[];
  ctx.save();ctx.beginPath();ctx.rect(0,0,pw,mainH);ctx.clip();ctx.font='bold 10px sans-serif';ctx.textAlign='left';ctx.textBaseline='middle';
- for(const [key,label]of [['avwap','3XG'],['czf','CZF'],...research.map(([k,l,short])=>[k,short])]){
-  const pref=controls.get(key)?.setup;if(!pref?.attached||!pref.visible)continue;
-  const list=[...rows.filter(r=>r.key===key).map(r=>trade(r,key,false)),...(results.get(key)||[]),...(researchResults.get(key)||[])];
+ for(const [key,label]of [['avwap','3XG'],['czf','CZF'],['alfa-v2','ALFA2'],...research.map(([k,l,short])=>[k,short])]){
+  const pref=controls.get(key==='alfa-v2'?'alfa':key)?.setup;if(!pref?.attached||!pref.visible)continue;
+  const list=[...rows.filter(r=>r.key===key).map(r=>trade(r,key,false)),...(results.get(key)||[]),...(researchResults.get(key)||[]),...(key==='alfa-v2'?alfaV2Rows.map(p=>trade(p,key,false)):[])];
+  if(key==='alfa-v2')for(const p of alfaV2Rows.filter(x=>x.status==='OPEN'&&norm(x.sym)===sym)){for(const [v,name,col]of [[p.entry,'Giriş','#2563eb'],[p.sl,p.beActive?'BE':'SL','#ef4444'],[p.tp1,'TP1','#16a34a'],[p.tp2,'TP2','#16a34a']]){if(!Number.isFinite(v))continue;const yy=y(v);if(yy<0||yy>mainH)continue;ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=1;ctx.setLineDash?.([3,3]);ctx.beginPath();ctx.moveTo(Math.max(0,pw-150),yy);ctx.lineTo(pw,yy);ctx.stroke?.();ctx.fillText('ALFA2 '+name+' '+v.toLocaleString('tr-TR',{maximumFractionDigits:8}),Math.max(0,pw-150),yy-7);}ctx.setLineDash?.([]);}
   for(const p of researchPending.get(key)||[]){if(norm(p.symbol||p.sym)!==sym||!Number.isFinite(p.limit)||!Number.isFinite(p.stop)||!Number.isFinite(p.target))continue;const c=p.side===1?'#2563eb':'#ea580c';ctx.strokeStyle=c;ctx.fillStyle=c;ctx.lineWidth=1;ctx.setLineDash?.([4,4]);for(const [value,kind] of [[p.limit,'Bekleyen'],[p.stop,'SL'],[p.target,'TP']]){const yy=y(value);if(yy<0||yy>mainH)continue;ctx.beginPath();ctx.moveTo(Math.max(0,pw-145),yy);ctx.lineTo(pw,yy);ctx.stroke?.();ctx.fillText(label+' '+kind+(kind==='Bekleyen'&&Number.isFinite(p.score)?' '+p.score.toFixed(0):''),Math.max(0,pw-145),yy-7);}ctx.setLineDash?.([]);}
   for(const p of list){if(p.sym!==sym||!p.side||!Number.isFinite(p.t)||!(p.entry>0)||p.t<bars[0].t||p.t>=bars.at(-1).t+span)continue;const i=find(p.t);if(i<i0||i>i1)continue;const x=xOf(i),yy=y(p.entry),bar=bars[i],long=p.side===1,col=long?'#2563eb':'#ea580c',py=long?Math.min(mainH-10,y(bar.l)+10):Math.max(10,y(bar.h)-10);ctx.fillStyle=col;
    const tri=(a,b,c)=>{ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.lineTo(...c);ctx.closePath();ctx.fill()};
