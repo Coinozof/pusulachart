@@ -13,7 +13,7 @@ with sync_playwright() as p:
   page.locator('#starSettings').click();expect(page.locator('#starBody')).to_be_visible();assert page.evaluate('window.__starRequests.length')==0
   page.locator('#starFrom').fill('2024-06-01');page.locator('#starTo').fill('2024-06-02');page.locator('#starRun').click();expect(page.locator('#starResult table')).to_be_visible(timeout=30000);expect(page.locator('#starResult tr').first).to_be_visible();expect(page.locator('#starExport')).to_be_enabled();assert page.evaluate('window.__starRequests.every(x=>["/klines","/fundingRate"].includes(x))')
   page.evaluate("Date.now=()=>Date.UTC(2024,5,1,12,1);window.__starRequests=[]")
-  page.locator('#starForward').click();expect(page.locator('#starBadge')).to_have_text('Test Et');assert page.evaluate('window.__starRequests.length')==0
-  page.locator('#starStop').click();expect(page.locator('#starForward')).to_have_text('Test Et · Devam');page.locator('#starForward').click();expect(page.locator('#starBadge')).to_have_text('Test Et');page.locator('#starStop').click();assert page.evaluate('window.__starRequests.length')==0
+  page.locator('#starForward').click();expect(page.locator('#starBadge')).to_have_text('Açık');assert page.evaluate('window.__starRequests.length')==0
+  page.locator('#starStop').click();expect(page.locator('#starForward')).to_have_text('Test Et · Devam');page.locator('#starForward').click();expect(page.locator('#starBadge')).to_have_text('Açık');page.locator('#starStop').click();assert page.evaluate('window.__starRequests.length')==0
   print('PASS separate STAR radar card, real worker, explicit forward pause',w,flush=True);page.close()
  b.close()
