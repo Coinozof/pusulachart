@@ -21,7 +21,7 @@ with sync_playwright() as p:
    summary=pg.locator(gear).locator('xpath=ancestor::*[contains(concat(" ",normalize-space(@class)," ")," radar-bot ")][1]')
    outside=card.evaluate("""e=>[...e.closest('.radar-bot').querySelectorAll('button,summary,select,input,p,small')].filter(n=>n.getClientRects().length&&!e.contains(n)&&!n.matches('.research-bot-settings,.pc-card-summary-tool')).map(n=>[n.id,n.textContent.trim()])""")
    assert not outside,(key,w,outside)
-   expect(summary.locator('.pc-card-summary-tool')).to_have_count(2)
+   expect(summary.locator('.pc-card-summary-tool')).to_have_count(5)
    assert summary.get_attribute('data-bot-palette'),(key,w)
    tones=card.locator('[data-bot-tone]').evaluate_all('els=>els.map(e=>e.dataset.botTone)');assert len(tones)==6 and len(set(tones))==6,(key,w,tones)
    assert summary.evaluate('e=>e.style.getPropertyValue("--bot-card-head")')==tones[1]
