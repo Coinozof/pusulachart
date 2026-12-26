@@ -3842,7 +3842,7 @@ def indicator_numeric_editing(browser, devices):
         page.evaluate("() => mtfTest.openIndicatorSettings('pine:'+mtfTest.state.lib.act.find(i=>i.id==='p_czf_liq_next').uid)")
         pivot=page.locator('#indPanelInputs input[aria-label="RBB pivot sağ/sol mum"]')
         opacity=page.locator('#indPanelInputs input[aria-label="RBB LONG dolgu opaklığı (%)"]')
-        edit(pivot,"6","10")
+        edit(pivot,"5","10")
         edit(opacity,"30","15")
         page.locator('.indicator-confirm').click()
         closed()
