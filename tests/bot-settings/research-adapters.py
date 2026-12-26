@@ -1,0 +1,43 @@
+"""Actual Radar new-card opt-in, using only a synthetic exchange host/clock."""
+import os
+from playwright.sync_api import sync_playwright,expect
+URL=os.environ.get('PUSULA_TEST_URL','http://127.0.0.1:8796/')
+keys=['sniper','star','bakome','darula','apex','fractal']
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path=os.getenv('CHROMIUM') or None,args=['--no-sandbox'])
+    for w in (1366,390,320):
+        pg=b.new_page(viewport={'width':w,'height':880},has_touch=w<768,is_mobile=w<768,locale='tr-TR',service_workers='block')
+        pg.route('**/*',lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort());pg.route_web_socket('**/*',lambda ws:None)
+        pg.add_init_script('Date.now=()=>Date.UTC(2026,5,1,12,1,1)')
+        pg.goto(URL+'?botCardV3=preview')
+        pg.wait_for_function("['sniper','star','bakome','darula','apex','fractal'].every(k=>document.querySelector('[data-unified-bot='+k+']'))")
+        pg.evaluate("""()=>{const old=window.__pcIctHost;window.__pcIctHost=()=>({...old(),curSym:{s:'BTCUSDT.P'},syms:[{s:'BTCUSDT.P',ex:'bnf'},{s:'ETHUSDT.P',ex:'bnf'}],favLists:[{id:'runtime-list',name:'Zaman test listesi',pairs:['BTCUSDT.P','ETHUSDT.P']}],request:async()=>{throw Error('No call before next close');}});}""")
+        pg.locator('#pcMobRadarBtn' if w<768 else '#workspaceRail [data-dock=scan]').click()
+        for k in keys:
+            pg.locator('#'+k+'Settings').click()
+            card=pg.locator('[data-unified-bot="'+k+'"]')
+            expect(card).to_be_visible()
+            pg.wait_for_function("k=>[...document.querySelector('[data-unified-bot='+k+'] [data-field=scope]').options].some(o=>o.value==='pair:BTCUSDT')",arg=k)
+            assert card.locator('[data-field=frame] option').evaluate_all("els=>els.map(x=>x.value)")==['all','15m','30m','1h','2h','4h','6h','12h','1d']
+            card.locator('[data-field=scope]').select_option('pair:BTCUSDT')
+            card.locator('[data-field=frame]').select_option('12h')
+            card.locator('[data-field=leverage]').select_option('2')
+            card.locator('[data-field=allocation]').select_option('fixed')
+            card.locator('[data-field=amount]').fill('50');card.locator('[data-field=amount]').press('Tab')
+            card.locator('[data-field=stopPct]').select_option('2')
+            expect(card.locator('[data-field=size]')).to_have_text('100 $')
+            card.locator('[data-field=target]').select_option('r:2')
+            assert card.evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+            card.get_by_role('button',name='BOTU BAŞLAT').click()
+            expect(card.get_by_role('button',name='BOTU DURDUR')).to_be_enabled()
+            record=pg.evaluate("k=>JSON.parse(sessionStorage.getItem('pc-paper-runtime-v1:'+k))?.value?.settings",k)
+            assert record and record['symbols']==['BTCUSDT'] and (record.get('mode') or record.get('hours') or record.get('frame'))=='card:12h',record
+            assert record['config']['cardPolicy']['amount']==50 and record['config']['cardPolicy']['target']=='r:2',record
+            card.get_by_role('button',name='BOTU DURDUR').click()
+            expect(card.get_by_role('button',name='BOTU DURDUR')).to_be_disabled()
+            assert pg.evaluate("k=>JSON.parse(sessionStorage.getItem('pc-paper-runtime-v1:'+k)).value.settings",k)==record
+            assert card.locator('[data-field=scope]').is_disabled()
+            pg.locator('#'+k+'Settings').click()
+        print('Actual six Radar adapters:',w,'PASS',flush=True)
+        pg.close()
+    b.close()

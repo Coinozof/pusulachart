@@ -37,7 +37,7 @@ jobs:
       - name: Bot gerçek kurulum ayrımı
         run: node --test tests/bot-setup-view/select.test.cjs
       - name: Uygulama birim testleri
-        run: node --test tests/*.test.mjs tests/us-stock-summary.test.cjs tests/timeframes.test.cjs tests/standard-bots/standalone.cjs tests/scope-journal.test.cjs tests/fractal.test.cjs tests/alfa-v2/pa-context.test.cjs market-pulse/test-engine.js market-pulse/test-context.js market-pulse/test-financial-review.js
+        run: node --test tests/*.test.mjs tests/us-stock-summary.test.cjs tests/timeframes.test.cjs tests/standard-bots/standalone.cjs tests/scope-journal.test.cjs tests/fractal.test.cjs tests/alfa-v2/pa-context.test.cjs tests/bot-settings-*.test.cjs market-pulse/test-engine.js market-pulse/test-context.js market-pulse/test-financial-review.js
       - name: Yerel masaüstü ve telefon tarayıcı testi
         run: |
           python3 -m venv /tmp/pusula-python
@@ -133,3 +133,32 @@ jobs:
           PUSULA_TEST_BROWSER=webkit PUSULA_TEST_URL=http://127.0.0.1:8789/ python tests/market-cap-once/browser.py
           PUSULA_TEST_BROWSER=webkit PUSULA_TEST_URL=http://127.0.0.1:8789/ python tests/mobile-watchlist-parity/browser.py
           PUSULA_TEST_BROWSER=webkit PUSULA_TEST_URL=http://127.0.0.1:8789/ python tests/watchlist-swipe/browser.py
+          PUSULA_TEST_URL=http://127.0.0.1:8789/ python tests/bot-settings/browser.py
+          PUSULA_BROWSER_ENGINE=webkit PUSULA_TEST_URL=http://127.0.0.1:8789/ python tests/bot-settings/all-layout.py
+
+  unified-bot-cards:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: 12 gerçek bot kartı, sanal oturum ve Excel
+        run: |
+          python3 -m venv /tmp/pusula-card-python
+          source /tmp/pusula-card-python/bin/activate
+          python -m pip install 'playwright==1.58.0'
+          python -m playwright install --with-deps chromium
+          export CHROMIUM="$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')"
+          python -m http.server 8796 --bind 127.0.0.1 >/tmp/pusula-card-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in {1..20}; do
+            if curl --fail --silent http://127.0.0.1:8796/index.html >/dev/null; then break; fi
+            sleep 1
+          done
+          export PUSULA_TEST_URL=http://127.0.0.1:8796/
+          for test in research-adapters research-backtest-browser alfa-adapter alfa-backtest-browser senior-adapter senior-backtest-browser hybrid-adapter hybrid-backtest-browser ict-adapter ict-backtest-browser native-adapters native-backtest-browser; do
+            python "tests/bot-settings/$test.py"
+          done
+          PUSULA_BROWSER_ENGINE=chromium python tests/bot-settings/all-layout.py

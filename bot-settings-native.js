@@ -1,0 +1,43 @@
+/* Common risk/target contract for the two original native journal bots.
+   Live callers still require their existing real USD-M bid/ask and native
+   position/session guards. Historical executor uses only actual closed candles. */
+(function(root,make){const P=typeof module==='object'&&module.exports?require('./bot-settings-policy.js'):root.PusulaBotSettingsPolicy,S=typeof module==='object'&&module.exports?require('./bot-settings-structure.js'):root.PusulaBotSettingsStructure;const api=make(P,S);if(typeof module==='object'&&module.exports)module.exports=api;else root.PusulaNativeCard=api;})(globalThis,(P,S)=>{'use strict';
+const H=3600000,D=24*H;
+const frame=x=>({'15d':'15m','30d':'30m','1s':'1h','2s':'2h','4s':'4h','6s':'6h','12s':'12h','1G':'1d','1H':'1w'})[x]||x;
+function card(raw){if(raw==null)return null;const c=P.normalize(raw);if(c.cash===null||c.cash<=0||c.allocation!==null&&c.amount===null||c.allocation==='percent'&&c.available===null)throw Error('Kasa veya teminat bilgisi eksik.');return c;}
+function slots(c,rows,symbol,tf){return !c||P.slotGate(c,rows.filter(r=>r.status==='open').map(r=>({symbol:r.sym??r.symbol,frame:frame(r.tf)})),{symbol,frame:frame(tf)}).allowed;}
+function size(c,info,defaults){const lev=c?.leverage??defaults.leverage??1,margin=c?.allocation==='fixed'?c.amount:c?.allocation==='percent'?c.available*c.amount/100:defaults.margin;
+ const free=Math.min(info.free,c?.available==null?Infinity:Math.max(0,c.available-Math.max(0,info.cash-info.free)));
+ if(!(margin>0&&lev>=1&&margin<=free+1e-8))return null;return {x:lev,margin,notional:margin*lev,balance:info.cash};}
+function levels(c,entry,side,native,partial){if(!c)return {...native,partial};const stop=c.stopPct===null?native.stop:entry*(1-side*c.stopPct/100);if(stop!=null&&(!(stop>0)||side*(entry-stop)<=0))return null;
+ let target=native.target,exitRule=null;if(c.target?.startsWith('r:')){if(!(stop>0))return null;target=entry+side*Math.abs(entry-stop)*+c.target.slice(2);}else if(c.target?.startsWith('pct:'))target=entry*(1+side*+c.target.slice(4)/100);else if(c.target){target=null;exitRule=c.target;}
+ if(target!=null&&(!(target>0)||side*(target-entry)<=0))return null;
+ const tp=partial&&Number.isFinite(native.tp1)&&side*(native.tp1-entry)>0&&(!Number.isFinite(target)||side*(target-native.tp1)>0)?native.tp1:null;
+ return {stop,target,tp1:tp,partial:tp!==null,exitRule};}
+function afterTp(c,pos,ev){if(!c?.tp1Stop)return null;if(!Number.isFinite(pos.stop)){const v=({entry:pos.entry,'entry+1':pos.entry*(1+pos.side*.01),ltf:ev?.ltf,htf:ev?.htf})[c.tp1Stop];return Number.isFinite(v)&&v>0?v:null;}return P.postTpStop(c,1,{entry:pos.entry,side:pos.side,currentStop:pos.stop,ltf:ev?.ltf,htf:ev?.htf});}
+function budget(rows,c,since=0){let cash=c.cash,reserved=0;for(const r of rows){if(r.status==='closed'&&r.t>=since&&Number.isFinite(r.pnl))cash+=r.pnl;if(r.status==='open'){if(r.entryAt>=since&&Number.isFinite(r.realizedPartialPnl))cash+=r.realizedPartialPnl;reserved+=Number(r.cardMarginRemaining??r.avwap3xMarginRemaining??r.value)||0;}}return {cash:Math.max(0,cash),free:Math.max(0,cash-reserved)};}
+function marketGate(c,h,score,at){return !c||c.aiScore===null||(Number.isFinite(h.marketScoreAt)&&h.marketScoreAt<=at&&at-h.marketScoreAt<4*H&&P.scoreGate(c,{botScore:score,marketScore:h.marketScore}).allowed);}
+function replay({raw,events,seeds={},funding={},start,end,unit=300000,policy,defaults,nativePlan,nativeExit,fee,partialProtect=true}){
+ const c=card(policy),maps=new Map(Object.entries(raw).map(([s,a])=>[s,new Map(a.map(r=>[+r[0],r.map(Number)]))])),marks=new Map(),schedule=new Map(),positions=new Map(),ledger=[];
+ const structural=S.create(raw,seeds,unit),fund=new Map();let cash=c.cash,fees=0,fundingNet=0,peak=cash,dd=0,skips=0;
+ for(const [symbol,rs] of Object.entries(funding))for(const f of rs){const t=Math.floor(+f.fundingTime/unit)*unit;if(!Number.isFinite(+f.fundingRate)||!(+f.markPrice>0))continue;const a=fund.get(t)||[];a.push({symbol,time:+f.fundingTime,rate:+f.fundingRate,mark:+f.markPrice});fund.set(t,a);}
+ for(const e of events){if(!schedule.has(e.at))schedule.set(e.at,[]);schedule.get(e.at).push(e);}
+ const eq=()=>cash+[...positions.values()].reduce((a,p)=>a+p.side*p.qty*((marks.get(p.symbol)??p.entry)-p.entry),0),reserved=()=>[...positions.values()].reduce((a,p)=>a+p.marginRemaining,0),close=(p,price,at,reason,qty=p.qty)=>{const cost=qty*fee(p,price),gross=p.side*qty*(price-p.entry);cash+=gross-cost;fees+=cost;p.fees+=cost;p.realized+=gross-cost;p.qty-=qty;p.marginRemaining*=p.qty/(p.qty+qty);p.fills.push({kind:reason,at,price,qty,fee:cost});if(p.qty<=1e-10){positions.delete(p.symbol);ledger.push({...p,exitAt:at,exitPrice:price,reason,net:p.realized, timePrecision:'CANDLE'});}};
+ function stopped(p,px){return Number.isFinite(p.stop)&&p.side*(px-p.stop)<=0;}function targeted(p,px){return Number.isFinite(p.target)&&p.side*(px-p.target)>=0;}
+ for(let t=start;t<end;t+=unit){
+  for(const [symbol,p]of positions){const b=maps.get(symbol)?.get(t);if(!b)throw Error(symbol+' açık işlem mumu eksik.');marks.set(symbol,b[1]);for(const f of fund.get(t)||[]){if(f.symbol===symbol&&p.entryAt<f.time){const x=-p.side*p.qty*f.mark*f.rate;cash+=x;p.funding+=x;p.realized+=x;fundingNet+=x;}}}
+  const signals=schedule.get(t)||[];
+  for(const p of [...positions.values()]){const b=maps.get(p.symbol).get(t),o=b[1],e=signals.find(e=>e.symbol===p.symbol&&e.frame===p.frame);
+   if(stopped(p,o))close(p,o,t,'STOP_GAP');else if(targeted(p,o))close(p,o,t,'TARGET_GAP');else if(p.exitRule==='reverse'&&e?.side===-p.side)close(p,o,t,'REVERSE');else if(['ltf','htf'].includes(p.exitRule)&&structural.opposite(p.symbol,p.frame,p.exitRule,p.side,t))close(p,o,t,p.exitRule==='ltf'?'LTF_BREAK':'HTF_BREAK');else if(e&&nativeExit(p,e))close(p,o,t,'NATIVE_EXIT');
+  }
+  const ranked=signals.filter(e=>e.side&&e.entryAllowed!==false).map(e=>{const b=maps.get(e.symbol)?.get(t);return {...e,score:e.line>0&&b?100/(1+Math.abs(b[1]-e.line)/e.line/.0075):e.score};}).sort((a,b)=>(b.score??0)-(a.score??0)||b.frameMs-a.frameMs||a.symbol.localeCompare(b.symbol));
+  for(const e of ranked){if(positions.has(e.symbol)||positions.size>=Math.min(defaults.maxOpen,c.maxOpen??Infinity)||!slots(c,[...positions.values()].map(p=>({...p,status:'open',tf:p.frame})),e.symbol,e.frame)||!marketGate(c,e,e.score,t)){skips++;continue;}const b=maps.get(e.symbol)?.get(t);if(!b)continue;const entry=b[1],z=nativePlan(e,entry),plan=z&&levels(c,entry,e.side,z,z.partial);if(!plan){skips++;continue;}const sized=size(c,{cash:eq(),free:Math.max(0,eq()-reserved())},defaults);if(!sized){skips++;continue;}const qty=sized.notional/entry;positions.set(e.symbol,{...e,...plan,entry,entryAt:t,qty,initialQty:qty,marginRemaining:sized.margin,initialStop:plan.stop,realized:0,fees:0,funding:0,fills:[{kind:'ENTRY',at:t,price:entry,qty}],tp1Done:false,bestPrice:entry});marks.set(e.symbol,entry);}
+  for(const p of [...positions.values()]){const b=maps.get(p.symbol).get(t),worst=p.side===1?b[3]:b[2],best=p.side===1?b[2]:b[3];if(stopped(p,worst)){close(p,p.stop,t+unit,'STOP');continue;}if(targeted(p,best)&&!p.tp1Done&&!p.partial){close(p,p.target,t+unit,'TARGET');continue;}if(p.partial&&!p.tp1Done&&p.side*(best-p.tp1)>=0){close(p,p.tp1,t+unit,'TP1',p.qty*(p.partialFraction??defaults.partialFraction??.5));p.tp1Done=true;const evidence={ltf:structural.evidence(p.symbol,p.frame,'ltf',p.side,t+unit)?.level,htf:structural.evidence(p.symbol,p.frame,'htf',p.side,t+unit)?.level};const chosen=afterTp(c,p,evidence);if(Number.isFinite(chosen))p.stop=chosen;else if(Number.isFinite(p.nativeRemainingPct)&&p.nativeRemainingPct>0){const q=p.entry*(1-p.side*p.nativeRemainingPct/100);p.stop=Number.isFinite(p.stop)?(p.side===1?Math.max(p.stop,q):Math.min(p.stop,q)):q;}else if(partialProtect)p.stop=p.side===1?Math.max(p.stop??0,p.entry):Math.min(p.stop??Infinity,p.entry);if(stopped(p,worst)){close(p,p.stop,t+unit,'TP1_THEN_STOP');continue;}}
+   if(targeted(p,best))close(p,p.target,t+unit,'TARGET');else if(p.tp1Done&&partialProtect&&!c.tp1Stop&&p.nativeTrail){p.bestPrice=p.side===1?Math.max(p.bestPrice,b[4]):Math.min(p.bestPrice,b[4]);const st=p.bestPrice-p.side*p.entry*.015*1.1;p.stop=p.side===1?Math.max(p.stop,st):Math.min(p.stop,st);}
+  }
+  for(const p of positions.values())marks.set(p.symbol,maps.get(p.symbol).get(t)[4]);const e=eq();peak=Math.max(peak,e);dd=Math.max(dd,peak? (peak-e)/peak:0);
+ }
+ return {initial:c.cash,final:eq(),net:eq()-c.cash,closed:ledger.length,open:positions.size,ledger,openPositions:[...positions.values()],fees,funding:fundingNet,dd,skips,precision:'CANDLE',paperOnly:true};
+}
+return {frame,card,slots,size,levels,afterTp,budget,marketGate,replay};
+});

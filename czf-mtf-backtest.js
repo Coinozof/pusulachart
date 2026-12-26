@@ -6,8 +6,9 @@ const D=24*H,W=7*D, radarFrames=Object.freeze([
  ['1h','1s',1,4,'1 saat'],['2h','2s',2,6,'2 saat'],['4h','4s',4,12,'4 saat'],
  ['6h','6s',6,24,'6 saat'],['1d','1G',24,72,'1 gün'],['1w','1H',168,336,'1 hafta']
 ].map(Object.freeze));
-const standardTime=v=>v==='all'||radarFrames.some(r=>r[0]===v);
-const selectedTimes=v=>radarFrames.filter(r=>r[0]!=='5m'&&(v==='all'||r[0]===v));
+const cardFrames=Object.freeze([...radarFrames.filter(r=>r[0]!=='5m'&&r[0]!=='1w'),Object.freeze(['12h','12s',12,48,'12 saat'])].sort((a,b)=>a[2]-b[2]));
+const standardTime=v=>v==='all'||radarFrames.some(r=>r[0]===v)||typeof v==='string'&&v.startsWith('card:')&&(v==='card:all'||cardFrames.some(r=>'card:'+r[0]===v));
+const selectedTimes=v=>typeof v==='string'&&v.startsWith('card:')?cardFrames.filter(r=>v==='card:all'||'card:'+r[0]===v):radarFrames.filter(r=>r[0]!=='5m'&&(v==='all'||r[0]===v));
 const timeChoices=()=>[['all','Tüm zamanlar'],...selectedTimes('all').map(([v,,,__,label])=>[v,label])];
 const closingAt=(t,width)=>{const origin=width>=W&&width%W===0?4*D:0;return Math.floor((t-origin)/width)*width+origin;};
 const chartKey=n=>radarFrames.find(x=>x[2]===n)?.[1]||(n<1?Math.round(n*60)+'d':n+'s');
