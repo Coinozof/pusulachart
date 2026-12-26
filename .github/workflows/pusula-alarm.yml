@@ -52,7 +52,7 @@ jobs:
           ./node_modules/.bin/wrangler deploy --config wrangler.toml --name pusula-alarm
       - name: Verify public server capability
         run: |
-          curl --fail --silent --show-error --retry 3 https://pusula-alarm.coinozof.workers.dev/api/alert-push/config | node -e 'let x="";process.stdin.on("data",s=>x+=s).on("end",()=>{let c=JSON.parse(x);if(c.serverRevCzfAlarms!==202612262030||c.serverUsdmAlarms!==true||!c.lockScreenTest||!c.accountEnrollment)process.exit(1);console.log("REV-CZF and USD-M price alarms supported.");});'
+          curl --fail --silent --show-error --retry 3 https://pusula-alarm.coinozof.workers.dev/api/alert-push/config | node -e 'let x="";process.stdin.on("data",s=>x+=s).on("end",()=>{let c=JSON.parse(x);if(c.serverRevCzfAlarms!==202612262125||c.serverUsdmAlarms!==true||!c.lockScreenTest||!c.accountEnrollment)process.exit(1);console.log("REV-CZF and USD-M price alarms supported.");});'
       - name: Verify live Spot market and REV-CZF computation
         run: |
           curl --fail --silent --show-error --retry 3 'https://pusula-alarm.coinozof.workers.dev/api/alert-push/config?probe=rev-spot' | node -e 'let x="";process.stdin.on("data",s=>x+=s).on("end",()=>{let c=JSON.parse(x);console.log(JSON.stringify(c));if(!c.priceAvailable||!c.calculated)process.exit(1);});'
