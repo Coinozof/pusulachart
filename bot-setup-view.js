@@ -11,7 +11,7 @@ const price=x=>x!=null&&x!==''&&Number.isFinite(+x)&&+x>0?+x:null;
 const num=x=>price(x)?.toLocaleString('tr-TR',{maximumSignificantDigits:10})??'—';
 const frame=step=>step===7*DAY?'1 hafta':step===DAY?'1 gün':step>=H?step/H+'s':step/M+'dk';
 function normalize(p,kind,key){
- const tf=ms(p.setupTf??p.signalTf??p.tf??p.hours??p.frame),symbol=norm(p.symbol??p.sym),at=p.decisionAt??p.signalAt??p.signal??p.entryAt,exp=p.expiry??p.expiresAt;
+ const tf=ms(p.setupTf??p.signalTf??p.tf??p.hours??p.frame),symbol=norm(p.symbol??p.sym),at=kind==='candidate'||kind==='reference'?(p.observedAt??p.originalSignalAt??p.signalAt??p.decisionAt??p.signal??p.entryAt):(p.decisionAt??p.signalAt??p.signal??p.entryAt),exp=p.expiry??p.expiresAt;
  const limit=price(p.limit??p.entryReference),lo=price(p.zoneLo??p.gapLow),hi=price(p.zoneHi??p.gapHigh);
  if(!symbol||!tf||(!limit&&!(lo&&hi&&hi>lo)))return null;
  const side=p.side===1||p.side==='LONG'?1:p.side===-1||p.side==='SHORT'?-1:0;
@@ -21,8 +21,9 @@ function normalize(p,kind,key){
  model:String(p.scenario||p.model||p.zoneKind||(p.mode==='day'||p.mode==='swing'?p.mode:'')||'').slice(0,85)};
 }
 const rank={pending:4,candidate:3,reference:2,structure:1};
-function select(groups,symbol,chartMs,now,key){const map=new Map(),s=norm(symbol);for(const [kind,plans]of groups)for(const a of plans||[]){const p=normalize(a,kind,key);if(!p||p.tf!==chartMs||p.symbol!==s||p.expiry!==null&&now>=p.expiry||p.at!==null&&p.at>now)continue;
- const id=[p.symbol,p.tf,p.side,p.limit,p.model,p.at].join('|');if(!map.has(id)||rank[p.kind]>rank[map.get(id).kind])map.set(id,p);}return [...map.values()].sort((a,b)=>rank[b.kind]-rank[a.kind]||(b.at??0)-(a.at??0));}
+function select(groups,symbol,chartMs,now,key){const map=new Map(),s=symbol==null?null:norm(symbol);for(const [kind,plans]of groups)for(const a of plans||[]){const p=normalize(a,kind,key);if(!p||chartMs!=null&&p.tf!==chartMs||s!=null&&p.symbol!==s||p.expiry!==null&&now>=p.expiry||p.at!==null&&p.at>now)continue;
+ const id=p.id?['id',p.symbol,p.id].join('|'):[p.symbol,p.tf,p.side,p.limit,p.model,p.at].join('|');if(!map.has(id)||rank[p.kind]>rank[map.get(id).kind])map.set(id,p);}return [...map.values()].sort((a,b)=>rank[b.kind]-rank[a.kind]||(b.at??0)-(a.at??0));}
+function counts(groups,now,key){const a=select(groups,null,null,now,key);return {pending:a.filter(p=>p.kind==='pending').length,candidate:a.filter(p=>p.kind==='candidate').length,structure:a.filter(p=>p.kind==='structure'||p.kind==='reference').length};}
 const kindName=p=>({pending:'Bekleyen limit',candidate:'Limit adayı',structure:'Yapı',reference:'Sinyal referansı'})[p.kind];
 const heading=(p)=>[frame(p.tf),p.side===1?'LONG':p.side===-1?'SHORT':'Yönsüz',p.model].filter(Boolean).join(' · ');
 function lineText(p){return heading(p)+' · '+kindName(p)+(p.limit?' '+num(p.limit):'')+(p.lo&&p.hi?' · Bölge '+num(p.lo)+'–'+num(p.hi):'')+(p.stop?' · SL '+num(p.stop):'')+(p.tp1?' · TP1 '+num(p.tp1):'')+(p.target?' · TP '+num(p.target):'');}
@@ -39,4 +40,4 @@ function draw(ctx,e,plans,label,find){const {pw,mainH,xOf,y,i0,i1,bw,bars}=e;
     const t=label+' '+frame(p.tf)+' '+(p.side===1?'LONG ':p.side===-1?'SHORT ':'')+tag+' '+num(value);
     ctx.fillText(t,Math.max(2,end-2-(ctx.measureText?.(t).width||165)),Math.max(8,yy-7));if(value===p.limit&&p.model){const name=p.model.slice(0,38);ctx.fillText(name,Math.max(2,end-2-(ctx.measureText?.(name).width||145)),Math.min(mainH-5,yy+8));}}ctx.restore();}
 }
-return {ms,norm,normalize,select,lineText,draw,frame,heading,num};});
+return {ms,norm,normalize,select,counts,lineText,draw,frame,heading,num};});

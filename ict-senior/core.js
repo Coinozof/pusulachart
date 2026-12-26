@@ -31,6 +31,20 @@ function scan(input,manifest){const t=input.boundary,at=input.observedAt,unit=in
  }
  const uniq=new Map();for(const p of plans){const key=[p.symbol,p.tf,p.model,p.side,p.signalAt,p.limit,p.stop,p.target].join(':');if(!uniq.has(key))uniq.set(key,p);}return {plans:[...uniq.values()],watch,structures,blocked,pulse:{asOf:snap.asOf,source:snap.global,bySymbol:Object.fromEntries(symbols.map(s=>[s,snap.bySymbol[s]?.contextScore??null]))},paperOnly:true};
 }
+// Read-only chart structures from the latest completed strategy candle, even between
+// signal boundaries. Never create, backdate or allocate an executable plan here.
+const observationCache=new Map();
+function observe(input,manifest){const t=input.boundary,at=input.observedAt,unit=input.lowerUnit,c=manifest.config;
+ if(input.market!=='BINANCE_USDM'||![300000,900000,2*H].includes(unit)||!Number.isSafeInteger(t)||t%unit||!finite(at)||at<t)throw Error('Güncel USD-M gözlem sınırı gerekli.');
+ const structures=[],watch=[],blocked=[];const selected=c.tfs||[],model=c.models?.[0]||'2022';
+ for(const s of manifest.symbols){for(const tf of selected){const ms=tf*H,u=tf<2?unit:2*H,offset=tf===168?4*D:0,end=Math.floor((t-offset)/ms)*ms+offset,raw=(tf<2?input.lower:input.upper)?.[s];if(!raw?.length||ms<u||ms%u){watch.push({symbol:s,tf,status:'WARMUP',setups:0,eligible:0});continue;}
+ const rows=closedAt(raw,u,end);if(!rows.length||rows.at(-1)[0]+u!==end||rows.length*u<30*ms){watch.push({symbol:s,tf,status:'WARMUP',setups:0,eligible:0});continue;}
+ const k=[s,tf,model,unit].join('|');let z=observationCache.get(k);
+ try{if(!z||z.end!==end){validateRows(rows,u,end,30*ms);const cfg={baseMs:u,barsPerSignal:ms/u,start:end-Math.max(8*ms,2*D),end,gate:false,pivot:3,entry:'edge',rrMin:model==='2022'?2:2.5,model,target:model==='2022'?'liquidity':'fixed',partial:0,moveBE:false,timeFirst:true,smc:{},researchSignals:true};const sample=tf<2?rows.slice(-Math.max(500,Math.ceil(100*ms/u))):rows,r=I.run(sample,{},cfg);z={end,structures:(r.zones||[]).filter(a=>a.active!==false&&a.hi>a.lo&&a.lo>0).slice(-6).map(a=>({symbol:s,tf,side:a.side||0,limit:(a.lo+a.hi)/2,zoneLo:a.lo,zoneHi:a.hi,model,scenario:a.kind||'ICT bölgesi',observed:true,obAt:a.time,signalAt:end,expiry:end+ms}))};observationCache.set(k,z);if(observationCache.size>500)observationCache.delete(observationCache.keys().next().value);}
+ structures.push(...z.structures);watch.push({symbol:s,tf,status:'OBSERVED',setups:z.structures.length,eligible:0});}
+ catch(e){blocked.push({symbol:s,tf,reason:e.message||'Gözlem verisi eksik'});watch.push({symbol:s,tf,status:'WARMUP',setups:0,eligible:0});}
+ }}return {structures,watch,blocked,asOf:t,paperOnly:true,plans:[]};
+}
 function watchFive(input){const t=input.boundary,now=input.observedAt,u=300000;if(input.market!=='BINANCE_USDM'||t%u||now<t||now>=t+u)throw Error('Güncel 5dk sınırı gerekli');const out=[];for(const [s,raw]of Object.entries(input.bars)){const rows=validateRows(raw,u,t,7*D),cfg={baseMs:u,barsPerSignal:1,start:t-2*D,end:t+u,gate:false,pivot:3,entry:'edge',rrMin:2,model:'2022',target:'liquidity',partial:0,moveBE:false,timeFirst:true,smc:{},researchSignals:true},r=I.run(rows,{},cfg);out.push({symbol:s,tf:5/60,status:'WATCH',setups:r.events.filter(e=>e.type==='FVG_ORDER'&&e.signal===t).length,eligible:0});}return {watch:out,paperOnly:true,asOf:t};}
-return {scan,watchFive,validateRows,boundary,missingGate,features,context,allFrames,variants};
+return {scan,observe,watchFive,validateRows,boundary,missingGate,features,context,allFrames,variants};
 });

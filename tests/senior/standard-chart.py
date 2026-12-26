@@ -22,6 +22,12 @@ with sync_playwright() as p:
    show.click()
    expect(page.locator('#chartBotOrb-'+key)).not_to_have_attribute('hidden','')
    settings.click()
+  # Read-only UI adapters: pending limits are distinct from candidates and chart structures.
+  for k in ['hybrid','sniper','star','bakome','darula','apex','senior','fractal']:
+   expect(page.locator('#'+k+'BotCard [data-setup-summary]')).to_contain_text('Bekleyen')
+  page.evaluate('''()=>{let t=Date.now(),p={id:'pending-fixture',symbol:'BTCUSDT',side:1,tf:'4h',limit:100,stop:95,target:110,signalAt:t-1000,expiry:t+3600000};document.getElementById('seniorStop').disabled=false;window.__pcResearchBotResult('senior',{ledger:[],openPositions:[],pendingOrders:[p]},false);window.__pcResearchWatch('senior',{plans:[{...p,id:'candidate-fixture',symbol:'ETHUSDT',observedAt:t-500,decisionAt:t+300000}],observations:[{...p,id:'structure-fixture',observed:true}]});}''')
+  expect(page.locator('#seniorBotCard [data-setup-summary]')).to_have_text('Bekleyen 1 · Aday 1 · İzlenen 1')
+  page.evaluate("document.getElementById('seniorStop').disabled=true")
   # Close the Radar before exercising chart controls.
   radar.click()
   orb=page.locator('#chartBotOrb-senior')

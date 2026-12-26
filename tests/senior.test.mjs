@@ -11,3 +11,11 @@ test('watcher is not trade-enabled',()=>{const t=7*24*H,rows=[];for(let x=0;x<t;
 
 test('multi-timeframe mode includes all supported monitored frames and 5-minute execution while preserving validated mode',()=>{const a=F.effectiveManifest(m,{settings:{mode:'all'}});assert.equal(a.executionUnit,300000);assert.equal(a.config.tfs.join(','),C.allFrames.join(','));assert.equal(F.effectiveManifest(m,{settings:{mode:'validated'}}),m);assert.equal(m.executionUnit,900000);assert.equal(m.config.tfs.join(','),'12');});
 test('invalid user risk settings are rejected before reading data',()=>{const state={...F.create(m,0),settings:{mode:'validated',risk:.5,initial:1000,maxPositions:3,maxRisk:.03,minScore:0}};assert.throws(()=>F.advance({boundary:0,observedAt:0,lowerUnit:900000},state,m),/ayarları/);});
+
+test('read-only selected Senior chart structures between frame closes, unavailable symbol remains explicit and no order is created',()=>{
+ const u=2*H,t=83*u,rows=[];
+ for(let i=0;i<83;i++){const p=100+i*1.8;rows.push([i*u,p,p+.5,p-.5,p+.2,100,(i+1)*u-1,10000,10,50,5000,0]);}
+ const manifest={...m,symbols:['BTCUSDT','FETUSDT'],config:{...m.config,tfs:[4],models:['2022'],selectedOnly:true}};
+ const input={market:'BINANCE_USDM',boundary:t,observedAt:t+200,lowerUnit:300000,lower:{},upper:{BTCUSDT:rows}};
+ const r=C.observe(input,manifest);assert.equal(r.plans.length,0);assert.equal(r.watch.find(x=>x.symbol==='BTCUSDT').status,'OBSERVED');assert.equal(r.watch.find(x=>x.symbol==='FETUSDT').status,'WARMUP');assert.ok(r.structures.length>0);assert.ok(r.structures.every(x=>x.observed===true&&x.signalAt<=t&&x.expiry>t&&x.symbol==='BTCUSDT'));
+});
