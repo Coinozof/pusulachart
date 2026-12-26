@@ -8,8 +8,8 @@ function lastClosedWeek(rows,at,unit=M){const end=Math.floor((at+3*D)/W)*W-3*D,s
 
 const FIVE=300000,FRAMES_V2=Object.freeze(['15m','30m','1h','2h','4h','6h','1d','1w']);
 const labels={'all':'Tüm zamanlar','5m':'5 dakika','15m':'15 dakika','30m':'30 dakika','1h':'1 saat','2h':'2 saat','4h':'4 saat','6h':'6 saat','1d':'1 gün','1w':'1 hafta'};
-const isStandard=v=>v==='all'||v==='5m'||FRAMES_V2.includes(v); // retired 5m legacy execution state
-function frameList(v){if(v==='all')return [...FRAMES_V2];if(v==='5m')return [];if(FRAMES_V2.includes(v))return [v];throw Error('Geçersiz zaman seçimi.');}
+const isStandard=v=>v==='all'||v==='5m'||v==='card:all'||v==='card:12h'||FRAMES_V2.includes(v); // retired 5m legacy execution state
+function frameList(v){if(v==='card:all')return [...ALL_FRAMES];if(v==='card:12h')return ['12h'];if(v==='all')return [...FRAMES_V2];if(v==='5m')return [];if(FRAMES_V2.includes(v))return [v];throw Error('Geçersiz zaman seçimi.');}
 const frameOptions=()=>['all',...FRAMES_V2].map(k=>'<option value="'+k+'"'+(k==='all'?' selected':'')+'>'+labels[k]+'</option>').join('');
 const periodStart=(t,ms)=>{const shift=ms%W===0?3*D:0;return Math.floor((t+shift)/ms)*ms-shift;};
 const isDue=(t,tf)=>periodStart(t,frameMs(tf))===t;
@@ -34,6 +34,18 @@ async function readTape(h,symbol,start,end,signal,old,opts={}){
  let funding=[...(old?.funding||[])];for(let t=old?.end??start-3*D;t<end;){const a=await read(h,'/fundingRate',{symbol,startTime:t,endTime:end-1,limit:1000},signal);if(!Array.isArray(a))throw waitData(symbol+' fonlama alınamadı.');funding.push(...a);if(a.length<1000)break;const n=+a.at(-1).fundingTime+1;if(!(n>t))throw Error('Fonlama sayfası ilerlemiyor');t=n;}
  return {bars,hours,days,quarters,funding,end};
 }
+// Use the established Senior pulse basket for as-of 4h market context. Read
+// only when the user enables the AI gate. No short-lived dashboard score is
+// reused for history; a missing peer is excluded (the pulse engine checks coverage).
+const PULSE_BASKET=Object.freeze(['AAVEUSDT','ADAUSDT','ATOMUSDT','AVAXUSDT','BCHUSDT','BNBUSDT','BTCUSDT','DOGEUSDT','DOTUSDT','ETCUSDT','ETHUSDT','FILUSDT','LINKUSDT','LTCUSDT','NEARUSDT','SOLUSDT','TRXUSDT','UNIUSDT','XLMUSDT','XRPUSDT']);
+async function readPulseTape(h,symbols,start,end,signal,prior={}){
+ const unit=4*H,stop=periodStart(end,unit),begin=periodStart(start,unit)-74*unit,universe=[...new Set([...PULSE_BASKET,...symbols.map(norm).filter(Boolean)])],pulseBars={},missing=[],queue=[...universe];let limited=false;
+ async function one(s){let out=(prior[s]||[]).filter(r=>+r[0]>=begin&&+r[0]+unit<=stop);if(out.length&&+out[0][0]>begin)out=[];let at=out.length?+out.at(-1)[0]+unit:begin;
+  try{while(at<stop){if(signal?.aborted)throw Error('Durduruldu.');if(limited)throw Error('Piyasa Nabzı veri sınırı');const e=Math.min(stop,at+1500*unit),rows=await read(h,'/klines',{symbol:s,interval:'4h',startTime:at,endTime:e-1,limit:1500},signal);if(!Array.isArray(rows))throw waitData(s+' Piyasa Nabzı eksik.');if(!rows.length){at=e;continue;}let prev=out.at(-1)?.[0];for(const r of rows){const t=+r[0];if(!Number.isSafeInteger(t)||t<at||t>=e||t%unit||+r[6]!==t+unit-1||prev!==undefined&&t<=+prev)throw waitData(s+' Piyasa Nabzı mum doğrulanamadı.');out.push(r);prev=t;}at=+out.at(-1)[0]+unit;}pulseBars[s]=out;
+  }catch(err){if(signal?.aborted)throw err;if([418,429].includes(Number(err.status)))limited=true;missing.push(s);pulseBars[s]=out;}}
+ await Promise.all(Array.from({length:Math.min(3,queue.length)},async()=>{while(queue.length){const s=queue.shift();if(limited){missing.push(s);pulseBars[s]=prior[s]||[];continue;}await one(s);}}));
+ return {pulseBars,pulseUniverse:universe,pulseMissing:missing};
+}
 function series(x,s){const raw=x.bars[s].map(r=>r.slice(0,6).map(Number)),seed=x.seeds?.[s];if(seed)Object.defineProperty(raw,'seeds',{value:{quarters:(seed.quarters||[]).map(r=>r.slice(0,6).map(Number)),hours:(seed.hours||[]).map(r=>r.slice(0,6).map(Number)),days:(seed.days||[]).map(r=>r.slice(0,6).map(Number))}});return raw;}
 function standardPlans(key,value,raw,s,cfg,engine){
  const frames=frameList(value),chosen=cfg.strategy||'all',set=modes[key];if(!set||chosen!=='all'&&!set.some(([id])=>id===chosen))throw Error('Geçersiz model.');
@@ -45,9 +57,13 @@ function standardPlans(key,value,raw,s,cfg,engine){
 function norm(x){const v=String(typeof x==='string'?x:x?.s||x?.sym||x?.symbol||'').trim().toUpperCase().replace(/^BINANCE:/,'').replace(/\.P$/,'');return /^[A-Z0-9]{2,25}USDT$/.test(v)?v:null;}
 function rawList(x){return x?.pairs||x?.syms||x?.items||[];}
 function options(h,{validated=false}={}){const a=[['current','Grafikteki parite'],['radar','Radar seçili favori listesi'],['all_favs','Tüm Favoriler']];if(validated)a.unshift(['validated','Araştırma kapsamı (20 parite)']);for(const l of h?.favLists||[])a.push(['fl:'+l.id,String(l.name||l.id)]);return a;}
+function cardFrame(frame){if(frame==='all')return 'card:all';if(frame==='12h')return 'card:12h';if(ALL_FRAMES.includes(frame))return frame;throw Error('Ortak kart zaman seçimi geçersiz.');}
+function cardSymbols(h){return [...new Set((h?.syms||[]).filter(x=>String(x?.s||x?.sym||x?.symbol||x).endsWith('.P')||['bnf','BINANCE_USDM'].includes(x?.ex||x?.exchange)).map(norm).filter(Boolean))].sort();}
+function cardOptions(h,{validated=false}={}){return [...options(h,{validated}),...cardSymbols(h).map(x=>['pair:'+x,x+'.P'])];}
 function resolve(h,scope,{radar='',defaults=[],max=MAX}={}){if(!h)throw Error('Parite listeleri hazır değil.');let raw;const lists=h.favLists||[];
  if(scope==='validated')raw=defaults;
  else if(scope==='current')raw=[h.curSym?.s];
+ else if(scope?.startsWith('pair:')){const s=norm(scope.slice(5));if(!s||!cardSymbols(h).includes(s))throw Error('Seçili USD-M paritesi bulunamadı.');raw=[s];}
  else if(scope==='all_favs')raw=[...lists.flatMap(rawList),...(Array.isArray(h.favs)?h.favs:[])];
  else if(scope==='radar'){if(!radar||radar==='all')throw Error('Radar’da belirli favori listeyi seç.');const l=lists.find(x=>String(x.id)===String(radar)||String(x.name)===String(radar));if(!l)throw Error('Radar listesi bulunamadı.');raw=rawList(l);}
  else if(scope?.startsWith('fl:')){const l=lists.find(x=>'fl:'+x.id===scope);if(!l)throw Error('Favori liste bulunamadı.');raw=rawList(l);}
@@ -84,5 +100,5 @@ function read(h,route,params,signal){params=boundedParams(route,params);if(!h?.r
  if(!signal)return job;return new Promise((resolve,reject)=>{const abort=()=>reject(Error('İptal'));signal.addEventListener('abort',abort,{once:true});job.then(v=>{signal.removeEventListener('abort',abort);signal.aborted?reject(Error('İptal')):resolve(v)},e=>{signal.removeEventListener('abort',abort);reject(e)});});}
 function describe(p){const checks=Array.isArray(p.checks)?p.checks.join(' · '):p.checks&&typeof p.checks==='object'?Object.entries(p.checks).filter(([,v])=>v===true).map(([k])=>k).join(' · '):'';return [p.scenario,checks,p.weekly?'Hafta: '+(p.weekly.direction>0?'yükseliş':p.weekly.direction<0?'düşüş':'yatay'):''].filter(Boolean).join(' · ')||'Kapanışla doğrulanan kurulum';}
 function drawWatch(root,x){if(!root||!x)return;const box=document.createElement('div'),title=document.createElement('p');title.className='sc-ai-perf-sub';title.textContent=x.tracked+' parite · '+x.frames.join(' / ')+' · '+x.plans.length+' yeni kurulum · '+(x.observations?.length||0)+' yapı seviyesi';box.append(title);if(x.plans.length){const t=document.createElement('table');t.className='sc-ai-perf-table';for(const r of [['Parite','Zaman','Yön','Puan','Giriş','Kural / kurulum'],...x.plans.slice(0,50).map(p=>[p.symbol,p.tf,p.side===1?'LONG':'SHORT',p.score,p.limit,describe(p)])]){const tr=t.insertRow();for(const v of r)tr.insertCell().textContent=String(v);}box.append(t);}root.replaceChildren(box);}
-return {FIVE,FRAMES_V2,frameOptions,frameList,isStandard,periodStart,isDue,modelOptions,readTape,series,MAX,M,H,ALL_FRAMES,frameMs,dueFrames,lastClosedWeek,norm,options,resolve,fill,frames,combine,observations,report,read,drawWatch,describe};
+return {cardFrame,cardSymbols,cardOptions,readPulseTape,FIVE,FRAMES_V2,frameOptions,frameList,isStandard,periodStart,isDue,modelOptions,readTape,series,MAX,M,H,ALL_FRAMES,frameMs,dueFrames,lastClosedWeek,norm,options,resolve,fill,frames,combine,observations,report,read,drawWatch,describe};
 });

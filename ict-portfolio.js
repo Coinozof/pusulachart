@@ -11,13 +11,13 @@ function regimeAt(btc,signal,unit=H){
 }
 const GRID_HOURS=Object.freeze({'5m':1/12,'15m':.25,'30m':.5,'1h':1,'2h':2,'4h':4,'6h':6,'1d':24,'1w':168});
 const GRID_MODELS=Object.freeze(['2022','ob','breaker','ote','silver']);
-function frameHours(frame){if(frame==='all')return Object.values(GRID_HOURS).filter(h=>h>=.25);if(frame==='12h')return [12];if(!GRID_HOURS[frame])throw Error('Bilinmeyen zaman');return [GRID_HOURS[frame]];}
+function frameHours(frame){if(frame==='card:all')return [.25,.5,1,2,4,6,12,24];if(frame==='card:12h')return [12];if(typeof frame==='string'&&frame.startsWith('card:'))return frameHours(frame.slice(5));if(frame==='all')return Object.values(GRID_HOURS).filter(h=>h>=.25);if(frame==='12h')return [12];if(!GRID_HOURS[frame])throw Error('Bilinmeyen zaman');return [GRID_HOURS[frame]];}
 function modelKeys(model){if(model==='all')return GRID_MODELS;if(!GRID_MODELS.includes(model))throw Error('Bilinmeyen ICT modeli');return [model];}
-function baseUnit(frame){if(frame==='all')return 300000;const low=Math.min(...frameHours(frame))*H;return Math.min(H,low);}
+function baseUnit(frame){if(frame==='all'||typeof frame==='string'&&frame.startsWith('card:'))return 300000;const low=Math.min(...frameHours(frame))*H;return Math.min(H,low);}
 function warmDays(frame){return Math.ceil(Math.max(38,38*Math.max(...frameHours(frame))/24));}
 function clipWarm(raw,from){let l=0,h=raw.length;while(l<h){const m=(l+h)>>1;if(raw[m][0]<from)l=m+1;else h=m;}return l?raw.slice(l):raw;}
 // Higher-timeframe warm-up uses actual native exchange candles, never fabricated lower bars.
-function baseWarmDays(c){return c.tf==='all'?Math.max(c.portfolioMode==='auto'?32:15,c.smc?.fibEvidence?180:0,c.smc?.htfRange?65:0,c.smc?.myBias||c.smc?.klIpda?60:0):warmDays(c.tf);}
+function baseWarmDays(c){return (c.tf==='all'||c.tf==='card:all')?Math.max(c.portfolioMode==='auto'?32:15,c.smc?.fibEvidence?180:0,c.smc?.htfRange?65:0,c.smc?.myBias||c.smc?.klIpda?60:0):warmDays(c.tf);}
 async function gridSources(read,symbol,start,end,signal,old={},needDays=false){
  async function get(u,tf,days,prior){const begin=Math.floor((start-days*D)/u)*u,stop=Math.floor(end/u)*u,out=prior?.length?[...prior]:[];
  for(let t=out.length?+out.at(-1)[0]+u:begin;t<stop;){const until=Math.min(stop,t+1500*u),r=await read('/klines',{symbol,interval:tf,startTime:t,endTime:until-1,limit:1500},signal);if(!Array.isArray(r))throw Error(symbol+' '+tf+' zaman kaynağı eksik');if(!r.length){if(out.length)throw Error(symbol+' '+tf+' zaman kaynağı eksik');t=until;continue;}for(const row of r){const v=row.map(Number);if(!out.length&&v[0]>t&&v[0]%u===0)t=v[0];if(v[0]!==t||v[0]>=until||v[6]!==v[0]+u-1||!v.slice(0,7).every(Number.isFinite)||!(v[3]>0&&v[3]<=Math.min(v[1],v[4])&&v[2]>=Math.max(v[1],v[4])))throw Error(symbol+' '+tf+' kapanmış aralık doğrulanamadı');out.push(v);t+=u;}}
@@ -25,7 +25,7 @@ async function gridSources(read,symbol,start,end,signal,old={},needDays=false){
  const [hours,days]=await Promise.all([get(H,'1h',266,old.hours),needDays?get(D,'1d',1280,old.days):null]);return {hours,days};
 }
 function candidates(data,btc,settings){
- const grid=settings.gridV2===true,eight=!grid&&settings.portfolioMode==='all8',unit=grid?settings.baseMs:eight?900000:H,auto=grid?settings.portfolioMode==='auto':!eight&&settings.portfolioMode!=='shared',map=new Map((btc||[]).map(r=>[r[0],r[4]])),cfg=auto?{...settings,baseMs:unit,gate:false,pivot:3,entry:'edge',rrMin:2,partial:0,moveBE:false,timeFirst:true}:{...settings,baseMs:unit,partial:grid&&settings.portfolioMode==='fixed'?settings.partial:0,moveBE:grid&&settings.portfolioMode==='fixed'?settings.moveBE:false},bySym=new Map(),all=[];
+ const grid=settings.gridV2===true,eight=!grid&&settings.portfolioMode==='all8',unit=grid?settings.baseMs:eight?900000:H,auto=grid?settings.portfolioMode==='auto':!eight&&settings.portfolioMode!=='shared',map=new Map((btc||[]).map(r=>[r[0],r[4]])),cfg=auto?{...settings,baseMs:unit,gate:false,pivot:3,entry:'edge',rrMin:2,partial:0,moveBE:false,timeFirst:true}:{...settings,baseMs:unit,partial:grid&&(settings.portfolioMode==='fixed'||settings.cardNativeMode==='fixed')?settings.partial:0,moveBE:grid&&(settings.portfolioMode==='fixed'||settings.cardNativeMode==='fixed')?settings.moveBE:false},bySym=new Map(),all=[];
  const oldFive=grid&&cfg.observedGrid&&Object.keys(cfg.observedGrid.lanes||{}).some(k=>k.split('|')[1]===String(1/12));
  const hoursList=grid?(settings.tf==='all'&&oldFive?[1/12,...frameHours(settings.tf)]:frameHours(settings.tf).filter(h=>h>=.25||oldFive)):eight?(settings.model==='silver'?[.25]:[.25,.5,1,2,4,6,12,24]):auto?([2,4,6].includes(settings.regimeHours)?[settings.regimeHours]:[2,4,6]):[settings.barsPerSignal];
  if(!grid&&!eight&&hoursList.some(h=>![1,2,4,6].includes(h)))throw Error('Ortak kasa 1/2/4/6 saatlik kapanmış mumlarda çalışır.');

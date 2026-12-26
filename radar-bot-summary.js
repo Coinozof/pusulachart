@@ -26,11 +26,11 @@ function ictSummary(snapshots,portfolio,liveData,regime){
  for(const [sym,r] of snapshots){
   const scale=r.cfg.notional/100;
   for(const p of r.ledger){s.closed++;if(isFiniteNumber(p.net)&&s.closedPnl!==null)s.closedPnl+=p.net*scale;else s.closedPnl=null;}
-  const p=r.open;if(!p)continue;s.open++;if(p.side===1)s.long++;if(p.side===-1)s.short++;
+  for(const p of r.opens||(r.open?[r.open]:[])){s.open++;if(p.side===1)s.long++;if(p.side===-1)s.short++;
   if(regime)continue;
   const mark=liveData.get(sym)?.rows?.at(-1)?.[4];
   if(!isFiniteNumber(mark)||!isFiniteNumber(p.remaining)||!isFiniteNumber(p.entry)||!isFiniteNumber(p.fee)||!isFiniteNumber(p.fund)){s.pnl=null;continue;}
-  if(s.pnl!==null)s.pnl+=(p.side*p.remaining*(mark-p.entry)+p.fund-p.fee-(r.cfg.fee??.0005)*p.remaining*mark+(p.partialGross||0)-(p.partialFee||0))*scale;
+  if(s.pnl!==null)s.pnl+=(p.side*p.remaining*(mark-p.entry)+p.fund-p.fee-(r.cfg.fee??.0005)*p.remaining*mark+(p.partialGross||0)-(p.partialFee||0))*scale;}
  }
  if(regime&&s.open)s.pnl=isFiniteNumber(portfolio?.net)&&isFiniteNumber(s.closedPnl)?portfolio.net-s.closedPnl:null;
  return s;

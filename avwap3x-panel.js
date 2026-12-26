@@ -227,10 +227,10 @@
     const fill = price(quote, side, true, now);
     if (fill === null || !Number.isFinite(signal) || !(signal > 0) ||
         !canOpen(rows, sym, now)) return null;
-    const targets = levels(fill, side, plan, number);
-    const selected = strategyTargets(fill, side, fill < 1 ? 1e-8 : 1e-4, plan);
-    return targets && selected !== null ? { fill, ...targets, ...selected } : null;
+    return planAt(fill,side,plan,number);
   }
+
+  function planAt(fill,side,plan,number=Number){const targets=levels(fill,side,plan,number),selected=strategyTargets(fill,side,fill<1?1e-8:1e-4,plan);return targets&&selected!==null?{fill,...targets,...selected}:null;}
 
   function proximity(fill, line) {
     if (![fill,line].every(v=>Number.isFinite(v) && v>0)) return null;
@@ -276,7 +276,7 @@
   }
 
   globalThis.PusulaAvwap3xSim = Object.freeze({
-    key, price, readQuotes, createPriceWatch, createRecoveryWatch, recoveryExit, canOpen, entry, label, defaults, settings, strategy, summary, budget, size, isUsdtPerpetual, frameKey, flowDeltas, rank, proximity, entryQuality,
+    key, price, readQuotes, createPriceWatch, createRecoveryWatch, recoveryExit, canOpen, entry, planAt, label, defaults, settings, strategy, summary, budget, size, isUsdtPerpetual, frameKey, flowDeltas, rank, proximity, entryQuality,
     // Older open tabs may still request this script with the previous cache version.
     maxPerScan: defaults.maxPerScan, notional: defaults.margin
   });
