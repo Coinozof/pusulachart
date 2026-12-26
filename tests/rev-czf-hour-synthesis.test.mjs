@@ -1,6 +1,7 @@
+// Archived historical research regression fixture; not the live REV-CZF logic.
 import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';import test from 'node:test';
 const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),cx=vm.createContext({performance,setTimeout});vm.runInContext(html.match(/<script id="pineEngineSource">([\s\S]*?)<\/script>/)[1],cx);
-const item=cx.PINE_CATALOG.find(x=>x.id==='p_czf_liq_next'),H=3600000;
+const item={code:fs.readFileSync(new URL('./fixtures/rev-czf-retired-202612231955.pine',import.meta.url),'utf8')},H=3600000;
 const keys=['1 Saat · Seçici ikinci dönüş onayı','1 Saat · Anlamlı dönüş yapısı','1 Saat · Tamamlanmış dip/tepe teyidi','1 Saat · Hareket gücü teyidi (seçici)','1 Saat · Bozulan dönüşü yeniden izle'];
 const read=f=>JSON.parse(fs.readFileSync(new URL(f,import.meta.url),'utf8')).map(([t,o,h,l,c,v])=>({t,o,h,l,c,v,closeTime:t+H,confirmed:true}));
 const bars=read('./rev-czf-btc-1h-aug-dec.json'),old=read('./rev-czf-btc-1h-2025-aug-oct.json');

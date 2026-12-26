@@ -93,7 +93,7 @@ const rev={
   defaultMessage(symbol,fields){return fields.signal+' | '+symbol+' | '+fields.interval+' | Kapanış: '+fields.close;}
 };
 // Keep implementations for active versions so saved alarms retain their settings and behavior.
-const library = new Map([['rsi', new Map([[1, rsi]])],['price-close', new Map([[1, closePrice]])],['rev-czf',new Map([[202612231635,rev],[REV_VERSION,rev]])]]);
+const library = new Map([['rsi', new Map([[1, rsi]])],['price-close', new Map([[1, closePrice]])],['rev-czf',new Map([[202612231635,rev],[202612231955,rev],[REV_VERSION,rev]])]]);
 
 export function findIndicatorStudy(study) {
   return library.get(study?.id)?.get(study?.version);
