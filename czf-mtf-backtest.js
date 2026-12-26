@@ -548,7 +548,7 @@ async function liqHistory(bars,{pine,code,pair,signal,rules,aux}){
  if(upper&&(upper<=chart||Math.round(upper*H)%step))throw Error('LIQ-CZF üst zaman grafik zamanından büyük ve veriyle uyumlu olmalı.');
  if(stopSettings(rules).avwapStop!=='off')throw Error('LIQ-CZF AVWAP içermiyor; AVWAP kâr stopunu Seçiniz yap.');
  const raw=bars.map(b=>[b.t,b.o,b.h,b.l,b.c,b.v,b.t+step-1,b.q,b.buyQ,b.buyV]);
- const cache=new Map(),info={id:'p_czf_liq',name:'LIQ-CZF',code,compatV6:true,inputs:matrix.liqInputs(rules.liqInputs),aux};
+ const cache=new Map(),rev=rules.indicator==='p_czf_liq_next'||!!rules.revPartialPct,info={id:rev?'p_czf_liq_next':'p_czf_liq',name:rev?'REV-CZF':'LIQ-CZF',code,compatV6:true,inputs:rev?{}:matrix.liqInputs(rules.liqInputs),aux};
  const chartMinutes=Math.round(chart*60),upperMinutes=Math.round(upper*60);
  signal?.throwIfAborted();
  const marks=await matrix.study(raw,info,chartMinutes,pine,pair,cache);
@@ -560,7 +560,7 @@ async function liqHistory(bars,{pine,code,pair,signal,rules,aux}){
   while(h<top.length&&top[h].at<=b.t){dir=rules.liqUpperMode==='signal'?(top[h].buy?1:top[h].sell?-1:0):top[h].dir;h++;}
   const {buy,sell}=marks[i]||{},before=oi.get(b.t-Math.round(chart*3*H)),current=oi.get(b.t);
   return {t:b.t,c:b.c,chart,qualityMetrics:snapshots.get(b.t)||null,oiChange:before>0&&Number.isFinite(current)?(current/before-1)*100:null,
-   buy:!!buy,sell:!!sell,lo3:!upper||dir===1,hi3:!upper||dir===-1,lows:[],highs:[],stopLo:null,stopHi:null,upperClosed:false};
+   buy:!!buy,sell:!!sell,lo3:!upper||dir===1,hi3:!upper||dir===-1,lows:[],highs:[],stopLo:null,stopHi:null,upperClosed:false,...(rev?{sellWatch:marks[i]?.sellWatch??null,buyWatch:marks[i]?.buyWatch??null,signalLow:marks[i]?.signalLow,signalHigh:marks[i]?.signalHigh}: {})};
  });
 }
 async function indicatorHistory(bars,{pine,code,pair,signal,rules,aux}){

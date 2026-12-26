@@ -147,6 +147,7 @@ function classify(out,id,b){
   for(const event of out.alertConds){const match=liqAlert.exec(event.title);if(!match||!Array.isArray(event.bars))continue;
    for(const i of event.bars)if(Number.isInteger(i)&&seq[i])seq[i][match[1]==='Long'?'buy':'sell']=true;
   }
+  if(id==='p_czf_liq_next'){const sell=plot('Tepe dönüşü izleme'),buy=plot('Dip dönüşü izleme');if(!sell||!buy)throw Error('REV-CZF izleme çizgileri yok.');for(let i=0;i<seq.length;i++){seq[i].sellWatch=Number.isFinite(sell[i])?sell[i]:null;seq[i].buyWatch=Number.isFinite(buy[i])?buy[i]:null;seq[i].signalLow=b[i].l;seq[i].signalHigh=b[i].h;}}
   let dir=0;
   for(const v of seq){if(v.buy&&v.sell){v.buy=false;v.sell=false;}if(v.buy!==v.sell)dir=v.buy?1:-1;v.dir=dir;}
   return seq;

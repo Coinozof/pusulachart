@@ -746,7 +746,7 @@ def mobile_radar_open_counts(browser, devices):
     expect(phone.locator("#scAvwap3xgLeverage")).to_have_value("6")
     expect(phone.locator("#scAvwap3xgBalance")).to_have_value("1000")
     expect(phone.locator("#scAvwap3xgScoreFloor")).to_have_count(0)
-    expect(phone.locator("#scAvwap3xgExchange")).to_have_value("bnf")
+    expect(phone.locator("#scAvwap3xgExchange")).to_have_count(0)
     expect(phone.locator("#scAvwap3xgVolumeTop")).to_have_value("50")
     expect(phone.locator("#scAvwap3xgTotal")).to_have_text("1.350 USDT")
     expect(phone.locator("#scAvwap3xgMargin")).to_have_value("25")
@@ -908,9 +908,7 @@ def compact_avwap_controls(browser):
     expect(page.locator("#scAvwap3xgRiskPct")).to_have_text("%10")
     expect(page.locator("#scAvwap3xgStop")).to_be_disabled()
     assert page.locator("#scAvwap3xgVolumeTop option").evaluate_all("(els)=>els.map(el=>el.value)")==["25","50","75","100"]
-    assert page.locator("#scAvwap3xgExchange option").evaluate_all("(els)=>els.map(el=>el.value)")==page.locator("#scan-bar-exchange option").evaluate_all("(els)=>els.map(el=>el.value).filter(Boolean)")
-    assert page.locator("#scAvwap3xgExchange option[value=bnd]").evaluate("(el)=>el.disabled")
-    page.select_option("#scAvwap3xgExchange","bnf")
+    expect(page.locator("#scAvwap3xgExchange")).to_have_count(0)
     page.select_option("#scAvwap3xgVolumeTop","25")
     page.click("#scAvwap3xgSave")
     assert page.evaluate("workspaceTest.state.avwap3xgRisk.exchange")== "bnf"
@@ -2057,7 +2055,6 @@ def phone_avwap_test_runner(browser, devices):
     expect(phone.locator("#scAvwap3xgMobileStart")).not_to_be_visible()
     # Unified Ayarlar opens the existing risk disclosure automatically.
     expect(phone.locator("#scAvwap3xgRisk")).to_be_visible()
-    phone.select_option("#scAvwap3xgExchange","bnf")
     phone.select_option("#scAvwap3xgVolumeTop","25")
     expect(phone.locator("#scAvwap3xgFrames")).to_have_value("all")
     phone.select_option("#scAvwap3xgFrames","30m")
@@ -2156,7 +2153,6 @@ def phone_avwap_test_runner(browser, devices):
     expect(phone.locator("#scAvwapMobileScan")).to_be_disabled()
     if not phone.locator("#scAvwap3xgRisk").is_visible():
         phone.tap("#scAvwap3xgSettings > summary")
-    phone.select_option("#scAvwap3xgExchange","bnf")
     phone.tap("#scAvwap3xgSettings > summary")
     phone.evaluate("document.querySelector('#scAvwap3xgMobileStart').click()")
     expect(phone.locator("#scAvwap3xgStatus")).to_contain_text("Bu telefonda çalışıyor")
@@ -2175,7 +2171,6 @@ def phone_avwap_test_runner(browser, devices):
     expect(desktop.locator("#scAvwap3xPerfBody tr").first).to_have_css("display","table-row")
     expect(desktop.locator("#scAvwap3xPerfBody .avwap3x-cell-label").first).not_to_be_visible()
     desktop.click("#scAvwap3xgSettings > summary")
-    desktop.select_option("#scAvwap3xgExchange","bnf")
     desktop.click("#scAvwap3xgSettings > summary")
     expect(desktop.locator('[data-radar-bot="AVWAP-3X"] .radar-row-ex')).to_have_value("bnf")
     desktop.click('[data-radar-bot="AVWAP-3X"] .radar-bot-kur')
@@ -2766,14 +2761,14 @@ def radar_saved_bot_settings(browser):
     bot.locator("#scAvwap3xPerfBtn").click()
     page.click("#scAvwap3xgSettings > summary")
     expect(page.locator("#scAvwap3xgMargin")).to_have_value("37")
-    bot.locator(".radar-bot-reset").click()
+    expect(bot.locator(".radar-bot-reset")).to_have_count(0)
     expect(bot.locator(".radar-row-ex")).to_have_value("bnf")
-    expect(page.locator("#scAvwap3xgMargin")).to_have_value("100")
+    expect(page.locator("#scAvwap3xgMargin")).to_have_value("37")
     page.fill("#scAvwap3xgMargin","23")
     bot.locator(".radar-bot-kur").click()
     assert page.evaluate("pcRadarAlarmBridge.list().find(a=>a.bot==='AVWAP-3X').botSetupRisk.margin") == 23
     assert page.evaluate("workspaceTest.state.avwap3xgRisk.margin") == 37
-    bot.locator(".radar-bot-reset").click()
+    expect(bot.locator(".radar-bot-reset")).to_have_count(0)
     assert page.evaluate("pcRadarAlarmBridge.list().find(a=>a.bot==='AVWAP-3X').botSetupRisk.margin") == 23
     page.context.close()
     print("PASS per-bot settings save/reload, reset draft, run uses current unsaved settings without replacing saved defaults")
@@ -3713,7 +3708,7 @@ def radar_glass_responsive_controls(browser, devices):
         expect(gear).to_have_accessible_name("AVWAP-3XG ayarları")
         expect(gear).to_have_attribute("aria-expanded","false")
         if phone_mode:
-            for selector in (".radar-bot-reset",".radar-bot-notify",".radar-bot-kur",".radar-bot-stop",".radar-bot-clear"):
+            for selector in (".radar-bot-notify",".radar-bot-kur",".radar-bot-stop",".radar-bot-clear"):
                 expect(row.locator(selector)).to_be_visible()
                 expect(row.locator(selector)).to_be_disabled()
             expect(page.locator("#sc-btn-data")).not_to_be_visible()

@@ -18,7 +18,18 @@ with sync_playwright() as p:
    for row in card.locator('.pc-unified-grid').all():
     boxes=[el.bounding_box() for el in row.locator('.pc-unified-field').all()]
     assert len(boxes)==4 and max(x['y'] for x in boxes)-min(x['y'] for x in boxes)<=2,(key,w,boxes)
+   summary=pg.locator(gear).locator('xpath=ancestor::*[contains(concat(" ",normalize-space(@class)," ")," radar-bot ")][1]')
+   outside=card.evaluate("""e=>[...e.closest('.radar-bot').querySelectorAll('button,summary,select,input,p,small')].filter(n=>n.getClientRects().length&&!e.contains(n)&&!n.matches('.research-bot-settings,.pc-card-summary-tool')).map(n=>[n.id,n.textContent.trim()])""")
+   assert not outside,(key,w,outside)
+   expect(summary.locator('.pc-card-summary-tool')).to_have_count(2)
+   assert summary.get_attribute('data-bot-palette'),(key,w)
+   tones=card.locator('[data-bot-tone]').evaluate_all('els=>els.map(e=>e.dataset.botTone)');assert len(tones)==6 and len(set(tones))==6,(key,w,tones)
+   assert summary.evaluate('e=>e.style.getPropertyValue("--bot-card-head")')==tones[1]
+   if w==390 and key in ('avwap','alfa','ict') and os.getenv('PUSULA_SAVE_PREVIEWS'):summary.screenshot(path='/tmp/pusula-palette-'+key+'.png')
+   eye=summary.locator('[data-summary-action=eye]');expect(eye).to_be_enabled(timeout=10000);expect(eye).to_have_attribute('aria-pressed','false');eye.click();expect(eye).to_have_attribute('aria-pressed','true');eye.click();expect(eye).to_have_attribute('aria-pressed','false')
+   card.get_by_role('button',name='KURALLAR',exact=True).click();expect(card.locator('.pc-unified-extra li').first).to_be_visible();card.get_by_role('button',name='BİLGİ',exact=True).click();expect(card.locator('.pc-unified-extra p').first).to_be_visible();card.get_by_role('button',name='BİLGİ',exact=True).click()
    assert card.locator('[data-field=frame] option').evaluate_all("els=>els.map(x=>x.value)")==['all','15m','30m','1h','2h','4h','6h','12h','1d'],key
    pg.locator(gear).click()
+  assert pg.locator('[data-bot-palette]').evaluate_all('els=>new Set(els.map(e=>e.dataset.botPalette)).size')==12
   print(engine,w,'12 actual cards PASS',flush=True);pg.close()
  b.close()
