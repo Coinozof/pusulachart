@@ -560,7 +560,7 @@ async function liqHistory(bars,{pine,code,pair,signal,rules,aux}){
   while(h<top.length&&top[h].at<=b.t){dir=rules.liqUpperMode==='signal'?(top[h].buy?1:top[h].sell?-1:0):top[h].dir;h++;}
   const {buy,sell}=marks[i]||{},before=oi.get(b.t-Math.round(chart*3*H)),current=oi.get(b.t);
   return {t:b.t,c:b.c,chart,qualityMetrics:snapshots.get(b.t)||null,oiChange:before>0&&Number.isFinite(current)?(current/before-1)*100:null,
-   buy:!!buy,sell:!!sell,lo3:!upper||dir===1,hi3:!upper||dir===-1,lows:[],highs:[],stopLo:null,stopHi:null,upperClosed:false,...(rev?{sellWatch:marks[i]?.sellWatch??null,buyWatch:marks[i]?.buyWatch??null,signalLow:marks[i]?.signalLow,signalHigh:marks[i]?.signalHigh}: {})};
+   buy:!!buy,sell:!!sell,lo3:!upper||dir===1,hi3:!upper||dir===-1,lows:[],highs:[],stopLo:null,stopHi:null,upperClosed:false,...(rev?{sellWatch:marks[i]?.sellWatch??null,buyWatch:marks[i]?.buyWatch??null,revHH:marks[i]?.revHH??null,revLL:marks[i]?.revLL??null,signalLow:marks[i]?.signalLow,signalHigh:marks[i]?.signalHigh}: {})};
  });
 }
 async function indicatorHistory(bars,{pine,code,pair,signal,rules,aux}){
