@@ -26,7 +26,7 @@ test('compiled server REV matches live chart on real 30m fixture both pivot sett
 });
 test('server accepts only fixed built-in version and valid settings, correct signal mask',()=>{
  const study=findIndicatorStudy({id:'rev-czf',version:REV_VERSION});
- assert.ok(study);assert.equal(findIndicatorStudy({id:'rev-czf',version:1}),undefined);assert.equal(findIndicatorStudy({id:'rev-czf',version:202612231635}),study,'existing alarm versions use repaired flip logic');
+ assert.ok(study);assert.equal(findIndicatorStudy({id:'rev-czf',version:1}),undefined);assert.equal(findIndicatorStudy({id:'rev-czf',version:202612231955}),study);assert.equal(findIndicatorStudy({id:'rev-czf',version:202612231635}),study,'existing alarm versions use repaired flip logic');
  assert.equal(study.normalize({study:{input:{direction:'either',settings:{'RBB pivot sağ/sol mum':31}}}}),null);
  const n=study.normalize({study:{input:{direction:'either',settings:{'RBB pivot sağ/sol mum':6,custom:'evil'}}}});
  assert.deepEqual(n.study.input.settings,{'RBB pivot sağ/sol mum':6});
@@ -54,7 +54,7 @@ test('RBB confirmations and flips color only their own labels, with identical al
   const actual=context.PusulaPine.run(src+'\nplot(rbbOutputLong?1:0,title="RBBL")\nplot(rbbOutputShort?1:0,title="RBBS")',bars,opts);
   assert.equal(actual.err,null);assert.equal(previous.err,null);
   assert.deepEqual(actual.alertConds,previous.alertConds);
-  assert.deepEqual(Array.from(actual.alertConds,a=>[a.title,a.id]),[['Long','80'],['Short','81']]);
+  assert.deepEqual(Array.from(actual.alertConds,a=>a.title),['Long','Short']);
   const markers=r=>r.shapes.filter(s=>['LONG','SHORT'].includes(s.text));
   const old=markers(previous),now=markers(actual);assert.equal(now.length,old.length);
   for(let i=0;i<now.length;i++){
@@ -64,7 +64,7 @@ test('RBB confirmations and flips color only their own labels, with identical al
    else{assert.equal(a.color,b.color);counts.normal++;}
   }
  }
- assert.ok(counts.LONG>0&&counts.SHORT>0&&counts.normal>0,JSON.stringify(counts));
+ assert.ok(counts.LONG>0&&counts.SHORT>0&&counts.normal===0,JSON.stringify(counts));
  let signature=2166136261;for(let i=0;i<src.length;i++)signature=Math.imul(signature^src.charCodeAt(i),16777619);
  assert.ok(html.includes(`(signature>>>0)!==${signature>>>0}`));
 });

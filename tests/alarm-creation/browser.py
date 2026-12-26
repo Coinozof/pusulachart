@@ -26,7 +26,7 @@ def run(browser,width):
   if u.startswith('https://pusula-alarm.coinozof.workers.dev/api/alert-push/'):
    name=u.split('/')[-1]; data=r.request.post_data_json if r.request.method=='POST' else {}
    if r.request.method=='OPTIONS':return r.fulfill(status=204,headers={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'POST, GET, OPTIONS'})
-   if name.startswith('config'):return r.fulfill(json={'publicKey':'test','enrollmentRequired':True,'accountEnrollment':True,'serverRevCzfAlarms':202612231955,'serverPriceCloseAlarms':True,'serverIndicatorAlarms':True,'sharedAlarms':True},headers={'access-control-allow-origin':'*'})
+   if name.startswith('config'):return r.fulfill(json={'publicKey':'test','enrollmentRequired':True,'accountEnrollment':True,'serverRevCzfAlarms':202612261728,'serverPriceCloseAlarms':True,'serverIndicatorAlarms':True,'sharedAlarms':True},headers={'access-control-allow-origin':'*'})
    if name=='sync':
     calls.append(name)
     assert data.get('account',{}).get('handle')=='test_alpha' or r.request.headers.get('authorization')

@@ -1,0 +1,1155 @@
+//@version=6
+indicator("REV-CZF", shorttitle="REV-CZF", overlay=true, max_boxes_count=200, pc_keep_rbb_history=true)
+
+// Yeni, bağımsız dip/tepe çekirdeği. Sadece tamamlanmış mumlar.
+color longColor = input.color(color.teal, "Long rengi")
+color shortColor = input.color(color.purple, "Short rengi")
+bool showWatch = input.bool(true, "Dönüş izleme seviyesi")
+bool volumeSupport = input.bool(true, "Hacim teyidi (önceki 3 mum ortalaması)")
+bool repeatConfirm = input.bool(true, "Başarısız dönüşte yeniden yapı teyidi")
+bool hourConfirm = input.bool(true, "1 Saat · Güçlü karşı trend teyidi")
+bool shockConfirm = input.bool(true, "1 Saat · Aşırı hacimli dönüş teyidi")
+bool structureConfirm = input.bool(true, "1 Saat · Sığ ve gecikmiş dönüş teyidi")
+bool lateConfirm = input.bool(true, "1 Saat · Zayıf son teyit filtresi")
+bool qualityConfirm = input.bool(true, "1 Saat · Karşı trend zayıf yapı filtresi")
+bool researchConfirm = input.bool(true, "1 Saat · İki yıllık güçlü dönüş teyidi")
+bool researchReject = input.bool(true, "1 Saat · İki yıllık zayıf dönüş filtresi")
+bool researchRejectActive = researchReject and timeframe.isintraday and timeframe.multiplier == 60
+bool researchActive = researchConfirm and timeframe.isintraday and timeframe.multiplier == 60
+bool instantConfirm = input.bool(true, "1 Saat · Sert iki mum dönüşü")
+bool rangeConfirm = input.bool(false, "1 Saat · Sıkışma sonrası kırılım (deneysel)")
+bool qualityActive = qualityConfirm and timeframe.isintraday and timeframe.multiplier == 60
+bool instantActive = instantConfirm and timeframe.isintraday and timeframe.multiplier == 60
+bool rangeActive = rangeConfirm and timeframe.isintraday and timeframe.multiplier == 60
+bool baseConfirm = input.bool(true, "1 Saat · Çift dip/tepe taban dönüşü")
+bool lateActive = lateConfirm and timeframe.isintraday and timeframe.multiplier == 60
+bool baseActive = baseConfirm and timeframe.isintraday and timeframe.multiplier == 60
+bool structureActive = structureConfirm and timeframe.isintraday and timeframe.multiplier == 60
+bool shockActive = shockConfirm and timeframe.isintraday and timeframe.multiplier == 60
+
+float tr = math.max(high - low, math.max(math.abs(high - nz(close[1], open)), math.abs(low - nz(close[1], open))))
+var float rangeAtr = na
+rangeAtr := na(rangeAtr[1]) ? tr : (13 * rangeAtr[1] + tr) / 14
+float priorAtr = rangeAtr[1]
+float priorHigh = ta.highest(high[1], 12)
+float priorLow = ta.lowest(low[1], 12)
+float breakHigh = ta.highest(high[1], 2)
+float breakLow = ta.lowest(low[1], 2)
+float repeatHigh = ta.highest(high[1], 3)
+float repeatLow = ta.lowest(low[1], 3)
+float prevVol = ta.sma(volume[1], 3)
+bool volumeOK = not volumeSupport or (not na(prevVol) and prevVol > 0 and volume >= prevVol)
+
+var int buyAt = na
+var float buyExtreme = na
+var float buyLevel = na
+var float buyAtr = na
+var int sellAt = na
+var float sellExtreme = na
+var float sellLevel = na
+var float sellAtr = na
+var int lastBuy = na
+var int lastSell = na
+var int confirmedSide = 0
+var float confirmedExtreme = na
+var bool confirmedFailed = false
+var bool buyShock = false
+var bool sellShock = false
+bool longException = false
+bool shortException = false
+var int shockSide = 0
+var int shockAt = na
+int buyAgeNow = 0
+int sellAgeNow = 0
+bool baseTriggeredLong = false
+bool baseTriggeredShort = false
+bool rawLong = false
+bool rawShort = false
+bool longSignal = false
+bool shortSignal = false
+
+if barstate.isconfirmed and bar_index >= 20 and not na(priorAtr) and priorAtr > 0
+    // Önceki 12 mumun dibini süpüren ve 3 ATR'lik hareketi tamamlayan aday.
+    if low < priorLow and priorHigh - low >= 3 * priorAtr
+        buyAt := bar_index
+        buyExtreme := low
+        buyLevel := priorLow
+        buyAtr := priorAtr
+        buyShock := shockActive and not na(prevVol) and prevVol > 0 and volume >= 4 * prevVol and high - low >= 1.5 * priorAtr and close > buyLevel and close > open
+    if high > priorHigh and high - priorLow >= 3 * priorAtr
+        sellAt := bar_index
+        sellExtreme := high
+        sellLevel := priorHigh
+        sellAtr := priorAtr
+        sellShock := shockActive and not na(prevVol) and prevVol > 0 and volume >= 4 * prevVol and high - low >= 1.5 * priorAtr and close < sellLevel and close < open
+
+    longException := shockActive and buyShock and not na(buyAt) and bar_index - buyAt <= 3 and (close-open)/math.max(high-low, 0.000000001) >= 0.5
+    shortException := shockActive and sellShock and not na(sellAt) and bar_index - sellAt <= 3 and (open-close)/math.max(high-low, 0.000000001) >= 0.5
+    if not na(buyAt)
+        if bar_index - buyAt > 6
+            buyAt := na
+        else if close > buyLevel and close > breakHigh and close - buyExtreme >= 0.75 * buyAtr and (volumeOK or longException) and (na(lastBuy) or bar_index - lastBuy > 6)
+            buyAgeNow := bar_index - buyAt
+            rawLong := true
+            lastBuy := bar_index
+            buyAt := na
+    if not na(sellAt)
+        if bar_index - sellAt > 6
+            sellAt := na
+        else if close < sellLevel and close < breakLow and sellExtreme - close >= 0.75 * sellAtr and (volumeOK or shortException) and (na(lastSell) or bar_index - lastSell > 6)
+            sellAgeNow := bar_index - sellAt
+            rawShort := true
+            lastSell := bar_index
+            sellAt := na
+
+    // A failed accepted reversal may not issue another same-direction signal
+    // unless the new confirmed close clears a wider (three-candle) structure.
+    // The first reversal and the opposite-direction signal are unchanged.
+    if confirmedSide == 1 and close < confirmedExtreme
+        confirmedFailed := true
+    if confirmedSide == -1 and close > confirmedExtreme
+        confirmedFailed := true
+    if rawLong and (not repeatConfirm or confirmedSide != 1 or not confirmedFailed or close > repeatHigh)
+        longSignal := true
+        confirmedSide := 1
+        confirmedExtreme := buyExtreme
+        confirmedFailed := false
+    if rawShort and (not repeatConfirm or confirmedSide != -1 or not confirmedFailed or close < repeatLow)
+        shortSignal := true
+        confirmedSide := -1
+        confirmedExtreme := sellExtreme
+        confirmedFailed := false
+
+           
+// One-hour only: don't call a weak counter-trend bounce a confirmed turn.
+// 4H direction is computed from completed, contiguous one-hour buckets;
+// the active 4H candle is never used to decide its own prior trend.
+bool hourActive = hourConfirm and timeframe.isintraday and timeframe.multiplier == 60
+int bucketMs = 14400000
+int hourMs = 3600000
+int bucketAt = int(math.floor(time / bucketMs)) * bucketMs
+var int curBucket = na
+var int curCount = 0
+var float bucketHi = na
+var float bucketLo = na
+var float lastBucketHi = na
+var float lastBucketLo = na
+var float prevBucketHi = na
+var float prevBucketLo = na
+var float olderBucketHi = na
+var float olderBucketLo = na
+var int lastBucketAt = na
+var int prevBucketAt = na
+var int olderBucketAt = na
+var int fourDir = 0
+if barstate.isconfirmed and (hourActive or structureActive or lateActive or qualityActive or rangeActive)
+    if na(curBucket) or bucketAt != curBucket
+        if curCount == 4 and not na(curBucket) and bucketAt == curBucket + bucketMs
+            if not na(lastBucketHi) and bucketHi < lastBucketHi and bucketLo < lastBucketLo
+                fourDir := -1
+            if not na(lastBucketHi) and bucketHi > lastBucketHi and bucketLo > lastBucketLo
+                fourDir := 1
+            olderBucketHi := prevBucketHi
+            olderBucketLo := prevBucketLo
+            olderBucketAt := prevBucketAt
+            prevBucketHi := lastBucketHi
+            prevBucketLo := lastBucketLo
+            prevBucketAt := lastBucketAt
+            lastBucketAt := curBucket
+            lastBucketHi := bucketHi
+            lastBucketLo := bucketLo
+        curBucket := bucketAt
+        curCount := 0
+        bucketHi := high
+        bucketLo := low
+    if time == curBucket + curCount * hourMs
+        curCount += 1
+        bucketHi := math.max(bucketHi, high)
+        bucketLo := math.min(bucketLo, low)
+
+float old12Hi = ta.highest(high[13], 12)
+float old12Lo = ta.lowest(low[13], 12)
+float sixHi = ta.highest(high[1], 6)
+float sixLo = ta.lowest(low[1], 6)
+bool persistentDown = priorHigh < old12Hi and priorLow < old12Lo
+bool persistentUp = priorHigh > old12Hi and priorLow > old12Lo
+float candleSpan = math.max(high-low, 0.000000001)
+bool strongVolume = not na(prevVol) and prevVol > 0 and volume >= 1.25 * prevVol
+bool strongBullBody = (close-open)/candleSpan >= 0.65
+bool strongBearBody = (open-close)/candleSpan >= 0.65
+if hourActive and barstate.isconfirmed
+    if longSignal and fourDir == -1 and persistentDown and close <= sixHi and not strongVolume and not strongBullBody and not longException
+        longSignal := false
+    if shortSignal and fourDir == 1 and persistentUp and close >= sixLo and not strongVolume and not strongBearBody and not shortException
+        shortSignal := false
+
+// Exceptional sweep rejection: allow the full-body structural break even when the
+// shock candle inflated the trailing volume average. For up to 48 closed hourly
+// bars, an opposite signal must clear the prior six bars before being accepted.
+if shockActive and barstate.isconfirmed
+    if longSignal
+        if shockSide == -1 and not na(shockAt) and bar_index - shockAt <= 48
+            if close <= sixHi
+                longSignal := false
+            else
+                shockSide := 0
+        if longSignal and buyShock
+            shockSide := 1
+            shockAt := bar_index
+    if shortSignal
+        if shockSide == 1 and not na(shockAt) and bar_index - shockAt <= 48
+            if close >= sixLo
+                shortSignal := false
+            else
+                shockSide := 0
+        if shortSignal and sellShock
+            shockSide := -1
+            shockAt := bar_index
+
+// Only suppress shallow or stale reversals within a pronounced opposing 6h
+// structure. Require contiguous closed 4h candles; strong recoveries and
+// exceptional sweep confirmations remain valid. This is a signal quality
+// gate, not a stop-loss or a guarantee of reversal profitability.
+float oldSixHi = ta.highest(high[7], 6)
+float oldSixLo = ta.lowest(low[7], 6)
+bool sixFalling = oldSixHi - sixHi >= 0.4 * priorAtr and oldSixLo - sixLo >= 0.4 * priorAtr
+bool sixRising = sixHi - oldSixHi >= 0.4 * priorAtr and sixLo - oldSixLo >= 0.4 * priorAtr
+bool validFour1 = not na(lastBucketAt) and not na(prevBucketAt) and lastBucketAt - prevBucketAt == bucketMs and bucketAt - lastBucketAt == bucketMs
+bool validFour2 = validFour1 and not na(olderBucketAt) and prevBucketAt - olderBucketAt == bucketMs
+bool fourLower1 = validFour1 and lastBucketHi < prevBucketHi
+bool fourHigher1 = validFour1 and lastBucketLo > prevBucketLo
+bool fourLower2 = validFour2 and fourLower1 and prevBucketHi < olderBucketHi
+bool fourHigher2 = validFour2 and fourHigher1 and prevBucketLo > olderBucketLo
+bool shallowLong = not na(buyAtr) and buyAtr > 0 and (buyLevel-buyExtreme)/buyAtr < 0.25 and buyAgeNow >= 1 and fourLower2
+bool shallowShort = not na(sellAtr) and sellAtr > 0 and (sellExtreme-sellLevel)/sellAtr < 0.25 and sellAgeNow >= 1 and fourHigher2
+bool staleLong = buyAgeNow >= 6 and fourLower1
+bool staleShort = sellAgeNow >= 6 and fourHigher1
+bool doubleVolume = not na(prevVol) and prevVol > 0 and volume >= 2 * prevVol
+if structureActive and barstate.isconfirmed and not na(priorAtr) and priorAtr > 0
+    if longSignal and fourDir == -1 and sixFalling and close <= sixHi and not longException and close < lastBucketHi + 0.1 * priorAtr and not doubleVolume and close-buyExtreme < 3 * buyAtr and (shallowLong or staleLong)
+        longSignal := false
+    if shortSignal and fourDir == 1 and sixRising and close >= sixLo and not shortException and close > lastBucketLo - 0.1 * priorAtr and not doubleVolume and sellExtreme-close < 3 * sellAtr and (shallowShort or staleShort)
+        shortSignal := false
+
+// A sweep near expiry with barely any volume and only a marginal recovery
+// of the prior closed 4h boundary is insufficient within falling/rising 6h structure.
+bool sixDown = sixHi < oldSixHi and sixLo < oldSixLo
+bool sixUp = sixHi > oldSixHi and sixLo > oldSixLo
+bool weakLateVol = not na(prevVol) and prevVol > 0 and volume < 1.2 * prevVol
+if lateActive and barstate.isconfirmed and not na(priorAtr) and priorAtr > 0
+    if longSignal and fourDir == -1 and sixDown and close <= sixHi and not longException and buyAgeNow >= 5 and close-buyExtreme < 2.5 * buyAtr and close < lastBucketHi + 0.25 * priorAtr and weakLateVol
+        longSignal := false
+    if shortSignal and fourDir == 1 and sixUp and close >= sixLo and not shortException and sellAgeNow >= 5 and sellExtreme-close < 2.5 * sellAtr and close > lastBucketLo - 0.25 * priorAtr and weakLateVol
+        shortSignal := false
+
+// Distinct, rare delayed base pattern. Initial severe sweep remains watched
+// if its extreme is intact, and a near-level high-volume retest develops.
+// Then only a confirmed directional closing break is allowed.
+var int baseBuyAt = na
+var float baseBuyExt = na
+var float baseBuyAtr = na
+var int baseBuyRet = na
+var int baseSellAt = na
+var float baseSellExt = na
+var float baseSellAtr = na
+var int baseSellRet = na
+var int baseLastLong = na
+var int baseLastShort = na
+bool baseVolume = not na(prevVol) and prevVol > 0 and volume >= 2 * prevVol
+bool retestVolume = not na(prevVol) and prevVol > 0 and volume >= 3 * prevVol
+if baseActive and barstate.isconfirmed and bar_index >= 72 and not na(priorAtr) and priorAtr > 0
+    if not na(time[1]) and time - time[1] != hourMs
+        baseBuyAt := na
+        baseSellAt := na
+        baseBuyRet := na
+        baseSellRet := na
+    if not na(baseBuyAt) and (bar_index-baseBuyAt > 84 or low < baseBuyExt)
+        baseBuyAt := na
+        baseBuyRet := na
+    if not na(baseSellAt) and (bar_index-baseSellAt > 84 or high > baseSellExt)
+        baseSellAt := na
+        baseSellRet := na
+    if na(baseBuyAt) and low < priorLow and priorHigh-low >= 5 * priorAtr
+        baseBuyAt := bar_index
+        baseBuyExt := low
+        baseBuyAtr := priorAtr
+        baseBuyRet := na
+    if na(baseSellAt) and high > priorHigh and high-priorLow >= 5 * priorAtr
+        baseSellAt := bar_index
+        baseSellExt := high
+        baseSellAtr := priorAtr
+        baseSellRet := na
+    if not na(baseBuyAt)
+        if longSignal
+            baseBuyAt := na
+            baseBuyRet := na
+            baseLastLong := bar_index
+        else
+            if bar_index-baseBuyAt >= 8 and bar_index-baseBuyAt <= 36 and low < sixLo and low-baseBuyExt <= 0.75*baseBuyAtr and retestVolume and high-low >= 1.25*priorAtr
+                baseBuyRet := bar_index
+            if not na(baseBuyRet) and bar_index-baseBuyRet >= 6 and bar_index-baseBuyRet <= 48 and close-sixHi >= 0.2*priorAtr and baseVolume and (close-open)/candleSpan >= 0.5 and close-baseBuyExt >= 2*baseBuyAtr and (na(baseLastLong) or bar_index-baseLastLong > 12)
+                longSignal := true
+                baseTriggeredLong := true
+                baseLastLong := bar_index
+                baseBuyAt := na
+                baseBuyRet := na
+    if not na(baseSellAt)
+        if shortSignal
+            baseSellAt := na
+            baseSellRet := na
+            baseLastShort := bar_index
+        else
+            if bar_index-baseSellAt >= 8 and bar_index-baseSellAt <= 36 and high > sixHi and baseSellExt-high <= 0.75*baseSellAtr and retestVolume and high-low >= 1.25*priorAtr
+                baseSellRet := bar_index
+            if not na(baseSellRet) and bar_index-baseSellRet >= 6 and bar_index-baseSellRet <= 48 and sixLo-close >= 0.2*priorAtr and baseVolume and (open-close)/candleSpan >= 0.5 and baseSellExt-close >= 2*baseSellAtr and (na(baseLastShort) or bar_index-baseLastShort > 12)
+                shortSignal := true
+                baseTriggeredShort := true
+                baseLastShort := bar_index
+                baseSellAt := na
+                baseSellRet := na
+
+// Weak counter-trend micro reactions are not full reversals. Keep the
+// previous exceptional-base and strong confirmed reversal paths intact.
+float buySweepNorm = (buyLevel-buyExtreme)/buyAtr
+float sellSweepNorm = (sellExtreme-sellLevel)/sellAtr
+float buyRecoveryNorm = (close-buyExtreme)/buyAtr
+float sellRecoveryNorm = (sellExtreme-close)/sellAtr
+float falling6 = math.min(oldSixHi-sixHi,oldSixLo-sixLo)/priorAtr
+float rising6 = math.min(sixHi-oldSixHi,sixLo-oldSixLo)/priorAtr
+float volRatio = volume/math.max(nz(prevVol,0),0.000000001)
+float buyClear4 = (close-lastBucketHi)/priorAtr
+float sellClear4 = (lastBucketLo-close)/priorAtr
+float buyBreak6 = (close-sixHi)/priorAtr
+float sellBreak6 = (sixLo-close)/priorAtr
+bool weakBuyA = buyClear4 < 0.1 and buyRecoveryNorm < 2 and ((buySweepNorm < 0.2 and buyRecoveryNorm < 1.5) or (buyAgeNow >= 5 and (close-open)/candleSpan < 0.35))
+bool weakSellA = sellClear4 < 0.1 and sellRecoveryNorm < 2 and ((sellSweepNorm < 0.2 and sellRecoveryNorm < 1.5) or (sellAgeNow >= 5 and (open-close)/candleSpan < 0.35))
+bool weakBuyB = (buySweepNorm < 0.25 and buyRecoveryNorm < 2 and buyClear4 < 0.1 and buyBreak6 < 0.1 and volRatio < 1.5) or (buyRecoveryNorm < 2 and buySweepNorm < 0.6 and falling6 >= 0.8 and buyBreak6 < 0 and buyClear4 < 0 and volRatio < 1.5) or (buyAgeNow >= 6 and buyBreak6 < 0 and buyClear4 < 0 and volRatio < 1.5)
+bool weakSellB = (sellSweepNorm < 0.25 and sellRecoveryNorm < 2 and sellClear4 < 0.1 and sellBreak6 < 0.1 and volRatio < 1.5) or (sellRecoveryNorm < 2 and sellSweepNorm < 0.6 and rising6 >= 0.8 and sellBreak6 < 0 and sellClear4 < 0 and volRatio < 1.5) or (sellAgeNow >= 6 and sellBreak6 < 0 and sellClear4 < 0 and volRatio < 1.5)
+if qualityActive and barstate.isconfirmed and not na(priorAtr) and priorAtr > 0 and validFour1
+    if longSignal and not baseTriggeredLong and not longException and fourDir == -1 and falling6 >= 0.15 and close < priorHigh and (weakBuyA or weakBuyB)
+        longSignal := false
+    if shortSignal and not baseTriggeredShort and not shortException and fourDir == 1 and rising6 >= 0.15 and close > priorLow and (weakSellA or weakSellB)
+        shortSignal := false
+
+// Rare two-candle reversal following a capitulation impulse. Strong
+// opposite candle must engulf the body and sweep the 24h extreme.
+float high24 = ta.highest(high[1],24)
+float low24 = ta.lowest(low[1],24)
+float priorVol3 = ta.sma(volume[2],3)
+float prevSpan = math.max(high[1]-low[1],0.000000001)
+if instantActive and barstate.isconfirmed and bar_index >= 24 and not na(priorAtr) and priorAtr > 0 and not na(priorVol3) and priorVol3 > 0 and volume[1] >= 3*priorVol3 and volRatio >= 2 and high-low >= 2.5*priorAtr
+    if not longSignal and (open[1]-close[1])/prevSpan >= 0.6 and (close-open)/candleSpan >= 0.65 and close > open[1] and low < low24 and close-low >= 2*priorAtr and high24-low >= 4*priorAtr
+        longSignal := true
+    if not shortSignal and (close[1]-open[1])/prevSpan >= 0.6 and (open-close)/candleSpan >= 0.65 and close < open[1] and high > high24 and high-close >= 2*priorAtr and high-low24 >= 4*priorAtr
+        shortSignal := true
+
+// Experimental delayed range escape. Kept off by default because broader
+// cross-pair evidence is mixed. The original swing must stay intact and
+// compression, volume, structural breakout and next close must all confirm.
+var int rangeBuyAt = na
+var float rangeBuyExt = na
+var float rangeBuyAtr = na
+var int rangeBuyBreakAt = na
+var float rangeBuyBreakLevel = na
+var float rangeBuyBreakAtr = na
+var float rangeBuyBreakClose = na
+var int rangeSellAt = na
+var float rangeSellExt = na
+var float rangeSellAtr = na
+var int rangeSellBreakAt = na
+var float rangeSellBreakLevel = na
+var float rangeSellBreakAtr = na
+var float rangeSellBreakClose = na
+var int rangeLastLong = na
+var int rangeLastShort = na
+float sixRange = sixHi-sixLo
+float olderSixRange = oldSixHi-oldSixLo
+float vol6 = ta.sma(volume[1],6)
+float vol24 = ta.sma(volume[1],24)
+bool rangeImpulse = not na(vol6) and vol6 > 0 and not na(vol24) and vol24 > 0 and volume >= 2.5*vol6 and high-low >= 1.5*priorAtr and (volume >= 1.5*vol24 or (sixRange <= priorAtr and volume >= 4*vol6))
+bool compression = sixRange <= 2.1*priorAtr and sixRange <= 0.85*olderSixRange
+if rangeActive and barstate.isconfirmed and bar_index >= 48 and not na(priorAtr) and priorAtr > 0
+    if not na(time[1]) and time-time[1] != hourMs
+        rangeBuyAt := na
+        rangeSellAt := na
+        rangeBuyBreakAt := na
+        rangeSellBreakAt := na
+    if not na(rangeBuyAt) and (bar_index-rangeBuyAt > 24 or low < rangeBuyExt)
+        rangeBuyAt := na
+        rangeBuyBreakAt := na
+    if not na(rangeSellAt) and (bar_index-rangeSellAt > 24 or high > rangeSellExt)
+        rangeSellAt := na
+        rangeSellBreakAt := na
+    if na(rangeBuyAt) and low < priorLow and high24-low >= 5*priorAtr
+        rangeBuyAt := bar_index
+        rangeBuyExt := low
+        rangeBuyAtr := priorAtr
+    if na(rangeSellAt) and high > priorHigh and high-low24 >= 5*priorAtr
+        rangeSellAt := bar_index
+        rangeSellExt := high
+        rangeSellAtr := priorAtr
+    if not na(rangeBuyAt)
+        if longSignal
+            rangeBuyAt := na
+            rangeBuyBreakAt := na
+            rangeLastLong := bar_index
+        else
+            if not na(rangeBuyBreakAt)
+                if bar_index == rangeBuyBreakAt+1 and close-rangeBuyBreakLevel >= 0.1*rangeBuyBreakAtr and close-rangeBuyBreakClose >= -0.5*rangeBuyBreakAtr and low >= rangeBuyExt
+                    longSignal := true
+                    rangeLastLong := bar_index
+                    rangeBuyAt := na
+                rangeBuyBreakAt := na
+            if not na(rangeBuyAt) and bar_index-rangeBuyAt >= 7 and compression and rangeImpulse and validFour1 and close-lastBucketHi >= 0.5*priorAtr and close-sixHi >= 0.2*priorAtr and volRatio >= 2 and (close-open)/candleSpan >= 0.5 and close-rangeBuyExt >= 1.75*rangeBuyAtr and (na(rangeLastLong) or bar_index-rangeLastLong > 12)
+                rangeBuyBreakAt := bar_index
+                rangeBuyBreakLevel := sixHi
+                rangeBuyBreakAtr := priorAtr
+                rangeBuyBreakClose := close
+    if not na(rangeSellAt)
+        if shortSignal
+            rangeSellAt := na
+            rangeSellBreakAt := na
+            rangeLastShort := bar_index
+        else
+            if not na(rangeSellBreakAt)
+                if bar_index == rangeSellBreakAt+1 and rangeSellBreakLevel-close >= 0.1*rangeSellBreakAtr and rangeSellBreakClose-close >= -0.5*rangeSellBreakAtr and high <= rangeSellExt
+                    shortSignal := true
+                    rangeLastShort := bar_index
+                    rangeSellAt := na
+                rangeSellBreakAt := na
+            if not na(rangeSellAt) and bar_index-rangeSellAt >= 7 and compression and rangeImpulse and validFour1 and lastBucketLo-close >= 0.5*priorAtr and sixLo-close >= 0.2*priorAtr and volRatio >= 2 and (open-close)/candleSpan >= 0.5 and rangeSellExt-close >= 1.75*rangeSellAtr and (na(rangeLastShort) or bar_index-rangeLastShort > 12)
+                rangeSellBreakAt := bar_index
+                rangeSellBreakLevel := sixLo
+                rangeSellBreakAtr := priorAtr
+                rangeSellBreakClose := close
+
+// A small recovery within a persistent opposing six-bar range, without
+// a real six-bar closing break, is a weak original raw reversal. Learned
+// on the earlier development sample and tested on separate periods.
+if researchRejectActive and barstate.isconfirmed and not na(priorAtr) and priorAtr > 0
+    if longSignal and rawLong and not longException and not baseTriggeredLong and not na(buyAtr) and buyAtr > 0 and close-buyExtreme <= 1.25*buyAtr and close <= sixHi and falling6 >= 0.25
+        longSignal := false
+    if shortSignal and rawShort and not shortException and not baseTriggeredShort and not na(sellAtr) and sellAtr > 0 and sellExtreme-close <= 1.25*sellAtr and close >= sixLo and rising6 >= 0.25
+        shortSignal := false
+
+// Causal discovery from the 2025 development sample; validated on both
+// 2026 halves and symbols not used to choose the rule. A recent actual
+// sweep, sizable prior move, recovery and six-candle closing break.
+int auditBuyAge = -ta.lowestbars(low,7)
+int auditSellAge = -ta.highestbars(high,7)
+float auditBuyExtreme = ta.lowest(low,7)
+float auditSellExtreme = ta.highest(high,7)
+float auditBuyPrior = priorLow[auditBuyAge]
+float auditSellPrior = priorHigh[auditSellAge]
+float auditBuyLeg = high24[auditBuyAge] - auditBuyExtreme
+float auditSellLeg = auditSellExtreme - low24[auditSellAge]
+var int auditLastLong = na
+var int auditLastShort = na
+if researchActive and barstate.isconfirmed and bar_index >= 48 and not na(priorAtr) and priorAtr > 0 and not na(prevVol) and prevVol > 0
+    bool auditVol = volume >= prevVol
+    bool auditSpan = priorHigh-priorLow >= 2.6*priorAtr
+    bool auditBuy = not na(auditBuyPrior) and auditBuyExtreme <= auditBuyPrior and auditBuyLeg >= 2.5*priorAtr and close-auditBuyExtreme >= 2.25*priorAtr and close >= sixHi and auditSpan and auditVol
+    bool auditSell = not na(auditSellPrior) and auditSellExtreme >= auditSellPrior and auditSellLeg >= 2.5*priorAtr and auditSellExtreme-close >= 2.25*priorAtr and close <= sixLo and auditSpan and auditVol
+    if not longSignal and not rawLong and auditBuy and (na(auditLastLong) or bar_index-auditLastLong > 6)
+        longSignal := true
+    if not shortSignal and not rawShort and auditSell and (na(auditLastShort) or bar_index-auditLastShort > 6)
+        shortSignal := true
+    if longSignal
+        auditLastLong := bar_index
+    if shortSignal
+        auditLastShort := bar_index
+
+plot(showWatch and not na(buyAt) ? buyLevel : na, title="Dip dönüşü izleme", color=color.new(longColor, 20), linewidth=1, style=plot.style_stepline)
+plot(showWatch and not na(sellAt) ? sellLevel : na, title="Tepe dönüşü izleme", color=color.new(shortColor, 20), linewidth=1, style=plot.style_stepline)
+// Seçici aşama: zayıf dönüşlerde kapanmış yeni yapı teyidini bekle.
+bool stagedConfirm = input.bool(true, "1 Saat · Seçici ikinci dönüş onayı")
+bool stagedActive = stagedConfirm and timeframe.isintraday and timeframe.multiplier == 60
+float stagedLow = ta.lowest(low, 6)
+float stagedHigh = ta.highest(high, 6)
+var int stagedBuyAt = na
+var int stagedSellAt = na
+var float stagedBuyHigh = na
+var float stagedBuyLow = na
+var float stagedSellHigh = na
+var float stagedSellLow = na
+if stagedActive and barstate.isconfirmed and bar_index >= 20 and not na(priorAtr) and priorAtr > 0
+    bool stagedBuyReady = false
+    bool stagedSellReady = false
+    if not na(stagedBuyAt)
+        if bar_index - stagedBuyAt > 3 or low < stagedBuyLow
+            stagedBuyAt := na
+        else if close > stagedBuyHigh
+            stagedBuyAt := na
+            stagedBuyReady := true
+    if not na(stagedSellAt)
+        if bar_index - stagedSellAt > 3 or high > stagedSellHigh
+            stagedSellAt := na
+        else if close < stagedSellLow
+            stagedSellAt := na
+            stagedSellReady := true
+    if longSignal and close - stagedLow < 1.75 * priorAtr and close - close[6] < 0.5 * priorAtr
+        longSignal := false
+        stagedBuyAt := bar_index
+        stagedBuyHigh := high
+        stagedBuyLow := stagedLow
+    if shortSignal and stagedHigh - close < 1.75 * priorAtr and close[6] - close < 0.5 * priorAtr
+        shortSignal := false
+        stagedSellAt := bar_index
+        stagedSellHigh := stagedHigh
+        stagedSellLow := low
+    longSignal := longSignal or stagedBuyReady
+    shortSignal := shortSignal or stagedSellReady
+
+// Genel dönüş geometrisi: sinyalden önce anlamlı hareket ve o ana kadar oluşmuş dönüm adayı.
+bool geometryConfirm = input.bool(true, "1 Saat · Anlamlı dönüş yapısı")
+bool geometryActive = geometryConfirm and timeframe.isintraday and timeframe.multiplier == 60
+float geoLeftLow = ta.lowest(low[1], 3)
+float geoLeftHigh = ta.highest(high[1], 3)
+float geoPastCloseHigh = ta.highest(close[1], 12)
+float geoPastCloseLow = ta.lowest(close[1], 12)
+bool rightPivotConfirm = input.bool(true, "1 Saat · Tamamlanmış dip/tepe teyidi")
+bool rightPivotActive = rightPivotConfirm and geometryActive
+bool geoWaitBuy0 = false
+bool geoWaitBuy1 = false
+bool geoWaitBuy2 = false
+bool geoWaitSell0 = false
+bool geoWaitSell1 = false
+bool geoWaitSell2 = false
+bool rightBuyConfirmed = low[3] < ta.lowest(low, 3)
+bool rightSellConfirmed = high[3] > ta.highest(high, 3)
+if geometryActive and barstate.isconfirmed and bar_index >= 30 and (longSignal or shortSignal)
+    bool geoLong = false
+    bool geoShort = false
+    bool matureBuy = false
+    bool matureSell = false
+    bool anchorBuy0 = false
+    bool anchorBuy1 = false
+    bool anchorBuy2 = false
+    bool anchorSell0 = false
+    bool anchorSell1 = false
+    bool anchorSell2 = false
+    for geoAge = 0 to 6
+        float geoLow = low[geoAge]
+        float geoHigh = high[geoAge]
+        bool geoBuy = geoLow < geoLeftLow[geoAge] and geoPastCloseHigh[geoAge] - geoLow >= 2 * priorAtr[geoAge]
+        bool geoSell = geoHigh > geoLeftHigh[geoAge] and geoHigh - geoPastCloseLow[geoAge] >= 2 * priorAtr[geoAge]
+        for geoStep = 1 to 3
+            if geoStep <= geoAge
+                if low[geoAge-geoStep] <= geoLow
+                    geoBuy := false
+                if high[geoAge-geoStep] >= geoHigh
+                    geoSell := false
+        geoLong := geoLong or geoBuy
+        geoShort := geoShort or geoSell
+        if geoAge >= 3
+            matureBuy := matureBuy or geoBuy
+            matureSell := matureSell or geoSell
+        if geoAge == 0
+            anchorBuy0 := geoBuy
+            anchorSell0 := geoSell
+        if geoAge == 1
+            anchorBuy1 := geoBuy
+            anchorSell1 := geoSell
+        if geoAge == 2
+            anchorBuy2 := geoBuy
+            anchorSell2 := geoSell
+    // Taban/çift dip-tepe dönüşleri farklı bir yapıdır; kendi doğrulamalarıyla korunur.
+    longSignal := longSignal and (geoLong or baseTriggeredLong)
+    shortSignal := shortSignal and (geoShort or baseTriggeredShort)
+    if rightPivotActive and longSignal and geoLong and not matureBuy
+        geoWaitBuy0 := anchorBuy0
+        geoWaitBuy1 := anchorBuy1
+        geoWaitBuy2 := anchorBuy2
+        longSignal := false
+    if rightPivotActive and shortSignal and geoShort and not matureSell
+        geoWaitSell0 := anchorSell0
+        geoWaitSell1 := anchorSell1
+        geoWaitSell2 := anchorSell2
+        shortSignal := false
+if rightPivotActive and barstate.isconfirmed and bar_index >= 33
+    bool confirmBuy = rightBuyConfirmed and (geoWaitBuy2[1] or (geoWaitBuy1[2] and not (geoWaitBuy2[2] and rightBuyConfirmed[1])) or (geoWaitBuy0[3] and not (geoWaitBuy2[3] and rightBuyConfirmed[2]) and not (geoWaitBuy1[3] and rightBuyConfirmed[1])))
+    bool confirmSell = rightSellConfirmed and (geoWaitSell2[1] or (geoWaitSell1[2] and not (geoWaitSell2[2] and rightSellConfirmed[1])) or (geoWaitSell0[3] and not (geoWaitSell2[3] and rightSellConfirmed[2]) and not (geoWaitSell1[3] and rightSellConfirmed[1])))
+    longSignal := longSignal or confirmBuy
+    shortSignal := shortSignal or confirmSell
+
+// Devam teyidi: dönüşün gerçek fiyat hareketiyle desteklenmesini bekle.
+bool followConfirm = input.bool(true, "1 Saat · Hareket gücü teyidi (seçici)")
+float followMin = input.float(2.0, "Hareket gücü (ATR)", minval=1.25, maxval=2.0, step=0.25)
+bool followActive = followConfirm and rightPivotActive
+bool rearmConfirm = input.bool(true, "1 Saat · Bozulan dönüşü yeniden izle")
+bool rearmActive = rearmConfirm and followActive and followMin == 2.0
+var int rearmBuyStart = na
+var int rearmSellStart = na
+var int rearmBuyAt = na
+var int rearmSellAt = na
+var float rearmBuyExtreme = na
+var float rearmSellExtreme = na
+bool followBuy3 = false
+bool followBuy4 = false
+bool followBuy5 = false
+bool followSell3 = false
+bool followSell4 = false
+bool followSell5 = false
+var int lastFollowBuy = na
+var int lastFollowSell = na
+if followActive and barstate.isconfirmed and bar_index >= 40 and (longSignal or shortSignal)
+    bool anyBuy = false
+    bool anySell = false
+    bool strongBuy = false
+    bool strongSell = false
+    float followAnchorLow = na
+    float followAnchorHigh = na
+    for followAge = 3 to 6
+        float followLow = low[followAge]
+        float followHigh = high[followAge]
+        bool buyAnchor = followLow < geoLeftLow[followAge] and geoPastCloseHigh[followAge]-followLow >= 2*priorAtr[followAge]
+        bool sellAnchor = followHigh > geoLeftHigh[followAge] and followHigh-geoPastCloseLow[followAge] >= 2*priorAtr[followAge]
+        for rightStep = 1 to 3
+            if low[followAge-rightStep] <= followLow
+                buyAnchor := false
+            if high[followAge-rightStep] >= followHigh
+                sellAnchor := false
+        float afterHigh = close
+        float afterLow = close
+        for afterStep = 1 to 5
+            if afterStep < followAge
+                afterHigh := math.max(afterHigh, close[afterStep])
+                afterLow := math.min(afterLow, close[afterStep])
+        anyBuy := anyBuy or buyAnchor
+        anySell := anySell or sellAnchor
+        if buyAnchor
+            followAnchorLow := na(followAnchorLow) ? followLow : math.min(followAnchorLow,followLow)
+        if sellAnchor
+            followAnchorHigh := na(followAnchorHigh) ? followHigh : math.max(followAnchorHigh,followHigh)
+        strongBuy := strongBuy or (buyAnchor and afterHigh-followLow >= followMin*priorAtr[followAge])
+        strongSell := strongSell or (sellAnchor and followHigh-afterLow >= followMin*priorAtr[followAge])
+        if followAge == 3
+            followBuy3 := buyAnchor and longSignal
+            followSell3 := sellAnchor and shortSignal
+        if followAge == 4
+            followBuy4 := buyAnchor and longSignal
+            followSell4 := sellAnchor and shortSignal
+        if followAge == 5
+            followBuy5 := buyAnchor and longSignal
+            followSell5 := sellAnchor and shortSignal
+    if longSignal and anyBuy and not strongBuy
+        longSignal := false
+        if rearmActive
+            rearmBuyStart := bar_index
+            rearmBuyAt := na
+            rearmBuyExtreme := followAnchorLow
+    else
+        followBuy3 := false
+        followBuy4 := false
+        followBuy5 := false
+    if shortSignal and anySell and not strongSell
+        shortSignal := false
+        if rearmActive
+            rearmSellStart := bar_index
+            rearmSellAt := na
+            rearmSellExtreme := followAnchorHigh
+    else
+        followSell3 := false
+        followSell4 := false
+        followSell5 := false
+if followActive and barstate.isconfirmed and bar_index >= 43
+    bool pendingLong4 = followBuy3[1] and (na(lastFollowBuy) or lastFollowBuy <= bar_index-1)
+    bool pendingLong5 = (followBuy3[2] and (na(lastFollowBuy) or lastFollowBuy <= bar_index-2)) or (followBuy4[1] and (na(lastFollowBuy) or lastFollowBuy <= bar_index-1))
+    bool pendingLong6 = (followBuy3[3] and (na(lastFollowBuy) or lastFollowBuy <= bar_index-3)) or (followBuy4[2] and (na(lastFollowBuy) or lastFollowBuy <= bar_index-2)) or (followBuy5[1] and (na(lastFollowBuy) or lastFollowBuy <= bar_index-1))
+    bool pendingShort4 = followSell3[1] and (na(lastFollowSell) or lastFollowSell <= bar_index-1)
+    bool pendingShort5 = (followSell3[2] and (na(lastFollowSell) or lastFollowSell <= bar_index-2)) or (followSell4[1] and (na(lastFollowSell) or lastFollowSell <= bar_index-1))
+    bool pendingShort6 = (followSell3[3] and (na(lastFollowSell) or lastFollowSell <= bar_index-3)) or (followSell4[2] and (na(lastFollowSell) or lastFollowSell <= bar_index-2)) or (followSell5[1] and (na(lastFollowSell) or lastFollowSell <= bar_index-1))
+    bool fireBuy = false
+    bool fireSell = false
+    if pendingLong4 or pendingLong5 or pendingLong6 or pendingShort4 or pendingShort5 or pendingShort6
+        for waitAge = 4 to 6
+            bool pendingBuy = (waitAge==4 and pendingLong4) or (waitAge==5 and pendingLong5) or (waitAge==6 and pendingLong6)
+            bool pendingSell = (waitAge==4 and pendingShort4) or (waitAge==5 and pendingShort5) or (waitAge==6 and pendingShort6)
+            if pendingBuy or pendingSell
+                float waitingLow = low[waitAge]
+                float waitingHigh = high[waitAge]
+                bool intactBuy = true
+                bool intactSell = true
+                for watchStep = 0 to 5
+                    if watchStep < waitAge
+                        if low[watchStep] <= waitingLow
+                            intactBuy := false
+                        if high[watchStep] >= waitingHigh
+                            intactSell := false
+                fireBuy := fireBuy or (pendingBuy and intactBuy and close-waitingLow >= followMin*priorAtr[waitAge])
+                fireSell := fireSell or (pendingSell and intactSell and waitingHigh-close >= followMin*priorAtr[waitAge])
+    if fireBuy
+        lastFollowBuy := bar_index
+        longSignal := true
+        rearmBuyStart := na
+        rearmBuyAt := na
+    if fireSell
+        lastFollowSell := bar_index
+        shortSignal := true
+        rearmSellStart := na
+        rearmSellAt := na
+
+// Yeniden izleme: ilk aday zayıf kaldığında sonraki 6 mumda yeni bir ekstremi izle.
+if rearmActive and barstate.isconfirmed and bar_index >= 43
+    if not na(rearmBuyStart) and bar_index > rearmBuyStart
+        if bar_index - rearmBuyStart > 12
+            rearmBuyStart := na
+            rearmBuyAt := na
+        else
+            if bar_index - rearmBuyStart <= 6 and low < rearmBuyExtreme
+                rearmBuyExtreme := low
+                rearmBuyAt := (low < geoLeftLow and geoPastCloseHigh-low >= 2*priorAtr) ? bar_index : na
+            else if not na(rearmBuyAt) and low <= rearmBuyExtreme
+                rearmBuyAt := na
+            if not na(rearmBuyAt)
+                int rebuyAge = bar_index-rearmBuyAt
+                if rebuyAge >= 3 and rebuyAge <= 6 and close-rearmBuyExtreme >= 2*priorAtr[rebuyAge]
+                    longSignal := true
+                    rearmBuyStart := na
+                    rearmBuyAt := na
+    if not na(rearmSellStart) and bar_index > rearmSellStart
+        if bar_index - rearmSellStart > 12
+            rearmSellStart := na
+            rearmSellAt := na
+        else
+            if bar_index-rearmSellStart <= 6 and high > rearmSellExtreme
+                rearmSellExtreme := high
+                rearmSellAt := (high > geoLeftHigh and high-geoPastCloseLow >= 2*priorAtr) ? bar_index : na
+            else if not na(rearmSellAt) and high >= rearmSellExtreme
+                rearmSellAt := na
+            if not na(rearmSellAt)
+                int resellAge = bar_index-rearmSellAt
+                if resellAge >= 3 and resellAge <= 6 and rearmSellExtreme-close >= 2*priorAtr[resellAge]
+                    shortSignal := true
+                    rearmSellStart := na
+                    rearmSellAt := na
+
+// Aynı tamamlanmış dönüm noktasından ikinci sinyal üretme.
+var int usedLongPivot = na
+var int prevUsedLongPivot = na
+var int usedShortPivot = na
+var int prevUsedShortPivot = na
+if rearmActive and barstate.isconfirmed and bar_index >= 43 and (longSignal or shortSignal)
+    bool eligibleBuyNow = false
+    bool eligibleSellNow = false
+    int chosenBuy = na
+    int chosenSell = na
+    for seenAge = 3 to 6
+        float seenLow = low[seenAge]
+        float seenHigh = high[seenAge]
+        bool seenBuy = seenLow < geoLeftLow[seenAge] and geoPastCloseHigh[seenAge]-seenLow >= 2*priorAtr[seenAge]
+        bool seenSell = seenHigh > geoLeftHigh[seenAge] and seenHigh-geoPastCloseLow[seenAge] >= 2*priorAtr[seenAge]
+        float seenMax = close
+        float seenMin = close
+        for seenStep = 0 to 5
+            if seenStep < 3
+                if low[seenAge-seenStep-1] <= seenLow
+                    seenBuy := false
+                if high[seenAge-seenStep-1] >= seenHigh
+                    seenSell := false
+            if seenStep < seenAge
+                seenMax := math.max(seenMax,close[seenStep])
+                seenMin := math.min(seenMin,close[seenStep])
+        seenBuy := seenBuy and seenMax-seenLow >= 2*priorAtr[seenAge]
+        seenSell := seenSell and seenHigh-seenMin >= 2*priorAtr[seenAge]
+        eligibleBuyNow := eligibleBuyNow or seenBuy
+        eligibleSellNow := eligibleSellNow or seenSell
+        int seenIndex = bar_index-seenAge
+        if seenBuy and na(chosenBuy) and (na(usedLongPivot) or seenIndex!=usedLongPivot) and (na(prevUsedLongPivot) or seenIndex!=prevUsedLongPivot)
+            chosenBuy := seenIndex
+        if seenSell and na(chosenSell) and (na(usedShortPivot) or seenIndex!=usedShortPivot) and (na(prevUsedShortPivot) or seenIndex!=prevUsedShortPivot)
+            chosenSell := seenIndex
+    if longSignal and eligibleBuyNow
+        if na(chosenBuy)
+            longSignal := false
+        else
+            prevUsedLongPivot := usedLongPivot
+            usedLongPivot := chosenBuy
+    if shortSignal and eligibleSellNow
+        if na(chosenSell)
+            shortSignal := false
+        else
+            prevUsedShortPivot := usedShortPivot
+            usedShortPivot := chosenSell
+
+// Ana dönüş kuralı: Onaylı sağ/sol pivot kırılımı + 12 tamamlanmış mum içinde bölge sınırının fitille aşılması.
+bool rbbMainEnabled = input.bool(true, "RBB ana dönüş kuralı (Pivot/12)")
+int rbbMainConfirmBars = 12
+int rbbPivotBars = input.int(6, "RBB pivot sağ/sol mum", minval=1, maxval=30)
+bool rbbPivotShow = input.bool(true, "RBB HH/LH/HL/LL pivotları göster")
+bool rbbMainShow = input.bool(true, "RBB bölgelerini göster")
+color rbbMainBuyFill = input.color(color.new(#80BFFF, 70), "RBB LONG dolgu")
+color rbbMainSellFill = input.color(color.new(#F28B82, 70), "RBB SHORT dolgu")
+int rbbMainBoxLength = input.int(90, "RBB bölge uzunluğu", minval=1, maxval=90)
+var array<box> rbbMainBoxes = array.new_box()
+var array<box> rbbMainTailBoxes = array.new_box()
+var array<float> rbbMainBoxTops = array.new_float()
+var array<float> rbbMainBoxBottoms = array.new_float()
+var array<int> rbbMainBoxCreated = array.new_int()
+f_rbbMainAddZone(int anchor, float zoneTop, float zoneBottom, color fill) =>
+    if array.size(rbbMainBoxes) > 0
+        for bx = array.size(rbbMainBoxes)-1 to 0 by 1
+            bool recent = bar_index-array.get(rbbMainBoxCreated, bx) <= 120
+            bool overlap = zoneBottom <= array.get(rbbMainBoxTops, bx) and zoneTop >= array.get(rbbMainBoxBottoms, bx)
+            if recent and overlap
+                box.delete(array.get(rbbMainBoxes, bx))
+                box.delete(array.get(rbbMainTailBoxes, bx))
+            if not recent or overlap
+                array.remove(rbbMainTailBoxes, bx)
+                array.remove(rbbMainBoxes, bx)
+                array.remove(rbbMainBoxTops, bx)
+                array.remove(rbbMainBoxBottoms, bx)
+                array.remove(rbbMainBoxCreated, bx)
+    box zone = box.new(left=anchor, right=anchor+rbbMainBoxLength, top=zoneTop, bottom=zoneBottom, extend=extend.none, border_color=na, border_width=0, bgcolor=fill)
+    box tail = box.new(left=anchor+rbbMainBoxLength, right=anchor+144, top=zoneTop, bottom=zoneBottom, extend=extend.none, border_color=na, border_width=0, bgcolor=color.new(fill, 50))
+    array.push(rbbMainBoxes, zone)
+    array.push(rbbMainTailBoxes, tail)
+    array.push(rbbMainBoxTops, zoneTop)
+    array.push(rbbMainBoxBottoms, zoneBottom)
+    array.push(rbbMainBoxCreated, bar_index)
+
+float rbbMainPH = ta.pivothigh(high, rbbPivotBars, rbbPivotBars)
+float rbbMainPL = ta.pivotlow(low, rbbPivotBars, rbbPivotBars)
+var float rbbMainLastPeak = na
+var float rbbMainLastTrough = na
+var int rbbMainUpAnchor = na
+var int rbbMainDownAnchor = na
+var float rbbMainUpZoneLow = na
+var float rbbMainUpZoneHigh = na
+var float rbbMainDownZoneHigh = na
+var float rbbMainDownZoneLow = na
+var bool rbbMainUpBroke = false
+var bool rbbMainDownBroke = false
+var int rbbMainShortOrigin = na
+var int rbbMainLongOrigin = na
+var int rbbMainShortAnchor = na
+var int rbbMainLongAnchor = na
+var int rbbMainLastShortAnchor = na
+var int rbbMainLastLongAnchor = na
+var float rbbMainShortExtreme = na
+var float rbbMainLongExtreme = na
+var float rbbMainShortBoundary = na
+var float rbbMainShortZoneHigh = na
+var float rbbMainLongBoundary = na
+var float rbbMainLongZoneLow = na
+bool rbbMainLong = false
+bool rbbMainShort = false
+int rbbMainLongConfirmedOrigin = na
+int rbbMainShortConfirmedOrigin = na
+var float rbbMainUpRunExtreme = na
+var float rbbMainDownRunExtreme = na
+var array<int> rbbFlipAt = array.new_int()
+var array<int> rbbFlipSide = array.new_int()
+var array<float> rbbFlipTop = array.new_float()
+var array<float> rbbFlipBottom = array.new_float()
+bool rbbFlipLong = false
+bool rbbFlipShort = false
+if rbbMainEnabled and barstate.isconfirmed and bar_index >= 2*rbbPivotBars
+    bool rbbUp = close > open
+    bool rbbDown = close < open
+    bool rbbPriorUp = close[1] > open[1]
+    bool rbbPriorDown = close[1] < open[1]
+    if rbbUp
+        if not rbbPriorUp
+            rbbMainUpAnchor := rbbPriorDown ? bar_index-1 : na
+            rbbMainUpZoneLow := rbbPriorDown ? low[1] : na
+            rbbMainUpZoneHigh := rbbPriorDown ? high[1] : na
+            rbbMainUpBroke := false
+            rbbMainUpRunExtreme := na
+        if not na(rbbMainLastPeak) and high > rbbMainLastPeak and high[1] <= rbbMainLastPeak
+            rbbMainUpBroke := true
+    else
+        rbbMainUpAnchor := na
+        rbbMainUpBroke := false
+    if rbbDown
+        if not rbbPriorDown
+            rbbMainDownAnchor := rbbPriorUp ? bar_index-1 : na
+            rbbMainDownZoneHigh := rbbPriorUp ? high[1] : na
+            rbbMainDownZoneLow := rbbPriorUp ? low[1] : na
+            rbbMainDownBroke := false
+            rbbMainDownRunExtreme := na
+        if not na(rbbMainLastTrough) and low < rbbMainLastTrough and low[1] >= rbbMainLastTrough
+            rbbMainDownBroke := true
+    else
+        rbbMainDownAnchor := na
+        rbbMainDownBroke := false
+    // Each newly extended extreme restarts the 12-bar window of its uninterrupted run.
+    bool rbbNewShort = rbbUp and rbbMainUpBroke and not na(rbbMainUpAnchor) and not na(rbbMainLastPeak) and high > rbbMainLastPeak and (na(rbbMainLastShortAnchor) or rbbMainUpAnchor != rbbMainLastShortAnchor)
+    bool rbbNewLong = rbbDown and rbbMainDownBroke and not na(rbbMainDownAnchor) and not na(rbbMainLastTrough) and low < rbbMainLastTrough and (na(rbbMainLastLongAnchor) or rbbMainDownAnchor != rbbMainLastLongAnchor)
+    // A weaker high/low inside the run must never restart the clock.
+    rbbNewShort := rbbNewShort and (na(rbbMainUpRunExtreme) or high > rbbMainUpRunExtreme)
+    rbbNewLong := rbbNewLong and (na(rbbMainDownRunExtreme) or low < rbbMainDownRunExtreme)
+    if rbbNewShort
+        rbbMainUpRunExtreme := high
+    if rbbNewLong
+        rbbMainDownRunExtreme := low
+    if not na(rbbMainShortOrigin) and (bar_index-rbbMainShortOrigin > rbbMainConfirmBars or high > rbbMainShortExtreme)
+        if bar_index-rbbMainShortOrigin <= rbbMainConfirmBars and high > rbbMainShortExtreme and rbbDown and close < rbbMainShortExtreme and high > rbbMainLastPeak and not na(rbbMainShortAnchor)
+            rbbMainShortOrigin := bar_index
+            rbbMainShortExtreme := high
+        else
+            rbbMainShortOrigin := na
+    if not na(rbbMainLongOrigin) and (bar_index-rbbMainLongOrigin > rbbMainConfirmBars or low < rbbMainLongExtreme)
+        if bar_index-rbbMainLongOrigin <= rbbMainConfirmBars and low < rbbMainLongExtreme and rbbUp and close > rbbMainLongExtreme and low < rbbMainLastTrough and not na(rbbMainLongAnchor)
+            rbbMainLongOrigin := bar_index
+            rbbMainLongExtreme := low
+        else
+            rbbMainLongOrigin := na
+    if rbbNewShort
+        rbbMainShortOrigin := bar_index
+        rbbMainShortAnchor := rbbMainUpAnchor
+        rbbMainShortExtreme := high
+        rbbMainShortBoundary := rbbMainUpZoneLow
+        rbbMainShortZoneHigh := rbbMainUpZoneHigh
+    if rbbNewLong
+        rbbMainLongOrigin := bar_index
+        rbbMainLongAnchor := rbbMainDownAnchor
+        rbbMainLongExtreme := low
+        rbbMainLongBoundary := rbbMainDownZoneHigh
+        rbbMainLongZoneLow := rbbMainDownZoneLow
+    if not na(rbbMainShortOrigin) and bar_index > rbbMainShortOrigin and bar_index-rbbMainShortOrigin <= rbbMainConfirmBars and low < rbbMainShortBoundary
+        rbbMainShort := true
+        rbbMainShortConfirmedOrigin := rbbMainShortOrigin
+        rbbMainLastShortAnchor := rbbMainShortAnchor
+        rbbMainShortOrigin := na
+    if not na(rbbMainLongOrigin) and bar_index > rbbMainLongOrigin and bar_index-rbbMainLongOrigin <= rbbMainConfirmBars and high > rbbMainLongBoundary
+        rbbMainLong := true
+        rbbMainLongConfirmedOrigin := rbbMainLongOrigin
+        rbbMainLastLongAnchor := rbbMainLongAnchor
+        rbbMainLongOrigin := na
+// Pivot classes are known only after right-side bars close; offset is visual, never entry timing.
+bool rbbPivotH = rbbMainEnabled and rbbPivotShow and barstate.isconfirmed and not na(rbbMainPH)
+bool rbbPivotL = rbbMainEnabled and rbbPivotShow and barstate.isconfirmed and not na(rbbMainPL)
+bool rbbHH = rbbPivotH and not na(rbbMainLastPeak) and rbbMainPH>rbbMainLastPeak
+bool rbbLH = rbbPivotH and not na(rbbMainLastPeak) and rbbMainPH<rbbMainLastPeak
+bool rbbEQH = rbbPivotH and not na(rbbMainLastPeak) and rbbMainPH==rbbMainLastPeak
+bool rbbLL = rbbPivotL and not na(rbbMainLastTrough) and rbbMainPL<rbbMainLastTrough
+bool rbbHL = rbbPivotL and not na(rbbMainLastTrough) and rbbMainPL>rbbMainLastTrough
+bool rbbEQL = rbbPivotL and not na(rbbMainLastTrough) and rbbMainPL==rbbMainLastTrough
+plotshape(rbbHH,title="RBB HH",text="HH",style=shape.triangledown,location=location.abovebar,color=color.new(#F28B82,25),textcolor=color.gray,size=size.tiny,offset=-rbbPivotBars)
+plotshape(rbbLH,title="RBB LH",text="LH",style=shape.triangledown,location=location.abovebar,color=color.new(#F28B82,25),textcolor=color.gray,size=size.tiny,offset=-rbbPivotBars)
+plotshape(rbbEQH,title="RBB EQH",text="EQH",style=shape.triangledown,location=location.abovebar,color=color.new(#F28B82,25),textcolor=color.gray,size=size.tiny,offset=-rbbPivotBars)
+plotshape(rbbPivotH and na(rbbMainLastPeak),title="RBB ilk tepe",text="H",style=shape.triangledown,location=location.abovebar,color=color.new(#F28B82,25),textcolor=color.gray,size=size.tiny,offset=-rbbPivotBars)
+plotshape(rbbLL,title="RBB LL",text="LL",style=shape.triangleup,location=location.belowbar,color=color.new(#80BFFF,25),textcolor=color.gray,size=size.tiny,offset=-rbbPivotBars)
+plotshape(rbbHL,title="RBB HL",text="HL",style=shape.triangleup,location=location.belowbar,color=color.new(#80BFFF,25),textcolor=color.gray,size=size.tiny,offset=-rbbPivotBars)
+plotshape(rbbEQL,title="RBB EQL",text="EQL",style=shape.triangleup,location=location.belowbar,color=color.new(#80BFFF,25),textcolor=color.gray,size=size.tiny,offset=-rbbPivotBars)
+plotshape(rbbPivotL and na(rbbMainLastTrough),title="RBB ilk dip",text="L",style=shape.triangleup,location=location.belowbar,color=color.new(#80BFFF,25),textcolor=color.gray,size=size.tiny,offset=-rbbPivotBars)
+
+// Update known swing levels only after the current bar's decisions.
+if barstate.isconfirmed
+    if not na(rbbMainPH)
+        rbbMainLastPeak := rbbMainPH
+    if not na(rbbMainPL)
+        rbbMainLastTrough := rbbMainPL
+// Confirmed historical regions stay on the chart. Their right edge stops at 144 bars.
+// Only an overlapping region confirmed within the preceding 120 bars is deleted.
+if rbbMainShow and rbbMainLong and not rbbMainShort
+    f_rbbMainAddZone(rbbMainLongAnchor, rbbMainLongBoundary, rbbMainLongZoneLow, rbbMainBuyFill)
+if rbbMainShow and rbbMainShort and not rbbMainLong
+    f_rbbMainAddZone(rbbMainShortAnchor, rbbMainShortZoneHigh, rbbMainShortBoundary, rbbMainSellFill)
+// Every unexpired RBB retains independent flip state, even if a later non-overlapping zone forms.
+// A new overlapping zone supersedes the older region, just as the historical drawing does.
+if rbbMainEnabled and barstate.isconfirmed
+    bool rbbFreshLong = rbbMainLong and not rbbMainShort
+    bool rbbFreshShort = rbbMainShort and not rbbMainLong
+    bool rbbFresh = rbbFreshLong or rbbFreshShort
+    float rbbFreshTop = rbbFreshLong ? rbbMainLongBoundary : rbbMainShortZoneHigh
+    float rbbFreshBottom = rbbFreshLong ? rbbMainLongZoneLow : rbbMainShortBoundary
+    if array.size(rbbFlipAt) > 0
+        for fi = array.size(rbbFlipAt)-1 to 0 by 1
+            float fTop = array.get(rbbFlipTop, fi)
+            float fBottom = array.get(rbbFlipBottom, fi)
+            bool fOverlap = rbbFresh and rbbFreshBottom <= fTop and rbbFreshTop >= fBottom
+            if bar_index-array.get(rbbFlipAt, fi)>90 or fOverlap
+                array.remove(rbbFlipAt, fi)
+                array.remove(rbbFlipSide, fi)
+                array.remove(rbbFlipTop, fi)
+                array.remove(rbbFlipBottom, fi)
+            else
+                int fSide = array.get(rbbFlipSide, fi)
+                if fSide == -1 and close>fTop
+                    array.set(rbbFlipSide,fi,1)
+                    if not rbbFresh and not rbbFlipLong and not rbbFlipShort
+                        rbbFlipLong := true
+                else if fSide == 1 and close<fBottom
+                    array.set(rbbFlipSide,fi,-1)
+                    if not rbbFresh and not rbbFlipLong and not rbbFlipShort
+                        rbbFlipShort := true
+    if rbbFresh
+        array.push(rbbFlipAt,bar_index)
+        array.push(rbbFlipSide,rbbFreshLong ? 1 : -1)
+        array.push(rbbFlipTop,rbbFreshTop)
+        array.push(rbbFlipBottom,rbbFreshBottom)
+bool rbbOutputLong = (rbbMainLong and not rbbMainShort) or rbbFlipLong
+bool rbbOutputShort = (rbbMainShort and not rbbMainLong) or rbbFlipShort
+if rbbOutputLong
+    longSignal := true
+    shortSignal := false
+else if rbbOutputShort
+    longSignal := false
+    shortSignal := true
+
+// 30m: strong reversal immediately, weak candidate only after a closed daily break and OB retest.
+bool tierEnabled = input.bool(true, "30 Dk · Güçlü / günlük OB teyidi")
+bool tierBoxes = input.bool(true, "30 Dk · Günlük teyit emir bölgeleri")
+bool tierActive = tierEnabled and timeframe.isintraday and timeframe.multiplier == 30
+float tierMedVol = ta.median(volume[1],20)
+float tierSixHi = ta.highest(high[1],6)
+float tierSixLo = ta.lowest(low[1],6)
+bool tierStrongL = not na(tierMedVol) and tierMedVol>0 and volume>=1.5*tierMedVol and (close-open)/candleSpan>=0.6 and high-low>=0.8*priorAtr and close>tierSixHi
+bool tierStrongS = not na(tierMedVol) and tierMedVol>0 and volume>=1.5*tierMedVol and (open-close)/candleSpan>=0.6 and high-low>=0.8*priorAtr and close<tierSixLo
+var int tierDay = na
+var int tierCount = 0
+var float tierDHi = na
+var float tierDLo = na
+var float tierPrevHi = na
+var float tierPrevLo = na
+var int tierDir = 0
+var int tierWeakL = na
+var int tierWeakS = na
+var int tierLastL = na
+var int tierLastS = na
+var int tierCrossL = na
+var int tierCrossS = na
+var float tierCrossLHi = na
+var float tierCrossLLo = na
+var float tierCrossSHi = na
+var float tierCrossSLo = na
+var int tierArmed = na
+var int tierArmedSide = 0
+var float tierOBHi = na
+var float tierOBLo = na
+var bool tierTouched = false
+var box tierBox = na
+bool tierRbbL = false
+bool tierRbbS = false
+bool tierDirectL = false
+bool tierDirectS = false
+bool tierRetestL = false
+bool tierRetestS = false
+if tierActive and barstate.isconfirmed
+    int tierD = int(math.floor(time/86400000))*86400000
+    if na(tierDay) or tierD != tierDay
+        if not na(tierDay) and (tierD-tierDay > 86400000 or tierCount < 48)
+            tierPrevHi := na
+            tierPrevLo := na
+            tierDir := 0
+            tierArmedSide := 0
+            if not na(tierBox)
+                box.set_right(tierBox,bar_index)
+                tierBox := na
+        tierDay := tierD
+        tierCount := 0
+        tierDHi := high
+        tierDLo := low
+        tierCrossL := na
+        tierCrossS := na
+    if time == tierDay+tierCount*1800000
+        tierCount += 1
+        tierDHi := math.max(tierDHi,high)
+        tierDLo := math.min(tierDLo,low)
+    if not na(tierWeakL) and bar_index-tierWeakL>336
+        tierWeakL := na
+    if not na(tierWeakS) and bar_index-tierWeakS>336
+        tierWeakS := na
+    bool oldLong = longSignal
+    bool oldShort = shortSignal
+    longSignal := false
+    shortSignal := false
+    // All actual RBB confirmations and flips bypass weak-signal filters.
+    if rbbOutputLong
+        tierRbbL := true
+    else if rbbOutputShort
+        tierRbbS := true
+    if not tierRbbL and not tierRbbS
+        tierDirectL := oldLong and not oldShort and not rbbMainLong and tierStrongL and (na(tierLastL) or bar_index-tierLastL>3)
+        tierDirectS := oldShort and not oldLong and not rbbMainShort and tierStrongS and (na(tierLastS) or bar_index-tierLastS>3)
+        if oldLong and not rbbMainLong and not tierStrongL and (na(tierLastL) or bar_index-tierLastL>3)
+            tierWeakL := bar_index
+        if oldShort and not rbbMainShort and not tierStrongS and (na(tierLastS) or bar_index-tierLastS>3)
+            tierWeakS := bar_index
+    if tierArmedSide != 0
+        bool invalidTier = bar_index-tierArmed>336 or (tierArmedSide==1 and close<tierOBLo) or (tierArmedSide==-1 and close>tierOBHi)
+        if invalidTier
+            tierArmedSide := 0
+            if not na(tierBox)
+                box.set_right(tierBox,bar_index)
+                tierBox := na
+        else if bar_index>tierArmed
+            if low<=tierOBHi and high>=tierOBLo
+                tierTouched := true
+            if tierTouched and not tierRbbL and not tierRbbS and not tierDirectL and not tierDirectS
+                tierRetestL := tierArmedSide==1 and close>tierOBHi and close>breakHigh and close>open and (na(tierLastL) or bar_index-tierLastL>3)
+                tierRetestS := tierArmedSide==-1 and close<tierOBLo and close<breakLow and close<open and (na(tierLastS) or bar_index-tierLastS>3)
+    longSignal := tierRbbL or tierDirectL or tierRetestL
+    shortSignal := tierRbbS or tierDirectS or tierRetestS
+    if longSignal or shortSignal
+        if longSignal
+            tierLastL := bar_index
+        if shortSignal
+            tierLastS := bar_index
+        tierWeakL := na
+        tierWeakS := na
+        tierArmedSide := 0
+        if not na(tierBox)
+            box.set_right(tierBox,bar_index)
+            tierBox := na
+    // The order block is the nearest opposing candle before the actual break of yesterday's boundary.
+    if not na(tierPrevHi) and tierCount>1
+        if close[1]<=tierPrevHi and close>tierPrevHi
+            tierCrossL := na
+            for tierJ = 1 to 12
+                if close[tierJ]<open[tierJ] and na(tierCrossL)
+                    tierCrossL := bar_index-tierJ
+                    tierCrossLHi := high[tierJ]
+                    tierCrossLLo := low[tierJ]
+            if not na(tierCrossL) and close-tierCrossLHi<0.5*priorAtr
+                tierCrossL := na
+        if close[1]>=tierPrevLo and close<tierPrevLo
+            tierCrossS := na
+            for tierK = 1 to 12
+                if close[tierK]>open[tierK] and na(tierCrossS)
+                    tierCrossS := bar_index-tierK
+                    tierCrossSHi := high[tierK]
+                    tierCrossSLo := low[tierK]
+            if not na(tierCrossS) and tierCrossSLo-close<0.5*priorAtr
+                tierCrossS := na
+    // Only the very last confirmed 30m candle of a contiguous UTC trading day may confirm the break.
+    if time==tierDay+84600000 and tierCount==48
+        if not na(tierPrevHi) and not na(tierPrevLo)
+            int tierNextDir = close>tierPrevHi ? 1 : close<tierPrevLo ? -1 : tierDir
+            if tierNextDir!=tierDir and tierDir!=0
+                if tierArmedSide!=0
+                    tierArmedSide := 0
+                    if not na(tierBox)
+                        box.set_right(tierBox,bar_index)
+                        tierBox := na
+                if tierNextDir==1 and not na(tierWeakL) and not na(tierCrossL)
+                    tierArmed := bar_index
+                    tierArmedSide := 1
+                    tierOBHi := tierCrossLHi
+                    tierOBLo := tierCrossLLo
+                    tierTouched := false
+                    tierWeakL := na
+                    if tierBoxes
+                        tierBox := box.new(left=tierCrossL,right=bar_index+336,top=tierOBHi,bottom=tierOBLo,border_width=1,border_color=color.new(#80BFFF,30),bgcolor=color.new(#80BFFF,90))
+                if tierNextDir==-1 and not na(tierWeakS) and not na(tierCrossS)
+                    tierArmed := bar_index
+                    tierArmedSide := -1
+                    tierOBHi := tierCrossSHi
+                    tierOBLo := tierCrossSLo
+                    tierTouched := false
+                    tierWeakS := na
+                    if tierBoxes
+                        tierBox := box.new(left=tierCrossS,right=bar_index+336,top=tierOBHi,bottom=tierOBLo,border_width=1,border_color=color.new(#F28B82,30),bgcolor=color.new(#F28B82,90))
+            if tierDir==0 and tierNextDir==0
+                tierNextDir := tierDHi>tierPrevHi and tierDLo>tierPrevLo ? 1 : tierDHi<tierPrevHi and tierDLo<tierPrevLo ? -1 : 0
+            tierDir := tierNextDir
+        tierPrevHi := tierDHi
+        tierPrevLo := tierDLo
+
+
+plotshape(longSignal, title="Long etiketi", text="LONG", color=rbbOutputLong ? #2563EB : longColor, textcolor=color.white, style=shape.labelup, location=location.belowbar, size=size.tiny)
+plotshape(shortSignal, title="Short etiketi", text="SHORT", color=rbbOutputShort ? #EA580C : shortColor, textcolor=color.white, style=shape.labeldown, location=location.abovebar, size=size.tiny)
+alertcondition(longSignal, title="Long", message="LONG | {{ticker}} | {{interval}} | Kapanış: {{close}}")
+alertcondition(shortSignal, title="Short", message="SHORT | {{ticker}} | {{interval}} | Kapanış: {{close}}")

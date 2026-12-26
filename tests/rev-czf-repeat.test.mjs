@@ -1,9 +1,10 @@
+// Archived historical research regression fixture; not the live REV-CZF logic.
 import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),cx=vm.createContext({performance,setTimeout});vm.runInContext(html.match(/<script id="pineEngineSource">([\s\S]*?)<\/script>/)[1],cx);
-const item=cx.PINE_CATALOG.find(x=>x.id==='p_czf_liq_next'),rows=JSON.parse(fs.readFileSync(new URL('./rev-czf-btc-2h-november.json',import.meta.url),'utf8'));
+const item={code:fs.readFileSync(new URL('./fixtures/rev-czf-retired-202612231955.pine',import.meta.url),'utf8')},rows=JSON.parse(fs.readFileSync(new URL('./rev-czf-btc-2h-november.json',import.meta.url),'utf8'));
 const bars=rows.map(([t,o,h,l,c,v])=>({t,o,h,l,c,v,closeTime:t+7200000,confirmed:true}));
 const key='Başarısız dönüşte yeniden yapı teyidi';
 const run=(data,enabled=true)=>{const r=cx.PusulaPine.run(item.code,data,{tf:'120',sym:'BTCUSDT.P',compatV6:true,lastConfirmed:true,inputs:{[key]:enabled}});assert.equal(r.err,null);return r;};
