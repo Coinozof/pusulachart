@@ -28,7 +28,7 @@ function onBar(s,b){if(!b||b.confirmed===false)return s;const {t,closeTime,o,h,l
  // Signal closes remainder then starts new virtual direction. Same-direction label is not a new position.
  if(signal&&p&&signal!==p.side){closePart(s,b,c,p.remaining,'reverse',closeTime);p=null;}
  if(signal&&!p){open(s,b,signal);p=s.position;}
- else if(signal&&p&&signal===p.side&&s.partial===50&&p.partialDone){const price=fill(p.side,c,s.slip,true),qty=p.remaining/p.entry,addCost=qty*price;p.entry=(p.entry+price)/2;p.remaining+=addCost;p.signalLow=l;p.signalHigh=h;p.partialDone=false;p.watch=null;p.entryAtCycle=closeTime;p.fills.push({type:'add',side:p.side,at:closeTime,price,qty:addCost});s.events.push({type:'add',side:p.side,at:closeTime,price,qty:addCost});}
+
  if(p&&(p.entryAtCycle??p.entryAt)<closeTime&&s.partial>0){const key=p.side===1?'sell':'buy',line=watch[key],oldLine=prior[key],trailKey=p.side===1?'trendLow':'trendHigh',trail=finite(b[trailKey])?b[trailKey]:null,active=finite(p.watch)?(trail??p.watch):null;
   // A known line may disappear on its own invalidating close. Only actual closed-price crossing counts.
   if(!p.partialDone&&finite(active)&&p.side*(c-active)<0){const netIfClosed=p.side*(fill(p.side,c,s.slip,false)/p.entry-1)-s.fee*(1+fill(p.side,c,s.slip,false)/p.entry);if(netIfClosed>0){const qty=Math.min(p.remaining,s.partial/100);closePart(s,b,c,qty,'partial',closeTime);p.partialDone=true;p.watch=null;p.revTpStop=tp1Stop(p);p.stop=p.revTpStop??p.stop;p.armed=true;}else p.watch=null;}

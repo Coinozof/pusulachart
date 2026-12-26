@@ -9,9 +9,9 @@ const src=cx.PINE_CATALOG.find(x=>x.id==='p_czf_liq_next').code;
 const x=JSON.parse(fs.readFileSync(new URL('./czf-btc-30m-dec20.json',import.meta.url),'utf8'));
 const bars=x.bars.map(([o,h,l,c,v],i)=>({t:x.start+i*x.step,o,h,l,c,v,closeTime:x.start+(i+1)*x.step,confirmed:true}));
 const run=(inputs={},b=bars,lastConfirmed=true)=>cx.PusulaPine.run(src,b,{tf:'30',sym:'BTCUSDT.P',compatV6:true,lastConfirmed,inputs});
-test('default pivot six; explicit saved three preserved; alert condition matches every visible label',()=>{
-  const old=run({'RBB pivot sağ/sol mum':3}),def=run(),six=run({'RBB pivot sağ/sol mum':6});
-  for(const r of [old,def,six]){
+test('default pivot five; explicit saved three preserved; alert condition matches every visible label',()=>{
+  const old=run({'RBB pivot sağ/sol mum':3}),def=run(),five=run({'RBB pivot sağ/sol mum':5}),six=run({'RBB pivot sağ/sol mum':6});
+  for(const r of [old,def,five,six]){
     assert.equal(r.err,null);
     for(const name of ['LONG','SHORT']){
       const cond=r.alertConds.find(a=>a.title.toUpperCase()===name);
@@ -20,8 +20,8 @@ test('default pivot six; explicit saved three preserved; alert condition matches
       assert.ok(cond.message.startsWith(name));
     }
   }
-  assert.equal(def.inputs.find(i=>i.title==='RBB pivot sağ/sol mum').def,6);
-  assert.deepEqual(JSON.stringify(def.shapes),JSON.stringify(six.shapes));
+  assert.equal(def.inputs.find(i=>i.title==='RBB pivot sağ/sol mum').def,5);
+  assert.deepEqual(JSON.stringify(def.shapes),JSON.stringify(five.shapes));
   assert.notEqual(JSON.stringify(old.shapes),JSON.stringify(six.shapes));
 });
 const extract=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)));
