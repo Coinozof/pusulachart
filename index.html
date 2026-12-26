@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark-basalt" data-pc-menu-design>
 <head>
 <meta charset="UTF-8">
-<meta name="pusula-release" content="202612262225">
+<meta name="pusula-release" content="202612262310">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>PusulaChart Terminal Canlı</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -13009,7 +13009,7 @@ function renderRadarOpenCounts() {
     counts.set(bot,(counts.get(bot)||0)+1);
   }
   window.pcRenderBotRows?.(rows);
-  window.pcRadarSummary?.setJournal(rows);
+  window.pcRadarSummary?.setJournal(rows);window.PusulaPremiumBotSummary?.refreshAll();
   for (const badge of radarOpenBadges) {
     const label=rows===null ? '—' : String(counts.get(badge.dataset.radarOpenCount)||0);
     if (badge.textContent!==label) {
@@ -44744,7 +44744,7 @@ export default {
     const phone=isPhoneUI(),tag=kind==='avwap'?'AVWAP-3X':'CZF MTF',intent=phone?readNativeIntent(kind):null,al=phone?(kind==='avwap'?mobileAvwap:mobileCzf)||intent?.run:radarAlarms.find(a=>a.bot===tag&&a.active&&!a.expired),active=kind==='avwap'?avwap3xgRunning()||!!intent||mobileStarting:!!al&&(al.active||!!intent)||phone&&mobileCzfStarting,config=kind==='avwap'?al?.mobileSettings||al?.botSetupRisk:al?.botSetupStrategy;
     const msg=kind==='avwap'?$('#scAvwap3xgScanStatus')?.textContent||$('#scAvwap3xgStatus')?.textContent:botNotices.get(phone?czfPhoneKey:tag)||$('#czfMtfRadarRow [data-czf-multi-status]')?.textContent||$('#czfMtfRadarRow .radar-bot-state')?.textContent;
     const nativeScope=config?.listId??config?.list,legacyScope=config?.pair?'pair:'+config.pair.replace(/\.P$/,''):nativeScope==='all'?'all_favs':nativeScope?.startsWith('pair:')?nativeScope.replace(/\.P$/,''):nativeScope?'fl:'+nativeScope:null,legacyFrame=config?.frames??config?.timeMode;const legacyValues=active&&config&&!config.cardPolicy?{scope:legacyScope,frame:legacyFrame==='all8'?'all':legacyFrame,strategy:kind==='avwap'?al?.avwap3xCfg?.tpMode||'all':config.indicator==='p_czf_liq_next'?'rev'+(config.revPartialPct||50):config.indicator==='p_czf_liq'?'liq':config.indicator==='s_czf_makine_sta'?'makine':config.mode==='signal'?'signal':config.mode==='line'?'line':'all',cash:kind==='avwap'?config.balance??null:null,leverage:kind==='avwap'?config.leverage??1:1,allocation:'fixed',amount:kind==='avwap'?config.margin??100:100}:null;
-    return {active:!!active,session:active?config?.cardPolicy??null:null,legacyValues,legacy:!!active&&!config?.cardPolicy,description:msg||'Sanal bot hazır.',canStart:!active&&(phone?!!nativePhoneAccount():!accountWorkspace.viewer()),margin:kind==='avwap'?avwap3xgConfig(avwapRiskDraft()).margin:100,leverage:kind==='avwap'?avwap3xgConfig(avwapRiskDraft()).leverage:1,maxOpen:kind==='avwap'?avwap3xgConfig(avwapRiskDraft()).maxOpen:PusulaCzfMtf.scanSettings(readCzfMtfRules($('#czfMtfRadarRow'))).positionLimit};
+    return {active:!!active,summaryPairs:Array.isArray(config?.cardSymbols)?config.cardSymbols:Array.isArray(config?.symbols)?config.symbols:null,session:active?config?.cardPolicy??null:null,legacyValues,legacy:!!active&&!config?.cardPolicy,description:msg||'Sanal bot hazır.',canStart:!active&&(phone?!!nativePhoneAccount():!accountWorkspace.viewer()),margin:kind==='avwap'?avwap3xgConfig(avwapRiskDraft()).margin:100,leverage:kind==='avwap'?avwap3xgConfig(avwapRiskDraft()).leverage:1,maxOpen:kind==='avwap'?avwap3xgConfig(avwapRiskDraft()).maxOpen:PusulaCzfMtf.scanSettings(readCzfMtfRules($('#czfMtfRadarRow'))).positionLimit};
   }
   async function nativeCardHistorical(kind,policy,from,to,signal,status){
     const p=PusulaNativeCard.card(policy),scope=nativeCardScope(p),unit=300000,start=Date.parse(from+'T00:00:00Z'),end=Math.min(Date.parse(to+'T00:00:00Z')+86400000,Math.floor(Date.now()/unit)*unit);
@@ -56130,13 +56130,14 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="bot-settings-native.js?v=rev6"></script>
 <script src="hybrid-bot/market-pulse-engine.js?v=card3"></script>
 <script src="bot-settings-market.js?v=card3"></script>
-<script src="bot-settings-view.js?v=card5"></script>
+<script src="bot-premium-summary.js?v=202612262310"></script>
+<script src="bot-settings-view.js?v=card6"></script>
 <script src="bot-settings-events.js?v=card3"></script>
-<script src="bot-settings-adapters.js?v=card11-rev"></script>
+<script src="bot-settings-adapters.js?v=card12-premium"></script>
 <script>window.__pcUnifiedSettingsEnabled=new URLSearchParams(location.search).get('botCardV3')==='preview'||(!['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).get('botCardV3')!=='legacy');</script>
 <script src="bot-scope.js?v=202612261608"></script>
-<script src="ict-panel.js?v=card5"></script>
-<script src="hybrid-bot/panel.js?v=202612261608"></script>
+<script src="ict-panel.js?v=premium-202612262310"></script>
+<script src="hybrid-bot/panel.js?v=premium-202612262310"></script>
 <script src="sniper-panel.js?v=202612261608"></script>
 <script src="star-panel.js?v=202612261608"></script>
 <script src="bakome-panel.js?v=202612261608"></script>
@@ -56153,7 +56154,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="market-pulse/financial-review.js?v=202612261210"></script>
 <script src="bot-setup-view.js?v=202612261359"></script>
 <script src="bot-card-rules.js?v=card4"></script>
-<script src="bot-chart-tools.js?v=card5"></script>
+<script src="bot-chart-tools.js?v=card6"></script>
 <script src="alfa-pa-v2/paper-session.js?v=card3" defer></script>
 <script src="alfa-pa-v2/research.js?v=20261225pa2" defer></script>
 <script src="alfa-pa-v2/panel.js?v=card4" defer></script>
