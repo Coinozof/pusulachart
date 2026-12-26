@@ -82,7 +82,7 @@ function mount(key,label,short){
   if(!f.childElementCount){const n=document.createElement('small');n.textContent='Bu cihazda düzenlenebilir ayar yok.';card.append(n)}
   card.hidden=false;
  }
- gear.onclick=()=>open(false);alarm.onclick=()=>open(true);
+ gear.onclick=()=>{if(window.__pcUnifiedSettingsEnabled&&window.PusulaBotSettingsView?.openRadar(key)){close();return;}open(false);};alarm.onclick=()=>open(true);
  const statusEl=key==='alfa'?q('#scAlfaStatePill'):(isResearch?q('#'+key+'Badge'):q('.radar-bot-state',root));if(statusEl)new MutationObserver(sync).observe(statusEl,{childList:true,characterData:true,subtree:true});
  controls.set(key,{setup,sync});if(key==='alfa'&&setup.attached)setAlfaVisible(setup.visible);sync();
 }

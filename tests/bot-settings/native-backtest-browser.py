@@ -9,7 +9,7 @@ with sync_playwright() as p:
  pg.goto(URL+'?botCardV3=preview');pg.wait_for_function("!!document.querySelector('[data-unified-bot=avwap]')&&!!document.querySelector('[data-unified-bot=czf]')")
  pg.evaluate("""()=>{const old=window.__pcIctHost;window.__pcIctHost=()=>({...old(),curSym:{s:'BTCUSDT.P'},syms:[{s:'BTCUSDT.P',ex:'bnf'}],favLists:[],request:async(route,q)=>{if(route==='/fundingRate')return [{fundingTime:q.endTime-1,fundingRate:'0.0001',markPrice:'100'}];const u=window.PusulaBotScope.frameMs(q.interval),count=Math.min(q.limit,Math.floor((q.endTime-q.startTime)/u)+1);return Array.from({length:count},(_,i)=>{const t=q.startTime+i*u,x=100+Math.sin(t/u/13)*4;return [t,x,x+1,x-1,x+.1,100,t+u-1,10000,10,50,5000,0];});}});}""")
  pg.locator('#workspaceRail [data-dock=scan]').click()
- for kind,gear,mode in [('avwap','#scAvwap3xPerfBtn','protected'),('czf','#scCzfMtfPerfBtn','signal')]:
+ for kind,gear,mode in [('avwap','#scAvwap3xPerfBtn','protected'),('czf','#scCzfMtfPerfBtn','signal'),('czf','#scCzfMtfPerfBtn','rev50')]:
   pg.locator(gear).click();c=pg.locator('[data-unified-bot='+kind+']');expect(c).to_be_visible()
   pg.wait_for_function(f"()=>[...document.querySelector('[data-unified-bot={kind}] [data-field=scope]').options].some(o=>o.value==='pair:BTCUSDT')")
   c.locator('[data-field=scope]').select_option('pair:BTCUSDT');c.locator('[data-field=frame]').select_option('12h');c.locator('[data-field=strategy]').select_option(mode)
@@ -21,5 +21,5 @@ with sync_playwright() as p:
   with pg.expect_download(timeout=15000) as d:c.locator('[data-field=excel]').click()
   download=d.value;assert download.suggested_filename.endswith('.xlsx')
   with zipfile.ZipFile(download.path()) as z:assert 'xl/worksheets/sheet1.xml' in z.namelist()
-  print(kind,'actual native date worker + XLSX PASS',flush=True);pg.locator(gear).click()
+  print(kind,mode,'actual native date worker + XLSX PASS',flush=True);pg.locator(gear).click()
  b.close()

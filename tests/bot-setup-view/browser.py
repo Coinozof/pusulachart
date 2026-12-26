@@ -23,8 +23,8 @@ with sync_playwright() as p:
     field=page.locator('#'+k+'Cash')
     if field.count():
      field.fill('1750')
-     tools.get_by_role('button',name='Sıfırla',exact=True).click()
-     expect(field).to_have_value('1000')
+     expect(tools.get_by_role('button',name='Sıfırla',exact=True)).to_have_count(0)
+     expect(field).to_have_value('1750')
    rb.click();page.locator('#'+trig).click()
   # Reset must not touch an active or paused paper session. Actual controls and local, held data request.
   page.locator('#starSettings').click()
@@ -33,12 +33,11 @@ with sync_playwright() as p:
   page.locator('#starForward').click();expect(page.locator('#starStop')).to_be_enabled()
   stored=lambda:page.evaluate("""()=>JSON.parse(sessionStorage.getItem('pc-paper-runtime-v1:star'))""")
   old=stored();assert old is not None
-  star.get_by_role('button',name='Sıfırla',exact=True).click()
+  expect(star.get_by_role('button',name='Sıfırla',exact=True)).to_have_count(0)
   assert stored()==old
-  expect(star.locator('[data-pc-rule-tools] small')).to_contain_text('sonraki yeni oturum')
   expect(page.locator('#starStop')).to_be_enabled()
   page.locator('#starStop').click();expect(cash).to_have_value('1750')
-  page.locator('#starNew').click();expect(cash).to_have_value('1000')
+  page.locator('#starNew').click();expect(cash).to_have_value('1750')
   assert page.evaluate("""()=>Object.keys(localStorage).some(k=>k.startsWith('pc-star-archive-'))""")
   star.get_by_role('button',name='Alarm',exact=True).click()
   ac=page.locator('#chartBotCard-star');expect(ac).to_be_visible();expect(ac.locator('header')).to_contain_text('Alarm');ac.locator('header button').click()
