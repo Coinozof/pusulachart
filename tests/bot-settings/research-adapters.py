@@ -9,8 +9,17 @@ with sync_playwright() as p:
         pg=b.new_page(viewport={'width':w,'height':880},has_touch=w<768,is_mobile=w<768,locale='tr-TR',service_workers='block')
         pg.route('**/*',lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort());pg.route_web_socket('**/*',lambda ws:None)
         pg.add_init_script('Date.now=()=>Date.UTC(2026,5,1,12,1,1)')
+        errors=[]
+        pg.on('pageerror',lambda error: errors.append(str(error)))
+        pg.on('console',lambda msg: errors.append(msg.text) if msg.type=='error' else None)
+        pg.on('requestfailed',lambda req: errors.append(req.url+' '+str(req.failure)))
         pg.goto(URL+'?botCardV3=preview')
-        pg.wait_for_function("['sniper','star','bakome','darula','apex','fractal'].every(k=>document.querySelector('[data-unified-bot='+k+']'))")
+        try:
+            pg.wait_for_function("['sniper','star','bakome','darula','apex','fractal'].every(k=>document.querySelector('[data-unified-bot='+k+']'))")
+        except Exception:
+            print('Browser diagnostics:',errors[-50:],flush=True)
+            print('Mount diagnostics:',pg.evaluate('''()=>({ready:document.readyState, enabled:window.__pcUnifiedSettingsEnabled, policy:!!window.PusulaBotSettingsPolicy, view:!!window.PusulaBotSettingsView, adapters:!!window.PusulaBotSettingsAdapters, host:!!window.__pcIctHost, mounted:[...document.querySelectorAll("[data-unified-bot]")].map(e=>e.dataset.unifiedBot), scripts:[...document.scripts].map(s=>s.src).filter(s=>s.includes("bot-settings")||s.includes("ict"))})'''),flush=True)
+            raise
         pg.evaluate("""()=>{const old=window.__pcIctHost;window.__pcIctHost=()=>({...old(),curSym:{s:'BTCUSDT.P'},syms:[{s:'BTCUSDT.P',ex:'bnf'},{s:'ETHUSDT.P',ex:'bnf'}],favLists:[{id:'runtime-list',name:'Zaman test listesi',pairs:['BTCUSDT.P','ETHUSDT.P']}],request:async()=>{throw Error('No call before next close');}});}""")
         pg.locator('#pcMobRadarBtn' if w<768 else '#workspaceRail [data-dock=scan]').click()
         for k in keys:
