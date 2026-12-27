@@ -20,3 +20,5 @@ Her kartta Seçili Pariteler düğmesinin solunda onaylı market kapatma. Yalnı
 - Her botun başlangıç/bitiş tarihli geçmiş testi, gerçek kaynaklı ilerleme (parite, zaman dilimi, yüzde), iptal, sonuç ve Excel; ayrıca kendi işlem geçmişi, grafikte göster ve alarm bağlantısı vardır. Test, ileri sanal oturumdan ayrıdır.
 - Geçmiş altı sütun: Bot, Parite, Zaman, Giriş, Çıkış, Net K/Z. Net K/Z sağa dayalı; kâr yeşil, zarar açık kırmızı. Gerçek açık/kapalı kayıtlar korunur.
 - Yeni bot hazır sayılmadan önce telefon ve masaüstünde bütün düğmeler kendi motoruna bağlı olarak sınanır. Sahte işlem, otomatik gerçek emir, sessiz kayıt silme yoktur.
+
+- Ana üst kart panelinin geometrisi ve görünümü korunur; yalnız açılan dört sütunlu ayar bölümündeki gereksiz dikey boşluklar sıklaştırılır, okunabilirlik ve tarih/işlem kontrolleri korunur.
