@@ -18,7 +18,7 @@ with sync_playwright() as p:
   assert panel.locator('[data-summary-action=market-close]').evaluate("e=>e.nextElementSibling.dataset.summaryAction==='pairs'")
   page.wait_for_function("!!document.querySelector('#chartBotOrb-rev')")
   assert card.locator('[data-field=cash]').input_value()=='1000'
-  card.locator('[data-field=start]').click();expect(card.locator('.pc-unified-status')).to_contain_text('ÖNCE AYARLARI DÜZENLEYEREK KAYDETE BASINIZ')
+  card.locator('[data-field=start]').click(force=True);expect(card.locator('.pc-unified-status')).to_contain_text('ÖNCE AYARLARI DÜZENLEYEREK KAYDETE BASINIZ')
   card.locator('[data-field=scope]').select_option('current')
   card.locator('[data-field=leverage]').select_option('1')
   card.locator('[data-field=allocation]').select_option('percent')

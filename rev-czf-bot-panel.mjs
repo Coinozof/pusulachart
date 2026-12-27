@@ -1,6 +1,7 @@
 import {revCzfEvents} from './cloudflare/rev-czf-generated.mjs?v=202612271350-revbot';
 import {create,apply,mark,history,closeMarket} from './rev-czf-bot-engine.mjs?v=1';
 const root=globalThis,$=id=>document.getElementById(id),host=()=>root.__pcIctHost?.(),S=()=>root.PusulaBotScope,P=()=>root.PusulaBotSettingsPolicy,V=()=>root.PusulaBotSettingsView;
+const paperDraft=(x={})=>{const cash=x.cash==null||x.cash===''?1000:x.cash;return {...x,cash,available:x.available==null||x.available===''?Math.min(1000,Number(cash)):x.available};};
 const KEY='rev',D=86400000,H=3600000,frames=['15m','30m','1h','2h','4h','6h','12h','1d'];
 const width=tf=>tf==='1d'?D:tf.endsWith('h')?parseInt(tf)*H:parseInt(tf)*60000;
 const selected=p=>p.frame==='all'?frames:[p.frame],fmtTf=tf=>tf==='1d'?'D':String(width(tf)/60000);
@@ -19,7 +20,7 @@ function mount(){
  const card=document.createElement('section');card.id='revBotCard';card.className='radar-bot research-bot-card pc-summary-card';card.innerHTML='<div class="radar-bot-head"><div class="radar-bot-titleline"><span class="radar-bot-emblem" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 18l6-6 5 5 7-11M15 6h6v6M3 6h6v6"/></svg></span><strong class="radar-bot-name">REV-CZF Bot</strong><span id="revBadge" class="pc-summary-state">Kapalı</span><button type="button" id="revSettings" class="research-bot-settings" aria-expanded="false">Ayarlar</button></div><div class="pc-bot-summary"><span>Açık <b id="revOpen">0</b></span><span>Kapalı <b id="revClosed">0</b></span><span>LONG <b id="revLong">0</b></span><span>SHORT <b id="revShort">0</b></span><span>Net K/Z <b id="revNet">0</b></span></div></div><div class="radar-bot-body"><div id="revBody" class="sc-ai-perf-panel" hidden><div class="alfa-scope-bar" hidden></div><p id="revStatus" role="status">Hazır. Gerçek emir yok.</p><button id="revStop" type="button" hidden disabled>Durdur</button><button id="revNew" type="button" hidden disabled>Oturumu arşivle</button></div></div>';
  $('scBotRows').insertBefore(card,$('scBotRows').querySelector('#scAiBridgeBtn')||null);
  const runtime=root.PusulaPaperRuntime.create('rev-czf'),storage=runtime.dataStorage,store='pc-unified-card-v3:rev';
- let old=runtime.load(),state=old?.state??null,archives=old?.archives??[],symbols=old?.symbols??[],anchors=old?.anchors??{},draft=P().paperDraft({scope:'current',frame:'1d',strategy:'rev75',cash:1000,available:1000});try{draft=P().paperDraft(JSON.parse(storage.getItem(store)||'null')||draft);}catch{}
+ let old=runtime.load(),state=old?.state??null,archives=old?.archives??[],symbols=old?.symbols??[],anchors=old?.anchors??{},draft=paperDraft({scope:'current',frame:'1d',strategy:'rev75',cash:1000,available:1000});try{draft=paperDraft(JSON.parse(storage.getItem(store)||'null')||draft);}catch{}
  let running=false,busy=false,testRunning=false,controller=null,timer=null,serial=0,view=null,result=null,message='Hazır. Gerçek emir yok.',saved=false;const cache=new Map(),prices={};
  const signature=p=>JSON.stringify(P().normalize(p)),persist=()=>runtime.save({state,archives,symbols,anchors},running);
  function setMessage(text){message=text;$('revStatus').textContent=text;view?.refresh();}
