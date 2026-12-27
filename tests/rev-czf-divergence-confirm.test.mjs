@@ -20,7 +20,7 @@ test('price confirmation defaults on; candidate is silent, next closed candle tr
  const long=mirror?'SHORT':'LONG',short=mirror?'LONG':'SHORT',i=at(12,6),j=at(12,7),r=run(data);
  assert.equal(r.inputs.find(x=>x.title===input).def,true);
  assert.ok(has(r,i,'NU?'));assert.ok(!has(r,i,long));assert.ok(has(r,j,long));assert.ok(has(r,j,'NU'));
- assert.ok(has(r,at(8,17),long));assert.ok(has(r,at(8,17),'GU'));
+ assert.ok(has(r,at(8,18),long));assert.ok(has(r,at(8,18),'GU'));
  assert.ok(has(r,at(9,22),'NU?'));assert.ok(!has(r,at(9,22),short));
  assert.ok(has(run(data.slice(0,i+1)),i,'NU?'));assert.ok(!has(run(data.slice(0,j+1).map((b,k)=>({...b,confirmed:k!==j})),{},false),j,long));
  assert.ok(has(run(data.slice(0,j+1)),j,long));
@@ -37,7 +37,7 @@ test('full 2023–2026 Binance USD-M simulation reproduces approved compounded r
  let cash=100,pos=null,closed=0,wins=0,mark=100;
  const close=(c,q)=>{let px=c*(1-pos.side*.0002),n=q*pos.size*(pos.side*(px/pos.entry-1)-.0005*(1+px/pos.entry));cash+=n;pos.real+=n;pos.rem-=q;};
  for(let i=data.findIndex(b=>b.t===Date.UTC(2023,0,1));i<data.length;i++){let b=data[i],side=sig.get(i);if(side&&pos&&side!==pos.side){close(b.c,pos.rem);closed++;if(pos.real>0)wins++;pos=null;}if(side&&!pos)pos={side,entry:b.c*(1+side*.0002),size:cash,real:0,rem:1,i};if(tp.has(i)&&pos&&pos.rem===1&&pos.i!==i)close(b.c,.5);mark=cash+(pos?pos.rem*pos.size*(pos.side*(b.c*(1-pos.side*.0002)/pos.entry-1)-.0005*(1+b.c*(1-pos.side*.0002)/pos.entry)):0);}
- assert.equal(closed,109);assert.equal(wins,42);assert.ok(Math.abs(mark-134.79342637502873)<1e-6);
+ assert.equal(closed,105);assert.equal(wins,41);assert.ok(Math.abs(mark-178.808231743477)<1e-6);
 });
 
 test('April 2024: negative divergence below HH is direct, RBB boundary close on April 20 is direct, mirrored',()=>{

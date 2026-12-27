@@ -23,6 +23,8 @@ Her kartta Seçili Pariteler düğmesinin solunda onaylı market kapatma. Yalnı
 
 - Ana üst kart panelinin geometrisi ve görünümü korunur; yalnız açılan dört sütunlu ayar bölümündeki gereksiz dikey boşluklar sıklaştırılır, okunabilirlik ve tarih/işlem kontrolleri korunur.
 
-- Gerçek kayıtlı giriş fiyatı mum üzerinde sola bakan üçgenle, kaydedilmiş işlem tutarı mumun altında gösterilir. Teminat bilinmiyorsa gerçek pozisyon nominali ayrı belirtilir; eksik tutar uydurulmaz. Geçmiş test ve ileri sanal işlem ayrı işaretlenir.
+- Gerçek kayıtlı giriş fiyatı mum üzerinde sola bakan üçgenle, kaydedilmiş işlem tutarı mumun altında gösterilir. Teminat bilinmiyorsa gerçek pozisyon nominali ayrı belirtilir; eksik tutar uydurulmaz. Geçmiş test ve ileri sanal işlem kayıtları ayrı tutulur; mum etiketi REV/BT/PAPER öneki taşımaz.
 - Her gerçekleşen çıkışta gerçek fiyat işareti, üstte kapatılan orijinal pozisyon yüzdesi ve altında gerçekleşen net K/Z gösterilir. Tutar tam dolar ve bitişik $; artı yeşil, eksi kırmızı, eksik veri uydurulmaz.
 - Gerçek giriş mumunda LONG/SHORT tam yazılır, diğer etiketler kısa kalır; NU/GU neden etiketi gerçek girişin yanında çakışmadan dizilir. Bekleyen aday giriş sayılmaz.
+
+- Tüm botlarda işlem fiyatı işareti yalnız içi dolu parlak turuncu sola bakan üçgendir (giriş, çıkış, TP). LONG mum altında, SHORT mum üstünde tam etiketten hemen sonra parantez içinde esas işlem büyüklüğü (ör. (1.000$)); fiyat yazısı ve gereksiz yüzdeler yoktur. Aynı mumda kapanıp ters işlem açılıyorsa yeni tutar altında çizgi, kapanan orijinal pay yüzdesi (önce TP75 varsa %25) ve gerçekleşen net K/Z; artı yeşil, eksi kırmızı. TP etiketleri mevcut düzende ayrı kalır. Hiçbir etiket bir diğerini örtmez; yönüne göre dikeyde aralıklı dizilir.

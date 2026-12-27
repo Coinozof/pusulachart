@@ -67,8 +67,10 @@ const revFields=revCzfInputs().filter(f=>f.type==='bool'||f.type==='int'||f.type
 const rev={
   normalize({study}){
     const direction=study.input?.direction;
-    const raw=study.input?.settings;
+    let raw=study.input?.settings;
     if(!['buy','sell','either'].includes(direction)||!raw||typeof raw!=='object'||Array.isArray(raw))return null;
+    const oldArsi='ARSI 14 / TMA 2 uyumsuzluğu · erken LONG/SHORT',newArsi='ARSI 14 / TMA 3 uyumsuzluğu · erken LONG/SHORT';
+    if(Object.hasOwn(raw,oldArsi)&&!Object.hasOwn(raw,newArsi))raw={...raw,[newArsi]:raw[oldArsi]};
     const settings={};
     for(const field of revFields){
       if(!Object.hasOwn(raw,field.key))continue;
@@ -93,7 +95,7 @@ const rev={
   defaultMessage(symbol,fields){return fields.signal+' | '+symbol+' | '+fields.interval+' | Kapanış: '+fields.close;}
 };
 // Keep implementations for active versions so saved alarms retain their settings and behavior.
-const library = new Map([['rsi', new Map([[1, rsi]])],['price-close', new Map([[1, closePrice]])],['rev-czf',new Map([[202612231635,rev],[202612231955,rev],[202612261728,rev],[202612261832,rev],[202612262030,rev],[202612262125,rev],[202612262225,rev],[202612270005,rev],[202612270312,rev],[202612270959,rev],[202612271220,rev],[202612271350,rev],[REV_VERSION,rev]])]]);
+const library = new Map([['rsi', new Map([[1, rsi]])],['price-close', new Map([[1, closePrice]])],['rev-czf',new Map([[202612231635,rev],[202612231955,rev],[202612261728,rev],[202612261832,rev],[202612262030,rev],[202612262125,rev],[202612262225,rev],[202612270005,rev],[202612270312,rev],[202612270959,rev],[202612271220,rev],[202612271350,rev],[202612272020,rev],[REV_VERSION,rev]])]]);
 
 export function findIndicatorStudy(study) {
   return library.get(study?.id)?.get(study?.version);

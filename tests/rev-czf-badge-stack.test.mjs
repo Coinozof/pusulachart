@@ -22,3 +22,5 @@ test('full names on actual entry and prior causal divergence stacked next bar on
  const congruent=shown.find(x=>x.i===28&&x.text==='GU');assert.ok(congruent);assert.equal(slots.get(congruent).rank,1);
  assert.equal(raw[3].text,'SH');
 });
+
+test('S above HH, mirrored S under LL, and no other caption overlaps',()=>{for(const [pivot,exit,loc,other] of [['RBB HH','REV çıkış LONG','abovebar','belowbar'],['RBB LL','REV çıkış SHORT','belowbar','abovebar']]){const hh=shape(28,pivot,loc),s=shape(28,exit,other),tp=shape(28,'REV ara kâr LONG',loc);const result=c.pineRevBadgeSlots([s,hh,tp]);assert.equal(result.get(hh).rank,0);assert.equal(result.get(s).rank,1);assert.equal(result.get(s).loc,loc);assert.equal(result.get(tp).rank,2);}});

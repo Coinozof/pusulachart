@@ -39,10 +39,11 @@ with sync_playwright() as p:
    window.__pcOtherBotBacktest('czf',[{sym:'BTCUSDT',side:-1,at:t,price:99.75,cardInitialQty:4,cardPolicy:{leverage:2},value:1}]);
    let paths=[],current=[],labels=[];const ctx={save(){},restore(){},beginPath(){current=[]},rect(){},clip(){},moveTo(x,y){current.push([x,y])},lineTo(x,y){current.push([x,y])},closePath(){},fill(){paths.push(current)},fillText(t,x,y){labels.push({t,x,y})}};
    window.__pcPaintOtherBots(ctx,env);return {paths,labels}}""")
-  assert len(out['paths'])==4 and len([v for v in out['labels'] if 'USD-M' in v['t']])==2,out
-  assert any(v['t']=='100$' and v['y']==127 for v in out['labels']),out
-  assert any(v['t']=='199$' and v['y']==123 for v in out['labels']),out
-  assert out['paths'][1][0]==[49,98.75] and out['paths'][3][0]==[49,100.25],out
+  assert len(out['paths'])==2 and not any('USD-M' in v['t'] or 'BT' in v['t'] for v in out['labels']),out
+  assert any(v['t']=='(100$)' for v in out['labels']),out
+  assert any(v['t']=='(199$)' for v in out['labels']),out
+  assert [v['t'] for v in out['labels'] if v['t'] in ('LONG','SHORT')]==['LONG','SHORT'],out
+  assert out['paths'][0][0]==[49,98.75] and out['paths'][1][0]==[49,100.25],out
   page.evaluate("""()=>document.querySelector('#chartBotOrb-avwap .ict-drawer button:last-child').click()""")
   expect(page.locator('#chartBotOrb-avwap')).not_to_be_visible()
   expect(page.locator('#chartBotOrb-czf')).to_be_visible()
