@@ -128,7 +128,7 @@ function mount(host,adapter){
    }
    const amt=controls.get('amount');amt.max=v.allocation==='percent'?'100':'';amt.min=v.allocation==='percent'?'1':'0.01';amt.placeholder=v.allocation==='percent'?'%':'USDT';
    try{estimate(v);}catch(e){computed.forEach(k=>controls.get(k).textContent='—');if(!lastError)lastError=e.message;}
-   const message=lastError||s.description||'Bot durumu bekleniyor.';const lockNote=s.locked?(s.canStop?'Çalışıyor: ayar değiştirmek için BOTU DURDUR. · ':'Kayıtlı oturum korunuyor: yeni ayarlar için özet panelinden oturumu arşivle. · ') : '';status.textContent=lockNote+message;out.title=lockNote+message;
+   const message=lastError||s.description||'Bot durumu bekleniyor.';const lockNote=s.locked?(s.canStop?(s.phase==='waiting'?'Bekliyor: kayıtlı çalışma isteği açık, yeni giriş yapılmıyor. · ':'Çalışıyor: ayar değiştirmek için BOTU DURDUR. · '):'Kayıtlı oturum korunuyor: yeni ayarlar için özet panelinden oturumu arşivle. · ') : '';status.textContent=lockNote+message;out.title=lockNote+message;
    buttons.start.disabled=busy||!s.canStart;buttons.stop.disabled=busy||!s.canStop;buttons.alarm.disabled=!s.canAlarm;buttons.excel.disabled=!s.canDownloadTest;buttons.test.disabled=busy||(!s.testRunning&&!s.canBacktest);buttons.test.textContent=s.testRunning?'Durdur':'Test';
    for(const key of ['rules','info','history'])buttons[key].setAttribute('aria-expanded',String(section===key));
   }finally{refreshing=false;}

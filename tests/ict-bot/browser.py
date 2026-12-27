@@ -86,3 +86,7 @@ with sync_playwright() as p:
   print('PASS single ICT runtime, shared and automatic portfolio, exact entry and eye toggles',width,flush=True)
   page.close()
  b.close()
+
+# Verify the old saved spread session through the live Radar panel.
+import runpy
+runpy.run_path(os.path.join(os.path.dirname(__file__),"resume-browser.py"),run_name="__main__")
