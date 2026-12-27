@@ -235,7 +235,7 @@ export class AlarmStore {
   send(kind, sub, ch, m) {
     if (kind === 'push') {
       const payload = {id:m.id,title:m.title,body:m.body,symbol:m.symbol,price:m.price,sound:m.sound,once:m.once,
-        eventId:m.eventId,eventTime:m.eventTime,t:m.t,mode:m.mode,tf:m.tf,shared:m.shared,tone:m.tone,duration:m.duration,pop:m.pop};
+        eventId:m.eventId,eventTime:m.eventTime,t:m.t,mode:m.mode,tf:m.tf,shared:m.shared,tone:m.tone,duration:m.duration,pop:m.pop,group:m.group};
       const details = webPush.generateRequestDetails(JSON.parse(sub),JSON.stringify(payload),{TTL:3600,urgency:'high',vapidDetails:{...this.keys,subject:'https://coinozof.github.io/pusulachart/'}});
       const headers = new Headers(details.headers);
       headers.delete('Content-Length');
@@ -302,12 +302,13 @@ export class AlarmStore {
     const relayKey='relay:'+dev.id, minute=Math.floor(now/60000);
     const recent=JSON.parse([...this.sql.exec('SELECT value FROM settings WHERE id=?',relayKey)][0]?.value || '{}');
     const events=recent.minute===minute ? recent.events || [] : [];
-    const eventId=alarmId+':'+eventTime;
+    const eventId=typeof payload.eventId==='string'&&payload.eventId.length>0&&payload.eventId.length<=512?payload.eventId:alarmId+':'+eventTime;
+    const groupName=['price','drawing','indicator','bot','radar'].includes(payload.group)?payload.group:(alarmId.startsWith('al_radar_')?'bot':'indicator');
     if (events.includes(eventId)) return ok({sent:0,failed:0,duplicate:true});
     if (events.length>=12) return fail('Bildirim gönderim sınırına ulaşıldı.',429);
     this.sql.exec('INSERT OR REPLACE INTO settings VALUES (?,?)',relayKey,JSON.stringify({minute,events:[...events,eventId]}));
     const message={id:alarmId,title,body,symbol,price:Number.isFinite(payload.price)?payload.price:0,
-      sound:payload.sound===true,once:false,time:eventTime,eventTime,tf};
+      sound:payload.sound===true,once:false,time:eventTime,eventTime,tf,eventId,group:groupName};
     const results=await Promise.allSettled(deliveries.map(delivery=>this.send(delivery.kind,delivery.sub,delivery.ch,message)));
     const sent=results.filter(result=>result.status==='fulfilled' && result.value.ok).length;
     return ok({sent,failed:results.length-sent});

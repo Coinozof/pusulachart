@@ -14,12 +14,12 @@ self.addEventListener('fetch', event => {
 
 const alarmHistoryCache='pusula-alarm-history-v1';
 async function rememberPush(message) {
-  if (!message.eventId || !Number.isFinite(message.t ?? message.eventTime)) return;
+  if (message.mode==='test' || !message.eventId || !Number.isFinite(message.t ?? message.eventTime)) return;
   const cache=await caches.open(alarmHistoryCache);
   const key=new URL('.alarm-history/'+encodeURIComponent(message.eventId),self.registration.scope);
   await cache.put(key.href,Response.json({
     eventId:message.eventId,t:message.t??message.eventTime,sym:message.symbol||'',tf:message.tf||'',
-    price:message.price,title:message.title,msg:message.body,mode:message.mode,received:true
+    price:message.price,title:message.title,msg:message.body,mode:message.mode,group:message.group,received:true
   }));
   const keys=await cache.keys();
   await Promise.all(keys.slice(0,Math.max(0,keys.length-80)).map(request=>cache.delete(request)));
@@ -38,6 +38,7 @@ self.addEventListener('push', event => {
     const repeat=Number.isFinite(message.price)&&recentPriceSounds.has(message.id);
     const silent=delayed||repeat||message.sound===false;
     if(!silent&&Number.isFinite(message.price))recentPriceSounds.set(message.id,now+5000);
+    await rememberPush(message).catch(()=>{});
     await self.registration.showNotification(message.title || 'PusulaChart', {
       body: message.body || '',
       tag: message.eventId || message.id,
@@ -46,11 +47,10 @@ self.addEventListener('push', event => {
       silent,
       data: { symbol: message.symbol, tf:message.tf }
     });
-    await rememberPush(message).catch(()=>{});
     const clients=await self.clients.matchAll({type:'window'});
     for (const client of clients) client.postMessage({
         type:'pusula-push-fired', id:message.id, price:message.price, once:message.once,
-        shared:message.shared, eventId:message.eventId, eventTime:message.eventTime,t:message.t,mode:message.mode,
+        shared:message.shared, eventId:message.eventId, eventTime:message.eventTime,t:message.t,mode:message.mode,group:message.group,
         symbol:message.symbol, tf:message.tf, title:message.title, body:message.body,
         sound:message.sound, tone:message.tone, duration:message.duration, pop:message.pop
     });
