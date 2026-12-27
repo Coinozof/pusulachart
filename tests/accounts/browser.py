@@ -861,7 +861,7 @@ def premium_radar_device_metrics(browser, devices):
     expect(phone.locator('[data-radar-bot="AVWAP-3X"] .pc-premium-long .pc-premium-val')).to_have_text("1")
     assert attempts['full']>0 and attempts['journal']>0,attempts
     assert desktop.evaluate("workspaceTest.state.set.tz")==rejected_tz
-    assert phone.evaluate("workspaceTest.state.set.tz")==prior_tz
+    assert phone.evaluate("JSON.parse(localStorage.getItem('pusula_terminal_v5')||'{}').set?.tz")==prior_tz
     desktop.unroute('**/v1/account/workspace',reject_profile)
     print("PASS rejected full profile save still publishes independent same-account paper fill")
     print("PASS signed premium two-device AVWAP alias, long/short, closed P&L, WR and automatic closure")
