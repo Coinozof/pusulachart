@@ -829,6 +829,41 @@ def premium_radar_device_metrics(browser, devices):
     phone.bring_to_front()
     expect(phone.locator('[data-radar-bot="AVWAP-3X"] .pc-premium-long .pc-premium-val')).to_have_text("0",timeout=35000)
     expect(phone.locator('[data-radar-bot="AVWAP-3X"] .pc-premium-closed .pc-premium-val')).to_contain_text("5")
+    # A rejected unrelated profile edit must not block a new paper fill.
+    desktop.bring_to_front()
+    desktop.wait_for_function("!accountWorkspace.dirty()",timeout=35000)
+    prior_tz=desktop.evaluate("workspaceTest.state.set.tz")
+    rejected_tz='UTC' if prior_tz!='UTC' else 'Europe/Istanbul'
+    attempts={'full':0,'journal':0}
+    def reject_profile(route):
+        try:
+            body=route.request.post_data_json
+            if body.get('action')=='workspaceSave':
+                chart=json.loads(body['data']['pusula_terminal_v5'])
+                if chart.get('set',{}).get('tz')==rejected_tz:
+                    attempts['full']+=1
+                    return route.fulfill(status=413,json={'error':'fixture rejected profile edit'})
+                if any(r.get('id')=='premium_recovery' for r in chart.get('journal',[])):
+                    attempts['journal']+=1
+        except (ValueError,KeyError,AttributeError,TypeError):
+            pass
+        return route.continue_()
+    desktop.route('**/v1/account/workspace',reject_profile)
+    desktop.evaluate("""(tz) => {
+      workspaceTest.state.set.tz=tz;
+      const t=Date.now();
+      workspaceTest.state.journal.push({id:'premium_recovery',botTag:'AVWAP-3X',side:'LONG',status:'open',pnl:3,source:'ai_sim',sym:'BTCUSDT.P',tf:'1G',entry:100,qty:1,value:100,mark:103,entryAt:t,t:null,testExchange:'bnf'});
+      workspaceTest.saveState();
+    }""",rejected_tz)
+    # The phone must receive the real row even though the full save was rejected.
+    phone.bring_to_front()
+    phone.wait_for_function("accountWorkspace.readTestJournal()?.some(r=>r.id==='premium_recovery')",timeout=35000)
+    expect(phone.locator('[data-radar-bot="AVWAP-3X"] .pc-premium-long .pc-premium-val')).to_have_text("1")
+    assert attempts['full']>0 and attempts['journal']>0,attempts
+    assert desktop.evaluate("workspaceTest.state.set.tz")==rejected_tz
+    assert phone.evaluate("workspaceTest.state.set.tz")==prior_tz
+    desktop.unroute('**/v1/account/workspace',reject_profile)
+    print("PASS rejected full profile save still publishes independent same-account paper fill")
     print("PASS signed premium two-device AVWAP alias, long/short, closed P&L, WR and automatic closure")
     phone.context.close()
     desktop.context.close()
