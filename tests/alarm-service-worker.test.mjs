@@ -66,3 +66,9 @@ test('two close price notices for one alert share sound but keep both rows and d
   assert.deepEqual(sw.shown.map(n=>n.options.silent),[false,true,false]);
   assert.equal(sw.history.size,3);
 });
+
+test('routed bot alarm uses same record ID on closed phone, keeps source, excludes preview test',async()=>{
+ const sw=serviceWorker(),now=Date.now(),event={id:'al_radar_bot',eventId:'actual-original-id',eventTime:now,symbol:'BTCUSDT.P',tf:'1G',group:'bot',price:100,sound:false};
+ await sw.receive(event);await sw.receive(event);await sw.receive({...event,eventId:'preview-id',mode:'test'});
+ assert.equal(sw.history.size,1);const saved=[...sw.history.values()][0];assert.equal(saved.eventId,event.eventId);assert.equal(saved.group,'bot');
+});

@@ -31090,8 +31090,12 @@ function scheduleChartCalendar() {
   if (calendarDueAt !== null && calendarDueAt <= now) {
     const due = events.filter(event => event.ts >= calendarDueAt && event.ts <= now && now-event.ts < 60_000);
     if (announceTimelineEvents(due.map(calendarChartItem))) {
-      for (const event of due) firedCalRel.add(event.id);
-      if (settings.set.ev.calendarSound !== false) playAlarmSound('calendar',3,true);
+      let fresh=false;
+      for (const event of due) {
+        firedCalRel.add(event.id);
+        if(settings.set.ev.calendarSound!==false){const item=calendarChartItem(event);fresh=window.pcLogAlarmCenterEvent?.({sym:event.cur||'TAKVİM',tf:'—',t:event.ts,title:event.title,msg:[item.meta,item.detail].filter(Boolean).join(' · '),group:'calendar',eventId:'calendar:'+event.chartId,notice:workspaceAlarmNotice({sound:true,pop:false,tone:'calendar',dur:3})})||fresh;}
+      }
+      if (fresh) playAlarmSound('calendar',3,true);
     }
   }
   calendarDueAt = events.find(event=>event.ts>=now && !firedChartEvents.has('calendar:'+event.chartId))?.ts ?? null;
@@ -32044,7 +32048,7 @@ function fireTvAlarm(a, curVal, evMeta = null, eventBar = null, sampleTime = nul
   } else if(announce) {
     unreadAl++; updateAlBadge();
   }
-  if(announce)deliverIndicatorAlarm(priceNotice?{...a,name:title,notify:{...nf,sound:audible}}:a,message,priceNow,priceNotice?at:now,evMeta);
+  if(announce)deliverIndicatorAlarm(priceNotice?{...a,name:title,notify:{...nf,sound:audible}}:a,message,priceNow,priceNotice?at:now,{...evMeta,eventId,group:getAlarmGroupKey(a)});
   let posOrderMeta = null;
   if (String(a.src || '').startsWith('drawing:')) {
     const [rawDrawId, subKey] = String(a.src).slice(8).split('@');
@@ -32273,7 +32277,8 @@ const ALARM_GROUP_META = {
   drawing:   { label: '✏️ Çizim',    cls: 'grp-drawing' },
   indicator: { label: '📈 Gösterge', cls: 'grp-indicator' },
   bot:       { label: '🤖 Bot',      cls: 'grp-bot' },
-  radar:     { label: '📡 Tarama',   cls: 'grp-radar' }
+  radar:     { label: '📡 Tarama',   cls: 'grp-radar' },
+  calendar:  { label: '📅 Takvim',   cls: 'grp-radar' }
 };
 function getAlarmGroupKey(a) {
   if (!a) return 'price';
@@ -32619,7 +32624,7 @@ function syncBackgroundAlarmHistory() {
     }));
     let updated=false;
     for (const row of rows) {
-      if (row && typeof row.eventId==='string' && typeof row.sym==='string' && Number.isFinite(row.t)
+      if (row && row.mode!=='test' && typeof row.eventId==='string' && typeof row.sym==='string' && Number.isFinite(row.t)
           && row.t>(state.alarmHistoryClearedAt||0)) updated=rememberAlarmTrigger(row)||updated;
     }
     if (updated) {
@@ -33201,7 +33206,7 @@ function deliverIndicatorAlarm(alarm,body,price,now,meta) {
   const channels = routes.filter(channel=>['telegram','email','discord'].includes(channel) || sharedGroup && ['phone','desktop'].includes(channel));
   if (!channels.length) return;
   void pushApi('deliver',{channels,title:alarm.name || alarm.sym,body,symbol:alarm.sym,tf:alarm.tf,price,
-    sound:notify.sound !== false && state.set.alarmSound !== false,alarmId:meta?.radarRelay ? radarRelayId(alarm.id) : alarm.id,eventTime:now}).then(result=>{
+    sound:notify.sound !== false && state.set.alarmSound !== false,alarmId:meta?.radarRelay ? radarRelayId(alarm.id) : alarm.id,eventTime:now,eventId:meta?.eventId || (meta?.radarRelay?String(alarm.id):undefined),group:meta?.group || (meta?.radarRelay?'bot':undefined)}).then(result=>{
     if (result.failed) showPushStatus('Bazı alarm bildirimleri iletilemedi.');
   }).catch(error=>showPushStatus(error.message));
 }
@@ -40954,6 +40959,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     if (opts.notify) {
       notifySavedRadarSettings(payload,opts.notify,opts.tf,opts.price);
     } else {
+      const fresh=window.pcLogAlarmCenterEvent?.({sym:cleanSym,title,msg:richBody,eventId,group:'radar',notice:workspaceAlarmNotice({sound:opts.playSound===true&&aiBridgeCfg?.devOn!==false&&aiBridgeCfg?.devSound!==false,pop:true})});
+      if(!fresh)return;
       const shouldRingSound = opts.playSound === true;
       try {
         if (aiBridgeCfg?.devOn !== false && typeof systemAlarmNotification === 'function') {
@@ -40962,7 +40969,6 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       } catch (_) {}
       try { if (shouldRingSound && aiBridgeCfg?.devOn !== false && aiBridgeCfg?.devSound !== false && typeof playAlarmSound === 'function') playAlarmSound(); } catch (_) {}
     }
-    if(!opts.notify)window.pcLogAlarmCenterEvent?.({sym:cleanSym,title,msg:richBody,eventId,group:'radar',notice:workspaceAlarmNotice({sound:opts.playSound===true&&aiBridgeCfg?.devSound!==false,pop:true})});
     updateRightRailAlarmBadge(true);
     if (typeof toast === 'function') toast(`🤖 ${title}: ${richBody}`);
     window.__pcLastAiBroadcast = payload;
@@ -42294,7 +42300,7 @@ export default {
 
   function nativeCardMessage(row,kind,price,detail,net=null){if(!row.cardPolicy)return null;const key=row.botTag==='CZF MTF'?'czf':'avwap',time=kind==='entry'?row.entryAt:kind==='exit'?row.t:Date.now(),event={id:row.id+':'+kind+':'+time,kind,time,price,detail,net,sym:row.sym,side:row.side,tf:row.tf,bot:row.botTag==='CZF MTF'?'CZF MTF':'AVWAP-3XG'};window.PusulaBotEventText?.record(key,[event]);return {event,...window.PusulaBotEventText?.format(event)};}
   function nativeCardPartialNotice(row,price,net,al){const msg=nativeCardMessage(row,'tp',price,'TP1',net);if(!msg?.title)return;
-    if(row.botTag==='CZF MTF'){const prefs=czfMtfAlertPrefs();if(prefs.exit!==true)return;window.pcLogAlarmCenterEvent?.({sym:row.sym,tf:row.tf,price,title:msg.title,msg:msg.body,group:'bot',eventId:msg.event.id,notice:workspaceAlarmNotice({sound:prefs.sound===true,pop:true})});if(prefs.sound)playAlarmSound('double',5);}
+    if(row.botTag==='CZF MTF'){const prefs=czfMtfAlertPrefs();if(prefs.exit!==true)return;const fresh=window.pcLogAlarmCenterEvent?.({sym:row.sym,tf:row.tf,price,title:msg.title,msg:msg.body,group:'bot',eventId:msg.event.id,notice:workspaceAlarmNotice({sound:prefs.sound===true,pop:true})});if(fresh&&!workspaceAlarmPlayed(msg.event.id)&&prefs.sound)playAlarmSound('double',5);}
     else notifySavedRadarSettings({eventId:msg.event.id,simulated:true,sym:row.sym,title:msg.title,body:msg.body},al?.notify||defaultAlarmNotification(),row.tf,price);
   }
   function notifyAiSimTradeClosed(trade) {
@@ -43339,12 +43345,12 @@ export default {
     const title=text?.title??('CZF MTF · '+(kind==='entry'?'İşlem Açıldı':'İşlem Kapandı'));
     const when=new Date(data.at).toLocaleString('tr-TR');
     const body=text?.body??(data.symbol+' · '+data.side+' · '+when+' · '+(kind==='entry'?'Giriş ':'Çıkış ')+fmtAiPrice(data.price)+(kind==='exit'?' · Giriş '+fmtAiPrice(data.entry):'')+' · '+data.reason+(data.pnl===null?'':' · Net '+data.pnl.toFixed(2)+' USDT'));
-    try{
+    const fresh=window.pcLogAlarmCenterEvent?.({sym:data.symbol,tf:row.tf,price:data.price,title,msg:body,group:'bot',eventId:data.id,notice:workspaceAlarmNotice({sound:prefs.sound===true,pop:true,tone:'double',dur:5})});
+    if(fresh)try{
       showAlertPop({mode:'tv-alarm',badge:'TEST ET',badgeBg:'rgba(250,204,21,.22)',badgeCol:'#facc15',
         title,sub:esc(body),meta:data.symbol,durationMs:8000,actionLbl:'Alarm geçmişi →',payload:{sym:data.symbol}});
       if(!workspaceAlarmPlayed(data.id)&&prefs.sound)playAlarmSound('double',5);
     }catch(_){}
-    const fresh=window.pcLogAlarmCenterEvent?.({sym:data.symbol,tf:row.tf,price:data.price,title,msg:body,group:'bot',eventId:data.id,notice:workspaceAlarmNotice({sound:prefs.sound===true,pop:true,tone:'double',dur:5})});
     if(fresh)deliverIndicatorAlarm({id:data.id,name:title,sym:data.symbol,tf:row.tf,notify:{sound:prefs.sound===true,routes:['phone','desktop']}},body,data.price,Date.now(),{localSilent:true,radarRelay:true});
     return data;
   }
@@ -45535,10 +45541,12 @@ function paperOpenPnl(trade,mark) {
 // Independent ICT host: public USD-M only; never substitute spot or private account data.
 window.__pcRelayResearchBotEvent=(x,prefs)=>{
   const message=window.PusulaBotEventText?.format(x);const title=message?.title??(x.bot+' · '+(x.kind==='entry'?'İşlem Açıldı':x.kind==='tp'?x.detail:'İşlem Kapandı')),body=message?.body??(x.sym+' '+(x.side===1?'LONG':'SHORT')+' · '+x.tf+' · '+fmt(x.price,8)+' · '+x.detail+' (Sanal)');
-  const notify={sound:prefs.sound!==false,pop:true,desktop:true,routes:['phone','desktop']};
-  const fresh=window.pcLogAlarmCenterEvent?.({sym:x.sym,tf:x.tf,price:x.price,title,msg:body,group:'bot',eventId:x.id,notice:workspaceAlarmNotice(notify)});
+  const notification=prefs.notification!==false;
+  const notify={sound:prefs.sound!==false,pop:notification,desktop:notification,routes:notification?['phone','desktop']:[]};
+  if(!notification&&!notify.sound)return;
+  const fresh=window.pcLogAlarmCenterEvent?.({sym:x.sym,tf:x.tf,price:x.price,t:x.time,title,msg:body,group:'bot',eventId:x.id,notice:workspaceAlarmNotice(notify)});
   if(!fresh)return;if(!workspaceAlarmPlayed(x.id)&&notify.sound)playAlarmSound();
-  deliverIndicatorAlarm({id:x.id,name:title,sym:x.sym,tf:x.tf,notify},body,x.price,Date.now(),{localSilent:true,radarRelay:true});
+  if(notification)deliverIndicatorAlarm({id:x.id,name:title,sym:x.sym,tf:x.tf,notify},body,x.price,Date.now(),{localSilent:true,radarRelay:true});
 };
 window.__pcIctHost = () => ({
   ...window.__pcAlfaHost(),
@@ -49948,10 +49956,12 @@ function applySharedSnapshot(snapshot) {
   const audible = sharedSnapshotReceived;
   sharedSnapshotReceived = Boolean(snapshot.group);
   for (const event of [...snapshot.events].reverse()) {
-    if (audible && event.shared) signalSharedEvent(event);
-    if (event.t <= (state.alarmHistoryClearedAt || 0)) continue;
-    changed = rememberAlarmTrigger({eventId:event.eventId,t:event.t,sym:event.sym,
-      tf:event.tf,price:event.price,title:event.title,msg:event.body,mode:event.mode,deliveries:event.deliveries}) || changed;
+    if (event.mode==='test'||event.t <= (state.alarmHistoryClearedAt || 0)) continue;
+    const alarm=rows.find(row=>row.id===event.id)||state.alarms.find(row=>row.id===event.id);
+    const fresh=rememberAlarmTrigger({eventId:event.eventId,t:event.t,sym:event.sym,
+      tf:event.tf,price:event.price,title:event.title,msg:event.body,mode:event.mode,deliveries:event.deliveries,group:event.group||getAlarmGroupKey(alarm)});
+    changed=fresh||changed;
+    if (audible && event.shared) {if(fresh)saveState();signalSharedEvent(event);}
   }
   if (changed) {
     saveState(); renderAlarms(); sched();
@@ -50158,6 +50168,8 @@ if (pushAvailable) {
     const {type,id,symbol,price,eventId,eventTime,shared,tf} = event.data || {};
     if (type === 'pusula-push-fired') {
       if (shared || state.alarms.some(item=>item.id===id && item.sharedGroup)) {
+        const at=event.data.t??eventTime;
+        if(event.data.mode!=='test'&&typeof eventId==='string'&&symbol&&Number.isFinite(at)&&at>(state.alarmHistoryClearedAt||0)){const a=state.alarms.find(r=>r.id===id);window.pcLogAlarmCenterEvent?.({sym:symbol,t:at,tf,price,title:event.data.title,msg:event.data.body,eventId,group:event.data.group||getAlarmGroupKey(a)});}
         signalSharedEvent(event.data);
         void syncBackgroundAlarmHistory();
         refreshSharedAlarms();
@@ -54245,13 +54257,14 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (_) {}
   }
 
-  function recordAlarm(evt, announce = true) {
+  function recordAlarm(evt, announce = true, preview = false) {
     state.alarmLog.unshift(evt);
     if (state.alarmLog.length > 100) state.alarmLog.length = 100;
     if (!announce || !state.cfg.alarmEnabled) return;
 
     const pnlPart = Number.isFinite(evt.pnl) ? ` · Kâr/Zarar: ${fmtPnl(evt.pnl)}` : '';
     const msg = `${evt.icon} ALFA ${evt.kind} | ${evt.sym} ${evt.direction} @ ${fmtPrice(evt.price, evt.sym)}${pnlPart} (${evt.detail})`;
+    if(!preview){const fresh=window.pcLogAlarmCenterEvent?.({sym:evt.sym,tf:evt.tf,price:evt.price,t:evt.ts,title:`Alfa Bot — ${evt.kind}`,msg,group:'bot',eventId:evt.eventId||['alfa-legacy',evt.sym,evt.direction,evt.kind,evt.ts].join(':'),notice:workspaceAlarmNotice({sound:true,pop:false})});if(fresh===false)return;}
     notify(msg);
     pushBrowserNotification(`Alfa Bot — ${evt.kind} (${evt.sym})`, `${evt.direction} @ ${fmtPrice(evt.price, evt.sym)}${pnlPart} · ${evt.detail}`);
     const toneKind = evt.kind === 'TP1' || (evt.kind === 'ÇIKIŞ' && (evt.pnl || 0) >= 0) ? 'tp'
@@ -55021,7 +55034,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const isLiveNew = !isInitialSeed && (!prev) && (lastBarIdx - p.entryIdx <= 2);
         if (isLiveNew || (isInitialSeed && p.status === 'OPEN')) {
           recordAlarm({
-            ts: p.entryTs || Date.now(),
+            ts: p.entryTs || Date.now(),tf:p.tf,eventId:'alfa-legacy:'+entryKey,
             icon: p.direction === 'LONG' ? '🟢' : '🔴',
             kind: 'GİRİŞ',
             sym: p.sym,
@@ -55039,7 +55052,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const isLiveNew = !isInitialSeed && (!prev || !prev.tp1Hit);
         if (isLiveNew || (isInitialSeed && p.tp1Idx !== null && lastBarIdx - p.tp1Idx <= 15)) {
           recordAlarm({
-            ts: p.tp1Ts || Date.now(),
+            ts: p.tp1Ts || Date.now(),tf:p.tf,eventId:'alfa-legacy:'+tp1Key,
             icon: '🎯',
             kind: 'TP1',
             sym: p.sym,
@@ -55058,7 +55071,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (isLiveNew || (isInitialSeed && p.exitIdx !== null && lastBarIdx - p.exitIdx <= 15)) {
           const isProfit = (p.realizedPnl || 0) >= 0;
           recordAlarm({
-            ts: p.exitTs || Date.now(),
+            ts: p.exitTs || Date.now(),tf:p.tf,eventId:'alfa-legacy:'+exitKey,
             icon: isProfit ? '✅' : '🛑',
             kind: 'ÇIKIŞ',
             sym: p.sym,
@@ -56127,7 +56140,7 @@ document.addEventListener('DOMContentLoaded', () => {
         price,
         pnl: 142.50,
         detail: 'Test bildirimi · %90 kısmi kâr + BE'
-      }, true);
+      }, true, true);
       renderPanel();
       setLiveNote(`🔔 Test alarmı gönderildi (${nowTimeStr()}).`, 'flash');
       return;
@@ -56265,7 +56278,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="bot-settings-adapters.js?v=market-close2-sync"></script>
 <script>window.__pcUnifiedSettingsEnabled=new URLSearchParams(location.search).get('botCardV3')==='preview'||(!['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).get('botCardV3')!=='legacy');</script>
 <script src="bot-scope.js?v=202612261608"></script>
-<script src="ict-panel.js?v=entry-exit2"></script>
+<script src="ict-panel.js?v=alarm-center1"></script>
 <script src="hybrid-bot/panel.js?v=market-close1"></script>
 <script src="sniper-panel.js?v=market-close1"></script>
 <script src="star-panel.js?v=market-close1"></script>
@@ -56283,12 +56296,12 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="market-pulse/financial-review.js?v=202612261210"></script>
 <script src="bot-setup-view.js?v=202612261359"></script>
 <script src="bot-card-rules.js?v=card4"></script>
-<script src="bot-chart-tools.js?v=entry-exit2"></script>
+<script src="bot-chart-tools.js?v=alarm-center1"></script>
 <script src="paper-market-close-data.js?v=market-close2"></script>
 <script type="module" src="rev-czf-bot-panel.mjs?v=202612272020"></script>
 <script src="alfa-pa-v2/paper-session.js?v=market-close1" defer></script>
 <script src="alfa-pa-v2/research.js?v=20261225pa2" defer></script>
-<script src="alfa-pa-v2/panel.js?v=market-close1" defer></script>
+<script src="alfa-pa-v2/panel.js?v=alarm-center1" defer></script>
 
 <script id="pcChartGroupCollector">
 (()=>{
