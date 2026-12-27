@@ -36,6 +36,8 @@ jobs:
           ./node_modules/.bin/wrangler deploy --dry-run --config wrangler.accounts.toml --outdir /tmp/pusula-account-build
       - name: Bot gerçek kurulum ayrımı
         run: node --test tests/bot-setup-view/select.test.cjs
+      - name: Makro araştırma birim testleri
+        run: python3 -m unittest discover -s macro-early-warning -p 'test_*.py'
       - name: Uygulama birim testleri
         run: node --test tests/*.test.mjs tests/us-stock-summary.test.cjs tests/timeframes.test.cjs tests/standard-bots/standalone.cjs tests/scope-journal.test.cjs tests/fractal.test.cjs tests/alfa-v2/pa-context.test.cjs tests/bot-settings-*.test.cjs tests/rev-czf-position.test.cjs market-pulse/test-engine.js market-pulse/test-context.js market-pulse/test-financial-review.js
       - name: Yerel masaüstü ve telefon tarayıcı testi
@@ -166,3 +168,4 @@ jobs:
           node --test tests/premium-bot-summary.test.cjs
           PUSULA_BROWSER_ENGINE=chromium python tests/premium-bot-summary-browser.py
           python tests/rev-czf-bot-browser.py
+          python tests/macro-early-warning-browser.py
