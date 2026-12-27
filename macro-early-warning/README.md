@@ -46,3 +46,10 @@ Kaynaklar:
 - https://fred.stlouisfed.org/
 - https://defillama.com/stablecoins
 - https://www.imf.org/en/Publications/WP/Issues/2023/08/04/The-Crypto-Cycle-and-US-Monetary-Policy-534834
+
+## Aşama 2: gerçek vintage ve küresel kredi takibi
+- ALFRED public graph CSV/ZIP: her sütunda istenen vintage tarihi kesinlikle doğrulanır; yanlışlıkla bugünkü veri gelirse reddedilir. `vintage.py` önceki güne ait arşivleri, 90 günlük çakışmayan pencerelerde test eder. `vintage_batch.py` 30/7 gün için toplu geçmiş arşivleri ve önceden alınan vintage'ları tekrar kullanır. Sabit aynı makro skor; DefiLlama geçmiş revizyonu ve erişilemeyen ICE spread arşivi hariç. BTC sonuçları yalnız hedef. Dönem bazında sürekli yukarı varsayımıyla aynı sinyaller karşılaştırılır. 2023–26 90 günlük vintage testinde %80 yön uyumu sadece 5 risk-on sinyali boyunca; aynı pencerelerde sürekli yukarı varsayımı da %80. Tahmin üstünlüğü kanıtlanmadı.
+- BIS Global Liquidity Indicators: ABD dışındaki banka dışı borçlulara dolar cinsi kredi stoku ve yıllık değişim (çeyreklik, gecikmeli) + BIS Central Bank Total Assets: Çin'in yerel para birimi, kırılmalara göre düzeltilmiş aylık bilanço seviyesi ve yıllık değişimi. Kaynak: BIS Data Portal, https://data.bis.org/topics/GLI ve https://data.bis.org/topics/CBTA. Bunlar *makro arka plan*, kripto net para girişi değil; skora eklenmedi.
+- BLS resmî yayın takviminde işsizlik/istihdam, CPI, PPI, JOLTS ve istihdam maliyeti; New York saati UTC/TSİ'ye çevrilir. Fed takvimi kaynak bağlantısı. Konsensüs verisi doğrulanmadan haber sürprizi puanı üretilmez.
+- Spot BTC ETF günlük net akımları için doğrudan Farside erişimi 403; iShares kişisel kullanım kısıtlı ham dosyasını platforma yeniden dağıtmıyoruz. Lisanslı/izinli kaynak bağlantısı tamamlanana kadar skor dışı. BIS ham arşivleri de repoya konmaz, kaynaklı türetilmiş değerler kullanılır.
+- `refresh.py --output-dir <dizin> --archive-dir <dizin> --cache <dizin>` veri güncellemesi ve değiştirilemez tarih/hash bazlı araştırma kopyası üretir, otomatik gerçek emir veya bot ayarı değişikliği yapmaz. Yayın sonrası günlük güncelleme işleyişi ayrıca bağlanır; eski kaynaklar taze gösterilmez.

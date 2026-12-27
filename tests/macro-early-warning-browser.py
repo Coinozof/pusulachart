@@ -5,7 +5,9 @@ from datetime import datetime
 from playwright.sync_api import sync_playwright,expect
 URL=os.getenv('PUSULA_TEST_URL','http://127.0.0.1:8789/')
 SNAP=json.loads((Path(__file__).parents[1]/'macro-early-warning/snapshot.json').read_text())
-timestamp=int(datetime.fromisoformat(SNAP['generatedAt']).timestamp()*1000)+1000
+root=Path(__file__).parents[1]/'macro-early-warning'
+extra=[json.loads((root/name).read_text()) for name in ['bis-context.json','release-calendar.json']]
+timestamp=max(int(datetime.fromisoformat(d['generatedAt']).timestamp()*1000) for d in [SNAP,*extra])+1000
 with sync_playwright() as p:
  browser=p.chromium.launch(executable_path=os.getenv('CHROMIUM') or None,args=['--no-sandbox'])
  for width in [1366,390]:
@@ -22,6 +24,9 @@ with sync_playwright() as p:
   expect(pane.locator('#pcMacroEarlyStatus')).to_contain_text('gölge mod',timeout=20000)
   expect(pane.locator('details').first).to_contain_text('7 günlük görünüm')
   expect(pane.locator('#pcMacroEarlyRows')).to_contain_text('BTC geçmiş doğrulaması')
+  expect(pane.locator('#pcMacroEarlyRows')).to_contain_text('Küresel kredi ve Çin likiditesi')
+  expect(pane.locator('#pcMacroEarlyRows')).to_contain_text('ABD TÜFE (CPI)')
+  expect(pane.locator('#pcMacroEarlyRows')).to_contain_text('Gerçek tarihsel veri sürümü (ALFRED)')
   assert pane.evaluate('el=>el.scrollWidth<=el.clientWidth+2')
   # A stale snapshot may never present score or warning as current.
   page.evaluate(f'Date.now=()=>{timestamp+75*3600000}')

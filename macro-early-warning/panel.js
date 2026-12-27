@@ -14,7 +14,7 @@ function classify(s){
  if(!Number.isFinite(s)||s< -100||s>100)return 'VERI_YOK';
  return s>=20?'RISK_ON':s<=-20?'RISK_OFF':'KARISIK';
 }
-function render(pane,d,now=Date.now()){
+function render(pane,d,now=Date.now(),extra={}){
  const el=pane.querySelector('#pcMacroEarlyRows'),status=pane.querySelector('#pcMacroEarlyStatus');el.replaceChildren();
  const valid=available(d,now);
  const item=(parent,tag,txt,cls)=>{const n=document.createElement(tag);if(cls)n.className=cls;n.textContent=txt;parent.append(n);return n;};
@@ -45,10 +45,39 @@ function render(pane,d,now=Date.now()){
   row(v,x.start.slice(0,4)+'–'+x.end.slice(0,4)+' · '+x.horizon+' gün',
    fmt(x.hitRate)+'% yön uyumu',x.directional+' yönlü / '+x.n+' pencere · '+x.neutral+' karışık · aynı pencerelerde sürekli yükseliş varsayımı '+fmt(x.matchedAlwaysUp)+'% · Risk-on ort. '+fmt(x.avgOn)+'% / Risk-off ort. '+fmt(x.avgOff)+'%'+(x.directional<30?' · küçük örneklem':''));
  }
- item(el,'p','ETF net akımları, global kredi, Çin likiditesi ve haber sürprizleri için güvenilir zaman serisi bağlantısı henüz yok; puana eklenmez. Stablecoin arzı doğrudan net sermaye girişi değildir. Puan bir işlem önerisi değildir.','pc-market-analysis-note');
+ const fresh=(obj,days)=>{const t=Date.parse(obj?.generatedAt);return Number.isFinite(t)&&t<=now+60000&&now-t<days*86400000;};
+ const info=item(el,'details','');info.open=true;item(info,'summary','Küresel kredi ve Çin likiditesi · BIS');
+ if(fresh(extra.bis,35)&&extra.bis.mode==='BIS_CONTEXT_ONLY'){
+  const g=extra.bis.sources?.gli,c=extra.bis.sources?.cb;
+  const periodAge=p=>{const m=String(p||'').match(/^(\d{4})-(?:Q([1-4])|(\d{2}))$/);const n=new Date(now);return m?(n.getUTCFullYear()-Number(m[1]))*12+n.getUTCMonth()+1-(m[2]?Number(m[2])*3:Number(m[3])):Infinity;};
+  if(g?.ready&&periodAge(g.period)>=0&&periodAge(g.period)<=6)row(info,'ABD dışı USD kredisi',fmt(g.creditTrillionUSD)+' trilyon USD',g.period+' · yıllık '+fmt(g.yoyPct)+'% · BIS GLI; kredi stoku, net kripto girişi değil.');
+  else row(info,'ABD dışı USD kredisi','Veri yok / eski','BIS GLI');
+  if(c?.ready&&periodAge(c.period)>=0&&periodAge(c.period)<=4)row(info,'Çin merkez bankası varlıkları',fmt(c.assetsTrillionCNY)+' trilyon CNY',c.period+' · yıllık '+fmt(c.yoyPct)+'% · BIS CBTA; yerel para, M2 değil.');
+  else row(info,'Çin merkez bankası varlıkları','Veri yok / eski','BIS CBTA');
+ }else row(info,'BIS verileri','Taze veri bekleniyor','Ayrı arka plan göstergesi, mevcut puana dahil edilmez.');
+ const bisLink=item(info,'a','Kaynak: Bank for International Settlements');bisLink.href='https://data.bis.org/topics/GLI';bisLink.target='_blank';bisLink.rel='noopener noreferrer';
+ item(info,'p','Çeyreklik kredi ve aylık bilanço verileri gecikmeli; günlük fiyat tahmini değildir. Kaynak: BIS.','pc-market-analysis-note');
+ const cal=item(el,'details','');cal.open=true;item(cal,'summary','Yaklaşan makro risk takvimi');
+ if(fresh(extra.calendar,7)&&extra.calendar.mode==='SCHEDULE_ONLY'){
+  const dates=(extra.calendar.events||[]).filter(e=>Date.parse(e.at)>now).slice(0,6);
+  for(const e of dates){const r=row(cal,e.title,new Date(e.at).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}),e.reference+' · TSİ · planlanan açıklama');const a=item(r,'a','BLS');a.href=e.source;a.target='_blank';a.rel='noopener noreferrer';}
+  if(!dates.length)row(cal,'BLS','Gelecek kayıt yok','Takvim eksik olabilir; yeniden güncelle.');
+ }else row(cal,'BLS','Takvim bekleniyor','Eski takvimden uyarı verilmez.');
+ const fed=item(cal,'a','Fed FOMC resmî toplantı takvimi');fed.href='https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm';fed.target='_blank';fed.rel='noopener noreferrer';
+ item(cal,'p','Takvim olay riski içindir. Doğrulanmış piyasa konsensüsü olmadan sürpriz veya yön sinyali hesaplanmaz.','pc-market-analysis-note');
+ if(extra.vintage?.mode==='ALFRED_VINTAGE_MACRO_ONLY'){
+  const pit=item(el,'details','');pit.open=true;item(pit,'summary','Gerçek tarihsel veri sürümü (ALFRED)');
+  item(pit,'p','Her sinyalden önceki güne ait arşivlenmiş ekonomik veriler. Kripto likiditesi ve eski ICE kredi spreadi arşivleri hariç. Sabit model; sonuç, tahmin garantisi değildir.','pc-market-analysis-note');
+  for(const p of extra.vintage.periods||[]){const a=p.pointInTimeMacro,b=p.revisedMacroComparison;if(!a||!b)continue;
+   row(pit,p.start.slice(0,4)+'–'+p.end.slice(0,4)+' · '+p.horizon+' gün',fmt(a.hitRate)+'% tarihsel yön uyumu',
+    a.directional+' yönlü / '+a.n+' pencere · aynı sinyallerde sürekli yükseliş '+fmt(a.matchedAlwaysUp)+'% · risk-on '+a.riskOn+' / risk-off '+a.riskOff+' · son revizyonlu model '+fmt(b.hitRate)+'%'+(a.directional<30?' · küçük örneklem':''));
+  }
+ }
+ item(el,'p','ETF net akımları ve piyasa konsensüs sürprizleri için doğrulanmış otomatik zaman serisi henüz yok; puana eklenmez. Stablecoin arzı doğrudan net sermaye girişi değildir. Puan bir işlem önerisi değildir.','pc-market-analysis-note');
  return true;
 }
-function bind(pane,get=()=>fetch(new URL('macro-early-warning/snapshot.json',document.baseURI),{cache:'no-store',signal:AbortSignal.timeout(10000)})){
+const getFile=name=>fetch(new URL('macro-early-warning/'+name,document.baseURI),{cache:'no-store',signal:AbortSignal.timeout(10000)});
+function bind(pane,get=()=>getFile('snapshot.json')){
  if(!pane)return ()=>{};
  let pending=null,last=0;
  const button=pane.querySelector('#pcMacroEarlyRefresh'),status=pane.querySelector('#pcMacroEarlyStatus');
@@ -56,7 +85,7 @@ function bind(pane,get=()=>fetch(new URL('macro-early-warning/snapshot.json',doc
   if(pending)return pending;
   if(!force&&last&&Date.now()-last<300000)return Promise.resolve();
   button.disabled=true;status.textContent='Makro araştırma özeti okunuyor…';
-  pending=Promise.resolve().then(get).then(r=>{if(!r.ok)throw Error('Kaynak yok');return r.json();}).then(d=>{render(pane,d);last=Date.now();}).catch(()=>{render(pane,null);}).finally(()=>{button.disabled=false;pending=null;});
+  pending=Promise.resolve().then(get).then(r=>{if(!r.ok)throw Error('Kaynak yok');return r.json();}).then(async d=>{const files=[['bis','bis-context.json'],['calendar','release-calendar.json'],['vintage','vintage-study.json']];const extra=Object.fromEntries(await Promise.all(files.map(async ([key,name])=>{try{const r=await getFile(name);return [key,r.ok?await r.json():null];}catch{return [key,null];}})));render(pane,d,Date.now(),extra);last=Date.now();}).catch(()=>{render(pane,null);}).finally(()=>{button.disabled=false;pending=null;});
   return pending;
  }
  button.addEventListener('click',()=>load(true));return load;
