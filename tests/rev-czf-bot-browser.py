@@ -54,7 +54,10 @@ with sync_playwright() as p:
   page.reload(wait_until='domcontentloaded')
   page.wait_for_function("Array.isArray(window.__revRestoredRows)",timeout=30000)
   assert page.evaluate("window.__revRestoredRows")==stored['rows']
-  page.locator('#pcMobRadarBtn' if w<768 else '#workspaceRail [data-dock=scan]').click();page.locator('#revSettings').click()
+  if not page.locator('#revSettings').is_visible():
+   page.locator('#pcMobRadarBtn' if w<768 else '#workspaceRail [data-dock=scan]').click()
+  if page.locator('#revBody').evaluate('e=>e.hidden'):
+   page.locator('#revSettings').click()
   expect(page.locator('[data-unified-bot=rev] [data-field=excel]')).to_be_enabled()
   assert not errors,errors
   print(w,'REV-CZF card, backtest, XLSX, independent lease, save/stop + market confirmation PASS',flush=True)
