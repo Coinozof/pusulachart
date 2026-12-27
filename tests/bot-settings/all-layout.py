@@ -1,9 +1,9 @@
-"""All twelve real Radar cards in desktop and iPhone WebKit viewport.
+"""All thirteen real Radar cards in desktop and iPhone WebKit viewport.
 No login or market-side effects; all inputs are isolated."""
 import os
 from playwright.sync_api import sync_playwright,expect
 URL=os.getenv('PUSULA_TEST_URL','http://127.0.0.1:8796/')
-cards={'avwap':'#scAvwap3xPerfBtn','czf':'#scCzfMtfPerfBtn','alfa':'#scAlfaBotBtn','ict':'#scIctBotBtn',**{k:'#'+k+'Settings' for k in ['senior','hybrid','sniper','star','bakome','darula','apex','fractal']}}
+cards={'avwap':'#scAvwap3xPerfBtn','czf':'#scCzfMtfPerfBtn','alfa':'#scAlfaBotBtn','ict':'#scIctBotBtn',**{k:'#'+k+'Settings' for k in ['senior','hybrid','sniper','star','bakome','darula','apex','fractal','rev']}}
 with sync_playwright() as p:
  engine=os.getenv('PUSULA_BROWSER_ENGINE','webkit')
  b=p.webkit.launch() if engine=='webkit' else p.chromium.launch(executable_path=os.getenv('CHROMIUM') or None,args=['--no-sandbox'])
@@ -16,7 +16,7 @@ with sync_playwright() as p:
   pg.on('requestfailed',lambda req: errors.append(req.url+' '+str(req.failure)))
   pg.goto(URL+'?botCardV3=preview')
   try:
-      pg.wait_for_function("document.querySelectorAll('[data-unified-bot]').length===12",timeout=20000)
+      pg.wait_for_function("document.querySelectorAll('[data-unified-bot]').length===13",timeout=20000)
   except Exception:
       print('Page errors:',pageerrors,flush=True);print('Browser diagnostics:',errors[-5:],flush=True)
       print('Mount diagnostics:',pg.evaluate('''()=>({ready:document.readyState, enabled:window.__pcUnifiedSettingsEnabled, policy:!!window.PusulaBotSettingsPolicy, view:!!window.PusulaBotSettingsView, adapters:!!window.PusulaBotSettingsAdapters, host:!!window.__pcIctHost, scope:!!window.PusulaBotScope, runtime:!!window.PusulaPaperRuntime, buttons:[...document.querySelectorAll('.radar-bot')].map(e=>[e.id,e.querySelector('[data-pc-unified-preview]')?.id]), mounted:[...document.querySelectorAll("[data-unified-bot]")].map(e=>e.dataset.unifiedBot), scripts:[...document.scripts].map(s=>s.src).filter(s=>s.includes("bot-settings")||s.includes("ict"))})'''),flush=True)
@@ -24,7 +24,7 @@ with sync_playwright() as p:
   pg.locator('#pcMobRadarBtn' if w<768 else '#workspaceRail [data-dock=scan]').click()
   for key,gear in cards.items():
    pg.locator(gear).click();card=pg.locator('[data-unified-bot='+key+']');expect(card).to_be_visible()
-   assert card.evaluate('e=>e.scrollWidth<=e.clientWidth+1'),(key,w,card.evaluate('e=>[e.scrollWidth,e.clientWidth]'))
+   assert card.evaluate('e=>e.scrollWidth<=e.clientWidth+1'),(key,w,card.evaluate('e=>[e.scrollWidth,e.clientWidth,[...e.querySelectorAll("*")].filter(x=>x.getBoundingClientRect().right>e.getBoundingClientRect().right+1).map(x=>[x.tagName,x.className,x.dataset.field,x.getBoundingClientRect().right]).slice(0,12)]'))
    save=card.get_by_role('button',name='KAYDET',exact=True);start=card.get_by_role('button',name='BOTU BAŞLAT');stop=card.get_by_role('button',name='BOTU DURDUR')
    expect(save).to_be_visible();expect(start).to_be_disabled();expect(card.locator('[data-field=cash]')).to_be_enabled();expect(card.locator('[data-field=available]')).to_be_enabled()
    a,bb,c=save.bounding_box(),start.bounding_box(),stop.bounding_box();assert abs(a['y']-bb['y'])<2 and abs(bb['y']-c['y'])<2 and abs(bb['width']-c['width'])<2 and bb['width']>a['width'],(key,w,a,bb,c)
@@ -38,7 +38,7 @@ with sync_playwright() as p:
    summary=pg.locator(gear).locator('xpath=ancestor::*[contains(concat(" ",normalize-space(@class)," ")," radar-bot ")][1]')
    outside=card.evaluate("""e=>[...e.closest('.radar-bot').querySelectorAll('button,summary,select,input,p,small')].filter(n=>n.getClientRects().length&&!e.contains(n)&&!n.matches('.research-bot-settings,.pc-card-summary-tool')).map(n=>[n.id,n.textContent.trim()])""")
    assert not outside,(key,w,outside)
-   expect(summary.locator('.pc-card-summary-tool')).to_have_count(5)
+   expect(summary.locator('.pc-card-summary-tool')).to_have_count(6 if key=='rev' else 5)
    assert summary.get_attribute('data-bot-palette'),(key,w)
    tones=card.locator('[data-bot-tone]').evaluate_all('els=>els.map(e=>e.dataset.botTone)');assert len(tones)==6 and len(set(tones))==6,(key,w,tones)
    assert summary.evaluate('e=>e.style.getPropertyValue("--bot-card-head")')==tones[1]
@@ -47,6 +47,6 @@ with sync_playwright() as p:
    card.get_by_role('button',name='KURALLAR',exact=True).click();expect(card.locator('.pc-unified-extra li').first).to_be_visible();card.get_by_role('button',name='BİLGİ',exact=True).click();expect(card.locator('.pc-unified-extra p').first).to_be_visible();card.get_by_role('button',name='BİLGİ',exact=True).click()
    assert card.locator('[data-field=frame] option').evaluate_all("els=>els.map(x=>x.value)")==['all','15m','30m','1h','2h','4h','6h','12h','1d'],key
    pg.locator(gear).click()
-  assert pg.locator('[data-bot-palette]').evaluate_all('els=>new Set(els.map(e=>e.dataset.botPalette)).size')==12
-  print(engine,w,'12 actual cards PASS',flush=True);pg.close()
+  assert pg.locator('[data-bot-palette]').evaluate_all('els=>new Set(els.map(e=>e.dataset.botPalette)).size')==13
+  print(engine,w,'13 actual cards PASS',flush=True);pg.close()
  b.close()

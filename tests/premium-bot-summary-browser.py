@@ -1,4 +1,4 @@
-"""Premium summary: all 12 actual cards, compact grid, icon geometry, factual journal metrics and tooltips."""
+"""Premium summary: all 13 actual cards, compact grid, icon geometry, factual journal metrics and tooltips."""
 import os
 from playwright.sync_api import sync_playwright
 URL=os.environ.get('PUSULA_TEST_URL','http://127.0.0.1:8774/')
@@ -10,16 +10,16 @@ with sync_playwright() as p:
         errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
         page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort());page.route_web_socket('**/*',lambda ws:None)
         page.goto(URL+"?botCardV3=preview",wait_until="domcontentloaded")
-        page.wait_for_function("document.querySelectorAll('#scBotRows .pc-premium-card').length===12",timeout=30000)
+        page.wait_for_function("document.querySelectorAll('#scBotRows .pc-premium-card').length===13",timeout=30000)
         page.locator('#pcMobRadarBtn' if width<768 else '#workspaceRail [data-dock=scan]').click()
         page.wait_for_timeout(150)
         # UI test fixture only. No persisted data and no order or market request.
         page.evaluate("""()=>{const old=window.__pcIctHost;window.__pcIctHost=()=>({...old(),curSym:{s:'BTCUSDT.P'},favLists:[{id:'fixture',name:'Örnek liste',pairs:['BTCUSDT.P','ETHUSDT.P','SOLUSDT.P']} ]});const now=Date.now(),rows=[];for(let i=0;i<5;i++)rows.push({id:'l'+i,botTag:'FRACTAL ULTRA PRO BOT',status:'open',side:'LONG',pnl:25});for(let i=0;i<2;i++)rows.push({id:'s'+i,botTag:'FRACTAL ULTRA PRO BOT',status:'open',side:'SHORT',pnl:-25});for(let i=0;i<9;i++)rows.push({id:'c'+i,botTag:'FRACTAL ULTRA PRO BOT',status:'closed',side:'LONG',pnl:i<5?60.13:-12.50,t:now-30000});window.__pcRadarSummaryRows=()=>rows;window.PusulaPremiumBotSummary.refreshAll();}""")
         page.wait_for_timeout(200)
         info=page.evaluate("""()=>[...document.querySelectorAll('#scBotRows .pc-premium-card')].map(c=>{const head=c.querySelector('.radar-bot-head'),line=head.querySelector('.radar-bot-titleline'),grid=head.querySelector('.pc-premium-metrics'),icons=[...line.querySelectorAll('.radar-bot-emblem,.research-bot-settings,.pc-card-summary-tool')].map(e=>({w:e.getBoundingClientRect().width,h:e.getBoundingClientRect().height,y:e.getBoundingClientRect().top}));return {name:line.querySelector('.radar-bot-name').textContent,head:head.getBoundingClientRect().width,nameWidth:line.querySelector('.radar-bot-name').getBoundingClientRect().width,grid:grid.getBoundingClientRect().width,scroll:grid.scrollWidth,tiles:grid.children.length,icons,overflow:line.scrollWidth>line.clientWidth+1};})""")
-        assert len(info)==12
+        assert len(info)==13
         for d in info:
-            assert d['tiles']==5 and len(d['icons'])==7 and d['nameWidth']>=65,d
+            assert d['tiles']==5 and len(d['icons'])==(8 if d['name']=='REV-CZF Bot' else 7) and d['nameWidth']>=65,d
             assert d['scroll']<=d['grid']+1 and not d['overflow'],d
             assert max(v['w'] for v in d['icons'])-min(v['w'] for v in d['icons'])<1,d
             assert max(v['h'] for v in d['icons'])-min(v['h'] for v in d['icons'])<1,d

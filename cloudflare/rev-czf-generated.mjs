@@ -1292,3 +1292,20 @@ export function revCzfInputs(){
   if(out.err)throw Error(out.err);
   return out.inputs;
 }
+
+// Exact approved closed-candle execution events for the independent paper bot.
+// This consumes the same compiled source as the chart and alerts, not a second
+// implementation of reversal/confirmation logic.
+export function revCzfEvents(candles,tf,symbol){
+ const bars=candles.map(b=>({t:b.openTime,closeTime:b.closeTime,o:b.open,h:b.high,l:b.low,c:b.close,v:b.volume,confirmed:true}));
+ for(let i=0;i<bars.length;i++){const b=bars[i];if(![b.t,b.closeTime,b.o,b.h,b.l,b.c,b.v].every(Number.isFinite)||!(b.closeTime>b.t&&b.l>0&&b.l<=Math.min(b.o,b.c)&&b.h>=Math.max(b.o,b.c)&&b.v>=0)||i&&bars[i-1].closeTime!==b.t)throw Error('REV-CZF mum verisi eksik veya geçersiz.');}
+ const out=PusulaPine.run(REV_SOURCE,bars,{inputs:{'REV · sonraki tek mum renk teyidi':true,'İzleme kırılımında ara kâr %':75},tf,sym:symbol,compatV6:true,lastConfirmed:true});
+ if(out.err)throw Error(out.err);
+ const exits=out.plots.find(p=>p.title==='REV gerçek çıkış')?.v;
+ if(!exits)throw Error('REV-CZF gerçek çıkış serisi bulunamadı.');
+ const protection=out.plots.find(p=>p.title==='REV koruyucu stop')?.v||[];
+ const result=bars.map((b,i)=>({at:b.closeTime,entry:0,exit:exits[i]===1?1:exits[i]===-1?-1:0,tp:0,price:b.c,low:b.l,high:b.h,nativeStop:Number.isFinite(protection[i])&&protection[i]>0?protection[i]:null}));
+ for(const a of out.alertConds){const dir=a.title==='Long'?1:a.title==='Short'?-1:0;if(!dir)continue;for(const i of a.bars){if(result[i].entry&&result[i].entry!==dir)throw Error('Çelişkili REV-CZF girişleri.');result[i].entry=dir;}}
+ for(const shape of out.shapes||[]){if(shape.text!=='TP1')continue;const e=result[shape.i];if(e)e.tp=1;}
+ return result;
+}

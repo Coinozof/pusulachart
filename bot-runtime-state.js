@@ -21,7 +21,7 @@ function create(id,opts={}){
  const key='pc-paper-runtime-v1:'+id,intent=key+':active',cfg=key+':form',prefix=owner?'pc-paper-device-v2:'+owner+':':'';
  const recordKey=prefix+'runtime:'+id,formKey=prefix+'form:'+id;
  let durable=null;try{durable=owner?globalThis.localStorage:null;}catch{}
- let release=null,pending=false,epoch=0,preserving=false,stamp=null,foreign=false,attached=false,locked=false;
+ let release=null,pending=false,epoch=0,preserving=false,stamp=null,foreign=false,attached=false,locked=false,manualBusy=false;
  const read=(store,k)=>{try{return JSON.parse(store?.getItem(k)||'null');}catch{return null;}};
  const record=()=>{const r=read(durable,recordKey);return r?.version===2&&r.owner===owner&&r.id===id?r:null;};
  if(owner)stamp=record()?.stamp??null;
@@ -48,7 +48,7 @@ function create(id,opts={}){
  function load(){if(owner){if(!isCurrent())return null;const x=record();if((x?.stamp??null)!==stamp&&!locked)return null;stamp=x?.stamp??null;return x?.value??null;}const x=read(storage,key);return x?.version===1?x.value:null;}
  function wasActive(){try{return owner?!!record()?.active:storage.getItem(intent)==='1'&&read(storage,key)?.version===1;}catch{return false;}}
  function canStop(){return isCurrent()&&!foreign&&sameRevision();}
- function canArchive(){return canStop()&&!wasActive()&&!pending&&!locked;}
+ function canArchive(){return canStop()&&!wasActive()&&!pending&&!locked&&!manualBusy;}
  function clear(){if(owner){if(!canArchive())return false;try{durable.removeItem(recordKey);stamp=null;return true;}catch{return false;}}off();try{storage.removeItem(key);return true;}catch{return false;}}
  function unlock(){if(pending)epoch++;pending=false;locked=false;const done=release;release=null;done?.();}
  function markWaiting(message,onBlocked,auto){
@@ -56,7 +56,7 @@ function create(id,opts={}){
   if(auto&&scoped&&typeof document!=='undefined'){const tag=id==='alfa-v2'?'alfaPa2':id,badge=document.getElementById(tag+'Badge'),stop=document.getElementById(tag+'Stop'),fresh=document.getElementById(tag+'New');if(badge&&badge.textContent!=='Açık')badge.textContent='Bekliyor';if(stop&&wasActive())stop.disabled=!canStop();if(fresh&&wasActive())fresh.disabled=true;if(id==='alfa-v2'||id==='ict')globalThis.pcRadarSummary?.setPhase(id==='alfa-v2'?'alfa':'ict','waiting');}
  }
  function start(fn,onBlocked=()=>{},auto=false){
-  if(pending||release||locked)return;
+  if(pending||release||locked||manualBusy)return;
   if(auto&&!wasActive())return;
   if(!allowed()){markWaiting('Profil, bağlantı ve açık ekran bekleniyor. Kayıtlı oturum korunuyor.',onBlocked,auto);return;}
   if(owner&&!durable){markWaiting('Cihaz depolaması kullanılamıyor; oturum başlatılmadı.',onBlocked,auto);return;}
@@ -73,6 +73,22 @@ function create(id,opts={}){
    if(!ok){unlock();if(auto&&wasActive()&&scoped&&typeof document!=='undefined'){const tag=id==='alfa-v2'?'alfaPa2':id,badge=document.getElementById(tag+'Badge'),stop=document.getElementById(tag+'Stop');if(badge&&badge.textContent!=='Açık')badge.textContent='Bekliyor';if(stop)stop.disabled=!canStop();if(id==='alfa-v2'||id==='ict')globalThis.pcRadarSummary?.setPhase(id==='alfa-v2'?'alfa':'ict','waiting');}}
    await hold;
   }).catch(e=>{if(ticket!==epoch)return;pending=false;markWaiting(e.message||'Tek sekme kilidi kurulamadı.',onBlocked,auto);});
+ }
+ // Hold the original engine-specific Web Lock during an explicit, stopped
+ // paper position close. No other tab can start or archive the session.
+ async function withStoppedLock(fn){
+  if(typeof fn!=='function'||manualBusy||pending||locked||release||!canStop()||wasActive()||!allowed())throw Error('Bot durdurulmalı ve doğrulanmış oturum açık olmalı.');
+  if(owner&&!locks?.request)throw Error('Güvenli tek sekme kilidi yok; işlemler korunuyor.');
+  manualBusy=true;
+  const assert=()=>{if(!allowed()||!sameRevision()||wasActive())throw Error('Oturum veya bağlantı değişti; işlemler korunuyor.');};
+  try{
+   if(!locks?.request){assert();return await fn(assert);}
+   return await locks.request('pusula-paper-runtime:'+id,{ifAvailable:true},async lock=>{
+    if(!lock)throw Error('Bu bot başka bir sekmede çalışıyor; işlemler korunuyor.');
+    assert();
+    return await fn(assert);
+   });
+  }finally{manualBusy=false;}
  }
  function form(){return owner?read(durable,formKey):read(storage,cfg);}
  function restoreForm(card){const val=form();if(!val)return;for(const el of card.querySelectorAll('input[id],select[id]')){if(!Object.hasOwn(val,el.id))continue;const v=val[el.id];if(el.type==='checkbox')el.checked=!!v;else if(globalThis.PusulaBotTime?.is(el))globalThis.PusulaBotTime.set(el,v);else if(el.tagName!=='SELECT'||[...el.options].some(o=>o.value===String(v)))el.value=String(v);}}
@@ -93,7 +109,7 @@ function create(id,opts={}){
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&identity.mobile)suspend();else if(!document.hidden)resume();});
   resume();
  }
- return {save,load,wasActive,clear,off,unlock,start,attach,canStop,canArchive,isCurrent,form,bindForm,restoreForm,persistForm,dataStorage};
+ return {save,load,wasActive,clear,off,unlock,start,attach,canStop,canArchive,withStoppedLock,isCurrent,form,bindForm,restoreForm,persistForm,dataStorage};
 }
 return {create,ready};
 });

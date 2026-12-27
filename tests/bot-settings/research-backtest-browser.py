@@ -7,7 +7,7 @@ with sync_playwright() as p:
  pg=b.new_page(viewport={'width':1366,'height':880},locale='tr-TR',service_workers='block',accept_downloads=True)
  pg.route('**/*',lambda r:r.continue_() if r.request.url.startswith((URL,'blob:')) else r.abort());pg.route_web_socket('**/*',lambda ws:None)
  pg.add_init_script('Date.now=()=>Date.UTC(2026,5,1,12,1,1)')
- pg.goto(URL+'?botCardV3=preview');pg.wait_for_function("document.querySelectorAll('[data-unified-bot]').length===12")
+ pg.goto(URL+'?botCardV3=preview');pg.wait_for_function("document.querySelectorAll('[data-unified-bot]').length===13")
  pg.evaluate("""()=>{const old=window.__pcIctHost;window.__pcIctHost=()=>({...old(),curSym:{s:'BTCUSDT.P'},syms:[{s:'BTCUSDT.P',ex:'bnf'}],favLists:[],request:async(route,q)=>{if(route==='/fundingRate')return [{fundingTime:q.endTime-1,fundingRate:'0.0001',markPrice:'100'}];const u=window.PusulaBotScope.frameMs(q.interval),count=Math.min(q.limit,Math.floor((q.endTime-q.startTime)/u)+1);return Array.from({length:count},(_,i)=>{const t=q.startTime+i*u,x=100+Math.sin(t/u/13)*4;return [t,x,x+1,x-1,x+.1,100,t+u-1,10000,10,50,5000,0];});}});}""")
  pg.locator('#workspaceRail [data-dock=scan]').click()
  for kind in ('sniper','star','bakome','darula','apex','fractal'):

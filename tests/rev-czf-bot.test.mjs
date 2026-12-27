@@ -1,0 +1,10 @@
+import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import {revCzfEvents} from '../cloudflare/rev-czf-generated.mjs';import {create,apply,mark,closeMarket,history} from '../rev-czf-bot-engine.mjs';
+const policy={cash:100,available:100,leverage:1,allocation:'percent',amount:100,maxOpen:1,target:'reverse'};
+test('approved daily labels produce exact four-year compounding result independently of CZF MTF',()=>{
+ const data=JSON.parse(fs.readFileSync(new URL('rev-czf-btc-usdm-daily-2022-2026.json',import.meta.url))).map(([openTime,open,high,low,close,volume])=>({openTime,closeTime:openTime+86400000,open,high,low,close,volume}));const es=revCzfEvents(data,'D','BTCUSDT.P');let s=create(policy),m;
+ for(let i=0;i<es.length;i++){if(data[i].openTime<Date.UTC(2023,0,1))continue;s=apply(s,{symbol:'BTCUSDT',frame:'1d',event:es[i],historical:true});m=mark(s,{'BTCUSDT|1d':es[i].price});}
+ assert.equal(s.ledger.length,52);assert.equal(s.ledger.filter(p=>p.net>0).length,23);assert.ok(Math.abs(m.equity-233.93015471337344)<1e-6);assert.ok(Math.abs(s.drawdown*100-38.44306491676443)<1e-6);
+});
+test('market close uses only own open position, stale quote cannot mutate ledger',()=>{
+ const event={at:1000,entry:1,exit:0,tp:0,price:100,low:99,high:101};const s=apply(create(policy),{symbol:'BTCUSDT',frame:'1d',event,historical:true});const other=create(policy);const q={source:'BINANCE_USDM',bid:103,ask:104,exchangeAt:1500,receivedAt:1500};assert.throws(()=>closeMarket(s,{quotes:{BTCUSDT:q},funding:{BTCUSDT:[]},now:30000}),/kotasyonu yok/);assert.equal(Object.keys(s.positions).length,1);const n=closeMarket(s,{quotes:{BTCUSDT:q},funding:{BTCUSDT:[]},now:1600});assert.equal(Object.keys(n.positions).length,0);assert.equal(history(n)[0].botTag,'REV-CZF');assert.equal(n.ledger[0].reason,'MANUAL_MARKET');assert.equal(other.ledger.length,0);
+});

@@ -1,0 +1,68 @@
+/* Independent REV-CZF paper ledger. No account or exchange order API. */
+export const TP1=.75, FEE=.0005, SLIP=.0002;
+const finite=n=>typeof n==='number'&&Number.isFinite(n),pos=n=>finite(n)&&n>0;
+const key=(symbol,frame)=>symbol+'|'+frame;
+export function create(policy){
+ if(!policy||!pos(policy.cash)||!finite(policy.available)||policy.available<0||policy.available>policy.cash||!pos(policy.leverage)||!['fixed','percent'].includes(policy.allocation)||!pos(policy.amount)||policy.allocation==='percent'&&policy.amount>100)throw Error('REV-CZF kayıtlı kasa veya işlem tutarı geçersiz.');
+ if(policy.aiScore!=null||policy.tp2Stop!=null||policy.tp3Stop!=null||policy.target&& !['reverse','pct:1','pct:2','pct:3','pct:4','r:1','r:2','r:3','r:4'].includes(policy.target)||policy.tp1Stop&&!['entry','entry+1'].includes(policy.tp1Stop))throw Error('Seçilen ayar REV-CZF özgün stratejisinde desteklenmiyor.');
+ return {version:1,policy:{...policy},cash:policy.cash,positions:{},ledger:[],boundaries:{},fees:0,funding:0,peak:policy.cash,drawdown:0,sequence:0};
+}
+const marginUsed=s=>Object.values(s.positions).reduce((sum,p)=>sum+p.marginRemaining,0);
+const free=s=>Math.max(0,Math.min(s.cash,s.policy.available+s.cash-s.policy.cash)-marginUsed(s));
+function exit(s,p,price,qty,reason,at){
+ if(!pos(price)||!pos(qty)||qty>p.qty+1e-8)throw Error('REV-CZF kapanış miktarı veya fiyatı geçersiz.');
+ const px=price*(1-p.side*SLIP),ratio=qty/p.initialQty,fee=qty*px*FEE,entryFee=p.entryFee*ratio;
+ const gross=p.side*qty*(px-p.entry),n=gross-fee-entryFee;
+ s.cash+=n;s.fees+=fee+entryFee;p.net+=n;p.fees+=fee+entryFee;
+ p.fills.push({kind:reason,at,price:px,qty,net:n,fee:fee+entryFee});
+ p.qty=Math.max(0,p.qty-qty);p.marginRemaining=p.initialMargin*p.qty/p.initialQty;
+ if(p.qty<1e-9){s.ledger.push({...p,qty:0,marginRemaining:0,exitAt:at,exitPrice:px,reason,status:'closed'});delete s.positions[key(p.symbol,p.frame)];}
+}
+function open(s,event,symbol,frame,price,at){
+ const c=s.policy,list=Object.values(s.positions);
+ if(list.length>=(c.maxOpen??3)||list.filter(p=>p.frame===frame).length>=(c.maxFrame??Infinity)||list.filter(p=>p.symbol===symbol).length>=(c.maxPair??Infinity))return;
+ const remaining=free(s),margin=c.allocation==='fixed'?c.amount:remaining*c.amount/100;
+ if(!pos(margin)||margin>remaining+1e-9)return;
+ const entry=price*(1+event.entry*SLIP),qty=margin*c.leverage/entry;
+ if(qty*entry<10)return;
+ const side=event.entry, stop=c.stopPct?entry*(1-side*c.stopPct/100):null,reference=stop??(side===1?event.low:event.high),risk=side*(entry-reference),target=c.target?.startsWith('pct:')?entry*(1+side*Number(c.target.slice(4))/100):c.target?.startsWith('r:')&&risk>0?entry+side*risk*Number(c.target.slice(2)):null;if(c.target?.startsWith('r:')&&!pos(target))return;
+ const id='rev:'+event.at+':'+symbol+':'+frame+':'+(++s.sequence);
+ s.positions[key(symbol,frame)]={id,symbol,frame,side,signalAt:event.at,entryAt:at,entry,initialQty:qty,qty,initialMargin:margin,marginRemaining:margin,entryFee:qty*entry*FEE,net:0,fees:0,funding:0,fundingEvents:[],partial:false,signalLow:event.low,signalHigh:event.high,stop,target,fills:[],status:'open'};
+}
+function applyFunding(s,p,rows,at){
+ if(!Array.isArray(rows))throw Error('REV-CZF fonlama verisi eksik.');
+ for(const r of rows){const t=Number(r.fundingTime),mark=Number(r.markPrice),rate=Number(r.fundingRate);
+  if(!Number.isSafeInteger(t)||!pos(mark)||!finite(rate))throw Error('REV-CZF fonlama kaydı geçersiz.');
+  if(t<=p.entryAt||t>at||p.fundingEvents.includes(t))continue;
+  const paid=-p.side*p.qty*mark*rate;p.fundingEvents.push(t);p.funding+=paid;s.funding+=paid;s.cash+=paid;p.net+=paid;
+ }
+}
+function executable(q,side,entry,now){if(!q||q.source!=='BINANCE_USDM'||!pos(q.bid)||!pos(q.ask)||q.ask<q.bid||!finite(q.exchangeAt)||!finite(q.receivedAt)||q.exchangeAt>q.receivedAt||q.receivedAt>now||now-q.exchangeAt>15000||now-q.receivedAt>10000)throw Error('Güncel USD-M kotasyonu yok; REV-CZF işlemleri korundu.');return side===(entry?1:-1)?q.ask:q.bid;}
+export function apply(s,{symbol,frame,event,quote,funding=[],historical=false,now=event?.at,allowEntry=true,reconnect=false}){
+ if(!s||!symbol||!frame||!event||!Number.isSafeInteger(event.at)||!pos(event.price)||![0,1,-1].includes(event.entry)||![0,1,-1].includes(event.exit)||![0,1].includes(event.tp))throw Error('REV-CZF kapanış olayı geçersiz.');
+ const k=key(symbol,frame);if(event.at<=(s.boundaries[k]??-1))return s;
+ // Work on a copy; a missing quote/funding cannot leave a partial mutation.
+ const n=structuredClone(s),at=historical?event.at:now;let p=n.positions[k];
+ const px=(dir,isEntry)=>historical?event.price:executable(quote,dir,isEntry,now);
+ if(p){
+  applyFunding(n,p,funding,at);
+  const current=reconnect&&!historical?px(p.side,false):event.price;
+  const stopped=p.stop!=null&&p.side*(current-p.stop)<0||reconnect&&p.nativeStop!=null&&p.side*(current-p.nativeStop)<0,target=p.target!=null&&p.side*(current-p.target)>=0;
+  if(stopped||target||event.exit===p.side||event.entry===-p.side){exit(n,p,px(p.side,false),p.qty,stopped?'STOP':target?'TARGET':'REV_EXIT',at);p=null;}
+ }
+ if(!p&&allowEntry&&event.entry)open(n,event,symbol,frame,px(event.entry,true),at);
+ else if(p&&event.tp&&!p.partial){
+  const ref=px(p.side,false),liquidation=ref*(1-p.side*SLIP);
+  if(p.side*(liquidation-p.entry)>FEE*(liquidation+p.entry)){
+   exit(n,p,ref,p.initialQty*TP1,'TP1',at);p.partial=true;
+   const configured=n.policy.tp1Stop==='entry'?p.entry:n.policy.tp1Stop==='entry+1'?p.entry*(1+p.side*.01):null;
+   if(configured!==null)p.stop=configured;
+  }
+ }
+ const remaining=n.positions[k];if(remaining&&event.nativeStop!=null&&remaining.side*(event.price-event.nativeStop)>=0)remaining.nativeStop=event.nativeStop;n.boundaries[k]=event.at;return n;
+}
+export function mark(s,prices){const unrealized=Object.values(s.positions).reduce((sum,p)=>{const price=prices[key(p.symbol,p.frame)]??p.entry,px=price*(1-p.side*SLIP);return sum+p.qty*(p.side*(px-p.entry)-FEE*(px+p.entry));},0);const equity=s.cash+unrealized;s.peak=Math.max(s.peak,equity);s.drawdown=Math.max(s.drawdown,(s.peak-equity)/Math.max(s.peak,1e-9));return {equity,unrealized};}
+export function closeMarket(s,{quotes,funding,now}){
+ const n=structuredClone(s);for(const p of Object.values(n.positions)){applyFunding(n,p,funding?.[p.symbol],now);exit(n,p,executable(quotes?.[p.symbol],p.side,false,now),p.qty,'MANUAL_MARKET',now);}return n;
+}
+export function history(s){return [...s.ledger,...Object.values(s.positions)].map(p=>({...p,botTag:'REV-CZF',sym:p.symbol,tf:p.frame,side:p.side===1?'LONG':'SHORT',value:p.initialQty*p.entry,pnl:p.net,t:p.exitAt??p.entryAt,exit:p.exitPrice??null,fees:p.fees,funding:p.funding}));}
