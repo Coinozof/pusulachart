@@ -16,7 +16,7 @@ test('default pivot five; explicit saved three preserved; alert condition matche
     for(const name of ['LONG','SHORT']){
       const cond=r.alertConds.find(a=>a.title.toUpperCase()===name);
       assert.ok(cond);assert.ok(cond.bars.length>0);
-      assert.deepEqual(Array.from(cond.bars),Array.from(r.shapes.filter(s=>s.text===name),s=>s.i));
+      assert.deepEqual(Array.from(cond.bars),Array.from(r.shapes.filter(s=>s.text===(name==='LONG'?'LO':'SH')),s=>s.i));
       assert.ok(cond.message.startsWith(name));
     }
   }

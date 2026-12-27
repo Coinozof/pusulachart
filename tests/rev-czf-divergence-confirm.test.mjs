@@ -2,14 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {revCzfSignals} from '../cloudflare/rev-czf-generated.mjs';
+import {revCzfSignals as compiledRevCzfSignals} from '../cloudflare/rev-czf-generated.mjs';
+const revCzfSignals=(candles,inputs,tf,symbol)=>compiledRevCzfSignals(candles,{'REV · sonraki tek mum renk teyidi':false,'İzleme kırılımında ara kâr %':50,...inputs},tf,symbol);
+// Explicit original execution mode; core RBB/NU/GU behavior remains independently tested.
+const legacyRun=(code,bars,opts={})=>cx.PusulaPine.run(code,bars,{...opts,inputs:{'REV · sonraki tek mum renk teyidi':false,'İzleme kırılımında ara kâr %':50,...opts.inputs}});
 const cx=vm.createContext({performance,setTimeout});
 vm.runInContext(fs.readFileSync(new URL('../index.html',import.meta.url),'utf8').match(/<script id="pineEngineSource">([\s\S]*?)<\/script>/)[1],cx);
 const src=cx.PINE_CATALOG.find(x=>x.id==='p_czf_liq_next').code;
 const input='NU/GU · iki mum kırılımıyla üç mum teyit';
 const bars=JSON.parse(fs.readFileSync(new URL('rev-czf-btc-usdm-daily-20261225.json',import.meta.url),'utf8')).map(([t,o,h,l,c,v])=>({t,closeTime:t+86400000,o,h,l,c,v,confirmed:true}));
 const at=(m,d)=>bars.findIndex(b=>b.t===Date.UTC(2026,m-1,d));
-const run=(data,inputs={},lastConfirmed=true)=>{const r=cx.PusulaPine.run(src,data,{tf:'D',sym:'BTCUSDT.P',compatV6:true,lastConfirmed,inputs});assert.equal(r.err,null);return r;};
+const run=(data,inputs={},lastConfirmed=true)=>{const r=legacyRun(src,data,{tf:'D',sym:'BTCUSDT.P',compatV6:true,lastConfirmed,inputs});assert.equal(r.err,null);return r;};
 const has=(r,i,text)=>r.shapes.some(s=>s.i===i&&s.text===text);
 test('price confirmation defaults on; candidate is silent, next closed candle triggers, same-candle GU remains; mirrored server parity',()=>{
  for(const mirror of [false,true]){
