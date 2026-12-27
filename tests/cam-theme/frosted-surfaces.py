@@ -69,8 +69,12 @@ def check(browser,width):
     assert page.locator('#chartViewport').evaluate('e=>getComputedStyle(e).backdropFilter')=='none'
     # Check the visible glass lens rather than a flat fill; original semantics and sizing are unchanged.
     control=page.locator('#pcMobToolsMidBtn' if width<768 else '#workspaceRail [data-dock=scan]')
-    assert 'radial-gradient' in control.evaluate('e=>getComputedStyle(e).backgroundImage')
+    glass=control.evaluate('e=>getComputedStyle(e).backgroundImage')
+    assert glass.count('radial-gradient')>=3,glass
     assert 'inset' in control.evaluate('e=>getComputedStyle(e).boxShadow')
+    assert page.locator('html').evaluate("e=>getComputedStyle(e).getPropertyValue('--pc-pbr-ior').trim()")=="1.50"
+    assert page.locator('html').evaluate("e=>getComputedStyle(e).getPropertyValue('--pc-pbr-f0').trim()")==".04"
+    assert page.locator('html').evaluate("e=>getComputedStyle(e).getPropertyValue('--pc-pbr-roughness').trim()")==".16"
     if width<768:
       page.locator('#pcMobDrawOpen').click();sheet=page.locator('#pcMobSheet.draw-mode');assert_frost(sheet)
       for sel in ('.ms-head','.ms-body','.dm-grid-wrap','.dm-grid'):
