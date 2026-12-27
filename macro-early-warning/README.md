@@ -64,3 +64,6 @@ Resmî [CFTC TFF Futures Only](https://publicreporting.cftc.gov/Commitments-of-T
 
 ### 7 günlük örneklenmiş gerçek vintage testi
 30 günlük deneyle aynı 72 sabit arşiv tarihini tekrar kullanıp 7 gün sonraki BTC getirisini ölçer. Her haftayı kapsamaz; aralıklar çakışmaz. 2021–22 yönlü 10/24, doğru 5/10 (%50), aynı pencerelerde sürekli yükseliş %60. 2023–26 yönlü 16/48, doğru 10/16 (%62,5), aynı pencerelerde sürekli yükseliş 9/16 (%56,2). Bir tek ilave doğru uyarı, güvenilir tahmin üstünlüğü kanıtı değildir. `vintage_cached_horizons.py` var olan kayıtları kullanır, yeni API isteği veya model ayarı yapmaz.
+
+### Aşama 4: gerçekleşen ABD sınır ötesi sermaye akımları
+[Treasury TIC resmî aylık açıklaması](https://home.treasury.gov/data/treasury-international-capital-tic-system/tic-press-releases-by-topic/), yayın tarihi ve gözlem ayı birlikte doğrulanır. Toplam net TIC, özel ve resmî yabancı kesim, düzeltilmiş uzun vadeli akım milyar USD ve işaretli gösterilir. Ekim 2026 verisi 15 Aralık'ta açıklanmış: toplam +19,1; yabancı özel +38,6; yabancı resmî −19,5; düzeltilmiş uzun vadeli −13,7 milyar USD. Gerçek sınır ötesi akımdır fakat ABD'ye yönelik olup küresel veya kripto net akımı değildir; her ay gecikmeli yayınlanır. Eski/uyumsuz kaynak reddedilir, makro puan değişmez.

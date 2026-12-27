@@ -6,7 +6,7 @@ from playwright.sync_api import sync_playwright,expect
 URL=os.getenv('PUSULA_TEST_URL','http://127.0.0.1:8789/')
 SNAP=json.loads((Path(__file__).parents[1]/'macro-early-warning/snapshot.json').read_text())
 root=Path(__file__).parents[1]/'macro-early-warning'
-extra=[json.loads((root/name).read_text()) for name in ['bis-context.json','release-calendar.json','cftc-context.json']]
+extra=[json.loads((root/name).read_text()) for name in ['bis-context.json','release-calendar.json','cftc-context.json','tic-context.json']]
 timestamp=max(int(datetime.fromisoformat(d['generatedAt']).timestamp()*1000) for d in [SNAP,*extra])+1000
 with sync_playwright() as p:
  browser=p.chromium.launch(executable_path=os.getenv('CHROMIUM') or None,args=['--no-sandbox'])
@@ -30,6 +30,7 @@ with sync_playwright() as p:
   expect(pane.locator('#pcMacroEarlyRows')).to_contain_text('Varlık yöneticileri net pozisyon')
   expect(pane.locator('#pcMacroEarlyRows')).to_contain_text('Kaldıraçlı fonlar net pozisyon')
   expect(pane.locator('#pcMacroEarlyRows')).to_contain_text('tüm haftalar değil')
+  expect(pane.locator('#pcMacroEarlyRows')).to_contain_text('Toplam net TIC akımı')
   assert pane.evaluate('el=>el.scrollWidth<=el.clientWidth+2')
   # A stale snapshot may never present score or warning as current.
   page.evaluate(f'Date.now=()=>{timestamp+75*3600000}')

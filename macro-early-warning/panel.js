@@ -57,6 +57,16 @@ function render(pane,d,now=Date.now(),extra={}){
  }else row(info,'BIS verileri','Taze veri bekleniyor','Ayrı arka plan göstergesi, mevcut puana dahil edilmez.');
  const bisLink=item(info,'a','Kaynak: Bank for International Settlements');bisLink.href='https://data.bis.org/topics/GLI';bisLink.target='_blank';bisLink.rel='noopener noreferrer';
  item(info,'p','Çeyreklik kredi ve aylık bilanço verileri gecikmeli; günlük fiyat tahmini değildir. Kaynak: BIS.','pc-market-analysis-note');
+ const flows=item(el,'details','');flows.open=true;item(flows,'summary','ABD uluslararası sermaye akımı · Treasury TIC');
+ const tic=extra.tic,releaseT=Date.parse(tic?.releaseDate);
+ if(fresh(tic,35)&&tic.mode==='TIC_FLOW_CONTEXT_ONLY'&&Number.isFinite(releaseT)&&releaseT<=now&&now-releaseT<75*86400000){
+  const usd=x=>Number.isFinite(x)?(x>0?'+':'')+fmt(x)+' milyar USD':'Veri yok';
+  row(flows,'Toplam net TIC akımı',usd(tic.netTicUSD_billion),tic.period+' · yayın '+date(tic.releaseDate));
+  row(flows,'Yabancı özel kesim',usd(tic.privateUSD_billion),'Resmî yabancı kesim: '+usd(tic.officialUSD_billion));
+  row(flows,'Düzeltilmiş uzun vadeli akım',usd(tic.adjustedLongTermUSD_billion),'Hisse takası gibi düzeltmeler dahil; aylık veri.');
+  if(typeof tic.source==='string'&&tic.source.startsWith('https://home.treasury.gov/news/press-releases/')){const link=item(flows,'a','Resmî Hazine açıklaması');link.href=tic.source;link.target='_blank';link.rel='noopener noreferrer';}
+ }else row(flows,'TIC','Güncel veri bekleniyor','Eski rapor kullanılmaz.');
+ item(flows,'p','ABD sınır ötesi finansal akımlarıdır, küresel toplam veya kripto net akımı değildir. Gecikmeli; ana puana eklenmez.','pc-market-analysis-note');
  const pos=item(el,'details','');pos.open=true;item(pos,'summary','Kurumsal vadeli pozisyonlar · CFTC');
  const ct=extra.cftc,cr=ct?.current,reportDate=Date.parse(cr?.reportDate);
  if(fresh(ct,8)&&ct.mode==='CFTC_POSITIONING_ONLY'&&ct.contractCode==='133741'&&Number.isFinite(reportDate)&&reportDate<=now&&now-reportDate<15*86400000){
@@ -94,7 +104,7 @@ function bind(pane,get=()=>getFile('snapshot.json')){
   if(pending)return pending;
   if(!force&&last&&Date.now()-last<300000)return Promise.resolve();
   button.disabled=true;status.textContent='Makro araştırma özeti okunuyor…';
-  pending=Promise.resolve().then(get).then(r=>{if(!r.ok)throw Error('Kaynak yok');return r.json();}).then(async d=>{const files=[['bis','bis-context.json'],['calendar','release-calendar.json'],['vintage','vintage-study.json'],['cftc','cftc-context.json']];const extra=Object.fromEntries(await Promise.all(files.map(async ([key,name])=>{try{const r=await getFile(name);return [key,r.ok?await r.json():null];}catch{return [key,null];}})));render(pane,d,Date.now(),extra);last=Date.now();}).catch(()=>{render(pane,null);}).finally(()=>{button.disabled=false;pending=null;});
+  pending=Promise.resolve().then(get).then(r=>{if(!r.ok)throw Error('Kaynak yok');return r.json();}).then(async d=>{const files=[['bis','bis-context.json'],['calendar','release-calendar.json'],['vintage','vintage-study.json'],['cftc','cftc-context.json'],['tic','tic-context.json']];const extra=Object.fromEntries(await Promise.all(files.map(async ([key,name])=>{try{const r=await getFile(name);return [key,r.ok?await r.json():null];}catch{return [key,null];}})));render(pane,d,Date.now(),extra);last=Date.now();}).catch(()=>{render(pane,null);}).finally(()=>{button.disabled=false;pending=null;});
   return pending;
  }
  button.addEventListener('click',()=>load(true));return load;
