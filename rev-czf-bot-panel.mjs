@@ -1,5 +1,5 @@
 import {revCzfEvents} from './cloudflare/rev-czf-generated.mjs?v=202612271350-revbot';
-import {create,apply,mark,history,closeMarket,tp1Ratio} from './rev-czf-bot-engine.mjs?v=2';
+import {create,apply,mark,history,closeMarket,tp1Ratio} from './rev-czf-bot-engine.mjs?v=cash-detail1';
 import {historicalFunding as readHistoricalFunding} from './rev-czf-funding.mjs?v=1';
 const root=globalThis,$=id=>document.getElementById(id),host=()=>root.__pcIctHost?.(),S=()=>root.PusulaBotScope,P=()=>root.PusulaBotSettingsPolicy,V=()=>root.PusulaBotSettingsView;
 const paperDraft=(x={})=>{const cash=x.cash==null||x.cash===''?1000:x.cash;return {...x,cash,available:x.available==null||x.available===''?Math.min(1000,Number(cash)):x.available};};
@@ -62,7 +62,7 @@ function mount(){
    progress(symbol,tf,'Sinyaller hesaplanıyor',1);events.push(...revCzfEvents(t,fmtTf(tf),symbol+'.P').filter(e=>e.at>a).map(event=>({symbol,frame:tf,event})));done++;}}
  let s=create(p),px={};events.sort((x,y)=>x.event.at-y.event.at||x.symbol.localeCompare(y.symbol)||x.frame.localeCompare(y.frame));
  const n=events.length;for(let i=0;i<n;i++){if(signal.aborted)throw Error('İptal');const x=events[i];if(i%Math.max(1,Math.floor(n/100))===0){setMessage('Test başlatıldı · '+x.symbol+' · '+x.frame+' · İşlemler hesaplanıyor · %'+(80+Math.min(19,Math.floor(20*i/n))));await new Promise(r=>setTimeout(r,0));if(signal.aborted)throw Error('İptal');}s=apply(s,{...x,funding:fund[x.symbol],historical:true});px[key(x.symbol,x.frame)]=x.event.price;mark(s,px);}
- result=s;root.__pcOtherBotBacktest?.(KEY,history(s));const m=mark(s,px);setMessage('Geçmiş test tamamlandı · %100 · '+s.ledger.length+' kapanan · Net '+(m.equity-p.cash).toFixed(2)+' USDT · Varsayımsal, maliyetler dahil.'+(proxyCount?' · '+proxyCount+' fonlama mark fiyatı gerçek mark mumu açılışından yaklaşık tamamlandı.':''));
+ result=s;root.__pcOtherBotBacktest?.(KEY,history(s));const m=mark(s,px);setMessage('Geçmiş test tamamlandı · %100 · '+s.ledger.length+' kapanan · Başlangıç '+p.cash.toFixed(2)+' USDT · Kasa '+s.cash.toFixed(2)+' USDT · Açık K/Z '+m.unrealized.toFixed(2)+' USDT · Toplam '+m.equity.toFixed(2)+' USDT · Net '+(m.equity-p.cash).toFixed(2)+' USDT (%'+((m.equity/p.cash-1)*100).toFixed(2)+') · Varsayımsal, maliyetler dahil.'+(proxyCount?' · '+proxyCount+' fonlama mark fiyatı gerçek mark mumu açılışından yaklaşık tamamlandı.':''));
  }catch(e){setMessage(signal.aborted?'Geçmiş test durduruldu.':'Geçmiş test tamamlanamadı: '+e.message);if(!signal.aborted)throw e;}finally{testRunning=false;controller=null;view?.refresh();}}
 
  const capabilities=Object.fromEntries(['scope','frame','strategy','leverage','allocation','amount','cash','available','maxOpen','maxFrame','maxPair','target','stopPct','tp1Stop'].map(x=>[x,true]));

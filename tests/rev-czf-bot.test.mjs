@@ -13,3 +13,12 @@ for(const [strategy,ratio] of [['rev25',.25],['rev50',.5],['rev75',.75]])test('R
  for(const side of [1,-1]){const evt={at:1000,entry:side,exit:0,tp:0,price:100,low:99,high:101};let s=apply(create({...policy,strategy}),{symbol:'BTCUSDT',frame:'1d',event:evt,historical:true});const key='BTCUSDT|1d',qty=s.positions[key].initialQty;s=apply(s,{symbol:'BTCUSDT',frame:'1d',event:{...evt,at:2000,entry:0,tp:1,price:100+side*10},historical:true});assert.ok(Math.abs(s.positions[key].qty-qty*(1-ratio))<1e-8);assert.ok(Math.abs(s.positions[key].fills[0].qty-qty*ratio)<1e-8);assert.equal(s.positions[key].fills[0].kind,'TP1');s=apply(s,{symbol:'BTCUSDT',frame:'1d',event:{...evt,at:3000,entry:0,tp:1,price:100+side*11},historical:true});assert.equal(s.positions[key].fills.length,1);}
 });
 test('Reject unsupported TP strategy instead of silently using 75%',()=>assert.throws(()=>create({...policy,strategy:'all'}),/TP1 stratejisi geçersiz/));
+test('cash snapshots capture partial and full exit, distinct from initial notional with leverage',()=>{
+ const evt={at:1000,entry:1,exit:0,tp:0,price:100,low:99,high:101};
+ let s=apply(create({...policy,cash:1000,available:1000,leverage:2}),{symbol:'BTCUSDT',frame:'1d',event:evt,historical:true});
+ let p=s.positions['BTCUSDT|1d'];assert.equal(p.cashAtEntry,1000);assert.equal(p.initialQty*p.entry,2000);
+ s=apply(s,{symbol:'BTCUSDT',frame:'1d',event:{...evt,at:2000,entry:0,tp:1,price:110},historical:true});
+ assert.equal(s.positions['BTCUSDT|1d'].fills[0].cashAfter,s.cash);assert.ok(s.cash>1000);
+ s=apply(s,{symbol:'BTCUSDT',frame:'1d',event:{...evt,at:3000,entry:0,tp:0,exit:1,price:120},historical:true});
+ const row=history(s)[0];assert.equal(row.cashAfter,s.cash);assert.equal(row.cashAtEntry,1000);assert.equal(row.value,2000);assert.ok(Math.abs(row.cashAfter-(1000+row.net))<1e-8);
+});

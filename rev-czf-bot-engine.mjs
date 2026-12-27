@@ -16,9 +16,9 @@ function exit(s,p,price,qty,reason,at){
  const px=price*(1-p.side*SLIP),ratio=qty/p.initialQty,fee=qty*px*FEE,entryFee=p.entryFee*ratio;
  const gross=p.side*qty*(px-p.entry),n=gross-fee-entryFee;
  s.cash+=n;s.fees+=fee+entryFee;p.net+=n;p.fees+=fee+entryFee;
- p.fills.push({kind:reason,at,price:px,qty,net:n,fee:fee+entryFee});
+ p.fills.push({kind:reason,at,price:px,qty,net:n,fee:fee+entryFee,cashAfter:s.cash});
  p.qty=Math.max(0,p.qty-qty);p.marginRemaining=p.initialMargin*p.qty/p.initialQty;
- if(p.qty<1e-9){s.ledger.push({...p,qty:0,marginRemaining:0,exitAt:at,exitPrice:px,reason,status:'closed'});delete s.positions[key(p.symbol,p.frame)];}
+ if(p.qty<1e-9){s.ledger.push({...p,qty:0,marginRemaining:0,exitAt:at,exitPrice:px,reason,status:'closed',cashAfter:s.cash});delete s.positions[key(p.symbol,p.frame)];}
 }
 function open(s,event,symbol,frame,price,at){
  const c=s.policy,list=Object.values(s.positions);
@@ -29,7 +29,7 @@ function open(s,event,symbol,frame,price,at){
  if(qty*entry<10)return;
  const side=event.entry, stop=c.stopPct?entry*(1-side*c.stopPct/100):null,reference=stop??(side===1?event.low:event.high),risk=side*(entry-reference),target=c.target?.startsWith('pct:')?entry*(1+side*Number(c.target.slice(4))/100):c.target?.startsWith('r:')&&risk>0?entry+side*risk*Number(c.target.slice(2)):null;if(c.target?.startsWith('r:')&&!pos(target))return;
  const id='rev:'+event.at+':'+symbol+':'+frame+':'+(++s.sequence);
- s.positions[key(symbol,frame)]={id,symbol,frame,side,signalAt:event.at,entryAt:at,entry,initialQty:qty,qty,initialMargin:margin,marginRemaining:margin,entryFee:qty*entry*FEE,net:0,fees:0,funding:0,fundingEvents:[],partial:false,signalLow:event.low,signalHigh:event.high,stop,target,fills:[],status:'open'};
+ s.positions[key(symbol,frame)]={id,symbol,frame,side,signalAt:event.at,entryAt:at,entry,cashAtEntry:s.cash,initialQty:qty,qty,initialMargin:margin,marginRemaining:margin,entryFee:qty*entry*FEE,net:0,fees:0,funding:0,fundingEvents:[],partial:false,signalLow:event.low,signalHigh:event.high,stop,target,fills:[],status:'open'};
 }
 function applyFunding(s,p,rows,at){
  if(!Array.isArray(rows))throw Error('REV-CZF fonlama verisi eksik.');
