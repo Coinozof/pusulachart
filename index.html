@@ -55286,6 +55286,7 @@ document.addEventListener('DOMContentLoaded', () => {
           ctx.fillStyle = '#ffffff';
           ctx.textAlign = 'center';
           ctx.fillText(lbl, ex, ly + 0.5);
+          ctx.fillStyle=col;window.PusulaBotEntryLabel?.draw(ctx,env,ex,y(bar.l)+(isLong?13:0),window.PusulaBotEntryLabel.money(p,p.entry),isLong?1:-1);
         }
 
         if (p.status === 'CLOSED' && p.exitIdx !== null) {
@@ -55452,7 +55453,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if(state.viewMode==='LIVE'){
       const rows=h?.legacyJournal?.(state.startedAtTs||0)||[], by=new Map(snaps.map(v=>[v.sym,{...v,positions:[],wins:0,closedCount:0,netPnl:0,openPos:null}]));
       for(const r of rows){const sym=normSym(r.sym);if(!/^[A-Z0-9]{2,25}USDT$/.test(sym)||!['LONG','SHORT'].includes(r.side)||!['closed','open'].includes(r.status))continue;if(!by.has(sym))by.set(sym,{sym,positions:[],wins:0,closedCount:0,netPnl:0,zones:[],fvgs:[],liq:[],htfTrend:'—',openPos:null});const z=by.get(sym),done=r.status==='closed',pnl=Number(r.pnl)||0;
-        const p={sym,tf:r.tf,direction:r.side,rr:Math.abs(r.entry-r.initStop)>0?Math.abs(r.tp2-r.entry)/Math.abs(r.entry-r.initStop):0,status:done?'CLOSED':'OPEN',entry:r.entry,entryTs:r.entryAt,exitTs:r.t,exitPrice:r.exit,initSl:r.initStop,sl:r.stop,tp1:r.tp1,tp2:r.tp2,tp1Hit:!!r.tp1Taken,tp1Ts:r.tp1At||null,qty:r.qty,beActive:!!r.beArmed,closeReason:({tp:'TP',sl:'SL',be:'BE',open:'Açık'})[r.reason]||'KAPANDI',confidence:Number(r.aiConfidence)||0,reasons:[],realizedPnl:done?pnl:0,unrealPnl:done?0:pnl};
+        const p={sym,tf:r.tf,direction:r.side,rr:Math.abs(r.entry-r.initStop)>0?Math.abs(r.tp2-r.entry)/Math.abs(r.entry-r.initStop):0,status:done?'CLOSED':'OPEN',entry:r.entry,entryTs:r.entryAt,exitTs:r.t,exitPrice:r.exit,initSl:r.initStop,sl:r.stop,tp1:r.tp1,tp2:r.tp2,tp1Hit:!!r.tp1Taken,tp1Ts:r.tp1At||null,qty:r.qty,value:r.value,initialMargin:r.initialMargin,leverage:r.leverage,beActive:!!r.beArmed,closeReason:({tp:'TP',sl:'SL',be:'BE',open:'Açık'})[r.reason]||'KAPANDI',confidence:Number(r.aiConfidence)||0,reasons:[],realizedPnl:done?pnl:0,unrealPnl:done?0:pnl};
         z.positions.push(p);z.netPnl+=pnl;if(done){z.closedCount++;if(pnl>0)z.wins++;}else z.openPos=p;
       }
       snaps=[...by.values()];
@@ -56246,7 +56247,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="bot-settings-adapters.js?v=market-close2-sync"></script>
 <script>window.__pcUnifiedSettingsEnabled=new URLSearchParams(location.search).get('botCardV3')==='preview'||(!['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).get('botCardV3')!=='legacy');</script>
 <script src="bot-scope.js?v=202612261608"></script>
-<script src="ict-panel.js?v=market-close1"></script>
+<script src="ict-panel.js?v=entry-amount1"></script>
 <script src="hybrid-bot/panel.js?v=market-close1"></script>
 <script src="sniper-panel.js?v=market-close1"></script>
 <script src="star-panel.js?v=market-close1"></script>
@@ -56264,9 +56265,9 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="market-pulse/financial-review.js?v=202612261210"></script>
 <script src="bot-setup-view.js?v=202612261359"></script>
 <script src="bot-card-rules.js?v=card4"></script>
-<script src="bot-chart-tools.js?v=card7-rev"></script>
+<script src="bot-chart-tools.js?v=entry-amount1"></script>
 <script src="paper-market-close-data.js?v=market-close2"></script>
-<script type="module" src="rev-czf-bot-panel.mjs?v=3-funding"></script>
+<script type="module" src="rev-czf-bot-panel.mjs?v=entry-amount1"></script>
 <script src="alfa-pa-v2/paper-session.js?v=market-close1" defer></script>
 <script src="alfa-pa-v2/research.js?v=20261225pa2" defer></script>
 <script src="alfa-pa-v2/panel.js?v=market-close1" defer></script>

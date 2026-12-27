@@ -91,7 +91,27 @@ function stamp(v){return typeof v==='number'?v:Date.parse(v)}
 function tfMs(v){if(v==='1d')return 86400000;if(v==='1w')return 604800000;if(Number.isFinite(v))return v*3600000;const m=String(v||'').trim().match(/^(\d+(?:\.\d+)?)\s*(dk|d|m|sa|s|h|G|H|w)/);if(!m)return null;return +m[1]*({dk:60000,d:60000,m:60000,sa:3600000,s:3600000,h:3600000,G:86400000,H:604800000,w:604800000}[m[2]]||0);}
 function sameFrame(p,ms){const x=tfMs(p.signalTf??p.tf??p.hours??(p.mode==='swing'?4:null));if(p.observed||p.setupTf||p.signalTf)return !!ms&&(x===ms||tfMs(p.setupTf)===ms||tfMs(p.htf)===ms);return !x||!ms||x===ms||tfMs(p.htf)===ms;}
 
-const trade=(p,key,bt)=>({sym:norm(p.sym||p.symbol||p.pair),t:stamp(p.entryAt??p.entryTs??p.entryTime??p.at),entry:Number(p.entryPrice??p.entry??p.price),side:p.side===1||String(p.side).toUpperCase()==='LONG'?1:p.side===-1||String(p.side).toUpperCase()==='SHORT'?-1:0,exit:stamp(p.exitAt??p.exitTs??p.exitTime??p.t),stop:Number(p.stop??p.sl),target:Number(p.target??p.tp??p.tp2),tp1:Number(p.tp1),tf:(key==='czf'&&p.tf==='1d'?'1m':p.signalTf??p.tf??p.hours)??(p.mode==='swing'?4:null),key,bt});
+// Display only recorded entry capital; never substitute a configured or guessed amount.
+const entryMoney=(p,price)=>{
+ const positive=v=>v!=null&&v!==''&&Number.isFinite(Number(v))&&Number(v)>0;
+ for(const v of [p.initialMargin,p.entryMargin,p.margin,p.avwapMargin,p.avwap3xMargin])if(positive(v))return {amount:Number(v),kind:'cash'};
+ const originalQty=[p.initialQty,p.cardInitialQty].find(positive),q=p.qty,value=[p.initialNotional,p.notional,p.value].find(positive);
+ const gross=positive(originalQty)&&positive(price)?Number(originalQty)*Number(price):positive(value)?Number(value):positive(q)&&positive(price)?Number(q)*Number(price):null;
+ if(!positive(gross))return null;
+ const lev=[p.leverage,p.x,p.avwapLeverage,p.avwap3xLeverage,p.cardPolicy?.leverage].find(positive);
+ return {amount:lev?gross/Number(lev):gross,kind:lev?'cash':'position'};
+};
+function drawEntryAmount(ctx,env,x,low,money,direction){
+ if(!money||!Number.isFinite(low))return;
+ const yy=low+(direction===1?24:8);
+ if(yy<0||yy+11>env.mainH)return;
+ const {amount,kind}=money,txt=amount.toLocaleString('tr-TR',{maximumFractionDigits:2})+' USDT'+(kind==='position'?' poz.':'');
+ ctx.save();ctx.font='bold 10px sans-serif';ctx.textAlign='center';ctx.textBaseline='top';
+ const w=ctx.measureText?ctx.measureText(txt).width:txt.length*5.6;
+ ctx.fillText(txt,Math.min(env.pw-w/2,Math.max(w/2,x)),yy);ctx.restore();
+}
+window.PusulaBotEntryLabel={money:entryMoney,draw:drawEntryAmount};
+const trade=(p,key,bt)=>({sym:norm(p.sym||p.symbol||p.pair),t:stamp(p.entryAt??p.entryTs??p.entryTime??p.at)-(key==='rev'&&bt?1:0),entry:Number(p.entryPrice??p.entry??p.price),money:entryMoney(p,Number(p.entryPrice??p.entry??p.price)),side:p.side===1||String(p.side).toUpperCase()==='LONG'?1:p.side===-1||String(p.side).toUpperCase()==='SHORT'?-1:0,exit:stamp(p.exitAt??p.exitTs??p.exitTime??p.t),stop:Number(p.stop??p.sl),target:Number(p.target??p.tp??p.tp2),tp1:Number(p.tp1),tf:(key==='czf'&&p.tf==='1d'?'1m':p.signalTf??p.tf??p.hours)??(p.mode==='swing'?4:null),key,bt});
 const researchResults=new Map(),researchPending=new Map(),researchWatch=new Map(),seenForward=new Map(),scanSeen=new Map();let alfaV2Rows=[];
 const V=window.PusulaSetupView,filled=new Map(),nativeStreams=new Map();
 function watchFor(k){const streams=nativeStreams.get(k);if(!streams)return researchWatch.get(k)||{};
@@ -146,6 +166,7 @@ window.__pcPaintOtherBots=(ctx,e)=>{
    const tri=(a,b,c)=>{ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.lineTo(...c);ctx.closePath();ctx.fill()};
    tri([x,py],[x-5,py+(long?9:-9)],[x+5,py+(long?9:-9)]);
    const px=Math.min(pw-9,x+Math.max(3,bw*.38));if(yy>=0&&yy<=mainH){tri([px,yy],[px+8,yy-4],[px+8,yy+4]);ctx.fillText(label+' '+(p.bt?'BT':'PAPER')+' '+(e.curSym.src==='bn'?'USD-M ':'')+p.entry.toLocaleString('tr-TR',{maximumFractionDigits:8}),px+10,yy);}
+   drawEntryAmount(ctx,e,x,y(bar.l),p.money,p.side);
   }
  }
  ctx.restore();

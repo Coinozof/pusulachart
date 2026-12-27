@@ -22,3 +22,5 @@ Her kartta Seçili Pariteler düğmesinin solunda onaylı market kapatma. Yalnı
 - Yeni bot hazır sayılmadan önce telefon ve masaüstünde bütün düğmeler kendi motoruna bağlı olarak sınanır. Sahte işlem, otomatik gerçek emir, sessiz kayıt silme yoktur.
 
 - Ana üst kart panelinin geometrisi ve görünümü korunur; yalnız açılan dört sütunlu ayar bölümündeki gereksiz dikey boşluklar sıklaştırılır, okunabilirlik ve tarih/işlem kontrolleri korunur.
+
+- Gerçek kayıtlı giriş fiyatı mum üzerinde sola bakan üçgenle, kaydedilmiş işlem tutarı mumun altında gösterilir. Teminat bilinmiyorsa gerçek pozisyon nominali ayrı belirtilir; eksik tutar uydurulmaz. Geçmiş test ve ileri sanal işlem ayrı işaretlenir.
