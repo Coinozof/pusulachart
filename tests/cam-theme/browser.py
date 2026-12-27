@@ -216,11 +216,13 @@ def check_all_palette_contrast(browser,width):
       }
       return {seen,failures};
     }""")
-    assert len(result['seen'])==40,result
+    assert len(result['seen'])==46,result
     assert {i for i in result['seen'] if i.startswith('palette-')}=={
         'palette-midnight-blue','palette-rosewood','palette-sage-sand','palette-mocha-earth',
         'palette-lavender-mist','palette-onyx-black','palette-slate-gray','palette-crimson-red',
-        'palette-amber-gold','palette-deep-teal'},result
+        'palette-amber-gold','palette-deep-teal',
+        'palette-teal-mint-luxury','palette-modern-neutral-luxury','palette-nordic-blue-luxury',
+        'palette-crimson-rose-luxury','palette-royal-violet-luxury','palette-blush-pink-luxury'},result
     assert len([i for i in result['seen'] if not i.startswith('palette-')])==30,result
     assert not result['failures'],result['failures']
     # Switch back through the pictured light crystal modal, then verify color changes immediately.
