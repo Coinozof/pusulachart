@@ -9,7 +9,7 @@ const redraw=()=>window.__pcIctHost?.()?.sched?.();
 const btn=(title,html)=>{const b=document.createElement('button');b.type='button';b.title=title;b.setAttribute('aria-label',title);b.innerHTML=html;return b};
 const eyeIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="ict-eye-slash" d="m3 3 18 18"/></svg>';
 const bellIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 20a2 2 0 0 0 4 0"/></svg>';
-const research=[['hybrid','Alfa + ICT Hibrit Bot','HBR'],['sniper','Sniper SMC Bot','SNP'],['star','STAR-EA Bot','STAR'],['bakome','BAKOME Gold Scalper','BAK'],['darula','Darula ICT-EA Bot','DAR'],['apex','APEX Kill Zone Bot','APEX'],['senior','ICT Senior Bot','ICT-S'],['fractal','Fractal Ultra Pro Bot','FRCT']];
+const research=[['hybrid','Alfa + ICT Hibrit Bot','HBR'],['sniper','Sniper SMC Bot','SNP'],['star','STAR-EA Bot','STAR'],['bakome','BAKOME Gold Scalper','BAK'],['darula','Darula ICT-EA Bot','DAR'],['apex','APEX Kill Zone Bot','APEX'],['senior','ICT Senior Bot','ICT-S'],['fractal','Fractal Ultra Pro Bot','FRCT'],['rev','REV-CZF Bot','REV']];
 const researchKeys=new Set(research.map(x=>x[0]));
 const labels=[['alfa','Alfa Bot','ALFA'],['avwap','AVWAP-3XG','3XG'],['czf','CZF MTF','CZF'],...research];
 const source=(key)=>researchKeys.has(key)?q('#'+key+'BotCard'):key==='alfa'?q('#scAlfaBotPanel'):q('[data-radar-bot="'+(key==='avwap'?'AVWAP-3X':'CZF MTF')+'"]');
@@ -82,7 +82,7 @@ function mount(key,label,short){
   if(!f.childElementCount){const n=document.createElement('small');n.textContent='Bu cihazda düzenlenebilir ayar yok.';card.append(n)}
   card.hidden=false;
  }
- gear.onclick=()=>{if(window.__pcUnifiedSettingsEnabled&&window.PusulaBotSettingsView?.openRadar(key)){close();return;}open(false);};alarm.onclick=()=>open(true);
+ gear.onclick=()=>{if(window.__pcUnifiedSettingsEnabled&&window.PusulaBotSettingsView?.openRadar(key)){close();return;}open(false);};alarm.onclick=()=>open(true);if(key==='rev')alarm.id='revChartAlarm';
  const statusEl=key==='alfa'?q('#scAlfaStatePill'):(isResearch?q('#'+key+'Badge'):q('.radar-bot-state',root));if(statusEl)new MutationObserver(sync).observe(statusEl,{childList:true,characterData:true,subtree:true});
  controls.set(key,{setup,sync});if(key==='alfa'&&setup.attached)setAlfaVisible(setup.visible);sync();
 }

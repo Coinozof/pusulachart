@@ -1,17 +1,17 @@
 /* Only actually observed forward paper fills, never candidate/backtest rows. */
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.PusulaResearchJournal=api;})(globalThis,function(){'use strict';
-const labels={ict:'ICT BOT',hybrid:'ALFA + ICT HİBRİT BOT',senior:'ICT SENIOR BOT',sniper:'SNIPER SMC BOT',star:'STAR SENARYO BOT',bakome:'BAKOME SCALPER BOT',darula:'DARULA ICT-EA BOT',apex:'APEX KILL ZONE BOT',fractal:'FRACTAL ULTRA PRO BOT'};
+const labels={rev:'REV-CZF',ict:'ICT BOT',hybrid:'ALFA + ICT HİBRİT BOT',senior:'ICT SENIOR BOT',sniper:'SNIPER SMC BOT',star:'STAR SENARYO BOT',bakome:'BAKOME SCALPER BOT',darula:'DARULA ICT-EA BOT',apex:'APEX KILL ZONE BOT',fractal:'FRACTAL ULTRA PRO BOT'};
 const num=(v,d=0)=>Number.isFinite(v)?v:d;
-function tf(x,key){if(typeof x==='string')return x.replace(/^(\d+)m$/,'$1d').replace(/^(\d+)h$/,'$1s');if(Number.isFinite(x))return x<1?Math.round(x*60)+'d':x===24?'1G':x===168?'1H':x+'s';return ({sniper:'15d',star:'1s',bakome:'15d',darula:'1s',apex:'15d',fractal:'15d'})[key]||'';}
+function tf(x,key){if(key==='rev'&&x==='1d')return '1G';if(typeof x==='string')return x.replace(/^(\d+)m$/,'$1d').replace(/^(\d+)h$/,'$1s');if(Number.isFinite(x))return x<1?Math.round(x*60)+'d':x===24?'1G':x===168?'1H':x+'s';return ({sniper:'15d',star:'1s',bakome:'15d',darula:'1s',apex:'15d',fractal:'15d'})[key]||'';}
 function planFrame(p,key){return tf((p.cardPolicy?p.setupTf:undefined)??p.signalTf??p.tf??p.hours??(p.mode==='swing'?4:undefined),key);}
-function positionId(key,device,session,s,at,side,p){const id=['research',key,device,session,s,at,side].join(':');return p.cardPolicy&&p.id?id+':card3:'+encodeURIComponent(String(p.id)):id;}
+function positionId(key,device,session,s,at,side,p){const id=['research',key,device,session,s,at,side].join(':');return (p.cardPolicy||key==='rev')&&p.id?id+':card3:'+encodeURIComponent(String(p.id)):id;}
 function rows(key,result,session,device,mobile,marks={}){if(!labels[key]||!result||!Number.isFinite(session)||!device)return [];const out=[];
  for(const [closed,arr] of [[true,result.ledger],[false,result.openPositions]])for(const p of arr||[]){
   const s=p.symbol||p.sym,entry=p.entry,at=p.entryAt??p.entryTime,side=p.side,initialQty=num(p.initialQty,key==='senior'&&p.partialDone?p.qty*2:p.qty),qty=closed?initialQty:num(p.rem,num(p.remaining,p.qty)),exitAt=p.exitAt??p.exit,exit=p.exitPrice??p.fills?.at(-1)?.price;
   if(!/^[A-Z0-9]{2,25}USDT$/.test(s)||!(entry>0&&initialQty>0&&Number.isFinite(qty)&&qty>=0&&at>=session&&(side===1||side===-1)))continue;
   const mark=closed?exit:num(marks[s],p.mark);if(!(mark>0)||closed&&!(Number.isFinite(exitAt)&&exitAt>=at))continue;
-  let realized=key==='hybrid'?num(p.realized):key==='senior'?num(p.partialGross)-num(p.partialFee)-num(p.entryFee)+num(p.funding):key==='ict'?(p.cardPolicy?num(p.realized):num(p.net)+num(p.fund)-num(p.fee)):num(p.fund)-num(p.entryFee);
-  let pnl=closed?(key==='hybrid'?p.realized:p.net):realized+side*qty*(mark-entry);if(!Number.isFinite(pnl))continue;
+  let realized=key==='rev'?num(p.net):key==='hybrid'?num(p.realized):key==='senior'?num(p.partialGross)-num(p.partialFee)-num(p.entryFee)+num(p.funding):key==='ict'?(p.cardPolicy?num(p.realized):num(p.net)+num(p.fund)-num(p.fee)):num(p.fund)-num(p.entryFee);
+  let pnl=closed?(key==='hybrid'?p.realized:p.net):key==='rev'?realized+side*qty*(mark*(1-side*.0002)-entry)-qty*.0005*(mark*(1-side*.0002)+entry):realized+side*qty*(mark-entry);if(!Number.isFinite(pnl))continue;
   const id=positionId(key,device,session,s,at,side,p);
   out.push({id,source:mobile?'ai_sim_mobile':'ai_sim',runDevice:mobile?'mobile':'desktop',...(mobile?{mobileOwner:device}:{}),researchPaper:true,botTag:labels[key],testExchange:'bnf',sym:s+'.P',side:side===1?'LONG':'SHORT',tf:planFrame(p,key),status:closed?'closed':'open',reason:closed?(p.reason||p.exitReason||'closed'):'open',entry,entryAt:at,exit:closed?exit:null,t:closed?exitAt:null,mark,pnl,qty,initialQty,value:initialQty*entry,quote:'USDT',realizedPartialPnl:realized,...(p.cardPolicy?{cardPolicy:true,stop:Number.isFinite(p.stop)?p.stop:null,target:Number.isFinite(p.target)?p.target:null,fees:Number.isFinite(p.fees)?p.fees:null,funding:Number.isFinite(p.fund)?p.fund:Number.isFinite(p.funding)?p.funding:null,...(Array.isArray(p.fills)?{fills:p.fills}: {})}:{}),note:'Sanal ileri işlem · '+labels[key]});
  }return out;}
