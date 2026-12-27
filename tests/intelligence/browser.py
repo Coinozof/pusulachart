@@ -19,6 +19,7 @@ with sync_playwright() as p:
    assert d.evaluate('e=>e.open')
    d.get_by_text('Parite kataloğu',exact=True).wait_for()
    assert d.locator('tbody tr').count()<=25
+   page.wait_for_function("()=>{const e=document.querySelector('#pcIntel-agents');const b=e.getBoundingClientRect();return Math.abs(b.width-innerWidth)<3 && Math.abs(b.height-innerHeight)<3}")
    shape=d.evaluate('e=>({w:e.getBoundingClientRect().width,h:e.getBoundingClientRect().height,ww:innerWidth,wh:innerHeight})')
    assert abs(shape['w']-shape['ww'])<3 and abs(shape['h']-shape['wh'])<3,shape
    d.get_by_role('searchbox',name='Parite ara').fill('BTCUSDT')
