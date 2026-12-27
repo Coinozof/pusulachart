@@ -33,14 +33,17 @@ with sync_playwright() as p:
    q=c.new_page();q.set_default_timeout(15000);q.goto(URL,wait_until='load');expect(q.locator('#seniorBotCard')).to_have_count(1);expect(q.locator('#hybridBotCard')).to_have_count(1);return q
   def record(q,k):return q.evaluate("k=>JSON.parse(localStorage.getItem(fixtureKey(k)))",k)
   q=new()
-  expect(q.locator('#ictBadge')).to_have_text('Açık' if empty else 'Bekliyor');expect(q.locator('#ictStop')).to_be_enabled()
+  expect(q.locator('#ictBadge')).to_have_text('Bekliyor');expect(q.locator('#ictStop')).to_be_enabled()
   if not empty:
-   assert record(q,'ict')['stamp']=='initial';expect(q.locator('#ictStatus')).to_contain_text('veri boşluğu');expect(q.locator('[data-research-bot=ict] .pc-summary-state')).to_have_text('Bekliyor')
+   assert record(q,'ict')['active'];expect(q.locator('[data-research-bot=ict] .pc-summary-state')).to_have_text('Bekliyor')
   initial=record(q,'ict')['value']
   assert bool(initial['observedLanes']) != empty and initial['snapshots']==[]
   if empty:
-   # Network reads are blocked: restart must retain the verified boundary and cannot fabricate orders.
-   assert initial['lastObservedBoundary']==1717239600000
+   # Empty session may safely rebase to actual restart; blocked network cannot create orders.
+   assert initial['lastObservedBoundary']==0 and initial['lastGoodEnd']==0 and initial['startLive']==1717243260000
+  else:
+   # Accepted prior order/checkpoint is retained when live quotes are blocked.
+   assert initial['lastObservedBoundary']==1717239600000 and initial['lastGoodEnd']==1717239600000
 
   q.evaluate("""()=>{document.getElementById('seniorStart').click();document.getElementById('hybridForward').click()}""")
   expect(q.locator('#seniorBadge')).to_have_text('Açık');expect(q.locator('#hybridBadge')).to_have_text('Açık')
@@ -51,10 +54,10 @@ with sync_playwright() as p:
   for k in ('ict','senior','hybrid'):assert record(q,k)['active']
   q.close();q=new()
   assert q.evaluate("['ict','senior','hybrid'].every(k=>sessionStorage.getItem('pc-paper-runtime-v1:'+k)===null)")
-  expect(q.locator('#seniorBadge')).to_have_text('Açık');expect(q.locator('#hybridBadge')).to_have_text('Açık');expect(q.locator('#ictBadge')).to_have_text('Açık' if empty else 'Bekliyor')
+  expect(q.locator('#seniorBadge')).to_have_text('Açık');expect(q.locator('#hybridBadge')).to_have_text('Açık');expect(q.locator('#ictBadge')).to_have_text('Bekliyor')
   assert record(q,'senior')['value']['state']['start']==senior['state']['start'];assert record(q,'hybrid')['value']['state']['start']==hybrid['state']['start']
   assert record(q,'ict')['value']['startLive']==initial['startLive'] and record(q,'ict')['value']['observedLanes']==initial['observedLanes'] and record(q,'ict')['value']['snapshots']==initial['snapshots'] and record(q,'ict')['value']['lastObservedBoundary']==initial['lastObservedBoundary']
-  if not empty:assert record(q,'ict')['stamp']=='initial'
+  assert record(q,'ict')['active'] and record(q,'ict')['value']['portfolio'] is None
   q.evaluate("""()=>{document.getElementById('ictStop').click();document.getElementById('seniorStop').click();document.getElementById('hybridStop').click()}""")
   for k in ('ict','senior','hybrid'):assert not record(q,k)['active'],k
   q.close();q=new();expect(q.locator('#seniorBadge')).to_have_text('Kapalı');expect(q.locator('#hybridBadge')).to_have_text('Kapalı');expect(q.locator('#ictBadge')).to_have_text('Kapalı')

@@ -19,7 +19,7 @@ function mountResearch(key,{runtime,host,session,busy,testResult}){
  const storageKey='pc-unified-card-v3:'+key;
  let draft;
  try{draft=JSON.parse(runtime.dataStorage.getItem(storageKey)||'null');}catch{}
- draft=P().paperDraft(draft||{scope:$(key+'List')?.value||null,frame:'all',strategy:'all',cash:Number($(key+'Cash')?.value)||1000});
+ if(!draft)draft={scope:$(key+'List')?.value||null,frame:'all',strategy:'all',cash:Number($(key+'Cash')?.value)||1000};
  const native={start:$(key+'Forward'),stop:$(key+'Stop'),run:$(key+'Run'),from:$(key+'From'),to:$(key+'To'),newSession:$(key+'New'),status:$(key+'Status')};
  // Preserve native advanced controls and legacy sessions under explicit disclosure.
  // Native ids and handlers are never cloned or renamed.
@@ -71,7 +71,7 @@ function mountResearch(key,{runtime,host,session,busy,testResult}){
 function mountAlfa({runtime,host,session,active,busy,testRunning,testResult,backtest,stopTest,legacyActive}){
  const key='alfa',body=$('alfaPa2Root');if(!body||!root.__pcUnifiedSettingsEnabled||!P()||!V()||body.querySelector('[data-unified-bot]'))return null;
  body.dataset.pcUnifiedPreview='1';const store='pc-unified-card-v3:alfa';let draft;try{draft=JSON.parse(runtime.dataStorage.getItem(store)||'null');}catch{}
- draft=P().paperDraft(draft||{scope:$('alfaPa2List')?.value||'current',frame:'all',strategy:'all',cash:Number($('alfaPa2Cash')?.value)||1000});
+ if(!draft)draft={scope:$('alfaPa2List')?.value||'current',frame:'all',strategy:'all',cash:Number($('alfaPa2Cash')?.value)||1000};
  const old=document.createElement('div');old.className='pc-unified-native-advanced';old.hidden=true;old.setAttribute('aria-hidden','true');for(const n of [...body.childNodes])old.append(n);body.append(old);
  const raw=()=>session()?.wallet?.cardPolicy??(!session()?draft:{scope:session().scope,frame:toFrame(session().frame),strategy:session().variant,cash:session().wallet.initial});
  const readPolicy=()=>{if(session())return session().wallet.cardPolicy??null;const v=P().normalize(draft);if(!v.scope||!v.frame||!v.strategy)throw Error('Liste/parite, zaman ve strateji seçiniz.');if(v.cash===null||v.cash<100)throw Error('Alfa için en az 100 USDT kasa gerekli.');if(v.allocation!==null&&v.amount===null||v.allocation==='percent'&&v.available===null)throw Error('Teminat ayarı eksik.');if(v.tp2Stop!==null||v.tp3Stop!==null)throw Error('Alfa TP2 ile kapanır; sonraki stop uygulanamaz.');return v;};
@@ -92,7 +92,7 @@ function mountAlfa({runtime,host,session,active,busy,testRunning,testResult,back
 function mountSenior({runtime,host,session,active,busy,testRunning,testResult,backtest,stopTest}){
  const key='senior',body=$('seniorBody');if(!body||!root.__pcUnifiedSettingsEnabled||!P()||!V()||body.querySelector('[data-unified-bot]'))return null;
  body.dataset.pcUnifiedPreview='1';const store='pc-unified-card-v3:'+key;let draft;try{draft=JSON.parse(runtime.dataStorage.getItem(store)||'null');}catch{}
- draft=P().paperDraft(draft||{scope:$('seniorList')?.value||'validated',frame:'all',strategy:'all',cash:Number($('seniorCash')?.value)||1000});
+ if(!draft)draft={scope:$('seniorList')?.value||'validated',frame:'all',strategy:'all',cash:Number($('seniorCash')?.value)||1000};
  const old=document.createElement('div');old.className='pc-unified-native-advanced';old.hidden=true;old.setAttribute('aria-hidden','true');for(const n of [...body.childNodes])old.append(n);body.append(old);
  const raw=()=>session()?.cardPolicy??(!session()?draft:{scope:session().scope,frame:toFrame(session().mode),strategy:session().model,cash:session().initial});
  const readPolicy=()=>{if(session())return session().cardPolicy??null;const v=P().normalize(draft);if(!v.scope||!v.frame||!v.strategy)throw Error('Liste/parite, zaman ve strateji seçiniz.');if(v.cash===null||v.cash<100||v.cash>1000000)throw Error('ICT Senior için 100–1.000.000 USDT kasa gerekli.');if(v.allocation!==null&&v.amount===null||v.allocation==='percent'&&v.available===null)throw Error('Teminat ayarı eksik.');if(v.tp1Stop!==null||v.tp2Stop!==null||v.tp3Stop!==null)throw Error('Seçilen Senior sürümü tek hedefli; kısmi TP yok.');return v;};
@@ -111,7 +111,7 @@ function mountSenior({runtime,host,session,active,busy,testRunning,testResult,ba
 function mountHybrid({runtime,host,session,symbols,active,busy,testRunning,testResult}){
  const key='hybrid',body=$('hybridBody');if(!body||!root.__pcUnifiedSettingsEnabled||!P()||!V()||body.querySelector('[data-unified-bot]'))return null;
  body.dataset.pcUnifiedPreview='1';const store='pc-unified-card-v3:'+key;let draft;try{draft=JSON.parse(runtime.dataStorage.getItem(store)||'null');}catch{}
- draft=P().paperDraft(draft||{scope:$('hybridList')?.value||'current',frame:'all',strategy:'all',cash:Number($('hybridCash')?.value)||1000});
+ if(!draft)draft={scope:$('hybridList')?.value||'current',frame:'all',strategy:'all',cash:Number($('hybridCash')?.value)||1000};
  const old=document.createElement('div');old.className='pc-unified-native-advanced';old.hidden=true;old.setAttribute('aria-hidden','true');for(const n of [...body.childNodes])old.append(n);body.append(old);
  const raw=()=>session()?.risk?.cardPolicy??(!session()?draft:{scope:$('hybridList')?.value,frame:toFrame(session().alphaFrame),strategy:session().ict.model,cash:session().risk.initial});
  const staged=()=>session()?!!session().ict?.smc?.ynStage:!!$('hybridYnStage')?.checked;
@@ -131,7 +131,7 @@ function mountHybrid({runtime,host,session,symbols,active,busy,testRunning,testR
 function mountICT({runtime,host,session,symbols,active,phase,busy,testRunning,testResult,stopTest}){
  const key='ict',body=$('scIctBotPanel');if(!body||!root.__pcUnifiedSettingsEnabled||!P()||!V()||body.querySelector('[data-unified-bot]'))return null;
  body.dataset.pcUnifiedPreview='1';const store='pc-unified-card-v3:'+key;let draft;try{draft=JSON.parse(runtime.dataStorage.getItem(store)||'null');}catch{}
- draft=P().paperDraft(draft||{scope:$('ictList')?.value||'current',frame:'all',strategy:'all',cash:Number($('ictBalance')?.value)||1000});
+ if(!draft)draft={scope:$('ictList')?.value||'current',frame:'all',strategy:'all',cash:Number($('ictBalance')?.value)||1000};
  const old=document.createElement('div');old.className='pc-unified-native-advanced';old.hidden=true;old.setAttribute('aria-hidden','true');for(const n of [...body.childNodes])old.append(n);body.append(old);
  const raw=()=>session()?.cardPolicy??(!session()?draft:{scope:$('ictList')?.value,frame:toFrame(session().tf),strategy:session().model,cash:session().balance});
  const staged=()=>session()?!!session().smc?.ynStage:!!$('ictYnStage')?.checked,partial=()=>staged()||(session()?session().cardNativeMode==='fixed'&&session().partial>0:$('ictMode')?.value==='fixed'&&Number($('ictPartial')?.value)>0);
@@ -150,7 +150,7 @@ function mountICT({runtime,host,session,symbols,active,phase,busy,testRunning,te
 function mountNative(kind){
  const bridge=root.__pcNativeBotCardBridge,key=kind,body=$(kind==='avwap'?'scAvwap3xPerfPanel':'scCzfMtfPerfPanel');if(!bridge||!body||!root.__pcUnifiedSettingsEnabled||!P()||!V()||body.querySelector('[data-unified-bot]'))return null;
  const row=body.closest('[data-radar-bot]');body.dataset.pcUnifiedPreview='1';row?.setAttribute('data-pc-native-unified','1');const store='pc-unified-card-v3:'+key;
- let draft=null;function load(){try{draft=JSON.parse(bridge.storage.getItem(store)||'null');}catch{draft=null;}draft=P().paperDraft(draft||{scope:'current',frame:'all',strategy:'all',cash:1000});}load();
+ let draft=null;function load(){try{draft=JSON.parse(bridge.storage.getItem(store)||'null');}catch{draft=null;}if(!draft)draft={scope:'current',frame:'all',strategy:'all',cash:1000};}load();
  const old=document.createElement('div');old.className='pc-unified-native-advanced';old.hidden=true;old.setAttribute('aria-hidden','true');for(const n of [...body.childNodes])old.append(n);
  // The shared view retires other visible branches without changing native selector ancestry.
  body.append(old);let view=null,controller=null,worker=null,result=null,testRunning=false,testMsg='',seq=0;
