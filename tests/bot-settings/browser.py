@@ -33,8 +33,11 @@ with sync_playwright() as p:
     assert 'Önce teyit' in page.locator('.pc-unified-extra').inner_text()
     page.get_by_role('button',name='GEÇMİŞ İŞL.').click()
     assert 'Önce teyit' not in page.locator('.pc-unified-extra').inner_text()
-    page.locator('.pc-unified-history-row summary').click()
-    assert 'Giriş fiyatı: 100' in page.locator('.pc-unified-history-detail').inner_text()
+    assert page.locator('.pc-unified-net-pnl').evaluate_all("els=>els.map(e=>e.dataset.pnlTone)")==['profit','loss','neutral','neutral']
+    assert page.locator('[data-pnl-tone=profit]').evaluate('e=>getComputedStyle(e).color')=='rgb(22, 163, 74)'
+    assert page.locator('[data-pnl-tone=loss]').evaluate('e=>getComputedStyle(e).color')=='rgb(248, 113, 113)'
+    page.locator('.pc-unified-history-row summary').first.click()
+    assert 'Giriş fiyatı: 100' in page.locator('.pc-unified-history-detail').first.inner_text()
     assert page.evaluate('document.documentElement.scrollWidth')<=390
     page.get_by_role('button',name='Excel İndir').click()
     assert page.evaluate('log.at(-1)[0]')=='history'
