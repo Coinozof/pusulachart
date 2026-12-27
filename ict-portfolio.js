@@ -105,5 +105,26 @@ function fixedGrid(data,btc,cfg){
  for(const r of bySym.values())r.cfg.notional=cfg.notional;
  return {snapshots:bySym,portfolio:null};
 }
-return {regimeAt,weeklyContexts,candidates,allocate,run,fixedGrid,frameHours,modelKeys,baseUnit,warmDays,baseWarmDays,gridSources};
+function manualMarketClose(snapshots,portfolio,{now,since,quotes,funding,config={}}){
+ if(!(snapshots instanceof Map)||!Number.isSafeInteger(now)||!Number.isSafeInteger(since)||since>now||!funding)throw Error('Doğrulanmış ICT oturumu ve fonlama gerekli.');
+ const fee=config.fee??.0005,slip=config.slip??.0002,valid=q=>q?.source==='BINANCE_USDM'&&[q.bid,q.ask,q.exchangeAt,q.receivedAt].every(Number.isFinite)&&q.bid>0&&q.ask>=q.bid&&q.exchangeAt<=q.receivedAt&&q.receivedAt<=now&&now-q.exchangeAt<=15000&&now-q.receivedAt<=10000;
+ const positions=r=>r.opens||(r.open?[r.open]:[]);
+ for(const [sym,r]of snapshots)if(positions(r).length&&(!valid(quotes?.[sym])||!Array.isArray(funding[sym])))throw Error('Güncel ICT market kotasyonu veya fonlama eksik.');
+ const next=new Map(JSON.parse(JSON.stringify([...snapshots])));let addedFees=0,addedFunding=0;
+ for(const [sym,r]of next){
+  for(const p of positions(r)){
+   const rem=p.remaining??p.rem??p.qty;if(![-1,1].includes(p.side)||!(p.entry>0&&p.qty>=rem&&rem>0&&Number.isFinite(p.fund)&&Number.isFinite(p.fee))||!(p.entryTime<=now))throw Error('ICT açık pozisyon kaydı geçersiz.');
+   const q=quotes[sym],ref=p.side===1?q.bid:q.ask,exitPrice=ref*(1-p.side*slip),exitFee=rem*exitPrice*fee,gross=p.side*rem*(exitPrice-p.entry);let extra=0;const seen=new Set();for(const item of funding[sym]){const t=Number(item.fundingTime),rate=Number(item.fundingRate),mark=Number(item.markPrice);if(!Number.isFinite(t)||!Number.isFinite(rate)||!(mark>0)||seen.has(t)||t<since||t<=p.entryTime||t>now)continue;seen.add(t);extra+=-p.side*rem*mark*rate;}
+   let net,commission,fullGross;
+   if(portfolio?.cardPolicy){if(!Number.isFinite(p.net)||!Number.isFinite(p.commission))throw Error('ICT kart muhasebesi eksik.');net=p.net+gross-exitFee+extra;commission=p.commission+exitFee;fullGross=net+commission-p.fund-extra;p.realized=net;p.fees=commission;p.funding=p.fund+extra;p.rem=0;p.exitAt=now;p.exitReason='MANUAL_MARKET';p.fills=[...(p.fills||[]),{at:now,kind:'MANUAL_MARKET',price:exitPrice,q:rem,fee:exitFee,ref,exchangeAt:q.exchangeAt,receivedAt:q.receivedAt}];}
+   else if(portfolio){const partialFee=p.commission-p.fee;if(!Number.isFinite(partialFee)||!Number.isFinite(p.net))throw Error('ICT portföy muhasebesi eksik.');fullGross=gross+p.net+partialFee;commission=p.commission+exitFee;net=fullGross+p.fund+extra-commission;}
+   else{fullGross=gross+(p.partialGross||0);commission=p.fee+(p.partialFee||0)+exitFee;net=fullGross+p.fund+extra-commission;}
+   addedFees+=exitFee;addedFunding+=extra;r.ledger.push({...p,sym,exit:now,exitPrice,remaining:0,net,commission,gross:fullGross,fund:p.fund+extra,reason:'MANUAL_MARKET',timePrecision:'QUOTE',manualMarket:{ref,exchangeAt:q.exchangeAt,receivedAt:q.receivedAt}});
+  }
+  r.open=null;r.opens=[];r.pending=null;r.pendings=[];r.net=r.ledger.reduce((total,p)=>total+p.net,0);
+ }
+ let wallet=null;if(portfolio){wallet=JSON.parse(JSON.stringify(portfolio));wallet.open=[];wallet.closed=[...next.values()].flatMap(r=>r.ledger);wallet.fees+=addedFees;wallet.fund+=addedFunding;wallet.net=wallet.closed.reduce((a,p)=>a+p.net,0);wallet.marked=wallet.balance=wallet.initial+wallet.net;const months=new Map(wallet.months||[]);months.set(new Date(now).toISOString().slice(0,7),wallet.marked);wallet.months=[...months];wallet.manualMarketClosedAt=now;}
+ return {snapshots:next,portfolio:wallet,manualMarketClosedAt:now};
+}
+return {regimeAt,weeklyContexts,candidates,allocate,run,fixedGrid,frameHours,modelKeys,baseUnit,warmDays,baseWarmDays,gridSources,manualMarketClose};
 });

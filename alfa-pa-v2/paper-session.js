@@ -22,6 +22,18 @@ function advance(old,input){
  // Repeated reads stay idempotent. Actual settled funding only; no estimated missing rate.
  for(const p of [...Object.values(s.positions),...s.ledger]){for(const x of fund[p.sym]||[]){const at=+x.fundingTime,rate=+x.fundingRate,m=+x.markPrice;if(!finite(at)||!finite(rate)||!(m>0)||at<=p.entryTs||at>now||(p.exitTs!==null&&at>=p.exitTs)||p.fundingApplied.includes(at))continue;const before=p.fills.filter(fill=>fill.at<=at&&fill.kind!=='ENTRY').reduce((a,fill)=>a+fill.qty,0),qty=Math.max(0,p.qty-before),cost=-p.side*qty*m*rate;s.cash+=cost;p.realizedPnl+=cost;p.funding+=cost;p.fundingApplied.push(at);event(s,{kind:'FUNDING',at,symbol:p.sym,id:p.id,net:cost});}}
  const day=Math.floor(now/DAY);if(day!==s.day){s.day=day;s.dayStart=equity(s);s.locked=false;}
+ // Explicit user-requested paper liquidation; no new entries and no stale/estimated quotes.
+ if(input.manualCloseAll===true){
+   if(input.historical===true||input.fundingReady===false)throw Error('Güncel piyasa ve fonlama verisini doğrulayın.');
+   const positions=Object.values(s.positions);
+   if(positions.some(p=>!quote(qs[p.sym],now)))throw Error('Güncel market kotasyonu eksik; işlemler korunuyor.');
+   for(const p of positions){const q=qs[p.sym];close(s,p,p.remQty,p.side===1?q.bid:q.ask,now,'MANUAL_MARKET',q);}
+   for(const id of Object.keys(s.pendingLimits||{}))s.seen[id]=now;
+   s.pendingLimits={};
+   lock(s);
+   return s;
+ }
+
  let stale=false;
  const phase=input.historical===true?input.historicalPhase:null,runPhase=name=>!phase||phase==='open'||phase===name;
  for(const p of Object.values(s.positions)){const q=phase?(input.positionQuotes?.[p.positionKey||p.sym]||qs[p.sym]):qs[p.sym];if(!quote(q,now)){stale=true;continue;}const exitRef=p.side===1?q.bid:q.ask;p.mark=exitRef;p.lastPrice=exitRef;p.unrealPnl=p.side*(exitRef-p.entry)*p.remQty;

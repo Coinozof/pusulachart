@@ -19,7 +19,7 @@ with sync_playwright() as p:
         info=page.evaluate("""()=>[...document.querySelectorAll('#scBotRows .pc-premium-card')].map(c=>{const head=c.querySelector('.radar-bot-head'),line=head.querySelector('.radar-bot-titleline'),grid=head.querySelector('.pc-premium-metrics'),icons=[...line.querySelectorAll('.radar-bot-emblem,.research-bot-settings,.pc-card-summary-tool')].map(e=>({w:e.getBoundingClientRect().width,h:e.getBoundingClientRect().height,y:e.getBoundingClientRect().top}));return {name:line.querySelector('.radar-bot-name').textContent,head:head.getBoundingClientRect().width,nameWidth:line.querySelector('.radar-bot-name').getBoundingClientRect().width,grid:grid.getBoundingClientRect().width,scroll:grid.scrollWidth,tiles:grid.children.length,icons,overflow:line.scrollWidth>line.clientWidth+1};})""")
         assert len(info)==13
         for d in info:
-            assert d['tiles']==5 and len(d['icons'])==(8 if d['name']=='REV-CZF Bot' else 7) and d['nameWidth']>=65,d
+            assert d['tiles']==5 and len(d['icons'])==8 and d['nameWidth']>=65,d
             assert d['scroll']<=d['grid']+1 and not d['overflow'],d
             assert max(v['w'] for v in d['icons'])-min(v['w'] for v in d['icons'])<1,d
             assert max(v['h'] for v in d['icons'])-min(v['h'] for v in d['icons'])<1,d

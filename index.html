@@ -40209,10 +40209,20 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     return avwap3xUniverse.rank(candidates,top,{alive,progress});
   }
 
+  // Manual native paper-close authority exists only during the scoped action.
+  const nativeManualMarket=new Map();
+  const nativeMarketOwner=()=>accountWorkspace.paperOwner?.()||(accountWorkspace.signedWorkspace?.()?accountProfile?.id:null)||'guest';
+  function nativeManualAllowed(paper,tag){
+    const context=nativeManualMarket.get(tag);
+    return !!context&&paper?.manualToken===context.token&&context.owner===nativeMarketOwner()&&context.phone===isPhoneUI()&&
+      (context.phone?nativePhoneOnline()&&context.account===nativePhoneAccount()&&context.device===phoneKey():!accountWorkspace.viewer());
+  }
   function closeBotJournalTrade(sym, botTag, exitPrice, closeReason, alarmName, bookQuote, alarm, targetId = null, paper = null) {
     const displayBot = PusulaAvwap3xSim.label(botTag);
-    const mobileCzfClose=botTag==='CZF MTF'&&alarm?.runDevice==='mobile';
-    if (!(mobileCzfClose?mobileCzfValid(alarm):canScanSimAlarm(alarm))) return false;
+    const manual=!!paper?.manualToken&&nativeManualAllowed(paper,botTag);
+    const mobileCzfClose=botTag==='CZF MTF'&&(manual?isPhoneUI():alarm?.runDevice==='mobile');
+    if (!(manual||(mobileCzfClose?mobileCzfValid(alarm):canScanSimAlarm(alarm)))) return false;
+    if(paper?.manualToken&&!manual)return false;
     if (!sym || !Number.isFinite(exitPrice) || exitPrice <= 0 || !Array.isArray(state.journal)) return false;
     const symK = normPairKey(sym);
     const row = state.journal.find(r =>
@@ -40235,7 +40245,8 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     row.exit = exitPrice;
     row.mark = exitPrice;
     row.t = Date.now();
-    if(paper){row.bootstrapExitAt=paper.at;row.bootstrapFunding=paper.funding;}
+    if(manual){row.t=paper.at;row.funding=paper.funding;row.manualMarketFunding=paper.funding;row.exitFee=fee;row.manualMarket=true;}
+    else if(paper){row.bootstrapExitAt=paper.at;row.bootstrapFunding=paper.funding;}
     row.pnl = Number(((row.realizedPartialPnl || 0) + rawPnl - fee+(paper?.funding||0)).toFixed(2));
     row.note = `${row.note ? row.note + ' | ' : ''}Kapanış: ${detailTxt} @ ${fmtAiPrice(exitPrice)}`;
     if (!saveState() && before) {
@@ -44782,11 +44793,70 @@ export default {
     const old=radarAlarms.find(a=>a.bot===tag&&!a.expired),al={...(old||{}),id:old?.id||'czfmtf_card_'+Date.now(),name:old?.name||tag,desc:tag+' · Test Et',bot:tag,botLabel:tag,exchange:'bnf',exchangeLabel:'Binance USD-M',quote:'USDT',listId:rules.list,tf:rules.timeMode,botSetupStrategy:rules,active:true,expired:false,botDraining:false,openEnded:true,createdAt:Date.now(),open:true,hits:[],triggeredCount:0,notify:old?.notify||{pop:false,sound:false,hook:false}};
     const next=[al,...radarAlarms.filter(a=>a.id!==al.id)];if(!saveRadarAlarms(next))throw Error('Oturum kaydedilemedi.');radarAlarms=next;renderRadarAlarms();revealBotTrades(tag);syncDesktopBotRows();void evaluateRadarAlarm(al);
   }
+  // Separate native AVWAP / CZF paper engines, no real exchange orders.
+  // Unlike the existing trash action this never removes a setup or old history.
+  async function closeNativeMarket(kind){
+    if(!['avwap','czf'].includes(kind))throw Error('Geçersiz sanal bot.');
+    const tag=kind==='avwap'?'AVWAP-3X':'CZF MTF',phone=isPhoneUI(),owner=nativeMarketOwner(),account=phone?nativePhoneAccount():null,device=phone?phoneKey():null;
+    if(botFlattening.has(tag)||phone&&(!nativePhoneOnline()||!account||!device)||!phone&&accountWorkspace.viewer())throw Error('Bot ya da cihaz oturumu hazır değil.');
+    if(phone&&(kind==='avwap'?mobileStopPending:mobileCzfBusy||mobileCzfStopPending))throw Error('Bu bot başka bir işlemde.');
+    const context={token:crypto.randomUUID(),owner,phone,account,device},paper={manualToken:context.token};
+    const check=()=>{if(!nativeManualAllowed(paper,tag)||navigator.onLine===false)throw Error('Profil veya bağlantı değişti; kayıtlar korunuyor.');};
+    const rows=()=>phone?(kind==='avwap'?state.journal.filter(r=>ownedMobileRow(r)&&r.status==='open'&&radarUsdMRow(r)):mobileCzfOpen()):desktopBotOpen(tag);
+    const notice=msg=>{botNotices.set(tag,msg);if(kind==='avwap')avwap3xgStatus(msg);else if(phone)mobileCzfStatus(msg);};
+    const closeRows=async()=>{
+      check();
+      const open=rows().map(r=>structuredClone(r));if(!open.length){notice('Açık sanal işlem yok; bot durduruldu. Yeniden Kaydet gerekir.');return;}
+      const pairs=open.map(r=>PusulaAvwap3xSim.key(r.sym)),symbols=pairs.map(sym=>sym.replace(/\.P$/,'')),since=Math.min(...open.map(r=>Number(r.entryAt)));
+      if(!Number.isSafeInteger(since))throw Error('Açık işlemlerin giriş zamanı doğrulanamadı.');
+      const data=await window.PusulaPaperMarketCloseData.fetchData(window.__pcIctHost(),symbols,since,null);check();
+      // Validate all original rows and funding before changing any position.
+      const plans=open.map((r,i)=>{
+        const sym=pairs[i],venueSymbol=symbols[i],quote={...data.quotes[venueSymbol],venue:'usd-m'},price=radarUsdMFill(sym,quote,r.side,false,data.now);
+        if(!Number.isFinite(price)||price<=0)throw Error('Güncel USD-M fiyatı eksik; açık işlemler korunuyor.');
+        return {r,sym,quote,price,funding:window.PusulaPaperMarketCloseData.nativeFunding(r,data.funding[venueSymbol],data.now)};
+      });
+      let closed=0;
+      for(const p of plans){check();const current=rows().find(x=>x.id===p.r.id);if(!current)continue;
+        if(current.qty!==p.r.qty||current.entry!==p.r.entry||current.side!==p.r.side)throw Error('Açık işlem verisi değişti; kalan kayıtlar korunuyor.');
+        if(!radarUsdMFill(p.sym,p.quote,current.side,false))throw Error('Kotasyon güncelliğini kaybetti; kalan kayıtlar korunuyor.');
+        const alarm=phone?{runDevice:'mobile',name:tag}:radarAlarms.find(a=>a.id===current.radarAlarmId||a.id===current.avwap3xAlarmId);
+        if(!closeBotJournalTrade(p.sym,tag,p.price,'Market fiyatından kapatıldı',tag,p.quote,alarm,current.id,{...paper,at:data.now,funding:p.funding}))throw Error('Market kapanışı kaydedilemedi; kalan kayıtlar korunuyor.');
+        closed++;
+      }
+      if(rows().length)throw Error(closed+' işlem kapandı; '+rows().length+' açık kayıt korunuyor.');
+      notice(closed+' sanal işlem market fiyatından kapatıldı. Bot durdu; yeniden Kaydet gerekir.');
+    };
+    nativeManualMarket.set(tag,context);botFlattening.add(tag);
+    try{
+      if(phone){
+        if(!navigator.locks?.request)throw Error('Güvenli cihaz kilidi kullanılamıyor.');
+        if(kind==='avwap'){mobileStopPending=true;if(mobileAvwap||mobileStarting){if(!clearNativeIntent('avwap',account,device))throw Error('Kalıcı çalışma durumu kapatılamadı.');releaseMobileAvwap();}}
+        else{mobileCzfBusy=true;mobileCzfStopPending=true;if(mobileCzf||mobileCzfStarting){if(!clearNativeIntent('czf',account,device))throw Error('Kalıcı çalışma durumu kapatılamadı.');releaseMobileCzf();}}
+        await new Promise(resolve=>setTimeout(resolve,0));
+        await navigator.locks.request(kind==='avwap'?'pusula.avwap3xg.mobile':'pusula.czfmtf.mobile',{ifAvailable:true},async lock=>{
+          if(!lock)throw Error('Bot başka bir cihaz sekmesinde yönetiliyor.');check();
+          if(!clearNativeIntent(kind,account,device))throw Error('Kalıcı çalışma durumu kapatılamadı.');
+          await closeRows();
+        });
+      }else{
+        check();
+        // Explicit stop, not drain: missing quote leaves the position open but
+        // cannot cause new scans. Existing setup and history remain available.
+        if(kind==='avwap'){const was=state.avwap3xgRun;state.avwap3xgRun=false;if(!saveState()){state.avwap3xgRun=was;throw Error('AVWAP durdurulamadı.');}window.pcAvwap3xgSyncRun?.();}
+        const setups=radarAlarms.filter(a=>a.bot===tag),prior=setups.map(a=>[a,a.active,a.botDraining]);
+        for(const a of setups){a.active=false;a.botDraining=false;}
+        if(!saveRadarAlarms()){for(const [a,active,draining] of prior){a.active=active;a.botDraining=draining;}throw Error('Bot durdurulamadı; işlem kapanmadı.');}
+        renderRadarAlarms();await closeRows();
+      }
+    }catch(e){notice('Market kapatma tamamlanamadı: '+e.message);throw e;}
+    finally{nativeManualMarket.delete(tag);botFlattening.delete(tag);if(phone){if(kind==='avwap')mobileStopPending=false;else{mobileCzfBusy=false;mobileCzfStopPending=false;}}syncDesktopBotRows();renderRadarOpenCounts();window.pcRefreshAlarmCenter?.();if(kind==='avwap')void syncAvwapRuntime(true);}
+  }
   function nativeCardSession(kind){
     const phone=isPhoneUI(),tag=kind==='avwap'?'AVWAP-3X':'CZF MTF',intent=phone?readNativeIntent(kind):null,al=phone?(kind==='avwap'?mobileAvwap:mobileCzf)||intent?.run:radarAlarms.find(a=>a.bot===tag&&a.active&&!a.expired),active=kind==='avwap'?avwap3xgRunning()||!!intent||mobileStarting:!!al&&(al.active||!!intent)||phone&&mobileCzfStarting,config=kind==='avwap'?al?.mobileSettings||al?.botSetupRisk:al?.botSetupStrategy;
     const msg=kind==='avwap'?$('#scAvwap3xgScanStatus')?.textContent||$('#scAvwap3xgStatus')?.textContent:botNotices.get(phone?czfPhoneKey:tag)||$('#czfMtfRadarRow [data-czf-multi-status]')?.textContent||$('#czfMtfRadarRow .radar-bot-state')?.textContent;
     const nativeScope=config?.listId??config?.list,legacyScope=config?.pair?'pair:'+config.pair.replace(/\.P$/,''):nativeScope==='all'?'all_favs':nativeScope?.startsWith('pair:')?nativeScope.replace(/\.P$/,''):nativeScope?'fl:'+nativeScope:null,legacyFrame=config?.frames??config?.timeMode;const legacyValues=active&&config&&!config.cardPolicy?{scope:legacyScope,frame:legacyFrame==='all8'?'all':legacyFrame,strategy:kind==='avwap'?al?.avwap3xCfg?.tpMode||'all':config.indicator==='p_czf_liq_next'?'rev'+(config.revPartialPct||50):config.indicator==='p_czf_liq'?'liq':config.indicator==='s_czf_makine_sta'?'makine':config.mode==='signal'?'signal':config.mode==='line'?'line':'all',cash:kind==='avwap'?config.balance??null:null,leverage:kind==='avwap'?config.leverage??1:1,allocation:'fixed',amount:kind==='avwap'?config.margin??100:100}:null;
-    return {active:!!active,summaryPairs:Array.isArray(config?.cardSymbols)?config.cardSymbols:Array.isArray(config?.symbols)?config.symbols:null,session:active?config?.cardPolicy??null:null,legacyValues,legacy:!!active&&!config?.cardPolicy,description:msg||'Sanal bot hazır.',canStart:!active&&(phone?!!nativePhoneAccount():!accountWorkspace.viewer()),margin:kind==='avwap'?avwap3xgConfig(avwapRiskDraft()).margin:100,leverage:kind==='avwap'?avwap3xgConfig(avwapRiskDraft()).leverage:1,maxOpen:kind==='avwap'?avwap3xgConfig(avwapRiskDraft()).maxOpen:PusulaCzfMtf.scanSettings(readCzfMtfRules($('#czfMtfRadarRow'))).positionLimit};
+    return {active:!!active,summaryPairs:Array.isArray(config?.cardSymbols)?config.cardSymbols:Array.isArray(config?.symbols)?config.symbols:null,session:active?config?.cardPolicy??null:null,legacyValues,legacy:!!active&&!config?.cardPolicy,description:msg||'Sanal bot hazır.',canStart:!active&&!botFlattening.has(tag)&&(phone?!!nativePhoneAccount():!accountWorkspace.viewer()),margin:kind==='avwap'?avwap3xgConfig(avwapRiskDraft()).margin:100,leverage:kind==='avwap'?avwap3xgConfig(avwapRiskDraft()).leverage:1,maxOpen:kind==='avwap'?avwap3xgConfig(avwapRiskDraft()).maxOpen:PusulaCzfMtf.scanSettings(readCzfMtfRules($('#czfMtfRadarRow'))).positionLimit};
   }
   async function nativeCardHistorical(kind,policy,from,to,signal,status){
     const p=PusulaNativeCard.card(policy),scope=nativeCardScope(p),unit=300000,start=Date.parse(from+'T00:00:00Z'),end=Math.min(Date.parse(to+'T00:00:00Z')+86400000,Math.floor(Date.now()/unit)*unit);
@@ -44812,6 +44882,7 @@ export default {
   window.__pcNativeBotCardBridge={storage:{getItem:k=>/^pc-unified-card-v3:(avwap|czf)$/.test(k)?appStorage.getItem(k):null,setItem:(k,v)=>{if(!/^pc-unified-card-v3:(avwap|czf)$/.test(k))throw Error('Geçersiz kart ayarı');appStorage.setItem(k,v);}},host:()=>window.__pcIctHost(),session:nativeCardSession,prepare:nativeCardHistorical,
     start(kind,p){if(kind==='czf')return nativeCzfStart(p);const cfg=nativeAvwapCardConfig(p);if(isPhoneUI())return startMobileAvwap({cardPolicy:p,cardSettings:cfg,strategy:cfg.strategy,exchange:'bnf'});return startAvwap3xg(cfg);},
     stop(kind){if(kind==='avwap')return stopAvwap3xg();if(isPhoneUI())return stopMobileCzf();return setDesktopBotDrain('CZF MTF');},
+    closeMarket(kind){return closeNativeMarket(kind);},
     partial(kind,p){if(kind==='avwap')return ['protected','tp1_1_pure'].includes(p?.strategy==='all'?readAvwap3xStrategyDefaults().tpMode:p?.strategy);if(/^rev(?:25|50|75)$/.test(p?.strategy||''))return false;const row=$('#czfMtfRadarRow'),b=readCzfMtfRules(row),r=readCzfMtfBacktestStops(row);return (p?.strategy==='liq'||p?.strategy==='all'&&b.liq)&&r.partialPct>0&&r.partialPct<100;},
     alarm(kind){const row=kind==='avwap'?document.querySelector('[data-radar-bot="AVWAP-3X"]'):$('#czfMtfRadarRow');row?.querySelector('.radar-bot-notify')?.click();},
     history(kind){return (window.__pcRadarSummaryRows?.()||[]).filter(r=>r.botTag===(kind==='avwap'?'AVWAP-3X':'CZF MTF'));}};
@@ -56154,7 +56225,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="alfa-pa-v2/legacy-journal.js?v=202612251259"></script>
 <script src="bot-runtime-state.js?v=rev-bot-lease1"></script>
 <script src="radar-bot-summary.js?v=202612261608"></script>
-<script src="sniper-model.js?v=card3"></script>
+<script src="sniper-model.js?v=market-close1"></script>
 <script src="star-model.js?v=202612251259"></script>
 <script src="session-ifvg.js?v=20261225ifvg1"></script>
 <script src="bakome-model.js?v=202612251259"></script>
@@ -56165,7 +56236,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="brooks-context.js?v=20261225quality1"></script>
 <script src="rejection-context.js?v=20261225quality1"></script>
 <script src="ict-model.js?v=202612271015"></script>
-<script src="ict-portfolio.js?v=202612271015"></script>
+<script src="ict-portfolio.js?v=market-close1"></script>
 <script src="research-journal.js?v=rev-bot1"></script>
 <style>div[data-pc-unified-preview] > .pc-rule-tools{display:none!important}</style>
 <script src="bot-settings-policy.js?v=card4-save"></script>
@@ -56175,36 +56246,36 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="hybrid-bot/market-pulse-engine.js?v=card3"></script>
 <script src="bot-settings-market.js?v=card3"></script>
 <script src="bot-premium-summary.js?v=rev-bot1"></script>
-<script src="bot-settings-view.js?v=card10-rev"></script>
+<script src="bot-settings-view.js?v=card13-tp-choice"></script>
 <script src="bot-settings-events.js?v=card3"></script>
-<script src="bot-settings-adapters.js?v=card13-save"></script>
+<script src="bot-settings-adapters.js?v=market-close1"></script>
 <script>window.__pcUnifiedSettingsEnabled=new URLSearchParams(location.search).get('botCardV3')==='preview'||(!['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).get('botCardV3')!=='legacy');</script>
 <script src="bot-scope.js?v=202612261608"></script>
-<script src="ict-panel.js?v=202612271015"></script>
-<script src="hybrid-bot/panel.js?v=premium-202612262310"></script>
-<script src="sniper-panel.js?v=202612261608"></script>
-<script src="star-panel.js?v=202612261608"></script>
-<script src="bakome-panel.js?v=202612261608"></script>
-<script src="darula-panel.js?v=202612261608"></script>
-<script src="apex-panel.js?v=202612261608" defer></script>
-<script src="fractal-panel.js?v=202612261608" defer></script>
+<script src="ict-panel.js?v=market-close1"></script>
+<script src="hybrid-bot/panel.js?v=market-close1"></script>
+<script src="sniper-panel.js?v=market-close1"></script>
+<script src="star-panel.js?v=market-close1"></script>
+<script src="bakome-panel.js?v=market-close1"></script>
+<script src="darula-panel.js?v=market-close1"></script>
+<script src="apex-panel.js?v=market-close1" defer></script>
+<script src="fractal-panel.js?v=market-close1" defer></script>
 <script src="ict-senior/manifest.js?v=20261225senior1" defer></script>
-<script src="ict-senior/panel.js?v=202612261608" defer></script>
+<script src="ict-senior/panel.js?v=market-close1" defer></script>
 <script src="us-stock-summary.js?v=20261225us1"></script>
 <script src="watch-macro-quotes.js?v=20261225macro1"></script>
 <script src="market-pulse/orderflow-context.js?v=20261225pulse2"></script>
 <script src="market-pulse/meaningful-change.js?v=20261225pulse3"></script>
 <script src="market-pulse/browser-context.js?v=20261225pulse5"></script>
 <script src="market-pulse/financial-review.js?v=202612261210"></script>
-<script src="macro-early-warning/panel.js?v=2"></script>
+<script src="macro-early-warning/panel.js?v=3"></script>
 <script src="bot-setup-view.js?v=202612261359"></script>
 <script src="bot-card-rules.js?v=card4"></script>
 <script src="bot-chart-tools.js?v=card7-rev"></script>
-<script src="paper-market-close-data.js?v=1"></script>
-<script type="module" src="rev-czf-bot-panel.mjs?v=1"></script>
-<script src="alfa-pa-v2/paper-session.js?v=card3" defer></script>
+<script src="paper-market-close-data.js?v=market-close2"></script>
+<script type="module" src="rev-czf-bot-panel.mjs?v=3-funding"></script>
+<script src="alfa-pa-v2/paper-session.js?v=market-close1" defer></script>
 <script src="alfa-pa-v2/research.js?v=20261225pa2" defer></script>
-<script src="alfa-pa-v2/panel.js?v=card5-save" defer></script>
+<script src="alfa-pa-v2/panel.js?v=market-close1" defer></script>
 
 <script id="pcChartGroupCollector">
 (()=>{

@@ -8,3 +8,17 @@
 
 ### REV-CZF bağımsız sanal bot
 Güncel REV-CZF gösterge sürümünün gerçek LO/SH/S ve TP1 olayları; ayrı kasa, ayar, oturum ve işlem kayıtları. CZF MTF motoru değişmez. Kendi Kaydet/Başlat/Durdur, grafik, alarm, Excel, geçmiş, onaylı market kapatma. Kapanış verisi yoksa işlem uydurulmaz; gerçek emir yok.
+
+### Market fiyatından kapatma — tüm bağımsız sanal botlar
+Her kartta Seçili Pariteler düğmesinin solunda onaylı market kapatma. Yalnız o botun kendi hesabı/cihazı/oturumu; açık kalan miktarı gerçek güncel USD-M bid/ask, gerçekleşmiş fonlama, özgün komisyon ve kısmi kayıtlarla kapatır. Bekleyen sanal emirleri iptal eder, yeni giriş durur. Veri yoksa kayıtlar açık korunur. Eski kapanmış işlemler ve kurulum silinmez; yeniden başlatma için ayarları gözden geçirip Kaydet gerekir. Yeni bot motoru kendi callback'ini ve kalıcı kapanışını uygular; gerçek emir yok.
+
+### Yeni ve mevcut tüm botlar için zorunlu kabul standardı (27.12.2026)
+- Her bot kendi bağımsız motoru, stratejisi, sanal kasası ve işlem kayıtları ile çalışır. Bir botun düğmesi başka botun pozisyonunu veya ayarını değiştirmez; ortak strateji zorunluluğu yoktur.
+- Durdurulmuş kartta liste, zaman dilimi, strateji, kaldıraç, kasa/kullanılabilir bakiye, işlem limitleri ve uygulanabilir stop/TP seçenekleri düzenlenebilir. Desteklenmeyen işlev sahte olarak etkinleştirilmez.
+- KAYDET (canlı yeşil), BOTU BAŞLAT (açık yeşil), BOTU DURDUR (açık kırmızı); durdurma sonrası yeniden KAYDET zorunlu. Kaydetmeden başlatma: ÖNCE AYARLARI DÜZENLEYEREK KAYDETE BASINIZ.
+- Özet kartında Seçili Pariteler'in solunda Tüm Açık İşlemleri Market Fiyatından Kapat; onay, gerçek taze kotasyon, kendi sanal işlemlerinin kalıcı muhasebesi, geçmiş korunması ve otomatik durdurma zorunlu.
+- Her botun başlangıç/bitiş tarihli geçmiş testi, gerçek kaynaklı ilerleme (parite, zaman dilimi, yüzde), iptal, sonuç ve Excel; ayrıca kendi işlem geçmişi, grafikte göster ve alarm bağlantısı vardır. Test, ileri sanal oturumdan ayrıdır.
+- Geçmiş altı sütun: Bot, Parite, Zaman, Giriş, Çıkış, Net K/Z. Net K/Z sağa dayalı; kâr yeşil, zarar açık kırmızı. Gerçek açık/kapalı kayıtlar korunur.
+- Yeni bot hazır sayılmadan önce telefon ve masaüstünde bütün düğmeler kendi motoruna bağlı olarak sınanır. Sahte işlem, otomatik gerçek emir, sessiz kayıt silme yoktur.
+
+- Ana üst kart panelinin geometrisi ve görünümü korunur; yalnız açılan dört sütunlu ayar bölümündeki gereksiz dikey boşluklar sıklaştırılır, okunabilirlik ve tarih/işlem kontrolleri korunur.

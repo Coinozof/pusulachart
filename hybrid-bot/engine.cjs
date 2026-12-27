@@ -70,4 +70,18 @@ function run({barsBySymbol,candidates,context,fundingBySymbol={},start,end,confi
  const final=eq(),byEngine=Object.fromEntries(['ALFA','ICT'].map(e=>{const a=ledger.filter(p=>p.engine===e);return[e,{closed:a.length,net:a.reduce((s,p)=>s+p.realized,0),win:a.length?a.filter(p=>p.realized>0).length/a.length:0}]}));
  return {initial:cfg.initial,final,net:final-cfg.initial,maxDd,closed:ledger.length,open:active.size,pending:pending.size,win:ledger.length?ledger.filter(p=>p.realized>0).length/ledger.length:0,byEngine,peakRisk,peakExposure,stats,monthly:[...monthly],ledger,entries,openPositions:[...active.values()],pendingOrders:[...pending.values()]};
 }
-module.exports={run,decisionScore,DEFAULT};
+function manualMarketClose(result,{now,since,quotes,funding,config={}}){
+ if(!result||!Array.isArray(result.ledger)||!Array.isArray(result.openPositions)||!Number.isSafeInteger(now)||!Number.isSafeInteger(since)||since>now||!funding)throw Error('Doğrulanmış oturum ve fonlama gerekli.');
+ const cfg={...DEFAULT,...config},valid=q=>q?.source==='BINANCE_USDM'&&[q.bid,q.ask,q.exchangeAt,q.receivedAt].every(Number.isFinite)&&q.bid>0&&q.ask>=q.bid&&q.exchangeAt<=q.receivedAt&&q.receivedAt<=now&&now-q.exchangeAt<=15000&&now-q.receivedAt<=10000;
+ if(result.openPositions.some(p=>!valid(quotes?.[p.symbol])||!Array.isArray(funding[p.symbol])))throw Error('Güncel market kotasyonu veya fonlama verisi eksik.');
+ const r=JSON.parse(JSON.stringify(result));
+ for(const p of r.openPositions){
+  if(![-1,1].includes(p.side)||!(p.rem>0&&p.qty>=p.rem&&p.entry>0&&Number.isFinite(p.realized)&&Number.isFinite(p.fees)&&Number.isFinite(p.funding))||p.entryAt>now)throw Error('Açık pozisyon kaydı geçersiz.');
+  const q=quotes[p.symbol],ref=p.side===1?q.bid:q.ask,price=ref*(1-p.side*cfg.slip),fee=p.rem*price*cfg.fee,net=p.side*p.rem*(price-p.entry)-fee;
+  let extra=0;const seen=new Set();for(const item of funding[p.symbol]){const t=Number(item.fundingTime),rate=Number(item.fundingRate),mark=Number(item.markPrice);if(!Number.isFinite(t)||!Number.isFinite(rate)||!(mark>0)||seen.has(t)||t<since||t<=p.entryAt||t>now)continue;seen.add(t);extra+=-p.side*p.rem*mark*rate;}
+  p.realized+=net+extra;p.funding+=extra;p.fees+=fee;r.stats.fee+=fee;r.stats.funding+=extra;p.fills.push({at:now,kind:'MANUAL_MARKET',price,q:p.rem,fee,ref,exchangeAt:q.exchangeAt,receivedAt:q.receivedAt});p.rem=0;p.exitAt=now;p.exitReason='MANUAL_MARKET';p.exitPrice=price;p.netR=p.realized/p.riskCash;r.ledger.push(p);
+ }
+ r.openPositions=[];r.pendingOrders=[];r.open=0;r.pending=0;r.closed=r.ledger.length;r.win=r.closed?r.ledger.filter(p=>p.realized>0).length/r.closed:0;r.net=r.ledger.reduce((a,p)=>a+p.realized,0);r.final=r.initial+r.net;
+ r.byEngine=Object.fromEntries(['ALFA','ICT'].map(e=>{const a=r.ledger.filter(p=>p.engine===e);return[e,{closed:a.length,net:a.reduce((v,p)=>v+p.realized,0),win:a.length?a.filter(p=>p.realized>0).length/a.length:0}]}));r.manualMarketClosedAt=now;return r;
+}
+module.exports={run,decisionScore,DEFAULT,manualMarketClose};

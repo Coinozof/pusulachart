@@ -111,4 +111,3 @@ function bind(pane,get=()=>getFile('snapshot.json')){
 }
 const api={available,classify,render,bind};if(typeof module==='object'&&module.exports)module.exports=api;else root.PusulaMacroEarly=api;
 })(globalThis);
-
