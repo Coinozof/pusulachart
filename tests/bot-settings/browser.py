@@ -36,6 +36,24 @@ with sync_playwright() as p:
     assert page.locator('.pc-unified-net-pnl').evaluate_all("els=>els.map(e=>e.dataset.pnlTone)")==['profit','loss','neutral','neutral']
     assert page.locator('[data-pnl-tone=profit]').evaluate('e=>getComputedStyle(e).color')=='rgb(22, 163, 74)'
     assert page.locator('[data-pnl-tone=loss]').evaluate('e=>getComputedStyle(e).color')=='rgb(248, 113, 113)'
+    assert page.locator('.pc-unified-history-summary').first.locator('span').all_text_contents()==['Bot','Parite','Zaman','Giriş','Çıkış','Net K/Z']
+    first=page.locator('.pc-unified-history-row summary').first
+    assert first.locator('span').all_text_contents()==['ALFA BOT','BTCUSDT.P','4s','09.10.25 - 11.53','09.10.25 - 12.10','5 
+    assert 'Giriş fiyatı: 100' in page.locator('.pc-unified-history-detail').first.inner_text()
+    assert page.evaluate('document.documentElement.scrollWidth')<=390
+    page.get_by_role('button',name='Excel İndir').click()
+    assert page.evaluate('log.at(-1)[0]')=='history'
+    page.get_by_role('button',name='ALARM').click()
+    assert page.locator('.pc-unified-extra').is_hidden()
+    assert page.evaluate('log.at(-1)')=='alarm'
+    print('320–1366px 4 sütun, hesap, seçim, test/durdur, geçmiş, Excel ve alarm sözleşmesi geçti')
+    browser.close()
+]
+    assert first.locator('.pc-unified-net-pnl').evaluate('e=>getComputedStyle(e).textAlign')=='right'
+    for width in (320,390,1366):
+        page.set_viewport_size({'width':width,'height':844})
+        assert first.evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+    page.set_viewport_size({'width':390,'height':844})
     page.locator('.pc-unified-history-row summary').first.click()
     assert 'Giriş fiyatı: 100' in page.locator('.pc-unified-history-detail').first.inner_text()
     assert page.evaluate('document.documentElement.scrollWidth')<=390
