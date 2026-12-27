@@ -47,6 +47,15 @@ with sync_playwright() as p:
   page.on('dialog',lambda d:d.accept());panel.locator('[data-summary-action=market-close]').click()
   expect(card.get_by_role('button',name='BOTU BAŞLAT')).to_have_attribute('aria-disabled','true')
   assert page.evaluate("!window.PusulaPaperRuntime.create('rev-czf').wasActive()")
+  stored=page.evaluate("JSON.parse(window.PusulaPaperRuntime.create('rev-czf').dataStorage.getItem('pc-rev-czf-backtest-v1'))")
+  assert stored and isinstance(stored['rows'],list) and stored['message'].startswith('Geçmiş test tamamlandı')
+  # The chart callback must receive the same fills after browser reload, not rerun or fabricate trades.
+  page.add_init_script("""let value;Object.defineProperty(window,'__pcOtherBotBacktest',{configurable:true,get:()=>value,set:fn=>{value=(key,rows,...args)=>{if(key==='rev')window.__revRestoredRows=structuredClone(rows);return fn(key,rows,...args)}}});""")
+  page.reload(wait_until='domcontentloaded')
+  page.wait_for_function("Array.isArray(window.__revRestoredRows)",timeout=30000)
+  assert page.evaluate("window.__revRestoredRows")==stored['rows']
+  page.locator('#pcMobRadarBtn' if w<768 else '#workspaceRail [data-dock=scan]').click();page.locator('#revSettings').click()
+  expect(page.locator('[data-unified-bot=rev] [data-field=excel]')).to_be_enabled()
   assert not errors,errors
   print(w,'REV-CZF card, backtest, XLSX, independent lease, save/stop + market confirmation PASS',flush=True)
   page.close()
