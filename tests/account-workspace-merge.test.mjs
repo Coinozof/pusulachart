@@ -119,3 +119,37 @@ test('durable profile draft survives tab loss, restores alarm edit, and never re
   const conflict=win.testDraft.restoreDraft({[key]:JSON.stringify({...cloud,alarms:[{...before.alarms[0],name:'Concurrent'},cloud.alarms[1]]})},{...owner,revision:1,changes});
   assert.equal(conflict.merged,null);
 });
+
+test('quota-safe cache pack roundtrips non-ASCII, empty and large workspace without losing fields',()=>{
+ const win={localStorage:{},sessionStorage:{getItem:()=>null,removeItem(){}},addEventListener(){}};
+ const context=createContext({window:win,location:{hostname:'localhost'},navigator:{},document:{addEventListener(){}},TextEncoder,TextDecoder});
+ runInContext(source.replace(anchor,'  window.pack=packTab;window.unpack=unpackTab;\n'+anchor),context);
+ for(const raw of ['',JSON.stringify({text:'İğüşöç 🚀 中文 \u0000',n:123}),JSON.stringify(Array.from({length:4000},(_,i)=>({id:i,bot:'REV-CZF',source:'ai_sim',entryAt:1234556,status:'open',pnl:0}))),Array.from({length:80000},(_,i)=>String.fromCharCode(33+(i*i*13+i*191)%89)).join('')]){
+  assert.equal(win.unpack(win.pack(raw)),raw);
+  if(raw.length>10000)assert.ok(win.pack(raw).length<raw.length);
+ }
+ assert.throws(()=>win.unpack('PCW1:'+String.fromCharCode(1000)),/Geçersiz/);
+});
+test('signed phone opens a large cloud workspace via packed tab cache, preserving local data',async()=>{
+ const id='a'.repeat(32),token='a'.repeat(64),account={id,handle:'fixture'};
+ const journal=[{id:'a',source:'ai_sim',sym:'BTCUSDT.P',status:'open',botTag:'REV-CZF',entry:99,qty:1}];
+ const chart=JSON.stringify({journal,draw:Array.from({length:8000},(_,i)=>({id:i,color:'green',size:4,name:'same long label'}))});
+ const data={pusula_terminal_v5:chart},st=new Map([['pusula_account_session_v1',JSON.stringify({handle:account.handle,token})]]),local=new Map([['pusula_terminal_v5','original-local-data']]);let jumped=0;
+ function storage(map,limit){return{getItem:k=>map.get(k)??null,setItem(k,v){if(v.length>limit)throw Object.assign(Error('quota'),{name:'QuotaExceededError'});map.set(k,v);},removeItem:k=>map.delete(k)}}
+ const win={localStorage:storage(local,2000000),sessionStorage:storage(st,100000),addEventListener(){},dispatchEvent(){}};
+ const ctx=createContext({window:win,location:{hostname:'localhost',href:'http://localhost/',replace:()=>jumped++},navigator:{userAgent:'iPhone',onLine:true},document:{addEventListener(){},getElementById:()=>null,querySelectorAll:()=>[],hidden:false},TextEncoder,TextDecoder,AbortSignal,Event,URL,setInterval:()=>1,clearInterval(){},fetch:async()=>({ok:true,json:async()=>({revision:2,at:10,data})})});
+ runInContext(source,ctx);win.PusulaAccountWorkspace.setIdentity(account,{token},()=>{});await new Promise(r=>setTimeout(r,50));
+ assert.equal(jumped,1);assert.ok(st.get('pusula_account_workspace_v1').startsWith('PCW1:'));assert.equal(local.get('pusula_terminal_v5'),'original-local-data');
+ const win2={...win};runInContext(source,createContext({window:win2,location:{hostname:'localhost'},navigator:{userAgent:'iPhone'},document:{addEventListener(){},getElementById:()=>null,querySelectorAll:()=>[]},TextEncoder,TextDecoder,AbortSignal,Event,setInterval:()=>1,clearInterval(){},fetch:()=>new Promise(()=>{})}));
+ assert.equal(win2.PusulaAccountWorkspace.active(),true);assert.equal(win2.PusulaAccountWorkspace.storage.getItem('pusula_terminal_v5'),chart);
+ assert.equal(win2.PusulaAccountWorkspace.readTestJournal(),null); // not yet authenticated
+});
+test('hard quota still displays confirmed cloud bot rows read-only, never overwrites local or cloud',async()=>{
+ const a={id:'a'.repeat(32),handle:'first'},b={id:'b'.repeat(32),handle:'second'},s={token:'a'.repeat(64)},journal=[{id:'desk',source:'ai_sim',sym:'BTCUSDT.P',status:'open',botTag:'REV-CZF'}];let calls=[],events=[],poll;
+ const win={localStorage:{getItem:()=>null},sessionStorage:{getItem:()=>null,setItem(){throw Object.assign(Error('quota'),{name:'QuotaExceededError'})},removeItem(){}},addEventListener(){},dispatchEvent(e){events.push(e.type)}};
+ const ctx=createContext({window:win,location:{hostname:'localhost',href:'http://localhost/',replace(){throw Error('must not reload')}},navigator:{userAgent:'iPhone',onLine:true},document:{addEventListener(){},getElementById:()=>null,querySelectorAll:()=>[],hidden:false},TextEncoder,TextDecoder,AbortSignal,Event,URL,setInterval(fn){poll=fn;return 1},clearInterval(){},clearTimeout(){},fetch:async(_,opts)=>{const v=JSON.parse(opts.body);calls.push(v);return {ok:true,json:async()=>({revision:1,at:10,data:{pusula_terminal_v5:JSON.stringify({journal:v.handle==='first'?journal:[]})}})}}});
+ runInContext(source,ctx);const api=win.PusulaAccountWorkspace;api.setIdentity(a,s,()=>{});await new Promise(r=>setTimeout(r,25));
+ assert.equal(api.active(),false);assert.deepEqual(JSON.parse(JSON.stringify(api.readTestJournal())),journal);assert.ok(api.journalSyncStatus().includes('okunuyor'));assert.ok(events.includes('pusula-cloud-test-journal'));assert.ok(calls.every(x=>x.action==='workspaceGet'));
+ poll();await new Promise(r=>setTimeout(r,25));assert.ok(calls.length>=2);
+ api.setIdentity(b,{token:'b'.repeat(64)},()=>{});assert.equal(api.readTestJournal(),null);await new Promise(r=>setTimeout(r,25));assert.deepEqual(JSON.parse(JSON.stringify(api.readTestJournal())),[]);api.close();assert.equal(api.readTestJournal(),null);
+});
