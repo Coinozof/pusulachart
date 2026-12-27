@@ -57,6 +57,15 @@ function render(pane,d,now=Date.now(),extra={}){
  }else row(info,'BIS verileri','Taze veri bekleniyor','Ayrı arka plan göstergesi, mevcut puana dahil edilmez.');
  const bisLink=item(info,'a','Kaynak: Bank for International Settlements');bisLink.href='https://data.bis.org/topics/GLI';bisLink.target='_blank';bisLink.rel='noopener noreferrer';
  item(info,'p','Çeyreklik kredi ve aylık bilanço verileri gecikmeli; günlük fiyat tahmini değildir. Kaynak: BIS.','pc-market-analysis-note');
+ const pos=item(el,'details','');pos.open=true;item(pos,'summary','Kurumsal vadeli pozisyonlar · CFTC');
+ const ct=extra.cftc,cr=ct?.current,reportDate=Date.parse(cr?.reportDate);
+ if(fresh(ct,8)&&ct.mode==='CFTC_POSITIONING_ONLY'&&ct.contractCode==='133741'&&Number.isFinite(reportDate)&&reportDate<=now&&now-reportDate<15*86400000){
+  row(pos,'Varlık yöneticileri net pozisyon',fmt(cr.assetManagerNetOI_pct)+'% OI',date(cr.reportDate)+' · '+fmt(cr.assetManagerNetContracts)+' kontrat · yaklaşık 4 hafta farkı '+fmt(cr.assetManager4wChangeOI_pp)+' yp');
+  row(pos,'Kaldıraçlı fonlar net pozisyon',fmt(cr.leveragedMoneyNetOI_pct)+'% OI',fmt(cr.leveragedMoneyNetContracts)+' kontrat · yaklaşık 4 hafta farkı '+fmt(cr.leveragedMoney4wChangeOI_pp)+' yp');
+  row(pos,'CME açık pozisyon',fmt(cr.openInterestContracts)+' kontrat','Standart BTC vadeli kontratı (5 BTC); mikro kontratlar hariç.');
+ }else row(pos,'CFTC','Güncel rapor bekleniyor','Eski rapordan yön uyarısı verilmez.');
+ const cot=item(pos,'a','Kaynak: CFTC TFF Futures Only');cot.href='https://publicreporting.cftc.gov/Commitments-of-Traders/TFF-Futures-Only/gpe5-46if/about_data';cot.target='_blank';cot.rel='noopener noreferrer';
+ item(pos,'p','Net vadeli pozisyon sermaye akımı değildir; hedge, arbitraj ve kontrat vade geçişleri içerebilir. Rapor haftalık ve gecikmelidir; puana eklenmez.','pc-market-analysis-note');
  const cal=item(el,'details','');cal.open=true;item(cal,'summary','Yaklaşan makro risk takvimi');
  if(fresh(extra.calendar,7)&&extra.calendar.mode==='SCHEDULE_ONLY'){
   const dates=(extra.calendar.events||[]).filter(e=>Date.parse(e.at)>now).slice(0,6);
@@ -85,10 +94,11 @@ function bind(pane,get=()=>getFile('snapshot.json')){
   if(pending)return pending;
   if(!force&&last&&Date.now()-last<300000)return Promise.resolve();
   button.disabled=true;status.textContent='Makro araştırma özeti okunuyor…';
-  pending=Promise.resolve().then(get).then(r=>{if(!r.ok)throw Error('Kaynak yok');return r.json();}).then(async d=>{const files=[['bis','bis-context.json'],['calendar','release-calendar.json'],['vintage','vintage-study.json']];const extra=Object.fromEntries(await Promise.all(files.map(async ([key,name])=>{try{const r=await getFile(name);return [key,r.ok?await r.json():null];}catch{return [key,null];}})));render(pane,d,Date.now(),extra);last=Date.now();}).catch(()=>{render(pane,null);}).finally(()=>{button.disabled=false;pending=null;});
+  pending=Promise.resolve().then(get).then(r=>{if(!r.ok)throw Error('Kaynak yok');return r.json();}).then(async d=>{const files=[['bis','bis-context.json'],['calendar','release-calendar.json'],['vintage','vintage-study.json'],['cftc','cftc-context.json']];const extra=Object.fromEntries(await Promise.all(files.map(async ([key,name])=>{try{const r=await getFile(name);return [key,r.ok?await r.json():null];}catch{return [key,null];}})));render(pane,d,Date.now(),extra);last=Date.now();}).catch(()=>{render(pane,null);}).finally(()=>{button.disabled=false;pending=null;});
   return pending;
  }
  button.addEventListener('click',()=>load(true));return load;
 }
 const api={available,classify,render,bind};if(typeof module==='object'&&module.exports)module.exports=api;else root.PusulaMacroEarly=api;
 })(globalThis);
+

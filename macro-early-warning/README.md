@@ -58,3 +58,6 @@ Kaynaklar:
 - 2021–22: 24 pencerenin 9'unda yönlü uyarı; 6/9 (%66,7) doğru, aynı günlerde sürekli yükseliş 3/9 (%33,3).
 - 2023–26: 48 pencerenin 16'sında yönlü uyarı; 6/16 (%37,5) doğru, aynı günlerde sürekli yükseliş 9/16 (%56,2).
 - Modern dönemde risk-on sonrası ortalama BTC getirisi −%1,54, risk-off sonrası +%5,94. Dolayısıyla makro skoru tek başına yön tahmini veya bot veto filtresi yapmaya karşı somut kanıt var. Yeni özellikler önceden belirlenmiş ayrı testlerle ölçülmeli; bu dönemlere eşik uydurulmamalı.
+
+### Aşama 3: kurumsal vadeli pozisyonlar (CFTC)
+Resmî [CFTC TFF Futures Only](https://publicreporting.cftc.gov/Commitments-of-Traders/TFF-Futures-Only/gpe5-46if/about_data) açık veri API'si (CME standart BTC 133741; 5 BTC/kontrat). Varlık yöneticileri ve kaldıraçlı fon net long−short kontratları, açık pozisyona oranı ve yaklaşık dört haftalık yüzde-puan değişimi. İki temel risk: pozisyonlar hedge/arbitraj ve vade geçişi içerebilir; haftalık rapor gecikmelidir. Spot ETF akımı, gerçek nakit akımı veya yön tahmini değildir, skor dışıdır. Eski/yanlış kontrat veya bozuk veri reddedilir; günlük arşive dahil edilir. Tarihsel model testi, gerçek yayın gecikmeleri ve istisnai rapor kesintileri doğrulanmadan yapılmaz.
