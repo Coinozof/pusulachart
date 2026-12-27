@@ -34,5 +34,26 @@ async function fetchData(host,symbols,since,signal,clock=Date.now){
  }
  return {now,since,quotes,funding};
 }
-return {fetchData};
+// Native journal rows retain their own partial/add fills. Reconstruct remaining
+// quantity at each real settlement, refusing ambiguous or incomplete records.
+function nativeFunding(row,rows,now){
+ const opened=Number(row.entryAt),remaining=Number(row.qty),side=row.side==='LONG'?1:row.side==='SHORT'?-1:0;
+ if(!Number.isSafeInteger(opened)||!(remaining>0)||!side||!Array.isArray(rows))throw Error('Sanal pozisyonun fonlama geçmişi doğrulanamadı.');
+ const required=rows.filter(x=>x.fundingTime>opened&&x.fundingTime<=now);
+ if(!required.length)return 0;
+ const events=[],put=(at,kind,qty,pct)=>{if(!Number.isSafeInteger(at)||at<opened||at>now||kind==='pct'&&!(pct>0&&pct<1)||kind!=='pct'&&!(qty>0))throw Error('Kısmi işlem zamanı veya miktarı eksik; fonlama hesaplanmadı.');events.push({at,kind,qty,pct});};
+ const rev=Array.isArray(row.revFills)?row.revFills:[];
+ for(const f of rev){if(f.kind==='ADD_REV')put(f.at,'add',f.qty);else if(f.kind==='TP_REV')put(f.at,'exit',f.qty);}
+ if(!rev.some(f=>f.kind==='TP_REV')&&row.czfLiqPartialTaken){const f=row.czfLiqPartialFill;put(f?.at,'pct',null,Number(f?.pct)/100);}
+ if(row.tp1Taken&&!row.czfLiqPartialTaken){const f=row.avwap3xPartialFill;put(f?.receivedAt??f?.exchangeAt,'pct',null,.5);}
+ for(const f of (row.buyHistory||[]).slice(1)){if(!rev.some(r=>r.kind==='ADD_REV'&&r.at===f.at&&r.qty===f.qty))put(f.at,'add',f.qty);}
+ events.sort((a,b)=>b.at-a.at);
+ let total=0;
+ for(const r of required){const t=Number(r.fundingTime),rate=Number(r.fundingRate),price=Number(r.markPrice);if(!Number.isSafeInteger(t)||!Number.isFinite(rate)||!(price>0))throw Error('Fonlama kaydı doğrulanamadı.');let qty=remaining;
+  for(const f of events){if(f.at<=t)break;qty=f.kind==='pct'?qty/(1-f.pct):f.kind==='exit'?qty+f.qty:qty-f.qty;}
+  if(!Number.isFinite(qty)||qty<0)throw Error('Fonlama miktarı doğrulanamadı.');total-=side*qty*price*rate;
+ }
+ return total;
+}
+return {fetchData,nativeFunding};
 });

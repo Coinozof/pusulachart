@@ -83,4 +83,19 @@ function simulate(data,plans,start,end,user={}){const cfg={initial:1000,risk:.01
  for(const m of months.values()){const r=m/prev-1;if(r>0)good++;worst=Math.min(worst,r);prev=m;}
  return {initial:cfg.initial,final,net:final/cfg.initial-1,dd,closed:ledger.length,open:act.size,entries,wins,losses,win:ledger.length?wins/ledger.length:null,pf:negative>0?positive/negative:null,monthly:(final/cfg.initial)**(1/Math.max(months.size,1))-1,positiveMonths:good,months:months.size,worstMonth:worst,fees,funding:fund,peakRisk,peakExposure,skips,ambiguous,unknownPulse,monthlyEquity:[...months],ledger,openPositions:[...act.values()].map(p=>({...p,mark:marks.get(p.symbol)??p.entry})),pendingOrders:[...pend.values()]};
 }
-root.PusulaSeniorPortfolio={prepare,simulate,score};})(globalThis);
+// Senior's independent wallet closes only actual remaining units; realized partials retain their original cost.
+function manualMarketClose(result,{now,since,quotes,funding,config={}}){
+ if(!result||!Array.isArray(result.openPositions)||!Array.isArray(result.ledger)||!Number.isSafeInteger(now)||!Number.isSafeInteger(since)||since>now||!funding)throw Error('Doğrulanmış oturum ve fonlama gerekli.');
+ const fee=config.fee??.0005,slip=config.slip??.0002,valid=q=>q?.source==='BINANCE_USDM'&&[q.bid,q.ask,q.exchangeAt,q.receivedAt].every(Number.isFinite)&&q.bid>0&&q.ask>=q.bid&&q.exchangeAt<=q.receivedAt&&q.receivedAt<=now&&now-q.exchangeAt<=15000&&now-q.receivedAt<=10000;
+ if(result.openPositions.some(p=>!valid(quotes?.[p.symbol])||!Array.isArray(funding[p.symbol])))throw Error('Güncel market kotasyonu veya fonlama verisi eksik.');
+ const r=JSON.parse(JSON.stringify(result));
+ for(const p of r.openPositions){
+  if(![-1,1].includes(p.side)||!(p.entry>0&&p.qty>0&&Number.isFinite(p.entryFee)&&Number.isFinite(p.funding))||p.entryAt>now)throw Error('Açık pozisyon kaydı geçersiz.');
+  const q=quotes[p.symbol],ref=p.side===1?q.bid:q.ask,price=ref*(1-p.side*slip),exitFee=p.qty*price*fee,gross=p.side*p.qty*(price-p.entry);
+  let extra=0;const seen=new Set();for(const item of funding[p.symbol]){const t=Number(item.fundingTime),rate=Number(item.fundingRate),mark=Number(item.markPrice);if(!Number.isFinite(t)||!Number.isFinite(rate)||!(mark>0)||seen.has(t)||t<since||t<=p.entryAt||t>now)continue;seen.add(t);extra+=-p.side*p.qty*mark*rate;}
+  p.funding+=extra;r.funding+=extra;r.fees+=exitFee;const net=gross+(p.partialGross||0)-p.entryFee-exitFee-(p.partialFee||0)+p.funding;
+  r.ledger.push({...p,exitAt:now,exitPrice:price,net,netR:net/p.riskCash,reason:'MANUAL_MARKET',fees:p.entryFee+exitFee+(p.partialFee||0),manualMarket:{ref,exchangeAt:q.exchangeAt,receivedAt:q.receivedAt}});
+ }
+ r.openPositions=[];r.pendingOrders=[];r.open=0;r.pending=0;r.closed=r.ledger.length;r.wins=r.ledger.filter(p=>p.net>0).length;r.losses=r.ledger.filter(p=>p.net<0).length;r.win=r.closed?r.wins/r.closed:null;const positive=r.ledger.filter(x=>x.net>0).reduce((s,x)=>s+x.net,0),negative=-r.ledger.filter(x=>x.net<0).reduce((s,x)=>s+x.net,0);r.pf=negative?positive/negative:null;r.final=r.initial+r.ledger.reduce((s,x)=>s+x.net,0);r.net=r.final/r.initial-1;r.manualMarketClosedAt=now;return r;
+}
+root.PusulaSeniorPortfolio={prepare,simulate,score,manualMarketClose};})(globalThis);
