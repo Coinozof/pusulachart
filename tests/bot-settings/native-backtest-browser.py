@@ -13,6 +13,7 @@ with sync_playwright() as p:
   pg.locator(gear).click();c=pg.locator('[data-unified-bot='+kind+']');expect(c).to_be_visible()
   pg.wait_for_function(f"()=>[...document.querySelector('[data-unified-bot={kind}] [data-field=scope]').options].some(o=>o.value==='pair:BTCUSDT')")
   c.locator('[data-field=scope]').select_option('pair:BTCUSDT');c.locator('[data-field=frame]').select_option('12h');c.locator('[data-field=strategy]').select_option(mode)
+  c.locator('[data-field=leverage]').select_option('1');c.locator('[data-field=allocation]').select_option('fixed');c.locator('[data-field=amount]').fill('50');c.locator('[data-field=amount]').press('Tab');c.get_by_role('button',name='KAYDET',exact=True).click()
   c.locator('[data-field=from]').fill('2026-05-31');c.locator('[data-field=to]').fill('2026-05-31')
   c.locator('[data-field=test]').click()
   try: pg.wait_for_function(f"document.querySelector('[data-unified-bot={kind}] .pc-unified-status').textContent.includes('Mum bazlı geçmiş test')",timeout=60000)

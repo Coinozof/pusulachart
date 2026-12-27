@@ -19,11 +19,27 @@ with sync_playwright() as p:
   card.locator('[data-field=amount]').fill('50');card.locator('[data-field=amount]').press('Tab')
   card.locator('[data-field=stopPct]').select_option('2');card.locator('[data-field=target]').select_option('r:2')
   expect(card.locator('[data-field=size]')).to_have_text('100 $');expect(card.locator('[data-field=tp2Stop]')).to_be_disabled()
+  expect(card.get_by_role('button',name='BOTU BAŞLAT')).to_be_disabled()
+  card.get_by_role('button',name='KAYDET',exact=True).click()
   card.get_by_role('button',name='BOTU BAŞLAT').click();expect(card.get_by_role('button',name='BOTU DURDUR')).to_be_enabled()
   record=pg.evaluate("window.PusulaPaperRuntime.create('ict').load()")
   assert record['liveConfig']['tf']=='card:12h' and record['livePairs']==['BTCUSDT'] and record['liveConfig']['cardPolicy']['amount']==50 and record['liveConfig']['cardPolicy']['target']=='r:2',record
   card.get_by_role('button',name='BOTU DURDUR').click();expect(card.get_by_role('button',name='BOTU DURDUR')).to_be_disabled()
+  expect(card.locator('[data-field=scope]')).to_be_enabled()
+  expect(card.get_by_role('button',name='BOTU BAŞLAT')).to_be_disabled()
+  card.get_by_role('button',name='BOTU BAŞLAT').click(force=True)
+  expect(card.locator('.pc-unified-status')).to_contain_text('ÖNCE AYARLARI DÜZENLEYEREK KAYDETE BASINIZ')
+  expect(card.locator('[data-field=amount]')).to_be_enabled()
+  expect(card.locator('[data-field=cash]')).to_be_enabled()
+  expect(card.locator('[data-field=available]')).to_be_enabled()
   assert pg.evaluate("window.PusulaPaperRuntime.create('ict').load().liveConfig")==record['liveConfig']
+  card.locator('[data-field=amount]').fill('60');card.locator('[data-field=amount]').press('Tab')
+  expect(card.get_by_role('button',name='BOTU BAŞLAT')).to_be_disabled();card.get_by_role('button',name='KAYDET',exact=True).click()
+  assert pg.evaluate("window.PusulaPaperRuntime.create('ict').load().liveConfig")==record['liveConfig']
+  card.get_by_role('button',name='BOTU BAŞLAT').click();expect(card.get_by_role('button',name='BOTU DURDUR')).to_be_enabled()
+  updated=pg.evaluate("window.PusulaPaperRuntime.create('ict').load()")
+  assert updated['liveConfig']['cardPolicy']['amount']==60,updated
+  card.get_by_role('button',name='BOTU DURDUR').click();expect(card.get_by_role('button',name='BOTU DURDUR')).to_be_disabled()
   assert card.evaluate("e=>e.scrollWidth<=e.clientWidth+1")
   print('ICT native card',w,'PASS',flush=True);pg.close()
  b.close()

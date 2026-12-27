@@ -13,6 +13,7 @@ with sync_playwright() as p:
  page.wait_for_function("()=>[...document.querySelector('[data-unified-bot=ict] [data-field=scope]').options].some(o=>o.value==='pair:BTCUSDT')")
  card.locator('[data-field=scope]').select_option('pair:BTCUSDT');card.locator('[data-field=frame]').select_option('12h')
  card.locator('[data-field=strategy]').select_option('2022')
+ card.locator('[data-field=leverage]').select_option('1');card.locator('[data-field=allocation]').select_option('fixed');card.locator('[data-field=amount]').fill('50');card.locator('[data-field=amount]').press('Tab');card.get_by_role('button',name='KAYDET',exact=True).click()
  card.locator('[data-field=from]').fill('2026-05-31');card.locator('[data-field=to]').fill('2026-05-31')
  card.locator('[data-field=test]').click()
  try:
