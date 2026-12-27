@@ -774,6 +774,37 @@ def mobile_radar_open_counts(browser, devices):
     expect(phone.locator("#scAvwap3xsPerfCnt")).to_have_count(0)
     expect(phone.locator("#czfMtfRadarRow [data-radar-open-count]")).to_have_text("0", timeout=22000)
     expect(phone.locator('[data-radar-bot="BOOTSTRAP 4S"]')).to_have_count(0)
+    # The premium cards must show identical actual metrics, including legacy AVWAP tag aliases.
+    desktop.bring_to_front()
+    open_profile(desktop)
+    desktop.evaluate("""() => {
+      const t=Date.now(), make=(id,botTag,side,status,pnl)=>({id,botTag,side,status,pnl,source:'ai_sim',sym:'BTCUSDT.P',tf:'1G',entry:100,qty:1,value:100,mark:101,entryAt:t-1000,t:status==='closed'?t:null,testExchange:'bnf'});
+      workspaceTest.state.journal=[make('premium_l','AVWAP 3X','LONG','open',2),make('premium_s','AVWAP-3XG','SHORT','open',-1),make('premium_c','AVWAP-3X','LONG','closed',7)];
+      workspaceTest.saveState();
+    }""")
+    desktop.click("[data-cloud-sync=apply]")
+    expect(desktop.locator("#accountWorkspaceStatus")).to_contain_text("eşitlendi",timeout=25000)
+    def metrics(page,mobile):
+        page.goto(URL+'?botCardV3=preview',wait_until="domcontentloaded")
+        page.wait_for_function("accountWorkspace.active() && accountWorkspace.readTestJournal()?.some(r=>r.id==='premium_c')",timeout=25000)
+        page.locator('#pcMobRadarBtn' if mobile else '#workspaceRail [data-dock=scan]').click()
+        card=page.locator('[data-radar-bot="AVWAP-3X"]')
+        expect(card.locator('.pc-premium-long .pc-premium-val')).to_have_text("1",timeout=15000)
+        expect(card.locator('.pc-premium-short .pc-premium-val')).to_have_text("1")
+        vals=card.locator('.pc-premium-metrics .pc-premium-val').all_text_contents()
+        assert '7' in vals[2] and '100' in vals[3],vals
+        return vals
+    desktop_values=metrics(desktop,False)
+    phone_values=metrics(phone,True)
+    assert desktop_values==phone_values,(desktop_values,phone_values)
+    desktop.bring_to_front()
+    desktop.evaluate("""() => {
+      Object.assign(workspaceTest.state.journal.find(r=>r.id==='premium_l'),{status:'closed',t:Date.now(),pnl:-2});workspaceTest.saveState();
+    }""")
+    phone.bring_to_front()
+    expect(phone.locator('[data-radar-bot="AVWAP-3X"] .pc-premium-long .pc-premium-val')).to_have_text("0",timeout=25000)
+    expect(phone.locator('[data-radar-bot="AVWAP-3X"] .pc-premium-closed .pc-premium-val')).to_contain_text("5")
+    print("PASS signed premium two-device AVWAP alias, long/short, closed P&L, WR and automatic closure")
     phone.context.close()
     desktop.context.close()
     print("PASS two desktop and iPhone radar open-position counters, alias matching, no duplicate bot, automatic close update")
