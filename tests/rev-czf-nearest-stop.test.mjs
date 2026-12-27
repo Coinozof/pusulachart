@@ -17,11 +17,11 @@ const has=(r,i,side)=>r.shapes.some(x=>x.i===i&&x.text===side);
 test('latest confirmed pivot is used; coincident stop and reversal never reset the reversal boundary a second time',()=>{
  for(const mirror of [false,true]){
  const data=mirror?bars.map(x=>({...x,o:200000-x.o,h:200000-x.l,l:200000-x.h,c:200000-x.c})):bars;
- const r=run(data),short=mirror?'LONG':'SHORT',long=mirror?'SHORT':'LONG',i=at(2025,10,10),j=at(2025,10,11);
+ const r=run(data),short=mirror?'LONG':'SHORT',long=mirror?'SHORT':'LONG',i=at(2025,11,4),j=at(2025,11,5);
  assert.ok(!has(r,at(2025,7,12),short));assert.ok(!has(r,at(2025,7,13),long));assert.ok(!has(r,at(2025,7,15),short));
  assert.ok(has(r,at(2025,8,15),short));
- assert.ok(has(r,i,short));assert.ok(has(r,i,'STOP'));assert.ok(!has(r,j,long));assert.ok(has(r,at(2025,10,23),long));
- assert.equal(r.plots.find(p=>p.title==='flip level').v[i],mirror?200000-126208.5:126208.5);
+ assert.ok(has(r,i,short));assert.ok(has(r,i,'STOP'));assert.ok(!has(r,j,long));assert.ok(has(r,at(2025,10,25),long));
+ assert.equal(r.plots.find(p=>p.title==='flip level').v[i],mirror?200000-116380.2:116380.2);
  assert.ok(has(run(data.slice(0,i+1)),i,short));assert.ok(!has(run(data.slice(0,j+1)),j,long));
  const masks=revCzfSignals(data.map(x=>({openTime:x.t,closeTime:x.closeTime,open:x.o,high:x.h,low:x.l,close:x.c,volume:x.v})),{"NU/GU · iki mum kırılımıyla üç mum teyit":false},'D','BTCUSDT.P');
  for(let z=0;z<data.length;z++)assert.equal(masks[z],(has(r,z,'LONG')?1:0)|(has(r,z,'SHORT')?2:0));

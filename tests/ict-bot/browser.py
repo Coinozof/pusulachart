@@ -69,13 +69,13 @@ with sync_playwright() as p:
   assert not page.locator('#ictAlarm_enabled').is_checked()
   page.evaluate("""()=>{document.querySelector('#ictAlarm_enabled').checked=true;document.querySelector('#ictAlarm_sound').checked=false;document.querySelector('#ictAlarm_notification').checked=false;document.querySelector('#ictAlarmCard button[title="Alarmı kaydet"]').click();document.querySelector('#ictAlarmCard header button').click()}""")
   assert page.locator('#ictAlarm_enabled').is_checked()
-  draw="""()=>{const t=window.__fixtureT,H=3600000,env={bars:[{t:t-H,h:104,l:97},{t:t+H,h:105,l:96}],xOf:i=>30+i*50,y:p=>200-p,i0:0,i1:1,pw:100,mainH:200,bw:50,curSym:{s:'BTCUSDT.P'},curTf:{k:'2h'}};let paths=[],current=[];const ctx={save(){},restore(){},beginPath(){current=[]},rect(){},clip(){},setLineDash(){},fillRect(){},fillText(){},moveTo(x,y){current.push([x,y])},lineTo(x,y){current.push([x,y])},closePath(){},fill(){paths.push(current)},stroke(){}};window.__pcPaintIctBot(ctx,env);return paths}"""
-  out=page.evaluate(draw);assert len(out)==2 and out[0][0]==[30,108] and out[1][0]==[49,98.75],out
+  draw="""()=>{const t=window.__fixtureT,H=3600000,env={bars:[{t:t-H,h:104,l:97},{t:t+H,h:105,l:96}],xOf:i=>30+i*50,y:p=>200-p,i0:0,i1:1,pw:100,mainH:200,bw:50,curSym:{s:'BTCUSDT.P'},curTf:{k:'2h'}};let paths=[],current=[];const ctx={save(){},restore(){},beginPath(){current=[]},rect(){},clip(){},setLineDash(){},fillRect(){},fillText(){},moveTo(x,y){current.push([x,y])},lineTo(x,y){current.push([x,y])},closePath(){},fill(){paths.push({points:current,color:this.fillStyle})},stroke(){}};window.__pcPaintIctBot(ctx,env);return paths}"""
+  out=page.evaluate(draw);assert out==[{'points':[[49,98.75],[57,94.75],[57,102.75]],'color':'#ff7900'}],out
   page.evaluate("document.querySelector('#ictEye').click()");assert page.evaluate(draw)==[]
   page.evaluate("document.querySelector('#ictEye').click()")
   page.evaluate("""()=>{const m=document.querySelector('#ictMode');m.value='auto';m.dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('#ictBacktest').click()}""")
   page.wait_for_function('document.querySelector("#ictTradesBody").textContent.includes("99,75")',timeout=30000)
-  out=page.evaluate(draw);assert len(out)==2 and out[0][0]==[30,91] and out[1][0]==[49,100.25],out
+  out=page.evaluate(draw);assert out==[{'points':[[49,100.25],[57,96.25],[57,104.25]],'color':'#ff7900'}],out
   page.evaluate("()=>document.querySelector('#ictStart').click()")
   page.wait_for_function("document.querySelector('#ictStart').disabled && !document.querySelector('#ictStop').disabled")
   page.evaluate("()=>document.querySelector('#ictChartRemove').click()")

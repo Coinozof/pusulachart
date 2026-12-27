@@ -47,3 +47,10 @@ test('REV card documents four LONG and four SHORT rules and separate execution c
  for(const side of ['LONG','SHORT'])for(let i=1;i<=4;i++)assert.ok(panel.includes(side+' GİRİŞ '+i+' ·'));
  assert.ok(panel.includes('sonraki toplam 6 mum'));
 });
+
+test('compact entry has one orange left-facing price triangle, actual capital adjacent and no prefix',()=>{
+ const {drawEntry}=ctx.window.PusulaBotEntryLabel,env={bars:[{t:0,h:120,l:80}],xOf:()=>50,y:v=>200-v,pw:200,mainH:200,bw:20};const labels=[],paths=[];let points=[];const g={save(){},restore(){},beginPath(){points=[]},moveTo(x,y){points.push([x,y])},lineTo(x,y){points.push([x,y])},closePath(){},fill(){paths.push({points,color:this.fillStyle})},measureText(){return {width:40}},fillText(text,x,y){labels.push({text,y,color:this.fillStyle})}};
+ drawEntry(g,env,0,1,{amount:1000,kind:'cash'},95,{pct:25,net:85},new Map());assert.deepEqual(labels.map(x=>x.text),['LONG','(1.000$)','────','(%25)','(+85$)']);assert.equal(labels.at(-1).color,'#16a34a');assert.equal(paths.length,1);assert.equal(paths[0].color,'#ff7900');assert.equal(paths[0].points[0][1],105);assert.ok(labels.every((x,i)=>i===0||x.y-labels[i-1].y===12));
+ labels.length=0;drawEntry(g,env,0,-1,{amount:500,kind:'cash'},101,{pct:100,net:-50},new Map());assert.deepEqual(labels.map(x=>x.text),['SHORT','(500$)','────','(%100)','(-50$)']);assert.equal(labels.at(-1).color,'#dc2626');assert.equal(paths.at(-1).color,'#ff7900');
+});
+test('reversal pairing uses only the final same-candle exit and correct direction; prior TP not merged',()=>{const {pair}=ctx.window.PusulaBotEntryLabel;const final={t:2000,price:100,pct:25,net:10,kind:'REV_EXIT'},partial={t:1000,pct:75,net:20,kind:'TP1'},short={side:-1,t:0,sym:'BTCUSDT',bt:true,closes:[partial,final]},long={side:1,t:1999,sym:'BTCUSDT',bt:true,closes:[]};const r=pair([short,long],t=>Math.floor(t/1000),p=>p.t,()=>1);assert.equal(r.pairs.get(long),final);assert.ok(!r.used.has(partial));assert.equal(r.used.size,1);});
