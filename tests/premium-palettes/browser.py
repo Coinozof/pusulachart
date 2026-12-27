@@ -12,8 +12,9 @@ with sync_playwright() as p:
   page.get_by_role('button',name='Tam Şeffaf',exact=True).click()
   assert page.locator('#csScroller').evaluate('(e)=>e.scrollWidth<=e.clientWidth+1')
   group=page.locator('.premium-palette-group');expect(group).to_be_visible()
-  expect(group.locator('.premium-palette-card')).to_have_count(10)
-  for ident,color in [('midnight-blue','#111522'),('rosewood','#1d1015'),('sage-sand','#17251f'),('mocha-earth','#211b1a')]:
+  expect(group.locator('.premium-palette-card')).to_have_count(16)
+  assert group.locator('.premium-palette-grid').evaluate('(e)=>e.getBoundingClientRect().height<=318'), 'Palette section must fit the old area'
+  for ident,color in [('teal-mint-luxury','#0b3d3b'),('modern-neutral-luxury','#111827'),('nordic-blue-luxury','#0f172a'),('crimson-rose-luxury','#7f1d1d'),('royal-violet-luxury','#4c1d95'),('blush-pink-luxury','#9d174d'),('midnight-blue','#111522'),('rosewood','#1d1015'),('sage-sand','#17251f'),('mocha-earth','#211b1a')]:
    card=group.locator('[data-theme-pick="palette-'+ident+'"]');expect(card.locator('.premium-palette-strip i')).to_have_count(6);card.click()
    expect(page.locator('html')).to_have_attribute('data-theme','palette-'+ident)
    assert page.locator('html').evaluate("e=>getComputedStyle(e).getPropertyValue('--chart').trim().toLowerCase()")==color
@@ -24,7 +25,7 @@ with sync_playwright() as p:
   assert page.locator('[data-studio-color=outer]').input_value()!='#382a28'
   field=page.locator('[data-studio-color=button]');field.click()
   expect(page.locator('.premium-color-picker')).to_be_visible()
-  expect(page.locator('.premium-color-picker .color-choice')).to_have_count(60)
+  expect(page.locator('.premium-color-picker .color-choice')).to_have_count(96)
   page.get_by_role('button',name='Midnight Blue #536684',exact=True).click()
   expect(field).to_have_value('#536684')
   # Choosing a swatch must close the picker, even within a mobile color label.
@@ -68,6 +69,6 @@ with sync_playwright() as p:
   page.locator('#chartSetDone').click()
   page.reload()
   assert page.locator('html').evaluate("e=>getComputedStyle(e).getPropertyValue('--chart').trim().toLowerCase()")=='#111522'
-  print('PASS 10 theme presets and 60 designer swatches',w,flush=True)
+  print('PASS 16 theme presets and 96 designer swatches',w,flush=True)
   page.close()
  b.close()

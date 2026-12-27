@@ -2475,11 +2475,12 @@ input.settings-color-swatch[type=color]:focus-visible,
 }
 #settingsColorPalette .color-custom:hover{background:var(--hover)}
 
-.premium-palette-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
-.premium-palette-card{min-width:0;display:flex;align-items:center;flex-direction:column;gap:5px;padding:8px 6px;min-height:58px}
+.premium-palette-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+@media(max-width:400px){.premium-palette-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.premium-palette-card{min-width:0;display:flex;align-items:center;flex-direction:column;justify-content:center;gap:3px;padding:3px 2px;min-height:44px}
 .studio-custom-name{display:flex;flex:1 1 100%;align-items:center;gap:7px;min-width:0;color:var(--muted);font-size:11px}.studio-custom-name input{flex:1;min-width:0;max-width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--fg)}
-.premium-palette-card b{font-size:11px;line-height:1.15;white-space:normal;text-align:center}
-.premium-palette-strip{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));width:100%;height:22px;overflow:hidden;border-radius:6px;border:1px solid var(--line)}
+.premium-palette-card b{font-size:9px;line-height:1.1;white-space:normal;text-align:center}
+.premium-palette-strip{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));width:100%;height:12px;overflow:hidden;border-radius:4px;border:1px solid var(--line)}
 .premium-palette-strip i{background:var(--palette-color);min-width:0}
 #settingsColorPalette .premium-color-picker[hidden]{display:none!important}
 #settingsColorPalette .premium-color-picker{border-top:1px solid var(--line);margin-top:8px;padding-top:7px}
@@ -17176,7 +17177,14 @@ const PREMIUM_COLOR_PALETTES=Object.freeze([
   {id:'slate-gray',name:'Slate Gray',original:true,colors:['#1B2026','#30363D','#4F5863','#727D89','#B1BCC7','#E5EBF0']},
   {id:'crimson-red',name:'Crimson Red',original:true,colors:['#1C090C','#3C1018','#6E1D29','#A33A44','#E08386','#FBE4E3']},
   {id:'amber-gold',name:'Amber Gold',original:true,colors:['#211709','#3B2A13','#65481D','#A17431','#E2BC73','#FAEBD0']},
-  {id:'deep-teal',name:'Deep Teal',original:true,colors:['#0C2023','#193639','#29565B','#46868A','#8CCBCD','#DDF3F1']}
+  {id:'deep-teal',name:'Deep Teal',original:true,colors:['#0C2023','#193639','#29565B','#46868A','#8CCBCD','#DDF3F1']},
+  // Exact visible reference swatches from @uiuxaadi, 9 Dec 2026.
+  {id:'teal-mint-luxury',name:'Teal Mint Luxury',colors:['#0B3D3B','#115E59','#14B8A6','#5EEAD4','#CFFAFE','#F0FDFA']},
+  {id:'modern-neutral-luxury',name:'Modern Neutral Luxury',colors:['#111827','#374151','#6B7280','#D1D5DB','#E5E7EB','#F9FAFB']},
+  {id:'nordic-blue-luxury',name:'Nordic Blue Luxury',colors:['#0F172A','#1D4ED8','#3B82F6','#93C5FD','#DBEAFE','#F8FAFF']},
+  {id:'crimson-rose-luxury',name:'Crimson Rose Luxury',colors:['#7F1D1D','#DC2626','#F87171','#FCA5A5','#FEE2E2','#FFF5F5']},
+  {id:'royal-violet-luxury',name:'Royal Violet Luxury',colors:['#4C1D95','#7C3AED','#A78BFA','#C4B5FD','#EDE9FE','#FAF5FF']},
+  {id:'blush-pink-luxury',name:'Blush Pink Luxury',surface:'#C02067',colors:['#9D174D','#DB2777','#F472B6','#FDA4AF','#FBCFE8','#FFF1F6']}
 ]);
 // Radar bot cards use the existing palette shades; two additional columns from the
 // existing color picker cover the twelve distinct bot identities without changing the theme.
@@ -21692,8 +21700,8 @@ THEMES.push(
 );
 // Presets are separate from existing themes. Semantic LONG/SHORT colors stay distinct.
 for(const t of PREMIUM_COLOR_PALETTES){
-  const [bg,surface,border,secondary,accent,text]=t.colors;
-  const muted=surface,textMuted='#'+[1,3,5].map(i=>Math.round(.58*parseInt(accent.slice(i,i+2),16)+.42*parseInt(text.slice(i,i+2),16)).toString(16).padStart(2,'0')).join('');
+  const [bg,referenceSurface,border,secondary,accent,text]=t.colors;
+  const surface=t.surface||referenceSurface,muted=surface,textMuted='#'+[1,3,5].map(i=>Math.round(.58*parseInt(accent.slice(i,i+2),16)+.42*parseInt(text.slice(i,i+2),16)).toString(16).padStart(2,'0')).join('');
   THEMES.push({id:'palette-'+t.id,name:t.name,tone:'dark',premiumPalette:t.colors,premiumOriginal:!!t.original,p:{
     bg,surface,muted,border,text,textMuted,accent,up:'#69E6AF',down:'#FF8CA3',
     warning:'#FFD893',info:accent,chart:bg,grid:'#FFFFFF14',line:'#FFFFFF26',selection:accent+'30'
@@ -22189,9 +22197,10 @@ function premiumAutoPalette(hex) {
   const nearest=PREMIUM_COLOR_PALETTES.map(p=>({p,dist:Math.min(...p.colors.map(distance))})).sort((a,b)=>a.dist-b.dist)[0].p.colors;
   const light=_lum(inner)>.30,[dark,midDark,bridge,mid,soft,pale]=nearest;
   const outer=light?_mix(inner,pale,.45):_mix(inner,midDark,.62);
-  const button=light?_mix(outer,soft,.48):_mix(outer,bridge,.50);
-  const chooseText=(preferred,backgrounds)=>[preferred,light?dark:pale,'#111217','#ffffff'].find(c=>backgrounds.every(b=>_contrastRatio(c,b)>=4.5))||(_lum(outer)>.3?'#111217':'#ffffff');
-  const text=chooseText(light?dark:pale,[outer,button]);
+  let button=light?_mix(outer,soft,.48):_mix(outer,bridge,.50);
+  const chooseText=(preferred,backgrounds)=>[preferred,light?dark:pale,'#111217','#000000','#ffffff'].find(c=>backgrounds.every(b=>_contrastRatio(c,b)>=4.5));
+  let text=chooseText(light?dark:pale,[outer,button]);
+  if(!text){text=chooseText(light?dark:pale,[outer]);for(let k=.1;k<=1.01&&_contrastRatio(text,button)<4.5;k+=.1)button=_mix(button,outer,Math.min(k,1));}
   const ensure=(color,bg,ratio=3)=>_contrastRatio(color,bg)>=ratio?color:(_contrastRatio('#111217',bg)>_contrastRatio('#ffffff',bg)?'#111217':'#ffffff');
   const highlight=ensure(light?midDark:soft,button),activeBg=ensure(light?bridge:soft,outer);
   const candle=(base,alt)=>_contrastRatio(inner,base)>=3?base:alt;
