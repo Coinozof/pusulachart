@@ -14,13 +14,14 @@ with sync_playwright() as p:
  const pos={side:1,entry:100,qty:2,remaining:1,entryTime:now-1800000,signal:now-1900000,fee:.1,fund:.2,commission:.15,partialGross:2,partialFee:.05,model:'2022',hours:1,stop:90,target:120};
  const snap={sym:'BTCUSDT',tf:'1h',cfg:{notional:100},ledger:[],open:pos,pending:null,net:0,zones:[],events:[]};
  sessionStorage.setItem('pc-paper-runtime-v1:ict',JSON.stringify({version:1,value:{startLive:start,livePairs:['BTCUSDT'],lastGoodEnd:edge,lastObservedBoundary:edge,observedLanes:{},liveConfig:{portfolioMode:'fixed',gridV2:false,tf:'1h',model:'2022',baseMs:3600000,fee:.0005,slip:.0002,notional:100},snapshots:[['BTCUSDT',snap]],portfolio:null}}));
+ localStorage.setItem('pusula_terminal_v5',JSON.stringify({journal:[{id:'native-avwap-fixture',source:'ai_sim',botTag:'AVWAP-3X',sym:'BTCUSDT.P',status:'open',side:'LONG',entry:100,qty:1,value:100,entryAt:Date.now()-1800000,pnl:0,testExchange:'bnf',avwapFeeFrac:.001},{id:'native-czf-fixture',source:'ai_sim',botTag:'CZF MTF',sym:'BTCUSDT.P',status:'open',side:'SHORT',entry:120,qty:1,value:120,entryAt:Date.now()-1800000,pnl:0,testExchange:'bnf',avwapFeeFrac:.001}]}));
  })()""")
  errors=[];pg.on('pageerror',lambda e: errors.append(str(e)))
  pg.goto(URL+'?botCardV3=preview')
  try:pg.wait_for_function("document.querySelectorAll('#scBotRows .pc-premium-card').length>=12")
  except Exception:
   print('Mount errors',errors,'mounted',pg.locator('[data-unified-bot]').evaluate_all('els=>els.map(e=>e.dataset.unifiedBot)'),flush=True);raise
- pg.evaluate("""()=>{const old=window.__pcIctHost;window.__marketFail=false;window.__pcIctHost=()=>({...old(),request:async(route,q)=>{if(route==='/fundingRate')return [];if(route==='/ticker/bookTicker')return window.__marketFail?[]:[{symbol:'BTCUSDT',bidPrice:'110',askPrice:'111',time:Date.now()-100}];throw Error('Only market test routes allowed');}});state.journal.push({id:'native-avwap-fixture',source:'ai_sim',botTag:'AVWAP-3X',sym:'BTCUSDT.P',status:'open',side:'LONG',entry:100,qty:1,value:100,entryAt:Date.now()-1800000,pnl:0,testExchange:'bnf',avwapFeeFrac:.001},{id:'native-czf-fixture',source:'ai_sim',botTag:'CZF MTF',sym:'BTCUSDT.P',status:'open',side:'SHORT',entry:120,qty:1,value:120,entryAt:Date.now()-1800000,pnl:0,testExchange:'bnf',avwapFeeFrac:.001});saveState();}""")
+ pg.evaluate("""()=>{const old=window.__pcIctHost;window.__marketFail=false;window.__pcIctHost=()=>({...old(),request:async(route,q)=>{if(route==='/fundingRate')return [];if(route==='/ticker/bookTicker')return window.__marketFail?[]:[{symbol:'BTCUSDT',bidPrice:'110',askPrice:'111',time:Date.now()-100}];throw Error('Only market test routes allowed');}});}""")
  pg.locator('#workspaceRail [data-dock=scan]').click()
  decision={'accept':True}
  def handle_dialog(d):
@@ -52,7 +53,7 @@ with sync_playwright() as p:
  for tag,fixture in [('AVWAP-3X','native-avwap-fixture'),('CZF MTF','native-czf-fixture')]:
   btn=pg.locator('[data-radar-bot="'+tag+'"] [data-summary-action=market-close]');expect(btn).to_be_visible()
   btn.click();expect(btn).to_be_enabled(timeout=10000)
-  row=pg.evaluate("id=>state.journal.find(r=>r.id===id)",fixture)
+  row=pg.evaluate("id=>window.__pcRadarSummaryRows().find(r=>r.id===id)",fixture)
   assert row['status']=='closed' and row['manualMarket'] and row['exit']==(110 if tag=='AVWAP-3X' else 111),row
   print(tag,'native own market close PASS',flush=True)
  pg.close();browser.close()
