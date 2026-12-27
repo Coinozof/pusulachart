@@ -213,7 +213,9 @@ function paint(ctx,e,r,spotReference=false,forward=false,shared=false){
  if(forward&&window.PusulaSetupView){const v=window.PusulaSetupView,now=Date.now(),source=shared?'candidate':'pending';
  const working=(r.pendings||(r.pending?[r.pending]:[])).map(p=>({...p,symbol:r.sym,tf:p.hours??r.tf,scenario:[p.model,p.zoneKind].filter(Boolean).join(' / ')}));
  const arr=v.select([[source,working]],r.sym,chartMs,now,'ict');v.draw(ctx,e,arr,name,idx);}
+ const exitStack=new Map();
  for(const p of [...r.ledger,...(r.opens||(r.open?[r.open]:[]))]){
+  const marker=window.PusulaBotEntryLabel;marker?.drawCloses(ctx,e,marker.closes(p,p.entry,p.side),idx,p.side,0,exitStack);
   if(!valid(p.entryTime))continue;const i=idx(p.entryTime);if(i<i0||i>i1)continue;
   const x=xOf(i),yy=y(p.entry),candle=bars[i],high=y(candle.h),low=y(candle.l);if(![x,yy,high,low].every(Number.isFinite))continue;
   const pad=5,sz=5,up=p.side===1;ctx.fillStyle=color(p.side);

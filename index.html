@@ -55259,9 +55259,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // 7. Trades (Entry / Exit Markers + Ultra-Transparent Active Position Zones)
     if (state.cfg.drawTrades && snap.positions.length) {
+      const exitStack=new Map();
       for (const p of snap.positions) {
         const isLong = p.direction === 'LONG';
         const col = isLong ? '#22c55e' : '#ef4444';
+        const marker=window.PusulaBotEntryLabel;marker?.drawCloses(ctx,env,marker.closes(p,p.entry,isLong?1:-1),idx,isLong?1:-1,0,exitStack);
 
         if (p.entryIdx >= i0 - 2 && p.entryIdx <= i1 + 2 && bars[p.entryIdx]) {
           const ex = xOf(p.entryIdx);
@@ -56247,7 +56249,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="bot-settings-adapters.js?v=market-close2-sync"></script>
 <script>window.__pcUnifiedSettingsEnabled=new URLSearchParams(location.search).get('botCardV3')==='preview'||(!['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).get('botCardV3')!=='legacy');</script>
 <script src="bot-scope.js?v=202612261608"></script>
-<script src="ict-panel.js?v=entry-amount1"></script>
+<script src="ict-panel.js?v=entry-exit2"></script>
 <script src="hybrid-bot/panel.js?v=market-close1"></script>
 <script src="sniper-panel.js?v=market-close1"></script>
 <script src="star-panel.js?v=market-close1"></script>
@@ -56265,9 +56267,9 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="market-pulse/financial-review.js?v=202612261210"></script>
 <script src="bot-setup-view.js?v=202612261359"></script>
 <script src="bot-card-rules.js?v=card4"></script>
-<script src="bot-chart-tools.js?v=entry-amount1"></script>
+<script src="bot-chart-tools.js?v=entry-exit2"></script>
 <script src="paper-market-close-data.js?v=market-close2"></script>
-<script type="module" src="rev-czf-bot-panel.mjs?v=entry-amount1"></script>
+<script type="module" src="rev-czf-bot-panel.mjs?v=entry-exit2"></script>
 <script src="alfa-pa-v2/paper-session.js?v=market-close1" defer></script>
 <script src="alfa-pa-v2/research.js?v=20261225pa2" defer></script>
 <script src="alfa-pa-v2/panel.js?v=market-close1" defer></script>

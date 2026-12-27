@@ -95,7 +95,7 @@ function sameFrame(p,ms){const x=tfMs(p.signalTf??p.tf??p.hours??(p.mode==='swin
 const entryMoney=(p,price)=>{
  const positive=v=>v!=null&&v!==''&&Number.isFinite(Number(v))&&Number(v)>0;
  for(const v of [p.initialMargin,p.entryMargin,p.margin,p.avwapMargin,p.avwap3xMargin])if(positive(v))return {amount:Number(v),kind:'cash'};
- const originalQty=[p.initialQty,p.cardInitialQty].find(positive),q=p.qty,value=[p.initialNotional,p.notional,p.value].find(positive);
+ const originalQty=[p.initialQty,p.cardInitialQty,p.fills?.find(f=>String(f.kind).toUpperCase()==='ENTRY')?.qty,p.fills?.find(f=>String(f.kind).toUpperCase()==='ENTRY')?.q,p.partialAt!=null&&p.partialDone&&positive(p.qty)?Number(p.qty)*2:null].find(positive),q=p.qty,value=[p.initialNotional,p.notional,p.value].find(positive);
  const gross=positive(originalQty)&&positive(price)?Number(originalQty)*Number(price):positive(value)?Number(value):positive(q)&&positive(price)?Number(q)*Number(price):null;
  if(!positive(gross))return null;
  const lev=[p.leverage,p.x,p.avwapLeverage,p.avwap3xLeverage,p.cardPolicy?.leverage].find(positive);
@@ -105,13 +105,82 @@ function drawEntryAmount(ctx,env,x,low,money,direction){
  if(!money||!Number.isFinite(low))return;
  const yy=low+(direction===1?24:8);
  if(yy<0||yy+11>env.mainH)return;
- const {amount,kind}=money,txt=amount.toLocaleString('tr-TR',{maximumFractionDigits:2})+' USDT'+(kind==='position'?' poz.':'');
+ const {amount,kind}=money,txt=dollar(amount)+(kind==='position'?' poz.':'');
  ctx.save();ctx.font='bold 10px sans-serif';ctx.textAlign='center';ctx.textBaseline='top';
  const w=ctx.measureText?ctx.measureText(txt).width:txt.length*5.6;
  ctx.fillText(txt,Math.min(env.pw-w/2,Math.max(w/2,x)),yy);ctx.restore();
 }
-window.PusulaBotEntryLabel={money:entryMoney,draw:drawEntryAmount};
-const trade=(p,key,bt)=>({sym:norm(p.sym||p.symbol||p.pair),t:stamp(p.entryAt??p.entryTs??p.entryTime??p.at)-(key==='rev'&&bt?1:0),entry:Number(p.entryPrice??p.entry??p.price),money:entryMoney(p,Number(p.entryPrice??p.entry??p.price)),side:p.side===1||String(p.side).toUpperCase()==='LONG'?1:p.side===-1||String(p.side).toUpperCase()==='SHORT'?-1:0,exit:stamp(p.exitAt??p.exitTs??p.exitTime??p.t),stop:Number(p.stop??p.sl),target:Number(p.target??p.tp??p.tp2),tp1:Number(p.tp1),tf:(key==='czf'&&p.tf==='1d'?'1m':p.signalTf??p.tf??p.hours)??(p.mode==='swing'?4:null),key,bt});
+function dollar(value){const n=Math.trunc(Math.abs(value));return n.toLocaleString('tr-TR')+'$';}
+function closeRecords(p,price,side){
+ const valid=v=>v!=null&&v!==''&&Number.isFinite(Number(v)),pos=v=>valid(v)&&Number(v)>0,num=v=>valid(v)?Number(v):null,at=v=>v==null?NaN:typeof v==='number'?v:Date.parse(v);
+ const total=[p.net,p.realizedPnl,p.realized,p.pnl].map(num).find(v=>v!==null);
+ const fs=Array.isArray(p.fills)?p.fills:[],en=fs.find(f=>String(f.kind).toUpperCase()==='ENTRY');
+ const nativeQty=pos(p.avwap3xMargin)&&pos(p.avwap3xLeverage)&&pos(price)?p.avwap3xMargin*p.avwap3xLeverage/price:null;
+ const original=[p.initialQty,p.cardInitialQty,en?.qty,en?.q,nativeQty].map(num).find(v=>v>0);
+ let qty=original??num(p.qty),out=[],used=0;
+ const finalTime=at(p.exitAt??p.exitTs??p.exitTime??(typeof p.exit==='number'&&p.entryTime!=null?p.exit:null)??(p.status==='closed'?p.t:null));
+ const finalPrice=num(p.exitPrice??(String(p.status).toLowerCase()==='closed'?p.exit:null));
+ const closed=Number.isFinite(finalTime)&&pos(finalPrice);
+ const entryFee=num(en?.fee??p.entryFee??p.fee);
+ const push=(t,px,units,pct,net,kind)=>{
+   if(!Number.isFinite(t)||!pos(px))return;
+   if(!valid(pct)&&pos(units)&&pos(qty))pct=100*units/qty;
+   out.push({t,price:Number(px),pct:valid(pct)&&pct>0&&pct<=100.001?Number(pct):null,net:valid(net)?Number(net):null,kind:String(kind||'S')});
+   if(pos(units))used+=Number(units);
+ };
+ const actual=fs.filter(f=>String(f.kind).toUpperCase()!=='ENTRY'&&pos(f.price)&&Number.isFinite(at(f.at??f.t)));
+ if(actual.length){
+   if(!pos(qty)&&closed)qty=actual.reduce((n,f)=>n+(num(f.qty??f.q)||0),0);
+   for(const f of actual){const units=num(f.qty??f.q),fee=num(f.fee),recorded=num(f.net);
+     const net=recorded!==null?recorded:pos(units)&&fee!==null&&entryFee!==null&&pos(qty)&&pos(price)&&side?side*units*(Number(f.price)-price)-fee-entryFee*units/qty:null;
+     push(at(f.at??f.t),f.price,units,null,net,f.kind);
+   }
+ }else{
+   const native=p.czfLiqPartialFill??p.avwap3xPartialFill,partTime=at(native?.at??native?.exchangeAt??p.partialAt??p.partialExit??p.tp1Ts??p.tp1At),partPrice=num(native?.price??p.partialPrice);
+   const partialNet=num(p.realizedPartialPnl??p.tp1Pnl);
+   const stages=Array.isArray(p.stageFills)?p.stageFills:[];
+   const pct=num(native?.pct??p.partialPct??(p.avwap3xPartialFill?50:null)??(p.partialDone&&p.partialAt!=null?50:null));
+   if(!original&&pos(qty)&&pct>0&&pct<100&&(p.partialAt!=null||native))qty=qty/(1-pct/100);
+   if(stages.length&&pos(qty)&&pos(price)&&entryFee!==null&&side){
+     const rate=entryFee/(qty*price);
+     for(const f of stages){const ratio=num(f.fraction),units=ratio===null?null:ratio*qty;
+       if(pos(units)&&pos(f.price))push(at(f.t??f.at),f.price,units,ratio*100,side*units*(f.price-price)-units*f.price*rate-entryFee*ratio,'TP'+(f.stage??1));}
+   }else if(Number.isFinite(partTime)&&pos(partPrice)){
+     const ratio=pct!==null?pct/100:pos(qty)&&valid(p.remaining)?1-Number(p.remaining)/qty:null;
+     const units=ratio!==null&&pos(qty)?qty*ratio:null;
+     let net=partialNet;
+     if(net===null&&pos(units)&&entryFee!==null&&pos(price)&&side){const rate=entryFee/(qty*price);net=side*units*(partPrice-price)-units*partPrice*rate-entryFee*units/qty;}
+     if(net===null&&valid(p.partialGross)&&valid(p.partialFee))net=Number(p.partialGross)-Number(p.partialFee);
+     push(partTime,partPrice,units,ratio===null?null:ratio*100,net,'TP1');
+   }
+ }
+ // Legacy rows provide a complete realized total and exact final price/time.
+ if(closed&&!out.some(f=>f.t===finalTime&&f.price===finalPrice&&(!/^TP[1-9]$/i.test(f.kind)||out.reduce((a,x)=>a+(x.pct||0),0)>=99.999))){
+   const known=out.every(f=>valid(f.net)),pctKnown=out.every(f=>valid(f.pct));
+   const rem=pctKnown?100-out.reduce((a,x)=>a+x.pct,0):null;
+   if(rem===null||rem>1e-6)push(finalTime,finalPrice,pos(qty)?Math.max(0,qty-used):null,rem,total!==undefined&&known?total-out.reduce((a,x)=>a+x.net,0):null,p.closeReason??p.exitReason??p.reason??'S');
+ }
+ // Where the recorded final ledger is authoritative, reconcile funding and entry cost once.
+ if(closed&&out.length&&total!==undefined&&out.slice(0,-1).every(f=>valid(f.net))&&out.reduce((a,x)=>a+(x.pct||0),0)>=99.999){out.at(-1).net=total-out.slice(0,-1).reduce((a,x)=>a+x.net,0);}
+ return out;
+}
+function drawCloseRecords(ctx,e,records,find,side,delta=0,stack=new Map()){
+ for(const r of records||[]){let t=r.t-delta;if(t<e.bars[0].t||t>=e.bars.at(-1).t+(e.curTf?.ms||3600000))continue;const i=find(t);if(i<e.i0||i>e.i1||!e.bars[i])continue;
+   const x=e.xOf(i),yy=e.y(r.price),high=e.y(e.bars[i].h),low=e.y(e.bars[i].l);if(![x,yy,high,low].every(Number.isFinite))continue;
+   const color=r.net==null?'#64748b':r.net>0?'#16a34a':r.net<0?'#dc2626':'#64748b';
+   ctx.save();ctx.fillStyle=color;ctx.font='bold 10px sans-serif';ctx.textBaseline='top';ctx.textAlign='center';
+   const px=Math.min(e.pw-9,x+Math.max(3,e.bw*.38));
+   if(yy>=0&&yy<=e.mainH){ctx.beginPath();ctx.moveTo(px,yy);ctx.lineTo(px+8,yy-4);ctx.lineTo(px+8,yy+4);ctx.closePath();ctx.fill();}
+   const tp=String(r.kind).match(/TP[1-9]?/i),tag=tp?tp[0].toUpperCase():(/STOP|SL|BE_STOP/i.test(r.kind)?'SL':'S');
+   const lines=[r.pct!==null?'(%'+r.pct.toLocaleString('tr-TR',{maximumFractionDigits:2})+')':null,r.net!==null?'('+(r.net<0?'-':r.net>0?'+':'')+dollar(r.net)+')':null,tag].filter(Boolean);
+   const block=lines.length*12+7,prior=stack.get(i)||0;let y=high-20-block-prior;if(y<0)y=low+24+prior;
+   if(y+block<=e.mainH){for(let j=0;j<lines.length;j++){ctx.fillStyle=j===lines.length-2&&r.net!==null?color:'#64748b';if(j===lines.length-1)ctx.fillStyle=color;const w=ctx.measureText?ctx.measureText(lines[j]).width:lines[j].length*6;ctx.fillText(lines[j],Math.min(e.pw-w/2,Math.max(w/2,x)),y+j*12);}stack.set(i,prior+block);}
+   ctx.restore();
+ }
+}
+
+window.PusulaBotEntryLabel={money:entryMoney,draw:drawEntryAmount,closes:closeRecords,drawCloses:drawCloseRecords};
+const trade=(p,key,bt)=>({sym:norm(p.sym||p.symbol||p.pair),t:stamp(p.entryAt??p.entryTs??p.entryTime??p.at)-(key==='rev'&&bt?1:0),entry:Number(p.entryPrice??p.entry??p.price),money:entryMoney(p,Number(p.entryPrice??p.entry??p.price)),closes:closeRecords(p,Number(p.entryPrice??p.entry??p.price),p.side===1||String(p.side).toUpperCase()==='LONG'?1:-1),side:p.side===1||String(p.side).toUpperCase()==='LONG'?1:p.side===-1||String(p.side).toUpperCase()==='SHORT'?-1:0,exit:stamp(p.exitAt??p.exitTs??p.exitTime??p.t),stop:Number(p.stop??p.sl),target:Number(p.target??p.tp??p.tp2),tp1:Number(p.tp1),tf:(key==='czf'&&p.tf==='1d'?'1m':p.signalTf??p.tf??p.hours)??(p.mode==='swing'?4:null),key,bt});
 const researchResults=new Map(),researchPending=new Map(),researchWatch=new Map(),seenForward=new Map(),scanSeen=new Map();let alfaV2Rows=[];
 const V=window.PusulaSetupView,filled=new Map(),nativeStreams=new Map();
 function watchFor(k){const streams=nativeStreams.get(k);if(!streams)return researchWatch.get(k)||{};
@@ -152,14 +221,14 @@ window.__pcPaintOtherBots=(ctx,e)=>{
  const {bars,xOf,y,i0,i1,pw,mainH,bw}=e;if(!bars?.length||!e.curSym||!['bn','bnf'].includes(e.curSym.src))return;
  const sym=norm(e.curSym.s),span=Number(e.curTf?.ms)||(bars.length>1?bars.at(-1).t-bars.at(-2).t:3600000),find=t=>{let a=0,b=bars.length;while(a<b){const m=(a+b)>>1;if(bars[m].t<=t)a=m+1;else b=m}return a-1};
  const opened=q('.ict-chart-card:not([hidden]) [data-setup-list]');if(opened&&(opened.dataset.setupContext!==sym+'|'+span||Number(opened.dataset.nextExpiry)<=Date.now()))renderWatchList(opened.dataset.setupList,opened,e);
- const rows=window.__pcChartBotTrades?.()||[];
+ const rows=window.__pcChartBotTrades?.()||[],exitStack=new Map();
  ctx.save();ctx.beginPath();ctx.rect(0,0,pw,mainH);ctx.clip();ctx.font='bold 10px sans-serif';ctx.textAlign='left';ctx.textBaseline='middle';
  for(const [key,label]of [['avwap','3XG'],['czf','CZF'],['alfa-v2','ALFA'],...research.map(([k,l,short])=>[k,short])]){
   const pref=controls.get(key==='alfa-v2'?'alfa':key)?.setup;if(!pref?.attached||!pref.visible)continue;
   const list=[...rows.filter(r=>r.key===key).map(r=>trade(r,key,false)),...(results.get(key)||[]),...(researchResults.get(key)||[]),...(key==='alfa-v2'?alfaV2Rows.map(p=>trade(p,key,false)):[])];
   const active=watched(key,sym,span);
   V.draw(ctx,e,active,label+(e.curSym.src==='bn'?' USD-M':''),find);
-  for(const p of list){if(p.sym!==sym||!sameFrame(p,span)||!p.side||!Number.isFinite(p.t)||!(p.entry>0)||p.t<bars[0].t||p.t>=bars.at(-1).t+span)continue;const i=find(p.t);if(i<i0||i>i1)continue;const x=xOf(i),yy=y(p.entry),bar=bars[i],long=p.side===1,col=long?'#2563eb':'#ea580c',py=long?Math.min(mainH-10,y(bar.l)+10):Math.max(10,y(bar.h)-10);ctx.fillStyle=col;
+  for(const p of list){if(p.sym!==sym||!sameFrame(p,span)||!p.side)continue;drawCloseRecords(ctx,e,p.closes,find,p.side,p.key==='rev'&&p.bt?1:0,exitStack);if(!Number.isFinite(p.t)||!(p.entry>0)||p.t<bars[0].t||p.t>=bars.at(-1).t+span)continue;const i=find(p.t);if(i<i0||i>i1)continue;const x=xOf(i),yy=y(p.entry),bar=bars[i],long=p.side===1,col=long?'#2563eb':'#ea580c',py=long?Math.min(mainH-10,y(bar.l)+10):Math.max(10,y(bar.h)-10);ctx.fillStyle=col;
    if(!Number.isFinite(p.exit)&&!p.bt&&Number.isFinite(p.stop)){
      ctx.setLineDash?.([3,3]);for(const [level,kind,color]of [[p.entry,'GİRİŞ',col],[p.stop,'SL','#ef4444'],[p.tp1,'TP1','#16a34a'],[p.target,'TP','#16a34a']]){if(!Number.isFinite(level)||level<=0)continue;const pos=y(level);if(pos<0||pos>mainH)continue;ctx.strokeStyle=color;ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(Math.max(x,0),pos);ctx.lineTo(pw,pos);ctx.stroke?.();ctx.fillText(label+' '+kind,Math.max(0,pw-95),pos-7);}ctx.setLineDash?.([]);ctx.fillStyle=col;
    }
