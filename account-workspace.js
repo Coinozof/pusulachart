@@ -57,7 +57,7 @@ window.PusulaAccountWorkspace = (() => {
   let pending=null, history=null, status='', importNotice='', idle=()=>false, live=null, lastEdit=Date.now();
   // Reporting follows the last confirmed cloud revision on both devices, even
   // while another workspace field waits for conflict resolution or a safe reload.
-  let journalRevision=null, journalReport=null, testRows=null;
+  let journalRevision=null, journalReport=null, testRows=null, journalError='';
   let pilotResult=null,pilotComparison=null,pilotBusy=false,pilotError='',pilotLastFetch=0;
   const simSource=row=>row?.source==='ai_sim' || row?.source==='ai_sim_mobile';
   function acceptJournal(snapshot,rev,notify=true) {
@@ -428,7 +428,7 @@ window.PusulaAccountWorkspace = (() => {
     const patch=testOnlyPatch(remote,false,phone());
     if (!patch) return;
     const saved=await request('workspaceSave',{revision:head.revision,data:patch.data});
-    if (identity===current) acceptJournal(patch.data,saved.revision);
+    if (identity===current){journalError='';acceptJournal(patch.data,saved.revision);}
   }
   function runQueuedTestImport() {
     const owner=queuedTestImport; queuedTestImport=null;
@@ -464,7 +464,7 @@ window.PusulaAccountWorkspace = (() => {
       next[chartKey]=JSON.stringify(chart);
       const saved=await request('workspaceSave',{revision:head.revision,data:next});
       if (identity!==current) throw Error('Oturum değişti. Silme sonucunu tekrar eşitleyerek kontrol edin.');
-      acceptJournal(next,saved.revision);
+      journalError='';acceptJournal(next,saved.revision);
       return count;
     } finally {
       busy=false;render();runQueuedTestImport();
@@ -560,9 +560,24 @@ window.PusulaAccountWorkspace = (() => {
         return;
       }
       // Persist exactly what was sent. Edits made while saving remain dirty.
-      const saved=equalMaps(next,remote)?head:await request('workspaceSave',{revision:head.revision,data:next});
+      let saved;
+      try { saved=equalMaps(next,remote)?head:await request('workspaceSave',{revision:head.revision,data:next}); }
+      catch(error) {
+        // Journal rows must not silently wait behind an unrelated rejected profile
+        // update. Retry the independent, non-destructive journal-only patch using
+        // the same confirmed revision. A conflict never overwrites remote rows.
+        if(mode==='auto' && identity===current && hasPendingBotJournal() && (error.workspaceMessage || error.status===400 || error.status===413)){
+          const patch=testOnlyPatch(remote,false,phone());
+          if(patch){
+            const confirmed=await request('workspaceSave',{revision:head.revision,data:patch.data});
+            if(identity===current){journalError='';acceptJournal(patch.data,confirmed.revision);status='Bot işlem kayıtları buluta ulaştı. Diğer profil değişiklikleri bu cihazda korunuyor.';}
+            return;
+          }
+        }
+        throw error;
+      }
       if (identity!==current) return;
-      acceptJournal(next,saved.revision);
+      journalError='';acceptJournal(next,saved.revision);
       if (changed && !equalMaps(next,data) && mode!=='use-device') {
         // Do not reload over a new edit made while awaiting the server.
         const during=combine(next);
@@ -593,8 +608,11 @@ window.PusulaAccountWorkspace = (() => {
         history=null;
         const log=document.getElementById('accountWorkspaceHistoryError');
         if (log) log.textContent='Sürüm geçmişi alınamadı. Tekrar deneyin.';
-      } else if (identity===current) status=error.status || error.workspaceMessage
-        ? error.message : 'Eşitleme yapılamadı. Bu sekmedeki değişiklikler korunuyor; yeniden deneyin.';
+      } else if (identity===current) {
+        status=error.status || error.workspaceMessage
+          ? error.message : 'Eşitleme yapılamadı. Bu sekmedeki değişiklikler korunuyor; yeniden deneyin.';
+        if(hasPendingBotJournal()){journalError=status;window.dispatchEvent(new Event('pusula-cloud-test-journal'));}
+      }
     } finally { busy=false;importingTest=false;render();runQueuedTestImport(); }
   }
   function setIdentity(account,session,expired) {
@@ -639,7 +657,7 @@ window.PusulaAccountWorkspace = (() => {
     identity=null;queuedTestImport=null;window.dispatchEvent(new Event('pusula-paper-account-ready'));
     pending=null;
     history=null;
-    status=''; importNotice=''; journalRevision=null; journalReport=null; testRows=null;
+    status=''; importNotice=''; journalRevision=null; journalReport=null; testRows=null; journalError='';
     pilotResult=null; pilotComparison=null; pilotError='';
     try { tab().removeItem(importNoticeKey); } catch {}
     botResult=null; botAt=null; botWarning='';
@@ -1038,7 +1056,7 @@ window.PusulaAccountWorkspace = (() => {
     readPriceWatch:()=>identity && phone() ? {at:botResult?.at||null,fresh:Boolean(botResult?.fresh && !botWarning),health:botResult?.health||null} : null,
     readTestJournal:()=>identity && active()?testRows:null,
     readBaseTestJournal:()=>identity&&active()?scopedTestRows(base):null,
-    journalSyncStatus:()=>!identity?(phone()?'Bulut işlem günlüğü bağlı değil.':''):!active()?'Bulut işlem günlüğü bağlı değil.':testRows===null?'Bulut işlem kayıtları bekleniyor.':hasPendingBotJournal()?'Bu cihazın işlem kayıtları buluta eşitleniyor.':navigator.onLine===false?'Bağlantı kesildi; son eşitlenen kayıtlar gösteriliyor.':'',viewer:()=>active() && phone(),
+    journalSyncStatus:()=>!identity||!active()?'Bulut işlem günlüğü bağlı değil; bu cihazın yerel kayıtları diğer cihazlarda görünmez.':navigator.onLine===false?'Bağlantı kesildi; son eşitlenen kayıtlar gösteriliyor.':journalError&&hasPendingBotJournal()?'İşlem eşitlemesi bekliyor: '+journalError:testRows===null?'Bulut işlem kayıtları bekleniyor.':hasPendingBotJournal()?'Bu cihazın işlem kayıtları buluta eşitleniyor.':'',viewer:()=>active() && phone(),
     legacy(holder) {
       if (!holder) return;
       legacy=JSON.stringify({layouts:holder.layouts,activeLayoutId:holder.activeLayoutId,autoSync:holder.autoSync});
