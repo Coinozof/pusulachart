@@ -2,14 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {revCzfSignals} from '../cloudflare/rev-czf-generated.mjs';
+import {revCzfSignals as compiledRevCzfSignals} from '../cloudflare/rev-czf-generated.mjs';
+const revCzfSignals=(candles,inputs,tf,symbol)=>compiledRevCzfSignals(candles,{'REV · sonraki tek mum renk teyidi':false,'İzleme kırılımında ara kâr %':50,...inputs},tf,symbol);
+// Original execution mode exercises the retained raw-signal contract.
+const legacyRun=(code,bars,opts={})=>cx.PusulaPine.run(code,bars,{...opts,inputs:{'REV · sonraki tek mum renk teyidi':false,'İzleme kırılımında ara kâr %':50,...opts.inputs}});
 const cx=vm.createContext({performance,setTimeout});
 vm.runInContext(fs.readFileSync(new URL('../index.html',import.meta.url),'utf8').match(/<script id="pineEngineSource">([\s\S]*?)<\/script>/)[1],cx);
 const src=cx.PINE_CATALOG.find(x=>x.id==='p_czf_liq_next').code;
 const raw=JSON.parse(fs.readFileSync(new URL('rev-czf-btc-usdm-daily-20261225.json',import.meta.url),'utf8'));
 const bars=raw.map(([t,o,h,l,c,v])=>({t,closeTime:t+86400000,o,h,l,c,v,confirmed:true}));
 const at=(y,m,d)=>bars.findIndex(x=>x.t===Date.UTC(y,m-1,d));
-const run=(data)=>{const r=cx.PusulaPine.run(src+'\nplot(revMacdRefHigh,title="ref high")\nplot(revFlipLevel,title="flip level")',data,{tf:'D',sym:'BTCUSDT.P',compatV6:true,lastConfirmed:true,inputs:{"NU/GU · iki mum kırılımıyla üç mum teyit":false}});assert.equal(r.err,null);return r;};
+const run=(data)=>{const r=legacyRun(src+'\nplot(revMacdRefHigh,title="ref high")\nplot(revFlipLevel,title="flip level")',data,{tf:'D',sym:'BTCUSDT.P',compatV6:true,lastConfirmed:true,inputs:{"NU/GU · iki mum kırılımıyla üç mum teyit":false}});assert.equal(r.err,null);return r;};
 const has=(r,i,side)=>r.shapes.some(x=>x.i===i&&x.text===side);
 test('latest confirmed pivot is used; coincident stop and reversal never reset the reversal boundary a second time',()=>{
  for(const mirror of [false,true]){
