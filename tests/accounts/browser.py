@@ -779,6 +779,61 @@ def mobile_radar_open_counts(browser, devices):
     print("PASS two desktop and iPhone radar open-position counters, alias matching, no duplicate bot, automatic close update")
 
 
+def premium_radar_device_metrics(browser, devices):
+    # Separate signed test account: no pre-existing journal rows, not a mock summary.
+    handle,password="premium_sync_"+secrets.token_hex(5),secrets.token_urlsafe(24)
+    desktop=device(browser,1366,instrument=True)
+    desktop.on("dialog",lambda dialog:dialog.accept())
+    authenticate(desktop,handle,password,register=True)
+    expect(desktop.locator("#accountWorkspaceStatus")).to_contain_text("Önce ana bilgisayar")
+    desktop.evaluate("""() => {
+      const t=Date.now(), make=(id,botTag,side,status,pnl)=>({id,botTag,side,status,pnl,source:'ai_sim',sym:'BTCUSDT.P',tf:'1G',entry:100,qty:1,value:100,mark:101,entryAt:t-1000,t:status==='closed'?t:null,testExchange:'bnf'});
+      workspaceTest.state.journal=[make('premium_l','AVWAP 3X','LONG','open',2),make('premium_s','AVWAP-3XG','SHORT','open',-1),make('premium_c','AVWAP-3X','LONG','closed',7)];
+      workspaceTest.saveState();
+    }""")
+    with desktop.expect_navigation(wait_until="domcontentloaded"):
+        desktop.click("[data-cloud-sync=seed]")
+    desktop.wait_for_function("accountWorkspace.active() && workspaceTest.account()")
+    phone=browser.new_page(**devices["iPhone 13"],locale="tr-TR")
+    phone.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
+    phone.route_web_socket("**/*",lambda ws:None)
+    phone.goto(URL+"?hesap=giris")
+    phone.wait_for_selector("[data-account-form=login]")
+    phone.fill("[data-account-form=login] [name=handle]",handle)
+    phone.fill("#accountLoginPassword",password)
+    with phone.expect_navigation(wait_until="domcontentloaded"):
+        phone.tap("[data-account-form=login] button[type=submit]")
+    phone.wait_for_function("accountWorkspace.active() && accountWorkspace.readTestJournal()?.some(r=>r.id==='premium_c')",timeout=25000)
+    def metrics(page,mobile):
+        # Production enables premium by default; localhost preview explicitly enables
+        # the identical application feature even when account restore reloads.
+        page.add_init_script("Object.defineProperty(window,'__pcUnifiedSettingsEnabled',{get:()=>true,set:()=>{}})")
+        page.goto(URL+'?botCardV3=preview',wait_until="domcontentloaded")
+        page.wait_for_function("accountWorkspace.active() && accountWorkspace.readTestJournal()?.some(r=>r.id==='premium_c')",timeout=25000)
+        page.wait_for_function("window.PusulaBotJournalDisplay && window.PusulaPremiumBotSummary && document.querySelector('[data-radar-bot=\"AVWAP-3X\"].pc-premium-card .pc-premium-metrics')",timeout=25000)
+        card=page.locator('[data-radar-bot="AVWAP-3X"].pc-premium-card')
+        if not card.is_visible():
+            page.locator('#pcMobRadarBtn' if mobile else '#workspaceRail [data-dock=scan]').click()
+        expect(card.locator('.pc-premium-long .pc-premium-val')).to_have_text("1",timeout=15000)
+        expect(card.locator('.pc-premium-short .pc-premium-val')).to_have_text("1")
+        vals=card.locator('.pc-premium-metrics .pc-premium-val').all_text_contents()
+        assert '7' in vals[2] and '100' in vals[3],vals
+        return vals
+    desktop_values=metrics(desktop,False)
+    phone_values=metrics(phone,True)
+    assert desktop_values==phone_values,(desktop_values,phone_values)
+    desktop.bring_to_front()
+    desktop.evaluate("""() => {
+      Object.assign(workspaceTest.state.journal.find(r=>r.id==='premium_l'),{status:'closed',t:Date.now(),pnl:-2});workspaceTest.saveState();
+    }""")
+    phone.bring_to_front()
+    expect(phone.locator('[data-radar-bot="AVWAP-3X"] .pc-premium-long .pc-premium-val')).to_have_text("0",timeout=35000)
+    expect(phone.locator('[data-radar-bot="AVWAP-3X"] .pc-premium-closed .pc-premium-val')).to_contain_text("5")
+    print("PASS signed premium two-device AVWAP alias, long/short, closed P&L, WR and automatic closure")
+    phone.context.close()
+    desktop.context.close()
+
+
 def market_connection_recovers(browser, devices):
     from urllib.parse import urlsplit, parse_qs
     from time import time
@@ -3940,6 +3995,7 @@ def run(browser, devices):
     cloud_exit_pilot(browser, devices)
     avwap_price_watch(browser, devices)
     mobile_radar_open_counts(browser, devices)
+    premium_radar_device_metrics(browser, devices)
     shared_journal_daily_profit(browser, devices)
     journal_filtered_clear(browser, devices)
     compact_avwap_controls(browser)

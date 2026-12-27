@@ -70,7 +70,7 @@ window.PusulaAccountWorkspace = (() => {
       try { new Intl.DateTimeFormat('tr-TR',{timeZone:chart.set.tz}); timezone=chart.set.tz; } catch {}
     }
     journalReport={rows,timezone};
-    testRows=phone()?rows.filter(simSource):null;
+    testRows=rows.filter(simSource);
     journalRevision=rev;
     if (notify) window.dispatchEvent(new Event('pusula-cloud-test-journal'));
   }
@@ -230,7 +230,7 @@ window.PusulaAccountWorkspace = (() => {
     timer=setTimeout(()=>{
       timer=0;queuedAt=0;
       try { saveTab(); } catch { status='Bu sekmede yeterli depolama alanı yok. Eşitlemeden kapatmayın.'; render(); }
-      if (!document.hidden) sync();
+      if (!document.hidden || hasPendingBotJournal()) sync();
     },delay);
   }
   function persistOnSuspend(){
@@ -253,6 +253,8 @@ window.PusulaAccountWorkspace = (() => {
     return clean(values);
   }
   const journalOf=chart=>Array.isArray(chart.journal)?chart.journal:[];
+  const scopedTestRows=snapshot=>{try{return journalOf(JSON.parse(snapshot?.[chartKey]||'{}')).filter(isTestRow);}catch{return [];}};
+  const hasPendingBotJournal=()=>active()&&!eq(scopedTestRows(base),scopedTestRows(data));
   const isTestRow=row=>object(row) && simSource(row) && typeof row.id==='string' &&
     row.id && typeof row.sym==='string' && row.sym && ['open','closed'].includes(row.status);
   // An open row can already exist in the cloud after a partial save without
@@ -285,7 +287,7 @@ window.PusulaAccountWorkspace = (() => {
       count++;
     };
     for (const row of journalOf(JSON.parse(data[chartKey]||'{}')).filter(isTestRow)) {
-      if(researchOnly&&!(row.researchPaper===true&&row.source==='ai_sim_mobile'&&row.mobileOwner===native().getItem('pusula.research-paper.device.v1')))continue;
+      if(researchOnly&&!window.PusulaBotJournalDisplay?.ownedMobile(row,native().getItem('pusula.research-paper.device.v1'),native().getItem('pusula.avwap3xg.mobile-owner.v1')))continue;
       const original=before.get(row.id);
       const index=positions.get(row.id);
       if (index===undefined && !original) add(row);
@@ -546,7 +548,7 @@ window.PusulaAccountWorkspace = (() => {
         pending=merged?'changes':'conflict';
         status=merged?'Diğer cihazda yeni değişiklikler var. Grafiği yenileyerek uygulayın.'
           :'Aynı kayıt iki cihazda değişti. Bir sürüm seçene kadar ikisi de korunuyor.';
-        if (mode==='auto' && !document.hidden) await publishPendingTestRows(remote,head,current);
+        if (mode==='auto' && (!document.hidden || hasPendingBotJournal())) await publishPendingTestRows(remote,head,current);
         return;
       }
       if (mode==='use-cloud' && changed) { native().removeItem(draftKey(current.id)); enter(remote,head.revision,head.at); return; }
@@ -628,7 +630,7 @@ window.PusulaAccountWorkspace = (() => {
     sync(active()?'auto':'open');
     clearInterval(checker);
     checker=setInterval(()=>{
-      if (active() && !document.hidden && navigator.onLine) sync();
+      if (active() && (!document.hidden || hasPendingBotJournal()) && navigator.onLine) sync();
       if (currentPilotVisible() && !pilotComparison && pilotResult?.state==='running' && Date.now()-pilotLastFetch>=30000)
         pilotControl();
     },8000);
@@ -1034,7 +1036,9 @@ window.PusulaAccountWorkspace = (() => {
     archive,botMarkup,renderBotState,toggleBots,installBots,
     refreshBotStatus:()=>{ if (phone()) updateBotStatus(true); },
     readPriceWatch:()=>identity && phone() ? {at:botResult?.at||null,fresh:Boolean(botResult?.fresh && !botWarning),health:botResult?.health||null} : null,
-    readTestJournal:()=>identity && active() && phone()?testRows:null,viewer:()=>active() && phone(),
+    readTestJournal:()=>identity && active()?testRows:null,
+    readBaseTestJournal:()=>identity&&active()?scopedTestRows(base):null,
+    journalSyncStatus:()=>!identity?(phone()?'Bulut işlem günlüğü bağlı değil.':''):!active()?'Bulut işlem günlüğü bağlı değil.':testRows===null?'Bulut işlem kayıtları bekleniyor.':hasPendingBotJournal()?'Bu cihazın işlem kayıtları buluta eşitleniyor.':navigator.onLine===false?'Bağlantı kesildi; son eşitlenen kayıtlar gösteriliyor.':'',viewer:()=>active() && phone(),
     legacy(holder) {
       if (!holder) return;
       legacy=JSON.stringify({layouts:holder.layouts,activeLayoutId:holder.activeLayoutId,autoSync:holder.autoSync});

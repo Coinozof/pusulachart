@@ -30,6 +30,7 @@ const css=`
 .pc-unified-field input[type=number]{appearance:textfield}
 .pc-unified-output{display:flex!important;align-items:center;justify-content:center;font-variant-numeric:tabular-nums;background:color-mix(in srgb,var(--panel,#f3f6f4) 65%,var(--line,#b7c4bc))}
 .pc-unified-status{width:100%;max-width:100%;height:38px;display:flex;align-items:center;overflow:hidden;border:1px solid var(--line,#b7c4bc);border-radius:7px;padding:3px 6px;margin-bottom:3px}
+ .pc-unified-sync-note{display:block;font-size:10px;color:var(--muted,#607369);margin:0 0 2px;line-height:1.2}.pc-unified-sync-note[hidden]{display:none!important}
 .pc-unified-status span{font-size:11px;line-height:14px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
 .pc-unified-test{border:1px solid var(--line,#b7c4bc);border-radius:8px;padding:2px;margin:3px 0}.pc-unified-test .pc-unified-grid{margin:0}
 .pc-unified-actions button{height:32px;min-width:0;max-width:100%;font-size:clamp(8px,1.4vw,11px);padding:2px;border-radius:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -101,7 +102,7 @@ function sourceCopy(view){const card=view.closest('.radar-bot');if(!card)return 
 function mount(host,adapter){
  if(!host||!adapter?.key||typeof adapter.current!=='function')throw Error('Bot adaptörü eksik.');
  installStyle();const root=E('section','pc-unified-settings');root.dataset.unifiedBot=adapter.key;
- const controls=new Map(),out=E('div','pc-unified-status'),status=E('span');out.setAttribute('role','status');out.append(status);root.append(out);
+ const controls=new Map(),out=E('div','pc-unified-status'),status=E('span');out.setAttribute('role','status');out.append(status);root.append(out);const syncNote=E('small','pc-unified-sync-note');syncNote.hidden=true;syncNote.setAttribute('role','status');root.append(syncNote);
  const buttons={},extra=E('div','pc-unified-extra');extra.hidden=true;let section='',busy=false,lastError='',testDates={from:'',to:''},refreshing=false;
  const field=(key,grid)=>{
   const l=E('label','pc-unified-field'),label=E('span','pc-unified-label',labels[key]);l.append(label);let el;
@@ -133,7 +134,7 @@ function mount(host,adapter){
    }
    const amt=controls.get('amount');amt.max=v.allocation==='percent'?'100':'';amt.min=v.allocation==='percent'?'1':'0.01';amt.placeholder=v.allocation==='percent'?'%':'USDT';
    try{estimate(v);}catch(e){computed.forEach(k=>controls.get(k).textContent='—');if(!lastError)lastError=e.message;}
-   const message=lastError||s.description||'Bot durumu bekleniyor.';const lockNote=s.locked?(s.canStop?(s.phase==='waiting'?'Bekliyor: kayıtlı çalışma isteği açık, yeni giriş yapılmıyor. · ':'Çalışıyor: ayar değiştirmek için BOTU DURDUR. · '):'Kayıtlı oturum korunuyor: yeni ayarlar için özet panelinden oturumu arşivle. · ') : '';status.textContent=lockNote+message;out.title=lockNote+message;out.dataset.saveWarning=String(lastError==='ÖNCE AYARLARI DÜZENLEYEREK KAYDETE BASINIZ');
+   const syncMsg=window.__pcBotJournalSyncStatus?.()||'';syncNote.hidden=!syncMsg;syncNote.textContent=syncMsg;const message=lastError||s.description||'Bot durumu bekleniyor.';const lockNote=s.locked?(s.canStop?(s.phase==='waiting'?'Bekliyor: kayıtlı çalışma isteği açık, yeni giriş yapılmıyor. · ':'Çalışıyor: ayar değiştirmek için BOTU DURDUR. · '):'Kayıtlı oturum korunuyor: yeni ayarlar için özet panelinden oturumu arşivle. · ') : '';status.textContent=lockNote+message;out.title=lockNote+message;out.dataset.saveWarning=String(lastError==='ÖNCE AYARLARI DÜZENLEYEREK KAYDETE BASINIZ');
    buttons.save.disabled=busy||s.canSave===false||s.locked;buttons.save.hidden=typeof adapter.save!=='function';if(buttons.save.hidden)primary.style.gridTemplateColumns='repeat(2,minmax(0,1fr))';resume.hidden=!s.canResumeOld;resume.disabled=busy;buttons.start.disabled=busy||(!s.canStart&&!s.needsSave);buttons.start.setAttribute('aria-disabled',String(busy||!s.canStart));buttons.start.dataset.awaitSave=String(!!s.needsSave);buttons.stop.disabled=busy||!s.canStop;buttons.alarm.disabled=!s.canAlarm;buttons.excel.disabled=!s.canDownloadTest;buttons.test.disabled=(busy&&!(adapter.supportsTestCancel&&s.testRunning))||(!s.testRunning&&!s.canBacktest);buttons.test.textContent=s.testRunning?'Durdur':'Test';
    for(const key of ['rules','info','history'])buttons[key].setAttribute('aria-expanded',String(section===key));
   }finally{refreshing=false;}
