@@ -10,16 +10,16 @@ with sync_playwright() as p:
  for w in (320,390,430,1366):
   pg=b.new_page(viewport={'width':w,'height':880},has_touch=w<768,is_mobile=w<768,locale='tr-TR',service_workers='block')
   pg.route('**/*',lambda r:r.continue_() if r.request.url.startswith((URL,'blob:')) else r.abort());pg.route_web_socket('**/*',lambda ws:None)
-  errors=[]
-  pg.on('pageerror',lambda error: errors.append(str(error)))
+  errors=[];pageerrors=[]
+  pg.on('pageerror',lambda error: pageerrors.append(str(error)))
   pg.on('console',lambda msg: errors.append(msg.text) if msg.type=='error' else None)
   pg.on('requestfailed',lambda req: errors.append(req.url+' '+str(req.failure)))
   pg.goto(URL+'?botCardV3=preview')
   try:
       pg.wait_for_function("document.querySelectorAll('[data-unified-bot]').length===12",timeout=20000)
   except Exception:
-      print('Browser diagnostics:',errors[-50:],flush=True)
-      print('Mount diagnostics:',pg.evaluate('''()=>({ready:document.readyState, enabled:window.__pcUnifiedSettingsEnabled, policy:!!window.PusulaBotSettingsPolicy, view:!!window.PusulaBotSettingsView, adapters:!!window.PusulaBotSettingsAdapters, host:!!window.__pcIctHost, mounted:[...document.querySelectorAll("[data-unified-bot]")].map(e=>e.dataset.unifiedBot), scripts:[...document.scripts].map(s=>s.src).filter(s=>s.includes("bot-settings")||s.includes("ict"))})'''),flush=True)
+      print('Page errors:',pageerrors,flush=True);print('Browser diagnostics:',errors[-5:],flush=True)
+      print('Mount diagnostics:',pg.evaluate('''()=>({ready:document.readyState, enabled:window.__pcUnifiedSettingsEnabled, policy:!!window.PusulaBotSettingsPolicy, view:!!window.PusulaBotSettingsView, adapters:!!window.PusulaBotSettingsAdapters, host:!!window.__pcIctHost, scope:!!window.PusulaBotScope, runtime:!!window.PusulaPaperRuntime, buttons:[...document.querySelectorAll('.radar-bot')].map(e=>[e.id,e.querySelector('[data-pc-unified-preview]')?.id]), mounted:[...document.querySelectorAll("[data-unified-bot]")].map(e=>e.dataset.unifiedBot), scripts:[...document.scripts].map(s=>s.src).filter(s=>s.includes("bot-settings")||s.includes("ict"))})'''),flush=True)
       raise
   pg.locator('#pcMobRadarBtn' if w<768 else '#workspaceRail [data-dock=scan]').click()
   for key,gear in cards.items():
