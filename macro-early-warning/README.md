@@ -53,3 +53,8 @@ Kaynaklar:
 - BLS resmî yayın takviminde işsizlik/istihdam, CPI, PPI, JOLTS ve istihdam maliyeti; New York saati UTC/TSİ'ye çevrilir. Fed takvimi kaynak bağlantısı. Konsensüs verisi doğrulanmadan haber sürprizi puanı üretilmez.
 - Spot BTC ETF günlük net akımları için doğrudan Farside erişimi 403; iShares kişisel kullanım kısıtlı ham dosyasını platforma yeniden dağıtmıyoruz. Lisanslı/izinli kaynak bağlantısı tamamlanana kadar skor dışı. BIS ham arşivleri de repoya konmaz, kaynaklı türetilmiş değerler kullanılır.
 - `refresh.py --output-dir <dizin> --archive-dir <dizin> --cache <dizin>` veri güncellemesi ve değiştirilemez tarih/hash bazlı araştırma kopyası üretir, otomatik gerçek emir veya bot ayarı değişikliği yapmaz. Yayın sonrası günlük güncelleme işleyişi ayrıca bağlanır; eski kaynaklar taze gösterilmez.
+
+### 30 günlük gerçek vintage doğrulaması (72 çakışmayan pencere)
+- 2021–22: 24 pencerenin 9'unda yönlü uyarı; 6/9 (%66,7) doğru, aynı günlerde sürekli yükseliş 3/9 (%33,3).
+- 2023–26: 48 pencerenin 16'sında yönlü uyarı; 6/16 (%37,5) doğru, aynı günlerde sürekli yükseliş 9/16 (%56,2).
+- Modern dönemde risk-on sonrası ortalama BTC getirisi −%1,54, risk-off sonrası +%5,94. Dolayısıyla makro skoru tek başına yön tahmini veya bot veto filtresi yapmaya karşı somut kanıt var. Yeni özellikler önceden belirlenmiş ayrı testlerle ölçülmeli; bu dönemlere eşik uydurulmamalı.
