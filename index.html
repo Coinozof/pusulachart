@@ -44806,14 +44806,14 @@ export default {
     const closeRows=async()=>{
       check();
       const open=rows().map(r=>structuredClone(r));if(!open.length){notice('Açık sanal işlem yok; bot durduruldu. Yeniden Kaydet gerekir.');return;}
-      const symbols=open.map(r=>PusulaAvwap3xSim.key(r.sym)),since=Math.min(...open.map(r=>Number(r.entryAt)));
+      const pairs=open.map(r=>PusulaAvwap3xSim.key(r.sym)),symbols=pairs.map(sym=>sym.replace(/\.P$/,'')),since=Math.min(...open.map(r=>Number(r.entryAt)));
       if(!Number.isSafeInteger(since))throw Error('Açık işlemlerin giriş zamanı doğrulanamadı.');
       const data=await window.PusulaPaperMarketCloseData.fetchData(window.__pcIctHost(),symbols,since,null);check();
       // Validate all original rows and funding before changing any position.
       const plans=open.map((r,i)=>{
-        const sym=symbols[i],quote={...data.quotes[sym],venue:'usd-m'},price=radarUsdMFill(sym,quote,r.side,false,data.now);
+        const sym=pairs[i],venueSymbol=symbols[i],quote={...data.quotes[venueSymbol],venue:'usd-m'},price=radarUsdMFill(sym,quote,r.side,false,data.now);
         if(!Number.isFinite(price)||price<=0)throw Error('Güncel USD-M fiyatı eksik; açık işlemler korunuyor.');
-        return {r,sym,quote,price,funding:window.PusulaPaperMarketCloseData.nativeFunding(r,data.funding[sym],data.now)};
+        return {r,sym,quote,price,funding:window.PusulaPaperMarketCloseData.nativeFunding(r,data.funding[venueSymbol],data.now)};
       });
       let closed=0;
       for(const p of plans){check();const current=rows().find(x=>x.id===p.r.id);if(!current)continue;
@@ -56267,8 +56267,8 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="bot-setup-view.js?v=202612261359"></script>
 <script src="bot-card-rules.js?v=card4"></script>
 <script src="bot-chart-tools.js?v=card7-rev"></script>
-<script src="paper-market-close-data.js?v=market-close1"></script>
-<script type="module" src="rev-czf-bot-panel.mjs?v=3"></script>
+<script src="paper-market-close-data.js?v=market-close2"></script>
+<script type="module" src="rev-czf-bot-panel.mjs?v=3-funding"></script>
 <script src="alfa-pa-v2/paper-session.js?v=market-close1" defer></script>
 <script src="alfa-pa-v2/research.js?v=20261225pa2" defer></script>
 <script src="alfa-pa-v2/panel.js?v=market-close1" defer></script>
