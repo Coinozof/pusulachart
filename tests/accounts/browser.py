@@ -776,7 +776,8 @@ def mobile_radar_open_counts(browser, devices):
     expect(phone.locator('[data-radar-bot="BOOTSTRAP 4S"]')).to_have_count(0)
     # The premium cards must show identical actual metrics, including legacy AVWAP tag aliases.
     desktop.bring_to_front()
-    open_profile(desktop)
+    if not desktop.locator('#accountWorkspaceStatus').is_visible():
+        open_profile(desktop)
     desktop.evaluate("""() => {
       const t=Date.now(), make=(id,botTag,side,status,pnl)=>({id,botTag,side,status,pnl,source:'ai_sim',sym:'BTCUSDT.P',tf:'1G',entry:100,qty:1,value:100,mark:101,entryAt:t-1000,t:status==='closed'?t:null,testExchange:'bnf'});
       workspaceTest.state.journal=[make('premium_l','AVWAP 3X','LONG','open',2),make('premium_s','AVWAP-3XG','SHORT','open',-1),make('premium_c','AVWAP-3X','LONG','closed',7)];
@@ -787,8 +788,9 @@ def mobile_radar_open_counts(browser, devices):
     def metrics(page,mobile):
         page.goto(URL+'?botCardV3=preview',wait_until="domcontentloaded")
         page.wait_for_function("accountWorkspace.active() && accountWorkspace.readTestJournal()?.some(r=>r.id==='premium_c')",timeout=25000)
-        page.locator('#pcMobRadarBtn' if mobile else '#workspaceRail [data-dock=scan]').click()
         card=page.locator('[data-radar-bot="AVWAP-3X"]')
+        if not card.is_visible():
+            page.locator('#pcMobRadarBtn' if mobile else '#workspaceRail [data-dock=scan]').click()
         expect(card.locator('.pc-premium-long .pc-premium-val')).to_have_text("1",timeout=15000)
         expect(card.locator('.pc-premium-short .pc-premium-val')).to_have_text("1")
         vals=card.locator('.pc-premium-metrics .pc-premium-val').all_text_contents()
