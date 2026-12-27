@@ -18,6 +18,7 @@ const inputFields=new Set(['amount','cash','available','from','to']);
 const css=`
 .pc-unified-settings{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;padding:6px 0;color:var(--txt,var(--text,#283a32));font:inherit;overflow:visible}
 .pc-unified-settings *{box-sizing:border-box;min-width:0}
+@media(max-width:430px){#revBotCard .pc-unified-field :is(select,input,button){overflow:hidden!important;max-inline-size:100%!important;min-inline-size:0!important;}#revBotCard .pc-unified-field input[type=date]::-webkit-datetime-edit{min-width:0;padding:0;}#revBotCard .pc-unified-tip{max-width:min(145px,45vw);}}
 .pc-unified-grid,.pc-unified-actions,.pc-unified-history-summary{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;align-items:start;width:100%;max-width:100%;min-width:0}
 .pc-unified-grid{margin:7px 0}.pc-unified-field{position:relative;display:flex!important;flex-direction:column;gap:3px;align-items:stretch;max-width:100%;min-width:0;overflow:visible;margin:0!important}
 .pc-unified-label{display:flex;align-items:end;font-size:clamp(8.5px,1.35vw,12px);font-weight:650;line-height:1.05;height:22px;white-space:nowrap;letter-spacing:-.025em;max-width:100%;overflow:hidden;text-overflow:ellipsis}

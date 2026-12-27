@@ -24,7 +24,7 @@ with sync_playwright() as p:
   pg.locator('#pcMobRadarBtn' if w<768 else '#workspaceRail [data-dock=scan]').click()
   for key,gear in cards.items():
    pg.locator(gear).click();card=pg.locator('[data-unified-bot='+key+']');expect(card).to_be_visible()
-   assert card.evaluate('e=>e.scrollWidth<=e.clientWidth+1'),(key,w,card.evaluate('e=>[e.scrollWidth,e.clientWidth]'))
+   assert card.evaluate('e=>e.scrollWidth<=e.clientWidth+1'),(key,w,card.evaluate('e=>[e.scrollWidth,e.clientWidth,[...e.querySelectorAll("*")].filter(x=>x.getBoundingClientRect().right>e.getBoundingClientRect().right+1).map(x=>[x.tagName,x.className,x.dataset.field,x.getBoundingClientRect().right]).slice(0,12)]'))
    save=card.get_by_role('button',name='KAYDET',exact=True);start=card.get_by_role('button',name='BOTU BAŞLAT');stop=card.get_by_role('button',name='BOTU DURDUR')
    expect(save).to_be_visible();expect(start).to_be_disabled();expect(card.locator('[data-field=cash]')).to_be_enabled();expect(card.locator('[data-field=available]')).to_be_enabled()
    a,bb,c=save.bounding_box(),start.bounding_box(),stop.bounding_box();assert abs(a['y']-bb['y'])<2 and abs(bb['y']-c['y'])<2 and abs(bb['width']-c['width'])<2 and bb['width']>a['width'],(key,w,a,bb,c)
