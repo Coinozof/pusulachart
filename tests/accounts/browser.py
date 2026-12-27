@@ -797,6 +797,7 @@ def premium_radar_device_metrics(browser, devices):
     phone=browser.new_page(**devices["iPhone 13"],locale="tr-TR")
     phone.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
     phone.route_web_socket("**/*",lambda ws:None)
+    phone.add_init_script("""const real=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(this===sessionStorage&&k==='pusula_account_workspace_v1'&&!String(v).startsWith('PCW1:'))throw new DOMException('fixture quota','QuotaExceededError');return real.call(this,k,v)};""")
     phone.goto(URL+"?hesap=giris")
     phone.wait_for_selector("[data-account-form=login]")
     phone.fill("[data-account-form=login] [name=handle]",handle)
@@ -822,6 +823,25 @@ def premium_radar_device_metrics(browser, devices):
     desktop_values=metrics(desktop,False)
     phone_values=metrics(phone,True)
     assert desktop_values==phone_values,(desktop_values,phone_values)
+    assert phone.evaluate("sessionStorage.getItem('pusula_account_workspace_v1').startsWith('PCW1:')")
+    print("PASS phone workspace opens under raw cache quota via packed snapshot")
+    # Even if all writes to the workspace cache fail, the verified phone must
+    # still show the confirmed cloud journal, with no profile or local overwrite.
+    hard=browser.new_page(**devices["iPhone 13"],locale="tr-TR")
+    hard.route("**/*",lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
+    hard.route_web_socket("**/*",lambda ws:None)
+    session=phone.evaluate("sessionStorage.getItem('pusula_account_session_v1')")
+    hard.add_init_script("sessionStorage.setItem('pusula_account_session_v1',"+json.dumps(session)+");")
+    hard.add_init_script("""const real=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(this===sessionStorage&&k==='pusula_account_workspace_v1')throw new DOMException('fixture hard quota','QuotaExceededError');return real.call(this,k,v)};Object.defineProperty(window,'__pcUnifiedSettingsEnabled',{get:()=>true,set:()=>{}});""")
+    hard.goto(URL+'?botCardV3=preview',wait_until="domcontentloaded")
+    hard.wait_for_function("!accountWorkspace.active() && accountWorkspace.readTestJournal()?.some(r=>r.id==='premium_c')",timeout=25000)
+    card=hard.locator('[data-radar-bot="AVWAP-3X"].pc-premium-card')
+    if not card.is_visible():hard.locator('#pcMobRadarBtn').click()
+    expect(card.locator('.pc-premium-long .pc-premium-val')).to_have_text("1",timeout=15000)
+    expect(card.locator('.pc-premium-short .pc-premium-val')).to_have_text("1")
+    assert hard.evaluate("accountWorkspace.journalSyncStatus().includes('okunuyor')")
+    hard.context.close()
+    print("PASS signed phone with hard storage quota shows confirmed cloud bot rows without overwrite")
     desktop.bring_to_front()
     desktop.evaluate("""() => {
       Object.assign(workspaceTest.state.journal.find(r=>r.id==='premium_l'),{status:'closed',t:Date.now(),pnl:-2});workspaceTest.saveState();

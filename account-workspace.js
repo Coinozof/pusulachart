@@ -41,9 +41,46 @@ window.PusulaAccountWorkspace = (() => {
     }
     return result;
   };
+  // The tab cache can exceed mobile Safari's quota even when the server accepts
+  // the workspace. A reversible UTF-8 dictionary format avoids duplicating
+  // textual JSON. Old raw JSON remains readable, and no other key is removed.
+  const packedPrefix='PCW1:', maxDecodedBytes=16*1024*1024, dictionaryLimit=32768;
+  function packTab(raw) {
+    const bytes=new TextEncoder().encode(raw),dict=new Map(),chunks=[];
+    if(!bytes.length)return packedPrefix;
+    let next=256,code=bytes[0],buffer=[];
+    const emit=n=>{buffer.push(n);if(buffer.length===4096){chunks.push(String.fromCharCode(...buffer));buffer=[];}};
+    for(let i=1;i<bytes.length;i++){
+      const byte=bytes[i],key=code*256+byte,found=dict.get(key);
+      if(found!==undefined){code=found;continue;}
+      emit(code);if(next<dictionaryLimit)dict.set(key,next++);code=byte;
+    }
+    emit(code);if(buffer.length)chunks.push(String.fromCharCode(...buffer));
+    return packedPrefix+chunks.join('');
+  }
+  function unpackTab(raw) {
+    if(typeof raw!=='string'||!raw.startsWith(packedPrefix))return raw;
+    const compressed=raw.slice(packedPrefix.length);if(!compressed)return '';
+    const prefix=new Uint16Array(dictionaryLimit),tail=new Uint8Array(dictionaryLimit),stack=new Uint8Array(dictionaryLimit);
+    let next=256,last=compressed.charCodeAt(0),size=0;const output=new Uint8Array(maxDecodedBytes);
+    if(last>=256)throw Error('Geçersiz sekme kaydı.');
+    output[size++]=last;
+    for(let i=1;i<compressed.length;i++){
+      const code=compressed.charCodeAt(i);if(code>next||code>=dictionaryLimit)throw Error('Geçersiz sekme kaydı.');
+      let n=code===next?last:code,len=0;
+      while(n>=256){if(n>=next||len>=stack.length)throw Error('Geçersiz sekme kaydı.');stack[len++]=tail[n];n=prefix[n];}
+      const first=n;stack[len++]=first;
+      if(size+len+(code===next?1:0)>maxDecodedBytes)throw Error('Sekme kaydı çok büyük.');
+      for(let k=len-1;k>=0;k--)output[size++]=stack[k];
+      if(code===next)output[size++]=first;
+      if(next<dictionaryLimit){prefix[next]=last;tail[next]=first;next++;}
+      last=code;
+    }
+    return new TextDecoder('utf-8',{fatal:true}).decode(output.subarray(0,size));
+  }
   let boot=null;
   try {
-    const saved=JSON.parse(tab().getItem(cacheKey));
+    const saved=JSON.parse(unpackTab(tab().getItem(cacheKey)));
     const session=JSON.parse(tab().getItem(sessionKey));
     if (saved && session && saved.handle===session.handle && /^[a-f0-9]{64}$/.test(session.token) &&
         /^[a-f0-9]{32}$/.test(saved.id) && Number.isSafeInteger(saved.revision) && saved.revision>0 && object(saved.data)) boot=saved;
@@ -57,7 +94,7 @@ window.PusulaAccountWorkspace = (() => {
   let pending=null, history=null, status='', importNotice='', idle=()=>false, live=null, lastEdit=Date.now();
   // Reporting follows the last confirmed cloud revision on both devices, even
   // while another workspace field waits for conflict resolution or a safe reload.
-  let journalRevision=null, journalReport=null, testRows=null, journalError='';
+  let journalRevision=null, journalReport=null, testRows=null, journalError='',journalOnly=false;
   let pilotResult=null,pilotComparison=null,pilotBusy=false,pilotError='',pilotLastFetch=0;
   const simSource=row=>row?.source==='ai_sim' || row?.source==='ai_sim_mobile';
   function acceptJournal(snapshot,rev,notify=true) {
@@ -205,11 +242,20 @@ window.PusulaAccountWorkspace = (() => {
     get length() { return active()?Object.keys(data).length:native().length; }
   };
   function saveTab(next={data,revision,at,...(dirty()?{base}:{})}) {
+    const raw=JSON.stringify({id:identity?.id||boot.id,handle:identity?.handle||boot.handle,...next});
     try {
-      tab().setItem(cacheKey,JSON.stringify({id:identity?.id||boot.id,handle:identity?.handle||boot.handle,...next}));
+      // Once packed, keep the smaller representation on subsequent checkpoint writes.
+      const prior=tab().getItem(cacheKey);
+      tab().setItem(cacheKey,prior?.startsWith(packedPrefix)?packTab(raw):raw);
     } catch (error) {
-      if (error?.name!=='QuotaExceededError') throw error;
-      throw Object.assign(Error('Bu tarayıcıda sekme depolama alanı yetersiz. Yerel veriler silinmedi.'),{workspaceMessage:true});
+      if(error?.name!=='QuotaExceededError')throw error;
+      try{
+        const packed=packTab(raw);
+        if(packed.length>=raw.length||unpackTab(packed)!==raw)throw error;
+        tab().setItem(cacheKey,packed);
+      }catch{
+        throw Object.assign(Error('Bu tarayıcıda sekme depolama alanı yetersiz. Yerel veriler silinmedi.'),{workspaceMessage:true,workspaceQuota:true});
+      }
     }
   }
   function verifySeedFits(seed) {
@@ -502,9 +548,11 @@ window.PusulaAccountWorkspace = (() => {
       revision=active()?revision:head.revision;
       if (!active()) {
         if (head.revision) {
+          const confirmed=clean(head.data);acceptJournal(confirmed,head.revision);
+          if(mode==='auto'&&journalOnly)return;
           if (mode==='seed') status='Bulutta bir çalışma alanı var. İlk kopya önceki sürümün üzerine yazılmaz.';
           else if (mode==='open') {
-            const remote=clean(head.data),draft=readDraft(current);
+            const remote=confirmed,draft=readDraft(current);
             if(!draft) enter(remote,head.revision,head.at);
             else {
               const restored=restoreDraft(remote,draft);
@@ -609,7 +657,8 @@ window.PusulaAccountWorkspace = (() => {
         const log=document.getElementById('accountWorkspaceHistoryError');
         if (log) log.textContent='Sürüm geçmişi alınamadı. Tekrar deneyin.';
       } else if (identity===current) {
-        status=error.status || error.workspaceMessage
+        if(error.workspaceQuota&&!active()&&journalReport){journalOnly=true;status='Bulut işlemleri okunuyor. Grafik çalışma alanı için sekme depolama alanı yetersiz; yerel veriler korundu.';window.dispatchEvent(new Event('pusula-cloud-test-journal'));}
+        else status=error.status || error.workspaceMessage
           ? error.message : 'Eşitleme yapılamadı. Bu sekmedeki değişiklikler korunuyor; yeniden deneyin.';
         if(hasPendingBotJournal()){journalError=status;window.dispatchEvent(new Event('pusula-cloud-test-journal'));}
       }
@@ -621,6 +670,7 @@ window.PusulaAccountWorkspace = (() => {
       return;
     }
     if (identity?.id===account.id && identity?.token===session.token) return;
+    if(identity&&identity.id!==account.id){journalRevision=null;journalReport=null;testRows=null;journalError='';journalOnly=false;}
     identity={id:account.id,handle:account.handle,exitPilot:account.exitPilot===true,token:session.token,expired};
     // Cached data is revealed only after the matching account has authenticated.
     if(active()){
@@ -648,7 +698,7 @@ window.PusulaAccountWorkspace = (() => {
     sync(active()?'auto':'open');
     clearInterval(checker);
     checker=setInterval(()=>{
-      if (active() && (!document.hidden || hasPendingBotJournal()) && navigator.onLine) sync();
+      if (identity && (active()||journalOnly) && (!document.hidden || hasPendingBotJournal()) && navigator.onLine) sync();
       if (currentPilotVisible() && !pilotComparison && pilotResult?.state==='running' && Date.now()-pilotLastFetch>=30000)
         pilotControl();
     },8000);
@@ -657,7 +707,7 @@ window.PusulaAccountWorkspace = (() => {
     identity=null;queuedTestImport=null;window.dispatchEvent(new Event('pusula-paper-account-ready'));
     pending=null;
     history=null;
-    status=''; importNotice=''; journalRevision=null; journalReport=null; testRows=null; journalError='';
+    status=''; importNotice=''; journalRevision=null; journalReport=null; testRows=null; journalError='';journalOnly=false;
     pilotResult=null; pilotComparison=null; pilotError='';
     try { tab().removeItem(importNoticeKey); } catch {}
     botResult=null; botAt=null; botWarning='';
@@ -943,10 +993,10 @@ window.PusulaAccountWorkspace = (() => {
     if (dirty() && !switching) { event.preventDefault(); event.returnValue=true; }
   });
   window.addEventListener('pagehide',persistOnSuspend);
-  window.addEventListener('online',()=>{ renderLiveSave();if (active()) sync(); });
+  window.addEventListener('online',()=>{ renderLiveSave();if (active()||journalOnly) sync(); });
   window.addEventListener('offline',renderLiveSave);
   document.addEventListener('visibilitychange',()=>{
-    if (active() && !document.hidden) sync();
+    if ((active()||journalOnly) && !document.hidden) sync();
     if(document.hidden)persistOnSuspend();
   });
   // This device-local store is intentionally outside the workspace and backups.
@@ -1048,15 +1098,15 @@ window.PusulaAccountWorkspace = (() => {
     return !dirty()&&!switching;
   }
   return {storage,layoutsKey,active,dirty,flushSettings,markup,paperOwner,liveSaveText,renderLiveSave,signedWorkspace:()=>Boolean(active() && identity && !switching),render,control,pilotControl,setIdentity,close,deviceSession,mobileSession,canApplyAutomatically(check){ idle=check; },setLiveAdapter(adapter){live=adapter;},
-    readJournalReport:()=>identity && active()?journalReport:null,
+    readJournalReport:()=>identity?journalReport:null,
     removeJournalRows,
     avwapRuntime:values=>identity && active()?request('workspaceAvwapRuntime',values):Promise.resolve(null),
     archive,botMarkup,renderBotState,toggleBots,installBots,
     refreshBotStatus:()=>{ if (phone()) updateBotStatus(true); },
     readPriceWatch:()=>identity && phone() ? {at:botResult?.at||null,fresh:Boolean(botResult?.fresh && !botWarning),health:botResult?.health||null} : null,
-    readTestJournal:()=>identity && active()?testRows:null,
+    readTestJournal:()=>identity?testRows:null,
     readBaseTestJournal:()=>identity&&active()?scopedTestRows(base):null,
-    journalSyncStatus:()=>!identity||!active()?'Bulut işlem günlüğü bağlı değil; bu cihazın yerel kayıtları diğer cihazlarda görünmez.':navigator.onLine===false?'Bağlantı kesildi; son eşitlenen kayıtlar gösteriliyor.':journalError&&hasPendingBotJournal()?'İşlem eşitlemesi bekliyor: '+journalError:testRows===null?'Bulut işlem kayıtları bekleniyor.':hasPendingBotJournal()?'Bu cihazın işlem kayıtları buluta eşitleniyor.':'',viewer:()=>active() && phone(),
+    journalSyncStatus:()=>identity&&journalOnly?'Buluttaki bot işlemleri okunuyor; grafik çalışma alanı bu cihazda henüz açılmadı.':!identity||!active()?'Bulut işlem günlüğü bağlı değil; bu cihazın yerel kayıtları diğer cihazlarda görünmez.':navigator.onLine===false?'Bağlantı kesildi; son eşitlenen kayıtlar gösteriliyor.':journalError&&hasPendingBotJournal()?'İşlem eşitlemesi bekliyor: '+journalError:testRows===null?'Bulut işlem kayıtları bekleniyor.':hasPendingBotJournal()?'Bu cihazın işlem kayıtları buluta eşitleniyor.':'',viewer:()=>active() && phone(),
     legacy(holder) {
       if (!holder) return;
       legacy=JSON.stringify({layouts:holder.layouts,activeLayoutId:holder.activeLayoutId,autoSync:holder.autoSync});
