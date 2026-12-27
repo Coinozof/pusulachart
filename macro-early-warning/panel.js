@@ -76,6 +76,19 @@ function render(pane,d,now=Date.now(),extra={}){
  }else row(pos,'CFTC','Güncel rapor bekleniyor','Eski rapordan yön uyarısı verilmez.');
  const cot=item(pos,'a','Kaynak: CFTC TFF Futures Only');cot.href='https://publicreporting.cftc.gov/Commitments-of-Traders/TFF-Futures-Only/gpe5-46if/about_data';cot.target='_blank';cot.rel='noopener noreferrer';
  item(pos,'p','Net vadeli pozisyon sermaye akımı değildir; hedge, arbitraj ve kontrat vade geçişleri içerebilir. Rapor haftalık ve gecikmelidir; puana eklenmez.','pc-market-analysis-note');
+ const nc=item(el,'details','');nc.open=true;item(nc,'summary','ABD enflasyon ön tahmini · Cleveland Fed');
+ const ncast=extra.nowcast;
+ const pct2=x=>Number.isFinite(x)?x.toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%':'—';
+ const validPart=part=>{const t=Date.parse(part?.updated);return Number.isFinite(t)&&t<=now&&now-t<8*86400000;};
+ if(fresh(ncast,7)&&ncast.mode==='CLEVELAND_NOWCAST_CONTEXT_ONLY'){
+  for(const p of ncast.periods||[]){
+   const m=validPart(p.mom)?p.mom:null,y=validPart(p.yoy)?p.yoy:null;
+   if(!m&&!y)continue;
+   for(const k of ['CPI','Core CPI','PCE','Core PCE'])if(Number.isFinite(m?.values?.[k])||Number.isFinite(y?.values?.[k]))row(nc,p.period+' '+k,pct2(m?.values?.[k])+' aylık','Yıllık: '+pct2(y?.values?.[k])+' · model güncelleme '+date(m?.updated||y?.updated));
+  }
+ }else row(nc,'Cleveland Fed','Güncel ön tahmin bekleniyor','Eski tahmin kullanılmaz.');
+ const ncl=item(nc,'a','Resmî Cleveland Fed modeli');ncl.href='https://www.clevelandfed.org/indicators-and-data/inflation-nowcasting';ncl.target='_blank';ncl.rel='noopener noreferrer';
+ item(nc,'p','Bunlar modelin henüz açıklanmamış aylık enflasyon ön tahminleridir; gerçekleşen oran veya piyasa konsensüsü değildir. Ana puana eklenmez.','pc-market-analysis-note');
  const cal=item(el,'details','');cal.open=true;item(cal,'summary','Yaklaşan makro risk takvimi');
  if(fresh(extra.calendar,7)&&extra.calendar.mode==='SCHEDULE_ONLY'){
   const dates=(extra.calendar.events||[]).filter(e=>Date.parse(e.at)>now).slice(0,6);
@@ -104,7 +117,7 @@ function bind(pane,get=()=>getFile('snapshot.json')){
   if(pending)return pending;
   if(!force&&last&&Date.now()-last<300000)return Promise.resolve();
   button.disabled=true;status.textContent='Makro araştırma özeti okunuyor…';
-  pending=Promise.resolve().then(get).then(r=>{if(!r.ok)throw Error('Kaynak yok');return r.json();}).then(async d=>{const files=[['bis','bis-context.json'],['calendar','release-calendar.json'],['vintage','vintage-study.json'],['cftc','cftc-context.json'],['tic','tic-context.json']];const extra=Object.fromEntries(await Promise.all(files.map(async ([key,name])=>{try{const r=await getFile(name);return [key,r.ok?await r.json():null];}catch{return [key,null];}})));render(pane,d,Date.now(),extra);last=Date.now();}).catch(()=>{render(pane,null);}).finally(()=>{button.disabled=false;pending=null;});
+  pending=Promise.resolve().then(get).then(r=>{if(!r.ok)throw Error('Kaynak yok');return r.json();}).then(async d=>{const files=[['bis','bis-context.json'],['calendar','release-calendar.json'],['vintage','vintage-study.json'],['cftc','cftc-context.json'],['tic','tic-context.json'],['nowcast','nowcast-context.json']];const extra=Object.fromEntries(await Promise.all(files.map(async ([key,name])=>{try{const r=await getFile(name);return [key,r.ok?await r.json():null];}catch{return [key,null];}})));render(pane,d,Date.now(),extra);last=Date.now();}).catch(()=>{render(pane,null);}).finally(()=>{button.disabled=false;pending=null;});
   return pending;
  }
  button.addEventListener('click',()=>load(true));return load;
