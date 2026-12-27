@@ -49,6 +49,8 @@ with sync_playwright() as p:
     print('320–1366px 4 sütun, hesap, seçim, test/durdur, geçmiş, Excel ve alarm sözleşmesi geçti')
     browser.close()
 ]
+    assert page.locator('.pc-history-bot').nth(1).inner_text()=='UZUN BOT A…'
+    assert page.locator('.pc-history-bot').nth(1).get_attribute('title')=='UZUN BOT ADI TEST'
     assert first.locator('.pc-unified-net-pnl').evaluate('e=>getComputedStyle(e).textAlign')=='right'
     for width in (320,390,1366):
         page.set_viewport_size({'width':width,'height':844})
