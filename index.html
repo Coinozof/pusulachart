@@ -7329,19 +7329,34 @@ html #dock .journal-table tr.j-closed-sep td {border-top:2px solid color-mix(in 
 <style id="pcClearWaterControls">
 /* Keep visual transmission and hit testing separate. Open transparent wrappers
    intercept pointer/touch events; closed wrappers keep their existing behavior. */
+/* PBR-inspired dielectric glass material, without a WebGL overlay over the chart.
+   Glass IOR 1.50 -> F0=(1.50-1)^2/(1.50+1)^2=0.04. The radial edge
+   reflectance rises toward grazing angles (Schlick approximation). The broad
+   lobe and secondary caustic represent a low-roughness area-light reflection.
+   Material is transparent; text, geometry, palette and hit testing are untouched. */
+html[data-pc-neutral="clear"] {
+ --pc-pbr-ior:1.50;--pc-pbr-f0:.04;--pc-pbr-roughness:.16;
+ --pc-pbr-glass:radial-gradient(ellipse at 26% 5%,rgba(255,255,255,.94) 0%,rgba(255,255,255,.49) 11%,rgba(255,255,255,.11) 30%,transparent 55%),radial-gradient(ellipse at 76% 98%,rgba(255,255,255,.72),rgba(224,247,240,.29) 18%,transparent 42%),radial-gradient(ellipse at 50% 50%,transparent 58%,rgba(255,255,255,.04) 72%,rgba(255,255,255,.23) 91%,rgba(255,255,255,.62) 100%),linear-gradient(154deg,rgba(255,255,255,.12),transparent 48%,rgba(20,49,43,.13));
+ --pc-pbr-pressed:radial-gradient(ellipse at 27% 7%,rgba(255,255,255,.64),rgba(255,255,255,.14) 25%,transparent 55%),radial-gradient(ellipse at 77% 98%,rgba(255,255,255,.42),transparent 38%),radial-gradient(ellipse at center,transparent 65%,rgba(255,255,255,.20) 93%,rgba(255,255,255,.42)),linear-gradient(154deg,rgba(255,255,255,.06),transparent 45%,rgba(20,49,43,.18));
+ --pc-pbr-depth:inset 0 1px 1px #fffffff0,inset 1px 0 2px #ffffff55,inset 0 -2px 4px #173f3738,inset 0 -1px 1px #ffffffb0,0 3px 7px #183b3429,0 1px 2px #183b3421;
+ --pc-pbr-pressed-depth:inset 0 2px 4px #173f3738,inset 0 1px 1px #ffffffa8,inset 0 -1px 1px #ffffff90,0 1px 2px #183b3420;
+ --pc-pbr-frame:inset 0 1px 0 #ffffffe0,inset 0 -1px 0 #ffffff75,0 7px 17px #183b3420;
+}
 @layer liquid-controls {
  html[data-pc-neutral="clear"] body :is(#pcMobToolsStack.open,#pcMobFavTfStack.open,#pcMobNewsStack.open) {pointer-events:auto!important}
  /* Specular rounded highlight and shallow concave/convex shading on existing
     controls. Never change size, palette, label or selection state. */
  html[data-pc-neutral="clear"] body :is(button,[role="button"]):not(.color-choice,.th-card,.dm-fav-ico,[data-color],[data-studio-color],[data-value],[data-theme],[data-swatch],.pc-neutral-swatch,.solid,.primary,.danger,.buy,.sell,.radar-bot-kur,.radar-bot-save,.radar-bot-stop,[hidden]) {
-   background-image:radial-gradient(ellipse at 27% 8%,rgba(255,255,255,.84),rgba(255,255,255,.28) 29%,transparent 60%),linear-gradient(165deg,rgba(255,255,255,.22),transparent 52%,rgba(37,67,58,.10))!important;
-   box-shadow:inset 0 1px 1px rgba(255,255,255,.91),inset 0 -2px 3px rgba(41,64,57,.13),0 2px 5px rgba(30,50,45,.13)!important;
+   background-image:var(--pc-pbr-glass)!important;
+   box-shadow:var(--pc-pbr-depth)!important;
  }
  html[data-pc-neutral="clear"] body :is(button,[role="button"]):not(.color-choice,.th-card,[data-color],[data-studio-color],[data-value],[data-theme],[data-swatch],[hidden]):is(:active,.on,.active,.solid,.primary,.danger,.buy,.sell,.radar-bot-kur,.radar-bot-save,.radar-bot-stop,[aria-pressed=true],[aria-selected=true]) {
-   background-image:radial-gradient(ellipse at 27% 8%,rgba(255,255,255,.37),transparent 61%),linear-gradient(165deg,rgba(255,255,255,.09),transparent 58%,rgba(29,57,45,.15))!important;
-   box-shadow:inset 0 1px 2px rgba(255,255,255,.52),inset 0 -2px 3px rgba(41,64,57,.20),0 1px 3px rgba(30,50,45,.11)!important;
+   background-image:var(--pc-pbr-pressed)!important;
+   box-shadow:var(--pc-pbr-pressed-depth)!important;
  }
- html[data-pc-neutral="clear"] body .ict-orb[data-running="true"] .ict-ball {box-shadow:inset 0 1px 1px #ffffffe8,inset 0 -2px 3px #29403921,0 0 0 2px var(--up,#22c55e)!important}
+ html[data-pc-neutral="clear"] body .ict-orb[data-running="true"] .ict-ball {box-shadow:var(--pc-pbr-depth),0 0 0 2px var(--up,#22c55e)!important}
+ html[data-pc-neutral="clear"] body :is(header.top,#workspaceRail,#mobDock,#pcMobChartBar,#pcMobHomeNav,dialog,.modal,.pop,.ctx-menu,.ict-chart-card) {box-shadow:var(--pc-pbr-frame)!important}
+ html[data-pc-neutral="clear"] body :is(#pcMobSheet.draw-mode,#drawFlyout.draw-flyout,#dock.scan-open:not(.collapsed)) {box-shadow:var(--pc-pbr-frame)!important}
  html[data-pc-neutral="clear"] body button:focus-visible{outline:2px solid var(--pc-ui-accent,#277b5e);outline-offset:2px}
 }
 </style>
@@ -7358,13 +7373,13 @@ html #dock .journal-table tr.j-closed-sep td {border-top:2px solid color-mix(in 
  }
  html[data-pc-neutral="clear"] body #cw :is(#chartIndicatorRow .ind-orb-ball,#ictChartBots .ict-orb .ict-ball){
    color:var(--chart-fg,var(--pc-ui-fg))!important;
-   background:radial-gradient(ellipse at 27% 12%,rgba(255,255,255,.82),rgba(255,255,255,.22) 28%,transparent 58%),radial-gradient(ellipse at 78% 88%,rgba(255,255,255,.53),transparent 25%),linear-gradient(150deg,rgba(255,255,255,.25),rgba(255,255,255,.04) 53%,rgba(50,83,71,.13))!important;
-   box-shadow:inset 0 1px 1px #ffffffe0,inset 0 -2px 3px #29403925,0 2px 4px #243c3522!important;
+   background:var(--pc-pbr-glass)!important;
+   box-shadow:var(--pc-pbr-depth)!important;
    backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
  }
  html[data-pc-neutral="clear"] body #cw #chartIndicatorRow .ind-pill.orb-open .ind-orb-drawer :is(b,.ind-value){color:var(--chart-fg,var(--pc-ui-fg))!important}
  html[data-pc-neutral="clear"] body #cw #ictChartBots .ict-drawer{border-color:transparent!important}
- html[data-pc-neutral="clear"] body #cw #ictChartBots .ict-orb[data-running="true"] .ict-ball{box-shadow:inset 0 1px 1px #ffffffe8,inset 0 -2px 3px #29403921,0 0 4px var(--up,#22c55e)!important}
+ html[data-pc-neutral="clear"] body #cw #ictChartBots .ict-orb[data-running="true"] .ict-ball{box-shadow:var(--pc-pbr-depth),0 0 4px var(--up,#22c55e)!important}
 }
 </style>
 <style id="pcDrawingDropletLens">
@@ -7372,13 +7387,13 @@ html #dock .journal-table tr.j-closed-sep td {border-top:2px solid color-mix(in 
    preserving its existing tile shapes, sizes, labels, favorite and selected state. */
 @layer liquid-controls {
  html[data-pc-neutral="clear"] body :is(#pcMobSheet.draw-mode .dm-tile:not(.on),#drawFlyout .draw-fly-item:not(.on),#mobileDrawMenu .mobile-card:not(.on),#favoriteDrawTools button:not(.on,.fdt-grip)){
-   background:radial-gradient(ellipse at 27% 12%,rgba(255,255,255,.82),rgba(255,255,255,.22) 28%,transparent 58%),radial-gradient(ellipse at 78% 88%,rgba(255,255,255,.53),transparent 25%),linear-gradient(150deg,rgba(255,255,255,.25),rgba(255,255,255,.04) 53%,rgba(50,83,71,.13))!important;
-   box-shadow:inset 0 1px 1px #ffffffe0,inset 0 -2px 3px #29403925,0 2px 4px #243c3522!important;
+   background:var(--pc-pbr-glass)!important;
+   box-shadow:var(--pc-pbr-depth)!important;
    backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
  }
  html[data-pc-neutral="clear"] body :is(#pcMobSheet.draw-mode .dm-tile.on,#drawFlyout .draw-fly-item.on,#favoriteDrawTools button.on){
-   background:radial-gradient(ellipse at 27% 12%,rgba(255,255,255,.42),transparent 58%),linear-gradient(150deg,color-mix(in srgb,var(--pc-ui-accent) 19%,transparent),color-mix(in srgb,var(--pc-ui-accent) 8%,transparent)),linear-gradient(150deg,rgba(255,255,255,.22),rgba(50,83,71,.09))!important;
-   box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--pc-ui-accent) 62%,transparent),inset 0 1px 1px #ffffffb0,0 2px 4px #243c3522!important;
+   background:var(--pc-pbr-pressed),linear-gradient(150deg,color-mix(in srgb,var(--pc-ui-accent) 19%,transparent),color-mix(in srgb,var(--pc-ui-accent) 8%,transparent))!important;
+   box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--pc-ui-accent) 62%,transparent),var(--pc-pbr-pressed-depth)!important;
  }
 }
 </style>
