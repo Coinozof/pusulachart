@@ -25,6 +25,13 @@ with sync_playwright() as p:
   for key,gear in cards.items():
    pg.locator(gear).click();card=pg.locator('[data-unified-bot='+key+']');expect(card).to_be_visible()
    assert card.evaluate('e=>e.scrollWidth<=e.clientWidth+1'),(key,w,card.evaluate('e=>[e.scrollWidth,e.clientWidth]'))
+   save=card.get_by_role('button',name='KAYDET',exact=True);start=card.get_by_role('button',name='BOTU BAŞLAT');stop=card.get_by_role('button',name='BOTU DURDUR')
+   expect(save).to_be_visible();expect(start).to_be_disabled();expect(card.locator('[data-field=cash]')).to_be_enabled();expect(card.locator('[data-field=available]')).to_be_enabled()
+   a,b,c=save.bounding_box(),start.bounding_box(),stop.bounding_box();assert abs(a['y']-b['y'])<2 and abs(b['y']-c['y'])<2 and abs(b['width']-c['width'])<2 and b['width']>a['width'],(key,w,a,b,c)
+   start.click(force=True);expect(card.locator('.pc-unified-status')).to_contain_text('ÖNCE AYARLARI DÜZENLEYEREK KAYDETE BASINIZ');assert card.locator('.pc-unified-status span').evaluate('e=>getComputedStyle(e).color')=='rgb(220, 38, 38)'
+   assert save.evaluate('e=>getComputedStyle(e).backgroundColor')=='rgb(17, 94, 89)' and start.evaluate('e=>getComputedStyle(e).backgroundColor')=='rgb(94, 234, 212)' and stop.evaluate('e=>getComputedStyle(e).backgroundColor')=='rgb(252, 165, 165)',(key,w)
+   assert card.locator('.pc-unified-test').evaluate('e=>getComputedStyle(e).backgroundColor')=='rgb(229, 231, 235)'
+   assert card.locator('[data-field=excel]').evaluate('e=>getComputedStyle(e).backgroundColor')=='rgb(17, 94, 89)'
    for row in card.locator('.pc-unified-grid').all():
     boxes=[el.bounding_box() for el in row.locator('.pc-unified-field').all()]
     assert len(boxes)==4 and max(x['y'] for x in boxes)-min(x['y'] for x in boxes)<=2,(key,w,boxes)

@@ -19,10 +19,16 @@ with sync_playwright() as p:
   card.locator('[data-field=amount]').fill('50');card.locator('[data-field=amount]').press('Tab')
   card.locator('[data-field=stopPct]').select_option('2');card.locator('[data-field=target]').select_option('r:2')
   expect(card.locator('[data-field=size]')).to_have_text('100 $');expect(card.locator('[data-field=tp2Stop]')).to_be_disabled()
+  expect(card.get_by_role('button',name='BOTU BAŞLAT')).to_be_disabled()
+  card.get_by_role('button',name='KAYDET',exact=True).click()
   card.get_by_role('button',name='BOTU BAŞLAT').click();expect(card.get_by_role('button',name='BOTU DURDUR')).to_be_enabled()
   record=pg.evaluate("window.PusulaPaperRuntime.create('hybrid').load().settings")
   assert record['alphaFrame']=='card:12h' and record['tradeSymbols']==['BTCUSDT'] and record['risk']['cardPolicy']['amount']==50 and record['risk']['cardPolicy']['target']=='r:2',record
   card.get_by_role('button',name='BOTU DURDUR').click();expect(card.get_by_role('button',name='BOTU DURDUR')).to_be_disabled()
+  expect(card.locator('[data-field=scope]')).to_be_enabled()
+  expect(card.locator('[data-field=amount]')).to_be_enabled()
+  expect(card.locator('[data-field=cash]')).to_be_enabled()
+  expect(card.locator('[data-field=available]')).to_be_enabled()
   assert pg.evaluate("window.PusulaPaperRuntime.create('hybrid').load().settings")==record
   assert card.evaluate("e=>e.scrollWidth<=e.clientWidth+1")
   print('Hybrid native card',w,'PASS',flush=True);pg.close()

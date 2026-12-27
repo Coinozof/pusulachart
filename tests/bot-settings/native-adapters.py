@@ -18,6 +18,8 @@ with sync_playwright() as p:
    c.locator('[data-field=leverage]').select_option('2');c.locator('[data-field=allocation]').select_option('fixed');c.locator('[data-field=amount]').fill('50');c.locator('[data-field=amount]').press('Tab');c.locator('[data-field=stopPct]').select_option('2');c.locator('[data-field=target]').select_option('reverse' if mode=='rev50' else 'r:2')
    expect(c.locator('[data-field=size]')).to_have_text('100 $')
    assert c.evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+   expect(c.get_by_role('button',name='BOTU BAŞLAT')).to_be_disabled()
+   c.get_by_role('button',name='KAYDET',exact=True).click()
    if c.get_by_role('button',name='BOTU BAŞLAT').is_enabled():
     c.get_by_role('button',name='BOTU BAŞLAT').click();expect(c.get_by_role('button',name='BOTU DURDUR')).to_be_enabled(timeout=5000)
     expect(c.locator('[data-field=scope]')).to_be_disabled();expect(c.locator('.pc-unified-status')).to_contain_text('BOTU DURDUR')

@@ -5,7 +5,7 @@
 (function(root,make){const api=make();if(typeof module==='object'&&module.exports)module.exports=api;else root.PusulaBotSettingsPolicy=api;})(globalThis,()=>{'use strict';
 const FRAMES=Object.freeze(['all','15m','30m','1h','2h','4h','6h','12h','1d']);
 const SCORE=Object.freeze([50,70,80,90,95]), LEVERAGE=Object.freeze(Array.from({length:10},(_,i)=>i+1));
-const MAX_OPEN=Object.freeze([1,2,3,4,5,6]), MAX_FRAME=MAX_OPEN, MAX_PAIR=Object.freeze([2,3,4,5,6,8]), STOP=Object.freeze([1,2,3,5,10]);
+const MAX_OPEN=Object.freeze([1,2,3,4,5,6]), MAX_FRAME=MAX_OPEN, MAX_PAIR=Object.freeze([1,2,3,4,5,6,8]), STOP=Object.freeze([1,2,3,5,10]);
 const TARGETS=Object.freeze(['r:1','r:2','r:3','r:4','pct:1','pct:2','pct:3','pct:4','reverse','ltf','htf']);
 const TP_STOPS=Object.freeze([['entry','entry+1','ltf','htf'],['entry','tp1','ltf','htf'],['tp2','ltf','htf']].map(Object.freeze));
 const blank=x=>x===null||x===undefined||String(x).trim()==='';

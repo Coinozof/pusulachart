@@ -19,10 +19,16 @@ with sync_playwright() as p:
   card.locator('[data-field=amount]').fill('50');card.locator('[data-field=amount]').press('Tab')
   card.locator('[data-field=stopPct]').select_option('2');card.locator('[data-field=tp1Stop]').select_option('entry')
   expect(card.locator('[data-field=size]')).to_have_text('100 $');expect(card.locator('[data-field=tp2Stop]')).to_be_disabled()
+  expect(card.get_by_role('button',name='BOTU BAŞLAT')).to_be_disabled()
+  card.get_by_role('button',name='KAYDET',exact=True).click()
   card.get_by_role('button',name='BOTU BAŞLAT').click();expect(card.get_by_role('button',name='BOTU DURDUR')).to_be_enabled()
   record=pg.evaluate("JSON.parse(localStorage.getItem('pusula_alfa_pa2_paper_v1')).settings")
   assert record['frame']=='card:12h' and record['symbols']==['BTCUSDT'] and record['wallet']['cardPolicy']['amount']==50 and record['wallet']['cardPolicy']['tp1Stop']=='entry',record
   card.get_by_role('button',name='BOTU DURDUR').click();expect(card.get_by_role('button',name='BOTU DURDUR')).to_be_disabled()
+  expect(card.locator('[data-field=scope]')).to_be_enabled()
+  expect(card.locator('[data-field=amount]')).to_be_enabled()
+  expect(card.locator('[data-field=cash]')).to_be_enabled()
+  expect(card.locator('[data-field=available]')).to_be_enabled()
   assert pg.evaluate("JSON.parse(localStorage.getItem('pusula_alfa_pa2_paper_v1')).settings")==record
   assert card.evaluate("e=>e.scrollWidth<=e.clientWidth+1")
   print('Alfa native V2 card',w,'PASS',flush=True);pg.close()
