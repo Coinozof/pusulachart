@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';import fs f
 const cx=vm.createContext({performance,setTimeout});vm.runInContext(fs.readFileSync(new URL('../index.html',import.meta.url),'utf8').match(/<script id="pineEngineSource">([\s\S]*?)<\/script>/)[1],cx);
 const src=cx.PINE_CATALOG.find(x=>x.id==='p_czf_liq_next').code,raw=JSON.parse(fs.readFileSync(new URL('rev-czf-btc-usdm-daily-20261225.json',import.meta.url),'utf8'));
 const bars=raw.map(([t,o,h,l,c,v])=>({t,closeTime:t+86400000,o,h,l,c,v,confirmed:true})),at=(m,d)=>bars.findIndex(x=>x.t===Date.UTC(2026,m-1,d));
-const run=(b,inputs={})=>{const r=cx.PusulaPine.run(src+'\nplot(revRbbShortAt,title="RBB short follow")\nplot(revRbbLongAt,title="RBB long follow")\nplot(revMacdLongCandidate?1:0,title="MACD long support")',b,{tf:'D',sym:'BTCUSDT.P',compatV6:true,lastConfirmed:true,inputs});assert.equal(r.err,null);return r;};
+const run=(b,inputs={})=>{const r=cx.PusulaPine.run(src+'\nplot(revRbbShortAt,title="RBB short follow")\nplot(revRbbLongAt,title="RBB long follow")\nplot(revMacdLongCandidate?1:0,title="MACD long support")',b,{tf:'D',sym:'BTCUSDT.P',compatV6:true,lastConfirmed:true,inputs:{"NU/GU · iki mum kırılımıyla üç mum teyit":false,...inputs}});assert.equal(r.err,null);return r;};
 const label=(r,i,side)=>r.shapes.some(x=>x.i===i&&x.text===side);
 test('RBB weak Aug 28 and subsequent closes are not shorts; ARSI Sep 4 remains; 2 ATR starts Dec 25 long trail',()=>{const r=run(bars);
 for(const d of [28,29,30,31])assert.equal(label(r,at(8,d),'SHORT'),false);
@@ -14,5 +14,5 @@ const v=r.plots.find(p=>p.title==='RBB short follow').v;assert.equal(v[at(8,28)]
 test('MACD-only Oct and Nov longs and descendant shorts removed, all visible entries match server',()=>{const r=run(bars),p=r.plots.find(x=>x.title==='MACD long support').v;
 for(const [m,d] of [[10,25],[10,31],[11,7],[11,11]]){assert.equal(p[at(m,d)],1);assert.equal(label(r,at(m,d),'LONG'),false);}
 for(const [m,d] of [[10,29],[11,5],[11,10],[11,12]])assert.equal(label(r,at(m,d),'SHORT'),false);
-for(const b of [bars,bars.map(x=>({...x,o:200000-x.o,h:200000-x.l,l:200000-x.h,c:200000-x.c}))]){const q=run(b),masks=revCzfSignals(b.map(x=>({openTime:x.t,closeTime:x.closeTime,open:x.o,high:x.h,low:x.l,close:x.c,volume:x.v})),{},'D','BTCUSDT.P');for(let i=0;i<b.length;i++)assert.equal(masks[i],(label(q,i,'LONG')?1:0)|(label(q,i,'SHORT')?2:0));}
+for(const b of [bars,bars.map(x=>({...x,o:200000-x.o,h:200000-x.l,l:200000-x.h,c:200000-x.c}))]){const q=run(b),masks=revCzfSignals(b.map(x=>({openTime:x.t,closeTime:x.closeTime,open:x.o,high:x.h,low:x.l,close:x.c,volume:x.v})),{"NU/GU · iki mum kırılımıyla üç mum teyit":false},'D','BTCUSDT.P');for(let i=0;i<b.length;i++)assert.equal(masks[i],(label(q,i,'LONG')?1:0)|(label(q,i,'SHORT')?2:0));}
 });
