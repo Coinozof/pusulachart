@@ -7,8 +7,8 @@ const src=cx.PINE_CATALOG.find(x=>x.id==='p_czf_liq_next').code,raw=JSON.parse(f
 const bars=raw.map(([t,o,h,l,c,v])=>({t,closeTime:t+86400000,o,h,l,c,v,confirmed:true})),at=(m,d)=>bars.findIndex(x=>x.t===Date.UTC(2026,m-1,d));
 const run=(b,inputs={})=>{const r=legacyRun(src+'\nplot(revMainShortSignal?1:0,title="RBB short direct")\nplot(revMacdLongCandidate?1:0,title="MACD long support")',b,{tf:'D',sym:'BTCUSDT.P',compatV6:true,lastConfirmed:true,inputs:{"NU/GU · iki mum kırılımıyla üç mum teyit":false,...inputs}});assert.equal(r.err,null);return r;};
 const label=(r,i,side)=>r.shapes.some(x=>x.i===i&&x.text===side);
-test('RBB Aug 28 is direct; does not require the two prior candle lows; MACD alone remains support',()=>{const r=run(bars);
-assert.ok(label(r,at(8,28),'SHORT'));assert.equal(r.plots.find(p=>p.title==='RBB short direct').v[at(8,28)],1);
+test('RBB Aug 28 anchor breaches prior HH and is blocked; MACD alone remains support',()=>{const r=run(bars);
+assert.ok(!label(r,at(8,28),'SHORT'));assert.equal(r.plots.find(p=>p.title==='RBB short direct').v[at(8,28)],0);
 assert.ok(bars[at(8,28)].c>=Math.min(bars[at(8,28)-1].l,bars[at(8,28)-2].l));
 assert.ok(!label(r,at(9,4),'SHORT'));assert.ok(label(r,at(12,6),'LONG'));
 assert.equal(r.plots.find(p=>p.title==='REV trend başlangıcı long').v[at(12,25)],46103.8);

@@ -13,11 +13,11 @@ const marginUsed=s=>Object.values(s.positions).reduce((sum,p)=>sum+p.marginRemai
 const free=s=>Math.max(0,Math.min(s.cash,s.policy.available+s.cash-s.policy.cash)-marginUsed(s));
 function exit(s,p,price,qty,reason,at){
  if(!pos(price)||!pos(qty)||qty>p.qty+1e-8)throw Error('REV-CZF kapanış miktarı veya fiyatı geçersiz.');
- const px=price*(1-p.side*SLIP),ratio=qty/p.initialQty,fee=qty*px*FEE,entryFee=p.entryFee*ratio;
- const gross=p.side*qty*(px-p.entry),n=gross-fee-entryFee;
+ const px=price*(1-p.side*SLIP),ratio=qty/p.qty,fee=qty*px*FEE,basis=p.basisEntry??p.entry,remainingFee=p.basisFee??p.entryFee*p.qty/p.initialQty,entryFee=remainingFee*ratio;
+ const gross=p.side*qty*(px-basis),n=gross-fee-entryFee;
  s.cash+=n;s.fees+=fee+entryFee;p.net+=n;p.fees+=fee+entryFee;
  p.fills.push({kind:reason,at,price:px,qty,net:n,fee:fee+entryFee,cashAfter:s.cash});
- p.qty=Math.max(0,p.qty-qty);p.marginRemaining=p.initialMargin*p.qty/p.initialQty;
+ p.qty=Math.max(0,p.qty-qty);p.marginRemaining=Math.max(0,p.marginRemaining*(1-ratio));p.basisFee=Math.max(0,remainingFee-entryFee);
  if(p.qty<1e-9){s.ledger.push({...p,qty:0,marginRemaining:0,exitAt:at,exitPrice:px,reason,status:'closed',cashAfter:s.cash});delete s.positions[key(p.symbol,p.frame)];}
 }
 function open(s,event,symbol,frame,price,at){
@@ -53,17 +53,37 @@ export function apply(s,{symbol,frame,event,quote,funding=[],historical=false,no
   if(stopped||target||event.exit===p.side||event.entry===-p.side){exit(n,p,px(p.side,false),p.qty,stopped?'STOP':target?'TARGET':'REV_EXIT',at);p=null;}
  }
  if(!p&&allowEntry&&event.entry)open(n,event,symbol,frame,px(event.entry,true),at);
- else if(p&&event.tp&&!p.partial){
-  const ref=px(p.side,false),liquidation=ref*(1-p.side*SLIP);
-  if(p.side*(liquidation-p.entry)>FEE*(liquidation+p.entry)){
-   exit(n,p,ref,p.initialQty*tp1Ratio(n.policy.strategy),'TP1',at);p.partial=true;
-   const configured=n.policy.tp1Stop==='entry'?p.entry:n.policy.tp1Stop==='entry+1'?p.entry*(1+p.side*.01):null;
-   if(configured!==null)p.stop=configured;
+ else if(p&&event.at>p.signalAt){
+  const r=event.reentry,active=r?.side===p.side,hasLine=pos(r?.line),hasTrail=pos(r?.trail),anchor=Number.isSafeInteger(r?.anchor)?r.anchor:null;
+  let take=false;
+  if(!p.partial){
+   if(!p.reentryCycle&&event.tp){
+    const liquidation=px(p.side,false)*(1-p.side*SLIP),basis=p.basisEntry??p.entry;
+    take=p.side*(liquidation-basis)>FEE*(liquidation+basis);
+   }else if(p.reentryCycle&&active){
+    if(pos(p.reentryWatch)&&hasTrail&&p.side*(event.price-r.trail)<0){take=true;p.reentryWatch=null;}
+    else if(pos(p.reentryWatch)&&hasTrail)p.reentryWatch=r.trail;
+    else if(!pos(p.reentryWatch)&&hasLine&&p.side*(event.price-r.line)>0)p.reentryWatch=r.line;
+   }
+   if(take){
+    const q=p.reentryCycle?Math.min(p.qty,p.addedQty):p.qty*tp1Ratio(n.policy.strategy);
+    exit(n,p,px(p.side,false),q,'TP1',at);p.partial=true;p.lastTpQty=q;p.tpAt=event.at;p.tpAnchor=anchor;p.reentryWatch=null;
+    const configured=n.policy.tp1Stop==='entry'?p.entry:n.policy.tp1Stop==='entry+1'?p.entry*(1+p.side*.01):null;
+    if(configured!==null)p.stop=configured;
+   }
+  }else if(allowEntry&&active&&pos(p.lastTpQty)&&event.at>p.tpAt&&anchor!==null&&anchor!==p.tpAnchor&&hasLine&&p.side*(event.price-r.line)>0&&!event.entry&&!event.exit){
+   const fill=px(p.side,true)*(1+p.side*SLIP),q=p.lastTpQty,margin=q*fill/n.policy.leverage;
+   p.tpAnchor=anchor;
+   if(margin<=free(n)+1e-8&&q*fill>=10){
+    const oldQty=p.qty,oldBasis=p.basisEntry??p.entry,oldFee=p.basisFee??p.entryFee*oldQty/p.initialQty,fee=q*fill*FEE;
+    p.basisEntry=(oldBasis*oldQty+fill*q)/(oldQty+q);p.basisFee=oldFee+fee;p.qty+=q;p.marginRemaining+=margin;p.partial=false;p.reentryWatch=r.line;p.reentryCycle=(p.reentryCycle??0)+1;p.addedQty=q;
+    (p.addFills??=[]).push({kind:'ADD',at,price:fill,qty:q,amount:q*fill,margin,fee});
+   }
   }
  }
  const remaining=n.positions[k];if(remaining&&event.nativeStop!=null&&remaining.side*(event.price-event.nativeStop)>=0)remaining.nativeStop=event.nativeStop;n.boundaries[k]=event.at;return n;
 }
-export function mark(s,prices){const unrealized=Object.values(s.positions).reduce((sum,p)=>{const price=prices[key(p.symbol,p.frame)]??p.entry,px=price*(1-p.side*SLIP);return sum+p.qty*(p.side*(px-p.entry)-FEE*(px+p.entry));},0);const equity=s.cash+unrealized;s.peak=Math.max(s.peak,equity);s.drawdown=Math.max(s.drawdown,(s.peak-equity)/Math.max(s.peak,1e-9));return {equity,unrealized};}
+export function mark(s,prices){const unrealized=Object.values(s.positions).reduce((sum,p)=>{const price=prices[key(p.symbol,p.frame)]??p.entry,px=price*(1-p.side*SLIP);const basis=p.basisEntry??p.entry,entryFee=p.basisFee??p.entryFee*p.qty/p.initialQty;return sum+p.qty*(p.side*(px-basis)-FEE*px)-entryFee;},0);const equity=s.cash+unrealized;s.peak=Math.max(s.peak,equity);s.drawdown=Math.max(s.drawdown,(s.peak-equity)/Math.max(s.peak,1e-9));return {equity,unrealized};}
 export function closeMarket(s,{quotes,funding,now}){
  const n=structuredClone(s);for(const p of Object.values(n.positions)){applyFunding(n,p,funding?.[p.symbol],now);exit(n,p,executable(quotes?.[p.symbol],p.side,false,now),p.qty,'MANUAL_MARKET',now);}return n;
 }
