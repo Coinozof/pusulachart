@@ -23,8 +23,9 @@ with sync_playwright() as p:
   print('Mount errors',errors,'mounted',pg.locator('[data-unified-bot]').evaluate_all('els=>els.map(e=>e.dataset.unifiedBot)'),flush=True);raise
  pg.evaluate("""()=>{const old=window.__pcIctHost;window.__marketFail=false;window.__pcIctHost=()=>({...old(),request:async(route,q)=>{if(route==='/fundingRate')return [];if(route==='/ticker/bookTicker')return window.__marketFail?[]:[{symbol:'BTCUSDT',bidPrice:'110',askPrice:'111',time:Date.now()-100}];throw Error('Only market test routes allowed');}});}""")
  pg.locator('#workspaceRail [data-dock=scan]').click()
- decision={'accept':True}
+ decision={'accept':True};alerts=[]
  def handle_dialog(d):
+  if d.type=='alert':alerts.append(d.message)
   if d.type=='confirm' and not decision['accept']:d.dismiss()
   else:d.accept()
  pg.on('dialog',handle_dialog)
@@ -54,6 +55,6 @@ with sync_playwright() as p:
   btn=pg.locator('[data-radar-bot="'+tag+'"] [data-summary-action=market-close]');expect(btn).to_be_visible()
   btn.click();expect(btn).to_be_enabled(timeout=10000)
   row=pg.evaluate("id=>window.__pcRadarSummaryRows().find(r=>r.id===id)",fixture)
-  assert row['status']=='closed' and row['manualMarket'] and row['exit']==(110 if tag=='AVWAP-3X' else 111),row
+  assert row['status']=='closed' and row['manualMarket'] and row['exit']==(110 if tag=='AVWAP-3X' else 111),(row,alerts)
   print(tag,'native own market close PASS',flush=True)
  pg.close();browser.close()
