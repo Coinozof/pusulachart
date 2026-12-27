@@ -39,7 +39,7 @@ function candidates(data,btc,settings){
    const useRows=coarse?d.sources.hours:d.rows,raw=grid?clipWarm(useRows,settings.start-warmDays*D):d.rows;
    const peer=coarse?((sym==='BTCUSDT'?data.get('ETHUSDT')?.sources?.hours||settings.smtEthHours:data.get('BTCUSDT')?.sources?.hours||settings.smtBtcHours)??[]):comparisonRows;
    if(grid&&!coverage[hours]){const duration=raw.length?(raw.at(-1)[0]+signalUnit-raw[0][0]):0;coverage[hours]={warmup:duration<31*hours*H,sourceMs:signalUnit,executionMs:unit};}
-   const r=ict.run(raw,d.f,{...cfg,...(grid&&cfg.smc?{smc:{...cfg.smc,klIpda:hours===2&&cfg.smc.klIpda,ynNested:[2,4,6].includes(hours)&&cfg.smc.ynNested}}:{}),baseMs:signalUnit,...(coarse?{executionRows:d.rows,executionMs:unit}:{}),...(cfg.observedGrid?{observedGrid:{...cfg.observedGrid,...(hours<.25?{captureAt:-1}:{}),accepted:cfg.observedGrid.lanes[[sym,hours,model].join('|')]||{}}}:{}),barsPerSignal:hours*H/signalUnit,model,spreadObservations:d.spreads,target:auto?(model==='2022'?'liquidity':'fixed'):settings.target,comparisonRows:grid&&peer?clipWarm(peer,settings.start-warmDays*D):peer});
+   const r=ict.run(raw,d.f,{...cfg,...(grid&&cfg.smc?{smc:{...cfg.smc,klIpda:hours===2&&cfg.smc.klIpda,ynNested:[2,4,6].includes(hours)&&cfg.smc.ynNested}}:{}),baseMs:signalUnit,...(coarse?{executionRows:d.rows,executionMs:unit}:{}),...(cfg.observedGrid?{observedGrid:{...cfg.observedGrid,...(hours<.25?{captureAt:-1}:{}),accepted:cfg.observedGrid.lanes[[sym,hours,model].join('|')]||{}}}:{}),barsPerSignal:hours*H/signalUnit,model,recoveryQuotes:(cfg.recoveryQuotes||[]).flatMap(q=>q.prices?.[sym]?[{at:q.at,...q.prices[sym]}]:[]),spreadObservations:d.spreads,target:auto?(model==='2022'?'liquidity':'fixed'):settings.target,comparisonRows:grid&&peer?clipWarm(peer,settings.start-warmDays*D):peer});
    if(!auto)bias=r.bias;const isEligible=p=>{if(!auto)return true;const regime=regimeAt(map,p.signal??p.t,unit);return regime===model;};
    for(const p of [...r.ledger,...(r.open?[r.open]:[])])if(isEligible(p))all.push({...p,sym,hours,...(weekly?{weekly:weekly(p.signal)}:{})});
    for(const p of r.events.filter(p=>p.type==='FVG_ORDER'?isEligible(p):['SSL_SWEEP','BSL_SWEEP','MSS','BOS','CHOCH','CISD','SMT','SMT_SWING','PO3_ACCUMULATION','PO3_MANIPULATION','PO3_DISTRIBUTION','PO3_INVALIDATED','PO3_EXPIRED'].includes(p.type)&&(!auto||(grid?isEligible(p):regimeAt(map,p.t,unit)===model))))events.push({...p,hours,model});
@@ -47,7 +47,7 @@ function candidates(data,btc,settings){
    if(grid||eight||settings.smc?.quality||settings.smc?.mqLifecycle||['IFVG','BPR'].includes(settings.smc?.mqZone)||settings.smc?.mqGaps)zones.push(...r.zones.filter(z=>(!auto||(grid?isEligible({...z,t:z.time}):regimeAt(map,z.time,unit)===model))).map(z=>({...z,hours,model})));
    if(r.zoneRecords)zoneRecords.push(...r.zoneRecords.filter(z=>(!auto||(grid?isEligible({...z,t:z.time}):regimeAt(map,z.time,unit)===model))).map(z=>({...z,hours,model})));
   }
-  bySym.set(sym,{sym,...(grid?{coverage}:{}),tf:grid?settings.tf==='all'?'Tüm zamanlar':settings.tf:hoursList.length===1?hoursList[0]+'h':eight?'15dk–1G · 8 zaman':'2/4/6h',cfg:{...settings,smtEthRows:undefined,smtEthHours:undefined,smtBtcHours:undefined,observedGrid:undefined,notional:100},events,zones,...(zoneRecords.length?{zoneRecords:zoneRecords.slice(-200)}:{}),pendings:pending,pending:pending[0]||null,ledger:[],open:null,net:0,bias:auto?(bias==='2022'?1:bias==='ob'?-1:0):bias,asOf:d.rows.at(-1)[0]+unit,...(weekly?{weekly:weekly(d.rows.at(-1)[0]+unit)}:{})});
+  bySym.set(sym,{sym,...(grid?{coverage}:{}),tf:grid?settings.tf==='all'?'Tüm zamanlar':settings.tf:hoursList.length===1?hoursList[0]+'h':eight?'15dk–1G · 8 zaman':'2/4/6h',cfg:{...settings,smtEthRows:undefined,smtEthHours:undefined,smtBtcHours:undefined,observedGrid:undefined,inactiveWindows:undefined,recoveryQuotes:undefined,recoveryFrom:undefined,notional:100},events,zones,...(zoneRecords.length?{zoneRecords:zoneRecords.slice(-200)}:{}),pendings:pending,pending:pending[0]||null,ledger:[],open:null,net:0,bias:auto?(bias==='2022'?1:bias==='ob'?-1:0):bias,asOf:d.rows.at(-1)[0]+unit,...(weekly?{weekly:weekly(d.rows.at(-1)[0]+unit)}:{})});
  }
  return {all,bySym};
 }
@@ -56,11 +56,12 @@ function allocate(data,all,cfg){
  for(const [s,d] of data)prices.set(s,new Map(d.rows.map(r=>[r[0],r])));
  const enqueue=(m,t,p)=>{if(!m.has(t))m.set(t,[]);m.get(t).push(p)};
  let skip=0,eq=initial,peak=eq,dd=0,fees=0,fund=0,marked=eq;
- for(const p of all){if((cfg.gridV2||cfg.portfolioMode==='all8')&&p.entryTime<cfg.start){skip++;continue;}const r=prices.get(p.sym)?.get(p.entryTime),e=p.exit==null?null:prices.get(p.sym)?.get(p.exit),ref=p.entry/(1+(cfg.slip??.0002)*p.side),exref=p.exitPrice/(1-(cfg.slip??.0002)*p.side);
-  if(!r||p.side*(p.entry-p.initialStop)<=0||ref<r[3]-1e-8||ref>r[2]+1e-8||(p.exit!=null&&(!e||exref<e[3]-1e-8||exref>e[2]+1e-8))){skip++;continue;}
+ for(const p of all){if((cfg.gridV2||cfg.portfolioMode==='all8')&&p.entryTime<cfg.start){skip++;continue;}const r=prices.get(p.sym)?.get(p.entryTime),e=p.exit==null?null:prices.get(p.sym)?.get(p.exit),q=p.recoveryAt!=null?(cfg.recoveryQuotes||[]).find(x=>x.at===p.recoveryAt)?.prices?.[p.sym]:null,ref=p.entry/(1+(cfg.slip??.0002)*p.side),exref=p.exitPrice/(1-(cfg.slip??.0002)*p.side);
+  if(!r||(p.recoveryAt!=null&&(!q||p.exit!==p.recoveryAt||!['GAP_STOP','GAP_TARGET'].includes(p.reason)))||p.side*(p.entry-p.initialStop)<=0||ref<r[3]-1e-8||ref>r[2]+1e-8||(p.exit!=null&&(q?Math.abs(exref-(p.side===1?q.bid:q.ask))>1e-8:(!e||exref<e[3]-1e-8||exref>e[2]+1e-8)))){skip++;continue;}
   if(p.ynStage&&Array.isArray(p.stageFills)){let bad=false;for(const f of p.stageFills){const b=prices.get(p.sym)?.get(f.t),ref=f.price/(1-(cfg.slip??.0002)*p.side);if(!b||f.t<=p.entryTime||(p.exit!=null&&f.t>p.exit)||!(f.fraction>0&&f.fraction<=.5)||ref<b[3]-1e-8||ref>b[2]+1e-8){bad=true;break;}}if(bad){skip++;continue;}for(const f of p.stageFills)enqueue(partials,f.t,{p,f});}
-  enqueue(byTime,p.entryTime,p);if(p.exit!=null)enqueue(exits,p.exit,p);
+  enqueue(byTime,p.entryTime,p);if(p.exit!=null)enqueue(exits,p.recoveryAt!=null?Math.floor(p.exit/unit)*unit:p.exit,p);
  }
+ const settleExits=t=>{for(const p of exits.get(t)||[]){const z=active.get(p.sym);if(z?.p!==p)continue;active.delete(p.sym);const f=fee*z.rem*p.exitPrice,gross=p.side*z.rem*(p.exitPrice-p.entry);eq+=gross-f;fees+=f;closed.push({...p,qty:z.qty,remaining:z.rem,commission:z.fee+f+z.partialFees,fee:z.fee,gross:gross+z.partialGross,fund:z.fund,net:gross+z.partialGross+z.fund-z.fee-f-z.partialFees});}};
  for(let t=Math.floor(cfg.start/unit)*unit;t<cfg.end;t+=unit){
   for(const z of active.values()){
    const d=data.get(z.p.sym),r=prices.get(z.p.sym).get(t);if(!r)throw Error('Ortak kasa için eksik mum: '+z.p.sym);
@@ -80,16 +81,13 @@ function allocate(data,all,cfg){
    active.set(p.sym,{p,qty,rem:qty,fund:0,fee:f,partialGross:0,partialFees:0});
   }
   for(const {p,f} of partials.get(t)||[]){const z=active.get(p.sym);if(z?.p!==p)continue;const q=Math.min(z.rem,z.qty*f.fraction),cost=q*f.price*fee,gross=p.side*q*(f.price-p.entry);z.rem-=q;z.partialGross+=gross;z.partialFees+=cost;eq+=gross-cost;fees+=cost;}
-  for(const p of exits.get(t)||[]){
-   const z=active.get(p.sym);if(z?.p!==p)continue;
-   active.delete(p.sym);const f=fee*z.rem*p.exitPrice,gross=p.side*z.rem*(p.exitPrice-p.entry);eq+=gross-f;fees+=f;
-   closed.push({...p,qty:z.qty,remaining:z.rem,commission:z.fee+f+z.partialFees,fee:z.fee,gross:gross+z.partialGross,fund:z.fund,net:gross+z.partialGross+z.fund-z.fee-f-z.partialFees});
-  }
+  settleExits(t);
   marked=eq;
   for(const z of active.values()){const r=prices.get(z.p.sym).get(t);marked+=z.p.side*z.rem*(r[4]-z.p.entry)-fee*z.rem*r[4];}
   peak=Math.max(peak,marked);dd=Math.max(dd,peak>0?(peak-marked)/peak:0);
   months.set(new Date(t).toISOString().slice(0,7),marked);
  }
+ if((exits.get(cfg.end)||[]).some(p=>p.recoveryAt!=null)){for(const z of active.values()){const d=data.get(z.p.sym),amount=-z.p.side*z.rem*(d.fm?.[cfg.end]||0);eq+=amount;z.fund+=amount;fund+=amount;}settleExits(cfg.end);marked=eq;for(const z of active.values()){const spot=(cfg.recoveryQuotes||[]).filter(q=>q.at>=cfg.end&&q.prices?.[z.p.sym]).at(-1)?.prices[z.p.sym],px=spot?(z.p.side===1?spot.bid:spot.ask):prices.get(z.p.sym).get(cfg.end-unit)?.[4];if(Number.isFinite(px))marked+=z.p.side*z.rem*(px-z.p.entry)-fee*z.rem*px;}peak=Math.max(peak,marked);dd=Math.max(dd,peak>0?(peak-marked)/peak:0);}
  const open=[...active.values()].map(z=>({...z.p,qty:z.qty,remaining:z.rem,commission:z.fee+z.partialFees,fee:z.fee,fund:z.fund,net:z.partialGross-z.partialFees}));
  return {closed,open,marked,initial,balance:eq,net:marked-initial,dd,skip,fees,fund,months:[...months]};
 }
