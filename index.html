@@ -11266,16 +11266,6 @@ function* runPineBatches(code,bars,opt,batchSize){
   scanAlertMeta(code,out);
   return out;
 }
-// REV tracking values are known at the beginning of each candle, not half-way through it.
-function pineRevStepPath(ctx,run,spacing){
-  const first=run[0],last=run.at(-1);
-  ctx.moveTo(first.x-spacing/2,first.y);
-  for(let k=1;k<run.length;k++){
-    const x=(run[k-1].x+run[k].x)/2;
-    ctx.lineTo(x,run[k-1].y);ctx.lineTo(x,run[k].y);
-  }
-  ctx.lineTo(last.x+spacing/2,last.y);
-}
 function run(code,bars,opt){return runPineBatches(code,bars,opt,0).next().value}
 async function runPaced(code,bars,opt){
   const batches=runPineBatches(code,bars,opt,8);
@@ -11879,6 +11869,16 @@ function pineRevBadgeSlots(shapes){
     if(g.score)out.set(g.score,{loc,rank:g.stop?2:1});
   }
   return out;
+}
+// REV tracking values are known at the beginning of each candle, not half-way through it.
+function pineRevStepPath(ctx,run,spacing){
+  const first=run[0],last=run.at(-1);
+  ctx.moveTo(first.x-spacing/2,first.y);
+  for(let k=1;k<run.length;k++){
+    const x=(run[k-1].x+run[k].x)/2;
+    ctx.lineTo(x,run[k-1].y);ctx.lineTo(x,run[k].y);
+  }
+  ctx.lineTo(last.x+spacing/2,last.y);
 }
 function* paintPineSteps(ctx,out,X){
   const bars=X.bars,xOf=X.xOf,y=X.y,i0=X.i0,i1=X.i1,bw=X.bw,pw=X.pw,mode=X.mode,top=X.top,bottom=X.bottom;
