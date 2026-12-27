@@ -79,7 +79,7 @@ function render(pane,d,now=Date.now(),extra={}){
   item(pit,'p','Her sinyalden önceki güne ait arşivlenmiş ekonomik veriler. Kripto likiditesi ve eski ICE kredi spreadi arşivleri hariç. Sabit model; sonuç, tahmin garantisi değildir.','pc-market-analysis-note');
   for(const p of extra.vintage.periods||[]){const a=p.pointInTimeMacro,b=p.revisedMacroComparison;if(!a||!b)continue;
    row(pit,p.start.slice(0,4)+'–'+p.end.slice(0,4)+' · '+p.horizon+' gün',fmt(a.hitRate)+'% tarihsel yön uyumu',
-    a.directional+' yönlü / '+a.n+' pencere · aynı sinyallerde sürekli yükseliş '+fmt(a.matchedAlwaysUp)+'% · risk-on '+a.riskOn+' / risk-off '+a.riskOff+' · son revizyonlu model '+fmt(b.hitRate)+'%'+(a.directional<30?' · küçük örneklem':''));
+    a.directional+' yönlü / '+a.n+' pencere'+(p.anchorDays===30&&p.horizon===7?' · 30 günde bir örneklenen 7 günlük getiri; tüm haftalar değil':'')+' · aynı sinyallerde sürekli yükseliş '+fmt(a.matchedAlwaysUp)+'% · risk-on '+a.riskOn+' / risk-off '+a.riskOff+' · son revizyonlu model '+fmt(b.hitRate)+'%'+(a.directional<30?' · küçük örneklem':''));
   }
  }
  item(el,'p','ETF net akımları ve piyasa konsensüs sürprizleri için doğrulanmış otomatik zaman serisi henüz yok; puana eklenmez. Stablecoin arzı doğrudan net sermaye girişi değildir. Puan bir işlem önerisi değildir.','pc-market-analysis-note');

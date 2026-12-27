@@ -61,3 +61,6 @@ Kaynaklar:
 
 ### Aşama 3: kurumsal vadeli pozisyonlar (CFTC)
 Resmî [CFTC TFF Futures Only](https://publicreporting.cftc.gov/Commitments-of-Traders/TFF-Futures-Only/gpe5-46if/about_data) açık veri API'si (CME standart BTC 133741; 5 BTC/kontrat). Varlık yöneticileri ve kaldıraçlı fon net long−short kontratları, açık pozisyona oranı ve yaklaşık dört haftalık yüzde-puan değişimi. İki temel risk: pozisyonlar hedge/arbitraj ve vade geçişi içerebilir; haftalık rapor gecikmelidir. Spot ETF akımı, gerçek nakit akımı veya yön tahmini değildir, skor dışıdır. Eski/yanlış kontrat veya bozuk veri reddedilir; günlük arşive dahil edilir. Tarihsel model testi, gerçek yayın gecikmeleri ve istisnai rapor kesintileri doğrulanmadan yapılmaz.
+
+### 7 günlük örneklenmiş gerçek vintage testi
+30 günlük deneyle aynı 72 sabit arşiv tarihini tekrar kullanıp 7 gün sonraki BTC getirisini ölçer. Her haftayı kapsamaz; aralıklar çakışmaz. 2021–22 yönlü 10/24, doğru 5/10 (%50), aynı pencerelerde sürekli yükseliş %60. 2023–26 yönlü 16/48, doğru 10/16 (%62,5), aynı pencerelerde sürekli yükseliş 9/16 (%56,2). Bir tek ilave doğru uyarı, güvenilir tahmin üstünlüğü kanıtı değildir. `vintage_cached_horizons.py` var olan kayıtları kullanır, yeni API isteği veya model ayarı yapmaz.
