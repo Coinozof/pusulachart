@@ -70,3 +70,10 @@ Resmî [CFTC TFF Futures Only](https://publicreporting.cftc.gov/Commitments-of-T
 
 ### Aşama 5: açıklama öncesi enflasyon tahmini
 [Federal Reserve Bank of Cleveland — Inflation Nowcasting](https://www.clevelandfed.org/indicators-and-data/inflation-nowcasting) resmî tablo: aylık/yıllık CPI, çekirdek CPI, PCE ve çekirdek PCE. Ay ile model güncelleme tarihi doğrulanır; boş hücre, yayımlanmış gerçek veri veya sıfır yerine null kalır. 24 Aralık 2026 tarihli Aralık modeli aylık CPI %0,02, çekirdek CPI %0,24, PCE %0,15, çekirdek PCE %0,28. Bu model tahmini olup piyasa konsensüsü ve açıklanmış veri değildir; kaynak, güncelleme tarihi ve kapsam ayrı gösterilir. İleriye dönük değiştirilemez arşivle son resmi açıklama karşılaştırılabilir; henüz skora eklenmez.
+
+### Aşama 6 (araştırma): enflasyon ön tahmininin geçmiş hata ölçümü
+Cleveland Fed'in kendi [geçmiş grafik arşivi](https://www.clevelandfed.org/-/media/files/webcharts/inflationnowcasting/nowcast_month.json?sc_lang=en) 2013 Temmuz–2026 Aralık için 162 aylık grafik içeriyor. `nowcast_history.py <ham-json> <özet-json>` açıklamadan en az 1 ve 7 takvim günü önceki son tahmini, grafikteki yayımlanan gerçek veri noktasıyla eşler. Açıklama gününün tahmini kullanılmaz; Ekim 2025 veri boşluğu nedeniyle hariç tutulur. Ham veri depoya konmaz; kaynak SHA-256 ve türetilmiş özet saklanır. Gerçek noktaların ilk vintage olduğu ayrıca doğrulanmadığından çalışma araştırma niteliğindedir.
+- 2023–26, 46 aylık CPI verisi: açıklama öncesi son tahminin ortalama mutlak hatası 0,095 yüzde puan; 7 gün öncesinde 0,094. Son yayınlanan enflasyonu tekrar varsayma kıyası yaklaşık 0,221. Son tahminin tarihsel mutlak hata %90 yüzdelik değeri 0,241 yüzde puan.
+- 2021–22, 24 aylık CPI: son tahmin hatası 0,224; %90 yüzdelik 0,450 yüzde puan. Yüksek enflasyonda model belirgin zayıflıyor.
+- Çekirdek CPI 2021–22 son tahmin hatası 0,207; son açıklamayı tekrar varsayma hatası 0,184. Her dönemde üstünlük yok.
+- Model tahmini piyasanın fiyatladığı beklenti değil; geçmiş hata yüzdelikleri geleceğe yönelik kalibre güven aralığı veya BTC yön sinyali değildir. Skora, botlara ve emir yollarına bağlantı yok.
