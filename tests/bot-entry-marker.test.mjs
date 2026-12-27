@@ -42,3 +42,8 @@ test('exit label is stacked, whole dollars, loss red, and exact price triangle',
  drawCloses(g,env,[{t:1,price:95,pct:75,net:-545.5,kind:'TP1'}],()=>0,1);
  assert.deepEqual(texts.map(x=>x[0]),['(%75)','(-545$)','TP1']);assert.equal(texts[1][2],'#dc2626');assert.equal(points[0][1],105);assert.ok(texts[0][1]<texts[1][1]&&texts[1][1]<texts[2][1]);
 });
+test('REV card documents four LONG and four SHORT rules and separate execution confirmation',()=>{
+ const panel=fs.readFileSync(new URL('../rev-czf-bot-panel.mjs',import.meta.url),'utf8');
+ for(const side of ['LONG','SHORT'])for(let i=1;i<=4;i++)assert.ok(panel.includes(side+' GİRİŞ '+i+' ·'));
+ assert.ok(panel.includes('Sadece sonraki tek kapanmış mum'));
+});

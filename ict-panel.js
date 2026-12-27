@@ -224,7 +224,7 @@ function paint(ctx,e,r,spotReference=false,forward=false,shared=false){
   if(up)tri([x,cy],[x-sz,cy+9],[x+sz,cy+9]);else tri([x,cy],[x-sz,cy-9],[x+sz,cy-9]);
   // Exact fill level: triangle points left toward the entry candle; not the signal/limit price.
   const px=Math.min(pw-9,x+Math.max(3,bw*.38));if(yy>=0&&yy<=mainH)tri([px,yy],[px+8,yy-4],[px+8,yy+4]);
-  ctx.fillText(name+(up?' L':' S')+' '+Number(p.entry).toLocaleString('tr-TR',{maximumFractionDigits:8}),px+10,yy-6);
+  ctx.fillText(name+(up?' LONG':' SHORT')+' '+Number(p.entry).toLocaleString('tr-TR',{maximumFractionDigits:8}),px+10,yy-6);
   window.PusulaBotEntryLabel?.draw(ctx,e,x,low,window.PusulaBotEntryLabel.money(p,p.entry),p.side);
   const end=Math.min(i1,p.exit!=null?idx(p.exit):i+24);
   for(const [v,c]of [[p.entry,color(p.side)],[p.initialStop??p.stop,'#e45454'],[p.target,'#21bb7a']]){if(!Number.isFinite(v))continue;ctx.strokeStyle=c;ctx.beginPath();ctx.moveTo(x,y(v));ctx.lineTo(xOf(Math.max(i,end)),y(v));ctx.stroke();}

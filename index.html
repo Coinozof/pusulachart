@@ -11845,6 +11845,21 @@ function PinePaint(ctx,out,X){
 }
 // REV badges are stacked outward from the entry label, in screen pixels, not price units.
 // Keep this presentation-only: Pine signals, bars, score and server alarms do not change.
+// Chart presentation only: executed directions use full text and repeat the actual causal
+// NU/GU badge on the next confirmed entry candle, without inventing a signal or alarm.
+function pineRevPresentationShapes(shapes){
+  const out=shapes.map(s=>s.title==='REV giriş LONG'?{...s,text:'LONG'}:s.title==='REV giriş SHORT'?{...s,text:'SHORT'}:s);
+  const causes=new Map();
+  for(const s of shapes)if(s.display!=='none'&&/^REV (NU|GU) (LONG|SHORT)$/.test(s.title))causes.set(s.i+'|'+s.title.split(' ').at(-1),s);
+  for(const e of out.slice()){
+    if(e.display==='none'||!/^REV giriş (LONG|SHORT)$/.test(e.title))continue;
+    const side=e.title.split(' ').at(-1),key=e.i+'|'+side;
+    if(causes.has(key))continue;
+    const prior=causes.get((e.i-1)+'|'+side);
+    if(prior)out.push({...prior,i:e.i,loc:e.loc});
+  }
+  return out;
+}
 function pineRevBadgeSlots(shapes){
   const out=new Map(), groups=new Map();
   const entryTitles=new Set(['Long etiketi','Short etiketi','REV giriş LONG','REV giriş SHORT','REV çıkış LONG','REV çıkış SHORT']);
@@ -12086,8 +12101,8 @@ function* paintPineSteps(ctx,out,X){
         noBackground:style.endsWith('none'),stars:l.czfSupportStars
       });
     }
-    const revBadgeSlots=pineRevBadgeSlots(out.shapes);
-    for(const [index,s] of out.shapes.entries()){
+    const shownShapes=pineRevPresentationShapes(out.shapes),revBadgeSlots=pineRevBadgeSlots(shownShapes);
+    for(const [index,s] of shownShapes.entries()){
       if(index%24===0) yield;
       if(mode==='sub'&&s.forceOverlay)continue;
       if(s.i<i0||s.i>i1||!bars[s.i]||s.display==='none')continue;

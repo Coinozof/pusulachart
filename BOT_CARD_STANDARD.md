@@ -25,3 +25,4 @@ Her kartta Seçili Pariteler düğmesinin solunda onaylı market kapatma. Yalnı
 
 - Gerçek kayıtlı giriş fiyatı mum üzerinde sola bakan üçgenle, kaydedilmiş işlem tutarı mumun altında gösterilir. Teminat bilinmiyorsa gerçek pozisyon nominali ayrı belirtilir; eksik tutar uydurulmaz. Geçmiş test ve ileri sanal işlem ayrı işaretlenir.
 - Her gerçekleşen çıkışta gerçek fiyat işareti, üstte kapatılan orijinal pozisyon yüzdesi ve altında gerçekleşen net K/Z gösterilir. Tutar tam dolar ve bitişik $; artı yeşil, eksi kırmızı, eksik veri uydurulmaz.
+- Gerçek giriş mumunda LONG/SHORT tam yazılır, diğer etiketler kısa kalır; NU/GU neden etiketi gerçek girişin yanında çakışmadan dizilir. Bekleyen aday giriş sayılmaz.

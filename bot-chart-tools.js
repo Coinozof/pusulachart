@@ -101,9 +101,9 @@ const entryMoney=(p,price)=>{
  const lev=[p.leverage,p.x,p.avwapLeverage,p.avwap3xLeverage,p.cardPolicy?.leverage].find(positive);
  return {amount:lev?gross/Number(lev):gross,kind:lev?'cash':'position'};
 };
-function drawEntryAmount(ctx,env,x,low,money,direction){
+function drawEntryAmount(ctx,env,x,low,money,direction,extra=0){
  if(!money||!Number.isFinite(low))return;
- const yy=low+(direction===1?24:8);
+ const yy=low+(direction===1?24:8)+extra;
  if(yy<0||yy+11>env.mainH)return;
  const {amount,kind}=money,txt=dollar(amount)+(kind==='position'?' poz.':'');
  ctx.save();ctx.font='bold 10px sans-serif';ctx.textAlign='center';ctx.textBaseline='top';
@@ -221,7 +221,7 @@ window.__pcPaintOtherBots=(ctx,e)=>{
  const {bars,xOf,y,i0,i1,pw,mainH,bw}=e;if(!bars?.length||!e.curSym||!['bn','bnf'].includes(e.curSym.src))return;
  const sym=norm(e.curSym.s),span=Number(e.curTf?.ms)||(bars.length>1?bars.at(-1).t-bars.at(-2).t:3600000),find=t=>{let a=0,b=bars.length;while(a<b){const m=(a+b)>>1;if(bars[m].t<=t)a=m+1;else b=m}return a-1};
  const opened=q('.ict-chart-card:not([hidden]) [data-setup-list]');if(opened&&(opened.dataset.setupContext!==sym+'|'+span||Number(opened.dataset.nextExpiry)<=Date.now()))renderWatchList(opened.dataset.setupList,opened,e);
- const rows=window.__pcChartBotTrades?.()||[],exitStack=new Map();
+ const rows=window.__pcChartBotTrades?.()||[],exitStack=new Map(),entryStack=new Map();
  ctx.save();ctx.beginPath();ctx.rect(0,0,pw,mainH);ctx.clip();ctx.font='bold 10px sans-serif';ctx.textAlign='left';ctx.textBaseline='middle';
  for(const [key,label]of [['avwap','3XG'],['czf','CZF'],['alfa-v2','ALFA'],...research.map(([k,l,short])=>[k,short])]){
   const pref=controls.get(key==='alfa-v2'?'alfa':key)?.setup;if(!pref?.attached||!pref.visible)continue;
@@ -234,8 +234,8 @@ window.__pcPaintOtherBots=(ctx,e)=>{
    }
    const tri=(a,b,c)=>{ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.lineTo(...c);ctx.closePath();ctx.fill()};
    tri([x,py],[x-5,py+(long?9:-9)],[x+5,py+(long?9:-9)]);
-   const px=Math.min(pw-9,x+Math.max(3,bw*.38));if(yy>=0&&yy<=mainH){tri([px,yy],[px+8,yy-4],[px+8,yy+4]);ctx.fillText(label+' '+(p.bt?'BT':'PAPER')+' '+(e.curSym.src==='bn'?'USD-M ':'')+p.entry.toLocaleString('tr-TR',{maximumFractionDigits:8}),px+10,yy);}
-   drawEntryAmount(ctx,e,x,y(bar.l),p.money,p.side);
+   const px=Math.min(pw-9,x+Math.max(3,bw*.38));if(yy>=0&&yy<=mainH){tri([px,yy],[px+8,yy-4],[px+8,yy+4]);ctx.fillText(label+' '+(long?'LONG':'SHORT')+' '+(p.bt?'BT':'PAPER')+' '+(e.curSym.src==='bn'?'USD-M ':'')+p.entry.toLocaleString('tr-TR',{maximumFractionDigits:8}),px+10,yy);}
+   if(p.money){const extra=(entryStack.get(i)||0)+(p.key==='rev'&&p.side===1?48:0);drawEntryAmount(ctx,e,x,y(bar.l),p.money,p.side,extra);entryStack.set(i,extra+12);}
   }
  }
  ctx.restore();
