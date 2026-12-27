@@ -31,7 +31,7 @@ function mount(){const rows=$('scBotRows');if(!rows||$('starBotCard')||!Scope)re
     const symbols=[...new Set((observed.openPositions||[]).map(p=>p.symbol))],since=Number(priorState.lastBoundary??priorState.start);
     const data=await window.PusulaPaperMarketCloseData.fetchData(host(),symbols,since,null);verify();
     const terminal=window.PusulaSniper.manualMarketClose(observed,{...data,config:session.settings.config});
-    const next={...previous,result:terminal,watch:{plans:[],observations:[]},state:{...priorState,paused:true,manualMarketClosed:true}};
+    const next={...previous,result:terminal,watch:{...previous.watch,tracked:session.settings.symbols.length,frames:previous.watch?.frames||[],plans:[],observations:[]},state:{...priorState,paused:true,manualMarketClosed:true}};
     session.state=next.state;lastForward=next;
     if(!persistRun()){session.state=priorState;lastForward=previous;throw Error('Market kapanışı kaydedilemedi; işlemler korundu.');}
     render(next);$('starBadge').textContent='Kapalı';$('starStatus').textContent='Açık sanal işlemler market fiyatından kapatıldı. Bot durdu; tekrar Kaydet gerekir.';

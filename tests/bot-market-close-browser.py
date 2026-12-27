@@ -10,13 +10,16 @@ with sync_playwright() as p:
  const keys=['sniper','star','bakome','darula','apex','fractal'];
  for(const key of keys){const settings={symbols:['BTCUSDT'],mode:'card:1h',frame:'card:1h',hours:'card:1h',strategy:'all',config:{initial:1000,risk:.01,cardPolicy:{scope:'current',frame:'1h',strategy:'all',cash:1000,available:1000,leverage:1,allocation:'fixed',amount:100,maxOpen:3}}},state={version:1,start,lastBoundary:edge,candidates:[],inactive:[],checkpoint:null,paused:true};
  const result={initial:1000,final:1000,net:0,dd:0,closed:0,open:1,pending:1,fees:.1,funding:0,profitBuffer:0,ledger:[],openPositions:[{id:key+'-open',symbol:'BTCUSDT',side:1,qty:2,entry:100,entryAt:now-1800000,entryFee:.1,fund:0,mode:'day',scenario:'fixture',signalTf:'1h',mark:100}],pendingOrders:[{id:'p'}],byMode:{day:{count:0,net:0,win:0},swing:{count:0,net:0,win:0}}};
- sessionStorage.setItem('pc-paper-runtime-v1:'+key,JSON.stringify({version:1,value:{settings,state,last:{mode:'PAPER_FORWARD',state,result,watch:{plans:[],observations:[]}}}}));}
+ sessionStorage.setItem('pc-paper-runtime-v1:'+key,JSON.stringify({version:1,value:{settings,state,last:{mode:'PAPER_FORWARD',state,result,watch:{tracked:1,frames:['1h'],plans:[],observations:[]}}}}));}
  const pos={side:1,entry:100,qty:2,remaining:1,entryTime:now-1800000,signal:now-1900000,fee:.1,fund:.2,commission:.15,partialGross:2,partialFee:.05,model:'2022',hours:1,stop:90,target:120};
  const snap={sym:'BTCUSDT',tf:'1h',cfg:{notional:100},ledger:[],open:pos,pending:null,net:0,zones:[],events:[]};
  sessionStorage.setItem('pc-paper-runtime-v1:ict',JSON.stringify({version:1,value:{startLive:start,livePairs:['BTCUSDT'],lastGoodEnd:edge,lastObservedBoundary:edge,observedLanes:{},liveConfig:{portfolioMode:'fixed',gridV2:false,tf:'1h',model:'2022',baseMs:3600000,fee:.0005,slip:.0002,notional:100},snapshots:[['BTCUSDT',snap]],portfolio:null}}));
  })()""")
+ errors=[];pg.on('pageerror',lambda e: errors.append(str(e)))
  pg.goto(URL+'?botCardV3=preview')
- pg.wait_for_function("document.querySelectorAll('#scBotRows .pc-premium-card').length>=12")
+ try:pg.wait_for_function("document.querySelectorAll('#scBotRows .pc-premium-card').length>=12")
+ except Exception:
+  print('Mount errors',errors,'mounted',pg.locator('[data-unified-bot]').evaluate_all('els=>els.map(e=>e.dataset.unifiedBot)'),flush=True);raise
  pg.evaluate("""()=>{const old=window.__pcIctHost;window.__marketFail=false;window.__pcIctHost=()=>({...old(),request:async(route,q)=>{if(route==='/fundingRate')return [];if(route==='/ticker/bookTicker')return window.__marketFail?[]:[{symbol:'BTCUSDT',bidPrice:'110',askPrice:'111',time:Date.now()-100}];throw Error('Only market test routes allowed');}});state.journal.push({id:'native-avwap-fixture',source:'ai_sim',botTag:'AVWAP-3X',sym:'BTCUSDT.P',status:'open',side:'LONG',entry:100,qty:1,value:100,entryAt:Date.now()-1800000,pnl:0,testExchange:'bnf',avwapFeeFrac:.001},{id:'native-czf-fixture',source:'ai_sim',botTag:'CZF MTF',sym:'BTCUSDT.P',status:'open',side:'SHORT',entry:120,qty:1,value:120,entryAt:Date.now()-1800000,pnl:0,testExchange:'bnf',avwapFeeFrac:.001});saveState();}""")
  pg.locator('#workspaceRail [data-dock=scan]').click()
  decision={'accept':True}
