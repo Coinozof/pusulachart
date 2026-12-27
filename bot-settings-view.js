@@ -128,7 +128,7 @@ function mount(host,adapter){
   try{const s=state(),v=s.values||{},cap=s.capabilities||{};for(const [k,el]of controls){if(computed.has(k)||k==='excel'||k==='test')continue;
     if(k==='from'||k==='to'){if(document.activeElement!==el)el.value=testDates[k];el.disabled=!s.canBacktest||s.testRunning;continue;}
     const supported=cap[k]===true;el.disabled=!supported||!!s.locked;el.title=!supported?'Bu stratejide bu alan uygulanmaz.':s.locked?'Etkin veya kayıtlı oturum ayarları korunuyor. Botu durdurup düzenleyin.':help[k]||'';
-    if(el.tagName==='SELECT'){const opts=k==='scope'?makeOpt(s.scopes||[],'Parite Seç'):k==='strategy'?[['all','Tümü'],...(s.strategies||[]).filter(([v])=>v!=='all')]:choice[k];if(document.activeElement!==el||el.disabled)options(el,opts,v[k]);}
+    if(el.tagName==='SELECT'){const opts=k==='scope'?makeOpt(s.scopes||[],'Parite Seç'):k==='strategy'?(s.strategyAll===false?(s.strategies||[]):[['all','Tümü'],...(s.strategies||[]).filter(([v])=>v!=='all')]):choice[k];if(document.activeElement!==el||el.disabled)options(el,opts,v[k]);}
     else if(document.activeElement!==el||el.disabled)el.value=v[k]??'';
    }
    const amt=controls.get('amount');amt.max=v.allocation==='percent'?'100':'';amt.min=v.allocation==='percent'?'1':'0.01';amt.placeholder=v.allocation==='percent'?'%':'USDT';

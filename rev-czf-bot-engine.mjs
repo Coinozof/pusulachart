@@ -1,9 +1,11 @@
 /* Independent REV-CZF paper ledger. No account or exchange order API. */
 export const TP1=.75, FEE=.0005, SLIP=.0002;
+export function tp1Ratio(strategy){if(strategy==null||strategy==='rev75')return TP1;if(strategy==='rev25')return .25;if(strategy==='rev50')return .50;throw Error('REV-CZF TP1 stratejisi geçersiz.');}
 const finite=n=>typeof n==='number'&&Number.isFinite(n),pos=n=>finite(n)&&n>0;
 const key=(symbol,frame)=>symbol+'|'+frame;
 export function create(policy){
  if(!policy||!pos(policy.cash)||!finite(policy.available)||policy.available<0||policy.available>policy.cash||!pos(policy.leverage)||!['fixed','percent'].includes(policy.allocation)||!pos(policy.amount)||policy.allocation==='percent'&&policy.amount>100)throw Error('REV-CZF kayıtlı kasa veya işlem tutarı geçersiz.');
+ tp1Ratio(policy.strategy);
  if(policy.aiScore!=null||policy.tp2Stop!=null||policy.tp3Stop!=null||policy.target&& !['reverse','pct:1','pct:2','pct:3','pct:4','r:1','r:2','r:3','r:4'].includes(policy.target)||policy.tp1Stop&&!['entry','entry+1'].includes(policy.tp1Stop))throw Error('Seçilen ayar REV-CZF özgün stratejisinde desteklenmiyor.');
  return {version:1,policy:{...policy},cash:policy.cash,positions:{},ledger:[],boundaries:{},fees:0,funding:0,peak:policy.cash,drawdown:0,sequence:0};
 }
@@ -54,7 +56,7 @@ export function apply(s,{symbol,frame,event,quote,funding=[],historical=false,no
  else if(p&&event.tp&&!p.partial){
   const ref=px(p.side,false),liquidation=ref*(1-p.side*SLIP);
   if(p.side*(liquidation-p.entry)>FEE*(liquidation+p.entry)){
-   exit(n,p,ref,p.initialQty*TP1,'TP1',at);p.partial=true;
+   exit(n,p,ref,p.initialQty*tp1Ratio(n.policy.strategy),'TP1',at);p.partial=true;
    const configured=n.policy.tp1Stop==='entry'?p.entry:n.policy.tp1Stop==='entry+1'?p.entry*(1+p.side*.01):null;
    if(configured!==null)p.stop=configured;
   }
