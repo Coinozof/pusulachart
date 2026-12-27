@@ -49,7 +49,7 @@ test('RBB confirmations and flips color only their own labels, with identical al
  const before=src.replace('rbbOutputLong ? #2563EB : longColor','longColor').replace('rbbOutputShort ? #EA580C : shortColor','shortColor');
  const counts={LONG:0,SHORT:0,normal:0};
  for(const tf of ['30','60']){
-  const opts={inputs:{'RBB pivot sağ/sol mum':6},tf,sym:'BTCUSDT.P',compatV6:true,lastConfirmed:true};
+  const opts={inputs:{'RBB pivot sağ/sol mum':6,'Gizli ARSI uyumsuzluğu · LONG/SHORT':false},tf,sym:'BTCUSDT.P',compatV6:true,lastConfirmed:true};
   const previous=context.PusulaPine.run(before,bars,opts);
   const actual=context.PusulaPine.run(src+'\nplot(rbbOutputLong?1:0,title="RBBL")\nplot(rbbOutputShort?1:0,title="RBBS")',bars,opts);
   assert.equal(actual.err,null);assert.equal(previous.err,null);
