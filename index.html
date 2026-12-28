@@ -2980,6 +2980,13 @@ canvas{image-rendering:auto}
 #card-watch .wl-table{width:100%;min-width:max-content;border-collapse:separate;border-spacing:0 2px}
 #card-watch .wl-table th{position:sticky;top:0;z-index:2;background:var(--panel);font:650 10px var(--font);color:var(--muted);padding:2px 5px 4px;border-bottom:1px solid var(--line)}
 #card-watch .wl-table th.sym-th:first-child{z-index:5}
+/* The third watchlist row: add to the list whose Parite heading is shown. */
+#card-watch .wl-table .wl-header-add{display:inline-flex;vertical-align:middle;align-items:center;justify-content:center;width:24px;height:20px;margin-left:3px;padding:0;border:0;border-radius:5px;background:transparent!important;box-shadow:none!important;color:#089c5b!important;cursor:pointer;touch-action:manipulation}
+#card-watch .wl-table .wl-header-add svg{width:16px;height:16px;pointer-events:none;stroke:currentColor;stroke-width:3.5;stroke-linecap:round}
+#card-watch .wl-table .wl-header-add:hover,#card-watch .wl-table .wl-header-add[aria-expanded=true]{background:color-mix(in srgb,#089c5b 15%,transparent)!important}
+#card-watch .wl-table .wl-header-add:focus-visible{outline:2px solid #089c5b;outline-offset:1px}
+html[data-pc-liquid] #card-watch .wl-table .wl-header-add{color:#089c5b!important}
+
 #card-watch .wl-table .pair-row{--wl-row:color-mix(in srgb,var(--fg) 5.5%,var(--bg));position:relative;color:var(--fg)}
 #card-watch .wl-table .pair-row:hover{--wl-row:color-mix(in srgb,var(--fg) 10%,var(--bg))}
 #card-watch .wl-table .pair-row.cur{--wl-row:color-mix(in srgb,var(--accent) 18%,var(--bg))}
@@ -28170,6 +28177,7 @@ function wlInit() {
 const wlDD = document.createElement('div'); wlDD.id = 'wlDD'; wlDD.className = 'pop wl-dd watch-overlay hidden'; document.body.appendChild(wlDD);
 const wlMenuButtons = $$('#card-watch [aria-controls="wlDD"]');
 let wlDDKind = null;
+let watchHeaderAddOwner=null;
 function pineDecisionCap(out) { if (!out || out.err) return null; const m = out.alertMeta || {};
   if (m.hasStratOrders || (out.meta && out.meta.kind === 'strategy')) return 'Strateji';
   if ((out.alertConds && out.alertConds.length) || m.hasAlertFn || (out.alerts && out.alerts.length)) return 'Alarm'; return null; }
@@ -29480,7 +29488,8 @@ function wlCloseDD() {
   wlDD.classList.remove('wl-anchored-pop');
   wlDDAnchorEl = null;
   $('#card-watch').classList.remove('watch-menu-open');
-  wlDDKind = null;watchPairContext=null;
+  wlDDKind = null;watchPairContext=null;watchHeaderAddOwner=null;
+  $$('[data-watch-header-add][aria-expanded=true]').forEach(button=>button.setAttribute('aria-expanded','false'));
   watchSymbolPicker?.clear(); watchSymbolPicker=null;
   watchListEdit=null;
   wlMenuButtons.forEach(button => button.setAttribute('aria-expanded', 'false'));
@@ -29560,7 +29569,7 @@ document.addEventListener('keydown',event=>{
 
     if(watchListEdit?.type==='delete'){event.preventDefault();closeWatchDeletePopup(true);return;}
     if(watchListEdit?.type==='bulk-delete'){event.preventDefault();watchListEdit=null;refreshWatchBulkMode();return;}
-    const trigger=wlMenuButtons.find(button=>button.getAttribute('aria-expanded')==='true');
+    const trigger=$('[data-watch-header-add][aria-expanded=true]')||wlMenuButtons.find(button=>button.getAttribute('aria-expanded')==='true');
     wlCloseDD(); trigger?.focus();
   }
 });
@@ -29652,7 +29661,11 @@ function renderWatchlist(periodic=false) {
     html += '<tr>';
     for (const c of cols) {
       const isS = sort && sort.col === c.id, arr = isS ? (sort.dir===-1?' ▼':' ▲') : '';
-      if (c.id === 'sym') html += `<th class="sym-th" data-wsort="${fl.id}" data-wcol="${c.id}" data-wtip="${c.id}">${active?c.lbl:esc(fl.name)}${arr}</th>`;
+      if (c.id === 'sym') {
+        const mayAdd=canReorder&&(!marketView||Boolean(marketView.groupKey));
+        const add=mayAdd?`<button type="button" class="wl-ib wl-header-add" data-watch-header-add="${esc(fl.id)}" aria-label="Bu listeye yeni parite ekle" title="${esc(fl.name)} · Yeni parite ekle" aria-controls="wlDD" aria-expanded="${watchHeaderAddOwner===fl.id&&wlDDKind==='add'}"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none"><path d="M8 2.5v11M2.5 8h11"/></svg></button>`:'';
+        html += `<th class="sym-th" data-wsort="${fl.id}" data-wcol="${c.id}" data-wtip="${c.id}">${active?c.lbl:esc(fl.name)}${arr}${add}</th>`;
+      }
       else html += `<th class="${c.id==='sig'?'':'tr'}" data-wsort="${fl.id}" data-wcol="${c.id}" data-wtip="${c.id}" style="${isS?'color:var(--accent)':''}">${c.lbl}${arr}</th>`;
     }
     html += '</tr>';
@@ -30263,6 +30276,22 @@ watchRows.addEventListener('keydown',event=>{
 });
 
 watchRows.addEventListener('click', (e) => {
+  const headerAdd=e.target.closest('[data-watch-header-add]');
+  if(headerAdd){
+    e.stopPropagation();
+    if(accountWorkspace.viewer())return;
+    const id=headerAdd.dataset.watchHeaderAdd;
+    const group=marketView?.id===id&&marketView.groupKey;
+    if(!group&&!state.favLists.some(list=>list.id===id))return;
+    // Existing add form, existing symbol source/validation and existing save path.
+    if(wlDDKind==='add'&&watchHeaderAddOwner!==id)wlCloseDD();
+    wlOpenDD('add',headerAdd);
+    if(wlDDKind!=='add'||wlDD.classList.contains('hidden'))return;
+    const target=$('#wlRefTarget');
+    if(target){target.value=group?'':id;target.dispatchEvent(new Event('change',{bubbles:true}));}
+    watchHeaderAddOwner=id;headerAdd.setAttribute('aria-expanded','true');
+    return; // Clicking + must never sort the Parite column.
+  }
   if (e.target.closest('.wl-grip,[data-section-handle]')) return;
   const section=e.target.closest('[data-remove-watch-section]');
   if (section) {
