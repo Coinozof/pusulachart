@@ -7,6 +7,7 @@ with sync_playwright() as p:
  for w in (1366,390,320):
   pg=b.new_page(viewport={'width':w,'height':880},has_touch=w<768,is_mobile=w<768,locale='tr-TR',service_workers='block')
   pg.route('**/*',lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort());pg.route_web_socket('**/*',lambda ws:None)
+  pg.route('https://fapi.binance.com/fapi/v1/exchangeInfo',lambda r:r.fulfill(json={'symbols':[{'symbol':'BTCUSDT','baseAsset':'BTC','quoteAsset':'USDT','status':'TRADING','contractType':'PERPETUAL','pricePrecision':2}]},headers={'Access-Control-Allow-Origin':'*'}))
   pg.add_init_script('Date.now=()=>Date.UTC(2026,5,1,12,1,1)')
   pg.goto(URL+'?botCardV3=preview')
   pg.wait_for_function("!!document.querySelector('[data-unified-bot=senior]')")
@@ -14,7 +15,6 @@ with sync_playwright() as p:
   pg.locator('#pcMobRadarBtn' if w<768 else '#workspaceRail [data-dock=scan]').click();pg.locator('#seniorSettings').click()
   card=pg.locator('[data-unified-bot=senior]');expect(card).to_be_visible()
   pg.wait_for_function("()=>[...document.querySelector('[data-unified-bot=senior] [data-field=scope]').options].some(o=>o.value==='__pair_search')")
-  pg.evaluate("()=>resolveSym('BTCUSDT.P')")
   card.locator('[data-field=scope]').select_option('__pair_search');card.locator('[data-bot-pair-search]').fill('BTCUSDT');card.locator('.pc-bot-pair-results [data-symbol-option]').filter(has_text='BTCUSDT.P').first.click();expect(card.locator('[data-field=scope]')).to_have_value('pair:BTCUSDT');card.locator('[data-field=frame]').select_option('12h')
   card.locator('[data-field=leverage]').select_option('2');card.locator('[data-field=allocation]').select_option('fixed')
   card.locator('[data-field=amount]').fill('50');card.locator('[data-field=amount]').press('Tab')
