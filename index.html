@@ -12649,6 +12649,33 @@ const SYMS = [
   { s:'0700.HK', n:'Tencent Holdings', c:'cin', src:'yf', id:'0700.HK', p:420, d:2 },
   { s:'1211.HK', n:'BYD Company', c:'cin', src:'yf', id:'1211.HK', p:278, d:2 },
   { s:'BABA', n:'Alibaba Group', c:'abd', src:'yf', id:'BABA', p:95, d:2 },
+  // Büyük dünya borsalarının ana endeksleri · gerçek endeks sembolleri.
+  {s:'IXIC',n:'Nasdaq Composite',c:'abd',src:'yf',id:'^IXIC',d:2},
+  {s:'RUT',n:'Russell 2000',c:'abd',src:'yf',id:'^RUT',d:2},
+  {s:'SSMI',n:'İsviçre SMI',c:'avrupa',src:'yf',id:'^SSMI',country:'CH',d:2},
+  {s:'AEX',n:'Amsterdam AEX',c:'avrupa',src:'yf',id:'^AEX',country:'NL',d:2},
+  {s:'IBEX',n:'İspanya IBEX 35',c:'avrupa',src:'yf',id:'^IBEX',country:'ES',d:2},
+  {s:'KOSPI',n:'Güney Kore KOSPI',c:'diger',src:'yf',id:'^KS11',country:'KR',d:2},
+  {s:'TWII',n:'Tayvan TAIEX',c:'diger',src:'yf',id:'^TWII',country:'TW',d:2},
+  {s:'NIFTY50',n:'Hindistan Nifty 50',c:'diger',src:'yf',id:'^NSEI',country:'IN',d:2},
+  {s:'SENSEX',n:'Hindistan BSE Sensex',c:'diger',src:'yf',id:'^BSESN',country:'IN',d:2},
+  {s:'STI',n:'Singapur Straits Times',c:'diger',src:'yf',id:'^STI',country:'SG',d:2},
+  {s:'ASX200',n:'Avustralya S&P/ASX 200',c:'diger',src:'yf',id:'^AXJO',country:'AU',d:2},
+  {s:'TSX',n:'Kanada S&P/TSX Composite',c:'diger',src:'yf',id:'^GSPTSE',country:'CA',d:2},
+  {s:'IBOV',n:'Brezilya Bovespa',c:'diger',src:'yf',id:'^BVSP',country:'BR',d:2},
+  // Tarihsel vadeli emtia serileri, ons spot fiyatıyla aynı enstrüman değildir.
+  {s:'GC=F',n:'Altın · Vadeli tarihsel seri',c:'maden',src:'yf',id:'GC=F',d:2},
+  {s:'SI=F',n:'Gümüş · Vadeli tarihsel seri',c:'maden',src:'yf',id:'SI=F',d:3},
+  {s:'CL=F',n:'WTI petrol · Vadeli tarihsel seri',c:'diger',src:'yf',id:'CL=F',d:2},
+  {s:'BZ=F',n:'Brent petrol · Vadeli tarihsel seri',c:'diger',src:'yf',id:'BZ=F',d:2},
+  // CoinGecko USD piyasa değeri 28.12.2026 ilk 10 anlık sıralaması.
+  // Bu USD referans serileri Binance spot/vadeli kontratlarından ayrıdır.
+  ...[
+    ['BTC-USD','Bitcoin'],['ETH-USD','Ethereum'],['USDT-USD','Tether'],
+    ['USDC-USD','USD Coin'],['BNB-USD','BNB'],['XRP-USD','XRP'],
+    ['SOL-USD','Solana'],['FIGRHELOC-USD','Figure HELOC'],
+    ['TRX-USD','TRON'],['HYPE32196-USD','Hyperliquid']
+  ].map(([id,n])=>({s:id,id,n:n+' / USD · Tarihsel',c:'kripto',src:'yf',d:4})),
   // Forex
   { s:'EURUSD', n:'Euro / ABD Doları', c:'forex', src:'yf', id:'EURUSD=X', fx:['EUR','USD'], p:1.085, d:4 },
   { s:'USDTRY', n:'ABD Doları / Türk Lirası', c:'forex', src:'yf', id:'USDTRY=X', fx:['USD','TRY'], p:38.5, d:4 },
@@ -12668,6 +12695,17 @@ const SYMS = [
     ['TLT','iShares 20+ Year Treasury','Tahvil'],['IEF','iShares 7–10 Year Treasury','Tahvil']
   ].map(([s,n,group])=>({s,n,group,id:s,c:'etf',src:'yf',d:2})),
 ];
+const HISTORICAL_MARKETS = [
+  ['BIST',['XU100','XU030']],
+  ['ABD',['SPX','DJI','NDX','IXIC','RUT','DXY','VIX']],
+  ['Avrupa',['DAX','FTSE','CAC40','STOXX50','SSMI','AEX','IBEX']],
+  ['Asya',['N225','HSI','SSEC','KOSPI','TWII','NIFTY50','SENSEX','STI']],
+  ['Diğer Borsalar',['ASX200','TSX','IBOV']],
+  ['Emtia',['XAUUSD','XAGUSD','XPTUSD','XPDUSD','GC=F','SI=F','CL=F','BZ=F']],
+  ['Kripto · İlk 10',['BTC-USD','ETH-USD','USDT-USD','USDC-USD','BNB-USD','XRP-USD','SOL-USD','FIGRHELOC-USD','TRX-USD','HYPE32196-USD']]
+];
+const historicalSymbols=new Set(HISTORICAL_MARKETS.flatMap(([,symbols])=>symbols));
+for(const market of SYMS)if(historicalSymbols.has(market.s))market.historical=true;
 const CATS = [['tumu','Tümü'],['kripto','Kripto'],['maden','Maden'],['bist','BIST'],['abd','ABD'],['avrupa','Avrupa'],['japonya','Japonya'],['cin','Çin'],['forex','Forex']];
 const ALL_TFS = [
   { k:'1d', lbl:'1 Dakika', ms:6e4, bi:'1m', yi:'1m', yr:'5d' },
@@ -12746,6 +12784,7 @@ function currencyPair(id) {
 
 const BYS = {}, BYID = {}, T = {};
 function regSym(x){
+  if(historicalSymbols.has(x.s))x.historical=true;
   const previous = BYS[x.s];
   if (!previous && !SYMS.includes(x)) SYMS.push(x);
   else if (previous && previous !== x) SYMS[SYMS.indexOf(previous)] = x;
@@ -28312,10 +28351,13 @@ compactSplitToolbar.addEventListener('change',()=>{
   else updateWatchMarkets(watchActiveList());
 });
 function localMarketGroups(key){
+  if(key==='endeks'){
+    const groups=HISTORICAL_MARKETS.map(([label,symbols])=>[label,symbols.map(s=>BYS[s]).filter(Boolean)]);
+    return [['Tümü',groups.flatMap(([,rows])=>rows)],...groups];
+  }
   const index=m=>(m.id.startsWith('^')&&m.c!=='makro')||['XU100','XU030','SSEC','DXY'].includes(m.s);
   const rows=SYMS.filter(m=>key==='endeks'?index(m):matchesMarket(m,key)||(key==='makro'&&m.s==='DXY'));
   const groups={
-    endeks:[['BIST',m=>m.c==='bist'],['ABD',m=>m.c==='abd'],['Asya',m=>matchesMarket(m,'asya')],['Avrupa',m=>m.c==='avrupa']],
     makro:[['Faiz',m=>!['VIX','DXY'].includes(m.s)],['Dolar',m=>m.s==='DXY'],['Volatilite',m=>m.s==='VIX']],
     etf:['Hisse','Emtia','Tahvil'].map(label=>[label,m=>m.group===label]),
     maden:[['Değerli metaller',m=>m.src==='spot'],['Diğer',m=>m.src!=='spot']],
@@ -28385,7 +28427,8 @@ async function chooseMarketGroup(view,i){
     }
   }
   if(view!==marketView||view.index!==i)return;
-  view.basePairs=Array.from(new Set(entries.map(m=>(BYS[m.s]||regSym(m)).s))).sort();
+  view.basePairs=Array.from(new Set(entries.map(m=>(BYS[m.s]||regSym(m)).s)));
+  if(view.market!=='endeks')view.basePairs.sort();
   view.groupKey=JSON.stringify([view.market,view.kind,label]);
   view.id='market_'+encodeURIComponent(view.groupKey);
   const add=marketRow.querySelector('[data-market-add]');
@@ -47599,6 +47642,19 @@ async function workerMarketBars(symbol,timeframe,before,signal) {
   const worker = CFG.worker;
   if (!worker) throw new Error('Worker adresi yok');
   const interval = timeframe.yi;
+  if(symbol.historical && symbol.src==='yf' && ['1d','1wk','1mo'].includes(interval)){
+    try{
+      const params=new URLSearchParams({symbol:symbol.id,interval});
+      if(before!==null)params.set('before',String(before));
+      const data=await fetchJson(worker+'/chart-history?'+params,before===null?12000:18000,signal);
+      if(data?.symbol!==symbol.id || data.interval!==interval || !Array.isArray(data.bars))throw Error('Tarihsel kaynak doğrulanmadı');
+      const rows=workerCandleRows(data,interval).filter(row=>before===null||row.t<before);
+      const evidence=workerTimeframeEvidence(data,rows,interval);
+      if(rows.length && !evidence)throw Error('Tarihsel mum aralığı doğrulanmadı');
+      if(rows.length||before!==null)return {bars:rows,price:Number(data.price),prevClose:Number(data.prevClose),
+        provenance:{endpoint:worker+'/chart-history',interval,evidence:evidence||'declared',quoteAt:Number(data.time)}};
+    }catch(error){if(signal?.aborted)throw error;}
+  }
   const ranges = timeframe.yr!=='max' ? [timeframe.yr] : interval==='1mo' ? ['max','10y'] : [before===null ? '5y' : '10y'];
   for (const range of ranges) {
     const params = new URLSearchParams({symbol:symbol.id,interval,range});
@@ -50399,7 +50455,7 @@ async function fetchChartHistoryTo(time,seq,request) {
 }
 async function selectChartRange(key,button) {
   if (!bars.length || isLoading) return;
-  const token = ++chartRangeRequest, rule = chartRangeRules[key], step = ALL_TFS.find(tf => tf.k === rule.step);
+  const token = ++chartRangeRequest, rule = chartRangeRules[key], step = ALL_TFS.find(tf => tf.k === (rule.all && curSym.historical && curSym.src==='yf' ? '1A' : rule.step));
   if (!replay.active && (rule.all || key === 'five' || curTf.ms > step.ms || (bars.at(-1).t - rangeStart(rule,bars.at(-1).t)) / curTf.ms > 1800)
       && curTf !== step) {
     const loading = setTimeframe(step.k), seekSeq = loadSeq;
