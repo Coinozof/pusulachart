@@ -5,7 +5,7 @@ export const NEWS_SOURCES=[
  ['ecb','Avrupa Merkez Bankası','EUR','https://www.ecb.europa.eu/rss/press.html','www.ecb.europa.eu'],
  ['boj','Japonya Merkez Bankası','JPN','https://www.boj.or.jp/en/rss/whatsnew.xml','www.boj.or.jp'],
  ['boe','İngiltere Merkez Bankası','GBR','https://www.bankofengland.co.uk/rss/news','www.bankofengland.co.uk'],
- ['un','Birleşmiş Milletler','GLOBAL','https://www.un.org/press/en/rss.xml','www.un.org|press.un.org'],
+ ['un','Birleşmiş Milletler','GLOBAL','https://press.un.org/en/rss.xml','www.un.org|press.un.org'],
  ['tcmb','Türkiye Cumhuriyet Merkez Bankası','TUR','https://tcmb.gov.tr/wps/wcm/connect/EN/TCMB%2BEN/Bottom%2BMenu/Other/RSS/Press%2BReleases','tcmb.gov.tr|www.tcmb.gov.tr'],
  ['fcdo','Birleşik Krallık Dışişleri','GBR','https://www.gov.uk/government/organisations/foreign-commonwealth-development-office.atom','www.gov.uk']
 ].map(([id,name,region,url,hosts])=>({id,name,region,url,hosts:hosts.split('|')}));
@@ -18,7 +18,7 @@ export function parseNews(xml,src,now){
  for(const match of xml.matchAll(/<(item|entry)(?:\s[^>]*)?>([\s\S]*?)<\/\1>/gi)){
   const block=match[2],title=clean(val(block,'title')).slice(0,280);
   const raw=clean(val(block,'link')||block.match(/<link\b[^>]*?href=["']([^"']+)["']/i)?.[1]);
-  const pub=clean(val(block,'pubDate')||val(block,'published')),stamp=pub||clean(val(block,'updated'));
+  const pub=clean(val(block,'pubDate')||val(block,'published')),stamp=src.id==='tcmb'?(clean(val(block,'updated'))||pub):(pub||clean(val(block,'updated')));
   const at=Date.parse(src.id==='tcmb'&&!/Z$|GMT|[+-]\d{2}:?\d{2}$/.test(stamp)?stamp+' GMT+0300':stamp);
   let url;try{url=new URL(raw);if(url.protocol==='http:')url.protocol='https:';if(url.protocol!=='https:'||url.username||url.password||!src.hosts.includes(url.hostname))continue;}catch{continue}
   if(!title||!Number.isFinite(at)||at>now+60000||url.href.length>1000)continue;
@@ -56,7 +56,7 @@ export class WorldNews{
    // First successful fetch seeds quietly; no old headlines turned into push notifications.
    this.write(s.id,{articles,seen:[...seen].slice(-300),status:'RECEIVED',checkedAt:now,receivedAt:now});
    if(!old.receivedAt)return;
-   for(const a of fresh.filter(a=>a.important&&a.timeKind==='published'&&now-a.at<=15*60000&&a.at<=now).slice(0,5)){
+   for(const a of fresh.filter(a=>a.important&&now-a.at<=15*60000&&a.at<=now).slice(0,5)){
     for(const d of devices){if(d.prefs.regions.length&&!d.prefs.regions.includes(a.region))continue;
      this.sql.exec('INSERT OR IGNORE INTO world_news_queue VALUES (?,?,?,?)',a.id+':'+d.device,d.device,JSON.stringify(a),now);
     }
