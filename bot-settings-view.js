@@ -58,6 +58,15 @@ html #scanProWrap #scBotRows .pc-unified-settings .pc-unified-grid[data-bot-tone
 html #scanProWrap #scBotRows .pc-unified-settings .pc-unified-grid[data-bot-tone] .pc-unified-tip{background:#fff!important;color:#20262c!important}
 html #scanProWrap #scBotRows .pc-unified-settings .pc-unified-test[data-bot-tone]{background:#E5E7EB!important;color:#111827!important}html #scanProWrap #scBotRows .pc-unified-settings .pc-unified-test[data-bot-tone] .pc-unified-label{color:#111827!important}html #scanProWrap #scBotRows .pc-unified-settings .pc-unified-test[data-bot-tone] button[data-field=excel]{background:#115E59!important;color:#F0FDFA!important;border-color:#0B3D3B!important}
 .pc-unified-status[data-save-warning=true]{min-height:38px;height:auto;background:#FEE2E2!important;border-color:#DC2626!important}.pc-unified-status[data-save-warning=true] span{font-size:14px!important;font-weight:800!important;color:#DC2626!important;line-height:1.2;display:block;white-space:normal;overflow:visible}.pc-primary-actions button[data-await-save=true]{opacity:.65;cursor:pointer}
+
+.pc-bot-pair-picker{margin:4px 0;border:1px solid var(--line,#b7c4bc);border-radius:9px;background:var(--panel,#f3f6f4);padding:6px;box-sizing:border-box}
+.pc-bot-pair-picker[hidden],.pc-bot-pair-results.hidden{display:none!important}
+.pc-bot-pair-head{display:flex;gap:6px;align-items:center}.pc-bot-pair-head input{min-width:0;flex:1;height:34px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--input-bg,var(--panel));color:inherit}.pc-bot-pair-head button{flex:0 0 auto;height:34px;padding:4px 10px}
+.pc-bot-pair-results{max-height:220px;overflow:auto;overscroll-behavior:contain}.pc-bot-pair-results .symbol-result{width:100%;min-height:32px;text-align:left}.pc-bot-pair-results .symbol-result[disabled]{opacity:.5;cursor:not-allowed}
+html #scanProWrap #scBotRows .pc-unified-only :is(.radar-bot-titleline button,.pc-unified-actions button,.pc-unified-test button,.pc-unified-extra button,.pc-bot-pair-head button){display:inline-flex!important;align-items:center!important;justify-content:center!important;text-align:center!important;line-height:1.15!important;letter-spacing:-.015em;white-space:nowrap;border-radius:9px!important;box-shadow:inset 0 1px 1px #ffffffad,inset 0 -1px 2px #142b3026,0 2px 4px #142b3026!important;background-image:linear-gradient(155deg,#ffffff30,transparent 44%,#142b300b)!important;transition:transform .12s ease,box-shadow .12s ease}
+html #scanProWrap #scBotRows .pc-unified-only :is(.radar-bot-titleline button,.pc-unified-actions button,.pc-unified-test button,.pc-unified-extra button):active:not(:disabled){transform:scale(.96)}
+html #scanProWrap #scBotRows .pc-unified-only :is(.pc-unified-field select,.pc-unified-field input,.pc-unified-output){text-align:center!important;box-shadow:inset 0 1px 1px #ffffffa6,0 1px 3px #142b301b}
+html #scanProWrap #scBotRows .pc-unified-only button[hidden]{display:none!important}
 .pc-unified-field [disabled],.pc-unified-settings button[disabled]{opacity:.65;cursor:default}
 html #scanProWrap #scBotRows .pc-unified-retired,html #scanProWrap #scBotRows .pc-unified-native-advanced{display:none!important;visibility:hidden!important;margin:0!important;padding:0!important;border:0!important;height:0!important;min-height:0!important;max-height:0!important;overflow:hidden!important}
 html #scanProWrap #scBotRows .pc-unified-only :is(.pc-unified-native-advanced,.pc-unified-retired){display:none!important}
@@ -103,7 +112,7 @@ function mount(host,adapter){
  if(!host||!adapter?.key||typeof adapter.current!=='function')throw Error('Bot adaptörü eksik.');
  installStyle();const root=E('section','pc-unified-settings');root.dataset.unifiedBot=adapter.key;
  const controls=new Map(),out=E('div','pc-unified-status'),status=E('span');out.setAttribute('role','status');out.append(status);root.append(out);const syncNote=E('small','pc-unified-sync-note');syncNote.hidden=true;syncNote.setAttribute('role','status');root.append(syncNote);
- const buttons={},extra=E('div','pc-unified-extra');extra.hidden=true;let section='',busy=false,lastError='',testDates={from:'',to:''},refreshing=false;
+ const buttons={},extra=E('div','pc-unified-extra');let pairOpen=false,pairSearch=null;const pairPanel=E('div','pc-bot-pair-picker');pairPanel.hidden=true;const pairHeader=E('div','pc-bot-pair-head'),pairInput=E('input'),pairCancel=E('button','','İptal'),pairList=E('div','pc-bot-pair-results hidden');pairInput.type='search';pairInput.placeholder='En az 3 harf yazın';pairInput.setAttribute('aria-label','Parite ara');pairInput.dataset.botPairSearch=adapter.key;pairCancel.type='button';pairList.id='pc-bot-pair-results-'+adapter.key;pairHeader.append(pairInput,pairCancel);pairPanel.append(pairHeader,pairList);extra.hidden=true;let section='',busy=false,lastError='',testDates={from:'',to:''},refreshing=false;
  const field=(key,grid)=>{
   const l=E('label','pc-unified-field'),label=E('span','pc-unified-label',labels[key]);l.append(label);let el;
   if(help[key]){l.title=help[key];const tip=E('span','pc-unified-tip',help[key]);tip.setAttribute('aria-hidden','true');l.append(tip);}
@@ -114,14 +123,30 @@ function mount(host,adapter){
   el.setAttribute('aria-label',labels[key]);el.dataset.field=key;controls.set(key,el);l.append(el);grid.append(l);
   if(!computed.has(key)&&key!=='excel'&&key!=='test'){el.addEventListener('change',async()=>{
    if(refreshing)return;
+   if(key==='scope'&&el.value==='__pair_search'){openPair();return;}
+   if(key==='scope'&&pairOpen)closePair(false);
    try{lastError='';if(key==='from'||key==='to'){testDates[key]=el.value;adapter.setDate?.(key,el.value);}else await adapter.set?.(key,el.value);refresh();}catch(e){lastError=e.message;refresh();}
   });if(el.type==='number')el.addEventListener('input',()=>{if(refreshing)return;try{const raw=Object.fromEntries([...controls].filter(([k])=>!computed.has(k)&&!['from','to','excel','test'].includes(k)).map(([k,v])=>[k,v.value]));estimate(raw);}catch{}});}
  };
- for(const row of fieldRows){const grid=E('div','pc-unified-grid');row.forEach(k=>field(k,grid));root.append(grid);}
+ for(const row of fieldRows){const grid=E('div','pc-unified-grid');row.forEach(k=>field(k,grid));root.append(grid);if(row===fieldRows[0])root.append(pairPanel);}
  const testBox=E('div','pc-unified-test'),testGrid=E('div','pc-unified-grid');['from','to','excel','test'].forEach(k=>field(k,testGrid));testBox.append(testGrid);root.append(testBox);
  const action=E('div','pc-unified-actions'),primary=E('div','pc-primary-actions');action.append(primary);for(const [k,t,c] of [['save','KAYDET','pc-save'],['start','BOTU BAŞLAT','pc-start'],['stop','BOTU DURDUR','pc-stop'],['rules','KURALLAR',''],['info','BİLGİ',''],['history','GEÇMİŞ İŞL.',''],['alarm','ALARM','']]){const b=E('button','sc-ai-perf-btn '+c,t);b.type='button';(['save','start','stop'].includes(k)?primary:action).append(b);buttons[k]=b;}const resume=E('button','sc-ai-perf-btn pc-resume-old','Önceki ayarları getir');resume.type='button';resume.hidden=true;action.append(resume);
  root.append(action,extra);host.prepend(root);const refreshSummary=summaryTools(root,adapter);paintPalette(root,adapter.key);compactLayout(root);const outer=root.closest('.radar-bot');if(outer)new MutationObserver(()=>compactLayout(root)).observe(outer,{childList:true,subtree:true});
  const state=()=>adapter.current()||{};
+ function closePair(redraw=true){pairOpen=false;pairSearch?.clear();pairInput.value='';pairPanel.hidden=true;if(redraw)refresh();}
+ function openPair(){
+   if(state().locked)return;
+   if(!window.__pcAttachBotSymbolSearch){lastError='Parite arama motoru hazır değil.';refresh();return;}
+   pairOpen=true;pairPanel.hidden=false;pairInput.value='';lastError='';
+   pairSearch??=window.__pcAttachBotSymbolSearch(pairInput,pairList,async m=>{
+     if(!pairOpen||state().locked||m.src!=='bnf'||!m.s.endsWith('.P'))return;
+     try{await adapter.set?.('scope','pair:'+m.s.slice(0,-2));closePair();}catch(e){lastError=e.message;refresh();}
+   },()=>pairOpen&&!state().locked&&!!pairPanel.getClientRects().length);
+   pairSearch.clear();refresh();pairInput.focus();
+ }
+ pairInput.addEventListener('input',()=>pairSearch?.render(pairInput.value));
+ pairCancel.onclick=()=>closePair();
+
  const options=(el,opts,value)=>{const list=opts||[];const sig=JSON.stringify(list);if(el.dataset.options!==sig){el.replaceChildren(...list.map(([v,t])=>new Option(t,String(v))));el.dataset.options=sig;}if(list.some(([v])=>String(v)===String(value??'')))el.value=String(value??'');else el.selectedIndex=-1;};
  function estimate(raw){const e=P.estimate(raw,adapter.riskContext?.()||{});controls.get('size').textContent=e.size===null?'—':fmt(e.size)+' $';controls.get('tradeRisk').textContent=e.tradeRiskPct===null?'—':'%'+fmt(e.tradeRiskPct);controls.get('walletRisk').textContent=e.walletRiskPct===null?'—':'%'+fmt(e.walletRiskPct);}
  function refresh(){
@@ -129,21 +154,21 @@ function mount(host,adapter){
   try{const s=state(),v=s.values||{},cap=s.capabilities||{};for(const [k,el]of controls){if(computed.has(k)||k==='excel'||k==='test')continue;
     if(k==='from'||k==='to'){if(document.activeElement!==el)el.value=testDates[k];el.disabled=!s.canBacktest||s.testRunning;continue;}
     const supported=cap[k]===true;el.disabled=!supported||!!s.locked;el.title=!supported?'Bu stratejide bu alan uygulanmaz.':s.locked?'Etkin veya kayıtlı oturum ayarları korunuyor. Botu durdurup düzenleyin.':help[k]||'';
-    if(el.tagName==='SELECT'){const opts=k==='scope'?makeOpt(s.scopes||[],'Parite Seç'):k==='strategy'?(s.strategyAll===false?(s.strategies||[]):[['all','Tümü'],...(s.strategies||[]).filter(([v])=>v!=='all')]):choice[k];if(document.activeElement!==el||el.disabled)options(el,opts,v[k]);}
+    if(el.tagName==='SELECT'){const opts=k==='scope'?makeOpt([...(s.scopes||[]).filter(([id])=>!String(id).startsWith('pair:')||id===v.scope),['__pair_search','Parite Seç']],'Liste seçiniz'):k==='strategy'?(s.strategyAll===false?(s.strategies||[]):[['all','Tümü'],...(s.strategies||[]).filter(([v])=>v!=='all')]):choice[k];if(document.activeElement!==el||el.disabled)options(el,opts,k==='scope'&&pairOpen?'__pair_search':v[k]);}
     else if(document.activeElement!==el||el.disabled)el.value=v[k]??'';
    }
    const amt=controls.get('amount');amt.max=v.allocation==='percent'?'100':'';amt.min=v.allocation==='percent'?'1':'0.01';amt.placeholder=v.allocation==='percent'?'%':'USDT';
    try{estimate(v);}catch(e){computed.forEach(k=>controls.get(k).textContent='—');if(!lastError)lastError=e.message;}
    const syncMsg=window.__pcBotJournalSyncStatus?.()||'';syncNote.hidden=!syncMsg;syncNote.textContent=syncMsg;const message=lastError||s.description||'Bot durumu bekleniyor.';const lockNote=s.locked?(s.canStop?(s.phase==='waiting'?'Bekliyor: kayıtlı çalışma isteği açık, yeni giriş yapılmıyor. · ':'Çalışıyor: ayar değiştirmek için BOTU DURDUR. · '):'Kayıtlı oturum korunuyor: yeni ayarlar için özet panelinden oturumu arşivle. · ') : '';status.textContent=lockNote+message;out.title=lockNote+message;out.dataset.saveWarning=String(lastError==='ÖNCE AYARLARI DÜZENLEYEREK KAYDETE BASINIZ');
-   buttons.save.disabled=busy||s.canSave===false||s.locked;buttons.save.hidden=typeof adapter.save!=='function';if(buttons.save.hidden)primary.style.gridTemplateColumns='repeat(2,minmax(0,1fr))';resume.hidden=!s.canResumeOld;resume.disabled=busy;buttons.start.disabled=busy||(!s.canStart&&!s.needsSave);buttons.start.setAttribute('aria-disabled',String(busy||!s.canStart));buttons.start.dataset.awaitSave=String(!!s.needsSave);buttons.stop.disabled=busy||!s.canStop;buttons.alarm.disabled=!s.canAlarm;buttons.excel.disabled=!s.canDownloadTest;buttons.test.disabled=(busy&&!(adapter.supportsTestCancel&&s.testRunning))||(!s.testRunning&&!s.canBacktest);buttons.test.textContent=s.testRunning?'Durdur':'Test';
+   if(pairOpen&&s.locked)closePair(false);buttons.save.disabled=busy||pairOpen||s.canSave===false||s.locked;buttons.save.hidden=typeof adapter.save!=='function';if(buttons.save.hidden)primary.style.gridTemplateColumns='repeat(2,minmax(0,1fr))';resume.hidden=!s.canResumeOld;resume.disabled=busy;buttons.start.disabled=busy||pairOpen||(!s.canStart&&!s.needsSave);buttons.start.setAttribute('aria-disabled',String(busy||!s.canStart));buttons.start.dataset.awaitSave=String(!!s.needsSave);buttons.stop.disabled=busy||!s.canStop;buttons.alarm.disabled=!s.canAlarm;buttons.excel.disabled=!s.canDownloadTest;buttons.test.disabled=pairOpen||(busy&&!(adapter.supportsTestCancel&&s.testRunning))||(!s.testRunning&&!s.canBacktest);buttons.test.textContent=s.testRunning?'Durdur':'Test';
    for(const key of ['rules','info','history'])buttons[key].setAttribute('aria-expanded',String(section===key));
   }finally{refreshing=false;}
  }
  async function invoke(fn){if(busy||typeof fn!=='function')return;busy=true;lastError='';refresh();try{await fn();}catch(e){lastError=e.message;}finally{busy=false;refresh();}}
  buttons.save.onclick=()=>invoke(()=>adapter.save());resume.onclick=()=>invoke(()=>adapter.resumeOld());
- buttons.start.onclick=()=>{if(state().needsSave){lastError='ÖNCE AYARLARI DÜZENLEYEREK KAYDETE BASINIZ';refresh();return;}return invoke(()=>{const s=state();if(!s.locked&&(!s.values?.scope||!s.values?.frame||!s.values?.strategy))throw Error('Liste/parite, zaman ve strateji seçiniz.');return adapter.start();});};
+ buttons.start.onclick=()=>{if(pairOpen){lastError='Önce parite seçiniz.';refresh();return;}if(state().needsSave){lastError='ÖNCE AYARLARI DÜZENLEYEREK KAYDETE BASINIZ';refresh();return;}return invoke(()=>{const s=state();if(!s.locked&&(!s.values?.scope||!s.values?.frame||!s.values?.strategy))throw Error('Liste/parite, zaman ve strateji seçiniz.');return adapter.start();});};
  buttons.stop.onclick=()=>invoke(()=>adapter.stop());
- buttons.test.onclick=()=>{if(adapter.supportsTestCancel&&state().testRunning){adapter.stopTest();return;}return invoke(()=>{if(state().testRunning)return adapter.stopTest();if(!testDates.from||!testDates.to)throw Error('Başlangıç ve bitiş tarihini seçiniz.');if(testDates.from>testDates.to)throw Error('Başlangıç tarihi bitişten sonra olamaz.');return adapter.backtest({...testDates});});};
+ buttons.test.onclick=()=>{if(pairOpen){lastError='Önce parite seçiniz.';refresh();return;}if(adapter.supportsTestCancel&&state().testRunning){adapter.stopTest();return;}return invoke(()=>{if(state().testRunning)return adapter.stopTest();if(!state().values?.scope)throw Error('Önce liste veya parite seçiniz.');if(!testDates.from||!testDates.to)throw Error('Başlangıç ve bitiş tarihini seçiniz.');if(testDates.from>testDates.to)throw Error('Başlangıç tarihi bitişten sonra olamaz.');return adapter.backtest({...testDates});});};
  buttons.excel.onclick=()=>invoke(()=>adapter.downloadTest());
  buttons.alarm.onclick=()=>{section='';extra.hidden=true;refresh();invoke(()=>adapter.alarm());};
  function showSection(k){section=section===k?'':k;extra.replaceChildren();extra.hidden=!section;if(!section){refresh();return;}
