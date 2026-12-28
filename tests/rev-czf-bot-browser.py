@@ -52,6 +52,20 @@ with sync_playwright() as p:
   expect(card.get_by_role('button',name='BOTU BAŞLAT')).to_have_attribute('aria-disabled','false')
   assert page.evaluate('window.__pcRevBotChartPolicy().tp1')==75
   assert page.evaluate('window.__pcRevBotChartPolicy().saved')==True
+  # Bitcoin archive must be directly visible even on a broad BTC query.
+  for query in ['BTC','BITSTAMP','BTCUSD-BITSTAMP']:
+   card.locator('[data-field=scope]').select_option('__pair_search')
+   card.locator('[data-bot-pair-search]').fill(query)
+   archive=card.locator('.pc-bot-pair-results [data-symbol-option]').filter(has_text='BTCUSD-BITSTAMP')
+   expect(archive).to_be_visible()
+   expect(archive).to_be_enabled()
+   assert card.locator('.pc-bot-pair-results [data-symbol-option]').first.inner_text().startswith('BTCUSD-BITSTAMP')
+   if query=='BTCUSD-BITSTAMP':
+    archive.click()
+    expect(card.locator('[data-field=scope]')).to_have_value('history:BTCUSD-BITSTAMP')
+    expect(card.get_by_role('button',name='BOTU BAŞLAT')).to_be_disabled()
+    card.locator('[data-field=scope]').select_option('current')
+   else: card.locator('.pc-bot-pair-head button').click()
   # Historical index selection is separate from the saved USD-M bot scope.
   page.evaluate("""()=>{const d=86400000,t=Date.UTC(2026,0,1);window.__pcReadExperimentalBars=async(m,tf,before)=>{if(m.s!=='SPX'||tf!=='1d')throw Error('Tarihsel kaynak yanlış');return Array.from({length:140},(_,i)=>{const x=100+Math.sin(i/7)*10;return[t+i*d,x,x+1,x-1,x+.2,1000]}).filter(r=>r[0]<before)}}""")
   card.locator('[data-field=scope]').select_option('__pair_search')

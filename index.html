@@ -12675,7 +12675,7 @@ const SYMS = [
   {s:'SI=F',n:'Gümüş · Vadeli tarihsel seri',c:'maden',src:'yf',id:'SI=F',d:3},
   {s:'CL=F',n:'WTI petrol · Vadeli tarihsel seri',c:'diger',src:'yf',id:'CL=F',d:2},
   {s:'BZ=F',n:'Brent petrol · Vadeli tarihsel seri',c:'diger',src:'yf',id:'BZ=F',d:2},
-  {s:'BTCUSD-BITSTAMP',id:'btcusd',n:'Bitcoin / USD · Bitstamp tarihsel',c:'kripto',src:'bitstamp',d:2},
+  {s:'BTCUSD-BITSTAMP',id:'btcusd',n:'Bitcoin / USD · Bitstamp tarihsel',c:'kripto',src:'bitstamp',aliases:['BITSTAMP','BITCOIN','BTC','BTCUSD','BTC/USD','BTC-USD','BITSTAMP:BTCUSD'],d:2},
   // CoinGecko USD piyasa değeri 28.12.2026 ilk 10 anlık sıralaması.
   // Bu USD referans serileri Binance spot/vadeli kontratlarından ayrıdır.
   ...[
@@ -20543,7 +20543,7 @@ function directSymbolResult(query,category) {
   if (market && matchesMarket(market,category)) return market;
   return category === 'tumu' ? resolveSym(query) : null;
 }
-function attachSymbolSearch(input,list,{onSelect,category=()=> 'tumu',exclude=()=>[],limit=12,active=()=>true,onAdd=null,isAdded=()=>false,addLabel=()=> 'Favorilere ekle',minQuery=0,allowDirect=true,canSelect=()=>true}={}) {
+function attachSymbolSearch(input,list,{onSelect,category=()=> 'tumu',exclude=()=>[],limit=12,active=()=>true,onAdd=null,isAdded=()=>false,addLabel=()=> 'Favorilere ekle',minQuery=0,allowDirect=true,canSelect=()=>true,preferHistorical=false}={}) {
   let query = '', results = [], selected = -1, binancePending = false, listedPending = false;
   let submitRequested = false, timer = 0, revision = 0;
   input.setAttribute('role','combobox');
@@ -20643,8 +20643,18 @@ function attachSymbolSearch(input,list,{onSelect,category=()=> 'tumu',exclude=()
       const others = options.binanceOnly ? [] : [...ordinary.values()]
         .filter(market=>!excluded.has(market.s)).sort((a,b)=>symbolMatchScore(a,current)-symbolMatchScore(b,current));
       const reserve = Math.min(others.length,Math.max(1,Math.floor(limit/4)));
-      results = rankedBinance.slice(0,limit-reserve).map(item=>item.market);
-      results.push(...others.slice(0,limit-results.length));
+      // In bot selection show the curated, test-only archive explicitly; it
+      // must not disappear below a large live exchange catalogue.
+      if(preferHistorical&&!options.binanceOnly){
+        const historical=others.filter(market=>market.historical===true).sort((a,b)=>
+          Number(b.src==='bitstamp')-Number(a.src==='bitstamp')||symbolMatchScore(a,current)-symbolMatchScore(b,current));
+        const live=rankedBinance.filter(item=>canSelect(item.market)).map(item=>item.market);
+        const remaining=[...live,...others.filter(market=>!historical.includes(market)),...rankedBinance.filter(item=>!canSelect(item.market)).map(item=>item.market)];
+        results=[...historical,...remaining].slice(0,limit);
+      }else{
+        results = rankedBinance.slice(0,limit-reserve).map(item=>item.market);
+        results.push(...others.slice(0,limit-results.length));
+      }
       selected = marked ? results.findIndex(market=>market.s===marked) : -1;
       input.removeAttribute('aria-activedescendant');
       const markup = results.map((market,index) => {
@@ -20725,7 +20735,7 @@ function attachSymbolSearch(input,list,{onSelect,category=()=> 'tumu',exclude=()
   return {render,clear,submit};
 }
 
-window.__pcAttachBotSymbolSearch=(input,list,onSelect,active)=>attachSymbolSearch(input,list,{category:()=> 'tumu',limit:20,minQuery:3,allowDirect:false,active,canSelect:m=>m.historical===true||m.src==='bnf'&&/^[A-Z0-9]{2,25}USDT\.P$/.test(m.s),onSelect});
+window.__pcAttachBotSymbolSearch=(input,list,onSelect,active)=>attachSymbolSearch(input,list,{category:()=> 'tumu',limit:20,minQuery:3,allowDirect:false,preferHistorical:true,active,canSelect:m=>m.historical===true||m.src==='bnf'&&/^[A-Z0-9]{2,25}USDT\.P$/.test(m.s),onSelect});
 
 const symq = $('#symq'), symPop = $('#symPop'), symSearchButton = $('#symSearchBtn');
 const topSymbolSearch = attachSymbolSearch(symq,$('#symResults'),{
