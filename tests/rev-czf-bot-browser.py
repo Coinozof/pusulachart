@@ -41,6 +41,8 @@ with sync_playwright() as p:
   card.locator('[data-field=amount]').fill('100')
   card.get_by_role('button',name='KAYDET',exact=True).click()
   expect(card.get_by_role('button',name='BOTU BAŞLAT')).to_have_attribute('aria-disabled','false')
+  assert page.evaluate('window.__pcRevBotChartPolicy().tp1')==75
+  assert page.evaluate('window.__pcRevBotChartPolicy().saved')==True
   card.locator('[data-field=from]').fill('2026-05-01');card.locator('[data-field=to]').fill('2026-05-31');card.locator('[data-field=test]').click()
   expect(card.locator('.pc-unified-status')).to_contain_text('Test başlatıldı')
   expect(card.locator('.pc-unified-status')).to_contain_text('BTCUSDT')

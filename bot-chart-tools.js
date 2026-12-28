@@ -240,13 +240,13 @@ function revProjected(out,bars,span,now=Date.now()){
   const b=bars[i],price=b.c,confirmed=b.confirmed===true||b.confirmed!==false&&b.t+span<=now;
   if(!confirmed)break;
   const entry=entries.get(i)||0,exit=exits[i];
-  if(side&&(exit===side||entry===-side||pos(stop)&&side*(price-stop)<0)){side=0;partial=false;cycle=false;anchor=null;watch=null;stop=null;}
-  if(!side&&entry){side=entry;partial=false;cycle=false;anchor=null;watch=null;stop=null;continue;}
+  if(side&&(exit===side||entry===-side||pos(stop)&&side*(price-stop)<0)){result.push({i,side,kind:pos(stop)&&side*(price-stop)<0?'stop':'exit'});side=0;partial=false;cycle=false;anchor=null;watch=null;stop=null;}
+  if(!side&&entry){result.push({i,side:entry,kind:'entry'});side=entry;partial=false;cycle=false;anchor=null;watch=null;stop=null;continue;}
   if(!side)continue;
   if(pos(stops[i])&&side*(price-stops[i])>=0)stop=stops[i];
   const active=sides[i]===side,a=Number.isInteger(anchors[i])?anchors[i]:null,line=lines[i],trail=trails[i];
   if(!partial){
-   if(!cycle&&tps.has(i)){partial=true;anchor=a;watch=null;}
+   if(!cycle&&tps.has(i)){result.push({i,side,kind:'tp'});partial=true;anchor=a;watch=null;}
    else if(cycle&&active){
     if(pos(watch)&&pos(trail)&&side*(price-trail)<0){result.push({i,side,kind:'tp'});partial=true;anchor=a;watch=null;}
     else if(pos(watch)&&pos(trail))watch=trail;
@@ -271,22 +271,12 @@ function revRecorded(e){
  const seen=new Set();return rows.filter(p=>{if(p.sym!==sym||!sameFrame(p,span)||!p.side)return false;
   const sig=JSON.stringify([p.bt,p.t,p.entry,p.side,p.exit,p.adds,p.closes]);if(seen.has(sig))return false;seen.add(sig);return true;});
 }
-function revRecordedShapeKeys(rows,bars,span){
- const find=t=>{let a=0,b=bars.length;while(a<b){const m=(a+b)>>1;if(bars[m].t<=t)a=m+1;else b=m}return a-1};
- const keys=new Set(),add=(t,title)=>{if(!Number.isFinite(t)||t<bars[0]?.t||t>=bars.at(-1)?.t+span)return;const i=find(t);if(i>=0)keys.add(i+'|'+title);};
- for(const p of rows){const side=p.side===1?'LONG':'SHORT',delta=p.bt?1:0;
-  add(p.t,'REV giriş '+side);
-  for(const f of p.closes||[]){if(/^TP/i.test(f.kind))add(f.t-delta,'REV ara kâr '+side);else{add(f.t-delta,'REV çıkış '+side);add(f.t-delta,'REV koruyucu stop '+side);}}
-  for(const f of p.adds||[])add(f.at-delta,'REV ekleme '+side);
- }return keys;
-}
 window.__pcRevRecorded=revRecorded;
-window.__pcRevRecordedShapeKeys=revRecordedShapeKeys;
 window.__pcRevProjected=revProjected;
 function drawRevCandidate(ctx,e,m,stack){
- const b=e.bars[m.i],long=m.side===1,below=m.kind==='add'?long:!long;
+ const b=e.bars[m.i],long=m.side===1,below=m.kind==='add'||m.kind==='entry'?long:!long;
  if(!b||m.i<e.i0||m.i>e.i1)return;
- const col=m.kind==='tp'?'#0e7490':long?'#2563eb':'#ea580c',text=m.kind==='tp'?'TP?':long?'L-EKLE?':'S-EKLE?',x=e.xOf(m.i),dir=below?'belowbar':'abovebar',prior=tradeSlot(stack,m.i,dir,16);
+ const col=m.kind==='tp'?'#0e7490':m.kind==='stop'?'#dc2626':long?'#2563eb':'#ea580c',text=m.kind==='tp'?'TP?':m.kind==='entry'?(long?'LONG?':'SHORT?'):m.kind==='exit'?'S?':m.kind==='stop'?'SL?':long?'L-EKLE?':'S-EKLE?',x=e.xOf(m.i),dir=below?'belowbar':'abovebar',prior=tradeSlot(stack,m.i,dir,16);
  let yy=below?e.y(b.l)+9+prior:e.y(b.h)-23-prior;
  if(yy<0||yy+13>e.mainH)return;
  ctx.save();ctx.font='bold 10px sans-serif';ctx.textAlign='center';ctx.textBaseline='top';ctx.fillStyle=col;ctx.globalAlpha=.75;const w=ctx.measureText(text).width;

@@ -19,12 +19,17 @@ test('historical indicator-only projection shows add and trim candidates on the 
  assert.ok(marks.every(x=>!('amount' in x)&&!('price' in x)));
  const last=bars.map((b,i)=>i===bars.length-1?{...b,confirmed:false}:b);assert.ok(ctx.revProjected(out,last,86400000).every(m=>m.i<last.length-1));
 });
-test('shared recorded gate uses indicator independently, and exact fill replaces signal badge',()=>{
+test('bot is authoritative: raw execution badges are suppressed even when no actual fill matches',()=>{
  assert.match(src,/if\(!\(pref\?\.attached&&pref\.visible\)&&!revIndicator\)continue/);
  assert.match(src,/if\(revIndicator&&!scoped\.length\)/);
- assert.match(html,/!revRecordedKeys\?\.has\(sh\.i\+'\|'\+sh\.title\)/);
- vm.runInContext(src.slice(src.indexOf('function revRecordedShapeKeys('),src.indexOf('window.__pcRevRecorded=')),ctx);
- const d=86400000,rows=[{side:-1,bt:true,t:bars[10].t+d-1,closes:[{kind:'TP1',t:bars[13].t+d}],adds:[{at:bars[14].t+d}]}];
- const keys=ctx.revRecordedShapeKeys(rows,bars,d);
- assert.ok(keys.has('10|REV giriş SHORT'));assert.ok(keys.has('13|REV ara kâr SHORT'));assert.ok(keys.has('14|REV ekleme SHORT'));assert.equal(keys.size,3);
+ assert.match(html,/out\.shapes\.filter\(sh=>!revBotExecutionShape\(sh\)\)/);
+ const chartCtx=vm.createContext({libraryDefaultById:new Map([['p_czf_liq_next',{code:source}]])});
+ vm.runInContext(html.slice(html.indexOf('const REV_BOT_SIGNAL_INPUTS='),html.indexOf('function czfPineOptions(')),chartCtx);
+ for(const title of ['REV giriş LONG','REV giriş SHORT','REV çıkış LONG','REV ara kâr SHORT','REV koruyucu stop LONG','REV ekleme SHORT','Long etiketi','Short etiketi'])assert.equal(chartCtx.revBotExecutionShape({title}),true,title);
+ for(const title of ['REV NU LONG','REV GU SHORT','RBB HH','RBB LL'])assert.equal(chartCtx.revBotExecutionShape({title}),false,title);
+ const original={id:'p_czf_liq_next',code:source},wrong={'RBB pivot sağ/sol mum':9,'REV · sonraki tek mum renk teyidi':false,'İzleme kırılımında ara kâr %':25,'RBB bölgelerini göster':false};
+ const effective=chartCtx.revBotChartInputs(original,wrong);
+ assert.equal(effective['RBB pivot sağ/sol mum'],5);assert.equal(effective['REV · sonraki tek mum renk teyidi'],true);assert.equal(effective['İzleme kırılımında ara kâr %'],75);assert.equal(effective['RBB bölgelerini göster'],false);
+ assert.equal(wrong['RBB pivot sağ/sol mum'],9,'user saved indicator settings not overwritten');assert.equal(chartCtx.revBotChartInputs({...original,code:'custom'},wrong),wrong);
+ assert.match(html,/out.inputs.filter\(field=>!isOriginalRevBotStudy\(item\)\|\|!Object.hasOwn\(REV_BOT_SIGNAL_INPUTS,field.key\)\)/);
 });

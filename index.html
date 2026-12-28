@@ -14707,18 +14707,18 @@ function* drawChart() {
   }
   yield;
   const tradeSlots=new Map();
-  const revEntry=pineList.find(({a})=>a.id==='p_czf_liq_next'&&libraryItem(a.id)?.code===libraryDefaultById.get(a.id)?.code);
+  const revEntry=pineList.find(({a})=>isOriginalRevBotStudy(libraryItem(a.id)));
   const revIndicator=revEntry?.out||null;
   const revCandidateVisible=(m)=>{
     if(revEntry?.a.inputs?.['REV-CZF stop ve ara kâr işaretleri']===false)return false;
-    const title='REV '+(m.kind==='add'?'ekleme':'ara kâr')+' '+(m.side===1?'LONG':'SHORT'),layer=revIndicator?.styles?.find(l=>l.title===title);
+    const title='REV '+({add:'ekleme',tp:'ara kâr',entry:'giriş',exit:'çıkış',stop:'koruyucu stop'}[m.kind]||'giriş')+' '+(m.side===1?'LONG':'SHORT'),layer=revIndicator?.styles?.find(l=>l.title===title);
     return !layer||revEntry?.a.appearance?.series?.[layer.key]?.enabled!==false;
   };
   const revRecorded=revIndicator?window.__pcRevRecorded?.({bars,curSym,curTf})||[]:null;
-  const revRecordedKeys=revRecorded?.length?window.__pcRevRecordedShapeKeys?.(revRecorded,bars,curTf.ms):null;
+  
   const paintPineOnMain = ({out}) => {
-    // Leave structural/NU/GU labels intact; a recorded fill replaces the same signal badge.
-    const view=out===revIndicator?{...out,shapes:out.shapes.filter(sh=>!/^REV ekleme (LONG|SHORT)$/.test(sh.title)&&!revRecordedKeys?.has(sh.i+'|'+sh.title))}:out;
+    // The bot ledger is the single authority for execution labels. Never mix unmatched Pine entries with recorded trades.
+    const view=out===revIndicator?{...out,shapes:out.shapes.filter(sh=>!revBotExecutionShape(sh))}:out;
     return paintPineSteps(ctx, view, { tradeSlots,bars, xOf, y, i0, i1, pw, bw, top:0, bottom:mainH, mode:out.meta.overlay ? 'main' : 'sig' });
   };
   for (const entry of pineList) if (entry.out.behindChart) { try { yield* paintPineOnMain(entry); } catch (e) { console.error('[Pine behind]', e); } }
@@ -24261,7 +24261,7 @@ function indicatorDraft(key) {
     const out = pineRunInst(inst) || PusulaPine.run(item.code,[{t:Date.now(),o:1,h:1,l:1,c:1,v:1}],{
       inputs:inst.inputs,tf:tfPine(),compatV6:item.compatV6
     });
-    const inputs = out.inputs.map(field => ({...field,path:['config',field.key],alpha:true,
+    const inputs = out.inputs.filter(field=>!isOriginalRevBotStudy(item)||!Object.hasOwn(REV_BOT_SIGNAL_INPUTS,field.key)).map(field => ({...field,path:['config',field.key],alpha:true,
       options:field.type === 'source' ? Object.entries(indicatorSourceNames) :
         field.type === 'timeframe' && isCzfChartStudy(item) && field.key === 'VWAP · Üst Zaman Dilimi / Üst zaman dilimi'
           ? [['1','1 Dakika'],['3','3 Dakika'],['5','5 Dakika'],['15','15 Dakika'],['30','30 Dakika'],
@@ -24609,7 +24609,9 @@ function renderIndicatorSettings() {
         <p><strong>Binance · seviye tahmini (sağ eksende histogram)</strong><br>Uzun çubuk daha yüksek göreli yoğunluk demektir. 24 saatlik açık pozisyon ve mark fiyat verisi, 10/25/50/100× senaryosu. Doğrulanmış pozisyonlar veya dolar tutarları değildir.</p>
         <p><strong>Tek histogram · koyu Binance, açık Hyperliquid</strong><br>Her fiyat aralığında kaynaklar ayrı ayrı 100 üzerinden ölçeklenir ve toplanır. Sağda koyu Binance; sol uçta açık Hyperliquid. Long yeşil, short turuncu. Toplam en çok 200 puandır; dolar tutarı değildir. Tek kaynak varsa o katman gösterilir.</p><p>Renkleri Stil sekmesinden değiştirebilirsin. Binance tek başına gösterildiğinde tahmin rengi kullanılır.</p>
       </div>` : notice ? `<p class="indicator-note" role="status">${settingEsc(notice)}</p>` : '';
-  indicatorPanels.inputs.innerHTML = error + (session.inst?.id==='p_czf_liq_next'?'<p class="indicator-note">L-EKLE? / S-EKLE? / TP? kapanmış mumdaki teorik sinyal adaylarıdır. Kayıtlı sanal işlem varsa miktarı ve gerçek fiyat üçgeni aynı grafikte gösterilir; iki görünümde çift etiket oluşmaz.</p>':'') + (indicatorFieldGroups(session.inputs,'Gösterge girdileri') || '<p class="indicator-note">Bu göstergenin hesaplama girdisi yok.</p>');
+  const revPolicy=session.inst&&isOriginalRevBotStudy(libraryItem(session.inst.id))?window.__pcRevBotChartPolicy?.():null;
+  const revNotice=session.inst&&isOriginalRevBotStudy(libraryItem(session.inst.id))?'<p class="indicator-note"><strong>Bot ayarları esas alınır.</strong> ARSI 14 / TMA 3, pivot 5/5, RBB 21 ve GU aynı mum. TP1: %'+(revPolicy?.tp1??75)+'. Kasa, işlem tutarı, stop ve hedef REV-CZF Bot ayarlarında yönetilir. Kayıtlı işlemler aynı etiketleri ve fiyatları gösterir; kayıt yoksa soru işaretli adaylar işlem değildir.</p>':'';
+  indicatorPanels.inputs.innerHTML = error + revNotice + (indicatorFieldGroups(session.inputs,'Gösterge girdileri') || '<p class="indicator-note">Bu göstergenin hesaplama girdisi yok.</p>');
   indicatorPanels.style.innerHTML = (session.kind === 'pine' ? renderPineStyles(session) : indicatorStyleFields(session.style,'Görünüm')) + indicatorOutputFields(session);
   indicatorPanels.visibility.innerHTML = indicatorSection('Zaman dilimleri','<div class="indicator-periods">'+ALL_TFS.map(tf =>
     renderIndicatorField({path:['appearance','timeframes'],period:tf.k,title:tf.lbl,type:'bool',def:!Array.isArray(session.appearance.timeframes)||session.appearance.timeframes.includes(tf.k)})
@@ -27290,6 +27292,18 @@ function alfaPineOptions(symbol,tf,inputs,sourceBars,config) {
   return options;
 }
 
+// Built-in REV-CZF chart follows the bot's compiled signal defaults, never an old chart input.
+const REV_BOT_SIGNAL_INPUTS=Object.freeze({
+  'Hacim teyidi (önceki 3 mum ortalaması)':true,'1 Saat · Aşırı hacimli dönüş teyidi':true,
+  'RBB ana dönüş kuralı (Pivot/21)':true,'RBB pivot sağ/sol mum':5,
+  'MACD histogram uyumsuzluğu · erken LONG/SHORT':true,'Momentum LONG/SHORT · tüm zaman dilimleri':true,
+  'ARSI 14 / TMA 3 uyumsuzluğu · erken LONG/SHORT':true,'Gizli ARSI uyumsuzluğu · LONG/SHORT':true,
+  'NU/GU · iki mum kırılımıyla üç mum teyit':true,'İzleme kırılımında ara kâr %':75,
+  'REV · sonraki tek mum renk teyidi':true
+});
+function isOriginalRevBotStudy(item){return item?.id==='p_czf_liq_next'&&item.code===libraryDefaultById.get(item.id)?.code;}
+function revBotChartInputs(item,input){return isOriginalRevBotStudy(item)?{...input,...REV_BOT_SIGNAL_INPUTS}:input;}
+function revBotExecutionShape(sh){return /^(?:REV (?:giriş|çıkış|ara kâr|koruyucu stop|ekleme) (?:LONG|SHORT)|Long etiketi|Short etiketi)$/.test(sh.title||'');}
 function czfPineOptions(item, symbol, chartTf, input, sourceBars, viewport, strategyConfig) {
   const options=studyPineOptions(item,symbol,chartTf,input,sourceBars,viewport,strategyConfig);
   const last=sourceBars.at(-1);
@@ -27592,8 +27606,8 @@ function pineChartInstance(inst,viewport) {
   const lane = czf ? pineChartLanes.czf : pineChartLanes.regular;
   if ((!standard && !arsi && !oi) || lane.failed || !window.Worker) return pineRunInst(inst,viewport);
   if (isLoading) return null;
-  const options=czfPineOptions(item,curSym,curTf,inst.inputs,bars,viewport);
-  const inputs=inst.inputs || {};
+  const inputs=revBotChartInputs(item,inst.inputs)||{};
+  const options=czfPineOptions(item,curSym,curTf,inputs,bars,viewport);
   const last=bars.at(-1), prior=bars.at(-2), count=bars.length;
   const scope=JSON.stringify([loadSeq,curSym.s,curTf.k,bars[0].t,inputs,replay.active,
     item.name,item.shortName,item.compatV6,item.behindChart,item.singleBarFill,item.overlayAutoscale]);
@@ -27656,13 +27670,14 @@ function labelPineOutput(out,item) {
 
 function pineRunInst(inst,viewport) {
   const it = libraryItem(inst.id); if (!it || !bars.length) return null;
-  const options = czfPineOptions(it, curSym, curTf, inst.inputs, bars, viewport);
+  const chartInputs=revBotChartInputs(it,inst.inputs);
+  const options = czfPineOptions(it, curSym, curTf, chartInputs, bars, viewport);
   const feedMinute = options.feedWindow ?? (it.compatV6 ? Math.floor(Date.now() / 60e3) : '');
   const trend = usesTrendFlow(it.id);
   const adaptive = Boolean(options.alfaResult);
   const l = (trend || adaptive) && !options.lastConfirmed ? bars.at(-2) : bars.at(-1);
   const prior=bars.at(-2);
-  const sig = [bars.length,bars[0].t,JSON.stringify(inst.inputs || {}),curTf.k,curSym.s,
+  const sig = [bars.length,bars[0].t,JSON.stringify(chartInputs || {}),curTf.k,curSym.s,
     options.lastConfirmed,options.realtimeClose,options.firstUpdate,feedMinute,pineFeedRevision,replay.active].join('|');
   const isolated = options.oiStatus || trend || adaptive;
   const cache = isolated ? oiPineCache : pineCache;
@@ -56297,9 +56312,9 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="market-pulse/financial-review.js?v=202612261210"></script>
 <script src="bot-setup-view.js?v=202612261359"></script>
 <script src="bot-card-rules.js?v=card4"></script>
-<script src="bot-chart-tools.js?v=20261228-rev-share-chart"></script>
+<script src="bot-chart-tools.js?v=20261228-rev-bot-authority"></script>
 <script src="paper-market-close-data.js?v=market-close2"></script>
-<script type="module" src="rev-czf-bot-panel.mjs?v=202612280050"></script>
+<script type="module" src="rev-czf-bot-panel.mjs?v=20261228-rev-bot-authority"></script>
 <script src="alfa-pa-v2/paper-session.js?v=market-close1" defer></script>
 <script src="alfa-pa-v2/research.js?v=20261225pa2" defer></script>
 <script src="alfa-pa-v2/panel.js?v=alarm-center1" defer></script>
