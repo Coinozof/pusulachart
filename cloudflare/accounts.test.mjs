@@ -117,6 +117,8 @@ test('Account workspaces sync across sessions, reject stale writes and do not ou
   const stranger=await call('register',null,{...fixture,handle:'foreign'});
   await call('workspaceGet',null,{},401);
   await call('workspaceGet',stranger.token,{},401);
+  await call('workspaceJournalGet',stranger.token,{},401);
+  await call('workspaceJournalGet',null,{},401);
   await call('workspaceBotStatus',stranger.token,{},401);
   const archiveId='a'.repeat(64);
   const reportSummary={name:'Strateji A',symbol:'ETHUSDT',label:'Günlük',from:1,to:2,count:0};
@@ -171,6 +173,10 @@ test('Account workspaces sync across sessions, reject stale writes and do not ou
   const large={...initial,'pusula.chart-preset.v1.large-fixture':JSON.stringify({kind:'layout',data:'ü'.repeat(1700*1024)+'🧭'.repeat(4000)})};
   assert.equal((await call('workspaceSave',desktop.token,{revision:3,data:large})).revision,4);
   assert.deepEqual((await call('workspaceGet',phone.token)).data,large);
+  const quick=await call('workspaceJournalGet',phone.token);
+  assert.deepEqual(Object.keys(quick).sort(),['at','journal','revision','timezone']);
+  assert.equal(quick.revision,4);assert.deepEqual(quick.journal,[]);
+  assert.deepEqual(await call('workspaceJournalGet',phone.token,{revision:4}),{revision:4,at:quick.at});
   assert.ok(!Object.hasOwn(await call('workspaceGet',phone.token,{revision:4}),'data'));
   await call('workspaceSave',phone.token,{revision:4,data:{[chart]:JSON.stringify({oversize:'x'.repeat(4*1024*1024)})}},413);
   assert.deepEqual((await call('workspaceGet',phone.token)).data,large);

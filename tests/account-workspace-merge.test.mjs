@@ -150,6 +150,31 @@ test('hard quota still displays confirmed cloud bot rows read-only, never overwr
  const ctx=createContext({window:win,location:{hostname:'localhost',href:'http://localhost/',replace(){throw Error('must not reload')}},navigator:{userAgent:'iPhone',onLine:true},document:{addEventListener(){},getElementById:()=>null,querySelectorAll:()=>[],hidden:false},TextEncoder,TextDecoder,AbortSignal,Event,URL,setInterval(fn){poll=fn;return 1},clearInterval(){},clearTimeout(){},fetch:async(_,opts)=>{const v=JSON.parse(opts.body);calls.push(v);return {ok:true,json:async()=>({revision:1,at:10,data:{pusula_terminal_v5:JSON.stringify({journal:v.handle==='first'?journal:[]})}})}}});
  runInContext(source,ctx);const api=win.PusulaAccountWorkspace;api.setIdentity(a,s,()=>{});await new Promise(r=>setTimeout(r,25));
  assert.equal(api.active(),false);assert.deepEqual(JSON.parse(JSON.stringify(api.readTestJournal())),journal);assert.ok(api.journalSyncStatus().includes('okunuyor'));assert.ok(events.includes('pusula-cloud-test-journal'));assert.ok(calls.every(x=>x.action==='workspaceGet'));
- poll();await new Promise(r=>setTimeout(r,25));assert.ok(calls.length>=2);
+ poll();await new Promise(r=>setTimeout(r,25));assert.ok(calls.length>=2);assert.equal(calls.at(-1).action,'workspaceJournalGet');
  api.setIdentity(b,{token:'b'.repeat(64)},()=>{});assert.equal(api.readTestJournal(),null);await new Promise(r=>setTimeout(r,25));assert.deepEqual(JSON.parse(JSON.stringify(api.readTestJournal())),[]);api.close();assert.equal(api.readTestJournal(),null);
+});
+
+
+test('mobile full workspace network failure still reads authenticated cloud journal without replaying writes',async()=>{
+ const key='pusula_terminal_v5',id='a'.repeat(32),token='a'.repeat(64),owner={id,handle:'fixture'};
+ const localRow={id:'local',source:'ai_sim',sym:'ETHUSDT.P',status:'open'};
+ const cloudRow={id:'desktop',source:'ai_sim',sym:'BTCUSDT.P',status:'closed'};
+ const older={journal:[localRow],set:{tz:'UTC'}},local=new Map(),st=new Map([
+ ['pusula_account_workspace_v1',JSON.stringify({id,handle:'fixture',revision:1,data:{[key]:JSON.stringify(older)}})],
+ ['pusula_account_session_v1',JSON.stringify({handle:'fixture',token})]]);
+ const storage=m=>({getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)});
+ const calls=[],events=[];
+ const win={localStorage:storage(local),sessionStorage:storage(st),addEventListener(){},dispatchEvent(e){events.push(e.type)}};
+ const ctx=createContext({window:win,location:{hostname:'localhost',href:'http://localhost/',replace(){throw Error('must not reload')}},navigator:{userAgent:'iPhone',onLine:true},document:{addEventListener(){},getElementById:()=>null,querySelectorAll:()=>[],hidden:false},TextEncoder,TextDecoder,AbortSignal,Event,URL,setInterval:()=>1,clearInterval(){},fetch:async(_,opts)=>{
+  const v=JSON.parse(opts.body);calls.push(v.action);
+  if(v.action==='workspaceGet')throw new TypeError('Load failed');
+  if(v.action==='workspaceJournalGet')return {ok:true,json:async()=>({revision:2,at:10,journal:[cloudRow],timezone:'UTC'})};
+  throw Error('Unexpected write')
+ }});
+ runInContext(source,ctx);const api=win.PusulaAccountWorkspace;api.setIdentity(owner,{token},()=>{});
+ await new Promise(r=>setTimeout(r,25));
+ assert.deepEqual(calls.slice(0,2),['workspaceGet','workspaceJournalGet']);
+ assert.deepEqual(JSON.parse(JSON.stringify(api.readTestJournal())),[cloudRow]);
+ assert.deepEqual(JSON.parse(api.storage.getItem(key)).journal,[localRow]);assert.equal(api.active(),true);
+ assert.ok(!calls.includes('workspaceSave'));assert.ok(events.includes('pusula-cloud-test-journal'));
 });

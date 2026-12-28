@@ -842,6 +842,16 @@ def premium_radar_device_metrics(browser, devices):
     assert hard.evaluate("accountWorkspace.journalSyncStatus().includes('okunuyor')")
     hard.context.close()
     print("PASS signed phone with hard storage quota shows confirmed cloud bot rows without overwrite")
+    fallback_reads=[]
+    def fail_full_get(route):
+        action=(route.request.post_data_json or {}).get("action") if route.request.method=="POST" else None
+        if action=="workspaceGet":
+            route.abort("failed")
+        else:
+            if action=="workspaceJournalGet":fallback_reads.append(action)
+            route.fallback()
+    pattern="**/v1/account/workspace"
+    phone.route(pattern,fail_full_get)
     desktop.bring_to_front()
     desktop.evaluate("""() => {
       Object.assign(workspaceTest.state.journal.find(r=>r.id==='premium_l'),{status:'closed',t:Date.now(),pnl:-2});workspaceTest.saveState();
@@ -849,6 +859,9 @@ def premium_radar_device_metrics(browser, devices):
     phone.bring_to_front()
     expect(phone.locator('[data-radar-bot="AVWAP-3X"] .pc-premium-long .pc-premium-val')).to_have_text("0",timeout=35000)
     expect(phone.locator('[data-radar-bot="AVWAP-3X"] .pc-premium-closed .pc-premium-val')).to_contain_text("5")
+    assert fallback_reads
+    print("PASS signed phone reads confirmed cloud journal when full workspace fetch fails")
+    phone.unroute(pattern,fail_full_get)
     # A rejected unrelated profile edit must not block a new paper fill.
     desktop.bring_to_front()
     desktop.wait_for_function("!accountWorkspace.dirty()",timeout=35000)

@@ -18,7 +18,7 @@ const workspaceChunkChars = 256 * 1024;
 const botActions = new Set(['workspaceBotStatus','workspaceBotReport','workspaceBotStop','workspaceAvwapRuntime']);
 const archiveActions = new Set(['workspaceArchiveList','workspaceArchiveGet','workspaceArchivePut']);
 const pilotActions = new Set(['workspacePilotStatus','workspacePilotStart','workspacePilotCompare','workspacePilotStop']);
-const workspaceActions = new Set([...pilotActions,'workspaceGet','workspaceSave','workspaceHistory','workspaceRestore',...botActions,...archiveActions]);
+const workspaceActions = new Set([...pilotActions,'workspaceGet','workspaceJournalGet','workspaceSave','workspaceHistory','workspaceRestore',...botActions,...archiveActions]);
 const workspaceKeys = new Set([
   'pusula_terminal_v5','pusula.chart-autosave.v1','pusula.cloud-layouts.v1',
   'pusulachart_custom_colors','pusulachart-replay-v1','pusulachart_strat_prefs_v1',
@@ -411,6 +411,12 @@ export class AccountStore {
     const snapshot=(known)=>Response.json({revision,at:head?.at||null,
       ...(known!==revision ? {data:revision ? JSON.parse(this.workspaceValue(revision)) : null} : {})});
     if (data.action==='workspaceGet') return snapshot(data.revision);
+    if (data.action==='workspaceJournalGet') {
+      if(data.revision===revision)return Response.json({revision,at:head?.at||null});
+      const workspace=revision?JSON.parse(this.workspaceValue(revision)):{};
+      const chart=JSON.parse(workspace.pusula_terminal_v5||'{}');
+      return Response.json({revision,at:head?.at||null,journal:Array.isArray(chart.journal)?chart.journal:[],timezone:typeof chart.set?.tz==='string'?chart.set.tz:'Europe/Istanbul'});
+    }
     if (data.action==='workspaceHistory') {
       return Response.json({versions:sql.exec('SELECT revision,at FROM account_workspace ORDER BY revision DESC').toArray()});
     }
