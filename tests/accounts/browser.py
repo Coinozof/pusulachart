@@ -903,9 +903,10 @@ def premium_radar_device_metrics(browser, devices):
     def spot_fixture(route):
         x=route.request.post_data_json
         assert route.request.headers.get('authorization','').startswith('Bearer ')
+        assert x['market']=='KRAKEN_SPOT_PAPER'
         if x['action']=='start':
             assert x['policy']['leverage']==1 and x['symbol']=='BTCUSDT'
-            pilot['session']={'state':'running','symbol':'BTCUSDT','policy':x['policy'],'history':[],'cash':1000,'equity':1000,'polls':2,'lastCheckedAt':1,'lastClosedAt':1}
+            pilot['session']={'state':'running','market':'KRAKEN_SPOT_PAPER','symbol':'BTCUSDT','policy':x['policy'],'history':[],'cash':1000,'equity':1000,'polls':2,'lastCheckedAt':1,'lastClosedAt':1}
         elif x['action']=='stop':
             pilot['session']['state']='paused'
         route.fulfill(json={'session':pilot['session']})

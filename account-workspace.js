@@ -836,9 +836,9 @@ window.PusulaAccountWorkspace = (() => {
     document.getElementById('accountExitPilot')?.open;
   // Isolated first cloud spot paper pilot. Existing browser bots and journals stay separate.
   let spotState=null,spotSaved=null,spotBusy=false,spotError='',spotLast=0;
-  const spotMarkup=()=>`<details class="prof-card" id="accountSpotPaper"><summary>REV-CZF · Bulut Spot Pilot</summary>
-    <p class="account-note">Cihazlar kapalıyken de sunucuda çalışır. Günlük tek spot USDT paritesi, 1× sanal LONG/SHORT; gerçek emir, vadeli fiyat ve fonlama yok. Önceki Test Et kayıtları değiştirilmez.</p>
-    <label>Spot parite <input data-spot-field="symbol" value="BTCUSDT" maxlength="20"></label>
+  const spotMarkup=()=>`<details class="prof-card" id="accountSpotPaper"><summary>REV-CZF · Kraken Bulut Pilot</summary>
+    <p class="account-note">Cihazlar kapalıyken de sunucuda çalışır. Kraken BTC/USDT günlük, 1× sanal LONG/SHORT; Binance fiyatından ayrı bir oturum. Gerçek emir, vadeli fiyat ve fonlama yok. Önceki Test Et kayıtları değiştirilmez.</p>
+    <label>Kraken spot parite <input data-spot-field="symbol" value="BTCUSDT" maxlength="20" readonly></label>
     <label>Kasa (USDT) <input data-spot-field="cash" type="number" min="10" max="100000" value="1000"></label>
     <label>Kullanılabilir bakiye <input data-spot-field="available" type="number" min="0" value="1000"></label>
     <label>İşlem büyüklüğü <select data-spot-field="allocation"><option value="fixed">Sabit USDT</option><option value="percent">Yüzde</option></select><input data-spot-field="amount" type="number" min="0.01" value="1000"></label>
@@ -858,7 +858,8 @@ window.PusulaAccountWorkspace = (() => {
     panel.querySelector('[data-cloud-spot="status"]').disabled=spotBusy;
     const stamp=t=>t?new Date(t).toLocaleString('tr-TR'):'—';
     panel.querySelector('#accountSpotStatus').textContent=spotError||(p?[
-      p.state==='running'?'Sunucuda açık':p.state==='blocked'?'Veri erişimi engellendi':'Sunucuda durduruldu',p.symbol+' · Spot sanal',
+      p.state==='running'?'Sunucuda açık':p.state==='blocked'?'Veri erişimi engellendi':'Sunucuda durduruldu',p.symbol+' · Kraken Spot sanal',
+      'Son gerçek işlem: '+(p.lastQuote?Number(p.lastQuote.price).toFixed(2)+' USDT · '+stamp(p.lastQuote.exchangeAt):'Yeni fiyat bekleniyor'),
       'Son kontrol: '+stamp(p.lastCheckedAt),'Son kapanmış mum: '+stamp(p.lastClosedAt),'Kontrol sayısı: '+p.polls,
       'Kasa: '+Number(p.cash).toFixed(2)+' USDT','Toplam: '+Number(p.equity).toFixed(2)+' USDT',p.error||''
     ].filter(Boolean).join(' · '):spotBusy?'Sunucu kontrol ediliyor…':spotSaved?'Ayarlar kaydedildi. Başlat etkin.':'Önce ayarları kaydedin.');
@@ -871,7 +872,7 @@ window.PusulaAccountWorkspace = (() => {
     if(action==='save'){
       const value=k=>panel.querySelector('[data-spot-field="'+k+'"]').value;
       const symbol=value('symbol').trim().toUpperCase(),cash=Number(value('cash')),available=Number(value('available')),amount=Number(value('amount')),allocation=value('allocation'),strategy=value('strategy');
-      if(!/^[A-Z0-9]{2,15}USDT$/.test(symbol)||!(cash>=10&&cash<=100000&&available>=0&&available<=cash&&amount>0&&(allocation==='fixed'?amount<=available:amount<=100))){
+      if(symbol!=='BTCUSDT'||!(cash>=10&&cash<=100000&&available>=0&&available<=cash&&amount>0&&(allocation==='fixed'?amount<=available:amount<=100))){
         spotSaved=null;spotError='Spot parite, kasa ve işlem tutarını kontrol edin.';renderSpot();return;
       }
       spotSaved={symbol,policy:{cash,available,allocation,amount,strategy,leverage:1}};spotError='Ayarlar kaydedildi. Başlat etkin.';renderSpot();return;
@@ -881,7 +882,7 @@ window.PusulaAccountWorkspace = (() => {
     try{
       const url=['localhost','127.0.0.1'].includes(location.hostname)?'/v1/spot-paper':'https://pusula-spot-paper.coinozof.workers.dev/v1/spot-paper';
       const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+current.token},credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(30000),
-        body:JSON.stringify({action,handle:current.handle,...(action==='start'?spotSaved:{})})});
+        body:JSON.stringify({action,handle:current.handle,market:'KRAKEN_SPOT_PAPER',...(action==='start'?spotSaved:{})})});
       const data=await res.json();if(identity!==current)return;if(!res.ok)throw Error(data.error||'Bulut pilotuna ulaşılamadı.');
       spotState=data.session;if(action!=='status')spotSaved=null;
     }catch(e){if(identity===current){spotError=e.message||'Bulut pilotuna ulaşılamadı.';if(action==='start')spotSaved=null}}

@@ -32,9 +32,20 @@ test('starts flat, records actual closed-bar boundary; gap never opens retrospec
 test('exchange 451 halts, 429 pauses, malformed/unclosed prices refused; never uses alternate exchange',async()=>{
  let calls=0;const blocked=async()=>{calls++;return new Response('',{status:451})};
  await assert.rejects(()=>spotCandles('BTCUSDT',boundary,blocked),/451/);assert.equal(calls,1);
- let deniedCalls=0;await assert.rejects(()=>spotCandles('BTCUSDT',boundary,async req=>{deniedCalls++;assert.equal(new URL(req).hostname,'api-gcp.binance.com');return new Response('',{status:403})}),/403/);assert.equal(deniedCalls,1);
+ let deniedCalls=0;await assert.rejects(()=>spotCandles('BTCUSDT',boundary,async req=>{deniedCalls++;assert.equal(new URL(req).hostname,'api.kraken.com');return new Response('',{status:403})}),/403/);assert.equal(deniedCalls,1);
  assert.equal(failure({state:'running'},Object.assign(Error('403'),{status:403}),boundary).state,'blocked');
- await assert.rejects(()=>spotTrade('BTCUSDT',async()=>Response.json([{p:'100',T:1}]),()=>boundary),/Güncel/);
+ await assert.rejects(()=>spotTrade('BTCUSDT',async()=>Response.json({error:[],result:{XBTUSDT:[['100','1',1]]}}),()=>boundary),/bekleniyor/);
  assert.equal(failure({state:'running'},Object.assign(Error('451'),{status:451}),boundary).state,'blocked');
  assert.ok(failure({state:'running'},Object.assign(Error('429'),{status:429,retryAfter:'600'}),boundary).nextAt>=boundary+600000);
+});
+
+test('Kraken source uses closed UTC candles only and rejects wrong venue and stale quote',async()=>{
+ const rows=Array.from({length:721},(_,i)=>{const t=boundary-(720-i)*DAY;return[t/1000,100,102,98,101,100,1,10]});
+ const result=await spotCandles('BTCUSDT',boundary+5000,async u=>{const url=new URL(u);assert.equal(url.searchParams.get('pair'),'XBTUSDT');return Response.json({error:[],result:{XBTUSDT:rows,last:'abc'}})});
+ assert.equal(result.length,720);assert.equal(result.at(-1).closeTime,boundary);assert.equal(result.at(-1).volume,1);
+ const q=await spotTrade('BTCUSDT',async()=>Response.json({error:[],result:{XBTUSDT:[['111','1',(boundary+4999)/1000]]}}),()=>boundary+5000);
+ assert.equal(q.source,'KRAKEN_SPOT_PAPER');assert.equal(q.price,111);
+ await assert.rejects(()=>spotTrade('BTCUSDT',async()=>Response.json({error:[],result:{BTCUSD:[['111','1',(boundary+4999)/1000]]}}),()=>boundary+5000),/eşleşmesi/);
+ const binance=create({...policy,market:'BINANCE_SPOT_PAPER'});assert.throws(()=>apply(binance,{symbol:'BTCUSDT',frame:'1d',event:event(1000,1),quote:quote(1000),now:1000}),/SPOT/);
+ const next=apply(binance,{symbol:'BTCUSDT',frame:'1d',event:event(1000,1),quote:{...quote(1000),source:'BINANCE_SPOT_PAPER'},now:1000});assert.equal(history(next)[0].market,'BINANCE_SPOT_PAPER');
 });

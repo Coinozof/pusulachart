@@ -35,11 +35,11 @@ export default{async fetch(req,env){
  else{
   try{
    const input=await bounded(req);
-   if(!['start','status','stop'].includes(input.action))r=response({error:'Geçersiz işlem.'},400);
+   if(!['start','status','stop'].includes(input.action)||input.market!==MARKET)r=response({error:'Geçersiz işlem.'},400);
    else{
     const id=await account(env,req,input);
     if(!id)r=response({error:'Hesap doğrulanamadı.'},401);
-    else r=await env.SPOT_PAPER.get(env.SPOT_PAPER.idFromName(id)).fetch('https://internal/'+input.action,{method:'POST',body:JSON.stringify({symbol:input.symbol,policy:input.policy})});
+    else r=await env.SPOT_PAPER.get(env.SPOT_PAPER.idFromName('kraken:'+id)).fetch('https://internal/'+input.action,{method:'POST',body:JSON.stringify({symbol:input.symbol,policy:input.policy})});
    }
   }catch{r=response({error:'Sunucu isteği geçersiz veya erişilemedi.'},400)}
  }
@@ -76,8 +76,9 @@ export class SpotPaperStore{
     if(!resumed)return response({error:'Başlatma durduruldu.'},409);
     return response({session:summarize(await this.read())});
    }
-   const candles=await spotCandles(input.symbol,now),quote=await spotTrade(input.symbol);
-   const record=seedServer({symbol:input.symbol,policy,candles,now:Date.now()});record.runId=crypto.randomUUID();record.lastQuote=quote;
+   const candles=await spotCandles(input.symbol,now);let quote=null,stale=null;
+   try{quote=await spotTrade(input.symbol)}catch(e){if(!e.stale)throw e;stale=e.message}
+   const record=seedServer({symbol:input.symbol,policy,candles,now:Date.now()});record.runId=crypto.randomUUID();record.lastQuote=quote;record.error=stale;
    // A stop while starting is authoritative; never quietly create a running
    // session after a stop was accepted.
    await this.ctx.storage.setAlarm(Date.now()+wait);

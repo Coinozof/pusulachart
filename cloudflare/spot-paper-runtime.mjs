@@ -1,33 +1,38 @@
 /* First isolated server-side REV-CZF paper adapter. No order endpoints or account keys. */
 import {create,apply,mark,history,closeMarket} from '../rev-czf-bot-engine.mjs';
 import {revCzfEvents,REV_VERSION} from './rev-czf-generated.mjs';
-export const MARKET='BINANCE_SPOT_PAPER',DAY=86400000;
-// Same official Binance Spot host already used by the alarm service. No alternate-host retries after an access denial.
-const BASE='https://api-gcp.binance.com/api/v3/';
-const validSymbol=s=>typeof s==='string'&&/^[A-Z0-9]{2,15}USDT$/.test(s);
+export const MARKET='KRAKEN_SPOT_PAPER',DAY=86400000;
+const BASE='https://api.kraken.com/0/public/';
+const validSymbol=s=>s==='BTCUSDT';
 const finite=n=>typeof n==='number'&&Number.isFinite(n);
 const terminal=(e)=>[403,418,429,451].includes(e?.status);
 async function publicGet(path,params,fetcher){
  const r=await fetcher(BASE+path+'?'+new URLSearchParams(params),{method:'GET',redirect:'manual',signal:AbortSignal.timeout(6000),headers:{Accept:'application/json'},cf:{cacheTtl:0}});
- if(!r.ok)throw Object.assign(Error('Binance Spot HTTP '+r.status),{status:r.status,retryAfter:r.headers.get('Retry-After')});
+ if(!r.ok)throw Object.assign(Error('Kraken Spot HTTP '+r.status),{status:r.status,retryAfter:r.headers.get('Retry-After')});
  const rd=r.body?.getReader();if(!rd)throw Error('Boş spot yanıtı');const chunks=[];let n=0;
  try{for(;;){const {done,value}=await rd.read();if(done)break;n+=value.length;if(n>500000)throw Error('Spot yanıt boyutu sınırı');chunks.push(value)}}finally{await rd.cancel().catch(()=>{})}
- return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+ const data=JSON.parse(Buffer.concat(chunks).toString('utf8'));
+ if(!Array.isArray(data.error)||data.error.length){
+  const message=Array.isArray(data.error)?data.error.join(', '):'geçersiz yanıt';
+  throw Object.assign(Error('Kraken Spot '+message.slice(0,150)),{status:/Rate limit|Throttled/i.test(message)?429:undefined});
+ }
+ if(!Array.isArray(data.result?.XBTUSDT))throw Error('Kraken XBT/USDT veri eşleşmesi yok.');
+ return data.result.XBTUSDT;
 }
-export async function spotCandles(symbol,now,fetcher=fetch,limit=1000){
- if(!validSymbol(symbol)||!Number.isSafeInteger(now)||limit<1||limit>1000)throw Error('Spot parite/mum aralığı geçersiz.');
+export async function spotCandles(symbol,now,fetcher=fetch,limit=720){
+ if(!validSymbol(symbol)||!Number.isSafeInteger(now)||!Number.isInteger(limit)||limit<1||limit>720)throw Error('Kraken BTC/USDT pilotu: mum aralığı geçersiz.');
  const end=Math.floor(now/DAY)*DAY;
- const rows=await publicGet('klines',{symbol,interval:'1d',endTime:String(end-1),limit:String(limit)},fetcher);
- if(!Array.isArray(rows)||!rows.length)throw Error('Spot mum verisi yok.');
- const candles=rows.map(r=>({openTime:Number(r[0]),closeTime:Number(r[6])+1,open:Number(r[1]),high:Number(r[2]),low:Number(r[3]),close:Number(r[4]),volume:Number(r[5])}));
- if(candles.at(-1).closeTime!==end||candles.some((b,i)=>!Number.isSafeInteger(b.openTime)||b.openTime%DAY||b.closeTime!==b.openTime+DAY||![b.open,b.high,b.low,b.close,b.volume].every(finite)||b.low<=0||b.low>Math.min(b.open,b.close)||b.high<Math.max(b.open,b.close)||b.volume<0||i&&b.openTime!==candles[i-1].closeTime))throw Error('Eksik veya kapanmamış spot mum; işlem yok.');
+ const rows=await publicGet('OHLC',{pair:'XBTUSDT',interval:'1440',since:String((end-limit*DAY)/1000)},fetcher);
+ const candles=rows.map(r=>({openTime:Number(r[0])*1000,closeTime:Number(r[0])*1000+DAY,open:Number(r[1]),high:Number(r[2]),low:Number(r[3]),close:Number(r[4]),volume:Number(r[6])})).filter(b=>b.closeTime<=end).slice(-limit);
+ if(!candles.length||candles.at(-1).closeTime!==end||candles.some((b,i)=>!Number.isSafeInteger(b.openTime)||b.openTime%DAY||b.closeTime!==b.openTime+DAY||![b.open,b.high,b.low,b.close,b.volume].every(finite)||b.low<=0||b.low>Math.min(b.open,b.close)||b.high<Math.max(b.open,b.close)||b.volume<0||i&&b.openTime!==candles[i-1].closeTime))throw Error('Eksik veya kapanmamış Kraken spot mum; işlem yok.');
  return candles;
 }
 export async function spotTrade(symbol,fetcher=fetch,clock=Date.now){
- if(!validSymbol(symbol))throw Error('Spot parite geçersiz.');
- const rows=await publicGet('aggTrades',{symbol,limit:'1'},fetcher);
- const q=rows?.[0],price=Number(q?.p),exchangeAt=Number(q?.T),receivedAt=clock();
- if(!Array.isArray(rows)||rows.length!==1||!finite(price)||price<=0||!Number.isSafeInteger(exchangeAt)||exchangeAt>receivedAt||receivedAt-exchangeAt>15000)throw Error('Güncel Binance Spot işlem fiyatı alınamadı.');
+ if(!validSymbol(symbol))throw Error('Kraken BTC/USDT pilotu: parite geçersiz.');
+ const rows=await publicGet('Trades',{pair:'XBTUSDT',count:'1'},fetcher);
+ const q=rows[0],price=Number(q?.[0]),exchangeAt=Math.floor(Number(q?.[2])*1000),receivedAt=clock();
+ if(rows.length!==1||!finite(price)||price<=0||!Number.isSafeInteger(exchangeAt)||exchangeAt>receivedAt)throw Error('Geçersiz Kraken Spot işlem verisi.');
+ if(receivedAt-exchangeAt>15000)throw Object.assign(Error('Yeni Kraken Spot işlemi bekleniyor; eski fiyatla işlem yok.'),{stale:true});
  return {source:MARKET,symbol,price,exchangeAt,receivedAt};
 }
 export function seedServer({symbol,policy,candles,now}){
