@@ -1,0 +1,29 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {Miniflare} from 'miniflare';
+const origin='https://coinozof.github.io',A='a'.repeat(64),B='b'.repeat(64),C='c'.repeat(64),id='1'.repeat(32),other='2'.repeat(32);
+const policy={cash:1000,available:1000,leverage:1,allocation:'fixed',amount:1000,strategy:'rev75'};
+test('signed separate paper pilot persists when no clients are connected and is account isolated',async()=>{
+ const mf=new Miniflare({modules:true,scriptPath:'dist-spot-paper/spot-paper-worker.js',compatibilityDate:'2026-03-01',compatibilityFlags:['nodejs_compat'],durableObjects:{SPOT_PAPER:{className:'SpotPaperStore',useSQLite:true}},
+ serviceBindings:{ACCOUNT_AUTH:async req=>{const data=await req.json(),token=req.headers.get('Authorization');return token==='Bearer '+A||token==='Bearer '+B?Response.json({account:{id,handle:data.handle}}):token==='Bearer '+C?Response.json({account:{id:other,handle:data.handle}}):new Response('',{status:401})}},
+ outboundService:async req=>{const u=new URL(req.url);
+  assert.equal(u.hostname,'api.kraken.com');assert.equal(req.method,'GET');assert.equal(u.searchParams.get('pair'),'XBTUSDT');
+  if(u.pathname==='/0/public/OHLC'){const edge=Math.floor(Date.now()/86400000)*86400000;return Response.json({error:[],result:{XBTUSDT:Array.from({length:721},(_,i)=>{const t=edge-(720-i)*86400000;return[t/1000,100,102,98,101,100,1,10]}),last:edge/1000}})}
+  if(u.pathname==='/0/public/Trades')return Response.json({error:[],result:{XBTUSDT:[['100.50','1',(Date.now()-1)/1000,'b','l','',1]],last:'1'}});
+  throw Error('Unexpected outgoing path');
+ }});
+ try{
+  const call=async(action,token=A,extra={},status=200)=>{const r=await mf.dispatchFetch('https://worker.test/v1/spot-paper',{method:'POST',headers:{Origin:origin,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action,market:'KRAKEN_SPOT_PAPER',handle:token===C?'other_user':'test_user',...extra})});const x=await r.json();assert.equal(r.status,status,JSON.stringify(x));return x};
+  assert.equal((await call('status')).session,null);assert.equal((await call('status',C)).session,null);
+  await call('status','f'.repeat(64),{},401);
+  await call('start',A,{symbol:'BTCUSDT',policy:{...policy,leverage:5}},400);
+  const started=(await call('start',A,{symbol:'BTCUSDT',policy})).session;
+  assert.equal(started.market,'KRAKEN_SPOT_PAPER');assert.equal(started.state,'running');assert.deepEqual(started.history,[]);
+  assert.equal((await call('status',B)).session.runId,started.runId);assert.equal((await call('status',C)).session,null);
+  await call('start',B,{symbol:'BTCUSDT',policy},409);
+  // No browser request or websocket while the Durable Object alarm runs.
+  await new Promise(r=>setTimeout(r,63000));
+  const polled=(await call('status',B)).session;assert.ok(polled.polls>=1);assert.equal(polled.runId,started.runId);assert.equal(polled.cash,1000);
+  const stopped=(await call('stop',B)).session;assert.equal(stopped.state,'paused');assert.equal(stopped.runId,started.runId);
+  const resumed=(await call('start',A,{symbol:'BTCUSDT',policy})).session;assert.equal(resumed.state,'running');assert.notEqual(resumed.runId,started.runId);assert.deepEqual(resumed.history,[]);
+  await call('stop',A);
+ }finally{await mf.dispose()}
+});

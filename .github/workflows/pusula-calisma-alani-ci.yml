@@ -14,6 +14,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  spot-paper-pilot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Bağımsız spot sanal bot ve alarm testi
+        working-directory: cloudflare
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/wrangler deploy --dry-run --config wrangler.spot-paper.toml --outdir dist-spot-paper
+          node --test spot-paper-worker.test.mjs
   workspace:
     runs-on: ubuntu-24.04
     timeout-minutes: 35

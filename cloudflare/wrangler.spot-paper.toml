@@ -1,0 +1,21 @@
+name = "pusula-spot-paper"
+main = "spot-paper-worker.mjs"
+compatibility_date = "2026-03-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+account_id = "7b8e8dde7e49778d0f176c7e27a45f6b"
+
+[observability]
+enabled = true
+
+[[durable_objects.bindings]]
+name = "SPOT_PAPER"
+class_name = "SpotPaperStore"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["SpotPaperStore"]
+
+[[services]]
+binding = "ACCOUNT_AUTH"
+service = "pusula-hesap"

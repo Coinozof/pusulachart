@@ -898,6 +898,37 @@ def premium_radar_device_metrics(browser, devices):
     desktop.unroute('**/v1/account/workspace',reject_profile)
     print("PASS rejected full profile save still publishes independent same-account paper fill")
     print("PASS signed premium two-device AVWAP alias, long/short, closed P&L, WR and automatic closure")
+    # UI contract only: actual alarm/account isolation is tested by Miniflare.
+    pilot={'session':None}
+    def spot_fixture(route):
+        x=route.request.post_data_json
+        assert route.request.headers.get('authorization','').startswith('Bearer ')
+        assert x['market']=='KRAKEN_SPOT_PAPER'
+        if x['action']=='start':
+            assert x['policy']['leverage']==1 and x['symbol']=='BTCUSDT'
+            pilot['session']={'state':'running','market':'KRAKEN_SPOT_PAPER','symbol':'BTCUSDT','policy':x['policy'],'history':[],'cash':1000,'equity':1000,'polls':2,'lastCheckedAt':1,'lastClosedAt':1}
+        elif x['action']=='stop':
+            pilot['session']['state']='paused'
+        route.fulfill(json={'session':pilot['session']})
+    desktop.route('**/v1/spot-paper',spot_fixture)
+    phone.route('**/v1/spot-paper',spot_fixture)
+    desktop.bring_to_front()
+    open_profile(desktop)
+    d=desktop.locator('#accountSpotPaper')
+    d.locator('summary').click()
+    expect(d.locator('[data-cloud-spot=start]')).to_be_disabled()
+    d.locator('[data-cloud-spot=save]').click()
+    expect(d.locator('[data-cloud-spot=start]')).to_be_enabled()
+    d.locator('[data-cloud-spot=start]').click()
+    expect(d.locator('#accountSpotStatus')).to_contain_text('Sunucuda açık')
+    phone.bring_to_front()
+    open_profile(phone)
+    q=phone.locator('#accountSpotPaper')
+    q.locator('summary').click()
+    expect(q.locator('#accountSpotStatus')).to_contain_text('Sunucuda açık')
+    q.locator('[data-cloud-spot=stop]').click()
+    expect(q.locator('#accountSpotStatus')).to_contain_text('Sunucuda durduruldu')
+    print("PASS account-scoped cloud spot pilot save/start, phone status and stop UI")
     phone.context.close()
     desktop.context.close()
 
