@@ -29676,7 +29676,7 @@ function renderWatchlist(periodic=false) {
       const isS = sort && sort.col === c.id, arr = isS ? (sort.dir===-1?' ▼':' ▲') : '';
       if (c.id === 'sym') {
         const mayAdd=canReorder&&(!marketView||Boolean(marketView.groupKey));
-        const add=mayAdd?`<button type="button" class="wl-ib wl-header-add" style="color:#089c5b!important" data-watch-header-add="${esc(fl.id)}" aria-label="Bu listeye yeni parite ekle" title="${esc(fl.name)} · Yeni parite ekle" aria-controls="wlDD" aria-expanded="${watchHeaderAddOwner===fl.id&&wlDDKind==='add'}"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none"><path d="M8 2.5v11M2.5 8h11" style="stroke:#089c5b!important;stroke-width:3.5!important;stroke-linecap:round!important"/></svg></button>`:'';
+        const add=mayAdd?`<button type="button" class="wl-ib wl-header-add" style="color:#089c5b!important;transition:none!important;animation:none!important" data-watch-header-add="${esc(fl.id)}" aria-label="Bu listeye yeni parite ekle" title="${esc(fl.name)} · Yeni parite ekle" aria-controls="wlDD" aria-expanded="${watchHeaderAddOwner===fl.id&&wlDDKind==='add'}"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none"><path d="M8 2.5v11M2.5 8h11" style="stroke:#089c5b!important;stroke-width:3.5!important;stroke-linecap:round!important"/></svg></button>`:'';
         html += `<th class="sym-th" data-wsort="${fl.id}" data-wcol="${c.id}" data-wtip="${c.id}">${active?c.lbl:esc(fl.name)}${arr}${add}</th>`;
       }
       else html += `<th class="${c.id==='sig'?'':'tr'}" data-wsort="${fl.id}" data-wcol="${c.id}" data-wtip="${c.id}" style="${isS?'color:var(--accent)':''}">${c.lbl}${arr}</th>`;
