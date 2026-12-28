@@ -20481,7 +20481,7 @@ function directSymbolResult(query,category) {
   if (market && matchesMarket(market,category)) return market;
   return category === 'tumu' ? resolveSym(query) : null;
 }
-function attachSymbolSearch(input,list,{onSelect,category=()=> 'tumu',exclude=()=>[],limit=12,active=()=>true,onAdd=null,isAdded=()=>false,addLabel=()=> 'Favorilere ekle'}={}) {
+function attachSymbolSearch(input,list,{onSelect,category=()=> 'tumu',exclude=()=>[],limit=12,active=()=>true,onAdd=null,isAdded=()=>false,addLabel=()=> 'Favorilere ekle',minQuery=0,allowDirect=true,canSelect=()=>true}={}) {
   let query = '', results = [], selected = -1, binancePending = false, listedPending = false;
   let submitRequested = false, timer = 0, revision = 0;
   input.setAttribute('role','combobox');
@@ -20502,7 +20502,7 @@ function attachSymbolSearch(input,list,{onSelect,category=()=> 'tumu',exclude=()
     input.setAttribute('aria-expanded','false');
   }
   function choose(market) {
-    if (!market) return false;
+    if (!market || !canSelect(market)) return false;
     clear();
     onSelect(rememberSelectedMarket(market));
     return true;
@@ -20511,21 +20511,21 @@ function attachSymbolSearch(input,list,{onSelect,category=()=> 'tumu',exclude=()
     const parsed = parseSymbolSearch(input.value);
     const value = parsed.query;
     if (selected>=0 && (value===query || !query)) return choose(results[selected]);
-    if (!value) return false;
+    if (!value || value.length<minQuery) return false;
     if (value !== query) render(input.value);
     if (binancePending || (!results.length && listedPending)) {
       submitRequested = true;
       return true;
     }
     if (results.length) return choose(results[0]);
-    if (parsed.binanceOnly && !parsed.futuresOnly) return false;
+    if (!allowDirect || parsed.binanceOnly && !parsed.futuresOnly) return false;
     return choose(directSymbolResult(value,category()));
   }
   function render(raw,showEmpty=false) {
     const options = parseSymbolSearch(raw);
     clear();
     query = options.query;
-    if (!query && !showEmpty) return;
+    if (query.length<minQuery || (!query && !showEmpty)) return;
     const run = revision, current = query, filter = category();
     const excluded = new Set(exclude());
     const ordinary = new Map(), binance = new Map();
@@ -20588,9 +20588,10 @@ function attachSymbolSearch(input,list,{onSelect,category=()=> 'tumu',exclude=()
       const markup = results.map((market,index) => {
         const id = list.id+'-'+index;
         if (selected===index) input.setAttribute('aria-activedescendant',id);
-        const result='<button type="button" class="pop-item symbol-result" id="'+id+'" role="option" tabindex="-1" data-symbol-option="'+index+'" aria-selected="'+String(selected===index)+'">'+
+        const supported=canSelect(market);
+        const result='<button type="button" '+(supported?'':'disabled aria-disabled="true" title="Bu botun piyasa motoru henüz desteklemiyor" ')+'class="pop-item symbol-result" id="'+id+'" role="option" tabindex="-1" data-symbol-option="'+index+'" aria-selected="'+String(selected===index)+'">'+
           '<span class="symbol-result-name"><b class="mono">'+esc(market.s)+'</b><small>'+esc(market.n)+'</small></span>'+
-          '<span class="symbol-result-market">'+symbolMarketBadge(market)+'</span></button>';
+          '<span class="symbol-result-market">'+symbolMarketBadge(market)+(supported?'':' · Desteklenmiyor')+'</span></button>';
         if(!onAdd)return result;
         const added=isAdded(market),label=added?market.s+' listede':market.s+' · '+addLabel();
         return '<div class="mh-search-result">'+result+'<button type="button" class="mh-search-add" data-symbol-add="'+index+'" aria-label="'+esc(label)+'" title="'+esc(label)+'" '+(added?'disabled':'')+'>'+(added?'✓':'+')+'</button></div>';
@@ -20661,6 +20662,8 @@ function attachSymbolSearch(input,list,{onSelect,category=()=> 'tumu',exclude=()
   });
   return {render,clear,submit};
 }
+
+window.__pcAttachBotSymbolSearch=(input,list,onSelect,active)=>attachSymbolSearch(input,list,{category:()=> 'tumu',limit:20,minQuery:3,allowDirect:false,active,canSelect:m=>m.src==='bnf'&&/^[A-Z0-9]{2,25}USDT\.P$/.test(m.s),onSelect});
 
 const symq = $('#symq'), symPop = $('#symPop'), symSearchButton = $('#symSearchBtn');
 const topSymbolSearch = attachSymbolSearch(symq,$('#symResults'),{
@@ -56258,7 +56261,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="hybrid-bot/market-pulse-engine.js?v=card3"></script>
 <script src="bot-settings-market.js?v=card3"></script>
 <script src="bot-premium-summary.js?v=rev-bot1"></script>
-<script src="bot-settings-view.js?v=202612280050"></script>
+<script src="bot-settings-view.js?v=20261228-picker-premium"></script>
 <script src="bot-settings-events.js?v=card3"></script>
 <script src="bot-settings-adapters.js?v=market-close2-sync"></script>
 <script>window.__pcUnifiedSettingsEnabled=new URLSearchParams(location.search).get('botCardV3')==='preview'||(!['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).get('botCardV3')!=='legacy');</script>
