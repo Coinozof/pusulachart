@@ -8,6 +8,7 @@ with sync_playwright() as p:
     for w in (1366,390,320):
         pg=b.new_page(viewport={'width':w,'height':880},has_touch=w<768,is_mobile=w<768,locale='tr-TR',service_workers='block')
         pg.route('**/*',lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort());pg.route_web_socket('**/*',lambda ws:None)
+        pg.route('https://fapi.binance.com/fapi/v1/exchangeInfo',lambda r:r.fulfill(json={'symbols':[{'symbol':'BTCUSDT','baseAsset':'BTC','quoteAsset':'USDT','status':'TRADING','contractType':'PERPETUAL','pricePrecision':2}]},headers={'Access-Control-Allow-Origin':'*'}))
         pg.add_init_script('Date.now=()=>Date.UTC(2026,5,1,12,1,1)')
         errors=[];pageerrors=[]
         pg.on('pageerror',lambda error: pageerrors.append(str(error)))
@@ -26,9 +27,9 @@ with sync_playwright() as p:
             pg.locator('#'+k+'Settings').click()
             card=pg.locator('[data-unified-bot="'+k+'"]')
             expect(card).to_be_visible()
-            pg.wait_for_function("k=>[...document.querySelector('[data-unified-bot='+k+'] [data-field=scope]').options].some(o=>o.value==='pair:BTCUSDT')",arg=k)
+            pg.wait_for_function("k=>[...document.querySelector('[data-unified-bot='+k+'] [data-field=scope]').options].some(o=>o.value==='__pair_search')",arg=k)
             assert card.locator('[data-field=frame] option').evaluate_all("els=>els.map(x=>x.value)")==['all','15m','30m','1h','2h','4h','6h','12h','1d']
-            card.locator('[data-field=scope]').select_option('pair:BTCUSDT')
+            card.locator('[data-field=scope]').select_option('__pair_search');card.locator('[data-bot-pair-search]').fill('BTCUSDT');card.locator('.pc-bot-pair-results [data-symbol-option]').filter(has_text='BTCUSDT.P').first.click();expect(card.locator('[data-field=scope]')).to_have_value('pair:BTCUSDT')
             card.locator('[data-field=frame]').select_option('12h')
             card.locator('[data-field=leverage]').select_option('2')
             card.locator('[data-field=allocation]').select_option('fixed')
