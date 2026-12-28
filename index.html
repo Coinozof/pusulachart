@@ -24261,7 +24261,8 @@ function indicatorDraft(key) {
     const out = pineRunInst(inst) || PusulaPine.run(item.code,[{t:Date.now(),o:1,h:1,l:1,c:1,v:1}],{
       inputs:inst.inputs,tf:tfPine(),compatV6:item.compatV6
     });
-    const inputs = out.inputs.filter(field=>!isOriginalRevBotStudy(item)||!Object.hasOwn(REV_BOT_SIGNAL_INPUTS,field.key)).map(field => ({...field,path:['config',field.key],alpha:true,
+    const inputs = out.inputs.map(field => ({...field,path:['config',field.key],alpha:true,
+      ...(isOriginalRevBotStudy(item)&&Object.hasOwn(REV_BOT_SIGNAL_INPUTS,field.key)?{locked:true,def:field.key==='İzleme kırılımında ara kâr %'?(window.__pcRevBotChartPolicy?.().tp1??75):REV_BOT_SIGNAL_INPUTS[field.key],tooltip:'REV-CZF Bot ayarları esas alınır.'}:{}),
       options:field.type === 'source' ? Object.entries(indicatorSourceNames) :
         field.type === 'timeframe' && isCzfChartStudy(item) && field.key === 'VWAP · Üst Zaman Dilimi / Üst zaman dilimi'
           ? [['1','1 Dakika'],['3','3 Dakika'],['5','5 Dakika'],['15','15 Dakika'],['30','30 Dakika'],
@@ -24287,6 +24288,7 @@ function indicatorDraft(key) {
 }
 
 function readIndicatorSetting(field) {
+  if(field.locked)return field.def;
   return field.path.reduce((value,key) => Object.hasOwn(value || {},key) ? value[key] : undefined,indicatorSession) ?? field.def;
 }
 function writeIndicatorSetting(field,value) {
@@ -24298,7 +24300,7 @@ function writeIndicatorSetting(field,value) {
 function renderIndicatorField(field) {
   const index = indicatorSession.fields.push(field) - 1;
   const name = settingEsc(field.title || field.inline || 'Değer');
-  const attr = `data-ind-field="${index}" aria-label="${name}"`;
+  const attr = `data-ind-field="${index}" aria-label="${name}"${field.locked?' disabled aria-disabled="true"':''}`;
   const value = readIndicatorSetting(field);
   if (field.type === 'bool') {
     const label = field.inline === 'msb-zone-visibility' ? settingEsc(field.title.replace(' bölgelerini göster','')) : name;
@@ -24730,7 +24732,7 @@ $('#indModalTabs').onkeydown = event => {
 function applyIndicatorFieldChange(event) {
   const control = event.target.closest('[data-ind-field]');
   const field = control && indicatorSession?.fields[Number(control.dataset.indField)];
-  if (!field) return;
+  if (!field||field.locked) return;
   if (field.period) {
     const current = new Set(indicatorSession.appearance.timeframes || ALL_TFS.map(tf => tf.k));
     if (control.checked) current.add(field.period); else current.delete(field.period);

@@ -31,5 +31,5 @@ test('bot is authoritative: raw execution badges are suppressed even when no act
  const effective=chartCtx.revBotChartInputs(original,wrong);
  assert.equal(effective['RBB pivot sağ/sol mum'],5);assert.equal(effective['REV · sonraki tek mum renk teyidi'],true);assert.equal(effective['İzleme kırılımında ara kâr %'],75);assert.equal(effective['RBB bölgelerini göster'],false);
  assert.equal(wrong['RBB pivot sağ/sol mum'],9,'user saved indicator settings not overwritten');assert.equal(chartCtx.revBotChartInputs({...original,code:'custom'},wrong),wrong);
- assert.match(html,/out.inputs.filter\(field=>!isOriginalRevBotStudy\(item\)\|\|!Object.hasOwn\(REV_BOT_SIGNAL_INPUTS,field.key\)\)/);
+ assert.match(html,/isOriginalRevBotStudy\(item\)&&Object.hasOwn\(REV_BOT_SIGNAL_INPUTS,field.key\)\?\{locked:true/);assert.match(html,/if\(field.locked\)return field.def/);
 });
