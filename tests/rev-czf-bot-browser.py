@@ -43,6 +43,22 @@ with sync_playwright() as p:
   expect(card.get_by_role('button',name='BOTU BAŞLAT')).to_have_attribute('aria-disabled','false')
   assert page.evaluate('window.__pcRevBotChartPolicy().tp1')==75
   assert page.evaluate('window.__pcRevBotChartPolicy().saved')==True
+  # Historical index selection is separate from the saved USD-M bot scope.
+  page.evaluate("""()=>{const d=86400000,t=Date.UTC(2026,0,1);window.__pcReadExperimentalBars=async(m,tf,before)=>{if(m.s!=='SPX'||tf!=='1d')throw Error('Tarihsel kaynak yanlış');return Array.from({length:140},(_,i)=>{const x=100+Math.sin(i/7)*10;return[t+i*d,x,x+1,x-1,x+.2,1000]}).filter(r=>r[0]<before)}}""")
+  card.locator('[data-field=scope]').select_option('__pair_search')
+  card.locator('[data-bot-pair-search]').fill('SPX')
+  card.locator('.pc-bot-pair-results [data-symbol-option]').filter(has_text='SPX').first.click()
+  expect(card.locator('[data-field=scope]')).to_have_value('history:SPX')
+  expect(card.get_by_role('button',name='BOTU BAŞLAT')).to_be_disabled()
+  card.locator('[data-field=from]').fill('2026-03-01')
+  card.locator('[data-field=to]').fill('2026-05-01')
+  card.locator('[data-field=test]').click()
+  expect(card.locator('.pc-unified-status')).to_contain_text('maliyetsiz',timeout=30000)
+  expect(card.locator('[data-field=excel]')).to_be_enabled()
+  assert page.evaluate("!window.PusulaPaperRuntime.create('rev-czf').load()")
+  assert page.evaluate("window.__pcRevBotChartPolicy().saved")
+  card.locator('[data-field=scope]').select_option('current')
+  card.get_by_role('button',name='KAYDET',exact=True).click()
   card.locator('[data-field=from]').fill('2026-05-01');card.locator('[data-field=to]').fill('2026-05-31');card.locator('[data-field=test]').click()
   expect(card.locator('.pc-unified-status')).to_contain_text('Test başlatıldı')
   expect(card.locator('.pc-unified-status')).to_contain_text('BTCUSDT')

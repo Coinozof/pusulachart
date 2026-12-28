@@ -112,7 +112,7 @@ function mount(host,adapter){
  if(!host||!adapter?.key||typeof adapter.current!=='function')throw Error('Bot adaptörü eksik.');
  installStyle();const root=E('section','pc-unified-settings');root.dataset.unifiedBot=adapter.key;
  const controls=new Map(),out=E('div','pc-unified-status'),status=E('span');out.setAttribute('role','status');out.append(status);root.append(out);const syncNote=E('small','pc-unified-sync-note');syncNote.hidden=true;syncNote.setAttribute('role','status');root.append(syncNote);
- const buttons={},extra=E('div','pc-unified-extra');let pairOpen=false,pairSearch=null;const pairPanel=E('div','pc-bot-pair-picker');pairPanel.hidden=true;const pairHeader=E('div','pc-bot-pair-head'),pairInput=E('input'),pairCancel=E('button','','İptal'),pairList=E('div','pc-bot-pair-results hidden');pairInput.type='search';pairInput.placeholder='En az 3 harf yazın';pairInput.setAttribute('aria-label','Parite ara');pairInput.dataset.botPairSearch=adapter.key;pairCancel.type='button';pairList.id='pc-bot-pair-results-'+adapter.key;pairHeader.append(pairInput,pairCancel);pairPanel.append(pairHeader,pairList);extra.hidden=true;let section='',busy=false,lastError='',testDates={from:'',to:''},refreshing=false;
+ const buttons={},extra=E('div','pc-unified-extra');let pairOpen=false,pairSearch=null,experiment=null,experimentDraft=null,experimentController=null,experimentResult=null,experimentMessage='';const pairPanel=E('div','pc-bot-pair-picker');pairPanel.hidden=true;const pairHeader=E('div','pc-bot-pair-head'),pairInput=E('input'),pairCancel=E('button','','İptal'),pairList=E('div','pc-bot-pair-results hidden');pairInput.type='search';pairInput.placeholder='En az 3 harf yazın';pairInput.setAttribute('aria-label','Parite ara');pairInput.dataset.botPairSearch=adapter.key;pairCancel.type='button';pairList.id='pc-bot-pair-results-'+adapter.key;pairHeader.append(pairInput,pairCancel);pairPanel.append(pairHeader,pairList);extra.hidden=true;let section='',busy=false,lastError='',testDates={from:'',to:''},refreshing=false;
  const field=(key,grid)=>{
   const l=E('label','pc-unified-field'),label=E('span','pc-unified-label',labels[key]);l.append(label);let el;
   if(help[key]){l.title=help[key];const tip=E('span','pc-unified-tip',help[key]);tip.setAttribute('aria-hidden','true');l.append(tip);}
@@ -125,6 +125,7 @@ function mount(host,adapter){
    if(refreshing)return;
    if(key==='scope'&&el.value==='__pair_search'){openPair();return;}
    if(key==='scope'&&pairOpen)closePair(false);
+   if(experiment){if(key==='scope'){experiment=null;experimentDraft=null;experimentResult=null;experimentMessage='';}else{if(key==='from'||key==='to')testDates[key]=el.value;else{experimentDraft={...experimentDraft,[key]:el.value};if(key==='allocation'&&!el.value)experimentDraft.amount=null;}experimentResult=null;experimentMessage='';refresh();return;}}
    try{lastError='';if(key==='from'||key==='to'){testDates[key]=el.value;adapter.setDate?.(key,el.value);}else await adapter.set?.(key,el.value);refresh();}catch(e){lastError=e.message;refresh();}
   });if(el.type==='number')el.addEventListener('input',()=>{if(refreshing)return;try{const raw=Object.fromEntries([...controls].filter(([k])=>!computed.has(k)&&!['from','to','excel','test'].includes(k)).map(([k,v])=>[k,v.value]));estimate(raw);}catch{}});}
  };
@@ -133,14 +134,37 @@ function mount(host,adapter){
  const action=E('div','pc-unified-actions'),primary=E('div','pc-primary-actions');action.append(primary);for(const [k,t,c] of [['save','KAYDET','pc-save'],['start','BOTU BAŞLAT','pc-start'],['stop','BOTU DURDUR','pc-stop'],['rules','KURALLAR',''],['info','BİLGİ',''],['history','GEÇMİŞ İŞL.',''],['alarm','ALARM','']]){const b=E('button','sc-ai-perf-btn '+c,t);b.type='button';(['save','start','stop'].includes(k)?primary:action).append(b);buttons[k]=b;}const resume=E('button','sc-ai-perf-btn pc-resume-old','Önceki ayarları getir');resume.type='button';resume.hidden=true;action.append(resume);
  root.append(action,extra);host.prepend(root);const refreshSummary=summaryTools(root,adapter);paintPalette(root,adapter.key);compactLayout(root);const outer=root.closest('.radar-bot');if(outer)new MutationObserver(()=>compactLayout(root)).observe(outer,{childList:true,subtree:true});
  const state=()=>adapter.current()||{};
+ const experimentSupported=()=>adapter.key==='rev'&&/^rev(?:25|50|75)$/.test(experimentDraft?.strategy||'');
+ const expNote=()=>experimentSupported()?'Deneysel OHLC · gerçek mum kapanışı, sanal LONG/SHORT · fonlama, komisyon, kayma ve kur dönüşümü yok. Canlı ayarlar değişmez.':'Bu bot/strateji alt zaman dilimi veya başka piyasa verisi gerektiriyor. Yalnız tarihsel mumla güvenilir test henüz desteklenmiyor.';
+ const expSummary=r=>r.market+' · '+r.bars+' mum · '+new Date(r.first).toISOString().slice(0,10)+' – '+new Date(r.last).toISOString().slice(0,10)+' · '+r.closed+' kapanan · Kasa '+fmt(r.cash)+' · Açık K/Z '+fmt(r.unrealized)+' · Toplam '+fmt(r.equity)+' · Net '+fmt(r.net)+' · Maks. düşüş %'+fmt(r.drawdown*100)+' · maliyetsiz, varsayımsal'+(r.volumeFree?' · Hacim verisi yok: hacim teyidi devre dışı (deneysel fiyat modu).':' · Kaynak hacmi kullanıldı.');
+ async function runExperiment(){
+  if(experimentController){experimentController.abort();return;}
+  if(state().locked)throw Error('Önce etkin bot oturumunu güvenle durdurun.');
+  if(!experimentSupported())throw Error(expNote());
+  if(!testDates.from||!testDates.to||testDates.from>testDates.to)throw Error('Geçerli tarih aralığını seçiniz.');
+  const mod=await import('./experimental-ohlc.mjs?v=20261229-ohlc');
+  const raw=experimentDraft,policy={...P.normalize({...raw,frame:'1d'}),scope:null};
+  const ctrl=new AbortController();experimentController=ctrl;experimentResult=null;
+  try{experimentResult=await mod.run({key:adapter.key,market:experiment,frame:raw.frame,from:testDates.from,to:testDates.to,policy,read:window.__pcReadExperimentalBars,signal:ctrl.signal,progress:msg=>{experimentMessage=msg;refresh();}});experimentMessage=expSummary(experimentResult);}
+  catch(e){experimentMessage=ctrl.signal.aborted?'Deneysel test durduruldu.':e.message;}
+  finally{experimentController=null;refresh();}
+ }
+ function downloadExperiment(){
+  if(!experimentResult)throw Error('Deneysel test sonucu yok.');
+  const blob=window.__pcBuildXlsxBlob('Deneysel OHLC',historyHeaders,historyTable(experimentResult.rows));
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Deneysel-'+adapter.key+'-'+experimentResult.market+'.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ }
  function closePair(redraw=true){pairOpen=false;pairSearch?.clear();pairInput.value='';pairPanel.hidden=true;if(redraw)refresh();}
  function openPair(){
    if(state().locked)return;
    if(!window.__pcAttachBotSymbolSearch){lastError='Parite arama motoru hazır değil.';refresh();return;}
    pairOpen=true;pairPanel.hidden=false;pairInput.value='';lastError='';
    pairSearch??=window.__pcAttachBotSymbolSearch(pairInput,pairList,async m=>{
-     if(!pairOpen||state().locked||m.src!=='bnf'||!m.s.endsWith('.P'))return;
-     try{await adapter.set?.('scope','pair:'+m.s.slice(0,-2));closePair();}catch(e){lastError=e.message;refresh();}
+     if(!pairOpen||state().locked)return;
+     try{if(m.historical){
+       experiment={s:m.s,id:m.id,src:m.src};experimentResult=null;experimentMessage='';
+       const draft=state().values||{};experimentDraft={...draft,scope:'history:'+m.s,frame:'1d',cash:draft.cash??1000,available:draft.available??draft.cash??1000,leverage:draft.leverage??1,allocation:draft.allocation??'percent',amount:draft.amount??100,strategy:draft.strategy??(adapter.key==='rev'?'rev75':null)};
+     }else{if(m.src!=='bnf'||!m.s.endsWith('.P'))return;experiment=null;experimentDraft=null;experimentResult=null;experimentMessage='';await adapter.set?.('scope','pair:'+m.s.slice(0,-2));}closePair();}catch(e){lastError=e.message;refresh();}
    },()=>pairOpen&&!state().locked&&!!pairPanel.getClientRects().length);
    pairSearch.clear();refresh();pairInput.focus();
  }
@@ -151,26 +175,27 @@ function mount(host,adapter){
  function estimate(raw){const e=P.estimate(raw,adapter.riskContext?.()||{});controls.get('size').textContent=e.size===null?'—':fmt(e.size)+' $';controls.get('tradeRisk').textContent=e.tradeRiskPct===null?'—':'%'+fmt(e.tradeRiskPct);controls.get('walletRisk').textContent=e.walletRiskPct===null?'—':'%'+fmt(e.walletRiskPct);}
  function refresh(){
   refreshSummary();refreshing=true;
-  try{const s=state(),v=s.values||{},cap=s.capabilities||{};for(const [k,el]of controls){if(computed.has(k)||k==='excel'||k==='test')continue;
-    if(k==='from'||k==='to'){if(document.activeElement!==el)el.value=testDates[k];el.disabled=!s.canBacktest||s.testRunning;continue;}
-    const supported=cap[k]===true;el.disabled=!supported||!!s.locked;el.title=!supported?'Bu stratejide bu alan uygulanmaz.':s.locked?'Etkin veya kayıtlı oturum ayarları korunuyor. Botu durdurup düzenleyin.':help[k]||'';
-    if(el.tagName==='SELECT'){const opts=k==='scope'?makeOpt([...(s.scopes||[]).filter(([id])=>!String(id).startsWith('pair:')||id===v.scope),['__pair_search','Parite Seç']],'Liste seçiniz'):k==='strategy'?(s.strategyAll===false?(s.strategies||[]):[['all','Tümü'],...(s.strategies||[]).filter(([v])=>v!=='all')]):choice[k];if(document.activeElement!==el||el.disabled)options(el,opts,k==='scope'&&pairOpen?'__pair_search':v[k]);}
+  try{const s=state(),v=experiment?experimentDraft:s.values||{},cap=s.capabilities||{};for(const [k,el]of controls){if(computed.has(k)||k==='excel'||k==='test')continue;
+    if(k==='from'||k==='to'){if(document.activeElement!==el)el.value=testDates[k];el.disabled=experiment?!!experimentController:!s.canBacktest||s.testRunning;continue;}
+    const supported=cap[k]===true;el.disabled=!supported||!!s.locked||!!experimentController;el.title=!supported?'Bu stratejide bu alan uygulanmaz.':s.locked?'Etkin veya kayıtlı oturum ayarları korunuyor. Botu durdurup düzenleyin.':help[k]||'';
+    if(el.tagName==='SELECT'){const opts=k==='scope'?makeOpt([...(s.scopes||[]).filter(([id])=>!String(id).startsWith('pair:')||id===v.scope),...(experiment?[[v.scope,experiment.s+' · Tarihsel']]:[]),['__pair_search','Parite Seç']],'Liste seçiniz'):k==='strategy'?(s.strategyAll===false?(s.strategies||[]):[['all','Tümü'],...(s.strategies||[]).filter(([v])=>v!=='all')]):k==='frame'&&experiment?[['1d','1 gün'],...(experiment.src==='yf'?[['1w','1 hafta'],['1mo','1 ay']]:[])]:choice[k];if(document.activeElement!==el||el.disabled)options(el,opts,k==='scope'&&pairOpen?'__pair_search':v[k]);}
     else if(document.activeElement!==el||el.disabled)el.value=v[k]??'';
    }
    const amt=controls.get('amount');amt.max=v.allocation==='percent'?'100':'';amt.min=v.allocation==='percent'?'1':'0.01';amt.placeholder=v.allocation==='percent'?'%':'USDT';
-   try{estimate(v);}catch(e){computed.forEach(k=>controls.get(k).textContent='—');if(!lastError)lastError=e.message;}
-   const syncMsg=window.__pcBotJournalSyncStatus?.()||'';syncNote.hidden=!syncMsg;syncNote.textContent=syncMsg;const message=lastError||s.description||'Bot durumu bekleniyor.';const lockNote=s.locked?(s.canStop?(s.phase==='waiting'?'Bekliyor: kayıtlı çalışma isteği açık, yeni giriş yapılmıyor. · ':'Çalışıyor: ayar değiştirmek için BOTU DURDUR. · '):'Kayıtlı oturum korunuyor: yeni ayarlar için özet panelinden oturumu arşivle. · ') : '';status.textContent=lockNote+message;out.title=lockNote+message;out.dataset.saveWarning=String(lastError==='ÖNCE AYARLARI DÜZENLEYEREK KAYDETE BASINIZ');
+   try{estimate(experiment?{...v,frame:'1d'}:v);}catch(e){computed.forEach(k=>controls.get(k).textContent='—');if(!lastError)lastError=e.message;}
+   const syncMsg=window.__pcBotJournalSyncStatus?.()||'';syncNote.hidden=!syncMsg;syncNote.textContent=syncMsg;const message=lastError||(experiment?(experimentMessage||expNote()):s.description)||'Bot durumu bekleniyor.';const lockNote=s.locked?(s.canStop?(s.phase==='waiting'?'Bekliyor: kayıtlı çalışma isteği açık, yeni giriş yapılmıyor. · ':'Çalışıyor: ayar değiştirmek için BOTU DURDUR. · '):'Kayıtlı oturum korunuyor: yeni ayarlar için özet panelinden oturumu arşivle. · ') : '';status.textContent=lockNote+message;out.title=lockNote+message;out.style.height=experiment?'auto':'';status.style.display=experiment?'block':'';status.style.webkitLineClamp=experiment?'unset':'';out.dataset.saveWarning=String(lastError==='ÖNCE AYARLARI DÜZENLEYEREK KAYDETE BASINIZ');
    if(pairOpen&&s.locked)closePair(false);buttons.save.disabled=busy||pairOpen||s.canSave===false||s.locked;buttons.save.hidden=typeof adapter.save!=='function';if(buttons.save.hidden)primary.style.gridTemplateColumns='repeat(2,minmax(0,1fr))';resume.hidden=!s.canResumeOld;resume.disabled=busy;buttons.start.disabled=busy||pairOpen||(!s.canStart&&!s.needsSave);buttons.start.setAttribute('aria-disabled',String(busy||!s.canStart));buttons.start.dataset.awaitSave=String(!!s.needsSave);buttons.stop.disabled=busy||!s.canStop;buttons.alarm.disabled=!s.canAlarm;buttons.excel.disabled=!s.canDownloadTest;buttons.test.disabled=pairOpen||(busy&&!(adapter.supportsTestCancel&&s.testRunning))||(!s.testRunning&&!s.canBacktest);buttons.test.textContent=s.testRunning?'Durdur':'Test';
+   if(experiment){buttons.save.disabled=true;buttons.start.disabled=true;buttons.start.setAttribute('aria-disabled','true');buttons.alarm.disabled=true;buttons.excel.disabled=!experimentResult||!!experimentController;buttons.test.disabled=pairOpen||(!experimentController&&(!experimentSupported()||busy||s.locked));buttons.test.textContent=experimentController?'Durdur':'Test';}
    for(const key of ['rules','info','history'])buttons[key].setAttribute('aria-expanded',String(section===key));
   }finally{refreshing=false;}
  }
  async function invoke(fn){if(busy||typeof fn!=='function')return;busy=true;lastError='';refresh();try{await fn();}catch(e){lastError=e.message;}finally{busy=false;refresh();}}
- buttons.save.onclick=()=>invoke(()=>adapter.save());resume.onclick=()=>invoke(()=>adapter.resumeOld());
- buttons.start.onclick=()=>{if(pairOpen){lastError='Önce parite seçiniz.';refresh();return;}if(state().needsSave){lastError='ÖNCE AYARLARI DÜZENLEYEREK KAYDETE BASINIZ';refresh();return;}return invoke(()=>{const s=state();if(!s.locked&&(!s.values?.scope||!s.values?.frame||!s.values?.strategy))throw Error('Liste/parite, zaman ve strateji seçiniz.');return adapter.start();});};
+ buttons.save.onclick=()=>{if(!experiment)return invoke(()=>adapter.save());};resume.onclick=()=>invoke(()=>adapter.resumeOld());
+ buttons.start.onclick=()=>{if(experiment)return;if(pairOpen){lastError='Önce parite seçiniz.';refresh();return;}if(state().needsSave){lastError='ÖNCE AYARLARI DÜZENLEYEREK KAYDETE BASINIZ';refresh();return;}return invoke(()=>{const s=state();if(!s.locked&&(!s.values?.scope||!s.values?.frame||!s.values?.strategy))throw Error('Liste/parite, zaman ve strateji seçiniz.');return adapter.start();});};
  buttons.stop.onclick=()=>invoke(()=>adapter.stop());
- buttons.test.onclick=()=>{if(pairOpen){lastError='Önce parite seçiniz.';refresh();return;}if(adapter.supportsTestCancel&&state().testRunning){adapter.stopTest();return;}return invoke(()=>{if(state().testRunning)return adapter.stopTest();if(!state().values?.scope)throw Error('Önce liste veya parite seçiniz.');if(!testDates.from||!testDates.to)throw Error('Başlangıç ve bitiş tarihini seçiniz.');if(testDates.from>testDates.to)throw Error('Başlangıç tarihi bitişten sonra olamaz.');return adapter.backtest({...testDates});});};
- buttons.excel.onclick=()=>invoke(()=>adapter.downloadTest());
- buttons.alarm.onclick=()=>{section='';extra.hidden=true;refresh();invoke(()=>adapter.alarm());};
+ buttons.test.onclick=()=>{if(experiment){if(experimentController){experimentController.abort();return;}return invoke(runExperiment);}if(pairOpen){lastError='Önce parite seçiniz.';refresh();return;}if(adapter.supportsTestCancel&&state().testRunning){adapter.stopTest();return;}return invoke(()=>{if(state().testRunning)return adapter.stopTest();if(!state().values?.scope)throw Error('Önce liste veya parite seçiniz.');if(!testDates.from||!testDates.to)throw Error('Başlangıç ve bitiş tarihini seçiniz.');if(testDates.from>testDates.to)throw Error('Başlangıç tarihi bitişten sonra olamaz.');return adapter.backtest({...testDates});});};
+ buttons.excel.onclick=()=>invoke(()=>experiment?downloadExperiment():adapter.downloadTest());
+ buttons.alarm.onclick=()=>{if(experiment)return;section='';extra.hidden=true;refresh();invoke(()=>adapter.alarm());};
  function showSection(k){section=section===k?'':k;extra.replaceChildren();extra.hidden=!section;if(!section){refresh();return;}
   if(section==='rules'){const ul=E('ul');for(const r of [...new Set([...(adapter.rules?.()||[]),...(/^rev(?:25|50|75)$/.test(state().values?.strategy||'')?[]:(window.PusulaBotCards?.rules?.(adapter.key)||[]))])])ul.append(E('li','',r));extra.append(ul);if(!ul.children.length)extra.append(E('p','','Kurallar yüklenemedi.'));}
   if(section==='info'){for(const t of [...new Set([...(adapter.info?.()||[]),...(/^rev(?:25|50|75)$/.test(state().values?.strategy||'')?[]:sourceCopy(root))])])extra.append(E('p','',t));}

@@ -29,6 +29,8 @@ with sync_playwright() as p:
   page.locator('[data-group]').filter(has_text="Kripto · İlk 10").click()
   for s in ['BTC-USD','ETH-USD','FIGRHELOC-USD','HYPE32196-USD']:expect(page.locator('[data-wsym="'+s+'"]')).to_be_visible()
   expect(page.locator('[data-wsym]')).to_have_count(10)
+  page.locator('[data-group]').filter(has_text="Bitcoin · Tarihsel arşiv").click()
+  expect(page.locator('[data-wsym="BTCUSD-BITSTAMP"]')).to_be_visible()
   page.locator('[data-group]').filter(has_text="Asya").click()
   for s in ['N225','KOSPI','NIFTY50','TWII']:expect(page.locator('[data-wsym="'+s+'"]')).to_be_visible()
   page.locator('[data-group]').filter(has_text="Emtia").click()
