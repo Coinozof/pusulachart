@@ -136,7 +136,7 @@ function mount(host,adapter){
  const state=()=>adapter.current()||{};
  const experimentSupported=()=>adapter.key==='rev'&&/^rev(?:25|50|75)$/.test(experimentDraft?.strategy||'');
  const expNote=()=>experimentSupported()?'Deneysel OHLC · gerçek mum kapanışı, sanal LONG/SHORT · fonlama, komisyon, kayma ve kur dönüşümü yok. Canlı ayarlar değişmez.':'Bu bot/strateji alt zaman dilimi veya başka piyasa verisi gerektiriyor. Yalnız tarihsel mumla güvenilir test henüz desteklenmiyor.';
- const expSummary=r=>r.market+' · '+r.bars+' mum · '+new Date(r.first).toISOString().slice(0,10)+' – '+new Date(r.last).toISOString().slice(0,10)+' · '+r.closed+' kapanan · Kasa '+fmt(r.cash)+' · Açık K/Z '+fmt(r.unrealized)+' · Toplam '+fmt(r.equity)+' · Net '+fmt(r.net)+' · Maks. düşüş %'+fmt(r.drawdown*100)+' · maliyetsiz, varsayımsal';
+ const expSummary=r=>r.market+' · '+r.bars+' mum · '+new Date(r.first).toISOString().slice(0,10)+' – '+new Date(r.last).toISOString().slice(0,10)+' · '+r.closed+' kapanan · Kasa '+fmt(r.cash)+' · Açık K/Z '+fmt(r.unrealized)+' · Toplam '+fmt(r.equity)+' · Net '+fmt(r.net)+' · Maks. düşüş %'+fmt(r.drawdown*100)+' · maliyetsiz, varsayımsal'+(r.volumeFree?' · Hacim verisi yok: hacim teyidi devre dışı (deneysel fiyat modu).':' · Kaynak hacmi kullanıldı.');
  async function runExperiment(){
   if(experimentController){experimentController.abort();return;}
   if(state().locked)throw Error('Önce etkin bot oturumunu güvenle durdurun.');

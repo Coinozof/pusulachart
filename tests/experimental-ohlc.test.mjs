@@ -20,6 +20,8 @@ test('no synthetic holiday candles or unfinished bars, strict live validation un
  assert.equal(candles.length,2);assert.equal(candles[1].openTime,t+3*D);
  assert.throws(()=>revCzfEvents(candles,'D','SPX'),/eksik/);
  assert.doesNotThrow(()=>revCzfEvents(candles,'D','SPX',{calendar:true}));
+ assert.throws(()=>revCzfEvents(candles,'D','SPX',{volumeFree:true}),/yalnız/);
+ assert.doesNotThrow(()=>revCzfEvents(candles,'D','SPX',{calendar:true,volumeFree:true}));
  assert.throws(()=>calendarCandles([raw[0],raw[0]],'1d',t+5*D),/Çift/);
 });
 test('actual historical candles flow through REV; unsupported strategies reject',async()=>{
