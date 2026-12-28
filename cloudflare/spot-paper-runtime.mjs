@@ -2,10 +2,11 @@
 import {create,apply,mark,history,closeMarket} from '../rev-czf-bot-engine.mjs';
 import {revCzfEvents,REV_VERSION} from './rev-czf-generated.mjs';
 export const MARKET='BINANCE_SPOT_PAPER',DAY=86400000;
-const BASE='https://data-api.binance.vision/api/v3/';
+// Same official Binance Spot host already used by the alarm service. No alternate-host retries after an access denial.
+const BASE='https://api-gcp.binance.com/api/v3/';
 const validSymbol=s=>typeof s==='string'&&/^[A-Z0-9]{2,15}USDT$/.test(s);
 const finite=n=>typeof n==='number'&&Number.isFinite(n);
-const terminal=(e)=>[418,429,451].includes(e?.status);
+const terminal=(e)=>[403,418,429,451].includes(e?.status);
 async function publicGet(path,params,fetcher){
  const r=await fetcher(BASE+path+'?'+new URLSearchParams(params),{method:'GET',redirect:'manual',signal:AbortSignal.timeout(6000),headers:{Accept:'application/json'},cf:{cacheTtl:0}});
  if(!r.ok)throw Object.assign(Error('Binance Spot HTTP '+r.status),{status:r.status,retryAfter:r.headers.get('Retry-After')});
@@ -61,5 +62,5 @@ export function summarize(r){
 export function pauseServer(record,now){return {...record,state:'paused',pausedAt:now,error:null}}
 export function failure(record,error,now){
  let backoff=terminal(error)?Math.max(600000,Number(error.retryAfter||0)*1000):60000;
- return {...record,error:String(error.message).slice(0,200),lastCheckedAt:now,nextAt:now+(finite(backoff)?backoff:600000),...((error.status===451||error.capacity)?{state:'blocked'}:{})};
+ return {...record,error:String(error.message).slice(0,200),lastCheckedAt:now,nextAt:now+(finite(backoff)?backoff:600000),...(([403,451].includes(error.status)||error.capacity)?{state:'blocked'}:{})};
 }

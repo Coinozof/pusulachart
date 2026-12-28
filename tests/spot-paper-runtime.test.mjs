@@ -32,6 +32,8 @@ test('starts flat, records actual closed-bar boundary; gap never opens retrospec
 test('exchange 451 halts, 429 pauses, malformed/unclosed prices refused; never uses alternate exchange',async()=>{
  let calls=0;const blocked=async()=>{calls++;return new Response('',{status:451})};
  await assert.rejects(()=>spotCandles('BTCUSDT',boundary,blocked),/451/);assert.equal(calls,1);
+ let deniedCalls=0;await assert.rejects(()=>spotCandles('BTCUSDT',boundary,async req=>{deniedCalls++;assert.equal(new URL(req).hostname,'api-gcp.binance.com');return new Response('',{status:403})}),/403/);assert.equal(deniedCalls,1);
+ assert.equal(failure({state:'running'},Object.assign(Error('403'),{status:403}),boundary).state,'blocked');
  await assert.rejects(()=>spotTrade('BTCUSDT',async()=>Response.json([{p:'100',T:1}]),()=>boundary),/Güncel/);
  assert.equal(failure({state:'running'},Object.assign(Error('451'),{status:451}),boundary).state,'blocked');
  assert.ok(failure({state:'running'},Object.assign(Error('429'),{status:429,retryAfter:'600'}),boundary).nextAt>=boundary+600000);

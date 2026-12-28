@@ -5,7 +5,7 @@ test('signed separate paper pilot persists when no clients are connected and is 
  const mf=new Miniflare({modules:true,scriptPath:'dist-spot-paper/spot-paper-worker.js',compatibilityDate:'2026-03-01',compatibilityFlags:['nodejs_compat'],durableObjects:{SPOT_PAPER:{className:'SpotPaperStore',useSQLite:true}},
  serviceBindings:{ACCOUNT_AUTH:async req=>{const data=await req.json(),token=req.headers.get('Authorization');return token==='Bearer '+A||token==='Bearer '+B?Response.json({account:{id,handle:data.handle}}):token==='Bearer '+C?Response.json({account:{id:other,handle:data.handle}}):new Response('',{status:401})}},
  outboundService:async req=>{const u=new URL(req.url);
-  assert.equal(u.hostname,'data-api.binance.vision');assert.equal(req.method,'GET');assert.equal(u.searchParams.get('symbol'),'BTCUSDT');
+  assert.equal(u.hostname,'api-gcp.binance.com');assert.equal(req.method,'GET');assert.equal(u.searchParams.get('symbol'),'BTCUSDT');
   if(u.pathname==='/api/v3/klines'){const edge=Number(u.searchParams.get('endTime'))+1;return Response.json(Array.from({length:1000},(_,i)=>{const t=edge-(1000-i)*86400000;return[t,100,102,98,101,1,t+86400000-1]}))}
   if(u.pathname==='/api/v3/aggTrades')return Response.json([{p:'100.50',T:Date.now()-1}]);
   throw Error('Unexpected outgoing path');
