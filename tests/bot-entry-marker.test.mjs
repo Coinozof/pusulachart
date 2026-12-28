@@ -54,3 +54,11 @@ test('compact entry has one orange left-facing price triangle, actual capital ad
  labels.length=0;drawEntry(g,env,0,-1,{amount:500,kind:'cash'},101,{pct:100,net:-50},new Map());assert.deepEqual(labels.map(x=>x.text),['SHORT','(500$)','────','(%100)','(-50$)']);assert.equal(labels.at(-1).color,'#dc2626');assert.equal(paths.at(-1).color,'#ff7900');
 });
 test('reversal pairing uses only the final same-candle exit and correct direction; prior TP not merged',()=>{const {pair}=ctx.window.PusulaBotEntryLabel;const final={t:2000,price:100,pct:25,net:10,kind:'REV_EXIT'},partial={t:1000,pct:75,net:20,kind:'TP1'},short={side:-1,t:0,sym:'BTCUSDT',bt:true,closes:[partial,final]},long={side:1,t:1999,sym:'BTCUSDT',bt:true,closes:[]};const r=pair([short,long],t=>Math.floor(t/1000),p=>p.t,()=>1);assert.equal(r.pairs.get(long),final);assert.ok(!r.used.has(partial));assert.equal(r.used.size,1);});
+
+test('REV closes show released margin on TP, add margin and final close; not guessed from quantity',()=>{
+ const p={initialQty:10,initialMargin:1000,entry:100,side:1,qty:0,status:'closed',exitAt:4000,exitPrice:120,net:200,fills:[{kind:'TP1',at:1000,price:110,qty:7.5,net:75},{kind:'TP1',at:3000,price:115,qty:7.5,net:80},{kind:'REV_EXIT',at:4000,price:120,qty:2.5,net:45}],addFills:[{kind:'ADD',at:2000,price:110,qty:7.5,amount:825,margin:825}]};
+ const c=plain(closes(p,p.entry,p.side));assert.equal(c[0].amount,750);assert.equal(c[0].amountKind,'cash');assert.equal(c[1].amount,806.25);assert.equal(c[2].amount,268.75);const legacy=plain(closes({...p,initialMargin:undefined,value:1000},p.entry,p.side));assert.equal(legacy[0].amount,750);assert.equal(legacy[0].amountKind,'position');
+ const env={bars:[{t:0,h:140,l:139}],curTf:{ms:10000},xOf:()=>50,y:v=>140-v,i0:0,i1:0,pw:200,mainH:140,bw:20};const texts=[],g={save(){},restore(){},beginPath(){},moveTo(){},lineTo(){},closePath(){},fill(){},measureText(){return {width:45}},fillText(text,x,y){texts.push([text,y])}};
+ drawCloses(g,env,[c[0]],()=>0,1);assert.ok(texts.some(r=>r[0]==='(750$ tem.)'));assert.ok(texts.some(r=>r[0]==='TP1'));
+ texts.length=0;ctx.window.PusulaBotEntryLabel.drawEntry(g,env,0,-1,{amount:300,kind:'cash',preview:true},139,null,new Map(),true);assert.deepEqual(texts.map(r=>r[0]),['S-EKLE','(≈300$)']);assert.ok(texts.every(r=>r[1]>=0&&r[1]<env.mainH));
+});

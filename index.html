@@ -14758,7 +14758,7 @@ function* drawChart() {
   const revEntry=pineList.find(({a})=>isOriginalRevBotStudy(libraryItem(a.id)));
   const revIndicator=revEntry?.out||null;
   const revCandidateVisible=(m)=>{
-    if(revEntry?.a.inputs?.['REV-CZF stop ve ara kâr işaretleri']===false)return false;
+    if(['tp','stop'].includes(m.kind)&&revEntry?.a.inputs?.['REV-CZF stop ve ara kâr işaretleri']===false)return false;
     const title='REV '+({add:'ekleme',tp:'ara kâr',entry:'giriş',exit:'çıkış',stop:'koruyucu stop'}[m.kind]||'giriş')+' '+(m.side===1?'LONG':'SHORT'),layer=revIndicator?.styles?.find(l=>l.title===title);
     return !layer||revEntry?.a.appearance?.series?.[layer.key]?.enabled!==false;
   };
@@ -56435,7 +56435,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="rejection-context.js?v=20261225quality1"></script>
 <script src="ict-model.js?v=202612271015"></script>
 <script src="ict-portfolio.js?v=market-close1"></script>
-<script src="research-journal.js?v=20261228-don-pilot"></script>
+<script src="research-journal.js?v=20261229-rev-margin"></script>
 <style>div[data-pc-unified-preview] > .pc-rule-tools{display:none!important}</style>
 <script src="bot-settings-policy.js?v=card4-save"></script>
 <script src="bot-settings-structure.js?v=card3"></script>
@@ -56467,9 +56467,9 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="market-pulse/financial-review.js?v=202612261210"></script>
 <script src="bot-setup-view.js?v=202612261359"></script>
 <script src="bot-card-rules.js?v=card4"></script>
-<script src="bot-chart-tools.js?v=20261228-don-retired"></script>
+<script src="bot-chart-tools.js?v=20261229-rev-amounts"></script>
 <script src="paper-market-close-data.js?v=market-close2"></script>
-<script type="module" src="rev-czf-bot-panel.mjs?v=20261228-rev-bot-authority"></script>
+<script type="module" src="rev-czf-bot-panel.mjs?v=20261229-rev-amounts"></script>
 <script src="don-czf-retired.js?v=1"></script>
 <script src="alfa-pa-v2/paper-session.js?v=market-close1" defer></script>
 <script src="alfa-pa-v2/research.js?v=20261225pa2" defer></script>
