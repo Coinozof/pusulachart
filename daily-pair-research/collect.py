@@ -31,7 +31,7 @@ def run(cache,limit,interval,now):
         except RuntimeError:raise
         except Exception as ex:errors[venue]=str(ex);continue
         time.sleep(interval)
-    rows=catalog(cats);todo=[];completed=0
+    rows=catalog(cats);todo=[];completed=0;blocked=set();consecutive={}
     for r in rows:
         file=cache/(r['venue']+'-'+r['symbol']+'-daily.json');p=load(file)
         if p and p.get('data') and any(int(x[6])+1==boundary for x in p['data'] if isinstance(x,list) and len(x)>6):completed+=1;continue
@@ -39,6 +39,7 @@ def run(cache,limit,interval,now):
     # First warm up the largest quote markets; no look at future returns.
     todo.sort(key=lambda x:(x[0]['quote']!='USDT',x[0]['venue']!='spot',x[0]['id']))
     for r,file in todo[:limit]:
+        if r['venue'] in blocked:continue
         if time.time()*1000>=boundary+DAY:break # do not change snapshot cutoff mid-run
         u=BASE[r['venue']]+'/klines?'+urllib.parse.urlencode({'symbol':r['symbol'],'interval':'1d','limit':80,'endTime':boundary-1})
         try:
@@ -46,11 +47,15 @@ def run(cache,limit,interval,now):
             if not isinstance(packet['data'],list):raise ValueError('unexpected source schema')
             # Keep only fully closed days; source timestamp and receive time preserved.
             packet['data']=[x for x in packet['data'] if isinstance(x,list) and len(x)>=11 and int(x[6])+1<=boundary]
-            atomic(file,packet)
+            atomic(file,packet);consecutive[r['venue']]=0
             if packet['data'] and int(packet['data'][-1][6])+1==boundary:completed+=1
             else:errors[r['id']]='Latest closed candle unavailable'
         except RuntimeError:raise
-        except Exception as ex:errors[r['id']]=str(ex)
+        except Exception as ex:
+            errors[r['id']]=str(ex)
+            venue=r['venue'];consecutive[venue]=consecutive.get(venue,0)+1
+            if isinstance(ex,urllib.error.HTTPError) and ex.code in (403,451) or consecutive[venue]>=3:
+                blocked.add(venue);errors[venue]='Source unavailable; remaining requests skipped for this run'
         time.sleep(interval)
     return {'mode':'RESEARCH_ONLY','cutoff':boundary,'universe':len(rows),'cachedLatest':completed,'remaining':len(rows)-completed,'errors':errors}
 

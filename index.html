@@ -29631,9 +29631,10 @@ function watchKnownPairName(market){
   if(listed?.src==='yf'&&listed.c===market.c&&(name===alias||name===market.base))return listed.n;
   return !name||[market.s,market.id,market.base,market.s+' (Binance)'].some(code=>code===name)?'':name;
 }
-function renderWatchlist() {
+let renderedWatchHtml=null;
+function renderWatchlist(periodic=false) {
   if (wlDrag) { wlDrag.refresh=true; return; }
-  setTimeout(() => { if (typeof window.pcRefreshRadarStars === 'function') window.pcRefreshRadarStars(); }, 0);
+  if(!periodic)setTimeout(() => { if (typeof window.pcRefreshRadarStars === 'function') window.pcRefreshRadarStars(); }, 0);
   const focusedRow = document.activeElement?.closest('.wl-grip')?.closest('[data-wlist]');
   renderWlContext();
   wlInit(); wlRefreshBadges();
@@ -29708,7 +29709,8 @@ function renderWatchlist() {
     }
     if (!sort) html+=sectionAt(fl.pairs.length);
   }
-  watchRows.innerHTML = html || `<tr><td class="wl-empty">Kayıtlı liste yok. ${compactSplitToolbar.matches?'Üstteki + ile liste oluşturun.':'Bir kategori seçin veya ayarlardan liste oluşturun.'}</td></tr>`;
+  const nextWatchHtml = html || `<tr><td class="wl-empty">Kayıtlı liste yok. ${compactSplitToolbar.matches?'Üstteki + ile liste oluşturun.':'Bir kategori seçin veya ayarlardan liste oluşturun.'}</td></tr>`;
+  if(!periodic||renderedWatchHtml!==nextWatchHtml){renderedWatchHtml=nextWatchHtml;watchRows.innerHTML=nextWatchHtml;}
   syncWatchTradeStreams();
   document.dispatchEvent(new Event('pc-watch-view-rendered'));
   if (focusedRow) {
@@ -30679,7 +30681,7 @@ async function loadCalendar() {
   if (csDialog.open && activeCsTab === 'alerts') renderChartCalendarChoices();
 }
 // Ekonomik takvim ve haberleri sürekli güncel ve grafikle senkron tut
-setInterval(() => { if (!document.hidden) loadCalendar(); }, 5 * 60_000);
+// The original 180-second calendar timer below is the sole periodic trigger.
 $('#btnCal')?.addEventListener('click', () => {
   if (!calEvents.length || (Date.now() - calLastFetchedAt) > 120_000) loadCalendar();
   else renderCalendar();
@@ -30803,7 +30805,21 @@ function newsTime(value) {
 }
 const BREAKING_CRYPTO_RE = /\b(?:BREAKING|JUST IN|URGENT|SON DAKIKA|ACIL|FOMC|FED|POWELL|CPI|TUFE|PCE|NFP|RATE CUT|RATE HIKE|FAIZ KARARI|SEC|SPOT ETF|ETF APPROV|ETF REJECT|BLACKROCK|TETHER|USDT|HACK|EXPLOIT|DRAINED|BINANCE LIST|DELIST|COINBASE LIST|LIQUIDAT|TASFIYE|BANKRUPT|IFLAS|TARIFF|TRUMP|SANCTION|TCMB|EMERGENCY)\b/i;
 
-async function loadNews(bg = false) {
+let newsLoadTask=null,newsLoadSources='',newsReloadQueued=false;
+function loadNews(bg=false) {
+  const signature=JSON.stringify([(csSnap||state).newsSourcesOff,state.newsTr]);
+  if(newsLoadTask){
+    if(!bg&&signature!==newsLoadSources)newsReloadQueued=true;
+    return newsLoadTask;
+  }
+  newsLoadSources=signature;
+  newsLoadTask=loadNewsPass(bg).finally(()=>{
+    newsLoadTask=null;
+    if(newsReloadQueued){newsReloadQueued=false;void loadNews(false);}
+  });
+  return newsLoadTask;
+}
+async function loadNewsPass(bg = false) {
   const res = await Promise.allSettled(NEWS_SRCS.filter(s => !(csSnap || state).newsSourcesOff.includes(s.id)).map(async (s) => {
     if (s.t === 'tree') {
       let arr = null;
@@ -30874,9 +30890,11 @@ async function loadNews(bg = false) {
       showAlertPop({ mode:'news', badge:'SON DAKİKA', badgeBg:'rgba(239,95,107,.22)', badgeCol:'#f87171', meta:popupNews.src, title: state.newsTr && popupNews.tr ? popupNews.tr : popupNews.orig, url:popupNews.url, sub: fHM.format(new Date(popupNews.ts)), durationMs:5000, actionLbl:'Haberlerde aç →' });
     }
     renderNewsList();
-    translateNewsToTr(cachedNews.slice(0, 25)).then(renderNewsList);
+    await translateNewsToTr(cachedNews.slice(0, 25));
+    renderNewsList();
   }
 }
+let renderedNewsHtml=null;
 function renderNewsList() {
   const f = $('#newsFiltSel').value;
   const items = cachedNews.filter(x => f==='all' || x.cat===f || x.priority===f);
@@ -30899,7 +30917,7 @@ function renderNewsList() {
     <span><b style="color:#3b82f6">▲</b> Diğer Haber</span>
     <span><b style="color:#eab308">▲</b> Eko Takvim</span>
   </div>`;
-  $('#newsList').innerHTML = legendBar + breakingBox + (items.length ? items.map(n => {
+  const newsHtml = legendBar + breakingBox + (items.length ? items.map(n => {
     const isBrk = n.cat === 'breaking' || n.priority === 'high';
     return `<a href="${esc(n.url)}" target="_blank" rel="noopener noreferrer" style="display:block;padding:8px 10px;border-radius:8px;background:var(--panel2);border:1px solid ${isBrk?'rgba(239,68,68,.55)':'var(--line)'};border-left:3px solid ${isBrk?'#ef4444':'#3b82f6'};text-decoration:none;color:var(--fg)">
       <div class="row" style="justify-content:space-between;font-size:9.5px;margin-bottom:3px">
@@ -30910,9 +30928,10 @@ function renderNewsList() {
       <div style="font-weight:500;line-height:1.35" title="${esc(n.orig)}">${esc(state.newsTr && n.tr ? n.tr : n.orig)}</div>
     </a>`;
   }).join('') : '<div style="padding:14px;text-align:center;color:var(--muted)">Canlı haberler yükleniyor…</div>');
+  if(renderedNewsHtml!==newsHtml){renderedNewsHtml=newsHtml;$('#newsList').innerHTML=newsHtml;}
   sched();
 }
-setInterval(() => { if (!document.hidden) loadNews(true); }, 45_000);
+// The original 20-second news timer below is the sole periodic trigger.
 $('#newsFiltSel').onchange = renderNewsList;
 $('#newsRefBtn').onclick = () => { loadNews(false); toast('Canlı haberler yenileniyor…'); };
 $('#newsSetBtn').onclick = () => openChartSetModal('news');
@@ -46758,10 +46777,12 @@ function renderJournal() {
       (!journalTestFilters.status || statusOf(r)===journalTestFilters.status) &&
       (!journalTestFilters.device || botTestDevice(r)===journalTestFilters.device)
     ) : aiRows;
+    let monthFormatter=null;
+    try { monthFormatter=new Intl.DateTimeFormat('en-CA',{timeZone:state?.set?.tz||undefined,year:'numeric',month:'2-digit'}); } catch (_) {}
     const monthKeyOf=(ts)=>{
       const d=new Date(Number.isFinite(ts)?ts:Date.now());
       try {
-        const parts=new Intl.DateTimeFormat('en-CA',{timeZone:state?.set?.tz||undefined,year:'numeric',month:'2-digit'}).formatToParts(d);
+        const parts=monthFormatter?.formatToParts(d)||[];
         const y=parts.find(p=>p.type==='year')?.value;
         const m=parts.find(p=>p.type==='month')?.value;
         if (y && m) return y+'-'+m;
@@ -50682,7 +50703,7 @@ setInterval(() => {
   updateLiveClock();
   updateQuote(); updateLiveUI(); syncSpotTaker();
   updateTradeJournal();
-  if (state.sideOpen && state.sideTab === 'watch' && !$('#rightPanel').classList.contains('hidden')) renderWatchlist();
+  if (state.sideOpen && state.sideTab === 'watch' && !$('#rightPanel').classList.contains('hidden')) renderWatchlist(true);
   else if(watchTradeConnections.size||watchAlarmSymbols().size)syncWatchTradeStreams();
   if (!$('#dock').classList.contains('collapsed') && ['scan','position'].includes(dockTab())) renderDock();
 }, 1000);
@@ -56347,7 +56368,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="bot-settings-native.js?v=rev6"></script>
 <script src="hybrid-bot/market-pulse-engine.js?v=card3"></script>
 <script src="bot-settings-market.js?v=card3"></script>
-<script src="bot-premium-summary.js?v=rev-bot1"></script>
+<script src="bot-premium-summary.js?v=responsive-20261228"></script>
 <script src="bot-settings-view.js?v=20261228-don-retired"></script>
 <script src="bot-settings-events.js?v=card3"></script>
 <script src="bot-settings-adapters.js?v=market-close2-sync"></script>
@@ -56433,6 +56454,6 @@ document.addEventListener('DOMContentLoaded', () => {
 })();
 </script>
 <link rel="stylesheet" href="intelligence/dashboard.css?v=1">
-<script src="intelligence/dashboard.js?v=20261228-live-news"></script>
+<script src="intelligence/dashboard.js?v=20261228-daily0330"></script>
 </body>
 </html>

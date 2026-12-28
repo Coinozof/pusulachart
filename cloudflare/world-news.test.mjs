@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createECDH,randomBytes} from 'node:crypto';
 import {Miniflare} from 'miniflare';
-import {parseNews,NEWS_SOURCES,normalizeNewsPrefs} from './world-news.mjs';
+import {parseNews,NEWS_SOURCES,normalizeNewsPrefs,dailyNewsSlot} from './world-news.mjs';
 const now=Date.now(), fed=NEWS_SOURCES[0];
 const rss=(rows)=>'<rss><channel>'+rows.map(([title,url,t])=>'<item><title>'+title+'</title><link>'+url+'</link><pubDate>'+new Date(t).toUTCString()+'</pubDate></item>').join('')+'</channel></rss>';
 test('official source parser rejects untrusted links and invalid/future timestamps',()=>{
@@ -11,14 +11,15 @@ test('official source parser rejects untrusted links and invalid/future timestam
  assert.throws(()=>normalizeNewsPrefs({enabled:true,regions:['FAKE']}));
  assert.deepEqual(normalizeNewsPrefs({enabled:true,regions:['USA','EUR','GBR','JPN','GLOBAL']}),{enabled:true,regions:['USA','EUR','GBR','JPN','GLOBAL']});
 });
-test('scheduled news is independent, seed silent, region opt-in, dedup and failure retention',async()=>{
- const code=randomBytes(32).toString('hex');let stage=0,fail=false, sent=[];
+test('daily news at 03:30 Istanbul, seed silent, region opt-in, dedup and failure retention',async()=>{
+ const now=Date.UTC(2026,11,28,0,30),day=86400000;
+ const code=randomBytes(32).toString('hex');let stage=0,fail=false, sent=[],sourceCalls=0;
  const mf=new Miniflare({modules:true,scriptPath:'dist/worker.js',compatibilityDate:'2026-03-01',compatibilityFlags:['nodejs_compat'],durableObjects:{ALARMS:{className:'AlarmStore',useSQLite:true}},bindings:{DEVICE_ENROLLMENT_KEY:code},outboundService:async req=>{
   const u=new URL(req.url);
   if(u.hostname==='fcm.googleapis.com'){sent.push(u.pathname.split('/').at(-1));return new Response(null,{status:201});}
   if(u.hostname==='www.federalreserve.gov'){
-   if(fail)return new Response('',{status:503});
-   return new Response(rss([['FOMC statement at startup','https://www.federalreserve.gov/news/old',now-1000],...(stage?[['FOMC statement new','https://www.federalreserve.gov/news/new',now+180000]]:[])]));
+   sourceCalls++;if(fail)return new Response('',{status:503});
+   return new Response(rss([['FOMC statement at startup','https://www.federalreserve.gov/news/old',now-1000],...(stage?[['FOMC statement new','https://www.federalreserve.gov/news/new',now+day]]:[])]));
   }
   return new Response('',{status:503});
  }});
@@ -31,12 +32,16 @@ test('scheduled news is independent, seed silent, region opt-in, dedup and failu
   await post('news-preferences',{read:true},{},401);
   await worker.scheduled({scheduledTime:now});
   const get=async()=> (await fetch(origin+'/api/world-news')).json();
-  assert.equal((await get()).articles.length,1);assert.deepEqual(sent,[]);
-  stage=1;await worker.scheduled({scheduledTime:now+180001});
+  assert.equal((await get()).articles.length,1);assert.equal((await get()).intervalSeconds,86400);assert.deepEqual(sent,[]);
+  stage=1;await worker.scheduled({scheduledTime:now+180001});assert.equal(sourceCalls,1);assert.deepEqual(sent,[]);
+  await worker.scheduled({scheduledTime:now+day-1000});assert.equal(sourceCalls,1);
+  await worker.scheduled({scheduledTime:now+day+1000});
   assert.deepEqual(sent,['phone']);assert.equal((await get()).articles.length,2);
-  await worker.scheduled({scheduledTime:now+360002});assert.deepEqual(sent,['phone']);
-  fail=true;await worker.scheduled({scheduledTime:now+540003});const x=await get();assert.equal(x.articles.length,2);assert.equal(x.sources.find(s=>s.id==='fed').status,'UNAVAILABLE');
+  await worker.scheduled({scheduledTime:now+day+360002});assert.deepEqual(sent,['phone']);assert.equal(sourceCalls,2);
+  fail=true;await worker.scheduled({scheduledTime:now+day*2+1000});const x=await get();assert.equal(x.articles.length,2);assert.equal(x.sources.find(s=>s.id==='fed').status,'UNAVAILABLE');
   await post('news-preferences',{enabled:false,regions:[]},phone);
   assert.equal((await post('news-preferences',{read:true},phone)).enabled,false);
  }finally{await mf.dispose()}
 });
+
+test('03:30 TSİ slot starts at 00:30 UTC',()=>{const t=Date.UTC(2026,11,28,0,30);assert.equal(dailyNewsSlot(t),dailyNewsSlot(t-1)+1);assert.equal(dailyNewsSlot(t),dailyNewsSlot(t+86399999));});

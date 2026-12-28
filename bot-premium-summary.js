@@ -1,6 +1,7 @@
 /* Shared presentation only: no market requests, writes, order calls, or session mutations. */
 (function(root,factory){const api=factory(root);if(typeof module==='object'&&module.exports)module.exports=api;else root.PusulaPremiumBotSummary=api;})(globalThis,function(root){'use strict';
-const finite=x=>typeof x==='number'&&Number.isFinite(x),month=t=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit'}).format(t);
+const monthFormat=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit'});
+const finite=x=>typeof x==='number'&&Number.isFinite(x),month=t=>monthFormat.format(t);
 const sum=rs=>rs.every(r=>finite(r.pnl??r.net))?rs.reduce((a,r)=>a+(r.pnl??r.net),0):null;
 function metrics(rows,at=Date.now()){if(!Array.isArray(rows))return {known:false,l:null,s:null,lp:null,sp:null,closed:null,wr:null,monthly:null};const seen=new Set(),r=rows.filter(v=>{if(!v||!['open','closed'].includes(v.status)||/\[Backtest\]/i.test(v.note||''))return false;const k=v.id;if(k!=null&&seen.has(k))return false;if(k!=null)seen.add(k);return true;});
  const c=r.filter(v=>v.status==='closed'),o=r.filter(v=>v.status==='open'),side=v=>String(v.side).toUpperCase(),l=o.filter(v=>side(v)==='LONG'||side(v)==='1'),s=o.filter(v=>side(v)==='SHORT'||side(v)==='-1');

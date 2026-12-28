@@ -11,7 +11,9 @@ const link=(text,u)=>{const x=el('a','id-link',text),v=safeURL(u);if(v){x.href=v
 const icons={agents:'<path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/><path d="M19 3v4m-2-2h4M5 16v5m-2-3h4"/>',world:'<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18M5 7h14M5 17h14"/>'};
 const info={agents:{name:'TradingAgents · AI Araştırma',brand:'PARİTE İSTİHBARATI',other:'world'},world:{name:'Dünya İstihbaratı',brand:'KÜRESEL PİYASA MONİTÖRÜ',other:'agents'}};
 const newsEndpoint='https://pusula-alarm.coinozof.workers.dev/api/world-news';
-let newsLive=null,newsError='',newsBusy=false,newsPanel=null,newsTimer=null,newsSeen=new Set(),newsNew=0,newsFilter='all',newsPrefs=null,newsPrefNote='',newsPrefBusy=false;
+const dataEndpoint='https://raw.githubusercontent.com/Coinozof/pusulachart/research/daily-intelligence-data/intelligence/snapshot.json';
+const researchSlot=t=>Math.floor((t-30*60000)/86400000);
+let newsLive=null,newsError='',newsBusy=false,newsPanel=null,lastNewsRead=0,newsSeen=new Set(),newsNew=0,newsFilter='all',newsPrefs=null,newsPrefNote='',newsPrefBusy=false;
 let active=null,returnTo=null,snapshot=null,mapData=null,loadPromise=null,lastFetch=0,selected=null,page=0,metric='gdp',country='TUR';
 const buttons={},dialogs={},bodies={};
 function button(text,fn,cls){const b=el('button',cls,text);b.type='button';b.addEventListener('click',fn);return b}
@@ -22,7 +24,7 @@ function mount(){
   btn.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[key]+'</svg>';buttons[key]=btn;
   const d=el('dialog','pc-intel-dialog');d.id='pcIntel-'+key;d.setAttribute('aria-labelledby',d.id+'-title');
   const h=el('header','id-header'),titleBlock=el('div');titleBlock.append(el('p','id-brand',info[key].brand));const title=el('h2','',info[key].name);title.id=d.id+'-title';titleBlock.append(title);
-  const acts=el('div','id-actions');acts.append(button(key==='agents'?'Dünya İstihbaratı':'AI Araştırmaya Geç',()=>open(info[key].other)),button('Veriyi yenile',()=>{refresh(true);if(key==='world')refreshNews()}),button('← Grafiğe Dön',()=>close(), 'id-return'));h.append(titleBlock,acts);
+  const acts=el('div','id-actions');acts.append(button(key==='agents'?'Dünya İstihbaratı':'AI Araştırmaya Geç',()=>open(info[key].other)),button('Veriyi yenile',()=>{refresh(true);if(key==='world')refreshNews(true)}),button('← Grafiğe Dön',()=>close(), 'id-return'));h.append(titleBlock,acts);
   const body=el('div','id-body');d.append(h,body);d.addEventListener('cancel',e=>{e.preventDefault();close()});document.body.append(d);dialogs[key]=d;bodies[key]=body;
  }
  move();mobile.addEventListener('change',move);
@@ -30,9 +32,11 @@ function mount(){
  if(new URL(location.href).searchParams.get('news')==='1')open('world');
 }
 function move(){const dest=mobile.matches?$('pcMobTopRight'):$('workspaceRail');if(!dest)return;for(const b of Object.values(buttons))if(b.parentElement!==dest)dest.append(b)}
-function close(){if(!active)return;clearInterval(newsTimer);newsTimer=null;const k=active;active=null;dialogs[k].close();buttons[k].setAttribute('aria-expanded','false');if(returnTo?.isConnected)returnTo.focus({preventScroll:true});returnTo=null}
-function open(k){if(active===k)return;clearInterval(newsTimer);newsTimer=null;if(active){dialogs[active].close();buttons[active].setAttribute('aria-expanded','false')}else returnTo=document.activeElement;active=k;dialogs[k].showModal();buttons[k].setAttribute('aria-expanded','true');if(snapshot)render(k);else bodies[k].replaceChildren(el('p','id-status','Kaynaklı araştırma verileri okunuyor…'));refresh(false);if(k==='world'){refreshNews();newsTimer=setInterval(()=>{if(!document.hidden)refreshNews()},45000);readNewsPrefs()}}
-async function refresh(force){if(loadPromise)return loadPromise;if(snapshot&&!force&&Date.now()-lastFetch<300000)return;loadPromise=(async()=>{try{const responses=await Promise.all(['snapshot.json','world-map.json'].map(p=>fetch(new URL(p,root),{cache:force?'reload':'default'})));if(responses.some(r=>!r.ok))throw Error('Kaynak dosyası alınamadı');const [s,m]=await Promise.all(responses.map(r=>r.json()));if(s.version!==1||s.mode!=='RESEARCH_ONLY'||s.allowTradeOverride!==false||!Array.isArray(s.pairs)||!Array.isArray(m))throw Error('Geçersiz araştırma verisi');snapshot=s;mapData=m;lastFetch=Date.now();if(active)render(active)}catch(e){if(active){if(snapshot){render(active);bodies[active].prepend(el('p','id-status','Yenileme başarısız; önceki snapshot gösteriliyor.'))}else bodies[active].replaceChildren(el('p','id-status','Veri alınamadı. '+e.message))}}finally{loadPromise=null}})();return loadPromise}
+function close(){if(!active)return;const k=active;active=null;dialogs[k].close();buttons[k].setAttribute('aria-expanded','false');if(returnTo?.isConnected)returnTo.focus({preventScroll:true});returnTo=null}
+function open(k){if(active===k)return;if(active){dialogs[active].close();buttons[active].setAttribute('aria-expanded','false')}else returnTo=document.activeElement;active=k;dialogs[k].showModal();buttons[k].setAttribute('aria-expanded','true');if(snapshot)render(k);else bodies[k].replaceChildren(el('p','id-status','Kaynaklı araştırma verileri okunuyor…'));refresh(false);if(k==='world'){refreshNews();readNewsPrefs()}}
+async function refresh(force){if(loadPromise)return loadPromise;if(snapshot&&!force&&researchSlot(Date.now())===researchSlot(lastFetch)&&(researchSlot(snapshot.generatedAt)===researchSlot(Date.now())||Date.now()-lastFetch<300000))return;loadPromise=(async()=>{try{const local=/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+ const get=async(url)=>{const response=await fetch(url,{cache:force?'reload':'default',signal:AbortSignal.timeout(12000)});if(!response.ok)throw Error('Kaynak dosyası alınamadı');return response.json()};
+ const [s,m]=await Promise.all([local?get(new URL('snapshot.json',root)):get(dataEndpoint).catch(()=>get(new URL('snapshot.json',root))),mapData||get(new URL('world-map.json',root))]);if(s.version!==1||s.mode!=='RESEARCH_ONLY'||s.allowTradeOverride!==false||!Array.isArray(s.pairs)||!Array.isArray(m))throw Error('Geçersiz araştırma verisi');snapshot=s;mapData=m;lastFetch=Date.now();if(active)render(active)}catch(e){if(active){if(snapshot){render(active);bodies[active].prepend(el('p','id-status','Yenileme başarısız; önceki snapshot gösteriliyor.'))}else bodies[active].replaceChildren(el('p','id-status','Veri alınamadı. '+e.message))}}finally{loadPromise=null}})();return loadPromise}
 const venue={spot:'Spot',usdm:'USD-M',coinm:'COIN-M'};
 const day=86400000;
 const stale=()=>!snapshot||Math.floor(snapshot.market.asOf/day)<Math.floor(Date.now()/day)||snapshot.market.asOf>Date.now();
@@ -46,7 +50,7 @@ function macroBox(b){const m=latestMacro();if(!m){b.append(el('p','id-note','Ort
 function render(k){if(k==='agents')renderAgents();else renderWorld()}
 let search='',filter='all',sort='score';
 function renderAgents(){
- const b=bodies.agents; b.replaceChildren(status((stale()?'ESKİ SNAPSHOT · ':'GÜNLÜK ARAŞTIRMA · ')+date(snapshot.market.asOf)+' · Ön puan, kesin al/sat sinyali değil. Ajan raporları kaynaklıysa ayrıca gösterilir.'),
+ const b=bodies.agents; b.replaceChildren(status((stale()?'ESKİ SNAPSHOT · ':'GÜNLÜK ARAŞTIRMA · ')+date(snapshot.market.asOf)+' · Günlük çalışma 03:30 TSİ; yalnız 03:00 kapanışındaki günlük mum. Ön puan, kesin al/sat sinyali değil. Ajan raporları kaynaklıysa ayrıca gösterilir.'),
  cards([['Parite kataloğu',fmt(snapshot.market.universeCount,0)],['Günlük ön puan',fmt(snapshot.market.preScoreCount,0)],['Derin analiz kuyruğu',fmt(snapshot.market.deepQueue.length,0)],['Ajan raporu',fmt(snapshot.agentProvider.reportCount||0,0)]]));
  const layout=el('div','id-layout'),tableBox=box('Günlük parite sıralaması'),detail=box('Uzman araştırma özeti'),f=el('div','id-filters');
  const input=el('input','id-search');input.type='search';input.placeholder='Parite ara (BTC, ETH…)';input.value=search;input.setAttribute('aria-label','Parite ara');
@@ -63,15 +67,15 @@ function renderAgents(){
  function list(){let rows=snapshot.pairs.filter(r=>(filter==='all'||filter===r.venue||filter==='ready'&&r.preScore!==null)&&[r.symbol,r.base,r.quote,r.id].some(x=>String(x).toUpperCase().includes(search.toUpperCase())));rows.sort((a,b)=>sort==='symbol'?a.symbol.localeCompare(b.symbol)||a.id.localeCompare(b.id):a.preScore===null?b.preScore===null?a.id.localeCompare(b.id):1:b.preScore===null?-1:sort==='asc'?a.preScore-b.preScore:b.preScore-a.preScore);const max=Math.max(0,Math.ceil(rows.length/25)-1);page=Math.max(0,Math.min(max,page));tbody.replaceChildren();for(const r of rows.slice(page*25,page*25+25)){const tr=el('tr');tr.setAttribute('aria-selected',String(selected===r.id));const t=el('td');t.append(button(r.symbol,()=>{showDetail(r);for(const x of tbody.rows)x.setAttribute('aria-selected',String(x===tr))}));tr.append(t,el('td','',venue[r.venue]||r.venue),el('td','id-score '+(r.preScore===null?'id-missing':r.preScore>55?'id-positive':r.preScore<45?'id-negative':''),r.preScore===null?'—':fmt(r.preScore)),el('td','',fmt(r.dataCoverage,0)+'%'),el('td','id-missing',r.preScore===null?'Bekliyor':stale()?'Eski veri':'Ön puan'));tbody.append(tr)}const prev=button('‹ Önceki',()=>{page--;list()}),next=button('Sonraki ›',()=>{page++;list()});prev.disabled=page===0;next.disabled=page>=max;nav.replaceChildren(prev,el('span','id-note',rows.length+' sonuç · '+(page+1)+'/'+(max+1)),next)}
  input.addEventListener('input',()=>{search=input.value;page=0;list()});filterBy.addEventListener('change',()=>{filter=filterBy.value;page=0;list()});sortBy.addEventListener('change',()=>{sort=sortBy.value;page=0;list()});showDetail(snapshot.pairs.find(r=>r.id===selected)||snapshot.pairs.find(r=>r.id==='BINANCE_SPOT:BTCUSDT')||null);list();
 }
-async function refreshNews(){
- if(newsBusy)return;newsBusy=true;
+async function refreshNews(force=false){
+ if(newsBusy||(!force&&newsLive&&researchSlot(Date.now())===researchSlot(lastNewsRead)&&(researchSlot(newsLive.checkedAt)===researchSlot(Date.now())||Date.now()-lastNewsRead<300000)))return;newsBusy=true;
  try{
   const local=/^(localhost|127\.0\.0\.1)$/.test(location.hostname),url=local?new URL('/api/world-news',location.href):newsEndpoint;
   const r=await fetch(url,{cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(8000)});
   if(!r.ok)throw Error('HTTP '+r.status);const p=await r.json();
   if(p.version!==1||!Array.isArray(p.articles)||!Array.isArray(p.sources)||!Array.isArray(p.regions)||!p.checkedAt)throw Error('Henüz güncel kaynak yok');
   const ids=new Set(p.articles.map(a=>a.id));if(newsLive)newsNew+=p.articles.filter(a=>!newsSeen.has(a.id)).length;
-  newsSeen=ids;newsLive=p;newsError='';
+  newsSeen=ids;newsLive=p;lastNewsRead=Date.now();newsError='';
  }catch(e){newsError=e.message||'Kaynak erişilemedi'}
  finally{newsBusy=false;if(active==='world'&&newsPanel?.isConnected)renderNews()}
 }
@@ -85,29 +89,29 @@ async function saveNewsPrefs(enabled,regions){
  try{
   if(typeof pushApi!=='function'||typeof connectAlarmDevice!=='function')throw Error('Cihaz bildirimi desteklenmiyor.');
   if(enabled&&(typeof pushToken==='undefined'||!pushToken||!pushChannels?.push))await connectAlarmDevice({enableNative:true});
-  newsPrefs=await pushApi('news-preferences',{enabled,regions});newsPrefNote=enabled?'Bu cihazda son dakika bildirimi açık.':'Bu cihazda haber bildirimi kapalı.';
+  newsPrefs=await pushApi('news-preferences',{enabled,regions});newsPrefNote=enabled?'Bu cihazda günlük haber bildirimi açık.':'Bu cihazda haber bildirimi kapalı.';
  }catch(e){newsPrefNote=e.message||'Bildirim kaydedilemedi.'}
  finally{newsPrefBusy=false;if(active==='world'&&newsPanel?.isConnected)renderNews()}
 }
 const regionName={TUR:'Türkiye',USA:'ABD',EUR:'Euro Bölgesi',JPN:'Japonya',GBR:'Birleşik Krallık',GLOBAL:'Küresel'};
 function renderNews(){
- const n=newsPanel;if(!n)return;const old=n.querySelector('details[data-news-prefs]'),opened=old?.open||false,checked=opened?[...old.querySelectorAll('input:checked')].map(e=>e.value):null;n.replaceChildren(el('h3','','Canlı kaynaklı haber akışı'));
- const fresh=newsLive&&Date.now()-newsLive.checkedAt<=8*60000&&!newsError&&newsLive.sources.some(x=>x.status==='RECEIVED');
- n.append(status(fresh?'CANLI KAYNAK KONTROLÜ · '+date(newsLive.checkedAt)+' · Kaynaklar 3 dakikada bir kontrol edilir.':newsLive?'ÖNCEKİ HABER VERİSİ · '+date(newsLive.checkedAt)+' · '+(newsError||'Kaynak kontrolü gecikti.'):'Son kayıtlı haberler · canlı akış '+(newsError?'erişilemedi':'yükleniyor')));
+ const n=newsPanel;if(!n)return;const old=n.querySelector('details[data-news-prefs]'),opened=old?.open||false,checked=opened?[...old.querySelectorAll('input:checked')].map(e=>e.value):null;n.replaceChildren(el('h3','','Günlük kaynaklı haber akışı · 03:30 TSİ'));
+ const fresh=newsLive&&researchSlot(newsLive.checkedAt)===researchSlot(Date.now())&&!newsError&&newsLive.sources.some(x=>x.status==='RECEIVED');
+ n.append(status(fresh?'GÜNLÜK KAYNAK KONTROLÜ · '+date(newsLive.checkedAt)+' · Kaynaklar her gün 03:30 TSİ kontrol edilir.':newsLive?'ÖNCEKİ HABER VERİSİ · '+date(newsLive.checkedAt)+' · '+(newsError||'Kaynak kontrolü gecikti.'):'Son kayıtlı haberler · günlük akış '+(newsError?'erişilemedi':'yükleniyor')));
  if(newsNew){const badge=button(newsNew+' yeni haber',()=>{newsNew=0;renderNews()});n.append(badge)}
  const controls=el('div','id-filters'),select=el('select');select.setAttribute('aria-label','Haber bölgesi');
  for(const k of ['all',...new Set(newsLive?.regions||[])]){const o=el('option','',k==='all'?'Tüm bölgeler':regionName[k]||k);o.value=k;select.append(o)}
- select.value=newsFilter;select.onchange=()=>{newsFilter=select.value;renderNews()};controls.append(select,button('Haberleri yenile',refreshNews));n.append(controls);
- const prefs=el('details');prefs.dataset.newsPrefs='1';prefs.open=opened;prefs.append(el('summary','','Son dakika bildirimi (bu cihaz)'));
+ select.value=newsFilter;select.onchange=()=>{newsFilter=select.value;renderNews()};controls.append(select,button('Haberleri yenile',()=>refreshNews(true)));n.append(controls);
+ const prefs=el('details');prefs.dataset.newsPrefs='1';prefs.open=opened;prefs.append(el('summary','','Günlük haber bildirimi (bu cihaz)'));
  const list=el('div','id-filters'),selected=new Set(checked??newsPrefs?.regions??[]);
  const codes=newsLive?.regions||Object.keys(regionName);const checks=[];
  for(const code of codes){const lab=el('label'),cb=el('input');cb.type='checkbox';cb.value=code;cb.checked=selected.has(code);lab.append(cb,document.createTextNode(' '+(regionName[code]||code)));list.append(lab);checks.push(cb)}
  const enabled=!!newsPrefs?.enabled;
- prefs.append(el('p','id-note','Bölge seçilmezse tüm bağlı kaynaklar. Yalnız yeni, anahtar kelimeyle önemli olarak işaretlenen resmî haberler; işlem sinyali değildir. iPhone için ana ekrana kurulu uygulama ve bildirim izni gerekir.'),list,button(enabled?'Bildirim tercihlerini kaydet':'Bildirimleri aç',()=>saveNewsPrefs(true,checks.filter(c=>c.checked).map(c=>c.value))),button('Bildirimleri kapat',()=>saveNewsPrefs(false,[])),el('p','id-note',newsPrefNote||(enabled?'Bildirim açık.':'Bildirim kapalı.')));n.append(prefs);
+ prefs.append(el('p','id-note','Günlük kaynak taraması Türkiye saatiyle 03:30. Bölge seçilmezse tüm bağlı kaynaklar. Yalnız taramada yeni ve önemli olarak işaretlenen, son 15 dakikadaki resmî haberler bildirilir; anlık akış veya işlem sinyali değildir. iPhone için ana ekrana kurulu uygulama ve bildirim izni gerekir.'),list,button(enabled?'Bildirim tercihlerini kaydet':'Bildirimleri aç',()=>saveNewsPrefs(true,checks.filter(c=>c.checked).map(c=>c.value))),button('Bildirimleri kapat',()=>saveNewsPrefs(false,[])),el('p','id-note',newsPrefNote||(enabled?'Bildirim açık.':'Bildirim kapalı.')));n.append(prefs);
  const articles=(newsLive?.articles?.length?newsLive.articles:snapshot?.world.news||[]).filter(a=>newsFilter==='all'||a.region===newsFilter);
  for(const a of articles){const line=el('div','id-news');line.append(link((a.important?'● Önemli · ':'')+a.title,a.url),el('small','',a.source+' · '+date(a.at)+(a.timeKind==='updated'?' · güncelleme zamanı':' · kaynak zamanı')+(a.kind==='media'?' · Medya iddiası, bağımsız teyit yok':' · Resmî kaynak')));n.append(line)}
  if(!articles.length)n.append(el('p','id-note','Bu kaynakta haber bulunamadı.'));
- if(newsLive){const health=el('details');health.append(el('summary','','Canlı haber kaynaklarının durumu'));for(const x of newsLive.sources){const line=el('div','id-source-row');line.append(link(x.name,x.url),el('span',x.status==='RECEIVED'?'id-positive':'id-missing',x.status==='RECEIVED'?date(x.receivedAt):(x.error||'Bekliyor')));health.append(line)}n.append(health)}
+ if(newsLive){const health=el('details');health.append(el('summary','','Günlük haber kaynaklarının durumu'));for(const x of newsLive.sources){const line=el('div','id-source-row');line.append(link(x.name,x.url),el('span',x.status==='RECEIVED'?'id-positive':'id-missing',x.status==='RECEIVED'?date(x.receivedAt):(x.error||'Bekliyor')));health.append(line)}n.append(health)}
 }
 function renderWorld(){
  const b=bodies.world,w=snapshot.world,seen=mapData.filter(c=>w.countries[c.code]?.[metric]).length;
@@ -118,7 +122,7 @@ function renderWorld(){
  const showCountry=c=>{country=c.code;side.replaceChildren(el('h3','',c.name+' · '+c.code));const row=w.countries[c.code]||{};for(const [key,label] of [['gdp','Reel GSYH büyümesi'],['inflation','TÜFE enflasyonu']]){const x=row[key];infoRow(side,label,x?fmt(x.value)+'%':'—',x?'Dünya Bankası · '+x.year:'Kaynakta veri yok');}side.append(el('p','id-note','Ülkenin siyasi riskini veya güncel olay durumunu bu değerlerden çıkarmıyoruz.'),el('h4','','Ortak piyasa makrosu'));macroBox(side);side.append(button('TradingAgents Araştırma Ekranı',()=>open('agents')))};
  for(const c of mapData){const p=document.createElementNS(svg.namespaceURI,'path');p.setAttribute('d',c.d);const x=w.countries[c.code]?.[metric]?.value;const tone=!Number.isFinite(x)?'#697684':metric==='gdp'?x>=4?'#13795b':x>=0?'#36977d':'#d06f61':x>=10?'#de765e':x>=4?'#d39f55':'#489b8a';p.setAttribute('fill',tone);p.setAttribute('tabindex','0');p.setAttribute('role','button');p.setAttribute('aria-label',c.name+': '+(Number.isFinite(x)?fmt(x)+'%':'Veri yok'));const t=document.createElementNS(svg.namespaceURI,'title');t.textContent=c.name+' '+(Number.isFinite(x)?fmt(x)+'%':'Veri yok');p.append(t);p.addEventListener('click',()=>showCountry(c));p.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();showCountry(c)}});svg.append(p)}
  m.append(svg,el('p','id-note',(metric==='gdp'?'Yeşil: pozitif büyüme · kırmızı: daralma':'Yeşil: <%4 · sarı: %4–10 · kırmızı: ≥%10')+' · Gri: veri yok. Natural Earth, de facto sınırlar; politik görüş değildir.'));
- const news=box('Canlı kaynaklı haber akışı');newsPanel=news;renderNews();
+ const news=box('Günlük kaynaklı haber akışı · 03:30 TSİ');newsPanel=news;renderNews();
  const hs=box('Veri kaynakları ve kapsam');for(const [key,x] of Object.entries(w.health)){const r=el('div','id-source-row');r.append(link({gdp:'Dünya Bankası büyüme',inflation:'Dünya Bankası enflasyon',fed:'Federal Reserve',ecb:'Avrupa Merkez Bankası',boj:'Japonya Merkez Bankası',gdelt:'GDELT haber akışı'}[key]||key,x.url),el('span',x.status==='RECEIVED'?'id-positive':'id-missing',x.status==='RECEIVED'?date(x.receivedAt):'Erişilemedi'));hs.append(r)}hs.append(el('p','id-note','Nakliye, canlı ülke riskleri ve diğer jeopolitik kaynaklar henüz bağlı değil.'),link('World Monitor tasarım referansı','https://github.com/koala73/worldmonitor'));
  const left=el('div'),right=el('div');left.append(m,news);right.append(side,hs);left.style.display=right.style.display='grid';left.style.gap=right.style.gap='12px';layout.append(left,right);b.append(layout);showCountry(mapData.find(c=>c.code===country)||mapData[0]);
 }
