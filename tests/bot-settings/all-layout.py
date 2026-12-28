@@ -3,7 +3,7 @@ No login or market-side effects; all inputs are isolated."""
 import os
 from playwright.sync_api import sync_playwright,expect
 URL=os.getenv('PUSULA_TEST_URL','http://127.0.0.1:8796/')
-cards={'avwap':'#scAvwap3xPerfBtn','czf':'#scCzfMtfPerfBtn','alfa':'#scAlfaBotBtn','ict':'#scIctBotBtn',**{k:'#'+k+'Settings' for k in ['senior','hybrid','sniper','star','bakome','darula','apex','fractal','rev']}}
+cards={'avwap':'#scAvwap3xPerfBtn','czf':'#scCzfMtfPerfBtn','alfa':'#scAlfaBotBtn','ict':'#scIctBotBtn',**{k:'#'+k+'Settings' for k in ['senior','hybrid','sniper','star','bakome','darula','apex','fractal','rev','don']}}
 with sync_playwright() as p:
  engine=os.getenv('PUSULA_BROWSER_ENGINE','webkit')
  b=p.webkit.launch() if engine=='webkit' else p.chromium.launch(executable_path=os.getenv('CHROMIUM') or None,args=['--no-sandbox'])
@@ -16,7 +16,7 @@ with sync_playwright() as p:
   pg.on('requestfailed',lambda req: errors.append(req.url+' '+str(req.failure)))
   pg.goto(URL+'?botCardV3=preview')
   try:
-      pg.wait_for_function("document.querySelectorAll('[data-unified-bot]').length===13",timeout=20000)
+      pg.wait_for_function("document.querySelectorAll('[data-unified-bot]').length===14",timeout=20000)
   except Exception:
       print('Page errors:',pageerrors,flush=True);print('Browser diagnostics:',errors[-5:],flush=True)
       print('Mount diagnostics:',pg.evaluate('''()=>({ready:document.readyState, enabled:window.__pcUnifiedSettingsEnabled, policy:!!window.PusulaBotSettingsPolicy, view:!!window.PusulaBotSettingsView, adapters:!!window.PusulaBotSettingsAdapters, host:!!window.__pcIctHost, scope:!!window.PusulaBotScope, runtime:!!window.PusulaPaperRuntime, buttons:[...document.querySelectorAll('.radar-bot')].map(e=>[e.id,e.querySelector('[data-pc-unified-preview]')?.id]), mounted:[...document.querySelectorAll("[data-unified-bot]")].map(e=>e.dataset.unifiedBot), scripts:[...document.scripts].map(s=>s.src).filter(s=>s.includes("bot-settings")||s.includes("ict"))})'''),flush=True)
@@ -47,6 +47,6 @@ with sync_playwright() as p:
    card.get_by_role('button',name='KURALLAR',exact=True).click();expect(card.locator('.pc-unified-extra li').first).to_be_visible();card.get_by_role('button',name='BİLGİ',exact=True).click();expect(card.locator('.pc-unified-extra p').first).to_be_visible();card.get_by_role('button',name='BİLGİ',exact=True).click()
    assert card.locator('[data-field=frame] option').evaluate_all("els=>els.map(x=>x.value)")==['all','15m','30m','1h','2h','4h','6h','12h','1d'],key
    pg.locator(gear).click()
-  assert pg.locator('[data-bot-palette]').evaluate_all('els=>new Set(els.map(e=>e.dataset.botPalette)).size')==13
-  print(engine,w,'13 actual cards PASS',flush=True);pg.close()
+  assert pg.locator('[data-bot-palette]').evaluate_all('els=>new Set(els.map(e=>e.dataset.botPalette)).size')==14
+  print(engine,w,'14 actual cards PASS',flush=True);pg.close()
  b.close()

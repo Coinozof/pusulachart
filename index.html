@@ -14707,7 +14707,20 @@ function* drawChart() {
   }
   yield;
   const tradeSlots=new Map();
-  const paintPineOnMain = ({out}) => paintPineSteps(ctx, out, { tradeSlots,bars, xOf, y, i0, i1, pw, bw, top:0, bottom:mainH, mode:out.meta.overlay ? 'main' : 'sig' });
+  const revEntry=pineList.find(({a})=>isOriginalRevBotStudy(libraryItem(a.id)));
+  const revIndicator=revEntry?.out||null;
+  const revCandidateVisible=(m)=>{
+    if(revEntry?.a.inputs?.['REV-CZF stop ve ara kâr işaretleri']===false)return false;
+    const title='REV '+({add:'ekleme',tp:'ara kâr',entry:'giriş',exit:'çıkış',stop:'koruyucu stop'}[m.kind]||'giriş')+' '+(m.side===1?'LONG':'SHORT'),layer=revIndicator?.styles?.find(l=>l.title===title);
+    return !layer||revEntry?.a.appearance?.series?.[layer.key]?.enabled!==false;
+  };
+  const revRecorded=revIndicator?window.__pcRevRecorded?.({bars,curSym,curTf})||[]:null;
+  
+  const paintPineOnMain = ({out}) => {
+    // The bot ledger is the single authority for execution labels. Never mix unmatched Pine entries with recorded trades.
+    const view=out===revIndicator?{...out,shapes:out.shapes.filter(sh=>!revBotExecutionShape(sh))}:out;
+    return paintPineSteps(ctx, view, { tradeSlots,bars, xOf, y, i0, i1, pw, bw, top:0, bottom:mainH, mode:out.meta.overlay ? 'main' : 'sig' });
+  };
   for (const entry of pineList) if (entry.out.behindChart) { try { yield* paintPineOnMain(entry); } catch (e) { console.error('[Pine behind]', e); } }
   yield;
   const ct = state.type || 'candle';
@@ -15255,7 +15268,7 @@ function* drawChart() {
   if (typeof window.__pcPaintIctBot === 'function') {
     try { window.__pcPaintIctBot(ctx, { tradeSlots,bars, xOf, y, i0, i1, pw, bw, mainH, curSym, curTf }); } catch (e) { console.error('[ICT Bot paint]', e); }
   }
-  if(typeof window.__pcPaintOtherBots==='function') {try{window.__pcPaintOtherBots(ctx,{tradeSlots,bars,xOf,y,i0,i1,pw,bw,mainH,curSym,curTf});}catch(e){console.error('[Radar bot paint]',e);}}
+  if(typeof window.__pcPaintOtherBots==='function') {try{window.__pcPaintOtherBots(ctx,{tradeSlots,bars,xOf,y,i0,i1,pw,bw,mainH,curSym,curTf,revIndicator,revRecorded,revCandidateVisible});}catch(e){console.error('[Radar bot paint]',e);}}
   /* TRADINGVIEW ALARMS & LAST LINE */
   state.alarms.forEach(a => {
     priceAlarmLevels(a).forEach((pv, vi) => {
@@ -24250,6 +24263,7 @@ function indicatorDraft(key) {
       inputs:inst.inputs,tf:tfPine(),compatV6:item.compatV6
     });
     const inputs = out.inputs.map(field => ({...field,path:['config',field.key],alpha:true,
+      ...(isOriginalRevBotStudy(item)&&Object.hasOwn(REV_BOT_SIGNAL_INPUTS,field.key)?{locked:true,def:field.key==='İzleme kırılımında ara kâr %'?(window.__pcRevBotChartPolicy?.().tp1??75):REV_BOT_SIGNAL_INPUTS[field.key],tooltip:'REV-CZF Bot ayarları esas alınır.'}:{}),
       options:field.type === 'source' ? Object.entries(indicatorSourceNames) :
         field.type === 'timeframe' && isCzfChartStudy(item) && field.key === 'VWAP · Üst Zaman Dilimi / Üst zaman dilimi'
           ? [['1','1 Dakika'],['3','3 Dakika'],['5','5 Dakika'],['15','15 Dakika'],['30','30 Dakika'],
@@ -24275,6 +24289,7 @@ function indicatorDraft(key) {
 }
 
 function readIndicatorSetting(field) {
+  if(field.locked)return field.def;
   return field.path.reduce((value,key) => Object.hasOwn(value || {},key) ? value[key] : undefined,indicatorSession) ?? field.def;
 }
 function writeIndicatorSetting(field,value) {
@@ -24286,7 +24301,7 @@ function writeIndicatorSetting(field,value) {
 function renderIndicatorField(field) {
   const index = indicatorSession.fields.push(field) - 1;
   const name = settingEsc(field.title || field.inline || 'Değer');
-  const attr = `data-ind-field="${index}" aria-label="${name}"`;
+  const attr = `data-ind-field="${index}" aria-label="${name}"${field.locked?' disabled aria-disabled="true"':''}`;
   const value = readIndicatorSetting(field);
   if (field.type === 'bool') {
     const label = field.inline === 'msb-zone-visibility' ? settingEsc(field.title.replace(' bölgelerini göster','')) : name;
@@ -24546,7 +24561,7 @@ function renderPineStyles(session) {
   for (const layer of session.out.styles) {
     if (!layer.editable || layer.hidden) continue;
     const root = ['appearance','series',layer.key];
-    const name = layer.title || indicatorColors[layer.kind];
+    const name = session.inst?.id==='p_czf_liq_next'&&layer.title==='REV ekleme LONG'?'L-EKLE':session.inst?.id==='p_czf_liq_next'&&layer.title==='REV ekleme SHORT'?'S-EKLE':layer.title || indicatorColors[layer.kind];
     const toggle = {path:[...root,'enabled'],title:name,type:'bool',def:true};
     const controls = [];
     const colors = indicatorLayerColors(layer,session.inst) || [];
@@ -24597,7 +24612,9 @@ function renderIndicatorSettings() {
         <p><strong>Binance · seviye tahmini (sağ eksende histogram)</strong><br>Uzun çubuk daha yüksek göreli yoğunluk demektir. 24 saatlik açık pozisyon ve mark fiyat verisi, 10/25/50/100× senaryosu. Doğrulanmış pozisyonlar veya dolar tutarları değildir.</p>
         <p><strong>Tek histogram · koyu Binance, açık Hyperliquid</strong><br>Her fiyat aralığında kaynaklar ayrı ayrı 100 üzerinden ölçeklenir ve toplanır. Sağda koyu Binance; sol uçta açık Hyperliquid. Long yeşil, short turuncu. Toplam en çok 200 puandır; dolar tutarı değildir. Tek kaynak varsa o katman gösterilir.</p><p>Renkleri Stil sekmesinden değiştirebilirsin. Binance tek başına gösterildiğinde tahmin rengi kullanılır.</p>
       </div>` : notice ? `<p class="indicator-note" role="status">${settingEsc(notice)}</p>` : '';
-  indicatorPanels.inputs.innerHTML = error + (indicatorFieldGroups(session.inputs,'Gösterge girdileri') || '<p class="indicator-note">Bu göstergenin hesaplama girdisi yok.</p>');
+  const revPolicy=session.inst&&isOriginalRevBotStudy(libraryItem(session.inst.id))?window.__pcRevBotChartPolicy?.():null;
+  const revNotice=session.inst&&isOriginalRevBotStudy(libraryItem(session.inst.id))?'<p class="indicator-note"><strong>Bot ayarları esas alınır.</strong> ARSI 14 / TMA 3, pivot 5/5, RBB 21 ve GU aynı mum. TP1: %'+(revPolicy?.tp1??75)+'. Kasa, işlem tutarı, stop ve hedef REV-CZF Bot ayarlarında yönetilir. Kayıtlı işlemler aynı etiketleri ve fiyatları gösterir; kayıt yoksa soru işaretli adaylar işlem değildir.</p>':'';
+  indicatorPanels.inputs.innerHTML = error + revNotice + (indicatorFieldGroups(session.inputs,'Gösterge girdileri') || '<p class="indicator-note">Bu göstergenin hesaplama girdisi yok.</p>');
   indicatorPanels.style.innerHTML = (session.kind === 'pine' ? renderPineStyles(session) : indicatorStyleFields(session.style,'Görünüm')) + indicatorOutputFields(session);
   indicatorPanels.visibility.innerHTML = indicatorSection('Zaman dilimleri','<div class="indicator-periods">'+ALL_TFS.map(tf =>
     renderIndicatorField({path:['appearance','timeframes'],period:tf.k,title:tf.lbl,type:'bool',def:!Array.isArray(session.appearance.timeframes)||session.appearance.timeframes.includes(tf.k)})
@@ -24716,7 +24733,7 @@ $('#indModalTabs').onkeydown = event => {
 function applyIndicatorFieldChange(event) {
   const control = event.target.closest('[data-ind-field]');
   const field = control && indicatorSession?.fields[Number(control.dataset.indField)];
-  if (!field) return;
+  if (!field||field.locked) return;
   if (field.period) {
     const current = new Set(indicatorSession.appearance.timeframes || ALL_TFS.map(tf => tf.k));
     if (control.checked) current.add(field.period); else current.delete(field.period);
@@ -27278,6 +27295,18 @@ function alfaPineOptions(symbol,tf,inputs,sourceBars,config) {
   return options;
 }
 
+// Built-in REV-CZF chart follows the bot's compiled signal defaults, never an old chart input.
+const REV_BOT_SIGNAL_INPUTS=Object.freeze({
+  'Hacim teyidi (önceki 3 mum ortalaması)':true,'1 Saat · Aşırı hacimli dönüş teyidi':true,
+  'RBB ana dönüş kuralı (Pivot/21)':true,'RBB pivot sağ/sol mum':5,
+  'MACD histogram uyumsuzluğu · erken LONG/SHORT':true,'Momentum LONG/SHORT · tüm zaman dilimleri':true,
+  'ARSI 14 / TMA 3 uyumsuzluğu · erken LONG/SHORT':true,'Gizli ARSI uyumsuzluğu · LONG/SHORT':true,
+  'NU/GU · iki mum kırılımıyla üç mum teyit':true,'İzleme kırılımında ara kâr %':75,
+  'REV · sonraki tek mum renk teyidi':true
+});
+function isOriginalRevBotStudy(item){return item?.id==='p_czf_liq_next'&&item.code===libraryDefaultById.get(item.id)?.code;}
+function revBotChartInputs(item,input){return isOriginalRevBotStudy(item)?{...input,...REV_BOT_SIGNAL_INPUTS}:input;}
+function revBotExecutionShape(sh){return /^(?:REV (?:giriş|çıkış|ara kâr|koruyucu stop|ekleme) (?:LONG|SHORT)|Long etiketi|Short etiketi)$/.test(sh.title||'');}
 function czfPineOptions(item, symbol, chartTf, input, sourceBars, viewport, strategyConfig) {
   const options=studyPineOptions(item,symbol,chartTf,input,sourceBars,viewport,strategyConfig);
   const last=sourceBars.at(-1);
@@ -27580,8 +27609,8 @@ function pineChartInstance(inst,viewport) {
   const lane = czf ? pineChartLanes.czf : pineChartLanes.regular;
   if ((!standard && !arsi && !oi) || lane.failed || !window.Worker) return pineRunInst(inst,viewport);
   if (isLoading) return null;
-  const options=czfPineOptions(item,curSym,curTf,inst.inputs,bars,viewport);
-  const inputs=inst.inputs || {};
+  const inputs=revBotChartInputs(item,inst.inputs)||{};
+  const options=czfPineOptions(item,curSym,curTf,inputs,bars,viewport);
   const last=bars.at(-1), prior=bars.at(-2), count=bars.length;
   const scope=JSON.stringify([loadSeq,curSym.s,curTf.k,bars[0].t,inputs,replay.active,
     item.name,item.shortName,item.compatV6,item.behindChart,item.singleBarFill,item.overlayAutoscale]);
@@ -27644,13 +27673,14 @@ function labelPineOutput(out,item) {
 
 function pineRunInst(inst,viewport) {
   const it = libraryItem(inst.id); if (!it || !bars.length) return null;
-  const options = czfPineOptions(it, curSym, curTf, inst.inputs, bars, viewport);
+  const chartInputs=revBotChartInputs(it,inst.inputs);
+  const options = czfPineOptions(it, curSym, curTf, chartInputs, bars, viewport);
   const feedMinute = options.feedWindow ?? (it.compatV6 ? Math.floor(Date.now() / 60e3) : '');
   const trend = usesTrendFlow(it.id);
   const adaptive = Boolean(options.alfaResult);
   const l = (trend || adaptive) && !options.lastConfirmed ? bars.at(-2) : bars.at(-1);
   const prior=bars.at(-2);
-  const sig = [bars.length,bars[0].t,JSON.stringify(inst.inputs || {}),curTf.k,curSym.s,
+  const sig = [bars.length,bars[0].t,JSON.stringify(chartInputs || {}),curTf.k,curSym.s,
     options.lastConfirmed,options.realtimeClose,options.firstUpdate,feedMinute,pineFeedRevision,replay.active].join('|');
   const isolated = options.oiStatus || trend || adaptive;
   const cache = isolated ? oiPineCache : pineCache;
@@ -43254,7 +43284,7 @@ export default {
   }
 
   // Read-only chart adapter: only actual recorded paper trades, never synthesize entries.
-  window.__pcChartBotTrades=()=> (visibleBotTestRows()||[]).filter(r=>isBotTestRow(r)&&radarUsdMRow(r)&&['open','closed'].includes(r.status)&&['AVWAP-3X','CZF MTF'].includes(botJournalTag(r))).map(r=>({...r,key:botJournalTag(r)==='AVWAP-3X'?'avwap':'czf'}));
+  window.__pcChartBotTrades=()=> (visibleBotTestRows()||[]).filter(r=>isBotTestRow(r)&&(radarUsdMRow(r)||r.researchPaper&&r.testExchange==='bnf'&&botJournalTag(r)==='DÖN-CZF')&&['open','closed'].includes(r.status)&&['AVWAP-3X','CZF MTF','DÖN-CZF'].includes(botJournalTag(r))).map(r=>({...r,key:botJournalTag(r)==='AVWAP-3X'?'avwap':botJournalTag(r)==='DÖN-CZF'?'don':'czf'}));
 
   function revealBotTrades(key) {
     const row=$('#scBotRows')?.querySelector('[data-radar-bot="'+CSS.escape(key)+'"]');
@@ -45562,6 +45592,9 @@ window.__pcRelayResearchBotEvent=(x,prefs)=>{
   if(!fresh)return;if(!workspaceAlarmPlayed(x.id)&&notify.sound)playAlarmSound();
   if(notification)deliverIndicatorAlarm({id:x.id,name:title,sym:x.sym,tf:x.tf,notify},body,x.price,Date.now(),{localSilent:true,radarRelay:true});
 };
+// DÖN-CZF only: public read-only data paths; separate spot and USD-M sources.
+window.__pcDonSpotRequest=(route,params,signal)=>fetchJson('https://data-api.binance.vision/api/v3'+route+'?'+new URLSearchParams(params),12000,signal);
+window.__pcDonMarketRequest=(route,params,signal)=>route==='/openInterestHist'?fetchJson('https://fapi.binance.com/futures/data/openInterestHist?'+new URLSearchParams(params),10000,signal):route==='/depth'?binanceUsdMPublic('/depth?'+new URLSearchParams(params),{validate:x=>Array.isArray(x?.bids)&&Array.isArray(x?.asks),signal}):Promise.reject(Error('DÖN-CZF veri yolu desteklenmiyor'));
 window.__pcIctHost = () => ({
   ...window.__pcAlfaHost(),
   centralFuturesData:true,
@@ -56239,7 +56272,7 @@ document.addEventListener('DOMContentLoaded', () => {
 </script>
 
 <script src="alfa-pa-v2/legacy-journal.js?v=202612251259"></script>
-<script src="bot-runtime-state.js?v=rev-bot-lease1"></script>
+<script src="bot-runtime-state.js?v=20261228-don-pilot"></script>
 <script src="radar-bot-summary.js?v=202612261608"></script>
 <script src="sniper-model.js?v=market-close1"></script>
 <script src="star-model.js?v=202612251259"></script>
@@ -56253,7 +56286,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="rejection-context.js?v=20261225quality1"></script>
 <script src="ict-model.js?v=202612271015"></script>
 <script src="ict-portfolio.js?v=market-close1"></script>
-<script src="research-journal.js?v=202612280050"></script>
+<script src="research-journal.js?v=20261228-don-pilot"></script>
 <style>div[data-pc-unified-preview] > .pc-rule-tools{display:none!important}</style>
 <script src="bot-settings-policy.js?v=card4-save"></script>
 <script src="bot-settings-structure.js?v=card3"></script>
@@ -56262,7 +56295,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="hybrid-bot/market-pulse-engine.js?v=card3"></script>
 <script src="bot-settings-market.js?v=card3"></script>
 <script src="bot-premium-summary.js?v=rev-bot1"></script>
-<script src="bot-settings-view.js?v=20261228-picker-premium"></script>
+<script src="bot-settings-view.js?v=20261228-don-pilot"></script>
 <script src="bot-settings-events.js?v=card3"></script>
 <script src="bot-settings-adapters.js?v=market-close2-sync"></script>
 <script>window.__pcUnifiedSettingsEnabled=new URLSearchParams(location.search).get('botCardV3')==='preview'||(!['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).get('botCardV3')!=='legacy');</script>
@@ -56285,9 +56318,10 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="market-pulse/financial-review.js?v=202612261210"></script>
 <script src="bot-setup-view.js?v=202612261359"></script>
 <script src="bot-card-rules.js?v=card4"></script>
-<script src="bot-chart-tools.js?v=202612280050"></script>
+<script src="bot-chart-tools.js?v=20261228-don-pilot"></script>
 <script src="paper-market-close-data.js?v=market-close2"></script>
-<script type="module" src="rev-czf-bot-panel.mjs?v=202612280050"></script>
+<script type="module" src="rev-czf-bot-panel.mjs?v=20261228-rev-bot-authority"></script>
+<script type="module" src="don-czf-bot-panel.mjs?v=20261228-don-pilot"></script>
 <script src="alfa-pa-v2/paper-session.js?v=market-close1" defer></script>
 <script src="alfa-pa-v2/research.js?v=20261225pa2" defer></script>
 <script src="alfa-pa-v2/panel.js?v=alarm-center1" defer></script>
