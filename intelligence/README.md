@@ -11,10 +11,13 @@
 - Synaptra yaklaşımından bağımsız gelecek araştırma: 7/30 günlük yön tahminlerinin ileriye bakmayan gözlem ve maliyetli model değerlendirmesi. Şimdilik otomatik model eğitimi yok.
 
 ## Günlük üretim
-`daily-pair-research/collect.py` 04:00 TSİ sonrasında çalışan sunucuda 3 saniye aralıkla, en çok belirlenen adette açık kaynak mum istekleri yapar. 418/429 geldiğinde durur; mevcut kayıtları silmez. Sunucu işi tarayıcıda tekrar edilmez. 
+`daily-pair-research/collect.py` 04:00 TSİ sonrasında çalışan sunucuda 3 saniye aralıkla, en çok belirlenen adette açık kaynak mum istekleri yapar. 418/429 geldiğinde durur; mevcut kayıtları silmez. Sunucu işi tarayıcıda tekrar edilmez.
 ```
 python daily-pair-research/collect.py --cache /var/lib/pusula-research/cache --limit 50 --interval 3
 python daily-pair-research/prototype.py --cache /var/lib/pusula-research/cache --macro /var/lib/pusula-research/macro.json --output /var/lib/pusula-research/pairs.json
 python intelligence/refresh.py --cache /var/lib/pusula-research/cache --macro /var/lib/pusula-research/macro.json --pairs /var/lib/pusula-research/pairs.json --output intelligence/snapshot.json
 ```
 İlk deneme 50'lik partilerle. 2.257 paritenin tamamının her gün taranması için onaylı, sürekli çalışan sunucu ve veri bütçesi gerekir. Aynı günün eksik mumları devam eden partilerde tamamlanır. Kaynak kısıtı, kullanıcı bilgisayarı kapalı veya model sağlayıcı kurulmamışsa eksik veri olarak görünür. Günlük cron henüz üretime bağlanmadı; bu prototip kayıtlı gerçek snapshot'ı okur.
+
+## Canlı haber akışı
+Yedi resmî RSS/Atom kaynağı (Fed, ECB, BoJ, BoE, TCMB, BM basın ve UK FCDO) mevcut alarm Worker'ında bağımsız olarak 3 dakikada bir kontrol edilir. Açık dünya panosu 45 saniyede okur, manuel yenilenebilir. Kaynağın yayım/güncelleme saati, son başarılı kontrol ve hata görünür; erişilemeyen akışın önceki haberleri saklanır. Son dakika seçimi, yeni ve 15 dakikadan genç yayımlanmış resmî başlıklardaki belirli anahtar kelimelere dayanır, tüm dünya olaylarını veya anlık yayım bildirimi garantisini vermez. İlk başarılı tarama bildirim üretmez. Cihaz bazında kullanıcı açar ve istediği kadar bağlı bölgeyi seçer; boş seçim tüm bağlı bölgeler. Bildirim için mevcut push aboneliği gerekir; iOS'ta ana ekrana eklenmiş web uygulaması ve izin gerekir. Yeni haber hiçbir emri tetiklemez.

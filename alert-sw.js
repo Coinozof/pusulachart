@@ -14,7 +14,7 @@ self.addEventListener('fetch', event => {
 
 const alarmHistoryCache='pusula-alarm-history-v1';
 async function rememberPush(message) {
-  if (message.mode==='test' || !message.eventId || !Number.isFinite(message.t ?? message.eventTime)) return;
+  if (message.mode==='news' || message.mode==='test' || !message.eventId || !Number.isFinite(message.t ?? message.eventTime)) return;
   const cache=await caches.open(alarmHistoryCache);
   const key=new URL('.alarm-history/'+encodeURIComponent(message.eventId),self.registration.scope);
   await cache.put(key.href,Response.json({
@@ -45,9 +45,10 @@ self.addEventListener('push', event => {
       renotify: !message.eventId,
       ...(Number.isFinite(at)?{timestamp:at}:{}),
       silent,
-      data: { symbol: message.symbol, tf:message.tf }
+      data: { symbol: message.symbol, tf:message.tf, mode:message.mode }
     });
     const clients=await self.clients.matchAll({type:'window'});
+    if(message.mode==='news')return;
     for (const client of clients) client.postMessage({
         type:'pusula-push-fired', id:message.id, price:message.price, once:message.once,
         shared:message.shared, eventId:message.eventId, eventTime:message.eventTime,t:message.t,mode:message.mode,group:message.group,
@@ -60,14 +61,15 @@ self.addEventListener('push', event => {
 self.addEventListener('notificationclick', event => {
   event.notification.close();
   const target = new URL('./', self.registration.scope);
-  const {symbol,tf}=event.notification.data || {};
+  const {symbol,tf,mode}=event.notification.data || {};
+  if(mode==='news')target.searchParams.set('news','1');
   if (symbol) target.searchParams.set('symbol', symbol);
   if (typeof tf==='string' && /^\d{1,3}[dsGHA]$/.test(tf)) target.searchParams.set('tf',tf);
   event.waitUntil((async () => {
     const clients = await self.clients.matchAll({ type:'window' });
     const client = clients.find(candidate => new URL(candidate.url).pathname === target.pathname);
     if (client) {
-      client.postMessage({ type:'pusula-open-symbol', symbol, tf });
+      client.postMessage(mode==='news'?{type:'pusula-open-news'}:{type:'pusula-open-symbol', symbol, tf});
       return client.focus();
     }
     return self.clients.openWindow(target.href);
