@@ -14707,7 +14707,20 @@ function* drawChart() {
   }
   yield;
   const tradeSlots=new Map();
-  const paintPineOnMain = ({out}) => paintPineSteps(ctx, out, { tradeSlots,bars, xOf, y, i0, i1, pw, bw, top:0, bottom:mainH, mode:out.meta.overlay ? 'main' : 'sig' });
+  const revEntry=pineList.find(({a})=>a.id==='p_czf_liq_next'&&libraryItem(a.id)?.code===libraryDefaultById.get(a.id)?.code);
+  const revIndicator=revEntry?.out||null;
+  const revCandidateVisible=(m)=>{
+    if(revEntry?.a.inputs?.['REV-CZF stop ve ara kâr işaretleri']===false)return false;
+    const title='REV '+(m.kind==='add'?'ekleme':'ara kâr')+' '+(m.side===1?'LONG':'SHORT'),layer=revIndicator?.styles?.find(l=>l.title===title);
+    return !layer||revEntry?.a.appearance?.series?.[layer.key]?.enabled!==false;
+  };
+  const revRecorded=revIndicator?window.__pcRevRecorded?.({bars,curSym,curTf})||[]:null;
+  const revRecordedKeys=revRecorded?.length?window.__pcRevRecordedShapeKeys?.(revRecorded,bars,curTf.ms):null;
+  const paintPineOnMain = ({out}) => {
+    // Leave structural/NU/GU labels intact; a recorded fill replaces the same signal badge.
+    const view=out===revIndicator?{...out,shapes:out.shapes.filter(sh=>!/^REV ekleme (LONG|SHORT)$/.test(sh.title)&&!revRecordedKeys?.has(sh.i+'|'+sh.title))}:out;
+    return paintPineSteps(ctx, view, { tradeSlots,bars, xOf, y, i0, i1, pw, bw, top:0, bottom:mainH, mode:out.meta.overlay ? 'main' : 'sig' });
+  };
   for (const entry of pineList) if (entry.out.behindChart) { try { yield* paintPineOnMain(entry); } catch (e) { console.error('[Pine behind]', e); } }
   yield;
   const ct = state.type || 'candle';
@@ -15255,7 +15268,7 @@ function* drawChart() {
   if (typeof window.__pcPaintIctBot === 'function') {
     try { window.__pcPaintIctBot(ctx, { tradeSlots,bars, xOf, y, i0, i1, pw, bw, mainH, curSym, curTf }); } catch (e) { console.error('[ICT Bot paint]', e); }
   }
-  if(typeof window.__pcPaintOtherBots==='function') {try{window.__pcPaintOtherBots(ctx,{tradeSlots,bars,xOf,y,i0,i1,pw,bw,mainH,curSym,curTf});}catch(e){console.error('[Radar bot paint]',e);}}
+  if(typeof window.__pcPaintOtherBots==='function') {try{window.__pcPaintOtherBots(ctx,{tradeSlots,bars,xOf,y,i0,i1,pw,bw,mainH,curSym,curTf,revIndicator,revRecorded,revCandidateVisible});}catch(e){console.error('[Radar bot paint]',e);}}
   /* TRADINGVIEW ALARMS & LAST LINE */
   state.alarms.forEach(a => {
     priceAlarmLevels(a).forEach((pv, vi) => {
@@ -24545,7 +24558,7 @@ function renderPineStyles(session) {
   for (const layer of session.out.styles) {
     if (!layer.editable || layer.hidden) continue;
     const root = ['appearance','series',layer.key];
-    const name = layer.title || indicatorColors[layer.kind];
+    const name = session.inst?.id==='p_czf_liq_next'&&layer.title==='REV ekleme LONG'?'L-EKLE':session.inst?.id==='p_czf_liq_next'&&layer.title==='REV ekleme SHORT'?'S-EKLE':layer.title || indicatorColors[layer.kind];
     const toggle = {path:[...root,'enabled'],title:name,type:'bool',def:true};
     const controls = [];
     const colors = indicatorLayerColors(layer,session.inst) || [];
@@ -24596,7 +24609,7 @@ function renderIndicatorSettings() {
         <p><strong>Binance · seviye tahmini (sağ eksende histogram)</strong><br>Uzun çubuk daha yüksek göreli yoğunluk demektir. 24 saatlik açık pozisyon ve mark fiyat verisi, 10/25/50/100× senaryosu. Doğrulanmış pozisyonlar veya dolar tutarları değildir.</p>
         <p><strong>Tek histogram · koyu Binance, açık Hyperliquid</strong><br>Her fiyat aralığında kaynaklar ayrı ayrı 100 üzerinden ölçeklenir ve toplanır. Sağda koyu Binance; sol uçta açık Hyperliquid. Long yeşil, short turuncu. Toplam en çok 200 puandır; dolar tutarı değildir. Tek kaynak varsa o katman gösterilir.</p><p>Renkleri Stil sekmesinden değiştirebilirsin. Binance tek başına gösterildiğinde tahmin rengi kullanılır.</p>
       </div>` : notice ? `<p class="indicator-note" role="status">${settingEsc(notice)}</p>` : '';
-  indicatorPanels.inputs.innerHTML = error + (indicatorFieldGroups(session.inputs,'Gösterge girdileri') || '<p class="indicator-note">Bu göstergenin hesaplama girdisi yok.</p>');
+  indicatorPanels.inputs.innerHTML = error + (session.inst?.id==='p_czf_liq_next'?'<p class="indicator-note">L-EKLE? / S-EKLE? / TP? kapanmış mumdaki teorik sinyal adaylarıdır. Kayıtlı sanal işlem varsa miktarı ve gerçek fiyat üçgeni aynı grafikte gösterilir; iki görünümde çift etiket oluşmaz.</p>':'') + (indicatorFieldGroups(session.inputs,'Gösterge girdileri') || '<p class="indicator-note">Bu göstergenin hesaplama girdisi yok.</p>');
   indicatorPanels.style.innerHTML = (session.kind === 'pine' ? renderPineStyles(session) : indicatorStyleFields(session.style,'Görünüm')) + indicatorOutputFields(session);
   indicatorPanels.visibility.innerHTML = indicatorSection('Zaman dilimleri','<div class="indicator-periods">'+ALL_TFS.map(tf =>
     renderIndicatorField({path:['appearance','timeframes'],period:tf.k,title:tf.lbl,type:'bool',def:!Array.isArray(session.appearance.timeframes)||session.appearance.timeframes.includes(tf.k)})
@@ -56284,7 +56297,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="market-pulse/financial-review.js?v=202612261210"></script>
 <script src="bot-setup-view.js?v=202612261359"></script>
 <script src="bot-card-rules.js?v=card4"></script>
-<script src="bot-chart-tools.js?v=202612280050"></script>
+<script src="bot-chart-tools.js?v=20261228-rev-share-chart"></script>
 <script src="paper-market-close-data.js?v=market-close2"></script>
 <script type="module" src="rev-czf-bot-panel.mjs?v=202612280050"></script>
 <script src="alfa-pa-v2/paper-session.js?v=market-close1" defer></script>

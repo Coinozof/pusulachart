@@ -1,0 +1,30 @@
+import fs from 'node:fs';import vm from 'node:vm';import test from 'node:test';import assert from 'node:assert/strict';
+const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const src=fs.readFileSync(new URL('../bot-chart-tools.js',import.meta.url),'utf8');
+const ctx=vm.createContext({performance,setTimeout,window:{},Date});
+vm.runInContext(html.match(/<script id="pineEngineSource">([\s\S]*?)<\/script>/)[1],ctx);
+const source=ctx.PINE_CATALOG.find(x=>x.id==='p_czf_liq_next').code;
+vm.runInContext(src.slice(src.indexOf('function revProjected('),src.indexOf('const revProjectionCache')),ctx);
+const bars=JSON.parse(fs.readFileSync(new URL('./rev-czf-btc-usdm-daily-2022-2026.json',import.meta.url))).map(([t,o,h,l,c,v])=>({t,o,h,l,c,v,confirmed:true}));
+const out=ctx.PusulaPine.run(source,bars,{tf:'D',sym:'BTCUSDT.P',compatV6:true,lastConfirmed:true,inputs:{'REV · sonraki tek mum renk teyidi':true,'İzleme kırılımında ara kâr %':75}});
+test('historical indicator-only projection shows add and trim candidates on the expected closed candles',()=>{
+ assert.ok(!out.err,out.err);
+ const marks=ctx.revProjected(out,bars,86400000);
+ const period=marks.filter(m=>bars[m.i].t>=Date.UTC(2026,9,1)&&bars[m.i].t<Date.UTC(2026,11,10));
+ const list=period.map(m=>[new Date(bars[m.i].t).toISOString().slice(0,10),m.side,m.kind]);
+ console.log('October–December candidate marks',JSON.stringify(list));
+ for(const date of ['2026-10-15','2026-10-24','2026-10-29','2026-11-05'])assert.ok(list.some(x=>x[0]===date&&x[1]===-1&&x[2]==='add'),date);
+ for(const date of ['2026-10-21','2026-10-28','2026-11-04','2026-12-07'])assert.ok(list.some(x=>x[0]===date&&x[1]===-1&&x[2]==='tp'),date);
+ assert.ok(!list.some(x=>x[0]==='2026-11-28'&&x[2]==='tp'));
+ assert.ok(marks.every(x=>!('amount' in x)&&!('price' in x)));
+ const last=bars.map((b,i)=>i===bars.length-1?{...b,confirmed:false}:b);assert.ok(ctx.revProjected(out,last,86400000).every(m=>m.i<last.length-1));
+});
+test('shared recorded gate uses indicator independently, and exact fill replaces signal badge',()=>{
+ assert.match(src,/if\(!\(pref\?\.attached&&pref\.visible\)&&!revIndicator\)continue/);
+ assert.match(src,/if\(revIndicator&&!scoped\.length\)/);
+ assert.match(html,/!revRecordedKeys\?\.has\(sh\.i\+'\|'\+sh\.title\)/);
+ vm.runInContext(src.slice(src.indexOf('function revRecordedShapeKeys('),src.indexOf('window.__pcRevRecorded=')),ctx);
+ const d=86400000,rows=[{side:-1,bt:true,t:bars[10].t+d-1,closes:[{kind:'TP1',t:bars[13].t+d}],adds:[{at:bars[14].t+d}]}];
+ const keys=ctx.revRecordedShapeKeys(rows,bars,d);
+ assert.ok(keys.has('10|REV giriş SHORT'));assert.ok(keys.has('13|REV ara kâr SHORT'));assert.ok(keys.has('14|REV ekleme SHORT'));assert.equal(keys.size,3);
+});
