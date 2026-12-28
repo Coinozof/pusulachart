@@ -5,6 +5,7 @@ const finite=n=>typeof n==='number'&&Number.isFinite(n),pos=n=>finite(n)&&n>0;
 const key=(symbol,frame)=>symbol+'|'+frame;
 export function create(policy){
  if(!policy||!pos(policy.cash)||!finite(policy.available)||policy.available<0||policy.available>policy.cash||!pos(policy.leverage)||!['fixed','percent'].includes(policy.allocation)||!pos(policy.amount)||policy.allocation==='percent'&&policy.amount>100)throw Error('REV-CZF kayıtlı kasa veya işlem tutarı geçersiz.');
+ if(policy.market!=null&&!['BINANCE_USDM','BINANCE_SPOT_PAPER'].includes(policy.market))throw Error('REV-CZF veri kaynağı geçersiz.');
  tp1Ratio(policy.strategy);
  if(policy.aiScore!=null||policy.tp2Stop!=null||policy.tp3Stop!=null||policy.target&& !['reverse','pct:1','pct:2','pct:3','pct:4','r:1','r:2','r:3','r:4'].includes(policy.target)||policy.tp1Stop&&!['entry','entry+1'].includes(policy.tp1Stop))throw Error('Seçilen ayar REV-CZF özgün stratejisinde desteklenmiyor.');
  return {version:1,policy:{...policy},cash:policy.cash,positions:{},ledger:[],boundaries:{},fees:0,funding:0,peak:policy.cash,drawdown:0,sequence:0};
@@ -39,13 +40,19 @@ function applyFunding(s,p,rows,at){
   const paid=-p.side*p.qty*mark*rate;p.fundingEvents.push(t);p.funding+=paid;s.funding+=paid;s.cash+=paid;p.net+=paid;
  }
 }
-function executable(q,side,entry,now){if(!q||q.source!=='BINANCE_USDM'||!pos(q.bid)||!pos(q.ask)||q.ask<q.bid||!finite(q.exchangeAt)||!finite(q.receivedAt)||q.exchangeAt>q.receivedAt||q.receivedAt>now||now-q.exchangeAt>15000||now-q.receivedAt>10000)throw Error('Güncel USD-M kotasyonu yok; REV-CZF işlemleri korundu.');return side===(entry?1:-1)?q.ask:q.bid;}
+function executable(q,side,entry,now,market){
+ if(market==='BINANCE_SPOT_PAPER'){
+  if(!q||q.source!=='BINANCE_SPOT_PAPER'||!pos(q.price)||!finite(q.exchangeAt)||!finite(q.receivedAt)||q.exchangeAt>q.receivedAt||q.receivedAt>now||now-q.exchangeAt>15000||now-q.receivedAt>10000)throw Error('Güncel SPOT işlem fiyatı yok; sanal kayıtlar korundu.');
+  return q.price;
+ }
+ if(!q||q.source!=='BINANCE_USDM'||!pos(q.bid)||!pos(q.ask)||q.ask<q.bid||!finite(q.exchangeAt)||!finite(q.receivedAt)||q.exchangeAt>q.receivedAt||q.receivedAt>now||now-q.exchangeAt>15000||now-q.receivedAt>10000)throw Error('Güncel USD-M kotasyonu yok; REV-CZF işlemleri korundu.');return side===(entry?1:-1)?q.ask:q.bid;}
 export function apply(s,{symbol,frame,event,quote,funding=[],historical=false,now=event?.at,allowEntry=true,reconnect=false}){
  if(!s||!symbol||!frame||!event||!Number.isSafeInteger(event.at)||!pos(event.price)||![0,1,-1].includes(event.entry)||![0,1,-1].includes(event.exit)||![0,1].includes(event.tp))throw Error('REV-CZF kapanış olayı geçersiz.');
+ if(s.policy.market==='BINANCE_SPOT_PAPER'&&(!Array.isArray(funding)||funding.length))throw Error('Spot referanslı sanal işlemde vadeli fonlama uygulanamaz.');
  const k=key(symbol,frame);if(event.at<=(s.boundaries[k]??-1))return s;
  // Work on a copy; a missing quote/funding cannot leave a partial mutation.
  const n=structuredClone(s),at=historical?event.at:now;let p=n.positions[k];
- const px=(dir,isEntry)=>historical?event.price:executable(quote,dir,isEntry,now);
+ const px=(dir,isEntry)=>historical?event.price:executable(quote,dir,isEntry,now,n.policy.market);
  if(p){
   applyFunding(n,p,funding,at);
   const current=reconnect&&!historical?px(p.side,false):event.price;
@@ -85,6 +92,6 @@ export function apply(s,{symbol,frame,event,quote,funding=[],historical=false,no
 }
 export function mark(s,prices){const unrealized=Object.values(s.positions).reduce((sum,p)=>{const price=prices[key(p.symbol,p.frame)]??p.entry,px=price*(1-p.side*SLIP);const basis=p.basisEntry??p.entry,entryFee=p.basisFee??p.entryFee*p.qty/p.initialQty;return sum+p.qty*(p.side*(px-basis)-FEE*px)-entryFee;},0);const equity=s.cash+unrealized;s.peak=Math.max(s.peak,equity);s.drawdown=Math.max(s.drawdown,(s.peak-equity)/Math.max(s.peak,1e-9));return {equity,unrealized};}
 export function closeMarket(s,{quotes,funding,now}){
- const n=structuredClone(s);for(const p of Object.values(n.positions)){applyFunding(n,p,funding?.[p.symbol],now);exit(n,p,executable(quotes?.[p.symbol],p.side,false,now),p.qty,'MANUAL_MARKET',now);}return n;
+ const n=structuredClone(s);for(const p of Object.values(n.positions)){const rows=n.policy.market==='BINANCE_SPOT_PAPER'?[]:funding?.[p.symbol];if(n.policy.market==='BINANCE_SPOT_PAPER'&&funding?.[p.symbol]?.length)throw Error('Spot işlemde vadeli fonlama uygulanamaz.');applyFunding(n,p,rows,now);exit(n,p,executable(quotes?.[p.symbol],p.side,false,now,n.policy.market),p.qty,'MANUAL_MARKET',now);}return n;
 }
-export function history(s){return [...s.ledger,...Object.values(s.positions)].map(p=>({...p,botTag:'REV-CZF',sym:p.symbol,tf:p.frame,side:p.side===1?'LONG':'SHORT',value:p.initialQty*p.entry,pnl:p.net,t:p.exitAt??p.entryAt,exit:p.exitPrice??null,fees:p.fees,funding:p.funding}));}
+export function history(s){return [...s.ledger,...Object.values(s.positions)].map(p=>({...p,botTag:'REV-CZF',...(s.policy.market==='BINANCE_SPOT_PAPER'?{market:'BINANCE_SPOT_PAPER',executionMode:'PAPER_ONLY'}:{}),sym:p.symbol,tf:p.frame,side:p.side===1?'LONG':'SHORT',value:p.initialQty*p.entry,pnl:p.net,t:p.exitAt??p.entryAt,exit:p.exitPrice??null,fees:p.fees,funding:p.funding}));}

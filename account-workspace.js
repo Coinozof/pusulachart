@@ -702,7 +702,7 @@ window.PusulaAccountWorkspace = (() => {
       return;
     }
     if (identity?.id===account.id && identity?.token===session.token) return;
-    if(identity&&identity.id!==account.id){journalRevision=null;journalReport=null;testRows=null;journalError='';journalOnly=false;syncFailure='';retryAfter=0;}
+    if(identity&&identity.id!==account.id){spotState=null;spotSaved=null;spotError='';journalRevision=null;journalReport=null;testRows=null;journalError='';journalOnly=false;syncFailure='';retryAfter=0;}
     identity={id:account.id,handle:account.handle,exitPilot:account.exitPilot===true,token:session.token,expired};
     // Cached data is revealed only after the matching account has authenticated.
     if(active()){
@@ -731,12 +731,13 @@ window.PusulaAccountWorkspace = (() => {
     clearInterval(checker);
     checker=setInterval(()=>{
       if (identity && (active()||journalOnly) && (!document.hidden || hasPendingBotJournal()) && navigator.onLine) sync();
+      if (identity&&!document.hidden&&spotPanel()?.open&&Date.now()-spotLast>=30000)spotControl('status');
       if (currentPilotVisible() && !pilotComparison && pilotResult?.state==='running' && Date.now()-pilotLastFetch>=30000)
         pilotControl();
     },8000);
   }
   function close() {
-    identity=null;queuedTestImport=null;window.dispatchEvent(new Event('pusula-paper-account-ready'));
+    identity=null;spotState=null;spotSaved=null;spotError='';queuedTestImport=null;window.dispatchEvent(new Event('pusula-paper-account-ready'));
     pending=null;
     history=null;
     status=''; importNotice='';syncFailure='';retryAfter=0; journalRevision=null; journalReport=null; testRows=null; journalError='';journalOnly=false;
@@ -817,6 +818,61 @@ window.PusulaAccountWorkspace = (() => {
   },true);
   const currentPilotVisible=()=>identity?.exitPilot && !document.hidden &&
     document.getElementById('accountExitPilot')?.open;
+  // Isolated first cloud spot paper pilot. Existing browser bots and journals stay separate.
+  let spotState=null,spotSaved=null,spotBusy=false,spotError='',spotLast=0;
+  const spotMarkup=()=>`<details class="prof-card" id="accountSpotPaper"><summary>REV-CZF · Bulut Spot Pilot</summary>
+    <p class="account-note">Cihazlar kapalıyken de sunucuda çalışır. Günlük tek spot USDT paritesi, 1× sanal LONG/SHORT; gerçek emir, vadeli fiyat ve fonlama yok. Önceki Test Et kayıtları değiştirilmez.</p>
+    <label>Spot parite <input data-spot-field="symbol" value="BTCUSDT" maxlength="20"></label>
+    <label>Kasa (USDT) <input data-spot-field="cash" type="number" min="10" max="100000" value="1000"></label>
+    <label>Kullanılabilir bakiye <input data-spot-field="available" type="number" min="0" value="1000"></label>
+    <label>İşlem büyüklüğü <select data-spot-field="allocation"><option value="fixed">Sabit USDT</option><option value="percent">Yüzde</option></select><input data-spot-field="amount" type="number" min="0.01" value="1000"></label>
+    <label>TP1 <select data-spot-field="strategy"><option value="rev75">%75</option><option value="rev50">%50</option><option value="rev25">%25</option></select></label>
+    <div class="prof-actions"><button type="button" class="btn line" data-cloud-spot="save">Kaydet</button><button type="button" class="btn line" data-cloud-spot="start" disabled>Başlat</button><button type="button" class="btn line" data-cloud-spot="stop" hidden>Durdur</button><button type="button" class="btn line" data-cloud-spot="status">Yenile</button></div>
+    <p class="account-note" role="status" id="accountSpotStatus"></p><ul id="accountSpotRows"></ul></details>`;
+  const spotPanel=()=>document.getElementById('accountSpotPaper');
+  function renderSpot(){
+    const panel=spotPanel();if(!panel?.open)return;
+    const p=spotState,fields=[...panel.querySelectorAll('[data-spot-field]')];
+    if(p){for(const el of fields){const v=el.dataset.spotField==='symbol'?p.symbol:p.policy?.[el.dataset.spotField];if(v!=null)el.value=String(v);el.disabled=true;}}
+    else for(const el of fields)el.disabled=spotBusy;
+    panel.querySelector('[data-cloud-spot="save"]').disabled=spotBusy||p?.state==='running'||p?.state==='blocked';
+    panel.querySelector('[data-cloud-spot="start"]').disabled=spotBusy||!spotSaved||p?.state==='running'||p?.state==='blocked';
+    panel.querySelector('[data-cloud-spot="stop"]').hidden=p?.state!=='running';
+    panel.querySelector('[data-cloud-spot="stop"]').disabled=spotBusy;
+    panel.querySelector('[data-cloud-spot="status"]').disabled=spotBusy;
+    const stamp=t=>t?new Date(t).toLocaleString('tr-TR'):'—';
+    panel.querySelector('#accountSpotStatus').textContent=spotError||(p?[
+      p.state==='running'?'Sunucuda açık':p.state==='blocked'?'Veri erişimi engellendi':'Sunucuda durduruldu',p.symbol+' · Spot sanal',
+      'Son kontrol: '+stamp(p.lastCheckedAt),'Son kapanmış mum: '+stamp(p.lastClosedAt),'Kontrol sayısı: '+p.polls,
+      'Kasa: '+Number(p.cash).toFixed(2)+' USDT','Toplam: '+Number(p.equity).toFixed(2)+' USDT',p.error||''
+    ].filter(Boolean).join(' · '):spotBusy?'Sunucu kontrol ediliyor…':spotSaved?'Ayarlar kaydedildi. Başlat etkin.':'Önce ayarları kaydedin.');
+    const rows=panel.querySelector('#accountSpotRows');rows.replaceChildren();
+    for(const r of [...(p?.history||[])].reverse().slice(0,25)){const li=document.createElement('li');li.textContent=[r.side,r.status==='closed'?'Kapalı':'Açık',stamp(r.entryAt),r.exitAt?stamp(r.exitAt):'','K/Z '+Number(r.pnl||0).toFixed(2)+' USDT'].join(' · ');rows.append(li)}
+  }
+  async function spotControl(action='status'){
+    if(!identity||spotBusy)return;
+    const panel=spotPanel();if(!panel?.open)return;
+    if(action==='save'){
+      const value=k=>panel.querySelector('[data-spot-field="'+k+'"]').value;
+      const symbol=value('symbol').trim().toUpperCase(),cash=Number(value('cash')),available=Number(value('available')),amount=Number(value('amount')),allocation=value('allocation'),strategy=value('strategy');
+      if(!/^[A-Z0-9]{2,15}USDT$/.test(symbol)||!(cash>=10&&cash<=100000&&available>=0&&available<=cash&&amount>0&&(allocation==='fixed'?amount<=available:amount<=100))){
+        spotSaved=null;spotError='Spot parite, kasa ve işlem tutarını kontrol edin.';renderSpot();return;
+      }
+      spotSaved={symbol,policy:{cash,available,allocation,amount,strategy,leverage:1}};spotError='Ayarlar kaydedildi. Başlat etkin.';renderSpot();return;
+    }
+    if(!['start','stop','status'].includes(action)||action==='start'&&!spotSaved)return;
+    const current=identity;spotBusy=true;spotError='';spotLast=Date.now();renderSpot();
+    try{
+      const url=['localhost','127.0.0.1'].includes(location.hostname)?'/v1/spot-paper':'https://pusula-spot-paper.coinozof.workers.dev/v1/spot-paper';
+      const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+current.token},credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(30000),
+        body:JSON.stringify({action,handle:current.handle,...(action==='start'?spotSaved:{})})});
+      const data=await res.json();if(identity!==current)return;if(!res.ok)throw Error(data.error||'Bulut pilotuna ulaşılamadı.');
+      spotState=data.session;if(action!=='status')spotSaved=null;
+    }catch(e){if(identity===current){spotError=e.message||'Bulut pilotuna ulaşılamadı.';if(action==='start')spotSaved=null}}
+    finally{spotBusy=false;renderSpot()}
+  }
+  document.addEventListener('toggle',e=>{if(e.target.id==='accountSpotPaper'&&e.target.open){renderSpot();spotControl('status')}},true);
+  document.addEventListener('input',e=>{if(e.target.closest?.('#accountSpotPaper')&&e.target.matches('[data-spot-field]')){spotSaved=null;spotError='';renderSpot()}});
   function markup() {
     return `<div class="prof-card" id="accountWorkspaceCard">
       <strong>Bulut çalışma alanı</strong>
@@ -832,7 +888,7 @@ window.PusulaAccountWorkspace = (() => {
       ${active() && !phone()?'<div class="prof-actions"><button class="btn line" type="button" data-cloud-sync="import-test">Yerel Test Et kayıtlarını buluta ekle</button></div><p role="status" class="account-note" id="accountTestImportStatus"></p>':''}
       <div class="prof-actions" id="accountWorkspaceHistory"></div>
       <p role="status" class="account-note" id="accountWorkspaceHistoryError"></p>
-    </div>`+(identity?.exitPilot?pilotMarkup():'');
+    </div>`+(identity?.exitPilot?pilotMarkup():'')+(identity?spotMarkup():'');
   }
   function render() {
     renderLiveSave();
@@ -1129,7 +1185,7 @@ window.PusulaAccountWorkspace = (() => {
     await sync();
     return !dirty()&&!switching;
   }
-  return {storage,layoutsKey,active,dirty,flushSettings,markup,paperOwner,liveSaveText,renderLiveSave,signedWorkspace:()=>Boolean(active() && identity && !switching),render,control,pilotControl,setIdentity,close,deviceSession,mobileSession,canApplyAutomatically(check){ idle=check; },setLiveAdapter(adapter){live=adapter;},
+  return {storage,layoutsKey,active,dirty,flushSettings,markup,paperOwner,liveSaveText,renderLiveSave,signedWorkspace:()=>Boolean(active() && identity && !switching),render,control,pilotControl,spotControl,setIdentity,close,deviceSession,mobileSession,canApplyAutomatically(check){ idle=check; },setLiveAdapter(adapter){live=adapter;},
     readJournalReport:()=>identity?journalReport:null,
     removeJournalRows,
     avwapRuntime:values=>identity && active()?request('workspaceAvwapRuntime',values):Promise.resolve(null),
