@@ -53,7 +53,7 @@ function create(id,opts={}){
  function unlock(){if(pending)epoch++;pending=false;locked=false;const done=release;release=null;done?.();}
  function markWaiting(message,onBlocked,auto){
   onBlocked(message);
-  if(auto&&scoped&&typeof document!=='undefined'){const tag=id==='alfa-v2'?'alfaPa2':id==='don-czf'?'don':id==='rev-czf'?'rev':id,badge=document.getElementById(tag+'Badge'),stop=document.getElementById(tag+'Stop'),fresh=document.getElementById(tag+'New');if(badge&&badge.textContent!=='Açık')badge.textContent='Bekliyor';if(stop&&wasActive())stop.disabled=!canStop();if(fresh&&wasActive())fresh.disabled=true;if(id==='alfa-v2'||id==='ict')globalThis.pcRadarSummary?.setPhase(id==='alfa-v2'?'alfa':'ict','waiting');}
+  if(auto&&scoped&&typeof document!=='undefined'){const tag=id==='alfa-v2'?'alfaPa2':id==='rev-czf'?'rev':id,badge=document.getElementById(tag+'Badge'),stop=document.getElementById(tag+'Stop'),fresh=document.getElementById(tag+'New');if(badge&&badge.textContent!=='Açık')badge.textContent='Bekliyor';if(stop&&wasActive())stop.disabled=!canStop();if(fresh&&wasActive())fresh.disabled=true;if(id==='alfa-v2'||id==='ict')globalThis.pcRadarSummary?.setPhase(id==='alfa-v2'?'alfa':'ict','waiting');}
  }
  function start(fn,onBlocked=()=>{},auto=false){
   if(pending||release||locked||manualBusy)return;
@@ -70,7 +70,7 @@ function create(id,opts={}){
    if(!allowed()||!sameRevision()||(auto&&!wasActive())){markWaiting('Oturum veya bağlantı değişti. Yeniden açınca kayıt kontrol edilecek.',onBlocked,auto);return;}
    let done;const hold=new Promise(r=>done=r);release=done;locked=true;let ok=false;
    try{ok=fn({auto})!==false;}catch(e){markWaiting(e.message||'Oturum başlatılamadı.',onBlocked,auto);}
-   if(!ok){unlock();if(auto&&wasActive()&&scoped&&typeof document!=='undefined'){const tag=id==='alfa-v2'?'alfaPa2':id==='don-czf'?'don':id==='rev-czf'?'rev':id,badge=document.getElementById(tag+'Badge'),stop=document.getElementById(tag+'Stop');if(badge&&badge.textContent!=='Açık')badge.textContent='Bekliyor';if(stop)stop.disabled=!canStop();if(id==='alfa-v2'||id==='ict')globalThis.pcRadarSummary?.setPhase(id==='alfa-v2'?'alfa':'ict','waiting');}}
+   if(!ok){unlock();if(auto&&wasActive()&&scoped&&typeof document!=='undefined'){const tag=id==='alfa-v2'?'alfaPa2':id==='rev-czf'?'rev':id,badge=document.getElementById(tag+'Badge'),stop=document.getElementById(tag+'Stop');if(badge&&badge.textContent!=='Açık')badge.textContent='Bekliyor';if(stop)stop.disabled=!canStop();if(id==='alfa-v2'||id==='ict')globalThis.pcRadarSummary?.setPhase(id==='alfa-v2'?'alfa':'ict','waiting');}}
    await hold;
   }).catch(e=>{if(ticket!==epoch)return;pending=false;markWaiting(e.message||'Tek sekme kilidi kurulamadı.',onBlocked,auto);});
  }
