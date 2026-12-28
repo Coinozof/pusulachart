@@ -1,3 +1,4 @@
+import {previewRev,frameForMs} from './rev-chart-preview.mjs?v=20261229-1';
 import {loadBacktest,saveBacktest} from './rev-czf-backtest-store.mjs?v=1';
 import {revCzfEvents} from './cloudflare/rev-czf-generated.mjs?v=202612280050-revbot';
 import {create,apply,mark,history,closeMarket,tp1Ratio} from './rev-czf-bot-engine.mjs?v=202612280050';
@@ -25,6 +26,29 @@ function mount(){
  let running=false,busy=false,testRunning=false,controller=null,timer=null,serial=0,view=null,result=loadBacktest(storage),message=result?result.message+' · Kayıtlı geçmiş test ('+result.from+' – '+result.to+' · sürüm '+result.strategyVersion+').':'Hazır. Gerçek emir yok.',saved=false;const cache=new Map(),prices={};
  let chartSavedPolicy=draft._saved===true?{...draft}:state?.policy??null;
  root.__pcRevBotChartPolicy=()=>{const p=runtime.isCurrent()?(running?state?.policy:chartSavedPolicy):null;return {tp1:Math.round(100*tp1Ratio(['rev25','rev50','rev75'].includes(p?.strategy)?p.strategy:'rev75')),saved:!!p};};
+ // Actual records remain authoritative; this hook provides read-only historical data.
+ root.__pcRevChartActualRows=()=>runtime.isCurrent()?localRows():[];
+ root.__pcRevChartCoverage=(symbol,ms)=>{
+  const plain=String(symbol||'').replace(/\.P$/,''),tf=frameForMs(ms),out=[];
+  if(!runtime.isCurrent()||!tf)return out;
+  const hit=result&&(result.symbols?.includes(plain)&&result.frames?.includes(tf)||result.rows?.some(r=>r.symbol===plain&&r.frame===tf));
+  if(hit){const a=Date.parse(result.from+'T00:00:00Z'),b=Date.parse(result.to+'T00:00:00Z')+D;if(Number.isFinite(a)&&b>a)out.push([a,Math.min(b,result.completedAt)]);}
+  if(state&&symbols.includes(plain)&&selected(state.policy).includes(tf)&&Number.isFinite(state.sessionStart))out.push([state.sessionStart,Math.max(state.sessionStart,state.boundaries?.[key(plain,tf)]??state.sessionStart)]);
+  return out;
+ };
+ const previewCache=new Map();
+ root.__pcRevChartPreview=(e)=>{
+  const p=runtime.isCurrent()?(running?state?.policy:chartSavedPolicy):null,ms=Number(e.curTf?.ms),symbol=e.curSym?.s;
+  if(!p||e.curSym?.src!=='bnf'||!frameForMs(ms)||!e.bars?.length)return null;
+  const a=e.bars[0],last=e.bars.findLast(b=>b.confirmed!==false&&(b.closeTime??b.t+ms)<=Date.now());
+  if(!last)return null;
+  const id=JSON.stringify([symbol,ms,a.t,last.t,last.o,last.h,last.l,last.c,last.v,e.bars.length,P().normalize(p)]);
+  if(previewCache.has(id))return previewCache.get(id).rows;
+  const item={rows:null};previewCache.set(id,item);while(previewCache.size>3)previewCache.delete(previewCache.keys().next().value);
+  const closed=e.bars.slice(0,e.bars.indexOf(last)+1);
+  setTimeout(async()=>{try{item.rows=await previewRev({bars:closed,ms,symbol,policy:P().normalize(p)});}catch{item.rows=[];}if(runtime.isCurrent())host()?.sched?.();},0);
+  return null;
+ };
  const signature=p=>JSON.stringify(P().normalize(p)),persist=()=>runtime.save({state,archives,symbols,anchors},running);
  function setMessage(text){message=text;$('revStatus').textContent=text;view?.refresh();}
  function requireSave(){saved=false;try{storage.setItem(store,JSON.stringify({...draft,_saved:false}));}catch{}}
@@ -66,7 +90,7 @@ function mount(){
  let s=create(p),px={};events.sort((x,y)=>x.event.at-y.event.at||x.symbol.localeCompare(y.symbol)||x.frame.localeCompare(y.frame));
  const n=events.length;for(let i=0;i<n;i++){if(signal.aborted)throw Error('İptal');const x=events[i];if(i%Math.max(1,Math.floor(n/100))===0){setMessage('Test başlatıldı · '+x.symbol+' · '+x.frame+' · İşlemler hesaplanıyor · %'+(80+Math.min(19,Math.floor(20*i/n))));await new Promise(r=>setTimeout(r,0));if(signal.aborted)throw Error('İptal');}s=apply(s,{...x,funding:fund[x.symbol],historical:true});px[key(x.symbol,x.frame)]=x.event.price;mark(s,px);}
  const m=mark(s,px),summary='Geçmiş test tamamlandı · %100 · '+s.ledger.length+' kapanan · Başlangıç '+p.cash.toFixed(2)+' USDT · Kasa '+s.cash.toFixed(2)+' USDT · Açık K/Z '+m.unrealized.toFixed(2)+' USDT · Toplam '+m.equity.toFixed(2)+' USDT · Net '+(m.equity-p.cash).toFixed(2)+' USDT (%'+((m.equity/p.cash-1)*100).toFixed(2)+') · Varsayımsal, maliyetler dahil.'+(proxyCount?' · '+proxyCount+' fonlama mark fiyatı gerçek mark mumu açılışından yaklaşık tamamlandı.':'');
- result={version:1,completedAt:Date.now(),strategyVersion:'202612280050',from,to,rows:history(s),message:summary};
+ result={version:1,completedAt:Date.now(),strategyVersion:'202612280050',from,to,symbols:syms,frames,rows:history(s),message:summary};
  const retained=saveBacktest(storage,result);root.__pcOtherBotBacktest?.(KEY,result.rows);setMessage(summary+(retained?'':' · Bu cihazda geçmiş test kalıcı kaydedilemedi; önceki kayıt korundu.'));
  }catch(e){setMessage(signal.aborted?'Geçmiş test durduruldu.':'Geçmiş test tamamlanamadı: '+e.message);if(!signal.aborted)throw e;}finally{testRunning=false;controller=null;view?.refresh();}}
 

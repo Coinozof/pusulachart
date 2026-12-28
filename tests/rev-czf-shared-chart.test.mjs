@@ -21,7 +21,8 @@ test('historical indicator-only projection shows add and trim candidates on the 
 });
 test('bot is authoritative: raw execution badges are suppressed even when no actual fill matches',()=>{
  assert.match(src,/if\(!\(pref\?\.attached&&pref\.visible\)&&!revIndicator\)continue/);
- assert.match(src,/if\(revIndicator&&!scoped\.length\)/);
+ assert.match(src,/canPreview=t=>t<recordedStart/);
+ assert.match(src,/Array\.isArray\(preview\)/);
  assert.match(html,/out\.shapes\.filter\(sh=>!revBotExecutionShape\(sh\)\)/);
  const chartCtx=vm.createContext({libraryDefaultById:new Map([['p_czf_liq_next',{code:source}]])});
  vm.runInContext(html.slice(html.indexOf('const REV_BOT_SIGNAL_INPUTS='),html.indexOf('function czfPineOptions(')),chartCtx);

@@ -18,7 +18,9 @@ with sync_playwright() as p:
   page.wait_for_function('window.headerAddFixture?.canEditWatchFavorites()')
   page.evaluate("""()=>{const f=headerAddFixture;f.state.favLists=[{id:'list-a',name:'A',pairs:['BTCUSDT']},{id:'list-b',name:'B',pairs:['ETHUSDT']}];f.state.watchActiveId='list-b';f.state.wlCols=['sym','price'];f.state.wlColumnOrder=['sym','price'];f.openSideTab('watch');f.renderWatchlist();}""")
   plus=page.locator('th[data-wcol=sym] [data-watch-header-add="list-b"]')
-  expect(plus).to_be_visible();assert plus.evaluate("e=>getComputedStyle(e).color")=='rgb(8, 156, 91)'
+  expect(plus).to_be_visible()
+  expect(plus).to_have_css('color','rgb(8, 156, 91)')
+  expect(plus.locator('path')).to_have_css('stroke','rgb(8, 156, 91)')
   assert plus.locator('svg').count()==1
   plus.click();expect(page.locator('#wlDD')).to_be_visible()
   expect(page.locator('#wlRefTarget')).to_have_value('list-b')

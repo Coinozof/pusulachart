@@ -12675,7 +12675,7 @@ const SYMS = [
   {s:'SI=F',n:'Gümüş · Vadeli tarihsel seri',c:'maden',src:'yf',id:'SI=F',d:3},
   {s:'CL=F',n:'WTI petrol · Vadeli tarihsel seri',c:'diger',src:'yf',id:'CL=F',d:2},
   {s:'BZ=F',n:'Brent petrol · Vadeli tarihsel seri',c:'diger',src:'yf',id:'BZ=F',d:2},
-  {s:'BTCUSD-BITSTAMP',id:'btcusd',n:'Bitcoin / USD · Bitstamp tarihsel',c:'kripto',src:'bitstamp',d:2},
+  {s:'BTCUSD-BITSTAMP',id:'btcusd',n:'Bitcoin / USD · Bitstamp tarihsel',c:'kripto',src:'bitstamp',aliases:['BITSTAMP','BITCOIN','BTC','BTCUSD','BTC/USD','BTC-USD','BITSTAMP:BTCUSD'],d:2},
   // CoinGecko USD piyasa değeri 28.12.2026 ilk 10 anlık sıralaması.
   // Bu USD referans serileri Binance spot/vadeli kontratlarından ayrıdır.
   ...[
@@ -14758,7 +14758,7 @@ function* drawChart() {
   const revEntry=pineList.find(({a})=>isOriginalRevBotStudy(libraryItem(a.id)));
   const revIndicator=revEntry?.out||null;
   const revCandidateVisible=(m)=>{
-    if(revEntry?.a.inputs?.['REV-CZF stop ve ara kâr işaretleri']===false)return false;
+    if(['tp','stop'].includes(m.kind)&&revEntry?.a.inputs?.['REV-CZF stop ve ara kâr işaretleri']===false)return false;
     const title='REV '+({add:'ekleme',tp:'ara kâr',entry:'giriş',exit:'çıkış',stop:'koruyucu stop'}[m.kind]||'giriş')+' '+(m.side===1?'LONG':'SHORT'),layer=revIndicator?.styles?.find(l=>l.title===title);
     return !layer||revEntry?.a.appearance?.series?.[layer.key]?.enabled!==false;
   };
@@ -20543,7 +20543,7 @@ function directSymbolResult(query,category) {
   if (market && matchesMarket(market,category)) return market;
   return category === 'tumu' ? resolveSym(query) : null;
 }
-function attachSymbolSearch(input,list,{onSelect,category=()=> 'tumu',exclude=()=>[],limit=12,active=()=>true,onAdd=null,isAdded=()=>false,addLabel=()=> 'Favorilere ekle',minQuery=0,allowDirect=true,canSelect=()=>true}={}) {
+function attachSymbolSearch(input,list,{onSelect,category=()=> 'tumu',exclude=()=>[],limit=12,active=()=>true,onAdd=null,isAdded=()=>false,addLabel=()=> 'Favorilere ekle',minQuery=0,allowDirect=true,canSelect=()=>true,preferHistorical=false}={}) {
   let query = '', results = [], selected = -1, binancePending = false, listedPending = false;
   let submitRequested = false, timer = 0, revision = 0;
   input.setAttribute('role','combobox');
@@ -20643,8 +20643,18 @@ function attachSymbolSearch(input,list,{onSelect,category=()=> 'tumu',exclude=()
       const others = options.binanceOnly ? [] : [...ordinary.values()]
         .filter(market=>!excluded.has(market.s)).sort((a,b)=>symbolMatchScore(a,current)-symbolMatchScore(b,current));
       const reserve = Math.min(others.length,Math.max(1,Math.floor(limit/4)));
-      results = rankedBinance.slice(0,limit-reserve).map(item=>item.market);
-      results.push(...others.slice(0,limit-results.length));
+      // In bot selection show the curated, test-only archive explicitly; it
+      // must not disappear below a large live exchange catalogue.
+      if(preferHistorical&&!options.binanceOnly){
+        const historical=others.filter(market=>market.historical===true).sort((a,b)=>
+          Number(b.src==='bitstamp')-Number(a.src==='bitstamp')||symbolMatchScore(a,current)-symbolMatchScore(b,current));
+        const live=rankedBinance.filter(item=>canSelect(item.market)).map(item=>item.market);
+        const remaining=[...live,...others.filter(market=>!historical.includes(market)),...rankedBinance.filter(item=>!canSelect(item.market)).map(item=>item.market)];
+        results=[...historical,...remaining].slice(0,limit);
+      }else{
+        results = rankedBinance.slice(0,limit-reserve).map(item=>item.market);
+        results.push(...others.slice(0,limit-results.length));
+      }
       selected = marked ? results.findIndex(market=>market.s===marked) : -1;
       input.removeAttribute('aria-activedescendant');
       const markup = results.map((market,index) => {
@@ -20725,7 +20735,7 @@ function attachSymbolSearch(input,list,{onSelect,category=()=> 'tumu',exclude=()
   return {render,clear,submit};
 }
 
-window.__pcAttachBotSymbolSearch=(input,list,onSelect,active)=>attachSymbolSearch(input,list,{category:()=> 'tumu',limit:20,minQuery:3,allowDirect:false,active,canSelect:m=>m.historical===true||m.src==='bnf'&&/^[A-Z0-9]{2,25}USDT\.P$/.test(m.s),onSelect});
+window.__pcAttachBotSymbolSearch=(input,list,onSelect,active)=>attachSymbolSearch(input,list,{category:()=> 'tumu',limit:20,minQuery:3,allowDirect:false,preferHistorical:true,active,canSelect:m=>m.historical===true||m.src==='bnf'&&/^[A-Z0-9]{2,25}USDT\.P$/.test(m.s),onSelect});
 
 const symq = $('#symq'), symPop = $('#symPop'), symSearchButton = $('#symSearchBtn');
 const topSymbolSearch = attachSymbolSearch(symq,$('#symResults'),{
@@ -29666,7 +29676,7 @@ function renderWatchlist(periodic=false) {
       const isS = sort && sort.col === c.id, arr = isS ? (sort.dir===-1?' ▼':' ▲') : '';
       if (c.id === 'sym') {
         const mayAdd=canReorder&&(!marketView||Boolean(marketView.groupKey));
-        const add=mayAdd?`<button type="button" class="wl-ib wl-header-add" style="color:#089c5b!important" data-watch-header-add="${esc(fl.id)}" aria-label="Bu listeye yeni parite ekle" title="${esc(fl.name)} · Yeni parite ekle" aria-controls="wlDD" aria-expanded="${watchHeaderAddOwner===fl.id&&wlDDKind==='add'}"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none"><path d="M8 2.5v11M2.5 8h11" style="stroke:#089c5b!important;stroke-width:3.5!important;stroke-linecap:round!important"/></svg></button>`:'';
+        const add=mayAdd?`<button type="button" class="wl-ib wl-header-add" style="color:#089c5b!important;transition:none!important;animation:none!important" data-watch-header-add="${esc(fl.id)}" aria-label="Bu listeye yeni parite ekle" title="${esc(fl.name)} · Yeni parite ekle" aria-controls="wlDD" aria-expanded="${watchHeaderAddOwner===fl.id&&wlDDKind==='add'}"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none"><path d="M8 2.5v11M2.5 8h11" style="stroke:#089c5b!important;stroke-width:3.5!important;stroke-linecap:round!important"/></svg></button>`:'';
         html += `<th class="sym-th" data-wsort="${fl.id}" data-wcol="${c.id}" data-wtip="${c.id}">${active?c.lbl:esc(fl.name)}${arr}${add}</th>`;
       }
       else html += `<th class="${c.id==='sig'?'':'tr'}" data-wsort="${fl.id}" data-wcol="${c.id}" data-wtip="${c.id}" style="${isS?'color:var(--accent)':''}">${c.lbl}${arr}</th>`;
@@ -56435,7 +56445,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="rejection-context.js?v=20261225quality1"></script>
 <script src="ict-model.js?v=202612271015"></script>
 <script src="ict-portfolio.js?v=market-close1"></script>
-<script src="research-journal.js?v=20261228-don-pilot"></script>
+<script src="research-journal.js?v=20261229-rev-margin"></script>
 <style>div[data-pc-unified-preview] > .pc-rule-tools{display:none!important}</style>
 <script src="bot-settings-policy.js?v=card4-save"></script>
 <script src="bot-settings-structure.js?v=card3"></script>
@@ -56467,9 +56477,9 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="market-pulse/financial-review.js?v=202612261210"></script>
 <script src="bot-setup-view.js?v=202612261359"></script>
 <script src="bot-card-rules.js?v=card4"></script>
-<script src="bot-chart-tools.js?v=20261228-don-retired"></script>
+<script src="bot-chart-tools.js?v=20261229-rev-amounts"></script>
 <script src="paper-market-close-data.js?v=market-close2"></script>
-<script type="module" src="rev-czf-bot-panel.mjs?v=20261228-rev-bot-authority"></script>
+<script type="module" src="rev-czf-bot-panel.mjs?v=20261229-rev-amounts"></script>
 <script src="don-czf-retired.js?v=1"></script>
 <script src="alfa-pa-v2/paper-session.js?v=market-close1" defer></script>
 <script src="alfa-pa-v2/research.js?v=20261225pa2" defer></script>

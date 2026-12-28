@@ -21,14 +21,23 @@ with sync_playwright() as p:
   overlay=page.evaluate("""()=>{const d=86400000,t=Date.UTC(2026,4,25),bars=Array.from({length:5},(_,i)=>({t:t+i*d,o:100,h:110,l:90,c:100,confirmed:true})),cv=document.createElement('canvas');cv.width=700;cv.height=500;const ctx=cv.getContext('2d'),labels=[];const f=ctx.fillText.bind(ctx);ctx.fillText=(s,...args)=>{labels.push(s);return f(s,...args)};
    const env={bars,curSym:{s:'BTCUSDT.P',src:'bnf'},curTf:{ms:d},i0:0,i1:4,pw:700,mainH:500,bw:20,xOf:i=>100+i*80,y:v=>250-v};
    const rev={plots:[],shapes:[],alertConds:[]};
-   window.__pcOtherBotBacktest('rev',[{sym:'BTCUSDT',tf:'1d',side:'LONG',entryAt:t+d,entry:100,initialQty:10,initialMargin:1000,qty:10,status:'open',fills:[{kind:'TP1',at:t+2*d,price:105,qty:7.5,net:30}],addFills:[{kind:'ADD',at:t+3*d,price:102,qty:7.5,amount:765}]}]);
+   window.__pcOtherBotBacktest('rev',[{sym:'BTCUSDT',tf:'1d',side:'LONG',entryAt:t+d,entry:100,initialQty:10,initialMargin:1000,qty:10,status:'open',fills:[{kind:'TP1',at:t+2*d,price:105,qty:7.5,net:30}],addFills:[{kind:'ADD',at:t+3*d,price:102,qty:7.5,amount:765,margin:765}]}]);
    const draw=on=>{labels.length=0;window.__pcPaintOtherBots(ctx,{...env,tradeSlots:new Map(),revIndicator:on?rev:null});return [...labels]};
    const indicator=draw(true);const show=document.querySelector('#revBotCard [data-chart-bot=rev]');show.click();const bot=draw(false),both=draw(true);
    const remove=document.querySelector('#chartBotOrb-rev button[aria-label="REV-CZF Bot grafik katmanını kaldır"]');remove.click();
    window.__pcOtherBotBacktest('rev',[]);return{indicator,bot,both};}""")
   for marks in overlay.values():
    assert marks.count('LONG')==1 and marks.count('L-EKLE')==1 and marks.count('TP1')==1,overlay
+   assert '(1.000$)' in marks and '(750$ tem.)' in marks and '(765$)' in marks,overlay
   assert overlay['indicator']==overlay['bot']==overlay['both'],overlay
+  # With no actual record, a clearly marked read-only engine preview can show size.
+  preview=page.evaluate("""()=>{const d=86400000,t=Date.UTC(2026,4,25),bars=Array.from({length:5},(_,i)=>({t:t+i*d,o:100,h:110,l:90,c:100,confirmed:true})),cv=document.createElement('canvas');cv.width=700;cv.height=500;const ctx=cv.getContext('2d'),labels=[];ctx.fillText=(s)=>labels.push(s);
+   const env={bars,curSym:{s:'BTCUSDT.P',src:'bnf'},curTf:{ms:d},i0:0,i1:4,pw:700,mainH:500,bw:20,xOf:i=>100+i*80,y:v=>250-v};const rev={plots:[],shapes:[],alertConds:[]};
+   const previous=window.__pcRevChartPreview;window.__pcRevChartPreview=()=>[{preview:true,sym:'BTCUSDT',tf:'1d',side:'SHORT',entryAt:t+d,entry:100,initialQty:10,initialMargin:1000,qty:10,status:'open',fills:[{kind:'TP1',at:t+2*d,price:95,qty:7.5,net:30}],addFills:[{kind:'ADD',at:t+3*d,price:98,qty:7.5,amount:735,margin:735}]}];
+   const draw=on=>{labels.length=0;window.__pcPaintOtherBots(ctx,{...env,tradeSlots:new Map(),revIndicator:on?rev:null});return [...labels]};
+   const indicator=draw(true);document.querySelector('#revBotCard [data-chart-bot=rev]').click();const bot=draw(false),both=draw(true);document.querySelector('#chartBotOrb-rev button[aria-label="REV-CZF Bot grafik katmanını kaldır"]').click();window.__pcRevChartPreview=previous;return{indicator,bot,both};}""")
+  assert preview['indicator']==preview['bot']==preview['both'],preview
+  for marks in preview.values():assert all(x in marks for x in ['SHORT','S-EKLE','TP1','(≈1.000$)','(≈750$ tem.)','(≈735$)']),preview
   assert card.locator('[data-field=cash]').input_value()=='1000'
   assert card.locator('[data-field=strategy] option').evaluate_all('els=>els.map(x=>x.value)')==['rev25','rev50','rev75']
   for strategy in ['rev25','rev50','rev75']:
@@ -43,6 +52,20 @@ with sync_playwright() as p:
   expect(card.get_by_role('button',name='BOTU BAŞLAT')).to_have_attribute('aria-disabled','false')
   assert page.evaluate('window.__pcRevBotChartPolicy().tp1')==75
   assert page.evaluate('window.__pcRevBotChartPolicy().saved')==True
+  # Bitcoin archive must be directly visible even on a broad BTC query.
+  for query in ['BTC','BITSTAMP','BTCUSD-BITSTAMP']:
+   card.locator('[data-field=scope]').select_option('__pair_search')
+   card.locator('[data-bot-pair-search]').fill(query)
+   archive=card.locator('.pc-bot-pair-results [data-symbol-option]').filter(has_text='BTCUSD-BITSTAMP')
+   expect(archive).to_be_visible()
+   expect(archive).to_be_enabled()
+   assert card.locator('.pc-bot-pair-results [data-symbol-option]').first.inner_text().startswith('BTCUSD-BITSTAMP')
+   if query=='BTCUSD-BITSTAMP':
+    archive.click()
+    expect(card.locator('[data-field=scope]')).to_have_value('history:BTCUSD-BITSTAMP')
+    expect(card.get_by_role('button',name='BOTU BAŞLAT')).to_be_disabled()
+    card.locator('[data-field=scope]').select_option('current')
+   else: card.locator('.pc-bot-pair-head button').click()
   # Historical index selection is separate from the saved USD-M bot scope.
   page.evaluate("""()=>{const d=86400000,t=Date.UTC(2026,0,1);window.__pcReadExperimentalBars=async(m,tf,before)=>{if(m.s!=='SPX'||tf!=='1d')throw Error('Tarihsel kaynak yanlış');return Array.from({length:140},(_,i)=>{const x=100+Math.sin(i/7)*10;return[t+i*d,x,x+1,x-1,x+.2,1000]}).filter(r=>r[0]<before)}}""")
   card.locator('[data-field=scope]').select_option('__pair_search')
