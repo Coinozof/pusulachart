@@ -29,7 +29,12 @@ with sync_playwright() as p:
   page=b.new_page(**p.devices['iPhone 13'],locale='tr-TR',service_workers='block')
   errors=[]
   page.on('pageerror',lambda e:errors.append(str(e)))
-  page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(url) else r.abort())
+  def offline_route(r):
+   if r.request.url.startswith(url):return r.continue_()
+   if '/api/v3/klines?' in r.request.url and 'binance.' in r.request.url:
+    return r.fulfill(status=503,headers={'access-control-allow-origin':'*','content-type':'application/json'},body='{"error":"test offline"}')
+   return r.abort()
+  page.route('**/*',offline_route)
   if engine=='chromium':page.route_web_socket('**/*',lambda ws:None)
   if old:page.add_init_script(seed)
   page.goto(url);page.wait_for_function("!!window.PusulaBotTime && !!document.querySelector('#alfaPa2Frame') && !!document.querySelector('#seniorMode')")

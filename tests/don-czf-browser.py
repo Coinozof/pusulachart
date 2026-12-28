@@ -8,7 +8,7 @@ with sync_playwright() as p:
   page=browser.new_page(viewport={'width':w,'height':900},is_mobile=w<768,has_touch=w<768,locale='tr-TR',service_workers='block')
   errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
   page.route('**/*',lambda r:r.continue_() if r.request.url.startswith((URL,'blob:')) else r.abort());page.route_web_socket('**/*',lambda ws:None)
-  page.add_init_script("""()=>{sessionStorage.setItem('pc-paper-runtime-v1:don-czf',JSON.stringify({version:1,value:{state:{cash:123,positions:{},ledger:[{id:'old-trade'}]}}}));sessionStorage.setItem('pc-paper-runtime-v1:don-czf:active','1');localStorage.setItem('pc-don-czf-backtest-v1','saved-test');sessionStorage.setItem('other-bot-fixture','untouched')}""")
+  page.add_init_script("""(()=>{sessionStorage.setItem('pc-paper-runtime-v1:don-czf',JSON.stringify({version:1,value:{state:{cash:123,positions:{},ledger:[{id:'old-trade'}]}}}));sessionStorage.setItem('pc-paper-runtime-v1:don-czf:active','1');localStorage.setItem('pc-don-czf-backtest-v1','saved-test');sessionStorage.setItem('other-bot-fixture','untouched')})()""")
   page.goto(URL+'?botCardV3=preview',wait_until='domcontentloaded')
   page.wait_for_function("document.querySelectorAll('#scBotRows .pc-premium-card').length===13",timeout=30000)
   page.wait_for_function("sessionStorage.getItem('pc-paper-runtime-v1:don-czf:active')===null",timeout=30000)
