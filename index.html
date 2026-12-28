@@ -12675,6 +12675,7 @@ const SYMS = [
   {s:'SI=F',n:'Gümüş · Vadeli tarihsel seri',c:'maden',src:'yf',id:'SI=F',d:3},
   {s:'CL=F',n:'WTI petrol · Vadeli tarihsel seri',c:'diger',src:'yf',id:'CL=F',d:2},
   {s:'BZ=F',n:'Brent petrol · Vadeli tarihsel seri',c:'diger',src:'yf',id:'BZ=F',d:2},
+  {s:'BTCUSD-BITSTAMP',id:'btcusd',n:'Bitcoin / USD · Bitstamp tarihsel',c:'kripto',src:'bitstamp',d:2},
   // CoinGecko USD piyasa değeri 28.12.2026 ilk 10 anlık sıralaması.
   // Bu USD referans serileri Binance spot/vadeli kontratlarından ayrıdır.
   ...[
@@ -12709,6 +12710,7 @@ const HISTORICAL_MARKETS = [
   ['Asya',['N225','HSI','SSEC','KOSPI','TWII','NIFTY50','SENSEX','STI']],
   ['Diğer Borsalar',['ASX200','TSX','IBOV']],
   ['Emtia',['XAUUSD','XAGUSD','XPTUSD','XPDUSD','GC=F','SI=F','CL=F','BZ=F']],
+  ['Bitcoin · Tarihsel arşiv',['BTCUSD-BITSTAMP']],
   ['Kripto · İlk 10',['BTC-USD','ETH-USD','USDT-USD','USDC-USD','BNB-USD','XRP-USD','SOL-USD','FIGRHELOC-USD','TRX-USD','HYPE32196-USD']]
 ];
 const historicalSymbols=new Set(HISTORICAL_MARKETS.flatMap(([,symbols])=>symbols));
@@ -20341,6 +20343,7 @@ const binanceMark = '<svg class="symbol-exchange" viewBox="0 0 24 24" role="img"
 
 function symbolMarketBadge(market) {
   if (isBinanceMarket(market)) return '<span class="symbol-venue-label">'+binanceMarketLabel(market.src)+'</span>'+binanceMark;
+  if (market.src === 'bitstamp') return '<span class="symbol-venue-label">Bitstamp · Tarihsel</span>';
   if (market.src === 'yf' && market.c === 'kripto') return '<span class="symbol-venue-label">Yahoo Finance</span>';
   const country = market.country || listingCountry(market.id) || ({bist:'TR',abd:'US',japonya:'JP',cin:'CN'})[market.c];
   const fx = market.fx || currencyPair(market.id);
@@ -20722,7 +20725,7 @@ function attachSymbolSearch(input,list,{onSelect,category=()=> 'tumu',exclude=()
   return {render,clear,submit};
 }
 
-window.__pcAttachBotSymbolSearch=(input,list,onSelect,active)=>attachSymbolSearch(input,list,{category:()=> 'tumu',limit:20,minQuery:3,allowDirect:false,active,canSelect:m=>m.src==='bnf'&&/^[A-Z0-9]{2,25}USDT\.P$/.test(m.s),onSelect});
+window.__pcAttachBotSymbolSearch=(input,list,onSelect,active)=>attachSymbolSearch(input,list,{category:()=> 'tumu',limit:20,minQuery:3,allowDirect:false,active,canSelect:m=>m.historical===true||m.src==='bnf'&&/^[A-Z0-9]{2,25}USDT\.P$/.test(m.s),onSelect});
 
 const symq = $('#symq'), symPop = $('#symPop'), symSearchButton = $('#symSearchBtn');
 const topSymbolSearch = attachSymbolSearch(symq,$('#symResults'),{
@@ -47766,6 +47769,44 @@ async function spotMarketBars(symbol,timeframe,limit,before,signal) {
   return {bars:rows,price:rows.at(-1)?.c,provenance:{symbol:id,interval,evidence:'declared'}};
 }
 
+
+async function bitstampDaily(before,signal){
+  const end=Math.floor(Math.min(before??Date.now(),Date.now())/864e5)*86400-1;
+  const start=Math.max(1313625600,end-999*86400);
+  if(end<start)return [];
+  const q=new URLSearchParams({step:'86400',limit:'1000',start:String(start),end:String(end),exclude_current_candle:'true'});
+  const data=await fetchJson('https://www.bitstamp.net/api/v2/ohlc/btcusd/?'+q,20000,signal);
+  if(data?.data?.pair!=='BTC/USD'||!Array.isArray(data.data.ohlc))throw Error('Bitstamp tarihsel mum kaynağı doğrulanmadı.');
+  return data.data.ohlc.map(row=>[+row.timestamp*1000,+row.open,+row.high,+row.low,+row.close,+row.volume]).filter(row=>row[0]<before&&row[0]+864e5<=Date.now());
+}
+async function bitstampMarketBars(symbol,timeframe,limit,before,signal){
+  if(!['1d','1wk','1mo'].includes(timeframe.yi))throw Error('Bitstamp arşivi günlük, haftalık ve aylık mumları destekler.');
+  const stop=before??Date.now(),target=timeframe.yi==='1d'?limit:timeframe.yi==='1wk'?limit*7:limit*31;
+  let cursor=stop,days=[];
+  for(let i=0;i<7&&days.length<target;i++){
+    const page=await bitstampDaily(cursor,signal);if(!page.length)break;
+    cursor=page[0][0];days=[...page,...days];if(cursor<=1313625600000)break;
+  }
+  let rows=sanitizeBars(days.map(([t,o,h,l,c,v])=>({t,o,h,l,c,v,closeTime:t+864e5,confirmed:true})));
+  if(timeframe.yi!=='1d')rows=calendarSpotBars(rows,timeframe.yi==='1wk'?'1w':'1M').filter(r=>r.confirmed);
+  return {bars:rows,price:rows.at(-1)?.c,provenance:{symbol:symbol.s,interval:timeframe.yi,evidence:'declared',endpoint:'Bitstamp BTC/USD'}};
+}
+window.__pcReadExperimentalBars=async(market,interval,before,signal)=>{
+  const m=BYS[market.s];if(!m||!m.historical||m.id!==market.id||m.src!==market.src)throw Error('Tarihsel parite doğrulanamadı.');
+  if(m.src==='yf'){
+    const data=await fetchJson(CFG.worker+'/chart-history?'+new URLSearchParams({symbol:m.id,interval,before:String(before)}),25000,signal);
+    if(data?.symbol!==m.id||data.interval!==interval||!Array.isArray(data.bars))throw Error('Tarihsel kaynak doğrulanamadı.');
+    return data.bars;
+  }
+  if(m.src==='bitstamp'&&interval==='1d')return bitstampDaily(before,signal);
+  if(m.src==='spot'&&interval==='1d'){
+    const frame=ALL_TFS.find(t=>t.k==='1G');
+    const data=await spotMarketBars(m,frame,500,before,signal);
+    return data.bars.filter(r=>r.confirmed).map(r=>[r.t,r.o,r.h,r.l,r.c,r.vKnown===false?null:r.v]);
+  }
+  throw Error('Bu kaynak için yalnız günlük tarihsel test desteklenir.');
+};
+
 const binanceAlphaAPI='https://www.binance.com/bapi/defi/v1/public/alpha-trade';
 async function alphaMarketBars(market,interval,limit,before,signal){
   const q=new URLSearchParams({symbol:market.id,interval,limit:String(Math.max(1,Math.min(500,limit)))});
@@ -47777,7 +47818,7 @@ async function alphaMarketBars(market,interval,limit,before,signal){
     closeTime:+row[6]+1,confirmed:+row[6]+1<=Date.now()})).filter(row=>!Number.isFinite(before)||row.t<before)),provenance:{symbol:market.id,interval,evidence:'declared'}};
 }
 async function loadMarketSeries(symbol,timeframe,limit,{before=null,feed='',background=false,signal,usdMBackup=false}={}) {
-  const feeds = feed ? [feed] : isBinanceMarket(symbol) || ['spot','bna'].includes(symbol.src) ? [symbol.src]
+  const feeds = feed ? [feed] : isBinanceMarket(symbol) || ['spot','bna','bitstamp'].includes(symbol.src) ? [symbol.src]
     : [CFG.worker && 'worker',symbol.fx && 'spot'].filter(Boolean);
   let intervalError;
   for (const source of feeds) {
@@ -47789,6 +47830,8 @@ async function loadMarketSeries(symbol,timeframe,limit,{before=null,feed='',back
         series = {bars:usdMBackup && symbol.src==='bnf'
           ? await binanceFuturesKlines(symbol,timeframe.bi,limit,end,start,signal,{usdMBackup:true})
           : await binanceMarketKlines(symbol,timeframe.bi,limit,end,start,background || before !== null,signal)};
+      } else if(source==='bitstamp'){
+        series=await bitstampMarketBars(symbol,timeframe,limit,before,signal);
       } else if(source==='bna'){
         series=await alphaMarketBars(symbol,timeframe.bi,limit,before,signal);
       } else if (source === 'spot') {
@@ -47988,6 +48031,7 @@ function startPoll() {
   const currentPoll = () => seq===loadSeq && epoch===marketPollEpoch && !replay.active;
   let running = false, lastSpotPoll = Date.now(), lastMetalQuotes = 0, lastFuturesQuotes = 0;
   async function refreshChart() {
+    if (symbol.src==='bitstamp') return; // Archived source; never repeatedly pull the full history.
     if (!currentPoll() || (activeMarketFeed==='bn' && conn.ws==='bağlı' && marketFeedOnline && !pendingSpotBar)) return;
     if (activeMarketFeed === 'spot' && Date.now()-lastSpotPoll < 15000) return;
     if (activeMarketFeed === 'spot' || symbol.src === 'spot') lastSpotPoll = Date.now();
@@ -48319,6 +48363,7 @@ function updateQuote() {
 function chartFeedName() {
   if (!activeMarketFeed) return '—';
   if(curSym.src==='bna')return 'Binance Alpha';
+  if(curSym.src==='bitstamp')return 'Bitstamp · Tarihsel OHLC';
   if (isBinanceMarket(curSym)) return 'Binance '+binanceMarketLabel(curSym.src);
   if (activeMarketFeed==='spot') return 'Biquote · Spot/CFD';
   let host = '';
@@ -48326,6 +48371,7 @@ function chartFeedName() {
   return host ? 'Worker · '+host : 'Piyasa veri Worker’ı';
 }
 function chartFeedStatus() {
+  if(curSym.src==='bitstamp' && !isLoading && !marketIntervalMismatch) return 'Tarihsel · son kapanmış mum';
   if (isLoading) return 'Veri yükleniyor…';
   if (replay.active) return 'Tekrar oynatma';
   if (state.paused) return 'Akış duraklatıldı';
@@ -56398,7 +56444,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="hybrid-bot/market-pulse-engine.js?v=card3"></script>
 <script src="bot-settings-market.js?v=card3"></script>
 <script src="bot-premium-summary.js?v=responsive-20261228"></script>
-<script src="bot-settings-view.js?v=20261228-don-retired"></script>
+<script src="bot-settings-view.js?v=20261229-ohlc"></script>
 <script src="bot-settings-events.js?v=card3"></script>
 <script src="bot-settings-adapters.js?v=market-close2-sync"></script>
 <script>window.__pcUnifiedSettingsEnabled=new URLSearchParams(location.search).get('botCardV3')==='preview'||(!['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).get('botCardV3')!=='legacy');</script>

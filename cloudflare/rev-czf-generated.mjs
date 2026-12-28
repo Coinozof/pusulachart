@@ -1299,9 +1299,9 @@ export function revCzfInputs(){
 // Exact approved closed-candle execution events for the independent paper bot.
 // This consumes the same compiled source as the chart and alerts, not a second
 // implementation of reversal/confirmation logic.
-export function revCzfEvents(candles,tf,symbol){
+export function revCzfEvents(candles,tf,symbol,{calendar=false}={}){
  const bars=candles.map(b=>({t:b.openTime,closeTime:b.closeTime,o:b.open,h:b.high,l:b.low,c:b.close,v:b.volume,confirmed:true}));
- for(let i=0;i<bars.length;i++){const b=bars[i];if(![b.t,b.closeTime,b.o,b.h,b.l,b.c,b.v].every(Number.isFinite)||!(b.closeTime>b.t&&b.l>0&&b.l<=Math.min(b.o,b.c)&&b.h>=Math.max(b.o,b.c)&&b.v>=0)||i&&bars[i-1].closeTime!==b.t)throw Error('REV-CZF mum verisi eksik veya geçersiz.');}
+ for(let i=0;i<bars.length;i++){const b=bars[i];if(![b.t,b.closeTime,b.o,b.h,b.l,b.c,b.v].every(Number.isFinite)||!(b.closeTime>b.t&&b.l>0&&b.l<=Math.min(b.o,b.c)&&b.h>=Math.max(b.o,b.c)&&b.v>=0)||i&&(calendar?bars[i-1].closeTime>b.t:bars[i-1].closeTime!==b.t))throw Error('REV-CZF mum verisi eksik veya geçersiz.');}
  const out=PusulaPine.run(REV_SOURCE,bars,{inputs:{'REV · sonraki tek mum renk teyidi':true,'İzleme kırılımında ara kâr %':75},tf,sym:symbol,compatV6:true,lastConfirmed:true});
  if(out.err)throw Error(out.err);
  const exits=out.plots.find(p=>p.title==='REV gerçek çıkış')?.v;
