@@ -5,16 +5,18 @@ import { SharedAlarms } from './shared-alarms.mjs';
 import { closedCandles } from './indicator-alarms.mjs';
 import { revCzfSignals,REV_VERSION } from './rev-czf-generated.mjs';
 import { LiquidationMaps } from './liquidation-map.mjs';
+import { WorldNews } from './world-news.mjs';
 
 const origin = 'https://coinozof.github.io';
 const prefix = '/api/alert-push/';
+const newsPath='/api/world-news';
 const liquidationMapPath = '/api/market/liquidation-map';
 const digest = value => createHash('sha256').update(value).digest();
 const ok = data => Response.json(data);
 const fail = (error, status) => Response.json({error}, {status});
 const store = env => env.ALARMS.get(env.ALARMS.idFromName('pusulachart'));
 const actions = ['config','sync','remove','channels','telegram-link','test','deliver',
-  'shared-list','shared-start','shared-invite','shared-join','shared-save','shared-leave'];
+  'news-preferences','shared-list','shared-start','shared-invite','shared-join','shared-save','shared-leave'];
 const discordHook = /^https:\/\/(?:discord|discordapp)\.com\/api\/webhooks\/\d{15,25}\/[A-Za-z0-9_-]{20,120}$/;
 const stamp = time => new Date(time).toLocaleTimeString('tr-TR',{timeZone:'Europe/Istanbul',hour:'2-digit',minute:'2-digit'});
 const post = (url, body) => fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),redirect:'manual',signal:AbortSignal.timeout(5000)});
@@ -72,13 +74,13 @@ async function readMarketPrices(symbols) {
 export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
-    const liquidationMap=path===liquidationMapPath;
-    if (!liquidationMap && !actions.some(action => path === prefix + action)) return fail('Bulunamadı.',404);
+    const liquidationMap=path===liquidationMapPath,news=path===newsPath;
+    if (!liquidationMap && !news && !actions.some(action => path === prefix + action)) return fail('Bulunamadı.',404);
     const client = request.headers.get('Origin');
     if (client !== origin && (client || request.method !== 'GET')) return fail('Geçersiz kaynak.',403);
     let response;
     if (request.method === 'OPTIONS') response = new Response(null,{status:204});
-    else if (request.method !== (liquidationMap || path === prefix+'config' ? 'GET' : 'POST')) response = fail('Geçersiz yöntem.',405);
+    else if (request.method !== (liquidationMap || news || path === prefix+'config' ? 'GET' : 'POST')) response = fail('Geçersiz yöntem.',405);
     else response = await store(env).fetch(request);
     const headers = new Headers(response.headers);
     headers.set('Access-Control-Allow-Origin',origin);
@@ -89,7 +91,8 @@ export default {
   },
   async scheduled(controller,env) {
     const time=Number.isSafeInteger(controller.scheduledTime)?controller.scheduledTime:Date.now();
-    const response = await store(env).fetch('https://internal/tick?time='+time,{method:'POST'});
+    const [response]=await Promise.all([store(env).fetch('https://internal/tick?time='+time,{method:'POST'}),
+      store(env).fetch('https://internal/news-tick?time='+time,{method:'POST'}).catch(e=>console.error('News tick',e.name))]);
     if (!response.ok) throw new Error('Alarm denetimi başarısız.');
   }
 };
@@ -116,10 +119,17 @@ export class AlarmStore {
     if (!saved) this.sql.exec("INSERT INTO settings VALUES ('vapid',?)",JSON.stringify(this.keys));
     this.shared = new SharedAlarms(ctx.storage);
     this.liquidationMaps = new LiquidationMaps(ctx.storage,env);
+    this.worldNews=new WorldNews(this.sql);
   }
   async fetch(req) {
     const url=new URL(req.url);
     const path=url.pathname;
+    if(path===newsPath)return ok(this.worldNews.snapshot());
+    if(path==='/news-tick'){
+      const time=Number(url.searchParams.get('time'))||Date.now();
+      this.newsRunning ||= (async()=>{await this.worldNews.refresh(time);await this.worldNews.deliver(time,(...args)=>this.send(...args));})().finally(()=>{this.newsRunning=null;});
+      await this.newsRunning;return ok({});
+    }
     if (path===liquidationMapPath) return this.liquidationMaps.get(url.searchParams.get('coin'));
     if (path === '/tick') {
       const time=Number(url.searchParams.get('time'))||Date.now();
@@ -160,6 +170,16 @@ export class AlarmStore {
     if (bearer && !token) return fail('Geçersiz cihaz anahtarı.',401);
     const id = digest(token || randomBytes(32)).toString('hex');
     const action = path.slice(prefix.length);
+    if(action==='news-preferences'){
+      const device=token&&[...this.sql.exec('SELECT sub FROM devices WHERE id=?',id)][0];
+      if(!device)return fail('Önce cihaz bildirimini bağla.',401);
+      try{
+        const rd=req.body?.getReader();if(!rd)return fail('Haber tercihi gerekli.',400);let size=0;const chunks=[];for(;;){const {value,done}=await rd.read();if(done)break;size+=value.length;if(size>1024){await rd.cancel();return fail('İstek çok büyük.',413)}chunks.push(value)}
+        const input=JSON.parse(Buffer.concat(chunks).toString());
+        if(input?.enabled&&!device.sub)return fail('Bu cihazın push bildirimi bağlı değil.',409);
+        return ok(this.worldNews.preferences(id,input?.read===true?null:input));
+      }catch{return fail('Haber tercihi geçersiz.',400);}
+    }
     if (action.startsWith('shared-')) {
       if (!token) return fail('Cihaz anahtarı gerekli.',401);
       return this.shared.route(action,id,req);
@@ -168,6 +188,7 @@ export class AlarmStore {
       if (!token) return fail('Cihaz anahtarı gerekli.',401);
       const detached = this.shared.storage.transactionSync(()=>{
         const alarms = this.shared.leave(id);
+        this.worldNews.remove(id);
         this.sql.exec('DELETE FROM devices WHERE id=?',id);
         this.sql.exec('DELETE FROM alarm_indicator_delivery WHERE device=?',id);
         this.sql.exec('DELETE FROM settings WHERE id=?','relay:'+id);
@@ -235,7 +256,7 @@ export class AlarmStore {
   send(kind, sub, ch, m) {
     if (kind === 'push') {
       const payload = {id:m.id,title:m.title,body:m.body,symbol:m.symbol,price:m.price,sound:m.sound,once:m.once,
-        eventId:m.eventId,eventTime:m.eventTime,t:m.t,mode:m.mode,tf:m.tf,shared:m.shared,tone:m.tone,duration:m.duration,pop:m.pop,group:m.group};
+        eventId:m.eventId,eventTime:m.eventTime,t:m.t,mode:m.mode,tf:m.tf,shared:m.shared,tone:m.tone,duration:m.duration,pop:m.pop,group:m.group,newsUrl:m.newsUrl};
       const details = webPush.generateRequestDetails(JSON.parse(sub),JSON.stringify(payload),{TTL:3600,urgency:'high',vapidDetails:{...this.keys,subject:'https://coinozof.github.io/pusulachart/'}});
       const headers = new Headers(details.headers);
       headers.delete('Content-Length');
