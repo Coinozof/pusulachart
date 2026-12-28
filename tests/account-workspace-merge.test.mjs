@@ -178,3 +178,22 @@ test('mobile full workspace network failure still reads authenticated cloud jour
  assert.deepEqual(JSON.parse(api.storage.getItem(key)).journal,[localRow]);assert.equal(api.active(),true);
  assert.ok(!calls.includes('workspaceSave'));assert.ok(events.includes('pusula-cloud-test-journal'));
 });
+
+test('quota-blocked desktop can explicitly upload missing local Test Et trades without replacing cloud settings or closed rows',async()=>{
+ const key='pusula_terminal_v5',account={id:'a'.repeat(32),handle:'fixture'},token='a'.repeat(64);
+ const same={id:'same',source:'ai_sim',sym:'BTCUSDT.P',side:'LONG',entry:100,entryAt:1000,qty:1,value:100,tf:'1d',botTag:'REV-CZF',status:'open'};
+ const closed={...same,status:'closed',pnl:5,t:2000,exit:105};
+ const remoteClosed={...closed,id:'preserved',pnl:7},localConflict={...remoteClosed,pnl:-10};
+ const missing={...closed,id:'missing',pnl:9};
+ const localRaw=JSON.stringify({journal:[closed,localConflict,missing],set:{tz:'UTC'}});
+ const remote={journal:[same,remoteClosed],set:{tz:'Europe/Istanbul'},draw:{BTC:[{id:'keep'}]}};
+ let head={revision:1,at:10,data:{[key]:JSON.stringify(remote)}},writes=0;
+ const local=new Map([[key,localRaw]]),win={localStorage:{getItem:k=>local.get(k)??null,setItem:(k,v)=>local.set(k,v),removeItem:k=>local.delete(k)},sessionStorage:{getItem:()=>null,setItem(){throw Object.assign(Error('quota'),{name:'QuotaExceededError'})},removeItem(){}},addEventListener(){},dispatchEvent(){}};
+ const ctx=createContext({window:win,location:{hostname:'localhost',href:'http://localhost/',replace(){throw Error('must not reload')}},navigator:{userAgent:'Windows Edge',onLine:true},document:{addEventListener(){},getElementById:()=>null,querySelectorAll:()=>[],hidden:false},TextEncoder,TextDecoder,AbortSignal,Event,URL,setInterval:()=>1,clearInterval(){},confirm:()=>true,fetch:async(_,opts)=>{const v=JSON.parse(opts.body);assert.equal(v.handle,'fixture');if(v.action==='workspaceSave'){assert.equal(v.revision,head.revision);writes++;head={revision:head.revision+1,at:20,data:v.data};}return {ok:true,json:async()=>head};}});
+ runInContext(source,ctx);const api=win.PusulaAccountWorkspace;api.setIdentity(account,{token},()=>{});await new Promise(r=>setTimeout(r,25));
+ assert.equal(api.active(),false);assert.equal(writes,0);assert.match(api.markup(),/Yerel Test Et kayıtlarını buluta ekle/);
+ api.control({dataset:{cloudSync:'import-test'}});await new Promise(r=>setTimeout(r,25));
+ assert.equal(writes,1);assert.equal(api.active(),false);assert.equal(local.get(key),localRaw);
+ assert.deepEqual(JSON.parse(head.data[key]),{...remote,journal:[closed,remoteClosed,missing]});
+ api.control({dataset:{cloudSync:'import-test'}});await new Promise(r=>setTimeout(r,25));assert.equal(writes,1);
+});
