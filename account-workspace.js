@@ -326,7 +326,7 @@ window.PusulaAccountWorkspace = (() => {
     const chart=JSON.parse(remote[chartKey]||'{}');
     const rows=journalOf(chart).slice();
     const positions=new Map(rows.map((row,index)=>[row?.id,index]));
-    const before=new Map(journalOf(JSON.parse(base[chartKey]||'{}')).filter(isTestRow).map(row=>[row.id,row]));
+    const before=new Map(journalOf(JSON.parse(base?.[chartKey]||'{}')).filter(isTestRow).map(row=>[row.id,row]));
     let count=0;
     const add=row=>{
       if (positions.has(row.id)) return;
@@ -334,7 +334,7 @@ window.PusulaAccountWorkspace = (() => {
       rows.push(row);
       count++;
     };
-    for (const row of journalOf(JSON.parse(data[chartKey]||'{}')).filter(isTestRow)) {
+    for (const row of journalOf(JSON.parse(data?.[chartKey]||'{}')).filter(isTestRow)) {
       if(researchOnly&&!window.PusulaBotJournalDisplay?.ownedMobile(row,native().getItem('pusula.research-paper.device.v1'),native().getItem('pusula.avwap3xg.mobile-owner.v1')))continue;
       const original=before.get(row.id);
       const index=positions.get(row.id);
@@ -348,7 +348,11 @@ window.PusulaAccountWorkspace = (() => {
     }
     if (importLocal) {
       const raw=clean({[chartKey]:native().getItem(chartKey)})[chartKey];
-      if (raw) for (const row of journalOf(JSON.parse(raw)).filter(isTestRow)) add(row);
+      if (raw) for (const row of journalOf(JSON.parse(raw)).filter(isTestRow)) {
+        const index=positions.get(row.id);
+        if(index===undefined)add(row);
+        else if(isSameTestClosure(null,row,rows[index])){rows[index]=row;count++;}
+      }
     }
     return count?{count,data:{...remote,[chartKey]:JSON.stringify({...chart,journal:rows})}}:null;
   }
@@ -543,7 +547,7 @@ window.PusulaAccountWorkspace = (() => {
     if (busy) {
       // A confirmed import must not disappear if an automatic read is in flight.
       // Do not enqueue another import during the import itself, or after sign-out.
-      if (mode==='import-test' && !importingTest && active() && !phone()) {
+      if (mode==='import-test' && !importingTest && !phone()) {
         queuedTestImport=identity;importNotice='Test Et aktarımı mevcut eşitlemeden sonra başlayacak…';render();
       }
       return;
@@ -568,6 +572,18 @@ window.PusulaAccountWorkspace = (() => {
       if (identity!==current) return;
       syncFailure='';retryAfter=0;
       revision=active()?revision:head.revision;
+      if (mode==='import-test' && !active()) {
+        if(phone())return;
+        if(!head.revision){importNotice='Bulutta mevcut çalışma alanı yok; kayıtlar korunuyor.';return;}
+        const remote=clean(head.data),patch=testOnlyPatch(remote,true);
+        const saved=patch?await request('workspaceSave',{revision:head.revision,data:patch.data}):head;
+        if(identity!==current)return;
+        acceptJournal(patch?.data||remote,saved.revision);
+        journalOnly=true;
+        importNotice=patch?patch.count+' Test Et kaydı buluta aktarıldı. Yerel kayıtlar korundu.':'Eklenecek yeni yerel Test Et kaydı bulunamadı.';
+        status='Bulut işlem günlüğü doğrulandı. Grafik çalışma alanı ayrı; yerel kayıtlar korundu.';
+        return;
+      }
       if (!active()) {
         if (head.revision) {
           const confirmed=clean(head.data);acceptJournal(confirmed,head.revision);
@@ -829,7 +845,7 @@ window.PusulaAccountWorkspace = (() => {
         <button class="btn line" type="button" data-cloud-sync="use-cloud" hidden>Buluttaki sürümü kullan</button>
         <button class="btn line" type="button" data-cloud-sync="use-device" hidden>Bu cihazdaki sürümü gönder</button>
       </div>
-      ${active() && !phone()?'<div class="prof-actions"><button class="btn line" type="button" data-cloud-sync="import-test">Yerel Test Et kayıtlarını buluta ekle</button></div><p role="status" class="account-note" id="accountTestImportStatus"></p>':''}
+      ${identity && !phone()?'<div class="prof-actions"><button class="btn line" type="button" data-cloud-sync="import-test">Yerel Test Et kayıtlarını buluta ekle</button></div><p role="status" class="account-note" id="accountTestImportStatus"></p>':''}
       <div class="prof-actions" id="accountWorkspaceHistory"></div>
       <p role="status" class="account-note" id="accountWorkspaceHistoryError"></p>
     </div>`+(identity?.exitPilot?pilotMarkup():'');
@@ -857,7 +873,7 @@ window.PusulaAccountWorkspace = (() => {
   function control(button) {
     const {cloudSync:mode,version}=button.dataset;
     const warning={
-      'import-test':'Bu tarayıcıda eskiden kalan Test Et kayıtları açık bulut hesabına eklenecek. Var olan kayıtların üzerine yazılmaz ve yerel kopya silinmez. Devam edilsin mi?',
+      'import-test':'Bu tarayıcıda eskiden kalan Test Et kayıtları açık bulut hesabına eklenecek. Bulutta kapanmış işlemler değiştirilmez; aynı pozisyonun doğrulanmış kapanışı eklenebilir. Yerel kopya silinmez. Devam edilsin mi?',
       seed:'Bu tarayıcıdaki çalışma alanı kopyalanacak. Eski kayıtlar silinmeyecek. Devam edilsin mi?',
       'use-cloud':'Bu sekmedeki eşitlenmemiş değişiklikler bırakılıp buluttaki sürüm mü açılsın?',
       'use-device':'Bu sekmedeki sürüm buluta gönderilsin mi? Önceki bulut sürümü geçmişte kalır.',
