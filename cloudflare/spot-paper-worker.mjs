@@ -89,7 +89,7 @@ export class SpotPaperStore{
   }catch(e){return response({error:String(e.message).slice(0,200)},400)}
  }
  async alarm(){
-  const old=await this.read();if(!old||old.state!=='running')return;
+  const old=await this.read();if(!old||old.market!==MARKET||old.state!=='running')return;
   const now=Date.now();
   await this.ctx.storage.setAlarm(now+wait);
   let next;
