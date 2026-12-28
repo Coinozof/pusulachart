@@ -24,6 +24,8 @@ with sync_playwright() as p:
   expect(card.locator('.pc-unified-status')).to_contain_text('Geçmiş test tamamlandı · %100 · KISMİ VERİ KAPSAMI',timeout=60000)
   result=page.evaluate("JSON.parse(window.PusulaPaperRuntime.create('don-czf').dataStorage.getItem('pc-don-czf-backtest-v1'))")
   assert result['rows']==[],result
+  assert result['strategyVersion']=='don-v2-2of9-rev202612280050',result
+  assert 'En az 2 veri mevcut' in result['message'],result
   assert not page.evaluate("window.PusulaPaperRuntime.create('rev-czf').dataStorage.getItem('pc-rev-czf-backtest-v1')")
   card.get_by_role('button',name='BOTU BAŞLAT').click();expect(card.get_by_role('button',name='BOTU DURDUR')).to_be_enabled(timeout=30000)
   assert page.evaluate("!!window.PusulaPaperRuntime.create('don-czf').load()")

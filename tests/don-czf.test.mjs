@@ -1,5 +1,5 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';
-import {evaluateDon,consensus,combineRev,rollingDon,METHODS} from '../don-czf-engine.mjs';
+import {evaluateDon,consensus,combineRev,rollingDon,METHODS,MIN_VOTES} from '../don-czf-engine.mjs';
 import {DonDepth} from '../don-czf-depth.mjs';
 import {decodeKlines,tradeTape} from '../don-czf-data.mjs';
 import {create,apply,history} from '../rev-czf-bot-engine.mjs';
@@ -17,8 +17,31 @@ const fixtures=()=>{
 test('nine stable unique methods; no data means no vote',()=>{const d=evaluateDon({bars:bars().map(b=>({...b,takerBuy:undefined,quoteVolume:undefined}))});assert.deepEqual(d.votes.map(x=>x.id),METHODS);assert.equal(d.available,0);assert.equal(d.direction,0);assert.equal(evaluateDon({bars:[]}).votes.length,9);});
 test('market observations can independently vote or remain neutral; no future rows allowed',()=>{const x=fixtures(),r=evaluateDon(x);console.log('votes',r.votes.map(v=>[v.id,v.available,v.side]));for(const m of ['absorption','refill','spotDivergence','funding','footprint','avwap','exhaustion'])assert.equal(r.votes.find(v=>v.id===m).side,1,m);assert.equal(r.votes.find(v=>v.id==='profile').side,1);assert.equal(r.votes.find(v=>v.id==='unwind').side,1);assert.equal(r.votes.find(v=>v.id==='avwap').available,true);assert.equal(r.votes.find(v=>v.id==='exhaustion').available,true);assert.equal(r.direction,1);
  const y=evaluateDon({...x,funding:[...x.funding,{at:r.at+1,rate:1}],oi:[...x.oi,{at:r.at+H,contracts:1}]});assert.deepEqual(y,r);});
-test('all nine count exactly once and at same zone and direction; stale/future rejected',()=>{const now=t0+4*H,vs=METHODS.map((id,i)=>({id,available:true,side:i<5?1:-1,zone:100+i*.1,at:now}));assert.equal(consensus(vs,now,2,H).direction,1);assert.equal(consensus(vs.map((v,i)=>i===4?{...v,zone:125}:v),now,2,H).direction,0);assert.equal(consensus(vs.map((v,i)=>i===4?{...v,at:now+1}:v),now,2,H).direction,0);assert.equal(consensus([...vs.slice(0,4),vs[0],vs[0]],now,2,H).direction,0);assert.equal(consensus(vs.map(v=>({...v,side:-v.side})),now,2,H).direction,-1);});
-test('three closed bars of evidence; missing current method cannot vote; new opposite replaces prior',()=>{const at=t0+5*H,previous=[consensus(METHODS.slice(0,5).map(id=>({id,available:true,side:1,zone:100,at:at-H})),at-H,2,H)];const current={at,votes:METHODS.map(id=>({id,available:true,side:0,at}))};assert.equal(rollingDon(current,previous,2,H).direction,1);const missing={...current,votes:current.votes.map((x,i)=>i===4?{...x,available:false}:x)};assert.equal(rollingDon(missing,previous,2,H).direction,0);assert.equal(rollingDon({...current,at:at+3*H},previous,2,H).direction,0);});
+test('exactly two unique same-direction clustered votes suffice; conflicts, stale, missing, duplicates and disjoint zones fail',()=>{
+ const now=t0+4*H,v=(i,side=1,zone=100,at=now,available=true)=>({id:METHODS[i],available,side,zone,at});
+ assert.equal(MIN_VOTES,2);
+ assert.equal(consensus([v(0)],now,2,H).direction,0);
+ assert.equal(consensus([v(0),v(1,1,100.5)],now,2,H).direction,1);
+ assert.equal(consensus([v(0,-1),v(1,-1,100.5)],now,2,H).direction,-1);
+ assert.equal(consensus([v(0),v(0)],now,2,H).direction,0);
+ assert.equal(consensus([v(0),v(1,1,125)],now,2,H).direction,0);
+ assert.equal(consensus([v(0),v(1,1,100,now+1)],now,2,H).direction,0);
+ assert.equal(consensus([v(0),v(1,1,100,now-H)],now,2,H).direction,0);
+ assert.equal(consensus([v(0),v(1,1,100,now,false)],now,2,H).direction,0);
+ assert.equal(consensus([v(0),v(1),v(2,-1)],now,2,H).direction,1);
+ assert.equal(consensus([v(0),v(1),v(2,-1),v(3,-1)],now,2,H).direction,0);
+ const all=METHODS.map((id,i)=>v(i));assert.equal(consensus(all,now,2,H).long,9);assert.equal(consensus(all,now,2,H).required,2);
+});
+test('three closed bars of evidence; missing current method cannot vote; new opposite replaces prior',()=>{
+ const at=t0+5*H,previous=[consensus(METHODS.slice(0,2).map(id=>({id,available:true,side:1,zone:100,at:at-H})),at-H,2,H)];
+ const current={at,votes:METHODS.map(id=>({id,available:true,side:0,at}))};
+ assert.equal(rollingDon(current,previous,2,H).direction,1);
+ const missing={...current,votes:current.votes.map((x,i)=>i===1?{...x,available:false}:x)};
+ assert.equal(rollingDon(missing,previous,2,H).direction,0);
+ assert.equal(rollingDon({...current,at:at+3*H},previous,2,H).direction,0);
+ const reverse={...current,votes:current.votes.map((x,i)=>i===0?{...x,side:-1,zone:100}:x)};
+ assert.equal(rollingDon(reverse,previous,2,H).direction,0);
+});
 test('REV exit preserved and confirmation gates new entries without altering original event',()=>{const e={at:t0,entry:-1,exit:1,tp:1,price:100,low:90,high:110,reentry:null};const d={at:t0,direction:1};assert.deepEqual(combineRev(e,d,'confirm'),{...e,entry:0,donEvidence:d});assert.equal(combineRev(e,{at:t0,direction:-1}).entry,-1);assert.equal(combineRev(e,{at:t0+H,direction:-1}).entry,0);assert.equal(e.entry,-1);const p={cash:100,available:100,leverage:1,amount:100,allocation:'percent',strategy:'rev75'},base=create(p),don=create(p);const x={symbol:'BTCUSDT',frame:'1h',event:{...e,exit:0,entry:1},historical:true};const a=apply(base,x),b=apply(don,{...x,event:combineRev(x.event,{at:t0,direction:0})});assert.equal(history(a).length,1);assert.equal(history(b).length,0);});
 test('defter detects gaps and trade coverage; records actual bid additions and executions',()=>{const b=new DonDepth(),a=t0;assert(b.snapshot({lastUpdateId:1,bids:[[99,10]],asks:[[101,10]]},a));assert(b.update({U:1,u:2,pu:1,E:a+1,b:[[99,0]],a:[]}));assert(b.trade({a:10,T:a+1,p:99,q:10,m:true}));assert(b.update({U:3,u:3,pu:2,E:a+2,b:[[99,15]],a:[]}));assert(b.trade({a:11,T:a+3,p:99,q:3,m:true}));assert(b.update({U:4,u:4,pu:3,E:a+10,b:[],a:[]}));assert(b.trade({a:12,T:a+11,p:100,q:1,m:false}));const d=b.depth(a+1,a+10);assert(d.complete);assert.equal(d.rows.reduce((n,x)=>n+x.bidAdded,0),15);assert.equal(d.rows.reduce((n,x)=>n+x.bidExecuted,0),13);assert.equal(b.depth(a,a+10),null);assert.equal(b.update({U:5,u:5,pu:2,E:a+12,b:[],a:[]}),false);assert.equal(b.depth(a+1,a+10),null);});
 test('trade tape verifies consecutive ids and end boundary; no false completed tape',async()=>{const r=(id,t)=>({a:id,T:t,p:'100',q:'1',m:false});const data=[[r(1,t0),r(2,t0+1)],[r(3,t0+H)]];const tape=await tradeTape(async()=>data.shift(),'BTCUSDT',t0,t0+H,null);assert(tape.complete);assert.equal(tape.rows.length,2);assert.equal(await tradeTape(async()=>[r(1,t0),r(3,t0+H)],'BTCUSDT',t0,t0+H,null),null);assert.equal(await tradeTape(async()=>[r(1,t0)],'BTCUSDT',t0,t0+H,null,1),null);});
