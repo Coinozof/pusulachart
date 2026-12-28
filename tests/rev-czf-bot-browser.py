@@ -17,6 +17,18 @@ with sync_playwright() as p:
   panel=page.locator('#revBotCard');expect(panel.locator('[data-summary-action=market-close]')).to_have_count(1)
   assert panel.locator('[data-summary-action=market-close]').evaluate("e=>e.nextElementSibling.dataset.summaryAction==='pairs'")
   page.wait_for_function("!!document.querySelector('#chartBotOrb-rev')")
+  # A user can see the same actual fill in the indicator view, the bot view, and combined view.
+  overlay=page.evaluate("""()=>{const d=86400000,t=Date.UTC(2026,4,25),bars=Array.from({length:5},(_,i)=>({t:t+i*d,o:100,h:110,l:90,c:100,confirmed:true})),cv=document.createElement('canvas');cv.width=700;cv.height=500;const ctx=cv.getContext('2d'),labels=[];const f=ctx.fillText.bind(ctx);ctx.fillText=(s,...args)=>{labels.push(s);return f(s,...args)};
+   const env={bars,curSym:{s:'BTCUSDT.P',src:'bnf'},curTf:{ms:d},i0:0,i1:4,pw:700,mainH:500,bw:20,xOf:i=>100+i*80,y:v=>250-v};
+   const rev={plots:[],shapes:[],alertConds:[]};
+   window.__pcOtherBotBacktest('rev',[{sym:'BTCUSDT',tf:'1d',side:'LONG',entryAt:t+d,entry:100,initialQty:10,initialMargin:1000,qty:10,status:'open',fills:[{kind:'TP1',at:t+2*d,price:105,qty:7.5,net:30}],addFills:[{kind:'ADD',at:t+3*d,price:102,qty:7.5,amount:765}]}]);
+   const draw=on=>{labels.length=0;window.__pcPaintOtherBots(ctx,{...env,tradeSlots:new Map(),revIndicator:on?rev:null});return [...labels]};
+   const indicator=draw(true);const show=document.querySelector('#revBotCard [data-chart-bot=rev]');show.click();const bot=draw(false),both=draw(true);
+   const remove=document.querySelector('#chartBotOrb-rev button[aria-label="REV-CZF Bot grafik katmanını kaldır"]');remove.click();
+   window.__pcOtherBotBacktest('rev',[]);return{indicator,bot,both};}""")
+  for marks in overlay.values():
+   assert marks.count('LONG')==1 and marks.count('L-EKLE')==1 and marks.count('TP1')==1,overlay
+  assert overlay['indicator']==overlay['bot']==overlay['both'],overlay
   assert card.locator('[data-field=cash]').input_value()=='1000'
   assert card.locator('[data-field=strategy] option').evaluate_all('els=>els.map(x=>x.value)')==['rev25','rev50','rev75']
   for strategy in ['rev25','rev50','rev75']:
@@ -29,6 +41,8 @@ with sync_playwright() as p:
   card.locator('[data-field=amount]').fill('100')
   card.get_by_role('button',name='KAYDET',exact=True).click()
   expect(card.get_by_role('button',name='BOTU BAŞLAT')).to_have_attribute('aria-disabled','false')
+  assert page.evaluate('window.__pcRevBotChartPolicy().tp1')==75
+  assert page.evaluate('window.__pcRevBotChartPolicy().saved')==True
   card.locator('[data-field=from]').fill('2026-05-01');card.locator('[data-field=to]').fill('2026-05-31');card.locator('[data-field=test]').click()
   expect(card.locator('.pc-unified-status')).to_contain_text('Test başlatıldı')
   expect(card.locator('.pc-unified-status')).to_contain_text('BTCUSDT')

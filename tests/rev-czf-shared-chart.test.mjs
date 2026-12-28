@@ -1,0 +1,35 @@
+import fs from 'node:fs';import vm from 'node:vm';import test from 'node:test';import assert from 'node:assert/strict';
+const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const src=fs.readFileSync(new URL('../bot-chart-tools.js',import.meta.url),'utf8');
+const ctx=vm.createContext({performance,setTimeout,window:{},Date});
+vm.runInContext(html.match(/<script id="pineEngineSource">([\s\S]*?)<\/script>/)[1],ctx);
+const source=ctx.PINE_CATALOG.find(x=>x.id==='p_czf_liq_next').code;
+vm.runInContext(src.slice(src.indexOf('function revProjected('),src.indexOf('const revProjectionCache')),ctx);
+const bars=JSON.parse(fs.readFileSync(new URL('./rev-czf-btc-usdm-daily-2022-2026.json',import.meta.url))).map(([t,o,h,l,c,v])=>({t,o,h,l,c,v,confirmed:true}));
+const out=ctx.PusulaPine.run(source,bars,{tf:'D',sym:'BTCUSDT.P',compatV6:true,lastConfirmed:true,inputs:{'REV · sonraki tek mum renk teyidi':true,'İzleme kırılımında ara kâr %':75}});
+test('historical indicator-only projection shows add and trim candidates on the expected closed candles',()=>{
+ assert.ok(!out.err,out.err);
+ const marks=ctx.revProjected(out,bars,86400000);
+ const period=marks.filter(m=>bars[m.i].t>=Date.UTC(2026,9,1)&&bars[m.i].t<Date.UTC(2026,11,10));
+ const list=period.map(m=>[new Date(bars[m.i].t).toISOString().slice(0,10),m.side,m.kind]);
+ console.log('October–December candidate marks',JSON.stringify(list));
+ for(const date of ['2026-10-15','2026-10-24','2026-10-29','2026-11-05'])assert.ok(list.some(x=>x[0]===date&&x[1]===-1&&x[2]==='add'),date);
+ for(const date of ['2026-10-21','2026-10-28','2026-11-04','2026-12-07'])assert.ok(list.some(x=>x[0]===date&&x[1]===-1&&x[2]==='tp'),date);
+ assert.ok(!list.some(x=>x[0]==='2026-11-28'&&x[2]==='tp'));
+ assert.ok(marks.every(x=>!('amount' in x)&&!('price' in x)));
+ const last=bars.map((b,i)=>i===bars.length-1?{...b,confirmed:false}:b);assert.ok(ctx.revProjected(out,last,86400000).every(m=>m.i<last.length-1));
+});
+test('bot is authoritative: raw execution badges are suppressed even when no actual fill matches',()=>{
+ assert.match(src,/if\(!\(pref\?\.attached&&pref\.visible\)&&!revIndicator\)continue/);
+ assert.match(src,/if\(revIndicator&&!scoped\.length\)/);
+ assert.match(html,/out\.shapes\.filter\(sh=>!revBotExecutionShape\(sh\)\)/);
+ const chartCtx=vm.createContext({libraryDefaultById:new Map([['p_czf_liq_next',{code:source}]])});
+ vm.runInContext(html.slice(html.indexOf('const REV_BOT_SIGNAL_INPUTS='),html.indexOf('function czfPineOptions(')),chartCtx);
+ for(const title of ['REV giriş LONG','REV giriş SHORT','REV çıkış LONG','REV ara kâr SHORT','REV koruyucu stop LONG','REV ekleme SHORT','Long etiketi','Short etiketi'])assert.equal(chartCtx.revBotExecutionShape({title}),true,title);
+ for(const title of ['REV NU LONG','REV GU SHORT','RBB HH','RBB LL'])assert.equal(chartCtx.revBotExecutionShape({title}),false,title);
+ const original={id:'p_czf_liq_next',code:source},wrong={'RBB pivot sağ/sol mum':9,'REV · sonraki tek mum renk teyidi':false,'İzleme kırılımında ara kâr %':25,'RBB bölgelerini göster':false};
+ const effective=chartCtx.revBotChartInputs(original,wrong);
+ assert.equal(effective['RBB pivot sağ/sol mum'],5);assert.equal(effective['REV · sonraki tek mum renk teyidi'],true);assert.equal(effective['İzleme kırılımında ara kâr %'],75);assert.equal(effective['RBB bölgelerini göster'],false);
+ assert.equal(wrong['RBB pivot sağ/sol mum'],9,'user saved indicator settings not overwritten');assert.equal(chartCtx.revBotChartInputs({...original,code:'custom'},wrong),wrong);
+ assert.match(html,/isOriginalRevBotStudy\(item\)&&Object.hasOwn\(REV_BOT_SIGNAL_INPUTS,field.key\)\?\{locked:true/);assert.match(html,/if\(field.locked\)return field.def/);
+});
