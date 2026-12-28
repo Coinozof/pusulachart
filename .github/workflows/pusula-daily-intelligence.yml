@@ -1,0 +1,42 @@
+name: PusulaChart günlük piyasa istihbaratı
+on:
+  schedule:
+    # 00:30 UTC = 03:30 Türkiye; the Binance UTC daily candle closed at 00:00.
+    - cron: '30 0 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: pusula-daily-intelligence
+  cancel-in-progress: false
+jobs:
+  daily:
+    if: github.repository == 'Coinozof/pusulachart' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      # Separate data-only publication branch: never commits to main, never
+      # redeploys the chart, changes user records or starts/halts bots.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: research/daily-intelligence-data
+          path: published-data
+      - name: Verify research calculators
+        run: |
+          python -m unittest discover -s daily-pair-research -p 'test_*.py'
+          python -m unittest discover -s intelligence -p 'test_*.py'
+      - name: Collect once and score closed daily candles only
+        run: |
+          python intelligence/run_daily.py --previous published-data/intelligence/snapshot.json --output published-data/intelligence/snapshot.json --limit 3000 --interval 3
+      - name: Publish only public research snapshot
+        working-directory: published-data
+        run: |
+          git diff --quiet -- intelligence/snapshot.json && exit 0
+          git config user.name 'pusulachart-daily-research[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- intelligence/snapshot.json
+          git commit -m "Günlük kapalı mum araştırması $(date -u +%F)"
+          git push origin HEAD:refs/heads/research/daily-intelligence-data

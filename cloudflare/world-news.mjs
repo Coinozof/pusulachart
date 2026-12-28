@@ -35,6 +35,9 @@ async function boundedText(r){
  return Buffer.concat(chunks).toString('utf8');
 }
 const regions=[...new Set(NEWS_SOURCES.map(x=>x.region))];
+// One scheduled collection slot per day, 03:30 Europe/Istanbul (00:30 UTC).
+const DAY=86400000,SLOT=30*60000;
+export const dailyNewsSlot=now=>Math.floor((now-SLOT)/DAY);
 export function normalizeNewsPrefs(x){if(!x||typeof x.enabled!=='boolean'||!Array.isArray(x.regions)||x.regions.some(r=>!regions.includes(r)))throw Error('Geçersiz haber tercihi');return {enabled:x.enabled,regions:[...new Set(x.regions)]};}
 export class WorldNews{
  constructor(sql){this.sql=sql;this.sql.exec('CREATE TABLE IF NOT EXISTS world_news_pref (device TEXT PRIMARY KEY, prefs TEXT)');this.sql.exec('CREATE TABLE IF NOT EXISTS world_news_state (id TEXT PRIMARY KEY, data TEXT)');this.sql.exec('CREATE TABLE IF NOT EXISTS world_news_queue (id TEXT PRIMARY KEY, device TEXT, data TEXT, created INTEGER)')}
@@ -43,9 +46,10 @@ export class WorldNews{
  write(id,value){this.sql.exec('INSERT OR REPLACE INTO world_news_state VALUES (?,?)',id,JSON.stringify(value))}
  preferences(device,input){if(input){const pref=normalizeNewsPrefs(input);this.sql.exec('INSERT OR REPLACE INTO world_news_pref VALUES (?,?)',device,JSON.stringify(pref));if(!pref.enabled)this.sql.exec('DELETE FROM world_news_queue WHERE device=?',device);return pref;}return JSON.parse(this.one('SELECT prefs FROM world_news_pref WHERE device=?',device)?.prefs||'{"enabled":false,"regions":[]}')}
  remove(device){this.sql.exec('DELETE FROM world_news_pref WHERE device=?',device);this.sql.exec('DELETE FROM world_news_queue WHERE device=?',device)}
- snapshot(){const states=NEWS_SOURCES.map(s=>({s,state:this.read(s.id)||{}}));return {version:1,checkedAt:this.read('checked')||null,intervalSeconds:180,articles:states.flatMap(({state})=>state.articles||[]).sort((a,b)=>b.at-a.at).slice(0,120),sources:states.map(({s,state})=>({id:s.id,name:s.name,region:s.region,url:s.url,status:state.status||'WAITING',checkedAt:state.checkedAt||null,receivedAt:state.receivedAt||null,error:state.error||null})),regions};}
+ snapshot(){const states=NEWS_SOURCES.map(s=>({s,state:this.read(s.id)||{}}));return {version:1,checkedAt:this.read('checked')||null,intervalSeconds:86400,articles:states.flatMap(({state})=>state.articles||[]).sort((a,b)=>b.at-a.at).slice(0,120),sources:states.map(({s,state})=>({id:s.id,name:s.name,region:s.region,url:s.url,status:state.status||'WAITING',checkedAt:state.checkedAt||null,receivedAt:state.receivedAt||null,error:state.error||null})),regions};}
  async refresh(now,fetcher=fetch){
-  if(now-(this.read('checked')||0)<180000)return;
+  const checked=this.read('checked');
+  if(checked&&dailyNewsSlot(now)<=dailyNewsSlot(checked))return;
   this.write('checked',now);
   const devices=[...this.sql.exec('SELECT p.device,p.prefs FROM world_news_pref p JOIN devices d ON d.id=p.device WHERE d.sub IS NOT NULL AND d.sub<>\'\'')].map(d=>({...d,prefs:JSON.parse(d.prefs)})).filter(d=>d.prefs.enabled);
   await Promise.all(NEWS_SOURCES.map(async s=>{

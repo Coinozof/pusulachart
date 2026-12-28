@@ -9,7 +9,8 @@ with sync_playwright() as p:
    page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
    page.route_web_socket('**/*',lambda ws:None)
    now=int(time.time()*1000)
-   page.route('**/api/world-news',lambda r:r.fulfill(json={'version':1,'checkedAt':now,'intervalSeconds':180,'regions':['USA','EUR','JPN','GBR','GLOBAL'],'sources':[{'id':'fed','name':'Federal Reserve','region':'USA','url':'https://www.federalreserve.gov/feeds/press_all.xml','status':'RECEIVED','receivedAt':now}],'articles':[{'id':'news1','title':'FOMC statement fixture','source':'Federal Reserve','url':'https://www.federalreserve.gov/fixture','at':now,'timeKind':'published','important':True,'region':'USA','kind':'official'}]}))
+   news_reads=[]
+   page.route('**/api/world-news',lambda r:(news_reads.append(r.request.url),r.fulfill(json={'version':1,'checkedAt':now,'intervalSeconds':86400,'regions':['USA','EUR','JPN','GBR','GLOBAL'],'sources':[{'id':'fed','name':'Federal Reserve','region':'USA','url':'https://www.federalreserve.gov/feeds/press_all.xml','status':'RECEIVED','receivedAt':now}],'articles':[{'id':'news1','title':'FOMC statement fixture','source':'Federal Reserve','url':'https://www.federalreserve.gov/fixture','at':now,'timeKind':'published','important':True,'region':'USA','kind':'official'}]})))
    errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
    page.goto(URL,wait_until='load')
    ai=page.locator('#pcTradingAgentsBtn');world=page.locator('#pcWorldMonitorBtn')
@@ -35,12 +36,13 @@ with sync_playwright() as p:
    w.get_by_role('combobox',name='Haber bölgesi').select_option('JPN')
    assert w.get_by_text('Bu kaynakta haber bulunamadı.').count()==1
    w.get_by_role('combobox',name='Haber bölgesi').select_option('all')
-   w.get_by_text('Son dakika bildirimi (bu cihaz)',exact=True).click()
+   w.get_by_text('Günlük haber bildirimi (bu cihaz)',exact=True).click()
    assert w.locator('details[data-news-prefs] input[type=checkbox]').count()==5
    w.get_by_role('combobox',name='Harita göstergesi').select_option('inflation')
    w.get_by_role('button',name='← Grafiğe Dön').click()
    assert not w.evaluate('e=>e.open') and page.evaluate("window.__chartNode===document.querySelector('#cv')&&window.__localSentinel==='unchanged'")
    world.click();assert w.evaluate('e=>e.open');page.keyboard.press('Escape');assert not w.evaluate('e=>e.open')
+   assert len(news_reads)==1,news_reads
    print('PASS full-screen research desks, source-backed map, pair filter, chart state return',width,flush=True)
    page.close()
   browser.close()
