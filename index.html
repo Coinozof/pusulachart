@@ -43283,7 +43283,7 @@ export default {
   }
 
   // Read-only chart adapter: only actual recorded paper trades, never synthesize entries.
-  window.__pcChartBotTrades=()=> (visibleBotTestRows()||[]).filter(r=>isBotTestRow(r)&&radarUsdMRow(r)&&['open','closed'].includes(r.status)&&['AVWAP-3X','CZF MTF'].includes(botJournalTag(r))).map(r=>({...r,key:botJournalTag(r)==='AVWAP-3X'?'avwap':'czf'}));
+  window.__pcChartBotTrades=()=> (visibleBotTestRows()||[]).filter(r=>isBotTestRow(r)&&(radarUsdMRow(r)||r.researchPaper&&r.testExchange==='bnf'&&botJournalTag(r)==='DÖN-CZF')&&['open','closed'].includes(r.status)&&['AVWAP-3X','CZF MTF','DÖN-CZF'].includes(botJournalTag(r))).map(r=>({...r,key:botJournalTag(r)==='AVWAP-3X'?'avwap':botJournalTag(r)==='DÖN-CZF'?'don':'czf'}));
 
   function revealBotTrades(key) {
     const row=$('#scBotRows')?.querySelector('[data-radar-bot="'+CSS.escape(key)+'"]');
@@ -45591,6 +45591,9 @@ window.__pcRelayResearchBotEvent=(x,prefs)=>{
   if(!fresh)return;if(!workspaceAlarmPlayed(x.id)&&notify.sound)playAlarmSound();
   if(notification)deliverIndicatorAlarm({id:x.id,name:title,sym:x.sym,tf:x.tf,notify},body,x.price,Date.now(),{localSilent:true,radarRelay:true});
 };
+// DÖN-CZF only: public read-only data paths; separate spot and USD-M sources.
+window.__pcDonSpotRequest=(route,params,signal)=>fetchJson('https://data-api.binance.vision/api/v3'+route+'?'+new URLSearchParams(params),12000,signal);
+window.__pcDonMarketRequest=(route,params,signal)=>route==='/openInterestHist'?fetchJson('https://fapi.binance.com/futures/data/openInterestHist?'+new URLSearchParams(params),10000,signal):route==='/depth'?binanceUsdMPublic('/depth?'+new URLSearchParams(params),{validate:x=>Array.isArray(x?.bids)&&Array.isArray(x?.asks),signal}):Promise.reject(Error('DÖN-CZF veri yolu desteklenmiyor'));
 window.__pcIctHost = () => ({
   ...window.__pcAlfaHost(),
   centralFuturesData:true,
@@ -56268,7 +56271,7 @@ document.addEventListener('DOMContentLoaded', () => {
 </script>
 
 <script src="alfa-pa-v2/legacy-journal.js?v=202612251259"></script>
-<script src="bot-runtime-state.js?v=rev-bot-lease1"></script>
+<script src="bot-runtime-state.js?v=20261228-don-pilot"></script>
 <script src="radar-bot-summary.js?v=202612261608"></script>
 <script src="sniper-model.js?v=market-close1"></script>
 <script src="star-model.js?v=202612251259"></script>
@@ -56282,7 +56285,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="rejection-context.js?v=20261225quality1"></script>
 <script src="ict-model.js?v=202612271015"></script>
 <script src="ict-portfolio.js?v=market-close1"></script>
-<script src="research-journal.js?v=202612280050"></script>
+<script src="research-journal.js?v=20261228-don-pilot"></script>
 <style>div[data-pc-unified-preview] > .pc-rule-tools{display:none!important}</style>
 <script src="bot-settings-policy.js?v=card4-save"></script>
 <script src="bot-settings-structure.js?v=card3"></script>
@@ -56291,7 +56294,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="hybrid-bot/market-pulse-engine.js?v=card3"></script>
 <script src="bot-settings-market.js?v=card3"></script>
 <script src="bot-premium-summary.js?v=rev-bot1"></script>
-<script src="bot-settings-view.js?v=20261228-picker-premium"></script>
+<script src="bot-settings-view.js?v=20261228-don-pilot"></script>
 <script src="bot-settings-events.js?v=card3"></script>
 <script src="bot-settings-adapters.js?v=market-close2-sync"></script>
 <script>window.__pcUnifiedSettingsEnabled=new URLSearchParams(location.search).get('botCardV3')==='preview'||(!['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).get('botCardV3')!=='legacy');</script>
@@ -56314,9 +56317,10 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="market-pulse/financial-review.js?v=202612261210"></script>
 <script src="bot-setup-view.js?v=202612261359"></script>
 <script src="bot-card-rules.js?v=card4"></script>
-<script src="bot-chart-tools.js?v=20261228-rev-bot-authority"></script>
+<script src="bot-chart-tools.js?v=20261228-don-pilot"></script>
 <script src="paper-market-close-data.js?v=market-close2"></script>
 <script type="module" src="rev-czf-bot-panel.mjs?v=20261228-rev-bot-authority"></script>
+<script type="module" src="don-czf-bot-panel.mjs?v=20261228-don-pilot"></script>
 <script src="alfa-pa-v2/paper-session.js?v=market-close1" defer></script>
 <script src="alfa-pa-v2/research.js?v=20261225pa2" defer></script>
 <script src="alfa-pa-v2/panel.js?v=alarm-center1" defer></script>
