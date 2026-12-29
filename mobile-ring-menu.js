@@ -4,7 +4,7 @@
 const NS='http://www.w3.org/2000/svg',IDLE=5000;
 const sectors=[
  ['time','Zaman','<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>'],
- ['tools','Gösterge','<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="#34404b"/><circle cx="16" cy="12" r="2" fill="#34404b"/><circle cx="10" cy="18" r="2" fill="#34404b"/>'],
+ ['tools','Gösterge','<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="var(--ring-button)"/><circle cx="16" cy="12" r="2" fill="var(--ring-button)"/><circle cx="10" cy="18" r="2" fill="var(--ring-button)"/>'],
  ['draw','Çizim','<path d="m5 15 12-12 4 4L9 19H5Zm9-9 4 4"/>'],
  ['radar','Radar','<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="m12 12 7-7"/><circle cx="12" cy="12" r="1"/>'],
  ['trade','İşlem','<path d="M7 20V4m-4 4 4-4 4 4M17 4v16m-4-4 4 4 4-4"/>'],
@@ -48,6 +48,14 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
  if(!launch||!dialog)return null;
  const wheel=dialog.querySelector('.ring-wheel'),center=dialog.querySelector('.ring-center'),title=dialog.querySelector('.ring-title'),centerHint=center.querySelector('span');
  const bg=wheel.querySelector('svg');
+ // Anchor to the real symbol bar height instead of assuming the browser's safe-area geometry.
+ const symbolBar=document.getElementById('pcMobChartBar');
+ const anchor=()=>{if(!media.matches||!symbolBar)return;const box=symbolBar.getBoundingClientRect();
+   if(box.height>0)document.documentElement.style.setProperty('--ring-bottom',Math.max(0,Math.ceil(innerHeight-box.top))+'px');};
+ document.body.append(launch,dialog);
+ if(root.ResizeObserver&&symbolBar)new ResizeObserver(anchor).observe(symbolBar);
+ root.addEventListener('resize',anchor);root.visualViewport?.addEventListener('resize',anchor);
+ requestAnimationFrame(anchor);
  let level=null,trail=[],entries=[],paths=[],buttons=[],rotation=0,drag=null,page=0,anim=0,idleTimer=0,closeTimer=0,closing=false,epoch=0,pendingAction=null,blockClickUntil=0;
  const reduced=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
  for(let i=0;i<60;i++){
@@ -145,7 +153,7 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
  }
  wheel.addEventListener('pointerup',e=>release(e));wheel.addEventListener('pointercancel',e=>release(e,true));
  wheel.addEventListener('lostpointercapture',e=>{if(drag)release(e,true);});
- launch.addEventListener('click',()=>{if(!media.matches)return;if(dialog.open){close();return;}onOpen?.();trail=[];blockClickUntil=0;buildCatalog(null);closing=false;dialog.showModal();launch.setAttribute('aria-expanded','true');touch();center.focus({preventScroll:true});});
+ launch.addEventListener('click',()=>{if(!media.matches)return;if(dialog.open){close();return;}anchor();onOpen?.();trail=[];blockClickUntil=0;buildCatalog(null);closing=false;dialog.showModal();launch.setAttribute('aria-expanded','true');touch();center.focus({preventScroll:true});});
  center.addEventListener('click',()=>{if(closing)return;if(level){touch();const prev=trail.pop();buildCatalog(prev?.level||null,prev?.page||0,prev?.rotation||0);center.focus({preventScroll:true});}else close();});
  dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
  dialog.addEventListener('close',()=>{launch.setAttribute('aria-expanded','false');clearTimeout(idleTimer);launch.classList.add('ring-idle');});

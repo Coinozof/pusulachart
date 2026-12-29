@@ -14,8 +14,9 @@ with sync_playwright() as p:
             expect(launch).not_to_be_visible()
             page.close();continue
         expect(launch).to_be_visible()
+        page.wait_for_function("() => !!document.documentElement.style.getPropertyValue('--ring-bottom')")
         launchbox=launch.bounding_box();symbolbox=page.locator('#pcMobSymBtn').bounding_box()
-        assert launchbox['x']<16 and launchbox['y']+launchbox['height']<=symbolbox['y']+2
+        assert launchbox['x']<16 and launchbox['y']+launchbox['height']<=symbolbox['y']+2,(width,launchbox,symbolbox)
         for sel in ('#pcMobTopRight','#pcMobLeftStack','#pcMobTfBtn','#pcScaleModeBtns','#scaleCorner'):
             expect(page.locator(sel)).not_to_be_visible()
         expect(page.locator('#pcMobSymBtn')).to_be_visible()
