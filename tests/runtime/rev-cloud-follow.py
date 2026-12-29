@@ -77,8 +77,13 @@ with sync_playwright() as p:
     retry.click('[data-account-form=login] button[type=submit]')
     retry.wait_for_function("typeof accountWorkspace!=='undefined'&&!!accountWorkspace.paperOwner()&&accountWorkspace.readTestJournal()!==null",timeout=60000)
     assert not retry.evaluate('accountWorkspace.signedWorkspace()')
+    if retry.locator('#chartSetModal').evaluate('(el)=>el.open'):
+        retry.locator('#chartSetClose').click()
+    expect(retry.locator('#chartSetModal')).not_to_be_visible()
     retry.locator('#workspaceRail [data-dock=scan]').click()
+    expect(retry.locator('#revBotCard')).to_be_visible(timeout=45000)
     expect(retry.locator('#revBotCard [data-summary-action=radar]')).to_have_attribute('data-phase','active',timeout=45000)
+    expect(retry.locator('#revDeviceStatus [data-rev-device=mobile]')).to_contain_text('Çalışıyor')
     assert not retry.evaluate("PusulaPaperRuntime.create('rev-czf').wasActive()")
     blocked_get['value']=False
     retry.wait_for_function("typeof accountWorkspace!=='undefined'&&accountWorkspace.signedWorkspace()",timeout=65000)

@@ -105,9 +105,12 @@ function create(id,opts={}){
   window.addEventListener('pageshow',resume);
   window.addEventListener('offline',suspend);
   window.addEventListener('online',resume);
-  window.addEventListener('pusula-paper-account-ready',()=>{if(!isCurrent())suspend();resume();});
-  document.addEventListener('visibilitychange',()=>{if(document.hidden&&identity.mobile)suspend();else if(!document.hidden)resume();});
+  const onAccount=()=>{if(!isCurrent())suspend();resume();};
+  const onVisibility=()=>{if(document.hidden&&identity.mobile)suspend();else if(!document.hidden)resume();};
+  window.addEventListener('pusula-paper-account-ready',onAccount);
+  document.addEventListener('visibilitychange',onVisibility);
   resume();
+  return ()=>{suspend();attached=false;window.removeEventListener('pagehide',suspend);window.removeEventListener('pageshow',resume);window.removeEventListener('offline',suspend);window.removeEventListener('online',resume);window.removeEventListener('pusula-paper-account-ready',onAccount);document.removeEventListener('visibilitychange',onVisibility);};
  }
  return {save,load,wasActive,clear,off,unlock,start,attach,canStop,canArchive,withStoppedLock,isCurrent,form,bindForm,restoreForm,persistForm,dataStorage};
 }
