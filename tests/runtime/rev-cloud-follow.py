@@ -9,12 +9,31 @@ root=Path(__file__).resolve().parents[2]
 a=runpy.run_path(str(root/'tests/accounts/browser.py'));URL=a['URL']
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.getenv('CHROMIUM') or None,args=['--no-sandbox'])
+    # Deterministic UI fixture; the real service is separately tested with
+    # Miniflare and two authenticated tokens, including duplicate start rejection.
+    pilot={'session':None,'starts':0}
+    def spot_fixture(route):
+        x=route.request.post_data_json
+        assert route.request.headers.get('authorization','').startswith('Bearer ')
+        assert x['market']=='KRAKEN_SPOT_PAPER'
+        if x['action']=='start':
+            assert x['symbol']=='BTCUSDT' and x['policy']['leverage']==1
+            pilot['starts']+=1
+            pilot['session']={'state':'running','market':'KRAKEN_SPOT_PAPER','symbol':'BTCUSDT','policy':x['policy'],'history':[
+              {'status':'open','side':'LONG','entryAt':1,'pnl':0},
+              {'status':'closed','side':'SHORT','entryAt':1,'exitAt':2,'pnl':12}],
+              'cash':1012,'equity':1014,'polls':2,'lastCheckedAt':1,'lastClosedAt':1}
+        elif x['action']=='stop':
+            assert pilot['session'] is not None
+            pilot['session']['state']='paused'
+        route.fulfill(json={'session':pilot['session']})
     def setup(page):
         # The localhost fixture uses the opt-in flag for the production bot cards.
         # Keep the genuine URL mode across account navigation/reload.
         page.add_init_script("""(()=>{const u=new URL(location.href);if(u.searchParams.get('botCardV3')!=='preview'){u.searchParams.set('botCardV3','preview');history.replaceState(history.state,'',u.href);}})()""")
         page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
         page.route_web_socket('**/*',lambda ws:None)
+        page.route('**/v1/spot-paper',spot_fixture)
         page.set_default_timeout(30000)
     desktop=browser.new_page(viewport={'width':1366,'height':850},locale='tr-TR',service_workers='block')
     setup(desktop);desktop.goto(URL+'?botCardV3=preview');a['open_profile'](desktop)
@@ -39,11 +58,47 @@ with sync_playwright() as p:
     if phone.locator('#chartSetModal').evaluate('(el)=>el.open'):
         phone.locator('#chartSetClose').tap()
     expect(phone.locator('#chartSetModal')).not_to_be_visible()
+    # Same cloud bot from Radar: start desktop, observe and stop on phone.
+    desktop.bring_to_front()
+    if desktop.locator('#chartSetModal').evaluate('(el)=>el.open'):
+        desktop.locator('#chartSetClose').click()
+    desktop.locator('#workspaceRail [data-dock=scan]').click()
+    dcloud=desktop.locator('#revCloudBotCard')
+    expect(dcloud.locator('strong.radar-bot-name')).to_have_text('RBB-CZF · Bulut Botu')
+    dcloud.locator('#radarSpotPaper > summary').click()
+    dcloud.locator('[data-cloud-spot=save]').click()
+    dcloud.locator('[data-cloud-spot=start]').click()
+    expect(dcloud.locator('[data-cloud-badge]')).to_contain_text('Açık · Bulut',timeout=40000)
+    phone.bring_to_front()
+    phone.locator('#pcMobRadarBtn').tap()
+    qcloud=phone.locator('#revCloudBotCard')
+    expect(qcloud.locator('[data-cloud-badge]')).to_contain_text('Açık · Bulut',timeout=40000)
+    expect(qcloud.locator('[data-cloud-count=open]')).to_have_text('1')
+    expect(qcloud.locator('[data-cloud-count=closed]')).to_have_text('1')
+    expect(qcloud.locator('[data-cloud-count=long]')).to_have_text('1')
+    expect(qcloud.locator('[data-cloud-count=net]')).to_have_text('14.00 USDT')
+    assert pilot['starts']==1
+    assert not desktop.evaluate("PusulaPaperRuntime.create('rev-czf').wasActive()")
+    assert not phone.evaluate("PusulaPaperRuntime.create('rev-czf').wasActive()")
+    qcloud.locator('#radarSpotPaper > summary').click()
+    expect(qcloud.locator('[data-cloud-spot=start]')).to_be_disabled()
+    qcloud.locator('[data-spot-history] > summary').click()
+    expect(qcloud.locator('[data-spot-rows] li')).to_have_count(2)
+    qcloud.locator('[data-cloud-spot=stop]').click()
+    expect(qcloud.locator('[data-cloud-badge]')).to_contain_text('Durduruldu')
+    desktop.bring_to_front()
+    expect(dcloud.locator('[data-cloud-badge]')).to_contain_text('Durduruldu',timeout=40000)
+    print('PASS one Kraken cloud bot, identical account state and history, cross-device stop',flush=True)
+    # Keep the legacy local test independent of the shared server session.
+    phone.bring_to_front()
+    if phone.locator('#radarSpotPaper').evaluate('(el)=>el.open'):
+        phone.locator('#radarSpotPaper > summary').click()
     # Run the actual normal REV motor from iPhone, with only its public market host
     # fixture constrained to a single pair; no simulated order or candle is forced.
     phone.wait_for_function("!!document.getElementById('revBotCard')")
     phone.evaluate("""()=>{const old=window.__pcIctHost;window.__pcIctHost=()=>({...old(),curSym:{s:'BTCUSDT.P'},syms:[{s:'BTCUSDT.P',ex:'bnf'}],favLists:[]})}""")
-    phone.locator('#pcMobRadarBtn').tap();phone.locator('#revSettings').tap()
+    if not phone.locator('#revBotCard').is_visible():phone.locator('#pcMobRadarBtn').tap()
+    phone.locator('#revSettings').tap()
     card=phone.locator('[data-unified-bot=rev]');expect(card).to_be_visible()
     card.locator('[data-field=scope]').select_option('current')
     card.locator('[data-field=frame]').select_option('1d')
@@ -54,7 +109,7 @@ with sync_playwright() as p:
     card.get_by_role('button',name='KAYDET',exact=True).click()
     card.get_by_role('button',name='BOTU BAŞLAT').click()
     expect(card.get_by_role('button',name='BOTU DURDUR')).to_be_enabled()
-    desktop.locator('#workspaceRail [data-dock=scan]').click()
+    if not desktop.locator('#revBotCard').is_visible():desktop.locator('#workspaceRail [data-dock=scan]').click()
     expect(desktop.locator('#revDeviceStatus [data-rev-device=mobile]')).to_be_visible(timeout=40000)
     expect(desktop.locator('#revDeviceStatus [data-rev-device=mobile]')).to_contain_text('Çalışıyor',timeout=40000)
     expect(desktop.locator('#revDeviceStatus [data-rev-device=mobile]')).to_contain_text('BTCUSDT')

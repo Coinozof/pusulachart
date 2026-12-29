@@ -26,6 +26,28 @@ function mount(){
  card.querySelector('.radar-bot-head').append(deviceBar);
  $('scBotRows').insertBefore(card,$('scBotRows').querySelector('#scAiBridgeBtn')||null);
  const mountedOwner=root.__pcPaperContext?.()?.owner||null;
+ // The actual Kraken engine is a single account-scoped server session, not
+ // the per-browser Binance simulator. Never mirror it by starting a local bot.
+ const cloudApi=root.PusulaAccountWorkspace;
+ let cloudCard=null;
+ const renderCloudRadar=()=>{
+  if(!cloudCard?.isConnected)return;
+  const data=cloudApi?.readSpotState?.(),p=data?.session;
+  const label=data?.error?'Bağlantı bekleniyor':p?.state==='running'?(p.error?'Bulut açık · veri bekliyor':'Açık · Bulut'):p?.state==='blocked'?'Veri bekleniyor':p?.state==='paused'?'Durduruldu':data?.busy?'Bulut okunuyor':'Kapalı';
+  cloudCard.querySelector('[data-cloud-badge]').textContent=label;
+  const rows=p?.history||[],open=rows.filter(r=>r.status==='open'),closed=rows.filter(r=>r.status==='closed');
+  for(const [key,val] of Object.entries({open:p?open.length:'—',closed:p?closed.length:'—',long:p?open.filter(r=>r.side==='LONG').length:'—',short:p?open.filter(r=>r.side==='SHORT').length:'—',net:p?(Number(p.equity)-Number(p.policy?.cash)).toFixed(2)+' USDT':'—'}))cloudCard.querySelector('[data-cloud-count="'+key+'"]').textContent=val;
+ };
+ if(mountedOwner&&cloudApi?.spotMarkup){
+  cloudCard=document.createElement('section');cloudCard.id='revCloudBotCard';cloudCard.className='radar-bot research-bot-card pc-summary-card';
+  cloudCard.innerHTML='<div class="radar-bot-head"><div class="radar-bot-titleline"><strong class="radar-bot-name">RBB-CZF · Bulut Botu</strong><span class="pc-summary-state" data-cloud-badge>Bulut okunuyor</span></div><div class="pc-bot-summary"><span>Açık <b data-cloud-count="open">—</b></span><span>Kapalı <b data-cloud-count="closed">—</b></span><span>LONG <b data-cloud-count="long">—</b></span><span>SHORT <b data-cloud-count="short">—</b></span><span>Net K/Z <b data-cloud-count="net">—</b></span></div></div>'+cloudApi.spotMarkup(true);
+  card.before(cloudCard);
+  cloudCard.addEventListener('click',e=>{const btn=e.target.closest('[data-cloud-spot]');if(btn&&!btn.disabled)void cloudApi.spotControl(btn.dataset.cloudSpot,btn.closest('[data-spot-panel]'));});
+  root.addEventListener('pusula-spot-paper-state',renderCloudRadar);
+  // Legacy paper accounts/positions remain available; they are not cloud fills.
+  card.querySelector('.radar-bot-name').textContent='RBB-CZF · Eski yerel Binance kayıtları';
+  cloudApi.renderSpot?.();void cloudApi.spotControl('status',cloudCard.querySelector('[data-spot-panel]'));
+ }
  const runtime=root.PusulaPaperRuntime.create('rev-czf'),storage=runtime.dataStorage,store='pc-unified-card-v3:rev';
  let old=runtime.load(),state=old?.state??null,archives=old?.archives??[],symbols=old?.symbols??[],anchors=old?.anchors??{},draft=paperDraft({scope:'current',frame:'1d',strategy:'rev75',cash:1000,available:1000});try{draft=paperDraft(JSON.parse(storage.getItem(store)||'null')||draft);}catch{}
  let running=false,busy=false,testRunning=false,controller=null,timer=null,serial=0,view=null,result=loadBacktest(storage),message=result?result.message+' · Kayıtlı geçmiş test ('+result.from+' – '+result.to+' · sürüm '+result.strategyVersion+').':'Hazır. Gerçek emir yok.',saved=false;const cache=new Map(),prices={};
@@ -185,6 +207,7 @@ function mount(){
   if(next===mountedOwner)return;
   serial++;controller?.abort();clearInterval(timer);detach?.();clearInterval(deviceTimer);
   root.removeEventListener('pusula-cloud-test-journal',onJournal);document.removeEventListener('visibilitychange',onVisibility);root.removeEventListener('pusula-paper-account-ready',onAccount);
+  root.removeEventListener('pusula-spot-paper-state',renderCloudRadar);cloudCard?.remove();
   card.remove();queueMicrotask(()=>root.PusulaPaperRuntime.ready(mount));
  };
  root.addEventListener('pusula-paper-account-ready',onAccount);
