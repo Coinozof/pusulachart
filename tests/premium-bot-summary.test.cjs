@@ -8,3 +8,16 @@ test('unknown and incomplete data must never fabricate balances',()=>{
  assert.equal(metrics(null).known,false);assert.equal(metrics(null).closed,null);assert.equal(metrics([]).wr,null);
  const r=metrics([{status:'open',side:'LONG'},{status:'closed',pnl:100}]);assert.equal(r.lp,null);assert.equal(r.monthly,null);assert.equal(r.closed,100);
 });
+test('Radar shares a current synchronous journal snapshot, then invalidates it',()=>{
+ const fs=require('node:fs'),vm=require('node:vm');
+ const src=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
+ const begin=src.indexOf('let radarReadDepth=0,radarReadSnapshot=null;'),end=src.indexOf('window.__pcSyncResearchJournal=',begin);
+ assert.ok(begin>=0&&end>begin);let calls=0,rows=[{id:'first'}];
+ const context={window:{},visibleBotTestRows:()=>{calls++;return rows;}};
+ vm.runInNewContext(src.slice(begin,end),context);const w=context.window;
+ w.__pcWithRadarSummaryRows(()=>{for(let i=0;i<26;i++)assert.equal(w.__pcRadarSummaryRows(),rows);w.__pcWithRadarSummaryRows(()=>assert.equal(w.__pcRadarSummaryRows(),rows));});
+ assert.equal(calls,1);
+ rows=[{id:'new'}];assert.equal(w.__pcRadarSummaryRows(),rows);assert.equal(calls,2);
+ assert.throws(()=>w.__pcWithRadarSummaryRows(()=>{throw Error('render');}),/render/);
+ assert.equal(w.__pcRadarSummaryRows(),rows);assert.equal(calls,4);
+});
