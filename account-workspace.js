@@ -779,7 +779,7 @@ window.PusulaAccountWorkspace = (() => {
     clearInterval(checker);
     checker=setInterval(()=>{
       if (identity && (active()||journalOnly||following()) && (!document.hidden || hasPendingBotJournal()) && navigator.onLine) sync(active()||journalOnly?'auto':'follow');
-      if (identity&&!document.hidden&&spotPanels().some(p=>(p.open||p.id==='radarSpotPaper')&&p.getClientRects().length)&&Date.now()-spotLast>=15000)spotControl('status');
+      if (identity&&!document.hidden&&spotPanels().some(p=>p.id==='radarSpotPaper'?p.closest('#revCloudBotCard')?.getClientRects().length:p.open&&p.getClientRects().length)&&Date.now()-spotLast>=15000)spotControl('status');
       if (currentPilotVisible() && !pilotComparison && pilotResult?.state==='running' && Date.now()-pilotLastFetch>=30000)
         pilotControl();
     },8000);

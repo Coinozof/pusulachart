@@ -65,7 +65,7 @@ with sync_playwright() as p:
     desktop.locator('#workspaceRail [data-dock=scan]').click()
     dcloud=desktop.locator('#revCloudBotCard')
     expect(dcloud.locator('strong.radar-bot-name')).to_have_text('RBB-CZF · Bulut Botu')
-    dcloud.locator('#radarSpotPaper > summary').click()
+    dcloud.locator('#cloudRadarSettings').click()
     dcloud.locator('[data-cloud-spot=save]').click()
     dcloud.locator('[data-cloud-spot=start]').click()
     expect(dcloud.locator('[data-cloud-badge]')).to_contain_text('Açık · Bulut',timeout=40000)
@@ -80,7 +80,7 @@ with sync_playwright() as p:
     assert pilot['starts']==1
     assert not desktop.evaluate("PusulaPaperRuntime.create('rev-czf').wasActive()")
     assert not phone.evaluate("PusulaPaperRuntime.create('rev-czf').wasActive()")
-    qcloud.locator('#radarSpotPaper > summary').click()
+    qcloud.locator('#cloudRadarSettings').click()
     expect(qcloud.locator('[data-cloud-spot=start]')).to_be_disabled()
     qcloud.locator('[data-spot-history] > summary').click()
     expect(qcloud.locator('[data-spot-rows] li')).to_have_count(2)
@@ -92,7 +92,7 @@ with sync_playwright() as p:
     # Keep the legacy local test independent of the shared server session.
     phone.bring_to_front()
     if phone.locator('#radarSpotPaper').evaluate('(el)=>el.open'):
-        phone.locator('#radarSpotPaper > summary').click()
+        phone.locator('#cloudRadarSettings').click()
     # Run the actual normal REV motor from iPhone, with only its public market host
     # fixture constrained to a single pair; no simulated order or candle is forced.
     phone.wait_for_function("!!document.getElementById('revBotCard')")

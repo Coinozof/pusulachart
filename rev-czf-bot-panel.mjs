@@ -40,8 +40,16 @@ function mount(){
  };
  if(mountedOwner&&cloudApi?.spotMarkup){
   cloudCard=document.createElement('section');cloudCard.id='revCloudBotCard';cloudCard.className='radar-bot research-bot-card pc-summary-card';
-  cloudCard.innerHTML='<div class="radar-bot-head"><div class="radar-bot-titleline"><strong class="radar-bot-name">RBB-CZF · Bulut Botu</strong><span class="pc-summary-state" data-cloud-badge>Bulut okunuyor</span></div><div class="pc-bot-summary"><span>Açık <b data-cloud-count="open">—</b></span><span>Kapalı <b data-cloud-count="closed">—</b></span><span>LONG <b data-cloud-count="long">—</b></span><span>SHORT <b data-cloud-count="short">—</b></span><span>Net K/Z <b data-cloud-count="net">—</b></span></div></div>'+cloudApi.spotMarkup(true);
+  cloudCard.innerHTML='<div class="radar-bot-head"><div class="radar-bot-titleline"><strong class="radar-bot-name">RBB-CZF · Bulut Botu</strong><span class="pc-summary-state" data-cloud-badge>Bulut okunuyor</span><button type="button" id="cloudRadarSettings" class="research-bot-settings" aria-expanded="false">Ayarlar</button></div><div class="pc-bot-summary"><span>Açık <b data-cloud-count="open">—</b></span><span>Kapalı <b data-cloud-count="closed">—</b></span><span>LONG <b data-cloud-count="long">—</b></span><span>SHORT <b data-cloud-count="short">—</b></span><span>Net K/Z <b data-cloud-count="net">—</b></span></div></div>'+cloudApi.spotMarkup(true);
   card.before(cloudCard);
+  const cloudPanel=cloudCard.querySelector('[data-spot-panel]'),cloudSettings=cloudCard.querySelector('#cloudRadarSettings');
+  cloudPanel.querySelector(':scope > summary').hidden=true;
+  cloudSettings.addEventListener('click',()=>{
+   const opened=!cloudPanel.open;cloudPanel.open=opened;
+   cloudCard.classList.toggle('side-bot-open',opened);
+   cloudSettings.setAttribute('aria-expanded',String(opened));
+   if(opened){cloudApi.renderSpot?.();void cloudApi.spotControl('status',cloudPanel);}
+  });
   cloudCard.addEventListener('click',e=>{const btn=e.target.closest('[data-cloud-spot]');if(btn&&!btn.disabled)void cloudApi.spotControl(btn.dataset.cloudSpot,btn.closest('[data-spot-panel]'));});
   root.addEventListener('pusula-spot-paper-state',renderCloudRadar);
   // Legacy paper accounts/positions remain available; they are not cloud fills.
