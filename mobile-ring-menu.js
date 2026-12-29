@@ -25,11 +25,11 @@ function wedge(start,end,outer=121,inner=48){
  return 'M'+a.join(',')+' A'+outer+','+outer+' 0 '+outerLarge+' 1 '+b.join(',')+q(eo,er)+' L'+ei.join(',')+q(ec,c)
   +' A'+inner+','+inner+' 0 '+innerLarge+' 0 '+d.join(',')+q(sc,si)+' L'+sr.join(',')+q(so,a)+' Z';
 }
-// Each category opens its own round catalogue. Paginate only if more than eight choices.
+// Each category opens its own round catalogue. Keep the actual item count through sixteen; paginate oversized catalogues.
 function catalogPage(items,page){
- const pages=items.length>8?Math.ceil(items.length/7):1;
+ const pages=items.length>16?Math.ceil(items.length/15):1;
  const index=((page%pages)+pages)%pages;
- return {pages,index,items:pages===1?items:items.slice(index*7,index*7+7).concat({id:'more',label:'Diğer '+(index+1)+'/'+pages,more:true})};
+ return {pages,index,items:pages===1?items:items.slice(index*15,index*15+15).concat({id:'more',label:'Diğer '+(index+1)+'/'+pages,more:true})};
 }
 function sectorIndex(angle,rotation,count){
  return Math.round((((angle+90-rotation)%360+360)%360)/(360/count))%count;
@@ -48,7 +48,7 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
  if(!launch||!dialog)return null;
  const wheel=dialog.querySelector('.ring-wheel'),center=dialog.querySelector('.ring-center'),title=dialog.querySelector('.ring-title'),centerHint=center.querySelector('span');
  const bg=wheel.querySelector('svg');
- let level=null,entries=[],paths=[],buttons=[],rotation=0,drag=null,page=0,anim=0,idleTimer=0,closeTimer=0,closing=false,epoch=0,pendingAction=null;
+ let level=null,trail=[],entries=[],paths=[],buttons=[],rotation=0,drag=null,page=0,anim=0,idleTimer=0,closeTimer=0,closing=false,epoch=0,pendingAction=null,blockClickUntil=0;
  const reduced=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
  for(let i=0;i<60;i++){
   const a=pt(i%5===0?132:135,i*6),b=pt(138,i*6),line=document.createElementNS(NS,'line');
@@ -60,18 +60,20 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
   for(const x of [...paths,...buttons])x.remove();paths=[];buttons=[];
   dialog.classList.toggle('ring-submenu',!!level);
   if(level){
-   const result=catalogPage(groups[level]?.()||[],page);page=result.index;entries=result.items;
+   const result=catalogPage(level.items?.()||[],page);page=result.index;entries=result.items;
   }else entries=sectors.map(([id,label,icon])=>({id,label,icon}));
-  title.textContent=level?sectors.find(s=>s[0]===level)?.[1]||'Seçenekler':'PUSULA';
+  title.textContent=level?level.label:'PUSULA';
+  wheel.style.setProperty('--catalog-size',entries.length>12?'306px':entries.length>8?'286px':'244px');
+  wheel.classList.toggle('ring-dense',entries.length>8);
   centerHint.textContent=level?'‹ GERİ':'×';
   center.setAttribute('aria-label',level?'Ana kataloğa dön':'Halka menüsünü kapat');
   for(const item of entries){
    const path=document.createElementNS(NS,'path');path.classList.add('ring-sector-path');bg.append(path);paths.push(path);
    const b=document.createElement('button');b.type='button';b.className='ring-sector';b.dataset[level?'ringAction':'ringGroup']=item.id;b.setAttribute('aria-label',item.label);b.setAttribute('aria-pressed',String(!!item.active));b.disabled=!!item.disabled;
-   const icon=item.icon||actionIcons[item.id]||(item.id.startsWith('tf-')?sectors[0][2]:sectors.find(s=>s[0]===level)?.[2]||actionIcons.more);
+   const icon=item.icon||actionIcons[item.id]||(item.id.startsWith('tf-')?sectors[0][2]:sectors.find(s=>s[0]===level?.id)?.[2]||actionIcons.more);
    const svg=document.createElementNS(NS,'svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.innerHTML=icon;
    const label=document.createElement('span');label.textContent=item.label;b.append(svg,label);
-   b.addEventListener('click',e=>{if(e.detail===0&&!drag)activate(item.id);});
+   b.addEventListener('click',e=>{if(!drag && performance.now()>=blockClickUntil)activate(item.id);});
    wheel.append(b);buttons.push(b);
   }
   render();
@@ -96,7 +98,8 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
  function activate(key){
   if(!dialog.open||closing)return;touch();
   const item=entries.find(x=>x.id===key);if(!item||item.disabled)return;
-  if(!level){buildCatalog(key);center.focus({preventScroll:true});return;}
+  if(!level){trail=[];buildCatalog({id:key,label:item.label,items:groups[key]});center.focus({preventScroll:true});return;}
+  if(item.children){trail.push({level,page});buildCatalog({id:item.id,label:item.label,items:item.children});center.focus({preventScroll:true});return;}
   if(item.more){buildCatalog(level,page+1);center.focus({preventScroll:true});return;}
   // Complete the action only after the island retracts, so other modal controls can open.
   close(false,item.run);
@@ -109,7 +112,7 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
   if(action&&!pendingAction)pendingAction=action;
   clearTimeout(idleTimer);clearTimeout(closeTimer);cancelAnimationFrame(anim);epoch++;drag=null;
   if(!dialog.open)return;
-  const finish=()=>{const run=pendingAction;pendingAction=null;closing=false;dialog.classList.remove('ring-closing');if(dialog.open)dialog.close();launch.setAttribute('aria-expanded','false');launch.classList.add('ring-idle');buildCatalog(null);if(typeof run==='function')run();};
+  const finish=()=>{const run=pendingAction;pendingAction=null;closing=false;dialog.classList.remove('ring-closing');if(dialog.open)dialog.close();launch.setAttribute('aria-expanded','false');launch.classList.add('ring-idle');trail=[];buildCatalog(null);if(typeof run==='function')run();};
   if(immediate||reduced()){finish();return;}
   closing=true;dialog.classList.add('ring-closing');closeTimer=setTimeout(finish,275);
  }
@@ -122,27 +125,26 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
  }
  wheel.addEventListener('pointerdown',e=>{
   if(e.button!==0||e.target.closest('.ring-center')||closing||drag)return;
-  touch();cancelAnimationFrame(anim);epoch++;
-  drag={id:e.pointerId,startX:e.clientX,startY:e.clientY,angle:pointAngle(e),moved:false,key:pointKey(e)};
-  wheel.setPointerCapture(e.pointerId);e.preventDefault();
+  touch();cancelAnimationFrame(anim);epoch++;blockClickUntil=0;
+  drag={id:e.pointerId,startX:e.clientX,startY:e.clientY,angle:pointAngle(e),moved:false,key:pointKey(e),button:!!e.target.closest('[data-ring-group],[data-ring-action]')};
  });
  wheel.addEventListener('pointermove',e=>{
   if(!drag||drag.id!==e.pointerId)return;
   const a=pointAngle(e),d=delta(a,drag.angle);
-  if(!drag.moved&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>7)drag.moved=true;
+  if(!drag.moved&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>7){drag.moved=true;try{wheel.setPointerCapture(e.pointerId);}catch(_){}}
   if(drag.moved){rotation+=d;render();touch();}
   drag.angle=a;
  });
  function release(e,cancelled=false){
   if(!drag||drag.id!==e.pointerId)return;
   const d=drag;drag=null;if(wheel.hasPointerCapture(e.pointerId))wheel.releasePointerCapture(e.pointerId);touch();
-  if(d.moved||cancelled){const step=360/Math.max(1,entries.length);animateTo(Math.round(rotation/step)*step);return;}
-  if(d.key)activate(d.key);
+  if(d.moved||cancelled){blockClickUntil=performance.now()+250;const step=360/Math.max(1,entries.length);animateTo(Math.round(rotation/step)*step);return;}
+  if(d.key&&!d.button){blockClickUntil=performance.now()+150;activate(d.key);}
  }
  wheel.addEventListener('pointerup',e=>release(e));wheel.addEventListener('pointercancel',e=>release(e,true));
  wheel.addEventListener('lostpointercapture',e=>{if(drag)release(e,true);});
- launch.addEventListener('click',()=>{if(!media.matches)return;if(dialog.open){close();return;}onOpen?.();buildCatalog(null);closing=false;dialog.showModal();launch.setAttribute('aria-expanded','true');touch();center.focus({preventScroll:true});});
- center.addEventListener('click',()=>{if(closing)return;if(level){touch();buildCatalog(null);center.focus({preventScroll:true});}else close();});
+ launch.addEventListener('click',()=>{if(!media.matches)return;if(dialog.open){close();return;}onOpen?.();trail=[];blockClickUntil=0;buildCatalog(null);closing=false;dialog.showModal();launch.setAttribute('aria-expanded','true');touch();center.focus({preventScroll:true});});
+ center.addEventListener('click',()=>{if(closing)return;if(level){touch();const prev=trail.pop();buildCatalog(prev?.level||null,prev?.page||0);center.focus({preventScroll:true});}else close();});
  dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
  dialog.addEventListener('close',()=>{launch.setAttribute('aria-expanded','false');clearTimeout(idleTimer);launch.classList.add('ring-idle');});
  dialog.addEventListener('click',e=>{if(e.target===dialog)close();});

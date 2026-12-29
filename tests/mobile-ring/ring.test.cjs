@@ -11,11 +11,11 @@ test('all eight sectors, finite nonoverlapping wedges with active extension',()=
 test('mobile preview is isolated and reuses original controls',()=>{
  const s=fs.readFileSync('index.html','utf8'),c=fs.readFileSync('mobile-ring-menu.css','utf8');
  assert.ok(s.includes("get('mobile-ring')==='1'"));
- for(const id of ['pcMobRadarBtn','pcMobTradeFab','pcMobDrawOpen','pcMobSettingsBtn','pcMarketAnalysisBtn','pcTradingAgentsBtn','pcWorldMonitorBtn','pcMobToHomeBtn','pcMobUndoBtn','pcMobRedoBtn'])
+ for(const id of ['pcMobRadarBtn','pcMobTradeFab','pcMarketAnalysisBtn','pcTradingAgentsBtn','pcWorldMonitorBtn','pcMobToHomeBtn','pcMobUndoBtn','pcMobRedoBtn'])
   assert.ok(s.includes("click('"+id+"')"),id);
  assert.ok(c.includes('@media(max-width:767px)'));assert.ok(c.includes('prefers-reduced-motion'));
- assert.ok(!/placeOrder|mtdPlaceBtn|submitOrder/.test(fs.readFileSync('mobile-ring-menu.js','utf8')));
+ assert.ok(s.includes("child('drawing','Çizim araçları',drawingGroups)"));assert.ok(s.includes('b.setTool(it.id)'));assert.ok(!/placeOrder|mtdPlaceBtn|submitOrder/.test(fs.readFileSync('mobile-ring-menu.js','utf8')));
 });
 
-test('round catalogue paging and rotary angle wrap',()=>{const {delta,catalogPage,sectorIndex,wedge}=globalThis.PusulaMobileRing;assert.equal(delta(-179,179),2);assert.equal(delta(179,-179),-2);assert.equal(delta(179,905),-6);const entries=Array.from({length:9},(_,i)=>({id:'tf-'+i}));const a=catalogPage(entries,0),b=catalogPage(entries,1);assert.equal(a.items.length,8);assert.equal(b.items.length,3);assert.equal(b.items[1].id,'tf-8');assert.equal(catalogPage(entries,2).index,0);assert.equal(sectorIndex(-90,0,8),0);assert.equal(sectorIndex(0,90,8),0);assert.match(wedge(-268,88),/ A121,121 0 1 1 /);});
+test('round catalogue paging and rotary angle wrap',()=>{const {delta,catalogPage,sectorIndex,wedge}=globalThis.PusulaMobileRing;assert.equal(delta(-179,179),2);assert.equal(delta(179,-179),-2);assert.equal(delta(179,905),-6);const entries=Array.from({length:17},(_,i)=>({id:'tf-'+i}));const a=catalogPage(entries,0),b=catalogPage(entries,1);assert.equal(a.items.length,16);assert.equal(b.items.length,3);assert.equal(b.items[1].id,'tf-16');assert.equal(catalogPage(entries.slice(0,13),0).items.length,13);assert.equal(catalogPage(entries,2).index,0);assert.equal(sectorIndex(-90,0,8),0);assert.equal(sectorIndex(0,90,8),0);assert.match(wedge(-268,88),/ A121,121 0 1 1 /);});
 test('rounded sectors and floating left launcher',()=>{const c=fs.readFileSync('mobile-ring-menu.css','utf8');assert.match(c,/position:fixed;left:6px;bottom:calc/);assert.match(globalThis.PusulaMobileRing.wedge(-110,-70),/ Q/)});

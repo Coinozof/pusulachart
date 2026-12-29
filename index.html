@@ -7719,8 +7719,8 @@ html #chartSetModal #csProfilePane #profStudioRoot .pc-liquid-auth .pc-liquid-fo
 @media(prefers-reduced-motion:reduce){.pc-liquid-auth .pc-liquid-shell{animation:none!important}.pc-liquid-auth button{transition:none!important}}
 
 </style>
-<link rel="stylesheet" href="mobile-ring-menu.css?v=20261229-round-catalog">
-<script src="mobile-ring-menu.js?v=20261229-round-catalog"></script>
+<link rel="stylesheet" href="mobile-ring-menu.css?v=20261229-drawing-catalog">
+<script src="mobile-ring-menu.js?v=20261229-drawing-catalog"></script>
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" style="position:absolute">
@@ -54301,15 +54301,24 @@ document.addEventListener('DOMContentLoaded', () => {
     const action=(id,label,run,extra={})=>({id,label,run,...extra});
     const click=id=>()=>byId(id)?.click();
     const pick=sel=>()=>document.querySelector(sel)?.click();
+    const child=(id,label,children,extra={})=>({id,label,children,...extra});
+    const drawingItems=group=>{
+      const b=api(),cat=b?.getDrawCatalog?.(),ds=b?.getDrawState?.()||{};
+      if(!cat)return [];
+      if(group.id==='emoji')return (group.emojis||[]).map((em,i)=>action('draw-emoji-'+i,em,()=>{b.setEmoji(em);syncMobBar();},{active:ds.tool==='emoji'&&ds.emoji===em}));
+      const items=group.id==='fav'?(ds.favorites?.length?ds.favorites:MOST_USED_FAVS).map(id=>({id,label:cat.labelOf(id),icon:cat.iconOf(id)})):group.items||[];
+      return items.map(it=>action('draw-tool-'+it.id,it.label,()=>{b.setTool(it.id);syncMobBar();},{icon:it.icon,active:it.id==='keep'?ds.keepDraw:it.id==='lockAll'?ds.lockAll:ds.tool===it.id}));
+    };
+    const drawingGroups=()=>{const cat=api()?.getDrawCatalog?.();return (cat?.groups||[]).map(g=>child('draw-group-'+g.id,g.label,()=>drawingItems(g)));};
     const groups={
       time:()=>[...(api()?.getFavTfs?.()||[]).map(tf=>action('tf-'+tf.k,tf.short,()=>{api()?.setTf(tf.k);setTimeout(syncMobBar,80);},{active:tf.active})),action('tf-edit','Zaman dilimleri',()=>{closeAllMobPanels();activeMobPanel='tfset';renderTfSettingsSheet();})],
       tools:()=>[action('indicator','Gösterge',()=>api()?.openInd()),action('metrics','Metrik',()=>api()?.openMetrics?.()),action('data','Veri',()=>api()?.openData?.()),action('library','Kütüphane',()=>api()?.openLib?.()),action('test','Test Et',()=>api()?.openDock('strat')),action('journal','İşlem Günlüğü',()=>api()?.openTestJournal())],
-      draw:()=>[action('drawing','Çizim araçları',click('pcMobDrawOpen')),action('undo','Geri al',click('pcMobUndoBtn'),{disabled:byId('pcMobUndoBtn').disabled}),action('redo','Yinele',click('pcMobRedoBtn'),{disabled:byId('pcMobRedoBtn').disabled})],
+      draw:()=>[child('drawing','Çizim araçları',drawingGroups),action('undo','Geri al',click('pcMobUndoBtn'),{disabled:byId('pcMobUndoBtn').disabled}),action('redo','Yinele',click('pcMobRedoBtn'),{disabled:byId('pcMobRedoBtn').disabled}),child('magnet','Mıknatıs',()=>['strong','weak'].map((v,i)=>action('magnet-'+v,['Güçlü','Zayıf'][i],()=>{api()?.setMagnetMode(v);syncMobBar();},{active:api()?.getDrawState?.()?.magnetMode===v}))),child('visibility','Görünürlük',()=>['draw','ind','all'].map((v,i)=>action('visibility-'+v,['Çizimler','Gösterge','Hepsi'][i],()=>{api()?.toggleVisibility(v);syncMobBar();}))),action('measure','Ölçüm',()=>{api()?.setTool('measure');syncMobBar();})],
       radar:()=>[action('radar-open','Piyasa Radarı',click('pcMobRadarBtn'))],
       trade:()=>[action('trade-open','Emir & İşlem',click('pcMobTradeFab')),action('trade-journal','İşlem Günlüğü',()=>api()?.openTestJournal())],
       flow:()=>[action('news','Haberler',()=>api()?.openSide('news')),action('calendar','Takvim',()=>api()?.openSide('cal')),action('social','Sosyal Medya',()=>api()?.openSocial?.()),action('pulse','Piyasa Analizi',click('pcMarketAnalysisBtn')),action('agents','AI Araştırma',click('pcTradingAgentsBtn')),action('world','Dünya İstihbaratı',click('pcWorldMonitorBtn')),action('watchlist','İzleme Listesi',click('pcMobToHomeBtn'))],
       scale:()=>[action('normal','Normal (N)',pick('#pcScaleModeBtns [data-smode=normal]'),{active:document.querySelector('#pcScaleModeBtns [data-smode=normal]')?.classList.contains('on')}),action('log','Logaritmik (L)',pick('#pcScaleModeBtns [data-smode=log]'),{active:document.querySelector('#pcScaleModeBtns [data-smode=log]')?.classList.contains('on')}),action('scale-settings','Ölçek ayarları',pick('#scaleCorner [data-sc=menu]'))],
-      settings:()=>[action('settings-open','Ayarlar & Profil',click('pcMobSettingsBtn')),action('chart-settings','Grafik ayarları',()=>api()?.openSettings()),action('alerts','Alarmlar',()=>api()?.openAlarm())]
+      settings:()=>[action('chart-settings','Grafik ayarları',()=>api()?.openSettings()),action('themes','Temalar',()=>api()?.openSettings('themes')),action('save','Grafik Kaydet',()=>api()?.openPreset()),action('profile','Profil',()=>api()?.openProfile?.()),action('split','Ekran Yerleşimi',()=>api()?.openSplit()),action('ctype','Grafik Türü',()=>api()?.openCtype()),action('alerts','Alarmlar',()=>api()?.openAlarm()),action('replay','Tekrar Oynat',()=>api()?.toggleReplay()),action('layers','Nesne Ağacı',()=>api()?.openSide('obj')),action('pine','Pine Editörü',()=>api()?.openDock('pine'))]
     };
     const ring=window.PusulaMobileRing.mount({launch:byId('pcMobRingLaunch'),dialog:byId('pcMobRingDialog'),groups,onOpen:closeAllMobPanels});
     if(ring)document.documentElement.setAttribute('data-mobile-ring','');
