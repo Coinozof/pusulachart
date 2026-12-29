@@ -46,6 +46,23 @@ with sync_playwright() as p:
    eye=summary.locator('[data-summary-action=eye]');expect(eye).to_be_enabled(timeout=10000);expect(eye).to_have_attribute('aria-pressed','false');eye.click();expect(eye).to_have_attribute('aria-pressed','true');eye.click();expect(eye).to_have_attribute('aria-pressed','false')
    card.get_by_role('button',name='KURALLAR',exact=True).click();expect(card.locator('.pc-unified-extra li').first).to_be_visible();card.get_by_role('button',name='BİLGİ',exact=True).click();expect(card.locator('.pc-unified-extra p').first).to_be_visible();card.get_by_role('button',name='BİLGİ',exact=True).click()
    assert card.locator('[data-field=frame] option').evaluate_all("els=>els.map(x=>x.value)")==['all','15m','30m','1h','2h','4h','6h','12h','1d'],key
+   if key=='rev':
+    alarm=card.get_by_role('button',name='ALARM',exact=True)
+    expect(alarm).to_be_enabled()
+    alarm.click()
+    panel=card.locator('[data-research-alarm=rev]')
+    expect(panel).to_be_visible()
+    assert card.evaluate('e=>e.scrollWidth<=e.clientWidth+1'),(key,w,'alarm overflow')
+    alarm.click()
+    card.locator('[data-field=scope]').select_option('__pair_search')
+    card.locator('[data-bot-pair-search]').fill('BITSTAMP')
+    card.locator('.pc-bot-pair-results [data-symbol-option]').filter(has_text='BTCUSD-BITSTAMP').click()
+    expect(start).to_be_disabled()
+    expect(alarm).to_be_enabled()
+    alarm.click()
+    expect(panel).to_be_visible()
+    expect(panel).to_contain_text('Tarihsel test ve grafik önizlemesi alarm üretmez')
+    alarm.click()
    pg.locator(gear).click()
   assert pg.locator('[data-bot-palette]').evaluate_all('els=>new Set(els.map(e=>e.dataset.botPalette)).size')==13
   print(engine,w,'13 actual cards PASS',flush=True);pg.close()
