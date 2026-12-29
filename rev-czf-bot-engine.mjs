@@ -88,7 +88,7 @@ export function apply(s,{symbol,frame,event,quote,funding=[],historical=false,no
    if(margin<=free(n)+1e-8&&q*fill>=10){
     const oldQty=p.qty,oldBasis=p.basisEntry??p.entry,oldFee=p.basisFee??p.entryFee*oldQty/p.initialQty,fee=q*fill*rate;
     p.basisEntry=(oldBasis*oldQty+fill*q)/(oldQty+q);p.basisFee=oldFee+fee;p.qty+=q;p.marginRemaining+=margin;p.partial=false;p.reentryWatch=r.line;p.reentryCycle=(p.reentryCycle??0)+1;p.addedQty=q;
-    (p.addFills??=[]).push({kind:'ADD',at,price:fill,qty:q,amount:q*fill,margin,fee});
+    (p.addFills??=[]).push({kind:'ADD',at,price:fill,qty:q,amount:q*fill,margin,fee,cashAtAdd:n.cash});
    }
   }
  }

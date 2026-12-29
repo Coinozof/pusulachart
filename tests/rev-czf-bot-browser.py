@@ -45,24 +45,25 @@ with sync_playwright() as p:
   # A user can see the same actual fill in the indicator view, the bot view, and combined view.
   overlay=page.evaluate("""()=>{const d=86400000,t=Date.UTC(2026,4,25),bars=Array.from({length:5},(_,i)=>({t:t+i*d,o:100,h:110,l:90,c:100,confirmed:true})),cv=document.createElement('canvas');cv.width=700;cv.height=500;const ctx=cv.getContext('2d'),labels=[];const f=ctx.fillText.bind(ctx);ctx.fillText=(s,...args)=>{labels.push(s);return f(s,...args)};
    const env={bars,curSym:{s:'BTCUSDT.P',src:'bnf'},curTf:{ms:d},i0:0,i1:4,pw:700,mainH:500,bw:20,xOf:i=>100+i*80,y:v=>250-v};
-   const rev={plots:[],shapes:[],alertConds:[]};
-   window.__pcOtherBotBacktest('rev',[{sym:'BTCUSDT',tf:'1d',side:'LONG',entryAt:t+d,entry:100,initialQty:10,initialMargin:1000,qty:10,status:'open',fills:[{kind:'TP1',at:t+2*d,price:105,qty:7.5,net:30}],addFills:[{kind:'ADD',at:t+3*d,price:102,qty:7.5,amount:765,margin:765}]}]);
-   const draw=on=>{labels.length=0;window.__pcPaintOtherBots(ctx,{...env,tradeSlots:new Map(),revIndicator:on?rev:null});return [...labels]};
+   const rev={plots:[{title:'REV gerçek giriş nedeni',v:[2]}],shapes:[{title:'REV GU LONG',i:0},{title:'REV NU SHORT',i:3}],alertConds:[]};
+   window.__pcOtherBotBacktest('rev',[{sym:'BTCUSDT',tf:'1d',side:'LONG',entryAt:t+d,entry:100,initialQty:10,initialMargin:1000,cashAtEntry:1000,qty:10,status:'open',fills:[{kind:'TP1',at:t+2*d,price:105,qty:7.5,net:30}],addFills:[{kind:'ADD',at:t+3*d,price:102,qty:7.5,amount:765,margin:765,cashAtAdd:1530}]}]);
+   const draw=on=>{labels.length=0;window.__pcPaintOtherBots(ctx,{...env,tradeSlots:new Map(),revIndicator:on?rev:null,revShared:rev});return [...labels]};
    const indicator=draw(true);const show=document.querySelector('#revBotCard [data-chart-bot=rev]');show.click();const bot=draw(false),both=draw(true);
    const remove=document.querySelector('#chartBotOrb-rev button[aria-label="REV-CZF Bot grafik katmanını kaldır"]');remove.click();
    window.__pcOtherBotBacktest('rev',[]);return{indicator,bot,both};}""")
   for marks in overlay.values():
-   assert marks.count('LONG')==1 and marks.count('L-EKLE')==1 and marks.count('TP1')==1,overlay
-   assert '(1.000$)' in marks and '(750$ tem.)' in marks and '(765$)' in marks,overlay
+   assert marks.count('LONG')==1 and marks.count('L-EKLE')==1 and marks.count('TP')==1,overlay
+   assert '(1.000$)' in marks and '(750$)' in marks and '(765$)' in marks and '(%100)' in marks and '(%50)' in marks and 'GU' in marks and 'NU' in marks,overlay
   assert overlay['indicator']==overlay['bot']==overlay['both'],overlay
+  assert all(not any(x in mark for x in ['≈','tem.','TP1','önizleme']) for mark in overlay['both'])
   # With no actual record, a clearly marked read-only engine preview can show size.
   preview=page.evaluate("""()=>{const d=86400000,t=Date.UTC(2026,4,25),bars=Array.from({length:5},(_,i)=>({t:t+i*d,o:100,h:110,l:90,c:100,confirmed:true})),cv=document.createElement('canvas');cv.width=700;cv.height=500;const ctx=cv.getContext('2d'),labels=[];ctx.fillText=(s)=>labels.push(s);
-   const env={bars,curSym:{s:'BTCUSDT.P',src:'bnf'},curTf:{ms:d},i0:0,i1:4,pw:700,mainH:500,bw:20,xOf:i=>100+i*80,y:v=>250-v};const rev={plots:[],shapes:[],alertConds:[]};
-   const previous=window.__pcRevChartPreview;window.__pcRevChartPreview=()=>[{preview:true,sym:'BTCUSDT',tf:'1d',side:'SHORT',entryAt:t+d,entry:100,initialQty:10,initialMargin:1000,qty:10,status:'open',fills:[{kind:'TP1',at:t+2*d,price:95,qty:7.5,net:30}],addFills:[{kind:'ADD',at:t+3*d,price:98,qty:7.5,amount:735,margin:735}]}];
-   const draw=on=>{labels.length=0;window.__pcPaintOtherBots(ctx,{...env,tradeSlots:new Map(),revIndicator:on?rev:null});return [...labels]};
+   const env={bars,curSym:{s:'BTCUSDT.P',src:'bnf'},curTf:{ms:d},i0:0,i1:4,pw:700,mainH:500,bw:20,xOf:i=>100+i*80,y:v=>250-v};const rev={plots:[{title:'REV gerçek giriş nedeni',v:[2]}],shapes:[{title:'REV GU LONG',i:0},{title:'REV NU SHORT',i:3}],alertConds:[]};
+   const previous=window.__pcRevChartPreview;window.__pcRevChartPreview=()=>[{preview:true,sym:'BTCUSDT',tf:'1d',side:'SHORT',entryAt:t+d,entry:100,initialQty:10,initialMargin:1000,cashAtEntry:1000,qty:10,status:'open',fills:[{kind:'TP1',at:t+2*d,price:95,qty:7.5,net:30}],addFills:[{kind:'ADD',at:t+3*d,price:98,qty:7.5,amount:735,margin:735,cashAtAdd:1470}]}];
+   const draw=on=>{labels.length=0;window.__pcPaintOtherBots(ctx,{...env,tradeSlots:new Map(),revIndicator:on?rev:null,revShared:rev});return [...labels]};
    const indicator=draw(true);document.querySelector('#revBotCard [data-chart-bot=rev]').click();const bot=draw(false),both=draw(true);document.querySelector('#chartBotOrb-rev button[aria-label="REV-CZF Bot grafik katmanını kaldır"]').click();window.__pcRevChartPreview=previous;return{indicator,bot,both};}""")
   assert preview['indicator']==preview['bot']==preview['both'],preview
-  for marks in preview.values():assert all(x in marks for x in ['SHORT','S-EKLE','TP1','(≈1.000$)','(≈750$ tem.)','(≈735$)']),preview
+  for marks in preview.values():assert all(x in marks for x in ['SHORT','S-EKLE','TP','(1.000$)','(750$)','(735$)','(%100)','(%50)','GU','NU']),preview
   assert card.locator('[data-field=cash]').input_value()=='1000'
   assert card.locator('[data-field=strategy] option').evaluate_all('els=>els.map(x=>x.value)')==['rev25','rev50','rev75']
   for strategy in ['rev25','rev50','rev75']:

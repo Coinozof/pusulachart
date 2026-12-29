@@ -14757,6 +14757,7 @@ function* drawChart() {
   const tradeSlots=new Map();
   const revEntry=pineList.find(({a})=>isOriginalRevBotStudy(libraryItem(a.id)));
   const revIndicator=revEntry?.out||null;
+  const revShared=(revEntry||window.__pcRevChartVisible?.())?pineChartInstance({id:'p_czf_liq_next',uid:'__rev_shared_chart',inputs:{}},chartWindow):null;
   const revCandidateVisible=(m)=>{
     if(['tp','stop'].includes(m.kind)&&revEntry?.a.inputs?.['REV-CZF stop ve ara kâr işaretleri']===false)return false;
     const title='REV '+({add:'ekleme',tp:'ara kâr',entry:'giriş',exit:'çıkış',stop:'koruyucu stop'}[m.kind]||'giriş')+' '+(m.side===1?'LONG':'SHORT'),layer=revIndicator?.styles?.find(l=>l.title===title);
@@ -14766,7 +14767,7 @@ function* drawChart() {
   
   const paintPineOnMain = ({out}) => {
     // The bot ledger is the single authority for execution labels. Never mix unmatched Pine entries with recorded trades.
-    const view=out===revIndicator?{...out,shapes:out.shapes.filter(sh=>!revBotExecutionShape(sh))}:out;
+    const view=out===revIndicator?{...out,shapes:out.shapes.filter(sh=>!revBotExecutionShape(sh)&&!revBotDivergenceShape(sh))}:out;
     return paintPineSteps(ctx, view, { tradeSlots,bars, xOf, y, i0, i1, pw, bw, top:0, bottom:mainH, mode:out.meta.overlay ? 'main' : 'sig' });
   };
   for (const entry of pineList) if (entry.out.behindChart) { try { yield* paintPineOnMain(entry); } catch (e) { console.error('[Pine behind]', e); } }
@@ -15316,7 +15317,7 @@ function* drawChart() {
   if (typeof window.__pcPaintIctBot === 'function') {
     try { window.__pcPaintIctBot(ctx, { tradeSlots,bars, xOf, y, i0, i1, pw, bw, mainH, curSym, curTf }); } catch (e) { console.error('[ICT Bot paint]', e); }
   }
-  if(typeof window.__pcPaintOtherBots==='function') {try{window.__pcPaintOtherBots(ctx,{tradeSlots,bars,xOf,y,i0,i1,pw,bw,mainH,curSym,curTf,revIndicator,revRecorded,revCandidateVisible});}catch(e){console.error('[Radar bot paint]',e);}}
+  if(typeof window.__pcPaintOtherBots==='function') {try{window.__pcPaintOtherBots(ctx,{tradeSlots,bars,xOf,y,i0,i1,pw,bw,mainH,curSym,curTf,revIndicator,revShared,revRecorded,revCandidateVisible});}catch(e){console.error('[Radar bot paint]',e);}}
   /* TRADINGVIEW ALARMS & LAST LINE */
   state.alarms.forEach(a => {
     priceAlarmLevels(a).forEach((pv, vi) => {
@@ -27365,6 +27366,7 @@ const REV_BOT_SIGNAL_INPUTS=Object.freeze({
 });
 function isOriginalRevBotStudy(item){return item?.id==='p_czf_liq_next'&&item.code===libraryDefaultById.get(item.id)?.code;}
 function revBotChartInputs(item,input){return isOriginalRevBotStudy(item)?{...input,...REV_BOT_SIGNAL_INPUTS}:input;}
+function revBotDivergenceShape(sh){return /^REV (?:NU|GU) (?:LONG|SHORT)$/.test(sh.title||'');}
 function revBotExecutionShape(sh){return /^(?:REV (?:giriş|çıkış|ara kâr|koruyucu stop|ekleme) (?:LONG|SHORT)|Long etiketi|Short etiketi)$/.test(sh.title||'');}
 function czfPineOptions(item, symbol, chartTf, input, sourceBars, viewport, strategyConfig) {
   const options=studyPineOptions(item,symbol,chartTf,input,sourceBars,viewport,strategyConfig);
@@ -27547,9 +27549,9 @@ function getPineChartWorker(lane) {
         if (data.request) {
           record.requests.push(data.request);
           lane.queue.delete(job.uid);
-          const instance=state.lib.act.find(item=>item.uid===job.uid);
+          const instance=job.uid==='__rev_shared_chart'?{id:'p_czf_liq_next',uid:job.uid,inputs:{}}:state.lib.act.find(item=>item.uid===job.uid);
           // Resolving a new feed adds no chart pixels until the worker returns results.
-          if (instance && chartIndicatorVisible('pine:'+job.uid)) pineChartInstance(instance,job.viewport);
+          if (instance && (job.uid==='__rev_shared_chart'||chartIndicatorVisible('pine:'+job.uid))) pineChartInstance(instance,job.viewport);
         } else {
           const out = data.out;
           if (job.oiStatus) applyOiFeedStatus(out,job.oiStatus);
@@ -27647,6 +27649,7 @@ function standardWorkerPine(item) {
 }
 function chartPineOutputs(viewport) {
   const active = new Set(state.lib.act.map(inst=>inst.uid));
+  if(window.__pcRevChartVisible?.()||state.lib.act.some(a=>a.id==='p_czf_liq_next'&&chartIndicatorVisible('pine:'+a.uid)))active.add('__rev_shared_chart');
   for (const uid of pineChartResults.keys()) {
     if (!active.has(uid)) pineChartResults.delete(uid);
   }
@@ -56445,7 +56448,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="rejection-context.js?v=20261225quality1"></script>
 <script src="ict-model.js?v=202612271015"></script>
 <script src="ict-portfolio.js?v=market-close1"></script>
-<script src="research-journal.js?v=20261229-rev-margin"></script>
+<script src="research-journal.js?v=revstack-20261229-rev-margin"></script>
 <style>div[data-pc-unified-preview] > .pc-rule-tools{display:none!important}</style>
 <script src="bot-settings-policy.js?v=card4-save"></script>
 <script src="bot-settings-structure.js?v=card3"></script>
@@ -56477,9 +56480,9 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="market-pulse/financial-review.js?v=202612261210"></script>
 <script src="bot-setup-view.js?v=202612261359"></script>
 <script src="bot-card-rules.js?v=card4"></script>
-<script src="bot-chart-tools.js?v=20261229-rev-alarm"></script>
+<script src="bot-chart-tools.js?v=20261229-rev-stack"></script>
 <script src="paper-market-close-data.js?v=market-close2"></script>
-<script type="module" src="rev-czf-bot-panel.mjs?v=20261229-rev-alarm"></script>
+<script type="module" src="rev-czf-bot-panel.mjs?v=20261229-rev-stack"></script>
 <script src="don-czf-retired.js?v=1"></script>
 <script src="alfa-pa-v2/paper-session.js?v=market-close1" defer></script>
 <script src="alfa-pa-v2/research.js?v=20261225pa2" defer></script>

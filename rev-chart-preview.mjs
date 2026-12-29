@@ -1,7 +1,7 @@
 // Closed-candle-only chart preview of the actual REV engine. Never writes runtime,
 // journal or backtest storage; never requests an exchange or sends an alarm.
 import {revCzfEvents} from './cloudflare/rev-czf-generated.mjs?v=202612280050-revbot';
-import {create,apply,mark,history} from './rev-czf-bot-engine.mjs?v=202612280050';
+import {create,apply,mark,history} from './rev-czf-bot-engine.mjs?v=20261229-labels';
 export const frameForMs=ms=>({900000:'15m',1800000:'30m',3600000:'1h',7200000:'2h',14400000:'4h',21600000:'6h',43200000:'12h',86400000:'1d'})[ms]||null;
 export async function previewRev({bars,ms,symbol,policy,now=Date.now(),pause=()=>new Promise(r=>setTimeout(r,0))}){
  const frame=frameForMs(ms);
