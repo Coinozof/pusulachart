@@ -4,7 +4,7 @@
 const q=(s,r=document)=>r.querySelector(s),all=(s,r=document)=>[...r.querySelectorAll(s)];
 const prefsKey='pusula_chart_other_bots_v1',results=new Map(),controls=new Map();
 let prefs={};try{prefs=JSON.parse(localStorage.getItem(prefsKey)||'{}')||{}}catch{}
-const save=()=>{try{localStorage.setItem(prefsKey,JSON.stringify(prefs))}catch{}};
+const save=()=>{try{localStorage.setItem(prefsKey,JSON.stringify(prefs));return true;}catch{return false;}};
 const redraw=()=>window.__pcIctHost?.()?.sched?.();
 const btn=(title,html)=>{const b=document.createElement('button');b.type='button';b.title=title;b.setAttribute('aria-label',title);b.innerHTML=html;return b};
 const eyeIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="ict-eye-slash" d="m3 3 18 18"/></svg>';
@@ -13,6 +13,29 @@ const research=[['hybrid','Alfa + ICT Hibrit Bot','HBR'],['sniper','Sniper SMC B
 const researchKeys=new Set(research.map(x=>x[0]));
 const labels=[['alfa','Alfa Bot','ALFA'],['avwap','AVWAP-3XG','3XG'],['czf','CZF MTF','CZF'],...research];
 const source=(key)=>researchKeys.has(key)?q('#'+key+'BotCard'):key==='alfa'?q('#scAlfaBotPanel'):q('[data-radar-bot="'+(key==='avwap'?'AVWAP-3X':'CZF MTF')+'"]');
+// A research bot's Radar card and chart bell edit the same forward-only alarm preferences.
+function renderResearchAlarm(key,parent){
+ if(!researchKeys.has(key)||!parent)throw Error('Bot alarmı hazır değil.');
+ const setup=prefs[key]||(prefs[key]={attached:false,visible:true});
+ const cfg=setup.alarmPrefs||(setup.alarmPrefs={enabled:!!setup.alarm,entry:true,tp:true,exit:true,sound:true,armedAt:Date.now()});
+ const box=document.createElement('div');box.className='pc-research-alarm';box.dataset.researchAlarm=key;
+ const fields=[['enabled','Bot alarmı açık'],['entry','İşlem açıldığında / eklendiğinde'],['tp','TP gerçekleştiğinde'],['exit','İşlem kapandığında'],['sound','Sesli bildirim']];
+ const status=document.createElement('p');status.setAttribute('role','status');status.dataset.alarmSave='';status.textContent='Tercihler otomatik kaydedilir.';
+ for(const [k,label] of fields){
+  const l=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=!!cfg[k];check.dataset.alarmOption=k;l.append(check,document.createTextNode(' '+label));
+  check.onchange=()=>{const before={...cfg};cfg[k]=check.checked;if(k==='enabled'&&check.checked)cfg.armedAt=Date.now();const ok=save();
+   if(!ok)Object.assign(cfg,before);
+   for(const container of all('[data-research-alarm]'))if(container.dataset.researchAlarm===key){
+    for(const c of all('[data-alarm-option]',container))c.checked=!!cfg[c.dataset.alarmOption];
+    const note=q('[data-alarm-save]',container);if(note)note.textContent=ok?'Alarm tercihleri kaydedildi.':'Alarm tercihleri kaydedilemedi; önceki ayarlar korundu.';
+   }
+   if(ok&&k==='enabled'&&cfg.enabled)window.__pcIctHost?.()?.requestBotPermission?.();
+  };box.append(l);
+ }
+ const n=document.createElement('p');n.textContent='Yalnız gerçek ileri sanal giriş/ekleme/TP/çıkışlar. Tarihsel test ve grafik önizlemesi alarm üretmez. Telefon bildirimi için cihaz eşleştirme ve çalışan bot/veri bağlantısı gerekir.';
+ box.append(status,n);parent.append(box);
+}
+window.__pcRenderResearchAlarm=renderResearchAlarm;
 function closeCards(except){all('.ict-chart-card:not([hidden])').forEach(c=>{if(c!==except)c.dispatchEvent(new Event('ict-close'))})}
 function originalFields(key,alarm=false){
  const root=source(key);if(!root)return [];
@@ -59,6 +82,7 @@ function mount(key,label,short){
  remove.onclick=()=>{setup.attached=false;setup.visible=false;setAlfaVisible(false);orb.classList.remove('open');ball.setAttribute('aria-expanded','false');close();sync();redraw()};
  function open(alarmMode){
   closeCards(card);close();const h=document.createElement('header'),title=document.createElement('strong'),x=btn('Kapat','×');title.textContent=label+(alarmMode?' · Alarm':' · Ayarlar');h.append(title,x);x.onclick=close;card.append(h);
+  if(isResearch&&alarmMode&&key==='rev'){renderResearchAlarm(key,card);card.hidden=false;return;}
   if(isResearch&&alarmMode){
     const fields=[['enabled','Bot alarmı açık'],['entry','İşlem açıldığında'],['tp','TP gerçekleştiğinde'],['exit','İşlem kapandığında'],['sound','Sesli bildirim']];
     const cfg=setup.alarmPrefs||(setup.alarmPrefs={enabled:!!setup.alarm,entry:true,tp:true,exit:true,sound:true,armedAt:Date.now()});

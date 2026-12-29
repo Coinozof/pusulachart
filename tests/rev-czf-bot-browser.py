@@ -17,6 +17,31 @@ with sync_playwright() as p:
   panel=page.locator('#revBotCard');expect(panel.locator('[data-summary-action=market-close]')).to_have_count(1)
   assert panel.locator('[data-summary-action=market-close]').evaluate("e=>e.nextElementSibling.dataset.summaryAction==='pairs'")
   page.wait_for_function("!!document.querySelector('#chartBotOrb-rev')")
+  # The Radar alarm opens inside the mobile/desktop card without needing a visible chart orb.
+  alarm=card.get_by_role('button',name='ALARM',exact=True)
+  expect(alarm).to_be_enabled()
+  alarm.click()
+  prefs=card.locator('[data-research-alarm=rev]')
+  expect(prefs).to_be_visible()
+  enabled=prefs.locator('[data-alarm-option=enabled]')
+  expect(enabled).not_to_be_checked()
+  page.evaluate("window.__pcRelayResearchBotEvent=(e,c)=>{(window.revAlertEvents??=[]).push(e);};window.__pcIctHost=(()=>{const h=window.__pcIctHost;return ()=>({...h(),requestBotPermission:()=>{}})})()")
+  enabled.check()
+  expect(prefs.locator('[data-alarm-save]')).to_have_text('Alarm tercihleri kaydedildi.')
+  assert page.evaluate("JSON.parse(localStorage.getItem('pusula_chart_other_bots_v1')).rev.alarmPrefs.enabled")
+  page.evaluate("window.__pcResearchAlarmEvents('rev',[{id:'rev-alarm-fixture',kind:'entry',time:Date.now(),side:1,sym:'BTCUSDT.P',price:100,tf:'1G',bot:'REV-CZF'},{id:'old-rev-fixture',kind:'entry',time:Date.now()-7200000,side:1,sym:'BTCUSDT.P',price:100,tf:'1G',bot:'REV-CZF'}]);window.__pcResearchAlarmEvents('rev',[{id:'rev-alarm-fixture',kind:'entry',time:Date.now(),side:1,sym:'BTCUSDT.P',price:100,tf:'1G',bot:'REV-CZF'}])")
+  assert page.evaluate("window.revAlertEvents.map(x=>x.id)")==['rev-alarm-fixture']
+  page.evaluate("document.querySelector('#revChartAlarm').click()")
+  chartprefs=page.locator('#chartBotCard-rev [data-research-alarm=rev]')
+  expect(chartprefs.locator('[data-alarm-option=enabled]')).to_be_checked()
+  page.evaluate("let c=document.querySelector('#chartBotCard-rev [data-alarm-option=sound]');c.checked=false;c.dispatchEvent(new Event('change'))")
+  expect(prefs.locator('[data-alarm-option=sound]')).not_to_be_checked()
+  page.evaluate("document.querySelector('#chartBotCard-rev').dispatchEvent(new Event('ict-close'))")
+  alarm.click()
+  expect(prefs).not_to_be_visible()
+  alarm.click()
+  expect(prefs.locator('[data-alarm-option=enabled]')).to_be_checked()
+  alarm.click()
   # A user can see the same actual fill in the indicator view, the bot view, and combined view.
   overlay=page.evaluate("""()=>{const d=86400000,t=Date.UTC(2026,4,25),bars=Array.from({length:5},(_,i)=>({t:t+i*d,o:100,h:110,l:90,c:100,confirmed:true})),cv=document.createElement('canvas');cv.width=700;cv.height=500;const ctx=cv.getContext('2d'),labels=[];const f=ctx.fillText.bind(ctx);ctx.fillText=(s,...args)=>{labels.push(s);return f(s,...args)};
    const env={bars,curSym:{s:'BTCUSDT.P',src:'bnf'},curTf:{ms:d},i0:0,i1:4,pw:700,mainH:500,bw:20,xOf:i=>100+i*80,y:v=>250-v};
@@ -64,6 +89,12 @@ with sync_playwright() as p:
     archive.click()
     expect(card.locator('[data-field=scope]')).to_have_value('history:BTCUSD-BITSTAMP')
     expect(card.get_by_role('button',name='BOTU BAŞLAT')).to_be_disabled()
+    expect(alarm).to_be_enabled()
+    alarm.click()
+    expect(prefs).to_be_visible()
+    expect(prefs.locator('[data-alarm-option=enabled]')).to_be_checked()
+    expect(prefs).to_contain_text('Tarihsel test ve grafik önizlemesi alarm üretmez')
+    alarm.click()
     card.locator('[data-field=scope]').select_option('current')
    else: card.locator('.pc-bot-pair-head button').click()
   # Historical index selection is separate from the saved USD-M bot scope.
@@ -79,6 +110,7 @@ with sync_playwright() as p:
   expect(card.locator('.pc-unified-status')).to_contain_text('maliyetsiz',timeout=30000)
   expect(card.locator('[data-field=excel]')).to_be_enabled()
   assert page.evaluate("!window.PusulaPaperRuntime.create('rev-czf').load()")
+  assert page.evaluate('window.revAlertEvents.length')==1
   assert page.evaluate("window.__pcRevBotChartPolicy().saved")
   card.locator('[data-field=scope]').select_option('current')
   card.get_by_role('button',name='KAYDET',exact=True).click()
@@ -112,6 +144,9 @@ with sync_playwright() as p:
   if page.locator('#revBody').evaluate('e=>e.hidden'):
    page.locator('#revSettings').click()
   expect(page.locator('[data-unified-bot=rev] [data-field=excel]')).to_be_enabled()
+  card=page.locator('[data-unified-bot=rev]')
+  card.get_by_role('button',name='ALARM',exact=True).click()
+  expect(card.locator('[data-research-alarm=rev] [data-alarm-option=enabled]')).to_be_checked()
   assert not errors,errors
   print(w,'REV-CZF card, backtest, XLSX, independent lease, save/stop + market confirmation PASS',flush=True)
   page.close()
