@@ -223,7 +223,7 @@ function drawCloseRecords(ctx,e,records,find,side,delta=0,stack=new Map(),skipTe
 function reversalPairs(rows,find,entryAt,closeDelta=()=>0){const pairs=new Map(),used=new Set();for(const q of rows){const t=entryAt(q),i=find(t);if(!Number.isFinite(t)||i<0)continue;for(const p of rows){if(p===q||p.side!==-q.side||p.sym!==q.sym||p.bt!==q.bt||!!p.preview!==!!q.preview)continue;const r=p.closes?.at(-1);if(!r||used.has(r)||/^TP/i.test(r.kind)||find(r.t-closeDelta(p))!==i||r.t>t+1)continue;pairs.set(q,r);used.add(r);break;}}return{pairs,used};}
 
 window.PusulaBotEntryLabel={money:entryMoney,draw:drawEntryAmount,closes:closeRecords,drawCloses:drawCloseRecords,drawEntry:drawTradeEntry,drawPrice:drawPriceTriangle,pair:reversalPairs};
-const trade=(p,key,bt)=>({preview:p.preview===true,adds:key==='rev'&&Array.isArray(p.addFills)?p.addFills:[],sym:norm(p.sym||p.symbol||p.pair),t:stamp(p.entryAt??p.entryTs??p.entryTime??p.at)-(key==='rev'&&bt?1:0),entry:Number(p.entryPrice??p.entry??p.price),money:(()=>{const m=entryMoney(p,Number(p.entryPrice??p.entry??p.price));return m&&p.preview?{...m,preview:true}:m;})(),closes:closeRecords(p,Number(p.entryPrice??p.entry??p.price),p.side===1||String(p.side).toUpperCase()==='LONG'?1:-1),side:p.side===1||String(p.side).toUpperCase()==='LONG'?1:p.side===-1||String(p.side).toUpperCase()==='SHORT'?-1:0,exit:stamp(p.exitAt??p.exitTs??p.exitTime??p.t),stop:Number(p.stop??p.sl),target:Number(p.target??p.tp??p.tp2),tp1:Number(p.tp1),tf:(key==='czf'&&p.tf==='1d'?'1m':p.signalTf??p.tf??p.hours)??(p.mode==='swing'?4:null),key,bt});
+const trade=(p,key,bt)=>({cashAtEntry:Number(p.cashAtEntry),signalAt:Number(p.signalAt),preview:p.preview===true,adds:key==='rev'&&Array.isArray(p.addFills)?p.addFills:[],sym:norm(p.sym||p.symbol||p.pair),t:stamp(p.entryAt??p.entryTs??p.entryTime??p.at)-(key==='rev'&&bt?1:0),entry:Number(p.entryPrice??p.entry??p.price),money:(()=>{const m=entryMoney(p,Number(p.entryPrice??p.entry??p.price));return m&&p.preview?{...m,preview:true}:m;})(),closes:closeRecords(p,Number(p.entryPrice??p.entry??p.price),p.side===1||String(p.side).toUpperCase()==='LONG'?1:-1),side:p.side===1||String(p.side).toUpperCase()==='LONG'?1:p.side===-1||String(p.side).toUpperCase()==='SHORT'?-1:0,exit:stamp(p.exitAt??p.exitTs??p.exitTime??p.t),stop:Number(p.stop??p.sl),target:Number(p.target??p.tp??p.tp2),tp1:Number(p.tp1),tf:(key==='czf'&&p.tf==='1d'?'1m':p.signalTf??p.tf??p.hours)??(p.mode==='swing'?4:null),key,bt});
 const researchResults=new Map(),researchPending=new Map(),researchWatch=new Map(),seenForward=new Map(),scanSeen=new Map();let alfaV2Rows=[];
 const V=window.PusulaSetupView,filled=new Map(),nativeStreams=new Map();
 function watchFor(k){const streams=nativeStreams.get(k);if(!streams)return researchWatch.get(k)||{};
@@ -312,19 +312,77 @@ function revRecorded(e){
   const sig=JSON.stringify([p.bt,p.t,p.entry,p.side]);if(seen.has(sig))return false;seen.add(sig);return true;});
 }
 window.__pcRevRecorded=revRecorded;
+window.__pcRevChartVisible=()=>{const p=controls.get('rev')?.setup;return !!(p?.attached&&p.visible);};
 window.__pcRevProjected=revProjected;
-function drawRevCandidate(ctx,e,m,stack){
- const b=e.bars[m.i],long=m.side===1,below=m.kind==='add'||m.kind==='entry'?long:!long;
- if(!b||m.i<e.i0||m.i>e.i1)return;
- const col=m.kind==='tp'?'#0e7490':m.kind==='stop'?'#dc2626':long?'#2563eb':'#ea580c',text=m.kind==='tp'?'TP?':m.kind==='entry'?(long?'LONG?':'SHORT?'):m.kind==='exit'?'S?':m.kind==='stop'?'SL?':long?'L-EKLE?':'S-EKLE?',x=e.xOf(m.i),dir=below?'belowbar':'abovebar',prior=tradeSlot(stack,m.i,dir,16);
- let yy=below?e.y(b.l)+9+prior:e.y(b.h)-23-prior;
- if(!Number.isFinite(yy)||e.mainH<13)return;yy=Math.max(0,Math.min(e.mainH-13,yy));
- ctx.save();ctx.font='bold 10px sans-serif';ctx.textAlign='center';ctx.textBaseline='top';ctx.fillStyle=col;ctx.globalAlpha=.75;const w=ctx.measureText(text).width;
- ctx.fillText(text,Math.min(e.pw-w/2,Math.max(w/2,x)),yy);ctx.restore();
+// REV only: both toggles use the identical, single canvas label layer.
+function drawRevLabels(ctx,e,rows,find,stack,study,candidates=[]){
+ const groups=new Map(),divs=new Map(),entryCauses=study?.plots?.find(p=>p.title==='REV gerçek giriş nedeni')?.v||[];
+ const pct=(n,d)=>Number.isFinite(n)&&Number.isFinite(d)&&d>0?100*n/d:null;
+ const pctText=n=>Number.isFinite(n)?'(%'+n.toLocaleString('tr-TR',{maximumFractionDigits:2})+')':null;
+ const line=(text,color)=>({text,color,badge:/^(?:LONG|SHORT|L-EKLE|S-EKLE|TP|SL|S|NU|GU)\??$/.test(text||'')}),neutral='#64748b';
+ const dirColor=side=>side===1?'#2563eb':'#ea580c';
+ const moneyText=n=>Number.isFinite(n)&&n>0?'('+dollar(n)+')':null;
+ const append=(i,side,lines)=>{if(i<e.i0||i>e.i1||!e.bars[i])return;const key=i+'|'+side,g=groups.get(key)||{i,side,lines:[]};g.lines.push(...lines.filter(v=>v.text));groups.set(key,g);};
+ const inRange=t=>Number.isFinite(t)&&t>=e.bars[0].t&&t<e.bars.at(-1).t+(e.curTf?.ms||3600000);
+ for(const sh of study?.shapes||[]){const m=/^REV (NU|GU) (LONG|SHORT)$/.exec(sh.title||'');if(!m||sh.display==='none')continue;const side=m[2]==='LONG'?1:-1,k=sh.i+'|'+side;const set=divs.get(k)||new Set();set.add(m[1]);divs.set(k,set);}
+ const consume=(i,side,signal=i)=>{const key=i+'|'+side,got=new Set(divs.get(key)||[]);divs.delete(key);const cause=entryCauses[signal];if(cause===1)got.add('NU');if(cause===2)got.add('GU');return [...got].map(t=>line(t,dirColor(side)));};
+ const entry=(i,p,money,price,base,isAdd=false)=>{if(i<e.i0||i>e.i1||!e.bars[i])return;const side=p.side,col=dirColor(side);drawPriceTriangle(ctx,e,i,price);
+  const signal=!isAdd&&inRange(p.signalAt-1)?find(p.signalAt-1):i;
+  append(i,side,[line(isAdd?(side===1?'L-EKLE':'S-EKLE'):(side===1?'LONG':'SHORT'),col),...consume(i,side,signal),line(moneyText(money?.amount),col),line(pctText(money?.kind==='cash'?pct(money.amount,base):null),neutral)]);
+ };
+ for(const p of rows){
+  if(inRange(p.t))entry(find(p.t),p,p.money,p.entry,p.cashAtEntry);
+  const delta=p.bt?1:0;
+  for(const a of p.adds||[]){const t=a.at-delta;if(inRange(t)&&a.price>0)entry(find(t),p,{amount:a.margin??a.amount,kind:a.margin>0?'cash':'position'},a.price,Number(a.cashAtAdd),true);}
+  for(const r of p.closes||[]){const t=r.t-delta;if(!inRange(t))continue;const i=find(t);if(i<e.i0||i>e.i1||!e.bars[i])continue;
+   drawPriceTriangle(ctx,e,i,r.price);
+   const tag=/^TP|TARGET/i.test(r.kind)?'TP':/STOP|^SL/i.test(r.kind)?'SL':'S',col=pnlColor(r);
+   const pnl=Number.isFinite(r.net)?'('+(r.net<0?'-':r.net>0?'+':'')+dollar(r.net)+')':null;
+   append(i,-p.side,[line(tag,col),...consume(i,-p.side),line(moneyText(r.amount),neutral),line(pctText(r.pct),neutral),line(pnl,col)]);
+  }
+ }
+ for(const m of candidates){const side=m.side,tag=m.kind==='tp'?'TP?':m.kind==='entry'?(side===1?'LONG?':'SHORT?'):m.kind==='add'?(side===1?'L-EKLE?':'S-EKLE?'):m.kind==='stop'?'SL?':'S?';
+  append(m.i,['entry','add'].includes(m.kind)?side:-side,[line(tag,dirColor(side)),...consume(m.i,side)]);
+ }
+ for(const [key,set] of divs){const [i,side]=key.split('|').map(Number);append(i,side,[...set].map(t=>line(t,dirColor(side))));}
+ // Outward order: the signal is closest to its candle; the divergence and numbers
+ // follow on separate lines. Stack all fills on the same candle, not independent clamped labels.
+ const occupied=[];
+ ctx.save();ctx.textAlign='center';ctx.textBaseline='top';ctx.font='bold 10px sans-serif';
+ for(const g of groups.values()){
+  const b=e.bars[g.i],x=e.xOf(g.i),high=e.y(b.h),low=e.y(b.l);if(![x,high,low].every(Number.isFinite)||!g.lines.length)continue;
+  const textWidth=text=>ctx.measureText?ctx.measureText(text).width:text.length*6;
+  const width=Math.max(...g.lines.map(l=>textWidth(l.text)))+8;
+  const step=12,height=g.lines.length*step,dir=g.side===1?'belowbar':'abovebar';
+  if(height>e.mainH)continue;
+  let found=null;
+  const fit=(cx,top)=>top>=0&&top+height<=e.mainH&&!occupied.some(r=>cx+width/2>r.left&&cx-width/2<r.right&&top<r.bottom&&top+height>r.top);
+  const cx0=Math.min(e.pw-width/2,Math.max(width/2,x));
+  for(const d of [dir,dir==='abovebar'?'belowbar':'abovebar']){
+   const prior=stack.get(g.i+'|'+d)||0,above=d==='abovebar',base=above?high-9-prior-height:low+9+prior;
+   for(let off=0;off<e.mainH;off+=step){
+    const top=base+(above?-off:off);if(top<0||top+height>e.mainH)break;
+    if(fit(cx0,top)){found={cx:cx0,top,above,d,used:prior+off};break;}
+   }
+   if(found)break;
+  }
+  if(!found){ // At a chart edge, shift sideways rather than cover an existing label.
+   const above=dir==='abovebar',base=Math.max(0,Math.min(e.mainH-height,above?high-9-height:low+9));
+   for(let off=0;off<e.pw&&!found;off+=Math.max(width,1))for(const sign of [1,-1]){
+    const cx=Math.min(e.pw-width/2,Math.max(width/2,cx0+sign*off));
+    if(fit(cx,base)){found={cx,top:base,above,d:dir,used:stack.get(g.i+'|'+dir)||0};break;}
+   }
+  }
+  if(!found)continue;
+  const {cx,top,above}=found;occupied.push({left:cx-width/2,right:cx+width/2,top,bottom:top+height});stack.set(g.i+'|'+found.d,found.used+height+5);
+  for(let j=0;j<g.lines.length;j++){const l=g.lines[j],yy=top+(above?g.lines.length-1-j:j)*step;ctx.fillStyle=l.color;if(l.badge){const w=textWidth(l.text)+6;ctx.fillRect?.(cx-w/2,yy,w,11);ctx.fillStyle='#fff';}ctx.fillText(l.text,cx,yy);}
+ }
+ ctx.restore();
 }
+window.__pcDrawRevLabels=drawRevLabels;
 window.__pcPaintOtherBots=(ctx,e)=>{
  const {bars,xOf,y,i0,i1,pw,mainH,bw}=e;if(!bars?.length||!e.curSym)return;
- if(!['bn','bnf'].includes(e.curSym.src)){if(e.revIndicator){const stack=e.tradeSlots||new Map(),span=Number(e.curTf?.ms)||86400000;for(const m of revProjection(e.revIndicator,bars,span))if(e.revCandidateVisible?.(m)!==false)drawRevCandidate(ctx,e,m,stack);}return;}
+ if(!['bn','bnf'].includes(e.curSym.src)){const rev=e.revShared||e.revIndicator;if(rev&&(e.revIndicator||window.__pcRevChartVisible())){const stack=e.tradeSlots||new Map(),span=Number(e.curTf?.ms)||86400000;drawRevLabels(ctx,e,[],()=>-1,stack,rev,revProjection(rev,bars,span));}return;}
  const sym=norm(e.curSym.s),span=Number(e.curTf?.ms)||(bars.length>1?bars.at(-1).t-bars.at(-2).t:3600000),find=t=>{let a=0,b=bars.length;while(a<b){const m=(a+b)>>1;if(bars[m].t<=t)a=m+1;else b=m}return a-1};
  const opened=q('.ict-chart-card:not([hidden]) [data-setup-list]');if(opened&&(opened.dataset.setupContext!==sym+'|'+span||Number(opened.dataset.nextExpiry)<=Date.now()))renderWatchList(opened.dataset.setupList,opened,e);
  const rows=window.__pcChartBotTrades?.()||[],exitStack=e.tradeSlots||new Map();
@@ -336,6 +394,7 @@ window.__pcPaintOtherBots=(ctx,e)=>{
   V.draw(ctx,e,active,label+(e.curSym.src==='bn'?' USD-M':''),find);
   let scoped=key==='rev'?(e.revRecorded??revRecorded(e)):list.filter(p=>p.sym===sym&&sameFrame(p,span)&&p.side);
   if(key==='rev'){
+   const study=e.revShared||revIndicator;let candidates=[];
    const covered=window.__pcRevChartCoverage?.(e.curSym.s,span)||[];
    const recordedStart=scoped.length?Math.min(...scoped.map(p=>p.t)):Infinity;
    const canPreview=t=>t<recordedStart&&!covered.some(([a,b])=>t>=a&&t<b);
@@ -344,11 +403,9 @@ window.__pcPaintOtherBots=(ctx,e)=>{
     // Do not project inside actual test/session coverage, or overlay a preview with its real trade.
     const rows=preview.map(r=>trade(r,'rev',true)).filter(p=>canPreview(p.t));
     for(const p of rows){p.adds=p.adds.filter(a=>canPreview(a.at-1));p.closes=p.closes.filter(r=>canPreview(r.t-1));}
-    if(rows.some(p=>find(p.t)>=i0&&find(p.t)<=i1||p.closes.some(r=>find(r.t-1)>=i0&&find(r.t-1)<=i1)||p.adds.some(r=>find(r.at-1)>=i0&&find(r.at-1)<=i1))){
-     ctx.save();ctx.fillStyle='#64748b';ctx.textAlign='right';ctx.textBaseline='top';ctx.fillText('REV önizleme ≈ · fonlama hariç',pw-8,8);ctx.restore();
-    }
     scoped=[...scoped,...rows];
-   }else if(revIndicator)for(const m of revProjection(revIndicator,e.bars,span))if(canPreview(bars[m.i]?.t)&&e.revCandidateVisible?.(m)!==false)drawRevCandidate(ctx,e,m,exitStack);
+   }else if(study)candidates=revProjection(study,e.bars,span).filter(m=>canPreview(bars[m.i]?.t));
+   drawRevLabels(ctx,e,scoped,find,exitStack,study,candidates);continue;
   }
   const {pairs,used}=reversalPairs(scoped,find,p=>p.t,p=>p.key==='rev'&&p.bt?1:0);
   for(const p of scoped){drawCloseRecords(ctx,e,p.closes,find,p.side,p.key==='rev'&&p.bt?1:0,exitStack,used);for(const a of p.adds||[]){const t=a.at-(p.key==='rev'&&p.bt?1:0),i=find(t);if(Number.isFinite(t)&&i>=i0&&i<=i1&&bars[i]&&a.price>0&&(a.margin>0||a.amount>0))drawTradeEntry(ctx,e,i,p.side,{amount:a.margin>0?a.margin:a.amount,kind:a.margin>0?'cash':'position',preview:p.preview},a.price,null,exitStack,true);}if(!Number.isFinite(p.t)||!(p.entry>0)||p.t<bars[0].t||p.t>=bars.at(-1).t+span)continue;const i=find(p.t);if(i<i0||i>i1)continue;const x=xOf(i),yy=y(p.entry),bar=bars[i],long=p.side===1,col=long?'#2563eb':'#ea580c',py=long?Math.min(mainH-10,y(bar.l)+10):Math.max(10,y(bar.h)-10);ctx.fillStyle=col;

@@ -1,7 +1,7 @@
-import {previewRev,frameForMs} from './rev-chart-preview.mjs?v=20261229-1';
+import {previewRev,frameForMs} from './rev-chart-preview.mjs?v=20261229-2';
 import {loadBacktest,saveBacktest} from './rev-czf-backtest-store.mjs?v=1';
 import {revCzfEvents} from './cloudflare/rev-czf-generated.mjs?v=202612280050-revbot';
-import {create,apply,mark,history,closeMarket,tp1Ratio} from './rev-czf-bot-engine.mjs?v=202612280050';
+import {create,apply,mark,history,closeMarket,tp1Ratio} from './rev-czf-bot-engine.mjs?v=20261229-labels';
 import {historicalFunding as readHistoricalFunding} from './rev-czf-funding.mjs?v=1';
 const root=globalThis,$=id=>document.getElementById(id),host=()=>root.__pcIctHost?.(),S=()=>root.PusulaBotScope,P=()=>root.PusulaBotSettingsPolicy,V=()=>root.PusulaBotSettingsView;
 const paperDraft=(x={})=>{const cash=x.cash==null||x.cash===''?1000:x.cash;return {...x,cash,available:x.available==null||x.available===''?Math.min(1000,Number(cash)):x.available};};
