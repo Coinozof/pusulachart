@@ -19532,8 +19532,8 @@ renderSplitLayout();
 const sideRailTabs = {watch:'#btnWatch',cal:'#btnCal',news:'#btnNews',obj:'#btnObj'};
 const sideToggle = $('#sideToggle');
 sideToggle.onclick = () => {
-  if ($('#rightPanel').classList.contains('hidden')) openSideTab(state.sideTab || 'watch');
-  else closeSidePanel();
+  if ($('#rightPanel').classList.contains('hidden')) openSideTab(state.sideTab || 'watch',false,true);
+  else closeSidePanel(true);
 };
 function selectSideRail(tab) {
   sideToggle.setAttribute('aria-expanded',String(!!tab));
@@ -19580,38 +19580,66 @@ scanFiltersToggle.onclick=()=>{
     sideWorkspace.classList.toggle('show-scan-filters',expanded);
   }
 };
-function releaseSideDock() {
+// Right-rail navigation is cosmetic; do not serialize all trades and profile
+// layouts before the browser can paint the selected panel.
+let sideVisualEpoch=0,sideSavePending=false,sideSaveTimer=0;
+function afterSidePaint(fn) {
+  let done=false;
+  const run=()=>{if(done)return;done=true;clearTimeout(fallback);fn();};
+  const fallback=setTimeout(run,160);
+  if(!document.hidden)requestAnimationFrame(()=>requestAnimationFrame(run));
+}
+function persistSidePanelSoon(){
+  sideSavePending=true;
+  clearTimeout(sideSaveTimer);
+  // One last state write if the window closes before the deferred paint.
+  sideSaveTimer=setTimeout(flushSidePanelSave,180);
+}
+function flushSidePanelSave(){
+  if(!sideSavePending)return;
+  sideSavePending=false;clearTimeout(sideSaveTimer);sideSaveTimer=0;saveState();
+}
+window.addEventListener('pagehide',flushSidePanelSave);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flushSidePanelSave();});
+function finishSideVisual(epoch,fast,work,persist=true){
+  if(!fast){if(persist)saveState();work();return;}
+  if(persist)persistSidePanelSoon();
+  afterSidePaint(()=>{if(epoch!==sideVisualEpoch)return;work();});
+}
+function releaseSideDock(fast=false) {
   if (!sideWorkspace.contains($('#dock'))) return;
   $('#chartRangeBar').before($('#dock'));
   sideWorkspace.classList.add('hidden');
-  renderDockPanel(dockTab(),false);
+  renderDockPanel(dockTab(),false,fast);
 }
-function closeSidePanel() {
-  releaseSideDock();
+function closeSidePanel(fast=false) {
+  fast=fast===true||fast?.type==='click';
+  const epoch=++sideVisualEpoch;
+  $('#rightPanel').classList.add('hidden');
+  releaseSideDock(fast);
   wlCloseDD();
   mountMobileCalendarNews(false);
-  $('#rightPanel').classList.add('hidden');
   const _sc = $('#socialConnCard'); if (_sc) _sc.classList.add('hidden');
   state.sideOpen = false;
   selectSideRail(null);
-  syncBottomPanelInsets();
-  saveState(); sched();
+  finishSideVisual(epoch,fast,()=>{syncBottomPanelInsets();sched();});
 }
-function openSideTab(tab, toggle = false) {
+function openSideTab(tab, toggle = false, fast = toggle) {
   if (tab === 'alarm') { openAlarmCenter('alarms', toggle); return; }
   const rp = $('#rightPanel');
   const combined = mobileDockMedia.matches && ['cal','news'].includes(tab);
   if (combined) tab = 'news';
   if (toggle && !rp.classList.contains('hidden') && state.sideTab === tab) {
-    closeSidePanel();
+    closeSidePanel(fast);
     return;
   }
+  const epoch=++sideVisualEpoch;
   const inSidebar=!mobileDockMedia.matches && sideDockTabs.has(tab);
-  if (!inSidebar) releaseSideDock();
+  if (!inSidebar) releaseSideDock(fast);
   if (tab !== 'watch') wlCloseDD();
   if (tab !== 'social') { const sc = $('#socialConnCard'); if (sc) sc.classList.add('hidden'); }
   mountMobileCalendarNews(combined);
-  state.sideTab = tab; state.sideOpen = true; rp.dataset.mobileTab=tab; rp.classList.remove('hidden'); saveState();
+  state.sideTab = tab; state.sideOpen = true; rp.dataset.mobileTab=tab; rp.classList.remove('hidden');
   ['watch','cal','news','order','social','obj'].forEach(k => {
     const hidden = k !== tab && !(combined && k === 'cal');
     $('#card-'+k).classList.toggle('hidden',hidden);
@@ -19624,18 +19652,20 @@ function openSideTab(tab, toggle = false) {
     if (dock.parentElement!==sideWorkspace) sideWorkspace.append(dock);
     $('#sideWorkspaceTitle').textContent=$('#workspaceRail [data-dock="'+tab+'"]').getAttribute('aria-label');
     scanFiltersToggle.hidden=tab!=='scan';
-    renderDockPanel(tab,true);
+    renderDockPanel(tab,true,fast);
     dock.scrollTop=0;
   }
   if (window.innerWidth < 768 && !$('#dock').classList.contains('collapsed')) setDockPanel(dockTab(),false);
-  if (tab === 'watch') { clearWlUnread(); renderWatchlist(); refreshWlMetrics(); }
-  if (tab === 'cal' || combined) { clearCalUnread(); renderCalendar(); }
-  if (tab === 'news') { renderNewsList(); if(!cachedNews.length)loadNews(false); }
-  if (tab === 'social') { if (typeof window.pcClearSocialUnread === 'function') window.pcClearSocialUnread(); if (typeof pcRenderSocial === 'function') pcRenderSocial(); }
-  if (tab === 'order' && typeof window.pcSyncOrderPanel === 'function') { window.pcSyncOrderPanel(); }
-  if (tab === 'obj') { renderObjTree(); }
-  syncBottomPanelInsets();
-  sched();
+  finishSideVisual(epoch,fast,()=>{
+    if (tab === 'watch') { clearWlUnread(); renderWatchlist(); refreshWlMetrics(); }
+    if (tab === 'cal' || combined) { clearCalUnread(); renderCalendar(); }
+    if (tab === 'news') { renderNewsList(); if(!cachedNews.length)loadNews(false); }
+    if (tab === 'social') { if (typeof window.pcClearSocialUnread === 'function') window.pcClearSocialUnread(); if (typeof pcRenderSocial === 'function') pcRenderSocial(); }
+    if (tab === 'order' && typeof window.pcSyncOrderPanel === 'function') { window.pcSyncOrderPanel(); }
+    if (tab === 'obj') { renderObjTree(); }
+    syncBottomPanelInsets();
+    sched();
+  });
 }
 $('#btnWatch').onclick = () => openSideTab('watch', true);
 $('#btnCal').onclick = () => openSideTab('cal', true);
@@ -34681,18 +34711,18 @@ $('#importJsonFile').onchange = (e) => {
 /* ======================== BOTTOM DOCK (PINE, STRAT, SCAN, JOURNAL) ======================== */
 let currentDockTab = 'pine';
 function dockTab() { return currentDockTab; }
-function setDockPanel(tab,expanded) {
+function setDockPanel(tab,expanded,fast=false) {
   if (expanded && !mobileDockMedia.matches && sideDockTabs.has(tab)) {
-    openSideTab(tab);
+    openSideTab(tab,false,fast);
     return;
   }
   if (sideWorkspace.contains($('#dock'))) {
-    closeSidePanel();
+    closeSidePanel(fast);
     if (!expanded) return;
   }
-  renderDockPanel(tab,expanded);
+  renderDockPanel(tab,expanded,fast);
 }
-function renderDockPanel(tab,expanded) {
+function renderDockPanel(tab,expanded,fast=false) {
   currentDockTab = tab;
   const dock = $('#dock');
   dock.dataset.dockKind=tab;
@@ -34712,12 +34742,14 @@ function renderDockPanel(tab,expanded) {
   const scanBar = $('#dockScanBar');
   if (scanBar) scanBar.hidden = !(expanded && tab === 'scan');
   if (expanded && tab === 'scan') {
-    setTimeout(() => {
+    const openScan=()=>{
+      if(dockTab()!=='scan'||dock.classList.contains('collapsed'))return;
       if (typeof window.pcSyncScanBar === 'function') window.pcSyncScanBar();
       window.pcRenderAvwapPriceWatch?.();
       renderRadarOpenCounts();
       accountWorkspace.refreshBotStatus?.();
-    }, 25);
+    };
+    if(fast)afterSidePaint(openScan);else setTimeout(openScan,25);
   }
   if (expanded && tab === 'strat') {
     if (mobileDockMedia.matches) {
@@ -34726,11 +34758,13 @@ function renderDockPanel(tab,expanded) {
       const targetH = (savedH >= 160 && savedH <= parentH * 0.9) ? savedH : Math.round(parentH * 0.50);
       dock.style.height = targetH + 'px';
     }
-    setTimeout(() => {
+    const openStrat=()=>{
+      if(dockTab()!=='strat'||dock.classList.contains('collapsed'))return;
       if (typeof window.pcSyncStratDock === 'function') {
         window.pcSyncStratDock({ restoreLast: true, blinkIfEmpty: true, autoRun: true, onOpen: true });
       }
-    }, 30);
+    };
+    if(fast)afterSidePaint(openStrat);else setTimeout(openStrat,30);
   }
   $('#dockPanelTitle').textContent = (tab === 'journal') ? 'İŞLEM GÜNLÜĞÜ' : ($('#workspaceRail [data-dock="'+tab+'"]')?.title || ({pine:'Pine Script',strat:'Strateji backtest',journal:'İŞLEM GÜNLÜĞÜ'}[tab] || 'Alt panel'));
   for (const button of $$('[data-dock]')) {
@@ -34741,13 +34775,14 @@ function renderDockPanel(tab,expanded) {
   $('#mobilePineBtn').classList.toggle('active',expanded && ['pine','strat','journal','position'].includes(tab));
   for (const panel of $$('#dock [data-panel]')) panel.hidden = panel.dataset.panel !== tab;
   if (expanded) {
-    if (window.innerWidth < 768 && state.sideOpen) closeSidePanel();
-    renderDock();
+    if (window.innerWidth < 768 && state.sideOpen) closeSidePanel(fast);
+    if(fast){const epoch=sideVisualEpoch;afterSidePaint(()=>{if(epoch===sideVisualEpoch&&dockTab()===tab&&!dock.classList.contains('collapsed'))renderDock();});}
+    else renderDock();
   }
-  sched();
+  if(fast)afterSidePaint(()=>sched());else sched();
 }
-$('#dockToggle').onclick = () => setDockPanel(dockTab(),false);
-if ($('#jDockMinBtn')) $('#jDockMinBtn').onclick = () => setDockPanel(dockTab(),false);
+$('#dockToggle').onclick = () => setDockPanel(dockTab(),false,true);
+if ($('#jDockMinBtn')) $('#jDockMinBtn').onclick = () => setDockPanel(dockTab(),false,true);
 (() => {
   const res = $('#dockResizer'), dk = $('#dock');
   if (!res || !dk) return;
@@ -34832,7 +34867,7 @@ if ($('#jDockMinBtn')) $('#jDockMinBtn').onclick = () => setDockPanel(dockTab(),
   };
 })();
 for (const button of $$('[data-dock]')) {
-  button.onclick = () => setDockPanel(button.dataset.dock,$('#dock').classList.contains('collapsed') || dockTab() !== button.dataset.dock);
+  button.onclick = () => setDockPanel(button.dataset.dock,$('#dock').classList.contains('collapsed') || dockTab() !== button.dataset.dock,true);
 }
 function renderDock() {
   const t = dockTab();
