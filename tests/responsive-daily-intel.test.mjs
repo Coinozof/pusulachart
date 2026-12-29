@@ -15,10 +15,12 @@ test('news batches are single-flight; one periodic trigger; no overlap after a s
  assert.equal((app.match(/setInterval\(\(\) => \{ loadNews\(true\); \}, 20000\);/g)||[]).length,1);
  assert.ok(!app.includes('loadNews(true); }, 45_000)'));
 });
-test('the research panes remain available, with no repeating browser timer',()=>{
+test('TradingAgents stays available, World Monitor is removed without news or map fetches',()=>{
  const src=readFileSync(new URL('../intelligence/dashboard.js',import.meta.url),'utf8');
- assert.ok(app.includes('intelligence/dashboard.js?v=20261228-daily0330'));
- assert.ok(src.includes('pcTradingAgentsBtn')&&src.includes('pcWorldMonitorBtn'));
+ assert.ok(app.includes('intelligence/dashboard.js?v=20261230-agents-only'));
+ assert.ok(src.includes('pcTradingAgentsBtn'));
+ assert.doesNotMatch(src,/pcWorldMonitorBtn|world-map\.json|api\/world-news|refreshNews/);
+ assert.ok(!app.includes("click('pcWorldMonitorBtn')"));
  assert.ok(!/setInterval\(/.test(src));
  const schedule=readFileSync(new URL('../.github/workflows/pusula-daily-intelligence.yml',import.meta.url),'utf8');
  assert.ok(schedule.includes("cron: '30 0 * * *'"));

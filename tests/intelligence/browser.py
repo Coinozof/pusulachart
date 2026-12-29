@@ -9,14 +9,14 @@ with sync_playwright() as p:
    page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
    page.route_web_socket('**/*',lambda ws:None)
    now=int(time.time()*1000)
-   news_reads=[]
+   news_reads=[];map_reads=[]
+   page.route('**/world-map.json',lambda r:(map_reads.append(r.request.url),r.abort()))
    page.route('**/api/world-news',lambda r:(news_reads.append(r.request.url),r.fulfill(json={'version':1,'checkedAt':now,'intervalSeconds':86400,'regions':['USA','EUR','JPN','GBR','GLOBAL'],'sources':[{'id':'fed','name':'Federal Reserve','region':'USA','url':'https://www.federalreserve.gov/feeds/press_all.xml','status':'RECEIVED','receivedAt':now}],'articles':[{'id':'news1','title':'FOMC statement fixture','source':'Federal Reserve','url':'https://www.federalreserve.gov/fixture','at':now,'timeKind':'published','important':True,'region':'USA','kind':'official'}]})))
    errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
    page.goto(URL,wait_until='load')
    ai=page.locator('#pcTradingAgentsBtn');world=page.locator('#pcWorldMonitorBtn')
-   ai.wait_for(state='visible');world.wait_for(state='visible')
+   ai.wait_for(state='visible');assert world.count()==0
    assert ai.evaluate('e=>e.parentElement.id')==('workspaceRail' if width>767 else 'pcMobTopRight')
-   assert world.evaluate('e=>e.parentElement.id')==('workspaceRail' if width>767 else 'pcMobTopRight')
    page.evaluate("()=>{window.__chartNode=document.querySelector('#cv');window.__localSentinel='unchanged'}")
    ai.click();d=page.locator('#pcIntel-agents')
    assert d.evaluate('e=>e.open')
@@ -29,20 +29,11 @@ with sync_playwright() as p:
    assert d.locator('tbody tr').count()>0
    d.get_by_role('button',name='BTCUSDT',exact=True).first.click()
    assert d.get_by_text('Ajan bekleniyor',exact=True).count()==1
-   d.get_by_role('button',name='Dünya İstihbaratını Aç').click()
-   w=page.locator('#pcIntel-world');assert w.evaluate('e=>e.open') and not d.evaluate('e=>e.open')
-   w.locator('svg path').first.wait_for();assert w.locator('svg path').count()>150
-   w.get_by_text('● Önemli · FOMC statement fixture',exact=True).wait_for()
-   w.get_by_role('combobox',name='Haber bölgesi').select_option('JPN')
-   assert w.get_by_text('Bu kaynakta haber bulunamadı.').count()==1
-   w.get_by_role('combobox',name='Haber bölgesi').select_option('all')
-   w.get_by_text('Günlük haber bildirimi (bu cihaz)',exact=True).click()
-   assert w.locator('details[data-news-prefs] input[type=checkbox]').count()==5
-   w.get_by_role('combobox',name='Harita göstergesi').select_option('inflation')
-   w.get_by_role('button',name='← Grafiğe Dön').click()
-   assert not w.evaluate('e=>e.open') and page.evaluate("window.__chartNode===document.querySelector('#cv')&&window.__localSentinel==='unchanged'")
-   world.click();assert w.evaluate('e=>e.open');page.keyboard.press('Escape');assert not w.evaluate('e=>e.open')
-   assert len(news_reads)==1,news_reads
-   print('PASS full-screen research desks, source-backed map, pair filter, chart state return',width,flush=True)
+   assert d.get_by_role('button',name='Dünya İstihbaratını Aç').count()==0
+   assert page.locator('#pcIntel-world').count()==0
+   d.get_by_role('button',name='← Grafiğe Dön').click()
+   assert not d.evaluate('e=>e.open') and page.evaluate("window.__chartNode===document.querySelector('#cv')&&window.__localSentinel==='unchanged'")
+   assert not news_reads and not map_reads,(news_reads,map_reads)
+   print('PASS TradingAgents retained, World Monitor UI and news/map requests removed',width,flush=True)
    page.close()
   browser.close()
