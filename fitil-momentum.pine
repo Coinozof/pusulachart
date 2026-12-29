@@ -1,0 +1,89 @@
+//@version=6
+indicator("Fitil Momentum", shorttitle="FITIL", overlay=true, max_labels_count=500)
+p = input.int(5, "Pivot sol/sağ", minval=1, maxval=20)
+rangeSize = high - low
+upperPart = rangeSize > 0 ? (high - math.max(open, close)) / rangeSize : 0.0
+lowerPart = rangeSize > 0 ? (math.min(open, close) - low) / rangeSize : 0.0
+upSum = ta.cum(upperPart)
+dnSum = ta.cum(lowerPart)
+validSum = ta.cum(rangeSize > 0 ? 1.0 : 0.0)
+phRaw = ta.pivothigh(high, p, p)
+plRaw = ta.pivotlow(low, p, p)
+recentHigh = ta.highest(high, p)
+recentLow = ta.lowest(low, p)
+ph = not na(phRaw) and phRaw > recentHigh and phRaw > recentHigh[p + 1] ? phRaw : na
+pl = not na(plRaw) and plRaw < recentLow and plRaw < recentLow[p + 1] ? plRaw : na
+var float prevHigh = na
+var float prevLow = na
+var int hhIndex = na
+var int llIndex = na
+var float hhBeforeDn = na
+var float llBeforeUp = na
+var float hhBeforeN = na
+var float llBeforeN = na
+var int phase = 0
+var int phaseIndex = na
+var float phaseBefore = na
+var float phaseBeforeN = na
+var array<label> marks = array.new_label()
+ratio(s, n) =>
+    n > 0 and n - s > 0.00000001 ? 100.0 * s / (n - s) : na
+isH = not na(ph) and not na(prevHigh) and ph > prevHigh
+isL = not na(pl) and not na(prevLow) and pl < prevLow
+if barstate.isconfirmed
+    array.push(marks, na)
+    if not na(ph)
+        prevHigh := ph
+    if not na(pl)
+        prevLow := pl
+    if isH and not isL
+        phase := 1
+        phaseIndex := bar_index - p
+        phaseBefore := nz(upSum[p + 1])
+        phaseBeforeN := nz(validSum[p + 1])
+        hhIndex := phaseIndex
+        hhBeforeDn := nz(dnSum[p + 1])
+        hhBeforeN := phaseBeforeN
+        if not na(llIndex) and llIndex < phaseIndex
+            ref = ratio(phaseBefore - llBeforeUp, phaseBeforeN - llBeforeN)
+            if not na(ref)
+                label.delete(array.get(marks, phaseIndex - 1))
+                baseLabel = label.new(phaseIndex - 1, high[p + 1], "R %" + str.tostring(ref, "#.0"), yloc=yloc.abovebar, style=label.style_label_down, color=#64748B, textcolor=color.white, size=size.tiny)
+                array.set(marks, phaseIndex - 1, baseLabel)
+        for offset = 0 to p
+            pos = phaseIndex + offset
+            value = ratio(upSum[p - offset] - phaseBefore, validSum[p - offset] - phaseBeforeN)
+            label.delete(array.get(marks, pos))
+            if not na(value)
+                m = label.new(pos, high[p - offset], "%" + str.tostring(value, "#.0"), yloc=yloc.abovebar, style=label.style_label_down, color=color.new(#FFFFFF, 100), textcolor=#B91C1C, size=size.tiny)
+                array.set(marks, pos, m)
+    else if isL and not isH
+        phase := -1
+        phaseIndex := bar_index - p
+        phaseBefore := nz(dnSum[p + 1])
+        phaseBeforeN := nz(validSum[p + 1])
+        llIndex := phaseIndex
+        llBeforeUp := nz(upSum[p + 1])
+        llBeforeN := phaseBeforeN
+        if not na(hhIndex) and hhIndex < phaseIndex
+            ref = ratio(phaseBefore - hhBeforeDn, phaseBeforeN - hhBeforeN)
+            if not na(ref)
+                label.delete(array.get(marks, phaseIndex - 1))
+                baseLabel = label.new(phaseIndex - 1, low[p + 1], "R %" + str.tostring(ref, "#.0"), yloc=yloc.belowbar, style=label.style_label_up, color=#64748B, textcolor=color.white, size=size.tiny)
+                array.set(marks, phaseIndex - 1, baseLabel)
+        for offset = 0 to p
+            pos = phaseIndex + offset
+            value = ratio(dnSum[p - offset] - phaseBefore, validSum[p - offset] - phaseBeforeN)
+            label.delete(array.get(marks, pos))
+            if not na(value)
+                m = label.new(pos, low[p - offset], "%" + str.tostring(value, "#.0"), yloc=yloc.belowbar, style=label.style_label_up, color=color.new(#FFFFFF, 100), textcolor=#047857, size=size.tiny)
+                array.set(marks, pos, m)
+    else if phase != 0
+        value = ratio((phase == 1 ? upSum : dnSum) - phaseBefore, validSum - phaseBeforeN)
+        if not na(value)
+            m = label.new(bar_index, phase == 1 ? high : low, "%" + str.tostring(value, "#.0"), yloc=phase == 1 ? yloc.abovebar : yloc.belowbar, style=phase == 1 ? label.style_label_down : label.style_label_up, color=color.new(#FFFFFF, 100), textcolor=phase == 1 ? #B91C1C : #047857, size=size.tiny)
+            array.set(marks, bar_index, m)
+else if phase != 0
+    liveValue = ratio((phase == 1 ? upSum : dnSum) - phaseBefore, validSum - phaseBeforeN)
+    if not na(liveValue)
+        label.new(bar_index, phase == 1 ? high : low, "%" + str.tostring(liveValue, "#.0"), yloc=phase == 1 ? yloc.abovebar : yloc.belowbar, style=phase == 1 ? label.style_label_down : label.style_label_up, color=color.new(#FFFFFF, 100), textcolor=phase == 1 ? #B91C1C : #047857, size=size.tiny)
