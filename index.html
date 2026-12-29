@@ -13143,7 +13143,14 @@ function visibleBotTestRows() {
   return window.PusulaBotJournalDisplay?.merge(cloud,accountWorkspace.readBaseTestJournal?.(),owned)??(cloud===null&&!owned.length?null:cloud||owned);
 }
 window.__pcBotJournalSyncStatus=()=>accountWorkspace.journalSyncStatus?.()||'';
-window.__pcRadarSummaryRows=visibleBotTestRows;
+// One synchronous Radar paint shares one immutable confirmed journal view.
+let radarReadDepth=0,radarReadSnapshot=null;
+window.__pcRadarSummaryRows=()=>radarReadDepth?radarReadSnapshot:visibleBotTestRows();
+window.__pcWithRadarSummaryRows=fn=>{
+  if(radarReadDepth)return fn();
+  radarReadSnapshot=visibleBotTestRows();radarReadDepth++;
+  try{return fn();}finally{radarReadDepth--;radarReadSnapshot=null;}
+};
 window.__pcSyncResearchJournal=(key,result,start,marks={})=>{
   const api=window.PusulaResearchJournal;if(!api||!result)return;
   try{const idKey='pusula.research-paper.device.v1',seenKey=idKey+'.seen';
@@ -19618,7 +19625,7 @@ function openSideTab(tab, toggle = false) {
   if (window.innerWidth < 768 && !$('#dock').classList.contains('collapsed')) setDockPanel(dockTab(),false);
   if (tab === 'watch') { clearWlUnread(); renderWatchlist(); refreshWlMetrics(); }
   if (tab === 'cal' || combined) { clearCalUnread(); renderCalendar(); }
-  if (tab === 'news') { renderNewsList(); }
+  if (tab === 'news') { renderNewsList(); if(!cachedNews.length)loadNews(false); }
   if (tab === 'social') { if (typeof window.pcClearSocialUnread === 'function') window.pcClearSocialUnread(); if (typeof pcRenderSocial === 'function') pcRenderSocial(); }
   if (tab === 'order' && typeof window.pcSyncOrderPanel === 'function') { window.pcSyncOrderPanel(); }
   if (tab === 'obj') { renderObjTree(); }
@@ -50872,7 +50879,13 @@ if (CFG.worker) {
   fetchJson(CFG.worker + '/ping', 7000).then(j => { if (j && j.ok) { conn.worker = 'bağlı'; updateLiveUI(); } }).catch(() => { conn.worker = 'hata'; updateLiveUI(); });
 }
 lastAutoFingerprint=JSON.stringify(capturePreset('layout'));
-setTimeout(() => { loadNews(true); loadCalendar(); },1200);
+// The first chart load takes priority. News and calendar remain available
+// immediately when requested; defer automatic startup work to idle time.
+const initialBackgroundReady=Promise.race([initialChartReady,new Promise(resolve=>setTimeout(resolve,5000))]);
+initialBackgroundReady.then(()=>{
+  const run=()=>{loadNews(true);loadCalendar();};
+  if(window.requestIdleCallback)requestIdleCallback(run,{timeout:2000});else setTimeout(run,0);
+},()=>setTimeout(()=>{loadNews(true);loadCalendar();},1200));
 const startBackgroundMarkets = () => {
   const refresh = () => { syncWatchlistUtc3Opens(); scanWatchlistSignals(true); loadBinanceExchangeInfo(); };
   if (window.requestIdleCallback) requestIdleCallback(refresh,{timeout:1500});
@@ -56492,8 +56505,8 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="bot-settings-native.js?v=rev6"></script>
 <script src="hybrid-bot/market-pulse-engine.js?v=card3"></script>
 <script src="bot-settings-market.js?v=card3"></script>
-<script src="bot-premium-summary.js?v=responsive-20261228"></script>
-<script src="bot-settings-view.js?v=20261229-rev-alarm"></script>
+<script src="bot-premium-summary.js?v=20261229-perf"></script>
+<script src="bot-settings-view.js?v=20261229-perf"></script>
 <script src="bot-settings-events.js?v=card3"></script>
 <script src="bot-settings-adapters.js?v=market-close2-sync"></script>
 <script>window.__pcUnifiedSettingsEnabled=new URLSearchParams(location.search).get('botCardV3')==='preview'||(!['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).get('botCardV3')!=='legacy');</script>

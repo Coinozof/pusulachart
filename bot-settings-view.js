@@ -100,10 +100,10 @@ function summaryTools(view,adapter){
  const key=adapter.key,orb=()=>document.getElementById(key==='ict'?'ictOrb':'chartBotOrb-'+key),show=()=>key==='ict'?document.getElementById('ictShowChart'):card.querySelector('.bot-chart-show[data-chart-bot="'+key+'"]');
  const archive=()=>document.getElementById(key==='alfa'?'alfaPa2New':key==='ict'?'ictNewSession':key+'New');
  const native=()=>card.querySelector('.radar-bot-clear');
- const sync=()=>{const o=orb(),on=!!o&&!o.hidden&&o.dataset.visible==='true';eye.setAttribute('aria-pressed',String(on));eye.title=on?'Grafikte gizle':'Grafikte göster';eye.setAttribute('aria-label',eye.title);if(eye.dataset.on!==String(on)){eye.dataset.on=String(on);eye.innerHTML=on?eyeIcon:eyeOffIcon;}eye.disabled=!show();const n=native()||archive();trash.disabled=!n||n.disabled;premiumRefresh();};
+ const sync=()=>{const o=orb(),on=!!o&&!o.hidden&&o.dataset.visible==='true';eye.setAttribute('aria-pressed',String(on));eye.title=on?'Grafikte gizle':'Grafikte göster';eye.setAttribute('aria-label',eye.title);if(eye.dataset.on!==String(on)){eye.dataset.on=String(on);eye.innerHTML=on?eyeIcon:eyeOffIcon;}eye.disabled=!show();const n=native()||archive();trash.disabled=!n||n.disabled;if(window.PusulaPremiumBotSummary?.refreshAll)window.PusulaPremiumBotSummary.refreshAll();else premiumRefresh();};
  eye.onclick=()=>{const o=orb(),on=!!o&&!o.hidden&&o.dataset.visible==='true';if(on){(key==='ict'?document.getElementById('ictEye'):o.querySelector('.ict-drawer button:nth-child(3)'))?.click();}else show()?.click();sync();};
  trash.onclick=()=>{const n=native();if(n&&!n.disabled){n.click();sync();return;}const a=archive();if(!a||a.disabled)return;if(!window.confirm('Durdurulan sanal bot oturumu arşivlenecek, işlem geçmişi silinmeyecek. Devam edilsin mi?'))return;a.click();sync();};
- const watch=new MutationObserver(sync);const attach=()=>{const o=orb(),n=native()||archive();if(o)watch.observe(o,{attributes:true,attributeFilter:['hidden','data-visible']});if(n)watch.observe(n,{attributes:true,attributeFilter:['disabled']});sync();};attach();setTimeout(attach,1500);setTimeout(attach,4000);return sync;
+ let scheduled=false;const watch=new MutationObserver(()=>{if(scheduled)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;sync();});});const attach=()=>{const o=orb(),n=native()||archive();if(o)watch.observe(o,{attributes:true,attributeFilter:['hidden','data-visible']});if(n)watch.observe(n,{attributes:true,attributeFilter:['disabled']});sync();};attach();setTimeout(attach,1500);setTimeout(attach,4000);return sync;
 }
 const paletteFor={avwap:'midnight-blue',czf:'rosewood',alfa:'sage-sand',ict:'mocha-earth',senior:'lavender-mist',hybrid:'slate-gray',sniper:'deep-teal',star:'amber-gold',bakome:'emerald-picker',darula:'onyx-black',apex:'crimson-red',fractal:'cyan-picker',rev:'teal-mint-luxury'};
 function ink(hex){const c=hex.replace('#','').match(/.{2}/g).map(x=>parseInt(x,16)/255).map(v=>v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4));const l=.2126*c[0]+.7152*c[1]+.0722*c[2];return l>.179?'#14191d':'#ffffff';}
@@ -133,7 +133,19 @@ function mount(host,adapter){
  for(const row of fieldRows){const grid=E('div','pc-unified-grid');row.forEach(k=>field(k,grid));root.append(grid);if(row===fieldRows[0])root.append(pairPanel);}
  const testBox=E('div','pc-unified-test'),testGrid=E('div','pc-unified-grid');['from','to','excel','test'].forEach(k=>field(k,testGrid));testBox.append(testGrid);root.append(testBox);
  const action=E('div','pc-unified-actions'),primary=E('div','pc-primary-actions');action.append(primary);for(const [k,t,c] of [['save','KAYDET','pc-save'],['start','BOTU BAŞLAT','pc-start'],['stop','BOTU DURDUR','pc-stop'],['rules','KURALLAR',''],['info','BİLGİ',''],['history','GEÇMİŞ İŞL.',''],['alarm','ALARM','']]){const b=E('button','sc-ai-perf-btn '+c,t);b.type='button';(['save','start','stop'].includes(k)?primary:action).append(b);buttons[k]=b;}const resume=E('button','sc-ai-perf-btn pc-resume-old','Önceki ayarları getir');resume.type='button';resume.hidden=true;action.append(resume);
- root.append(action,extra);host.prepend(root);const refreshSummary=summaryTools(root,adapter);paintPalette(root,adapter.key);compactLayout(root);const outer=root.closest('.radar-bot');if(outer)new MutationObserver(()=>compactLayout(root)).observe(outer,{childList:true,subtree:true});
+ root.append(action,extra);host.prepend(root);const refreshSummary=summaryTools(root,adapter);paintPalette(root,adapter.key);compactLayout(root);const outer=root.closest('.radar-bot');if(outer){
+  // The compact layout only inspects direct children along the card path,
+  // header and title row. Price/ledger text changes deeper in the card
+  // do not affect which controls must be hidden.
+  let scheduled=false;
+  const observer=new MutationObserver(records=>{
+    if(scheduled||!records.some(r=>[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1)))return;
+    scheduled=true;requestAnimationFrame(()=>{scheduled=false;compactLayout(root);});
+  });
+  for(let node=root.parentElement;node;node=node.parentElement){observer.observe(node,{childList:true});if(node===outer)break;}
+  const head=outer.querySelector(':scope > .radar-bot-head'),line=head?.querySelector('.radar-bot-titleline');
+  if(head)observer.observe(head,{childList:true});if(line)observer.observe(line,{childList:true});
+ }
  const state=()=>adapter.current()||{};
  const experimentSupported=()=>adapter.key==='rev'&&/^rev(?:25|50|75)$/.test(experimentDraft?.strategy||'');
  const expNote=()=>experimentSupported()?'Deneysel OHLC · gerçek mum kapanışı, sanal LONG/SHORT · fonlama, komisyon, kayma ve kur dönüşümü yok. Canlı ayarlar değişmez.':'Bu bot/strateji alt zaman dilimi veya başka piyasa verisi gerektiriyor. Yalnız tarihsel mumla güvenilir test henüz desteklenmiyor.';
