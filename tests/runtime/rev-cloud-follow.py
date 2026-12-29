@@ -75,7 +75,9 @@ with sync_playwright() as p:
     # field follows the confirmed cloud version, preserving the local alternative.
     key='pusulachart_scan_col_widths_v2'
     desktop.evaluate("(k)=>accountWorkspace.storage.setItem(k,JSON.stringify({shared:0}))",key)
-    phone.wait_for_function("(k)=>JSON.parse(accountWorkspace.storage.getItem(k)||'{}').shared===0",arg=key,timeout=40000)
+    # Workspace changes may legitimately trigger a full navigation. Wait for
+    # the new authenticated workspace, rather than throwing while its JS loads.
+    phone.wait_for_function("(k)=>typeof accountWorkspace!=='undefined'&&accountWorkspace.signedWorkspace()&&JSON.parse(accountWorkspace.storage.getItem(k)||'{}').shared===0",arg=key,timeout=60000)
     blocked={'value':True}
     def desktop_route(route):
         if blocked['value'] and route.request.method=='POST' and route.request.post_data_json.get('action')=='workspaceSave':
@@ -84,10 +86,10 @@ with sync_playwright() as p:
     desktop.route('**/v1/account/workspace',desktop_route)
     desktop.evaluate("(k)=>accountWorkspace.storage.setItem(k,JSON.stringify({shared:11,desktopOnly:9}))",key)
     phone.evaluate("(k)=>accountWorkspace.storage.setItem(k,JSON.stringify({shared:22,phoneOnly:7}))",key)
-    phone.wait_for_function("(k)=>JSON.parse(accountWorkspace.storage.getItem(k)||'{}').shared===22&&accountWorkspace.dirty()===false",arg=key,timeout=40000)
+    phone.wait_for_function("(k)=>typeof accountWorkspace!=='undefined'&&accountWorkspace.signedWorkspace()&&JSON.parse(accountWorkspace.storage.getItem(k)||'{}').shared===22&&accountWorkspace.dirty()===false",arg=key,timeout=40000)
     blocked['value']=False
-    desktop.wait_for_function("(k)=>{const x=JSON.parse(accountWorkspace.storage.getItem(k)||'{}');return x.shared===22&&x.phoneOnly===7&&x.desktopOnly===9}",arg=key,timeout=90000)
-    phone.wait_for_function("(k)=>JSON.parse(accountWorkspace.storage.getItem(k)||'{}').desktopOnly===9",arg=key,timeout=90000)
+    desktop.wait_for_function("(k)=>{if(typeof accountWorkspace==='undefined'||!accountWorkspace.signedWorkspace())return false;const x=JSON.parse(accountWorkspace.storage.getItem(k)||'{}');return x.shared===22&&x.phoneOnly===7&&x.desktopOnly===9}",arg=key,timeout=90000)
+    phone.wait_for_function("(k)=>typeof accountWorkspace!=='undefined'&&accountWorkspace.signedWorkspace()&&JSON.parse(accountWorkspace.storage.getItem(k)||'{}').desktopOnly===9",arg=key,timeout=90000)
     assert desktop.evaluate("(id)=>Object.keys(localStorage).some(k=>k.startsWith('pusula.account.cloud-recovery.v1.'+id+'.'))",owner)
     print('PASS automatic cloud conflict reconciliation, nonconflicting changes and recovery copy preserved',flush=True)
     ctx.close();desktop.context.close();browser.close()
