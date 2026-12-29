@@ -45,7 +45,7 @@ with sync_playwright() as p:
         expect(dialog.locator('[data-ring-action^=draw-group-]')).to_have_count(13)
         page.locator('[data-ring-action=draw-group-lines]').tap()
         expected=page.evaluate("window.__pcMobBridge.getDrawCatalog().groups.find(x=>x.id==='lines').items.length")
-        if expected<=16:expect(dialog.locator('[data-ring-action^=draw-tool-]')).to_have_count(expected)
+        if expected<=20:expect(dialog.locator('[data-ring-action^=draw-tool-]')).to_have_count(expected)
         page.locator('[data-ring-action=draw-tool-trendline]').tap()
         expect(dialog).not_to_be_visible();expect(launch).to_have_class(__import__('re').compile('ring-idle'))
         assert page.evaluate("window.__pcMobBridge.getDrawState().tool")=='trendline'

@@ -25,11 +25,11 @@ function wedge(start,end,outer=121,inner=48){
  return 'M'+a.join(',')+' A'+outer+','+outer+' 0 '+outerLarge+' 1 '+b.join(',')+q(eo,er)+' L'+ei.join(',')+q(ec,c)
   +' A'+inner+','+inner+' 0 '+innerLarge+' 0 '+d.join(',')+q(sc,si)+' L'+sr.join(',')+q(so,a)+' Z';
 }
-// Each category opens its own round catalogue. Keep the actual item count through sixteen; paginate oversized catalogues.
+// Each category opens its own round catalogue. Keep the actual item count through twenty; paginate oversized catalogues.
 function catalogPage(items,page){
- const pages=items.length>16?Math.ceil(items.length/15):1;
+ const pages=items.length>20?Math.ceil(items.length/19):1;
  const index=((page%pages)+pages)%pages;
- return {pages,index,items:pages===1?items:items.slice(index*15,index*15+15).concat({id:'more',label:'Diğer '+(index+1)+'/'+pages,more:true})};
+ return {pages,index,items:pages===1?items:items.slice(index*19,index*19+19).concat({id:'more',label:'Diğer '+(index+1)+'/'+pages,more:true})};
 }
 function sectorIndex(angle,rotation,count){
  return Math.round((((angle+90-rotation)%360+360)%360)/(360/count))%count;
@@ -55,8 +55,8 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
   for(const [k,v] of Object.entries({x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:i%5===0?'#b9d1db99':'#b9d1db44','stroke-width':i%5===0?'1.4':'.7'}))line.setAttribute(k,v);
   bg.append(line);
  }
- function buildCatalog(next=null,nextPage=0){
-  cancelAnimationFrame(anim);epoch++;rotation=0;level=next;page=nextPage;
+ function buildCatalog(next=null,nextPage=0,previousRotation=0){
+  cancelAnimationFrame(anim);epoch++;rotation=previousRotation;level=next;page=nextPage;
   for(const x of [...paths,...buttons])x.remove();paths=[];buttons=[];
   dialog.classList.toggle('ring-submenu',!!level);
   if(level){
@@ -64,7 +64,7 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
   }else entries=sectors.map(([id,label,icon])=>({id,label,icon}));
   title.textContent=level?level.label:'PUSULA';
   wheel.style.setProperty('--catalog-size',entries.length>12?'306px':entries.length>8?'286px':'244px');
-  wheel.classList.toggle('ring-dense',entries.length>8);
+  wheel.classList.toggle('ring-dense',entries.length>8);wheel.classList.toggle('ring-radial-labels',entries.length>12);
   centerHint.textContent=level?'‹ GERİ':'×';
   center.setAttribute('aria-label',level?'Ana kataloğa dön':'Halka menüsünü kapat');
   for(const item of entries){
@@ -72,8 +72,8 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
    const b=document.createElement('button');b.type='button';b.className='ring-sector';b.dataset[level?'ringAction':'ringGroup']=item.id;b.setAttribute('aria-label',item.label);b.setAttribute('aria-pressed',String(!!item.active));b.disabled=!!item.disabled;
    const icon=item.icon||actionIcons[item.id]||(item.id.startsWith('tf-')?sectors[0][2]:sectors.find(s=>s[0]===level?.id)?.[2]||actionIcons.more);
    const svg=document.createElementNS(NS,'svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.innerHTML=icon;
-   const label=document.createElement('span');label.textContent=item.label;b.append(svg,label);
-   b.addEventListener('click',e=>{if(!drag && performance.now()>=blockClickUntil)activate(item.id);});
+   const label=document.createElement('span');label.textContent=item.label;b.classList.toggle('ring-emoji',!!item.emoji);if(!item.emoji)b.append(svg);b.append(label);
+   b.addEventListener('click',e=>{if(!drag && performance.now()>=blockClickUntil)activate(e.detail===0?item.id:pointKey(e,true)||item.id);});
    wheel.append(b);buttons.push(b);
   }
   render();
@@ -87,6 +87,8 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
    paths[i].classList.toggle('disabled',!!item.disabled);
    paths[i].setAttribute('d',wedge(angle-step/2+inset,angle+step/2-inset,item.active?130:121));
    const [x,y]=pt(86,angle);buttons[i].style.left=x/2.8+'%';buttons[i].style.top=y/2.8+'%';
+   let labelAngle=delta(angle,0);if(labelAngle>90)labelAngle-=180;else if(labelAngle<-90)labelAngle+=180;
+   buttons[i].style.setProperty('--ring-label-angle',labelAngle+'deg');buttons[i].style.setProperty('--ring-label-unrotate',(-labelAngle)+'deg');
   });
  }
  function animateTo(target){
@@ -98,8 +100,8 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
  function activate(key){
   if(!dialog.open||closing)return;touch();
   const item=entries.find(x=>x.id===key);if(!item||item.disabled)return;
-  if(!level){trail=[];buildCatalog({id:key,label:item.label,items:groups[key]});center.focus({preventScroll:true});return;}
-  if(item.children){trail.push({level,page});buildCatalog({id:item.id,label:item.label,items:item.children});center.focus({preventScroll:true});return;}
+  if(!level){trail=[{level:null,page:0,rotation}];buildCatalog({id:key,label:item.label,items:groups[key]});center.focus({preventScroll:true});return;}
+  if(item.children){trail.push({level,page,rotation});buildCatalog({id:item.id,label:item.label,items:item.children});center.focus({preventScroll:true});return;}
   if(item.more){buildCatalog(level,page+1);center.focus({preventScroll:true});return;}
   // Complete the action only after the island retracts, so other modal controls can open.
   close(false,item.run);
@@ -117,8 +119,8 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
   closing=true;dialog.classList.add('ring-closing');closeTimer=setTimeout(finish,275);
  }
  function pointAngle(e){const r=wheel.getBoundingClientRect();return Math.atan2(e.clientY-r.top-r.height/2,e.clientX-r.left-r.width/2)*180/Math.PI;}
- function pointKey(e){
-  const btn=e.target.closest('[data-ring-group],[data-ring-action]');if(btn)return btn.dataset.ringGroup||btn.dataset.ringAction;
+ function pointKey(e,geometryOnly=false){
+  const btn=e.target.closest('[data-ring-group],[data-ring-action]');if(btn&&!geometryOnly)return btn.dataset.ringGroup||btn.dataset.ringAction;
   const r=wheel.getBoundingClientRect(),distance=Math.hypot(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2);
   if(distance<r.width*.17||distance>r.width*.49||!entries.length)return null;
   return entries[sectorIndex(pointAngle(e),rotation,entries.length)]?.id;
@@ -144,7 +146,7 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
  wheel.addEventListener('pointerup',e=>release(e));wheel.addEventListener('pointercancel',e=>release(e,true));
  wheel.addEventListener('lostpointercapture',e=>{if(drag)release(e,true);});
  launch.addEventListener('click',()=>{if(!media.matches)return;if(dialog.open){close();return;}onOpen?.();trail=[];blockClickUntil=0;buildCatalog(null);closing=false;dialog.showModal();launch.setAttribute('aria-expanded','true');touch();center.focus({preventScroll:true});});
- center.addEventListener('click',()=>{if(closing)return;if(level){touch();const prev=trail.pop();buildCatalog(prev?.level||null,prev?.page||0);center.focus({preventScroll:true});}else close();});
+ center.addEventListener('click',()=>{if(closing)return;if(level){touch();const prev=trail.pop();buildCatalog(prev?.level||null,prev?.page||0,prev?.rotation||0);center.focus({preventScroll:true});}else close();});
  dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
  dialog.addEventListener('close',()=>{launch.setAttribute('aria-expanded','false');clearTimeout(idleTimer);launch.classList.add('ring-idle');});
  dialog.addEventListener('click',e=>{if(e.target===dialog)close();});

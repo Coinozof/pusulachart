@@ -7719,8 +7719,8 @@ html #chartSetModal #csProfilePane #profStudioRoot .pc-liquid-auth .pc-liquid-fo
 @media(prefers-reduced-motion:reduce){.pc-liquid-auth .pc-liquid-shell{animation:none!important}.pc-liquid-auth button{transition:none!important}}
 
 </style>
-<link rel="stylesheet" href="mobile-ring-menu.css?v=20261229-drawing-catalog">
-<script src="mobile-ring-menu.js?v=20261229-drawing-catalog"></script>
+<link rel="stylesheet" href="mobile-ring-menu.css?v=20261229-exhaustive-ring">
+<script src="mobile-ring-menu.js?v=20261229-exhaustive-ring"></script>
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" style="position:absolute">
@@ -51142,7 +51142,7 @@ window.__pcMobBridge = {
         { id: 'shapes', label: 'Fırça & Şekiller', items: flattenMenu('shapes') },
         { id: 'text', label: 'Metin & Notlar', items: flattenMenu('text') },
         { id: 'cursor', label: 'İmleçler', items: DE.CURSORS.map(c => ({ id: c.id, label: c.label, icon: iconOf(c.id) })) },
-        { id: 'emoji', label: 'İkon & Emoji', emojis: DE.EMOJIS.flatMap(g => g.list) },
+        { id: 'emoji', label: 'İkon & Emoji', emojis: DE.EMOJIS.flatMap(g => g.list), emojiGroups: DE.EMOJIS.map(g=>({label:g.cat,emojis:g.list.slice()})) },
         { id: 'actions', label: 'Araçlar', items: [
           { id: 'keep', label: 'Çizmeye devam', icon: DE.ICONS.stay || '' },
           { id: 'lockAll', label: 'Tümünü kilitle', icon: DE.ICONS.lock || '' },
@@ -54305,7 +54305,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const drawingItems=group=>{
       const b=api(),cat=b?.getDrawCatalog?.(),ds=b?.getDrawState?.()||{};
       if(!cat)return [];
-      if(group.id==='emoji')return (group.emojis||[]).map((em,i)=>action('draw-emoji-'+i,em,()=>{b.setEmoji(em);syncMobBar();},{active:ds.tool==='emoji'&&ds.emoji===em}));
+      if(group.id==='emoji')return (group.emojiGroups||[]).map((g,gi)=>child('draw-emoji-group-'+gi,g.label,()=>g.emojis.map((em,i)=>action('draw-emoji-'+gi+'-'+i,em,()=>{b.setEmoji(em);syncMobBar();},{emoji:true,active:ds.tool==='emoji'&&ds.emoji===em}))));
       const items=group.id==='fav'?(ds.favorites?.length?ds.favorites:MOST_USED_FAVS).map(id=>({id,label:cat.labelOf(id),icon:cat.iconOf(id)})):group.items||[];
       return items.map(it=>action('draw-tool-'+it.id,it.label,()=>{b.setTool(it.id);syncMobBar();},{icon:it.icon,active:it.id==='keep'?ds.keepDraw:it.id==='lockAll'?ds.lockAll:ds.tool===it.id}));
     };
