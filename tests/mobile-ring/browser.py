@@ -6,7 +6,7 @@ url=base+('&' if '?' in base else '?')+'mobile-ring=1'
 with sync_playwright() as p:
     browser=getattr(p,os.environ.get('PUSULA_BROWSER_ENGINE','chromium')).launch()
     for width in (320,390,430,1366):
-        page=browser.new_page(viewport={'width':width,'height':844},has_touch=width<768,is_mobile=width<768)
+        page=browser.new_page(viewport={'width':width,'height':844},has_touch=width<768,is_mobile=width<768,service_workers='block')
         page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(base) or r.request.url.startswith('data:') else r.abort())
         page.goto(url,wait_until='domcontentloaded')
         launch=page.locator('#pcMobRingLaunch');dialog=page.locator('#pcMobRingDialog')
@@ -15,6 +15,7 @@ with sync_playwright() as p:
             page.close();continue
         expect(launch).to_be_visible()
         expect(page.locator('#pcMobSymBtn')).to_be_visible()
+        page.wait_for_function("document.querySelector('#pcMobRingLaunch')?.parentElement?.id==='pcMobChartBar'")
         assert launch.evaluate("el=>el.parentElement.id")=='pcMobChartBar'
         launchbox=launch.bounding_box();symbolbox=page.locator('#pcMobSymBtn').bounding_box()
         assert launchbox['x']<16 and launchbox['y']+launchbox['height']<=symbolbox['y']+2,(width,launchbox,symbolbox)
