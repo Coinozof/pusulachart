@@ -79,3 +79,22 @@ test('REV reversal separates previous exit from new entry on the same candle, GU
   assert.ok(text.includes(priorTag));
  }
 });
+
+test('RBB-CZF visible name distinguishes old VWAP indicator without changing canonical source',()=>{
+ const item=ctx.PINE_CATALOG.find(x=>x.id==='p_czf_liq_next'),old=ctx.PINE_CATALOG.find(x=>x.id==='p_czf_makine_rbb_vwap');
+ assert.equal(item.name,'RBB-CZF');assert.equal(old.name,'RBB-CZF · VWAP');assert.match(item.code,/indicator\("REV-CZF"/);
+ assert.match(src,/\['rev','RBB-CZF Bot','RBB'\]/);
+});
+test('RBB-CZF entry stays on its candle wick regardless of collision, pan or clipping',()=>{
+ const sandbox=vm.createContext({window:{}});vm.runInContext(src.slice(src.indexOf('const entryMoney='),src.indexOf('const trade=')),sandbox);vm.runInContext(src.slice(src.indexOf('function drawRevLabels('),src.indexOf('window.__pcPaintOtherBots=')),sandbox);
+ const draw=sandbox.window.__pcDrawRevLabels,bars=[{t:0,h:110,l:90},{t:1000,h:110,l:90},{t:2000,h:110,l:90}],pos=side=>({t:1001,entry:100,side,cashAtEntry:1000,money:{kind:'cash',amount:1000},bt:false,adds:[],closes:[]});
+ const render=(side,offset,x=1,prior=0)=>{const marks=[],clips=[];const c={save(){},restore(){},beginPath(){},rect(...a){clips.push(a)},clip(){},moveTo(){},lineTo(){},closePath(){},fill(){},fillRect(){},measureText(t){return{width:t.length*6}},fillText(t,x,y){marks.push({t,x,y})}};const e={bars,curTf:{ms:1000},i0:0,i1:2,pw:120,mainH:100,bw:10,xOf:i=>x+(i-1)*8,y:v=>offset-v},stack=new Map([['1|'+(side===1?'belowbar':'abovebar'),prior]]);draw(c,e,[pos(side)],t=>Math.floor(t/1000),stack,null);return{marks,clips}};
+ // LONG: low at 80, text partly visible below, no previous layout's stack or x clamp.
+ let z=render(1,170,1,72);assert.deepEqual(z.clips,[[0,0,120,100]]);assert.deepEqual(z.marks.find(m=>m.t==='LONG'),{t:'LONG',x:1,y:91});
+ // Move candle down 30px beyond bottom. Do not flip to above or clamp.
+ z=render(1,200,1,72);assert.ok(!z.marks.some(m=>m.t==='LONG'));
+ // SHORT: high at 19, the nearest badge is partly above the viewport; stays with candle.
+ z=render(-1,129,119,72);const sh=z.marks.find(m=>m.t==='SHORT');assert.ok(sh);assert.equal(sh.x,119);assert.ok(sh.y<19);
+ // Move it fully above the chart: do not draw it on the underside.
+ z=render(-1,90,119,72);assert.ok(!z.marks.some(m=>m.t==='SHORT'));
+});
