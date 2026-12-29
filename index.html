@@ -6916,7 +6916,7 @@ html[data-pc-liquid] #chartSetModal .cs-ftr .btn {padding-inline:16px}
       stroke:var(--button-mark)!important;
     }
   }
-  #pcMobSettingsBtn,[data-mobile-themes],#chartSetModal,#themeDesignerCard,#settingsColorPalette {touch-action:manipulation}
+  #pcMobRingLaunch,#pcMobRingDialog,#pcMobSettingsBtn,[data-mobile-themes],#chartSetModal,#themeDesignerCard,#settingsColorPalette {touch-action:manipulation}
   #pcMobSheet .ms-head-tools:has([data-mobile-themes]) {display:flex;justify-content:end}
   #pcMobSheet [data-mobile-themes] {
     display:flex;gap:6px;align-items:center;min-height:36px;border-radius:24px;padding:0 10px;font:650 12px var(--font);color:var(--fg)
@@ -7719,6 +7719,8 @@ html #chartSetModal #csProfilePane #profStudioRoot .pc-liquid-auth .pc-liquid-fo
 @media(prefers-reduced-motion:reduce){.pc-liquid-auth .pc-liquid-shell{animation:none!important}.pc-liquid-auth button{transition:none!important}}
 
 </style>
+<link rel="stylesheet" href="mobile-ring-menu.css?v=20261229-publish-ring">
+<script src="mobile-ring-menu.js?v=20261229-publish-ring"></script>
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" style="position:absolute">
@@ -12212,7 +12214,7 @@ function* paintPineSteps(ctx,out,X){
 
 </script>
 <script src="./futures-data-engine.js?v=202612252105"></script>
-<script src="bot-journal-display.js?v=1"></script><script src="./account-workspace.js?v=20261228-spot-paper-pilot-sync"></script>
+<script src="bot-journal-display.js?v=1"></script><script src="./account-workspace.js?v=20261229-auto-cloud-rev"></script>
 <script src="./avwap3x-panel.js?v=202612261608"></script>
 <script src="./bot-time-select.js?v=202612252324"></script>
 <script src="./czf-mtf-backtest.js?v=rev5-202612271350"></script>
@@ -45371,7 +45373,7 @@ export default {
     const media=matchMedia('(max-width:767px)');
     const moveIcon=()=>{const dest=media.matches?$('#pcMobTopRight'):document.querySelector('header.top .top-l');if(!dest)return;if(media.matches)dest.prepend(icon);else dest.insertBefore(icon,$('#topAlarmBtn'));};
     moveIcon();document.addEventListener('DOMContentLoaded',moveIcon,{once:true});media.addEventListener('change',()=>{moveIcon();if(!panel.hidden)position();});
-    function position(){const r=icon.getBoundingClientRect(),w=panel.offsetWidth,anchor=media.matches?Math.max(r.bottom,$('#pcMobTopRight')?.getBoundingClientRect().bottom||0):r.bottom,top=Math.max(8,Math.min(anchor+7,innerHeight-100));panel.style.left=Math.max(8,Math.min(innerWidth-w-8,r.right-w))+'px';panel.style.top=top+'px';panel.style.maxHeight='min(calc(100dvh - '+(top+8)+'px), calc(100dvh - 70px - env(safe-area-inset-bottom,0px)))';}
+    function position(){const r=(media.matches&&document.documentElement.hasAttribute('data-mobile-ring')?{bottom:8,right:innerWidth-8}:icon.getBoundingClientRect()),w=panel.offsetWidth,anchor=media.matches?Math.max(r.bottom,$('#pcMobTopRight')?.getBoundingClientRect().bottom||0):r.bottom,top=Math.max(8,Math.min(anchor+7,innerHeight-100));panel.style.left=Math.max(8,Math.min(innerWidth-w-8,r.right-w))+'px';panel.style.top=top+'px';panel.style.maxHeight='min(calc(100dvh - '+(top+8)+'px), calc(100dvh - 70px - env(safe-area-inset-bottom,0px)))';}
     let controller=null,refreshing=false,macroOpened=false;const previousPulse=new Map();let pulseOpenedSymbol=null;
     const current=()=>String(typeof curSym!=='undefined'?curSym?.s||'BTCUSDT':'BTCUSDT').toUpperCase().replace(/\.P$/,'');
     const percent=x=>(x*100).toLocaleString('tr-TR',{maximumFractionDigits:4})+'%';
@@ -51140,7 +51142,7 @@ window.__pcMobBridge = {
         { id: 'shapes', label: 'Fırça & Şekiller', items: flattenMenu('shapes') },
         { id: 'text', label: 'Metin & Notlar', items: flattenMenu('text') },
         { id: 'cursor', label: 'İmleçler', items: DE.CURSORS.map(c => ({ id: c.id, label: c.label, icon: iconOf(c.id) })) },
-        { id: 'emoji', label: 'İkon & Emoji', emojis: DE.EMOJIS.flatMap(g => g.list) },
+        { id: 'emoji', label: 'İkon & Emoji', emojis: DE.EMOJIS.flatMap(g => g.list), emojiGroups: DE.EMOJIS.map(g=>({label:g.cat,emojis:g.list.slice()})) },
         { id: 'actions', label: 'Araçlar', items: [
           { id: 'keep', label: 'Çizmeye devam', icon: DE.ICONS.stay || '' },
           { id: 'lockAll', label: 'Tümünü kilitle', icon: DE.ICONS.lock || '' },
@@ -52650,6 +52652,13 @@ document.addEventListener('DOMContentLoaded', () => {
   </button>
   <div id="pcMobTfStrip" role="group" aria-label="Zaman dilimleri"></div>
 </div>
+  <button type="button" id="pcMobRingLaunch" aria-haspopup="dialog" aria-controls="pcMobRingDialog" aria-expanded="false" aria-label="Pusula araçları"><span class="ring-orb"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5Z"/></svg></span></button>
+<dialog id="pcMobRingDialog" aria-label="Pusula araçları">
+  <div class="ring-wheel"><svg class="ring-wheel-bg" viewBox="0 0 280 280" aria-hidden="true">
+    <defs><linearGradient id="pcRingSectorGradient" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#708b96"/><stop offset=".37" stop-color="#4b6472"/><stop offset="1" stop-color="#263b49"/></linearGradient><linearGradient id="pcRingActiveGradient" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#8db8c9"/><stop offset=".4" stop-color="#528599"/><stop offset="1" stop-color="#273f50"/></linearGradient></defs>
+    <circle cx="140" cy="140" r="126" fill="#152b36" fill-opacity=".86" stroke="#8b9da75f"/><circle cx="140" cy="140" r="124" fill="none" stroke="#d1e8f03d"/>
+  </svg><button type="button" class="ring-center" aria-label="Halka menüsünü kapat"><strong class="ring-title">PUSULA</strong><span>×</span></button></div>
+</dialog>
 <section id="pcMobTradeDrawer" aria-label="Minimalist Emir ve İşlem Paneli">
   <div class="mtd-head">
     <div class="mtd-left">
@@ -54276,7 +54285,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let lastTouchEnd = 0;
   document.addEventListener('touchend', e => {
     // Theme controls use touch-action:manipulation so rapid successive taps are safe.
-    if (e.target.closest('#pcMobSettingsBtn,[data-mobile-themes],#chartSetModal,#themeDesignerCard,#settingsColorPalette,#pcRadarAiCard,#pcMarketAnalysisPanel,#pcMobHome,#pcMobSheet[data-mobile-height="quick-settings"],#dock[data-mobile-height="scan"] > .panel-height-grip')) return;
+    if (e.target.closest('#pcMobRingLaunch,#pcMobRingDialog,#pcMobSettingsBtn,[data-mobile-themes],#chartSetModal,#themeDesignerCard,#settingsColorPalette,#pcRadarAiCard,#pcMarketAnalysisPanel,#pcMobHome,#pcMobSheet[data-mobile-height="quick-settings"],#dock[data-mobile-height="scan"] > .panel-height-grip')) return;
     if (e.target.id==='pcMobSheetBackdrop' && sheet.dataset.mobileHeight==='quick-settings') return;
     // The shared mobile watch menu is mounted outside #pcMobHome. Native
     // taps there must also be exempt from the outer frame double-tap guard.
@@ -54287,6 +54296,33 @@ document.addEventListener('DOMContentLoaded', () => {
     lastTouchEnd = now;
   }, { passive: false });
 
+  // Release: mobile navigation is on by default outside local legacy fixtures.
+  if(window.PusulaMobileRing?.enabled(new URLSearchParams(location.search).get('mobile-ring'),location.hostname)){
+    const action=(id,label,run,extra={})=>({id,label,run,...extra});
+    const click=id=>()=>byId(id)?.click();
+    const pick=sel=>()=>document.querySelector(sel)?.click();
+    const child=(id,label,children,extra={})=>({id,label,children,...extra});
+    const drawingItems=group=>{
+      const b=api(),cat=b?.getDrawCatalog?.(),ds=b?.getDrawState?.()||{};
+      if(!cat)return [];
+      if(group.id==='emoji')return (group.emojiGroups||[]).map((g,gi)=>child('draw-emoji-group-'+gi,g.label,()=>g.emojis.map((em,i)=>action('draw-emoji-'+gi+'-'+i,em,()=>{b.setEmoji(em);syncMobBar();},{emoji:true,active:ds.tool==='emoji'&&ds.emoji===em}))));
+      const items=group.id==='fav'?(ds.favorites?.length?ds.favorites:MOST_USED_FAVS).map(id=>({id,label:cat.labelOf(id),icon:cat.iconOf(id)})):group.items||[];
+      return items.map(it=>action('draw-tool-'+it.id,it.label,()=>{b.setTool(it.id);syncMobBar();},{icon:it.icon,active:it.id==='keep'?ds.keepDraw:it.id==='lockAll'?ds.lockAll:ds.tool===it.id}));
+    };
+    const drawingGroups=()=>{const cat=api()?.getDrawCatalog?.();return (cat?.groups||[]).map(g=>child('draw-group-'+g.id,g.label,()=>drawingItems(g)));};
+    const groups={
+      time:()=>[...(api()?.getFavTfs?.()||[]).map(tf=>action('tf-'+tf.k,tf.short,()=>{api()?.setTf(tf.k);setTimeout(syncMobBar,80);},{active:tf.active})),action('tf-edit','Zaman dilimleri',()=>{closeAllMobPanels();activeMobPanel='tfset';renderTfSettingsSheet();})],
+      tools:()=>[action('indicator','Gösterge',()=>api()?.openInd()),action('metrics','Metrik',()=>api()?.openMetrics?.()),action('data','Veri',()=>api()?.openData?.()),action('library','Kütüphane',()=>api()?.openLib?.()),action('test','Test Et',()=>api()?.openDock('strat')),action('journal','İşlem Günlüğü',()=>api()?.openTestJournal())],
+      draw:()=>[child('drawing','Çizim araçları',drawingGroups),action('undo','Geri al',click('pcMobUndoBtn'),{disabled:byId('pcMobUndoBtn').disabled}),action('redo','Yinele',click('pcMobRedoBtn'),{disabled:byId('pcMobRedoBtn').disabled}),child('magnet','Mıknatıs',()=>['strong','weak'].map((v,i)=>action('magnet-'+v,['Güçlü','Zayıf'][i],()=>{api()?.setMagnetMode(v);syncMobBar();},{active:api()?.getDrawState?.()?.magnetMode===v}))),child('visibility','Görünürlük',()=>['draw','ind','all'].map((v,i)=>action('visibility-'+v,['Çizimler','Gösterge','Hepsi'][i],()=>{api()?.toggleVisibility(v);syncMobBar();}))),action('measure','Ölçüm',()=>{api()?.setTool('measure');syncMobBar();})],
+      radar:()=>[action('radar-open','Piyasa Radarı',click('pcMobRadarBtn'))],
+      trade:()=>[action('trade-open','Emir & İşlem',click('pcMobTradeFab')),action('trade-journal','İşlem Günlüğü',()=>api()?.openTestJournal())],
+      flow:()=>[action('news','Haberler',()=>api()?.openSide('news')),action('calendar','Takvim',()=>api()?.openSide('cal')),action('social','Sosyal Medya',()=>api()?.openSocial?.()),action('pulse','Piyasa Analizi',click('pcMarketAnalysisBtn')),action('agents','AI Araştırma',click('pcTradingAgentsBtn')),action('world','Dünya İstihbaratı',click('pcWorldMonitorBtn')),action('watchlist','İzleme Listesi',click('pcMobToHomeBtn'))],
+      scale:()=>[action('normal','Normal (N)',pick('#pcScaleModeBtns [data-smode=normal]'),{active:document.querySelector('#pcScaleModeBtns [data-smode=normal]')?.classList.contains('on')}),action('log','Logaritmik (L)',pick('#pcScaleModeBtns [data-smode=log]'),{active:document.querySelector('#pcScaleModeBtns [data-smode=log]')?.classList.contains('on')}),action('scale-settings','Ölçek ayarları',pick('#scaleCorner [data-sc=menu]'))],
+      settings:()=>[action('chart-settings','Grafik ayarları',()=>api()?.openSettings()),action('themes','Temalar',()=>api()?.openSettings('themes')),action('save','Grafik Kaydet',()=>api()?.openPreset()),action('profile','Profil',()=>api()?.openProfile?.()),action('split','Ekran Yerleşimi',()=>api()?.openSplit()),action('ctype','Grafik Türü',()=>api()?.openCtype()),action('alerts','Alarmlar',()=>api()?.openAlarm()),action('replay','Tekrar Oynat',()=>api()?.toggleReplay()),action('layers','Nesne Ağacı',()=>api()?.openSide('obj')),action('pine','Pine Editörü',()=>api()?.openDock('pine'))]
+    };
+    const ring=window.PusulaMobileRing.mount({launch:byId('pcMobRingLaunch'),dialog:byId('pcMobRingDialog'),groups,onOpen:closeAllMobPanels});
+    if(ring)document.documentElement.setAttribute('data-mobile-ring','');
+  }
   syncMobBar();
 })();
 </script>
@@ -56482,7 +56518,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="bot-card-rules.js?v=card4"></script>
 <script src="bot-chart-tools.js?v=20261229-rev-reversal"></script>
 <script src="paper-market-close-data.js?v=market-close2"></script>
-<script type="module" src="rev-czf-bot-panel.mjs?v=20261229-rev-stack"></script>
+<script type="module" src="rev-czf-bot-panel.mjs?v=20261229-auto-cloud-rev"></script>
 <script src="don-czf-retired.js?v=1"></script>
 <script src="alfa-pa-v2/paper-session.js?v=market-close1" defer></script>
 <script src="alfa-pa-v2/research.js?v=20261225pa2" defer></script>

@@ -1,0 +1,182 @@
+/* Floating rotary chart navigation. No runtime/trading logic. */
+(function(root){
+'use strict';
+const enabled=(mode,hostname)=>mode==='1'||(mode!=='0'&&!['localhost','127.0.0.1'].includes(hostname));
+const NS='http://www.w3.org/2000/svg',IDLE=5000;
+const sectors=[
+ ['time','Zaman','<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>'],
+ ['tools','Gösterge','<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="var(--ring-button)"/><circle cx="16" cy="12" r="2" fill="var(--ring-button)"/><circle cx="10" cy="18" r="2" fill="var(--ring-button)"/>'],
+ ['draw','Çizim','<path d="m5 15 12-12 4 4L9 19H5Zm9-9 4 4"/>'],
+ ['radar','Radar','<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="m12 12 7-7"/><circle cx="12" cy="12" r="1"/>'],
+ ['trade','İşlem','<path d="M7 20V4m-4 4 4-4 4 4M17 4v16m-4-4 4 4 4-4"/>'],
+ ['flow','Akış','<path d="M4 4h12v15H4zM16 8h4v13H8M7 8h6M7 12h6M7 16h4"/>'],
+ ['scale','Ölçek','<path d="M5 3v17h16M8 15l4-4 3 3 6-7M3 6h4M3 10h4"/>'],
+ ['settings','Ayarlar','<circle cx="12" cy="12" r="4"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4M5 5l3 3m8 8 3 3M19 5l-3 3M8 16l-3 3"/>']
+];
+const pt=(r,d)=>[140+r*Math.cos(d*Math.PI/180),140+r*Math.sin(d*Math.PI/180)];
+const delta=(a,b)=>((a-b+180)%360+360)%360-180;
+function wedge(start,end,outer=121,inner=48){
+ const corner=6,od=corner/outer*180/Math.PI,id=corner/inner*180/Math.PI;
+ const a=pt(outer,start+od),b=pt(outer,end-od),
+  eo=pt(outer,end),er=pt(outer-corner,end),ei=pt(inner+corner,end),
+  ec=pt(inner,end),c=pt(inner,end-id),d=pt(inner,start+id),
+  sc=pt(inner,start),si=pt(inner+corner,start),sr=pt(outer-corner,start),so=pt(outer,start);
+ const q=(p1,p2)=>' Q'+p1.join(',')+' '+p2.join(',');
+ const outerLarge=end-start-2*od>180?1:0,innerLarge=end-start-2*id>180?1:0;
+ return 'M'+a.join(',')+' A'+outer+','+outer+' 0 '+outerLarge+' 1 '+b.join(',')+q(eo,er)+' L'+ei.join(',')+q(ec,c)
+  +' A'+inner+','+inner+' 0 '+innerLarge+' 0 '+d.join(',')+q(sc,si)+' L'+sr.join(',')+q(so,a)+' Z';
+}
+// Each category opens its own round catalogue. Keep the actual item count through twenty; paginate oversized catalogues.
+function catalogPage(items,page){
+ const pages=items.length>20?Math.ceil(items.length/19):1;
+ const index=((page%pages)+pages)%pages;
+ return {pages,index,items:pages===1?items:items.slice(index*19,index*19+19).concat({id:'more',label:'Diğer '+(index+1)+'/'+pages,more:true})};
+}
+function sectorIndex(angle,rotation,count){
+ return Math.round((((angle+90-rotation)%360+360)%360)/(360/count))%count;
+}
+const actionIcons={
+ indicator:sectors[1][2],metrics:'<path d="M4 20V4m0 16h16M8 16l4-7 4 3 4-6"/>',data:'<path d="M4 5h16v14H4zM4 10h16M9 5v14M15 5v14"/>',
+ library:'<path d="M4 5h5v15H4zM10 5h5v15h-5zM16 5l4-1 3 15-4 1z"/>',test:'<path d="M5 19V5l15 7Z"/>',journal:'<path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/>',
+ drawing:sectors[2][2],undo:'<path d="M8 5 3 10l5 5M3 10h10a6 6 0 0 1 0 12"/>',redo:'<path d="m16 5 5 5-5 5M21 10H11a6 6 0 0 0 0 12"/>',
+ 'radar-open':sectors[3][2],'trade-open':sectors[4][2],news:sectors[5][2],calendar:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 2v6m8-6v6M4 10h16"/>',
+ social:'<circle cx="5" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8 10 7-4m-7 8 7 4"/>',
+ pulse:'<path d="M3 12h4l3-8 4 16 3-8h4"/>',agents:'<path d="m12 2 2 7 7 3-7 2-2 8-3-8-7-2 7-3z"/>',world:'<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
+ watchlist:'<path d="M5 5h14M5 12h14M5 19h14"/>',normal:sectors[6][2],log:'<path d="M4 20V4m0 16h16M8 15Q14 6 20 5"/>','scale-settings':sectors[7][2],
+ 'settings-open':sectors[7][2],'chart-settings':sectors[7][2],alerts:'<path d="M5 17h14l-3-4V9a4 4 0 0 0-8 0v4zM10 20h4"/>',more:'<path d="M5 12h14m-5-5 5 5-5 5"/>','tf-edit':sectors[0][2]
+};
+function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)')}){
+ if(!launch||!dialog)return null;
+ const wheel=dialog.querySelector('.ring-wheel'),center=dialog.querySelector('.ring-center'),title=dialog.querySelector('.ring-title'),centerHint=center.querySelector('span');
+ const bg=wheel.querySelector('svg');
+ // Anchor to the real symbol bar height instead of assuming the browser's safe-area geometry.
+ const symbolBar=document.getElementById('pcMobChartBar');
+ const anchor=()=>{if(!media.matches||!symbolBar)return;
+   // Later mobile layout hydration can move generic buttons. Keep the actual
+   // launcher in its intended live containing block.
+   if(launch.parentElement!==symbolBar)symbolBar.append(launch);
+   const box=symbolBar.getBoundingClientRect();
+   if(box.height>0)dialog.style.setProperty('--ring-bottom',Math.max(0,Math.ceil(innerHeight-box.top))+'px');};
+ // The actual bar is the containing block: no dependence on root theme style mutations.
+ symbolBar?.append(launch);document.body.append(dialog);
+ if(root.MutationObserver&&symbolBar)new MutationObserver(()=>{if(launch.parentElement!==symbolBar)anchor();}).observe(symbolBar,{childList:true});
+ launch.style.setProperty('background','transparent','important');launch.style.setProperty('box-shadow','none','important');launch.style.setProperty('border','0','important');
+ // Generic finish skins use high-specificity important rules. The center and
+ // sectors use their explicit theme tokens instead of being repainted as buttons.
+ center.style.setProperty('color','var(--ring-panel-ink)','important');
+ center.style.setProperty('background','var(--ring-center-material)','important');
+ center.style.setProperty('border-radius','50%','important');
+ center.style.setProperty('box-shadow','inset 0 0 8px var(--ring-shadow),inset 0 1px 0 var(--ring-shine),0 0 0 3px var(--ring-edge)','important');
+ if(root.ResizeObserver&&symbolBar)new ResizeObserver(anchor).observe(symbolBar);
+ root.addEventListener('resize',anchor);root.visualViewport?.addEventListener('resize',anchor);
+ requestAnimationFrame(anchor);
+ let level=null,trail=[],entries=[],paths=[],buttons=[],rotation=0,drag=null,page=0,anim=0,idleTimer=0,closeTimer=0,closing=false,epoch=0,pendingAction=null,blockClickUntil=0;
+ const reduced=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
+ for(let i=0;i<60;i++){
+  const a=pt(i%5===0?132:135,i*6),b=pt(138,i*6),line=document.createElementNS(NS,'line');
+  for(const [k,v] of Object.entries({x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:i%5===0?'#b9d1db99':'#b9d1db44','stroke-width':i%5===0?'1.4':'.7'}))line.setAttribute(k,v);
+  bg.append(line);
+ }
+ function buildCatalog(next=null,nextPage=0,previousRotation=0){
+  cancelAnimationFrame(anim);epoch++;rotation=previousRotation;level=next;page=nextPage;
+  for(const x of [...paths,...buttons])x.remove();paths=[];buttons=[];
+  dialog.classList.toggle('ring-submenu',!!level);
+  if(level){
+   const result=catalogPage(level.items?.()||[],page);page=result.index;entries=result.items;
+  }else entries=sectors.map(([id,label,icon])=>({id,label,icon}));
+  title.textContent=level?level.label:'PUSULA';
+  wheel.style.setProperty('--catalog-size',entries.length>12?'306px':entries.length>8?'286px':'244px');
+  wheel.classList.toggle('ring-dense',entries.length>8);wheel.classList.toggle('ring-radial-labels',entries.length>12);
+  centerHint.textContent=level?'‹ GERİ':'×';
+  center.setAttribute('aria-label',level?'Ana kataloğa dön':'Halka menüsünü kapat');
+  for(const item of entries){
+   const path=document.createElementNS(NS,'path');path.classList.add('ring-sector-path');bg.append(path);paths.push(path);
+   const b=document.createElement('button');b.type='button';b.className='ring-sector';b.dataset[level?'ringAction':'ringGroup']=item.id;b.setAttribute('aria-label',item.label);b.setAttribute('aria-pressed',String(!!item.active));b.disabled=!!item.disabled;
+   b.style.setProperty('color',item.active?'var(--ring-active-ink)':'var(--ring-ink)','important');
+   b.style.setProperty('background','none','important');b.style.setProperty('box-shadow','none','important');b.style.setProperty('border','0','important');
+   const icon=item.icon||actionIcons[item.id]||(item.id.startsWith('tf-')?sectors[0][2]:sectors.find(s=>s[0]===level?.id)?.[2]||actionIcons.more);
+   const svg=document.createElementNS(NS,'svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.innerHTML=icon;
+   const label=document.createElement('span');label.textContent=item.label;b.classList.toggle('ring-emoji',!!item.emoji);if(!item.emoji)b.append(svg);b.append(label);
+   b.addEventListener('click',e=>{if(!drag && performance.now()>=blockClickUntil)activate(e.detail===0?item.id:pointKey(e,true)||item.id);});
+   wheel.append(b);buttons.push(b);
+  }
+  render();
+  // A restrained catalogue morph; the wheel remains anchored to the same left edge.
+  if(!reduced()&&dialog.open){wheel.classList.remove('ring-catalog-enter');void wheel.offsetWidth;wheel.classList.add('ring-catalog-enter');}
+ }
+ function render(){
+  const step=360/Math.max(1,entries.length),inset=Math.min(1.8,step*.04);
+  entries.forEach((item,i)=>{const angle=-90+i*step+rotation;
+   paths[i].classList.toggle('active',!!item.active);
+   paths[i].classList.toggle('disabled',!!item.disabled);
+   paths[i].setAttribute('d',wedge(angle-step/2+inset,angle+step/2-inset,item.active?130:121));
+   const [x,y]=pt(86,angle);buttons[i].style.left=x/2.8+'%';buttons[i].style.top=y/2.8+'%';
+   let labelAngle=delta(angle,0);if(labelAngle>90)labelAngle-=180;else if(labelAngle<-90)labelAngle+=180;
+   buttons[i].style.setProperty('--ring-label-angle',labelAngle+'deg');buttons[i].style.setProperty('--ring-label-unrotate',(-labelAngle)+'deg');
+  });
+ }
+ function animateTo(target){
+  cancelAnimationFrame(anim);const start=rotation,d=delta(target,start),t0=performance.now(),token=++epoch;
+  if(reduced()){rotation=start+d;render();return;}
+  const frame=t=>{if(token!==epoch)return;const u=Math.min(1,(t-t0)/250);rotation=start+d*(1-Math.pow(1-u,3));render();if(u<1)anim=requestAnimationFrame(frame);};
+  anim=requestAnimationFrame(frame);
+ }
+ function activate(key){
+  if(!dialog.open||closing)return;touch();
+  const item=entries.find(x=>x.id===key);if(!item||item.disabled)return;
+  if(!level){trail=[{level:null,page:0,rotation}];buildCatalog({id:key,label:item.label,items:groups[key]});center.focus({preventScroll:true});return;}
+  if(item.children){trail.push({level,page,rotation});buildCatalog({id:item.id,label:item.label,items:item.children});center.focus({preventScroll:true});return;}
+  if(item.more){buildCatalog(level,page+1);center.focus({preventScroll:true});return;}
+  // Complete the action only after the island retracts, so other modal controls can open.
+  close(false,item.run);
+ }
+ function touch(){
+  launch.classList.remove('ring-idle');clearTimeout(idleTimer);
+  idleTimer=setTimeout(()=>{if(drag){touch();return;}close();},IDLE);
+ }
+ function close(immediate=false,action=null){
+  if(action&&!pendingAction)pendingAction=action;
+  clearTimeout(idleTimer);clearTimeout(closeTimer);cancelAnimationFrame(anim);epoch++;drag=null;
+  if(!dialog.open)return;
+  const finish=()=>{const run=pendingAction;pendingAction=null;closing=false;dialog.classList.remove('ring-closing');if(dialog.open)dialog.close();launch.setAttribute('aria-expanded','false');launch.classList.add('ring-idle');trail=[];buildCatalog(null);if(typeof run==='function')run();};
+  if(immediate||reduced()){finish();return;}
+  closing=true;dialog.classList.add('ring-closing');closeTimer=setTimeout(finish,275);
+ }
+ function pointAngle(e){const r=wheel.getBoundingClientRect();return Math.atan2(e.clientY-r.top-r.height/2,e.clientX-r.left-r.width/2)*180/Math.PI;}
+ function pointKey(e,geometryOnly=false){
+  const btn=e.target.closest('[data-ring-group],[data-ring-action]');if(btn&&!geometryOnly)return btn.dataset.ringGroup||btn.dataset.ringAction;
+  const r=wheel.getBoundingClientRect(),distance=Math.hypot(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2);
+  if(distance<r.width*.17||distance>r.width*.49||!entries.length)return null;
+  return entries[sectorIndex(pointAngle(e),rotation,entries.length)]?.id;
+ }
+ wheel.addEventListener('pointerdown',e=>{
+  if(e.button!==0||e.target.closest('.ring-center')||closing||drag)return;
+  touch();cancelAnimationFrame(anim);epoch++;blockClickUntil=0;
+  drag={id:e.pointerId,startX:e.clientX,startY:e.clientY,angle:pointAngle(e),moved:false,key:pointKey(e),button:!!e.target.closest('[data-ring-group],[data-ring-action]')};
+ });
+ wheel.addEventListener('pointermove',e=>{
+  if(!drag||drag.id!==e.pointerId)return;
+  const a=pointAngle(e),d=delta(a,drag.angle);
+  if(!drag.moved&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>7){drag.moved=true;try{wheel.setPointerCapture(e.pointerId);}catch(_){}}
+  if(drag.moved){rotation+=d;render();touch();}
+  drag.angle=a;
+ });
+ function release(e,cancelled=false){
+  if(!drag||drag.id!==e.pointerId)return;
+  const d=drag;drag=null;if(wheel.hasPointerCapture(e.pointerId))wheel.releasePointerCapture(e.pointerId);touch();
+  if(d.moved||cancelled){blockClickUntil=performance.now()+250;const step=360/Math.max(1,entries.length);animateTo(Math.round(rotation/step)*step);return;}
+  if(d.key&&!d.button){blockClickUntil=performance.now()+150;activate(d.key);}
+ }
+ wheel.addEventListener('pointerup',e=>release(e));wheel.addEventListener('pointercancel',e=>release(e,true));
+ wheel.addEventListener('lostpointercapture',e=>{if(drag)release(e,true);});
+ launch.addEventListener('click',()=>{if(!media.matches)return;if(dialog.open){close();return;}anchor();onOpen?.();trail=[];blockClickUntil=0;buildCatalog(null);closing=false;dialog.showModal();launch.setAttribute('aria-expanded','true');touch();center.focus({preventScroll:true});});
+ center.addEventListener('click',()=>{if(closing)return;if(level){touch();const prev=trail.pop();buildCatalog(prev?.level||null,prev?.page||0,prev?.rotation||0);center.focus({preventScroll:true});}else close();});
+ dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
+ dialog.addEventListener('close',()=>{launch.setAttribute('aria-expanded','false');clearTimeout(idleTimer);launch.classList.add('ring-idle');});
+ dialog.addEventListener('click',e=>{if(e.target===dialog)close();});
+ media.addEventListener('change',()=>{if(!media.matches)close(true);});
+ buildCatalog(null);launch.classList.add('ring-idle');
+ return {close};
+}
+root.PusulaMobileRing={enabled,mount,sectors,wedge,catalogPage,sectorIndex,delta};
+})(globalThis);

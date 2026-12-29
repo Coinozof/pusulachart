@@ -15,7 +15,7 @@ const workspaceLimit = 4 * 1024 * 1024;
 const workspaceInlineLimit = 1024 * 1024;
 const workspaceChunksPrefix = '@pusula-workspace-chunks-v1:';
 const workspaceChunkChars = 256 * 1024;
-const botActions = new Set(['workspaceBotStatus','workspaceBotReport','workspaceBotStop','workspaceAvwapRuntime']);
+const botActions = new Set(['workspaceBotStatus','workspaceBotReport','workspaceBotStop','workspaceAvwapRuntime','workspaceRevRuntime']);
 const archiveActions = new Set(['workspaceArchiveList','workspaceArchiveGet','workspaceArchivePut']);
 const pilotActions = new Set(['workspacePilotStatus','workspacePilotStart','workspacePilotCompare','workspacePilotStop']);
 const workspaceActions = new Set([...pilotActions,'workspaceGet','workspaceJournalGet','workspaceSave','workspaceHistory','workspaceRestore',...botActions,...archiveActions]);
@@ -126,6 +126,7 @@ export class AccountStore {
     this.sql.exec('CREATE TABLE IF NOT EXISTS account_workspace (revision INTEGER PRIMARY KEY, at INTEGER NOT NULL, data TEXT NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS account_workspace_chunks (revision INTEGER NOT NULL, part INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (revision,part))');
     this.sql.exec('CREATE TABLE IF NOT EXISTS account_bot_status (id INTEGER PRIMARY KEY CHECK (id=1), publisher TEXT NOT NULL, at INTEGER NOT NULL, report TEXT NOT NULL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS account_rev_runtime (kind TEXT PRIMARY KEY, publisher TEXT NOT NULL, at INTEGER NOT NULL, report TEXT NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS account_avwap_runtime (kind TEXT PRIMARY KEY, publisher TEXT NOT NULL, at INTEGER NOT NULL, phase TEXT NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS exit_pilot (id INTEGER PRIMARY KEY CHECK (id=1), info TEXT NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS account_reports (id TEXT PRIMARY KEY, at INTEGER NOT NULL, summary TEXT NOT NULL, gzip TEXT NOT NULL)');
@@ -191,6 +192,7 @@ export class AccountStore {
         sql.exec('DELETE FROM account_workspace_chunks');
         sql.exec('DELETE FROM account_bot_status');
         sql.exec('DELETE FROM account_avwap_runtime');
+        sql.exec('DELETE FROM account_rev_runtime');
         sql.exec('DELETE FROM account_reports');
         sql.exec('DELETE FROM exit_pilot');
         sql.exec('DELETE FROM account');
@@ -286,6 +288,41 @@ export class AccountStore {
     if (seen.state!=='running') await this.ctx.storage.deleteAlarm();
   }
   botStatus(data,publisher,now) {
+    // This is a private, per-device, read-only REV-CZF execution summary.
+    // It cannot execute/stop an engine or mutate the shared chart workspace.
+    if(data.action==='workspaceRevRuntime'){
+      if(data.kind!==undefined){
+        const q=data.report,count=n=>Number.isSafeInteger(n)&&n>=0&&n<=100000,
+          money=n=>typeof n==='number'&&Number.isFinite(n)&&Math.abs(n)<=1e12;
+        if(!['desktop','mobile'].includes(data.kind)||!q||typeof q!=='object'||Array.isArray(q)||
+          !['running','waiting','stopped'].includes(q.phase)||
+          !Number.isSafeInteger(q.sessionStart)||q.sessionStart<=0||q.sessionStart>now+300000||
+          !Array.isArray(q.symbols)||q.symbols.length>20||!q.symbols.every(v=>typeof v==='string'&&/^[A-Z0-9]{2,25}USDT$/.test(v))||
+          !['15m','30m','1h','2h','4h','6h','12h','1d','all'].includes(q.frame)||
+          !['rev25','rev50','rev75'].includes(q.strategy)||
+          ![q.open,q.closed,q.long,q.short].every(count)||q.long+q.short!==q.open||
+          ![q.net,q.cash,q.initialCash].every(money)||q.initialCash<=0||(q.leverage!==undefined&&(!Number.isInteger(q.leverage)||q.leverage<1||q.leverage>10))||(q.allocation!==undefined&&!['fixed','percent'].includes(q.allocation))||(q.amount!==undefined&&(!money(q.amount)||q.amount<=0||q.allocation==='percent'&&q.amount>100))) return fail(400,'rev_runtime');
+        const old=this.one('SELECT publisher,at,report FROM account_rev_runtime WHERE kind=?',data.kind);
+        const prior=old?JSON.parse(old.report):null;
+        // An idle tab with no ownership must not replace a newer running session.
+        if(old&&old.publisher!==publisher&&q.phase!=='running'&&prior?.sessionStart!==q.sessionStart&&now-old.at<45000)
+          return fail(409,'rev_publisher');
+        if(!prior||q.sessionStart>=prior.sessionStart||old.publisher===publisher){
+          const {phase,sessionStart,symbols,frame,strategy,open,closed,long,short,net,cash,initialCash,leverage,allocation,amount}=q;
+          this.sql.exec('INSERT OR REPLACE INTO account_rev_runtime VALUES (?,?,?,?)',data.kind,publisher,now,JSON.stringify({phase,sessionStart,symbols,frame,strategy,open,closed,long,short,net,cash,initialCash,leverage,allocation,amount}));
+        }
+      }
+      const states={};
+      for(const kind of ['desktop','mobile']){
+        const row=this.one('SELECT publisher,at,report FROM account_rev_runtime WHERE kind=?',kind);
+        if(!row){states[kind]=null;continue;}
+        const report=JSON.parse(row.report);
+        const fresh=Boolean(this.one('SELECT id FROM sessions WHERE id=? AND expires>?',row.publisher,now))&&now-row.at<45000;
+        states[kind]={...report,phase:report.phase==='stopped'?'stopped':fresh?report.phase:'stale',at:row.at,fresh};
+      }
+      return Response.json({states});
+    }
+
     if (data.action==='workspaceAvwapRuntime') {
       // Keep the independent, compact runtime state outside workspace revisions.
       if (data.kind!==undefined) {
