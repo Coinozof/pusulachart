@@ -95,7 +95,7 @@ window.PusulaAccountWorkspace = (() => {
   // Reporting follows the last confirmed cloud revision on both devices, even
   // while another workspace field waits for conflict resolution or a safe reload.
   let journalRevision=null, journalReport=null, testRows=null, journalError='',journalOnly=false;
-  let syncFailure='', retryAfter=0;
+  let syncFailure='', retryAfter=0, journalRecoveryMode=null;
   let pilotResult=null,pilotComparison=null,pilotBusy=false,pilotError='',pilotLastFetch=0;
   const simSource=row=>row?.source==='ai_sim' || row?.source==='ai_sim_mobile';
   function acceptJournal(snapshot,rev,notify=true) {
@@ -557,7 +557,7 @@ window.PusulaAccountWorkspace = (() => {
   }
 
   async function sync(mode='auto',version) {
-    if (!identity || switching || (mode==='auto'&&Date.now()<retryAfter)) return;
+    if (!identity || switching || (mode==='auto'&&Date.now()<retryAfter&&!journalOnly)) return;
     if (busy) {
       // A confirmed import must not disappear if an automatic read is in flight.
       // Do not enqueue another import during the import itself, or after sign-out.
@@ -574,7 +574,14 @@ window.PusulaAccountWorkspace = (() => {
     render();
     const current=identity;
     try {
-      if(mode==='auto'&&journalOnly){await readCloudJournal(current);return;}
+      if(mode==='auto'&&journalOnly){
+        // A transient full-workspace failure is not a permanent journal-only
+        // choice. Keep the independently readable journal, then retry the
+        // same authenticated open/follow request after the backoff.
+        await readCloudJournal(current).catch(()=>false);
+        if(Date.now()<retryAfter||(!journalRecoveryMode&&!following(current)))return;
+        mode=following(current)?'follow':journalRecoveryMode;
+      }
       if (mode==='history') {
         const log=document.getElementById('accountWorkspaceHistoryError');
         if (log) log.textContent='';
@@ -593,7 +600,7 @@ window.PusulaAccountWorkspace = (() => {
         const saved=patch?await request('workspaceSave',{revision:head.revision,data:patch.data}):head;
         if(identity!==current)return;
         acceptJournal(patch?.data||remote,saved.revision);
-        journalOnly=true;
+        journalOnly=true;journalRecoveryMode=null;
         importNotice=patch?patch.count+' Test Et kaydı buluta aktarıldı. Yerel kayıtlar korundu.':'Eklenecek yeni yerel Test Et kaydı bulunamadı.';
         status='Bulut işlem günlüğü doğrulandı. Grafik çalışma alanı ayrı; yerel kayıtlar korundu.';
         return;
@@ -722,14 +729,14 @@ window.PusulaAccountWorkspace = (() => {
         const log=document.getElementById('accountWorkspaceHistoryError');
         if (log) log.textContent='Sürüm geçmişi alınamadı. Tekrar deneyin.';
       } else if (identity===current) {
-        if(error.workspaceQuota&&!active()&&journalReport){journalOnly=true;status='Bulut işlemleri okunuyor. Grafik çalışma alanı için sekme depolama alanı yetersiz; yerel veriler korundu.';window.dispatchEvent(new Event('pusula-cloud-test-journal'));}
+        if(error.workspaceQuota&&!active()&&journalReport){journalOnly=true;journalRecoveryMode=mode==='follow'?'follow':'open';retryAfter=Date.now()+15000;status='Bulut işlemleri okunuyor. Grafik çalışma alanı için sekme depolama alanı yetersiz; yerel veriler korundu.';window.dispatchEvent(new Event('pusula-cloud-test-journal'));}
         else {
           syncFailure=error.message||'Eşitleme hatası';retryAfter=Date.now()+15000;
           status=error.status || error.workspaceMessage?error.message:error?.name==='QuotaExceededError'?'Cihazın yerel depolaması dolu; kayıtlar korunuyor.':'Eşitleme yapılamadı. Bu sekmedeki değişiklikler korunuyor; yeniden deneyin.';
           // Independent read, no write or replay of uncertain mutations. The authenticated
           // lightweight endpoint can succeed even when a full snapshot is too large.
-          if(active()||mode==='open'||journalOnly){
-            try{if(await readCloudJournal(current)){status='Buluttaki bot kayıtları okunuyor. Grafik ayarlarının eşitlemesi bekliyor; yerel veriler korundu.';if(!active())journalOnly=true;}}
+          if(active()||mode==='open'||mode==='follow'||journalOnly){
+            try{if(await readCloudJournal(current)){status='Buluttaki bot kayıtları okunuyor. Grafik ayarlarının eşitlemesi bekliyor; yerel veriler korundu.';if(!active()){journalOnly=true;journalRecoveryMode=mode==='follow'?'follow':'open';}}}
             catch{}
           }
         }
@@ -743,7 +750,7 @@ window.PusulaAccountWorkspace = (() => {
       return;
     }
     if (identity?.id===account.id && identity?.token===session.token) return;
-    if(identity&&identity.id!==account.id){spotState=null;spotSaved=null;spotError='';journalRevision=null;journalReport=null;testRows=null;journalError='';journalOnly=false;syncFailure='';retryAfter=0;}
+    if(identity&&identity.id!==account.id){spotState=null;spotSaved=null;spotError='';journalRevision=null;journalReport=null;testRows=null;journalError='';journalOnly=false;journalRecoveryMode=null;syncFailure='';retryAfter=0;}
     identity={id:account.id,handle:account.handle,exitPilot:account.exitPilot===true,token:session.token,expired};
     // Cached data is revealed only after the matching account has authenticated.
     if(active()){
@@ -781,7 +788,7 @@ window.PusulaAccountWorkspace = (() => {
     identity=null;spotState=null;spotSaved=null;spotError='';queuedTestImport=null;window.dispatchEvent(new Event('pusula-paper-account-ready'));
     pending=null;
     history=null;
-    status=''; importNotice='';syncFailure='';retryAfter=0; journalRevision=null; journalReport=null; testRows=null; journalError='';journalOnly=false;
+    status=''; importNotice='';syncFailure='';retryAfter=0; journalRevision=null; journalReport=null; testRows=null; journalError='';journalOnly=false;journalRecoveryMode=null;
     pilotResult=null; pilotComparison=null; pilotError='';
     try { tab().removeItem(importNoticeKey); } catch {}
     botResult=null; botAt=null; botWarning='';

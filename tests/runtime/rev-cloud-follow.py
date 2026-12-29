@@ -58,7 +58,30 @@ with sync_playwright() as p:
     expect(desktop.locator('#revDeviceStatus [data-rev-device=mobile]')).to_contain_text('Çalışıyor',timeout=40000)
     expect(desktop.locator('#revDeviceStatus [data-rev-device=mobile]')).to_contain_text('BTCUSDT')
     assert not desktop.evaluate("window.PusulaPaperRuntime.create('rev-czf').wasActive()")
+    expect(desktop.locator('#revBotCard [data-summary-action=radar]')).to_have_attribute('data-phase','active')
     print('PASS phone REV visible on desktop without a second engine',flush=True)
+    # A separate desktop logs in while the full profile endpoint is failing.
+    # The independent REV status and confirmed journal must still work.
+    retry=browser.new_page(viewport={'width':1366,'height':850},locale='tr-TR',service_workers='block')
+    setup(retry);blocked_get={'value':True}
+    def block_profile(route):
+        v=route.request.post_data_json
+        if blocked_get['value'] and v.get('action')=='workspaceGet':route.abort()
+        else:route.continue_()
+    retry.route('**/v1/account/workspace',block_profile)
+    retry.goto(URL+'?hesap=giris&botCardV3=preview')
+    retry.fill('[data-account-form=login] [name=handle]',handle);retry.fill('#accountLoginPassword',password)
+    with retry.expect_navigation(wait_until='domcontentloaded'):
+        retry.click('[data-account-form=login] button[type=submit]')
+    retry.wait_for_function("typeof accountWorkspace!=='undefined'&&!!accountWorkspace.paperOwner()&&accountWorkspace.readTestJournal()!==null",timeout=60000)
+    assert not retry.evaluate('accountWorkspace.signedWorkspace()')
+    retry.locator('#workspaceRail [data-dock=scan]').click()
+    expect(retry.locator('#revBotCard [data-summary-action=radar]')).to_have_attribute('data-phase','active',timeout=45000)
+    assert not retry.evaluate("PusulaPaperRuntime.create('rev-czf').wasActive()")
+    blocked_get['value']=False
+    retry.wait_for_function("typeof accountWorkspace!=='undefined'&&accountWorkspace.signedWorkspace()",timeout=65000)
+    print('PASS full-profile fallback reads independent phone REV radar and retries automatically',flush=True)
+    retry.context.close()
     # A new phone page has no copied sessionStorage. The same account and
     # cloud-follow preference must reopen automatically.
     phone.close()
