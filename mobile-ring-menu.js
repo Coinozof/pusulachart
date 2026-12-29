@@ -51,8 +51,16 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
  // Anchor to the real symbol bar height instead of assuming the browser's safe-area geometry.
  const symbolBar=document.getElementById('pcMobChartBar');
  const anchor=()=>{if(!media.matches||!symbolBar)return;const box=symbolBar.getBoundingClientRect();
-   if(box.height>0)document.documentElement.style.setProperty('--ring-bottom',Math.max(0,Math.ceil(innerHeight-box.top))+'px');};
- document.body.append(launch,dialog);
+   if(box.height>0)dialog.style.setProperty('--ring-bottom',Math.max(0,Math.ceil(innerHeight-box.top))+'px');};
+ // The actual bar is the containing block: no dependence on root theme style mutations.
+ symbolBar?.append(launch);document.body.append(dialog);
+ launch.style.setProperty('background','transparent','important');launch.style.setProperty('box-shadow','none','important');launch.style.setProperty('border','0','important');
+ // Generic finish skins use high-specificity important rules. The center and
+ // sectors use their explicit theme tokens instead of being repainted as buttons.
+ center.style.setProperty('color','var(--ring-panel-ink)','important');
+ center.style.setProperty('background','var(--ring-center-material)','important');
+ center.style.setProperty('border-radius','50%','important');
+ center.style.setProperty('box-shadow','inset 0 0 8px var(--ring-shadow),inset 0 1px 0 var(--ring-shine),0 0 0 3px var(--ring-edge)','important');
  if(root.ResizeObserver&&symbolBar)new ResizeObserver(anchor).observe(symbolBar);
  root.addEventListener('resize',anchor);root.visualViewport?.addEventListener('resize',anchor);
  requestAnimationFrame(anchor);
@@ -78,6 +86,8 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
   for(const item of entries){
    const path=document.createElementNS(NS,'path');path.classList.add('ring-sector-path');bg.append(path);paths.push(path);
    const b=document.createElement('button');b.type='button';b.className='ring-sector';b.dataset[level?'ringAction':'ringGroup']=item.id;b.setAttribute('aria-label',item.label);b.setAttribute('aria-pressed',String(!!item.active));b.disabled=!!item.disabled;
+   b.style.setProperty('color',item.active?'var(--ring-active-ink)':'var(--ring-ink)','important');
+   b.style.setProperty('background','none','important');b.style.setProperty('box-shadow','none','important');b.style.setProperty('border','0','important');
    const icon=item.icon||actionIcons[item.id]||(item.id.startsWith('tf-')?sectors[0][2]:sectors.find(s=>s[0]===level?.id)?.[2]||actionIcons.more);
    const svg=document.createElementNS(NS,'svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.innerHTML=icon;
    const label=document.createElement('span');label.textContent=item.label;b.classList.toggle('ring-emoji',!!item.emoji);if(!item.emoji)b.append(svg);b.append(label);

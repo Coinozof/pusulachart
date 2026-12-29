@@ -21,6 +21,7 @@
   --ring-shadow:color-mix(in srgb,black 29%,transparent);
   --ring-sector-opacity:.97;--ring-base-opacity:.85;--ring-active-opacity:.98;
   --ring-idle-material:color-mix(in srgb,var(--ring-button) 44%,transparent);
+  --ring-center-material:radial-gradient(circle at 32% 18%,color-mix(in srgb,var(--ring-center-highlight) var(--ring-center-opacity),transparent),color-mix(in srgb,var(--ring-panel) var(--ring-center-opacity),transparent) 48%,color-mix(in srgb,var(--ring-center-lowlight) var(--ring-center-opacity),transparent));
   --ring-center-opacity:96%;
  }
  html[data-mobile-ring][data-tone="light"]{
@@ -39,14 +40,14 @@
   --ring-sector-opacity:.30;--ring-base-opacity:.06;--ring-active-opacity:.68;--ring-center-opacity:38%;
   --ring-idle-material:color-mix(in srgb,var(--ring-button) 22%,transparent);
  }
- html[data-mobile-ring] #pcMobChartBar{justify-content:flex-start!important;gap:12px!important;padding-inline:12px!important}
+ html[data-mobile-ring] #pcMobChartBar{justify-content:flex-start!important;gap:12px!important;padding-inline:12px!important;overflow:visible!important}
  html[data-mobile-ring] #pcMobChartBar .mob-sym-pill{flex:0 1 180px!important;max-width:60%!important;margin:0!important}
  html[data-mobile-ring] #pcMobChartBar .mob-solo-btn,
  html[data-mobile-ring] #pcMobTfBtn,html[data-mobile-ring] #pcMobTfStrip,
  html[data-mobile-ring] #pcMobTopRight,html[data-mobile-ring] #pcMobLeftStack,
  html[data-mobile-ring] #pcScaleModeBtns,html[data-mobile-ring] #scaleCorner{display:none!important}
  html[data-mobile-ring] #pcMobRingLaunch{
-  display:grid;place-items:center;position:fixed!important;left:6px!important;bottom:calc(var(--ring-bottom,var(--mob-bar-h,58px)) + 4px)!important;z-index:101;width:68px;height:48px;flex:none;padding:0;
+  display:grid;place-items:center;position:absolute!important;left:6px!important;bottom:calc(100% + 4px)!important;z-index:101;width:68px;height:48px;flex:none;padding:0;
   border:0!important;background:transparent!important;box-shadow:none!important;touch-action:manipulation;
  }
  #pcMobRingLaunch .ring-orb{
@@ -97,7 +98,7 @@
  #pcMobRingDialog .ring-center{
   position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:31%;aspect-ratio:1;border-radius:50%!important;border:1px solid var(--ring-edge)!important;
   display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;color:var(--ring-panel-ink)!important;touch-action:manipulation;
-  background:radial-gradient(circle at 32% 18%,color-mix(in srgb,var(--ring-center-highlight) var(--ring-center-opacity),transparent),color-mix(in srgb,var(--ring-panel) var(--ring-center-opacity),transparent) 48%,color-mix(in srgb,var(--ring-center-lowlight) var(--ring-center-opacity),transparent))!important;
+  background:var(--ring-center-material)!important;
   box-shadow:inset 0 0 8px var(--ring-shadow),inset 0 1px 0 var(--ring-shine),0 0 0 3px var(--ring-edge)!important;
   font:750 9px/1.15 var(--font,system-ui);text-align:center;
  }
