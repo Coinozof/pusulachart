@@ -197,3 +197,29 @@ test('quota-blocked desktop can explicitly upload missing local Test Et trades w
  assert.deepEqual(JSON.parse(head.data[key]),{...remote,journal:[closed,remoteClosed,missing]});
  api.control({dataset:{cloudSync:'import-test'}});await new Promise(r=>setTimeout(r,25));assert.equal(writes,1);
 });
+
+test('journal-only fallback retries full followed workspace after backoff without writes',async()=>{
+ const id='a'.repeat(32),key='pusula_terminal_v5',owner={id,handle:'fixture'},token='a'.repeat(64);
+ const row={id:'remote-rev',source:'ai_sim_mobile',sym:'BTCUSDT.P',status:'open',botTag:'REV-CZF'};
+ const local=new Map([['pusula.account.cloud-follow.v1.'+id,'1']]),tab=new Map();
+ const calls=[];let fail=true,now=100000,poll,reload=0;
+ const storage=m=>({getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)});
+ class TestDate extends Date{static now(){return now}}
+ const win={localStorage:storage(local),sessionStorage:storage(tab),addEventListener(){},dispatchEvent(){}};
+ const ctx=createContext({window:win,location:{hostname:'localhost',href:'http://localhost/',replace(){reload++}},navigator:{userAgent:'iPhone',onLine:true},document:{addEventListener(){},getElementById:()=>null,querySelectorAll:()=>[],hidden:false},Date:TestDate,TextEncoder,TextDecoder,AbortSignal,Event,URL,setInterval(fn){poll=fn;return 1},clearInterval(){},fetch:async(_,opts)=>{
+   const v=JSON.parse(opts.body);calls.push(v.action);
+   if(v.action==='workspaceJournalGet')return {ok:true,json:async()=>({revision:4,journal:[row],timezone:'UTC'})};
+   if(v.action==='workspaceGet'){if(fail)throw new TypeError('temporary failure');return {ok:true,json:async()=>({revision:4,at:now,data:{[key]:JSON.stringify({journal:[row]})}})};}
+   throw Error('unexpected write');
+ }});
+ runInContext(source,ctx);const api=win.PusulaAccountWorkspace;api.setIdentity(owner,{token},()=>{});
+ await new Promise(r=>setTimeout(r,20));
+ assert.deepEqual(calls,['workspaceGet','workspaceJournalGet']);
+ assert.deepEqual(JSON.parse(JSON.stringify(api.readTestJournal())),[row]);
+ now+=8000;poll();await new Promise(r=>setTimeout(r,20));
+ assert.equal(calls.at(-1),'workspaceJournalGet');assert.equal(reload,0);
+ now+=8000;fail=false;poll();await new Promise(r=>setTimeout(r,20));
+ assert.equal(calls.at(-1),'workspaceGet');assert.equal(reload,1);
+ assert.equal(JSON.parse(tab.get('pusula_account_workspace_v1')).revision,4);
+ assert.ok(!calls.includes('workspaceSave'));
+});

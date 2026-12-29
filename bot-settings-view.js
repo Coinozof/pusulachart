@@ -85,7 +85,7 @@ function compactLayout(view){
  card.classList.add('pc-unified-only');
  const retire=n=>{if(!n||n===view||n.contains(view)||n.classList.contains('pc-unified-retired'))return;n.classList.add('pc-unified-retired');n.setAttribute('aria-hidden','true');};
  for(let path=view;path&&path!==card;path=path.parentElement){const parent=path.parentElement;if(!parent)break;for(const n of parent.children)if(n!==path&&!n.matches('.radar-bot-head'))retire(n);}
- const head=card.querySelector(':scope > .radar-bot-head');if(head){for(const n of head.children)if(!n.matches('.radar-bot-titleline,.pc-bot-summary'))retire(n);const line=head.querySelector('.radar-bot-titleline');if(line)for(const n of line.children)if(!n.matches('.radar-bot-emblem,.radar-bot-name,.pc-summary-state,.research-bot-settings,.pc-card-summary-tool'))retire(n);}
+ const head=card.querySelector(':scope > .radar-bot-head');if(head){for(const n of head.children)if(!n.matches('.radar-bot-titleline,.pc-bot-summary,#revDeviceStatus'))retire(n);const line=head.querySelector('.radar-bot-titleline');if(line)for(const n of line.children)if(!n.matches('.radar-bot-emblem,.radar-bot-name,.pc-summary-state,.research-bot-settings,.pc-card-summary-tool'))retire(n);}
 }
 const svgIcon=paths=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+paths+'</svg>';
 const gearIcon=svgIcon('<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2"/><circle cx="12" cy="12" r="8"/>');

@@ -12214,7 +12214,7 @@ function* paintPineSteps(ctx,out,X){
 
 </script>
 <script src="./futures-data-engine.js?v=202612252105"></script>
-<script src="bot-journal-display.js?v=1"></script><script src="./account-workspace.js?v=20261229-auto-cloud-rev"></script>
+<script src="bot-journal-display.js?v=1"></script><script src="./account-workspace.js?v=20261229-rev-cloud-recovery"></script>
 <script src="./avwap3x-panel.js?v=202612261608"></script>
 <script src="./bot-time-select.js?v=202612252324"></script>
 <script src="./czf-mtf-backtest.js?v=rev5-202612271350"></script>
@@ -13138,7 +13138,12 @@ function renderRadarOpenCounts() {
 }
 function visibleBotTestRows() {
   const phone=accountWorkspace.mobileSession?.enabled(),cloud=accountWorkspace.readTestJournal(),local=state.journal||[];
-  if(!phone&&!accountWorkspace.signedWorkspace?.())return local;
+  if(!accountWorkspace.signedWorkspace?.()){
+    // Even when chart settings cannot be applied, the authenticated cloud
+    // journal is available independently. Never replace it with guest rows.
+    if(accountWorkspace.paperOwner?.()&&cloud!==null)return cloud;
+    if(!phone)return local;
+  }
   const owned=phone?[...(window.pcMobileAvwapRows?.()||[]),...(window.pcMobileCzfRows?.()||[]),...local.filter(r=>r.researchPaper&&r.source==='ai_sim_mobile'&&r.mobileOwner===localStorage.getItem('pusula.research-paper.device.v1'))]:local.filter(r=>r.source==='ai_sim');
   return window.PusulaBotJournalDisplay?.merge(cloud,accountWorkspace.readBaseTestJournal?.(),owned)??(cloud===null&&!owned.length?null:cloud||owned);
 }
@@ -56470,7 +56475,7 @@ document.addEventListener('DOMContentLoaded', () => {
 </script>
 
 <script src="alfa-pa-v2/legacy-journal.js?v=202612251259"></script>
-<script src="bot-runtime-state.js?v=20261228-don-retired"></script>
+<script src="bot-runtime-state.js?v=20261229-rev-auth-transition"></script>
 <script src="radar-bot-summary.js?v=202612261608"></script>
 <script src="sniper-model.js?v=market-close1"></script>
 <script src="star-model.js?v=202612251259"></script>
@@ -56493,7 +56498,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="hybrid-bot/market-pulse-engine.js?v=card3"></script>
 <script src="bot-settings-market.js?v=card3"></script>
 <script src="bot-premium-summary.js?v=responsive-20261228"></script>
-<script src="bot-settings-view.js?v=20261229-rev-alarm"></script>
+<script src="bot-settings-view.js?v=20261229-rev-device-visible"></script>
 <script src="bot-settings-events.js?v=card3"></script>
 <script src="bot-settings-adapters.js?v=market-close2-sync"></script>
 <script>window.__pcUnifiedSettingsEnabled=new URLSearchParams(location.search).get('botCardV3')==='preview'||(!['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).get('botCardV3')!=='legacy');</script>
@@ -56518,7 +56523,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="bot-card-rules.js?v=card4"></script>
 <script src="bot-chart-tools.js?v=20261229-rev-reversal"></script>
 <script src="paper-market-close-data.js?v=market-close2"></script>
-<script type="module" src="rev-czf-bot-panel.mjs?v=20261229-auto-cloud-rev"></script>
+<script type="module" src="rev-czf-bot-panel.mjs?v=20261229-rev-auth-transition"></script>
 <script src="don-czf-retired.js?v=1"></script>
 <script src="alfa-pa-v2/paper-session.js?v=market-close1" defer></script>
 <script src="alfa-pa-v2/research.js?v=20261225pa2" defer></script>
