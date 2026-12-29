@@ -17,6 +17,5 @@ test('mobile preview is isolated and reuses original controls',()=>{
  assert.ok(!/placeOrder|mtdPlaceBtn|submitOrder/.test(fs.readFileSync('mobile-ring-menu.js','utf8')));
 });
 
-test('rotary angle wrap and outer fan fits 320px screen',()=>{const {delta,fanPositions}=globalThis.PusulaMobileRing;assert.equal(delta(-179,179),2);assert.equal(delta(179,-179),-2);assert.equal(delta(179,905),-6);for(let n=1;n<=5;n++){for(const [dx,dy] of fanPositions(n)){assert.ok(110+dx-29>=0&&110+dx+29<=308);assert.ok(184+dy-22>=0&&184+dy+22<=285);}}});
-
+test('round catalogue paging and rotary angle wrap',()=>{const {delta,catalogPage,sectorIndex,wedge}=globalThis.PusulaMobileRing;assert.equal(delta(-179,179),2);assert.equal(delta(179,-179),-2);assert.equal(delta(179,905),-6);const entries=Array.from({length:9},(_,i)=>({id:'tf-'+i}));const a=catalogPage(entries,0),b=catalogPage(entries,1);assert.equal(a.items.length,8);assert.equal(b.items.length,3);assert.equal(b.items[1].id,'tf-8');assert.equal(catalogPage(entries,2).index,0);assert.equal(sectorIndex(-90,0,8),0);assert.equal(sectorIndex(0,90,8),0);assert.match(wedge(-268,88),/ A121,121 0 1 1 /);});
 test('rounded sectors and floating left launcher',()=>{const c=fs.readFileSync('mobile-ring-menu.css','utf8');assert.match(c,/position:fixed;left:6px;bottom:calc/);assert.match(globalThis.PusulaMobileRing.wedge(-110,-70),/ Q/)});

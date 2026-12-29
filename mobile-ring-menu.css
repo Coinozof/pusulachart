@@ -55,20 +55,18 @@
   font:750 9px/1.15 var(--font,system-ui);text-align:center;
  }
  #pcMobRingDialog .ring-center span{font-size:7px;font-weight:600;color:#b4d1db}
- #pcMobRingDialog .ring-fan{position:absolute;inset:0;pointer-events:none;z-index:2}
- #pcMobRingDialog .ring-fan[hidden]{display:none}
- #pcMobRingDialog .ring-fan button{
-  position:absolute;width:58px;min-height:44px;transform:translate(-50%,-50%);pointer-events:auto;
-  display:flex;align-items:center;justify-content:center;text-align:center;padding:3px;
-  border:1px solid #bcd7e068!important;border-radius:999px!important;
-  background:radial-gradient(ellipse at 22% 8%,#b3d4df62,transparent 62%),linear-gradient(150deg,#6c8b9be6,#233844ee 80%)!important;
-  box-shadow:inset 0 1px 1px #fff8,inset 0 -2px 4px #0003,0 4px 10px #243c4966!important;color:#f6fbfe!important;
-  font:650 9px/1.16 var(--font,system-ui);touch-action:manipulation;
-  animation:pc-fan-out .26s cubic-bezier(.16,1,.3,1) both;animation-delay:calc(var(--fan-index,0)*28ms)
+ #pcMobRingDialog.ring-submenu .ring-wheel{
+  left:0;width:min(244px,calc(100vw - 20px));height:min(244px,calc(100vw - 20px));
  }
- @keyframes pc-fan-out{from{opacity:0;translate:var(--fan-dx,0) var(--fan-dy,0);scale:.52}to{opacity:1;translate:0 0;scale:1}}
- #pcMobRingDialog .ring-fan button.on{border-color:#8aeaff!important;color:#c6f6ff!important}
- #pcMobRingDialog .ring-fan button:disabled{opacity:.42;animation:none}
+ #pcMobRingDialog.ring-submenu .ring-sector{
+  width:58px;height:48px;gap:2px;font-size:9px;line-height:1.05;text-align:center;
+ }
+ #pcMobRingDialog.ring-submenu .ring-sector span{max-width:58px;overflow-wrap:normal}
+ #pcMobRingDialog.ring-submenu .ring-sector svg{width:20px;height:20px;flex:none}
+ #pcMobRingDialog .ring-sector-path.disabled{opacity:.40}
+ #pcMobRingDialog .ring-sector:disabled{opacity:.42}
+ #pcMobRingDialog .ring-catalog-enter{animation:pc-catalog-morph .22s cubic-bezier(.16,1,.3,1)}
+ @keyframes pc-catalog-morph{from{opacity:.45;scale:.93}to{opacity:1;scale:1}}
  #pcMobRingDialog button:focus-visible,#pcMobRingLaunch:focus-visible{outline:2px solid #82d9ff;outline-offset:2px}
  html[data-mobile-ring] body:has(#pcMobHome.open) #pcMobRingLaunch{visibility:hidden}
  @media(prefers-reduced-motion:reduce){#pcMobRingDialog,#pcMobRingDialog *,#pcMobRingLaunch *{animation:none!important;transition:none!important}}
