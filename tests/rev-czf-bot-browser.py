@@ -14,7 +14,7 @@ with sync_playwright() as p:
   page.evaluate("""()=>{const old=window.__pcIctHost;window.__pcIctHost=()=>({...old(),curSym:{s:'BTCUSDT.P'},syms:[{s:'BTCUSDT.P',ex:'bnf'}],favLists:[],request:async(route,q)=>{if(route==='/fundingRate'){await new Promise(r=>setTimeout(r,250));return [{symbol:q.symbol,fundingTime:q.startTime,fundingRate:'0.0001',markPrice:''}];}if(route==='/markPriceKlines'){const u=q.interval==='8h'?8*3600000:q.interval==='1m'?60000:window.PusulaBotScope.frameMs(q.interval);return [[q.startTime,100,101,99,100,0,q.startTime+u-1]];}if(route==='/klines'){const u=window.PusulaBotScope.frameMs(q.interval),n=Math.min(q.limit,Math.floor((q.endTime-q.startTime)/u)+1);return Array.from({length:n},(_,i)=>{const t=q.startTime+i*u,x=100+Math.sin(t/u/13)*4;return [t,x,x+1,x-1,x+.1,100,t+u-1,10000,10,50,5000,0]});}throw Error('Unexpected route '+route);}})}""")
   page.locator('#pcMobRadarBtn' if w<768 else '#workspaceRail [data-dock=scan]').click();page.locator('#revSettings').click()
   card=page.locator('[data-unified-bot=rev]');expect(card).to_be_visible()
-  panel=page.locator('#revBotCard');expect(panel.locator('[data-summary-action=market-close]')).to_have_count(1)
+  panel=page.locator('#revBotCard');expect(panel.locator('.radar-bot-name')).to_have_text('RBB-CZF Bot');expect(panel.locator('[data-summary-action=market-close]')).to_have_count(1)
   assert panel.locator('[data-summary-action=market-close]').evaluate("e=>e.nextElementSibling.dataset.summaryAction==='pairs'")
   page.wait_for_function("!!document.querySelector('#chartBotOrb-rev')")
   # The Radar alarm opens inside the mobile/desktop card without needing a visible chart orb.
@@ -49,7 +49,7 @@ with sync_playwright() as p:
    window.__pcOtherBotBacktest('rev',[{sym:'BTCUSDT',tf:'1d',side:'LONG',entryAt:t+d,entry:100,initialQty:10,initialMargin:1000,cashAtEntry:1000,qty:10,status:'open',fills:[{kind:'TP1',at:t+2*d,price:105,qty:7.5,net:30}],addFills:[{kind:'ADD',at:t+3*d,price:102,qty:7.5,amount:765,margin:765,cashAtAdd:1530}]}]);
    const draw=on=>{labels.length=0;window.__pcPaintOtherBots(ctx,{...env,tradeSlots:new Map(),revIndicator:on?rev:null,revShared:rev});return [...labels]};
    const indicator=draw(true);const show=document.querySelector('#revBotCard [data-chart-bot=rev]');show.click();const bot=draw(false),both=draw(true);
-   const remove=document.querySelector('#chartBotOrb-rev button[aria-label="REV-CZF Bot grafik katmanını kaldır"]');remove.click();
+   const remove=document.querySelector('#chartBotOrb-rev button[aria-label="RBB-CZF Bot grafik katmanını kaldır"]');remove.click();
    window.__pcOtherBotBacktest('rev',[]);return{indicator,bot,both};}""")
   for marks in overlay.values():
    assert marks.count('LONG')==1 and marks.count('L-EKLE')==1 and marks.count('TP')==1,overlay
@@ -61,7 +61,7 @@ with sync_playwright() as p:
    const env={bars,curSym:{s:'BTCUSDT.P',src:'bnf'},curTf:{ms:d},i0:0,i1:4,pw:700,mainH:500,bw:20,xOf:i=>100+i*80,y:v=>250-v};const rev={plots:[{title:'REV gerçek giriş nedeni',v:[2]}],shapes:[{title:'REV GU LONG',i:0},{title:'REV NU SHORT',i:3}],alertConds:[]};
    const previous=window.__pcRevChartPreview;window.__pcRevChartPreview=()=>[{preview:true,sym:'BTCUSDT',tf:'1d',side:'SHORT',entryAt:t+d,entry:100,initialQty:10,initialMargin:1000,cashAtEntry:1000,qty:10,status:'open',fills:[{kind:'TP1',at:t+2*d,price:95,qty:7.5,net:30}],addFills:[{kind:'ADD',at:t+3*d,price:98,qty:7.5,amount:735,margin:735,cashAtAdd:1470}]}];
    const draw=on=>{labels.length=0;window.__pcPaintOtherBots(ctx,{...env,tradeSlots:new Map(),revIndicator:on?rev:null,revShared:rev});return [...labels]};
-   const indicator=draw(true);document.querySelector('#revBotCard [data-chart-bot=rev]').click();const bot=draw(false),both=draw(true);document.querySelector('#chartBotOrb-rev button[aria-label="REV-CZF Bot grafik katmanını kaldır"]').click();window.__pcRevChartPreview=previous;return{indicator,bot,both};}""")
+   const indicator=draw(true);document.querySelector('#revBotCard [data-chart-bot=rev]').click();const bot=draw(false),both=draw(true);document.querySelector('#chartBotOrb-rev button[aria-label="RBB-CZF Bot grafik katmanını kaldır"]').click();window.__pcRevChartPreview=previous;return{indicator,bot,both};}""")
   assert preview['indicator']==preview['bot']==preview['both'],preview
   for marks in preview.values():assert all(x in marks for x in ['SHORT','S-EKLE','TP','(1.000$)','(750$)','(735$)','(%100)','(%50)','GU','NU']),preview
   assert card.locator('[data-field=cash]').input_value()=='1000'

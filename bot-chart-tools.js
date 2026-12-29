@@ -9,7 +9,7 @@ const redraw=()=>window.__pcIctHost?.()?.sched?.();
 const btn=(title,html)=>{const b=document.createElement('button');b.type='button';b.title=title;b.setAttribute('aria-label',title);b.innerHTML=html;return b};
 const eyeIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="ict-eye-slash" d="m3 3 18 18"/></svg>';
 const bellIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 20a2 2 0 0 0 4 0"/></svg>';
-const research=[['hybrid','Alfa + ICT Hibrit Bot','HBR'],['sniper','Sniper SMC Bot','SNP'],['star','STAR-EA Bot','STAR'],['bakome','BAKOME Gold Scalper','BAK'],['darula','Darula ICT-EA Bot','DAR'],['apex','APEX Kill Zone Bot','APEX'],['senior','ICT Senior Bot','ICT-S'],['fractal','Fractal Ultra Pro Bot','FRCT'],['rev','REV-CZF Bot','REV']];
+const research=[['hybrid','Alfa + ICT Hibrit Bot','HBR'],['sniper','Sniper SMC Bot','SNP'],['star','STAR-EA Bot','STAR'],['bakome','BAKOME Gold Scalper','BAK'],['darula','Darula ICT-EA Bot','DAR'],['apex','APEX Kill Zone Bot','APEX'],['senior','ICT Senior Bot','ICT-S'],['fractal','Fractal Ultra Pro Bot','FRCT'],['rev','RBB-CZF Bot','RBB']];
 const researchKeys=new Set(research.map(x=>x[0]));
 const labels=[['alfa','Alfa Bot','ALFA'],['avwap','AVWAP-3XG','3XG'],['czf','CZF MTF','CZF'],...research];
 const source=(key)=>researchKeys.has(key)?q('#'+key+'BotCard'):key==='alfa'?q('#scAlfaBotPanel'):q('[data-radar-bot="'+(key==='avwap'?'AVWAP-3X':'CZF MTF')+'"]');
@@ -349,36 +349,22 @@ function drawRevLabels(ctx,e,rows,find,stack,study,candidates=[]){
   const open=['entry','add'].includes(m.kind);append(m.i,open?side:exitSide(m.i,side),[line(tag,dirColor(side)),...(open?consume(m.i,side,m.kind==='entry'?m.i:null):[])]);
  }
  for(const [key,set] of divs){const [i,side]=key.split('|').map(Number);append(i,side,[...set].map(t=>line(t,dirColor(side))));}
- // Outward order: the signal is closest to its candle; the divergence and numbers
- // follow on separate lines. Stack all fills on the same candle, not independent clamped labels.
- const occupied=[];
+ // Fixed candle anchors: never seek empty space, flip the side, or clamp to
+ // the viewport. Only same-candle groups stack outward after the first entry.
+ const anchored=new Map();
+ const priority=g=>/^(?:LONG|SHORT)\??$/.test(g.lines[0]?.text||'')?0:1;
+ groups.sort((a,b)=>a.i-b.i||a.side-b.side||priority(a)-priority(b));
  ctx.save();ctx.textAlign='center';ctx.textBaseline='top';ctx.font='bold 10px sans-serif';
+ if(ctx.rect&&ctx.clip){ctx.beginPath();ctx.rect(0,0,e.pw,e.mainH);ctx.clip();}
  for(const g of groups){
-  const b=e.bars[g.i],x=e.xOf(g.i),high=e.y(b.h),low=e.y(b.l);if(![x,high,low].every(Number.isFinite)||!g.lines.length)continue;
+  const b=e.bars[g.i],cx=e.xOf(g.i),high=e.y(b.h),low=e.y(b.l);if(![cx,high,low].every(Number.isFinite)||!g.lines.length)continue;
   const textWidth=text=>ctx.measureText?ctx.measureText(text).width:text.length*6;
-  const width=Math.max(...g.lines.map(l=>textWidth(l.text)))+8;
-  const step=12,arrowH=6,rowH=l=>step+(l.arrow?arrowH:0),height=g.lines.reduce((h,l)=>h+rowH(l),0),dir=g.side===1?'belowbar':'abovebar';
-  if(height>e.mainH)continue;
-  let found=null;
-  const fit=(cx,top)=>top>=0&&top+height<=e.mainH&&!occupied.some(r=>cx+width/2>r.left&&cx-width/2<r.right&&top<r.bottom&&top+height>r.top);
-  const cx0=Math.min(e.pw-width/2,Math.max(width/2,x));
-  for(const d of [dir,dir==='abovebar'?'belowbar':'abovebar']){
-   const prior=stack.get(g.i+'|'+d)||0,above=d==='abovebar',base=above?high-9-prior-height:low+9+prior;
-   for(let off=0;off<e.mainH;off+=step){
-    const top=base+(above?-off:off);if(top<0||top+height>e.mainH)break;
-    if(fit(cx0,top)){found={cx:cx0,top,above,d,used:prior+off};break;}
-   }
-   if(found)break;
-  }
-  if(!found){ // At a chart edge, shift sideways rather than cover an existing label.
-   const above=dir==='abovebar',base=Math.max(0,Math.min(e.mainH-height,above?high-9-height:low+9));
-   for(let off=0;off<e.pw&&!found;off+=Math.max(width,1))for(const sign of [1,-1]){
-    const cx=Math.min(e.pw-width/2,Math.max(width/2,cx0+sign*off));
-    if(fit(cx,base)){found={cx,top:base,above,d:dir,used:stack.get(g.i+'|'+dir)||0};break;}
-   }
-  }
-  if(!found)continue;
-  const {cx,top,above}=found;occupied.push({left:cx-width/2,right:cx+width/2,top,bottom:top+height});stack.set(g.i+'|'+found.d,found.used+height+5);
+  const step=12,arrowH=6,rowH=l=>step+(l.arrow?arrowH:0),height=g.lines.reduce((h,l)=>h+rowH(l),0);
+  const above=g.side!==1,dir=above?'abovebar':'belowbar',k=g.i+'|'+dir,prior=anchored.get(k)||0;
+  const top=above?high-5-prior-height:low+5+prior;
+  anchored.set(k,prior+height+5);stack.set(k,Math.max(stack.get(k)||0,prior+height+5));
+  // Partial stacks clip naturally; an entirely offscreen stack is not drawn.
+  if(top>=e.mainH||top+height<=0)continue;
   let py=top;const ordered=above?[...g.lines].reverse():g.lines;for(const l of ordered){const yy=py+(l.arrow===1?arrowH:0);ctx.fillStyle=l.color;if(l.badge){const w=textWidth(l.text)+6;ctx.fillRect?.(cx-w/2,yy,w,11);if(l.arrow){const edge=l.arrow===1?yy:yy+11;ctx.beginPath();ctx.moveTo(cx-5,edge);ctx.lineTo(cx,edge-l.arrow*arrowH);ctx.lineTo(cx+5,edge);ctx.closePath();ctx.fill();}ctx.fillStyle='#fff';}ctx.fillText(l.text,cx,yy);py+=rowH(l);}
  }
  ctx.restore();
