@@ -17,13 +17,13 @@ with sync_playwright() as p:
         assert route.request.headers.get('authorization','').startswith('Bearer ')
         assert x['market']=='KRAKEN_SPOT_PAPER'
         if x['action']=='start':
-            assert x['symbol']=='BTCUSDT' and x['policy']['leverage']==1
+            assert x['symbol']=='BTCUSDT' and x['policy']['leverage']==1 and x['frame']=='30m'
             pilot['starts']+=1
-            pilot['session']={'state':'running','market':'KRAKEN_SPOT_PAPER','symbol':'BTCUSDT','policy':x['policy'],'history':[
-              {'status':'open','side':'LONG','entryAt':1,'pnl':0},
-              {'status':'closed','side':'SHORT','entryAt':1,'exitAt':2,'pnl':12}],
+            pilot['session']={'state':'running','market':'KRAKEN_SPOT_PAPER','symbol':'BTCUSDT','frame':x['frame'],'startedAt':1234,'policy':x['policy'],'history':[
+              {'id':'cl1','status':'open','side':'LONG','symbol':'BTCUSDT','frame':'30m','entryAt':1,'entry':100,'qty':1,'pnl':0},
+              {'id':'cl2','status':'closed','side':'SHORT','symbol':'BTCUSDT','frame':'30m','entryAt':1,'exitAt':2,'t':2,'entry':100,'exit':88,'qty':1,'pnl':12}],
               'cash':1012,'equity':1014,'polls':2,'lastCheckedAt':1,'lastClosedAt':1}
-        elif x['action']=='stop':
+        elif x['action'] in ('stop','close'):
             assert pilot['session'] is not None
             pilot['session']['state']='paused'
         route.fulfill(json={'session':pilot['session']})
@@ -58,66 +58,40 @@ with sync_playwright() as p:
     if phone.locator('#chartSetModal').evaluate('(el)=>el.open'):
         phone.locator('#chartSetClose').tap()
     expect(phone.locator('#chartSetModal')).not_to_be_visible()
-    # Same cloud bot from Radar: start desktop, observe and stop on phone.
+    # Real standard RBB card, one cloud session, no second card or local runner.
     desktop.bring_to_front()
     if desktop.locator('#chartSetModal').evaluate('(el)=>el.open'):
         desktop.locator('#chartSetClose').click()
     desktop.locator('#workspaceRail [data-dock=scan]').click()
-    dcloud=desktop.locator('#revCloudBotCard')
-    expect(dcloud.locator('strong.radar-bot-name')).to_have_text('RBB-CZF · Bulut Botu')
-    dcloud.locator('#cloudRadarSettings').click()
-    dcloud.locator('[data-cloud-spot=save]').click()
-    dcloud.locator('[data-cloud-spot=start]').click()
-    expect(dcloud.locator('[data-cloud-badge]')).to_contain_text('Açık · Bulut',timeout=40000)
-    phone.bring_to_front()
-    phone.locator('#pcMobRadarBtn').tap()
-    qcloud=phone.locator('#revCloudBotCard')
-    expect(qcloud.locator('[data-cloud-badge]')).to_contain_text('Açık · Bulut',timeout=40000)
-    expect(qcloud.locator('[data-cloud-count=open]')).to_have_text('1')
-    expect(qcloud.locator('[data-cloud-count=closed]')).to_have_text('1')
-    expect(qcloud.locator('[data-cloud-count=long]')).to_have_text('1')
-    expect(qcloud.locator('[data-cloud-count=net]')).to_have_text('14.00 USDT')
-    assert pilot['starts']==1
-    assert not desktop.evaluate("PusulaPaperRuntime.create('rev-czf').wasActive()")
-    assert not phone.evaluate("PusulaPaperRuntime.create('rev-czf').wasActive()")
-    qcloud.locator('#cloudRadarSettings').click()
-    expect(qcloud.locator('[data-cloud-spot=start]')).to_be_disabled()
-    qcloud.locator('[data-spot-history] > summary').click()
-    expect(qcloud.locator('[data-spot-rows] li')).to_have_count(2)
-    qcloud.locator('[data-cloud-spot=stop]').click()
-    expect(qcloud.locator('[data-cloud-badge]')).to_contain_text('Durduruldu')
-    desktop.bring_to_front()
-    expect(dcloud.locator('[data-cloud-badge]')).to_contain_text('Durduruldu',timeout=40000)
-    print('PASS one Kraken cloud bot, identical account state and history, cross-device stop',flush=True)
-    # Keep the legacy local test independent of the shared server session.
-    phone.bring_to_front()
-    if phone.locator('#radarSpotPaper').evaluate('(el)=>el.open'):
-        phone.locator('#cloudRadarSettings').click()
-    # Run the actual normal REV motor from iPhone, with only its public market host
-    # fixture constrained to a single pair; no simulated order or candle is forced.
-    phone.wait_for_function("!!document.getElementById('revBotCard')")
-    phone.evaluate("""()=>{const old=window.__pcIctHost;window.__pcIctHost=()=>({...old(),curSym:{s:'BTCUSDT.P'},syms:[{s:'BTCUSDT.P',ex:'bnf'}],favLists:[]})}""")
-    if not phone.locator('#revBotCard').is_visible():phone.locator('#pcMobRadarBtn').tap()
-    phone.locator('#revSettings').tap()
-    card=phone.locator('[data-unified-bot=rev]');expect(card).to_be_visible()
+    desktop.wait_for_function("!!document.getElementById('revBotCard')")
+    desktop.evaluate("()=>{const old=window.__pcIctHost;window.__pcIctHost=()=>({...old(),curSym:{s:'BTCUSDT.P'},syms:[{s:'BTCUSDT.P',ex:'bnf'}],favLists:[]})}")
+    assert desktop.locator('#revCloudBotCard').count()==0
+    expect(desktop.locator('#revBotCard .radar-bot-name')).to_have_text('RBB-CZF Bot')
+    desktop.locator('#revSettings').click()
+    card=desktop.locator('[data-unified-bot=rev]');expect(card).to_be_visible()
     card.locator('[data-field=scope]').select_option('current')
-    card.locator('[data-field=frame]').select_option('1d')
+    card.locator('[data-field=frame]').select_option('30m')
     card.locator('[data-field=strategy]').select_option('rev75')
     card.locator('[data-field=leverage]').select_option('1')
     card.locator('[data-field=allocation]').select_option('percent')
     card.locator('[data-field=amount]').fill('100')
     card.get_by_role('button',name='KAYDET',exact=True).click()
     card.get_by_role('button',name='BOTU BAŞLAT').click()
-    expect(card.get_by_role('button',name='BOTU DURDUR')).to_be_enabled()
-    if not desktop.locator('#revBotCard').is_visible():desktop.locator('#workspaceRail [data-dock=scan]').click()
-    expect(desktop.locator('#revDeviceStatus [data-rev-device=mobile]')).to_be_visible(timeout=40000)
-    expect(desktop.locator('#revDeviceStatus [data-rev-device=mobile]')).to_contain_text('Çalışıyor',timeout=40000)
-    expect(desktop.locator('#revDeviceStatus [data-rev-device=mobile]')).to_contain_text('BTCUSDT')
-    assert not desktop.evaluate("window.PusulaPaperRuntime.create('rev-czf').wasActive()")
-    expect(desktop.locator('#revBotCard [data-summary-action=radar]')).to_have_attribute('data-phase','active')
-    print('PASS phone REV visible on desktop without a second engine',flush=True)
-    # A separate desktop logs in while the full profile endpoint is failing.
-    # The independent REV status and confirmed journal must still work.
+    expect(desktop.locator('#revDeviceStatus')).to_contain_text('Bulut Botu: Çalışıyor',timeout=40000)
+    phone.bring_to_front();phone.locator('#pcMobRadarBtn').tap()
+    expect(phone.locator('#revDeviceStatus')).to_contain_text('Bulut Botu: Çalışıyor',timeout=40000)
+    assert phone.locator('#revCloudBotCard').count()==0
+    expect(phone.locator('#revBotCard [data-summary-action=radar]')).to_have_attribute('data-phase','active')
+    assert pilot['starts']==1
+    assert not desktop.evaluate("PusulaPaperRuntime.create('rev-czf').wasActive()")
+    assert not phone.evaluate("PusulaPaperRuntime.create('rev-czf').wasActive()")
+    phone.locator('#revSettings').tap()
+    q=phone.locator('[data-unified-bot=rev]')
+    expect(q.locator('[data-field=frame]')).to_have_value('30m')
+    expect(q.get_by_role('button',name='BOTU BAŞLAT')).to_be_disabled()
+    expect(q.get_by_role('button',name='BOTU DURDUR')).to_be_enabled()
+    expect(phone.locator('#revBotCard .pc-premium-long .pc-premium-val')).to_have_text('1')
+    # A third signed browser must read the same server bot even while chart sync fails.
     retry=browser.new_page(viewport={'width':1366,'height':850},locale='tr-TR',service_workers='block')
     setup(retry);blocked_get={'value':True}
     def block_profile(route):
@@ -127,35 +101,29 @@ with sync_playwright() as p:
     retry.route('**/v1/account/workspace',block_profile)
     retry.goto(URL+'?hesap=giris&botCardV3=preview')
     retry.fill('[data-account-form=login] [name=handle]',handle);retry.fill('#accountLoginPassword',password)
-    # The full profile request is deliberately blocked, so successful authentication
-    # need not navigate. Wait for the verified account and cloud journal instead.
     retry.click('[data-account-form=login] button[type=submit]')
     retry.wait_for_function("typeof accountWorkspace!=='undefined'&&!!accountWorkspace.paperOwner()&&accountWorkspace.readTestJournal()!==null",timeout=60000)
     assert not retry.evaluate('accountWorkspace.signedWorkspace()')
-    if retry.locator('#chartSetModal').evaluate('(el)=>el.open'):
-        retry.locator('#chartSetClose').click()
-    expect(retry.locator('#chartSetModal')).not_to_be_visible()
+    if retry.locator('#chartSetModal').evaluate('(el)=>el.open'):retry.locator('#chartSetClose').click()
     retry.locator('#workspaceRail [data-dock=scan]').click()
-    expect(retry.locator('#revBotCard')).to_be_visible(timeout=45000)
-    expect(retry.locator('#revBotCard [data-summary-action=radar]')).to_have_attribute('data-phase','active',timeout=45000)
-    expect(retry.locator('#revDeviceStatus [data-rev-device=mobile]')).to_contain_text('Çalışıyor')
+    expect(retry.locator('#revDeviceStatus')).to_contain_text('Bulut Botu: Çalışıyor',timeout=45000)
     assert not retry.evaluate("PusulaPaperRuntime.create('rev-czf').wasActive()")
     blocked_get['value']=False
     retry.wait_for_function("typeof accountWorkspace!=='undefined'&&accountWorkspace.signedWorkspace()",timeout=65000)
-    print('PASS full-profile fallback reads independent phone REV radar and retries automatically',flush=True)
     retry.context.close()
-    # A new phone page has no copied sessionStorage. The same account and
-    # cloud-follow preference must reopen automatically.
-    phone.close()
-    phone=ctx.new_page();setup(phone);phone.goto(URL+'?botCardV3=preview')
+    # Cold iPhone page, cloud not second local copy.
+    phone.close();phone=ctx.new_page();setup(phone);phone.goto(URL+'?botCardV3=preview')
     phone.wait_for_function("typeof __pcPaperContext==='function'&&accountWorkspace.signedWorkspace()&&!!document.getElementById('revBotCard')",timeout=60000)
     assert phone.evaluate("(id)=>localStorage.getItem('pusula.account.cloud-follow.v1.'+id)",owner)=='1'
     phone.locator('#pcMobRadarBtn').tap();phone.locator('#revSettings').tap()
-    expect(phone.locator('[data-unified-bot=rev]').get_by_role('button',name='BOTU DURDUR')).to_be_enabled(timeout=30000)
-    expect(desktop.locator('#revDeviceStatus [data-rev-device=mobile]')).to_contain_text('Çalışıyor',timeout=45000)
-    phone.locator('[data-unified-bot=rev]').get_by_role('button',name='BOTU DURDUR').click()
-    expect(desktop.locator('#revDeviceStatus [data-rev-device=mobile]')).to_contain_text('Durdu',timeout=45000)
-    print('PASS cold phone reopen preserves cloud follow and REV intent; stop reflected on desktop',flush=True)
+    q=phone.locator('[data-unified-bot=rev]')
+    expect(q.get_by_role('button',name='BOTU DURDUR')).to_be_enabled(timeout=30000)
+    q.get_by_role('button',name='BOTU DURDUR').click()
+    expect(phone.locator('#revDeviceStatus')).to_contain_text('Bulut Botu: Durdu',timeout=45000)
+    desktop.bring_to_front()
+    expect(desktop.locator('#revDeviceStatus')).to_contain_text('Bulut Botu: Durdu',timeout=45000)
+    assert pilot['starts']==1
+    print('PASS one standard RBB card; desktop start, cold mobile status, remote stop, no local duplicate',flush=True)
     # Simultaneous edits: separate fields survive and a directly conflicting
     # field follows the confirmed cloud version, preserving the local alternative.
     key='pusulachart_scan_col_widths_v2'

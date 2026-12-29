@@ -6,7 +6,7 @@ test('signed separate paper pilot persists when no clients are connected and is 
  serviceBindings:{ACCOUNT_AUTH:async req=>{const data=await req.json(),token=req.headers.get('Authorization');return token==='Bearer '+A||token==='Bearer '+B?Response.json({account:{id,handle:data.handle}}):token==='Bearer '+C?Response.json({account:{id:other,handle:data.handle}}):new Response('',{status:401})}},
  outboundService:async req=>{const u=new URL(req.url);
   assert.equal(u.hostname,'api.kraken.com');assert.equal(req.method,'GET');assert.equal(u.searchParams.get('pair'),'XBTUSDT');
-  if(u.pathname==='/0/public/OHLC'){const edge=Math.floor(Date.now()/86400000)*86400000;return Response.json({error:[],result:{XBTUSDT:Array.from({length:721},(_,i)=>{const t=edge-(720-i)*86400000;return[t/1000,100,102,98,101,100,1,10]}),last:edge/1000}})}
+  if(u.pathname==='/0/public/OHLC'){const step=Number(u.searchParams.get('interval'))*60000,edge=Math.floor(Date.now()/step)*step;return Response.json({error:[],result:{XBTUSDT:Array.from({length:721},(_,i)=>{const t=edge-(720-i)*step;return[t/1000,100,102,98,101,100,1,10]}),last:edge/1000}})}
   if(u.pathname==='/0/public/Trades')return Response.json({error:[],result:{XBTUSDT:[['100.50','1',(Date.now()-1)/1000,'b','l','',1]],last:'1'}});
   throw Error('Unexpected outgoing path');
  }});
@@ -25,5 +25,6 @@ test('signed separate paper pilot persists when no clients are connected and is 
   const stopped=(await call('stop',B)).session;assert.equal(stopped.state,'paused');assert.equal(stopped.runId,started.runId);
   const resumed=(await call('start',A,{symbol:'BTCUSDT',policy})).session;assert.equal(resumed.state,'running');assert.notEqual(resumed.runId,started.runId);assert.deepEqual(resumed.history,[]);
   await call('stop',A);
+  const intra=(await call('start',C,{symbol:'BTCUSDT',policy,frame:'30m'})).session;assert.equal(intra.frame,'30m');assert.equal(intra.lastClosedAt%1800000,0);assert.equal((await call('close',C)).session.state,'paused');
  }finally{await mf.dispose()}
 });
