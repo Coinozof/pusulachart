@@ -316,19 +316,24 @@ window.__pcRevChartVisible=()=>{const p=controls.get('rev')?.setup;return !!(p?.
 window.__pcRevProjected=revProjected;
 // REV only: both toggles use the identical, single canvas label layer.
 function drawRevLabels(ctx,e,rows,find,stack,study,candidates=[]){
- const groups=new Map(),divs=new Map(),entryCauses=study?.plots?.find(p=>p.title==='REV gerçek giriş nedeni')?.v||[];
+ const groups=[],divs=new Map(),consumed=new Set(),entriesByCandle=new Map(),entryCauses=study?.plots?.find(p=>p.title==='REV gerçek giriş nedeni')?.v||[];
  const pct=(n,d)=>Number.isFinite(n)&&Number.isFinite(d)&&d>0?100*n/d:null;
  const pctText=n=>Number.isFinite(n)?'(%'+n.toLocaleString('tr-TR',{maximumFractionDigits:2})+')':null;
- const line=(text,color)=>({text,color,badge:/^(?:LONG|SHORT|L-EKLE|S-EKLE|TP|SL|S|NU|GU)\??$/.test(text||'')}),neutral='#64748b';
+ const line=(text,color)=>({text,color,badge:/^(?:LONG|SHORT|L-EKLE|S-EKLE|TP|SL|S|ÇIKIŞ|NU|GU)\??$/.test(text||''),arrow:/^LONG\??$/.test(text||'')?1:/^SHORT\??$/.test(text||'')?-1:0}),neutral='#64748b';
  const dirColor=side=>side===1?'#2563eb':'#ea580c';
  const moneyText=n=>Number.isFinite(n)&&n>0?'('+dollar(n)+')':null;
- const append=(i,side,lines)=>{if(i<e.i0||i>e.i1||!e.bars[i])return;const key=i+'|'+side,g=groups.get(key)||{i,side,lines:[]};g.lines.push(...lines.filter(v=>v.text));groups.set(key,g);};
+ const append=(i,side,lines)=>{if(i<e.i0||i>e.i1||!e.bars[i])return;lines=lines.filter(v=>v.text);if(lines.length)groups.push({i,side,lines});};
  const inRange=t=>Number.isFinite(t)&&t>=e.bars[0].t&&t<e.bars.at(-1).t+(e.curTf?.ms||3600000);
  for(const sh of study?.shapes||[]){const m=/^REV (NU|GU) (LONG|SHORT)$/.exec(sh.title||'');if(!m||sh.display==='none')continue;const side=m[2]==='LONG'?1:-1,k=sh.i+'|'+side;const set=divs.get(k)||new Set();set.add(m[1]);divs.set(k,set);}
- const consume=(i,side,signal=i)=>{const key=i+'|'+side,got=new Set(divs.get(key)||[]);divs.delete(key);const cause=entryCauses[signal];if(cause===1)got.add('NU');if(cause===2)got.add('GU');return [...got].map(t=>line(t,dirColor(side)));};
+ const consume=(i,side,signal=null)=>{const key=i+'|'+side,got=new Set(divs.get(key)||[]);divs.delete(key);if(signal!==null){const cause=entryCauses[signal];if(cause===1)got.add('NU');if(cause===2)got.add('GU');}return [...got].filter(t=>{const id=key+'|'+t;if(consumed.has(id))return false;consumed.add(id);return true;}).map(t=>line(t,dirColor(side)));};
+ const remember=(i,side)=>{const set=entriesByCandle.get(i)||new Set();set.add(side);entriesByCandle.set(i,set);};
+ for(const p of rows)if(inRange(p.t))remember(find(p.t),p.side);
+ for(const m of candidates)if(m.kind==='entry')remember(m.i,m.side);
+ const exitSide=(i,side)=>entriesByCandle.get(i)?.has(-side)?side:-side;
+ const netText=n=>{if(!Number.isFinite(n))return null;const v=Math.round(Math.abs(n)*100)/100;return '('+(v===0?'0$':(n<0?'-':'+')+(v<1?v.toLocaleString('tr-TR',{maximumFractionDigits:2})+'$':dollar(v)))+')';};
  const entry=(i,p,money,price,base,isAdd=false)=>{if(i<e.i0||i>e.i1||!e.bars[i])return;const side=p.side,col=dirColor(side);drawPriceTriangle(ctx,e,i,price);
   const signal=!isAdd&&inRange(p.signalAt-1)?find(p.signalAt-1):i;
-  append(i,side,[line(isAdd?(side===1?'L-EKLE':'S-EKLE'):(side===1?'LONG':'SHORT'),col),...consume(i,side,signal),line(moneyText(money?.amount),col),line(pctText(money?.kind==='cash'?pct(money.amount,base):null),neutral)]);
+  append(i,side,[line(isAdd?(side===1?'L-EKLE':'S-EKLE'):(side===1?'LONG':'SHORT'),col),...consume(i,side,isAdd?null:signal),line(moneyText(money?.amount),col),line(pctText(money?.kind==='cash'?pct(money.amount,base):null),neutral)]);
  };
  for(const p of rows){
   if(inRange(p.t))entry(find(p.t),p,p.money,p.entry,p.cashAtEntry);
@@ -336,24 +341,23 @@ function drawRevLabels(ctx,e,rows,find,stack,study,candidates=[]){
   for(const a of p.adds||[]){const t=a.at-delta;if(inRange(t)&&a.price>0)entry(find(t),p,{amount:a.margin??a.amount,kind:a.margin>0?'cash':'position'},a.price,Number(a.cashAtAdd),true);}
   for(const r of p.closes||[]){const t=r.t-delta;if(!inRange(t))continue;const i=find(t);if(i<e.i0||i>e.i1||!e.bars[i])continue;
    drawPriceTriangle(ctx,e,i,r.price);
-   const tag=/^TP|TARGET/i.test(r.kind)?'TP':/STOP|^SL/i.test(r.kind)?'SL':'S',col=pnlColor(r);
-   const pnl=Number.isFinite(r.net)?'('+(r.net<0?'-':r.net>0?'+':'')+dollar(r.net)+')':null;
-   append(i,-p.side,[line(tag,col),...consume(i,-p.side),line(moneyText(r.amount),neutral),line(pctText(r.pct),neutral),line(pnl,col)]);
+   const tag=/^TP|TARGET/i.test(r.kind)?'TP':/STOP|^SL/i.test(r.kind)?'SL':'ÇIKIŞ',col=pnlColor(r);
+   append(i,exitSide(i,p.side),[line(tag,col),line(moneyText(r.amount),neutral),line(pctText(r.pct),neutral),line(netText(r.net),col)]);
   }
  }
- for(const m of candidates){const side=m.side,tag=m.kind==='tp'?'TP?':m.kind==='entry'?(side===1?'LONG?':'SHORT?'):m.kind==='add'?(side===1?'L-EKLE?':'S-EKLE?'):m.kind==='stop'?'SL?':'S?';
-  append(m.i,['entry','add'].includes(m.kind)?side:-side,[line(tag,dirColor(side)),...consume(m.i,side)]);
+ for(const m of candidates){const side=m.side,tag=m.kind==='tp'?'TP?':m.kind==='entry'?(side===1?'LONG?':'SHORT?'):m.kind==='add'?(side===1?'L-EKLE?':'S-EKLE?'):m.kind==='stop'?'SL?':'ÇIKIŞ?';
+  const open=['entry','add'].includes(m.kind);append(m.i,open?side:exitSide(m.i,side),[line(tag,dirColor(side)),...(open?consume(m.i,side,m.kind==='entry'?m.i:null):[])]);
  }
  for(const [key,set] of divs){const [i,side]=key.split('|').map(Number);append(i,side,[...set].map(t=>line(t,dirColor(side))));}
  // Outward order: the signal is closest to its candle; the divergence and numbers
  // follow on separate lines. Stack all fills on the same candle, not independent clamped labels.
  const occupied=[];
  ctx.save();ctx.textAlign='center';ctx.textBaseline='top';ctx.font='bold 10px sans-serif';
- for(const g of groups.values()){
+ for(const g of groups){
   const b=e.bars[g.i],x=e.xOf(g.i),high=e.y(b.h),low=e.y(b.l);if(![x,high,low].every(Number.isFinite)||!g.lines.length)continue;
   const textWidth=text=>ctx.measureText?ctx.measureText(text).width:text.length*6;
   const width=Math.max(...g.lines.map(l=>textWidth(l.text)))+8;
-  const step=12,height=g.lines.length*step,dir=g.side===1?'belowbar':'abovebar';
+  const step=12,arrowH=6,rowH=l=>step+(l.arrow?arrowH:0),height=g.lines.reduce((h,l)=>h+rowH(l),0),dir=g.side===1?'belowbar':'abovebar';
   if(height>e.mainH)continue;
   let found=null;
   const fit=(cx,top)=>top>=0&&top+height<=e.mainH&&!occupied.some(r=>cx+width/2>r.left&&cx-width/2<r.right&&top<r.bottom&&top+height>r.top);
@@ -375,7 +379,7 @@ function drawRevLabels(ctx,e,rows,find,stack,study,candidates=[]){
   }
   if(!found)continue;
   const {cx,top,above}=found;occupied.push({left:cx-width/2,right:cx+width/2,top,bottom:top+height});stack.set(g.i+'|'+found.d,found.used+height+5);
-  for(let j=0;j<g.lines.length;j++){const l=g.lines[j],yy=top+(above?g.lines.length-1-j:j)*step;ctx.fillStyle=l.color;if(l.badge){const w=textWidth(l.text)+6;ctx.fillRect?.(cx-w/2,yy,w,11);ctx.fillStyle='#fff';}ctx.fillText(l.text,cx,yy);}
+  let py=top;const ordered=above?[...g.lines].reverse():g.lines;for(const l of ordered){const yy=py+(l.arrow===1?arrowH:0);ctx.fillStyle=l.color;if(l.badge){const w=textWidth(l.text)+6;ctx.fillRect?.(cx-w/2,yy,w,11);if(l.arrow){const edge=l.arrow===1?yy:yy+11;ctx.beginPath();ctx.moveTo(cx-5,edge);ctx.lineTo(cx,edge-l.arrow*arrowH);ctx.lineTo(cx+5,edge);ctx.closePath();ctx.fill();}ctx.fillStyle='#fff';}ctx.fillText(l.text,cx,yy);py+=rowH(l);}
  }
  ctx.restore();
 }

@@ -50,3 +50,32 @@ test('shared REV canvas renders clean badges, divergence, percentages and net wi
  const short=marks.find(m=>m.t==='SHORT'),gu=marks.find(m=>m.t==='GU'),amount=marks.find(m=>m.t==='(1.000$)');assert.ok(short.y>gu.y&&gu.y>amount.y);
  for(const a of marks)for(const b of marks)if(a!==b&&a.x===b.x)assert.ok(Math.abs(a.y-b.y)>=12,JSON.stringify([a,b]));
 });
+
+test('REV reversal separates previous exit from new entry on the same candle, GU once, directional triangle attached',()=>{
+ const sandbox=vm.createContext({window:{}});
+ vm.runInContext(src.slice(src.indexOf('const entryMoney='),src.indexOf('const trade=')),sandbox);
+ vm.runInContext(src.slice(src.indexOf('function drawRevLabels('),src.indexOf('window.__pcPaintOtherBots=')),sandbox);
+ const draw=sandbox.window.__pcDrawRevLabels;
+ const bars=Array.from({length:4},(_,i)=>({t:i*1000,h:110,l:90}));
+ const env={bars,curTf:{ms:1000},i0:0,i1:3,pw:390,mainH:300,bw:20,xOf:i=>60+i*70,y:v=>250-v};
+ for(const side of [-1,1]){
+  const marks=[],rects=[],paths=[];let path=[];
+  const ctx={save(){},restore(){},beginPath(){path=[]},moveTo(x,y){path.push([x,y])},lineTo(x,y){path.push([x,y])},closePath(){},fill(){paths.push({points:path,color:this.fillStyle})},measureText(t){return {width:t.length*6}},fillText(t,x,y){marks.push({t,x,y})},fillRect(x,y,w,h){rects.push({x,y,w,h,color:this.fillStyle})}};
+  const newTag=side===-1?'SHORT':'LONG',priorTag=side===-1?'LONG':'SHORT';
+  const old={t:999,entry:100,side:-side,cashAtEntry:114,money:{kind:'cash',amount:114},bt:true,signalAt:1000,adds:[],closes:[{t:2000,price:99,kind:'REV_EXIT',amount:114,pct:100,net:-.37}]};
+  const next={t:1999,entry:99,side,cashAtEntry:113,money:{kind:'cash',amount:113},bt:true,signalAt:2000,adds:[],closes:[]};
+  draw(ctx,env,[old,next],t=>Math.floor(t/1000),new Map(),{plots:[{title:'REV gerçek giriş nedeni',v:[0,2]}],shapes:[{title:'REV GU '+newTag,i:1}]});
+  const text=marks.map(m=>m.t);
+  assert.equal(text.filter(x=>x==='GU').length,1);
+  assert.equal(text.filter(x=>x==='(%100)').length,3); // old entry, old exit, new entry
+  assert.ok(text.includes('(-0,37$)'));assert.ok(!text.includes('(-0$)'));
+  const opening=marks.find(m=>m.t===newTag),exit=marks.find(m=>m.t==='ÇIKIŞ'),gu=marks.find(m=>m.t==='GU'),enterCash=marks.find(m=>m.t==='(113$)');
+  assert.equal(opening.x,exit.x);assert.equal(opening.x,gu.x);
+  if(side===-1){assert.ok(opening.y<env.y(110));assert.ok(exit.y>env.y(90));assert.ok(opening.y>gu.y&&gu.y>enterCash.y);}
+  else {assert.ok(opening.y>env.y(90));assert.ok(exit.y<env.y(110));assert.ok(opening.y<gu.y&&gu.y<enterCash.y);}
+  const expectedColor=side===1?'#2563eb':'#ea580c',badge=rects.find(r=>r.color===expectedColor&&r.y===opening.y);
+  assert.ok(badge);const edge=side===1?badge.y:badge.y+11;
+  assert.ok(paths.some(p=>p.color===expectedColor&&p.points[0]?.[1]===edge&&p.points[1]?.[1]===edge-side*6&&p.points[2]?.[1]===edge));
+  assert.ok(text.includes(priorTag));
+ }
+});
