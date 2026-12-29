@@ -16,3 +16,5 @@ test('mobile preview is isolated and reuses original controls',()=>{
  assert.ok(c.includes('@media(max-width:767px)'));assert.ok(c.includes('prefers-reduced-motion'));
  assert.ok(!/placeOrder|mtdPlaceBtn|submitOrder/.test(fs.readFileSync('mobile-ring-menu.js','utf8')));
 });
+
+test('rotary angle wrap and outer fan fits 320px screen',()=>{const {delta,fanPositions}=globalThis.PusulaMobileRing;assert.equal(delta(-179,179),2);assert.equal(delta(179,-179),-2);assert.equal(delta(179,905),-6);for(let n=1;n<=5;n++){for(const [dx,dy] of fanPositions(n)){assert.ok(198+dx-29>=0&&198+dx+29<=308);assert.ok(184+dy-22>=0&&184+dy+22<=285);}}});

@@ -17,19 +17,30 @@ with sync_playwright() as p:
         for sel in ('#pcMobTopRight','#pcMobLeftStack','#pcMobTfBtn','#pcScaleModeBtns','#scaleCorner'):
             expect(page.locator(sel)).not_to_be_visible()
         expect(page.locator('#pcMobSymBtn')).to_be_visible()
-        launch.tap();expect(dialog).to_be_visible()
+        launch.tap();expect(dialog).to_be_visible();page.wait_for_timeout(400)
         for group in ('time','tools','draw','radar','trade','flow','scale','settings'):
             page.locator('[data-ring-group='+group+']').tap()
-            expect(dialog.locator('.ring-fan')).to_be_visible()
+            expect(dialog.locator('.ring-fan')).to_be_visible();page.wait_for_timeout(300)
             assert dialog.locator('.ring-fan button').count()>0
             box=dialog.bounding_box();assert box['x']>=0 and box['x']+box['width']<=width+1
+        # Confirm a circular drag rotates the categories without activating an action.
+        wheel=dialog.locator('.ring-wheel');box=wheel.bounding_box()
+        x,y=box['x']+box['width']/2,box['y']+box['height']/2
+        before=page.locator('[data-ring-group=time]').get_attribute('style')
+        page.mouse.move(x,y-60);page.mouse.down();page.mouse.move(x+60,y,steps=6);page.mouse.up()
+        page.wait_for_timeout(350)
+        assert before!=page.locator('[data-ring-group=time]').get_attribute('style')
+        expect(dialog.locator('.ring-fan')).not_to_be_visible()
         page.locator('.ring-center').tap();expect(dialog).not_to_be_visible()
-        launch.tap();page.locator('[data-ring-group=radar]').tap();page.locator('[data-ring-action=radar-open]').tap()
+        # Idle action closes without choosing a tool.
+        launch.tap();expect(dialog).to_be_visible();page.wait_for_timeout(5500);expect(dialog).not_to_be_visible()
+        expect(launch).to_have_class(__import__('re').compile('ring-idle'))
+        launch.tap();page.wait_for_timeout(400);page.locator('[data-ring-group=radar]').tap();page.locator('[data-ring-action=radar-open]').tap()
         expect(page.locator('#dock')).not_to_have_class(__import__('re').compile('collapsed'))
-        launch.tap();page.locator('[data-ring-group=draw]').tap();page.locator('[data-ring-action=drawing]').tap()
+        launch.tap();page.wait_for_timeout(400);page.locator('[data-ring-group=draw]').tap();page.locator('[data-ring-action=drawing]').tap()
         expect(page.locator('#pcMobSheet')).to_have_class(__import__('re').compile('draw-mode'))
         page.locator('#pcMobSheetClose').tap()
-        launch.tap();page.locator('[data-ring-group=scale]').tap();page.locator('[data-ring-action=log]').tap()
+        launch.tap();page.wait_for_timeout(400);page.locator('[data-ring-group=scale]').tap();page.locator('[data-ring-action=log]').tap()
         expect(page.locator('#pcScaleModeBtns [data-smode=log]')).to_have_class(__import__('re').compile('on'))
         page.locator('#pcMobSymBtn').tap();expect(page.locator('#pcMobHome')).to_have_class(__import__('re').compile('open'))
         page.close()
