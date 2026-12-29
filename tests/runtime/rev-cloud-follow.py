@@ -55,6 +55,7 @@ with sync_playwright() as p:
     card.get_by_role('button',name='BOTU BAŞLAT').click()
     expect(card.get_by_role('button',name='BOTU DURDUR')).to_be_enabled()
     desktop.locator('#workspaceRail [data-dock=scan]').click()
+    expect(desktop.locator('#revDeviceStatus [data-rev-device=mobile]')).to_be_visible(timeout=40000)
     expect(desktop.locator('#revDeviceStatus [data-rev-device=mobile]')).to_contain_text('Çalışıyor',timeout=40000)
     expect(desktop.locator('#revDeviceStatus [data-rev-device=mobile]')).to_contain_text('BTCUSDT')
     assert not desktop.evaluate("window.PusulaPaperRuntime.create('rev-czf').wasActive()")
@@ -71,8 +72,9 @@ with sync_playwright() as p:
     retry.route('**/v1/account/workspace',block_profile)
     retry.goto(URL+'?hesap=giris&botCardV3=preview')
     retry.fill('[data-account-form=login] [name=handle]',handle);retry.fill('#accountLoginPassword',password)
-    with retry.expect_navigation(wait_until='domcontentloaded'):
-        retry.click('[data-account-form=login] button[type=submit]')
+    # The full profile request is deliberately blocked, so successful authentication
+    # need not navigate. Wait for the verified account and cloud journal instead.
+    retry.click('[data-account-form=login] button[type=submit]')
     retry.wait_for_function("typeof accountWorkspace!=='undefined'&&!!accountWorkspace.paperOwner()&&accountWorkspace.readTestJournal()!==null",timeout=60000)
     assert not retry.evaluate('accountWorkspace.signedWorkspace()')
     retry.locator('#workspaceRail [data-dock=scan]').click()
