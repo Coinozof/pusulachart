@@ -90,7 +90,7 @@ for(const b of [gear,eye,trash])tip(b);const name=line.querySelector('.radar-bot
  pairs.onclick=()=>openPop(pairs,ctx.active?'İzlenen pariteler':'Seçili pariteler',list(ctx.symbols));ai.onclick=()=>{const a=E('div','pc-premium-pop-content');a.append(E('p','',finite(observed?.score)?'Son doğrulanmış piyasa uyum puanı: '+Math.round(observed.score)+'/100':'Doğrulanmış güncel piyasa puanı yok.'),E('p','','Aday bazlı piyasa puanı; ayarlardaki AI işlem eşiğiyle aynı şey değildir.'));if(finite(observed?.at))a.append(E('small','',new Date(observed.at).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul'})));openPop(ai,'AI piyasa puanı',a);};rad.onclick=()=>{const a=E('div','pc-premium-pop-content');a.append(E('p','',rad.dataset.tip),E('p','','Çalışma durumunu değiştirmek için Ayarlar içindeki Botu Başlat / Durdur düğmelerini kullan.'));openPop(rad,'Radar durumu',a);};
  registry.set(card,refresh);refresh();return refresh;
 }
-function refreshAll(){if(pending)return;pending=true;(root.requestAnimationFrame||setTimeout)(()=>{pending=false;for(const fn of registry.values())fn();});}
+function refreshAll(){if(pending)return;pending=true;(root.requestAnimationFrame||setTimeout)(()=>{pending=false;const paint=()=>{for(const fn of registry.values())fn();};if(root.__pcWithRadarSummaryRows)root.__pcWithRadarSummaryRows(paint);else paint();});}
 if(root.document){document.addEventListener('pointerdown',e=>{if(popOwner&&!pop?.contains(e.target)&&!popOwner.contains(e.target))closePop();});document.addEventListener('keydown',e=>{if(e.key==='Escape'){hideTip();closePop();}});root.addEventListener('resize',()=>{hideTip();closePop();});document.addEventListener('scroll',()=>{hideTip();closePop();},true);}
 return {metrics,mount,refreshAll,money};
 });
