@@ -32,7 +32,10 @@ with sync_playwright() as p:
     phone.locator('[data-cloud-sync=follow]').tap()
     expect(phone.locator('[data-cloud-sync=follow]')).to_have_text('Buluta bağlı · otomatik')
     assert phone.evaluate("(id)=>localStorage.getItem('pusula.account.cloud-follow.v1.'+id)",owner)=='1'
-    phone.locator('#chartSetDone').tap()
+    # Profile hides the footer by design; use its visible header close action.
+    if phone.locator('#chartSetModal').evaluate('(el)=>el.open'):
+        phone.locator('#chartSetClose').tap()
+    expect(phone.locator('#chartSetModal')).not_to_be_visible()
     # Run the actual normal REV motor from iPhone, with only its public market host
     # fixture constrained to a single pair; no simulated order or candle is forced.
     phone.wait_for_function("!!document.getElementById('revBotCard')")
