@@ -1,0 +1,70 @@
+/* Device-local chart navigation. The preview does not change the desktop shell. */
+#pcMobRingLaunch,#pcMobRingDialog{display:none}
+@media(max-width:767px){
+ html[data-mobile-ring] #pcMobChartBar{justify-content:space-between!important;gap:12px!important;padding-inline:12px!important}
+ html[data-mobile-ring] #pcMobChartBar .mob-sym-pill{flex:0 1 180px!important;max-width:60%!important;margin:0!important}
+ html[data-mobile-ring] #pcMobChartBar .mob-solo-btn,
+ html[data-mobile-ring] #pcMobTfBtn,html[data-mobile-ring] #pcMobTfStrip,
+ html[data-mobile-ring] #pcMobTopRight,html[data-mobile-ring] #pcMobLeftStack,
+ html[data-mobile-ring] #pcScaleModeBtns,html[data-mobile-ring] #scaleCorner{display:none!important}
+ html[data-mobile-ring] #pcMobRingLaunch{
+  position:relative;isolation:isolate;display:flex;align-items:center;gap:9px;flex:none;
+  border:1px solid #a6aeb34a;border-radius:999px;padding:5px 12px 5px 5px;
+  min-height:44px;color:#f8fafc;background:linear-gradient(145deg,#444b51,#15191e 60%,#242a30);
+  box-shadow:inset 0 1px 0 #ffffff47,0 3px 12px #1118;touch-action:manipulation;
+  font:700 12px var(--font,system-ui);letter-spacing:.035em
+ }
+ #pcMobRingLaunch .ring-orb{
+  width:31px;height:31px;border-radius:50%;display:grid;place-items:center;position:relative;
+  color:white;background:linear-gradient(145deg,#414851,#15191f);box-shadow:0 0 0 1px #adbac68a,0 0 10px #45b3fa61,inset 0 1px 2px #a9bacd76;
+ }
+ #pcMobRingLaunch .ring-orb:before{content:"";position:absolute;inset:-1px;border-radius:50%;background:conic-gradient(from 10deg,#63d4ff,transparent 32%,#eead6b 54%,transparent 72%,#63d4ff);z-index:-1;filter:blur(2px)}
+ #pcMobRingLaunch svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round}
+ html[data-mobile-ring] #pcMobRingDialog[open]{
+  display:flex;flex-direction:column;align-items:center;gap:0;
+  position:fixed;inset:auto 8px calc(var(--mob-bar-h,58px) + 10px) 8px;
+  margin:0 auto;padding:12px 8px 10px;box-sizing:border-box;width:min(380px,calc(100% - 16px));
+  max-width:none;max-height:calc(100dvh - var(--mob-bar-h,58px) - 24px);overflow:auto;
+  color:#f2f6fb!important;border:1px solid #adbbc14d!important;border-radius:32px;
+  background:linear-gradient(152deg,#31383fee,#151a20f5 60%,#222a30ef)!important;
+  box-shadow:0 16px 52px #0008,inset 0 1px 0 #ffffff32,inset 0 0 0 3px #ffffff06;
+  backdrop-filter:blur(24px) saturate(155%);-webkit-backdrop-filter:blur(24px) saturate(155%);
+  animation:pc-ring-appear .28s cubic-bezier(.16,1,.3,1);
+  font-family:var(--font,system-ui);touch-action:manipulation;
+ }
+ html[data-mobile-ring] #pcMobRingDialog::backdrop{background:#1420283d!important;backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+ @keyframes pc-ring-appear{from{opacity:0;transform:translateY(30px) scale(.92)}to{opacity:1;transform:none}}
+ #pcMobRingDialog .ring-eyebrow{font-size:9px;letter-spacing:.24em;color:#aebbc6;font-weight:800;text-align:center;margin:0 0 5px}
+ #pcMobRingDialog .ring-fan{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;width:100%;max-width:340px;padding:6px 0;box-sizing:border-box;animation:pc-ring-appear .22s ease-out}
+ #pcMobRingDialog .ring-fan[hidden]{display:none}
+ #pcMobRingDialog .ring-fan button{
+  display:flex;align-items:center;justify-content:center;min-height:44px;padding:5px 4px;border:1px solid #a8b9c333;border-radius:13px;
+  background:linear-gradient(145deg,#4b57645c,#1f283c55);box-shadow:inset 0 1px 0 #fff1;color:#f1f5f9;font:650 10.5px/1.15 var(--font,system-ui);text-align:center;touch-action:manipulation;
+ }
+ #pcMobRingDialog .ring-fan button.on{border-color:#74d8ff;color:#b7ecff;background:#459fbd26}
+ #pcMobRingDialog .ring-fan button:disabled{opacity:.34}
+ #pcMobRingDialog .ring-fan button:active{transform:scale(.96);background:#60bad141}
+ #pcMobRingDialog .ring-wheel{position:relative;width:min(278px,calc(100vw - 42px));aspect-ratio:1;flex:none;margin:0 auto;isolation:isolate}
+ #pcMobRingDialog .ring-wheel-bg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+ #pcMobRingDialog .ring-sector-path{fill:url(#pcRingSectorGradient);stroke:#b4c4d22e;stroke-width:1;transition:fill .18s,stroke .18s,transform .23s;transform-origin:140px 140px}
+ #pcMobRingDialog .ring-sector-path.active{fill:url(#pcRingActiveGradient);stroke:#9ce6ffb0;filter:drop-shadow(0 0 6px #55c7ff65)}
+ #pcMobRingDialog .ring-sector{
+  position:absolute;transform:translate(-50%,-50%);width:52px;height:51px;border:0;background:none!important;box-shadow:none!important;color:#e5edf4;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0;border-radius:12px;
+  font:650 9px/1 var(--font,system-ui);touch-action:manipulation;transition:color .18s,transform .18s
+ }
+ #pcMobRingDialog .ring-sector[aria-pressed=true]{color:#b5eaff!important;transform:translate(-50%,-50%) scale(1.12)}
+ #pcMobRingDialog .ring-sector svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+ #pcMobRingDialog .ring-center{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:31.5%;aspect-ratio:1;border-radius:50%;border:1px solid #a3b1bf62;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#f2f8fb;
+  background:radial-gradient(circle at 30% 20%,#59636c,#282f35 45%,#161b22);box-shadow:inset 0 0 9px #0005,inset 0 1px 0 #ffffff40,0 0 0 4px #161c21;
+  font:750 11px/1.2 var(--font,system-ui);text-align:center;touch-action:manipulation
+ }
+ #pcMobRingDialog .ring-center span{font-size:8px;font-weight:600;color:#a5b6c4;letter-spacing:.09em}
+ #pcMobRingDialog button:focus-visible,#pcMobRingLaunch:focus-visible{outline:2px solid #82d9ff;outline-offset:2px}
+ #pcMobRingDialog .ring-dash{font-size:9px;color:#9eafbc;text-align:center;margin-top:-3px;letter-spacing:.015em}
+ html[data-mobile-ring] body:has(#pcMobHome.open) #pcMobRingLaunch{visibility:hidden}
+ @media(prefers-reduced-motion:reduce){#pcMobRingDialog,#pcMobRingDialog *{animation:none!important;transition:none!important}}
+ @media(max-height:500px){#pcMobRingDialog .ring-wheel{width:210px}#pcMobRingDialog .ring-sector{width:44px;height:44px;font-size:8px}#pcMobRingDialog .ring-sector svg{width:16px;height:16px}}
+}

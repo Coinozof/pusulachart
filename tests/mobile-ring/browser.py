@@ -1,0 +1,37 @@
+"""New mobile ring opt-in design: test actual app entry point in Chromium/WebKit."""
+import os
+from playwright.sync_api import sync_playwright, expect
+base=os.environ.get('PUSULA_TEST_URL','http://127.0.0.1:8789/')
+url=base+('&' if '?' in base else '?')+'mobile-ring=1'
+with sync_playwright() as p:
+    browser=getattr(p,os.environ.get('PUSULA_BROWSER_ENGINE','chromium')).launch()
+    for width in (320,390,430,1366):
+        page=browser.new_page(viewport={'width':width,'height':844},has_touch=width<768,is_mobile=width<768)
+        page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(base) or r.request.url.startswith('data:') else r.abort())
+        page.goto(url,wait_until='domcontentloaded')
+        launch=page.locator('#pcMobRingLaunch');dialog=page.locator('#pcMobRingDialog')
+        if width>=768:
+            expect(launch).not_to_be_visible()
+            page.close();continue
+        expect(launch).to_be_visible()
+        for sel in ('#pcMobTopRight','#pcMobLeftStack','#pcMobTfBtn','#pcScaleModeBtns','#scaleCorner'):
+            expect(page.locator(sel)).not_to_be_visible()
+        expect(page.locator('#pcMobSymBtn')).to_be_visible()
+        launch.tap();expect(dialog).to_be_visible()
+        for group in ('time','tools','draw','radar','trade','flow','scale','settings'):
+            page.locator('[data-ring-group='+group+']').tap()
+            expect(dialog.locator('.ring-fan')).to_be_visible()
+            assert dialog.locator('.ring-fan button').count()>0
+            box=dialog.bounding_box();assert box['x']>=0 and box['x']+box['width']<=width+1
+        page.locator('.ring-center').tap();expect(dialog).not_to_be_visible()
+        launch.tap();page.locator('[data-ring-group=radar]').tap();page.locator('[data-ring-action=radar-open]').tap()
+        expect(page.locator('#dock')).not_to_have_class(__import__('re').compile('collapsed'))
+        launch.tap();page.locator('[data-ring-group=draw]').tap();page.locator('[data-ring-action=drawing]').tap()
+        expect(page.locator('#pcMobSheet')).to_have_class(__import__('re').compile('draw-mode'))
+        page.locator('#pcMobSheetClose').tap()
+        launch.tap();page.locator('[data-ring-group=scale]').tap();page.locator('[data-ring-action=log]').tap()
+        expect(page.locator('#pcScaleModeBtns [data-smode=log]')).to_have_class(__import__('re').compile('on'))
+        page.locator('#pcMobSymBtn').tap();expect(page.locator('#pcMobHome')).to_have_class(__import__('re').compile('open'))
+        page.close()
+    browser.close()
+print('Mobile ring navigation verified.')
