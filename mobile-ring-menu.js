@@ -1,6 +1,7 @@
 /* Floating rotary chart navigation. No runtime/trading logic. */
 (function(root){
 'use strict';
+const enabled=(mode,hostname)=>mode==='1'||(mode!=='0'&&!['localhost','127.0.0.1'].includes(hostname));
 const NS='http://www.w3.org/2000/svg',IDLE=5000;
 const sectors=[
  ['time','Zaman','<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>'],
@@ -177,5 +178,5 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
  buildCatalog(null);launch.classList.add('ring-idle');
  return {close};
 }
-root.PusulaMobileRing={mount,sectors,wedge,catalogPage,sectorIndex,delta};
+root.PusulaMobileRing={enabled,mount,sectors,wedge,catalogPage,sectorIndex,delta};
 })(globalThis);

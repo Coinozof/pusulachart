@@ -20,11 +20,53 @@ function download(name,headers,rows){if(typeof root.__pcBuildXlsxBlob!=='functio
 function mount(){
  if(!root.__pcUnifiedSettingsEnabled||$('revBotCard')||!$('scBotRows')||!S()||!P()||!V())return;
  const card=document.createElement('section');card.id='revBotCard';card.className='radar-bot research-bot-card pc-summary-card';card.innerHTML='<div class="radar-bot-head"><div class="radar-bot-titleline"><span class="radar-bot-emblem" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 18l6-6 5 5 7-11M15 6h6v6M3 6h6v6"/></svg></span><strong class="radar-bot-name">REV-CZF Bot</strong><span id="revBadge" class="pc-summary-state">Kapalı</span><button type="button" id="revSettings" class="research-bot-settings" aria-expanded="false">Ayarlar</button></div><div class="pc-bot-summary"><span>Açık <b id="revOpen">0</b></span><span>Kapalı <b id="revClosed">0</b></span><span>LONG <b id="revLong">0</b></span><span>SHORT <b id="revShort">0</b></span><span>Net K/Z <b id="revNet">0</b></span></div></div><div class="radar-bot-body"><div id="revBody" class="sc-ai-perf-panel" hidden><div class="alfa-scope-bar" hidden></div><p id="revStatus" role="status">Hazır. Gerçek emir yok.</p><button id="revStop" type="button" hidden disabled>Durdur</button><button id="revNew" type="button" hidden disabled>Oturumu arşivle</button></div></div>';
+ const deviceBar=document.createElement('div');deviceBar.id='revDeviceStatus';deviceBar.className='sc-ai-perf-sub';deviceBar.setAttribute('role','status');
+ deviceBar.style.cssText='display:grid;gap:3px;margin:6px 0 0;font-size:11px;overflow-wrap:anywhere;color:var(--bot-card-head-ink,var(--fg))';
+ for(const [kind,label] of [['desktop','Bilgisayar'],['mobile','Mobil']]){const row=document.createElement('div');row.dataset.revDevice=kind;row.textContent=label+': Durum bekleniyor';deviceBar.append(row);}
+ card.querySelector('.radar-bot-head').append(deviceBar);
  $('scBotRows').insertBefore(card,$('scBotRows').querySelector('#scAiBridgeBtn')||null);
  const runtime=root.PusulaPaperRuntime.create('rev-czf'),storage=runtime.dataStorage,store='pc-unified-card-v3:rev';
  let old=runtime.load(),state=old?.state??null,archives=old?.archives??[],symbols=old?.symbols??[],anchors=old?.anchors??{},draft=paperDraft({scope:'current',frame:'1d',strategy:'rev75',cash:1000,available:1000});try{draft=paperDraft(JSON.parse(storage.getItem(store)||'null')||draft);}catch{}
  let running=false,busy=false,testRunning=false,controller=null,timer=null,serial=0,view=null,result=loadBacktest(storage),message=result?result.message+' · Kayıtlı geçmiş test ('+result.from+' – '+result.to+' · sürüm '+result.strategyVersion+').':'Hazır. Gerçek emir yok.',saved=false;const cache=new Map(),prices={};
  let chartSavedPolicy=draft._saved===true?{...draft}:state?.policy??null;
+ let deviceStates={},deviceBusy=false,deviceAgain=false,deviceWarning='',lastDeviceReport='',lastDeviceReportAt=0;
+ const cloud=()=>root.PusulaAccountWorkspace;
+ const ownKind=()=>root.__pcPaperContext?.()?.mobile?'mobile':'desktop';
+ const localDeviceReport=()=>{
+  if(!state||!runtime.isCurrent()||!runtime.canStop()||!Number.isSafeInteger(state.sessionStart))return null;
+  const p=state.policy,ps=Object.values(state.positions||{});
+  return {phase:running?'running':runtime.wasActive()?'waiting':'stopped',sessionStart:state.sessionStart,
+   symbols:symbols.slice(0,20),frame:p.frame,strategy:p.strategy,leverage:p.leverage,allocation:p.allocation,amount:p.amount,open:ps.length,closed:state.ledger.length,
+   long:ps.filter(x=>x.side===1).length,short:ps.filter(x=>x.side===-1).length,
+   net:(state.cash-p.cash)+mark({...state},prices).unrealized,cash:state.cash,initialCash:p.cash};
+ };
+ const remoteDevice=()=>{const kind=ownKind()==='mobile'?'desktop':'mobile',d=deviceStates[kind];return d&&d.phase!=='stopped'&&Date.now()-d.at>=45000?{...d,phase:'stale',fresh:false}:d;};
+ function renderDeviceStatus(){
+  for(const [kind,label] of [['desktop','Bilgisayar'],['mobile','Mobil']]){
+   const row=deviceBar.querySelector('[data-rev-device="'+kind+'"]');
+   const own=kind===ownKind(),d=own?localDeviceReport()||deviceStates[kind]:remoteDevice();
+   if(!d){row.textContent=label+': '+(own?'Kapalı':deviceWarning||(!root.__pcPaperContext?.()?.owner?'Aynı bulut hesabı gerekli':'Henüz oturum bildirimi yok'));continue;}
+   const phase=d.phase==='running'?'Çalışıyor':d.phase==='waiting'?'Bekliyor':d.phase==='stopped'?'Durdu':'Son kayıt · güncel değil';
+   const money=n=>Number(n).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2});
+   row.textContent=label+(own?' (bu cihaz)':'')+': '+phase+' · '+d.symbols.join(', ')+' · '+d.frame+' · TP %'+Math.round(tp1Ratio(d.strategy)*100)+(d.leverage?' · '+d.leverage+'×':'')+(d.amount?' · '+(d.allocation==='percent'?'%'+d.amount:d.amount+' USDT'):'')+' · Açık '+d.open+' (L '+d.long+'/S '+d.short+') · Kapalı '+d.closed+' · Net '+money(d.net)+' USDT';
+   row.title='Başlangıç kasa '+money(d.initialCash)+' USDT · Son kasa '+money(d.cash)+' USDT'+(!own&&d.at?' · Son bildirim '+new Date(d.at).toLocaleString('tr-TR'):'');
+  }
+  root.PusulaPremiumBotSummary?.refreshAll();
+ }
+ async function syncDeviceStatus(force=false){
+  const c=cloud();if(!c?.revRuntime||!root.__pcPaperContext?.()?.owner||!runtime.isCurrent()){deviceStates={};renderDeviceStatus();return;}
+  if(deviceBusy){if(force)deviceAgain=true;return;}
+  const owner=root.__pcPaperContext().owner,report=localDeviceReport(),sig=report?JSON.stringify(report):'';
+  const publish=report&&(sig!==lastDeviceReport||Date.now()-lastDeviceReportAt>=15000);
+  if(document.hidden&&!publish&&!force)return;
+  deviceBusy=true;
+  try{const reply=await c.revRuntime(publish?{kind:ownKind(),report}:{});if(root.__pcPaperContext?.()?.owner!==owner||!runtime.isCurrent())return;
+   if(reply?.states)deviceStates=reply.states;
+   if(publish){lastDeviceReport=sig;lastDeviceReportAt=Date.now();}
+   deviceWarning='';
+  }catch(e){if(root.__pcPaperContext?.()?.owner===owner)deviceWarning='Bulut durum bilgisi bekleniyor';}
+  finally{deviceBusy=false;if(root.__pcPaperContext?.()?.owner===owner)renderDeviceStatus();if(deviceAgain){deviceAgain=false;void syncDeviceStatus(true);}}
+ }
  root.__pcRevBotChartPolicy=()=>{const p=runtime.isCurrent()?(running?state?.policy:chartSavedPolicy):null;return {tp1:Math.round(100*tp1Ratio(['rev25','rev50','rev75'].includes(p?.strategy)?p.strategy:'rev75')),saved:!!p};};
  // Actual records remain authoritative; this hook provides read-only historical data.
  root.__pcRevChartActualRows=()=>runtime.isCurrent()?localRows():[];
@@ -54,12 +96,15 @@ function mount(){
  function requireSave(){saved=false;try{storage.setItem(store,JSON.stringify({...draft,_saved:false}));}catch{}}
  function validated(){const p=P().normalize(draft);if(!p.scope)throw Error('Liste/parite seçiniz.');if(!p.frame)throw Error('Zaman dilimini seçiniz.');if(!['rev25','rev50','rev75'].includes(p.strategy))throw Error('Strateji seçiniz.');if(!p.leverage)throw Error('Kaldıraç seçiniz.');if(!p.allocation)throw Error('BAKİYE PAYINI SEÇİNİZ');if(!p.amount)throw Error('MİKTARI GİRİNİZ');if(!p.cash)throw Error('KASA BAKİYESİNİ GİRİNİZ');if(p.available==null)throw Error('KULLANILABİLİR BAKİYEYİ GİRİNİZ');create(p);if(P().estimate(p).insufficient)throw Error('İşlem tutarı kullanılabilir bakiyeyi aşıyor.');return p;}
  const localRows=()=>[...archives,...(state?history(state):[])];
- const rows=()=>{const cloud=(root.__pcRadarSummaryRows?.()||[]).filter(r=>r.botTag==='REV-CZF');const seen=new Set(cloud.map(r=>[String(r.sym).replace(/\.P$/,''),r.tf,r.entryAt,r.side].join('|')));return [...cloud,...localRows().filter(r=>!seen.has([r.sym,r.tf==='1d'?'1G':r.tf.replace(/m$/,'d').replace(/h$/,'s'),r.entryAt,r.side].join('|')))].sort((a,b)=>(b.exitAt??b.t??b.entryAt)-(a.exitAt??a.t??a.entryAt));};
+ const rows=()=>{const synced=(root.__pcRadarSummaryRows?.()||[]).filter(r=>r.botTag==='REV-CZF');let me='';try{me=localStorage.getItem('pusula.research-paper.device.v1')||'';}catch{}
+  const ownRows=synced.filter(r=>me&&String(r.id||'').startsWith('research:rev:'+me+':'));
+  const seen=new Set(ownRows.map(r=>String(r.id).split(':card3:').at(-1)));
+  return [...synced,...localRows().filter(r=>!seen.has(encodeURIComponent(String(r.id))))].sort((a,b)=>(b.exitAt??b.t??b.entryAt)-(a.exitAt??a.t??a.entryAt));};
  function refresh(){const ps=Object.values(state?.positions||{});$('revBadge').textContent=running?'Açık':'Kapalı';$('revOpen').textContent=ps.length;$('revClosed').textContent=rows().filter(p=>p.status==='closed').length;$('revLong').textContent=ps.filter(p=>p.side===1).length;$('revShort').textContent=ps.filter(p=>p.side===-1).length;$('revNet').textContent=(state?(state.cash-state.policy.cash)+mark(state,prices).unrealized:0).toFixed(2)+' USDT';$('revStop').disabled=!running&&!busy;$('revNew').disabled=running||busy||!state||ps.length>0;
   const mapped=state?{ledger:state.ledger.map(p=>({...p,tf:p.frame,cardPolicy:true})),openPositions:ps.map(p=>({...p,tf:p.frame,cardPolicy:true,mark:prices[key(p.symbol,p.frame)]??p.entry}))}:null;
   root.__pcResearchBotResult?.(KEY,mapped,false);
   if(mapped&&runtime.isCurrent()&&Number.isSafeInteger(state.sessionStart))root.__pcSyncResearchJournal?.(KEY,mapped,state.sessionStart);
-  view?.refresh();}
+  view?.refresh();renderDeviceStatus();void syncDeviceStatus(true);}
  function stop(){serial++;controller?.abort();controller=null;clearInterval(timer);timer=null;running=false;busy=false;requireSave();if(!persist())setMessage('Oturum durduruldu; kayıt doğrulanamadı.');else setMessage('Durduruldu. Yeni işlemler açılmayacak; kayıtlar korundu.');runtime.unlock();refresh();}
  async function getLatest(symbol,tf,end,signal){const k=key(symbol,tf),old=cache.get(k),start=anchors[k];if(!Number.isSafeInteger(start)||end<=start)throw Error('REV-CZF başlangıç verisi eksik.');const from=old?.at(-1)?.closeTime??start;const a=[...(old||[]),...(from<end?await tape(symbol,tf,from,end,signal):[])];cache.set(k,a);return revCzfEvents(a,fmtTf(tf),symbol+'.P').at(-1);}
  async function tick(){if(!running||busy||!state)return;const token=++serial;busy=true;controller=new AbortController();const signal=controller.signal;try{
@@ -95,7 +140,7 @@ function mount(){
  }catch(e){setMessage(signal.aborted?'Geçmiş test durduruldu.':'Geçmiş test tamamlanamadı: '+e.message);if(!signal.aborted)throw e;}finally{testRunning=false;controller=null;view?.refresh();}}
 
  const capabilities=Object.fromEntries(['scope','frame','strategy','leverage','allocation','amount','cash','available','maxOpen','maxFrame','maxPair','target','stopPct','tp1Stop'].map(x=>[x,true]));
- const adapter={key:KEY,supportsTestCancel:true,summaryContext:()=>({active:running,symbols:running?symbols:(()=>{try{return S().resolve(host(),draft.scope,{radar:$('scan-bar-list')?.value||'',max:20});}catch{return null;}})()}),
+ const adapter={key:KEY,supportsTestCancel:true,summaryContext:()=>{const d=remoteDevice(),active=running||d?.phase==='running';const local=running?symbols:(()=>{try{return S().resolve(host(),draft.scope,{radar:$('scan-bar-list')?.value||'',max:20});}catch{return [];}})();return {active,symbols:[...new Set([...local,...(d?.phase==='running'?d.symbols:[])])]};},
  current:()=>({values:running?state.policy:draft,capabilities,scopes:S().cardOptions(host()),strategies:[['rev25','TP1 %25 Kâr Al'],['rev50','TP1 %50 Kâr Al'],['rev75','TP1 %75 Kâr Al']],strategyAll:false,description:message,locked:running||testRunning,canSave:!running&&!testRunning,needsSave:!running&&!saved,canStart:!running&&!busy&&!testRunning&&saved,canStop:running||busy,canBacktest:!running&&!busy&&!testRunning&&saved,canDownloadTest:!!result&&!testRunning,testRunning,canAlarm:true}),
  riskContext:()=>({leverage:1,maxOpen:3,frameCount:selected(draft).length}),set(k,v){if(running||testRunning)throw Error('Önce botu durdurun.');draft={...draft,[k]:v};if(k==='allocation'&&!v)draft.amount=null;requireSave();},
  save(){const p=validated();storage.setItem(store,JSON.stringify({...p,_saved:true}));draft={...p};chartSavedPolicy={...p};saved=true;setMessage('Ayarlar kaydedildi. Başlat etkin.');host()?.sched?.();},start(){if(!saved)throw Error('ÖNCE AYARLARI DÜZENLEYEREK KAYDETE BASINIZ');runtime.start(begin,setMessage);},stop,closeMarket:marketClose,backtest,stopTest:()=>controller?.abort(),downloadTest:()=>download('REV-CZF-backtest',V().historyHeaders,V().historyTable(result.rows)),history:rows,exportHistory:(h,r)=>download('REV-CZF-islem-gecmisi',h,r),
@@ -113,6 +158,6 @@ function mount(){
 'TP1 · '+Math.round(100*tp1Ratio((running?state?.policy:draft)?.strategy))+'%: LONG önceki iki mumun en düşük izleme sınırının altında, SHORT en yüksek izleme sınırının üstünde kapanır ve maliyet sonrası kâr varsa gerçekleşir. Kalan pozisyon koruyucu yapı veya gerçek çıkışla kapanır. TP sonrasında aynı yönlü yeni takip çizgisi oluşur ve ters sinyal yoksa, yeterli kasa ile son TP’de kapatılan aynı coin adedi eklenir. Yeni takip sınırı ters yönde kapanışla kırılırsa yalnız eklenen adet kapatılır (kâr veya zarar); LONG ve SHORT simetriktir.',
 'KASA · Ayrı sanal kasa; seçili parite, zaman, kaldıraç, miktar ve işlem limitleri uygulanır. MACD yalnız destekleyici; tek başına giriş değildir. Gerçek emir yok.'],info:()=>['USD-M gerçek kapanmış mumlar ve ileri işlemde güncel alış/satış fiyatı. Geçmiş test ile canlı sanal işlemler ayrı.'],renderAlarm:parent=>{if(typeof root.__pcRenderResearchAlarm!=='function')throw Error('REV-CZF alarmı hazır değil; tekrar açın.');root.__pcRenderResearchAlarm(KEY,parent);},alarm:()=>{const a=$('revChartAlarm');if(!a)throw Error('REV-CZF alarmı hazır değil.');a.click();}};
  $('revSettings').onclick=()=>{$('revBody').hidden=!$('revBody').hidden;card.classList.toggle('side-bot-open',!$('revBody').hidden);$('revSettings').setAttribute('aria-expanded',String(!$('revBody').hidden));view?.refresh();};$('revStop').onclick=stop;$('revNew').onclick=()=>{if(!runtime.canArchive()||!state||Object.keys(state.positions).length)return;archives.push(...history(state));state=null;symbols=[];anchors={};cache.clear();requireSave();persist();refresh();};
- $('revBody').dataset.pcUnifiedPreview='1';view=V().mount($('revBody'),adapter);runtime.attach({begin,pause:stop,blocked:setMessage});refresh();if(result)root.__pcOtherBotBacktest?.(KEY,result.rows);root.addEventListener('pusula-paper-account-ready',()=>{if(!runtime.isCurrent()){card.hidden=true;result=null;chartSavedPolicy=null;root.__pcOtherBotBacktest?.(KEY,[]);root.__pcResearchBotResult?.(KEY,null,false);}});
+ $('revBody').dataset.pcUnifiedPreview='1';view=V().mount($('revBody'),adapter);runtime.attach({begin,pause:stop,blocked:text=>{setMessage(text);void syncDeviceStatus(true);}});refresh();setInterval(()=>{if(card.isConnected)void syncDeviceStatus();},15000);root.addEventListener('pusula-cloud-test-journal',()=>{if(card.isConnected)root.PusulaPremiumBotSummary?.refreshAll();});document.addEventListener('visibilitychange',()=>{if(!document.hidden)void syncDeviceStatus(true);});if(result)root.__pcOtherBotBacktest?.(KEY,result.rows);root.addEventListener('pusula-paper-account-ready',()=>{if(!runtime.isCurrent()){deviceStates={};deviceWarning='';card.hidden=true;result=null;chartSavedPolicy=null;root.__pcOtherBotBacktest?.(KEY,[]);root.__pcResearchBotResult?.(KEY,null,false);}});
 }
 root.PusulaPaperRuntime?.ready(mount);

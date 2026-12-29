@@ -150,6 +150,25 @@ test('Account workspaces sync across sessions, reject stale writes and do not ou
   await call('workspaceBotStop',phone.token);
   assert.equal((await call('workspaceBotStatus',phone.token)).fresh,true);
 
+  // Phone-to-desktop and desktop-to-phone REV states are independent of
+  // workspace revisions. No account or device secrets may be returned.
+  assert.deepEqual(await call('workspaceRevRuntime',desktop.token),{states:{desktop:null,mobile:null}});
+  const mobileRev={phase:'running',sessionStart:Date.now()-1000,symbols:['BTCUSDT'],frame:'1d',strategy:'rev75',open:1,closed:2,long:1,short:0,net:12.34,cash:1012.34,initialCash:1000};
+  await call('workspaceRevRuntime',phone.token,{kind:'mobile',report:{...mobileRev,long:3}},400);
+  const mobileReport=await call('workspaceRevRuntime',phone.token,{kind:'mobile',report:{...mobileRev,privateSecret:'must not return'}});
+  assert.equal(mobileReport.states.mobile.phase,'running');
+  const readOnDesktop=await call('workspaceRevRuntime',desktop.token);
+  assert.equal(readOnDesktop.states.mobile.net,12.34);assert.deepEqual(readOnDesktop.states.mobile.symbols,['BTCUSDT']);
+  assert.equal(readOnDesktop.states.mobile.privateSecret,undefined);assert.equal(readOnDesktop.states.desktop,null);
+  await call('workspaceRevRuntime',desktop.token,{kind:'desktop',report:{...mobileRev,symbols:['ETHUSDT'],frame:'4h',net:0,open:0,long:0,closed:0}});
+  assert.equal((await call('workspaceRevRuntime',phone.token)).states.desktop.frame,'4h');
+  await call('workspaceRevRuntime',desktop.token,{kind:'mobile',report:{...mobileRev,sessionStart:mobileRev.sessionStart-1000,phase:'stopped'}},409);
+  assert.equal((await call('workspaceRevRuntime',desktop.token)).states.mobile.phase,'running');
+  assert.deepEqual(await call('workspaceRevRuntime',stranger.token,{handle:'foreign'}),{states:{desktop:null,mobile:null}});
+  await call('workspaceRevRuntime',stranger.token,{},401);
+  await call('workspaceRevRuntime',phone.token,{kind:'mobile',report:{...mobileRev,phase:'stopped'}});
+  assert.equal((await call('workspaceRevRuntime',desktop.token)).states.mobile.phase,'stopped');
+
   assert.deepEqual(await call('workspaceGet',phone.token),{revision:0,at:null,data:null});
   const chart='pusula_terminal_v5';
   const initial={[chart]:JSON.stringify({symKey:'ETHUSDT',alarms:[],favLists:[]})};
@@ -195,6 +214,7 @@ test('Account workspaces sync across sessions, reject stale writes and do not ou
   assert.notEqual(reRegistration.account.id,desktop.account.id);
   assert.equal((await call('workspaceGet',reRegistration.token)).revision,0);
   assert.deepEqual(await call('workspaceBotStatus',reRegistration.token),{at:null,fresh:false,bots:[]});
+  assert.deepEqual(await call('workspaceRevRuntime',reRegistration.token),{states:{desktop:null,mobile:null}});
   assert.deepEqual(await call('workspaceArchiveList',reRegistration.token),{reports:[]});
 });
 

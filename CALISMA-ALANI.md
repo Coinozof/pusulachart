@@ -21,7 +21,7 @@ Bu depo bütün PusulaChart projesinin geliştirme kaynağıdır: web ve telefon
 | Takvim, haber ve tekrar oynatma | Saklanan filtreler, tercihler ve tekrar oynatma kaydı | Dış kaynaklar ve önbellekler ortak dosya arşivi değildir. |
 | Profil ve güvenlik | Kullanıcı, avatar, oturum listesi, iptal, bulut alanı | Ayrı hesaplar birbirinin veri veya arşivine erişmez. Eski yerel kayıtlar otomatik silinmez. |
 
-**Eşitleme modeli:** İki cihaz aynı sayfayı açık tutabilir. Ön plandaki istemci yaklaşık 8 saniyede bir revizyon sorar. Güvenli veri güncellemeleri (ör. takip listesi, çizim, günlük veya radar kuralı) açık ekranı yenilemeden uygulanabilir. Diğer değişiklikler güvenli bir anda yüklenir veya **Şimdi eşitle** ile uygulanır. Bu, sürekli açık bir yayın bağlantısı veya pencerenin fiziksel bir aynası değildir. Çakışma ve bağlantı kaybı kullanıcıya gösterilir.
+**Eşitleme modeli:** İki cihaz aynı sayfayı açık tutabilir. Ön plandaki istemci yaklaşık 8 saniyede bir revizyon sorar. Güvenli veri güncellemeleri (ör. takip listesi, çizim, günlük veya radar kuralı) açık ekranı yenilemeden uygulanabilir. Diğer değişiklikler güvenli bir anda yüklenir veya **Şimdi eşitle** ile uygulanır. Bu, sürekli açık bir yayın bağlantısı veya pencerenin fiziksel bir aynası değildir. Çakışma ve bağlantı kaybı kullanıcıya gösterilir. **Bulutla eşitle (bir kez)** seçeneği cihazda hesap bazında kalır; yeniden girişte otomatik bağlanır. Bu modda ayrı alan değişiklikleri birleştirilir, aynı alan çakışmasında bulut sürümü kullanılır ve farklı yerel değer cihazda kurtarma kopyası olarak korunur. Normal REV-CZF sanal botunun cihaz durumu iki tarafta görünür; diğer cihazda ikinci yürütücü otomatik başlatılmaz.
 
 ## İlk geçiş ve yayın
 

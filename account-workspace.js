@@ -121,6 +121,19 @@ window.PusulaAccountWorkspace = (() => {
   }
   const fixedEndpoint=['localhost','127.0.0.1'].includes(location.hostname)
     ? '/v1/account/workspace' : 'https://pusula-hesap.coinozof.workers.dev/v1/account/workspace';
+  const followKey=id=>'pusula.account.cloud-follow.v1.'+id;
+  function following(account=identity||boot){try{return Boolean(account&&native().getItem(followKey(account.id))==='1');}catch{return false;}}
+  function setFollowing(){if(!identity)throw Error('Önce bulut hesabına giriş yapın.');native().setItem(followKey(identity.id),'1');}
+  function keepConflictCopy(current,reference=base,next=data,rev=revision){
+    // Only local pending changes, never overwrite an earlier recovery or the cloud.
+    const changes=draftChanges(reference,next);
+    if(!Object.keys(changes).length)return;
+    const key='pusula.account.cloud-recovery.v1.'+current.id+'.'+rev;
+    const record=JSON.stringify({id:current.id,handle:current.handle,revision:rev,changes});
+    if(native().getItem(key)===record)return;
+    const unique=native().getItem(key)?key+'.'+(crypto.randomUUID?.()||Date.now()+'-'+Math.random()):key;
+    native().setItem(unique,record);
+  }
   const active=()=>Boolean(boot);
   const dirty=()=>active() && !equalMaps(data,base);
   // The device runtime is scoped to the verified login even before a cloud workspace exists.
@@ -128,7 +141,7 @@ window.PusulaAccountWorkspace = (() => {
   function liveSaveText(){
     if(!active())return 'Açık · bu cihaza kaydedilir';
     if(!paperOwner())return 'Profil doğrulanıyor…';
-    if(pending==='conflict')return 'Açık · değişiklikler bu cihazda korunuyor; bulut çatışması var';
+    if(pending==='conflict')return following()?'Açık · güvenli eşitleme bekliyor; kayıtlar korunuyor':'Açık · değişiklikler bu cihazda korunuyor; bulut çatışması var';
     if(navigator.onLine===false)return 'Açık · cihazda kaydedildi, bağlantı bekleniyor';
     if(pending==='changes')return 'Açık · cihazda kaydedildi, bulutta yeni değişiklik var';
     if(syncFailure)return 'Açık · cihazda kaydedildi, bulut eşitlemesi bekliyor';
@@ -424,7 +437,7 @@ window.PusulaAccountWorkspace = (() => {
   // Collections with stable IDs can merge concurrent edits to different records.
   // Reordering the same records differently, or deleting while editing one record, remains a conflict.
   const collections=new Set(['favLists','alarms','alarmHistory','alarmTemplates','journal','pine','layouts','radar']);
-  function mergeList(original,ours,theirs,path) {
+  function mergeList(original,ours,theirs,path,preferCloud=false) {
     if(path==='alarmHistory'){
       const key=r=>r?.eventId||JSON.stringify([r?.id,r?.t,r?.sym,r?.title||r?.name,r?.price,r?.msg||r?.message]);
       const base=new Set(original.map(key)), L=new Map(ours.map(r=>[key(r),r])), R=new Map(theirs.map(r=>[key(r),r]));
@@ -446,13 +459,14 @@ window.PusulaAccountWorkspace = (() => {
       return map;
     };
     const [before,local,remote]=[original,ours,theirs].map(byId);
-    if (!before || !local || !remote) return {conflict:true};
+    if (!before || !local || !remote) return preferCloud?{value:theirs}:{conflict:true};
     const common=[...before.keys()].filter(k=>local.has(k) && remote.has(k));
     const keep=new Set(common);
     const l=[...local.keys()].filter(k=>keep.has(k)),r=[...remote.keys()].filter(k=>keep.has(k));
     const localOrder=!eq(common,l),remoteOrder=!eq(common,r);
-    if (localOrder && remoteOrder && !eq(l,r)) return {conflict:true};
-    const first=localOrder?local:remote,second=localOrder?remote:local;
+    if (localOrder && remoteOrder && !eq(l,r)&&!preferCloud) return {conflict:true};
+    const localFirst=localOrder&&(!remoteOrder||eq(l,r));
+    const first=localFirst?local:remote,second=localFirst?remote:local;
     const value=[];
     for (const id of new Set([...first.keys(),...second.keys()])) {
       const b=before.get(id),l=local.get(id),r=remote.get(id);
@@ -460,36 +474,36 @@ window.PusulaAccountWorkspace = (() => {
       const sameRule=(x,y)=>x&&y&&eq(Object.fromEntries(Object.entries(x).filter(([k])=>!runtimeKeys.has(k))),Object.fromEntries(Object.entries(y).filter(([k])=>!runtimeKeys.has(k))));
       const bothFired=path==='alarms'&&sameRule(b,l)&&sameRule(b,r)&&b.status==='active'&&[l.status,r.status].every(s=>s==='active'||s==='done')&&Number(l.fireCount||0)>Number(b.fireCount||0)&&Number(r.fireCount||0)>Number(b.fireCount||0);
       const item=bothFired ? {value:{...l,status:l.status==='done'||r.status==='done'?'done':'active',fireCount:Math.max(l.fireCount||0,r.fireCount||0),lastTriggeredAt:Math.max(l.lastTriggeredAt||0,r.lastTriggeredAt||0),lastBarFired:Math.max(l.lastBarFired||0,r.lastBarFired||0)}} : path==='journal' && closureOverLiveMark(b,l,r) ? {value:l}
-        : path==='journal' && closureOverLiveMark(b,r,l) ? {value:r} : merge(b,l,r);
+        : path==='journal' && closureOverLiveMark(b,r,l) ? {value:r} : path==='journal'&&preferCloud&&!eq(l,r)&&!eq(l,b)&&!eq(r,b)?{value:r}:merge(b,l,r,'',preferCloud);
       if (item.conflict) return item;
       if (item.value!==undefined) value.push(item.value);
     }
     return {value};
   }
-  function merge(original,ours,theirs,path='') {
+  function merge(original,ours,theirs,path='',preferCloud=false) {
     if (eq(ours,theirs) || eq(ours,original)) return {value:theirs};
     if (eq(theirs,original)) return {value:ours};
-    if (collections.has(path) && [original,ours,theirs].every(Array.isArray)) return mergeList(original,ours,theirs,path);
-    if (!object(original) || !object(ours) || !object(theirs)) return {conflict:true};
+    if (collections.has(path) && [original,ours,theirs].every(Array.isArray)) return mergeList(original,ours,theirs,path,preferCloud);
+    if (!object(original) || !object(ours) || !object(theirs)) return preferCloud?{value:theirs}:{conflict:true};
     const value=Object.create(null);
     for (const key of new Set([...Object.keys(original),...Object.keys(ours),...Object.keys(theirs)])) {
-      const next=merge(original[key],ours[key],theirs[key],key);
+      const next=merge(original[key],ours[key],theirs[key],key,preferCloud);
       if (next.conflict) return next;
       if (next.value!==undefined) value[key]=next.value;
     }
     return {value};
   }
-  function mergeMaps(reference,localData,remote) {
+  function mergeMaps(reference,localData,remote,preferCloud=false) {
     const result=Object.create(null);
     for (const key of new Set([...Object.keys(reference),...Object.keys(localData),...Object.keys(remote)])) {
       const before=reference[key], local=localData[key], next=remote[key];
       if (local===next || local===before) { if (next!==undefined) result[key]=next; }
       else if (next===before) { if(local!==undefined) result[key]=local; }
-      else if ([chartKey,layoutsKey,'pusulachart_radar_alarms_v3'].includes(key) && before && local && next) {
-        const merged=merge(JSON.parse(before),JSON.parse(local),JSON.parse(next),key==='pusulachart_radar_alarms_v3'?'radar':'');
+      else if (([chartKey,layoutsKey,'pusulachart_radar_alarms_v3'].includes(key)||preferCloud) && before && local && next) {
+        const merged=merge(JSON.parse(before),JSON.parse(local),JSON.parse(next),key==='pusulachart_radar_alarms_v3'?'radar':'',preferCloud);
         if (merged.conflict) return null;
         result[key]=JSON.stringify(merged.value);
-      } else return null;
+      } else if(preferCloud){if(next!==undefined)result[key]=next;}else return null;
     }
     return result;
   }
@@ -589,7 +603,7 @@ window.PusulaAccountWorkspace = (() => {
           const confirmed=clean(head.data);acceptJournal(confirmed,head.revision);
           if(mode==='auto'&&journalOnly)return;
           if (mode==='seed') status='Bulutta bir çalışma alanı var. İlk kopya önceki sürümün üzerine yazılmaz.';
-          else if (mode==='open') {
+          else if (mode==='open'||mode==='follow') {
             const remote=confirmed,draft=readDraft(current);
             if(!draft) enter(remote,head.revision,head.at);
             else {
@@ -599,7 +613,7 @@ window.PusulaAccountWorkspace = (() => {
             }
           }
           else status='Bulut çalışma alanınız hazır. Bu cihazda açabilirsiniz.';
-        } else if (mode==='seed') {
+        } else if (mode==='seed'||mode==='follow') {
           const seed=deviceSeed();
           const saved=await request('workspaceSave',{revision:0,data:seed});
           enter(seed,saved.revision,saved.at);
@@ -621,7 +635,10 @@ window.PusulaAccountWorkspace = (() => {
         if (patch) setTimeout(()=>sync(),0);
         return;
       }
-      const merged=changed?combine(remote):{...data};
+      let merged=changed?combine(remote):{...data};
+      if(changed&&!merged&&following(current)&&['auto','apply','follow'].includes(mode)){
+        keepConflictCopy(current);merged=mergeMaps(base,data,remote,true);
+      }
       if (mode==='restore') {
         await request('workspaceRestore',{revision:head.revision,version});
         const answer=await request('workspaceGet');
@@ -629,7 +646,7 @@ window.PusulaAccountWorkspace = (() => {
         return;
       }
       const canHotApply=Boolean(changed && merged && live && live.plan(merged,data));
-      if (changed && mode!=='apply' && mode!=='use-cloud' && mode!=='use-device' &&
+      if (changed && mode!=='apply' && mode!=='follow' && mode!=='use-cloud' && mode!=='use-device' &&
           !(mode==='auto' && merged && !document.hidden && (canHotApply || Date.now()-lastEdit>=15000 && idle()))) {
         pending=merged?'changes':'conflict';
         status=merged?'Diğer cihazda yeni değişiklikler var. Grafiği yenileyerek uygulayın.'
@@ -637,7 +654,14 @@ window.PusulaAccountWorkspace = (() => {
         if (mode==='auto' && (!document.hidden || hasPendingBotJournal())) await publishPendingTestRows(remote,head,current);
         return;
       }
-      if (mode==='use-cloud' && changed) { native().removeItem(draftKey(current.id)); enter(remote,head.revision,head.at); return; }
+      if (mode==='use-cloud' && changed) {
+        // Choosing the cloud profile must not discard pending paper execution.
+        const patch=testOnlyPatch(remote,false,phone());
+        const confirmed=patch?await request('workspaceSave',{revision:head.revision,data:patch.data}):head;
+        if(identity!==current)return;
+        if(dirty())keepConflictCopy(current);
+        native().removeItem(draftKey(current.id));enter(patch?.data||remote,confirmed.revision,confirmed.at);return;
+      }
       const next=mode==='use-device' ? {...data} : merged;
       if (!next) {
         pending='conflict';
@@ -646,6 +670,7 @@ window.PusulaAccountWorkspace = (() => {
         return;
       }
       // Persist exactly what was sent. Edits made while saving remain dirty.
+      const sendSnapshot={...data};
       let saved;
       try { saved=equalMaps(next,remote)?head:await request('workspaceSave',{revision:head.revision,data:next}); }
       catch(error) {
@@ -666,7 +691,7 @@ window.PusulaAccountWorkspace = (() => {
       journalError='';acceptJournal(next,saved.revision);
       if (changed && !equalMaps(next,data) && mode!=='use-device') {
         // Do not reload over a new edit made while awaiting the server.
-        const during=combine(next);
+        const during=following(current)?mergeMaps(sendSnapshot,data,next):combine(next);
         if (!during || !equalMaps(during,next)) {
           pending=during?'changes':'conflict';
           status='Eşitleme sırasında bu cihazda yeni bir düzenleme yapıldı. Tekrar eşitleyin.';
@@ -743,10 +768,10 @@ window.PusulaAccountWorkspace = (() => {
     if(paperOwner())window.dispatchEvent(new Event('pusula-paper-account-ready'));
     botResult=null; botWarning=''; botAt=null;
     renderBotState(); updateBotStatus();
-    sync(active()?'auto':'open');
+    sync(active()?'auto':following()?'follow':'open');
     clearInterval(checker);
     checker=setInterval(()=>{
-      if (identity && (active()||journalOnly) && (!document.hidden || hasPendingBotJournal()) && navigator.onLine) sync();
+      if (identity && (active()||journalOnly||following()) && (!document.hidden || hasPendingBotJournal()) && navigator.onLine) sync(active()||journalOnly?'auto':'follow');
       if (identity&&!document.hidden&&spotPanel()?.open&&Date.now()-spotLast>=30000)spotControl('status');
       if (currentPilotVisible() && !pilotComparison && pilotResult?.state==='running' && Date.now()-pilotLastFetch>=30000)
         pilotControl();
@@ -897,6 +922,7 @@ window.PusulaAccountWorkspace = (() => {
       <p role="status" class="account-note" id="accountWorkspaceStatus"></p>
       <p class="account-note" role="status">Anlık profil kaydı: <span data-profile-live-save></span></p>
       <div class="prof-actions">
+        <button class="btn line" type="button" data-cloud-sync="follow">${following()?'Buluta bağlı · otomatik':'Bulutla eşitle (bir kez)'}</button>
         ${active()?'<button class="btn line" type="button" data-cloud-sync="apply">Şimdi eşitle</button><button class="btn line" type="button" data-cloud-sync="history">Sürüm geçmişi</button>'
         :'<button class="btn line" type="button" data-cloud-sync="open">Buluttaki alanı aç</button><button class="btn line" type="button" data-cloud-sync="seed">Bu cihazdan ilk kopyayı oluştur</button>'}
         <button class="btn line" type="button" data-cloud-sync="use-cloud" hidden>Buluttaki sürümü kullan</button>
@@ -913,6 +939,9 @@ window.PusulaAccountWorkspace = (() => {
     if (!card) return;
     card.querySelector('#accountWorkspaceStatus').textContent=status||'Bağlantı denetleniyor…';
     for (const el of card.querySelectorAll('[data-cloud-sync]')) el.disabled=busy||switching;
+    const link=card.querySelector('[data-cloud-sync="follow"]');
+    if(link){link.textContent=following()?(active()?'Buluta bağlı · otomatik':'Bulut bağlantısı bekleniyor'):'Bulutla eşitle (bir kez)';link.disabled=busy||switching||following()&&active();}
+    for(const mode of ['apply','open','seed']){const btn=card.querySelector('[data-cloud-sync="'+mode+'"]');if(btn)btn.hidden=following();}
     for (const mode of ['use-cloud','use-device']) card.querySelector('[data-cloud-sync="'+mode+'"]').hidden=pending!=='conflict';
     const notice=card.querySelector('#accountTestImportStatus');
     if (notice) notice.textContent=importNotice;
@@ -929,6 +958,10 @@ window.PusulaAccountWorkspace = (() => {
   }
   function control(button) {
     const {cloudSync:mode,version}=button.dataset;
+    if(mode==='follow'){
+      try{setFollowing();}catch(error){status=error.message||'Bağlantı tercihi kaydedilemedi.';render();return;}
+      void sync('follow');render();return;
+    }
     const warning={
       'import-test':'Bu tarayıcıda eskiden kalan Test Et kayıtları açık bulut hesabına eklenecek. Bulutta kapanmış işlemler değiştirilmez; aynı pozisyonun doğrulanmış kapanışı eklenebilir. Yerel kopya silinmez. Devam edilsin mi?',
       seed:'Bu tarayıcıdaki çalışma alanı kopyalanacak. Eski kayıtlar silinmeyecek. Devam edilsin mi?',
@@ -1206,6 +1239,7 @@ window.PusulaAccountWorkspace = (() => {
     readJournalReport:()=>identity?journalReport:null,
     removeJournalRows,
     avwapRuntime:values=>identity && active()?request('workspaceAvwapRuntime',values):Promise.resolve(null),
+    revRuntime:values=>identity&&!switching?request('workspaceRevRuntime',values):Promise.resolve(null),
     archive,botMarkup,renderBotState,toggleBots,installBots,
     refreshBotStatus:()=>{ if (phone()) updateBotStatus(true); },
     readPriceWatch:()=>identity && phone() ? {at:botResult?.at||null,fresh:Boolean(botResult?.fresh && !botWarning),health:botResult?.health||null} : null,

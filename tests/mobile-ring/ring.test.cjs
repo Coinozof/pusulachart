@@ -8,9 +8,10 @@ test('all eight sectors, finite nonoverlapping wedges with active extension',()=
   assert.ok(!/NaN|Infinity|undefined/.test(normal+expanded));assert.notEqual(normal,expanded);
  }
 });
-test('mobile preview is isolated and reuses original controls',()=>{
+test('mobile release defaults to ring and reuses original controls',()=>{
  const s=fs.readFileSync('index.html','utf8'),c=fs.readFileSync('mobile-ring-menu.css','utf8');
- assert.ok(s.includes("get('mobile-ring')==='1'"));
+ assert.ok(s.includes("PusulaMobileRing?.enabled(new URLSearchParams(location.search).get('mobile-ring'),location.hostname)"));
+ const enabled=globalThis.PusulaMobileRing.enabled; assert.equal(enabled(null,"coinozof.github.io"),true);assert.equal(enabled("0","coinozof.github.io"),false);assert.equal(enabled("1","127.0.0.1"),true);assert.equal(enabled(null,"127.0.0.1"),false);
  for(const id of ['pcMobRadarBtn','pcMobTradeFab','pcMarketAnalysisBtn','pcTradingAgentsBtn','pcWorldMonitorBtn','pcMobToHomeBtn','pcMobUndoBtn','pcMobRedoBtn'])
   assert.ok(s.includes("click('"+id+"')"),id);
  assert.ok(c.includes('@media(max-width:767px)'));assert.ok(c.includes('prefers-reduced-motion'));
