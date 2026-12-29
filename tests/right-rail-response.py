@@ -4,11 +4,11 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 URL=os.environ.get('PUSULA_TEST_URL','http://127.0.0.1:8876/')
 html=(Path(__file__).resolve().parents[1]/'index.html').read_text()
-marker='function saveState() {'
+marker='function saveState(navigationOnly=false) {'
 assert html.count(marker)==1
 html=html.replace(marker, """window.__railPerf={saves:0,seed(){const t=Date.now();
 state.journal=Array.from({length:5000},(_,i)=>({id:'perf-'+i,botTag:'REV-CZF',side:i%2?'LONG':'SHORT',status:'closed',pnl:i%2?1:-1,source:'ai_sim',sym:'BTCUSDT.P',tf:'1G',entry:100,qty:1,value:100,mark:101,entryAt:t-3600000,t:t-i*1000,exit:101,testExchange:'bnf'}));}};
-function saveState() {
+function saveState(navigationOnly=false) {
 window.__railPerf.saves++;
 """,1)
 with sync_playwright() as p:
