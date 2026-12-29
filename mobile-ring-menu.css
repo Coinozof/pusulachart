@@ -1,18 +1,18 @@
 /* Floating, device-local navigation: no card, sheet, or backdrop around the dial. */
 #pcMobRingLaunch,#pcMobRingDialog{display:none}
 @media(max-width:767px){
- html[data-mobile-ring] #pcMobChartBar{justify-content:space-between!important;gap:12px!important;padding-inline:12px!important}
+ html[data-mobile-ring] #pcMobChartBar{justify-content:flex-start!important;gap:12px!important;padding-inline:12px!important}
  html[data-mobile-ring] #pcMobChartBar .mob-sym-pill{flex:0 1 180px!important;max-width:60%!important;margin:0!important}
  html[data-mobile-ring] #pcMobChartBar .mob-solo-btn,
  html[data-mobile-ring] #pcMobTfBtn,html[data-mobile-ring] #pcMobTfStrip,
  html[data-mobile-ring] #pcMobTopRight,html[data-mobile-ring] #pcMobLeftStack,
  html[data-mobile-ring] #pcScaleModeBtns,html[data-mobile-ring] #scaleCorner{display:none!important}
  html[data-mobile-ring] #pcMobRingLaunch{
-  display:grid;place-items:center;position:relative;width:68px;height:48px;flex:none;padding:0;
+  display:grid;place-items:center;position:fixed;left:6px;bottom:calc(var(--mob-bar-h,58px) + 2px);z-index:101;width:68px;height:48px;flex:none;padding:0;
   border:0!important;background:transparent!important;box-shadow:none!important;touch-action:manipulation;
  }
  #pcMobRingLaunch .ring-orb{
-  position:absolute;right:2px;display:flex;align-items:center;justify-content:center;gap:7px;
+  position:absolute;left:2px;display:flex;align-items:center;justify-content:center;gap:7px;
   width:60px;height:35px;border-radius:999px;color:#f5fbff;
   background:linear-gradient(150deg,#4c606bde,#15232cdd 60%,#2e414bdc);
   box-shadow:inset 0 1px 1px #ffffff66,0 3px 13px #1117,0 0 0 1px #a4b5c17d,0 0 12px #44b4fa4a;
@@ -24,21 +24,21 @@
  #pcMobRingLaunch svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;transition:width .35s,height .35s}
  #pcMobRingLaunch.ring-idle svg{width:15px;height:15px}
  html[data-mobile-ring] #pcMobRingDialog[open]{
-  display:block;position:fixed;inset:auto 6px calc(var(--mob-bar-h,58px) + 2px) auto;
+  display:block;position:fixed;inset:auto auto calc(var(--mob-bar-h,58px) + 2px) 6px;
   width:min(320px,calc(100vw - 12px));height:285px;max-width:none;max-height:calc(100dvh - var(--mob-bar-h,58px) - 8px);
   margin:0;padding:0;overflow:visible;box-sizing:border-box;
   color:#f2f6fb!important;background:transparent!important;border:0!important;border-radius:0!important;
   box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
-  animation:pc-island-open .36s cubic-bezier(.16,1,.3,1);transform-origin:100% 100%;
+  animation:pc-island-open .36s cubic-bezier(.16,1,.3,1);transform-origin:0 100%;
   font-family:var(--font,system-ui);touch-action:manipulation;
  }
  html[data-mobile-ring] #pcMobRingDialog::backdrop{background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
  html[data-mobile-ring] #pcMobRingDialog.ring-closing{animation:pc-island-close .27s cubic-bezier(.4,0,.6,1) both!important;pointer-events:none}
- @keyframes pc-island-open{from{opacity:.35;transform:translate(66px,64px) scale(.13)}to{opacity:1;transform:none}}
- @keyframes pc-island-close{to{opacity:.18;transform:translate(65px,65px) scale(.12)}}
- #pcMobRingDialog .ring-wheel{position:absolute;right:14px;bottom:5px;width:192px;height:192px;isolation:isolate;touch-action:none;user-select:none;-webkit-user-select:none}
+ @keyframes pc-island-open{from{opacity:.35;transform:translate(-66px,48px) scale(.13)}to{opacity:1;transform:none}}
+ @keyframes pc-island-close{to{opacity:.18;transform:translate(-65px,48px) scale(.12)}}
+ #pcMobRingDialog .ring-wheel{position:absolute;left:14px;bottom:5px;width:192px;height:192px;isolation:isolate;touch-action:none;user-select:none;-webkit-user-select:none}
  #pcMobRingDialog .ring-wheel-bg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;filter:drop-shadow(1px 5px 8px #0d1f2b55)}
- #pcMobRingDialog .ring-sector-path{fill:url(#pcRingSectorGradient);stroke:#c2d9e23d;stroke-width:1.1;transition:fill .18s,stroke .18s}
+ #pcMobRingDialog .ring-sector-path{fill:url(#pcRingSectorGradient);stroke:#c2d9e23d;stroke-width:1.1;stroke-linejoin:round;stroke-linecap:round;transition:fill .18s,stroke .18s}
  #pcMobRingDialog .ring-sector-path.active{fill:url(#pcRingActiveGradient);stroke:#a9edffdb;filter:drop-shadow(0 0 5px #61d7ffb0)}
  #pcMobRingDialog .ring-sector{
   position:absolute;transform:translate(-50%,-50%);width:44px;height:44px;border:0!important;background:none!important;box-shadow:none!important;color:#eaf4fa!important;
@@ -60,9 +60,9 @@
  #pcMobRingDialog .ring-fan button{
   position:absolute;width:58px;min-height:44px;transform:translate(-50%,-50%);pointer-events:auto;
   display:flex;align-items:center;justify-content:center;text-align:center;padding:3px;
-  border:1px solid #bcd7e068!important;border-radius:14px!important;
-  background:linear-gradient(150deg,#637d8ce6,#233844ee 80%)!important;
-  box-shadow:inset 0 1px 0 #fff5,0 3px 8px #243c4955!important;color:#f6fbfe!important;
+  border:1px solid #bcd7e068!important;border-radius:999px!important;
+  background:radial-gradient(ellipse at 22% 8%,#b3d4df62,transparent 62%),linear-gradient(150deg,#6c8b9be6,#233844ee 80%)!important;
+  box-shadow:inset 0 1px 1px #fff8,inset 0 -2px 4px #0003,0 4px 10px #243c4966!important;color:#f6fbfe!important;
   font:650 9px/1.16 var(--font,system-ui);touch-action:manipulation;
   animation:pc-fan-out .26s cubic-bezier(.16,1,.3,1) both;animation-delay:calc(var(--fan-index,0)*28ms)
  }

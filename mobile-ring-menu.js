@@ -1,7 +1,7 @@
 /* Floating rotary chart navigation. No runtime/trading logic. */
 (function(root){
 'use strict';
-const NS='http://www.w3.org/2000/svg',STEP=45,SELECT_ANGLE=-119,IDLE=5000;
+const NS='http://www.w3.org/2000/svg',STEP=45,SELECT_ANGLE=-61,IDLE=5000;
 const sectors=[
  ['time','Zaman','<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>'],
  ['tools','Gösterge','<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="#34404b"/><circle cx="16" cy="12" r="2" fill="#34404b"/><circle cx="10" cy="18" r="2" fill="#34404b"/>'],
@@ -15,11 +15,17 @@ const sectors=[
 const pt=(r,d)=>[140+r*Math.cos(d*Math.PI/180),140+r*Math.sin(d*Math.PI/180)];
 const delta=(a,b)=>((a-b+180)%360+360)%360-180;
 function wedge(start,end,outer=121,inner=48){
- const a=pt(outer,start),b=pt(outer,end),c=pt(inner,end),d=pt(inner,start);
- return 'M'+a.join(',')+' A'+outer+','+outer+' 0 0 1 '+b.join(',')+' L'+c.join(',')+' A'+inner+','+inner+' 0 0 0 '+d.join(',')+' Z';
+ const corner=6,od=corner/outer*180/Math.PI,id=corner/inner*180/Math.PI;
+ const a=pt(outer,start+od),b=pt(outer,end-od),
+  eo=pt(outer,end),er=pt(outer-corner,end),ei=pt(inner+corner,end),
+  ec=pt(inner,end),c=pt(inner,end-id),d=pt(inner,start+id),
+  sc=pt(inner,start),si=pt(inner+corner,start),sr=pt(outer-corner,start),so=pt(outer,start);
+ const q=(p1,p2)=>' Q'+p1.join(',')+' '+p2.join(',');
+ return 'M'+a.join(',')+' A'+outer+','+outer+' 0 0 1 '+b.join(',')+q(eo,er)+' L'+ei.join(',')+q(ec,c)
+  +' A'+inner+','+inner+' 0 0 0 '+d.join(',')+q(sc,si)+' L'+sr.join(',')+q(so,a)+' Z';
 }
-// Outside arc climbs left and above the bottom-right wheel; 4 actions plus a page link.
-function fanPositions(count,radius=143){return Array.from({length:count},(_,i)=>{const a=count===1?SELECT_ANGLE:-174+i*112/(count-1);return [radius*Math.cos(a*Math.PI/180),radius*Math.sin(a*Math.PI/180)];});}
+// Outside arc climbs above and right of the bottom-left wheel; 4 actions plus a page link.
+function fanPositions(count,radius=143){return Array.from({length:count},(_,i)=>{const a=count===1?SELECT_ANGLE:-118+i*112/(count-1);return [radius*Math.cos(a*Math.PI/180),radius*Math.sin(a*Math.PI/180)];});}
 function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)')}){
  if(!launch||!dialog)return null;
  const wheel=dialog.querySelector('.ring-wheel'),fan=dialog.querySelector('.ring-fan'),center=dialog.querySelector('.ring-center'),title=dialog.querySelector('.ring-title');

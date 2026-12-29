@@ -17,4 +17,6 @@ test('mobile preview is isolated and reuses original controls',()=>{
  assert.ok(!/placeOrder|mtdPlaceBtn|submitOrder/.test(fs.readFileSync('mobile-ring-menu.js','utf8')));
 });
 
-test('rotary angle wrap and outer fan fits 320px screen',()=>{const {delta,fanPositions}=globalThis.PusulaMobileRing;assert.equal(delta(-179,179),2);assert.equal(delta(179,-179),-2);assert.equal(delta(179,905),-6);for(let n=1;n<=5;n++){for(const [dx,dy] of fanPositions(n)){assert.ok(198+dx-29>=0&&198+dx+29<=308);assert.ok(184+dy-22>=0&&184+dy+22<=285);}}});
+test('rotary angle wrap and outer fan fits 320px screen',()=>{const {delta,fanPositions}=globalThis.PusulaMobileRing;assert.equal(delta(-179,179),2);assert.equal(delta(179,-179),-2);assert.equal(delta(179,905),-6);for(let n=1;n<=5;n++){for(const [dx,dy] of fanPositions(n)){assert.ok(110+dx-29>=0&&110+dx+29<=308);assert.ok(184+dy-22>=0&&184+dy+22<=285);}}});
+
+test('rounded sectors and floating left launcher',()=>{const c=fs.readFileSync('mobile-ring-menu.css','utf8');assert.match(c,/position:fixed;left:6px;bottom:calc/);assert.match(globalThis.PusulaMobileRing.wedge(-110,-70),/ Q/)});
