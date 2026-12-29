@@ -50,10 +50,15 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
  const bg=wheel.querySelector('svg');
  // Anchor to the real symbol bar height instead of assuming the browser's safe-area geometry.
  const symbolBar=document.getElementById('pcMobChartBar');
- const anchor=()=>{if(!media.matches||!symbolBar)return;const box=symbolBar.getBoundingClientRect();
+ const anchor=()=>{if(!media.matches||!symbolBar)return;
+   // Later mobile layout hydration can move generic buttons. Keep the actual
+   // launcher in its intended live containing block.
+   if(launch.parentElement!==symbolBar)symbolBar.append(launch);
+   const box=symbolBar.getBoundingClientRect();
    if(box.height>0)dialog.style.setProperty('--ring-bottom',Math.max(0,Math.ceil(innerHeight-box.top))+'px');};
  // The actual bar is the containing block: no dependence on root theme style mutations.
  symbolBar?.append(launch);document.body.append(dialog);
+ if(root.MutationObserver&&symbolBar)new MutationObserver(()=>{if(launch.parentElement!==symbolBar)anchor();}).observe(symbolBar,{childList:true});
  launch.style.setProperty('background','transparent','important');launch.style.setProperty('box-shadow','none','important');launch.style.setProperty('border','0','important');
  // Generic finish skins use high-specificity important rules. The center and
  // sectors use their explicit theme tokens instead of being repainted as buttons.
