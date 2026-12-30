@@ -930,18 +930,26 @@ window.PusulaAccountWorkspace = (() => {
     }catch(e){if(identity===current){spotNetworkError=true;spotError=e.message||'Bulut pilotuna ulaşılamadı.';if(action==='start')spotSaved=null}return false;}
     finally{spotBusy=false;renderSpot()}
   }
-  let alfaCloudState=null,alfaCloudArchives=[],alfaCloudBusy=false,alfaCloudError='',alfaCloudLoaded=false,alfaCloudLast=0;
+  let alfaCloudState=null,alfaCloudArchives=[],alfaCloudBusy=false,alfaCloudAction=null,alfaCloudWait=null,alfaCloudError='',alfaCloudLoaded=false,alfaCloudLast=0;
   function alfaCloudEnabled(){return !['localhost','127.0.0.1'].includes(location.hostname)||/(?:^|[?&])alfaCloudV1=preview(?:&|$)/.test(location.search||'');}
-  function resetAlfaCloud(){alfaCloudState=null;alfaCloudArchives=[];alfaCloudBusy=false;alfaCloudError='';alfaCloudLoaded=false;alfaCloudLast=0;}
-  function alfaCloudRead(){return identity&&alfaCloudEnabled()?{session:alfaCloudState,archives:alfaCloudArchives,busy:alfaCloudBusy,loaded:alfaCloudLoaded,error:alfaCloudError,checkedAt:alfaCloudLast}:null;}
+  function resetAlfaCloud(){alfaCloudState=null;alfaCloudArchives=[];alfaCloudBusy=false;alfaCloudAction=null;alfaCloudWait=null;alfaCloudError='';alfaCloudLoaded=false;alfaCloudLast=0;}
+  function alfaCloudRead(){return identity&&alfaCloudEnabled()?{session:alfaCloudState,archives:alfaCloudArchives,busy:alfaCloudBusy,action:alfaCloudAction,loaded:alfaCloudLoaded,error:alfaCloudError,checkedAt:alfaCloudLast}:null;}
   async function alfaCloudControl(action='status',config){
-    if(!identity||!alfaCloudEnabled()||alfaCloudBusy||!['start','status','stop','close','archive'].includes(action))return false;
-    const current=identity;alfaCloudBusy=true;alfaCloudError='';alfaCloudLast=Date.now();window.dispatchEvent(new Event('pusula-alfa-paper-state'));
+    if(!identity||!alfaCloudEnabled()||!['start','status','stop','close','archive'].includes(action))return false;
+    const current=identity;
+    // A periodic read cannot lock the editor or swallow an explicit command.
+    if(alfaCloudBusy){
+      if(action==='status'||alfaCloudAction!=='status'||!alfaCloudWait)return false;
+      await alfaCloudWait;
+      if(identity!==current||alfaCloudBusy)return false;
+    }
+    alfaCloudBusy=true;alfaCloudAction=action;let done;alfaCloudWait=new Promise(resolve=>{done=resolve;});
+    alfaCloudError='';alfaCloudLast=Date.now();window.dispatchEvent(new Event('pusula-alfa-paper-state'));
     try{const url=['localhost','127.0.0.1'].includes(location.hostname)?'/v1/alfa-paper':'https://pusula-spot-paper.coinozof.workers.dev/v1/alfa-paper';
       const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+current.token},credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(30000),body:JSON.stringify({action,handle:current.handle,market:'KRAKEN_SPOT_PAPER',...(action==='start'?{config}:{})})});
       const data=await res.json();if(identity!==current)return false;if(Object.hasOwn(data,'session')){alfaCloudState=data.session;alfaCloudArchives=Array.isArray(data.archives)?data.archives:[];alfaCloudLoaded=true;}if(!res.ok)throw Error(data.error||'Alfa Bulut Botu bağlantısı yok.');return true;
     }catch(e){if(identity===current)alfaCloudError=e.message||'Alfa bulut bağlantısı yok.';return false;}
-    finally{if(identity===current){alfaCloudBusy=false;window.dispatchEvent(new Event('pusula-alfa-paper-state'));}}
+    finally{if(identity===current){alfaCloudBusy=false;alfaCloudAction=null;alfaCloudWait=null;window.dispatchEvent(new Event('pusula-alfa-paper-state'));}done();}
   }
   let avwapCloudState=null,avwapCloudArchives=[],avwapCloudBusy=false,avwapCloudError='',avwapCloudLoaded=false,avwapCloudLast=0;
   function resetAvwapCloud(){avwapCloudState=null;avwapCloudArchives=[];avwapCloudBusy=false;avwapCloudError='';avwapCloudLoaded=false;avwapCloudLast=0;}

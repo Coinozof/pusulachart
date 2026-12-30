@@ -127,13 +127,26 @@ function mountAlfa({runtime,host,session,active,busy,testRunning,testResult,back
    if(use&&x?.session&&loadedCloudId!==x.session.startedAt){loadedCloudId=x.session.startedAt;draft=draftDefaults({...x.session.policy,_saved:false});}
    if(!use||!x?.session)loadedCloudId=null;return use?x:null;}
  const cloudPolicy=()=>P().normalize(draft);
- adapter.current=()=>{const x=cloudSnapshot(),local=oldCloudMethods.current();if(!x)return local;const r=x.session,locked=x.active||x.busy||testRunning(),needsSave=!locked&&!draft._saved;
-   return {...local,values:x.active?r?.policy??draft:draft,locked,canSave:!locked,needsSave,canStart:x.loaded&&!locked&&!!draft._saved&&r?.state!=='blocked',canStop:!!x.active&&!x.busy,canBacktest:!locked&&!!draft._saved,canResumeOld:!locked&&!!r&&policySignature(r.policy)!==policySignature(draft),description:x.description+(needsSave?' · Kaydet ile ayarları onaylayın.':''),testRunning:testRunning()};};
+ adapter.current=()=>{const x=cloudSnapshot(),local=oldCloudMethods.current();if(!x)return local;const r=x.session,locked=x.active||(x.busy&&x.action!=='status')||testRunning(),needsSave=!locked&&!draft._saved;
+   return {...local,values:x.active?r?.policy??draft:draft,locked,canSave:!locked,needsSave,canStart:x.loaded&&!locked&&!!draft._saved&&r?.state!=='blocked',canStop:!!x.active&&(!x.busy||x.action==='status'),canBacktest:!locked&&!!draft._saved,canResumeOld:!locked&&!!r&&policySignature(r.policy)!==policySignature(draft),description:x.description+(needsSave?' · Kaydet ile ayarları onaylayın.':!locked&&draft._saved?' · Ayarlar kaydedildi.':''),testRunning:testRunning()};};
  adapter.summaryContext=()=>{const x=cloudSnapshot();if(!x)return oldCloudMethods.summaryContext();return {active:x.active,symbols:x.session?.config?.symbols??null,rows:x.loaded?x.history:null};};
  adapter.history=()=>{const x=cloudSnapshot();const legacy=oldCloudMethods.history();if(!x)return legacy;const prior=x.archives.flatMap(a=>a.history||[]);return [...x.history,...prior,...legacy.map(r=>({...r,reason:'Eski Binance · '+(r.reason||'')}))];};
  adapter.set=(k,v)=>{if(!cloudSnapshot())return oldCloudMethods.set(k,v);if(adapter.current().locked)throw Error('Önce bulut botunu durdurun.');const next={...draft,[k]:v,_saved:false};if(k==='allocation'&&!v)next.amount=null;if(k==='allocation'&&v==='percent'&&Number(next.amount)>100)next.amount=null;P().normalize(next);draft=next;};
- adapter.save=()=>{if(!cloudSnapshot())return oldCloudMethods.save();if(adapter.current().locked)throw Error('Önce botu durdurun.');const p=validateDraft();if(!p.leverage||!p.allocation||!p.amount||p.available==null)throw Error('Kaldıraç, bakiye payı, miktar ve kullanılabilir bakiye seçin.');draft={...p,_saved:true};runtime.dataStorage.setItem(store,JSON.stringify(draft));};
- adapter.start=async()=>{const x=cloudSnapshot();if(!x)return oldCloudMethods.start();if(!draft._saved)throw Error('ÖNCE AYARLARI DÜZENLEYEREK KAYDETE BASINIZ');if(!x.loaded||x.active||x.busy)throw Error('Bulut oturumu hazır değil.');const p=cloudPolicy();if(x.session&&policySignature(x.session.policy)!==policySignature(p)){if(x.history.some(r=>r.status==='open')||x.session.pending?.length)throw Error('Açık/bekleyen Kraken işlemleri korunur. Önce marketten kapatın.');await cloudAction('archive');}await cloudAction('start',p);};
+ // Native iOS select controls can commit a value only on dismissal/blur.
+ // Capture the currently visible editor values before refresh; validate and
+ // persist the complete draft atomically rather than saving an outdated model.
+ adapter.captureSaveFields=()=>!!cloudSnapshot();
+ adapter.save=fields=>{if(!cloudSnapshot())return oldCloudMethods.save();if(adapter.current().locked)throw Error('Önce botu durdurun.');
+   const candidate={...draft,...fields,_saved:false};const p=P().normalize(candidate);
+   if(!p.scope||!p.frame||!p.strategy)throw Error('Liste/parite, zaman ve strateji seçiniz.');
+   if(p.cash===null||p.cash<100)throw Error('Alfa için en az 100 USDT kasa gerekli.');
+   if(p.leverage===null)throw Error('Kaldıraç seçiniz (1x veya 2x).');if(p.leverage>2)throw Error('Kraken sanal Alfa için kaldıraç en fazla 2x.');
+   if(!p.allocation)throw Error('Bakiye payını seçiniz.');if(p.amount===null)throw Error('Miktarı giriniz.');if(p.available===null||p.available<=0)throw Error('Kullanılabilir bakiyeyi giriniz.');
+   if(p.tp2Stop!==null||p.tp3Stop!==null)throw Error('Alfa TP2 ile kapanır; sonraki stop uygulanamaz.');
+   if(P().estimate(p,adapter.riskContext()).insufficient)throw Error('Miktar kullanılabilir bakiyeyi aşıyor.');
+   if(p.aiScore!==null)throw Error('Kraken Spot için Binance piyasa AI puanı doğrulanmadı; AI Puanı alanını Seçiniz bırakın.');
+   const saved={...p,_saved:true};runtime.dataStorage.setItem(store,JSON.stringify(saved));draft=saved;};
+ adapter.start=async()=>{const x=cloudSnapshot();if(!x)return oldCloudMethods.start();if(!draft._saved)throw Error('ÖNCE AYARLARI DÜZENLEYEREK KAYDETE BASINIZ');if(!x.loaded||x.active||(x.busy&&x.action!=='status'))throw Error('Bulut oturumu hazır değil.');const p=cloudPolicy();if(x.session&&policySignature(x.session.policy)!==policySignature(p)){if(x.history.some(r=>r.status==='open')||x.session.pending?.length)throw Error('Açık/bekleyen Kraken işlemleri korunur. Önce marketten kapatın.');await cloudAction('archive');}await cloudAction('start',p);};
  adapter.stop=async()=>{if(!cloudSnapshot())return oldCloudMethods.stop();await cloudAction('stop');draft={...draft,_saved:false};runtime.dataStorage.setItem(store,JSON.stringify(draft));};
  adapter.closeMarket=async()=>{if(!cloudSnapshot())return oldCloudMethods.closeMarket();await cloudAction('close');draft={...draft,_saved:false};runtime.dataStorage.setItem(store,JSON.stringify(draft));};
  adapter.resumeOld=()=>{const x=cloudSnapshot();if(x?.session){draft={...x.session.policy,_saved:false};return;}if(!x)return oldCloudMethods.resumeOld();throw Error('Önceki bulut ayarları yok.');};
