@@ -548,7 +548,7 @@ async function liqHistory(bars,{pine,code,pair,signal,rules,aux}){
  if(upper&&(upper<=chart||Math.round(upper*H)%step))throw Error('LIQ-CZF üst zaman grafik zamanından büyük ve veriyle uyumlu olmalı.');
  if(stopSettings(rules).avwapStop!=='off')throw Error('LIQ-CZF AVWAP içermiyor; AVWAP kâr stopunu Seçiniz yap.');
  const raw=bars.map(b=>[b.t,b.o,b.h,b.l,b.c,b.v,b.t+step-1,b.q,b.buyQ,b.buyV]);
- const cache=new Map(),rev=rules.indicator==='p_czf_liq_next'||!!rules.revPartialPct,info={id:rev?'p_czf_liq_next':'p_czf_liq',name:rev?'REV-CZF':'LIQ-CZF',code,compatV6:true,inputs:rev?{'REV · sonraki tek mum renk teyidi':false,'İzleme kırılımında ara kâr %':rules.revPartialPct||50}:matrix.liqInputs(rules.liqInputs),aux};
+ const cache=new Map(),rev=rules.indicator==='p_czf_liq_next'||!!rules.revPartialPct,info={id:rev?'p_czf_liq_next':'p_czf_liq',name:rev?'RBB':'LIQ-CZF',code,compatV6:true,inputs:rev?{'REV · sonraki tek mum renk teyidi':false,'İzleme kırılımında ara kâr %':rules.revPartialPct||50}:matrix.liqInputs(rules.liqInputs),aux};
  const chartMinutes=Math.round(chart*60),upperMinutes=Math.round(upper*60);
  signal?.throwIfAborted();
  const marks=await matrix.study(raw,info,chartMinutes,pine,pair,cache);

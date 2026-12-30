@@ -44,7 +44,7 @@ export async function run({key,market,frame,from,to,policy,read,signal,progress=
  if(test.length<2)throw Error('Seçilen tarih aralığında en az iki tamamlanmış gerçek mum bulunamadı.');
  const first=test[0].openTime,last=test.at(-1).openTime;
  const tf=frame==='1d'?'D':frame==='1w'?'W':'M';
- progress('REV-CZF gerçek mum sinyalleri hesaplanıyor.');
+ progress('RBB gerçek mum sinyalleri hesaplanıyor.');
  // Give UI a chance to show the progress before running the unchanged strategy.
  await new Promise(r=>setTimeout(r,0));signal?.throwIfAborted();
  const volumeFree=candles.some(b=>!b.volumeKnown)||!candles.some(b=>b.volume>0);

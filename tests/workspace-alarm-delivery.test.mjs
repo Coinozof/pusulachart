@@ -17,10 +17,10 @@ test('retired bots are absent from renderer and executable entry points; stable 
  assert.ok(!html.includes('function scanBootstrapPaper('));assert.ok(!html.includes('function runAvwapCzfCore('));assert.ok(!html.includes('function runFvg4sCore('));assert.ok(!html.includes('function runAvwap2xCore('));
  const ctx=vm.createContext({performance,setTimeout});vm.runInContext(html.match(/<script id="pineEngineSource">([\s\S]*?)<\/script>/)[1],ctx);
  for(const item of ctx.PINE_CATALOG.filter(i=>i.id.includes('czf'))){
-  if(item.id==='p_czf_makine_rbb_vwap'){assert.equal(item.name,'RBB-CZF · VWAP');assert.equal(item.shortName,'RBB-VWAP');}
-  else if(item.id==='p_czf_liq_next'){assert.equal(item.name,'RBB-CZF');assert.equal(item.shortName,'REV-CZF');assert.match(html,/if\(id==='p_czf_liq_next'\)return \{\.\.\.item,name:'RBB-CZF',shortName:'RBB-CZF'/);}
+  if(item.id==='p_czf_makine_rbb_vwap'){assert.equal(item.name,'RBB · VWAP');assert.equal(item.shortName,'RBB-VWAP');}
+  else if(item.id==='p_czf_liq_next'){assert.equal(item.name,'RBB');assert.equal(item.shortName,'RBB');assert.match(html,/if\(id==='p_czf_liq_next'\)return \{\.\.\.item,name:'RBB',shortName:'RBB'/);}
   else {assert.match(item.name,/^[A-Z]{3}-CZF$/);assert.equal(item.name,item.shortName);}
  }
- assert.equal(ctx.PINE_CATALOG.find(i=>i.id==='p_czf_liq_next').name,'RBB-CZF');
- assert.equal(ctx.PINE_CATALOG.filter(i=>i.name==='RBB-CZF').length,1);
+ assert.equal(ctx.PINE_CATALOG.find(i=>i.id==='p_czf_liq_next').name,'RBB');
+ assert.equal(ctx.PINE_CATALOG.filter(i=>i.name==='RBB').length,1);
 });
