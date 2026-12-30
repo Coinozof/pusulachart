@@ -930,7 +930,7 @@ window.PusulaAccountWorkspace = (() => {
     finally{spotBusy=false;renderSpot()}
   }
   let alfaCloudState=null,alfaCloudArchives=[],alfaCloudBusy=false,alfaCloudError='',alfaCloudLoaded=false,alfaCloudLast=0;
-  function alfaCloudEnabled(){return !['localhost','127.0.0.1'].includes(location.hostname)||new URLSearchParams(location.search).get('alfaCloudV1')==='preview';}
+  function alfaCloudEnabled(){return !['localhost','127.0.0.1'].includes(location.hostname)||/(?:^|[?&])alfaCloudV1=preview(?:&|$)/.test(location.search||'');}
   function resetAlfaCloud(){alfaCloudState=null;alfaCloudArchives=[];alfaCloudBusy=false;alfaCloudError='';alfaCloudLoaded=false;alfaCloudLast=0;}
   function alfaCloudRead(){return identity&&alfaCloudEnabled()?{session:alfaCloudState,archives:alfaCloudArchives,busy:alfaCloudBusy,loaded:alfaCloudLoaded,error:alfaCloudError,checkedAt:alfaCloudLast}:null;}
   async function alfaCloudControl(action='status',config){

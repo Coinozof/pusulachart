@@ -32,8 +32,16 @@ export async function candles(pair,interval,boundary,prior=[],fetcher=fetch){
  if(rows.length<24||rows.at(-1)[0]+unit!==end||rows.some((r,i)=>!Number.isSafeInteger(r[0])||r[0]%unit||![r[1],r[2],r[3],r[4],r[5]].every(Number.isFinite)||!positive(r[3])||r[3]>Math.min(r[1],r[4])||r[2]<Math.max(r[1],r[4])||r[5]<0||r[6]!==r[0]+unit-1||i&&r[0]!==rows[i-1][0]+unit))throw Error('Kraken mum zinciri eksik; geçmişe işlem yok.');
  return rows;
 }
-export async function quote(symbol,pair,fetcher=fetch,clock=Date.now){const begin=clock(),[t,r]=await Promise.all([get('Ticker',{pair},fetcher),get('Trades',{pair,count:'1'},fetcher)]),now=clock(),ticker=only(t,pair),trades=only(r,pair),bid=Number(ticker.b?.[0]),ask=Number(ticker.a?.[0]),exchangeAt=Math.floor(+trades[0]?.[2]*1000);
- const q={symbol,source:MARKET,bid,ask,exchangeAt,receivedAt:now};if(now-begin>8000||!P.quote(q,now,MARKET))throw Error(symbol+' güncel Kraken alış/satış kotasyonu yok.');return q;}
+export async function quote(symbol,pair,fetcher=fetch,clock=Date.now){
+ const begin=clock(),book=only(await get('Depth',{pair,count:'1'},fetcher),pair),now=clock();
+ const bid=Number(book.bids?.[0]?.[0]),ask=Number(book.asks?.[0]?.[0]);
+ const bidAt=Number(book.bids?.[0]?.[2])*1000,askAt=Number(book.asks?.[0]?.[2])*1000;
+ // Exchange-provided timestamps for both executable book sides, not inferred
+ // from a possibly old last trade or invented from client receive time.
+ const q={symbol,source:MARKET,bid,ask,exchangeAt:Math.min(bidAt,askAt),receivedAt:now};
+ if(now-begin>8000||!Number.isSafeInteger(bidAt)||!Number.isSafeInteger(askAt)||Math.max(bidAt,askAt)>now||!P.quote(q,now,MARKET))throw Error(symbol+' güncel Kraken alış/satış kotasyonu yok.');
+ return q;
+}
 export function create(input,pairs,now){
  const config=validate(input);return {version:VERSION,mode:'PAPER_ONLY',strategy:BOT,market:MARKET,state:'running',startedAt:now,lastCheckedAt:now,runId:crypto.randomUUID(),config,pairs,ledger:P.create('alfa-cloud-'+crypto.randomUUID(),now,config.wallet,MARKET),lastBoundary:null,polls:0,warm:{},scan:null,error:null};
 }
@@ -65,10 +73,8 @@ export function summary(r){
  const {ledger,scan,lastStructures,...safe}=r,history=[...ledger.ledger,...Object.values(ledger.positions)].map(p=>({id:p.id,symbol:p.sym,sym:p.sym,tf:p.tf,frame:p.tf,side:p.direction,status:p.status==='OPEN'?'open':'closed',entry:p.entry,entryAt:p.entryTs,exit:p.exitPrice,exitAt:p.exitTs,t:p.exitTs??null,qty:p.qty,remainingQty:p.remQty,value:p.entry*p.qty,pnl:p.realizedPnl+p.unrealPnl,mark:p.mark,quote:'USDT',riskCash:p.riskCash,fees:p.fees,funding:0,stop:p.sl,target:p.tp2,fills:p.fills,reason:p.closeReason,note:'ALFA BOT · Kraken Spot Bulut (sanal)',market:MARKET,source:'ai_sim',botTag:'ALFA BOT',testExchange:'kraken',cloudPaper:true}));
  return {...safe,history,policy:r.config.wallet.cardPolicy,cash:ledger.cash,equity:P.equity(ledger),fees:ledger.fees,drawdown:ledger.maxDdPct,events:ledger.events.slice(-30),pending:Object.values(ledger.pendingLimits||{}).map(p=>({symbol:p.symbol,tf:p.tf,limit:p.limit,side:p.side,expiry:p.expiry})),lastClosedAt:r.lastBoundary,unrealized:P.equity(ledger)-ledger.cash};
 }
-// Read a batch of exchange timestamps, then one fresh Ticker response for the
-// requested markets. No fabricated quote timestamp or stale per-pair fallback.
+// Fresh per-market order book, bounded concurrency. Old or missing quotes
+// do not become executable fills; other markets remain independently usable.
 export async function quotesFor(symbols,pairs,fetcher=fetch,clock=Date.now){
- const seen={},queue=[...new Set(symbols)];await Promise.all(Array.from({length:Math.min(5,queue.length)},async()=>{while(queue.length){const s=queue.shift();try{const r=only(await get('Trades',{pair:pairs[s],count:'1'},fetcher),pairs[s]);const t=Math.floor(+r[0]?.[2]*1000);if(Number.isSafeInteger(t))seen[s]=t;}catch(_){}}}));const wanted=Object.keys(seen);if(!wanted.length)return {};
- const result=await get('Ticker',{pair:wanted.map(s=>pairs[s]).join(',')},fetcher),now=clock(),out={};
- for(const s of wanted){let q=result[pairs[s]];if(!q)continue;const bid=Number(q.b?.[0]),ask=Number(q.a?.[0]),v={symbol:s,source:MARKET,bid,ask,exchangeAt:seen[s],receivedAt:now};if(P.quote(v,now,MARKET))out[s]=v;}return out;
+ const out={},queue=[...new Set(symbols)];await Promise.all(Array.from({length:Math.min(5,queue.length)},async()=>{while(queue.length){const s=queue.shift();try{out[s]=await quote(s,pairs[s],fetcher,clock);}catch(e){if([429,418,403,451].includes(e.status))throw e;}}}));return out;
 }
