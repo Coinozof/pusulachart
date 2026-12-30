@@ -44,8 +44,11 @@ def run(browser,width):
  if width<768:
   page.locator('#pcMobToolsMidBtn').click();page.locator('[data-mtool5="ind"]').click()
  else:page.locator('#openIndModalBtn').click()
- page.locator('#libQ').fill('REV-CZF')
- entry=page.locator('#libMain [data-id="p_czf_liq_next"] .lib-nm');expect(entry).to_have_count(1);entry.click();page.locator('#libClose').click()
+ entry=page.locator('#libMain [data-id="p_czf_liq_next"] .lib-nm')
+ for label in ('RBB','RBB-CZF','REV-CZF'):
+  page.locator('#libQ').fill(label)
+  expect(entry).to_have_count(1);expect(entry).to_have_text('RBB')
+ entry.click();page.locator('#libClose').click()
  src=page.evaluate("()=>{alarmCreateFixture.setup();return 'pine_sig:'+alarmCreateFixture.uid()+':either'}")
  page.evaluate('(src)=>alarmCreateFixture.open(src)',src)
  expect(page.locator('#tvaSrcSel')).to_have_value(src)
@@ -62,7 +65,7 @@ def run(browser,width):
  expect(page.locator('#alarmSavedFeedback')).to_contain_text('Telefon bildirimi henüz bağlı değil')
  assert len(remote)==1 and remote[0]['study']['id']=='rev-czf' and remote[0]['study']['input']['direction']=='either'
  assert 'phone' in remote[0]['channels'] and calls.count('shared-save')==1
- print(f'PASS REV-CZF {width}px: missing profile feedback, hidden irrelevant scope, profile server save and honest unlinked phone status',flush=True)
+ print(f'PASS RBB {width}px: missing profile feedback, hidden irrelevant scope, profile server save and honest unlinked phone status',flush=True)
  page.close()
 if __name__=='__main__':
  with sync_playwright() as p:

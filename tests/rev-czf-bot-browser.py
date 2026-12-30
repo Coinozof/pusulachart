@@ -31,6 +31,7 @@ with sync_playwright() as p:
   assert page.evaluate("JSON.parse(localStorage.getItem('pusula_chart_other_bots_v1')).rev.alarmPrefs.enabled")
   page.evaluate("window.__pcResearchAlarmEvents('rev',[{id:'rev-alarm-fixture',kind:'entry',time:Date.now(),side:1,sym:'BTCUSDT.P',price:100,tf:'1G',bot:'REV-CZF'},{id:'old-rev-fixture',kind:'entry',time:Date.now()-7200000,side:1,sym:'BTCUSDT.P',price:100,tf:'1G',bot:'REV-CZF'}]);window.__pcResearchAlarmEvents('rev',[{id:'rev-alarm-fixture',kind:'entry',time:Date.now(),side:1,sym:'BTCUSDT.P',price:100,tf:'1G',bot:'REV-CZF'}])")
   assert page.evaluate("window.revAlertEvents.map(x=>x.id)")==['rev-alarm-fixture']
+  assert page.evaluate("window.revAlertEvents[0].bot")=='RBB'
   page.evaluate("document.querySelector('#revChartAlarm').click()")
   chartprefs=page.locator('#chartBotCard-rev [data-research-alarm=rev]')
   expect(chartprefs.locator('[data-alarm-option=enabled]')).to_be_checked()
@@ -149,6 +150,6 @@ with sync_playwright() as p:
   card.get_by_role('button',name='ALARM',exact=True).click()
   expect(card.locator('[data-research-alarm=rev] [data-alarm-option=enabled]')).to_be_checked()
   assert not errors,errors
-  print(w,'REV-CZF card, backtest, XLSX, independent lease, save/stop + market confirmation PASS',flush=True)
+  print(w,'RBB card, backtest, XLSX, independent lease, save/stop + market confirmation PASS',flush=True)
   page.close()
  browser.close()

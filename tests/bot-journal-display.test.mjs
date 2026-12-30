@@ -6,3 +6,26 @@ test('local new or changed own rows pending without overwriting remote update',(
 test('local terminal close can be shown while waiting to publish; remote close remains terminal',()=>{const a=row('a'),c={...a,t:2000,status:'closed',pnl:5};assert.deepEqual(J.merge([a],[a],[c]),[c]);assert.deepEqual(J.merge([{...c,pnl:6}],[a],[c]),[{...c,pnl:6}]);});
 test('only same local account owner mobile rows can be published',()=>{const a={...row('a'),source:'ai_sim_mobile',mobileOwner:'native'};assert.equal(J.ownedMobile(a,'research','native'),true);assert.equal(J.ownedMobile(a,'research','other'),false);assert.equal(J.ownedMobile({...a,researchPaper:true,mobileOwner:'research'},'research','native'),true);assert.equal(J.ownedMobile({...a,botTag:'ICT BOT',researchPaper:false},'research','native'),false);});
 test('unknown cloud remains unknown if no local rows; backtests excluded',()=>{assert.equal(J.merge(null,[],[]),null);assert.deepEqual(J.merge([],[],[row('fake',{note:'[Backtest]'})]),[]);});
+test('RBB aliases are display-only; distinguish VWAP and leave user notes alone',()=>{
+ for(const old of ['REV-CZF','RBB-CZF','RBB']){
+  assert.equal(J.isRbb(old),true);
+  assert.equal(J.rbbLabel(old+' Bot'),'RBB Bot');
+  assert.equal(J.rbbNote('Sanal ileri işlem · '+old),'Sanal ileri işlem · RBB');
+  assert.equal(J.rbbNote('Özel not: '+old),'Özel not: '+old);
+ }
+ for(const other of ['RBB · VWAP','RBB-CZF · VWAP','DÖN-CZF','AVWAP-3XG'])assert.equal(J.isRbb(other),false);
+});
+test('RBB: display each Kraken ID once, including partial PnL, without mutating the source',()=>{
+ const open={id:'rev:1',botTag:'REV-CZF',status:'open',side:'LONG',entryAt:50,t:50,entry:99,pnl:3,qty:0.5,initialQty:2};
+ const closed={...open,id:'rev:2',side:'SHORT',status:'closed',exitAt:80,t:80,exit:95,pnl:8,qty:0};
+ const session={market:'KRAKEN_SPOT_PAPER',symbol:'BTCUSDT',frame:'30m',lastQuote:{price:108},unrealized:4,history:[open,closed,{...open,id:'rev:2'}]};
+ const input=structuredClone(session);
+ const rows=J.rbbSpotRows({loaded:true,session});
+ assert.equal(rows.length,2);
+ assert.deepEqual(rows.map(r=>[r.botTag,r.sym,r.tf,r.qty,r.pnl,r.t,r.mark]),[
+  ['RBB','BTCUSDT','30d',.5,7,null,108],['RBB','BTCUSDT','30d',2,8,80,95]
+ ]);
+ assert.ok(rows.every(r=>r.cloudPaper&&r.source==='ai_sim'&&r.testExchange==='kraken'&&r._jIdx===undefined));
+ assert.deepEqual(session,input);
+ for(const s of [null,{loaded:false,session},{loaded:true,session:{...session,market:'HISTORICAL_OHLC'}}])assert.deepEqual(J.rbbSpotRows(s),[]);
+});

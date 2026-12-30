@@ -32506,7 +32506,7 @@ function getUnifiedAlarmItems() {
     const grp = getAlarmGroupKey(a);
     const meta = ALARM_GROUP_META[grp] || ALARM_GROUP_META.price;
     const cond = summarizeAlarmCond(a);
-    const label=priceAlarmLabel(a);
+    const label=grp==='indicator'||grp==='bot'?PusulaBotJournalDisplay.rbbLabel(priceAlarmLabel(a)):priceAlarmLabel(a);
     const detail = (label && label !== a.sym && !cond.includes(label)) ? `${label} · ${cond}` : cond;
     items.push({
       id: a.id, origin: 'chart', group: grp, groupLabel: meta.label, groupCls: meta.cls,
@@ -32529,7 +32529,7 @@ function getUnifiedAlarmItems() {
     if (r.name) condParts.push(r.name);
     if (r.indLabel || r.ind) condParts.push(r.indLabel || r.ind);
     if (r.spIndShort) condParts.push(`${r.spIndShort} ${r.spOp || ''}`);
-    const detail = condParts.filter(Boolean).join(' · ') || r.desc || 'Tarama Alarmı';
+    const detail = PusulaBotJournalDisplay.rbbLabel(condParts.filter(Boolean).join(' · ') || r.desc || 'Tarama Alarmı');
     items.push({
       id: r.id, origin: 'radar', group: grp, groupLabel: meta.label, groupCls: meta.cls,
       sym: pairScope, tf: r.bot ? (window.pcRadarAlarmBridge.timeLabel?.(r)||r.tf||'') : r.tf||'4S', status: st,
@@ -32544,7 +32544,7 @@ function getUnifiedAlarmItems() {
 function renderAlarms() {
   updateAlBadge();
   const allItems = getUnifiedAlarmItems();
-  const q = normTr(($('#alSearchIn') && $('#alSearchIn').value) || '').trim();
+  const q = normTr(PusulaBotJournalDisplay.rbbLabel(($('#alSearchIn') && $('#alSearchIn').value) || '')).trim();
   const grpFilt = ($('#alGroupSel') && $('#alGroupSel').value) || 'all';
   const stFilt = ($('#alStatusSel') && $('#alStatusSel').value) || 'all';
   const sortBy = ($('#alSortSel') && $('#alSortSel').value) || 'new';
@@ -32719,16 +32719,18 @@ function renderAlarmHistory() {
     const delivery = alarmDeliveryText(row);
     const grp = (row.group && ALARM_GROUP_META[row.group]) ? row.group : 'price';
     const meta = ALARM_GROUP_META[grp];
+    // Price and drawing labels are user content, not legacy bot names.
+    const show=text=>['bot','indicator','radar'].includes(grp)?globalThis.PusulaBotJournalDisplay?.rbbLabel?.(text)??text:text;
     const decimals=Number.isFinite(row.level)?resolveSym(row.sym)?.d:undefined;
     const levelInfo=Number.isFinite(row.level) && Number.isFinite(row.price)
       ? `Seviye ${fmt(row.level,decimals)} · Olay fiyatı ${fmt(row.price,decimals)}` : '';
     const lineMsg = levelInfo ? [levelInfo,row.msg].filter(Boolean).join(' · ') : row.msg || row.title || price || 'Alarm tetiklendi';
     const tip = [fullTs, meta.label, `${row.sym} ${row.tf||''}`.trim(), levelInfo, row.title, row.msg, delivery].filter(Boolean).join(' · ');
-    return `<button type="button" class="tva-log-row" data-logsym="${esc(row.sym)}" data-logtf="${esc(row.tf||'')}" title="${esc(PusulaBotJournalDisplay.rbbLabel(tip))}">
+    return `<button type="button" class="tva-log-row" data-logsym="${esc(row.sym)}" data-logtf="${esc(row.tf||'')}" title="${esc(show(tip))}">
       <span class="tva-log-time">${esc(timestamp)}</span>
       <span class="tva-grp-badge ${meta.cls}">${meta.label}</span>
       <span class="tva-log-sym">${esc(row.sym)}${row.tf ? ' ' + esc(row.tf) : ''}</span>
-      <span class="tva-log-msg">${esc(PusulaBotJournalDisplay.rbbLabel(lineMsg))}</span>
+      <span class="tva-log-msg">${esc(show(lineMsg))}</span>
     </button>`;
   }).join('') || '<p class="note" style="padding:12px;text-align:center">Henüz tetiklenen alarm yok.</p>';
 }
@@ -46692,7 +46694,7 @@ function renderJournalRows(trades, filterOpts=null) {
     const mark=isAiSim ? (liveAiMark ?? trade.mark ?? trade.entry) : paper ? paperTradeMark(trade) : onChart ? (bars.at(-1)?.c ?? trade.mark) : trade.mark;
     const dirDiff=trade.side==='SHORT' ? (trade.entry - mark) : (mark - trade.entry);
     const pnl=trade.researchPaper||trade.cloudPaper ? trade.pnl : trade.status==='closed' ? trade.pnl : trade.status==='open' ? (isAiSim ? ((trade.realizedPartialPnl || 0) + dirDiff * (trade.qty || ((trade.value || 100) / (trade.entry || 1)))) : paper ? paperOpenPnl(trade,mark) : journalPnl(trade,mark)) : null;
-    const scanShort=isAiSim ? journalBotTag(trade.botTag) : paper ? (paperTypeNames[trade.kind] || 'Deneme') : trade.source==='indicator' ? (trade.title || 'Göst').slice(0,10) : trade.source==='projection' ? 'L/S' : 'Elle';
+    const scanShort=isAiSim ? journalBotTag(trade.botTag??trade.bot) : paper ? (paperTypeNames[trade.kind] || 'Deneme') : trade.source==='indicator' ? PusulaBotJournalDisplay.rbbLabel(trade.title || 'Göst').slice(0,10) : trade.source==='projection' ? 'L/S' : 'Elle';
     const status=journalStatusLabel(trade);
     const statusTip=PusulaBotJournalDisplay.rbbLabel(trade.reasonDetail || (trade.reason && !journalLabels[trade.reason] ? trade.reason : status));
     const note=PusulaBotJournalDisplay.rbbNote(trade.note);
@@ -46700,7 +46702,7 @@ function renderJournalRows(trades, filterOpts=null) {
     const qtyTxt=Number.isFinite(trade.qty) ? fmt(trade.qty, trade.qty >= 1 ? 2 : 6) : '—';
     const liveDispPrice=trade.status==='closed' ? (trade.exit ?? mark) : (mark ?? trade.entry);
     const pnlPctTxt=(isAiSim && pnl!=null && trade.value>0) ? ` <small style="opacity:.8">(${pnl>=0?'+':''}${((pnl/trade.value)*100).toFixed(2)}%)</small>` : '';
-    const buyTag=(isAiSim && Number(trade.buyCount || 1) >= 1) ? ` <span class="sc-badge ${trade.buyCount>=3?'ai-aplus':'ai-rank'}" title="Kademeli alım sayısı (maks. 3)">${trade.buyCount||1}/3</span>` : '';
+    const buyTag=(isAiSim && scanShort!=='RBB' && Number(trade.buyCount || 1) >= 1) ? ` <span class="sc-badge ${trade.buyCount>=3?'ai-aplus':'ai-rank'}" title="Kademeli alım sayısı (maks. 3)">${trade.buyCount||1}/3</span>` : '';
     const tp1Tag=(isAiSim && trade.tp1Taken) ? ` <span class="sc-badge al" title="Parçalı kâr (TP1) alındı, stop maliyete çekildi">TP1✓</span>` : '';
     let rowCls='';
     if (trade.status==='open') seenOpen=true;
@@ -46709,7 +46711,7 @@ function renderJournalRows(trades, filterOpts=null) {
     const tfCellHtml = trade.tf
       ? `<span class="sc-badge j-tf-badge" style="font-family:var(--mono);font-weight:700" title="İşlemin açıldığı zaman dilimi: ${esc(tfLabel)}">${esc(tfLabel)}</span>`
       : '—';
-    return `<tr${rowCls}><td><span class="sc-badge ${isAiSim?'ai-al':'neu'}" title="İşlemi açan bot / tarama">${esc(scanShort)}${isAiSim && (trade.cloudPaper||journalBotTag(trade.botTag)==='AVWAP-3XG') ? ' · '+esc(botTestDeviceName(trade)) : ''}</span></td>
+    return `<tr${rowCls}><td><span class="sc-badge ${isAiSim?'ai-al':'neu'}" title="İşlemi açan bot / tarama">${esc(scanShort)}${isAiSim && (trade.cloudPaper||journalBotTag(trade.botTag??trade.bot)==='AVWAP-3XG') ? ' · '+esc(botTestDeviceName(trade)) : ''}</span></td>
       <td><button type="button" class="j-sym-link" data-jsym="${esc(trade.sym)}" data-jtf="${esc(trade.tf || '')}" title="Üstteki grafikte aç">${esc(trade.sym)}</button>${buyTag}${tp1Tag}</td>
       <td>${tfCellHtml}</td>
       <td class="${trade.side==='LONG'?'up':'down'}">${esc(trade.side)}</td>
@@ -46865,15 +46867,18 @@ window.addEventListener('pusula-cloud-test-journal',()=>{
   if (!journalPanelOpen()) return;
   if (journalView==='backtest' || sharedJournalDashboard()) renderJournal();
 });
-function cloudJournalRows(){
+function cloudJournalRows(deviceRows){
   const clouds=[accountWorkspace.alfaCloudRead?.(),accountWorkspace.avwapCloudRead?.()].filter(x=>x?.loaded),seen=new Set();
   const rows=clouds.flatMap(cloud=>[...(cloud.session?.history||[]),...(cloud.archives||[]).flatMap(a=>a.history||[])]);
   rows.push(...PusulaBotJournalDisplay.rbbSpotRows(accountWorkspace.readSpotState?.()));
-  return rows.filter(r=>{
-    const key=journalBotTag(r.botTag)+':'+r.id;
+  const identity=r=>journalBotTag(r.botTag??r.bot)+':'+r.id;
+  const live=rows.filter(r=>{
+    const key=identity(r);
     if(!r.cloudPaper||r.testExchange!=='kraken'||!r.id||seen.has(key))return false;
     seen.add(key);return true;
   }).map(r=>({...r,_jIdx:undefined}));
+  // A previously mirrored Kraken row cannot duplicate the current server row.
+  return live.concat(deviceRows.filter(r=>!r.cloudPaper||!seen.has(identity(r))));
 }
 window.addEventListener('pusula-alfa-paper-state',()=>{if(journalPanelOpen()&&journalView==='backtest'&&!accountWorkspace.alfaCloudRead()?.busy)renderJournal();});
 window.addEventListener('pusula-spot-paper-state',()=>{if(journalPanelOpen()&&journalView==='backtest'&&!accountWorkspace.readSpotState()?.busy)renderJournal();});
@@ -46917,12 +46922,12 @@ function renderJournal() {
   if (aiSimView) {
     if (typeof window.pcUpdateAiSimTrades === 'function') window.pcUpdateAiSimTrades();
     const spot=accountWorkspace.readSpotState?.();
-    if(spot&&!spot.busy&&!document.hidden&&journalPanelOpen()&&Date.now()-(spot.checkedAt||0)>=15000)void accountWorkspace.spotControl('status');
-    const aiRows=[...cloudJournalRows(),...(cloudAiView
+    if(spot&&!spot.busy&&!spot.error&&!document.hidden&&journalPanelOpen()&&Date.now()-(spot.checkedAt||0)>=15000)void accountWorkspace.spotControl('status');
+    const aiRows=cloudJournalRows(cloudAiView
       ? (cloudTestRows || state.journal.filter(isBotTestRow))
         .map(row=>({...row,_jIdx:undefined}))
-      : state.journal.flatMap((row,_jIdx)=>isBotTestRow(row)?[{...row,_jIdx}]:[]))];
-    const scanOf=(r)=>journalBotTag(r.botTag);
+      : state.journal.flatMap((row,_jIdx)=>isBotTestRow(row)?[{...row,_jIdx:row.cloudPaper?undefined:_jIdx}]:[]));
+    const scanOf=(r)=>journalBotTag(r.botTag??r.bot);
     const symOf=(r)=>String(r.sym || '');
     const sideOf=(r)=>String(r.side || '');
     const statusOf=(r)=>journalStatusLabel(r);
@@ -47281,7 +47286,9 @@ function exportJournalExcel() {
     const isP=tr.source==='paper';
     const mark=isP ? paperTradeMark(tr) : onChart ? (bars.at(-1)?.c ?? tr.mark) : tr.mark;
     const pnl=tr.cloudPaper?tr.pnl:tr.status==='closed' ? tr.pnl : tr.status==='open' ? (isP?paperOpenPnl(tr,mark):journalPnl(tr,mark)) : null;
-    const srcLabel=isBotTestRow(tr)&&journalBotTag(tr.botTag)==='RBB'?'Test Et · RBB · '+botTestDeviceName(tr):tr.cloudPaper?'Test Et · Bulut Botu · Kraken Spot':isBotTestRow(tr) ? (journalBotTag(tr.botTag)==='AVWAP-3XG' ? 'Test Et · AVWAP-3XG · '+botTestDeviceName(tr) : 'Test Et · Yapay Zeka ($100 Sim)') : isP ? 'Deneme · '+(paperTypeNames[tr.kind]||'') : tr.source==='indicator' ? (tr.title||'Gösterge') : tr.source==='projection' ? 'Long/Short' : 'Elle kayıt';
+    const srcLabel=isBotTestRow(tr)&&journalBotTag(tr.botTag??tr.bot)==='RBB'
+      ? 'Test Et · RBB · '+botTestDeviceName(tr)
+      : tr.cloudPaper?'Test Et · Bulut Botu · Kraken Spot':isBotTestRow(tr) ? (journalBotTag(tr.botTag)==='AVWAP-3XG' ? 'Test Et · AVWAP-3XG · '+botTestDeviceName(tr) : 'Test Et · Yapay Zeka ($100 Sim)') : isP ? 'Deneme · '+(paperTypeNames[tr.kind]||'') : tr.source==='indicator' ? PusulaBotJournalDisplay.rbbLabel(tr.title||'Gösterge') : tr.source==='projection' ? 'Long/Short' : 'Elle kayıt';
     const stLabel=journalStatusLabel(tr);
     return [
       tr.sym||'', srcLabel, tr.tf||'', tr.side||'', stLabel, ts(tr.t),

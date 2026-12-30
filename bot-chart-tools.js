@@ -261,7 +261,9 @@ window.__pcAlfaV2Watch=rows=>{scanSeen.set('alfa-v2',Date.now());researchWatch.s
 window.__pcResearchWatch=(key,watch)=>{scanSeen.set(key==='czf-multi'?'czf':key,Date.now());const data={plans:watch?.plans||[],observations:watch?.observations||[]};
  if(watch?.runId!=null&&['czf','czf-multi','avwap'].includes(key)){if(!nativeStreams.has(key))nativeStreams.set(key,new Map());const m=nativeStreams.get(key),id=String(watch.runId);m.delete(id);m.set(id,data);if(m.size>100)m.delete(m.keys().next().value);}
  else researchWatch.set(key,data);refresh(key);};
-const alerted=new Set();window.__pcResearchAlarmEvents=(key,events)=>{window.PusulaBotEventText?.record(key,events);const cfg=prefs[key]?.alarmPrefs;if(!cfg?.enabled)return;for(const x of events){if(!cfg[x.kind]||x.time<(cfg.armedAt||0)||Date.now()-x.time>3600000||alerted.has(x.id))continue;alerted.add(x.id);if(alerted.size>2500)alerted.delete(alerted.values().next().value);try{window.__pcRelayResearchBotEvent?.(x,cfg);}catch{}}};
+const alerted=new Set();window.__pcResearchAlarmEvents=(key,events)=>{
+ if(key==='rev')events=events.map(e=>({...e,bot:'RBB'}));
+ window.PusulaBotEventText?.record(key,events);const cfg=prefs[key]?.alarmPrefs;if(!cfg?.enabled)return;for(const x of events){if(!cfg[x.kind]||x.time<(cfg.armedAt||0)||Date.now()-x.time>3600000||alerted.has(x.id))continue;alerted.add(x.id);if(alerted.size>2500)alerted.delete(alerted.values().next().value);try{window.__pcRelayResearchBotEvent?.(x,cfg);}catch{}}};
 window.__pcResearchBotResult=(key,result,backtest)=>{if(!researchKeys.has(key))return;
  const list=result?[...(result.ledger||[]),...(result.openPositions||[])].map(r=>trade(r,key,!!backtest)):[];researchResults.set(key,list);if(!backtest){scanSeen.set(key,Date.now());researchPending.set(key,result?.pendingOrders||[]);filled.set(key,new Set([...(result?.ledger||[]),...(result?.openPositions||[])].map(p=>p.id).filter(Boolean)));}refresh(key);
  if(!backtest&&result){const seen=seenForward.get(key),now=new Set(list.filter(p=>p.side&&Number.isFinite(p.t)).map(p=>p.sym+'|'+p.side+'|'+p.t));if(seen&&prefs[key]?.alarm&&!prefs[key]?.alarmPrefs){for(const p of list){const id=p.sym+'|'+p.side+'|'+p.t;if(!now.has(id)||seen.has(id)||Date.now()-p.t>3600000)continue;seen.add(id);try{const title=research.find(x=>x[0]===key)[1];const msg=title+' · '+p.sym+' '+(p.side===1?'LONG':'SHORT')+' (sanal)';const fresh=window.pcLogAlarmCenterEvent?.({sym:p.sym,tf:p.tf,price:p.entry??p.price,t:p.t,title,msg,group:'bot',eventId:'research-legacy:'+key+':'+id,notice:{at:Date.now(),sound:true,pop:false}});if(fresh!==false){window.__pcIctHost?.()?.toast?.(msg);window.__pcIctHost?.()?.soundBot?.();}}catch{}}}seenForward.set(key,now);}else if(!result)seenForward.delete(key);redraw();
@@ -312,7 +314,7 @@ function revRecorded(e){
  const span=Number(e.curTf?.ms),sym=norm(e.curSym?.s||'');
  if(!span||!sym||e.curSym?.src!=='bnf')return [];
  const local=(window.__pcRevChartActualRows?.()||[]).map(r=>trade(r,'rev',false));
- if(Date.now()-revCloudMemo.at>=1000){revCloudMemo={at:Date.now(),rows:(window.__pcRadarSummaryRows?.()||[]).filter(r=>window.PusulaBotJournalDisplay.isRbb(r.botTag)&&r.testExchange==='bnf'&&['open','closed'].includes(r.status)).map(r=>trade(r,'rev',false))};}
+ if(Date.now()-revCloudMemo.at>=1000){revCloudMemo={at:Date.now(),rows:(window.__pcRadarSummaryRows?.()||[]).filter(r=>window.PusulaBotJournalDisplay.isRbb(r.botTag??r.bot)&&r.testExchange==='bnf'&&['open','closed'].includes(r.status)).map(r=>trade(r,'rev',false))};}
  const cloud=revCloudMemo.rows;
  const rows=[...local,...(researchResults.get('rev')||[]),...cloud,...(results.get('rev')||[])];
  const seen=new Set();return rows.filter(p=>{if(p.sym!==sym||!sameFrame(p,span)||!p.side||!Number.isFinite(p.t))return false;

@@ -107,11 +107,11 @@ function mount(){
   return null;
  };
  const signature=p=>JSON.stringify(P().normalize(p)),persist=()=>runtime.save({state,archives,symbols,anchors},running);
- function setMessage(text){message=text;if(!card.isConnected)return;$('revStatus').textContent=text;view?.refresh();}
+ function setMessage(text){text=root.PusulaBotJournalDisplay.rbbLabel(text);message=text;if(!card.isConnected)return;$('revStatus').textContent=text;view?.refresh();}
  function requireSave(){saved=false;try{storage.setItem(store,JSON.stringify({...draft,_saved:false}));}catch{}}
  function validated(){const p=P().normalize(draft);if(!p.scope)throw Error('Liste/parite seçiniz.');if(!p.frame)throw Error('Zaman dilimini seçiniz.');if(!['rev25','rev50','rev75'].includes(p.strategy))throw Error('Strateji seçiniz.');if(!p.leverage)throw Error('Kaldıraç seçiniz.');if(!p.allocation)throw Error('BAKİYE PAYINI SEÇİNİZ');if(!p.amount)throw Error('MİKTARI GİRİNİZ');if(!p.cash)throw Error('KASA BAKİYESİNİ GİRİNİZ');if(p.available==null)throw Error('KULLANILABİLİR BAKİYEYİ GİRİNİZ');create(p);if(P().estimate(p).insufficient)throw Error('İşlem tutarı kullanılabilir bakiyeyi aşıyor.');return p;}
  const localRows=()=>[...archives,...(state?history(state):[])];
- const legacyRows=()=>{const synced=(root.__pcRadarSummaryRows?.()||[]).filter(r=>root.PusulaBotJournalDisplay.isRbb(r.botTag));let me='';try{me=localStorage.getItem('pusula.research-paper.device.v1')||'';}catch{}
+ const legacyRows=()=>{const synced=(root.__pcRadarSummaryRows?.()||[]).filter(r=>!r.cloudPaper&&root.PusulaBotJournalDisplay.isRbb(r.botTag??r.bot));let me='';try{me=localStorage.getItem('pusula.research-paper.device.v1')||'';}catch{}
   const ownRows=synced.filter(r=>me&&String(r.id||'').startsWith('research:rev:'+me+':'));
   const seen=new Set(ownRows.map(r=>String(r.id).split(':card3:').at(-1)));
   return [...synced,...localRows().filter(r=>!seen.has(encodeURIComponent(String(r.id))))].sort((a,b)=>(b.exitAt??b.t??b.entryAt)-(a.exitAt??a.t??a.entryAt));};
