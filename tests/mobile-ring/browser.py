@@ -27,13 +27,21 @@ with sync_playwright() as p:
         tf.tap();expect(page.locator('#pcMobFavTfStack')).to_have_class(__import__('re').compile('open'));tf.tap();expect(page.locator('#pcMobFavTfStack')).not_to_have_class(__import__('re').compile('open'))
         expect(page.locator('#pcMobSymBtn')).to_be_visible()
         launch.tap();expect(dialog).to_be_visible();expect(launch).not_to_be_visible();page.wait_for_timeout(400)
-        assert 229<=dialog.locator('.ring-wheel').bounding_box()['width']<=231
+        assert 245<=dialog.locator('.ring-wheel').bounding_box()['width']<=247
+        mainbox=dialog.bounding_box()
+        assert abs(mainbox['width']-mainbox['height'])<1 and abs(mainbox['width']-246)<1 and mainbox['x']<=1
+        assert not dialog.evaluate("e=>e.matches(':modal')")
+        assert dialog.evaluate("e=>getComputedStyle(e).backgroundColor") in ('rgba(0, 0, 0, 0)','transparent')
+        assert tf.bounding_box()['height']==44 and tf.bounding_box()['width']==66
+        assert page.locator('.mob-sym-pill').bounding_box()['x']+page.locator('.mob-sym-pill').bounding_box()['width']>=width-5
         assert dialog.locator('[data-ring-group=time]').count()==0
         for group in ('tools','draw','radar','trade','flow','scale','settings'):
             page.locator('[data-ring-group='+group+']').tap()
             expect(dialog).to_have_class(__import__('re').compile('ring-submenu'));page.wait_for_timeout(300)
             assert dialog.locator('[data-ring-action]').count()>0
             assert dialog.locator('[data-ring-action]').first.evaluate('el=>el.parentElement.classList.contains("ring-wheel")')
+            subbox=dialog.bounding_box(); assert abs(subbox['width']-mainbox['width'])<1 and abs(subbox['height']-mainbox['height'])<1
+            wheelbox=dialog.locator('.ring-wheel').bounding_box();assert abs(wheelbox['width']-subbox['width'])<1 and abs(wheelbox['height']-subbox['height'])<1
             (page.locator('.ring-radar-back') if group=='radar' else page.locator('.ring-center')).tap();expect(dialog).not_to_have_class(__import__('re').compile('ring-submenu'))
             box=dialog.bounding_box();assert box['x']>=0 and box['x']+box['width']<=width+1
         # Confirm a circular drag rotates the categories without activating an action.
@@ -45,8 +53,10 @@ with sync_playwright() as p:
         assert before!=page.locator('[data-ring-group=tools]').get_attribute('style')
         expect(dialog).not_to_have_class(__import__('re').compile('ring-submenu'))
         page.locator('.ring-center').tap();expect(dialog).not_to_be_visible()
+        launch.tap();expect(dialog).to_be_visible();page.wait_for_timeout(400)
+        page.mouse.click(width-10,260);expect(dialog).not_to_be_visible()
         # Idle action closes without choosing a tool.
-        launch.tap();expect(dialog).to_be_visible();page.wait_for_timeout(5500);expect(dialog).to_be_visible();page.wait_for_timeout(1900);expect(dialog).not_to_be_visible()
+        launch.tap();expect(dialog).to_be_visible();page.wait_for_timeout(7000);expect(dialog).to_be_visible();page.wait_for_timeout(1400);expect(dialog).not_to_be_visible()
         expect(launch).to_have_class(__import__('re').compile('ring-idle'))
         launch.tap();page.wait_for_timeout(400);page.locator('[data-ring-group=radar]').tap();expect(dialog.locator('[data-ring-action^=radar-bot-]')).to_have_count(13);page.locator('.ring-center').tap()
         expect(dialog).not_to_be_visible();expect(launch).to_have_class(__import__('re').compile('ring-idle'));expect(page.locator('#dock')).not_to_have_class(__import__('re').compile('collapsed'))
@@ -67,7 +77,7 @@ with sync_playwright() as p:
         expect(dialog.locator('[data-ring-action^=draw-group-]')).to_have_count(13)
         page.locator('[data-ring-action=draw-group-lines]').tap()
         expected=page.evaluate("window.__pcMobBridge.getDrawCatalog().groups.find(x=>x.id==='lines').items.length")
-        if expected<=20:expect(dialog.locator('[data-ring-action^=draw-tool-]')).to_have_count(expected)
+        if expected<=13:expect(dialog.locator('[data-ring-action^=draw-tool-]')).to_have_count(expected)
         page.locator('[data-ring-action=draw-tool-trendline]').tap()
         expect(dialog).not_to_be_visible();expect(launch).to_have_class(__import__('re').compile('ring-idle'))
         assert page.evaluate("window.__pcMobBridge.getDrawState().tool")=='trendline'

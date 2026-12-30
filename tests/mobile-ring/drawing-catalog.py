@@ -24,12 +24,28 @@ def inspect_wheel(page,expected):
         })};
     }""")
     w,v=result['wheel'],result['viewport']
+    assert abs((w['right']-w['left'])-246)<1 and abs((w['bottom']-w['top'])-246)<1,result
     assert w['left']>=-1 and w['right']<=v['width']+1 and w['top']>=-1 and w['bottom']<=v['height']+1,result
     ids=[x['id'] for x in result['items']]
     assert ids==expected,(ids,expected)
     assert result['pathCount']==len(expected),result
     assert all(x['inside'] and x['hit'] and x['labelFit'] for x in result['items']),result
-def tap(page,id):page.locator(f'[data-ring-action="{id}"]').tap()
+def tap(page,id):
+    loc=page.locator(f'[data-ring-action="{id}"]')
+    for _ in range(4):
+        if loc.count():
+            loc.tap();return
+        more=page.locator('[data-ring-action=more]')
+        assert more.count(),id
+        more.tap()
+    raise AssertionError('Missing item '+id)
+def inspect_pages(page,ids):
+    if len(ids)<=13:
+        inspect_wheel(page,ids);return
+    for start in range(0,len(ids),12):
+        inspect_wheel(page,ids[start:start+12]+['more'])
+        page.locator('[data-ring-action=more]').tap()
+
 def open_drawing(page):
     page.locator('#pcMobRingLaunch').tap()
     page.locator('[data-ring-group=draw]').tap()
@@ -64,12 +80,12 @@ with sync_playwright() as p:
                 for i,emg in enumerate(g['emojiGroups']):
                     tap(page,'draw-emoji-group-'+str(i))
                     assert len(emg['emojis'])==16
-                    inspect_wheel(page,[f'draw-emoji-{i}-{j}' for j in range(len(emg['emojis']))])
+                    inspect_pages(page,[f'draw-emoji-{i}-{j}' for j in range(len(emg['emojis']))])
                     back(page);inspect_wheel(page,['draw-emoji-group-'+str(k) for k in range(4)])
             else:
                 ids=(catalog['favorites'] or default_favs) if g['id']=='fav' else [x['id'] for x in g['items']]
                 assert len(ids)<=20,(g['id'],len(ids))
-                inspect_wheel(page,['draw-tool-'+x for x in ids])
+                inspect_pages(page,['draw-tool-'+x for x in ids])
             back(page);inspect_wheel(page,group_ids)
             print('FIT/BACK',engine,width,g['id'],flush=True)
         # Go back through all parents including root.

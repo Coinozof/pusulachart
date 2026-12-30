@@ -2,7 +2,7 @@
 (function(root){
 'use strict';
 const enabled=(mode,hostname)=>mode==='1'||(mode!=='0'&&!['localhost','127.0.0.1'].includes(hostname));
-const NS='http://www.w3.org/2000/svg',IDLE=7000;
+const NS='http://www.w3.org/2000/svg',IDLE=8000;
 const sectors=[
  ['time','Zaman','<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>'],
  ['tools','Gösterge','<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="var(--ring-button)"/><circle cx="16" cy="12" r="2" fill="var(--ring-button)"/><circle cx="10" cy="18" r="2" fill="var(--ring-button)"/>'],
@@ -28,11 +28,11 @@ function wedge(start,end,outer=121,inner=48){
  return 'M'+a.join(',')+' A'+outer+','+outer+' 0 '+outerLarge+' 1 '+b.join(',')+q(eo,er)+' L'+ei.join(',')+q(ec,c)
   +' A'+inner+','+inner+' 0 '+innerLarge+' 0 '+d.join(',')+q(sc,si)+' L'+sr.join(',')+q(so,a)+' Z';
 }
-// Each category opens its own round catalogue. Keep the actual item count through twenty; paginate oversized catalogues.
+// All catalogues use one diameter. Keep 13 compact slices; paginate longer lists.
 function catalogPage(items,page){
- const pages=items.length>20?Math.ceil(items.length/19):1;
+ const pages=items.length>13?Math.ceil(items.length/12):1;
  const index=((page%pages)+pages)%pages;
- return {pages,index,items:pages===1?items:items.slice(index*19,index*19+19).concat({id:'more',label:'Diğer '+(index+1)+'/'+pages,more:true})};
+ return {pages,index,items:pages===1?items:items.slice(index*12,index*12+12).concat({id:'more',label:'Diğer '+(index+1)+'/'+pages,more:true})};
 }
 function sectorIndex(angle,rotation,count){
  return Math.round((((angle+90-rotation)%360+360)%360)/(360/count))%count;
@@ -53,8 +53,10 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
  const bg=wheel.querySelector('svg');
  // Anchor to the real symbol bar height instead of assuming the browser's safe-area geometry.
  const symbolBar=document.getElementById('pcMobChartBar'),tfButton=document.getElementById('pcMobTfBtn'),symbolPill=symbolBar?.querySelector('.mob-sym-pill');
+ const trimFields=['background-color','background-image','border-color','border-width','border-style','box-shadow'];
+ const nativeTrim=Object.fromEntries(trimFields.map(k=>[k,[tfButton?.style.getPropertyValue(k)||'',tfButton?.style.getPropertyPriority(k)||'']]));
  // Keep the native time selector (favorite tap and long-press editor) intact.
- function placeTime(){if(!tfButton||!symbolPill)return;if(media.matches){if(tfButton.parentElement!==symbolBar)symbolBar.insertBefore(tfButton,symbolPill);}else if(tfButton.parentElement!==symbolPill)symbolPill.append(tfButton);}
+ function placeTime(){if(!tfButton||!symbolPill)return;if(media.matches){if(tfButton.parentElement!==symbolBar)symbolBar.insertBefore(tfButton,symbolPill);}else {if(tfButton.parentElement!==symbolPill)symbolPill.append(tfButton);for(const [k,[v,priority]] of Object.entries(nativeTrim))v?tfButton.style.setProperty(k,v,priority):tfButton.style.removeProperty(k);}}
  const originalDraw=groups.draw,originalRadar=groups.radar;
  groups.draw=()=>{const items=originalDraw?.()||[],drawing=items.find(x=>x.id==='drawing'),favorite=drawing?.children?.().find(x=>x.id==='draw-group-fav');
    return [...(drawing?[drawing]:[]),...(favorite?[{...favorite,id:'drawing-favorites',label:'Favoriler',favorite:true,icon:'<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/>'}]:[]),...items.filter(x=>x.id!=='drawing')];};
@@ -66,9 +68,26 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
    const gear=card.querySelector('.research-bot-settings'),name=card.querySelector('.radar-bot-name')?.textContent?.trim();
    if(!gear||gear.disabled||!name||card.hidden)return [];
    const id=card.dataset.researchBot||card.dataset.radarBot||card.id||gear.id||String(i),emblem=card.querySelector('.radar-bot-emblem svg');
-   return [{id:'radar-bot-'+id,label:name.replace(/ Bot$/,'').replace('Fractal Ultra Pro','Fractal Ultra').replace('APEX Kill Zone','APEX').replace('Alfa + ICT Hibrit','Alfa + ICT'),fullLabel:name,icon:emblem?.innerHTML||actionIcons['radar-open'],run:()=>openBot(card,gear),active:card.dataset.pcSummaryPhase==='active'}];});
+   const style=getComputedStyle(card),tone=style.getPropertyValue('--bot-card-head').trim()||getComputedStyle(card.querySelector('.radar-bot-head')||card).backgroundColor;
+   return [{id:'radar-bot-'+id,label:name.replace(/ Bot$/,'').replace('AVWAP-3XG','AVWAP').replace('RBB-CZF','RBB-CZF').replace('Fractal Ultra Pro','Fractal').replace('APEX Kill Zone','APEX').replace('ICT Senior','Senior').replace('Alfa + ICT Hibrit','Alfa+ICT').replace('Sniper SMC','Sniper').replace('STAR Senaryo','STAR').replace('BAKOME Scalper','BAKOME').replace('Darula ICT-EA','Darula'),fullLabel:name,tone,icon:emblem?.innerHTML||actionIcons['radar-open'],run:()=>openBot(card,gear),active:card.dataset.pcSummaryPhase==='active'}];});
  const back=document.createElement('button');back.type='button';back.className='ring-radar-back';back.textContent='‹';back.setAttribute('aria-label','Ana kataloğa dön');back.hidden=true;dialog.append(back);
- const anchor=()=>{placeTime();if(!media.matches||!symbolBar)return;
+ // Mirror the actual rendered parity pill material, including custom themes.
+ let trimFrame=0;
+ function syncBarTrim(){
+  cancelAnimationFrame(trimFrame);trimFrame=requestAnimationFrame(()=>{
+   if(!media.matches||!symbolPill||!symbolBar)return;
+   const c=getComputedStyle(symbolPill);
+   // Some premium skins declare the selected time button background with !important;
+   // use the actual pill's painted trim, rather than the theme's active accent.
+   const painted={'background-color':c.backgroundColor,'background-image':c.backgroundImage,'border-color':c.borderTopColor,'border-width':c.borderTopWidth,'border-style':c.borderTopStyle,'box-shadow':c.boxShadow};
+   for(const [key,value] of Object.entries(painted))if(tfButton.style.getPropertyValue(key)!==value||tfButton.style.getPropertyPriority(key)!=='important')tfButton.style.setProperty(key,value,'important');
+   for(const [key,value] of Object.entries({'--ring-bar-bg':c.backgroundColor,'--ring-bar-image':c.backgroundImage,'--ring-bar-border':c.borderTopColor,'--ring-bar-border-width':c.borderTopWidth,'--ring-bar-shadow':c.boxShadow})){
+     if(symbolBar.style.getPropertyValue(key)!==value)symbolBar.style.setProperty(key,value);
+   }
+  });
+ }
+ if(root.MutationObserver)new MutationObserver(syncBarTrim).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-tone','data-pc-neutral','data-pc-liquid','data-pc-finish','data-button-palette','style']});
+ const anchor=()=>{placeTime();if(!media.matches||!symbolBar)return;syncBarTrim();
    // Later mobile layout hydration can move generic buttons. Keep the actual
    // launcher in its intended live containing block.
    if(launch.parentElement!==symbolBar)symbolBar.append(launch);
@@ -102,12 +121,13 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
    const result=catalogPage(level.items?.()||[],page);page=result.index;entries=result.items;
   }else entries=visibleSectors.map(([id,label,icon])=>({id,label,icon}));
   const radarHub=level?.id==='radar';dialog.classList.toggle('ring-radar',radarHub);back.hidden=!radarHub;title.textContent=radarHub?'Botlar':level?level.label:'PUSULA';
-  wheel.style.setProperty('--catalog-size',entries.length>12?'367px':entries.length>8?'343px':'293px');
-  wheel.classList.toggle('ring-dense',entries.length>8);wheel.classList.toggle('ring-radial-labels',entries.length>12);
+  wheel.classList.toggle('ring-dense',entries.length>8);wheel.classList.toggle('ring-radial-labels',entries.length>8);
   centerHint.textContent=radarHub?'Ana panel':level?'‹ GERİ':'×';
   center.setAttribute('aria-label',radarHub?'Bot ana panelini aç':level?'Ana kataloğa dön':'Halka menüsünü kapat');
   for(const item of entries){
-   const path=document.createElementNS(NS,'path');path.classList.add('ring-sector-path');path.classList.toggle('ring-favorite-path',!!item.favorite);bg.append(path);paths.push(path);
+   const path=document.createElementNS(NS,'path');path.classList.add('ring-sector-path');path.classList.toggle('ring-favorite-path',!!item.favorite);
+   if(item.tone&&CSS.supports('color',item.tone)){path.classList.add('ring-bot-path');path.style.setProperty('--ring-bot-tint',item.tone);}
+   bg.append(path);paths.push(path);
    const b=document.createElement('button');b.type='button';b.className='ring-sector';b.dataset[level?'ringAction':'ringGroup']=item.id;b.setAttribute('aria-label',item.fullLabel||item.label);b.classList.toggle('ring-favorite',!!item.favorite);b.setAttribute('aria-pressed',String(!!item.active));b.disabled=!!item.disabled;
    b.style.setProperty('color',item.favorite?'var(--ring-favorite-ink)':item.active?'var(--ring-active-ink)':'var(--ring-ink)','important');
    b.style.setProperty('background','none','important');b.style.setProperty('box-shadow','none','important');b.style.setProperty('border','0','important');
@@ -186,13 +206,17 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
  }
  wheel.addEventListener('pointerup',e=>release(e));wheel.addEventListener('pointercancel',e=>release(e,true));
  wheel.addEventListener('lostpointercapture',e=>{if(drag)release(e,true);});
- launch.addEventListener('click',()=>{if(!media.matches)return;if(dialog.open){close();return;}anchor();onOpen?.();trail=[];blockClickUntil=0;buildCatalog(null);closing=false;dialog.showModal();launch.setAttribute('aria-expanded','true');touch();center.focus({preventScroll:true});});
+ launch.addEventListener('click',()=>{if(!media.matches)return;if(dialog.open){close();return;}anchor();onOpen?.();trail=[];blockClickUntil=0;buildCatalog(null);closing=false;dialog.show();launch.setAttribute('aria-expanded','true');touch();center.focus({preventScroll:true});});
  function goBack(){if(closing)return;touch();const prev=trail.pop();buildCatalog(prev?.level||null,prev?.page||0,prev?.rotation||0);center.focus({preventScroll:true});}
  back.addEventListener('click',goBack);
  center.addEventListener('click',()=>{if(closing)return;if(level?.id==='radar'){close(false,radarMain);return;}if(level)goBack();else close();});
  dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
  dialog.addEventListener('close',()=>{launch.setAttribute('aria-expanded','false');clearTimeout(idleTimer);launch.classList.add('ring-idle');});
  dialog.addEventListener('click',e=>{if(e.target===dialog)close();});
+ // Non-modal: the transparent surrounding page is never a modal hit area.
+ // Leaving the square closes the ring without swallowing the chart gesture.
+ document.addEventListener('pointerdown',e=>{if(dialog.open&&!dialog.contains(e.target)&&!launch.contains(e.target))close(true);},true);
+ document.addEventListener('keydown',e=>{if(dialog.open&&e.key==='Escape'){e.preventDefault();close();}},true);
  media.addEventListener('change',()=>{placeTime();if(!media.matches)close(true);else anchor();});
  buildCatalog(null);launch.classList.add('ring-idle');
  return {close};

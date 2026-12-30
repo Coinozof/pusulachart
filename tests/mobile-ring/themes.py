@@ -29,6 +29,10 @@ with sync_playwright() as p:
             opacity:css(ring.querySelector('#pcRingSectorGradient stop:nth-child(2)')).stopOpacity,
             panel:document.documentElement.dataset.pcNeutral||'',tone:document.documentElement.dataset.tone};
         }""")
+        if page.locator('#pcMobRingDialog').evaluate('e=>e.open'):
+            info=page.evaluate("()=>{const d=document.querySelector('#pcMobRingDialog'),r=d.getBoundingClientRect(),w=d.querySelector('.ring-wheel').getBoundingClientRect(),cs=getComputedStyle(d),tf=getComputedStyle(document.querySelector('#pcMobTfBtn')),pill=getComputedStyle(document.querySelector('#pcMobChartBar .mob-sym-pill'));return {dw:r.width,dh:r.height,ww:w.width,wh:w.height,bg:cs.backgroundColor,modal:d.matches(':modal'),tf:tf.borderTopColor,pill:pill.borderTopColor}}")
+            assert abs(info['dw']-246)<1 and abs(info['dh']-246)<1 and abs(info['ww']-246)<1 and abs(info['wh']-246)<1 and not info['modal'] and info['bg'] in ('transparent','rgba(0, 0, 0, 0)'),info
+            assert info['tf']==info['pill'],info
         assert state['ink']==state['expectedInk'],state
         assert state['center']==state['expectedCenter'],state
         assert state['sector']==state['expectedSector'],state
