@@ -1,0 +1,216 @@
+/* Mobile glass: trade ticket, paper account, journal and alarm windows.
+   Keep the application's real forms, actions, sheet grips and theme contrasts. */
+@media(max-width:767px) {
+ html[data-mobile-ring] :is(#pcMobTradeDrawer,#card-order,#dock.journal-open,[data-panel=position],#paperTicket,#jMobDayCard,#alertPop,#alarmCenter,#tvAlarmModal>.modal,#pcRadarAlarmEditDlg,#calAlarmModal>.modal,#scanAlarmNameModal .sc-name-modal,#jClearConfirmModal .j-confirm-card) {
+  --mt-halo:color-mix(in srgb,var(--mx-aqua) 36%,var(--mx-edge));
+  --mt-pressed:color-mix(in srgb,var(--mx-aqua) 16%,var(--mx-panel));
+  --mt-hair:linear-gradient(90deg,transparent,var(--mx-amber) 8%,var(--mx-glint) 45%,var(--mx-aqua) 92%,transparent);
+  color:var(--mx-ink);font-variant-numeric:tabular-nums;
+  border-color:var(--mx-edge)!important;
+ }
+ html[data-mobile-ring]:not([data-pc-neutral=clear]) :is(#pcMobTradeDrawer,#card-order,#dock.journal-open,[data-panel=position],#paperTicket,#jMobDayCard,#alertPop,#alarmCenter,#tvAlarmModal>.modal,#pcRadarAlarmEditDlg,#calAlarmModal>.modal,#scanAlarmNameModal .sc-name-modal,#jClearConfirmModal .j-confirm-card) {
+  background:linear-gradient(145deg,color-mix(in srgb,var(--mx-glint) 20%,transparent),transparent 36%),var(--mx-panel)!important;
+ }
+ html[data-mobile-ring] :is(#pcMobTradeDrawer,#card-order,#dock.journal-open,[data-panel=position],#paperTicket,#jMobDayCard,#alertPop,#alarmCenter,#tvAlarmModal,#pcRadarAlarmEditDlg,#calAlarmModal,#scanAlarmNameModal,#jClearConfirmModal) :is(button,.btn):not(.panel-height-grip,[hidden]) {
+  border-radius:11px!important;box-shadow:var(--mx-raise)!important;
+  min-height:34px;touch-action:manipulation;font-weight:675;
+ }
+ html[data-mobile-ring]:not([data-pc-neutral=clear]) :is(#pcMobTradeDrawer,#card-order,#dock.journal-open,[data-panel=position],#paperTicket,#jMobDayCard,#alertPop,#alarmCenter,#tvAlarmModal,#pcRadarAlarmEditDlg,#calAlarmModal,#scanAlarmNameModal,#jClearConfirmModal) button:not(.on,.solid,.ord-submit,.buy-on,.sell-on,.danger,.warn,.mtd-submit,.pc-ord-qbtn,.panel-height-grip,[hidden],[aria-pressed=true],[aria-selected=true]) {
+  background-color:var(--mx-soft)!important;background-image:var(--mx-lens)!important;
+  border:1px solid var(--mx-edge)!important;
+ }
+ html[data-mobile-ring] :is(#pcMobTradeDrawer,#card-order,#dock.journal-open,[data-panel=position],#paperTicket,#jMobDayCard,#alertPop,#alarmCenter,#tvAlarmModal,#pcRadarAlarmEditDlg,#calAlarmModal,#scanAlarmNameModal,#jClearConfirmModal) :is(.inp,.sel,.ord-inp,textarea,input[type=number],input[type=text],input[type=search],select):not([hidden]) {
+  min-width:0;max-width:100%;min-height:35px;border-radius:10px!important;
+  background-color:var(--mx-well)!important;box-shadow:var(--mx-inset)!important;
+  border:1px solid var(--mx-edge)!important;color:var(--mx-ink)!important;
+ }
+ html[data-mobile-ring] :is(#pcMobTradeDrawer,#card-order,#dock.journal-open,[data-panel=position],#paperTicket,#jMobDayCard,#alertPop,#alarmCenter,#tvAlarmModal,#pcRadarAlarmEditDlg,#calAlarmModal,#scanAlarmNameModal) :is(textarea,input:not([type=checkbox],[type=radio],[type=range])):focus {
+  font-size:16px!important;border-color:var(--mx-accent)!important;outline-offset:0;
+ }
+ html[data-mobile-ring] :is(#pcMobTradeDrawer,#card-order,#dock.journal-open,[data-panel=position],#paperTicket,#jMobDayCard,#alertPop,#alarmCenter,#tvAlarmModal,#pcRadarAlarmEditDlg,#calAlarmModal,#scanAlarmNameModal) button:enabled:active {
+  box-shadow:var(--mx-press)!important;
+ }
+ html[data-mobile-ring] :is(#pcMobTradeDrawer .mtd-mode,#dock.journal-open #dockJournalTabs,#dock.journal-open .journal-view-toggle,#alarmCenter .alarm-center-tabs,#tvAlarmModal #tvaTabs,#tvAlarmModal #tvaLibraryModes) button {
+  color:var(--mx-ink)!important;font-weight:685!important;
+ }
+ html[data-mobile-ring] :is(#pcMobTradeDrawer .mtd-mode,#dock.journal-open #dockJournalTabs,#dock.journal-open .journal-view-toggle,#alarmCenter .alarm-center-tabs,#tvAlarmModal #tvaTabs,#tvAlarmModal #tvaLibraryModes) button:is([aria-selected=true],[aria-pressed=true],.on) {
+  background:var(--mt-pressed)!important;color:var(--mx-ink)!important;border:1px solid var(--mt-halo)!important;
+  box-shadow:var(--mx-press)!important;font-weight:785!important;
+ }
+ /* Order ticket: never let the full symbol, journal shortcut or exit control
+    compete for width. Keep guide buttons away from editable prices. */
+ html[data-mobile-ring] #pcMobTradeDrawer {
+  border:1px solid var(--mx-edge);border-radius:22px 22px 0 0;
+  box-shadow:inset 0 1px 0 var(--mx-glint),0 -5px 19px var(--mx-shade)!important;
+  height:auto!important;min-height:0!important;max-height:calc(100dvh - var(--mob-bar-h,48px) - env(safe-area-inset-top,0px) - 8px)!important;
+  overflow-y:auto;overscroll-behavior:contain;justify-content:flex-start;
+  padding:11px clamp(8px,2.9vw,14px) 12px!important;gap:11px;
+ }
+ html[data-mobile-ring] #pcMobTradeDrawer > * {flex-shrink:0}
+ html[data-mobile-ring] #pcMobTradeDrawer .mtd-head {
+  padding:0 0 9px;background:var(--mt-hair) center bottom/100% 1px no-repeat;
+ }
+ html[data-mobile-ring] #pcMobTradeDrawer .mtd-left {gap:5px}
+ html[data-mobile-ring] #pcMobTradeDrawer #mtdSym {
+  font-size:clamp(12px,3.6vw,17px);letter-spacing:-.025em;line-height:1.15;overflow-wrap:anywhere;
+ }
+ html[data-mobile-ring] #pcMobTradeDrawer :is(.mtd-mode,.mtd-side) {
+  background:var(--mx-well);border-radius:14px;padding:3px;gap:4px;box-shadow:var(--mx-inset);
+ }
+ html[data-mobile-ring] #pcMobTradeDrawer .mtd-mode {flex:none}
+ html[data-mobile-ring] #pcMobTradeDrawer .mtd-right {flex:none}
+ html[data-mobile-ring] #pcMobTradeDrawer .mtd-mode button {padding-inline:7px;font-size:11.5px}
+ html[data-mobile-ring] #pcMobTradeDrawer :is(.mtd-jbtn,.mtd-xbtn) {height:37px!important;min-width:37px;color:var(--mx-ink)}
+ html[data-mobile-ring] #pcMobTradeDrawer .mtd-jbtn svg {width:17px;height:17px}
+ html[data-mobile-ring] #pcMobTradeDrawer .mtd-mini-inp {gap:4px}
+ html[data-mobile-ring] #pcMobTradeDrawer .mtd-mini-inp label {font:700 11px/1.12 var(--font);color:var(--mx-muted)}
+ html[data-mobile-ring] #pcMobTradeDrawer .mtd-mini-inp input {
+  height:38px;line-height:1.25;font-size:clamp(12px,3.35vw,14px);font-weight:670;
+  width:100%;padding:0 5px!important;text-align:center;letter-spacing:-.03em;
+ }
+ html[data-mobile-ring] #pcMobTradeDrawer .mtd-side {flex:0 0 48%;align-self:flex-end}
+ html[data-mobile-ring] #pcMobTradeDrawer .mtd-side button {font-size:clamp(11px,3vw,13px);padding-inline:2px}
+ html[data-mobile-ring] #pcMobTradeDrawer .mtd-side button:not(.on){color:var(--mx-ink)}
+ html[data-mobile-ring] #pcMobTradeDrawer :is(.mtd-submit,.mtd-side button.on) {
+  border:1px solid color-mix(in srgb,currentColor 14%,transparent);background-image:var(--mx-lens);
+ }
+ html[data-mobile-ring] #pcMobTradeDrawer .mtd-submit.sell {color:var(--pc-ui-down-ink)!important}
+ html[data-mobile-ring] #pcMobTradeDrawer .mtd-grid3 .mtd-mini-inp {
+  display:grid;grid-template-columns:minmax(0,1fr) 30px;align-items:center;gap:4px 2px;
+ }
+ html[data-mobile-ring] #pcMobTradeDrawer .mtd-inp-wrap {display:contents}
+ html[data-mobile-ring] #pcMobTradeDrawer .mtd-inp-wrap input {grid-row:2;grid-column:1/-1}
+ html[data-mobile-ring] #pcMobTradeDrawer .mtd-inp-wrap input:read-only {border-color:var(--mt-halo)!important;color:var(--mx-muted)!important}
+ html[data-mobile-ring] #pcMobTradeDrawer .mtd-inp-wrap input:focus {padding-inline:1px!important}
+ html[data-mobile-ring] #pcMobTradeDrawer .pc-ord-qbtn {
+  grid-column:2;grid-row:1;position:static;transform:none;flex:none;width:30px;min-height:30px;padding:0;font-size:11px;
+  color:var(--mx-ink)!important;background:var(--mx-lens),color-mix(in srgb,var(--guide) 22%,var(--mx-soft))!important;
+  border:1px solid color-mix(in srgb,var(--guide) 48%,var(--mx-edge));
+ }
+ html[data-mobile-ring] #pcMobTradeDrawer .q-green {--guide:var(--up)}
+ html[data-mobile-ring] #pcMobTradeDrawer .q-red {--guide:var(--down)}
+ html[data-mobile-ring] #pcMobTradeDrawer #mtdMeta {font-size:11px;white-space:normal;line-height:1.25;overflow-wrap:anywhere}
+ html[data-mobile-ring] #pcMobTradeDrawer #mtdPlaceBtn {min-height:42px;min-width:50%;font-size:12.5px;padding:4px 8px;white-space:normal}
+ @media(max-width:365px) {
+  html[data-mobile-ring] #pcMobTradeDrawer .mtd-jbtn span {display:none}
+  html[data-mobile-ring] #pcMobTradeDrawer .mtd-jbtn {padding:0;justify-content:center}
+  html[data-mobile-ring] #pcMobTradeDrawer .mtd-grid3 {gap:4px}
+  html[data-mobile-ring] #pcMobTradeDrawer .mtd-inp-wrap input {padding-inline:1px!important;font-size:11.5px}
+ }
+ /* All seven views are visible: the former wrapped flex row was clipped after
+    36px. In test mode the monthly action strip has its own scroll area. */
+ html[data-mobile-ring] #dock.journal-open>.dock-panel-header {
+  display:grid!important;grid-template-columns:minmax(0,1fr) 36px;grid-template-rows:repeat(2,34px);
+  height:auto!important;min-height:0!important;gap:5px 6px;padding:6px 7px 8px!important;
+  background:var(--mt-hair) center bottom/100% 1px no-repeat!important;
+  overflow:visible;box-sizing:border-box;border:0;
+ }
+ html[data-mobile-ring] #dock.journal-open #dockPanelTitle {display:none!important}
+ html[data-mobile-ring] #dock.journal-open #dockJournalTabs:not([hidden]) {
+  display:grid;grid-column:1;grid-row:1/3;height:auto;gap:5px 4px;overflow:visible;
+  grid-template-columns:repeat(12,minmax(0,1fr));align-self:stretch;padding:0;
+ }
+ html[data-mobile-ring] #dock.journal-open #dockJournalTabs button {
+  grid-column:span 3;height:34px!important;font-size:clamp(10px,2.83vw,12px)!important;
+  line-height:1.15!important;padding:0 1px!important;white-space:normal;letter-spacing:-.014em;
+ }
+ html[data-mobile-ring] #dock.journal-open #dockJournalTabs button:nth-child(n+5){grid-column:span 4}
+ html[data-mobile-ring] #dock.journal-open :is(#dockToggle,#dockMaxBtn,#jDockMinBtn) {
+  grid-column:2;grid-row:2;height:34px!important;width:36px!important;padding:0!important;color:var(--mx-ink)!important;
+ }
+ html[data-mobile-ring] #dock.journal-open #dockToggle {grid-row:1;font-size:20px}
+ html[data-mobile-ring] #dock.journal-open.journal-test-mode #dockJournalRightSlot {
+  grid-column:1/-1;grid-row:3;margin:1px 0 0;width:100%;padding:2px 1px 5px;min-width:0;overflow-x:auto;
+  overscroll-behavior:contain;gap:6px;
+ }
+ html[data-mobile-ring] #dock.journal-open #dockJournalRightSlot button[hidden] {display:none!important}
+ html[data-mobile-ring] #dock.journal-open :is(#dockJournalRightSlot,.journal,.journal-view-toggle) button:not([hidden]) {
+  min-height:33px!important;
+ }
+ html[data-mobile-ring]:not([data-pc-neutral=clear]) #dock.journal-open :is(.dockbody,.journal,.journal-dashboard-head,.journal-table,.journal-calendar) {
+  background:var(--mx-panel)!important;color:var(--mx-ink);
+ }
+ html[data-mobile-ring] #dock.journal-open #dockBody {overflow:auto;min-height:0;overscroll-behavior:contain}
+ html[data-mobile-ring] #dock.journal-open #j-dashboard-controls:not([hidden]) {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px 5px;margin-block:0 9px;overflow:visible;
+ }
+ html[data-mobile-ring] #dock.journal-open #j-dash-right-slot {grid-column:2/-1;justify-content:flex-end}
+ html[data-mobile-ring] #dock.journal-open #j-dash-right-slot button {white-space:normal;line-height:1.12}
+ html[data-mobile-ring] #dock.journal-open #j-dash-right-slot button:not([hidden]) {min-width:0}
+ html[data-mobile-ring] #dock.journal-open #j-dash-right-slot #j-export-xlsx {font-size:10px;padding:0 4px}
+ html[data-mobile-ring] #dock.journal-open :is(#dockToggle,#dockMaxBtn,#jDockMinBtn):not([hidden]) {border-radius:11px!important;box-shadow:var(--mx-raise)!important}
+ html[data-mobile-ring] #dock.journal-open .journal-dashboard-primary {
+  display:contents;
+ }
+ html[data-mobile-ring] #dock.journal-open .journal-dashboard-primary select {width:100%!important;padding-inline:5px 2px!important}
+ html[data-mobile-ring] #dock.journal-open .journal-view-toggle {grid-column:1;height:auto;padding:0;gap:4px;background:transparent}
+ html[data-mobile-ring] #dock.journal-open .journal-view-toggle button {width:auto;flex:1}
+ html[data-mobile-ring] #dock.journal-open .journal-calendar td[data-j-day]:not(.j-day-active) {border-color:var(--mx-edge);border-radius:10px;box-shadow:var(--mx-raise)}
+ html[data-mobile-ring] #dock.journal-open .journal-calendar th {color:var(--mx-muted);font-weight:700}
+ html[data-mobile-ring] #dock.journal-open .journal-options {row-gap:7px}
+ html[data-mobile-ring] #dock.journal-open .journal-options label {flex-wrap:wrap;max-width:100%}
+ html[data-mobile-ring] #dock.journal-open .journal-status-bar {flex-wrap:wrap;gap:4px}
+ html[data-mobile-ring] #dock.journal-open #j-clear-all-btn {color:var(--pc-ui-down-text,var(--mx-ink))!important}
+ html[data-mobile-ring] #dock.journal-open #j-manual summary {padding:11px 8px;border-radius:11px;border:1px solid var(--mx-edge);box-shadow:var(--mx-raise);color:var(--mx-ink)}
+ html[data-mobile-ring] #dock.journal-open .journal-risk :is(.tile,label) {border-radius:12px}
+ /* A calendar detail floats above the dock, rather than inside it. */
+ html[data-mobile-ring] :is(#jMobDayCard,#alertPop) {border-radius:17px;box-shadow:var(--mx-card)}
+ html[data-mobile-ring] :is(#jMobDayCard .j-day-pop-close,#alertPop #apCloseBtn) {
+  color:var(--mx-ink);height:34px!important;width:34px!important;flex:none;
+ }
+ html[data-mobile-ring] #jMobDayCard {width:min(270px,calc(100vw - 20px))}
+ html[data-mobile-ring] #jMobDayCard :is(.j-day-pop-row,.j-day-pop-net) {flex-wrap:wrap;gap:4px}
+ html[data-mobile-ring] #jMobDayCard .val {white-space:normal;overflow-wrap:anywhere}
+ html[data-mobile-ring] #paperTicket .modal-body {min-height:0;overflow:auto;overscroll-behavior:contain}
+ html[data-mobile-ring] #paperTicket form {max-height:inherit;display:flex;flex-direction:column}
+ /* Alarm hub, editor and channel drilldowns. */
+ html[data-mobile-ring] :is(#alarmCenter,#paperTicket,#pcRadarAlarmEditDlg,#tvAlarmModal .modal,#calAlarmModal .modal,#jClearConfirmModal .j-confirm-card) {
+  border-radius:20px!important;box-shadow:var(--mx-card)!important;
+  max-width:calc(100vw - 14px)!important;max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 20px)!important;
+ }
+ html[data-mobile-ring] #alarmCenter .alarm-center-shell {max-height:inherit;overflow:auto;background:transparent;border-radius:inherit;box-shadow:none}
+ /* The app reparents the editor into the open native dialog to keep it in
+    the top layer. Do not let a finish's blur clip fixed children to the old
+    (short) center rectangle, or the title, tabs and footer stop getting taps. */
+ html[data-mobile-ring] body #alarmCenter[open]:has(>#tvAlarmModal:not(.hidden)) {
+  width:100%!important;height:100dvh!important;max-width:none!important;max-height:none!important;
+  background:transparent!important;border:0!important;box-shadow:none!important;overflow:visible!important;
+  transform:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+ }
+ html[data-mobile-ring] #alarmCenter>.alarm-center-shell[inert] {visibility:hidden}
+ html[data-mobile-ring] #alarmCenter>#tvAlarmModal {background:transparent!important}
+ html[data-mobile-ring] #tvAlarmModal {padding-block:calc(env(safe-area-inset-top,0px) + 8px) calc(env(safe-area-inset-bottom,0px) + 8px)}
+ html[data-mobile-ring] #tvAlarmModal .modal-hdr {flex-shrink:0}
+ html[data-mobile-ring] :is(#alarmCenter .alarm-center-head,#tvAlarmModal .modal-hdr,#calAlarmModal .modal-hdr) {
+  background:var(--mt-hair) center bottom/100% 1px no-repeat!important;min-height:49px;padding-inline:13px;
+ }
+ html[data-mobile-ring] :is(#alarmCenterClose,#pcRaeCloseBtn,#tvaCloseBtn,#calAlarmClose) {width:36px!important;height:36px!important;border-radius:50%!important}
+ html[data-mobile-ring] :is(#alarmCenter .alarm-center-tabs,#tvAlarmModal #tvaTabs) {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:9px 10px 10px;
+  border:0;background:transparent;height:auto!important;flex:none;
+ }
+ html[data-mobile-ring] :is(#alarmCenter .alarm-center-tabs,#tvAlarmModal #tvaTabs) button {height:36px;font-size:12px!important;padding:0 2px!important;line-height:1.1}
+ html[data-mobile-ring] #alarmCenter :is(.alarm-center-main,.alarm-center-action,.alarm-history-head,#alPaneAlarms>div:first-child) {
+  background:transparent!important;border-color:var(--mx-edge)!important;
+ }
+ html[data-mobile-ring] #alarmCenter #alPaneAlarms>div:first-child>.row:first-child {
+  display:grid!important;grid-template-columns:minmax(0,1.28fr) minmax(0,1fr) minmax(0,1fr);gap:6px!important;
+ }
+ html[data-mobile-ring] #alarmCenter #alSearchIn {grid-column:1/-1;width:100%!important}
+ html[data-mobile-ring] #alarmCenter :is(#alGroupSel,#alStatusSel,#alSortSel) {width:100%!important;padding-inline:6px 2px!important}
+ html[data-mobile-ring] #alarmCenter #alPaneAlarms>div:first-child>.row:nth-child(2) {gap:7px;margin-top:8px}
+ html[data-mobile-ring] #alarmCenter :is(.al-def-box,.al-def-grid,.al-def-row,.push-controls,.ch-box,.shared-settings-fields,.alarm-center-main,.tva-field) {min-width:0;max-width:100%}
+ html[data-mobile-ring] #alarmCenter :is(.al-def-row,.push-controls) {flex-wrap:wrap;gap:6px}
+ html[data-mobile-ring] #alarmCenter .al-def-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+ html[data-mobile-ring] #alarmCenter .al-def-field {min-width:0}
+ html[data-mobile-ring] #alarmCenter .push-controls summary {padding:8px 2px;color:var(--mx-ink);font-weight:650}
+ html[data-mobile-ring] #alarmCenter :is(.al-def-row,.al-def-grid,.al-def-field,.push-controls) :is(input,select) {max-width:100%}
+ html[data-mobile-ring] :is(#tvAlarmModal,#alarmCenter,#calAlarmModal,#pcRadarAlarmEditDlg) :is(input[type=checkbox],input[type=radio]) {width:16px;height:16px;flex:none}
+ html[data-mobile-ring] #tvAlarmModal .modal-ftr {padding:8px 10px;flex:none;gap:5px;background-color:var(--mx-panel)}
+ html[data-mobile-ring] #tvAlarmModal #tvaBody {min-height:0;overflow:auto;overscroll-behavior:contain}
+ html[data-mobile-ring] #tvAlarmModal :is(.tva-field,.tva-channel,.tva-mode,.row) {min-width:0}
+ html[data-mobile-ring] #tvAlarmModal :is(.tva-field,.tva-channel) label {font-size:12px}
+ html[data-mobile-ring] #tvAlarmModal .tva-field {gap:5px}
+ html[data-mobile-ring] #tvAlarmModal .tva-var-chip {min-height:30px;max-width:100%;font-size:11px;overflow-wrap:anywhere;white-space:normal}
+ html[data-mobile-ring] #tvAlarmModal #tvaTestFireBtn {color:var(--mx-ink)!important}
+}

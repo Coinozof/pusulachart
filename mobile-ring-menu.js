@@ -35,7 +35,7 @@ function catalogPage(items,page){
  return {pages,index,items:pages===1?items:items.slice(index*12,index*12+12).concat({id:'more',label:'Diğer '+(index+1)+'/'+pages,more:true})};
 }
 // Keep dense drawing labels legible across Safari fonts; full names remain accessible.
-const drawingShort={fibext:'Fib uzatma',fibtimezone:'Fib zaman',fibfan:'Fib fanı',fibtrendtime:'Fib trend zamanı',fibarcs:'Fib yayları',fibcircle:'Fib çemberi',gannsqfixed:'Sabit Gann',modschiff:'Mod. Schiff',insidepitchfork:'İç dirgen',regression:'Reg. trendi',crossline:'Kesişim',extended:'Uzun çizgi',cyclelines:'Döngü çizgisi',timecycles:'Zaman döngüsü',anchoredvwap:'Ankraj VWAP',frvp:'Sabit hacim',avp:'Çapalı hacim',datepricerange:'Tarih & fiyat',barspattern:'Çubuk deseni',ghostfeed:'Hayalet mum',arrowup:'Yukarı ok',arrowdown:'Aşağı ok',rotrect:'Eğik dörtgen',doublecurve:'Çift eğri',callout:'Açıklama',pricelabel:'Fiyat etiketi',elliottwxyxz:'Elliott üçlü',elliott3:'Elliott ABC',elliotttri:'Elliott üçgen',threedrives:'Üç basamak',deepcrab:'Derin yengeç',broadening:'Geniş üçgen',asctriangle:'Yükselen üçgen',desctriangle:'Alçalan üçgen',triangleptn:'Simetrik üçgen'};
+const drawingShort={forecast:'Tahmin',longpos:'Uzun poz.',shortpos:'Kısa poz.',fibretr:'Fib düzelt.',fivezero:'5-0',arrowshape:'Ok işareti',fibext:'Fib uzatma',fibtimezone:'Fib zaman',fibfan:'Fib fanı',fibtrendtime:'Fib trend zamanı',fibarcs:'Fib yayları',fibcircle:'Fib çemberi',gannsqfixed:'Sabit Gann',modschiff:'Mod. Schiff',insidepitchfork:'İç dirgen',regression:'Reg. trendi',crossline:'Kesişim',extended:'Uzun çizgi',cyclelines:'Döngü çizgisi',timecycles:'Zaman döngüsü',anchoredvwap:'Ankraj VWAP',frvp:'Sabit hacim',avp:'Çapalı hacim',datepricerange:'Tarih & fiyat',barspattern:'Çubuk deseni',ghostfeed:'Hayalet mum',arrowup:'Yukarı ok',arrowdown:'Aşağı ok',rotrect:'Eğik dörtgen',doublecurve:'Çift eğri',callout:'Açıklama',pricelabel:'Fiyat etiketi',elliottwxyxz:'Elliott üçlü',elliott3:'Elliott ABC',elliotttri:'Elliott üçgen',threedrives:'Üç basamak',deepcrab:'Derin yengeç',broadening:'Geniş üçgen',asctriangle:'Yükselen üçgen',desctriangle:'Alçalan üçgen',triangleptn:'Simetrik üçgen'};
 function visibleLabel(item){return item.id.startsWith('draw-tool-')?(drawingShort[item.id.slice(10)]||item.label.replace(/\s*\([^)]*\)\s*$/,'')):item.label;}
 function detentSlot(rotation,count){return Math.round(rotation/(360/Math.max(1,count)));}
 // Quiet, local mechanical detent: no media downloads or background sounds.
@@ -59,12 +59,113 @@ const actionIcons={
  watchlist:'<path d="M5 5h14M5 12h14M5 19h14"/>',normal:sectors[6][2],log:'<path d="M4 20V4m0 16h16M8 15Q14 6 20 5"/>','scale-settings':sectors[7][2],
  'settings-open':sectors[7][2],'chart-settings':sectors[7][2],alerts:'<path d="M5 17h14l-3-4V9a4 4 0 0 0-8 0v4zM10 20h4"/>',more:'<path d="M5 12h14m-5-5 5 5-5 5"/>','tf-edit':sectors[0][2]
 };
+const glyphs={
+ line:'M5 17 17 5M3 17h4v4H3zm14-14h4v4h-4z',
+ fib:'M4 4h16M4 8h16M4 14h16M4 20h16M4 20 20 4',
+ tools:'M3 5h18M3 12h18M3 19h18M8 3v4M16 10v4M10 17v4',
+ draw:'m4 16 13-13 4 4L8 20l-5 1zM14 6l4 4M5 16l3 3',
+ radar:'M21 12a9 9 0 1 1-9-9m5 9a5 5 0 1 1-5-5m0 5 8-8m-3 0h3v3',
+ trade:'M7 20V4m-4 4 4-4 4 4M17 4v16m-4-4 4 4 4-4',
+ flow:'M5 4h12v16H5zM17 8h4v12h-4M8 8h6M8 12h6M8 16h4',
+ scale:'M5 3v17h16M8 15l4-5 3 2 6-7M3 6h4M3 11h4',
+ settings:'M9 4 10 2h4l1 2 2 1 2-.2 2 3.6-1.4 2V14l1.4 2-2 3.3-2.5-.3-1.5 1-1 2h-4l-1-2-2-1-2 .3L3 16l1.4-2v-4L3 8l2-3.2L7 5zM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
+ compass:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M17 6l-3 8-7 4 3-8zM10 10l4 4',
+ order:'M6 3h12v18H6zM9 9h6M12 6v6m-3 4h6',
+ normal:'M4 3v17h17M8 16 20 4M4 8h2M4 14h2',
+ log:'M4 3v17h17M8 16Q17 16 20 4',
+ back:'M20 12H4m7-7-7 7 7 7',
+ star:'m12 2 3 6.5 7 .8-5.1 5 1.3 7L12 18l-6.2 3.3 1.3-7-5.1-5 7-.8z',
+ magnet:'M4 4h5v9a3 3 0 0 0 6 0V4h5v9a8 8 0 1 1-16 0zM4 8h5m6 0h5',
+ eye:'M2 12Q12 -3 22 12 12 27 2 12M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+ ruler:'m3 15 12-12 6 6-12 12zM6 12l3 3m0-6 2 2m1-5 3 3',
+ journal:'M4 4h14v16H4zM7 8h8M7 12h8M7 16h5M18 7h3v10h-3',
+ grid:'M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z',
+ candle:'M6 2v20m-3-6h6V7H3zM17 2v20m-3-4h6V6h-6z',
+ layer:'m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5',
+ moon:'M21 14A9 9 0 1 1 10 3Q7 16 21 14z',
+ clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 6v6l4 2',
+ play:'M7 4v16l13-8z',
+ text:'M4 7V4h16v3M12 4v16m-4 0h8',
+ bot:'M5 7h14q2 0 2 2v8q0 2-2 2H5q-2 0-2-2V9q0-2 2-2M12 7V3m-1 0h2M8 11v2m8-2v2m-6 3h4',
+ bell:'M5 17q2-3 2-9a5 5 0 0 1 10 0q0 6 2 9zM10 20q2 3 4 0',
+ undo:'M10 5 3 12l7 7M3 12h11q7 0 7 7',
+ redo:'M14 5l7 7-7 7m7-7H10q-7 0-7 7'
+};
+
+const glyph=name=>'<path d="'+glyphs[name]+'"/>';
+const compactNames={drawing:'Araçlar','draw-group-fav':'Favoriler',visibility:'Gizle','trade-open':'Emir','trade-journal':'Günlük',journal:'Günlük',
+ social:'Sosyal',pulse:'Piyasa',agents:'Araştırma',world:'Dünya',watchlist:'İzleme',normal:'Normal',log:'Log','scale-settings':'Ayarlar',
+ 'chart-settings':'Grafik',save:'Kaydet',split:'Yerleşim',ctype:'Grafik türü',replay:'Tekrar',layers:'Nesneler',pine:'Pine'};
+const iconKeys={
+ 'draw-group-fav':'star','draw-group-lines':'line','draw-group-fib':'fib','draw-group-gann':'grid',
+ 'draw-group-elliott':'flow','draw-group-harmonic':'draw','draw-group-formation':'scale',
+ 'draw-group-forecast':'candle','draw-group-shapes':'layer','draw-group-text':'text','draw-group-cursor':'compass',
+ 'draw-group-emoji':'star','draw-group-actions':'trade',
+ 'trade-open':'order','trade-journal':'journal','scale-settings':'settings',measure:'ruler',visibility:'eye',indicator:'tools',library:'layer',themes:'moon','chart-settings':'candle',profile:'bot',save:'journal',split:'grid',ctype:'scale',replay:'play',layers:'layer',pine:'text',alerts:'bell'};
+function iconFor(item){
+ const key=iconKeys[item.id]||item.id.split('-')[0];
+ return item.icon||(glyphs[key]?glyph(key):actionIcons[item.id]||glyph('grid'));
+}
+const rad=Math.PI/180,point=(a,r)=>[123+Math.cos(a*rad)*r,123+Math.sin(a*rad)*r],clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const FAN_SCALE=.75,FAN_IN=129,FAN_OUT=187;
+const fanEdge=FAN_IN+(FAN_OUT-FAN_IN)*FAN_SCALE;
+const el=(tag,attributes={})=>{const e=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attributes))e.setAttribute(k,v);return e};
+const draw=(r,a)=>point(a,r).map(v=>v.toFixed(2)).join(',');
+function blade(a,b,small,big){
+ const corner=Math.min(7,(b-a)*rad*small*.27,(big-small)*.28);
+ const t=corner/small/rad,u=corner/big/rad;
+ return 'M'+draw(big,a+u)+'A'+big+' '+big+' 0 '+(b-a-2*u>180?1:0)+' 1 '+draw(big,b-u)+'Q'+draw(big,b)+' '+draw(big-corner,b)+'L'+draw(small+corner,b)+'Q'+draw(small,b)+' '+draw(small,b-t)+'A'+small+' '+small+' 0 '+(b-a-2*t>180?1:0)+' 0 '+draw(small,a+t)+'Q'+draw(small,a)+' '+draw(small+corner,a)+'L'+draw(big-corner,a)+'Q'+draw(big,a)+' '+draw(big,a+u)+'Z'
+}
+function positionDot(el,a,r){const [x,y]=point(a,r);el.setAttribute('cx',x);el.setAttribute('cy',y)}
+function fanLayout(direction,count){
+ // The wheel never turns to fit its children. Bend only the fan towards free space.
+ // Shrink each surface uniformly about its inner edge. Re-space centres to
+ // maintain narrow, even gaps and fit up to seven children inside the safe arc.
+ const span=Math.min(152/count,Math.min(34,112/Math.min(4,count))*FAN_SCALE*1.055),from=-45+delta(direction,-45);
+ const middle=clamp(from,-123+span*count/2,33-span*count/2);
+ const angles=Array.from({length:count},(_,i)=>middle+(i-(count-1)/2)*span);
+ const near=angles.reduce((best,v,i)=>Math.abs(from-v)<Math.abs(from-angles[best])?i:best,0);
+ const to=angles[near],sign=to>=from?1:0;
+ const radius=a=>{const t=clamp((Math.max(Math.sin(a*rad),-Math.cos(a*rad))-.66)/.34,0,1);return 120-12*t*t*(3-2*t)};
+ const pieces=Math.max(2,Math.ceil(Math.abs(to-from)/3));
+ const route=Array.from({length:pieces+1},(_,i)=>{const a=from+(to-from)*i/pieces;return (i?'L':'M')+draw(radius(a),a)}).join('')+'L'+draw(126,to);
+ return {angles,from,to,span,near,route,entry:radius(from),sign}
+}
+
+function lens(mid,step,focus,intensity,dense){
+ // The same smooth warp for both sides of a blade; positive derivative even at the seam.
+ const bend=a=>a+intensity*((dense?.612:.718)*Math.sin((a-focus)*rad)+.084*Math.sin(2*(a-focus)*rad))/rad;
+ const start=bend(mid-step/2),end=bend(mid+step/2),strength=(1+Math.cos((mid-focus)*rad))*.5;
+ return {angle:(start+end)/2,width:end-start,inner:55+intensity*(4.2-6*strength),outer:107.5+intensity*(14*strength-13.5)};
+}
 function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)')}){
  if(!launch||!dialog)return null;
  const wheel=dialog.querySelector('.ring-wheel'),center=dialog.querySelector('.ring-center'),title=dialog.querySelector('.ring-title'),centerHint=center.querySelector('span');
  const bg=wheel.querySelector('svg'),defs=bg.querySelector('defs');
- // Paint the expensive glass shapes once per catalogue, then rotate one composited layer.
- const rotor=document.createElementNS(NS,'svg');rotor.classList.add('ring-rotor');rotor.setAttribute('viewBox','0 0 280 280');rotor.setAttribute('aria-hidden','true');rotor.append(defs);wheel.insertBefore(rotor,center);
+
+ const reduced=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
+ const rotor=el('svg',{class:'ring-rotor',viewBox:'0 0 246 246','aria-hidden':'true'});
+ const projection=el('svg',{class:'ring-projection',viewBox:'0 0 246 246','aria-hidden':'true'});
+ defs.querySelector('#pcRingSectorGradient').remove();
+ defs.insertAdjacentHTML('afterbegin',`<linearGradient id="pcRingSectorGradient" x1=".26" y1="0" x2=".58" y2="1"><stop stop-color="var(--ring-highlight)"/><stop offset=".18" stop-color="var(--ring-button)"/><stop offset=".69" stop-color="var(--ring-button)"/><stop offset=".94" stop-color="var(--ring-lowlight)"/><stop offset="1" stop-color="var(--ring-button)"/></linearGradient>
+      <linearGradient id="pcRingRimlight" x1=".35" y1=".015" x2=".68" y2=".98"><stop stop-color="var(--ring-glint)"/><stop offset=".19" stop-color="var(--ring-highlight)"/><stop offset=".5" stop-color="var(--ring-button)"/><stop offset=".92" stop-color="var(--ring-ridge)"/><stop offset="1" stop-color="var(--ring-lowlight)"/></linearGradient>
+      <linearGradient id="pcRingCrest" x1=".37" y1="0" x2=".56" y2="1"><stop stop-color="#fff" stop-opacity=".44"/><stop offset=".35" stop-color="#fff" stop-opacity=".08"/><stop offset="1" stop-color="var(--ring-cast)" stop-opacity=".74"/></linearGradient>
+      <linearGradient id="pcRingGraphite" x2=".84" y2="1"><stop stop-color="#414b5b"/><stop offset=".58" stop-color="#1d242e"/><stop offset="1" stop-color="#0c121a"/></linearGradient>
+      <linearGradient id="pcRingEdge" gradientUnits="userSpaceOnUse" x1="20" y1="50" x2="228" y2="170"><stop stop-color="#ffc07f"/><stop offset=".25" stop-color="#fb883b"/><stop offset=".43" stop-color="#ffdfa4"/><stop offset=".54" stop-color="#dcf9ff"/><stop offset=".68" stop-color="#4fc6ff"/><stop offset="1" stop-color="#3164ef"/><animateTransform attributeName="gradientTransform" type="rotate" from="0 123 123" to="360 123 123" dur="4s" repeatCount="indefinite"/></linearGradient>
+      <filter id="pcRingBlur" x="-36%" y="-36%" width="172%" height="172%"><feGaussianBlur stdDeviation="2.5"/></filter>`);
+ if(reduced())defs.querySelector('animateTransform')?.remove();
+ bg.setAttribute('viewBox','0 0 246 246');bg.replaceChildren(defs);
+ const ticks=el('g'),tether=el('g',{class:'ring-tether'}),fan=el('g');
+ const trails=['ring-trail-shine','ring-trail'].map(name=>el('path',{class:name,pathLength:1}));
+ const anchorDot=el('circle',{r:2.3}),endDot=el('circle',{r:1.8});
+ tether.append(...trails,anchorDot,endDot);projection.append(tether,fan);
+ bg.append(ticks);
+ for(let i=0;i<72;i++){
+  const a=i*5,[x,y]=point(a,i%6?117:114),[X,Y]=point(a,121);
+  ticks.append(el('line',{x1:x,y1:y,x2:X,y2:Y,stroke:i===54?'var(--ring-mark)':'var(--ring-rim)','stroke-linecap':'round','stroke-width':i===54?2.4:i%6?.72:1.3,opacity:i%6?.6:1}));
+ }
+ wheel.insertBefore(rotor,center);wheel.insertBefore(projection,center);
+ const hubIcon=el('svg',{viewBox:'0 0 24 24','aria-hidden':'true',class:'ring-hub-icon'});center.prepend(hubIcon);
  let materials=[];
  function tintSurface(path,tone,weight){
   const gradient=document.createElementNS(NS,'linearGradient'),id='pcRingTint'+materials.length;gradient.id=id;gradient.setAttribute('x2','1');gradient.setAttribute('y2','1');
@@ -73,7 +174,7 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
  }
  // Anchor to the real symbol bar height instead of assuming the browser's safe-area geometry.
  const symbolBar=document.getElementById('pcMobChartBar'),tfButton=document.getElementById('pcMobTfBtn'),symbolPill=symbolBar?.querySelector('.mob-sym-pill');
- const trimFields=['background-color','background-image','border-color','border-width','border-style','box-shadow'];
+ const trimFields=['background-color','background-image','border-color','border-width','border-style','box-shadow','color'];
  const nativeTrim=Object.fromEntries(trimFields.map(k=>[k,[tfButton?.style.getPropertyValue(k)||'',tfButton?.style.getPropertyPriority(k)||'']]));
  // Keep the native time selector (favorite tap and long-press editor) intact.
  function placeTime(){if(!tfButton||!symbolPill)return;if(media.matches){if(tfButton.parentElement!==symbolBar||tfButton.nextElementSibling!==symbolPill)symbolBar.insertBefore(tfButton,symbolPill);if(launch.parentElement!==symbolBar||launch.nextElementSibling!==tfButton)symbolBar.insertBefore(launch,tfButton);}else {if(tfButton.parentElement!==symbolPill)symbolPill.append(tfButton);for(const [k,[v,priority]] of Object.entries(nativeTrim))v?tfButton.style.setProperty(k,v,priority):tfButton.style.removeProperty(k);}}
@@ -82,8 +183,12 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
    return [...(drawing?[drawing]:[]),...(favorite?[{...favorite,id:'drawing-favorites',label:'Favoriler',favorite:true,icon:'<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/>'}]:[]),...items.filter(x=>x.id!=='drawing')];};
  const radarMain=()=>originalRadar?.().find(x=>x.id==='radar-open')?.run?.();
  function openBot(card,gear){radarMain();requestAnimationFrame(()=>{const key=card.querySelector('[data-unified-bot]')?.dataset.unifiedBot;
-   if(key&&root.PusulaBotSettingsView?.openRadar?.(key))return;
-   if(gear.getAttribute('aria-expanded')!=='true')gear.click();card.scrollIntoView?.({block:'nearest'});});}
+   const unified=key&&root.PusulaBotSettingsView?.openRadar?.(key);
+   if(unified)return;
+   if(gear.getAttribute('aria-expanded')!=='true')gear.click();
+   // A visible gear alone doesn't guarantee the settings are visible in a half-height sheet.
+   requestAnimationFrame(()=>{if(media.matches&&card.getClientRects().length)card.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'});});
+  });}
  groups.radar=()=>[...document.querySelectorAll('#scBotRows .radar-bot')].flatMap((card,i)=>{
    const gear=card.querySelector('.research-bot-settings'),name=card.querySelector('.radar-bot-name')?.textContent?.trim();
    if(!gear||gear.disabled||!name||card.hidden)return [];
@@ -102,7 +207,7 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
    const c=getComputedStyle(symbolPill);
    // Some premium skins declare the selected time button background with !important;
    // use the actual pill's painted trim, rather than the theme's active accent.
-   const painted={'background-color':c.backgroundColor,'background-image':c.backgroundImage,'border-color':c.borderTopColor,'border-width':c.borderTopWidth,'border-style':c.borderTopStyle,'box-shadow':c.boxShadow};
+   const painted={color:'var(--mx-ink,var(--ring-panel-ink))','background-color':c.backgroundColor,'background-image':c.backgroundImage,'border-color':c.borderTopColor,'border-width':c.borderTopWidth,'border-style':c.borderTopStyle,'box-shadow':c.boxShadow};
    for(const [key,value] of Object.entries(painted))if(tfButton.style.getPropertyValue(key)!==value||tfButton.style.getPropertyPriority(key)!=='important')tfButton.style.setProperty(key,value,'important');
    for(const [key,value] of Object.entries({'--ring-bar-bg':c.backgroundColor,'--ring-bar-image':c.backgroundImage,'--ring-bar-border':c.borderTopColor,'--ring-bar-border-width':c.borderTopWidth,'--ring-bar-shadow':c.boxShadow})){
      if(symbolBar.style.getPropertyValue(key)!==value)symbolBar.style.setProperty(key,value);
@@ -119,88 +224,239 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
  // The actual bar is the containing block: no dependence on root theme style mutations.
  placeTime();document.body.append(dialog);dialog.style.setProperty('box-shadow','none','important');
  if(root.MutationObserver&&symbolBar)new MutationObserver(()=>{if(media.matches&&(launch.parentElement!==symbolBar||launch.nextElementSibling!==tfButton||tfButton.nextElementSibling!==symbolPill))anchor();}).observe(symbolBar,{childList:true});
- const emblem=launch.querySelector('.ring-orb svg');
- if(emblem){emblem.setAttribute('viewBox','0 0 36 36');emblem.setAttribute('aria-hidden','true');emblem.innerHTML='<circle class="pc-compass-bezel" cx="18" cy="18" r="13.6"/><circle cx="18" cy="18" r="10.5" opacity=".35"/><path d="M18 2.5v4M18 29.5v4M2.5 18h4M29.5 18h4M7 7l2.2 2.2M26.8 26.8 29 29M29 7l-2.2 2.2M9.2 26.8 7 29" stroke-width="1.5"/><path class="pc-compass-needle" d="M23.7 7.5 20.6 20.6 15.4 15.4Z"/><path class="pc-compass-south" d="m12.3 28.5 3.1-13.1 5.2 5.2Z"/><circle cx="18" cy="18" r="2" fill="var(--ring-button)" stroke-width="1.2"/>';}
+
+ launch.querySelector('.ring-orb').innerHTML=`<span class="grip" aria-hidden="true"></span>
+    <svg class="ring-rose" viewBox="0 0 246 246" aria-hidden="true">
+     <defs>
+       <linearGradient id="pcRingMiniEdge" gradientUnits="userSpaceOnUse" x1="20" y1="50" x2="228" y2="170"><stop stop-color="#ffc07f"/><stop offset=".25" stop-color="#fb883b"/><stop offset=".43" stop-color="#ffdfa4"/><stop offset=".54" stop-color="#dcf9ff"/><stop offset=".68" stop-color="#4fc6ff"/><stop offset="1" stop-color="#3164ef"/></linearGradient>
+       <linearGradient id="pcRingCrown" x1=".11" x2=".91" y1="0" y2="1"><stop stop-color="#fff"/><stop offset=".26" stop-color="#a6bdd1"/><stop offset=".49" stop-color="#566576"/><stop offset=".72" stop-color="#edf3fa"/><stop offset="1" stop-color="#83919e"/></linearGradient>
+       <linearGradient id="pcRingTooth" x1=".32" x2=".5" y1="0" y2="1"><stop stop-color="#f5fbff"/><stop offset=".6" stop-color="#b7c9d8"/><stop offset="1" stop-color="#7b90a4"/></linearGradient>
+       <linearGradient id="pcRingLit" x1=".12" x2=".86" y1="0" y2=".96"><stop stop-color="#fff5d2"/><stop offset=".72" stop-color="#ffb05c"/><stop offset="1" stop-color="#ff7f35"/></linearGradient>
+       <radialGradient id="pcRingCore" cx=".44" cy=".36" r=".62"><stop stop-color="#425164"/><stop offset="1" stop-color="#101723"/></radialGradient>
+     </defs>
+     <circle cx="123" cy="123" r="119" fill="url(#pcRingCrown)"/>
+     <circle cx="123" cy="123" r="112" fill="#0c1520"/>
+     <circle class="light-track" cx="123" cy="123" r="106" fill="none" stroke="url(#pcRingMiniEdge)" stroke-width="7"/>
+     <g id="pcRingMiniblades"></g>
+     <circle cx="123" cy="123" r="61" fill="url(#pcRingCore)" stroke="#697d93" stroke-width="3"/>
+     <g id="pcRingNeedle" class="pc-compass-needle">
+       <path d="M123 64 145 123 123 115 101 123Z" fill="url(#pcRingLit)"/>
+       <path d="M123 182 145 123 123 132 101 123Z" fill="#62caff"/>
+       <path d="M123 64 101 123 123 115ZM123 132 145 123 123 182Z" fill="#fff" opacity=".54"/>
+       <circle cx="123" cy="123" r="12" fill="url(#pcRingCrown)" stroke="#101723" stroke-width="4"/>
+     </g>
+    </svg>
+    <span class="grip" aria-hidden="true"></span>`;
+ const mini=launch.querySelector('#pcRingMiniblades'),needle=launch.querySelector('#pcRingNeedle'),miniTiles=[];
+ for(let i=0;i<7;i++){
+  const mid=-90+i*360/7,cell=el('path',{d:blade(mid-22.8,mid+22.8,68,98)});
+  miniTiles.push(cell);mini.append(cell);
+ }
  launch.style.setProperty('background','transparent','important');launch.style.setProperty('box-shadow','none','important');launch.style.setProperty('border','0','important');
- // Generic finish skins use high-specificity important rules. The center and
- // sectors use their explicit theme tokens instead of being repainted as buttons.
  center.style.setProperty('color','var(--ring-panel-ink)','important');
  center.style.setProperty('background','var(--ring-center-material)','important');
  center.style.setProperty('border-radius','50%','important');
- center.style.setProperty('box-shadow','inset 0 2px 2px var(--ring-shine),inset 0 -3px 5px var(--ring-shadow),0 0 0 2px var(--ring-edge),0 3px 5px var(--ring-shadow)','important');
+ center.style.setProperty('box-shadow','var(--ring-hub-shadow)','important');
  if(root.ResizeObserver&&symbolBar)new ResizeObserver(anchor).observe(symbolBar);
  root.addEventListener('resize',anchor);root.visualViewport?.addEventListener('resize',anchor);
  requestAnimationFrame(anchor);
- let level=null,trail=[],entries=[],paths=[],lips=[],buttons=[],rotation=0,drag=null,page=0,anim=0,idleTimer=0,closeTimer=0,closing=false,epoch=0,pendingAction=null,blockClickUntil=0,paintFrame=0,highlight=-1;
- const reduced=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;const sound=makeDetentSound(root.AudioContext||root.webkitAudioContext);root.addEventListener('pagehide',sound.close);
- for(let i=0;i<60;i++){
-  const a=pt(i%5===0?132:135,i*6),b=pt(138,i*6),line=document.createElementNS(NS,'line');
-  for(const [k,v] of Object.entries({x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:i%5===0?'#b9d1db99':'#b9d1db44','stroke-width':i%5===0?'1.4':'.7'}))line.setAttribute(k,v);
-  if(i===45)line.classList.add('ring-marker');bg.append(line);
+ let level=null,trail=[],entries=[],cells=[],outer=[],layout=null,rotation=0,drag=null,page=0,anim=0,idleTimer=0,closeTimer=0,closing=false,epoch=0,pendingAction=null,suppressClick=false,paintFrame=0;
+ let focus=-90,target=-90,intensity=0,picked=-1,hover=-1,previous=0,pressDelay=0,hoverTimer=0;
+ const sound=makeDetentSound(root.AudioContext||root.webkitAudioContext);root.addEventListener('pagehide',sound.close);
+ const step=()=>360/Math.max(1,entries.length);
+ const resting=()=>level?.id==='radar'?'Bot ana panelini aç':level?'Ana kataloğa dön':'Halka menüsünü kapat';
+ function message(item,hint){
+  const name=item?compactNames[item.id]||visibleLabel(item):level?.id==='radar'?'Botlar':level?.label||'Pusula';
+  const text=hint||(level?.id==='radar'?'Ana panel':level?'Geri':'Kapat');
+  const symbol=item?iconFor(item):glyph(level?.id==='radar'?'radar':level?'back':'compass');
+  if(title.textContent!==name){title.textContent=name;title.classList.toggle('ring-long',name.length>13);}
+  if(centerHint.textContent!==text)centerHint.textContent=text;
+  if(hubIcon.dataset.key!==symbol){hubIcon.innerHTML=symbol;hubIcon.dataset.key=symbol;}
+ }
+ function showCompass(){
+  mini.style.transform='rotate('+rotation+'deg)';
+  const bearing=picked>=0?focus+90:31+rotation;
+  needle.style.transform='rotate('+bearing+'deg)';
+  const marker=((Math.round((bearing-rotation)*7/360)%7)+7)%7;
+  miniTiles.forEach((e,i)=>e.classList.toggle('lit',i===marker));
+ }
+ function cell(item,index,external=false){
+  const g=el('g',{class:'ring-cell'}),surface=external?el('g'):g;
+  if(external){
+   const a=layout.angles[index],h=layout.span/2,[x,y]=point(a,FAN_IN);
+   const hit=el('path',{class:'ring-fan-hit',d:blade(a-h,a+h,123,fanEdge+6),'data-ring-slot':index});
+   surface.setAttribute('transform','translate('+x+' '+y+') scale('+FAN_SCALE+') translate('+(-x)+' '+(-y)+')');
+   g.append(hit,surface);
+  }
+  const path=el('path',{class:'ring-sector-path'}),lip=el('path',{class:'ring-sector-lip'}),glow=el('path',{class:'ring-glow'}),crest=el('path',{class:'ring-crest'});
+  if(item.favorite){path.classList.add('ring-favorite-path');tintSurface(path,'var(--ring-favorite-fill)',28);}
+  if(item.tone&&CSS.supports('color',item.tone)){path.classList.add('ring-bot-path');path.style.setProperty('--ring-bot-tint',item.tone);tintSurface(path,item.tone,35);}
+  path.classList.toggle('active',!!item.active);path.classList.toggle('disabled',!!item.disabled);
+  surface.append(lip,glow,path,crest);(external?fan:rotor).append(g);
+  const b=document.createElement('button');b.type='button';b.className='ring-sector';b.dataset[level||external?'ringAction':'ringGroup']=item.id;
+  b.setAttribute('aria-label',item.fullLabel||item.label);b.classList.toggle('ring-favorite',!!item.favorite);b.setAttribute('aria-pressed',String(!!item.active));b.disabled=!!item.disabled;
+  b.classList.toggle('ring-satellite',external);
+  if(!external&&(!level||item.children))b.setAttribute('aria-expanded','false');
+  if(external&&item.children)b.setAttribute('aria-haspopup','true');
+  const tint=item.favorite?'var(--ring-favorite-ink)':item.active?'var(--ring-active-ink)':'var(--ring-ink)';
+  b.style.setProperty('color','var(--ring-key-ink,'+tint+')','important');
+  for(const prop of ['background','box-shadow','border'])b.style.setProperty(prop,'none','important');
+  const svg=el('svg',{viewBox:'0 0 24 24','aria-hidden':'true'});svg.innerHTML=iconFor(item);
+  const label=document.createElement('span');label.textContent=compactNames[item.id]||visibleLabel(item);b.title=item.fullLabel||item.label;
+  b.classList.toggle('ring-emoji',!!item.emoji);if(!item.emoji)b.append(svg);b.append(label);
+  b.addEventListener('click',e=>{if(e.detail===0&&!drag)external?activateOuter(item):activate(item.id);});
+  b.addEventListener('focus',()=>{if(!dialog.open||!b.matches(':focus-visible')||drag)return;touch();if(external)hoverFan(index);else if(!layout)pointTo(index);});
+  wheel.append(b);
+  return {item,b,g,lip,path,glow,crest,external};
+ }
+ function place(c,mid,span,inner,radius,selected){
+  const {b,g,lip,path,glow,crest,external}=c;
+  const angle=mid+(external?0:rotation),width=external?span/(FAN_SCALE*1.055):span;
+  // Rotation is composited; do not rebuild any paths during an ordinary spin.
+  const shapeKey=[mid,width,inner,radius].map(n=>n.toFixed(3)).join('|');
+  if(c.shape!==shapeKey){
+   const gap=Math.min(1.55,width*.053),a=mid-width/2+gap,z=mid+width/2-gap;
+   const shape=blade(a,z,inner,radius);
+   lip.setAttribute('d',shape);path.setAttribute('d',shape);glow.setAttribute('d',shape);
+   crest.setAttribute('d',blade(a+.83,z-.83,inner+1.55,radius-1.6));
+   c.shape=shapeKey;
+  }
+  if(selected!==c.selected){
+   c.selected=selected;g.classList.toggle('ring-lit',selected);b.classList.toggle('ring-lit',selected);
+  }
+  const dense=!external&&entries.length>8;
+  const distance=external?FAN_IN+(radius-inner)*.53*FAN_SCALE:inner+(radius-inner)*.53;
+  const factor=external?1:clamp(Math.pow(width/step(),.62),.64,1.18);
+  const rotate=dense&&!selected;
+  let tilt=delta(angle,0);if(tilt>90)tilt-=180;else if(tilt<-90)tilt+=180;
+  c.angle=angle;c.half=span/2;
+  b.style.setProperty('--ring-x',(distance*Math.cos(angle*rad)/246).toFixed(6));
+  b.style.setProperty('--ring-y',(distance*Math.sin(angle*rad)/246).toFixed(6));
+  b.style.setProperty('--ring-size',factor.toFixed(3));
+  b.classList.toggle('ring-compact',!external&&!selected&&intensity>.04&&(dense?width<step()*.87:width<40));
+  if(dense){b.style.setProperty('--ring-label-angle',(rotate?tilt:0)+'deg');b.style.setProperty('--ring-label-unrotate',(rotate?-tilt:0)+'deg');}
+ }
+ function render(){
+  rotor.style.transform='rotate('+rotation+'deg)';
+  const gap=step();
+  cells.forEach((c,i)=>{
+   const p=lens(-90+i*gap,gap,focus-rotation,intensity,cells.length>8);
+   place(c,p.angle,p.width,p.inner,p.outer,picked===i&&intensity>.02);
+  });
+  if(layout)outer.forEach((c,i)=>place(c,layout.angles[i],layout.span,FAN_IN,FAN_OUT,hover===i));
+  center.style.setProperty('--ring-focus',(focus+90)+'deg');center.style.setProperty('--ring-intensity',intensity.toFixed(3));
+  ticks.style.opacity=String(1-.46*intensity);showCompass();
+ }
+ function queueRender(){
+  if(paintFrame)return;
+  paintFrame=requestAnimationFrame(t=>{
+   paintFrame=0;const dt=clamp(t-previous||16,1,drag?40:400);previous=t;
+   const rate=reduced()?1:1-Math.exp(-dt/(drag?27:53)),goal=picked<0?0:1;
+   focus+=delta(target,focus)*rate;intensity+=(goal-intensity)*rate;
+   if(Math.abs(delta(target,focus))>.1||Math.abs(goal-intensity)>.002)queueRender();
+   else {focus=target;intensity=goal;}
+   render();
+  });
+ }
+ function pointTo(i,a=-90+rotation+i*step()){
+  if(!cells[i])return;
+  if(picked!==i){if(drag&&picked!==-1)sound.tick();picked=i;previous=performance.now();}
+  target=a;if(!intensity)focus=target;
+  const item=entries[i];
+  message(item,layout?'Dış menü':item.disabled?'Pasif':level&&!item.children?'Seç':'Menü');queueRender();
+ }
+ function clearFocus(){if(picked>=0)previous=performance.now();picked=-1;message();queueRender();}
+ function hoverFan(i){
+  if(hover===i)return;
+  hover=i;if(i>=0){if(drag)sound.tick();message(outer[i].item,outer[i].item.disabled?'Pasif':outer[i].item.children?'İç menü':'Seç');}
+  else if(picked>=0)pointTo(picked);
+  queueRender();
+ }
+ function hideFan(fold=false){
+  if(!layout)return;
+  if(fold&&!reduced()){
+   const old=fan.cloneNode(true);old.classList.add('ring-retract');projection.insertBefore(old,fan);
+   const turn=layout.from-layout.to;
+   const a=old.animate([{opacity:1,transform:'none'},{opacity:0,transform:'rotate('+turn+'deg) scale(.65)'}],{duration:155,easing:'ease-in',fill:'forwards'});
+   a.onfinish=a.oncancel=()=>old.remove();
+  }
+  cells[picked]?.b.setAttribute('aria-expanded','false');
+  for(const c of outer)c.b.remove();
+  for(const gradient of materials.splice(layout.materialStart))gradient.remove();
+  outer=[];layout=null;hover=-1;tether.classList.remove('open');fan.replaceChildren();
+  dialog.classList.remove('ring-fanned');center.setAttribute('aria-label',resting());clearFocus();
+ }
+ function project(i,items){
+  hideFan();cancelAnimationFrame(anim);
+  layout=fanLayout(-90+rotation+i*step(),items.length);layout.materialStart=materials.length;
+  dialog.classList.add('ring-fanned');cells[i].b.setAttribute('aria-expanded','true');
+  center.setAttribute('aria-label',entries[i].id==='draw'?'Ana kataloğa dön':'Dış menüyü kapat');pointTo(i);
+  outer=items.map((it,j)=>cell(it,j,true));
+  for(const line of trails){line.setAttribute('d',layout.route);if(!reduced())line.animate([{strokeDashoffset:1},{strokeDashoffset:0}],{duration:210,easing:'ease-out'});}
+  positionDot(anchorDot,layout.from,layout.entry);positionDot(endDot,layout.to,126);tether.classList.add('open');
+  render();
+  if(!reduced())outer.forEach((c,j)=>{
+   const turn=layout.from-layout.angles[j],offset=Math.abs(j-layout.near);
+   // Keep touch targets fixed while the visual fan unfolds from the source blade.
+   const motion={duration:330,delay:offset*31,fill:'backwards',easing:'cubic-bezier(.2,.75,.25,1)'};
+   c.g.animate([
+    {opacity:0,transform:'rotate('+turn+'deg) scale(.58)'},
+    {opacity:.8,transform:'rotate('+(turn*.39)+'deg) scale(.82)',offset:.34},
+    {opacity:1,transform:'rotate('+(-Math.sign(turn)*1.6)+'deg) scale(1.022)',offset:.74},
+    {opacity:1,transform:'none'}
+   ],motion);
+   c.b.animate([{opacity:0},{opacity:0,offset:.35},{opacity:1}],motion);
+  });
  }
  function buildCatalog(next=null,nextPage=0,previousRotation=0){
-  cancelAnimationFrame(anim);cancelAnimationFrame(paintFrame);paintFrame=0;highlight=-1;epoch++;rotation=previousRotation;level=next;page=nextPage;
-  for(const x of [...paths,...lips,...buttons,...materials])x.remove();paths=[];lips=[];buttons=[];materials=[];
+  hideFan();cancelAnimationFrame(anim);cancelAnimationFrame(paintFrame);paintFrame=0;
+  epoch++;rotation=previousRotation;level=next;page=nextPage;picked=-1;intensity=0;
+  for(const x of [...cells.map(c=>c.b),...materials])x.remove();
+  rotor.replaceChildren();materials=[];
   dialog.classList.toggle('ring-submenu',!!level);
   if(level){
    const result=catalogPage(level.items?.()||[],page);page=result.index;entries=result.items;
-  }else entries=visibleSectors.map(([id,label,icon])=>({id,label,icon}));
-  const radarHub=level?.id==='radar';dialog.classList.toggle('ring-radar',radarHub);back.hidden=!radarHub;title.textContent=radarHub?'Botlar':level?level.label:'PUSULA';
+  }else entries=visibleSectors.map(([id,label])=>({id,label,icon:glyph(id)}));
+  const radarHub=level?.id==='radar';dialog.classList.toggle('ring-radar',radarHub);back.hidden=!radarHub;
   wheel.classList.toggle('ring-dense',entries.length>8);wheel.classList.toggle('ring-radial-labels',entries.length>8);
-  centerHint.textContent=radarHub?'Ana panel':level?'‹ GERİ':'×';
-  center.setAttribute('aria-label',radarHub?'Bot ana panelini aç':level?'Ana kataloğa dön':'Halka menüsünü kapat');
-  for(const item of entries){
-   const path=document.createElementNS(NS,'path');path.classList.add('ring-sector-path');path.classList.toggle('ring-favorite-path',!!item.favorite);
-   if(item.favorite)tintSurface(path,'var(--ring-favorite-fill)',28);
-   if(item.tone&&CSS.supports('color',item.tone)){path.classList.add('ring-bot-path');path.style.setProperty('--ring-bot-tint',item.tone);tintSurface(path,item.tone,45);}
-   const lip=document.createElementNS(NS,'path');lip.classList.add('ring-sector-lip');rotor.append(lip,path);lips.push(lip);paths.push(path);
-   const b=document.createElement('button');b.type='button';b.className='ring-sector';b.dataset[level?'ringAction':'ringGroup']=item.id;b.setAttribute('aria-label',item.fullLabel||item.label);b.classList.toggle('ring-favorite',!!item.favorite);b.setAttribute('aria-pressed',String(!!item.active));b.disabled=!!item.disabled;
-   b.style.setProperty('color',item.favorite?'var(--ring-favorite-ink)':item.active?'var(--ring-active-ink)':'var(--ring-ink)','important');
-   b.style.setProperty('background','none','important');b.style.setProperty('box-shadow','none','important');b.style.setProperty('border','0','important');
-   const icon=item.icon||actionIcons[item.id]||(item.id.startsWith('tf-')?sectors[0][2]:sectors.find(s=>s[0]===level?.id)?.[2]||actionIcons.more);
-   const svg=document.createElementNS(NS,'svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.innerHTML=icon;
-   const label=document.createElement('span');label.textContent=visibleLabel(item);b.title=item.fullLabel||item.label;b.classList.toggle('ring-emoji',!!item.emoji);if(!item.emoji)b.append(svg);b.append(label);
-   // Pointer taps are dispatched once on release; keyboard/programmatic activation remains native.
-   b.addEventListener('click',e=>{if(e.detail===0&&!drag)activate(item.id);});
-   wheel.append(b);buttons.push(b);
-  }
-  const step=360/Math.max(1,entries.length),inset=Math.min(2.5,step*.06);
-  entries.forEach((item,i)=>{const angle=-90+i*step,shape=wedge(angle-step/2+inset,angle+step/2-inset,item.active?130:125);
-   paths[i].classList.toggle('active',!!item.active);paths[i].classList.toggle('disabled',!!item.disabled);lips[i].setAttribute('d',shape);paths[i].setAttribute('d',shape);});
-  render();
-  // A restrained catalogue morph; the wheel remains anchored to the same left edge.
+  center.setAttribute('aria-label',resting());message();
+  cells=entries.map((item,i)=>cell(item,i));render();
   if(!reduced()&&dialog.open){wheel.classList.remove('ring-catalog-enter');void wheel.offsetWidth;wheel.classList.add('ring-catalog-enter');}
  }
- function render(){
-  const step=360/Math.max(1,entries.length);
-  rotor.style.transform='rotate('+rotation+'deg)';
-  // No path regeneration, no left/top writes or forced layout during motion.
-  entries.forEach((item,i)=>{const angle=-90+i*step+rotation,rad=angle*Math.PI/180;
-   const x=86*Math.cos(rad)/280,y=86*Math.sin(rad)/280;
-   let labelAngle=delta(angle,0);if(labelAngle>90)labelAngle-=180;else if(labelAngle<-90)labelAngle+=180;
-   buttons[i].style.setProperty('--ring-x',x.toFixed(6));buttons[i].style.setProperty('--ring-y',y.toFixed(6));
-   if(entries.length>8){buttons[i].style.setProperty('--ring-label-angle',labelAngle+'deg');buttons[i].style.setProperty('--ring-label-unrotate',(-labelAngle)+'deg');}
-  });
-  const selected=drag?.moved&&entries.length?sectorIndex(-90,rotation,entries.length):-1;
-  if(selected!==highlight){paths[highlight]?.classList.remove('ring-detent');paths[selected]?.classList.add('ring-detent');highlight=selected;}
- }
- function queueRender(){
-  if(!paintFrame)paintFrame=requestAnimationFrame(()=>{paintFrame=0;render();});
- }
  function animateTo(target,duration=250){
-  cancelAnimationFrame(anim);cancelAnimationFrame(paintFrame);paintFrame=0;const start=rotation,d=target-start,t0=performance.now(),token=++epoch;
+  cancelAnimationFrame(anim);
+  const start=rotation,d=target-start,t0=performance.now(),token=++epoch;
   if(reduced()||Math.abs(d)<.01){rotation=target;render();return;}
-  const frame=t=>{if(token!==epoch)return;const u=Math.min(1,(t-t0)/duration);rotation=start+d*(1-Math.pow(1-u,3));render();if(u<1)anim=requestAnimationFrame(frame);};
+  const frame=t=>{if(token!==epoch)return;const u=clamp((t-t0)/duration,0,1);rotation=start+d*(1-Math.pow(1-u,3));if(u===1&&picked<0)intensity=0;if(!paintFrame||u===1)render();if(u<1)anim=requestAnimationFrame(frame);};
   anim=requestAnimationFrame(frame);
  }
+ function fanItems(i){
+  const item=entries[i];if(!item)return;
+  // Only a top-level group can project. Drawing's outer controls open
+  // their third-level tools on the inner dial, even for a small collection.
+  if(level||item.id==='radar'||item.id==='settings')return;
+  const list=groups[item.id]?.();
+  if(list?.length&&list.length<=7)return list;
+ }
+ function activateOuter(item){
+  if(!dialog.open||closing||!layout||!item||item.disabled)return;
+  touch();
+  if(!item.children){finish(item);return;}
+  trail=[{level,page,rotation,projection:entries[picked].id}];
+  buildCatalog({id:item.id,label:item.label,items:item.children});
+  center.focus({preventScroll:true});
+ }
+ function finish(item){if(!closing&&dialog.open&&!item.disabled){sound.tick();close(false,item.run);}}
  function activate(key){
   if(!dialog.open||closing)return;touch();
-  const item=entries.find(x=>x.id===key);if(!item||item.disabled)return;
+  const i=entries.findIndex(x=>x.id===key),item=entries[i];if(!item||item.disabled)return;
+  if(layout){const same=picked===i;hideFan(true);if(same)return;}
+  const items=fanItems(i);
+  if(items){project(i,items);return;}
   if(!level){trail=[{level:null,page:0,rotation}];buildCatalog({id:key,label:item.label,items:groups[key]});center.focus({preventScroll:true});return;}
   if(item.children){trail.push({level,page,rotation});buildCatalog({id:item.id,label:item.label,items:item.children});center.focus({preventScroll:true});return;}
   if(item.more){buildCatalog(level,page+1);center.focus({preventScroll:true});return;}
-  // Complete the action only after the island retracts, so other modal controls can open.
-  close(false,item.run);
+  finish(item);
  }
  function touch(){
   launch.classList.remove('ring-idle');clearTimeout(idleTimer);
@@ -208,71 +464,130 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
  }
  function close(immediate=false,action=null){
   if(action&&!pendingAction)pendingAction=action;
-  clearTimeout(idleTimer);clearTimeout(closeTimer);cancelAnimationFrame(anim);cancelAnimationFrame(paintFrame);paintFrame=0;epoch++;const held=drag;drag=null;if(held&&wheel.hasPointerCapture(held.id))wheel.releasePointerCapture(held.id);
+  clearTimeout(idleTimer);clearTimeout(closeTimer);clearTimeout(pressDelay);clearTimeout(hoverTimer);cancelAnimationFrame(anim);cancelAnimationFrame(paintFrame);paintFrame=0;epoch++;const held=drag;drag=null;if(held&&wheel.hasPointerCapture(held.id))wheel.releasePointerCapture(held.id);
   if(!dialog.open)return;
   const finish=()=>{const run=pendingAction;pendingAction=null;closing=false;dialog.classList.remove('ring-closing');if(dialog.open)dialog.close();launch.setAttribute('aria-expanded','false');launch.classList.add('ring-idle');trail=[];buildCatalog(null);if(typeof run==='function')run();};
   if(immediate||reduced()){finish();return;}
   closing=true;dialog.classList.add('ring-closing');closeTimer=setTimeout(finish,275);
  }
- function pointAngle(e,r=wheel.getBoundingClientRect()){return Math.atan2(e.clientY-r.top-r.height/2,e.clientX-r.left-r.width/2)*180/Math.PI;}
- function pointKey(e,r=wheel.getBoundingClientRect()){
-  const btn=e.target.closest('[data-ring-group],[data-ring-action]');if(btn)return btn.dataset.ringGroup||btn.dataset.ringAction;
-  const distance=Math.hypot(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2);
-  if(distance<r.width*.17||distance>r.width*.49||!entries.length)return null;
-  return entries[sectorIndex(pointAngle(e,r),rotation,entries.length)]?.id;
+ function hit(e,r=drag?.rect||wheel.getBoundingClientRect()){
+  const x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
+  return {a:Math.atan2(y,x)/rad,r:Math.hypot(x,y)*246/r.width};
  }
+ function fanHit(p){return outer.findIndex(c=>p.r>=121&&p.r<=fanEdge+7&&Math.abs(delta(p.a,c.angle))<=c.half);}
+ function look(p){
+  if(layout){hoverFan(fanHit(p));return;}
+  if(p.r<44||p.r>126){clearFocus();return;}
+  const i=sectorIndex(p.a,rotation,cells.length);
+  const sticky=picked>=0&&Math.abs(delta(p.a,-90+rotation+picked*step()))<step()*.53;
+  pointTo(sticky?picked:i,p.a);
+ }
+ function hubTap(){
+  if(closing)return;touch();
+  if(layout){hideFan(true);return;}
+  if(level?.id==='radar'){close(false,radarMain);return;}
+  if(level)goBack();else close();
+ }
+ // All physical touches here are handled by pointer capture. Suppress the legacy
+ // mouse sequence *before* a fast/reduced-motion action can expose a native select.
+ wheel.addEventListener('touchstart',e=>{if(e.cancelable)e.preventDefault();},{passive:false});
  wheel.addEventListener('pointerdown',e=>{
-  if(e.button!==0||e.target.closest('.ring-center')||closing||drag)return;
-  touch();cancelAnimationFrame(anim);cancelAnimationFrame(paintFrame);paintFrame=0;epoch++;blockClickUntil=0;sound.prepare();
-  // Capture on the wheel immediately, even if the gesture starts on a moving button.
-  // The transfer of implicit touch capture from a child must not end the gesture.
-  const r=wheel.getBoundingClientRect(),a=pointAngle(e,r);
-  drag={id:e.pointerId,startX:e.clientX,startY:e.clientY,rect:r,angle:a,moved:false,slot:detentSlot(rotation,entries.length),key:pointKey(e,r),startRotation:rotation,travel:0,lastTime:performance.now(),velocity:0};
+  if(e.button!==0||closing||drag)return;
+  const rect=wheel.getBoundingClientRect(),p=hit(e,rect);
+  const b=e.target.closest('.ring-sector'),slot=e.target.closest('[data-ring-slot]');
+  const j=slot?Number(slot.dataset.ringSlot):b?.classList.contains('ring-satellite')?outer.findIndex(c=>c.b===b):fanHit(p);
+  const zone=j>=0?'outer':p.r<50?'hub':'turn';
+  if(j<0&&p.r>125)return;
+  const i=j>=0?j:b?cells.findIndex(c=>c.b===b):cells.findIndex(c=>Math.abs(delta(p.a,c.angle))<=c.half);
+  touch();clearTimeout(hoverTimer);cancelAnimationFrame(anim);epoch++;suppressClick=false;sound.prepare();
+  if(zone==='turn'&&layout&&picked!==i)hideFan();
+  drag={id:e.pointerId,startX:e.clientX,startY:e.clientY,rect,angle:p.a,radius:p.r,moved:false,slot:detentSlot(rotation,entries.length),i,zone,startRotation:rotation,travel:0,lastTime:performance.now(),velocity:0};
   try{wheel.setPointerCapture(e.pointerId);}catch(_){}
+  if(zone==='turn'){
+   pointTo(i);pressDelay=setTimeout(()=>{if(drag&&!drag.moved)drag.explore=true;},175);
+  }else if(zone==='outer')hoverFan(i);
  });
  wheel.addEventListener('pointermove',e=>{
-  if(!drag||drag.id!==e.pointerId)return;
-  const a=pointAngle(e,drag.rect),d=delta(a,drag.angle),now=performance.now(),dt=now-drag.lastTime;
-  drag.travel+=d;drag.angle=a;drag.lastTime=now;
-  if(dt>0)drag.velocity=dt>100?d/dt:drag.velocity*.55+(d/dt)*.45;
-  if(!drag.moved&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>4)drag.moved=true;
-  if(!drag.moved)return;
+  const p=hit(e);clearTimeout(hoverTimer);
+  if(!drag){if(e.pointerType==='mouse'&&!closing)look(p);return;}
+  if(drag.id!==e.pointerId)return;
   if(e.cancelable)e.preventDefault();
+  if(!drag.moved&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>4){
+   clearTimeout(pressDelay);
+   // A long hold only changes mode on an inward motion. Even a delayed first
+   // tangential move must spin, not turn into an accidental tool selection.
+   if(drag.zone==='turn'&&drag.explore&&drag.radius-p.r>4&&Math.abs(delta(p.a,drag.angle))<9){drag.zone='hub';hideFan();}
+   drag.moved=true;
+  }
+  if(!drag.moved)return;
+  if(drag.zone==='hub'){
+   if(layout&&p.r<106)hideFan();
+   const items=!layout&&p.r>123&&picked>=0?fanItems(picked):null;
+   if(items)project(picked,items);
+   look(p);return;
+  }
+  if(drag.zone==='outer'){hoverFan(fanHit(p));return;}
+  if(p.r>125&&!layout&&Math.abs(drag.travel)<16){
+   const items=fanItems(drag.i);
+   if(items){project(drag.i,items);drag.zone='outer';hoverFan(fanHit(p));return;}
+  }
+  if(layout)hideFan();
+  if(p.r<24){drag.angle=p.a;drag.velocity=0;return;}
+  const d=delta(p.a,drag.angle),now=performance.now(),dt=now-drag.lastTime;
+  drag.travel+=d;drag.angle=p.a;drag.lastTime=now;
+  if(dt>0)drag.velocity=dt>100?d/dt:drag.velocity*.55+(d/Math.max(5,dt))*.45;
   rotation=drag.startRotation+drag.travel;
+  target=focus=-90+rotation+drag.i*step();
   const slot=detentSlot(rotation,entries.length);if(slot!==drag.slot){drag.slot=slot;sound.tick();}
   queueRender();
+ },{passive:false});
+ wheel.addEventListener('pointerleave',e=>{
+  if(!drag&&!layout&&e.pointerType==='mouse')hoverTimer=setTimeout(()=>{if(!drag&&!layout)clearFocus();},130);
  });
  function release(e,cancelled=false){
   if(!drag||drag.id!==e.pointerId)return;
-  const d=drag;drag=null;if(wheel.hasPointerCapture(e.pointerId))wheel.releasePointerCapture(e.pointerId);touch();
-  blockClickUntil=performance.now()+300;
-  if(d.moved||cancelled){
-   const step=360/Math.max(1,entries.length);
-   // A quick flick continues briefly in its own direction; a slow drag snaps locally.
-   const flick=!cancelled&&!reduced()&&performance.now()-d.lastTime<90?Math.max(-120,Math.min(120,d.velocity*95)):0;
-   animateTo(Math.round((rotation+flick)/step)*step,Math.abs(flick)>20?380:180);return;
+  const d=drag,p=hit(e);drag=null;clearTimeout(pressDelay);
+  if(wheel.hasPointerCapture(e.pointerId))wheel.releasePointerCapture(e.pointerId);
+  touch();suppressClick=true;
+  if(cancelled){hideFan();clearFocus();return;}
+  if(d.zone==='hub'&&!d.moved){hubTap();return;}
+  if(d.zone==='outer'||(layout&&d.zone==='hub')){
+   if(d.moved)hoverFan(fanHit(p));
+   if(hover>=0)activateOuter(outer[hover].item);return;
   }
-  if(d.key)activate(d.key);
+  if(d.zone==='turn'&&d.moved){
+   const gap=step(),flick=!reduced()&&performance.now()-d.lastTime<90?clamp(d.velocity*95,-120,120):0;
+   clearFocus();animateTo(Math.round((rotation+flick)/gap)*gap,Math.abs(flick)>20?380:180);return;
+  }
+  if(d.zone==='hub'&&p.r<46){clearFocus();return;}
+  const item=entries[d.zone==='hub'?picked:d.i];
+  if(item&&!item.disabled)activate(item.id);else clearFocus();
  }
  wheel.addEventListener('pointerup',e=>release(e));wheel.addEventListener('pointercancel',e=>release(e,true));
  wheel.addEventListener('lostpointercapture',e=>{if(e.target===wheel&&drag)release(e,true);});
- launch.addEventListener('click',()=>{if(!media.matches)return;if(dialog.open){close();return;}sound.prepare();anchor();onOpen?.();trail=[];blockClickUntil=0;buildCatalog(null);closing=false;dialog.show();launch.setAttribute('aria-expanded','true');touch();center.focus({preventScroll:true});});
- function goBack(){if(closing)return;touch();const prev=trail.pop();buildCatalog(prev?.level||null,prev?.page||0,prev?.rotation||0);center.focus({preventScroll:true});}
+ launch.addEventListener('click',()=>{if(!media.matches)return;if(dialog.open){close();return;}sound.prepare();anchor();onOpen?.();trail=[];suppressClick=false;buildCatalog(null);closing=false;dialog.show();launch.setAttribute('aria-expanded','true');touch();center.focus({preventScroll:true});});
+ function goBack(){
+  if(closing)return;touch();
+  const prev=trail.pop();buildCatalog(prev?.level||null,prev?.page||0,prev?.rotation||0);
+  if(prev?.projection)activate(prev.projection);
+  center.focus({preventScroll:true});
+ }
  back.addEventListener('click',goBack);
- center.addEventListener('click',()=>{if(closing)return;if(level?.id==='radar'){close(false,radarMain);return;}if(level)goBack();else close();});
+ center.addEventListener('click',e=>{if(e.detail===0&&!drag)hubTap();});
  dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
  dialog.addEventListener('close',()=>{launch.setAttribute('aria-expanded','false');clearTimeout(idleTimer);launch.classList.add('ring-idle');});
  dialog.addEventListener('click',e=>{if(e.target===dialog)close();});
  // Non-modal: the transparent surrounding page is never a modal hit area.
  // Leaving the square closes the ring without swallowing the chart gesture.
- document.addEventListener('pointerdown',e=>{blockClickUntil=0;if(dialog.open&&!dialog.contains(e.target)&&!launch.contains(e.target))close(true);},true);
+ document.addEventListener('pointerdown',e=>{suppressClick=false;if(dialog.open&&!dialog.contains(e.target)&&!launch.contains(e.target))close(true);},true);
  // A native compatibility click may be retargeted to the newly revealed menu
- // after our pointerup already activated it. Never invoke a second control.
- document.addEventListener('click',e=>{if(e.detail>0&&performance.now()<blockClickUntil){blockClickUntil=0;e.preventDefault();e.stopImmediatePropagation();}},true);
- document.addEventListener('keydown',e=>{if(dialog.open&&e.key==='Escape'){e.preventDefault();close();}},true);
+ // after our pointerup already activated it. Capture before document-level dismissals,
+ // even if a busy renderer delayed compatibility events. A fresh pointerdown resets it.
+ root.addEventListener('click',e=>{if(e.detail>0&&suppressClick){suppressClick=false;e.preventDefault();e.stopImmediatePropagation();}},true);
+ document.addEventListener('keydown',e=>{if(dialog.open&&e.key==='Escape'){e.preventDefault();if(layout)hideFan(true);else close();}},true);
  media.addEventListener('change',()=>{placeTime();if(!media.matches)close(true);else anchor();});
  buildCatalog(null);launch.classList.add('ring-idle');
  return {close};
 }
-root.PusulaMobileRing={enabled,mount,sectors:visibleSectors,wedge,catalogPage,sectorIndex,delta,detentSlot,makeDetentSound};
+root.PusulaMobileRing={enabled,mount,sectors:visibleSectors,wedge,catalogPage,sectorIndex,delta,detentSlot,makeDetentSound,lens,fanLayout};
 })(globalThis);

@@ -8,6 +8,7 @@ with sync_playwright() as p:
     browser=getattr(p,engine).launch(executable_path=os.getenv('CHROMIUM') or None)
     page=browser.new_page(viewport={'width':390,'height':844},has_touch=True,is_mobile=True,reduced_motion='reduce',service_workers='block')
     page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(base) or r.request.url.startswith('data:') else r.abort())
+    page.route_web_socket('**/*', lambda ws: None)
     page.goto(url,wait_until='domcontentloaded')
     html=page.locator('html');launch=page.locator('#pcMobRingLaunch');modal=page.locator('#chartSetModal')
     expect(launch).to_be_visible()
@@ -33,6 +34,7 @@ with sync_playwright() as p:
             info=page.evaluate("()=>{const d=document.querySelector('#pcMobRingDialog'),r=d.getBoundingClientRect(),w=d.querySelector('.ring-wheel').getBoundingClientRect(),cs=getComputedStyle(d),tf=getComputedStyle(document.querySelector('#pcMobTfBtn')),pill=getComputedStyle(document.querySelector('#pcMobChartBar .mob-sym-pill'));return {dw:r.width,dh:r.height,ww:w.width,wh:w.height,bg:cs.backgroundColor,shadow:cs.boxShadow,modal:d.matches(':modal'),tf:tf.borderTopColor,pill:pill.borderTopColor}}")
             assert abs(info['dw']-246)<1 and abs(info['dh']-246)<1 and abs(info['ww']-246)<1 and abs(info['wh']-246)<1 and not info['modal'] and info['bg'] in ('transparent','rgba(0, 0, 0, 0)'),info
             assert info['tf']==info['pill'] and info['shadow']=='none',info
+            assert page.locator("#pcMobTfBtn").evaluate("el=>getComputedStyle(el).color") == state["expectedCenter"],state
         assert state['ink']==state['expectedInk'],state
         assert state['center']==state['expectedCenter'],state
         assert state['sector']==state['expectedSector'],state
@@ -45,14 +47,18 @@ with sync_playwright() as p:
     assert len(themes)>=30
     signatures=set()
     # Check real application theme-picker callbacks for every installed preset.
-    for tid in themes:
+    # Optional batches bound renderer memory on constrained CI runners.
+    batch_size=int(os.environ.get('PUSULA_THEME_BATCH','0'))
+    for index,tid in enumerate(themes):
+        if batch_size>0 and index and index%batch_size==0:
+            page.reload(wait_until='domcontentloaded');open_themes()
         page.locator('[data-theme-pick="'+tid+'"]').first.evaluate('e=>e.click()')
-        expect(html).to_have_attribute('data-theme',tid)
+        expect(html).to_have_attribute('data-theme',tid,timeout=12000)
         current=check_palette();signatures.add((current['sector'],current['active'],current['ink'],current['opacity']))
     assert len(signatures)>=15,len(signatures)
     for tid in ['neo-white','neo-black','crystal-glass','glass-neutral-clear','glass-neutral-black','glass-neutral-frost']:
         page.locator('[data-theme-pick="'+tid+'"]').first.evaluate('e=>e.click()')
-        expect(html).to_have_attribute('data-theme',tid)
+        expect(html).to_have_attribute('data-theme',tid,timeout=12000)
         page.locator('#chartSetDone').click()
         launch.tap();expect(page.locator('#pcMobRingDialog')).to_be_visible()
         check_palette()

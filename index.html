@@ -7719,8 +7719,13 @@ html #chartSetModal #csProfilePane #profStudioRoot .pc-liquid-auth .pc-liquid-fo
 @media(prefers-reduced-motion:reduce){.pc-liquid-auth .pc-liquid-shell{animation:none!important}.pc-liquid-auth button{transition:none!important}}
 
 </style>
-<link rel="stylesheet" href="mobile-ring-menu.css?v=20261229-publish-ring">
-<script src="mobile-ring-menu.js?v=20261229-publish-ring"></script>
+<link rel="stylesheet" media="(max-width:767px)" href="mobile-material.css?v=20261230-odak4">
+<link rel="stylesheet" media="(max-width:767px)" href="mobile-account.css?v=20261230-odak4">
+<link rel="stylesheet" media="(max-width:767px)" href="mobile-settings.css?v=20261230-odak4">
+<link rel="stylesheet" media="(max-width:767px)" href="mobile-trade.css?v=20261230-odak4">
+<link rel="stylesheet" media="(max-width:767px)" href="mobile-bots.css?v=20261230-odak4">
+<link rel="stylesheet" href="mobile-ring-menu.css?v=20261230-odak4">
+<script src="mobile-ring-menu.js?v=20261230-odak4"></script>
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" style="position:absolute">
@@ -9671,7 +9676,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
   <div class="modal" style="max-width:480px">
     <div class="modal-hdr">
       <span id="tvaModalTitle" style="display:inline-flex;align-items:center;gap:6px">⏰ Alarm Oluştur</span>
-      <button id="tvaCloseBtn" class="btn" style="width:26px;height:26px;padding:0">✕</button>
+      <button id="tvaCloseBtn" aria-label="Alarm penceresini kapat" class="btn" style="width:26px;height:26px;padding:0">✕</button>
     </div>
     <div class="tabbar" id="tvaTabs">
       <button class="on" data-tvatab="settings">Ayarlar</button>
@@ -36733,6 +36738,7 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
   function renderStratPropsBody(sel) {
     for (const b of $$('#stratPropsModal [data-sp-tab]')) {
       b.classList.toggle('on', b.dataset.spTab === spActiveModalTab);
+      b.setAttribute('aria-selected', String(b.dataset.spTab === spActiveModalTab));
     }
     const body = $('#spModalBody');
     if (!body) return;
@@ -42996,10 +43002,12 @@ export default {
     try { return JSON.parse(appStorage.getItem(botDraftStore)||'{}')[key] || null; }
     catch (_) { return null; }
   }
-  function openAlarmNamePrompt(bot = '', draft = false) {
+  function openAlarmNamePrompt(bot = '', draft = false, deliveryOnly = false) {
     if (!nameModal || !nameInput || bot&&!retainedRadarBot(bot)) return;
     botSetupKey = bot;
     botSetupDraft = draft;
+    nameModal.toggleAttribute('data-avwap-delivery', deliveryOnly && draft && bot==='AVWAP-3X');
+    $('#scNmTabs').hidden = nameModal.hasAttribute('data-avwap-delivery');
     nameSave.textContent = draft ? 'Ayarları Kaydet' : 'Kur';
     const draftConfig=bot ? readBotDraft(bot) : null;
     const setup = $('#scBotSetupMarkets');
@@ -43085,13 +43093,18 @@ export default {
     radarFormError('scNm');
     if (isAv3 && !nameInput.value) nameInput.value = 'AVWAP-3XG';
     nameModal.hidden = false;
-    nameInput.focus({preventScroll:true});
+    if (nameModal.hasAttribute('data-avwap-delivery')) {
+      setNmTab('ayarlar');
+      $('#scNmTitle').textContent='AVWAP-3XG · Binance sanal bildirim tercihleri (Kraken bulut alarmı değil)';
+      nameSave.textContent='Tercihleri Kaydet';
+      $('#scNmPop').focus({preventScroll:true});
+    } else nameInput.focus({preventScroll:true});
   }
 
   function confirmCreateAlarm(existing = null) {
     if (existing instanceof Event) existing=null;
     const rawName = (nameInput?.value || '').trim();
-    if (!rawName) {
+    if (!rawName && !nameModal.hasAttribute('data-avwap-delivery')) {
       radarFormError('scNm','Bir alarm adı girin.',nameInput);
       scanBlink2(nameInput);
       return;
@@ -43103,6 +43116,18 @@ export default {
     if (!fields.openEnded && (!Number.isFinite(fields.expiresAt) || fields.expiresAt<=Date.now())) {
       $('[data-scnm-tab="ayarlar"]').click();
       radarFormError('scNm','Gelecekte bir bitiş zamanı seçin.', $('#scNmExpires'));return;
+    }
+    // Mobile edits the existing delivery draft only, never the strategy or a running session.
+    if (nameModal.hasAttribute('data-avwap-delivery')) {
+      if (!botSetupDraft || bot!=='AVWAP-3X') return;
+      try {
+        const drafts=JSON.parse(appStorage.getItem(botDraftStore)||'{}');
+        drafts[bot]={...drafts[bot],...fields};
+        appStorage.setItem(botDraftStore,JSON.stringify(drafts));
+      } catch (_) {radarFormError('scNm','Bildirim tercihleri kaydedilemedi.');return;}
+      nameModal.hidden=true;
+      if (typeof toast==='function') toast('AVWAP-3XG bildirim tercihleri kaydedildi.');
+      return;
     }
     if (bot==='AVWAP-3X' && $$('#scNmAvwap3xBox input').some(input=>!input.checkValidity())) {
       $('[data-scnm-tab="genel"]').click();radarStrategyForm('scNm');return;
@@ -45130,7 +45155,12 @@ export default {
     async stop(kind){if(kind==='avwap'&&avwapCloudMode()){if(!await accountWorkspace.avwapCloudControl('stop'))throw Error(accountWorkspace.avwapCloudRead()?.error||'Bulut durdurulamadı.');return true;}if(kind==='avwap')return stopAvwap3xg();if(isPhoneUI())return stopMobileCzf();return setDesktopBotDrain('CZF MTF');},
     async closeMarket(kind){if(kind==='avwap'&&avwapCloudMode()){if(!await accountWorkspace.avwapCloudControl('close'))throw Error(accountWorkspace.avwapCloudRead()?.error||'Bulut işlemleri korunuyor.');return true;}return closeNativeMarket(kind);},
     partial(kind,p){if(kind==='avwap')return ['protected','tp1_1_pure'].includes(p?.strategy==='all'?readAvwap3xStrategyDefaults().tpMode:p?.strategy);if(/^rev(?:25|50|75)$/.test(p?.strategy||''))return false;const row=$('#czfMtfRadarRow'),b=readCzfMtfRules(row),r=readCzfMtfBacktestStops(row);return (p?.strategy==='liq'||p?.strategy==='all'&&b.liq)&&r.partialPct>0&&r.partialPct<100;},
-    alarm(kind){const row=kind==='avwap'?document.querySelector('[data-radar-bot="AVWAP-3X"]'):$('#czfMtfRadarRow');row?.querySelector('.radar-bot-notify')?.click();},
+    alarm(kind){
+      if(kind==='avwap'&&isPhoneUI()){
+        openAlarmNamePrompt('AVWAP-3X',true,true);
+        return;
+      }
+      const row=kind==='avwap'?document.querySelector('[data-radar-bot="AVWAP-3X"]'):$('#czfMtfRadarRow');row?.querySelector('.radar-bot-notify')?.click();},
     history(kind){const legacy=(window.__pcRadarSummaryRows?.()||[]).filter(r=>isBotTestRow(r)&&botJournalTag(r)===(kind==='avwap'?'AVWAP-3X':'CZF MTF'));if(kind!=='avwap'||!avwapCloudMode())return legacy;const x=accountWorkspace.avwapCloudRead(),cloud=[...(x?.session?.history||[]),...(x?.archives||[]).flatMap(a=>a.history||[])];return [...cloud.map(r=>({...r,source:'ai_sim',botTag:'AVWAP-3XG',reason:'Kraken Spot Bulut · '+(r.reason||'')})),...legacy.map(r=>({...r,reason:'Eski Binance · '+(r.reason||'')}))];}};
 
   window.pcRenderBotRows=rows=>{
@@ -51306,7 +51336,19 @@ window.__pcMobBridge = {
   },
   openSettings: (section='chart') => openChartSetModal(section),
   openAlarm: () => $('#topAlarmBtn')?.click(),
-  toggleReplay: () => { if (replay.active) exitReplay(); else enterReplay(); },
+  toggleReplay: () => {
+    if (replay.active) { exitReplay(); return; }
+    if (isLoading || latestConfirmedBarIndex(bars,curTf)<0) {
+      const notice = document.getElementById('pcMobReplayStatus');
+      notice.textContent = isLoading ? 'Mumlar yükleniyor. Tekrar oynatmak için yükleme tamamlanınca yeniden deneyin.' : 'Tekrar oynatmak için kapanmış mum verisi gerekiyor.';
+      notice.hidden = false;
+      clearTimeout(notice.hideTimer);
+      notice.hideTimer = setTimeout(()=>{notice.hidden = true},3600);
+      return;
+    }
+    document.getElementById('pcMobReplayStatus').hidden = true;
+    enterReplay();
+  },
   openInd: () => $('#openIndModalBtn')?.click(),
   openCompare: () => $('#addChartSymbol')?.click(),
   openCtype: () => { const pop = $('#ctypePop'); closeAllPops(); syncCtypeIcon(); posPop(pop, $('#pcMobHubOpen') || $('#ctypeBtn')); },
@@ -52752,8 +52794,8 @@ document.addEventListener('DOMContentLoaded', () => {
     <div class="mtd-left">
       <strong id="mtdSym">BTCUSDT</strong>
       <div class="mtd-mode">
-        <button type="button" class="on" data-mtdmode="limit">Limit</button>
-        <button type="button" data-mtdmode="market">Piyasa</button>
+        <button type="button" class="on" data-mtdmode="limit" aria-pressed="true">Limit</button>
+        <button type="button" data-mtdmode="market" aria-pressed="false">Piyasa</button>
       </div>
     </div>
     <div class="mtd-right">
@@ -52765,16 +52807,16 @@ document.addEventListener('DOMContentLoaded', () => {
   </div>
   <div class="mtd-row">
     <div class="mtd-side">
-      <button type="button" class="on buy" data-mtdside="buy">AL · Long</button>
-      <button type="button" class="sell" data-mtdside="sell">SAT · Short</button>
+      <button type="button" class="on buy" data-mtdside="buy" aria-pressed="true">AL · Long</button>
+      <button type="button" class="sell" data-mtdside="sell" aria-pressed="false">SAT · Short</button>
     </div>
-    <div class="mtd-mini-inp"><label>Marjin $</label><input id="mtdAmt" type="number" value="1000" min="10"></div>
-    <div class="mtd-mini-inp" style="max-width:66px"><label>Kaldıraç</label><input id="mtdLev" type="number" value="10" min="1" max="100"></div>
+    <div class="mtd-mini-inp"><label for="mtdAmt">Marjin $</label><input id="mtdAmt" type="number" value="1000" min="10"></div>
+    <div class="mtd-mini-inp" style="max-width:66px"><label for="mtdLev">Kaldıraç</label><input id="mtdLev" type="number" value="10" min="1" max="100"></div>
   </div>
   <div class="mtd-grid3">
-    <div class="mtd-mini-inp"><label>Giriş</label><div class="mtd-inp-wrap"><input id="mtdEntry" type="number" step="any"><button id="mtdBtnEntry" type="button" class="pc-ord-qbtn q-green" title="Giriş çizgisini mevcut fiyata yerleştir">L</button></div></div>
-    <div class="mtd-mini-inp"><label style="color:var(--up)">TP (Kâr)</label><div class="mtd-inp-wrap"><input id="mtdTp" type="number" step="any"><button id="mtdBtnTp" type="button" class="pc-ord-qbtn q-green" title="Kâr çizgisini %10 uzağa yerleştir">K</button></div></div>
-    <div class="mtd-mini-inp"><label style="color:var(--down)">SL (Stop)</label><div class="mtd-inp-wrap"><input id="mtdSl" type="number" step="any"><button id="mtdBtnSl" type="button" class="pc-ord-qbtn q-red" title="Stop çizgisini %10 uzağa yerleştir">SL</button></div></div>
+    <div class="mtd-mini-inp"><label for="mtdEntry">Giriş</label><div class="mtd-inp-wrap"><input id="mtdEntry" type="number" step="any"><button id="mtdBtnEntry" type="button" class="pc-ord-qbtn q-green" title="Giriş çizgisini mevcut fiyata yerleştir">L</button></div></div>
+    <div class="mtd-mini-inp"><label for="mtdTp" style="color:var(--up)">TP (Kâr)</label><div class="mtd-inp-wrap"><input id="mtdTp" type="number" step="any"><button id="mtdBtnTp" type="button" class="pc-ord-qbtn q-green" title="Kâr çizgisini %10 uzağa yerleştir">K</button></div></div>
+    <div class="mtd-mini-inp"><label for="mtdSl" style="color:var(--down)">SL (Stop)</label><div class="mtd-inp-wrap"><input id="mtdSl" type="number" step="any"><button id="mtdBtnSl" type="button" class="pc-ord-qbtn q-red" title="Stop çizgisini %10 uzağa yerleştir">SL</button></div></div>
   </div>
   <div class="mtd-foot">
     <span id="mtdMeta" class="mono">R:R 2.0 · Hacim $10K</span>
@@ -52813,6 +52855,7 @@ document.addEventListener('DOMContentLoaded', () => {
   </nav>
 </section>
 
+<div id="pcMobReplayStatus" role="status" hidden></div>
 <div id="pcMobFavTfStack" role="menu" aria-label="Favori zaman dilimleri"></div>
 <div id="pcMobToolsStack" role="menu" aria-label="Gösterge, Metrik ve Veri menüsü"></div>
 <div id="pcMobSheetBackdrop"></div>
@@ -53058,11 +53101,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const b = api(); if (!b) return;
     const rows = b.getTfs().map(tf => `
       <div style="display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:10px;background:${tf.active?'var(--sel)':'color-mix(in srgb,var(--fg) 5%,var(--bg))'};margin-bottom:6px">
-        <button type="button" data-mtf-pick="${tf.k}" style="flex:1;height:34px;border:0;background:transparent;color:${tf.active?'var(--accent)':'var(--fg)'};font:650 13.5px var(--font);display:flex;align-items:center;justify-content:space-between;padding:0 6px;cursor:pointer">
+        <button type="button" data-mtf-pick="${tf.k}" aria-pressed="${tf.active?'true':'false'}" style="flex:1;height:34px;border:0;background:transparent;color:${tf.active?'var(--accent)':'var(--fg)'};font:650 13.5px var(--font);display:flex;align-items:center;justify-content:space-between;padding:0 6px;cursor:pointer">
           <span>${tf.lbl}</span><span class="mono" style="font-size:12px;opacity:.75">${tf.short}</span>
         </button>
-        <button type="button" data-mtf-star="${tf.k}" style="width:34px;height:34px;border:0;background:transparent;font-size:20px;color:${tf.fav?'#facc15':'var(--muted)'};cursor:pointer">${tf.fav?'★':'☆'}</button>
-        <button type="button" data-mtf-del="${tf.k}" style="width:30px;height:34px;border:0;background:transparent;color:var(--down);font-size:14px;cursor:pointer">✕</button>
+        <button type="button" data-mtf-star="${tf.k}" aria-pressed="${tf.fav?'true':'false'}" aria-label="${escapeSwipeText(tf.lbl)} favori" style="width:34px;height:34px;border:0;background:transparent;font-size:20px;color:${tf.fav?'#facc15':'var(--muted)'};cursor:pointer">${tf.fav?'★':'☆'}</button>
+        <button type="button" data-mtf-del="${tf.k}" aria-label="${escapeSwipeText(tf.lbl)} kaldır" style="width:30px;height:34px;border:0;background:transparent;color:var(--down);font-size:14px;cursor:pointer">✕</button>
       </div>`).join('');
     const customBox = `
       <div style="margin-top:10px;padding:10px;border-radius:12px;background:color-mix(in srgb,var(--fg) 6%,var(--bg));display:flex;gap:6px;align-items:center">
@@ -53453,7 +53496,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 2. Radar Button -> Toggle Web Piyasa Radarı above fixed bottom bar
   byId('pcMobRadarBtn')?.addEventListener('click', () => {
-    const same = activeMobPanel === 'radar';
+    const same = activeMobPanel === 'radar' && !!byId('scanProWrap')?.getClientRects().length;
     closeAllMobPanels();
     if (!same) {
       activeMobPanel = 'radar';
@@ -53522,7 +53565,34 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 5. Bottom-Left Creative Trade FAB -> 1/3-Screen Minimalist Live Trade Drawer (with İşlem Günlüğü corner button)
   const tradeDrawer = byId('pcMobTradeDrawer');
-  let mtdSide = 'buy', mtdMode = 'limit';
+  let mtdSide = 'buy', mtdMode = 'limit', lastLimitEntry = null;
+  // This ticket only draws a position on the chart, never submits an exchange order.
+  function readMarketEntry() {
+    const cur=api()?.getCurrent?.(), field=byId('mtdEntry');
+    if(!field || !cur || cur.sym!==byId('mtdSym').textContent || !Number.isFinite(cur.rawPrice) || cur.rawPrice<=0){
+      if(field)field.value='';
+      byId('mtdMeta').textContent='Grafik fiyatı bekleniyor';
+      return NaN;
+    }
+    field.value=cur.rawPrice.toFixed(cur.dec??2);
+    return cur.rawPrice;
+  }
+  function setTicketMode(next) {
+    if(next==='market'&&mtdMode!=='market')lastLimitEntry=byId('mtdEntry').value;
+    api()?.stopTradeGuide?.();
+    mtdMode=next;
+    const field=byId('mtdEntry'), market=next==='market';
+    field.readOnly=market;
+    field.placeholder=market?'Fiyat bekleniyor':'';
+    tradeDrawer.querySelectorAll('[data-mtdmode]').forEach(x=>{
+      const selected=x.dataset.mtdmode===next;
+      x.classList.toggle('on',selected);
+      x.setAttribute('aria-pressed',String(selected));
+    });
+    if(market)readMarketEntry();
+    else if(lastLimitEntry!==null){field.value=lastLimitEntry;lastLimitEntry=null;}
+    syncTradeDrawerMeta();
+  }
   function syncTradeDrawerDefaults() {
     const b = api(); if (!b) return;
     const cur = b.getCurrent();
@@ -53534,6 +53604,11 @@ document.addEventListener('DOMContentLoaded', () => {
       byId('mtdTp').value = (mtdSide === 'buy' ? rawPx * 1.10 : rawPx * 0.90).toFixed(dec);
       byId('mtdSl').value = (mtdSide === 'buy' ? rawPx * 0.90 : rawPx * 1.10).toFixed(dec);
     }
+    else {
+      for (const id of ['mtdEntry','mtdTp','mtdSl']) byId(id).value='';
+    }
+    lastLimitEntry=null;
+    if (mtdMode==='market')readMarketEntry();
     const isShort = mtdSide === 'sell';
     const bE = byId('mtdBtnEntry'), bT = byId('mtdBtnTp'), bS = byId('mtdBtnSl');
     if (bE) { bE.textContent = isShort ? 'S' : 'L'; bE.classList.toggle('q-green', !isShort); bE.classList.toggle('q-red', isShort); }
@@ -53551,6 +53626,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const posVol = amt * lev;
     const volTxt = posVol >= 1000 ? '$' + (posVol / 1000).toFixed(1) + 'K' : '$' + Math.round(posVol);
     if (byId('mtdMeta')) byId('mtdMeta').textContent = `R:R ${rr} · Hacim ${volTxt}`;
+    if(mtdMode==='market'&&!e)byId('mtdMeta').textContent='Grafik fiyatı bekleniyor';
     const sub = byId('mtdPlaceBtn');
     if (sub) {
       sub.classList.toggle('sell', mtdSide === 'sell');
@@ -53568,6 +53644,16 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   function activateTradeGuide(stage = 'entry', applyDefaults = false) {
     const b = api(); if (!b?.startTradeGuide) return;
+    if(mtdMode==='market'){
+      // Never let a draggable entry override the price in market mode.
+      const market=readMarketEntry();
+      if(applyDefaults&&market>0&&stage!=='entry'){
+        const dir=mtdSide==='buy'?1:-1;
+        byId(stage==='tp'?'mtdTp':'mtdSl').value=(market*(1+(stage==='tp' ? 0.1 : -0.1)*dir)).toFixed(b.getCurrent()?.dec??2);
+      }
+      syncTradeDrawerMeta();
+      return;
+    }
     const cur = b.getCurrent?.() || {};
     const dec = cur.dec ?? 2;
     const dir = mtdSide === 'buy' ? 1 : -1;
@@ -53620,20 +53706,20 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   byId('mtdJournalBtn')?.addEventListener('click', () => {
     tradeDrawer?.classList.remove('open');
+    if(activeMobPanel==='trade')activeMobPanel=null;
     api()?.stopTradeGuide?.();
     api()?.openDock('journal');
   });
   tradeDrawer?.addEventListener('click', e => {
     const mb = e.target.closest('[data-mtdmode]');
     if (mb) {
-      mtdMode = mb.dataset.mtdmode;
-      tradeDrawer.querySelectorAll('[data-mtdmode]').forEach(x => x.classList.toggle('on', x.dataset.mtdmode === mtdMode));
+      setTicketMode(mb.dataset.mtdmode);
       return;
     }
     const sb = e.target.closest('[data-mtdside]');
     if (sb) {
       mtdSide = sb.dataset.mtdside;
-      tradeDrawer.querySelectorAll('[data-mtdside]').forEach(x => x.classList.toggle('on', x.dataset.mtdside === mtdSide));
+      tradeDrawer.querySelectorAll('[data-mtdside]').forEach(x => {x.classList.toggle('on',x.dataset.mtdside===mtdSide);x.setAttribute('aria-pressed',String(x.dataset.mtdside===mtdSide))});
       syncTradeDrawerDefaults();
       api()?.updateTradeGuide?.({
         side: mtdSide,
@@ -53657,12 +53743,15 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }));
   byId('mtdPlaceBtn')?.addEventListener('click', () => {
-    const entry = parseFloat(byId('mtdEntry')?.value);
+    const entry = mtdMode==='market'?readMarketEntry():parseFloat(byId('mtdEntry')?.value);
     const tp = parseFloat(byId('mtdTp')?.value);
     const sl = parseFloat(byId('mtdSl')?.value);
     const amt = parseFloat(byId('mtdAmt')?.value) || 1000;
     const lev = Math.max(1, Math.min(100, parseFloat(byId('mtdLev')?.value) || 10));
-    if (!Number.isFinite(entry) || !Number.isFinite(tp) || !Number.isFinite(sl)) return;
+    if (![entry,tp,sl].every(v=>Number.isFinite(v)&&v>0)){
+      byId('mtdMeta').textContent='Giriş, TP ve SL fiyatlarını kontrol edin.';
+      return;
+    }
     api()?.stopTradeGuide?.();
     api()?.placeOrder?.({ side: mtdSide, entry, tp, sl, amt, lev });
     tradeDrawer?.classList.remove('open');
@@ -54340,7 +54429,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if(botCard||target===backdrop)return;
     const groups=openMobileGroups();
     // Genuine modal editors/confirmation dialogs continue using their own close/Cancel paths.
-    if(target.closest('dialog[open],#chartSetModal:not(.hidden),#profStudioRoot,#libModal[open],#indModal[open],#wlDD,#wlRankInfo,#wlDeletePopup,.pop,.modal,.ctx-menu,.draw-flyout'))return;
+    if(target.closest('#jMobDayCard,dialog[open],#chartSetModal:not(.hidden),#profStudioRoot,#libModal[open],#indModal[open],#wlDD,#wlRankInfo,#wlDeletePopup,.pop,.modal,.ctx-menu,.draw-flyout'))return;
     // A bot card is independent of bot runtime and is always dismissed by its existing close event.
     const closedBot=hideChartBotCards(target),closedMenu=hideChartBotMenus(target);
     const owned=groups.some(([el,kind])=>el.contains(target)||target.closest(mobileGroupOwners[kind]));
@@ -54386,6 +54475,10 @@ document.addEventListener('DOMContentLoaded', () => {
   }, { passive: false });
   let lastTouchEnd = 0;
   document.addEventListener('touchend', e => {
+    // Controls in the mobile sheets use touch-action:manipulation. A second tap
+    // switches mode or tab; it must not be cancelled by the chart double-tap guard.
+    if (document.documentElement.hasAttribute('data-mobile-ring') &&
+        e.target.closest('dialog[open] :is(button,[role=button],[role=tab],label),#jMobDayCard,#pcMobTradeDrawer,#dock.journal-open,#alarmCenter,#tvAlarmModal,#calAlarmModal,[data-panel="position"],#card-order,#pcIntel-world,#pcIntel-agents,#pcMarketAnalysisPanel,#mobileNewsCalendar,#referenceMetrics,#socialConnCard,#dock.pine-open,#dock.backtest-open,#replayBar,#chartPresetDialog')) return;
     // A quick interval pick after opening its menu is not a chart double tap.
     // WebKit otherwise cancels the native click on the second control.
     if (e.target.closest('#pcMobTfBtn,#pcMobFavTfStack,#pcMobSheet [data-mtf-pick],#pcMobSheet [data-mtf-star]')) return;
@@ -54425,7 +54518,12 @@ document.addEventListener('DOMContentLoaded', () => {
       scale:()=>[action('normal','Normal (N)',pick('#pcScaleModeBtns [data-smode=normal]'),{active:document.querySelector('#pcScaleModeBtns [data-smode=normal]')?.classList.contains('on')}),action('log','Logaritmik (L)',pick('#pcScaleModeBtns [data-smode=log]'),{active:document.querySelector('#pcScaleModeBtns [data-smode=log]')?.classList.contains('on')}),action('scale-settings','Ölçek ayarları',pick('#scaleCorner [data-sc=menu]'))],
       settings:()=>[action('chart-settings','Grafik ayarları',()=>api()?.openSettings()),action('themes','Temalar',()=>api()?.openSettings('themes')),action('save','Grafik Kaydet',()=>api()?.openPreset()),action('profile','Profil',()=>api()?.openProfile?.()),action('split','Ekran Yerleşimi',()=>api()?.openSplit()),action('ctype','Grafik Türü',()=>api()?.openCtype()),action('alerts','Alarmlar',()=>api()?.openAlarm()),action('replay','Tekrar Oynat',()=>api()?.toggleReplay()),action('layers','Nesne Ağacı',()=>api()?.openSide('obj')),action('pine','Pine Editörü',()=>api()?.openDock('pine'))]
     };
-    const ring=window.PusulaMobileRing.mount({launch:byId('pcMobRingLaunch'),dialog:byId('pcMobRingDialog'),groups,onOpen:closeAllMobPanels});
+    function prepareRing(){
+      // A non-native library layer otherwise remains above the next destination.
+      if(byId('libModal')?.classList.contains('hidden')===false)byId('libClose')?.click();
+      closeAllMobPanels();
+    }
+    const ring=window.PusulaMobileRing.mount({launch:byId('pcMobRingLaunch'),dialog:byId('pcMobRingDialog'),groups,onOpen:prepareRing});
     if(ring)document.documentElement.setAttribute('data-mobile-ring','');
   }
   syncMobBar();
@@ -56604,10 +56702,10 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="bot-settings-native.js?v=rev6"></script>
 <script src="hybrid-bot/market-pulse-engine.js?v=card3"></script>
 <script src="bot-settings-market.js?v=card3"></script>
-<script src="bot-premium-summary.js?v=20261230-rbb-single-cloud"></script>
-<script src="bot-settings-view.js?v=alfacloud-20261230-rbb-single-cloud"></script>
+<script src="bot-premium-summary.js?v=20261230-odak4"></script>
+<script src="bot-settings-view.js?v=20261230-odak4"></script>
 <script src="bot-settings-events.js?v=card3"></script>
-<script src="bot-settings-adapters.js?v=alfavwapcloud20261230"></script>
+<script src="bot-settings-adapters.js?v=20261230-odak4"></script>
 <script>window.__pcUnifiedSettingsEnabled=new URLSearchParams(location.search).get('botCardV3')==='preview'||(!['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).get('botCardV3')!=='legacy');</script>
 <script src="bot-scope.js?v=202612261608"></script>
 <script src="ict-panel.js?v=compact-trade1"></script>
@@ -56628,7 +56726,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="market-pulse/financial-review.js?v=202612261210"></script>
 <script src="bot-setup-view.js?v=202612261359"></script>
 <script src="bot-card-rules.js?v=card4"></script>
-<script src="bot-chart-tools.js?v=20261229-rbb-anchor"></script>
+<script src="bot-chart-tools.js?v=20261230-odak4"></script>
 <script src="paper-market-close-data.js?v=market-close2"></script>
 <script type="module" src="rev-czf-bot-panel.mjs?v=20261230-rbb-single-cloud"></script>
 <script src="don-czf-retired.js?v=1"></script>

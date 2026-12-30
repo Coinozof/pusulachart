@@ -1,0 +1,306 @@
+/* The profile UI lives in the shared settings dialog. Keep all account and
+   market controls native: the mobile finish never creates a second form. */
+@media (max-width:767px) {
+  html[data-mobile-ring] :is(#profStudioRoot,#pcMobHome,#wlDD) {
+    --acct-face:linear-gradient(148deg,color-mix(in srgb,var(--mx-panel) 91%,white),var(--mx-soft) 68%,color-mix(in srgb,var(--mx-soft) 92%,#0b1e31));
+    --acct-lite:linear-gradient(155deg,color-mix(in srgb,var(--mx-panel) 95%,white),var(--mx-panel));
+    --acct-lip:linear-gradient(116deg,#e6b872,#eef6fd 46%,#61c0ff);
+    --acct-crown:linear-gradient(158deg,#475969,#243344 58%,#15232f);
+    --acct-hair:color-mix(in srgb,var(--mx-edge) 65%,transparent);
+    -webkit-tap-highlight-color:transparent;
+    color:var(--mx-ink)!important;
+  }
+  html[data-mobile-ring][data-pc-neutral=clear] :is(#profStudioRoot,#pcMobHome,#wlDD) {
+    --acct-face:var(--pc-pbr-glass,linear-gradient(130deg,#ffffff24,#ffffff08));
+    --acct-lite:var(--neutral-card,transparent);
+  }
+  html[data-mobile-ring] :is(#profStudioRoot,#pcMobHome,#wlDD) :is(button,input,select,summary,textarea):focus-visible {
+    outline:2px solid var(--mx-accent)!important;outline-offset:1px;
+  }
+  html[data-mobile-ring] #chartSetModal #csProfilePane #profStudioRoot {
+    min-width:0;gap:12px;overflow-wrap:anywhere;
+  }
+  html[data-mobile-ring] #chartSetModal #csProfilePane #profStudioRoot :is(.prof-card,.prof-hero,.prof-acct-item) {
+    background:var(--acct-lite)!important;color:var(--mx-ink)!important;
+    border:1px solid var(--mx-edge)!important;border-radius:19px!important;
+    box-shadow:var(--mx-raise)!important;min-width:0;
+  }
+  html[data-mobile-ring] #chartSetModal #csProfilePane #profStudioRoot .prof-grid {grid-template-columns:minmax(0,1fr)}
+  html[data-mobile-ring] #chartSetModal #csProfilePane #profStudioRoot :is(.prof-actions,.prof-card-head,.prof-hero) {
+    flex-wrap:wrap;gap:8px;
+  }
+  html[data-mobile-ring] #chartSetModal #csProfilePane #profStudioRoot :is(.account-device>div,.prof-card-head>*,.prof-field) {min-width:0}
+  html[data-mobile-ring] #profStudioRoot .prof-hero-meta .prof-badge {align-self:flex-start}
+  html[data-mobile-ring] #chartSetModal #csProfilePane #profStudioRoot .prof-stat {background:var(--mx-soft)!important;box-shadow:var(--mx-inset)!important}
+  html[data-mobile-ring] #chartSetModal #csProfilePane #profStudioRoot :is(.account-note,.prof-hero-sub,.prof-acct-info small,.account-device small) {
+    color:var(--mx-muted)!important;line-height:1.4!important;font-size:12px!important;
+  }
+  html[data-mobile-ring] #chartSetModal #csProfilePane #profStudioRoot :is(.prof-card-title,.prof-hero-name,.prof-field span,.prof-card summary) {
+    color:var(--mx-ink)!important;font-weight:660!important;
+  }
+  html[data-mobile-ring] #chartSetModal #csProfilePane #profStudioRoot .prof-field span {font-size:12px!important}
+  html[data-mobile-ring] #chartSetModal #csProfilePane #profStudioRoot .prof-check {
+    flex-direction:row;gap:9px;align-items:flex-start;
+  }
+  html[data-mobile-ring] #chartSetModal #csProfilePane #profStudioRoot .prof-check input {flex:none;width:18px;height:18px;accent-color:var(--mx-accent)}
+  html[data-mobile-ring] #chartSetModal #csProfilePane #profStudioRoot button:not(.prof-swatch) {
+    background:var(--acct-face)!important;color:var(--mx-ink)!important;box-shadow:var(--mx-raise)!important;
+    border-radius:14px!important;border:1px solid var(--mx-edge)!important;
+    max-width:100%;min-height:40px!important;height:auto!important;white-space:normal;
+    font:650 13px/1.25 var(--font,system-ui)!important;letter-spacing:-.12px;
+  }
+  html[data-mobile-ring] #chartSetModal #csProfilePane #profStudioRoot :is(.inp,.sel) {
+    font-size:16px!important;min-height:44px!important;min-width:0!important;max-width:100%;box-sizing:border-box;
+    background:var(--mx-soft)!important;color:var(--mx-ink)!important;border-color:var(--mx-edge)!important;
+    box-shadow:var(--mx-inset)!important;border-radius:13px!important;
+  }
+  html[data-mobile-ring] #chartSetModal #csProfilePane #profStudioRoot :is([data-account-form=delete] button[type=submit],[data-revoke],[data-account=logoutAll]) {
+    color:var(--pc-ui-down-text,var(--down))!important;
+  }
+  /* Replace the old room illustration and toast-colored nested frames with
+     one dial case. The radial graduation is decoration, never a tap target. */
+  html[data-mobile-ring] #chartSetModal #csProfilePane #profStudioRoot .pc-liquid-auth {
+    padding:2px 2px 5px!important;background:transparent!important;border:0!important;
+    min-height:0;border-radius:0;box-shadow:none!important;overflow:visible;
+  }
+  html[data-mobile-ring] #profStudioRoot .pc-liquid-scene {display:none}
+  html[data-mobile-ring] #profStudioRoot .pc-liquid-shell {
+    background:none!important;border:0!important;box-shadow:none!important;
+    padding:0;gap:10px;grid-template-columns:minmax(0,1fr);-webkit-backdrop-filter:none;backdrop-filter:none;
+  }
+  html[data-mobile-ring] #chartSetModal #csProfilePane #profStudioRoot .pc-liquid-form.prof-card {
+    position:relative;isolation:isolate;overflow:hidden;padding:clamp(13px,4vw,19px)!important;
+    gap:9px;border-radius:22px!important;-webkit-backdrop-filter:none;backdrop-filter:none;
+    background:radial-gradient(ellipse 140px 110px at top right,color-mix(in srgb,var(--mx-accent) 13%,transparent),transparent),var(--acct-lite)!important;
+  }
+  html[data-mobile-ring] #profStudioRoot .pc-liquid-form::before {
+    content:"";position:absolute;z-index:-1;right:0;top:0;width:105px;height:101px;pointer-events:none;
+    background:repeating-conic-gradient(from 4deg at 76.5px 24.5px,var(--mx-ink) 0deg 1.5deg,transparent 1.5deg 9deg);
+    mask-image:radial-gradient(circle 108px at 76.5px 24.5px,transparent 48%,#000 49% 55%,transparent 56% 61%,#000 62% 63%,transparent 64%);
+    opacity:.15;
+  }
+  html[data-mobile-ring] #chartSetModal #csProfilePane #profStudioRoot .pc-liquid-brand {
+    color:var(--mx-ink);font:720 15px/1.2 var(--font,system-ui);letter-spacing:-.4px;gap:9px;
+  }
+  html[data-mobile-ring] #chartSetModal #csProfilePane #profStudioRoot .pc-liquid-compass {
+    width:36px;height:36px;border:1.5px solid transparent;border-radius:50%;
+    background:var(--acct-crown) padding-box,var(--acct-lip) border-box;
+    box-shadow:0 2px 5px #13212e42,inset 0 2px 3px #fff3,inset 0 -3px 4px #0004;
+  }
+  html[data-mobile-ring] #profStudioRoot .pc-liquid-compass svg {height:28px;width:28px;color:#ffd999}
+  html[data-mobile-ring] #profStudioRoot .pc-liquid-compass circle:first-child {stroke:#c4e4f9;stroke-width:1.1}
+  html[data-mobile-ring] #chartSetModal #csProfilePane #profStudioRoot .pc-liquid-form .pc-liquid-title {
+    color:var(--mx-ink)!important;font-size:clamp(22px,6.4vw,28px)!important;letter-spacing:-.85px;
+  }
+  html[data-mobile-ring] #profStudioRoot .pc-liquid-sub {color:var(--mx-muted)!important;font-size:13px;margin-top:-4px}
+  html[data-mobile-ring] #chartSetModal #csProfilePane #profStudioRoot .pc-liquid-form .prof-auth-tabs {
+    box-shadow:var(--mx-inset)!important;border-radius:17px!important;background:var(--mx-soft)!important;
+    border:1px solid var(--acct-hair)!important;padding:4px;
+  }
+  html[data-mobile-ring] #chartSetModal #csProfilePane #profStudioRoot .pc-liquid-form .prof-auth-tabs button:not(.on) {
+    background:transparent!important;box-shadow:none!important;border-color:transparent!important;
+  }
+  html[data-mobile-ring] #chartSetModal #csProfilePane #profStudioRoot .pc-liquid-form .prof-auth-tabs button {padding:3px;font-size:12.5px!important}
+  html[data-mobile-ring] #chartSetModal #csProfilePane #profStudioRoot .pc-liquid-form .prof-auth-tabs button.on {
+    background:var(--acct-face)!important;color:var(--mx-ink)!important;
+  }
+  html[data-mobile-ring] #chartSetModal #csProfilePane #profStudioRoot .pc-liquid-form .prof-auth-tabs button.on::before {
+    content:"";display:inline-block;vertical-align:middle;background:var(--mx-accent);
+    width:6px;height:6px;border-radius:100%;margin-right:5px;
+  }
+  @layer liquid-controls {
+    /* Keep the account input contrast contract in all chart palettes. */
+    html[data-mobile-ring] #chartSetModal #csProfilePane #profStudioRoot .pc-liquid-auth .pc-liquid-form input.inp:not([type=hidden]) {
+      background:linear-gradient(160deg,#e0e7ec,#f9fbfe 57%,#e6ecf1)!important;color:#202a25!important;
+      box-shadow:inset 0 2px 4px #32445a23,inset 0 -1px 1px white!important;
+      color-scheme:light!important;caret-color:#00765f!important;
+    }
+    html[data-mobile-ring] #chartSetModal #csProfilePane #profStudioRoot .pc-liquid-form input.inp::placeholder {color:#526575!important}
+    html[data-mobile-ring] #chartSetModal #csProfilePane #profStudioRoot .pc-liquid-auth .pc-liquid-form button[data-password-toggle] {
+      top:4px;right:4px;min-height:36px!important;height:36px!important;border-radius:10px!important;
+      background:linear-gradient(155deg,#fff,#e0e8ef)!important;color:#223a45!important;
+      box-shadow:inset 0 1px 0 white,0 2px 4px #21364919!important;border-color:#b7c6d1!important;
+    }
+    html[data-mobile-ring] #chartSetModal #csProfilePane #profStudioRoot button.solid:not([data-account=delete]),
+    html[data-mobile-ring] #chartSetModal #csProfilePane #profStudioRoot .pc-liquid-auth .pc-liquid-form button[type=submit] {
+      background:var(--acct-crown) padding-box,var(--acct-lip) border-box!important;
+      box-shadow:0 3px 6px #10203130,inset 0 2px 2px #fff4,inset 0 -3px 4px #040e1a66!important;
+      border-color:transparent!important;min-height:46px!important;border-radius:24px!important;
+      color:#fff!important;font-weight:700!important;font-size:15px!important;
+    }
+    html[data-mobile-ring] #chartSetModal #csProfilePane #profStudioRoot .pc-liquid-auth .pc-liquid-form button.pc-liquid-legacy {
+      min-height:44px!important;background:var(--acct-face)!important;border-color:var(--mx-edge)!important;
+      color:var(--mx-ink)!important;padding:4px 8px;
+    }
+  }
+  html[data-mobile-ring] #chartSetModal #csProfilePane #profStudioRoot .pc-liquid-form .account-note {font-size:11.5px!important}
+  html[data-mobile-ring] #profStudioRoot .pc-liquid-welcome {
+    background:transparent!important;padding:4px 2px;border:0!important;box-shadow:none!important;text-shadow:none;
+  }
+  html[data-mobile-ring] #profStudioRoot .pc-liquid-message span {color:var(--mx-muted)!important;font-size:12px}
+  html[data-mobile-ring] #profStudioRoot .pc-liquid-features div {
+    background:var(--mx-soft);border:1px solid var(--acct-hair);box-shadow:var(--mx-inset);color:var(--mx-ink);
+    text-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;
+  }
+  html[data-mobile-ring] #profStudioRoot .pc-liquid-features b {color:var(--mx-accent)}
+  html[data-mobile-ring] #profStudioRoot .pc-liquid-features small {font-size:11px}
+
+  /* The chart dock is painted above this fullscreen route. Its duplicate
+     controls used to absorb taps directed at Keşfet / Alarmlar / Menü. */
+  html[data-mobile-ring] body:has(#pcMobHome.open) #pcMobChartBar {visibility:hidden!important;pointer-events:none!important}
+  html[data-mobile-ring] #pcMobHome {
+    background:var(--mx-panel)!important;
+    --nav-safe:env(safe-area-inset-bottom,0px);
+  }
+  html[data-mobile-ring] #pcMobHome .mh-top {padding:11px 11px 6px}
+  html[data-mobile-ring] #pcMobHome .mh-search-wrap {min-width:0}
+  html[data-mobile-ring] #pcMobHome #pcMobHomeSearch {
+    background:var(--mx-soft)!important;box-shadow:var(--mx-inset)!important;border:1px solid var(--mx-edge)!important;
+    color:var(--mx-ink)!important;border-radius:25px!important;min-width:0;font-size:16px!important;height:48px!important;
+  }
+  html[data-mobile-ring] #pcMobHome #pcMobHomeSearch::placeholder {color:var(--mx-muted);font-size:13px}
+  html[data-mobile-ring] #pcMobHome #pcMobAllRailBtn {right:6px;box-shadow:var(--mx-raise)!important}
+  html[data-mobile-ring] #pcMobHome #pcMobSearchLeadBtn:not(.is-trash){color:var(--mx-muted)!important}
+  html[data-mobile-ring] #pcMobHome #pcMobMktFilterPop,
+  html[data-mobile-ring] #pcMobHome .mh-copy-card,
+  html[data-mobile-ring] body:has(#pcMobHome.open) #wlDD.watch-overlay {
+    color:var(--mx-ink)!important;background:var(--acct-lite)!important;box-shadow:var(--mx-raise),0 10px 24px #0c182c38!important;
+    border:1px solid var(--mx-edge)!important;border-radius:18px!important;
+  }
+  html[data-mobile-ring] #pcMobHome :is(#pcMobMktFilterPop,#pcMobHomeNav,#wlMarkets,#wlCategories,#wlPages) button,
+  html[data-mobile-ring] #pcMobHome :is(#pcMobMiniBar,#wlBtnLists,#wlAddBtn,.mh-copy-target,.mh-copy-close,.mh-search-add,.mh-row[data-mhact]),
+  html[data-mobile-ring] body:has(#pcMobHome.open) #wlDD.watch-overlay button:not(.solid) {
+    background:var(--acct-face)!important;color:var(--mx-ink)!important;box-shadow:var(--mx-raise)!important;
+    border:1px solid var(--mx-edge)!important;border-radius:13px!important;
+  }
+  html[data-mobile-ring] #pcMobHome #pcMobHomeCats #wlMarkets {gap:7px;padding:4px 2px 7px}
+  html[data-mobile-ring] #pcMobHome #pcMobHomeCats #wlMarkets button {
+    min-height:36px;border-radius:24px!important;padding-inline:12px;
+  }
+  html[data-mobile-ring] #pcMobHome #pcMobHomeCats #wlBtnLists,
+  html[data-mobile-ring] #pcMobHome #pcMobHomeCats #wlAddBtn {
+    min-height:38px!important;font-size:13px!important;
+  }
+  html[data-mobile-ring] #pcMobHome #pcMobHomeCats #wlAddBtn {width:42px!important}
+  html[data-mobile-ring] #pcMobHome #pcMobHomeCats #wlCategories button {min-height:32px;margin:2px 0}
+  @layer liquid-controls {
+    /* The neutral skin can replace backgrounds independently of text. Set
+       active text and face in that same layer so a white label never lands
+       on a pale glass chip. */
+    html[data-mobile-ring] #pcMobHome :is(#wlMarkets,#wlCategories,#pcMobHomeNav,#pcMobMktFilterPop) button:is(.on,[aria-pressed=true],[aria-expanded=true]),
+    html[data-mobile-ring] #pcMobHome #wlBtnLists[aria-expanded=true] {
+      background:var(--acct-crown) padding-box,var(--acct-lip) border-box!important;color:white!important;
+      border-color:transparent!important;box-shadow:0 3px 6px #10203128,inset 0 2px 2px #fff4,inset 0 -3px 4px #040e1a55!important;
+    }
+    html[data-mobile-ring][data-pc-neutral=clear] #pcMobHome :is(#wlMarkets,#wlCategories,#pcMobHomeNav,#pcMobMktFilterPop) button:is(.on,[aria-pressed=true],[aria-expanded=true]),
+    html[data-mobile-ring][data-pc-neutral=clear] #pcMobHome #wlBtnLists[aria-expanded=true] {
+      background:var(--acct-face)!important;color:var(--mx-ink)!important;border-color:var(--mx-accent)!important;
+      box-shadow:var(--mx-press)!important;
+    }
+  }
+  html[data-mobile-ring] #pcMobHome #pcMobHomeBody {
+    padding:6px 11px calc(148px + var(--nav-safe));scroll-padding-bottom:calc(148px + var(--nav-safe));
+    min-height:0;
+  }
+  html[data-mobile-ring] #pcMobHome:not(:has([data-mhtab=watch].on)) :is(.mh-top,#pcMobHomeCats) {display:none!important}
+  html[data-mobile-ring] #pcMobHome #pcMobHomeBody .mh-swipe-row {
+    border-radius:13px;margin-bottom:4px;box-shadow:0 2px 3px #10223410;
+  }
+  html[data-mobile-ring] #pcMobHome #pcMobHomeBody .mh-row[data-mhsym] {
+    background:var(--acct-lite)!important;color:var(--mx-ink)!important;box-shadow:inset 0 0 0 1px var(--acct-hair),inset 0 2px 1px var(--mx-glint)!important;
+    border-radius:13px!important;
+  }
+  html[data-mobile-ring] #pcMobHome #pcMobHomeBody :is(.mh-price,.mh-sym,.symbol-result) {color:var(--mx-ink)!important}
+  html[data-mobile-ring] #pcMobHome #pcMobHomeBody :is(.mh-sub,.symbol-result-name small) {color:var(--mx-muted)!important}
+  html[data-mobile-ring] #pcMobHome #pcMobHomeBody .mh-ico,
+  html[data-mobile-ring] #pcMobHome #pcMobMiniBadge {
+    border-radius:50%!important;box-shadow:inset 0 1px 3px #fff6,inset 0 -2px 3px #08183044,0 1px 2px #091f3630!important;
+    overflow:hidden;
+  }
+  /* Use the same beveled compass and line strokes as the chart dock. */
+  html[data-mobile-ring] #pcMobHome #pcMobHomeBody [data-mhact] .mh-ico,
+  html[data-mobile-ring] #pcMobHome #pcMobHomeBody>div:has(>[data-mhact=settings])>div>.mh-ico {
+    background:var(--acct-crown) padding-box,var(--acct-lip) border-box!important;
+    border:1.5px solid transparent;display:grid;place-items:center;font-size:0!important;
+  }
+  html[data-mobile-ring] #pcMobHome #pcMobHomeBody [data-mhact] .mh-ico::before {
+    content:"";position:absolute;inset:6px;background:var(--nav-glyph) center/contain no-repeat;
+  }
+  html[data-mobile-ring] #pcMobHome #pcMobHomeBody>div:has(>[data-mhact=settings])>div>.mh-ico::before {
+    content:"";position:absolute;inset:3px;border-radius:50%;border:1px solid #e3efffaf;
+  }
+  html[data-mobile-ring] #pcMobHome #pcMobHomeBody>div:has(>[data-mhact=settings])>div>.mh-ico::after {
+    content:"";position:absolute;inset:4px 13px;transform:rotate(28deg);
+    background:linear-gradient(#ffbf71 50%,#c9eaff 50%);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
+  }
+  html[data-mobile-ring] #pcMobHome [data-mhact=news] {
+    --nav-glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d6efff' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 4h14v14a2 2 0 0 1-2 2H5ZM8 8h8M8 12h3v4H8zM14 12h2m-2 4h2'/%3E%3C/svg%3E");
+  }
+  html[data-mobile-ring] #pcMobHome [data-mhact=cal] {
+    --nav-glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffe1ad' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 5h14v15H5zM8 3v4m8-4v4M5 10h14M9 14h1m4 0h1m-6 3h1'/%3E%3C/svg%3E");
+  }
+  html[data-mobile-ring] #pcMobHome [data-mhact=radar] {
+    --nav-glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d6efff' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 10A8.3 8.3 0 1 1 14 4M16 12a4 4 0 1 1-4-4m0 4 8-8M12 12h.1'/%3E%3C/svg%3E");
+  }
+  html[data-mobile-ring] #pcMobHome [data-mhact=alarm] {
+    --nav-glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffe1ad' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 17c4-4-1-12 8-12s4 8 8 12ZM12 3v2M10 20q2 2 4 0'/%3E%3C/svg%3E");
+  }
+  html[data-mobile-ring] #pcMobHome [data-mhact=settings] {
+    --nav-glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d6efff' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h3m4 0h9M4 17h9m4 0h3M7 7a2 2 0 1 1 4 0 2 2 0 1 1-4 0M13 17a2 2 0 1 1 4 0 2 2 0 1 1-4 0'/%3E%3C/svg%3E");
+  }
+  html[data-mobile-ring] #pcMobHome [data-mhact=strat] {
+    --nav-glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d6efff' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 4v16h16M7 14l4-4 3 3 6-7m-4 0h4v4'/%3E%3C/svg%3E");
+  }
+  html[data-mobile-ring] #pcMobHome [data-mhact=journal] {
+    --nav-glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffe1ad' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 4h13v16H6zM4 8h4m-4 4h4m-4 4h4m3-8h5m-5 4h5m-5 4h3'/%3E%3C/svg%3E");
+  }
+  html[data-mobile-ring] #pcMobHome #pcMobHomeBody .mh-row[data-mhact] .mh-sub {max-width:none!important;white-space:normal}
+  html[data-mobile-ring] #pcMobHome #pcMobHomeBody .mh-row[data-mhact]::after {
+    content:"";margin-left:auto;width:8px;height:8px;border:solid var(--mx-muted);border-width:1.6px 1.6px 0 0;rotate:45deg;
+  }
+  html[data-mobile-ring] #pcMobHome #pcMobSymbolSearchResults .mh-search-result {
+    padding:2px 7px 2px 0;border-radius:15px;background:var(--acct-lite);
+    margin-bottom:5px;border:1px solid var(--acct-hair);
+  }
+  html[data-mobile-ring] #pcMobHome #pcMobSymbolSearchResults .mh-search-add {height:40px;width:40px}
+  html[data-mobile-ring] #pcMobHome #pcMobSymbolSearchResults .mh-search-add:disabled {box-shadow:var(--mx-inset)!important}
+  html[data-mobile-ring] #pcMobHome #pcMobSymbolSearchResults .symbol-result-name small {max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  html[data-mobile-ring] #pcMobHome #pcMobMiniBar {
+    bottom:calc(81px + var(--nav-safe))!important;border-radius:27px!important;left:10px;right:10px;
+  }
+  html[data-mobile-ring] #pcMobHome #pcMobMiniBar .mm-t,
+  html[data-mobile-ring] #pcMobHome #pcMobMiniBar .mm-s {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  html[data-mobile-ring] #pcMobHome #pcMobHomeNav {
+    grid-template-columns:1.24fr repeat(3,1fr);padding:9px 8px calc(10px + var(--nav-safe))!important;gap:6px;
+    background:var(--mx-panel)!important;box-shadow:inset 0 1px 0 var(--mx-edge)!important;
+  }
+  html[data-mobile-ring] #pcMobHome #pcMobHomeNav button {
+    min-width:0;height:53px;justify-content:center;white-space:nowrap;padding:4px 1px!important;font-size:clamp(10px,2.88vw,12px)!important;
+    border-radius:16px!important;
+  }
+  html[data-mobile-ring] body:has(#pcMobHome.open) #wlDD.watch-overlay .wl-ref-head {font-size:12px;color:var(--mx-muted)}
+  html[data-mobile-ring] body:has(#pcMobHome.open) #wlDD.watch-overlay .wl-ref-row {gap:4px;margin-block:5px}
+  html[data-mobile-ring] body:has(#pcMobHome.open) #wlDD.watch-overlay .wl-ref-row.on {border-radius:10px;background:transparent}
+  html[data-mobile-ring] body:has(#pcMobHome.open) #wlDD.watch-overlay button:not(.solid) {
+    min-height:34px!important;padding-block:3px;min-width:32px!important;border-radius:10px!important;
+  }
+  html[data-mobile-ring] body:has(#pcMobHome.open) #wlDD.watch-overlay button[aria-pressed=true] {
+    box-shadow:var(--mx-inset)!important;color:var(--mx-accent)!important;
+  }
+  html[data-mobile-ring] body:has(#pcMobHome.open) #wlDD.watch-overlay :is(input:not([type=checkbox]),select,textarea) {
+    min-width:0;min-height:39px;font-size:16px!important;box-shadow:var(--mx-inset)!important;
+    color:var(--mx-ink)!important;background:var(--mx-soft)!important;border:1px solid var(--mx-edge)!important;border-radius:11px!important;
+  }
+  html[data-mobile-ring] body:has(#pcMobHome.open) #wlDD.watch-overlay .wl-ref-footer button {display:flex;align-items:center;justify-content:center;gap:3px}
+  html[data-mobile-ring] body:has(#pcMobHome.open) #wlDD.watch-overlay button:active,
+  html[data-mobile-ring] #pcMobHome :is(#pcMobHomeNav,#wlMarkets,#pcMobMktFilterPop,#pcMobHomeBody) button:enabled:active,
+  html[data-mobile-ring] #chartSetModal #csProfilePane #profStudioRoot button:not(.prof-swatch):enabled:active {
+    box-shadow:var(--mx-press)!important;
+  }
+  @media (max-height:490px) {
+    html[data-mobile-ring] #pcMobHome #pcMobMiniBar {height:39px!important;bottom:calc(60px + var(--nav-safe))!important}
+    html[data-mobile-ring] #pcMobHome #pcMobHomeNav {padding-block:3px calc(3px + var(--nav-safe))!important}
+    html[data-mobile-ring] #pcMobHome #pcMobHomeNav button {height:46px}
+    html[data-mobile-ring] #pcMobHome #pcMobHomeBody {padding-bottom:calc(110px + var(--nav-safe));scroll-padding-bottom:calc(110px + var(--nav-safe))}
+  }
+}
