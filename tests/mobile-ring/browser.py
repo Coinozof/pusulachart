@@ -1,8 +1,42 @@
 """New mobile ring opt-in design: test actual app entry point in Chromium/WebKit."""
-import os
+import os, math
 from playwright.sync_api import sync_playwright, expect
 base=os.environ.get('PUSULA_TEST_URL','http://127.0.0.1:8789/')
 url=base+('&' if '?' in base else '?')+'mobile-ring=1&botCardV3=preview'
+def bidirectional_drag(page, dialog):
+    """Real touch on Chromium (implicit capture on the child), pointer on WebKit.
+    Verify every intermediate frame in both directions, not only the final snap.
+    """
+    page.wait_for_timeout(260)
+    w=dialog.locator('.ring-wheel')
+    box=w.bounding_box();cx=box['x']+box['width']/2;cy=box['y']+box['height']/2
+    btn=w.locator('.ring-sector').first;bb=btn.bounding_box();x=bb['x']+bb['width']/2;y=bb['y']+bb['height']/2
+    start_angle=math.atan2(y-cy,x-cx);radius=math.hypot(x-cx,y-cy)
+    angle=lambda: float(w.locator(".ring-rotor").evaluate("el=>parseFloat(el.style.transform.slice(7))"))
+    path_before=w.locator('.ring-sector-path').evaluate_all("els=>els.map(e=>e.getAttribute('d'))")
+    start=angle();count=w.locator('.ring-sector').count()
+    cdp=page.context.new_cdp_session(page) if os.environ.get('PUSULA_BROWSER_ENGINE','chromium')=='chromium' else None
+    def point(deg):
+        a=start_angle+math.radians(deg);return (cx+radius*math.cos(a),cy+radius*math.sin(a))
+    def event(kind,x,y):
+        if cdp:
+            cdp.send('Input.dispatchTouchEvent',{'type':kind,'touchPoints':[] if kind=='touchEnd' else [{'x':x,'y':y,'id':1}]})
+        elif kind=='touchStart':page.mouse.move(x,y);page.mouse.down()
+        elif kind=='touchMove':page.mouse.move(x,y)
+        else:page.mouse.up()
+    event('touchStart',x,y)
+    # Cross several slices continuously, then reverse while the same finger is down.
+    for offset in (15,30,45,60,75,90,75,60,45,30,15,0,-15,-30,-45,-60):
+        x,y=point(offset);event('touchMove',x,y)
+        page.evaluate("()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+        assert abs(angle()-start-offset)<6,(offset,start,angle(),count)
+        assert w.locator('.ring-sector').count()==count
+    event('touchEnd',x,y)
+    if cdp:cdp.detach()
+    page.wait_for_timeout(430)
+    assert dialog.is_visible() and w.locator('.ring-sector').count()==count
+    assert path_before==w.locator('.ring-sector-path').evaluate_all("els=>els.map(e=>e.getAttribute('d'))"),"paths were rebuilt during drag"
+
 with sync_playwright() as p:
     browser=getattr(p,os.environ.get('PUSULA_BROWSER_ENGINE','chromium')).launch(executable_path=os.getenv('CHROMIUM') or None)
     for width in (320,390,430,1366):
@@ -39,10 +73,13 @@ with sync_playwright() as p:
         assert tf.bounding_box()['height']==44 and tf.bounding_box()['width']==66
         assert page.locator('.mob-sym-pill').bounding_box()['x']+page.locator('.mob-sym-pill').bounding_box()['width']>=width-5
         assert dialog.locator('[data-ring-group=time]').count()==0
+        bidirectional_drag(page,dialog)
         for group in ('tools','draw','radar','trade','flow','scale','settings'):
+            print('Rotation and navigation',width,group,flush=True)
             page.locator('[data-ring-group='+group+']').tap()
             expect(dialog).to_have_class(__import__('re').compile('ring-submenu'));page.wait_for_timeout(300)
             assert dialog.locator('[data-ring-action]').count()>0
+            bidirectional_drag(page,dialog)
             if group=='radar':
                 colors=dialog.locator('.ring-bot-path').evaluate_all("els=>els.map(e=>e.style.getPropertyValue('--ring-bot-tint'))")
                 assert len(colors)==13 and len(set(colors))==13,colors
@@ -82,9 +119,11 @@ with sync_playwright() as p:
         page.locator('.ring-center').tap()
         page.locator('[data-ring-action=drawing]').tap()
         expect(dialog.locator('[data-ring-action^=draw-group-]')).to_have_count(13)
+        bidirectional_drag(page,dialog)
         page.locator('[data-ring-action=draw-group-lines]').tap()
         expected=page.evaluate("window.__pcMobBridge.getDrawCatalog().groups.find(x=>x.id==='lines').items.length")
         if expected<=13:expect(dialog.locator('[data-ring-action^=draw-tool-]')).to_have_count(expected)
+        bidirectional_drag(page,dialog)
         page.locator('[data-ring-action=draw-tool-trendline]').tap()
         expect(dialog).not_to_be_visible();expect(launch).to_have_class(__import__('re').compile('ring-idle'))
         assert page.evaluate("window.__pcMobBridge.getDrawState().tool")=='trendline'

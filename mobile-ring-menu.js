@@ -63,6 +63,8 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
  if(!launch||!dialog)return null;
  const wheel=dialog.querySelector('.ring-wheel'),center=dialog.querySelector('.ring-center'),title=dialog.querySelector('.ring-title'),centerHint=center.querySelector('span');
  const bg=wheel.querySelector('svg'),defs=bg.querySelector('defs');
+ // Paint the expensive glass shapes once per catalogue, then rotate one composited layer.
+ const rotor=document.createElementNS(NS,'svg');rotor.classList.add('ring-rotor');rotor.setAttribute('viewBox','0 0 280 280');rotor.setAttribute('aria-hidden','true');rotor.append(defs);wheel.insertBefore(rotor,center);
  let materials=[];
  function tintSurface(path,tone,weight){
   const gradient=document.createElementNS(NS,'linearGradient'),id='pcRingTint'+materials.length;gradient.id=id;gradient.setAttribute('x2','1');gradient.setAttribute('y2','1');
@@ -129,7 +131,7 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
  if(root.ResizeObserver&&symbolBar)new ResizeObserver(anchor).observe(symbolBar);
  root.addEventListener('resize',anchor);root.visualViewport?.addEventListener('resize',anchor);
  requestAnimationFrame(anchor);
- let level=null,trail=[],entries=[],paths=[],lips=[],buttons=[],rotation=0,drag=null,page=0,anim=0,idleTimer=0,closeTimer=0,closing=false,epoch=0,pendingAction=null,blockClickUntil=0;
+ let level=null,trail=[],entries=[],paths=[],lips=[],buttons=[],rotation=0,drag=null,page=0,anim=0,idleTimer=0,closeTimer=0,closing=false,epoch=0,pendingAction=null,blockClickUntil=0,paintFrame=0,highlight=-1;
  const reduced=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;const sound=makeDetentSound(root.AudioContext||root.webkitAudioContext);root.addEventListener('pagehide',sound.close);
  for(let i=0;i<60;i++){
   const a=pt(i%5===0?132:135,i*6),b=pt(138,i*6),line=document.createElementNS(NS,'line');
@@ -137,7 +139,7 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
   if(i===45)line.classList.add('ring-marker');bg.append(line);
  }
  function buildCatalog(next=null,nextPage=0,previousRotation=0){
-  cancelAnimationFrame(anim);epoch++;rotation=previousRotation;level=next;page=nextPage;
+  cancelAnimationFrame(anim);cancelAnimationFrame(paintFrame);paintFrame=0;highlight=-1;epoch++;rotation=previousRotation;level=next;page=nextPage;
   for(const x of [...paths,...lips,...buttons,...materials])x.remove();paths=[];lips=[];buttons=[];materials=[];
   dialog.classList.toggle('ring-submenu',!!level);
   if(level){
@@ -151,35 +153,44 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
    const path=document.createElementNS(NS,'path');path.classList.add('ring-sector-path');path.classList.toggle('ring-favorite-path',!!item.favorite);
    if(item.favorite)tintSurface(path,'var(--ring-favorite-fill)',28);
    if(item.tone&&CSS.supports('color',item.tone)){path.classList.add('ring-bot-path');path.style.setProperty('--ring-bot-tint',item.tone);tintSurface(path,item.tone,45);}
-   const lip=document.createElementNS(NS,'path');lip.classList.add('ring-sector-lip');bg.append(lip,path);lips.push(lip);paths.push(path);
+   const lip=document.createElementNS(NS,'path');lip.classList.add('ring-sector-lip');rotor.append(lip,path);lips.push(lip);paths.push(path);
    const b=document.createElement('button');b.type='button';b.className='ring-sector';b.dataset[level?'ringAction':'ringGroup']=item.id;b.setAttribute('aria-label',item.fullLabel||item.label);b.classList.toggle('ring-favorite',!!item.favorite);b.setAttribute('aria-pressed',String(!!item.active));b.disabled=!!item.disabled;
    b.style.setProperty('color',item.favorite?'var(--ring-favorite-ink)':item.active?'var(--ring-active-ink)':'var(--ring-ink)','important');
    b.style.setProperty('background','none','important');b.style.setProperty('box-shadow','none','important');b.style.setProperty('border','0','important');
    const icon=item.icon||actionIcons[item.id]||(item.id.startsWith('tf-')?sectors[0][2]:sectors.find(s=>s[0]===level?.id)?.[2]||actionIcons.more);
    const svg=document.createElementNS(NS,'svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.innerHTML=icon;
    const label=document.createElement('span');label.textContent=visibleLabel(item);b.title=item.fullLabel||item.label;b.classList.toggle('ring-emoji',!!item.emoji);if(!item.emoji)b.append(svg);b.append(label);
-   b.addEventListener('click',e=>{if(!drag && performance.now()>=blockClickUntil)activate(e.detail===0?item.id:pointKey(e,true)||item.id);});
+   // Pointer taps are dispatched once on release; keyboard/programmatic activation remains native.
+   b.addEventListener('click',e=>{if(e.detail===0&&!drag)activate(item.id);});
    wheel.append(b);buttons.push(b);
   }
+  const step=360/Math.max(1,entries.length),inset=Math.min(2.5,step*.06);
+  entries.forEach((item,i)=>{const angle=-90+i*step,shape=wedge(angle-step/2+inset,angle+step/2-inset,item.active?130:125);
+   paths[i].classList.toggle('active',!!item.active);paths[i].classList.toggle('disabled',!!item.disabled);lips[i].setAttribute('d',shape);paths[i].setAttribute('d',shape);});
   render();
   // A restrained catalogue morph; the wheel remains anchored to the same left edge.
   if(!reduced()&&dialog.open){wheel.classList.remove('ring-catalog-enter');void wheel.offsetWidth;wheel.classList.add('ring-catalog-enter');}
  }
  function render(){
-  const step=360/Math.max(1,entries.length),inset=Math.min(2.5,step*.06);
-  entries.forEach((item,i)=>{const angle=-90+i*step+rotation;
-   paths[i].classList.toggle('active',!!item.active);
-   paths[i].classList.toggle('disabled',!!item.disabled);
-   const shape=wedge(angle-step/2+inset,angle+step/2-inset,item.active?130:125);lips[i].setAttribute('d',shape);paths[i].setAttribute('d',shape);paths[i].classList.toggle('ring-detent',!!drag?.moved&&i===sectorIndex(-90,rotation,entries.length));
-   const [x,y]=pt(86,angle);buttons[i].style.left=x/2.8+'%';buttons[i].style.top=y/2.8+'%';
+  const step=360/Math.max(1,entries.length);
+  rotor.style.transform='rotate('+rotation+'deg)';
+  // No path regeneration, no left/top writes or forced layout during motion.
+  entries.forEach((item,i)=>{const angle=-90+i*step+rotation,rad=angle*Math.PI/180;
+   const x=86*Math.cos(rad)/280,y=86*Math.sin(rad)/280;
    let labelAngle=delta(angle,0);if(labelAngle>90)labelAngle-=180;else if(labelAngle<-90)labelAngle+=180;
-   buttons[i].style.setProperty('--ring-label-angle',labelAngle+'deg');buttons[i].style.setProperty('--ring-label-unrotate',(-labelAngle)+'deg');
+   buttons[i].style.setProperty('--ring-x',x.toFixed(6));buttons[i].style.setProperty('--ring-y',y.toFixed(6));
+   if(entries.length>8){buttons[i].style.setProperty('--ring-label-angle',labelAngle+'deg');buttons[i].style.setProperty('--ring-label-unrotate',(-labelAngle)+'deg');}
   });
+  const selected=drag?.moved&&entries.length?sectorIndex(-90,rotation,entries.length):-1;
+  if(selected!==highlight){paths[highlight]?.classList.remove('ring-detent');paths[selected]?.classList.add('ring-detent');highlight=selected;}
  }
- function animateTo(target){
-  cancelAnimationFrame(anim);const start=rotation,d=delta(target,start),t0=performance.now(),token=++epoch;
-  if(reduced()){rotation=start+d;render();return;}
-  const frame=t=>{if(token!==epoch)return;const u=Math.min(1,(t-t0)/250);rotation=start+d*(1-Math.pow(1-u,3));render();if(u<1)anim=requestAnimationFrame(frame);};
+ function queueRender(){
+  if(!paintFrame)paintFrame=requestAnimationFrame(()=>{paintFrame=0;render();});
+ }
+ function animateTo(target,duration=250){
+  cancelAnimationFrame(anim);cancelAnimationFrame(paintFrame);paintFrame=0;const start=rotation,d=target-start,t0=performance.now(),token=++epoch;
+  if(reduced()||Math.abs(d)<.01){rotation=target;render();return;}
+  const frame=t=>{if(token!==epoch)return;const u=Math.min(1,(t-t0)/duration);rotation=start+d*(1-Math.pow(1-u,3));render();if(u<1)anim=requestAnimationFrame(frame);};
   anim=requestAnimationFrame(frame);
  }
  function activate(key){
@@ -197,39 +208,54 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
  }
  function close(immediate=false,action=null){
   if(action&&!pendingAction)pendingAction=action;
-  clearTimeout(idleTimer);clearTimeout(closeTimer);cancelAnimationFrame(anim);epoch++;drag=null;
+  clearTimeout(idleTimer);clearTimeout(closeTimer);cancelAnimationFrame(anim);cancelAnimationFrame(paintFrame);paintFrame=0;epoch++;const held=drag;drag=null;if(held&&wheel.hasPointerCapture(held.id))wheel.releasePointerCapture(held.id);
   if(!dialog.open)return;
   const finish=()=>{const run=pendingAction;pendingAction=null;closing=false;dialog.classList.remove('ring-closing');if(dialog.open)dialog.close();launch.setAttribute('aria-expanded','false');launch.classList.add('ring-idle');trail=[];buildCatalog(null);if(typeof run==='function')run();};
   if(immediate||reduced()){finish();return;}
   closing=true;dialog.classList.add('ring-closing');closeTimer=setTimeout(finish,275);
  }
- function pointAngle(e){const r=wheel.getBoundingClientRect();return Math.atan2(e.clientY-r.top-r.height/2,e.clientX-r.left-r.width/2)*180/Math.PI;}
- function pointKey(e,geometryOnly=false){
-  const btn=e.target.closest('[data-ring-group],[data-ring-action]');if(btn&&!geometryOnly)return btn.dataset.ringGroup||btn.dataset.ringAction;
-  const r=wheel.getBoundingClientRect(),distance=Math.hypot(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2);
+ function pointAngle(e,r=wheel.getBoundingClientRect()){return Math.atan2(e.clientY-r.top-r.height/2,e.clientX-r.left-r.width/2)*180/Math.PI;}
+ function pointKey(e,r=wheel.getBoundingClientRect()){
+  const btn=e.target.closest('[data-ring-group],[data-ring-action]');if(btn)return btn.dataset.ringGroup||btn.dataset.ringAction;
+  const distance=Math.hypot(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2);
   if(distance<r.width*.17||distance>r.width*.49||!entries.length)return null;
-  return entries[sectorIndex(pointAngle(e),rotation,entries.length)]?.id;
+  return entries[sectorIndex(pointAngle(e,r),rotation,entries.length)]?.id;
  }
  wheel.addEventListener('pointerdown',e=>{
   if(e.button!==0||e.target.closest('.ring-center')||closing||drag)return;
-  touch();cancelAnimationFrame(anim);epoch++;blockClickUntil=0;sound.prepare();
-  drag={id:e.pointerId,startX:e.clientX,startY:e.clientY,angle:pointAngle(e),moved:false,slot:detentSlot(rotation,entries.length),key:pointKey(e),button:!!e.target.closest('[data-ring-group],[data-ring-action]')};
+  touch();cancelAnimationFrame(anim);cancelAnimationFrame(paintFrame);paintFrame=0;epoch++;blockClickUntil=0;sound.prepare();
+  // Capture on the wheel immediately, even if the gesture starts on a moving button.
+  // The transfer of implicit touch capture from a child must not end the gesture.
+  const r=wheel.getBoundingClientRect(),a=pointAngle(e,r);
+  drag={id:e.pointerId,startX:e.clientX,startY:e.clientY,rect:r,angle:a,moved:false,slot:detentSlot(rotation,entries.length),key:pointKey(e,r),startRotation:rotation,travel:0,lastTime:performance.now(),velocity:0};
+  try{wheel.setPointerCapture(e.pointerId);}catch(_){}
  });
  wheel.addEventListener('pointermove',e=>{
   if(!drag||drag.id!==e.pointerId)return;
-  const a=pointAngle(e),d=delta(a,drag.angle);
-  if(!drag.moved&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>7){drag.moved=true;try{wheel.setPointerCapture(e.pointerId);}catch(_){}}
-  if(drag.moved){rotation+=d;const slot=detentSlot(rotation,entries.length);if(slot!==drag.slot){drag.slot=slot;sound.tick();}render();touch();}
-  drag.angle=a;
+  const a=pointAngle(e,drag.rect),d=delta(a,drag.angle),now=performance.now(),dt=now-drag.lastTime;
+  drag.travel+=d;drag.angle=a;drag.lastTime=now;
+  if(dt>0)drag.velocity=dt>100?d/dt:drag.velocity*.55+(d/dt)*.45;
+  if(!drag.moved&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>4)drag.moved=true;
+  if(!drag.moved)return;
+  if(e.cancelable)e.preventDefault();
+  rotation=drag.startRotation+drag.travel;
+  const slot=detentSlot(rotation,entries.length);if(slot!==drag.slot){drag.slot=slot;sound.tick();}
+  queueRender();
  });
  function release(e,cancelled=false){
   if(!drag||drag.id!==e.pointerId)return;
   const d=drag;drag=null;if(wheel.hasPointerCapture(e.pointerId))wheel.releasePointerCapture(e.pointerId);touch();
-  if(d.moved||cancelled){blockClickUntil=performance.now()+250;const step=360/Math.max(1,entries.length);animateTo(Math.round(rotation/step)*step);return;}
-  if(d.key&&!d.button){blockClickUntil=performance.now()+150;activate(d.key);}
+  blockClickUntil=performance.now()+300;
+  if(d.moved||cancelled){
+   const step=360/Math.max(1,entries.length);
+   // A quick flick continues briefly in its own direction; a slow drag snaps locally.
+   const flick=!cancelled&&!reduced()&&performance.now()-d.lastTime<90?Math.max(-120,Math.min(120,d.velocity*95)):0;
+   animateTo(Math.round((rotation+flick)/step)*step,Math.abs(flick)>20?380:180);return;
+  }
+  if(d.key)activate(d.key);
  }
  wheel.addEventListener('pointerup',e=>release(e));wheel.addEventListener('pointercancel',e=>release(e,true));
- wheel.addEventListener('lostpointercapture',e=>{if(drag)release(e,true);});
+ wheel.addEventListener('lostpointercapture',e=>{if(e.target===wheel&&drag)release(e,true);});
  launch.addEventListener('click',()=>{if(!media.matches)return;if(dialog.open){close();return;}sound.prepare();anchor();onOpen?.();trail=[];blockClickUntil=0;buildCatalog(null);closing=false;dialog.show();launch.setAttribute('aria-expanded','true');touch();center.focus({preventScroll:true});});
  function goBack(){if(closing)return;touch();const prev=trail.pop();buildCatalog(prev?.level||null,prev?.page||0,prev?.rotation||0);center.focus({preventScroll:true});}
  back.addEventListener('click',goBack);
@@ -239,7 +265,10 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
  dialog.addEventListener('click',e=>{if(e.target===dialog)close();});
  // Non-modal: the transparent surrounding page is never a modal hit area.
  // Leaving the square closes the ring without swallowing the chart gesture.
- document.addEventListener('pointerdown',e=>{if(dialog.open&&!dialog.contains(e.target)&&!launch.contains(e.target))close(true);},true);
+ document.addEventListener('pointerdown',e=>{blockClickUntil=0;if(dialog.open&&!dialog.contains(e.target)&&!launch.contains(e.target))close(true);},true);
+ // A native compatibility click may be retargeted to the newly revealed menu
+ // after our pointerup already activated it. Never invoke a second control.
+ document.addEventListener('click',e=>{if(e.detail>0&&performance.now()<blockClickUntil){blockClickUntil=0;e.preventDefault();e.stopImmediatePropagation();}},true);
  document.addEventListener('keydown',e=>{if(dialog.open&&e.key==='Escape'){e.preventDefault();close();}},true);
  media.addEventListener('change',()=>{placeTime();if(!media.matches)close(true);else anchor();});
  buildCatalog(null);launch.classList.add('ring-idle');
