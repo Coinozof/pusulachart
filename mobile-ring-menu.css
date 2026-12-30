@@ -117,12 +117,17 @@
  #pcMobRingDialog.ring-submenu .ring-dense .ring-sector{width:49px;height:44px;gap:0;font-size:9.5px;line-height:1.05}
  #pcMobRingDialog.ring-submenu .ring-dense .ring-sector svg{width:16px;height:16px}
  #pcMobRingDialog.ring-submenu .ring-radial-labels .ring-sector{
-  width:51px;height:31px;flex-direction:row;gap:1px;text-align:left;
+  width:51px;height:31px;flex-direction:row;gap:1px;text-align:left;padding:0!important;box-sizing:border-box;
  }
- #pcMobRingDialog.ring-submenu .ring-radial-labels .ring-sector span{width:44px;max-width:44px;min-width:0;line-height:1.02;font-size:9.2px;white-space:normal!important;overflow-wrap:anywhere;word-break:normal;text-align:left}
+ /* Allocate the exact width after the fixed icon. Avoid balanced multi-line
+    layout here: different WebKit fonts may create an extra, overflowing line. */
+ #pcMobRingDialog.ring-submenu .ring-radial-labels .ring-sector span{
+  flex:0 1 calc(100% - 13px);width:calc(100% - 13px);max-width:calc(100% - 13px);min-width:0;
+  line-height:1.02;font-size:9.2px;white-space:normal!important;overflow-wrap:anywhere;word-break:break-word;text-align:left;text-wrap:wrap;
+ }
  #pcMobRingDialog.ring-submenu .ring-radial-labels .ring-sector svg{width:12px;height:12px;flex:none}
  #pcMobRingDialog .ring-sector.ring-emoji{width:30px!important;height:30px!important;justify-content:center}
- #pcMobRingDialog .ring-sector.ring-emoji span{width:auto!important;font-size:17px!important;text-align:center;transform:rotate(var(--ring-label-unrotate,0deg));line-height:1}
+ #pcMobRingDialog .ring-sector.ring-emoji span{flex:none!important;max-width:100%!important;width:auto!important;font-size:17px!important;text-align:center;transform:rotate(var(--ring-label-unrotate,0deg));line-height:1}
  #pcMobRingDialog .ring-sector-path.ring-favorite-path{fill:var(--ring-tinted-material,color-mix(in srgb,var(--ring-favorite-fill) 28%,var(--ring-button)));stroke:color-mix(in srgb,var(--ring-favorite-fill) 36%,var(--ring-shine))}
  #pcMobRingDialog .ring-sector-path.ring-bot-path{fill:var(--ring-tinted-material,color-mix(in srgb,var(--ring-bot-tint) 42%,var(--ring-button)))}
  #pcMobRingDialog .ring-favorite svg{stroke:color-mix(in srgb,var(--ring-favorite-fill) 55%,var(--ring-ink))}
@@ -187,7 +192,7 @@
   transform:translate3d(calc(var(--ring-diameter) * var(--ring-x,0)),calc(var(--ring-diameter) * var(--ring-y,0)),0) translate(-50%,-50%) rotate(var(--ring-label-angle,0deg)) scale(var(--ring-size,1));
  }
  #pcMobRingDialog.ring-submenu .ring-radial-labels .ring-sector.ring-lit:not(.ring-satellite){flex-direction:column;height:42px;gap:1px}
- #pcMobRingDialog.ring-submenu .ring-radial-labels .ring-sector.ring-lit span{text-align:center;width:100%;max-width:100%;font-size:10px}
+ #pcMobRingDialog.ring-submenu .ring-radial-labels .ring-sector.ring-lit span{flex:none;text-align:center;width:100%;max-width:100%;font-size:10px}
 
  #pcMobRingDialog .ring-center::before{content:'';inset:-5px;position:absolute;background:conic-gradient(from var(--ring-focus,0deg),#ff9345 0deg,#ffd6a8 14deg,transparent 36deg,transparent 316deg,#43b4ff 345deg,#fff 359deg);border-radius:50%;mask:radial-gradient(closest-side,transparent 95%,black 96%,black 99%,transparent);opacity:var(--ring-intensity,0);pointer-events:none}
  #pcMobRingDialog .ring-title{max-width:92%;overflow-wrap:anywhere;white-space:normal;text-wrap:balance}

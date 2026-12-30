@@ -35,7 +35,7 @@ function catalogPage(items,page){
  return {pages,index,items:pages===1?items:items.slice(index*12,index*12+12).concat({id:'more',label:'Diğer '+(index+1)+'/'+pages,more:true})};
 }
 // Keep dense drawing labels legible across Safari fonts; full names remain accessible.
-const drawingShort={fibext:'Fib uzatma',fibtimezone:'Fib zaman',fibfan:'Fib fanı',fibtrendtime:'Fib trend zamanı',fibarcs:'Fib yayları',fibcircle:'Fib çemberi',gannsqfixed:'Sabit Gann',modschiff:'Mod. Schiff',insidepitchfork:'İç dirgen',regression:'Reg. trendi',crossline:'Kesişim',extended:'Uzun çizgi',cyclelines:'Döngü çizgisi',timecycles:'Zaman döngüsü',anchoredvwap:'Ankraj VWAP',frvp:'Sabit hacim',avp:'Çapalı hacim',datepricerange:'Tarih & fiyat',barspattern:'Çubuk deseni',ghostfeed:'Hayalet mum',arrowup:'Yukarı ok',arrowdown:'Aşağı ok',rotrect:'Eğik dörtgen',doublecurve:'Çift eğri',callout:'Açıklama',pricelabel:'Fiyat etiketi',elliottwxyxz:'Elliott üçlü',elliott3:'Elliott ABC',elliotttri:'Elliott üçgen',threedrives:'Üç basamak',deepcrab:'Derin yengeç',broadening:'Geniş üçgen',asctriangle:'Yükselen üçgen',desctriangle:'Alçalan üçgen',triangleptn:'Simetrik üçgen'};
+const drawingShort={forecast:'Tahmin',longpos:'Uzun poz.',shortpos:'Kısa poz.',fibretr:'Fib düzelt.',fivezero:'5-0',arrowshape:'Ok işareti',fibext:'Fib uzatma',fibtimezone:'Fib zaman',fibfan:'Fib fanı',fibtrendtime:'Fib trend zamanı',fibarcs:'Fib yayları',fibcircle:'Fib çemberi',gannsqfixed:'Sabit Gann',modschiff:'Mod. Schiff',insidepitchfork:'İç dirgen',regression:'Reg. trendi',crossline:'Kesişim',extended:'Uzun çizgi',cyclelines:'Döngü çizgisi',timecycles:'Zaman döngüsü',anchoredvwap:'Ankraj VWAP',frvp:'Sabit hacim',avp:'Çapalı hacim',datepricerange:'Tarih & fiyat',barspattern:'Çubuk deseni',ghostfeed:'Hayalet mum',arrowup:'Yukarı ok',arrowdown:'Aşağı ok',rotrect:'Eğik dörtgen',doublecurve:'Çift eğri',callout:'Açıklama',pricelabel:'Fiyat etiketi',elliottwxyxz:'Elliott üçlü',elliott3:'Elliott ABC',elliotttri:'Elliott üçgen',threedrives:'Üç basamak',deepcrab:'Derin yengeç',broadening:'Geniş üçgen',asctriangle:'Yükselen üçgen',desctriangle:'Alçalan üçgen',triangleptn:'Simetrik üçgen'};
 function visibleLabel(item){return item.id.startsWith('draw-tool-')?(drawingShort[item.id.slice(10)]||item.label.replace(/\s*\([^)]*\)\s*$/,'')):item.label;}
 function detentSlot(rotation,count){return Math.round(rotation/(360/Math.max(1,count)));}
 // Quiet, local mechanical detent: no media downloads or background sounds.
@@ -93,7 +93,7 @@ const glyphs={
 };
 
 const glyph=name=>'<path d="'+glyphs[name]+'"/>';
-const compactNames={drawing:'Araçlar',visibility:'Gizle','trade-open':'Emir','trade-journal':'Günlük',journal:'Günlük',
+const compactNames={drawing:'Araçlar','draw-group-fav':'Favoriler',visibility:'Gizle','trade-open':'Emir','trade-journal':'Günlük',journal:'Günlük',
  social:'Sosyal',pulse:'Piyasa',agents:'Araştırma',world:'Dünya',watchlist:'İzleme',normal:'Normal',log:'Log','scale-settings':'Ayarlar',
  'chart-settings':'Grafik',save:'Kaydet',split:'Yerleşim',ctype:'Grafik türü',replay:'Tekrar',layers:'Nesneler',pine:'Pine'};
 const iconKeys={
