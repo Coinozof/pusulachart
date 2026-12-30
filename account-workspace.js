@@ -750,7 +750,7 @@ window.PusulaAccountWorkspace = (() => {
       return;
     }
     if (identity?.id===account.id && identity?.token===session.token) return;
-    if(identity&&identity.id!==account.id){resetAlfaCloud();spotState=null;spotSaved=null;spotError='';spotNetworkError=false;spotLoaded=false;journalRevision=null;journalReport=null;testRows=null;journalError='';journalOnly=false;journalRecoveryMode=null;syncFailure='';retryAfter=0;}
+    if(identity&&identity.id!==account.id){resetAlfaCloud();resetAvwapCloud();spotState=null;spotSaved=null;spotError='';spotNetworkError=false;spotLoaded=false;journalRevision=null;journalReport=null;testRows=null;journalError='';journalOnly=false;journalRecoveryMode=null;syncFailure='';retryAfter=0;}
     identity={id:account.id,handle:account.handle,exitPilot:account.exitPilot===true,token:session.token,expired};
     // Cached data is revealed only after the matching account has authenticated.
     if(active()){
@@ -781,12 +781,13 @@ window.PusulaAccountWorkspace = (() => {
       if (identity && (active()||journalOnly||following()) && (!document.hidden || hasPendingBotJournal()) && navigator.onLine) sync(active()||journalOnly?'auto':'follow');
       if (identity&&!document.hidden&&(document.getElementById('revBotCard')?.getClientRects().length||spotPanels().some(p=>p.open&&p.getClientRects().length))&&Date.now()-spotLast>=15000)spotControl('status');
       if(identity&&alfaCloudEnabled()&&!document.hidden&&Date.now()-alfaCloudLast>=15000)alfaCloudControl('status');
+      if(identity&&(!['localhost','127.0.0.1'].includes(location.hostname)||/(?:^|[?&])avwapCloudV1=preview(?:&|$)/.test(location.search||''))&&!document.hidden&&Date.now()-avwapCloudLast>=15000)avwapCloudControl('status');
       if (currentPilotVisible() && !pilotComparison && pilotResult?.state==='running' && Date.now()-pilotLastFetch>=30000)
         pilotControl();
     },8000);
   }
   function close() {
-    identity=null;resetAlfaCloud();spotState=null;spotSaved=null;spotError='';spotNetworkError=false;spotLoaded=false;queuedTestImport=null;window.dispatchEvent(new Event('pusula-paper-account-ready'));
+    identity=null;resetAlfaCloud();resetAvwapCloud();spotState=null;spotSaved=null;spotError='';spotNetworkError=false;spotLoaded=false;queuedTestImport=null;window.dispatchEvent(new Event('pusula-paper-account-ready'));
     pending=null;
     history=null;
     status=''; importNotice='';syncFailure='';retryAfter=0; journalRevision=null; journalReport=null; testRows=null; journalError='';journalOnly=false;journalRecoveryMode=null;
@@ -941,6 +942,18 @@ window.PusulaAccountWorkspace = (() => {
       const data=await res.json();if(identity!==current)return false;if(Object.hasOwn(data,'session')){alfaCloudState=data.session;alfaCloudArchives=Array.isArray(data.archives)?data.archives:[];alfaCloudLoaded=true;}if(!res.ok)throw Error(data.error||'Alfa Bulut Botu bağlantısı yok.');return true;
     }catch(e){if(identity===current)alfaCloudError=e.message||'Alfa bulut bağlantısı yok.';return false;}
     finally{if(identity===current){alfaCloudBusy=false;window.dispatchEvent(new Event('pusula-alfa-paper-state'));}}
+  }
+  let avwapCloudState=null,avwapCloudArchives=[],avwapCloudBusy=false,avwapCloudError='',avwapCloudLoaded=false,avwapCloudLast=0;
+  function resetAvwapCloud(){avwapCloudState=null;avwapCloudArchives=[];avwapCloudBusy=false;avwapCloudError='';avwapCloudLoaded=false;avwapCloudLast=0;}
+  function avwapCloudRead(){return identity?{session:avwapCloudState,archives:avwapCloudArchives,busy:avwapCloudBusy,loaded:avwapCloudLoaded,error:avwapCloudError,checkedAt:avwapCloudLast}:null;}
+  async function avwapCloudControl(action='status',config){
+    if(!identity||avwapCloudBusy||!['start','status','stop','close'].includes(action))return false;
+    const current=identity;avwapCloudBusy=true;avwapCloudError='';avwapCloudLast=Date.now();window.dispatchEvent(new Event('pusula-avwap-paper-state'));
+    try{const url=['localhost','127.0.0.1'].includes(location.hostname)?'/v1/avwap-paper':'https://pusula-spot-paper.coinozof.workers.dev/v1/avwap-paper';
+      const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+current.token},credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(action==='start'?90000:30000),body:JSON.stringify({action,handle:current.handle,market:'KRAKEN_SPOT_PAPER',...(action==='start'?{config}:{})})});
+      const data=await res.json();if(identity!==current)return false;if(!res.ok){if(Object.hasOwn(data,'session')){avwapCloudState=data.session;avwapCloudArchives=Array.isArray(data.archives)?data.archives:[];avwapCloudLoaded=true;}throw Error(data.error||'AVWAP bulut oturumuna ulaşılamadı.');}avwapCloudState=data.session;avwapCloudArchives=Array.isArray(data.archives)?data.archives:[];avwapCloudLoaded=true;return true;
+    }catch(e){if(identity===current)avwapCloudError=e.message||'AVWAP bulut bağlantısı yok.';return false;}
+    finally{if(identity===current){avwapCloudBusy=false;window.dispatchEvent(new Event('pusula-avwap-paper-state'));}}
   }
   document.addEventListener('toggle',e=>{if(e.target.matches?.('[data-spot-history]')){renderSpot();return;}if(e.target.matches?.('[data-spot-panel]')&&e.target.open){renderSpot();spotControl('status',e.target)}},true);
   document.addEventListener('input',e=>{if(e.target.closest?.('[data-spot-panel]')&&e.target.matches('[data-spot-field]')){spotSaved=null;spotError='';renderSpot()}});
@@ -1269,7 +1282,7 @@ window.PusulaAccountWorkspace = (() => {
     removeJournalRows,
     avwapRuntime:values=>identity && active()?request('workspaceAvwapRuntime',values):Promise.resolve(null),
     revRuntime:values=>identity&&!switching?request('workspaceRevRuntime',values):Promise.resolve(null),
-    alfaCloudRead,alfaCloudControl,spotMarkup,renderSpot,readSpotState:()=>identity?{session:spotState,busy:spotBusy,loaded:spotLoaded,error:spotNetworkError?spotError:'',checkedAt:spotLast}:null,
+    alfaCloudRead,alfaCloudControl,avwapCloudRead,avwapCloudControl,spotMarkup,renderSpot,readSpotState:()=>identity?{session:spotState,busy:spotBusy,loaded:spotLoaded,error:spotNetworkError?spotError:'',checkedAt:spotLast}:null,
     archive,botMarkup,renderBotState,toggleBots,installBots,
     refreshBotStatus:()=>{ if (phone()) updateBotStatus(true); },
     readPriceWatch:()=>identity && phone() ? {at:botResult?.at||null,fresh:Boolean(botResult?.fresh && !botWarning),health:botResult?.health||null} : null,

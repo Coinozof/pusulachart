@@ -12214,7 +12214,7 @@ function* paintPineSteps(ctx,out,X){
 
 </script>
 <script src="./futures-data-engine.js?v=202612252105"></script>
-<script src="bot-journal-display.js?v=1"></script><script src="./account-workspace.js?v=alfacloud20261230"></script>
+<script src="bot-journal-display.js?v=1"></script><script src="./account-workspace.js?v=alfavwapcloud20261230"></script>
 <script src="./avwap3x-panel.js?v=202612261608"></script>
 <script src="./bot-time-select.js?v=202612252324"></script>
 <script src="./czf-mtf-backtest.js?v=rev5-202612271350"></script>
@@ -13170,13 +13170,15 @@ window.__pcSyncResearchJournal=(key,result,start,marks={})=>{
 window.addEventListener('pusula-cloud-test-journal',renderRadarOpenCounts);
 window.addEventListener('pusula-cloud-radar-reset',renderRadarOpenCounts);
 let onAlarmStateSaved = () => {}, onWorkspaceStateSaved = () => {};
-function saveState() {
+function saveState(navigationOnly=false) {
   try {
     appStorage.setItem(CHART_STATE_STORAGE, JSON.stringify({...committedChartState(),chartPresets:legacyChartPresets}));
-    onAlarmStateSaved();
     onWorkspaceStateSaved();
-    renderRadarOpenCounts();
-    if (typeof scheduleProfileAutoSave === 'function') scheduleProfileAutoSave();
+    if(navigationOnly!==true){
+      onAlarmStateSaved();
+      renderRadarOpenCounts();
+      if (typeof scheduleProfileAutoSave === 'function') scheduleProfileAutoSave();
+    }
     return true;
   } catch (_) { return false; }
 }
@@ -19532,8 +19534,8 @@ renderSplitLayout();
 const sideRailTabs = {watch:'#btnWatch',cal:'#btnCal',news:'#btnNews',obj:'#btnObj'};
 const sideToggle = $('#sideToggle');
 sideToggle.onclick = () => {
-  if ($('#rightPanel').classList.contains('hidden')) openSideTab(state.sideTab || 'watch');
-  else closeSidePanel();
+  if ($('#rightPanel').classList.contains('hidden')) openSideTab(state.sideTab || 'watch',false,true);
+  else closeSidePanel(true);
 };
 function selectSideRail(tab) {
   sideToggle.setAttribute('aria-expanded',String(!!tab));
@@ -19580,38 +19582,67 @@ scanFiltersToggle.onclick=()=>{
     sideWorkspace.classList.toggle('show-scan-filters',expanded);
   }
 };
-function releaseSideDock() {
+// Right-rail navigation is cosmetic; do not serialize all trades and profile
+// layouts before the browser can paint the selected panel.
+let sideVisualEpoch=0,sideSavePending=false,sideSaveTimer=0,sideSaveOwner=null;
+function afterSidePaint(fn) {
+  let done=false;
+  const run=()=>{if(done)return;done=true;clearTimeout(fallback);fn();};
+  const fallback=setTimeout(run,160);
+  if(!document.hidden)requestAnimationFrame(()=>requestAnimationFrame(run));
+}
+function persistSidePanelSoon(){
+  sideSavePending=true;sideSaveOwner=accountWorkspace.paperOwner?.()??null;
+  clearTimeout(sideSaveTimer);
+  // One last state write if the window closes before the deferred paint.
+  sideSaveTimer=setTimeout(flushSidePanelSave,180);
+}
+function flushSidePanelSave(){
+  if(!sideSavePending)return;
+  sideSavePending=false;clearTimeout(sideSaveTimer);sideSaveTimer=0;
+  if(sideSaveOwner===(accountWorkspace.paperOwner?.()??null))saveState(true);
+}
+window.addEventListener('pagehide',flushSidePanelSave);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flushSidePanelSave();});
+function finishSideVisual(epoch,fast,work,persist=true){
+  if(!fast){if(persist)saveState(true);work();return;}
+  if(persist)persistSidePanelSoon();
+  afterSidePaint(()=>{if(epoch!==sideVisualEpoch)return;work();});
+}
+function releaseSideDock(fast=false) {
   if (!sideWorkspace.contains($('#dock'))) return;
   $('#chartRangeBar').before($('#dock'));
   sideWorkspace.classList.add('hidden');
-  renderDockPanel(dockTab(),false);
+  renderDockPanel(dockTab(),false,fast);
 }
-function closeSidePanel() {
-  releaseSideDock();
+function closeSidePanel(fast=false) {
+  fast=fast===true||fast?.type==='click';
+  const epoch=++sideVisualEpoch;
+  $('#rightPanel').classList.add('hidden');
+  releaseSideDock(fast);
   wlCloseDD();
   mountMobileCalendarNews(false);
-  $('#rightPanel').classList.add('hidden');
   const _sc = $('#socialConnCard'); if (_sc) _sc.classList.add('hidden');
   state.sideOpen = false;
   selectSideRail(null);
-  syncBottomPanelInsets();
-  saveState(); sched();
+  finishSideVisual(epoch,fast,()=>{syncBottomPanelInsets();sched();});
 }
-function openSideTab(tab, toggle = false) {
+function openSideTab(tab, toggle = false, fast = toggle) {
   if (tab === 'alarm') { openAlarmCenter('alarms', toggle); return; }
   const rp = $('#rightPanel');
   const combined = mobileDockMedia.matches && ['cal','news'].includes(tab);
   if (combined) tab = 'news';
   if (toggle && !rp.classList.contains('hidden') && state.sideTab === tab) {
-    closeSidePanel();
+    closeSidePanel(fast);
     return;
   }
+  const epoch=++sideVisualEpoch;
   const inSidebar=!mobileDockMedia.matches && sideDockTabs.has(tab);
-  if (!inSidebar) releaseSideDock();
+  if (!inSidebar) releaseSideDock(fast);
   if (tab !== 'watch') wlCloseDD();
   if (tab !== 'social') { const sc = $('#socialConnCard'); if (sc) sc.classList.add('hidden'); }
   mountMobileCalendarNews(combined);
-  state.sideTab = tab; state.sideOpen = true; rp.dataset.mobileTab=tab; rp.classList.remove('hidden'); saveState();
+  state.sideTab = tab; state.sideOpen = true; rp.dataset.mobileTab=tab; rp.classList.remove('hidden');
   ['watch','cal','news','order','social','obj'].forEach(k => {
     const hidden = k !== tab && !(combined && k === 'cal');
     $('#card-'+k).classList.toggle('hidden',hidden);
@@ -19624,18 +19655,20 @@ function openSideTab(tab, toggle = false) {
     if (dock.parentElement!==sideWorkspace) sideWorkspace.append(dock);
     $('#sideWorkspaceTitle').textContent=$('#workspaceRail [data-dock="'+tab+'"]').getAttribute('aria-label');
     scanFiltersToggle.hidden=tab!=='scan';
-    renderDockPanel(tab,true);
+    renderDockPanel(tab,true,fast);
     dock.scrollTop=0;
   }
   if (window.innerWidth < 768 && !$('#dock').classList.contains('collapsed')) setDockPanel(dockTab(),false);
-  if (tab === 'watch') { clearWlUnread(); renderWatchlist(); refreshWlMetrics(); }
-  if (tab === 'cal' || combined) { clearCalUnread(); renderCalendar(); }
-  if (tab === 'news') { renderNewsList(); if(!cachedNews.length)loadNews(false); }
-  if (tab === 'social') { if (typeof window.pcClearSocialUnread === 'function') window.pcClearSocialUnread(); if (typeof pcRenderSocial === 'function') pcRenderSocial(); }
-  if (tab === 'order' && typeof window.pcSyncOrderPanel === 'function') { window.pcSyncOrderPanel(); }
-  if (tab === 'obj') { renderObjTree(); }
-  syncBottomPanelInsets();
-  sched();
+  finishSideVisual(epoch,fast,()=>{
+    if (tab === 'watch') { clearWlUnread(); renderWatchlist(); refreshWlMetrics(); }
+    if (tab === 'cal' || combined) { clearCalUnread(); renderCalendar(); }
+    if (tab === 'news') { renderNewsList(); if(!cachedNews.length)loadNews(false); }
+    if (tab === 'social') { if (typeof window.pcClearSocialUnread === 'function') window.pcClearSocialUnread(); if (typeof pcRenderSocial === 'function') pcRenderSocial(); }
+    if (tab === 'order' && typeof window.pcSyncOrderPanel === 'function') { window.pcSyncOrderPanel(); }
+    if (tab === 'obj') { renderObjTree(); }
+    syncBottomPanelInsets();
+    sched();
+  });
 }
 $('#btnWatch').onclick = () => openSideTab('watch', true);
 $('#btnCal').onclick = () => openSideTab('cal', true);
@@ -34682,18 +34715,18 @@ $('#importJsonFile').onchange = (e) => {
 /* ======================== BOTTOM DOCK (PINE, STRAT, SCAN, JOURNAL) ======================== */
 let currentDockTab = 'pine';
 function dockTab() { return currentDockTab; }
-function setDockPanel(tab,expanded) {
+function setDockPanel(tab,expanded,fast=false) {
   if (expanded && !mobileDockMedia.matches && sideDockTabs.has(tab)) {
-    openSideTab(tab);
+    openSideTab(tab,false,fast);
     return;
   }
   if (sideWorkspace.contains($('#dock'))) {
-    closeSidePanel();
+    closeSidePanel(fast);
     if (!expanded) return;
   }
-  renderDockPanel(tab,expanded);
+  renderDockPanel(tab,expanded,fast);
 }
-function renderDockPanel(tab,expanded) {
+function renderDockPanel(tab,expanded,fast=false) {
   currentDockTab = tab;
   const dock = $('#dock');
   dock.dataset.dockKind=tab;
@@ -34713,12 +34746,14 @@ function renderDockPanel(tab,expanded) {
   const scanBar = $('#dockScanBar');
   if (scanBar) scanBar.hidden = !(expanded && tab === 'scan');
   if (expanded && tab === 'scan') {
-    setTimeout(() => {
+    const openScan=()=>{
+      if(dockTab()!=='scan'||dock.classList.contains('collapsed'))return;
       if (typeof window.pcSyncScanBar === 'function') window.pcSyncScanBar();
       window.pcRenderAvwapPriceWatch?.();
       renderRadarOpenCounts();
       accountWorkspace.refreshBotStatus?.();
-    }, 25);
+    };
+    if(fast)afterSidePaint(openScan);else setTimeout(openScan,25);
   }
   if (expanded && tab === 'strat') {
     if (mobileDockMedia.matches) {
@@ -34727,11 +34762,13 @@ function renderDockPanel(tab,expanded) {
       const targetH = (savedH >= 160 && savedH <= parentH * 0.9) ? savedH : Math.round(parentH * 0.50);
       dock.style.height = targetH + 'px';
     }
-    setTimeout(() => {
+    const openStrat=()=>{
+      if(dockTab()!=='strat'||dock.classList.contains('collapsed'))return;
       if (typeof window.pcSyncStratDock === 'function') {
         window.pcSyncStratDock({ restoreLast: true, blinkIfEmpty: true, autoRun: true, onOpen: true });
       }
-    }, 30);
+    };
+    if(fast)afterSidePaint(openStrat);else setTimeout(openStrat,30);
   }
   $('#dockPanelTitle').textContent = (tab === 'journal') ? 'İŞLEM GÜNLÜĞÜ' : ($('#workspaceRail [data-dock="'+tab+'"]')?.title || ({pine:'Pine Script',strat:'Strateji backtest',journal:'İŞLEM GÜNLÜĞÜ'}[tab] || 'Alt panel'));
   for (const button of $$('[data-dock]')) {
@@ -34742,13 +34779,14 @@ function renderDockPanel(tab,expanded) {
   $('#mobilePineBtn').classList.toggle('active',expanded && ['pine','strat','journal','position'].includes(tab));
   for (const panel of $$('#dock [data-panel]')) panel.hidden = panel.dataset.panel !== tab;
   if (expanded) {
-    if (window.innerWidth < 768 && state.sideOpen) closeSidePanel();
-    renderDock();
+    if (window.innerWidth < 768 && state.sideOpen) closeSidePanel(fast);
+    if(fast){const epoch=sideVisualEpoch;afterSidePaint(()=>{if(epoch===sideVisualEpoch&&dockTab()===tab&&!dock.classList.contains('collapsed'))renderDock();});}
+    else renderDock();
   }
-  sched();
+  if(fast)afterSidePaint(()=>sched());else sched();
 }
-$('#dockToggle').onclick = () => setDockPanel(dockTab(),false);
-if ($('#jDockMinBtn')) $('#jDockMinBtn').onclick = () => setDockPanel(dockTab(),false);
+$('#dockToggle').onclick = () => setDockPanel(dockTab(),false,true);
+if ($('#jDockMinBtn')) $('#jDockMinBtn').onclick = () => setDockPanel(dockTab(),false,true);
 (() => {
   const res = $('#dockResizer'), dk = $('#dock');
   if (!res || !dk) return;
@@ -34833,7 +34871,7 @@ if ($('#jDockMinBtn')) $('#jDockMinBtn').onclick = () => setDockPanel(dockTab(),
   };
 })();
 for (const button of $$('[data-dock]')) {
-  button.onclick = () => setDockPanel(button.dataset.dock,$('#dock').classList.contains('collapsed') || dockTab() !== button.dataset.dock);
+  button.onclick = () => setDockPanel(button.dataset.dock,$('#dock').classList.contains('collapsed') || dockTab() !== button.dataset.dock,true);
 }
 function renderDock() {
   const t = dockTab();
@@ -40578,7 +40616,14 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   const avwapRiskDraft=()=>state[avwapRiskField()] || state.avwap3xgRisk;
   const avwap3xgSettings = () => mobileAvwap?.mobileSettings || avwap3xgConfig(avwapRiskDraft());
   window.pcMobileAvwapRows=()=>isAvwapPhone()&&nativePhoneAccount() ? state.journal.filter(ownedMobileRow) : [];
-  const avwap3xgAllowed = () => isAvwapPhone() ? mobileCanRun() : state.avwap3xgRun !== false;
+  // A cloud session is authoritative. Old Binance open rows remain legacy;
+  // they must be closed/archived from their original local session first.
+  function avwapLegacyOpen(){return (state.journal||[]).some(r=>r?.status==='open'&&isBotTestRow(r)&&botJournalTag(r)==='AVWAP-3X');}
+  function avwapLegacyActive(){return isAvwapPhone()?Boolean(mobileAvwap||mobileStarting||readNativeIntent('avwap')):state.avwap3xgRun!==false&&radarAlarms.some(avwap3xgAlarmActive);}
+  const avwapCloudEnabled=()=>!['localhost','127.0.0.1'].includes(location.hostname)||new URLSearchParams(location.search).get('avwapCloudV1')==='preview';
+  function avwapCloudState(){return avwapCloudEnabled()?accountWorkspace.avwapCloudRead?.():null;}
+  function avwapCloudMode(){const x=avwapCloudState();return !!x&&(!!x.session||!avwapLegacyActive()&&!avwapLegacyOpen());}
+  const avwap3xgAllowed = () => !avwapCloudMode()&&(isAvwapPhone() ? mobileCanRun() : state.avwap3xgRun !== false);
   const avwap3xgAlarmActive = al => al?.bot === 'AVWAP-3X' && al.active && !al.expired &&
     (al.openEnded || !al.expiresAt || al.expiresAt > Date.now());
   const avwap3xgRunning = () => isAvwapPhone() ? Boolean(mobileAvwap) : avwap3xgAllowed() && radarAlarms.some(avwap3xgAlarmActive);
@@ -40745,11 +40790,13 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
     });
   }
   function resumeMobileAvwap(){
+    if(avwapCloudState()?.session){if(mobileAvwap)releaseMobileAvwap();return;}
     if(mobileAvwap&&mobileAvwap.accountId!==nativePhoneAccount())releaseMobileAvwap();
     if(mobileAvwap||mobileStarting||mobileStopPending)return;
     const saved=readNativeIntent('avwap');if(saved){if(nativePhoneOnline())acquireMobileAvwap(saved.run,true);else avwap3xgStatus();}
   }
   function startMobileAvwap(setup = null) {
+    if(avwapCloudState()){avwap3xgStatus("Bulut Botu için standart karttaki ayarları kullanın.");return;}
     if(setup instanceof Event)setup=null;
     if(mobileAvwap||mobileStarting||mobileStopPending)return;
     if(!nativePhoneAccount()){
@@ -40771,6 +40818,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
       notify:{...(radarAlarms.find(a=>a.bot==='AVWAP-3X')?.notify||defaultAlarmNotification()),hook:false,hookUrl:''}});
   }
   function startAvwap3xg(cardInput=null) {
+    if(avwapCloudState()){avwap3xgStatus("Bulut Botu için standart karttaki ayarları kullanın.");return;}
     if (isPhoneUI()) return;
     if(cardInput instanceof Event)cardInput=null;
     if (avwap3xgRunning() || (!cardInput&&!saveAvwap3xgSettings())) return;
@@ -45038,6 +45086,13 @@ export default {
     finally{nativeManualMarket.delete(tag);botFlattening.delete(tag);if(phone){if(kind==='avwap')mobileStopPending=false;else{mobileCzfBusy=false;mobileCzfStopPending=false;}}syncDesktopBotRows();renderRadarOpenCounts();window.pcRefreshAlarmCenter?.();if(kind==='avwap')void syncAvwapRuntime(true);}
   }
   function nativeCardSession(kind){
+    if(kind==='avwap'&&avwapCloudMode()){
+      const x=accountWorkspace.avwapCloudRead();if(!x.loaded&&!x.busy&&Date.now()-x.checkedAt>5000)queueMicrotask(()=>accountWorkspace.avwapCloudControl('status'));
+      const session=x.session,running=session?.state==='running',phase=session?.state==='blocked'?'Güvenlik nedeniyle durdu':running?'Çalışıyor':session?'Durdu':'Hazır';
+      const stamp=t=>t?new Date(t).toLocaleString('tr-TR'):'—';
+      const description=(x.error||(!x.loaded?'Bulut Botu: durum bekleniyor.':'Bulut Botu: '+phase+' · Kraken Spot sanal · '+(session?.frame||'Seçili zaman')+(session?' · Son mum '+stamp(session.lastClosedAt)+' · '+session.polls+' kontrol · '+(session.error||''):'')+' · Gerçek emir yok.'));
+      return {cloud:true,active:running,canStart:x.loaded&&!x.busy&&!running&&session?.state!=='blocked'&&!avwapLegacyOpen(),summaryPairs:session?.config?.symbols||null,session:session?.policy||null,cloudId:session?.startedAt??null,description,legacy:false,busy:x.busy,rows:x.loaded?(session?.history||[]):null,leverage:session?.policy?.leverage??1,maxOpen:session?.config?.maxOpen??6,margin:100};
+    }
     const phone=isPhoneUI(),tag=kind==='avwap'?'AVWAP-3X':'CZF MTF',intent=phone?readNativeIntent(kind):null,al=phone?(kind==='avwap'?mobileAvwap:mobileCzf)||intent?.run:radarAlarms.find(a=>a.bot===tag&&a.active&&!a.expired),active=kind==='avwap'?avwap3xgRunning()||!!intent||mobileStarting:!!al&&(al.active||!!intent)||phone&&mobileCzfStarting,config=kind==='avwap'?al?.mobileSettings||al?.botSetupRisk:al?.botSetupStrategy;
     const msg=kind==='avwap'?$('#scAvwap3xgScanStatus')?.textContent||$('#scAvwap3xgStatus')?.textContent:botNotices.get(phone?czfPhoneKey:tag)||$('#czfMtfRadarRow [data-czf-multi-status]')?.textContent||$('#czfMtfRadarRow .radar-bot-state')?.textContent;
     const nativeScope=config?.listId??config?.list,legacyScope=config?.pair?'pair:'+config.pair.replace(/\.P$/,''):nativeScope==='all'?'all_favs':nativeScope?.startsWith('pair:')?nativeScope.replace(/\.P$/,''):nativeScope?'fl:'+nativeScope:null,legacyFrame=config?.frames??config?.timeMode;const legacyValues=active&&config&&!config.cardPolicy?{scope:legacyScope,frame:legacyFrame==='all8'?'all':legacyFrame,strategy:kind==='avwap'?al?.avwap3xCfg?.tpMode||'all':config.indicator==='p_czf_liq_next'?'rev'+(config.revPartialPct||50):config.indicator==='p_czf_liq'?'liq':config.indicator==='s_czf_makine_sta'?'makine':config.mode==='signal'?'signal':config.mode==='line'?'line':'all',cash:kind==='avwap'?config.balance??null:null,leverage:kind==='avwap'?config.leverage??1:1,allocation:'fixed',amount:kind==='avwap'?config.margin??100:100}:null;
@@ -45065,12 +45120,18 @@ export default {
     return {raw,seeds,funding,events,start,end,unit,policy:p,strategy:cfg.strategy,defaults:{margin:kind==='avwap'?cfg.margin:100,leverage:kind==='avwap'?cfg.leverage:1,maxOpen:kind==='avwap'?cfg.maxOpen:cfg.positionLimit},...pulse};
   }
   window.__pcNativeBotCardBridge={storage:{getItem:k=>/^pc-unified-card-v3:(avwap|czf)$/.test(k)?appStorage.getItem(k):null,setItem:(k,v)=>{if(!/^pc-unified-card-v3:(avwap|czf)$/.test(k))throw Error('Geçersiz kart ayarı');appStorage.setItem(k,v);}},host:()=>window.__pcIctHost(),session:nativeCardSession,prepare:nativeCardHistorical,
-    start(kind,p){if(kind==='czf')return nativeCzfStart(p);const cfg=nativeAvwapCardConfig(p);if(isPhoneUI())return startMobileAvwap({cardPolicy:p,cardSettings:cfg,strategy:cfg.strategy,exchange:'bnf'});return startAvwap3xg(cfg);},
-    stop(kind){if(kind==='avwap')return stopAvwap3xg();if(isPhoneUI())return stopMobileCzf();return setDesktopBotDrain('CZF MTF');},
-    closeMarket(kind){return closeNativeMarket(kind);},
+    async start(kind,p){if(kind==='czf')return nativeCzfStart(p);const cfg=nativeAvwapCardConfig(p);
+      if(avwapCloudState()){
+        if(!avwapCloudMode()||avwapLegacyOpen())throw Error('Önce eski Binance AVWAP oturumunu durdurup açık sanal kayıtları yönetiniz. Kraken kaydı ayrıdır.');
+        const x=accountWorkspace.avwapCloudRead();if(!x.loaded)throw Error('Önce bulut botu durumu okunmalı.');
+        if(!await accountWorkspace.avwapCloudControl('start',{policy:p,symbols:cfg.cardSymbols,strategy:cfg.strategy,maxPerScan:cfg.maxPerScan}))throw Error(accountWorkspace.avwapCloudRead()?.error||'Bulut Botu başlatılamadı.');return true;
+      }
+      if(isPhoneUI())return startMobileAvwap({cardPolicy:p,cardSettings:cfg,strategy:cfg.strategy,exchange:'bnf'});return startAvwap3xg(cfg);},
+    async stop(kind){if(kind==='avwap'&&avwapCloudMode()){if(!await accountWorkspace.avwapCloudControl('stop'))throw Error(accountWorkspace.avwapCloudRead()?.error||'Bulut durdurulamadı.');return true;}if(kind==='avwap')return stopAvwap3xg();if(isPhoneUI())return stopMobileCzf();return setDesktopBotDrain('CZF MTF');},
+    async closeMarket(kind){if(kind==='avwap'&&avwapCloudMode()){if(!await accountWorkspace.avwapCloudControl('close'))throw Error(accountWorkspace.avwapCloudRead()?.error||'Bulut işlemleri korunuyor.');return true;}return closeNativeMarket(kind);},
     partial(kind,p){if(kind==='avwap')return ['protected','tp1_1_pure'].includes(p?.strategy==='all'?readAvwap3xStrategyDefaults().tpMode:p?.strategy);if(/^rev(?:25|50|75)$/.test(p?.strategy||''))return false;const row=$('#czfMtfRadarRow'),b=readCzfMtfRules(row),r=readCzfMtfBacktestStops(row);return (p?.strategy==='liq'||p?.strategy==='all'&&b.liq)&&r.partialPct>0&&r.partialPct<100;},
     alarm(kind){const row=kind==='avwap'?document.querySelector('[data-radar-bot="AVWAP-3X"]'):$('#czfMtfRadarRow');row?.querySelector('.radar-bot-notify')?.click();},
-    history(kind){return (window.__pcRadarSummaryRows?.()||[]).filter(r=>isBotTestRow(r)&&botJournalTag(r)===(kind==='avwap'?'AVWAP-3X':'CZF MTF'));}};
+    history(kind){const legacy=(window.__pcRadarSummaryRows?.()||[]).filter(r=>isBotTestRow(r)&&botJournalTag(r)===(kind==='avwap'?'AVWAP-3X':'CZF MTF'));if(kind!=='avwap'||!avwapCloudMode())return legacy;const x=accountWorkspace.avwapCloudRead(),cloud=[...(x?.session?.history||[]),...(x?.archives||[]).flatMap(a=>a.history||[])];return [...cloud.map(r=>({...r,source:'ai_sim',botTag:'AVWAP-3XG',reason:'Kraken Spot Bulut · '+(r.reason||'')})),...legacy.map(r=>({...r,reason:'Eski Binance · '+(r.reason||'')}))];}};
 
   window.pcRenderBotRows=rows=>{
     finishDrainingBots();
@@ -46774,12 +46835,12 @@ window.addEventListener('pusula-cloud-test-journal',()=>{
   if (journalView==='backtest' || sharedJournalDashboard()) renderJournal();
 });
 function alfaCloudJournalRows(){
-  const cloud=accountWorkspace.alfaCloudRead?.();
-  if(!cloud?.loaded)return [];
-  const rows=[...(cloud.session?.history||[]),...cloud.archives.flatMap(a=>a.history||[])],seen=new Set();
+  const clouds=[accountWorkspace.alfaCloudRead?.(),accountWorkspace.avwapCloudRead?.()].filter(x=>x?.loaded),seen=new Set();
+  const rows=clouds.flatMap(cloud=>[...(cloud.session?.history||[]),...(cloud.archives||[]).flatMap(a=>a.history||[])]);
   return rows.filter(r=>r.cloudPaper&&r.testExchange==='kraken'&&r.id&&!seen.has(r.id)&&seen.add(r.id)).map(r=>({...r,_jIdx:undefined}));
 }
 window.addEventListener('pusula-alfa-paper-state',()=>{if(journalPanelOpen()&&journalView==='backtest'&&!accountWorkspace.alfaCloudRead()?.busy)renderJournal();});
+window.addEventListener('pusula-avwap-paper-state',()=>{if(journalPanelOpen()&&journalView==='backtest'&&!accountWorkspace.avwapCloudRead()?.busy)renderJournal();});
 function renderJournal() {
   journalClearScope=null;
   journalDisplayedTestRows=[];
@@ -56529,7 +56590,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="bot-premium-summary.js?v=20261230-rbb-single-cloud"></script>
 <script src="bot-settings-view.js?v=alfacloud-20261230-rbb-single-cloud"></script>
 <script src="bot-settings-events.js?v=card3"></script>
-<script src="bot-settings-adapters.js?v=alfacloud20261230"></script>
+<script src="bot-settings-adapters.js?v=alfavwapcloud20261230"></script>
 <script>window.__pcUnifiedSettingsEnabled=new URLSearchParams(location.search).get('botCardV3')==='preview'||(!['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).get('botCardV3')!=='legacy');</script>
 <script src="bot-scope.js?v=202612261608"></script>
 <script src="ict-panel.js?v=compact-trade1"></script>
