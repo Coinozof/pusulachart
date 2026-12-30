@@ -199,6 +199,30 @@
  #pcMobRingDialog .ring-title.ring-long{font-size:11px}
  #pcMobRingDialog .ring-center span{color:var(--ring-muted);font:600 10.5px/1.04 var(--font,system-ui);letter-spacing:.1px}
  #pcMobRingDialog .ring-hub-icon{width:22px;height:22px;color:var(--ring-mark);stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;fill:none}
+ /* Summaries live inside the original center button; same circle and hit region. */
+ #pcMobRingDialog .ring-market-hub[hidden]{display:none!important}
+ #pcMobRingDialog:is([data-hub="btc"],[data-hub="pnl"]) .ring-center>:is(.ring-hub-icon,.ring-title,span:not(.ring-market-hub)){display:none}
+ #pcMobRingDialog .ring-market-hub{
+  display:flex;flex:none;flex-direction:column;align-items:center;justify-content:center;
+  width:100%;max-width:100%;min-width:0;gap:2px;pointer-events:none;
+ }
+ #pcMobRingDialog .ring-market-hub .ring-hub-kicker{color:var(--ring-panel-ink);font-size:clamp(8px,calc(var(--ring-diameter)*.047),11.5px);font-weight:800;line-height:1;white-space:nowrap;letter-spacing:.15px}
+ #pcMobRingDialog .ring-market-hub .ring-hub-value{
+  color:var(--ring-panel-ink);font-variant-numeric:tabular-nums;
+  font-size:clamp(11px,calc(var(--ring-diameter)*.073),18px);font-weight:850;line-height:1.02;
+  max-width:92%;letter-spacing:-.45px;white-space:nowrap
+ }
+ #pcMobRingDialog .ring-market-hub .ring-hub-value[data-tone="up"]{color:var(--pc-ui-up-text,var(--up))}
+ #pcMobRingDialog .ring-market-hub .ring-hub-value[data-tone="down"]{color:var(--pc-ui-down-text,var(--down))}
+ #pcMobRingDialog .ring-btc-hub .ring-hub-note{max-width:72%;font-size:clamp(8px,calc(var(--ring-diameter)*.043),10.6px);font-weight:650;line-height:1.10;color:var(--ring-panel-ink);white-space:normal;overflow-wrap:anywhere}
+ #pcMobRingDialog .ring-btc-hub[data-status="stale"] .ring-hub-note{color:var(--ring-muted)}
+ #pcMobRingDialog .ring-pnl-hub{gap:2px}
+ #pcMobRingDialog .ring-pnl-row{width:100%;display:flex;flex-direction:column;align-items:center;gap:0;line-height:1}
+ #pcMobRingDialog .ring-pnl-row>span{color:var(--ring-muted);font-size:clamp(8px,calc(var(--ring-diameter)*.037),9.1px);line-height:1}
+ #pcMobRingDialog .ring-pnl-hub .ring-hub-kicker{font-size:clamp(7px,calc(var(--ring-diameter)*.037),9.1px)}
+ #pcMobRingDialog .ring-pnl-hub .ring-hub-value{font-size:clamp(11px,calc(var(--ring-diameter)*.059),14.5px)}
+ #pcMobRingDialog .ring-pnl-hub .ring-pnl-context{font-size:clamp(7px,calc(var(--ring-diameter)*.032),8px);color:var(--ring-muted);white-space:nowrap;letter-spacing:-.15px}
+
  #pcMobRingDialog.ring-fanned .ring-sector.ring-satellite{
   pointer-events:auto;z-index:3;flex-direction:column;width:46px;height:43px;gap:0;letter-spacing:-.15px;
   text-align:center;font:bold 10.7px/1.04 var(--font,system-ui);

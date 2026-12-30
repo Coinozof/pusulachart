@@ -166,6 +166,16 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
  }
  wheel.insertBefore(rotor,center);wheel.insertBefore(projection,center);
  const hubIcon=el('svg',{viewBox:'0 0 24 24','aria-hidden':'true',class:'ring-hub-icon'});center.prepend(hubIcon);
+ // The button retains its native action and accessible name. Its description
+ // changes with the current menu and never participates in gesture hit-testing.
+ const btcHub=document.createElement('span');btcHub.id='pcRingBtcHub';btcHub.className='ring-market-hub ring-btc-hub';
+ btcHub.innerHTML='<span class="ring-hub-kicker">BTC</span><strong class="ring-hub-value" data-hub-btc-value>—</strong><span class="ring-hub-note" data-hub-btc-note>Veri bekleniyor</span>';
+ const pnlHub=document.createElement('span');pnlHub.id='pcRingPnlHub';pnlHub.className='ring-market-hub ring-pnl-hub';
+ pnlHub.innerHTML='<span class="ring-hub-kicker">K/Z · USDT</span><span class="ring-pnl-row"><span>Kapalı</span><strong class="ring-hub-value" data-hub-closed>—</strong></span><span class="ring-pnl-row"><span>Açık</span><strong class="ring-hub-value" data-hub-open>—</strong></span><span class="ring-pnl-context" data-hub-pnl-context>03:00 · — aktif</span>';
+ btcHub.hidden=pnlHub.hidden=true;center.append(btcHub,pnlHub);
+ const btcValue=btcHub.querySelector('[data-hub-btc-value]'),btcNote=btcHub.querySelector('[data-hub-btc-note]');
+ const pnlClosed=pnlHub.querySelector('[data-hub-closed]'),pnlOpen=pnlHub.querySelector('[data-hub-open]'),pnlContext=pnlHub.querySelector('[data-hub-pnl-context]');
+
  let materials=[];
  function tintSurface(path,tone,weight){
   const gradient=document.createElementNS(NS,'linearGradient'),id='pcRingTint'+materials.length;gradient.id=id;gradient.setAttribute('x2','1');gradient.setAttribute('y2','1');
@@ -265,7 +275,92 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
  const sound=makeDetentSound(root.AudioContext||root.webkitAudioContext);root.addEventListener('pagehide',sound.close);
  const step=()=>360/Math.max(1,entries.length);
  const resting=()=>level?.id==='radar'?'Bot ana panelini aç':level?'Ana kataloğa dön':'Halka menüsünü kapat';
+ let btcObserver=null,hubTimer=0;
+ const btcFreshMs=120000;
+ const exactPnl=new Intl.NumberFormat('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2,signDisplay:'exceptZero'});
+ const compactPnl=new Intl.NumberFormat('tr-TR',{notation:'compact',maximumFractionDigits:1,signDisplay:'exceptZero'});
+ const hubEvents=['pusula-spot-paper-state','pusula-alfa-paper-state','pusula-avwap-paper-state','pusula-paper-account-ready'];
+ const isOpenHub=mode=>dialog.open&&!closing&&dialog.dataset.hub===mode;
+ const hubText=(node,text)=>{if(node.textContent!==text)node.textContent=text;};
+ const hubTone=(node,tone)=>{if(node.dataset.tone!==tone)node.dataset.tone=tone;};
+ // Copy the existing desktop AI Modu headline and its timestamp. Do not
+ // calculate another score, call the feed, or turn missing BTC data into zero.
+ function updateBtcHub(){
+  clearTimeout(hubTimer);hubTimer=0;if(!isOpenHub('btc'))return;
+  const source=document.getElementById('pcRadarAiBtc'),headline=source?.textContent?.trim()||'';
+  const at=Number(source?.dataset.quoteReceivedAt),now=Date.now(),age=now-at;
+  const valid=/^BTC [+-−]?[0-9.,]+%$/.test(headline)&&Number.isFinite(at)&&at>0&&age>=0;
+  const fresh=valid&&age<btcFreshMs;
+  const mood=source?.title||'',summary=mood?mood.charAt(0).toLocaleUpperCase('tr-TR')+mood.slice(1):'Fiyat değişimi';
+  const value=valid?headline.slice(4):'—',note=valid?(fresh?summary:'Son veri · '+mood):'Veri bekleniyor';
+  hubText(btcValue,value);hubText(btcNote,note);
+  hubTone(btcValue,fresh&&['up','down'].includes(source.dataset.tone)?source.dataset.tone:'');
+  btcHub.dataset.status=fresh?'ready':valid?'stale':'missing';
+  btcHub.title='AI Modu · BTC fiyat değişimi '+value+' · '+note+(valid?' · Son veri alımı: '+new Date(at).toLocaleString('tr-TR'):'');
+  if(fresh)hubTimer=setTimeout(updateBtcHub,btcFreshMs-age+1);
+ }
+ function pnlField(node,value){
+  const valid=typeof value==='number'&&Number.isFinite(value);
+  const full=valid?exactPnl.format(value):'—';
+  const shown=valid&&Math.abs(value)>=10000?compactPnl.format(value):full;
+  hubText(node,shown);hubTone(node,valid&&Math.abs(value)>=.005?value>0?'up':'down':'');
+  node.title=valid?full+' USDT':'Veri yok';
+  node.setAttribute('aria-label',node.title);
+  return full;
+ }
+ function updatePnlHub(){
+  if(!isOpenHub('pnl'))return;
+  let data=null;try{data=root.PusulaWheelPnl?.read?.();}catch(_){}
+  const closed=pnlField(pnlClosed,data?.closed),open=pnlField(pnlOpen,data?.open);
+  const count=Number.isInteger(data?.activeCount)&&data.activeCount>=0?data.activeCount:'—';
+  hubText(pnlContext,'03:00 · '+count+' aktif');
+  pnlContext.setAttribute('aria-label','03:00 Türkiye saati; '+count+' aktif bot');
+  pnlHub.title='03:00 TSİ sonrası kapanan K/Z '+closed+' USDT; açık K/Z '+open+' USDT; '+count+' aktif bot';
+ }
+ // Existing RBB status heartbeat normally runs only while its card/journal
+ // is visible. The same authenticated read-only status path is sufficient for
+ // the Radar compass; Alfa/AVWAP already have their own global heartbeats.
+ let lastSpotHubRead=0;
+ function refreshSpotStatus(){
+  const account=root.PusulaAccountWorkspace;
+  if(document.hidden||navigator.onLine===false||!account?.paperOwner?.())return;
+  const spot=account.readSpotState?.(),now=Date.now();
+  if(!spot||spot.busy||now-lastSpotHubRead<15000||now-(spot.checkedAt||0)<15000)return;
+  lastSpotHubRead=now;
+  try{account.spotControl?.('status')?.catch?.(()=>{});}catch(_){}
+ }
+ function pollPnlHub(){
+  hubTimer=0;if(!isOpenHub('pnl'))return;
+  updatePnlHub();refreshSpotStatus();
+  hubTimer=setTimeout(pollPnlHub,2000);
+ }
+ let lastPnlEvent=0;
+ function onPnlEvent(){const now=Date.now();if(isOpenHub('pnl')&&now-lastPnlEvent>=500){lastPnlEvent=now;updatePnlHub();}}
+ function stopMarketHub(){
+  clearTimeout(hubTimer);hubTimer=0;btcObserver?.disconnect();btcObserver=null;
+  for(const evt of hubEvents)root.removeEventListener(evt,onPnlEvent);
+ }
+ function startMarketHub(){
+  stopMarketHub();
+  if(isOpenHub('btc')){
+   const source=document.getElementById('pcRadarAiBtc');
+   if(source&&root.MutationObserver){btcObserver=new MutationObserver(updateBtcHub);btcObserver.observe(source,{attributes:true,attributeFilter:['title','data-tone','data-quote-received-at'],childList:true,characterData:true,subtree:true});}
+   updateBtcHub();
+  }else if(isOpenHub('pnl')){
+   for(const evt of hubEvents)root.addEventListener(evt,onPnlEvent);
+   pollPnlHub();
+  }
+ }
+ function syncHubMode(){
+  const mode=layout?'menu':!level?'btc':level.id==='radar'?'pnl':'menu';
+  if(dialog.dataset.hub===mode)return;
+  dialog.dataset.hub=mode;btcHub.hidden=mode!=='btc';pnlHub.hidden=mode!=='pnl';
+  if(mode==='menu')center.removeAttribute('aria-describedby');
+  else center.setAttribute('aria-describedby',mode==='btc'?btcHub.id:pnlHub.id);
+  startMarketHub();
+ }
  function message(item,hint){
+  if(dialog.dataset.hub!=='menu')return;
   const name=item?compactNames[item.id]||visibleLabel(item):level?.id==='radar'?'Botlar':level?.label||'Pusula';
   const text=hint||(level?.id==='radar'?'Ana panel':level?'Geri':'Kapat');
   const symbol=item?iconFor(item):glyph(level?.id==='radar'?'radar':level?'back':'compass');
@@ -384,12 +479,12 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
   for(const c of outer)c.b.remove();
   for(const gradient of materials.splice(layout.materialStart))gradient.remove();
   outer=[];layout=null;hover=-1;tether.classList.remove('open');fan.replaceChildren();
-  dialog.classList.remove('ring-fanned');center.setAttribute('aria-label',resting());clearFocus();
+  dialog.classList.remove('ring-fanned');center.setAttribute('aria-label',resting());syncHubMode();clearFocus();
  }
  function project(i,items){
   hideFan();cancelAnimationFrame(anim);
   layout=fanLayout(-90+rotation+i*step(),items.length);layout.materialStart=materials.length;
-  dialog.classList.add('ring-fanned');cells[i].b.setAttribute('aria-expanded','true');
+  dialog.classList.add('ring-fanned');syncHubMode();cells[i].b.setAttribute('aria-expanded','true');
   center.setAttribute('aria-label',entries[i].id==='draw'?'Ana kataloğa dön':'Dış menüyü kapat');pointTo(i);
   outer=items.map((it,j)=>cell(it,j,true));
   for(const line of trails){line.setAttribute('d',layout.route);if(!reduced())line.animate([{strokeDashoffset:1},{strokeDashoffset:0}],{duration:210,easing:'ease-out'});}
@@ -419,7 +514,7 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
   }else entries=visibleSectors.map(([id,label])=>({id,label,icon:glyph(id)}));
   const radarHub=level?.id==='radar';dialog.classList.toggle('ring-radar',radarHub);back.hidden=!radarHub;
   wheel.classList.toggle('ring-dense',entries.length>8);wheel.classList.toggle('ring-radial-labels',entries.length>8);
-  center.setAttribute('aria-label',resting());message();
+  center.setAttribute('aria-label',resting());syncHubMode();message();
   cells=entries.map((item,i)=>cell(item,i));render();
   if(!reduced()&&dialog.open){wheel.classList.remove('ring-catalog-enter');void wheel.offsetWidth;wheel.classList.add('ring-catalog-enter');}
  }
@@ -464,7 +559,7 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
  }
  function close(immediate=false,action=null){
   if(action&&!pendingAction)pendingAction=action;
-  clearTimeout(idleTimer);clearTimeout(closeTimer);clearTimeout(pressDelay);clearTimeout(hoverTimer);cancelAnimationFrame(anim);cancelAnimationFrame(paintFrame);paintFrame=0;epoch++;const held=drag;drag=null;if(held&&wheel.hasPointerCapture(held.id))wheel.releasePointerCapture(held.id);
+  stopMarketHub();clearTimeout(idleTimer);clearTimeout(closeTimer);clearTimeout(pressDelay);clearTimeout(hoverTimer);cancelAnimationFrame(anim);cancelAnimationFrame(paintFrame);paintFrame=0;epoch++;const held=drag;drag=null;if(held&&wheel.hasPointerCapture(held.id))wheel.releasePointerCapture(held.id);
   if(!dialog.open)return;
   const finish=()=>{const run=pendingAction;pendingAction=null;closing=false;dialog.classList.remove('ring-closing');if(dialog.open)dialog.close();launch.setAttribute('aria-expanded','false');launch.classList.add('ring-idle');trail=[];buildCatalog(null);if(typeof run==='function')run();};
   if(immediate||reduced()){finish();return;}
@@ -565,7 +660,7 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
  }
  wheel.addEventListener('pointerup',e=>release(e));wheel.addEventListener('pointercancel',e=>release(e,true));
  wheel.addEventListener('lostpointercapture',e=>{if(e.target===wheel&&drag)release(e,true);});
- launch.addEventListener('click',()=>{if(!media.matches)return;if(dialog.open){close();return;}sound.prepare();anchor();onOpen?.();trail=[];suppressClick=false;buildCatalog(null);closing=false;dialog.show();launch.setAttribute('aria-expanded','true');touch();center.focus({preventScroll:true});});
+ launch.addEventListener('click',()=>{if(!media.matches)return;if(dialog.open){close();return;}sound.prepare();anchor();onOpen?.();trail=[];suppressClick=false;buildCatalog(null);closing=false;dialog.show();startMarketHub();launch.setAttribute('aria-expanded','true');touch();center.focus({preventScroll:true});});
  function goBack(){
   if(closing)return;touch();
   const prev=trail.pop();buildCatalog(prev?.level||null,prev?.page||0,prev?.rotation||0);
@@ -575,7 +670,7 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
  back.addEventListener('click',goBack);
  center.addEventListener('click',e=>{if(e.detail===0&&!drag)hubTap();});
  dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
- dialog.addEventListener('close',()=>{launch.setAttribute('aria-expanded','false');clearTimeout(idleTimer);launch.classList.add('ring-idle');});
+ dialog.addEventListener('close',()=>{stopMarketHub();launch.setAttribute('aria-expanded','false');clearTimeout(idleTimer);launch.classList.add('ring-idle');});
  dialog.addEventListener('click',e=>{if(e.target===dialog)close();});
  // Non-modal: the transparent surrounding page is never a modal hit area.
  // Leaving the square closes the ring without swallowing the chart gesture.

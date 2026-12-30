@@ -7724,8 +7724,8 @@ html #chartSetModal #csProfilePane #profStudioRoot .pc-liquid-auth .pc-liquid-fo
 <link rel="stylesheet" media="(max-width:767px)" href="mobile-settings.css?v=20261230-odak4">
 <link rel="stylesheet" media="(max-width:767px)" href="mobile-trade.css?v=20261230-odak4">
 <link rel="stylesheet" media="(max-width:767px)" href="mobile-bots.css?v=20261230-odak4">
-<link rel="stylesheet" href="mobile-ring-menu.css?v=20261230-odak4">
-<script src="mobile-ring-menu.js?v=20261230-rbb-name"></script>
+<link rel="stylesheet" href="mobile-ring-menu.css?v=20261230-btc-pnl">
+<script src="mobile-ring-menu.js?v=20261230-btc-pnl"></script>
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" style="position:absolute">
@@ -45531,6 +45531,10 @@ export default {
       headline.textContent=btc.unavailable?'BTC: —':'BTC '+f.format(btc.chg24)+'%';
       headline.title=btc.unavailable?'Bitcoin verisi bekleniyor':btc.label.toLocaleLowerCase('tr-TR');
       headline.dataset.tone=btc.unavailable?'':btc.chg24>0?'up':btc.chg24<0?'down':'';
+      // The mobile compass mirrors this rendered BTC change. Use the quote's
+      // actual last receipt, never the time this headline was repainted.
+      const tick=T['BTCUSDT']||T['BTCUSDT.P'];
+      headline.dataset.quoteReceivedAt=!btc.unavailable&&tick?.live&&Number.isFinite(tick.ts)?String(tick.ts):'';
       $('#pcRadarAiSummary').textContent='Vadeli '+(data.breadth?.status==='READY'?data.breadth.count:'—')+' · Eşik '+(off?((off>0?'+':'')+off+' p.'):'std.');
       renderRadarAiPlot(data);
       if(aiDetails.hidden)return;
@@ -56718,7 +56722,8 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="bot-settings-native.js?v=rev6"></script>
 <script src="hybrid-bot/market-pulse-engine.js?v=card3"></script>
 <script src="bot-settings-market.js?v=card3"></script>
-<script src="bot-premium-summary.js?v=20261230-odak4"></script>
+<script src="bot-premium-summary.js?v=20261230-btc-pnl"></script>
+<script src="bot-wheel-pnl.js?v=20261230-btc-pnl"></script>
 <script src="bot-settings-view.js?v=20261230-rbb-name"></script>
 <script src="bot-settings-events.js?v=card3"></script>
 <script src="bot-settings-adapters.js?v=20261230-rbb-name"></script>
