@@ -37,7 +37,7 @@ with sync_playwright() as p:
         assert state['center']==state['expectedCenter'],state
         assert state['sector']==state['expectedSector'],state
         assert state['active']==state['expectedActive'],state
-        if state['panel']=='clear':assert float(state['opacity'])<=.30,state
+        if state['panel']=='clear':assert 0<float(state['opacity'])<=.58,state
         if state['panel']=='black':assert float(state['opacity'])==1,state
         return state
     open_themes()

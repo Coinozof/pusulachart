@@ -50,7 +50,13 @@ const actionIcons={
 function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)')}){
  if(!launch||!dialog)return null;
  const wheel=dialog.querySelector('.ring-wheel'),center=dialog.querySelector('.ring-center'),title=dialog.querySelector('.ring-title'),centerHint=center.querySelector('span');
- const bg=wheel.querySelector('svg');
+ const bg=wheel.querySelector('svg'),defs=bg.querySelector('defs');
+ let materials=[];
+ function tintSurface(path,tone,weight){
+  const gradient=document.createElementNS(NS,'linearGradient'),id='pcRingTint'+materials.length;gradient.id=id;gradient.setAttribute('x2','1');gradient.setAttribute('y2','1');
+  for(const [offset,base] of [[0,'--ring-highlight'],[.37,'--ring-button'],[1,'--ring-lowlight']]){const stop=document.createElementNS(NS,'stop');stop.setAttribute('offset',offset);stop.style.setProperty('stop-color','color-mix(in srgb,'+tone+' '+weight+'%,var('+base+'))');stop.style.setProperty('stop-opacity','var(--ring-sector-opacity)');gradient.append(stop);}
+  defs.append(gradient);materials.push(gradient);path.style.setProperty('--ring-tinted-material','url(#'+id+')');
+ }
  // Anchor to the real symbol bar height instead of assuming the browser's safe-area geometry.
  const symbolBar=document.getElementById('pcMobChartBar'),tfButton=document.getElementById('pcMobTfBtn'),symbolPill=symbolBar?.querySelector('.mob-sym-pill');
  const trimFields=['background-color','background-image','border-color','border-width','border-style','box-shadow'];
@@ -115,7 +121,7 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
  }
  function buildCatalog(next=null,nextPage=0,previousRotation=0){
   cancelAnimationFrame(anim);epoch++;rotation=previousRotation;level=next;page=nextPage;
-  for(const x of [...paths,...buttons])x.remove();paths=[];buttons=[];
+  for(const x of [...paths,...buttons,...materials])x.remove();paths=[];buttons=[];materials=[];
   dialog.classList.toggle('ring-submenu',!!level);
   if(level){
    const result=catalogPage(level.items?.()||[],page);page=result.index;entries=result.items;
@@ -126,14 +132,15 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
   center.setAttribute('aria-label',radarHub?'Bot ana panelini aç':level?'Ana kataloğa dön':'Halka menüsünü kapat');
   for(const item of entries){
    const path=document.createElementNS(NS,'path');path.classList.add('ring-sector-path');path.classList.toggle('ring-favorite-path',!!item.favorite);
-   if(item.tone&&CSS.supports('color',item.tone)){path.classList.add('ring-bot-path');path.style.setProperty('--ring-bot-tint',item.tone);}
+   if(item.favorite)tintSurface(path,'var(--ring-favorite-fill)',28);
+   if(item.tone&&CSS.supports('color',item.tone)){path.classList.add('ring-bot-path');path.style.setProperty('--ring-bot-tint',item.tone);tintSurface(path,item.tone,45);}
    bg.append(path);paths.push(path);
    const b=document.createElement('button');b.type='button';b.className='ring-sector';b.dataset[level?'ringAction':'ringGroup']=item.id;b.setAttribute('aria-label',item.fullLabel||item.label);b.classList.toggle('ring-favorite',!!item.favorite);b.setAttribute('aria-pressed',String(!!item.active));b.disabled=!!item.disabled;
    b.style.setProperty('color',item.favorite?'var(--ring-favorite-ink)':item.active?'var(--ring-active-ink)':'var(--ring-ink)','important');
    b.style.setProperty('background','none','important');b.style.setProperty('box-shadow','none','important');b.style.setProperty('border','0','important');
    const icon=item.icon||actionIcons[item.id]||(item.id.startsWith('tf-')?sectors[0][2]:sectors.find(s=>s[0]===level?.id)?.[2]||actionIcons.more);
    const svg=document.createElementNS(NS,'svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.innerHTML=icon;
-   const label=document.createElement('span');label.textContent=item.label;b.classList.toggle('ring-emoji',!!item.emoji);if(!item.emoji)b.append(svg);b.append(label);
+   const label=document.createElement('span');label.textContent=item.id.startsWith('draw-tool-')?item.label.replace(/\s*\([^)]*\)\s*$/,''):item.label;b.title=item.fullLabel||item.label;b.classList.toggle('ring-emoji',!!item.emoji);if(!item.emoji)b.append(svg);b.append(label);
    b.addEventListener('click',e=>{if(!drag && performance.now()>=blockClickUntil)activate(e.detail===0?item.id:pointKey(e,true)||item.id);});
    wheel.append(b);buttons.push(b);
   }
@@ -142,11 +149,11 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
   if(!reduced()&&dialog.open){wheel.classList.remove('ring-catalog-enter');void wheel.offsetWidth;wheel.classList.add('ring-catalog-enter');}
  }
  function render(){
-  const step=360/Math.max(1,entries.length),inset=Math.min(1.8,step*.04);
+  const step=360/Math.max(1,entries.length),inset=Math.min(2.5,step*.06);
   entries.forEach((item,i)=>{const angle=-90+i*step+rotation;
    paths[i].classList.toggle('active',!!item.active);
    paths[i].classList.toggle('disabled',!!item.disabled);
-   paths[i].setAttribute('d',wedge(angle-step/2+inset,angle+step/2-inset,item.active?130:121));
+   paths[i].setAttribute('d',wedge(angle-step/2+inset,angle+step/2-inset,item.active?130:125));
    const [x,y]=pt(86,angle);buttons[i].style.left=x/2.8+'%';buttons[i].style.top=y/2.8+'%';
    let labelAngle=delta(angle,0);if(labelAngle>90)labelAngle-=180;else if(labelAngle<-90)labelAngle+=180;
    buttons[i].style.setProperty('--ring-label-angle',labelAngle+'deg');buttons[i].style.setProperty('--ring-label-unrotate',(-labelAngle)+'deg');
