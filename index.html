@@ -7892,7 +7892,7 @@ html #chartSetModal #csProfilePane #profStudioRoot .pc-liquid-auth .pc-liquid-fo
         </div>
         <div id="favoriteDrawTools" aria-label="Favori çizim araçları"></div>
         <div id="floatDrawBar" class="float-dbar hidden" role="toolbar"></div>
-        <div id="drawHint" class="draw-hint hidden"></div>
+        <div id="drawHint" role="status" class="draw-hint hidden"></div>
         <div id="replayBar" class="replay-bar hidden">
           <button id="rpDateBtn" type="button" class="btn line" title="Replay başlangıç tarihi">Tarih</button>
           <button id="rpCutBtn" class="btn line" style="height:24px;padding:0 7px;font-size:10.5px" title="Grafikte başlangıç mumu seç">Mum seç</button>
@@ -13674,6 +13674,21 @@ function patchDrawing(id, fn) {
   if (!rows.some(d => d.id === id)) return;
   applyDrawings(rows.map(d => d.id === id ? fn(structuredClone(d)) : d));
 }
+// Quick edits and applied templates are committed immediately, except while
+// the settings dialog is open. A dialog preview belongs to OK/Cancel only.
+function patchDrawingStyle(id,update) {
+  if (dsBackup && dsId===id) {
+    const current=drawingsOf().find(o=>o.id===id);
+    if (current?.type==='rect') {
+      update(current); renderFloatBar(); sched(); return;
+    }
+  }
+  patchDrawing(id,o=>{
+    const changed=update(o);
+    if (changed.type==='rect') rememberDrawingDefaults(changed);
+    return changed;
+  });
+}
 function toggleDrawingLock(id) {
   if (!state.lockAll) patchDrawing(id, d => { d.locked = !d.locked; return d; });
 }
@@ -15226,9 +15241,16 @@ function* drawChart() {
       }
       if (hot) {
         const hs = drawingHandles(o, env);
-        hs.forEach(h => {
+        hs.forEach((h,i) => {
           ctx.save();
-          if (def.pos) {
+          if (o.type === 'rect' && i >= 4) {
+            // Midpoints are squares with the same outer size as the round corners.
+            const size = o.id === selectedDrawId ? 9.6 : 7.6;
+            ctx.fillStyle = '#fff'; ctx.lineWidth = 2;
+            ctx.strokeStyle = o.locked ? '#f59e0b' : '#3d7bff';
+            ctx.fillRect(h[0]-size/2,h[1]-size/2,size,size);
+            ctx.strokeRect(h[0]-size/2,h[1]-size/2,size,size);
+          } else if (def.pos) {
             const sz = o.id === selectedDrawId ? 4.5 : 3.75;
             ctx.fillStyle = o.locked ? '#f59e0b' : '#0ea5e9';
             ctx.fillRect(h[0] - sz/2, h[1] - sz/2, sz, sz);
@@ -15242,9 +15264,10 @@ function* drawChart() {
       }
     } catch (e) { console.error('[Draw item]', e); } });
     if (draft) {
-      const dPrev = draft.type==='rect' ? completeRectanglePlacement(draft) : (draft.type === 'longpos' || draft.type === 'shortpos') ? DE.completeDrawing(draft) : draft;
+      const dPrev = (draft.type === 'longpos' || draft.type === 'shortpos') ? DE.completeDrawing(draft) : draft;
       DE.paint(ctx, DE.build(dPrev, env), dPrev, true);
-      drawingHandles(dPrev, env).forEach(h => {
+      // Only show the two anchors during placement. The full grip set is for editing.
+      DE.handles(dPrev, env).forEach(h => {
         ctx.save();
         if (dPrev.type === 'longpos' || dPrev.type === 'shortpos') {
           const sz = 4.5;
@@ -16153,29 +16176,30 @@ function hitForecastEdge(o, env, px, py) {
   }
   return null;
 }
-// Rectangles keep their original two diagonal coordinates in storage. The two
-// extra handles are derived corners, never additional saved drawing points.
+// Keep two diagonal points in storage. Project the corners and edge midpoints
+// in screen space, including on inverted/log scales and reversed legacy boxes.
 function rectangleHandleAxes(o, env) {
   if (o?.type !== 'rect' || !Array.isArray(o.pts) || o.pts.length !== 2) return null;
   const [a,b] = o.pts;
   const ax=env.toX(a.t), bx=env.toX(b.t), ay=env.toY(a.p), by=env.toY(b.p);
   if (![ax,bx,ay,by].every(Number.isFinite)) return null;
   const left=ax<=bx?0:1, top=ay<=by?0:1;
-  const topHigher=a.p===b.p ? env.toY(a.p+Math.max(Math.abs(a.p)*1e-6,1e-8))<ay : o.pts[top].p>o.pts[1-top].p;
-  return {left,right:1-left,top,bottom:1-top,topHigher};
+  return {left,right:1-left,top,bottom:1-top};
 }
 function drawingHandles(o, env) {
   const axes=rectangleHandleAxes(o,env);
   if (!axes) return DE.handles(o,env);
   const left=env.toX(o.pts[axes.left].t), right=env.toX(o.pts[axes.right].t);
   const top=env.toY(o.pts[axes.top].p), bottom=env.toY(o.pts[axes.bottom].p);
-  return [[left,top],[right,top],[left,bottom],[right,bottom]];
+  const corners=[[left,top],[right,top],[left,bottom],[right,bottom]];
+  const mx=(left+right)/2, my=(top+bottom)/2;
+  return [...corners,[left,my],[right,my],[mx,top],[mx,bottom]];
 }
 function hitDrawingHandle(o,env,px,py,radius) {
   const handles=drawingHandles(o,env);
   if(o.type!=='rect') return handles.findIndex(h=>Math.hypot(px-h[0],py-h[1])<=radius);
-  // On a zero-width candle-aligned box prefer width-only right corners
-  // when they overlap left corners; it can then be extended.
+  // Nearest grip wins, with corners first on tiny boxes. Right corners win
+  // exact ties with left corners, so legacy zero-width boxes still open.
   let picked=-1, best=radius;
   for(let i=0;i<handles.length;i++){
     const dist=Math.hypot(px-handles[i][0],py-handles[i][1]);
@@ -16183,36 +16207,38 @@ function hitDrawingHandle(o,env,px,py,radius) {
   }
   return picked;
 }
-function completeRectanglePlacement(drawing) {
-  if (drawing?.type!=='rect' || drawing.pts?.length!==2) return drawing;
-  const [a,b]=drawing.pts;
-  const end=iToT(tToI(a.t)+10);
-  const right=Number.isFinite(end)&&end>a.t?end:a.t+10*tfMs(curTf);
-  return {...drawing,pts:[{...a},{...b,t:right}]};
-}
-function resizeRectangleCorner(o,corner,pt,axes) {
-  if(!axes || corner<0 || corner>3 || !Number.isFinite(pt.t) || !Number.isFinite(pt.p)) return false;
-  const next=o.pts.map(point=>({...point}));
-  if(corner===1 || corner===3){
-    // Both right corners extend time only, with the left candle and price bounds fixed.
-    next[axes.right].t=Math.max(next[axes.left].t,pt.t);
-  } else {
-    // Both left corners adjust only their own price boundary.
-    const top=corner===0, priceIndex=top?axes.top:axes.bottom, otherPrice=top?axes.bottom:axes.top;
-    const upperPrice=top===axes.topHigher;
-    next[priceIndex].p=upperPrice?Math.max(pt.p,next[otherPrice].p):Math.min(pt.p,next[otherPrice].p);
-  }
-  o.pts=next;return true;
+function dragRectangleHandle(o,gesture,p,env) {
+  const {hi,rectAxes:axes,origPts}=gesture;
+  // Read the original geometry for every move, including when a side crosses
+  // its opposite. The grip follows the movement, not the offset of the hit.
+  const [x,y]=drawingHandles({type:'rect',pts:origPts},env)[hi];
+  const grip={x:x+p.x-gesture.sx,y:y+p.y-gesture.sy};
+  const target=candleMagnetTarget(grip,drawingMagnetActive());
+  const barsMoved=Math.round(env.ix(target?.x??grip.x)-env.ix(x));
+  const dy=target ? target.y-y : p.y-gesture.sy;
+  // 4/5 = left/right, 6/7 = top/bottom. A side grip resizes on the normal
+  // axis and translates both ends along the tangent, remaining centered.
+  const moveBothTimes=hi>=6, moveBothPrices=hi===4 || hi===5;
+  const timeIndex=hi%2===0 ? axes.left : axes.right;
+  const priceIndex=hi<2 || hi===6 ? axes.top : axes.bottom;
+  const next=origPts.map((point,i)=>{
+    const pt={...point};
+    if (barsMoved && (moveBothTimes || i===timeIndex)) pt.t=iToT(env.idx(pt.t)+barsMoved);
+    if (dy && (moveBothPrices || i===priceIndex)) pt.p=env.price(env.toY(pt.p)+dy);
+    return pt;
+  });
+  if (next.every(q=>Number.isFinite(q.t) && Number.isFinite(q.p))) o.pts=next;
 }
 function hitDrawingAt(px, py) {
   if (!state.showDraw || !scale.y) return { id: null, handle: -1 };
   const env = getDrawEnv(), curCat = tfCatOf(curTf);
   const arr = drawingsOf();
+  let rectBody=null;
   // First check handles & position lines of selected drawing
   if (selectedDrawId) {
     const sel = arr.find(x => x.id === selectedDrawId);
     if (sel && !sel.hidden && !sel.locked && !state.lockAll) {
-      const hi=hitDrawingHandle(sel,env,px,py,9);
+      const hi=hitDrawingHandle(sel,env,px,py,sel.type==='rect' && compactChart.matches ? 14 : 9);
       if(hi>=0) return {id:sel.id,handle:hi};
       const fe = hitForecastEdge(sel, env, px, py);
       if (fe) return { id: sel.id, ...fe };
@@ -16223,12 +16249,19 @@ function hitDrawingAt(px, py) {
     if (!isDrawVisOk(o, curTf)) continue;
     const isLocked = !!(o.locked || state.lockAll);
     if (!isLocked) {
-      const hi=hitDrawingHandle(o,env,px,py,8);
+      const hi=hitDrawingHandle(o,env,px,py,o.type==='rect' && compactChart.matches ? 12 : 8);
       if(hi>=0) return {id:o.id,handle:hi};
       const fe = hitForecastEdge(o, env, px, py);
       if (fe) return { id: o.id, ...fe };
     }
     if (DE.hitTest(DE.build(o, env), px, py, ctx, o, 7)) return { id: o.id, handle: -1 };
+    // A transparent box can still be moved by its interior. Give actual
+    // outlines and grips of other drawings priority over this fallback.
+    if (!rectBody && o.type==='rect' && o.pts.length===2) {
+      const [a,b]=o.pts;
+      const x=env.toX(a.t), x2=env.toX(b.t), y=env.toY(a.p), y2=env.toY(b.p);
+      if ((px-x)*(px-x2)<0 && (py-y)*(py-y2)<0) rectBody=o.id;
+    }
     const fDef = DE.TOOL_MAP[o.type];
     if (fDef?.group === 'forecast' && o.pts && o.pts.length >= 2 && env?.toX && env?.toY) {
       const xs = o.pts.map(q => env.toX(q.t)).filter(Number.isFinite);
@@ -16241,17 +16274,18 @@ function hitDrawingAt(px, py) {
       }
     }
   }
-  return { id: null, handle: -1 };
+  return { id: rectBody, handle: -1 };
 }
 
 function finishDraft(dObj) {
   const def = DE.TOOL_MAP[dObj.type];
-  const finalD = dObj.type==='rect' ? completeRectanglePlacement(dObj) : (dObj.type === 'longpos' || dObj.type === 'shortpos') ? DE.completeDrawing(dObj) : dObj;
+  const finalD = (dObj.type === 'longpos' || dObj.type === 'shortpos') ? DE.completeDrawing(dObj) : dObj;
   if (def?.pos) finalD.style.positionSizing ||= {track:true,mode:'value',value:1000,account:null};
   applyDrawings([...drawingsOf(), finalD]);
   selectedDrawId = finalD.id;
   draft = null;
   if (!state.keepDraw) setTool('cursor');
+  else if (dObj.type==='rect') updateDrawHint();
   renderFloatBar(); renderObjTree(); sched();
   if (def?.pos) openDrawSettings(finalD.id, 'position');
   else if (def?.openText) openDrawSettings(finalD.id, 'text');
@@ -16357,7 +16391,10 @@ cv.addEventListener('pointerdown', (e) => {
     }
     if (!draft) {
       draft = { id: DE.uid(), type: state.tool, pts: [pt, pt], style: makeDrawStyle(state.tool), locked: false, hidden: false };
-      drag = { mode: 'drawdrag', sx: p.x, sy: p.y };
+      // Rectangle placement needs a second explicit click/tap, even if the
+      // pointer moved during the first press. Keep the preview at the pointer.
+      if (state.tool==='rect') { drag=null; updateDrawHint(); }
+      else drag = { mode: 'drawdrag', sx: p.x, sy: p.y };
       renderFloatBar();
       sched(); return;
     } else {
@@ -16389,6 +16426,10 @@ cv.addEventListener('pointerdown', (e) => {
         drawDragBackup={workspace:state.drawWorkspace,symbol:curSym.s,rows:structuredClone(drawingsForSymbol(curSym.s))};
         if (hit.handle >= 0) {
           drag = { mode: 'handle', id: hit.id, hi: hit.handle, rectAxes: rectangleHandleAxes(o,getDrawEnv()), posLine: !!hit.posLine, vEdge: !!hit.vEdge, moved: false };
+          if (drag.rectAxes) {
+            Object.assign(drag,{sx:p.x,sy:p.y,origPts:structuredClone(o.pts)});
+            cv.style.cursor='move';
+          }
         } else {
           drag = { mode: 'body', id: hit.id, sx: p.x, sy: p.y, origPts: structuredClone(o.pts), moved: false };
         }
@@ -16481,9 +16522,9 @@ cv.addEventListener('pointermove', (e) => {
   } else if (drag && drag.mode === 'handle') {
     const o = drawingsOf().find(x => x.id === drag.id);
     if (o) {
-      const pt = snapPoint({ x: Math.max(0,Math.min(p.x,L.pw-1)), y: Math.min(Math.max(p.y,0),L.mainH-1) });
-      if (drag.rectAxes && resizeRectangleCorner(o,drag.hi,pt,drag.rectAxes)) {
-        // Derived rectangle corner: keep exactly two persisted points.
+      const pt = drag.rectAxes ? null : snapPoint({ x: Math.max(0,Math.min(p.x,L.pw-1)), y: Math.min(Math.max(p.y,0),L.mainH-1) });
+      if (drag.rectAxes) {
+        dragRectangleHandle(o,drag,p,getDrawEnv());
       } else if (drag.posLine && o.pts[drag.hi]) {
         o.pts[drag.hi].p = pt.p;
       } else if (drag.vEdge && o.pts[drag.hi]) {
@@ -16519,6 +16560,7 @@ cv.addEventListener('pointermove', (e) => {
       const isLockedHit = !!(hitObj && (hitObj.locked || state.lockAll));
       cv.style.cursor = isLockedHit
         ? (state.tool === 'arrow' ? 'default' : 'crosshair')
+        : hitObj?.type==='rect' ? 'move'
         : (hit.posLine ? 'ns-resize' : hit.vEdge ? 'ew-resize' : hit.handle >= 0 ? 'grab' : hit.id ? 'move' : state.tool === 'eraser' ? 'not-allowed' : state.tool === 'arrow' ? 'default' : 'crosshair');
     }
   }
@@ -16842,8 +16884,13 @@ document.addEventListener('keydown', (e) => {
   if (/INPUT|TEXTAREA|SELECT/.test((document.activeElement && document.activeElement.tagName) || '')) return;
   const ctrl = e.ctrlKey || e.metaKey;
   if (e.key === 'Escape') {
-    if (focusedIndicatorPane || state.indicatorPanesCollapsed) { restoreChartPanes(); return; }
+    const editingRect = state.tool==='rect' || (drawDragBackup && drawingsOf().some(o=>o.id===drag?.id && o.type==='rect'));
+    if (!editingRect && (focusedIndicatorPane || state.indicatorPanesCollapsed)) { restoreChartPanes(); return; }
+    if (editingRect) cancelDrawingDrag();
     draft = null; measureDraft = null; zoomBox = null; drag = null; selectedDrawId = null; setTool('cursor'); closeAllPops(); renderFloatBar(); sched(); return;
+  }
+  if (ctrl && !e.shiftKey && e.code==='KeyZ' && draft?.type==='rect') {
+    e.preventDefault(); draft=null; updateDrawHint(); sched(); return;
   }
   if (ctrl && e.code === 'KeyZ') { e.preventDefault(); if (e.shiftKey) redoDraw(); else undoDraw(); return; }
   if (ctrl && e.code === 'KeyY') { e.preventDefault(); redoDraw(); return; }
@@ -16889,7 +16936,9 @@ function updateDrawHint() {
   const el = $('#drawHint'); if (!el) return;
   const def = DE.TOOL_MAP[state.tool];
   let txt = '';
-  if (def) txt = `${def.label} — ${def.pts === 0 ? 'basılı tutup sürükleyin' : def.pts === 1 ? 'grafiğe tıklayın' : def.pts < 0 ? 'noktaları tıklayın, çift tıkla bitirin' : `${def.pos ? 2 : def.pts} nokta: tıkla-tıkla veya sürükle`} · Esc iptal`;
+  if (state.tool==='rect') {
+    txt='Dikdörtgen · '+(draft ? '2/2: Karşı köşeyi seçin' : '1/2: Sol üst köşeyi seçin')+(compactChart.matches ? '' : ' · Esc iptal');
+  } else if (def) txt = `${def.label} — ${def.pts === 0 ? 'basılı tutup sürükleyin' : def.pts === 1 ? 'grafiğe tıklayın' : def.pts < 0 ? 'noktaları tıklayın, çift tıkla bitirin' : `${def.pos ? 2 : def.pts} nokta: tıkla-tıkla veya sürükle`} · Esc iptal`;
   else if (state.tool === 'measure') txt = 'Ölçü — başlangıç ve bitiş noktalarını sürükleyin · Esc iptal';
   else if (state.tool === 'zoomin') txt = 'Yakınlaştır — grafikte bir alan seçmek için sürükleyin · Esc iptal';
   else if (state.tool === 'eraser') txt = 'Silgi — silmek istediğiniz çizime tıklayın · Esc iptal';
@@ -17577,7 +17626,7 @@ function openDrawTplMenu(anchor, drawId) {
       saveState(); toast(`"${name}" şablonu kaydedildi.`);
     } else if (act === 'def') {
       pop.classList.add('hidden');
-      patchDrawing(drawId, x => {
+      patchDrawingStyle(drawId, x => {
         const previous = x.style;
         x.style = makeDrawStyle(x.type);
         // Applying a style does not replace the drawing's own text or position inputs.
@@ -17593,7 +17642,7 @@ function openDrawTplMenu(anchor, drawId) {
       const tpl = (state.drawTemplates[d.type] || [])[+apIdx];
       pop.classList.add('hidden');
       if (!tpl) return;
-      patchDrawing(drawId, x => {
+      patchDrawingStyle(drawId, x => {
         const sizing = x.style.positionSizing;
         x.style = JSON.parse(JSON.stringify(tpl.style));
         if (sizing) x.style.positionSizing = sizing;
@@ -17658,7 +17707,7 @@ function openFloatMorePop(anchor, drawId) {
   pop.onchange = (ev) => {
     const c = ev.target.closest('[data-fmcol]');
     if (!c || selectedDrawId !== drawId) return;
-    patchDrawing(drawId, x => {
+    patchDrawingStyle(drawId, x => {
       x.style[c.dataset.fmcol] = c.value;
       if (c.dataset.fmcol === 'fillColor') x.style.fill = true;
       return x;
@@ -17768,7 +17817,7 @@ $('#floatDrawBar').addEventListener('change', (e) => {
   };
   if (dsBackup && dsId === d.id) {
     update(d); renderDrawSettings(); renderFloatBar(); sched();
-  } else patchDrawing(d.id, update);
+  } else patchDrawingStyle(d.id, update);
 });
 $('#floatDrawBar').addEventListener('click', (e) => {
   const b = e.target.closest('[data-fd]');
@@ -18323,10 +18372,13 @@ $('#drawSetSaveDef').onclick = () => {
   if (!state.drawTemplates[d.type]) state.drawTemplates[d.type] = [];
   const defLabel = DE.TOOL_MAP[d.type]?.label || d.type;
   const list = state.drawTemplates[d.type];
-  const name = (window.prompt('Şablon adı:', `${defLabel} Şablon ${list.length + 1}`) || '').trim();
+  const response = window.prompt('Şablon adı:', `${defLabel} Şablon ${list.length + 1}`);
+  if (response===null && d.type==='rect') return;
+  const name = (response || '').trim();
   const copy = JSON.parse(JSON.stringify(d.style));
   if (DE.TOOL_MAP[d.type] && !DE.TOOL_MAP[d.type].openText) copy.text = '';
-  state.savedDrawDef[d.type] = copy;
+  if (d.type==='rect') rememberDrawingDefaults(d);
+  else state.savedDrawDef[d.type] = copy;
   if (name) {
     list.push({ name, style: JSON.parse(JSON.stringify(d.style)) });
     saveState(); toast(`"${name}" şablonu kaydedildi.`);
@@ -18336,11 +18388,12 @@ $('#drawSetSaveDef').onclick = () => {
 };
 $('#drawSetResetDef').onclick = () => {
   const d = drawingsOf().find(x => x.id === dsId); if (!d) return;
-  if (state.savedDrawDef) delete state.savedDrawDef[d.type];
+  if (d.type!=='rect' && state.savedDrawDef) delete state.savedDrawDef[d.type];
   const sizing = d.style.positionSizing;
   d.style = DE.defaultStyle(d.type, state.emoji);
   if (sizing) d.style.positionSizing = sizing;
-  saveState(); renderDrawSettings(); sched(); toast('Varsayılan stile sıfırlandı.');
+  if (d.type!=='rect') saveState();
+  renderDrawSettings(); sched(); toast('Varsayılan stile sıfırlandı.');
 };
 $('#drawSetOk').onclick = () => {
   if (dsSymbol!==curSym.s) { $('#drawSetCancel').click(); return; }
@@ -23103,6 +23156,7 @@ function buildProfileChartSnapshot() {
       draw: base.draw,
       drawWorkspace: base.drawWorkspace,
       drawWorkspaces: base.drawWorkspaces,
+      savedDrawDef: {rect: structuredClone(base.savedDrawDef?.rect ?? null)},
       pine: base.pine,
       sym: curSym?.s || base.symKey || base.sym,
       symKey: curSym?.s || base.symKey || base.sym,
@@ -23119,6 +23173,13 @@ function applyProfileChartSnapshot(snap) {
   const keys = ['type','theme','customThemes','studio','sideWidth','magnet','magnetMode','showDraw','ind','indCfg','indAppearance','lib','watchlists','curList','favTfs','customTfs','hiddenTfs','favTools','flowVenues','calPrefs','newsPop','newsTr','newsSourcesOff','draw','drawWorkspace','drawWorkspaces','pine'];
   for (const k of keys) {
     if (d[k] !== undefined) state[k] = JSON.parse(JSON.stringify(d[k]));
+  }
+  // Older profiles have no rectangle default. Never replace other tools'
+  // defaults, and distinguish an explicitly reset profile from a legacy one.
+  if (Object.hasOwn(d.savedDrawDef || {},'rect')) {
+    if (d.savedDrawDef.rect===null) delete state.savedDrawDef?.rect;
+    else if (typeof d.savedDrawDef.rect==='object' && !Array.isArray(d.savedDrawDef.rect))
+      rememberDrawingDefaults({type:'rect',style:d.savedDrawDef.rect});
   }
   state.set = chart;
   state.lib = { ...DEF_STATE.lib, ...(state.lib || {}) };
