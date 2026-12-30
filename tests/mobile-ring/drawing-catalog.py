@@ -41,7 +41,7 @@ def get_catalog(page):
     return page.evaluate("""() => {const b=window.__pcMobBridge,c=b.getDrawCatalog(),d=b.getDrawState();
         return {favorites:d.favorites,groups:c.groups.map(g=>({id:g.id,label:g.label,items:(g.items||[]).map(x=>({id:x.id,label:x.label})),emojiGroups:g.emojiGroups||[]}))};}""")
 with sync_playwright() as p:
-    browser=getattr(p,engine).launch()
+    browser=getattr(p,engine).launch(executable_path=os.getenv('CHROMIUM') or None)
     for width in widths:
         page=browser.new_page(viewport={'width':width,'height':844},has_touch=True,is_mobile=True,reduced_motion='reduce')
         page.set_default_timeout(10000)

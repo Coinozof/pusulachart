@@ -2,7 +2,7 @@
 (function(root){
 'use strict';
 const enabled=(mode,hostname)=>mode==='1'||(mode!=='0'&&!['localhost','127.0.0.1'].includes(hostname));
-const NS='http://www.w3.org/2000/svg',IDLE=5000;
+const NS='http://www.w3.org/2000/svg',IDLE=7000;
 const sectors=[
  ['time','Zaman','<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>'],
  ['tools','Gösterge','<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="var(--ring-button)"/><circle cx="16" cy="12" r="2" fill="var(--ring-button)"/><circle cx="10" cy="18" r="2" fill="var(--ring-button)"/>'],
@@ -13,6 +13,8 @@ const sectors=[
  ['scale','Ölçek','<path d="M5 3v17h16M8 15l4-4 3 3 6-7M3 6h4M3 10h4"/>'],
  ['settings','Ayarlar','<circle cx="12" cy="12" r="4"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4M5 5l3 3m8 8 3 3M19 5l-3 3M8 16l-3 3"/>']
 ];
+// Time selection now lives in the original bottom chart bar.
+const visibleSectors=sectors.filter(([id])=>id!=='time');
 const pt=(r,d)=>[140+r*Math.cos(d*Math.PI/180),140+r*Math.sin(d*Math.PI/180)];
 const delta=(a,b)=>((a-b+180)%360+360)%360-180;
 function wedge(start,end,outer=121,inner=48){
@@ -50,15 +52,30 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
  const wheel=dialog.querySelector('.ring-wheel'),center=dialog.querySelector('.ring-center'),title=dialog.querySelector('.ring-title'),centerHint=center.querySelector('span');
  const bg=wheel.querySelector('svg');
  // Anchor to the real symbol bar height instead of assuming the browser's safe-area geometry.
- const symbolBar=document.getElementById('pcMobChartBar');
- const anchor=()=>{if(!media.matches||!symbolBar)return;
+ const symbolBar=document.getElementById('pcMobChartBar'),tfButton=document.getElementById('pcMobTfBtn'),symbolPill=symbolBar?.querySelector('.mob-sym-pill');
+ // Keep the native time selector (favorite tap and long-press editor) intact.
+ function placeTime(){if(!tfButton||!symbolPill)return;if(media.matches){if(tfButton.parentElement!==symbolBar)symbolBar.insertBefore(tfButton,symbolPill);}else if(tfButton.parentElement!==symbolPill)symbolPill.append(tfButton);}
+ const originalDraw=groups.draw,originalRadar=groups.radar;
+ groups.draw=()=>{const items=originalDraw?.()||[],drawing=items.find(x=>x.id==='drawing'),favorite=drawing?.children?.().find(x=>x.id==='draw-group-fav');
+   return [...(drawing?[drawing]:[]),...(favorite?[{...favorite,id:'drawing-favorites',label:'Favoriler',favorite:true,icon:'<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/>'}]:[]),...items.filter(x=>x.id!=='drawing')];};
+ const radarMain=()=>originalRadar?.().find(x=>x.id==='radar-open')?.run?.();
+ function openBot(card,gear){radarMain();requestAnimationFrame(()=>{const key=card.querySelector('[data-unified-bot]')?.dataset.unifiedBot;
+   if(key&&root.PusulaBotSettingsView?.openRadar?.(key))return;
+   if(gear.getAttribute('aria-expanded')!=='true')gear.click();card.scrollIntoView?.({block:'nearest'});});}
+ groups.radar=()=>[...document.querySelectorAll('#scBotRows .radar-bot')].flatMap((card,i)=>{
+   const gear=card.querySelector('.research-bot-settings'),name=card.querySelector('.radar-bot-name')?.textContent?.trim();
+   if(!gear||gear.disabled||!name||card.hidden)return [];
+   const id=card.dataset.researchBot||card.dataset.radarBot||card.id||gear.id||String(i),emblem=card.querySelector('.radar-bot-emblem svg');
+   return [{id:'radar-bot-'+id,label:name.replace(/ Bot$/,'').replace('Fractal Ultra Pro','Fractal Ultra').replace('APEX Kill Zone','APEX').replace('Alfa + ICT Hibrit','Alfa + ICT'),fullLabel:name,icon:emblem?.innerHTML||actionIcons['radar-open'],run:()=>openBot(card,gear),active:card.dataset.pcSummaryPhase==='active'}];});
+ const back=document.createElement('button');back.type='button';back.className='ring-radar-back';back.textContent='‹';back.setAttribute('aria-label','Ana kataloğa dön');back.hidden=true;dialog.append(back);
+ const anchor=()=>{placeTime();if(!media.matches||!symbolBar)return;
    // Later mobile layout hydration can move generic buttons. Keep the actual
    // launcher in its intended live containing block.
    if(launch.parentElement!==symbolBar)symbolBar.append(launch);
    const box=symbolBar.getBoundingClientRect();
    if(box.height>0)dialog.style.setProperty('--ring-bottom',Math.max(0,Math.ceil(innerHeight-box.top))+'px');};
  // The actual bar is the containing block: no dependence on root theme style mutations.
- symbolBar?.append(launch);document.body.append(dialog);
+ symbolBar?.append(launch);placeTime();document.body.append(dialog);
  if(root.MutationObserver&&symbolBar)new MutationObserver(()=>{if(launch.parentElement!==symbolBar)anchor();}).observe(symbolBar,{childList:true});
  launch.style.setProperty('background','transparent','important');launch.style.setProperty('box-shadow','none','important');launch.style.setProperty('border','0','important');
  // Generic finish skins use high-specificity important rules. The center and
@@ -83,16 +100,16 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
   dialog.classList.toggle('ring-submenu',!!level);
   if(level){
    const result=catalogPage(level.items?.()||[],page);page=result.index;entries=result.items;
-  }else entries=sectors.map(([id,label,icon])=>({id,label,icon}));
-  title.textContent=level?level.label:'PUSULA';
-  wheel.style.setProperty('--catalog-size',entries.length>12?'306px':entries.length>8?'286px':'244px');
+  }else entries=visibleSectors.map(([id,label,icon])=>({id,label,icon}));
+  const radarHub=level?.id==='radar';dialog.classList.toggle('ring-radar',radarHub);back.hidden=!radarHub;title.textContent=radarHub?'Botlar':level?level.label:'PUSULA';
+  wheel.style.setProperty('--catalog-size',entries.length>12?'367px':entries.length>8?'343px':'293px');
   wheel.classList.toggle('ring-dense',entries.length>8);wheel.classList.toggle('ring-radial-labels',entries.length>12);
-  centerHint.textContent=level?'‹ GERİ':'×';
-  center.setAttribute('aria-label',level?'Ana kataloğa dön':'Halka menüsünü kapat');
+  centerHint.textContent=radarHub?'Ana panel':level?'‹ GERİ':'×';
+  center.setAttribute('aria-label',radarHub?'Bot ana panelini aç':level?'Ana kataloğa dön':'Halka menüsünü kapat');
   for(const item of entries){
-   const path=document.createElementNS(NS,'path');path.classList.add('ring-sector-path');bg.append(path);paths.push(path);
-   const b=document.createElement('button');b.type='button';b.className='ring-sector';b.dataset[level?'ringAction':'ringGroup']=item.id;b.setAttribute('aria-label',item.label);b.setAttribute('aria-pressed',String(!!item.active));b.disabled=!!item.disabled;
-   b.style.setProperty('color',item.active?'var(--ring-active-ink)':'var(--ring-ink)','important');
+   const path=document.createElementNS(NS,'path');path.classList.add('ring-sector-path');path.classList.toggle('ring-favorite-path',!!item.favorite);bg.append(path);paths.push(path);
+   const b=document.createElement('button');b.type='button';b.className='ring-sector';b.dataset[level?'ringAction':'ringGroup']=item.id;b.setAttribute('aria-label',item.fullLabel||item.label);b.classList.toggle('ring-favorite',!!item.favorite);b.setAttribute('aria-pressed',String(!!item.active));b.disabled=!!item.disabled;
+   b.style.setProperty('color',item.favorite?'var(--ring-favorite-ink)':item.active?'var(--ring-active-ink)':'var(--ring-ink)','important');
    b.style.setProperty('background','none','important');b.style.setProperty('box-shadow','none','important');b.style.setProperty('border','0','important');
    const icon=item.icon||actionIcons[item.id]||(item.id.startsWith('tf-')?sectors[0][2]:sectors.find(s=>s[0]===level?.id)?.[2]||actionIcons.more);
    const svg=document.createElementNS(NS,'svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.innerHTML=icon;
@@ -170,13 +187,15 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
  wheel.addEventListener('pointerup',e=>release(e));wheel.addEventListener('pointercancel',e=>release(e,true));
  wheel.addEventListener('lostpointercapture',e=>{if(drag)release(e,true);});
  launch.addEventListener('click',()=>{if(!media.matches)return;if(dialog.open){close();return;}anchor();onOpen?.();trail=[];blockClickUntil=0;buildCatalog(null);closing=false;dialog.showModal();launch.setAttribute('aria-expanded','true');touch();center.focus({preventScroll:true});});
- center.addEventListener('click',()=>{if(closing)return;if(level){touch();const prev=trail.pop();buildCatalog(prev?.level||null,prev?.page||0,prev?.rotation||0);center.focus({preventScroll:true});}else close();});
+ function goBack(){if(closing)return;touch();const prev=trail.pop();buildCatalog(prev?.level||null,prev?.page||0,prev?.rotation||0);center.focus({preventScroll:true});}
+ back.addEventListener('click',goBack);
+ center.addEventListener('click',()=>{if(closing)return;if(level?.id==='radar'){close(false,radarMain);return;}if(level)goBack();else close();});
  dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
  dialog.addEventListener('close',()=>{launch.setAttribute('aria-expanded','false');clearTimeout(idleTimer);launch.classList.add('ring-idle');});
  dialog.addEventListener('click',e=>{if(e.target===dialog)close();});
- media.addEventListener('change',()=>{if(!media.matches)close(true);});
+ media.addEventListener('change',()=>{placeTime();if(!media.matches)close(true);else anchor();});
  buildCatalog(null);launch.classList.add('ring-idle');
  return {close};
 }
-root.PusulaMobileRing={enabled,mount,sectors,wedge,catalogPage,sectorIndex,delta};
+root.PusulaMobileRing={enabled,mount,sectors:visibleSectors,wedge,catalogPage,sectorIndex,delta};
 })(globalThis);
