@@ -37,6 +37,15 @@ function catalogPage(items,page){
 // Keep dense drawing labels legible across Safari fonts; full names remain accessible.
 const drawingShort={fibext:'Fib uzatma',fibtimezone:'Fib zaman',fibfan:'Fib fanı',fibtrendtime:'Fib trend zamanı',fibarcs:'Fib yayları',fibcircle:'Fib çemberi',gannsqfixed:'Sabit Gann',modschiff:'Mod. Schiff',insidepitchfork:'İç dirgen',regression:'Reg. trendi',crossline:'Kesişim',extended:'Uzun çizgi',cyclelines:'Döngü çizgisi',timecycles:'Zaman döngüsü',anchoredvwap:'Ankraj VWAP',frvp:'Sabit hacim',avp:'Çapalı hacim',datepricerange:'Tarih & fiyat',barspattern:'Çubuk deseni',ghostfeed:'Hayalet mum',arrowup:'Yukarı ok',arrowdown:'Aşağı ok',rotrect:'Eğik dörtgen',doublecurve:'Çift eğri',callout:'Açıklama',pricelabel:'Fiyat etiketi',elliottwxyxz:'Elliott üçlü',elliott3:'Elliott ABC',elliotttri:'Elliott üçgen',threedrives:'Üç basamak',deepcrab:'Derin yengeç',broadening:'Geniş üçgen',asctriangle:'Yükselen üçgen',desctriangle:'Alçalan üçgen',triangleptn:'Simetrik üçgen'};
 function visibleLabel(item){return item.id.startsWith('draw-tool-')?(drawingShort[item.id.slice(10)]||item.label.replace(/\s*\([^)]*\)\s*$/,'')):item.label;}
+function detentSlot(rotation,count){return Math.round(rotation/(360/Math.max(1,count)));}
+// Quiet, local mechanical detent: no media downloads or background sounds.
+function makeDetentSound(Audio){
+ let ctx=null,buffer=null,last=-Infinity;
+ function prepare(){if(!Audio)return;try{if(!ctx){ctx=new Audio();const n=Math.max(1,Math.floor(ctx.sampleRate*.017));buffer=ctx.createBuffer(1,n,ctx.sampleRate);const v=buffer.getChannelData(0);let prior=0;for(let i=0;i<n;i++){const n=Math.random()*2-1;v[i]=(n-prior)*.31*Math.exp(-i/(v.length*.16));prior=n;}}if(ctx.state!=='running'&&ctx.state!=='closed')ctx.resume()?.catch(()=>{});}catch(_){}}
+ function tick(){try{if(ctx?.state!=='running'||!buffer)return;const t=ctx.currentTime;if(t-last<.045)return;last=t;const src=ctx.createBufferSource(),gain=ctx.createGain();src.buffer=buffer;gain.gain.value=.13;src.connect(gain);gain.connect(ctx.destination);src.onended=()=>{src.disconnect();gain.disconnect();};src.start();}catch(_){}}
+ function close(){try{ctx?.close()?.catch(()=>{});}catch(_){}ctx=null;buffer=null;last=-Infinity;}
+ return {prepare,tick,close};
+}
 function sectorIndex(angle,rotation,count){
  return Math.round((((angle+90-rotation)%360+360)%360)/(360/count))%count;
 }
@@ -65,7 +74,7 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
  const trimFields=['background-color','background-image','border-color','border-width','border-style','box-shadow'];
  const nativeTrim=Object.fromEntries(trimFields.map(k=>[k,[tfButton?.style.getPropertyValue(k)||'',tfButton?.style.getPropertyPriority(k)||'']]));
  // Keep the native time selector (favorite tap and long-press editor) intact.
- function placeTime(){if(!tfButton||!symbolPill)return;if(media.matches){if(tfButton.parentElement!==symbolBar)symbolBar.insertBefore(tfButton,symbolPill);}else {if(tfButton.parentElement!==symbolPill)symbolPill.append(tfButton);for(const [k,[v,priority]] of Object.entries(nativeTrim))v?tfButton.style.setProperty(k,v,priority):tfButton.style.removeProperty(k);}}
+ function placeTime(){if(!tfButton||!symbolPill)return;if(media.matches){if(tfButton.parentElement!==symbolBar||tfButton.nextElementSibling!==symbolPill)symbolBar.insertBefore(tfButton,symbolPill);if(launch.parentElement!==symbolBar||launch.nextElementSibling!==tfButton)symbolBar.insertBefore(launch,tfButton);}else {if(tfButton.parentElement!==symbolPill)symbolPill.append(tfButton);for(const [k,[v,priority]] of Object.entries(nativeTrim))v?tfButton.style.setProperty(k,v,priority):tfButton.style.removeProperty(k);}}
  const originalDraw=groups.draw,originalRadar=groups.radar;
  groups.draw=()=>{const items=originalDraw?.()||[],drawing=items.find(x=>x.id==='drawing'),favorite=drawing?.children?.().find(x=>x.id==='draw-group-fav');
    return [...(drawing?[drawing]:[]),...(favorite?[{...favorite,id:'drawing-favorites',label:'Favoriler',favorite:true,icon:'<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/>'}]:[]),...items.filter(x=>x.id!=='drawing')];};
@@ -86,6 +95,8 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
  function syncBarTrim(){
   cancelAnimationFrame(trimFrame);trimFrame=requestAnimationFrame(()=>{
    if(!media.matches||!symbolPill||!symbolBar)return;
+   // Generic glass-dialog styling must never paint a rectangular halo around this wheel.
+   if(dialog.style.getPropertyValue('box-shadow')!=='none'||dialog.style.getPropertyPriority('box-shadow')!=='important')dialog.style.setProperty('box-shadow','none','important');
    const c=getComputedStyle(symbolPill);
    // Some premium skins declare the selected time button background with !important;
    // use the actual pill's painted trim, rather than the theme's active accent.
@@ -100,32 +111,34 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
  const anchor=()=>{placeTime();if(!media.matches||!symbolBar)return;syncBarTrim();
    // Later mobile layout hydration can move generic buttons. Keep the actual
    // launcher in its intended live containing block.
-   if(launch.parentElement!==symbolBar)symbolBar.append(launch);
+   if(launch.parentElement!==symbolBar||launch.nextElementSibling!==tfButton)symbolBar.insertBefore(launch,tfButton);
    const box=symbolBar.getBoundingClientRect();
    if(box.height>0)dialog.style.setProperty('--ring-bottom',Math.max(0,Math.ceil(innerHeight-box.top))+'px');};
  // The actual bar is the containing block: no dependence on root theme style mutations.
- symbolBar?.append(launch);placeTime();document.body.append(dialog);
- if(root.MutationObserver&&symbolBar)new MutationObserver(()=>{if(launch.parentElement!==symbolBar)anchor();}).observe(symbolBar,{childList:true});
+ placeTime();document.body.append(dialog);dialog.style.setProperty('box-shadow','none','important');
+ if(root.MutationObserver&&symbolBar)new MutationObserver(()=>{if(media.matches&&(launch.parentElement!==symbolBar||launch.nextElementSibling!==tfButton||tfButton.nextElementSibling!==symbolPill))anchor();}).observe(symbolBar,{childList:true});
+ const emblem=launch.querySelector('.ring-orb svg');
+ if(emblem){emblem.setAttribute('viewBox','0 0 36 36');emblem.setAttribute('aria-hidden','true');emblem.innerHTML='<circle class="pc-compass-bezel" cx="18" cy="18" r="13.6"/><circle cx="18" cy="18" r="10.5" opacity=".35"/><path d="M18 2.5v4M18 29.5v4M2.5 18h4M29.5 18h4M7 7l2.2 2.2M26.8 26.8 29 29M29 7l-2.2 2.2M9.2 26.8 7 29" stroke-width="1.5"/><path class="pc-compass-needle" d="M23.7 7.5 20.6 20.6 15.4 15.4Z"/><path class="pc-compass-south" d="m12.3 28.5 3.1-13.1 5.2 5.2Z"/><circle cx="18" cy="18" r="2" fill="var(--ring-button)" stroke-width="1.2"/>';}
  launch.style.setProperty('background','transparent','important');launch.style.setProperty('box-shadow','none','important');launch.style.setProperty('border','0','important');
  // Generic finish skins use high-specificity important rules. The center and
  // sectors use their explicit theme tokens instead of being repainted as buttons.
  center.style.setProperty('color','var(--ring-panel-ink)','important');
  center.style.setProperty('background','var(--ring-center-material)','important');
  center.style.setProperty('border-radius','50%','important');
- center.style.setProperty('box-shadow','inset 0 0 8px var(--ring-shadow),inset 0 1px 0 var(--ring-shine),0 0 0 3px var(--ring-edge)','important');
+ center.style.setProperty('box-shadow','inset 0 2px 2px var(--ring-shine),inset 0 -3px 5px var(--ring-shadow),0 0 0 2px var(--ring-edge),0 3px 5px var(--ring-shadow)','important');
  if(root.ResizeObserver&&symbolBar)new ResizeObserver(anchor).observe(symbolBar);
  root.addEventListener('resize',anchor);root.visualViewport?.addEventListener('resize',anchor);
  requestAnimationFrame(anchor);
- let level=null,trail=[],entries=[],paths=[],buttons=[],rotation=0,drag=null,page=0,anim=0,idleTimer=0,closeTimer=0,closing=false,epoch=0,pendingAction=null,blockClickUntil=0;
- const reduced=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
+ let level=null,trail=[],entries=[],paths=[],lips=[],buttons=[],rotation=0,drag=null,page=0,anim=0,idleTimer=0,closeTimer=0,closing=false,epoch=0,pendingAction=null,blockClickUntil=0;
+ const reduced=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;const sound=makeDetentSound(root.AudioContext||root.webkitAudioContext);root.addEventListener('pagehide',sound.close);
  for(let i=0;i<60;i++){
   const a=pt(i%5===0?132:135,i*6),b=pt(138,i*6),line=document.createElementNS(NS,'line');
   for(const [k,v] of Object.entries({x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:i%5===0?'#b9d1db99':'#b9d1db44','stroke-width':i%5===0?'1.4':'.7'}))line.setAttribute(k,v);
-  bg.append(line);
+  if(i===45)line.classList.add('ring-marker');bg.append(line);
  }
  function buildCatalog(next=null,nextPage=0,previousRotation=0){
   cancelAnimationFrame(anim);epoch++;rotation=previousRotation;level=next;page=nextPage;
-  for(const x of [...paths,...buttons,...materials])x.remove();paths=[];buttons=[];materials=[];
+  for(const x of [...paths,...lips,...buttons,...materials])x.remove();paths=[];lips=[];buttons=[];materials=[];
   dialog.classList.toggle('ring-submenu',!!level);
   if(level){
    const result=catalogPage(level.items?.()||[],page);page=result.index;entries=result.items;
@@ -138,7 +151,7 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
    const path=document.createElementNS(NS,'path');path.classList.add('ring-sector-path');path.classList.toggle('ring-favorite-path',!!item.favorite);
    if(item.favorite)tintSurface(path,'var(--ring-favorite-fill)',28);
    if(item.tone&&CSS.supports('color',item.tone)){path.classList.add('ring-bot-path');path.style.setProperty('--ring-bot-tint',item.tone);tintSurface(path,item.tone,45);}
-   bg.append(path);paths.push(path);
+   const lip=document.createElementNS(NS,'path');lip.classList.add('ring-sector-lip');bg.append(lip,path);lips.push(lip);paths.push(path);
    const b=document.createElement('button');b.type='button';b.className='ring-sector';b.dataset[level?'ringAction':'ringGroup']=item.id;b.setAttribute('aria-label',item.fullLabel||item.label);b.classList.toggle('ring-favorite',!!item.favorite);b.setAttribute('aria-pressed',String(!!item.active));b.disabled=!!item.disabled;
    b.style.setProperty('color',item.favorite?'var(--ring-favorite-ink)':item.active?'var(--ring-active-ink)':'var(--ring-ink)','important');
    b.style.setProperty('background','none','important');b.style.setProperty('box-shadow','none','important');b.style.setProperty('border','0','important');
@@ -157,7 +170,7 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
   entries.forEach((item,i)=>{const angle=-90+i*step+rotation;
    paths[i].classList.toggle('active',!!item.active);
    paths[i].classList.toggle('disabled',!!item.disabled);
-   paths[i].setAttribute('d',wedge(angle-step/2+inset,angle+step/2-inset,item.active?130:125));
+   const shape=wedge(angle-step/2+inset,angle+step/2-inset,item.active?130:125);lips[i].setAttribute('d',shape);paths[i].setAttribute('d',shape);paths[i].classList.toggle('ring-detent',!!drag?.moved&&i===sectorIndex(-90,rotation,entries.length));
    const [x,y]=pt(86,angle);buttons[i].style.left=x/2.8+'%';buttons[i].style.top=y/2.8+'%';
    let labelAngle=delta(angle,0);if(labelAngle>90)labelAngle-=180;else if(labelAngle<-90)labelAngle+=180;
    buttons[i].style.setProperty('--ring-label-angle',labelAngle+'deg');buttons[i].style.setProperty('--ring-label-unrotate',(-labelAngle)+'deg');
@@ -199,14 +212,14 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
  }
  wheel.addEventListener('pointerdown',e=>{
   if(e.button!==0||e.target.closest('.ring-center')||closing||drag)return;
-  touch();cancelAnimationFrame(anim);epoch++;blockClickUntil=0;
-  drag={id:e.pointerId,startX:e.clientX,startY:e.clientY,angle:pointAngle(e),moved:false,key:pointKey(e),button:!!e.target.closest('[data-ring-group],[data-ring-action]')};
+  touch();cancelAnimationFrame(anim);epoch++;blockClickUntil=0;sound.prepare();
+  drag={id:e.pointerId,startX:e.clientX,startY:e.clientY,angle:pointAngle(e),moved:false,slot:detentSlot(rotation,entries.length),key:pointKey(e),button:!!e.target.closest('[data-ring-group],[data-ring-action]')};
  });
  wheel.addEventListener('pointermove',e=>{
   if(!drag||drag.id!==e.pointerId)return;
   const a=pointAngle(e),d=delta(a,drag.angle);
   if(!drag.moved&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>7){drag.moved=true;try{wheel.setPointerCapture(e.pointerId);}catch(_){}}
-  if(drag.moved){rotation+=d;render();touch();}
+  if(drag.moved){rotation+=d;const slot=detentSlot(rotation,entries.length);if(slot!==drag.slot){drag.slot=slot;sound.tick();}render();touch();}
   drag.angle=a;
  });
  function release(e,cancelled=false){
@@ -217,7 +230,7 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
  }
  wheel.addEventListener('pointerup',e=>release(e));wheel.addEventListener('pointercancel',e=>release(e,true));
  wheel.addEventListener('lostpointercapture',e=>{if(drag)release(e,true);});
- launch.addEventListener('click',()=>{if(!media.matches)return;if(dialog.open){close();return;}anchor();onOpen?.();trail=[];blockClickUntil=0;buildCatalog(null);closing=false;dialog.show();launch.setAttribute('aria-expanded','true');touch();center.focus({preventScroll:true});});
+ launch.addEventListener('click',()=>{if(!media.matches)return;if(dialog.open){close();return;}sound.prepare();anchor();onOpen?.();trail=[];blockClickUntil=0;buildCatalog(null);closing=false;dialog.show();launch.setAttribute('aria-expanded','true');touch();center.focus({preventScroll:true});});
  function goBack(){if(closing)return;touch();const prev=trail.pop();buildCatalog(prev?.level||null,prev?.page||0,prev?.rotation||0);center.focus({preventScroll:true});}
  back.addEventListener('click',goBack);
  center.addEventListener('click',()=>{if(closing)return;if(level?.id==='radar'){close(false,radarMain);return;}if(level)goBack();else close();});
@@ -232,5 +245,5 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
  buildCatalog(null);launch.classList.add('ring-idle');
  return {close};
 }
-root.PusulaMobileRing={enabled,mount,sectors:visibleSectors,wedge,catalogPage,sectorIndex,delta};
+root.PusulaMobileRing={enabled,mount,sectors:visibleSectors,wedge,catalogPage,sectorIndex,delta,detentSlot,makeDetentSound};
 })(globalThis);

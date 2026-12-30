@@ -19,10 +19,13 @@ with sync_playwright() as p:
         page.wait_for_function("document.querySelector('#pcMobRingLaunch')?.parentElement?.id==='pcMobChartBar'")
         assert launch.evaluate("el=>el.parentElement.id")=='pcMobChartBar'
         launchbox=launch.bounding_box();symbolbox=page.locator('#pcMobSymBtn').bounding_box()
-        assert launchbox['x']<16 and launchbox['y']+launchbox['height']<=symbolbox['y']+2,(width,launchbox,symbolbox)
+        assert launchbox['x']<16 and launchbox['height']==44,(width,launchbox,symbolbox)
         for sel in ('#pcMobTopRight','#pcMobLeftStack','#pcScaleModeBtns','#scaleCorner'):
             expect(page.locator(sel)).not_to_be_visible()
-        tf=page.locator('#pcMobTfBtn');expect(tf).to_be_visible();assert tf.bounding_box()['x']<symbolbox['x']
+        tf=page.locator('#pcMobTfBtn');expect(tf).to_be_visible();tfbox=tf.bounding_box();pillbox=page.locator('.mob-sym-pill').bounding_box()
+        assert launchbox['x']+launchbox['width']<=tfbox['x'] and tfbox['x']+tfbox['width']<=pillbox['x'],(width,launchbox,tfbox,pillbox)
+        assert abs(launchbox['y']-tfbox['y'])<1 and abs(tfbox['y']-pillbox['y'])<1 and tfbox['height']==pillbox['height']==44,(width,launchbox,tfbox,pillbox)
+        assert launch.locator('.pc-compass-needle').count()==1
         assert page.locator('#pcMobChartBar').bounding_box()['height']<=48
         tf.tap();expect(page.locator('#pcMobFavTfStack')).to_have_class(__import__('re').compile('open'));tf.tap();expect(page.locator('#pcMobFavTfStack')).not_to_have_class(__import__('re').compile('open'))
         expect(page.locator('#pcMobSymBtn')).to_be_visible()
@@ -32,6 +35,7 @@ with sync_playwright() as p:
         assert abs(mainbox['width']-mainbox['height'])<1 and abs(mainbox['width']-246)<1 and mainbox['x']<=1
         assert not dialog.evaluate("e=>e.matches(':modal')")
         assert dialog.evaluate("e=>getComputedStyle(e).backgroundColor") in ('rgba(0, 0, 0, 0)','transparent')
+        assert dialog.evaluate("e=>getComputedStyle(e).boxShadow")=='none'
         assert tf.bounding_box()['height']==44 and tf.bounding_box()['width']==66
         assert page.locator('.mob-sym-pill').bounding_box()['x']+page.locator('.mob-sym-pill').bounding_box()['width']>=width-5
         assert dialog.locator('[data-ring-group=time]').count()==0
