@@ -74,7 +74,8 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
    const gear=card.querySelector('.research-bot-settings'),name=card.querySelector('.radar-bot-name')?.textContent?.trim();
    if(!gear||gear.disabled||!name||card.hidden)return [];
    const id=card.dataset.researchBot||card.dataset.radarBot||card.id||gear.id||String(i),emblem=card.querySelector('.radar-bot-emblem svg');
-   const style=getComputedStyle(card),tone=style.getPropertyValue('--bot-card-head').trim()||getComputedStyle(card.querySelector('.radar-bot-head')||card).backgroundColor;
+   const style=getComputedStyle(card),key=card.querySelector('[data-unified-bot]')?.dataset.unifiedBot||card.dataset.researchBot||({'AVWAP-3X':'avwap','CZF MTF':'czf'}[card.dataset.radarBot]);
+   const tone=style.getPropertyValue('--bot-card-head').trim()||root.PusulaBotSettingsView?.cardPaletteColor?.(key)||getComputedStyle(card.querySelector('.radar-bot-head')||card).backgroundColor;
    return [{id:'radar-bot-'+id,label:name.replace(/ Bot$/,'').replace('AVWAP-3XG','AVWAP').replace('RBB-CZF','RBB-CZF').replace('Fractal Ultra Pro','Fractal').replace('APEX Kill Zone','APEX').replace('ICT Senior','Senior').replace('Alfa + ICT Hibrit','Alfa+ICT').replace('Sniper SMC','Sniper').replace('STAR Senaryo','STAR').replace('BAKOME Scalper','BAKOME').replace('Darula ICT-EA','Darula'),fullLabel:name,tone,icon:emblem?.innerHTML||actionIcons['radar-open'],run:()=>openBot(card,gear),active:card.dataset.pcSummaryPhase==='active'}];});
  const back=document.createElement('button');back.type='button';back.className='ring-radar-back';back.textContent='‹';back.setAttribute('aria-label','Ana kataloğa dön');back.hidden=true;dialog.append(back);
  // Mirror the actual rendered parity pill material, including custom themes.

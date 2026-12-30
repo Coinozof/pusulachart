@@ -39,6 +39,9 @@ with sync_playwright() as p:
             page.locator('[data-ring-group='+group+']').tap()
             expect(dialog).to_have_class(__import__('re').compile('ring-submenu'));page.wait_for_timeout(300)
             assert dialog.locator('[data-ring-action]').count()>0
+            if group=='radar':
+                colors=dialog.locator('.ring-bot-path').evaluate_all("els=>els.map(e=>e.style.getPropertyValue('--ring-bot-tint'))")
+                assert len(colors)==13 and len(set(colors))==13,colors
             assert dialog.locator('[data-ring-action]').first.evaluate('el=>el.parentElement.classList.contains("ring-wheel")')
             subbox=dialog.bounding_box(); assert abs(subbox['width']-mainbox['width'])<1 and abs(subbox['height']-mainbox['height'])<1
             wheelbox=dialog.locator('.ring-wheel').bounding_box();assert abs(wheelbox['width']-subbox['width'])<1 and abs(wheelbox['height']-subbox['height'])<1
