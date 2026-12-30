@@ -779,7 +779,7 @@ window.PusulaAccountWorkspace = (() => {
     clearInterval(checker);
     checker=setInterval(()=>{
       if (identity && (active()||journalOnly||following()) && (!document.hidden || hasPendingBotJournal()) && navigator.onLine) sync(active()||journalOnly?'auto':'follow');
-      if (identity&&!document.hidden&&(document.getElementById('revBotCard')?.getClientRects().length||spotPanels().some(p=>p.open&&p.getClientRects().length))&&Date.now()-spotLast>=15000)spotControl('status');
+      if (identity&&!document.hidden&&(document.getElementById('revBotCard')?.getClientRects().length||document.getElementById('j-test-device-controls')?.getClientRects().length||spotPanels().some(p=>p.open&&p.getClientRects().length))&&Date.now()-spotLast>=15000)spotControl('status');
       if(identity&&alfaCloudEnabled()&&!document.hidden&&Date.now()-alfaCloudLast>=15000)alfaCloudControl('status');
       if(identity&&(!['localhost','127.0.0.1'].includes(location.hostname)||/(?:^|[?&])avwapCloudV1=preview(?:&|$)/.test(location.search||''))&&!document.hidden&&Date.now()-avwapCloudLast>=15000)avwapCloudControl('status');
       if (currentPilotVisible() && !pilotComparison && pilotResult?.state==='running' && Date.now()-pilotLastFetch>=30000)
@@ -870,7 +870,7 @@ window.PusulaAccountWorkspace = (() => {
     document.getElementById('accountExitPilot')?.open;
   // Isolated first cloud spot paper pilot. Existing browser bots and journals stay separate.
   let spotState=null,spotSaved=null,spotBusy=false,spotError='',spotNetworkError=false,spotLast=0,spotLoaded=false;
-  const spotMarkup=(radar=false)=>`<details class="prof-card" data-spot-panel id="${radar?'radarSpotPaper':'accountSpotPaper'}"><summary>${radar?'Ayarlar':'RBB-CZF · Bulut Botu'}</summary>
+  const spotMarkup=(radar=false)=>`<details class="prof-card" data-spot-panel id="${radar?'radarSpotPaper':'accountSpotPaper'}"><summary>${radar?'Ayarlar':'RBB · Bulut Botu'}</summary>
     <p class="account-note">Tek hesap, tek sunucu oturumu; telefon ve bilgisayardan aynı bot yönetilir. Cihazlar kapalıyken de sunucuda çalışır. Kraken BTC/USDT, 1× sanal LONG/SHORT; Binance fiyatından ayrı bir oturum. Gerçek emir, vadeli fiyat ve fonlama yok. Önceki Test Et kayıtları değiştirilmez.</p>
     <label>Kraken spot parite <input data-spot-field="symbol" value="BTCUSDT" maxlength="20" readonly></label>
     <label>Kasa (USDT) <input data-spot-field="cash" type="number" min="10" max="100000" value="1000"></label>

@@ -80,12 +80,12 @@ test('REV reversal separates previous exit from new entry on the same candle, GU
  }
 });
 
-test('RBB-CZF visible name distinguishes old VWAP indicator without changing canonical source',()=>{
+test('RBB visible name distinguishes old VWAP indicator without changing canonical source',()=>{
  const item=ctx.PINE_CATALOG.find(x=>x.id==='p_czf_liq_next'),old=ctx.PINE_CATALOG.find(x=>x.id==='p_czf_makine_rbb_vwap');
- assert.equal(item.name,'RBB-CZF');assert.equal(old.name,'RBB-CZF · VWAP');assert.match(item.code,/indicator\("REV-CZF"/);
- assert.match(src,/\['rev','RBB-CZF Bot','RBB'\]/);
+ assert.equal(item.name,'RBB');assert.equal(old.name,'RBB · VWAP');assert.match(item.code,/indicator\("REV-CZF"/);
+ assert.match(src,/\['rev','RBB Bot','RBB'\]/);
 });
-test('RBB-CZF entry stays on its candle wick regardless of collision, pan or clipping',()=>{
+test('RBB entry stays on its candle wick regardless of collision, pan or clipping',()=>{
  const sandbox=vm.createContext({window:{}});vm.runInContext(src.slice(src.indexOf('const entryMoney='),src.indexOf('const trade=')),sandbox);vm.runInContext(src.slice(src.indexOf('function drawRevLabels('),src.indexOf('window.__pcPaintOtherBots=')),sandbox);
  const draw=sandbox.window.__pcDrawRevLabels,bars=[{t:0,h:110,l:90},{t:1000,h:110,l:90},{t:2000,h:110,l:90}],pos=side=>({t:1001,entry:100,side,cashAtEntry:1000,money:{kind:'cash',amount:1000},bt:false,adds:[],closes:[]});
  const render=(side,offset,x=1,prior=0)=>{const marks=[],clips=[];const c={save(){},restore(){},beginPath(){},rect(...a){clips.push(a)},clip(){},moveTo(){},lineTo(){},closePath(){},fill(){},fillRect(){},measureText(t){return{width:t.length*6}},fillText(t,x,y){marks.push({t,x,y})}};const e={bars,curTf:{ms:1000},i0:0,i1:2,pw:120,mainH:100,bw:10,xOf:i=>x+(i-1)*8,y:v=>offset-v},stack=new Map([['1|'+(side===1?'belowbar':'abovebar'),prior]]);draw(c,e,[pos(side)],t=>Math.floor(t/1000),stack,null);return{marks,clips}};

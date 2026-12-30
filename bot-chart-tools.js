@@ -9,7 +9,7 @@ const redraw=()=>window.__pcIctHost?.()?.sched?.();
 const btn=(title,html)=>{const b=document.createElement('button');b.type='button';b.title=title;b.setAttribute('aria-label',title);b.innerHTML=html;return b};
 const eyeIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="ict-eye-slash" d="m3 3 18 18"/></svg>';
 const bellIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 20a2 2 0 0 0 4 0"/></svg>';
-const research=[['hybrid','Alfa + ICT Hibrit Bot','HBR'],['sniper','Sniper SMC Bot','SNP'],['star','STAR-EA Bot','STAR'],['bakome','BAKOME Gold Scalper','BAK'],['darula','Darula ICT-EA Bot','DAR'],['apex','APEX Kill Zone Bot','APEX'],['senior','ICT Senior Bot','ICT-S'],['fractal','Fractal Ultra Pro Bot','FRCT'],['rev','RBB-CZF Bot','RBB']];
+const research=[['hybrid','Alfa + ICT Hibrit Bot','HBR'],['sniper','Sniper SMC Bot','SNP'],['star','STAR-EA Bot','STAR'],['bakome','BAKOME Gold Scalper','BAK'],['darula','Darula ICT-EA Bot','DAR'],['apex','APEX Kill Zone Bot','APEX'],['senior','ICT Senior Bot','ICT-S'],['fractal','Fractal Ultra Pro Bot','FRCT'],['rev','RBB Bot','RBB']];
 const researchKeys=new Set(research.map(x=>x[0]));
 const labels=[['alfa','Alfa Bot','ALFA'],['avwap','AVWAP-3XG','3XG'],['czf','CZF MTF','CZF'],...research];
 const source=(key)=>researchKeys.has(key)?q('#'+key+'BotCard'):key==='alfa'?q('#scAlfaBotPanel'):q('[data-radar-bot="'+(key==='avwap'?'AVWAP-3X':'CZF MTF')+'"]');
@@ -312,7 +312,7 @@ function revRecorded(e){
  const span=Number(e.curTf?.ms),sym=norm(e.curSym?.s||'');
  if(!span||!sym||e.curSym?.src!=='bnf')return [];
  const local=(window.__pcRevChartActualRows?.()||[]).map(r=>trade(r,'rev',false));
- if(Date.now()-revCloudMemo.at>=1000){revCloudMemo={at:Date.now(),rows:(window.__pcRadarSummaryRows?.()||[]).filter(r=>r.botTag==='REV-CZF'&&r.testExchange==='bnf'&&['open','closed'].includes(r.status)).map(r=>trade(r,'rev',false))};}
+ if(Date.now()-revCloudMemo.at>=1000){revCloudMemo={at:Date.now(),rows:(window.__pcRadarSummaryRows?.()||[]).filter(r=>window.PusulaBotJournalDisplay.isRbb(r.botTag)&&r.testExchange==='bnf'&&['open','closed'].includes(r.status)).map(r=>trade(r,'rev',false))};}
  const cloud=revCloudMemo.rows;
  const rows=[...local,...(researchResults.get('rev')||[]),...cloud,...(results.get('rev')||[])];
  const seen=new Set();return rows.filter(p=>{if(p.sym!==sym||!sameFrame(p,span)||!p.side||!Number.isFinite(p.t))return false;

@@ -2,7 +2,7 @@
 automatic conflict resolution, and cold mobile restart without a second runner.
 Market data is blocked; no real orders or production account records are used.
 """
-import os,runpy,secrets
+import os,runpy,secrets,zipfile
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
 root=Path(__file__).resolve().parents[2]
@@ -20,9 +20,9 @@ with sync_playwright() as p:
             assert x['symbol']=='BTCUSDT' and x['policy']['leverage']==1 and x['frame']=='30m'
             pilot['starts']+=1
             pilot['session']={'state':'running','market':'KRAKEN_SPOT_PAPER','symbol':'BTCUSDT','frame':x['frame'],'startedAt':1234,'policy':x['policy'],'history':[
-              {'id':'cl1','status':'open','side':'LONG','symbol':'BTCUSDT','frame':'30m','entryAt':1,'entry':100,'qty':1,'pnl':0},
-              {'id':'cl2','status':'closed','side':'SHORT','symbol':'BTCUSDT','frame':'30m','entryAt':1,'exitAt':2,'t':2,'entry':100,'exit':88,'qty':1,'pnl':12}],
-              'cash':1012,'equity':1014,'polls':2,'lastCheckedAt':1,'lastClosedAt':1}
+              {'id':'cl1','status':'open','side':'LONG','symbol':'BTCUSDT','frame':'30m','entryAt':1,'entry':100,'qty':1,'initialQty':1,'pnl':0,'t':1,'botTag':'REV-CZF'},
+              {'id':'cl2','status':'closed','side':'SHORT','symbol':'BTCUSDT','frame':'30m','entryAt':1,'exitAt':2,'t':2,'entry':100,'exit':88,'qty':0,'initialQty':1,'pnl':12,'botTag':'REV-CZF'}],
+              'cash':1012,'equity':1014,'unrealized':2,'lastQuote':{'price':102},'polls':2,'lastCheckedAt':1,'lastClosedAt':1}
         elif x['action'] in ('stop','close'):
             assert pilot['session'] is not None
             pilot['session']['state']='paused'
@@ -66,7 +66,7 @@ with sync_playwright() as p:
     desktop.wait_for_function("!!document.getElementById('revBotCard')")
     desktop.evaluate("()=>{const old=window.__pcIctHost;window.__pcIctHost=()=>({...old(),curSym:{s:'BTCUSDT.P'},syms:[{s:'BTCUSDT.P',ex:'bnf'}],favLists:[]})}")
     assert desktop.locator('#revCloudBotCard').count()==0
-    expect(desktop.locator('#revBotCard .radar-bot-name')).to_have_text('RBB-CZF Bot')
+    expect(desktop.locator('#revBotCard .radar-bot-name')).to_have_text('RBB Bot')
     desktop.locator('#revSettings').click()
     card=desktop.locator('[data-unified-bot=rev]');expect(card).to_be_visible()
     card.locator('[data-field=scope]').select_option('current')
@@ -78,6 +78,39 @@ with sync_playwright() as p:
     card.get_by_role('button',name='KAYDET',exact=True).click()
     card.get_by_role('button',name='BOTU BAŞLAT').click()
     expect(desktop.locator('#revDeviceStatus')).to_contain_text('Bulut Botu: Çalışıyor',timeout=40000)
+    # Test Et and Excel read the existing Kraken session, not a local trade copy.
+    def journal(page, export=False):
+        page.locator('#j-test-device').select_option('cloud')
+        scan=page.locator('#j-list [data-jflt=scan]')
+        expect(scan.locator('option[value="REV-CZF"],option[value="RBB-CZF"]')).to_have_count(0)
+        expect(scan.locator('option[value=RBB]')).to_have_count(1)
+        scan.select_option('RBB')
+        rows=page.locator('#j-list tbody tr')
+        expect(rows).to_have_count(2)
+        expect(rows.first).to_contain_text('RBB · Bulut Botu · Kraken Spot')
+        expect(rows.first).to_contain_text('LONG')
+        expect(rows.last).to_contain_text('SHORT')
+        expect(page.locator('#jMcOpen .j-mc-val')).to_have_text('1')
+        expect(page.locator('#jMcClosed .j-mc-val')).to_have_text('1')
+        expect(page.locator('#jMcPnl .j-mc-val')).to_have_text('+$14.00')
+        expect(page.locator('#j-list [data-jdel]')).to_have_count(0)
+        page.locator('#j-list [data-jflt=side]').select_option('SHORT')
+        expect(rows).to_have_count(1)
+        if export:
+            with page.expect_download() as saved:
+                page.locator('#j-export-xlsx').click()
+            with zipfile.ZipFile(saved.value.path()) as sheet:
+                xml=sheet.read('xl/worksheets/sheet1.xml').decode()
+                assert 'Test Et · RBB · Bulut Botu · Kraken Spot' in xml and 'SHORT' in xml
+                assert 'LONG' not in xml and 'REV-CZF' not in xml and 'RBB-CZF' not in xml
+        page.locator('#j-list [data-jflt=side]').select_option('')
+        expect(rows).to_have_count(2)
+        assert page.evaluate("!(accountWorkspace.readTestJournal()||[]).some(r=>r.cloudPaper)")
+        print('PASS RBB journal / cloud filters / read-only'+(' / filtered XLSX' if export else ''),flush=True)
+    desktop.locator('#btnJournal').click()
+    desktop.locator('[data-j-view=backtest]').click()
+    journal(desktop,True)
+    desktop.locator('#workspaceRail [data-dock=scan]').click()
     phone.bring_to_front();phone.locator('#pcMobRadarBtn').tap()
     expect(phone.locator('#revDeviceStatus')).to_contain_text('Bulut Botu: Çalışıyor',timeout=40000)
     assert phone.locator('#revCloudBotCard').count()==0
@@ -111,6 +144,13 @@ with sync_playwright() as p:
     blocked_get['value']=False
     retry.wait_for_function("typeof accountWorkspace!=='undefined'&&accountWorkspace.signedWorkspace()",timeout=65000)
     retry.context.close()
+    # On a fresh phone page use the visible production ring before opening Radar.
+    phone.close();phone=ctx.new_page();setup(phone);phone.goto(URL+'?botCardV3=preview&mobile-ring=1')
+    phone.wait_for_function("typeof accountWorkspace!=='undefined'&&accountWorkspace.signedWorkspace()")
+    phone.locator('#pcMobRingLaunch').tap()
+    phone.locator('[data-ring-group=trade]').tap()
+    phone.locator('[data-ring-action=trade-journal]').tap()
+    journal(phone)
     # Cold iPhone page, cloud not second local copy.
     phone.close();phone=ctx.new_page();setup(phone);phone.goto(URL+'?botCardV3=preview')
     phone.wait_for_function("typeof __pcPaperContext==='function'&&accountWorkspace.signedWorkspace()&&!!document.getElementById('revBotCard')",timeout=60000)
