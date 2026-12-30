@@ -10,7 +10,7 @@ function metrics(rows,at=Date.now()){if(!Array.isArray(rows))return {known:false
 const money=x=>finite(x)?(x>0?'+':'')+x.toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})+' $':'—';
 const compactMoney=x=>finite(x)?(x>0?'+':'')+x.toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
 const n=x=>finite(x)?String(x):'—',rate=x=>finite(x)?x.toLocaleString('tr-TR',{maximumFractionDigits:1})+'%':'—';
-const registry=new Map();let pending=false,tooltip=null,pop=null,popOwner=null;
+const registry=new Map(),wheelSnapshots=new Map();let pending=false,tooltip=null,pop=null,popOwner=null;
 const svg=p=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
 const spark=svg('<path d="M12 3l1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6L12 3zM19 14l.8 2.2L22 17l-2.2.8L19 20l-.8-2.2L16 17l2.2-.8L19 14z"/>');
 const radar=svg('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/><path class="pc-radar-sweep" d="M12 12V3a9 9 0 0 1 8 5Z" fill="currentColor" fill-opacity=".32" stroke="none"/><path class="pc-radar-ray" d="M12 12l7-6"/>');
@@ -79,14 +79,18 @@ for(const b of [gear,eye,trash])tip(b);const name=line.querySelector('.radar-bot
  for(const [k,title,sub] of defs){const tile=E('div','pc-premium-metric pc-premium-'+k),label=E('span','pc-premium-label',title),value=E('b','pc-premium-val','—');tile.append(label,value);if(sub){const pl=E('span','pc-premium-pl','K/Z: —');tile.append(pl);nodes[k]={tile,label,value,pl};}else nodes[k]={tile,label,value};grid.append(tile);}
  bar.prepend(grid);nodes.monthly.tile.title='Türkiye saatine göre bu ay kapanmış işlemlerin net K/Z toplamı. Açık işlemler hariç.';nodes.wr.tile.title='Kârla kapanan işlem sayısı / kapanan işlem sayısı. Tüm kayıtlar.';
  let ctx={},observed=null;
- const refresh=()=>{if(!card.isConnected){registry.delete(card);return;}try{
+ const mountedOwner=root.__pcPaperContext?.()?.owner??null;
+ const refresh=()=>{if(!card.isConnected){registry.delete(card);wheelSnapshots.delete(card);return;}try{
  const state=adapter.current()||{};ctx=adapter.summaryContext?.()||{active:!!state.canStop,symbols:null};
  const selected=Array.isArray(ctx.symbols)?[...new Set(ctx.symbols.map(v=>String(v).toUpperCase().replace(/\.P$/,'')).filter(v=>/^[A-Z0-9]+USDT$/.test(v)))]:null;ctx={...ctx,symbols:selected};setText(pairs,selected?selected.length:'—');pairs.dataset.tip=(ctx.active?'İzlenen pariteler':'Seçili pariteler')+(selected?' · '+selected.length:' · Veri yok');pairs.setAttribute('aria-label',pairs.dataset.tip);
  const phase=ctx.active===true?'active':ctx.active===false?'idle':'unknown';rad.dataset.phase=phase;rad.dataset.tip=phase==='active'?'Bot çalışıyor':phase==='idle'?'Bot kapalı':'Bot durumu bilinmiyor';rad.setAttribute('aria-label',rad.dataset.tip);
  observed=root.__pcBotObservedMarket?.(adapter.key)||null;const score=finite(observed?.score)?Math.round(observed.score):null;ai.dataset.score=score==null?'':String(score);ai.dataset.tip=score==null?'AI piyasa puanı · Veri bekleniyor':'AI piyasa puanı · '+score+'/100';ai.setAttribute('aria-label',ai.dataset.tip);
  const rows=Object.hasOwn(ctx,'rows')?ctx.rows:root.__pcRadarSummaryRows?.()===null?null:adapter.history?.();const v=metrics(rows);
+ // Expose the same numeric, account-scoped card snapshot without reading DOM labels
+ // or recomputing/fetching histories on the mobile wheel's paint path.
+ const paper=root.__pcPaperContext?.();wheelSnapshots.set(card,{key:adapter.key,owner:paper?.owner??null,mountedOwner,cloud:Object.hasOwn(ctx,'rows'),active:ctx.active===true?true:ctx.active===false?false:null,rows:ctx.active===true?rows:null,phase:state.phase,at:Date.now()});
  setText(nodes.long.value,n(v.l));setText(nodes.short.value,n(v.s));setText(nodes.long.pl,'K/Z: '+compactMoney(v.lp));setTone(nodes.long.pl,v.lp);setText(nodes.short.pl,'K/Z: '+compactMoney(v.sp));setTone(nodes.short.pl,v.sp);nodes.long.pl.title='K/Z: '+money(v.lp);nodes.short.pl.title='K/Z: '+money(v.sp);setText(nodes.closed.value,compactMoney(v.closed));setTone(nodes.closed.value,v.closed);setText(nodes.wr.value,rate(v.wr));setText(nodes.monthly.value,money(v.monthly));setTone(nodes.monthly.value,v.monthly);for(const k of ['long','short','closed','wr','monthly'])nodes[k].value.title=nodes[k].value.textContent;
- }catch{rad.dataset.phase='unknown';}};
+ }catch{wheelSnapshots.delete(card);rad.dataset.phase='unknown';}};
  pairs.onclick=()=>openPop(pairs,ctx.active?'İzlenen pariteler':'Seçili pariteler',list(ctx.symbols));ai.onclick=()=>{const a=E('div','pc-premium-pop-content');a.append(E('p','',finite(observed?.score)?'Son doğrulanmış piyasa uyum puanı: '+Math.round(observed.score)+'/100':'Doğrulanmış güncel piyasa puanı yok.'),E('p','','Aday bazlı piyasa puanı; ayarlardaki AI işlem eşiğiyle aynı şey değildir.'));if(finite(observed?.at))a.append(E('small','',new Date(observed.at).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul'})));openPop(ai,'AI piyasa puanı',a);};rad.onclick=()=>{const a=E('div','pc-premium-pop-content');a.append(E('p','',rad.dataset.tip),E('p','','Çalışma durumunu değiştirmek için Ayarlar içindeki Botu Başlat / Durdur düğmelerini kullan.'));openPop(rad,'Radar durumu',a);};
  registry.set(card,refresh);refresh();return refresh;
 }
@@ -108,5 +112,6 @@ if(root.document){document.addEventListener('pointerdown',e=>{if(popOwner&&!pop?
  }
  closePop();
 },true);}
-return {metrics,mount,refreshAll,money};
+function readWheelSnapshots(){return [...wheelSnapshots].filter(([card])=>card.isConnected).map(([,snapshot])=>snapshot);}
+return {metrics,mount,refreshAll,money,readWheelSnapshots};
 });
