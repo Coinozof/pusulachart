@@ -1,10 +1,10 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 require('../../mobile-ring-menu.js');
-test('all eight sectors, finite nonoverlapping wedges with active extension',()=>{
+test('all seven visible sectors, finite nonoverlapping wedges with active extension',()=>{
  const {sectors,wedge}=globalThis.PusulaMobileRing;
- assert.equal(sectors.length,8); assert.equal(new Set(sectors.map(x=>x[0])).size,8);
- for(let i=0;i<8;i++){
-  const a=i*45-90;const normal=wedge(a-21,a+21),expanded=wedge(a-21,a+21,132);
+ assert.equal(sectors.length,7); assert.equal(new Set(sectors.map(x=>x[0])).size,7);assert.ok(!sectors.some(x=>x[0]==='time'));
+ for(let i=0;i<7;i++){
+  const a=i*360/7-90;const normal=wedge(a-21,a+21),expanded=wedge(a-21,a+21,132);
   assert.ok(!/NaN|Infinity|undefined/.test(normal+expanded));assert.notEqual(normal,expanded);
  }
 });

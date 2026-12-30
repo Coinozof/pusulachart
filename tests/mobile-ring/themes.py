@@ -5,7 +5,7 @@ base=os.environ.get('PUSULA_TEST_URL','http://127.0.0.1:8789/')
 url=base+('&' if '?' in base else '?')+'mobile-ring=1'
 engine=os.environ.get('PUSULA_BROWSER_ENGINE','chromium')
 with sync_playwright() as p:
-    browser=getattr(p,engine).launch()
+    browser=getattr(p,engine).launch(executable_path=os.getenv('CHROMIUM') or None)
     page=browser.new_page(viewport={'width':390,'height':844},has_touch=True,is_mobile=True,reduced_motion='reduce',service_workers='block')
     page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(base) or r.request.url.startswith('data:') else r.abort())
     page.goto(url,wait_until='domcontentloaded')
