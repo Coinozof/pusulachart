@@ -53,7 +53,7 @@ with sync_playwright() as p:
         page.wait_for_function("document.querySelector('#pcMobRingLaunch')?.parentElement?.id==='pcMobChartBar'")
         assert launch.evaluate("el=>el.parentElement.id")=='pcMobChartBar'
         launchbox=launch.bounding_box();symbolbox=page.locator('#pcMobSymBtn').bounding_box()
-        assert launchbox['x']<16 and launchbox['height']==44,(width,launchbox,symbolbox)
+        assert launchbox['x']<16 and launchbox['width']==66 and launchbox['height']==44,(width,launchbox,symbolbox)
         for sel in ('#pcMobTopRight','#pcMobLeftStack','#pcScaleModeBtns','#scaleCorner'):
             expect(page.locator(sel)).not_to_be_visible()
         tf=page.locator('#pcMobTfBtn');expect(tf).to_be_visible();tfbox=tf.bounding_box();pillbox=page.locator('.mob-sym-pill').bounding_box()
@@ -62,6 +62,30 @@ with sync_playwright() as p:
         assert launch.locator('.pc-compass-needle').count()==1
         assert page.locator('#pcMobChartBar').bounding_box()['height']<=48
         tf.tap();expect(page.locator('#pcMobFavTfStack')).to_have_class(__import__('re').compile('open'));tf.tap();expect(page.locator('#pcMobFavTfStack')).not_to_have_class(__import__('re').compile('open'))
+        fav_keys=lambda:page.evaluate('window.__pcMobBridge.getFavTfs().map(t=>t.k)')
+        favs=fav_keys()
+        other=page.evaluate('window.__pcMobBridge.getTfs().find(t=>!t.fav&&!t.active)')
+        tf.tap()
+        stack=page.locator('#pcMobFavTfStack')
+        all_times=stack.get_by_role('button',name='Tüm zaman dilimleri',exact=True)
+        expect(all_times).to_be_visible();expect(stack.locator('[data-mfavtf]')).to_have_count(len(favs))
+        page.wait_for_timeout(260)
+        quick=stack.locator('.ring-quick-times')
+        assert quick.evaluate('''el=>{const r=el.getBoundingClientRect(),a=el.previousElementSibling.getBoundingClientRect();
+          const visible=[...el.children].filter(b=>{const z=b.getBoundingClientRect();return z.top>=r.top-1&&z.bottom<=r.bottom+1;});
+          return visible.length===Math.min(4,el.childElementCount)&&visible.every(b=>b.getBoundingClientRect().bottom<=a.top+1)}'''),width
+        assert all_times.bounding_box()['y']+all_times.bounding_box()['height']<=tfbox['y']+1
+        all_times.tap();sheet=page.locator('#pcMobSheet');expect(sheet).to_have_class(__import__('re').compile('open'))
+        expect(sheet.locator('[data-mtf-pick]')).to_have_count(page.evaluate('window.__pcMobBridge.getTfs().length'))
+        sheet.locator('[data-mtf-pick="'+other['k']+'"]').tap()
+        expect(sheet).not_to_have_class(__import__('re').compile('open'))
+        page.wait_for_function('key=>window.__pcMobBridge.getTfs().some(t=>t.k===key&&t.active)',arg=other['k'])
+        assert fav_keys()==favs
+        tf.tap();expect(all_times).to_have_count(1)
+        stack.locator('[data-mfavtf]').first.tap()
+        page.wait_for_function('key=>window.__pcMobBridge.getTfs().some(t=>t.k===key&&t.active)',arg=favs[0])
+        assert fav_keys()==favs
+        tf.tap();expect(stack).to_have_class(__import__("re").compile("open"));tf.tap();expect(stack).not_to_have_class(__import__("re").compile("open"))
         expect(page.locator('#pcMobSymBtn')).to_be_visible()
         launch.tap();expect(dialog).to_be_visible();expect(launch).not_to_be_visible();page.wait_for_timeout(400)
         assert 245<=dialog.locator('.ring-wheel').bounding_box()['width']<=247
