@@ -890,7 +890,9 @@ def premium_radar_device_metrics(browser, devices):
     }""",rejected_tz)
     # The phone must receive the real row even though the full save was rejected.
     phone.bring_to_front()
-    phone.wait_for_function("accountWorkspace.readTestJournal()?.some(r=>r.id==='premium_recovery')",timeout=35000)
+    # Restoring the full workspace can reload the phone between polls.
+    # Wait for the app binding in the new document, then require the same row.
+    phone.wait_for_function("typeof accountWorkspace !== 'undefined' && accountWorkspace.readTestJournal()?.some(r=>r.id==='premium_recovery')",timeout=35000)
     expect(phone.locator('[data-radar-bot="AVWAP-3X"] .pc-premium-long .pc-premium-val')).to_have_text("1")
     assert attempts['full']>0 and attempts['journal']>0,attempts
     assert desktop.evaluate("workspaceTest.state.set.tz")==rejected_tz
