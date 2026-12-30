@@ -53034,13 +53034,21 @@ document.addEventListener('DOMContentLoaded', () => {
   byId('pcMobMiniBar').onclick = closeHome;
 
   const favTfStack = byId('pcMobFavTfStack');
-  function closeFavTfStack() { favTfStack?.classList.remove('open'); }
+  function closeFavTfStack() {
+    favTfStack?.classList.remove('open');
+    if (activeMobPanel === 'favtf') activeMobPanel = null;
+  }
   function openFavTfStack() {
     const b = api(); if (!b || !favTfStack) return;
     const favs = b.getFavTfs ? b.getFavTfs() : b.getTfs().slice(0, 8);
-    favTfStack.innerHTML = favs.map(tf =>
+    const shortcuts = favs.map(tf =>
       `<button type="button" data-mfavtf="${tf.k}" class="${tf.active?'on':''}">${tf.short}</button>`
     ).join('');
+    // The stack grows upwards: keep the picker closest to the bottom bar.
+    // The scrolling group retains every saved favorite, with four in view.
+    favTfStack.innerHTML = document.documentElement.hasAttribute('data-mobile-ring')
+      ? `<button type="button" data-ring-all-times aria-label="Tüm zaman dilimleri" aria-controls="pcMobSheet">Tümü</button><div class="ring-quick-times">${shortcuts}</div>`
+      : shortcuts;
     const r = byId('pcMobTfBtn').getBoundingClientRect();
     favTfStack.style.left = Math.round(r.left + r.width / 2) + 'px';
     favTfStack.style.bottom = (window.innerHeight - r.top + 8) + 'px';
@@ -53150,6 +53158,12 @@ document.addEventListener('DOMContentLoaded', () => {
   tfBtnEl.addEventListener('pointerleave', cancelTfHold);
   tfBtnEl.addEventListener('contextmenu', e => e.preventDefault());
   favTfStack?.addEventListener('click', e => {
+    if (e.target.closest('[data-ring-all-times]')) {
+      closeAllMobPanels();
+      activeMobPanel = 'tfset';
+      renderTfSettingsSheet();
+      return;
+    }
     const btn = e.target.closest('[data-mfavtf]');
     if (!btn) return;
     api()?.setTf(btn.dataset.mfavtf);
