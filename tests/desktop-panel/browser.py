@@ -52,9 +52,15 @@ def check_watch_header(page):
         assert page.locator("#wlMarkets").evaluate("e => e.scrollWidth <= e.clientWidth"), width
         assert page.locator("#wlMarkets button").evaluate_all("""items=>items.every(b=>
             Math.abs(b.offsetWidth-items[0].offsetWidth)<=1 && Math.abs(b.offsetWidth-b.offsetHeight)<=1)""")
-        edge = panel.bounding_box()
-        rect = settings.bounding_box()
-        assert 0 <= edge["x"] + edge["width"] - rect["x"] - rect["width"] <= 6
+        heading = page.locator("#wlBody .wl-symbol-header").first
+        expect(heading.locator("#wlColsBtn")).to_have_count(1)
+        label = heading.locator(".wl-symbol-title")
+        rect, name = settings.bounding_box(), label.bounding_box()
+        assert 4 <= name["x"] - rect["x"] - rect["width"] <= 6
+        expect(label).to_have_css("font-size", "11px")
+        plus = heading.locator(".wl-header-add")
+        if plus.count():
+            assert 7 <= plus.bounding_box()["x"] - name["x"] - name["width"] <= 9
     columns = page.locator("#wlBody tr:first-child th")
     column_labels = ["PARİTE", "Son", "Değişim%"]
     expect(columns).to_have_text(column_labels, use_inner_text=True)
@@ -332,7 +338,7 @@ def check_personal_favorites(page):
     page.locator("[data-market-add]").click()
     expect(menu.locator("#wlRefTarget")).to_have_value("")
     page.keyboard.press("Escape")
-    page.locator("#wlBody th.sym-th").click(position={"x": 12, "y": 8})
+    page.locator("#wlBody .wl-symbol-title").click()
     quick_add("THYAO.IS")
     expect(rows).to_have_count(len(original)+1)
     expect(rows.last).to_have_attribute("data-wsym", "THYAO.IS")
@@ -354,6 +360,242 @@ def check_personal_favorites(page):
     rows.first.click(button="right")
     action("pair-remove-extra")
     assert rows.evaluate_all("rows => rows.map(row => row.dataset.wsym)") == original
+
+
+def check_watch_settings_header(page):
+    page.route("**/*", lambda r: r.continue_() if r.request.url.startswith(URL) else r.abort())
+    page.route_web_socket("**/*", lambda ws: None)
+    page.add_init_script("""localStorage.setItem('pusula_terminal_v5',
+        JSON.stringify({symKey:'BTCUSDT.P',theme:'glass-neutral-clear'}))""")
+    page.goto(URL)
+    page.locator("#sideToggle").click()
+    panel = page.locator("#rightPanel")
+    label = page.locator("#wlBody .wl-symbol-title").first
+    add = page.locator("#wlBody .wl-header-add").first
+    settings = page.locator("#wlColsBtn")
+    menu = page.locator("#wlDD")
+    page.evaluate("window.__settingsNode = document.querySelector('#wlColsBtn')")
+
+    def placement():
+        expect(page.locator("#wlColsBtn")).to_have_count(1)
+        expect(page.locator("#wlBody .wl-symbol-header #wlColsBtn")).to_have_count(1)
+        assert page.evaluate("window.__settingsNode === document.querySelector('#wlColsBtn')")
+        expect(label).to_have_css("font-size", "11px")
+        expect(label).to_be_visible()
+        expect(settings).to_be_visible()
+        gap, plus_gap, overflow = page.evaluate("""() => {
+            const r = document.querySelector('#wlBody .wl-symbol-title').getBoundingClientRect();
+            const q = document.querySelector('#wlColsBtn').getBoundingClientRect();
+            const plus = document.querySelector('#wlBody .wl-header-add')?.getBoundingClientRect();
+            const scroll = document.querySelector('#card-watch .side-scroll');
+            return [r.left-q.right, plus?plus.left-r.right:null, scroll.scrollWidth-scroll.clientWidth]
+        }""")
+        assert 4 <= gap <= 6
+        if plus_gap is not None:
+            assert 7 <= plus_gap <= 9
+        assert overflow <= 1
+
+    for width in (240, 265, 280, 340):
+        panel.evaluate("e => e.style.width = '%dpx'" % width)
+        placement()
+    settings.focus()
+    settings.press("Enter")
+    expect(menu).to_have_attribute("data-watch-card", "columns")
+    expect(settings).to_have_attribute("aria-expanded", "true")
+    expect(settings).to_be_focused()
+    a = label.inner_text()
+    volume = menu.locator('[data-ref-col="volume"]')
+    checked = volume.is_checked()
+    volume.set_checked(not checked)
+    expect(menu).to_be_visible()
+    expect(settings).to_have_attribute("aria-expanded", "true")
+    assert page.evaluate("window.__settingsNode === document.querySelector('#wlColsBtn')")
+    volume.set_checked(checked)
+    page.keyboard.press("Escape")
+    expect(menu).to_be_hidden()
+    expect(settings).to_be_focused()
+    assert label.inner_text() == a
+    label.click()
+    expect(label).to_have_text("PARİTE ▲", use_inner_text=True)
+    placement()
+    add.focus()
+    add.press("Enter")
+    expect(menu).to_have_attribute("data-watch-card", "add")
+    expect(menu.locator("#wlRefSearch")).to_be_focused()
+    # Escape in the symbol picker dismisses suggestions; the menu's Escape
+    # handler applies from other controls.
+    menu.locator('[data-watch-action="close"]').focus()
+    page.keyboard.press("Escape")
+    expect(menu).to_be_hidden()
+    expect(add).to_be_focused()
+    expect(label).to_have_text("PARİTE ▲", use_inner_text=True)
+    label.click()
+    expect(label).to_have_text("PARİTE ▼", use_inner_text=True)
+    placement()
+    page.locator("#wlFavorites").click()
+    menu.locator('[data-watch-action="create"]').click()
+    menu.locator("#wlRefName").fill("Boş başlık testi")
+    menu.locator("#wlRefEdit button[type=submit]").click()
+    page.keyboard.press("Escape")
+    expect(page.locator("#wlBody .wl-empty")).to_contain_text("Bu liste şu an boş")
+    placement()
+    settings.click()
+    expect(menu).to_have_attribute("data-watch-card", "columns")
+    page.keyboard.press("Escape")
+    catalog = [dict(symbol=f"PCFIX{i:02d}USDT", baseAsset=f"PCFIX{i:02d}", quoteAsset="USDT", status="TRADING", isSpotTradingAllowed=True) for i in range(60)]
+    page.route("**/exchangeInfo*", lambda r:r.fulfill(json={"symbols":catalog},headers={"Access-Control-Allow-Origin":"*"}))
+    page.route("**/get-products*", lambda r:r.fulfill(json={"data":[dict(s=m["symbol"],b=m["baseAsset"],q="USDT",an=m["baseAsset"],st="TRADING",tags=["solana"]) for m in catalog]},headers={"Access-Control-Allow-Origin":"*"}))
+    page.locator('[data-watch-market="kripto"]').click()
+    menu.locator('[data-watch-action="spot"]').click()
+    expect(page.locator("#wlCategories")).to_be_visible()
+    expect(page.locator("#wlBody .pair-row")).to_have_count(50)
+    placement()
+    # Use the real catalog/renderer with mocked public market rows, not isolated
+    # DOM fixtures: the sticky heading and moved button travel together.
+    scroll=page.locator("#card-watch .side-scroll")
+    page.wait_for_function("""() => {
+        const e=document.querySelector('#card-watch .side-scroll');
+        return e.scrollHeight > e.clientHeight + 100
+    }""")
+    y0=settings.bounding_box()["y"]
+    scroll.hover()
+    page.mouse.wheel(0, 240)
+    page.wait_for_function("document.querySelector('#card-watch .side-scroll').scrollTop > 100")
+    assert abs(settings.bounding_box()["y"] - y0) <= 3
+    assert abs(label.bounding_box()["y"] - y0) <= 10
+    placement()
+    settings.click()
+    expect(menu).to_have_attribute("data-watch-card", "columns")
+    page.keyboard.press("Escape")
+    page.locator("#sideToggle").click()
+    page.set_viewport_size({"width":390,"height":844})
+    expect(page.locator("#card-watch #hdr-watch #wlColsBtn")).to_have_count(1)
+    expect(page.locator("#wlBody #wlColsBtn")).to_have_count(0)
+    page.locator("#pcMobSymBtn").click()
+    expect(page.locator("#pcMobHome")).to_be_visible()
+    expect(page.locator("#pcMobHome .watch-left #wlColsBtn")).to_have_count(1)
+    expect(page.locator("#pcMobHome #wlMarkets")).to_be_visible()
+    expect(page.locator("#wlBody #wlColsBtn")).to_have_count(0)
+    assert page.evaluate("window.__settingsNode === document.querySelector('#wlColsBtn')")
+    page.set_viewport_size({"width":1366,"height":820})
+    if not settings.is_visible():
+        page.locator("#sideToggle").click()
+    placement()
+    settings.click()
+    expect(menu).to_have_attribute("data-watch-card", "columns")
+
+
+
+def check_mobile_watch_settings(page):
+    page.route("**/*", lambda r: r.continue_() if r.request.url.startswith(URL) else r.abort())
+    page.route_web_socket("**/*", lambda ws: None)
+    page.goto(URL)
+    page.locator("#pcMobSymBtn").tap()
+    home = page.locator("#pcMobHome")
+    expect(home).to_be_visible()
+    bar = home.locator(".watch-left")
+    gear, picker, plus = bar.locator("#wlColsBtn"), bar.locator("#wlBtnLists"), bar.locator("#wlAddBtn")
+    menu = page.locator("#wlDD")
+    picks = menu.locator('[data-watch-action="pick"]')
+    expect(gear).to_be_visible()
+    assert page.locator("#wlColsBtn").count() == 1
+    assert page.evaluate("""() => {
+        const q=s=>document.querySelector(s).getBoundingClientRect();
+        const [market,picker,plus,gear]=['#pcMobHome #wlMarkets','#wlBtnLists','#wlAddBtn','#wlColsBtn'].map(q);
+        return market.bottom<=picker.top+2 && picker.right<=plus.left && plus.right<=gear.left && gear.right<=innerWidth
+    }""")
+    page.evaluate("window.__mobileSettingNode=document.querySelector('#wlColsBtn')")
+    for selector in ("#wlFavorites", "#wlBtnLists"):
+        page.locator(selector).tap()
+        expect(menu).to_have_attribute("data-watch-card", "mobile-favorite-picker")
+        expect(menu).to_contain_text("Henüz favori listeniz yok")
+        expect(menu.locator('#wlMobileFontValue,[data-watch-action=create],[data-watch-action=import],[data-watch-menu=columns]')).to_have_count(0)
+        menu.locator('[data-watch-action="close"]').tap()
+    gear.tap()
+    expect(menu).to_contain_text("Liste Ayarları")
+    for selector in ("#wlMobileFontValue","#wlMobileRowHeightValue","#wlMobileTrendToggle",
+                     '[data-watch-action="create"]','[data-watch-action="import"]','[data-watch-menu="columns"]'):
+        expect(menu.locator(selector)).to_be_visible()
+    for name in ("İlk 10", "Favori 2"):
+        menu.locator('[data-watch-action="create"]').tap()
+        menu.locator("#wlRefName").fill(name)
+        menu.locator("#wlRefEdit button[type=submit]").tap()
+        expect(page.locator("#sideTitle-watch")).to_have_text(name)
+    for action in ("alarm","rename","section","delete","bulk-delete"):
+        expect(menu.locator(f'[data-watch-action="{action}"]').first).to_be_visible()
+    menu.locator('[data-watch-menu="columns"]').tap()
+    expect(menu.locator('[data-column-row="sym"]')).to_be_visible()
+    menu.locator('[data-watch-action="close"]').tap()
+    star=page.locator("#wlFavorites")
+    # Lower picker binds by ID. The star is now a shortcut instead of a second
+    # copy of the list picker, and remains bound while browsing a market.
+    assigned_ids=[]
+    for name in ("İlk 10","Favori 2"):
+        picker.tap()
+        expect(menu).to_have_attribute("data-watch-card", "mobile-favorite-picker")
+        expect(picks).to_have_text(["İlk 10","Favori 2"])
+        expect(menu.locator('button:not([data-watch-action="pick"],[data-watch-action="close"])')).to_have_count(0)
+        choice=picks.filter(has_text=name)
+        assigned_ids.append(choice.get_attribute("data-watch-id"))
+        choice.tap()
+        expect(page.locator("#sideTitle-watch")).to_have_text(name)
+        expect(star).to_have_attribute("data-bound-favorite",assigned_ids[-1])
+        page.locator('[data-watch-market="forex"]').tap()
+        expect(page.locator("#wlCategories")).to_be_visible()
+        star.tap()
+        expect(menu).to_be_hidden()
+        expect(page.locator("#sideTitle-watch")).to_have_text(name)
+    assert assigned_ids[0]!=assigned_ids[1]
+    gear.tap()
+    menu.locator('[data-watch-action="rename"][data-watch-id="'+assigned_ids[1]+'"]').tap()
+    menu.locator("#wlRefName").fill("Yeni Favori 2")
+    menu.locator("#wlRefEdit button[type=submit]").tap()
+    menu.locator('[data-watch-action="close"]').tap()
+    expect(star).to_have_attribute("data-bound-favorite",assigned_ids[1])
+    expect(star).to_have_attribute("title","Favoriler · Yeni Favori 2")
+    page.reload()
+    page.locator("#pcMobSymBtn").tap()
+    expect(star).to_have_attribute("data-bound-favorite",assigned_ids[1])
+    page.locator('[data-watch-market="forex"]').tap()
+    expect(page.locator("#wlCategories")).to_be_visible()
+    star.tap()
+    expect(menu).to_be_hidden()
+    expect(page.locator("#sideTitle-watch")).to_have_text("Yeni Favori 2")
+    # Deleting the assigned ID is not a silent switch to another list.
+    gear.tap()
+    menu.locator('[data-watch-action="delete"][data-watch-id="'+assigned_ids[1]+'"]').tap()
+    menu.locator('#wlDeletePopup [data-watch-action="confirm"]').tap()
+    menu.locator('[data-watch-action="close"]').tap()
+    expect(star).not_to_have_attribute("data-bound-favorite",assigned_ids[1])
+    star.tap()
+    expect(menu).to_have_attribute("data-watch-card","mobile-favorite-picker")
+    expect(picks).to_have_text(["İlk 10"])
+    picks.first.tap()
+    expect(star).to_have_attribute("data-bound-favorite",assigned_ids[0])
+    expect(page.locator("#sideTitle-watch")).to_have_text("İlk 10")
+    page.evaluate("window.__mobileSettingNode=document.querySelector('#wlColsBtn')")
+    plus.tap()
+    expect(menu).to_have_attribute("data-watch-card", "add")
+    menu.locator('[data-watch-action="quick"][data-watch-symbol="AVAXUSDT"]').tap()
+    expect(home.locator('.mh-row[data-mhsym="AVAXUSDT"]')).to_be_visible()
+    menu.locator('[data-watch-action="close"]').tap()
+    gear.tap()
+    expect(menu.locator('#wlMobileFontValue')).to_be_visible()
+    menu.locator('[data-watch-menu="lists"]').tap()
+    expect(picks.filter(has_text="KRİPTO")).to_be_visible()
+    picks.filter(has_text="KRİPTO").tap()
+    expect(page.locator("#sideTitle-watch")).to_have_text("KRİPTO")
+    expect(star).to_have_attribute("data-bound-favorite",assigned_ids[0])
+    star.tap()
+    expect(menu).to_be_hidden()
+    expect(page.locator("#sideTitle-watch")).to_have_text("İlk 10")
+    page.locator("#pcMobMiniBar").tap()
+    expect(home).not_to_be_visible()
+    expect(page.locator("#hdr-watch #wlColsBtn")).to_have_count(1)
+    assert page.evaluate("window.__mobileSettingNode===document.querySelector('#wlColsBtn')")
+    page.locator("#pcMobSymBtn").tap()
+    expect(gear).to_be_visible()
+    print("PASS mobile watch settings/picker", page.viewport_size["width"], flush=True)
 
 
 def test_panel(page):
@@ -451,6 +693,9 @@ if __name__ == "__main__":
         page.locator("#sideToggle").click()
         check_personal_favorites(page)
         page.close()
+        check_watch_settings_header(browser.new_page(viewport={"width": 1366, "height": 820}))
+        for width in (320,390,430):
+            check_mobile_watch_settings(browser.new_page(**{**pw.devices["iPhone 13"],"viewport":{"width":width,"height":844}}))
         test_panel(browser.new_page(viewport={"width": 1358, "height": 644}))
         test_side_workspaces(browser.new_page(viewport={"width": 1358, "height": 644}))
         browser.close()

@@ -890,7 +890,9 @@ def premium_radar_device_metrics(browser, devices):
     }""",rejected_tz)
     # The phone must receive the real row even though the full save was rejected.
     phone.bring_to_front()
-    phone.wait_for_function("accountWorkspace.readTestJournal()?.some(r=>r.id==='premium_recovery')",timeout=35000)
+    # Restoring the full workspace can reload the phone between polls.
+    # Wait for the app binding in the new document, then require the same row.
+    phone.wait_for_function("typeof accountWorkspace !== 'undefined' && accountWorkspace.readTestJournal()?.some(r=>r.id==='premium_recovery')",timeout=35000)
     expect(phone.locator('[data-radar-bot="AVWAP-3X"] .pc-premium-long .pc-premium-val')).to_have_text("1")
     assert attempts['full']>0 and attempts['journal']>0,attempts
     assert desktop.evaluate("workspaceTest.state.set.tz")==rejected_tz
@@ -1698,12 +1700,21 @@ def instrument_news_and_drawings(page):
         const r=cv.getBoundingClientRect();
         return [r.left+L.pw*.48,r.top+L.mainH*.45];
       },
+      plot:()=>{
+        const r=cv.getBoundingClientRect();
+        return [r.left+(L.ox||0),r.top,L.pw,L.mainH,view.bw];
+      },
+      rectGrips:()=>{
+        const o=drawingsOf().find(d=>d.type==='rect'),r=cv.getBoundingClientRect();
+        return drawingHandles(o,getDrawEnv()).map(([x,y])=>[r.left+(L.ox||0)+x,r.top+y]);
+      },
       cornerFixture:()=>{
         const a=snapPoint({x:L.pw*.22,y:L.mainH*.28}),b=snapPoint({x:L.pw*.52,y:L.mainH*.58});
         finishDraft({id:'fixture-four-corners',type:'rect',pts:[a,b],style:makeDrawStyle('rect'),locked:false,hidden:false});
         return drawingHandles(drawingsOf().find(d=>d.id==='fixture-four-corners'),getDrawEnv());
       },
       cornerWidthBars:()=>{const o=drawingsOf().find(d=>d.id==='fixture-four-corners');return Math.abs(tToI(o.pts[1].t)-tToI(o.pts[0].t));},
+      cornerExpectedBars:()=>chartIndexAtX(L.pw*.52)-chartIndexAtX(L.pw*.22),
       cornerViewport:()=>{
         const r=cv.getBoundingClientRect(),o=drawingsOf().find(d=>d.id==='fixture-four-corners');
         return drawingHandles(o,getDrawEnv()).map(h=>[r.left+(L.ox||0)+h[0],r.top+h[1]]);
@@ -1774,6 +1785,150 @@ def news_popup_holds_on_hover(browser, devices):
     print("PASS news hover pauses the timer and progress beyond expiration, queues alerts, resumes, and allows manual/touch dismissal")
 
 
+def rectangle_style(page):
+    """The active profile should immediately remember only confirmed style."""
+    def profile():
+        return page.evaluate("""() => {
+          const store=JSON.parse(localStorage.getItem('pusulachart_guest_layouts_v1'));
+          return store.layouts.find(l=>l.id===store.activeLayoutId).snapshot.state.savedDrawDef.rect;
+        }""")
+    page.locator('[data-fdsel="width"]').select_option("4")
+    page.locator('[data-fdsel="dash"]').select_option("dashed")
+    assert profile()["width"]==4 and profile()["dash"]=="dashed"
+    assert "pts" not in profile() and "text" not in profile()
+    page.click('[data-fd="settings"]')
+    page.locator('#drawSetBody [data-ds="width"]').select_option("8")
+    page.click('#drawSetOk')
+    committed=profile()
+    assert committed["width"]==8
+    page.click('[data-fd="settings"]')
+    page.click('#drawSetResetDef')
+    page.click('#drawSetCancel')
+    assert profile()==committed
+    page.click('[data-fd="more"]')
+    page.click('[data-fm="tpl"]')
+    page.once("dialog",lambda d:d.accept("Dikdörtgen 8"))
+    page.click('[data-tpl-act="save"]')
+    page.locator('[data-fdsel="width"]').select_option("3")
+    assert profile()["width"]==3
+    page.click('[data-fd="settings"]')
+    page.click('#drawSetTplBtn')
+    page.click('[data-tpl-apply="0"]')
+    page.click('#drawSetCancel')
+    assert profile()["width"]==3
+    page.click('[data-fd="more"]')
+    page.click('[data-fm="tpl"]')
+    page.click('[data-tpl-apply="0"]')
+    assert profile()==committed
+    print("PASS profile quick edits, confirmation, cancelled reset/template, applied template",flush=True)
+
+
+def desktop_rectangle(page):
+    """Start at the real left toolbar; only read geometry through the test bridge."""
+    page.evaluate("openChartSetModal('themes')")
+    page.get_by_role("button", name="Tam Şeffaf", exact=True).click()
+    page.locator("#chartSetDone").click()
+    expect(page.locator("html")).to_have_attribute("data-pc-neutral", "clear")
+    x, y, width, height, bw = page.evaluate("chartUiTest.plot()")
+    left, right, top, bottom = round(x+width*.52), round(x+width*.73), round(y+height*.26), round(y+height*.55)
+    hint = page.locator("#drawHint")
+    mouse = page.mouse
+
+    def choose():
+        page.click('#drawTools [data-fly="shapes"]')
+        page.click('#drawFlyout [data-ftool="rect"]')
+        expect(hint).to_contain_text("1/2: Sol üst")
+
+    def rows():
+        return page.evaluate("chartUiTest.drawingsOf()")
+
+    def grips():
+        return page.evaluate("chartUiTest.rectGrips()")
+
+    def drag_rect(point, dx, dy):
+        x0,y0 = point
+        mouse.move(x0,y0)
+        mouse.down()
+        mouse.move(x0+dx,y0+dy,steps=5)
+        mouse.up()
+
+    choose()
+    drag_rect((left,top), 8, 50)
+    expect(hint).to_contain_text("2/2: Karşı")
+    mouse.move(right,bottom)
+    assert not rows()  # A drag or a preview must not finish the drawing.
+    page.keyboard.press("Escape")
+    expect(hint).to_be_hidden()
+    assert not rows()
+    choose()
+    mouse.click(right,bottom)
+    mouse.click(left,top)
+    expect(hint).to_be_hidden()
+    reverse = rows()
+    assert len(reverse)==1 and reverse[0]["pts"][0]["t"]>reverse[0]["pts"][1]["t"]
+    page.keyboard.press("Control+z")
+    assert not rows()
+    choose()
+    mouse.click(left,top)
+    mouse.move(right,bottom)
+    assert not rows()
+    mouse.click(right,bottom)
+    expect(hint).to_be_hidden()
+    saved = rows()
+    assert len(saved)==1 and saved[0]["type"]=="rect" and len(saved[0]["pts"])==2
+    assert saved[0]["pts"]==reverse[0]["pts"][::-1]
+    start = grips()
+    assert len(start)==8
+    assert abs(start[0][0]-left)<=bw/2 and abs(start[3][0]-right)<=bw/2
+    assert abs(start[0][1]-top)<1 and abs(start[3][1]-bottom)<1
+    page.keyboard.press("Control+z")
+    assert not rows()
+    page.keyboard.press("Control+Shift+z")
+    assert rows()==saved
+    for i in range(8):
+        dx = -3*bw if i%2==0 else 3*bw
+        dy = -18 if i in (0,1,4,6) else 18
+        drag_rect(start[i],dx,dy)
+        moved = grips()
+        for j in range(4):
+            mx = dx if i>=6 or j%2==i%2 else 0
+            my = dy if i in (4,5) or (j<2)==(i in (0,1,6)) else 0
+            assert abs(moved[j][0]-start[j][0]-mx)<.1 and abs(moved[j][1]-start[j][1]-my)<.1, (i,j,start,moved)
+        for k,(a,b) in enumerate(((0,2),(1,3),(0,1),(2,3)),4):
+            assert all(abs(moved[k][z]-(moved[a][z]+moved[b][z])/2)<.01 for z in (0,1))
+        page.keyboard.press("Control+z")
+        assert rows()==saved
+    # Crossing the opposite edge and returning during the same drag must not
+    # swap the anchored time or accumulate the vertical translation.
+    gx,gy = start[5]
+    mouse.move(gx,gy)
+    mouse.down()
+    mouse.move(start[4][0]-4*bw,gy+21,steps=4)
+    assert abs(grips()[5][0]-start[4][0])<.1 and abs(grips()[4][1]-gy-21)<.1
+    mouse.move(gx+2*bw,gy-12,steps=4)
+    assert abs(grips()[5][0]-gx-2*bw)<.1 and abs(grips()[5][1]-gy+12)<.1
+    page.keyboard.press("Escape")
+    mouse.up()
+    assert rows()==saved
+    drag_rect((start[6][0],start[4][1]),2*bw,17)
+    assert all(abs(x1-x0-2*bw)<.1 and abs(y1-y0-17)<.1 for (x0,y0),(x1,y1) in zip(start,grips()))
+    rectangle_style(page)
+    final = rows()
+    page.reload(wait_until="domcontentloaded")
+    page.wait_for_function("window.chartUiTest?.ready()")
+    assert rows()==final and len(grips())==8
+    choose()
+    mouse.click(left,top+26)
+    mouse.click(right,bottom-24)
+    assert len(rows())==2 and rows()[1]["style"]["width"]==8 and rows()[1]["style"]["dash"]=="dashed"
+    assert rows()[1]["pts"]!=rows()[0]["pts"] and rows()[1]["id"]!=rows()[0]["id"]
+    page.click('[data-fd="del"]')
+    mouse.click(*grips()[3])
+    page.click('[data-fd="del"]')
+    assert not rows()
+    print("PASS desktop two-click rectangle in both directions, eight grips, crossing, Esc, undo/redo, translation and reload")
+
+
 def floating_drawing_toolbar(browser, devices):
     from time import time
     for mode in ("desktop", "iPhone 13"):
@@ -1791,6 +1946,8 @@ def floating_drawing_toolbar(browser, devices):
         instrument_news_and_drawings(page)
         page.goto(URL, wait_until="domcontentloaded")
         page.wait_for_function("window.chartUiTest?.ready()")
+        if mode == "desktop":
+            desktop_rectangle(page)
         point = page.evaluate("chartUiTest.hlinePoint()")
         click = lambda selector: page.locator(selector).click() if mode=="desktop" else page.locator(selector).tap()
         if mode == "desktop":
@@ -1870,8 +2027,8 @@ def floating_drawing_toolbar(browser, devices):
         click('[data-fm="back"]')
         page.wait_for_function("chartUiTest.drawingsOf()[0].id==='fixture-rect'")
         handles=page.evaluate("chartUiTest.cornerFixture()")
-        assert len(handles)==4 and len({tuple(h) for h in handles})==4
-        assert page.evaluate('chartUiTest.cornerWidthBars()')==10
+        assert len(handles)==8 and len({tuple(h) for h in handles})==8
+        assert page.evaluate('chartUiTest.cornerWidthBars()===chartUiTest.cornerExpectedBars()')
         before=page.evaluate("chartUiTest.drawingsOf().find(d=>d.id==='fixture-four-corners').pts")
         x,y=page.evaluate("chartUiTest.cornerViewport()[3]")
         if mode=="desktop":
@@ -1884,7 +2041,8 @@ def floating_drawing_toolbar(browser, devices):
             session.send("Input.dispatchTouchEvent",{"type":"touchEnd","touchPoints":[]})
             session.detach()
         after=page.evaluate("chartUiTest.drawingsOf().find(d=>d.id==='fixture-four-corners').pts")
-        assert len(after)==2 and [p['p'] for p in after]==[p['p'] for p in before]
+        assert len(after)==2
+        assert after[0]==before[0] and after[1]['p']>before[1]['p']
         assert max(p['t'] for p in after)>max(p['t'] for p in before)
         click('[data-fd="del"]')
         page.reload(wait_until="domcontentloaded")
@@ -3479,7 +3637,9 @@ def watchlist_provider_import(browser,devices):
 
 
 def open_watch_lists(page):
-    if page.locator("#wlBtnLists").is_visible():
+    if page.locator("#pcMobHome #wlColsBtn").is_visible():
+        page.click("#wlColsBtn")
+    elif page.locator("#wlBtnLists").is_visible():
         page.click("#wlBtnLists")
     else:
         page.click("#wlColsBtn")
