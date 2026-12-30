@@ -78,6 +78,9 @@ def mobile_seed(page,counter):
     page.locator('#wlCap50Once').tap();report(page);check(page,before)
     page.wait_for_function('id=>__pcMobBridge.activeWatchlist()===id',arg=ID)
     expect(page.locator('.mh-swipe-row[data-mhlist="'+ID+'"]')).to_have_count(50)
+    page.locator('#pcMobHome #wlBtnLists').tap()
+    page.locator('#wlDD [data-watch-action="pick"][data-watch-id="'+ID+'"]').tap()
+    expect(page.locator('#wlFavorites')).to_have_attribute('data-bound-favorite',ID)
     # Ordinary list, not a rule-managed collection: remove via real swipe and add a lower-ranked pair explicitly.
     swipe_remove(page,'BTCUSDT.P');pairs=expected[1:];check(page,before,pairs)
     page.locator('#pcMobHomeSearch').fill('AFTER');row=page.locator('#pcMobSymbolSearchResults .mh-search-result').filter(has=page.get_by_text('AFTERUSDT.P',exact=True));expect(row).to_be_visible(timeout=20000);row.locator('.mh-search-add').tap();expect(row.locator('.mh-search-add')).to_be_disabled()
@@ -123,7 +126,7 @@ with sync_playwright() as p:
         desk.wait_for_function('workspaceTest.state.mobileWatchFontOffset===1 && workspaceTest.state.mobileWatchRowHeight===44 && workspaceTest.state.mobileWatchDayTrend===false',timeout=30000)
         before,pairs=mobile_seed(phone,phone_count);assert before==original
         phone.wait_for_function('!PusulaAccountWorkspace.dirty()',timeout=30000)
-        desk.wait_for_function('([id,pairs])=>JSON.stringify(workspaceTest.state.favLists.find(l=>l.id===id)?.pairs)===JSON.stringify(pairs)',arg=[ID,pairs],timeout=30000)
+        desk.wait_for_function('([id,pairs])=>workspaceTest.state.mobileWatchFavoriteId===id && JSON.stringify(workspaceTest.state.favLists.find(l=>l.id===id)?.pairs)===JSON.stringify(pairs)',arg=[ID,pairs],timeout=30000)
         check(desk,original,pairs);assert desk_count==[] and phone_count==[1,2]
         desk.reload();desk.wait_for_function('window.PusulaAccountWorkspace?.signedWorkspace()');check(desk,original,pairs);assert desk_count==[]
         bot_selectors(desk);phone.context.close();desk.context.close();print('PASS signed mobile one-off creation and manual changes sync to desktop without any desktop rank fetch',ENGINE,flush=True)

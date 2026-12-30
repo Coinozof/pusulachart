@@ -12916,7 +12916,7 @@ const DEF_STATE = {
   wlSort: {}, marketCapUsdMFirst50Seed:null,
   draw: {}, drawWorkspace: '', drawWorkspaces: {}, mainWorkspace: null, alarms: [], alarmHistory: [], alarmHistoryClearedAt: 0, alarmDefaults: {}, alarmTemplates: [], sigLogs: [], journal: [], journalSize: 1000, avwap3xgRisk: null, avwap3xgMobileRisk: null, avwap3xgRun: null, journalIndicator: '', pine: [], lib: { fav: [], user: [], act: [], edits: {}, deleted: [], group: 'gostergeler' },
   profile: { name:'PusulaChart Trader', email:'' }, compareSymbols: [],
-  marketScanner: {}, mobilePanelSizes: {}, mobileWatchFontOffset:0, mobileWatchRowHeight:42, mobileWatchDayTrend:true,
+  marketScanner: {}, mobilePanelSizes: {}, mobileWatchFontOffset:0, mobileWatchRowHeight:42, mobileWatchDayTrend:true, mobileWatchFavoriteId:null,
   calPrefs: { countries:['USD','EUR','CNY','TRY','JPY'], inds:['rates','inflation','jobs','gdp','pmi','trade','sentiment'], alerts:{} },
   newsTr: true, newsPop: true, newsSourcesOff: [], flowVenues: ['binance','bybit','kraken','coinbase','bitfinex','bitstamp','gemini','poloniex']
 };
@@ -28382,6 +28382,9 @@ const presetWatchIds=new Set(DEF_STATE.favLists.map(list=>list.id));
 function personalWatchLists(){
   return state.favLists.filter(list=>!presetWatchIds.has(list.id));
 }
+function boundMobileWatchFavorite(){
+  return personalWatchLists().find(list=>list.id===state.mobileWatchFavoriteId)||null;
+}
 function watchActiveList() {
   return state.favLists.find(list=>list.id===state.watchActiveId) || (state.watchActiveId==='all' ? null : state.favLists[0]) || null;
 }
@@ -28399,11 +28402,17 @@ const watchMarkets=[
 function newWatchListId() {
   return 'fl_'+(crypto.randomUUID?.() || Date.now().toString(36)+Math.random().toString(36).slice(2));
 }
-function selectWatchList(list) {
+function selectWatchList(list,assignMobileFavorite=false) {
   stopMarketView();
   state.watchActiveId=list.id;
   state.wlHiddenLists=state.wlHiddenLists.filter(id=>id!==list.id);
-  saveState(); wlCloseDD(); renderWatchlist(); refreshWlMetrics();
+  const previousFavorite=state.mobileWatchFavoriteId;
+  if(assignMobileFavorite&&canEditWatchFavorites()&&!presetWatchIds.has(list.id))state.mobileWatchFavoriteId=list.id;
+  if(!saveState()&&state.mobileWatchFavoriteId!==previousFavorite){
+    state.mobileWatchFavoriteId=previousFavorite;
+    toast('Favori kısayolu kaydedilemedi.');
+  }
+  wlCloseDD(); renderWatchlist(); refreshWlMetrics();
   if (!compactSplitToolbar.matches) $('#card-watch .side-scroll').scrollTop=0;
 }
 // Browsing a market never replaces the user's stored lists.
@@ -28445,7 +28454,11 @@ try{
 }catch{}
 watchFavorites.onclick=e=>{
   e.stopPropagation();
-  wlOpenDD(mobileWatchMounted()?'mobile-favorite-picker':'favorites',watchFavorites);
+  if(mobileWatchMounted()){
+    const favorite=boundMobileWatchFavorite();
+    if(favorite){selectWatchList(favorite);return;}
+    wlOpenDD('mobile-favorite-picker',watchFavorites);
+  }else wlOpenDD('favorites',watchFavorites);
 };
 // Keep the label outside the scrolling panel so edge icons are never clipped.
 const marketHint=document.createElement('div');
@@ -28500,7 +28513,17 @@ function updateWatchMarkets(active){
   if(compactSplitToolbar.matches)settings.title=settings.getAttribute('aria-label');
   else settings.removeAttribute('title');
   settings.dataset.activeList=active?.name||'';
-  watchFavorites.setAttribute('aria-pressed',String(!marketView && !!active && !presetWatchIds.has(active.id)));
+  const mobile=mobileWatchMounted(),assigned=mobile?boundMobileWatchFavorite():null;
+  watchFavorites.setAttribute('aria-pressed',String(!marketView && !!active && (mobile&&assigned?active.id===assigned.id:!presetWatchIds.has(active.id))));
+  if(assigned){
+    watchFavorites.title='Favoriler · '+assigned.name;
+    watchFavorites.setAttribute('aria-description',assigned.name+' listesine dön');
+    watchFavorites.dataset.boundFavorite=assigned.id;
+  }else{
+    watchFavorites.removeAttribute('title');
+    watchFavorites.removeAttribute('aria-description');
+    delete watchFavorites.dataset.boundFavorite;
+  }
   watchMarketButtons.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.watchMarket===marketView?.market)));
 }
 function stopMarketView(){
@@ -28746,7 +28769,7 @@ function watchMobileFavoritePicker(){
     '<div class="wl-ref-row '+(list===active?'on':'')+'">'+
     watchRefButton('pick','Listeyi seç',esc(list.name),'data-watch-id="'+esc(list.id)+'" style="flex:1;min-width:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" aria-pressed="'+String(list===active)+'"')+
     '<small>'+list.pairs.length+'</small></div>').join('');
-  return watchRefHead('Favori Listeleri')+(rows||'<p class="wl-note">Henüz favori listeniz yok.</p>');
+  return watchRefHead('Favori Listeleri')+(rows||'<p class="wl-note">Henüz favori listeniz yok. Ayarlar düğmesinden yeni liste oluşturun.</p>');
 }
 function watchListMenu() {
   if(watchListEdit?.type==='import')return watchImportMenu();
@@ -29375,13 +29398,14 @@ function removeWatchLists(ids){
   if(accountWorkspace.viewer()){toast('Bu cihazda izleme listesi değiştirilemiyor.');return;}
   const removed=state.favLists.filter(entry=>ids.has(entry.id));
   if(!removed.length){toast('Silmek için en az bir liste seç.');return;}
-  const before={favLists:state.favLists,wlHiddenLists:state.wlHiddenLists,wlSort:state.wlSort,watchSections:state.watchSections,watchActiveId:state.watchActiveId};
+  const before={favLists:state.favLists,wlHiddenLists:state.wlHiddenLists,wlSort:state.wlSort,watchSections:state.watchSections,watchActiveId:state.watchActiveId,mobileWatchFavoriteId:state.mobileWatchFavoriteId};
   const remove=new Set(removed.map(entry=>entry.id));
   state.favLists=before.favLists.filter(entry=>!remove.has(entry.id));
   state.wlHiddenLists=before.wlHiddenLists.filter(key=>!remove.has(key));
   state.wlSort={...before.wlSort};state.watchSections={...before.watchSections};
   for(const id of remove){delete state.wlSort[id];delete state.watchSections[id];}
   if(remove.has(state.watchActiveId))state.watchActiveId=state.favLists[0]?.id||null;
+  if(remove.has(state.mobileWatchFavoriteId))state.mobileWatchFavoriteId=null;
   if(!saveState()){Object.assign(state,before);toast('Listeler silinemedi; mevcut listeler korundu.');return;}
   closeWatchDeletePopup();
   const scroll=wlDD.scrollTop;watchListEdit=null;
@@ -29507,7 +29531,7 @@ function dispatchWatchRefAction(event) {
   }
   if(action==='import-preview'){previewWatchImport(false);return;}
   if(action==='import-link'){void readWatchImportLink();return;}
-  if (action==='pick' && list) { selectWatchList(list); return; }
+  if (action==='pick' && list) { selectWatchList(list,wlDDKind==='mobile-favorite-picker'&&mobileWatchMounted()); return; }
   if (action==='start-list') { wlOpenDD(mobileWatchMounted()?'mobile-settings':'lists',mobileWatchMounted()?watchSettingsButton:$('#wlBtnLists')); watchListEdit={type:'create'}; watchRefreshMenu(true); return; }
   if(action==='bulk-delete'){
     if(accountWorkspace.viewer()){toast('Bu cihazda izleme listesi değiştirilemiyor.');return;}
@@ -49894,7 +49918,7 @@ accountWorkspace.canApplyAutomatically(()=>!document.querySelector('dialog[open]
 const remoteChartFields=new Set(['favLists','marketCapUsdMFirst50Seed','favTfs','customTfs','hiddenTfs','wlHiddenLists','wlCols','wlColumnOrder','watchActiveId',
   'watchMarketExtras','watchMarketOrder','watchSections','watchMetricPeriods','watchLayoutVersion','wlSort','binanceSymbols','binanceContracts',
   'draw','drawWorkspaces','savedDrawDef','drawTemplates','_noFillDefV1','journal','journalSize','avwap3xgRisk','avwap3xgMobileRisk','avwap3xgRun','journalIndicator','alarms','alarmHistory','alarmHistoryClearedAt',
-  'alarmDefaults','alarmTemplates','sigLogs','czfMtfNotify','calPrefs','newsTr','newsPop','newsSourcesOff','wlEngOff','lib','pine','mobilePanelSizes','mobileWatchFontOffset','mobileWatchRowHeight','mobileWatchDayTrend']);
+  'alarmDefaults','alarmTemplates','sigLogs','czfMtfNotify','calPrefs','newsTr','newsPop','newsSourcesOff','wlEngOff','lib','pine','mobilePanelSizes','mobileWatchFontOffset','mobileWatchRowHeight','mobileWatchDayTrend','mobileWatchFavoriteId']);
 // Opening an unconfigured Radar materializes an empty filter and presets array.
 // That is not a scanner-rule edit and need not reload the other device.
 function emptyRadarPreferences(prefs){
