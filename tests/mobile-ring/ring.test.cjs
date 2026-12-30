@@ -18,7 +18,16 @@ test('mobile release defaults to ring and reuses original controls',()=>{
  assert.ok(s.includes("child('drawing','Çizim araçları',drawingGroups)"));assert.ok(s.includes('b.setTool(it.id)'));assert.ok(!/placeOrder|mtdPlaceBtn|submitOrder/.test(fs.readFileSync('mobile-ring-menu.js','utf8')));
 });
 
-test('round catalogue paging and rotary angle wrap',()=>{const {delta,catalogPage,sectorIndex,wedge}=globalThis.PusulaMobileRing;assert.equal(delta(-179,179),2);assert.equal(delta(179,-179),-2);assert.equal(delta(179,905),-6);const entries=Array.from({length:21},(_,i)=>({id:'tf-'+i}));const a=catalogPage(entries,0),b=catalogPage(entries,1);assert.equal(a.items.length,20);assert.equal(b.items.length,3);assert.equal(b.items[1].id,'tf-20');assert.equal(catalogPage(entries.slice(0,17),0).items.length,17);assert.equal(catalogPage(entries,2).index,0);assert.equal(sectorIndex(-90,0,8),0);assert.equal(sectorIndex(0,90,8),0);assert.match(wedge(-268,88),/ A121,121 0 1 1 /);});
-test('rounded sectors and floating left launcher',()=>{const c=fs.readFileSync('mobile-ring-menu.css','utf8');assert.match(c,/position:absolute!important;left:6px!important;bottom:calc\(100%/);assert.match(globalThis.PusulaMobileRing.wedge(-110,-70),/ Q/)});
+test('round catalogue paging and rotary angle wrap',()=>{const {delta,catalogPage,sectorIndex,wedge}=globalThis.PusulaMobileRing;assert.equal(delta(-179,179),2);assert.equal(delta(179,-179),-2);assert.equal(delta(179,905),-6);const entries=Array.from({length:21},(_,i)=>({id:'tf-'+i}));const a=catalogPage(entries,0),b=catalogPage(entries,1);assert.equal(a.items.length,13);assert.equal(b.items.length,10);assert.equal(b.items[8].id,'tf-20');assert.equal(catalogPage(entries.slice(0,17),0).items.length,13);assert.equal(catalogPage(entries,2).index,0);assert.equal(sectorIndex(-90,0,8),0);assert.equal(sectorIndex(0,90,8),0);assert.match(wedge(-268,88),/ A121,121 0 1 1 /);});
+test('rounded sectors and bottom-row compass launcher',()=>{const c=fs.readFileSync('mobile-ring-menu.css','utf8');assert.match(c,/position:relative!important;inset:auto!important/);assert.match(c,/flex:0 0 54px!important/);assert.match(globalThis.PusulaMobileRing.wedge(-110,-70),/ Q/)});
 
-test('theme-aware SVG and active button palette',()=>{const c=fs.readFileSync('mobile-ring-menu.css','utf8');assert.ok(c.includes('--ring-button:var(--pc-ui-btn-bg'));assert.ok(c.includes('--ring-active:var(--active-button'));assert.ok(c.includes('stop-color:var(--ring-button)'));assert.ok(c.includes('--ring-sector-opacity:.30'));});
+test('theme-aware SVG and active button palette',()=>{const c=fs.readFileSync('mobile-ring-menu.css','utf8');assert.ok(c.includes('--ring-button:var(--pc-ui-btn-bg'));assert.ok(c.includes('--ring-active:var(--active-button'));assert.ok(c.includes('stop-color:var(--ring-button)'));assert.ok(c.includes('--ring-sector-opacity:.58'));assert.ok(c.includes('--ring-base-opacity:.04'));assert.ok(c.includes('font:800 10.8px'));assert.ok(c.includes('font-size:9.2px'));});
+
+test('quiet detent audio only plays after a prepared gesture, rate limited',()=>{
+ const {detentSlot,makeDetentSound}=globalThis.PusulaMobileRing;
+ assert.equal(detentSlot(0,8),0);assert.equal(detentSlot(30,8),1);
+ let plays=0,closed=0,instance;
+ class FakeAudio{constructor(){instance=this;this.state='running';this.sampleRate=1000;this.currentTime=0;this.destination={};}createBuffer(ch,n){return {getChannelData:()=>new Float32Array(n)}}createGain(){return {gain:{value:0},connect(){},disconnect(){}}}createBufferSource(){return {connect(){},disconnect(){},start(){plays++}}}close(){closed++;return Promise.resolve()}}
+ const sound=makeDetentSound(FakeAudio);sound.tick();assert.equal(plays,0);sound.prepare();assert.equal(plays,0);
+ sound.tick();sound.tick();assert.equal(plays,1);instance.currentTime=.06;sound.tick();assert.equal(plays,2);sound.close();assert.equal(closed,1);sound.tick();assert.equal(plays,2);
+});
