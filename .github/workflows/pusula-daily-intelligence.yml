@@ -4,6 +4,11 @@ on:
     # 00:30 UTC = 03:30 Türkiye; the Binance UTC daily candle closed at 00:00.
     - cron: '30 0 * * *'
   workflow_dispatch:
+    inputs:
+      retry_incomplete:
+        description: 'One retry after authorized data access is restored (never retry rate limits)'
+        type: boolean
+        default: false
 permissions:
   contents: write
 concurrency:
@@ -30,7 +35,9 @@ jobs:
           python -m unittest discover -s intelligence -p 'test_*.py'
       - name: Collect once and score closed daily candles only
         run: |
-          python intelligence/run_daily.py --previous published-data/intelligence/snapshot.json --output published-data/intelligence/snapshot.json --limit 3000 --interval 3
+          flags=()
+          if [ "${{ inputs.retry_incomplete }}" = "true" ]; then flags+=(--retry-incomplete); fi
+          python intelligence/run_daily.py --previous published-data/intelligence/snapshot.json --output published-data/intelligence/snapshot.json --limit 3000 --interval 3 "${flags[@]}"
       - name: Publish only public research snapshot
         working-directory: published-data
         run: |

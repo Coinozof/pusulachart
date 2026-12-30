@@ -24,10 +24,23 @@ def daily_pairs(cache, previous, summary, now):
     return {'mode':'RESEARCH_ONLY','asOf':now,'universeCount':len(rows),'preScoreCount':sum(r['preScore'] is not None for r in rows),
             'finalScoreCount':0,'rows':rows,'deepQueue':research_queue(rows),'collection':summary}
 
-def main(previous_path,output,limit=3000,interval=3):
+def attempt_status(summary, rows, cutoff):
+    fresh=sum(r.get('preScore') is not None and r.get('closedAt')==cutoff for r in rows) if summary.get('universe',0)>0 else 0
+    final=sum(r.get('score') is not None and r.get('closedAt')==cutoff for r in rows) if summary.get('universe',0)>0 else 0
+    complete=bool(fresh and summary.get('universe',0)>0 and summary.get('remaining')==0
+                  and not summary.get('errors') and not summary.get('rateLimited'))
+    return ('COMPLETED' if complete else 'PARTIAL' if fresh else 'FAILED'),fresh,final
+
+def main(previous_path,output,limit=3000,interval=3,retry_incomplete=False):
     previous=read(previous_path); start=int(time.time()*1000); cutoff=start//DAY*DAY
-    if previous.get('dailyRun',{}).get('cutoff')==cutoff:
-        print('Daily research already completed for this candle.');return False
+    prior=previous.get('dailyRun',{});same=prior.get('cutoff')==cutoff
+    previous_collection=previous.get('market',{}).get('collection',{})
+    prior_status=prior.get('status') or attempt_status(previous_collection,previous.get('pairs',[]),cutoff)[0]
+    attempts=prior.get('attemptCount',1) if same else 0
+    if same and (prior_status=='COMPLETED' or not retry_incomplete or attempts>=2 or previous_collection.get('rateLimited')):
+        print('Daily research already completed for this candle.' if prior_status=='COMPLETED'
+              else 'Daily research already attempted; incomplete, no automatic retry.')
+        return False
     with tempfile.TemporaryDirectory(prefix='pusula-daily-') as tmp:
         cache=pathlib.Path(tmp)
         try:summary=run(cache,limit,interval,start)
@@ -42,8 +55,15 @@ def main(previous_path,output,limit=3000,interval=3):
         draft=cache/'snapshot.json';build(cache,macrofile,pairfile,draft)
         result=read(draft)
         result['market']['collection']=summary
+        state,fresh,final=attempt_status(summary,result['pairs'],cutoff)
+        completed=prior.get('completedCutoff')
+        if completed is None and prior.get('cutoff') is not None and (prior.get('status')=='COMPLETED' or
+            attempt_status(previous_collection,previous.get('pairs',[]),prior['cutoff'])[0]=='COMPLETED'):
+            completed=prior['cutoff']
         result['dailyRun']={'cutoff':cutoff,'startedAt':start,'finishedAt':int(time.time()*1000),'scheduledTime':'03:30 Europe/Istanbul',
-                            'mode':'RESEARCH_ONLY','source':'Daily closed UTC candles'}
+                            'mode':'RESEARCH_ONLY','source':'Daily closed UTC candles','status':state,
+                            'completedCutoff':cutoff if state=='COMPLETED' else completed,
+                            'attemptCount':attempts+1,'freshPreScoreCount':fresh,'freshFinalScoreCount':final}
         if pairs['asOf']<cutoff:
             # Source outage: the old dated pre-scores are explicitly stale.
             result['market']['asOf']=pairs['asOf']
@@ -52,11 +72,11 @@ def main(previous_path,output,limit=3000,interval=3):
                 for country,values in previous.get('world',{}).get('countries',{}).items():
                     if field in values:result['world']['countries'].setdefault(country,{})[field]=values[field]
         atomic(output,result)
-        print(json.dumps({'cutoff':cutoff,'catalog':result['market']['universeCount'],'preScores':result['market']['preScoreCount'],'collection':summary},ensure_ascii=False))
+        print(json.dumps({'cutoff':cutoff,'catalog':result['market']['universeCount'],'status':state,'freshPreScores':fresh,'freshFinalScores':final,'storedPreScores':result['market']['preScoreCount'],'collection':summary},ensure_ascii=False))
         return True
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('--previous',required=True);p.add_argument('--output',required=True);p.add_argument('--limit',type=int,default=3000);p.add_argument('--interval',type=float,default=3)
+    p=argparse.ArgumentParser();p.add_argument('--previous',required=True);p.add_argument('--output',required=True);p.add_argument('--limit',type=int,default=3000);p.add_argument('--interval',type=float,default=3);p.add_argument('--retry-incomplete',action='store_true',help='One manual retry after authorized source access is restored; never retries rate limits.')
     args=p.parse_args()
     if not 1<=args.limit<=3000 or args.interval<2:raise SystemExit('Bounded collection only.')
-    main(pathlib.Path(args.previous),pathlib.Path(args.output),args.limit,args.interval)
+    main(pathlib.Path(args.previous),pathlib.Path(args.output),args.limit,args.interval,args.retry_incomplete)
