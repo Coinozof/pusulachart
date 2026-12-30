@@ -7,6 +7,7 @@ test('signed separate paper pilot persists when no clients are connected and is 
  outboundService:async req=>{const u=new URL(req.url);
   assert.equal(u.hostname,'api.kraken.com');assert.equal(req.method,'GET');if(u.pathname==='/0/public/AssetPairs')return Response.json({error:[],result:{XBTUSDT:{status:'online',altname:'XBTUSDT',wsname:'XBT/USDT'}}});assert.equal(u.searchParams.get('pair'),'XBTUSDT');
   if(u.pathname==='/0/public/OHLC'){const step=Number(u.searchParams.get('interval'))*60000,edge=Math.floor(Date.now()/step)*step;return Response.json({error:[],result:{XBTUSDT:Array.from({length:721},(_,i)=>{const t=edge-(720-i)*step;return[t/1000,100,102,98,101,100,1,10]}),last:edge/1000}})}
+  if(u.pathname==='/0/public/Depth')return Response.json({error:[],result:{XBTUSDT:{bids:[[100,1,Math.floor(Date.now()/1000)]],asks:[[100.1,1,Math.floor(Date.now()/1000)]]}}});
   if(u.pathname==='/0/public/Trades')return Response.json({error:[],result:{XBTUSDT:[['100.50','1',(Date.now()-1)/1000,'b','l','',1]],last:'1'}});
   throw Error('Unexpected outgoing path');
  }});
@@ -24,11 +25,20 @@ test('signed separate paper pilot persists when no clients are connected and is 
   const config={symbols:['BTCUSDT'],scope:'current',frame:'30m',variant:'trigger',minConfidence:55,wallet:{}};
   const a=(await alfa('start',A,{config})).session;
   assert.equal(a.state,'running');assert.equal(a.market,'KRAKEN_SPOT_PAPER');assert.equal((await alfa('status',B)).session.runId,a.runId);assert.equal((await alfa('status',C)).session,null);await alfa('start',B,{config},409);
+  const avCall=async(action,token=A,extra={},status=200)=>{const r=await mf.dispatchFetch('https://worker.test/v1/avwap-paper',{method:'POST',headers:{Origin:origin,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action,market:'KRAKEN_SPOT_PAPER',handle:token===C?'other_user':'test_user',...extra})});const x=await r.json();assert.equal(r.status,status,JSON.stringify(x));return x};
+  const avConfig={symbols:['BTCUSDT'],policy:{scope:'current',frame:'30m',strategy:'protected',cash:100,available:100,allocation:'percent',amount:100,leverage:1},strategy:{tpMode:'protected'}};
+  const avStarted=(await avCall('start',A,{config:avConfig})).session;assert.equal(avStarted.strategy,'AVWAP-3XG');assert.equal(avStarted.state,'running');assert.equal((await avCall('status',B)).session.runId,avStarted.runId);assert.equal((await avCall('status',C)).session,null);
+  assert.equal((await call('status',B)).session.runId,started.runId);await avCall('start',B,{config:avConfig},409);
+  // No browser request or websocket while the Durable Object alarms run.
   await new Promise(r=>setTimeout(r,63000));
   const ar=(await alfa('status',B)).session;assert.ok(ar.polls>=1);assert.equal(ar.warmReady,true,JSON.stringify(ar));assert.equal(ar.history.length,0);
   assert.equal((await alfa('stop',B)).session.state,'paused');assert.equal((await alfa('archive',A)).session,null);assert.equal((await alfa('status',A)).archives.length,1);
 
   const polled=(await call('status',B)).session;assert.ok(polled.polls>=1);assert.equal(polled.runId,started.runId);assert.equal(polled.cash,1000);
+  const avPolled=(await avCall('status',B)).session;assert(avPolled.polls>=1);assert.equal(avPolled.runId,avStarted.runId);
+  assert.equal((await avCall('stop',B)).session.state,'paused');assert.equal((await call('status',B)).session.state,'running');
+  const newConfig={...avConfig,policy:{...avConfig.policy,amount:50}};
+  const archived=(await avCall('start',A,{config:newConfig}));assert.equal(archived.archives.length,1);assert.equal(archived.session.policy.amount,50);await avCall('stop',B);
   const stopped=(await call('stop',B)).session;assert.equal(stopped.state,'paused');assert.equal(stopped.runId,started.runId);
   const resumed=(await call('start',A,{symbol:'BTCUSDT',policy})).session;assert.equal(resumed.state,'running');assert.notEqual(resumed.runId,started.runId);assert.deepEqual(resumed.history,[]);
   await call('stop',A);
