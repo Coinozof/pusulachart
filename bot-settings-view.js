@@ -85,7 +85,7 @@ function compactLayout(view){
  card.classList.add('pc-unified-only');
  const retire=n=>{if(!n||n===view||n.contains(view)||n.classList.contains('pc-unified-retired'))return;n.classList.add('pc-unified-retired');n.setAttribute('aria-hidden','true');};
  for(let path=view;path&&path!==card;path=path.parentElement){const parent=path.parentElement;if(!parent)break;for(const n of parent.children)if(n!==path&&!n.matches('.radar-bot-head'))retire(n);}
- const head=card.querySelector(':scope > .radar-bot-head');if(head){for(const n of head.children)if(!n.matches('.radar-bot-titleline,.pc-bot-summary,#revDeviceStatus,[data-alfa-cloud-status]'))retire(n);const line=head.querySelector('.radar-bot-titleline');if(line)for(const n of line.children)if(!n.matches('.radar-bot-emblem,.radar-bot-name,.pc-summary-state,.research-bot-settings,.pc-card-summary-tool'))retire(n);}
+ const head=card.querySelector(':scope > .radar-bot-head');if(head){for(const n of head.children)if(!n.matches('.radar-bot-titleline,.pc-bot-summary,#revDeviceStatus,[data-alfa-cloud-status],[data-avwap-cloud-status]'))retire(n);const line=head.querySelector('.radar-bot-titleline');if(line)for(const n of line.children)if(!n.matches('.radar-bot-emblem,.radar-bot-name,.pc-summary-state,.research-bot-settings,.pc-card-summary-tool'))retire(n);}
 }
 const svgIcon=paths=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+paths+'</svg>';
 const gearIcon=svgIcon('<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2"/><circle cx="12" cy="12" r="8"/>');
@@ -110,6 +110,18 @@ function cardPaletteColor(key){const p=window.PusulaBotPalettes?.find(x=>x.id===
 function ink(hex){const c=hex.replace('#','').match(/.{2}/g).map(x=>parseInt(x,16)/255).map(v=>v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4));const l=.2126*c[0]+.7152*c[1]+.0722*c[2];return l>.179?'#14191d':'#ffffff';}
 function paintPalette(view,key){const card=view.closest('.radar-bot'),p=window.PusulaBotPalettes?.find(x=>x.id===paletteFor[key]);if(!card||!p||p.colors.length!==6)return;card.dataset.botPalette=p.id;const tones=[...p.colors].reverse();card.style.setProperty('--bot-card-head',tones[1]);card.style.setProperty('--bot-card-head-ink',ink(tones[1]));const rows=[...view.querySelectorAll(':scope > .pc-unified-grid'),view.querySelector(':scope > .pc-unified-test')];rows.forEach((r,i)=>{if(!r)return;const hex=tones[i];r.dataset.botTone=hex;r.style.setProperty('--bot-row-color',hex);r.style.setProperty('--bot-row-ink',ink(hex));});}
 function sourceCopy(view){const card=view.closest('.radar-bot');if(!card)return [];return [...new Set([...card.querySelectorAll('p.sc-ai-perf-sub,details>p,.legacy-bot-explanation p,.legacy-bot-explanation small')].filter(n=>!view.contains(n)&&!n.id&&!n.matches('[role]')&&!n.closest('[data-pc-rule-tools]')).map(n=>n.textContent.trim()).filter(Boolean))];}
+function mobileRadar(){
+ return document.documentElement.hasAttribute('data-mobile-ring')&&matchMedia('(max-width:767px)').matches;
+}
+// Align in the scanner only: scrollIntoView can also pan the chart viewport.
+function alignRadarCard(card){
+ if(!mobileRadar())return;
+ requestAnimationFrame(()=>{
+  const scroller=card.closest('#scanProWrap');
+  if(!scroller?.getClientRects().length||!card.querySelector('[data-unified-bot]')?.getClientRects().length)return;
+  scroller.scrollTop+=card.getBoundingClientRect().top-scroller.getBoundingClientRect().top-5;
+ });
+}
 function mount(host,adapter){
  if(!host||!adapter?.key||typeof adapter.current!=='function')throw Error('Bot adaptörü eksik.');
  installStyle();const root=E('section','pc-unified-settings');root.dataset.unifiedBot=adapter.key;
@@ -135,6 +147,7 @@ function mount(host,adapter){
  const testBox=E('div','pc-unified-test'),testGrid=E('div','pc-unified-grid');['from','to','excel','test'].forEach(k=>field(k,testGrid));testBox.append(testGrid);root.append(testBox);
  const action=E('div','pc-unified-actions'),primary=E('div','pc-primary-actions');action.append(primary);for(const [k,t,c] of [['save','KAYDET','pc-save'],['start','BOTU BAŞLAT','pc-start'],['stop','BOTU DURDUR','pc-stop'],['rules','KURALLAR',''],['info','BİLGİ',''],['history','GEÇMİŞ İŞL.',''],['alarm','ALARM','']]){const b=E('button','sc-ai-perf-btn '+c,t);b.type='button';(['save','start','stop'].includes(k)?primary:action).append(b);buttons[k]=b;}const resume=E('button','sc-ai-perf-btn pc-resume-old','Önceki ayarları getir');resume.type='button';resume.hidden=true;action.append(resume);
  root.append(action,extra);host.prepend(root);const refreshSummary=summaryTools(root,adapter);paintPalette(root,adapter.key);compactLayout(root);const outer=root.closest('.radar-bot');if(outer){
+  outer.querySelector('.research-bot-settings')?.addEventListener('click',()=>alignRadarCard(outer));
   // The compact layout only inspects direct children along the card path,
   // header and title row. Price/ledger text changes deeper in the card
   // do not affect which controls must be hidden.
@@ -148,6 +161,9 @@ function mount(host,adapter){
   if(head)observer.observe(head,{childList:true});if(line)observer.observe(line,{childList:true});
  }
  const state=()=>adapter.current()||{};
+ // Chart and Radar share one forward-alert editor. Keep experiment and desktop routes intact.
+ const researchAlarm=['hybrid','sniper','star','bakome','darula','apex','senior','fractal'].includes(adapter.key);
+ const inlineAlarm=()=>typeof adapter.renderAlarm==='function'||(!experiment&&researchAlarm&&mobileRadar()&&typeof window.__pcRenderResearchAlarm==='function');
  const experimentSupported=()=>adapter.key==='rev'&&/^rev(?:25|50|75)$/.test(experimentDraft?.strategy||'');
  const expNote=()=>experimentSupported()?'Deneysel OHLC · gerçek mum kapanışı, sanal LONG/SHORT · fonlama, komisyon, kayma ve kur dönüşümü yok. Canlı ayarlar değişmez.':'Bu bot/strateji alt zaman dilimi veya başka piyasa verisi gerektiriyor. Yalnız tarihsel mumla güvenilir test henüz desteklenmiyor.';
  const expSummary=r=>r.market+' · '+r.bars+' mum · '+new Date(r.first).toISOString().slice(0,10)+' – '+new Date(r.last).toISOString().slice(0,10)+' · '+r.closed+' kapanan · Kasa '+fmt(r.cash)+' · Açık K/Z '+fmt(r.unrealized)+' · Toplam '+fmt(r.equity)+' · Net '+fmt(r.net)+' · Maks. düşüş %'+fmt(r.drawdown*100)+' · maliyetsiz, varsayımsal'+(r.volumeFree?' · Hacim verisi yok: hacim teyidi devre dışı (deneysel fiyat modu).':' · Kaynak hacmi kullanıldı.');
@@ -200,7 +216,7 @@ function mount(host,adapter){
    const syncMsg=s.syncMessage??window.__pcBotJournalSyncStatus?.()??'';syncNote.hidden=!syncMsg;syncNote.textContent=syncMsg;const message=lastError||(experiment?(experimentMessage||expNote()):s.description)||'Bot durumu bekleniyor.';const lockNote=s.locked?(s.canStop?(s.phase==='waiting'?'Bekliyor: kayıtlı çalışma isteği açık, yeni giriş yapılmıyor. · ':'Çalışıyor: ayar değiştirmek için BOTU DURDUR. · '):'Kayıtlı oturum korunuyor: yeni ayarlar için özet panelinden oturumu arşivle. · ') : '';status.textContent=lockNote+message;out.title=lockNote+message;out.style.height=experiment?'auto':'';status.style.display=experiment?'block':'';status.style.webkitLineClamp=experiment?'unset':'';out.dataset.saveWarning=String(lastError==='ÖNCE AYARLARI DÜZENLEYEREK KAYDETE BASINIZ');
    if(pairOpen&&s.locked)closePair(false);buttons.save.disabled=busy||pairOpen||s.canSave===false||s.locked;buttons.save.hidden=typeof adapter.save!=='function';if(buttons.save.hidden)primary.style.gridTemplateColumns='repeat(2,minmax(0,1fr))';resume.hidden=!s.canResumeOld;resume.disabled=busy;buttons.start.disabled=busy||pairOpen||(!s.canStart&&!s.needsSave);buttons.start.setAttribute('aria-disabled',String(busy||!s.canStart));buttons.start.dataset.awaitSave=String(!!s.needsSave);buttons.stop.disabled=busy||!s.canStop;buttons.alarm.disabled=!s.canAlarm;buttons.excel.disabled=!s.canDownloadTest;buttons.test.disabled=pairOpen||(busy&&!(adapter.supportsTestCancel&&s.testRunning))||(!s.testRunning&&!s.canBacktest);buttons.test.textContent=s.testRunning?'Durdur':'Test';
    if(experiment){buttons.save.disabled=true;buttons.start.disabled=true;buttons.start.setAttribute('aria-disabled','true');buttons.alarm.disabled=!s.canAlarm||typeof adapter.renderAlarm!=='function';buttons.excel.disabled=!experimentResult||!!experimentController;buttons.test.disabled=pairOpen||(!experimentController&&(!experimentSupported()||busy||s.locked));buttons.test.textContent=experimentController?'Durdur':'Test';}
-   for(const key of ['rules','info','history',...(typeof adapter.renderAlarm==='function'?['alarm']:[])])buttons[key].setAttribute('aria-expanded',String(section===key));
+   for(const key of ['rules','info','history',...(inlineAlarm()?['alarm']:[])])buttons[key].setAttribute('aria-expanded',String(section===key));
   }finally{refreshing=false;}
  }
  async function invoke(fn){if(busy||typeof fn!=='function')return;busy=true;lastError='';refresh();try{await fn();}catch(e){lastError=e.message;}finally{busy=false;refresh();}}
@@ -209,19 +225,54 @@ function mount(host,adapter){
  buttons.stop.onclick=()=>invoke(()=>adapter.stop());
  buttons.test.onclick=()=>{if(experiment){if(experimentController){experimentController.abort();return;}return invoke(runExperiment);}if(pairOpen){lastError='Önce parite seçiniz.';refresh();return;}if(adapter.supportsTestCancel&&state().testRunning){adapter.stopTest();return;}return invoke(()=>{if(state().testRunning)return adapter.stopTest();if(!state().values?.scope)throw Error('Önce liste veya parite seçiniz.');if(!testDates.from||!testDates.to)throw Error('Başlangıç ve bitiş tarihini seçiniz.');if(testDates.from>testDates.to)throw Error('Başlangıç tarihi bitişten sonra olamaz.');return adapter.backtest({...testDates});});};
  buttons.excel.onclick=()=>invoke(()=>experiment?downloadExperiment():adapter.downloadTest());
- buttons.alarm.onclick=()=>{if(typeof adapter.renderAlarm==='function')return showSection('alarm');if(experiment)return;section='';extra.hidden=true;refresh();invoke(()=>adapter.alarm());};
+ buttons.alarm.onclick=()=>{
+  if(inlineAlarm())return showSection('alarm');
+  if(experiment)return;
+  section='';extra.hidden=true;refresh();
+  invoke(()=>{
+   // These editors live on the chart. A full-height Radar must not cover them.
+   if(mobileRadar()&&['ict','alfa','czf'].includes(adapter.key)&&document.querySelector('#dock.scan-open')){
+    const toggle=document.querySelector('#pcMobRadarBtn.on')||document.getElementById('dockToggle');
+    toggle?.click();
+   }
+   return adapter.alarm();
+  });
+ };
  function showSection(k){section=section===k?'':k;extra.replaceChildren();extra.hidden=!section;if(!section){refresh();return;}
-  if(section==='alarm'){try{adapter.renderAlarm(extra);}catch(e){extra.append(E('p','',e.message));}}
+  if(section==='alarm'){try{if(adapter.renderAlarm)adapter.renderAlarm(extra);else window.__pcRenderResearchAlarm(adapter.key,extra);}catch(e){extra.append(E('p','',e.message));}}
   if(section==='rules'){const ul=E('ul');for(const r of [...new Set([...(adapter.rules?.()||[]),...(/^rev(?:25|50|75)$/.test(state().values?.strategy||'')?[]:(window.PusulaBotCards?.rules?.(adapter.key)||[]))])])ul.append(E('li','',r));extra.append(ul);if(!ul.children.length)extra.append(E('p','','Kurallar yüklenemedi.'));}
   if(section==='info'){for(const t of [...new Set([...(adapter.info?.()||[]),...(/^rev(?:25|50|75)$/.test(state().values?.strategy||'')?[]:sourceCopy(root))])])extra.append(E('p','',t));}
   if(section==='history'){const rows=adapter.history?.()||[],header=E('div','pc-unified-history-summary');for(const s of ['Bot','Parite','Zaman','Giriş','Çıkış','Net K/Z'])header.append(E('span','',s));extra.append(header);for(const raw of rows){const r=normalizeJournalRow(raw),d=E('details','pc-unified-history-row'),sum=E('summary','pc-unified-history-summary');const botName=String(r.bot||''),bot=E('span','pc-history-bot',botName.length>10?botName.slice(0,10)+'…':botName);bot.title=botName;sum.append(bot);for(const s of [r.symbol,r.frame]){const v=E('span','',s);v.title=s;sum.append(v);}for(const stamp of [historyStamp(r.entryTime),historyStamp(r.exitTime)]){const v=E('span','pc-history-stamp',stamp);v.title=stamp;sum.append(v);}const pnl=E('span','pc-unified-net-pnl',r.pnl===null?'—':fmt(r.pnl)+' $');pnl.title=pnl.textContent;const net=r.pnl===null||r.pnl===''?NaN:Number(r.pnl);pnl.dataset.pnlTone=Number.isFinite(net)?net>0?'profit':net<0?'loss':'neutral':'neutral';sum.append(pnl);const body=E('div','pc-unified-history-detail');for(const [name,value]of [['Bot',r.bot],['Yön',r.side],['Durum',r.status],['Giriş saati',time(r.entryTime)],['Çıkış saati',time(r.exitTime)],['Giriş fiyatı',fmt(r.entry)],['Çıkış fiyatı',fmt(r.exit)],['Miktar',fmt(r.qty)],['Giriş nominali',fmt(r.nominal)],['Girişte kasa',fmt(r.cashAtEntry)],['Kapanış sonrası kasa',fmt(r.cashAfter)],['Stop',fmt(r.stop)],['TP',r.tp||'—'],['Komisyon',fmt(r.fees)],['Fonlama',fmt(r.funding)],['Neden',r.reason||'—']])body.append(E('p','',name+': '+value));d.append(sum,body);extra.append(d);}
    if(!rows.length)extra.append(E('p','','Henüz kayıt yok.'));const b=E('button','sc-ai-perf-btn','Excel İndir');b.type='button';b.disabled=!rows.length||!adapter.exportHistory;b.onclick=()=>adapter.exportHistory(historyHeaders,historyTable(rows));extra.append(b);
   }
   refresh();
+  // Keep the section switcher and first line visible even on a half-height sheet.
+  if(mobileRadar())requestAnimationFrame(()=>{
+   if(section!==k||!extra.getClientRects().length)return;
+   const scroller=root.closest('#scanProWrap');
+   if(!scroller)return;
+   const actions=buttons[k].getBoundingClientRect(),visible=scroller.getBoundingClientRect();
+   if(visible.bottom-actions.bottom<Math.min(120,extra.offsetHeight+8)){
+    scroller.scrollTop+=actions.top-visible.top-6;
+   }
+  });
  }
  for(const k of ['rules','info','history'])buttons[k].onclick=()=>showSection(k);
  refresh();return {root,refresh,close(){root.remove();},controls};
 }
-function openRadar(key){const v=document.querySelector('[data-unified-bot="'+key+'"]'),gear=v?.closest('.radar-bot')?.querySelector('.research-bot-settings');if(!gear)return false;const panel=document.getElementById('scanProWrap');if(!panel?.getClientRects().length){const mobile=document.getElementById('pcMobRadarBtn');if(mobile?.getClientRects().length)mobile.click();else document.querySelector('#workspaceRail [data-dock=scan]')?.click();}if(gear.getAttribute('aria-expanded')!=='true')gear.click();gear.scrollIntoView?.({block:'nearest'});return true;}
+function openRadar(key){
+ const v=document.querySelector('[data-unified-bot="'+key+'"]'),card=v?.closest('.radar-bot');
+ const gear=card?.querySelector('.research-bot-settings');if(!gear)return false;
+ const panel=document.getElementById('scanProWrap');
+ if(!panel?.getClientRects().length){
+  const mobile=document.getElementById('pcMobRadarBtn');
+  if(mobile&&(mobileRadar()||mobile.getClientRects().length))mobile.click();
+  else document.querySelector('#workspaceRail [data-dock=scan]')?.click();
+ }
+ if(gear.getAttribute('aria-expanded')!=='true')gear.click();
+ else alignRadarCard(card);
+ if(!mobileRadar())gear.scrollIntoView?.({block:'nearest'});
+ return true;
+}
 root.PusulaBotSettingsView=Object.freeze({mount,openRadar,cardPaletteColor,normalizeJournalRow,historyTable,historyHeaders});
 })(globalThis);

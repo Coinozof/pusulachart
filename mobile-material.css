@@ -1,0 +1,201 @@
+/* Mobile material system. Geometry belongs to each native panel; this layer never owns
+   an action, intercepts gestures or writes preferences. Resolve from the user's palette. */
+@media (max-width:767px) {
+ html {
+  --mx-panel:var(--pc-ui-panel,var(--panel,#161f29));
+  --mx-soft:var(--pc-ui-panel2,var(--panel2,#263443));
+  --mx-ink:var(--pc-ui-fg,var(--fg,#f1f6fb));
+  --mx-muted:var(--pc-ui-muted,var(--muted,#c0d0dd));
+  --mx-edge:color-mix(in srgb,var(--mx-ink) 21%,var(--mx-panel));
+  --mx-accent:var(--pc-ui-accent-text,var(--accent,#75d9c4));
+  --mx-glint:rgb(236 248 255 / .27);
+  --mx-shade:rgb(0 8 20 / .43);
+  --mx-well:color-mix(in srgb,var(--mx-panel) 91%,black);
+  --mx-raise:inset 0 1.3px 1.2px var(--mx-glint),inset 0 -2px 2px rgb(0 8 26 / .17),0 1px 0 var(--mx-edge),0 3px 6px var(--mx-shade);
+  --mx-inset:inset 0 2px 4px var(--mx-shade),inset 0 -1px 1.5px color-mix(in srgb,var(--mx-glint) 70%,transparent);
+  --mx-press:inset 0 2px 3px var(--mx-shade),inset 0 -1px 1px var(--mx-glint),0 0 0 1px color-mix(in srgb,var(--mx-accent) 58%,transparent);
+  --mx-card:inset 0 1px 1px var(--mx-glint),0 4px 14px var(--mx-shade);
+  --mx-lens:linear-gradient(159deg,rgb(255 255 255/.12),transparent 41%,rgb(0 7 25/.08) 90%,rgb(194 215 255/.08));
+  --mx-key:var(--pc-ui-btn-bg,var(--btn-bg,#263442));
+  --mx-key-ink:var(--button-ink,var(--mx-ink));
+  --mx-hot:var(--active-button,var(--pc-ui-accent,#107e70));
+  --mx-hot-ink:var(--pc-ui-active-ink,var(--accent-ink,#fff));
+  --mx-aqua:#56c9ff;--mx-amber:#ffb36c;
+  --mx-trace:linear-gradient(110deg,var(--mx-amber),#ffdbac 28%,#e4fbff 54%,var(--mx-aqua) 82%,#619cff);
+ }
+ html[data-tone="light"] {
+  --mx-glint:rgb(255 255 255/.94);--mx-shade:rgb(34 55 83/.17);
+  --mx-edge:color-mix(in srgb,var(--mx-ink) 19%,var(--mx-panel));
+  --mx-well:color-mix(in srgb,var(--mx-panel) 86%,white);
+  --mx-lens:linear-gradient(159deg,rgb(255 255 255/.44),transparent 48%,rgb(53 80 113/.07) 90%,rgb(255 255 255/.2));
+ }
+ html[data-pc-neutral="clear"] {
+  --mx-edge:color-mix(in srgb,var(--mx-ink) 22%,transparent);
+  --mx-lens:none;--mx-well:transparent;
+ }
+ html[data-mobile-ring] :is(button,[role=button],a,input,select,textarea):focus-visible {
+  outline:2px solid var(--mx-accent);outline-offset:2px
+ }
+ html[data-mobile-ring] :is(input,textarea,select) {caret-color:var(--mx-accent)}
+ html[data-mobile-ring] :is(button,select,input,textarea){-webkit-tap-highlight-color:transparent}
+ html[data-mobile-ring] dialog[open] :is(button,[role=button],[role=tab],label) { touch-action:manipulation }
+ html[data-mobile-ring] #stratPropsModal .sp-tabs { gap:6px;padding:3px 9px 9px;align-items:stretch }
+ html[data-mobile-ring] #stratPropsModal [data-sp-tab] { flex:1 1 auto;min-width:0;padding:6px 5px !important }
+ html[data-mobile-ring] #stratPropsModal [aria-selected=true]{box-shadow:var(--mx-press)!important}
+ /* Active workspace and smaller secondary dialogs. Excludes the ring and account,
+    settings, bot, order and journal surfaces: those have dedicated stylesheets. */
+ html[data-mobile-ring] body :is(#referenceMetrics,#rpDateDialog,#chartDateDialog,#comparisonDialog,#htmlFileDialog,#chartPresetDialog,#stratPropsModal,#socialConnCard,#pcSearchModal,#pcMarketAnalysisPanel,#chartTimezonePop,#ctypePop,#splitPop,#goDatePop) {
+  color:var(--mx-ink)!important;
+  border:1px solid var(--mx-edge)!important;border-radius:20px!important;
+  box-shadow:var(--mx-card)!important;
+  max-width:calc(100vw - 12px)!important;box-sizing:border-box;
+ }
+ html[data-mobile-ring]:not([data-pc-neutral=clear]) body :is(#referenceMetrics,#rpDateDialog,#chartDateDialog,#comparisonDialog,#htmlFileDialog,#chartPresetDialog,#stratPropsModal,#socialConnCard,#pcSearchModal,#pcMarketAnalysisPanel,#chartTimezonePop,#ctypePop,#splitPop,#goDatePop) {
+  background-color:var(--mx-panel)!important;
+  background-image:linear-gradient(150deg,color-mix(in srgb,var(--mx-glint) 24%,transparent),transparent 28%)!important;
+ }
+ html[data-mobile-ring] :is(#referenceMetrics,#rpDateDialog,#chartDateDialog,#comparisonDialog,#htmlFileDialog,#chartPresetDialog,#stratPropsModal,.pc-intel-dialog)::backdrop {
+  background:rgb(7 13 22/.28);
+ }
+ html[data-mobile-ring] :is(#referenceMetrics,#rpDateDialog,#chartDateDialog,#comparisonDialog,#htmlFileDialog,#chartPresetDialog,#stratPropsModal,#pcMarketAnalysisPanel,#card-cal,#card-news,#card-social,#sideWorkspace) :is(.modal-hdr,header,.side-card-head) {
+  background-color:var(--mx-soft);background-image:var(--mx-lens);color:var(--mx-ink);
+  border-bottom-color:var(--mx-edge);font-weight:750
+ }
+ html[data-mobile-ring] body :is(#pcMobFavTfStack,#pcMobNewsStack,#pcMobToolsStack,#card-social,#card-cal,#card-news,#socialConnCard,#mobileNewsCalendar,#sideWorkspace,#pcMarketAnalysisPanel,#referenceMetrics,#rpDateDialog,#chartDateDialog,#comparisonDialog,#htmlFileDialog,#chartPresetDialog,#stratPropsModal,#pcSearchModal,#ctypePop,#chartTimezonePop,#replayBar,#splitPop,#pcIntel-world,#pcIntel-agents,#backtest,#dockStratBar,.pine-editor) :is(button,.btn):not(.color-choice,[data-color],[data-value],.panel-height-grip,[hidden],.pine-delete) {
+  border:1px solid var(--mx-edge)!important;
+  box-shadow:var(--mx-raise)!important;border-radius:12px!important;
+  font-weight:650;touch-action:manipulation;
+ }
+ html[data-mobile-ring]:not([data-pc-neutral=clear]) body :is(#pcMobFavTfStack,#pcMobNewsStack,#pcMobToolsStack,#card-social,#card-cal,#card-news,#socialConnCard,#mobileNewsCalendar,#sideWorkspace,#pcMarketAnalysisPanel,#referenceMetrics,#rpDateDialog,#chartDateDialog,#comparisonDialog,#htmlFileDialog,#chartPresetDialog,#stratPropsModal,#pcSearchModal,#ctypePop,#chartTimezonePop,#replayBar,#splitPop,#pcIntel-world,#pcIntel-agents,#backtest,#dockStratBar,.pine-editor) :is(button,.btn):not(.color-choice,[data-color],[data-value],.panel-height-grip,[hidden],.pine-delete,.danger,.down,.warn,.solid,.primary,.id-return,.on,.active,[aria-pressed=true],[aria-selected=true]) {
+  background-color:var(--mx-key)!important;background-image:var(--mx-lens)!important;color:var(--mx-key-ink)!important
+ }
+ html[data-mobile-ring] body :is(#pcMobFavTfStack,#pcMobNewsStack,#pcMobToolsStack,#card-social,#card-cal,#card-news,#socialConnCard,#mobileNewsCalendar,#sideWorkspace,#pcMarketAnalysisPanel,#referenceMetrics,#rpDateDialog,#chartDateDialog,#comparisonDialog,#htmlFileDialog,#chartPresetDialog,#stratPropsModal,#pcSearchModal,#ctypePop,#chartTimezonePop,#replayBar,#splitPop,#pcIntel-world,#pcIntel-agents,#backtest,#dockStratBar,.pine-editor) button:is(.solid,.primary,.on,.active,.id-return,[aria-pressed=true],[aria-selected=true]):not(.danger,.down,.warn,.pine-delete,[data-color]) {
+  color:var(--mx-hot-ink)!important;background-color:var(--mx-hot)!important;
+  background-image:linear-gradient(135deg,rgb(255 255 255/.13),transparent 55%,rgb(0 8 27/.09))!important;
+  border-color:color-mix(in srgb,var(--mx-hot) 60%,var(--mx-ink))!important;
+  box-shadow:var(--mx-press)!important;
+ }
+ html[data-mobile-ring] body :is(#pcMobFavTfStack,#pcMobTimeStrip,#pcMobNewsStack,#pcMobToolsStack) button {
+  border-radius:999px!important;
+ }
+ html[data-mobile-ring] body :is(#card-social,#card-cal,#card-news,#socialConnCard,#mobileNewsCalendar,#sideWorkspace,#pcMarketAnalysisPanel,#referenceMetrics,#rpDateDialog,#chartDateDialog,#comparisonDialog,#htmlFileDialog,#chartPresetDialog,#stratPropsModal,#pcSearchModal,#ctypePop,#chartTimezonePop,#replayBar,#splitPop,#pcIntel-world,#pcIntel-agents,#backtest,#dockStratBar,.pine-editor) :is(textarea,select,input:not([type=range],[type=color],[type=radio],[type=checkbox],[type=file],[type=hidden])) {
+  box-shadow:var(--mx-inset)!important;border:1px solid var(--mx-edge)!important;
+  border-radius:10px!important;background-color:var(--mx-well)!important;
+  color:var(--mx-ink)!important;min-width:0;max-width:100%;box-sizing:border-box
+ }
+ html[data-mobile-ring] body :is(#card-news,#card-cal,#card-social,#mobileNewsCalendar,#pcMarketAnalysisPanel,#referenceMetrics,#pcIntel-world,#pcIntel-agents,#backtest,.pine-editor,#replayBar,#chartPresetDialog,#sideWorkspace,#pcMobFavTfStack) button:enabled:active {box-shadow:var(--mx-press)!important}
+ html[data-mobile-ring] body :is(#card-news,#card-cal,#card-social,#mobileNewsCalendar,#pcMarketAnalysisPanel,#referenceMetrics,#pcIntel-world,#pcIntel-agents,#backtest,.pine-editor,#replayBar,#chartPresetDialog,#sideWorkspace) button:disabled{opacity:.58}
+ /* News, social, economic calendar, market health and the research screens */
+ html[data-mobile-ring] body :is(#mobileNewsCalendar,#card-cal,#card-news,#card-social,#sideWorkspace,#pcMarketAnalysisPanel) {
+  border-color:var(--mx-edge)!important;
+  overscroll-behavior:contain;
+ }
+ html[data-mobile-ring] body :is(#card-news,#card-social,#card-cal,#sideWorkspace,#pcMarketAnalysisPanel,#mobileNewsCalendar) :is(.side-hdr-title,header strong){font-size:14px!important;letter-spacing:-.25px;line-height:1.17}
+ html[data-mobile-ring] :is(#newsList,#pcSocFeedList,#calList,#pcMarketAnalysisPanel) {font-variant-numeric:tabular-nums}
+ html[data-mobile-ring] :is(#newsList>a,#pcSocFeedList>article,#calList>.cal-event,#pcMarketAnalysisPanel dl>div,.pc-intel-dialog .id-card,.pc-intel-dialog .id-box,.pc-intel-dialog .id-status) {
+  border-radius:15px!important;border:1px solid var(--mx-edge)!important;
+  box-shadow:inset 0 1px 1px var(--mx-glint),0 2px 4px color-mix(in srgb,var(--mx-shade) 50%,transparent)!important;
+ }
+ html[data-mobile-ring] :is(#pcIntel-world,#pcIntel-agents){
+  --i-bg:var(--mx-panel);--i-panel:var(--mx-soft);--i-text:var(--mx-ink);--i-line:var(--mx-edge);
+  --i-muted:var(--mx-muted);--i-ac:var(--mx-accent);--mx-act-gap:8px;
+  font-size:14px;
+ }
+ html[data-mobile-ring] :is(#pcIntel-world,#pcIntel-agents) .id-header {
+  background:var(--mx-panel)!important;box-shadow:var(--mx-card);
+  padding: max(12px,env(safe-area-inset-top)) 12px 10px;gap:10px;
+ }
+ html[data-mobile-ring] :is(#pcIntel-world,#pcIntel-agents) .id-header h2{font-size:17px;font-weight:760;letter-spacing:-.5px;line-height:1.2}
+ html[data-mobile-ring] :is(#pcIntel-world,#pcIntel-agents) .id-brand {font-size:10px;color:var(--mx-accent);letter-spacing:1.6px;margin-bottom:3px}
+ html[data-mobile-ring] :is(#pcIntel-world,#pcIntel-agents) .id-header .id-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:6px;width:100%;max-width:100%;min-width:0}
+ html[data-mobile-ring] :is(#pcIntel-world,#pcIntel-agents) .id-header .id-actions button{padding:5px 4px;min-width:0;min-height:40px;font-size:12px;overflow-wrap:anywhere;line-height:1.2}
+ html[data-mobile-ring] :is(#pcIntel-world,#pcIntel-agents) .id-body{padding-inline:10px}
+ html[data-mobile-ring] .id-body :is(.id-card,.id-status,.id-box){background-image:var(--mx-lens)}
+ html[data-mobile-ring] .id-body .id-card strong {font-size:20px}
+ html[data-mobile-ring] .id-body .id-card span {font-size:12px}
+ html[data-mobile-ring] .id-body .id-filters select{font-size:14px}
+ html[data-mobile-ring] :is(#pcIntel-world,#pcIntel-agents) :is(input,textarea) {font-size:16px}
+ html[data-mobile-ring] body #pcMarketAnalysisPanel header{border-radius:16px 16px 0 0}
+ html[data-mobile-ring] body :is(#pcMarketAnalysisPanel,#referenceMetrics,#chartPresetDialog) :is(button,select){min-height:32px}
+ html[data-mobile-ring] body #pcMarketAnalysisPanel [role=tablist]{gap:5px;padding-block:4px}
+ /* Shape controls below the trading chart without changing the plot or time axis. */
+ html[data-mobile-ring] body :is(#replayBar,#favoriteDrawTools:not(:empty)) {
+  border:1px solid var(--mx-edge)!important;border-radius:16px!important;box-shadow:var(--mx-card)!important;
+ }
+ html[data-mobile-ring] body #replayBar:not(.hidden) {max-width:calc(100% - 10px);flex-wrap:wrap;gap:5px;box-sizing:border-box;padding:6px}
+ html[data-mobile-ring] body #replayBar :is(.btn,select) {height:30px!important;min-width:27px;flex-shrink:0}
+ html[data-mobile-ring] body #replayBar #rpExitBtn{color:var(--pc-ui-down-text,var(--down))!important}
+ html[data-mobile-ring] body #replayBar #rpInfo{font-size:11px;overflow-wrap:anywhere}
+ html[data-mobile-ring] body #dock:not(.collapsed) .dock-panel-header{color:var(--mx-ink);border-color:var(--mx-edge)}
+ html[data-mobile-ring] body #dock:is(.pine-open,.backtest-open) :is(#dockMaxBtn,#dockToggle) {
+  border-radius:50%!important;box-shadow:var(--mx-raise)!important
+ }
+ html[data-mobile-ring] body #dock .pine-editor{min-width:0;overscroll-behavior:contain;padding:9px 10px 14px}
+ html[data-mobile-ring] body #dock .pine-editor :is(.pine-editor-fields,.pine-editor-toolbar){min-width:0;gap:8px}
+ html[data-mobile-ring] body #dock .pine-editor :is(.pine-editor-fields,.pine-editor-toolbar) label {min-width:0;color:var(--mx-muted);font:650 12px/1.3 var(--font,system-ui)}
+ html[data-mobile-ring] body #dock .pine-editor :is(input,select){height:36px;min-width:0;width:100%;font-size:14px}
+ html[data-mobile-ring] body #dock .pine-editor button{min-height:35px;line-height:1.22;padding:5px 8px;font-size:12px;white-space:normal}
+ html[data-mobile-ring] body #dock .pine-editor #pinesrc {border-radius:14px!important;font:13px/1.5 var(--mono,monospace);padding:12px}
+ html[data-mobile-ring] #backtest :is(.bt-kpi,.bt-equity,.bt-curve-wrap){border-radius:14px!important;border-color:var(--mx-edge)!important}
+ html[data-mobile-ring] #backtest .bt-seg{border-radius:14px;gap:5px;box-shadow:var(--mx-inset);padding:4px}
+ html[data-mobile-ring] body #backtest .bt-seg button {min-height:30px}
+ @media (max-width:400px) {
+  html[data-mobile-ring] body #dock .pine-editor .pine-editor-fields {display:grid;grid-template-columns:1fr 1fr}
+  html[data-mobile-ring] body #dock .pine-editor .pine-editor-fields label:last-child {grid-column:1 / -1}
+ }
+ @media (prefers-reduced-motion:reduce){html[data-mobile-ring] :is(.pc-intel-dialog,#pcMarketAnalysisPanel,.pine-editor,#replayBar,#pcMobFavTfStack) *{transition:none!important}}
+}
+@media(max-width:767px){
+ #pcMobReplayStatus:not([hidden]){position:fixed;bottom:calc(66px + env(safe-area-inset-bottom,0px));left:12px;right:12px;z-index:1000;pointer-events:none;border:1px solid var(--mx-edge);padding:12px 14px;border-radius:16px;background:var(--mx-panel);color:var(--mx-ink);box-shadow:var(--mx-card);font:600 13px/1.35 var(--font,system-ui)}
+}
+/* Secondary tools have their own historical panel backgrounds. Do not mix a
+   dark graphic behind light-theme labels. Keep the original drag hit area. */
+@media(max-width:767px) {
+ @layer mx-components {
+  html[data-mobile-ring]:not([data-pc-neutral=clear]) body #dock:is(.backtest-open,.pine-open) :is(#dockBody,.pine-editor,[data-panel="strat"],#backtest) {
+   background:var(--mx-panel)!important;color:var(--mx-ink)!important;
+  }
+  html[data-mobile-ring] #dock:is(.backtest-open,.pine-open) :is(#bt-status,.pine-editor label,.pine-editor .note,.pine-editor [for="pinesrc"]) {
+   color:var(--mx-muted)!important;font-size:12px!important;line-height:1.45
+  }
+  html[data-mobile-ring] #dock:is(.backtest-open,.pine-open):has(> .panel-height-grip)> #dockResizer{display:none!important}
+  html[data-mobile-ring] #dock:is(.backtest-open,.pine-open) > .panel-height-grip {background:var(--mx-panel)!important}
+  html[data-mobile-ring] #dock:is(.backtest-open,.pine-open)>.dock-panel-header {
+   min-height:42px!important;background-color:var(--mx-panel)!important;align-items:center;gap:6px!important;
+   padding:4px 8px 8px!important;
+  }
+  html[data-mobile-ring] #dock:is(.backtest-open,.pine-open)>.dock-panel-header :is(#dockToggle,#dockMaxBtn){
+   width:32px!important;height:32px!important;flex:0 0 32px!important;border-radius:50%!important;
+   color:var(--mx-key-ink)!important;background-color:var(--mx-key)!important;
+   background-image:var(--mx-lens)!important;box-shadow:var(--mx-raise)!important;
+  }
+  html[data-mobile-ring] #dock.backtest-open #dockStratBar:not([hidden]){
+   overflow-x:auto!important;scrollbar-width:thin;touch-action:pan-x;
+   overscroll-behavior-x:contain;gap:7px!important;padding:4px 4px 9px!important;
+   min-width:0;max-width:100%;flex-shrink:1!important;scroll-padding:5px
+  }
+  html[data-mobile-ring] #dock #dockStratBar :is(.bt-ib,select,.bt-seg,.bt-date-wrap){height:34px!important;flex-shrink:0!important;font-size:12px!important}
+  html[data-mobile-ring] #dock #dockStratBar .bt-ib {width:34px!important}
+  html[data-mobile-ring] #dock #dockStratBar :is(.bt-seg,.bt-date-wrap){gap:6px!important;border:0!important;background:none!important}
+  html[data-mobile-ring] #dock #dockStratBar .bt-seg button {height:32px!important;min-width:32px!important}
+  html[data-mobile-ring] #dock #dockStratBar .bt-date-native {max-width:1px!important}
+  html[data-mobile-ring] #pcMarketAnalysisPanel dl>div {
+   padding:9px 11px!important;gap:5px 10px!important;
+   display:grid!important;grid-template-columns:minmax(0,1fr);align-items:start!important
+  }
+  html[data-mobile-ring] #pcMarketAnalysisPanel dl dt{font-size:11px;color:var(--mx-muted)!important;font-weight:630}
+  html[data-mobile-ring] #pcMarketAnalysisPanel dl dd{font-size:13px;font-weight:660;text-align:start!important;color:var(--mx-ink)!important}
+  html[data-mobile-ring] #pcMarketAnalysisPanel :is(dd,dt){white-space:normal!important;overflow-wrap:anywhere}
+  html[data-mobile-ring] #pcMarketAnalysisPanel .pc-pulse-tabs {display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px!important}
+  html[data-mobile-ring] #pcMarketAnalysisPanel .pc-pulse-tabs button {min-height:34px!important;padding:4px!important;font-size:12px!important;line-height:1.1;white-space:normal!important}
+  html[data-mobile-ring] #card-obj .obj-row,html[data-mobile-ring] #pcSocAllMenu,html[data-mobile-ring] #referenceMetricsRows>div {
+   border:1px solid var(--mx-edge)!important;border-radius:14px!important;padding:9px;
+   background-image:var(--mx-lens)!important;box-shadow:var(--mx-raise)!important
+  }
+  html[data-mobile-ring] #card-obj .obj-row.sel {box-shadow:var(--mx-press)!important}
+  html[data-mobile-ring] #card-obj .obj-row button{min-height:30px;min-width:30px;border-radius:50%!important}
+  html[data-mobile-ring] #mobileNewsCalendar :is(#card-news,#card-cal) .side-card-head {padding-inline:8px!important}
+  html[data-mobile-ring] #mobileNewsCalendar #calList>div:not(:empty) {border-radius:14px!important}
+  html[data-mobile-ring] :is(#card-cal,#card-social,#card-news) .panel-header-tools{gap:6px!important}
+ }
+}

@@ -31,3 +31,37 @@ test('quiet detent audio only plays after a prepared gesture, rate limited',()=>
  const sound=makeDetentSound(FakeAudio);sound.tick();assert.equal(plays,0);sound.prepare();assert.equal(plays,0);
  sound.tick();sound.tick();assert.equal(plays,1);instance.currentTime=.06;sound.tick();assert.equal(plays,2);sound.close();assert.equal(closed,1);sound.tick();assert.equal(plays,2);
 });
+
+test('lens smoothly expands nearby blades and contracts distant blades across the seam',()=>{
+ const {lens}=globalThis.PusulaMobileRing;
+ for(const count of [4,7,10,13]){
+  const gap=360/count,focus=-90,dense=count>8;
+  const slice=(n,strength)=>lens(focus+gap*n,gap,focus,strength,dense);
+  const near=slice(0,1),neighbor=slice(1,1),far=slice(Math.floor(count/2),1);
+  assert.ok(near.width>neighbor.width&&neighbor.width>far.width&&far.width<gap);
+  assert.ok(near.outer>neighbor.outer&&neighbor.outer>far.outer);
+  for(const strength of [0,.25,.50,.75,1]){
+   let sum=0;
+   for(let i=0;i<count;i++){
+    const a=slice(i,strength),b=slice(i+1,strength);
+    assert.ok(a.width>0&&a.inner<a.outer);
+    assert.ok(Math.abs(a.angle+a.width/2-b.angle+b.width/2)<1e-8);
+    sum+=a.width;
+   }
+   assert.ok(Math.abs(sum-360)<1e-8);
+  }
+ }
+});
+test('fan routes from any bearing and never crosses the left or bottom phone edge',()=>{
+ const {fanLayout}=globalThis.PusulaMobileRing;
+ for(let n=1;n<=7;n++)for(let a=-360;a<=360;a+=3){
+  const {angles,span,route}=fanLayout(a,n);
+  assert.equal(angles.length,n);assert.ok(!/Infinity|NaN/.test(route));
+  for(const angle of angles){
+   for(const edge of [angle-span/2,angle+span/2]){
+    assert.ok(111+179*Math.cos(edge*Math.PI/180)>0);
+    assert.ok(111-179*Math.sin(edge*Math.PI/180)>0);
+   }
+  }
+ }
+});

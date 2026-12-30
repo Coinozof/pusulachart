@@ -91,6 +91,22 @@ for(const b of [gear,eye,trash])tip(b);const name=line.querySelector('.radar-bot
  registry.set(card,refresh);refresh();return refresh;
 }
 function refreshAll(){if(pending)return;pending=true;(root.requestAnimationFrame||setTimeout)(()=>{pending=false;const paint=()=>{for(const fn of registry.values())fn();};if(root.__pcWithRadarSummaryRows)root.__pcWithRadarSummaryRows(paint);else paint();});}
-if(root.document){document.addEventListener('pointerdown',e=>{if(popOwner&&!pop?.contains(e.target)&&!popOwner.contains(e.target))closePop();});document.addEventListener('keydown',e=>{if(e.key==='Escape'){hideTip();closePop();}});root.addEventListener('resize',()=>{hideTip();closePop();});document.addEventListener('scroll',()=>{hideTip();closePop();},true);}
+if(root.document){document.addEventListener('pointerdown',e=>{if(popOwner&&!pop?.contains(e.target)&&!popOwner.contains(e.target))closePop();});document.addEventListener('keydown',e=>{if(e.key==='Escape'){hideTip();closePop();}});root.addEventListener('resize',()=>{hideTip();closePop();});document.addEventListener('scroll',e=>{
+ hideTip();
+ if(!popOwner)return;
+ // A phone sheet can finish aligning the card just after the user taps it.
+ // Keep the menu anchored while visible; scrolling a long list is not dismissal.
+ if(document.documentElement.hasAttribute('data-mobile-ring')&&matchMedia('(max-width:767px)').matches){
+  if(pop?.contains(e.target))return;
+  const pane=popOwner.closest('#scanProWrap');
+  if(pane && e.target===pane){
+   const button=popOwner.getBoundingClientRect(),bounds=pane.getBoundingClientRect();
+   if(button.height>0 && button.top>=bounds.top && button.bottom<=bounds.bottom){
+    position(pop,popOwner);return;
+   }
+  }
+ }
+ closePop();
+},true);}
 return {metrics,mount,refreshAll,money};
 });

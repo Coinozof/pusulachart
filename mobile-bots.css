@@ -1,0 +1,198 @@
+/* The mobile Radar uses the same controls, native selectors and per-bot
+   palette as the desktop cards. No floating copies or extra hit surfaces. */
+@media (max-width:767px) {
+ html[data-mobile-ring] #dock #scanProWrap {
+  --b-up:#75efc9; --b-down:#ff9ea9; --b-tint:30%;
+  --b-base:var(--mx-panel); --b-tile:var(--mx-well); --b-button:var(--mx-key);
+  scroll-padding-block:8px; overscroll-behavior-y:contain;
+ }
+ html[data-mobile-ring][data-tone=light] #dock #scanProWrap {
+  --b-up:#006046; --b-down:#9c233b; --b-tint:62%;
+ }
+ html[data-mobile-ring][data-pc-neutral=clear] #dock #scanProWrap {
+  --b-base:transparent; --b-tile:transparent; --b-button:transparent; --b-tint:16%;
+ }
+ html[data-mobile-ring] #scanProWrap #scAiStatusBar #pcRadarAiCard,
+ html[data-mobile-ring] #scanProWrap #scPaperStartAll {
+  background:var(--mx-lens),var(--b-base)!important;
+  color:var(--mx-ink); border:1px solid var(--mx-edge); border-radius:15px;
+  box-shadow:var(--mx-card); min-width:0; max-width:100%; box-sizing:border-box;
+ }
+ html[data-mobile-ring] #scanProWrap #scPaperStartAll {
+  margin:0!important; padding:6px; align-items:flex-end; font-size:11px;
+ }
+ html[data-mobile-ring] #scanProWrap #scPaperStartAll label {
+  display:flex;flex-wrap:wrap;align-items:center;flex:1 1 130px;gap:4px 8px;
+  min-width:0;line-height:1.25;white-space:normal;color:var(--mx-muted)
+ }
+ html[data-mobile-ring] #scanProWrap #scPaperStartList {
+  background-color:var(--b-tile);color:var(--mx-ink);border:1px solid var(--mx-edge);
+  border-radius:10px;box-shadow:var(--mx-inset);flex:1;min-width:98px;min-height:34px;
+ }
+ html[data-mobile-ring] #scanProWrap #scAiStatusBar :is(#scPaperStartBtn,#pcRadarAiSettings) {
+  min-height:34px; border-radius:11px!important; border:1px solid var(--mx-edge)!important;
+  background:var(--mx-lens),var(--b-button)!important;box-shadow:var(--mx-raise)!important;
+  color:var(--mx-key-ink)!important;font-size:11px!important;font-weight:650;
+ }
+ html[data-mobile-ring] #scanProWrap #scPaperStartStat {flex-basis:100%;overflow-wrap:anywhere}
+ html[data-mobile-ring] #scanProWrap #scPaperStartStat:empty {display:none}
+
+ /* A coloured instrument bezel surrounds recessed read-outs. Only buttons
+    have a raised lip. Keep each card identifiable, including on dark palettes. */
+ html[data-mobile-ring] #scanProWrap #scBotRows .pc-unified-only.pc-premium-card[data-bot-palette] {
+  --b-shell:color-mix(in srgb,var(--bot-card-head) var(--b-tint),var(--b-base));
+  --b-rim:color-mix(in srgb,var(--bot-card-head) 54%,var(--mx-edge));
+  background:var(--b-base)!important; border:1px solid var(--b-rim)!important;
+  border-radius:18px!important; box-shadow:var(--mx-card)!important; min-width:0;
+ }
+ html[data-mobile-ring] #scanProWrap #scBotRows .pc-unified-only.pc-premium-card[data-bot-palette]>.radar-bot-head {
+  --pc-premium-icon:clamp(24px,7.5vw,34px);
+  --pc-premium-gap:clamp(2px,calc(2vw - 4px),5px);
+  background:var(--mx-lens),var(--b-shell)!important; border:1px solid var(--mx-glint)!important;
+  color:var(--mx-ink)!important; border-radius:17px!important;
+  padding:clamp(5px,1.7vw,8px)!important; box-shadow:inset 0 -2px 3px #10172820!important;
+ }
+ html[data-mobile-ring] #scanProWrap #scBotRows .pc-unified-only.pc-premium-card>.radar-bot-head:before {
+  background:radial-gradient(ellipse at 15% -55%,var(--mx-glint),transparent 66%);
+ }
+ html[data-mobile-ring] #scanProWrap #scBotRows .pc-unified-only.pc-premium-card[data-bot-palette] .radar-bot-name {
+  color:var(--mx-ink)!important; white-space:normal!important; line-height:1.13!important;
+  overflow-wrap:anywhere; text-wrap:balance; font-size:clamp(10.5px,3vw,13px)!important;
+ }
+ html[data-mobile-ring] #scanProWrap #scBotRows .pc-unified-only.pc-premium-card .radar-bot-titleline :is(.radar-bot-emblem,.research-bot-settings,.pc-card-summary-tool) {
+  background:var(--mx-lens),color-mix(in srgb,var(--b-button) 89%,var(--bot-card-head))!important;
+  color:var(--mx-key-ink)!important; border:1px solid var(--mx-edge)!important;
+  box-shadow:var(--mx-raise)!important; touch-action:manipulation;
+ }
+ html[data-mobile-ring] #scanProWrap #scBotRows .pc-unified-only.pc-premium-card .radar-bot-titleline .radar-bot-emblem {
+  border-radius:50%!important; background:var(--mx-lens),var(--bot-card-head)!important;
+  color:var(--bot-card-head-ink)!important;box-shadow:0 0 0 1px var(--b-rim),var(--mx-inset)!important;
+ }
+ html[data-mobile-ring] #scanProWrap #scBotRows .pc-unified-only.pc-premium-card .radar-bot-titleline :is(.radar-bot-emblem,.research-bot-settings,.pc-card-summary-tool) svg {
+  width:clamp(14px,4.2vw,18px)!important; height:auto!important;
+ }
+ html[data-mobile-ring] #scanProWrap #scBotRows .pc-premium-card .radar-bot-titleline button[data-summary-action=radar][data-phase=active]{ color:var(--b-up)!important }
+ html[data-mobile-ring] #scanProWrap #scBotRows .pc-premium-card .radar-bot-titleline button[data-summary-action=radar][data-phase=idle]{ color:var(--b-down)!important }
+ html[data-mobile-ring] #scanProWrap #scBotRows .pc-unified-only.pc-premium-card .radar-bot-titleline button:is([aria-expanded=true],[aria-pressed=true]),
+ html[data-mobile-ring] #scanProWrap #scBotRows .pc-unified-only .pc-unified-settings .pc-unified-actions button[aria-expanded=true] {
+  background:linear-gradient(150deg,#405167,#19252e 65%,#0f1723) padding-box,var(--mx-trace) border-box!important;
+  color:#fff!important; outline:none; border:1px solid transparent!important;
+  box-shadow:inset 0 1px 1px #ffffff32,0 2px 5px #0c172546!important;
+ }
+ html[data-mobile-ring] #scanProWrap #scBotRows .pc-premium-metric {
+  padding:4px 1px; min-height:38px; border-radius:10px;
+  background:color-mix(in srgb,var(--b-tile) 87%,var(--bot-card-head))!important;
+  box-shadow:inset 0 1px 3px var(--mx-shade),0 1px 1px var(--mx-glint);
+  border-color:var(--mx-edge);
+ }
+ html[data-mobile-ring] #scanProWrap #scBotRows .pc-premium-metric .pc-premium-label {
+  font-size:clamp(7.6px,2.23vw,10px)!important; color:var(--mx-muted)!important
+ }
+ html[data-mobile-ring] #scanProWrap #scBotRows .pc-unified-only.pc-premium-card[data-bot-palette] .pc-premium-metrics :is(.pc-premium-val,.pc-premium-pl) {
+  color:var(--mx-ink)!important; font-size:clamp(8px,2.52vw,11px)!important;
+ }
+ html[data-mobile-ring] #scanProWrap #scBotRows .pc-unified-only.pc-premium-card[data-bot-palette] .pc-premium-metrics :is(.pc-premium-long .pc-premium-val,.pc-premium-long .pc-premium-label,[data-tone=up]){color:var(--b-up)!important}
+ html[data-mobile-ring] #scanProWrap #scBotRows .pc-unified-only.pc-premium-card[data-bot-palette] .pc-premium-metrics :is(.pc-premium-short .pc-premium-val,.pc-premium-short .pc-premium-label,[data-tone=down]){color:var(--b-down)!important}
+ html[data-mobile-ring] #scanProWrap #scBotRows .radar-bot-head :is(#revDeviceStatus,[data-avwap-cloud-status],[data-alfa-cloud-status]) {
+  font-size:11px!important; color:var(--mx-ink)!important; overflow-wrap:anywhere; line-height:1.35;
+  margin:6px 1px 0; border-top:1px solid var(--mx-edge);padding:5px 2px 0!important;
+ }
+ /* Four aligned fields per row; preserve all native selects, dates, outputs,
+    warning colours, disabled states, and the Save/Start/Stop colour contract. */
+ html[data-mobile-ring] #scanProWrap #scBotRows .pc-unified-settings {
+  --b-size:clamp(9px,2.7vw,12px); color:var(--mx-ink);
+ }
+ html[data-mobile-ring] #scanProWrap #scBotRows .pc-unified-status:not([data-save-warning=true]) {
+  margin:0 0 5px; min-height:38px;height:auto; padding:6px 8px;
+  background:var(--b-tile); box-shadow:var(--mx-inset);border:1px solid var(--mx-edge);
+  color:var(--mx-ink); border-radius:10px;
+ }
+ html[data-mobile-ring] #scanProWrap #scBotRows .pc-unified-status:not([data-save-warning=true]) span {
+  font-size:11.5px; line-height:1.35; display:block; -webkit-line-clamp:unset
+ }
+ html[data-mobile-ring] #scanProWrap #scBotRows .pc-unified-sync-note {
+  margin:4px 2px;line-height:1.35;color:var(--mx-muted);font-size:10.5px;
+ }
+ html[data-mobile-ring] #scanProWrap #scBotRows .pc-unified-settings :is(.pc-unified-grid,.pc-unified-test)[data-bot-tone] {
+  padding:3px 4px 5px; margin:4px 0; border-radius:11px;
+  border:1px solid var(--mx-edge); background:color-mix(in srgb,var(--bot-row-color) 15%,var(--b-base))!important;
+ }
+ html[data-mobile-ring] #scanProWrap #scBotRows .pc-unified-settings :is(.pc-unified-grid,.pc-unified-test)[data-bot-tone] .pc-unified-label {
+  color:var(--mx-ink)!important; padding-left:2px; font-size:clamp(8.5px,2.54vw,11px);
+  height:16px; align-items:center; letter-spacing:-.02em;
+ }
+ html[data-mobile-ring] #scanProWrap #scBotRows .pc-unified-settings :is(.pc-unified-grid,.pc-unified-test)[data-bot-tone] :is(input,select,output) {
+  color:var(--mx-ink)!important; background-color:var(--b-tile)!important;
+  box-shadow:var(--mx-inset)!important; font-size:var(--b-size)!important;
+  height:34px!important; border:1px solid var(--mx-edge)!important; border-radius:9px!important;
+  text-overflow:ellipsis; font-variant-numeric:tabular-nums;
+ }
+ html[data-mobile-ring] #scanProWrap #scBotRows .pc-unified-settings .pc-unified-field input[type=date] {
+  font-size:clamp(8px,2.35vw,11px)!important
+ }
+ html[data-mobile-ring] #scanProWrap #scBotRows .pc-unified-settings .pc-unified-field input[type=number]:focus {
+  font-size:16px!important;
+ }
+ html[data-mobile-ring] #scanProWrap #scBotRows .pc-unified-settings .pc-unified-actions {margin-top:6px;row-gap:6px}
+ html[data-mobile-ring] #scanProWrap #scBotRows .pc-unified-settings :is(.pc-unified-actions,.pc-unified-extra,.pc-unified-test,.pc-bot-pair-head) button {
+  font-size:var(--b-size)!important; font-weight:700!important;line-height:1.15;
+  min-height:36px!important; border-radius:11px!important; touch-action:manipulation;
+  white-space:normal!important;box-shadow:var(--mx-raise)!important;
+  background-image:var(--mx-lens)!important;
+ }
+ html[data-mobile-ring] #scanProWrap #scBotRows .pc-unified-settings :is(.pc-unified-actions,.pc-unified-extra,.pc-bot-pair-head)>button {
+  background-color:var(--b-button)!important;color:var(--mx-key-ink)!important;
+  border:1px solid var(--mx-edge)!important;padding-inline:1px!important;
+ }
+ html[data-mobile-ring] #scanProWrap #scBotRows .pc-unified-settings .pc-unified-extra:not([hidden]) {
+  padding:8px 9px;margin-top:8px;border:1px solid var(--mx-edge);border-radius:12px;
+  background-color:var(--b-tile);box-shadow:var(--mx-inset);font-size:12px;
+  line-height:1.42;color:var(--mx-ink);white-space:normal;
+ }
+ html[data-mobile-ring] #scanProWrap #scBotRows .pc-unified-extra :is(p,li){margin:3px 0 6px;overflow-wrap:anywhere}
+ html[data-mobile-ring] #scanProWrap #scBotRows .pc-unified-history-summary>span {font-size:clamp(8px,2.4vw,11px)}
+ html[data-mobile-ring] #scanProWrap #scBotRows .pc-unified-history-summary .pc-history-stamp {overflow-wrap:anywhere}
+ html[data-mobile-ring] #scanProWrap #scBotRows .pc-unified-history-row summary {min-height:36px}
+ html[data-mobile-ring] #scanProWrap #scBotRows .pc-unified-history-detail {font-size:11px}
+ html[data-mobile-ring] #scanProWrap #scBotRows .pc-unified-net-pnl[data-pnl-tone=profit]{color:var(--b-up)!important}
+ html[data-mobile-ring] #scanProWrap #scBotRows .pc-unified-net-pnl[data-pnl-tone=loss]{color:var(--b-down)!important}
+ html[data-mobile-ring] #scanProWrap #scBotRows .pc-unified-extra li:before {color:var(--mx-accent);font-size:10px}
+ html[data-mobile-ring] #scanProWrap #scBotRows .pc-unified-grid .pc-unified-tip {pointer-events:none}
+ html[data-mobile-ring] #scanProWrap #scBotRows .pc-bot-pair-picker {background:var(--b-base);border-radius:12px;border-color:var(--mx-edge)}
+ html[data-mobile-ring] #scanProWrap #scBotRows .pc-bot-pair-head input {font-size:16px;background:var(--b-tile);box-shadow:var(--mx-inset)}
+ html[data-mobile-ring] #scanProWrap #scBotRows .pc-bot-pair-results .symbol-result {min-height:40px}
+ /* Alarm editors are the actual forms from each engine, not copies. */
+ html[data-mobile-ring] body :is(#cw .ict-chart-card,#scanAlarmNameModal .sc-name-modal,#pcPremiumBotPopover) {
+  border:1px solid var(--mx-edge);border-radius:18px;box-shadow:var(--mx-card);
+  background:var(--mx-lens),var(--mx-panel);color:var(--mx-ink);padding:12px;
+  overflow-wrap:anywhere;box-sizing:border-box;
+ }
+ html[data-mobile-ring] body #pcPremiumBotPopover {max-height:54dvh;overflow:auto;overscroll-behavior:contain}
+ html[data-mobile-ring] body #cw .ict-chart-card .bot-chart-fields {grid-template-columns:1fr;gap:6px}
+ html[data-mobile-ring] body #cw .ict-chart-card header {font-size:14px}
+ html[data-mobile-ring] body #cw .ict-chart-card label,
+ html[data-mobile-ring] #scanProWrap .pc-unified-extra .pc-research-alarm label,
+ html[data-mobile-ring] body #scanAlarmNameModal #scNmPaneAyarlar label:not([hidden]) {
+  min-height:36px; font-size:12px!important; gap:8px; align-items:center;
+  display:flex;flex-wrap:nowrap;flex-direction:row;line-height:1.3;
+ }
+ html[data-mobile-ring] body #scanAlarmNameModal #scNmPaneAyarlar select {height:34px!important}
+ html[data-mobile-ring] body #scanAlarmNameModal #scNmPaneAyarlar .row label {white-space:normal}
+ html[data-mobile-ring] body :is(#cw .ict-chart-card,#scanAlarmNameModal,#scanProWrap .pc-research-alarm) input[type=checkbox] {
+  width:20px!important;height:20px!important;flex:0 0 20px;accent-color:var(--mx-accent);
+ }
+ html[data-mobile-ring] body :is(#cw .ict-chart-card,#scanAlarmNameModal .sc-name-modal) button {
+  min-height:36px; box-shadow:var(--mx-raise); border-radius:11px;
+  color:var(--mx-key-ink);border:1px solid var(--mx-edge);background:var(--mx-lens),var(--mx-key);
+ }
+ html[data-mobile-ring] body #scanAlarmNameModal[data-avwap-delivery] #scNmTabs {display:none!important}
+ html[data-mobile-ring] body #scanAlarmNameModal #scanAlarmNameSave {background:var(--mx-lens),var(--mx-hot)!important;color:var(--mx-hot-ink)!important}
+ html[data-mobile-ring] body #scanAlarmNameModal #scNmPaneAyarlar {overscroll-behavior:contain}
+ html[data-mobile-ring] body #cw .ict-chart-card .bot-chart-actions {gap:8px; margin-top:9px}
+ html[data-mobile-ring] body #cw .ict-chart-card .bot-chart-actions button {flex:1}
+ html[data-mobile-ring] #scanProWrap #scBotRows .pc-unified-only.pc-premium-card .radar-bot-titleline button:active:not(:disabled),
+ html[data-mobile-ring] #scanProWrap #scBotRows .pc-unified-settings button:active:not(:disabled),
+ html[data-mobile-ring] body :is(#cw .ict-chart-card,#scanAlarmNameModal) button:active:not(:disabled) {
+  box-shadow:var(--mx-press)!important
+ }
+}

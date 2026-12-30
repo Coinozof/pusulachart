@@ -20,12 +20,12 @@ def inspect_wheel(page,expected):
           const br=b.getBoundingClientRect(),l=b.querySelector('span'),s=b.querySelector('svg'),row=getComputedStyle(b).flexDirection==='row';
           const center={x:br.left+br.width/2,y:br.top+br.height/2},hit=document.elementFromPoint(center.x,center.y)?.closest('[data-ring-action]');
           return {id:b.dataset.ringAction,inside:br.left>=r.left-2&&br.right<=r.right+2&&br.top>=r.top-2&&br.bottom<=r.bottom+2,
-            hit:!!hit,labelFit:l.scrollWidth<=l.clientWidth+2&&(row?l.offsetHeight<=b.offsetHeight+2:l.offsetHeight+(s?.getBoundingClientRect().height||0)<=b.offsetHeight+3)};
+            hit:hit===b,labelFit:l.scrollWidth<=l.clientWidth+2&&(row?l.offsetHeight<=b.offsetHeight+2:l.offsetHeight+(s?.getBoundingClientRect().height||0)<=b.offsetHeight+3)};
         })};
     }""")
     w,v=result['wheel'],result['viewport']
     assert abs((w['right']-w['left'])-246)<1 and abs((w['bottom']-w['top'])-246)<1,result
-    assert w['left']>=-1 and w['right']<=v['width']+1 and w['top']>=-1 and w['bottom']<=v['height']+1,result
+    assert -13<=w['left']<=-11 and w['right']<=v['width']+1 and w['top']>=-1 and w['bottom']<=v['height']+1,result
     ids=[x['id'] for x in result['items']]
     assert ids==expected,(ids,expected)
     assert result['pathCount']==len(expected),result
@@ -59,9 +59,10 @@ def get_catalog(page):
 with sync_playwright() as p:
     browser=getattr(p,engine).launch(executable_path=os.getenv('CHROMIUM') or None)
     for width in widths:
-        page=browser.new_page(viewport={'width':width,'height':844},has_touch=True,is_mobile=True,reduced_motion='reduce')
+        page=browser.new_page(viewport={'width':width,'height':844},has_touch=True,is_mobile=True,reduced_motion='reduce',service_workers='block')
         page.set_default_timeout(10000)
         page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(base) or r.request.url.startswith('data:') else r.abort())
+        page.route_web_socket('**/*', lambda ws: None)
         page.goto(url,wait_until='domcontentloaded')
         expect(page.locator('#pcMobRingLaunch')).to_be_visible()
         catalog=get_catalog(page)
@@ -70,7 +71,23 @@ with sync_playwright() as p:
         page.evaluate("""() => {const b=window.__pcMobBridge;window.__ringDrawingCalls=[];
           for(const name of ['setTool','setEmoji','setMagnetMode','toggleVisibility']){const original=b[name];b[name]=function(...args){window.__ringDrawingCalls.push([name,...args]);return original.apply(this,args);};}}""")
         group_ids=['draw-group-'+g['id'] for g in groups]
-        open_drawing(page);inspect_wheel(page,group_ids)
+        # Native touch: drawing projects seven real shortcuts, but every
+        # third-level selection is internal, including the small submenus.
+        page.locator('#pcMobRingLaunch').tap()
+        page.locator('[data-ring-group=draw]').tap()
+        fan=page.locator('#pcMobRingDialog .ring-satellite')
+        expected=['drawing','drawing-favorites','undo','redo','magnet','visibility','measure']
+        assert fan.evaluate_all("a=>a.map(x=>x.dataset.ringAction)") == expected
+        for key,children in [('magnet',['magnet-strong','magnet-weak']),
+                             ('visibility',['visibility-draw','visibility-ind','visibility-all'])]:
+            tap(page,key)
+            expect(fan).to_have_count(0)
+            inspect_wheel(page,children)
+            back(page)
+            assert fan.evaluate_all("a=>a.map(x=>x.dataset.ringAction)") == expected
+        tap(page,'drawing')
+        expect(fan).to_have_count(0)
+        inspect_wheel(page,group_ids)
         # Each nested card can be backed out of one level at a time; returning preserves the menu.
         for g in groups:
             gid='draw-group-'+g['id'];tap(page,gid)

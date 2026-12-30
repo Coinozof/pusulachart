@@ -90,7 +90,14 @@ function mount(key,label,short){
     const n=document.createElement('p');n.textContent='Yalnız gerçekleşen ileri sanal giriş/TP/çıkışlar. Bilgisayar ve telefon için arka plan bildirimi ve cihaz eşleştirmesi gerekir.';card.append(n);card.hidden=false;return;}
 
   if(isResearch&&!alarmMode){const sel=q('#'+key+'List');if(sel&&!sel.disabled){const v=sel.value,lists=window.__pcIctHost?.()?.favLists||[];if(window.PusulaBotScope)window.PusulaBotScope.fill(sel,window.__pcIctHost?.(),{validated:key==='senior'});else{sel.replaceChildren(new Option('Grafikteki parite','current'),...lists.map(x=>new Option(x.name||x.id,'fl:'+x.id)));if([...sel.options].some(o=>o.value===v))sel.value=v;}}}
-  if(alarmMode&&key==='avwap'){const original=q('.radar-bot-notify',root);if(original&&!original.disabled){close();original.click();return;}const n=document.createElement('small');n.textContent='AVWAP-3XG bildirimleri masaüstünde yönetilir.';card.append(n);card.hidden=false;return;}
+  if(alarmMode&&key==='avwap'){
+   if(document.documentElement.hasAttribute('data-mobile-ring')&&matchMedia('(max-width:767px)').matches&&window.__pcNativeBotCardBridge?.alarm){
+     close();
+     if(!q('#scanProWrap')?.getClientRects().length)q('#pcMobRadarBtn')?.click();
+     window.__pcNativeBotCardBridge.alarm('avwap');
+     return;
+   }
+   const original=q('.radar-bot-notify',root);if(original&&!original.disabled){close();original.click();return;}const n=document.createElement('small');n.textContent='AVWAP-3XG bildirimleri masaüstünde yönetilir.';card.append(n);card.hidden=false;return;}
   if(alarmMode&&key==='czf'&&q('#czfMtfAlerts')?.hidden)q('.radar-bot-notify',root)?.click();
   if(!alarmMode&&key==='alfa'&&(root.dataset.alfaMain==='v2'?q('#alfaPa2Settings')?.hidden:q('#scAlfaSettingsBox')?.hidden))q('#scAlfaSettingsBtn')?.click();
   const f=document.createElement('div');f.className='bot-chart-fields';for(const [i,field] of [...new Set(originalFields(key,alarmMode))].entries())mirror(f,field,key,i);card.append(f);
