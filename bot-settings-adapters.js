@@ -103,7 +103,7 @@ function mountResearch(key,{runtime,host,session,busy,testResult,closeMarket}){
  root.addEventListener('pusula-paper-account-ready',()=>{if(runtime.isCurrent())view.refresh();});
  return {readPolicy,refresh:view.refresh};
 }
-function mountAlfa({runtime,host,session,active,busy,testRunning,testResult,backtest,stopTest,legacyActive,closeMarket,hasOpen}){
+function mountAlfa({runtime,host,session,active,busy,testRunning,testResult,backtest,stopTest,legacyActive,closeMarket,hasOpen,cloudMode,cloudStatus,cloudAction}){
  const key='alfa',body=$('alfaPa2Root');if(!body||!root.__pcUnifiedSettingsEnabled||!P()||!V()||body.querySelector('[data-unified-bot]'))return null;
  body.dataset.pcUnifiedPreview='1';const store='pc-unified-card-v3:alfa';let draft;try{draft=JSON.parse(runtime.dataStorage.getItem(store)||'null');}catch{}
  if(!draft)draft={scope:$('alfaPa2List')?.value||'current',frame:'all',strategy:'all',cash:Number($('alfaPa2Cash')?.value)||1000};
@@ -120,8 +120,27 @@ function mountAlfa({runtime,host,session,active,busy,testRunning,testResult,back
   rules:()=>[...(body.querySelector('[data-pc-rule-tools] ul')?.querySelectorAll('li')||[])].map(x=>x.textContent),info:()=>['Alfa PA V2 sanal işlemler; gerçek emir yok. TP1 kısmi; TP2 kalan pozisyonu kapatır. TP2 hedefi TP1’den önce ise kısmi TP1 yok.','TP1 sonrası seçilen stop yalnız riski azaltır. LTF/HTF kapanmış 3+3 pivot yapısı. Geçmiş test gerçek Binance mumlarıyla; mum içi sıralama muhafazakâr, gerçek kotasyon değil.'],alarm(){const b=[...body.querySelectorAll('[data-pc-rule-tools] button')].find(b=>b.textContent.trim()==='Alarm');if(b)b.click();else throw Error('Alarm kontrolü hazır değil.');}
  };
  withSavedEditor(adapter,{get:()=>draft,set:v=>{draft=v;},storage:runtime.dataStorage,key:store,running:()=>active()||runtime.wasActive(),existing:()=>!!session(),existingPolicy:()=>session()?.wallet?.cardPolicy,existingValues:()=>session()?.wallet?.cardPolicy??null,runtime,archive:()=>$('alfaPa2New'),open:hasOpen,validate:validateDraft});
+ const oldCloudMethods=Object.fromEntries(['current','summaryContext','history','set','save','start','stop','closeMarket','backtest','resumeOld'].map(k=>[k,adapter[k]?.bind(adapter)]));
+ const cloudLine=document.createElement('div');cloudLine.hidden=true;cloudLine.dataset.alfaCloudStatus='1';cloudLine.style.cssText='font-size:11px;font-weight:600;padding:4px 8px;line-height:1.35';body.closest('[data-radar-bot],.radar-bot')?.querySelector('.radar-bot-head')?.append(cloudLine);if(!cloudLine.isConnected)body.prepend(cloudLine);
+ let loadedCloudId=null;
+ function cloudSnapshot(){const x=cloudStatus?.();const use=!!cloudMode?.();cloudLine.hidden=!use;if(use&&x&&cloudLine.textContent!==x.description)cloudLine.textContent=x.description;
+   if(use&&x?.session&&loadedCloudId!==x.session.startedAt){loadedCloudId=x.session.startedAt;draft=draftDefaults({...x.session.policy,_saved:false});}
+   if(!use||!x?.session)loadedCloudId=null;return use?x:null;}
+ const cloudPolicy=()=>P().normalize(draft);
+ adapter.current=()=>{const x=cloudSnapshot(),local=oldCloudMethods.current();if(!x)return local;const r=x.session,locked=x.active||x.busy||testRunning(),needsSave=!locked&&!draft._saved;
+   return {...local,values:x.active?r?.policy??draft:draft,locked,canSave:!locked,needsSave,canStart:x.loaded&&!locked&&!!draft._saved&&r?.state!=='blocked',canStop:!!x.active&&!x.busy,canBacktest:!locked&&!!draft._saved,canResumeOld:!locked&&!!r&&policySignature(r.policy)!==policySignature(draft),description:x.description+(needsSave?' · Kaydet ile ayarları onaylayın.':''),testRunning:testRunning()};};
+ adapter.summaryContext=()=>{const x=cloudSnapshot();if(!x)return oldCloudMethods.summaryContext();return {active:x.active,symbols:x.session?.config?.symbols??null,rows:x.loaded?x.history:null};};
+ adapter.history=()=>{const x=cloudSnapshot();const legacy=oldCloudMethods.history();if(!x)return legacy;const prior=x.archives.flatMap(a=>a.history||[]);return [...x.history,...prior,...legacy.map(r=>({...r,reason:'Eski Binance · '+(r.reason||'')}))];};
+ adapter.set=(k,v)=>{if(!cloudSnapshot())return oldCloudMethods.set(k,v);if(adapter.current().locked)throw Error('Önce bulut botunu durdurun.');const next={...draft,[k]:v,_saved:false};if(k==='allocation'&&!v)next.amount=null;if(k==='allocation'&&v==='percent'&&Number(next.amount)>100)next.amount=null;P().normalize(next);draft=next;};
+ adapter.save=()=>{if(!cloudSnapshot())return oldCloudMethods.save();if(adapter.current().locked)throw Error('Önce botu durdurun.');const p=validateDraft();if(!p.leverage||!p.allocation||!p.amount||p.available==null)throw Error('Kaldıraç, bakiye payı, miktar ve kullanılabilir bakiye seçin.');draft={...p,_saved:true};runtime.dataStorage.setItem(store,JSON.stringify(draft));};
+ adapter.start=async()=>{const x=cloudSnapshot();if(!x)return oldCloudMethods.start();if(!draft._saved)throw Error('ÖNCE AYARLARI DÜZENLEYEREK KAYDETE BASINIZ');if(!x.loaded||x.active||x.busy)throw Error('Bulut oturumu hazır değil.');const p=cloudPolicy();if(x.session&&policySignature(x.session.policy)!==policySignature(p)){if(x.history.some(r=>r.status==='open')||x.session.pending?.length)throw Error('Açık/bekleyen Kraken işlemleri korunur. Önce marketten kapatın.');await cloudAction('archive');}await cloudAction('start',p);};
+ adapter.stop=async()=>{if(!cloudSnapshot())return oldCloudMethods.stop();await cloudAction('stop');draft={...draft,_saved:false};runtime.dataStorage.setItem(store,JSON.stringify(draft));};
+ adapter.closeMarket=async()=>{if(!cloudSnapshot())return oldCloudMethods.closeMarket();await cloudAction('close');draft={...draft,_saved:false};runtime.dataStorage.setItem(store,JSON.stringify(draft));};
+ adapter.resumeOld=()=>{const x=cloudSnapshot();if(x?.session){draft={...x.session.policy,_saved:false};return;}if(!x)return oldCloudMethods.resumeOld();throw Error('Önceki bulut ayarları yok.');};
+ adapter.canArchiveCloud=()=>{const x=cloudSnapshot();if(!x)return null;return !!x.session&&!x.active&&!x.busy&&!x.history.some(r=>r.status==='open')&&!x.session.pending?.length;};
+ adapter.archiveCloud=async()=>{if(!cloudSnapshot()?.session)throw Error('Arşivlenecek bulut oturumu yok.');await cloudAction('archive');loadedCloudId=null;draft={...draft,_saved:false};};
  const view=V().mount(body,adapter),observer=new MutationObserver(()=>queueMicrotask(view.refresh));for(const el of [$('alfaPa2Status'),$('alfaPa2Start'),$('alfaPa2Stop'),$('alfaPa2List')])if(el)observer.observe(el,{subtree:true,attributes:true,childList:true,characterData:true,attributeFilter:['disabled']});
- return {readPolicy,refresh:view.refresh};
+ root.addEventListener('pusula-alfa-paper-state',()=>{view.refresh();root.PusulaPremiumBotSummary?.refreshAll();});return {readPolicy,refresh:view.refresh};
 }
 // Shared configuration adapter for native Senior (the original validated
 // research report remains separate from its actual selectable date test).

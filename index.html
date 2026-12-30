@@ -8799,7 +8799,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
             <div id="j-test-device-controls" class="journal-options" hidden>
               <label>Cihaz
                 <select id="j-test-device" class="sel" aria-label="Test Et cihaz filtresi">
-                  <option value="">Tümü</option><option value="desktop">Bilgisayar</option><option value="mobile">Mobil</option><option value="legacy">Eski / kaynak bilinmiyor</option>
+                  <option value="">Tümü</option><option value="desktop">Bilgisayar</option><option value="mobile">Mobil</option><option value="legacy">Eski / kaynak bilinmiyor</option><option value="cloud">Bulut Botu · Kraken Spot</option>
                 </select>
               </label>
             </div>
@@ -12214,7 +12214,7 @@ function* paintPineSteps(ctx,out,X){
 
 </script>
 <script src="./futures-data-engine.js?v=202612252105"></script>
-<script src="bot-journal-display.js?v=1"></script><script src="./account-workspace.js?v=20261230-rbb-single-cloud"></script>
+<script src="bot-journal-display.js?v=1"></script><script src="./account-workspace.js?v=alfacloud20261230"></script>
 <script src="./avwap3x-panel.js?v=202612261608"></script>
 <script src="./bot-time-select.js?v=202612252324"></script>
 <script src="./czf-mtf-backtest.js?v=rev5-202612271350"></script>
@@ -46565,9 +46565,9 @@ function renderJournalDashboard(trades, sharedTimezone) {
 }
 
 const journalTestFilters={scan:'',sym:'',side:'',status:'',device:''};
-const botTestDevice=row=>!isBotTestRow(row)?'':row.source==='ai_sim_mobile'?'mobile':
+const botTestDevice=row=>!isBotTestRow(row)?'':row.cloudPaper?'cloud':row.source==='ai_sim_mobile'?'mobile':
   row.runDevice==='desktop'?'desktop':'legacy';
-const botTestDeviceName=row=>({mobile:'Mobil',desktop:'Bilgisayar',legacy:'Eski kayıt'}[botTestDevice(row)]||'');
+const botTestDeviceName=row=>({mobile:'Mobil',desktop:'Bilgisayar',legacy:'Eski kayıt',cloud:'Bulut Botu · Kraken Spot'}[botTestDevice(row)]||'');
 const journalTestSources=new Set(['backtest','backtest-desktop','backtest-mobile']);
 const journalTestBySource=(rows,source)=>rows.filter(row=>isBotTestRow(row) &&
   (source==='backtest' || botTestDevice(row)===source.slice('backtest-'.length)));
@@ -46597,10 +46597,10 @@ function renderJournalRows(trades, filterOpts=null) {
     const onChart=trade.source==='projection' && trade.sym===curSym.s && trade.tf===curTf.k && !replay.active && !isLoading && marketFeedOnline;
     const paper=trade.source==='paper';
     const isAiSim=isBotTestRow(trade);
-    const liveAiMark=isAiSim && trade.researchPaper ? trade.mark : isAiSim ? ((typeof T!=='undefined' && Number.isFinite(T[trade.sym]?.p)) ? T[trade.sym].p : (trade.sym===curSym?.s && bars.length ? bars.at(-1)?.c : trade.mark)) : null;
+    const liveAiMark=isAiSim && (trade.researchPaper||trade.cloudPaper) ? trade.mark : isAiSim ? ((typeof T!=='undefined' && Number.isFinite(T[trade.sym]?.p)) ? T[trade.sym].p : (trade.sym===curSym?.s && bars.length ? bars.at(-1)?.c : trade.mark)) : null;
     const mark=isAiSim ? (liveAiMark ?? trade.mark ?? trade.entry) : paper ? paperTradeMark(trade) : onChart ? (bars.at(-1)?.c ?? trade.mark) : trade.mark;
     const dirDiff=trade.side==='SHORT' ? (trade.entry - mark) : (mark - trade.entry);
-    const pnl=trade.researchPaper ? trade.pnl : trade.status==='closed' ? trade.pnl : trade.status==='open' ? (isAiSim ? ((trade.realizedPartialPnl || 0) + dirDiff * (trade.qty || ((trade.value || 100) / (trade.entry || 1)))) : paper ? paperOpenPnl(trade,mark) : journalPnl(trade,mark)) : null;
+    const pnl=trade.researchPaper||trade.cloudPaper ? trade.pnl : trade.status==='closed' ? trade.pnl : trade.status==='open' ? (isAiSim ? ((trade.realizedPartialPnl || 0) + dirDiff * (trade.qty || ((trade.value || 100) / (trade.entry || 1)))) : paper ? paperOpenPnl(trade,mark) : journalPnl(trade,mark)) : null;
     const scanShort=isAiSim ? journalBotTag(trade.botTag) : paper ? (paperTypeNames[trade.kind] || 'Deneme') : trade.source==='indicator' ? (trade.title || 'Göst').slice(0,10) : trade.source==='projection' ? 'L/S' : 'Elle';
     const status=journalStatusLabel(trade);
     const statusTip=trade.reasonDetail || (trade.reason && !journalLabels[trade.reason] ? trade.reason : status);
@@ -46617,7 +46617,7 @@ function renderJournalRows(trades, filterOpts=null) {
     const tfCellHtml = trade.tf
       ? `<span class="sc-badge j-tf-badge" style="font-family:var(--mono);font-weight:700" title="İşlemin açıldığı zaman dilimi: ${esc(tfLabel)}">${esc(tfLabel)}</span>`
       : '—';
-    return `<tr${rowCls}><td><span class="sc-badge ${isAiSim?'ai-al':'neu'}" title="İşlemi açan bot / tarama">${esc(scanShort)}${isAiSim && journalBotTag(trade.botTag)==='AVWAP-3XG' ? ' · '+esc(botTestDeviceName(trade)) : ''}</span></td>
+    return `<tr${rowCls}><td><span class="sc-badge ${isAiSim?'ai-al':'neu'}" title="İşlemi açan bot / tarama">${esc(scanShort)}${isAiSim && (trade.cloudPaper||journalBotTag(trade.botTag)==='AVWAP-3XG') ? ' · '+esc(botTestDeviceName(trade)) : ''}</span></td>
       <td><button type="button" class="j-sym-link" data-jsym="${esc(trade.sym)}" data-jtf="${esc(trade.tf || '')}" title="Üstteki grafikte aç">${esc(trade.sym)}</button>${buyTag}${tp1Tag}</td>
       <td>${tfCellHtml}</td>
       <td class="${trade.side==='LONG'?'up':'down'}">${esc(trade.side)}</td>
@@ -46773,6 +46773,13 @@ window.addEventListener('pusula-cloud-test-journal',()=>{
   if (!journalPanelOpen()) return;
   if (journalView==='backtest' || sharedJournalDashboard()) renderJournal();
 });
+function alfaCloudJournalRows(){
+  const cloud=accountWorkspace.alfaCloudRead?.();
+  if(!cloud?.loaded)return [];
+  const rows=[...(cloud.session?.history||[]),...cloud.archives.flatMap(a=>a.history||[])],seen=new Set();
+  return rows.filter(r=>r.cloudPaper&&r.testExchange==='kraken'&&r.id&&!seen.has(r.id)&&seen.add(r.id)).map(r=>({...r,_jIdx:undefined}));
+}
+window.addEventListener('pusula-alfa-paper-state',()=>{if(journalPanelOpen()&&journalView==='backtest'&&!accountWorkspace.alfaCloudRead()?.busy)renderJournal();});
 function renderJournal() {
   journalClearScope=null;
   journalDisplayedTestRows=[];
@@ -46811,10 +46818,10 @@ function renderJournal() {
   if (archiveView) { renderJournalBacktests(); return; }
   if (aiSimView) {
     if (typeof window.pcUpdateAiSimTrades === 'function') window.pcUpdateAiSimTrades();
-    const aiRows=cloudAiView
+    const aiRows=[...alfaCloudJournalRows(),...(cloudAiView
       ? (cloudTestRows || state.journal.filter(isBotTestRow))
         .map(row=>({...row,_jIdx:undefined}))
-      : state.journal.flatMap((row,_jIdx)=>isBotTestRow(row)?[{...row,_jIdx}]:[]);
+      : state.journal.flatMap((row,_jIdx)=>isBotTestRow(row)?[{...row,_jIdx}]:[]))];
     const scanOf=(r)=>journalBotTag(r.botTag);
     const symOf=(r)=>String(r.sym || '');
     const sideOf=(r)=>String(r.side || '');
@@ -46864,6 +46871,7 @@ function renderJournal() {
     const statWins=statClosedRows.filter(r=>Number.isFinite(r.pnl) && r.pnl>0).length;
     const statWinPct=statClosedCnt>0 ? (statWins/statClosedCnt)*100 : 0;
     const calcLivePnl=(r)=>{
+      if(r.cloudPaper)return Number.isFinite(r.pnl)?r.pnl:0;
       if (r.status==='closed') return Number.isFinite(r.pnl) ? r.pnl : 0;
       const liveMark=(typeof T!=='undefined' && Number.isFinite(T[r.sym]?.p)) ? T[r.sym].p : (r.sym===curSym?.s && bars.length ? bars.at(-1)?.c : r.mark);
       const mk=liveMark ?? r.mark ?? r.entry;
@@ -46896,7 +46904,7 @@ function renderJournal() {
     }
     const filterOpts={ scans: allScans, syms: allSyms, sides: allSides, statuses: allStatuses, keepHeader: aiRows.length > 0 || allScans.length > 0 };
     journalDisplayedTestRows=filteredRows;
-    journalClearScope={rows:filteredRows,shared:false,label:'Test Et · Ekrandaki filtre'};
+    journalClearScope={rows:filteredRows.filter(r=>!r.cloudPaper),shared:false,label:'Test Et · Ekrandaki yerel filtre'};
     writeJournalHtml(renderJournalRows(filteredRows,filterOpts));
     return;
   }
@@ -47172,8 +47180,8 @@ function exportJournalExcel() {
     const onChart=tr.source==='projection' && tr.sym===curSym.s && tr.tf===curTf.k && !replay.active && !isLoading && marketFeedOnline;
     const isP=tr.source==='paper';
     const mark=isP ? paperTradeMark(tr) : onChart ? (bars.at(-1)?.c ?? tr.mark) : tr.mark;
-    const pnl=tr.status==='closed' ? tr.pnl : tr.status==='open' ? (isP?paperOpenPnl(tr,mark):journalPnl(tr,mark)) : null;
-    const srcLabel=isBotTestRow(tr) ? (journalBotTag(tr.botTag)==='AVWAP-3XG' ? 'Test Et · AVWAP-3XG · '+botTestDeviceName(tr) : 'Test Et · Yapay Zeka ($100 Sim)') : isP ? 'Deneme · '+(paperTypeNames[tr.kind]||'') : tr.source==='indicator' ? (tr.title||'Gösterge') : tr.source==='projection' ? 'Long/Short' : 'Elle kayıt';
+    const pnl=tr.cloudPaper?tr.pnl:tr.status==='closed' ? tr.pnl : tr.status==='open' ? (isP?paperOpenPnl(tr,mark):journalPnl(tr,mark)) : null;
+    const srcLabel=tr.cloudPaper?'Test Et · Bulut Botu · Kraken Spot':isBotTestRow(tr) ? (journalBotTag(tr.botTag)==='AVWAP-3XG' ? 'Test Et · AVWAP-3XG · '+botTestDeviceName(tr) : 'Test Et · Yapay Zeka ($100 Sim)') : isP ? 'Deneme · '+(paperTypeNames[tr.kind]||'') : tr.source==='indicator' ? (tr.title||'Gösterge') : tr.source==='projection' ? 'Long/Short' : 'Elle kayıt';
     const stLabel=journalStatusLabel(tr);
     return [
       tr.sym||'', srcLabel, tr.tf||'', tr.side||'', stLabel, ts(tr.t),
@@ -56187,6 +56195,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function scanAllPairs(reasonLabel = '🔄 Tarama') {
+    if(window.PusulaAccountWorkspace?.alfaCloudRead?.()?.session)return;
     const h = getHost();
     if (!h) return;
     populateListSelector();
@@ -56298,6 +56307,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (id === 'scAlfaStartBtn') {
+      if(window.PusulaAccountWorkspace?.alfaCloudRead?.()?.session){setLiveNote('Alfa Bulut Botu mevcut karttan yönetilir; eski motor başlatılmadı.','warn');return;}
       readCfgFromForm();
       state.runCfg = {...state.cfg};
       state.runTf = state.tfMode==='auto'?chartTfForAlfa(getHost()?.curTf?.k):state.tfMode;
@@ -56471,9 +56481,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const h=getHost(),since=state.startedAtTs;if(markBusy||!since||!state.running||state.viewMode!=='LIVE'||Date.now()-lastMarkPoll<5000||!h?.legacyJournal?.(since).some(r=>r.status==='open'))return;
     markBusy=true;lastMarkPoll=Date.now();try{
       const quotes=await window.__pcIctHost().request('/ticker/bookTicker',{});
-      if(state.running&&state.viewMode==='LIVE'&&state.startedAtTs===since&&h.markLegacyAlfa(since,quotes,state.runCfg||state.cfg,Date.now()))renderPanel();
+      if(!window.PusulaAccountWorkspace?.alfaCloudRead?.()?.session&&state.running&&state.viewMode==='LIVE'&&state.startedAtTs===since&&h.markLegacyAlfa(since,quotes,state.runCfg||state.cfg,Date.now()))renderPanel();
     }catch{/* Frozen last valid mark: never invent a fill while disconnected. */}finally{markBusy=false;}
   }
+  window.addEventListener('pusula-alfa-paper-state',()=>{
+    if(window.PusulaAccountWorkspace?.alfaCloudRead?.()?.session&&state.running){
+      state.running=false;state.scanning=false;state.scanToken++;persistState();renderPanel();
+    }
+  });
   // Initial sync and independent account/market refresh loop
   populateListSelector();
   syncFormFromCfg();
@@ -56512,9 +56527,9 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="hybrid-bot/market-pulse-engine.js?v=card3"></script>
 <script src="bot-settings-market.js?v=card3"></script>
 <script src="bot-premium-summary.js?v=20261230-rbb-single-cloud"></script>
-<script src="bot-settings-view.js?v=20261230-rbb-single-cloud"></script>
+<script src="bot-settings-view.js?v=alfacloud-20261230-rbb-single-cloud"></script>
 <script src="bot-settings-events.js?v=card3"></script>
-<script src="bot-settings-adapters.js?v=market-close2-sync"></script>
+<script src="bot-settings-adapters.js?v=alfacloud20261230"></script>
 <script>window.__pcUnifiedSettingsEnabled=new URLSearchParams(location.search).get('botCardV3')==='preview'||(!['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).get('botCardV3')!=='legacy');</script>
 <script src="bot-scope.js?v=202612261608"></script>
 <script src="ict-panel.js?v=compact-trade1"></script>
@@ -56539,9 +56554,9 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="paper-market-close-data.js?v=market-close2"></script>
 <script type="module" src="rev-czf-bot-panel.mjs?v=20261230-rbb-single-cloud"></script>
 <script src="don-czf-retired.js?v=1"></script>
-<script src="alfa-pa-v2/paper-session.js?v=market-close1" defer></script>
+<script src="alfa-pa-v2/paper-session.js?v=alfacloud20261230" defer></script>
 <script src="alfa-pa-v2/research.js?v=20261225pa2" defer></script>
-<script src="alfa-pa-v2/panel.js?v=alarm-center1" defer></script>
+<script src="alfa-pa-v2/panel.js?v=alfacloud20261230" defer></script>
 
 <script id="pcChartGroupCollector">
 (()=>{

@@ -1,5 +1,6 @@
 /* Isolated account-scoped spot-reference simulation, first REV-CZF daily pilot. */
 import {spotCandles,spotTrade,seedServer,serverStep,summarize,pauseServer,failure,MARKET,frameStep,closeServerMarket} from './spot-paper-runtime.mjs';
+import * as ALFA from './alfa-cloud-runtime.mjs';
 const origin='https://coinozof.github.io';
 const response=(x,status=200)=>Response.json(x,{status});
 const wait=60000;
@@ -27,7 +28,8 @@ async function bounded(request){
  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
 export default{async fetch(req,env){
- if(new URL(req.url).pathname!=='/v1/spot-paper')return response({error:'Bulunamadı.'},404);
+ const path=new URL(req.url).pathname,alfa=path==='/v1/alfa-paper';
+ if(path!=='/v1/spot-paper'&&!alfa)return response({error:'Bulunamadı.'},404);
  if(req.headers.get('Origin')!==origin)return response({error:'Geçersiz kaynak.'},403);
  let r;
  if(req.method==='OPTIONS')r=new Response(null,{status:204});
@@ -35,11 +37,11 @@ export default{async fetch(req,env){
  else{
   try{
    const input=await bounded(req);
-   if(!['start','status','stop','close'].includes(input.action)||input.market!==MARKET)r=response({error:'Geçersiz işlem.'},400);
+   if(!(alfa?['start','status','stop','close','archive']:['start','status','stop','close']).includes(input.action)||input.market!==MARKET)r=response({error:'Geçersiz işlem.'},400);
    else{
     const id=await account(env,req,input);
     if(!id)r=response({error:'Hesap doğrulanamadı.'},401);
-    else r=await env.SPOT_PAPER.get(env.SPOT_PAPER.idFromName('kraken:'+id)).fetch('https://internal/'+input.action,{method:'POST',body:JSON.stringify({symbol:input.symbol,policy:input.policy,frame:input.frame})});
+    else r=await env.SPOT_PAPER.get(env.SPOT_PAPER.idFromName((alfa?'kraken:alfa:':'kraken:')+id)).fetch('https://internal/'+(alfa?'alfa/':'')+input.action,{method:'POST',body:JSON.stringify(alfa?input.config??{}:{symbol:input.symbol,policy:input.policy,frame:input.frame})});
    }
   }catch{r=response({error:'Sunucu isteği geçersiz veya erişilemedi.'},400)}
  }
@@ -50,6 +52,7 @@ export class SpotPaperStore{
  read(){return this.ctx.storage.get('session')}
  async fetch(req){
   const action=new URL(req.url).pathname;
+  if(action.startsWith('/alfa/'))return this.alfaFetch(action.slice(6),req);
   if(action==='/status')return response({mode:'PAPER_ONLY',session:summarize(await this.read())});
   if(action==='/stop'){
    // Preserves open positions and ledger. No implicit liquidation.
@@ -101,8 +104,88 @@ export class SpotPaperStore{
    return response({session:summarize(await this.read())});
   }catch(e){return response({error:'Bot durduruldu; açık işlemler korundu. '+String(e.message).slice(0,120)},400);}
  }
+ async alfaState(){
+  const r=await this.read(),session=ALFA.summary(r),archives=await this.ctx.storage.get('alfa:archives')||[];
+  // Archive rows are read-only, current metrics separate from historical accounts.
+  return {mode:'PAPER_ONLY',session,archives};
+ }
+ async alfaFetch(action,req){
+  if(action==='status')return response(await this.alfaState());
+  if(action==='stop'){await this.ctx.storage.transaction(async tx=>{await tx.put('stopEpoch',Date.now());const old=await tx.get('session');if(old)await tx.put('session',ALFA.pause(old,Date.now()));});await this.ctx.storage.deleteAlarm();return response(await this.alfaState());}
+  if(!['start','close','archive'].includes(action))return response({error:'Bulunamadı.'},404);
+  if(this.running)return response({error:'Başka Alfa işlemi sürüyor.'},409);
+  const task=action==='start'?this.alfaStart(req):action==='close'?this.alfaClose():this.alfaArchive();
+  this.running=task.finally(()=>{this.running=null});return this.running;
+ }
+ async alfaStart(req){
+  try{const input=await req.json(),config=ALFA.validate(input),now=Date.now(),old=await this.read();
+   if(old?.state==='blocked'||old?.state==='running')return response({error:'Önce mevcut Alfa oturumu durdurulmalı; kayıtlar korundu.',...(await this.alfaState())},409);
+   let record;if(old){if(JSON.stringify(old.config)!==JSON.stringify(config))throw Error('Önce mevcut Alfa oturumunu arşivleyin. Ayarlar değiştirilemez.');record={...old,state:'running',scan:null,error:null,nextAt:null,resumeFloor:now,runId:crypto.randomUUID()};}
+   else {const pairs=await ALFA.resolvePairs(config.symbols);record=ALFA.create(input,pairs,now);}
+   await this.ctx.storage.setAlarm(Date.now()+1000);
+   const started=await this.ctx.storage.transaction(async tx=>{const stop=await tx.get('stopEpoch'),cur=await tx.get('session');if(Number(stop)>now||cur?.state==='running'||cur&&!old)return false;await tx.put('session',record);return true;});
+   if(!started)return response({error:'Başlatma durduruldu.'},409);return response(await this.alfaState());
+  }catch(e){return response({error:String(e.message).slice(0,200)},400);}
+ }
+ async alfaArchive(){
+  try{await this.ctx.storage.transaction(async tx=>{const old=await tx.get('session');if(!old||old.state==='running'||Object.keys(old.ledger.positions).length||Object.keys(old.ledger.pendingLimits||{}).length)throw Error('Arşivlemeden önce bot durmalı, açık ve bekleyen işlemler tamamlanmalı.');
+    const archives=await tx.get('alfa:archives')||[];if(archives.length>=20)throw Error('Arşiv sınırı dolu; eski kayıtlar korunuyor.');
+    await tx.put('alfa:archives',[...archives,{id:old.ledger.id,at:Date.now(),history:ALFA.summary(old).history}]);await tx.delete('session');});
+   await this.ctx.storage.deleteAlarm();return response(await this.alfaState());
+  }catch(e){return response({error:String(e.message).slice(0,200)},400);}
+ }
+ async alfaClose(){
+  try{const now=Date.now();await this.ctx.storage.transaction(async tx=>{await tx.put('stopEpoch',now);const old=await tx.get('session');if(old)await tx.put('session',ALFA.pause(old,now));});await this.ctx.storage.deleteAlarm();
+   const prior=await this.read();if(!prior)return response(await this.alfaState());
+   const symbols=[...new Set(Object.values(prior.ledger.positions).map(p=>p.sym))],quotes=await ALFA.quotesFor(symbols,prior.pairs);
+   const committed=await this.ctx.storage.transaction(async tx=>{const cur=await tx.get('session');if(!cur||cur.runId!==prior.runId||cur.state!=='paused')return false;await tx.put('session',ALFA.closeMarket(cur,quotes,Date.now()));return true;});
+   if(!committed)return response({error:'Oturum değişti; kayıtlar korundu.'},409);return response(await this.alfaState());
+  }catch(e){return response({error:'Bot durduruldu; işlemler korunuyor. '+String(e.message).slice(0,120)},400);}
+ }
+ async alfaTape(r,symbol,boundary){
+  const pair=r.pairs[symbol],entries=await Promise.all([5,60,1440].map(async interval=>{const key='alfa:ohlc:'+symbol+':'+interval,old=await this.ctx.storage.get(key)||[];
+    let rows;try{rows=await ALFA.candles(pair,interval,boundary,old);}catch(e){if(e.status||!old.length)throw e;rows=await ALFA.candles(pair,interval,boundary,[]);}
+    await this.ctx.storage.put(key,rows);return rows;}));return {raw:entries[0],hours:entries[1],days:entries[2]};
+ }
+ async alfaAlarm(old){
+  if(old.state!=='running')return;const now=Date.now();await this.ctx.storage.setAlarm(now+wait);if(old.nextAt&&now<old.nextAt)return;
+  let next,schedule=wait;
+  try{
+   const guardSymbols=[...new Set([...Object.values(old.ledger.positions).map(p=>p.sym),...Object.values(old.ledger.pendingLimits||{}).map(p=>p.symbol)])],guard=await ALFA.quotesFor(guardSymbols,old.pairs);
+   next=ALFA.advance(old,{now:Date.now(),quotes:guard,structures:old.lastStructures||{}});
+   const boundary=Math.floor(Date.now()/ALFA.FIVE)*ALFA.FIVE;
+   if(next.state==='running'){
+    if(!next.scan&&next.lastBoundary!==boundary)next.scan={boundary,remaining:[...next.config.symbols],plans:[],structures:{},coverage:[]};
+    if(next.scan&&(next.scan.boundary!==boundary||next.warmReady&&Date.now()-next.scan.boundary>90000)){
+      next.lastBoundary=next.scan.boundary;next.scan=null;next.error='Tarama güncelliğini kaybetti; geçmişe giriş yok.';
+    }
+    if(next.scan){
+      const scan=next.scan;
+      // Small batches stay within request limits and stop/resume checks;
+      // risk quotes are processed every invocation, even during warmup.
+      const batch=scan.remaining.splice(0,5),warming=!next.warmReady;
+      for(const s of batch){try{const t=await this.alfaTape(next,s,scan.boundary);
+        if(!warming){const x=ALFA.scanPlans(next.config,s,t.raw,t.hours,t.days,scan.boundary,Math.max(next.startedAt,next.resumeFloor||0));scan.plans.push(...x.candidates);Object.assign(scan.structures,ALFA.structures(next,t.raw,t.hours,t.days,scan.boundary,s));}
+        // First scan validates availability without opening old setups.
+        else ALFA.scanPlans(next.config,s,t.raw,t.hours,t.days,scan.boundary,Math.max(next.startedAt,scan.boundary));
+        scan.coverage.push(s);next.warm[s]=true;
+      }catch(e){if(e.status===429||e.status===418)throw e;next.error=String(e.message).slice(0,150);}}
+      if(scan.remaining.length)schedule=1000;
+      else if(warming){next.warmReady=next.config.symbols.every(s=>next.warm[s]);next.lastBoundary=scan.boundary;next.scan=null;}
+      else if(scan.coverage.length!==next.config.symbols.length||Date.now()-scan.boundary>90000){next.lastBoundary=scan.boundary;next.scan=null;next.error='Eksik/geç veri: yeni işlem yok.';}
+      else if(batch.length){scan.ready=true;schedule=1000;}
+      else {
+       const qSymbols=[...new Set([...guardSymbols,...scan.plans.map(p=>p.symbol)])],quotes=await ALFA.quotesFor(qSymbols,next.pairs);
+       next=ALFA.advance(next,{now:Date.now(),quotes,plans:scan.plans,structures:scan.structures,scanBoundary:scan.boundary,resumeFloor:next.resumeFloor||0});next.lastStructures=scan.structures;next.scan=null;
+      }
+    }
+   }
+  }catch(e){next={...(next||old),error:String(e.message).slice(0,180),lastCheckedAt:now,nextAt:now+Math.max(e.status===429||e.status===418?120000:60000,Number(e.retryAfter||0)*1000||0),...([403,451].includes(e.status)?{state:'blocked'}:{})};}
+  const saved=await this.ctx.storage.transaction(async tx=>{const cur=await tx.get('session');if(!cur||cur.state!=='running'||cur.runId!==old.runId)return false;await tx.put('session',next);return true;});
+  if(saved&&next.state!=='running')await this.ctx.storage.deleteAlarm();else if(saved)await this.ctx.storage.setAlarm(Math.max(Date.now()+schedule,next.nextAt||0));
+ }
  async alarm(){
-  const old=await this.read();if(!old||old.market!==MARKET||old.state!=='running')return;
+  const old=await this.read();if(old?.strategy===ALFA.BOT)return this.alfaAlarm(old);if(!old||old.market!==MARKET||old.state!=='running')return;
   const now=Date.now();
   await this.ctx.storage.setAlarm(now+wait);
   let next;
