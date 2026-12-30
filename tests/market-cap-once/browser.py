@@ -71,7 +71,7 @@ def swipe_remove(page,pair):
 def mobile_menu(page):
     if not page.locator('#pcMobHome').is_visible():page.locator('#pcMobSymBtn').tap()
     expect(page.locator('#pcMobHome')).to_be_visible()
-    page.locator('#pcMobHome #wlFavorites').tap();expect(page.locator('#wlDD')).to_be_visible()
+    page.locator('#pcMobHome #wlColsBtn').tap();expect(page.locator('#wlDD')).to_be_visible()
 def mobile_seed(page,counter):
     before=lists(page);assert ID not in before and counter==[]
     mobile_menu(page)

@@ -74,11 +74,16 @@ with sync_playwright() as p:
             assert dimensions['height']<=46 and dimensions['ico']['width']<=28 and dimensions['sub']=='none',dimensions
             assert dimensions['ico']['right']<=dimensions['sym']['left'] and dimensions['sym']['right']<=dimensions['trend']['left'] and dimensions['trend']['right']<=dimensions['chg']['left'] and dimensions['chg']['right']<=dimensions['price']['left'],dimensions
             assert abs(dimensions['ico']['y']+dimensions['ico']['height']/2-(dimensions['price']['y']+dimensions['price']['height']/2))<3,dimensions
-            expect(page.locator('#pcMobHome #wlColsBtn')).to_have_count(0)
+            expect(page.locator('#pcMobHome .watch-left #wlColsBtn')).to_have_count(1)
             page.locator('#wlFavorites').tap();ensure_bounds(page,'#wlDD')
+            expect(page.locator('#wlDD [data-watch-action=create]')).to_have_count(0)
+            expect(page.locator('#wlDD [data-watch-action=import]')).to_have_count(0)
+            expect(page.locator('#wlDD [data-watch-action=pick]')).to_have_count(0)
+            page.locator('#wlDD [data-watch-action=close]').tap()
+            page.locator('#wlColsBtn').tap();ensure_bounds(page,'#wlDD')
             expect(page.locator('#wlDD [data-watch-action=create]')).to_be_visible()
             expect(page.locator('#wlDD [data-watch-action=import]')).to_be_visible()
-            expect(page.locator('#wlDD [data-watch-menu=columns]')).to_have_count(0)
+            expect(page.locator('#wlDD [data-watch-menu=columns]')).to_be_visible()
             # New default is the previous live size; settings independent.
             font=lambda: rows.first.evaluate("r=>['.mh-sym','.mh-chg','.mh-price'].map(s=>parseFloat(getComputedStyle(r.querySelector(s)).fontSize))")
             assert font()==[13,11,12],font()
@@ -142,7 +147,7 @@ with sync_playwright() as p:
 
             page.locator('#wlDD [data-watch-action=create]').tap();page.locator('#wlRefName').fill('Mobil Test');page.locator('#wlRefEdit button[type=submit]').tap()
             expect(page.locator('#sideTitle-watch')).to_have_text('Mobil Test')
-            if not page.locator('#wlDD').is_visible():page.locator('#wlFavorites').tap()
+            if not page.locator('#wlDD').is_visible():page.locator('#wlColsBtn').tap()
             page.locator('#wlDD [data-watch-action=import]').tap();ensure_bounds(page,'#wlDD')
             expect(page.locator('#wlImportForm')).to_be_visible();page.locator('#wlDD [data-watch-action=close]').tap()
         elif not page.locator('#card-watch').is_visible():page.locator('#btnWatch').click()
@@ -194,8 +199,8 @@ with sync_playwright() as p:
     row=small.locator('#pcMobHomeBody .mh-row[data-mhsym]').first;expect(row).to_be_visible()
     fit=row.evaluate("r=>{const sym=r.querySelector('.mh-sym'),pct=r.querySelector('.mh-chg'),price=r.querySelector('.mh-price');sym.textContent='BTCUSDT.P';pct.textContent='+%12.34';price.textContent='105,123.45';return {row:r.getBoundingClientRect().width,scroll:r.scrollWidth,parts:[sym,pct,price].map(x=>[x.clientWidth,x.scrollWidth]),height:r.getBoundingClientRect().height}}")
     assert fit['scroll']<=fit['row']+1 and all(a>=b-1 for a,b in fit['parts']) and fit['height']<=46,fit
-    small.locator('#wlFavorites').tap();small.locator('[data-watch-action=mobile-font-minus]').tap();small.locator('[data-watch-action=mobile-height-plus]').tap();small.locator('#wlMobileTrendToggle').tap()
-    small.reload();small.wait_for_function('window.__pcMobBridge');small.locator('#pcMobSymBtn').tap();small.locator('#wlFavorites').tap();expect(small.locator('#wlMobileFontValue')).to_have_text('12');expect(small.locator('#wlMobileRowHeightValue')).to_have_text('44');expect(small.locator('#wlMobileTrendToggle')).not_to_be_checked();expect(small.locator('.mh-daytrend').first).to_be_hidden()
+    small.locator('#wlColsBtn').tap();small.locator('[data-watch-action=mobile-font-minus]').tap();small.locator('[data-watch-action=mobile-height-plus]').tap();small.locator('#wlMobileTrendToggle').tap()
+    small.reload();small.wait_for_function('window.__pcMobBridge');small.locator('#pcMobSymBtn').tap();small.locator('#wlColsBtn').tap();expect(small.locator('#wlMobileFontValue')).to_have_text('12');expect(small.locator('#wlMobileRowHeightValue')).to_have_text('44');expect(small.locator('#wlMobileTrendToggle')).not_to_be_checked();expect(small.locator('.mh-daytrend').first).to_be_hidden()
     print('PASS 320px graph/percentage/price fit, daily direction and independent preferences persist after reload',ENGINE,flush=True)
     # A real BTCUSDT.P favorite tap with daily timeframe: exchange denial,
     # no refresh storm/spot substitution, then actual futures candles after expiry.

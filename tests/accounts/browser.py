@@ -3635,7 +3635,9 @@ def watchlist_provider_import(browser,devices):
 
 
 def open_watch_lists(page):
-    if page.locator("#wlBtnLists").is_visible():
+    if page.locator("#pcMobHome #wlColsBtn").is_visible():
+        page.click("#wlColsBtn")
+    elif page.locator("#wlBtnLists").is_visible():
         page.click("#wlBtnLists")
     else:
         page.click("#wlColsBtn")

@@ -136,7 +136,7 @@ def check_watch(page):
     expect(rows.first).to_be_visible()
     fit(page, "#pcMobHome", "#pcMobHomeNav", "#pcMobHomeBody", "#pcMobMiniBar")
     shot(page, "watch")
-    page.tap("#wlBtnLists")
+    page.tap("#wlColsBtn")
     page.wait_for_selector("#wlDD #wlMobileTrendToggle")
     fit(page, "#wlDD")
     # On clear glass the app overrides button faces, so labels may not

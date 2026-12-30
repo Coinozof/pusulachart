@@ -6376,6 +6376,14 @@ html[data-pc-neutral="frost"] #chartSetModal #chartSetTabs button:is(.active,.on
   #wlCategories button:is(:hover,[aria-pressed=true]){color:var(--pc-ui-accent-text,var(--accent));background:var(--sel)}
   #card-watch #wlColsBtn{width:26px;height:28px}
   #card-watch #wlColsBtn svg{width:18px;height:18px}
+  /* Keep the settings and add controls on either side of the Parite heading. */
+  #rightPanel #card-watch .side-card-head:not(:has(#wlColsBtn)){grid-template-columns:minmax(0,1fr);gap:0}
+  #card-watch #hdr-watch:not(:has(#wlColsBtn)){display:none}
+  #card-watch .wl-symbol-header{display:inline-flex;align-items:center;gap:5px;vertical-align:middle}
+  #card-watch .wl-symbol-header .wl-symbol-title{font-size:11px}
+  #card-watch .wl-symbol-header #wlColsBtn{width:22px;height:20px;flex:none}
+  #card-watch .wl-symbol-header #wlColsBtn svg{width:16px;height:16px}
+  #card-watch .wl-symbol-header .wl-header-add{margin-left:3px;flex:none}
   @container (max-width:265px){
     #rightPanel #card-watch .side-card-head{padding-inline:3px 1px;gap:1px}
     #card-watch #wlColsBtn{width:22px}
@@ -7606,7 +7614,10 @@ html #scAiStatusBar #pcRadarAiSettings[aria-expanded=true]{border-color:var(--pc
  html #pcMobHome .watch-left{display:flex!important;align-items:center;gap:6px;min-width:0;justify-content:space-between}
  html #pcMobHome #wlBtnLists{flex:1;min-width:0;text-align:left;display:flex;justify-content:space-between;align-items:center;padding:3px 9px;font:650 12px var(--font);min-height:28px}
  html #pcMobHome #sideTitle-watch{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
- html #pcMobHome #wlAddBtn{width:32px;height:28px;flex:none}
+ html #pcMobHome :is(#wlAddBtn,#wlColsBtn){width:32px;height:28px;flex:none}
+ html #pcMobHome #wlColsBtn svg{width:17px;height:17px}
+ html #pcMobHome #wlColsBtn:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+ html body:has(#pcMobHome.open) #wlDD[data-watch-card=mobile-favorite-picker] .wl-ref-row{min-height:35px}
  html #pcMobHome #wlCategories:not([hidden]){display:flex;align-items:center;gap:3px;padding:1px 0;border-bottom:1px solid var(--line);min-width:0}
  html #pcMobHome #wlCategories div{display:flex;flex:1;min-width:0;gap:3px;overflow-x:auto;scrollbar-width:none;touch-action:pan-x}
  html #pcMobHome #wlCategories button,html #pcMobHome #wlCategories span{flex:none;font:600 11px var(--font);padding:4px 6px;white-space:nowrap}
@@ -28306,6 +28317,21 @@ function wlInit() {
 }
 const wlDD = document.createElement('div'); wlDD.id = 'wlDD'; wlDD.className = 'pop wl-dd watch-overlay hidden'; document.body.appendChild(wlDD);
 const wlMenuButtons = $$('#card-watch [aria-controls="wlDD"]');
+const watchSettingsButton=$('#wlColsBtn'), watchSettingsHome=$('#hdr-watch'), watchSettingsNext=$('#wlPanelClose');
+function restoreWatchSettingsHome(){
+  if(watchSettingsButton.parentElement!==watchSettingsHome)watchSettingsHome.insertBefore(watchSettingsButton,watchSettingsNext);
+}
+function placeWatchSettings(){
+  const heading=!compactSplitToolbar.matches&&$('#wlBody .wl-symbol-header');
+  const mobileHead=compactSplitToolbar.matches&&$('#pcMobHomeCats[data-shared-watch=true] .watch-left');
+  const focused=document.activeElement===watchSettingsButton;
+  if(heading){
+    if(watchSettingsButton.parentElement!==heading)heading.prepend(watchSettingsButton);
+  }else if(mobileHead){
+    if(watchSettingsButton.parentElement!==mobileHead)mobileHead.append(watchSettingsButton);
+  }else restoreWatchSettingsHome();
+  if(focused&&document.activeElement!==watchSettingsButton)watchSettingsButton.focus({preventScroll:true});
+}
 let wlDDKind = null;
 let watchHeaderAddOwner=null;
 function pineDecisionCap(out) { if (!out || out.err) return null; const m = out.alertMeta || {};
@@ -28419,7 +28445,7 @@ try{
 }catch{}
 watchFavorites.onclick=e=>{
   e.stopPropagation();
-  wlOpenDD('favorites',watchFavorites);
+  wlOpenDD(mobileWatchMounted()?'mobile-favorite-picker':'favorites',watchFavorites);
 };
 // Keep the label outside the scrolling panel so edge icons are never clipped.
 const marketHint=document.createElement('div');
@@ -28486,7 +28512,7 @@ function stopMarketView(){
 }
 compactSplitToolbar.addEventListener('change',()=>{
   if(marketView){stopMarketView();renderWatchlist();}
-  else updateWatchMarkets(watchActiveList());
+  else {updateWatchMarkets(watchActiveList());placeWatchSettings();positionWatchOverlay();}
 });
 function localMarketGroups(key){
   if(key==='endeks'){
@@ -28711,9 +28737,21 @@ function watchMobileFontMenu(){
     watchRefButton('mobile-height-plus','Satırı genişlet','+','style="flex:0 0 32px" '+(h===56?'disabled':''))+'</div>'+
     '<div class="wl-ref-footer" id="wlMobileTrend"><label for="wlMobileTrendToggle">Günlük mini grafik<input type="checkbox" id="wlMobileTrendToggle" '+(state.mobileWatchDayTrend===false?'':'checked')+'></label></div>';
 }
+function mobileWatchMounted(){
+  return compactSplitToolbar.matches&&!!$('#pcMobHome.open #pcMobHomeCats[data-shared-watch=true]');
+}
+function watchMobileFavoritePicker(){
+  const active=marketView?null:watchActiveList();
+  const rows=personalWatchLists().map(list=>
+    '<div class="wl-ref-row '+(list===active?'on':'')+'">'+
+    watchRefButton('pick','Listeyi seç',esc(list.name),'data-watch-id="'+esc(list.id)+'" style="flex:1;min-width:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" aria-pressed="'+String(list===active)+'"')+
+    '<small>'+list.pairs.length+'</small></div>').join('');
+  return watchRefHead('Favori Listeleri')+(rows||'<p class="wl-note">Henüz favori listeniz yok.</p>');
+}
 function watchListMenu() {
   if(watchListEdit?.type==='import')return watchImportMenu();
-  const personal=wlDDKind==='favorites';
+  const mobileSettings=wlDDKind==='mobile-settings';
+  const personal=wlDDKind==='favorites'||mobileSettings;
   const lists=personal?personalWatchLists():state.favLists;
   const active=marketView?null:watchActiveList(),bulk=watchListEdit?.type==='bulk-delete'?watchListEdit:null;
   const idAttr=id=>'data-watch-id="'+esc(id)+'"';
@@ -28737,11 +28775,11 @@ function watchListMenu() {
   }
   const listTool=personal?'<button class="wl-ref-button" data-watch-menu="lists">Tüm listeler</button>':'<button class="wl-ref-button" data-watch-menu="add">+ Parite</button>';
   const mobileWatch=!!document.querySelector('#pcMobHome.open #pcMobHomeCats[data-shared-watch=true]');
-  const tools=watchListEdit||compactSplitToolbar.matches&&!mobileWatch?'':'<div class="wl-ref-footer">'+listTool+(mobileWatch?'':'<button class="wl-ref-button" data-watch-menu="columns">Ayarlar</button>')+'</div>'+
+  const tools=watchListEdit||compactSplitToolbar.matches&&!mobileWatch?'':'<div class="wl-ref-footer">'+listTool+(mobileWatch&&!mobileSettings?'':'<button class="wl-ref-button" data-watch-menu="columns">'+(mobileSettings?'Sütun Ayarları':'Ayarlar')+'</button>')+'</div>'+
     (marketView?.pairs.length&&!accountWorkspace.viewer()?watchRefButton('save-group','Kategoriyi favorilere ekle','★ '+esc(marketView.name)+' ekle · '+marketView.all.length):'');
   const empty=personal?'Henüz favori listeniz yok.':'Kayıtlı liste yok.';
   const capAction=!watchListEdit&&!bulk&&marketCapSeedAvailable()?'<div class="wl-ref-footer">'+watchRefButton('cap50-once','Piyasa değeri · İlk 50 USD-M vadeli pariteyi bir kez oluştur','+ İlk 50 (USD-M)','id="wlCap50Once" '+(marketCapSeedBusy?'disabled':'') )+'</div>':'';
-  return watchRefHead(personal?'Favoriler':'İzleme Listeleri')+tools+(mobileWatch&&!watchListEdit&&!bulk?watchMobileFontMenu():'')+(rows||'<p class="wl-note">'+empty+'</p>')+edit+capAction+
+  return watchRefHead(mobileSettings?'Liste Ayarları':personal?'Favoriler':'İzleme Listeleri')+tools+(mobileWatch&&!watchListEdit&&!bulk?watchMobileFontMenu():'')+(rows||'<p class="wl-note">'+empty+'</p>')+edit+capAction+
     (bulk?'<div class="wl-ref-footer wl-bulk-footer">'+
       watchRefButton('bulk-cancel','Vazgeç','Vazgeç')+
       '<small id="wlBulkCount" role="status">'+bulk.ids.size+' seçili</small>'+
@@ -29416,7 +29454,7 @@ function dispatchWatchRefAction(event) {
 
   if(action==='cap50-once'){
     button.disabled=true;button.textContent='İlk 50 okunuyor…';
-    void createMarketCapFirst50().then(id=>{if(id)wlCloseDD();else if(wlDDKind==='lists'||wlDDKind==='favorites')watchRefreshMenu();});return;
+    void createMarketCapFirst50().then(id=>{if(id)wlCloseDD();else if(['lists','favorites','mobile-settings'].includes(wlDDKind))watchRefreshMenu();});return;
   }
   const list=state.favLists.find(entry=>entry.id===button.dataset.watchId);
   if (action==='close') { watchListEdit?.controller?.abort();wlCloseDD(); return; }
@@ -29470,7 +29508,7 @@ function dispatchWatchRefAction(event) {
   if(action==='import-preview'){previewWatchImport(false);return;}
   if(action==='import-link'){void readWatchImportLink();return;}
   if (action==='pick' && list) { selectWatchList(list); return; }
-  if (action==='start-list') { wlOpenDD('lists',$('#wlBtnLists')); watchListEdit={type:'create'}; watchRefreshMenu(true); return; }
+  if (action==='start-list') { wlOpenDD(mobileWatchMounted()?'mobile-settings':'lists',mobileWatchMounted()?watchSettingsButton:$('#wlBtnLists')); watchListEdit={type:'create'}; watchRefreshMenu(true); return; }
   if(action==='bulk-delete'){
     if(accountWorkspace.viewer()){toast('Bu cihazda izleme listesi değiştirilemiyor.');return;}
     if(watchListEdit?.type==='bulk-delete'){removeWatchLists(watchListEdit.ids);return;}
@@ -29522,7 +29560,8 @@ function wlDDHtml(kind) {
   if(kind==='pair')return watchPairMenu();
   if(kind==='pairnews')return watchPairNewsMenu();
   if(kind==='crypto')return '<button class="wl-ref-button" data-watch-action="spot">Spot</button><button class="wl-ref-button" data-watch-action="futures">Vadeli</button>';
-  if (kind==='lists'||kind==='favorites') return watchListMenu();
+  if (kind==='mobile-favorite-picker') return watchMobileFavoritePicker();
+  if (['lists','favorites','mobile-settings'].includes(kind)) return watchListMenu();
   if (kind==='add') return watchAddMenu();
   if (kind==='columns') return watchColumnMenu();
   if (kind==='eng') return watchDecisionMenu();
@@ -29566,6 +29605,8 @@ function positionWatchOverlay() {
     return;
   }
   const header=$('#card-watch .side-card-head').getBoundingClientRect();
+  const settingsHead=!compactSplitToolbar.matches&&watchSettingsButton.closest('.wl-symbol-header')&&watchSettingsButton.getAttribute('aria-expanded')==='true'
+    ? watchSettingsButton.getBoundingClientRect() : null;
   const adding=wlDDKind==='add';
   const width=adding ? (header.width > 120 ? header.width : 280) : wlDD.offsetWidth;
   if (adding) wlDD.style.setProperty('--watch-add-width',width+'px');
@@ -29575,7 +29616,7 @@ function positionWatchOverlay() {
   }
   const inset=adding ? 0 : 6;
   wlDD.style.left=Math.max(inset,Math.min(innerWidth-width-inset,header.right-width))+'px';
-  wlDD.style.top=Math.max(6,Math.min(header.bottom,innerHeight-wlDD.offsetHeight-6))+'px';
+  wlDD.style.top=Math.max(6,Math.min(settingsHead?.bottom??header.bottom,innerHeight-wlDD.offsetHeight-6))+'px';
 }
 const watchOverlayObserver=new ResizeObserver(positionWatchOverlay);
 watchOverlayObserver.observe($('#card-watch'));
@@ -29600,7 +29641,7 @@ function wlOpenDD(kind, btn, fromExternalAnchor=false, pair=null) {
   wlInit();
   wlDDKind=kind;
   watchPairContext=pair;
-  wlDD.dataset.watchCard=kind==='favorites'?'lists':kind;
+  wlDD.dataset.watchCard=['favorites','mobile-settings'].includes(kind)?'lists':kind;
   wlDD.innerHTML=wlDDHtml(kind);
   wlDD.classList.remove('hidden');
   if (!wlDDAnchorEl && !pair) $('#card-watch').classList.add('watch-menu-open');
@@ -29628,7 +29669,7 @@ function wlRefreshBadges() {
   wlInit(); const set = (id, on, tot) => { const b = $(id + ' .wl-bd'); if (b) { b.textContent = on + '/' + tot; b.classList.toggle('part', on < tot); } };
   const en = wlEngItems(); set('#wlBtnEng', en.filter(e => !state.wlEngOff.includes(e.k)).length, en.length);
 }
-$('#wlBtnLists').onclick = (e) => { e.stopPropagation(); wlOpenDD('lists', e.currentTarget); };
+$('#wlBtnLists').onclick = (e) => { e.stopPropagation(); wlOpenDD(mobileWatchMounted()?'mobile-favorite-picker':'lists', e.currentTarget); };
 $('#wlBtnEng').onclick = (e) => { e.stopPropagation(); wlOpenDD('eng', e.currentTarget); };
 $('#wlAddBtn').onclick = e => { e.stopPropagation(); wlOpenDD('add',e.currentTarget); };
 $('#wlPanelClose').onclick=closeSidePanel;
@@ -29775,6 +29816,8 @@ function renderWatchlist(periodic=false) {
   if (wlDrag) { wlDrag.refresh=true; return; }
   if(!periodic)setTimeout(() => { if (typeof window.pcRefreshRadarStars === 'function') window.pcRefreshRadarStars(); }, 0);
   const focusedRow = document.activeElement?.closest('.wl-grip')?.closest('[data-wlist]');
+  const focusedSettings=document.activeElement===watchSettingsButton;
+  const focusedAdd=document.activeElement?.dataset.watchHeaderAdd;
   renderWlContext();
   wlInit(); wlRefreshBadges();
   const active=marketView||watchActiveList();
@@ -29794,7 +29837,7 @@ function renderWatchlist(periodic=false) {
       if (c.id === 'sym') {
         const mayAdd=canReorder&&(!marketView||Boolean(marketView.groupKey));
         const add=mayAdd?`<button type="button" class="wl-ib wl-header-add" style="color:#089c5b!important;transition:none!important;animation:none!important" data-watch-header-add="${esc(fl.id)}" aria-label="Bu listeye yeni parite ekle" title="${esc(fl.name)} · Yeni parite ekle" aria-controls="wlDD" aria-expanded="${watchHeaderAddOwner===fl.id&&wlDDKind==='add'}"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none"><path d="M8 2.5v11M2.5 8h11" style="stroke:#089c5b!important;stroke-width:3.5!important;stroke-linecap:round!important"/></svg></button>`:'';
-        html += `<th class="sym-th" data-wsort="${fl.id}" data-wcol="${c.id}" data-wtip="${c.id}">${active?c.lbl:esc(fl.name)}${arr}${add}</th>`;
+        html += `<th class="sym-th" data-wsort="${fl.id}" data-wcol="${c.id}" data-wtip="${c.id}"><span class="wl-symbol-header"><span class="wl-symbol-title">${active?c.lbl:esc(fl.name)}${arr}</span>${add}</span></th>`;
       }
       else html += `<th class="${c.id==='sig'?'':'tr'}" data-wsort="${fl.id}" data-wcol="${c.id}" data-wtip="${c.id}" style="${isS?'color:var(--accent)':''}">${c.lbl}${arr}</th>`;
     }
@@ -29853,7 +29896,16 @@ function renderWatchlist(periodic=false) {
     if (!sort) html+=sectionAt(fl.pairs.length);
   }
   const nextWatchHtml = html || `<tr><td class="wl-empty">Kayıtlı liste yok. ${compactSplitToolbar.matches?'Üstteki + ile liste oluşturun.':'Bir kategori seçin veya ayarlardan liste oluşturun.'}</td></tr>`;
-  if(!periodic||renderedWatchHtml!==nextWatchHtml){renderedWatchHtml=nextWatchHtml;watchRows.innerHTML=nextWatchHtml;}
+  if(!periodic||renderedWatchHtml!==nextWatchHtml){
+    // Preserve the one settings node, including its listeners and open/menu state.
+    if(watchRows.contains(watchSettingsButton))restoreWatchSettingsHome();
+    renderedWatchHtml=nextWatchHtml;
+    watchRows.innerHTML=nextWatchHtml;
+    placeWatchSettings();
+    if(focusedSettings)watchSettingsButton.focus({preventScroll:true});
+    if(focusedAdd)[...watchRows.querySelectorAll('[data-watch-header-add]')].find(button=>button.dataset.watchHeaderAdd===focusedAdd)?.focus({preventScroll:true});
+    if(watchSettingsButton.getAttribute('aria-expanded')==='true')positionWatchOverlay();
+  }else placeWatchSettings();
   syncWatchTradeStreams();
   document.dispatchEvent(new Event('pc-watch-view-rendered'));
   if (focusedRow) {
@@ -30066,7 +30118,7 @@ watchRows.addEventListener('focusout',event=>{
 watchRows.addEventListener('pointerdown',hideWatchPairHint);
 watchRows.addEventListener('keydown',event=>{if(event.key==='Escape')hideWatchPairHint();});
 watchScroll.addEventListener('scroll',hideWatchPairHint,{passive:true});
-watchScroll.addEventListener('scroll',()=>{if(wlDDKind==='pairnews')wlCloseDD();},{passive:true});
+watchScroll.addEventListener('scroll',()=>{if(wlDDKind==='pairnews')wlCloseDD();else if(watchSettingsButton.getAttribute('aria-expanded')==='true')positionWatchOverlay();},{passive:true});
 window.addEventListener('resize',hideWatchPairHint);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)hideWatchPairHint();});
 
@@ -30467,6 +30519,7 @@ watchRows.addEventListener('click', (e) => {
   const tip = $('#wlTip'), tb = $('#wlBody');
   const hide = () => tip.classList.add('hidden');
   tb.addEventListener('mouseover', (e) => {
+    if(e.target.closest('#wlColsBtn,.wl-header-add')){hide();return;}
     const th = e.target.closest('th[data-wtip]'); if (!th) { hide(); return; }
     const def = WL_COLS.find(x => x.id === th.dataset.wtip); if (!def) return;
     $('#wlTipT').textContent = def.lbl; $('#wlTipD').textContent = def.desc;
@@ -30477,7 +30530,7 @@ watchRows.addEventListener('click', (e) => {
   });
   tb.addEventListener('mouseleave', hide); tb.addEventListener('mousedown', hide);
 })();
-$('#wlColsBtn').onclick=e=>{ e.stopPropagation(); wlOpenDD('columns',e.currentTarget); };
+$('#wlColsBtn').onclick=e=>{ e.stopPropagation(); wlOpenDD(mobileWatchMounted()?'mobile-settings':'columns',e.currentTarget); };
 let referenceWatchRequest=0;
 async function refreshReferenceWatchMetrics() {
   const request=++referenceWatchRequest;
@@ -54088,7 +54141,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!list.length) {
         closeMobWatchSwipe();
         bodyEl.dataset.watchSig = '';
-        const note=document.createElement('div');note.style.cssText='padding:28px 12px;text-align:center;color:var(--muted);font-size:13px';note.textContent=market?.message||(activeWlId?'Bu liste boş. + ile parite ekleyin.':'Favoriler menüsünden liste oluşturun veya seçin.');bodyEl.replaceChildren(note);
+        const note=document.createElement('div');note.style.cssText='padding:28px 12px;text-align:center;color:var(--muted);font-size:13px';note.textContent=market?.message||(activeWlId?'Bu liste boş. + ile parite ekleyin.':'Ayarlar düğmesinden favori listesi oluşturun veya liste çubuğundan seçin.');bodyEl.replaceChildren(note);
         return;
       }
       const canEdit=b.canEditWatchlist?.()===true;
