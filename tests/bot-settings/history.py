@@ -10,11 +10,11 @@ URL = os.getenv('PUSULA_TEST_URL', 'http://127.0.0.1:8789/')
 assert urlsplit(URL).hostname in ('127.0.0.1', 'localhost', '::1')
 FIXTURE = """()=>{
  const t=Date.UTC(2025,10,14,22,47),executed=Date.UTC(2025,10,15,7,0,6);
- const row={id:'fixture:1',status:'open',botTag:'REV-CZF',symbol:'BTCUSDT',frame:'30m',entry:100,entryAt:t,
-   t,side:'LONG',initialQty:1,qty:.25,net:1,pnl:1,partial:true,tpAt:executed-6000,
-   fills:[{kind:'TP1',at:executed,price:101.36,qty:.75,fee:.02,net:1}]};
+ const row={id:'fixture:1',status:'open',botTag:'REV-CZF',symbol:'BTCUSDT',frame:'30m',entry:240,entryAt:t,
+   t,side:'LONG',initialQty:1,qty:.25,net:4.5,pnl:4.5,partial:true,tpAt:executed-6000,
+   fills:[{kind:'TP1',at:executed,price:246.04,qty:.75,fee:.03,net:4.5}]};
  const session={market:'KRAKEN_SPOT_PAPER',state:'running',symbol:'BTCUSDT',frame:'30m',startedAt:t-60000,
-   history:[row],cash:101,equity:103.25,unrealized:2.25,policy:{strategy:'rev75'}};
+   history:[row],cash:104.5,equity:107.68,unrealized:3.18,policy:{strategy:'rev75'}};
  window.fixture={session,before:JSON.stringify(session),commands:[]};
  const api=PusulaAccountWorkspace;
  api.readSpotState=()=>({loaded:true,checkedAt:Date.now(),session});
@@ -49,22 +49,75 @@ def check(browser,width):
         press(page.locator('#workspaceRail [data-dock=scan]'))
     press(page.locator('#revSettings'))
     card=page.locator('[data-unified-bot=rev]')
-    press(card.get_by_role('button',name='GEÇMİŞ İŞL.'))
+    # Tam Şeffaf used to replace the dark selected face with clear glass,
+    # leaving white text over a light panel on phones.
+    if width==390:
+        page.evaluate("applyTheme('glass-neutral-clear',false)")
+    history=card.get_by_role('button',name='GEÇMİŞ İŞL.')
+    press(history)
+    expect(history).to_have_attribute('aria-expanded','true')
+    assert history.evaluate('''button=>{
+        const s=getComputedStyle(button);
+        const lum=rgb=>rgb.slice(4,-1).split(',').map(v=>Number(v)/255)
+            .map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4)
+            .reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0);
+        const bg=s.backgroundColor,fg=s.webkitTextFillColor||s.color;
+        if(!bg.startsWith('rgb(')||!fg.startsWith('rgb(')||s.backgroundImage!=='none')return false;
+        const [lo,hi]=[lum(bg),lum(fg)].sort((a,b)=>a-b);
+        return (hi+.05)/(lo+.05)>=4.5;
+    }'''),(width,'selected history contrast')
+    assert card.locator('.pc-unified-actions > button:not(.pc-resume-old)').evaluate_all('''buttons=>buttons.length===4 &&
+        buttons.every(b=>b.scrollWidth<=b.clientWidth+1 && b.scrollHeight<=b.clientHeight+1)
+    '''),(width,'bot section label overflow')
     detail=card.locator('.pc-unified-history-row')
     expect(detail).to_have_count(1)
+    assert card.locator('div.pc-unified-history-summary').locator(':scope > span').all_inner_texts()==['Bot','Parite','Zaman','Giriş','TP','Çıkış','NET K/Z']
     summary=detail.locator('summary')
-    assert summary.locator(':scope > span').all_inner_texts()==['RBB','BTCUSD..','30d','15-11\n01:47','—','3,25 $']
-    assert summary.locator('.pc-history-parts span').all_inner_texts()==['Kraken Spot','TP %75 net +1,00 $','Açık +2,25 $']
+    assert summary.locator(':scope > span').all_inner_texts()[:6]==['RBB','BTCUSD..','30d','15-11\n01:47','+4,50 $\n%75','—']
+    last=summary.locator('.pc-history-last-pnl')
+    total=summary.locator('.pc-history-total-pnl')
+    def values(last_text,total_text,label='Son:'):
+        expect(last.locator('.pc-history-pnl-label')).to_have_text(label)
+        expect(total.locator('.pc-history-pnl-label')).to_have_text('Topl:')
+        expect(last.locator('.pc-history-pnl-amount')).to_have_text(last_text)
+        expect(total.locator('.pc-history-pnl-amount')).to_have_text(total_text)
+    values('2,5% - 4,5 $','3,2% - 7,68 $')
+    # All net values, labels and header fit their own grid cell. Very narrow
+    # panels scroll the history region only, never the entire page.
+    assert summary.locator('.pc-unified-net-pnl').evaluate('''e=>{
+      const b=e.getBoundingClientRect(),lines=[...e.children];
+      return lines.length===2&&lines.every(line=>[...line.children].every(child=>{
+        const r=document.createRange();r.selectNodeContents(child);
+        const t=r.getBoundingClientRect();
+        return t.left>=b.left-.5&&t.right<=b.right+.5&&r.getClientRects().length===1;
+      }))&&Math.abs(lines[0].firstChild.getBoundingClientRect().left-lines[1].firstChild.getBoundingClientRect().left)<.5;
+    }'''), (width,'NET K/Z line overflow/align')
+    assert card.evaluate('e=>e.scrollWidth<=e.clientWidth+1'),(width,'card overflow')
+    assert summary.locator('.pc-history-parts').count()==0
+    assert summary.locator(':scope > *').count()==7
+    assert 'Kraken Spot' not in summary.inner_text()
     assert summary.evaluate('s=>[s,...s.children].every(el=>el.scrollWidth<=el.clientWidth+1)')
     assert summary.evaluate('''s=>[...s.querySelectorAll('.pc-history-stamp,.pc-history-symbol')].every(cell=>{
       const rc=cell.getBoundingClientRect(),range=document.createRange();
       range.selectNodeContents(cell);
       return Array.from(range.getClientRects()).every(v=>v.right<=rc.right+.5);
     })''')
+    # The seven columns retain the full abbreviated symbol and the date/time.
+    assert summary.locator('.pc-history-symbol').evaluate('''e=>{
+       const r=document.createRange();r.selectNodeContents(e);
+       return r.getClientRects().length===1;
+    }'''), (width,'abbreviated symbol wraps')
+    assert card.locator('div.pc-unified-history-summary > span').evaluate_all('''cells=>cells.every(e=>{
+      const b=e.getBoundingClientRect(),r=document.createRange();r.selectNodeContents(e);
+      return Array.from(r.getClientRects()).every(x=>x.left>=b.left-.5&&x.right<=b.right+.5);
+    })'''),(width,'column header overflow')
     press(summary)
+    expect(detail).to_have_attribute('open','')
     expect(detail).to_contain_text('15.11.2025 10:00:06')
-    expect(detail).to_contain_text('Gerçekleşen net K/Z: +1,00 $')
+    expect(detail).to_contain_text('Gerçekleşen net K/Z: +4,50 $')
     expect(detail).to_contain_text('Kalan miktar: 0,25')
+    expect(detail).to_contain_text('Açık K/Z: +3,18 $')
+    expect(detail.locator('.pc-unified-history-detail')).to_contain_text('Kaynak: Kraken Spot')
     with page.expect_download() as dest:
         press(card.get_by_role('button',name='Excel İndir'))
     with ZipFile(dest.value.path()) as book:
@@ -74,38 +127,154 @@ def check(browser,width):
         assert data[:3]==['RBB · Bulut','BTCUSDT','30d']
         assert data[4].startswith('15.11.2025 01:47') and data[5]=='—'
         assert exported['Kaynak']=='Kraken Spot'
-        assert [float(exported[k]) for k in ('Net K/Z','Gerçekleşen net K/Z','Açık K/Z','TP net (gerçekleşene dahil)','Kalan miktar')]==[3.25,1,2.25,1,.25]
+        assert [float(exported[k]) for k in ('Net K/Z','Gerçekleşen net K/Z','Açık K/Z','TP net (gerçekleşene dahil)','Kalan miktar')]==[7.68,4.5,3.18,4.5,.25]
         assert '15.11.2025 10:00:06' in exported['TP ayrıntıları (TSİ)']
+        assert [float(exported[k]) for k in ('Son kapanış net K/Z','Toplam net K/Z (açık dahil)','Son kapanış K/Z (%)','Toplam K/Z (%)')]==[4.5,7.68,2.5,3.2]
     assert page.evaluate('JSON.stringify(fixture.session)===fixture.before')
-    # A re-entry may reset partial. Repeated TPs stay in one row. Existing net is not increased.
+    # A later ADD (mirrored in two arrays) must neither replace the latest
+    # actual closing fill nor apply the new blended cost to the earlier TP.
     page.evaluate("""()=>{
-      const s=fixture.session,r=s.history[0];
-      r.partial=false;r.fills.push({...r.fills[0],at:r.fills[0].at+1800000,net:.5});
-      r.pnl=r.net=1.5;s.unrealized=-2;
+      const s=fixture.session,r=s.history[0],add={kind:'ADD',at:r.fills[0].at+1800000,price:260,qty:.75};
+      r.partial=false;r.addFills=[add];r.fills.push({...add});r.reentryCycle=1;
+      r.qty=1;r.basisEntry=255;s.unrealized=2;
       window.dispatchEvent(new Event('pusula-spot-paper-state'));
     }""")
     expect(detail).to_have_attribute('open','')
-    expect(summary.locator('.pc-unified-net-pnl')).to_have_text('-0,50 $')
-    expect(summary).to_contain_text('TP net +1,50 $')
-    # A chart signal or a stale partial flag is not a fill.
+    values('2,5% - 4,5 $','1,49% - 6,5 $')
+    # Close a later quarter at its own blended cost 0.25*255, not 0.25*240.
     page.evaluate("""()=>{
       const s=fixture.session,r=s.history[0];
-      r.fills=[];r.partial=true;r.net=r.pnl=0;delete s.unrealized;
+      r.fills.push({kind:'TP2',at:r.fills[0].at+3600000,price:265.28,qty:.25,fee:.02,net:2.55});
+      r.qty=.75;r.pnl=r.net=7.05;s.unrealized=-2;
+      // A later ENTRY is not a realization, even if it spuriously has a net.
+      r.fills.push({kind:'ENTRY',at:r.fills[0].at+7200000,price:265,qty:.1,net:99});
       window.dispatchEvent(new Event('pusula-spot-paper-state'));
     }""")
-    expect(summary).to_contain_text('TP kaydı yok')
-    expect(summary).to_contain_text('Açık —')
-    expect(summary.locator('.pc-unified-net-pnl')).to_have_text('—')
+    values('4% - 2,55 $','1,16% - 5,05 $')
+    expect(summary.locator('.pc-history-tp')).to_have_text('+7,05 $2 TP')
+    # Negative open mark can put the total below zero while latest TP is up.
+    page.evaluate("""()=>{fixture.session.unrealized=-10;window.dispatchEvent(new Event('pusula-spot-paper-state'));}""")
+    values('4% - 2,55 $','-0,68% - -2,95 $')
+    expect(last).to_have_attribute('data-pnl-tone','profit')
+    expect(total).to_have_attribute('data-pnl-tone','loss')
+    # Latest net missing: never substitute the previous positive TP.
+    page.evaluate("""()=>{
+      const r=fixture.session.history[0];delete r.fills.find(f=>f.kind==='TP2').net;
+      window.dispatchEvent(new Event('pusula-spot-paper-state'));
+    }""")
+    values('—','-0,68% - -2,95 $')
+    expect(summary.locator('.pc-history-tp')).to_have_text('—2 TP')
+    # Zero is a real value if recorded.
+    page.evaluate("""()=>{
+      const s=fixture.session,r=s.history[0];r.fills.find(f=>f.kind==='TP2').net=0;r.net=r.pnl=4.5;s.unrealized=-4.5;
+      window.dispatchEvent(new Event('pusula-spot-paper-state'));
+    }""")
+    values('0% - 0 $','0% - 0 $')
+    # No denominator or live mark: retain known dollars, never invent a ratio.
+    page.evaluate("""()=>{
+      const s=fixture.session,r=s.history[0];delete r.fills[0].qty;delete r.initialQty;r.fills=r.fills.filter(f=>f.kind!=='ENTRY');delete s.unrealized;
+      window.dispatchEvent(new Event('pusula-spot-paper-state'));
+    }""")
+    values('— - 0 $','—')
+    # Pending target and an old partial flag are not a fill.
+    page.evaluate("""()=>{
+      const s=fixture.session,r=s.history[0];r.fills=[];r.partial=true;r.net=r.pnl=0;r.initialQty=1;r.target=300;delete r.addFills;delete r.reentryCycle;
+      window.dispatchEvent(new Event('pusula-spot-paper-state'));
+    }""")
+    expect(summary.locator('.pc-history-tp')).to_have_text('—')
+    values('—','—')
+    expect(detail).to_contain_text('Açık K/Z: —')
+    # Closed position: a profitable early TP and a worse last exit must be
+    # separately shown, including their signs and own cost denominators.
     page.evaluate("""()=>{
       const s=fixture.session,r=s.history[0];
       r.status='closed';r.qty=0;r.exitAt=r.t=Date.UTC(2025,10,15,8,35);
-      r.net=r.pnl=.0025;r.fills=[{kind:'STOP',at:r.exitAt,net:r.net}];
+      r.net=r.pnl=3.07;r.fills=[{kind:'TP1',at:r.exitAt-3600000,qty:.75,net:4.5}];
       window.dispatchEvent(new Event('pusula-spot-paper-state'));
     }""")
-    expect(summary.locator('.pc-unified-net-pnl')).to_have_text('0,0025 $')
+    values('—','1,28% - 3,07 $')
+    page.evaluate("""()=>{
+      const r=fixture.session.history[0];r.fills.push({kind:'STOP',at:r.exitAt,qty:.25,net:-1.43});
+      window.dispatchEvent(new Event('pusula-spot-paper-state'));
+    }""")
+    values('-2,38% - -1,43 $','1,28% - 3,07 $','Stop:')
+    expect(last).to_have_attribute('data-pnl-tone','loss')
+    expect(total).to_have_attribute('data-pnl-tone','profit')
     expect(detail).to_contain_text('Kapalı')
-    expect(summary.locator('.pc-history-parts')).to_have_text('Kraken Spot')
+    expect(summary.locator('.pc-history-parts')).to_have_count(0)
+    expect(detail.locator('.pc-unified-history-detail')).to_contain_text('Kaynak: Kraken Spot')
     assert summary.locator('.pc-history-stamp').last.inner_text()=='15-11\n11:35'
+    # TP-free direct reversal: use the complete net even when a settled cost
+    # such as funding makes that differ from the recorded final execution.
+    page.evaluate("""()=>{
+      const s=fixture.session,r=s.history[0];r.side='LONG';r.reason='REV_EXIT';
+      r.fills=[{kind:'SHORT',at:r.exitAt,qty:1,price:243,net:3}];r.net=r.pnl=2.4;
+      window.dispatchEvent(new Event('pusula-spot-paper-state'));
+    }""")
+    values('1% - 2,4 $','1% - 2,4 $')
+    expect(last).to_have_attribute('data-pnl-tone','profit')
+    # TP-free stop closes the whole original quantity, both rows repeat the
+    # total and Stop remains red (even a profitable trailing stop).
+    page.evaluate("""()=>{
+      const r=fixture.session.history[0];r.reason='STOP';r.fills=[{kind:'STOP',at:r.exitAt,qty:1,price:236,net:-4}];r.net=r.pnl=-3.6;
+      window.dispatchEvent(new Event('pusula-spot-paper-state'));
+    }""")
+    values('-1,5% - -3,6 $','-1,5% - -3,6 $','Stop:')
+    expect(last).to_have_attribute('data-pnl-tone','loss')
+    expect(total).to_have_attribute('data-pnl-tone','loss')
+    # A generic actual exit still uses a reliable recorded stop reason.
+    page.evaluate("""()=>{fixture.session.history[0].fills[0].kind='EXIT';window.dispatchEvent(new Event('pusula-spot-paper-state'));}""")
+    values('-1,5% - -3,6 $','-1,5% - -3,6 $','Stop:')
+    page.evaluate("""()=>{
+      const r=fixture.session.history[0];r.fills[0].kind='STOP';r.fills[0].net=2;r.net=r.pnl=1.2;
+      window.dispatchEvent(new Event('pusula-spot-paper-state'));
+    }""")
+    values('0,5% - 1,2 $','0,5% - 1,2 $','Stop:')
+    expect(last).to_have_attribute('data-pnl-tone','loss')
+    expect(total).to_have_attribute('data-pnl-tone','profit')
+    # Old import with an explicit final stop reason and known total; no
+    # partial records or flags. The total is known, not a guessed fill.
+    page.evaluate("""()=>{
+      const r=fixture.session.history[0];r.fills=[];r.reason='SL';r.net=r.pnl=-2.4;
+      delete r.tpAt;delete r.partial;delete r.lastTpQty;
+      window.dispatchEvent(new Event('pusula-spot-paper-state'));
+    }""")
+    values('-1% - -2,4 $','-1% - -2,4 $','Stop:')
+    # A prior TP flag on an old stopped row means the final amount is not
+    # recoverable from its total. Keep it unknown instead of fabricating.
+    page.evaluate("""()=>{fixture.session.history[0].tp1Hit=true;window.dispatchEvent(new Event('pusula-spot-paper-state'));}""")
+    values('—','-1% - -2,4 $','Stop:')
+    with page.expect_download() as dest:
+        press(card.get_by_role('button',name='Excel İndir'))
+    with ZipFile(dest.value.path()) as book:
+        xml=ET.fromstring(book.read('xl/worksheets/sheet1.xml'))
+        h,data=[[''.join(cell.itertext()) for cell in row] for row in xml.findall('.//{*}row')]
+        exported=dict(zip(h,data))
+        assert len(h)==52 and exported['Son kapanış etiketi']=='Stop:' and exported['Son kapanış net K/Z'] in ('','—')
+        assert float(exported['Toplam net K/Z (açık dahil)'])==-2.4
+    # At typical dollar/percent sizes, both rows stay fully visible even at
+    # 320px. Very long values enlarge the history's OWN scroll region.
+    page.evaluate("""()=>{
+      const s=fixture.session,r=s.history[0],open=structuredClone(r);
+      r.net=r.pnl=-.43;r.entry=100;r.reason='STOP';r.fills=[{kind:'TP1',at:r.exitAt-3600000,qty:.75,net:1},{kind:'STOP',at:r.exitAt,qty:.25,net:-1.43}];
+      open.id='fixture:2';open.status='open';open.entry=240;open.qty=.25;open.stop=250;open.reason='STOP';open.net=open.pnl=4.5;
+      open.fills=[{kind:'TP1',at:open.entryAt+3600000,qty:.75,net:4.5}];s.history.push(open);s.unrealized=3.18;
+      window.dispatchEvent(new Event('pusula-spot-paper-state'));
+    }""")
+    expect(card.locator('.pc-unified-history-row')).to_have_count(2)
+    scroll=card.locator('.pc-history-scroll')
+    assert scroll.evaluate('e=>e.scrollWidth<=e.clientWidth+1'),(width,'ordinary NET K/Z values require horizontal scrolling')
+    # Larger real ledger values never fragment the numeric line.
+    page.evaluate("""()=>{
+      const s=fixture.session,open=s.history[1];
+      open.net=open.pnl=123456789.11;open.fills[0].net=open.net;
+      window.dispatchEvent(new Event('pusula-spot-paper-state'));
+    }""")
+    assert card.locator('.pc-unified-net-pnl').last.evaluate('''e=>[...e.querySelectorAll('.pc-history-pnl-line .pc-history-pnl-amount')].every(x=>{
+      const r=document.createRange();r.selectNodeContents(x);
+      return r.getClientRects().length===1&&r.getBoundingClientRect().right<=e.getBoundingClientRect().right+.5;
+    })'''),(width,'long amounts wrap')
+    assert card.evaluate('e=>e.scrollWidth<=e.clientWidth+1')
     assert not page.evaluate('fixture.commands') and not errors,errors
     print('PASS',width,'RBB - compact TSİ, Kraken, TP and open mark, XLSX, refresh',flush=True)
     page.close()

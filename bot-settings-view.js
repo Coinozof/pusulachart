@@ -83,19 +83,40 @@ const css=`
  .pc-primary-actions .pc-save,html #scanProWrap #scBotRows .pc-unified-settings .pc-primary-actions .pc-save{color:#F0FDFA!important;background:#115E59!important;border-color:#0B3D3B!important} .pc-primary-actions .pc-start,html #scanProWrap #scBotRows .pc-unified-settings .pc-primary-actions .pc-start{color:#0B3D3B!important;background:#5EEAD4!important;border-color:#14B8A6!important} .pc-primary-actions .pc-stop,html #scanProWrap #scBotRows .pc-unified-settings .pc-primary-actions .pc-stop{color:#7F1D1D!important;background:#FCA5A5!important;border-color:#F87171!important}
 .pc-resume-old{grid-column:1/-1}.pc-resume-old[hidden]{display:none!important}.pc-unified-extra{margin-top:5px;overflow-wrap:anywhere;font-size:11px;line-height:1.4}.pc-unified-extra[hidden]{display:none!important}
 .pc-unified-history-row{border-block-end:1px solid var(--line,#b7c4bc);padding:4px 0}.pc-unified-history-row summary{cursor:pointer;list-style:none}
-.pc-unified-net-pnl[data-pnl-tone=profit]{color:#16A34A!important;font-weight:700}.pc-unified-net-pnl[data-pnl-tone=loss]{color:#F87171!important;font-weight:700}
-.pc-unified-history-summary{grid-template-columns:minmax(0,1.12fr) minmax(0,1.35fr) minmax(0,.93fr) repeat(2,minmax(0,.98fr)) minmax(0,1.11fr);gap:4px 2px;align-items:center;padding:4px 5px;box-sizing:border-box}
+.pc-history-pnl-line[data-pnl-tone=profit]{color:var(--pc-ui-up-text,#16a34a)!important;font-weight:700}.pc-history-pnl-line[data-pnl-tone=loss]{color:var(--pc-ui-down-text,#f87171)!important;font-weight:700}
+.pc-unified-history-summary{grid-template-columns:minmax(29px,.8fr) minmax(46px,1.2fr) minmax(28px,.9fr) minmax(28px,.95fr) minmax(max(42px,var(--pc-history-tp-min,0px)),1.05fr) minmax(28px,.95fr) minmax(var(--pc-history-net-min,86px),2.7fr);gap:4px 2px;align-items:center;padding:4px 5px;box-sizing:border-box}
 #scanProWrap .radar-bot .pc-unified-history-row[open]>summary:not(:focus-visible){box-shadow:inset 0 0 0 1px var(--line,#b7c4bc)!important;color:inherit}
 .pc-unified-history-summary>span,.pc-unified-history-summary>.j-sym-link{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:9px;min-width:0}
+.pc-unified-history-summary:not(summary)>span{font-weight:650;letter-spacing:-.025em;font-size:8.5px;white-space:normal;overflow:visible}
+
 .pc-unified-history-summary>.pc-history-stamp{line-height:1.2;font-variant-numeric:tabular-nums;overflow:visible;text-overflow:clip;white-space:nowrap}
 .pc-unified-history-summary>:is(.pc-history-symbol,.pc-history-bot){text-overflow:clip;white-space:normal;overflow-wrap:anywhere}
-.pc-unified-history-summary>span:nth-child(6){text-align:right;font-variant-numeric:tabular-nums}
-.pc-history-parts{grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:space-between;gap:1px 4px;font-size:9px;font-variant-numeric:tabular-nums}
-.pc-history-parts>span{max-width:100%;overflow-wrap:anywhere}
-.pc-unified-history-summary>span.pc-unified-net-pnl{white-space:normal;overflow-wrap:anywhere}
+.pc-unified-history-summary>span:nth-child(7){text-align:right;font-variant-numeric:tabular-nums}
+.pc-unified-history-summary>span:is(.pc-unified-net-pnl,.pc-history-tp){white-space:normal;overflow-wrap:anywhere}
+.pc-history-pnl-line{display:flex;align-items:baseline;justify-content:space-between;gap:2px;white-space:nowrap;overflow-wrap:normal;line-height:1.2;font-size:inherit}
+.pc-history-last-pnl{font-weight:500;font-size:.94em}.pc-history-pnl-label,.pc-history-pnl-amount{flex:0 0 auto;white-space:nowrap}.pc-history-pnl-amount{text-align:right}
+.pc-history-scroll{max-width:100%;overflow-x:auto;scrollbar-width:thin}
+.pc-history-content{width:100%;min-width:calc(181px + max(42px,var(--pc-history-tp-min,0px)) + var(--pc-history-net-min,86px))}
+@media(max-width:360px){
+ .pc-unified-history-summary{grid-template-columns:minmax(18px,.64fr) minmax(39px,1.2fr) minmax(28px,.9fr) minmax(27px,.95fr) minmax(max(34px,var(--pc-history-tp-min,0px)),1.05fr) minmax(27px,.95fr) minmax(var(--pc-history-net-min,86px),2.7fr);gap:4px 1px;padding-inline:1px}
+ .pc-history-content{min-width:calc(147px + max(34px,var(--pc-history-tp-min,0px)) + var(--pc-history-net-min,86px))}
+ html[data-mobile-ring] #scanProWrap #scBotRows .pc-unified-settings .pc-unified-extra:not([hidden]):has(>.pc-history-scroll){padding-inline:3px!important}
+}
+.pc-unified-history-summary>.pc-unified-net-pnl{overflow:visible}
+
+.pc-history-tp{line-height:1.2;font-variant-numeric:tabular-nums}.pc-history-tp-amount{display:inline-block;white-space:nowrap;overflow-wrap:normal;font-size:inherit}
+.pc-history-tp[data-pnl-tone=profit]{color:var(--pc-ui-up-text,#16a34a);font-weight:700}.pc-history-tp[data-pnl-tone=loss]{color:var(--pc-ui-down-text,#f87171);font-weight:700}
 .pc-unified-history-detail .pc-history-value{display:inline-block;max-width:100%;font-variant-numeric:tabular-nums}
 .pc-unified-history-detail .pc-history-fill{grid-column:1/-1;padding-block:5px;border-top:1px solid var(--line,#b7c4bc)}
-html #scanProWrap #scBotRows .pc-unified-only .pc-unified-extra .pc-unified-history-summary>.j-sym-link{font-size:9px!important;min-width:0!important;padding:0!important;letter-spacing:normal!important}
+html #scanProWrap #scBotRows .pc-unified-only .pc-unified-extra .pc-unified-history-summary>.j-sym-link{font-size:9px!important;min-width:0!important;padding:0!important;letter-spacing:normal!important;white-space:nowrap!important;overflow-wrap:normal;line-height:1.15!important}
+@media(min-width:768px){
+ /* Expand only the desktop Radar while a history table is visible.
+    Ordinary lists, chart settings and saved panel width are untouched. */
+ #rightPanel:has(#sideWorkspace .radar-bot-body :not([hidden]) > [data-unified-bot] .pc-unified-extra:not([hidden]) > .pc-history-scroll){min-width:min(390px,45vw)!important}
+ .pc-unified-history-summary{grid-template-columns:minmax(29px,.8fr) minmax(41px,1.2fr) minmax(27px,.9fr) minmax(29px,.95fr) minmax(max(32px,var(--pc-history-tp-min,0px)),1.05fr) minmax(29px,.95fr) minmax(var(--pc-history-net-min,86px),2.7fr)}
+ .pc-history-content{min-width:calc(177px + max(32px,var(--pc-history-tp-min,0px)) + var(--pc-history-net-min,86px))}
+ html #scanProWrap #scBotRows .pc-unified-only .pc-unified-extra .pc-unified-history-summary>:is(.pc-history-symbol,.j-sym-link,.pc-history-tp,.pc-unified-net-pnl,.pc-history-stamp){font-size:8.5px!important;letter-spacing:-.02em!important}
+}
 .pc-unified-history-detail{margin:4px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;font-size:10px;overflow-wrap:anywhere}
 .pc-unified-history-detail p{margin:0}.pc-unified-tip{position:absolute;bottom:100%;left:0;z-index:12;background:var(--panel,#f3f6f4);border:1px solid var(--line,#b7c4bc);padding:3px 5px;border-radius:4px;box-shadow:0 2px 5px #0002;white-space:nowrap;max-width:min(240px,75vw);display:none;font-size:10px;line-height:1.2;overflow:hidden;text-overflow:ellipsis}
 .pc-unified-field:nth-child(3) .pc-unified-tip,.pc-unified-field:nth-child(4) .pc-unified-tip{right:0;left:auto}.pc-unified-field:hover .pc-unified-tip,.pc-unified-field:focus-within .pc-unified-tip{display:block}
@@ -152,7 +173,7 @@ function historyStamp(x){
 }
 function historyLabel(tag,cls,text,limit,label=text){
  const full=String(text),chars=Array.from(label);
- const el=E(tag,cls,chars.length>limit?chars.slice(0,limit).join('')+'..':label);
+ const el=E(tag,cls,chars.length>limit?chars.slice(0,limit).join('').trimEnd()+'..':label);
  el.title=full;
  return el;
 }
@@ -161,7 +182,10 @@ const historyHeaders=['Bot','Parite','Zaman','Yön','Giriş (TSİ)','Çıkış (
 function historyTable(rows){return rows.map(normalizeJournalRow).map(r=>[r.bot,r.symbol,r.frame,r.side,time(r.entryTime),time(r.exitTime),r.entry,r.exit,r.qty,r.nominal,r.pnl,r.fees,r.funding,r.stop,r.tp,r.reason,r.status,r.cashAtEntry,r.cashAfter]);}
 // Real fills, never chart signals. TP net is a subtotal of realized P/L,
 // already included in the source's Net K/Z. Re-entries can reset "partial".
-const rbbColumns=['Kaynak','Gerçekleşen net K/Z','Açık K/Z','TP net (gerçekleşene dahil)','Kalan miktar','TP ayrıntıları (TSİ)'];
+const historyDetailColumns=['Kaynak','Gerçekleşen net K/Z','Açık K/Z','TP net (gerçekleşene dahil)','Kalan miktar','TP ayrıntıları (TSİ)',
+ 'Piyasa','Para birimi','Kayıt türü','Fiyat kayması','Gerçekleşmeler (TSİ)','Ekleme ayrıntıları (TSİ)',
+ 'Hedef fiyatı','İzlenen son fiyat','İşlem risk tutarı','Başlangıç miktarı','İlk stop fiyatı','TP1 hedefi','TP2 hedefi','TP3 hedefi',
+ 'Başlangıç teminatı','Kalan teminat','Kaldıraç','Ağırlıklı kalan giriş fiyatı','Kalan giriş komisyonu','Sinyal zamanı (TSİ)'];
 const precise=x=>Number.isFinite(x)?x.toLocaleString('tr-TR',{maximumFractionDigits:12}):'—';
 const moneyFormat=new Intl.NumberFormat('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2});
 function money(x,signed=true){
@@ -169,29 +193,241 @@ function money(x,signed=true){
  const value=x!==0&&Math.abs(x)<.005?precise(x):moneyFormat.format(x);
  return (signed&&x>0?'+':'')+value+' $';
 }
-function rbbHistory(raw){
- const cloud=raw.cloudPaper&&raw.market==='KRAKEN_SPOT_PAPER',open=raw.status==='open';
- const source=cloud?'Kraken Spot':raw.botTag==='RBB · Eski Binance'?'Eski Binance':raw.market||'';
+// Only explicitly recorded TP fills count. Missing net on any fill means
+// the subtotal is unknown; a pending target or a stale flag is not a fill.
+function historyTP(raw){
  const fills=(raw.fills??raw.realizedFills??[]).filter(f=>/^TP[0-9]*$/i.test(f.kind));
- const tp=fills.length&&fills.every(f=>Number.isFinite(f.net))?fills.reduce((v,f)=>v+f.net,0):null;
- const share=fills.length===1&&raw.initialQty>0&&fills[0].qty>0?' %'+fmt(100*fills[0].qty/raw.initialQty):'';
- const remaining=open&&cloud?raw.historyUnrealized:null;
- const realized=raw.net??(!open?raw.pnl:Number.isFinite(remaining)&&Number.isFinite(raw.pnl)?raw.pnl-remaining:null);
- const qty=open?raw.qty:null;
- const events=fills.map(f=>[time(f.at??f.t),f.kind,'Fiyat '+precise(f.price),'Miktar '+precise(f.qty),'Komisyon '+precise(f.fee),'Net '+precise(f.net)].join(' · '));
- const parts=[];
- if(source)parts.push(source);
- if(fills.length)parts.push('TP'+share+' net '+money(tp));
- else if(open&&cloud)parts.push('TP kaydı yok');
- if(open&&cloud)parts.push('Açık '+money(remaining));
+ const values=fills.map(f=>historyFillNet(raw,f));
+ const tp=fills.length&&values.every(Number.isFinite)?values.reduce((v,n)=>v+n,0):null;
+ return {fills,tp};
+}
+function makeHistoryTP(raw){
+ const {fills,tp}=historyTP(raw),v=E('span','pc-history-tp');
+ v.append(E('small','pc-history-tp-amount',money(tp)));
+ if(fills.length){
+  const qty=fills[0].qty??fills[0].q;
+  const initial=raw.initialQty??raw.cardInitialQty??alfaHistoryLedger(raw)?.initialQty;
+  const share=fills.length===1&&Number.isFinite(initial)&&initial>0&&Number.isFinite(qty)&&qty>0?'%'+fmt(100*qty/initial):fills.length+' TP';
+  v.append(E('br'),share);
+  v.title='Gerçekleşen TP: '+fills.length+' · Net '+money(tp)+' (gerçekleşen K/Z’ye dahil)';
+  if(Number.isFinite(tp))v.dataset.pnlTone=tp>0?'profit':tp<0?'loss':'neutral';
+ }else v.title='TP gerçekleşmesi kayıtlı değil';
+ return v;
+}
+// A closing fill's recorded net belongs to the reduced quantity, not the
+// entire position. Ignore entries, additions, funding and unclassified
+// chart events. A closed row missing its final fill must not show an older
+// partial TP as the last sale.
+const closingKind=/^(?:TP[1-9][0-9]*|TP|TP2_TARGET|TP1_THEN_(?:STOP|BE)|ICT_TP[0-9]*|STOP(?:_GAP|_LOSS)?|BE_STOP|GAP_(?:STOP|TARGET)|TARGET(?:_GAP)?|REV_EXIT|REVERSE|AVWAP_3_REVERSE|LTF_BREAK|HTF_BREAK|REV_PROTECT|NATIVE_EXIT|TP1_REV_WATCH|MANUAL_MARKET|TIME|EXIT|CLOSE)$/i;
+// Stop is an actual final exit classification, not the configured stop
+// price, a moved-to-break-even level, or a currently open TP.
+const stopKind=/^(?:STOP(?:_GAP|_LOSS)?|SL|BE|BE_STOP|GAP_STOP|REV_PROTECT|TP1_THEN_(?:STOP|BE)|STOP_LOSS_EXIT|ZARAR_KES)$/i;
+const directSignalKind=/^(?:SHORT|LONG|REV_EXIT|REVERSE|AVWAP_3_REVERSE|DIRECTION_CHANGE|SIGNAL|SIGNAL_EXIT|LTF_BREAK|HTF_BREAK)$/i;
+const tpKind=/^(?:TP[0-9]*|TP2_TARGET|ICT_TP[0-9]*|TP1_THEN_(?:STOP|BE))$/i;
+const kindCode=v=>String(v??'').trim().replace(/[\s-]+/g,'_').toUpperCase();
+const finalAt=raw=>raw.exitAt??raw.exitTs??raw.exitTime??raw.t;
+function isHistoryClose(raw,f){
+ if(closingKind.test(f.kind||'')||stopKind.test(kindCode(f.kind)))return true;
+ const side=kindCode(raw.side),kind=kindCode(f.kind);
+ // LONG/SHORT is only an exit if it is the opposite side at the recorded
+ // final close of an already closed trade.
+ return raw.status==='closed'&&Number.isFinite(finalAt(raw))&&(f.at??f.t)===finalAt(raw)&&((side==='LONG'&&kind==='SHORT')||(side==='SHORT'&&kind==='LONG')||(raw.side===1&&kind==='SHORT')||(raw.side===-1&&kind==='LONG'));
+}
+function historyExitType(raw,fill){
+ if(raw.status!=='closed')return '';
+ const recorded=fill?kindCode(fill.kind):'';
+ if(recorded&&recorded!=='EXIT'&&recorded!=='CLOSE')return recorded;
+ // Older imported closed rows may have a generic/absent detailed fill,
+ // but an explicit final recorded reason can identify the kind of exit.
+ for(const v of [raw.closeReason,raw.reasonDetail,raw.reason]){
+  const k=kindCode(v);
+  if(stopKind.test(k)||directSignalKind.test(k))return k;
+ }
+ return recorded;
+}
+function noPartialEvidence(raw,fill){
+ const fs=raw.fills??raw.realizedFills??[],closes=fs.filter(f=>isHistoryClose(raw,f));
+ if(fs.some(f=>tpKind.test(kindCode(f.kind)))||raw.stageFills?.length||(raw.addFills?.length||0)>0||
+  fs.some(f=>/^(ADD|ADD_REV|L-EKLE|S-EKLE)$/i.test(f.kind||''))||closes.length>1||closes.length===1&&!fill)return false;
+ if(fill){
+  const q=fill.qty??fill.q,entry=fs.find(f=>kindCode(f.kind)==='ENTRY'),initial=raw.initialQty??raw.cardInitialQty??entry?.qty??entry?.q;
+  // One recorded close of the entire original quantity is stronger than
+  // stale partial flags left by a strategy or restored profile.
+  if(positiveCost(q)&&positiveCost(initial))return Math.abs(q-initial)<=Math.max(1e-8,initial*1e-8);
+ }
+ return !(raw.partial===true||raw.partialDone===true||raw.tp1Hit===true||raw.tp1Taken===true||raw.tp1Done===true||
+  raw.czfLiqPartialTaken===true||raw.avwap3xPartialTaken===true||raw.partialAt!=null||raw.tp1At!=null||
+  raw.tp1Ts!=null||raw.tpAt!=null||positiveCost(raw.lastTpQty)||Number.isFinite(raw.tp1Pnl)&&raw.tp1Pnl!==0||
+  raw.engineVersion==='ALFA_PA2'&&Number.isFinite(raw.realizedPartialPnl)&&raw.realizedPartialPnl!==0);
+}
+const pnlTone=v=>Number.isFinite(v)?v>0?'profit':v<0?'loss':'neutral':'neutral';
+function lastCloseFill(raw,r){
+ const closes=(raw.fills??raw.realizedFills??[]).filter(f=>isHistoryClose(raw,f));
+ if(!closes.length||closes.some(f=>!Number.isFinite(f.at??f.t)||(f.at??f.t)<=0))return null;
+ const last=closes.reduce((a,b)=>(b.at??b.t)>=(a.at??a.t)?b:a);
+ if(raw.status==='closed'&&Number.isFinite(finalAt(raw)??r.exitTime)&&(last.at??last.t)!==(finalAt(raw)??r.exitTime))return null;
+ return last;
+}
+const positiveCost=v=>Number.isFinite(v)&&v>0;
+// ALFA PA v2 charges the original entry fee at entry, and records each
+// actual exit with quantity, executable price and its exit fee. Per-exit net
+// is gross minus exit fee minus the closed quantity's share of entry fee.
+// Only use this exact calculation for positively identified Alfa v2 records.
+function alfaHistoryLedger(raw){
+ const alfa=/^ALFA BOT$/i.test(String(raw.botTag??raw.bot??'')),spot=raw.cloudPaper&&raw.market==='KRAKEN_SPOT_PAPER';
+ if(!alfa||!(spot||raw.engineVersion==='ALFA_PA2'))return null;
+ const fs=raw.fills??raw.realizedFills??[],entryFills=fs.filter(f=>f.kind==='ENTRY'),side=raw.side==='LONG'?1:raw.side==='SHORT'?-1:raw.side===1||raw.side===-1?raw.side:0;
+ if(entryFills.length!==1||!side||(raw.addFills?.length||0)>0)return null;
+ const e=entryFills[0],q=e.qty??e.q,at=e.at??e.t;
+ const tol=(a,b)=>Math.abs(a-b)<=Math.max(1e-8,Math.abs(b)*1e-9);
+ const fee=v=>Number.isFinite(v)&&v>=0;
+ if(!positiveCost(q)||!positiveCost(e.price)||!fee(e.fee)||!Number.isFinite(at)||at<=0||!positiveCost(raw.entry)||!tol(e.price,raw.entry)||Number.isFinite(raw.qty)&&!tol(q,raw.qty)||Number.isFinite(raw.entryAt)&&at!==raw.entryAt)return null;
+ const closes=fs.filter(f=>f!==e);
+ if(closes.some(f=>!closingKind.test(f.kind||'')||!positiveCost(f.qty??f.q)||!positiveCost(f.price)||!fee(f.fee)||!Number.isFinite(f.at??f.t)||(f.at??f.t)<at))return null;
+ const sold=closes.reduce((sum,f)=>sum+(f.qty??f.q),0),remaining=Math.max(0,q-sold),closed=raw.status==='closed';
+ if(Number.isFinite(raw.fees)&&!tol(raw.fees,closes.reduce((sum,f)=>sum+f.fee,e.fee)))return null;
+ if(sold>q+1e-8||closed&&!tol(sold,q)||!closed&&remaining<=0||Number.isFinite(raw.remainingQty)&&!tol(raw.remainingQty,remaining))return null;
+ const latest=lastCloseFill(raw,normalizeJournalRow(raw));
+ if(closed&&(!latest||!Number.isFinite(latest.at??latest.t)))return null;
+ const nets=new Map(closes.map(f=>[f,side*(f.price-e.price)*(f.qty??f.q)-f.fee-e.fee*(f.qty??f.q)/q]));
+ const funding=Number.isFinite(raw.funding)?raw.funding:spot?0:null;
+ const realized=funding===null?null:closes.reduce((sum,f)=>sum+side*(f.price-e.price)*(f.qty??f.q)-f.fee,-e.fee+funding);
+ const unreal=closed?null:positiveCost(raw.mark)?side*remaining*(raw.mark-e.price):null;
+ // Existing engine total stays authoritative. If the full execution data
+ // conflicts with that ledger, do not invent an exact per-fill breakdown.
+ if(Number.isFinite(raw.pnl)&&Number.isFinite(realized)&&(closed||unreal!==null)&&Math.abs(raw.pnl-realized-(unreal??0))>.00501)return null;
+ return {initialQty:q,remaining,realized,unreal,nets};
+}
+function historyFillNet(raw,f){
+ if(!f)return null;
+ if(Number.isFinite(f.net))return f.net;
+ return alfaHistoryLedger(raw)?.nets.get(f)??null;
+}
+function historyBasis(raw,last){
+ const fs=raw.fills??raw.realizedFills??[],entryFills=fs.filter(f=>String(f.kind).toUpperCase()==='ENTRY');
+ // Prefer original recorded quantity, never the current remaining quantity or
+ // return on margin. Entry execution records are a safe alternative when present.
+ const initial=raw.initialQty??raw.cardInitialQty,entry=raw.entry;
+ let cost=positiveCost(initial)&&positiveCost(entry)?initial*entry:null;
+ let qty=positiveCost(initial)?initial:null,basis=positiveCost(entry)?entry:null;
+ const units=f=>f.qty??f.q,valid=f=>positiveCost(units(f))&&positiveCost(f.price);
+ const firstReduction=Math.min(...fs.filter(f=>isHistoryClose(raw,f)).map(f=>f.at??f.t??NaN));
+ if(cost===null&&entryFills.length&&entryFills.every(f=>valid(f)&&Number.isFinite(f.at??f.t)&&(f.at??f.t)>0&&(f.at??f.t)<=firstReduction)){
+  qty=entryFills.reduce((v,f)=>v+units(f),0);cost=entryFills.reduce((v,f)=>v+units(f)*f.price,0);basis=cost/qty;
+ }
+ const canonicalAdds=raw.addFills??[],fillAdds=fs.filter(f=>/^(ADD|ADD_REV|L-EKLE|S-EKLE)$/i.test(f.kind||''));
+ // Some records mirror the same ADD in both arrays. Prefer the dedicated
+ // ledger, and only include unmatched ADD fills from the ordinary array.
+ const sig=f=>JSON.stringify([f.at??f.t,units(f),f.price]),mirror=new Map();
+ for(const f of canonicalAdds)mirror.set(sig(f),(mirror.get(sig(f))||0)+1);
+ const additional=fillAdds.filter(f=>{const k=sig(f),n=mirror.get(k)||0;if(n)mirror.set(k,n-1);return !n;});
+ const adds=[...canonicalAdds,...additional];
+ const full=cost!==null&&adds.every(valid)&&!(Number.isFinite(raw.reentryCycle)&&raw.reentryCycle>adds.length)?cost+adds.reduce((v,f)=>v+units(f)*f.price,0):null;
+ let lastCost=null;
+ if(last&&cost!==null&&positiveCost(qty)&&positiveCost(basis)&&full!==null){
+  const events=[...fs.filter(f=>isHistoryClose(raw,f)).map(f=>({f,add:false})),...adds.map(f=>({f,add:true}))];
+  const at=e=>e.f.at??e.f.t;
+  if(events.every(e=>Number.isFinite(at(e))&&at(e)>0)){
+   events.sort((a,b)=>at(a)-at(b));
+   // An ADD and reduction with the same unknown ordering cannot be priced
+   // reliably. Earlier TP denominators never use the later weighted basis.
+   for(const e of events){
+    if(events.some(x=>x.add!==e.add&&at(x)===at(e))||!positiveCost(units(e.f)))break;
+    const q=units(e.f);
+    if(e.add){basis=(basis*qty+e.f.price*q)/(qty+q);qty+=q;}
+    else{if(q>qty+1e-8)break;if(e.f===last){lastCost=basis*q;break;}qty=Math.max(0,qty-q);}
+   }
+  }
+ }
+ return {full:positiveCost(full)?full:null,lastCost:positiveCost(lastCost)?lastCost:null};
+}
+function historyNet(raw,r,rbb){
+ let total=Number.isFinite(r.pnl)?r.pnl:null;
+ if(raw.status==='open'){
+  if(rbb){
+   if(raw.cloudPaper&&raw.market==='KRAKEN_SPOT_PAPER'){
+    // The RBB server marks only the remaining quantity against weighted
+    // basisEntry/basisFee. The display adapter's pnl already includes that
+    // mark; if both authoritative parts exist, use them exactly once.
+    total=!Number.isFinite(raw.historyUnrealized)?null:Number.isFinite(raw.net)?raw.net+raw.historyUnrealized:total;
+   }else if(!raw.researchPaper)total=null; // raw local ledger pnl is realized only; no mark.
+  }else if(!Number.isFinite(raw.pnl))total=null; // never substitute only realized net for open total.
+ }
+ const fill=lastCloseFill(raw,r),actualLast=historyFillNet(raw,fill),basis=historyBasis(raw,fill);
+ total=Number.isFinite(total)?total:null;
+ const reason=historyExitType(raw,fill),stopped=stopKind.test(reason);
+ const direct=Boolean(reason&&(stopped||directSignalKind.test(reason))&&noPartialEvidence(raw,fill));
+ // With no partial TP and a confirmed direct exit the complete position's
+ // net (including funding/costs) belongs on both lines.
+ const last=direct?total:actualLast,lastCost=direct?basis.full:basis.lastCost;
+ const ratio=(value,cost)=>Number.isFinite(value)&&positiveCost(cost)?100*value/cost:null;
+ return {last,total,lastPct:ratio(last,lastCost),totalPct:ratio(total,basis.full),lastCost,fullCost:basis.full,lastLabel:stopped?'Stop:':'Son:',directStop:stopped&&direct};
+}
+const compactNetFormat=new Intl.NumberFormat('tr-TR',{maximumFractionDigits:2});
+function compactNetValue(net,pct){
+ if(!Number.isFinite(net))return '—';
+ const value=net!==0&&Math.abs(net)<.005?precise(net):compactNetFormat.format(net);
+ return (Number.isFinite(pct)?compactNetFormat.format(pct)+'%':'—')+' - '+value+' $';
+}
+function makeHistoryNet(info){
+ const v=E('span','pc-unified-net-pnl');
+ const last=E('small','pc-history-pnl-line pc-history-last-pnl'),total=E('strong','pc-history-pnl-line pc-history-total-pnl');
+ for(const [line,label,val,pct] of [[last,info.lastLabel,info.last,info.lastPct],[total,'Topl:',info.total,info.totalPct]]){
+  line.append(E('span','pc-history-pnl-label',label),E('span','pc-history-pnl-amount',compactNetValue(val,pct)));
+ }
+ last.dataset.pnlTone=info.directStop?'loss':pnlTone(info.last);
+ total.dataset.pnlTone=v.dataset.pnlTone=pnlTone(info.total);
+ last.title=info.lastLabel+' Gerçekleşen kapanış net K/Z · Kapatılan payın ağırlıklı maliyetine göre: '+compactNetValue(info.last,info.lastPct);
+ total.title='Toplam net K/Z · Tüm girişlerin ve eklemelerin toplam maliyetine göre: '+compactNetValue(info.total,info.totalPct);
+ v.append(last,total);
+ return v;
+}
+function historySource(raw){
+ if(raw.market==='KRAKEN_SPOT_PAPER'||raw.testExchange==='kraken')return 'Kraken Spot';
+ if(raw.botTag==='RBB · Eski Binance')return 'Eski Binance';
+ if(raw.market==='BINANCE_USDM'||raw.testExchange==='bnf')return 'Binance USD-M';
+ if(raw.market==='BINANCE_SPOT_PAPER'||raw.testExchange==='bins')return 'Binance Spot';
+ return raw.market||raw.testExchange||'';
+}
+function historyEvent(raw,f){
+ const value=historyFillNet(raw,f),stamp=f.at??f.t;
+ const exact=v=>Number.isFinite(v)?v.toLocaleString('tr-TR',{useGrouping:false,maximumFractionDigits:20}):'—';
+ const field=(name,v)=>Number.isFinite(v)?[name+' '+exact(v)]:[];
+ return [time(stamp),f.kind||'—','Fiyat '+exact(f.price),'Miktar '+exact(f.qty??f.q),'Komisyon '+exact(f.fee),'Net '+exact(value),
+  ...field('İşlem değeri',f.amount),...field('Teminat',f.margin),...field('Eklemede kasa',f.cashAtAdd),...field('İşlem sonrası kasa',f.cashAfter),
+  ...(Number.isFinite(f.ref)?['Referans '+exact(f.ref)]:[]),...(Number.isFinite(f.exchangeAt)?['Borsa zamanı (TSİ) '+time(f.exchangeAt)]:[]),...(Number.isFinite(f.receivedAt)?['Alınma zamanı (TSİ) '+time(f.receivedAt)]:[])].join(' · ');
+}
+function historyDetails(raw,r,rbb){
+ const open=raw.status==='open',cloud=raw.cloudPaper&&raw.market==='KRAKEN_SPOT_PAPER',alfa=alfaHistoryLedger(raw);
+ const source=historySource(raw),{fills,tp}=historyTP(raw);
+ let realized=null,remaining=null,qty=null;
+ if(rbb){
+  remaining=open&&cloud?raw.historyUnrealized:open&&raw.researchPaper&&Number.isFinite(raw.pnl)&&Number.isFinite(raw.realizedPartialPnl)?raw.pnl-raw.realizedPartialPnl:null;
+  realized=raw.net??(!open?raw.pnl:Number.isFinite(raw.realizedPartialPnl)?raw.realizedPartialPnl:Number.isFinite(remaining)&&Number.isFinite(raw.pnl)?raw.pnl-remaining:null);
+  qty=open?raw.qty:null;
+ }else{
+  realized=alfa?.realized??(!open&&Number.isFinite(r.pnl)?r.pnl:Number.isFinite(raw.realizedPnl)?raw.realizedPnl:raw.researchPaper&&Number.isFinite(raw.realizedPartialPnl)?raw.realizedPartialPnl:cloud&&Number.isFinite(raw.net)?raw.net:null);
+  remaining=open?(alfa?.unreal??(Number.isFinite(realized)&&Number.isFinite(raw.pnl)?raw.pnl-realized:null)):null;
+  qty=open?(alfa?.remaining??raw.remainingQty??raw.remQty??null):null;
+ }
+ const fs=raw.fills??raw.realizedFills??[],add=raw.addFills??[],sig=f=>JSON.stringify([f.at??f.t,f.qty??f.q,f.price]);
+ const seen=new Set(fs.filter(f=>/^(ADD|ADD_REV|L-EKLE|S-EKLE)$/i.test(f.kind||'')).map(sig));
+ const executions=[...fs,...add.filter(f=>!seen.has(sig(f)))].sort((a,b)=>(a.at??a.t??0)-(b.at??b.t??0));
+ const events=fills.map(f=>historyEvent(raw,f)),adds=executions.filter(f=>/^(ADD|ADD_REV|L-EKLE|S-EKLE)$/i.test(f.kind||'')||add.includes(f));
  const detail=[['Kaynak',source||'—'],['Gerçekleşen net K/Z',money(realized)]];
  if(open)detail.push(['Kalan miktar',precise(qty)],['Açık K/Z',money(remaining)]);
  if(fills.length)detail.push(['TP net (gerçekleşene dahil)',money(tp)]);
- return {parts,detail,events,columns:[source,realized,remaining,tp,qty,events.join(' | ')]};
+ const initial=raw.initialQty??raw.cardInitialQty??alfa?.initialQty??null,extraValues=[
+  raw.target??raw.tpTarget??null,raw.mark??raw.lastPrice??null,raw.riskCash??raw.tradeRiskCash??null,initial,
+  raw.initStop??raw.initialStop??null,raw.tp1??null,raw.tp2??null,raw.tp3??null,raw.initialMargin??null,raw.marginRemaining??null,
+  raw.leverage??null,raw.basisEntry??null,raw.basisFee??null];
+ for(const [name,val] of historyDetailColumns.slice(12,25).map((name,i)=>[name,extraValues[i]]))if(Number.isFinite(val))detail.push([name,precise(val)]);
+ if(Number.isFinite(raw.signalAt??raw.signalTs))detail.push(['Sinyal zamanı',time(raw.signalAt??raw.signalTs)]);
+ return {detail,events:executions.map(f=>historyEvent(raw,f)),columns:[source,realized,remaining,tp,qty,events.join(' | '),raw.market??null,raw.quote??null,raw.source??null,raw.slippage??null,executions.map(f=>historyEvent(raw,f)).join(' | '),adds.map(f=>historyEvent(raw,f)).join(' | '),...extraValues,time(raw.signalAt??raw.signalTs)]};
 }
 function appendHistoryRow(d,adapter,raw,r){
  const sum=E('summary','pc-unified-history-summary');
- // RBB's source suffix is metadata, and is shown separately below the row.
+ // RBB's source suffix is metadata, shown in the expanded detail and Excel.
  const rbb=adapter.key==='rev',label=rbb&&/^RBB · (Bulut|Eski Binance)$/.test(r.bot)?'RBB':r.bot;
  sum.append(historyLabel('span','pc-history-bot',r.bot,5,label));
  if(adapter.key==='alfa'&&window.PusulaAlfaPaperChart?.forward(raw)){
@@ -201,23 +437,15 @@ function appendHistoryRow(d,adapter,raw,r){
   sum.append(b);
  }else sum.append(historyLabel('span','pc-history-symbol',r.symbol,6));
  const tf=E('span','',r.frame);tf.title=r.frame;
- sum.append(tf,historyStamp(r.entryTime),historyStamp(r.exitTime));
- const pnl=E('span','pc-unified-net-pnl',rbb?money(r.pnl,false):r.pnl===null?'—':fmt(r.pnl)+' $');
- pnl.title=pnl.textContent;
- const net=r.pnl===null||r.pnl===''?NaN:Number(r.pnl);
- pnl.dataset.pnlTone=Number.isFinite(net)?net>0?'profit':net<0?'loss':'neutral':'neutral';
- sum.append(pnl);
+ sum.append(tf,historyStamp(r.entryTime),makeHistoryTP(raw),historyStamp(r.exitTime));
+ const totals=historyNet(raw,r,rbb);
+ sum.append(makeHistoryNet(totals));
  const body=E('div','pc-unified-history-detail');
- const info=rbb?rbbHistory(raw):null;
- if(info?.parts.length){
-  const parts=E('small','pc-history-parts');
-  for(const item of info.parts)parts.append(E('span','',item));
-  sum.append(parts);
- }
+ const info=historyDetails(raw,r,rbb);
  for(const [name,value]of [['Bot',r.bot],['Parite',r.symbol],['Yön',r.side],['Durum',r.status==='open'?'Açık':r.status==='closed'?'Kapalı':r.status],
   ['Giriş saati',time(r.entryTime)],['Çıkış saati',time(r.exitTime)],['Giriş fiyatı',fmt(r.entry)],['Çıkış fiyatı',fmt(r.exit)],
   ['Miktar',precise(r.qty)],['Giriş nominali',fmt(r.nominal)],['Girişte kasa',fmt(r.cashAtEntry)],['Kapanış sonrası kasa',fmt(r.cashAfter)],
-  ['Stop',fmt(r.stop)],['TP',r.tp||'—'],['Komisyon',fmt(r.fees)],['Fonlama',fmt(r.funding)],['Neden',r.reason||'—'],...(info?.detail||[])]){
+  ['Stop',fmt(r.stop)],['TP',r.tp||'—'],['Komisyon',fmt(r.fees)],['Fonlama',fmt(r.funding)],['Neden',r.reason||'—'],['Son kapanış etiketi',totals.lastLabel],['Son kapanış net K/Z',compactNetValue(totals.last,totals.lastPct)],['Toplam net K/Z (açık dahil)',compactNetValue(totals.total,totals.totalPct)],...(info?.detail||[])]){
   const field=E('p','',name+': ');
   field.append(E('span','pc-history-value',value));
   body.append(field);
@@ -442,31 +670,51 @@ function mount(host,adapter){
  function renderHistory(){
   if(section!=='history')return;
   const rows=adapter.history?.()||[],header=E('div','pc-unified-history-summary');
-  for(const label of ['Bot','Parite','Zaman','Giriş','Çıkış','Net K/Z'])header.append(E('span','',label));
+  for(const label of ['Bot','Parite','Zaman','Giriş','TP','Çıkış','NET K/Z'])header.append(E('span','',label));
   const focus=document.activeElement;
   const opened=new Set([...extra.querySelectorAll('details[open]')].map(d=>d.dataset.key));
   const previous=focus?.closest('.pc-unified-history-row')?.dataset.key;
   let restore=null;
   const fragment=document.createDocumentFragment();
-  fragment.append(header);
+  const scroll=E('div','pc-history-scroll'),content=E('div','pc-history-content');
+  const previousScroll=extra.querySelector('.pc-history-scroll')?.scrollLeft||0;
+  content.append(header);scroll.append(content);fragment.append(scroll);
   for(const raw of rows){
    const d=E('details','pc-unified-history-row');
    d.dataset.key=[raw.market||'',raw.id].join(':');
    if(raw.id&&opened.has(d.dataset.key))d.open=true;
    appendHistoryRow(d,adapter,raw,normalizeJournalRow(raw));
    if(raw.id&&previous===d.dataset.key)restore=d.querySelector('summary');
-   fragment.append(d);
+   content.append(d);
   }
-  if(!rows.length)fragment.append(E('p','','Henüz kayıt yok.'));
+  if(!rows.length)content.append(E('p','','Henüz kayıt yok.'));
   const b=E('button','sc-ai-perf-btn','Excel İndir');b.type='button';b.disabled=!rows.length||!adapter.exportHistory;
   b.onclick=()=>{
-   const table=historyTable(rows);
-   if(adapter.key!=='rev')return adapter.exportHistory(historyHeaders,table);
-   adapter.exportHistory([...historyHeaders,...rbbColumns],table.map((r,i)=>[...r,...rbbHistory(rows[i]).columns]));
+   const rbb=adapter.key==='rev',table=historyTable(rows),cols=['Son kapanış net K/Z','Toplam net K/Z (açık dahil)','Son kapanış K/Z (%)','Toplam K/Z (%)'];
+   const costs=['Son kapanış maliyeti','Toplam giriş maliyeti','Son kapanış etiketi'];
+   const detailRows=table.map((row,i)=>{
+    const raw=rows[i],r=normalizeJournalRow(raw),net=historyNet(raw,r,rbb);
+    return [...row,...historyDetails(raw,r,rbb).columns,net.lastCost,net.fullCost,net.lastLabel,net.last,net.total,net.lastPct,net.totalPct];
+   });
+   adapter.exportHistory([...historyHeaders,...historyDetailColumns,...costs,...cols],detailRows);
   };
   fragment.append(b);
   if(focus?.parentElement===extra&&focus.tagName==='BUTTON')restore=b;
   extra.replaceChildren(fragment);
+  // Keep each K/Z amount on one line. The table, not the whole page, scrolls
+  // if its complete text cannot fit; preserve the user's scroll position.
+  const minNet=Math.max(86,...[...content.querySelectorAll('.pc-history-pnl-line')].map(el=>{
+   return Math.ceil([...el.children].reduce((sum,child)=>{
+    const r=document.createRange();r.selectNodeContents(child);
+    return sum+r.getBoundingClientRect().width;
+   },0))+5;
+  }));
+  content.style.setProperty('--pc-history-net-min',minNet+'px');
+  const tpMin=Math.max(0,...[...content.querySelectorAll('.pc-history-tp-amount')].map(el=>{
+   const r=document.createRange();r.selectNodeContents(el);return Math.ceil(r.getBoundingClientRect().width)+2;
+  }));
+  content.style.setProperty('--pc-history-tp-min',tpMin+'px');
+  scroll.scrollLeft=previousScroll;
   restore?.focus({preventScroll:true});
  }
  function showSection(k){section=section===k?'':k;extra.replaceChildren();extra.hidden=!section;if(!section){refresh();return;}

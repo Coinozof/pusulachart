@@ -7434,6 +7434,21 @@ html[data-pc-neutral="clear"] {
    background-image:var(--pc-pbr-pressed)!important;
    box-shadow:var(--pc-pbr-pressed-depth)!important;
  }
+ /* On narrow desktop Radar panels let the longer labels borrow width
+    from Bilgi and Alarm. Wider cards keep four equal columns. */
+ @media (min-width:768px) {
+   html #scanProWrap #scBotRows .pc-unified-actions {
+     grid-template-columns:minmax(min(27%,66px),1fr) minmax(0,1fr) minmax(min(30%,74px),1fr) minmax(0,1fr)!important;
+   }
+ }
+ /* Keep the label and its contrast-checked surface together: the clear
+    glass reflection must not replace only the selected button background. */
+ html #scanProWrap #scBotRows .pc-unified-actions > button:is([aria-expanded=true],:active:not(:disabled,.pc-resume-old)) {
+   background:var(--active-button,var(--accent))!important;
+   color:var(--pc-ui-active-ink,var(--accent-ink))!important;
+   border-color:var(--pc-ui-accent-text,var(--accent))!important;
+   box-shadow:inset 0 2px 3px #0003,inset 0 -1px 2px #ffffff70,0 1px 1px #ffffff40!important;
+ }
  html[data-pc-neutral="clear"] body .ict-orb[data-running="true"] .ict-ball {box-shadow:var(--pc-pbr-depth),0 0 0 2px var(--up,#22c55e)!important}
  html[data-pc-neutral="clear"] body :is(header.top,#workspaceRail,#mobDock,#pcMobChartBar,#pcMobHomeNav,dialog,.modal,.pop,.ctx-menu,.ict-chart-card) {box-shadow:var(--pc-pbr-frame)!important}
  html[data-pc-neutral="clear"] body :is(#pcMobSheet.draw-mode,#drawFlyout.draw-flyout,#dock.scan-open:not(.collapsed)) {box-shadow:var(--pc-pbr-frame)!important}
@@ -7801,7 +7816,7 @@ html #chartSetModal #csProfilePane #profStudioRoot .pc-liquid-auth .pc-liquid-fo
 <link rel="stylesheet" media="(max-width:767px)" href="mobile-account.css?v=20261230-odak4">
 <link rel="stylesheet" media="(max-width:767px)" href="mobile-settings.css?v=20261230-odak4">
 <link rel="stylesheet" media="(max-width:767px)" href="mobile-trade.css?v=20261230-odak4">
-<link rel="stylesheet" media="(max-width:767px)" href="mobile-bots.css?v=20261230-odak4">
+<link rel="stylesheet" media="(max-width:767px)" href="mobile-bots.css?v=20261231-net-column">
 <link rel="stylesheet" href="mobile-ring-menu.css?v=20261230-btc-pnl">
 <script src="mobile-ring-menu.js?v=20261230-btc-pnl"></script>
 </head>
@@ -57514,7 +57529,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="bot-settings-market.js?v=card3"></script>
 <script src="bot-premium-summary.js?v=20261230-btc-pnl"></script>
 <script src="bot-wheel-pnl.js?v=20261230-btc-pnl"></script>
-<script src="bot-settings-view.js?v=20261231-rbb-history"></script>
+<script src="bot-settings-view.js?v=20261231-history-compact-stop"></script>
 <script src="bot-settings-events.js?v=card3"></script>
 <script src="alfa-pa-v2/kraken-pairs.js?v=20261231-venue-bots"></script>
 <script src="bot-settings-adapters.js?v=20261231-venue-bots"></script>
@@ -57580,7 +57595,7 @@ document.addEventListener('DOMContentLoaded', () => {
    Scrolling, dragging grips and actual controls keep their native handlers. */
 (()=>{
  const shells='#pcMobSheet.draw-mode.open,#drawFlyout.draw-flyout,#mobileDrawMenu[open],.dm-quick-pop,#dock.scan-open:not(.collapsed),#pcMobToolsStack.open,#pcMobFavTfStack.open,#pcMobNewsStack.open,#chartIndicatorRow .ind-pill.orb-open,#ictChartBots .ict-orb.open .ict-drawer';
- const actions='button,input,select,textarea,a,label,[role=button],[role=menuitem],[contenteditable],[data-mdtool],[data-mdcat],.panel-height-grip,.ms-grip,.dock-resizer,.ind-orb-ball';
+ const actions='button,input,select,textarea,a,label,.pc-unified-history-row>summary,[role=button],[role=menuitem],[contenteditable],[data-mdtool],[data-mdcat],.panel-height-grip,.ms-grip,.dock-resizer,.ind-orb-ball';
  let blank=null;
  const gap=(x,y)=>{
   if(document.documentElement.dataset.pcNeutral!=='clear')return false;
