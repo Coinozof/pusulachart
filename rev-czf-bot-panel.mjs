@@ -32,7 +32,14 @@ function mount(){
  const cloudApi=root.PusulaAccountWorkspace,cloudMode=Boolean(mountedOwner&&cloudApi?.readSpotState);
  const cloudSnapshot=()=>cloudApi?.readSpotState?.(),server=()=>cloudSnapshot()?.session;
  const cloudActive=()=>server()?.state==='running',cloudBusy=()=>!!cloudSnapshot()?.busy;
- const serverRows=()=>cloudSnapshot()?.loaded?root.PusulaBotJournalDisplay.rbbSpotRows(cloudSnapshot()).map(r=>({...r,botTag:'RBB · Bulut'})):null;
+ const serverRows=()=>{
+  const snapshot=cloudSnapshot();
+  if(!snapshot?.loaded)return null;
+  // The Kraken pilot has one open position. This mark is already in row.pnl.
+  const unrealized=snapshot.session?.unrealized;
+  return root.PusulaBotJournalDisplay.rbbSpotRows(snapshot).map(r=>({...r,botTag:'RBB · Bulut',
+   historyUnrealized:r.status==='open'&&Number.isFinite(unrealized)?unrealized:null}));
+ };
  const runtime=root.PusulaPaperRuntime.create('rev-czf'),storage=runtime.dataStorage,store='pc-unified-card-v3:rev';
  let old=runtime.load(),state=old?.state??null,archives=old?.archives??[],symbols=old?.symbols??[],anchors=old?.anchors??{},draft=paperDraft({scope:'current',frame:'1d',strategy:'rev75',cash:1000,available:1000});try{draft=paperDraft(JSON.parse(storage.getItem(store)||'null')||draft);}catch{}
  let running=false,busy=false,testRunning=false,controller=null,timer=null,serial=0,view=null,result=loadBacktest(storage),message=result?result.message+' · Kayıtlı geçmiş test ('+result.from+' – '+result.to+' · sürüm '+result.strategyVersion+').':'Hazır. Gerçek emir yok.',saved=false;const cache=new Map(),prices={};
@@ -129,7 +136,7 @@ function mount(){
   return p?'Kraken Spot · '+(p.frame||'1d')+' · Tek bulut oturumu · '+(p.error|| (p.state==='running'?'Mum kapanışı bekleniyor.':'Durduruldu.')):'Kraken Spot · BTC/USDT · '+message;
  };
  let hydratedServer=null;
- const cloudRender=()=>{if(!card.isConnected)return;const p=server();if(p){const id=String(p.startedAt??p.runId??p.symbol)+'|'+(p.frame||'1d');if(id!==hydratedServer){hydratedServer=id;draft=paperDraft({...draft,...p.policy,scope:'pair:'+p.symbol,frame:p.frame||'1d'});chartSavedPolicy={...draft};saved=false;}}renderDeviceStatus();view?.refresh();};
+ const cloudRender=()=>{if(!card.isConnected)return;const p=server();if(p){const id=String(p.startedAt??p.runId??p.symbol)+'|'+(p.frame||'1d');if(id!==hydratedServer){hydratedServer=id;draft=paperDraft({...draft,...p.policy,scope:'pair:'+p.symbol,frame:p.frame||'1d'});chartSavedPolicy={...draft};saved=false;}}renderDeviceStatus();view?.refresh();view?.renderHistory();};
  async function cloudStart(){if(!saved)throw Error('ÖNCE AYARLARI DÜZENLEYEREK KAYDETE BASINIZ');const cfg=cloudPolicy();if(!await cloudApi.spotControl('save',null,cfg))throw Error('Bulut ayarları kaydedilemedi.');if(!await cloudApi.spotControl('start'))throw Error(cloudSnapshot()?.error||'Bulut oturumu başlatılamadı.');requireSave();cloudRender();}
  async function cloudStop(){if(!await cloudApi.spotControl('stop'))throw Error(cloudSnapshot()?.error||'Bulut oturumu durdurulamadı.');saved=false;cloudRender();}
  function refresh(){if(!card.isConnected)return;if(cloudMode){cloudRender();return;}const ps=Object.values(state?.positions||{});$('revBadge').textContent=running?'Açık':'Kapalı';$('revOpen').textContent=ps.length;$('revClosed').textContent=rows().filter(p=>p.status==='closed').length;$('revLong').textContent=ps.filter(p=>p.side===1).length;$('revShort').textContent=ps.filter(p=>p.side===-1).length;$('revNet').textContent=(state?(state.cash-state.policy.cash)+mark(state,prices).unrealized:0).toFixed(2)+' USDT';$('revStop').disabled=!running&&!busy;$('revNew').disabled=running||busy||!state||ps.length>0;
