@@ -4,6 +4,50 @@
 const P=root.PusulaBotSettingsPolicy;if(!P||!root.document)return;
 const displayLabel=text=>root.PusulaBotJournalDisplay?.rbbLabel?.(text)??text;
 const E=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e;};
+// Exchange results are discoverable on every picker. These informational rows
+// must never be converted to a same-named pair on the executing venue.
+function exchangeMark(id){
+ const mark=E('span','pc-bot-source-icon');
+ mark.setAttribute('aria-hidden','true');
+ mark.innerHTML=root.pcVenueIcon?.(id)||'';
+ mark.querySelector('title')?.remove();
+ return mark;
+}
+function relatedMarkets(menu,query,{active,known,reason}){
+ const search=root.PCVenueSearch;
+ if(!search||search.normalize(query).length<3)return;
+ const section=E('div','pc-bot-market-info');
+ menu.append(section);
+ const current=()=>section.parentNode===menu&&active();
+ let limit=50;
+ const draw=(markets,pending,failed)=>{
+   if(!current())return;
+   const rows=markets.filter(m=>!known(m));
+   section.replaceChildren();
+   if(rows.length)section.append(E('div','pc-bot-market-note',reason));
+   for(const market of rows.slice(0,limit)){
+     const row=E('div','pc-bot-exchange-row');
+     row.dataset.botMarket=market.s;
+     row.setAttribute('aria-disabled','true');
+     row.setAttribute('role','option');
+     row.title=reason;
+     row.append(E('b','mono',search.label(market)),E('span','',search.name(search.venue(market))+' '+(search.kind(market)==='futures'?'Vadeli':'Spot')),exchangeMark(search.venue(market)));
+     section.append(row);
+   }
+   if(rows.length>limit){
+     const more=E('button','sc-ai-perf-btn','Diğer eşleşmeler ('+(rows.length-limit)+')');
+     more.type='button';
+     more.onclick=()=>{limit+=50;draw(markets,pending,failed);};
+     section.append(more);
+   }
+   if(pending||failed.length)section.append(E('div','pc-bot-market-note',pending?'Borsalar aranıyor…':'Bazı borsalara ulaşılamadı.'));
+ };
+ setTimeout(()=>{
+   if(current())search.search(query,{onProgress:draw}).catch(()=>{
+     if(current())section.textContent='Diğer borsalar yüklenemedi.';
+   });
+ },180);
+}
 const fmt=x=>Number.isFinite(x)?x.toLocaleString('tr-TR',{maximumFractionDigits:3}):'—';
 const time=x=>Number.isFinite(x)&&x>0?new Date(x).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul',day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';
 const makeOpt=(a,first='Seçiniz')=>[['',first],...a.map(v=>Array.isArray(v)?v:[v,v])];
@@ -61,6 +105,15 @@ html #scanProWrap #scBotRows .pc-unified-settings .pc-unified-grid[data-bot-tone
 html #scanProWrap #scBotRows .pc-unified-settings .pc-unified-test[data-bot-tone]{background:#E5E7EB!important;color:#111827!important}html #scanProWrap #scBotRows .pc-unified-settings .pc-unified-test[data-bot-tone] .pc-unified-label{color:#111827!important}html #scanProWrap #scBotRows .pc-unified-settings .pc-unified-test[data-bot-tone] button[data-field=excel]{background:#115E59!important;color:#F0FDFA!important;border-color:#0B3D3B!important}
 .pc-unified-status[data-save-warning=true]{min-height:38px;height:auto;background:#FEE2E2!important;border-color:#DC2626!important}.pc-unified-status[data-save-warning=true] span{font-size:14px!important;font-weight:800!important;color:#DC2626!important;line-height:1.2;display:block;white-space:normal;overflow:visible}.pc-primary-actions button[data-await-save=true]{opacity:.65;cursor:pointer}
 
+.pc-bot-market{display:block;text-align:center;font-size:11px;font-weight:650;line-height:1.35;padding:3px 4px;color:var(--mx-ink,var(--fg))}
+.pc-bot-market[hidden]{display:none!important}
+.pc-bot-market-note{padding:6px 4px;font-size:11px;white-space:normal;line-height:1.3}
+.pc-bot-exchange-row{display:flex;align-items:center;font-size:11px;line-height:1.3;gap:5px;padding:6px 4px;opacity:.74;cursor:not-allowed;border-bottom:1px solid var(--line);overflow-wrap:anywhere;white-space:normal}
+.pc-bot-exchange-row b{min-width:0;flex:1}
+.pc-bot-source-icon{margin-left:auto;display:inline-flex;flex:none;align-items:center}
+.pc-bot-pair-picker[data-kraken] .pc-bot-pair-results{color:var(--mx-ink,var(--fg));padding-top:4px}
+.pc-bot-pair-picker[data-kraken] .symbol-result{display:flex;justify-content:space-between;align-items:center;gap:5px;min-height:38px;padding:5px 8px;box-sizing:border-box;border:0;border-bottom:1px solid var(--line);background:transparent;color:inherit;font-size:12px}
+.pc-bot-pair-picker[data-kraken] .symbol-result:is(:focus-visible,:hover){background:var(--sel);outline-offset:-2px}
 .pc-bot-pair-picker{margin:4px 0;border:1px solid var(--line,#b7c4bc);border-radius:9px;background:var(--panel,#f3f6f4);padding:6px;box-sizing:border-box}
 .pc-bot-pair-picker[hidden],.pc-bot-pair-results.hidden{display:none!important}
 .pc-bot-pair-head{display:flex;gap:6px;align-items:center}.pc-bot-pair-head input{min-width:0;flex:1;height:34px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--input-bg,var(--panel));color:inherit}.pc-bot-pair-head button{flex:0 0 auto;height:34px;padding:4px 10px}
@@ -127,6 +180,7 @@ function mount(host,adapter){
  if(!host||!adapter?.key||typeof adapter.current!=='function')throw Error('Bot adaptörü eksik.');
  installStyle();const root=E('section','pc-unified-settings');root.dataset.unifiedBot=adapter.key;
  const controls=new Map(),out=E('div','pc-unified-status'),status=E('span');out.setAttribute('role','status');out.append(status);root.append(out);const syncNote=E('small','pc-unified-sync-note');syncNote.hidden=true;syncNote.setAttribute('role','status');root.append(syncNote);
+ const marketNote=E('small','pc-bot-market');marketNote.hidden=true;root.append(marketNote);
  const buttons={},extra=E('div','pc-unified-extra');let pairOpen=false,pairSearch=null,experiment=null,experimentDraft=null,experimentController=null,experimentResult=null,experimentMessage='';const pairPanel=E('div','pc-bot-pair-picker');pairPanel.hidden=true;const pairHeader=E('div','pc-bot-pair-head'),pairInput=E('input'),pairCancel=E('button','','İptal'),pairList=E('div','pc-bot-pair-results hidden');pairInput.type='search';pairInput.placeholder='En az 3 harf yazın';pairInput.setAttribute('aria-label','Parite ara');pairInput.dataset.botPairSearch=adapter.key;pairCancel.type='button';pairList.id='pc-bot-pair-results-'+adapter.key;pairHeader.append(pairInput,pairCancel);pairPanel.append(pairHeader,pairList);extra.hidden=true;let section='',busy=false,lastError='',testDates={from:'',to:''},refreshing=false;
  const field=(key,grid)=>{
   const l=E('label','pc-unified-field'),label=E('span','pc-unified-label',labels[key]);l.append(label);let el;
@@ -138,7 +192,8 @@ function mount(host,adapter){
   el.setAttribute('aria-label',labels[key]);el.dataset.field=key;controls.set(key,el);l.append(el);grid.append(l);
   if(!computed.has(key)&&key!=='excel'&&key!=='test'){el.addEventListener('change',async()=>{
    if(refreshing)return;
-   if(key==='scope'&&el.value==='__pair_search'){openPair();return;}
+   if(key==='scope'&&el.value==='__pair_search'&&state().krakenPairs){openKraken();return;}
+   if(key==='scope'&&(el.value==='__pair_search'||el.value==='__binance_test')){openPair();return;}
    if(key==='scope'&&pairOpen)closePair(false);
    if(experiment){if(key==='scope'){experiment=null;experimentDraft=null;experimentResult=null;experimentMessage='';}else{if(key==='from'||key==='to')testDates[key]=el.value;else{experimentDraft={...experimentDraft,[key]:el.value};if(key==='allocation'&&!el.value)experimentDraft.amount=null;}experimentResult=null;experimentMessage='';refresh();return;}}
    try{lastError='';if(key==='from'||key==='to'){testDates[key]=el.value;adapter.setDate?.(key,el.value);}else await adapter.set?.(key,el.value);refresh();}catch(e){lastError=e.message;refresh();}
@@ -185,31 +240,83 @@ function mount(host,adapter){
   const blob=window.__pcBuildXlsxBlob('Deneysel OHLC',historyHeaders,historyTable(experimentResult.rows));
   const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Deneysel-'+adapter.key+'-'+experimentResult.market+'.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  }
- function closePair(redraw=true){pairOpen=false;pairSearch?.clear();pairInput.value='';pairPanel.hidden=true;if(redraw)refresh();}
+ let krakenRequest=null,pairTest=false;
+ function closePair(redraw=true){
+   pairOpen=false;krakenRequest=null;pairSearch?.clear();pairInput.value='';pairPanel.hidden=true;
+   pairList.replaceChildren();pairList.classList.add('hidden');pairPanel.removeAttribute('data-kraken');
+   pairInput.placeholder='En az 3 harf yazın';
+   if(redraw){controls.get('scope').blur();refresh();}
+ }
+ async function openKraken(){
+   const s=state(),K=s.krakenPairs;
+   if(s.locked||!K)return;
+   closePair(false);
+   const request=krakenRequest={};
+   pairOpen=true;pairPanel.hidden=false;lastError='';pairPanel.dataset.kraken='1';
+   pairInput.placeholder='Parite ara · BTC, ETH…';
+   pairList.classList.remove('hidden');
+   const current=()=>krakenRequest===request&&!state().locked&&!!state().krakenPairs;
+   let list=[],message='Kraken Spot pariteleri yükleniyor…';
+   request.render=()=>{
+     if(!current())return;
+     const query=pairInput.value.toUpperCase().replace(/[\s/]/g,'').replace(/^XBT/,'BTC');
+     const results=list.filter(sym=>K.supports(adapter.key,sym)&&sym.includes(query));
+     pairList.replaceChildren(...results.map(sym=>{
+       const b=E('button','symbol-result');b.type='button';b.dataset.krakenSymbol=sym;
+       b.append(E('b','mono',K.label(sym)),E('span','','Kraken Spot'),exchangeMark('kraken'));
+       b.onclick=async()=>{
+         if(!current()||!pairList.contains(b))return;
+         try{await adapter.set('scope','kraken:'+sym);experiment=null;experimentDraft=null;experimentResult=null;experimentMessage='';closePair();}
+         catch(e){lastError=e.message;refresh();}
+       };
+       return b;
+     }));
+     if(!results.length)pairList.textContent=message||'Bu bot için eşleşen Kraken paritesi yok.';
+     relatedMarkets(pairList,query,{
+       active:current,
+       known:m=>m.src==='kraken'&&results.includes(K.symbol(m)),
+       reason:adapter.key==='rev'?'RBB Bulut yalnız Kraken Spot BTC/USDT ile çalışır.':'Bulut Botu yalnız doğrulanmış Kraken Spot USDT pariteleriyle çalışır.'
+     });
+   };
+   refresh();pairInput.focus();request.render();
+   try{list=await K.load();message='';}
+   catch{message='Kraken listesi alınamadı. İptal edip yeniden deneyin.';}
+   request.render();
+ }
+ pairInput.addEventListener('keydown',e=>{
+   if(!krakenRequest)return;
+   e.stopImmediatePropagation();
+   if(e.key==='Escape'){e.preventDefault();closePair();}
+   if(e.key==='ArrowDown'||e.key==='Enter'){e.preventDefault();pairList.querySelector('button')?.focus();}
+ },true);
  function openPair(){
    if(state().locked)return;
+   closePair(false);
    if(!window.__pcAttachBotSymbolSearch){lastError='Parite arama motoru hazır değil.';refresh();return;}
-   pairOpen=true;pairPanel.hidden=false;pairInput.value='';lastError='';
+   pairTest=!!state().krakenPairs;pairOpen=true;pairPanel.hidden=false;pairInput.value='';lastError='';
    pairSearch??=window.__pcAttachBotSymbolSearch(pairInput,pairList,async m=>{
-     if(!pairOpen||state().locked)return;
+     if(!pairOpen||state().locked||pairTest!==!!state().krakenPairs)return;
      try{if(m.historical){
        experiment={s:m.s,id:m.id,src:m.src};experimentResult=null;experimentMessage='';
        const draft=state().values||{};experimentDraft={...draft,scope:'history:'+m.s,frame:'1d',cash:draft.cash??1000,available:draft.available??draft.cash??1000,leverage:draft.leverage??1,allocation:draft.allocation??'percent',amount:draft.amount??100,strategy:draft.strategy??(adapter.key==='rev'?'rev75':null)};
-     }else{if(m.src!=='bnf'||!m.s.endsWith('.P'))return;experiment=null;experimentDraft=null;experimentResult=null;experimentMessage='';await adapter.set?.('scope','pair:'+m.s.slice(0,-2));}closePair();}catch(e){lastError=e.message;refresh();}
-   },()=>pairOpen&&!state().locked&&!!pairPanel.getClientRects().length);
+     }else{if(m.src!=='bnf'||!m.s.endsWith('.P'))return;experiment=null;experimentDraft=null;experimentResult=null;experimentMessage='';await adapter.set?.('scope',(pairTest?'test:':'pair:')+m.s.slice(0,-2));}closePair();}catch(e){lastError=e.message;refresh();}
+   },()=>pairOpen&&!krakenRequest&&!state().locked&&!!pairPanel.getClientRects().length);
    pairSearch.clear();refresh();pairInput.focus();
  }
- pairInput.addEventListener('input',()=>pairSearch?.render(pairInput.value));
+ pairInput.addEventListener('input',()=>krakenRequest?krakenRequest.render?.():pairSearch?.render(pairInput.value));
  pairCancel.onclick=()=>closePair();
 
  const options=(el,opts,value)=>{const list=opts||[];const sig=JSON.stringify(list);if(el.dataset.options!==sig){el.replaceChildren(...list.map(([v,t])=>new Option(t,String(v))));el.dataset.options=sig;}if(list.some(([v])=>String(v)===String(value??'')))el.value=String(value??'');else el.selectedIndex=-1;};
  function estimate(raw){const e=P.estimate(raw,adapter.riskContext?.()||{});controls.get('size').textContent=e.size===null?'—':fmt(e.size)+' $';controls.get('tradeRisk').textContent=e.tradeRiskPct===null?'—':'%'+fmt(e.tradeRiskPct);controls.get('walletRisk').textContent=e.walletRiskPct===null?'—':'%'+fmt(e.walletRiskPct);}
  function refresh(){
   refreshSummary();refreshing=true;
-  try{const s=state(),v=experiment?experimentDraft:s.values||{},cap=s.capabilities||{};for(const [k,el]of controls){if(computed.has(k)||k==='excel'||k==='test')continue;
+  try{const s=state(),v=experiment?experimentDraft:s.values||{},cap=s.capabilities||{};
+   marketNote.hidden=!s.market;marketNote.textContent=krakenRequest?'Kraken Spot · USDT pariteleri':s.market&&pairOpen?'Binance USD-M · Geçmiş test':s.market||'';
+   if(pairOpen&&(krakenRequest?!s.krakenPairs:pairTest!==!!s.krakenPairs))closePair(false);
+   for(const [k,el]of controls){if(computed.has(k)||k==='excel'||k==='test')continue;
     if(k==='from'||k==='to'){if(document.activeElement!==el)el.value=testDates[k];el.disabled=experiment?!!experimentController:!s.canBacktest||s.testRunning;continue;}
     const supported=cap[k]===true;el.disabled=!supported||!!s.locked||!!experimentController;el.title=!supported?'Bu stratejide bu alan uygulanmaz.':s.locked?'Etkin veya kayıtlı oturum ayarları korunuyor. Botu durdurup düzenleyin.':help[k]||'';
-    if(el.tagName==='SELECT'){const opts=k==='scope'?makeOpt([...(s.scopes||[]).filter(([id])=>!String(id).startsWith('pair:')||id===v.scope),...(experiment?[[v.scope,experiment.s+' · Tarihsel']]:[]),['__pair_search','Parite Seç']],'Liste seçiniz'):k==='strategy'?(s.strategyAll===false?(s.strategies||[]):[['all','Tümü'],...(s.strategies||[]).filter(([v])=>v!=='all')]):k==='frame'&&experiment?[['1d','1 gün'],...(experiment.src==='yf'?[['1w','1 hafta'],['1mo','1 ay']]:[])]:choice[k];if(document.activeElement!==el||el.disabled)options(el,opts,k==='scope'&&pairOpen?'__pair_search':v[k]);}
+    if(el.tagName==='SELECT'){const opts=k==='scope'?makeOpt([...(s.scopes||[]).filter(([id])=>!String(id).startsWith('pair:')||id===v.scope),...(experiment?[[v.scope,experiment.s+' · Tarihsel']]:[]),s.krakenPairs?['__binance_test','Binance · Geçmiş test']:['__pair_search','Parite Seç']],'Liste seçiniz'):k==='strategy'?(s.strategyAll===false?(s.strategies||[]):[['all','Tümü'],...(s.strategies||[]).filter(([v])=>v!=='all')]):k==='frame'&&experiment?[['1d','1 gün'],...(experiment.src==='yf'?[['1w','1 hafta'],['1mo','1 ay']]:[])]:choice[k];if(document.activeElement!==el||el.disabled)options(el,opts,k==='scope'&&pairOpen?(s.krakenPairs&&!krakenRequest?'__binance_test':'__pair_search'):v[k]);}
     else if(document.activeElement!==el||el.disabled)el.value=v[k]??'';
    }
    const amt=controls.get('amount');amt.max=v.allocation==='percent'?'100':'';amt.min=v.allocation==='percent'?'1':'0.01';amt.placeholder=v.allocation==='percent'?'%':'USDT';
@@ -243,7 +350,11 @@ function mount(host,adapter){
   if(section==='alarm'){try{if(adapter.renderAlarm)adapter.renderAlarm(extra);else window.__pcRenderResearchAlarm(adapter.key,extra);}catch(e){extra.append(E('p','',e.message));}}
   if(section==='rules'){const ul=E('ul');for(const r of [...new Set([...(adapter.rules?.()||[]),...(/^rev(?:25|50|75)$/.test(state().values?.strategy||'')?[]:(window.PusulaBotCards?.rules?.(adapter.key)||[]))])])ul.append(E('li','',r));extra.append(ul);if(!ul.children.length)extra.append(E('p','','Kurallar yüklenemedi.'));}
   if(section==='info'){for(const t of [...new Set([...(adapter.info?.()||[]),...(/^rev(?:25|50|75)$/.test(state().values?.strategy||'')?[]:sourceCopy(root))])])extra.append(E('p','',t));}
-  if(section==='history'){const rows=adapter.history?.()||[],header=E('div','pc-unified-history-summary');for(const s of ['Bot','Parite','Zaman','Giriş','Çıkış','Net K/Z'])header.append(E('span','',s));extra.append(header);for(const raw of rows){const r=normalizeJournalRow(raw),d=E('details','pc-unified-history-row'),sum=E('summary','pc-unified-history-summary');const botName=String(r.bot||''),bot=E('span','pc-history-bot',botName.length>10?botName.slice(0,10)+'…':botName);bot.title=botName;sum.append(bot);for(const s of [r.symbol,r.frame]){const v=E('span','',s);v.title=s;sum.append(v);}for(const stamp of [historyStamp(r.entryTime),historyStamp(r.exitTime)]){const v=E('span','pc-history-stamp',stamp);v.title=stamp;sum.append(v);}const pnl=E('span','pc-unified-net-pnl',r.pnl===null?'—':fmt(r.pnl)+' $');pnl.title=pnl.textContent;const net=r.pnl===null||r.pnl===''?NaN:Number(r.pnl);pnl.dataset.pnlTone=Number.isFinite(net)?net>0?'profit':net<0?'loss':'neutral':'neutral';sum.append(pnl);const body=E('div','pc-unified-history-detail');for(const [name,value]of [['Bot',r.bot],['Yön',r.side],['Durum',r.status],['Giriş saati',time(r.entryTime)],['Çıkış saati',time(r.exitTime)],['Giriş fiyatı',fmt(r.entry)],['Çıkış fiyatı',fmt(r.exit)],['Miktar',fmt(r.qty)],['Giriş nominali',fmt(r.nominal)],['Girişte kasa',fmt(r.cashAtEntry)],['Kapanış sonrası kasa',fmt(r.cashAfter)],['Stop',fmt(r.stop)],['TP',r.tp||'—'],['Komisyon',fmt(r.fees)],['Fonlama',fmt(r.funding)],['Neden',r.reason||'—']])body.append(E('p','',name+': '+value));d.append(sum,body);extra.append(d);}
+  if(section==='history'){const rows=adapter.history?.()||[],header=E('div','pc-unified-history-summary');for(const s of ['Bot','Parite','Zaman','Giriş','Çıkış','Net K/Z'])header.append(E('span','',s));extra.append(header);for(const raw of rows){const r=normalizeJournalRow(raw),d=E('details','pc-unified-history-row'),sum=E('summary','pc-unified-history-summary');const botName=String(r.bot||''),bot=E('span','pc-history-bot',botName.length>10?botName.slice(0,10)+'…':botName);bot.title=botName;sum.append(bot);if(adapter.key==='alfa'&&window.PusulaAlfaPaperChart?.forward(raw)){
+    const b=E('button','j-sym-link',r.symbol);b.type='button';b.title='Sanal işlemi grafikte aç';
+    b.onclick=ev=>{ev.preventDefault();ev.stopPropagation();void window.__pcOpenAlfaPaperChart(raw);};sum.append(b);
+   }else{const v=E('span','',r.symbol);v.title=r.symbol;sum.append(v);}
+   const tf=E('span','',r.frame);tf.title=r.frame;sum.append(tf);for(const stamp of [historyStamp(r.entryTime),historyStamp(r.exitTime)]){const v=E('span','pc-history-stamp',stamp);v.title=stamp;sum.append(v);}const pnl=E('span','pc-unified-net-pnl',r.pnl===null?'—':fmt(r.pnl)+' $');pnl.title=pnl.textContent;const net=r.pnl===null||r.pnl===''?NaN:Number(r.pnl);pnl.dataset.pnlTone=Number.isFinite(net)?net>0?'profit':net<0?'loss':'neutral':'neutral';sum.append(pnl);const body=E('div','pc-unified-history-detail');for(const [name,value]of [['Bot',r.bot],['Yön',r.side],['Durum',r.status],['Giriş saati',time(r.entryTime)],['Çıkış saati',time(r.exitTime)],['Giriş fiyatı',fmt(r.entry)],['Çıkış fiyatı',fmt(r.exit)],['Miktar',fmt(r.qty)],['Giriş nominali',fmt(r.nominal)],['Girişte kasa',fmt(r.cashAtEntry)],['Kapanış sonrası kasa',fmt(r.cashAfter)],['Stop',fmt(r.stop)],['TP',r.tp||'—'],['Komisyon',fmt(r.fees)],['Fonlama',fmt(r.funding)],['Neden',r.reason||'—']])body.append(E('p','',name+': '+value));d.append(sum,body);extra.append(d);}
    if(!rows.length)extra.append(E('p','','Henüz kayıt yok.'));const b=E('button','sc-ai-perf-btn','Excel İndir');b.type='button';b.disabled=!rows.length||!adapter.exportHistory;b.onclick=()=>adapter.exportHistory(historyHeaders,historyTable(rows));extra.append(b);
   }
   refresh();
@@ -275,5 +386,5 @@ function openRadar(key){
  if(!mobileRadar())gear.scrollIntoView?.({block:'nearest'});
  return true;
 }
-root.PusulaBotSettingsView=Object.freeze({mount,openRadar,cardPaletteColor,normalizeJournalRow,historyTable,historyHeaders});
+root.PusulaBotSettingsView=Object.freeze({mount,openRadar,relatedMarkets,exchangeMark,cardPaletteColor,normalizeJournalRow,historyTable,historyHeaders});
 })(globalThis);

@@ -28,6 +28,7 @@ function mount(){
  const mountedOwner=root.__pcPaperContext?.()?.owner||null;
  // A signed-in account sees the existing standard RBB card, backed by
  // the one shared Kraken Spot server session. No second card or engine.
+ const K=root.PusulaAlfaKrakenPairs;
  const cloudApi=root.PusulaAccountWorkspace,cloudMode=Boolean(mountedOwner&&cloudApi?.readSpotState);
  const cloudSnapshot=()=>cloudApi?.readSpotState?.(),server=()=>cloudSnapshot()?.session;
  const cloudActive=()=>server()?.state==='running',cloudBusy=()=>!!cloudSnapshot()?.busy;
@@ -117,7 +118,7 @@ function mount(){
   return [...synced,...localRows().filter(r=>!seen.has(encodeURIComponent(String(r.id))))].sort((a,b)=>(b.exitAt??b.t??b.entryAt)-(a.exitAt??a.t??a.entryAt));};
  const rows=()=>cloudMode?[...(serverRows()||[]),...legacyRows().map(r=>({...r,botTag:'RBB · Eski Binance'}))]:legacyRows();
  function cloudPolicy(){
-  const p=validated(),syms=S().resolve(host(),p.scope,{radar:$('scan-bar-list')?.value||'',max:20});
+  const p=validated(),syms=K.symbols(host(),p.scope,$('scan-bar-list')?.value||'');
   if(syms.length!==1||syms[0]!=='BTCUSDT'||!['15m','30m','1h','4h','1d'].includes(p.frame)||p.leverage!==1)throw Error('Bulut Botu şu anda Kraken BTC/USDT, 15/30 dk, 1/4 saat veya günlük, 1× destekliyor. Diğer ayarlarla geçmiş test yapılabilir.');
   return {symbol:'BTCUSDT',frame:p.frame,policy:{cash:p.cash,available:p.available,leverage:1,allocation:p.allocation,amount:p.amount,strategy:p.strategy,target:p.target||'reverse',...(p.stopPct!=null?{stopPct:p.stopPct}:{}),...(p.tp1Stop?{tp1Stop:p.tp1Stop}:{})}};
  }
@@ -156,7 +157,7 @@ function mount(){
  }catch(e){setMessage(e.message);return false;}}
  async function marketClose(){if(testRunning)throw Error('Önce geçmiş testi durdurun.');if(!runtime.canStop())throw Error('Bot başka sekmede çalışıyor olabilir.');stop();if(!state||!Object.keys(state.positions).length)return;await new Promise(resolve=>setTimeout(resolve,0));
   await runtime.withStoppedLock(async verify=>{const previous=state,ps=Object.values(state.positions),since=Math.min(...ps.map(p=>state.boundaries[key(p.symbol,p.frame)]??p.entryAt));const data=await root.PusulaPaperMarketCloseData.fetchData(host(),ps.map(p=>p.symbol),since,null);verify();const n=closeMarket(state,data);state=n;if(!persist()){state=previous;throw Error('Kapanış kaydedilemedi.');}setMessage('Açık RBB işlemleri market fiyatından kapatıldı; bot durdu.');});refresh();}
- async function backtest({from,to}){const p=validated(),syms=S().resolve(host(),p.scope,{radar:$('scan-bar-list')?.value||'',max:20}),a=Date.parse(from+'T00:00:00Z'),z=Math.min(Date.parse(to+'T00:00:00Z')+D,Date.now());if(!(z>a)||syms.length*selected(p).reduce((n,tf)=>n+(z-a)/width(tf)+500,0)>60000)throw Error('Geçerli ve en fazla 60.000 mumluk geçmiş aralık seçin.');
+ async function backtest({from,to}){const p=validated(),syms=S().resolve(host(),K.testScope(host(),p.scope,$('scan-bar-list')?.value||'',cloudMode),{radar:$('scan-bar-list')?.value||'',max:20}),a=Date.parse(from+'T00:00:00Z'),z=Math.min(Date.parse(to+'T00:00:00Z')+D,Date.now());if(!(z>a)||syms.length*selected(p).reduce((n,tf)=>n+(z-a)/width(tf)+500,0)>60000)throw Error('Geçerli ve en fazla 60.000 mumluk geçmiş aralık seçin.');
  testRunning=true;controller=new AbortController();const signal=controller.signal;const frames=selected(p),total=syms.length*(1+frames.length);let done=0,proxyCount=0;
  const progress=(symbol,tf,phase,part=0)=>setMessage('Test başlatıldı · '+symbol+' · '+tf+' · '+phase+' · %'+Math.min(99,Math.floor(80*(done+part)/total)));
  setMessage('Test başlatıldı · %0 · '+syms.length+' parite / '+frames.length+' zaman dilimi.');
@@ -189,6 +190,8 @@ function mount(){
 'TP1 · '+Math.round(100*tp1Ratio((running?state?.policy:draft)?.strategy))+'%: LONG önceki iki mumun en düşük izleme sınırının altında, SHORT en yüksek izleme sınırının üstünde kapanır ve maliyet sonrası kâr varsa gerçekleşir. Kalan pozisyon koruyucu yapı veya gerçek çıkışla kapanır. TP sonrasında aynı yönlü yeni takip çizgisi oluşur ve ters sinyal yoksa, yeterli kasa ile son TP’de kapatılan aynı coin adedi eklenir. Yeni takip sınırı ters yönde kapanışla kırılırsa yalnız eklenen adet kapatılır (kâr veya zarar); LONG ve SHORT simetriktir.',
 'KASA · Ayrı sanal kasa; seçili parite, zaman, kaldıraç, miktar ve işlem limitleri uygulanır. MACD yalnız destekleyici; tek başına giriş değildir. Gerçek emir yok.'],info:()=>cloudMode?['Bulut: Kraken Spot BTC/USDT 15/30 dk, 1/4 saat ve günlük, 1× sanal. Geçmiş testler USD-M verisiyle ayrı yürür. Eski yerel kayıtlar korunur.']:['USD-M gerçek kapanmış mumlar ve ileri işlemde güncel alış/satış fiyatı. Geçmiş test ile canlı sanal işlemler ayrı.'],renderAlarm:parent=>{if(typeof root.__pcRenderResearchAlarm!=='function')throw Error('RBB alarmı hazır değil; tekrar açın.');root.__pcRenderResearchAlarm(KEY,parent);},alarm:()=>{const a=$('revChartAlarm');if(!a)throw Error('RBB alarmı hazır değil.');a.click();}};
  $('revSettings').onclick=()=>{$('revBody').hidden=!$('revBody').hidden;card.classList.toggle('side-bot-open',!$('revBody').hidden);$('revSettings').setAttribute('aria-expanded',String(!$('revBody').hidden));view?.refresh();};$('revStop').onclick=stop;$('revNew').onclick=()=>{if(!runtime.canArchive()||!state||Object.keys(state.positions).length)return;archives.push(...history(state));state=null;symbols=[];anchors={};cache.clear();requireSave();persist();refresh();};
+ const current=adapter.current;
+ adapter.current=()=>K.cloudCard(current(),cloudMode,host(),$('scan-bar-list')?.value||'');
  $('revBody').dataset.pcUnifiedPreview='1';view=V().mount($('revBody'),adapter);
  // Old browser runs are paused without liquidating or erasing positions.
  if(cloudMode&&runtime.wasActive())runtime.off();
