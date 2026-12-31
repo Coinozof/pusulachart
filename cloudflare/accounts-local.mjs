@@ -43,7 +43,7 @@ const server=createServer(async(req,res)=>{
       const contents=await readFile(new URL('..'+revPath,import.meta.url));
       return res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8','Cache-Control':'no-store'}).end(contents);
     }
-    const intelType=new Map([['/intelligence/dashboard.js','application/javascript; charset=utf-8'],['/intelligence/dashboard.css','text/css; charset=utf-8'],['/intelligence/snapshot.json','application/json; charset=utf-8'],['/intelligence/world-map.json','application/json; charset=utf-8']]).get(req.url.split('?')[0]);
+    const intelType=new Map([['/intelligence/dashboard.js','application/javascript; charset=utf-8'],['/intelligence/dashboard.css','text/css; charset=utf-8'],['/intelligence/news-sentiment.js','application/javascript; charset=utf-8'],['/intelligence/news-sentiment.css','text/css; charset=utf-8'],['/intelligence/snapshot.json','application/json; charset=utf-8'],['/intelligence/world-map.json','application/json; charset=utf-8']]).get(req.url.split('?')[0]);
     if(intelType && req.method==='GET'){
       const contents=await readFile(new URL('..'+req.url.split('?')[0],import.meta.url));
       return res.writeHead(200,{'Content-Type':intelType,'Cache-Control':'no-store'}).end(contents);

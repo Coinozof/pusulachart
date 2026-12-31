@@ -12335,6 +12335,8 @@ function* paintPineSteps(ctx,out,X){
 <script src="./watchlist-import.js?v=20261225cap50"></script>
 <script src="./venue-search.js?v=20261231"></script>
 <script src="./watch-pair-news.js?v=2"></script>
+<link rel="stylesheet" href="./intelligence/news-sentiment.css?v=1">
+<script src="./intelligence/news-sentiment.js?v=1"></script>
 <script src="./binance-liquidations.js?v=5"></script>
 <script src="./binance-depth-heatmap.js?v=11"></script>
 <script src="./czf-rule-matrix.js?v=20261230-rbb-name"></script>
@@ -31419,6 +31421,7 @@ const NEWS_SRCS = [
   { id:'cn', name:'CNBC Markets', g:'macro', on:true, t:'rss', url:'https://www.cnbc.com/id/100003114/device/rss/rss.html' }
 ];
 let cachedNews = [], newsInit = false;
+let newsSentimentCheckedAt=0,newsSentimentReturning=0,newsSentimentTried=0;
 const seenNews = new Set();
 const trCache = (() => { try { return JSON.parse(appStorage.getItem('pusula_news_tr') || '{}') || {}; } catch (_) { return {}; } })();
 function saveTrCache() { try { const ks = Object.keys(trCache); if (ks.length > 240) ks.slice(0, ks.length-200).forEach(k=>delete trCache[k]); appStorage.setItem('pusula_news_tr', JSON.stringify(trCache)); } catch (_) {} }
@@ -31476,6 +31479,8 @@ async function loadNewsPass(bg = false) {
           return {
             id: normTr(title).replace(/[^A-Z0-9]/g, '').slice(0, 50),
             orig: title,
+            description: typeof n.description==='string'?n.description.slice(0,2400):'',
+            sentimentTimeKnown: Number.isFinite(tsRaw)&&tsRaw>0,
             src: (n.source ? 'Tree · ' + n.source : 'Tree News'),
             url: n.url || n.link || 'https://news.treeofalpha.com',
             ts,
@@ -31489,6 +31494,7 @@ async function loadNewsPass(bg = false) {
       if (j && Array.isArray(j.Data)) return j.Data.slice(0, 20).map(n => ({
         id: normTr(n.title).replace(/[^A-Z0-9]/g, '').slice(0, 50),
         orig: n.title,
+        description: typeof n.body==='string'?n.body.slice(0,2400):'',
         src: (n.source_info && n.source_info.name) || 'CryptoCompare',
         url: n.url || '#',
         ts: (n.published_on || 0) * 1000,
@@ -31501,6 +31507,7 @@ async function loadNewsPass(bg = false) {
         return {
           id: normTr(orig).replace(/[^A-Z0-9]/g, '').slice(0, 50),
           orig,
+          description: typeof it.description==='string'?it.description.slice(0,2400):'',
           src: s.name,
           url: it.link || '#',
           ts: newsTime(it.pubDate),
@@ -31511,6 +31518,11 @@ async function loadNewsPass(bg = false) {
     return [];
   }));
   const merged = res.flatMap(result => result.status === 'fulfilled' ? result.value : []);
+  // Sentiment uses only these already returned articles. A failed/empty
+  // refresh invalidates the current-read indicator without erasing history.
+  newsSentimentCheckedAt=Date.now();
+  newsSentimentTried=res.length;
+  newsSentimentReturning=res.filter(r=>r.status==='fulfilled'&&r.value.length>0).length;
   if (merged.length) {
     const map = new Map(); merged.forEach(x => { if (x.id && (!map.has(x.id) || x.ts > map.get(x.id).ts)) map.set(x.id, x); });
     const sorted = Array.from(map.values()).filter(item => Number.isFinite(item.ts) && item.ts > 0)
@@ -31532,23 +31544,37 @@ async function loadNewsPass(bg = false) {
     renderNewsList();
     await translateNewsToTr(cachedNews.slice(0, 25));
     renderNewsList();
-  }
+  }else if($('#newsList'))renderNewsList();
 }
 let renderedNewsHtml=null;
 function renderNewsList() {
   const f = $('#newsFiltSel').value;
   const items = cachedNews.filter(x => f==='all' || x.cat===f || x.priority===f);
+  const sentiment=window.PusulaNewsSentiment,now=Date.now();
+  const current=newsSentimentReturning>0&&now-newsSentimentCheckedAt<=15*60000;
+  const tones=new Map(cachedNews.map(a=>[a,sentiment?.evaluate(a,{now,sourceCurrent:current})]));
+  const toneHtml=a=>sentiment&&tones.get(a)?sentiment.renderTone(document,tones.get(a)).outerHTML:'';
+  const sourceNote=newsSentimentTried?(newsSentimentReturning+'/'+newsSentimentTried+' kaynak bu kontrolde haber döndürdü'):'Kaynak kontrolü bekleniyor';
+  const sentimentBox=sentiment?sentiment.renderSummary(document,items.map(a=>tones.get(a)),sourceNote).outerHTML:'';
+  const href=a=>{
+    const u=sentiment?sentiment.safeURL(a.url):(()=>{try{const p=new URL(a.url);return ['http:','https:'].includes(p.protocol)&&!p.username&&!p.password?p.href:null}catch{return null}})();
+    return u?'href="'+esc(u)+'"':'';
+  };
+  // Preserve the actual source time; older entries must not look like
+  // today's headlines just because their clock time happens to match.
+  const newsSourceTime=a=>a.sentimentTimeKnown===false?'Kaynak tarihi yok':fDM.format(new Date(a.ts))+' '+fHM.format(new Date(a.ts));
   const breakingTop = cachedNews.filter(x => x.cat === 'breaking' || x.priority === 'high').slice(0, 3);
   const breakingBox = (f === 'all' && breakingTop.length) ? `
     <div style="padding:7px 9px;border-radius:8px;background:rgba(239,68,68,.10);border:1px solid rgba(239,68,68,.42);margin-bottom:6px">
       <div class="row" style="justify-content:space-between;margin-bottom:5px;font-size:10px;font-weight:700;color:#ef4444">
         <span>🔴 KRİPTO SON DAKİKA (YÜKSEK ÖNEM)</span>
-        <span style="font-family:var(--mono);opacity:.85">CANLI AKIŞ</span>
+        <span style="font-family:var(--mono);opacity:.85">${current?'HABER AKIŞI':'ÖNCEKİ KAYIT'}</span>
       </div>
       <div style="display:flex;flex-direction:column;gap:5px">
-        ${breakingTop.map(b => `<a href="${esc(b.url)}" target="_blank" rel="noopener noreferrer" style="display:block;text-decoration:none;color:var(--fg);padding:4px 6px;border-left:3px solid #ef4444;background:var(--panel);border-radius:4px;font-size:11.5px;line-height:1.35">
+        ${breakingTop.map(b => `<a ${href(b)} target="_blank" rel="noopener noreferrer" style="display:block;text-decoration:none;color:var(--fg);padding:4px 6px;border-left:3px solid #ef4444;background:var(--panel);border-radius:4px;font-size:11.5px;line-height:1.35">
           <div style="font-weight:600">${esc(state.newsTr && b.tr ? b.tr : b.orig)}</div>
-          <div class="mono" style="font-size:9.5px;color:var(--muted);margin-top:2px">${esc(b.src)} · ${fHM.format(new Date(b.ts))}</div>
+          <div class="mono" style="font-size:9.5px;color:var(--muted);margin-top:2px">${esc(b.src)} · ${esc(newsSourceTime(b))}</div>
+          ${toneHtml(b)}
         </a>`).join('')}
       </div>
     </div>` : '';
@@ -31557,17 +31583,18 @@ function renderNewsList() {
     <span><b style="color:#3b82f6">▲</b> Diğer Haber</span>
     <span><b style="color:#eab308">▲</b> Eko Takvim</span>
   </div>`;
-  const newsHtml = legendBar + breakingBox + (items.length ? items.map(n => {
+  const newsHtml = sentimentBox + legendBar + breakingBox + (items.length ? items.map(n => {
     const isBrk = n.cat === 'breaking' || n.priority === 'high';
-    return `<a href="${esc(n.url)}" target="_blank" rel="noopener noreferrer" style="display:block;padding:8px 10px;border-radius:8px;background:var(--panel2);border:1px solid ${isBrk?'rgba(239,68,68,.55)':'var(--line)'};border-left:3px solid ${isBrk?'#ef4444':'#3b82f6'};text-decoration:none;color:var(--fg)">
+    return `<a ${href(n)} target="_blank" rel="noopener noreferrer" style="display:block;padding:8px 10px;border-radius:8px;background:var(--panel2);border:1px solid ${isBrk?'rgba(239,68,68,.55)':'var(--line)'};border-left:3px solid ${isBrk?'#ef4444':'#3b82f6'};text-decoration:none;color:var(--fg)">
       <div class="row" style="justify-content:space-between;font-size:9.5px;margin-bottom:3px">
         <span style="padding:1px 5px;border-radius:4px;font-weight:700;background:${isBrk?'rgba(239,68,68,.2)':n.cat==='macro'?'rgba(59,130,246,.2)':'rgba(59,130,246,.16)'};color:${isBrk?'#ef4444':'#3b82f6'}">${isBrk?'🔴 SON DAKİKA':n.cat==='macro'?'🔵 MAKRO':'🔵 KRİPTO'}</span>
         <span class="news-priority" data-priority="${n.priority}">${newsLevels[n.priority]}</span>
-        <span class="mono" style="color:var(--muted)">${esc(n.src)} · ${fHM.format(new Date(n.ts))}</span>
+        <span class="mono" style="color:var(--muted)">${esc(n.src)} · ${esc(newsSourceTime(n))}</span>
       </div>
       <div style="font-weight:500;line-height:1.35" title="${esc(n.orig)}">${esc(state.newsTr && n.tr ? n.tr : n.orig)}</div>
+      ${toneHtml(n)}
     </a>`;
-  }).join('') : '<div style="padding:14px;text-align:center;color:var(--muted)">Canlı haberler yükleniyor…</div>');
+  }).join('') : '<div style="padding:14px;text-align:center;color:var(--muted)">'+(newsSentimentCheckedAt?'Bu filtrede doğrulanabilir haber yok.':'Haberler yükleniyor…')+'</div>');
   if(renderedNewsHtml!==newsHtml){renderedNewsHtml=newsHtml;$('#newsList').innerHTML=newsHtml;}
   sched();
 }
@@ -57622,6 +57649,6 @@ document.addEventListener('DOMContentLoaded', () => {
 })();
 </script>
 <link rel="stylesheet" href="intelligence/dashboard.css?v=1">
-<script src="intelligence/dashboard.js?v=20261228-daily0330"></script>
+<script src="intelligence/dashboard.js?v=20261231-news-tone"></script>
 </body>
 </html>

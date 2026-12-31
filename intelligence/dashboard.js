@@ -119,7 +119,17 @@ function renderNews(){
  const enabled=!!newsPrefs?.enabled;
  prefs.append(el('p','id-note','Günlük kaynak taraması Türkiye saatiyle 03:30. Bölge seçilmezse tüm bağlı kaynaklar. Yalnız taramada yeni ve önemli olarak işaretlenen, son 15 dakikadaki resmî haberler bildirilir; anlık akış veya işlem sinyali değildir. iPhone için ana ekrana kurulu uygulama ve bildirim izni gerekir.'),list,button(enabled?'Bildirim tercihlerini kaydet':'Bildirimleri aç',()=>saveNewsPrefs(true,checks.filter(c=>c.checked).map(c=>c.value))),button('Bildirimleri kapat',()=>saveNewsPrefs(false,[])),el('p','id-note',newsPrefNote||(enabled?'Bildirim açık.':'Bildirim kapalı.')));n.append(prefs);
  const articles=(newsLive?.articles?.length?newsLive.articles:snapshot?.world.news||[]).filter(a=>newsFilter==='all'||a.region===newsFilter);
- for(const a of articles){const line=el('div','id-news');line.append(link((a.important?'● Önemli · ':'')+a.title,a.url),el('small','',a.source+' · '+date(a.at)+(a.timeKind==='updated'?' · güncelleme zamanı':' · kaynak zamanı')+(a.kind==='media'?' · Medya iddiası, bağımsız teyit yok':' · Resmî kaynak')));n.append(line)}
+ const sentiment=window.PusulaNewsSentiment,now=Date.now(),fromDaily=!!newsLive?.articles?.length;
+ const receipts=new Map((newsLive?.sources||[]).map(x=>[x.id,x]));
+ const tones=articles.map(a=>{
+  const receipt=receipts.get(a.sourceId);
+  // Retained articles from a failed source are not part of today's score,
+  // even if another feed in the same daily collection succeeded.
+  const sourceCurrent=!!(fresh&&fromDaily&&receipt?.status==='RECEIVED'&&Number.isFinite(receipt.receivedAt)&&receipt.receivedAt<=now+60000&&researchSlot(receipt.receivedAt)===researchSlot(now));
+  return sentiment?.evaluate(a,{now,sourceCurrent});
+ });
+ if(sentiment)n.append(sentiment.renderSummary(document,tones,'Günlük kaynak taraması · seçili bölge'));
+ for(const [i,a] of articles.entries()){const line=el('div','id-news');line.append(link((a.important?'● Önemli · ':'')+a.title,a.url),el('small','',a.source+' · '+date(a.at)+(a.timeKind==='updated'?' · güncelleme zamanı':' · kaynak zamanı')+(a.kind==='media'?' · Medya iddiası, bağımsız teyit yok':' · Resmî kaynak')));if(sentiment&&tones[i])line.append(sentiment.renderTone(document,tones[i]));n.append(line)}
  if(!articles.length)n.append(el('p','id-note','Bu kaynakta haber bulunamadı.'));
  if(newsLive){const health=el('details');health.append(el('summary','','Günlük haber kaynaklarının durumu'));for(const x of newsLive.sources){const line=el('div','id-source-row');line.append(link(x.name,x.url),el('span',x.status==='RECEIVED'?'id-positive':'id-missing',x.status==='RECEIVED'?date(x.receivedAt):(x.error||'Bekliyor')));health.append(line)}n.append(health)}
 }
