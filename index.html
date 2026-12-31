@@ -7406,6 +7406,18 @@ html #dock .journal-table tr.j-closed-sep td {border-top:2px solid color-mix(in 
  }
 }
 </style>
+<style id="pcRadarActionLayout">
+/* Shared Radar layout, independent of the material/selected-state rules. */
+@layer liquid-controls {
+ /* On narrow desktop Radar panels let the longer labels borrow width
+    from Bilgi and Alarm. Wider cards keep four equal columns. */
+ @media (min-width:768px) {
+   html #scanProWrap #scBotRows .pc-unified-actions {
+     grid-template-columns:minmax(min(27%,66px),1fr) minmax(0,1fr) minmax(min(30%,74px),1fr) minmax(0,1fr)!important;
+   }
+ }
+}
+</style>
 <style id="pcClearWaterControls">
 /* Keep visual transmission and hit testing separate. Open transparent wrappers
    intercept pointer/touch events; closed wrappers keep their existing behavior. */
@@ -7433,13 +7445,6 @@ html[data-pc-neutral="clear"] {
  html[data-pc-neutral="clear"] body :is(button,[role="button"]):not(.color-choice,.th-card,[data-color],[data-studio-color],[data-value],[data-theme],[data-swatch],[hidden]):is(:active,.on,.active,.solid,.primary,.danger,.buy,.sell,.radar-bot-kur,.radar-bot-save,.radar-bot-stop,[aria-pressed=true],[aria-selected=true]) {
    background-image:var(--pc-pbr-pressed)!important;
    box-shadow:var(--pc-pbr-pressed-depth)!important;
- }
- /* On narrow desktop Radar panels let the longer labels borrow width
-    from Bilgi and Alarm. Wider cards keep four equal columns. */
- @media (min-width:768px) {
-   html #scanProWrap #scBotRows .pc-unified-actions {
-     grid-template-columns:minmax(min(27%,66px),1fr) minmax(0,1fr) minmax(min(30%,74px),1fr) minmax(0,1fr)!important;
-   }
  }
  /* Keep the label and its contrast-checked surface together: the clear
     glass reflection must not replace only the selected button background. */
