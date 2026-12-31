@@ -286,7 +286,8 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
  // Copy the existing desktop AI Modu headline and its timestamp. Do not
  // calculate another score, call the feed, or turn missing BTC data into zero.
  function updateBtcHub(){
-  clearTimeout(hubTimer);hubTimer=0;if(!isOpenHub('btc'))return;
+  if(!isOpenHub('btc'))return;
+  clearTimeout(hubTimer);hubTimer=0;
   const source=document.getElementById('pcRadarAiBtc'),headline=source?.textContent?.trim()||'';
   const at=Number(source?.dataset.quoteReceivedAt),now=Date.now(),age=now-at;
   const valid=/^BTC [+-−]?[0-9.,]+%$/.test(headline)&&Number.isFinite(at)&&at>0&&age>=0;
@@ -308,13 +309,20 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
   node.setAttribute('aria-label',node.title);
   return full;
  }
+ const sourceLabels={rev:'RBB',avwap:'AVWAP',czf:'CZF',alfa:'Alfa',ict:'ICT',senior:'Senior',
+  hybrid:'Alfa+ICT',sniper:'Sniper',star:'Star',bakome:'BAKOME',darula:'Darula',apex:'APEX',fractal:'Fractal'};
  function updatePnlHub(){
   if(!isOpenHub('pnl'))return;
-  let data=null;try{const api=root.PusulaWheelPnl;data=api?.readDetailed?.()??api?.read?.();}catch(_){}
-  const closed=pnlField(pnlClosed,data?.closed),open=pnlField(pnlOpen,data?.open);
+  let data=null;try{const api=root.PusulaWheelPnl;data=api?.readHub?.()??api?.readDetailed?.()??api?.read?.();}catch(_){}
+  const field=(name,node,label)=>{
+   const partial=data?.[name]==null&&Number.isFinite(data?.partial?.[name]);
+   hubText(node.previousElementSibling,label+(partial?' · Kısmi':''));
+   const amount=pnlField(node,partial?data.partial[name]:data?.[name]);
+   if(partial){node.title='Kısmi sonuç: '+amount+' USDT';node.setAttribute('aria-label',node.title);}
+   return (partial?'kısmi ':'')+amount;
+  };
+  const closed=field('closed',pnlClosed,'Kapalı'),open=field('open',pnlOpen,'Açık');
   const count=Number.isInteger(data?.activeCount)&&data.activeCount>=0?data.activeCount:'—';
-  // A missing source is not a zero balance. When a confirmed ledger can
-  // still be read but the server/price is old, show that caveat visibly.
   const status=data?.status||(data?'ready':'loading');
   const notes={loading:'Bekleniyor',offline:'Çevrimdışı',unavailable:'Bağlantı yok',
     stale:'Eski veri',market:'Fiyat yok',incomplete:'Eksik veri'};
@@ -322,12 +330,22 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
     unavailable:'En az bir botun durumu doğrulanamadı.',stale:'En az bir botun bilgisi eski; gösterilen sonuç güncel olmayabilir.',
     market:'En az bir botun piyasa verisi yok; kapanan sonuç son doğrulanmış kayıtlara ait.',
     incomplete:'Eksik işlem bilgisi; doğrulanamayan değerler gösterilmiyor.'};
-  const warning=notes[status]||'',known=count!=='—';
-  hubText(pnlContext,'03:00 · '+(!known&&warning?warning:count+' aktif'));
-  pnlNote.hidden=!warning||!known;hubText(pnlNote,!pnlNote.hidden?warning:'');
+  const warning=notes[status]||'',known=count!=='—',sources=data?.issues||[];
+  const names={loading:'bekliyor',waiting:'bekliyor',stale:'eski',market:'fiyat yok',unavailable:'bağlantı yok',incomplete:'eksik'};
+  const details=sources.map(s=>(sourceLabels[s.key]||'Bot')+' '+names[s.reason]);
+  // The last line is near the circular edge. Keep the full explanation
+  // in the accessible description when a long bot name needs shortening.
+  const lone=details.length===1?details[0].replace('bağlantı yok','yok'):'';
+  const minimum=!known&&data?.confirmed>0;
+  const context=known?count+' aktif':minimum?data.confirmed+'+ aktif':warning||'— aktif';
+  const active=known?count+' aktif bot':minimum?'En az '+data.confirmed+' aktif bot':'Aktif bot sayısı doğrulanamadı';
+  const caveat=(warning?' · '+descriptions[status]:'')+(details.length?' '+details.join(', '):'');
+  const note=lone||(details.length>1&&minimum?details.length+' bot eksik':known?warning:'');
+  hubText(pnlContext,'03:00 · '+context);
+  pnlNote.hidden=!note;hubText(pnlNote,note);
   pnlHub.dataset.status=status;
-  pnlContext.setAttribute('aria-label','03:00 Türkiye saati; '+(known?count+' aktif bot':'aktif bot sayısı doğrulanamadı')+(warning?' · '+descriptions[status]:''));
-  pnlHub.title='03:00 TSİ sonrası kapanan K/Z '+closed+' USDT; açık K/Z '+open+' USDT; '+count+' aktif bot'+(warning?' · '+descriptions[status]:'');
+  pnlContext.setAttribute('aria-label','03:00 Türkiye saati; '+active+caveat);
+  pnlHub.title='03:00 TSİ sonrası kapanan K/Z '+closed+' USDT; açık K/Z '+open+' USDT; '+active+caveat;
  }
  // The account already has read-only status APIs with a 15-second cadence.
  // Use them while the wheel is visible for all three cloud bots, without
@@ -350,13 +368,26 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
   }
  }
  function pollPnlHub(){
-  hubTimer=0;if(!isOpenHub('pnl'))return;
+  if(!isOpenHub('pnl'))return;
+  hubTimer=0;
   updatePnlHub();refreshCloudStatus();
   hubTimer=setTimeout(pollPnlHub,2000);
  }
- let lastPnlEvent=0;
- function onPnlEvent(){const now=Date.now();if(isOpenHub('pnl')&&now-lastPnlEvent>=500){lastPnlEvent=now;updatePnlHub();}}
+ // Requests notify both on start and on completion. Coalesce a burst into
+ // its final state, never discard the last successful response for two seconds.
+ let pnlFrame=0;
+ function onPnlEvent(event){
+  if(event.type==='pusula-paper-account-ready'){updatePnlHub();return;}
+  if(isOpenHub('pnl')&&!pnlFrame)pnlFrame=requestAnimationFrame(()=>{pnlFrame=0;updatePnlHub();});
+ }
+ function resumePnlHub(){
+  if(!isOpenHub('pnl')||document.hidden)return;
+  clearTimeout(hubTimer);pollPnlHub();
+ }
  function stopMarketHub(){
+  if(pnlFrame)cancelAnimationFrame(pnlFrame);pnlFrame=0;
+  document.removeEventListener('visibilitychange',resumePnlHub);
+  for(const evt of ['pageshow','online','offline'])root.removeEventListener(evt,resumePnlHub);
   clearTimeout(hubTimer);hubTimer=0;btcObserver?.disconnect();btcObserver=null;
   for(const evt of hubEvents)root.removeEventListener(evt,onPnlEvent);
  }
@@ -368,6 +399,8 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
    updateBtcHub();
   }else if(isOpenHub('pnl')){
    for(const evt of hubEvents)root.addEventListener(evt,onPnlEvent);
+   document.addEventListener('visibilitychange',resumePnlHub);
+   for(const evt of ['pageshow','online','offline'])root.addEventListener(evt,resumePnlHub);
    pollPnlHub();
   }
  }

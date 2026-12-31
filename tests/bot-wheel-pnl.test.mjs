@@ -103,3 +103,46 @@ test('detailed status explains a missing client or degraded server without calli
   assert.deepEqual(P.readDetailed(now),{...unknown,status:'loading'});
  }finally{for(const [k,v]of before)if(v===undefined)delete globalThis[k];else globalThis[k]=v;}
 });
+
+test('Radar displays only labelled, verified subtotals while preserving strict full-account API',()=>{
+ const keys=['rev','avwap','czf','alfa','ict','senior','hybrid','sniper','star','bakome','darula','apex','fractal'];
+ const before=new Map(['__pcPaperContext','PusulaAccountWorkspace','PusulaPremiumBotSummary','PusulaBotJournalDisplay'].map(k=>[k,globalThis[k]]));
+ try{
+  const owner='verified',idle={loaded:true,confirmedAt:now,error:'',session:null};
+  let rev=snap([shut]),alfa=snap([open]),avwap=idle,local;
+  globalThis.__pcPaperContext=()=>({owner,mobile:true});
+  globalThis.PusulaBotJournalDisplay=J;
+  globalThis.PusulaPremiumBotSummary={readWheelSnapshots:()=>keys.map(key=>key==='ict'?local:{key,active:false,owner,mountedOwner:owner,cloud:false})};
+  globalThis.PusulaAccountWorkspace={paperOwner:()=>owner,readSpotState:()=>rev,alfaCloudRead:()=>alfa,avwapCloudRead:()=>avwap};
+  const card={key:'ict',owner,mountedOwner:owner,at:now,active:true,rows:[{...open,source:'ai_sim_mobile',mobileOwner:'abc',pnl:500}]};
+  const combined={closed:12.5,open:-3.25};
+  for(local of [null,{...card,at:now-60001},{...card,phase:'waiting'},{...card,phase:'stale'},{...card,mountedOwner:'previous'},{...card,owner:'previous'}]){
+   const view=P.readHub(now);
+   assert.deepEqual(P.read(now),unknown);
+   assert.equal(view.confirmed,2);assert.deepEqual(view.partial,combined);
+   assert.deepEqual(view.issues.map(x=>x.key),['ict']);
+  }
+  local={...card,active:false};
+  assert.deepEqual(P.readHub(now),{...combined,activeCount:2,status:'ready'});
+  // No cloud flag on the locally idle card: a fresh null is required.
+  for(avwap of [null,{...idle,loaded:false},{...idle,confirmedAt:now-61000},{...idle,error:'failed'},{...idle,session:undefined}]){
+   assert.deepEqual(P.read(now),unknown);
+   assert.deepEqual(P.readHub(now).partial,combined);
+  }
+  avwap=idle;
+  alfa=snap([open],{error:'disconnected'});
+  assert.deepEqual(P.readHub(now).partial,{}); // no other observed open mark: not zero
+  assert.equal(P.readHub(now).closed,12.5);assert.equal(P.readHub(now).open,null);
+  alfa=snap([open]);rev=snap([null]);
+  assert.deepEqual(P.readHub(now).partial,{open:-3.25});
+  rev=snap([shut,{...shut,pnl:-100}]);
+  assert.equal(P.readHub(now).closed,null);
+  assert.equal(P.readHub(now).partial.closed,undefined);
+  rev=snap([{...shut,exitAt:cut-1}]);avwap={...idle,error:'failed'};
+  assert.deepEqual(P.readHub(now).partial,{open:-3.25}); // no 03:00 or later closures
+  rev=snap([shut,{...shut,status:'open',pnl:-1}]);alfa=idle;
+  assert.deepEqual(P.readHub(now).partial,{closed:12.5}); // mirrored open excluded
+  globalThis.PusulaAccountWorkspace.paperOwner=()=>'other';
+  assert.deepEqual(P.readHub(now),{...unknown,status:'loading'});
+ }finally{for(const [k,v]of before)if(v===undefined)delete globalThis[k];else globalThis[k]=v;}
+});

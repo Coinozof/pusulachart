@@ -114,33 +114,62 @@ with sync_playwright() as p:
         expect(note).to_be_hidden();fit();photo('healthy')
         assert all(s['confirmedAt']>=s['checkedAt']>0 and s['loaded'] for s in state().values())
         assert len([c for c in calls if c[1]=='wheel-fixture-one'])==3,calls
-        # Client freshness: a single old idle AVWAP response vetoes the
-        # total until revalidated, even with healthy RBB and Alfa.
-        age(65000);wait_status('wheel-fixture-one')
-        release('wheel-fixture-one',except_path='/v1/avwap-paper')
+        # One local adapter in a waiting phase must not veto healthy cloud
+        # ledgers. Override only this one input on the real 13-card view.
+        def partial(source):
+            expect(context).to_have_text('03:00 · 2+ aktif')
+            expect(closed).to_have_text('+5,00');expect(opened).to_have_text('+1,00')
+            expect(note).to_have_text(source)
+            assert hub.inner_text().count('Kısmi')==2
+            assert page.evaluate('PusulaWheelPnl.read()')=={'closed':None,'open':None,'activeCount':None}
+            fit()
+        page.evaluate('''()=>{const S=PusulaPremiumBotSummary;window.__prev=S.readWheelSnapshots;
+          S.readWheelSnapshots=()=>window.__prev().map(s=>s.key==='ict'?{...s,mountedOwner:s.owner,active:true,
+            phase:'waiting',rows:[]}:s);
+          window.dispatchEvent(new Event('pusula-spot-paper-state'));
+        }''')
+        partial('ICT bekliyor');photo('waiting')
+        page.evaluate('''()=>{PusulaPremiumBotSummary.readWheelSnapshots=window.__prev;
+             window.dispatchEvent(new Event('pusula-spot-paper-state'));}''')
+        ready();expect(note).to_be_hidden()
+        # Background/restore: callbacks have advanced 65s, prices and client
+        # status are not fresh until the authenticated replies return.
+        page.evaluate('''()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});
+          document.dispatchEvent(new Event('visibilitychange'));window.__ageOffset+=65000;
+          delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));
+          window.dispatchEvent(new Event('pageshow'));}''')
+        wait_status('wheel-fixture-one')
+        assert len([c for c in calls if c[1]=='wheel-fixture-one'])==6,calls
         expect(closed).to_have_text('—');expect(opened).to_have_text('—')
-        expect(context).to_have_text('03:00 · Bekleniyor')
+        # A single old AVWAP status still blocks global totals; only
+        # explicitly labelled confirmed subtotals are available until ready.
+        release('wheel-fixture-one',except_path='/v1/avwap-paper')
+        partial('AVWAP bekliyor')
         av=state()['avwap'];assert av['confirmedAt']<av['checkedAt'] and av['busy']
         release('wheel-fixture-one');ready();expect(note).to_be_hidden()
         # Fresh server response with an unavailable price feed still proves
         # realized net and current session state, but never a stale open mark.
         age(16000);wait_status('wheel-fixture-one')
         release('wheel-fixture-one',market_error=True)
-        ready('—');expect(note).to_have_text('Fiyat yok');expect(note).to_be_visible()
+        ready('-1,00');expect(note).to_have_text('Alfa fiyat yok');expect(note).to_be_visible()
+        assert page.evaluate('PusulaWheelPnl.read().open') is None
+        assert 'Kapalı · Kısmi' not in hub.inner_text() and 'Açık · Kısmi' in hub.inner_text()
         assert 'son doğrulanmış' in hub.get_attribute('title');fit();photo('market-unavailable')
         # No open exposure in the degraded source: other valid open P/L is
         # visible, and the degraded-source explanation must still be shown.
         age(16000);wait_status('wheel-fixture-one')
         release('wheel-fixture-one',market_error=True,no_open=True)
-        ready('-1,00');expect(note).to_have_text('Fiyat yok');fit()
+        ready('-1,00');expect(note).to_have_text('Alfa fiyat yok')
+        expect(hub).not_to_contain_text('Kısmi');fit()
         # A failed client status response cannot establish any global total.
         age(16000);wait_status('wheel-fixture-one')
         release('wheel-fixture-one',failed='/v1/avwap-paper')
-        expect(context).to_have_text('03:00 · Bağlantı yok')
-        expect(closed).to_have_text('—');expect(opened).to_have_text('—');fit();photo('connection-unavailable')
+        partial('AVWAP yok');photo('connection-unavailable')
         # Change authenticated identity with old status requests outstanding.
         age(16000);wait_status('wheel-fixture-one')
         auth('wheel-fixture-two')
+        expect(closed).to_have_text('—');expect(opened).to_have_text('—')
+        expect(hub).not_to_contain_text('Kısmi')
         wait_status('wheel-fixture-two')
         release('wheel-fixture-one')
         expect(context).to_have_text('03:00 · Bekleniyor')

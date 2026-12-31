@@ -43,7 +43,7 @@ with sync_playwright() as p:
     assert page.locator('.pc-unified-history-summary').first.locator('span').all_text_contents()==['Bot','Parite','Zaman','Yön','Giriş','TP','Çıkış','NET K/Z']
     first=page.locator('.pc-unified-history-row summary').first
     assert page.locator('.pc-history-tp-amount').all_inner_texts()==['—','—','—','—','—']
-    assert_history_cells(first,[['ALFA BOT','—'],'BTCUSDT.P','4h','L',['09.10-11:53','100 $'],['—','—'],['09.10-12:10','105 $']],'shared closed row')
+    assert_history_cells(first,[['ALFA BOT','—'],'BTCUSDT.P','4h','L',['09.10-11:53','100,0 $'],['—','—'],['09.10-12:10','105,0 $']],'shared closed row')
     assert first.locator('.pc-history-last-pnl .pc-history-pnl-amount').inner_text()=='—'
     assert first.locator('.pc-history-total-pnl .pc-history-pnl-amount').inner_text()=='— - 5 $'
     assert first.locator('.pc-history-symbol').get_attribute('title')=='BTCUSDT.P'
