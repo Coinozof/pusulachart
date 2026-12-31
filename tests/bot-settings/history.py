@@ -277,6 +277,10 @@ def check(browser,width):
       window.dispatchEvent(new Event('pusula-spot-paper-state'));
     }""")
     expect(card.locator('.pc-unified-history-row')).to_have_count(2)
+    groups=card.locator('.pc-unified-history-row')
+    assert groups.first.evaluate('e=>getComputedStyle(e).borderBottomWidth')=='2px'
+    assert groups.last.evaluate('e=>getComputedStyle(e).borderBottomWidth')=='1px'
+    assert groups.first.locator('.pc-history-entry .pc-history-price').evaluate('e=>getComputedStyle(e).borderTopWidth')=='1px'
     scroll=card.locator('.pc-history-scroll')
     # Eight full-width fields may require the table (not the card/page)
     # to scroll on phones; the rightmost NET K/Z must be reachable.

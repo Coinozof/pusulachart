@@ -84,10 +84,14 @@ const css=`
 .pc-resume-old{grid-column:1/-1}.pc-resume-old[hidden]{display:none!important}.pc-unified-extra{margin-top:5px;overflow-wrap:anywhere;font-size:11px;line-height:1.4}.pc-unified-extra[hidden]{display:none!important}
 /* Two-row trading ledger: three merged columns, four split columns and the
    existing two-line NET K/Z. The table owns its horizontal scroll. */
-.pc-unified-history-row{padding:0;margin:0}.pc-unified-history-row summary{cursor:pointer;list-style:none}
+.pc-unified-history-row{padding:0;margin:0;border-block-end:2px solid var(--pc-history-group-edge,var(--line,#b7c4bc))}
+.pc-unified-history-row:last-of-type{border-block-end:var(--pc-history-rule)}
+.pc-unified-history-row summary{cursor:pointer;list-style:none}
+.pc-unified-history-row>summary.pc-unified-history-summary{border-block-end:0}
+.pc-unified-history-row[open]>summary.pc-unified-history-summary{border-block-end:var(--pc-history-rule)}
 .pc-history-pnl-line[data-pnl-tone=profit]{color:var(--pc-ui-up-text,#16a34a)!important;font-weight:700}.pc-history-pnl-line[data-pnl-tone=loss]{color:var(--pc-ui-down-text,#f87171)!important;font-weight:700}
 .pc-history-scroll{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin}
-.pc-history-content{width:100%;--pc-history-edge:var(--pc-ui-line,var(--line,#b7c4bc));--pc-history-rule:1px solid var(--pc-history-edge)}
+.pc-history-content{width:100%;--pc-history-edge:var(--pc-ui-line,var(--line,#b7c4bc));--pc-history-rule:1px solid var(--pc-history-edge);--pc-history-group-edge:color-mix(in srgb,var(--pc-ui-fg,var(--fg,#263b34)) 66%,var(--pc-history-edge))}
 .pc-unified-history-summary{grid-template-columns:var(--pc-history-columns,minmax(62px,1.1fr) minmax(48px,1fr) minmax(31px,.65fr) minmax(23px,.45fr) minmax(69px,1fr) minmax(69px,1fr) minmax(69px,1fr) minmax(94px,1.6fr));gap:0;align-items:stretch;padding:0;font-size:9px;line-height:1.2;box-sizing:border-box;border-inline-start:var(--pc-history-rule);border-block-end:var(--pc-history-rule);background:color-mix(in srgb,var(--panel2,var(--panel,#edf2f1)) 65%,var(--panel,#edf2f1))}
 .pc-unified-history-summary:not(summary){background:#111e30!important;color:#fff!important;border-block-start:var(--pc-history-rule);font-weight:700}
 .pc-unified-history-summary>:is(span,button){min-width:0;box-sizing:border-box;border-inline-end:var(--pc-history-rule);white-space:nowrap;font-size:inherit}

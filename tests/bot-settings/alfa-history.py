@@ -76,6 +76,8 @@ def check(browser,width):
     press(card.get_by_role('button',name='GEÇMİŞ İŞL.'))
     rows=card.locator('summary.pc-unified-history-summary')
     expect(rows).to_have_count(len(CASES))
+    assert card.locator('.pc-unified-history-row').first.evaluate('e=>getComputedStyle(e).borderBottomWidth')=='2px'
+    assert card.locator('.pc-unified-history-row').last.evaluate('e=>getComputedStyle(e).borderBottomWidth')=='1px'
     assert card.locator('div.pc-unified-history-summary > span').all_inner_texts()==['Bot','Parite','Zaman','Yön','Giriş','TP','Çıkış','NET K/Z']
     for i,c in enumerate(CASES):
         row=rows.nth(i)
