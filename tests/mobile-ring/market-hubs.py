@@ -67,7 +67,7 @@ with sync_playwright() as p:
             assert page.evaluate("""selector=>{
               const c=document.querySelector('#pcMobRingDialog .ring-center'),r=c.getBoundingClientRect();
               const items=[...document.querySelector(selector).querySelectorAll('strong,span:not(.ring-pnl-row)')];
-              return items.every(n=>{const b=n.getBoundingClientRect();return b.left>=r.left-1&&b.right<=r.right+1
+              return items.filter(n=>!n.hidden).every(n=>{const b=n.getBoundingClientRect();return b.left>=r.left-1&&b.right<=r.right+1
                 &&b.top>=r.top-1&&b.bottom<=r.bottom+1&&n.scrollWidth<=n.clientWidth+1&&n.scrollHeight<=n.clientHeight+1;});
             }""",selector),(width,selector)
         launch.tap()

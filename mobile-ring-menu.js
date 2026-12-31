@@ -171,10 +171,10 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
  const btcHub=document.createElement('span');btcHub.id='pcRingBtcHub';btcHub.className='ring-market-hub ring-btc-hub';
  btcHub.innerHTML='<span class="ring-hub-kicker">BTC</span><strong class="ring-hub-value" data-hub-btc-value>—</strong><span class="ring-hub-note" data-hub-btc-note>Veri bekleniyor</span>';
  const pnlHub=document.createElement('span');pnlHub.id='pcRingPnlHub';pnlHub.className='ring-market-hub ring-pnl-hub';
- pnlHub.innerHTML='<span class="ring-hub-kicker">K/Z · USDT</span><span class="ring-pnl-row"><span>Kapalı</span><strong class="ring-hub-value" data-hub-closed>—</strong></span><span class="ring-pnl-row"><span>Açık</span><strong class="ring-hub-value" data-hub-open>—</strong></span><span class="ring-pnl-context" data-hub-pnl-context>03:00 · — aktif</span>';
+ pnlHub.innerHTML='<span class="ring-hub-kicker">K/Z · USDT</span><span class="ring-pnl-row"><span>Kapalı</span><strong class="ring-hub-value" data-hub-closed>—</strong></span><span class="ring-pnl-row"><span>Açık</span><strong class="ring-hub-value" data-hub-open>—</strong></span><span class="ring-pnl-context" data-hub-pnl-context>03:00 · Bekleniyor</span><span class="ring-pnl-note" data-hub-pnl-note hidden></span>';
  btcHub.hidden=pnlHub.hidden=true;center.append(btcHub,pnlHub);
  const btcValue=btcHub.querySelector('[data-hub-btc-value]'),btcNote=btcHub.querySelector('[data-hub-btc-note]');
- const pnlClosed=pnlHub.querySelector('[data-hub-closed]'),pnlOpen=pnlHub.querySelector('[data-hub-open]'),pnlContext=pnlHub.querySelector('[data-hub-pnl-context]');
+ const pnlClosed=pnlHub.querySelector('[data-hub-closed]'),pnlOpen=pnlHub.querySelector('[data-hub-open]'),pnlContext=pnlHub.querySelector('[data-hub-pnl-context]'),pnlNote=pnlHub.querySelector('[data-hub-pnl-note]');
 
  let materials=[];
  function tintSurface(path,tone,weight){
@@ -310,28 +310,48 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
  }
  function updatePnlHub(){
   if(!isOpenHub('pnl'))return;
-  let data=null;try{data=root.PusulaWheelPnl?.read?.();}catch(_){}
+  let data=null;try{const api=root.PusulaWheelPnl;data=api?.readDetailed?.()??api?.read?.();}catch(_){}
   const closed=pnlField(pnlClosed,data?.closed),open=pnlField(pnlOpen,data?.open);
   const count=Number.isInteger(data?.activeCount)&&data.activeCount>=0?data.activeCount:'—';
-  hubText(pnlContext,'03:00 · '+count+' aktif');
-  pnlContext.setAttribute('aria-label','03:00 Türkiye saati; '+count+' aktif bot');
-  pnlHub.title='03:00 TSİ sonrası kapanan K/Z '+closed+' USDT; açık K/Z '+open+' USDT; '+count+' aktif bot';
+  // A missing source is not a zero balance. When a confirmed ledger can
+  // still be read but the server/price is old, show that caveat visibly.
+  const status=data?.status||(data?'ready':'loading');
+  const notes={loading:'Bekleniyor',offline:'Çevrimdışı',unavailable:'Bağlantı yok',
+    stale:'Eski veri',market:'Fiyat yok',incomplete:'Eksik veri'};
+  const descriptions={loading:'Bot durumları doğrulanıyor.',offline:'Cihaz çevrimdışı; sonuç doğrulanmadı.',
+    unavailable:'En az bir botun durumu doğrulanamadı.',stale:'En az bir botun bilgisi eski; gösterilen sonuç güncel olmayabilir.',
+    market:'En az bir botun piyasa verisi yok; kapanan sonuç son doğrulanmış kayıtlara ait.',
+    incomplete:'Eksik işlem bilgisi; doğrulanamayan değerler gösterilmiyor.'};
+  const warning=notes[status]||'',known=count!=='—';
+  hubText(pnlContext,'03:00 · '+(!known&&warning?warning:count+' aktif'));
+  pnlNote.hidden=!warning||!known;hubText(pnlNote,!pnlNote.hidden?warning:'');
+  pnlHub.dataset.status=status;
+  pnlContext.setAttribute('aria-label','03:00 Türkiye saati; '+(known?count+' aktif bot':'aktif bot sayısı doğrulanamadı')+(warning?' · '+descriptions[status]:''));
+  pnlHub.title='03:00 TSİ sonrası kapanan K/Z '+closed+' USDT; açık K/Z '+open+' USDT; '+count+' aktif bot'+(warning?' · '+descriptions[status]:'');
  }
- // Existing RBB status heartbeat normally runs only while its card/journal
- // is visible. The same authenticated read-only status path is sufficient for
- // the Radar compass; Alfa/AVWAP already have their own global heartbeats.
- let lastSpotHubRead=0;
- function refreshSpotStatus(){
+ // The account already has read-only status APIs with a 15-second cadence.
+ // Use them while the wheel is visible for all three cloud bots, without
+ // waiting for an unrelated panel or for the next background heartbeat.
+ const hubReads=new Map();let hubOwner=null;
+ function refreshCloudStatus(){
   const account=root.PusulaAccountWorkspace;
-  if(document.hidden||navigator.onLine===false||!account?.paperOwner?.())return;
-  const spot=account.readSpotState?.(),now=Date.now();
-  if(!spot||spot.busy||now-lastSpotHubRead<15000||now-(spot.checkedAt||0)<15000)return;
-  lastSpotHubRead=now;
-  try{account.spotControl?.('status')?.catch?.(()=>{});}catch(_){}
+  if(document.hidden||navigator.onLine===false)return;
+  let owner=null;try{owner=account?.paperOwner?.()||null;}catch(_){return;}
+  const now=Date.now();
+  if(owner!==hubOwner){hubOwner=owner;hubReads.clear();}
+  if(!owner)return;
+  for(const [read,control]of [['readSpotState','spotControl'],['alfaCloudRead','alfaCloudControl'],['avwapCloudRead','avwapCloudControl']]){
+   try{
+    const snapshot=account[read]?.();
+    if(!snapshot||snapshot.busy||now-(hubReads.get(read)||0)<15000||now-(snapshot.checkedAt||0)<15000)continue;
+    hubReads.set(read,now);
+    account[control]?.('status')?.catch?.(()=>{});
+   }catch(_){}
+  }
  }
  function pollPnlHub(){
   hubTimer=0;if(!isOpenHub('pnl'))return;
-  updatePnlHub();refreshSpotStatus();
+  updatePnlHub();refreshCloudStatus();
   hubTimer=setTimeout(pollPnlHub,2000);
  }
  let lastPnlEvent=0;

@@ -32,7 +32,14 @@ test('current Kraken sessions only, server/client freshness, archives and legacy
  const one=P.cloudRows('avwap',data,now);
  assert.deepEqual(P.aggregate([one],now),{closed:12.5,open:-3.25,activeCount:1});
  assert.deepEqual(P.cloudRows('alfa',snap([shut],{state:'paused'}),now),run('alfa',[],false));
- for(const x of [snap([],{}, {loaded:false}),snap([],{}, {error:'blocked'}),snap([],{}, {checkedAt:now-60001}),snap([],{lastCheckedAt:now-180001}),snap([],{error:'feed disconnected'}),snap([],{market:'BINANCE_USDM'})])assert.equal(P.cloudRows('alfa',x,now).active,null);
+ for(const x of [snap([],{}, {loaded:false}),snap([],{}, {error:'blocked'}),snap([],{}, {checkedAt:now-60001}),snap([],{}, {checkedAt:now,confirmedAt:now-60001,busy:true}),snap([],{market:'BINANCE_USDM'})])assert.equal(P.cloudRows('alfa',x,now).active,null);
+ // Authenticated fresh status can verify the running record and closed
+ // ledger independently of an unavailable/old market mark.
+ for(const more of [{lastCheckedAt:now-180001},{error:'feed disconnected'}]){
+  assert.deepEqual(P.aggregate([P.cloudRows('alfa',snap([shut,open],more),now)],now),{closed:12.5,open:null,activeCount:1});
+  assert.deepEqual(P.aggregate([P.cloudRows('alfa',snap([shut],more),now)],now),{closed:12.5,open:0,activeCount:1});
+ }
+ assert.deepEqual(P.cloudRows('alfa',{loaded:true,checkedAt:now,error:''},now),{key:'alfa',active:null,rows:null});
  assert.deepEqual(P.cloudRows('alfa',{loaded:true,checkedAt:now,error:'',session:null},now),run('alfa',[],false));
 });
 test('RBB normalizes net + remaining real mark; missing mark makes open only unknown',()=>{
@@ -60,5 +67,39 @@ test('public read uses verified account, bypasses stale cloud card, never reads 
   assert.deepEqual(P.read(now),{closed:12.5,open:-3.25,activeCount:2});
   context={owner:'other',pending:true,mobile:true};assert.deepEqual(P.read(now),unknown);
   context={owner:null,pending:true,mobile:true};assert.deepEqual(P.read(now),unknown);
+ }finally{for(const [k,v]of before)if(v===undefined)delete globalThis[k];else globalThis[k]=v;}
+});
+
+test('detailed status explains a missing client or degraded server without calling a partial total complete',()=>{
+ const keys=['rev','avwap','czf','alfa','ict','senior','hybrid','sniper','star','bakome','darula','apex','fractal'];
+ const before=new Map(['__pcPaperContext','PusulaAccountWorkspace','PusulaPremiumBotSummary','PusulaBotJournalDisplay'].map(k=>[k,globalThis[k]]));
+ try{
+  let owner='verified',context={owner,pending:true,mobile:true};
+  globalThis.__pcPaperContext=()=>context;globalThis.PusulaBotJournalDisplay=J;
+  globalThis.PusulaPremiumBotSummary={readWheelSnapshots:()=>keys.map(k=>({key:k,active:false,cloud:['rev','alfa','avwap'].includes(k),owner,mountedOwner:'guest',at:now-1000000,rows:null}))};
+  let rev=snap([shut]),alfa=snap([open]),avwap={loaded:true,checkedAt:now,confirmedAt:now,error:'',session:null};
+  globalThis.PusulaAccountWorkspace={paperOwner:()=>owner,readSpotState:()=>rev,alfaCloudRead:()=>alfa,avwapCloudRead:()=>avwap};
+  // Long-idle local bots don't veto a valid result, including cards mounted
+  // before this account login. All 3 current cloud states are still verified.
+  const input=JSON.stringify([rev,alfa,avwap]);
+  assert.deepEqual(P.readDetailed(now),{closed:12.5,open:-3.25,activeCount:2,status:'ready'});
+  assert.equal(JSON.stringify([rev,alfa,avwap]),input);
+  avwap.confirmedAt=now-65000;
+  assert.deepEqual(P.readDetailed(now),{...unknown,status:'stale'});
+  avwap.checkedAt=now;avwap.busy=true; // retry starts; old successful response remains old
+  assert.deepEqual(P.readDetailed(now),{...unknown,status:'loading'});
+  avwap.confirmedAt=now;avwap.busy=false;
+  alfa.session.error='quotation timeout';
+  assert.deepEqual(P.readDetailed(now),{closed:12.5,open:null,activeCount:2,status:'market'});
+  alfa.session.history=[];
+  assert.deepEqual(P.readDetailed(now),{closed:12.5,open:0,activeCount:2,status:'market'});
+  alfa.session.error='';alfa.session.lastCheckedAt=now-181000;
+  assert.deepEqual(P.readDetailed(now),{closed:12.5,open:0,activeCount:2,status:'stale'});
+  alfa.session.lastCheckedAt=now;avwap.error='status unreachable';
+  assert.deepEqual(P.readDetailed(now),{...unknown,status:'unavailable'});
+  avwap.error='';avwap.loaded=false;
+  assert.deepEqual(P.readDetailed(now),{...unknown,status:'loading'});
+  context={owner:'next',pending:true,mobile:true};
+  assert.deepEqual(P.readDetailed(now),{...unknown,status:'loading'});
  }finally{for(const [k,v]of before)if(v===undefined)delete globalThis[k];else globalThis[k]=v;}
 });
