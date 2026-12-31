@@ -114,7 +114,7 @@ function mountAlfa({runtime,host,session,active,busy,testRunning,testResult,back
  const button=id=>{const b=$(id);if(!b||b.disabled)throw Error('Bu işlem mevcut oturumda kullanılamıyor.');b.click();};
  const journal=()=> (root.__pcRadarSummaryRows?.()||[]).filter(r=>r.botTag==='ALFA BOT').sort((a,b)=>(b.t||b.entryAt||0)-(a.t||a.entryAt||0));
  const adapter={key,summaryContext(){return summaryScope(host,raw()?.scope,active(),session()?.symbols);},current(){const locked=!!session()||active()||busy()||testRunning(),msg=$('alfaPa2Status')?.textContent||'Alfa Bot hazır.',e=root.PusulaBotEventText?.last('alfa'),legacy=legacyActive();
-  return {values:raw(),capabilities:Object.fromEntries(['scope','frame','strategy','aiScore','leverage','allocation','amount','cash','available','maxOpen','maxFrame','maxPair','target','stopPct','tp1Stop'].map(x=>[x,true])),scopes:[['radar_auto','Radar seçili liste'],...S().cardOptions(host()).filter(([id])=>id!=='radar')],strategies:[...($('alfaPa2Variant')?.options||[])].map(o=>[o.value,o.textContent]),description:e&&!/hata|eksik|bekliyor|durdur/i.test(msg)?e.title+' · '+e.body:msg,locked,canStart:runtime.isCurrent()&&!legacy&&!active()&&!busy()&&!testRunning(),canStop:active()||runtime.wasActive(),canBacktest:!active()&&!busy()&&!testRunning()&&!legacy&&(!session()||S().isStandard(session().frame)),canDownloadTest:!!testResult(),testRunning:testRunning(),canAlarm:true};},
+  return {values:raw(),capabilities:Object.fromEntries(['scope','frame','strategy','aiScore','leverage','allocation','amount','cash','available','maxOpen','maxFrame','maxPair','target','stopPct','tp1Stop'].map(x=>[x,true])),scopes:cloudMode?.()?[]:[['radar_auto','Radar seçili liste'],...S().cardOptions(host()).filter(([id])=>id!=='radar')],strategies:[...($('alfaPa2Variant')?.options||[])].map(o=>[o.value,o.textContent]),description:e&&!/hata|eksik|bekliyor|durdur/i.test(msg)?e.title+' · '+e.body:msg,locked,canStart:runtime.isCurrent()&&!legacy&&!active()&&!busy()&&!testRunning(),canStop:active()||runtime.wasActive(),canBacktest:!active()&&!busy()&&!testRunning()&&!legacy&&(!session()||S().isStandard(session().frame)),canDownloadTest:!!testResult(),testRunning:testRunning(),canAlarm:true};},
   riskContext:()=>({leverage:2,maxOpen:Number($('alfaPa2Max')?.value)||5,frameCount:raw()?.frame==='all'?8:1}),set,start(){if(!session())readPolicy();button('alfaPa2Start');},stop:()=>button('alfaPa2Stop'),closeMarket,backtest({from,to}){if(!session())readPolicy();backtest(from,to);},stopTest,
   downloadTest(){const t=testResult(),rows=(t?.ledger||[]).map(p=>({botTag:'ALFA BOT',sym:p.sym,tf:p.tf,side:p.direction,entryAt:p.entryTs,t:p.exitTs,entry:p.entry,exit:p.exitPrice,qty:p.qty,value:p.qty*p.entry,pnl:p.realizedPnl,fees:p.fees,funding:p.funding,stop:p.sl,fills:p.fills,reason:p.closeReason+' · Mum zamanlı',status:'closed'}));download('alfa-v2-backtest-mum-zamanli',V().historyHeaders,V().historyTable(rows));},history:journal,exportHistory:(h,r)=>download('alfa-islem-gecmisi',h,r),
   rules:()=>[...(body.querySelector('[data-pc-rule-tools] ul')?.querySelectorAll('li')||[])].map(x=>x.textContent),info:()=>['Alfa PA V2 sanal işlemler; gerçek emir yok. TP1 kısmi; TP2 kalan pozisyonu kapatır. TP2 hedefi TP1’den önce ise kısmi TP1 yok.','TP1 sonrası seçilen stop yalnız riski azaltır. LTF/HTF kapanmış 3+3 pivot yapısı. Geçmiş test gerçek Binance mumlarıyla; mum içi sıralama muhafazakâr, gerçek kotasyon değil.'],alarm(){const b=[...body.querySelectorAll('[data-pc-rule-tools] button')].find(b=>b.textContent.trim()==='Alarm');if(b)b.click();else throw Error('Alarm kontrolü hazır değil.');}
@@ -127,8 +127,43 @@ function mountAlfa({runtime,host,session,active,busy,testRunning,testResult,back
    if(use&&x?.session&&loadedCloudId!==x.session.startedAt){loadedCloudId=x.session.startedAt;draft=draftDefaults({...x.session.policy,_saved:false});}
    if(!use||!x?.session)loadedCloudId=null;return use?x:null;}
  const cloudPolicy=()=>P().normalize(draft);
- adapter.current=()=>{const x=cloudSnapshot(),local=oldCloudMethods.current();if(!x)return local;const r=x.session,locked=x.active||(x.busy&&x.action!=='status')||testRunning(),needsSave=!locked&&!draft._saved;
-   return {...local,values:x.active?r?.policy??draft:draft,locked,canSave:!locked,needsSave,canStart:x.loaded&&!locked&&!!draft._saved&&r?.state!=='blocked',canStop:!!x.active&&(!x.busy||x.action==='status'),canBacktest:!locked&&!!draft._saved,canResumeOld:!locked&&!!r&&policySignature(r.policy)!==policySignature(draft),description:x.description+(needsSave?' · Kaydet ile ayarları onaylayın.':!locked&&draft._saved?' · Ayarlar kaydedildi.':''),testRunning:testRunning()};};
+ const K=root.PusulaAlfaKrakenPairs;
+ const direct=scope=>/^(kraken|pair):/.test(scope);
+ const historical=scope=>scope?.startsWith('test:');
+ function cloudScopes(scope,r){
+   const h=host(),opts=[['__pair_search','Kraken Spot · Parite seç'],['radar_auto','Radar seçili liste'],...S().options(h).filter(([id])=>id!=='radar')];
+   const chart=r?.policy?.scope==='current'?r.config?.symbols?.[0]:K.symbol(h?.curSym);
+   const current=opts.find(([id])=>id==='current');
+   if(chart)current[1]=(r?.policy?.scope==='current'?'Kayıtlı: ':'Grafik: ')+K.label(chart)+' · Kraken Spot';
+   if(direct(scope)||historical(scope)){
+     const sym=K.symbol(scope.split(':')[1]);
+     if(sym)opts.push([scope,historical(scope)?sym+'.P · Binance test':K.label(sym)+' · Kraken Spot']);
+   }
+   if(scope&&!opts.some(([k])=>k===scope))opts.push([scope,'Kayıtlı liste']);
+   return opts;
+ }
+ adapter.current=()=>{
+   const x=cloudSnapshot(),local=oldCloudMethods.current();
+   if(!x){
+     if(draft.scope?.startsWith('kraken:')&&!local.locked)return {...local,canStart:false,canBacktest:false,description:'Kraken Spot ayarı yalnız Bulut Botu içindir. Yerel kullanım için yeniden parite seçin.'};
+     return historical(draft.scope)?{...local,canStart:false}:local;
+   }
+   if(!K)return {...local,scopes:[],locked:true,canSave:false,canStart:false,canBacktest:false,canStop:!!x.active,description:'Kraken parite seçimi yüklenemedi. Sayfayı yenileyin.'};
+   const r=x.session,locked=x.active||(x.busy&&x.action!=='status')||testRunning(),needsSave=!locked&&!draft._saved;
+   const values=x.active?r?.policy??draft:draft,scope=values.scope,testing=historical(scope);
+   const onlySpot=direct(scope)||scope==='current';
+   const pair=direct(scope)||testing?K.symbol(scope.split(':')[1]):scope==='current'?(r?.policy?.scope==='current'?r.config?.symbols?.[0]:K.symbol(host()?.curSym)):null;
+   const market=(pair?K.label(pair)+' · ':'')+(testing?'Binance USD-M · Geçmiş test':onlySpot?'Kraken Spot · Sanal':'Bulut: Kraken Spot · Test: Binance USD-M');
+   return {...local,values,scopes:cloudScopes(scope,r),krakenPairs:K,market,locked,canSave:!locked,needsSave,
+     canStart:!testing&&x.loaded&&!locked&&!!draft._saved&&r?.state!=='blocked',canStop:!!x.active&&(!x.busy||x.action==='status'),
+     canBacktest:!onlySpot&&!locked&&!!draft._saved,canResumeOld:!locked&&!!r&&policySignature(r.policy)!==policySignature(draft),
+     description:x.description+(needsSave?' · Kaydet ile ayarları onaylayın.':!locked&&draft._saved?' · Ayarlar kaydedildi.':''),testRunning:testRunning()};
+ };
+ adapter.backtest=(...args)=>{
+   const x=cloudSnapshot();
+   if(K?.explicitSpot(host(),draft.scope,$('scan-bar-list')?.value||'')||x&&(direct(draft.scope)||draft.scope==='current'))throw Error('Kraken Spot seçili. Geçmiş test için Binance USD-M seçin.');
+   return oldCloudMethods.backtest(...args);
+ };
  adapter.summaryContext=()=>{const x=cloudSnapshot();if(!x)return oldCloudMethods.summaryContext();return {active:x.active,symbols:x.session?.config?.symbols??null,rows:x.loaded?x.history:null};};
  adapter.history=()=>{const x=cloudSnapshot();const legacy=oldCloudMethods.history();if(!x)return legacy;const prior=x.archives.flatMap(a=>a.history||[]);return [...x.history,...prior,...legacy.map(r=>({...r,reason:'Eski Binance · '+(r.reason||'')}))];};
  adapter.set=(k,v)=>{if(!cloudSnapshot())return oldCloudMethods.set(k,v);if(adapter.current().locked)throw Error('Önce bulut botunu durdurun.');const next={...draft,[k]:v,_saved:false};if(k==='allocation'&&!v)next.amount=null;if(k==='allocation'&&v==='percent'&&Number(next.amount)>100)next.amount=null;P().normalize(next);draft=next;};
@@ -136,8 +171,12 @@ function mountAlfa({runtime,host,session,active,busy,testRunning,testResult,back
  // Capture the currently visible editor values before refresh; validate and
  // persist the complete draft atomically rather than saving an outdated model.
  adapter.captureSaveFields=()=>!!cloudSnapshot();
- adapter.save=fields=>{if(!cloudSnapshot())return oldCloudMethods.save();if(adapter.current().locked)throw Error('Önce botu durdurun.');
-   const candidate={...draft,...fields,_saved:false};const p=P().normalize(candidate);
+ adapter.save=fields=>{const x=cloudSnapshot();if(!x)return oldCloudMethods.save();if(adapter.current().locked)throw Error('Önce botu durdurun.');
+   const candidate={...draft,...fields,_saved:false};
+   if(candidate.scope?.startsWith('__'))throw Error('Önce bir parite seçin.');
+   // Freeze a new chart selection when saving. Older sessions keep their original scope.
+   if(candidate.scope==='current'&&x.session?.policy?.scope!=='current')candidate.scope='kraken:'+K.symbols(host(),'current')[0];
+   const p=P().normalize(candidate);
    if(!p.scope||!p.frame||!p.strategy)throw Error('Liste/parite, zaman ve strateji seçiniz.');
    if(p.cash===null||p.cash<100)throw Error('Alfa için en az 100 USDT kasa gerekli.');
    if(p.leverage===null)throw Error('Kaldıraç seçiniz (1x veya 2x).');if(p.leverage>2)throw Error('Kraken sanal Alfa için kaldıraç en fazla 2x.');
@@ -146,7 +185,19 @@ function mountAlfa({runtime,host,session,active,busy,testRunning,testResult,back
    if(P().estimate(p,adapter.riskContext()).insufficient)throw Error('Miktar kullanılabilir bakiyeyi aşıyor.');
    if(p.aiScore!==null)throw Error('Kraken Spot için Binance piyasa AI puanı doğrulanmadı; AI Puanı alanını Seçiniz bırakın.');
    const saved={...p,_saved:true};runtime.dataStorage.setItem(store,JSON.stringify(saved));draft=saved;};
- adapter.start=async()=>{const x=cloudSnapshot();if(!x)return oldCloudMethods.start();if(!draft._saved)throw Error('ÖNCE AYARLARI DÜZENLEYEREK KAYDETE BASINIZ');if(!x.loaded||x.active||(x.busy&&x.action!=='status'))throw Error('Bulut oturumu hazır değil.');const p=cloudPolicy();if(x.session&&policySignature(x.session.policy)!==policySignature(p)){if(x.history.some(r=>r.status==='open')||x.session.pending?.length)throw Error('Açık/bekleyen Kraken işlemleri korunur. Önce marketten kapatın.');await cloudAction('archive');}await cloudAction('start',p);};
+ adapter.start=async()=>{const x=cloudSnapshot();
+   if(historical(draft.scope))throw Error('Binance geçmiş test seçimiyle bot başlatılamaz.');
+   if(!x&&draft.scope?.startsWith('kraken:'))throw Error('Kraken Spot için Bulut Botu oturumu gerekli.');
+   if(!x)return oldCloudMethods.start();
+   if(!draft._saved)throw Error('ÖNCE AYARLARI DÜZENLEYEREK KAYDETE BASINIZ');if(!x.loaded||x.active||(x.busy&&x.action!=='status'))throw Error('Bulut oturumu hazır değil.');const p=cloudPolicy();
+   if(x.session&&policySignature(x.session.policy)!==policySignature(p)){
+     K.symbols(host(),p.scope,$('scan-bar-list')?.value||'');
+     if(x.history.some(r=>r.status==='open')||x.session.pending?.length)throw Error('Açık/bekleyen Kraken işlemleri korunur. Önce marketten kapatın.');
+     if(!root.confirm('Ayarlar değişti. Durdurulmuş Alfa oturumu arşivlensin ve yeni Kraken Spot sanal oturumu başlatılsın mı?'))return;
+     await cloudAction('archive');
+   }
+   await cloudAction('start',p);
+ };
  adapter.stop=async()=>{if(!cloudSnapshot())return oldCloudMethods.stop();await cloudAction('stop');draft={...draft,_saved:false};runtime.dataStorage.setItem(store,JSON.stringify(draft));};
  adapter.closeMarket=async()=>{if(!cloudSnapshot())return oldCloudMethods.closeMarket();await cloudAction('close');draft={...draft,_saved:false};runtime.dataStorage.setItem(store,JSON.stringify(draft));};
  adapter.resumeOld=()=>{const x=cloudSnapshot();if(x?.session){draft={...x.session.policy,_saved:false};return;}if(!x)return oldCloudMethods.resumeOld();throw Error('Önceki bulut ayarları yok.');};
@@ -231,7 +282,9 @@ function mountNative(kind){
  const validate=()=>{const p=P().normalize(draft);if(!p.scope||!p.frame||!p.strategy)throw Error('Liste/parite, zaman ve strateji seçiniz.');if(p.cash===null||p.cash<=0)throw Error('Kasa bakiyesi gerekli.');if(p.allocation!==null&&p.amount===null||p.allocation==='percent'&&p.available===null)throw Error('Teminat ayarı eksik.');if(p.tp2Stop!==null||p.tp3Stop!==null||p.tp1Stop!==null&&!bridge.partial(kind,p))throw Error('Seçilen stop için gerçek kısmi kâr kuralı gerekli.');return p;};
  const set=(k,v)=>{if(bridge.session(kind).active||testRunning)throw Error('Çalışan oturumun ayarları korunur; önce güvenli şekilde durdurun.');const next={...draft,[k]:v};if(k==='allocation'&&!v)next.amount=null;if(k==='allocation'&&v==='percent'&&Number(next.amount)>100)next.amount=null;P().normalize(next);draft=next;bridge.storage.setItem(store,JSON.stringify(next));};
  const stopTest=()=>{seq++;controller?.abort();controller=null;worker?.terminate();worker=null;testRunning=false;testMsg='Geçmiş test durduruldu; sanal kayıtlar korunuyor.';view?.refresh();};
- function backtest({from,to}){const p=validate(),token=++seq;controller=new AbortController();const signal=controller.signal;testRunning=true;testMsg='Geçmiş USD-M verisi hazırlanıyor.';view?.refresh();void (async()=>{try{const input=await bridge.prepare(kind,p,from,to,signal,msg=>{if(token===seq){testMsg=msg;view?.refresh();}});if(token!==seq||signal.aborted)return;worker=new Worker(new URL('native-card-worker.js?v=rev5',location.href));worker.onmessage=e=>{if(token!==seq)return;testRunning=false;controller=null;worker?.terminate();worker=null;if(e.data.ok){result=e.data.result;testMsg='Mum bazlı geçmiş test · '+result.closed+' kapanan · Net '+result.net.toFixed(2)+' USDT · Varsayımsal sonuç.';}else testMsg='Geçmiş test: '+e.data.error;view?.refresh();};worker.onerror=e=>{if(token===seq){stopTest();testMsg='Geçmiş test: '+(e.message||'Motor hatası');view?.refresh();}};worker.postMessage({kind,input});}catch(e){if(token===seq){stopTest();testMsg='Geçmiş test: '+e.message;view?.refresh();}}})();}
+ function backtest({from,to}){
+   const raw=validate(),p=kind==='avwap'?{...raw,scope:root.PusulaAlfaKrakenPairs.testScope(bridge.host(),raw.scope,$('scan-bar-list')?.value||'',bridge.session(kind).cloud)}:raw;
+   const token=++seq;controller=new AbortController();const signal=controller.signal;testRunning=true;testMsg='Geçmiş USD-M verisi hazırlanıyor.';view?.refresh();void (async()=>{try{const input=await bridge.prepare(kind,p,from,to,signal,msg=>{if(token===seq){testMsg=msg;view?.refresh();}});if(token!==seq||signal.aborted)return;worker=new Worker(new URL('native-card-worker.js?v=rev5',location.href));worker.onmessage=e=>{if(token!==seq)return;testRunning=false;controller=null;worker?.terminate();worker=null;if(e.data.ok){result=e.data.result;testMsg='Mum bazlı geçmiş test · '+result.closed+' kapanan · Net '+result.net.toFixed(2)+' USDT · Varsayımsal sonuç.';}else testMsg='Geçmiş test: '+e.data.error;view?.refresh();};worker.onerror=e=>{if(token===seq){stopTest();testMsg='Geçmiş test: '+(e.message||'Motor hatası');view?.refresh();}};worker.postMessage({kind,input});}catch(e){if(token===seq){stopTest();testMsg='Geçmiş test: '+e.message;view?.refresh();}}})();}
  const journal=()=>bridge.history(kind).map(r=>({...r,initialQty:r.cardInitialQty??r.initialQty,fees:r.fees??null,funding:r.funding??null,stop:r.revProtectStop??r.stop,qty:r.cardInitialQty??r.qty,fills:r.fills??r.revFills??[r.avwap3xPartialFill,r.czfLiqPartialFill].filter(Boolean)}));
  const adapter={key,summaryContext(){const s=cloudSummary(bridge.session(kind));const context=summaryScope(bridge.host,raw()?.scope,s.active,s.summaryPairs);return s.cloud?{...context,rows:s.rows}:context;},current(){const s=bridge.session(kind),e=root.PusulaBotEventText?.last(key),partial=bridge.partial(kind,raw());return {values:raw(),capabilities:Object.fromEntries(['scope','frame','strategy','aiScore','leverage','allocation','amount','cash','available','maxOpen','maxFrame','maxPair','target','stopPct',...(partial?['tp1Stop']:[])].map(x=>[x,true])),scopes:S().cardOptions(bridge.host()),strategies:kind==='avwap'?[['protected','Korumalı TP1 / TP2'],['pure','Saf #3 AVWAP'],['net_1','%1 net'],['net_2','%2 net'],['net_5','%5 net'],['tp1_1_pure','TP1 %1 + #3']]:[['signal','MTF-CZF · AL/SAT'],['line','MTF-CZF · AVWAP'],['makine','MAK-CZF'],['liq','LIQ-CZF'],['rev25','RBB · %25 ara kâr'],['rev50','RBB · %50 ara kâr + ekleme'],['rev75','RBB · %75 ara kâr']],description:testMsg|| (e&&!/hata|eksik|bekliyor|durdur/i.test(s.description)?e.title+' · '+e.body:s.description)+(s.legacy?' · Önceki oturum korunuyor.':''),locked:s.active||testRunning,canStart:s.canStart&&!testRunning,canStop:s.active,canBacktest:!s.active&&!testRunning,canDownloadTest:!!result,testRunning,canAlarm:true};},
  riskContext:()=>{const s=bridge.session(kind);return {leverage:s.leverage,maxOpen:s.maxOpen,frameCount:raw()?.frame==='all'?8:1};},set,start(){const p=validate();testMsg='';return bridge.start(kind,p);},stop(){testMsg='';return bridge.stop(kind);},closeMarket(){testMsg='';return bridge.closeMarket(kind);},backtest,stopTest,downloadTest(){const rs=(result?.ledger||[]).map(p=>({botTag:kind==='avwap'?'AVWAP-3XG':'CZF MTF',sym:p.symbol,tf:p.frame,side:p.side===1?'LONG':'SHORT',entryAt:p.entryAt,t:p.exitAt,entry:p.entry,exit:p.exitPrice,qty:p.initialQty,value:p.initialQty*p.entry,pnl:p.net,fees:p.fees,funding:p.funding,stop:p.revProtectStop??p.stop,fills:p.fills,reason:p.reason+' · Mum zamanlı',status:'closed'}));download(key+'-backtest-mum-zamanli',V().historyHeaders,V().historyTable(rs));},history:journal,exportHistory:(h,r)=>download(key+'-islem-gecmisi',h,r),
@@ -247,6 +300,10 @@ function mountNative(kind){
   return bridge.alarm(kind);
  }};
  withSavedEditor(adapter,{get:()=>draft,set:v=>{draft=v;},storage:bridge.storage,key:store,running:()=>bridge.session(kind).active,existing:()=>false,existingValues:()=>bridge.session(kind).session||bridge.session(kind).legacyValues,validate});
+ if(kind==='avwap'){
+   const current=adapter.current;
+   adapter.current=()=>root.PusulaAlfaKrakenPairs.cloudCard(current(),!!bridge.session(kind).cloud,bridge.host(),$('scan-bar-list')?.value||'');
+ }
  view=V().mount(body,adapter);const observer=new MutationObserver(()=>queueMicrotask(view.refresh));for(const el of [kind==='avwap'?$('scAvwap3xgScanStatus'):$('czfMtfRadarRow')?.querySelector('[data-czf-multi-status]'),kind==='avwap'?$('scAvwap3xgStatus'):$('czfMtfRadarRow')?.querySelector('.radar-bot-state')])if(el)observer.observe(el,{subtree:true,childList:true,characterData:true});
  const timer=setInterval(()=>{if(!body.isConnected){clearInterval(timer);stopTest();return;}if(!body.hidden)view.refresh();},1500);if(kind==='avwap')root.addEventListener('pusula-avwap-paper-state',()=>{view.refresh();root.PusulaPremiumBotSummary?.refreshAll();});root.addEventListener('pusula-paper-account-ready',()=>{stopTest();result=null;testMsg='';load();view.refresh();});return view;
 }

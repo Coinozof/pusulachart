@@ -76,9 +76,9 @@ function mount(key,label,short){
  const alfaEye=q('#scAlfaOverlayBtn');
  const setAlfaVisible=(v)=>{if(key==='alfa'&&alfaEye&&alfaEye.classList.contains('on')!==v)alfaEye.click()};
  const sync=()=>{orb.hidden=!setup.attached;orb.dataset.visible=String(setup.visible);eye.setAttribute('aria-pressed',String(setup.visible));eye.querySelector('.ict-eye-slash').style.display=setup.visible?'none':'';show.textContent=setup.attached&&setup.visible?'Grafikte göster ✓':'Grafikte göster';show.classList.toggle('on',setup.attached&&setup.visible);const status=key==='alfa'?(q('#alfaPa2Badge')?.textContent==='Açık'?'Açık':q('#scAlfaStatePill')?.textContent):(isResearch?q('#'+key+'Badge'):q('.radar-bot-state',root))?.textContent;orb.dataset.running=String(/çalışıyor|aktif|test et|açık/i.test(status||'')&&!/durdur|kapalı/i.test(status||''));const badge=isResearch?q('#'+key+'Badge'):null;if(badge)badge.dataset.phase=orb.dataset.running==='true'?'active':'idle';save()};
- show.onclick=()=>{setup.attached=setup.visible=true;setAlfaVisible(true);sync();row.dispatchEvent(new CustomEvent('pc-bot-show',{detail:orb}));redraw()};
+ show.onclick=()=>{setup.attached=setup.visible=true;setAlfaVisible(true);sync();row.dispatchEvent(new CustomEvent('pc-bot-show',{detail:orb}));redraw();if(key==='alfa')window.__pcAlfaChartHint?.()};
  ball.onclick=()=>ball.setAttribute('aria-expanded',String(orb.classList.toggle('open')));
- eye.onclick=()=>{setup.visible=!setup.visible;setAlfaVisible(setup.visible);sync();redraw()};
+ eye.onclick=()=>{setup.visible=!setup.visible;setAlfaVisible(setup.visible);sync();redraw();if(key==='alfa'&&setup.visible)window.__pcAlfaChartHint?.()};
  remove.onclick=()=>{setup.attached=false;setup.visible=false;setAlfaVisible(false);orb.classList.remove('open');ball.setAttribute('aria-expanded','false');close();sync();redraw()};
  function open(alarmMode){
   closeCards(card);close();const h=document.createElement('header'),title=document.createElement('strong'),x=btn('Kapat','×');title.textContent=label+(alarmMode?' · Alarm':' · Ayarlar');h.append(title,x);x.onclick=close;card.append(h);
@@ -115,6 +115,9 @@ function mount(key,label,short){
  }
  gear.onclick=()=>{if(window.__pcUnifiedSettingsEnabled&&window.PusulaBotSettingsView?.openRadar(key)){close();return;}open(false);};alarm.onclick=()=>open(true);if(key==='rev')alarm.id='revChartAlarm';
  const statusEl=key==='alfa'?q('#scAlfaStatePill'):(isResearch?q('#'+key+'Badge'):q('.radar-bot-state',root));if(statusEl)new MutationObserver(sync).observe(statusEl,{childList:true,characterData:true,subtree:true});
+ if(key==='alfa')window.__pcShowAlfaPaperLayer=()=>{
+   setup.attached=setup.visible=true;sync();row.dispatchEvent(new CustomEvent('pc-bot-show',{detail:orb}));redraw();
+ };
  controls.set(key,{setup,sync});if(key==='alfa'&&setup.attached)setAlfaVisible(setup.visible);sync();
 }
 function norm(s){return String(s||'').toUpperCase().replace(/^BINANCE:/,'').replace(/\.P$/,'')}
@@ -206,7 +209,12 @@ function closeRecords(p,price,side){
 const TRADE_PRICE_ORANGE='#ff7900';
 const tradeSlot=(stack,i,dir,h)=>{const k=i+'|'+dir,old=stack.get(k)||0;stack.set(k,old+h);return old;};
 function drawPriceTriangle(ctx,e,i,price){const yy=e.y(price),x=e.xOf(i);if(!Number.isFinite(yy)||!Number.isFinite(x)||yy<0||yy>e.mainH)return;const px=Math.min(e.pw-9,x+Math.max(3,e.bw*.38));ctx.save();ctx.fillStyle=TRADE_PRICE_ORANGE;ctx.beginPath();ctx.moveTo(px,yy);ctx.lineTo(px+8,yy-4);ctx.lineTo(px+8,yy+4);ctx.closePath();ctx.fill();ctx.restore();}
-function closeLines(r){return [Number.isFinite(r.amount)&&r.amount>0?'('+(r.preview?'≈':'')+dollar(r.amount)+(r.amountKind==='position'?' poz.)':' tem.)'):null,r.pct!=null?'(%'+r.pct.toLocaleString('tr-TR',{maximumFractionDigits:2})+')':null,r.net!=null?'('+(r.preview?'≈':'')+(r.net<0?'-':r.net>0?'+':'')+dollar(r.net)+')':null].filter(Boolean);}
+function closePnlText(r){
+ const n=Math.abs(r.net);
+ if(r.alfaPaper&&n>0&&n<1)return n<.01?'<0,01$':n.toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})+'$';
+ return dollar(r.net);
+}
+function closeLines(r){return [Number.isFinite(r.amount)&&r.amount>0?'('+(r.preview?'≈':'')+dollar(r.amount)+(r.amountKind==='position'?' poz.)':' tem.)'):null,r.pct!=null?'(%'+r.pct.toLocaleString('tr-TR',{maximumFractionDigits:2})+')':null,r.net!=null?'('+(r.preview?'≈':'')+(r.net<0?'-':r.net>0?'+':'')+closePnlText(r)+')':null].filter(Boolean);}
 const pnlColor=r=>r.net==null?'#64748b':r.net>0?'#16a34a':r.net<0?'#dc2626':'#64748b';
 function drawTradeEntry(ctx,e,i,side,money,price,reversal=null,stack=new Map(),isAdd=false){
  const bar=e.bars[i];if(!bar)return;drawPriceTriangle(ctx,e,i,price);const x=e.xOf(i),dir=side===1?'belowbar':'abovebar',col=side===1?'#2563eb':'#ea580c';
@@ -381,17 +389,28 @@ function drawRevLabels(ctx,e,rows,find,stack,study,candidates=[]){
 window.__pcDrawRevLabels=drawRevLabels;
 window.__pcPaintOtherBots=(ctx,e)=>{
  const {bars,xOf,y,i0,i1,pw,mainH,bw}=e;if(!bars?.length||!e.curSym)return;
- if(!['bn','bnf'].includes(e.curSym.src)){const rev=e.revShared||e.revIndicator;if(rev&&(e.revIndicator||window.__pcRevChartVisible())){const stack=e.tradeSlots||new Map(),span=Number(e.curTf?.ms)||86400000;drawRevLabels(ctx,e,[],()=>-1,stack,rev,revProjection(rev,bars,span));}return;}
+ const kraken=e.curSym.src==='kraken';
+ if(!kraken&&!['bn','bnf'].includes(e.curSym.src)){const rev=e.revShared||e.revIndicator;if(rev&&(e.revIndicator||window.__pcRevChartVisible())){const stack=e.tradeSlots||new Map(),span=Number(e.curTf?.ms)||86400000;drawRevLabels(ctx,e,[],()=>-1,stack,rev,revProjection(rev,bars,span));}return;}
  const sym=norm(e.curSym.s),span=Number(e.curTf?.ms)||(bars.length>1?bars.at(-1).t-bars.at(-2).t:3600000),find=t=>{let a=0,b=bars.length;while(a<b){const m=(a+b)>>1;if(bars[m].t<=t)a=m+1;else b=m}return a-1};
- const opened=q('.ict-chart-card:not([hidden]) [data-setup-list]');if(opened&&(opened.dataset.setupContext!==sym+'|'+span||Number(opened.dataset.nextExpiry)<=Date.now()))renderWatchList(opened.dataset.setupList,opened,e);
- const rows=window.__pcChartBotTrades?.()||[],exitStack=e.tradeSlots||new Map();
+ const opened=!kraken&&q('.ict-chart-card:not([hidden]) [data-setup-list]');if(opened&&(opened.dataset.setupContext!==sym+'|'+span||Number(opened.dataset.nextExpiry)<=Date.now()))renderWatchList(opened.dataset.setupList,opened,e);
+ const rows=kraken?[]:window.__pcChartBotTrades?.()||[],exitStack=e.tradeSlots||new Map();
  ctx.save();ctx.beginPath();ctx.rect(0,0,pw,mainH);ctx.clip();ctx.font='bold 10px sans-serif';ctx.textAlign='left';ctx.textBaseline='middle';
  for(const [key,label]of [['avwap','3XG'],['czf','CZF'],['alfa-v2','ALFA'],...research.map(([k,l,short])=>[k,short])]){
-  const pref=controls.get(key==='alfa-v2'?'alfa':key)?.setup,revIndicator=key==='rev'&&e.revIndicator;if(!(pref?.attached&&pref.visible)&&!revIndicator)continue;
-  const list=[...rows.filter(r=>r.key===key).map(r=>trade(r,key,false)),...(results.get(key)||[]),...(researchResults.get(key)||[]),...(key==='alfa-v2'?alfaV2Rows.map(p=>trade(p,key,false)):[])];
-  const active=watched(key,sym,span);
-  V.draw(ctx,e,active,label+(e.curSym.src==='bn'?' USD-M':''),find);
+  const alfa=key==='alfa-v2';
+  if(kraken&&!alfa)continue;
+  const pref=controls.get(alfa?'alfa':key)?.setup,revIndicator=key==='rev'&&e.revIndicator;if(!(pref?.attached&&pref.visible)&&!revIndicator)continue;
+  // Kraken and Binance USD-M can share the same base ticker, but never share a fill.
+  const list=kraken?[]:[...rows.filter(r=>r.key===key).map(r=>trade(r,key,false)),...(results.get(key)||[]),...(researchResults.get(key)||[])];
+  if(!kraken)V.draw(ctx,e,watched(key,sym,span),label+(e.curSym.src==='bn'?' USD-M':''),find);
   let scoped=key==='rev'?(e.revRecorded??revRecorded(e)):list.filter(p=>p.sym===sym&&sameFrame(p,span)&&p.side);
+  if(alfa){
+    const recorded=window.__pcAlfaChartRows?.(e.curSym,e.curTf,alfaV2Rows)||[];
+    for(const row of recorded){
+      const p=trade(row,key,false);
+      for(const fill of p.closes)fill.alfaPaper=true;
+      if(p.side)scoped.push(p);
+    }
+  }
   if(key==='rev'){
    const study=e.revShared||revIndicator;let candidates=[];
    const covered=window.__pcRevChartCoverage?.(e.curSym.s,span)||[];
@@ -406,8 +425,9 @@ window.__pcPaintOtherBots=(ctx,e)=>{
    }else if(study)candidates=revProjection(study,e.bars,span).filter(m=>canPreview(bars[m.i]?.t));
    drawRevLabels(ctx,e,scoped,find,exitStack,study,candidates);continue;
   }
-  const {pairs,used}=reversalPairs(scoped,find,p=>p.t,p=>p.key==='rev'&&p.bt?1:0);
-  for(const p of scoped){drawCloseRecords(ctx,e,p.closes,find,p.side,p.key==='rev'&&p.bt?1:0,exitStack,used);for(const a of p.adds||[]){const t=a.at-(p.key==='rev'&&p.bt?1:0),i=find(t);if(Number.isFinite(t)&&i>=i0&&i<=i1&&bars[i]&&a.price>0&&(a.margin>0||a.amount>0))drawTradeEntry(ctx,e,i,p.side,{amount:a.margin>0?a.margin:a.amount,kind:a.margin>0?'cash':'position',preview:p.preview},a.price,null,exitStack,true);}if(!Number.isFinite(p.t)||!(p.entry>0)||p.t<bars[0].t||p.t>=bars.at(-1).t+span)continue;const i=find(p.t);if(i<i0||i>i1)continue;const x=xOf(i),yy=y(p.entry),bar=bars[i],long=p.side===1,col=long?'#2563eb':'#ea580c',py=long?Math.min(mainH-10,y(bar.l)+10):Math.max(10,y(bar.h)-10);ctx.fillStyle=col;
+  const locate=alfa?t=>window.PusulaAlfaPaperChart.candleIndex(bars,t,span):find;
+  const {pairs,used}=reversalPairs(scoped,locate,p=>p.t,p=>p.key==='rev'&&p.bt?1:0);
+  for(const p of scoped){drawCloseRecords(ctx,e,p.closes,locate,p.side,p.key==='rev'&&p.bt?1:0,exitStack,used);for(const a of p.adds||[]){const t=a.at-(p.key==='rev'&&p.bt?1:0),i=find(t);if(Number.isFinite(t)&&i>=i0&&i<=i1&&bars[i]&&a.price>0&&(a.margin>0||a.amount>0))drawTradeEntry(ctx,e,i,p.side,{amount:a.margin>0?a.margin:a.amount,kind:a.margin>0?'cash':'position',preview:p.preview},a.price,null,exitStack,true);}if(!Number.isFinite(p.t)||!(p.entry>0)||p.t<bars[0].t||p.t>=bars.at(-1).t+span)continue;const i=locate(p.t);if(i<0||i<i0||i>i1)continue;const x=xOf(i),yy=y(p.entry),bar=bars[i],long=p.side===1,col=long?'#2563eb':'#ea580c',py=long?Math.min(mainH-10,y(bar.l)+10):Math.max(10,y(bar.h)-10);ctx.fillStyle=col;
    if(!Number.isFinite(p.exit)&&!p.bt&&Number.isFinite(p.stop)){
      ctx.setLineDash?.([3,3]);for(const [level,kind,color]of [[p.entry,'GİRİŞ',col],[p.stop,'SL','#ef4444'],[p.tp1,'TP1','#16a34a'],[p.target,'TP','#16a34a']]){if(!Number.isFinite(level)||level<=0)continue;const pos=y(level);if(pos<0||pos>mainH)continue;ctx.strokeStyle=color;ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(Math.max(x,0),pos);ctx.lineTo(pw,pos);ctx.stroke?.();ctx.fillText(label+' '+kind,Math.max(0,pw-95),pos-7);}ctx.setLineDash?.([]);ctx.fillStyle=col;
    }

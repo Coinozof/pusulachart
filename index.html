@@ -862,6 +862,37 @@ body.pc-mob-active #tvScaleAlarm{width:18px;height:18px;border-width:1.5px;font-
 .cs-detail{margin:0 0 12px;color:var(--muted);font-size:12px;line-height:1.5}
 .cs-spacer{flex:1}
 #chartSetModal .alert-pop{position:absolute;top:auto;right:12px;bottom:64px}
+#csVenuePane .cs-market-wrap{border:1px solid var(--line);border-radius:13px;overflow:clip;margin:0 0 10px}
+#csVenuePane .cs-market-table{table-layout:fixed;border-collapse:separate;border-spacing:0;width:100%}
+#csVenuePane .cs-market-table :is(th,td){vertical-align:middle;padding:5px 12px;text-transform:none;letter-spacing:normal;line-height:1.3}
+#csVenuePane .cs-market-table thead th{position:sticky;top:0;z-index:1;padding-block:9px;background:color-mix(in srgb,var(--fg) 5%,var(--mx-panel,var(--panel)));font-size:12px;font-weight:700;color:var(--fg)}
+#csVenuePane .cs-market-table thead th::before{content:"";position:absolute;inset:-14px 0 100%;background:inherit;pointer-events:none}
+#csVenuePane .cs-market-table thead th:not(:first-child){width:23%;text-align:center}
+#csVenuePane .cs-market-table tbody th{font-size:12.5px;color:var(--fg);font-weight:550}
+#csVenuePane .cs-market-table tbody td{text-align:center}
+#csVenuePane .cs-market-table tbody tr:last-child :is(th,td){border-bottom:0}
+#csVenuePane .cs-market-table tbody tr:hover{background:color-mix(in srgb,var(--fg) 4%,transparent)}
+.cs-market-name{display:flex;align-items:center;gap:9px;overflow-wrap:anywhere}
+.cs-market-name span:empty{display:none}
+.cs-market-name :is(svg,img){display:block;flex:none;width:16px;height:16px}
+.cs-market-tag{font-size:10px;letter-spacing:.03em;color:var(--muted);font-weight:600}
+.cs-market-support{display:inline-grid;place-items:center;width:21px;height:21px;border-radius:50%;color:var(--muted);font:600 13px/1 var(--font)}
+.cs-market-support.ready{color:var(--pc-ui-up-text,var(--up));background:color-mix(in srgb,currentColor 12%,transparent)}
+.cs-market-support svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
+#csIndicatorVenues{margin-top:12px;border-block:1px solid var(--line);padding:0 2px}
+#csIndicatorVenues summary{cursor:pointer;font-weight:600;font-size:13px;line-height:1.4;padding:12px 0}
+#csIndicatorVenues summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+#csIndicatorVenues[open]{padding-bottom:12px}
+#csIndicatorVenues .cs-venue-row small{max-width:56%;line-height:1.3}
+@media(max-width:480px){
+  #csVenuePane .cs-market-table :is(th,td){padding:5px 7px}
+  #csVenuePane .cs-market-table thead th{padding-block:9px}
+  .cs-market-name{gap:6px}
+  .cs-market-name .cs-market-tag{display:none}
+  #csIndicatorVenues .cs-venue-actions .cs-detail{flex-basis:100%;text-align:left}
+  #csIndicatorVenues .cs-venue-row label{font-size:12px}
+  #csIndicatorVenues .cs-venue-row small{max-width:45%}
+}
 .cs-venue-actions,.cs-venue-row{display:flex;align-items:center;gap:8px}
 .cs-venue-actions{flex-wrap:wrap;margin:8px 0}
 .cs-venue-actions .btn{font-size:11px}
@@ -1289,6 +1320,8 @@ body.pc-mob-active #tvScaleAlarm{width:18px;height:18px;border-width:1.5px;font-
 .cs-ck i{width:14px;height:14px;border-radius:3px}
 .cs-box{padding:6px 0;border:0;border-radius:0;border-bottom:1px solid var(--line);background:transparent;margin-bottom:6px}
 .chart-feed-details{display:grid;grid-template-columns:minmax(90px,auto) minmax(0,1fr);gap:5px 10px;margin:0 0 8px;font-size:11px}
+#alfaChartNotice{position:absolute;z-index:20;left:50%;transform:translateX(-50%);bottom:42px;width:max-content;max-width:calc(100% - 32px);box-sizing:border-box;padding:7px 12px;border-radius:10px;background:rgba(15,23,42,.94);color:#fff;font:500 12px/1.5 system-ui;text-align:center;pointer-events:none}
+#alfaChartNotice button{pointer-events:auto;display:block;margin:4px auto 0;color:#a7f3d0;background:transparent;border:0;text-decoration:underline;cursor:pointer;font:600 13px/1.6 system-ui}
 .chart-feed-details dt{color:var(--muted)}
 .chart-feed-details dd{margin:0;overflow-wrap:anywhere}
 .cs-ftr .sel{height:27px;border-radius:4px}
@@ -1371,10 +1404,12 @@ body.pc-mob-active #tvScaleAlarm{width:18px;height:18px;border-width:1.5px;font-
 .symbol-result-name{min-width:0}
 .symbol-result-name small{min-width:0;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .symbol-result-market:empty{display:none}
+.symbol-result:disabled .symbol-result-name{flex-direction:column;align-items:flex-start;gap:2px}
 .symbol-venue-label{color:var(--muted);font-size:9px;white-space:nowrap}
 .symbol-flag,.symbol-exchange{flex:none;display:block}
 .symbol-flag{width:18px;height:14px;border-radius:2px;object-fit:cover}
-.symbol-exchange{width:16px;height:16px;color:#f0b90b}
+.symbol-exchange{width:16px;height:16px;color:#f0b90b;stroke:none!important}
+svg.symbol-exchange[data-venue-mark]{color:inherit;stroke-width:0!important}
 .symbol-search-note{padding:7px 8px;color:var(--muted);font-size:11px}
 .dock.collapsed{display:none}
 .dock>.dock-panel-header{justify-content:space-between;height:29px;padding:0 0 0 8px}
@@ -2952,7 +2987,7 @@ canvas{image-rendering:auto}
 #symPop [data-symtip]::before{display:none!important;content:none!important}
 #symPop [data-symtip]::after{content:attr(data-symtip);position:absolute;top:auto;right:auto;left:50%;bottom:calc(100% + 5px);transform:translate(-50%,2px);padding:2px 6px;border-radius:5px;background:var(--fg);color:var(--bg);font:650 9.5px/1.1 var(--font);letter-spacing:.01em;white-space:nowrap;pointer-events:none;opacity:0;box-shadow:0 4px 12px rgba(0,0,0,.32);transition:opacity .11s ease,transform .11s ease;z-index:999}
 #symPop [data-symtip]:is(:hover,:focus-visible)::after{opacity:1;transform:translate(-50%,0)}
-#symPop #symResults{max-height:none;overflow:visible;padding:0;border:0!important;background:transparent}
+#symPop #symResults{max-height:min(390px,calc(100dvh - 146px));overflow:auto;padding:0;border:0!important;background:transparent}
 #symPop .symbol-result{border-radius:7px;padding:5px 7px;border:0!important;box-shadow:none!important}
 #symPop .symbol-result-name small{color:var(--fg);opacity:.72}
 #mobileChartToolsBtn{display:inline-flex;align-items:center;justify-content:center}
@@ -2999,6 +3034,9 @@ html[data-pc-liquid] #card-watch .wl-table .wl-header-add{color:#089c5b!importan
 #card-watch .wl-table .pair-row.cur:not(.wl-drop-before,.wl-drop-after) td:first-child{box-shadow:inset 2px 0 0 var(--accent)}
 #card-watch .wl-current-mark{width:8px;height:8px;border:1px solid currentColor;border-radius:50%;flex:none;background:radial-gradient(circle,currentColor 1px,transparent 1.5px)}
 #card-watch .wl-pair-label{font:700 11.5px var(--font);gap:4px}
+#card-watch .wl-pair-code[data-watch-venue]{display:flex;align-items:center;gap:3px}
+#card-watch .wl-pair-code[data-watch-venue] svg{width:14px;height:14px;flex:none}
+#card-watch .wl-pair-code[data-watch-venue]:not(:has(svg))::after{content:attr(data-watch-venue);font-size:10px;font-weight:500;color:var(--muted)}
 #card-watch .wl-grip{width:13px;min-width:13px;padding:0;opacity:.48;color:inherit}
 #card-watch .wl-bar{width:3px;height:14px;border-radius:8px;flex:none;background:var(--muted)}
 #card-watch .wl-bar.up{background:var(--up)}#card-watch .wl-bar.down{background:var(--down)}
@@ -3155,10 +3193,33 @@ body:has(#wlDD[data-watch-card=columns]:not(.hidden)) #card-watch.watch-menu-ope
 #wlDD .wl-ref-add-head{gap:6px}
 #wlDD .wl-ref-add-head label,#wlDD .wl-ref-quick small{flex:none;color:var(--muted);font-size:10px}
 #wlDD .wl-ref-add-head select{flex:1;min-width:0;height:24px;font:600 11px var(--font)}
-#wlDD #wlRefAddForm{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:6px;margin:0;padding:0;background:transparent}
+#wlDD #wlRefAddForm{display:grid;grid-template-columns:minmax(0,1fr) max-content max-content;gap:6px;margin:0;padding:0;background:transparent}
 #wlDD #wlRefSearch{width:100%;min-width:0;height:28px;font-size:11px;padding-inline:8px}
 #wlDD .wl-ref-primary{flex:none;min-width:0;white-space:nowrap;background:var(--up);color:var(--bg);border:0;border-radius:7px;padding-inline:10px;font:650 11px var(--font)}
-#wlDD #wlRefAddForm .wl-ref-primary{width:auto;height:28px}
+#wlDD #wlRefAddForm .wl-ref-primary{width:auto;height:28px;padding-inline:7px}
+#wlDD .wl-ref-add{grid-template-columns:minmax(0,1fr)}
+#wlRefSug{min-width:0;max-height:min(320px,41dvh);overflow:auto;overscroll-behavior:contain}
+:is(#wlDD,#favPop) .venue-source{height:28px;display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:none;padding:0 7px;border:1px solid var(--line);border-radius:7px;background:color-mix(in srgb,var(--fg) 5%,transparent);font:600 11px var(--font);color:var(--fg);cursor:pointer}
+:is(#wlDD,#favPop) .venue-source::after{content:'';width:5px;height:5px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-1px) rotate(45deg);margin-inline:2px}
+:is(#wlDD,#favPop) .venue-source:is([aria-expanded=true],:hover,:not([value=""])),.venue-options button:is(:hover,[aria-pressed=true]){color:var(--pc-ui-accent-text,var(--accent));background:var(--sel)}
+:is(#wlDD,#favPop) .venue-source[aria-expanded=true]::after{transform:translateY(1px) rotate(-135deg)}
+.venue-options:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;max-height:min(264px,40dvh);overflow:auto;overscroll-behavior:contain;padding-block:4px}
+.venue-options button{display:flex;align-items:center;gap:6px;min-width:0;padding:6px;border:0;background:transparent;color:var(--fg);font:600 11px var(--font);border-radius:6px;cursor:pointer}
+:is(#wlDD,#favPop) .venue-options button:focus-visible,.venue-source:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.venue-options button[aria-pressed=true]{box-shadow:inset 0 0 0 1px currentColor}
+.venue-options button:first-child{justify-content:center}
+#wlDD .wl-ref-quick[hidden],.venue-options[hidden],.venue-source[hidden],.venue-options:not([hidden]) + [role=listbox]{display:none!important}
+.symbol-result[data-venue] .symbol-result-name{min-width:0;overflow:hidden}
+.symbol-result[data-venue] .symbol-result-name b{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.symbol-result[data-venue] .symbol-result-market{margin-inline-start:auto;flex:none;gap:5px}
+.symbol-result[data-venue] .symbol-venue-label{font-size:10px}
+#wlRefSug .symbol-result,#favSearchSug .symbol-result{width:100%;min-height:30px;font-size:11px;padding:6px 4px;gap:4px}
+:is(#wlRefSug,#symResults,#favSearchSug) .symbol-result[data-venue] .symbol-result-name{flex-direction:column;align-items:flex-start;gap:2px}
+:is(#wlRefSug,#symResults,#favSearchSug) .symbol-result[data-venue] .symbol-result-name>*{max-width:100%}
+.venue-more{justify-content:center;color:var(--pc-ui-accent-text,var(--accent))}
+@media(pointer:coarse){
+  #wlDD #wlRefAddForm :is(button,input),#wlDD .venue-options button,#wlRefSug .symbol-result{min-height:40px}
+}
 #wlDD .wl-ref-quick{flex-wrap:wrap}
 #wlDD .wl-ref-decision-values{display:grid;gap:4px;margin:0}
 #wlDD .wl-ref-decision-values div{display:flex;justify-content:space-between;gap:6px;padding:3px 5px;background:var(--bg);border-radius:5px}
@@ -3707,7 +3768,7 @@ header.top #tfs button[data-tf-trigger] .tf-chev{width:11px;height:11px;fill:non
   #pcMobSymbolSearchResults .mh-search-result{display:flex;align-items:center;gap:7px;border-bottom:1px solid color-mix(in srgb,var(--fg) 8%,transparent)}
   #pcMobSymbolSearchResults .symbol-result{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:1;min-width:0;padding:13px 8px;border:0;background:transparent;color:var(--fg);text-align:left;touch-action:manipulation}
   #pcMobSymbolSearchResults .symbol-result-name{display:flex;flex-direction:column;align-items:flex-start;min-width:0;gap:3px}
-  #pcMobSymbolSearchResults .symbol-result-name small{max-width:160px}
+  #pcMobSymbolSearchResults .symbol-result-name small{max-width:min(100%,160px)}
   #pcMobSymbolSearchResults .mh-search-add{flex:none;width:38px;height:38px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--pc-ui-up-text,var(--up));font:700 21px var(--font);touch-action:manipulation}
   #pcMobSymbolSearchResults .mh-search-add:disabled{opacity:.55;color:var(--muted)}
 
@@ -5194,7 +5255,7 @@ header.top #studioData{display:none!important}
 #scanProWrap .radar-bot-config {display:grid;grid-template-columns:minmax(145px,1.25fr) minmax(105px,1fr) minmax(77px,.7fr);align-items:end;gap:5px;max-width:530px}
 #scanProWrap #czfMtfRadarRow .radar-bot-config {display:grid;max-width:none}
 #scanProWrap #czfMtfRadarRow .radar-czf-pair-wrap {min-width:0;position:relative}
-#scanProWrap #czfMtfRadarRow .radar-czf-suggestions {position:absolute;top:100%;left:0;min-width:100%;z-index:6;background:var(--panel,#172133);padding:4px;border:1px solid #566781;border-radius:8px}
+#scanProWrap #czfMtfRadarRow .radar-czf-suggestions {max-height:220px;overflow:auto;overscroll-behavior:contain;position:absolute;top:100%;left:0;min-width:100%;z-index:6;background:var(--panel,#172133);padding:4px;border:1px solid #566781;border-radius:8px}
 #scanProWrap #czfMtfRadarRow .radar-czf-suggestions button {display:block;width:100%;text-align:left;white-space:nowrap}
 #scanProWrap #czfMtfRadarRow[data-readonly="true"] .radar-bot-config {display:grid}
 #scanProWrap .radar-bot-config label {display:grid;gap:3px;min-width:0;align-items:start;font-size:10px;color:#bfcce0}
@@ -6284,6 +6345,7 @@ html[data-pc-neutral="frost"] #chartSetModal #chartSetTabs button:is(.active,.on
     width:100.8px!important;height:30px!important;border-radius:7px;
     background:var(--btn-bg)!important;border:1px solid var(--btn-border)!important;
   }
+  header.top .symbox input#symq[data-kraken]{width:146px!important;font-size:12px!important}
   header.top .symbox input#symq:is(:hover,:focus){background:var(--btn-hover)!important}
   header.top .symbox input#symq:focus-visible{outline:1px solid var(--accent);outline-offset:-1px}
   header.top .top-l{height:36px!important}
@@ -7632,6 +7694,8 @@ html #scAiStatusBar #pcRadarAiSettings[aria-expanded=true]{border-color:var(--pc
  html #pcMobHome #pcMobHomeBody .mh-row[data-mhsym] .mh-ico{width:26px!important;height:26px!important;font-size:11px!important}
  html #pcMobHome #pcMobHomeBody .mh-row[data-mhsym] .mh-sym{font-size:calc(13px + var(--mobile-watch-font-offset,0px))!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
  html #pcMobHome #pcMobHomeBody .mh-row[data-mhsym] .mh-sub{display:none!important}
+ html #pcMobHome #pcMobHomeBody .mh-row[data-watch-venue] .mh-ico svg{width:100%;height:100%;display:block}
+ html #pcMobHome #pcMobHomeBody .mh-row[data-watch-venue] .mh-sub{display:block!important;font-size:10px!important;line-height:11px;margin-top:1px}
  html #pcMobHome #pcMobHomeBody .mh-row[data-mhsym] .mh-px{display:contents}
  html #pcMobHome #pcMobHomeBody .mh-row[data-mhsym] .mh-price{grid-column:5;grid-row:1;font-size:calc(12px + var(--mobile-watch-font-offset,0px))!important;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  html #pcMobHome #pcMobHomeBody .mh-row[data-mhsym] .mh-daytrend{grid-column:3;grid-row:1;display:block;width:100%;height:22px;min-width:0;pointer-events:none;color:var(--muted)}
@@ -9180,7 +9244,9 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
     <div class="row" style="flex-wrap:nowrap">
       <input id="favSearchIn" class="inp mono" aria-label="Parite ara ve listeye ekle" autocomplete="off" spellcheck="false" style="flex:1;min-width:0;font-size:11px;text-transform:uppercase" placeholder="Parite ara ve ekle (THYAO, NVDA, SOL...)">
       <button id="favAddBtn" class="btn line" style="height:26px;color:var(--up)">+ Ekle</button>
+      <button id="favSource" type="button" class="venue-source" value="" aria-controls="favSources" aria-expanded="false">Kaynak</button>
     </div>
+    <div id="favSources" class="venue-options" role="group" aria-label="Veri kaynağı" hidden></div>
     <div id="favSearchSug" class="symbol-suggestions hidden"></div>
   </div>
   <div class="row" style="justify-content:space-between;font-size:10px;color:var(--muted);margin-bottom:4px">
@@ -9326,14 +9392,18 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       <h3 id="csTabTitle" tabindex="-1"></h3>
       <div id="chartSetBody"></div>
       <div id="csVenuePane" class="hidden">
+        <div id="csMarketSupport"></div>
+        <details id="csIndicatorVenues">
+          <summary>Gösterge kaynakları</summary>
+          <p class="cs-detail">Bu seçim açık pozisyon ve spot hacim göstergelerini etkiler. Parite aramasını değiştirmez.</p>
+          <div id="csVenueList"></div>
+        </details>
         <h4 class="cs-sec">Grafikteki veri</h4>
         <dl id="chartFeedDetails" class="chart-feed-details"></dl>
-        <p class="cs-detail">Borsa seçimi açık pozisyon ve spot alış/satış verilerinin kaynaklarını belirler. Bağlantısı hazırlanan borsalar da seçilebilir.</p>
-        <div id="csVenueList"></div>
         <h4 class="cs-sec">Diğer piyasalar</h4>
                     <div class="cs-box cs-stack">
               <div style="font-size:10.5px;font-weight:600;color:var(--up);text-transform:uppercase">Cloudflare Worker</div>
-              <p class="note" style="margin:0">Kripto verisi Binance’ten, spot metal verisi Biquote’tan gelir. BIST, ABD, Avrupa, Japonya, Çin ve Forex için Cloudflare Worker kullanılır.</p>
+              <p class="note" style="margin:0">Kripto grafikleri seçilen borsadan, spot metal verisi Biquote’tan gelir. BIST, ABD, Avrupa, Japonya, Çin ve Forex için Cloudflare Worker kullanılır.</p>
               <div class="row" style="flex-wrap:nowrap">
                 <input id="cfUrlIn" aria-label="Cloudflare Worker adresi" class="inp mono" type="url" placeholder="https://pusula-veri.coinozof.workers.dev" style="flex:1;min-width:0;font-size:11px">
                 <button id="cfTestBtn" class="btn solid" style="flex-shrink:0">Test Et</button>
@@ -12230,12 +12300,15 @@ function* paintPineSteps(ctx,out,X){
 
 </script>
 <script src="./futures-data-engine.js?v=202612252105"></script>
+<script src="market-venues.js?v=20261231-venues"></script>
+<script src="alfa-pa-v2/chart.js?v=20261231-alfa-paper"></script>
 <script src="bot-journal-display.js?v=20261230-rbb-name"></script><script src="./account-workspace.js?v=20261230-rbb-name"></script>
 <script src="./avwap3x-panel.js?v=202612261608"></script>
 <script src="./bot-time-select.js?v=202612252324"></script>
 <script src="./czf-mtf-backtest.js?v=20261230-rbb-name"></script>
 <script src="./radar-trade-export.js?v=2"></script>
 <script src="./watchlist-import.js?v=20261225cap50"></script>
+<script src="./venue-search.js?v=20261231"></script>
 <script src="./watch-pair-news.js?v=2"></script>
 <script src="./binance-liquidations.js?v=5"></script>
 <script src="./binance-depth-heatmap.js?v=11"></script>
@@ -12810,14 +12883,34 @@ function currencyPair(id) {
 }
 
 const BYS = {}, BYID = {}, T = {};
+// Only the qualified key identifies a chart, drawing, cache entry or favorite.
+// The short pair name is a label and must never be used to route data or orders.
+function isVenueView(m){ return m?.src==='venue' || m?.src==='kraken'; }
+function venuePair(m){
+  if(!isVenueView(m))return m?.s||"";
+  return m.base && m.quote ? m.base + m.quote + (m.kind==='futures'?'.P':'') : m.s;
+}
+function venueLabel(m){
+  const name=window.PCVenues?.venues().find(v=>v.id===m.venue)?.name || (m.src==='kraken'?'Kraken':'');
+  return name ? name+' '+(m.kind==='futures'?'Vadeli':'Spot') : 'Kaynak kullanılamıyor';
+}
+function chartSymbolLabel(m){
+  return isVenueView(m) ? venuePair(m)+' · '+venueLabel(m) : m?.s||'';
+}
 function regSym(x){
+  if(Object.isFrozen(x))x={...x};
+  if(x.src==='kraken')x={...x,venue:'kraken',kind:'spot',base:x.base||x.s.replace(/USDT-KRAKEN$/,''),quote:'USDT'};
   if(historicalSymbols.has(x.s))x.historical=true;
   const previous = BYS[x.s];
   if (!previous && !SYMS.includes(x)) SYMS.push(x);
   else if (previous && previous !== x) SYMS[SYMS.indexOf(previous)] = x;
   BYS[x.s] = x;
   if (!isBinanceFuture(x)) BYID[x.id] = x;
-  if (!T[x.s]) T[x.s] = { price: x.p || 100, open: x.p || 100, prev: x.p || 100, live: false, q: 0, ts: 0 };
+  if (!T[x.s]) {
+    const initial = isVenueView(x) ? null : x.p || 100;
+    T[x.s] = {price:initial,open:initial,prev:initial,live:false,q:0,ts:0};
+    if(isVenueView(x))T[x.s].feed=x.src;
+  }
   return x;
 }
 SYMS.slice().forEach(regSym);
@@ -12829,6 +12922,14 @@ function symbolLookupKey(raw) {
 function resolveSym(raw){
   const exact=String(raw || '').trim();
   if (Object.hasOwn(BYS,exact)) return BYS[exact];
+  const kraken=window.PusulaAlfaPaperChart?.krakenMarket(exact.toUpperCase());
+  if(kraken)return regSym(kraken);
+  const key=exact.toUpperCase();
+  const direct=window.PCVenues?.resolve(key);
+  if(direct)return regSym(direct);
+  // Keep saved pairs isolated if the adapter is missing or the feed retires.
+  if(/^[A-Z0-9]{1,40}-[A-Z0-9]{1,20}-[A-Z]{2,14}-[SF](?:-[A-Z0-9_]{1,64})?$/.test(key))
+    return regSym({s:key,id:key,c:'kripto',src:'venue',n:'Kaynak kullanılamıyor',d:6});
   if (state.binanceSymbols?.includes(exact) && Array.from(exact).some(char=>char.codePointAt(0)>127)) return regSym({s:exact,n:exact,c:'kripto',src:'bn',id:exact,p:1,d:4});
   const exactContract=state.binanceContracts?.[exact];
   if(exactContract?.s===exact&&['bn','bna','bnf','bnd'].includes(exactContract.src)&&
@@ -13037,7 +13138,7 @@ function normalizedDrawingRows(rows) {
 
 function normalizedDrawingBook(book) {
   return Object.fromEntries(Object.entries(book || {}).filter(([symbol,rows])=>
-    /^[A-Z0-9.^=_-]{1,35}$/i.test(symbol) && Array.isArray(rows))
+    (/^[A-Z0-9.^=_-]{1,35}$/i.test(symbol) || window.PCVenues?.resolve(symbol)) && Array.isArray(rows))
     .map(([symbol,rows])=>[symbol,normalizedDrawingRows(rows)]));
 }
 
@@ -14759,7 +14860,7 @@ function* drawChart() {
     ctx.fillStyle = state.set.wmCol || fg; ctx.globalAlpha = 0.045;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.font = '700 42px "Inter",sans-serif';
-    ctx.fillText(curSym.s + ' · ' + curTf.k, pw / 2, mainH / 2 - 10);
+    ctx.fillText(chartSymbolLabel(curSym) + ' · ' + curTf.k, pw / 2, mainH / 2 - 10);
     ctx.font = '500 13px "Inter",sans-serif';
     ctx.fillText((curSym.n || '') + ' · PusulaChart', pw / 2, mainH / 2 + 24);
     ctx.restore();
@@ -15653,7 +15754,7 @@ function* drawChart() {
   if (showMain && state.set.last !== false && state.set.lblLast !== false) { drawTag(pf(last.c), y(last.c), lastCol, '#fff');
     if (state.set.countdown !== false) { const rem = Math.max(0, last.t + curTf.ms - Date.now()), sc2 = Math.floor(rem / 1000), hh2 = Math.floor(sc2 / 3600), mm2 = Math.floor(sc2 % 3600 / 60), ss2 = sc2 % 60, p2 = (v) => String(v).padStart(2, '0'), ct = hh2 ? hh2 + ':' + p2(mm2) + ':' + p2(ss2) : p2(mm2) + ':' + p2(ss2), cy = y(last.c) + 19;
       if (rem > 0 && rem <= 864e5 * 400) { ctx.fillStyle = lastCol; ctx.globalAlpha = .85; ctx.fillRect(axX + 1, cy - 8, axisW - 1, 16); ctx.globalAlpha = 1; ctx.fillStyle = '#fff'; ctx.font = '10px "JetBrains Mono",monospace'; ctx.fillText(ct,axX+4,cy,axisW-7); ctx.font = '11px "JetBrains Mono",ui-monospace,monospace'; } } }
-  if (showMain) { const cl = state.set.curLabel || 'always'; if (cl === 'always' || (cl === 'hover' && mouse)) { const idq = String(curSym.id || curSym.s || ''), qc = (idq.match(/(USDT|USDC|BUSD|TRY|EUR|USD|BTC|JPY|GBP)$/) || [])[1] || (/\.IS$/.test(idq) ? 'TRY' : 'USD'); ctx.fillStyle = state.set.txtCol || chartColor('--chart-muted') || muted; ctx.font = '9px "JetBrains Mono",monospace'; ctx.textAlign = 'left'; ctx.fillText(qc, axX + 8, 7); ctx.font = '11px "JetBrains Mono",ui-monospace,monospace'; } }
+  if (showMain) { const cl = state.set.curLabel || 'always'; if (cl === 'always' || (cl === 'hover' && mouse)) { const idq = String(curSym.id || curSym.s || ''), qc = curSym.quote || (idq.match(/(USDT|USDC|BUSD|TRY|EUR|USD|BTC|JPY|GBP)$/) || [])[1] || (/\.IS$/.test(idq) ? 'TRY' : 'USD'); ctx.fillStyle = state.set.txtCol || chartColor('--chart-muted') || muted; ctx.font = '9px "JetBrains Mono",monospace'; ctx.textAlign = 'left'; ctx.fillText(qc, axX + 8, 7); ctx.font = '11px "JetBrains Mono",ui-monospace,monospace'; } }
 
   extraTags.forEach(a => { const yy = y(a.p); if (yy > 6 && yy < mainH - 6) drawTag(a.t, yy, a.c, '#fff'); });
   if (state.set.lblAlarm !== false) alarmTags.forEach(a => { if (quickAlarmPreview === null || Math.abs(a.y-guideY)>12) drawTag(compactAxisNumber(a.p,alarmPricePrecision()),a.y,C('--panel2'),state.set.alarmCol || '#f59e0b'); });
@@ -15926,7 +16027,7 @@ function* drawChart() {
       const u3Stat = !tracking && typeof getUtc3ChangeInfo === 'function' ? getUtc3ChangeInfo(curSym.s, hb.c, bars) : null;
       const chg = u3Stat ? u3Stat.chg : (hb.c - pb.c), chp = u3Stat ? u3Stat.pct : (pb.c ? chg / pb.c * 100 : 0), cc = chg >= 0 ? 'var(--up)' : 'var(--down)';
       const mk = !replay.active && marketFeedOnline && isSessionOpen(curSym);
-      const nm = st.titleMode === 'sym' ? curSym.s : st.titleMode === 'desc' ? ((curSym.n || curSym.s) + ' · ' + (curSym.cat || '')) : (curSym.n || curSym.s);
+      const nm = st.titleMode === 'sym' ? chartSymbolLabel(curSym) : st.titleMode === 'desc' ? ((curSym.n || curSym.s) + ' · ' + (curSym.cat || '')) : (curSym.n || curSym.s);
       let sh = '';
       if (st.logo) sh += `<span class="st-logo">${esc((curSym.s || '?').slice(0, 1))}</span>`;
       if (st.title) {
@@ -15939,7 +16040,7 @@ function* drawChart() {
       if (st.chg) sh += `<span style="color:${cc}">${chg >= 0 ? '+' : ''}${fmt(chg, d)} (${chp >= 0 ? '+' : ''}${chp.toFixed(2)}%)</span>`;
       if (st.vol) sh += `<span>Hcm <b>${fmtVol(hb.v || 0)}</b></span>`;
       if (st.dayChg) { const u3d = typeof getUtc3ChangeInfo === 'function' ? getUtc3ChangeInfo(curSym.s, last.c, bars) : null; if (u3d) { const dp = u3d.pct; sh += `<span style="color:${dp >= 0 ? 'var(--up)' : 'var(--down)'}">TSİ 03:00 ${dp >= 0 ? '+' : ''}${dp.toFixed(2)}%</span>`; } }
-      if (st.buySell) sh += `<button type="button" class="st-bs sell" data-bs="sell" aria-label="Sanal satış emri">SAT ${fmt(last.c, d)}</button><button type="button" class="st-bs buy" data-bs="buy" aria-label="Sanal alış emri">AL ${fmt(last.c, d)}</button>`;
+      if (st.buySell && !isVenueView(curSym)) sh += `<button type="button" class="st-bs sell" data-bs="sell" aria-label="Sanal satış emri">SAT ${fmt(last.c, d)}</button><button type="button" class="st-bs buy" data-bs="buy" aria-label="Sanal alış emri">AL ${fmt(last.c, d)}</button>`;
       const lg2 = $('#legend'); lg2.classList.toggle('hide-pt', st.inds === false); lg2.classList.toggle('hide-pv', st.indVals === false || !tracking);
       const showLegend = state.set.showLegend !== false;
       lg2.classList.remove('hidden');
@@ -15957,7 +16058,7 @@ function* drawChart() {
   }
   lastPaintedChart = {market:curSym.src+'|'+curSym.id,timeframe:curTf.k,load:loadSeq};
   if (splitCursor) scheduleSplitCursor();
-  const count = `${curSym.s} · ${curTf.k} · ${n} bar`;
+  const count = `${chartSymbolLabel(curSym)} · ${curTf.k} · ${n} bar`;
   const _sb = $('#st-bars'); if (_sb && _sb.textContent!==count) _sb.textContent = count;
   cv.removeAttribute('aria-busy');
   return true;
@@ -17875,7 +17976,7 @@ function openContextMenu(cx, cy, drawId, clickPrice = null, shortcutAnchor = nul
     const pLbl = clickPrice != null ? fmt(clickPrice, curSym.d) : fmt(T[curSym.s].price, curSym.d);
     items = [
       { id:'paper', icon:'longpos', lbl:'Deneme emri-İşleme gir', run:()=>openPosToolPicker(cx, cy) },
-      { id:'alprice', icon:'tfm', lbl:`${curSym.s} · ${pLbl} seviyesinde alarm ekle`, run: () => openTvAlarmModal({ src:'price', val1: clickPrice != null ? +clickPrice.toFixed(curSym.d) : T[curSym.s].price }) },
+      { id:'alprice', icon:'tfm', lbl:`${chartSymbolLabel(curSym)} · ${pLbl} seviyesinde alarm ekle`, run: () => openTvAlarmModal({ src:'price', val1: clickPrice != null ? +clickPrice.toFixed(curSym.d) : T[curSym.s].price }) },
       'sep',
       { id:'reset', icon:'reset', lbl:'Görünümü sıfırla', run: () => { view.bw = 8; view.off = CHART_RIGHT_MARGIN_BARS; sched(); } },
       { id:'log', icon:'indicators', lbl:state.set.log?'Logaritmik ölçeği kapat':'Logaritmik ölçek', run: () => { state.set.log = !state.set.log; saveState(); sched(); } },
@@ -18069,6 +18170,9 @@ function syncOpenDrawSettings(o) {
 }
 function savePositionTicket(drawing) {
   if (!drawing.style.positionSizing) return true;
+  if (isVenueView(curSym)&&drawing.style.positionSizing.track){
+    alfaNotice(venueLabel(curSym)+' · Bu grafik yalnızca görüntüleme içindir.');return false;
+  }
   const existing = positionSnapshot(drawing.id);
   const settings = positionSizing(drawing.style);
   if (!settings.track) {
@@ -18681,7 +18785,7 @@ function closeAllPops() {
   closeDrawMenu();
   if (!symPop.classList.contains('hidden')) {
     topSymbolSearch.clear();
-    symq.value = curSym.s;
+    symq.value = chartSymbolLabel(curSym);
     symSearchButton?.setAttribute('aria-expanded','false');
     symq.setAttribute('aria-expanded','false');
   }
@@ -18841,7 +18945,7 @@ function splitLayoutId(id) {
   return SPLIT_LAYOUTS.has(id) ? id : ['9','12','16'].includes(id) ? '8' : '1';
 }
 function validSplitMarket(pane) {
-  return pane && typeof pane.symbol==='string' && (Object.hasOwn(BYS,pane.symbol) || /^[A-Z0-9.^=_-]{1,35}$/i.test(pane.symbol))
+  return pane && typeof pane.symbol==='string' && (Object.hasOwn(BYS,pane.symbol) || /^[A-Z0-9.^=_-]{1,35}$/i.test(pane.symbol) || window.PCVenues?.resolve(pane.symbol))
     && ALL_TFS.some(tf=>tf.k===pane.tf) && Boolean(resolveSym(pane.symbol));
 }
 function splitSlot(index) {
@@ -18969,7 +19073,7 @@ function renderSplitLayout() {
     pane.setAttribute('aria-label', `${slot.symbol} · ${slot.tf}${selected ? ', etkin grafik' : ''}`);
     canvas.hidden = button.hidden = selected;
     if (selected && cw.parentElement !== pane) pane.append(cw);
-    market.textContent = slot.symbol; timeframe.textContent = slot.tf;
+    market.textContent = chartSymbolLabel(resolveSym(slot.symbol)); timeframe.textContent = slot.tf;
     button.setAttribute('aria-label',`${slot.symbol} ${slot.tf} grafiğini etkinleştir`);
   });
   scheduleSplitPreview();
@@ -19755,7 +19859,7 @@ if ($('#btnOrder')) $('#btnOrder').onclick = () => openSideTab('order', true);
     if (Number.isFinite(tq?.p) && tq.p > 0) return tq.p;
     if (bars.length && Number.isFinite(bars[bars.length - 1]?.c) && bars[bars.length - 1].c > 0) return bars[bars.length - 1].c;
     const wl = typeof getWlVal === 'function' ? getWlVal(curSym.s, 'price') : NaN;
-    return Number.isFinite(wl) && wl > 0 ? wl : (curSym.p || 100);
+    return Number.isFinite(wl) && wl > 0 ? wl : isVenueView(curSym) ? null : (curSym.p || 100);
   };
 
   function syncWebCornerBtns() {
@@ -19778,6 +19882,7 @@ if ($('#btnOrder')) $('#btnOrder').onclick = () => openSideTab('order', true);
     }
   }
   function triggerWebTradeGuide(stage) {
+    if(isVenueView(curSym))return;
     const dec = curSym.d ?? 2, dir = oSt.side === 'buy' ? 1 : -1;
     const p = liveP();
     const eIn = $('#pcOrdEntry'), tIn = $('#pcOrdTp'), sIn = $('#pcOrdSl');
@@ -19817,6 +19922,7 @@ if ($('#btnOrder')) $('#btnOrder').onclick = () => openSideTab('order', true);
   function syncOrderPrices(force = false) {
     const p = liveP(), dec = curSym.d ?? 2, dir = oSt.side === 'buy' ? 1 : -1;
     const eIn = $('#pcOrdEntry'), tIn = $('#pcOrdTp'), sIn = $('#pcOrdSl');
+    if(!(p>0)){eIn.value=tIn.value=sIn.value='';delete eIn.dataset.sym;recalc();return;}
     if (force || !eIn.dataset.touched || eIn.dataset.sym !== curSym.s || oSt.otype === 'market') {
       eIn.value = p.toFixed(dec); eIn.dataset.sym = curSym.s;
       tIn.value = (p * (1 + dir * 0.10)).toFixed(dec);
@@ -19847,7 +19953,7 @@ if ($('#btnOrder')) $('#btnOrder').onclick = () => openSideTab('order', true);
     $('#pcOrdLevTxt').textContent = oSt.lev + 'x';
     if ($('#pcOrdAmtTxt')) $('#pcOrdAmtTxt').textContent = '$' + Math.round(oSt.amt).toLocaleString('tr-TR');
     $('#pcStatPos').textContent = '$' + Math.round(posSize).toLocaleString('tr-TR');
-    $('#pcStatQty').textContent = (qty < 1 ? qty.toFixed(4) : qty.toFixed(3)) + ' ' + curSym.s.replace(/USDT$/,'');
+    $('#pcStatQty').textContent = (qty < 1 ? qty.toFixed(4) : qty.toFixed(3)) + ' ' + (curSym.base||curSym.s.replace(/USDT$/,''));
     $('#pcStatLiq').textContent = liq && liq > 0 ? fmt(liq, dec) : 'Spot (Yok)';
     $('#pcStatProfit').textContent = '+$' + prof.toFixed(2);
     $('#pcStatLoss').textContent = '-$' + loss.toFixed(2);
@@ -19989,6 +20095,7 @@ if ($('#btnOrder')) $('#btnOrder').onclick = () => openSideTab('order', true);
     if (el.tagName === 'SELECT') el.onchange = onFld;
   });
   $('#pcOrdPlaceBtn').onclick = () => {
+    if(isVenueView(curSym))return;
     const dec = curSym.d ?? 2;
     const entry = oSt.otype === 'market' ? liveP() : (parseFloat($('#pcOrdEntry').value) || liveP());
     const tp = parseFloat($('#pcOrdTp').value) || entry * (oSt.side === 'buy' ? 1.10 : 0.90);
@@ -20460,7 +20567,11 @@ const binanceMark = '<svg class="symbol-exchange" viewBox="0 0 24 24" role="img"
 
 function symbolMarketBadge(market) {
   if (isBinanceMarket(market)) return '<span class="symbol-venue-label">'+binanceMarketLabel(market.src)+'</span>'+binanceMark;
-  if (market.src === 'bitstamp') return '<span class="symbol-venue-label">Bitstamp · Tarihsel</span>';
+  if (market.src === 'kraken' || market.src === 'venue') {
+    const source=PCVenueSearch.venue(market);
+    return '<span class="symbol-venue-label">'+esc(PCVenueSearch.name(source))+' · '+(PCVenueSearch.kind(market)==='futures'?'Vadeli':'Spot')+'</span>'+pcVenueIcon(source);
+  }
+  if (market.src === 'bitstamp') return '<span class="symbol-venue-label">Bitstamp · Tarihsel</span>'+(window.pcVenueIcon?.('bitstamp')||'');
   if (market.src === 'yf' && market.c === 'kripto') return '<span class="symbol-venue-label">Yahoo Finance</span>';
   const country = market.country || listingCountry(market.id) || ({bist:'TR',abd:'US',japonya:'JP',cin:'CN'})[market.c];
   const fx = market.fx || currencyPair(market.id);
@@ -20613,6 +20724,12 @@ function loadBinanceVenue(source) {
   binanceCatalogs.set(source,cached);
   return cached.promise;
 }
+// The read-only picker reuses this cache; it cannot choose an arbitrary host.
+window.loadBinanceVenue=async source=>{
+  if(!['bn','bnf','bnd'].includes(source))throw Error('Geçersiz Binance piyasası.');
+  const rows=await loadBinanceVenue(source);
+  return (rows||[]).map(row=>({...row,aliases:row.aliases?.slice()}));
+};
 function loadBinanceExchangeInfo() {
   return Promise.all(['bn','bnf','bnd'].map(loadBinanceVenue));
 }
@@ -20660,9 +20777,11 @@ function directSymbolResult(query,category) {
   if (market && matchesMarket(market,category)) return market;
   return category === 'tumu' ? resolveSym(query) : null;
 }
-function attachSymbolSearch(input,list,{onSelect,category=()=> 'tumu',exclude=()=>[],limit=12,active=()=>true,onAdd=null,isAdded=()=>false,addLabel=()=> 'Favorilere ekle',minQuery=0,allowDirect=true,canSelect=()=>true,preferHistorical=false}={}) {
+function attachSymbolSearch(input,list,{onSelect,category=()=> 'tumu',exclude=()=>[],limit=12,active=()=>true,onAdd=null,isAdded=()=>false,addLabel=()=> 'Favorilere ekle',minQuery=0,allowDirect=true,canSelect=()=>true,preferHistorical=false,multiVenue=false,disabledReason='Bu botun piyasa motoru henüz desteklemiyor',venueSource=()=>''}={}) {
   let query = '', results = [], selected = -1, binancePending = false, listedPending = false;
-  let submitRequested = false, timer = 0, revision = 0;
+  let submitRequested = false, timer = 0, revision = 0, venuePending=false, usingCatalog=false, expand=null;
+  const venues=window.PCVenueSearch;
+  let touchGesture=null,deferredPaint=null,suppressTouchClickUntil=0;
   input.setAttribute('role','combobox');
   input.setAttribute('aria-autocomplete','list');
   input.setAttribute('aria-controls',list.id);
@@ -20674,7 +20793,9 @@ function attachSymbolSearch(input,list,{onSelect,category=()=> 'tumu',exclude=()
     query = '';
     results = [];
     selected = -1;
-    binancePending = listedPending = submitRequested = false;
+    binancePending = listedPending = submitRequested = venuePending = usingCatalog = false;
+    expand=null;
+    touchGesture=deferredPaint=null;
     list.replaceChildren();
     list.classList.add('hidden');
     input.removeAttribute('aria-activedescendant');
@@ -20683,7 +20804,7 @@ function attachSymbolSearch(input,list,{onSelect,category=()=> 'tumu',exclude=()
   function choose(market) {
     if (!market || !canSelect(market)) return false;
     clear();
-    onSelect(rememberSelectedMarket(market));
+    onSelect(rememberSelectedMarket(Object.isFrozen(market)?{...market}:market));
     return true;
   }
   function submit() {
@@ -20692,11 +20813,24 @@ function attachSymbolSearch(input,list,{onSelect,category=()=> 'tumu',exclude=()
     if (selected>=0 && (value===query || !query)) return choose(results[selected]);
     if (!value || value.length<minQuery) return false;
     if (value !== query) render(input.value);
-    if (binancePending || (!results.length && listedPending)) {
+    if (venuePending || binancePending || (!results.length && listedPending)) {
       submitRequested = true;
       return true;
     }
+    // A bare BTC/USDT is ambiguous across exchanges (even within spot).
+    // Let the user choose a row, rather than guessing the first or fastest reply.
+    if (usingCatalog && (venueSource() || results.some(m=>venues.venue(m)))) {
+      const exact=results.filter(m=>venues.normalize(venues.label(m))===venues.normalize(value));
+      const candidates=exact.length?exact:results;
+      if (candidates.length===1) return choose(candidates[0]);
+      if (results.length && !list.querySelector('[data-choose-source]')) {
+        list.insertAdjacentHTML('afterbegin','<div class="symbol-search-note" role="status" data-choose-source>Borsa ve piyasa seçmek için bir satıra dokunun.</div>');
+        list.scrollTop=0;
+      }
+      return true;
+    }
     if (results.length) return choose(results[0]);
+    if (venueSource() || (usingCatalog && (category()==='kripto'||/^[A-Z0-9]+(USDT|USDC|USD)(\.P)?$/.test(value)))) return false;
     if (!allowDirect || parsed.binanceOnly && !parsed.futuresOnly) return false;
     return choose(directSymbolResult(value,category()));
   }
@@ -20706,12 +20840,21 @@ function attachSymbolSearch(input,list,{onSelect,category=()=> 'tumu',exclude=()
     query = options.query;
     if (query.length<minQuery || (!query && !showEmpty)) return;
     const run = revision, current = query, filter = category();
+    const venueId=venueSource(), onlyBinance=/^BINANCE:/i.test(raw.trim());
+    const multi=!!(multiVenue && venues && window.PCVenues && current && (current.length>=3 || venueId || input.id==='wlRefSearch' || input.id==='favSearchIn') && ['tumu','kripto'].includes(filter));
+    usingCatalog=multi;
+    const searchVenues=multi && venueId!=='binance' && !onlyBinance;
+    let extra=[],failed=[],scheduled=false,displayCount=multi?60:limit;
     const excluded = new Set(exclude());
     const ordinary = new Map(), binance = new Map();
     const local = SYMS.filter(market => matchesMarket(market,filter));
     function addMarkets(markets) {
       for (const market of markets) {
         if (!matchesMarket(market,filter)) continue;
+        // Already opened exchange pairs in SYMS must not leak into other
+        // filters, nor masquerade as a successful fresh catalogue lookup.
+        if (multiVenue && (market.src==='venue'||market.src==='kraken')) continue;
+        if (venueId && (venueId!=='binance'||!isBinanceMarket(market))) continue;
         const target = isBinanceMarket(market) ? binance : ordinary;
         if (target === ordinary && !Number.isFinite(symbolMatchScore(market,current))) continue;
         target.set(market.s,market);
@@ -20722,17 +20865,22 @@ function attachSymbolSearch(input,list,{onSelect,category=()=> 'tumu',exclude=()
       for (const [key,market] of binance) if (market.src===source) binance.delete(key);
       addMarkets(markets);
     }
-    addMarkets(local);
+    if (!venueId) addMarkets(local);
     if (current) for (const [source,venue] of binanceCatalogs) replaceVenue(source,venue.items);
     // A listed-market category never waits for unrelated crypto catalogues.
-    const searchBinance = current.length>0 && ['tumu','kripto','maden','forex','abd','asya','cin'].includes(filter);
-    const searchWorker = current.length>=2 && !!CFG.worker && !options.binanceOnly && (filter!=='kripto'||/-(USD|EUR|TRY|BTC|ETH)$/.test(current));
+    const searchBinance = (!venueId || venueId==='binance') && current.length>0 && ['tumu','kripto','maden','forex','abd','asya','cin'].includes(filter);
+    const searchWorker = !venueId && current.length>=2 && !!CFG.worker && !options.binanceOnly && (filter!=='kripto'||/-(USD|EUR|TRY|BTC|ETH)$/.test(current));
     const pendingVenues=new Set(searchBinance?['bn','bnf','bnd'].filter(source=>{
       const venue=binanceCatalogs.get(source);return !venue||venue.expires<=Date.now();
     }):[]);
     binancePending=pendingVenues.size>0;
     listedPending = searchWorker;
+    venuePending = searchVenues;
+    list.scrollTop=0;
     function paint() {
+      // Async catalog answers must not replace a row beneath a finger.
+      // Flush the newest paint when a tap or scroll gesture finishes.
+      if(touchGesture){deferredPaint=paint;return;}
       const marked = results[selected]?.s;
       const related = new Map();
       for (const market of ordinary.values()) {
@@ -20754,8 +20902,12 @@ function attachSymbolSearch(input,list,{onSelect,category=()=> 'tumu',exclude=()
         }
         if (Number.isFinite(score)) rankedBinance.push({market,score});
       }
+      if (searchVenues) {
+        const q=venues.normalize(current).replace(/\.P$/,'');
+        for (const market of extra) if (!excluded.has(market.s)) rankedBinance.push({market,score:venues.score(market,q)});
+      }
       const quoteOrder = {USDT:0,USDC:1,USD:2};
-      rankedBinance.sort((a,b)=>a.score-b.score || (quoteOrder[a.market.quote]??3)-(quoteOrder[b.market.quote]??3) ||
+      rankedBinance.sort(multi ? venues.compare : (a,b)=>a.score-b.score || (quoteOrder[a.market.quote]??3)-(quoteOrder[b.market.quote]??3) ||
         Number(isBinanceFuture(a.market))-Number(isBinanceFuture(b.market)));
       const others = options.binanceOnly ? [] : [...ordinary.values()]
         .filter(market=>!excluded.has(market.s)).sort((a,b)=>symbolMatchScore(a,current)-symbolMatchScore(b,current));
@@ -20767,37 +20919,66 @@ function attachSymbolSearch(input,list,{onSelect,category=()=> 'tumu',exclude=()
           Number(b.src==='bitstamp')-Number(a.src==='bitstamp')||symbolMatchScore(a,current)-symbolMatchScore(b,current));
         const live=rankedBinance.filter(item=>canSelect(item.market)).map(item=>item.market);
         const remaining=[...live,...others.filter(market=>!historical.includes(market)),...rankedBinance.filter(item=>!canSelect(item.market)).map(item=>item.market)];
-        results=[...historical,...remaining].slice(0,limit);
+        results=[...historical,...remaining];
+      }else if (multi) {
+        const live=rankedBinance.map(item=>item.market);
+        // Keep exact spot and perpetual pairs together ahead of archives,
+        // dated delivery contracts and incidental symbol-name matches.
+        const primary=rankedBinance.findIndex(item=>item.score>1||/_\d{6}$/.test(item.market.s));
+        const above=exactListed?0:Math.min(live.length,Math.max(5,primary<0?live.length:primary));
+        results=[...live.slice(0,above),...others.slice(0,reserve),...live.slice(above),...others.slice(reserve)];
       }else{
         results = rankedBinance.slice(0,limit-reserve).map(item=>item.market);
         results.push(...others.slice(0,limit-results.length));
       }
+      const remaining=results.length-displayCount;
+      results=results.slice(0,displayCount);
+      expand=remaining>0 ? ()=>{displayCount+=60;paint();} : null;
       selected = marked ? results.findIndex(market=>market.s===marked) : -1;
       input.removeAttribute('aria-activedescendant');
       const markup = results.map((market,index) => {
         const id = list.id+'-'+index;
         if (selected===index) input.setAttribute('aria-activedescendant',id);
         const supported=canSelect(market);
-        const result='<button type="button" '+(supported?'':'disabled aria-disabled="true" title="Bu botun piyasa motoru henüz desteklemiyor" ')+'class="pop-item symbol-result" id="'+id+'" role="option" tabindex="-1" data-symbol-option="'+index+'" aria-selected="'+String(selected===index)+'">'+
-          '<span class="symbol-result-name"><b class="mono">'+esc(market.s)+'</b><small>'+esc(market.n)+'</small></span>'+
-          '<span class="symbol-result-market">'+symbolMarketBadge(market)+(supported?'':' · Desteklenmiyor')+'</span></button>';
+        const source=venues?.venue(market);
+        const attrs=source?'data-venue="'+esc(source)+'" data-kind="'+esc(venues.kind(market))+'" ':'';
+        const labelText=source?venues.label(market):market.s;
+        const detail=!supported?'<small>Desteklenmiyor</small>':market.src==='venue'||market.src==='kraken'?'':'<small>'+esc(market.n)+'</small>';
+        const result='<button type="button" '+attrs+(supported?'':'disabled aria-disabled="true" title="'+esc(disabledReason)+'" ')+'class="pop-item symbol-result" id="'+id+'" role="option" tabindex="-1" data-symbol-option="'+index+'" aria-selected="'+String(selected===index)+'">'+
+          '<span class="symbol-result-name"><b class="mono">'+esc(labelText)+'</b>'+detail+'</span>'+
+          '<span class="symbol-result-market">'+symbolMarketBadge(market)+'</span></button>';
         if(!onAdd)return result;
-        const added=isAdded(market),label=added?market.s+' listede':market.s+' · '+addLabel();
+        const added=isAdded(market),text=source?venues.describe(market):market.s,label=added?text+' listede':text+' · '+addLabel();
         return '<div class="mh-search-result">'+result+'<button type="button" class="mh-search-add" data-symbol-add="'+index+'" aria-label="'+esc(label)+'" title="'+esc(label)+'" '+(added?'disabled':'')+'>'+(added?'✓':'+')+'</button></div>';
       }).join('');
-      const status = binancePending ? 'Binance aranıyor…' : listedPending ? 'Diğer kaynaklar aranıyor…' : onAdd&&filter!=='tumu'?'Bu piyasada eşleşme yok. Tümü filtresini deneyin.':'Eşleşen parite yok';
-      list.innerHTML = markup + (binancePending || listedPending || !markup ? '<div class="symbol-search-note" role="status">'+status+'</div>' : '');
+      const noBinance=searchBinance&&!binancePending&&['bn','bnf','bnd'].every(k=>!binanceCatalogs.get(k)?.items?.length);
+      const status=venuePending?'Borsalar aranıyor…':binancePending?'Binance aranıyor…':listedPending?'Diğer kaynaklar aranıyor…':
+        (failed.length||noBinance&&multi)?(venueId?'Seçilen borsanın verisi eksik.':'Bazı borsalara ulaşılamadı.') : !markup?(onAdd&&filter!=='tumu'?'Bu piyasada eşleşme yok. Tümü filtresini deneyin.':'Eşleşen parite yok'):'';
+      const more=expand?'<button type="button" class="pop-item venue-more" data-symbol-more>Daha fazla göster ('+remaining+')</button>':'';
+      list.innerHTML = markup + more + (status ? '<div class="symbol-search-note" role="status">'+status+'</div>' : '');
       list.classList.remove('hidden');
       input.setAttribute('aria-expanded','true');
-      if (submitRequested && !binancePending && (results.length || !listedPending)) {
+      if (submitRequested && !venuePending && !binancePending && (results.length || !listedPending)) {
         submitRequested = false;
         submit();
       }
     }
     const isCurrent = ()=>revision===run && active();
     paint();
-    if (searchBinance || searchWorker) timer = setTimeout(() => {
+    if (searchVenues || searchBinance || searchWorker) timer = setTimeout(() => {
       if (!isCurrent()) return;
+      if (searchVenues) venues.search(current,{
+        venue:venueId,lanes:lane=>lane.id!=='binance',
+        onProgress(markets,pending,errors){
+          if (!isCurrent()) return;
+          extra=markets;venuePending=pending>0;failed=errors;
+          if(!venuePending){scheduled=false;paint();}
+          else if(!scheduled) {
+            scheduled=true;
+            requestAnimationFrame(()=>{if(scheduled&&isCurrent())paint();scheduled=false;});
+          }
+        }
+      });
       // Render each confirmed venue as soon as it responds; a slower futures venue
       // must not hide the Spot result a user already wants to add.
       for(const source of pendingVenues)loadBinanceVenue(source).then(markets=>{
@@ -20812,24 +20993,65 @@ function attachSymbolSearch(input,list,{onSelect,category=()=> 'tumu',exclude=()
       });
     },220);
   }
-  list.addEventListener('pointerdown',event => { if (!onAdd && event.target.closest('[data-symbol-option]')) event.preventDefault(); });
+  const resultSelector='[data-symbol-option],[data-symbol-add],[data-symbol-more]';
+  list.addEventListener('pointerdown',event => {
+    if(event.pointerType!=='mouse')return;
+    suppressTouchClickUntil=0;
+    if(!onAdd&&event.target.closest(resultSelector))event.preventDefault();
+  });
   const activateResult=event=>{
+    if(event.target.closest('[data-symbol-more]')){event.stopPropagation();expand?.();input.focus({preventScroll:true});return;}
     const add=event.target.closest('[data-symbol-add]');
     if(add&&onAdd){
       event.stopPropagation();const market=results[Number(add.dataset.symbolAdd)];
-      if(market&&!add.disabled&&onAdd(market)){add.disabled=true;add.textContent='✓';add.setAttribute('aria-label',market.s+' listede');add.title=market.s+' listede';}
+      if(market&&!add.disabled&&onAdd(market)){add.disabled=true;add.textContent='✓';add.title=(venues?.describe(market)||market.s)+' listede';add.setAttribute('aria-label',add.title);}
       return;
     }
     const option = event.target.closest('[data-symbol-option]');
     if (option) choose(results[Number(option.dataset.symbolOption)]);
   };
-  list.addEventListener('click',activateResult);
-  if(onAdd)list.addEventListener('touchend',event=>{
-    if(event.touches.length||event.changedTouches.length!==1)return;
-    const target=event.target.closest('[data-symbol-option],[data-symbol-add]'),{clientX,clientY}=event.changedTouches[0];
-    if(!target||target.disabled||document.elementFromPoint(clientX,clientY)?.closest('[data-symbol-option],[data-symbol-add]')!==target)return;
-    event.preventDefault();event.stopPropagation();activateResult(event);
-  },{passive:false});
+  list.addEventListener('click',event=>{
+    // Defensive guard against an additional delayed compatibility click after
+    // touchend; actual mouse presses and keyboard-generated clicks remain valid.
+    if(event.detail>0&&performance.now()<suppressTouchClickUntil){event.preventDefault();event.stopPropagation();return;}
+    activateResult(event);
+  });
+  // Mobile WebKit may deliver touchend without a compatibility click,
+  // particularly while the search input is focused. Do not depend on that click.
+  // Preserve native vertical scrolling, reject movement/multitouch/cancellation,
+  // and suppress the compatibility click only for a valid single-finger tap.
+  const tapTolerance=10;
+  list.addEventListener('touchstart',event=>{
+    if(touchGesture){touchGesture.moved=true;return;}
+    const target=event.target.closest(resultSelector);
+    if(event.touches.length!==1||!target||target.disabled)return;
+    const {identifier,clientX,clientY}=event.touches[0];
+    touchGesture={target,identifier,clientX,clientY,scrollTop:list.scrollTop,moved:false};
+  },{passive:true});
+  list.addEventListener('touchmove',event=>{
+    const g=touchGesture;if(!g)return;
+    const t=Array.from(event.touches).find(t=>t.identifier===g.identifier);
+    if(event.touches.length!==1||!t||Math.hypot(t.clientX-g.clientX,t.clientY-g.clientY)>tapTolerance||Math.abs(list.scrollTop-g.scrollTop)>2)g.moved=true;
+  },{passive:true});
+  function finishTouch(event,cancelled=false){
+    const g=touchGesture;if(!g)return;
+    const t=Array.from(event.changedTouches).find(t=>t.identifier===g.identifier);
+    // A second finger's release must not complete the original gesture.
+    if(event.touches.length&&!cancelled){g.moved=true;return;}
+    const nextPaint=deferredPaint,run=revision;
+    touchGesture=deferredPaint=null;
+    suppressTouchClickUntil=performance.now()+450;
+    if(!cancelled&&!g.moved&&t&&event.changedTouches.length===1&&
+      Math.hypot(t.clientX-g.clientX,t.clientY-g.clientY)<=tapTolerance&&
+      Math.abs(list.scrollTop-g.scrollTop)<=2&&list.contains(g.target)&&!g.target.disabled&&
+      event.target.closest(resultSelector)===g.target&&
+      document.elementFromPoint(t.clientX,t.clientY)?.closest(resultSelector)===g.target){
+      event.preventDefault();event.stopPropagation();activateResult(event);
+    }
+    if(nextPaint&&run===revision)nextPaint();
+  }
+  list.addEventListener('touchend',event=>finishTouch(event),{passive:false});
+  list.addEventListener('touchcancel',event=>finishTouch(event,true),{passive:true});
   input.addEventListener('keydown',event => {
     if (event.isComposing || list.classList.contains('hidden')) return;
     if (event.key === 'Enter') {
@@ -20839,6 +21061,7 @@ function attachSymbolSearch(input,list,{onSelect,category=()=> 'tumu',exclude=()
       if (!results.length) return;
       event.preventDefault();
       const direction = event.key === 'ArrowDown' ? 1 : -1;
+      if(direction>0 && selected===results.length-1) expand?.();
       selected = selected < 0 ? (direction > 0 ? 0 : results.length-1) : (selected+direction+results.length)%results.length;
       const options = list.querySelectorAll('[data-symbol-option]');
       options.forEach((option,index)=>option.setAttribute('aria-selected',String(index===selected)));
@@ -20852,10 +21075,11 @@ function attachSymbolSearch(input,list,{onSelect,category=()=> 'tumu',exclude=()
   return {render,clear,submit};
 }
 
-window.__pcAttachBotSymbolSearch=(input,list,onSelect,active)=>attachSymbolSearch(input,list,{category:()=> 'tumu',limit:20,minQuery:3,allowDirect:false,preferHistorical:true,active,canSelect:m=>m.historical===true||m.src==='bnf'&&/^[A-Z0-9]{2,25}USDT\.P$/.test(m.s),onSelect});
+window.__pcAttachBotSymbolSearch=(input,list,onSelect,active)=>attachSymbolSearch(input,list,{category:()=> 'tumu',limit:20,minQuery:3,multiVenue:true,disabledReason:'Bu kartta yalnız Binance USD-M veya tarihsel test.',allowDirect:false,preferHistorical:true,active,canSelect:m=>m.historical===true||m.src==='bnf'&&/^[A-Z0-9]{2,25}USDT\.P$/.test(m.s),onSelect});
 
 const symq = $('#symq'), symPop = $('#symPop'), symSearchButton = $('#symSearchBtn');
 const topSymbolSearch = attachSymbolSearch(symq,$('#symResults'),{
+  multiVenue:true,
   category:()=>activeSymCat,limit:5,active:()=>!symPop.classList.contains('hidden'),onSelect:market=>{
     pickSym(market);
     symq.blur();
@@ -20898,7 +21122,7 @@ $('#symCats').addEventListener('click',event => {
   const button = event.target.closest('[data-sc]');
   if (!button) return;
   selectSymbolCategory(button.dataset.sc);
-  const editing = symq.value !== curSym.s;
+  const editing = symq.value !== chartSymbolLabel(curSym);
   symq.focus();
   if (!editing) symq.select();
   topSymbolSearch.render(editing ? symq.value : '',true);
@@ -20936,7 +21160,7 @@ function pickSym(x, paneView = null) {
   syncSplitMarkets();
   ++chartRangeRequest;
   const loading=loadBars(paneView);
-  symq.value = curSym.s;
+  symq.value = chartSymbolLabel(curSym);
   updateTopSessionDot();
   closeAllPops();
   selectedDrawId = null;
@@ -20955,17 +21179,61 @@ function updateTopSessionDot() {
   const open = isSessionOpen(curSym);
   const el = $('#symSessionDot');
   el.className = 'sym-sdot sdot ' + (open ? 'open' : 'closed');
-  el.title = curSym.s + (open ? ' — Seans Açık (Canlı)' : ' — Seans Kapalı');
+  el.title = chartSymbolLabel(curSym) + (open ? ' — Seans Açık (Canlı)' : ' — Seans Kapalı');
 }
 
 /* ======================== FAVORITE LISTS ======================== */
 const MAX_FAVORITE_PAIRS = 50;
+function bindVenueSource(button,input,picker,quick=null) {
+  const menu=document.getElementById(button.getAttribute('aria-controls'));
+  const sources=window.PCVenues?.venues().filter(v=>v.spot||v.futures);
+  if (!sources?.length || !window.PCVenueSearch) {
+    button.hidden=true;
+    return ()=>{};
+  }
+  const all=[{id:'',name:'Tümü'},...sources];
+  menu.innerHTML=all.map(v=>'<button type="button" data-pair-source="'+esc(v.id)+'">'+pcVenueIcon(v.id)+esc(v.name)+'</button>').join('');
+  function toggle(open) {
+    menu.hidden=!open;
+    button.setAttribute('aria-expanded',String(open));
+    if(open) menu.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+  }
+  function select(id) {
+    const source=all.find(v=>v.id===id)||all[0];
+    button.value=source.id;
+    button.title='Kaynak: '+source.name;
+    button.setAttribute('aria-label',button.title);
+    button.innerHTML=source.id?esc(source.name):'Kaynak';
+    if(quick) quick.hidden=!!source.id;
+    for(const item of menu.children) item.setAttribute('aria-pressed',String(item.dataset.pairSource===source.id));
+    toggle(false);
+  }
+  button.onclick=()=>{
+    if(menu.hidden){picker.clear();toggle(true);}
+    else{toggle(false);picker.render(input.value);input.focus();}
+  };
+  menu.onclick=event=>{
+    const item=event.target.closest('[data-pair-source]');
+    if (!item) return;
+    select(item.dataset.pairSource);
+    picker.render(input.value);
+    input.focus();
+  };
+  menu.onkeydown=event=>{
+    if(event.key==='Escape') { event.preventDefault();event.stopPropagation();toggle(false);picker.render(input.value);button.focus(); }
+  };
+  input.addEventListener('focus',()=>{if(!menu.hidden){toggle(false);picker.render(input.value);}});
+  select('');
+  return select;
+}
 const favoriteSearchInput = $('#favSearchIn');
 const favoriteSymbolSearch = attachSymbolSearch(favoriteSearchInput,$('#favSearchSug'),{
+  multiVenue:true,venueSource:()=>$('#favSource').value,
   exclude:()=>state.favLists.find(list=>list.id===openFavId)?.pairs || [],
   active:()=>!$('#favPop').classList.contains('hidden'),
   limit:12,onSelect:market=>addPairToFav(market)
 });
+const resetFavoriteSource=bindVenueSource($('#favSource'),favoriteSearchInput,favoriteSymbolSearch);
 favoriteSearchInput.addEventListener('input',()=>favoriteSymbolSearch.render(favoriteSearchInput.value));
 function renderFavBar() {
   const count = state.favLists.length;
@@ -20981,12 +21249,12 @@ function renderFavPop() {
   $('#favNameIn').value = fl.name;
   $('#favCntTxt').textContent = `${fl.pairs.length} / ${MAX_FAVORITE_PAIRS}`;
   $('#favPairsList').innerHTML = fl.pairs.length ? fl.pairs.map(sym => {
-    const sObj = resolveSym(sym), t = T[sObj.s];
-    const pTxt = t && t.live ? watchPriceLabel(fmtWatchPrice(t.price, sObj.d)) : '--';
-    const u3Fav = typeof getUtc3ChangeInfo === 'function' ? getUtc3ChangeInfo(sObj.s, t?.live ? t.price : NaN) : null;
-    const ch = u3Fav ? u3Fav.pct : (t && t.live && t.open ? (t.price / t.open - 1) * 100 : null);
+    const sObj = resolveSym(sym);
+    const px=getWlVal(sObj.s,'price');
+    const pTxt = px>0 ? watchPriceLabel(fmtWatchPrice(px,sObj.d)) : '--';
+    const ch=getWlVal(sObj.s,'pct');
     return `<div class="pop-item" data-fl-open="${esc(sObj.s)}" style="padding:5px 7px">
-      <span style="display:flex;align-items:center;gap:5px"><b class="mono">${esc(sObj.s)}</b>${sdotHtml(sObj)}</span>
+      <span style="display:flex;align-items:center;gap:5px"><b class="mono">${esc(window.PCVenueSearch?.label(sObj)||sObj.s)}</b>${window.pcVenueIcon?.(window.PCVenueSearch.venue(sObj))||''}${sdotHtml(sObj)}</span>
       <span class="row" style="gap:6px;flex-wrap:nowrap">
         <span class="mono" style="font-size:11px">${pTxt}</span>
         <span class="mono ${ch==null?'':ch>=0?'up':'down'}" style="width:48px;text-align:right;font-size:10.5px">${ch==null?'--':fmtPct(ch)}</span>
@@ -21009,6 +21277,7 @@ function rememberSelectedMarket(market) {
 function openFavoriteList(id) {
   closeAllPops();
   openFavId = id;
+  resetFavoriteSource('');
   favoriteSearchInput.value = '';
   favoriteSymbolSearch.clear();
   renderFavPop();
@@ -21419,29 +21688,59 @@ function activateCsTab(tab) {
       {id:'pc-settings-slide',duration:170,easing:'cubic-bezier(.2,.8,.2,1)'});
   }
 }
+// Pair/ohlc availability comes from the same adapters as search. The checks
+// are read-only capabilities, never a replacement for saved flow preferences.
+function chartVenueSupport() {
+  const registry = new Map((window.PCVenues?.venues?.() || []).map(v => [v.id, v]));
+  return FLOW_VENUES.flatMap(({id,name,dex}) => {
+    const source = registry.get(id), spot = source?.spot === true, futures = source?.futures === true;
+    return spot || futures ? [{id,name,dex,spot,futures}] : [];
+  });
+}
+function renderMarketSupport(venues) {
+  const root = $('#csMarketSupport');
+  $('#csIndicatorVenues').hidden = !venues.length;
+  if (!venues.length) {
+    root.innerHTML = '<p class="cs-detail" role="status">Borsa kaynakları yüklenemedi. Kayıtlı tercihleriniz korunuyor.</p>';
+    return;
+  }
+  const cell = (kind,ready) => {
+    const text = ready ? 'Destekleniyor' : 'Desteklenmiyor';
+    return `<td data-market-kind="${kind}"><span class="cs-market-support${ready?' ready':''}" role="img" aria-label="${text}" title="${text}">${ready?'<svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 10.5 8 14.5 16 5.5"/></svg>':'–'}</span></td>`;
+  };
+  const rows = venues.map(v => `<tr data-market-venue="${v.id}"><th scope="row"><span class="cs-market-name"><span aria-hidden="true">${window.pcVenueIcon?.(v.id)||''}</span>${esc(v.name)}${v.dex?'<small class="cs-market-tag">DEX</small>':''}</span></th>${cell('spot',v.spot)}${cell('futures',v.futures)}</tr>`).join('');
+  root.innerHTML = `<div class="cs-market-wrap"><table class="cs-market-table" aria-label="Desteklenen borsalar ve piyasa türleri" aria-describedby="csMarketHelp">
+    <thead><tr><th scope="col">Borsa <span class="cs-market-tag">(${venues.length})</span></th><th scope="col">Spot</th><th scope="col">Vadeli</th></tr></thead>
+    <tbody>${rows}</tbody></table></div>
+    <p id="csMarketHelp" class="cs-detail">Tikler parite arama ve grafik desteğini gösterir. Her parite her piyasada bulunmayabilir.</p>`;
+}
 function renderFlowVenues() {
-  const selected = state.flowVenues;
+  const venues = chartVenueSupport();
+  renderMarketSupport(venues);
+  if (!venues.length) { $('#csVenueList').replaceChildren(); return; }
+  const selected = venues.filter(v=>state.flowVenues.includes(v.id));
+  const takerSelected = venues.every(v=>!v.spot || !Object.hasOwn(SPOT_TAKER,v.id) || state.flowVenues.includes(v.id));
   function group(isDex, title) {
-    const rows = FLOW_VENUES.filter(v => Boolean(v.dex) === isDex).map(v => {
-      const checked = selected.includes(v.id);
-      const spotTaker = Object.hasOwn(SPOT_TAKER,v.id);
-      const oi = v.id==='binance' || OI_DERIVATIVE[v.id]?.history ? 'OI geçmişi' : OI_DERIVATIVE[v.id] ? 'Anlık OI' : '';
-      const spot = OI_SPOT_CANDLES[v.id] ? 'Spot hacmi' : '';
+    const rows = venues.filter(v => Boolean(v.dex) === isDex).map(v => {
+      const checked = state.flowVenues.includes(v.id);
+      const spotTaker = v.spot && Object.hasOwn(SPOT_TAKER,v.id);
+      const oi = !v.futures ? '' : v.id==='binance' || OI_DERIVATIVE[v.id]?.history ? 'OI geçmişi' : OI_DERIVATIVE[v.id] ? 'Anlık OI' : '';
+      const spot = v.spot && OI_SPOT_CANDLES[v.id] ? 'Spot hacmi' : '';
       const detail = [oi,spot,spotTaker ? 'Spot taker' : ''].filter(Boolean).join(' · ') || 'Bu gösterge için veri yok';
       return `<div class="cs-venue-row"><label class="cs-ck"><input type="checkbox" data-venue="${v.id}" ${checked ? 'checked' : ''} ${checked && selected.length === 1 ? 'disabled' : ''}><i></i><span>${v.name}</span></label><small class="${oi || spot || spotTaker ? 'ready' : ''}">${detail}</small></div>`;
     }).join('');
-    return `<div class="cs-venue-group"><h4 class="cs-sec">${title}</h4>${rows}</div>`;
+    return rows ? `<div class="cs-venue-group"><h4 class="cs-sec">${title}</h4>${rows}</div>` : '';
   }
-  $('#csVenueList').innerHTML = `<div class="cs-venue-actions"><button class="btn line" data-venue-action="all" ${selected.length === FLOW_VENUES.length ? 'disabled' : ''}>Tümü</button><button class="btn line" data-venue-action="spot" ${Object.keys(SPOT_TAKER).every(id => selected.includes(id)) ? 'disabled' : ''}>Spot taker borsalarını seç</button><button class="btn line" data-venue-action="clear" ${selected.length === 1 ? 'disabled' : ''}>Seçimi temizle</button><p class="cs-detail" role="status">${selected.length} / ${FLOW_VENUES.length} seçili · En az 1 borsa</p></div>${group(false, 'Merkezi borsalar')}${group(true, 'Merkeziyetsiz borsalar')}`;
+  $('#csVenueList').innerHTML = `<div class="cs-venue-actions"><button class="btn line" data-venue-action="all" ${selected.length === venues.length ? 'disabled' : ''}>Tümü</button><button class="btn line" data-venue-action="spot" ${takerSelected ? 'disabled' : ''}>Spot taker borsalarını seç</button><button class="btn line" data-venue-action="clear" ${selected.length <= 1 ? 'disabled' : ''}>Seçimi temizle</button><p class="cs-detail" role="status">${selected.length} / ${venues.length} seçili · En az 1 borsa</p></div>${group(false, 'Merkezi borsalar')}${group(true, 'Merkeziyetsiz borsalar')}`;
 }
 $('#csVenueList').addEventListener('change', e => {
   const id = e.target.dataset.venue;
-  if (!id) return;
+  if (!id || e.target.disabled || !chartVenueSupport().some(v=>v.id===id)) return;
   const scroller = $('#csScroller'), prevTop = scroller ? scroller.scrollTop : 0;
   state.flowVenues = normalizeFlowVenues(e.target.checked ? [...state.flowVenues, id] : state.flowVenues.filter(v => v !== id));
   renderFlowVenues();
   pineCache.clear(); syncSpotTaker(); sched();
-  const field = $(`[data-venue="${id}"]`);
+  const field = $(`#csVenueList input[data-venue="${id}"]`);
   if (field && !field.disabled) field.focus({ preventScroll: true });
   if (scroller) scroller.scrollTop = prevTop;
   if (csDialog) csDialog.scrollTop = 0;
@@ -21450,12 +21749,18 @@ $('#csVenueList').addEventListener('click', e => {
   const action = e.target.dataset.venueAction;
   if (!action) return;
   const scroller = $('#csScroller'), prevTop = scroller ? scroller.scrollTop : 0;
-  if (action === 'all') state.flowVenues = FLOW_VENUES.map(v => v.id);
-  else if (action === 'spot') state.flowVenues = normalizeFlowVenues([...state.flowVenues,...Object.keys(SPOT_TAKER)]);
-  else state.flowVenues = [state.flowVenues[0]];
+  const venues = chartVenueSupport(), visible = venues.map(v => v.id);
+  if (!visible.length) return;
+  // Do not add or remove hidden, previously configured indicator sources.
+  if (action === 'all') state.flowVenues = normalizeFlowVenues([...state.flowVenues,...visible]);
+  else if (action === 'spot') state.flowVenues = normalizeFlowVenues([...state.flowVenues,...venues.filter(v=>v.spot && Object.hasOwn(SPOT_TAKER,v.id)).map(v=>v.id)]);
+  else if (action === 'clear') {
+    const first = state.flowVenues.find(id=>visible.includes(id));
+    state.flowVenues = state.flowVenues.filter(id=>id===first || !visible.includes(id));
+  } else return;
   renderFlowVenues();
   pineCache.clear(); syncSpotTaker(); sched();
-  const btn = $(`[data-venue-action="${action === 'clear' ? 'all' : 'clear'}"]`);
+  const btn = $(`#csVenueList button[data-venue-action="${action === 'clear' ? 'all' : 'clear'}"]`);
   if (btn && !btn.disabled) btn.focus({ preventScroll: true });
   if (scroller) scroller.scrollTop = prevTop;
   if (csDialog) csDialog.scrollTop = 0;
@@ -22683,7 +22988,7 @@ $('#studioMetrics').onclick=()=>{
     ['Günlük değişim (TSİ 03:00)',(() => { const u3m = typeof getUtc3ChangeInfo === 'function' ? getUtc3ChangeInfo(curSym.s, quote?.live ? quote.price : last?.c, bars) : null; return u3m ? (u3m.pct>=0?'+':'')+u3m.pct.toFixed(2)+'%' : '—'; })()],
     ['Kaynak',chartFeedName()]
   ];
-  $('#referenceMetricsSymbol').textContent=curSym.s+' · '+curTf.lbl;
+  $('#referenceMetricsSymbol').textContent=chartSymbolLabel(curSym)+' · '+curTf.lbl;
   $('#referenceMetricsRows').innerHTML=rows.map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+esc(value)+'</dd></div>').join('');
   if (!referenceMetrics.open) referenceMetrics.showModal();
   window.PusulaAnalytics?.mount($('#referenceMetricsChart'),{kind:'market',rows:bars,timezone:state.set.tz});
@@ -25105,6 +25410,7 @@ const bIdx = (t) => { let lo = 0, hi = bars.length; while (lo < hi) { const m = 
 function cmeInfo() {
   const id = String(curSym.id || '').toUpperCase(), s = String(curSym.s || '').toUpperCase();
   if (/=F$/.test(id)) return { y:id, n:id, spot:null };
+  if (isVenueView(curSym))return ['BTC','ETH'].includes(curSym.base)&&['USD','USDT','USDC'].includes(curSym.quote)?{y:curSym.base+'=F',n:curSym.base,spot:null}:null;
   if (/^BTC/.test(id) || /^BTC/.test(s)) return { y:'BTC=F', n:'BTC', spot:'BTCUSDT' };
   if (/^ETH/.test(id) || /^ETH/.test(s)) return { y:'ETH=F', n:'ETH', spot:'ETHUSDT' };
   return null;
@@ -25124,8 +25430,9 @@ function cmeCompute(fb) {
   return gaps.reverse();
 }
 async function cmeLoad() {
-  const info = cmeInfo(), key = info ? info.y + '|' + (CFG.worker || '') : '';
+  const info = cmeInfo(), key = info ? info.y + '|' + (info.spot||'') + '|' + (CFG.worker || '') : '';
   const M = MODS.cme; if (!info) { M.key = ''; M.gaps = []; M.st = 'CME vadelisi bu sembol için yok (BTC / ETH / *=F).'; return; }
+  if (M.key!==key) M.gaps=[];
   if (M.key === key && Date.now() - M.ts < 120e3) return;
   if (M.busy) return; M.busy = true; M.key = key; M.st = 'yükleniyor…';
   try {
@@ -25138,7 +25445,7 @@ async function cmeLoad() {
   } finally { M.busy = false; sched(); }
 }
 function paintCme(ctx, X) {
-  const cfg = modCfg().cme, M = MODS.cme; cmeLoad(); if (!bars.length) return;
+  const cfg = modCfg().cme, M = MODS.cme; cmeLoad(); if (!bars.length || M.busy) return;
   let n = 0;
   for (const g of M.gaps) {
     if (g.fillT && !cfg.showFilled) continue; if (++n > cfg.maxGaps && !g.fillT) continue;
@@ -25214,7 +25521,7 @@ setInterval(hudTick, 1000);
 
 /* ========== 3) TPO / MARKET PROFILE ========== */
 const TPO_L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
-function tpoTz() { if (isBinanceMarket(curSym)) return 'UTC'; const id = String(curSym.id || ''); if (/\.IS$/i.test(id)) return 'Europe/Istanbul'; if (/\.L$/i.test(id)) return 'Europe/London'; if (/\.(DE|F)$/i.test(id)) return 'Europe/Berlin'; if (/\.T$/i.test(id)) return 'Asia/Tokyo'; if (/^\^(N225)/.test(id)) return 'Asia/Tokyo'; if (/^\^(FTSE)/.test(id)) return 'Europe/London'; if (/^\^(GDAXI|FCHI|STOXX)/.test(id)) return 'Europe/Berlin'; if (/=X$|=F$/.test(id)) return 'UTC'; return 'America/New_York'; }
+function tpoTz() { if (isBinanceMarket(curSym)||isVenueView(curSym)) return 'UTC'; const id = String(curSym.id || ''); if (/\.IS$/i.test(id)) return 'Europe/Istanbul'; if (/\.L$/i.test(id)) return 'Europe/London'; if (/\.(DE|F)$/i.test(id)) return 'Europe/Berlin'; if (/\.T$/i.test(id)) return 'Asia/Tokyo'; if (/^\^(N225)/.test(id)) return 'Asia/Tokyo'; if (/^\^(FTSE)/.test(id)) return 'Europe/London'; if (/^\^(GDAXI|FCHI|STOXX)/.test(id)) return 'Europe/Berlin'; if (/=X$|=F$/.test(id)) return 'UTC'; return 'America/New_York'; }
 const tpoStep = (x) => { if (!(x > 0)) return 1; const e = Math.pow(10, Math.floor(Math.log10(x))), f = x / e; return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * e; };
 function tpoBuild(b30, cfg) {
   const tz = tpoTz(), map = new Map();
@@ -25236,6 +25543,7 @@ function tpoBuild(b30, cfg) {
 }
 async function tpoLoad() {
   const cfg = modCfg().tpo, M = MODS.tpo, key = curSym.s + '|' + cfg.days + '|' + cfg.rows + '|' + cfg.va + '|' + (CFG.worker || '');
+  if (M.key!==key) M.days=[];
   if (M.key === key && Date.now() - M.ts < 45e3) return; if (M.busy) return; M.busy = true; M.key = key; M.st = 'yükleniyor…';
   try {
     const seq = loadSeq;
@@ -25835,6 +26143,10 @@ const oiVenueName = id => FLOW_VENUES.find(venue=>venue.id===id)?.name || id;
 const oiInputOn = value => value===true || value==='true';
 function oiMarketPair(symbol,inputs,spot) {
   const manual = !spot && oiInputOn(inputs?.['Override symbol']) ? String(inputs?.[''] || '') : '';
+  if (!manual && (symbol.src==='venue'||symbol.src==='kraken')) {
+    if(!symbol.base||!symbol.quote)return null;
+    return {base:symbol.base,quote:symbol.quote,lot:1,key:symbol.base+'/'+symbol.quote};
+  }
   const code = (manual ? manual.split(':').at(-1) : symbol.id).toUpperCase().replace(/(?:_PERP|\.P|_\d{6})$/,'');
   const split = /^([A-Z0-9]+?)[_/-]?(FDUSD|USDT|USDC|USDP|USD1|BUSD|TUSD|DAI|USD|TRY|EUR|GBP|BRL|BTC|ETH|BNB)$/.exec(code);
   if (!split || (!manual && !isBinanceMarket(symbol) && symbol.c!=='kripto')) return null;
@@ -27214,6 +27526,10 @@ function openInterestPineOptions(symbol,chartTf,inputs,sourceBars,background=fal
   const requests = new Map();
   function read(ticker,tf,primary) {
     if (!selected.includes('binance')) return [];
+    if ((symbol.src==='venue'||symbol.src==='kraken') && !(override && /^BINANCE:/i.test(manual))) {
+      status.note='Bu grafik için Binance açık pozisyon verisi kullanılmaz.';
+      return [];
+    }
     const exchange = primary && override ? 'BINANCE' : source || 'BINANCE';
     const contract = unsupportedManual && primary ? null : binanceOiContract(ticker,exchange);
     return readOiFeed(contract,tf,sourceBars,chartTf,status,primary,0,background);
@@ -27560,7 +27876,7 @@ function studyPineOptions(item, symbol, chartTf, input, sourceBars, viewport, st
     if (item.id==='p_czf_liq' && sym===liqWeekTicker) return liqWeekSignals(sym,tf,symbol,chartTf,sourceBars);
     if (item.id==='p_czf_liq' && (sym===LIQ_OI_FLOW || sym===LIQ_CVD_FLOW)) return liqDivergenceFeed(sym,tf,symbol,chartTf,sourceBars);
     const oi = /^BINANCE:([A-Z0-9]{1,24}(?:USDT|USDC))\.P_OI$/i.exec(sym);
-    if (oi) return czfInterestBars(oi[1].toUpperCase(), tf, sourceBars);
+    if (oi) return isVenueView(symbol) ? [] : czfInterestBars(oi[1].toUpperCase(), tf, sourceBars);
     if (/\.P_OI$/i.test(sym)) return [];
     const step = PusulaPine.tfSec(tf) * 1000;
     if (sym===ticker && step===chartTf.ms) return sourceBars;
@@ -28291,11 +28607,16 @@ function renderWlContext() {
   if (state.ind.rsi) act.push('RSI');
   $('#wlCtxTxt').textContent = `TF: ${curTf.k} · ${act.length ? act.join(', ') : 'Sinyal göstergesi yok'}`;
 }
+function watchLastPrice(m,t) {
+  const tick=t?.venueTick;
+  if(tick && tick.receivedAt>=t.ts && Date.now()-tick.receivedAt<120000)return tick.price;
+  return currentWatchTrade(m)?.price ?? (t?.live && (!isVenueView(m) || Date.now()-t.ts<120000) ? t.price : null);
+}
 function getWlVal(sym, col) {
   const s = resolveSym(sym), t = T[s.s], m = wlMetrics.get(s.s) || {};
   if (col === 'sym') return s.s;
   if (col === 'sig') { const g = wlSignals.get(s.s); return !g ? null : g.side==='AL'?2:g.side==='SAT'?-2:0; }
-  const price=currentWatchTrade(s)?.price ?? (t?.live?t.price:null);
+  const price=watchLastPrice(s,t);
   if (col === 'price') return price;
   if (col==='pct' || col==='change') {
     const u3w = typeof getUtc3ChangeInfo === 'function' ? getUtc3ChangeInfo(s.s, price ?? NaN) : null;
@@ -29188,7 +29509,8 @@ function watchAddMenu() {
   if (!group && !state.favLists.length) return watchRefHead('Parite Ekle')+watchRefButton('start-list','Önce bir liste oluştur','Yeni Liste');
   return `<div class="wl-ref-add">
     <div class="wl-ref-add-head"><label for="wlRefTarget">Liste</label><select id="wlRefTarget" class="sel">${group?`<option value="" selected>${esc(group.name)}</option>`:''}${state.favLists.map(list=>`<option value="${esc(list.id)}" ${!group&&list===active?'selected':''}>${esc(list.name)}</option>`).join('')}</select>${watchRefButton('close','Kapat','✕')}</div>
-    <form id="wlRefAddForm" class="wl-ref-form"><input id="wlRefSearch" class="inp" type="text" autocomplete="off" aria-label="Parite ara" placeholder="Parite ekle (örn. AVAX, THYAO)…"><button type="submit" class="btn solid wl-ref-primary">+ Ekle</button></form>
+    <form id="wlRefAddForm" class="wl-ref-form"><input id="wlRefSearch" class="inp" type="text" autocomplete="off" aria-label="Parite ara" placeholder="Parite ara…"><button type="submit" class="btn solid wl-ref-primary">+ Ekle</button><button type="button" id="wlRefSource" class="venue-source" value="" aria-controls="wlRefSources" aria-expanded="false">Kaynak</button></form>
+    <div id="wlRefSources" class="venue-options" role="group" aria-label="Veri kaynağı" hidden></div>
     <div id="wlRefSug" class="fav-suggest hidden"></div>
     <div class="wl-ref-quick"><small>Hızlı Ekle:</small>${[['AVAX','AVAXUSDT'],['BNB','BNBUSDT'],['XRP','XRPUSDT'],['SUI','SUIUSDT'],['THYAO','THYAO.IS']].map(([name,sym])=>watchRefButton('quick','Ekle '+name,name,'data-watch-symbol="'+sym+'"')).join('')}</div>
     <div class="wl-ref-newlist">
@@ -29333,7 +29655,7 @@ function appendWatchFavorite(market,listId){
     toast('Liste kaydedilemedi; mevcut kayıtlar korundu.');return false;
   }
   stopMarketView();renderFavBar();renderWatchlist();refreshWlMetrics();window.pcRefreshRadarStars?.();
-  toast(market.s+' · '+list.name+' listesine eklendi.');return true;
+  toast((window.PCVenueSearch?.describe(market)||market.s)+' · '+list.name+' listesine eklendi.');return true;
 }
 function watchFavoriteContainsCanonical(list,symbol){
   return !!list?.pairs.some(pair=>pair===symbol||resolveSym(pair)?.s===symbol);
@@ -29345,7 +29667,7 @@ function copyWatchFavorite(symbol,listId){
   const lists=state.favLists.map(entry=>entry===list?{...entry,pairs:[...entry.pairs,market.s]}:entry);
   if(!saveWatchMutation({favLists:lists},market))return false;
   renderFavBar();renderWatchlist();refreshWlMetrics();window.pcRefreshRadarStars?.();
-  toast(market.s+' · '+list.name+' listesine eklendi.');return true;
+  toast((window.PCVenueSearch?.describe(market)||market.s)+' · '+list.name+' listesine eklendi.');return true;
 }
 function reorderMobileWatchFavorite(listId,order,pair,anchor,after){
   if(!canEditWatchFavorites()||marketView||watchActiveList()?.id!==listId)return false;
@@ -29370,9 +29692,11 @@ function bindWatchAddSearch() {
   const input=$('#wlRefSearch'), target=$('#wlRefTarget');
   if (!input) return;
   watchSymbolPicker=attachSymbolSearch(input,$('#wlRefSug'),{
+    multiVenue:true,venueSource:()=>$('#wlRefSource').value,
     exclude:()=>target.value===''?marketView?.all||[]:state.favLists.find(list=>list.id===target.value)?.pairs||[],
     active:()=>wlDDKind==='add',limit:7,onSelect:watchAddPair
   });
+  bindVenueSource($('#wlRefSource'),input,watchSymbolPicker,wlDD.querySelector('.wl-ref-quick'));
   input.addEventListener('input',()=>watchSymbolPicker.render(input.value));
   target.addEventListener('change',()=>watchSymbolPicker.render(input.value,true));
   input.focus();
@@ -29784,17 +30108,22 @@ wlDD.addEventListener('click', (e) => {
   if (t.closest('[data-wl-newlist-create]')) {
     const nameIn = $('#wlNewListNameIn');
     const rawName = (nameIn?.value || '').trim().slice(0, 20) || ('Liste ' + (state.favLists.length + 1));
-    const pairRaw = ($('#wlRefSearch')?.value || '').trim().toUpperCase();
-    const newId = 'fl_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
-    const newList = { id: newId, name: rawName, pairs: pairRaw ? [pairRaw] : [] };
-    state.favLists.push(newList);
-    stopMarketView();state.watchActiveId = newId;
-    saveState();
-    renderFavBar();
-    renderWatchlist();
-    if (typeof window.pcRefreshRadarStars === 'function') window.pcRefreshRadarStars();
-    toast(pairRaw ? `"${rawName}" listesi oluşturuldu ve ${pairRaw} eklendi.` : `"${rawName}" listesi oluşturuldu.`);
-    wlCloseDD();
+    // A typed query is not a market ID. Keep it in the picker for an
+    // explicit selection instead of inserting unqualified text into the list.
+    const pairInput=$('#wlRefSearch');
+    const newList={id:newWatchListId(),name:rawName,pairs:[]};
+    if(!canEditWatchFavorites()||!saveWatchMutation({favLists:[...state.favLists,newList],watchActiveId:newList.id})){
+      toast('Liste kaydedilemedi; mevcut kayıtlar korundu.');return;
+    }
+    stopMarketView();
+    renderFavBar();renderWatchlist();window.pcRefreshRadarStars?.();
+    toast('"'+rawName+'" listesi oluşturuldu.');
+    if(pairInput.value.trim()){
+      $('#wlRefTarget').add(new Option(rawName,newList.id,true,true));
+      $('#wlNewListInline').hidden=true;
+      watchSymbolPicker.render(pairInput.value);
+      pairInput.focus();
+    }else wlCloseDD();
     return;
   }
   if (t.closest('[data-watch-action]')) { dispatchWatchRefAction(e); return; }
@@ -29889,17 +30218,19 @@ function renderWatchlist(periodic=false) {
       html += `<tr class="pair-row${isCur?' cur':''}"${isCur?' aria-current="true"':''} data-wsym="${esc(sObj.s)}" data-wlist="${esc(fl.id)}" data-wpair="${esc(sym)}">`;
       for (const c of cols) {
         if (c.id === 'sym') {
-          const disp=esc(sObj.src==='bna'?(sObj.display||sObj.s):sObj.s);
+          const venue=isVenueView(sObj);
+          const title=venue?' data-watch-venue="'+esc(venueLabel(sObj))+'" title="'+esc(chartSymbolLabel(sObj))+'"':'';
+          const disp=esc(sObj.src==='bna'?(sObj.display||sObj.s):venuePair(sObj))+(venue&&sObj.venue?window.pcVenueIcon?.(sObj.venue)||'':'');
           const change=getWlVal(sObj.s,'pct');
           const grip = canReorder && pairs.length>1 ? `<button type="button" class="wl-grip"
             title="Sürükleyin veya yukarı/aşağı ok tuşlarını kullanın"
             aria-label="${esc(sObj.s)} sırasını değiştir"><span aria-hidden="true">⠿</span></button>` : '';
-          html += `<td class="sym-td"><span class="wl-pair-label">${grip}<i class="wl-bar ${change==null?'':change>=0?'up':'down'}" aria-hidden="true"></i><span class="wl-pair-code" tabindex="0">${disp}</span>${isCur?'<span class="wl-current-mark" title="Grafikte açık" role="img" aria-label="Grafikte açık"></span>':''}</span></td>`;
+          html += `<td class="sym-td"><span class="wl-pair-label">${grip}<i class="wl-bar ${change==null?'':change>=0?'up':'down'}" aria-hidden="true"></i><span class="wl-pair-code" tabindex="0"${title}>${disp}</span>${isCur?'<span class="wl-current-mark" title="Grafikte açık" role="img" aria-label="Grafikte açık"></span>':''}</span></td>`;
         } else if (c.id === 'sig') {
           const pill = !g ? '<span style="color:var(--muted)">--</span>' : g.side==='AL' ? '<span class="sig-pill al">AL</span>' : g.side==='SAT' ? '<span class="sig-pill sat">SAT</span>' : `<span class="sig-pill mix">${g.b}A/${g.s}S</span>`;
           html += `<td style="text-align:center" title="${esc(g?g.tip:curTf.k)}">${pill}</td>`;
         } else if (c.id === 'price') {
-          const last=currentWatchTrade(sObj)?.price ?? (t?.live?t.price:null);
+          const last=watchLastPrice(sObj,t);
           const price=last!=null?fmtWatchPrice(last,sObj.d):'--', status=watchTradeLabel(sObj);
           html+=`<td class="tr wl-price" title="${esc(status?price+' · '+status:price)}"><span class="wl-stream-last">${watchPriceLabel(price)}</span></td>`;
         } else if (c.id === 'pct') {
@@ -29959,7 +30290,7 @@ function watchPairNewsMenu(){
   const context=watchPairContext,items=watchPairNewsResult;
   const rows=items.map(n=>`<a class="wl-pair-news-item" href="${esc(n.url)}" target="_blank" rel="noopener noreferrer"><span class="wl-pair-news-title" title="${esc(state.newsTr&&n.tr?n.tr:n.orig)}">${esc(state.newsTr&&n.tr?n.tr:n.orig)}</span><span class="wl-pair-news-meta">${esc(n.src||'Haber')} · ${esc(new Date(n.ts).toLocaleString('tr-TR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))}</span></a>`).join('');
   const status=items.length?'Mevcut akışta son '+items.length+' ilgili haber':'Mevcut haber akışında bu pariteye ait haber bulunamadı.';
-  return watchRefHead(esc(context.symbol)+' · Haberler')+'<div class="wl-pair-news-status" role="status">'+esc(status)+'</div>'+rows;
+  return watchRefHead(esc(chartSymbolLabel(resolveSym(context.symbol)))+' · Haberler')+'<div class="wl-pair-news-status" role="status">'+esc(status)+'</div>'+rows;
 }
 function openWatchPairNews(btn,row){
   const symbol=row.dataset.wsym,market=resolveSym(symbol),api=window.PusulaPairNews;
@@ -29978,7 +30309,7 @@ function watchPairMenu(){
   const options=(items,limit=false)=>items.map(list=>`<option value="${esc(list.id)}" ${list.id===listId?'selected':''}
     ${limit&&list.pairs.length>=MAX_FAVORITE_PAIRS?'disabled':''}>${esc(list.name)} (${list.pairs.length}/${MAX_FAVORITE_PAIRS})</option>`).join('');
   const extra=group&&marketView?.groupKey===group&&!marketView.basePairs.includes(symbol);
-  return watchRefHead(esc(symbol)+' · Favoriler')+
+  return watchRefHead(esc(chartSymbolLabel(resolveSym(symbol)))+' · Favoriler')+
     (members.length?`<label for="wlPairSource">Kayıtlı olduğu liste</label>
       <select class="sel" id="wlPairSource">${options(members)}</select>`:'')+
     (targets.length?`<label for="wlPairTarget">Hedef favori listesi</label>
@@ -30024,7 +30355,7 @@ function saveWatchMutation(patch,market){
   const before=Object.fromEntries(Object.keys(changes).map(key=>[key,state[key]]));
   Object.assign(state,changes);
   try{
-    rememberSelectedMarket(market);
+    if(market) rememberSelectedMarket(market);
     if(saveState())return true;
   }catch{}
   Object.assign(state,before);
@@ -30186,6 +30517,13 @@ function currentWatchTrade(m){
  return connection?.socket?.readyState===1&&watchTradeVisible()&&tick&&Date.now()-tick.at<=watchTradeMaxAge?tick:null;
 }
 function watchTradeLabel(m){
+ if(isVenueView(m)){
+   const t=T[m.s],tick=t?.venueTick;
+   if(watchLastPrice(m,t)==null)return venueLabel(m)+' · Fiyat bekleniyor';
+   const quote=tick&&tick.receivedAt>=t.ts;
+   return venueLabel(m)+' · '+(!quote?'Son mum':tick.type==='mid'?'Orta fiyat':'Son fiyat')+
+     (quote&&tick.ts?' · '+new Date(tick.ts).toLocaleString('tr-TR'):'');
+ }
  if(m.src==='yf'){const t=T[m.s];return t?.yahooQuoteAt?'Piyasa kaynağı · son kotasyon '+new Date(t.yahooQuoteAt).toLocaleString('tr-TR'):'';}
  return m.src==='bna'?'Binance Alpha · dönemsel fiyat':!Object.hasOwn(watchTradeSources,m.src)?'':
    currentWatchTrade(m)?'Binance · canlı işlem akışı':'Binance · son alınan fiyat (canlı akış bekleniyor)';
@@ -30249,7 +30587,48 @@ function connectWatchTrades(source,group){
    if(!watchTradeFrame)watchTradeFrame=requestAnimationFrame(paintWatchTrades);
  };
 }
+// Poll only visible favorites. Independent read-only ticks never write to the
+// chart or alarm/order baseline. Limit requests across venues and isolate errors.
+let venueWatchBusy=0,venueWatchPaint=0;
+function refreshVenueWatchQuotes(){
+  if(!window.PCVenues?.quote||venueWatchBusy>=4||!watchTradeVisible())return;
+  const now=Date.now(),day=getUtc3DayStartMs(),list=marketView||watchActiveList();
+  const pairs=list?.pairs||state.favLists.filter(l=>!(state.wlHiddenLists||[]).includes(l.id)).flatMap(l=>l.pairs);
+  const markets=[...new Set(pairs)].map(resolveSym).filter(isVenueView)
+    .filter(m=>m.venue&&!T[m.s].venuePending&&!(T[m.s].venueNext>now))
+    .sort((a,b)=>(T[a.s].venueNext||0)-(T[b.s].venueNext||0));
+  for(const m of markets.slice(0,4-venueWatchBusy)){
+    const t=T[m.s];
+    t.venuePending=true;venueWatchBusy++;
+    void (async()=>{
+      try{
+        const tick=await window.PCVenues.quote(m);
+        if(!watchTradeVisible())return;
+        if(tick.price>0&&(!tick.ts||!t.venueTick?.ts||tick.ts>=t.venueTick.ts))t.venueTick=tick;
+        t.venueNext=Date.now()+20000;
+        scheduleVenueWatchPaint();
+        const open=getUtc3Cache().get(m.s);
+        if((!open?.exact||open.dayStartMs!==day)&&!(t.venueRefNext>now)){
+          t.venueRefNext=now+120000;
+          const frame=ALL_TFS.find(tf=>tf.bi==='1h');
+          const rows=await fetchBarsFor(m,frame,25).catch(()=>[]);
+          const ref=getUtc3OpenFromBars(rows);
+          if(ref?.exact){setUtc3RefOpen(m.s,ref.open,ref.dayStartMs,true);scheduleVenueWatchPaint();}
+        }
+      }catch(_){t.venueNext=Date.now()+60000;}
+      finally{t.venuePending=false;venueWatchBusy--;}
+    })();
+  }
+}
+function scheduleVenueWatchPaint(){
+  if(venueWatchPaint)return;
+  venueWatchPaint=setTimeout(()=>{
+    venueWatchPaint=0;
+    if(watchTradeVisible())renderWatchlist(true);
+  },200);
+}
 function syncWatchTradeStreams(){
+ queueMicrotask(refreshVenueWatchQuotes);
  const groups=new Map();
  watchTradeElements.clear();watchAlarmTargets.clear();
  if(watchTradeVisible()){
@@ -30730,7 +31109,7 @@ async function scanWatchlistPass(resetSeed,current) {
   let flip = null;
   for (const sym of all.slice(0, 22)) {
     const sObj = resolveSym(sym);
-    let b = (sObj.s === curSym.s && bars.length >= 25) ? bars : (barsCache.get(sObj.s + '_' + curTf.k) || null);
+    let b = (sObj.s === curSym.s && bars.length >= 25) ? bars : isVenueView(sObj) ? null : (barsCache.get(sObj.s + '_' + curTf.k) || null);
     if (!b) {
       try { b = await fetchBarsFor(sObj,curTf,120); } catch (_) {}
       if (!current()) return;
@@ -30740,7 +31119,7 @@ async function scanWatchlistPass(resetSeed,current) {
     const res = await evalIndsOnBars(b,sObj,current);
     if (!current()) return;
     if (!res || !res.side) continue;
-    wlSignals.set(sObj.s, { ...res, tip: `${sObj.s} (${curTf.k})\n` + res.det.join('\n') });
+    wlSignals.set(sObj.s, { ...res, tip: `${chartSymbolLabel(sObj)} (${curTf.k})\n` + res.det.join('\n') });
     const pk = sObj.s + '_' + curTf.k, prev = prevWlSig.get(pk);
     if (!isSeed && prev && prev !== res.side && (res.side === 'AL' || res.side === 'SAT')) {
       flip = { sym: sObj.s, side: res.side, price: T[sObj.s].live ? T[sObj.s].price : b.at(-1).c };
@@ -33635,9 +34014,10 @@ function openTvAlarmModal(preset = {}) {
   sharedEditorRevision = existing?.sharedRev ?? null;
   const symKey = existing ? existing.sym : (preset.sym || curSym.s);
   const sObj = resolveSym(symKey);
-  const liveP = (T[sObj.s] && T[sObj.s].live) ? T[sObj.s].price : (bars.length ? bars[bars.length-1].c : sObj.p || 100);
+  const liveP = isVenueView(sObj) ? (getWlVal(sObj.s,'price') ?? (sObj.s===curSym.s ? bars.at(-1)?.c : null) ?? NaN)
+    : (T[sObj.s] && T[sObj.s].live) ? T[sObj.s].price : (bars.length ? bars[bars.length-1].c : sObj.p || 100);
 
-  $('#tvaModalTitle').textContent = existing ? '⏰ Alarmı Düzenle' : `⏰ Alarm Oluştur · ${symKey}`;
+  $('#tvaModalTitle').textContent = existing ? '⏰ Alarmı Düzenle' : `⏰ Alarm Oluştur · ${chartSymbolLabel(sObj)}`;
   $('#tvaSaveBtn').textContent = existing ? 'Kaydet' : 'Oluştur';
   alarmSaveFeedback();
   $('#tvaSymIn').value = symKey;
@@ -33778,7 +34158,8 @@ $('#tvaTplDelete').onclick = () => {
 };
 $('#tvaValRow').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tvapct]'); if (!b) return;
-  const sObj = resolveSym($('#tvaSymIn').value), p = T[sObj.s].price || 100;
+  const sObj = resolveSym($('#tvaSymIn').value), p = isVenueView(sObj)?getWlVal(sObj.s,'price'):T[sObj.s].price || 100;
+  if(!(p>0))return;
   $('#tvaVal1').value = (p * (1 + (+b.dataset.tvapct) / 100)).toFixed(sObj.d);
 });
 $('#tvaVarChips').addEventListener('click', (e) => {
@@ -37203,7 +37584,15 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
   };
 })();
 
-function fillRisk(force) { const p = T[curSym.s].price, d = curSym.d; if (force || !$('#r-ent').value) { $('#r-ent').value = p.toFixed(d); $('#r-stp').value = (p*0.985).toFixed(d); $('#r-tp').value = (p*1.03).toFixed(d); } calcRisk(); }
+function fillRisk(force) {
+  const p = T[curSym.s].price, d = curSym.d;
+  if (force || !$('#r-ent').value) {
+    $('#r-ent').value = p>0?p.toFixed(d):'';
+    $('#r-stp').value = p>0?(p*0.985).toFixed(d):'';
+    $('#r-tp').value = p>0?(p*1.03).toFixed(d):'';
+  }
+  calcRisk();
+}
 function calcRisk() {
   const bal = +$('#r-bal').value, rk = +$('#r-risk').value, e = +$('#r-ent').value, st = +$('#r-stp').value, tp = +$('#r-tp').value;
   const risk = bal * rk / 100, per = Math.abs(e - st), size = per ? risk / per : 0, rr = per ? Math.abs(tp - e) / per : 0;
@@ -37607,8 +37996,8 @@ function radarOutcome(values) {
 async function scanRadarMarket(market,frame,plans,active) {
   let series;
   try {series=await scannerCandles(market,frame);}
-  catch(error) {return {market,reason:error.code==='worker_interval'?'interval':'request'};}
-  const source=radarSourceNames[series.feed] || '';
+  catch(error) {return {market,reason:(error.code==='worker_interval'||error.code==='venue_interval')?'interval':'request'};}
+  const source=isVenueView(market)?venueLabel(market):radarSourceNames[series.feed] || '';
   const last=latestConfirmedBarIndex(series.bars,frame);
   if(last<1) return {market,source,reason:'candles'};
   const closed=series.bars.slice(0,last+1), candle=closed.at(-1), closeAt=pineBarCloseTime(candle,frame);
@@ -37700,7 +38089,7 @@ function renderRadarResult() {
       '<th scope="col">Sembol</th><th scope="col" class="tr">Kapanış</th><th scope="col" class="tr">Mum %</th>'+
       '<th scope="col" class="tr">'+esc(title)+'</th><th scope="col" class="tr">Hacim</th></tr>';
   scannerForm.body.innerHTML=items.map(({market,source,values,candle,change,closeAt,reason})=>{
-    const label='<td><button type="button" class="scan-symbol">'+esc(market.s)+'</button>'+
+    const label='<td><button type="button" class="scan-symbol">'+esc(venuePair(market))+'</button>'+
       (source?'<span class="scan-result-source">'+esc(source)+'</span>':'')+'</td>';
     const start='<tr data-scsym="'+esc(market.s)+'"'+(closeAt?' title="Mum kapanışı (UTC) '+esc(backtestISOTime(closeAt))+'"':'')+'>';
     if(showMissing) return start+label+'<td data-scan-missing-reason>'+esc(radarMissingReasons[reason])+'</td><td>'+esc(frame.lbl)+'</td></tr>';
@@ -37764,7 +38153,7 @@ function exportRadarCSV() {
   const headers=missing?[...fields,'Eksik veri nedeni']:[...fields,'Kapanış','Mum %','Hacim',
     ...result.plans.map((plan,index)=>(index+1)+'. '+plan.study.name)];
   const rows=result[scannerView].map(({market,source,values,candle,change,closeAt,reason})=>{
-    const base=[market.s,source,result.frame.lbl,backtestISOTime(closeAt)];
+    const base=[venuePair(market),source,result.frame.lbl,backtestISOTime(closeAt)];
     return missing?[...base,radarMissingReasons[reason]]:[...base,candle.c,change,
       candle.vKnown===false?null:candle.v,...values.map(({value})=>value)];
   });
@@ -41600,6 +41989,7 @@ scannerForm.export.addEventListener('click',exportRadarCSV);
   let premIndexCache = { at: 0, map: new Map() };
 
   function toBinanceFutSym(rawSym) {
+    if (/-KRAKEN$/i.test(rawSym) || window.PCVenues?.resolve(String(rawSym).toUpperCase()))return '';
     let s = String(rawSym || '').toUpperCase().replace(/\.P$/i, '').replace(/[^A-Z0-9]/g, '');
     if (!s.endsWith('USDT') && !s.endsWith('USDC') && !s.endsWith('BUSD')) return '';
     return s;
@@ -43825,19 +44215,27 @@ export default {
       const id=++seq,q=input.value.trim();
       if(!q){menu.hidden=true;return;}
       menu.replaceChildren();
-      menu.textContent='Vadeli pariteler yükleniyor…';menu.hidden=false;
+      const primary=document.createElement('div');
+      primary.textContent='Vadeli pariteler yükleniyor…';menu.append(primary);menu.hidden=false;
+      window.PusulaBotSettingsView?.relatedMarkets(menu,q,{
+        active:()=>id===seq&&row.isConnected&&!menu.hidden,
+        known:m=>m.src==='bnf'&&/^[A-Z0-9]{2,25}USDT\.P$/.test(m.s),
+        reason:'CZF bu ekranda yalnız Binance USD-M destekler.'
+      });
       const items=await loadBinanceVenue('bnf').catch(()=>null);
       if(id!==seq||!row.isConnected)return;
       const matches=api.pairMatches((items||[]).map(x=>x.s),q);
-      menu.replaceChildren();
-      if(!matches.length){menu.textContent=items?.length?'Eşleşme yok.':'Binance USDⓈ-M pariteleri alınamadı.';return;}
+      primary.replaceChildren();
+      if(!matches.length){primary.textContent=items?.length?'Binance USD-M eşleşmesi yok.':'Binance USDⓈ-M pariteleri alınamadı.';return;}
       for(const s of matches){
         const button=document.createElement('button');
         button.type='button';button.className='sc-ai-perf-btn';button.textContent=s.slice(0,-2);
         button.addEventListener('click',()=>{
           ++seq;row._czfSetPair(s);row._czfLastScope='pair';input.focus();
         });
-        menu.append(button);
+        const icon=window.PusulaBotSettingsView?.exchangeMark('binance');
+        if(icon){icon.style.float='right';button.append(icon);}
+        primary.append(button);
       }
     }
     function dismiss(){++seq;menu.hidden=true;}
@@ -45165,8 +45563,11 @@ export default {
     let list;if(policy.scope==='all_favs')list='all';else if(policy.scope==='radar')list=radar;else if(policy.scope.startsWith('fl:'))list=policy.scope.slice(3);else if(symbols.length===1)list='pair:'+symbols[0]+'.P';else throw Error('Liste veya parite seçiniz.');
     return {list,symbols};
   }
-  function nativeAvwapCardConfig(policy){
-    const p=PusulaNativeCard.card(policy),scope=nativeCardScope(p),native=avwap3xgConfig(avwap3xgForm()),strategy=PusulaAvwap3xSim.strategy({...readAvwap3xStrategyDefaults(),...(p.strategy==='all'?{}:{tpMode:p.strategy})});
+  function nativeAvwapCardConfig(policy,cloud=false){
+    const p=PusulaNativeCard.card(policy);
+    const scope=cloud?{list:p.scope,symbols:window.PusulaAlfaKrakenPairs.symbols(window.__pcIctHost(),p.scope,$('#scan-bar-list')?.value||'')}:nativeCardScope(p);
+    if(cloud&&(scope.symbols.length>6||scope.symbols.some(s=>!window.PusulaAlfaKrakenPairs.supports('avwap',s))))throw Error('AVWAP Bulut için 1–6 Kraken Spot USDT paritesi seçin.');
+    const native=avwap3xgConfig(avwap3xgForm()),strategy=PusulaAvwap3xSim.strategy({...readAvwap3xStrategyDefaults(),...(p.strategy==='all'?{}:{tpMode:p.strategy})});
     if(p.tp2Stop||p.tp3Stop||p.tp1Stop&&!['protected','tp1_1_pure'].includes(strategy.tpMode))throw Error('Bu AVWAP çıkış biçiminde gerçek kısmi TP yok.');
     return {...native,cardPolicy:p,cardSymbols:scope.symbols,balance:p.cash,balanceAt:Date.now(),leverage:p.leverage??native.leverage,margin:p.allocation==='fixed'?p.amount:p.allocation==='percent'?p.available*p.amount/100:native.margin,maxOpen:Math.min(native.maxOpen,p.maxOpen??native.maxOpen),listId:scope.list,frames:'card:'+p.frame,strategy};
   }
@@ -45285,7 +45686,7 @@ export default {
     return {raw,seeds,funding,events,start,end,unit,policy:p,strategy:cfg.strategy,defaults:{margin:kind==='avwap'?cfg.margin:100,leverage:kind==='avwap'?cfg.leverage:1,maxOpen:kind==='avwap'?cfg.maxOpen:cfg.positionLimit},...pulse};
   }
   window.__pcNativeBotCardBridge={storage:{getItem:k=>/^pc-unified-card-v3:(avwap|czf)$/.test(k)?appStorage.getItem(k):null,setItem:(k,v)=>{if(!/^pc-unified-card-v3:(avwap|czf)$/.test(k))throw Error('Geçersiz kart ayarı');appStorage.setItem(k,v);}},host:()=>window.__pcIctHost(),session:nativeCardSession,prepare:nativeCardHistorical,
-    async start(kind,p){if(kind==='czf')return nativeCzfStart(p);const cfg=nativeAvwapCardConfig(p);
+    async start(kind,p){if(kind==='czf')return nativeCzfStart(p);const cfg=nativeAvwapCardConfig(p,avwapCloudMode());
       if(avwapCloudState()){
         if(!avwapCloudMode()||avwapLegacyOpen())throw Error('Önce eski Binance AVWAP oturumunu durdurup açık sanal kayıtları yönetiniz. Kraken kaydı ayrıdır.');
         const x=accountWorkspace.avwapCloudRead();if(!x.loaded)throw Error('Önce bulut botu durumu okunmalı.');
@@ -45921,7 +46322,7 @@ function paperFeedMatches(trade,feed,endpoint=CFG.worker) {
 
 function paperChartQuote() {
   const bar=bars.at(-1), now=Date.now();
-  if(!paperFillsEnabled() || isLoading || !marketFeedOnline || pendingSpotBar || !activeMarketFeed ||
+  if(isVenueView(curSym)||activeMarketFeed==='kraken'||activeMarketFeed==='venue'||!paperFillsEnabled() || isLoading || !marketFeedOnline || pendingSpotBar || !activeMarketFeed ||
       !bar || !(bar.c>0) || now-marketReceivedAt>120_000 || pineBarCloseTime(bar,curTf)<now-120_000 ||
       !isSessionOpen(curSym)) return null;
   return bar;
@@ -46351,7 +46752,8 @@ function renderPaperTicket() {
   paperFormField('Value').textContent=journalMoney(price*qty,journalQuote(curSym));
   paperFormField('Execution').textContent=(market?'Son geçerli grafik fiyatından simüle edilir. Stop ve hedef sonraki tam mumlardan izlenir.'
     :'Emir, stop ve hedef sonraki tam mumlar kapanınca değerlendirilir.')+' Komisyon her dolumda uygulanır.';
-  const contextError=paperTicketMarket!==paperContextKey() ? 'Grafik değişti. Yeni bir emir kartı açın.'
+  const contextError=isVenueView(curSym) ? venueLabel(curSym)+' grafiği yalnızca görüntüleme içindir.'
+    : paperTicketMarket!==paperContextKey() ? 'Grafik değişti. Yeni bir emir kartı açın.'
     : replay.active ? 'Replay sırasında deneme işlemleri duraklatılır.'
     : !bar ? 'Emir vermek için açık seans ve güncel grafik verisi gerekli.' : '';
   paperFormField('Submit').disabled=Boolean(contextError);
@@ -46368,7 +46770,7 @@ function openPaperTicket(side='LONG',level=null) {
   paperFormField('Price').value=String(seeded?Number(level.toFixed(curSym.d)):bar?.c ?? '');
   paperFormField('Stop').value='';
   paperFormField('Target').value='';
-  paperFormField('Market').textContent=curSym.s+' · '+curTf.lbl+' · '+journalQuote(curSym);
+  paperFormField('Market').textContent=chartSymbolLabel(curSym)+' · '+curTf.lbl+' · '+journalQuote(curSym);
   renderPaperTicket();
   if(!paperTicket.open) paperTicket.showModal();
 }
@@ -46811,6 +47213,87 @@ const journalBotTag=value=>{
   const tag=String(value || 'ARSI').trim();
   return /^avwap[ -]+3xg?$/i.test(tag)?'AVWAP-3XG':PusulaBotJournalDisplay.isRbb(tag)?'RBB':tag;
 };
+// The chart is a projection only. Always read the current account's ledger,
+// never start/resume a bot or copy its cloud positions into the device journal.
+const alfaChart=window.PusulaAlfaPaperChart;
+function alfaCloudRows(){
+  const cloud=accountWorkspace.alfaCloudRead?.();
+  return cloud?.loaded ? [...(cloud.session?.history||[]),...(cloud.archives||[]).flatMap(x=>x.history||[])] : [];
+}
+window.__pcAlfaChartRows=(market,tf,native)=>{
+  if (replay.active || market.src!==activeMarketFeed || !['bnf','kraken'].includes(market.src))return [];
+  return market.src==='kraken' ? alfaChart.rows(market.s,tf.bi,alfaCloudRows())
+    : alfaChart.rows(market.s,tf.bi,visibleBotTestRows()||[],native);
+};
+let alfaChartNoticeTimer;
+function clearAlfaNotice(){
+  clearTimeout(alfaChartNoticeTimer);
+  $('#alfaChartNotice')?.remove();
+}
+function alfaNotice(text,action){
+  clearAlfaNotice();
+  const el=document.createElement('div');el.id='alfaChartNotice';el.setAttribute('role','status');
+  el.textContent=text;
+  if(action){
+    const jump=document.createElement('button');jump.type='button';jump.textContent='Kraken’de göster';
+    jump.onclick=action;el.append(jump);
+  }
+  for(const ev of ['pointerdown','touchstart','dblclick','click'])el.addEventListener(ev,e=>e.stopPropagation(),{passive:true});
+  $('#cw').append(el);
+  alfaChartNoticeTimer=setTimeout(clearAlfaNotice,action?12000:8000);
+}
+// Enabling an eye must never silently replace a Binance chart with Kraken.
+const alfaFrameLabel=tf=>tf.replace(/(\d+)([mhdw])$/,(_,n,k)=>n+' '+({m:'dk',h:'sa',d:'gün',w:'hafta'})[k]);
+window.__pcAlfaChartHint=()=>{
+  if(!['bn','bnf'].includes(curSym.src))return;
+  const key=curSym.id+'-KRAKEN';
+  const rows=alfaCloudRows().map(r=>alfaChart.normalize(r)).filter(r=>r?.chartKey===key);
+  const at=r=>Number(r.tf===curTf.bi)*2+Number(r.status==='open');
+  const row=rows.sort((a,b)=>at(b)-at(a)||b.entryAt-a.entryAt)[0];
+  if(row)alfaNotice('Alfa · '+row.sym+' · '+alfaFrameLabel(row.tf)+' · '+row.side+' · Bulut Botu',()=>{
+    const current=alfaCloudRows().find(r=>r.id===row.id);
+    if(current)void openAlfaPaperChart(current);
+    else alfaNotice('Alfa sanal işlemine ulaşılamadı.');
+  });
+};
+async function openAlfaPaperChart(record,native=false){
+  const row=alfaChart.normalize(record,native);
+  const frame=row&&ALL_TFS.find(tf=>tf.bi===row.tf);
+  const market=frame&&resolveSym(row.chartKey);
+  if(!market||market.src!==(row.cloudPaper?'kraken':'bnf')||market.s!==row.chartKey){
+    alfaNotice('Alfa · Sanal işlemin borsası, zamanı veya paritesi doğrulanamadı.');return;
+  }
+  if(['journal','scan'].includes(dockTab())&&!$('#dock').classList.contains('collapsed'))setDockPanel(dockTab(),false,true);
+  if(curTf.k!==frame.k){curTf=frame;state.tfKey=frame.k;renderTfs();}
+  const loading=pickSym(market),seq=loadSeq,token=chartRangeRequest;
+  const current=()=>seq===loadSeq&&token===chartRangeRequest&&curSym.s===row.chartKey&&curTf.k===frame.k;
+  const format=t=>new Date(t).toLocaleString('tr-TR',{timeZone:state.set.tz,day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+  const details='Alfa · '+(row.cloudPaper?'Kraken Spot':'Binance USDⓈ-M')+' · '+row.sym+' · '+alfaFrameLabel(row.tf)+' · '+row.side+
+    ' · Giriş '+format(row.entryAt)+' / '+fmt(row.entry,market.d)+(row.status==='open'?' · Açık':
+    Number.isFinite(row.exitAt)&&row.exit>0?' · Çıkış '+format(row.exitAt)+' / '+fmt(row.exit,market.d):'');
+  try{
+    await loading;
+    if(!current())return;
+    if(replay.active){alfaNotice('Alfa · Sanal kayıtları göstermek için tekrar oynatmayı kapatın.');return;}
+    if(bars.length&&row.entryAt<bars[0].t)await fetchChartHistoryTo(row.entryAt,seq,token);
+    await new Promise(requestAnimationFrame);
+    if(!current())return;
+    const start=alfaChart.candleIndex(bars,row.entryAt,frame.ms);
+    const end=alfaChart.candleIndex(bars,row.exitAt,frame.ms);
+    if(activeMarketFeed!==market.src||!bars.length){alfaNotice(details+' · Borsa mumu alınamadı.');return;}
+    window.__pcShowAlfaPaperLayer?.();
+    if(start<0&&end<0){alfaNotice(details+' · Kayıt, borsadan alınabilen mumların dışında.');return;}
+    const first=start<0?end:start,last=end<first?first:end;
+    const width=Math.max(80,L.pw||cv.clientWidth);
+    const spacing=Math.max(1,Math.min(12,Math.max(6,view.bw),width*.68/(last-first+1)));
+    const center=(last-first)*spacing>width*.8?first:(first+last)/2;
+    view.manual=null;view.bw=spacing;view.off=Math.min(Math.max(6,width*.15/spacing),center-(bars.length-1)-.5+width/(2*spacing));
+    clearChartRange();queueSplitRange();sched();
+    alfaNotice(details+(start<0?' · Giriş mumu alınamadı.':row.status==='closed'&&end<0?' · Çıkış mumu alınamadı.':''));
+  }catch(_){if(current())alfaNotice(details+' · İşlem mumları gösterilemedi.');}
+}
+window.__pcOpenAlfaPaperChart=openAlfaPaperChart;
+let alfaJournalTargets=[];
 function renderJournalRows(trades, filterOpts=null) {
   const dateFormatter=new Intl.DateTimeFormat('tr-TR',{timeZone:state.set.tz,day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'});
   function timestamp(value) { return Number.isFinite(value) ? esc(dateFormatter.format(value)) : '—'; }
@@ -46828,7 +47311,8 @@ function renderJournalRows(trades, filterOpts=null) {
   const hasAiSim=journalView==='backtest' || trades.some(isBotTestRow);
   const hasDeletable=trades.some(trade=>Number.isInteger(trade._jIdx));
   let seenOpen=false, markedClosedSep=false;
-  const rows=sorted.map(trade=>{
+  alfaJournalTargets=sorted;
+  const rows=sorted.map((trade,rowIndex)=>{
     const onChart=trade.source==='projection' && trade.sym===curSym.s && trade.tf===curTf.k && !replay.active && !isLoading && marketFeedOnline;
     const paper=trade.source==='paper';
     const isAiSim=isBotTestRow(trade);
@@ -46854,7 +47338,7 @@ function renderJournalRows(trades, filterOpts=null) {
       ? `<span class="sc-badge j-tf-badge" style="font-family:var(--mono);font-weight:700" title="İşlemin açıldığı zaman dilimi: ${esc(tfLabel)}">${esc(tfLabel)}</span>`
       : '—';
     return `<tr${rowCls}><td><span class="sc-badge ${isAiSim?'ai-al':'neu'}" title="İşlemi açan bot / tarama">${esc(scanShort)}${isAiSim && (trade.cloudPaper||journalBotTag(trade.botTag??trade.bot)==='AVWAP-3XG') ? ' · '+esc(botTestDeviceName(trade)) : ''}</span></td>
-      <td><button type="button" class="j-sym-link" data-jsym="${esc(trade.sym)}" data-jtf="${esc(trade.tf || '')}" title="Üstteki grafikte aç">${esc(trade.sym)}</button>${buyTag}${tp1Tag}</td>
+      <td><button type="button" class="j-sym-link" data-jsym="${esc(trade.sym)}" data-jtf="${esc(trade.tf || '')}"${alfaChart.forward(trade)?' data-alfa-row="'+rowIndex+'"':''} title="Üstteki grafikte aç">${esc(trade.sym)}</button>${buyTag}${tp1Tag}</td>
       <td>${tfCellHtml}</td>
       <td class="${trade.side==='LONG'?'up':'down'}">${esc(trade.side)}</td>
       <td title="${esc(statusTip)}">${esc(status)}</td>
@@ -47022,7 +47506,7 @@ function cloudJournalRows(deviceRows){
   // A previously mirrored Kraken row cannot duplicate the current server row.
   return live.concat(deviceRows.filter(r=>!r.cloudPaper||!seen.has(identity(r))));
 }
-window.addEventListener('pusula-alfa-paper-state',()=>{if(journalPanelOpen()&&journalView==='backtest'&&!accountWorkspace.alfaCloudRead()?.busy)renderJournal();});
+window.addEventListener('pusula-alfa-paper-state',()=>{if(curSym.src==='kraken')sched();if(journalPanelOpen()&&journalView==='backtest'&&!accountWorkspace.alfaCloudRead()?.busy)renderJournal();});
 window.addEventListener('pusula-spot-paper-state',()=>{if(journalPanelOpen()&&journalView==='backtest'&&!accountWorkspace.readSpotState()?.busy)renderJournal();});
 window.addEventListener('pusula-avwap-paper-state',()=>{if(journalPanelOpen()&&journalView==='backtest'&&!accountWorkspace.avwapCloudRead()?.busy)renderJournal();});
 function renderJournal() {
@@ -47309,6 +47793,9 @@ $('#j-list').onclick=event=>{
   if (symBtn) {
     event.preventDefault();
     event.stopPropagation();
+    if(symBtn.hasAttribute('data-alfa-row')){
+      void openAlfaPaperChart(alfaJournalTargets[Number(symBtn.dataset.alfaRow)]);return;
+    }
     const sym=symBtn.dataset.jsym;
     const m=typeof resolveSym==='function' ? resolveSym(sym) : null;
     if (m && typeof pickSym==='function') {
@@ -47723,7 +48210,7 @@ function getUtc3ChangeInfo(sym, livePrice, fallbackBars = null, nowMs = Date.now
     }
     if (!refOpen && Array.isArray(fallbackBars) && fallbackBars.length) {
       const fromBars = getUtc3OpenFromBars(fallbackBars, nowMs);
-      if (fromBars && fromBars.open > 0) {
+      if (fromBars && fromBars.open > 0 && (fromBars.exact || !['venue','kraken'].includes(t?.feed))) {
         refOpen = fromBars.open;
         if (sym && fromBars.exact) setUtc3RefOpen(sym, fromBars.open, dayStart, true);
       }
@@ -47815,7 +48302,8 @@ function readChartSession(key) {
   try {
     const saved=JSON.parse(sessionStorage.getItem(candleSessionKey)||'null');
     if (saved?.key!==key || Date.now()-saved.at>candleSessionTTL ||
-        !['bn','bnf','bnd','spot','worker'].includes(saved.feed) || !Array.isArray(saved.rows) || saved.rows.length>1000) return null;
+        !['bn','bnf','bnd','spot','worker','kraken','venue'].includes(saved.feed) || !Array.isArray(saved.rows) || saved.rows.length>1000) return null;
+    if ((['venue','kraken'].includes(saved.feed)||/^(venue|kraken)\|/.test(key)) && !key.startsWith(saved.feed+'|'))return null;
     if (saved.feed==='worker' && saved.provenance?.endpoint!==CFG.worker) return null;
     const rows=sanitizeBars(saved.rows.map(([t,o,h,l,c,v,closeTime,confirmed,takerNet,vKnown])=>({t,o,h,l,c,v,closeTime,confirmed,takerNet,vKnown})));
     return rows.length ? {bars:rows,feed:saved.feed,price:saved.price,prevClose:saved.prevClose,
@@ -48103,13 +48591,21 @@ async function alphaMarketBars(market,interval,limit,before,signal){
     closeTime:+row[6]+1,confirmed:+row[6]+1<=Date.now()})).filter(row=>!Number.isFinite(before)||row.t<before)),provenance:{symbol:market.id,interval,evidence:'declared'}};
 }
 async function loadMarketSeries(symbol,timeframe,limit,{before=null,feed='',background=false,signal,usdMBackup=false}={}) {
-  const feeds = feed ? [feed] : isBinanceMarket(symbol) || ['spot','bna','bitstamp'].includes(symbol.src) ? [symbol.src]
+  const feeds = feed ? [feed] : isBinanceMarket(symbol) || ['spot','bna','bitstamp','kraken','venue'].includes(symbol.src) ? [symbol.src]
     : [CFG.worker && 'worker',symbol.fx && 'spot'].filter(Boolean);
   let intervalError;
   for (const source of feeds) {
     try {
       let series;
-      if (isBinanceMarket(symbol)) {
+      if (symbol.src==='venue') {
+        if(source!=='venue')throw Error('Borsa kaynağı uyuşmuyor.');
+        const data=await window.PCVenues.series(symbol,timeframe,Math.min(limit,HISTORY_PAGE_SIZE),{before,signal});
+        const valid=sanitizeBars(data.bars).filter(bar=>before===null||bar.t<before);
+        series={...data,bars:valid};
+      } else if (symbol.src==='kraken') {
+        if(source!=='kraken')throw Error('Kraken yerine başka borsa kullanılamaz.');
+        series=await alfaChart.krakenBars(symbol,timeframe,before,signal,fetchJson);
+      } else if (isBinanceMarket(symbol)) {
         const start = source === 'bnd' && before !== null ? before-200*864e5 : null;
         const end = before===null ? null : before-1;
         series = {bars:usdMBackup && symbol.src==='bnf'
@@ -48127,7 +48623,7 @@ async function loadMarketSeries(symbol,timeframe,limit,{before=null,feed='',back
       if (series.bars.length || before !== null) return {...series,bars:series.bars.slice(-limit),feed:source,receivedAt:Date.now()};
     } catch (error) {
       if (feed || signal?.aborted) throw error;
-      if (error.code==='worker_interval') intervalError = error;
+      if (error.code==='worker_interval'||error.code==='venue_interval') intervalError = error;
     }
   }
   throw intervalError || new Error('Piyasa mumu alınamadı');
@@ -48158,7 +48654,8 @@ function updateMarketQuote(symbol,series,allowAlarm=false) {
   const u3Bar = getUtc3OpenFromBars(rows);
   if (u3Bar && u3Bar.open > 0 && u3Bar.exact) setUtc3RefOpen(symbol.s, u3Bar.open, u3Bar.dayStartMs, true);
   else ensureUtc3OpenForSymbol(symbol);
-  setPrice(symbol.s,price,u3Bar?.open > 0 ? u3Bar.open : previous,allowAlarm);
+  const direct=symbol.src==='venue'||symbol.src==='kraken';
+  setPrice(symbol.s,price,direct&&!u3Bar?.exact ? null : u3Bar?.open > 0 ? u3Bar.open : previous,allowAlarm);
 }
 
 function requestOlderHistory(force=false) {
@@ -48317,6 +48814,8 @@ function startPoll() {
   let running = false, lastSpotPoll = Date.now(), lastMetalQuotes = 0, lastFuturesQuotes = 0;
   async function refreshChart() {
     if (symbol.src==='bitstamp') return; // Archived source; never repeatedly pull the full history.
+    if (isVenueView(symbol) && Date.now()-lastSpotPoll<15000)return;
+    if (isVenueView(symbol))lastSpotPoll=Date.now();
     if (!currentPoll() || (activeMarketFeed==='bn' && conn.ws==='bağlı' && marketFeedOnline && !pendingSpotBar)) return;
     if (activeMarketFeed === 'spot' && Date.now()-lastSpotPoll < 15000) return;
     if (activeMarketFeed === 'spot' || symbol.src === 'spot') lastSpotPoll = Date.now();
@@ -48363,7 +48862,7 @@ function startPoll() {
     } catch (error) {
       if (!currentPoll()) return;
       marketFeedOnline = false;
-      marketIntervalMismatch = error.code==='worker_interval';
+      marketIntervalMismatch = (error.code==='worker_interval'||error.code==='venue_interval');
       updateLiveUI();
     }
   }
@@ -48479,7 +48978,7 @@ function startPoll() {
   async function run() {
     if (running || state.paused || seq !== loadSeq || document.hidden) return;
     running = true;
-    try { await Promise.all([refreshChart(),refreshWatchQuotes(),refreshMetalQuotes(),refreshFuturesQuotes(),refreshAlphaWatchQuotes()]); }
+    try { refreshVenueWatchQuotes(); await Promise.all([refreshChart(),refreshWatchQuotes(),refreshMetalQuotes(),refreshFuturesQuotes(),refreshAlphaWatchQuotes()]); }
     finally { running = false; }
   }
   pollTimer = setInterval(run,6000);
@@ -48512,8 +49011,8 @@ function clearMarketChart(keepImage=false) {
   $('#alDelTag').style.display = 'none';
   $('#legend').classList.add('hidden');
   const readout = $('#st-bars');
-  if (readout) readout.textContent = curSym.s+' · '+curTf.k+' · 0 bar';
-  document.title = curSym.s+' · PusulaChart';
+  if (readout) readout.textContent = chartSymbolLabel(curSym)+' · '+curTf.k+' · 0 bar';
+  document.title = chartSymbolLabel(curSym)+' · PusulaChart';
   if (!keepImage) {
     lastPaintedChart = null;
     if (cv.width && cv.height) {
@@ -48526,6 +49025,7 @@ function clearMarketChart(keepImage=false) {
 }
 
 async function loadBars(paneView = null) {
+  clearAlfaNotice();
   foregroundMarketLoad?.abort();
   const request = new AbortController();
   foregroundMarketLoad = request;
@@ -48555,7 +49055,7 @@ async function loadBars(paneView = null) {
   const snapshot = (cached?.feed!=='worker' || cached.provenance?.endpoint===CFG.worker ? cached : null) ||
     readChartSession(key) || splitCachedSeries(symbol,timeframe);
   const previousFrame = lastPaintedChart?.market===symbol.src+'|'+symbol.id ? lastPaintedChart : null;
-  for (const source of ['bn','bnf','bnd','spot','worker']) historyState.delete(key+'|'+source);
+  for (const source of ['bn','bnf','bnd','spot','worker','kraken','venue']) historyState.delete(key+'|'+source);
   pineRealtimeClose = pineFirstUpdate = undefined;
   view.off = CHART_RIGHT_MARGIN_BARS;
   if (paneView) Object.assign(view,paneView);
@@ -48580,7 +49080,7 @@ async function loadBars(paneView = null) {
     fresh=true;
   } catch (error) {
     series=snapshot;
-    if (seq===loadSeq) marketIntervalMismatch = error.code==='worker_interval';
+    if (seq===loadSeq) marketIntervalMismatch = (error.code==='worker_interval'||error.code==='venue_interval');
   }
   if (seq!==loadSeq) return;
   if (fresh && snapshot?.feed===series.feed && snapshot.bars[0].t<series.bars[0].t && snapshot.bars.at(-1).t>=series.bars[0].t) {
@@ -48642,11 +49142,12 @@ async function loadBars(paneView = null) {
 function updateQuote() {
   const tick = T[curSym.s];
   if (!tick || !bars.length) return;
-  const title = curSym.s+' '+fmt(tick.live && !replay.active ? tick.price : bars.at(-1).c,curSym.d)+' · PusulaChart';
+  const title = chartSymbolLabel(curSym)+' '+fmt(tick.live && !replay.active ? tick.price : bars.at(-1).c,curSym.d)+' · PusulaChart';
   if (document.title !== title) document.title = title;
 }
 function chartFeedName() {
   if (!activeMarketFeed) return '—';
+  if(isVenueView(curSym))return venueLabel(curSym)+' · Yalnızca görünüm';
   if(curSym.src==='bna')return 'Binance Alpha';
   if(curSym.src==='bitstamp')return 'Bitstamp · Tarihsel OHLC';
   if (isBinanceMarket(curSym)) return 'Binance '+binanceMarketLabel(curSym.src);
@@ -48684,7 +49185,7 @@ function renderChartFeedDetails() {
     : provenance?.evidence==='unverified' ? ' · Aralık doğrulanamadı' : '';
   const exhausted = historyState.get(chartMarketKey(curSym,curTf)+'|'+activeMarketFeed)?.exhausted;
   const facts = [
-    ['Sembol',curSym.s+' · '+(provenance?.symbol || curSym.id)],
+    ['Sembol',venuePair(curSym)+' · '+(provenance?.symbol || curSym.id)],
     ['Kaynak',chartFeedName()],['Durum',status],['Grafik aralığı',curTf.lbl],
     ['Kaynak aralığı',interval ? interval+rangeMode : '—'],
     ['Yüklenen geçmiş',first && last ? `${time(first.t)} – ${time(last.t)} · ${bars.length} mum` : '—'],
@@ -48699,6 +49200,18 @@ function renderChartFeedDetails() {
   if (target.innerHTML!==html) target.innerHTML = html;
 }
 function updateLiveUI() {
+  const readOnlyView=isVenueView(curSym);
+  $('#symq')?.toggleAttribute('data-kraken',readOnlyView);
+  $('#symq').title=readOnlyView?chartSymbolLabel(curSym):'Parite ara';
+  for(const id of ['pcOrdPlaceBtn','mtdPlaceBtn']){
+    const button=document.getElementById(id);
+    if(!button)continue;
+    if(readOnlyView&&(!button.disabled||button.dataset.krakenReadonly)){
+      button.disabled=true;button.dataset.krakenReadonly='1';button.title=venueLabel(curSym)+' · Yalnızca görüntüleme';
+    }else if(!readOnlyView&&button.dataset.krakenReadonly){
+      button.disabled=false;delete button.dataset.krakenReadonly;button.removeAttribute('title');
+    }
+  }
   const dot = $('#liveDot'), btn = $('#liveStatusBtn');
   const live = !state.paused && !isLoading && !replay.active && marketFeedOnline && isSessionOpen(curSym);
   dot.classList.toggle('ok',live);
@@ -48853,6 +49366,7 @@ const SPOT_TAKER_RECENT = {
 const POLONIEX_TFS = {'1d':'MINUTE_1','5d':'MINUTE_5','15d':'MINUTE_15','30d':'MINUTE_30','1s':'HOUR_1','4s':'HOUR_4','1G':'DAY_1'};
 
 function spotTakerPair() {
+  if(isVenueView(curSym) && curSym.kind==='spot' && /^[A-Z0-9]+$/.test(curSym.base) && /^[A-Z0-9]+$/.test(curSym.quote))return {base:curSym.base,quote:curSym.quote};
   if (curSym.src !== 'bn') return null;
   const m = /^([A-Z0-9]+?)(FDUSD|USDT|USDC|BUSD|TUSD|USDP|DAI|EUR|TRY|BRL|GBP|USD|BTC|ETH|BNB)$/.exec(curSym.id);
   return m ? {base:m[1],quote:m[2]} : null;
@@ -49132,7 +49646,7 @@ function spotTakerClosedDelta(feed,bar,tf) {
 }
 function spotTakerValue(feed,bar) {
   if (!bar || isLoading || !spotTakerPair()) return null;
-  if (feed.id === 'binance') return Number.isFinite(bar.takerNet) ? {delta:bar.takerNet,partial:false} : null;
+  if (feed.id === 'binance') return curSym.src==='bn' && Number.isFinite(bar.takerNet) ? {delta:bar.takerNet,partial:false} : null;
   const exact = feed.candleHistory.get(curTf.k)?.get(bar.t);
   if (exact != null) return {delta:exact,partial:false};
   const delta = spotTakerTotals(feed,curTf).get(bar.t);
@@ -50994,12 +51508,16 @@ function comparisonSeries(i0,i1) {
     return {symbol,color,values,change:last === undefined ? null : (last-1)*100,status:pending?'Yükleniyor':error?'Veri yok':'Ortak mum yok'};
   });
 }
+function comparisonLabel(symbol) {
+  const m=BYS[symbol];
+  return (m?.src==='venue'||m?.src==='kraken') && window.PCVenueSearch ? PCVenueSearch.describe(m) : symbol;
+}
 function renderComparisonLegend(series) {
-  const html = series.map(({symbol,color,change,status})=>'<button type="button" data-chart-comparison="'+esc(symbol)+'" title="Karşılaştırmayı düzenle"><i style="background:'+color+'"></i>'+esc(symbol)+' <span>'+(change === null ? esc(status) : fmtPct(change))+'</span></button>').join('');
+  const html = series.map(({symbol,color,change,status})=>'<button type="button" data-chart-comparison="'+esc(symbol)+'" title="Karşılaştırmayı düzenle"><i style="background:'+color+'"></i>'+esc(comparisonLabel(symbol))+' <span>'+(change === null ? esc(status) : fmtPct(change))+'</span></button>').join('');
   if (comparisonLegend.innerHTML !== html) comparisonLegend.innerHTML = html;
 }
 function renderComparisonList() {
-  $('#comparisonList').innerHTML = comparisonKeys().map(symbol=>'<div class="row"><span>'+esc(symbol)+'</span><button class="btn" type="button" data-remove-comparison="'+esc(symbol)+'" aria-label="'+esc(symbol)+' karşılaştırmasını kaldır">×</button></div>').join('');
+  $('#comparisonList').innerHTML = comparisonKeys().map(symbol=>'<div class="row"><span>'+esc(comparisonLabel(symbol))+'</span><button class="btn" type="button" data-remove-comparison="'+esc(symbol)+'" aria-label="'+esc(comparisonLabel(symbol))+' karşılaştırmasını kaldır">×</button></div>').join('');
 }
 function openComparisonDialog() {
   comparisonStatus.textContent = '';
@@ -51012,6 +51530,7 @@ function openComparisonDialog() {
 $('#addChartSymbol').onclick = openComparisonDialog;
 comparisonLegend.onclick = event => { if (event.target.closest('[data-chart-comparison]')) openComparisonDialog(); };
 const comparisonSymbolSearch = attachSymbolSearch(comparisonInput,$('#comparisonSuggestions'),{
+  multiVenue:true,
   active:()=>comparisonDialog.open,onSelect:addComparisonSymbol
 });
 comparisonInput.addEventListener('input',()=>comparisonSymbolSearch.render(comparisonInput.value));
@@ -51080,7 +51599,7 @@ function notifyNativeHost(payload) {
 }
 window.PusulaChartBridge = Object.freeze({
   openSymbol(symbol) {
-    if (typeof symbol !== 'string' || !/^[A-Z0-9.=^_-]{1,24}$/i.test(symbol)) return false;
+    if (typeof symbol !== 'string' || (!/^[A-Z0-9.=^_-]{1,24}$/i.test(symbol) && !window.PCVenues?.resolve(symbol))) return false;
     const entry = resolveSym(symbol);
     if (!entry) return false;
     pickSym(entry);
@@ -51112,7 +51631,7 @@ if (linkedTimeframe) {
   curTf = linkedTimeframe;
   state.tfKey = curTf.k;
 }
-if (linkedSymbol && /^[A-Z0-9.=^_-]{1,24}$/.test(linkedSymbol)) {
+if (linkedSymbol && (/^[A-Z0-9.=^_-]{1,24}$/.test(linkedSymbol) || window.PCVenues?.resolve(linkedSymbol))) {
   curSym = resolveSym(linkedSymbol) || curSym;
   state.symKey = curSym.s;
 }
@@ -51126,7 +51645,7 @@ if (linkedIndicator?.id==='n_hyper_liq') {
 } else if (linkedIndicator) ensureAct(linkedIndicator.id);
 const initialViewport=normalizedSplitViewport(state.splitViewports[state.splitActive]);
 const initialChartReady = loadBars(interactiveSplitLayout() ? {bw:initialViewport.bw,off:initialViewport.off,manual:initialViewport.manual} : null);
-symq.value = curSym.s;
+symq.value = chartSymbolLabel(curSym);
 updateTopSessionDot();
 renderFavBar();
 renderTfs();
@@ -51168,7 +51687,7 @@ function mobileSparkData(m,now=Date.now()){
 function mobileSparkRows(m,rows,now,day){
   const actual=rows.filter(b=>b.t>=day&&b.t<=now&&b.o>0&&b.c>0).sort((a,b)=>a.t-b.t);
   if(!actual.length)return null;
-  const exact=actual[0].t===day,crypto=isBinanceMarket(m)||m.src==='bna';
+  const exact=actual[0].t===day,crypto=isBinanceMarket(m)||m.src==='bna'||isVenueView(m);
   if(crypto&&!exact)return null;
   const points=[[actual[0].t,actual[0].o]];
   for(const bar of actual){
@@ -51182,7 +51701,7 @@ function requestMobileSparks(symbols){
   const now=Date.now(),day=getUtc3DayStartMs(now),slot=Math.floor(now/mobileSparkStep);
   for(const sym of symbols){
     if(mobileSparkInFlight>=3)break;
-    const m=resolveSym(sym);if(!m?.s||mobileSparkSourceCooldown.get(m.src)>now||binanceFuturesCooldownUntil(m.src)>now)continue;
+    const m=resolveSym(sym);if(!m?.s||mobileSparkSourceCooldown.get(m.venue||m.src)>now||binanceFuturesCooldownUntil(m.src)>now)continue;
     const old=mobileSparkCache.get(m.s);
     if(old?.pending||old?.day===day&&(old.slot===slot||old.retryAt>now))continue;
     const entry={...(old?.day===day?old:{}),day,pending:true,retryAt:0};
@@ -51201,7 +51720,7 @@ function requestMobileSparks(symbols){
         else entry.retryAt=Date.now()+120000;
       }catch(error){
         entry.retryAt=Date.now()+120000;
-        if([403,418,429,451].includes(error?.status))mobileSparkSourceCooldown.set(m.src,Math.max(Date.now()+120000,error?.retryAt||0,binanceFuturesCooldownUntil(m.src)));
+        if([403,418,429,451].includes(error?.status))mobileSparkSourceCooldown.set(m.venue||m.src,Math.max(Date.now()+120000,error?.retryAt||0,binanceFuturesCooldownUntil(m.src)));
       }finally {entry.pending=false;mobileSparkInFlight--;}
     })();
   }
@@ -51214,7 +51733,7 @@ window.__pcMobBridge = {
     const u3Cur = typeof getUtc3ChangeInfo === 'function' ? getUtc3ChangeInfo(curSym.s, price, bars) : null;
     const pct = u3Cur ? u3Cur.pct : (Number.isFinite(tq.pc) ? tq.pc : getWlVal(curSym.s, 'pct'));
     return {
-      sym: curSym.s,
+      sym: curSym.s, display:venuePair(curSym),venueId:isVenueView(curSym)?curSym.venue:null,
       name: curSym.n || curSym.s,
       category:defaultSymbolMarketCategory(curSym),
       dec: curSym.d ?? 2,
@@ -51272,7 +51791,7 @@ window.__pcMobBridge = {
   watchlistContainsCanonical:(listId,symbol)=>watchFavoriteContainsCanonical(state.favLists.find(x=>x.id===listId),symbol),
   watchlistCapacity:MAX_FAVORITE_PAIRS,
   reorderWatchlistPair:(listId,order,pair,anchor,after)=>reorderMobileWatchFavorite(listId,order,pair,anchor,after),
-  bindMarketSearch:(input,list,opts)=>attachSymbolSearch(input,list,{...opts,limit:40}),
+  bindMarketSearch:(input,list,opts)=>attachSymbolSearch(input,list,{...opts,limit:40,multiVenue:true}),
   watchlistContains:(listId,symbol)=>state.favLists.find(x=>x.id===listId)?.pairs.includes(symbol)===true,
   getMarkets: (cat, q) => {
     const query = (q || '').trim().toUpperCase();
@@ -51321,13 +51840,13 @@ window.__pcMobBridge = {
     const raw=fl?(fl.pairs||[]).map(pair=>({pair:market?null:pair,m:resolveSym(pair)})).filter(x=>x.m):[];
     const pool=query?raw.filter(({m})=>m.s.toUpperCase().includes(query)||(m.n||'').toUpperCase().includes(query)):raw;
     return pool.map(({pair,m})=>{
-      const p=getWlVal(m.s,'price'),crypto=isBinanceMarket(m)||m.src==='bna',pc=crypto?null:getWlVal(m.s,'pct');
+      const p=getWlVal(m.s,'price'),crypto=isBinanceMarket(m)||m.src==='bna'||isVenueView(m),pc=crypto?null:getWlVal(m.s,'pct');
       if(isBinanceMarket(m))ensureUtc3OpenForSymbol(m);
       const day=getUtc3DayStartMs(),ref=getUtc3Cache().get(m.s),spark=mobileSparkData(m);
       const exactOpen=spark?.exact?spark.open:ref?.exact&&ref.dayStartMs===day?ref.open:null;
       const open=exactOpen??spark?.open;
       const last=spark?.points.at(-1);
-      const quoteAt=currentWatchTrade(m)?.at??T[m.s]?.ts;
+      const quoteAt=currentWatchTrade(m)?.at??Math.max(T[m.s]?.venueTick?.receivedAt||0,T[m.s]?.ts||0);
       const hasQuote=Number.isFinite(p)&&p>0&&(!last||quoteAt>=last[0]);
       const px=hasQuote?p:last?.[1];
       const pct=open>0&&px>0?(px/open-1)*100:null;
@@ -51340,7 +51859,7 @@ window.__pcMobBridge = {
         if(t>points.at(-1)[0])points.push([t,p]);
         else points.at(-1)[1]=p;
       }
-      return {pair,s:m.s,n:m.n||m.s,c:m.c||'',px:Number.isFinite(px)?fmtWatchPrice(px,m.d??2):'—',pct:pct??(pc!=null&&Number.isFinite(pc)?pc:null),dayPct,sparkPct:pct,sparkPoints:points,sparkSession:!!spark&&!spark.exact};
+      return {pair,s:m.s,n:m.n||m.s,c:m.c||'',display:venuePair(m),venueId:isVenueView(m)?m.venue:null,venueLabel:isVenueView(m)?venueLabel(m):'',px:Number.isFinite(px)?fmtWatchPrice(px,m.d??2):'—',pct:pct??(pc!=null&&Number.isFinite(pc)?pc:null),dayPct,sparkPct:pct,sparkPoints:points,sparkSession:!!spark&&!spark.exact};
     });
   },
   removeWatchlistPair: (listId,pair) => removeWatchFavoritePair(listId,pair),
@@ -51514,6 +52033,7 @@ window.__pcMobBridge = {
   openPreset: () => $('#chartPresetBtn')?.click(),
   openProfile: () => openChartSetModal('profile'),
   placeOrder: ({ side, entry, tp, sl, amt, lev }) => {
+    if(isVenueView(curSym))return;
     const lastIdx = Math.max(0, bars.length - 1);
     const stepMs = curTf.ms || 36e5;
     const nowT = bars.length ? bars[lastIdx].t : Date.now();
@@ -51542,6 +52062,7 @@ window.__pcMobBridge = {
     toast(`${curSym.s} ${lev||10}x ${side==='sell'?'SHORT':'LONG'} pozisyon aracı grafiğe yerleştirildi.`);
   },
   startTradeGuide: ({ side, entry, tp, sl, amt, lev, stage = 'entry', onSync, onComplete }) => {
+    if(isVenueView(curSym))return;
     const lastPrice = bars.length ? bars[bars.length - 1].c : (entry || 0);
     const ePx = Number.isFinite(entry) && entry > 0 ? entry : lastPrice;
     const isShort = side === 'sell';
@@ -51587,12 +52108,39 @@ document.addEventListener('DOMContentLoaded', () => {
   const sIn = document.getElementById('pcSearchIn');
   const sList = document.getElementById('pcSearchList');
   const sTrash = document.getElementById('pcSearchTrashClose');
-  let sIdx = 0, sItems = [];
+  let sIdx = 0, sItems = [], palettePairs=[], paletteRevision=0, paletteTimer=0, paletteLimit=60;
+  function searchPalettePairs(){
+    const rev=++paletteRevision;
+    clearTimeout(paletteTimer);
+    palettePairs=[];
+    paletteLimit=60;
+    sIdx=0;
+    sList.scrollTop=0;
+    renderSearchList();
+    const q=sIn.value.trim();
+    if(!window.PCVenueSearch||q.length<3||!/^([a-z0-9._/-]+)$/i.test(q))return;
+    paletteTimer=setTimeout(()=>{
+      let scheduled=false;
+      PCVenueSearch.search(q,{onProgress(matches){
+        if(rev!==paletteRevision)return;
+        palettePairs=matches;
+        if(!scheduled){
+          scheduled=true;
+          requestAnimationFrame(()=>{
+            scheduled=false;
+            if(rev!==paletteRevision)return;
+            const key=sItems[sIdx]?.key;
+            renderSearchList(key);
+          });
+        }
+      }});
+    },220);
+  }
 
   function buildSearchItems() {
     const out = [];
     if (typeof SYMS !== 'undefined' && Array.isArray(SYMS)) {
-      SYMS.slice(0, 20).forEach(sym => out.push({ cat: 'Parite', title: `${sym.s}${sym.n ? ' — ' + sym.n : ''}`, run: () => pickSym(sym) }));
+      SYMS.slice(0, 20).forEach(sym => out.push({ cat: 'Parite', key:sym.s, title: `${sym.s}${sym.n ? ' — ' + sym.n : ''}`, run: () => pickSym(sym) }));
     }
     if (typeof THEMES !== 'undefined' && Array.isArray(THEMES)) {
       THEMES.forEach(th => out.push({ cat: 'Tema', title: th.name || th.id, run: () => { if (typeof applyTheme === 'function') applyTheme(th.id, false); } }));
@@ -51607,10 +52155,20 @@ document.addEventListener('DOMContentLoaded', () => {
     return out;
   }
 
-  function renderSearchList() {
+  function renderSearchList(keepKey) {
     const q = (sIn.value || '').trim().toLowerCase();
     const all = buildSearchItems();
     sItems = q ? all.filter(x => x.title.toLowerCase().includes(q) || x.cat.toLowerCase().includes(q)) : all.slice(0, 12);
+    if(palettePairs.length){
+      const known=new Set(palettePairs.map(m=>m.s));
+      const matches=palettePairs.slice(0,paletteLimit).map(m=>({
+        cat:'Parite',key:m.s,title:PCVenueSearch.describe(m),icon:pcVenueIcon(PCVenueSearch.venue(m)),
+        run:()=>pickSym(rememberSelectedMarket({...m}))
+      }));
+      sItems=[...sItems.filter(it=>!it.key),...matches,...sItems.filter(it=>it.key&&!known.has(it.key))];
+      if(palettePairs.length>paletteLimit) sItems.push({cat:'Parite',title:'Daha fazla göster',more:true});
+    }
+    if(keepKey) sIdx=sItems.findIndex(it=>it.key===keepKey);
     sIdx = Math.max(0, Math.min(sIdx, Math.max(0, sItems.length - 1)));
     sList.innerHTML = sItems.map((it, i) => `
       <button type="button" class="pcs-row ${i === sIdx ? 'sel' : ''}" data-pcs="${i}">
@@ -51618,10 +52176,12 @@ document.addEventListener('DOMContentLoaded', () => {
           <span style="font-size:9.5px;font-weight:700;text-transform:uppercase;padding:2px 6px;border-radius:5px;background:color-mix(in srgb,var(--text) 10%,transparent);color:var(--muted)">${it.cat}</span>
           <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.title)}</span>
         </span>
+        ${it.icon||''}
       </button>
     `).join('') || '<div style="padding:14px;text-align:center;font-size:11.5px;color:var(--muted)">Sonuç bulunamadı.</div>';
     sList.querySelectorAll('[data-pcs]').forEach(b => b.onclick = () => {
       const it = sItems[Number(b.dataset.pcs)];
+      if(it?.more){paletteLimit+=60;renderSearchList();sIn.focus();return;}
       pcCloseSearch();
       if (it) it.run();
     });
@@ -51637,6 +52197,7 @@ document.addEventListener('DOMContentLoaded', () => {
   window.pcCloseSearch = function pcCloseSearch() {
     if (!sModal) return;
     sIn.value = '';
+    ++paletteRevision;clearTimeout(paletteTimer);palettePairs=[];
     sModal.classList.add('hidden');
   };
   compactSplitToolbar.addEventListener('change', window.pcCloseSearch);
@@ -51644,12 +52205,13 @@ document.addEventListener('DOMContentLoaded', () => {
   if (sTrash) sTrash.onclick = pcCloseSearch;
   if (sModal) sModal.onclick = e => { if (e.target === sModal) pcCloseSearch(); };
   if (sIn) {
-    sIn.oninput = () => { sIdx = 0; renderSearchList(); };
+    sIn.oninput = searchPalettePairs;
     sIn.onkeydown = e => {
       if (e.key === 'ArrowDown') { e.preventDefault(); sIdx = (sIdx + 1) % Math.max(1, sItems.length); renderSearchList(); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); sIdx = (sIdx - 1 + Math.max(1, sItems.length)) % Math.max(1, sItems.length); renderSearchList(); }
-      else if (e.key === 'Enter' && sItems[sIdx]) { e.preventDefault(); const it = sItems[sIdx]; pcCloseSearch(); it.run(); }
+      else if (e.key === 'Enter' && sItems[sIdx]) { e.preventDefault(); sList.querySelector('.sel')?.click(); }
       else if (e.key === 'Escape') { e.preventDefault(); pcCloseSearch(); }
+      if(e.key.startsWith('Arrow'))sList.querySelector('.sel')?.scrollIntoView({block:'nearest'});
     };
   }
   window.addEventListener('keydown', e => {
@@ -53109,13 +53671,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const ds = b.getDrawState ? b.getDrawState() : { isCursor: true, toolLabel: '' };
     if (cur.sym !== lastSymBadgeKey) {
       lastSymBadgeKey = cur.sym;
-      const logoHtml = symLogoInner(cur.sym, '', 0);
+      const logoHtml = (cur.venueId&&window.pcVenueIcon?.(cur.venueId)) || symLogoInner(cur.display||cur.sym, '', 0);
       if (byId('pcMobSymBadge')) byId('pcMobSymBadge').innerHTML = logoHtml;
       if (byId('pcMobMiniBadge')) byId('pcMobMiniBadge').innerHTML = logoHtml;
     }
-    if (byId('pcMobSymBtn')) byId('pcMobSymBtn').textContent = cur.sym;
+    if (byId('pcMobSymBtn')){byId('pcMobSymBtn').textContent=cur.display||cur.sym;byId('pcMobSymBtn').title=cur.name;}
     if (byId('pcMobTfBtn')) byId('pcMobTfBtn').textContent = cur.tfShort;
-    if (byId('pcMobMiniSym')) byId('pcMobMiniSym').textContent = `${cur.sym}  ${cur.price}`;
+    if (byId('pcMobMiniSym')) byId('pcMobMiniSym').textContent = `${cur.display||cur.sym}  ${cur.price}`;
     const miniPx = byId('pcMobMiniPx');
     if (miniPx) {
       if (cur.pct != null) {
@@ -53727,7 +54289,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // This ticket only draws a position on the chart, never submits an exchange order.
   function readMarketEntry() {
     const cur=api()?.getCurrent?.(), field=byId('mtdEntry');
-    if(!field || !cur || cur.sym!==byId('mtdSym').textContent || !Number.isFinite(cur.rawPrice) || cur.rawPrice<=0){
+    if(!field || !cur || cur.sym!==(byId('mtdSym').dataset.key||byId('mtdSym').textContent) || !Number.isFinite(cur.rawPrice) || cur.rawPrice<=0){
       if(field)field.value='';
       byId('mtdMeta').textContent='Grafik fiyatı bekleniyor';
       return NaN;
@@ -53754,7 +54316,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function syncTradeDrawerDefaults() {
     const b = api(); if (!b) return;
     const cur = b.getCurrent();
-    if (byId('mtdSym')) byId('mtdSym').textContent = cur.sym;
+    if (byId('mtdSym')){byId('mtdSym').textContent=cur.venueId?cur.name:cur.sym;byId('mtdSym').dataset.key=cur.sym;}
     const rawPx = Number.isFinite(cur.rawPrice) ? cur.rawPrice : parseFloat(String(cur.price).replace(/\./g, '').replace(',', '.').replace(/[^0-9.-]/g, ''));
     if (Number.isFinite(rawPx) && rawPx > 0) {
       const dec = cur.dec ?? 2;
@@ -54215,9 +54777,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const chgTxt = mobileWatchPct(item);
         const cls = item.pct != null ? (item.pct >= 0 ? 'up' : 'dn') : '';
         const rowHtml = `
-          <button type="button" class="mh-row" data-mhsym="${escapeSwipeText(item.s)}">
-            <span class="mh-ico" style="background:${PAL[i % PAL.length]}">${symLogoInner(item.s, item.c, i)}</span>
-            <div style="min-width:0"><div class="mh-sym">${item.s}</div><div class="mh-sub">${item.n}</div></div>
+          <button type="button" class="mh-row" data-mhsym="${escapeSwipeText(item.s)}"${item.venueId?' data-watch-venue="'+escapeSwipeText(item.venueId)+'"':''}>
+            <span class="mh-ico" style="background:${PAL[i % PAL.length]}">${(item.venueId&&window.pcVenueIcon?.(item.venueId))||symLogoInner(item.display||item.s, item.c, i)}</span>
+            <div style="min-width:0"><div class="mh-sym">${escapeSwipeText(item.display||item.s)}</div><div class="mh-sub">${escapeSwipeText(item.venueLabel||item.n)}</div></div>
             ${mobileTrendMarkup(item)}<div class="mh-px"><div class="mh-price">${item.px}</div><div class="mh-chg ${cls}" title="${mobileWatchPctTitle(item)}">${chgTxt}</div></div>
           </button>`;
         // Actual members of an editable favorite list can be removed/reordered;
@@ -56862,9 +57424,10 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="bot-settings-market.js?v=card3"></script>
 <script src="bot-premium-summary.js?v=20261230-btc-pnl"></script>
 <script src="bot-wheel-pnl.js?v=20261230-btc-pnl"></script>
-<script src="bot-settings-view.js?v=20261230-rbb-name"></script>
+<script src="bot-settings-view.js?v=20261231-venue-bots"></script>
 <script src="bot-settings-events.js?v=card3"></script>
-<script src="bot-settings-adapters.js?v=20261230-rbb-name"></script>
+<script src="alfa-pa-v2/kraken-pairs.js?v=20261231-venue-bots"></script>
+<script src="bot-settings-adapters.js?v=20261231-venue-bots"></script>
 <script>window.__pcUnifiedSettingsEnabled=new URLSearchParams(location.search).get('botCardV3')==='preview'||(!['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).get('botCardV3')!=='legacy');</script>
 <script src="bot-scope.js?v=202612261608"></script>
 <script src="ict-panel.js?v=compact-trade1"></script>
@@ -56885,13 +57448,13 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="market-pulse/financial-review.js?v=202612261210"></script>
 <script src="bot-setup-view.js?v=202612261359"></script>
 <script src="bot-card-rules.js?v=card4"></script>
-<script src="bot-chart-tools.js?v=20261230-rbb-name"></script>
+<script src="bot-chart-tools.js?v=20261231-alfa-paper"></script>
 <script src="paper-market-close-data.js?v=market-close2"></script>
-<script type="module" src="rev-czf-bot-panel.mjs?v=20261230-rbb-name"></script>
+<script type="module" src="rev-czf-bot-panel.mjs?v=20261231-venue-bots"></script>
 <script src="don-czf-retired.js?v=1"></script>
 <script src="alfa-pa-v2/paper-session.js?v=alfacloud20261230" defer></script>
 <script src="alfa-pa-v2/research.js?v=20261225pa2" defer></script>
-<script src="alfa-pa-v2/panel.js?v=alfacloud20261230" defer></script>
+<script src="alfa-pa-v2/panel.js?v=20261231-alfa-spot" defer></script>
 
 <script id="pcChartGroupCollector">
 (()=>{
