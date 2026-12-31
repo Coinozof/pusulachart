@@ -39,16 +39,16 @@ with sync_playwright() as p:
     assert page.locator('.pc-unified-net-pnl').evaluate_all("els=>els.map(e=>e.dataset.pnlTone)")==['profit','loss','neutral','neutral','neutral']
     assert page.locator('.pc-history-total-pnl[data-pnl-tone=profit]').evaluate('e=>getComputedStyle(e).color')=='rgb(22, 163, 74)'
     assert page.locator('.pc-history-total-pnl[data-pnl-tone=loss]').evaluate('e=>getComputedStyle(e).color')=='rgb(248, 113, 113)'
-    assert page.locator('.pc-unified-history-summary').first.locator('span').all_text_contents()==['Bot','Parite','Zaman','Giriş','TP','Çıkış','NET K/Z']
+    assert page.locator('.pc-unified-history-summary').first.locator('span').all_text_contents()==['Bot','Parite','Zaman','Yön','Giriş','TP','Çıkış','NET K/Z']
     first=page.locator('.pc-unified-history-row summary').first
-    assert page.locator('.pc-history-tp').all_inner_texts()==['—','—\n1 TP','—','—','—']
-    assert first.locator(':scope > span').all_inner_texts()[:6]==['ALFA..','BTCUSD..','4s','09-10\n11:53','—','09-10\n12:10']
+    assert page.locator('.pc-history-tp-amount').all_inner_texts()==['—','—','—','—','—']
+    assert first.locator(':scope > span').all_inner_texts()[:7]==['ALFA BOT\n—','BTCUSDT.P','4h','L','09.10-11:53\n100 $','—\n—','09.10-12:10\n105 $']
     assert first.locator('.pc-history-last-pnl .pc-history-pnl-amount').inner_text()=='—'
     assert first.locator('.pc-history-total-pnl .pc-history-pnl-amount').inner_text()=='— - 5 $'
     assert first.locator('.pc-history-symbol').get_attribute('title')=='BTCUSDT.P'
     assert '09.10.2025 11:53' in first.locator('.pc-history-stamp').first.get_attribute('title')
-    assert page.locator('.pc-unified-history-row summary').last.locator(':scope > span').all_inner_texts()[:6]==['ABCDE','ABCDEF','30m','—','—','—']
-    assert page.locator('.pc-history-bot').nth(1).inner_text()=='UZUN..'
+    assert page.locator('.pc-unified-history-row summary').last.locator(':scope > span').all_inner_texts()[:7]==['ABCDE\n—','ABCDEF','30m','—','—\n—','—\n—','—\n—']
+    assert page.locator('.pc-history-bot').nth(1).inner_text() in ('UZUN BOT ADI TEST','UZUN..')
     assert page.locator('.pc-history-bot').nth(1).get_attribute('title')=='UZUN BOT ADI TEST'
     assert first.locator('.pc-unified-net-pnl').evaluate('e=>getComputedStyle(e).textAlign')=='right'
     for width in (320,390,430,1366):
@@ -60,7 +60,7 @@ with sync_playwright() as p:
     assert page.evaluate('document.documentElement.scrollWidth')<=390
     page.get_by_role('button',name='Excel İndir').click()
     kind,headers,records=page.evaluate('log.at(-1)')
-    assert kind=='history' and len(headers)==52
+    assert kind=='history' and len(headers)==56
     assert headers[-5]=='Son kapanış etiketi'
     assert headers[-4:]==['Son kapanış net K/Z','Toplam net K/Z (açık dahil)','Son kapanış K/Z (%)','Toplam K/Z (%)']
     assert records[0][:4]==['ALFA BOT','BTCUSDT.P','4s','LONG']

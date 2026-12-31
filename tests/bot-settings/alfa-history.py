@@ -76,14 +76,16 @@ def check(browser,width):
     press(card.get_by_role('button',name='GEÇMİŞ İŞL.'))
     rows=card.locator('summary.pc-unified-history-summary')
     expect(rows).to_have_count(len(CASES))
-    assert card.locator('div.pc-unified-history-summary > span').all_inner_texts()==['Bot','Parite','Zaman','Giriş','TP','Çıkış','NET K/Z']
+    assert card.locator('div.pc-unified-history-summary > span').all_inner_texts()==['Bot','Parite','Zaman','Yön','Giriş','TP','Çıkış','NET K/Z']
     for i,c in enumerate(CASES):
         row=rows.nth(i)
-        expect(row.locator('.pc-history-bot')).to_have_text('ALFA..')
+        expect(row.locator('.pc-history-bot')).to_have_text('ALFA BOT')
+        expect(row.locator('.pc-history-venue')).to_have_text('KRAKEN')
+        expect(row.locator('.pc-history-direction')).to_have_text('L' if c['row']['side']=='LONG' else 'S')
         expect(row.locator('.j-sym-link')).to_have_attribute('title',c['row']['symbol'])
         expect(row.locator('.pc-history-pnl-label')).to_have_text(['Stop:' if c['mode'] in ('stop','tp1exit') else 'Son:','Topl:'])
         expect(row.locator('.pc-history-parts')).to_have_count(0)
-        assert row.locator(':scope > *').count()==7 and 'Kraken Spot' not in row.inner_text()
+        assert row.locator(':scope > *').count()==8 and 'Kraken Spot' not in row.inner_text()
         assert row.locator('.pc-history-bot').evaluate('''e=>{
           const r=document.createRange();r.selectNodeContents(e);return r.getClientRects().length===1;
         }'''),(width,i,'bot name line break')
@@ -97,10 +99,12 @@ def check(browser,width):
           const r=document.createRange();r.selectNodeContents(x);return r.getClientRects().length===1&&r.getBoundingClientRect().right<=e.getBoundingClientRect().right+.5;
         })'''),(width,i,'net line clips')
     assert card.evaluate('e=>e.scrollWidth<=e.clientWidth+1')
-    assert card.locator('.pc-history-scroll').evaluate('e=>e.scrollWidth<=e.clientWidth+1'),(width,'normal Alfa data needs a scroll')
+    assert card.locator('.pc-history-scroll').evaluate('''e=>{
+      e.scrollLeft=e.scrollWidth;const b=e.getBoundingClientRect(),k=e.querySelector('.pc-unified-net-pnl').getBoundingClientRect();const ok=k.right<=b.right+1;e.scrollLeft=0;return ok;
+    }'''),(width,'NET K/Z inaccessible')
     with page.expect_download() as dest:press(card.get_by_role('button',name='Excel İndir'))
     head,records=workbook(dest.value.path())
-    assert len(head)==len(set(head))==52 and len(records)==len(CASES)
+    assert len(head)==len(set(head))==56 and len(records)==len(CASES)
     for c,r in zip(CASES,records):
         raw=c['row']
         assert r['Bot']=='ALFA BOT' and r['Parite']==raw['sym'] and r['Kaynak']=='Kraken Spot'
@@ -130,7 +134,7 @@ def check(browser,width):
     press(card.get_by_role('button',name='GEÇMİŞ İŞL.'))
     press(card.get_by_role('button',name='GEÇMİŞ İŞL.'))
     expect(rows.nth(1).locator('.pc-history-last-pnl .pc-history-pnl-amount')).to_have_text('—')
-    assert rows.nth(1).locator('.pc-history-tp').inner_text().startswith('—')
+    expect(rows.nth(1).locator('.pc-history-tp-amount')).to_have_text('—')
     # Symbol remains a real source/timeframe chart action, not a label only.
     press(rows.nth(1).locator('.j-sym-link'))
     page.wait_for_function("window.__pcAlfaHost().curSym.src==='kraken'&&window.__pcAlfaHost().curTf.k==='1s'&&window.__pcAlfaHost().bars.length>0")

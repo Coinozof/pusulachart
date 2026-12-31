@@ -71,9 +71,18 @@ def check(browser,width):
     '''),(width,'bot section label overflow')
     detail=card.locator('.pc-unified-history-row')
     expect(detail).to_have_count(1)
-    assert card.locator('div.pc-unified-history-summary').locator(':scope > span').all_inner_texts()==['Bot','Parite','Zaman','Giriş','TP','Çıkış','NET K/Z']
+    assert card.locator('div.pc-unified-history-summary').locator(':scope > span').all_inner_texts()==['Bot','Parite','Zaman','Yön','Giriş','TP','Çıkış','NET K/Z']
     summary=detail.locator('summary')
-    assert summary.locator(':scope > span').all_inner_texts()[:6]==['RBB','BTCUSD..','30d','15-11\n01:47','+4,50 $\n%75','—']
+    assert summary.locator(':scope > span').all_inner_texts()[:7]==['RBB-CZF\nKRAKEN','BTCUSDT','30m','L','15.11-01:47\n240 $','15.11-10:00\n2,5% - 4,5 $','—\n—']
+    assert summary.locator('.pc-history-entry .pc-history-stamp').get_attribute('title').startswith('15.11.2025')
+    expect(summary.locator('.pc-history-venue')).to_have_text('KRAKEN')
+    # The three central merged fields are single, full-height cells. Split
+    # rows align exactly, including the prior two NET K/Z lines.
+    assert summary.evaluate('''s=>{
+      const cells=[...s.children],top=cells[0].firstElementChild.getBoundingClientRect(),bottom=cells[0].lastElementChild.getBoundingClientRect();
+      return [1,2,3].every(i=>cells[i].classList.contains('pc-history-merged')&&cells[i].children.length===0&&Math.abs(cells[i].getBoundingClientRect().height-cells[0].getBoundingClientRect().height)<1)
+        &&[4,5,6,7].every(i=>Math.abs(cells[i].firstElementChild.getBoundingClientRect().top-top.top)<1&&Math.abs(cells[i].lastElementChild.getBoundingClientRect().top-bottom.top)<1);
+    }'''),(width,'two-row cells do not align')
     last=summary.locator('.pc-history-last-pnl')
     total=summary.locator('.pc-history-total-pnl')
     def values(last_text,total_text,label='Son:'):
@@ -94,7 +103,7 @@ def check(browser,width):
     }'''), (width,'NET K/Z line overflow/align')
     assert card.evaluate('e=>e.scrollWidth<=e.clientWidth+1'),(width,'card overflow')
     assert summary.locator('.pc-history-parts').count()==0
-    assert summary.locator(':scope > *').count()==7
+    assert summary.locator(':scope > *').count()==8
     assert 'Kraken Spot' not in summary.inner_text()
     assert summary.evaluate('s=>[s,...s.children].every(el=>el.scrollWidth<=el.clientWidth+1)')
     assert summary.evaluate('''s=>[...s.querySelectorAll('.pc-history-stamp,.pc-history-symbol')].every(cell=>{
@@ -102,7 +111,7 @@ def check(browser,width):
       range.selectNodeContents(cell);
       return Array.from(range.getClientRects()).every(v=>v.right<=rc.right+.5);
     })''')
-    # The seven columns retain the full abbreviated symbol and the date/time.
+    # The eight columns retain the full symbol and the date/time.
     assert summary.locator('.pc-history-symbol').evaluate('''e=>{
        const r=document.createRange();r.selectNodeContents(e);
        return r.getClientRects().length===1;
@@ -129,6 +138,9 @@ def check(browser,width):
         assert exported['Kaynak']=='Kraken Spot'
         assert [float(exported[k]) for k in ('Net K/Z','Gerçekleşen net K/Z','Açık K/Z','TP net (gerçekleşene dahil)','Kalan miktar')]==[7.68,4.5,3.18,4.5,.25]
         assert '15.11.2025 10:00:06' in exported['TP ayrıntıları (TSİ)']
+        assert int(exported['TP gerçekleşme adedi'])==1
+        assert '15.11.2025 10:00:06' in exported['TP son gerçekleşme (TSİ)']
+        assert float(exported['TP toplam kapanan maliyet'])==180 and float(exported['TP toplam K/Z (%)'])==2.5
         assert [float(exported[k]) for k in ('Son kapanış net K/Z','Toplam net K/Z (açık dahil)','Son kapanış K/Z (%)','Toplam K/Z (%)')]==[4.5,7.68,2.5,3.2]
     assert page.evaluate('JSON.stringify(fixture.session)===fixture.before')
     # A later ADD (mirrored in two arrays) must neither replace the latest
@@ -151,7 +163,8 @@ def check(browser,width):
       window.dispatchEvent(new Event('pusula-spot-paper-state'));
     }""")
     values('4% - 2,55 $','1,16% - 5,05 $')
-    expect(summary.locator('.pc-history-tp')).to_have_text('+7,05 $2 TP')
+    expect(summary.locator('.pc-history-tp-stamp')).to_have_text('2 TP · son 15.11-11:00')
+    expect(summary.locator('.pc-history-tp-amount')).to_have_text('2,89% - 7,05 $')
     # Negative open mark can put the total below zero while latest TP is up.
     page.evaluate("""()=>{fixture.session.unrealized=-10;window.dispatchEvent(new Event('pusula-spot-paper-state'));}""")
     values('4% - 2,55 $','-0,68% - -2,95 $')
@@ -163,7 +176,8 @@ def check(browser,width):
       window.dispatchEvent(new Event('pusula-spot-paper-state'));
     }""")
     values('—','-0,68% - -2,95 $')
-    expect(summary.locator('.pc-history-tp')).to_have_text('—2 TP')
+    expect(summary.locator('.pc-history-tp-stamp')).to_have_text('2 TP · son 15.11-11:00')
+    expect(summary.locator('.pc-history-tp-amount')).to_have_text('—')
     # Zero is a real value if recorded.
     page.evaluate("""()=>{
       const s=fixture.session,r=s.history[0];r.fills.find(f=>f.kind==='TP2').net=0;r.net=r.pnl=4.5;s.unrealized=-4.5;
@@ -181,7 +195,8 @@ def check(browser,width):
       const s=fixture.session,r=s.history[0];r.fills=[];r.partial=true;r.net=r.pnl=0;r.initialQty=1;r.target=300;delete r.addFills;delete r.reentryCycle;
       window.dispatchEvent(new Event('pusula-spot-paper-state'));
     }""")
-    expect(summary.locator('.pc-history-tp')).to_have_text('—')
+    expect(summary.locator('.pc-history-tp-stamp')).to_have_text('—')
+    expect(summary.locator('.pc-history-tp-amount')).to_have_text('—')
     values('—','—')
     expect(detail).to_contain_text('Açık K/Z: —')
     # Closed position: a profitable early TP and a worse last exit must be
@@ -203,7 +218,7 @@ def check(browser,width):
     expect(detail).to_contain_text('Kapalı')
     expect(summary.locator('.pc-history-parts')).to_have_count(0)
     expect(detail.locator('.pc-unified-history-detail')).to_contain_text('Kaynak: Kraken Spot')
-    assert summary.locator('.pc-history-stamp').last.inner_text()=='15-11\n11:35'
+    assert summary.locator('.pc-history-stamp').last.inner_text()=='15.11-11:35'
     # TP-free direct reversal: use the complete net even when a settled cost
     # such as funding makes that differ from the recorded final execution.
     page.evaluate("""()=>{
@@ -250,7 +265,7 @@ def check(browser,width):
         xml=ET.fromstring(book.read('xl/worksheets/sheet1.xml'))
         h,data=[[''.join(cell.itertext()) for cell in row] for row in xml.findall('.//{*}row')]
         exported=dict(zip(h,data))
-        assert len(h)==52 and exported['Son kapanış etiketi']=='Stop:' and exported['Son kapanış net K/Z'] in ('','—')
+        assert len(h)==56 and exported['Son kapanış etiketi']=='Stop:' and exported['Son kapanış net K/Z'] in ('','—')
         assert float(exported['Toplam net K/Z (açık dahil)'])==-2.4
     # At typical dollar/percent sizes, both rows stay fully visible even at
     # 320px. Very long values enlarge the history's OWN scroll region.
@@ -263,7 +278,13 @@ def check(browser,width):
     }""")
     expect(card.locator('.pc-unified-history-row')).to_have_count(2)
     scroll=card.locator('.pc-history-scroll')
-    assert scroll.evaluate('e=>e.scrollWidth<=e.clientWidth+1'),(width,'ordinary NET K/Z values require horizontal scrolling')
+    # Eight full-width fields may require the table (not the card/page)
+    # to scroll on phones; the rightmost NET K/Z must be reachable.
+    assert scroll.evaluate('''e=>{
+      e.scrollLeft=e.scrollWidth;
+      const b=e.getBoundingClientRect(),net=e.querySelector('.pc-unified-net-pnl').getBoundingClientRect();
+      const reachable=net.right<=b.right+1;e.scrollLeft=0;return reachable;
+    }'''),(width,'rightmost K/Z inaccessible')
     # Larger real ledger values never fragment the numeric line.
     page.evaluate("""()=>{
       const s=fixture.session,open=s.history[1];

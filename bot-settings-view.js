@@ -82,40 +82,44 @@ const css=`
 .pc-unified-actions .pc-primary-actions{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr) minmax(0,3fr);gap:4px}.pc-primary-actions button{font-weight:700;font-size:clamp(9px,1.4vw,11px)}
  .pc-primary-actions .pc-save,html #scanProWrap #scBotRows .pc-unified-settings .pc-primary-actions .pc-save{color:#F0FDFA!important;background:#115E59!important;border-color:#0B3D3B!important} .pc-primary-actions .pc-start,html #scanProWrap #scBotRows .pc-unified-settings .pc-primary-actions .pc-start{color:#0B3D3B!important;background:#5EEAD4!important;border-color:#14B8A6!important} .pc-primary-actions .pc-stop,html #scanProWrap #scBotRows .pc-unified-settings .pc-primary-actions .pc-stop{color:#7F1D1D!important;background:#FCA5A5!important;border-color:#F87171!important}
 .pc-resume-old{grid-column:1/-1}.pc-resume-old[hidden]{display:none!important}.pc-unified-extra{margin-top:5px;overflow-wrap:anywhere;font-size:11px;line-height:1.4}.pc-unified-extra[hidden]{display:none!important}
-.pc-unified-history-row{border-block-end:1px solid var(--line,#b7c4bc);padding:4px 0}.pc-unified-history-row summary{cursor:pointer;list-style:none}
+/* Two-row trading ledger: three merged columns, four split columns and the
+   existing two-line NET K/Z. The table owns its horizontal scroll. */
+.pc-unified-history-row{padding:0;margin:0}.pc-unified-history-row summary{cursor:pointer;list-style:none}
 .pc-history-pnl-line[data-pnl-tone=profit]{color:var(--pc-ui-up-text,#16a34a)!important;font-weight:700}.pc-history-pnl-line[data-pnl-tone=loss]{color:var(--pc-ui-down-text,#f87171)!important;font-weight:700}
-.pc-unified-history-summary{grid-template-columns:minmax(29px,.8fr) minmax(46px,1.2fr) minmax(28px,.9fr) minmax(28px,.95fr) minmax(max(42px,var(--pc-history-tp-min,0px)),1.05fr) minmax(28px,.95fr) minmax(var(--pc-history-net-min,86px),2.7fr);gap:4px 2px;align-items:center;padding:4px 5px;box-sizing:border-box}
-#scanProWrap .radar-bot .pc-unified-history-row[open]>summary:not(:focus-visible){box-shadow:inset 0 0 0 1px var(--line,#b7c4bc)!important;color:inherit}
-.pc-unified-history-summary>span,.pc-unified-history-summary>.j-sym-link{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:9px;min-width:0}
-.pc-unified-history-summary:not(summary)>span{font-weight:650;letter-spacing:-.025em;font-size:8.5px;white-space:normal;overflow:visible}
-
-.pc-unified-history-summary>.pc-history-stamp{line-height:1.2;font-variant-numeric:tabular-nums;overflow:visible;text-overflow:clip;white-space:nowrap}
-.pc-unified-history-summary>:is(.pc-history-symbol,.pc-history-bot){text-overflow:clip;white-space:normal;overflow-wrap:anywhere}
-.pc-unified-history-summary>span:nth-child(7){text-align:right;font-variant-numeric:tabular-nums}
-.pc-unified-history-summary>span:is(.pc-unified-net-pnl,.pc-history-tp){white-space:normal;overflow-wrap:anywhere}
+.pc-history-scroll{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin}
+.pc-history-content{width:100%;--pc-history-edge:var(--pc-ui-line,var(--line,#b7c4bc));--pc-history-rule:1px solid var(--pc-history-edge)}
+.pc-unified-history-summary{grid-template-columns:var(--pc-history-columns,minmax(62px,1.1fr) minmax(48px,1fr) minmax(31px,.65fr) minmax(23px,.45fr) minmax(69px,1fr) minmax(69px,1fr) minmax(69px,1fr) minmax(94px,1.6fr));gap:0;align-items:stretch;padding:0;font-size:9px;line-height:1.2;box-sizing:border-box;border-inline-start:var(--pc-history-rule);border-block-end:var(--pc-history-rule);background:color-mix(in srgb,var(--panel2,var(--panel,#edf2f1)) 65%,var(--panel,#edf2f1))}
+.pc-unified-history-summary:not(summary){background:#111e30!important;color:#fff!important;border-block-start:var(--pc-history-rule);font-weight:700}
+.pc-unified-history-summary>:is(span,button){min-width:0;box-sizing:border-box;border-inline-end:var(--pc-history-rule);white-space:nowrap;font-size:inherit}
+.pc-unified-history-summary:not(summary)>span{display:flex;align-items:center;padding:3px 4px;font-weight:700;color:inherit}
+.pc-unified-history-summary:not(summary)>span:last-child{justify-content:flex-end}
+#scanProWrap .radar-bot .pc-unified-history-row[open]>summary:not(:focus-visible){box-shadow:inset 0 0 0 1px var(--pc-history-edge)!important;color:inherit}
+.pc-unified-history-summary>.pc-history-merged{display:flex;justify-content:center;align-items:center;text-align:center;padding:2px 3px;font-variant-numeric:tabular-nums}
+.pc-history-split,.pc-unified-history-summary>.pc-unified-net-pnl{display:grid;grid-template-rows:repeat(2,minmax(0,1fr));align-items:stretch;align-self:stretch;font-variant-numeric:tabular-nums}
+.pc-history-split>*,.pc-unified-history-summary>.pc-unified-net-pnl>*{display:flex;align-items:center;min-width:0;min-height:18px;box-sizing:border-box;padding:2px 4px;white-space:nowrap;line-height:1.2;font-size:inherit}
+.pc-history-split> :nth-child(2),.pc-unified-history-summary>.pc-unified-net-pnl> :nth-child(2){border-block-start:var(--pc-history-rule)}
+.pc-history-bot{font-weight:650}.pc-history-venue{font-size:.94em;color:inherit}
+.pc-history-stamp,.pc-history-tp-stamp,.pc-history-price,.pc-history-tp-amount{justify-content:center}
+.pc-unified-history-summary>.pc-unified-net-pnl{text-align:right;overflow:visible}
 .pc-history-pnl-line{display:flex;align-items:baseline;justify-content:space-between;gap:2px;white-space:nowrap;overflow-wrap:normal;line-height:1.2;font-size:inherit}
-.pc-history-last-pnl{font-weight:500;font-size:.94em}.pc-history-pnl-label,.pc-history-pnl-amount{flex:0 0 auto;white-space:nowrap}.pc-history-pnl-amount{text-align:right}
-.pc-history-scroll{max-width:100%;overflow-x:auto;scrollbar-width:thin}
-.pc-history-content{width:100%;min-width:calc(181px + max(42px,var(--pc-history-tp-min,0px)) + var(--pc-history-net-min,86px))}
+.pc-unified-history-summary>.pc-unified-net-pnl>.pc-history-last-pnl{font-weight:500;font-size:.94em}
+.pc-history-pnl-label,.pc-history-pnl-amount{flex:0 0 auto;white-space:nowrap}.pc-history-pnl-amount{text-align:right}
+.pc-history-tp-amount[data-pnl-tone=profit]{color:var(--pc-ui-up-text,#16a34a);font-weight:700}.pc-history-tp-amount[data-pnl-tone=loss]{color:var(--pc-ui-down-text,#f87171);font-weight:700}
 @media(max-width:360px){
- .pc-unified-history-summary{grid-template-columns:minmax(18px,.64fr) minmax(39px,1.2fr) minmax(28px,.9fr) minmax(27px,.95fr) minmax(max(34px,var(--pc-history-tp-min,0px)),1.05fr) minmax(27px,.95fr) minmax(var(--pc-history-net-min,86px),2.7fr);gap:4px 1px;padding-inline:1px}
- .pc-history-content{min-width:calc(147px + max(34px,var(--pc-history-tp-min,0px)) + var(--pc-history-net-min,86px))}
  html[data-mobile-ring] #scanProWrap #scBotRows .pc-unified-settings .pc-unified-extra:not([hidden]):has(>.pc-history-scroll){padding-inline:3px!important}
 }
-.pc-unified-history-summary>.pc-unified-net-pnl{overflow:visible}
-
-.pc-history-tp{line-height:1.2;font-variant-numeric:tabular-nums}.pc-history-tp-amount{display:inline-block;white-space:nowrap;overflow-wrap:normal;font-size:inherit}
-.pc-history-tp[data-pnl-tone=profit]{color:var(--pc-ui-up-text,#16a34a);font-weight:700}.pc-history-tp[data-pnl-tone=loss]{color:var(--pc-ui-down-text,#f87171);font-weight:700}
 .pc-unified-history-detail .pc-history-value{display:inline-block;max-width:100%;font-variant-numeric:tabular-nums}
 .pc-unified-history-detail .pc-history-fill{grid-column:1/-1;padding-block:5px;border-top:1px solid var(--line,#b7c4bc)}
-html #scanProWrap #scBotRows .pc-unified-only .pc-unified-extra .pc-unified-history-summary>.j-sym-link{font-size:9px!important;min-width:0!important;padding:0!important;letter-spacing:normal!important;white-space:nowrap!important;overflow-wrap:normal;line-height:1.15!important}
+/* A parite remains an actual chart button, while looking like a merged
+   spreadsheet cell rather than an oversized pill within the ledger. */
+@layer liquid-controls {
+ html #scanProWrap #scBotRows .pc-unified-only .pc-unified-extra .pc-unified-history-summary>.j-sym-link{font-size:inherit!important;min-width:0!important;min-height:0!important;height:auto!important;padding:2px 3px!important;letter-spacing:normal!important;white-space:nowrap!important;overflow-wrap:normal;line-height:1.2!important;background:transparent!important;background-image:none!important;box-shadow:none!important;border:0!important;border-inline-end:var(--pc-history-rule)!important;border-radius:0!important;color:inherit!important;text-decoration:underline}
+}
 @media(min-width:768px){
- /* Expand only the desktop Radar while a history table is visible.
-    Ordinary lists, chart settings and saved panel width are untouched. */
- #rightPanel:has(#sideWorkspace .radar-bot-body :not([hidden]) > [data-unified-bot] .pc-unified-extra:not([hidden]) > .pc-history-scroll){min-width:min(390px,45vw)!important}
- .pc-unified-history-summary{grid-template-columns:minmax(29px,.8fr) minmax(41px,1.2fr) minmax(27px,.9fr) minmax(29px,.95fr) minmax(max(32px,var(--pc-history-tp-min,0px)),1.05fr) minmax(29px,.95fr) minmax(var(--pc-history-net-min,86px),2.7fr)}
- .pc-history-content{min-width:calc(177px + max(32px,var(--pc-history-tp-min,0px)) + var(--pc-history-net-min,86px))}
- html #scanProWrap #scBotRows .pc-unified-only .pc-unified-extra .pc-unified-history-summary>:is(.pc-history-symbol,.j-sym-link,.pc-history-tp,.pc-unified-net-pnl,.pc-history-stamp){font-size:8.5px!important;letter-spacing:-.02em!important}
+ /* Expand only the desktop Radar while its complete history grid is open. */
+ #rightPanel:has(#sideWorkspace .radar-bot-body :not([hidden]) > [data-unified-bot] .pc-unified-extra:not([hidden]) > .pc-history-scroll){min-width:min(540px,48vw)!important}
+ html #scanProWrap #scBotRows .pc-unified-only .pc-unified-extra .pc-unified-history-summary>.pc-unified-net-pnl{font-size:8.5px!important;letter-spacing:-.02em!important}
+ .pc-unified-history-summary:not(summary)>span:last-child{font-size:8.5px;letter-spacing:-.025em}
 }
 .pc-unified-history-detail{margin:4px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;font-size:10px;overflow-wrap:anywhere}
 .pc-unified-history-detail p{margin:0}.pc-unified-tip{position:absolute;bottom:100%;left:0;z-index:12;background:var(--panel,#f3f6f4);border:1px solid var(--line,#b7c4bc);padding:3px 5px;border-radius:4px;box-shadow:0 2px 5px #0002;white-space:nowrap;max-width:min(240px,75vw);display:none;font-size:10px;line-height:1.2;overflow:hidden;text-overflow:ellipsis}
@@ -163,20 +167,37 @@ html #scanProWrap #scBotRows .pc-unified-only :is(.pc-unified-native-advanced,.p
 function installStyle(){if(document.getElementById('pcUnifiedSettingsStyles'))return;const s=E('style');s.id='pcUnifiedSettingsStyles';s.textContent=css;document.head.append(s);}
 const historyClock=new Intl.DateTimeFormat('tr-TR',{timeZone:'Europe/Istanbul',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
 const time=x=>Number.isFinite(x)&&x>0?historyClock.format(x):'—';
-function historyStamp(x){
- const v=E('span','pc-history-stamp','—');
- if(!Number.isFinite(x)||x<=0)return v;
+function historyBriefTime(x){
+ if(!Number.isFinite(x)||x<=0)return '—';
  const p=Object.fromEntries(historyClock.formatToParts(x).map(part=>[part.type,part.value]));
- v.replaceChildren(p.day+'-'+p.month,E('br'),p.hour+':'+p.minute);
- v.title=time(x)+' TSİ';
+ return p.day+'.'+p.month+'-'+p.hour+':'+p.minute;
+}
+function historyStamp(x){
+ const v=E('span','pc-history-stamp',historyBriefTime(x));
+ if(Number.isFinite(x)&&x>0)v.title=time(x)+' TSİ';
  return v;
 }
-function historyLabel(tag,cls,text,limit,label=text){
- const full=String(text),chars=Array.from(label);
- const el=E(tag,cls,chars.length>limit?chars.slice(0,limit).join('').trimEnd()+'..':label);
- el.title=full;
- return el;
+function historyLabel(tag,cls,text,label=text){
+ const el=E(tag,cls,String(label||'—'));el.title=String(text||'—');return el;
 }
+function historySplit(cls,upper,lower){
+ const v=E('span','pc-history-split '+cls);v.append(upper,lower);return v;
+}
+function historyPrice(x,raw){
+ if(!Number.isFinite(x)||x<=0)return E('span','pc-history-price','—');
+ const quote=String(raw.quote||'USDT').toUpperCase();
+ const v=E('span','pc-history-price',precise(x)+' '+(['USD','USDT','USDC'].includes(quote)?'$':quote));
+ v.title=String(x)+' '+quote;return v;
+}
+function historyFrame(raw,r){
+ const f=String(raw.frame??r.frame??'');
+ if(/^\d+s$/i.test(f))return f.slice(0,-1)+'h';
+ if(/^\d+d$/.test(f)&&f!=='1d'&&(!raw.frame||/^(?:15|30)d$/.test(f)))return f.slice(0,-1)+'m';
+ if(/^\d+G$/.test(f))return f.slice(0,-1)+'d';
+ if(/^\d+H$/.test(f))return f.slice(0,-1)+'w';
+ return f||'—';
+}
+function historyDirection(side){return side===1||/^(?:LONG|L)$/i.test(String(side))?'L':side===-1||/^(?:SHORT|S)$/i.test(String(side))?'S':'—';}
 function normalizeJournalRow(r){return {bot:displayLabel(r.botTag??r.bot??''),symbol:r.sym??r.symbol??'',frame:r.tf??r.frame??'',side:r.side??'',entryTime:r.entryAt??r.entryTime??null,exitTime:r.status==='open'?null:r.bootstrapExitAt??r.t??r.exitAt??null,entry:r.entry??null,exit:r.exit??r.exitPrice??null,qty:r.initialQty??r.qty??null,nominal:r.value??null,cashAtEntry:Number.isFinite(r.cashAtEntry)?r.cashAtEntry:null,cashAfter:Number.isFinite(r.cashAfter)?r.cashAfter:null,pnl:r.status==='open'&&r.historyUnrealized===null?null:r.pnl??r.net??null,fees:r.fees??null,funding:r.bootstrapFunding??r.funding??null,stop:r.stop??r.stopPrice??null,tp:[...(r.fills??r.realizedFills??[]).filter(x=>/^TP/i.test(x.kind||'')).map(x=>({at:x.at??x.t,text:x.kind+' '+fmt(x.price)})),...(r.addFills??[]).map(x=>({at:x.at,text:(r.side==='LONG'?'L-EKLE':'S-EKLE')+' '+fmt(x.amount)+' $ @ '+fmt(x.price)}))].sort((a,b)=>a.at-b.at).map(x=>x.text).join(' · ')||r.tpDetails||null,reason:displayLabel(r.reasonDetail??r.reason??''),status:r.status??''};}
 const historyHeaders=['Bot','Parite','Zaman','Yön','Giriş (TSİ)','Çıkış (TSİ)','Giriş fiyatı','Çıkış fiyatı','Miktar','Giriş Nominal USDT','Net K/Z','Komisyon','Fonlama','Stop','TP gerçekleşmeleri','Neden','Durum','Girişte Kasa USDT','Kapanış Sonrası Kasa USDT'];
 function historyTable(rows){return rows.map(normalizeJournalRow).map(r=>[r.bot,r.symbol,r.frame,r.side,time(r.entryTime),time(r.exitTime),r.entry,r.exit,r.qty,r.nominal,r.pnl,r.fees,r.funding,r.stop,r.tp,r.reason,r.status,r.cashAtEntry,r.cashAfter]);}
@@ -185,7 +206,8 @@ function historyTable(rows){return rows.map(normalizeJournalRow).map(r=>[r.bot,r
 const historyDetailColumns=['Kaynak','Gerçekleşen net K/Z','Açık K/Z','TP net (gerçekleşene dahil)','Kalan miktar','TP ayrıntıları (TSİ)',
  'Piyasa','Para birimi','Kayıt türü','Fiyat kayması','Gerçekleşmeler (TSİ)','Ekleme ayrıntıları (TSİ)',
  'Hedef fiyatı','İzlenen son fiyat','İşlem risk tutarı','Başlangıç miktarı','İlk stop fiyatı','TP1 hedefi','TP2 hedefi','TP3 hedefi',
- 'Başlangıç teminatı','Kalan teminat','Kaldıraç','Ağırlıklı kalan giriş fiyatı','Kalan giriş komisyonu','Sinyal zamanı (TSİ)'];
+ 'Başlangıç teminatı','Kalan teminat','Kaldıraç','Ağırlıklı kalan giriş fiyatı','Kalan giriş komisyonu','Sinyal zamanı (TSİ)',
+ 'TP gerçekleşme adedi','TP son gerçekleşme (TSİ)','TP toplam kapanan maliyet','TP toplam K/Z (%)'];
 const precise=x=>Number.isFinite(x)?x.toLocaleString('tr-TR',{maximumFractionDigits:12}):'—';
 const moneyFormat=new Intl.NumberFormat('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2});
 function money(x,signed=true){
@@ -201,17 +223,24 @@ function historyTP(raw){
  const tp=fills.length&&values.every(Number.isFinite)?values.reduce((v,n)=>v+n,0):null;
  return {fills,tp};
 }
-function makeHistoryTP(raw){
- const {fills,tp}=historyTP(raw),v=E('span','pc-history-tp');
- v.append(E('small','pc-history-tp-amount',money(tp)));
- if(fills.length){
-  const qty=fills[0].qty??fills[0].q;
-  const initial=raw.initialQty??raw.cardInitialQty??alfaHistoryLedger(raw)?.initialQty;
-  const share=fills.length===1&&Number.isFinite(initial)&&initial>0&&Number.isFinite(qty)&&qty>0?'%'+fmt(100*qty/initial):fills.length+' TP';
-  v.append(E('br'),share);
-  v.title='Gerçekleşen TP: '+fills.length+' · Net '+money(tp)+' (gerçekleşen K/Z’ye dahil)';
-  if(Number.isFinite(tp))v.dataset.pnlTone=tp>0?'profit':tp<0?'loss':'neutral';
- }else v.title='TP gerçekleşmesi kayıtlı değil';
+function historyTPMetrics(raw){
+ const {fills,tp}=historyTP(raw);
+ const times=fills.map(f=>f.at??f.t),dated=times.length&&times.every(t=>Number.isFinite(t)&&t>0);
+ const recent=dated?Math.max(...times):null;
+ const bases=fills.map(f=>historyBasis(raw,f).lastCost);
+ const basis=bases.length&&bases.every(positiveCost)?bases.reduce((a,b)=>a+b,0):null;
+ const pct=Number.isFinite(tp)&&positiveCost(basis)?100*tp/basis:null;
+ return {fills,tp,recent,basis,pct};
+}
+function makeHistoryTP(info){
+ const {fills,tp,recent,pct}=info;
+ const stamp=E('span','pc-history-tp-stamp',fills.length>1?fills.length+' TP · son '+historyBriefTime(recent):historyBriefTime(recent));
+ const amount=E('small','pc-history-tp-amount',compactNetValue(tp,pct));
+ amount.dataset.pnlTone=pnlTone(tp);
+ const v=historySplit('pc-history-tp',stamp,amount);
+ v.dataset.pnlTone=pnlTone(tp);
+ v.title=fills.length?fills.length+' gerçekleşen TP · üstte '+(fills.length>1?'son TP saati':'TP saati')+' (TSİ), altta toplam TP net ve kapanan payların maliyetine göre yüzde: '+money(tp)+' · '+fills.map(f=>time(f.at??f.t)).join(' | '):'TP gerçekleşmesi kayıtlı değil';
+ stamp.title=v.title;amount.title=v.title;
  return v;
 }
 // A closing fill's recorded net belongs to the reduced quantity, not the
@@ -383,11 +412,30 @@ function makeHistoryNet(info){
  return v;
 }
 function historySource(raw){
- if(raw.market==='KRAKEN_SPOT_PAPER'||raw.testExchange==='kraken')return 'Kraken Spot';
- if(raw.botTag==='RBB · Eski Binance')return 'Eski Binance';
- if(raw.market==='BINANCE_USDM'||raw.testExchange==='bnf')return 'Binance USD-M';
- if(raw.market==='BINANCE_SPOT_PAPER'||raw.testExchange==='bins')return 'Binance Spot';
+ // An explicit execution market takes precedence over a legacy source id.
+ if(raw.market==='KRAKEN_SPOT_PAPER')return 'Kraken Spot';
+ if(raw.market==='BINANCE_USDM')return 'Binance USD-M';
+ if(raw.market==='BINANCE_SPOT_PAPER')return 'Binance Spot';
+ if(raw.testExchange==='kraken')return 'Kraken Spot';
+ if(raw.testExchange==='bnf')return 'Binance USD-M';
+ if(raw.testExchange==='bins')return 'Binance Spot';
+ if(raw.botTag==='RBB · Eski Binance'&&!raw.market)return 'Eski Binance';
+ // These original engine records have an implicit Binance USD-M venue
+ // when no other market is serialized. Never use the currently open chart.
+ if(!raw.market&&!raw.testExchange&&(raw.engineVersion==='ALFA_PA2'&&!raw.cloudPaper||
+   /^(?:rev|don):/.test(String(raw.id||''))&&positiveCost(raw.initialQty)&&Array.isArray(raw.fills)))return 'Binance USD-M';
  return raw.market||raw.testExchange||'';
+}
+function historyVenue(raw){
+ // Never infer a venue from a chart symbol's text or a configured target.
+ // These are the execution record's explicit market / source fields.
+ const market=String(raw.market||'').toUpperCase(),ex=String(raw.testExchange||raw.venue||raw.exchange||'').toLowerCase();
+ if(market==='KRAKEN_SPOT_PAPER')return 'KRAKEN';
+ if(/^BINANCE_(?:USDM|SPOT_PAPER|COINM)$/.test(market))return 'BİNANCE';
+ if(ex==='kraken')return 'KRAKEN';
+ if(/^(?:bnf|bins|bn|binance|binance_usdm|binance_spot|binance_coinm)$/.test(ex)||/^(?:Binance|Eski Binance)/.test(historySource(raw)))return 'BİNANCE';
+ const known={bybit:'BYBIT',okx:'OKX',gate:'GATE',bitget:'BITGET',mexc:'MEXC',kucoin:'KUCOIN',bingx:'BINGX',whitebit:'WHITEBIT',coinbase:'COINBASE',bitfinex:'BITFINEX',bitstamp:'BITSTAMP',gemini:'GEMINI',poloniex:'POLONIEX',hyperliquid:'HYPERLIQUID',aster:'ASTER',dydx:'DYDX'};
+ return known[ex]||'—';
 }
 function historyEvent(raw,f){
  const value=historyFillNet(raw,f),stamp=f.at??f.t;
@@ -397,9 +445,9 @@ function historyEvent(raw,f){
   ...field('İşlem değeri',f.amount),...field('Teminat',f.margin),...field('Eklemede kasa',f.cashAtAdd),...field('İşlem sonrası kasa',f.cashAfter),
   ...(Number.isFinite(f.ref)?['Referans '+exact(f.ref)]:[]),...(Number.isFinite(f.exchangeAt)?['Borsa zamanı (TSİ) '+time(f.exchangeAt)]:[]),...(Number.isFinite(f.receivedAt)?['Alınma zamanı (TSİ) '+time(f.receivedAt)]:[])].join(' · ');
 }
-function historyDetails(raw,r,rbb){
+function historyDetails(raw,r,rbb,tpInfo=historyTPMetrics(raw)){
  const open=raw.status==='open',cloud=raw.cloudPaper&&raw.market==='KRAKEN_SPOT_PAPER',alfa=alfaHistoryLedger(raw);
- const source=historySource(raw),{fills,tp}=historyTP(raw);
+ const source=historySource(raw),{fills,tp,recent,basis,pct}=tpInfo;
  let realized=null,remaining=null,qty=null;
  if(rbb){
   remaining=open&&cloud?raw.historyUnrealized:open&&raw.researchPaper&&Number.isFinite(raw.pnl)&&Number.isFinite(raw.realizedPartialPnl)?raw.pnl-raw.realizedPartialPnl:null;
@@ -416,32 +464,35 @@ function historyDetails(raw,r,rbb){
  const events=fills.map(f=>historyEvent(raw,f)),adds=executions.filter(f=>/^(ADD|ADD_REV|L-EKLE|S-EKLE)$/i.test(f.kind||'')||add.includes(f));
  const detail=[['Kaynak',source||'—'],['Gerçekleşen net K/Z',money(realized)]];
  if(open)detail.push(['Kalan miktar',precise(qty)],['Açık K/Z',money(remaining)]);
- if(fills.length)detail.push(['TP net (gerçekleşene dahil)',money(tp)]);
+ if(fills.length)detail.push(['TP net (gerçekleşene dahil)',money(tp)],['TP gerçekleşme adedi',String(fills.length)],['TP son gerçekleşme (TSİ)',time(recent)],['TP toplam kapanan maliyet',money(basis,false)],['TP toplam K/Z (%)',Number.isFinite(pct)?compactNetFormat.format(pct)+'%':'—']);
  const initial=raw.initialQty??raw.cardInitialQty??alfa?.initialQty??null,extraValues=[
   raw.target??raw.tpTarget??null,raw.mark??raw.lastPrice??null,raw.riskCash??raw.tradeRiskCash??null,initial,
   raw.initStop??raw.initialStop??null,raw.tp1??null,raw.tp2??null,raw.tp3??null,raw.initialMargin??null,raw.marginRemaining??null,
   raw.leverage??null,raw.basisEntry??null,raw.basisFee??null];
  for(const [name,val] of historyDetailColumns.slice(12,25).map((name,i)=>[name,extraValues[i]]))if(Number.isFinite(val))detail.push([name,precise(val)]);
  if(Number.isFinite(raw.signalAt??raw.signalTs))detail.push(['Sinyal zamanı',time(raw.signalAt??raw.signalTs)]);
- return {detail,events:executions.map(f=>historyEvent(raw,f)),columns:[source,realized,remaining,tp,qty,events.join(' | '),raw.market??null,raw.quote??null,raw.source??null,raw.slippage??null,executions.map(f=>historyEvent(raw,f)).join(' | '),adds.map(f=>historyEvent(raw,f)).join(' | '),...extraValues,time(raw.signalAt??raw.signalTs)]};
+ return {detail,events:executions.map(f=>historyEvent(raw,f)),columns:[source,realized,remaining,tp,qty,events.join(' | '),raw.market??null,raw.quote??null,raw.source??null,raw.slippage??null,executions.map(f=>historyEvent(raw,f)).join(' | '),adds.map(f=>historyEvent(raw,f)).join(' | '),...extraValues,time(raw.signalAt??raw.signalTs),fills.length,time(recent),basis,pct]};
 }
 function appendHistoryRow(d,adapter,raw,r){
  const sum=E('summary','pc-unified-history-summary');
- // RBB's source suffix is metadata, shown in the expanded detail and Excel.
- const rbb=adapter.key==='rev',label=rbb&&/^RBB · (Bulut|Eski Binance)$/.test(r.bot)?'RBB':r.bot;
- sum.append(historyLabel('span','pc-history-bot',r.bot,5,label));
+ // Venue stays in the bot cell's lower row, not a separate record line.
+ const tpInfo=historyTPMetrics(raw),rbb=adapter.key==='rev',label=rbb&&/^RBB(?:-CZF)?(?: Bot)?(?: · (?:Bulut|Eski Binance))?$/i.test(r.bot)?'RBB-CZF':r.bot;
+ const venue=historyLabel('span','pc-history-venue',historySource(raw)||'İşlem kaynağı kayıtlı değil',historyVenue(raw));
+ sum.append(historySplit('pc-history-bot-cell',historyLabel('span','pc-history-bot',r.bot,label),venue));
  if(adapter.key==='alfa'&&window.PusulaAlfaPaperChart?.forward(raw)){
-  const b=historyLabel('button','j-sym-link',r.symbol,6);b.type='button';
+  const b=historyLabel('button','j-sym-link pc-history-symbol pc-history-merged',r.symbol);b.type='button';
   b.setAttribute('aria-label',r.symbol+' · Sanal işlemi grafikte aç');
   b.onclick=ev=>{ev.preventDefault();ev.stopPropagation();void window.__pcOpenAlfaPaperChart(raw);};
   sum.append(b);
- }else sum.append(historyLabel('span','pc-history-symbol',r.symbol,6));
- const tf=E('span','',r.frame);tf.title=r.frame;
- sum.append(tf,historyStamp(r.entryTime),makeHistoryTP(raw),historyStamp(r.exitTime));
+ }else sum.append(historyLabel('span','pc-history-symbol pc-history-merged',r.symbol));
+ sum.append(historyLabel('span','pc-history-merged pc-history-frame',r.frame,historyFrame(raw,r)),
+  historyLabel('span','pc-history-merged pc-history-direction',r.side,historyDirection(r.side)),
+  historySplit('pc-history-entry',historyStamp(r.entryTime),historyPrice(r.entry,raw)),makeHistoryTP(tpInfo),
+  historySplit('pc-history-exit',historyStamp(r.exitTime),historyPrice(raw.status==='closed'?(raw.exitPrice??(r.exit!==r.exitTime?r.exit:null)):null,raw)));
  const totals=historyNet(raw,r,rbb);
  sum.append(makeHistoryNet(totals));
  const body=E('div','pc-unified-history-detail');
- const info=historyDetails(raw,r,rbb);
+ const info=historyDetails(raw,r,rbb,tpInfo);
  for(const [name,value]of [['Bot',r.bot],['Parite',r.symbol],['Yön',r.side],['Durum',r.status==='open'?'Açık':r.status==='closed'?'Kapalı':r.status],
   ['Giriş saati',time(r.entryTime)],['Çıkış saati',time(r.exitTime)],['Giriş fiyatı',fmt(r.entry)],['Çıkış fiyatı',fmt(r.exit)],
   ['Miktar',precise(r.qty)],['Giriş nominali',fmt(r.nominal)],['Girişte kasa',fmt(r.cashAtEntry)],['Kapanış sonrası kasa',fmt(r.cashAfter)],
@@ -670,7 +721,7 @@ function mount(host,adapter){
  function renderHistory(){
   if(section!=='history')return;
   const rows=adapter.history?.()||[],header=E('div','pc-unified-history-summary');
-  for(const label of ['Bot','Parite','Zaman','Giriş','TP','Çıkış','NET K/Z'])header.append(E('span','',label));
+  for(const label of ['Bot','Parite','Zaman','Yön','Giriş','TP','Çıkış','NET K/Z'])header.append(E('span','',label));
   const focus=document.activeElement;
   const opened=new Set([...extra.querySelectorAll('details[open]')].map(d=>d.dataset.key));
   const previous=focus?.closest('.pc-unified-history-row')?.dataset.key;
@@ -701,19 +752,42 @@ function mount(host,adapter){
   fragment.append(b);
   if(focus?.parentElement===extra&&focus.tagName==='BUTTON')restore=b;
   extra.replaceChildren(fragment);
-  // Keep each K/Z amount on one line. The table, not the whole page, scrolls
-  // if its complete text cannot fit; preserve the user's scroll position.
-  const minNet=Math.max(86,...[...content.querySelectorAll('.pc-history-pnl-line')].map(el=>{
-   return Math.ceil([...el.children].reduce((sum,child)=>{
-    const r=document.createRange();r.selectNodeContents(child);
-    return sum+r.getBoundingClientRect().width;
-   },0))+5;
-  }));
-  content.style.setProperty('--pc-history-net-min',minNet+'px');
-  const tpMin=Math.max(0,...[...content.querySelectorAll('.pc-history-tp-amount')].map(el=>{
-   const r=document.createRange();r.selectNodeContents(el);return Math.ceil(r.getBoundingClientRect().width)+2;
-  }));
-  content.style.setProperty('--pc-history-tp-min',tpMin+'px');
+  // Measure only this table's columns. Full bot, pair, timestamps, prices
+  // and K/Z remain intact even when a narrow screen needs its own scroll.
+  const rangeWidth=el=>{const r=document.createRange();r.selectNodeContents(el);return r.getBoundingClientRect().width;};
+  const weights=[1.1,1,.65,.45,1,1,1,1.6];
+  function measureWidths(){
+   const widths=[46,45,29,23,59,59,59,86];
+   for(const row of content.querySelectorAll('.pc-unified-history-summary')){
+    [...row.children].forEach((cell,i)=>{
+     if(i>=widths.length)return;
+     let textWidth=rangeWidth(cell);
+     if(cell.classList.contains('pc-unified-net-pnl')){
+      textWidth=Math.max(...[...cell.children].map(line=>[...line.children].reduce((sum,child)=>sum+rangeWidth(child),0)+2));
+     }else if(cell.classList.contains('pc-history-split')){
+      textWidth=Math.max(...[...cell.children].map(rangeWidth));
+     }
+     widths[i]=Math.max(widths[i],Math.ceil(textWidth)+9);
+    });
+   }
+   return widths;
+  }
+  let widths=measureWidths();
+  // Preserve normal names/tickers such as RBB-CZF and BTCUSDT.P. When
+  // unusually long labels alone make a compact card too wide, abbreviate
+  // only the display label; titles, detail rows, exports and click targets
+  // still hold the original value.
+  if(scroll.clientWidth>0&&widths.reduce((a,b)=>a+b,0)+1>scroll.clientWidth){
+   for(const [selector,threshold,keep] of [['.pc-history-bot',8,5],['.pc-history-symbol',9,6]]){
+    for(const el of content.querySelectorAll(selector)){
+     const chars=Array.from(el.textContent);
+     if(chars.length>threshold)el.textContent=chars.slice(0,keep).join('').trimEnd()+'..';
+    }
+   }
+   widths=measureWidths();
+  }
+  content.style.setProperty('--pc-history-columns',widths.map((w,i)=>'minmax('+w+'px,'+weights[i]+'fr)').join(' '));
+  content.style.minWidth=(widths.reduce((a,b)=>a+b,0)+1)+'px';
   scroll.scrollLeft=previousScroll;
   restore?.focus({preventScroll:true});
  }
