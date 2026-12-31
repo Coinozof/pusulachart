@@ -779,7 +779,7 @@ window.PusulaAccountWorkspace = (() => {
     clearInterval(checker);
     checker=setInterval(()=>{
       if (identity && (active()||journalOnly||following()) && (!document.hidden || hasPendingBotJournal()) && navigator.onLine) sync(active()||journalOnly?'auto':'follow');
-      if (identity&&!document.hidden&&(document.getElementById('revBotCard')?.getClientRects().length||document.getElementById('j-test-device-controls')?.getClientRects().length||spotPanels().some(p=>p.open&&p.getClientRects().length))&&Date.now()-spotLast>=15000)spotControl('status');
+      if (identity&&!document.hidden&&(document.getElementById('revBotCard')?.getClientRects().length||document.getElementById('j-test-device-controls')?.getClientRects().length||document.getElementById('j-dashboard-controls')?.getClientRects().length||spotPanels().some(p=>p.open&&p.getClientRects().length))&&Date.now()-spotLast>=15000)spotControl('status');
       if(identity&&alfaCloudEnabled()&&!document.hidden&&Date.now()-alfaCloudLast>=15000)alfaCloudControl('status');
       if(identity&&(!['localhost','127.0.0.1'].includes(location.hostname)||/(?:^|[?&])avwapCloudV1=preview(?:&|$)/.test(location.search||''))&&!document.hidden&&Date.now()-avwapCloudLast>=15000)avwapCloudControl('status');
       if (currentPilotVisible() && !pilotComparison && pilotResult?.state==='running' && Date.now()-pilotLastFetch>=30000)

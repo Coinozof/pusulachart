@@ -7138,6 +7138,9 @@ html[data-pc-finish] .prof-auth-tabs {border-radius:12px;box-shadow:var(--finish
 .ict-orb[hidden],.ict-chart-card[hidden]{display:none!important}
 .ict-orb button,.ict-chart-card button{cursor:pointer;font:600 11px var(--font);color:var(--fg);background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:5px 8px}
 .ict-orb .ict-ball{width:32px;height:32px;padding:0;border-radius:50%;font:800 9px var(--mono);background:color-mix(in srgb,var(--panel2) 68%,transparent);border:1px solid color-mix(in srgb,var(--fg) 22%,transparent);transition:transform .38s cubic-bezier(.22,1,.36,1),opacity .2s}
+/* Keep the icon and its absolute drawer one continuous pointer target. */
+.ict-orb.open{padding-bottom:4px}
+.ict-orb:not(.open) .ict-drawer{pointer-events:none;interactivity:inert}
 .ict-orb.open .ict-ball{transform:rotate(360deg)}
 .ict-orb[data-visible="false"] .ict-ball{opacity:.5}
 .ict-orb[data-running="true"] .ict-ball{box-shadow:0 0 0 2px var(--up,#22c55e)}
@@ -8864,7 +8867,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
                 <select id="j-period" class="sel" aria-label="Özet dönemi"><option value="day">Günlük</option><option value="week">Haftalık</option><option value="month" selected>Aylık</option><option value="year">Yıllık</option></select>
                 <select id="j-year" class="sel" aria-label="Takvim yılı" hidden></select>
                 <select id="j-month" class="sel" aria-label="Takvim ayı" hidden></select>
-                <select id="j-dash-source" class="sel j-source-sel" aria-label="K/Z Rapor Kaynağı"><option value="all" selected>Birleşik</option><option value="projection">Long/Short</option><option value="indicator">Gösterge</option><option value="backtest">Test Et · Tümü</option><option value="backtest-desktop">Test Et · Bilgisayar</option><option value="backtest-mobile">Test Et · Mobil</option></select>
+                <select id="j-dash-source" class="sel j-source-sel" aria-label="K/Z Rapor Kaynağı"><option value="all" selected>Birleşik</option><option value="projection">Long/Short</option><option value="indicator">Gösterge</option><option value="backtest">Test Et · Tümü</option><option value="backtest-desktop">Test Et · Bilgisayar</option><option value="backtest-mobile">Test Et · Mobil</option><option value="backtest-cloud">Test Et · Bulut Botu</option></select>
                 <select id="j-unit" class="sel" aria-label="Para birimi" hidden></select>
                 <div class="journal-view-toggle" role="group" aria-label="Ana Tablo görünümü">
                   <button type="button" data-j-layout="periods" title="Dönemlere göre özet" aria-label="Dönemlere göre özet" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 20h17M5 20v-7h4v7m1.5 0V5h4v15m1.5 0v-11h4v11"/><path class="icon-trace" d="M10.5 20V5h4v15"/></svg></button>
@@ -12302,7 +12305,7 @@ function* paintPineSteps(ctx,out,X){
 <script src="./futures-data-engine.js?v=202612252105"></script>
 <script src="market-venues.js?v=20261231-venues"></script>
 <script src="alfa-pa-v2/chart.js?v=20261231-alfa-paper"></script>
-<script src="bot-journal-display.js?v=20261230-rbb-name"></script><script src="./account-workspace.js?v=20261230-rbb-name"></script>
+<script src="bot-journal-display.js?v=20261230-rbb-name"></script><script src="./account-workspace.js?v=20261231-panel"></script>
 <script src="./avwap3x-panel.js?v=202612261608"></script>
 <script src="./bot-time-select.js?v=202612252324"></script>
 <script src="./czf-mtf-backtest.js?v=20261230-rbb-name"></script>
@@ -47150,10 +47153,14 @@ function journalMonthGrid(monthly, yearStr, currentMonth, unit) {
   return `<div class="journal-month-grid" aria-label="${yearStr} aylık kâr ve zarar özeti">${cards}</div>`;
 }
 let journalClearScope = null;
-function captureDashboardClear(trades, unit, timezone, prefix='') {
-  const rows=trades.filter(tr=>tr.status==='closed' && Number.isFinite(tr.pnl) && Number.isFinite(tr.t) &&
+function captureDashboardScope(trades, unit, timezone, prefix='') {
+  const visible=trades.filter(tr=>tr.status==='closed' && Number.isFinite(tr.pnl) && Number.isFinite(tr.t) &&
     (tr.quote || (tr.sym+' birimi'))===unit && (!prefix || journalPeriodKey(tr.t,'day',timezone).startsWith(prefix)));
-  journalClearScope={rows,shared:sharedJournalDashboard(),label:[$('#j-dash-source')?.selectedOptions[0]?.textContent,prefix,unit].filter(Boolean).join(' · ')};
+  // Cloud executions belong to their own ledgers. They can be exported, never cleared here.
+  const shared=sharedJournalDashboard();
+  const rows=shared&&!accountWorkspace.active() ? [] : visible.filter(tr=>!tr.cloudPaper);
+  journalClearScope={rows,visible,shared,label:[$('#j-dash-source')?.selectedOptions[0]?.textContent,prefix,unit].filter(Boolean).join(' · ')};
+  $('#j-clear-all-btn').hidden=!rows.length;
 }
 function renderJournalDashboard(trades, sharedTimezone) {
   const calendar=journalLayout==='calendar';
@@ -47167,37 +47174,40 @@ function renderJournalDashboard(trades, sharedTimezone) {
   const bucket=calendar ? (yearlyCal ? 'month' : 'day') : period;
   const periods=journalTotals(trades,bucket,tz);
   const units=[...new Set(periods.map(row=>row.unit))].sort();
-  const defaultUnit=sharedTimezone ? 'USD' : journalQuote(curSym);
+  // A manual USD entry used to hide the USDT paper calendar. Keep the user's
+  // explicit unit, otherwise prefer USDT when there are bot closures in it.
+  const usdtBots=trades.some(tr=>isBotTestRow(tr)&&tr.status==='closed'&&tr.quote==='USDT'&&Number.isFinite(tr.pnl)&&Number.isFinite(tr.t));
+  const defaultUnit=usdtBots ? 'USDT' : sharedTimezone ? 'USD' : journalQuote(curSym);
   const unit=units.includes(journalUnit) ? journalUnit : units.includes(defaultUnit) ? defaultUnit : units[0] || '';
-  setJournalOptions('#j-unit',units,unit,currencySymbol);
+  setJournalOptions('#j-unit',units,unit);
   $('#j-unit').hidden=units.length<2;
   const visible=periods.filter(row=>row.unit===unit);
   if (!calendar) {
-    captureDashboardClear(trades,unit,tz);
+    captureDashboardScope(trades,unit,tz);
     return journalPeriodTable(visible,period);
   }
 
   const today=journalPeriodKey(Date.now(),'day',tz), currentMonth=today.slice(0,7), currentYear=today.slice(0,4);
   if (yearlyCal) {
-    const yearsWithData=[...new Set(periods.map(row=>row.key.slice(0,4)))];
+    const yearsWithData=[...new Set(visible.map(row=>row.key.slice(0,4)))];
     const curYNum=Number(currentYear);
     const recentYears=Array.from({length:5},(_,i)=>String(curYNum-i));
     const years=[...new Set([...recentYears,...yearsWithData])].sort().reverse();
     const displayYear=journalYear && years.includes(journalYear) ? journalYear : yearsWithData[0] || currentYear;
     setJournalOptions('#j-year',years,displayYear);
     const monthly=visible.filter(row=>row.key.startsWith(displayYear+'-'));
-    captureDashboardClear(trades,unit,tz,displayYear);
+    captureDashboardScope(trades,unit,tz,displayYear);
     return journalMonthGrid(monthly,displayYear,currentMonth,unit);
   }
 
-  const monthsWithData=[...new Set(periods.map(row=>row.key.slice(0,7)))];
+  const monthsWithData=[...new Set(visible.map(row=>row.key.slice(0,7)))];
   const [year,month]=currentMonth.split('-').map(Number);
   const recent=Array.from({length:12},(_,i)=>new Date(Date.UTC(year,month-1-i,1)).toISOString().slice(0,7));
   const months=[...new Set([...recent,...monthsWithData])].sort().reverse();
   const displayMonth=journalMonth && months.includes(journalMonth) ? journalMonth : monthsWithData[0] || currentMonth;
   setJournalOptions('#j-month',months,displayMonth);
   const daily=visible.filter(row=>row.key.startsWith(displayMonth));
-  captureDashboardClear(trades,unit,tz,displayMonth);
+  captureDashboardScope(trades,unit,tz,displayMonth);
   return journalCalendar(daily,displayMonth,today,unit,period);
 }
 
@@ -47205,7 +47215,7 @@ const journalTestFilters={scan:'',sym:'',side:'',status:'',device:''};
 const botTestDevice=row=>!isBotTestRow(row)?'':row.cloudPaper?'cloud':row.source==='ai_sim_mobile'?'mobile':
   row.runDevice==='desktop'?'desktop':'legacy';
 const botTestDeviceName=row=>({mobile:'Mobil',desktop:'Bilgisayar',legacy:'Eski kayıt',cloud:'Bulut Botu · Kraken Spot'}[botTestDevice(row)]||'');
-const journalTestSources=new Set(['backtest','backtest-desktop','backtest-mobile']);
+const journalTestSources=new Set(['backtest','backtest-desktop','backtest-mobile','backtest-cloud']);
 const journalTestBySource=(rows,source)=>rows.filter(row=>isBotTestRow(row) &&
   (source==='backtest' || botTestDevice(row)===source.slice('backtest-'.length)));
 let journalDisplayedTestRows=[];
@@ -47380,6 +47390,7 @@ function writeJournalHtml(html, force=false) {
   const out=$('#j-list');
   if (!force && document.activeElement && out.contains(document.activeElement) && document.activeElement.classList.contains('j-th-flt')) return;
   const scroll=out.firstElementChild?.scrollLeft || 0;
+  if (activeJournalDayCell) closeJournalDayPopover();
   out.innerHTML=html;
   if (out.firstElementChild) out.firstElementChild.scrollLeft=scroll;
   journalRenderedHtml=html;
@@ -47477,39 +47488,68 @@ setInterval(()=>{
 
 
 function sharedJournalDashboard() {
-  return journalView==='dashboard' && journalDashSource!=='indicator' && accountWorkspace.active();
+  return journalView==='dashboard' && journalDashSource!=='indicator' &&
+    (accountWorkspace.active() || !!accountWorkspace.readJournalReport?.());
+}
+function dashboardShowsBots() {
+  return journalView==='dashboard' && (journalDashSource==='all'||journalTestSources.has(journalDashSource));
+}
+function historicalBotRow(row) {
+  return row.source==='backtest' || isBotTestRow(row) &&
+    (row.backtest===true || row.isBacktest===true || /\[Backtest\]|^backtest$/i.test(row.note||''));
 }
 function sharedDashboardRows(report, forClear=false) {
   if (!report) return [];
-  const selected=journalDashSource==='projection' ? report.rows.filter(row=>row.source==='projection')
-    : journalTestSources.has(journalDashSource) ? journalTestBySource(report.rows,journalDashSource) : report.rows;
-  return selected.map(row=>{
+  const displayed=report.rows.filter(row=>!historicalBotRow(row)).map(row=>{
     const display=['projection','paper','indicator'].includes(row.source) || isBotTestRow(row) ? row
       : {...row,quote:'USD',source:'manual',status:'closed',reason:'manual'};
     return forClear ? {...display,_journalRaw:row} : display;
   });
+  if(journalDashSource==='projection')return displayed.filter(r=>r.source==='projection');
+  // Use only confirmed workspace rows, never concatenate the local device copy.
+  const merged=cloudJournalRows(displayed);
+  return journalTestSources.has(journalDashSource) ? journalTestBySource(merged,journalDashSource) : merged;
 }
 window.addEventListener('pusula-cloud-test-journal',()=>{
   if (!journalPanelOpen()) return;
   if (journalView==='backtest' || sharedJournalDashboard()) renderJournal();
 });
 function cloudJournalRows(deviceRows){
-  const clouds=[accountWorkspace.alfaCloudRead?.(),accountWorkspace.avwapCloudRead?.()].filter(x=>x?.loaded),seen=new Set();
+  const clouds=[accountWorkspace.alfaCloudRead?.(),accountWorkspace.avwapCloudRead?.()].filter(x=>x?.loaded);
   const rows=clouds.flatMap(cloud=>[...(cloud.session?.history||[]),...(cloud.archives||[]).flatMap(a=>a.history||[])]);
   rows.push(...PusulaBotJournalDisplay.rbbSpotRows(accountWorkspace.readSpotState?.()));
   const identity=r=>journalBotTag(r.botTag??r.bot)+':'+r.id;
-  const live=rows.filter(r=>{
+  const live=new Map();
+  for(const r of rows){
+    if(!r?.cloudPaper||r.testExchange!=='kraken'||!r.id||!['open','closed'].includes(r.status)||
+      (r.market&&r.market!=='KRAKEN_SPOT_PAPER')||historicalBotRow(r))continue;
     const key=identity(r);
-    if(!r.cloudPaper||r.testExchange!=='kraken'||!r.id||seen.has(key))return false;
-    seen.add(key);return true;
-  }).map(r=>({...r,_jIdx:undefined}));
+    if(live.has(key)&&(live.get(key).status==='closed'||r.status!=='closed'))continue;
+    live.set(key,{...r,_jIdx:undefined,source:'ai_sim',quote:r.quote||'USDT',
+      t:r.status==='closed' ? r.exitAt??r.t : null,pnl:r.pnl??r.net});
+  }
   // A previously mirrored Kraken row cannot duplicate the current server row.
-  return live.concat(deviceRows.filter(r=>!r.cloudPaper||!seen.has(identity(r))));
+  const merged=[...live.values()],seen=new Map();
+  for(const row of deviceRows){
+    if(!isBotTestRow(row)||!row.id){merged.push(row);continue;}
+    const key=identity(row);
+    if(row.cloudPaper&&live.has(key))continue;
+    const id=(row.cloudPaper?'cloud:':'device:')+key;
+    const i=seen.get(id);
+    if(i===undefined){seen.set(id,merged.length);merged.push(row);}
+    else if(merged[i].status==='open'&&row.status==='closed')merged[i]=row;
+  }
+  return merged;
 }
-window.addEventListener('pusula-alfa-paper-state',()=>{if(curSym.src==='kraken')sched();if(journalPanelOpen()&&journalView==='backtest'&&!accountWorkspace.alfaCloudRead()?.busy)renderJournal();});
-window.addEventListener('pusula-spot-paper-state',()=>{if(journalPanelOpen()&&journalView==='backtest'&&!accountWorkspace.readSpotState()?.busy)renderJournal();});
-window.addEventListener('pusula-avwap-paper-state',()=>{if(journalPanelOpen()&&journalView==='backtest'&&!accountWorkspace.avwapCloudRead()?.busy)renderJournal();});
-function renderJournal() {
+function refreshPaperJournal(){
+  // A cloud status event must not trigger the local paper price/exit engine.
+  if(journalPanelOpen()&&(journalView==='backtest'||dashboardShowsBots()))renderJournal({paperRefresh:true});
+}
+window.addEventListener('pusula-alfa-paper-state',()=>{if(curSym.src==='kraken')sched();if(!accountWorkspace.alfaCloudRead()?.busy)refreshPaperJournal();});
+window.addEventListener('pusula-spot-paper-state',()=>{if(!accountWorkspace.readSpotState()?.busy)refreshPaperJournal();});
+window.addEventListener('pusula-avwap-paper-state',()=>{if(!accountWorkspace.avwapCloudRead()?.busy)refreshPaperJournal();});
+window.addEventListener('pusula-paper-account-ready',refreshPaperJournal);
+function renderJournal({paperRefresh=false}={}) {
   journalClearScope=null;
   journalDisplayedTestRows=[];
   const dashboard=journalView==='dashboard', sourceView=journalView==='indicator', risk=journalView==='risk';
@@ -47545,10 +47585,12 @@ function renderJournal() {
   }
   if (risk) { calcRisk(); return; }
   if (archiveView) { renderJournalBacktests(); return; }
-  if (aiSimView) {
-    if (typeof window.pcUpdateAiSimTrades === 'function') window.pcUpdateAiSimTrades();
+  if (!paperRefresh && (aiSimView||dashboardShowsBots()) && !document.hidden && journalPanelOpen()) {
     const spot=accountWorkspace.readSpotState?.();
-    if(spot&&!spot.busy&&!spot.error&&!document.hidden&&journalPanelOpen()&&Date.now()-(spot.checkedAt||0)>=15000)void accountWorkspace.spotControl('status');
+    if(spot&&!spot.busy&&!spot.error&&Date.now()-(spot.checkedAt||0)>=15000)void accountWorkspace.spotControl('status');
+  }
+  if (aiSimView) {
+    if (!paperRefresh && typeof window.pcUpdateAiSimTrades === 'function') window.pcUpdateAiSimTrades();
     const aiRows=cloudJournalRows(cloudAiView
       ? (cloudTestRows || state.journal.filter(isBotTestRow))
         .map(row=>({...row,_jIdx:undefined}))
@@ -47646,15 +47688,15 @@ function renderJournal() {
       : 'Ortak işlem kayıtları yükleniyor…';
     writeJournalHtml(report ? renderJournalDashboard(sharedDashboardRows(report,true),report.timezone)
       : '<p class="journal-empty" role="status">Ortak işlem kayıtları yükleniyor…</p>');
-    if (activeJournalDayCell && !activeJournalDayCell.isConnected) closeJournalDayPopover();
     return;
   }
   const paperView=journalView==='paper', drawingsView=journalView==='projection', combined=dashboard || journalView==='all';
   const projections=drawingsView || combined ? state.journal.flatMap((row,_jIdx)=>row.source==='projection'?[{...row,_jIdx}]:[]) : [];
   const paper=paperView || combined ? state.journal.flatMap((row,_jIdx)=>row.source==='paper'?[{...row,_jIdx}]:[]) : [];
-  const aiSims=combined ? state.journal.flatMap((row,_jIdx)=>isBotTestRow(row)?[{...row,_jIdx}]:[]) : [];
+  const deviceRows=combined ? state.journal.flatMap((row,_jIdx)=>isBotTestRow(row)?[{...row,_jIdx}]:[]) : [];
+  const aiSims=dashboardShowsBots() ? cloudJournalRows(deviceRows.filter(row=>!historicalBotRow(row))) : deviceRows;
   const manual=combined
-    ? state.journal.flatMap((row,_jIdx)=>row.source==='projection'||row.source==='paper'||isBotTestRow(row)?[]:[{...row,index:_jIdx,_jIdx,quote:'USD',source:'manual',status:'closed',reason:'manual'}]) : [];
+    ? state.journal.flatMap((row,_jIdx)=>row.source==='projection'||row.source==='paper'||isBotTestRow(row)||(dashboard&&row.source==='backtest')?[]:[{...row,index:_jIdx,_jIdx,quote:'USD',source:'manual',status:'closed',reason:'manual'}]) : [];
   const sources=drawingsView || paperView ? [] : journalSources();
   const source=journalSelection(sources);
   const context=journalContext(source);
@@ -47666,7 +47708,7 @@ function renderJournal() {
   const indicatorInfo=busy ? 'Seçili kaynak hesaplanıyor…' : snapshot?.note ||
     (replay.active ? 'Tekrar oynatma sırasında gösterge günlüğü duraklatıldı.' : isLoading ? 'Grafik verileri yükleniyor…' :
       source ? 'Sonuçları görmek için Hesapla’ya basın.' : 'Hesaplamak için grafikteki bir göstergeyi veya stratejiyi seçin.');
-  if (dashboard && typeof window.pcUpdateAiSimTrades === 'function') window.pcUpdateAiSimTrades();
+  if (dashboard && !paperRefresh && typeof window.pcUpdateAiSimTrades === 'function') window.pcUpdateAiSimTrades();
   const dashScope=journalDashSource==='projection' ? 'Long/Short pozisyon işlemleri'
     : journalDashSource==='indicator' ? (snapshot?.rows.length ? source.name+' · Gösterge işlemleri' : 'Gösterge işlemleri (önce Gösterge sekmesinden hesaplayın)')
     : journalTestSources.has(journalDashSource) ? ($('#j-dash-source').selectedOptions[0]?.textContent || 'Test Et')
@@ -47904,8 +47946,10 @@ function exportJournalExcel() {
   const manual=state.journal.flatMap(row=>row.source==='projection'||row.source==='paper'||isBotTestRow(row)?[]:[{...row,quote:'USD',source:'manual',status:'closed',reason:'manual'}]);
   const sources=journalSources(), source=journalSelection(sources), context=journalContext(source);
   const snapshot=matchesJournalContext(journalSnapshot,context) ? journalSnapshot : null;
-  const effSource=journalView==='dashboard' ? journalDashSource : journalView;
-  const list=journalView==='backtest' ? journalDisplayedTestRows : sharedJournalDashboard() ? sharedDashboardRows(report) : effSource==='projection' ? projections : effSource==='paper' ? paper : journalTestSources.has(effSource) ? journalTestBySource(aiSims,effSource) : effSource==='indicator' ? (snapshot?.rows||[]) : [...projections,...paper,...aiSims,...(snapshot?.rows||[]),...manual];
+  const list=journalView==='backtest' ? journalDisplayedTestRows
+    : journalView==='dashboard' ? (journalClearScope?.visible||[])
+    : journalView==='projection' ? projections : journalView==='paper' ? paper
+    : journalView==='indicator' ? (snapshot?.rows||[]) : [...projections,...paper,...aiSims,...(snapshot?.rows||[]),...manual];
   if (!list.length) { toast('İndirilecek işlem kaydı bulunamadı.'); return; }
   const sortTime=tr=>tr.t ?? tr.entryAt ?? tr.submittedAt ?? tr.anchor ?? 0;
   const sorted=list.slice().sort((a,b)=>sortTime(b)-sortTime(a));
@@ -47915,9 +47959,9 @@ function exportJournalExcel() {
     const isP=tr.source==='paper';
     const mark=isP ? paperTradeMark(tr) : onChart ? (bars.at(-1)?.c ?? tr.mark) : tr.mark;
     const pnl=tr.cloudPaper?tr.pnl:tr.status==='closed' ? tr.pnl : tr.status==='open' ? (isP?paperOpenPnl(tr,mark):journalPnl(tr,mark)) : null;
-    const srcLabel=isBotTestRow(tr)&&journalBotTag(tr.botTag??tr.bot)==='RBB'
-      ? 'Test Et · RBB · '+botTestDeviceName(tr)
-      : tr.cloudPaper?'Test Et · Bulut Botu · Kraken Spot':isBotTestRow(tr) ? (journalBotTag(tr.botTag)==='AVWAP-3XG' ? 'Test Et · AVWAP-3XG · '+botTestDeviceName(tr) : 'Test Et · Yapay Zeka ($100 Sim)') : isP ? 'Deneme · '+(paperTypeNames[tr.kind]||'') : tr.source==='indicator' ? PusulaBotJournalDisplay.rbbLabel(tr.title||'Gösterge') : tr.source==='projection' ? 'Long/Short' : 'Elle kayıt';
+    const srcLabel=tr.cloudPaper || (isBotTestRow(tr)&&journalBotTag(tr.botTag??tr.bot)==='RBB')
+      ? 'Test Et · '+journalBotTag(tr.botTag??tr.bot)+' · '+botTestDeviceName(tr)
+      : isBotTestRow(tr) ? (journalBotTag(tr.botTag)==='AVWAP-3XG' ? 'Test Et · AVWAP-3XG · '+botTestDeviceName(tr) : 'Test Et · Yapay Zeka ($100 Sim)') : isP ? 'Deneme · '+(paperTypeNames[tr.kind]||'') : tr.source==='indicator' ? PusulaBotJournalDisplay.rbbLabel(tr.title||'Gösterge') : tr.source==='projection' ? 'Long/Short' : 'Elle kayıt';
     const stLabel=journalStatusLabel(tr);
     return [
       tr.sym||'', srcLabel, tr.tf||'', tr.side||'', stLabel, ts(tr.t),
@@ -47947,7 +47991,7 @@ $('#j-clear-all-btn')?.addEventListener('click', () => {
   $('#jClearError').hidden=true;
   $('#jClearConfirmDesc').textContent=`${scope.label}: Ekrandaki ${target.length} işlem silinecek.`+
     (scope.shared ? ' Silme aynı hesaptaki diğer cihazlara da yansır.' : '')+
-    (journalView==='dashboard' ? ' Açık işlemler ve diğer dönemler korunur.' : '')+' Onaylıyor musunuz?';
+    (journalView==='dashboard' ? ' Bulut Botu kayıtları, açık işlemler ve diğer dönemler korunur.' : '')+' Onaylıyor musunuz?';
   journalClearDialog.showModal();
 });
 $('#jClearCancelBtn')?.addEventListener('click', () => { if (!journalClearBusy) journalClearDialog.close(); });
@@ -55131,7 +55175,21 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   let suppressBlankClickUntil=0;
   const chartBotCards=()=>[...document.querySelectorAll('.ict-chart-card:not([hidden])')];
-  function hideChartBotMenus(target){let closed=false;for(const orb of document.querySelectorAll('#ictChartBots .ict-orb.open')){if(orb.contains(target))continue;orb.classList.remove('open');orb.querySelector('.ict-ball')?.setAttribute('aria-expanded','false');closed=true;}return closed;}
+  const botRow=byId('ictChartBots');
+  let botLeaveTimer;
+  function closeBotDrawer(orb){
+    clearTimeout(botLeaveTimer);
+    orb.classList.remove('open');
+    orb.querySelector('.ict-ball')?.setAttribute('aria-expanded','false');
+  }
+  function hideChartBotMenus(target){
+    let closed=false;
+    for(const orb of botRow.querySelectorAll('.ict-orb.open')){
+      if(orb.contains(target))continue;
+      closeBotDrawer(orb);closed=true;
+    }
+    return closed;
+  }
   function hideChartBotCards(target){
     let closed=false;
     for(const card of chartBotCards()){
@@ -55173,6 +55231,38 @@ document.addEventListener('DOMContentLoaded', () => {
     suppressBlankClickUntil=Date.now()+650;
     e.preventDefault();e.stopImmediatePropagation();
   },{capture:true,passive:false});
+  // Shared by ICT and the other chart bots, including dynamically attached orbs.
+  // Keep the mobile blank-touch guard above first. Never consume an outside
+  // control's first press or close the settings/alarm card an action just opened.
+  document.addEventListener('pointerdown',e=>hideChartBotMenus(e.target),true);
+  document.addEventListener('focusin',e=>hideChartBotMenus(e.target),true);
+  document.addEventListener('click',e=>{
+    if(!e.detail)hideChartBotMenus(e.target); // Keyboard and assistive activation.
+  },true);
+  botRow.addEventListener('click',e=>{
+    const action=e.target.closest('.ict-drawer button');
+    if(!action)return;
+    const orb=action.closest('.ict-orb');
+    closeBotDrawer(orb);
+    if(!e.detail&&!orb.hidden&&document.activeElement===action)orb.querySelector('.ict-ball').focus({preventScroll:true});
+  });
+  botRow.addEventListener('keydown',e=>{
+    if(e.key!=='Escape')return;
+    const orb=e.target.closest('.ict-orb.open');if(!orb)return;
+    e.preventDefault();e.stopPropagation();closeBotDrawer(orb);
+    orb.querySelector('.ict-ball').focus({preventScroll:true});
+  });
+  // Touch also emits pointerleave on release. Only a real mouse leaving
+  // the entire orb should retract it; allow a short grace during the slide.
+  botRow.addEventListener('pointerleave',e=>{
+    if(e.pointerType!=='mouse'||!e.target.matches('.ict-orb.open')||e.target.contains(e.relatedTarget))return;
+    const orb=e.target;
+    clearTimeout(botLeaveTimer);
+    botLeaveTimer=setTimeout(()=>closeBotDrawer(orb),150);
+  },true);
+  botRow.addEventListener('pointerenter',e=>{
+    if(e.pointerType==='mouse'&&e.target.closest('.ict-orb.open'))clearTimeout(botLeaveTimer);
+  },true);
   // A see-through sheet backdrop captures blank presses. Where a real, visible
   // chart toolbar button is underneath the *outside* part of the sheet,
   // transfer only that intended control once; never forward to chart or order fields.
@@ -57448,7 +57538,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="market-pulse/financial-review.js?v=202612261210"></script>
 <script src="bot-setup-view.js?v=202612261359"></script>
 <script src="bot-card-rules.js?v=card4"></script>
-<script src="bot-chart-tools.js?v=20261231-alfa-paper"></script>
+<script src="bot-chart-tools.js?v=20261231-rbb-exit-tips"></script>
 <script src="paper-market-close-data.js?v=market-close2"></script>
 <script type="module" src="rev-czf-bot-panel.mjs?v=20261231-venue-bots"></script>
 <script src="don-czf-retired.js?v=1"></script>

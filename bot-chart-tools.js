@@ -336,7 +336,7 @@ function drawRevLabels(ctx,e,rows,find,stack,study,candidates=[]){
  const groups=[],divs=new Map(),consumed=new Set(),entriesByCandle=new Map(),entryCauses=study?.plots?.find(p=>p.title==='REV gerçek giriş nedeni')?.v||[];
  const pct=(n,d)=>Number.isFinite(n)&&Number.isFinite(d)&&d>0?100*n/d:null;
  const pctText=n=>Number.isFinite(n)?'(%'+n.toLocaleString('tr-TR',{maximumFractionDigits:2})+')':null;
- const line=(text,color)=>({text,color,badge:/^(?:LONG|SHORT|L-EKLE|S-EKLE|TP|SL|S|ÇIKIŞ|NU|GU)\??$/.test(text||''),arrow:/^LONG\??$/.test(text||'')?1:/^SHORT\??$/.test(text||'')?-1:0}),neutral='#64748b';
+ const line=(text,color)=>({text,color,badge:/^(?:LONG|SHORT|L-EKLE|S-EKLE|TP|SL|S|ÇIKIŞ|NU|GU)\??$/.test(text||''),arrow:/^(?:LONG|SHORT|TP|ÇIKIŞ)\??$/.test(text||'')}),neutral='#64748b';
  const dirColor=side=>side===1?'#2563eb':'#ea580c';
  const moneyText=n=>Number.isFinite(n)&&n>0?'('+dollar(n)+')':null;
  const append=(i,side,lines)=>{if(i<e.i0||i>e.i1||!e.bars[i])return;lines=lines.filter(v=>v.text);if(lines.length)groups.push({i,side,lines});};
@@ -382,7 +382,26 @@ function drawRevLabels(ctx,e,rows,find,stack,study,candidates=[]){
   anchored.set(k,prior+height+5);stack.set(k,Math.max(stack.get(k)||0,prior+height+5));
   // Partial stacks clip naturally; an entirely offscreen stack is not drawn.
   if(top>=e.mainH||top+height<=0)continue;
-  let py=top;const ordered=above?[...g.lines].reverse():g.lines;for(const l of ordered){const yy=py+(l.arrow===1?arrowH:0);ctx.fillStyle=l.color;if(l.badge){const w=textWidth(l.text)+6;ctx.fillRect?.(cx-w/2,yy,w,11);if(l.arrow){const edge=l.arrow===1?yy:yy+11;ctx.beginPath();ctx.moveTo(cx-5,edge);ctx.lineTo(cx,edge-l.arrow*arrowH);ctx.lineTo(cx+5,edge);ctx.closePath();ctx.fill();}ctx.fillStyle='#fff';}ctx.fillText(l.text,cx,yy);py+=rowH(l);}
+  let py=top;
+  const ordered=above?[...g.lines].reverse():g.lines;
+  for(const l of ordered){
+   const yy=py+(l.arrow&&!above?arrowH:0);
+   ctx.fillStyle=l.color;
+   if(l.badge){
+    const w=textWidth(l.text)+6;
+    ctx.fillRect?.(cx-w/2,yy,w,11);
+    if(l.arrow){
+     // Use the displayed side: on a reversal the exit faces the opposite way.
+     const edge=above?yy+11:yy;
+     ctx.beginPath();ctx.moveTo(cx-5,edge);ctx.lineTo(cx,edge-g.side*arrowH);ctx.lineTo(cx+5,edge);
+     // Overlap the badge by one pixel to avoid a hairline at fractional zoom.
+     if(/^(?:TP|ÇIKIŞ)\??$/.test(l.text)){ctx.lineTo(cx+5,edge+g.side);ctx.lineTo(cx-5,edge+g.side);}
+     ctx.closePath();ctx.fill();
+    }
+    ctx.fillStyle='#fff';
+   }
+   ctx.fillText(l.text,cx,yy);py+=rowH(l);
+  }
  }
  ctx.restore();
 }

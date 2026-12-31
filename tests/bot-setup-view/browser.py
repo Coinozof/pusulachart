@@ -63,6 +63,8 @@ with sync_playwright() as p:
   expect(section.locator('[data-setup-list]')).to_contain_text('Yönsüz')
   expect(section.get_by_role('button',name='Kurallar',exact=True)).to_be_visible()
   section.locator('header button').click()
+  expect(orb.locator('.ict-ball')).to_have_attribute('aria-expanded','false')
+  orb.locator('.ict-ball').click()
   orb.locator('.ict-drawer button').nth(2).click()
   assert page.evaluate('testPaint(14400000)')==[]
   print('PASS actual Radar settings/12 cards, reset, matching paper levels, eye',w,flush=True)
