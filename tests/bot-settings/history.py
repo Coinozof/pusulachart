@@ -1,5 +1,6 @@
 """Open Radar > RBB > Geçmiş İşl. on the real site with synthetic, read-only paper data."""
 import os
+import re
 from urllib.parse import urlsplit
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
@@ -74,7 +75,7 @@ def check(browser,width):
     expect(detail).to_have_count(1)
     assert card.locator('div.pc-unified-history-summary').locator(':scope > span').all_inner_texts()==['Bot','Parite','Zaman','Yön','Giriş','TP','Çıkış','NET K/Z']
     summary=detail.locator('summary')
-    assert_history_cells(summary,[['RBB-CZF','KRAKEN'],'BTCUSDT','30m','L',['15.11-01:47','240 $'],['15.11-10:00','2,5% - 4,5 $'],['—','—']],(width,'Radar RBB row'))
+    assert_history_cells(summary,[['RBB-CZF','KRAKEN'],'BTCUSDT','30m','L',['15.11-01:47','240,0 $'],['15.11-10:00','2,5% - 4,5 $'],['—','—']],(width,'Radar RBB row'))
     assert summary.locator('.pc-history-entry .pc-history-stamp').get_attribute('title').startswith('15.11.2025')
     expect(summary.locator('.pc-history-venue')).to_have_text('KRAKEN')
     # The three central merged fields are single, full-height cells. Split
@@ -125,6 +126,10 @@ def check(browser,width):
     expect(detail).to_have_attribute('open','')
     expect(detail).to_contain_text('15.11.2025 10:00:06')
     expect(detail).to_contain_text('Gerçekleşen net K/Z: +4,50 $')
+    expect(detail).to_contain_text('Giriş fiyatı: 240,0')
+    expect(detail).to_contain_text('Çıkış fiyatı: —')
+    expect(detail).to_contain_text('TP: TP1 246,0')
+    expect(detail.locator('.pc-history-fill')).to_contain_text('Fiyat 246,0 · Miktar 0,75')
     expect(detail).to_contain_text('Kalan miktar: 0,25')
     expect(detail).to_contain_text('Açık K/Z: +3,18 $')
     expect(detail.locator('.pc-unified-history-detail')).to_contain_text('Kaynak: Kraken Spot')
@@ -139,6 +144,7 @@ def check(browser,width):
         assert exported['Kaynak']=='Kraken Spot'
         assert [float(exported[k]) for k in ('Net K/Z','Gerçekleşen net K/Z','Açık K/Z','TP net (gerçekleşene dahil)','Kalan miktar')]==[7.68,4.5,3.18,4.5,.25]
         assert '15.11.2025 10:00:06' in exported['TP ayrıntıları (TSİ)']
+        assert 'Fiyat 246,04' in exported['TP ayrıntıları (TSİ)'] and exported['TP gerçekleşmeleri']=='TP1 246,04'
         assert int(exported['TP gerçekleşme adedi'])==1
         assert '15.11.2025 10:00:06' in exported['TP son gerçekleşme (TSİ)']
         assert float(exported['TP toplam kapanan maliyet'])==180 and float(exported['TP toplam K/Z (%)'])==2.5
@@ -279,9 +285,20 @@ def check(browser,width):
     }""")
     expect(card.locator('.pc-unified-history-row')).to_have_count(2)
     groups=card.locator('.pc-unified-history-row')
-    assert groups.first.evaluate('e=>getComputedStyle(e).borderBottomWidth')=='2px'
-    assert groups.last.evaluate('e=>getComputedStyle(e).borderBottomWidth')=='1px'
-    assert groups.first.locator('.pc-history-entry .pc-history-price').evaluate('e=>getComputedStyle(e).borderTopWidth')=='1px'
+    # WebKit snaps even literal 2px/1px borders to device pixels at
+    # fractional DPR (desktop 1.4). Compare to those exact CSS widths
+    # rendered at the same scale, without relaxing the separator contract.
+    thick,thin=page.evaluate("""()=>{
+      const probe=document.createElement('div');
+      probe.style.cssText='position:absolute;visibility:hidden;border-top:2px solid;border-bottom:1px solid';
+      document.body.append(probe);
+      const style=getComputedStyle(probe),widths=[style.borderTopWidth,style.borderBottomWidth];
+      probe.remove();return widths;
+    }""")
+    assert float(thick.removesuffix('px'))>float(thin.removesuffix('px'))>0
+    assert groups.first.evaluate('e=>getComputedStyle(e).borderBottomWidth')==thick
+    assert groups.last.evaluate('e=>getComputedStyle(e).borderBottomWidth')==thin
+    assert groups.first.locator('.pc-history-entry .pc-history-price').evaluate('e=>getComputedStyle(e).borderTopWidth')==thin
     scroll=card.locator('.pc-history-scroll')
     # Eight full-width fields may require the table (not the card/page)
     # to scroll on phones; the rightmost NET K/Z must be reachable.
@@ -301,6 +318,40 @@ def check(browser,width):
       return r.getClientRects().length===1&&r.getBoundingClientRect().right<=e.getBoundingClientRect().right+.5;
     })'''),(width,'long amounts wrap')
     assert card.evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+    # Both price cells and their titles use the same precision. Band
+    # boundaries belong to the higher band; a tiny valid quote isn't zero.
+    bands=[(.000001,'<0,0001'),(.00005,'0,0001'),(.25,'0,2500'),(.99996,'1,0000'),
+           (1,'1,000'),(5.123456000000001,'5,123'),(9.9999,'10,000'),
+           (10,'10,00'),(62.345,'62,35'),(99.999,'100,00'),
+           (100,'100,0'),(375.86,'375,9'),(999.99,'1.000,0'),
+           (1000,'1.000'),(49321.876540000005,'49.322'),(1234567.5,'1.234.568')]
+    page.evaluate("""prices=>{
+      const s=fixture.session,base=s.history[0];
+      s.history=prices.map((entry,i)=>({...base,id:'band:'+i,entry,exitPrice:prices[prices.length-1-i],fills:[],
+        stop:entry,mark:entry,target:entry,initStop:entry,tp1:entry,tp2:entry,tp3:entry,basisEntry:entry}));
+      window.dispatchEvent(new Event('pusula-spot-paper-state'));
+    }""",[x for x,_ in bands])
+    expect(groups).to_have_count(len(bands))
+    for col,cases in [('entry',bands),('exit',bands[::-1])]:
+        prices=groups.locator('.pc-history-'+col+' .pc-history-price')
+        actual=prices.evaluate_all("els=>els.map(e=>[e.textContent,e.title])")
+        assert actual==[[p+' $',p+' USDT'] for _,p in cases],(width,col,actual)
+    for label in ('Giriş fiyatı','Çıkış fiyatı','Stop','İzlenen son fiyat','Hedef fiyatı','İlk stop fiyatı',
+                  'TP1 hedefi','TP2 hedefi','TP3 hedefi','Ağırlıklı kalan giriş fiyatı'):
+        fields=groups.locator('.pc-unified-history-detail p').filter(has_text=re.compile('^'+label+': ')).locator('.pc-history-value')
+        # For closed Kraken entries the journal marks at the exit price.
+        cases=bands[::-1] if label in ('Çıkış fiyatı','İzlenen son fiyat') else bands
+        assert fields.all_text_contents()==[p for _,p in cases],(width,label,fields.all_text_contents())
+    with page.expect_download() as dest:
+        press(card.get_by_role('button',name='Excel İndir'))
+    with ZipFile(dest.value.path()) as book:
+        xml=ET.fromstring(book.read('xl/worksheets/sheet1.xml'))
+        h,*rows=[[''.join(cell.itertext()) for cell in row] for row in xml.findall('.//{*}row')]
+        assert len(h)==56 and len(rows)==len(bands)
+        for label in ('Giriş fiyatı','Stop','Hedef fiyatı','İlk stop fiyatı','TP1 hedefi','TP2 hedefi','TP3 hedefi','Ağırlıklı kalan giriş fiyatı'):
+            assert [float(row[h.index(label)]) for row in rows]==[x for x,_ in bands],label
+        for label in ('Çıkış fiyatı','İzlenen son fiyat'):
+            assert [float(row[h.index(label)]) for row in rows]==[x for x,_ in bands[::-1]],label
     assert not page.evaluate('fixture.commands') and not errors,errors
     print('PASS',width,'RBB - compact TSİ, Kraken, TP and open mark, XLSX, refresh',flush=True)
     page.close()

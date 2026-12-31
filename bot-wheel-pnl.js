@@ -63,7 +63,7 @@ function cloudRows(key,x,at,journal=root.PusulaBotJournalDisplay){
  // Only the last observed mark then becomes unknown. The hub discloses the
  // server's old/unavailable market status, including when no exposure exists.
  const markUnavailable=!!s.error||!fresh(s.lastCheckedAt,at,SERVER_MAX);
- if(!Array.isArray(s.history))return {key,active:true,rows:null};
+ if(!Array.isArray(s.history)||s.history.some(r=>!closedOrOpen(r)&&!backtest(r)))return {key,active:true,rows:null};
  let rows=s.history.filter(r=>!backtest(r)&&r?.testExchange!=='bnf'&&(!r?.market||r.market===MARKET));
  if(key==='rev'){
   // RBB's ledger net = already realized partial fills; the remaining
@@ -88,7 +88,7 @@ function cloudRows(key,x,at,journal=root.PusulaBotJournalDisplay){
 // Istanbul is continuously UTC+03 today: 03:00 local = 00:00 UTC.
 // Do not depend on the phone's time zone or roll at its local midnight.
 const dayStart=at=>Math.floor(at/DAY)*DAY;
-function aggregate(sessions,at=Date.now()){
+function aggregate(sessions,at=Date.now(),observed=null){
  if(!Array.isArray(sessions)||!finite(at))return UNKNOWN();
  let closed=0,open=0,activeCount=0,unknownClosed=false,unknownOpen=false,unknownCount=false;
  const seenSessions=new Set();
@@ -116,18 +116,41 @@ function aggregate(sessions,at=Date.now()){
     const t=exitStamp(r);
     if(!finite(t)||t<=0||t>at||finite(r.entryAt)&&t<r.entryAt){unknownClosed=true;continue;}
     if(t<dayStart(at))continue;
-    if(!usdt(r)||!finite(net(r)))unknownClosed=true;else closed+=net(r);
+    if(!usdt(r)||!finite(net(r)))unknownClosed=true;else{closed+=net(r);observed?.add('closed');}
    }else{
-    if(!usdt(r)||!finite(net(r))||!finite(r.entryAt)||r.entryAt<=0||r.entryAt>at)unknownOpen=true;else open+=net(r);
+    if(!usdt(r)||!finite(net(r))||!finite(r.entryAt)||r.entryAt<=0||r.entryAt>at)unknownOpen=true;else{open+=net(r);observed?.add('open');}
    }
   }
  }
  return {closed:unknownClosed||!finite(closed)?null:closed,open:unknownOpen||!finite(open)?null:open,activeCount:unknownCount?null:activeCount};
 }
-function readDetailed(at=Date.now()){
+// Keep the accounting API strict. Only the wheel may opt into separately
+// labelled subtotals. For each field, admit whole verified bot ledgers only:
+// a conflict, stale price or missing mark never becomes an artificial zero.
+function wheelView(result,sessions,causes,at){
+ if(result.status==='ready')return result;
+ const partial={},sum={closed:0,open:0},observed=new Set();
+ let confirmed=0;
+ for(const s of sessions){
+  if(s.active!==true)continue;
+  confirmed++;
+  const has=new Set(),part=aggregate([s],at,has);
+  for(const field of ['closed','open']){
+   if(!finite(part[field])){
+    if(!causes.has(s.key))causes.set(s.key,'incomplete');
+    continue;
+   }
+   if(result[field]!==null||!has.has(field))continue;
+   sum[field]+=part[field];observed.add(field);
+  }
+ }
+ for(const field of observed)if(finite(sum[field]))partial[field]=sum[field];
+ return {...result,partial,confirmed,issues:[...causes].map(([key,reason])=>({key,reason}))};
+}
+function collect(at,forHub){
  const unknown=status=>({...UNKNOWN(),status});
- const issues=new Set();
- const issue=status=>{if(status)issues.add(status);};
+ const issues=new Set(),causes=new Map();
+ const issue=(status,key)=>{if(status){issues.add(status);if(key)causes.set(key,status);}};
 
  try{
   const paper=root.__pcPaperContext?.();
@@ -139,30 +162,46 @@ function readDetailed(at=Date.now()){
   const snapshots=root.PusulaPremiumBotSummary?.readWheelSnapshots?.();
   if(!Array.isArray(snapshots))return unknown('loading');
   const map=new Map(),duplicates=new Set();
-  for(const s of snapshots){if(map.has(s.key))duplicates.add(s.key);map.set(s.key,s);}
+  for(const s of snapshots){if(typeof s?.key!=='string'||!s.key)continue;if(map.has(s.key))duplicates.add(s.key);map.set(s.key,s);}
   let device=null;try{device=root.localStorage?.getItem('pusula.research-paper.device.v1')??null;}catch{}
   const sources={rev:()=>workspace?.readSpotState?.(),alfa:()=>workspace?.alfaCloudRead?.(),avwap:()=>workspace?.avwapCloudRead?.()};
   const keys=new Set([...REQUIRED,...map.keys()]),sessions=[];
   for(const key of keys){
    const s=map.get(key);let x=null;
-   try{x=owner&&sources[key]?sources[key]():null;}
-   catch{issue('unavailable');sessions.push({key,active:null,rows:null});continue;}
-   if(duplicates.has(key)){issue('incomplete');sessions.push({key,active:null,rows:null});continue;}
+   const usesServer=owner&&Object.hasOwn(sources,key);
+   try{x=usesServer?sources[key]():null;}
+   catch{issue('unavailable',key);sessions.push({key,active:null,rows:null});continue;}
    // In cloud mode the authoritative current server session wins. Never
    // add its archives or the pre-Kraken Binance/local history.
-   if(x&&(key==='rev'||x.session||s?.cloud)){issue(cloudIssue(x,at));sessions.push(cloudRows(key,x,at));continue;}
-   if(!s||s.owner!==owner||s.cloud||s.mountedOwner!==owner&&s.active!==false){issue('loading');sessions.push({key,active:null,rows:null});continue;}
+   // A locally idle card can only rule out a simultaneous cloud run
+   // after a successful, current session:null response. During login,
+   // recovery or a failed request, absence is not a confirmed stop.
+   const reason=usesServer?cloudIssue(x,at):null;
+   if(usesServer&&(reason||key==='rev'||x.session||s?.cloud)){
+    issue(reason,key);
+    try{sessions.push(cloudRows(key,x,at));}
+    catch{issue('incomplete',key);sessions.push({key,active:null,rows:null});}
+    continue;
+   }
+   if(duplicates.has(key)){issue('incomplete',key);sessions.push({key,active:null,rows:null});continue;}
+   if(!s||s.owner!==owner||s.cloud||s.mountedOwner!==owner&&s.active!==false){issue('loading',key);sessions.push({key,active:null,rows:null});continue;}
    if(s.active===false){sessions.push({key,active:false,rows:[]});continue;}
    const known=s.active===true&&fresh(s.at,at,CLIENT_MAX)&&!(s.phase==='waiting'||s.phase==='stale'||paper.mobile&&root.document?.hidden);
-   if(!known)issue(s.active===true?'stale':'loading');
+   if(!known){
+    issue(s.active===true?'stale':'loading',key);
+    if(s.phase==='waiting')causes.set(key,'waiting');
+   }
    sessions.push({key,active:known?true:null,rows:known?localRows(s.rows,key,{mobile:!!paper.mobile,device}):null});
   }
   const result=aggregate(sessions,at);
   if(Object.values(result).some(v=>v===null))issue('incomplete');
   const status=['offline','unavailable','stale','loading','market','incomplete'].find(v=>issues.has(v))||'ready';
-  return {...result,status};
+  const strict={...result,status};
+  return forHub?wheelView(strict,sessions,causes,at):strict;
  }catch{return unknown('incomplete');}
 }
+function readHub(at=Date.now()){return collect(at,true);}
+function readDetailed(at=Date.now()){return collect(at,false);}
 function read(at=Date.now()){const {status,...result}=readDetailed(at);return result;}
-return {read,readDetailed,aggregate,cloudRows,localRows,dayStart};
+return {read,readDetailed,readHub,aggregate,cloudRows,localRows,dayStart};
 });

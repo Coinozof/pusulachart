@@ -187,11 +187,23 @@ function historyLabel(tag,cls,text,label=text){
 function historySplit(cls,upper,lower){
  const v=E('span','pc-history-split '+cls);v.append(upper,lower);return v;
 }
+// Round only the displayed history prices. The ledger and XLSX
+// retain the original prices. Classify by the unrounded value.
+const historyPriceFormats=[0,1,2,3,4].map(digits=>new Intl.NumberFormat('tr-TR',{
+ minimumFractionDigits:digits,maximumFractionDigits:digits,useGrouping:true
+}));
+function historyPriceText(x){
+ if(!Number.isFinite(x)||x<=0)return '—';
+ if(x<0.00005)return '<0,0001';
+ const digits=x<1?4:x<10?3:x<100?2:x<1000?1:0;
+ return historyPriceFormats[digits].format(x);
+}
 function historyPrice(x,raw){
- if(!Number.isFinite(x)||x<=0)return E('span','pc-history-price','—');
+ const price=historyPriceText(x);
+ if(price==='—')return E('span','pc-history-price',price);
  const quote=String(raw.quote||'USDT').toUpperCase();
- const v=E('span','pc-history-price',precise(x)+' '+(['USD','USDT','USDC'].includes(quote)?'$':quote));
- v.title=String(x)+' '+quote;return v;
+ const v=E('span','pc-history-price',price+' '+(['USD','USDT','USDC'].includes(quote)?'$':quote));
+ v.title=price+' '+quote;return v;
 }
 function historyFrame(raw,r){
  const f=String(raw.frame??r.frame??'');
@@ -202,7 +214,13 @@ function historyFrame(raw,r){
  return f||'—';
 }
 function historyDirection(side){return side===1||/^(?:LONG|L)$/i.test(String(side))?'L':side===-1||/^(?:SHORT|S)$/i.test(String(side))?'S':'—';}
-function normalizeJournalRow(r){return {bot:displayLabel(r.botTag??r.bot??''),symbol:r.sym??r.symbol??'',frame:r.tf??r.frame??'',side:r.side??'',entryTime:r.entryAt??r.entryTime??null,exitTime:r.status==='open'?null:r.bootstrapExitAt??r.t??r.exitAt??null,entry:r.entry??null,exit:r.exit??r.exitPrice??null,qty:r.initialQty??r.qty??null,nominal:r.value??null,cashAtEntry:Number.isFinite(r.cashAtEntry)?r.cashAtEntry:null,cashAfter:Number.isFinite(r.cashAfter)?r.cashAfter:null,pnl:r.status==='open'&&r.historyUnrealized===null?null:r.pnl??r.net??null,fees:r.fees??null,funding:r.bootstrapFunding??r.funding??null,stop:r.stop??r.stopPrice??null,tp:[...(r.fills??r.realizedFills??[]).filter(x=>/^TP/i.test(x.kind||'')).map(x=>({at:x.at??x.t,text:x.kind+' '+fmt(x.price)})),...(r.addFills??[]).map(x=>({at:x.at,text:(r.side==='LONG'?'L-EKLE':'S-EKLE')+' '+fmt(x.amount)+' $ @ '+fmt(x.price)}))].sort((a,b)=>a.at-b.at).map(x=>x.text).join(' · ')||r.tpDetails||null,reason:displayLabel(r.reasonDetail??r.reason??''),status:r.status??''};}
+// TP/add text is also used in XLSX. Only the visible detail opts into
+// compact prices; order sizes and export text keep their own precision.
+function historyTPText(r,price=fmt){
+ return [...(r.fills??r.realizedFills??[]).filter(x=>/^TP/i.test(x.kind||'')).map(x=>({at:x.at??x.t,text:x.kind+' '+price(x.price)})),
+  ...(r.addFills??[]).map(x=>({at:x.at,text:(r.side==='LONG'?'L-EKLE':'S-EKLE')+' '+fmt(x.amount)+' $ @ '+price(x.price)}))].sort((a,b)=>a.at-b.at).map(x=>x.text).join(' · ')||r.tpDetails||null;
+}
+function normalizeJournalRow(r){return {bot:displayLabel(r.botTag??r.bot??''),symbol:r.sym??r.symbol??'',frame:r.tf??r.frame??'',side:r.side??'',entryTime:r.entryAt??r.entryTime??null,exitTime:r.status==='open'?null:r.bootstrapExitAt??r.t??r.exitAt??null,entry:r.entry??null,exit:r.exit??r.exitPrice??null,qty:r.initialQty??r.qty??null,nominal:r.value??null,cashAtEntry:Number.isFinite(r.cashAtEntry)?r.cashAtEntry:null,cashAfter:Number.isFinite(r.cashAfter)?r.cashAfter:null,pnl:r.status==='open'&&r.historyUnrealized===null?null:r.pnl??r.net??null,fees:r.fees??null,funding:r.bootstrapFunding??r.funding??null,stop:r.stop??r.stopPrice??null,tp:historyTPText(r),reason:displayLabel(r.reasonDetail??r.reason??''),status:r.status??''};}
 const historyHeaders=['Bot','Parite','Zaman','Yön','Giriş (TSİ)','Çıkış (TSİ)','Giriş fiyatı','Çıkış fiyatı','Miktar','Giriş Nominal USDT','Net K/Z','Komisyon','Fonlama','Stop','TP gerçekleşmeleri','Neden','Durum','Girişte Kasa USDT','Kapanış Sonrası Kasa USDT'];
 function historyTable(rows){return rows.map(normalizeJournalRow).map(r=>[r.bot,r.symbol,r.frame,r.side,time(r.entryTime),time(r.exitTime),r.entry,r.exit,r.qty,r.nominal,r.pnl,r.fees,r.funding,r.stop,r.tp,r.reason,r.status,r.cashAtEntry,r.cashAfter]);}
 // Real fills, never chart signals. TP net is a subtotal of realized P/L,
@@ -441,13 +459,14 @@ function historyVenue(raw){
  const known={bybit:'BYBIT',okx:'OKX',gate:'GATE',bitget:'BITGET',mexc:'MEXC',kucoin:'KUCOIN',bingx:'BINGX',whitebit:'WHITEBIT',coinbase:'COINBASE',bitfinex:'BITFINEX',bitstamp:'BITSTAMP',gemini:'GEMINI',poloniex:'POLONIEX',hyperliquid:'HYPERLIQUID',aster:'ASTER',dydx:'DYDX'};
  return known[ex]||'—';
 }
-function historyEvent(raw,f){
+function historyEvent(raw,f,priceFormat){
  const value=historyFillNet(raw,f),stamp=f.at??f.t;
  const exact=v=>Number.isFinite(v)?v.toLocaleString('tr-TR',{useGrouping:false,maximumFractionDigits:20}):'—';
+ const price=priceFormat??exact;
  const field=(name,v)=>Number.isFinite(v)?[name+' '+exact(v)]:[];
- return [time(stamp),f.kind||'—','Fiyat '+exact(f.price),'Miktar '+exact(f.qty??f.q),'Komisyon '+exact(f.fee),'Net '+exact(value),
+ return [time(stamp),f.kind||'—','Fiyat '+price(f.price),'Miktar '+exact(f.qty??f.q),'Komisyon '+exact(f.fee),'Net '+exact(value),
   ...field('İşlem değeri',f.amount),...field('Teminat',f.margin),...field('Eklemede kasa',f.cashAtAdd),...field('İşlem sonrası kasa',f.cashAfter),
-  ...(Number.isFinite(f.ref)?['Referans '+exact(f.ref)]:[]),...(Number.isFinite(f.exchangeAt)?['Borsa zamanı (TSİ) '+time(f.exchangeAt)]:[]),...(Number.isFinite(f.receivedAt)?['Alınma zamanı (TSİ) '+time(f.receivedAt)]:[])].join(' · ');
+  ...(Number.isFinite(f.ref)?['Referans '+price(f.ref)]:[]),...(Number.isFinite(f.exchangeAt)?['Borsa zamanı (TSİ) '+time(f.exchangeAt)]:[]),...(Number.isFinite(f.receivedAt)?['Alınma zamanı (TSİ) '+time(f.receivedAt)]:[])].join(' · ');
 }
 function historyDetails(raw,r,rbb,tpInfo=historyTPMetrics(raw)){
  const open=raw.status==='open',cloud=raw.cloudPaper&&raw.market==='KRAKEN_SPOT_PAPER',alfa=alfaHistoryLedger(raw);
@@ -469,16 +488,23 @@ function historyDetails(raw,r,rbb,tpInfo=historyTPMetrics(raw)){
  const detail=[['Kaynak',source||'—'],['Gerçekleşen net K/Z',money(realized)]];
  if(open)detail.push(['Kalan miktar',precise(qty)],['Açık K/Z',money(remaining)]);
  if(fills.length)detail.push(['TP net (gerçekleşene dahil)',money(tp)],['TP gerçekleşme adedi',String(fills.length)],['TP son gerçekleşme (TSİ)',time(recent)],['TP toplam kapanan maliyet',money(basis,false)],['TP toplam K/Z (%)',Number.isFinite(pct)?compactNetFormat.format(pct)+'%':'—']);
- const initial=raw.initialQty??raw.cardInitialQty??alfa?.initialQty??null,extraValues=[
-  raw.target??raw.tpTarget??null,raw.mark??raw.lastPrice??null,raw.riskCash??raw.tradeRiskCash??null,initial,
-  raw.initStop??raw.initialStop??null,raw.tp1??null,raw.tp2??null,raw.tp3??null,raw.initialMargin??null,raw.marginRemaining??null,
-  raw.leverage??null,raw.basisEntry??null,raw.basisFee??null];
- for(const [name,val] of historyDetailColumns.slice(12,25).map((name,i)=>[name,extraValues[i]]))if(Number.isFinite(val))detail.push([name,precise(val)]);
+ const initial=raw.initialQty??raw.cardInitialQty??alfa?.initialQty??null,extraFields=[
+  [raw.target??raw.tpTarget??null,historyPriceText],[raw.mark??raw.lastPrice??null,historyPriceText],
+  [raw.riskCash??raw.tradeRiskCash??null],[initial],
+  [raw.initStop??raw.initialStop??null,historyPriceText],[raw.tp1??null,historyPriceText],
+  [raw.tp2??null,historyPriceText],[raw.tp3??null,historyPriceText],
+  [raw.initialMargin??null],[raw.marginRemaining??null],[raw.leverage??null],
+  [raw.basisEntry??null,historyPriceText],[raw.basisFee??null]];
+ extraFields.forEach(([value,format=precise],i)=>{
+  if(Number.isFinite(value))detail.push([historyDetailColumns[12+i],format(value)]);
+ });
+ const extraValues=extraFields.map(([value])=>value);
  if(Number.isFinite(raw.signalAt??raw.signalTs))detail.push(['Sinyal zamanı',time(raw.signalAt??raw.signalTs)]);
- return {detail,events:executions.map(f=>historyEvent(raw,f)),columns:[source,realized,remaining,tp,qty,events.join(' | '),raw.market??null,raw.quote??null,raw.source??null,raw.slippage??null,executions.map(f=>historyEvent(raw,f)).join(' | '),adds.map(f=>historyEvent(raw,f)).join(' | '),...extraValues,time(raw.signalAt??raw.signalTs),fills.length,time(recent),basis,pct]};
+ return {detail,events:executions.map(f=>historyEvent(raw,f,historyPriceText)),columns:[source,realized,remaining,tp,qty,events.join(' | '),raw.market??null,raw.quote??null,raw.source??null,raw.slippage??null,executions.map(f=>historyEvent(raw,f)).join(' | '),adds.map(f=>historyEvent(raw,f)).join(' | '),...extraValues,time(raw.signalAt??raw.signalTs),fills.length,time(recent),basis,pct]};
 }
 function appendHistoryRow(d,adapter,raw,r){
  const sum=E('summary','pc-unified-history-summary');
+ const exitPrice=raw.status==='closed'?(raw.exitPrice??(r.exit!==r.exitTime?r.exit:null)):null;
  // Venue stays in the bot cell's lower row, not a separate record line.
  const tpInfo=historyTPMetrics(raw),rbb=adapter.key==='rev',label=rbb&&/^RBB(?:-CZF)?(?: Bot)?(?: · (?:Bulut|Eski Binance))?$/i.test(r.bot)?'RBB-CZF':r.bot;
  const venue=historyLabel('span','pc-history-venue',historySource(raw)||'İşlem kaynağı kayıtlı değil',historyVenue(raw));
@@ -492,15 +518,15 @@ function appendHistoryRow(d,adapter,raw,r){
  sum.append(historyLabel('span','pc-history-merged pc-history-frame',r.frame,historyFrame(raw,r)),
   historyLabel('span','pc-history-merged pc-history-direction',r.side,historyDirection(r.side)),
   historySplit('pc-history-entry',historyStamp(r.entryTime),historyPrice(r.entry,raw)),makeHistoryTP(tpInfo),
-  historySplit('pc-history-exit',historyStamp(r.exitTime),historyPrice(raw.status==='closed'?(raw.exitPrice??(r.exit!==r.exitTime?r.exit:null)):null,raw)));
+  historySplit('pc-history-exit',historyStamp(r.exitTime),historyPrice(exitPrice,raw)));
  const totals=historyNet(raw,r,rbb);
  sum.append(makeHistoryNet(totals));
  const body=E('div','pc-unified-history-detail');
  const info=historyDetails(raw,r,rbb,tpInfo);
  for(const [name,value]of [['Bot',r.bot],['Parite',r.symbol],['Yön',r.side],['Durum',r.status==='open'?'Açık':r.status==='closed'?'Kapalı':r.status],
-  ['Giriş saati',time(r.entryTime)],['Çıkış saati',time(r.exitTime)],['Giriş fiyatı',fmt(r.entry)],['Çıkış fiyatı',fmt(r.exit)],
+  ['Giriş saati',time(r.entryTime)],['Çıkış saati',time(r.exitTime)],['Giriş fiyatı',historyPriceText(r.entry)],['Çıkış fiyatı',historyPriceText(exitPrice)],
   ['Miktar',precise(r.qty)],['Giriş nominali',fmt(r.nominal)],['Girişte kasa',fmt(r.cashAtEntry)],['Kapanış sonrası kasa',fmt(r.cashAfter)],
-  ['Stop',fmt(r.stop)],['TP',r.tp||'—'],['Komisyon',fmt(r.fees)],['Fonlama',fmt(r.funding)],['Neden',r.reason||'—'],['Son kapanış etiketi',totals.lastLabel],['Son kapanış net K/Z',compactNetValue(totals.last,totals.lastPct)],['Toplam net K/Z (açık dahil)',compactNetValue(totals.total,totals.totalPct)],...(info?.detail||[])]){
+  ['Stop',historyPriceText(r.stop)],['TP',historyTPText(raw,historyPriceText)||'—'],['Komisyon',fmt(r.fees)],['Fonlama',fmt(r.funding)],['Neden',r.reason||'—'],['Son kapanış etiketi',totals.lastLabel],['Son kapanış net K/Z',compactNetValue(totals.last,totals.lastPct)],['Toplam net K/Z (açık dahil)',compactNetValue(totals.total,totals.totalPct)],...(info?.detail||[])]){
   const field=E('p','',name+': ');
   field.append(E('span','pc-history-value',value));
   body.append(field);
