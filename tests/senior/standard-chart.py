@@ -40,6 +40,8 @@ with sync_playwright() as p:
   card.locator('input[type=number]').first.dispatch_event('change')
   assert page.locator('#seniorCash').input_value()=='1700'
   card.locator('header button').click()
+  expect(orb.locator('.ict-ball')).to_have_attribute('aria-expanded','false')
+  orb.locator('.ict-ball').click()
   orb.locator('.ict-drawer button').last.click()
   expect(orb).to_be_hidden()
   expect(page.locator('#seniorBadge')).to_have_text('Kapalı')

@@ -76,6 +76,10 @@ test('REV reversal separates previous exit from new entry on the same candle, GU
   const expectedColor=side===1?'#2563eb':'#ea580c',badge=rects.find(r=>r.color===expectedColor&&r.y===opening.y);
   assert.ok(badge);const edge=side===1?badge.y:badge.y+11;
   assert.ok(paths.some(p=>p.color===expectedColor&&p.points[0]?.[1]===edge&&p.points[1]?.[1]===edge-side*6&&p.points[2]?.[1]===edge));
+  // A reversal puts the exit on the other side from an ordinary close.
+  const closing=rects.find(r=>r.color==='#dc2626'&&r.y===exit.y),base=side===1?closing.y+closing.h:closing.y;
+  const tail=paths.find(p=>p.color===closing.color);
+  assert.deepEqual(tail?.points.slice(0,3),[[exit.x-5,base],[exit.x,base+side*6],[exit.x+5,base]]);
   assert.ok(text.includes(priorTag));
  }
 });
@@ -97,4 +101,34 @@ test('RBB entry stays on its candle wick regardless of collision, pan or clippin
  z=render(-1,129,119,72);const sh=z.marks.find(m=>m.t==='SHORT');assert.ok(sh);assert.equal(sh.x,119);assert.ok(sh.y<19);
  // Move it fully above the chart: do not draw it on the underside.
  z=render(-1,90,119,72);assert.ok(!z.marks.some(m=>m.t==='SHORT'));
+});
+
+test('RBB TP and exit badges point to their own candle, including projected labels, without arrows on other badges',()=>{
+ const sandbox=vm.createContext({window:{}});
+ vm.runInContext(src.slice(src.indexOf('const entryMoney='),src.indexOf('const trade=')),sandbox);
+ vm.runInContext(src.slice(src.indexOf('function drawRevLabels('),src.indexOf('window.__pcPaintOtherBots=')),sandbox);
+ const bars=Array.from({length:7},(_,i)=>({t:i*1000,h:110,l:90}));
+ for(const side of [-1,1])for(const offset of [0,17.5]){
+  const badges=[],paths=[];let path=[],rect;
+  const ctx={save(){},restore(){},beginPath(){path=[]},moveTo(x,y){path.push([x,y])},lineTo(x,y){path.push([x,y])},closePath(){},
+   fill(){paths.push({points:path,color:this.fillStyle})},fillRect(x,y,w,h){rect={x,y,w,h,color:this.fillStyle}},
+   fillText(text,x,y){if(rect?.y===y)badges.push({...rect,text,cx:x})}};
+  const env={bars,curTf:{ms:1000},i0:0,i1:6,pw:390,mainH:300,bw:20,xOf:i=>20+i*50+offset,y:v=>250-v-offset};
+  const trade={t:-1,side,closes:[{t:100,price:95,kind:'TP1',net:1},{t:1100,price:97,kind:'REV_EXIT',net:-2}]};
+  const candidates=['tp','exit','stop','add'].map((kind,n)=>({i:n+2,kind,side}));
+  const shapes=[{i:6,title:'REV NU LONG'},{i:6,title:'REV GU SHORT'}];
+  sandbox.window.__pcDrawRevLabels(ctx,env,[trade],t=>Math.floor(t/1000),new Map(),{shapes},candidates);
+  const arrows=paths.filter(p=>p.color!=='#ff7900');
+  assert.equal(arrows.length,4);
+  for(const [i,tag] of ['TP','ÇIKIŞ','TP?','ÇIKIŞ?'].entries()){
+   const b=badges.find(b=>b.text===tag),x=env.xOf(i);
+   assert.equal(b.cx,x);assert.equal(b.x+b.w/2,x);
+   const edge=side===1?b.y+b.h:b.y;
+   assert.equal(b.color,['#16a34a','#dc2626'][i]??(side===1?'#2563eb':'#ea580c'));
+   const arrow=arrows.find(a=>a.points[1][0]===x);
+   assert.equal(arrow.color,b.color);
+   assert.deepEqual(arrow.points,[[x-5,edge],[x,edge+side*6],[x+5,edge],[x+5,edge-side],[x-5,edge-side]]);
+  }
+  for(const tag of ['SL?',side===1?'L-EKLE?':'S-EKLE?','NU','GU'])assert.ok(badges.some(b=>b.text===tag));
+ }
 });
