@@ -3,6 +3,24 @@ No login or market-side effects; all inputs are isolated."""
 import os
 from playwright.sync_api import sync_playwright,expect
 URL=os.getenv('PUSULA_TEST_URL','http://127.0.0.1:8796/')
+def surface(button):
+ return button.evaluate("""e=>{
+    const s=getComputedStyle(e),svg=e.querySelector('svg');
+    return {bg:s.backgroundColor,image:s.backgroundImage,ink:s.webkitTextFillColor||s.color,
+      stroke:svg?getComputedStyle(svg).stroke:null,opacity:s.opacity,shadow:s.boxShadow};
+ }""")
+
+def assert_selected(button,context):
+ style=surface(button)
+ def lum(rgb):
+    channels=[float(x)/255 for x in rgb.removeprefix('rgb(').removesuffix(')').split(',')]
+    return sum(w*(v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4) for w,v in zip((.2126,.7152,.0722),channels))
+ # The selected fill has to remain opaque even over reflective clear glass.
+ assert style['bg'].startswith('rgb(') and style['ink'].startswith('rgb(') and style['image']=='none' and style['opacity']=='1',(context,style)
+ lo,hi=sorted((lum(style['bg']),lum(style['ink'])))
+ assert (hi+.05)/(lo+.05)>=4.5 and (style['stroke'] is None or style['stroke']==style['ink']),(context,style)
+ return style
+
 cards={'avwap':'#scAvwap3xPerfBtn','czf':'#scCzfMtfPerfBtn','alfa':'#scAlfaBotBtn','ict':'#scIctBotBtn',**{k:'#'+k+'Settings' for k in ['senior','hybrid','sniper','star','bakome','darula','apex','fractal','rev']}}
 with sync_playwright() as p:
  engine=os.getenv('PUSULA_BROWSER_ENGINE','webkit')
@@ -23,7 +41,11 @@ with sync_playwright() as p:
       raise
   pg.locator('#pcMobRadarBtn' if w<768 else '#workspaceRail [data-dock=scan]').click()
   for key,gear in cards.items():
-   pg.locator(gear).click();card=pg.locator('[data-unified-bot='+key+']');expect(card).to_be_visible()
+   gearButton=pg.locator(gear);idleGear=surface(gearButton)
+   gearButton.click();card=pg.locator('[data-unified-bot='+key+']');expect(card).to_be_visible()
+   expect(gearButton).to_have_attribute('aria-expanded','true')
+   activeGear=assert_selected(gearButton,(engine,key,w,'gear'))
+   assert activeGear!=idleGear,(key,w,'selected gear not distinguished')
    assert card.evaluate('e=>e.scrollWidth<=e.clientWidth+1'),(key,w,card.evaluate('e=>[e.scrollWidth,e.clientWidth,[...e.querySelectorAll("*")].filter(x=>x.getBoundingClientRect().right>e.getBoundingClientRect().right+1).map(x=>[x.tagName,x.className,x.dataset.field,x.getBoundingClientRect().right]).slice(0,12)]'))
    save=card.get_by_role('button',name='KAYDET',exact=True);start=card.get_by_role('button',name='BOTU BAŞLAT');stop=card.get_by_role('button',name='BOTU DURDUR')
    expect(save).to_be_visible();expect(start).to_be_disabled();expect(card.locator('[data-field=cash]')).to_be_enabled();expect(card.locator('[data-field=available]')).to_be_enabled()
@@ -43,7 +65,20 @@ with sync_playwright() as p:
    tones=card.locator('[data-bot-tone]').evaluate_all('els=>els.map(e=>e.dataset.botTone)');assert len(tones)==6 and len(set(tones))==6,(key,w,tones)
    assert summary.evaluate('e=>e.style.getPropertyValue("--bot-card-head")')==tones[1]
    if w==390 and key in ('avwap','alfa','ict') and os.getenv('PUSULA_SAVE_PREVIEWS'):summary.screenshot(path='/tmp/pusula-palette-'+key+'.png')
-   eye=summary.locator('[data-summary-action=eye]');expect(eye).to_be_enabled(timeout=10000);expect(eye).to_have_attribute('aria-pressed','false');eye.click();expect(eye).to_have_attribute('aria-pressed','true');eye.click();expect(eye).to_have_attribute('aria-pressed','false')
+   eye=summary.locator('[data-summary-action=eye]');expect(eye).to_be_enabled(timeout=10000);expect(eye).to_have_attribute('aria-pressed','false')
+   idleEye=surface(eye);eye.click();expect(eye).to_have_attribute('aria-pressed','true')
+   assert assert_selected(eye,(engine,key,w,'eye'))!=idleEye,(key,w,'selected eye not distinguished')
+   if key=='rev' and w==390:
+    # Real expanded gear and visible chart survive theme changes together.
+    original=pg.locator('html').get_attribute('data-theme')
+    for theme in ('glass-neutral-clear','glass-neutral-black','neo-white','neo-black'):
+     pg.evaluate('t=>applyTheme(t,false)',theme)
+     expect(gearButton).to_have_attribute('aria-expanded','true');expect(eye).to_have_attribute('aria-pressed','true')
+     assert_selected(gearButton,(engine,theme,'gear'));assert_selected(eye,(engine,theme,'eye'))
+     history=card.get_by_role('button',name='GEÇMİŞ İŞL.',exact=True);history.click()
+     expect(history).to_have_attribute('aria-expanded','true');assert_selected(history,(engine,theme,'history'));history.click()
+    pg.evaluate('id=>applyTheme(id,false)',original)
+   eye.click();expect(eye).to_have_attribute('aria-pressed','false')
    card.get_by_role('button',name='KURALLAR',exact=True).click();expect(card.locator('.pc-unified-extra li').first).to_be_visible();card.get_by_role('button',name='BİLGİ',exact=True).click();expect(card.locator('.pc-unified-extra p').first).to_be_visible();card.get_by_role('button',name='BİLGİ',exact=True).click()
    assert card.locator('[data-field=frame] option').evaluate_all("els=>els.map(x=>x.value)")==['all','15m','30m','1h','2h','4h','6h','12h','1d'],key
    if key=='rev':
