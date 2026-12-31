@@ -5,6 +5,7 @@ from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
 from playwright.sync_api import expect, sync_playwright
+from history_contract import assert_history_cells
 
 URL = os.getenv('PUSULA_TEST_URL', 'http://127.0.0.1:8789/')
 assert urlsplit(URL).hostname in ('127.0.0.1', 'localhost', '::1')
@@ -73,7 +74,7 @@ def check(browser,width):
     expect(detail).to_have_count(1)
     assert card.locator('div.pc-unified-history-summary').locator(':scope > span').all_inner_texts()==['Bot','Parite','Zaman','Yön','Giriş','TP','Çıkış','NET K/Z']
     summary=detail.locator('summary')
-    assert summary.locator(':scope > span').all_inner_texts()[:7]==['RBB-CZF\nKRAKEN','BTCUSDT','30m','L','15.11-01:47\n240 $','15.11-10:00\n2,5% - 4,5 $','—\n—']
+    assert_history_cells(summary,[['RBB-CZF','KRAKEN'],'BTCUSDT','30m','L',['15.11-01:47','240 $'],['15.11-10:00','2,5% - 4,5 $'],['—','—']],(width,'Radar RBB row'))
     assert summary.locator('.pc-history-entry .pc-history-stamp').get_attribute('title').startswith('15.11.2025')
     expect(summary.locator('.pc-history-venue')).to_have_text('KRAKEN')
     # The three central merged fields are single, full-height cells. Split
