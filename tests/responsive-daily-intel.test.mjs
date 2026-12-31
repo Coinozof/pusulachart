@@ -17,7 +17,10 @@ test('news batches are single-flight; one periodic trigger; no overlap after a s
 });
 test('the research panes remain available, with no repeating browser timer',()=>{
  const src=readFileSync(new URL('../intelligence/dashboard.js',import.meta.url),'utf8');
- assert.ok(app.includes('intelligence/dashboard.js?v=20261228-daily0330'));
+ assert.ok(app.includes('intelligence/dashboard.js?v=20261231-news-tone'));
+ assert.ok(app.includes('intelligence/news-sentiment.js?v=1'));
+ const tone=readFileSync(new URL('../intelligence/news-sentiment.js',import.meta.url),'utf8');
+ assert.ok(!/\b(?:fetch|setInterval|WebSocket)\s*\(/.test(tone));
  assert.ok(src.includes('pcTradingAgentsBtn')&&src.includes('pcWorldMonitorBtn'));
  assert.ok(!/setInterval\(/.test(src));
  const schedule=readFileSync(new URL('../.github/workflows/pusula-daily-intelligence.yml',import.meta.url),'utf8');
