@@ -49,7 +49,7 @@ function relatedMarkets(menu,query,{active,known,reason}){
  },180);
 }
 const fmt=x=>Number.isFinite(x)?x.toLocaleString('tr-TR',{maximumFractionDigits:3}):'—';
-const time=x=>Number.isFinite(x)&&x>0?new Date(x).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul',day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';
+
 const makeOpt=(a,first='Seçiniz')=>[['',first],...a.map(v=>Array.isArray(v)?v:[v,v])];
 const tfLabels={'all':'Tümü','15m':'15 dk','30m':'30 dk','1h':'1 saat','2h':'2 saat','4h':'4 saat','6h':'6 saat','12h':'12 saat','1d':'1 gün'};
 const stopLabels={entry:'Giriş Fiyatı','entry+1':'Giriş +%1',tp1:'TP1',tp2:'TP2',ltf:'LTF Kırılım',htf:'HTF Kırılım'};
@@ -83,7 +83,20 @@ const css=`
  .pc-primary-actions .pc-save,html #scanProWrap #scBotRows .pc-unified-settings .pc-primary-actions .pc-save{color:#F0FDFA!important;background:#115E59!important;border-color:#0B3D3B!important} .pc-primary-actions .pc-start,html #scanProWrap #scBotRows .pc-unified-settings .pc-primary-actions .pc-start{color:#0B3D3B!important;background:#5EEAD4!important;border-color:#14B8A6!important} .pc-primary-actions .pc-stop,html #scanProWrap #scBotRows .pc-unified-settings .pc-primary-actions .pc-stop{color:#7F1D1D!important;background:#FCA5A5!important;border-color:#F87171!important}
 .pc-resume-old{grid-column:1/-1}.pc-resume-old[hidden]{display:none!important}.pc-unified-extra{margin-top:5px;overflow-wrap:anywhere;font-size:11px;line-height:1.4}.pc-unified-extra[hidden]{display:none!important}
 .pc-unified-history-row{border-block-end:1px solid var(--line,#b7c4bc);padding:4px 0}.pc-unified-history-row summary{cursor:pointer;list-style:none}
-.pc-unified-net-pnl[data-pnl-tone=profit]{color:#16A34A!important;font-weight:700}.pc-unified-net-pnl[data-pnl-tone=loss]{color:#F87171!important;font-weight:700}.pc-unified-history-summary{grid-template-columns:minmax(0,1.10fr) minmax(0,.85fr) minmax(0,.45fr) minmax(0,1.2fr) minmax(0,1.2fr) minmax(0,.85fr);gap:2px;align-items:center}.pc-unified-history-summary>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:9px;min-width:0}.pc-unified-history-summary>.pc-history-bot{max-width:11ch}.pc-unified-history-summary>.pc-history-stamp{white-space:normal;line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:normal}.pc-unified-history-summary>span:last-child{text-align:right;font-variant-numeric:tabular-nums}.pc-unified-history-detail{margin:4px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;font-size:10px;overflow-wrap:anywhere}
+.pc-unified-net-pnl[data-pnl-tone=profit]{color:#16A34A!important;font-weight:700}.pc-unified-net-pnl[data-pnl-tone=loss]{color:#F87171!important;font-weight:700}
+.pc-unified-history-summary{grid-template-columns:minmax(0,1.12fr) minmax(0,1.35fr) minmax(0,.93fr) repeat(2,minmax(0,.98fr)) minmax(0,1.11fr);gap:4px 2px;align-items:center;padding:4px 5px;box-sizing:border-box}
+#scanProWrap .radar-bot .pc-unified-history-row[open]>summary:not(:focus-visible){box-shadow:inset 0 0 0 1px var(--line,#b7c4bc)!important;color:inherit}
+.pc-unified-history-summary>span,.pc-unified-history-summary>.j-sym-link{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:9px;min-width:0}
+.pc-unified-history-summary>.pc-history-stamp{line-height:1.2;font-variant-numeric:tabular-nums;overflow:visible;text-overflow:clip;white-space:nowrap}
+.pc-unified-history-summary>:is(.pc-history-symbol,.pc-history-bot){text-overflow:clip;white-space:normal;overflow-wrap:anywhere}
+.pc-unified-history-summary>span:nth-child(6){text-align:right;font-variant-numeric:tabular-nums}
+.pc-history-parts{grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:space-between;gap:1px 4px;font-size:9px;font-variant-numeric:tabular-nums}
+.pc-history-parts>span{max-width:100%;overflow-wrap:anywhere}
+.pc-unified-history-summary>span.pc-unified-net-pnl{white-space:normal;overflow-wrap:anywhere}
+.pc-unified-history-detail .pc-history-value{display:inline-block;max-width:100%;font-variant-numeric:tabular-nums}
+.pc-unified-history-detail .pc-history-fill{grid-column:1/-1;padding-block:5px;border-top:1px solid var(--line,#b7c4bc)}
+html #scanProWrap #scBotRows .pc-unified-only .pc-unified-extra .pc-unified-history-summary>.j-sym-link{font-size:9px!important;min-width:0!important;padding:0!important;letter-spacing:normal!important}
+.pc-unified-history-detail{margin:4px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;font-size:10px;overflow-wrap:anywhere}
 .pc-unified-history-detail p{margin:0}.pc-unified-tip{position:absolute;bottom:100%;left:0;z-index:12;background:var(--panel,#f3f6f4);border:1px solid var(--line,#b7c4bc);padding:3px 5px;border-radius:4px;box-shadow:0 2px 5px #0002;white-space:nowrap;max-width:min(240px,75vw);display:none;font-size:10px;line-height:1.2;overflow:hidden;text-overflow:ellipsis}
 .pc-unified-field:nth-child(3) .pc-unified-tip,.pc-unified-field:nth-child(4) .pc-unified-tip{right:0;left:auto}.pc-unified-field:hover .pc-unified-tip,.pc-unified-field:focus-within .pc-unified-tip{display:block}
 .pc-unified-extra .pc-research-alarm{display:grid;gap:5px;padding:5px 2px}.pc-unified-extra .pc-research-alarm label{display:flex;align-items:center;gap:6px;min-height:24px;white-space:normal}.pc-unified-extra .pc-research-alarm label input[type=checkbox]{width:16px;height:16px;flex:0 0 16px;accent-color:#089c5b}.pc-unified-extra .pc-research-alarm p{margin:2px 0}
@@ -127,11 +140,91 @@ html #scanProWrap #scBotRows .pc-unified-retired,html #scanProWrap #scBotRows .p
 html #scanProWrap #scBotRows .pc-unified-only :is(.pc-unified-native-advanced,.pc-unified-retired){display:none!important}
 `;
 function installStyle(){if(document.getElementById('pcUnifiedSettingsStyles'))return;const s=E('style');s.id='pcUnifiedSettingsStyles';s.textContent=css;document.head.append(s);}
-const historyClock=new Intl.DateTimeFormat('tr-TR',{timeZone:'Europe/Istanbul',day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
-function historyStamp(x){if(!Number.isFinite(x)||x<=0)return '—';const p=Object.fromEntries(historyClock.formatToParts(x).map(v=>[v.type,v.value]));return p.day+'.'+p.month+'.'+p.year+' - '+p.hour+'.'+p.minute;}
-function normalizeJournalRow(r){return {bot:displayLabel(r.botTag??r.bot??''),symbol:r.sym??r.symbol??'',frame:r.tf??r.frame??'',side:r.side??'',entryTime:r.entryAt??r.entryTime??null,exitTime:r.bootstrapExitAt??r.t??r.exitAt??null,entry:r.entry??null,exit:r.exit??r.exitPrice??null,qty:r.initialQty??r.qty??null,nominal:r.value??null,cashAtEntry:Number.isFinite(r.cashAtEntry)?r.cashAtEntry:null,cashAfter:Number.isFinite(r.cashAfter)?r.cashAfter:null,pnl:r.pnl??r.net??null,fees:r.fees??null,funding:r.bootstrapFunding??r.funding??null,stop:r.stop??r.stopPrice??null,tp:[...(r.fills??r.realizedFills??[]).filter(x=>/^TP/i.test(x.kind||'')).map(x=>({at:x.at??x.t,text:x.kind+' '+fmt(x.price)})),...(r.addFills??[]).map(x=>({at:x.at,text:(r.side==='LONG'?'L-EKLE':'S-EKLE')+' '+fmt(x.amount)+' $ @ '+fmt(x.price)}))].sort((a,b)=>a.at-b.at).map(x=>x.text).join(' · ')||r.tpDetails||null,reason:displayLabel(r.reasonDetail??r.reason??''),status:r.status??''};}
+const historyClock=new Intl.DateTimeFormat('tr-TR',{timeZone:'Europe/Istanbul',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+const time=x=>Number.isFinite(x)&&x>0?historyClock.format(x):'—';
+function historyStamp(x){
+ const v=E('span','pc-history-stamp','—');
+ if(!Number.isFinite(x)||x<=0)return v;
+ const p=Object.fromEntries(historyClock.formatToParts(x).map(part=>[part.type,part.value]));
+ v.replaceChildren(p.day+'-'+p.month,E('br'),p.hour+':'+p.minute);
+ v.title=time(x)+' TSİ';
+ return v;
+}
+function historyLabel(tag,cls,text,limit,label=text){
+ const full=String(text),chars=Array.from(label);
+ const el=E(tag,cls,chars.length>limit?chars.slice(0,limit).join('')+'..':label);
+ el.title=full;
+ return el;
+}
+function normalizeJournalRow(r){return {bot:displayLabel(r.botTag??r.bot??''),symbol:r.sym??r.symbol??'',frame:r.tf??r.frame??'',side:r.side??'',entryTime:r.entryAt??r.entryTime??null,exitTime:r.status==='open'?null:r.bootstrapExitAt??r.t??r.exitAt??null,entry:r.entry??null,exit:r.exit??r.exitPrice??null,qty:r.initialQty??r.qty??null,nominal:r.value??null,cashAtEntry:Number.isFinite(r.cashAtEntry)?r.cashAtEntry:null,cashAfter:Number.isFinite(r.cashAfter)?r.cashAfter:null,pnl:r.status==='open'&&r.historyUnrealized===null?null:r.pnl??r.net??null,fees:r.fees??null,funding:r.bootstrapFunding??r.funding??null,stop:r.stop??r.stopPrice??null,tp:[...(r.fills??r.realizedFills??[]).filter(x=>/^TP/i.test(x.kind||'')).map(x=>({at:x.at??x.t,text:x.kind+' '+fmt(x.price)})),...(r.addFills??[]).map(x=>({at:x.at,text:(r.side==='LONG'?'L-EKLE':'S-EKLE')+' '+fmt(x.amount)+' $ @ '+fmt(x.price)}))].sort((a,b)=>a.at-b.at).map(x=>x.text).join(' · ')||r.tpDetails||null,reason:displayLabel(r.reasonDetail??r.reason??''),status:r.status??''};}
 const historyHeaders=['Bot','Parite','Zaman','Yön','Giriş (TSİ)','Çıkış (TSİ)','Giriş fiyatı','Çıkış fiyatı','Miktar','Giriş Nominal USDT','Net K/Z','Komisyon','Fonlama','Stop','TP gerçekleşmeleri','Neden','Durum','Girişte Kasa USDT','Kapanış Sonrası Kasa USDT'];
 function historyTable(rows){return rows.map(normalizeJournalRow).map(r=>[r.bot,r.symbol,r.frame,r.side,time(r.entryTime),time(r.exitTime),r.entry,r.exit,r.qty,r.nominal,r.pnl,r.fees,r.funding,r.stop,r.tp,r.reason,r.status,r.cashAtEntry,r.cashAfter]);}
+// Real fills, never chart signals. TP net is a subtotal of realized P/L,
+// already included in the source's Net K/Z. Re-entries can reset "partial".
+const rbbColumns=['Kaynak','Gerçekleşen net K/Z','Açık K/Z','TP net (gerçekleşene dahil)','Kalan miktar','TP ayrıntıları (TSİ)'];
+const precise=x=>Number.isFinite(x)?x.toLocaleString('tr-TR',{maximumFractionDigits:12}):'—';
+const moneyFormat=new Intl.NumberFormat('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2});
+function money(x,signed=true){
+ if(!Number.isFinite(x))return '—';
+ const value=x!==0&&Math.abs(x)<.005?precise(x):moneyFormat.format(x);
+ return (signed&&x>0?'+':'')+value+' $';
+}
+function rbbHistory(raw){
+ const cloud=raw.cloudPaper&&raw.market==='KRAKEN_SPOT_PAPER',open=raw.status==='open';
+ const source=cloud?'Kraken Spot':raw.botTag==='RBB · Eski Binance'?'Eski Binance':raw.market||'';
+ const fills=(raw.fills??raw.realizedFills??[]).filter(f=>/^TP[0-9]*$/i.test(f.kind));
+ const tp=fills.length&&fills.every(f=>Number.isFinite(f.net))?fills.reduce((v,f)=>v+f.net,0):null;
+ const share=fills.length===1&&raw.initialQty>0&&fills[0].qty>0?' %'+fmt(100*fills[0].qty/raw.initialQty):'';
+ const remaining=open&&cloud?raw.historyUnrealized:null;
+ const realized=raw.net??(!open?raw.pnl:Number.isFinite(remaining)&&Number.isFinite(raw.pnl)?raw.pnl-remaining:null);
+ const qty=open?raw.qty:null;
+ const events=fills.map(f=>[time(f.at??f.t),f.kind,'Fiyat '+precise(f.price),'Miktar '+precise(f.qty),'Komisyon '+precise(f.fee),'Net '+precise(f.net)].join(' · '));
+ const parts=[];
+ if(source)parts.push(source);
+ if(fills.length)parts.push('TP'+share+' net '+money(tp));
+ else if(open&&cloud)parts.push('TP kaydı yok');
+ if(open&&cloud)parts.push('Açık '+money(remaining));
+ const detail=[['Kaynak',source||'—'],['Gerçekleşen net K/Z',money(realized)]];
+ if(open)detail.push(['Kalan miktar',precise(qty)],['Açık K/Z',money(remaining)]);
+ if(fills.length)detail.push(['TP net (gerçekleşene dahil)',money(tp)]);
+ return {parts,detail,events,columns:[source,realized,remaining,tp,qty,events.join(' | ')]};
+}
+function appendHistoryRow(d,adapter,raw,r){
+ const sum=E('summary','pc-unified-history-summary');
+ // RBB's source suffix is metadata, and is shown separately below the row.
+ const rbb=adapter.key==='rev',label=rbb&&/^RBB · (Bulut|Eski Binance)$/.test(r.bot)?'RBB':r.bot;
+ sum.append(historyLabel('span','pc-history-bot',r.bot,5,label));
+ if(adapter.key==='alfa'&&window.PusulaAlfaPaperChart?.forward(raw)){
+  const b=historyLabel('button','j-sym-link',r.symbol,6);b.type='button';
+  b.setAttribute('aria-label',r.symbol+' · Sanal işlemi grafikte aç');
+  b.onclick=ev=>{ev.preventDefault();ev.stopPropagation();void window.__pcOpenAlfaPaperChart(raw);};
+  sum.append(b);
+ }else sum.append(historyLabel('span','pc-history-symbol',r.symbol,6));
+ const tf=E('span','',r.frame);tf.title=r.frame;
+ sum.append(tf,historyStamp(r.entryTime),historyStamp(r.exitTime));
+ const pnl=E('span','pc-unified-net-pnl',rbb?money(r.pnl,false):r.pnl===null?'—':fmt(r.pnl)+' $');
+ pnl.title=pnl.textContent;
+ const net=r.pnl===null||r.pnl===''?NaN:Number(r.pnl);
+ pnl.dataset.pnlTone=Number.isFinite(net)?net>0?'profit':net<0?'loss':'neutral':'neutral';
+ sum.append(pnl);
+ const body=E('div','pc-unified-history-detail');
+ const info=rbb?rbbHistory(raw):null;
+ if(info?.parts.length){
+  const parts=E('small','pc-history-parts');
+  for(const item of info.parts)parts.append(E('span','',item));
+  sum.append(parts);
+ }
+ for(const [name,value]of [['Bot',r.bot],['Parite',r.symbol],['Yön',r.side],['Durum',r.status==='open'?'Açık':r.status==='closed'?'Kapalı':r.status],
+  ['Giriş saati',time(r.entryTime)],['Çıkış saati',time(r.exitTime)],['Giriş fiyatı',fmt(r.entry)],['Çıkış fiyatı',fmt(r.exit)],
+  ['Miktar',precise(r.qty)],['Giriş nominali',fmt(r.nominal)],['Girişte kasa',fmt(r.cashAtEntry)],['Kapanış sonrası kasa',fmt(r.cashAfter)],
+  ['Stop',fmt(r.stop)],['TP',r.tp||'—'],['Komisyon',fmt(r.fees)],['Fonlama',fmt(r.funding)],['Neden',r.reason||'—'],...(info?.detail||[])]){
+  const field=E('p','',name+': ');
+  field.append(E('span','pc-history-value',value));
+  body.append(field);
+ }
+ for(const event of info?.events||[])body.append(E('p','pc-history-fill',event));
+ d.append(sum,body);
+}
 // Preserve native internal state and handlers, not retired user-facing controls.
 // The only visible branches are the original summary and the common card.
 function compactLayout(view){
@@ -346,17 +439,41 @@ function mount(host,adapter){
    return adapter.alarm();
   });
  };
+ function renderHistory(){
+  if(section!=='history')return;
+  const rows=adapter.history?.()||[],header=E('div','pc-unified-history-summary');
+  for(const label of ['Bot','Parite','Zaman','Giriş','Çıkış','Net K/Z'])header.append(E('span','',label));
+  const focus=document.activeElement;
+  const opened=new Set([...extra.querySelectorAll('details[open]')].map(d=>d.dataset.key));
+  const previous=focus?.closest('.pc-unified-history-row')?.dataset.key;
+  let restore=null;
+  const fragment=document.createDocumentFragment();
+  fragment.append(header);
+  for(const raw of rows){
+   const d=E('details','pc-unified-history-row');
+   d.dataset.key=[raw.market||'',raw.id].join(':');
+   if(raw.id&&opened.has(d.dataset.key))d.open=true;
+   appendHistoryRow(d,adapter,raw,normalizeJournalRow(raw));
+   if(raw.id&&previous===d.dataset.key)restore=d.querySelector('summary');
+   fragment.append(d);
+  }
+  if(!rows.length)fragment.append(E('p','','Henüz kayıt yok.'));
+  const b=E('button','sc-ai-perf-btn','Excel İndir');b.type='button';b.disabled=!rows.length||!adapter.exportHistory;
+  b.onclick=()=>{
+   const table=historyTable(rows);
+   if(adapter.key!=='rev')return adapter.exportHistory(historyHeaders,table);
+   adapter.exportHistory([...historyHeaders,...rbbColumns],table.map((r,i)=>[...r,...rbbHistory(rows[i]).columns]));
+  };
+  fragment.append(b);
+  if(focus?.parentElement===extra&&focus.tagName==='BUTTON')restore=b;
+  extra.replaceChildren(fragment);
+  restore?.focus({preventScroll:true});
+ }
  function showSection(k){section=section===k?'':k;extra.replaceChildren();extra.hidden=!section;if(!section){refresh();return;}
   if(section==='alarm'){try{if(adapter.renderAlarm)adapter.renderAlarm(extra);else window.__pcRenderResearchAlarm(adapter.key,extra);}catch(e){extra.append(E('p','',e.message));}}
   if(section==='rules'){const ul=E('ul');for(const r of [...new Set([...(adapter.rules?.()||[]),...(/^rev(?:25|50|75)$/.test(state().values?.strategy||'')?[]:(window.PusulaBotCards?.rules?.(adapter.key)||[]))])])ul.append(E('li','',r));extra.append(ul);if(!ul.children.length)extra.append(E('p','','Kurallar yüklenemedi.'));}
   if(section==='info'){for(const t of [...new Set([...(adapter.info?.()||[]),...(/^rev(?:25|50|75)$/.test(state().values?.strategy||'')?[]:sourceCopy(root))])])extra.append(E('p','',t));}
-  if(section==='history'){const rows=adapter.history?.()||[],header=E('div','pc-unified-history-summary');for(const s of ['Bot','Parite','Zaman','Giriş','Çıkış','Net K/Z'])header.append(E('span','',s));extra.append(header);for(const raw of rows){const r=normalizeJournalRow(raw),d=E('details','pc-unified-history-row'),sum=E('summary','pc-unified-history-summary');const botName=String(r.bot||''),bot=E('span','pc-history-bot',botName.length>10?botName.slice(0,10)+'…':botName);bot.title=botName;sum.append(bot);if(adapter.key==='alfa'&&window.PusulaAlfaPaperChart?.forward(raw)){
-    const b=E('button','j-sym-link',r.symbol);b.type='button';b.title='Sanal işlemi grafikte aç';
-    b.onclick=ev=>{ev.preventDefault();ev.stopPropagation();void window.__pcOpenAlfaPaperChart(raw);};sum.append(b);
-   }else{const v=E('span','',r.symbol);v.title=r.symbol;sum.append(v);}
-   const tf=E('span','',r.frame);tf.title=r.frame;sum.append(tf);for(const stamp of [historyStamp(r.entryTime),historyStamp(r.exitTime)]){const v=E('span','pc-history-stamp',stamp);v.title=stamp;sum.append(v);}const pnl=E('span','pc-unified-net-pnl',r.pnl===null?'—':fmt(r.pnl)+' $');pnl.title=pnl.textContent;const net=r.pnl===null||r.pnl===''?NaN:Number(r.pnl);pnl.dataset.pnlTone=Number.isFinite(net)?net>0?'profit':net<0?'loss':'neutral':'neutral';sum.append(pnl);const body=E('div','pc-unified-history-detail');for(const [name,value]of [['Bot',r.bot],['Yön',r.side],['Durum',r.status],['Giriş saati',time(r.entryTime)],['Çıkış saati',time(r.exitTime)],['Giriş fiyatı',fmt(r.entry)],['Çıkış fiyatı',fmt(r.exit)],['Miktar',fmt(r.qty)],['Giriş nominali',fmt(r.nominal)],['Girişte kasa',fmt(r.cashAtEntry)],['Kapanış sonrası kasa',fmt(r.cashAfter)],['Stop',fmt(r.stop)],['TP',r.tp||'—'],['Komisyon',fmt(r.fees)],['Fonlama',fmt(r.funding)],['Neden',r.reason||'—']])body.append(E('p','',name+': '+value));d.append(sum,body);extra.append(d);}
-   if(!rows.length)extra.append(E('p','','Henüz kayıt yok.'));const b=E('button','sc-ai-perf-btn','Excel İndir');b.type='button';b.disabled=!rows.length||!adapter.exportHistory;b.onclick=()=>adapter.exportHistory(historyHeaders,historyTable(rows));extra.append(b);
-  }
+  if(section==='history')renderHistory();
   refresh();
   // Keep the section switcher and first line visible even on a half-height sheet.
   if(mobileRadar())requestAnimationFrame(()=>{
@@ -370,7 +487,7 @@ function mount(host,adapter){
   });
  }
  for(const k of ['rules','info','history'])buttons[k].onclick=()=>showSection(k);
- refresh();return {root,refresh,close(){root.remove();},controls};
+ refresh();return {root,refresh,renderHistory,close(){root.remove();},controls};
 }
 function openRadar(key){
  const v=document.querySelector('[data-unified-bot="'+key+'"]'),card=v?.closest('.radar-bot');

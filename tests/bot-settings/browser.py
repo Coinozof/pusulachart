@@ -31,18 +31,22 @@ with sync_playwright() as p:
     assert page.locator('[data-field=test]').inner_text()=='Test'
     page.get_by_role('button',name='KURALLAR').click()
     assert 'Önce teyit' in page.locator('.pc-unified-extra').inner_text()
+    page.evaluate("rows.push({botTag:'ABCDE',sym:'ABCDEF',tf:'30m',status:'open',t:1760000000000})")
     page.get_by_role('button',name='GEÇMİŞ İŞL.').click()
     assert 'Önce teyit' not in page.locator('.pc-unified-extra').inner_text()
-    assert page.locator('.pc-unified-net-pnl').evaluate_all("els=>els.map(e=>e.dataset.pnlTone)")==['profit','loss','neutral','neutral']
+    assert page.locator('.pc-unified-net-pnl').evaluate_all("els=>els.map(e=>e.dataset.pnlTone)")==['profit','loss','neutral','neutral','neutral']
     assert page.locator('[data-pnl-tone=profit]').evaluate('e=>getComputedStyle(e).color')=='rgb(22, 163, 74)'
     assert page.locator('[data-pnl-tone=loss]').evaluate('e=>getComputedStyle(e).color')=='rgb(248, 113, 113)'
     assert page.locator('.pc-unified-history-summary').first.locator('span').all_text_contents()==['Bot','Parite','Zaman','Giriş','Çıkış','Net K/Z']
     first=page.locator('.pc-unified-history-row summary').first
-    assert first.locator('span').all_text_contents()==['ALFA BOT','BTCUSDT.P','4s','09.10.25 - 11.53','09.10.25 - 12.10','5 $']
-    assert page.locator('.pc-history-bot').nth(1).inner_text()=='UZUN BOT A…'
+    assert first.locator('span').all_inner_texts()==['ALFA ..','BTCUSD..','4s','09-10\n11:53','09-10\n12:10','5 $']
+    assert first.locator('.pc-history-symbol').get_attribute('title')=='BTCUSDT.P'
+    assert '09.10.2025 11:53' in first.locator('.pc-history-stamp').first.get_attribute('title')
+    assert page.locator('.pc-unified-history-row summary').last.locator('span').all_inner_texts()==['ABCDE','ABCDEF','30m','—','—','—']
+    assert page.locator('.pc-history-bot').nth(1).inner_text()=='UZUN ..'
     assert page.locator('.pc-history-bot').nth(1).get_attribute('title')=='UZUN BOT ADI TEST'
     assert first.locator('.pc-unified-net-pnl').evaluate('e=>getComputedStyle(e).textAlign')=='right'
-    for width in (320,390,1366):
+    for width in (320,390,430,1366):
         page.set_viewport_size({'width':width,'height':844})
         assert first.evaluate('e=>e.scrollWidth<=e.clientWidth+1')
     page.set_viewport_size({'width':390,'height':844})
@@ -50,7 +54,11 @@ with sync_playwright() as p:
     assert 'Giriş fiyatı: 100' in page.locator('.pc-unified-history-detail').first.inner_text()
     assert page.evaluate('document.documentElement.scrollWidth')<=390
     page.get_by_role('button',name='Excel İndir').click()
-    assert page.evaluate('log.at(-1)[0]')=='history'
+    kind,headers,records=page.evaluate('log.at(-1)')
+    assert kind=='history' and len(headers)==19
+    assert records[0][:4]==['ALFA BOT','BTCUSDT.P','4s','LONG']
+    assert records[0][4].startswith('09.10.2025 11:53') and records[0][5].startswith('09.10.2025 12:10')
+    assert records[1][0]=='UZUN BOT ADI TEST' and records[-1][5]=='—'
     page.get_by_role('button',name='ALARM').click()
     assert page.locator('.pc-unified-extra').is_hidden()
     assert page.evaluate('log.at(-1)')=='alarm'
