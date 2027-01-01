@@ -13,8 +13,10 @@ const item=catalog.find(x=>x.id===id);
 const {start,step,bars:values}=JSON.parse(read(new URL('./czf-btc-30m-dec20.json',import.meta.url),'utf8'));
 const bars=values.map(([o,h,l,c,v],i)=>({t:start+i*step,closeTime:start+(i+1)*step,confirmed:true,o,h,l,c,v}));
 const spec={tf:'30',sym:'BINANCE:BTCUSDT.P',lastConfirmed:true,compatV6:true};
-test('CZF-Makine preserves the uploaded Pine with an isolated library identity',()=>{
+test('CZF-Makine preserves the uploaded Pine for old reports and has an isolated corrected library identity',()=>{
  assert.equal(item.name,'MAK-CZF');assert.equal(item.compatV6,true);
+ assert.ok(item.legacyCode.includes('strategy.position_size > 0'));
+ assert.ok(item.code.includes('pcMakineDirection > 0'));
  assert.ok(catalog.some(x=>x.id==='p_czf_vwap_mtf'));
  const c=pine.run(item.code,bars,spec);assert.equal(c.err,null);assert.ok(c.strat.trades.length>3);
  const trades=Array.from(c.strat.trades,t=>[t.e,t.x,t.comment]);

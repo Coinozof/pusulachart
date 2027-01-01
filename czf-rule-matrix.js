@@ -124,7 +124,7 @@ function classify(out,id,b){
  const seq=Array.from({length:b.length},(_,i)=>({at:b[i].closeTime,buy:false,sell:false,low:[],high:[],dir:0}));
  if(k==='makine'||k==='czfStrategy'){
   if(!out.strat||!Array.isArray(out.sigs))throw Error('Pine strateji işlemleri okunamadı.');
-  const marks=new Map(out.sigs.filter(s=>s.k==='entry').map(s=>[s.i,s.dir]));
+  const marks=new Map((k==='makine'&&out.makineSignals?out.makineSignals:out.sigs.filter(s=>s.k==='entry')).map(s=>[s.i,s.dir]));
   let dir=0;
   for(let i=0;i<b.length;i++){
    const a=marks.get(i);if(a===1||a===-1)dir=a;
