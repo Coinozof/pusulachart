@@ -18,6 +18,7 @@ function mount(){
  let syncManualUI=()=>{};
  const runtime=root.PusulaPaperRuntime.create(KEY),cache=new Map(),read=()=>runtime.load();
  let state=read()??init(),draft=null,job=null,scan=null,running=false,starting=false,closing=false,quotes={},message='Liste veya parite seç. Tarih aralığını ve isteğe bağlı ayarları belirle. Test Et → Kaydet → Botu Başlat.',highlightStatus=false,draftSaved=false,lastMarks=0,lastPending=0,view=null,scopeValue='',selectedFrame='all',manualPeriod='',manualMultiplier='',manualPeriodBad=false,manualRangeBad=false,activeIds=new Set();
+ if(!runtime.isCurrent())card.hidden=true;
  const own=()=>runtime.isCurrent()&&!card.hidden,lists=()=>host()?.favLists||[];
  const scope=()=>!scopeValue?'':scopeValue.startsWith('fl:')?scopeValue.slice(3):scopeValue.startsWith('one:')?decodeURIComponent(scopeValue.slice(4).split(':')[0]):'all_favs';
  const pair=()=>scopeValue.startsWith('one:')?scopeValue.slice(4).split(':')[1]:scopeValue.startsWith('pair:')?scopeValue.slice(5):'all';
@@ -50,7 +51,7 @@ function mount(){
  const config=()=>({scope:scope(),pair:pair(),symbols:selected(),cash:Number($('rangeCash').value),frame:selectedFrame,period:period(),multiplier:multiplier(),from:$('rangeFrom').value,to:$('rangeTo').value});
  const signature=c=>JSON.stringify([c.scope,c.pair,c.symbols,c.cash,c.frame,c.period,c.multiplier,c.from,c.to]);
  const configKey=()=>signature(config());
- const validDraft=()=>validParams()&&draft&&draft.signature===configKey();
+ const validDraft=()=>!!(validParams()&&draft&&draft.signature===configKey());
  const receipt=()=>validParams()?state.receipts?.[configKey()]??null:null;
  const selectedIds=()=>selected().map(s=>profileKey(scope(),s));
  const matches=()=>validParams()?receiptProfiles(state,configKey(),selectedIds()):[];
@@ -137,7 +138,7 @@ function mount(){
    for(const symbol of symbols){
     signal.throwIfAborted();
     try{
-     const progress=(q,phase)=>{const t='Parite '+(profiles.length+1)+'/'+symbols.length+' · '+symbol+'.P · %'+Math.floor((profiles.length+q)*100/symbols.length)+' · '+gridCount+' kombinasyon · '+phase;message=t;$('rangeStatus').textContent=t;view?.progress(t);};
+     const progress=(q,phase)=>{if(signal.aborted||!own())return;const t='Parite '+(profiles.length+1)+'/'+symbols.length+' · '+symbol+'.P · %'+Math.floor((profiles.length+q)*100/symbols.length)+' · '+gridCount+' kombinasyon · '+phase;message=t;$('rangeStatus').textContent=t;view?.progress(t);};
      progress(0,'Kapanmış mumlar alınıyor');
      const tape=await historical({host:host(),symbol,from,until,frames:requestedFrames,signal,progress});
      progress(.7,'Kombinasyonlar test ediliyor');await new Promise(r=>setTimeout(r,0));signal.throwIfAborted();
@@ -401,9 +402,28 @@ function mount(){
    if(entries.some(pending)&&now-lastPending>=5000){lastPending=now;void tick();}
    else if(running&&(entries.some(l=>!l.blocked&&activeIds.has(l.id)&&l.edge<boundary(l.profile.frame,now))||now-lastMarks>=60000))void tick();
  },1000);
- root.addEventListener('online',()=>void tick());
- root.addEventListener('pagehide',()=>{job?.abort();stop();clearInterval(timer);});
- root.addEventListener('pusula-paper-account-ready',()=>{if(own())return;card.hidden=true;job?.abort();scan?.abort();clearInterval(timer);runtime.unlock();});
+ const onOnline=()=>void tick();
+ const onPageHide=()=>{job?.abort();stop();clearInterval(timer);};
+ const onAccount=()=>{
+   if(own())return;
+   // Fail closed while an identity is transitioning. The old engine is not
+   // resumed or copied, including pending quote and historical fetches.
+   card.hidden=true;running=starting=false;activeIds.clear();
+   job?.abort();scan?.abort();clearInterval(timer);runtime.unlock();
+   cache.clear();quotes={};draft=null;state=init();
+   root.removeEventListener('online',onOnline);root.removeEventListener('pagehide',onPageHide);
+   root.removeEventListener('pusula-paper-account-ready',onAccount);
+   root.__pcRangeConfirmFavoriteChange=()=>true;root.__pcRangeFavoriteChanged=()=>{};
+   if(root.__pcDisposeRangeChart)root.__pcDisposeRangeChart();
+   else {root.__pcOtherBotBacktest?.(KEY,[]);root.__pcResearchBotResult?.(KEY,null,false);}
+   style.remove();card.remove();
+   // ready() waits through an unresolved authentication context; the fresh
+   // runtime reads only that identity's own durable storage and never auto-starts.
+   queueMicrotask(()=>root.PusulaPaperRuntime?.ready(mount));
+ };
+ root.addEventListener('online',onOnline);
+ root.addEventListener('pagehide',onPageHide);
+ root.addEventListener('pusula-paper-account-ready',onAccount);
  if(savedForm)message=selectionMessage();
  refresh();updateChart(false);
 }

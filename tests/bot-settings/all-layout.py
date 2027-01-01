@@ -96,7 +96,9 @@ with sync_playwright() as p:
    if key=='range':
     assert card.locator('[data-field=frame] option').evaluate_all("els=>els.map(x=>x.value)")==['all','2h','4h','6h','8h','12h']
     for field,value in {'frame':'all','strategy':'gerar','cash':'100','scope':''}.items():
-     control=card.locator('[data-field='+field+']');expect(control).to_be_enabled();expect(control).to_have_value(value)
+     control=card.locator('[data-field='+field+']');expect(control).to_be_enabled()
+     if field=='strategy':assert control.evaluate('e=>e.value')==value and 'GERAR-CZF' in control.inner_text()
+     else:expect(control).to_have_value(value)
     for field,value in {'leverage':'1','target':'reverse','maxPair':'1','allocation':'percent','amount':'100','available':'100'}.items():
      control=card.locator('[data-field='+field+']');expect(control).to_be_disabled();expect(control).to_have_value(value)
     expect(summary).to_have_attribute('data-bot-palette','royal-violet-luxury')
