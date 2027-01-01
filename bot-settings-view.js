@@ -69,10 +69,11 @@ const css=`
 .pc-unified-label{display:flex;align-items:end;font-size:clamp(8.5px,1.35vw,12px);font-weight:650;line-height:1.05;height:18px;white-space:nowrap;letter-spacing:-.025em;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .pc-unified-field select,.pc-unified-field input,.pc-unified-output,.pc-unified-field button{display:block!important;max-width:100%!important;width:100%!important;min-width:0!important;height:31px!important;min-height:31px!important;padding:2px 4px!important;margin:0!important;box-sizing:border-box;font:600 clamp(9px,1.4vw,12px)/1 var(--font,system-ui)!important;border:1px solid var(--line,#b7c4bc)!important;border-radius:7px!important;color:inherit;white-space:nowrap;background:var(--input-bg,var(--panel,#f3f6f4));text-overflow:ellipsis}
 .pc-unified-field select{padding-right:13px!important;appearance:none;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 8px) 50%,calc(100% - 4px) 50%;background-size:4px 4px;background-repeat:no-repeat}
-/* WebKit counts intrinsic select text outside a narrow OBV-X grid cell.
+/* WebKit counts intrinsic select text outside narrow OBV-X and GERAR grid cells.
    Constrain the native label, not the whole card or its layout. */
 [data-unified-bot="obvx"] .pc-unified-field select{min-inline-size:0!important;max-inline-size:100%!important;overflow:hidden!important;text-overflow:ellipsis}
 [data-unified-bot="obvx"] .pc-unified-field select:is([data-field=strategy],[data-field=target]):disabled{background-image:none!important;padding-inline:2px!important}
+[data-unified-bot="range"] .pc-unified-field select[data-field=target]:disabled{min-inline-size:0!important;max-inline-size:100%!important;overflow:hidden!important;text-overflow:ellipsis;background-image:none!important;padding-inline:2px!important}
 .pc-unified-field input[type=date]{font-size:clamp(8px,1.2vw,11px)!important;padding:1px!important}
 .pc-unified-field input[type=date]::-webkit-date-and-time-value{min-width:0;text-align:start}
 .pc-unified-field input[type=number]::-webkit-inner-spin-button,.pc-unified-field input[type=number]::-webkit-outer-spin-button{appearance:none;margin:0}
