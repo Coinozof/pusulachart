@@ -34,7 +34,7 @@ test('quiet detent audio only plays after a prepared gesture, rate limited',()=>
 
 test('lens smoothly expands nearby blades and contracts distant blades across the seam',()=>{
  const {lens}=globalThis.PusulaMobileRing;
- for(const count of [4,7,10,13]){
+ for(const count of [4,7,10,13,14]){
   const gap=360/count,focus=-90,dense=count>8;
   const slice=(n,strength)=>lens(focus+gap*n,gap,focus,strength,dense);
   const near=slice(0,1),neighbor=slice(1,1),far=slice(Math.floor(count/2),1);

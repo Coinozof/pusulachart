@@ -309,7 +309,7 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
   node.setAttribute('aria-label',node.title);
   return full;
  }
- const sourceLabels={rev:'RBB',avwap:'AVWAP',czf:'CZF',alfa:'Alfa',ict:'ICT',senior:'Senior',
+ const sourceLabels={obvx:'OBV-X',rev:'RBB',avwap:'AVWAP',czf:'CZF',alfa:'Alfa',ict:'ICT',senior:'Senior',
   hybrid:'Alfa+ICT',sniper:'Sniper',star:'Star',bakome:'BAKOME',darula:'Darula',apex:'APEX',fractal:'Fractal'};
  function updatePnlHub(){
   if(!isOpenHub('pnl'))return;

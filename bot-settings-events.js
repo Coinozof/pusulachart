@@ -9,7 +9,7 @@ function format(x){
  const kind=x.kind==='entry'?'İşlem açıldı':x.kind==='tp'?(x.detail||'TP')+' alındı':'İşlem kapandı';
  const net=n(x.net)?' · Net K/Z '+(x.net>0?'+':'')+fmt(x.net)+' USDT':'';
  const detail=x.kind==='exit'&&x.detail?' · '+x.detail:'';
- const rbb=display?.isRbb(x.bot),show=text=>rbb?display.rbbText(text):text;
+ const rbb=x.bot==='OBV-X'||display?.isRbb(x.bot),show=text=>rbb?display.rbbText(text):text;
  const side=rbb?display.rbbSide(x.side):(x.side===1||x.side==='LONG'?'LONG':'SHORT');
  return {title:show(String(x.bot||'Bot')+' · '+kind),body:x.sym+' '+side+' · '+(x.tf||'—')+' · '+fmt(x.price)+show(detail)+net+' · Sanal'};
 }

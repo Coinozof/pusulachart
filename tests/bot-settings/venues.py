@@ -7,7 +7,7 @@ URL = os.getenv('PUSULA_TEST_URL', 'http://127.0.0.1:8789/')
 assert urlsplit(URL).hostname in ('127.0.0.1','localhost','::1')
 GEARS = {'alfa':'#scAlfaBotBtn','rev':'#revSettings','avwap':'#scAvwap3xPerfBtn',
          'czf':'#scCzfMtfPerfBtn','ict':'#scIctBotBtn',
-         **{k:'#'+k+'Settings' for k in ('senior','hybrid','sniper','star','bakome','darula','apex','fractal')}}
+         **{k:'#'+k+'Settings' for k in ('senior','hybrid','sniper','star','bakome','darula','apex','fractal','obvx')}}
 CLOUD = ('alfa','rev','avwap')
 MARKETS = {'XBTUSDT':{'status':'online','altname':'XBTUSDT','wsname':'XBT/USDT'},
            'ETHUSDT':{'status':'online','altname':'ETHUSDT','wsname':'ETH/USDT'}}
@@ -51,12 +51,12 @@ def check(browser,width):
       });
     })()""")
     pg.goto(URL+'?botCardV3=preview&avwapCloudV1=preview',wait_until='domcontentloaded')
-    pg.wait_for_function("window.PCVenueSearch&&window.PCVenues&&document.querySelectorAll('[data-unified-bot]').length===13")
+    pg.wait_for_function("window.PCVenueSearch&&window.PCVenues&&document.querySelectorAll('[data-unified-bot]').length===14")
     pg.evaluate(MOCK)
     print('Loaded',width,flush=True)
     pg.wait_for_function("document.querySelector('[data-unified-bot=rev] [data-field=scope] option[value=__binance_test]')")
     pg.locator('#pcMobRadarBtn' if phone else '#workspaceRail [data-dock=scan]').click()
-    for key in (('rev','avwap','alfa','ict') if phone else GEARS):
+    for key in (('rev','avwap','alfa','ict','obvx') if phone else GEARS):
         card=pg.locator('[data-unified-bot='+key+']')
         if not card.is_visible():
             pg.locator(GEARS[key]).click()

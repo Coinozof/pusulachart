@@ -23,7 +23,13 @@ async function fetchData(host,symbols,since,signal,clock=Date.now){
  }
  check();if(!syms.length)return {now:clock(),since,quotes,funding};
  // Fetch the book last so earlier funding pagination cannot stale exit prices.
- const book=await host.request('/ticker/bookTicker',{},signal);check();const now=clock();
+ const data=await fetchQuotes(host,syms,signal,clock);
+ return {...data,since,funding};
+}
+async function fetchQuotes(host,syms,signal,clock=Date.now){
+ const quotes={},book=await host.request('/ticker/bookTicker',{},signal);
+ if(signal?.aborted)throw Error('İşlem iptal edildi; kayıtlar korundu.');
+ const now=clock();
  if(!Array.isArray(book))throw Error('Güncel USD-M alış/satış kotasyonu alınamadı.');
  for(const symbol of syms){
   const matches=book.filter(x=>x?.symbol===symbol);
@@ -32,7 +38,7 @@ async function fetchData(host,symbols,since,signal,clock=Date.now){
   if(![bid,ask,exchangeAt].every(Number.isFinite)||!(bid>0&&ask>=bid&&exchangeAt<=now&&now-exchangeAt<=15000))throw Error(symbol+' güncel kotasyon yok; pozisyon korunuyor.');
   quotes[symbol]={source:'BINANCE_USDM',bid,ask,exchangeAt,receivedAt:now};
  }
- return {now,since,quotes,funding};
+ return {now,quotes};
 }
 // Native journal rows retain their own partial/add fills. Reconstruct remaining
 // quantity at each real settlement, refusing ambiguous or incomplete records.
@@ -55,5 +61,5 @@ function nativeFunding(row,rows,now){
  }
  return total;
 }
-return {fetchData,nativeFunding};
+return {fetchData,fetchQuotes,nativeFunding};
 });
