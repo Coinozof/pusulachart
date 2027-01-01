@@ -53,7 +53,7 @@ with sync_playwright() as p:
    const remove=document.querySelector('#chartBotOrb-rev button[aria-label="RBB Bot grafik katmanını kaldır"]');remove.click();
    window.__pcOtherBotBacktest('rev',[]);return{indicator,bot,both};}""")
   for marks in overlay.values():
-   assert marks.count('AL')==1 and marks.count('AL-EKLE')==1 and marks.count('TP')==1,overlay
+   assert marks.count('AL')==1 and marks.count('A-EK')==1 and marks.count('TP')==1,overlay
    assert '(1.000$)' in marks and '(750$)' in marks and '(765$)' in marks and '(%100)' in marks and '(%50)' in marks and 'GU' in marks and 'NU' in marks,overlay
   assert overlay['indicator']==overlay['bot']==overlay['both'],overlay
   assert all(not any(x in mark for x in ['≈','tem.','TP1','önizleme']) for mark in overlay['both'])
@@ -64,8 +64,8 @@ with sync_playwright() as p:
    const draw=on=>{labels.length=0;window.__pcPaintOtherBots(ctx,{...env,tradeSlots:new Map(),revIndicator:on?rev:null,revShared:rev});return [...labels]};
    const indicator=draw(true);document.querySelector('#revBotCard [data-chart-bot=rev]').click();const bot=draw(false),both=draw(true);document.querySelector('#chartBotOrb-rev button[aria-label="RBB Bot grafik katmanını kaldır"]').click();window.__pcRevChartPreview=previous;return{indicator,bot,both};}""")
   assert preview['indicator']==preview['bot']==preview['both'],preview
-  for marks in preview.values():assert all(x in marks for x in ['SAT','SAT-EKLE','TP','(1.000$)','(750$)','(735$)','(%100)','(%50)','GU','NU']),preview
-  assert not ({'LO','SH','LONG','SHORT','L-EKLE','S-EKLE'} & set(overlay['both'] + preview['both']))
+  for marks in preview.values():assert marks.count('S-EK')==1 and all(x in marks for x in ['SAT','TP','(1.000$)','(750$)','(735$)','(%100)','(%50)','GU','NU']),preview
+  assert not ({'LO','SH','LONG','SHORT','L-EKLE','S-EKLE','AL-EKLE','SAT-EKLE'} & set(overlay['both'] + preview['both']))
   assert card.locator('[data-field=cash]').input_value()=='1000'
   assert card.locator('[data-field=strategy] option').evaluate_all('els=>els.map(x=>x.value)')==['rev25','rev50','rev75']
   for strategy in ['rev25','rev50','rev75']:

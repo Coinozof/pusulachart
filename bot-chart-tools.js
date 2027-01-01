@@ -339,7 +339,7 @@ function drawRevLabels(ctx,e,rows,find,stack,study,candidates=[]){
  const groups=[],divs=new Map(),consumed=new Set(),entriesByCandle=new Map(),entryCauses=study?.plots?.find(p=>p.title==='REV gerçek giriş nedeni')?.v||[];
  const pct=(n,d)=>Number.isFinite(n)&&Number.isFinite(d)&&d>0?100*n/d:null;
  const pctText=n=>Number.isFinite(n)?'(%'+n.toLocaleString('tr-TR',{maximumFractionDigits:2})+')':null;
- const line=(text,color)=>({text,color,badge:/^(?:AL|SAT|AL-EKLE|SAT-EKLE|TP|SL|S|ÇIKIŞ|NU|GU)\??$/.test(text||''),arrow:/^(?:AL|SAT|TP|ÇIKIŞ)\??$/.test(text||'')}),neutral='#64748b';
+ const line=(text,color)=>({text,color,badge:/^(?:AL|SAT|A-EK|S-EK|TP|SL|S|ÇIKIŞ|NU|GU)\??$/.test(text||''),arrow:/^(?:AL|SAT|A-EK|S-EK|TP|ÇIKIŞ)\??$/.test(text||'')}),neutral='#64748b';
  const dirColor=side=>side===1?'#2563eb':'#ea580c';
  const moneyText=n=>Number.isFinite(n)&&n>0?'('+dollar(n)+')':null;
  const append=(i,side,lines)=>{if(i<e.i0||i>e.i1||!e.bars[i])return;lines=lines.filter(v=>v.text);if(lines.length)groups.push({i,side,lines});};
@@ -353,7 +353,7 @@ function drawRevLabels(ctx,e,rows,find,stack,study,candidates=[]){
  const netText=n=>{if(!Number.isFinite(n))return null;const v=Math.round(Math.abs(n)*100)/100;return '('+(v===0?'0$':(n<0?'-':'+')+(v<1?v.toLocaleString('tr-TR',{maximumFractionDigits:2})+'$':dollar(v)))+')';};
  const entry=(i,p,money,price,base,isAdd=false)=>{if(i<e.i0||i>e.i1||!e.bars[i])return;const side=p.side,col=dirColor(side);drawPriceTriangle(ctx,e,i,price);
   const signal=!isAdd&&inRange(p.signalAt-1)?find(p.signalAt-1):i;
-  append(i,side,[line(isAdd?(side===1?'AL-EKLE':'SAT-EKLE'):(side===1?'AL':'SAT'),col),...consume(i,side,isAdd?null:signal),line(moneyText(money?.amount),col),line(pctText(money?.kind==='cash'?pct(money.amount,base):null),neutral)]);
+  append(i,side,[line(isAdd?(side===1?'A-EK':'S-EK'):(side===1?'AL':'SAT'),col),...consume(i,side,isAdd?null:signal),line(moneyText(money?.amount),col),line(pctText(money?.kind==='cash'?pct(money.amount,base):null),neutral)]);
  };
  for(const p of rows){
   if(inRange(p.t))entry(find(p.t),p,p.money,p.entry,p.cashAtEntry);
@@ -365,7 +365,7 @@ function drawRevLabels(ctx,e,rows,find,stack,study,candidates=[]){
    append(i,exitSide(i,p.side),[line(tag,col),line(moneyText(r.amount),neutral),line(pctText(r.pct),neutral),line(netText(r.net),col)]);
   }
  }
- for(const m of candidates){const side=m.side,tag=m.kind==='tp'?'TP?':m.kind==='entry'?(side===1?'AL?':'SAT?'):m.kind==='add'?(side===1?'AL-EKLE?':'SAT-EKLE?'):m.kind==='stop'?'SL?':'ÇIKIŞ?';
+ for(const m of candidates){const side=m.side,tag=m.kind==='tp'?'TP?':m.kind==='entry'?(side===1?'AL?':'SAT?'):m.kind==='add'?(side===1?'A-EK?':'S-EK?'):m.kind==='stop'?'SL?':'ÇIKIŞ?';
   const open=['entry','add'].includes(m.kind);append(m.i,open?side:exitSide(m.i,side),[line(tag,dirColor(side)),...(open?consume(m.i,side,m.kind==='entry'?m.i:null):[])]);
  }
  for(const [key,set] of divs){const [i,side]=key.split('|').map(Number);append(i,side,[...set].map(t=>line(t,dirColor(side))));}
