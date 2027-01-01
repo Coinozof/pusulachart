@@ -39,7 +39,8 @@ function optionCatalog(id,role){
  for(const [key,name] of options(id,role))merged.set(key,name);
  return [...merged];
 }
-const family=item=>/czf|mtf/i.test([item?.id,item?.name,item?.shortName].join(' '));
+// RANGE-CZF is a standalone daily indicator, not a CZF rule for bots.
+const family=item=>item?.id!=='p_range_daily'&&/czf|mtf/i.test([item?.id,item?.name,item?.shortName].join(' '));
 function adapter(item){
  if(kind(item?.id))return item.id;
  if(!family(item)||typeof item?.code!=='string')return null;
