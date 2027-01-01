@@ -1,5 +1,5 @@
 import {FRAMES,GRID_SIZE,SETTINGS_PER_FRAME,computeGridSize,optimize,rawSignals,stability,scoreChange} from './range-model.mjs?v=1';
-import {MARKET,FEE,SLIP,choose,members,profileKey,init,buildLane,eligibleProfile,sameSetup,receiptProfiles,readyProfileIds,saveReceipt,removed,latchRemoved,pending,boundary,advance,settle,display,fundingNet} from './range-session.mjs?v=1';
+import {MARKET,FEE,SLIP,depleted,choose,members,profileKey,init,buildLane,eligibleProfile,sameSetup,receiptProfiles,readyProfileIds,saveReceipt,removed,latchRemoved,pending,boundary,advance,settle,display,fundingNet} from './range-session.mjs?v=1';
 import {historical,forward,fundingCoverage} from './range-data.mjs?v=1';
 const root=globalThis,$=id=>document.getElementById(id),host=()=>root.__pcIctHost?.(),DAY=86400000,KEY='range';
 const fmt=x=>Number.isFinite(x)?x.toLocaleString('tr-TR',{maximumFractionDigits:2,minimumFractionDigits:2}):'—';
@@ -9,7 +9,7 @@ const E=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.tex
 function mount(){
  if(!root.__pcUnifiedSettingsEnabled||$('rangeBotCard')||!$('scBotRows'))return;
  const card=E('section',null,'radar-bot research-bot-card pc-summary-card');card.id='rangeBotCard';card.dataset.botPalette='royal-violet-luxury';card.style.setProperty('--bot-card-head','#EDE9FE');card.style.setProperty('--bot-card-head-ink','#1e302d');
- card.innerHTML='<div class="radar-bot-head"><div class="radar-bot-titleline"><span class="radar-bot-emblem" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h7l3 8h6M4 4h16M4 20h16"/></svg></span><strong class="radar-bot-name">GERAR-CZF Bot</strong><span id="rangeBadge" class="pc-summary-state">Kapalı</span><button type="button" id="rangeSettings" class="research-bot-settings" aria-expanded="false" aria-controls="rangeBody" title="Ayarlar" aria-label="Ayarlar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M19 5l-2 2"/><circle cx="12" cy="12" r="8"/></svg></button></div><div class="pc-bot-summary"></div></div><div class="radar-bot-body"><div id="rangeBody" class="sc-ai-perf-panel" hidden><div class="alfa-scope-bar"></div><div class="range-paper-note">Binance USD-M · SANAL · 1× · AVWAP yok</div><div class="range-grid"><label>Favori listesi<select id="rangeList" class="sel"></select></label><label>Parite<select id="rangePair" class="sel"></select></label><label>Test başlangıcı<input id="rangeFrom" type="date" class="inp"></label><label>Test bitişi<input id="rangeTo" type="date" class="inp"></label><label>Parite başına kasa ($)<input id="rangeCash" type="number" min="1" value="100" class="inp"></label><label>Strateji<b>2/4/6/8/12 saat · 2.100 kombinasyon</b></label></div><div class="range-actions"><button type="button" id="rangeTest" class="sc-ai-perf-btn">TEST ET</button><button type="button" id="rangeCancel" class="sc-ai-perf-btn" hidden>TESTİ DURDUR</button><button type="button" id="rangeSave" class="sc-ai-perf-btn pc-save">KAYDET</button><button type="button" id="rangeStart" class="sc-ai-perf-btn pc-start">BOTU BAŞLAT</button><button type="button" id="rangeStop" class="sc-ai-perf-btn pc-stop">BOTU DURDUR</button><button type="button" id="rangeExcel" class="sc-ai-perf-btn">EXCEL</button><button type="button" id="rangeClose" class="sc-ai-perf-btn">AÇIKLARI KAPAT</button><button type="button" id="rangeHistory" class="sc-ai-perf-btn">GEÇMİŞ İŞL.</button><button type="button" id="rangeHistoryExcel" class="sc-ai-perf-btn">GEÇMİŞ EXCEL</button><button type="button" id="rangeAlarm" class="sc-ai-perf-btn">ALARM</button></div><p id="rangeStatus" role="status" aria-live="polite"></p><p class="range-paper-note">Kapanmış mum · AL/SAT · ters sinyalde kapanış. Test: komisyon yön başına %0,07, kayma %0,05, gerçek fonlama. Sanal ileri dolum: taze alış/satış. Testte mum içindeki kaybı 1× kasayı tüketen aday elenir; bu tasfiye simülasyonu değildir. İstikrar (0–5) = 2,5 × (kazanan oranı + pozitif net getiri / mutlak net getiri); en az 5, en çok 20 kapanış. Referans sabit; yeni gerçekleşmiş kapanışlardan sonra güncellenir. Favoriden silme onayı açık işlemi kapatır; veri eksikse kapanış bekler. Tekrar eklemek kendiliğinden başlatmaz.</p><div class="range-scroll"><table id="rangeProfiles"><thead><tr><th>Parite</th><th>Profil</th><th>Kapanan net</th><th>Referans</th><th>Güncel</th><th>Sapma %</th><th>Puan Δ</th><th>Son hareket</th><th>Durum</th></tr></thead><tbody></tbody></table></div><div id="rangeHistoryBody" class="range-scroll" hidden></div><div id="rangeAlarmBody" hidden></div></div></div>';
+ card.innerHTML='<div class="radar-bot-head"><div class="radar-bot-titleline"><span class="radar-bot-emblem" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h7l3 8h6M4 4h16M4 20h16"/></svg></span><strong class="radar-bot-name">GERAR-CZF Bot</strong><span id="rangeBadge" class="pc-summary-state">Kapalı</span><button type="button" id="rangeSettings" class="research-bot-settings" aria-expanded="false" aria-controls="rangeBody" title="Ayarlar" aria-label="Ayarlar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M19 5l-2 2"/><circle cx="12" cy="12" r="8"/></svg></button></div><div class="pc-bot-summary"></div></div><div class="radar-bot-body"><div id="rangeBody" class="sc-ai-perf-panel" hidden><div class="alfa-scope-bar"></div><div class="range-paper-note">Binance USD-M · SANAL · 1× · AVWAP yok</div><div class="range-grid"><label>Favori listesi<select id="rangeList" class="sel"></select></label><label>Parite<select id="rangePair" class="sel"></select></label><label>Test başlangıcı<input id="rangeFrom" type="date" class="inp"></label><label>Test bitişi<input id="rangeTo" type="date" class="inp"></label><label>Parite başına kasa ($)<input id="rangeCash" type="number" min="1" value="100" class="inp"></label><label>Strateji<b>2/4/6/8/12 saat · 2.100 kombinasyon</b></label></div><div class="range-actions"><button type="button" id="rangeTest" class="sc-ai-perf-btn">TEST ET</button><button type="button" id="rangeCancel" class="sc-ai-perf-btn" hidden>TESTİ DURDUR</button><button type="button" id="rangeSave" class="sc-ai-perf-btn pc-save">KAYDET</button><button type="button" id="rangeStart" class="sc-ai-perf-btn pc-start">BOTU BAŞLAT</button><button type="button" id="rangeStop" class="sc-ai-perf-btn pc-stop">BOTU DURDUR</button><button type="button" id="rangeExcel" class="sc-ai-perf-btn">EXCEL</button><button type="button" id="rangeClose" class="sc-ai-perf-btn">AÇIKLARI KAPAT</button><button type="button" id="rangeHistory" class="sc-ai-perf-btn">GEÇMİŞ İŞL.</button><button type="button" id="rangeHistoryExcel" class="sc-ai-perf-btn">GEÇMİŞ EXCEL</button><button type="button" id="rangeAlarm" class="sc-ai-perf-btn">ALARM</button></div><p id="rangeStatus" role="status" aria-live="polite"></p><p class="range-paper-note">Kapanmış mum · AL/SAT · ters sinyalde kapanış. Test: komisyon yön başına %0,07, kayma %0,05, gerçek fonlama. Sanal ileri dolum: taze alış/satış. Testte mum içindeki kaybı 1× kasayı tüketen aday elenir; bu tasfiye simülasyonu değildir. İstikrar (0–5) = 2,5 × (kazanan oranı + pozitif net getiri / mutlak net getiri); en az 5, en çok 20 kapanış. Referans sabit; yeni gerçekleşmiş kapanışlardan sonra güncellenir. Favoriden silme onayı açık işlemi kapatır; veri eksikse kapanış bekler. Tekrar eklemek kendiliğinden başlatmaz.</p><div class="range-scroll"><table id="rangeProfiles"><thead><tr><th>Parite</th><th>Profil</th><th>Kapanan net</th><th>Referans</th><th>Güncel</th><th>Sapma %</th><th>Puan Δ</th><th>Son hareket</th><th>Gerçekleşen kasa</th><th>Durum</th></tr></thead><tbody></tbody></table></div><div id="rangeHistoryBody" class="range-scroll" hidden></div><div id="rangeAlarmBody" hidden></div></div></div>';
  $('scBotRows').insertBefore(card,$('scBotRows').querySelector('#scAiBridgeBtn')||null);
  const style=E('style');
  style.textContent='#rangeBody{max-width:100%;min-width:0;box-sizing:border-box}#rangeBody .range-scroll{max-width:100%;overflow:auto;margin:6px 0}#rangeBody table{border-collapse:collapse;font-size:10px;width:100%;white-space:nowrap}#rangeBody th,#rangeBody td{padding:4px;border:1px solid var(--line,#bdc7c4);text-align:right}#rangeBody :is(th,td):first-child{text-align:left}#rangeBody [data-tone=up]{color:#168345;font-weight:800}#rangeBody [data-tone=down]{color:#c52b38;font-weight:800}#rangeBody .range-paper-note{font-size:10px;line-height:1.4}#rangeBody .range-install-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:5px 0}#rangeBody .range-install-tools button{min-width:0;height:auto;white-space:normal}#rangeBody [data-save-warning=true] span{font-size:18px!important;font-weight:900!important;color:#b91c1c!important;line-height:1.25!important}';
@@ -83,7 +83,7 @@ function mount(){
   const tbody=$('rangeProfiles').tBodies[0],frag=document.createDocumentFragment();
   for(const [id,p] of records){const l=state.lanes[id],b=l?.profile??p.best,s=score(l,p),tr=E('tr');
    const vals=[p.symbol+'.P',b?b.frame+' · '+b.period+'/'+b.multiplier+(b.manual?' · Elle':''):'—',b?fmt(b.net):'—',fmt(s.ref),fmt(s.now),Number.isFinite(s.percent)?signed(s.percent)+'%':'—',signed(s.points),signed(s.movement.points),
-    l?.blocked?(l.position?'Kapanış bekliyor':'Listeden çıkarıldı'):l?(running&&activeIds.has(l.id)?'Çalışıyor':'Kurulu')+(p.best&&(p.best.frame!==l.profile.frame||p.best.period!==l.profile.period||p.best.multiplier!==l.profile.multiplier)?' · Yeni aday '+p.best.frame+' '+p.best.period+'/'+p.best.multiplier:''):p.best?'Test / saklanan':'Uygun değil: '+(p.reason||'Yetersiz/kârsız')];
+    l?fmt(l.cash)+'$':'—',depleted(l)?'Bakiye tükendi · giriş kapalı':l?.blocked?(l.position?'Kapanış bekliyor':'Listeden çıkarıldı'):l?(running&&activeIds.has(l.id)?'Çalışıyor':'Kurulu')+(p.best&&(p.best.frame!==l.profile.frame||p.best.period!==l.profile.period||p.best.multiplier!==l.profile.multiplier)?' · Yeni aday '+p.best.frame+' '+p.best.period+'/'+p.best.multiplier:''):p.best?'Test / saklanan':'Uygun değil: '+(p.reason||'Yetersiz/kârsız')];
    vals.forEach((v,i)=>{const td=E('td',v);if(i===4||i===5||i===6)td.dataset.tone=s.tone;if(i===7)td.dataset.tone=s.movement.tone;tr.append(td)});frag.append(tr);
   }
   tbody.replaceChildren(frag);
@@ -144,14 +144,14 @@ function mount(){
      progress(.7,'Kombinasyonlar test ediliyor');await new Promise(r=>setTimeout(r,0));signal.throwIfAborted();
      const result=await optimize({...tape,from,until,cash,fee:FEE,slip:SLIP,frames:requestedFrames,period:cfg.period,multiplier:cfg.multiplier,signal,onProgress:q=>progress(.7+.3*q,'Kombinasyonlar test ediliyor')});
      signal.throwIfAborted();
-     profiles.push({scope:s,symbol,signature:testSignature,selectedFrame:cfg.frame,selectedPeriod:cfg.period,selectedMultiplier:cfg.multiplier,best:result.best,results:result.rows,from,until,cash,reason:result.best?null:'Maliyet sonrası pozitif ve yeterli kapanış yok',proxyCount:tape.proxyCount});
+     profiles.push({scope:s,symbol,signature:testSignature,selectedFrame:cfg.frame,selectedPeriod:cfg.period,selectedMultiplier:cfg.multiplier,best:result.best,results:result.rows,from,until,cash,reason:result.best?null:result.rows.length&&result.rows.every(r=>r.exhausted)?'Bakiye tükendi · yeni emir yok':'Uygun veya yeterli kapanış yok',proxyCount:tape.proxyCount});
     }catch(e){if(signal.aborted)throw e;profiles.push({scope:s,symbol,signature:testSignature,selectedFrame:cfg.frame,selectedPeriod:cfg.period,selectedMultiplier:cfg.multiplier,best:null,results:[],from,until,cash,reason:e.message});}
    }
    if(!own()||signal.aborted)return;
    draft={scope:s,pair:p,cash,symbols,profiles,signature:testSignature};
    const passed=profiles.filter(eligible).length;
    if(passed)status('Test tamamlandı. Kaydet, ardından botu başlat. · '+passed+'/'+symbols.length+' uygun profil.'+(passed<symbols.length?' '+(symbols.length-passed)+' parite uygun değil veya verisi eksik; ret nedenleri tabloda.':''),true);
-   else status('Kaydedilebilir profil yok · 0/'+symbols.length+'. Geçersiz/verisi eksik veya risk koşullarını karşılamayan profil; ret nedenleri tabloda.');
+   else status('Kaydedilebilir profil yok · 0/'+symbols.length+'. Geçersiz/verisi eksik veya risk koşullarını karşılamayan profil; nedenler tabloda.');
   }catch(e){status(signal.aborted?'Test durduruldu; daha önce kaydedilmiş ayarlar korundu.':e.message);}
   finally{job=null;refresh();}
  }
@@ -227,7 +227,7 @@ function mount(){
    if(Object.values(state.lanes).some(pending)){if(running)await execute();else await runtime.withStoppedLock(execute);}
    if(!running||!live())return;
    for(const id of Object.keys(state.lanes)){
-    membership();let l=state.lanes[id];if(l.blocked||!activeIds.has(id))continue;
+    membership();let l=state.lanes[id];if(l.blocked||depleted(l)||!activeIds.has(id))continue;
     const end=boundary(l.profile.frame,Date.now());if(end<=l.edge)continue;
     try{
      const event=await forward({host:host(),lane:l,end,cache,signal:sig,rawSignals});
@@ -243,7 +243,15 @@ function mount(){
        const q=data.quotes[l.symbol];quotes[id]={price:out.position.side===1?q.bid:q.ask,funding:fundingNet(out.position,data.funding[l.symbol]||[],q.exchangeAt),at:q.exchangeAt,fundingAt:data.now};
      }else if(!out.position)delete quotes[id];
      persist({...state,lanes:{...state.lanes,[id]:out}});
-     updateChart(true);status(l.symbol+' · '+(event.side===1?'AL':event.side===-1?'SAT':'Yeni sinyal yok'));
+     updateChart(true);
+     if(depleted(out)){
+       activeIds.delete(id);
+       if(!activeIds.size){running=false;runtime.unlock();}
+       status(l.symbol+' · Bakiye tükendi ('+fmt(out.cash)+'$). Yeni işlem açılmayacak.',true);
+       if(!running)return;
+       continue;
+     }
+     status(l.symbol+' · '+(event.side===1?'AL':event.side===-1?'SAT':'Yeni sinyal yok'));
     }catch(e){if(live())status(e.message);}
    }
    // One batch read per minute, settlement refresh only when needed. Never
@@ -279,9 +287,11 @@ function mount(){
   if(!ids.length){
    const profiles=savedProfiles();
    if(!profiles.length)throw Error('Önce Kaydet’e bas.');
+   if(profiles.every(p=>{const l=state.lanes[profileKey(p.scope,p.symbol)];return depleted(l)&&sameSetup(l,p);}))throw Error('Bakiye tükendi. Yeni işlem açılamaz.');
    for(const p of profiles){const l=state.lanes[profileKey(p.scope,p.symbol)];if(l?.position&&(l.blocked||l.profile.frame!==p.best.frame||l.profile.period!==p.best.period||l.profile.multiplier!==p.best.multiplier||l.initial!==p.cash))throw Error('Açık sanal işlem korunuyor. Farklı kurulum için önce kapatın.');}
    install();ids=readyIds();
   }
+  if(!ids.length&&selectedIds().some(id=>depleted(state.lanes[id])))throw Error('Bakiye tükendi. Yeni işlem açılamaz.');
   if(!ids.length)throw Error('Geçerli kayıt bulunamadı. Önce geçmişi test et.');
   starting=true;refresh();
   runtime.start(()=>{
@@ -305,8 +315,8 @@ function mount(){
  function excel(){
   if(!root.__pcBuildXlsxBlob)throw Error('Excel hazırlanamadı.');
   const all=draft?.profiles||Object.values(state.saved),output=[];
-  for(const p of all)for(const row of p.results?.length?p.results:p.best?[p.best]:[])output.push([p.symbol,p.scope,row.frame,row.period,row.multiplier,row.closed,row.net,row.openNet,row.total,row.score,p.from,p.until,p.best?.frame===row.frame&&p.best?.period===row.period&&p.best?.multiplier===row.multiplier?'Seçili':'',p.selectedFrame??'all',p.selectedPeriod??'Otomatik',p.selectedMultiplier??'Otomatik']);
-  const headers=['Parite','Liste','Zaman','Periyot','Range','Kapanan','Net K/Z','Açık net','Toplam','İstikrar','Başlangıç UTC','Bitiş UTC','Profil','Zaman seçimi','Periyot seçimi','Range seçimi'];
+  for(const p of all)for(const row of p.results?.length?p.results:p.best?[p.best]:[])output.push([p.symbol,p.scope,row.frame,row.period,row.multiplier,row.closed,row.net,row.openNet,row.total,row.score,p.from,p.until,p.best?.frame===row.frame&&p.best?.period===row.period&&p.best?.multiplier===row.multiplier?'Seçili':'',p.selectedFrame??'all',p.selectedPeriod??'Otomatik',p.selectedMultiplier??'Otomatik',row.exhausted?'Bakiye tükendi':row.risk?'Mum içi risk':'',p.cash,p.cash+row.net]);
+  const headers=['Parite','Liste','Zaman','Periyot','Range','Kapanan','Net K/Z','Açık net','Toplam','İstikrar','Başlangıç UTC','Bitiş UTC','Profil','Zaman seçimi','Periyot seçimi','Range seçimi','Risk durumu','Başlangıç kasası','Gerçekleşen kasa'];
   saveExcel('GERAR-CZF-Test','GERAR-CZF Test',headers,output);
  }
  function saveExcel(filename,sheet,headers,data){
@@ -350,17 +360,17 @@ function mount(){
   key:KEY,supportsTestCancel:true,
   current(){const c=config();return {values:{scope:scopeValue,frame:selectedFrame,strategy:'gerar',leverage:1,allocation:'percent',amount:100,cash:c.cash,available:c.cash,maxPair:1,target:'reverse'},
    capabilities:{scope:true,frame:true,strategy:true,cash:true},scopes:scopeOptions(),frames:[['all','Otomatik'],...FRAMES.map(f=>[f,parseInt(f,10)+' saat'])],strategies:[['gerar','GERAR-CZF']],strategyAll:false,
-   market:'GERAR-CZF · Binance USD-M · SANAL · 1×',description:message,highlightStatus,expandedStatus:true,phase:running?'active':'idle',locked:busy(),canSave:canSet()&&validDraft()&&validTest(),needsSave:false,
+   market:'GERAR-CZF · Binance USD-M · SANAL · 1× · %100 özkaynak',description:message,highlightStatus,expandedStatus:true,phase:running?'active':'idle',locked:busy(),canSave:canSet()&&validDraft()&&validTest(),needsSave:false,
    canStart:canSet(),canStop:running||starting,canBacktest:canSet()&&validParams(),testRunning:!!job,canDownloadTest:!!draft||!!Object.keys(state.saved).length,canAlarm:true};},
   set(k,v){if(!canSet())throw Error('Önce botu durdurun.');if(k==='scope')changeScope(v);else if(k==='frame'){if(!['all',...FRAMES].includes(v))throw Error('Geçersiz zaman seçimi.');selectedFrame=v;selectionChanged();}else if(k==='cash'){$('rangeCash').value=v;selectionChanged();}},
   setDate(k,v){const el=$(k==='from'?'rangeFrom':'rangeTo');if(el.value!==v){el.value=v;selectionChanged();}},
   riskContext:()=>({leverage:1,frameCount:1,pairCount:selected().length}),
   save:saveProfiles,start,stop,backtest:runTest,stopTest:()=>job?.abort(),downloadTest:excel,history:summaryRows,
   exportHistory:historyExcel,closeMarket:()=>closeAll(true),
-  rules:()=>['AVWAP yok. Ham GERAR-CZF kapanış sinyali, sonraki taze kotasyonda AL/SAT. Ters sinyal tam kapanış ve yeni yön.', 'Test Et → Kaydet → Botu Başlat. Her parite ayrı kasa ve istikrar referansı.'],
-  info:()=>['Otomatik: 2.100 kombinasyon, 2/4/6/8/12 saat, Periyot 1–21, Range 0,5–10. Elle seçilen her alan sabit kalır; yalnız otomatik alanlar taranır. Elle seçilen geçerli ve risksiz 1× profilin kârı negatif olsa bile kullanıcı kendi seçimini saklayabilir. Maliyet sonrası en iyi uygun profil. Komisyon %0,07 ve kayma %0,05; gerçek fonlama. 1× kasayı mum içinde tüketen aday elenir; tasfiye simülasyonu değildir.','İstikrar 0–5, son en çok 20 kapanış (en az 5); yeni kapanışlar puanı günceller, referans sabit. Favoriden çıkarma onayı sonrası yeni giriş yok; açık sanal pozisyon güncel fiyatla kapanır.'],
+  rules:()=>['AVWAP yok. Ham GERAR-CZF kapanış sinyali, sonraki taze kotasyonda AL/SAT. Ters sinyal tam kapanış ve yeni yön.', 'Test Et → Kaydet → Botu Başlat. Her parite ayrı kasa ve istikrar referansı.', '1× · Güncel özkaynağın %100’ü. Ücretler ayrıca düşülür. Kapanış sonrası bakiye sıfır veya eksiyse ilgili parite yeni işlem açmaz. Otomatik bakiye takviyesi yok.'],
+  info:()=>['Otomatik: 2.100 kombinasyon, 2/4/6/8/12 saat, Periyot 1–21, Range 0,5–10. Elle seçilen her alan sabit kalır; yalnız otomatik alanlar taranır. Elle seçilen ve test şartlarını karşılayan 1× profilin kârı negatif olsa bile kullanıcı kendi seçimini saklayabilir. Maliyet sonrası en iyi uygun profil. Komisyon %0,07 ve kayma %0,05; gerçek fonlama. 1× kasayı mum içinde tüketen aday elenir; tasfiye simülasyonu değildir.','İstikrar 0–5, son en çok 20 kapanış (en az 5); yeni kapanışlar puanı günceller, referans sabit. Favoriden çıkarma onayı sonrası yeni giriş yok; açık sanal pozisyon güncel fiyatla kapanır.'],
   renderAlarm:el=>root.__pcRenderResearchAlarm(KEY,el),
-  summaryContext:()=>({active:running,symbols:Object.values(state.lanes).filter(l=>!l.blocked&&(!running||activeIds.has(l.id))).map(l=>l.symbol)})
+  summaryContext:()=>({active:running,symbols:Object.values(state.lanes).filter(l=>!l.blocked&&!depleted(l)&&(!running||activeIds.has(l.id))).map(l=>l.symbol)})
  };
  $('rangeBody').dataset.pcUnifiedPreview='1';
  view=root.PusulaBotSettingsView.mount($('rangeBody'),adapter);

@@ -54,7 +54,7 @@ test('2100 distinct choices, independent manual next-open executions with true f
    const signal=sg[i-1];
    if(!signal||bars[i-1].t<from)continue;
    if(side){
-     const qty=bal/(1+data.fee)/entry.p,exit=bars[i].o*(1-side*data.slip);
+     const qty=bal/entry.p,exit=bars[i].o*(1-side*data.slip);
      let fund=0;
      for(const f of data.funding){
        const t=Math.floor(f.fundingTime/60000)*60000;

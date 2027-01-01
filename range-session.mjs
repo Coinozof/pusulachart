@@ -34,7 +34,7 @@ export function readyProfileIds(state,sig,selectedIds=[]){
  if(!Array.isArray(plan?.ids))return [];
  return [...new Set(plan.ids)].filter(id=>{
    const lane=state.lanes?.[id],p=passed.get(id);
-   return !!(lane&&!lane.blocked&&lane.testSignature===sig&&sameSetup(lane,p));
+   return !!(lane&&!lane.blocked&&!depleted(lane)&&lane.testSignature===sig&&sameSetup(lane,p));
  });
 }
 export function saveReceipt(state,{signature,ids,saved,form,completedAt}){
@@ -63,6 +63,7 @@ export function latchRemoved(state,lists){
  for(const l of changes)lanes[l.id]={...l,blocked:true,removedAt:Date.now()};
  return {...state,lanes};
 }
+export const depleted=l=>!!l&&!l.position&&Number.isFinite(l.cash)&&l.cash<=0;
 export const pending=l=>l.blocked&&!!l.position;
 function price(quote,symbol,dir,at,now){
  if(!quote||quote.source!==MARKET||quote.symbol&&quote.symbol!==symbol||!good(quote.bid)||!good(quote.ask)||quote.ask<quote.bid||
@@ -91,7 +92,7 @@ export function settle(l,data,reason){
  return {...l,position:null,cash,ledger:[...l.ledger,row]};
 }
 export function advance(l,{event,quote,market,now=Date.now(),allowEntry=true}){
- if(l.blocked)return l; // deletion has its own close path, no flip
+ if(l.blocked||depleted(l))return l; // no restart on depleted capital; deletion has its own close path, no flip
  if(!event||event.at<=l.edge||event.at%frameMs(l.profile.frame)!==0||event.at>now)throw Error('Kapanış zamanı doğrulanamadı.');
  let next={...l,edge:event.at};
  if(l.position&&event.side===-l.position.side){
@@ -99,7 +100,7 @@ export function advance(l,{event,quote,market,now=Date.now(),allowEntry=true}){
  }
  // If a reversal happened while disconnected, exit only; don't invent a past fill.
  if(!next.position&&event.side&&allowEntry&&!event.exitOnly&&now-event.at<=90000&&good(next.cash)){
-   const fill=price(quote,l.symbol,event.side,event.at,now),before=next.cash,qty=before/(1+FEE)/fill,entryFee=qty*fill*FEE,entryAt=quote.exchangeAt;
+   const fill=price(quote,l.symbol,event.side,event.at,now),before=next.cash,qty=before/fill,entryFee=before*FEE,entryAt=quote.exchangeAt;
    next.position={id:l.id+'|'+l.sessionStart+'|'+event.at+'|'+event.side,symbol:l.symbol,side:event.side,qty,initialQty:qty,entry:fill,
     initialMargin:before,before,cashAtEntry:before,entryFee,entryAt,signalAt:event.at,sessionStart:l.sessionStart,
     frame:l.profile.frame,tf:l.profile.frame,sym:l.symbol+'.P',botTag:'GERAR-CZF',testExchange:'bnf',status:'open',market:MARKET};

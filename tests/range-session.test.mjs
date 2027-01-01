@@ -57,3 +57,31 @@ test('new receipt with same selection cannot start old optimum or failed member;
  assert.equal(sameSetup(freshLane,newA),true);assert.equal(sameSetup(laneA,newA),false);
  assert.equal(next.lanes[btc],laneA); assert.equal(next.lanes[sol],laneB);
 });
+
+test('GERAR uses current equity as the entire notional; a loss does not restore initial capital',()=>{
+ for(const initial of [100,1000]){
+  const enter=A+2*HOUR,flip=A+4*HOUR;
+  const base=buildLane(profile,'a','BTCUSDT',initial,A);
+  const short=advance(base,{event:{at:enter,side:-1},quote:quote(enter),market:market(enter),now:enter});
+  assert.equal(short.position.entry*short.position.qty,initial);
+  const next=advance(short,{event:{at:flip,side:1},quote:quote(flip,134),market:market(flip,134),now:flip});
+  assert.ok(next.cash>0&&next.cash<initial);
+  assert.ok(Math.abs(next.position.entry*next.position.qty-next.cash)<1e-8);
+  assert.equal(next.ledger[0].cashAfter,next.cash);
+  assert.equal(next.position.entryFee,next.cash*.0007);
+ }
+});
+test('an insolvent GERAR pair cannot reverse, refill, or restart, and the other pairs are independent',()=>{
+ const t=A+2*HOUR,u=A+4*HOUR;
+ const base=buildLane(profile,'a','BTCUSDT',100,A);
+ const short=advance(base,{event:{at:t,side:-1},quote:quote(t),market:market(t),now:t});
+ const loss=advance(short,{event:{at:u,side:1},quote:quote(u,250),market:market(u,250),now:u});
+ assert.ok(loss.cash<0);assert.equal(loss.ledger.length,1);assert.equal(loss.position,null);
+ for(const cash of [0,loss.cash]){
+  const lane={...loss,cash,testSignature:'cfg'},sol={...buildLane(profile,'a','SOLUSDT',100,A),testSignature:'cfg'};
+  const ids=[lane.id,sol.id];
+  const saved=Object.fromEntries([lane,sol].map(l=>[l.id,{signature:'cfg',scope:'a',symbol:l.symbol,best:profile,cash:100}]));
+  assert.deepEqual(readyProfileIds({saved,lanes:{[lane.id]:lane,[sol.id]:sol},plans:{cfg:{ids}},receipts:{cfg:{ids}}},'cfg',ids),[sol.id]);
+  assert.equal(advance(lane,{event:{at:u+2*HOUR,side:1},quote:quote(u+2*HOUR),now:u+2*HOUR}),lane);
+ }
+});

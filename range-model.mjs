@@ -151,7 +151,7 @@ function run(tape,raw,period,multiplier,cash,fee,slip,details=false){
       peak=Math.max(peak,equity);dd=Math.max(dd,1-equity/peak);
       if(equity<=0){side=0;break;}
     }
-    side=next;entry=i;basis=op[i]*(1+slip*side);qty=equity/(1+fee)/basis;
+    side=next;entry=i;basis=op[i]*(1+slip*side);qty=equity/basis; // 100% of current equity. Fees are booked separately in value().
   }
   if(side){
     const last=bars[end-1],extreme=side===1?last.l:last.h;
@@ -163,7 +163,7 @@ function run(tape,raw,period,multiplier,cash,fee,slip,details=false){
   const net=equity-cash,total=net+openNet;
   if(!Number.isFinite(total))fail('Değerleme geçersiz.');
   return {frame,period,multiplier,score,closed,net,openNet,total,dd,
-    risk,eligible:!risk&&eligible&&net>0&&total>0&&score>0&&equity>0,...(details?{history}:{})};
+    exhausted:equity<=0,risk,eligible:!risk&&eligible&&net>0&&total>0&&score>0&&equity>0,...(details?{history}:{})};
 }
 // Null means automatic. Invalid manual input must not broaden the search.
 function selection({frames=FRAMES,period=null,multiplier=null}={}){
