@@ -149,5 +149,7 @@ test('watchlist decision-only worker preserves the last technical direction afte
  assert.equal(report.out.err,null);assert.equal(report.out.strat.pos,0);
  assert.deepEqual(plain(report.out.makineSignals),plain(run().makineSignals.slice(-1)));
  const urls=[...html.matchAll(/src="\.\/(czf-mtf-backtest|czf-rule-matrix)\.js\?v=([^"]+)"/g)];
- assert.equal(urls.length,2);assert.ok(urls.every(x=>x[2]==='20270101-makine-technical'));
+ assert.equal(urls.length,2);assert.deepEqual(Object.fromEntries(urls.map(x=>[x[1],x[2]])),{
+  'czf-mtf-backtest':'20270101-makine-technical','czf-rule-matrix':'20270101-range-daily'
+ });
 });

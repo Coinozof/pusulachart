@@ -11822,6 +11822,39 @@ allMtfBearish = arsi30m < avg30m and arsi4h < avg4h and arsi1d < avg1d
 alertcondition(allMtfBullish, title="Tüm MTF yükseliş", message="30dk, 4S ve günlük ARSI kendi ortalamalarının üstünde.")
 alertcondition(allMtfBearish, title="Tüm MTF düşüş", message="30dk, 4S ve günlük ARSI kendi ortalamalarının altında.")
 `;
+const RANGE_DAILY_ID = 'p_range_daily';
+const RANGE_DAILY_SOURCE = `//@version=6
+indicator("RANGE-CZF", shorttitle="RANGE-CZF", overlay=true)
+// Gerçek Aralık · CZF-RANGE2. Range Filter: DonovanWall, guikroth, tvenn. PusulaChart uyarlaması: Kral.
+// Günlük grafikte, yalnızca kapanışta yön değiştiğinde AL veya SAT etiketi gösterir.
+period = input.int(6, "Sampling Period", minval=1)
+mult = input.float(2.0, "Range Multiplier", minval=0.1, step=0.1)
+
+width = mult * ta.ema(ta.ema(math.abs(close - close[1]), period), 2 * period - 1)
+var float center = na
+prev = nz(center[1])
+center := close > prev ? math.max(prev, close - width) : math.min(prev, close + width)
+var int drift = 0
+drift := center > center[1] ? 1 : center < center[1] ? -1 : drift
+var int lastSide = 0
+candidate = close != close[1] ? (close > center and drift == 1 ? 1 : close < center and drift == -1 ? -1 : 0) : 0
+raw = candidate != 0 and lastSide == -candidate ? candidate : 0
+lastSide := candidate != 0 ? candidate : lastSide
+
+ready = timeframe.in_seconds() == 86400 and barstate.isconfirmed
+buy = ready and raw == 1
+sell = ready and raw == -1
+tone = drift == 1 ? #00a682 : drift == -1 ? #e24760 : #7792b7
+lineMid = plot(ready ? center : na, "RANGE", color=tone, linewidth=2)
+lineHi = plot(ready ? center + width : na, "Üst bant", color=color.new(#00a682, 65))
+lineLo = plot(ready ? center - width : na, "Alt bant", color=color.new(#e24760, 65))
+fill(lineHi, lineMid, color=color.new(#00a682, 93), title="Üst aralık")
+fill(lineMid, lineLo, color=color.new(#e24760, 93), title="Alt aralık")
+plotshape(buy, title="AL", text="AL", textcolor=color.white, style=shape.labelup, size=size.small, location=location.belowbar, color=#05795c)
+plotshape(sell, title="SAT", text="SAT", textcolor=color.white, style=shape.labeldown, size=size.small, location=location.abovebar, color=#c62c49)
+alertcondition(buy, title="AL · Günlük kapanış", message="RANGE-CZF | AL | {{ticker}} | Kapanış: {{close}}")
+alertcondition(sell, title="SAT · Günlük kapanış", message="RANGE-CZF | SAT | {{ticker}} | Kapanış: {{close}}")
+`;
 const OBV_X_2H_ID = 's_obvx_2h';
 const OBV_X_2H_SOURCE = "//@version=6\nstrategy(\"OBV-X 2s · TZLEMA 50/100\", shorttitle=\"OBV-X 2s\", overlay=true, pyramiding=0, initial_capital=100, default_qty_type=strategy.percent_of_equity, default_qty_value=99.9000999001, commission_type=strategy.commission.percent, commission_value=0.1, process_orders_on_close=false)\n// 2 saat, Binance USD-M. Teyit kapanışta; işlem sonraki mumun açılışında.\n// Grafik simülasyonudur, emir göndermez. İleri sanal işlemler kendi kaydındaki fiyatı kullanır.\nobv = ta.cum(math.sign(ta.change(close)) * volume)\ndelta = obv - ta.ema(obv, 18)\nspread = ta.stdev(delta, 42)\nwidth = ta.stdev(high - low, 42)\nshadow = spread != 0 ? delta / spread * width : 0.0\nsrc = ta.rsi((shadow > 0 ? high : low) + shadow, 28)\nzlema(x, length) =>\n    lag = math.max(1, int(math.round((length - 1) / 2)))\n    ta.ema(x + (x - x[lag]), length)\ntzlema(x, length) =>\n    a = zlema(x, length)\n    b = zlema(a, length)\n    c = zlema(b, length)\n    3 * (a - b) + c\nfast = tzlema(src, 50)\nslow = tzlema(src, 100)\nup = ta.crossover(fast, slow)\ndown = ta.crossunder(fast, slow)\nvar int consecutive = 0\nconsecutive := (bar_index == 0 or time - time[1] != 7200000 or na(volume)) ? 1 : consecutive + 1\nrecentVol = ta.highest(volume, 744)\neligible = timeframe.in_seconds() == 7200 and str.startswith(syminfo.tickerid, \"BINANCE:\") and str.endswith(syminfo.tickerid, \"USDT.P\") and consecutive >= 744 and recentVol > 0 and barstate.isconfirmed\nbuy = eligible and up\nsell = eligible and down\nif buy\n    strategy.entry(\"AL\", strategy.long)\nif sell\n    strategy.entry(\"SAT\", strategy.short)\nalertcondition(buy, title=\"OBV-X 2s AL\", message=\"OBV-X 2s AL\")\nalertcondition(sell, title=\"OBV-X 2s SAT\", message=\"OBV-X 2s SAT\")\n";
 const OBV_X_DEMA_ID = 't_obvx_dema';
@@ -11868,6 +11901,7 @@ add(PLUS_ONE_R_ID,'OI + Spot Trend · +1R','strateji','OI ve spot teyitli trend 
 const ma=(id,name,fn,desc)=>add(id,name,'klasik',desc,H+'indicator("'+name+'", overlay=true)\nlen = input.int(20, "Uzunluk", minval=1)\nsrc = input.source(close, "Kaynak")\nplot('+fn+'(src, len), "'+name+'", color=color.blue, linewidth=2)');
 add(ARSI_MTF_ID,'ARSI MTF - Sade','momentum','Grafik, kısa, orta ve uzun zaman dilimlerinde ARSI ve ortalaması',ARSI_MTF_SOURCE,{compatV6:true});
 add(OBV_X_2H_ID,'OBV-X 2s · TZLEMA 50/100','strateji','OBVX · Binance USD-M (.P) · 2 saat · 42/18/28 · AL / SAT ve ÇIKIŞ. Kayıt yoksa sonraki açılıştan strateji önizlemesi.',OBV_X_2H_SOURCE,{compatV6:true,isNew:true,shortName:'OBV-X 2s'});
+add(RANGE_DAILY_ID,'RANGE-CZF','trend','Gerçek Aralık · CZF-RANGE2. Günlük kapanışta AL ve SAT etiketleri. Varsayılan dönem 6, çarpan 2.',RANGE_DAILY_SOURCE,{compatV6:true,isNew:true,shortName:'RANGE-CZF'});
 add(OBV_X_DEMA_ID,'OBV-X Modern (OBV+DEMA)','trend','OBV-X Modern · OBV+RSI ana ortalamaları (DEMA/TEMA/ZLEMA/NMA), DEMA 20/50/100/144/200/233/300/377 bulutları ve AL/SAT sinyalleri',OBV_X_DEMA_SOURCE,{compatV6:true,isNew:true});
 add(RSI_PRO_2_ARSI_ID,'RSI Pro 2 - Kiyotaka (ARSI)','momentum','RSI Pro 2 (Kiyotaka) + ARSI MTF hesaplama formülü · Fast/Slow ARSI, Signal çizgisi, uyumsuzluklar ve mum üstü/altı AL-SAT etiketleri',RSI_PRO_2_ARSI_SOURCE,{compatV6:true,isNew:true});
 add('p_sqzmom_lb','Squeeze Momentum Indicator [LazyBear]','momentum','Momentum histogramı ve Bollinger/Keltner sıkışması · LazyBear',"//@version=5\n// Original by LazyBear: https://www.tradingview.com/script/nqQ1DT5a-Squeeze-Momentum-Indicator-LazyBear/\n// Mozilla Public License 2.0: https://mozilla.org/MPL/2.0/\n// PusulaChart Pine v5 port of the submitted legacy version.\nindicator(\"Squeeze Momentum Indicator [LazyBear]\", shorttitle=\"SQZMOM_LB\", overlay=false)\n\nlength = input.int(20, title=\"BB Length\", minval=1)\nmult = input.float(2.0, title=\"BB MultFactor\", minval=0, tooltip=\"Bu eski sürümde BB sapması KC katsayısıyla hesaplanır. Bu alan özgün ayarlarla uyumluluk için korunur.\")\nlengthKC = input.int(20, title=\"KC Length\", minval=1)\nmultKC = input.float(1.5, title=\"KC MultFactor\", minval=0)\nuseTrueRange = input.bool(true, title=\"Use TrueRange (KC)\")\n\nbasis = ta.sma(close, length)\n// Preserve the uploaded variant: BB deviation uses multKC, not mult.\ndev = multKC * ta.stdev(close, length)\nupperBB = basis + dev\nlowerBB = basis - dev\nma = ta.sma(close, lengthKC)\nkcRange = useTrueRange ? (na(close[1]) ? na : ta.tr) : (high - low)\nrangema = ta.sma(kcRange, lengthKC)\nupperKC = ma + rangema * multKC\nlowerKC = ma - rangema * multKC\n\nsqzOn = (lowerBB > lowerKC) and (upperBB < upperKC)\nsqzOff = (lowerBB < lowerKC) and (upperBB > upperKC)\nnoSqz = not sqzOn and not sqzOff\n\nmidChannel = (ta.highest(high, lengthKC) + ta.lowest(low, lengthKC)) / 2\nvalue = ta.linreg(close - (midChannel + ma) / 2, lengthKC, 0)\nprevious = nz(value[1])\nbarColor = value > 0 ? (value > previous ? #00e676 : #4caf50) : (value < previous ? #f23645 : #880e4f)\nsqueezeColor = noSqz ? #2196f3 : sqzOn ? #000000 : #787b86\nplot(value, title=\"Momentum\", color=barColor, style=plot.style_histogram, linewidth=4)\nplot(0, title=\"Sıkışma\", color=squeezeColor, style=plot.style_cross, linewidth=2)",{compatV6:true,isNew:true});
@@ -12418,7 +12452,7 @@ function* paintPineSteps(ctx,out,X){
 <script src="./intelligence/news-sentiment.js?v=1"></script>
 <script src="./binance-liquidations.js?v=5"></script>
 <script src="./binance-depth-heatmap.js?v=11"></script>
-<script src="./czf-rule-matrix.js?v=20270101-makine-technical"></script>
+<script src="./czf-rule-matrix.js?v=20270101-range-daily"></script>
 <script src="./czf-rule-builder.js?v=202612221926"></script>
 <script src="./czf-mtf-row.js?v=chartbots1"></script>
 
@@ -25911,7 +25945,14 @@ function libToggle(it) {
   if (it.native === 'elliott') { setIndicatorEnabled('elliott',!isIndicatorEnabled('elliott')); return; }
   if (it.native) { setIndicatorEnabled(it.native,!isIndicatorEnabled(it.native),{scan:true}); return; }
   const k = state.lib.act.findIndex(a => a.id === it.id);
-  if (k >= 0) { setChartIndicatorHidden('pine:'+state.lib.act[k].uid,false); state.lib.act.splice(k,1); } else {ensureAct(it.id);if(isObvxStudy(it))window.__pcSelectObvxFrame();}
+  if (k >= 0) { setChartIndicatorHidden('pine:'+state.lib.act[k].uid,false); state.lib.act.splice(k,1); } else {
+    ensureAct(it.id);
+    if(isObvxStudy(it))window.__pcSelectObvxFrame();
+    if(it.id===RANGE_DAILY_ID && it.code===RANGE_DAILY_SOURCE && curTf.ms!==864e5){
+      if(!replay.active)setTimeframe('1G');
+      toast(replay.active?'RANGE-CZF · Günlük grafik gerekli.':'RANGE-CZF · Günlük grafik açıldı.');
+    }
+  }
   saveState(); sched(); refreshPineEditorActions(); wlSignals.clear(); scanWatchlistSignals(true);
 }
 function tfPine(tf = curTf) { const ms = tf.ms; return ms >= 2592e6 ? 'M' : ms >= 6048e5 ? 'W' : ms >= 864e5 ? String(Math.round(ms / 864e5)) + 'D' : String(Math.max(1, Math.round(ms / 6e4))); }
@@ -45818,7 +45859,7 @@ export default {
           const ids=new Set(list.map(it=>it.key));
           for(const inst of state.lib.act){
             const item=libraryItem(inst.id);
-            if(item&&(ids.has(item.id)||chartIndicatorVisible('pine:'+inst.uid)))
+            if(item && item.id!==RANGE_DAILY_ID && (ids.has(item.id)||chartIndicatorVisible('pine:'+inst.uid)))
               list.push(asStudy(item,'pine:'+inst.uid,inst.inputs,(item.name||item.shortName||item.id)+' · Grafik'));
           }
           for(const item of nativeChartIndicators)if(item.key!=='czf'&&nativeIndicatorVisible(item.key))
