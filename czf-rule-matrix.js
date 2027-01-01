@@ -39,7 +39,7 @@ function optionCatalog(id,role){
  for(const [key,name] of options(id,role))merged.set(key,name);
  return [...merged];
 }
-const family=item=>/czf|mtf/i.test([item?.id,item?.name,item?.shortName].join(' '));
+const family=item=>item?.id!=='s_gerar_range'&&/czf|mtf/i.test([item?.id,item?.name,item?.shortName].join(' '));
 function adapter(item){
  if(kind(item?.id))return item.id;
  if(!family(item)||typeof item?.code!=='string')return null;

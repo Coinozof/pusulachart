@@ -45,7 +45,7 @@ test('shared REV canvas renders clean badges, divergence, percentages and net wi
  const marks=[],rects=[],fake={save(){},restore(){},beginPath(){},moveTo(){},lineTo(){},closePath(){},fill(){},measureText(t){return {width:t.length*6}},fillText(t,x,y){marks.push({t,x,y,color:this.fillStyle})},fillRect(x,y,w,h){rects.push({x,y,w,h})}};
  const position={t:999,entry:100,side:-1,cashAtEntry:1000,money:{kind:'cash',amount:1000},bt:true,signalAt:1000,adds:[{at:3000,price:98,margin:500,cashAtAdd:1000}],closes:[{t:2000,price:91,kind:'TP1',amount:750,pct:75,net:42}]};
  draw(fake,env,[position],t=>Math.floor(t/1000),new Map(),{plots:[{title:'REV gerçek giriş nedeni',v:[2]}],shapes:[{title:'REV GU SHORT',i:0},{title:'REV NU LONG',i:4}]});
- const texts=marks.map(m=>m.t);for(const t of ['SAT','GU','NU','(1.000$)','(%100)','TP','(750$)','(%75)','(+42$)','SAT-EKLE','(500$)','(%50)'])assert.ok(texts.includes(t),t);
+ const texts=marks.map(m=>m.t);for(const t of ['SAT','GU','NU','(1.000$)','(%100)','TP','(750$)','(%75)','(+42$)','S-EK','(500$)','(%50)'])assert.ok(texts.includes(t),t);
  assert.ok(!texts.some(t=>/≈|tem\.|önizleme|TP1/.test(t)));assert.equal(rects.length,5);
  const short=marks.find(m=>m.t==='SAT'),gu=marks.find(m=>m.t==='GU'),amount=marks.find(m=>m.t==='(1.000$)');assert.ok(short.y>gu.y&&gu.y>amount.y);
  for(const a of marks)for(const b of marks)if(a!==b&&a.x===b.x)assert.ok(Math.abs(a.y-b.y)>=12,JSON.stringify([a,b]));
@@ -103,7 +103,7 @@ test('RBB entry stays on its candle wick regardless of collision, pan or clippin
  z=render(-1,90,119,72);assert.ok(!z.marks.some(m=>m.t==='SAT'));
 });
 
-test('RBB TP and exit badges point to their own candle, including projected labels, without arrows on other badges',()=>{
+test('RBB TP, exit and compact addition badges point to their own candle; SL, NU and GU stay plain',()=>{
  const sandbox=vm.createContext({window:{}});
  vm.runInContext(src.slice(src.indexOf('const entryMoney='),src.indexOf('const trade=')),sandbox);
  vm.runInContext(src.slice(src.indexOf('function drawRevLabels('),src.indexOf('window.__pcPaintOtherBots=')),sandbox);
@@ -119,7 +119,7 @@ test('RBB TP and exit badges point to their own candle, including projected labe
   const shapes=[{i:6,title:'REV NU LONG'},{i:6,title:'REV GU SHORT'}];
   sandbox.window.__pcDrawRevLabels(ctx,env,[trade],t=>Math.floor(t/1000),new Map(),{shapes},candidates);
   const arrows=paths.filter(p=>p.color!=='#ff7900');
-  assert.equal(arrows.length,4);
+  assert.equal(arrows.length,5);
   for(const [i,tag] of ['TP','ÇIKIŞ','TP?','ÇIKIŞ?'].entries()){
    const b=badges.find(b=>b.text===tag),x=env.xOf(i);
    assert.equal(b.cx,x);assert.equal(b.x+b.w/2,x);
@@ -129,7 +129,13 @@ test('RBB TP and exit badges point to their own candle, including projected labe
    assert.equal(arrow.color,b.color);
    assert.deepEqual(arrow.points,[[x-5,edge],[x,edge+side*6],[x+5,edge],[x+5,edge-side],[x-5,edge-side]]);
   }
-  for(const tag of ['SL?',side===1?'AL-EKLE?':'SAT-EKLE?','NU','GU'])assert.ok(badges.some(b=>b.text===tag));
+  for(const tag of ['SL?','NU','GU'])assert.ok(badges.some(b=>b.text===tag));
+  const add=badges.find(b=>b.text===(side===1?'A-EK?':'S-EK?')),x=env.xOf(5);
+  assert.equal(add.cx,x);assert.equal(add.color,side===1?'#2563eb':'#ea580c');
+  const edge=side===1?add.y:add.y+add.h;
+  const tip=arrows.find(a=>a.points[1][0]===x);
+  assert.equal(tip.color,add.color);
+  assert.deepEqual(tip.points,[[x-5,edge],[x,edge-side*6],[x+5,edge]]);
  }
 });
 
