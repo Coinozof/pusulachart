@@ -33,12 +33,21 @@ test('signed separate paper pilot persists when no clients are connected and is 
   await new Promise(r=>setTimeout(r,63000));
   const ar=(await alfa('status',B)).session;assert.ok(ar.polls>=1);assert.equal(ar.warmReady,true,JSON.stringify(ar));assert.equal(ar.history.length,0);
   assert.equal((await alfa('stop',B)).session.state,'paused');assert.equal((await alfa('archive',A)).session,null);assert.equal((await alfa('status',A)).archives.length,1);
+  const [priorAlfa]=(await alfa('status',B)).archives;
+  assert.deepEqual([priorAlfa.market,priorAlfa.strategy,priorAlfa.initialCash,priorAlfa.cash,priorAlfa.fees,priorAlfa.history],
+    [ar.market,ar.strategy,ar.config.wallet.initial,ar.cash,ar.fees,ar.history]);
+  assert.deepEqual((await alfa('status',C)).archives,[]);
 
   const polled=(await call('status',B)).session;assert.ok(polled.polls>=1);assert.equal(polled.runId,started.runId);assert.equal(polled.cash,1000);
   const avPolled=(await avCall('status',B)).session;assert(avPolled.polls>=1);assert.equal(avPolled.runId,avStarted.runId);
   assert.equal((await avCall('stop',B)).session.state,'paused');assert.equal((await call('status',B)).session.state,'running');
-  const newConfig={...avConfig,policy:{...avConfig.policy,amount:50}};
+  const newConfig={...avConfig,policy:{...avConfig.policy,amount:50,cash:200}};
   const archived=(await avCall('start',A,{config:newConfig}));assert.equal(archived.archives.length,1);assert.equal(archived.session.policy.amount,50);await avCall('stop',B);
+  const [priorAvwap]=(await avCall('status',B)).archives;
+  assert.equal(archived.session.policy.cash,200);
+  assert.deepEqual([priorAvwap.market,priorAvwap.strategy,priorAvwap.initialCash,priorAvwap.cash,priorAvwap.fees,priorAvwap.history],
+    [avPolled.market,avPolled.strategy,100,avPolled.cash,avPolled.fees,avPolled.history]);
+  assert.deepEqual((await avCall('status',C)).archives,[]);
   const stopped=(await call('stop',B)).session;assert.equal(stopped.state,'paused');assert.equal(stopped.runId,started.runId);
   const resumed=(await call('start',A,{symbol:'BTCUSDT',policy})).session;assert.equal(resumed.state,'running');assert.notEqual(resumed.runId,started.runId);assert.deepEqual(resumed.history,[]);
   await call('stop',A);

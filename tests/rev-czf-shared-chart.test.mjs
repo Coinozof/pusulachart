@@ -45,9 +45,9 @@ test('shared REV canvas renders clean badges, divergence, percentages and net wi
  const marks=[],rects=[],fake={save(){},restore(){},beginPath(){},moveTo(){},lineTo(){},closePath(){},fill(){},measureText(t){return {width:t.length*6}},fillText(t,x,y){marks.push({t,x,y,color:this.fillStyle})},fillRect(x,y,w,h){rects.push({x,y,w,h})}};
  const position={t:999,entry:100,side:-1,cashAtEntry:1000,money:{kind:'cash',amount:1000},bt:true,signalAt:1000,adds:[{at:3000,price:98,margin:500,cashAtAdd:1000}],closes:[{t:2000,price:91,kind:'TP1',amount:750,pct:75,net:42}]};
  draw(fake,env,[position],t=>Math.floor(t/1000),new Map(),{plots:[{title:'REV gerçek giriş nedeni',v:[2]}],shapes:[{title:'REV GU SHORT',i:0},{title:'REV NU LONG',i:4}]});
- const texts=marks.map(m=>m.t);for(const t of ['SHORT','GU','NU','(1.000$)','(%100)','TP','(750$)','(%75)','(+42$)','S-EKLE','(500$)','(%50)'])assert.ok(texts.includes(t),t);
+ const texts=marks.map(m=>m.t);for(const t of ['SAT','GU','NU','(1.000$)','(%100)','TP','(750$)','(%75)','(+42$)','SAT-EKLE','(500$)','(%50)'])assert.ok(texts.includes(t),t);
  assert.ok(!texts.some(t=>/≈|tem\.|önizleme|TP1/.test(t)));assert.equal(rects.length,5);
- const short=marks.find(m=>m.t==='SHORT'),gu=marks.find(m=>m.t==='GU'),amount=marks.find(m=>m.t==='(1.000$)');assert.ok(short.y>gu.y&&gu.y>amount.y);
+ const short=marks.find(m=>m.t==='SAT'),gu=marks.find(m=>m.t==='GU'),amount=marks.find(m=>m.t==='(1.000$)');assert.ok(short.y>gu.y&&gu.y>amount.y);
  for(const a of marks)for(const b of marks)if(a!==b&&a.x===b.x)assert.ok(Math.abs(a.y-b.y)>=12,JSON.stringify([a,b]));
 });
 
@@ -61,10 +61,10 @@ test('REV reversal separates previous exit from new entry on the same candle, GU
  for(const side of [-1,1]){
   const marks=[],rects=[],paths=[];let path=[];
   const ctx={save(){},restore(){},beginPath(){path=[]},moveTo(x,y){path.push([x,y])},lineTo(x,y){path.push([x,y])},closePath(){},fill(){paths.push({points:path,color:this.fillStyle})},measureText(t){return {width:t.length*6}},fillText(t,x,y){marks.push({t,x,y})},fillRect(x,y,w,h){rects.push({x,y,w,h,color:this.fillStyle})}};
-  const newTag=side===-1?'SHORT':'LONG',priorTag=side===-1?'LONG':'SHORT';
+  const newTag=side===-1?'SAT':'AL',priorTag=side===-1?'AL':'SAT';
   const old={t:999,entry:100,side:-side,cashAtEntry:114,money:{kind:'cash',amount:114},bt:true,signalAt:1000,adds:[],closes:[{t:2000,price:99,kind:'REV_EXIT',amount:114,pct:100,net:-.37}]};
   const next={t:1999,entry:99,side,cashAtEntry:113,money:{kind:'cash',amount:113},bt:true,signalAt:2000,adds:[],closes:[]};
-  draw(ctx,env,[old,next],t=>Math.floor(t/1000),new Map(),{plots:[{title:'REV gerçek giriş nedeni',v:[0,2]}],shapes:[{title:'REV GU '+newTag,i:1}]});
+  draw(ctx,env,[old,next],t=>Math.floor(t/1000),new Map(),{plots:[{title:'REV gerçek giriş nedeni',v:[0,2]}],shapes:[{title:'REV GU '+(side===-1?'SHORT':'LONG'),i:1}]});
   const text=marks.map(m=>m.t);
   assert.equal(text.filter(x=>x==='GU').length,1);
   assert.equal(text.filter(x=>x==='(%100)').length,3); // old entry, old exit, new entry
@@ -94,13 +94,13 @@ test('RBB entry stays on its candle wick regardless of collision, pan or clippin
  const draw=sandbox.window.__pcDrawRevLabels,bars=[{t:0,h:110,l:90},{t:1000,h:110,l:90},{t:2000,h:110,l:90}],pos=side=>({t:1001,entry:100,side,cashAtEntry:1000,money:{kind:'cash',amount:1000},bt:false,adds:[],closes:[]});
  const render=(side,offset,x=1,prior=0)=>{const marks=[],clips=[];const c={save(){},restore(){},beginPath(){},rect(...a){clips.push(a)},clip(){},moveTo(){},lineTo(){},closePath(){},fill(){},fillRect(){},measureText(t){return{width:t.length*6}},fillText(t,x,y){marks.push({t,x,y})}};const e={bars,curTf:{ms:1000},i0:0,i1:2,pw:120,mainH:100,bw:10,xOf:i=>x+(i-1)*8,y:v=>offset-v},stack=new Map([['1|'+(side===1?'belowbar':'abovebar'),prior]]);draw(c,e,[pos(side)],t=>Math.floor(t/1000),stack,null);return{marks,clips}};
  // LONG: low at 80, text partly visible below, no previous layout's stack or x clamp.
- let z=render(1,170,1,72);assert.deepEqual(z.clips,[[0,0,120,100]]);assert.deepEqual(z.marks.find(m=>m.t==='LONG'),{t:'LONG',x:1,y:91});
+ let z=render(1,170,1,72);assert.deepEqual(z.clips,[[0,0,120,100]]);assert.deepEqual(z.marks.find(m=>m.t==='AL'),{t:'AL',x:1,y:91});
  // Move candle down 30px beyond bottom. Do not flip to above or clamp.
- z=render(1,200,1,72);assert.ok(!z.marks.some(m=>m.t==='LONG'));
+ z=render(1,200,1,72);assert.ok(!z.marks.some(m=>m.t==='AL'));
  // SHORT: high at 19, the nearest badge is partly above the viewport; stays with candle.
- z=render(-1,129,119,72);const sh=z.marks.find(m=>m.t==='SHORT');assert.ok(sh);assert.equal(sh.x,119);assert.ok(sh.y<19);
+ z=render(-1,129,119,72);const sh=z.marks.find(m=>m.t==='SAT');assert.ok(sh);assert.equal(sh.x,119);assert.ok(sh.y<19);
  // Move it fully above the chart: do not draw it on the underside.
- z=render(-1,90,119,72);assert.ok(!z.marks.some(m=>m.t==='SHORT'));
+ z=render(-1,90,119,72);assert.ok(!z.marks.some(m=>m.t==='SAT'));
 });
 
 test('RBB TP and exit badges point to their own candle, including projected labels, without arrows on other badges',()=>{
@@ -129,6 +129,20 @@ test('RBB TP and exit badges point to their own candle, including projected labe
    assert.equal(arrow.color,b.color);
    assert.deepEqual(arrow.points,[[x-5,edge],[x,edge+side*6],[x+5,edge],[x+5,edge-side],[x-5,edge-side]]);
   }
-  for(const tag of ['SL?',side===1?'L-EKLE?':'S-EKLE?','NU','GU'])assert.ok(badges.some(b=>b.text===tag));
+  for(const tag of ['SL?',side===1?'AL-EKLE?':'SAT-EKLE?','NU','GU'])assert.ok(badges.some(b=>b.text===tag));
  }
+});
+
+test('RBB projected entries use AL?/SAT? with attached directional tips and preserve NU/GU',()=>{
+ const renderer=vm.createContext({window:{}});
+ vm.runInContext(src.slice(src.indexOf('const entryMoney='),src.indexOf('const trade=')),renderer);
+ vm.runInContext(src.slice(src.indexOf('function drawRevLabels('),src.indexOf('window.__pcPaintOtherBots=')),renderer);
+ const env={bars:[{h:100,l:90},{h:110,l:95}],curTf:{ms:1000},i0:0,i1:1,pw:300,mainH:300,bw:20,xOf:i=>75+i*90,y:v=>240-v};
+ const texts=[],paths=[];let path;
+ const cv={save(){},restore(){},beginPath(){path=[]},moveTo(x,y){path.push([x,y])},lineTo(x,y){path.push([x,y])},closePath(){},
+  fill(){paths.push([this.fillStyle,path])},fillRect(){},measureText(t){return{width:t.length*6}},fillText(t){texts.push(t)}};
+ renderer.window.__pcDrawRevLabels(cv,env,[],()=>-1,new Map(),{plots:[{title:'REV gerçek giriş nedeni',v:[1,2]}]},[{i:0,side:1,kind:'entry'},{i:1,side:-1,kind:'entry'}]);
+ assert.deepEqual(texts,['AL?','NU','GU','SAT?']);
+ assert.deepEqual(paths.map(([c])=>c),['#2563eb','#ea580c']);
+ assert.deepEqual(paths.map(([,p])=>p[1][0]),[75,165]);
 });

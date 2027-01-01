@@ -8,7 +8,7 @@ not the concatenated innerText of a whole cell, define the UI.
 def assert_history_cells(summary, expected, context=''):
     actual=summary.evaluate("""s=>{
         const cellClasses=['pc-history-bot-cell','pc-history-symbol','pc-history-frame',
-          'pc-history-direction','pc-history-entry','pc-history-tp','pc-history-exit','pc-unified-net-pnl'];
+          'pc-history-direction','pc-history-entry','pc-history-tp','pc-history-exit','pc-history-cash','pc-unified-net-pnl'];
         const cells=[...s.children];
         const rect=e=>{const b=e.getBoundingClientRect();return {x:b.x,y:b.y,w:b.width,h:b.height};};
         const leaf=e=>{
@@ -17,16 +17,16 @@ def assert_history_cells(summary, expected, context=''):
           return {text,visible:!!e.getClientRects().length&&st.visibility==='visible'&&st.display!=='none'&&c.width>0&&c.height>0,
             oneLine:r.getClientRects().length===1,contained:b.left>=c.left-1&&b.right<=c.right+1&&b.top>=c.top-1&&b.bottom<=c.bottom+1};
         };
-        const merged=i=>[1,2,3].includes(i);
+        const merged=i=>[1,2,3,7].includes(i);
         return {
           columns:cells.map((c,i)=>c.classList.contains(cellClasses[i])),
           merged:cells.map((c,i)=>[c.classList.contains('pc-history-merged'),c.childElementCount]),
-          text:cells.slice(0,7).map((c,i)=>merged(i)?leaf(c):[...c.children].map(leaf)),
+          text:cells.slice(0,8).map((c,i)=>merged(i)?leaf(c):[...c.children].map(leaf)),
           rects:cells.map(c=>({cell:rect(c),lines:[...c.children].map(rect)}))
         };
     }""")
-    assert actual['columns']==[True]*8,(context,'wrong history columns/order',actual)
-    assert actual['merged']==[[False,2],[True,0],[True,0],[True,0],[False,2],[False,2],[False,2],[False,2]],(context,'wrong split/merged cells',actual)
+    assert actual['columns']==[True]*9,(context,'wrong history columns/order',actual)
+    assert actual['merged']==[[False,2],[True,0],[True,0],[True,0],[False,2],[False,2],[False,2],[True,0],[False,2]],(context,'wrong split/merged cells',actual)
     text=[x['text'] if isinstance(x,dict) else [y['text'] for y in x] for x in actual['text']]
     assert text==expected,(context,'unexpected visible cell values',text,expected)
     for x in actual['text']:
@@ -38,7 +38,7 @@ def assert_history_cells(summary, expected, context=''):
     for i,col in enumerate(rects):
         cell=col['cell']
         assert near(cell['y'],rects[0]['cell']['y']) and near(cell['h'],rects[0]['cell']['h']), (context,'unequal column height',i,col,rects)
-        if i in (1,2,3):
+        if i in (1,2,3,7):
             assert near(cell['y'],top['y']) and near(cell['y']+cell['h'],bottom['y']+bottom['h']), (context,'merged cell does not span both lines',i,col,rects)
         else:
             a,b=col['lines']

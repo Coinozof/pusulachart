@@ -73,17 +73,17 @@ def check(browser,width):
     '''),(width,'bot section label overflow')
     detail=card.locator('.pc-unified-history-row')
     expect(detail).to_have_count(1)
-    assert card.locator('div.pc-unified-history-summary').locator(':scope > span').all_inner_texts()==['Bot','Parite','Zaman','Yön','Giriş','TP','Çıkış','NET K/Z']
+    assert card.locator('div.pc-unified-history-summary').locator(':scope > span').all_inner_texts()==['Bot','Parite','Zaman','Yön','Giriş','TP','Çıkış','Kasa Bakiyesi','NET K/Z']
     summary=detail.locator('summary')
-    assert_history_cells(summary,[['RBB-CZF','KRAKEN'],'BTCUSDT','30m','L',['15.11-01:47','240,0 $'],['15.11-10:00','2,5% - 4,5 $'],['—','—']],(width,'Radar RBB row'))
+    assert_history_cells(summary,[['RBB-CZF','KRAKEN'],'BTCUSDT','30m','AL',['15.11-01:47','240,0 $'],['15.11-10:00','2,5% - 4,5 $'],['—','—'],'—'],(width,'Radar RBB row'))
     assert summary.locator('.pc-history-entry .pc-history-stamp').get_attribute('title').startswith('15.11.2025')
     expect(summary.locator('.pc-history-venue')).to_have_text('KRAKEN')
     # The three central merged fields are single, full-height cells. Split
     # rows align exactly, including the prior two NET K/Z lines.
     assert summary.evaluate('''s=>{
       const cells=[...s.children],top=cells[0].firstElementChild.getBoundingClientRect(),bottom=cells[0].lastElementChild.getBoundingClientRect();
-      return [1,2,3].every(i=>cells[i].classList.contains('pc-history-merged')&&cells[i].children.length===0&&Math.abs(cells[i].getBoundingClientRect().height-cells[0].getBoundingClientRect().height)<1)
-        &&[4,5,6,7].every(i=>Math.abs(cells[i].firstElementChild.getBoundingClientRect().top-top.top)<1&&Math.abs(cells[i].lastElementChild.getBoundingClientRect().top-bottom.top)<1);
+      return [1,2,3,7].every(i=>cells[i].classList.contains('pc-history-merged')&&cells[i].children.length===0&&Math.abs(cells[i].getBoundingClientRect().height-cells[0].getBoundingClientRect().height)<1)
+        &&[4,5,6,8].every(i=>Math.abs(cells[i].firstElementChild.getBoundingClientRect().top-top.top)<1&&Math.abs(cells[i].lastElementChild.getBoundingClientRect().top-bottom.top)<1);
     }'''),(width,'two-row cells do not align')
     last=summary.locator('.pc-history-last-pnl')
     total=summary.locator('.pc-history-total-pnl')
@@ -105,7 +105,7 @@ def check(browser,width):
     }'''), (width,'NET K/Z line overflow/align')
     assert card.evaluate('e=>e.scrollWidth<=e.clientWidth+1'),(width,'card overflow')
     assert summary.locator('.pc-history-parts').count()==0
-    assert summary.locator(':scope > *').count()==8
+    assert summary.locator(':scope > *').count()==9
     assert 'Kraken Spot' not in summary.inner_text()
     assert summary.evaluate('s=>[s,...s.children].every(el=>el.scrollWidth<=el.clientWidth+1)')
     assert summary.evaluate('''s=>[...s.querySelectorAll('.pc-history-stamp,.pc-history-symbol')].every(cell=>{
@@ -113,7 +113,7 @@ def check(browser,width):
       range.selectNodeContents(cell);
       return Array.from(range.getClientRects()).every(v=>v.right<=rc.right+.5);
     })''')
-    # The eight columns retain the full symbol and the date/time.
+    # The nine columns retain the full symbol and the date/time.
     assert summary.locator('.pc-history-symbol').evaluate('''e=>{
        const r=document.createRange();r.selectNodeContents(e);
        return r.getClientRects().length===1;
@@ -124,6 +124,8 @@ def check(browser,width):
     })'''),(width,'column header overflow')
     press(summary)
     expect(detail).to_have_attribute('open','')
+    expect(detail).to_contain_text('Yön: AL')
+    expect(summary.locator('.pc-history-direction')).to_have_attribute('title','AL')
     expect(detail).to_contain_text('15.11.2025 10:00:06')
     expect(detail).to_contain_text('Gerçekleşen net K/Z: +4,50 $')
     expect(detail).to_contain_text('Giriş fiyatı: 240,0')
@@ -139,9 +141,9 @@ def check(browser,width):
         xml=ET.fromstring(book.read('xl/worksheets/sheet1.xml'))
         head,data=[[''.join(cell.itertext()) for cell in row] for row in xml.findall('.//{*}row')]
         exported=dict(zip(head,data))
-        assert data[:3]==['RBB · Bulut','BTCUSDT','30d']
+        assert data[:4]==['RBB · Bulut','BTCUSDT','30d','AL']
         assert data[4].startswith('15.11.2025 01:47') and data[5]=='—'
-        assert exported['Kaynak']=='Kraken Spot'
+        assert exported['Kaynak']=='Kraken Spot' and exported['Kapanış Sonrası Bakiye']==''
         assert [float(exported[k]) for k in ('Net K/Z','Gerçekleşen net K/Z','Açık K/Z','TP net (gerçekleşene dahil)','Kalan miktar')]==[7.68,4.5,3.18,4.5,.25]
         assert '15.11.2025 10:00:06' in exported['TP ayrıntıları (TSİ)']
         assert 'Fiyat 246,04' in exported['TP ayrıntıları (TSİ)'] and exported['TP gerçekleşmeleri']=='TP1 246,04'
@@ -160,6 +162,7 @@ def check(browser,width):
     }""")
     expect(detail).to_have_attribute('open','')
     values('2,5% - 4,5 $','1,49% - 6,5 $')
+    expect(detail).to_contain_text('AL-EKLE')
     # Close a later quarter at its own blended cost 0.25*255, not 0.25*240.
     page.evaluate("""()=>{
       const s=fixture.session,r=s.history[0];
@@ -216,12 +219,14 @@ def check(browser,width):
     }""")
     values('—','1,28% - 3,07 $')
     page.evaluate("""()=>{
-      const r=fixture.session.history[0];r.fills.push({kind:'STOP',at:r.exitAt,qty:.25,net:-1.43});
+      const r=fixture.session.history[0];r.fills.push({kind:'STOP',at:r.exitAt,qty:.25,net:-1.43,cashAfter:103.07});
       window.dispatchEvent(new Event('pusula-spot-paper-state'));
     }""")
     values('-2,38% - -1,43 $','1,28% - 3,07 $','Stop:')
     expect(last).to_have_attribute('data-pnl-tone','loss')
     expect(total).to_have_attribute('data-pnl-tone','profit')
+    expect(summary.locator('.pc-history-cash')).to_have_text('103,07 USDT')
+    expect(detail).to_contain_text('Kapanış sonrası kasa: 103,07 USDT')
     expect(detail).to_contain_text('Kapalı')
     expect(summary.locator('.pc-history-parts')).to_have_count(0)
     expect(detail.locator('.pc-unified-history-detail')).to_contain_text('Kaynak: Kraken Spot')
@@ -234,6 +239,8 @@ def check(browser,width):
       window.dispatchEvent(new Event('pusula-spot-paper-state'));
     }""")
     values('1% - 2,4 $','1% - 2,4 $')
+    expect(detail.locator('.pc-history-fill')).to_contain_text(' · SAT · ')
+    assert page.evaluate("fixture.session.history[0].fills[0].kind")=='SHORT'
     expect(last).to_have_attribute('data-pnl-tone','profit')
     # TP-free stop closes the whole original quantity, both rows repeat the
     # total and Stop remains red (even a profitable trailing stop).
@@ -300,7 +307,7 @@ def check(browser,width):
     assert groups.last.evaluate('e=>getComputedStyle(e).borderBottomWidth')==thin
     assert groups.first.locator('.pc-history-entry .pc-history-price').evaluate('e=>getComputedStyle(e).borderTopWidth')==thin
     scroll=card.locator('.pc-history-scroll')
-    # Eight full-width fields may require the table (not the card/page)
+    # Nine full-width fields may require the table (not the card/page)
     # to scroll on phones; the rightmost NET K/Z must be reachable.
     assert scroll.evaluate('''e=>{
       e.scrollLeft=e.scrollWidth;
@@ -327,7 +334,7 @@ def check(browser,width):
            (1000,'1.000'),(49321.876540000005,'49.322'),(1234567.5,'1.234.568')]
     page.evaluate("""prices=>{
       const s=fixture.session,base=s.history[0];
-      s.history=prices.map((entry,i)=>({...base,id:'band:'+i,entry,exitPrice:prices[prices.length-1-i],fills:[],
+      s.history=prices.map((entry,i)=>({...base,id:'band:'+i,entry,exitPrice:prices[prices.length-1-i],cashAfter:12345678.09+i,fills:[],
         stop:entry,mark:entry,target:entry,initStop:entry,tp1:entry,tp2:entry,tp3:entry,basisEntry:entry}));
       window.dispatchEvent(new Event('pusula-spot-paper-state'));
     }""",[x for x,_ in bands])
@@ -348,6 +355,8 @@ def check(browser,width):
         xml=ET.fromstring(book.read('xl/worksheets/sheet1.xml'))
         h,*rows=[[''.join(cell.itertext()) for cell in row] for row in xml.findall('.//{*}row')]
         assert len(h)==56 and len(rows)==len(bands)
+        assert [float(r[h.index('Kapanış Sonrası Bakiye')]) for r in rows]==[12345678.09+i for i in range(len(bands))]
+        assert groups.locator('.pc-history-cash').first.inner_text()=='12.345.678,09 USDT'
         for label in ('Giriş fiyatı','Stop','Hedef fiyatı','İlk stop fiyatı','TP1 hedefi','TP2 hedefi','TP3 hedefi','Ağırlıklı kalan giriş fiyatı'):
             assert [float(row[h.index(label)]) for row in rows]==[x for x,_ in bands],label
         for label in ('Çıkış fiyatı','İzlenen son fiyat'):

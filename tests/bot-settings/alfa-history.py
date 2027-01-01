@@ -78,7 +78,7 @@ def check(browser,width):
     expect(rows).to_have_count(len(CASES))
     assert card.locator('.pc-unified-history-row').first.evaluate('e=>getComputedStyle(e).borderBottomWidth')=='2px'
     assert card.locator('.pc-unified-history-row').last.evaluate('e=>getComputedStyle(e).borderBottomWidth')=='1px'
-    assert card.locator('div.pc-unified-history-summary > span').all_inner_texts()==['Bot','Parite','Zaman','Yön','Giriş','TP','Çıkış','NET K/Z']
+    assert card.locator('div.pc-unified-history-summary > span').all_inner_texts()==['Bot','Parite','Zaman','Yön','Giriş','TP','Çıkış','Kasa Bakiyesi','NET K/Z']
     for i,c in enumerate(CASES):
         row=rows.nth(i)
         expect(row.locator('.pc-history-bot')).to_have_text('ALFA BOT')
@@ -87,7 +87,7 @@ def check(browser,width):
         expect(row.locator('.j-sym-link')).to_have_attribute('title',c['row']['symbol'])
         expect(row.locator('.pc-history-pnl-label')).to_have_text(['Stop:' if c['mode'] in ('stop','tp1exit') else 'Son:','Topl:'])
         expect(row.locator('.pc-history-parts')).to_have_count(0)
-        assert row.locator(':scope > *').count()==8 and 'Kraken Spot' not in row.inner_text()
+        assert row.locator(':scope > *').count()==9 and 'Kraken Spot' not in row.inner_text()
         assert row.locator('.pc-history-bot').evaluate('''e=>{
           const r=document.createRange();r.selectNodeContents(e);return r.getClientRects().length===1;
         }'''),(width,i,'bot name line break')

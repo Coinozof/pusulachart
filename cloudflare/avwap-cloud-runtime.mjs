@@ -78,7 +78,7 @@ export function seed(config,pairs,events,now){
 function fee(p,n){return p.entry*n*p.feeRate;}
 function close(r,p,price,now,reason,qty=p.qty){const cost=fee(p,qty),net=p.side*(price-p.entry)*qty-cost;
  r.cash+=net;r.fees+=cost;p.net+=net;p.fees+=cost;p.marginRemaining*=1-qty/p.qty;p.qty-=qty;p.fills.push({kind:reason,at:now,price,qty,net,fee:cost});
- if(p.qty<=1e-10){r.ledger.push({...p,status:'closed',exitAt:now,t:now,exit:price,exitPrice:price,pnl:p.net,reason});delete r.positions[p.symbol];}
+ if(p.qty<=1e-10){r.ledger.push({...p,status:'closed',exitAt:now,t:now,exit:price,exitPrice:price,pnl:p.net,cashAfter:r.cash,reason});delete r.positions[p.symbol];}
 }
 function mark(r){let u=0;for(const p of Object.values(r.positions)){const q=r.marks?.[p.symbol],price=q?px(q,p.side,false):p.entry;p.pnl=p.net+p.side*(price-p.entry)*p.qty-fee(p,p.qty);u+=p.side*(price-p.entry)*p.qty-fee(p,p.qty);}
  r.equity=r.cash+u;r.unrealized=u;r.peak=Math.max(r.peak,r.equity);r.drawdown=Math.max(r.drawdown,(r.peak-r.equity)/Math.max(r.peak,1e-9));}

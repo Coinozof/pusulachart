@@ -1991,6 +1991,12 @@ body.sc-col-resizing,body.sc-col-resizing *{cursor:col-resize!important;user-sel
 .journal.j-test-mode>#j-status-bar #j-status-right-slot{display:inline-flex;align-items:center;gap:6px;flex-shrink:0}
 .journal.j-test-mode>#j-list{flex:1 1 auto;min-height:0;overflow:hidden;display:flex;flex-direction:column}
 .journal.j-test-mode .journal-table{flex:1 1 auto;height:100%;max-height:100%;overflow:auto;border-top:0}
+/* Keep all columns reachable in a narrow side panel or phone sheet:
+   the first bot badge can itself be wider than half the available space. */
+.journal.j-test-mode #j-list{container-type:inline-size}
+@container (max-width:540px){
+ .journal.j-test-mode .journal-table :is(td,th):first-child{left:auto}
+}
 .journal-table{overflow:auto;max-width:100%;border-block:1px solid var(--line)}
 .journal-table table{white-space:nowrap;font-variant-numeric:tabular-nums;border-collapse:separate;border-spacing:0}
 .journal-table :is(th,td){padding:6px 8px}
@@ -4069,6 +4075,8 @@ header.top #tfs button[data-tf-trigger] .tf-chev{width:11px;height:11px;fill:non
     -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;backface-visibility:hidden;
     transition:background .12s ease,color .12s ease,transform .1s ease;
   }
+  #pcMobRingDialog.ring-fanned .ring-sector.ring-satellite[data-ring-action="test"] span{white-space:normal!important;width:48px!important;font-size:9.5px;line-height:1}
+  #pcMobToolsStack button[data-mtool5="strat"],
   #pcMobToolsStack button[data-mtool5="journal"]{width:max-content;min-width:84px;padding-inline:10px}
   #pcMobToolsStack button:active{transform:scale(.94);background:var(--fg);color:var(--bg)}
   #pcMobChartBar .mob-tf-btn:active{transform:scale(.95);background:color-mix(in srgb,var(--fg) 22%,transparent)!important}
@@ -7944,7 +7952,7 @@ html #chartSetModal #csProfilePane #profStudioRoot .pc-liquid-auth .pc-liquid-fo
       <button type="button" data-mobile-chart-command="layout"><span>Grafik yerleşimi</span></button>
       <button type="button" data-mobile-chart-command="save"><span>Düzeni kaydet</span></button>
       <button type="button" data-workspace-tool="pine">Pine Script</button>
-      <button type="button" data-workspace-tool="strat">Strateji backtest</button>
+      <button type="button" data-workspace-tool="strat">STRATEJİ TESTET</button>
       <button type="button" data-workspace-tool="journal">İşlem günlüğü</button>
     </div>
   </dialog>
@@ -8222,7 +8230,7 @@ plot(yavas, "Yavaş SMA 55", color=color.blue)</textarea>
           </div>
 
           <div class="panel" data-panel="strat" hidden>
-            <section id="backtest" aria-label="Strateji backtest">
+            <section id="backtest" aria-label="STRATEJİ TESTET">
               <form id="bt-form" hidden novalidate>
                 <div class="bt-costs">
                   <select id="bt-execution"><option value="ohlc">ohlc</option><option value="intrabar">intrabar</option></select>
@@ -9167,7 +9175,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
       <button type="button" class="ricon rrail-btn" data-rtab="radar" title="Piyasa Radarı" aria-label="Piyasa Radarı" data-dock="scan" aria-controls="dockBody" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><svg class="lucide lucide-radar" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M19.07 4.93A10 10 0 0 0 6.99 3.34" /> <path d="M4 6h.01" /> <path d="M2.29 9.62A10 10 0 1 0 21.31 8.35" /> <path d="M16.24 7.76A6 6 0 1 0 8.23 16.67" /> <path d="M12 18h.01" /> <path d="M17.99 11.66A6 6 0 0 1 15.77 16.67" /> <circle data-icon-accent cx="12" cy="12" r="2" /> <path data-icon-accent d="m13.41 10.59 5.66-5.66" /></svg></button>
       <button type="button" class="ricon rrail-btn" id="btnOrder" data-rtab="order" title="Emir &amp; İşlem (Al / Sat)" aria-label="Emir ve İşlem" aria-controls="rightPanel" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><svg class="lucide lucide-arrow-up-down" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path data-icon-accent d="m21 16-4 4-4-4" /> <path d="M17 20V4" /> <path data-icon-accent d="m3 8 4-4 4 4" /> <path d="M7 4v16" /></svg></button>
       <button type="button" class="ricon rrail-btn" id="btnJournal" data-rtab="journal" data-dock="journal" title="İşlem Günlüğü" aria-label="İşlem Günlüğü" aria-controls="dockBody" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/><path data-icon-accent d="M8 7h6"/><path data-icon-accent d="M8 11h8"/></svg></button>
-      <button type="button" class="ricon rrail-btn" id="btnStrat" data-rtab="strat" data-dock="strat" title="Strateji Backtest" aria-label="Strateji Backtest" aria-controls="dockBody" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m7 14 4-4 3 3 6-6"/><path data-icon-accent d="M16 7h4v4"/></svg></button>
+      <button type="button" class="ricon rrail-btn" id="btnStrat" data-rtab="strat" data-dock="strat" title="STRATEJİ TESTET" aria-label="STRATEJİ TESTET" aria-controls="dockBody" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m7 14 4-4 3 3 6-6"/><path data-icon-accent d="M16 7h4v4"/></svg></button>
       <button type="button" class="ricon rrail-btn" data-rtab="news" title="Piyasa Haberleri" aria-label="Piyasa Haberleri" id="btnNews" aria-controls="rightPanel" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><svg class="lucide lucide-newspaper" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2" /> <path d="M18 14h-8" /> <path d="M15 18h-5" /> <path data-icon-accent d="M10 6h8v4h-8V6Z" /></svg></button>
       <button type="button" class="ricon rrail-btn" data-rtab="calendar" title="Ekonomik Takvim" aria-label="Ekonomik Takvim" id="btnCal" aria-controls="rightPanel" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><svg class="lucide lucide-calendar" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path data-icon-accent d="M8 2v4" /> <path data-icon-accent d="M16 2v4" /> <rect width="18" height="18" x="3" y="4" rx="2" /> <path d="M3 10h18" /></svg><span id="calBadge" class="rbadge cal hidden">0</span></button>
       <button type="button" class="ricon rrail-btn" data-rtab="library" title="Kütüphane" aria-label="Kütüphane" id="referenceLibrary"><svg viewBox="0 0 24 24" aria-hidden="true"><svg class="lucide lucide-book-open" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path data-icon-accent d="M12 7v14" /> <path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" /></svg></button>
@@ -9194,7 +9202,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 <dialog id="referenceExplore" class="mobile-bottom-sheet" aria-labelledby="referenceExploreTitle"><header class="mobile-bottom-head"><strong id="referenceExploreTitle">Keşfet</strong><button type="button" id="referenceExploreClose" aria-label="Kapat">×</button></header><div class="ref-explore-list"><button type="button" class="btn line" data-reference-action="#studioMetrics">Metrikler</button><button type="button" class="btn line" data-reference-action="#studioData">Veriler</button><button type="button" class="btn line" data-reference-action="#mobDock [data-mtab=news]">Haber ve takvim</button><button type="button" class="btn line" data-reference-action="#mobDock [data-dock=scan]">Piyasa radarı</button><button type="button" class="btn line" data-reference-action="#mobilePineBtn">Pine, strateji ve günlük</button><button type="button" class="btn line" data-reference-action="#studioAlerts">Alarmlar</button><button type="button" class="btn line" data-reference-action="#chartSetBtn">Ayarlar</button></div></dialog>
 <dialog id="referenceMetrics" class="modal workspace-dialog" aria-labelledby="referenceMetricsTitle"><header class="modal-hdr"><strong id="referenceMetricsTitle">Piyasa metrikleri</strong><button type="button" id="referenceMetricsClose" class="btn" aria-label="Kapat">×</button></header><div class="modal-body"><strong id="referenceMetricsSymbol"></strong><dl id="referenceMetricsRows"></dl><small class="pc-analytics-title">Son 120 mum · kapanış ve hacim</small><div id="referenceMetricsChart" class="pc-analytics-chart" role="img" aria-label="Kapanış fiyatı ve mum hacmi"></div></div></dialog>
-<dialog id="mobileDrawMenu" class="mobile-bottom-sheet" data-keep-pop aria-labelledby="mobileDrawTitle"><header class="mobile-bottom-head"><button id="mobileDrawBack" type="button" aria-label="Çizim gruplarına dön" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button><h2 id="mobileDrawTitle">Çizim araçları</h2><button id="mobileDrawClose" type="button" aria-label="Çizim menüsünü kapat">×</button></header><div class="mobile-draw-body"><div id="mobileDrawGroups"></div><div id="mobileDrawContent" hidden></div></div></dialog><dialog id="mobilePineMenu" class="mobile-bottom-sheet" data-keep-pop aria-labelledby="mobilePineTitle"><header class="mobile-bottom-head"><h2 id="mobilePineTitle">Pine ve strateji</h2><button id="mobilePineClose" type="button" aria-label="Pine menüsünü kapat">×</button></header><div class="mobile-pine-body"><div class="mobile-card-set"><button class="mobile-card" type="button" data-mobile-pine="pine"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 6-5 6 5 6m8-12 5 6-5 6m-2-14-4 16"/></svg><span>Pine Script</span></button><button class="mobile-card" type="button" data-mobile-pine="strat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v15h16M7 15l4-4 3 2 5-6m-4 0h4v4"/></svg><span>Strateji backtest</span></button><button class="mobile-card" type="button" data-mobile-pine="journal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h12a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm2 0v16m3-12h5m-5 4h5"/></svg><span>İşlem günlüğü</span></button><button class="mobile-card" type="button" data-mobile-pine="position"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v15h16M7 15l4-4 3 2 5-6m-7-1h7v6"/></svg><span>İşlemler</span></button></div></div></dialog>
+<dialog id="mobileDrawMenu" class="mobile-bottom-sheet" data-keep-pop aria-labelledby="mobileDrawTitle"><header class="mobile-bottom-head"><button id="mobileDrawBack" type="button" aria-label="Çizim gruplarına dön" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button><h2 id="mobileDrawTitle">Çizim araçları</h2><button id="mobileDrawClose" type="button" aria-label="Çizim menüsünü kapat">×</button></header><div class="mobile-draw-body"><div id="mobileDrawGroups"></div><div id="mobileDrawContent" hidden></div></div></dialog><dialog id="mobilePineMenu" class="mobile-bottom-sheet" data-keep-pop aria-labelledby="mobilePineTitle"><header class="mobile-bottom-head"><h2 id="mobilePineTitle">Pine ve strateji</h2><button id="mobilePineClose" type="button" aria-label="Pine menüsünü kapat">×</button></header><div class="mobile-pine-body"><div class="mobile-card-set"><button class="mobile-card" type="button" data-mobile-pine="pine"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 6-5 6 5 6m8-12 5 6-5 6m-2-14-4 16"/></svg><span>Pine Script</span></button><button class="mobile-card" type="button" data-mobile-pine="strat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v15h16M7 15l4-4 3 2 5-6m-4 0h4v4"/></svg><span>STRATEJİ TESTET</span></button><button class="mobile-card" type="button" data-mobile-pine="journal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h12a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm2 0v16m3-12h5m-5 4h5"/></svg><span>İşlem günlüğü</span></button><button class="mobile-card" type="button" data-mobile-pine="position"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v15h16M7 15l4-4 3 2 5-6m-7-1h7v6"/></svg><span>İşlemler</span></button></div></div></dialog>
 <dialog id="paperTicket" class="modal workspace-dialog" aria-labelledby="paperTicketTitle">
   <form id="paperForm">
     <header class="modal-hdr"><strong id="paperTicketTitle">Deneme emri</strong><button class="btn" type="button" id="paperTicketClose" aria-label="Kapat">×</button></header>
@@ -11985,8 +11993,12 @@ function PinePaint(ctx,out,X){
 // Keep this presentation-only: Pine signals, bars, score and server alarms do not change.
 // Chart presentation only: executed directions use full text and repeat the actual causal
 // NU/GU badge on the next confirmed entry candle, without inventing a signal or alarm.
-function pineRevPresentationShapes(shapes,entryCauses=null){
-  const out=shapes.map(s=>s.title==='REV giriş LONG'?{...s,text:'LONG'}:s.title==='REV giriş SHORT'?{...s,text:'SHORT'}:s);
+function pineRevPresentationShapes(shapes,entryCauses=null,rbb=false){
+  const out=shapes.map(s=>{
+    if(rbb&&(s.title==='REV giriş LONG'||s.title==='Long etiketi'))return {...s,text:'AL'};
+    if(rbb&&(s.title==='REV giriş SHORT'||s.title==='Short etiketi'))return {...s,text:'SAT'};
+    return s.title==='REV giriş LONG'?{...s,text:'LONG'}:s.title==='REV giriş SHORT'?{...s,text:'SHORT'}:s;
+  });
   const causes=new Map();
   for(const s of shapes)if(s.display!=='none'&&/^REV (NU|GU) (LONG|SHORT)$/.test(s.title))causes.set(s.i+'|'+s.title.split(' ').at(-1),s);
   for(const e of out.slice()){
@@ -12230,7 +12242,7 @@ function* paintPineSteps(ctx,out,X){
         noBackground:style.endsWith('none'),stars:l.czfSupportStars
       });
     }
-    const shownShapes=pineRevPresentationShapes(out.shapes,out.plots?.find(p=>p.title==='REV gerçek giriş nedeni')?.v||null),revBadgeSlots=pineRevBadgeSlots(shownShapes);
+    const shownShapes=pineRevPresentationShapes(out.shapes,out.plots?.find(p=>p.title==='REV gerçek giriş nedeni')?.v||null,out.builtinRbb),revBadgeSlots=pineRevBadgeSlots(shownShapes);
     for(const [index,s] of shownShapes.entries()){
       if(index%24===0) yield;
       if(mode==='sub'&&s.forceOverlay)continue;
@@ -12327,11 +12339,11 @@ function* paintPineSteps(ctx,out,X){
 <script src="./futures-data-engine.js?v=202612252105"></script>
 <script src="market-venues.js?v=20261231-venues"></script>
 <script src="alfa-pa-v2/chart.js?v=20261231-alfa-paper"></script>
-<script src="bot-journal-display.js?v=20261230-rbb-name"></script><script src="./account-workspace.js?v=20261231-wheel-confirmed-status"></script>
+<script src="bot-journal-display.js?v=20270101-rbb-al-sat-cash"></script><script src="./account-workspace.js?v=20261231-wheel-confirmed-status"></script>
 <script src="./avwap3x-panel.js?v=202612261608"></script>
 <script src="./bot-time-select.js?v=202612252324"></script>
 <script src="./czf-mtf-backtest.js?v=20261230-rbb-name"></script>
-<script src="./radar-trade-export.js?v=2"></script>
+<script src="./radar-trade-export.js?v=20270101-close-cash"></script>
 <script src="./watchlist-import.js?v=20261225cap50"></script>
 <script src="./venue-search.js?v=20261231"></script>
 <script src="./watch-pair-news.js?v=2"></script>
@@ -24778,7 +24790,7 @@ function indicatorDraft(key) {
     const out = pineRunInst(inst) || PusulaPine.run(item.code,[{t:Date.now(),o:1,h:1,l:1,c:1,v:1}],{
       inputs:inst.inputs,tf:tfPine(),compatV6:item.compatV6
     });
-    const inputs = out.inputs.map(field => ({...field,...(inst.id==='p_czf_liq_next'?{title:PusulaBotJournalDisplay.rbbLabel(field.title)}:{}),path:['config',field.key],alpha:true,
+    const inputs = out.inputs.map(field => ({...field,...(isOriginalRevBotStudy(item)?{title:PusulaBotJournalDisplay.rbbText(field.title)}:inst.id==='p_czf_liq_next'?{title:PusulaBotJournalDisplay.rbbLabel(field.title)}:{}),path:['config',field.key],alpha:true,
       ...(isOriginalRevBotStudy(item)&&Object.hasOwn(REV_BOT_SIGNAL_INPUTS,field.key)?{locked:true,def:field.key==='İzleme kırılımında ara kâr %'?(window.__pcRevBotChartPolicy?.().tp1??75):REV_BOT_SIGNAL_INPUTS[field.key],tooltip:'RBB Bot ayarları esas alınır.'}:{}),
       options:field.type === 'source' ? Object.entries(indicatorSourceNames) :
         field.type === 'timeframe' && isCzfChartStudy(item) && field.key === 'VWAP · Üst Zaman Dilimi / Üst zaman dilimi'
@@ -25074,10 +25086,12 @@ window.addEventListener('resize',positionIndicatorStylePopover);
 
 function renderPineStyles(session) {
   const sections = new Map();
+  const rbb = session.inst && isOriginalRevBotStudy(libraryItem(session.inst.id));
   for (const layer of session.out.styles) {
     if (!layer.editable || layer.hidden) continue;
     const root = ['appearance','series',layer.key];
-    const name = session.inst?.id==='p_czf_liq_next'&&layer.title==='REV ekleme LONG'?'L-EKLE':session.inst?.id==='p_czf_liq_next'&&layer.title==='REV ekleme SHORT'?'S-EKLE':layer.title || indicatorColors[layer.kind];
+    const layerLabel = session.inst?.id==='p_czf_liq_next'&&layer.title==='REV ekleme LONG'?'L-EKLE':session.inst?.id==='p_czf_liq_next'&&layer.title==='REV ekleme SHORT'?'S-EKLE':layer.title || indicatorColors[layer.kind];
+    const name = rbb ? PusulaBotJournalDisplay.rbbText(layerLabel) : layerLabel;
     const toggle = {path:[...root,'enabled'],title:name,type:'bool',def:true};
     const controls = [];
     const colors = indicatorLayerColors(layer,session.inst) || [];
@@ -28191,6 +28205,7 @@ function applyOiFeedStatus(out,status) {
   out.feedStatus = status.note || (!available && status.error ? 'Açık pozisyon verisi alınamadı.' : '');
 }
 function labelPineOutput(out,item) {
+  if (isOriginalRevBotStudy(item)) out.builtinRbb = true;
   out.behindChart = item.behindChart === true;
   out.singleBarFill = item.singleBarFill === true;
   out.overlayAutoscale = item.overlayAutoscale === true;
@@ -32262,7 +32277,8 @@ function getAvailableAlertSources(symKey, selected = null, workspace=state.drawW
     if (selected && !selected.has('pine:'+inst.uid)) return;
     const out = pineRunInst(inst);
     if (!out || out.err) return;
-    const nm = out.displayTitle || out.libName || 'Pine';
+    const show=inst.id==='p_czf_liq_next'?PusulaBotJournalDisplay.rbbText:text=>text;
+    const nm = show(out.displayTitle || out.libName || 'Pine');
     const meta = out.alertMeta || {};
     if (meta.hasStratOrders || (out.meta && out.meta.kind === 'strategy')) {
       opts.push({ id:`pine_ord:${inst.uid}`, group:'fn', label:`⚡ Strateji · ${nm} — Tüm Emir Dolumları (AL/SAT)` });
@@ -32270,13 +32286,13 @@ function getAvailableAlertSources(symKey, selected = null, workspace=state.drawW
       opts.push({ id:`pine_ord_sell:${inst.uid}`, group:'fn', label:`⚡ Strateji · ${nm} — Sadece SAT (Short) Emirleri` });
     }
     (out.alertConds || []).forEach(ac => {
-      opts.push({ id:`pine_ac:${inst.uid}:${ac.id}`, group:'fn', label:`🔔 ${nm} · alertcondition: ${ac.title}`, defaultMsg: ac.message || '' });
+      opts.push({ id:`pine_ac:${inst.uid}:${ac.id}`, group:'fn', label:`🔔 ${nm} · alertcondition: ${show(ac.title)}`, defaultMsg: show(ac.message) || '' });
     });
     if (meta.hasAlertFn || (out.alerts && out.alerts.length)) {
       opts.push({ id:`pine_al:${inst.uid}`, group:'fn', label:`🔔 ${nm} · Herhangi bir alert fonksiyon çağrısı` });
     }
     (out.plots || []).forEach((p, idx) => {
-      if (!p.hidden) opts.push({ id:`pine:${inst.uid}:${idx}`, group:'series', label:`Pine · ${nm} (${p.title||'Plot'})` });
+      if (!p.hidden) opts.push({ id:`pine:${inst.uid}:${idx}`, group:'series', label:`Pine · ${nm} (${show(p.title)||'Plot'})` });
     });
   });
 
@@ -32735,7 +32751,9 @@ function priceAlarmMessage(a){
   if(a.message===a.name+' — '+a.sym+' · '+quickPriceTemplate || a.message===a.name+' — '+quickPriceTemplate)return quickPriceTemplate;
   return a.message;
 }
-function formatAlertMsg(a, curPrice, evMeta = null, eventBar = null, noticeAt = null) {
+function formatAlertMsg(a, curPrice, evMeta = null, eventBar = null, noticeAt = null, display = true) {
+  const rev=a.src?.startsWith('pine_')&&isRbbAlert(a);
+  const rbb=display&&rev;
   const sObj = resolveSym(a.sym);
   const b = eventBar || ((a.sym === curSym.s && bars.length) ? bars[bars.length-1] : { o:curPrice, h:curPrice, l:curPrice, c:curPrice, v:0 });
   const map = {
@@ -32748,7 +32766,7 @@ function formatAlertMsg(a, curPrice, evMeta = null, eventBar = null, noticeAt = 
     '{{interval}}': a.tf || curTf.k,
     '{{time}}': Number.isFinite(noticeAt) ? fHMS.format(noticeAt) : eventBar ? new Date(eventBar.t).toISOString().replace('.000Z', 'Z') : fHMS.format(new Date()),
     '{{exchange}}': (sObj.c || 'PUSULA').toUpperCase(),
-    '{{signal}}': evMeta?.action==='buy'?'LONG':evMeta?.action==='sell'?'SHORT':'',
+    '{{signal}}': evMeta?.action==='buy'?(rbb?'AL':'LONG'):evMeta?.action==='sell'?(rbb?'SAT':'SHORT'):'',
     '{{strategy.order.action}}': (evMeta && evMeta.action) || '',
     '{{strategy.order.contracts}}': (evMeta && evMeta.qty != null) ? String(Number(evMeta.qty).toFixed(4)) : '',
     '{{strategy.order.price}}': (evMeta && evMeta.price != null) ? fmt(evMeta.price, sObj.d) : fmt(curPrice, sObj.d),
@@ -32758,6 +32776,14 @@ function formatAlertMsg(a, curPrice, evMeta = null, eventBar = null, noticeAt = 
     '{{strategy.market_position}}': (evMeta && evMeta.pos) || ''
   };
   let msg = (evMeta && evMeta.overrideMsg) ? evMeta.overrideMsg : (a.message || '{{ticker}} · {{close}}');
+  if(rbb){
+    // Combined alarms with a custom message receive an automatic prefix.
+    if(a.src.endsWith(':either')&&evMeta?.overrideMsg&&a.message&&!a.message.includes('{{signal}}'))
+      msg=msg.replace(/^(LONG|SHORT)(?= \| )/,word=>PusulaBotJournalDisplay.rbbSide(word));
+    else msg=PusulaBotJournalDisplay.rbbAlarm(msg);
+  }else if(rev){
+    msg=rbbHookTemplate(msg);
+  }
   Object.keys(map).forEach(k => { msg = msg.split(k).join(map[k]); });
   return msg;
 }
@@ -32784,9 +32810,11 @@ function fireTvAlarm(a, curVal, evMeta = null, eventBar = null, sampleTime = nul
   const priceNow = evMeta?.deliveryPrice ?? (T[sObj.s]?.live ? T[sObj.s].price : curVal);
   const priceNotice=a.src==='price' && a.targetMode!=='series';
   const at=evMeta?.eventTime ?? sampleTime ?? now;
-  const title=priceAlarmLabel(a);
+  const rbb=a.src?.startsWith('pine_')&&isRbbAlert(a);
+  const title=rbb?PusulaBotJournalDisplay.rbbAlarm(priceAlarmLabel(a)):priceAlarmLabel(a);
   const message=formatAlertMsg(priceNotice?{...a,message:priceAlarmMessage(a)}:a,priceNow,evMeta,eventBar,priceNotice?at:null);
-  const renderedMsg=priceNotice && a.notify?.hook ? formatAlertMsg(a,priceNow,evMeta,eventBar) : message;
+  // Keep the external machine payload and action codes in their original language.
+  const renderedMsg=(priceNotice||rbb) && a.notify?.hook ? formatAlertMsg(a,priceNow,evMeta,eventBar,null,false) : message;
   const nf=a.notify||{}, eventId=evMeta?.eventId||localAlarmEventId(a,now);
   const fresh=!priceNotice || priceNoticeFresh(a,at,now);
   if (!rememberAlarmTrigger({
@@ -32821,7 +32849,7 @@ function fireTvAlarm(a, curVal, evMeta = null, eventBar = null, sampleTime = nul
   } else if(announce) {
     unreadAl++; updateAlBadge();
   }
-  if(announce)deliverIndicatorAlarm(priceNotice?{...a,name:title,notify:{...nf,sound:audible}}:a,message,priceNow,priceNotice?at:now,{...evMeta,eventId,group:getAlarmGroupKey(a)});
+  if(announce)deliverIndicatorAlarm(priceNotice?{...a,name:title,notify:{...nf,sound:audible}}:rbb?{...a,name:title}:a,message,priceNow,priceNotice?at:now,{...evMeta,eventId,group:getAlarmGroupKey(a)});
   let posOrderMeta = null;
   if (String(a.src || '').startsWith('drawing:')) {
     const [rawDrawId, subKey] = String(a.src).slice(8).split('@');
@@ -32850,7 +32878,9 @@ function fireTvAlarm(a, curVal, evMeta = null, eventBar = null, sampleTime = nul
     }
   }
   if (nf.hook && nf.hookUrl && /^https?:\/\//.test(nf.hookUrl)) {
-    const body = { ticker:a.sym, interval:a.tf, price:priceNow, name:a.name, message:renderedMsg, time:new Date(now).toISOString(), ...(evMeta ? { order: evMeta } : {}), ...(posOrderMeta ? { exchangeOrder: posOrderMeta } : {}) };
+    const name=rbb&&a.name===a.srcLabel?rbbHookName(a):a.name;
+    const order=rbb&&typeof evMeta?.overrideMsg==='string'?{...evMeta,overrideMsg:rbbHookTemplate(evMeta.overrideMsg)}:evMeta;
+    const body = { ticker:a.sym, interval:a.tf, price:priceNow, name, message:renderedMsg, time:new Date(now).toISOString(), ...(order ? { order } : {}), ...(posOrderMeta ? { exchangeOrder: posOrderMeta } : {}) };
     sendWebhookPayload(nf.hookUrl, body).then(() => {
       if (posOrderMeta) toast(`Borsa emri iletildi: ${posOrderMeta.symbol} ${posOrderMeta.side} (${posOrderMeta.line})`);
     }).catch(() => {});
@@ -33031,7 +33061,7 @@ function checkPriceAlarms(s, prevTick, curTick, sampleSource='quote', onlyPrice=
 }
 
 function summarizeAlarmCond(a) {
-  if (isPineEventSrc(a.src)) return PusulaBotJournalDisplay.rbbLabel(a.srcLabel) || 'Pine Script Alarmı';
+  if (isPineEventSrc(a.src)) return (isRbbAlert(a)?PusulaBotJournalDisplay.rbbText(a.srcLabel):PusulaBotJournalDisplay.rbbLabel(a.srcLabel)) || 'Pine Script Alarmı';
   const sObj = resolveSym(a.sym), opL = TVA_OPS[a.op] || a.op;
   if (/^(?:drawing:|price_ind:|price_box:|price_line:|price_cme:)/.test(String(a.src))) return `${a.srcLabel||'Çizgi / Bölge'} · Fiyat ${opL}`;
   if (['enter_channel','exit_channel','inside_channel','outside_channel'].includes(a.op)) {
@@ -33075,7 +33105,7 @@ function getUnifiedAlarmItems() {
     const grp = getAlarmGroupKey(a);
     const meta = ALARM_GROUP_META[grp] || ALARM_GROUP_META.price;
     const cond = summarizeAlarmCond(a);
-    const label=grp==='indicator'||grp==='bot'?PusulaBotJournalDisplay.rbbLabel(priceAlarmLabel(a)):priceAlarmLabel(a);
+    const label=isRbbAlert(a)?PusulaBotJournalDisplay.rbbAlarm(priceAlarmLabel(a)):grp==='indicator'||grp==='bot'?PusulaBotJournalDisplay.rbbLabel(priceAlarmLabel(a)):priceAlarmLabel(a);
     const detail = (label && label !== a.sym && !cond.includes(label)) ? `${label} · ${cond}` : cond;
     items.push({
       id: a.id, origin: 'chart', group: grp, groupLabel: meta.label, groupCls: meta.cls,
@@ -33098,7 +33128,8 @@ function getUnifiedAlarmItems() {
     if (r.name) condParts.push(r.name);
     if (r.indLabel || r.ind) condParts.push(r.indLabel || r.ind);
     if (r.spIndShort) condParts.push(`${r.spIndShort} ${r.spOp || ''}`);
-    const detail = PusulaBotJournalDisplay.rbbLabel(condParts.filter(Boolean).join(' · ') || r.desc || 'Tarama Alarmı');
+    const condition=condParts.filter(Boolean).join(' · ') || r.desc || 'Tarama Alarmı';
+    const detail=PusulaBotJournalDisplay.isRbb(r.bot)?PusulaBotJournalDisplay.rbbText(condition):PusulaBotJournalDisplay.rbbLabel(condition);
     items.push({
       id: r.id, origin: 'radar', group: grp, groupLabel: meta.label, groupCls: meta.cls,
       sym: pairScope, tf: r.bot ? (window.pcRadarAlarmBridge.timeLabel?.(r)||r.tf||'') : r.tf||'4S', status: st,
@@ -33280,7 +33311,7 @@ function renderAlarmHistory() {
   const rows = Array.isArray(state.alarmHistory) ? state.alarmHistory.filter(row=>row && typeof row.sym==='string') : [];
   $('#alLogCountTxt').textContent = `${rows.length} kayıt`;
   $('#alClearLogsBtn').disabled = rows.length===0;
-  $('#alarmCenterHistory').innerHTML = rows.map(row=>{
+  $('#alarmCenterHistory').innerHTML = rows.map(rbbNotice).map(row=>{
     const d = Number.isFinite(row.t) ? new Date(row.t) : null;
     const timestamp = d ? fAxisCalendar.format(d).slice(5).split('-').reverse().join('.')+' '+fHMS.format(d) : '';
     const fullTs = d ? fAxisCalendar.format(d)+' '+fHMS.format(d)+' ('+fHMS.resolvedOptions().timeZone+')' : '';
@@ -33304,6 +33335,29 @@ function renderAlarmHistory() {
   }).join('') || '<p class="note" style="padding:12px;text-align:center">Henüz tetiklenen alarm yok.</p>';
 }
 const workspaceAlarmSessionAt=Date.now();
+// A historical display projection only. Resolve server event IDs even when
+// an older Push record has no explicit alarmId. Never touch price/user notes.
+function rbbNotice(row){
+  const api=globalThis.PusulaBotJournalDisplay;
+  if(!api||!row||row.group==='price'||row.group==='drawing')return row;
+  const bot=/^research(?:-legacy)?:rev:/.test(row.eventId||'')||
+    row.group==='bot'&&api.isRbb(String(row.title||'').split(' · ')[0])&&!/ · VWAP/i.test(row.title);
+  const parts=String(row.eventId||'').split(':');
+  const id=row.alarmId||parts[parts[0]==='local-pine'||parts[0]==='local'?1:0];
+  const alarm=!bot&&id&&state.alarms?.find(a=>a.id===id);
+  if(!bot&&!isRbbAlert(alarm))return row;
+  const show=bot?api.rbbText:api.rbbAlarm;
+  const body=text=>{
+    if(bot||typeof text!=='string')return show(text);
+    if(alarm?.message?.startsWith('{{signal}}'))
+      return text.replace(/^(LONG|SHORT|LO|SH)\b/i,word=>api.rbbSide(word));
+    if(alarm?.src?.endsWith(':either')&&!alarm?.message?.includes('{{signal}}'))
+      return text.replace(/^(LONG|SHORT)(?= \| )/,word=>api.rbbSide(word));
+    return show(text);
+  };
+  return {...row,title:show(row.title),msg:body(row.msg),body:body(row.body)};
+}
+
 const priceNoticeSounds=new Map();
 function priceNoticeFresh(alarm,at,now){
   return Number.isFinite(at) && at>=(alarm?.priceEditedAt||0) && now-at<=90000 && at-now<=10000;
@@ -33333,7 +33387,7 @@ function workspaceAlarmNotice(nf={},at=Date.now()){
 function announceWorkspaceAlarmEvents(rows){
   if(document.hidden||!Array.isArray(rows))return;
   const now=Date.now();
-  for(const row of [...rows].reverse()){
+  for(const row of [...rows].reverse().map(rbbNotice)){
     const n=row?.notice,id=row?.eventId;
     if(typeof id!=='string'||!n||!Number.isFinite(n.at)||n.at<workspaceAlarmSessionAt||now-n.at>90000||n.at>now+5000)continue;
     if(state.alarmHistory.some(item=>item.eventId===id || row.alarmId&&item.alarmId===row.alarmId&&item.price===row.price&&Math.abs((item.notice?.at||item.t)-n.at)<3000))continue;
@@ -33443,6 +33497,18 @@ function isRevSignalAlarm(src) {
   const [kind,uid]=String(src||'').split(':');
   return (kind==='pine_sig'||kind==='pine_ac') && alarmPineInstance(uid)?.id==='p_czf_liq_next';
 }
+function isRbbAlert(a){
+  return a?.serverStudy?.id==='rev-czf'||a?.src?.startsWith('pine_')&&isRevSignalAlarm(a.src);
+}
+// Only reverse the app's own default. A custom webhook is opaque.
+function rbbHookTemplate(text){
+  return text.replace(/^(AL|SAT)(?= \| \{\{ticker\}\} \| \{\{interval\}\} \| Kapanış: \{\{close\}\}$)/,word=>word==='AL'?'LONG':'SHORT');
+}
+function rbbHookName(a){
+  const ac=a.src.startsWith('pine_ac:');
+  return a.name==='AL'?(ac?'Long':'LONG'):a.name==='SAT'?(ac?'Short':'SHORT'):
+    a.name==='AL veya SAT (tek alarm)'?'LONG veya SHORT (tek alarm)':a.name;
+}
 function alarmDirection(value) {
   const words = normTr(value);
   const buy = /(?:^|[^A-Z])(?:AL|BUY|LONG)(?=[^A-Z]|$)/.test(words);
@@ -33510,11 +33576,12 @@ function studyAlarmOptions(key,symbol,sourceRows,allSources) {
     const direction = alarmDirection(match[2]);
     if (direction) directions.add(direction);
   }
-  const add = (id,label,group='fn',defaultMsg='')=>options.push({id,label,group,defaultMsg});
   const rev=item.id==='p_czf_liq_next';
-  if (directions.has('buy')) add(base+'buy',rev?'LONG':'AL','fn',rev?'LONG | {{ticker}} | {{interval}} | Kapanış: {{close}}':'');
-  if (directions.has('sell')) add(base+'sell',rev?'SHORT':'SAT','fn',rev?'SHORT | {{ticker}} | {{interval}} | Kapanış: {{close}}':'');
-  if (directions.has('buy') && directions.has('sell')) add(base+'either',rev?'LONG veya SHORT (tek alarm)':'AL veya SAT (tek alarm)','fn',rev?'{{signal}} | {{ticker}} | {{interval}} | Kapanış: {{close}}':'');
+  const show=rev?PusulaBotJournalDisplay.rbbText:text=>text;
+  const add = (id,label,group='fn',defaultMsg='')=>options.push({id,label:show(label),group,defaultMsg:show(defaultMsg)});
+  if (directions.has('buy')) add(base+'buy','AL','fn',rev?'AL | {{ticker}} | {{interval}} | Kapanış: {{close}}':'');
+  if (directions.has('sell')) add(base+'sell','SAT','fn',rev?'SAT | {{ticker}} | {{interval}} | Kapanış: {{close}}':'');
+  if (directions.has('buy') && directions.has('sell')) add(base+'either','AL veya SAT (tek alarm)','fn',rev?'{{signal}} | {{ticker}} | {{interval}} | Kapanış: {{close}}':'');
   conditions.forEach(condition=>add('pine_ac:'+uid+':'+condition.id,condition.title,'fn',condition.message));
   if (out.alertMeta?.hasAlertFn) add('pine_al:'+uid,'Herhangi bir alert() çağrısı');
   if (out.alertMeta?.hasStratOrders) {
@@ -33533,7 +33600,7 @@ function studyAlarmOptions(key,symbol,sourceRows,allSources) {
     if (Number.isFinite(value) && /ESIK|THRESHOLD|OVERBOUGHT|OVERSOLD|ASIRI|UPPER (?:LEVEL|BAND)|LOWER (?:LEVEL|BAND)/.test(label)) thresholds.push([value,field.title || field.key]);
   }
   if (item.id==='k_rsi') thresholds.push([30,'Aşırı satım'],[70,'Aşırı alım']);
-  return {options,thresholds:[...new Map(thresholds.map(level=>[level[0],level])).values()]};
+  return {options,thresholds:[...new Map(thresholds.map(([v,label])=>[v,[v,show(label)]])).values()]};
 }
 
 function alarmSourceStudy(src) {
@@ -34047,7 +34114,9 @@ function applyTvaTemplate(id) {
   if (!$('#tvaTrigGrid .tva-trig-btn.on')) $('#tvaTrigGrid [data-tvatrig="once"]').classList.add('on');
   $('#tvaOpenEnded').checked = !!tpl.openEnded; $('#tvaExpIn').disabled = !!tpl.openEnded;
   $('#tvaExpIn').value = toLocalDt(Date.now() + (tpl.expiresIn || 30 * 864e5));
-  $('#tvaNameIn').value = tpl.alarmName || ''; $('#tvaMsgIn').value = tpl.message || '';
+  const show=isRbbAlert(tpl)?PusulaBotJournalDisplay.rbbAlarm:text=>text;
+  $('#tvaNameIn').value = show(tpl.alarmName) || ''; $('#tvaMsgIn').value = show(tpl.message) || '';
+  if(isRbbAlert(tpl)&&$('#tvaDescIn'))$('#tvaDescIn').value=$('#tvaMsgIn').value;
   const nf = tpl.notify || {}; $('#tvaNotifPop').checked = nf.pop !== false; $('#tvaNotifSound').checked = nf.sound !== false;
   $('#tvaSoundTone').value = Object.hasOwn(alarmTonePatterns,nf.tone) ? nf.tone : alarmToneDefault; $('#tvaSoundDur').value = String(nf.dur || 1); $('#tvaNotifDesk').checked = !!nf.desktop; $('#tvaNotifHook').checked = !!nf.hook; $('#tvaHookUrl').value = nf.hookUrl || '';
   setAlarmRoutes(nf); syncTvaFrequency();
@@ -34124,8 +34193,9 @@ function openTvAlarmModal(preset = {}) {
   $('#tvaExpIn').disabled = $('#tvaOpenEnded').checked;
 
   const selSrcObj = srcs.find(x => x.id === $('#tvaSrcSel').value);
-  $('#tvaNameIn').value = existing ? (priceAlarmLabel(existing) || '') : (selSrcObj ? selSrcObj.label : `${symKey} Alarmı`);
-  $('#tvaMsgIn').value = existing ? (priceAlarmMessage(existing) || '')
+  const showExisting=isRbbAlert(existing)?PusulaBotJournalDisplay.rbbAlarm:text=>text;
+  $('#tvaNameIn').value = existing ? (showExisting(priceAlarmLabel(existing)) || '') : (selSrcObj ? selSrcObj.label : `${symKey} Alarmı`);
+  $('#tvaMsgIn').value = existing ? (showExisting(priceAlarmMessage(existing)) || '')
     : (initSrc.startsWith('pine_ord') ? '{"ticker":"{{ticker}}","action":"{{strategy.order.action}}","qty":"{{strategy.order.contracts}}","price":"{{strategy.order.price}}","id":"{{strategy.order.id}}","msg":"{{strategy.order.alert_message}}"}'
     : (selSrcObj && selSrcObj.defaultMsg) ? selSrcObj.defaultMsg
     : `{{ticker}} ({{interval}}) · Fiyat {{close}} seviyesinde alarm tetiklendi ({{time}})`);
@@ -34411,6 +34481,10 @@ $('#tvaSaveBtn').onclick = async () => {
     status: 'active', createdAt: Date.now(), lastTriggeredAt: 0, fireCount: 0
   };
   const previous=state.alarms.find(item=>item.id===editAlarmId);
+  if(previous?.src===obj.src&&isRbbAlert(previous)){
+    // Saving a changed tone, for instance, must not migrate untouched text.
+    for(const field of ['name','message','srcLabel'])if(obj[field]===PusulaBotJournalDisplay.rbbAlarm(previous[field]))obj[field]=previous[field];
+  }
   if(!$('#tvaServerRsi').hidden&&!$('#tvaServerEnabled').checked)obj.serverOptOut=true;
   if ([obj.src,obj.targetSer].some(src=>src?.startsWith('drawing:'))) {
     obj.drawWorkspace=previous && [previous.src,previous.targetSer].some(src=>src?.startsWith('drawing:'))
@@ -35348,7 +35422,7 @@ function renderDockPanel(tab,expanded,fast=false) {
     };
     if(fast)afterSidePaint(openStrat);else setTimeout(openStrat,30);
   }
-  $('#dockPanelTitle').textContent = (tab === 'journal') ? 'İŞLEM GÜNLÜĞÜ' : ($('#workspaceRail [data-dock="'+tab+'"]')?.title || ({pine:'Pine Script',strat:'Strateji backtest',journal:'İŞLEM GÜNLÜĞÜ'}[tab] || 'Alt panel'));
+  $('#dockPanelTitle').textContent = (tab === 'journal') ? 'İŞLEM GÜNLÜĞÜ' : ($('#workspaceRail [data-dock="'+tab+'"]')?.title || ({pine:'Pine Script',strat:'STRATEJİ TESTET',journal:'İŞLEM GÜNLÜĞÜ'}[tab] || 'Alt panel'));
   for (const button of $$('[data-dock]')) {
     const active = expanded && button.dataset.dock === tab;
     button.classList.toggle('active',active);
@@ -35715,14 +35789,28 @@ async function verifyBacktestReport(report) {
 }
 const backtestTradeReasons={stop:'Stop',limit:'Hedef',reverse:'Ters sinyal',close:'Piyasa kapanışı',order:'Pozisyon azaltma'};
 const backtestTradePhases={open:'Açılış',intrabar:'Mum içi',close:'Kapanış'};
+// Native strategy() archives store closed lots in execution order. Rebuild
+// old rows only from a complete sequence and known starting capital, never
+// from marked equity or the current account. Do not mutate an archived row.
+function backtestClosingBalances(trades,capital) {
+  if (!Number.isFinite(capital)) return trades;
+  let balance=capital, previous=-Infinity;
+  return trades.map((trade,index)=>{
+    if (trade.number!==index+1 || !Number.isFinite(trade.net) ||
+        !Number.isFinite(trade.exitAt) || trade.exitAt<previous) balance=NaN;
+    previous=trade.exitAt;
+    balance+=trade.net;
+    return {...trade,balanceAfterClose:Number.isFinite(balance)?balance:null};
+  });
+}
 function backtestTradeRows(result,candles) {
-  return result.trades.map((trade,index)=>({
+  return backtestClosingBalances(result.trades.map((trade,index)=>({
     number:index+1,entryId:trade.id,direction:trade.q>0?'AL':'SAT',quantity:Math.abs(trade.q),
     entryAt:trade.entryTime??candles[trade.e]?.t,entryPrice:trade.ep,entryPhase:trade.entryPhase,
     exitAt:trade.exitTime??candles[trade.x]?.t,exitPrice:trade.xp,exitPhase:trade.exitPhase,
     gross:trade.pnl+trade.fees+trade.funding,fees:trade.fees,funding:trade.funding,net:trade.pnl,
     reason:trade.reason,comment:trade.comment
-  }));
+  })),result.ic);
 }
 function csvCell(value) {
   if (value==null) return '';
@@ -35736,10 +35824,10 @@ function backtestTradesCSV(trades,report) {
   const {study,market,runId,dataId}=report;
   const columns=['Sıra','Strateji','Parite','Zaman dilimi','Para birimi','Giriş emri','Yön','Miktar','Giriş mumu (UTC)',
     'Giriş fiyatı','Giriş anı','Çıkış mumu (UTC)','Çıkış fiyatı','Çıkış anı','Brüt K/Z','Komisyon','Tahmini fonlama',
-    'Net K/Z','Neden','Not','Veri kimliği','Rapor kimliği'];
-  const rows=trades.map(t=>[t.number,study.name,market.symbol,market.frame,market.quote,t.entryId,t.direction,t.quantity,
+    'Kapanış Sonrası Bakiye','Net K/Z','Neden','Not','Veri kimliği','Rapor kimliği'];
+  const rows=backtestClosingBalances(trades,report.settings?.config?.capital).map(t=>[t.number,study.name,market.symbol,market.frame,market.quote,t.entryId,t.direction,t.quantity,
     backtestISOTime(t.entryAt),t.entryPrice,backtestTradePhases[t.entryPhase],backtestISOTime(t.exitAt),t.exitPrice,
-    backtestTradePhases[t.exitPhase],t.gross,t.fees,t.funding,t.net,backtestTradeReasons[t.reason],t.comment,dataId,runId]);
+    backtestTradePhases[t.exitPhase],t.gross,t.fees,t.funding,t.balanceAfterClose,t.net,backtestTradeReasons[t.reason],t.comment,dataId,runId]);
   return '\uFEFF'+[columns,...rows].map(row=>row.map(csvCell).join(',')).join('\r\n')+'\r\n';
 }
 
@@ -36220,19 +36308,19 @@ function calculateBacktest() {
   });
 }
 
-function backtestTradeTable(trades) {
+function backtestTradeTable(trades,capital) {
   const values=(value,digits)=>Number.isFinite(value)?fmt(value,digits):'—';
   const time=(stamp,phase)=>backtestISOTime(stamp)?btDate.format(stamp)+' '+(backtestTradePhases[phase]||''):'—';
   const fields=['Sıra','Giriş emri','Yön','Miktar','Giriş mumu (UTC)','Giriş fiyatı','Çıkış mumu (UTC)','Çıkış fiyatı',
-    'Brüt K/Z','Komisyon','Tahmini fonlama','Net K/Z','Çıkış nedeni'];
+    'Brüt K/Z','Komisyon','Tahmini fonlama','Kapanış Sonrası Bakiye','Net K/Z','Çıkış nedeni'];
   if (!trades.length) return '<p class="note">Aralıkta kapanan işlem yok.</p>';
-  const rows=trades.slice().reverse().map(t=>{
+  const rows=backtestClosingBalances(trades,capital).slice().reverse().map(t=>{
     const direction=t.direction==='AL'?'up':'down', color=t.net<0?'down':t.net>0?'up':'';
     const reason=(backtestTradeReasons[t.reason]||'—')+(t.comment?' · '+t.comment:'');
     return '<tr><td>'+t.number+'</td><td>'+esc(t.entryId)+'</td><td class="'+direction+'">'+esc(t.direction)+'</td>'+
       '<td>'+values(t.quantity,8)+'</td><td>'+esc(time(t.entryAt,t.entryPhase))+'</td><td>'+values(t.entryPrice,8)+'</td>'+
       '<td>'+esc(time(t.exitAt,t.exitPhase))+'</td><td>'+values(t.exitPrice,8)+'</td><td>'+values(t.gross,2)+'</td>'+
-      '<td>'+values(t.fees,2)+'</td><td>'+values(t.funding,2)+'</td><td class="'+color+'">'+values(t.net,2)+'</td>'+
+      '<td>'+values(t.fees,2)+'</td><td>'+values(t.funding,2)+'</td><td>'+values(t.balanceAfterClose,2)+'</td><td class="'+color+'">'+values(t.net,2)+'</td>'+
       '<td>'+esc(reason)+'</td></tr>';
   });
   return '<table aria-label="Kapalı backtest işlemleri"><thead><tr>'+fields.map(field=>'<th scope="col">'+field+'</th>').join('')+
@@ -36525,6 +36613,17 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
 
   function syncSignalPairSelect(selected, opts = {}) {
     const sel = $('#bt-sig-pair');
+    // Only the unmodified built-in RBB uses the chart's execution markers.
+    if (isOriginalRevBotStudy(selected?.item)) {
+      const spec = getSignalPairSpec('al_sat');
+      if (sel && sel.dataset.pcSig !== 'rbb') {
+        sel.dataset.pcSig = 'rbb';
+        sel.replaceChildren(new Option(spec.label, spec.mode));
+        sel.disabled = false;
+      }
+      sp.signalPair = spec.mode;
+      return { pairs: [spec], spec };
+    }
     const code = selected?.item?.code || '';
     const pairs = scanIndicatorSignalPairs(code, selected?.inst);
     if (!sel) return { pairs, spec: pairs[0] || null };
@@ -36627,7 +36726,29 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
     return { sigs, sigReasons, buyCount, sellCount, found: buyCount + sellCount, pairLabel: spec.label };
   }
 
-  function simulatePortfolio(candles, firstIdx, sigs, sigReasons, nativeTrades) {
+  function rbbBacktestSignals(out, candles, firstIdx, spec) {
+    if (out.err) throw new Error(out.err);
+    if (typeof window.__pcRevProjected !== 'function') throw new Error('RBB grafik sinyalleri yüklenemedi.');
+    const sigs = new Array(candles.length).fill(0), sigReasons = [], exits = [];
+    const causes = out.plots?.find(p => p.title === 'REV gerçek giriş nedeni')?.v || [];
+    let buyCount = 0, sellCount = 0;
+    // Use the same confirmed entries as the chart, not LO/SH text, standalone
+    // divergence badges, TP/add markers or the user's recorded bot trades.
+    for (const mark of window.__pcRevProjected(out, candles, curTf.ms)) {
+      const { i, kind, side } = mark;
+      if (i < firstIdx || i >= candles.length) continue;
+      if (kind === 'exit' || kind === 'stop') exits[i] = mark;
+      if (kind !== 'entry' || sigs[i]) continue;
+      sigs[i] = side;
+      sigReasons[i] = (side === 1 ? spec.buyWord : spec.sellWord) +
+        (causes[i] === 1 ? ' NU' : causes[i] === 2 ? ' GU' : '');
+      if (side === 1) buyCount++; else sellCount++;
+    }
+    return { sigs, sigReasons, exits, buyCount, sellCount, found: buyCount + sellCount, pairLabel: spec.label };
+  }
+
+  function simulatePortfolio(candles, firstIdx, sigs, sigReasons, rbbExits) {
+    const nextOpen = !!rbbExits && sp.execTiming === 'next_open';
     const ic = Math.max(1, Number(sp.capital) || 1000);
     const commRate = Math.max(0, Number(sp.commission) || 0);
     const commType = sp.commissionType || 'percent';
@@ -36671,6 +36792,9 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
         num: trades.length + 1,
         dir: pos.dir,
         status: isOpenEnd ? 'OPEN' : (net >= 0 ? 'WIN' : 'LOSS'),
+        // Capture realized cash before any same-bar reversal opens; open P/L never belongs here.
+        balanceAfterClose: isOpenEnd ? null : equity,
+        ...(rbbExits ? { entrySignal: pos.reason } : {}),
         entryIdx: pos.entryIdx,
         exitIdx: isOpenEnd ? null : exitIdx,
         entryT: pos.entryT,
@@ -36696,11 +36820,10 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
       if (!isOpenEnd) pos = null;
     };
 
-    const openOrAdd = (barIdx, dir, reason) => {
+    const openOrAdd = (execIdx, dir, reason) => {
       if (sp.direction === 'long' && dir < 0) return;
       if (sp.direction === 'short' && dir > 0) return;
-      const execIdx = (sp.execTiming === 'next_open' && barIdx + 1 < candles.length) ? barIdx + 1 : barIdx;
-      const rawPx = sp.execTiming === 'next_open' ? candles[execIdx].o : candles[execIdx].c;
+      const rawPx = nextOpen ? candles[execIdx].o : candles[execIdx].c;
       const slipAdj = slipTicks * tickSize * (dir > 0 ? 1 : -1);
       const fillPx = Math.max(tickSize, rawPx + slipAdj);
       const lev = Math.max(1, Number(dir > 0 ? sp.longLev : sp.shortLev) || 1);
@@ -36733,8 +36856,23 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
       }
     };
 
+    const processSignal = (signalIdx, i, price) => {
+      const sg = sigs[signalIdx] || 0, exit = rbbExits?.[signalIdx];
+      const reversing = pos && sg === -pos.dir;
+      if (pos && exit?.side === pos.dir) {
+        closePos(i, price, exit.kind === 'stop' ? 'RBB Stop' : 'RBB Çıkış');
+      } else if (reversing) {
+        closePos(i, price, sigReasons[signalIdx] || (sg > 0 ? 'AL Kapanışı' : 'SAT Kapanışı'));
+      }
+      if (sg && (!reversing || sp.flipOnOpposite)) {
+        openOrAdd(i, sg, sigReasons[signalIdx] || (sg > 0 ? 'AL' : 'SAT'));
+      }
+    };
+
     for (let i = firstIdx; i < candles.length; i++) {
       const b = candles[i];
+      // Never fill on the signal candle's own open or look past the test range.
+      if (nextOpen && i > firstIdx) processSignal(i - 1, i, b.o);
 
       // Update MFE / MAE & check TP / SL / Trailing Stop on active position
       if (pos) {
@@ -36776,16 +36914,7 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
         }
       }
 
-      // Process bar signal
-      const sg = sigs[i] || 0;
-      if (sg !== 0) {
-        if (pos && pos.dir !== sg) {
-          closePos(i, b.c, sigReasons[i] || (sg > 0 ? 'AL Kapanışı' : 'SAT Kapanışı'));
-          if (sp.flipOnOpposite) openOrAdd(i, sg, sigReasons[i] || (sg > 0 ? 'AL' : 'SAT'));
-        } else {
-          openOrAdd(i, sg, sigReasons[i] || (sg > 0 ? 'AL' : 'SAT'));
-        }
-      }
+      if (!nextOpen) processSignal(i, i, b.c);
 
       // Mark-to-market equity & drawdown
       const openPnl = pos ? ((b.c - pos.avgPrice) * pos.qty * pos.dir - pos.entryFee) : 0;
@@ -37079,7 +37208,8 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
         <th>Lehte hareket</th>
         <th>Aleyhte hareket</th>
         <th>Kümülatif K/Z</th>
-        <th>Total PnL</th>
+        <th title="Kapanış sonrası kasa bakiyesi: ücretler ve fonlama dahil, açık K/Z hariç.">Kasa Bakiyesi</th>
+        <th>Net K/Z</th>
       </tr></thead>
       <tbody>${rows.map(t => {
         const dirIcon = t.dir > 0 ? '<span style="color:var(--up)">↗</span>' : '<span style="color:var(--down)">↘</span>';
@@ -37087,7 +37217,7 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
         const pnlCls = t.net > 0 ? 'bt-up' : (t.net < 0 ? 'bt-dn' : '');
         const cumCls = t.cumPnl > 0 ? 'bt-up' : (t.cumPnl < 0 ? 'bt-dn' : '');
         return `<tr title="${esc(t.reason)} · Giriş: ${fmtPlain(t.entryPrice, curSym?.d ?? 2)} → Çıkış: ${fmtPlain(t.exitPrice, curSym?.d ?? 2)}">
-          <td><b>#${t.num}</b> ${dirIcon}</td>
+          <td><b>#${t.num}</b> ${dirIcon}${t.entrySignal ? ' ' + esc(t.entrySignal) : ''}</td>
           <td><span class="bt-badge ${stCls}">${t.status}</span></td>
           <td>${fmtDateShort(t.entryT)}<span class="bt-sub">${fmtPlain(t.entryPrice, curSym?.d ?? 2)}</span></td>
           <td>${t.exitT ? fmtDateShort(t.exitT) : '—'}<span class="bt-sub">${fmtPlain(t.exitPrice, curSym?.d ?? 2)}</span></td>
@@ -37097,6 +37227,7 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
           <td>${fmtPlain(t.mfe, 2)} ${cur}<span class="bt-sub">+${fmtPlain(t.mfePct, 2)}%</span></td>
           <td>${fmtPlain(t.mae, 2)} ${cur}<span class="bt-sub">${fmtPlain(t.maePct, 2)}%</span></td>
           <td class="${cumCls}">${fmtCur(t.cumPnl, 2)} ${cur}<span class="bt-sub">${fmtCur(t.cumPct, 2)}%</span></td>
+          <td>${Number.isFinite(t.balanceAfterClose) ? fmtPlain(t.balanceAfterClose, 2) + ' ' + esc(cur) : '—'}</td>
           <td class="${pnlCls}">${fmtCur(t.net, 2)} ${cur}<span class="bt-sub">${fmtCur(t.netPct, 2)}%</span></td>
         </tr>`;
       }).join('')}</tbody>
@@ -37137,9 +37268,15 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
       ['Test / Hazırlık Mumları', `${res.barsTested} / ${res.prepBars}`, '—', '—']
     ];
     el.innerHTML = `<table class="bt-stats-table">
-      <thead><tr><th>Performans Metriği</th><th>Tümü</th><th>Long (AL)</th><th>Short (SAT)</th></tr></thead>
+      <thead><tr><th>Performans Metriği</th><th>Tümü</th><th>${res.meta?.rbb ? 'AL' : 'Long (AL)'}</th><th>${res.meta?.rbb ? 'SAT' : 'Short (SAT)'}</th></tr></thead>
       <tbody>${rows.map(([m, a, l, s]) => `<tr><td>${m}</td><td>${a}</td><td>${l}</td><td>${s}</td></tr>`).join('')}</tbody>
     </table>`;
+  }
+
+  function clearRbbReport() {
+    proResult = null;
+    $('#bt-result').hidden = true;
+    $('#bt-export-csv').disabled = $('#bt-save-report').disabled = $('#bt-save-journal').disabled = true;
   }
 
   async function runProBacktest() {
@@ -37185,12 +37322,19 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
     const fromMs = fromStr ? Date.parse(fromStr + 'T00:00:00Z') : bars[0].t;
     const untilMs = untilStr ? (Date.parse(untilStr + 'T00:00:00Z') + 86400000) : (bars.at(-1).t + 1);
 
+    const rbb = isOriginalRevBotStudy(selected.item);
     let firstIdx = bars.findIndex(b => b.t >= fromMs);
-    if (firstIdx < 0) firstIdx = 0;
+    if (firstIdx < 0) firstIdx = rbb ? bars.length : 0;
     let lastIdx = bars.length - 1;
-    while (lastIdx > firstIdx && bars[lastIdx].t > untilMs) lastIdx--;
+    if (rbb) {
+      clearRbbReport();
+      // Earlier bars warm up RBB; the following UTC midnight and live bar are not in this test.
+      while (lastIdx >= firstIdx && (bars[lastIdx].t >= untilMs || !pineBarConfirmed(bars[lastIdx], curTf))) lastIdx--;
+    } else {
+      while (lastIdx > firstIdx && bars[lastIdx].t > untilMs) lastIdx--;
+    }
     const sliceBars = bars.slice(0, lastIdx + 1);
-    if (sliceBars.length - firstIdx < 2) {
+    if (sliceBars.length - firstIdx < (rbb ? 1 : 2)) {
       window.__pcProResultActive = false;
       $('#bt-result').hidden = true;
       $('#bt-status').textContent = 'Seçili tarih aralığında yeterli mum verisi bulunamadı.';
@@ -37206,7 +37350,8 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
 
       if (!liveOut) throw new Error('Seçilen göstergenin canlı verisi okunamadı.');
 
-      const ex = extractSignalsFromPineOut(liveOut, sliceBars, activeSpec);
+      const ex = rbb ? rbbBacktestSignals(liveOut, sliceBars, firstIdx, activeSpec)
+        : extractSignalsFromPineOut(liveOut, sliceBars, activeSpec);
       if (ex.found === 0) {
         window.__pcProResultActive = true;
         $('#bt-result').hidden = true;
@@ -37217,13 +37362,10 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
         return;
       }
 
-      // Strictly compute on candle close prices for the selected indicator's AL/SAT labels
-      const prevTiming = sp.execTiming;
-      sp.execTiming = 'close';
-      proResult = simulatePortfolio(sliceBars, firstIdx, ex.sigs, ex.sigReasons);
-      sp.execTiming = prevTiming;
+      proResult = simulatePortfolio(sliceBars, firstIdx, ex.sigs, ex.sigReasons, ex.exits);
 
       proResult.meta = {
+        ...(rbb ? { rbb: true } : {}),
         name: selected.item.name,
         symbol: curSym.s,
         tf: (typeof tfObj === 'function' && tfObj() ? tfObj().lbl : (state.tfKey || '1h')),
@@ -37236,11 +37378,15 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
       proHover = -1;
 
       window.__pcProResultActive = true;
-      $('#bt-status').textContent = '';
+      $('#bt-status').textContent = rbb
+        ? 'RBB · ' + ex.buyCount + ' AL · ' + ex.sellCount + ' SAT · ' + proResult.trades.length + ' işlem' +
+          (sp.executionModel === 'intrabar' ? ' · Grafik mumları kullanıldı.' : '')
+        : '';
       $('#bt-result').hidden = false;
       $('#bt-export-csv').disabled = false;
       $('#bt-save-report').disabled = false;
-      $('#bt-save-journal').disabled = false;
+      // Only the native strategy() report, never a previous run, can be archived.
+      $('#bt-save-journal').disabled = rbb;
       $('#bt-curve-start').textContent = fmtDateShort(sliceBars[firstIdx].t);
       $('#bt-curve-end').textContent = fmtDateShort(sliceBars.at(-1).t);
 
@@ -37263,7 +37409,7 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
     const escCsv = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
     const A = proResult.statsAll, m = proResult.meta;
     const lines = [
-      ['PusulaChart Strateji Backtest Raporu', m.name, m.symbol, m.tf, `${m.from} - ${m.until}`],
+      ['PusulaChart STRATEJİ TESTET Raporu', m.name, m.symbol, m.tf, `${m.from} - ${m.until}`],
       [],
       ['ÖZET İSTATİSTİKLER', 'DEĞER'],
       ['Başlangıç Sermayesi', `${proResult.ic} ${proResult.currency}`],
@@ -37276,17 +37422,17 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
       ['Sharpe Oranı', A.sharpe.toFixed(2)],
       ['Toplam Ücretler', A.fees.toFixed(2)],
       [],
-      ['İşlem No', 'Yön', 'Durum', 'Giriş Tarihi', 'Giriş Fiyatı', 'Çıkış Tarihi', 'Çıkış Fiyatı', 'Boyut', 'Hacim', 'Ücretler', 'Lehte Hareket', 'Lehte %', 'Aleyhte Hareket', 'Aleyhte %', 'Kümülatif K/Z', 'Kümülatif %', 'Net K/Z', 'Net %', 'Açıklama'],
+      ['İşlem No', 'Yön', 'Durum', 'Giriş Tarihi', 'Giriş Fiyatı', 'Çıkış Tarihi', 'Çıkış Fiyatı', 'Boyut', 'Hacim', 'Ücretler', 'Lehte Hareket', 'Lehte %', 'Aleyhte Hareket', 'Aleyhte %', 'Kümülatif K/Z', 'Kümülatif %', 'Kapanış Sonrası Bakiye', 'Net K/Z', 'Net %', 'Açıklama'],
       ...proResult.trades.map(t => [
-        t.num, t.dir > 0 ? 'LONG' : 'SHORT', t.status,
+        t.num, m.rbb ? (t.dir > 0 ? 'AL' : 'SAT') : (t.dir > 0 ? 'LONG' : 'SHORT'), t.status,
         fmtDateShort(t.entryT), t.entryPrice.toFixed(4),
         t.exitT ? fmtDateShort(t.exitT) : 'AÇIK', t.exitPrice.toFixed(4),
         t.qty.toFixed(6), t.volume.toFixed(2), (-t.fees).toFixed(2),
         t.mfe.toFixed(2), t.mfePct.toFixed(2), t.mae.toFixed(2), t.maePct.toFixed(2),
-        t.cumPnl.toFixed(2), t.cumPct.toFixed(2), t.net.toFixed(2), t.netPct.toFixed(2), t.reason
+        t.cumPnl.toFixed(2), t.cumPct.toFixed(2), t.balanceAfterClose, t.net.toFixed(2), t.netPct.toFixed(2), t.reason
       ])
     ];
-    const csv = '\uFEFF' + lines.map(r => r.map(escCsv).join(';')).join('\r\n');
+    const csv = '\uFEFF' + lines.map(r => r.map(v => v == null || typeof v === 'number' ? csvCell(v) : escCsv(v)).join(';')).join('\r\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -37315,13 +37461,14 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
     }
     const body = $('#spModalBody');
     if (!body) return;
+    const rbb = isOriginalRevBotStudy(sel?.item);
     if (spActiveModalTab === 'props') {
       body.innerHTML = `
         <div class="sp-sec">Genel</div>
         <div class="sp-row"><label>Başlangıç sermayesi</label><div class="sp-pair"><input id="spCap" class="inp" type="number" min="1" step="100" value="${sp.capital}"><select id="spCur" class="sel">${['USD','USDT','TRY','EUR'].map(c=>`<option value="${c}" ${sp.currency===c?'selected':''}>${c}</option>`).join('')}</select></div></div>
         <div class="sp-row"><label>Varsayılan emir büyüklüğü</label><div class="sp-pair"><input id="spOrd" class="inp" type="number" min="0.01" step="1" value="${sp.orderSize}"><select id="spOrdType" class="sel"><option value="pct" ${sp.orderSizeType==='pct'?'selected':''}>Özkaynağın %</option><option value="cash" ${sp.orderSizeType==='cash'?'selected':''}>Sabit Tutar</option><option value="qty" ${sp.orderSizeType==='qty'?'selected':''}>Kontrat / Adet</option></select></div></div>
         <div class="sp-row"><label>Piramitleme</label><input id="spPyr" class="inp" type="number" min="1" max="20" step="1" value="${sp.pyramiding}"></div>
-        <div class="sp-row"><label>İşlem yönü</label><select id="spDir" class="sel"><option value="both" ${sp.direction==='both'?'selected':''}>Her İkisi (Long &amp; Short)</option><option value="long" ${sp.direction==='long'?'selected':''}>Sadece Long (AL)</option><option value="short" ${sp.direction==='short'?'selected':''}>Sadece Short (SAT)</option></select></div>
+        <div class="sp-row"><label>İşlem yönü</label><select id="spDir" class="sel"><option value="both" ${sp.direction==='both'?'selected':''}>Her İkisi (${rbb ? 'AL ve SAT' : 'Long &amp; Short'})</option><option value="long" ${sp.direction==='long'?'selected':''}>Sadece ${rbb ? 'AL' : 'Long (AL)'}</option><option value="short" ${sp.direction==='short'?'selected':''}>Sadece ${rbb ? 'SAT' : 'Short (SAT)'}</option></select></div>
 
         <div class="sp-sec">Risk Yönetimi (Opsiyonel)</div>
         <div class="sp-row"><label>Kâr Al (TP %)</label><input id="spTp" class="inp" type="number" min="0" max="1000" step="0.1" value="${sp.tpPct}" placeholder="0 = Kapalı"></div>
@@ -37334,14 +37481,25 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
 
         <div class="sp-sec">Aracı Kurum Emülatörü</div>
         <div class="sp-row"><label>Komisyon</label><div class="sp-pair"><input id="spComm" class="inp" type="number" min="0" max="10" step="0.01" value="${sp.commission}"><select id="spCommType" class="sel"><option value="percent" ${sp.commissionType==='percent'?'selected':''}>Yüzde (%)</option><option value="fixed" ${sp.commissionType==='fixed'?'selected':''}>Emir başına sabit</option></select></div></div>
-        <div class="sp-row"><label>Uzun pozisyon kaldıracı (x)</label><input id="spLongLev" class="inp" type="number" min="1" max="125" step="1" value="${sp.longLev}"></div>
-        <div class="sp-row"><label>Kısa pozisyon kaldıracı (x)</label><input id="spShortLev" class="inp" type="number" min="1" max="125" step="1" value="${sp.shortLev}"></div>
+        <div class="sp-row"><label>${rbb ? 'AL' : 'Uzun pozisyon'} kaldıracı (x)</label><input id="spLongLev" class="inp" type="number" min="1" max="125" step="1" value="${sp.longLev}"></div>
+        <div class="sp-row"><label>${rbb ? 'SAT' : 'Kısa pozisyon'} kaldıracı (x)</label><input id="spShortLev" class="inp" type="number" min="1" max="125" step="1" value="${sp.shortLev}"></div>
         <div class="sp-row"><label>Kayma (tick)</label><input id="spSlip" class="inp" type="number" min="0" max="1000" step="1" value="${sp.slippage}"></div>
         <div class="sp-row"><label>Fonlama maliyeti / işlem (%)</label><input id="spFund" class="inp" type="number" min="0" max="5" step="0.01" value="${sp.funding}"></div>
       `;
     } else if (spActiveModalTab === 'inputs') {
       if (!sel) {
         body.innerHTML = '<div style="color:var(--muted);font-size:12px">Önce grafikte aktif bir gösterge veya strateji seçin.</div>';
+        return;
+      }
+      if (rbb) {
+        // The RBB study follows locked bot inputs; don't create or reset saved chart inputs here.
+        const fields = pineRunInst(sel.inst)?.inputs || [];
+        const values = revBotChartInputs(sel.item, sel.inst.inputs);
+        body.innerHTML = '<div class="sp-sec">RBB · Grafik ayarları</div>' + fields.map(f => {
+          const value = values[f.key] ?? f.def ?? f.defval;
+          return '<div class="sp-row"><label>' + esc(PusulaBotJournalDisplay.rbbText(f.title || f.key)) +
+            '</label><span>' + esc(typeof value === 'boolean' ? (value ? 'Açık' : 'Kapalı') : String(value ?? '—')) + '</span></div>';
+        }).join('');
         return;
       }
       let fields = [];
@@ -37365,11 +37523,13 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
         return `<div class="sp-row"><label>${esc(f.title || f.key)}</label><input class="inp" type="${isNum ? 'number' : 'text'}" step="${f.type === 'int' ? '1' : 'any'}" data-sp-inp="${esc(f.key)}" data-sp-type="${f.type || 'str'}" value="${esc(curVal ?? '')}"></div>`;
       }).join('');
     } else {
-      body.innerHTML = `
+      body.innerHTML = (rbb ? `
+        <div class="sp-sec">RBB · AL / SAT</div>
+        <p>Yalnız kapanmış mumların giriş, çıkış ve stop sinyalleri kullanılır. Botun kısmi kâr alımı ve eklemeleri bu teste dahil değildir.</p>` : `
         <div class="sp-sec">Otomatik AL / SAT Sinyal Algılama</div>
         <p style="margin:0;font-size:11.5px;color:var(--muted);line-height:1.45">Grafikte açık olan göstergelerin etiket (label), şekil (plotshape) veya kesişim sinyalleri aşağıdaki anahtar kelimelerle otomatik olarak Long (AL) ve Short (SAT) emirlerine dönüştürülür.</p>
         <div class="sp-row"><label>AL / Long anahtar kelimeleri</label><input id="spBuyKw" class="inp" type="text" value="${esc(sp.buyKeywords)}"></div>
-        <div class="sp-row"><label>SAT / Short anahtar kelimeleri</label><input id="spSellKw" class="inp" type="text" value="${esc(sp.sellKeywords)}"></div>
+        <div class="sp-row"><label>SAT / Short anahtar kelimeleri</label><input id="spSellKw" class="inp" type="text" value="${esc(sp.sellKeywords)}"></div>`) + `
         <div class="sp-row"><label>Ters sinyalde pozisyon çevir (Flip)</label><input id="spFlip" type="checkbox" ${sp.flipOnOpposite ? 'checked' : ''} style="width:16px;height:16px"></div>
       `;
     }
@@ -37396,7 +37556,7 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
       sp.shortLev = Math.max(1, Math.min(125, Number($('#spShortLev')?.value) || 1));
       sp.slippage = Math.max(0, Number($('#spSlip')?.value) || 0);
       sp.funding = Math.max(0, Number($('#spFund')?.value) || 0);
-    } else if (spActiveModalTab === 'inputs' && sel) {
+    } else if (spActiveModalTab === 'inputs' && sel && !isOriginalRevBotStudy(sel.item)) {
       sel.inst.inputs = sel.inst.inputs || {};
       for (const el of $$('#spModalBody [data-sp-inp]')) {
         const k = el.dataset.spInp, t = el.dataset.spType;
@@ -37408,8 +37568,8 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
       if (typeof saveState === 'function') saveState();
       if (typeof sched === 'function') sched();
     } else if (spActiveModalTab === 'signals') {
-      sp.buyKeywords = ($('#spBuyKw')?.value || DEF_PREFS.buyKeywords).trim();
-      sp.sellKeywords = ($('#spSellKw')?.value || DEF_PREFS.sellKeywords).trim();
+      if ($('#spBuyKw')) sp.buyKeywords = ($('#spBuyKw').value || DEF_PREFS.buyKeywords).trim();
+      if ($('#spSellKw')) sp.sellKeywords = ($('#spSellKw').value || DEF_PREFS.sellKeywords).trim();
       sp.flipOnOpposite = Boolean($('#spFlip')?.checked);
     }
     saveSp();
@@ -37468,10 +37628,14 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
     const elig = btStrategies();
     const selInd = elig.find(({ inst }) => inst.uid === sp.lastUid) || elig[0];
     const sync = syncSignalPairSelect(selInd, { resetToPrompt: true });
+    if (isOriginalRevBotStudy(selInd?.item) || proResult?.meta?.rbb) clearRbbReport();
     saveSp();
     window.__pcProResultActive = false;
     $('#bt-result').hidden = true;
-    if (!sync.pairs.length) {
+    if (sync.spec) {
+      $('#bt-status').textContent = 'RBB · AL / SAT seçildi. Test Et düğmesine basın.';
+      triggerBlink2($('#bt-run'));
+    } else if (!sync.pairs.length) {
       $('#bt-status').textContent = selInd
         ? `"${selInd.item.name}" kodunda AL/SAT, LONG/SHORT veya BUY/SELL sinyal koşulu bulunamadı.`
         : 'Grafikte aktif gösterge yok.';
@@ -37551,7 +37715,8 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
   $('#bt-save-report')?.addEventListener('click', (e) => {
     if (!proResult) return;
     e.stopImmediatePropagation();
-    const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), prefs: sp, result: proResult }, null, 2)], { type: 'application/json' });
+    const prefs = proResult.meta?.rbb ? { ...sp, buyKeywords: 'AL', sellKeywords: 'SAT', signalPair: 'al_sat' } : sp;
+    const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), prefs, result: proResult }, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = `PusulaChart_Rapor_${proResult.meta?.symbol || 'chart'}.json`;
@@ -37626,7 +37791,7 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
     syncDateBtnTitles();
     if (opts.autoRun && !proResult && _sync.spec && _elig.length && bars.length) {
       runProBacktest();
-    } else if (!proResult && _sel && !window.__pcProResultActive) {
+    } else if (!proResult && _sel && !window.__pcProResultActive && !isOriginalRevBotStudy(_sel.item)) {
       $('#bt-status').textContent = _sync.pairs.length
         ? `"${_sel.item.name}" için sinyal koşulunu seçin.`
         : `"${_sel.item.name}" kodunda AL/SAT, LONG/SHORT veya BUY/SELL sinyal koşulu bulunamadı.`;
@@ -45754,7 +45919,7 @@ export default {
         return;
       }
       const row=kind==='avwap'?document.querySelector('[data-radar-bot="AVWAP-3X"]'):$('#czfMtfRadarRow');row?.querySelector('.radar-bot-notify')?.click();},
-    history(kind){const legacy=(window.__pcRadarSummaryRows?.()||[]).filter(r=>isBotTestRow(r)&&botJournalTag(r)===(kind==='avwap'?'AVWAP-3X':'CZF MTF'));if(kind!=='avwap'||!avwapCloudMode())return legacy;const x=accountWorkspace.avwapCloudRead(),cloud=[...(x?.session?.history||[]),...(x?.archives||[]).flatMap(a=>a.history||[])];return [...cloud.map(r=>({...r,source:'ai_sim',botTag:'AVWAP-3XG',reason:'Kraken Spot Bulut · '+(r.reason||'')})),...legacy.map(r=>({...r,reason:'Eski Binance · '+(r.reason||'')}))];}};
+    history(kind){const legacy=(window.__pcRadarSummaryRows?.()||[]).filter(r=>isBotTestRow(r)&&botJournalTag(r)===(kind==='avwap'?'AVWAP-3X':'CZF MTF'));if(kind!=='avwap'||!avwapCloudMode())return legacy;const x=accountWorkspace.avwapCloudRead(),cloud=PusulaBotJournalDisplay.cloudHistory(x);return [...cloud.map(r=>({...r,source:'ai_sim',botTag:'AVWAP-3XG',reason:'Kraken Spot Bulut · '+(r.reason||'')})),...legacy.map(r=>({...r,reason:'Eski Binance · '+(r.reason||'')}))];}};
 
   window.pcRenderBotRows=rows=>{
     finishDrainingBots();
@@ -46394,7 +46559,10 @@ function paperOpenPnl(trade,mark) {
 
 // Independent ICT host: public USD-M only; never substitute spot or private account data.
 window.__pcRelayResearchBotEvent=(x,prefs)=>{
-  const message=window.PusulaBotEventText?.format(x);const title=message?.title??(x.bot+' · '+(x.kind==='entry'?'İşlem Açıldı':x.kind==='tp'?x.detail:'İşlem Kapandı')),body=message?.body??(x.sym+' '+(x.side===1?'LONG':'SHORT')+' · '+x.tf+' · '+fmt(x.price,8)+' · '+x.detail+' (Sanal)');
+  const message=window.PusulaBotEventText?.format(x),api=window.PusulaBotJournalDisplay;
+  const show=api?.isRbb(x.bot)?api.rbbText:text=>text;
+  const title=message?.title??show(x.bot+' · '+(x.kind==='entry'?'İşlem Açıldı':x.kind==='tp'?x.detail:'İşlem Kapandı'));
+  const body=message?.body??show(x.sym+' '+(x.side===1?'LONG':'SHORT')+' · '+x.tf+' · '+fmt(x.price,8)+' · '+x.detail+' (Sanal)');
   const notification=prefs.notification!==false;
   const notify={sound:prefs.sound!==false,pop:notification,desktop:notification,routes:notification?['phone','desktop']:[]};
   if(!notification&&!notify.sound)return;
@@ -46565,6 +46733,7 @@ window.__pcAlfaHost = () => ({
           pnl: pnlVal,
           realizedPartialPnl: Number((p.tp1Pnl || 0).toFixed(2)),
           ...(!v2 ? {...(p.paperSessionStart&&p.paperRunOwner?{paperSessionStart:p.paperSessionStart,paperRunOwner:p.paperRunOwner}:{}),remainingQty:Number.isFinite(p.remQty)?p.remQty:p.qty,paperRealized:p.realizedPnl,paperFeePct:cfgRef?.commissionPct,paperTp1Pct:cfgRef?.tp1CloseRatio,paperMoveBE:cfgRef?.moveToBeOnTp1} : {}),
+          ...(v2&&isClosed&&Number.isFinite(p.cashAfter)?{cashAfter:p.cashAfter}:{}),
           ...(v2 ? {engineVersion:'ALFA_PA2',signalAt:p.signalTs,fees:p.fees,funding:p.funding,slippage:p.slippage,realizedFills:p.fills,entryQuote:p.fills?.[0],exitQuote:isClosed?p.fills?.at(-1):null} : {}),
           qty: p.qty || 0,
           value: Number(((p.entry || 0) * (p.qty || 0)).toFixed(2)),
@@ -47058,7 +47227,7 @@ function calculateJournalSignals(source, allowPartial=false) {
     ? curSym.s+' · '+curTf.lbl+' · Mum kapanışında hesaplandı'
     : result?.feedStatus || 'Yüklü mumlarda seçili kaynaktan AL/SAT sinyali bulunamadı.';
   if (waiting) note+=' · Bazı veriler hazırlanıyor. Güncellemek için tekrar Hesapla’ya basın.';
-  const rows=journalSignalTrades(bars,curTf,signals,{sym:curSym.s,tf:curTf.k,quote:journalQuote(curSym),title:source.name,source:'indicator'},
+  const rows=journalSignalTrades(bars,curTf,signals,{sym:curSym.s,tf:curTf.k,quote:journalQuote(curSym),title:source.name,source:'indicator',indicatorId:source.inst?.id},
     state.journalSize,bars.at(-1)?.c);
   return {rows,note};
 }
@@ -47272,6 +47441,11 @@ const journalBotTag=value=>{
   const tag=String(value || 'ARSI').trim();
   return /^avwap[ -]+3xg?$/i.test(tag)?'AVWAP-3XG':PusulaBotJournalDisplay.isRbb(tag)?'RBB':tag;
 };
+function rbbJournalTrade(trade){
+  return isBotTestRow(trade)?PusulaBotJournalDisplay.isRbb(trade.botTag??trade.bot):
+    trade.source==='indicator'&&trade.indicatorId==='p_czf_liq_next';
+}
+const journalSideLabel=trade=>rbbJournalTrade(trade)?PusulaBotJournalDisplay.rbbSide(trade.side):trade.side;
 // The chart is a projection only. Always read the current account's ledger,
 // never start/resume a bot or copy its cloud positions into the device journal.
 const alfaChart=window.PusulaAlfaPaperChart;
@@ -47367,6 +47541,7 @@ function renderJournalRows(trades, filterOpts=null) {
     return (b.t ?? b.entryAt ?? b.submittedAt ?? 0)-(a.t ?? a.entryAt ?? a.submittedAt ?? 0);
   });
   const hasPaper=trades.some(trade=>trade.source==='paper');
+  const testCash=journalView==='backtest',display=PusulaBotJournalDisplay;
   const hasAiSim=journalView==='backtest' || trades.some(isBotTestRow);
   const hasDeletable=trades.some(trade=>Number.isInteger(trade._jIdx));
   let seenOpen=false, markedClosedSep=false;
@@ -47381,7 +47556,8 @@ function renderJournalRows(trades, filterOpts=null) {
     const pnl=trade.researchPaper||trade.cloudPaper ? trade.pnl : trade.status==='closed' ? trade.pnl : trade.status==='open' ? (isAiSim ? ((trade.realizedPartialPnl || 0) + dirDiff * (trade.qty || ((trade.value || 100) / (trade.entry || 1)))) : paper ? paperOpenPnl(trade,mark) : journalPnl(trade,mark)) : null;
     const scanShort=isAiSim ? journalBotTag(trade.botTag??trade.bot) : paper ? (paperTypeNames[trade.kind] || 'Deneme') : trade.source==='indicator' ? PusulaBotJournalDisplay.rbbLabel(trade.title || 'Göst').slice(0,10) : trade.source==='projection' ? 'L/S' : 'Elle';
     const status=journalStatusLabel(trade);
-    const statusTip=PusulaBotJournalDisplay.rbbLabel(trade.reasonDetail || (trade.reason && !journalLabels[trade.reason] ? trade.reason : status));
+    const show=rbbJournalTrade(trade)?PusulaBotJournalDisplay.rbbText:PusulaBotJournalDisplay.rbbLabel;
+    const statusTip=show(trade.reasonDetail || (trade.reason && !journalLabels[trade.reason] ? trade.reason : status));
     const note=PusulaBotJournalDisplay.rbbNote(trade.note);
     const unit=esc(trade.quote);
     const qtyTxt=Number.isFinite(trade.qty) ? fmt(trade.qty, trade.qty >= 1 ? 2 : 6) : '—';
@@ -47399,7 +47575,7 @@ function renderJournalRows(trades, filterOpts=null) {
     return `<tr${rowCls}><td><span class="sc-badge ${isAiSim?'ai-al':'neu'}" title="İşlemi açan bot / tarama">${esc(scanShort)}${isAiSim && (trade.cloudPaper||journalBotTag(trade.botTag??trade.bot)==='AVWAP-3XG') ? ' · '+esc(botTestDeviceName(trade)) : ''}</span></td>
       <td><button type="button" class="j-sym-link" data-jsym="${esc(trade.sym)}" data-jtf="${esc(trade.tf || '')}"${alfaChart.forward(trade)?' data-alfa-row="'+rowIndex+'"':''} title="Üstteki grafikte aç">${esc(trade.sym)}</button>${buyTag}${tp1Tag}</td>
       <td>${tfCellHtml}</td>
-      <td class="${trade.side==='LONG'?'up':'down'}">${esc(trade.side)}</td>
+      <td class="${trade.side==='LONG'?'up':'down'}">${esc(journalSideLabel(trade))}</td>
       <td title="${esc(statusTip)}">${esc(status)}</td>
       <td class="j-amount ${pnl==null?'':pnl>=0?'up':'down'}">${journalMoney(pnl,unit,true)}${pnlPctTxt}</td>
       ${hasAiSim?`<td class="j-live-price ${pnl==null?'':pnl>=0?'up':'down'}">${price(liveDispPrice,trade.sym)}</td>`:''}
@@ -47417,19 +47593,22 @@ function renderJournalRows(trades, filterOpts=null) {
       <td class="j-amount">${journalMoney(trade.account,unit)}</td>
       <td class="j-amount">${journalPercent(trade.accountRisk)}</td>
       ${(journalView==='all' || journalView==='backtest')?'<td>'+(note?`<span class="journal-note-small" title="${esc(note)}">${esc(note)}</span>`:'—')+'</td>':''}
-      ${hasDeletable?'<td>'+(Number.isInteger(trade._jIdx)?`<button type="button" class="j-del-btn" data-jdel="${trade._jIdx}" title="İşlemi listeden sil" aria-label="İşlemi listeden sil"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg></button>`:'')+'</td>':''}</tr>`;
+      ${hasDeletable?'<td>'+(Number.isInteger(trade._jIdx)?`<button type="button" class="j-del-btn" data-jdel="${trade._jIdx}" title="İşlemi listeden sil" aria-label="İşlemi listeden sil"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg></button>`:'')+'</td>':''}
+      ${testCash?`<td class="j-amount j-close-cash" title="${esc(display.closeCashTitle(trade))}">${esc(display.closeCashText(trade))}</td>`:''}</tr>`;
   });
   const buildFilterTh=(key,label,vals)=>{
+    // Keep raw option values so a direction filter survives changing bots.
+    const display=key==='side'&&filterOpts.rbb?PusulaBotJournalDisplay.rbbSide:v=>v;
     const cur=journalTestFilters[key] || '';
-    const opts=['<option value="">'+esc(label)+'</option>',...vals.map(v=>`<option value="${esc(v)}"${v===cur?' selected':''}>${esc(v)}</option>`)].join('');
-    return `<select class="j-th-flt${cur?' active':''}" data-jflt="${key}" aria-label="${esc(label)} filtresi" title="${esc(label)} filtresi${cur?' (Aktif: '+esc(cur)+')':''}">${opts}</select>`;
+    const opts=['<option value="">'+esc(label)+'</option>',...vals.map(v=>`<option value="${esc(v)}"${v===cur?' selected':''}>${esc(display(v))}</option>`)].join('');
+    return `<select class="j-th-flt${cur?' active':''}" data-jflt="${key}" aria-label="${esc(label)} filtresi" title="${esc(label)} filtresi${cur?' (Aktif: '+esc(display(cur))+')':''}">${opts}</select>`;
   };
   const h1=filterOpts ? buildFilterTh('scan','Tarama',filterOpts.scans) : 'Tarama';
   const h2=filterOpts ? buildFilterTh('sym','Parite',filterOpts.syms) : 'Parite';
   const h3=filterOpts ? buildFilterTh('side','Yön',filterOpts.sides) : 'Yön';
   const h4=filterOpts ? buildFilterTh('status','Durum',filterOpts.statuses) : 'Durum';
   return journalTable([h1,h2,'Zaman (TF)',h3,h4,'K/Z',...(hasAiSim?['Anlık Fiyat']:[]),'Giriş Fiyat','Giriş Tarihi','Stop','Hedef','Çıkış','Çıkış Tarihi',
-    ...(hasPaper?['Komisyon']:[]),'Büyüklük','Miktar','İşlem Riski','Risk %','Bakiye','Bakiye Riski',...((journalView==='all' || journalView==='backtest')?['Not']:[]),...(hasDeletable?['Sil']:[])],rows,Boolean(filterOpts && filterOpts.keepHeader));
+    ...(hasPaper?['Komisyon']:[]),'Büyüklük','Miktar','İşlem Riski','Risk %','Bakiye','Bakiye Riski',...((journalView==='all' || journalView==='backtest')?['Not']:[]),...(hasDeletable?['Sil']:[]),...(testCash?[`<span title="${esc(display.closeCashTip)}">Kasa Bakiyesi</span>`]:[])],rows,Boolean(filterOpts && filterOpts.keepHeader));
 }
 const journalBacktestReport={catalog:null,id:'',record:null,pending:false,read:null,error:'',actionStatus:'',cloudOffline:false};
 
@@ -47488,7 +47667,7 @@ function renderJournalBacktests() {
   if (archive.cloudOffline) message+=' Bulut arşivi şu an yüklenemiyor.';
   if ($('#j-archive-status').textContent!==message) $('#j-archive-status').textContent=message;
   $('#j-bt-import-local').hidden=!accountWorkspace.archive?.ready();
-  writeJournalHtml(record?'<div class="bt-trade-log">'+backtestTradeTable(record.trades)+'</div>':'');
+  writeJournalHtml(record?'<div class="bt-trade-log">'+backtestTradeTable(record.trades,record.package.settings?.config?.capital)+'</div>':'');
 }
 $('#j-bt-run').onchange=()=>{
   Object.assign(journalBacktestReport,{id:$('#j-bt-run').value,error:'',actionStatus:''});
@@ -47565,7 +47744,7 @@ window.addEventListener('pusula-cloud-test-journal',()=>{
 });
 function cloudJournalRows(deviceRows){
   const clouds=[accountWorkspace.alfaCloudRead?.(),accountWorkspace.avwapCloudRead?.()].filter(x=>x?.loaded);
-  const rows=clouds.flatMap(cloud=>[...(cloud.session?.history||[]),...(cloud.archives||[]).flatMap(a=>a.history||[])]);
+  const rows=clouds.flatMap(PusulaBotJournalDisplay.cloudHistory);
   rows.push(...PusulaBotJournalDisplay.rbbSpotRows(accountWorkspace.readSpotState?.()));
   const identity=r=>journalBotTag(r.botTag??r.bot)+':'+r.id;
   const live=new Map();
@@ -47724,7 +47903,8 @@ function renderJournal({paperRefresh=false}={}) {
         ? 'Filtrelenen tüm işlemlerin toplamı (filtre temizlenince aylık moda döner)'
         : `${curMonthLabel} Aylık Sayaç (Yeni ay başladığında otomatik sıfırlanır)`;
     }
-    const filterOpts={ scans: allScans, syms: allSyms, sides: allSides, statuses: allStatuses, keepHeader: aiRows.length > 0 || allScans.length > 0 };
+    const rbb=journalTestFilters.scan?journalTestFilters.scan==='RBB':filteredRows.some(rbbJournalTrade);
+    const filterOpts={ rbb, scans: allScans, syms: allSyms, sides: allSides, statuses: allStatuses, keepHeader: aiRows.length > 0 || allScans.length > 0 };
     journalDisplayedTestRows=filteredRows;
     journalClearScope={rows:filteredRows.filter(r=>!r.cloudPaper),shared:false,label:'Test Et · Ekrandaki yerel filtre'};
     writeJournalHtml(renderJournalRows(filteredRows,filterOpts));
@@ -47979,7 +48159,7 @@ function exportJournalExcel() {
     if (!rec?.trades?.length) { toast('İndirilecek backtest işlemi bulunamadı.'); return; }
     const headers=['#','Yön','Giriş Tarihi','Giriş Fiyatı','Çıkış Tarihi','Çıkış Fiyatı','Sebep','Kâr / Zarar','Getiri (%)'];
     const rows=rec.trades.map((tr,idx)=>[
-      idx+1, tr.side||'', ts(tr.entryTime??tr.inT), num(tr.entry??tr.inP), ts(tr.exitTime??tr.outT), num(tr.exit??tr.outP),
+      idx+1, (rec.package?.study?.id==='p_czf_liq_next'?PusulaBotJournalDisplay.rbbSide(tr.side??tr.direction):tr.side)||'', ts(tr.entryTime??tr.inT), num(tr.entry??tr.inP), ts(tr.exitTime??tr.outT), num(tr.exit??tr.outP),
       tr.reason||'', num(tr.pnl), num(tr.pct??tr.retPct)
     ]);
     const blob=buildXlsxBlob('Backtest Islemleri',headers,rows);
@@ -48002,7 +48182,7 @@ function exportJournalExcel() {
   if (!list.length) { toast('İndirilecek işlem kaydı bulunamadı.'); return; }
   const sortTime=tr=>tr.t ?? tr.entryAt ?? tr.submittedAt ?? tr.anchor ?? 0;
   const sorted=list.slice().sort((a,b)=>sortTime(b)-sortTime(a));
-  const headers=['Parite','Kaynak','Zaman Dilimi','Yön','Durum','Kapanış / Tarih','Kâr / Zarar','Birim','Emir / Giriş','Giriş Tarihi','Stop','Hedef','Çıkış','Komisyon','Büyüklük','Adet','İşlem Riski','İşlem Riski (%)','Ana Bakiye','Bakiye Riski (%)','Not'];
+  const headers=['Parite','Kaynak','Zaman Dilimi','Yön','Durum','Kapanış / Tarih','Kâr / Zarar','Birim','Emir / Giriş','Giriş Tarihi','Stop','Hedef','Çıkış','Komisyon','Büyüklük','Adet','İşlem Riski','İşlem Riski (%)','Ana Bakiye','Bakiye Riski (%)','Not',...(journalView==='backtest'?[PusulaBotJournalDisplay.closeCashLabel]:[])];
   const rows=sorted.map(tr=>{
     const onChart=tr.source==='projection' && tr.sym===curSym.s && tr.tf===curTf.k && !replay.active && !isLoading && marketFeedOnline;
     const isP=tr.source==='paper';
@@ -48013,11 +48193,12 @@ function exportJournalExcel() {
       : isBotTestRow(tr) ? (journalBotTag(tr.botTag)==='AVWAP-3XG' ? 'Test Et · AVWAP-3XG · '+botTestDeviceName(tr) : 'Test Et · Yapay Zeka ($100 Sim)') : isP ? 'Deneme · '+(paperTypeNames[tr.kind]||'') : tr.source==='indicator' ? PusulaBotJournalDisplay.rbbLabel(tr.title||'Gösterge') : tr.source==='projection' ? 'Long/Short' : 'Elle kayıt';
     const stLabel=journalStatusLabel(tr);
     return [
-      tr.sym||'', srcLabel, tr.tf||'', tr.side||'', stLabel, ts(tr.t),
+      tr.sym||'', srcLabel, tr.tf||'', journalSideLabel(tr)||'', stLabel, ts(tr.t),
       num(pnl), tr.quote||'', num(tr.entry ?? tr.price), ts(tr.entryAt),
       num(tr.stop), num(tr.target), num(tr.exit), num(tr.fees ?? tr.entryFee),
       num(tr.value), num(tr.qty), num(tr.riskCash), num(tr.tradeRisk),
-      num(tr.account), num(tr.accountRisk), PusulaBotJournalDisplay.rbbNote(tr.note)||''
+      num(tr.account), num(tr.accountRisk), PusulaBotJournalDisplay.rbbNote(tr.note)||'',
+      ...(journalView==='backtest'?[num(PusulaBotJournalDisplay.closeCash(tr))]:[])
     ];
   });
   const blob=buildXlsxBlob('Islem Gunlugu',headers,rows);
@@ -50941,6 +51122,7 @@ let sharedSnapshotReceived = false;
 const playedSharedEvents = new Set();
 
 function signalSharedEvent(event) {
+  event=rbbNotice(event);
   const id = event.eventId;
   const time = event.t ?? event.eventTime;
   if (document.visibilityState !== 'visible' || typeof id !== 'string' ||
@@ -50993,7 +51175,7 @@ function fromSharedRule(rule,group) {
   if (rule.kind==='indicator') {
     const price=rule.study.id==='price-close',rev=rule.study.id==='rev-czf';
     alarm.src=price?'price':rev?'pine_sig:lib@p_czf_liq_next:'+rule.study.input.direction:'server:rsi';
-    alarm.srcLabel=price?'Fiyat kapanışı':rev?'RBB '+({buy:'LONG',sell:'SHORT',either:'LONG/SHORT'}[rule.study.input.direction]):'RSI '+rule.study.input.length;
+    alarm.srcLabel=price?'Fiyat kapanışı':rev?'RBB '+({buy:'AL',sell:'SAT',either:'AL/SAT'}[rule.study.input.direction]):'RSI '+rule.study.input.length;
     alarm.serverMarket=rule.market;
     alarm.serverStudy=rule.study;
     alarm.serverChannels=rule.channels;
@@ -53969,7 +54151,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ['metrics','Metrik'],
       ['data','Veri'],
       ['library','Kütüphane'],
-      ['strat','Test et'],
+      ['strat','STRATEJİ TESTET'],
       ['journal','İşlem Günlüğü']
     ].map(([id, lbl]) => `<button type="button" data-mtool5="${id}">${lbl}</button>`).join('');
     const r = toolsMidBtn.getBoundingClientRect();
@@ -54909,7 +55091,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <div><div class="mh-sym">PusulaChart</div><div class="mh-sub">Canlı Grafik & Analiz Terminali</div></div>
           </div>
           <button type="button" class="mh-row" style="background:var(--panel2)" data-mhact="settings"><span class="mh-ico" style="background:#6366f1">⚙</span><div><div class="mh-sym">Grafik & Tema Ayarları</div><div class="mh-sub">Renk teması, mumlar, eksenler</div></div></button>
-          <button type="button" class="mh-row" style="background:var(--panel2)" data-mhact="strat"><span class="mh-ico" style="background:#10b981">📈</span><div><div class="mh-sym">Strateji Backtest</div><div class="mh-sub">Geçmiş veri simülasyonu</div></div></button>
+          <button type="button" class="mh-row" style="background:var(--panel2)" data-mhact="strat"><span class="mh-ico" style="background:#10b981">📈</span><div><div class="mh-sym">STRATEJİ TESTET</div><div class="mh-sub">Geçmiş veri simülasyonu</div></div></button>
           <button type="button" class="mh-row" style="background:var(--panel2)" data-mhact="journal"><span class="mh-ico" style="background:#f59e0b">📓</span><div><div class="mh-sym">İşlem Günlüğü</div><div class="mh-sub">Kayıtlı işlemler ve performans</div></div></button>
         </div>`;
     }
@@ -55369,7 +55551,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const drawingGroups=()=>{const cat=api()?.getDrawCatalog?.();return (cat?.groups||[]).map(g=>child('draw-group-'+g.id,g.label,()=>drawingItems(g)));};
     const groups={
       time:()=>[...(api()?.getFavTfs?.()||[]).map(tf=>action('tf-'+tf.k,tf.short,()=>{api()?.setTf(tf.k);setTimeout(syncMobBar,80);},{active:tf.active})),action('tf-edit','Zaman dilimleri',()=>{closeAllMobPanels();activeMobPanel='tfset';renderTfSettingsSheet();})],
-      tools:()=>[action('indicator','Gösterge',()=>api()?.openInd()),action('metrics','Metrik',()=>api()?.openMetrics?.()),action('data','Veri',()=>api()?.openData?.()),action('library','Kütüphane',()=>api()?.openLib?.()),action('test','Test Et',()=>api()?.openDock('strat')),action('journal','İşlem Günlüğü',()=>api()?.openTestJournal())],
+      tools:()=>[action('indicator','Gösterge',()=>api()?.openInd()),action('metrics','Metrik',()=>api()?.openMetrics?.()),action('data','Veri',()=>api()?.openData?.()),action('library','Kütüphane',()=>api()?.openLib?.()),action('test','STRATEJİ TESTET',()=>api()?.openDock('strat')),action('journal','İşlem Günlüğü',()=>api()?.openTestJournal())],
       draw:()=>[child('drawing','Çizim araçları',drawingGroups),action('undo','Geri al',click('pcMobUndoBtn'),{disabled:byId('pcMobUndoBtn').disabled}),action('redo','Yinele',click('pcMobRedoBtn'),{disabled:byId('pcMobRedoBtn').disabled}),child('magnet','Mıknatıs',()=>['strong','weak'].map((v,i)=>action('magnet-'+v,['Güçlü','Zayıf'][i],()=>{api()?.setMagnetMode(v);syncMobBar();},{active:api()?.getDrawState?.()?.magnetMode===v}))),child('visibility','Görünürlük',()=>['draw','ind','all'].map((v,i)=>action('visibility-'+v,['Çizimler','Gösterge','Hepsi'][i],()=>{api()?.toggleVisibility(v);syncMobBar();}))),action('measure','Ölçüm',()=>{api()?.setTool('measure');syncMobBar();})],
       radar:()=>[action('radar-open','Piyasa Radarı',click('pcMobRadarBtn'))],
       trade:()=>[action('trade-open','Emir & İşlem',click('pcMobTradeFab')),action('trade-journal','İşlem Günlüğü',()=>api()?.openTestJournal())],
@@ -57553,7 +57735,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="rejection-context.js?v=20261225quality1"></script>
 <script src="ict-model.js?v=202612271015"></script>
 <script src="ict-portfolio.js?v=market-close1"></script>
-<script src="research-journal.js?v=revstack-20261229-rev-margin"></script>
+<script src="research-journal.js?v=20270101-close-cash"></script>
 <style>div[data-pc-unified-preview] > .pc-rule-tools{display:none!important}</style>
 <script src="bot-settings-policy.js?v=card4-save"></script>
 <script src="bot-settings-structure.js?v=card3"></script>
@@ -57561,15 +57743,15 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="bot-settings-native.js?v=rev6"></script>
 <script src="hybrid-bot/market-pulse-engine.js?v=card3"></script>
 <script src="bot-settings-market.js?v=card3"></script>
-<script src="bot-premium-summary.js?v=20261230-btc-pnl"></script>
+<script src="bot-premium-summary.js?v=20270101-rbb-al-sat"></script>
 <script src="bot-wheel-pnl.js?v=20261231-wheel-partial"></script>
-<script src="bot-settings-view.js?v=20261231-history-price-bands"></script>
-<script src="bot-settings-events.js?v=card3"></script>
+<script src="bot-settings-view.js?v=20270101-rbb-al-sat-cash"></script>
+<script src="bot-settings-events.js?v=20270101-rbb-al-sat"></script>
 <script src="alfa-pa-v2/kraken-pairs.js?v=20261231-venue-bots"></script>
-<script src="bot-settings-adapters.js?v=20261231-venue-bots"></script>
+<script src="bot-settings-adapters.js?v=20270101-close-cash"></script>
 <script>window.__pcUnifiedSettingsEnabled=new URLSearchParams(location.search).get('botCardV3')==='preview'||(!['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).get('botCardV3')!=='legacy');</script>
 <script src="bot-scope.js?v=202612261608"></script>
-<script src="ict-panel.js?v=compact-trade1"></script>
+<script src="ict-panel.js?v=20270101-close-cash"></script>
 <script src="hybrid-bot/panel.js?v=market-close1"></script>
 <script src="sniper-panel.js?v=market-close1"></script>
 <script src="star-panel.js?v=market-close1"></script>
@@ -57587,11 +57769,11 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="market-pulse/financial-review.js?v=202612261210"></script>
 <script src="bot-setup-view.js?v=202612261359"></script>
 <script src="bot-card-rules.js?v=card4"></script>
-<script src="bot-chart-tools.js?v=20261231-rbb-exit-tips"></script>
+<script src="bot-chart-tools.js?v=20270101-rbb-al-sat"></script>
 <script src="paper-market-close-data.js?v=market-close2"></script>
-<script type="module" src="rev-czf-bot-panel.mjs?v=20261231-rbb-history"></script>
+<script type="module" src="rev-czf-bot-panel.mjs?v=20270101-rbb-al-sat"></script>
 <script src="don-czf-retired.js?v=1"></script>
-<script src="alfa-pa-v2/paper-session.js?v=alfacloud20261230" defer></script>
+<script src="alfa-pa-v2/paper-session.js?v=20270101-close-cash" defer></script>
 <script src="alfa-pa-v2/research.js?v=20261225pa2" defer></script>
 <script src="alfa-pa-v2/panel.js?v=20261231-alfa-spot" defer></script>
 

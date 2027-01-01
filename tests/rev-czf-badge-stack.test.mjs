@@ -13,14 +13,17 @@ test('REV score stacks on same side as entry; STOP is between signal and score; 
  }
 });
 
-test('full names on actual entry and prior causal divergence stacked next bar only',()=>{
+test('localized RBB names on actual entry and prior causal divergence stacked next bar only',()=>{
  const raw=[{i:25,title:'REV NU LONG',text:'NU',loc:'belowbar'},{i:25,title:'REV çıkış SHORT',text:'S',loc:'abovebar'},{i:27,title:'REV GU SHORT',text:'GU',loc:'abovebar'},{i:28,title:'REV giriş SHORT',text:'SH',loc:'abovebar'},{i:31,title:'REV giriş LONG',text:'LO',loc:'belowbar'}];
- const shown=c.pineRevPresentationShapes(raw),slots=c.pineRevBadgeSlots(shown);
- assert.equal(shown.find(x=>x.i===28&&x.title==='REV giriş SHORT').text,'SHORT');
- assert.equal(shown.find(x=>x.i===31).text,'LONG');
- assert.ok(!shown.some(x=>x.i===25&&x.text==='LONG'));
+ const shown=c.pineRevPresentationShapes(raw,null,true),slots=c.pineRevBadgeSlots(shown);
+ assert.equal(shown.find(x=>x.i===28&&x.title==='REV giriş SHORT').text,'SAT');
+ assert.equal(shown.find(x=>x.i===31).text,'AL');
+ assert.ok(!shown.some(x=>x.i===25&&x.text==='AL'));
  const congruent=shown.find(x=>x.i===28&&x.text==='GU');assert.ok(congruent);assert.equal(slots.get(congruent).rank,1);
  assert.equal(raw[3].text,'SH');
+ assert.equal(c.pineRevPresentationShapes(raw)[3].text,'SHORT','non-RBB output is unchanged');
+ const older=[{title:'Long etiketi',text:'LONG'},{title:'Short etiketi',text:'SHORT'}];
+ assert.deepEqual(c.pineRevPresentationShapes(older,null,true).map(s=>s.text),['AL','SAT']);
 });
 
 test('S above HH, mirrored S under LL, and no other caption overlaps',()=>{for(const [pivot,exit,loc,other] of [['RBB HH','REV çıkış LONG','abovebar','belowbar'],['RBB LL','REV çıkış SHORT','belowbar','abovebar']]){const hh=shape(28,pivot,loc),s=shape(28,exit,other),tp=shape(28,'REV ara kâr LONG',loc);const result=c.pineRevBadgeSlots([s,hh,tp]);assert.equal(result.get(hh).rank,0);assert.equal(result.get(s).rank,1);assert.equal(result.get(s).loc,loc);assert.equal(result.get(tp).rank,2);}});
