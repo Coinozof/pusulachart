@@ -25902,8 +25902,6 @@ function setIndicatorEnabled(id,enabled,{scan = false} = {}) {
   renderWlContext();
   if (scan) scanWatchlistSignals(true);
 }
-function isObvxStudy(it){return it?.id===OBV_X_2H_ID && it.code===OBV_X_2H_SOURCE;}
-function obvxMarket(sym){return sym?.src==='bnf' && /^[A-Z0-9]{2,25}USDT\.P$/.test(sym.s);}
 window.__pcSelectObvxFrame=()=>{
   if(!obvxMarket(curSym)){toast('OBV-X 2s · Binance USD-M (.P) paritesi seçin.');return;}
   if(curTf.ms!==7200000&&!replay.active){setTimeframe('2s');toast('OBV-X · 2 saatlik grafik açıldı.');}
@@ -27939,6 +27937,8 @@ const REV_BOT_SIGNAL_INPUTS=Object.freeze({
   'NU/GU · iki mum kırılımıyla üç mum teyit':true,'İzleme kırılımında ara kâr %':75,
   'REV · sonraki tek mum renk teyidi':true
 });
+function isObvxStudy(it){return it?.id===OBV_X_2H_ID && it.code===OBV_X_2H_SOURCE;}
+function obvxMarket(sym){return sym?.src==='bnf' && /^[A-Z0-9]{2,25}USDT\.P$/.test(sym.s);}
 function isOriginalRevBotStudy(item){return item?.id==='p_czf_liq_next'&&item.code===libraryDefaultById.get(item.id)?.code;}
 function revBotChartInputs(item,input){return isOriginalRevBotStudy(item)?{...input,...REV_BOT_SIGNAL_INPUTS}:input;}
 function revBotDivergenceShape(sh){return /^REV (?:NU|GU) (?:LONG|SHORT)$/.test(sh.title||'');}
