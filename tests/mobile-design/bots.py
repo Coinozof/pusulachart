@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright, expect
 
 URL = os.getenv('PUSULA_TEST_URL', 'http://127.0.0.1:8713/').rstrip('/') + '/'
 assert urlparse(URL).hostname in {'localhost', '127.0.0.1'}
-KEYS = 'avwap alfa rev czf ict star fractal darula apex senior sniper hybrid bakome obvx'
+KEYS = 'avwap alfa rev czf ict star fractal darula apex senior sniper hybrid bakome obvx range'
 SELECTED = os.getenv('PUSULA_BOT_KEYS', KEYS).split()
 EDITORS = {'alfa': '#chartBotCard-alfa', 'czf': '#chartBotCard-czf', 'ict': '#ictAlarmCard'}
 AVWAP = '#scanAlarmNameModal[data-avwap-delivery]'
@@ -23,7 +23,7 @@ def check_mobile(page):
     L = page.locator
 
     def ready():
-        page.wait_for_function("document.querySelectorAll('[data-unified-bot]').length===14", timeout=30000)
+        page.wait_for_function("document.querySelectorAll('[data-unified-bot]').length===15", timeout=30000)
         assert L('html[data-mobile-ring]').count()
         assert L('link[href*=mobile-bots]').evaluate('e=>!!e.sheet')
 

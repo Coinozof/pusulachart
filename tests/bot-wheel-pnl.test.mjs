@@ -7,7 +7,7 @@ const mk=(id,status,pnl,entryAt=cut-86400000,exitAt=cut,other={})=>({id,status,p
 const shut=mk('closed','closed',12.5),open=mk('open','open',-3.25);
 const run=(key,rows,active=true)=>({key,active,rows});
 const unknown={closed:null,open:null,activeCount:null};
-const keys=['rev','avwap','czf','alfa','ict','senior','hybrid','sniper','star','bakome','darula','apex','fractal','obvx'];
+const keys=['rev','avwap','czf','alfa','ict','senior','hybrid','sniper','star','bakome','darula','apex','fractal','obvx','range'];
 test('03:00 Istanbul inclusive cutoff, closed before cutoff excluded, open regardless of age',()=>{
  assert.equal(P.dayStart(cut),cut);assert.equal(P.dayStart(cut-1),cut-86400000);
  assert.deepEqual(P.aggregate([run('rev',[mk('old','closed',99,cut-86400000,cut-1),shut,open]),run('avwap',[mk('s','closed',.5),mk('q','open',6)]),run('alfa',[mk('inactive','closed',999)],false)],now),{closed:13,open:2.75,activeCount:2});

@@ -1,7 +1,7 @@
 """Real mobile Radar wheel with synthetic authenticated status endpoints.
 
 No market requests, real identities or order commands. The account status
-reader, 14 real card snapshots, aggregation and compass renderer are intact.
+reader, 15 real card snapshots, aggregation and compass renderer are intact.
 """
 import os
 from urllib.parse import urlsplit
@@ -35,9 +35,9 @@ with sync_playwright() as p:
         page.route('**/*',route)
         page.route_web_socket('**/*',lambda ws:None)
         page.goto(URL,wait_until='domcontentloaded')
-        page.wait_for_function("window.PusulaWheelPnl && PusulaPremiumBotSummary.readWheelSnapshots().length===14 && window.PusulaAccountWorkspace")
+        page.wait_for_function("window.PusulaWheelPnl && PusulaPremiumBotSummary.readWheelSnapshots().length===15 && window.PusulaAccountWorkspace")
         assert set(page.evaluate("PusulaPremiumBotSummary.readWheelSnapshots().map(s=>s.key)"))==set(
-            'rev avwap czf alfa ict senior hybrid sniper star bakome darula apex fractal obvx'.split())
+            'rev avwap czf alfa ict senior hybrid sniper star bakome darula apex fractal obvx range'.split())
         page.evaluate("""()=>{const original=Date.now.bind(Date);window.__ageOffset=0;
           Date.now=()=>original()+window.__ageOffset;
           window.__fixtureClock=Date.now;
@@ -117,7 +117,7 @@ with sync_playwright() as p:
         assert all(s['confirmedAt']>=s['checkedAt']>0 and s['loaded'] for s in state().values())
         assert len([c for c in calls if c[1]=='wheel-fixture-one'])==3,calls
         # One local adapter in a waiting phase must not veto healthy cloud
-        # ledgers. Override only this one input on the real 14-card view.
+        # ledgers. Override only this one input on the real 15-card view.
         def partial(source):
             expect(context).to_have_text('03:00 · 2+ aktif')
             expect(closed).to_have_text('+5,00');expect(opened).to_have_text('+1,00')

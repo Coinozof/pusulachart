@@ -2,7 +2,7 @@
  * archive any bot here. Use only the account's current presentation sources. */
 (function(root,factory){const api=factory(root);if(typeof module==='object'&&module.exports)module.exports=api;else root.PusulaWheelPnl=api;})(globalThis,function(root){'use strict';
 const MARKET='KRAKEN_SPOT_PAPER',DAY=86400000,CLIENT_MAX=60000,SERVER_MAX=180000;
-const REQUIRED=['rev','avwap','czf','alfa','ict','senior','hybrid','sniper','star','bakome','darula','apex','fractal','obvx'];
+const REQUIRED=['rev','avwap','czf','alfa','ict','senior','hybrid','sniper','star','bakome','darula','apex','fractal','obvx','range'];
 const UNKNOWN=()=>({closed:null,open:null,activeCount:null});
 const finite=v=>typeof v==='number'&&Number.isFinite(v);
 const fresh=(v,at,max)=>finite(v)&&v>0&&v<=at&&at-v<=max;

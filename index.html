@@ -7833,7 +7833,7 @@ html #chartSetModal #csProfilePane #profStudioRoot .pc-liquid-auth .pc-liquid-fo
 <link rel="stylesheet" media="(max-width:767px)" href="mobile-trade.css?v=20261230-odak4">
 <link rel="stylesheet" media="(max-width:767px)" href="mobile-bots.css?v=20261231-history-two-row-table">
 <link rel="stylesheet" href="mobile-ring-menu.css?v=20261231-wheel-confirmed-status">
-<script src="mobile-ring-menu.js?v=20270101-obvx1"></script>
+<script src="mobile-ring-menu.js?v=20270102-gerar-bot"></script>
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" style="position:absolute">
@@ -12322,8 +12322,18 @@ function* paintPineSteps(ctx,out,X){
       if(X.tradeSlots&&!absolute&&['abovebar','belowbar'].includes(loc)){const k=s.i+'|'+loc;X.tradeSlots.set(k,Math.max(X.tradeSlots.get(k)||0,(revLayout?.rank||0)*24+23));}
       const st=String(s.style),fill=color(s.color),ink=color(s.tc,fill);
       if(st==='labelup'||st==='labeldown'){
-        const badgeText=out.makineSignals&&(s.title==='Teknik AL'||s.title==='Teknik SAT')?s.text+'·T':s.text;
-        badge(x,yy,{text:badgeText,background:fill,ink,size:fontSize(s.size),textAlign:'center',direction:revLayout?(above?-1:1):st==='labelup'?1:-1});
+        const gerarKey=out.builtinGerar && out.sigs.length && (s.text==='AL'||s.text==='SAT')
+          ? (s.i+1)+(s.text==='AL'?':1':':-1') : null;
+        const amount=gerarKey && out.gerarSizes?.[gerarKey],net=gerarKey && out.gerarClosed?.[gerarKey];
+        const badgeText=amount?(above?amount+'\n'+s.text:s.text+'\n'+amount)
+          :out.makineSignals&&(s.title==='Teknik AL'||s.title==='Teknik SAT')?s.text+'·T':s.text;
+        let labelY=yy;
+        if(net){
+          // One realized value nearest the wick; an unpaired entry reserves no blank row.
+          badge(x,yy+(above?-8:8),{text:net.text,background:'#f7faf9',ink:net.color,size:10.5,textAlign:'center',direction:0});
+          labelY+=above?-17:17;
+        }
+        badge(x,labelY,{text:badgeText,background:fill,ink,size:fontSize(s.size),textAlign:'center',direction:revLayout?(above?-1:1):st==='labelup'?1:-1});
         continue;
       }
       ctx.save();
@@ -12386,6 +12396,11 @@ function* paintPineSteps(ctx,out,X){
   if(mode==='main'||mode==='sig'){
     yield;
     out.sigs.forEach(g=>{if(g.i<i0||g.i>i1||!bars[g.i])return;const b=bars[g.i],x=xOf(g.i);ctx.beginPath();
+      if(out.builtinGerar){
+        if(g.k==='entry' && Number.isFinite(g.p) && globalThis.PusulaBotEntryLabel?.drawPrice)
+          globalThis.PusulaBotEntryLabel.drawPrice(ctx,{y,xOf,bw,pw,mainH:bottom},g.i,g.p);
+        return;
+      }
       if(g.k==='entry'){const r=6,up=g.dir>0,offset=out.makineSignals?18:0,yy=up?y(b.l)+r+5+offset:y(b.h)-r-5-offset;ctx.fillStyle=up?'#26a69a':'#ef5350';if(up){ctx.moveTo(x,yy-r);ctx.lineTo(x+r,yy+r*.8);ctx.lineTo(x-r,yy+r*.8)}else{ctx.moveTo(x,yy+r);ctx.lineTo(x+r,yy-r*.8);ctx.lineTo(x-r,yy-r*.8)}ctx.closePath();ctx.fill()}
       else{const yy=y(g.p);ctx.strokeStyle='#b2b5be';ctx.lineWidth=1.5;ctx.moveTo(x-4,yy-4);ctx.lineTo(x+4,yy+4);ctx.moveTo(x+4,yy-4);ctx.lineTo(x-4,yy+4);ctx.stroke()}});
     if(mode==='sig'&&Array.isArray(out.shapes)){
@@ -13398,6 +13413,7 @@ function saveState(navigationOnly=false) {
   try {
     appStorage.setItem(CHART_STATE_STORAGE, JSON.stringify({...committedChartState(),chartPresets:legacyChartPresets}));
     onWorkspaceStateSaved();
+    queueMicrotask(()=>window.__pcRangeFavoriteChanged?.());
     if(navigationOnly!==true){
       onAlarmStateSaved();
       renderRadarOpenCounts();
@@ -14192,7 +14208,7 @@ function pineChartOutput(out, appearance) {
     if (!layers.some(layer => series[layer.key])) return original;
     const result = [];
     for (const layer of layers) {
-      if (!enabled(layer.key)) continue;
+      if (!enabled(layer.key) || (kind==='bar' && out.builtinGerar && series[layer.key]?.enabled!==true)) continue;
       layer.values.forEach((color, index) => { result[index] = recolor(series[layer.key], color); });
     }
     return result;
@@ -21418,7 +21434,9 @@ $('#favSaveNameBtn').onclick = () => {
   const v = $('#favNameIn').value.trim(); if (v) { fl.name = v.slice(0, 16); saveState(); renderFavBar(); renderWatchlist(); toast('Liste adı kaydedildi.'); }
 };
 $('#favDelListBtn').onclick = () => {
-  state.favLists = state.favLists.filter(x => x.id !== openFavId);
+  const next=state.favLists.filter(x => x.id !== openFavId);
+  if(window.__pcRangeConfirmFavoriteChange && !window.__pcRangeConfirmFavoriteChange(next))return;
+  state.favLists = next;
   state.wlHiddenLists = state.wlHiddenLists.filter(id=>id!==openFavId);
   delete state.wlSort[openFavId];
   openFavId = null;
@@ -21437,7 +21455,7 @@ favoriteSearchInput.addEventListener('keydown',event=>{
 });
 $('#favPairsList').addEventListener('click', (e) => {
   const rem = e.target.closest('[data-fl-rem]');
-  if (rem) { e.stopPropagation(); const fl = state.favLists.find(x => x.id === openFavId); if (fl) { fl.pairs = fl.pairs.filter(p => p !== rem.dataset.flRem); saveState(); renderFavPop(); renderWatchlist(); } return; }
+  if (rem) { e.stopPropagation(); const fl = state.favLists.find(x => x.id === openFavId); if (fl) { const pairs=fl.pairs.filter(p => p !== rem.dataset.flRem);if(window.__pcRangeConfirmFavoriteChange && !window.__pcRangeConfirmFavoriteChange(state.favLists.map(x=>x===fl?{...fl,pairs}:x)))return;fl.pairs=pairs; saveState(); renderFavPop(); renderWatchlist(); } return; }
   const r = e.target.closest('[data-fl-open]'); if (r) pickSym(resolveSym(r.dataset.flOpen));
 });
 
@@ -25174,7 +25192,7 @@ function renderPineStyles(session) {
     const root = ['appearance','series',layer.key];
     const layerLabel = session.inst?.id==='p_czf_liq_next'&&layer.title==='REV ekleme LONG'?'L-EKLE':session.inst?.id==='p_czf_liq_next'&&layer.title==='REV ekleme SHORT'?'S-EKLE':layer.title || indicatorColors[layer.kind];
     const name = rbb ? PusulaBotJournalDisplay.rbbText(layerLabel) : layerLabel;
-    const toggle = {path:[...root,'enabled'],title:name,type:'bool',def:true};
+    const toggle = {path:[...root,'enabled'],title:name,type:'bool',def:!(session.out.builtinGerar && layer.kind==='bar')};
     const controls = [];
     const colors = indicatorLayerColors(layer,session.inst) || [];
     const colorFields = colors.map((color,index) => ({
@@ -28301,6 +28319,58 @@ function applyOiFeedStatus(out,status) {
   out.feedStatus = status.note || (!available && status.error ? 'Açık pozisyon verisi alınamadı.' : '');
 }
 function labelPineOutput(out,item) {
+  // Localize only the built-in GERAR badges; the user's Pine, alerts and order keys stay intact.
+  if(item.id==='s_gerar_range' && item.code===libraryDefaultById.get(item.id)?.code && Array.isArray(out.shapes)){
+    const buy='#26a69a',sell='#ef5350',palette=new Map([
+      ['#ffffff',buy],['#2196f3',sell],['#90bff9','#98a6ad'],
+      ['rgba(255,255,255,0.300)',buy],['rgba(33,150,243,0.300)',sell],
+      ['rgba(255,255,255,0.100)','rgba(38,166,154,0.100)'],
+      ['rgba(33,150,243,0.100)','rgba(239,83,80,0.100)']
+    ]);
+    const tone=c=>palette.get(c)??c;
+    const painted=layer=>({...layer,c:layer.c.map(tone)});
+    out.plots=(out.plots||[]).map(painted);
+    out.fills=(out.fills||[]).map(painted);
+    out.builtinGerar=true;
+    out.bc=[];
+    out.styles=(out.styles||[]).map(layer=>{
+      if(layer.kind==='shape'&&layer.title==='Buy Signal')return {...layer,title:'AL',colors:['#26a69a']};
+      if(layer.kind==='shape'&&layer.title==='Sell Signal')return {...layer,title:'SAT',shape:'labeldown',location:'abovebar',colors:['#ef5350']};
+      if(layer.kind==='plot'||layer.kind==='fill')return {...layer,colors:layer.colors.map(tone)};
+      return layer;
+    });
+    // Size belongs to an actual entry. An unfilled signal has no dollar amount.
+    const sizes=new Map(),settled=new Map();
+    const saveSize=(i,qty,price)=>{
+      const usd=Math.abs(qty)*price;
+      if(Number.isInteger(i)&&Number.isFinite(usd)&&usd>0)
+        sizes.set(i+':'+Math.sign(qty),usd.toLocaleString('tr-TR',{maximumFractionDigits:2})+'$');
+    };
+    for(const tr of out.strat?.trades||[]){
+      saveSize(tr.e,tr.q,tr.ep);
+      if(!Number.isInteger(tr.x)||!Number.isFinite(tr.pnl)||!tr.q)continue;
+      // A closed long is reported only beside a short signal, and vice versa.
+      const key=tr.x+':'+(-Math.sign(tr.q));
+      settled.set(key,(settled.get(key)??0)+tr.pnl);
+    }
+    const pos=out.strat?.open;
+    if(pos)saveSize(pos.e,pos.qty,pos.avg);
+    out.gerarSizes=Object.fromEntries(sizes);
+    out.gerarClosed={};
+    for(const [key,pnl] of settled){
+      const magnitude=Math.round((Math.abs(pnl)+Number.EPSILON)*100)/100;
+      if(!magnitude)continue;
+      out.gerarClosed[key]={
+        text:(pnl>0?'+':'-')+magnitude.toLocaleString('tr-TR',{maximumFractionDigits:2})+'$',
+        color:pnl>0?'#087d45':'#c42735'
+      };
+    }
+    out.shapes=out.shapes.map(s=>{
+      if(s.title==='Buy Signal' && s.text==='Buy')return {...s,text:'AL',color:buy,tc:'#041c19',size:'normal'};
+      if(s.title==='Sell Signal' && s.text==='Sell')return {...s,text:'SAT',style:'labeldown',loc:'abovebar',color:sell,tc:'#230605',size:'normal'};
+      return s;
+    });
+  }
   if (isOriginalRevBotStudy(item)) out.builtinRbb = true;
   out.behindChart = item.behindChart === true;
   out.singleBarFill = item.singleBarFill === true;
@@ -29526,7 +29596,9 @@ function previewWatchImport(save){
     }
     state.watchSections={...state.watchSections};
     lists.forEach((item,i)=>{if(item.sections.length)state.watchSections[added[i].id]=item.sections;});
-    state.favLists=target?[...state.favLists.map(l=>l.id===target.id?added[0]:l),...added.slice(1)]:[...state.favLists,...added];state.watchActiveId=added[0].id;
+    const nextLists=target?[...state.favLists.map(l=>l.id===target.id?added[0]:l),...added.slice(1)]:[...state.favLists,...added];
+    if(window.__pcRangeConfirmFavoriteChange&&!window.__pcRangeConfirmFavoriteChange(nextLists)){Object.assign(state,before);return;}
+    state.favLists=nextLists;state.watchActiveId=added[0].id;
     if(!saveState()){Object.assign(state,before);throw Error('Yeni liste kaydedilemedi; mevcut listeler korundu.');}
     stopMarketView();selectedCatalog.forEach(regSym);
     wlCloseDD();renderFavBar();renderWatchlist();refreshWlMetrics();
@@ -29863,7 +29935,9 @@ function removeWatchLists(ids){
   if(!removed.length){toast('Silmek için en az bir liste seç.');return;}
   const before={favLists:state.favLists,wlHiddenLists:state.wlHiddenLists,wlSort:state.wlSort,watchSections:state.watchSections,watchActiveId:state.watchActiveId,mobileWatchFavoriteId:state.mobileWatchFavoriteId};
   const remove=new Set(removed.map(entry=>entry.id));
-  state.favLists=before.favLists.filter(entry=>!remove.has(entry.id));
+  const next=before.favLists.filter(entry=>!remove.has(entry.id));
+  if(window.__pcRangeConfirmFavoriteChange && !window.__pcRangeConfirmFavoriteChange(next))return;
+  state.favLists=next;
   state.wlHiddenLists=before.wlHiddenLists.filter(key=>!remove.has(key));
   state.wlSort={...before.wlSort};state.watchSections={...before.watchSections};
   for(const id of remove){delete state.wlSort[id];delete state.watchSections[id];}
@@ -30472,7 +30546,9 @@ function removeWatchFavoritePair(listId,pair){
   const index=list?.pairs.indexOf(pair)??-1;
   if(!list||index<0)return false;
   const previousLists=state.favLists,previousSections=state.watchSections;
-  state.favLists=previousLists.map(item=>item===list?{...list,pairs:list.pairs.filter((_,i)=>i!==index)}:item);
+  const next=previousLists.map(item=>item===list?{...list,pairs:list.pairs.filter((_,i)=>i!==index)}:item);
+  if(window.__pcRangeConfirmFavoriteChange && !window.__pcRangeConfirmFavoriteChange(next))return false;
+  state.favLists=next;
   const sections=watchSectionList(list);
   if(sections.length)state.watchSections={...previousSections,[listId]:sections.map(part=>part.offset>index?{...part,offset:part.offset-1}:part)};
   if(!saveState()){state.favLists=previousLists;state.watchSections=previousSections;return false;}
@@ -30490,6 +30566,7 @@ function watchFeedback(text){
   watchFeedbackTimer=setTimeout(()=>notice.remove(),3000);
 }
 function saveWatchMutation(patch,market){
+  if(patch.favLists&&window.__pcRangeConfirmFavoriteChange&&!window.__pcRangeConfirmFavoriteChange(patch.favLists))return false;
   const changes={...patch,binanceSymbols:[...state.binanceSymbols],binanceContracts:{...state.binanceContracts}};
   const before=Object.fromEntries(Object.keys(changes).map(key=>[key,state[key]]));
   Object.assign(state,changes);
@@ -31034,6 +31111,8 @@ watchRows.addEventListener('click', (e) => {
     if (list) {
       const index=list.pairs.indexOf(row.dataset.wpair);
       if (index>=0) {
+        const next=state.favLists.map(x=>x===list?{...x,pairs:x.pairs.filter((_,i)=>i!==index)}:x);
+        if(window.__pcRangeConfirmFavoriteChange&&!window.__pcRangeConfirmFavoriteChange(next))return;
         list.pairs.splice(index,1);
         for (const part of watchSectionList(list)) if (part.offset>index) part.offset--;
         saveState(); renderFavBar(); renderWatchlist();
@@ -46761,7 +46840,7 @@ function paperOpenPnl(trade,mark) {
 // Independent ICT host: public USD-M only; never substitute spot or private account data.
 window.__pcRelayResearchBotEvent=(x,prefs)=>{
   const message=window.PusulaBotEventText?.format(x),api=window.PusulaBotJournalDisplay;
-  const show=x.bot==='OBV-X'||api?.isRbb(x.bot)?api.rbbText:text=>text;
+  const show=['OBV-X','GERAR-CZF'].includes(x.bot)||api?.isRbb(x.bot)?api.rbbText:text=>text;
   const title=message?.title??show(x.bot+' · '+(x.kind==='entry'?'İşlem Açıldı':x.kind==='tp'?x.detail:'İşlem Kapandı'));
   const body=message?.body??show(x.sym+' '+(x.side===1?'LONG':'SHORT')+' · '+x.tf+' · '+fmt(x.price,8)+' · '+x.detail+' (Sanal)');
   const notification=prefs.notification!==false;
@@ -47647,7 +47726,7 @@ const journalBotTag=value=>{
   return /^avwap[ -]+3xg?$/i.test(tag)?'AVWAP-3XG':PusulaBotJournalDisplay.isRbb(tag)?'RBB':tag;
 };
 function rbbJournalTrade(trade){
-  return isBotTestRow(trade)?(trade.botTag==='OBV-X'||PusulaBotJournalDisplay.isRbb(trade.botTag??trade.bot)):
+  return isBotTestRow(trade)?(['OBV-X','GERAR-CZF'].includes(trade.botTag)||PusulaBotJournalDisplay.isRbb(trade.botTag??trade.bot)):
     trade.source==='indicator'&&trade.indicatorId==='p_czf_liq_next';
 }
 const journalSideLabel=trade=>rbbJournalTrade(trade)?PusulaBotJournalDisplay.rbbSide(trade.side):trade.side;
@@ -48108,7 +48187,7 @@ function renderJournal({paperRefresh=false}={}) {
         ? 'Filtrelenen tüm işlemlerin toplamı (filtre temizlenince aylık moda döner)'
         : `${curMonthLabel} Aylık Sayaç (Yeni ay başladığında otomatik sıfırlanır)`;
     }
-    const rbb=journalTestFilters.scan?['RBB','OBV-X'].includes(journalTestFilters.scan):filteredRows.some(rbbJournalTrade);
+    const rbb=journalTestFilters.scan?['RBB','OBV-X','GERAR-CZF'].includes(journalTestFilters.scan):filteredRows.some(rbbJournalTrade);
     const filterOpts={ rbb, scans: allScans, syms: allSyms, sides: allSides, statuses: allStatuses, keepHeader: aiRows.length > 0 || allScans.length > 0 };
     journalDisplayedTestRows=filteredRows;
     journalClearScope={rows:filteredRows.filter(r=>!r.cloudPaper),shared:false,label:'Test Et · Ekrandaki yerel filtre'};
@@ -57940,7 +58019,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="rejection-context.js?v=20261225quality1"></script>
 <script src="ict-model.js?v=202612271015"></script>
 <script src="ict-portfolio.js?v=market-close1"></script>
-<script src="research-journal.js?v=20270101-obvx1"></script>
+<script src="research-journal.js?v=20270102-gerar-bot"></script>
 <style>div[data-pc-unified-preview] > .pc-rule-tools{display:none!important}</style>
 <script src="bot-settings-policy.js?v=card4-save"></script>
 <script src="bot-settings-structure.js?v=card3"></script>
@@ -57948,9 +58027,9 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="bot-settings-native.js?v=rev6"></script>
 <script src="hybrid-bot/market-pulse-engine.js?v=card3"></script>
 <script src="bot-settings-market.js?v=card3"></script>
-<script src="bot-premium-summary.js?v=20270101-obvx1"></script>
-<script src="bot-wheel-pnl.js?v=20270101-obvx1"></script>
-<script src="bot-settings-view.js?v=20270101-obvx1"></script>
+<script src="bot-premium-summary.js?v=20270102-gerar-bot"></script>
+<script src="bot-wheel-pnl.js?v=20270102-gerar-bot"></script>
+<script src="bot-settings-view.js?v=20270102-gerar-bot"></script>
 <script src="bot-settings-events.js?v=20270101-obvx1"></script>
 <script src="alfa-pa-v2/kraken-pairs.js?v=20261231-venue-bots"></script>
 <script src="bot-settings-adapters.js?v=20270101-close-cash"></script>
@@ -57974,10 +58053,11 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="market-pulse/financial-review.js?v=202612261210"></script>
 <script src="bot-setup-view.js?v=202612261359"></script>
 <script src="bot-card-rules.js?v=card4"></script>
-<script src="bot-chart-tools.js?v=20270101-rbb-ek"></script>
+<script src="bot-chart-tools.js?v=20270102-gerar-bot"></script>
 <script src="paper-market-close-data.js?v=20270101-obvx1"></script>
 <script type="module" src="rev-czf-bot-panel.mjs?v=20270101-rbb-al-sat"></script>
 <script type="module" src="obvx-bot-panel.mjs?v=20270101-obvx2"></script>
+<script type="module" src="range-bot-panel.mjs?v=20270102-gerar-bot"></script>
 <script src="don-czf-retired.js?v=1"></script>
 <script src="alfa-pa-v2/paper-session.js?v=20270101-close-cash" defer></script>
 <script src="alfa-pa-v2/research.js?v=20261225pa2" defer></script>

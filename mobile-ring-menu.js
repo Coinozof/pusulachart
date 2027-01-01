@@ -28,9 +28,9 @@ function wedge(start,end,outer=121,inner=48){
  return 'M'+a.join(',')+' A'+outer+','+outer+' 0 '+outerLarge+' 1 '+b.join(',')+q(eo,er)+' L'+ei.join(',')+q(ec,c)
   +' A'+inner+','+inner+' 0 '+innerLarge+' 0 '+d.join(',')+q(sc,si)+' L'+sr.join(',')+q(so,a)+' Z';
 }
-// Show all 14 Radar cards together. Other catalogues keep 13 compact slices.
+// Show all 15 Radar cards together. Other catalogues keep 13 compact slices.
 function catalogPage(items,page,group){
- const pages=items.length>(group==='radar'?14:13)?Math.ceil(items.length/12):1;
+ const pages=items.length>(group==='radar'?15:13)?Math.ceil(items.length/12):1;
  const index=((page%pages)+pages)%pages;
  return {pages,index,items:pages===1?items:items.slice(index*12,index*12+12).concat({id:'more',label:'Diğer '+(index+1)+'/'+pages,more:true})};
 }
@@ -309,7 +309,7 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
   node.setAttribute('aria-label',node.title);
   return full;
  }
- const sourceLabels={obvx:'OBV-X',rev:'RBB',avwap:'AVWAP',czf:'CZF',alfa:'Alfa',ict:'ICT',senior:'Senior',
+ const sourceLabels={range:'GERAR-CZF',obvx:'OBV-X',rev:'RBB',avwap:'AVWAP',czf:'CZF',alfa:'Alfa',ict:'ICT',senior:'Senior',
   hybrid:'Alfa+ICT',sniper:'Sniper',star:'Star',bakome:'BAKOME',darula:'Darula',apex:'APEX',fractal:'Fractal'};
  function updatePnlHub(){
   if(!isOpenHub('pnl'))return;

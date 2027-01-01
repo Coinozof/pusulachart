@@ -131,7 +131,7 @@ with sync_playwright() as p:
             bidirectional_drag(page,dialog)
             if group=='radar':
                 colors=dialog.locator('.ring-bot-path').evaluate_all("els=>els.map(e=>e.style.getPropertyValue('--ring-bot-tint'))")
-                assert len(colors)==14 and len(set(colors))==14,colors
+                assert len(colors)==15 and len(set(colors))==15,colors
             assert dialog.locator('[data-ring-action]').first.evaluate('el=>el.parentElement.classList.contains("ring-wheel")')
             subbox=dialog.bounding_box(); assert abs(subbox['width']-mainbox['width'])<1 and abs(subbox['height']-mainbox['height'])<1
             wheelbox=dialog.locator('.ring-wheel').bounding_box();assert abs(wheelbox['width']-subbox['width'])<1 and abs(wheelbox['height']-subbox['height'])<1
@@ -151,7 +151,7 @@ with sync_playwright() as p:
         # Idle action closes without choosing a tool.
         launch.tap();expect(dialog).to_be_visible();page.wait_for_timeout(7000);expect(dialog).to_be_visible();page.wait_for_timeout(1400);expect(dialog).not_to_be_visible()
         expect(launch).to_have_class(__import__('re').compile('ring-idle'))
-        launch.tap();page.wait_for_timeout(400);page.locator('[data-ring-group=radar]').tap();expect(dialog.locator('[data-ring-action^=radar-bot-]')).to_have_count(14);page.locator('.ring-center').tap()
+        launch.tap();page.wait_for_timeout(400);page.locator('[data-ring-group=radar]').tap();expect(dialog.locator('[data-ring-action^=radar-bot-]')).to_have_count(15);page.locator('.ring-center').tap()
         expect(dialog).not_to_be_visible();expect(launch).to_have_class(__import__('re').compile('ring-idle'));expect(page.locator('#dock')).not_to_have_class(__import__('re').compile('collapsed'))
         launch.tap();page.wait_for_timeout(400);page.locator('[data-ring-group=radar]').tap()
         expect(dialog.get_by_role('button',name='Alfa Bot',exact=True)).to_be_visible()
@@ -161,6 +161,10 @@ with sync_playwright() as p:
         expect(dialog.get_by_role('button',name='RBB Bot',exact=True)).to_be_visible()
         dialog.get_by_role('button',name='RBB Bot',exact=True).tap();expect(dialog).not_to_be_visible()
         expect(page.locator('[data-unified-bot=rev]')).to_be_visible()
+        launch.tap();page.wait_for_timeout(400);page.locator('[data-ring-group=radar]').tap()
+        expect(dialog.get_by_role('button',name='GERAR-CZF Bot',exact=True)).to_be_visible()
+        dialog.get_by_role('button',name='GERAR-CZF Bot',exact=True).tap();expect(dialog).not_to_be_visible()
+        expect(page.locator('[data-unified-bot=range]')).to_be_visible()
         launch.tap();page.wait_for_timeout(400);page.locator('[data-ring-group=draw]').tap()
         expect(dialog.locator('[data-ring-action=drawing-favorites]')).to_be_visible()
         assert dialog.locator('.ring-favorite-path').count()==1
