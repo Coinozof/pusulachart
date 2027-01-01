@@ -62,7 +62,7 @@ with sync_playwright() as p:
             tap('[data-ring-group=radar]')
             expect(dialog).to_have_attribute('data-hub','pnl')
             expect(center).to_have_accessible_name('Bot ana panelini aç')
-            expect(el('[data-ring-action^=radar-bot-]')).to_have_count(13)
+            expect(el('[data-ring-action^=radar-bot-]')).to_have_count(14)
         def check_fit(selector):
             assert page.evaluate("""selector=>{
               const c=document.querySelector('#pcMobRingDialog .ring-center'),r=c.getBoundingClientRect();

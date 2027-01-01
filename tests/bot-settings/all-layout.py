@@ -1,4 +1,4 @@
-"""All thirteen real Radar cards in desktop and iPhone WebKit viewport.
+"""All fourteen real Radar cards in desktop and iPhone WebKit viewport.
 No login or market-side effects; all inputs are isolated."""
 import os
 from playwright.sync_api import sync_playwright,expect
@@ -21,11 +21,11 @@ def assert_selected(button,context):
  assert (hi+.05)/(lo+.05)>=4.5 and (style['stroke'] is None or style['stroke']==style['ink']),(context,style)
  return style
 
-cards={'avwap':'#scAvwap3xPerfBtn','czf':'#scCzfMtfPerfBtn','alfa':'#scAlfaBotBtn','ict':'#scIctBotBtn',**{k:'#'+k+'Settings' for k in ['senior','hybrid','sniper','star','bakome','darula','apex','fractal','rev']}}
+cards={'avwap':'#scAvwap3xPerfBtn','czf':'#scCzfMtfPerfBtn','alfa':'#scAlfaBotBtn','ict':'#scIctBotBtn',**{k:'#'+k+'Settings' for k in ['senior','hybrid','sniper','star','bakome','darula','apex','fractal','rev','obvx']}}
 with sync_playwright() as p:
  engine=os.getenv('PUSULA_BROWSER_ENGINE','webkit')
  b=p.webkit.launch() if engine=='webkit' else p.chromium.launch(executable_path=os.getenv('CHROMIUM') or None,args=['--no-sandbox'])
- for w in (320,390,430,1366):
+ for w in map(int,os.getenv('PC_BOT_WIDTHS','320 390 430 1366').split()):
   pg=b.new_page(viewport={'width':w,'height':880},has_touch=w<768,is_mobile=w<768,locale='tr-TR',service_workers='block')
   pg.route('**/*',lambda r:r.continue_() if r.request.url.startswith((URL,'blob:')) else r.abort());pg.route_web_socket('**/*',lambda ws:None)
   errors=[];pageerrors=[]
@@ -34,12 +34,13 @@ with sync_playwright() as p:
   pg.on('requestfailed',lambda req: errors.append(req.url+' '+str(req.failure)))
   pg.goto(URL+'?botCardV3=preview')
   try:
-      pg.wait_for_function("document.querySelectorAll('[data-unified-bot]').length===13",timeout=20000)
+      pg.wait_for_function("document.querySelectorAll('[data-unified-bot]').length===14",timeout=20000)
   except Exception:
       print('Page errors:',pageerrors,flush=True);print('Browser diagnostics:',errors[-5:],flush=True)
       print('Mount diagnostics:',pg.evaluate('''()=>({ready:document.readyState, enabled:window.__pcUnifiedSettingsEnabled, policy:!!window.PusulaBotSettingsPolicy, view:!!window.PusulaBotSettingsView, adapters:!!window.PusulaBotSettingsAdapters, host:!!window.__pcIctHost, scope:!!window.PusulaBotScope, runtime:!!window.PusulaPaperRuntime, buttons:[...document.querySelectorAll('.radar-bot')].map(e=>[e.id,e.querySelector('[data-pc-unified-preview]')?.id]), mounted:[...document.querySelectorAll("[data-unified-bot]")].map(e=>e.dataset.unifiedBot), scripts:[...document.scripts].map(s=>s.src).filter(s=>s.includes("bot-settings")||s.includes("ict"))})'''),flush=True)
       raise
   pg.locator('#pcMobRadarBtn' if w<768 else '#workspaceRail [data-dock=scan]').click()
+  assert set(pg.locator('[data-unified-bot]').evaluate_all('els=>els.map(e=>e.dataset.unifiedBot)'))==set(cards)
   for key,gear in cards.items():
    gearButton=pg.locator(gear);idleGear=surface(gearButton)
    gearButton.click();card=pg.locator('[data-unified-bot='+key+']');expect(card).to_be_visible()
@@ -80,7 +81,21 @@ with sync_playwright() as p:
     pg.evaluate('id=>applyTheme(id,false)',original)
    eye.click();expect(eye).to_have_attribute('aria-pressed','false')
    card.get_by_role('button',name='KURALLAR',exact=True).click();expect(card.locator('.pc-unified-extra li').first).to_be_visible();card.get_by_role('button',name='BİLGİ',exact=True).click();expect(card.locator('.pc-unified-extra p').first).to_be_visible();card.get_by_role('button',name='BİLGİ',exact=True).click()
-   assert card.locator('[data-field=frame] option').evaluate_all("els=>els.map(x=>x.value)")==['all','15m','30m','1h','2h','4h','6h','12h','1d'],key
+   if key!='obvx':
+    assert card.locator('[data-field=frame] option').evaluate_all("els=>els.map(x=>x.value)")==['all','15m','30m','1h','2h','4h','6h','12h','1d'],key
+   else:
+    # Native 2h TZLEMA, both directions, locked leverage and reverse target.
+    assert card.locator('[data-field=frame] option').evaluate_all("els=>els.map(x=>x.value)")==['2h']
+    for field,value in {'frame':'2h','strategy':'tzlema','leverage':'1','target':'reverse','maxPair':'1'}.items():
+     control=card.locator('[data-field='+field+']')
+     expect(control).to_be_disabled()
+     expect(control).to_have_value(value)
+    for field in ('scope','allocation','amount','cash','available','maxOpen','maxFrame'):
+     expect(card.locator('[data-field='+field+']')).to_be_enabled()
+    expect(card.locator('[data-field=allocation]')).to_have_value('percent')
+    for field in ('amount','cash','available'):
+     expect(card.locator('[data-field='+field+']')).to_have_value('100')
+    expect(summary).to_have_attribute('data-bot-palette','nordic-blue-luxury')
    if key=='rev':
     alarm=card.get_by_role('button',name='ALARM',exact=True)
     expect(alarm).to_be_enabled()
@@ -99,6 +114,6 @@ with sync_playwright() as p:
     expect(panel).to_contain_text('Tarihsel test ve grafik önizlemesi alarm üretmez')
     alarm.click()
    pg.locator(gear).click()
-  assert pg.locator('[data-bot-palette]').evaluate_all('els=>new Set(els.map(e=>e.dataset.botPalette)).size')==13
-  print(engine,w,'13 actual cards PASS',flush=True);pg.close()
+  assert pg.locator('[data-bot-palette]').evaluate_all('els=>new Set(els.map(e=>e.dataset.botPalette)).size')==14
+  print(engine,w,'14 actual cards PASS',flush=True);pg.close()
  b.close()

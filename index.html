@@ -7833,7 +7833,7 @@ html #chartSetModal #csProfilePane #profStudioRoot .pc-liquid-auth .pc-liquid-fo
 <link rel="stylesheet" media="(max-width:767px)" href="mobile-trade.css?v=20261230-odak4">
 <link rel="stylesheet" media="(max-width:767px)" href="mobile-bots.css?v=20261231-history-two-row-table">
 <link rel="stylesheet" href="mobile-ring-menu.css?v=20261231-wheel-confirmed-status">
-<script src="mobile-ring-menu.js?v=20261231-wheel-partial"></script>
+<script src="mobile-ring-menu.js?v=20270101-obvx1"></script>
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" style="position:absolute">
@@ -11822,6 +11822,8 @@ allMtfBearish = arsi30m < avg30m and arsi4h < avg4h and arsi1d < avg1d
 alertcondition(allMtfBullish, title="Tüm MTF yükseliş", message="30dk, 4S ve günlük ARSI kendi ortalamalarının üstünde.")
 alertcondition(allMtfBearish, title="Tüm MTF düşüş", message="30dk, 4S ve günlük ARSI kendi ortalamalarının altında.")
 `;
+const OBV_X_2H_ID = 's_obvx_2h';
+const OBV_X_2H_SOURCE = "//@version=6\nstrategy(\"OBV-X 2s · TZLEMA 50/100\", shorttitle=\"OBV-X 2s\", overlay=true, pyramiding=0, initial_capital=100, default_qty_type=strategy.percent_of_equity, default_qty_value=99.9000999001, commission_type=strategy.commission.percent, commission_value=0.1, process_orders_on_close=false)\n// 2 saat, Binance USD-M. Teyit kapanışta; işlem sonraki mumun açılışında.\n// Grafik simülasyonudur, emir göndermez. İleri sanal işlemler kendi kaydındaki fiyatı kullanır.\nobv = ta.cum(math.sign(ta.change(close)) * volume)\ndelta = obv - ta.ema(obv, 18)\nspread = ta.stdev(delta, 42)\nwidth = ta.stdev(high - low, 42)\nshadow = spread != 0 ? delta / spread * width : 0.0\nsrc = ta.rsi((shadow > 0 ? high : low) + shadow, 28)\nzlema(x, length) =>\n    lag = math.max(1, int(math.round((length - 1) / 2)))\n    ta.ema(x + (x - x[lag]), length)\ntzlema(x, length) =>\n    a = zlema(x, length)\n    b = zlema(a, length)\n    c = zlema(b, length)\n    3 * (a - b) + c\nfast = tzlema(src, 50)\nslow = tzlema(src, 100)\nup = ta.crossover(fast, slow)\ndown = ta.crossunder(fast, slow)\nvar int consecutive = 0\nconsecutive := (bar_index == 0 or time - time[1] != 7200000 or na(volume)) ? 1 : consecutive + 1\nrecentVol = ta.highest(volume, 744)\neligible = timeframe.in_seconds() == 7200 and str.startswith(syminfo.tickerid, \"BINANCE:\") and str.endswith(syminfo.tickerid, \"USDT.P\") and consecutive >= 744 and recentVol > 0 and barstate.isconfirmed\nbuy = eligible and up\nsell = eligible and down\nif buy\n    strategy.entry(\"AL\", strategy.long)\nif sell\n    strategy.entry(\"SAT\", strategy.short)\nalertcondition(buy, title=\"OBV-X 2s AL\", message=\"OBV-X 2s AL\")\nalertcondition(sell, title=\"OBV-X 2s SAT\", message=\"OBV-X 2s SAT\")\n";
 const OBV_X_DEMA_ID = 't_obvx_dema';
 const OBV_X_DEMA_SOURCE = "//@version=6\nindicator(\n     title=\"OBV-X Modern\",\n     shorttitle=\"OBV-X\",\n     overlay=true,\n     timeframe=\"\",\n     max_bars_back=1000\n)\n\n//====================================================================\n// 01 • GENEL AYARLAR\n//====================================================================\n\ngroupGeneral = \"01 • Genel Ayarlar\"\n\nshowOBVMA      = input.bool(true, \"OBV Ana Ortalamalarını Göster\", group=groupGeneral)\nshowDEMA       = input.bool(true, \"DEMA'ları Göster\", group=groupGeneral)\nshowFills      = input.bool(true, \"Ortalamalar Arası Dolguları Göster\", group=groupGeneral)\nshowBackground = input.bool(true, \"Arka Planı Göster\", group=groupGeneral)\nshowBarColor   = input.bool(false, \"Mumları Renklendir\", group=groupGeneral)\nshowSignals    = input.bool(false, \"AL / SAT Sinyallerini Göster\", group=groupGeneral)\n\n//====================================================================\n// 02 • OBV ANA ORTALAMA AYARLARI\n//====================================================================\n\ngroupOBV = \"02 • OBV Ana Ortalama Ayarları\"\n\nwindowLen = input.int(\n     28,\n     minval=1,\n     title=\"OBV Window Length\",\n     group=groupOBV\n)\n\nvolumeLen = input.int(\n     12,\n     minval=1,\n     title=\"OBV Volume Smoothing\",\n     group=groupOBV\n)\n\nobvLen = input.int(\n     21,\n     minval=1,\n     title=\"OBV RSI Length\",\n     group=groupOBV\n)\n\nmaType = input.string(\n     defval=\"DEMA\",\n     title=\"Ana Ortalama Tipi\",\n     options=[\n         \"TDEMA\",\n         \"TTEMA\",\n         \"TEMA\",\n         \"DEMA\",\n         \"EMA\",\n         \"AVG\",\n         \"THMA\",\n         \"ZLEMA\",\n         \"ZLDEMA\",\n         \"ZLTEMA\",\n         \"DZLEMA\",\n         \"TZLEMA\",\n         \"LLEMA\",\n         \"NMA\"\n     ],\n     group=groupOBV\n)\n\n// Hızlı ve yavaş ana ortalama\nfastLen = input.int(\n     21,\n     minval=1,\n     title=\"Hızlı Ortalama Length\",\n     group=groupOBV\n)\n\nslowLen = input.int(\n     34,\n     minval=1,\n     title=\"Yavaş Ortalama Length\",\n     group=groupOBV\n)\n\n// NMA için ikinci uzunluk\nnmaLen2 = input.int(\n     26,\n     minval=1,\n     title=\"NMA İkinci Length\",\n     group=groupOBV\n)\n\nfastColor = input.color(\n     color.new(#00E676, 0),\n     \"Hızlı Ortalama Rengi\",\n     group=groupOBV\n)\n\nslowColor = input.color(\n     color.new(#FF1744, 0),\n     \"Yavaş Ortalama Rengi\",\n     group=groupOBV\n)\n\nobvBullColor = input.color(\n     color.new(#00C853, 0),\n     \"Yükseliş Rengi\",\n     group=groupOBV\n)\n\nobvBearColor = input.color(\n     color.new(#FF1744, 0),\n     \"Düşüş Rengi\",\n     group=groupOBV\n)\n\n//====================================================================\n// 03 • OBV HESAPLAMA\n//====================================================================\n\nsrc1 = close\n\npriceSpread = ta.stdev(\n     high - low,\n     windowLen\n)\n\nv = ta.cum(\n     math.sign(ta.change(src1)) * volume\n)\n\nsmooth = ta.ema(\n     v,\n     volumeLen\n)\n\nvSpread = ta.stdev(\n     v - smooth,\n     windowLen\n)\n\nshadow = vSpread != 0 ? (v - smooth) / vSpread * priceSpread : 0.0\n\nout = shadow > 0 ? high + shadow : low + shadow\n\nobvRsi = ta.rsi(\n     out,\n     obvLen\n)\n\nsrc = obvRsi\n\n//====================================================================\n// 04 • ORTALAMA FONKSİYONLARI\n//====================================================================\n\nnma(src, length1, length2) =>\n    safeLength2 = math.max(length2, 1)\n    lambda = length1 / safeLength2\n    alpha = lambda * (length1 - 1) / (length1 - lambda)\n    ma1 = ta.ema(src, length1)\n    ma2 = ta.ema(ma1, safeLength2)\n    (1 + alpha) * ma1 - alpha * ma2\n\ndema(src, len) =>\n    ma1 = ta.ema(src, len)\n    ma2 = ta.ema(ma1, len)\n    2 * ma1 - ma2\n\ntema(src, len) =>\n    ma1 = ta.ema(src, len)\n    ma2 = ta.ema(ma1, len)\n    ma3 = ta.ema(ma2, len)\n    3 * (ma1 - ma2) + ma3\n\ntdema(src, len) =>\n    ma1 = dema(src, len)\n    ma2 = dema(ma1, len)\n    ma3 = dema(ma2, len)\n    3 * (ma1 - ma2) + ma3\n\nttema(src, len) =>\n    ma1 = tema(src, len)\n    ma2 = tema(ma1, len)\n    ma3 = tema(ma2, len)\n    3 * (ma1 - ma2) + ma3\n\ntnma(src, len) =>\n    ma1 = nma(src, len, 3)\n    ma2 = nma(ma1, len, 3)\n    ma3 = nma(ma2, len, 3)\n    3 * (ma1 - ma2) + ma3\n\nhma(src, len) =>\n    halfLen = math.max(1, int(len / 2))\n    sqrtLen = math.max(1, int(math.round(math.sqrt(len))))\n    ta.wma(\n         2 * ta.wma(src, halfLen) - ta.wma(src, len),\n         sqrtLen\n    )\n\nthma(src, len) =>\n    ma1 = hma(src, len)\n    ma2 = hma(ma1, len)\n    ma3 = hma(ma2, len)\n    3 * (ma1 - ma2) + ma3\n\nzlema(src, len) =>\n    lag = math.max(1, int(math.round((len - 1) / 2)))\n    zlsrc = src + (src - src[lag])\n    ta.ema(zlsrc, len)\n\nzldema(src, len) =>\n    lag = math.max(1, int(math.round((len - 1) / 2)))\n    zlsrc = src + (src - src[lag])\n    dema(zlsrc, len)\n\nzltema(src, len) =>\n    lag = math.max(1, int(math.round((len - 1) / 2)))\n    zlsrc = src + (src - src[lag])\n    tema(zlsrc, len)\n\ndzlema(src, len) =>\n    ma1 = zlema(src, len)\n    ma2 = zlema(ma1, len)\n    2 * ma1 - ma2\n\ntzlema(src, len) =>\n    ma1 = zlema(src, len)\n    ma2 = zlema(ma1, len)\n    ma3 = zlema(ma2, len)\n    3 * (ma1 - ma2) + ma3\n\nllema(src, len) =>\n    srcnew = 0.25 * src + 0.50 * src[1] + 0.25 * src[2]\n    ta.ema(srcnew, len)\n\nlltema(src, len) =>\n    srcnew = 0.25 * src + 0.50 * src[1] + 0.25 * src[2]\n    tema(srcnew, len)\n\nmxma(src, len) =>\n    switch maType\n        \"EMA\"    => ta.ema(src, len)\n        \"DEMA\"   => dema(src, len)\n        \"TEMA\"   => tema(src, len)\n        \"TDEMA\"  => tdema(src, len)\n        \"TTEMA\"  => ttema(src, len)\n        \"THMA\"   => thma(src, len)\n        \"ZLEMA\"  => zlema(src, len)\n        \"ZLDEMA\" => zldema(src, len)\n        \"ZLTEMA\" => zltema(src, len)\n        \"DZLEMA\" => dzlema(src, len)\n        \"TZLEMA\" => tzlema(src, len)\n        \"LLEMA\"  => llema(src, len)\n        \"NMA\"    => nma(src, len, nmaLen2)\n        \"AVG\"    => math.avg(\n             ttema(src, len),\n             tdema(src, len)\n         )\n        => dema(src, len)\n\n//====================================================================\n// 05 • OBV ANA ORTALAMALARI\n//====================================================================\n\nmaFast = mxma(\n     src,\n     fastLen\n)\n\nmaSlow = mxma(\n     src,\n     slowLen\n)\n\nobvBull = maFast >= maSlow\nobvBear = maFast \u003c maSlow\n\nbuy = ta.crossover(\n     maFast,\n     maSlow\n)\n\nsell = ta.crossunder(\n     maFast,\n     maSlow\n)\n\n//====================================================================\n// 06 • ANA ORTALAMA ÇİZGİLERİ\n//====================================================================\n\nplot(\n     showOBVMA ? maFast : na,\n     title=\"OBV Fast MA\",\n     color=fastColor,\n     linewidth=2\n)\n\nplot(\n     showOBVMA ? maSlow : na,\n     title=\"OBV Slow MA\",\n     color=slowColor,\n     linewidth=2\n)\n\n//====================================================================\n// 07 • DEMA 20 / 50\n//====================================================================\n\ngroup20_50 = \"03 • DEMA 20 / 50\"\n\nlength20 = input.int(\n     20,\n     minval=1,\n     title=\"DEMA 20 Length\",\n     group=group20_50\n)\n\nlength50 = input.int(\n     50,\n     minval=1,\n     title=\"DEMA 50 Length\",\n     group=group20_50\n)\n\n// TÜM DEMA KAYNAKLARI VARSAYILAN OLARAK LOW\nsrc20 = input.source(\n     low,\n     \"DEMA 20 Source\",\n     group=group20_50\n)\n\nsrc50 = input.source(\n     low,\n     \"DEMA 50 Source\",\n     group=group20_50\n)\n\nshow20 = input.bool(\n     true,\n     \"DEMA 20 Göster\",\n     group=group20_50\n)\n\nshow50 = input.bool(\n     true,\n     \"DEMA 50 Göster\",\n     group=group20_50\n)\n\nshowFill20_50 = input.bool(\n     true,\n     \"20 / 50 Dolgu Göster\",\n     group=group20_50\n)\n\nbull20_50 = input.color(\n     #00E676,\n     \"Yükseliş Dolgu Rengi\",\n     group=group20_50\n)\n\nbear20_50 = input.color(\n     #FFD600,\n     \"Düşüş Dolgu Rengi\",\n     group=group20_50\n)\n\nline20Color = input.color(\n     #00E676,\n     \"DEMA 20 Çizgi Rengi\",\n     group=group20_50\n)\n\nline50Color = input.color(\n     #2962FF,\n     \"DEMA 50 Çizgi Rengi\",\n     group=group20_50\n)\n\nfillTrans20_50 = input.int(\n     80,\n     \"Dolgu Şeffaflığı\",\n     minval=0,\n     maxval=100,\n     group=group20_50\n)\n\n//====================================================================\n// 08 • DEMA 100 / 144\n//====================================================================\n\ngroup100_144 = \"04 • DEMA 100 / 144\"\n\nlength100 = input.int(\n     100,\n     minval=1,\n     title=\"DEMA 100 Length\",\n     group=group100_144\n)\n\nlength144 = input.int(\n     144,\n     minval=1,\n     title=\"DEMA 144 Length\",\n     group=group100_144\n)\n\nsrc100 = input.source(\n     low,\n     \"DEMA 100 Source\",\n     group=group100_144\n)\n\nsrc144 = input.source(\n     low,\n     \"DEMA 144 Source\",\n     group=group100_144\n)\n\nshow100 = input.bool(\n     true,\n     \"DEMA 100 Göster\",\n     group=group100_144\n)\n\nshow144 = input.bool(\n     true,\n     \"DEMA 144 Göster\",\n     group=group100_144\n)\n\nshowFill100_144 = input.bool(\n     true,\n     \"100 / 144 Dolgu Göster\",\n     group=group100_144\n)\n\nbull100_144 = input.color(\n     #00BCD4,\n     \"Yükseliş Dolgu Rengi\",\n     group=group100_144\n)\n\nbear100_144 = input.color(\n     #2962FF,\n     \"Düşüş Dolgu Rengi\",\n     group=group100_144\n)\n\nline100Color = input.color(\n     #00BCD4,\n     \"DEMA 100 Çizgi Rengi\",\n     group=group100_144\n)\n\nline144Color = input.color(\n     #2962FF,\n     \"DEMA 144 Çizgi Rengi\",\n     group=group100_144\n)\n\nfillTrans100_144 = input.int(\n     80,\n     \"Dolgu Şeffaflığı\",\n     minval=0,\n     maxval=100,\n     group=group100_144\n)\n\n//====================================================================\n// 09 • DEMA 200 / 233\n//====================================================================\n\ngroup200_233 = \"05 • DEMA 200 / 233\"\n\nlength200 = input.int(\n     200,\n     minval=1,\n     title=\"DEMA 200 Length\",\n     group=group200_233\n)\n\nlength233 = input.int(\n     233,\n     minval=1,\n     title=\"DEMA 233 Length\",\n     group=group200_233\n)\n\nsrc200 = input.source(\n     low,\n     \"DEMA 200 Source\",\n     group=group200_233\n)\n\nsrc233 = input.source(\n     low,\n     \"DEMA 233 Source\",\n     group=group200_233\n)\n\nshow200 = input.bool(\n     true,\n     \"DEMA 200 Göster\",\n     group=group200_233\n)\n\nshow233 = input.bool(\n     true,\n     \"DEMA 233 Göster\",\n     group=group200_233\n)\n\nshowFill200_233 = input.bool(\n     true,\n     \"200 / 233 Dolgu Göster\",\n     group=group200_233\n)\n\nbull200_233 = input.color(\n     #FF9800,\n     \"Yükseliş Dolgu Rengi\",\n     group=group200_233\n)\n\nbear200_233 = input.color(\n     #F44336,\n     \"Düşüş Dolgu Rengi\",\n     group=group200_233\n)\n\nline200Color = input.color(\n     #FF9800,\n     \"DEMA 200 Çizgi Rengi\",\n     group=group200_233\n)\n\nline233Color = input.color(\n     #F44336,\n     \"DEMA 233 Çizgi Rengi\",\n     group=group200_233\n)\n\nfillTrans200_233 = input.int(\n     80,\n     \"Dolgu Şeffaflığı\",\n     minval=0,\n     maxval=100,\n     group=group200_233\n)\n\n//====================================================================\n// 10 • DEMA 300 / 377\n//====================================================================\n\ngroup300_377 = \"06 • DEMA 300 / 377\"\n\nlength300 = input.int(\n     300,\n     minval=1,\n     title=\"DEMA 300 Length\",\n     group=group300_377\n)\n\nlength377 = input.int(\n     377,\n     minval=1,\n     title=\"DEMA 377 Length\",\n     group=group300_377\n)\n\nsrc300 = input.source(\n     low,\n     \"DEMA 300 Source\",\n     group=group300_377\n)\n\nsrc377 = input.source(\n     low,\n     \"DEMA 377 Source\",\n     group=group300_377\n)\n\nshow300 = input.bool(\n     true,\n     \"DEMA 300 Göster\",\n     group=group300_377\n)\n\nshow377 = input.bool(\n     true,\n     \"DEMA 377 Göster\",\n     group=group300_377\n)\n\nshowFill300_377 = input.bool(\n     true,\n     \"300 / 377 Dolgu Göster\",\n     group=group300_377\n)\n\nbull300_377 = input.color(\n     #9E9E9E,\n     \"Yükseliş Dolgu Rengi\",\n     group=group300_377\n)\n\nbear300_377 = input.color(\n     #212121,\n     \"Düşüş Dolgu Rengi\",\n     group=group300_377\n)\n\nline300Color = input.color(\n     #9E9E9E,\n     \"DEMA 300 Çizgi Rengi\",\n     group=group300_377\n)\n\nline377Color = input.color(\n     #212121,\n     \"DEMA 377 Çizgi Rengi\",\n     group=group300_377\n)\n\nfillTrans300_377 = input.int(\n     80,\n     \"Dolgu Şeffaflığı\",\n     minval=0,\n     maxval=100,\n     group=group300_377\n)\n\n//====================================================================\n// 11 • DEMA HESAPLAMALARI\n//====================================================================\n\ne20 = ta.ema(\n     src20,\n     length20\n)\n\ne21 = ta.ema(\n     e20,\n     length20\n)\n\ndema20 = 2 * e20 - e21\n\ne50 = ta.ema(\n     src50,\n     length50\n)\n\ne51 = ta.ema(\n     e50,\n     length50\n)\n\ndema50 = 2 * e50 - e51\n\ne100 = ta.ema(\n     src100,\n     length100\n)\n\ne101 = ta.ema(\n     e100,\n     length100\n)\n\ndema100 = 2 * e100 - e101\n\ne144 = ta.ema(\n     src144,\n     length144\n)\n\ne145 = ta.ema(\n     e144,\n     length144\n)\n\ndema144 = 2 * e144 - e145\n\ne200 = ta.ema(\n     src200,\n     length200\n)\n\ne201 = ta.ema(\n     e200,\n     length200\n)\n\ndema200 = 2 * e200 - e201\n\ne233 = ta.ema(\n     src233,\n     length233\n)\n\ne234 = ta.ema(\n     e233,\n     length233\n)\n\ndema233 = 2 * e233 - e234\n\ne300 = ta.ema(\n     src300,\n     length300\n)\n\ne301 = ta.ema(\n     e300,\n     length300\n)\n\ndema300 = 2 * e300 - e301\n\ne377 = ta.ema(\n     src377,\n     length377\n)\n\ne378 = ta.ema(\n     e377,\n     length377\n)\n\ndema377 = 2 * e377 - e378\n\n//====================================================================\n// 12 • DEMA TREND RENKLERİ\n//====================================================================\n\ncolor20_50 = dema20 >= dema50 ? bull20_50 : bear20_50\n\ncolor100_144 = dema100 >= dema144 ? bull100_144 : bear100_144\n\ncolor200_233 = dema200 >= dema233 ? bull200_233 : bear200_233\n\ncolor300_377 = dema300 >= dema377 ? bull300_377 : bear300_377\n\n//====================================================================\n// 13 • DEMA ÇİZGİLERİ\n//====================================================================\n\np20 = plot(\n     showDEMA and show20 ? dema20 : na,\n     title=\"DEMA 20\",\n     color=line20Color,\n     linewidth=2\n)\n\np50 = plot(\n     showDEMA and show50 ? dema50 : na,\n     title=\"DEMA 50\",\n     color=line50Color,\n     linewidth=2\n)\n\np100 = plot(\n     showDEMA and show100 ? dema100 : na,\n     title=\"DEMA 100\",\n     color=line100Color,\n     linewidth=2\n)\n\np144 = plot(\n     showDEMA and show144 ? dema144 : na,\n     title=\"DEMA 144\",\n     color=line144Color,\n     linewidth=2\n)\n\np200 = plot(\n     showDEMA and show200 ? dema200 : na,\n     title=\"DEMA 200\",\n     color=line200Color,\n     linewidth=2\n)\n\np233 = plot(\n     showDEMA and show233 ? dema233 : na,\n     title=\"DEMA 233\",\n     color=line233Color,\n     linewidth=2\n)\n\np300 = plot(\n     showDEMA and show300 ? dema300 : na,\n     title=\"DEMA 300\",\n     color=line300Color,\n     linewidth=2\n)\n\np377 = plot(\n     showDEMA and show377 ? dema377 : na,\n     title=\"DEMA 377\",\n     color=line377Color,\n     linewidth=2\n)\n\n//====================================================================\n// 14 • ORTALAMALAR ARASI DOLGULAR\n//====================================================================\n\nfill(\n     p20,\n     p50,\n     color= showDEMA and showFills and showFill20_50 ? color.new(color20_50, fillTrans20_50) : na,\n     title=\"DEMA 20 / 50 Dolgu\"\n)\n\nfill(\n     p100,\n     p144,\n     color= showDEMA and showFills and showFill100_144 ? color.new(color100_144, fillTrans100_144) : na,\n     title=\"DEMA 100 / 144 Dolgu\"\n)\n\nfill(\n     p200,\n     p233,\n     color= showDEMA and showFills and showFill200_233 ? color.new(color200_233, fillTrans200_233) : na,\n     title=\"DEMA 200 / 233 Dolgu\"\n)\n\nfill(\n     p300,\n     p377,\n     color= showDEMA and showFills and showFill300_377 ? color.new(color300_377, fillTrans300_377) : na,\n     title=\"DEMA 300 / 377 Dolgu\"\n)\n\n//====================================================================\n// 15 • ARKA PLAN AYARLARI\n//====================================================================\n\ngroupBG = \"07 • Arka Plan\"\n\nbgBullColor = input.color(\n     #00C853,\n     \"Yükseliş Arka Plan Rengi\",\n     group=groupBG\n)\n\nbgBearColor = input.color(\n     #FF1744,\n     \"Düşüş Arka Plan Rengi\",\n     group=groupBG\n)\n\nbgTransparency = input.int(\n     92,\n     \"Arka Plan Şeffaflığı\",\n     minval=0,\n     maxval=100,\n     group=groupBG\n)\n\nbgUseCross = input.bool(\n     true,\n     \"21 / 34 Durumuna Göre Arka Plan\",\n     group=groupBG\n)\n\n// 21 > 34 = yükseliş\n// 21 \u003c 34 = düşüş\n\nbgStateColor = maFast >= maSlow ? bgBullColor : bgBearColor\n\nbgcolor(\n     showBackground and bgUseCross ? color.new(bgStateColor, bgTransparency) : na,\n     title=\"OBV Trend Arka Planı\"\n)\n\n//====================================================================\n// 16 • MUM RENKLENDİRME\n//====================================================================\n\nbarColor = maFast >= maSlow ? obvBullColor : obvBearColor\n\nbarcolor(\n     showBarColor ? barColor : na\n)\n\n//====================================================================\n// 17 • AL / SAT SİNYALLERİ\n//====================================================================\n\nplotshape(\n     showSignals and buy,\n     title=\"AL\",\n     style=shape.labelup,\n     location=location.belowbar,\n     color=obvBullColor,\n     text=\"AL\",\n     textcolor=color.white,\n     size=size.tiny\n)\n\nplotshape(\n     showSignals and sell,\n     title=\"SAT\",\n     style=shape.labeldown,\n     location=location.abovebar,\n     color=obvBearColor,\n     text=\"SAT\",\n     textcolor=color.white,\n     size=size.tiny\n)\n\n//====================================================================\n// 18 • ALARM KOŞULLARI\n//====================================================================\n\nalertcondition(\n     buy,\n     title=\"OBV-X AL\",\n     message=\"OBV-X: Hızlı ortalama yavaş ortalamayı yukarı kesti.\"\n)\n\nalertcondition(\n     sell,\n     title=\"OBV-X SAT\",\n     message=\"OBV-X: Hızlı ortalama yavaş ortalamayı aşağı kesti.\"\n)\n\n//====================================================================\n// 19 • RSI\n//====================================================================\n\ngroupRSI = \"08 • RSI\"\n\nshowRSIInfo = input.bool(\n     false,\n     \"RSI Hesabını Aktif Tut\",\n     group=groupRSI\n)\n\nrsiSource = close\n\nrsiLength = input.int(\n     14,\n     minval=1,\n     title=\"RSI Length\",\n     group=groupRSI\n)\n\nemaRSILength = input.int(\n     12,\n     minval=1,\n     title=\"RSI EMA Length\",\n     group=groupRSI\n)\n\nupRSI = ta.rma(\n     math.max(ta.change(rsiSource), 0),\n     rsiLength\n)\n\ndownRSI = ta.rma(\n     -math.min(ta.change(rsiSource), 0),\n     rsiLength\n)\n\nrsiValue = downRSI == 0 ? 100 : upRSI == 0 ? 0 : 100 - 100 / (1 + upRSI / downRSI)\n\nemaRSI = ta.ema(\n     rsiValue,\n     emaRSILength\n)\n\n// RSI grafik üzerinde gösterilmiyor.\n// Hesaplama korunuyor.\nrsiState = showRSIInfo ? emaRSI : na";
 const RSI_PRO_2_ARSI_ID = 'p_rsi_pro_2_arsi';
@@ -11865,6 +11867,7 @@ add(FLOW_TREND_ID,'OI Trend','birlesik','Fiyat trendi ve seçili borsalardaki a�
 add(PLUS_ONE_R_ID,'OI + Spot Trend · +1R','strateji','OI ve spot teyitli trend girişleri, teyitli pivot stopu ve +1R kapanışından sonra maliyet dahil başa baş koruması.',PLUS_ONE_R_SOURCE,{compatV6:true,isNew:true});
 const ma=(id,name,fn,desc)=>add(id,name,'klasik',desc,H+'indicator("'+name+'", overlay=true)\nlen = input.int(20, "Uzunluk", minval=1)\nsrc = input.source(close, "Kaynak")\nplot('+fn+'(src, len), "'+name+'", color=color.blue, linewidth=2)');
 add(ARSI_MTF_ID,'ARSI MTF - Sade','momentum','Grafik, kısa, orta ve uzun zaman dilimlerinde ARSI ve ortalaması',ARSI_MTF_SOURCE,{compatV6:true});
+add(OBV_X_2H_ID,'OBV-X 2s · TZLEMA 50/100','strateji','OBVX · Binance USD-M (.P) · 2 saat · 42/18/28 · AL / SAT ve ÇIKIŞ. Kayıt yoksa sonraki açılıştan strateji önizlemesi.',OBV_X_2H_SOURCE,{compatV6:true,isNew:true,shortName:'OBV-X 2s'});
 add(OBV_X_DEMA_ID,'OBV-X Modern (OBV+DEMA)','trend','OBV-X Modern · OBV+RSI ana ortalamaları (DEMA/TEMA/ZLEMA/NMA), DEMA 20/50/100/144/200/233/300/377 bulutları ve AL/SAT sinyalleri',OBV_X_DEMA_SOURCE,{compatV6:true,isNew:true});
 add(RSI_PRO_2_ARSI_ID,'RSI Pro 2 - Kiyotaka (ARSI)','momentum','RSI Pro 2 (Kiyotaka) + ARSI MTF hesaplama formülü · Fast/Slow ARSI, Signal çizgisi, uyumsuzluklar ve mum üstü/altı AL-SAT etiketleri',RSI_PRO_2_ARSI_SOURCE,{compatV6:true,isNew:true});
 add('p_sqzmom_lb','Squeeze Momentum Indicator [LazyBear]','momentum','Momentum histogramı ve Bollinger/Keltner sıkışması · LazyBear',"//@version=5\n// Original by LazyBear: https://www.tradingview.com/script/nqQ1DT5a-Squeeze-Momentum-Indicator-LazyBear/\n// Mozilla Public License 2.0: https://mozilla.org/MPL/2.0/\n// PusulaChart Pine v5 port of the submitted legacy version.\nindicator(\"Squeeze Momentum Indicator [LazyBear]\", shorttitle=\"SQZMOM_LB\", overlay=false)\n\nlength = input.int(20, title=\"BB Length\", minval=1)\nmult = input.float(2.0, title=\"BB MultFactor\", minval=0, tooltip=\"Bu eski sürümde BB sapması KC katsayısıyla hesaplanır. Bu alan özgün ayarlarla uyumluluk için korunur.\")\nlengthKC = input.int(20, title=\"KC Length\", minval=1)\nmultKC = input.float(1.5, title=\"KC MultFactor\", minval=0)\nuseTrueRange = input.bool(true, title=\"Use TrueRange (KC)\")\n\nbasis = ta.sma(close, length)\n// Preserve the uploaded variant: BB deviation uses multKC, not mult.\ndev = multKC * ta.stdev(close, length)\nupperBB = basis + dev\nlowerBB = basis - dev\nma = ta.sma(close, lengthKC)\nkcRange = useTrueRange ? (na(close[1]) ? na : ta.tr) : (high - low)\nrangema = ta.sma(kcRange, lengthKC)\nupperKC = ma + rangema * multKC\nlowerKC = ma - rangema * multKC\n\nsqzOn = (lowerBB > lowerKC) and (upperBB < upperKC)\nsqzOff = (lowerBB < lowerKC) and (upperBB > upperKC)\nnoSqz = not sqzOn and not sqzOff\n\nmidChannel = (ta.highest(high, lengthKC) + ta.lowest(low, lengthKC)) / 2\nvalue = ta.linreg(close - (midChannel + ma) / 2, lengthKC, 0)\nprevious = nz(value[1])\nbarColor = value > 0 ? (value > previous ? #00e676 : #4caf50) : (value < previous ? #f23645 : #880e4f)\nsqueezeColor = noSqz ? #2196f3 : sqzOn ? #000000 : #787b86\nplot(value, title=\"Momentum\", color=barColor, style=plot.style_histogram, linewidth=4)\nplot(0, title=\"Sıkışma\", color=squeezeColor, style=plot.style_cross, linewidth=2)",{compatV6:true,isNew:true});
@@ -15011,6 +15014,8 @@ function* drawChart() {
   }
   yield;
   const tradeSlots=new Map();
+  const obvxEntry=state.lib.act.find(a=>a.id===OBV_X_2H_ID&&chartIndicatorVisible('pine:'+a.uid)&&isObvxStudy(libraryItem(a.id)));
+  const obvxEnabled=(obvxEntry && obvxEntry.appearance?.objects?.signals!==false)||window.__pcObvxChartVisible?.();
   const revEntry=pineList.find(({a})=>isOriginalRevBotStudy(libraryItem(a.id)));
   const revIndicator=revEntry?.out||null;
   const revShared=(revEntry||window.__pcRevChartVisible?.())?pineChartInstance({id:'p_czf_liq_next',uid:'__rev_shared_chart',inputs:{}},chartWindow):null;
@@ -15021,7 +15026,9 @@ function* drawChart() {
   };
   const revRecorded=revIndicator?window.__pcRevRecorded?.({bars,curSym,curTf})||[]:null;
   
-  const paintPineOnMain = ({out}) => {
+  const paintPineOnMain = ({a,out}) => {
+    // The original strategy and bot share one drawing pass. Custom Pine copies remain independent.
+    if (obvxEntry && a.id===OBV_X_2H_ID && window.__pcObvxPaint) return [];
     // The bot ledger is the single authority for execution labels. Never mix unmatched Pine entries with recorded trades.
     const view=out===revIndicator?{...out,shapes:out.shapes.filter(sh=>!revBotExecutionShape(sh)&&!revBotDivergenceShape(sh))}:out;
     return paintPineSteps(ctx, view, { tradeSlots,bars, xOf, y, i0, i1, pw, bw, top:0, bottom:mainH, mode:out.meta.overlay ? 'main' : 'sig' });
@@ -15582,6 +15589,11 @@ function* drawChart() {
     try { window.__pcPaintIctBot(ctx, { tradeSlots,bars, xOf, y, i0, i1, pw, bw, mainH, curSym, curTf }); } catch (e) { console.error('[ICT Bot paint]', e); }
   }
   if(typeof window.__pcPaintOtherBots==='function') {try{window.__pcPaintOtherBots(ctx,{tradeSlots,bars,xOf,y,i0,i1,pw,bw,mainH,curSym,curTf,revIndicator,revShared,revRecorded,revCandidateVisible});}catch(e){console.error('[Radar bot paint]',e);}}
+  if(obvxEnabled && !priceFirst && !isLoading && window.__pcObvxPaint){
+    window.__pcObvxPaint(ctx,{tradeSlots,bars,xOf,y,i0,i1,pw,bw,mainH,curSym,curTf,
+      feed:activeMarketFeed,replay:replay.active,confirmed:pineBarConfirmed(bars.at(-1),curTf),
+      more:()=>requestOlderHistory(true),loadingMismatch:marketIntervalMismatch});
+  }
   /* TRADINGVIEW ALARMS & LAST LINE */
   state.alarms.forEach(a => {
     priceAlarmLevels(a).forEach((pv, vi) => {
@@ -25890,12 +25902,16 @@ function setIndicatorEnabled(id,enabled,{scan = false} = {}) {
   renderWlContext();
   if (scan) scanWatchlistSignals(true);
 }
+window.__pcSelectObvxFrame=()=>{
+  if(!obvxMarket(curSym)){toast('OBV-X 2s · Binance USD-M (.P) paritesi seçin.');return;}
+  if(curTf.ms!==7200000&&!replay.active){setTimeframe('2s');toast('OBV-X · 2 saatlik grafik açıldı.');}
+};
 function libToggle(it) {
   if (it.native === 'spotTaker') { setSpotTakerEnabled(!state.ind.spotTaker); return; }
   if (it.native === 'elliott') { setIndicatorEnabled('elliott',!isIndicatorEnabled('elliott')); return; }
   if (it.native) { setIndicatorEnabled(it.native,!isIndicatorEnabled(it.native),{scan:true}); return; }
   const k = state.lib.act.findIndex(a => a.id === it.id);
-  if (k >= 0) { setChartIndicatorHidden('pine:'+state.lib.act[k].uid,false); state.lib.act.splice(k,1); } else ensureAct(it.id);
+  if (k >= 0) { setChartIndicatorHidden('pine:'+state.lib.act[k].uid,false); state.lib.act.splice(k,1); } else {ensureAct(it.id);if(isObvxStudy(it))window.__pcSelectObvxFrame();}
   saveState(); sched(); refreshPineEditorActions(); wlSignals.clear(); scanWatchlistSignals(true);
 }
 function tfPine(tf = curTf) { const ms = tf.ms; return ms >= 2592e6 ? 'M' : ms >= 6048e5 ? 'W' : ms >= 864e5 ? String(Math.round(ms / 864e5)) + 'D' : String(Math.max(1, Math.round(ms / 6e4))); }
@@ -27921,6 +27937,8 @@ const REV_BOT_SIGNAL_INPUTS=Object.freeze({
   'NU/GU · iki mum kırılımıyla üç mum teyit':true,'İzleme kırılımında ara kâr %':75,
   'REV · sonraki tek mum renk teyidi':true
 });
+function isObvxStudy(it){return it?.id===OBV_X_2H_ID && it.code===OBV_X_2H_SOURCE;}
+function obvxMarket(sym){return sym?.src==='bnf' && /^[A-Z0-9]{2,25}USDT\.P$/.test(sym.s);}
 function isOriginalRevBotStudy(item){return item?.id==='p_czf_liq_next'&&item.code===libraryDefaultById.get(item.id)?.code;}
 function revBotChartInputs(item,input){return isOriginalRevBotStudy(item)?{...input,...REV_BOT_SIGNAL_INPUTS}:input;}
 function revBotDivergenceShape(sh){return /^REV (?:NU|GU) (?:LONG|SHORT)$/.test(sh.title||'');}
@@ -27985,6 +28003,7 @@ function studyPineOptions(item, symbol, chartTf, input, sourceBars, viewport, st
   const last=sourceBars.at(-1);
   const lastConfirmed=!last || (replay.active && sourceBars===bars) || pineBarConfirmed(last,chartTf);
   const basic={inputs:input,tf:tfPine(chartTf),sym:symbol.s,mintick:Math.pow(10,-(symbol.d || 2)),lastConfirmed};
+  if(isObvxStudy(item))return {...basic,compatV6:true,sym:obvxMarket(symbol)?'BINANCE:'+symbol.s:'UNSUPPORTED'};
   if (!item.compatV6) return basic;
   const ticker = isBinanceMarket(symbol) ? 'BINANCE:' + symbol.s : symbol.s;
   const basecurrency = symbol.base || (symbol.src === 'bn' ? symbol.id.replace(/(?:FDUSD|BUSD|USDT|USDC|TUSD|USDP|BTC|ETH|BNB|TRY|EUR)$/, '') : (symbol.fx?.[0] || ''));
@@ -36611,7 +36630,7 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
     const execPill = $('#bt-exec-pill');
     if (execPill) {
       const m = sp.executionModel === 'intrabar' ? 'Alt Mum' : 'OHLC';
-      const t = sp.execTiming === 'next_open' ? 'Sonraki Açılış' : 'Kapanış';
+      const t = $('#bt-sig-pair')?.dataset.pcSig==='obvx'||sp.execTiming==='next_open' ? 'Sonraki Açılış' : 'Kapanış';
       const lev = (sp.longLev > 1 || sp.shortLev > 1) ? ` · ${sp.longLev}x` : '';
       execPill.textContent = `⚙ ${m} · ${t}${lev}`;
     }
@@ -36721,6 +36740,12 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
       return { pairs: [spec], spec };
     }
     const code = selected?.item?.code || '';
+    if(isObvxStudy(selected?.item)){
+      const spec=getSignalPairSpec('al_sat');
+      if(sel&&sel.dataset.pcSig!=='obvx'){sel.dataset.pcSig='obvx';sel.replaceChildren(new Option(spec.label,spec.mode));sel.disabled=false;}
+      sp.signalPair=spec.mode;
+      return {pairs:[spec],spec};
+    }
     const originalMakine=selected?.item?.id==='s_czf_makine_sta'&&code===libraryDefaultById.get('s_czf_makine_sta')?.code;
     const pairs = originalMakine?SIGNAL_PAIR_DEFS.filter(pair=>pair.mode==='al_sat'):scanIndicatorSignalPairs(code, selected?.inst);
     if (!sel) return { pairs, spec: pairs[0] || null };
@@ -36844,8 +36869,8 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
     return { sigs, sigReasons, exits, buyCount, sellCount, found: buyCount + sellCount, pairLabel: spec.label };
   }
 
-  function simulatePortfolio(candles, firstIdx, sigs, sigReasons, rbbExits, makineTechnical=false) {
-    const nextOpen = !!rbbExits && sp.execTiming === 'next_open';
+  function simulatePortfolio(candles, firstIdx, sigs, sigReasons, rbbExits, makineTechnical=false, obvxOpen=false) {
+    const nextOpen = obvxOpen || (!!rbbExits && sp.execTiming === 'next_open');
     const ic = Math.max(1, Number(sp.capital) || 1000);
     const commRate = Math.max(0, Number(sp.commission) || 0);
     const commType = sp.commissionType || 'percent';
@@ -36978,7 +37003,7 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
       } else if (reversing) {
         closePos(i, price, sigReasons[signalIdx] || (sg > 0 ? 'AL Kapanışı' : 'SAT Kapanışı'));
       }
-      if (sg && (!reversing || sp.flipOnOpposite)) {
+      if (sg && (!reversing || obvxOpen || sp.flipOnOpposite)) {
         openOrAdd(i, sg, sigReasons[signalIdx] || (sg > 0 ? 'AL' : 'SAT'));
       }
     };
@@ -36986,7 +37011,7 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
     for (let i = firstIdx; i < candles.length; i++) {
       const b = candles[i];
       // Never fill on the signal candle's own open or look past the test range.
-      if (nextOpen && i > firstIdx) processSignal(i - 1, i, b.o);
+      if (nextOpen && (i > firstIdx || obvxOpen && i > 0)) processSignal(i - 1, i, b.o);
 
       // Update MFE / MAE & check TP / SL / Trailing Stop on active position
       if (pos) {
@@ -37393,7 +37418,7 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
       rows.splice(1,0,['Sermaye tükenmesi · sanal hesap sonlandırıldı (emir değil)',btISO(e.t)+' UTC · '+fmtCur(e.adjustment)+' '+c,'—','—']);
     }
     el.innerHTML = `<table class="bt-stats-table">
-      <thead><tr><th>Performans Metriği</th><th>Tümü</th><th>${res.meta?.rbb ? 'AL' : 'Long (AL)'}</th><th>${res.meta?.rbb ? 'SAT' : 'Short (SAT)'}</th></tr></thead>
+      <thead><tr><th>Performans Metriği</th><th>Tümü</th><th>${res.meta?.rbb||res.meta?.obvx ? 'AL' : 'Long (AL)'}</th><th>${res.meta?.rbb||res.meta?.obvx ? 'SAT' : 'Short (SAT)'}</th></tr></thead>
       <tbody>${rows.map(([m, a, l, s]) => `<tr><td>${m}</td><td>${a}</td><td>${l}</td><td>${s}</td></tr>`).join('')}</tbody>
     </table>`;
   }
@@ -37449,14 +37474,21 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
     const untilMs = untilStr ? (Date.parse(untilStr + 'T00:00:00Z') + 86400000) : (bars.at(-1).t + 1);
 
     const rbb = isOriginalRevBotStudy(selected.item);
+    const obvx=isObvxStudy(selected.item);
+    if(obvx){
+      clearRbbReport();
+      if(!obvxMarket(curSym)||curTf.ms!==7200000||activeMarketFeed!=='bnf'||marketIntervalMismatch){
+        $('#bt-status').textContent='OBV-X · Binance USD-M (.P) ve 2 saatlik grafik gerekli.';return;
+      }
+    }
     if(originalMakine)clearRbbReport(); // reset only the visible run, not any saved report/settings
     let firstIdx = bars.findIndex(b => b.t >= fromMs);
-    if(originalMakine&&(firstIdx<0||!Number.isFinite(fromMs)||!Number.isFinite(untilMs)||fromMs>=untilMs)){
+    if((obvx||originalMakine)&&(firstIdx<0||!Number.isFinite(fromMs)||!Number.isFinite(untilMs)||fromMs>=untilMs)){
       window.__pcProResultActive=false;$('#bt-result').hidden=true;$('#bt-status').textContent='Geçerli tarih aralığında kapalı mum bulunamadı.';return;
     }
     if (firstIdx < 0) firstIdx = rbb ? bars.length : 0;
     let lastIdx = bars.length - 1;
-    if(originalMakine){
+    if(originalMakine||obvx){
       while(lastIdx>=firstIdx&&(!pineBarConfirmed(bars[lastIdx],curTf)||pineBarCloseTime(bars[lastIdx],curTf)>untilMs))lastIdx--;
     }else if (rbb) {
       clearRbbReport();
@@ -37495,6 +37527,16 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
         }
         ex={sigs,sigReasons,buyCount,sellCount,found:buyCount+sellCount,pairLabel:'AL / SAT'};
       }
+      if(obvx){
+        if(!window.__pcObvxSignals)throw Error('OBV-X henüz yüklenmedi.');
+        const sigs=window.__pcObvxSignals(sliceBars);
+        const sigReasons=sigs.map(dir=>dir===1?'AL':dir===-1?'SAT':'');
+        let buyCount=0,sellCount=0;
+        for(let i=Math.max(0,firstIdx-1);i<lastIdx;i++){
+          if(sigs[i]===1)buyCount++;else if(sigs[i]===-1)sellCount++;
+        }
+        ex={sigs,sigReasons,buyCount,sellCount,found:buyCount+sellCount,pairLabel:'AL / SAT'};
+      }
       if (ex.found === 0) {
         window.__pcProResultActive = true;
         $('#bt-result').hidden = true;
@@ -37505,10 +37547,10 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
         return;
       }
 
-      proResult = simulatePortfolio(sliceBars,firstIdx,ex.sigs,ex.sigReasons,ex.exits,originalMakine);
+      proResult = simulatePortfolio(sliceBars,firstIdx,ex.sigs,ex.sigReasons,ex.exits,originalMakine,obvx);
 
       proResult.meta = {
-        ...(rbb ? { rbb: true } : {}),
+        ...(rbb ? { rbb: true } : obvx ? { obvx: true } : {}),
         name: selected.item.name,
         symbol: curSym.s,
         tf: (typeof tfObj === 'function' && tfObj() ? tfObj().lbl : (state.tfKey || '1h')),
@@ -37526,13 +37568,13 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
         ? 'Teknik etiket: '+ex.buyCount+' AL / '+ex.sellCount+' SAT · Sanal giriş: '+makine.entries
           +' · Seçili Test Et risk/komisyon ayarları.'
           +(makine.capitalExhaustion?' · '+btISO(makine.capitalExhaustion.t)+' UTC mumu: sermaye tükendi, test durdu; sonraki teknik sinyaller emir değildir. Emir kaydı değil, sanal hesap sonlandırması.':'')
-        : rbb ? 'RBB · ' + ex.buyCount + ' AL · ' + ex.sellCount + ' SAT · ' + proResult.trades.length + ' işlem' +
+        : obvx ? 'OBV-X · 2 saat · '+ex.buyCount+' AL · '+ex.sellCount+' SAT · Sonraki açılış · Seçili test maliyetleri ve risk kuralları.' : rbb ? 'RBB · ' + ex.buyCount + ' AL · ' + ex.sellCount + ' SAT · ' + proResult.trades.length + ' işlem' +
           (sp.executionModel === 'intrabar' ? ' · Grafik mumları kullanıldı.' : '') : '';
       $('#bt-result').hidden = false;
       $('#bt-export-csv').disabled = false;
       $('#bt-save-report').disabled = false;
       // Only the native strategy() report, never a previous run, can be archived.
-      $('#bt-save-journal').disabled = rbb || originalMakine;
+      $('#bt-save-journal').disabled = rbb || originalMakine || obvx;
       $('#bt-curve-start').textContent = fmtDateShort(sliceBars[firstIdx].t);
       $('#bt-curve-end').textContent = fmtDateShort(sliceBars.at(-1).t);
 
@@ -37579,7 +37621,7 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
       [],
       ['İşlem No', 'Yön', 'Durum', 'Giriş Tarihi', 'Giriş Fiyatı', 'Çıkış Tarihi', 'Çıkış Fiyatı', 'Boyut', 'Hacim', 'Ücretler', 'Lehte Hareket', 'Lehte %', 'Aleyhte Hareket', 'Aleyhte %', 'Kümülatif K/Z', 'Kümülatif %', 'Kapanış Sonrası Bakiye', 'Net K/Z', 'Net %', 'Açıklama'],
       ...proResult.trades.map(t => [
-        t.num, m.rbb ? (t.dir > 0 ? 'AL' : 'SAT') : (t.dir > 0 ? 'LONG' : 'SHORT'), t.status,
+        t.num, m.rbb||m.obvx ? (t.dir > 0 ? 'AL' : 'SAT') : (t.dir > 0 ? 'LONG' : 'SHORT'), t.status,
         fmtDateShort(t.entryT), t.entryPrice.toFixed(4),
         t.exitT ? fmtDateShort(t.exitT) : 'AÇIK', t.exitPrice.toFixed(4),
         t.qty.toFixed(6), t.volume.toFixed(2), (-t.fees).toFixed(2),
@@ -37616,7 +37658,8 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
     }
     const body = $('#spModalBody');
     if (!body) return;
-    const rbb = isOriginalRevBotStudy(sel?.item);
+    const obvx = isObvxStudy(sel?.item);
+    const rbb = isOriginalRevBotStudy(sel?.item)||obvx;
     if (spActiveModalTab === 'props') {
       body.innerHTML = `
         <div class="sp-sec">Genel</div>
@@ -37632,7 +37675,7 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
 
         <div class="sp-sec">Detaylandırma ve Gerçekleşme</div>
         <div class="sp-row"><label>Çubuk detaylandırması</label><select id="spExec" class="sel"><option value="ohlc" ${sp.executionModel==='ohlc'?'selected':''}>Varsayılan (OHLC 4 fiyat)</option><option value="intrabar" ${sp.executionModel==='intrabar'?'selected':''}>Alt zaman dilimi</option></select></div>
-        <div class="sp-row"><label>Komut dosyası çalıştırma</label><select id="spTiming" class="sel"><option value="close" ${sp.execTiming==='close'?'selected':''}>Çubuk kapanışında</option><option value="next_open" ${sp.execTiming==='next_open'?'selected':''}>Sonraki mum açılışında</option></select></div>
+        <div class="sp-row"><label>Komut dosyası çalıştırma</label><select id="spTiming" class="sel" ${obvx?'disabled':''}><option value="close" ${!obvx&&sp.execTiming==='close'?'selected':''}>Çubuk kapanışında</option><option value="next_open" ${obvx||sp.execTiming==='next_open'?'selected':''}>Sonraki mum açılışında</option></select></div>
 
         <div class="sp-sec">Aracı Kurum Emülatörü</div>
         <div class="sp-row"><label>Komisyon</label><div class="sp-pair"><input id="spComm" class="inp" type="number" min="0" max="10" step="0.01" value="${sp.commission}"><select id="spCommType" class="sel"><option value="percent" ${sp.commissionType==='percent'?'selected':''}>Yüzde (%)</option><option value="fixed" ${sp.commissionType==='fixed'?'selected':''}>Emir başına sabit</option></select></div></div>
@@ -37678,14 +37721,15 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
         return `<div class="sp-row"><label>${esc(f.title || f.key)}</label><input class="inp" type="${isNum ? 'number' : 'text'}" step="${f.type === 'int' ? '1' : 'any'}" data-sp-inp="${esc(f.key)}" data-sp-type="${f.type || 'str'}" value="${esc(curVal ?? '')}"></div>`;
       }).join('');
     } else {
-      body.innerHTML = (rbb ? `
+      body.innerHTML = (obvx ? `<div class="sp-sec">OBV-X · AL / SAT</div>
+        <p>2 saat · TZLEMA 50/100. Sinyal kapanışta, giriş ve ters yön çıkışı sonraki açılışta. Bu test kendi risk ve maliyet ayarlarını kullanır.</p>` : rbb ? `
         <div class="sp-sec">RBB · AL / SAT</div>
         <p>Yalnız kapanmış mumların giriş, çıkış ve stop sinyalleri kullanılır. Botun kısmi kâr alımı ve eklemeleri bu teste dahil değildir.</p>` : `
         <div class="sp-sec">Otomatik AL / SAT Sinyal Algılama</div>
         <p style="margin:0;font-size:11.5px;color:var(--muted);line-height:1.45">Grafikte açık olan göstergelerin etiket (label), şekil (plotshape) veya kesişim sinyalleri aşağıdaki anahtar kelimelerle otomatik olarak Long (AL) ve Short (SAT) emirlerine dönüştürülür.</p>
         <div class="sp-row"><label>AL / Long anahtar kelimeleri</label><input id="spBuyKw" class="inp" type="text" value="${esc(sp.buyKeywords)}"></div>
         <div class="sp-row"><label>SAT / Short anahtar kelimeleri</label><input id="spSellKw" class="inp" type="text" value="${esc(sp.sellKeywords)}"></div>`) + `
-        <div class="sp-row"><label>Ters sinyalde pozisyon çevir (Flip)</label><input id="spFlip" type="checkbox" ${sp.flipOnOpposite ? 'checked' : ''} style="width:16px;height:16px"></div>
+        <div class="sp-row"><label>Ters sinyalde pozisyon çevir (Flip)</label><input id="spFlip" type="checkbox" ${obvx?'disabled':''} ${obvx||sp.flipOnOpposite ? 'checked' : ''} style="width:16px;height:16px"></div>
       `;
     }
   }
@@ -37704,7 +37748,7 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
       sp.slPct = Math.max(0, Number($('#spSl')?.value) || 0);
       sp.trailPct = Math.max(0, Number($('#spTrail')?.value) || 0);
       sp.executionModel = $('#spExec')?.value || 'ohlc';
-      sp.execTiming = $('#spTiming')?.value || 'close';
+      if(!isObvxStudy(sel?.item)) sp.execTiming = $('#spTiming')?.value || 'close';
       sp.commission = Math.max(0, Number($('#spComm')?.value) || 0);
       sp.commissionType = $('#spCommType')?.value || 'percent';
       sp.longLev = Math.max(1, Math.min(125, Number($('#spLongLev')?.value) || 1));
@@ -37725,7 +37769,7 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
     } else if (spActiveModalTab === 'signals') {
       if ($('#spBuyKw')) sp.buyKeywords = ($('#spBuyKw').value || DEF_PREFS.buyKeywords).trim();
       if ($('#spSellKw')) sp.sellKeywords = ($('#spSellKw').value || DEF_PREFS.sellKeywords).trim();
-      sp.flipOnOpposite = Boolean($('#spFlip')?.checked);
+      if(!isObvxStudy(sel?.item)) sp.flipOnOpposite = Boolean($('#spFlip')?.checked);
     }
     saveSp();
   }
@@ -37783,12 +37827,12 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
     const elig = btStrategies();
     const selInd = elig.find(({ inst }) => inst.uid === sp.lastUid) || elig[0];
     const sync = syncSignalPairSelect(selInd, { resetToPrompt: true });
-    if (isOriginalRevBotStudy(selInd?.item) || proResult?.meta?.rbb || proResult?.makineExecution) clearRbbReport();
+    if (isOriginalRevBotStudy(selInd?.item) || isObvxStudy(selInd?.item) || proResult?.meta?.obvx || proResult?.meta?.rbb || proResult?.makineExecution) clearRbbReport();
     saveSp();
     window.__pcProResultActive = false;
     $('#bt-result').hidden = true;
     if (sync.spec) {
-      $('#bt-status').textContent = 'RBB · AL / SAT seçildi. Test Et düğmesine basın.';
+      $('#bt-status').textContent = (isObvxStudy(selInd?.item)?'OBV-X 2s':'RBB')+' · AL / SAT seçildi. Test Et düğmesine basın.';
       triggerBlink2($('#bt-run'));
     } else if (!sync.pairs.length) {
       $('#bt-status').textContent = selInd
@@ -37870,7 +37914,7 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
   $('#bt-save-report')?.addEventListener('click', (e) => {
     if (!proResult) return;
     e.stopImmediatePropagation();
-    const prefs = proResult.meta?.rbb ? { ...sp, buyKeywords: 'AL', sellKeywords: 'SAT', signalPair: 'al_sat' } : sp;
+    const prefs = proResult.meta?.obvx ? {...sp,execTiming:'next_open',flipOnOpposite:true,buyKeywords:'AL',sellKeywords:'SAT',signalPair:'al_sat'} : proResult.meta?.rbb ? { ...sp, buyKeywords: 'AL', sellKeywords: 'SAT', signalPair: 'al_sat' } : sp;
     const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), prefs, result: proResult }, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -37939,6 +37983,7 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
     const _sel = _elig.find(({ inst }) => inst.uid === picker?.value) || _elig[0];
     if (_sel && picker && picker.value !== _sel.inst.uid) picker.value = _sel.inst.uid;
     const _sync = syncSignalPairSelect(_sel, { blinkIfEmpty: Boolean(opts.blinkIfEmpty) });
+    syncStratPills();
     if (bars.length && (!$('#bt-from').value || !$('#bt-until').value)) {
       $('#bt-from').value = sp.from || btISO(bars[0].t);
       $('#bt-until').value = sp.until || btISO(bars.at(-1).t);
@@ -37947,7 +37992,7 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
     if (opts.autoRun && !proResult && _sync.spec && _elig.length && bars.length) {
       runProBacktest();
     } else if (!proResult && _sel && !window.__pcProResultActive && !isOriginalRevBotStudy(_sel.item)) {
-      $('#bt-status').textContent = _sync.pairs.length
+      $('#bt-status').textContent = isObvxStudy(_sel.item)?'OBV-X · 2 saat · AL / SAT · Sonraki açılış.':_sync.pairs.length
         ? `"${_sel.item.name}" için sinyal koşulunu seçin.`
         : `"${_sel.item.name}" kodunda AL/SAT, LONG/SHORT veya BUY/SELL sinyal koşulu bulunamadı.`;
     } else if (opts.onOpen && proResult) {
@@ -46715,7 +46760,7 @@ function paperOpenPnl(trade,mark) {
 // Independent ICT host: public USD-M only; never substitute spot or private account data.
 window.__pcRelayResearchBotEvent=(x,prefs)=>{
   const message=window.PusulaBotEventText?.format(x),api=window.PusulaBotJournalDisplay;
-  const show=api?.isRbb(x.bot)?api.rbbText:text=>text;
+  const show=x.bot==='OBV-X'||api?.isRbb(x.bot)?api.rbbText:text=>text;
   const title=message?.title??show(x.bot+' · '+(x.kind==='entry'?'İşlem Açıldı':x.kind==='tp'?x.detail:'İşlem Kapandı'));
   const body=message?.body??show(x.sym+' '+(x.side===1?'LONG':'SHORT')+' · '+x.tf+' · '+fmt(x.price,8)+' · '+x.detail+' (Sanal)');
   const notification=prefs.notification!==false;
@@ -47601,7 +47646,7 @@ const journalBotTag=value=>{
   return /^avwap[ -]+3xg?$/i.test(tag)?'AVWAP-3XG':PusulaBotJournalDisplay.isRbb(tag)?'RBB':tag;
 };
 function rbbJournalTrade(trade){
-  return isBotTestRow(trade)?PusulaBotJournalDisplay.isRbb(trade.botTag??trade.bot):
+  return isBotTestRow(trade)?(trade.botTag==='OBV-X'||PusulaBotJournalDisplay.isRbb(trade.botTag??trade.bot)):
     trade.source==='indicator'&&trade.indicatorId==='p_czf_liq_next';
 }
 const journalSideLabel=trade=>rbbJournalTrade(trade)?PusulaBotJournalDisplay.rbbSide(trade.side):trade.side;
@@ -48062,7 +48107,7 @@ function renderJournal({paperRefresh=false}={}) {
         ? 'Filtrelenen tüm işlemlerin toplamı (filtre temizlenince aylık moda döner)'
         : `${curMonthLabel} Aylık Sayaç (Yeni ay başladığında otomatik sıfırlanır)`;
     }
-    const rbb=journalTestFilters.scan?journalTestFilters.scan==='RBB':filteredRows.some(rbbJournalTrade);
+    const rbb=journalTestFilters.scan?['RBB','OBV-X'].includes(journalTestFilters.scan):filteredRows.some(rbbJournalTrade);
     const filterOpts={ rbb, scans: allScans, syms: allSyms, sides: allSides, statuses: allStatuses, keepHeader: aiRows.length > 0 || allScans.length > 0 };
     journalDisplayedTestRows=filteredRows;
     journalClearScope={rows:filteredRows.filter(r=>!r.cloudPaper),shared:false,label:'Test Et · Ekrandaki yerel filtre'};
@@ -57894,7 +57939,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="rejection-context.js?v=20261225quality1"></script>
 <script src="ict-model.js?v=202612271015"></script>
 <script src="ict-portfolio.js?v=market-close1"></script>
-<script src="research-journal.js?v=20270101-close-cash"></script>
+<script src="research-journal.js?v=20270101-obvx1"></script>
 <style>div[data-pc-unified-preview] > .pc-rule-tools{display:none!important}</style>
 <script src="bot-settings-policy.js?v=card4-save"></script>
 <script src="bot-settings-structure.js?v=card3"></script>
@@ -57902,10 +57947,10 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="bot-settings-native.js?v=rev6"></script>
 <script src="hybrid-bot/market-pulse-engine.js?v=card3"></script>
 <script src="bot-settings-market.js?v=card3"></script>
-<script src="bot-premium-summary.js?v=20270101-rbb-al-sat"></script>
-<script src="bot-wheel-pnl.js?v=20261231-wheel-partial"></script>
-<script src="bot-settings-view.js?v=20270101-rbb-al-sat-cash"></script>
-<script src="bot-settings-events.js?v=20270101-rbb-al-sat"></script>
+<script src="bot-premium-summary.js?v=20270101-obvx1"></script>
+<script src="bot-wheel-pnl.js?v=20270101-obvx1"></script>
+<script src="bot-settings-view.js?v=20270101-obvx1"></script>
+<script src="bot-settings-events.js?v=20270101-obvx1"></script>
 <script src="alfa-pa-v2/kraken-pairs.js?v=20261231-venue-bots"></script>
 <script src="bot-settings-adapters.js?v=20270101-close-cash"></script>
 <script>window.__pcUnifiedSettingsEnabled=new URLSearchParams(location.search).get('botCardV3')==='preview'||(!['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).get('botCardV3')!=='legacy');</script>
@@ -57928,9 +57973,10 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="market-pulse/financial-review.js?v=202612261210"></script>
 <script src="bot-setup-view.js?v=202612261359"></script>
 <script src="bot-card-rules.js?v=card4"></script>
-<script src="bot-chart-tools.js?v=20270101-rbb-al-sat"></script>
-<script src="paper-market-close-data.js?v=market-close2"></script>
+<script src="bot-chart-tools.js?v=20270101-obvx2"></script>
+<script src="paper-market-close-data.js?v=20270101-obvx1"></script>
 <script type="module" src="rev-czf-bot-panel.mjs?v=20270101-rbb-al-sat"></script>
+<script type="module" src="obvx-bot-panel.mjs?v=20270101-obvx2"></script>
 <script src="don-czf-retired.js?v=1"></script>
 <script src="alfa-pa-v2/paper-session.js?v=20270101-close-cash" defer></script>
 <script src="alfa-pa-v2/research.js?v=20261225pa2" defer></script>

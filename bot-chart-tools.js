@@ -9,7 +9,7 @@ const redraw=()=>window.__pcIctHost?.()?.sched?.();
 const btn=(title,html)=>{const b=document.createElement('button');b.type='button';b.title=title;b.setAttribute('aria-label',title);b.innerHTML=html;return b};
 const eyeIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="ict-eye-slash" d="m3 3 18 18"/></svg>';
 const bellIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 20a2 2 0 0 0 4 0"/></svg>';
-const research=[['hybrid','Alfa + ICT Hibrit Bot','HBR'],['sniper','Sniper SMC Bot','SNP'],['star','STAR-EA Bot','STAR'],['bakome','BAKOME Gold Scalper','BAK'],['darula','Darula ICT-EA Bot','DAR'],['apex','APEX Kill Zone Bot','APEX'],['senior','ICT Senior Bot','ICT-S'],['fractal','Fractal Ultra Pro Bot','FRCT'],['rev','RBB Bot','RBB']];
+const research=[['hybrid','Alfa + ICT Hibrit Bot','HBR'],['sniper','Sniper SMC Bot','SNP'],['star','STAR-EA Bot','STAR'],['bakome','BAKOME Gold Scalper','BAK'],['darula','Darula ICT-EA Bot','DAR'],['apex','APEX Kill Zone Bot','APEX'],['senior','ICT Senior Bot','ICT-S'],['fractal','Fractal Ultra Pro Bot','FRCT'],['rev','RBB Bot','RBB'],['obvx','OBV-X Bot','OBVX']];
 const researchKeys=new Set(research.map(x=>x[0]));
 const labels=[['alfa','Alfa Bot','ALFA'],['avwap','AVWAP-3XG','3XG'],['czf','CZF MTF','CZF'],...research];
 const source=(key)=>researchKeys.has(key)?q('#'+key+'BotCard'):key==='alfa'?q('#scAlfaBotPanel'):q('[data-radar-bot="'+(key==='avwap'?'AVWAP-3X':'CZF MTF')+'"]');
@@ -22,7 +22,8 @@ function renderResearchAlarm(key,parent){
  const fields=[['enabled','Bot alarmı açık'],['entry','İşlem açıldığında / eklendiğinde'],['tp','TP gerçekleştiğinde'],['exit','İşlem kapandığında'],['sound','Sesli bildirim']];
  const status=document.createElement('p');status.setAttribute('role','status');status.dataset.alarmSave='';status.textContent='Tercihler otomatik kaydedilir.';
  for(const [k,label] of fields){
-  const l=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=!!cfg[k];check.dataset.alarmOption=k;l.append(check,document.createTextNode(' '+label));
+  if(key==='obvx'&&k==='tp')continue;
+  const l=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=!!cfg[k];check.dataset.alarmOption=k;l.append(check,document.createTextNode(' '+(key==='obvx'&&k==='entry'?'İşlem açıldığında':label)));
   check.onchange=()=>{const before={...cfg};cfg[k]=check.checked;if(k==='enabled'&&check.checked)cfg.armedAt=Date.now();const ok=save();
    if(!ok)Object.assign(cfg,before);
    for(const container of all('[data-research-alarm]'))if(container.dataset.researchAlarm===key){
@@ -33,6 +34,7 @@ function renderResearchAlarm(key,parent){
   };box.append(l);
  }
  const n=document.createElement('p');n.textContent='Yalnız gerçek ileri sanal giriş/ekleme/TP/çıkışlar. Tarihsel test ve grafik önizlemesi alarm üretmez. Telefon bildirimi için cihaz eşleştirme ve çalışan bot/veri bağlantısı gerekir.';
+ if(key==='obvx')n.textContent='Yalnız çalışan sanal botun giriş ve çıkışları bildirilir. Tarihsel test alarm üretmez. Açık ekran ve veri bağlantısı gerekir.';
  box.append(status,n);parent.append(box);
 }
 window.__pcRenderResearchAlarm=renderResearchAlarm;
@@ -76,13 +78,13 @@ function mount(key,label,short){
  const alfaEye=q('#scAlfaOverlayBtn');
  const setAlfaVisible=(v)=>{if(key==='alfa'&&alfaEye&&alfaEye.classList.contains('on')!==v)alfaEye.click()};
  const sync=()=>{orb.hidden=!setup.attached;orb.dataset.visible=String(setup.visible);eye.setAttribute('aria-pressed',String(setup.visible));eye.querySelector('.ict-eye-slash').style.display=setup.visible?'none':'';show.textContent=setup.attached&&setup.visible?'Grafikte göster ✓':'Grafikte göster';show.classList.toggle('on',setup.attached&&setup.visible);const status=key==='alfa'?(q('#alfaPa2Badge')?.textContent==='Açık'?'Açık':q('#scAlfaStatePill')?.textContent):(isResearch?q('#'+key+'Badge'):q('.radar-bot-state',root))?.textContent;orb.dataset.running=String(/çalışıyor|aktif|test et|açık/i.test(status||'')&&!/durdur|kapalı/i.test(status||''));const badge=isResearch?q('#'+key+'Badge'):null;if(badge)badge.dataset.phase=orb.dataset.running==='true'?'active':'idle';save()};
- show.onclick=()=>{setup.attached=setup.visible=true;setAlfaVisible(true);sync();row.dispatchEvent(new CustomEvent('pc-bot-show',{detail:orb}));redraw();if(key==='alfa')window.__pcAlfaChartHint?.()};
+ show.onclick=()=>{if(key==='obvx')window.__pcSelectObvxFrame?.();setup.attached=setup.visible=true;setAlfaVisible(true);sync();row.dispatchEvent(new CustomEvent('pc-bot-show',{detail:orb}));redraw();if(key==='alfa')window.__pcAlfaChartHint?.()};
  ball.onclick=()=>ball.setAttribute('aria-expanded',String(orb.classList.toggle('open')));
  eye.onclick=()=>{setup.visible=!setup.visible;setAlfaVisible(setup.visible);sync();redraw();if(key==='alfa'&&setup.visible)window.__pcAlfaChartHint?.()};
  remove.onclick=()=>{setup.attached=false;setup.visible=false;setAlfaVisible(false);orb.classList.remove('open');ball.setAttribute('aria-expanded','false');close();sync();redraw()};
  function open(alarmMode){
   closeCards(card);close();const h=document.createElement('header'),title=document.createElement('strong'),x=btn('Kapat','×');title.textContent=label+(alarmMode?' · Alarm':' · Ayarlar');h.append(title,x);x.onclick=close;card.append(h);
-  if(isResearch&&alarmMode&&key==='rev'){renderResearchAlarm(key,card);card.hidden=false;return;}
+  if(isResearch&&alarmMode&&['rev','obvx'].includes(key)){renderResearchAlarm(key,card);card.hidden=false;return;}
   if(isResearch&&alarmMode){
     const fields=[['enabled','Bot alarmı açık'],['entry','İşlem açıldığında'],['tp','TP gerçekleştiğinde'],['exit','İşlem kapandığında'],['sound','Sesli bildirim']];
     const cfg=setup.alarmPrefs||(setup.alarmPrefs={enabled:!!setup.alarm,entry:true,tp:true,exit:true,sound:true,armedAt:Date.now()});
@@ -113,7 +115,7 @@ function mount(key,label,short){
   if(!f.childElementCount){const n=document.createElement('small');n.textContent='Bu cihazda düzenlenebilir ayar yok.';card.append(n)}
   card.hidden=false;
  }
- gear.onclick=()=>{if(window.__pcUnifiedSettingsEnabled&&window.PusulaBotSettingsView?.openRadar(key)){close();return;}open(false);};alarm.onclick=()=>open(true);if(key==='rev')alarm.id='revChartAlarm';
+ gear.onclick=()=>{if(window.__pcUnifiedSettingsEnabled&&window.PusulaBotSettingsView?.openRadar(key)){close();return;}open(false);};alarm.onclick=()=>open(true);if(key==='rev')alarm.id='revChartAlarm';if(key==='obvx')alarm.id='obvxChartAlarm';
  const statusEl=key==='alfa'?q('#scAlfaStatePill'):(isResearch?q('#'+key+'Badge'):q('.radar-bot-state',root));if(statusEl)new MutationObserver(sync).observe(statusEl,{childList:true,characterData:true,subtree:true});
  if(key==='alfa')window.__pcShowAlfaPaperLayer=()=>{
    setup.attached=setup.visible=true;sync();row.dispatchEvent(new CustomEvent('pc-bot-show',{detail:orb}));redraw();
@@ -216,9 +218,9 @@ function closePnlText(r){
 }
 function closeLines(r){return [Number.isFinite(r.amount)&&r.amount>0?'('+(r.preview?'≈':'')+dollar(r.amount)+(r.amountKind==='position'?' poz.)':' tem.)'):null,r.pct!=null?'(%'+r.pct.toLocaleString('tr-TR',{maximumFractionDigits:2})+')':null,r.net!=null?'('+(r.preview?'≈':'')+(r.net<0?'-':r.net>0?'+':'')+closePnlText(r)+')':null].filter(Boolean);}
 const pnlColor=r=>r.net==null?'#64748b':r.net>0?'#16a34a':r.net<0?'#dc2626':'#64748b';
-function drawTradeEntry(ctx,e,i,side,money,price,reversal=null,stack=new Map(),isAdd=false){
+function drawTradeEntry(ctx,e,i,side,money,price,reversal=null,stack=new Map(),isAdd=false,localSide=false){
  const bar=e.bars[i];if(!bar)return;drawPriceTriangle(ctx,e,i,price);const x=e.xOf(i),dir=side===1?'belowbar':'abovebar',col=side===1?'#2563eb':'#ea580c';
- const lines=[{text:isAdd?(side===1?'L-EKLE':'S-EKLE'):(side===1?'LONG':'SHORT'),color:col},...(money?[{text:'('+(money.preview?'≈':'')+dollar(money.amount)+(money.kind==='position'?' poz.':'')+')',color:col}]:[])];
+ const lines=[{text:isAdd?(side===1?'L-EKLE':'S-EKLE'):localSide?(side===1?'AL':'SAT'):(side===1?'LONG':'SHORT'),color:col},...(money?[{text:'('+(money.preview?'≈':'')+dollar(money.amount)+(money.kind==='position'?' poz.':'')+')',color:col}]:[])];
  if(reversal){const detail=closeLines(reversal);if(detail.length){lines.push({text:'────',color:'#64748b'});for(const text of detail)lines.push({text,color:text.endsWith('$)')?pnlColor(reversal):'#64748b'});}}
  const height=lines.length*12+5,prior=tradeSlot(stack,i,dir,height);let anchor=side===1?e.y(bar.l)+9+prior:e.y(bar.h)-9-prior-height;
  if(anchor<0||anchor+height>e.mainH){const alternate=side===1?'abovebar':'belowbar',n=tradeSlot(stack,i,alternate,height);anchor=side===1?e.y(bar.h)-9-n-height:e.y(bar.l)+9+n;}
@@ -274,7 +276,7 @@ const alerted=new Set();window.__pcResearchAlarmEvents=(key,events)=>{
  window.PusulaBotEventText?.record(key,events);const cfg=prefs[key]?.alarmPrefs;if(!cfg?.enabled)return;for(const x of events){if(!cfg[x.kind]||x.time<(cfg.armedAt||0)||Date.now()-x.time>3600000||alerted.has(x.id))continue;alerted.add(x.id);if(alerted.size>2500)alerted.delete(alerted.values().next().value);try{window.__pcRelayResearchBotEvent?.(x,cfg);}catch{}}};
 window.__pcResearchBotResult=(key,result,backtest)=>{if(!researchKeys.has(key))return;
  const list=result?[...(result.ledger||[]),...(result.openPositions||[])].map(r=>trade(r,key,!!backtest)):[];researchResults.set(key,list);if(!backtest){scanSeen.set(key,Date.now());researchPending.set(key,result?.pendingOrders||[]);filled.set(key,new Set([...(result?.ledger||[]),...(result?.openPositions||[])].map(p=>p.id).filter(Boolean)));}refresh(key);
- if(!backtest&&result){const seen=seenForward.get(key),now=new Set(list.filter(p=>p.side&&Number.isFinite(p.t)).map(p=>p.sym+'|'+p.side+'|'+p.t));if(seen&&prefs[key]?.alarm&&!prefs[key]?.alarmPrefs){for(const p of list){const id=p.sym+'|'+p.side+'|'+p.t;if(!now.has(id)||seen.has(id)||Date.now()-p.t>3600000)continue;seen.add(id);try{const title=research.find(x=>x[0]===key)[1];const msg=title+' · '+p.sym+' '+(key==='rev'?(p.side===1?'AL':'SAT'):(p.side===1?'LONG':'SHORT'))+' (sanal)';const fresh=window.pcLogAlarmCenterEvent?.({sym:p.sym,tf:p.tf,price:p.entry??p.price,t:p.t,title,msg,group:'bot',eventId:'research-legacy:'+key+':'+id,notice:{at:Date.now(),sound:true,pop:false}});if(fresh!==false){window.__pcIctHost?.()?.toast?.(msg);window.__pcIctHost?.()?.soundBot?.();}}catch{}}}seenForward.set(key,now);}else if(!result)seenForward.delete(key);redraw();
+ if(!backtest&&result){const seen=seenForward.get(key),now=new Set(list.filter(p=>p.side&&Number.isFinite(p.t)).map(p=>p.sym+'|'+p.side+'|'+p.t));if(seen&&prefs[key]?.alarm&&!prefs[key]?.alarmPrefs){for(const p of list){const id=p.sym+'|'+p.side+'|'+p.t;if(!now.has(id)||seen.has(id)||Date.now()-p.t>3600000)continue;seen.add(id);try{const title=research.find(x=>x[0]===key)[1];const msg=title+' · '+p.sym+' '+(['rev','obvx'].includes(key)?(p.side===1?'AL':'SAT'):(p.side===1?'LONG':'SHORT'))+' (sanal)';const fresh=window.pcLogAlarmCenterEvent?.({sym:p.sym,tf:p.tf,price:p.entry??p.price,t:p.t,title,msg,group:'bot',eventId:'research-legacy:'+key+':'+id,notice:{at:Date.now(),sound:true,pop:false}});if(fresh!==false){window.__pcIctHost?.()?.toast?.(msg);window.__pcIctHost?.()?.soundBot?.();}}catch{}}}seenForward.set(key,now);}else if(!result)seenForward.delete(key);redraw();
 };
 window.__pcOtherBotBacktest=(key,rows,sym)=>{results.set(key,rows.map(r=>trade({...r,sym:r.sym||sym},key,true)));redraw()};
 // Shared, read-only chart projection. Candidate marks never create a ledger fill.
@@ -329,6 +331,7 @@ function revRecorded(e){
   const sig=JSON.stringify([p.bt,p.t,p.entry,p.side]);if(seen.has(sig))return false;seen.add(sig);return true;});
 }
 window.__pcRevRecorded=revRecorded;
+window.__pcObvxChartVisible=()=>{const p=controls.get('obvx')?.setup;return !!(p?.attached&&p.visible);};
 window.__pcRevChartVisible=()=>{const p=controls.get('rev')?.setup;return !!(p?.attached&&p.visible);};
 window.__pcRevProjected=revProjected;
 // REV only: both toggles use the identical, single canvas label layer.
@@ -416,7 +419,7 @@ window.__pcPaintOtherBots=(ctx,e)=>{
  ctx.save();ctx.beginPath();ctx.rect(0,0,pw,mainH);ctx.clip();ctx.font='bold 10px sans-serif';ctx.textAlign='left';ctx.textBaseline='middle';
  for(const [key,label]of [['avwap','3XG'],['czf','CZF'],['alfa-v2','ALFA'],...research.map(([k,l,short])=>[k,short])]){
   const alfa=key==='alfa-v2';
-  if(kraken&&!alfa)continue;
+  if(kraken&&!alfa||key==='obvx'&&(window.__pcObvxPaint||e.curSym.src!=='bnf'))continue;
   const pref=controls.get(alfa?'alfa':key)?.setup,revIndicator=key==='rev'&&e.revIndicator;if(!(pref?.attached&&pref.visible)&&!revIndicator)continue;
   // Kraken and Binance USD-M can share the same base ticker, but never share a fill.
   const list=kraken?[]:[...rows.filter(r=>r.key===key).map(r=>trade(r,key,false)),...(results.get(key)||[]),...(researchResults.get(key)||[])];
@@ -450,7 +453,7 @@ window.__pcPaintOtherBots=(ctx,e)=>{
    if(!Number.isFinite(p.exit)&&!p.bt&&Number.isFinite(p.stop)){
      ctx.setLineDash?.([3,3]);for(const [level,kind,color]of [[p.entry,'GİRİŞ',col],[p.stop,'SL','#ef4444'],[p.tp1,'TP1','#16a34a'],[p.target,'TP','#16a34a']]){if(!Number.isFinite(level)||level<=0)continue;const pos=y(level);if(pos<0||pos>mainH)continue;ctx.strokeStyle=color;ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(Math.max(x,0),pos);ctx.lineTo(pw,pos);ctx.stroke?.();ctx.fillText(label+' '+kind,Math.max(0,pw-95),pos-7);}ctx.setLineDash?.([]);ctx.fillStyle=col;
    }
-   drawTradeEntry(ctx,e,i,p.side,p.money,p.entry,pairs.get(p)||null,exitStack);
+   drawTradeEntry(ctx,e,i,p.side,p.money,p.entry,pairs.get(p)||null,exitStack,false,key==='obvx');
   }
  }
  ctx.restore();

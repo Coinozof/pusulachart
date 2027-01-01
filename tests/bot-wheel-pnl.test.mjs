@@ -7,6 +7,7 @@ const mk=(id,status,pnl,entryAt=cut-86400000,exitAt=cut,other={})=>({id,status,p
 const shut=mk('closed','closed',12.5),open=mk('open','open',-3.25);
 const run=(key,rows,active=true)=>({key,active,rows});
 const unknown={closed:null,open:null,activeCount:null};
+const keys=['rev','avwap','czf','alfa','ict','senior','hybrid','sniper','star','bakome','darula','apex','fractal','obvx'];
 test('03:00 Istanbul inclusive cutoff, closed before cutoff excluded, open regardless of age',()=>{
  assert.equal(P.dayStart(cut),cut);assert.equal(P.dayStart(cut-1),cut-86400000);
  assert.deepEqual(P.aggregate([run('rev',[mk('old','closed',99,cut-86400000,cut-1),shut,open]),run('avwap',[mk('s','closed',.5),mk('q','open',6)]),run('alfa',[mk('inactive','closed',999)],false)],now),{closed:13,open:2.75,activeCount:2});
@@ -56,7 +57,6 @@ test('local adapter keeps forward paper of actual device, not mirrored Kraken or
  assert.equal(P.localRows([own],'ict',{device:null,mobile:false}),null);
 });
 test('public read uses verified account, bypasses stale cloud card, never reads archives or writes',()=>{
- const keys=['rev','avwap','czf','alfa','ict','senior','hybrid','sniper','star','bakome','darula','apex','fractal'];
  const before=new Map(['__pcPaperContext','PusulaAccountWorkspace','PusulaPremiumBotSummary','PusulaBotJournalDisplay'].map(k=>[k,globalThis[k]]));
  try {
   let owner='verified',context={owner,pending:true,mobile:true};
@@ -71,7 +71,6 @@ test('public read uses verified account, bypasses stale cloud card, never reads 
 });
 
 test('detailed status explains a missing client or degraded server without calling a partial total complete',()=>{
- const keys=['rev','avwap','czf','alfa','ict','senior','hybrid','sniper','star','bakome','darula','apex','fractal'];
  const before=new Map(['__pcPaperContext','PusulaAccountWorkspace','PusulaPremiumBotSummary','PusulaBotJournalDisplay'].map(k=>[k,globalThis[k]]));
  try{
   let owner='verified',context={owner,pending:true,mobile:true};
@@ -105,7 +104,6 @@ test('detailed status explains a missing client or degraded server without calli
 });
 
 test('Radar displays only labelled, verified subtotals while preserving strict full-account API',()=>{
- const keys=['rev','avwap','czf','alfa','ict','senior','hybrid','sniper','star','bakome','darula','apex','fractal'];
  const before=new Map(['__pcPaperContext','PusulaAccountWorkspace','PusulaPremiumBotSummary','PusulaBotJournalDisplay'].map(k=>[k,globalThis[k]]));
  try{
   const owner='verified',idle={loaded:true,confirmedAt:now,error:'',session:null};
@@ -145,4 +143,26 @@ test('Radar displays only labelled, verified subtotals while preserving strict f
   globalThis.PusulaAccountWorkspace.paperOwner=()=>'other';
   assert.deepEqual(P.readHub(now),{...unknown,status:'loading'});
  }finally{for(const [k,v]of before)if(v===undefined)delete globalThis[k];else globalThis[k]=v;}
+});
+
+
+test('fourteenth OBV-X bot is required in the wheel and contributes observed paper rows',()=>{
+ const before=new Map(['__pcPaperContext','PusulaAccountWorkspace','PusulaPremiumBotSummary','localStorage'].map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]));
+ try{
+  const owner='verified',device='dev',inactive={active:false,owner,mountedOwner:owner};
+  const row={...shut,id:'research:obvx:dev:2:BTCUSDT:100:1',botTag:'OBV-X',source:'ai_sim',researchPaper:true,runDevice:'desktop',quote:'USDT',pnl:7};
+  const carried={...open,id:'research:obvx:dev:2:BTCUSDT:200:-1',botTag:'OBV-X',source:'ai_sim',researchPaper:true,runDevice:'desktop',quote:'USDT',pnl:-3};
+  let obvx={key:'obvx',...inactive,active:true,at:now,rows:[row,carried,{...row,id:'research:obvx:other:2:BTCUSDT:100:1',pnl:99},{...row,id:'research:obvx:dev:2:BTCUSDT:50:1',note:'[Backtest]',pnl:99}]};
+  globalThis.__pcPaperContext=()=>({owner,mobile:false});
+  globalThis.PusulaAccountWorkspace={paperOwner:()=>owner,
+   ...Object.fromEntries(['readSpotState','alfaCloudRead','avwapCloudRead'].map(k=>[k,()=>({loaded:true,checkedAt:now,session:null})]))};
+  globalThis.PusulaPremiumBotSummary={readWheelSnapshots:()=>keys.filter(k=>k!=='obvx'||obvx).map(k=>k==='obvx'?obvx:{key:k,...inactive})};
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>device}});
+  assert.deepEqual(P.read(now),{closed:7,open:-3,activeCount:1});
+  obvx=null;
+  assert.deepEqual(P.read(now),unknown);
+  assert.deepEqual(P.readHub(now).issues.map(x=>x.key),['obvx']);
+  obvx={key:'obvx',...inactive};
+  assert.deepEqual(P.read(now),{closed:0,open:0,activeCount:0});
+ }finally{for(const [key,d]of before)if(d)Object.defineProperty(globalThis,key,d);else delete globalThis[key];}
 });

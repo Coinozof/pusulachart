@@ -10,7 +10,7 @@ with sync_playwright() as p:
   page.route('**/*',lambda r:r.continue_() if r.request.url.startswith((URL,'blob:')) else r.abort());page.route_web_socket('**/*',lambda ws:None)
   page.add_init_script("""(()=>{sessionStorage.setItem('pc-paper-runtime-v1:don-czf',JSON.stringify({version:1,value:{state:{cash:123,positions:{},ledger:[{id:'old-trade'}]}}}));sessionStorage.setItem('pc-paper-runtime-v1:don-czf:active','1');localStorage.setItem('pc-don-czf-backtest-v1','saved-test');sessionStorage.setItem('other-bot-fixture','untouched')})()""")
   page.goto(URL+'?botCardV3=preview',wait_until='domcontentloaded')
-  page.wait_for_function("document.querySelectorAll('#scBotRows .pc-premium-card').length===13",timeout=30000)
+  page.wait_for_function("document.querySelectorAll('#scBotRows .pc-premium-card').length===14",timeout=30000)
   page.wait_for_function("sessionStorage.getItem('pc-paper-runtime-v1:don-czf:active')===null",timeout=30000)
   expect(page.locator('#donBotCard')).to_have_count(0);expect(page.locator('#chartBotOrb-don')).to_have_count(0)
   assert page.evaluate("JSON.parse(sessionStorage.getItem('pc-paper-runtime-v1:don-czf')).value.state.ledger[0].id")== 'old-trade'

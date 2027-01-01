@@ -69,6 +69,10 @@ const css=`
 .pc-unified-label{display:flex;align-items:end;font-size:clamp(8.5px,1.35vw,12px);font-weight:650;line-height:1.05;height:18px;white-space:nowrap;letter-spacing:-.025em;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .pc-unified-field select,.pc-unified-field input,.pc-unified-output,.pc-unified-field button{display:block!important;max-width:100%!important;width:100%!important;min-width:0!important;height:31px!important;min-height:31px!important;padding:2px 4px!important;margin:0!important;box-sizing:border-box;font:600 clamp(9px,1.4vw,12px)/1 var(--font,system-ui)!important;border:1px solid var(--line,#b7c4bc)!important;border-radius:7px!important;color:inherit;white-space:nowrap;background:var(--input-bg,var(--panel,#f3f6f4));text-overflow:ellipsis}
 .pc-unified-field select{padding-right:13px!important;appearance:none;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 8px) 50%,calc(100% - 4px) 50%;background-size:4px 4px;background-repeat:no-repeat}
+/* WebKit counts intrinsic select text outside a narrow OBV-X grid cell.
+   Constrain the native label, not the whole card or its layout. */
+[data-unified-bot="obvx"] .pc-unified-field select{min-inline-size:0!important;max-inline-size:100%!important;overflow:hidden!important;text-overflow:ellipsis}
+[data-unified-bot="obvx"] .pc-unified-field select:is([data-field=strategy],[data-field=target]):disabled{background-image:none!important;padding-inline:2px!important}
 .pc-unified-field input[type=date]{font-size:clamp(8px,1.2vw,11px)!important;padding:1px!important}
 .pc-unified-field input[type=date]::-webkit-date-and-time-value{min-width:0;text-align:start}
 .pc-unified-field input[type=number]::-webkit-inner-spin-button,.pc-unified-field input[type=number]::-webkit-outer-spin-button{appearance:none;margin:0}
@@ -223,7 +227,7 @@ function historyTPText(r,price=fmt,side=r.side){
 // Build display cells separately from the original row used for fill and P/L math.
 function historyDisplay(r,adapterKey){
  const api=globalThis.PusulaBotJournalDisplay;
- const rbb=adapterKey==='rev'||api?.isRbb(r.botTag??r.bot);
+ const rbb=adapterKey==='rev'||adapterKey==='obvx'||r.botTag==='OBV-X'||api?.isRbb(r.botTag??r.bot);
  return {side:rbb?api.rbbSide(r.side):r.side,show:rbb?api.rbbText:text=>text};
 }
 function normalizeJournalRow(r,adapterKey){
@@ -511,6 +515,15 @@ function historyDetails(raw,r,rbb,tpInfo=historyTPMetrics(raw)){
  if(Number.isFinite(raw.signalAt??raw.signalTs))detail.push(['Sinyal zamanı',time(raw.signalAt??raw.signalTs)]);
  return {detail,events:executions.map(f=>event(f,historyPriceText)),columns:[source,realized,remaining,tp,qty,events.join(' | '),raw.market??null,raw.quote??null,raw.source??null,raw.slippage??null,executions.map(f=>event(f)).join(' | '),adds.map(f=>event(f)).join(' | '),...extraValues,time(raw.signalAt??raw.signalTs),fills.length,time(recent),basis,pct]};
 }
+function historyWorkbook(rows,adapterKey){
+   const rbb=adapterKey==='rev',table=historyTable(rows,adapterKey),cols=['Son kapanış net K/Z','Toplam net K/Z (açık dahil)','Son kapanış K/Z (%)','Toplam K/Z (%)'];
+   const costs=['Son kapanış maliyeti','Toplam giriş maliyeti','Son kapanış etiketi'];
+   const detailRows=table.map((row,i)=>{
+    const raw=rows[i],r=normalizeJournalRow(raw),net=historyNet(raw,r,rbb);
+    return [...row,...historyDetails(raw,r,rbb).columns,net.lastCost,net.fullCost,net.lastLabel,net.last,net.total,net.lastPct,net.totalPct];
+   });
+   return {headers:[...historyHeaders,...historyDetailColumns,...costs,...cols],rows:detailRows};
+}
 function appendHistoryRow(d,adapter,raw,r){
  const sum=E('summary','pc-unified-history-summary');
  const exitPrice=raw.status==='closed'?(raw.exitPrice??(r.exit!==r.exitTime?r.exit:null)):null;
@@ -525,7 +538,7 @@ function appendHistoryRow(d,adapter,raw,r){
   sum.append(b);
  }else sum.append(historyLabel('span','pc-history-symbol pc-history-merged',r.symbol));
  sum.append(historyLabel('span','pc-history-merged pc-history-frame',r.frame,historyFrame(raw,r)),
-  historyLabel('span','pc-history-merged pc-history-direction',r.side,rbb?r.side:historyDirection(r.side)),
+  historyLabel('span','pc-history-merged pc-history-direction',r.side,rbb||adapter.key==='obvx'?r.side:historyDirection(r.side)),
   historySplit('pc-history-entry',historyStamp(r.entryTime),historyPrice(r.entry,raw)),makeHistoryTP(tpInfo),
   historySplit('pc-history-exit',historyStamp(r.exitTime),historyPrice(exitPrice,raw)));
  const totals=historyNet(raw,r,rbb);
@@ -573,7 +586,7 @@ function summaryTools(view,adapter){
  trash.onclick=async()=>{const ac=adapter.canArchiveCloud?.();if(ac!=null){if(!ac||!window.confirm('Durdurulan Alfa Bulut oturumu arşivlenecek. Geçmiş silinmeyecek. Devam?'))return;try{await adapter.archiveCloud();}catch(e){window.alert(e.message);}sync();return;}const n=native();if(n&&!n.disabled){n.click();sync();return;}const a=archive();if(!a||a.disabled)return;if(!window.confirm('Durdurulan sanal bot oturumu arşivlenecek, işlem geçmişi silinmeyecek. Devam edilsin mi?'))return;a.click();sync();};
  let scheduled=false;const watch=new MutationObserver(()=>{if(scheduled)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;sync();});});const attach=()=>{const o=orb(),n=native()||archive();if(o)watch.observe(o,{attributes:true,attributeFilter:['hidden','data-visible']});if(n)watch.observe(n,{attributes:true,attributeFilter:['disabled']});sync();};attach();setTimeout(attach,1500);setTimeout(attach,4000);return sync;
 }
-const paletteFor={avwap:'midnight-blue',czf:'rosewood',alfa:'sage-sand',ict:'mocha-earth',senior:'lavender-mist',hybrid:'slate-gray',sniper:'deep-teal',star:'amber-gold',bakome:'emerald-picker',darula:'onyx-black',apex:'crimson-red',fractal:'cyan-picker',rev:'teal-mint-luxury'};
+const paletteFor={obvx:'nordic-blue-luxury',avwap:'midnight-blue',czf:'rosewood',alfa:'sage-sand',ict:'mocha-earth',senior:'lavender-mist',hybrid:'slate-gray',sniper:'deep-teal',star:'amber-gold',bakome:'emerald-picker',darula:'onyx-black',apex:'crimson-red',fractal:'cyan-picker',rev:'teal-mint-luxury'};
 function cardPaletteColor(key){const p=window.PusulaBotPalettes?.find(x=>x.id===paletteFor[key]);return p?.colors?.length===6?p.colors[4]:null;}
 function ink(hex){const c=hex.replace('#','').match(/.{2}/g).map(x=>parseInt(x,16)/255).map(v=>v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4));const l=.2126*c[0]+.7152*c[1]+.0722*c[2];return l>.179?'#14191d':'#ffffff';}
 function paintPalette(view,key){const card=view.closest('.radar-bot'),p=window.PusulaBotPalettes?.find(x=>x.id===paletteFor[key]);if(!card||!p||p.colors.length!==6)return;card.dataset.botPalette=p.id;const tones=[...p.colors].reverse();card.style.setProperty('--bot-card-head',tones[1]);card.style.setProperty('--bot-card-head-ink',ink(tones[1]));const rows=[...view.querySelectorAll(':scope > .pc-unified-grid'),view.querySelector(':scope > .pc-unified-test')];rows.forEach((r,i)=>{if(!r)return;const hex=tones[i];r.dataset.botTone=hex;r.style.setProperty('--bot-row-color',hex);r.style.setProperty('--bot-row-ink',ink(hex));});}
@@ -725,17 +738,20 @@ function mount(host,adapter){
  function refresh(){
   refreshSummary();refreshing=true;
   try{const s=state(),v=experiment?experimentDraft:s.values||{},cap=s.capabilities||{};
-   marketNote.hidden=!s.market;marketNote.textContent=krakenRequest?'Kraken Spot · USDT pariteleri':s.market&&pairOpen?'Binance USD-M · Geçmiş test':s.market||'';
+   marketNote.hidden=!s.market;marketNote.textContent=krakenRequest?'Kraken Spot · USDT pariteleri':s.market&&pairOpen&&s.krakenPairs?'Binance USD-M · Geçmiş test':s.market||'';
    if(pairOpen&&(krakenRequest?!s.krakenPairs:pairTest!==!!s.krakenPairs))closePair(false);
    for(const [k,el]of controls){if(computed.has(k)||k==='excel'||k==='test')continue;
     if(k==='from'||k==='to'){if(document.activeElement!==el)el.value=testDates[k];el.disabled=experiment?!!experimentController:!s.canBacktest||s.testRunning;continue;}
     const supported=cap[k]===true;el.disabled=!supported||!!s.locked||!!experimentController;el.title=!supported?'Bu stratejide bu alan uygulanmaz.':s.locked?'Etkin veya kayıtlı oturum ayarları korunuyor. Botu durdurup düzenleyin.':help[k]||'';
-    if(el.tagName==='SELECT'){const opts=k==='scope'?makeOpt([...(s.scopes||[]).filter(([id])=>!String(id).startsWith('pair:')||id===v.scope),...(experiment?[[v.scope,experiment.s+' · Tarihsel']]:[]),s.krakenPairs?['__binance_test','Binance · Geçmiş test']:['__pair_search','Parite Seç']],'Liste seçiniz'):k==='strategy'?(s.strategyAll===false?(s.strategies||[]):[['all','Tümü'],...(s.strategies||[]).filter(([v])=>v!=='all')]):k==='frame'&&experiment?[['1d','1 gün'],...(experiment.src==='yf'?[['1w','1 hafta'],['1mo','1 ay']]:[])]:choice[k];if(document.activeElement!==el||el.disabled)options(el,opts,k==='scope'&&pairOpen?(s.krakenPairs&&!krakenRequest?'__binance_test':'__pair_search'):v[k]);}
+    if(el.tagName==='SELECT'){const opts=k==='frame'&&s.frames&&!experiment?s.frames:k==='scope'?makeOpt([...(s.scopes||[]).filter(([id])=>!String(id).startsWith('pair:')||id===v.scope),...(experiment?[[v.scope,experiment.s+' · Tarihsel']]:[]),s.krakenPairs?['__binance_test','Binance · Geçmiş test']:['__pair_search','Parite Seç']],'Liste seçiniz'):k==='strategy'?(s.strategyAll===false?(s.strategies||[]):[['all','Tümü'],...(s.strategies||[]).filter(([v])=>v!=='all')]):k==='frame'&&experiment?[['1d','1 gün'],...(experiment.src==='yf'?[['1w','1 hafta'],['1mo','1 ay']]:[])]:choice[k];if(document.activeElement!==el||el.disabled)options(el,opts,k==='scope'&&pairOpen?(s.krakenPairs&&!krakenRequest?'__binance_test':'__pair_search'):v[k]);}
     else if(document.activeElement!==el||el.disabled)el.value=v[k]??'';
+    if(adapter.key==='obvx'&&['frame','strategy','leverage','target','maxPair'].includes(k)&&el.selectedOptions?.length){
+      el.title=labels[k]+': '+el.selectedOptions[0].text+' · Sabit OBV-X ayarı';
+    }
    }
    const amt=controls.get('amount');amt.max=v.allocation==='percent'?'100':'';amt.min=v.allocation==='percent'?'1':'0.01';amt.placeholder=v.allocation==='percent'?'%':'USDT';
    try{estimate(experiment?{...v,frame:'1d'}:v);}catch(e){computed.forEach(k=>controls.get(k).textContent='—');if(!lastError)lastError=e.message;}
-   const syncMsg=s.syncMessage??window.__pcBotJournalSyncStatus?.()??'';syncNote.hidden=!syncMsg;syncNote.textContent=syncMsg;const message=lastError||(experiment?(experimentMessage||expNote()):s.description)||'Bot durumu bekleniyor.';const lockNote=s.locked?(s.canStop?(s.phase==='waiting'?'Bekliyor: kayıtlı çalışma isteği açık, yeni giriş yapılmıyor. · ':'Çalışıyor: ayar değiştirmek için BOTU DURDUR. · '):'Kayıtlı oturum korunuyor: yeni ayarlar için özet panelinden oturumu arşivle. · ') : '';status.textContent=out.title=adapter.key==='rev'?globalThis.PusulaBotJournalDisplay.rbbText(lockNote+message):displayLabel(lockNote+message);out.style.height=experiment?'auto':'';status.style.display=experiment?'block':'';status.style.webkitLineClamp=experiment?'unset':'';out.dataset.saveWarning=String(lastError==='ÖNCE AYARLARI DÜZENLEYEREK KAYDETE BASINIZ');
+   const syncMsg=s.syncMessage??window.__pcBotJournalSyncStatus?.()??'';syncNote.hidden=!syncMsg;syncNote.textContent=syncMsg;const message=lastError||(experiment?(experimentMessage||expNote()):s.description)||'Bot durumu bekleniyor.';const lockNote=s.testRunning?'':s.locked?(s.canStop?(s.phase==='waiting'?'Bekliyor: kayıtlı çalışma isteği açık, yeni giriş yapılmıyor. · ':'Çalışıyor: ayar değiştirmek için BOTU DURDUR. · '):'Kayıtlı oturum korunuyor: yeni ayarlar için özet panelinden oturumu arşivle. · ') : '';status.textContent=out.title=adapter.key==='rev'?globalThis.PusulaBotJournalDisplay.rbbText(lockNote+message):displayLabel(lockNote+message);const expand=experiment||s.expandedStatus;out.style.height=expand?'auto':'';status.style.display=expand?'block':'';status.style.webkitLineClamp=expand?'unset':'';out.dataset.saveWarning=String(lastError==='ÖNCE AYARLARI DÜZENLEYEREK KAYDETE BASINIZ');
    if(pairOpen&&s.locked)closePair(false);buttons.save.disabled=busy||pairOpen||s.canSave===false||s.locked;buttons.save.hidden=typeof adapter.save!=='function';if(buttons.save.hidden)primary.style.gridTemplateColumns='repeat(2,minmax(0,1fr))';resume.hidden=!s.canResumeOld;resume.disabled=busy;buttons.start.disabled=busy||pairOpen||(!s.canStart&&!s.needsSave);buttons.start.setAttribute('aria-disabled',String(busy||!s.canStart));buttons.start.dataset.awaitSave=String(!!s.needsSave);buttons.stop.disabled=busy||!s.canStop;buttons.alarm.disabled=!s.canAlarm;buttons.excel.disabled=!s.canDownloadTest;buttons.test.disabled=pairOpen||(busy&&!(adapter.supportsTestCancel&&s.testRunning))||(!s.testRunning&&!s.canBacktest);buttons.test.textContent=s.testRunning?'Durdur':'Test';
    if(experiment){buttons.save.disabled=true;buttons.start.disabled=true;buttons.start.setAttribute('aria-disabled','true');buttons.alarm.disabled=!s.canAlarm||typeof adapter.renderAlarm!=='function';buttons.excel.disabled=!experimentResult||!!experimentController;buttons.test.disabled=pairOpen||(!experimentController&&(!experimentSupported()||busy||s.locked));buttons.test.textContent=experimentController?'Durdur':'Test';}
    for(const key of ['rules','info','history',...(inlineAlarm()?['alarm']:[])])buttons[key].setAttribute('aria-expanded',String(section===key));
@@ -784,13 +800,8 @@ function mount(host,adapter){
   if(!rows.length)content.append(E('p','','Henüz kayıt yok.'));
   const b=E('button','sc-ai-perf-btn','Excel İndir');b.type='button';b.disabled=!rows.length||!adapter.exportHistory;
   b.onclick=()=>{
-   const rbb=adapter.key==='rev',table=historyTable(rows,adapter.key),cols=['Son kapanış net K/Z','Toplam net K/Z (açık dahil)','Son kapanış K/Z (%)','Toplam K/Z (%)'];
-   const costs=['Son kapanış maliyeti','Toplam giriş maliyeti','Son kapanış etiketi'];
-   const detailRows=table.map((row,i)=>{
-    const raw=rows[i],r=normalizeJournalRow(raw),net=historyNet(raw,r,rbb);
-    return [...row,...historyDetails(raw,r,rbb).columns,net.lastCost,net.fullCost,net.lastLabel,net.last,net.total,net.lastPct,net.totalPct];
-   });
-   adapter.exportHistory([...historyHeaders,...historyDetailColumns,...costs,...cols],detailRows);
+   const detail=historyWorkbook(rows,adapter.key);
+   adapter.exportHistory(detail.headers,detail.rows,rows);
   };
   fragment.append(b);
   if(focus?.parentElement===extra&&focus.tagName==='BUTTON')restore=b;
@@ -852,7 +863,7 @@ function mount(host,adapter){
   });
  }
  for(const k of ['rules','info','history'])buttons[k].onclick=()=>showSection(k);
- refresh();return {root,refresh,renderHistory,close(){root.remove();},controls};
+ refresh();return {root,refresh,renderHistory,progress(text){status.textContent=out.title=text;},close(){root.remove();},controls};
 }
 function openRadar(key){
  const v=document.querySelector('[data-unified-bot="'+key+'"]'),card=v?.closest('.radar-bot');
@@ -868,5 +879,5 @@ function openRadar(key){
  if(!mobileRadar())gear.scrollIntoView?.({block:'nearest'});
  return true;
 }
-root.PusulaBotSettingsView=Object.freeze({mount,openRadar,relatedMarkets,exchangeMark,cardPaletteColor,normalizeJournalRow,historyTable,historyHeaders});
+root.PusulaBotSettingsView=Object.freeze({mount,openRadar,relatedMarkets,exchangeMark,cardPaletteColor,normalizeJournalRow,historyTable,historyHeaders,historyWorkbook});
 })(globalThis);
