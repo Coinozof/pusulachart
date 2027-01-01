@@ -52,6 +52,20 @@ export async function closedCandles(symbol,frame,now,market) {
   return [];
 }
 
+// Translate generated RBB notifications only, after matching. The engine's
+// masks, raw signal, saved templates, signature and event IDs stay unchanged.
+function notificationCopy(rule,study,fields){
+  const rbb=rule.study.id==='rev-czf';
+  const word=token=>/^LO(?:NG)?$/i.test(token)?'AL':/^SH(?:ORT)?$/i.test(token)?'SAT':token;
+  const title=rbb&&/^(?:(?:RBB|(?:REV|RBB)-CZF) )?(?:LONG|SHORT|LO|SH)(?:(?: veya |\/)(?:LONG|SHORT|LO|SH)(?: \(tek alarm\))?)?$/i.test(rule.name)
+    ? rule.name.replace(/\b(?:LONG|SHORT|LO|SH)\b/gi,word) : rule.name;
+  const values=rbb?{...fields,signal:word(fields.signal)}:fields;
+  const template=rbb&&rule.message?rule.message.replace(/^(?:LONG|SHORT|LO|SH)(?= \| \{\{ticker\}\} \| \{\{interval\}\} \| Kapanış: \{\{close\}\}$)/i,word):rule.message;
+  const body=template?template.replace(/\{\{(\w+)\}\}/g,(token,key)=>Object.hasOwn(values,key)?values[key]:token)
+    :study.defaultMessage(rule.symbol,values);
+  return {title,body};
+}
+
 export class IndicatorAlarms {
   constructor(shared) {
     this.shared=shared;
@@ -123,9 +137,8 @@ export class IndicatorAlarms {
         const eventId=rule.id+':'+row.rev+':'+candle.closeTime;
         const fields={ticker:rule.symbol,interval:rule.tf,close:candle.close,open:candle.open,high:candle.high,low:candle.low,
           volume:candle.volume,exchange:rule.exchange,time:new Date(candle.closeTime).toISOString(),...study.fields(values[i],rule)};
-        const body=rule.message ? rule.message.replace(/\{\{(\w+)\}\}/g,(token,key)=>Object.hasOwn(fields,key)?fields[key]:token)
-          : study.defaultMessage(rule.symbol,fields);
-        const message={id:rule.id,eventId,eventTime:now,t:candle.closeTime,tf:rule.tf,title:rule.name,
+        const {title,body}=notificationCopy(rule,study,fields);
+        const message={id:rule.id,eventId,eventTime:now,t:candle.closeTime,tf:rule.tf,title,
           symbol:rule.symbol,sym:rule.symbol,price:candle.close,sound:rule.sound,tone:rule.tone,duration:rule.duration,
           pop:rule.pop,once:rule.trigger==='once',body,shared:true,mode:'candle'};
         this.shared.recordEvent(row.group_id,eventId,candle.closeTime,JSON.stringify(message));

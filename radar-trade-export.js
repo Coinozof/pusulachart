@@ -1,8 +1,8 @@
 (function(root,factory){
-  const api=factory();
+  const api=factory(typeof module==='object'&&module.exports?require('./bot-journal-display.js'):root.PusulaBotJournalDisplay);
   if(typeof module==='object'&&module.exports)module.exports=api;
   else root.PusulaRadarTradeExport=api;
-})(globalThis,function(){
+})(globalThis,function(journal){
   'use strict';
   const headings=['Bot','Kaynak','Parite','Zaman Dilimi','Yön','Açılış (UTC)','Kapanış (UTC)','Giriş Fiyatı',
     'Çıkış Fiyatı','Miktar','Net K/Z','Para Birimi','Komisyon','Fonlama','Kapanış Nedeni'];
@@ -19,14 +19,14 @@
     if(/^[\s\uFEFF]*[=+@-]|^[\t\r\n]/u.test(s))s="'"+s;
     return '"'+s.replace(/"/g,'""')+'"';
   }
-  const csv=rows=>'\uFEFF'+[headings,...rows].map(row=>row.map(cell).join(';')).join('\r\n')+'\r\n';
+  const csv=rows=>'\uFEFF'+[rows[0]?.length===headings.length+1?[...headings,journal.closeCashLabel]:headings,...rows].map(row=>row.map(cell).join(';')).join('\r\n')+'\r\n';
   function isClosedBotRow(r){return Boolean(r?.sym&&r.status==='closed'&&['ai_sim','ai_sim_mobile'].includes(r.source));}
   function journalRows(rows,bot,tag){
     return (rows||[]).filter(r=>isClosedBotRow(r)&&tag(r)===bot)
       .sort((a,b)=>Number(b.t||0)-Number(a.t||0))
       .map(r=>[bot,r.source==='ai_sim_mobile'?'Test Et (telefon)':'Test Et (bilgisayar)',
         r.sym,r.tf,r.side,utc(r.entryAt),utc(r.bootstrapExitAt??r.t),number(r.entry),number(r.exit),number(r.qty),
-        number(r.pnl),r.quote,number(r.fees),number(r.bootstrapFunding??r.funding),r.reasonDetail||r.reason]);
+        number(r.pnl),r.quote,number(r.fees),number(r.bootstrapFunding??r.funding),r.reasonDetail||r.reason,journal.closeCash(r)]);
   }
   function backtestRows(rows,{bot,pair,frame}){
     return [...rows].reverse().map(r=>[bot,'Backtest',r.sym||pair,frame,

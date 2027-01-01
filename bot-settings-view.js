@@ -92,7 +92,7 @@ const css=`
 .pc-history-pnl-line[data-pnl-tone=profit]{color:var(--pc-ui-up-text,#16a34a)!important;font-weight:700}.pc-history-pnl-line[data-pnl-tone=loss]{color:var(--pc-ui-down-text,#f87171)!important;font-weight:700}
 .pc-history-scroll{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin}
 .pc-history-content{width:100%;--pc-history-edge:var(--pc-ui-line,var(--line,#b7c4bc));--pc-history-rule:1px solid var(--pc-history-edge);--pc-history-group-edge:color-mix(in srgb,var(--pc-ui-fg,var(--fg,#263b34)) 66%,var(--pc-history-edge))}
-.pc-unified-history-summary{grid-template-columns:var(--pc-history-columns,minmax(62px,1.1fr) minmax(48px,1fr) minmax(31px,.65fr) minmax(23px,.45fr) minmax(69px,1fr) minmax(69px,1fr) minmax(69px,1fr) minmax(94px,1.6fr));gap:0;align-items:stretch;padding:0;font-size:9px;line-height:1.2;box-sizing:border-box;border-inline-start:var(--pc-history-rule);border-block-end:var(--pc-history-rule);background:color-mix(in srgb,var(--panel2,var(--panel,#edf2f1)) 65%,var(--panel,#edf2f1))}
+.pc-unified-history-summary{grid-template-columns:var(--pc-history-columns,minmax(62px,1.1fr) minmax(48px,1fr) minmax(31px,.65fr) minmax(23px,.45fr) minmax(69px,1fr) minmax(69px,1fr) minmax(69px,1fr) minmax(75px,1.1fr) minmax(94px,1.6fr));gap:0;align-items:stretch;padding:0;font-size:9px;line-height:1.2;box-sizing:border-box;border-inline-start:var(--pc-history-rule);border-block-end:var(--pc-history-rule);background:color-mix(in srgb,var(--panel2,var(--panel,#edf2f1)) 65%,var(--panel,#edf2f1))}
 .pc-unified-history-summary:not(summary){background:#111e30!important;color:#fff!important;border-block-start:var(--pc-history-rule);font-weight:700}
 .pc-unified-history-summary>:is(span,button){min-width:0;box-sizing:border-box;border-inline-end:var(--pc-history-rule);white-space:nowrap;font-size:inherit}
 .pc-unified-history-summary:not(summary)>span{display:flex;align-items:center;padding:3px 4px;font-weight:700;color:inherit}
@@ -216,13 +216,21 @@ function historyFrame(raw,r){
 function historyDirection(side){return side===1||/^(?:LONG|L)$/i.test(String(side))?'L':side===-1||/^(?:SHORT|S)$/i.test(String(side))?'S':'—';}
 // TP/add text is also used in XLSX. Only the visible detail opts into
 // compact prices; order sizes and export text keep their own precision.
-function historyTPText(r,price=fmt){
+function historyTPText(r,price=fmt,side=r.side){
  return [...(r.fills??r.realizedFills??[]).filter(x=>/^TP/i.test(x.kind||'')).map(x=>({at:x.at??x.t,text:x.kind+' '+price(x.price)})),
-  ...(r.addFills??[]).map(x=>({at:x.at,text:(r.side==='LONG'?'L-EKLE':'S-EKLE')+' '+fmt(x.amount)+' $ @ '+price(x.price)}))].sort((a,b)=>a.at-b.at).map(x=>x.text).join(' · ')||r.tpDetails||null;
+  ...(r.addFills??[]).map(x=>({at:x.at,text:(side==='LONG'||side==='AL'?'L-EKLE':'S-EKLE')+' '+fmt(x.amount)+' $ @ '+price(x.price)}))].sort((a,b)=>a.at-b.at).map(x=>x.text).join(' · ')||r.tpDetails||null;
 }
-function normalizeJournalRow(r){return {bot:displayLabel(r.botTag??r.bot??''),symbol:r.sym??r.symbol??'',frame:r.tf??r.frame??'',side:r.side??'',entryTime:r.entryAt??r.entryTime??null,exitTime:r.status==='open'?null:r.bootstrapExitAt??r.t??r.exitAt??null,entry:r.entry??null,exit:r.exit??r.exitPrice??null,qty:r.initialQty??r.qty??null,nominal:r.value??null,cashAtEntry:Number.isFinite(r.cashAtEntry)?r.cashAtEntry:null,cashAfter:Number.isFinite(r.cashAfter)?r.cashAfter:null,pnl:r.status==='open'&&r.historyUnrealized===null?null:r.pnl??r.net??null,fees:r.fees??null,funding:r.bootstrapFunding??r.funding??null,stop:r.stop??r.stopPrice??null,tp:historyTPText(r),reason:displayLabel(r.reasonDetail??r.reason??''),status:r.status??''};}
-const historyHeaders=['Bot','Parite','Zaman','Yön','Giriş (TSİ)','Çıkış (TSİ)','Giriş fiyatı','Çıkış fiyatı','Miktar','Giriş Nominal USDT','Net K/Z','Komisyon','Fonlama','Stop','TP gerçekleşmeleri','Neden','Durum','Girişte Kasa USDT','Kapanış Sonrası Kasa USDT'];
-function historyTable(rows){return rows.map(normalizeJournalRow).map(r=>[r.bot,r.symbol,r.frame,r.side,time(r.entryTime),time(r.exitTime),r.entry,r.exit,r.qty,r.nominal,r.pnl,r.fees,r.funding,r.stop,r.tp,r.reason,r.status,r.cashAtEntry,r.cashAfter]);}
+// Build display cells separately from the original row used for fill and P/L math.
+function historyDisplay(r,adapterKey){
+ const api=globalThis.PusulaBotJournalDisplay;
+ const rbb=adapterKey==='rev'||api?.isRbb(r.botTag??r.bot);
+ return {side:rbb?api.rbbSide(r.side):r.side,show:rbb?api.rbbText:text=>text};
+}
+function normalizeJournalRow(r,adapterKey){
+ const {side,show}=historyDisplay(r,adapterKey);
+ return {bot:displayLabel(r.botTag??r.bot??''),symbol:r.sym??r.symbol??'',frame:r.tf??r.frame??'',side:side??'',entryTime:r.entryAt??r.entryTime??null,exitTime:r.status==='open'?null:r.bootstrapExitAt??r.t??r.exitAt??null,entry:r.entry??null,exit:r.exit??r.exitPrice??null,qty:r.initialQty??r.qty??null,nominal:r.value??null,cashAtEntry:Number.isFinite(r.cashAtEntry)?r.cashAtEntry:null,cashAfter:root.PusulaBotJournalDisplay.closeCash(r),pnl:r.status==='open'&&r.historyUnrealized===null?null:r.pnl??r.net??null,fees:r.fees??null,funding:r.bootstrapFunding??r.funding??null,stop:r.stop??r.stopPrice??null,tp:show(historyTPText(r,fmt,side)),reason:show(displayLabel(r.reasonDetail??r.reason??'')),status:r.status??''};}
+const historyHeaders=['Bot','Parite','Zaman','Yön','Giriş (TSİ)','Çıkış (TSİ)','Giriş fiyatı','Çıkış fiyatı','Miktar','Giriş Nominal USDT','Net K/Z','Komisyon','Fonlama','Stop','TP gerçekleşmeleri','Neden','Durum','Girişte Kasa USDT','Kapanış Sonrası Bakiye'];
+function historyTable(rows,adapterKey){return rows.map(r=>normalizeJournalRow(r,adapterKey)).map(r=>[r.bot,r.symbol,r.frame,r.side,time(r.entryTime),time(r.exitTime),r.entry,r.exit,r.qty,r.nominal,r.pnl,r.fees,r.funding,r.stop,r.tp,r.reason,r.status,r.cashAtEntry,r.cashAfter]);}
 // Real fills, never chart signals. TP net is a subtotal of realized P/L,
 // already included in the source's Net K/Z. Re-entries can reset "partial".
 const historyDetailColumns=['Kaynak','Gerçekleşen net K/Z','Açık K/Z','TP net (gerçekleşene dahil)','Kalan miktar','TP ayrıntıları (TSİ)',
@@ -459,12 +467,12 @@ function historyVenue(raw){
  const known={bybit:'BYBIT',okx:'OKX',gate:'GATE',bitget:'BITGET',mexc:'MEXC',kucoin:'KUCOIN',bingx:'BINGX',whitebit:'WHITEBIT',coinbase:'COINBASE',bitfinex:'BITFINEX',bitstamp:'BITSTAMP',gemini:'GEMINI',poloniex:'POLONIEX',hyperliquid:'HYPERLIQUID',aster:'ASTER',dydx:'DYDX'};
  return known[ex]||'—';
 }
-function historyEvent(raw,f,priceFormat){
+function historyEvent(raw,f,priceFormat,rbb=false){
  const value=historyFillNet(raw,f),stamp=f.at??f.t;
  const exact=v=>Number.isFinite(v)?v.toLocaleString('tr-TR',{useGrouping:false,maximumFractionDigits:20}):'—';
  const price=priceFormat??exact;
  const field=(name,v)=>Number.isFinite(v)?[name+' '+exact(v)]:[];
- return [time(stamp),f.kind||'—','Fiyat '+price(f.price),'Miktar '+exact(f.qty??f.q),'Komisyon '+exact(f.fee),'Net '+exact(value),
+ return [time(stamp),(rbb?globalThis.PusulaBotJournalDisplay.rbbText(f.kind):f.kind)||'—','Fiyat '+price(f.price),'Miktar '+exact(f.qty??f.q),'Komisyon '+exact(f.fee),'Net '+exact(value),
   ...field('İşlem değeri',f.amount),...field('Teminat',f.margin),...field('Eklemede kasa',f.cashAtAdd),...field('İşlem sonrası kasa',f.cashAfter),
   ...(Number.isFinite(f.ref)?['Referans '+price(f.ref)]:[]),...(Number.isFinite(f.exchangeAt)?['Borsa zamanı (TSİ) '+time(f.exchangeAt)]:[]),...(Number.isFinite(f.receivedAt)?['Alınma zamanı (TSİ) '+time(f.receivedAt)]:[])].join(' · ');
 }
@@ -484,7 +492,8 @@ function historyDetails(raw,r,rbb,tpInfo=historyTPMetrics(raw)){
  const fs=raw.fills??raw.realizedFills??[],add=raw.addFills??[],sig=f=>JSON.stringify([f.at??f.t,f.qty??f.q,f.price]);
  const seen=new Set(fs.filter(f=>/^(ADD|ADD_REV|L-EKLE|S-EKLE)$/i.test(f.kind||'')).map(sig));
  const executions=[...fs,...add.filter(f=>!seen.has(sig(f)))].sort((a,b)=>(a.at??a.t??0)-(b.at??b.t??0));
- const events=fills.map(f=>historyEvent(raw,f)),adds=executions.filter(f=>/^(ADD|ADD_REV|L-EKLE|S-EKLE)$/i.test(f.kind||'')||add.includes(f));
+ const event=(f,priceFormat)=>historyEvent(raw,f,priceFormat,rbb);
+ const events=fills.map(f=>event(f)),adds=executions.filter(f=>/^(ADD|ADD_REV|L-EKLE|S-EKLE)$/i.test(f.kind||'')||add.includes(f));
  const detail=[['Kaynak',source||'—'],['Gerçekleşen net K/Z',money(realized)]];
  if(open)detail.push(['Kalan miktar',precise(qty)],['Açık K/Z',money(remaining)]);
  if(fills.length)detail.push(['TP net (gerçekleşene dahil)',money(tp)],['TP gerçekleşme adedi',String(fills.length)],['TP son gerçekleşme (TSİ)',time(recent)],['TP toplam kapanan maliyet',money(basis,false)],['TP toplam K/Z (%)',Number.isFinite(pct)?compactNetFormat.format(pct)+'%':'—']);
@@ -500,7 +509,7 @@ function historyDetails(raw,r,rbb,tpInfo=historyTPMetrics(raw)){
  });
  const extraValues=extraFields.map(([value])=>value);
  if(Number.isFinite(raw.signalAt??raw.signalTs))detail.push(['Sinyal zamanı',time(raw.signalAt??raw.signalTs)]);
- return {detail,events:executions.map(f=>historyEvent(raw,f,historyPriceText)),columns:[source,realized,remaining,tp,qty,events.join(' | '),raw.market??null,raw.quote??null,raw.source??null,raw.slippage??null,executions.map(f=>historyEvent(raw,f)).join(' | '),adds.map(f=>historyEvent(raw,f)).join(' | '),...extraValues,time(raw.signalAt??raw.signalTs),fills.length,time(recent),basis,pct]};
+ return {detail,events:executions.map(f=>event(f,historyPriceText)),columns:[source,realized,remaining,tp,qty,events.join(' | '),raw.market??null,raw.quote??null,raw.source??null,raw.slippage??null,executions.map(f=>event(f)).join(' | '),adds.map(f=>event(f)).join(' | '),...extraValues,time(raw.signalAt??raw.signalTs),fills.length,time(recent),basis,pct]};
 }
 function appendHistoryRow(d,adapter,raw,r){
  const sum=E('summary','pc-unified-history-summary');
@@ -516,17 +525,20 @@ function appendHistoryRow(d,adapter,raw,r){
   sum.append(b);
  }else sum.append(historyLabel('span','pc-history-symbol pc-history-merged',r.symbol));
  sum.append(historyLabel('span','pc-history-merged pc-history-frame',r.frame,historyFrame(raw,r)),
-  historyLabel('span','pc-history-merged pc-history-direction',r.side,historyDirection(r.side)),
+  historyLabel('span','pc-history-merged pc-history-direction',r.side,rbb?r.side:historyDirection(r.side)),
   historySplit('pc-history-entry',historyStamp(r.entryTime),historyPrice(r.entry,raw)),makeHistoryTP(tpInfo),
   historySplit('pc-history-exit',historyStamp(r.exitTime),historyPrice(exitPrice,raw)));
  const totals=historyNet(raw,r,rbb);
- sum.append(makeHistoryNet(totals));
+ const display=root.PusulaBotJournalDisplay;
+ const cash=E('span','pc-history-cash pc-history-merged',display.closeCashText(raw));
+ cash.title=display.closeCashTitle(raw);
+ sum.append(cash,makeHistoryNet(totals));
  const body=E('div','pc-unified-history-detail');
  const info=historyDetails(raw,r,rbb,tpInfo);
  for(const [name,value]of [['Bot',r.bot],['Parite',r.symbol],['Yön',r.side],['Durum',r.status==='open'?'Açık':r.status==='closed'?'Kapalı':r.status],
   ['Giriş saati',time(r.entryTime)],['Çıkış saati',time(r.exitTime)],['Giriş fiyatı',historyPriceText(r.entry)],['Çıkış fiyatı',historyPriceText(exitPrice)],
-  ['Miktar',precise(r.qty)],['Giriş nominali',fmt(r.nominal)],['Girişte kasa',fmt(r.cashAtEntry)],['Kapanış sonrası kasa',fmt(r.cashAfter)],
-  ['Stop',historyPriceText(r.stop)],['TP',historyTPText(raw,historyPriceText)||'—'],['Komisyon',fmt(r.fees)],['Fonlama',fmt(r.funding)],['Neden',r.reason||'—'],['Son kapanış etiketi',totals.lastLabel],['Son kapanış net K/Z',compactNetValue(totals.last,totals.lastPct)],['Toplam net K/Z (açık dahil)',compactNetValue(totals.total,totals.totalPct)],...(info?.detail||[])]){
+  ['Miktar',precise(r.qty)],['Giriş nominali',fmt(r.nominal)],['Girişte kasa',fmt(r.cashAtEntry)],['Kapanış sonrası kasa',display.closeCashText(raw)],
+  ['Stop',historyPriceText(r.stop)],['TP',historyDisplay(raw,adapter.key).show(historyTPText(raw,historyPriceText,r.side))||'—'],['Komisyon',fmt(r.fees)],['Fonlama',fmt(r.funding)],['Neden',r.reason||'—'],['Son kapanış etiketi',totals.lastLabel],['Son kapanış net K/Z',compactNetValue(totals.last,totals.lastPct)],['Toplam net K/Z (açık dahil)',compactNetValue(totals.total,totals.totalPct)],...(info?.detail||[])]){
   const field=E('p','',name+': ');
   field.append(E('span','pc-history-value',value));
   body.append(field);
@@ -623,7 +635,7 @@ function mount(host,adapter){
  const researchAlarm=['hybrid','sniper','star','bakome','darula','apex','senior','fractal'].includes(adapter.key);
  const inlineAlarm=()=>typeof adapter.renderAlarm==='function'||(!experiment&&researchAlarm&&mobileRadar()&&typeof window.__pcRenderResearchAlarm==='function');
  const experimentSupported=()=>adapter.key==='rev'&&/^rev(?:25|50|75)$/.test(experimentDraft?.strategy||'');
- const expNote=()=>experimentSupported()?'Deneysel OHLC · gerçek mum kapanışı, sanal LONG/SHORT · fonlama, komisyon, kayma ve kur dönüşümü yok. Canlı ayarlar değişmez.':'Bu bot/strateji alt zaman dilimi veya başka piyasa verisi gerektiriyor. Yalnız tarihsel mumla güvenilir test henüz desteklenmiyor.';
+ const expNote=()=>experimentSupported()?'Deneysel OHLC · gerçek mum kapanışı, sanal AL/SAT · fonlama, komisyon, kayma ve kur dönüşümü yok. Canlı ayarlar değişmez.':'Bu bot/strateji alt zaman dilimi veya başka piyasa verisi gerektiriyor. Yalnız tarihsel mumla güvenilir test henüz desteklenmiyor.';
  const expSummary=r=>r.market+' · '+r.bars+' mum · '+new Date(r.first).toISOString().slice(0,10)+' – '+new Date(r.last).toISOString().slice(0,10)+' · '+r.closed+' kapanan · Kasa '+fmt(r.cash)+' · Açık K/Z '+fmt(r.unrealized)+' · Toplam '+fmt(r.equity)+' · Net '+fmt(r.net)+' · Maks. düşüş %'+fmt(r.drawdown*100)+' · maliyetsiz, varsayımsal'+(r.volumeFree?' · Hacim verisi yok: hacim teyidi devre dışı (deneysel fiyat modu).':' · Kaynak hacmi kullanıldı.');
  async function runExperiment(){
   if(experimentController){experimentController.abort();return;}
@@ -639,7 +651,7 @@ function mount(host,adapter){
  }
  function downloadExperiment(){
   if(!experimentResult)throw Error('Deneysel test sonucu yok.');
-  const blob=window.__pcBuildXlsxBlob('Deneysel OHLC',historyHeaders,historyTable(experimentResult.rows));
+  const blob=window.__pcBuildXlsxBlob('Deneysel OHLC',historyHeaders,historyTable(experimentResult.rows,adapter.key));
   const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Deneysel-'+adapter.key+'-'+experimentResult.market+'.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  }
  let krakenRequest=null,pairTest=false;
@@ -723,7 +735,7 @@ function mount(host,adapter){
    }
    const amt=controls.get('amount');amt.max=v.allocation==='percent'?'100':'';amt.min=v.allocation==='percent'?'1':'0.01';amt.placeholder=v.allocation==='percent'?'%':'USDT';
    try{estimate(experiment?{...v,frame:'1d'}:v);}catch(e){computed.forEach(k=>controls.get(k).textContent='—');if(!lastError)lastError=e.message;}
-   const syncMsg=s.syncMessage??window.__pcBotJournalSyncStatus?.()??'';syncNote.hidden=!syncMsg;syncNote.textContent=syncMsg;const message=lastError||(experiment?(experimentMessage||expNote()):s.description)||'Bot durumu bekleniyor.';const lockNote=s.locked?(s.canStop?(s.phase==='waiting'?'Bekliyor: kayıtlı çalışma isteği açık, yeni giriş yapılmıyor. · ':'Çalışıyor: ayar değiştirmek için BOTU DURDUR. · '):'Kayıtlı oturum korunuyor: yeni ayarlar için özet panelinden oturumu arşivle. · ') : '';status.textContent=out.title=displayLabel(lockNote+message);out.style.height=experiment?'auto':'';status.style.display=experiment?'block':'';status.style.webkitLineClamp=experiment?'unset':'';out.dataset.saveWarning=String(lastError==='ÖNCE AYARLARI DÜZENLEYEREK KAYDETE BASINIZ');
+   const syncMsg=s.syncMessage??window.__pcBotJournalSyncStatus?.()??'';syncNote.hidden=!syncMsg;syncNote.textContent=syncMsg;const message=lastError||(experiment?(experimentMessage||expNote()):s.description)||'Bot durumu bekleniyor.';const lockNote=s.locked?(s.canStop?(s.phase==='waiting'?'Bekliyor: kayıtlı çalışma isteği açık, yeni giriş yapılmıyor. · ':'Çalışıyor: ayar değiştirmek için BOTU DURDUR. · '):'Kayıtlı oturum korunuyor: yeni ayarlar için özet panelinden oturumu arşivle. · ') : '';status.textContent=out.title=adapter.key==='rev'?globalThis.PusulaBotJournalDisplay.rbbText(lockNote+message):displayLabel(lockNote+message);out.style.height=experiment?'auto':'';status.style.display=experiment?'block':'';status.style.webkitLineClamp=experiment?'unset':'';out.dataset.saveWarning=String(lastError==='ÖNCE AYARLARI DÜZENLEYEREK KAYDETE BASINIZ');
    if(pairOpen&&s.locked)closePair(false);buttons.save.disabled=busy||pairOpen||s.canSave===false||s.locked;buttons.save.hidden=typeof adapter.save!=='function';if(buttons.save.hidden)primary.style.gridTemplateColumns='repeat(2,minmax(0,1fr))';resume.hidden=!s.canResumeOld;resume.disabled=busy;buttons.start.disabled=busy||pairOpen||(!s.canStart&&!s.needsSave);buttons.start.setAttribute('aria-disabled',String(busy||!s.canStart));buttons.start.dataset.awaitSave=String(!!s.needsSave);buttons.stop.disabled=busy||!s.canStop;buttons.alarm.disabled=!s.canAlarm;buttons.excel.disabled=!s.canDownloadTest;buttons.test.disabled=pairOpen||(busy&&!(adapter.supportsTestCancel&&s.testRunning))||(!s.testRunning&&!s.canBacktest);buttons.test.textContent=s.testRunning?'Durdur':'Test';
    if(experiment){buttons.save.disabled=true;buttons.start.disabled=true;buttons.start.setAttribute('aria-disabled','true');buttons.alarm.disabled=!s.canAlarm||typeof adapter.renderAlarm!=='function';buttons.excel.disabled=!experimentResult||!!experimentController;buttons.test.disabled=pairOpen||(!experimentController&&(!experimentSupported()||busy||s.locked));buttons.test.textContent=experimentController?'Durdur':'Test';}
    for(const key of ['rules','info','history',...(inlineAlarm()?['alarm']:[])])buttons[key].setAttribute('aria-expanded',String(section===key));
@@ -751,7 +763,8 @@ function mount(host,adapter){
  function renderHistory(){
   if(section!=='history')return;
   const rows=adapter.history?.()||[],header=E('div','pc-unified-history-summary');
-  for(const label of ['Bot','Parite','Zaman','Yön','Giriş','TP','Çıkış','NET K/Z'])header.append(E('span','',label));
+  for(const label of ['Bot','Parite','Zaman','Yön','Giriş','TP','Çıkış','Kasa Bakiyesi','NET K/Z'])header.append(E('span','',label));
+  header.children[7].title=window.PusulaBotJournalDisplay.closeCashTip;
   const focus=document.activeElement;
   const opened=new Set([...extra.querySelectorAll('details[open]')].map(d=>d.dataset.key));
   const previous=focus?.closest('.pc-unified-history-row')?.dataset.key;
@@ -764,14 +777,14 @@ function mount(host,adapter){
    const d=E('details','pc-unified-history-row');
    d.dataset.key=[raw.market||'',raw.id].join(':');
    if(raw.id&&opened.has(d.dataset.key))d.open=true;
-   appendHistoryRow(d,adapter,raw,normalizeJournalRow(raw));
+   appendHistoryRow(d,adapter,raw,normalizeJournalRow(raw,adapter.key));
    if(raw.id&&previous===d.dataset.key)restore=d.querySelector('summary');
    content.append(d);
   }
   if(!rows.length)content.append(E('p','','Henüz kayıt yok.'));
   const b=E('button','sc-ai-perf-btn','Excel İndir');b.type='button';b.disabled=!rows.length||!adapter.exportHistory;
   b.onclick=()=>{
-   const rbb=adapter.key==='rev',table=historyTable(rows),cols=['Son kapanış net K/Z','Toplam net K/Z (açık dahil)','Son kapanış K/Z (%)','Toplam K/Z (%)'];
+   const rbb=adapter.key==='rev',table=historyTable(rows,adapter.key),cols=['Son kapanış net K/Z','Toplam net K/Z (açık dahil)','Son kapanış K/Z (%)','Toplam K/Z (%)'];
    const costs=['Son kapanış maliyeti','Toplam giriş maliyeti','Son kapanış etiketi'];
    const detailRows=table.map((row,i)=>{
     const raw=rows[i],r=normalizeJournalRow(raw),net=historyNet(raw,r,rbb);
@@ -785,9 +798,9 @@ function mount(host,adapter){
   // Measure only this table's columns. Full bot, pair, timestamps, prices
   // and K/Z remain intact even when a narrow screen needs its own scroll.
   const rangeWidth=el=>{const r=document.createRange();r.selectNodeContents(el);return r.getBoundingClientRect().width;};
-  const weights=[1.1,1,.65,.45,1,1,1,1.6];
+  const weights=[1.1,1,.65,.45,1,1,1,1.1,1.6];
   function measureWidths(){
-   const widths=[46,45,29,23,59,59,59,86];
+   const widths=[46,45,29,23,59,59,59,75,86];
    for(const row of content.querySelectorAll('.pc-unified-history-summary')){
     [...row.children].forEach((cell,i)=>{
      if(i>=widths.length)return;

@@ -165,7 +165,7 @@ function mountAlfa({runtime,host,session,active,busy,testRunning,testResult,back
    return oldCloudMethods.backtest(...args);
  };
  adapter.summaryContext=()=>{const x=cloudSnapshot();if(!x)return oldCloudMethods.summaryContext();return {active:x.active,symbols:x.session?.config?.symbols??null,rows:x.loaded?x.history:null};};
- adapter.history=()=>{const x=cloudSnapshot();const legacy=oldCloudMethods.history();if(!x)return legacy;const prior=x.archives.flatMap(a=>a.history||[]);return [...x.history,...prior,...legacy.map(r=>({...r,reason:'Eski Binance · '+(r.reason||'')}))];};
+ adapter.history=()=>{const x=cloudSnapshot();const legacy=oldCloudMethods.history();if(!x)return legacy;return [...root.PusulaBotJournalDisplay.cloudHistory(x),...legacy.map(r=>({...r,reason:'Eski Binance · '+(r.reason||'')}))];};
  adapter.set=(k,v)=>{if(!cloudSnapshot())return oldCloudMethods.set(k,v);if(adapter.current().locked)throw Error('Önce bulut botunu durdurun.');const next={...draft,[k]:v,_saved:false};if(k==='allocation'&&!v)next.amount=null;if(k==='allocation'&&v==='percent'&&Number(next.amount)>100)next.amount=null;P().normalize(next);draft=next;};
  // Native iOS select controls can commit a value only on dismissal/blur.
  // Capture the currently visible editor values before refresh; validate and

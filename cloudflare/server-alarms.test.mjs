@@ -129,7 +129,7 @@ test('REV-CZF USD-M confirmed label reaches a paired phone with no page computin
   const labels=revCzfSignals(candles,settings,'30','BTCUSDT.P');
   const index=labels.findLastIndex((s,i)=>s&&i>120);
   assert.ok(index>120);
-  const expected=labels[index]&1?'LONG':'SHORT';
+  const expected=labels[index]&1?'AL':'SAT';
   // Whole UTC day shift keeps the 30m daily-tier state unchanged and places
   // the test signal after server rule enrollment, with no future bars.
   const target=candles[index].closeTime;
@@ -164,13 +164,13 @@ test('REV-CZF USD-M confirmed label reaches a paired phone with no page computin
     await post('shared-join',{code:invite.code},phone);
     const common={symbol:'BTCUSDT.P',tf:'30d',status:'active',channels:['phone'],expires:0};
     await post('shared-save',{group,changes:[
-      {id:'al_rev_server',rev:0,rule:{...common,id:'al_rev_server',kind:'indicator',exchange:'BINANCE',market:'usdm',study:{id:'rev-czf',version:REV_VERSION,input:{direction:'either',settings}},trigger:'bar_close',message:'{{signal}} {{ticker}}'}},
+      {id:'al_rev_server',rev:0,rule:{...common,id:'al_rev_server',kind:'indicator',exchange:'BINANCE',market:'usdm',study:{id:'rev-czf',version:REV_VERSION,input:{direction:'either',settings}},trigger:'bar_close',name:'LONG veya SHORT (tek alarm)',message:'{{signal}} {{ticker}}'}},
       {id:'al_usdm_price',rev:0,rule:{...common,id:'al_usdm_price',op:'greater',level:100,trigger:'once',message:'{{ticker}} {{close}}'}}
     ]},desk);
     await worker.scheduled({scheduledTime:close});
     const snapshot=await post('shared-list',{},phone);
     const event=snapshot.events.find(e=>e.sym==='BTCUSDT.P'&&e.t===close&&e.body.includes(expected));
-    assert.ok(event,JSON.stringify(snapshot.events));assert.match(event.body,new RegExp(expected+' BTCUSDT\\.P'));
+    assert.ok(event,JSON.stringify(snapshot.events));assert.equal(event.title,'AL veya SAT (tek alarm)');assert.match(event.body,new RegExp(expected+' BTCUSDT\\.P'));
     assert.ok(snapshot.events.some(e=>e.body==='BTCUSDT.P 105'));
     assert.ok(sent.length>=2);assert.ok(sent.every(device=>device==='phone'));
     const before=sent.length;await worker.scheduled({scheduledTime:close});assert.equal(sent.length,before);
@@ -221,4 +221,28 @@ test('profile enrollment validates session, links phone and desktop, preserves i
     assert.equal(relink.group,desktop.group);
     assert.equal((await post('shared-list',{},relink.token)).alarms.length,1);
   }finally{await mf.dispose();}
+});
+
+test('RBB notification display leaves engine fields, saved templates, custom text and event identity intact', async()=>{
+  const {IndicatorAlarms}=await import('./indicator-alarms.mjs');
+  const {findIndicatorStudy}=await import('./indicator-library.mjs');
+  const {REV_VERSION}=await import('./rev-czf-generated.mjs');
+  const study=findIndicatorStudy({id:'rev-czf',version:REV_VERSION});
+  const send=(mask,name,message)=>{
+    const rule={id:'rev_old',symbol:'BTCUSDT.P',tf:'30d',createdAt:10,trigger:'bar_close',name,message,
+      study:{id:'rev-czf',version:REV_VERSION,input:{direction:'either',settings:{}}}};
+    const before=structuredClone(rule),emitted=[];
+    const fake={sql:{exec(){}},shared:{storage:{transactionSync:fn=>fn()},
+      one:()=>({rev:3,status:'active',state:'{}'}),recordEvent:(_group,_id,_at,json)=>emitted.push(JSON.parse(json))},
+      enqueue:(_group,_rule,msg)=>assert.deepEqual(JSON.parse(JSON.stringify(msg)),emitted[0])};
+    IndicatorAlarms.prototype.apply.call(fake,{rule,study,rev:3,id:rule.id,group_id:'fixture'},
+      [{closeTime:10},{closeTime:20,close:105}], [0,mask],21);
+    assert.deepEqual(rule,before);
+    assert.equal(study.fields(mask,rule).signal,mask===1?'LONG':'SHORT');
+    assert.equal(emitted[0].eventId,'rev_old:3:20');
+    return [emitted[0].title,emitted[0].body];
+  };
+  assert.deepEqual(send(1,'Long','LONG | {{ticker}} | {{interval}} | Kapanış: {{close}}'),['AL','AL | BTCUSDT.P | 30d | Kapanış: 105']);
+  assert.deepEqual(send(2,'SH',''),['SAT','SAT | BTCUSDT.P | 30d | Kapanış: 105']);
+  assert.deepEqual(send(2,'Özel LONG','Özel not LONG · {{signal}}'),['Özel LONG','Özel not LONG · SAT']);
 });

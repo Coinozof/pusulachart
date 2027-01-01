@@ -23,6 +23,12 @@ function validPolicy(p){
  if(p.tp1Stop!=null)out.tp1Stop=p.tp1Stop;
  return out;
 }
+// Only newly created archives get the original cash anchors. Never use the
+// next session's wallet to price an older, potentially overlapping history.
+function paperArchive(id,summary,initialCash){
+ const {market,strategy,cash,fees,history}=summary;
+ return {id,at:Date.now(),market,strategy,initialCash,cash,fees,history};
+}
 async function bounded(request){
  const rd=request.body?.getReader();if(!rd)throw Error('Boş istek');let n=0;const chunks=[];
  for(;;){const {done,value}=await rd.read();if(done)break;n+=value.length;if(n>4096){await rd.cancel();throw Error('İstek çok büyük.')}chunks.push(value)}
@@ -132,7 +138,7 @@ export class SpotPaperStore{
  async alfaArchive(){
   try{await this.ctx.storage.transaction(async tx=>{const old=await tx.get('session');if(!old||old.state==='running'||Object.keys(old.ledger.positions).length||Object.keys(old.ledger.pendingLimits||{}).length)throw Error('Arşivlemeden önce bot durmalı, açık ve bekleyen işlemler tamamlanmalı.');
     const archives=await tx.get('alfa:archives')||[];if(archives.length>=20)throw Error('Arşiv sınırı dolu; eski kayıtlar korunuyor.');
-    await tx.put('alfa:archives',[...archives,{id:old.ledger.id,at:Date.now(),history:ALFA.summary(old).history}]);await tx.delete('session');});
+    await tx.put('alfa:archives',[...archives,paperArchive(old.ledger.id,ALFA.summary(old),old.ledger.cfg.initial)]);await tx.delete('session');});
    await this.ctx.storage.deleteAlarm();return response(await this.alfaState());
   }catch(e){return response({error:String(e.message).slice(0,200)},400);}
  }
@@ -203,7 +209,7 @@ export class SpotPaperStore{
    else{const pairs=await AV.resolvePairs(config.symbols),events=await AV.collect(config,pairs,null,now);record=AV.seed(input,pairs,events,now);}
    await this.ctx.storage.setAlarm(Date.now()+wait);
    const started=await this.ctx.storage.transaction(async tx=>{const stop=await tx.get('stopEpoch'),cur=await tx.get('session');if(Number(stop)>now||cur?.state==='running'||cur&&!old)return false;
-    if(changed){if(cur?.runId!==old.runId||Object.keys(cur.positions).length)return false;const archives=await tx.get('avwap:archives')||[];if(archives.length>=20)throw Error('Arşiv sınırı dolu; önceki kayıtlar korunur.');await tx.put('avwap:archives',[...archives,{id:old.runId,at:Date.now(),history:AV.summarize(old).history}]);}
+    if(changed){if(cur?.runId!==old.runId||Object.keys(cur.positions).length)return false;const archives=await tx.get('avwap:archives')||[];if(archives.length>=20)throw Error('Arşiv sınırı dolu; önceki kayıtlar korunur.');await tx.put('avwap:archives',[...archives,paperArchive(old.runId,AV.summarize(old),old.config.policy.cash)]);}
     await tx.put('session',record);return true;});
    if(!started)return response({error:'Başlatma durduruldu.'},409);return response(await this.avwapState());
   }catch(e){return response({error:String(e.message).slice(0,200)},400);}

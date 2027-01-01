@@ -274,7 +274,7 @@ const alerted=new Set();window.__pcResearchAlarmEvents=(key,events)=>{
  window.PusulaBotEventText?.record(key,events);const cfg=prefs[key]?.alarmPrefs;if(!cfg?.enabled)return;for(const x of events){if(!cfg[x.kind]||x.time<(cfg.armedAt||0)||Date.now()-x.time>3600000||alerted.has(x.id))continue;alerted.add(x.id);if(alerted.size>2500)alerted.delete(alerted.values().next().value);try{window.__pcRelayResearchBotEvent?.(x,cfg);}catch{}}};
 window.__pcResearchBotResult=(key,result,backtest)=>{if(!researchKeys.has(key))return;
  const list=result?[...(result.ledger||[]),...(result.openPositions||[])].map(r=>trade(r,key,!!backtest)):[];researchResults.set(key,list);if(!backtest){scanSeen.set(key,Date.now());researchPending.set(key,result?.pendingOrders||[]);filled.set(key,new Set([...(result?.ledger||[]),...(result?.openPositions||[])].map(p=>p.id).filter(Boolean)));}refresh(key);
- if(!backtest&&result){const seen=seenForward.get(key),now=new Set(list.filter(p=>p.side&&Number.isFinite(p.t)).map(p=>p.sym+'|'+p.side+'|'+p.t));if(seen&&prefs[key]?.alarm&&!prefs[key]?.alarmPrefs){for(const p of list){const id=p.sym+'|'+p.side+'|'+p.t;if(!now.has(id)||seen.has(id)||Date.now()-p.t>3600000)continue;seen.add(id);try{const title=research.find(x=>x[0]===key)[1];const msg=title+' · '+p.sym+' '+(p.side===1?'LONG':'SHORT')+' (sanal)';const fresh=window.pcLogAlarmCenterEvent?.({sym:p.sym,tf:p.tf,price:p.entry??p.price,t:p.t,title,msg,group:'bot',eventId:'research-legacy:'+key+':'+id,notice:{at:Date.now(),sound:true,pop:false}});if(fresh!==false){window.__pcIctHost?.()?.toast?.(msg);window.__pcIctHost?.()?.soundBot?.();}}catch{}}}seenForward.set(key,now);}else if(!result)seenForward.delete(key);redraw();
+ if(!backtest&&result){const seen=seenForward.get(key),now=new Set(list.filter(p=>p.side&&Number.isFinite(p.t)).map(p=>p.sym+'|'+p.side+'|'+p.t));if(seen&&prefs[key]?.alarm&&!prefs[key]?.alarmPrefs){for(const p of list){const id=p.sym+'|'+p.side+'|'+p.t;if(!now.has(id)||seen.has(id)||Date.now()-p.t>3600000)continue;seen.add(id);try{const title=research.find(x=>x[0]===key)[1];const msg=title+' · '+p.sym+' '+(key==='rev'?(p.side===1?'AL':'SAT'):(p.side===1?'LONG':'SHORT'))+' (sanal)';const fresh=window.pcLogAlarmCenterEvent?.({sym:p.sym,tf:p.tf,price:p.entry??p.price,t:p.t,title,msg,group:'bot',eventId:'research-legacy:'+key+':'+id,notice:{at:Date.now(),sound:true,pop:false}});if(fresh!==false){window.__pcIctHost?.()?.toast?.(msg);window.__pcIctHost?.()?.soundBot?.();}}catch{}}}seenForward.set(key,now);}else if(!result)seenForward.delete(key);redraw();
 };
 window.__pcOtherBotBacktest=(key,rows,sym)=>{results.set(key,rows.map(r=>trade({...r,sym:r.sym||sym},key,true)));redraw()};
 // Shared, read-only chart projection. Candidate marks never create a ledger fill.
@@ -336,7 +336,7 @@ function drawRevLabels(ctx,e,rows,find,stack,study,candidates=[]){
  const groups=[],divs=new Map(),consumed=new Set(),entriesByCandle=new Map(),entryCauses=study?.plots?.find(p=>p.title==='REV gerçek giriş nedeni')?.v||[];
  const pct=(n,d)=>Number.isFinite(n)&&Number.isFinite(d)&&d>0?100*n/d:null;
  const pctText=n=>Number.isFinite(n)?'(%'+n.toLocaleString('tr-TR',{maximumFractionDigits:2})+')':null;
- const line=(text,color)=>({text,color,badge:/^(?:LONG|SHORT|L-EKLE|S-EKLE|TP|SL|S|ÇIKIŞ|NU|GU)\??$/.test(text||''),arrow:/^(?:LONG|SHORT|TP|ÇIKIŞ)\??$/.test(text||'')}),neutral='#64748b';
+ const line=(text,color)=>({text,color,badge:/^(?:AL|SAT|AL-EKLE|SAT-EKLE|TP|SL|S|ÇIKIŞ|NU|GU)\??$/.test(text||''),arrow:/^(?:AL|SAT|TP|ÇIKIŞ)\??$/.test(text||'')}),neutral='#64748b';
  const dirColor=side=>side===1?'#2563eb':'#ea580c';
  const moneyText=n=>Number.isFinite(n)&&n>0?'('+dollar(n)+')':null;
  const append=(i,side,lines)=>{if(i<e.i0||i>e.i1||!e.bars[i])return;lines=lines.filter(v=>v.text);if(lines.length)groups.push({i,side,lines});};
@@ -350,7 +350,7 @@ function drawRevLabels(ctx,e,rows,find,stack,study,candidates=[]){
  const netText=n=>{if(!Number.isFinite(n))return null;const v=Math.round(Math.abs(n)*100)/100;return '('+(v===0?'0$':(n<0?'-':'+')+(v<1?v.toLocaleString('tr-TR',{maximumFractionDigits:2})+'$':dollar(v)))+')';};
  const entry=(i,p,money,price,base,isAdd=false)=>{if(i<e.i0||i>e.i1||!e.bars[i])return;const side=p.side,col=dirColor(side);drawPriceTriangle(ctx,e,i,price);
   const signal=!isAdd&&inRange(p.signalAt-1)?find(p.signalAt-1):i;
-  append(i,side,[line(isAdd?(side===1?'L-EKLE':'S-EKLE'):(side===1?'LONG':'SHORT'),col),...consume(i,side,isAdd?null:signal),line(moneyText(money?.amount),col),line(pctText(money?.kind==='cash'?pct(money.amount,base):null),neutral)]);
+  append(i,side,[line(isAdd?(side===1?'AL-EKLE':'SAT-EKLE'):(side===1?'AL':'SAT'),col),...consume(i,side,isAdd?null:signal),line(moneyText(money?.amount),col),line(pctText(money?.kind==='cash'?pct(money.amount,base):null),neutral)]);
  };
  for(const p of rows){
   if(inRange(p.t))entry(find(p.t),p,p.money,p.entry,p.cashAtEntry);
@@ -362,14 +362,14 @@ function drawRevLabels(ctx,e,rows,find,stack,study,candidates=[]){
    append(i,exitSide(i,p.side),[line(tag,col),line(moneyText(r.amount),neutral),line(pctText(r.pct),neutral),line(netText(r.net),col)]);
   }
  }
- for(const m of candidates){const side=m.side,tag=m.kind==='tp'?'TP?':m.kind==='entry'?(side===1?'LONG?':'SHORT?'):m.kind==='add'?(side===1?'L-EKLE?':'S-EKLE?'):m.kind==='stop'?'SL?':'ÇIKIŞ?';
+ for(const m of candidates){const side=m.side,tag=m.kind==='tp'?'TP?':m.kind==='entry'?(side===1?'AL?':'SAT?'):m.kind==='add'?(side===1?'AL-EKLE?':'SAT-EKLE?'):m.kind==='stop'?'SL?':'ÇIKIŞ?';
   const open=['entry','add'].includes(m.kind);append(m.i,open?side:exitSide(m.i,side),[line(tag,dirColor(side)),...(open?consume(m.i,side,m.kind==='entry'?m.i:null):[])]);
  }
  for(const [key,set] of divs){const [i,side]=key.split('|').map(Number);append(i,side,[...set].map(t=>line(t,dirColor(side))));}
  // Fixed candle anchors: never seek empty space, flip the side, or clamp to
  // the viewport. Only same-candle groups stack outward after the first entry.
  const anchored=new Map();
- const priority=g=>/^(?:LONG|SHORT)\??$/.test(g.lines[0]?.text||'')?0:1;
+ const priority=g=>/^(?:AL|SAT)\??$/.test(g.lines[0]?.text||'')?0:1;
  groups.sort((a,b)=>a.i-b.i||a.side-b.side||priority(a)-priority(b));
  ctx.save();ctx.textAlign='center';ctx.textBaseline='top';ctx.font='bold 10px sans-serif';
  if(ctx.rect&&ctx.clip){ctx.beginPath();ctx.rect(0,0,e.pw,e.mainH);ctx.clip();}

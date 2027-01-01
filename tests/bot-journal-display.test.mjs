@@ -29,3 +29,13 @@ test('RBB: display each Kraken ID once, including partial PnL, without mutating 
  assert.deepEqual(session,input);
  for(const s of [null,{loaded:false,session},{loaded:true,session:{...session,market:'HISTORICAL_OHLC'}}])assert.deepEqual(J.rbbSpotRows(s),[]);
 });
+test('RBB directions are scoped, word-safe and do not translate arbitrary user text',()=>{
+ assert.equal(J.rbbText('REV-CZF · LONG / Short · lo? SH, L-EKLE ve S-EKLE'),'RBB · AL / SAT · AL? SAT, AL-EKLE ve SAT-EKLE');
+ assert.equal(J.rbbText('LONGUSDT SHIBUSDT ALGO HH LL Stop LOSS ÇLO LONG_EXT'),'LONGUSDT SHIBUSDT ALGO HH LL Stop LOSS ÇLO LONG_EXT');
+ assert.equal(J.rbbLabel('RBB · VWAP LONG'), 'RBB · VWAP LONG');
+ assert.deepEqual([1,-1,'L','S','LO','SH','long','short'].map(J.rbbSide),['AL','SAT','AL','SAT','AL','SAT','AL','SAT']);
+ assert.equal(J.rbbAlarm('LONG veya SHORT (tek alarm)'),'AL veya SAT (tek alarm)');
+ assert.equal(J.rbbAlarm('SHORT | {{ticker}} | {{interval}} | Kapanış: {{close}}'),'SAT | {{ticker}} | {{interval}} | Kapanış: {{close}}');
+ assert.equal(J.rbbAlarm('Özel not LONG'), 'Özel not LONG');
+ assert.equal(J.rbbAlarm('{"side":"LONG"}'),'{"side":"LONG"}');
+});

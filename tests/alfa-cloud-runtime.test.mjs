@@ -16,6 +16,8 @@ test('Kraken cloud ledger ignores Binance and stale quotes, executes fresh and g
  assert.equal(A.summary(r).history[0].market,A.MARKET);
  assert.equal(A.summary(r).history[0].funding,0);
  assert.equal(A.summary(r).history[0].cloudPaper,true);
+ assert.equal(A.summary(r).history[0].cashAfter,r.ledger.cash);
+ assert.equal(r.ledger.ledger[0].cashAfter,r.ledger.cash);
 });
 test('rejects unsupported market AI and duplicate symbols, old candidates and uncertain quotes',()=>{
  assert.throws(()=>A.validate({...config,wallet:{cardPolicy:{aiScore:75}}}));

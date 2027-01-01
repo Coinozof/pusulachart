@@ -88,21 +88,21 @@ with sync_playwright() as p:
         rows=page.locator('#j-list tbody tr')
         expect(rows).to_have_count(2)
         expect(rows.first).to_contain_text('RBB · Bulut Botu · Kraken Spot')
-        expect(rows.first).to_contain_text('LONG')
-        expect(rows.last).to_contain_text('SHORT')
+        expect(rows.first.locator('td').nth(3)).to_have_text('AL')
+        expect(rows.last.locator('td').nth(3)).to_have_text('SAT')
         expect(page.locator('#jMcOpen .j-mc-val')).to_have_text('1')
         expect(page.locator('#jMcClosed .j-mc-val')).to_have_text('1')
         expect(page.locator('#jMcPnl .j-mc-val')).to_have_text('+$14.00')
         expect(page.locator('#j-list [data-jdel]')).to_have_count(0)
-        page.locator('#j-list [data-jflt=side]').select_option('SHORT')
+        page.locator('#j-list [data-jflt=side]').select_option(label='SAT')
         expect(rows).to_have_count(1)
         if export:
             with page.expect_download() as saved:
                 page.locator('#j-export-xlsx').click()
             with zipfile.ZipFile(saved.value.path()) as sheet:
                 xml=sheet.read('xl/worksheets/sheet1.xml').decode()
-                assert 'Test Et · RBB · Bulut Botu · Kraken Spot' in xml and 'SHORT' in xml
-                assert 'LONG' not in xml and 'REV-CZF' not in xml and 'RBB-CZF' not in xml
+                assert 'Test Et · RBB · Bulut Botu · Kraken Spot' in xml and '>SAT<' in xml
+                assert 'LONG' not in xml and 'SHORT' not in xml and '>AL<' not in xml and 'REV-CZF' not in xml and 'RBB-CZF' not in xml
         page.locator('#j-list [data-jflt=side]').select_option('')
         expect(rows).to_have_count(2)
         assert page.evaluate("!(accountWorkspace.readTestJournal()||[]).some(r=>r.cloudPaper)")

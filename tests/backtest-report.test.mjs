@@ -108,3 +108,25 @@ test('trade exports preserve numbers, quote user text and neutralize spreadsheet
   assert.equal(api.csvCell(NaN),'');
   assert.equal(api.csvCell('\tfree'),'"\'\tfree"');
 });
+
+test('old native reports reconstruct closed cash chronologically, including a same-candle close, without touching stored rows',()=>{
+  const report=makeReport();
+  report.settings.config.capital=100;
+  const tx={ic:100,trades:[{e:0,x:1,id:'A',q:1,ep:100,xp:104,pnl:2.5,fees:1,funding:0.5},
+    {e:0,x:1,id:'B',q:1,ep:108,xp:104,pnl:-5,fees:1,funding:0}]};
+  const rows=api.backtestTradeRows(tx,report.data.candles);
+  assert.deepEqual(Array.from(rows,t=>t.balanceAfterClose),[102.5,97.5]);
+  const old=rows.map(({balanceAfterClose,...record})=>record);
+  const balances=trades=>{
+    const [header,...data]=api.backtestTradesCSV(trades,report).trim().split('\r\n');
+    const index=header.split(',').indexOf('"Kapanış Sonrası Bakiye"');
+    assert.ok(index>0);
+    return data.map(line=>line.split(',')[index]);
+  };
+  assert.deepEqual(balances(old),['102.5','97.5']);
+  assert.deepEqual(balances(old.slice(1)),['']);
+  assert.ok(!Object.hasOwn(old[0],'balanceAfterClose'));
+  delete report.settings.config.capital;
+  assert.deepEqual(balances(old),['','']);
+  assert.deepEqual(balances(rows),['102.5','97.5']);
+});
