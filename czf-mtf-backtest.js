@@ -526,7 +526,7 @@ async function makineHistory(bars,{pine,code,pair,signal,rules,aux}){
   signal?.throwIfAborted();
   if(result?.err||!result?.strat||!Array.isArray(result.sigs))throw Error('CZF-Makine stratejisi çalışmadı: '+(result?.err||'strateji çıktısı yok'));
   const out=new Map();
-  for(const a of result.sigs)if(a.k==='entry'&&(a.dir===1||a.dir===-1)&&f[a.i])out.set(a.i,a.dir);
+  for(const a of result.makineSignals||result.sigs.filter(s=>s.k==='entry'))if((a.dir===1||a.dir===-1)&&f[a.i])out.set(a.i,a.dir);
   return out;
  }
  const [marks,upperMarks]=await Promise.all([signals(chartFrames,chart),upper&&higher.length?signals(higher,upper):new Map()]);

@@ -11208,14 +11208,36 @@ function makeRT(bars,opt){
     if (children?.length) for (const child of children) walkCandle(i,child);
     else walkCandle(i,bar);
   };
+  // MAK only: when a confirmed close exhausts the simulated account, stop
+  // the scenario without pretending a reversal or exchange liquidation filled.
+  function exhaustMakine(i,bar){
+    if(!opt.makineTechnical||SG.capitalExhaustion||!$.barstate.isconfirmed)return;
+    const equity=SG.cash+openNet(bar.c);
+    if(!Number.isFinite(equity)||equity>0)return;
+    const adjustment=-SG.cash;
+    SG.capitalExhaustion={i,t:bar.t,closeTime:candleEnd(bar,contextSeconds()),price:bar.c,
+      adjustment,qty:SG.pos,entryPrice:SG.avg};
+    SG.warnings.add('MAK-CZF: kapanışta sermaye tükendi; sanal hesap sıfırlandı ve test durdu. AL/SAT teknik sinyaldir; gerçekleşmemiş emir ya da likidasyon kaydı oluşturulmadı.');
+    SG.cash=0;
+    SG.pend=[];
+    SG.exits.clear();
+    SG.lots=[];
+    syncPosition();
+  }
   const stratPost=i=>{
     if (rt.out.meta.kind!=='strategy') return;
     const bar=rt.c.bars[i];
+    if(opt.makineTechnical&&!$.barstate.isconfirmed){
+      SG.eq[i]=SG.eq[i-1]??SG.ic;
+      return;
+    }
     if (inStrategyRange(bar)) {
       SG.coverage[opt.intrabarFills?.has(bar.t)?'intrabar':'ohlc']++;
       if (SG.onClose && $.barstate.isconfirmed) {
+        exhaustMakine(i,bar);
         SG.fillBar=bar; SG.phase='close';
         matchPath(i,bar.c,bar.c,true);
+        exhaustMakine(i,bar);
       }
     }
     SG.eq[i]=SG.cash+openNet(bar.c);
@@ -11223,7 +11245,7 @@ function makeRT(bars,opt){
   const strategy=stg;
   function queueEntry(type,id,direction,args) {
     const order=sig(['qty','limit','stop','oca_name','oca_type','comment','alert_message','when'],args);
-    if (order.when===false || !inStrategyRange(cb())) return;
+    if (order.when===false || !inStrategyRange(cb()) || SG.capitalExhaustion) return;
     if (order.oca_name) SG.warnings.add('Özel OCA emir grupları');
     const next={t:type,id,dir:direction==='long'||direction==='strategy.long'?1:-1,...order};
     const pending=SG.pend.findIndex(item=>item.t!=='close' && item.id===id);
@@ -11276,7 +11298,9 @@ function makeRT(bars,opt){
   $.strategy=strategy;
   const finish=()=>{
     if (rt.out.meta.kind!=='strategy' || !n) return;
-    const last=rt.c.bars[n-1],tr=SG.trades,wins=tr.filter(t=>t.pnl>1e-8);
+    // Unclosed bars cannot move the MAK funded account or its technical state.
+    const last=rt.c.bars[opt.makineTechnical&&!$.barstate.isconfirmed&&n>1?n-2:n-1],
+      tr=SG.trades,wins=tr.filter(t=>t.pnl>1e-8);
     const grossWin=wins.reduce((s,t)=>s+t.pnl,0),grossLoss=tr.reduce((s,t)=>s-Math.min(t.pnl,0),0);
     const open=SG.pos?{avg:SG.avg,pnl:openNet(last.c),qty:SG.pos,e:SG.entryBar}:null;
     let peak=SG.ic,dd=0,ddPct=0;
@@ -11286,7 +11310,8 @@ function makeRT(bars,opt){
     const net=SG.cash-SG.ic+(open?.pnl||0);
     rt.out.strat={trades:tr,eq:SG.eq,ic:SG.ic,net,netPct:100*net/SG.ic,count:tr.length,
       win:tr.length?100*wins.length/tr.length:0,pf:grossLoss?grossWin/grossLoss:grossWin?Infinity:0,dd,ddPct,pos:SG.pos,open,
-      realized:SG.cash-SG.ic,commission:tr.reduce((s,t)=>s+t.fees,0),funding:tr.reduce((s,t)=>s+t.funding,0),
+      realized:SG.cash-SG.ic-(SG.capitalExhaustion?.adjustment||0),commission:tr.reduce((s,t)=>s+t.fees,0),funding:tr.reduce((s,t)=>s+t.funding,0),
+      ...(SG.capitalExhaustion?{capitalExhaustion:SG.capitalExhaustion}:{}),
       slip:SG.slip,onClose:SG.onClose,limitTicks:SG.limitTicks,execution:SG.coverage,
       commissionRate:SG.cm,commissionType:SG.cmt,fundingRate:SG.funding,warnings:[...SG.warnings]};
   };
@@ -11386,6 +11411,19 @@ function scanAlertMeta(code,out){
 }
 function* runPineBatches(code,bars,opt,batchSize){
   opt=opt||{};
+  // Only the versioned built-in MAK-CZF technical-signal source opts into the
+  // close-confirmed capital-exhaustion boundary; ordinary Pine stays unchanged.
+  const markedMakine=/^\/\/@version=5\r?\n\/\/ PusulaChart MAK-CZF technical signals v1\r?\nstrategy\s*\(\s*["']MAK-CZF["']/.test(code);
+  // Match the exact versioned source, not a custom script with the same title
+  // or a copy of the marker. The signature is locked to the regression tests.
+  let makineHash=2166136261,makineLength=0;
+  if(markedMakine){
+    const canonical=code.replace(/\r\n/g,'\n').trimEnd();
+    makineLength=canonical.length;
+    for(let i=0;i<makineLength;i++)makineHash=Math.imul(makineHash^canonical.charCodeAt(i),16777619);
+  }
+  const makineTechnical=markedMakine&&makineLength===17434&&(makineHash>>>0)===3773731991;
+  opt={...opt,makineTechnical,...(makineTechnical&&bars.at(-1)?.confirmed===false?{lastConfirmed:false}:{})};
   const oldArsi='ARSI 14 / TMA 2 uyumsuzluğu · erken LONG/SHORT',newArsi='ARSI 14 / TMA 3 uyumsuzluğu · erken LONG/SHORT';
   if(code.includes(newArsi)&&opt.inputs&&Object.hasOwn(opt.inputs,oldArsi)&&!Object.hasOwn(opt.inputs,newArsi))opt={...opt,inputs:{...opt.inputs,[newArsi]:opt.inputs[oldArsi]}};
   const R=makeRT(bars,opt);const out=R.rt.out;
@@ -11406,6 +11444,12 @@ function* runPineBatches(code,bars,opt,batchSize){
       }
       if(bars.length&&R.flushPending)R.flushPending(bars.length-1);
       R.finish();
+      if(makineTechnical){
+        // Direction signals are not order fills. All are produced by the
+        // existing confirmed Pine rules, independent of simulated capital.
+        out.makineSignals=out.shapes.filter(shape=>shape.title==='Teknik AL'||shape.title==='Teknik SAT')
+          .map(shape=>({i:shape.i,dir:shape.title==='Teknik AL'?1:-1,p:bars[shape.i].c}));
+      }
     }
   }catch(e){out.err=(e&&e.message||String(e))+' (mum '+(R.rt.i+1)+')'}
   if(!out.meta.title&&!out.err)out.meta.title='Gösterge';
@@ -11800,6 +11844,18 @@ function czfStandardTitle(code,name){
   return code.replace(/(\b(?:indicator|strategy)\s*\(\s*)(["'])(.*?)\2/,(_,head,q)=>head+q+name+q)
     .replace(/(\bshorttitle\s*=\s*)(["'])(.*?)\2/,(_,head,q)=>head+q+name+q);
 }
+function makineTechnicalSource(code){
+  return code
+    .replace('//@version=5\n','//@version=5\n// PusulaChart MAK-CZF technical signals v1\n')
+    .replace('var float activeStop = na','// Yön yalnız teyitli teknik sinyalle değişir; bakiye ve emir dolumundan bağımsızdır.\nvar int pcMakineDirection = 0\nvar float activeStop = na')
+    .replace('strategy.position_size > 0','pcMakineDirection > 0')
+    .replace('strategy.position_size < 0','pcMakineDirection < 0')
+    .replace('strategy.position_size == 0','pcMakineDirection == 0')
+    .replace('// Aktif Stop / Flip Seviyesi Çizgisi','if triggeredBuy\n    pcMakineDirection := 1\nelse if triggeredSell\n    pcMakineDirection := -1\n\n// Aktif Stop / Flip Seviyesi Çizgisi')
+    .replace('title = "İşleme Giren AL"','title = "Teknik AL"')
+    .replace('title = "İşleme Giren SAT"','title = "Teknik SAT"')
+    + '\nalertcondition(triggeredBuy, title="Teknik AL", message="Teknik AL")\nalertcondition(triggeredSell, title="Teknik SAT", message="Teknik SAT")\n';
+}
 var PINE_CATALOG=(function(){
 const H='//@version=5\n';
 const L=[];const add=(id,name,group,desc,code,extra)=>L.push(Object.assign({id,name,group,desc,code},extra||{}));
@@ -11967,7 +12023,14 @@ const H6='//@version=6\n';
 add('b_cme_fut','CME BTC Vadeli (BTC=F) · Baz Farkı','birlesik','CME vadeli kapanışı ile spot arasındaki fark — request.security ile harici sembol',H6+'indicator("CME Baz Farkı", overlay=false)\nfut = request.security("BTC=F", timeframe.period, close)\nbasis = fut - close\nplot(basis, "Baz (vadeli-spot)", color=color.orange, style=plot.style_histogram)\nplot(fut/close*100-100, "Baz %", color=color.aqua)\nhline(0)',{isNew:true});
 add('b_seans','Seans Kutuları (Pine · UTC)','birlesik','Asya / Londra / New York seans arka planı ve gün içi yüksek-düşük',H6+'indicator("Seans Kutuları", overlay=true)\nasia = time(timeframe.period, "0000-0900", "UTC")\nlon = time(timeframe.period, "0800-1630", "UTC")\nny = time(timeframe.period, "1330-2000", "UTC")\nbgcolor(not na(asia) ? color.new(color.aqua, 92) : na)\nbgcolor(not na(lon) ? color.new(color.orange, 92) : na)\nbgcolor(not na(ny) ? color.new(color.green, 92) : na)',{isNew:true});
 add('b_brk','Önceki Zirve Kırılımı · ta.highest(...)[1]','priceaction','Çağrı sonucunda doğrudan indeks: önceki 20 barın zirvesini kıran mumları işaretler',H6+'indicator("Zirve Kırılımı", overlay=true)\nlen = input.int(20, "Uzunluk", minval=2)\nhh = ta.highest(high, len)[1]\nll = ta.lowest(low, len)[1]\nplot(hh, "Önceki Zirve", color=color.new(color.green, 30), style=plot.style_stepline)\nplot(ll, "Önceki Dip", color=color.new(color.red, 30), style=plot.style_stepline)\nplotshape(close > hh, "Yukarı kırılım", shape.triangleup, location.belowbar, color.green)\nplotshape(close < ll, "Aşağı kırılım", shape.triangledown, location.abovebar, color.red)',{isNew:true});
-return L.map(item=>{const name=CZF_STANDARD_NAMES[item.id];return name?{...item,name:item.id==='p_czf_makine_rbb_vwap'?'RBB · VWAP':name,shortName:item.id==='p_czf_makine_rbb_vwap'?'RBB-VWAP':name,code:czfStandardTitle(item.code,name)}:item;});})();
+return L.map(item=>{
+  const name=CZF_STANDARD_NAMES[item.id];
+  if(!name)return item;
+  const code=czfStandardTitle(item.code,name);
+  if(item.id==='s_czf_makine_sta')return {...item,name,shortName:name,legacyCode:code,code:makineTechnicalSource(code),
+    desc:'MAK-CZF · Teknik AL/SAT (emir dolumu değil), RBB, Stop & Flip; sanal sermaye tükenirse strateji hesabı durur.'};
+  return {...item,name:item.id==='p_czf_makine_rbb_vwap'?'RBB · VWAP':name,shortName:item.id==='p_czf_makine_rbb_vwap'?'RBB-VWAP':name,code};
+});})();
 
 
 /* ===== Pine çıktısını canvas'a çizen yardımcı (ana panel & alt panel) ===== */
@@ -12255,7 +12318,8 @@ function* paintPineSteps(ctx,out,X){
       if(X.tradeSlots&&!absolute&&['abovebar','belowbar'].includes(loc)){const k=s.i+'|'+loc;X.tradeSlots.set(k,Math.max(X.tradeSlots.get(k)||0,(revLayout?.rank||0)*24+23));}
       const st=String(s.style),fill=color(s.color),ink=color(s.tc,fill);
       if(st==='labelup'||st==='labeldown'){
-        badge(x,yy,{text:s.text,background:fill,ink,size:fontSize(s.size),textAlign:'center',direction:revLayout?(above?-1:1):st==='labelup'?1:-1});
+        const badgeText=out.makineSignals&&(s.title==='Teknik AL'||s.title==='Teknik SAT')?s.text+'·T':s.text;
+        badge(x,yy,{text:badgeText,background:fill,ink,size:fontSize(s.size),textAlign:'center',direction:revLayout?(above?-1:1):st==='labelup'?1:-1});
         continue;
       }
       ctx.save();
@@ -12318,7 +12382,7 @@ function* paintPineSteps(ctx,out,X){
   if(mode==='main'||mode==='sig'){
     yield;
     out.sigs.forEach(g=>{if(g.i<i0||g.i>i1||!bars[g.i])return;const b=bars[g.i],x=xOf(g.i);ctx.beginPath();
-      if(g.k==='entry'){const r=6,up=g.dir>0,yy=up?y(b.l)+r+5:y(b.h)-r-5;ctx.fillStyle=up?'#26a69a':'#ef5350';if(up){ctx.moveTo(x,yy-r);ctx.lineTo(x+r,yy+r*.8);ctx.lineTo(x-r,yy+r*.8)}else{ctx.moveTo(x,yy+r);ctx.lineTo(x+r,yy-r*.8);ctx.lineTo(x-r,yy-r*.8)}ctx.closePath();ctx.fill()}
+      if(g.k==='entry'){const r=6,up=g.dir>0,offset=out.makineSignals?18:0,yy=up?y(b.l)+r+5+offset:y(b.h)-r-5-offset;ctx.fillStyle=up?'#26a69a':'#ef5350';if(up){ctx.moveTo(x,yy-r);ctx.lineTo(x+r,yy+r*.8);ctx.lineTo(x-r,yy+r*.8)}else{ctx.moveTo(x,yy+r);ctx.lineTo(x+r,yy-r*.8);ctx.lineTo(x-r,yy-r*.8)}ctx.closePath();ctx.fill()}
       else{const yy=y(g.p);ctx.strokeStyle='#b2b5be';ctx.lineWidth=1.5;ctx.moveTo(x-4,yy-4);ctx.lineTo(x+4,yy+4);ctx.moveTo(x+4,yy-4);ctx.lineTo(x-4,yy+4);ctx.stroke()}});
     if(mode==='sig'&&Array.isArray(out.shapes)){
       for(const s of out.shapes){
@@ -12342,7 +12406,7 @@ function* paintPineSteps(ctx,out,X){
 <script src="bot-journal-display.js?v=20270101-rbb-al-sat-cash"></script><script src="./account-workspace.js?v=20261231-wheel-confirmed-status"></script>
 <script src="./avwap3x-panel.js?v=202612261608"></script>
 <script src="./bot-time-select.js?v=202612252324"></script>
-<script src="./czf-mtf-backtest.js?v=20261230-rbb-name"></script>
+<script src="./czf-mtf-backtest.js?v=20270101-makine-technical"></script>
 <script src="./radar-trade-export.js?v=20270101-close-cash"></script>
 <script src="./watchlist-import.js?v=20261225cap50"></script>
 <script src="./venue-search.js?v=20261231"></script>
@@ -12351,7 +12415,7 @@ function* paintPineSteps(ctx,out,X){
 <script src="./intelligence/news-sentiment.js?v=1"></script>
 <script src="./binance-liquidations.js?v=5"></script>
 <script src="./binance-depth-heatmap.js?v=11"></script>
-<script src="./czf-rule-matrix.js?v=20261230-rbb-name"></script>
+<script src="./czf-rule-matrix.js?v=20270101-makine-technical"></script>
 <script src="./czf-rule-builder.js?v=202612221926"></script>
 <script src="./czf-mtf-row.js?v=chartbots1"></script>
 
@@ -14044,15 +14108,18 @@ function renderChartIndicators(values,pineList,legacyList,hov) {
     const sample = oiSample ?? plot?.v[hov-(plot.off | 0)];
     const strategy = out?.strat;
     const precision = indicatorPrecision(a.appearance,out?.meta?.raw?.precision ?? (Math.abs(sample) >= 100 ? 2 : 3));
-    const value = out?.err ? 'Pine hatası' : strategy ? (out.alfaSummary || `Net ${strategy.netPct >= 0 ? '+' : ''}${fmt(strategy.netPct,precision)}% · ${strategy.count} işlem · %${fmt(strategy.win,0)}`)
+    const makineStatus=out?.makineSignals&&strategy ? 'Net '+fmt(strategy.netPct,precision)+'% · '+strategy.count+' işlem · '+(strategy.capitalExhaustion?'Sermaye tükendi; test durdu · T: teknik':'T: teknik; üçgen: emir dolumu') : '';
+    const value = out?.err ? 'Pine hatası' : strategy ? (makineStatus || out.alfaSummary || `Net ${strategy.netPct >= 0 ? '+' : ''}${fmt(strategy.netPct,precision)}% · ${strategy.count} işlem · %${fmt(strategy.win,0)}`)
       : out?.feedStatus || (Number.isFinite(sample) ? (out?.meta.raw?.format==='volume' && a.appearance?.precision==null ? fmtVol(sample) : fmt(sample,precision)) : '');
     const inputs = a.appearance?.statusInputs && out ? out.inputs.slice(0,4).map(field => {
       const value = a.inputs?.[field.key] ?? field.def;
       return field.type === 'time' && Number.isFinite(value) ? fAxisCalendar.format(value) : String(value);
     }).join(' · ') : '';
     const name = item.shortName;
-    const details = out?.err || (out && isOriginalArsi(item) ? arsiLegend(out,a,hov,precision) : '');
-    entries.push({key:'pine:'+a.uid,pine:a.uid,name,value,inputs,details,color:'var(--accent)',settings:true});
+    const details = out?.err || (out?.makineSignals
+      ? 'AL·T/SAT·T teknik etiket; ancak gerçekleşen sanal girişler üçgen ile gösterilir.'+(strategy?.capitalExhaustion?' · '+strategy.warnings.join(' '):'')
+      : out && isOriginalArsi(item) ? arsiLegend(out,a,hov,precision) : '');
+    entries.push({key:'pine:'+a.uid,pine:a.uid,name,value,inputs,details,color:'var(--accent)',settings:true,makineWarning:out?.makineSignals?details:undefined});
   }
   for (const {p,key,v} of legacyList) entries.push({key,name:libraryShortName(p.name || `${String(p.kind || 'ema').toUpperCase()} ${p.n}`),
     value:Number.isFinite(v?.[hov]) ? fmt(v[hov],indicatorPrecision(p.appearance,2)) : '',color:p.color,settings:true});
@@ -14088,6 +14155,8 @@ function renderChartIndicators(values,pineList,legacyList,hov) {
     if (control.value.hidden!==hideValue) control.value.hidden = hideValue;
     const title = visible && appearance?.statusValues !== false ? entry.details || '' : '';
     if (control.name.title!==title) control.name.title=title;
+    if (entry.makineWarning) {control.orb.title=entry.makineWarning;control.orb.dataset.makineWarning='true';}
+    else if (control.orb.dataset.makineWarning) {control.orb.removeAttribute('title');delete control.orb.dataset.makineWarning;}
     control.pill.classList.toggle('ind-is-hidden',!visible);
     if (control.eye.getAttribute('aria-pressed') !== String(visible)) {
       control.eye.setAttribute('aria-pressed',String(visible));
@@ -16113,7 +16182,7 @@ $('#legend').addEventListener('click', (e) => {
   const pal = e.target.closest('[data-pine-al]'); if (pal) {
     const uid = pal.dataset.pineAl, inst = (state.lib && state.lib.act || []).find(a => a.uid === uid);
     const out = inst && pineRunInst(inst);
-    const prefSrc = inst?.id==='p_czf_liq_next' ? `pine_sig:${uid}:either` : (out && out.alertConds && out.alertConds.length) ? (`pine_ac:${uid}:${out.alertConds[0].id}`)
+    const prefSrc = inst?.id==='p_czf_liq_next' || out?.makineSignals ? `pine_sig:${uid}:either` : (out && out.alertConds && out.alertConds.length) ? (`pine_ac:${uid}:${out.alertConds[0].id}`)
       : (out && out.alertMeta && out.alertMeta.hasStratOrders) ? ('pine_ord:' + uid)
       : (out && out.alertMeta && out.alertMeta.hasAlertFn) ? ('pine_al:' + uid)
       : (`pine:${uid}:0`);
@@ -25716,6 +25785,12 @@ function libraryItem(id) {
   const item = base ? {...base,...state.lib.edits?.[id]} : state.lib.user.find(script => script.id === id);
   if (!item) return null;
   const standard=CZF_STANDARD_NAMES[id];
+  // A saved exact copy of the old official source can use the correction;
+  // preserve independently edited Pine and every custom library entry.
+  if(id==='s_czf_makine_sta'&&base?.legacyCode&&typeof item.code==='string'&&
+      czfStandardTitle(item.code,standard).replace(/\r\n/g,'\n').trimEnd()===base.legacyCode.trimEnd()){
+    item.code=base.code;
+  }
   if(id==='p_czf_liq_next')return {...item,name:'RBB',shortName:'RBB',group:GRP_PICK.includes(item.group)?item.group:'benim'};
   if(standard) return {...item,name:id==='p_czf_makine_rbb_vwap'?'RBB · VWAP':standard,shortName:id==='p_czf_makine_rbb_vwap'?'RBB-VWAP':standard,code:czfStandardTitle(item.code,standard),group:GRP_PICK.includes(item.group)?item.group:'benim'};
   const preferred = !base || item.name !== base.name ? item.name : LIB_SHORT_NAMES[id] || item.name;
@@ -27994,7 +28069,8 @@ function createPineChartRuntime() {
       if (request) return {id,request};
       if (!decisionOnly) return {id,out};
       const {err,meta,alertMeta,alertConds,alerts,strat}=out;
-      return {id,out:{err,meta,alertMeta,alertConds,alerts,strat:strat && {pos:strat.pos}}};
+      return {id,out:{err,meta,alertMeta,alertConds,alerts,strat:strat && {pos:strat.pos},
+        ...(out.makineSignals?{makineSignals:out.makineSignals.slice(-1)}:{})}};
     };
     const fail=error=>({id,error:String(error?.message || error)});
     try {
@@ -28728,6 +28804,7 @@ function wlEngItems() {
 const _txtSide = (t) => { t = (t || '').toLowerCase(); const b = /\b(buy|long|bull|al|alış|alis|alım|yüksel\w*)\b|crossover|above|yukarı/.test(t), s = /\b(sell|short|bear|sat|satış|satis|düş\w*)\b|crossunder|below|aşağı/.test(t); return b && !s ? 'AL' : s && !b ? 'SAT' : null; };
 function pineSide(out) {
   if (!out || out.err) return null;
+  if(out.makineSignals)return out.makineSignals.at(-1)?.dir===1?'AL':out.makineSignals.at(-1)?.dir===-1?'SAT':null;
   if (out.strat && ((out.meta && out.meta.kind === 'strategy') || (out.alertMeta && out.alertMeta.hasStratOrders))) return out.strat.pos > 0 ? 'AL' : out.strat.pos < 0 ? 'SAT' : null;
   let best = -1, side = null;
   (out.alertConds || []).forEach(ac => { const sd = _txtSide(ac.title + ' ' + ac.message), last = ac.bars && ac.bars.length ? ac.bars[ac.bars.length - 1] : -1; if (sd && last > best) { best = last; side = sd; } });
@@ -33589,6 +33666,14 @@ function studyAlarmOptions(key,symbol,sourceRows,allSources) {
     add('pine_ord_buy:'+uid,'AL emirleri');
     add('pine_ord_sell:'+uid,'SAT emirleri');
   }
+  if(out.makineSignals){
+    for(const option of options){
+      if(!option.id.startsWith(base))continue;
+      const direction=option.id.slice(base.length);
+      option.label='Teknik '+option.label;
+      option.defaultMsg='Teknik '+(direction==='buy'?'AL':direction==='sell'?'SAT':'{{signal}}')+' | {{ticker}} | {{interval}} | Kapanış: {{close}}';
+    }
+  }
   const ichimokuNames = {Tenkan:'Dönüşüm çizgisi',Kijun:'Taban çizgisi','Senkou A':'Öncü A','Senkou B':'Öncü B',Chikou:'Gecikme çizgisi'};
   out.plots.forEach((plot,index)=>{
     if (!plot.hidden) add('pine:'+uid+':'+index,(item.id==='k_ichi' && ichimokuNames[plot.title]) || plot.title,'series');
@@ -35958,10 +36043,14 @@ async function reopenBacktestReport(report,saved=false) {
     await verifyBacktestReport(report);
     // An imported file supplies data only. The strategy must already exist in the local library.
     const item=libraryItem(report.study.id);
-    if (!isPineStrategy(item) || await backtestHash(item.code)!==report.study.hash) {
+    let code=item?.code,legacyMakine=false;
+    if(item?.id==='s_czf_makine_sta'&&item.legacyCode&&await backtestHash(item.legacyCode)===report.study.hash){
+      code=item.legacyCode;legacyMakine=true;
+    }
+    if (!isPineStrategy(item) || await backtestHash(code)!==report.study.hash) {
       throw Error('Raporun kullandığı strateji sürümü kütüphanede bulunamadı.');
     }
-    const out=runBacktestSnapshot(item.code,report);
+    const out=runBacktestSnapshot(code,report);
     if (out.err || !out.strat || await backtestHash(out.strat)!==report.resultId) {
       throw Error('Bu veri ve ayarlarla kayıtlı sonuç doğrulanamadı.');
     }
@@ -35970,6 +36059,8 @@ async function reopenBacktestReport(report,saved=false) {
     const prices=report.data.candles, {market,range}=report;
     $('#bt-status').textContent=market.symbol+' · '+market.label+' · '+btISO(prices[range.first].t)+' – '+
       btISO(prices.at(-1).t)+' UTC · '+out.strat.count+' kapalı işlem';
+    if(legacyMakine)$('#bt-status').textContent+=' · Eski MAK-CZF modeli (sermaye tükenmesi düzeltmesi öncesi).';
+    else if(out.strat.capitalExhaustion)$('#bt-status').textContent+=' · '+out.strat.warnings.join(' ');
     backtestFileStatus('Rapor aynı veriyle yeniden çalıştırıldı ve sonuç doğrulandı.');
     if (saved) {
       journalBacktestReport.actionStatus='';
@@ -36345,6 +36436,11 @@ function showBacktest(result,prices,first,tradeRows) {
     ['İstenen tarih aralığı (UTC)',btISO(range.from)+' – '+btISO(range.until-btDay)],
     ['Test mumları',String(prices.length-first)], ['Hazırlık mumları',String(first)],
     ['Başlangıç sermayesi',fmt(result.ic,2)], ['Gerçekleşen sonuç',money(result.realized)],
+    ...(result.capitalExhaustion?[
+      ['Sermayenin tükenmesi',btISO(result.capitalExhaustion.t)+' UTC mumu · Kapanış '+fmt(result.capitalExhaustion.price,8)],
+      ['Sermaye tükenmesi düzeltmesi',money(result.capitalExhaustion.adjustment)+' · Sanal test sonlandı; emir dolumu değil.'],
+      ['Kalan sanal bakiye','0 · Yeni emir yok; grafikteki AL/SAT teknik sinyaller.']
+    ]:[]),
     ['Açık pozisyon',result.open ? (result.open.qty>0?'AL':'SAT')+' · '+money(result.open.pnl) : '—'],
     ['Kapalı işlem komisyonu',fmt(result.commission,2)],['Tahmini fonlama maliyeti',fmt(result.funding,2)],
     ['Komisyon ayarı',result.commissionType==='percent'?'%'+fmt(result.commissionRate,4)+' / yön'
@@ -36625,7 +36721,8 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
       return { pairs: [spec], spec };
     }
     const code = selected?.item?.code || '';
-    const pairs = scanIndicatorSignalPairs(code, selected?.inst);
+    const originalMakine=selected?.item?.id==='s_czf_makine_sta'&&code===libraryDefaultById.get('s_czf_makine_sta')?.code;
+    const pairs = originalMakine?SIGNAL_PAIR_DEFS.filter(pair=>pair.mode==='al_sat'):scanIndicatorSignalPairs(code, selected?.inst);
     if (!sel) return { pairs, spec: pairs[0] || null };
 
     const nextSig = pairs.map(p => p.mode).join(',');
@@ -36747,7 +36844,7 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
     return { sigs, sigReasons, exits, buyCount, sellCount, found: buyCount + sellCount, pairLabel: spec.label };
   }
 
-  function simulatePortfolio(candles, firstIdx, sigs, sigReasons, rbbExits) {
+  function simulatePortfolio(candles, firstIdx, sigs, sigReasons, rbbExits, makineTechnical=false) {
     const nextOpen = !!rbbExits && sp.execTiming === 'next_open';
     const ic = Math.max(1, Number(sp.capital) || 1000);
     const commRate = Math.max(0, Number(sp.commission) || 0);
@@ -36770,6 +36867,13 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
     const ddCurve = [];
     const bhCurve = [];
     const marginCalls = [];
+    let makineExhaustion=null,makineEntries=0;
+    const stopMakine=(index,price,reason)=>{
+      if(!makineTechnical||makineExhaustion)return;
+      makineExhaustion={i:index,t:candles[index].t,price,reason,adjustment:-equity,qty:pos?.qty||0};
+      equity=0;
+      pos=null;
+    };
 
     const startPrice = candles[firstIdx]?.c || candles[0]?.c || 1;
     let pos = null; // { dir: 1|-1, entries: [{price, qty, notional, fee, idx, t}], qty, avgPrice, notional, entryIdx, entryT, entryFee, mfe, mfePct, mae, maePct, bestPrice, reason }
@@ -36784,6 +36888,12 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
       const totalFees = pos.entryFee + exitFee + fundCost;
       const gross = (fillPx - pos.avgPrice) * pos.qty * pos.dir;
       const net = gross - totalFees;
+      if(makineTechnical&&!isOpenEnd&&equity+net<=0){
+        // Preserve the selected Pro risk assumptions. Treat depleted capital as
+        // a separate simulation termination, never as a fictitious sell/flip.
+        stopMakine(exitIdx,fillPx,reason);
+        return;
+      }
       const netPct = pos.margin > 0 ? (net / pos.margin) * 100 : (pos.notional > 0 ? (net / pos.notional) * 100 : 0);
       if (!isOpenEnd) equity += net;
       const cumPnl = (isOpenEnd ? (equity + net) : equity) - ic;
@@ -36821,6 +36931,7 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
     };
 
     const openOrAdd = (execIdx, dir, reason) => {
+      if(makineExhaustion)return;
       if (sp.direction === 'long' && dir < 0) return;
       if (sp.direction === 'short' && dir > 0) return;
       const rawPx = nextOpen ? candles[execIdx].o : candles[execIdx].c;
@@ -36839,6 +36950,7 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
       const fee = calcFee(notional);
 
       if (!pos) {
+        if(makineTechnical)makineEntries++;
         pos = {
           dir, qty, avgPrice: fillPx, notional, margin,
           entryIdx: execIdx, entryT: candles[execIdx].t, entryFee: fee,
@@ -36846,6 +36958,7 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
           count: 1, reason
         };
       } else if (pos.dir === dir && pos.count < maxPyr) {
+        if(makineTechnical)makineEntries++;
         const totalQty = pos.qty + qty;
         pos.avgPrice = ((pos.avgPrice * pos.qty) + (fillPx * qty)) / totalQty;
         pos.qty = totalQty;
@@ -36857,6 +36970,7 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
     };
 
     const processSignal = (signalIdx, i, price) => {
+      if(makineExhaustion)return;
       const sg = sigs[signalIdx] || 0, exit = rbbExits?.[signalIdx];
       const reversing = pos && sg === -pos.dir;
       if (pos && exit?.side === pos.dir) {
@@ -36914,8 +37028,13 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
         }
       }
 
+      // Keep the selected portfolio risk rules and prevent a technical
+      // signal from reviving an exhausted MAK account.
+      const fundedAtClose=()=>equity+(pos?((b.c-pos.avgPrice)*pos.qty*pos.dir-pos.entryFee):0);
+      if(makineTechnical&&!makineExhaustion&&fundedAtClose()<=0)stopMakine(i,b.c,'Mum kapanışı');
       if (!nextOpen) processSignal(i, i, b.c);
 
+      if(makineTechnical&&!makineExhaustion&&fundedAtClose()<=0)stopMakine(i,b.c,'Mum kapanışı');
       // Mark-to-market equity & drawdown
       const openPnl = pos ? ((b.c - pos.avgPrice) * pos.qty * pos.dir - pos.entryFee) : 0;
       const curEq = equity + openPnl;
@@ -36998,6 +37117,7 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
       ddCurve,
       bhCurve,
       marginCalls,
+      ...(makineTechnical?{makineExecution:{entries:makineEntries,capitalExhaustion:makineExhaustion}}:{}),
       statsAll: calcBucket(trades),
       statsLong: calcBucket(trades.filter(t => t.dir > 0)),
       statsShort: calcBucket(trades.filter(t => t.dir < 0)),
@@ -37267,6 +37387,11 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
       ['Beklenti (Expectancy)', `${fmtCur(A.expectancy)} ${c}`, `${fmtCur(L.expectancy)} ${c}`, `${fmtCur(S.expectancy)} ${c}`],
       ['Test / Hazırlık Mumları', `${res.barsTested} / ${res.prepBars}`, '—', '—']
     ];
+    if(res.makineExecution?.capitalExhaustion){
+      const e=res.makineExecution.capitalExhaustion;
+      rows[0][1]=fmtCur(res.net)+' '+c+' ('+fmtCur(res.netPct,1)+'%)';
+      rows.splice(1,0,['Sermaye tükenmesi · sanal hesap sonlandırıldı (emir değil)',btISO(e.t)+' UTC · '+fmtCur(e.adjustment)+' '+c,'—','—']);
+    }
     el.innerHTML = `<table class="bt-stats-table">
       <thead><tr><th>Performans Metriği</th><th>Tümü</th><th>${res.meta?.rbb ? 'AL' : 'Long (AL)'}</th><th>${res.meta?.rbb ? 'SAT' : 'Short (SAT)'}</th></tr></thead>
       <tbody>${rows.map(([m, a, l, s]) => `<tr><td>${m}</td><td>${a}</td><td>${l}</td><td>${s}</td></tr>`).join('')}</tbody>
@@ -37284,6 +37409,7 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
     const uid = picker?.value;
     const eligible = btStrategies();
     const selected = eligible.find(({ inst }) => inst.uid === uid) || eligible[0];
+    const originalMakine=selected?.item?.id==='s_czf_makine_sta'&&selected.item.code===libraryDefaultById.get('s_czf_makine_sta')?.code;
     if (!selected || !bars.length) {
       window.__pcProResultActive = false;
       $('#bt-result').hidden = true;
@@ -37323,10 +37449,16 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
     const untilMs = untilStr ? (Date.parse(untilStr + 'T00:00:00Z') + 86400000) : (bars.at(-1).t + 1);
 
     const rbb = isOriginalRevBotStudy(selected.item);
+    if(originalMakine)clearRbbReport(); // reset only the visible run, not any saved report/settings
     let firstIdx = bars.findIndex(b => b.t >= fromMs);
+    if(originalMakine&&(firstIdx<0||!Number.isFinite(fromMs)||!Number.isFinite(untilMs)||fromMs>=untilMs)){
+      window.__pcProResultActive=false;$('#bt-result').hidden=true;$('#bt-status').textContent='Geçerli tarih aralığında kapalı mum bulunamadı.';return;
+    }
     if (firstIdx < 0) firstIdx = rbb ? bars.length : 0;
     let lastIdx = bars.length - 1;
-    if (rbb) {
+    if(originalMakine){
+      while(lastIdx>=firstIdx&&(!pineBarConfirmed(bars[lastIdx],curTf)||pineBarCloseTime(bars[lastIdx],curTf)>untilMs))lastIdx--;
+    }else if (rbb) {
       clearRbbReport();
       // Earlier bars warm up RBB; the following UTC midnight and live bar are not in this test.
       while (lastIdx >= firstIdx && (bars[lastIdx].t >= untilMs || !pineBarConfirmed(bars[lastIdx], curTf))) lastIdx--;
@@ -37350,8 +37482,19 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
 
       if (!liveOut) throw new Error('Seçilen göstergenin canlı verisi okunamadı.');
 
-      const ex = rbb ? rbbBacktestSignals(liveOut, sliceBars, firstIdx, activeSpec)
-        : extractSignalsFromPineOut(liveOut, sliceBars, activeSpec);
+      let ex= rbb ? rbbBacktestSignals(liveOut,sliceBars,firstIdx,activeSpec)
+        : extractSignalsFromPineOut(liveOut,sliceBars,activeSpec);
+      if(originalMakine){
+        if(!Array.isArray(liveOut.makineSignals)||activeSpec.mode!=='al_sat')throw Error('MAK-CZF teknik AL/SAT kaynağı doğrulanamadı.');
+        const sigs=new Array(sliceBars.length).fill(0),sigReasons=new Array(sliceBars.length).fill('');
+        let buyCount=0,sellCount=0;
+        for(const signal of liveOut.makineSignals){
+          if(signal.i<firstIdx||signal.i>lastIdx||!pineBarConfirmed(sliceBars[signal.i],curTf))continue;
+          sigs[signal.i]=signal.dir;sigReasons[signal.i]=signal.dir===1?'Teknik AL':'Teknik SAT';
+          if(signal.dir===1)buyCount++;else sellCount++;
+        }
+        ex={sigs,sigReasons,buyCount,sellCount,found:buyCount+sellCount,pairLabel:'AL / SAT'};
+      }
       if (ex.found === 0) {
         window.__pcProResultActive = true;
         $('#bt-result').hidden = true;
@@ -37362,7 +37505,7 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
         return;
       }
 
-      proResult = simulatePortfolio(sliceBars, firstIdx, ex.sigs, ex.sigReasons, ex.exits);
+      proResult = simulatePortfolio(sliceBars,firstIdx,ex.sigs,ex.sigReasons,ex.exits,originalMakine);
 
       proResult.meta = {
         ...(rbb ? { rbb: true } : {}),
@@ -37378,15 +37521,18 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
       proHover = -1;
 
       window.__pcProResultActive = true;
-      $('#bt-status').textContent = rbb
-        ? 'RBB · ' + ex.buyCount + ' AL · ' + ex.sellCount + ' SAT · ' + proResult.trades.length + ' işlem' +
-          (sp.executionModel === 'intrabar' ? ' · Grafik mumları kullanıldı.' : '')
-        : '';
+      const makine=proResult.makineExecution;
+      $('#bt-status').textContent = makine
+        ? 'Teknik etiket: '+ex.buyCount+' AL / '+ex.sellCount+' SAT · Sanal giriş: '+makine.entries
+          +' · Seçili Test Et risk/komisyon ayarları.'
+          +(makine.capitalExhaustion?' · '+btISO(makine.capitalExhaustion.t)+' UTC mumu: sermaye tükendi, test durdu; sonraki teknik sinyaller emir değildir. Emir kaydı değil, sanal hesap sonlandırması.':'')
+        : rbb ? 'RBB · ' + ex.buyCount + ' AL · ' + ex.sellCount + ' SAT · ' + proResult.trades.length + ' işlem' +
+          (sp.executionModel === 'intrabar' ? ' · Grafik mumları kullanıldı.' : '') : '';
       $('#bt-result').hidden = false;
       $('#bt-export-csv').disabled = false;
       $('#bt-save-report').disabled = false;
       // Only the native strategy() report, never a previous run, can be archived.
-      $('#bt-save-journal').disabled = rbb;
+      $('#bt-save-journal').disabled = rbb || originalMakine;
       $('#bt-curve-start').textContent = fmtDateShort(sliceBars[firstIdx].t);
       $('#bt-curve-end').textContent = fmtDateShort(sliceBars.at(-1).t);
 
@@ -37421,6 +37567,15 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
       ['Maks. Düşüş (%)', (-proResult.maxDdPct).toFixed(2)],
       ['Sharpe Oranı', A.sharpe.toFixed(2)],
       ['Toplam Ücretler', A.fees.toFixed(2)],
+      ...(proResult.makineExecution?[
+        ['MAK-CZF teknik AL / SAT',m.buyCount+' / '+m.sellCount],
+        ['Gerçekleşen sanal giriş',proResult.makineExecution.entries],
+        ['Varsayım','Etiketler teknik sinyal; seçili Test Et risk ve komisyon ayarlarıyla sanal gerçekleşme ayrı hesaplanır.'],
+        ...(proResult.makineExecution.capitalExhaustion?[
+          ['Sermaye tükenmesi',btISO(proResult.makineExecution.capitalExhaustion.t)+' UTC mumu · Sanal hesap sonlandı, bakiye 0; yeni emir yok.'],
+          ['Emir olmayan sermaye sonlandırması',proResult.makineExecution.capitalExhaustion.adjustment.toFixed(2)]
+        ]:[])
+      ]:[]),
       [],
       ['İşlem No', 'Yön', 'Durum', 'Giriş Tarihi', 'Giriş Fiyatı', 'Çıkış Tarihi', 'Çıkış Fiyatı', 'Boyut', 'Hacim', 'Ücretler', 'Lehte Hareket', 'Lehte %', 'Aleyhte Hareket', 'Aleyhte %', 'Kümülatif K/Z', 'Kümülatif %', 'Kapanış Sonrası Bakiye', 'Net K/Z', 'Net %', 'Açıklama'],
       ...proResult.trades.map(t => [
@@ -37628,7 +37783,7 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
     const elig = btStrategies();
     const selInd = elig.find(({ inst }) => inst.uid === sp.lastUid) || elig[0];
     const sync = syncSignalPairSelect(selInd, { resetToPrompt: true });
-    if (isOriginalRevBotStudy(selInd?.item) || proResult?.meta?.rbb) clearRbbReport();
+    if (isOriginalRevBotStudy(selInd?.item) || proResult?.meta?.rbb || proResult?.makineExecution) clearRbbReport();
     saveSp();
     window.__pcProResultActive = false;
     $('#bt-result').hidden = true;
@@ -47142,6 +47297,9 @@ function signalDirection(value) {
   return buy===sell ? null : buy?'LONG':'SHORT';
 }
 function journalPineSignals(result) {
+  // Indicator journal uses its own fixed notional per technical signal. It is
+  // not the funded strategy report; realized trades remain separate.
+  if(result.makineSignals)return new Map(result.makineSignals.map(signal=>[signal.i,signal.dir>0?'LONG':'SHORT']));
   if (result.strat) {
     return new Map(result.sigs.filter(signal=>signal.k==='entry' || signal.k==='exit')
       .map(signal=>[signal.i,signal.k==='exit'?'FLAT':signal.dir>0?'LONG':'SHORT']));
@@ -47226,6 +47384,7 @@ function calculateJournalSignals(source, allowPartial=false) {
   let note=signals.size
     ? curSym.s+' · '+curTf.lbl+' · Mum kapanışında hesaplandı'
     : result?.feedStatus || 'Yüklü mumlarda seçili kaynaktan AL/SAT sinyali bulunamadı.';
+  if(result?.makineSignals)note+=' · Teknik AL/SAT; sabit tutarlı ayrı sinyal hesabı, strateji emir dolumu değildir.';
   if (waiting) note+=' · Bazı veriler hazırlanıyor. Güncellemek için tekrar Hesapla’ya basın.';
   const rows=journalSignalTrades(bars,curTf,signals,{sym:curSym.s,tf:curTf.k,quote:journalQuote(curSym),title:source.name,source:'indicator',indicatorId:source.inst?.id},
     state.journalSize,bars.at(-1)?.c);
