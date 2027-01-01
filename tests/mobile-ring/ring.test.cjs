@@ -65,3 +65,13 @@ test('fan routes from any bearing and never crosses the left or bottom phone edg
   }
  }
 });
+
+test('Radar keeps all 14 bots reachable on one dial, other groups still paginate',()=>{
+ const {catalogPage}=globalThis.PusulaMobileRing;
+ const cards=Array.from({length:14},(_,i)=>({id:'radar-bot-'+i}));
+ const all=catalogPage(cards,0,'radar');
+ assert.equal(all.pages,1);
+ assert.deepEqual(all.items,cards);
+ assert.equal(catalogPage(cards,0,'draw').pages,2);
+ assert.equal(catalogPage([...cards,{id:'radar-bot-15'}],0,'radar').pages,2);
+});

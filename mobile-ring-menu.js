@@ -28,9 +28,9 @@ function wedge(start,end,outer=121,inner=48){
  return 'M'+a.join(',')+' A'+outer+','+outer+' 0 '+outerLarge+' 1 '+b.join(',')+q(eo,er)+' L'+ei.join(',')+q(ec,c)
   +' A'+inner+','+inner+' 0 '+innerLarge+' 0 '+d.join(',')+q(sc,si)+' L'+sr.join(',')+q(so,a)+' Z';
 }
-// All catalogues use one diameter. Keep 13 compact slices; paginate longer lists.
-function catalogPage(items,page){
- const pages=items.length>13?Math.ceil(items.length/12):1;
+// Show all 14 Radar cards together. Other catalogues keep 13 compact slices.
+function catalogPage(items,page,group){
+ const pages=items.length>(group==='radar'?14:13)?Math.ceil(items.length/12):1;
  const index=((page%pages)+pages)%pages;
  return {pages,index,items:pages===1?items:items.slice(index*12,index*12+12).concat({id:'more',label:'Diğer '+(index+1)+'/'+pages,more:true})};
 }
@@ -563,7 +563,7 @@ function mount({launch,dialog,groups,onOpen,media=matchMedia('(max-width:767px)'
   rotor.replaceChildren();materials=[];
   dialog.classList.toggle('ring-submenu',!!level);
   if(level){
-   const result=catalogPage(level.items?.()||[],page);page=result.index;entries=result.items;
+   const result=catalogPage(level.items?.()||[],page,level.id);page=result.index;entries=result.items;
   }else entries=visibleSectors.map(([id,label])=>({id,label,icon:glyph(id)}));
   const radarHub=level?.id==='radar';dialog.classList.toggle('ring-radar',radarHub);back.hidden=!radarHub;
   wheel.classList.toggle('ring-dense',entries.length>8);wheel.classList.toggle('ring-radial-labels',entries.length>8);
