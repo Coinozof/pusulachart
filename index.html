@@ -11409,6 +11409,56 @@ function scanAlertMeta(code,out){
   }
   out.alertMeta={hasAlertFn,hasStratOrders,stratOrderIds,acCount:out.alertConds.length};
 }
+// The uploaded TP source stays byte-for-byte in the catalog. Only its
+// exact version opts into these local Pine compatibility translations.
+function tpBuiltinSource(code){
+  if(!/^\/\/@version=6\r?\nindicator\("TP",\s*shorttitle="TP"/.test(code))return false;
+  const canonical=code.replace(/\r\n/g,'\n').trimEnd();
+  if(canonical.length!==24854)return false;
+  let hash=2166136261;
+  for(let i=0;i<canonical.length;i++)hash=Math.imul(hash^canonical.charCodeAt(i),16777619);
+  return (hash>>>0)===3315230038;
+}
+function tpRuntimeSource(source){
+  let code=source.replace(/\bvar linefill\b/g,'var').replace(/\blinefill lf\b/g,'lf');
+  // Zero intermediate gradient lines are valid when Gradient Steps is 1.
+  // Pine v6's descending loops must not access an empty array.
+  code=code.replace(/for k = 1 to i_gradN - 1/g,'for k = 1 to i_gradN > 1 ? i_gradN - 1 : na');
+  code=code.replace(/for (ui|li) = 0 to array.size\((upperInterLines|lowerInterLines)\) - 1/g,
+    'for $1 = 0 to array.size($2) > 0 ? array.size($2) - 1 : na');
+  // The current table.cell runtime accepts positional formatting. Translate
+  // only TP's named formatting, preserving every cell value and alignment.
+  code=code.replace(/^([ \t]*)table\.cell\((.*)\)[ \t]*\r?$/gm,(_,indent,body)=>{
+    const args=[];let start=0,depth=0,quote=null;
+    for(let i=0;i<body.length;i++){
+      const ch=body[i];
+      if(quote){if(ch==='\\')i++;else if(ch===quote)quote=null;continue;}
+      if(ch==='"'||ch==="'"){quote=ch;continue;}
+      if('([{'.includes(ch))depth++;else if(')]}'.includes(ch))depth--;
+      else if(ch===','&&!depth){args.push(body.slice(start,i).trim());start=i+1;}
+    }
+    args.push(body.slice(start).trim());
+    const styles=Object.create(null);
+    for(const arg of args.slice(4)){
+      const at=arg.indexOf('=');if(at<1)throw Error('TP tablo biçimi doğrulanamadı');
+      styles[arg.slice(0,at).trim()]=arg.slice(at+1).trim();
+    }
+    return indent+'table.cell('+[...args.slice(0,4),'na','na',styles.text_color||'na',
+      styles.text_halign||'na','na',styles.text_size||'na',styles.bgcolor||'na'].join(', ')+')';
+  });
+  // Render the dashboard's explicit decimal-count formats in the existing
+  // local formatter. The source text, calculations and alert messages stay intact.
+  return code.replace(/"#\.([1-5])f?"/g,(_,n)=>'"#.'+'0'.repeat(Number(n))+'"');
+}
+function tpLabelPrices(out,tick){
+  const t=Number(tick);
+  if(!Number.isFinite(t)||t<=0)return;
+  const repr=t.toString().split('e'),digits=Math.min(15,Math.max(0,(repr[0].split('.')[1]||'').length-Number(repr[1]||0)));
+  for(const l of out.labels){
+    const prefix=String(l.text||'').match(/^(BUY|SELL|SL|TP[123]) /)?.[0];
+    if(prefix&&Number.isFinite(l.y))l.text=prefix+(Math.round(l.y/t)*t).toFixed(digits);
+  }
+}
 function* runPineBatches(code,bars,opt,batchSize){
   opt=opt||{};
   // Only the versioned built-in MAK-CZF technical-signal source opts into the
@@ -11426,10 +11476,12 @@ function* runPineBatches(code,bars,opt,batchSize){
   opt={...opt,makineTechnical,...(makineTechnical&&bars.at(-1)?.confirmed===false?{lastConfirmed:false}:{})};
   const oldArsi='ARSI 14 / TMA 2 uyumsuzluğu · erken LONG/SHORT',newArsi='ARSI 14 / TMA 3 uyumsuzluğu · erken LONG/SHORT';
   if(code.includes(newArsi)&&opt.inputs&&Object.hasOwn(opt.inputs,oldArsi)&&!Object.hasOwn(opt.inputs,newArsi))opt={...opt,inputs:{...opt.inputs,[newArsi]:opt.inputs[oldArsi]}};
+  const builtinTP=tpBuiltinSource(code);
+  if(builtinTP)opt={...opt,compatV6:true,...(bars.at(-1)?.confirmed===false?{lastConfirmed:false}:{})};
   const R=makeRT(bars,opt);const out=R.rt.out;
   let built;
   try{
-    built=build(code,opt.compatV6);out.ver=built.ver;
+    built=build(builtinTP?tpRuntimeSource(code):code,opt.compatV6);out.ver=built.ver;
     if(built.support===undefined)built.support=checkPineSupport(built.sites,R.$);
     if(built.support){
       out.diagnostic=built.support;
@@ -11444,6 +11496,13 @@ function* runPineBatches(code,bars,opt,batchSize){
       }
       if(bars.length&&R.flushPending)R.flushPending(bars.length-1);
       R.finish();
+      if(builtinTP){
+        out.builtinTP=true;
+        out.lines=out.lines.filter(l=>!l.d);
+        out.labels=out.labels.filter(l=>!l.d);
+        out.linefills=out.linefills.filter(f=>!f.d&&f.a&&!f.a.d&&f.b&&!f.b.d);
+        tpLabelPrices(out,R.$.syminfo.mintick);
+      }
       if(makineTechnical){
         // Direction signals are not order fills. All are produced by the
         // existing confirmed Pine rules, independent of simulated capital.
@@ -11858,9 +11917,11 @@ function makineTechnicalSource(code){
     .replace('title = "İşleme Giren SAT"','title = "Teknik SAT"')
     + '\nalertcondition(triggeredBuy, title="Teknik AL", message="Teknik AL")\nalertcondition(triggeredSell, title="Teknik SAT", message="Teknik SAT")\n';
 }
+const TP_ORIGINAL_SOURCE = "//@version=6\r\nindicator(\"TP\", shorttitle=\"TP\",\r\n     overlay=true, max_lines_count=500, max_labels_count=200)\r\n\r\n// ── GROUPS ─────────────────────────────────────────────────────────────────────\r\nvar string GRP_CH  = \"Channel Settings\"\r\nvar string GRP_VOL = \"Volume Regime Tint\"\r\nvar string GRP_TP  = \"TP/SL\"\r\nvar string GRP_TPD = \"TP/SL Display\"\r\nvar string GRP_VIS = \"Visual\"\r\nvar string GRP_DASH= \"Dashboard\"\r\nvar string GRP_ALT = \"Alerts\"\r\n\r\n// ── CHANNEL INPUTS ─────────────────────────────────────────────────────────────\r\ni_src      = input.source(close, \"Source\",              group=GRP_CH)\r\ni_devMult  = input.float(1.5,  \"Deviation Multiplier\", minval=0.5, step=0.1,  group=GRP_CH)\r\ni_minLen   = input.int(15,     \"Min Channel Length\",   minval=5,   maxval=100, group=GRP_CH,\r\n     tooltip=\"At this length the slope freezes. Channel extrapolates forward until a breakout.\")\r\ni_maxLen   = input.int(300,    \"Max Channel Length\",   minval=50,              group=GRP_CH)\r\ni_gradN    = input.int(4,      \"Gradient Steps\",       minval=1,   maxval=8,   group=GRP_CH,\r\n     tooltip=\"Number of linefill bands between each outer edge and the regression basis.\")\r\ni_bullCol  = input.color(color.new(#00bcd4, 0), \"Bull Channel Color\",          group=GRP_CH)\r\ni_bearCol  = input.color(color.new(#dd326b, 0), \"Bear Channel Color\",          group=GRP_CH)\r\n\r\n// ── VOLUME TINT INPUTS ─────────────────────────────────────────────────────────\r\ni_useVolTint = input.bool(true,  \"Enable Volume Tint\",                          group=GRP_VOL,\r\n     tooltip=\"Thickens the channel border and deepens fill opacity when volume regime is High or Extreme.\")\r\ni_volShort   = input.int(5,   \"Volume Short SMA\", minval=1,                    group=GRP_VOL)\r\ni_volLong    = input.int(100, \"Volume Long SMA\",  minval=10,                   group=GRP_VOL)\r\ni_volHigh    = input.float(1.8,\"High Volume Threshold\", step=0.1,              group=GRP_VOL)\r\n\r\n// ── TP/SL INPUTS ───────────────────────────────────────────────────────────────\r\ni_showTP   = input.bool(true,  \"Show TP/SL on Breakout\",                       group=GRP_TP)\r\ni_useATRSL = input.bool(true,  \"SL = ATR x Multiplier (vs %)\",                group=GRP_TP)\r\ni_atrPer   = input.int(14,     \"ATR Period\",    minval=1,                      group=GRP_TP)\r\ni_slATR    = input.float(1.5,  \"SL ATR Mult\",  step=0.1,                      group=GRP_TP)\r\ni_slPct    = input.float(1.0,  \"SL %\",         step=0.1,                      group=GRP_TP)\r\ni_rrTP1    = input.float(1.0,  \"TP1 RR\",       step=0.1,                      group=GRP_TP)\r\ni_rrTP2    = input.float(2.0,  \"TP2 RR\",       step=0.1,                      group=GRP_TP)\r\ni_rrTP3    = input.float(3.0,  \"TP3 RR\",       step=0.1,                      group=GRP_TP)\r\n\r\ni_showSL   = input.bool(true,  \"SL\",  group=GRP_TPD)\r\ni_showTP1  = input.bool(true,  \"TP1\", group=GRP_TPD)\r\ni_showTP2  = input.bool(true,  \"TP2\", group=GRP_TPD)\r\ni_showTP3  = input.bool(true,  \"TP3\", group=GRP_TPD)\r\n\r\n// ── DASHBOARD INPUT ────────────────────────────────────────────────────────────\r\ni_showDash = input.bool(true, \"Show Dashboard\", group=GRP_DASH)\r\n\r\n// ── ALERT INPUTS ───────────────────────────────────────────────────────────────\r\ni_altBreakUp   = input.bool(true,\"Breakout Up Alert\",   group=GRP_ALT)\r\ni_altBreakDown = input.bool(true,\"Breakout Down Alert\", group=GRP_ALT)\r\n\r\n// ── CORE CALCULATIONS ─────────────────────────────────────────────────────────\r\nfloat atrVal   = ta.atr(i_atrPer)\r\nfloat volShort = ta.sma(volume, i_volShort)\r\nfloat volLong  = ta.sma(volume, i_volLong)\r\nfloat volReg   = volLong > 0 ? volShort / volLong : 1.0\r\nbool  highVol  = volReg >= i_volHigh\r\n\r\n// ── CHANNEL STATE VARIABLES ───────────────────────────────────────────────────\r\nvar int   chanStart   = 0\r\nvar line  upperLine   = na\r\nvar line  lowerLine   = na\r\nvar line  baseLine    = na\r\n\r\nvar bool  isFrozen    = false\r\nvar int   freezeBar   = na\r\nvar float frozenSlope = na\r\nvar float frozenIcpt  = na\r\nvar float frozenDev   = na\r\n\r\n// Gradient line + fill arrays — cleared on each new segment\r\nvar array<line>     upperInterLines = array.new<line>()\r\nvar array<line>     lowerInterLines = array.new<line>()\r\nvar array<float>    upperInterFs    = array.new<float>()\r\nvar array<float>    lowerInterFs    = array.new<float>()\r\nvar array<linefill> upperFills      = array.new<linefill>()\r\nvar array<linefill> lowerFills      = array.new<linefill>()\r\n\r\n// TP/SL state\r\nvar int   tradeDir    = 0\r\nvar int   tradeBar    = na\r\nvar float slLvl       = na\r\nvar float extLvl      = na\r\n\r\n// Win / Loss tracking\r\nvar int   spbTotT = 0\r\nvar int   spbTotW = 0\r\nvar int   spbUpT  = 0\r\nvar int   spbUpW  = 0\r\nvar int   spbDnT  = 0\r\nvar int   spbDnW  = 0\r\nvar line  entLine     = na\r\nvar label entLbl      = na\r\nvar line  slLine      = na\r\nvar label slLbl       = na\r\nvar line  tp1Line     = na\r\nvar label tp1Lbl      = na\r\nvar line  tp2Line     = na\r\nvar label tp2Lbl      = na\r\nvar line  tp3Line     = na\r\nvar label tp3Lbl      = na\r\nvar line  extLine     = na\r\nvar linefill riskFill = na\r\nvar linefill rwdFill  = na\r\n\r\n// ── SEGMENT METRICS ───────────────────────────────────────────────────────────\r\nint  segBars  = bar_index - chanStart + 1\r\nbool canCalc  = segBars >= 2\r\nbool canExt   = segBars < i_maxLen\r\nint  length   = canExt ? segBars : i_maxLen\r\nbool enough   = segBars >= i_minLen\r\n\r\n// ── OLS LINEAR REGRESSION (manual, dynamic window) ────────────────────────────\r\nfloat slope     = na\r\nfloat intercept = na\r\nfloat dev       = na\r\n\r\n// x = 0 at current bar, x = length-1 at oldest bar (i = bar offset)\r\nif canCalc and not isFrozen\r\n    float sumX  = 0.0\r\n    float sumY  = 0.0\r\n    float sumXY = 0.0\r\n    float sumX2 = 0.0\r\n    for i = 0 to length - 1\r\n        float xi = float(i)\r\n        float yi = i_src[i]\r\n        if not na(yi)\r\n            sumX  += xi\r\n            sumY  += yi\r\n            sumXY += xi * yi\r\n            sumX2 += xi * xi\r\n    float denom = float(length) * sumX2 - sumX * sumX\r\n    if denom != 0.0\r\n        slope     := (float(length) * sumXY - sumX * sumY) / denom\r\n        intercept := (sumY - slope * sumX) / float(length)\r\n\r\n    // RMSE (standard deviation of residuals)\r\n    float sumSq = 0.0\r\n    for i = 0 to length - 1\r\n        if not na(i_src[i])\r\n            float regVal = intercept + slope * float(i)\r\n            float diff   = i_src[i] - regVal\r\n            sumSq += diff * diff\r\n    dev := math.sqrt(sumSq / float(length))\r\n\r\n// ── FREEZE SLOPE AT minLength ──────────────────────────────────────────────────\r\nif enough and not isFrozen and segBars == i_minLen and barstate.isconfirmed\r\n    isFrozen    := true\r\n    freezeBar   := bar_index\r\n    frozenSlope := slope\r\n    frozenIcpt  := intercept\r\n    frozenDev   := dev\r\n\r\n// ── COMPUTE CURRENT BAND LEVELS ────────────────────────────────────────────────\r\nfloat basis = na\r\nfloat upper = na\r\nfloat lower = na\r\n\r\nif canCalc\r\n    if isFrozen\r\n        float xCur = -float(bar_index - freezeBar)\r\n        basis := frozenIcpt + frozenSlope * xCur\r\n        upper := basis + frozenDev * i_devMult\r\n        lower := basis - frozenDev * i_devMult\r\n    else\r\n        basis := intercept\r\n        upper := basis + dev * i_devMult\r\n        lower := basis - dev * i_devMult\r\n\r\n// ── BREAKOUT CONDITIONS ────────────────────────────────────────────────────────\r\nbool brkUp   = enough and not na(upper) and close > upper and barstate.isconfirmed and\r\n               (not isFrozen or (bar_index - freezeBar) >= 1)\r\nbool brkDown = enough and not na(lower) and close < lower and barstate.isconfirmed and\r\n               (not isFrozen or (bar_index - freezeBar) >= 1)\r\n\r\n// ── CHANNEL COLOR: slope direction + optional volume tint ─────────────────────\r\n// slope < 0 → price trending up (x decreases toward present) → bullish\r\n// slope > 0 → price trending down → bearish\r\nbool chBull  = isFrozen ? frozenSlope <= 0.0 : (not na(slope) and slope <= 0.0)\r\ncolor chBase = chBull ? i_bullCol : i_bearCol\r\nint   lnWid  = i_useVolTint and highVol ? 2 : 1\r\nfloat fOuter = i_useVolTint and highVol ? 70.0 : 75.0\r\nfloat fInner = i_useVolTint and highVol ? 90.0 : 95.0\r\n\r\n// ── DRAW/UPDATE CHANNEL LINES ─────────────────────────────────────────────────\r\nif canCalc and barstate.isconfirmed\r\n    float sY     = na\r\n    float sUpper = na\r\n    float sLower = na\r\n\r\n    if isFrozen\r\n        float xStart = float(freezeBar - chanStart)\r\n        sY     := frozenIcpt + frozenSlope * xStart\r\n        sUpper := sY + frozenDev * i_devMult\r\n        sLower := sY - frozenDev * i_devMult\r\n    else\r\n        sY     := intercept + slope * float(length - 1)\r\n        sUpper := sY + dev * i_devMult\r\n        sLower := sY - dev * i_devMult\r\n\r\n    if na(baseLine)\r\n        // ── First draw of this segment ─────────────────────────────────────\r\n        baseLine  := line.new(chanStart, sY,     bar_index, basis, color=color.new(#888888,50), width=1)\r\n        upperLine := line.new(chanStart, sUpper, bar_index, upper, color=color.new(chBase,0),   width=lnWid)\r\n        lowerLine := line.new(chanStart, sLower, bar_index, lower, color=color.new(chBase,0),   width=lnWid)\r\n\r\n        array.clear(upperInterLines)\r\n        array.clear(upperInterFs)\r\n        array.clear(lowerInterLines)\r\n        array.clear(lowerInterFs)\r\n\r\n        // Intermediate lines — upper side (from outer to center)\r\n        for k = 1 to i_gradN - 1\r\n            float f  = float(i_gradN - k) / float(i_gradN)\r\n            float y1 = sY + f * (sUpper - sY)\r\n            float y2 = basis + f * (upper - basis)\r\n            line il  = line.new(chanStart, y1, bar_index, y2, color=color.new(chBase, 100), width=1)\r\n            array.push(upperInterLines, il)\r\n            array.push(upperInterFs, f)\r\n\r\n        // Intermediate lines — lower side\r\n        for k = 1 to i_gradN - 1\r\n            float f  = float(i_gradN - k) / float(i_gradN)\r\n            float y1 = sY + f * (sLower - sY)\r\n            float y2 = basis + f * (lower - basis)\r\n            line il  = line.new(chanStart, y1, bar_index, y2, color=color.new(chBase, 100), width=1)\r\n            array.push(lowerInterLines, il)\r\n            array.push(lowerInterFs, f)\r\n\r\n        // ── Create upper gradient fills ───────────────────────────────────\r\n        if array.size(upperFills) > 0\r\n            for fi = 0 to array.size(upperFills) - 1\r\n                linefill.delete(array.get(upperFills, fi))\r\n        array.clear(upperFills)\r\n\r\n        line prevU = upperLine\r\n        for i = 0 to i_gradN - 1\r\n            float trp = fOuter + (fInner - fOuter) * (float(i) / float(i_gradN))\r\n            color col = color.new(chBase, trp)\r\n            line  currL = i < i_gradN - 1 ? array.get(upperInterLines, i) : baseLine\r\n            linefill lf = linefill.new(prevU, currL, col)\r\n            array.push(upperFills, lf)\r\n            prevU := currL\r\n\r\n        // ── Create lower gradient fills ───────────────────────────────────\r\n        if array.size(lowerFills) > 0\r\n            for fi = 0 to array.size(lowerFills) - 1\r\n                linefill.delete(array.get(lowerFills, fi))\r\n        array.clear(lowerFills)\r\n\r\n        line prevL = lowerLine\r\n        for i = 0 to i_gradN - 1\r\n            float trp = fOuter + (fInner - fOuter) * (float(i) / float(i_gradN))\r\n            color col = color.new(chBase, trp)\r\n            line  currL = i < i_gradN - 1 ? array.get(lowerInterLines, i) : baseLine\r\n            linefill lf = linefill.new(prevL, currL, col)\r\n            array.push(lowerFills, lf)\r\n            prevL := currL\r\n\r\n    else if canExt and not (brkUp or brkDown)\r\n        // ── Update existing lines ─────────────────────────────────────────\r\n        line.set_xy1(baseLine,  chanStart, sY)\r\n        line.set_xy2(baseLine,  bar_index, basis)\r\n        line.set_xy1(upperLine, chanStart, sUpper)\r\n        line.set_xy2(upperLine, bar_index, upper)\r\n        line.set_xy1(lowerLine, chanStart, sLower)\r\n        line.set_xy2(lowerLine, bar_index, lower)\r\n\r\n        for ui = 0 to array.size(upperInterLines) - 1\r\n            line   il = array.get(upperInterLines, ui)\r\n            float  f  = array.get(upperInterFs,    ui)\r\n            line.set_xy1(il, chanStart, sY + f * (sUpper - sY))\r\n            line.set_xy2(il, bar_index, basis + f * (upper - basis))\r\n\r\n        for li = 0 to array.size(lowerInterLines) - 1\r\n            line   il = array.get(lowerInterLines, li)\r\n            float  f  = array.get(lowerInterFs,    li)\r\n            line.set_xy1(il, chanStart, sY + f * (sLower - sY))\r\n            line.set_xy2(il, bar_index, basis + f * (lower - basis))\r\n\r\n// ── HANDLE BREAKOUT: RESET SEGMENT + OPEN TP/SL ───────────────────────────────\r\nif brkUp or brkDown\r\n    // Old lines remain as historical record — do not delete\r\n    chanStart   := bar_index\r\n    baseLine    := na\r\n    upperLine   := na\r\n    lowerLine   := na\r\n    isFrozen    := false\r\n    freezeBar   := na\r\n    frozenSlope := na\r\n    frozenIcpt  := na\r\n    frozenDev   := na\r\n    array.clear(upperInterLines)\r\n    array.clear(upperInterFs)\r\n    array.clear(lowerInterLines)\r\n    array.clear(lowerInterFs)\r\n\r\n    if i_showTP\r\n        // Delete previous TP/SL set\r\n        line.delete(entLine)\r\n        label.delete(entLbl)\r\n        line.delete(slLine)\r\n        label.delete(slLbl)\r\n        line.delete(tp1Line)\r\n        label.delete(tp1Lbl)\r\n        line.delete(tp2Line)\r\n        label.delete(tp2Lbl)\r\n        line.delete(tp3Line)\r\n        label.delete(tp3Lbl)\r\n        line.delete(extLine)\r\n        linefill.delete(riskFill)\r\n        linefill.delete(rwdFill)\r\n\r\n        int   dir       = brkUp ? 1 : -1\r\n        tradeDir       := dir\r\n        tradeBar       := bar_index\r\n        float entPrice  = close\r\n        float riskDist  = i_useATRSL ? atrVal * i_slATR : entPrice * (i_slPct / 100.0)\r\n        float slLocal   = dir == 1 ? entPrice - riskDist : entPrice + riskDist\r\n        float tp1p      = dir == 1 ? entPrice + riskDist * i_rrTP1 : entPrice - riskDist * i_rrTP1\r\n        float tp2p      = dir == 1 ? entPrice + riskDist * i_rrTP2 : entPrice - riskDist * i_rrTP2\r\n        float tp3p      = dir == 1 ? entPrice + riskDist * i_rrTP3 : entPrice - riskDist * i_rrTP3\r\n\r\n        // Compute extreme TP for fill\r\n        float extLocal = na\r\n        if i_showTP3\r\n            extLocal := tp3p\r\n        if i_showTP2\r\n            extLocal := na(extLocal) ? tp2p : (dir == 1 ? math.max(extLocal, tp2p) : math.min(extLocal, tp2p))\r\n        if i_showTP1\r\n            extLocal := na(extLocal) ? tp1p : (dir == 1 ? math.max(extLocal, tp1p) : math.min(extLocal, tp1p))\r\n\r\n        slLvl  := slLocal\r\n        extLvl := extLocal\r\n\r\n        color eLine = dir == 1 ? i_bullCol : i_bearCol\r\n        color sLine = color.new(#dd326b, 40)\r\n        color tLine = color.new(#00bcd4, 40)\r\n\r\n        entLine := line.new(bar_index, entPrice, bar_index + 1, entPrice,\r\n             color=eLine, width=2, extend=extend.right)\r\n        entLbl  := label.new(bar_index, entPrice,\r\n             (dir == 1 ? \"BUY \" : \"SELL \") + str.tostring(entPrice, format.mintick),\r\n             style=label.style_label_left, color=eLine, textcolor=color.white, size=size.small)\r\n\r\n        if i_showSL\r\n            slLine := line.new(bar_index, slLocal, bar_index + 1, slLocal,\r\n                 color=sLine, width=1, style=line.style_dashed, extend=extend.right)\r\n            slLbl  := label.new(bar_index, slLocal,\r\n                 \"SL \" + str.tostring(slLocal, format.mintick),\r\n                 style=label.style_label_left, color=sLine, textcolor=color.white, size=size.tiny)\r\n\r\n        if i_showTP1\r\n            tp1Line := line.new(bar_index, tp1p, bar_index + 1, tp1p,\r\n                 color=tLine, width=1, extend=extend.right)\r\n            tp1Lbl  := label.new(bar_index, tp1p,\r\n                 \"TP1 \" + str.tostring(tp1p, format.mintick),\r\n                 style=label.style_label_left, color=tLine, textcolor=color.white, size=size.tiny)\r\n\r\n        if i_showTP2\r\n            tp2Line := line.new(bar_index, tp2p, bar_index + 1, tp2p,\r\n                 color=tLine, width=1, extend=extend.right)\r\n            tp2Lbl  := label.new(bar_index, tp2p,\r\n                 \"TP2 \" + str.tostring(tp2p, format.mintick),\r\n                 style=label.style_label_left, color=tLine, textcolor=color.white, size=size.tiny)\r\n\r\n        if i_showTP3\r\n            tp3Line := line.new(bar_index, tp3p, bar_index + 1, tp3p,\r\n                 color=tLine, width=1, style=line.style_dotted, extend=extend.right)\r\n            tp3Lbl  := label.new(bar_index, tp3p,\r\n                 \"TP3 \" + str.tostring(tp3p, format.mintick),\r\n                 style=label.style_label_left, color=tLine, textcolor=color.white, size=size.tiny)\r\n\r\n        if i_showSL\r\n            riskFill := linefill.new(entLine, slLine, color.new(#dd326b, 88))\r\n\r\n        if not na(extLocal)\r\n            extLine  := line.new(bar_index, extLocal, bar_index + 1, extLocal,\r\n                 color=na, extend=extend.right)\r\n            rwdFill  := linefill.new(entLine, extLine, color.new(#00bcd4, 88))\r\n\r\n// ── MANAGE ACTIVE TP/SL ────────────────────────────────────────────────────────\r\nif tradeDir != 0\r\n    label.set_x(entLbl, bar_index)\r\n    if not na(slLbl)\r\n        label.set_x(slLbl,  bar_index)\r\n    if not na(tp1Lbl)\r\n        label.set_x(tp1Lbl, bar_index)\r\n    if not na(tp2Lbl)\r\n        label.set_x(tp2Lbl, bar_index)\r\n    if not na(tp3Lbl)\r\n        label.set_x(tp3Lbl, bar_index)\r\n\r\n    bool slHit = tradeDir == 1 ? low  <= slLvl : high >= slLvl\r\n    bool tpHit = not na(extLvl) and (tradeDir == 1 ? high >= extLvl : low <= extLvl)\r\n\r\n    if bar_index > tradeBar and (slHit or tpHit)\r\n        line.set_extend(entLine, extend.none)\r\n        line.set_x2(entLine, bar_index)\r\n        if not na(slLine)\r\n            line.set_extend(slLine,  extend.none)\r\n            line.set_x2(slLine,  bar_index)\r\n        if not na(tp1Line)\r\n            line.set_extend(tp1Line, extend.none)\r\n            line.set_x2(tp1Line, bar_index)\r\n        if not na(tp2Line)\r\n            line.set_extend(tp2Line, extend.none)\r\n            line.set_x2(tp2Line, bar_index)\r\n        if not na(tp3Line)\r\n            line.set_extend(tp3Line, extend.none)\r\n            line.set_x2(tp3Line, bar_index)\r\n        if not na(extLine)\r\n            line.set_extend(extLine, extend.none)\r\n            line.set_x2(extLine, bar_index)\r\n        spbTotT += 1\r\n        if tpHit\r\n            spbTotW += 1\r\n            if tradeDir == 1\r\n                spbUpW += 1\r\n            else\r\n                spbDnW += 1\r\n        if tradeDir == 1\r\n            spbUpT += 1\r\n        else\r\n            spbDnT += 1\r\n        tradeDir := 0\r\n\r\n// ── NEAR BAND WARNING MARKERS ─────────────────────────────────────────────────\r\nbool nearUpper = not na(upper) and not na(lower) and (upper - close) / math.max(upper - lower, 0.0001) < 0.12\r\nbool nearLower = not na(upper) and not na(lower) and (close - lower) / math.max(upper - lower, 0.0001) < 0.12\r\nplotshape(nearUpper and not brkUp,   \"Near Upper Band\", shape.circle, location.abovebar, color.new(chBull ? i_bullCol : i_bearCol, 60), size=size.tiny)\r\nplotshape(nearLower and not brkDown, \"Near Lower Band\", shape.circle, location.belowbar, color.new(chBull ? i_bullCol : i_bearCol, 60), size=size.tiny)\r\n\r\n// ── BREAKOUT SHAPE MARKERS ─────────────────────────────────────────────────────\r\nplotshape(brkUp,   \"Break Up\",   shape.triangleup,   location.belowbar, i_bullCol, size=size.small)\r\nplotshape(brkDown, \"Break Down\", shape.triangledown, location.abovebar, i_bearCol, size=size.small)\r\n\r\n// ── DASHBOARD ─────────────────────────────────────────────────────────────────\r\nvar table dash = table.new(position.top_right, 4, 7,\r\n     bgcolor=color.new(#0d0d14, 80), border_width=0, frame_width=0)\r\n\r\nif barstate.islast and i_showDash\r\n    color cHead = chBull ? color.new(#00bcd4, 0) : color.new(#dd326b, 0)\r\n    color cBody = color.new(#d0d0d0, 0)\r\n    color cDim  = color.new(#707070, 0)\r\n    color cBgH  = color.new(#0d0d14, 72)\r\n    color cBgR  = color.new(#111118, 60)\r\n\r\n    string slopeDir = chBull ? \"BULL\" : \"BEAR\"\r\n    string volStr   = highVol ? \"HIGH\" : volReg < 0.7 ? \"LOW\" : \"NORM\"\r\n    color  volCol   = highVol ? cHead : cDim\r\n\r\n    table.cell(dash, 0, 0, \"SPB [JOAT]\",   text_color=cHead, text_size=size.small, text_halign=text.align_left, bgcolor=cBgH)\r\n    table.cell(dash, 1, 0, \"\",             text_size=size.normal, bgcolor=cBgH)\r\n    table.cell(dash, 2, 0, slopeDir,       text_color=cHead, text_size=size.small, text_halign=text.align_center, bgcolor=cBgH)\r\n    table.cell(dash, 3, 0, \"Vol \" + volStr,text_color=volCol,text_size=size.normal,  text_halign=text.align_right, bgcolor=cBgH)\r\n\r\n    table.cell(dash, 0, 1, \"Seg Bars\",     text_color=cDim, text_size=size.normal, text_halign=text.align_left, bgcolor=cBgR)\r\n    table.cell(dash, 1, 1, str.tostring(segBars), text_color=cBody, text_size=size.normal, text_halign=text.align_center, bgcolor=cBgR)\r\n    table.cell(dash, 2, 1, \"Frozen\",       text_color=cDim, text_size=size.normal, text_halign=text.align_left, bgcolor=cBgR)\r\n    table.cell(dash, 3, 1, isFrozen ? \"YES\" : \"NO\", text_color=isFrozen ? cHead : cDim, text_size=size.normal, text_halign=text.align_center, bgcolor=cBgR)\r\n\r\n    table.cell(dash, 0, 2, \"Deviation\",    text_color=cDim, text_size=size.normal, text_halign=text.align_left, bgcolor=cBgH)\r\n    float curDev = isFrozen ? frozenDev : dev\r\n    table.cell(dash, 1, 2, na(curDev) ? \"---\" : str.tostring(curDev, \"#.4f\"), text_color=cBody, text_size=size.normal, text_halign=text.align_center, bgcolor=cBgH)\r\n    table.cell(dash, 2, 2, \"Vol Reg\",      text_color=cDim, text_size=size.normal, text_halign=text.align_left, bgcolor=cBgH)\r\n    table.cell(dash, 3, 2, str.tostring(volReg, \"#.2f\"), text_color=volCol,  text_size=size.normal, text_halign=text.align_center, bgcolor=cBgH)\r\n\r\n    table.cell(dash, 0, 3, \"Min Len\",      text_color=cDim, text_size=size.normal, text_halign=text.align_left, bgcolor=cBgR)\r\n    table.cell(dash, 1, 3, str.tostring(i_minLen), text_color=cBody, text_size=size.normal, text_halign=text.align_center, bgcolor=cBgR)\r\n    table.cell(dash, 2, 3, \"Dev Mult\",     text_color=cDim, text_size=size.normal, text_halign=text.align_left, bgcolor=cBgR)\r\n    table.cell(dash, 3, 3, str.tostring(i_devMult, \"#.1f\") + \"x\", text_color=cBody, text_size=size.normal, text_halign=text.align_center, bgcolor=cBgR)\r\n\r\n    table.cell(dash, 0, 4, \"Trade\",        text_color=cDim, text_size=size.normal, text_halign=text.align_left, bgcolor=cBgH)\r\n    string tStr = tradeDir == 1 ? \"LONG\" : tradeDir == -1 ? \"SHORT\" : \"FLAT\"\r\n    color  tCol = tradeDir == 1 ? color.new(#00bcd4,0) : tradeDir == -1 ? color.new(#dd326b,0) : cDim\r\n    table.cell(dash, 1, 4, tStr, text_color=tCol, text_size=size.normal, text_halign=text.align_center, bgcolor=cBgH)\r\n    table.cell(dash, 2, 4, \"RR\",          text_color=cDim, text_size=size.normal, text_halign=text.align_left, bgcolor=cBgH)\r\n    table.cell(dash, 3, 4, str.tostring(i_rrTP3,\"#.0\") + \":1\", text_color=cBody, text_size=size.normal, text_halign=text.align_center, bgcolor=cBgH)\r\n\r\n    // ── Row 5 — Distance to band ─────────────────────────────────────────────\r\n    float chanWidth = not na(upper) and not na(lower) ? upper - lower : na\r\n    float distUp    = not na(upper) ? upper - close : na\r\n    float distLo    = not na(lower) ? close - lower : na\r\n    float nearDist  = not na(distUp) and not na(distLo) ? math.min(distUp, distLo) : na\r\n    float nearPct   = not na(nearDist) and not na(chanWidth) and chanWidth > 0 ? nearDist / chanWidth * 100.0 : na\r\n    string nearStr  = not na(nearPct) ? str.tostring(nearPct, \"#.1\") + \"%\" : \"---\"\r\n    color  nearCol  = not na(nearPct) and nearPct < 15.0 ? cHead : cBody\r\n    table.cell(dash, 0, 5, \"To Band\",      text_color=cDim,  text_size=size.normal, text_halign=text.align_left,   bgcolor=cBgR)\r\n    table.cell(dash, 1, 5, nearStr,         text_color=nearCol, text_size=size.normal, text_halign=text.align_center, bgcolor=cBgR)\r\n    table.cell(dash, 2, 5, \"Slope\",         text_color=cDim,  text_size=size.normal, text_halign=text.align_left,   bgcolor=cBgR)\r\n    float curSlope  = isFrozen ? frozenSlope : slope\r\n    string slopeStr = not na(curSlope) ? str.tostring(curSlope, \"#.5f\") : \"---\"\r\n    table.cell(dash, 3, 5, slopeStr,        text_color=cHead, text_size=size.normal, text_halign=text.align_center, bgcolor=cBgR)\r\n\r\n    // ── Row 6 — Breakout win rate ─────────────────────────────────────────────\r\n    float spbWR = spbTotT > 0 ? spbTotW * 100.0 / spbTotT : 0.0\r\n    table.cell(dash, 0, 6, \"Brk Trades\", text_color=cDim,  text_size=size.normal, text_halign=text.align_left,   bgcolor=cBgH)\r\n    table.cell(dash, 1, 6, str.tostring(spbTotT),           text_color=cBody, text_size=size.normal, text_halign=text.align_center, bgcolor=cBgH)\r\n    table.cell(dash, 2, 6, \"Win Rate\",   text_color=cDim,  text_size=size.normal, text_halign=text.align_left,   bgcolor=cBgH)\r\n    table.cell(dash, 3, 6, str.tostring(spbWR, \"#.0\") + \"%\", text_color=spbWR >= 50.0 ? color.new(#00bcd4, 0) : color.new(#dd326b, 0), text_size=size.normal, text_halign=text.align_center, bgcolor=cBgH)\r\n\r\n// ── ALERTS ─────────────────────────────────────────────────────────────────────\r\nalertcondition(i_altBreakUp   and brkUp,   \"SPB Break Up\",   \"Segmented Pressure Bands [JOAT]: Upward breakout from channel\")\r\nalertcondition(i_altBreakDown and brkDown, \"SPB Break Down\", \"Segmented Pressure Bands [JOAT]: Downward breakout from channel\")\r\n";
 var PINE_CATALOG=(function(){
 const H='//@version=5\n';
 const L=[];const add=(id,name,group,desc,code,extra)=>L.push(Object.assign({id,name,group,desc,code},extra||{}));
+add('p_tp','TP','trend','Segmentli regresyon kanalı · Kırılım, hedef ve stop seviyeleri · Pine v6 · SPB [JOAT]',TP_ORIGINAL_SOURCE,{compatV6:true,overlayAutoscale:true,isNew:true});
 add(OPEN_INTEREST_ID,'Open Interest','hacim','OI · Binance USDⓈ-M / COIN-M, OI değişimi, Z-Score ve Supertrend',OPEN_INTEREST_SOURCE,{compatV6:true,isNew:true});
 add(SPOT_FUTURES_FLOW_ID,'Spot–Vadeli Akış Ayrışması','birlesik','Deneysel gösterge. Binance USDT spot ve sürekli vadeli işlemlerinde agresif hacim dengesi. 30 dk, 4 saat ve günlük mumlarda kapanış teyidi.',SPOT_FUTURES_FLOW_SOURCE,{compatV6:true});
 add(FLOW_TREND_ID,'OI Trend','birlesik','Fiyat trendi ve seçili borsalardaki açık pozisyon (OI) artışıyla mum kapanışında AL / SAT.',FLOW_TREND_SOURCE,{compatV6:true,isNew:true});
@@ -12105,6 +12166,7 @@ function pineRevStepPath(ctx,run,spacing){
 }
 function* paintPineSteps(ctx,out,X){
   const bars=X.bars,xOf=X.xOf,y=X.y,i0=X.i0,i1=X.i1,bw=X.bw,pw=X.pw,mode=X.mode,top=X.top,bottom=X.bottom;
+  const tpLabelBounds=[];
   const ok=v=>v!=null&&v===v,SZ={tiny:4,small:6,normal:8,large:11,huge:14,auto:6};
   const fontSizes={tiny:8,small:9,normal:10.5,large:12,huge:14,auto:10.5};
   const fontSize=s=>fontSizes[String(s).replace('size.','')]||10.5;
@@ -12280,6 +12342,14 @@ function* paintPineSteps(ctx,out,X){
       }
       ctx.restore();
     }
+    if(out.builtinTP)for(const f of out.linefills||[]){
+      if(f.d||!f.a||!f.b||f.a.d||f.b.d||!f.color||
+         ![f.a.x1,f.a.x2,f.a.y1,f.a.y2,f.b.x1,f.b.x2,f.b.y1,f.b.y2].every(Number.isFinite))continue;
+      const right=l=>String(l.extend).includes('right')&&l.y1===l.y2?pw:xOf(l.x2);
+      ctx.fillStyle=f.color;ctx.beginPath();ctx.moveTo(xOf(f.a.x1),y(f.a.y1));
+      ctx.lineTo(right(f.a),y(f.a.y2));ctx.lineTo(right(f.b),y(f.b.y2));
+      ctx.lineTo(xOf(f.b.x1),y(f.b.y1));ctx.closePath();ctx.fill();
+    }
     for(const [index,l] of out.lines.entries()){
       if(index%24===0) yield;
       const stroke=color(l.color,'#2196F3');
@@ -12303,6 +12373,15 @@ function* paintPineSteps(ctx,out,X){
       if(l.d||!ok(l.x)||!ok(l.y))continue;
       const x=xOf(l.x),style=String(l.style),size=fontSize(l.size);
       if(x<0||x>pw)continue;
+      if(out.builtinTP&&style.endsWith('label_left')){
+        const yy=y(l.y),txt=String(l.text||''),ink=color(l.textcolor,'#fff'),bg=color(l.color,'rgba(120,123,134,.85)');
+        if(!Number.isFinite(yy)||yy<top||yy>bottom)continue;
+        ctx.save();ctx.font=size+'px sans-serif';ctx.textBaseline='middle';ctx.textAlign='left';
+        const width=ctx.measureText(txt).width+8,height=size+5,left=Math.max(0,Math.min(x+4,pw-width-1));
+        tpLabelBounds.push({left:Math.min(left,x),right:Math.max(left+width,x),top:yy-height/2,bottom:yy+height/2});
+        if(bg){ctx.fillStyle=bg;ctx.beginPath();ctx.moveTo(left,yy-height/2);ctx.lineTo(left+width,yy-height/2);ctx.lineTo(left+width,yy+height/2);ctx.lineTo(left,yy+height/2);ctx.lineTo(left,yy+3);ctx.lineTo(x,yy);ctx.lineTo(left,yy-3);ctx.closePath();ctx.fill();}
+        if(ink){ctx.fillStyle=ink;ctx.fillText(txt,left+4,yy);}ctx.restore();continue;
+      }
       badge(x,y(l.y),{
         text:l.text,background:color(l.color,'rgba(120,123,134,.85)'),ink:color(l.textcolor,'#fff'),
         size,textAlign:align(l.textalign),direction:style.endsWith('label_up')?1:style.endsWith('label_down')?-1:0,
@@ -12370,7 +12449,7 @@ function* paintPineSteps(ctx,out,X){
     }
     yield;
     (out.arrows||[]).forEach(a=>{if(a.i<i0||a.i>i1||!bars[a.i])return;const b=bars[a.i],x=xOf(a.i),up=a.v>0,h=Math.max(a.minh,Math.min(a.maxh,Math.abs(a.v)*10));ctx.fillStyle=up?a.up:a.dn;ctx.beginPath();if(up){const yy=y(b.l)+4;ctx.moveTo(x,yy);ctx.lineTo(x+4,yy+6);ctx.lineTo(x-4,yy+6);ctx.closePath();ctx.fillRect(x-1,yy+6,2,Math.min(h,30)-6)}else{const yy=y(b.h)-4;ctx.moveTo(x,yy);ctx.lineTo(x+4,yy-6);ctx.lineTo(x-4,yy-6);ctx.closePath();ctx.fillRect(x-1,yy-Math.min(h,30),2,Math.min(h,30)-6)}ctx.fill()});
-    (out.linefills||[]).forEach(f=>{if(f.d||!f.a||!f.b||f.a.d||f.b.d||!f.color)return;const xa=xOf(f.a.x1),xb=xOf(f.a.x2);ctx.fillStyle=f.color;ctx.beginPath();ctx.moveTo(xOf(f.a.x1),y(f.a.y1));ctx.lineTo(xOf(f.a.x2),y(f.a.y2));ctx.lineTo(xOf(f.b.x2),y(f.b.y2));ctx.lineTo(xOf(f.b.x1),y(f.b.y1));ctx.closePath();ctx.fill()});
+    if(!out.builtinTP)(out.linefills||[]).forEach(f=>{if(f.d||!f.a||!f.b||f.a.d||f.b.d||!f.color)return;const xa=xOf(f.a.x1),xb=xOf(f.a.x2);ctx.fillStyle=f.color;ctx.beginPath();ctx.moveTo(xOf(f.a.x1),y(f.a.y1));ctx.lineTo(xOf(f.a.x2),y(f.a.y2));ctx.lineTo(xOf(f.b.x2),y(f.b.y2));ctx.lineTo(xOf(f.b.x1),y(f.b.y1));ctx.closePath();ctx.fill()});
   }
   if(mode==='main'){
     yield;
@@ -12382,7 +12461,40 @@ function* paintPineSteps(ctx,out,X){
         if(!m||m.c2===m.c1)cw[c.c]=Math.max(cw[c.c]||0,w);if(!m||m.r2===m.r1)rh[c.r]=Math.max(rh[c.r]||0,h)});
       cells.forEach(c=>{const m=org[c.c+','+c.r];if(!m||m.c2===m.c1)return;ctx.font=fpx(c)+'px sans-serif';const need=ctx.measureText(c.text||'').width+14;let have=0;for(let k=m.c1;k<=m.c2;k++)have+=cw[k]||24;if(have<need)cw[m.c2]=(cw[m.c2]||24)+(need-have)});
       const NC=Math.max(...cells.map(c=>c.c))+1,NR=Math.max(...cells.map(c=>c.r))+1;for(let k=0;k<NC;k++)cw[k]=cw[k]||24;for(let k=0;k<NR;k++)rh[k]=rh[k]||16;
-      const W=cw.reduce((p,q)=>p+q,0),H=rh.reduce((p,q)=>p+q,0),pos=String(t.position||'top_right'),px=pos.includes('left')?6:pos.includes('center')?(pw-W)/2:pw-W-6,py=pos.includes('bottom')?bottom-H-6:pos.includes('middle')?(top+bottom-H)/2:top+6;
+      const W=cw.reduce((p,q)=>p+q,0),H=rh.reduce((p,q)=>p+q,0),pos=String(t.position||'top_right');
+      let fit=1,px=pos.includes('left')?6:pos.includes('center')?(pw-W)/2:pw-W-6,py=pos.includes('bottom')?bottom-H-6:pos.includes('middle')?(top+bottom-H)/2:top+6;
+      if(out.builtinTP){
+        // Unlike Pine's empty viewport, our chart title/OHLC occupy the upper
+        // strip. Keep the dashboard in the right plot margin but move it out
+        // of the title and price-label rectangles at every zoom/scroll.
+        const safeTop=top+Math.min(pw<700?82:64,Math.max(6,(bottom-top)*.22));
+        const gap=5, maxY=bottom-6;
+        const maxFit=Math.min(1,(pw-12)/W,(maxY-safeTop)/H);
+        const labels=tpLabelBounds;
+        const candidate=(scale,left)=>{
+          const w=W*scale,h=H*scale;
+          let y0=safeTop;
+          for(const r of labels.filter(r=>left<r.right+gap&&left+w>r.left-gap).sort((a,b)=>a.top-b.top)){
+            if(y0+h>r.top-gap&&y0<r.bottom+gap)y0=r.bottom+gap;
+          }
+          return y0+h<=maxY+1e-6?{scale,x:left,y:y0}:null;
+        };
+        let placement=null;
+        // Prefer the original right anchor at full size. If labels occupy it,
+        // try the nearest right-aligned alternative, then smaller fits only
+        // as needed. Price scale is outside pw and is never used.
+        for(let n=0;n<=20&&!placement;n++){
+          const scale=maxFit*(1-n*.045);
+          if(scale<=0)break;
+          const right=pw-W*scale-6;
+          for(const left of [right,...labels.map(r=>r.left-W*scale-gap).filter(l=>l>=6&&l<right).sort((a,b)=>b-a)]){
+            placement=candidate(scale,left);if(placement)break;
+          }
+        }
+        if(!placement)return;
+        fit=placement.scale;px=placement.x;py=placement.y;
+      }
+      if(fit!==1){ctx.translate(px,py);ctx.scale(fit,fit);px=0;py=0;}
       if(t.bgcolor){ctx.fillStyle=t.bgcolor;ctx.fillRect(px,py,W,H)}
       const xs=[px],ys=[py];for(let k=0;k<NC;k++)xs.push(xs[k]+cw[k]);for(let k=0;k<NR;k++)ys.push(ys[k]+rh[k]);
       cells.forEach(c=>{const k=c.c+','+c.r;if(hid.has(k))return;const m=org[k],c2=m?m.c2:c.c,r2=m?m.r2:c.r,x0=xs[c.c],y0=ys[c.r],ww=xs[c2+1]-x0,hh=ys[r2+1]-y0;
@@ -15085,6 +15197,17 @@ function* drawChart() {
     }
     for (const {out} of pineList) {
       if (!out.meta.overlay || !out.overlayAutoscale) continue;
+      if(out.builtinTP){
+        const include=v=>{if(Number.isFinite(v)){lo=Math.min(lo,v);hi=Math.max(hi,v);}};
+        for(const l of out.lines){
+          if(l.d||typeof l.color!=='string'||!l.color||![l.x1,l.x2,l.y1,l.y2].every(Number.isFinite))continue;
+          const left=Math.max(i0,Math.min(l.x1,l.x2)),right=Math.min(i1,String(l.extend).includes('right')?i1:Math.max(l.x1,l.x2));
+          if(left>right)continue;
+          if(l.x1===l.x2){include(l.y1);include(l.y2);}
+          else {const slope=(l.y2-l.y1)/(l.x2-l.x1);include(l.y1+slope*(left-l.x1));include(l.y1+slope*(right-l.x1));}
+        }
+        for(const l of out.labels)if(!l.d&&l.x>=i0&&l.x<=i1)include(l.y);
+      }
       for (const plot of out.plots) {
         if (plot.hidden) continue;
         for (let i = i0; i <= i1; i++) {
