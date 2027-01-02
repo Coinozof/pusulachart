@@ -85,3 +85,37 @@ test('an insolvent GERAR pair cannot reverse, refill, or restart, and the other 
   assert.equal(advance(lane,{event:{at:u+2*HOUR,side:1},quote:quote(u+2*HOUR),now:u+2*HOUR}),lane);
  }
 });
+
+test('partial GERAR receipt survives deletion; additions and re-additions have no approval',async()=>{
+ const {currentReceipt,pruneReceiptMembership,sameSelection,compactProfile}=await import('../range-session.mjs');
+ const cfg=(symbols,opts={})=>JSON.stringify([opts.scope??'a',opts.pair??'all',[...symbols].sort(),opts.cash??100,opts.frame??'all',opts.period??null,opts.range??null,opts.from??'2025-01-01',opts.to??'2026-12-31']);
+ const names=Array.from({length:20},(_,i)=>'QA'+(100+i)+'USDT'),pass=names.slice(0,-1),id=s=>profileKey('a',s),sig=cfg(names);
+ const records=Object.fromEntries(pass.map(s=>[id(s),{signature:sig,scope:'a',symbol:s,cash:100,best:profile}]));
+ const org=saveReceipt(init(),{signature:sig,ids:pass.map(id),saved:records,form:{},completedAt:10,rejected:{[names.at(-1)]:'Eksik veri'}});
+ const originalPlan={...org,lanes:Object.fromEntries(pass.map(s=>[id(s),{...buildLane(profile,'a',s,100,A),testSignature:sig}])),plans:{[sig]:{ids:pass.map(id)}}};
+ assert.equal(receiptProfiles(originalPlan,sig,names.map(id)).length,19);
+ assert.equal(currentReceipt(originalPlan,cfg(pass)).signature,sig);
+ const shrink=pruneReceiptMembership(originalPlan,[{id:'a',pairs:pass.map(x=>x+'.P')}]);
+ assert.deepEqual(shrink.receipts[sig].symbols,pass);assert.equal(shrink.saved,originalPlan.saved);
+ assert.deepEqual(readyProfileIds(shrink,sig,pass.map(id)),pass.map(id));
+ // remove a passing symbol, then re-add: its existing lane and data are
+ // preserved but its old receipt never authorizes it again.
+ const drop=pass[0],rest=pass.slice(1);
+ const removedState=pruneReceiptMembership(shrink,[{id:'a',pairs:rest.map(x=>x+'.P')}]);
+ const expand=[...names,'NEWUSDT'];
+ const readded=pruneReceiptMembership(removedState,[{id:'a',pairs:expand.map(x=>x+'.P')}]);
+ assert.equal(readded,removedState);assert.equal(currentReceipt(readded,cfg(expand)).signature,sig);
+ assert.deepEqual(receiptProfiles(readded,sig,expand.map(id)).map(p=>p.symbol),rest);
+ for(const how of [{scope:'b'},{pair:drop},{cash:99},{frame:'8h'},{period:8},{range:2},{from:'2024-01-01'},{to:'2026-01-01'}]){
+  assert.equal(currentReceipt(readded,cfg(expand,how)),null);assert.equal(sameSelection(sig,cfg(expand,how)),false);
+ }
+ const newSig=cfg(rest),later=saveReceipt(readded,{signature:newSig,ids:[],saved:records,form:{},completedAt:11,rejected:Object.fromEntries(rest.map(s=>[s,'Risk']))});
+ assert.equal(currentReceipt(later,cfg(expand)).signature,newSig);assert.equal(receiptProfiles(later,newSig,expand.map(id)).length,0);
+ const rec={...records[id(drop)],results:Array.from({length:2100},()=>({frame:'2h',period:8,multiplier:8,net:-1.234567890123456,score:2.1234567890123456,closed:100,openNet:1.9876543210987,total:.753086430975244,dd:.4213456789,exhausted:false,risk:false,eligible:false})),best:{...profile,history:Array.from({length:20},(_,k)=>({entryAt:A+k,exitAt:A+k+1,before:100,net:k-2}))}};
+ const large=Object.fromEntries(names.map(s=>[id(s),{...rec,symbol:s}]));
+ const bytes=x=>Buffer.byteLength(JSON.stringify(x));
+ const compact=Object.fromEntries(Object.entries(large).map(([id,p])=>[id,compactProfile(p,sig)]));
+ assert.ok(bytes(large)>5*1024*1024);assert.ok(bytes(compact)<100*1024);
+ assert.ok(Object.values(compact).every(p=>!('results' in p)&&p.best.history.length===20));
+ console.log('20×2100 size (bytes):',bytes(large),bytes(compact));
+});

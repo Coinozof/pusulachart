@@ -1,5 +1,5 @@
 import {FRAMES,GRID_SIZE,SETTINGS_PER_FRAME,computeGridSize,optimize,rawSignals,stability,scoreChange} from './range-model.mjs?v=1';
-import {MARKET,FEE,SLIP,depleted,choose,members,profileKey,init,buildLane,eligibleProfile,sameSetup,receiptProfiles,readyProfileIds,saveReceipt,removed,latchRemoved,pending,boundary,advance,settle,display,fundingNet} from './range-session.mjs?v=1';
+import {MARKET,FEE,SLIP,depleted,choose,members,profileKey,init,buildLane,eligibleProfile,sameSetup,sameSelection,currentReceipt,pruneReceiptMembership,compactProfile,receiptProfiles,readyProfileIds,saveReceipt,removed,latchRemoved,pending,boundary,advance,settle,display,fundingNet} from './range-session.mjs?v=2';
 import {historical,forward,fundingCoverage} from './range-data.mjs?v=1';
 const root=globalThis,$=id=>document.getElementById(id),host=()=>root.__pcIctHost?.(),DAY=86400000,KEY='range';
 const fmt=x=>Number.isFinite(x)?x.toLocaleString('tr-TR',{maximumFractionDigits:2,minimumFractionDigits:2}):'—';
@@ -17,7 +17,7 @@ function mount(){
  document.head.append(style);
  let syncManualUI=()=>{};
  const runtime=root.PusulaPaperRuntime.create(KEY),cache=new Map(),read=()=>runtime.load();
- let state=read()??init(),draft=null,job=null,scan=null,running=false,starting=false,closing=false,quotes={},message='Liste veya parite seç. Tarih aralığını ve isteğe bağlı ayarları belirle. Test Et → Kaydet → Botu Başlat.',highlightStatus=false,draftSaved=false,lastMarks=0,lastPending=0,view=null,scopeValue='',selectedFrame='all',manualPeriod='',manualMultiplier='',manualPeriodBad=false,manualRangeBad=false,activeIds=new Set();
+ let state=read()??init(),draft=null,job=null,scan=null,running=false,starting=false,closing=false,quotes={},message='Liste veya parite seç. Tarih aralığını ve isteğe bağlı ayarları belirle. Test Et → Kaydet → Botu Başlat.',highlightStatus=false,draftSaved=false,lastMarks=0,lastPending=0,view=null,scopeValue='',selectedFrame='all',manualPeriod='',manualMultiplier='',manualPeriodBad=false,manualRangeBad=false,activeIds=new Set(),lastMembersKey='',jobMembers=null;
  if(!runtime.isCurrent())card.hidden=true;
  const own=()=>runtime.isCurrent()&&!card.hidden,lists=()=>host()?.favLists||[];
  const scope=()=>!scopeValue?'':scopeValue.startsWith('fl:')?scopeValue.slice(3):scopeValue.startsWith('one:')?decodeURIComponent(scopeValue.slice(4).split(':')[0]):'all_favs';
@@ -51,21 +51,42 @@ function mount(){
  const config=()=>({scope:scope(),pair:pair(),symbols:selected(),cash:Number($('rangeCash').value),frame:selectedFrame,period:period(),multiplier:multiplier(),from:$('rangeFrom').value,to:$('rangeTo').value});
  const signature=c=>JSON.stringify([c.scope,c.pair,c.symbols,c.cash,c.frame,c.period,c.multiplier,c.from,c.to]);
  const configKey=()=>signature(config());
- const validDraft=()=>!!(validParams()&&draft&&draft.signature===configKey());
- const receipt=()=>validParams()?state.receipts?.[configKey()]??null:null;
+ const validDraft=()=>!!(validParams()&&draft&&sameSelection(draft.signature,configKey())&&draft.symbols.some(s=>selected().includes(s)));
+ const savedReceipt=()=>validParams()?currentReceipt(state,configKey()):null;
+ const receipt=()=>savedReceipt()?.receipt??null;
+ const receiptSig=()=>savedReceipt()?.signature??null;
+ const covered=()=>{const r=savedReceipt();if(!r)return [];
+  return selected().filter(s=>{
+   if(!(r.receipt.symbols??r.base.symbols).includes(s))return false;
+   const id=profileKey(scope(),s),p=state.saved[id];
+   return !r.receipt.ids.includes(id)||p?.signature===r.signature&&eligible(p);
+  });
+ };
+ const untested=()=>selected().filter(s=>!covered().includes(s));
  const selectedIds=()=>selected().map(s=>profileKey(scope(),s));
- const matches=()=>validParams()?receiptProfiles(state,configKey(),selectedIds()):[];
- const savedProfiles=()=>validDraft()&&!draftSaved?[]:receipt()?matches().filter(p=>eligible(p)&&(selectedFrame==='all'||p.best.frame===selectedFrame)&&(!validDraft()||draft.profiles.some(q=>q.symbol===p.symbol&&eligible(q)))):[];
- const validTest=()=>validParams()&&!!selected().length&&(validDraft()?draft.profiles.some(p=>eligible(p)):!!receipt()?.ids?.length&&matches().some(eligible));
- const readyIds=()=>validParams()?readyProfileIds(state,configKey(),selectedIds()):[];
+ const matches=()=>validParams()?receiptProfiles(state,receiptSig(),selectedIds()):[];
+ const savedProfiles=()=>validDraft()&&!draftSaved?[]:matches().filter(p=>eligible(p)&&(selectedFrame==='all'||p.best.frame===selectedFrame));
+ const draftCanSave=()=>validDraft()&&(draft.profiles.some(eligible)||(draft.incremental&&matches().length>0));
+ const validTest=()=>validParams()&&!!selected().length&&(validDraft()&&!draftSaved?draftCanSave():matches().length>0);
+ const readyIds=()=>validParams()?readyProfileIds(state,receiptSig(),selectedIds()):[];
+ const canTest=()=>own()&&!starting&&!closing&&!job&&(!running||untested().length>0&&(!validDraft()||draftSaved));
+ const canSave=()=>own()&&!starting&&!closing&&!job&&draftCanSave()&&(!running||draft.incremental&&!draftSaved);
+ const passText=(n,tested,total=selected().length)=>n+'/'+total+' uygun profil.'+(n<tested?' '+(tested-n)+' parite uygun değil; yalnız uygun pariteler kullanılacak.':'')+(tested<total?' '+(total-tested)+' parite test bekliyor.':'');
  function selectionMessage(){
    if(!scopeValue||!selected().length)return 'Liste veya parite seç.';
    if(!validParams())return 'Periyot en az 1 tam sayı, Range en az 0,1 ve 0,1 adımlı olmalı. Otomatik için alanı tamamen boş bırakın.';
-   if(receipt()?.ids?.length&&matches().some(eligible))return readyIds().length?'Kayıtlı test ve kurulum hazır. Botu Başlat.':'Kayıtlı test ve ayarlar hazır. Botu Başlat.';
+   if(validDraft()&&!draftSaved){
+    const passed=draft.profiles.filter(eligible).length+(draft.incremental?matches().length:0),tested=draft.symbols.length+(draft.incremental?covered().length:0);
+    if(passed)return 'Test tamamlandı. Kaydet, ardından '+(running?'mevcut bot çalışmaya devam eder.':'botu başlat.')+' · '+passText(passed,tested);
+    return 'Kaydedilebilir profil yok; ret nedenleri tabloda.';
+   }
+   if(matches().length)return (running?'Sanal bot çalışıyor.':'Kayıtlı test ve ayarlar hazır. Botu Başlat.')+' · '+passText(matches().length,covered().length);
+   if(running)return 'Sanal bot açık. Yeni pariteler test bekliyor.';
+   if(draft||Object.keys(state.receipts||{}).length)return 'Liste üyeleri veya test ayarları değişti ya da uygun profil yok. Geçmişi test et.';
    return 'Tarih aralığını ve isteğe bağlı ayarları belirle. Test Et → Kaydet → Botu Başlat.';
  }
  function selectionChanged(){
-   draft=null;draftSaved=false;
+   draft=null;draftSaved=false;lastMembersKey=JSON.stringify(selected());
    message=selectionMessage();highlightStatus=false;view?.clearError?.();refresh();
  }
  function score(l,p){
@@ -78,12 +99,19 @@ function mount(){
  function table(){
   const records=new Map();
   for(const p of Object.values(state.saved)) if(p.scope===scope())records.set(profileKey(p.scope,p.symbol),p);
-  for(const p of draft?.profiles||[])records.set(profileKey(p.scope,p.symbol),p);
+  const approvedSymbols=new Set(matches().map(p=>p.symbol)),coveredSymbols=new Set(covered()),rejected=receipt()?.rejected||{},picked=new Set(selected());
+  for(const symbol of picked){
+   if(!coveredSymbols.has(symbol))records.set(profileKey(scope(),symbol),{scope:scope(),symbol,best:null,waiting:true});
+   else if(!approvedSymbols.has(symbol))records.set(profileKey(scope(),symbol),{scope:scope(),symbol,best:null,reason:rejected[symbol]||'Yetersiz/kârsız'});
+  }
+  if(validDraft())for(const p of draft.profiles)records.set(profileKey(p.scope,p.symbol),p);
   for(const l of Object.values(state.lanes))if(!records.has(l.id))records.set(l.id,{symbol:l.symbol,scope:l.scope,best:l.profile});
   const tbody=$('rangeProfiles').tBodies[0],frag=document.createDocumentFragment();
   for(const [id,p] of records){const l=state.lanes[id],b=l?.profile??p.best,s=score(l,p),tr=E('tr');
    const vals=[p.symbol+'.P',b?b.frame+' · '+b.period+'/'+b.multiplier+(b.manual?' · Elle':''):'—',b?fmt(b.net):'—',fmt(s.ref),fmt(s.now),Number.isFinite(s.percent)?signed(s.percent)+'%':'—',signed(s.points),signed(s.movement.points),
     l?fmt(l.cash)+'$':'—',depleted(l)?'Bakiye tükendi · giriş kapalı':l?.blocked?(l.position?'Kapanış bekliyor':'Listeden çıkarıldı'):l?(running&&activeIds.has(l.id)?'Çalışıyor':'Kurulu')+(p.best&&(p.best.frame!==l.profile.frame||p.best.period!==l.profile.period||p.best.multiplier!==l.profile.multiplier)?' · Yeni aday '+p.best.frame+' '+p.best.period+'/'+p.best.multiplier:''):p.best?'Test / saklanan':'Uygun değil: '+(p.reason||'Yetersiz/kârsız')];
+   if(p.scope===scope()&&!picked.has(p.symbol)&&!l?.position)vals[9]='Listede değil / eski kayıt';
+   else if(p.scope===scope()&&!p.best){vals[1]='—';vals[2]='—';vals[9]=(p.waiting?'Test bekliyor':'Uygun değil: '+(p.reason||'Yetersiz/kârsız'))+(l?.position?' · Açık sanal işlem korunuyor':'');}
    vals.forEach((v,i)=>{const td=E('td',v);if(i===4||i===5||i===6)td.dataset.tone=s.tone;if(i===7)td.dataset.tone=s.movement.tone;tr.append(td)});frag.append(tr);
   }
   tbody.replaceChildren(frag);
@@ -108,8 +136,8 @@ function mount(){
   $('rangeBadge').textContent=running?'Açık':Object.values(state.lanes).some(pending)?'Bekliyor':'Kapalı';
   $('rangeStatus').textContent=message;
   for(const id of ['rangeList','rangePair','rangeFrom','rangeTo','rangeCash'])$(id).disabled=busy();
-  $('rangeTest').disabled=busy()||!selected().length;$('rangeCancel').hidden=!job;
-  $('rangeSave').disabled=busy()||!validDraft()||!draft.profiles.some(p=>eligible(p));
+  $('rangeTest').disabled=!canTest()||!selected().length;$('rangeCancel').hidden=!job;
+  $('rangeSave').disabled=!canSave();
   $('rangeStart').disabled=busy();
   $('rangeStop').disabled=!running&&!starting;
   $('rangeClose').disabled=!!job||closing||!Object.values(state.lanes).some(l=>l.position);
@@ -128,12 +156,13 @@ function mount(){
   table.append(thead,body);$('rangeHistoryBody').replaceChildren(table);
  }
  async function runTest(){
-  if(!canSet())return;
-  const cfg=config(),testSignature=signature(cfg),symbols=cfg.symbols,s=cfg.scope,p=cfg.pair,cash=cfg.cash,from=Date.parse(cfg.from+'T00:00:00Z'),until=Math.min(Date.parse(cfg.to+'T00:00:00Z')+DAY,boundary(selectedFrame==='all'?'12h':selectedFrame,Date.now()));
+  if(!canTest())return;
+  membership();
+  const cfg=config(),incremental=!!receipt()&&untested().length>0,testSignature=signature(cfg),symbols=incremental?untested():cfg.symbols,s=cfg.scope,p=cfg.pair,cash=cfg.cash,from=Date.parse(cfg.from+'T00:00:00Z'),until=Math.min(Date.parse(cfg.to+'T00:00:00Z')+DAY,boundary(selectedFrame==='all'?'12h':selectedFrame,Date.now()));
   if(!scopeValue||!symbols.length){status('Liste veya parite seç.');return;}
   if(!validParams()){status('Periyot en az 1 tam sayı, Range en az 0,1 ve 0,1 adımlı olmalı.');return;}
   if(!symbols.length||!(cash>0)||!(until-from>=2*DAY)){status('Geçerli tarih, pozitif kasa ve uygun Binance vadeli parite seçin.');return;}
-  const ctrl=job=new AbortController(),signal=ctrl.signal,profiles=[],requestedFrames=[...frames()],gridCount=computeGridSize({frames:requestedFrames,period:cfg.period,multiplier:cfg.multiplier});draft=null;draftSaved=false;status('Test başladı · Geçmiş veri ve tarihler doğrulanıyor.');
+  const ctrl=job=new AbortController(),signal=ctrl.signal,profiles=[],requestedFrames=[...frames()],gridCount=computeGridSize({frames:requestedFrames,period:cfg.period,multiplier:cfg.multiplier});draft=null;draftSaved=false;jobMembers={scope:s,symbols:new Set(symbols)};status('Test başladı · Geçmiş veri ve tarihler doğrulanıyor.');
   try{
    for(const symbol of symbols){
     signal.throwIfAborted();
@@ -148,29 +177,58 @@ function mount(){
     }catch(e){if(signal.aborted)throw e;profiles.push({scope:s,symbol,signature:testSignature,selectedFrame:cfg.frame,selectedPeriod:cfg.period,selectedMultiplier:cfg.multiplier,best:null,results:[],from,until,cash,reason:e.message});}
    }
    if(!own()||signal.aborted)return;
-   draft={scope:s,pair:p,cash,symbols,profiles,signature:testSignature};
-   const passed=profiles.filter(eligible).length;
-   if(passed)status('Test tamamlandı. Kaydet, ardından botu başlat. · '+passed+'/'+symbols.length+' uygun profil.'+(passed<symbols.length?' '+(symbols.length-passed)+' parite uygun değil veya verisi eksik; ret nedenleri tabloda.':''),true);
-   else status('Kaydedilebilir profil yok · 0/'+symbols.length+'. Geçersiz/verisi eksik veya risk koşullarını karşılamayan profil; nedenler tabloda.');
+   const stillThere=new Set(members(lists(),s)),retained=symbols.filter(x=>jobMembers.symbols.has(x)&&stillThere.has(x));
+   draft={scope:s,pair:p,cash,symbols:retained,profiles:profiles.filter(row=>retained.includes(row.symbol)),signature:testSignature,incremental};
+   status(selectionMessage(),draftCanSave());
   }catch(e){status(signal.aborted?'Test durduruldu; daha önce kaydedilmiş ayarlar korundu.':e.message);}
-  finally{job=null;refresh();}
+  finally{job=null;jobMembers=null;refresh();}
  }
  function saveProfiles(){
-  if(!canSet()||!validDraft())return;
-  const saved={...state.saved};let n=0;
-  for(const p of draft.profiles)if(eligible(p)){
-    // Store the winner/reference only. Trial rows stay in the transient report
-    // and Excel, avoiding device storage overflow or mixing trial sessions.
-    const {results,...rest}=p;saved[profileKey(p.scope,p.symbol)]=rest;n++;
+  if(!own()||starting||closing||job)return;
+  membership();
+  if(!canSave())throw Error('ÖNCE GEÇMİŞİ TEST ET');
+  const cfg=config(),tested=new Set(draft.incremental?covered():[]),picks=new Set(cfg.symbols),profiles=new Map();
+  // A new member's test augments this exact setup, not the other active lanes.
+  // A full retest instead supersedes the previous approval and rejection list.
+  if(draft.incremental){
+   const reasons=receipt()?.rejected||{};
+   for(const symbol of tested)profiles.set(symbol,{scope:cfg.scope,symbol,best:null,reason:reasons[symbol]||'Yetersiz/kârsız'});
+   for(const p of matches())profiles.set(p.symbol,p);
   }
-  const ids=draft.profiles.filter(p=>eligible(p)).map(p=>profileKey(p.scope,p.symbol));
-  const form={...config(),scopeValue};
-  persist(saveReceipt(state,{signature:draft.signature,ids,saved,form,completedAt:Date.now()}));draftSaved=true;status('Ayarlar kaydedildi. Botu başlat. · '+n+'/'+draft.symbols.length+' profil.');refresh();
+  for(const p of draft.profiles)if(picks.has(p.symbol)){profiles.set(p.symbol,p);tested.add(p.symbol);}
+  const sig=signature({...cfg,symbols:[...tested].sort()}),saved={...state.saved},ids=[],rejected=Object.create(null);
+  for(const p of profiles.values()){
+    if(eligible(p)){const id=profileKey(p.scope,p.symbol);saved[id]=compactProfile(p,sig);ids.push(id);}
+    else rejected[p.symbol]=p.reason||'Yetersiz/kârsız';
+  }
+  if(!ids.length)throw Error('Kaydedilebilir profil yok; ret nedenleri tabloda.');
+  const completedAt=Math.max(Date.now(),...Object.values(state.receipts||{}).map(r=>(r.completedAt||0)+1));
+  let next=saveReceipt(state,{signature:sig,ids,saved,form:{...cfg,scopeValue},completedAt,rejected});
+  const enabled=new Set(activeIds),at=Date.now(),skipped=[];
+  if(running){
+   const lanes={...state.lanes},archives=[...(state.archives||[])],newIds=new Set(draft.profiles.filter(eligible).map(p=>profileKey(p.scope,p.symbol)));
+   // Keep every open position, trade history, current balance, and signal
+   // anchor of existing lanes. Only add lanes whose new test was just saved.
+   for(const id of ids){
+    const p=saved[id],lane=lanes[id],same=sameSetup(lane,p);
+    if(enabled.has(id)){if(!same||lane.blocked||depleted(lane))throw Error('Çalışan profil değiştirilemez. Önce botu durdurun.');lanes[id]={...lane,testSignature:sig};continue;}
+    if(!newIds.has(id))continue;
+    if(lane?.position&&(lane.blocked||!same)||depleted(lane)){skipped.push(p.symbol+'.P');continue;}
+    if(same)lanes[id]={...lane,testSignature:sig,blocked:false,removedAt:null,...(!lane.position?{edge:boundary(lane.profile.frame,at)}:{})};
+    else {if(lane)archives.push(...display(lane));lanes[id]={...buildLane(p.best,p.scope,p.symbol,p.cash,at),testSignature:sig};}
+    enabled.add(id);
+   }
+   next={...next,lanes,archives,plans:{...next.plans,[sig]:{ids:[...enabled].filter(id=>ids.includes(id)),installedAt:at}}};
+  }
+  persist(next);
+  if(running){activeIds=new Set([...enabled].filter(id=>ids.includes(id)&&!state.lanes[id]?.blocked));updateChart(false);}
+  draftSaved=true;
+  status('Ayarlar kaydedildi. '+(running?'Mevcut bot çalışıyor.':'Botu başlat.')+' · '+passText(ids.length,tested.size)+(skipped.length?' Açık işlemi/bakiyesi nedeniyle eklenmedi: '+skipped.join(', '):''));
  }
  function install(){
   if(!canSet())return;
   if(!validTest())throw Error('ÖNCE GEÇMİŞİ TEST ET');
-  const sig=configKey(),lanes={...state.lanes},arch=[...(state.archives||[])],at=Date.now(),ids=[];let n=0;
+  const sig=receiptSig(),lanes={...state.lanes},arch=[...(state.archives||[])],at=Date.now(),ids=[];let n=0;
   for(const p of savedProfiles()){
    const id=profileKey(p.scope,p.symbol),l=lanes[id],same=sameSetup(l,p);
    if(l?.position&&(!same||l.blocked))continue;
@@ -184,14 +242,28 @@ function mount(){
  }
 
  function membership(){
-  if(!own())return;
-  const next=latchRemoved(state,lists());
-  if(next!==state){
-   // Latch synchronously before any further await or fill. A remote list update
-   // also takes this fail-closed path; it cannot be reversed by re-adding.
-   try{persist(next);}catch(e){state=next;message='Favori kaldırıldı fakat durum kaydı başarısız: '+e.message;}
-   status('Favoriden çıkarılan pariteye yeni AL/SAT yasak. Açık işlem taze veride kapatılacak.');
+  if(!own()||!Array.isArray(host()?.favLists))return;
+  const current=lists();
+  // Keep tested subsets when a list shrinks, even before the first save.
+  // Removing then re-adding a symbol never restores its old permission.
+  if(jobMembers){const remain=new Set(members(current,jobMembers.scope));for(const sym of jobMembers.symbols)if(!remain.has(sym))jobMembers.symbols.delete(sym);}
+  if(draft){const remain=new Set(members(current,draft.scope)),symbols=draft.symbols.filter(sym=>remain.has(sym));
+   if(symbols.length!==draft.symbols.length)draft={...draft,symbols,profiles:draft.profiles.filter(p=>remain.has(p.symbol))};
   }
+  const before=state,next=latchRemoved(pruneReceiptMembership(state,current),current);
+  if(next!==before){
+   // Latch synchronously, even if storage failed. Keep all histories and
+   // explicitly fail closed: a removed member cannot reopen from old results.
+   try{persist(next);}catch(e){
+    state=next;draft=null;draftSaved=false;stop();
+    status('Favori değişikliği kaydedilemedi; bot durduruldu. '+e.message,true);return;
+   }
+  }
+  const key=JSON.stringify(selected()),changed=key!==lastMembersKey;
+  lastMembersKey=key;
+  if(next.lanes!==before.lanes)status('Favoriden çıkarılan pariteye yeni AL/SAT yasak. Açık işlem taze veride kapatılacak.');
+  else if(changed&&!job&&!starting&&!closing){view?.clearError?.();status(selectionMessage(),validDraft()&&!draftSaved);}
+  for(const id of activeIds)if(state.lanes[id]?.blocked)activeIds.delete(id);
  }
  root.__pcRangeConfirmFavoriteChange=nextLists=>{
    if(!own())return true;
@@ -213,15 +285,16 @@ function mount(){
   running=starting=false;activeIds.clear();scan?.abort();runtime.unlock();status('Durduruldu. Açık işlemler korunur; favoriden çıkarılanlar kapanış bekler.');
  }
  async function tick(){
-  if(!own()||scan||closing||job||navigator.onLine===false||document.hidden&&root.__pcPaperContext?.()?.mobile)return;
+  if(!own()||scan||closing||job&&!running||navigator.onLine===false||document.hidden&&root.__pcPaperContext?.()?.mobile)return;
   const ctrl=scan=new AbortController(),sig=ctrl.signal;
   const live=()=>own()&&!sig.aborted&&scan===ctrl;
+  const liveStatus=(msg,highlight=false)=>{if(!job&&(!validDraft()||draftSaved))status(msg,highlight);else refresh();};
   try{
    membership();
    const execute=async verify=>{
     for(const l of Object.values(state.lanes).filter(pending)){
      try{verify?.();if(live())await closeLane(l,ctrl,'Favoriden çıkarıldı');}
-     catch(e){if(live())status(l.symbol+' · Kapanış bekliyor: '+e.message);}
+     catch(e){if(live())liveStatus(l.symbol+' · Kapanış bekliyor: '+e.message);}
     }
    };
    if(Object.values(state.lanes).some(pending)){if(running)await execute();else await runtime.withStoppedLock(execute);}
@@ -247,12 +320,12 @@ function mount(){
      if(depleted(out)){
        activeIds.delete(id);
        if(!activeIds.size){running=false;runtime.unlock();}
-       status(l.symbol+' · Bakiye tükendi ('+fmt(out.cash)+'$). Yeni işlem açılmayacak.',true);
+       liveStatus(l.symbol+' · Bakiye tükendi ('+fmt(out.cash)+'$). Yeni işlem açılmayacak.',true);
        if(!running)return;
        continue;
      }
-     status(l.symbol+' · '+(event.side===1?'AL':event.side===-1?'SAT':'Yeni sinyal yok'));
-    }catch(e){if(live())status(e.message);}
+     liveStatus(l.symbol+' · '+(event.side===1?'AL':event.side===-1?'SAT':'Yeni sinyal yok'));
+    }catch(e){if(live())liveStatus(e.message);}
    }
    // One batch read per minute, settlement refresh only when needed. Never
    // poll hundreds of funding endpoints on each timer tick.
@@ -275,11 +348,12 @@ function mount(){
     }
    }
    updateChart(true);
-  }catch(e){if(live())status(e.message);}
+  }catch(e){if(live())liveStatus(e.message);}
   finally{if(scan===ctrl)scan=null;refresh();}
  }
  function start(){
   if(!canSet()||!runtime.canStop())return;
+  membership();
   // Never accept a different list, ticker, test range or cash setting's receipt.
   if(!validTest())throw Error('ÖNCE GEÇMİŞİ TEST ET');
   if(validDraft()&&!draftSaved)throw Error('Önce Kaydet’e bas.');
@@ -300,7 +374,7 @@ function mount(){
     if(!checked.length||checked.join()!==ids.join())throw Error('ÖNCE GEÇMİŞİ TEST ET');
     const lanes={...state.lanes},at=Date.now();activeIds=new Set(checked);
     for(const id of checked){const l=lanes[id];if(!l.position&&!l.blocked)lanes[id]={...l,edge:boundary(l.profile.frame,at)};}
-    persist({...state,lanes});running=true;status('Sanal bot çalışıyor. İlk yeni mum kapanışı bekleniyor.');void tick();return true;
+    persist({...state,lanes});running=true;status('Sanal bot çalışıyor. İlk yeni mum kapanışı bekleniyor. · '+passText(checked.length,covered().length));void tick();return true;
    }catch(e){status(e.message);return false;}
   },e=>{starting=false;status(e);});
  }
@@ -347,6 +421,7 @@ function mount(){
    return opts;
  };
  function changeScope(v){
+   if(v===scopeValue)return;
    if(!v){scopeValue='';selectionChanged();return;}
    let list='all_favs',symbol='all';
    if(v.startsWith('fl:'))list=v.slice(3);
@@ -357,17 +432,17 @@ function mount(){
    $('rangeList').value=list;reconcileSelect();$('rangePair').value=symbol;scopeValue=v;selectionChanged();
  }
  const adapter={
-  key:KEY,supportsTestCancel:true,
+  key:KEY,supportsTestCancel:true,dates:()=>({from:$('rangeFrom').value,to:$('rangeTo').value}),
   current(){const c=config();return {values:{scope:scopeValue,frame:selectedFrame,strategy:'gerar',leverage:1,allocation:'percent',amount:100,cash:c.cash,available:c.cash,maxPair:1,target:'reverse'},
    capabilities:{scope:true,frame:true,strategy:true,cash:true},scopes:scopeOptions(),frames:[['all','Otomatik'],...FRAMES.map(f=>[f,parseInt(f,10)+' saat'])],strategies:[['gerar','GERAR-CZF']],strategyAll:false,
-   market:'GERAR-CZF · Binance USD-M · SANAL · 1× · %100 özkaynak',description:message,highlightStatus,expandedStatus:true,phase:running?'active':'idle',locked:busy(),canSave:canSet()&&validDraft()&&validTest(),needsSave:false,
-   canStart:canSet(),canStop:running||starting,canBacktest:canSet()&&validParams(),testRunning:!!job,canDownloadTest:!!draft||!!Object.keys(state.saved).length,canAlarm:true};},
-  set(k,v){if(!canSet())throw Error('Önce botu durdurun.');if(k==='scope')changeScope(v);else if(k==='frame'){if(!['all',...FRAMES].includes(v))throw Error('Geçersiz zaman seçimi.');selectedFrame=v;selectionChanged();}else if(k==='cash'){$('rangeCash').value=v;selectionChanged();}},
-  setDate(k,v){const el=$(k==='from'?'rangeFrom':'rangeTo');if(el.value!==v){el.value=v;selectionChanged();}},
+   market:'GERAR-CZF · Binance USD-M · SANAL · 1× · %100 özkaynak',description:message,highlightStatus,expandedStatus:true,phase:running?'active':'idle',locked:busy(),canSave:canSave(),canSaveWhileActive:running&&canSave(),lockTestDates:running,needsSave:false,
+   canStart:canSet(),canStop:running||starting,canBacktest:canTest()&&validParams(),testRunning:!!job,canDownloadTest:!!draft||!!Object.keys(state.saved).length,canAlarm:true};},
+  set(k,v){if(!canSet())throw Error('Önce botu durdurun.');if(k==='scope')changeScope(v);else if(k==='frame'){if(!['all',...FRAMES].includes(v))throw Error('Geçersiz zaman seçimi.');if(selectedFrame!==v){selectedFrame=v;selectionChanged();}}else if(k==='cash'){if(Number($('rangeCash').value)!==Number(v)){$('rangeCash').value=v;selectionChanged();}}},
+  setDate(k,v){if(!canSet())throw Error('Önce botu durdurun.');const el=$(k==='from'?'rangeFrom':'rangeTo');if(el.value!==v){el.value=v;selectionChanged();}},
   riskContext:()=>({leverage:1,frameCount:1,pairCount:selected().length}),
   save:saveProfiles,start,stop,backtest:runTest,stopTest:()=>job?.abort(),downloadTest:excel,history:summaryRows,
   exportHistory:historyExcel,closeMarket:()=>closeAll(true),
-  rules:()=>['AVWAP yok. Ham GERAR-CZF kapanış sinyali, sonraki taze kotasyonda AL/SAT. Ters sinyal tam kapanış ve yeni yön.', 'Test Et → Kaydet → Botu Başlat. Her parite ayrı kasa ve istikrar referansı.', '1× · Güncel özkaynağın %100’ü. Ücretler ayrıca düşülür. Kapanış sonrası bakiye sıfır veya eksiyse ilgili parite yeni işlem açmaz. Otomatik bakiye takviyesi yok.'],
+  rules:()=>['AVWAP yok. Ham GERAR-CZF kapanış sinyali, sonraki taze kotasyonda AL/SAT. Ters sinyal tam kapanış ve yeni yön.', 'Test Et → Kaydet → Botu Başlat. Her parite ayrı kasa ve istikrar referansı. Çalışan listeye eklenen pariteler aynı ayarlarla Test Et ve Kaydet yapıldığında takibe girer; mevcut pariteler çalışmayı sürdürür.', '1× · Güncel özkaynağın %100’ü. Ücretler ayrıca düşülür. Kapanış sonrası bakiye sıfır veya eksiyse ilgili parite yeni işlem açmaz. Otomatik bakiye takviyesi yok.'],
   info:()=>['Otomatik: 2.100 kombinasyon, 2/4/6/8/12 saat, Periyot 1–21, Range 0,5–10. Elle seçilen her alan sabit kalır; yalnız otomatik alanlar taranır. Elle seçilen ve test şartlarını karşılayan 1× profilin kârı negatif olsa bile kullanıcı kendi seçimini saklayabilir. Maliyet sonrası en iyi uygun profil. Komisyon %0,07 ve kayma %0,05; gerçek fonlama. 1× kasayı mum içinde tüketen aday elenir; tasfiye simülasyonu değildir.','İstikrar 0–5, son en çok 20 kapanış (en az 5); yeni kapanışlar puanı günceller, referans sabit. Favoriden çıkarma onayı sonrası yeni giriş yok; açık sanal pozisyon güncel fiyatla kapanır.'],
   renderAlarm:el=>root.__pcRenderResearchAlarm(KEY,el),
   summaryContext:()=>({active:running,symbols:Object.values(state.lanes).filter(l=>!l.blocked&&!depleted(l)&&(!running||activeIds.has(l.id))).map(l=>l.symbol)})
@@ -386,7 +461,7 @@ function mount(){
    const label=E('label',null,'pc-unified-field'),span=E('span',title,'pc-unified-label'),input=E('input');
    input.id=id;input.type='number';input.min=String(min);input.step=String(step);input.placeholder='Otomatik';input.value=v;input.setAttribute('aria-label',title);
    label.append(span,input);manualGrid.append(label);
-   input.addEventListener('input',()=>{if(!canSet())return;change(input.value,input.validity.badInput);selectionChanged();});
+   input.addEventListener('input',()=>{if(!canSet())return;const key=configKey(),valid=validParams();change(input.value,input.validity.badInput);if(key!==configKey()||valid!==validParams())selectionChanged();});
    return input;
  }
  const pField=manualField('Periyot','gerarPeriod',manualPeriod,1,1,(v,bad)=>{manualPeriod=v;manualPeriodBad=bad;}),mField=manualField('Range','gerarMultiplier',manualMultiplier,.1,.1,(v,bad)=>{manualMultiplier=v;manualRangeBad=bad;});
@@ -434,6 +509,8 @@ function mount(){
  root.addEventListener('online',onOnline);
  root.addEventListener('pagehide',onPageHide);
  root.addEventListener('pusula-paper-account-ready',onAccount);
+ lastMembersKey=JSON.stringify(selected());
+ membership();
  if(savedForm)message=selectionMessage();
  refresh();updateChart(false);
 }

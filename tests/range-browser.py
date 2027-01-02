@@ -90,11 +90,17 @@ with sync_playwright() as pw:
    page.wait_for_timeout(700)
   expect(card).to_be_visible()
   warning=card.locator('.pc-unified-status')
+  def check_header():
+   page.wait_for_timeout(180)
+   assert page.evaluate('window.scrollY')==0
+   if not phone:
+    t=page.locator('#topUndoBtn').bounding_box()
+    assert t and t['y']>=0,t
   def no_test():
    expect(button('BOTU BAŞLAT')).to_be_enabled();hit(button('BOTU BAŞLAT'))
    expect(warning).to_contain_text('ÖNCE GEÇMİŞİ TEST ET');expect(warning).to_have_attribute('role','alert')
    expect(warning.locator('span')).to_have_css('font-size','18px')
-   assert not page.evaluate("PusulaPaperRuntime.create('range').wasActive()")
+   assert not page.evaluate("PusulaPaperRuntime.create('range').wasActive()");check_header()
   expect(field('scope')).to_have_value('');expect(warning).to_contain_text('Test Et → Kaydet → Botu Başlat');assert card.get_by_role('button',name='BOTU KUR',exact=True).count()==0;no_test()
   hit(field('test'));expect(warning).to_contain_text('Liste veya parite seç.');assert not saved()
   field('scope').select_option('fl:qa-list');field('frame').select_option('4h')
@@ -109,6 +115,7 @@ with sync_playwright() as pw:
   warning.evaluate("(el)=>{window.__gerarProgress=[];new MutationObserver(()=>__gerarProgress.push(el.innerText)).observe(el,{subtree:true,childList:true,characterData:true});}")
   hit(field('test'));expect(warning).to_contain_text('Test tamamlandı. Kaydet, ardından botu başlat.',timeout=75000)
   expect(warning).to_contain_text('1/1 uygun profil');expect(warning).to_have_attribute('data-save-warning','true');expect(warning.locator('span')).to_have_css('font-size','18px');expect(warning).to_be_in_viewport()
+  check_header()
   progress=page.evaluate('__gerarProgress');assert any('Parite 1/1' in x and '1 kombinasyon' in x and 'mum' in x.lower() for x in progress),progress
   assert any('Fonlama' in x or 'fonlama' in x for x in progress),progress
   print(engine,width,warning.inner_text(),flush=True)
@@ -117,6 +124,7 @@ with sync_playwright() as pw:
   assert calls and all(r[0]=='4h' for r in calls),calls
   hit(button('BOTU BAŞLAT'));expect(warning).to_contain_text('Önce Kaydet’e bas.');expect(warning).to_have_attribute('data-save-warning','true');assert not saved()
   expect(button('KAYDET')).to_be_enabled();hit(button('KAYDET'));assert len(saved()['saved'])==1;expect(warning).to_contain_text('Ayarlar kaydedildi. Botu başlat.');expect(warning).to_have_attribute('data-save-warning','false')
+  check_header()
   profile=next(iter(saved()['saved'].values()))['best'];assert profile['eligible'] and profile['manual'] and profile['frame']=='4h' and profile['period']==6 and profile['multiplier']==2,profile
   assert not saved()['lanes']
   # Explicit user changes must not reuse a different parite, timeframe, or parameter's receipt.
@@ -146,6 +154,7 @@ with sync_playwright() as pw:
   # KAYDET → BOTU BAŞLAT: auto-install the exact saved profile, not a different optimized one.
   hit(button('BOTU BAŞLAT'));page.wait_for_function("PusulaPaperRuntime.create('range').load()?.lanes && Object.values(PusulaPaperRuntime.create('range').load().lanes).length===1")
   expect(L('#rangeBadge')).to_have_text('Açık')
+  check_header()
   assert lane()['profile']['frame']=='4h' and lane()['profile']['period']==6 and lane()['profile']['multiplier']==2
   assert not lane()['position']
   target=page.evaluate("""async({l,from})=>{const {rawSignals}=await import('./range-model.mjs?v=1');const day=86400000,step=parseInt(l.profile.frame)*3600000,p=t=>100+9*Math.sin((t-from)/day*1.1)+4*Math.cos((t-from)/day*.33),rows=[];for(let t=l.anchor;t<l.edge+10*day;t+=step)rows.push({t,o:p(t),h:Math.max(p(t),p(t+step))+1,l:Math.min(p(t),p(t+step))-1,c:p(t+step),v:1});const sig=rawSignals(rows,l.profile.period,l.profile.multiplier);return rows.find((r,i)=>r.t>=l.edge&&sig[i]).t+step;}""",{'l':lane(),'from':FROM})
