@@ -7833,7 +7833,7 @@ html #chartSetModal #csProfilePane #profStudioRoot .pc-liquid-auth .pc-liquid-fo
 <link rel="stylesheet" media="(max-width:767px)" href="mobile-trade.css?v=20261230-odak4">
 <link rel="stylesheet" media="(max-width:767px)" href="mobile-bots.css?v=20261231-history-two-row-table">
 <link rel="stylesheet" href="mobile-ring-menu.css?v=20261231-wheel-confirmed-status">
-<script src="mobile-ring-menu.js?v=20270101-obvx1"></script>
+<script src="mobile-ring-menu.js?v=20270102-gerar-bot"></script>
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" style="position:absolute">
@@ -12322,8 +12322,18 @@ function* paintPineSteps(ctx,out,X){
       if(X.tradeSlots&&!absolute&&['abovebar','belowbar'].includes(loc)){const k=s.i+'|'+loc;X.tradeSlots.set(k,Math.max(X.tradeSlots.get(k)||0,(revLayout?.rank||0)*24+23));}
       const st=String(s.style),fill=color(s.color),ink=color(s.tc,fill);
       if(st==='labelup'||st==='labeldown'){
-        const badgeText=out.makineSignals&&(s.title==='Teknik AL'||s.title==='Teknik SAT')?s.text+'·T':s.text;
-        badge(x,yy,{text:badgeText,background:fill,ink,size:fontSize(s.size),textAlign:'center',direction:revLayout?(above?-1:1):st==='labelup'?1:-1});
+        const gerarKey=out.builtinGerar && out.sigs.length && (s.text==='AL'||s.text==='SAT')
+          ? (s.i+1)+(s.text==='AL'?':1':':-1') : null;
+        const amount=gerarKey && out.gerarSizes?.[gerarKey],net=gerarKey && out.gerarClosed?.[gerarKey];
+        const badgeText=amount?(above?amount+'\n'+s.text:s.text+'\n'+amount)
+          :out.makineSignals&&(s.title==='Teknik AL'||s.title==='Teknik SAT')?s.text+'·T':s.text;
+        let labelY=yy;
+        if(net){
+          // One realized value nearest the wick; an unpaired entry reserves no blank row.
+          badge(x,yy+(above?-8:8),{text:net.text,background:'#f7faf9',ink:net.color,size:10.5,textAlign:'center',direction:0});
+          labelY+=above?-17:17;
+        }
+        badge(x,labelY,{text:badgeText,background:fill,ink,size:fontSize(s.size),textAlign:'center',direction:revLayout?(above?-1:1):st==='labelup'?1:-1});
         continue;
       }
       ctx.save();
@@ -12386,6 +12396,11 @@ function* paintPineSteps(ctx,out,X){
   if(mode==='main'||mode==='sig'){
     yield;
     out.sigs.forEach(g=>{if(g.i<i0||g.i>i1||!bars[g.i])return;const b=bars[g.i],x=xOf(g.i);ctx.beginPath();
+      if(out.builtinGerar){
+        if(g.k==='entry' && Number.isFinite(g.p) && globalThis.PusulaBotEntryLabel?.drawPrice)
+          globalThis.PusulaBotEntryLabel.drawPrice(ctx,{y,xOf,bw,pw,mainH:bottom},g.i,g.p);
+        return;
+      }
       if(g.k==='entry'){const r=6,up=g.dir>0,offset=out.makineSignals?18:0,yy=up?y(b.l)+r+5+offset:y(b.h)-r-5-offset;ctx.fillStyle=up?'#26a69a':'#ef5350';if(up){ctx.moveTo(x,yy-r);ctx.lineTo(x+r,yy+r*.8);ctx.lineTo(x-r,yy+r*.8)}else{ctx.moveTo(x,yy+r);ctx.lineTo(x+r,yy-r*.8);ctx.lineTo(x-r,yy-r*.8)}ctx.closePath();ctx.fill()}
       else{const yy=y(g.p);ctx.strokeStyle='#b2b5be';ctx.lineWidth=1.5;ctx.moveTo(x-4,yy-4);ctx.lineTo(x+4,yy+4);ctx.moveTo(x+4,yy-4);ctx.lineTo(x-4,yy+4);ctx.stroke()}});
     if(mode==='sig'&&Array.isArray(out.shapes)){
@@ -13398,6 +13413,7 @@ function saveState(navigationOnly=false) {
   try {
     appStorage.setItem(CHART_STATE_STORAGE, JSON.stringify({...committedChartState(),chartPresets:legacyChartPresets}));
     onWorkspaceStateSaved();
+    queueMicrotask(()=>window.__pcRangeFavoriteChanged?.());
     if(navigationOnly!==true){
       onAlarmStateSaved();
       renderRadarOpenCounts();
@@ -14192,7 +14208,7 @@ function pineChartOutput(out, appearance) {
     if (!layers.some(layer => series[layer.key])) return original;
     const result = [];
     for (const layer of layers) {
-      if (!enabled(layer.key)) continue;
+      if (!enabled(layer.key) || (kind==='bar' && out.builtinGerar && series[layer.key]?.enabled!==true)) continue;
       layer.values.forEach((color, index) => { result[index] = recolor(series[layer.key], color); });
     }
     return result;
@@ -21418,7 +21434,9 @@ $('#favSaveNameBtn').onclick = () => {
   const v = $('#favNameIn').value.trim(); if (v) { fl.name = v.slice(0, 16); saveState(); renderFavBar(); renderWatchlist(); toast('Liste adı kaydedildi.'); }
 };
 $('#favDelListBtn').onclick = () => {
-  state.favLists = state.favLists.filter(x => x.id !== openFavId);
+  const next=state.favLists.filter(x => x.id !== openFavId);
+  if(window.__pcRangeConfirmFavoriteChange && !window.__pcRangeConfirmFavoriteChange(next))return;
+  state.favLists = next;
   state.wlHiddenLists = state.wlHiddenLists.filter(id=>id!==openFavId);
   delete state.wlSort[openFavId];
   openFavId = null;
@@ -21437,7 +21455,7 @@ favoriteSearchInput.addEventListener('keydown',event=>{
 });
 $('#favPairsList').addEventListener('click', (e) => {
   const rem = e.target.closest('[data-fl-rem]');
-  if (rem) { e.stopPropagation(); const fl = state.favLists.find(x => x.id === openFavId); if (fl) { fl.pairs = fl.pairs.filter(p => p !== rem.dataset.flRem); saveState(); renderFavPop(); renderWatchlist(); } return; }
+  if (rem) { e.stopPropagation(); const fl = state.favLists.find(x => x.id === openFavId); if (fl) { const pairs=fl.pairs.filter(p => p !== rem.dataset.flRem);if(window.__pcRangeConfirmFavoriteChange && !window.__pcRangeConfirmFavoriteChange(state.favLists.map(x=>x===fl?{...fl,pairs}:x)))return;fl.pairs=pairs; saveState(); renderFavPop(); renderWatchlist(); } return; }
   const r = e.target.closest('[data-fl-open]'); if (r) pickSym(resolveSym(r.dataset.flOpen));
 });
 
@@ -25174,7 +25192,7 @@ function renderPineStyles(session) {
     const root = ['appearance','series',layer.key];
     const layerLabel = session.inst?.id==='p_czf_liq_next'&&layer.title==='REV ekleme LONG'?'L-EKLE':session.inst?.id==='p_czf_liq_next'&&layer.title==='REV ekleme SHORT'?'S-EKLE':layer.title || indicatorColors[layer.kind];
     const name = rbb ? PusulaBotJournalDisplay.rbbText(layerLabel) : layerLabel;
-    const toggle = {path:[...root,'enabled'],title:name,type:'bool',def:true};
+    const toggle = {path:[...root,'enabled'],title:name,type:'bool',def:!(session.out.builtinGerar && layer.kind==='bar')};
     const controls = [];
     const colors = indicatorLayerColors(layer,session.inst) || [];
     const colorFields = colors.map((color,index) => ({
@@ -28301,6 +28319,58 @@ function applyOiFeedStatus(out,status) {
   out.feedStatus = status.note || (!available && status.error ? 'Açık pozisyon verisi alınamadı.' : '');
 }
 function labelPineOutput(out,item) {
+  // Localize only the built-in GERAR badges; the user's Pine, alerts and order keys stay intact.
+  if(item.id==='s_gerar_range' && item.code===libraryDefaultById.get(item.id)?.code && Array.isArray(out.shapes)){
+    const buy='#26a69a',sell='#ef5350',palette=new Map([
+      ['#ffffff',buy],['#2196f3',sell],['#90bff9','#98a6ad'],
+      ['rgba(255,255,255,0.300)',buy],['rgba(33,150,243,0.300)',sell],
+      ['rgba(255,255,255,0.100)','rgba(38,166,154,0.100)'],
+      ['rgba(33,150,243,0.100)','rgba(239,83,80,0.100)']
+    ]);
+    const tone=c=>palette.get(c)??c;
+    const painted=layer=>({...layer,c:layer.c.map(tone)});
+    out.plots=(out.plots||[]).map(painted);
+    out.fills=(out.fills||[]).map(painted);
+    out.builtinGerar=true;
+    out.bc=[];
+    out.styles=(out.styles||[]).map(layer=>{
+      if(layer.kind==='shape'&&layer.title==='Buy Signal')return {...layer,title:'AL',colors:['#26a69a']};
+      if(layer.kind==='shape'&&layer.title==='Sell Signal')return {...layer,title:'SAT',shape:'labeldown',location:'abovebar',colors:['#ef5350']};
+      if(layer.kind==='plot'||layer.kind==='fill')return {...layer,colors:layer.colors.map(tone)};
+      return layer;
+    });
+    // Size belongs to an actual entry. An unfilled signal has no dollar amount.
+    const sizes=new Map(),settled=new Map();
+    const saveSize=(i,qty,price)=>{
+      const usd=Math.abs(qty)*price;
+      if(Number.isInteger(i)&&Number.isFinite(usd)&&usd>0)
+        sizes.set(i+':'+Math.sign(qty),usd.toLocaleString('tr-TR',{maximumFractionDigits:2})+'$');
+    };
+    for(const tr of out.strat?.trades||[]){
+      saveSize(tr.e,tr.q,tr.ep);
+      if(!Number.isInteger(tr.x)||!Number.isFinite(tr.pnl)||!tr.q)continue;
+      // A closed long is reported only beside a short signal, and vice versa.
+      const key=tr.x+':'+(-Math.sign(tr.q));
+      settled.set(key,(settled.get(key)??0)+tr.pnl);
+    }
+    const pos=out.strat?.open;
+    if(pos)saveSize(pos.e,pos.qty,pos.avg);
+    out.gerarSizes=Object.fromEntries(sizes);
+    out.gerarClosed={};
+    for(const [key,pnl] of settled){
+      const magnitude=Math.round((Math.abs(pnl)+Number.EPSILON)*100)/100;
+      if(!magnitude)continue;
+      out.gerarClosed[key]={
+        text:(pnl>0?'+':'-')+magnitude.toLocaleString('tr-TR',{maximumFractionDigits:2})+'$',
+        color:pnl>0?'#087d45':'#c42735'
+      };
+    }
+    out.shapes=out.shapes.map(s=>{
+      if(s.title==='Buy Signal' && s.text==='Buy')return {...s,text:'AL',color:buy,tc:'#041c19',size:'normal'};
+      if(s.title==='Sell Signal' && s.text==='Sell')return {...s,text:'SAT',style:'labeldown',loc:'abovebar',color:sell,tc:'#230605',size:'normal'};
+      return s;
+    });
+  }
   if (isOriginalRevBotStudy(item)) out.builtinRbb = true;
   out.behindChart = item.behindChart === true;
   out.singleBarFill = item.singleBarFill === true;
@@ -29526,7 +29596,9 @@ function previewWatchImport(save){
     }
     state.watchSections={...state.watchSections};
     lists.forEach((item,i)=>{if(item.sections.length)state.watchSections[added[i].id]=item.sections;});
-    state.favLists=target?[...state.favLists.map(l=>l.id===target.id?added[0]:l),...added.slice(1)]:[...state.favLists,...added];state.watchActiveId=added[0].id;
+    const nextLists=target?[...state.favLists.map(l=>l.id===target.id?added[0]:l),...added.slice(1)]:[...state.favLists,...added];
+    if(window.__pcRangeConfirmFavoriteChange&&!window.__pcRangeConfirmFavoriteChange(nextLists)){Object.assign(state,before);return;}
+    state.favLists=nextLists;state.watchActiveId=added[0].id;
     if(!saveState()){Object.assign(state,before);throw Error('Yeni liste kaydedilemedi; mevcut listeler korundu.');}
     stopMarketView();selectedCatalog.forEach(regSym);
     wlCloseDD();renderFavBar();renderWatchlist();refreshWlMetrics();
@@ -29863,7 +29935,9 @@ function removeWatchLists(ids){
   if(!removed.length){toast('Silmek için en az bir liste seç.');return;}
   const before={favLists:state.favLists,wlHiddenLists:state.wlHiddenLists,wlSort:state.wlSort,watchSections:state.watchSections,watchActiveId:state.watchActiveId,mobileWatchFavoriteId:state.mobileWatchFavoriteId};
   const remove=new Set(removed.map(entry=>entry.id));
-  state.favLists=before.favLists.filter(entry=>!remove.has(entry.id));
+  const next=before.favLists.filter(entry=>!remove.has(entry.id));
+  if(window.__pcRangeConfirmFavoriteChange && !window.__pcRangeConfirmFavoriteChange(next))return;
+  state.favLists=next;
   state.wlHiddenLists=before.wlHiddenLists.filter(key=>!remove.has(key));
   state.wlSort={...before.wlSort};state.watchSections={...before.watchSections};
   for(const id of remove){delete state.wlSort[id];delete state.watchSections[id];}
@@ -30472,7 +30546,9 @@ function removeWatchFavoritePair(listId,pair){
   const index=list?.pairs.indexOf(pair)??-1;
   if(!list||index<0)return false;
   const previousLists=state.favLists,previousSections=state.watchSections;
-  state.favLists=previousLists.map(item=>item===list?{...list,pairs:list.pairs.filter((_,i)=>i!==index)}:item);
+  const next=previousLists.map(item=>item===list?{...list,pairs:list.pairs.filter((_,i)=>i!==index)}:item);
+  if(window.__pcRangeConfirmFavoriteChange && !window.__pcRangeConfirmFavoriteChange(next))return false;
+  state.favLists=next;
   const sections=watchSectionList(list);
   if(sections.length)state.watchSections={...previousSections,[listId]:sections.map(part=>part.offset>index?{...part,offset:part.offset-1}:part)};
   if(!saveState()){state.favLists=previousLists;state.watchSections=previousSections;return false;}
@@ -30490,6 +30566,7 @@ function watchFeedback(text){
   watchFeedbackTimer=setTimeout(()=>notice.remove(),3000);
 }
 function saveWatchMutation(patch,market){
+  if(patch.favLists&&window.__pcRangeConfirmFavoriteChange&&!window.__pcRangeConfirmFavoriteChange(patch.favLists))return false;
   const changes={...patch,binanceSymbols:[...state.binanceSymbols],binanceContracts:{...state.binanceContracts}};
   const before=Object.fromEntries(Object.keys(changes).map(key=>[key,state[key]]));
   Object.assign(state,changes);
@@ -31034,6 +31111,8 @@ watchRows.addEventListener('click', (e) => {
     if (list) {
       const index=list.pairs.indexOf(row.dataset.wpair);
       if (index>=0) {
+        const next=state.favLists.map(x=>x===list?{...x,pairs:x.pairs.filter((_,i)=>i!==index)}:x);
+        if(window.__pcRangeConfirmFavoriteChange&&!window.__pcRangeConfirmFavoriteChange(next))return;
         list.pairs.splice(index,1);
         for (const part of watchSectionList(list)) if (part.offset>index) part.offset--;
         saveState(); renderFavBar(); renderWatchlist();
@@ -36552,6 +36631,7 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
   const PREFS_KEY = 'pusulachart_strat_prefs_v1';
   const DEF_PREFS = {
     capital: 1000,
+    gerarMargin: 'pine5', // only GERAR: Pine v5 margin=0; optional legacy Pusula %95
     currency: 'USD',
     orderSize: 100,
     orderSizeType: 'pct', // 'pct' | 'cash' | 'qty'
@@ -36727,9 +36807,19 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
     el._pcBlinkT = setTimeout(() => el.classList.remove('pc-blink-2'), 1200);
   }
 
+  // GERAR's original indicator labels and order IDs are different words in
+  // the Pine source. The built-in study must offer one real AL/SAT stream.
+  const isOriginalGerar = item=>item?.id==='s_gerar_range' && item.code===libraryDefaultById.get(item.id)?.code;
+
   function syncSignalPairSelect(selected, opts = {}) {
     const sel = $('#bt-sig-pair');
     // Only the unmodified built-in RBB uses the chart's execution markers.
+    if(isOriginalGerar(selected?.item)){
+      const spec=getSignalPairSpec('al_sat');
+      if(sel&&sel.dataset.pcSig!=='gerar'){sel.dataset.pcSig='gerar';sel.replaceChildren(new Option(spec.label,spec.mode));sel.disabled=false;}
+      sp.signalPair=spec.mode;
+      return {pairs:[spec],spec};
+    }
     if (isOriginalRevBotStudy(selected?.item)) {
       const spec = getSignalPairSpec('al_sat');
       if (sel && sel.dataset.pcSig !== 'rbb') {
@@ -36870,8 +36960,23 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
     return { sigs, sigReasons, exits, buyCount, sellCount, found: buyCount + sellCount, pairLabel: spec.label };
   }
 
-  function simulatePortfolio(candles, firstIdx, sigs, sigReasons, rbbExits, makineTechnical=false, obvxOpen=false) {
-    const nextOpen = obvxOpen || (!!rbbExits && sp.execTiming === 'next_open');
+  function gerarBacktestSignals(out, candles, firstIdx, confirmed) {
+    if(out?.err)throw Error(out.err);
+    const sigs=Array(candles.length).fill(0),sigReasons=Array(candles.length).fill('');
+    let buyCount=0,sellCount=0;
+    // Do not infer trade direction from source strings, chart annotations
+    // or the fixed-$100 native Pine account's filled orders.
+    for(const shape of out.shapes||[]){
+      const i=shape.i, side=shape.title==='Buy Signal'?1:shape.title==='Sell Signal'?-1:0;
+      if(!side||!Number.isInteger(i)||i<firstIdx||i>=candles.length||!confirmed(candles[i])||sigs[i])continue;
+      sigs[i]=side;sigReasons[i]=side===1?'AL':'SAT';
+      if(side===1)buyCount++;else sellCount++;
+    }
+    return {sigs,sigReasons,buyCount,sellCount,found:buyCount+sellCount,pairLabel:'AL / SAT'};
+  }
+
+  function simulatePortfolio(candles, firstIdx, sigs, sigReasons, rbbExits, makineTechnical=false, obvxOpen=false, gerar=false) {
+    const nextOpen = (gerar && sp.execTiming === 'next_open') || obvxOpen || (!!rbbExits && sp.execTiming === 'next_open');
     const ic = Math.max(1, Number(sp.capital) || 1000);
     const commRate = Math.max(0, Number(sp.commission) || 0);
     const commType = sp.commissionType || 'percent';
@@ -36894,6 +36999,12 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
     const bhCurve = [];
     const marginCalls = [];
     let makineExhaustion=null,makineEntries=0;
+    // No synthetic top-up or negative-size entry: record the last real
+    // simulated close and retain its realized cash even if below zero.
+    const gerarPusula=gerar && sp.gerarMargin==='pusula95';
+    const gerarExecution={entries:0,capitalExhaustion:null,marginMode:gerarPusula?'pusula95':'pine5',
+      marginModel:gerarPusula?'Pusula OHLC · %95 teminat eşiği; aleyhte mum fiyatı.':'Pine v5 varsayılanı · Teminat kontrolü kapalı (%0). Zorunlu fitil tasfiyesi yok; simülasyon varsayımı.'};
+
     const stopMakine=(index,price,reason)=>{
       if(!makineTechnical||makineExhaustion)return;
       makineExhaustion={i:index,t:candles[index].t,price,reason,adjustment:-equity,qty:pos?.qty||0};
@@ -36921,7 +37032,11 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
         return;
       }
       const netPct = pos.margin > 0 ? (net / pos.margin) * 100 : (pos.notional > 0 ? (net / pos.notional) * 100 : 0);
-      if (!isOpenEnd) equity += net;
+      if (!isOpenEnd) {
+        equity += net;
+        if(gerar && equity<=0 && !gerarExecution.capitalExhaustion)
+          gerarExecution.capitalExhaustion={i:exitIdx,t:candles[exitIdx].t,price:fillPx,reason,balance:equity};
+      }
       const cumPnl = (isOpenEnd ? (equity + net) : equity) - ic;
       const cumPct = (cumPnl / ic) * 100;
       trades.push({
@@ -36930,7 +37045,8 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
         status: isOpenEnd ? 'OPEN' : (net >= 0 ? 'WIN' : 'LOSS'),
         // Capture realized cash before any same-bar reversal opens; open P/L never belongs here.
         balanceAfterClose: isOpenEnd ? null : equity,
-        ...(rbbExits ? { entrySignal: pos.reason } : {}),
+        ...(gerar?{entryBalance:pos.entryBalance,sizingBase:pos.entryBalance}:{}),
+        ...(rbbExits||gerar ? { entrySignal: pos.reason } : {}),
         entryIdx: pos.entryIdx,
         exitIdx: isOpenEnd ? null : exitIdx,
         entryT: pos.entryT,
@@ -36957,7 +37073,7 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
     };
 
     const openOrAdd = (execIdx, dir, reason) => {
-      if(makineExhaustion)return;
+      if(makineExhaustion||gerar&&gerarExecution.capitalExhaustion)return;
       if (sp.direction === 'long' && dir < 0) return;
       if (sp.direction === 'short' && dir > 0) return;
       const rawPx = nextOpen ? candles[execIdx].o : candles[execIdx].c;
@@ -36966,18 +37082,23 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
       const lev = Math.max(1, Number(dir > 0 ? sp.longLev : sp.shortLev) || 1);
 
       let margin = 0;
-      if (sp.orderSizeType === 'pct') margin = Math.max(0, equity * (Math.max(1, sp.orderSize) / 100));
-      else if (sp.orderSizeType === 'cash') margin = Math.min(Math.max(0, equity), Math.max(1, sp.orderSize));
+      // GERAR uses the actual marked equity for new sizing, including any
+      // open position when a user explicitly allows pyramiding.
+      const sizingEquity=equity+(gerar&&pos?(fillPx-pos.avgPrice)*pos.qty*pos.dir-pos.entryFee:0);
+      if (sp.orderSizeType === 'pct') margin = Math.max(0, sizingEquity * (Math.max(1, sp.orderSize) / 100));
+      else if (sp.orderSizeType === 'cash') margin = Math.min(Math.max(0, sizingEquity), Math.max(1, sp.orderSize));
       else margin = (Math.max(0.0001, sp.orderSize) * fillPx) / lev;
 
-      if (margin <= 0 || equity <= 0) return;
+      if (margin <= 0 || sizingEquity <= 0) return;
       const notional = margin * lev;
       const qty = notional / fillPx;
       const fee = calcFee(notional);
 
       if (!pos) {
         if(makineTechnical)makineEntries++;
+        if(gerar)gerarExecution.entries++;
         pos = {
+          ...(gerar?{entryBalance:equity}:{}),
           dir, qty, avgPrice: fillPx, notional, margin,
           entryIdx: execIdx, entryT: candles[execIdx].t, entryFee: fee,
           mfe: 0, mfePct: 0, mae: 0, maePct: 0, bestPrice: fillPx,
@@ -36985,6 +37106,7 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
         };
       } else if (pos.dir === dir && pos.count < maxPyr) {
         if(makineTechnical)makineEntries++;
+        if(gerar)gerarExecution.entries++;
         const totalQty = pos.qty + qty;
         pos.avgPrice = ((pos.avgPrice * pos.qty) + (fillPx * qty)) / totalQty;
         pos.qty = totalQty;
@@ -37028,7 +37150,7 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
         if (pos.dir < 0 && b.l < pos.bestPrice) pos.bestPrice = b.l;
 
         // Margin call check (unrealized loss >= margin)
-        if (advPnl <= -pos.margin * 0.95) {
+        if ((!gerar || gerarPusula) && advPnl <= -pos.margin * 0.95) {
           marginCalls.push({ i: i - firstIdx, t: b.t });
           closePos(i, advPx, 'Marjin Çağrısı');
         } else {
@@ -37144,6 +37266,7 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
       bhCurve,
       marginCalls,
       ...(makineTechnical?{makineExecution:{entries:makineEntries,capitalExhaustion:makineExhaustion}}:{}),
+      ...(gerar?{gerarExecution}:{}),
       statsAll: calcBucket(trades),
       statsLong: calcBucket(trades.filter(t => t.dir > 0)),
       statsShort: calcBucket(trades.filter(t => t.dir < 0)),
@@ -37419,7 +37542,7 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
       rows.splice(1,0,['Sermaye tükenmesi · sanal hesap sonlandırıldı (emir değil)',btISO(e.t)+' UTC · '+fmtCur(e.adjustment)+' '+c,'—','—']);
     }
     el.innerHTML = `<table class="bt-stats-table">
-      <thead><tr><th>Performans Metriği</th><th>Tümü</th><th>${res.meta?.rbb||res.meta?.obvx ? 'AL' : 'Long (AL)'}</th><th>${res.meta?.rbb||res.meta?.obvx ? 'SAT' : 'Short (SAT)'}</th></tr></thead>
+      <thead><tr><th>Performans Metriği</th><th>Tümü</th><th>${res.meta?.rbb||res.meta?.obvx||res.meta?.gerar ? 'AL' : 'Long (AL)'}</th><th>${res.meta?.rbb||res.meta?.obvx||res.meta?.gerar ? 'SAT' : 'Short (SAT)'}</th></tr></thead>
       <tbody>${rows.map(([m, a, l, s]) => `<tr><td>${m}</td><td>${a}</td><td>${l}</td><td>${s}</td></tr>`).join('')}</tbody>
     </table>`;
   }
@@ -37436,6 +37559,7 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
     const eligible = btStrategies();
     const selected = eligible.find(({ inst }) => inst.uid === uid) || eligible[0];
     const originalMakine=selected?.item?.id==='s_czf_makine_sta'&&selected.item.code===libraryDefaultById.get('s_czf_makine_sta')?.code;
+    const gerar=isOriginalGerar(selected?.item);
     if (!selected || !bars.length) {
       window.__pcProResultActive = false;
       $('#bt-result').hidden = true;
@@ -37482,14 +37606,14 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
         $('#bt-status').textContent='OBV-X · Binance USD-M (.P) ve 2 saatlik grafik gerekli.';return;
       }
     }
-    if(originalMakine)clearRbbReport(); // reset only the visible run, not any saved report/settings
+    if(originalMakine||gerar)clearRbbReport(); // reset only the visible run, not any saved report/settings
     let firstIdx = bars.findIndex(b => b.t >= fromMs);
-    if((obvx||originalMakine)&&(firstIdx<0||!Number.isFinite(fromMs)||!Number.isFinite(untilMs)||fromMs>=untilMs)){
+    if((gerar||obvx||originalMakine)&&(firstIdx<0||!Number.isFinite(fromMs)||!Number.isFinite(untilMs)||fromMs>=untilMs)){
       window.__pcProResultActive=false;$('#bt-result').hidden=true;$('#bt-status').textContent='Geçerli tarih aralığında kapalı mum bulunamadı.';return;
     }
     if (firstIdx < 0) firstIdx = rbb ? bars.length : 0;
     let lastIdx = bars.length - 1;
-    if(originalMakine||obvx){
+    if(originalMakine||obvx||gerar){
       while(lastIdx>=firstIdx&&(!pineBarConfirmed(bars[lastIdx],curTf)||pineBarCloseTime(bars[lastIdx],curTf)>untilMs))lastIdx--;
     }else if (rbb) {
       clearRbbReport();
@@ -37515,7 +37639,8 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
 
       if (!liveOut) throw new Error('Seçilen göstergenin canlı verisi okunamadı.');
 
-      let ex= rbb ? rbbBacktestSignals(liveOut,sliceBars,firstIdx,activeSpec)
+      let ex= gerar ? gerarBacktestSignals(liveOut,sliceBars,firstIdx,b=>pineBarConfirmed(b,curTf))
+        : rbb ? rbbBacktestSignals(liveOut,sliceBars,firstIdx,activeSpec)
         : extractSignalsFromPineOut(liveOut,sliceBars,activeSpec);
       if(originalMakine){
         if(!Array.isArray(liveOut.makineSignals)||activeSpec.mode!=='al_sat')throw Error('MAK-CZF teknik AL/SAT kaynağı doğrulanamadı.');
@@ -37548,10 +37673,10 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
         return;
       }
 
-      proResult = simulatePortfolio(sliceBars,firstIdx,ex.sigs,ex.sigReasons,ex.exits,originalMakine,obvx);
+      proResult = simulatePortfolio(sliceBars,firstIdx,ex.sigs,ex.sigReasons,ex.exits,originalMakine,obvx,gerar);
 
       proResult.meta = {
-        ...(rbb ? { rbb: true } : obvx ? { obvx: true } : {}),
+        ...(rbb ? { rbb: true } : obvx ? { obvx: true } : gerar ? {gerar: true,inputs:{'Sampling Period':selected.inst.inputs?.['Sampling Period']??6,'Range Multiplier':selected.inst.inputs?.['Range Multiplier']??2}} : {}),
         name: selected.item.name,
         symbol: curSym.s,
         tf: (typeof tfObj === 'function' && tfObj() ? tfObj().lbl : (state.tfKey || '1h')),
@@ -37565,7 +37690,13 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
 
       window.__pcProResultActive = true;
       const makine=proResult.makineExecution;
-      $('#bt-status').textContent = makine
+      const g=proResult.gerarExecution;
+      $('#bt-status').textContent = g
+        ? 'GERAR-CZF · '+ex.buyCount+' AL / '+ex.sellCount+' SAT · '+g.entries+' sanal giriş · '+(sp.execTiming==='next_open'?'Sonraki açılış':'Mum kapanışı')+'.'
+          +' · '+g.marginModel
+          +(g.capitalExhaustion?' · '+btISO(g.capitalExhaustion.t)+' UTC · '+g.capitalExhaustion.reason+': sermaye tükendi ('+fmtPlain(g.capitalExhaustion.balance,2)+' '+proResult.currency+'). Sonraki teknik sinyaller emir değildir; yeni sanal giriş yok.':'')
+          +(bars[0].t>fromMs?' · Yüklü geçmiş '+btISO(bars[0].t)+' tarihinden başlıyor.':'')
+        : makine
         ? 'Teknik etiket: '+ex.buyCount+' AL / '+ex.sellCount+' SAT · Sanal giriş: '+makine.entries
           +' · Seçili Test Et risk/komisyon ayarları.'
           +(makine.capitalExhaustion?' · '+btISO(makine.capitalExhaustion.t)+' UTC mumu: sermaye tükendi, test durdu; sonraki teknik sinyaller emir değildir. Emir kaydı değil, sanal hesap sonlandırması.':'')
@@ -37610,6 +37741,17 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
       ['Maks. Düşüş (%)', (-proResult.maxDdPct).toFixed(2)],
       ['Sharpe Oranı', A.sharpe.toFixed(2)],
       ['Toplam Ücretler', A.fees.toFixed(2)],
+      ...(proResult.gerarExecution?[
+        ['GERAR-CZF · Girdi ayarları',JSON.stringify(m.inputs)],
+        ['Teknik AL / SAT',m.buyCount+' / '+m.sellCount],
+        ['Sanal giriş',proResult.gerarExecution.entries],
+        ['Sermaye kuralı','Yüzde bazlı emir mevcut özkaynağı kullanır. Sıfır/eksi bakiyede yeni işlem açılmaz; birikmiş zarar korunur.'],
+        ['Marjin modeli',proResult.gerarExecution.marginModel],
+        ...(proResult.gerarExecution.capitalExhaustion?[
+          ['Sermaye tükenmesi',btISO(proResult.gerarExecution.capitalExhaustion.t)+' UTC · '+proResult.gerarExecution.capitalExhaustion.reason],
+          ['Son bakiye',proResult.gerarExecution.capitalExhaustion.balance]
+        ]:[])
+      ]:[]),
       ...(proResult.makineExecution?[
         ['MAK-CZF teknik AL / SAT',m.buyCount+' / '+m.sellCount],
         ['Gerçekleşen sanal giriş',proResult.makineExecution.entries],
@@ -37620,14 +37762,14 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
         ]:[])
       ]:[]),
       [],
-      ['İşlem No', 'Yön', 'Durum', 'Giriş Tarihi', 'Giriş Fiyatı', 'Çıkış Tarihi', 'Çıkış Fiyatı', 'Boyut', 'Hacim', 'Ücretler', 'Lehte Hareket', 'Lehte %', 'Aleyhte Hareket', 'Aleyhte %', 'Kümülatif K/Z', 'Kümülatif %', 'Kapanış Sonrası Bakiye', 'Net K/Z', 'Net %', 'Açıklama'],
+      ['İşlem No', 'Yön', 'Durum', 'Giriş Tarihi', 'Giriş Fiyatı', 'Çıkış Tarihi', 'Çıkış Fiyatı', 'Boyut', 'Hacim', 'Ücretler', 'Lehte Hareket', 'Lehte %', 'Aleyhte Hareket', 'Aleyhte %', 'Kümülatif K/Z', 'Kümülatif %', 'Kapanış Sonrası Bakiye', 'Net K/Z', 'Net %', 'Açıklama',...(m.gerar?['Açılışta net bakiye','Özkaynak bazı']:[])],
       ...proResult.trades.map(t => [
-        t.num, m.rbb||m.obvx ? (t.dir > 0 ? 'AL' : 'SAT') : (t.dir > 0 ? 'LONG' : 'SHORT'), t.status,
+        t.num, m.rbb||m.obvx||m.gerar ? (t.dir > 0 ? 'AL' : 'SAT') : (t.dir > 0 ? 'LONG' : 'SHORT'), t.status,
         fmtDateShort(t.entryT), t.entryPrice.toFixed(4),
         t.exitT ? fmtDateShort(t.exitT) : 'AÇIK', t.exitPrice.toFixed(4),
         t.qty.toFixed(6), t.volume.toFixed(2), (-t.fees).toFixed(2),
         t.mfe.toFixed(2), t.mfePct.toFixed(2), t.mae.toFixed(2), t.maePct.toFixed(2),
-        t.cumPnl.toFixed(2), t.cumPct.toFixed(2), t.balanceAfterClose, t.net.toFixed(2), t.netPct.toFixed(2), t.reason
+        t.cumPnl.toFixed(2), t.cumPct.toFixed(2), t.balanceAfterClose, t.net.toFixed(2), t.netPct.toFixed(2), t.reason,...(m.gerar?[t.entryBalance,t.sizingBase]:[])
       ])
     ];
     const csv = '\uFEFF' + lines.map(r => r.map(v => v == null || typeof v === 'number' ? csvCell(v) : escCsv(v)).join(';')).join('\r\n');
@@ -37660,6 +37802,7 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
     const body = $('#spModalBody');
     if (!body) return;
     const obvx = isObvxStudy(sel?.item);
+    const gerar=isOriginalGerar(sel?.item);
     const rbb = isOriginalRevBotStudy(sel?.item)||obvx;
     if (spActiveModalTab === 'props') {
       body.innerHTML = `
@@ -37669,6 +37812,7 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
         <div class="sp-row"><label>Piramitleme</label><input id="spPyr" class="inp" type="number" min="1" max="20" step="1" value="${sp.pyramiding}"></div>
         <div class="sp-row"><label>İşlem yönü</label><select id="spDir" class="sel"><option value="both" ${sp.direction==='both'?'selected':''}>Her İkisi (${rbb ? 'AL ve SAT' : 'Long &amp; Short'})</option><option value="long" ${sp.direction==='long'?'selected':''}>Sadece ${rbb ? 'AL' : 'Long (AL)'}</option><option value="short" ${sp.direction==='short'?'selected':''}>Sadece ${rbb ? 'SAT' : 'Short (SAT)'}</option></select></div>
 
+        ${gerar?'<p style="font-size:11px;color:var(--muted)">Yüzde bazlı test mevcut özkaynağı kullanır. Bakiye sıfır veya eksi olduğunda yeni işlem açılmaz; gerçekleşen zarar korunur. Varsayılan Pine v5 %0 teminat kontrolünde fitil tek başına tasfiye oluşturmaz. Eski Pusula %95 seçeneği ayrıdır.</p>':''}
         <div class="sp-sec">Risk Yönetimi (Opsiyonel)</div>
         <div class="sp-row"><label>Kâr Al (TP %)</label><input id="spTp" class="inp" type="number" min="0" max="1000" step="0.1" value="${sp.tpPct}" placeholder="0 = Kapalı"></div>
         <div class="sp-row"><label>Zarar Durdur (SL %)</label><input id="spSl" class="inp" type="number" min="0" max="100" step="0.1" value="${sp.slPct}" placeholder="0 = Kapalı"></div>
@@ -37679,6 +37823,8 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
         <div class="sp-row"><label>Komut dosyası çalıştırma</label><select id="spTiming" class="sel" ${obvx?'disabled':''}><option value="close" ${!obvx&&sp.execTiming==='close'?'selected':''}>Çubuk kapanışında</option><option value="next_open" ${obvx||sp.execTiming==='next_open'?'selected':''}>Sonraki mum açılışında</option></select></div>
 
         <div class="sp-sec">Aracı Kurum Emülatörü</div>
+        ${gerar?`<div class="sp-row"><label>Teminat kontrolü</label><select id="spGerarMargin" class="sel" aria-label="Teminat kontrolü"><option value="pine5" ${sp.gerarMargin!=='pusula95'?'selected':''}>Pine v5 · Kapalı (%0)</option><option value="pusula95" ${sp.gerarMargin==='pusula95'?'selected':''}>Pusula · %95 (eski)</option></select></div>
+          <p style="font-size:11px;color:var(--muted)">Pine v5: fitilde geçici eksi özkaynak pozisyonu tek başına kapatmaz. Stop ve ters sinyal geçerli; kapanmış bakiye sıfır/eksi ise yeni işlem yok. Pusula %95: eski teminat eşiğinde aleyhte mum fiyatından kapanış. İkisi de sanal OHLC hesabıdır.</p>`:''}
         <div class="sp-row"><label>Komisyon</label><div class="sp-pair"><input id="spComm" class="inp" type="number" min="0" max="10" step="0.01" value="${sp.commission}"><select id="spCommType" class="sel"><option value="percent" ${sp.commissionType==='percent'?'selected':''}>Yüzde (%)</option><option value="fixed" ${sp.commissionType==='fixed'?'selected':''}>Emir başına sabit</option></select></div></div>
         <div class="sp-row"><label>${rbb ? 'AL' : 'Uzun pozisyon'} kaldıracı (x)</label><input id="spLongLev" class="inp" type="number" min="1" max="125" step="1" value="${sp.longLev}"></div>
         <div class="sp-row"><label>${rbb ? 'SAT' : 'Kısa pozisyon'} kaldıracı (x)</label><input id="spShortLev" class="inp" type="number" min="1" max="125" step="1" value="${sp.shortLev}"></div>
@@ -37688,6 +37834,13 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
     } else if (spActiveModalTab === 'inputs') {
       if (!sel) {
         body.innerHTML = '<div style="color:var(--muted);font-size:12px">Önce grafikte aktif bir gösterge veya strateji seçin.</div>';
+        return;
+      }
+      if(gerar){
+        const per=sel.inst.inputs?.['Sampling Period']??6, mult=sel.inst.inputs?.['Range Multiplier']??2;
+        body.innerHTML=`<div class="sp-sec">GERAR-CZF · Gösterge Girdileri</div>
+          <div class="sp-row"><label>Sampling Period (Periyot)</label><input class="inp" aria-label="Sampling Period" type="number" required step="1" min="1" data-sp-inp="Sampling Period" data-sp-type="int" value="${esc(per)}"></div>
+          <div class="sp-row"><label>Range Multiplier (Çarpan)</label><input class="inp" aria-label="Range Multiplier" type="number" required step="any" min="0.1" data-sp-inp="Range Multiplier" data-sp-type="float" value="${esc(mult)}"></div>`;
         return;
       }
       if (rbb) {
@@ -37750,6 +37903,7 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
       sp.trailPct = Math.max(0, Number($('#spTrail')?.value) || 0);
       sp.executionModel = $('#spExec')?.value || 'ohlc';
       if(!isObvxStudy(sel?.item)) sp.execTiming = $('#spTiming')?.value || 'close';
+      if(isOriginalGerar(sel?.item))sp.gerarMargin = $('#spGerarMargin')?.value==='pusula95'?'pusula95':'pine5';
       sp.commission = Math.max(0, Number($('#spComm')?.value) || 0);
       sp.commissionType = $('#spCommType')?.value || 'percent';
       sp.longLev = Math.max(1, Math.min(125, Number($('#spLongLev')?.value) || 1));
@@ -37757,6 +37911,11 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
       sp.slippage = Math.max(0, Number($('#spSlip')?.value) || 0);
       sp.funding = Math.max(0, Number($('#spFund')?.value) || 0);
     } else if (spActiveModalTab === 'inputs' && sel && !isOriginalRevBotStudy(sel.item)) {
+      if(isOriginalGerar(sel.item)){
+        const fields=$$('#spModalBody [data-sp-inp]');
+        const invalid=fields.find(el=>!el.validity.valid||!Number.isFinite(Number(el.value)));
+        if(invalid){invalid.reportValidity();return false;}
+      }
       sel.inst.inputs = sel.inst.inputs || {};
       for (const el of $$('#spModalBody [data-sp-inp]')) {
         const k = el.dataset.spInp, t = el.dataset.spType;
@@ -37828,12 +37987,12 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
     const elig = btStrategies();
     const selInd = elig.find(({ inst }) => inst.uid === sp.lastUid) || elig[0];
     const sync = syncSignalPairSelect(selInd, { resetToPrompt: true });
-    if (isOriginalRevBotStudy(selInd?.item) || isObvxStudy(selInd?.item) || proResult?.meta?.obvx || proResult?.meta?.rbb || proResult?.makineExecution) clearRbbReport();
+    if (isOriginalRevBotStudy(selInd?.item) || isObvxStudy(selInd?.item) || isOriginalGerar(selInd?.item) || proResult?.meta?.gerar || proResult?.meta?.obvx || proResult?.meta?.rbb || proResult?.makineExecution) clearRbbReport();
     saveSp();
     window.__pcProResultActive = false;
     $('#bt-result').hidden = true;
     if (sync.spec) {
-      $('#bt-status').textContent = (isObvxStudy(selInd?.item)?'OBV-X 2s':'RBB')+' · AL / SAT seçildi. Test Et düğmesine basın.';
+      $('#bt-status').textContent = (isOriginalGerar(selInd?.item)?'GERAR-CZF':isObvxStudy(selInd?.item)?'OBV-X 2s':'RBB')+' · AL / SAT seçildi. Test Et düğmesine basın.';
       triggerBlink2($('#bt-run'));
     } else if (!sync.pairs.length) {
       $('#bt-status').textContent = selInd
@@ -37927,12 +38086,15 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
 
   $('#bt-cap-pill')?.addEventListener('click', () => openStratPropsModal('props'));
   $('#bt-exec-pill')?.addEventListener('click', () => openStratPropsModal('props'));
-  $('#bt-props-btn')?.addEventListener('click', () => openStratPropsModal('props'));
+  $('#bt-props-btn')?.addEventListener('click', () => {
+    const selected=btStrategies().find(({inst})=>inst.uid===$('#bt-strategy')?.value);
+    openStratPropsModal(isOriginalGerar(selected?.item)?'inputs':'props');
+  });
   $('#bt-alarm-btn')?.addEventListener('click', () => { $('#tvAlarmBtn')?.click(); });
 
   for (const b of $$('#stratPropsModal [data-sp-tab]')) {
     b.onclick = () => {
-      applyStratPropsFromModal();
+      if(applyStratPropsFromModal()===false)return;
       spActiveModalTab = b.dataset.spTab;
       const uid = $('#bt-strategy')?.value;
       const sel = btStrategies().find(({ inst }) => inst.uid === uid) || btStrategies()[0];
@@ -37949,7 +38111,7 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
     renderStratPropsBody(sel);
   });
   $('#spApplyBtn')?.addEventListener('click', () => {
-    applyStratPropsFromModal();
+    if(applyStratPropsFromModal()===false)return;
     $('#stratPropsModal')?.close();
     runProBacktest();
   });
@@ -37993,7 +38155,7 @@ new ResizeObserver(paintBacktestCurve).observe($('#bt-chart'));
     if (opts.autoRun && !proResult && _sync.spec && _elig.length && bars.length) {
       runProBacktest();
     } else if (!proResult && _sel && !window.__pcProResultActive && !isOriginalRevBotStudy(_sel.item)) {
-      $('#bt-status').textContent = isObvxStudy(_sel.item)?'OBV-X · 2 saat · AL / SAT · Sonraki açılış.':_sync.pairs.length
+      $('#bt-status').textContent = isOriginalGerar(_sel.item)?'GERAR-CZF · AL / SAT. Test Et düğmesine basın.':isObvxStudy(_sel.item)?'OBV-X · 2 saat · AL / SAT · Sonraki açılış.':_sync.pairs.length
         ? `"${_sel.item.name}" için sinyal koşulunu seçin.`
         : `"${_sel.item.name}" kodunda AL/SAT, LONG/SHORT veya BUY/SELL sinyal koşulu bulunamadı.`;
     } else if (opts.onOpen && proResult) {
@@ -46761,7 +46923,7 @@ function paperOpenPnl(trade,mark) {
 // Independent ICT host: public USD-M only; never substitute spot or private account data.
 window.__pcRelayResearchBotEvent=(x,prefs)=>{
   const message=window.PusulaBotEventText?.format(x),api=window.PusulaBotJournalDisplay;
-  const show=x.bot==='OBV-X'||api?.isRbb(x.bot)?api.rbbText:text=>text;
+  const show=['OBV-X','GERAR-CZF'].includes(x.bot)||api?.isRbb(x.bot)?api.rbbText:text=>text;
   const title=message?.title??show(x.bot+' · '+(x.kind==='entry'?'İşlem Açıldı':x.kind==='tp'?x.detail:'İşlem Kapandı'));
   const body=message?.body??show(x.sym+' '+(x.side===1?'LONG':'SHORT')+' · '+x.tf+' · '+fmt(x.price,8)+' · '+x.detail+' (Sanal)');
   const notification=prefs.notification!==false;
@@ -47647,7 +47809,7 @@ const journalBotTag=value=>{
   return /^avwap[ -]+3xg?$/i.test(tag)?'AVWAP-3XG':PusulaBotJournalDisplay.isRbb(tag)?'RBB':tag;
 };
 function rbbJournalTrade(trade){
-  return isBotTestRow(trade)?(trade.botTag==='OBV-X'||PusulaBotJournalDisplay.isRbb(trade.botTag??trade.bot)):
+  return isBotTestRow(trade)?(['OBV-X','GERAR-CZF'].includes(trade.botTag)||PusulaBotJournalDisplay.isRbb(trade.botTag??trade.bot)):
     trade.source==='indicator'&&trade.indicatorId==='p_czf_liq_next';
 }
 const journalSideLabel=trade=>rbbJournalTrade(trade)?PusulaBotJournalDisplay.rbbSide(trade.side):trade.side;
@@ -48108,7 +48270,7 @@ function renderJournal({paperRefresh=false}={}) {
         ? 'Filtrelenen tüm işlemlerin toplamı (filtre temizlenince aylık moda döner)'
         : `${curMonthLabel} Aylık Sayaç (Yeni ay başladığında otomatik sıfırlanır)`;
     }
-    const rbb=journalTestFilters.scan?['RBB','OBV-X'].includes(journalTestFilters.scan):filteredRows.some(rbbJournalTrade);
+    const rbb=journalTestFilters.scan?['RBB','OBV-X','GERAR-CZF'].includes(journalTestFilters.scan):filteredRows.some(rbbJournalTrade);
     const filterOpts={ rbb, scans: allScans, syms: allSyms, sides: allSides, statuses: allStatuses, keepHeader: aiRows.length > 0 || allScans.length > 0 };
     journalDisplayedTestRows=filteredRows;
     journalClearScope={rows:filteredRows.filter(r=>!r.cloudPaper),shared:false,label:'Test Et · Ekrandaki yerel filtre'};
@@ -57940,7 +58102,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="rejection-context.js?v=20261225quality1"></script>
 <script src="ict-model.js?v=202612271015"></script>
 <script src="ict-portfolio.js?v=market-close1"></script>
-<script src="research-journal.js?v=20270101-obvx1"></script>
+<script src="research-journal.js?v=20270102-gerar-bot"></script>
 <style>div[data-pc-unified-preview] > .pc-rule-tools{display:none!important}</style>
 <script src="bot-settings-policy.js?v=card4-save"></script>
 <script src="bot-settings-structure.js?v=card3"></script>
@@ -57948,9 +58110,9 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="bot-settings-native.js?v=rev6"></script>
 <script src="hybrid-bot/market-pulse-engine.js?v=card3"></script>
 <script src="bot-settings-market.js?v=card3"></script>
-<script src="bot-premium-summary.js?v=20270101-obvx1"></script>
-<script src="bot-wheel-pnl.js?v=20270101-obvx1"></script>
-<script src="bot-settings-view.js?v=20270101-obvx1"></script>
+<script src="bot-premium-summary.js?v=20270102-gerar-bot"></script>
+<script src="bot-wheel-pnl.js?v=20270102-gerar-bot"></script>
+<script src="bot-settings-view.js?v=20270102-gerar-bot"></script>
 <script src="bot-settings-events.js?v=20270101-obvx1"></script>
 <script src="alfa-pa-v2/kraken-pairs.js?v=20261231-venue-bots"></script>
 <script src="bot-settings-adapters.js?v=20270101-close-cash"></script>
@@ -57974,10 +58136,11 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="market-pulse/financial-review.js?v=202612261210"></script>
 <script src="bot-setup-view.js?v=202612261359"></script>
 <script src="bot-card-rules.js?v=card4"></script>
-<script src="bot-chart-tools.js?v=20270101-rbb-ek"></script>
+<script src="bot-chart-tools.js?v=20270102-gerar-bot"></script>
 <script src="paper-market-close-data.js?v=20270101-obvx1"></script>
 <script type="module" src="rev-czf-bot-panel.mjs?v=20270101-rbb-al-sat"></script>
 <script type="module" src="obvx-bot-panel.mjs?v=20270101-obvx2"></script>
+<script type="module" src="range-bot-panel.mjs?v=20270102-gerar-bot"></script>
 <script src="don-czf-retired.js?v=1"></script>
 <script src="alfa-pa-v2/paper-session.js?v=20270101-close-cash" defer></script>
 <script src="alfa-pa-v2/research.js?v=20261225pa2" defer></script>

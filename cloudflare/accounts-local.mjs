@@ -36,8 +36,9 @@ const server=createServer(async(req,res)=>{
       const contents=await readFile(new URL('..'+ringPath,import.meta.url));
       return res.writeHead(200,{'Content-Type':ringPath.endsWith('.css')?'text/css; charset=utf-8':'application/javascript; charset=utf-8','Cache-Control':'no-store'}).end(contents);
     }
-    // Serve only the actual REV and OBV-X ES modules on the loopback account fixture.
-    const revAssets=['/obvx-bot-panel.mjs','/obvx-chart.mjs','/obvx-bot-engine.mjs','/obvx-runner.mjs','/obvx-signals.mjs','/don-czf-data.mjs',
+    // Serve only the actual GERAR, REV and OBV-X ES modules on the loopback account fixture.
+    const revAssets=['/range-bot-panel.mjs','/range-model.mjs','/range-session.mjs','/range-data.mjs',
+      '/obvx-bot-panel.mjs','/obvx-chart.mjs','/obvx-bot-engine.mjs','/obvx-runner.mjs','/obvx-signals.mjs','/don-czf-data.mjs',
       '/experimental-ohlc.mjs','/rev-czf-bot-panel.mjs','/rev-chart-preview.mjs','/rev-czf-backtest-store.mjs','/cloudflare/rev-czf-generated.mjs','/rev-czf-bot-engine.mjs','/rev-czf-funding.mjs','/paper-market-close-data.js'];
     const revPath=req.url.split('?')[0];
     if(req.method==='GET'&&revAssets.includes(revPath)){

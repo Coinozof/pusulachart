@@ -4,12 +4,22 @@
 const q=(s,r=document)=>r.querySelector(s),all=(s,r=document)=>[...r.querySelectorAll(s)];
 const prefsKey='pusula_chart_other_bots_v1',results=new Map(),controls=new Map();
 let prefs={};try{prefs=JSON.parse(localStorage.getItem(prefsKey)||'{}')||{}}catch{}
-const save=()=>{try{localStorage.setItem(prefsKey,JSON.stringify(prefs));return true;}catch{return false;}};
+// GERAR has independently scoped paper records; keep only its chart/alarm
+// preferences under the same verified account identity, never the shared key.
+let rangePrefOwner=null;
+const rangeOwner=()=>String(window.__pcPaperContext?.()?.owner??'guest');
+const rangePrefsKey=o=>prefsKey+':range:'+encodeURIComponent(o);
+const save=()=>{try{
+ const shared={...prefs};delete shared.range;
+ localStorage.setItem(prefsKey,JSON.stringify(shared));
+ if(rangePrefOwner!==null&&rangePrefOwner===rangeOwner()&&prefs.range)localStorage.setItem(rangePrefsKey(rangePrefOwner),JSON.stringify(prefs.range));
+ return true;
+}catch{return false;}};
 const redraw=()=>window.__pcIctHost?.()?.sched?.();
 const btn=(title,html)=>{const b=document.createElement('button');b.type='button';b.title=title;b.setAttribute('aria-label',title);b.innerHTML=html;return b};
 const eyeIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="ict-eye-slash" d="m3 3 18 18"/></svg>';
 const bellIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 20a2 2 0 0 0 4 0"/></svg>';
-const research=[['hybrid','Alfa + ICT Hibrit Bot','HBR'],['sniper','Sniper SMC Bot','SNP'],['star','STAR-EA Bot','STAR'],['bakome','BAKOME Gold Scalper','BAK'],['darula','Darula ICT-EA Bot','DAR'],['apex','APEX Kill Zone Bot','APEX'],['senior','ICT Senior Bot','ICT-S'],['fractal','Fractal Ultra Pro Bot','FRCT'],['rev','RBB Bot','RBB'],['obvx','OBV-X Bot','OBVX']];
+const research=[['hybrid','Alfa + ICT Hibrit Bot','HBR'],['sniper','Sniper SMC Bot','SNP'],['star','STAR-EA Bot','STAR'],['bakome','BAKOME Gold Scalper','BAK'],['darula','Darula ICT-EA Bot','DAR'],['apex','APEX Kill Zone Bot','APEX'],['senior','ICT Senior Bot','ICT-S'],['fractal','Fractal Ultra Pro Bot','FRCT'],['rev','RBB Bot','RBB'],['obvx','OBV-X Bot','OBVX'],['range','GERAR-CZF Bot','GERAR']];
 const researchKeys=new Set(research.map(x=>x[0]));
 const labels=[['alfa','Alfa Bot','ALFA'],['avwap','AVWAP-3XG','3XG'],['czf','CZF MTF','CZF'],...research];
 const source=(key)=>researchKeys.has(key)?q('#'+key+'BotCard'):key==='alfa'?q('#scAlfaBotPanel'):q('[data-radar-bot="'+(key==='avwap'?'AVWAP-3X':'CZF MTF')+'"]');
@@ -67,7 +77,13 @@ function mount(key,label,short){
  const isResearch=researchKeys.has(key);
  const host=isResearch?q('#'+key+'Body .alfa-scope-bar',root):key==='alfa'?q('.alfa-actions',root):(q('.legacy-bot-detail-tools',root)||q('.radar-bot-titleline',root));
  const show=btn(label+' grafikte göster','Grafikte göster');show.className='sc-ai-perf-btn bot-chart-show';show.dataset.chartBot=key;if(!host)return;if(isResearch){const actions=q('#'+key+(key==='senior'?'Start':'Forward'))?.parentElement;if(actions){const body=q('#'+key+'Body');body.prepend(actions);actions.prepend(show);}else host.prepend(show);}else host.append(show);
- const setup=prefs[key]||{attached:false,visible:true};prefs[key]=setup;
+ let setup;
+ if(key==='range'){
+  rangePrefOwner=rangeOwner();
+  try{setup=JSON.parse(localStorage.getItem(rangePrefsKey(rangePrefOwner))||'null');}catch{}
+  if(!setup||typeof setup!=='object')setup={attached:false,visible:true};
+ }else setup=prefs[key]||{attached:false,visible:true};
+ prefs[key]=setup;
  const orb=document.createElement('div');orb.className='ict-orb';orb.id='chartBotOrb-'+key;orb.dataset.chartBot=key;
  const ball=btn(label,short);ball.className='ict-ball';ball.setAttribute('aria-expanded','false');const drawer=document.createElement('div');drawer.className='ict-drawer';
  const gear=btn(label+' ayarları','⚙'),alarm=btn(label+' alarmı',bellIcon),eye=btn(label+' grafikte göster',eyeIcon),remove=btn(label+' grafik katmanını kaldır','×');drawer.append(gear,alarm,eye,remove);orb.append(ball,drawer);row.append(orb);
@@ -84,7 +100,7 @@ function mount(key,label,short){
  remove.onclick=()=>{setup.attached=false;setup.visible=false;setAlfaVisible(false);orb.classList.remove('open');ball.setAttribute('aria-expanded','false');close();sync();redraw()};
  function open(alarmMode){
   closeCards(card);close();const h=document.createElement('header'),title=document.createElement('strong'),x=btn('Kapat','×');title.textContent=label+(alarmMode?' · Alarm':' · Ayarlar');h.append(title,x);x.onclick=close;card.append(h);
-  if(isResearch&&alarmMode&&['rev','obvx'].includes(key)){renderResearchAlarm(key,card);card.hidden=false;return;}
+  if(isResearch&&alarmMode&&['rev','obvx','range'].includes(key)){renderResearchAlarm(key,card);card.hidden=false;return;}
   if(isResearch&&alarmMode){
     const fields=[['enabled','Bot alarmı açık'],['entry','İşlem açıldığında'],['tp','TP gerçekleştiğinde'],['exit','İşlem kapandığında'],['sound','Sesli bildirim']];
     const cfg=setup.alarmPrefs||(setup.alarmPrefs={enabled:!!setup.alarm,entry:true,tp:true,exit:true,sound:true,armedAt:Date.now()});
@@ -116,15 +132,37 @@ function mount(key,label,short){
   card.hidden=false;
  }
  gear.onclick=()=>{if(window.__pcUnifiedSettingsEnabled&&window.PusulaBotSettingsView?.openRadar(key)){close();return;}open(false);};alarm.onclick=()=>open(true);if(key==='rev')alarm.id='revChartAlarm';if(key==='obvx')alarm.id='obvxChartAlarm';
- const statusEl=key==='alfa'?q('#scAlfaStatePill'):(isResearch?q('#'+key+'Badge'):q('.radar-bot-state',root));if(statusEl)new MutationObserver(sync).observe(statusEl,{childList:true,characterData:true,subtree:true});
+ const statusEl=key==='alfa'?q('#scAlfaStatePill'):(isResearch?q('#'+key+'Badge'):q('.radar-bot-state',root));const statusObserver=statusEl?new MutationObserver(sync):null;if(statusEl)statusObserver.observe(statusEl,{childList:true,characterData:true,subtree:true});
  if(key==='alfa')window.__pcShowAlfaPaperLayer=()=>{
    setup.attached=setup.visible=true;sync();row.dispatchEvent(new CustomEvent('pc-bot-show',{detail:orb}));redraw();
  };
- controls.set(key,{setup,sync});if(key==='alfa'&&setup.attached)setAlfaVisible(setup.visible);sync();
+ controls.set(key,{setup,sync,...(key==='range'?{dispose:()=>{statusObserver?.disconnect();close();orb.remove();card.remove();show.remove();}}:{})});if(key==='alfa'&&setup.attached)setAlfaVisible(setup.visible);sync();
 }
 function norm(s){return String(s||'').toUpperCase().replace(/^BINANCE:/,'').replace(/\.P$/,'')}
 function stamp(v){return typeof v==='number'?v:Date.parse(v)}
 function tfMs(v){if(v==='1d')return 86400000;if(v==='1w')return 604800000;if(Number.isFinite(v))return v*3600000;const m=String(v||'').trim().match(/^(\d+(?:\.\d+)?)\s*(dk|d|m|sa|s|h|G|H|w)/);if(!m)return null;return +m[1]*({dk:60000,d:60000,m:60000,sa:3600000,s:3600000,h:3600000,G:86400000,H:604800000,w:604800000}[m[2]]||0);}
+// GERAR records own the execution frame, venue and contract; no fallback to
+// the current chart, a signal/upper frame, or a same-named spot instrument.
+function rangeRecordedSpan(p){
+ const frameMs=v=>{const m=typeof v==='string'&&v.match(/^(2|4|6|8|12)(?:h|s)$/);return m?Number(m[1])*3600000:0;};
+ const frames=[p.frame,p.tf].filter(v=>v!=null&&v!=='').map(frameMs);
+ if(!frames.length||!frames[0]||frames.some(v=>v!==frames[0]))return 0;
+ if(p.market!=null&&p.market!=='BINANCE_USDM'||p.testExchange!=null&&p.testExchange!=='bnf')return 0;
+ if(p.market!=='BINANCE_USDM'&&p.testExchange!=='bnf')return 0;
+ const names=[p.sym,p.symbol].filter(v=>v!=null&&v!=='').map(v=>norm(v));
+ if(!names.length||!/^([A-Z0-9]{1,25})USDT$/.test(names[0])||names.some(v=>v!==names[0]))return 0;
+ return frames[0];
+}
+// Each installed GERAR lane has its own independent cash and session.
+// Only exact recorded reversal executions in that same lane may be merged.
+function rangeExecutionIdentity(p){
+ const parts=String(p.id??'').split('|');
+ if(parts.length<6||parts[0]!=='BINANCE_USDM')return null;
+ const [session,signal,direction]=parts.slice(-3),symbol=parts.at(-4),key=parts.slice(0,-2).join('|');
+ if(!/^\d+$/.test(session)||!/^\d+$/.test(signal)||!['1','-1'].includes(direction)||!Number.isSafeInteger(Number(session))||
+    Number(p.sessionStart)!==Number(session)||Number(p.signalAt)!==Number(signal)||Number(p.side)!==Number(direction)||symbol!==norm(p.sym||p.symbol))return null;
+ return key;
+}
 function sameFrame(p,ms){const x=tfMs(p.signalTf??p.tf??p.hours??(p.mode==='swing'?4:null));if(p.observed||p.setupTf||p.signalTf)return !!ms&&(x===ms||tfMs(p.setupTf)===ms||tfMs(p.htf)===ms);return !x||!ms||x===ms||tfMs(p.htf)===ms;}
 
 // Display only recorded entry capital; never substitute a configured or guessed amount.
@@ -240,7 +278,7 @@ function drawCloseRecords(ctx,e,records,find,side,delta=0,stack=new Map(),skipTe
 function reversalPairs(rows,find,entryAt,closeDelta=()=>0){const pairs=new Map(),used=new Set();for(const q of rows){const t=entryAt(q),i=find(t);if(!Number.isFinite(t)||i<0)continue;for(const p of rows){if(p===q||p.side!==-q.side||p.sym!==q.sym||p.bt!==q.bt||!!p.preview!==!!q.preview)continue;const r=p.closes?.at(-1);if(!r||used.has(r)||/^TP/i.test(r.kind)||find(r.t-closeDelta(p))!==i||r.t>t+1)continue;pairs.set(q,r);used.add(r);break;}}return{pairs,used};}
 
 window.PusulaBotEntryLabel={money:entryMoney,draw:drawEntryAmount,closes:closeRecords,drawCloses:drawCloseRecords,drawEntry:drawTradeEntry,drawPrice:drawPriceTriangle,pair:reversalPairs};
-const trade=(p,key,bt)=>({cashAtEntry:Number(p.cashAtEntry),signalAt:Number(p.signalAt),preview:p.preview===true,adds:key==='rev'&&Array.isArray(p.addFills)?p.addFills:[],sym:norm(p.sym||p.symbol||p.pair),t:stamp(p.entryAt??p.entryTs??p.entryTime??p.at)-(key==='rev'&&bt?1:0),entry:Number(p.entryPrice??p.entry??p.price),money:(()=>{const m=entryMoney(p,Number(p.entryPrice??p.entry??p.price));return m&&p.preview?{...m,preview:true}:m;})(),closes:closeRecords(p,Number(p.entryPrice??p.entry??p.price),p.side===1||String(p.side).toUpperCase()==='LONG'?1:-1),side:p.side===1||String(p.side).toUpperCase()==='LONG'?1:p.side===-1||String(p.side).toUpperCase()==='SHORT'?-1:0,exit:stamp(p.exitAt??p.exitTs??p.exitTime??p.t),stop:Number(p.stop??p.sl),target:Number(p.target??p.tp??p.tp2),tp1:Number(p.tp1),tf:(key==='czf'&&p.tf==='1d'?'1m':p.signalTf??p.tf??p.hours)??(p.mode==='swing'?4:null),key,bt});
+const trade=(p,key,bt)=>({...(key==='range'?{rangeSpan:rangeRecordedSpan(p),rangeLane:rangeExecutionIdentity(p)}:{}),cashAtEntry:Number(p.cashAtEntry),signalAt:Number(p.signalAt),preview:p.preview===true,adds:key==='rev'&&Array.isArray(p.addFills)?p.addFills:[],sym:norm(p.sym||p.symbol||p.pair),t:stamp(p.entryAt??p.entryTs??p.entryTime??p.at)-(key==='rev'&&bt?1:0),entry:Number(p.entryPrice??p.entry??p.price),money:(()=>{const m=entryMoney(p,Number(p.entryPrice??p.entry??p.price));return m&&p.preview?{...m,preview:true}:m;})(),closes:closeRecords(p,Number(p.entryPrice??p.entry??p.price),p.side===1||String(p.side).toUpperCase()==='LONG'?1:-1),side:p.side===1||String(p.side).toUpperCase()==='LONG'?1:p.side===-1||String(p.side).toUpperCase()==='SHORT'?-1:0,exit:stamp(p.exitAt??p.exitTs??p.exitTime??p.t),stop:Number(p.stop??p.sl),target:Number(p.target??p.tp??p.tp2),tp1:Number(p.tp1),tf:(key==='czf'&&p.tf==='1d'?'1m':p.signalTf??p.tf??p.hours)??(p.mode==='swing'?4:null),key,bt});
 const researchResults=new Map(),researchPending=new Map(),researchWatch=new Map(),seenForward=new Map(),scanSeen=new Map();let alfaV2Rows=[];
 const V=window.PusulaSetupView,filled=new Map(),nativeStreams=new Map();
 function watchFor(k){const streams=nativeStreams.get(k);if(!streams)return researchWatch.get(k)||{};
@@ -276,9 +314,17 @@ const alerted=new Set();window.__pcResearchAlarmEvents=(key,events)=>{
  window.PusulaBotEventText?.record(key,events);const cfg=prefs[key]?.alarmPrefs;if(!cfg?.enabled)return;for(const x of events){if(!cfg[x.kind]||x.time<(cfg.armedAt||0)||Date.now()-x.time>3600000||alerted.has(x.id))continue;alerted.add(x.id);if(alerted.size>2500)alerted.delete(alerted.values().next().value);try{window.__pcRelayResearchBotEvent?.(x,cfg);}catch{}}};
 window.__pcResearchBotResult=(key,result,backtest)=>{if(!researchKeys.has(key))return;
  const list=result?[...(result.ledger||[]),...(result.openPositions||[])].map(r=>trade(r,key,!!backtest)):[];researchResults.set(key,list);if(!backtest){scanSeen.set(key,Date.now());researchPending.set(key,result?.pendingOrders||[]);filled.set(key,new Set([...(result?.ledger||[]),...(result?.openPositions||[])].map(p=>p.id).filter(Boolean)));}refresh(key);
- if(!backtest&&result){const seen=seenForward.get(key),now=new Set(list.filter(p=>p.side&&Number.isFinite(p.t)).map(p=>p.sym+'|'+p.side+'|'+p.t));if(seen&&prefs[key]?.alarm&&!prefs[key]?.alarmPrefs){for(const p of list){const id=p.sym+'|'+p.side+'|'+p.t;if(!now.has(id)||seen.has(id)||Date.now()-p.t>3600000)continue;seen.add(id);try{const title=research.find(x=>x[0]===key)[1];const msg=title+' · '+p.sym+' '+(['rev','obvx'].includes(key)?(p.side===1?'AL':'SAT'):(p.side===1?'LONG':'SHORT'))+' (sanal)';const fresh=window.pcLogAlarmCenterEvent?.({sym:p.sym,tf:p.tf,price:p.entry??p.price,t:p.t,title,msg,group:'bot',eventId:'research-legacy:'+key+':'+id,notice:{at:Date.now(),sound:true,pop:false}});if(fresh!==false){window.__pcIctHost?.()?.toast?.(msg);window.__pcIctHost?.()?.soundBot?.();}}catch{}}}seenForward.set(key,now);}else if(!result)seenForward.delete(key);redraw();
+ if(!backtest&&result){const seen=seenForward.get(key),now=new Set(list.filter(p=>p.side&&Number.isFinite(p.t)).map(p=>p.sym+'|'+p.side+'|'+p.t));if(seen&&prefs[key]?.alarm&&!prefs[key]?.alarmPrefs){for(const p of list){const id=p.sym+'|'+p.side+'|'+p.t;if(!now.has(id)||seen.has(id)||Date.now()-p.t>3600000)continue;seen.add(id);try{const title=research.find(x=>x[0]===key)[1];const msg=title+' · '+p.sym+' '+(['rev','obvx','range'].includes(key)?(p.side===1?'AL':'SAT'):(p.side===1?'LONG':'SHORT'))+' (sanal)';const fresh=window.pcLogAlarmCenterEvent?.({sym:p.sym,tf:p.tf,price:p.entry??p.price,t:p.t,title,msg,group:'bot',eventId:'research-legacy:'+key+':'+id,notice:{at:Date.now(),sound:true,pop:false}});if(fresh!==false){window.__pcIctHost?.()?.toast?.(msg);window.__pcIctHost?.()?.soundBot?.();}}catch{}}}seenForward.set(key,now);}else if(!result)seenForward.delete(key);redraw();
 };
 window.__pcOtherBotBacktest=(key,rows,sym)=>{results.set(key,rows.map(r=>trade({...r,sym:r.sym||sym},key,true)));redraw()};
+// Destroy only GERAR's old-account controls and observations, allowing the
+// Radar MutationObserver to mount new ones for the new verified owner.
+window.__pcDisposeRangeChart=()=>{
+ const key='range';controls.get(key)?.dispose?.();controls.delete(key);
+ results.delete(key);researchResults.delete(key);researchPending.delete(key);researchWatch.delete(key);seenForward.delete(key);scanSeen.delete(key);filled.delete(key);
+ for(const id of alerted)if(String(id).startsWith('research:range:'))alerted.delete(id);
+ rangePrefOwner=null;delete prefs.range;save();redraw();
+};
 // Shared, read-only chart projection. Candidate marks never create a ledger fill.
 function revProjected(out,bars,span,now=Date.now()){
  if(!out||!bars?.length)return [];
@@ -409,6 +455,63 @@ function drawRevLabels(ctx,e,rows,find,stack,study,candidates=[]){
  ctx.restore();
 }
 window.__pcDrawRevLabels=drawRevLabels;
+// GERAR: keep actual reversal P/L next to its new entry, never invent a
+// close from a signal or from another independently funded lane.
+const gerarCashText=n=>Number.isFinite(n)&&n>0?n.toLocaleString('tr-TR',{maximumFractionDigits:2})+'$':null;
+const gerarNetText=n=>{if(!Number.isFinite(n))return null;const rounded=Math.round(Math.abs(n)*100)/100;return rounded?(n>0?'+':'-')+gerarCashText(rounded):null;};
+function drawGerarLabels(ctx,e,rows,locate,stack){
+ const groups=[],closed=[],paired=new Set(),reversals=new Map();
+ const reversalKey=(lane,side,at)=>JSON.stringify([lane,side,at]);
+ const visible=t=>Number.isFinite(t)&&t>=e.bars[0].t&&t<e.bars.at(-1).t+e.curTf.ms;
+ const candle=t=>{const i=visible(t)?locate(t):-1;return i>=e.i0&&i<=e.i1&&e.bars[i]?i:-1;};
+ for(const p of rows)for(const r of p.closes||[])if(Number.isFinite(r.t)&&r.price>0){const x={p,r};closed.push(x);
+  if(p.rangeLane&&p.t<r.t&&/^Ters sinyal$/i.test(r.kind)){const k=reversalKey(p.rangeLane,p.side,r.t),matching=reversals.get(k)||[];matching.push(x);reversals.set(k,matching);}
+ }
+ for(const p of rows){
+  if(!Number.isFinite(p.t)||!(p.entry>0))continue;
+  const i=candle(p.t);
+  const possible=p.rangeLane?(reversals.get(reversalKey(p.rangeLane,-p.side,p.t))||[]).filter(x=>!paired.has(x.r)):[],pair=possible.length===1?possible[0]:null;
+  if(pair)paired.add(pair.r);
+  if(i<0)continue;
+  groups.push({i,side:p.side,tag:p.side===1?'AL':'SAT',amount:gerarCashText(p.money?.amount),net:pair?gerarNetText(pair.r.net):null,netColor:pair?.r.net>0?'#087d45':'#c42735',price:p.entry,entry:true});
+ }
+ for(const {p,r} of closed){
+  if(paired.has(r))continue;
+  const i=candle(r.t);if(i<0)continue;
+  // A separate market/removal/stop exit still has its own price and K/Z.
+  groups.push({i,side:-1,tag:'ÇIKIŞ',amount:null,net:gerarNetText(r.net),netColor:r.net>0?'#087d45':'#c42735',price:r.price,entry:false});
+ }
+ groups.sort((a,b)=>a.i-b.i||a.side-b.side||Number(b.entry)-Number(a.entry));
+ const anchored=new Map(),step=12,tagH=11,arrowH=6;
+ ctx.save();ctx.textAlign='center';ctx.textBaseline='top';ctx.font='bold 10px sans-serif';
+ if(ctx.rect&&ctx.clip){ctx.beginPath();ctx.rect(0,0,e.pw,e.mainH);ctx.clip();}
+ const width=text=>ctx.measureText?ctx.measureText(text).width:text.length*6;
+ for(const g of groups){
+  const bar=e.bars[g.i],cx=e.xOf(g.i),wick=e.y(g.side===1?bar.l:bar.h),key=g.i+'|'+(g.side===1?'belowbar':'abovebar');
+  if(!Number.isFinite(cx)||!Number.isFinite(wick))continue;
+  const prior=anchored.get(key)||0,height=arrowH+tagH+(g.amount?tagH:0)+(g.net?step:0);
+  let cursor=wick+g.side*(5+prior);
+  anchored.set(key,prior+height+5);stack.set(key,Math.max(stack.get(key)||0,prior+height+5));
+  const top=g.side===1?cursor:cursor-height;if(top>=e.mainH||top+height<=0)continue;
+  drawPriceTriangle(ctx,e,g.i,g.price);
+  const paintNet=()=>{if(!g.net)return;const yy=g.side===1?cursor:cursor-step;
+   ctx.fillStyle='#f7faf9';const w=width(g.net)+6;ctx.fillRect?.(cx-w/2,yy,w,11);
+   ctx.fillStyle=g.netColor;ctx.fillText(g.net,cx,yy);cursor+=g.side*step;};
+  if(g.entry)paintNet();
+  const fill=g.entry?(g.side===1?'#26a69a':'#ef5350'):g.net?g.netColor:'#64748b',ink=g.entry?(g.side===1?'#041c19':'#230605'):'#fff';
+  const edge=cursor+g.side*arrowH,tagY=g.side===1?edge:edge-tagH,amountY=g.side===1?tagY+tagH:tagY-tagH;
+  // One arrow for this fill. The two attached caption rows use the same
+  // width; amount is adjacent and never separated by a gratuitous percent.
+  const w=Math.max(width(g.tag),g.amount?width(g.amount):0)+6,h=tagH+(g.amount?tagH:0),y=g.side===1?tagY:g.amount?amountY:tagY;
+  ctx.fillStyle=fill;ctx.fillRect?.(cx-w/2,y,w,h);
+  ctx.beginPath();ctx.moveTo(cx-5,edge);ctx.lineTo(cx,cursor);ctx.lineTo(cx+5,edge);ctx.closePath();ctx.fill();
+  ctx.fillStyle=ink;ctx.fillText(g.tag,cx,tagY);
+  if(g.amount)ctx.fillText(g.amount,cx,amountY);
+  cursor=edge+g.side*h;
+  if(!g.entry)paintNet();
+ }
+ ctx.restore();
+}
 window.__pcPaintOtherBots=(ctx,e)=>{
  const {bars,xOf,y,i0,i1,pw,mainH,bw}=e;if(!bars?.length||!e.curSym)return;
  const kraken=e.curSym.src==='kraken';
@@ -421,6 +524,15 @@ window.__pcPaintOtherBots=(ctx,e)=>{
   const alfa=key==='alfa-v2';
   if(kraken&&!alfa||key==='obvx'&&(window.__pcObvxPaint||e.curSym.src!=='bnf'))continue;
   const pref=controls.get(alfa?'alfa':key)?.setup,revIndicator=key==='rev'&&e.revIndicator;if(!(pref?.attached&&pref.visible)&&!revIndicator)continue;
+  if(key==='range'){
+   // Only actual GERAR paper fills on their own recorded 2/4/6/8/12h
+   // Binance USD-M chart. No projected/optimization setups or lines.
+   const ms=e.curTf?.ms;
+   if(e.curSym.src!=='bnf'||!/[.]P$/i.test(e.curSym.s||'')||!Number.isFinite(ms)||ms<=0||!source('range')||source('range').hidden)continue;
+   const scoped=(researchResults.get('range')||[]).filter(p=>p.rangeSpan===ms&&p.sym===sym&&p.side&&!p.bt&&!p.preview&&Number.isFinite(p.t)&&p.entry>0);
+   const locate=t=>{const i=find(t);return i>=0&&t<bars[i].t+ms?i:-1;};
+   drawGerarLabels(ctx,e,scoped,locate,exitStack);continue;
+  }
   // Kraken and Binance USD-M can share the same base ticker, but never share a fill.
   const list=kraken?[]:[...rows.filter(r=>r.key===key).map(r=>trade(r,key,false)),...(results.get(key)||[]),...(researchResults.get(key)||[])];
   if(!kraken)V.draw(ctx,e,watched(key,sym,span),label+(e.curSym.src==='bn'?' USD-M':''),find);

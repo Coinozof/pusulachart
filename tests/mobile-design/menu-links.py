@@ -172,8 +172,9 @@ def check_radar(page, width):
     tap(page, GROUP.format("radar"))
     sectors = page.locator(DIALOG + " [data-ring-action^=radar-bot-]")
     items = sectors.evaluate_all("els=>els.map(e=>[e.dataset.ringAction,e.getAttribute('aria-label')])")
-    assert len(items) == len(set(name for _, name in items)) == 14, items
+    assert len(items) == len(set(name for _, name in items)) == 15, items
     assert any(name == "OBV-X Bot" for _, name in items), items
+    assert any(name == "GERAR-CZF Bot" for _, name in items), items
     tap(page, DIALOG + " .ring-center")
     reachable(page, "#dock.scan-open #scanProWrap")
     for key, name in items:
