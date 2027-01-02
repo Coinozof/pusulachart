@@ -13116,7 +13116,7 @@ const DEF_STATE = {
     rsi: { len: 14, ob: 70, os: 30, col: '#b48cf2' }
   },
   set: { grid: true, vol: true, last: true, cross: true, log: false, watermark: false, countdown: false, showLegend: true, upCol: '', dnCol: '',
-    scaleMode: 'normal', invert: false, lockRatio: false, lockVal: 1, priceOnly: false, axisLeft: false, axisBoth: false, subAxisSide: {}, plusBtn: true,
+    scaleMode: 'normal', invert: false, lockRatio: false, lockVal: 1, priceOnly: false, axisLeft: false, axisBoth: false, subAxisSide: {}, plusBtn: true, smoothZoomScroll: true,
     lblLast: true, lnLast: true, lblPrev: false, lnPrev: false, lblHiLo: false, lnHiLo: false, lblAlarm: true, alarmLines: true,
     prevCol: '#9aa4b5', lastCol: '', prec: -1, tz: 'Europe/Istanbul', pcColor: false,
     bodyOn: true, borderOn: true, wickOn: true, bodyUp: '', bodyDn: '', borderUp: '', borderDn: '', wickUp: '', wickDn: '',
@@ -13185,6 +13185,7 @@ try {
     }
     state.ind = Object.assign({}, DEF_STATE.ind, p.ind || {});
     state.set = Object.assign({}, DEF_STATE.set, p.set || {}); ['stat','trade','ev'].forEach(k => { state.set[k] = Object.assign({}, DEF_STATE.set[k], (p.set && p.set[k]) || {}); });
+    state.set.smoothZoomScroll = p.set?.smoothZoomScroll === true;
     if (p.indCfg) Object.keys(DEF_STATE.indCfg).forEach(k => { state.indCfg[k] = Object.assign({}, DEF_STATE.indCfg[k], p.indCfg[k] || {}); });
     state.flowVenues = normalizeFlowVenues(p.flowVenues);
     if (!state.indAppearance || typeof state.indAppearance !== 'object' || Array.isArray(state.indAppearance)) state.indAppearance = {};
@@ -13754,8 +13755,77 @@ function draw() {
   mainChartInk.restore();
   finishChartOpening();
 }
-function toI(x) { return bars.length - 1 + view.off + 0.5 - (L.pw - x) / view.bw; }
-function xOf(i) { return L.pw - (bars.length - 1 - i + view.off + 0.5) * view.bw; }
+// Only interpolate screen coordinates. The viewport saved by the user remains the
+// target; data, signals, manual bounds and synchronized time ranges never animate.
+const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+let chartMotion = null, paintView = view;
+function easeChartPair(pair, a, b, now, duration) {
+  if (!pair || !duration) return {a,b};
+  if (pair.start!=null) {
+    const t=Math.min(1,(now-pair.start)/duration);
+    const k=1-(1-t)**3;
+    pair.a=pair.fromA+(pair.toA-pair.fromA)*k;
+    pair.b=pair.fromB+(pair.toB-pair.fromB)*k;
+    if (t===1) pair={a:pair.toA,b:pair.toB};
+  }
+  // Advance the previous tween before retargeting so a continuous wheel or feed
+  // cannot keep restarting at the first frame.
+  if (pair.toA !== a || pair.toB !== b) {
+    if (pair.a === a && pair.b === b) return {a,b};
+    pair = {a:pair.a,b:pair.b,fromA:pair.a,fromB:pair.b,toA:a,toB:b,start:now};
+  }
+  requestChartFrame();
+  return pair;
+}
+function chartTimeMotion(w,h) {
+  paintView=view;
+  if (!state.set.smoothZoomScroll || motionPreference.matches || document.hidden ||
+      replay.active || isLoading || state.set.lockRatio ||
+      (interactiveSplitLayout() && state.splitSync.range)) {
+    chartMotion=null;
+    return;
+  }
+  const key=[loadSeq,curSym.s,curTf.k,state.splitActive,w,h].join('|');
+  const moving=pinch || drag && ['pan','timeaxis','subpan'].includes(drag.mode);
+  const editing=draft || measureDraft || (drag && !moving) || replay.picking;
+  if (chartMotion?.key!==key || openingChart===loadSeq || editing) chartMotion={key};
+  const m=chartMotion, latest=bars.at(-1).t;
+  let shift=0;
+  if (m.last!=null && latest!==m.last) {
+    const prior=bars.findLastIndex(b=>b.t===m.last);
+    if (prior<0) {
+      m.time=m.price=null; // replacement series, not an append
+    } else {
+      shift=bars.length-1-prior;
+      if (view.off<-.5 || editing || moving) {
+        view.off=Math.max(1-bars.length,view.off-shift);
+        if (Number.isFinite(drag?.off)) drag.off-=shift;
+      }
+      // Keep the previous candle at the same pixel at t=0. Rebase even
+      // when several live updates arrive during a zoom or reconnect.
+      if (m.time) m.time={a:m.time.a,b:m.time.b-shift*m.time.a};
+    }
+  }
+  m.last=latest;
+  // Interpolate spacing and right margin in pixels to keep the zoom anchor fixed.
+  m.time=easeChartPair(m.time,view.bw,(view.off+.5)*view.bw,performance.now(),
+    editing || shift>1 || Math.abs((m.time?.b??0)-(view.off+.5)*view.bw)>w ? 0 : moving ? 62 : 170);
+  if (m.time.start!=null) paintView={bw:m.time.a,off:m.time.b/m.time.a-.5};
+}
+function chartPriceMotion(lo,hi,lg) {
+  const m=chartMotion;
+  if (!m || view.manual) {
+    if (m) m.price=null;
+    return [lo,hi];
+  }
+  const mode=[lg,state.set.invert,state.set.scaleMode,state.type].join('|');
+  if (m.mode!==mode) m.price=null;
+  m.mode=mode;
+  m.price=easeChartPair(m.price,lo,hi,performance.now(),160);
+  return [m.price.a,m.price.b];
+}
+function toI(x,viewport=paintView) { return bars.length - 1 + viewport.off + 0.5 - (L.pw - x) / viewport.bw; }
+function xOf(i) { return L.pw - (bars.length - 1 - i + paintView.off + 0.5) * paintView.bw; }
 function chartIndexAtX(x) { return Math.max(0,Math.round(toI(x))); }
 const DE = window.PusulaDrawEngine;
 function tfCatOf(tf) {
@@ -14564,7 +14634,7 @@ function timeAxisLabelWidth(label) {
 function chartTimeTicks(time,i0,compact,bw,pw,dpr) {
   const firstTick = Math.max(i0,Math.floor(toI(0))), lastTick = Math.floor(toI(pw));
   const lastTime = bars.at(-1).t;
-  const key = [bars.length,lastTime,time,bw,pw,view.off,firstTick,lastTick,curTf.ms,dpr,compact].join('|');
+  const key = [bars.length,lastTime,time,bw,pw,paintView.off,firstTick,lastTick,curTf.ms,dpr,compact].join('|');
   // Live updates replace prices at the same timestamp. The dates and their positions are unchanged.
   if (chartTimeAxis?.source===bars && chartTimeAxis.format===fAxisCalendar && chartTimeAxis.key===key) {
     return chartTimeAxis.ticks;
@@ -14817,8 +14887,9 @@ function* drawChart() {
   if (!state.splitSync.range || !state.splitTimeRange || !interactiveSplitLayout()) {
     view.off=Math.max(1-n,Math.min(Math.max(35,n-5),view.off));
   }
-  const rightIndex = Math.min(n - 1, Math.max(0, Math.ceil(n - 0.5 + view.off)));
-  const visibleBars = Math.ceil(w / view.bw) + 3;
+  chartTimeMotion(w,h);
+  const rightIndex = Math.min(n - 1, Math.max(0, Math.ceil(n - 0.5 + paintView.off)));
+  const visibleBars = Math.ceil(w / paintView.bw) + 3;
   const chartWindow = {left:Math.max(0,rightIndex - visibleBars), right:rightIndex};
   const recent = bars[rightIndex], first = bars[chartWindow.left];
   const axisFontSize = state.set.txtSize || 11;
@@ -14863,7 +14934,7 @@ function* drawChart() {
   L = { pw, mainH, totalSubH, w, h, axisW, timeH, left:axL, ox, rightW, panes, minPane, minPrice, focused };
 
   if (applySplitTimeRange(state.splitActive,bars,curTf,pw,view)) sched();
-  const bw = view.bw, i0 = Math.min(n - 1, Math.max(0, Math.floor(toI(0)) - 1)), i1 = Math.min(n - 1, Math.ceil(toI(pw)));
+  const bw = paintView.bw, i0 = Math.min(n - 1, Math.max(0, Math.floor(toI(0)) - 1)), i1 = Math.min(n - 1, Math.ceil(toI(pw)));
   if (i0 > i1) { updateMagnetIndicator(null); return; }
 
   yield;
@@ -14930,6 +15001,7 @@ function* drawChart() {
   if (view.manual && view.manual.lg !== lg) view.manual = null;
   if (view.manual && !(view.manual.hi > view.manual.lo)) view.manual = null;
   if (view.manual) { loPad = view.manual.lo; hiPad = view.manual.hi; }
+  [loPad,hiPad]=chartPriceMotion(loPad,hiPad,lg);
   const pxT = 14, pxB = mainH - 8, invt = !!state.set.invert;
   const y = (p) => { const v = lg ? Math.log(Math.max(p, 1e-9)) : p; const k = (hiPad - v) / (hiPad - loPad); return pxT + (invt ? 1 - k : k) * (pxB - pxT); };
   const inv = (yy) => { let k = (yy - pxT) / (pxB - pxT); if (invt) k = 1 - k; const v = hiPad - k * (hiPad - loPad); return lg ? Math.exp(v) : v; };
@@ -17094,7 +17166,7 @@ function boundedChartSpacing(value,before) {
 function zoomTimeView(f,x) {
   const nb=boundedChartSpacing(view.bw*f,view.bw);
   if (nb===view.bw) return false;
-  const index = toI(x);
+  const index = toI(x,view);
   if (state.set.lockRatio) {
     const m = ensureManual();
     if (m) {
@@ -21948,7 +22020,8 @@ function renderChartSetModal() {
       CK('Yüksek / düşük çizgileri', 'lnHiLo') + CK('Yüksek / düşük etiketleri', 'lblHiLo') + CK('Alarm fiyat etiketleri', 'lblAlarm') +
       SEC('Zaman ölçeği')+CK('Haftanın günlerini göster','axisWeekday')+
       SL('Tarih biçimi','axisDate',[['compact','05 Ara'],['numeric','05.12.26'],['text','05 Ara 26'],['iso','2026-12-05']])+
-      SL('Saat biçimi','clock12',[['false','24 saat'],['true','12 saat']]);
+      SL('Saat biçimi','clock12',[['false','24 saat'],['true','12 saat']])+
+      SEC('Animasyonlar')+CK('Yumuşak yakınlaştırma ve kaydırma','smoothZoomScroll','Yakınlaştırma, kaydırma ve otomatik fiyat ölçeği geçişlerini yumuşatır.');
   } else if (T === 'events') {
     h=CK('Ekonomik takvim işaretleri','ev.econ')+CK('Haber işaretleri','ev.news')+
       '<div class="ref-settings-list"><button type="button" class="ref-settings-card" data-chart-section="calendar">Takvim ayarları</button><button type="button" class="ref-settings-card" data-chart-section="news">Haber ayarları</button></div>';
@@ -23623,7 +23696,7 @@ function buildProfileChartSnapshot() {
 function applyProfileChartSnapshot(snap) {
   if (!snap || !snap.state) return false;
   const d = snap.state;
-  const chart = { ...DEF_STATE.set, ...(d.set || {}) };
+  const chart = { ...DEF_STATE.set, ...(d.set || {}), smoothZoomScroll:d.set?.smoothZoomScroll===true };
   for (const k of ['stat', 'trade', 'ev']) chart[k] = { ...DEF_STATE.set[k], ...(d.set?.[k] || {}) };
   const keys = ['type','theme','customThemes','studio','sideWidth','magnet','magnetMode','showDraw','ind','indCfg','indAppearance','lib','watchlists','curList','favTfs','customTfs','hiddenTfs','favTools','flowVenues','calPrefs','newsPop','newsTr','newsSourcesOff','draw','drawWorkspace','drawWorkspaces','pine'];
   for (const k of keys) {
@@ -35503,7 +35576,7 @@ $('#importJsonFile').onchange = (e) => {
     try {
       const d = JSON.parse(String(rd.result||'{}'));
       if (!d || typeof d !== 'object' || Array.isArray(d) || !Object.keys(DEF_STATE).some(k => Object.hasOwn(d, k))) throw new Error();
-      const chart = { ...DEF_STATE.set, ...d.set };
+      const chart = { ...DEF_STATE.set, ...d.set, smoothZoomScroll:d.set.smoothZoomScroll===true };
       for (const k of ['stat', 'trade', 'ev']) chart[k] = { ...DEF_STATE.set[k], ...d.set?.[k] };
       const worker = d.worker === '' || (typeof d.worker === 'string' && /^https:\/\//.test(d.worker)) ? cleanWorkerUrl(d.worker) : CFG.worker;
       if (csDialog.open) closeChartSettings(false);
@@ -49300,7 +49373,7 @@ function updateMarketQuote(symbol,series,allowAlarm=false) {
 }
 
 function requestOlderHistory(force=false) {
-  if (!bars.length || isLoading || replay.active || !activeMarketFeed || (!force && toI(0)>8)) return;
+  if (!bars.length || isLoading || replay.active || !activeMarketFeed || (!force && toI(0,view)>8)) return;
   const symbol = curSym, timeframe = curTf, feed = activeMarketFeed;
   const key = chartMarketKey(symbol,timeframe)+'|'+feed;
   const info = historyState.get(key) || {pending:null,exhausted:false};
