@@ -19,12 +19,14 @@ function chart(off=5){
     requests:0,requestChartFrame:()=>scope.requests++
   });
   runInContext(html.slice(start,end),scope);
-  scope.sample=(time,hi=100)=>{
+  scope.sample=(time,hi=100,cost=0)=>{
     scope.now=time;
     scope.requests=0;
     scope.chartTimeMotion(800,480);
     const price=scope.chartPriceMotion(50,hi,false);
-    return {x:scope.xOf(99),hi:price[1],queued:scope.requests>0};
+    const result={x:scope.xOf(99),hi:price[1],queued:scope.requests>0};
+    scope.now=time+cost;scope.chartMotionFramePresented(time,scope.now);
+    return result;
   };
   return scope;
 }
@@ -74,4 +76,85 @@ test('replay, synchronized panes, reduced motion and turned-off profiles retain 
     const c=chart(),old=c.sample(0);skip(c);c.bars.push({t:100});
     assert.deepEqual(c.sample(1,130),{x:old.x-8,hi:130,queued:false});
   }
+});
+
+test('an unexpected 200 ms first paint preserves one near-target step, not another full animation',()=>{
+  const c=chart(),start=c.sample(0,100,12);
+  c.bars.push({t:100});
+  const first=c.sample(16,120,200);
+  assert.equal(first.x,start.x);assert.equal(first.hi,100);
+  const next=c.sample(230,120);
+  assert.ok(next.x<start.x && next.x>start.x-8,next);
+  assert.ok(next.hi>118 && next.hi<120,next);
+  const end=c.sample(246,120);
+  assert.equal(end.x,start.x-8);assert.equal(end.hi,120);assert.ok(!end.queued);
+});
+test('a costly previous render leads on the first visible frame; repeated 500 ms renders do not prolong stale targets',()=>{
+  const c=chart(),start=c.sample(0,100,500);
+  c.bars.push({t:100});
+  const a=c.sample(510,120,500);
+  assert.ok(a.x>start.x-8 && a.x<start.x-.9,a);
+  assert.ok(a.hi>119 && a.hi<120,a);
+  // New target before the next draw: the previous transition is advanced
+  // first, then the newest target is nearly reached in this very render.
+  const b=c.sample(1020,160,500);
+  assert.equal(b.x,start.x-8);
+  assert.ok(b.hi>159 && b.hi<160,b);
+  const end=c.sample(1530,160,500);
+  assert.equal(end.hi,160);assert.deepEqual(c.view,{bw:8,off:5,manual:null});
+  assert.ok(!end.queued);
+});
+test('a slow moving gesture catches up instead of moving backward or restarting',()=>{
+  const c=chart(),a=c.sample(0,100,70);
+  c.drag={mode:'pan'};
+  c.view.off=20;
+  const b=c.sample(100,100,70);
+  assert.ok(b.x<a.x);
+  c.drag=null;c.view.off=30;
+  const m=c.sample(180,100,70);
+  assert.ok(m.x<b.x);
+  const end=c.sample(400,100,0);
+  assert.equal(end.x,a.x-25*8);
+  assert.ok(!end.queued);
+});
+
+test('ordinary 60fps paint keeps the original time-based transition',()=>{
+  const c=chart(),a=c.sample(0,100,12);
+  c.bars.push({t:100});
+  const b=c.sample(16,120,12);
+  assert.equal(b.x,a.x);assert.equal(b.hi,100);
+  const middle=c.sample(96,120,12);
+  assert.ok(Math.abs(middle.hi-(100+20*(1-(1-80/160)**3)))<1e-10);
+  assert.ok(Math.abs(middle.x-(a.x-8*(1-(1-80/170)**3)))<1e-10);
+  const end=c.sample(186,120,12);
+  assert.equal(end.hi,120);assert.equal(end.x,a.x-8);assert.ok(!end.queued);
+});
+
+test('late callbacks and unanticipated 500 ms renders never force a stale intermediate frame',()=>{
+  for(const [cost,next] of [[200,450],[500,550]]){
+    const c=chart(),start=c.sample(0,100,12);c.bars.push({t:100});c.sample(16,120,cost);
+    const end=c.sample(next,120);
+    assert.equal(end.hi,120);assert.equal(end.x,start.x-8);assert.ok(!end.queued);
+  }
+});
+test('a target changed after the expensive paint retargets it immediately',()=>{
+  const c=chart();c.sample(0,100,12);c.sample(20,120,200);
+  const current=c.sample(240,160);
+  assert.ok(current.hi>150 && current.hi<160,current);
+  assert.equal(c.sample(430,160).hi,160);
+});
+
+test('after a delayed draw a changed visible price range never overshoots to an unseen old goal',()=>{
+  const c=chart();c.sample(0,100,12);
+  const painted=c.sample(20,200,200);
+  assert.equal(painted.hi,100);
+  const newRange=c.sample(240,160);
+  assert.ok(newRange.hi>150 && newRange.hi<160,newRange);
+  assert.equal(c.sample(430,160).hi,160);
+  // The same rule for a render with known high cost and a moving goal.
+  const d=chart();d.sample(0,100,500);
+  const old=d.sample(510,200,500);
+  const latest=d.sample(1020,199.5,500);
+  assert.ok(latest.hi>old.hi&&latest.hi<199.5,latest);
+  assert.equal(d.sample(1530,199.5).hi,199.5);
 });

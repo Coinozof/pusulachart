@@ -12422,7 +12422,7 @@ function* paintPineSteps(ctx,out,X){
 <script src="./futures-data-engine.js?v=202612252105"></script>
 <script src="market-venues.js?v=20261231-venues"></script>
 <script src="alfa-pa-v2/chart.js?v=20261231-alfa-paper"></script>
-<script src="bot-journal-display.js?v=20270101-rbb-al-sat-cash"></script><script src="./account-workspace.js?v=20261231-wheel-confirmed-status"></script>
+<script src="bot-journal-display.js?v=20270101-rbb-al-sat-cash"></script><script src="./account-workspace.js?v=20270102-profile-save"></script>
 <script src="./avwap3x-panel.js?v=202612261608"></script>
 <script src="./bot-time-select.js?v=202612252324"></script>
 <script src="./czf-mtf-backtest.js?v=20270101-makine-technical"></script>
@@ -13102,12 +13102,12 @@ function isBinanceTicker(symbol) {
 
 /* ======================== PERSISTENT STATE ======================== */
 const DEF_STATE = {
-  favoriteDrawTools: [], hideFavoriteDrawTools: true, mobileFavBarVisible: false, mobileDrawFavorites: [], indicatorPanesCollapsed: false, paneHeights: {}, arsiPaneHidden: false, hiddenIndicators: [], chartPresets: [],
+  favoriteDrawTools: [], hideFavoriteDrawTools: true, lockAll:false, favBarPos:null, wlEngOff:[], watchToolbarOrder:[], botSettings:null, mobileFavBarVisible: false, mobileDrawFavorites: [], indicatorPanesCollapsed: false, paneHeights: {}, arsiPaneHidden: false, hiddenIndicators: [], chartPresets: [],
   symKey: 'BTCUSDT', tfKey: '1G', type: 'candle', tool: 'cross', paused: false, magnet: false, magnetMode: 'off', keepDraw: false, hideInd: false, emoji: '🚀', savedDrawDef: {}, drawTemplates: {}, _noFillDefV1: false, showDraw: true,
   theme: 'dark-basalt', studio: {}, customThemes: [], splitLayout: '1', splitPanes: [], splitActive: 0,
   splitSync: {symbol:false,timeframe:false,cursor:false,range:false}, splitTimeRange:null, splitViewports: [], indScale: {}, sideTab: 'watch', sideOpen: false, sideWidth: 280,
   ind: { elliott: false, czf: true, arsiMtf: true, ma: false, ema: false, bb: false, vwap: false, rsi: false, spotTaker: false, hyperLiq: false, depthHeatmap: false },
-  indAppearance: {}, indicatorDefaults: {}, modCfg: {},
+  indAppearance: {}, indicatorDefaults: {}, modCfg: {}, nativeIndicatorMigrationV1:false, indicatorListCollapsed:false,
   indCfg: {
     czf: { showVwap: false, showRbb: false, showStruct: false, showTrade: true, ma1: 17, ma2: 50, ma3: 100 },
     arsiMtf: { len: 34, avgLen: 21, ob: 70, mid: 50, os: 30, colChart: '#c084fc', col30: '#22d3ee', col4h: '#f59e0b', col1d: '#2fb88a' },
@@ -13186,7 +13186,17 @@ try {
     state.ind = Object.assign({}, DEF_STATE.ind, p.ind || {});
     state.set = Object.assign({}, DEF_STATE.set, p.set || {}); ['stat','trade','ev'].forEach(k => { state.set[k] = Object.assign({}, DEF_STATE.set[k], (p.set && p.set[k]) || {}); });
     state.set.smoothZoomScroll = p.set?.smoothZoomScroll === true;
-    if (p.indCfg) Object.keys(DEF_STATE.indCfg).forEach(k => { state.indCfg[k] = Object.assign({}, DEF_STATE.indCfg[k], p.indCfg[k] || {}); });
+    const savedIndCfg=p.indCfg && typeof p.indCfg==='object' && !Array.isArray(p.indCfg)?p.indCfg:{};
+    state.indCfg={...savedIndCfg};
+    for(const key of Object.keys(DEF_STATE.indCfg))
+      state.indCfg[key]={...DEF_STATE.indCfg[key],...(savedIndCfg[key]||{})};
+    if(!state.indicatorDefaults||typeof state.indicatorDefaults!=='object'||Array.isArray(state.indicatorDefaults))state.indicatorDefaults={};
+    if(!Array.isArray(state.hiddenIndicators))state.hiddenIndicators=[];
+    if(!Array.isArray(state.pine))state.pine=[];
+    if(!Array.isArray(state.lib.act))state.lib.act=[];
+    if(!Array.isArray(state.lib.user))state.lib.user=[];
+    if(!Array.isArray(state.lib.fav))state.lib.fav=[];
+    if(!Array.isArray(state.lib.deleted))state.lib.deleted=[];
     state.flowVenues = normalizeFlowVenues(p.flowVenues);
     if (!state.indAppearance || typeof state.indAppearance !== 'object' || Array.isArray(state.indAppearance)) state.indAppearance = {};
     if (!state.modCfg || typeof state.modCfg !== 'object' || Array.isArray(state.modCfg)) state.modCfg = {};
@@ -13215,7 +13225,7 @@ try {
 
 const CHART_PRESET_PREFIX = 'pusula.chart-preset.v1.';
 const CHART_AUTOSAVE_KEY = 'pusula.chart-autosave.v1';
-let profileLayoutAutosaveReady=false;
+let profileLayoutAutosaveReady=false, profileLayoutApplying=false, indicatorSession=null, chartWriteError=null;
 
 function validChartPreset(record) {
   return record && (record.kind==='layout' || record.kind==='indicators') &&
@@ -13343,7 +13353,25 @@ function confirmedDrawingRows(symbol,workspace=state.drawWorkspace) {
 }
 
 function committedChartState() {
-  const snapshot=csSnap ? {...state,...csSnap} : state;
+  let snapshot=csSnap ? {...state,...csSnap} : state;
+  // Pine and native edits preview directly on the chart. A symbol change,
+  // timer or a paper event must not commit a preview before Tamam succeeds.
+  const edit=indicatorSession;
+  if(edit && !edit.committed && !edit.saving) {
+    const key=edit.key;
+    if(edit.kind==='pine') {
+      const act=snapshot.lib.act.map(item=>item===edit.inst
+        ? {...item,inputs:edit.origConfig,appearance:edit.origAppearance} : item);
+      snapshot={...snapshot,lib:{...snapshot.lib,act}};
+    } else if(edit.kind==='legacy') {
+      snapshot={...snapshot,pine:snapshot.pine.map(item=>item===edit.legacy?edit.origLegacy:item)};
+    } else {
+      const cfg=edit.fromModule?'modCfg':'indCfg';
+      snapshot={...snapshot,[cfg]:{...snapshot[cfg],[key]:edit.origConfig},
+        indAppearance:{...snapshot.indAppearance,[key]:edit.origAppearance},
+        ...(edit.origFlowVenues?{flowVenues:edit.origFlowVenues}:{})};
+    }
+  }
   const pending=pendingDrawingEdit();
   if (!pending) return snapshot;
   const {workspace,symbol,rows}=pending;
@@ -13410,18 +13438,32 @@ window.__pcSyncResearchJournal=(key,result,start,marks={})=>{
 window.addEventListener('pusula-cloud-test-journal',renderRadarOpenCounts);
 window.addEventListener('pusula-cloud-radar-reset',renderRadarOpenCounts);
 let onAlarmStateSaved = () => {}, onWorkspaceStateSaved = () => {};
+function chartSaveMessage(error=chartWriteError) {
+  if(error?.name==='QuotaExceededError'||error?.workspaceQuota)
+    return 'Depolama alanı yetersiz. Önceki kayıt korundu. Bu pencereyi kapatmadan yeniden deneyin.';
+  if(error?.name==='SecurityError')return 'Tarayıcı bu site için depolamaya izin vermiyor. Site izinlerini kontrol edin.';
+  if(error?.workspaceIdentity)return 'Profil doğrulanıyor veya değişti. Ayarlar kaydedilmedi.';
+  if(error?.workspaceInvalid)return 'Kayıt biçimi doğrulanamadı. Önceki kayıt korundu.';
+  return 'Ayarlar tarayıcıya kaydedilemedi. Yeniden deneyin.';
+}
+function afterChartSave(name,callback) {
+  // Do not report a failed storage write (or roll back a paper transaction)
+  // when a downstream refresh fails. No workspace content in the log.
+  try{callback();}catch{console.warn('Kayıt sonrası yenileme yapılamadı: '+name);}
+}
 function saveState(navigationOnly=false) {
+  chartWriteError=null;
   try {
     appStorage.setItem(CHART_STATE_STORAGE, JSON.stringify({...committedChartState(),chartPresets:legacyChartPresets}));
-    onWorkspaceStateSaved();
-    queueMicrotask(()=>window.__pcRangeFavoriteChanged?.());
-    if(navigationOnly!==true){
-      onAlarmStateSaved();
-      renderRadarOpenCounts();
-      if (typeof scheduleProfileAutoSave === 'function') scheduleProfileAutoSave();
-    }
-    return true;
-  } catch (_) { return false; }
+  } catch (error) { chartWriteError=error; return false; }
+  afterChartSave('çalışma alanı',onWorkspaceStateSaved);
+  queueMicrotask(()=>afterChartSave('favoriler',()=>window.__pcRangeFavoriteChanged?.()));
+  if(navigationOnly!==true){
+    afterChartSave('alarmlar',onAlarmStateSaved);
+    afterChartSave('Radar',renderRadarOpenCounts);
+    afterChartSave('profil',scheduleProfileAutoSave);
+  }
+  return true;
 }
 
 let curSym = resolveSym(state.symKey) || SYMS[0];
@@ -13704,6 +13746,7 @@ function draw() {
     // Interactions and repeatedly invalidated openings complete a frame immediately.
     try {
       for (const _ of drawChart()) { /* Consume the draw steps. */ }
+      chartMotionFramePresented(now);
     } catch (err) {
       console.error('[PusulaChart draw]', err);
       if (mainChartInk.reset) mainChartInk.reset();
@@ -13753,26 +13796,75 @@ function draw() {
   mainChartInk.globalCompositeOperation='copy';
   mainChartInk.drawImage(completed,0,0);
   mainChartInk.restore();
+  chartMotionFramePresented(now);
   finishChartOpening();
 }
 // Only interpolate screen coordinates. The viewport saved by the user remains the
 // target; data, signals, manual bounds and synchronized time ranges never animate.
 const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
-let chartMotion = null, paintView = view;
+let chartMotion = null, paintView = view, chartPaintCost = 0;
+function chartPairValue(pair,t) {
+  const k=1-(1-t)**3;
+  pair.a=pair.fromA+(pair.toA-pair.fromA)*k;
+  pair.b=pair.fromB+(pair.toB-pair.fromB)*k;
+}
+function chartMotionFramePresented(began,finished=performance.now()) {
+  const cost=Math.max(0,finished-began),priorCost=chartPaintCost;
+  chartPaintCost=cost;
+  if(!chartMotion)return;
+  for(const p of [chartMotion.time,chartMotion.price]){
+    if(!p?.firstPaint)continue;
+    p.firstPaint=false;
+    // A previously cheap frame can unexpectedly become expensive (e.g. the
+    // first live bar after opening). The animation clock must not consume the
+    // entire transition on a frame that only just painted its starting point.
+    // Mark just one opportunity to present a near-target step. Never
+    // defer the target for a led tween or a very slow render: keeping the
+    // current price and viewport responsive takes precedence.
+    if(!p.lead && p.duration>=150 && priorCost<Math.max(32,p.duration*.35) &&
+       cost<450 && finished-p.start>=p.duration*.82){
+      p.recoverAt=finished;
+    }
+  }
+}
 function easeChartPair(pair, a, b, now, duration) {
   if (!pair || !duration) return {a,b};
+  // A delayed draw never presented the rest of its old tween. When its
+  // destination changes meanwhile (a new tick or visible-range adjustment),
+  // rebase from the last actual coordinates, not from an unseen old target.
+  // The cost-aware lead below immediately approaches the newest destination.
+  if(pair.start!=null&&(pair.toA!==a||pair.toB!==b)&&
+     (pair.recoverAt!=null||chartPaintCost>Math.max(32,pair.duration*.35))){
+    pair={a:pair.a,b:pair.b};
+  }
   if (pair.start!=null) {
-    const t=Math.min(1,(now-pair.start)/duration);
-    const k=1-(1-t)**3;
-    pair.a=pair.fromA+(pair.toA-pair.fromA)*k;
-    pair.b=pair.fromB+(pair.toB-pair.fromB)*k;
+    if(pair.recoverAt!=null){
+      const gap=now-pair.recoverAt;pair.recoverAt=null;
+      // One delayed presentation can otherwise consume all of a short tween.
+      // Draw one nearly settled frame only if its goal is still current and
+      // the renderer has not stalled again. The very next draw uses the exact
+      // target (or promptly retargets the newest update); no extra time queue.
+      if(pair.toA===a&&pair.toB===b&&gap>=0&&gap<180){
+        chartPairValue(pair,Math.min(.75,.65+gap/(3*pair.duration)));
+        pair.start=now-pair.duration;requestChartFrame();return pair;
+      }
+    }
+    const t=Math.min(1,Math.max(0,(now-pair.start)/pair.duration));
+    chartPairValue(pair,t);
     if (t===1) pair={a:pair.toA,b:pair.toB};
   }
   // Advance the previous tween before retargeting so a continuous wheel or feed
-  // cannot keep restarting at the first frame.
+  // cannot keep restarting at the first frame. Use real render cost as a bounded
+  // lookahead only on already slow charts: the first visible frame then moves
+  // toward the current goal instead of displaying stale coordinates until the
+  // next expensive render. Normal-speed frames retain their original timing.
   if (pair.toA !== a || pair.toB !== b) {
     if (pair.a === a && pair.b === b) return {a,b};
-    pair = {a:pair.a,b:pair.b,fromA:pair.a,fromB:pair.b,toA:a,toB:b,start:now};
+    const lead=chartPaintCost>Math.max(32,duration*.35)?
+      Math.min(.8,Math.max(.25,chartPaintCost/duration*.5)):0;
+    pair={a:pair.a,b:pair.b,fromA:pair.a,fromB:pair.b,toA:a,toB:b,start:now-duration*lead,
+      duration,lead,firstPaint:true};
+    if(lead)chartPairValue(pair,lead);
   }
   requestChartFrame();
   return pair;
@@ -14095,12 +14187,16 @@ function setChartIndicatorHidden(key,hidden) {
   state.hiddenIndicators = [...keys];
 }
 function toggleChartIndicator(key) {
-  if (state.hideInd) {
-    for (const activeKey of indicatorPills.keys()) setChartIndicatorHidden(activeKey,activeKey !== key);
-    state.hideInd = false;
-    renderLeftTools();
-  } else setChartIndicatorHidden(key,!chartIndicatorHidden(key));
-  saveState(); sched();
+  const hidden=new Set(state.hiddenIndicators);
+  const wasAllHidden=state.hideInd;
+  if(wasAllHidden){
+    for(const activeKey of indicatorPills.keys())activeKey===key?hidden.delete(activeKey):hidden.add(activeKey);
+  }else hidden.has(key)?hidden.delete(key):hidden.add(key);
+  if(!commitLibraryChange({hiddenIndicators:[...hidden],hideInd:false})){
+    toast(chartSaveMessage());return false;
+  }
+  if(wasAllHidden)renderLeftTools();
+  sched();return true;
 }
 
 const chartIndicatorListContent = $('#chartIndicatorListContent');
@@ -14125,7 +14221,11 @@ function updateChartIndicatorToggle(count, expanded) {
 }
 
 chartIndicatorToggle.addEventListener('click', () => {
-  updateChartIndicatorToggle(Number(chartIndicatorToggleCount.textContent),chartIndicatorListContent.hidden);
+  const collapsed=!chartIndicatorListContent.hidden;
+  if(!commitLibraryChange({indicatorListCollapsed:collapsed})){
+    toast(chartSaveMessage());return;
+  }
+  updateChartIndicatorToggle(Number(chartIndicatorToggleCount.textContent),!collapsed);
 });
 
 function indOrbCode(name) {
@@ -14258,7 +14358,7 @@ function renderChartIndicators(values,pineList,legacyList,hov) {
     if (control.eye.title!==label) control.eye.title = label;
     setChartAttribute(control.eye,'aria-label',label);
   }
-  updateChartIndicatorToggle(entries.length,!chartIndicatorListContent.hidden);
+  updateChartIndicatorToggle(entries.length,!state.indicatorListCollapsed);
   return entries.length > 0;
 }
 
@@ -20419,9 +20519,11 @@ function rememberProfilePanelSize(key,value){
 function saveProfilePanelSize(){
   try {
     const stored=JSON.parse(appStorage.getItem(CHART_STATE_STORAGE)||'null');
-    if(stored&&typeof stored==='object')appStorage.setItem(CHART_STATE_STORAGE,JSON.stringify({...stored,mobilePanelSizes:{...state.mobilePanelSizes}}));
-    else saveState();
-  } catch (_) { saveState(); }
+    if(stored&&typeof stored==='object'){
+      appStorage.setItem(CHART_STATE_STORAGE,JSON.stringify({...stored,mobilePanelSizes:{...state.mobilePanelSizes}}));
+      afterChartSave('mobil görünüm',scheduleProfileAutoSave);
+    }else if(!saveState()){toast(chartSaveMessage());return;}
+  }catch(error){toast(chartSaveMessage(error));return;}
   if(accountWorkspace.active()&&accountWorkspace.flushSettings)void accountWorkspace.flushSettings();
 }
 function mobilePanelHeight(panel, key, fallback) {
@@ -22094,7 +22196,7 @@ function closeChartSettings(commit) {
     if (!saveState()) {
       csSnap = snapshot;
       studioThemeDraft=draft;
-      toast('Grafik ayarları tarayıcıya kaydedilemedi.');
+      toast(chartSaveMessage());
       return;
     }
     if (typeof autoSyncActiveProfileChart === 'function') autoSyncActiveProfileChart();
@@ -23612,7 +23714,7 @@ function profWriteAccounts(list) {
   catch (_) { return false; }
 }
 function profActiveEmail() {
-  if (accountSession) return '';
+  if (accountSession || accountWorkspace.active()) return '';
   try { return (appStorage.getItem(PROF_SESSION_KEY) || '').trim().toLowerCase(); }
   catch (_) { return ''; }
 }
@@ -23650,88 +23752,113 @@ function profFmtDate(ts) {
     return new Intl.DateTimeFormat('tr-TR', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' }).format(new Date(ts));
   } catch (_) { return new Date(ts).toLocaleString(); }
 }
-function buildProfileChartSnapshot() {
-  const base = typeof committedChartState === 'function' ? committedChartState() : JSON.parse(JSON.stringify(state));
-  return {
-    version: 2,
-    savedAt: Date.now(),
-    device: profDeviceLabel(),
-    worker: CFG.worker,
-    state: {
-      set: base.set,
-      type: base.type,
-      theme: base.theme,
-      customThemes: base.customThemes,
-      studio: base.studio,
-      sideWidth: base.sideWidth,
-      magnet: base.magnet,
-      magnetMode: base.magnetMode,
-      showDraw: base.showDraw,
-      ind: base.ind,
-      indCfg: base.indCfg,
-      indAppearance: base.indAppearance,
-      lib: base.lib,
-      watchlists: base.watchlists,
-      curList: base.curList,
-      favTfs: base.favTfs,
-      customTfs: base.customTfs, hiddenTfs: base.hiddenTfs,
-      favTools: base.favTools,
-      flowVenues: base.flowVenues,
-      calPrefs: base.calPrefs,
-      newsPop: base.newsPop,
-      newsTr: base.newsTr,
-      newsSourcesOff: base.newsSourcesOff,
-      draw: base.draw,
-      drawWorkspace: base.drawWorkspace,
-      drawWorkspaces: base.drawWorkspaces,
-      savedDrawDef: {rect: structuredClone(base.savedDrawDef?.rect ?? null)},
-      pine: base.pine,
-      sym: curSym?.s || base.symKey || base.sym,
-      symKey: curSym?.s || base.symKey || base.sym,
-      tf: curTf?.k || base.tfKey || base.tf,
-      tfKey: curTf?.k || base.tfKey || base.tf
-    }
-  };
+// The active workspace owns the lists, user code, alerts, reports and paper
+// positions. Layouts remember display preferences and selected list IDs, not
+// list membership: switching layouts must not remove a running bot's symbol.
+const profileFields=[
+  'type','theme','customThemes','studio','sideWidth','favTfs','customTfs','hiddenTfs','compareSymbols',
+  'splitLayout','splitPanes','splitActive','splitSync','splitTimeRange','splitViewports',
+  'magnet','magnetMode','keepDraw','showDraw','lockDraw','lockAll','emoji','savedDrawDef','drawTemplates','_noFillDefV1',
+  'favoriteDrawTools','hideFavoriteDrawTools','favBarPos','mobileFavBarVisible','mobileDrawFavorites',
+  'draw','drawWorkspace','ind','indCfg','modCfg','indAppearance','indicatorDefaults',
+  'indScale','hiddenIndicators','hideInd','arsiPaneHidden','indicatorPanesCollapsed','indicatorListCollapsed','paneHeights','pine','flowVenues',
+  'watchActiveId','wlCols','wlColumnOrder','wlSort','wlEngOff','wlHiddenLists','watchLayoutVersion',
+  'watchMarketOrder','watchMetricPeriods','watchToolbarOrder','mobileWatchFavoriteId','mobileWatchFontOffset',
+  'mobileWatchRowHeight','mobileWatchDayTrend','mobilePanelSizes','newsPop','newsTr','newsSourcesOff',
+  'journalIndicator'
+];
+function buildProfileChartSnapshot(captureBots=false) {
+  const base=committedChartState(),lib=base.lib;
+  const snapshot=Object.fromEntries(profileFields.map(key=>[key,base[key]]));
+  // A chart-preset book belongs only to that workspace. Never restore stale
+  // copies of drawings from the other presets when switching layouts.
+  if(base.drawWorkspace && Object.hasOwn(base.drawWorkspaces,base.drawWorkspace)){
+    snapshot.drawWorkspaces={[base.drawWorkspace]:base.drawWorkspaces[base.drawWorkspace]};
+    delete snapshot.draw;
+  }
+  const {alerts,...calendar}=base.calPrefs||{};
+  Object.assign(snapshot,{set:base.set,calPrefs:calendar,lib:{fav:lib.fav,act:lib.act,group:lib.group,lists:lib.lists||[]},
+    symKey:curSym?.s||base.symKey,tfKey:curTf?.k||base.tfKey});
+  const api=window.PusulaBotProfileSettings;
+  const safe=botProfileReady()?api?.sanitize?.(base.botSettings):null;
+  const bots=captureBots&&botProfileReady()?api?.capture(safe)??safe:safe;
+  if(bots!=null)snapshot.botSettings=bots;
+  return {version:3,savedAt:Date.now(),device:profDeviceLabel(),state:snapshot};
 }
 function applyProfileChartSnapshot(snap) {
-  if (!snap || !snap.state) return false;
-  const d = snap.state;
-  const chart = { ...DEF_STATE.set, ...(d.set || {}), smoothZoomScroll:d.set?.smoothZoomScroll===true };
-  for (const k of ['stat', 'trade', 'ev']) chart[k] = { ...DEF_STATE.set[k], ...(d.set?.[k] || {}) };
-  const keys = ['type','theme','customThemes','studio','sideWidth','magnet','magnetMode','showDraw','ind','indCfg','indAppearance','lib','watchlists','curList','favTfs','customTfs','hiddenTfs','favTools','flowVenues','calPrefs','newsPop','newsTr','newsSourcesOff','draw','drawWorkspace','drawWorkspaces','pine'];
-  for (const k of keys) {
-    if (d[k] !== undefined) state[k] = JSON.parse(JSON.stringify(d[k]));
+  if(!snap?.state || typeof snap.state!=='object')return false;
+  const d=snap.state, before={...state},controls=csSnap;
+  const chart={...DEF_STATE.set,...(d.set||{}),smoothZoomScroll:d.set?.smoothZoomScroll===true};
+  for(const k of ['stat','trade','ev'])chart[k]={...DEF_STATE.set[k],...(d.set?.[k]||{})};
+  const update={set:chart};
+  for(const key of profileFields){
+    if(d[key]!==undefined)update[key]=structuredClone(d[key]);
   }
-  // Older profiles have no rectangle default. Never replace other tools'
-  // defaults, and distinguish an explicitly reset profile from a legacy one.
-  if (Object.hasOwn(d.savedDrawDef || {},'rect')) {
-    if (d.savedDrawDef.rect===null) delete state.savedDrawDef?.rect;
-    else if (typeof d.savedDrawDef.rect==='object' && !Array.isArray(d.savedDrawDef.rect))
-      rememberDrawingDefaults({type:'rect',style:d.savedDrawDef.rect});
+  if(d.calPrefs)update.calPrefs={...d.calPrefs,alerts:state.calPrefs?.alerts||{}};
+  // A v2 drawing default only contained the rectangle; keep all other tools.
+  if(snap.version!==3&&update.savedDrawDef) {
+    update.savedDrawDef={...state.savedDrawDef,...update.savedDrawDef};
+    if(update.savedDrawDef.rect===null)delete update.savedDrawDef.rect;
   }
-  state.set = chart;
-  state.lib = { ...DEF_STATE.lib, ...(state.lib || {}) };
-  state.flowVenues = normalizeFlowVenues(state.flowVenues);
-  if (typeof snap.worker === 'string' && (snap.worker === '' || /^https:\/\//.test(snap.worker))) {
-    try { updateWorkerSetting(cleanWorkerUrl(snap.worker)); } catch (_) {}
+  if(update.draw)update.draw=normalizedDrawingBook(update.draw);
+  if(update.drawWorkspace) {
+    const book=normalizedDrawingWorkspaces(d.drawWorkspaces)[update.drawWorkspace];
+    if(book)update.drawWorkspaces={...state.drawWorkspaces,[update.drawWorkspace]:book};
+    else update.drawWorkspace='';
   }
-  applyTheme(state.theme, false);
-  view.manual = null;
-  rebuildFmt(); syncCtypeIcon(); syncCorner(); renderLeftTools(); renderTfs();
-  try { renderWatchlist(); } catch (_) {}
-  try { renderCalendar(); } catch (_) {}
-  try { renderNewsList(); } catch (_) {}
-  try { syncSpotTaker(); } catch (_) {}
-  saveState();
-  sched();
+  if(d.lib) {
+    const lib={...state.lib};
+    for(const key of ['fav','act','group','lists'])if(d.lib[key]!=null)lib[key]=structuredClone(d.lib[key]);
+    // Restore legacy local scripts only when missing. Never roll back an edit
+    // or an explicit deletion made since that old layout was saved.
+    if(snap.version!==3&&Array.isArray(d.lib.user)){
+      const known=new Set([...lib.user.map(item=>item.id),...lib.deleted]);
+      lib.user=[...lib.user,...d.lib.user.filter(item=>item?.id&&!known.has(item.id))];
+      lib.edits={...d.lib.edits,...lib.edits};
+    }
+    update.lib=lib;
+  }
+  if(d.botSettings && botProfileReady()){
+    const safe=window.PusulaBotProfileSettings?.sanitize?.(d.botSettings);
+    if(safe)update.botSettings=safe;
+  }
+  if(d.symKey)update.symKey=d.symKey;
+  if(d.tfKey)update.tfKey=d.tfKey;
+  if(update.watchActiveId && update.watchActiveId!=='all' && !state.favLists.some(list=>list.id===update.watchActiveId))
+    update.watchActiveId=state.watchActiveId;
+  if(update.mobileWatchFavoriteId && !state.favLists.some(list=>list.id===update.mobileWatchFavoriteId))
+    update.mobileWatchFavoriteId=state.mobileWatchFavoriteId;
+  Object.assign(state,update);
+  state.flowVenues=normalizeFlowVenues(state.flowVenues);
+  // A load from the open Profile tab must not be undone by cancelling
+  // that tab, nor be saved from its old preview state.
+  if(controls)csSnap=structuredClone(Object.fromEntries(CS_PREVIEW_KEYS.map(key=>[key,state[key]])));
+  if(!saveState()){
+    Object.assign(state,before);csSnap=controls;
+    toast(chartSaveMessage());return false;
+  }
+  if(update.botSettings)restoreBotProfile();
+  applyTheme(state.theme,false);applyStudioToolbar();
+  view.manual=null;drawHistories.clear();drawingRevision++;selectedDrawId=null;
+  pineCache.clear();wlSignals.clear();
+  state.splitLayout=splitLayoutId(state.splitLayout);
+  normalizeWorkspacePane();state.splitSync=normalizedSplitSync(state.splitSync);
+  state.splitViewports=normalizedSplitViewports(state.splitViewports);
+  state.splitTimeRange=normalizedSplitTimeRange(state.splitTimeRange);
+  expandedSplitPane=null;clearSplitCursor();
+  syncCustomTfsToCatalog();rebuildFmt();syncCtypeIcon();syncCorner();renderLeftTools();renderTfs();
+  renderSplitLayout();renderFavBar();renderObjTree();renderFloatBar();
+  restoreWatchToolbarOrder();applyMobileWatchFont();renderWatchlist();renderCalendar();
+  renderNewsList();syncSpotTaker();sched();
   return true;
 }
+
 function saveChartToActiveProfile(silent = false) {
   const list = profReadAccounts();
   const em = profActiveEmail();
   const idx = list.findIndex(a => (a.email || '').toLowerCase() === em);
   if (idx < 0) return false;
-  list[idx].chartProfile = buildProfileChartSnapshot();
+  list[idx].chartProfile = buildProfileChartSnapshot(true);
   list[idx].updatedAt = Date.now();
   list[idx].lastDevice = profDeviceLabel();
   if (!profWriteAccounts(list)) {
@@ -23747,7 +23874,7 @@ function saveChartToActiveProfile(silent = false) {
 }
 function autoSyncActiveProfileChart() {
   const acc = profGetActiveAccount();
-  if (acc && acc.autoSync !== false) saveChartToActiveProfile(true);
+  if (acc && acc.autoSync !== false) scheduleProfileAutoSave();
 }
 function encodeProfileSyncCode(acc) {
   const payload = {
@@ -23881,9 +24008,13 @@ function readLayoutStore() {
   }
   const storageKey = accountWorkspace.active() ? accountWorkspace.layoutsKey
     : accountProfile ? 'pusula_layouts_v1_'+accountProfile.id : GUEST_LAYOUTS_KEY;
-  let guest = null;
-  try { guest = JSON.parse(appStorage.getItem(storageKey) || 'null'); } catch (_) {}
-  const fresh=!guest || !Array.isArray(guest.layouts) || !guest.layouts.length;
+  let guest=null,readError=null;
+  try {
+    guest=JSON.parse(appStorage.getItem(storageKey)||'null');
+    if(guest!==null && (!Array.isArray(guest.layouts)||!guest.layouts.length))
+      throw Object.assign(Error(),{workspaceInvalid:true});
+  }catch(error){readError=error;guest=null;}
+  const fresh=!guest;
   if (fresh) {
     const id = 'lay_' + Date.now().toString(36);
     guest = {
@@ -23891,76 +24022,101 @@ function readLayoutStore() {
       layouts: [{ id, name: 'Varsayılan Yerleşim', sym: curSym?.s || 'BTCUSDT', tf: curTf?.k || '4S', starred: true, shared: false, updatedAt: Date.now(), snapshot: buildProfileChartSnapshot() }]
     };
   }
-  return { mode: 'guest', holder: guest, storageKey, fresh };
+  return { mode: 'guest', holder: guest, storageKey, fresh, readError };
 }
 
-function writeLayoutStore(store) {
-  if (store.mode === 'account') {
-    store.accounts[store.idx] = store.holder;
-    store.holder.updatedAt = Date.now();
-    store.holder.lastDevice = profDeviceLabel();
-    profWriteAccounts(store.accounts);
-  } else {
-    try { appStorage.setItem(store.storageKey, JSON.stringify(store.holder)); } catch (_) {}
+function writeLayoutStore(store,silent=false) {
+  try {
+    if(store.readError)throw store.readError;
+    if(accountWorkspace.active()&&!accountWorkspace.signedWorkspace())
+      throw Object.assign(Error(),{workspaceIdentity:true});
+    if(store.mode==='account'){
+      store.accounts[store.idx]=store.holder;
+      store.holder.updatedAt=Date.now();
+      store.holder.lastDevice=profDeviceLabel();
+      appStorage.setItem(PROF_ACCOUNTS_KEY,JSON.stringify(store.accounts));
+    }else appStorage.setItem(store.storageKey,JSON.stringify(store.holder));
+    return true;
+  }catch(error){
+    if(!silent)toast(chartSaveMessage(error));
+    return false;
   }
 }
-
 function getActiveLayoutObj(store) {
   const lays = store.holder.layouts || [];
   return lays.find(l => l.id === store.holder.activeLayoutId) || lays[0] || null;
 }
-
-function profSaveActiveLayout(silent = false,store=readLayoutStore(),snap=buildProfileChartSnapshot()) {
-  const cur = getActiveLayoutObj(store);
-  if (cur) {
-    cur.sym = curSym?.s || cur.sym || 'BTCUSDT';
-    cur.tf = curTf?.k || cur.tf || '4S';
-    cur.updatedAt = Date.now();
-    cur.snapshot = snap;
-  }
-  if (store.mode === 'account') store.holder.chartProfile = snap;
-  writeLayoutStore(store);
-  if (!silent) {
-    toast(`"${cur?.name || 'Yerleşim'}" kaydedildi.`);
+function profSaveActiveLayout(silent=false,store=readLayoutStore(),snap=buildProfileChartSnapshot(!silent)) {
+  const cur=getActiveLayoutObj(store);
+  if(!cur)return false;
+  cur.sym=curSym?.s||cur.sym||'BTCUSDT';
+  cur.tf=curTf?.k||cur.tf||'4S';
+  // Timestamps shared by two devices are not independent edits; do not
+  // manufacture a merge conflict on every background preference change.
+  if(silent && accountWorkspace.active() && cur.snapshot){
+    snap.savedAt=cur.snapshot.savedAt;
+    snap.device=cur.snapshot.device;
+  }else cur.updatedAt=Date.now();
+  if(!window.PusulaBotProfileSettings && cur.snapshot?.state?.botSettings)
+    snap.state.botSettings=cur.snapshot.state.botSettings;
+  cur.snapshot=snap;
+  if(store.mode==='account')store.holder.chartProfile=snap;
+  if(!writeLayoutStore(store,silent))return false;
+  if(!silent){
+    toast(`"${cur.name||'Yerleşim'}" kaydedildi.`);
     renderProfileQuickMenu();
     renderProfileStudio();
   }
   return true;
 }
-
+let profileCopyFailed=false;
 function scheduleProfileAutoSave() {
-  // Active cloud chart changes are written immediately through accountWorkspace.storage.
-  // Named saved cloud variants stay independent: do not overwrite one another on two devices.
-  if (!profileLayoutAutosaveReady || accountWorkspace.active()) return;
-  try{
-    const store=readLayoutStore();if(store.holder.autoSync===false)return;
-    const cur=getActiveLayoutObj(store),snap=buildProfileChartSnapshot();
-    // Local active layouts used to wait 900ms, so a close before that lost the snapshot.
-    // Compare chart content (not timestamps) to avoid rewriting on paper price updates.
-    if(!store.fresh&&cur?.snapshot&&cur.snapshot.worker===snap.worker&&JSON.stringify(cur.snapshot.state)===JSON.stringify(snap.state))return;
-    profSaveActiveLayout(true,store,snap);
-  }catch{/* Active chart state was already saved; never roll back a paper record for a layout copy. */}
+  if(!profileLayoutAutosaveReady||profileLayoutApplying)return;
+  if(accountWorkspace.active()&&!accountWorkspace.signedWorkspace())return;
+  let ok=false;
+  try {
+    const store=readLayoutStore();
+    if(store.holder.autoSync===false)return;
+    const cur=getActiveLayoutObj(store);
+    // Never create large duplicate cloud layouts for accounts without a
+    // named layout, or implicitly migrate a previously manual cloud layout.
+    if(accountWorkspace.active() && (store.fresh||cur?.snapshot?.version!==3))return;
+    const snap=buildProfileChartSnapshot();
+    if(snap.state.botSettings==null && cur?.snapshot?.state?.botSettings && botProfileReady()){
+      const safe=window.PusulaBotProfileSettings?.sanitize?.(cur.snapshot.state.botSettings);
+      if(safe)snap.state.botSettings=safe;
+    }
+    if(!store.fresh && JSON.stringify(cur?.snapshot?.state)===JSON.stringify(snap.state))return;
+    ok=profSaveActiveLayout(true,store,snap);
+  }catch{}
+  if(!ok&&!profileCopyFailed)toast('Etkin grafik kaydedildi. Adlı yerleşim güncellenemedi; Yerleşimi kaydet ile yeniden deneyin.');
+  profileCopyFailed=!ok;
 }
 profileLayoutAutosaveReady=true;
 
 function profLoadLayoutById(id) {
-  const store = readLayoutStore();
-  const target = (store.holder.layouts || []).find(l => l.id === id);
-  if (!target) return false;
-  store.holder.activeLayoutId = target.id;
-  target.updatedAt = Date.now();
-  if (store.mode === 'account' && target.snapshot) store.holder.chartProfile = target.snapshot;
-  writeLayoutStore(store);
-  if (target.snapshot) {
-    applyProfileChartSnapshot(target.snapshot);
-    const sKey = target.sym || target.snapshot?.state?.symKey || target.snapshot?.state?.sym;
-    const tKey = target.tf || target.snapshot?.state?.tfKey || target.snapshot?.state?.tf;
-    if (sKey && typeof resolveSym === 'function' && typeof pickSym === 'function') {
-      const symObj = resolveSym(sKey);
-      if (symObj && symObj.s !== curSym?.s) pickSym(symObj);
+  const store=readLayoutStore();
+  const target=store.holder.layouts.find(l=>l.id===id);
+  if(!target?.snapshot)return false;
+  const previous=structuredClone(store.holder);
+  store.holder.activeLayoutId=target.id;
+  if(store.mode==='account')store.holder.chartProfile=target.snapshot;
+  if(!writeLayoutStore(store))return false;
+  profileLayoutApplying=true;
+  try {
+    if(!applyProfileChartSnapshot(target.snapshot)){
+      store.holder=previous;
+      writeLayoutStore(store);
+      return false;
     }
-    if (tKey && tKey !== curTf?.k && typeof setTimeframe === 'function') setTimeframe(tKey);
-  }
+    const sKey=target.sym||target.snapshot.state?.symKey||target.snapshot.state?.sym;
+    const tKey=target.tf||target.snapshot.state?.tfKey||target.snapshot.state?.tf;
+    if(sKey){
+      const symbol=resolveSym(sKey);
+      if(symbol&&symbol.s!==curSym?.s)pickSym(symbol);
+    }
+    if(tKey&&tKey!==curTf?.k)setTimeframe(tKey);
+  } finally {profileLayoutApplying=false;}
   toast(`"${target.name}" yerleşimi yüklendi.`);
   renderProfileQuickMenu();
   renderProfileStudio();
@@ -23982,12 +24138,12 @@ function profCreateNewLayout(fromCopy = false) {
     starred: false,
     shared: false,
     updatedAt: Date.now(),
-    snapshot: buildProfileChartSnapshot()
+    snapshot: buildProfileChartSnapshot(true)
   };
   store.holder.layouts.unshift(item);
   store.holder.activeLayoutId = id;
   if (store.mode === 'account') store.holder.chartProfile = item.snapshot;
-  writeLayoutStore(store);
+  if(!writeLayoutStore(store))return;
   toast(`"${item.name}" oluşturuldu.`);
   renderProfileQuickMenu();
   renderProfileStudio();
@@ -24001,7 +24157,7 @@ function profRenameLayout(id = null) {
   if (!next || !next.trim()) return;
   target.name = next.trim();
   target.updatedAt = Date.now();
-  writeLayoutStore(store);
+  if(!writeLayoutStore(store))return;
   toast(`Yerleşim adı "${target.name}" olarak güncellendi.`);
   renderProfileQuickMenu();
   renderProfileStudio();
@@ -24017,7 +24173,7 @@ function profDeleteLayout(id) {
   if (idx < 0) return;
   const rem = store.holder.layouts.splice(idx, 1)[0];
   if (store.holder.activeLayoutId === id) store.holder.activeLayoutId = store.holder.layouts[0].id;
-  writeLayoutStore(store);
+  if(!writeLayoutStore(store))return;
   toast(`"${rem.name}" silindi.`);
   renderProfileQuickMenu();
   renderProfileStudio();
@@ -24028,7 +24184,7 @@ function profToggleStarLayout(id) {
   const target = store.holder.layouts.find(l => l.id === id);
   if (!target) return;
   target.starred = !target.starred;
-  writeLayoutStore(store);
+  if(!writeLayoutStore(store))return;
   renderProfileQuickMenu();
   renderProfileStudio();
 }
@@ -24040,7 +24196,7 @@ function profCopyLayoutLink() {
   if (!cur.shared) {
     cur.shared = true;
     store.holder.shareLayout = true;
-    writeLayoutStore(store);
+    if(!writeLayoutStore(store))return;
   }
   const payload = { n: cur.name, s: cur.sym, tf: cur.tf, th: state.theme, tp: state.type };
   const code = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
@@ -24172,7 +24328,7 @@ function renderProfileQuickMenu() {
         <span>${cloudLiveSave?'Anlık profil kaydı':'Otomatik kaydet'}</span>
         <span class="pqm-switch"><input type="checkbox" id="pqmAutoSaveChk" ${autoSaveOn?'checked':''} ${cloudLiveSave?'disabled aria-label="Aktif çalışma alanı otomatik kaydedilir"':''}><span class="pqm-slider"></span></span>
       </label>
-      ${cloudLiveSave?'<small data-profile-live-save style="display:block;padding:2px 10px;font-size:11px;color:var(--muted)"></small><small style="display:block;padding:2px 10px;font-size:10px;color:var(--muted)">Adlı yerleşimler ayrı ve elle kaydedilir.</small>':''}
+      ${cloudLiveSave?'<small data-profile-live-save style="display:block;padding:2px 10px;font-size:11px;color:var(--muted)"></small><small style="display:block;padding:2px 10px;font-size:10px;color:var(--muted)">Etkin yerleşim: '+(store.holder.autoSync!==false&&cur?.snapshot?.version===3&&!store.fresh?'otomatik kayıt':'elle kayıt')+'.</small>':''}
       <label class="pqm-row-toggle">
         <span class="pqm-item-left"><span>Yerleşimi paylaş</span><span class="pqm-info-ico" title="Aktif yerleşim için paylaşılabilir bağlantı oluşturur">i</span></span>
         <span class="pqm-switch"><input type="checkbox" id="pqmShareChk" ${shareOn?'checked':''}><span class="pqm-slider"></span></span>
@@ -24226,7 +24382,7 @@ function renderProfileQuickMenu() {
     if(accountWorkspace.active())return;
     const st = readLayoutStore();
     st.holder.autoSync = e.target.checked;
-    writeLayoutStore(st);
+    if(!writeLayoutStore(st)){e.target.checked=!e.target.checked;return;}
     if(e.target.checked)scheduleProfileAutoSave();
     toast(e.target.checked ? 'Otomatik kaydetme açıldı.' : 'Otomatik kaydetme kapatıldı.');
     renderProfileStudio();
@@ -24236,7 +24392,7 @@ function renderProfileQuickMenu() {
     const al = getActiveLayoutObj(st);
     if (al) al.shared = e.target.checked;
     st.holder.shareLayout = e.target.checked;
-    writeLayoutStore(st);
+    if(!writeLayoutStore(st)){e.target.checked=!e.target.checked;return;}
     toast(e.target.checked ? 'Yerleşim paylaşımı açıldı.' : 'Yerleşim paylaşımı kapatıldı.');
     renderProfileStudio();
   });
@@ -24615,6 +24771,35 @@ $('#profImportFile')?.addEventListener('change', (e) => {
 
 window.__pcPaperContext=()=>({owner:accountWorkspace.paperOwner?.()||(accountWorkspace.signedWorkspace()?accountProfile?.id:null),pending:Boolean(accountSession||accountWorkspace.active()),workspace:accountWorkspace.signedWorkspace(),mobile:Boolean(accountWorkspace.mobileSession?.enabled())});
 window.__pcPaperStartup=restoreAccountSession();
+// The bot adapter exposes only whitelisted preferences, never live intent,
+// order state, session credentials, or results. Wait for the verified owner.
+function botProfileReady() {
+  const context=window.__pcPaperContext?.();
+  return context && (!context.pending || (context.owner && context.workspace));
+}
+let restoringBotProfile=false;
+function restoreBotProfile() {
+  if(!botProfileReady()||!state.botSettings||restoringBotProfile)return;
+  restoringBotProfile=true;
+  try{
+    if(window.PusulaBotProfileSettings?.restore(structuredClone(state.botSettings))===false)
+      toast('Bot ayarları bu profile ait olmadığı için uygulanmadı.');
+  }finally{restoringBotProfile=false;}
+}
+window.addEventListener('pusula-bot-settings-saved',()=>{
+  if(!botProfileReady()||restoringBotProfile||profileLayoutApplying)return;
+  const previous=state.botSettings;
+  const next=window.PusulaBotProfileSettings?.capture(structuredClone(previous));
+  if(next===undefined)return;
+  state.botSettings=next;
+  if(!saveState()){
+    state.botSettings=previous;
+    toast(chartSaveMessage());
+  }
+});
+window.addEventListener('pusula-paper-account-ready',()=>queueMicrotask(restoreBotProfile));
+window.addEventListener('DOMContentLoaded',()=>window.__pcPaperStartup?.then(restoreBotProfile),{once:true});
+
 syncReferenceAvatar();
 
 /* ======================== PREMIUM TEMA TASARIM STÜDYOSU ======================== */
@@ -24903,7 +25088,7 @@ const indicatorPlotTypes = [['line','Çizgi'],['linebr','Kesintili seri'],['step
 const indicatorShapes = [['triangleup','Yukarı üçgen'],['triangledown','Aşağı üçgen'],['labelup','Yukarı etiket'],['labeldown','Aşağı etiket'],['circle','Daire'],['square','Kare'],['diamond','Elmas'],['cross','Artı'],['xcross','Çarpı'],['arrowup','Yukarı ok'],['arrowdown','Aşağı ok'],['char','Karakter']];
 const indicatorLinePatterns = [['solid','Düz'],['dashed','Kesik'],['dotted','Noktalı']];
 const indicatorColors = {plot:'Çizim',hline:'Yatay seviye',shape:'İşaret',bar:'Mum rengi',bg:'Arka plan',fill:'Dolgu',candle:'Mum serisi',arrow:'Ok serisi'};
-let indicatorSession = null;
+
 
 function settingEsc(value) { return esc(String(value ?? '')); }
 function settingField(key, title, type, def, extra = {}) { return {path:['config',key],title,type,def,...extra}; }
@@ -25391,6 +25576,11 @@ function restoreIndicatorSession(session) {
   sched();
 }
 function openIndicatorSettings(key, trigger) {
+  // close events are delivered asynchronously. Do not let an older dialog's
+  // queued close clear a newly opened indicator's confirmed/editable state.
+  if(indicatorSession&&!indicatorDialog.open){
+    restoreIndicatorSession(indicatorSession);indicatorSession=null;
+  }
   const session = indicatorDraft(key);
   if (!session) return;
   indicatorSession = {
@@ -25413,6 +25603,7 @@ function closeIndicatorSettings() {
   indicatorDialog.close();
 }
 indicatorDialog.addEventListener('close',() => {
+  if(indicatorDialog.open)return;
   closeIndicatorStylePopover();
   const prev = indicatorSession;
   if (prev && !prev.committed) restoreIndicatorSession(prev);
@@ -25546,17 +25737,21 @@ $('#indForm').onsubmit = event => {
       }
       const other = state.flowVenues.filter(id => !Object.hasOwn(SPOT_TAKER,id));
       set(state,'flowVenues',normalizeFlowVenues([...other,...enabled]));
-      delete config.venues;
     }
-    set(session.fromModule ? state.modCfg : state.indCfg,key,config);
+    const savedConfig=key==='spotTaker'?{...config}:config;
+    if(key==='spotTaker')delete savedConfig.venues;
+    set(session.fromModule ? state.modCfg : state.indCfg,key,savedConfig);
     set(state.indAppearance,key,appearance);
   }
-  if (!saveState()) {
+  session.saving=true;
+  const stored=saveState();
+  session.saving=false;
+  if (!stored) {
     for (const [target,key,previous,present] of updates.reverse()) {
       if (present) target[key] = previous; else delete target[key];
     }
     const error = $('#indSaveError');
-    error.textContent = 'Ayarlar tarayıcıya kaydedilemedi.';
+    error.textContent = chartSaveMessage();
     error.hidden = false;
     return;
   }
@@ -25986,10 +26181,10 @@ function deleteLibraryItem(id) {
 function setIndicatorEnabled(id,enabled,{scan = false} = {}) {
   const item = libraryNativeByKey.get(id);
   if (enabled && item && libraryDeleted(item.id)) return;
-  if (id === 'volume') state.set.vol = enabled;
-  else state.ind[id] = enabled;
-  setChartIndicatorHidden(id,false);
-  saveState(); sched();
+  const change=id==='volume'?{set:{...state.set,vol:enabled}}:{ind:{...state.ind,[id]:enabled}};
+  change.hiddenIndicators=state.hiddenIndicators.filter(key=>key!==id);
+  if(!commitLibraryChange(change)){toast(chartSaveMessage());return false;}
+  sched();
   if (id === 'volume') return;
   renderWlContext();
   if (scan) scanWatchlistSignals(true);
@@ -26002,9 +26197,12 @@ function libToggle(it) {
   if (it.native === 'spotTaker') { setSpotTakerEnabled(!state.ind.spotTaker); return; }
   if (it.native === 'elliott') { setIndicatorEnabled('elliott',!isIndicatorEnabled('elliott')); return; }
   if (it.native) { setIndicatorEnabled(it.native,!isIndicatorEnabled(it.native),{scan:true}); return; }
-  const k = state.lib.act.findIndex(a => a.id === it.id);
-  if (k >= 0) { setChartIndicatorHidden('pine:'+state.lib.act[k].uid,false); state.lib.act.splice(k,1); } else {ensureAct(it.id);if(isObvxStudy(it))window.__pcSelectObvxFrame();}
-  saveState(); sched(); refreshPineEditorActions(); wlSignals.clear(); scanWatchlistSignals(true);
+  const k=state.lib.act.findIndex(a=>a.id===it.id);
+  const act=k>=0?state.lib.act.filter((a,i)=>i!==k):[...state.lib.act,createPineInstance(it.id)];
+  const hiddenIndicators=k>=0?state.hiddenIndicators.filter(key=>key!=='pine:'+state.lib.act[k].uid):state.hiddenIndicators;
+  if(!commitLibraryChange({lib:{...state.lib,act},hiddenIndicators})){toast(chartSaveMessage());return false;}
+  if(k<0&&isObvxStudy(it))window.__pcSelectObvxFrame();
+  sched(); refreshPineEditorActions(); wlSignals.clear(); scanWatchlistSignals(true);
 }
 function tfPine(tf = curTf) { const ms = tf.ms; return ms >= 2592e6 ? 'M' : ms >= 6048e5 ? 'W' : ms >= 864e5 ? String(Math.round(ms / 864e5)) + 'D' : String(Math.max(1, Math.round(ms / 6e4))); }
 const CZF_OI_INTERVALS = [
@@ -28503,9 +28701,27 @@ function pineRunInst(inst,viewport) {
   return out;
 }
 if (state.ind.arsiMtf) { migrateArsiMtf(); saveState(); }
-/* migrasyon: eski sabit MA/EMA/BB/VWAP/RSI → Klasik Pine örnekleri */
-(function () { const m = { ma:'k_sma', ema:'k_ema', bb:'k_bb', vwap:'k_vwap', rsi:'k_rsi' };
-  Object.keys(m).forEach(k => { if (state.ind[k]) { const len = state.indCfg[k] && state.indCfg[k].len; ensureAct(m[k], len ? { 'Uzunluk': len } : {}); state.ind[k] = false; } }); })();
+/* Keep customized legacy MA/EMA/BB/VWAP/RSI records in their working renderer.
+ * The prior migration copied only length, losing style, levels, hidden state,
+ * scale and pane settings. Migrate only untouched defaults, once per profile. */
+(function () {
+  if(state.nativeIndicatorMigrationV1)return;
+  const m={ma:'k_sma',ema:'k_ema',bb:'k_bb',vwap:'k_vwap',rsi:'k_rsi'};
+  Object.keys(m).forEach(k=>{
+    if(!state.ind[k])return;
+    const config=state.indCfg[k]||{},defaults=DEF_STATE.indCfg[k]||{};
+    const custom=Object.entries(config).some(([name,value])=>JSON.stringify(value)!==JSON.stringify(defaults[name]))||
+      Object.keys(state.indAppearance[k]||{}).length||state.hiddenIndicators.includes(k)||
+      state.wlEngOff?.includes(k)||Object.hasOwn(state.indScale||{},k)||
+      Object.hasOwn(state.paneHeights||{},k)||Object.hasOwn(state.set.subAxisSide||{},k);
+    // A matching new Pine may have different user settings: retain both.
+    if(custom||state.lib.act.some(item=>item.id===m[k]))return;
+    const len=config.len;
+    ensureAct(m[k],len?{'Uzunluk':len}:{});
+    state.ind[k]=false;
+  });
+  state.nativeIndicatorMigrationV1=true;
+})();
 
 function librarySection(group) {
   if (group === 'birlesik' || group === 'cblab') return 'data';
@@ -28750,7 +28966,13 @@ libMain.addEventListener('submit',event => {
   closeLibraryRename(item.id,true);
 });
 $('#legend').addEventListener('click', (e) => {
-  const x = e.target.closest('[data-pine-off]'); if (x) { setChartIndicatorHidden('pine:'+x.dataset.pineOff,false); state.lib.act = state.lib.act.filter(a => a.uid !== x.dataset.pineOff); saveState(); sched(); refreshPineEditorActions(); wlSignals.clear(); scanWatchlistSignals(true); }
+  const x=e.target.closest('[data-pine-off]');
+  if(x){
+    const uid=x.dataset.pineOff,act=state.lib.act.filter(a=>a.uid!==uid);
+    const hiddenIndicators=state.hiddenIndicators.filter(key=>key!=='pine:'+uid);
+    if(!commitLibraryChange({lib:{...state.lib,act},hiddenIndicators})){toast(chartSaveMessage());return;}
+    sched();refreshPineEditorActions();wlSignals.clear();scanWatchlistSignals(true);
+  }
 });
 
 /* ======================== UNIFIED TOP-RIGHT ALERT POPUP ======================== */
@@ -29039,7 +29261,8 @@ const watchMarketButtons=watchMarkets.map(market=>{
         if(dx)el.animate([{transform:'translateX('+dx+'px)'},{transform:'none'}],{duration:180,easing:'ease-out'});
       });
       button.focus({preventScroll:true});
-      try{localStorage.setItem('pc.watchOrder',JSON.stringify([...$('#wlMarkets').children].slice(1).map(el=>el.dataset.watchMarket)));}catch{}
+      state.watchToolbarOrder=[...$('#wlMarkets').children].slice(1).map(el=>el.dataset.watchMarket);
+      if(!saveState())toast(chartSaveMessage());
     }
     if(market.key==='kripto') wlOpenDD('crypto',button);
     else browseWatchMarket(market.key);
@@ -29048,13 +29271,21 @@ const watchMarketButtons=watchMarkets.map(market=>{
   $('#wlMarkets').appendChild(button);
   return button;
 });
-try{
-  const keys=JSON.parse(localStorage.getItem('pc.watchOrder'));
-  if(Array.isArray(keys))for(const key of keys.reverse()){
-    const button=watchMarketButtons.find(el=>el.dataset.watchMarket===key);
-    if(button)watchFavorites.after(button);
+function restoreWatchToolbarOrder() {
+  const keys=state.watchToolbarOrder;
+  const byKey=new Map(watchMarketButtons.map(el=>[el.dataset.watchMarket,el]));
+  for(const key of new Set([...(Array.isArray(keys)?keys:[]),...byKey.keys()])) {
+    const button=byKey.get(key);
+    if(button)$('#wlMarkets').appendChild(button);
+  }
+}
+try {
+  if(!state.watchToolbarOrder?.length&&!accountWorkspace.active()){
+    const saved=JSON.parse(localStorage.getItem('pc.watchOrder'));
+    if(Array.isArray(saved))state.watchToolbarOrder=saved;
   }
 }catch{}
+restoreWatchToolbarOrder();
 watchFavorites.onclick=e=>{
   e.stopPropagation();
   if(mobileWatchMounted()){
@@ -46338,7 +46569,18 @@ export default {
     const pulse=p.aiScore!=null?await PusulaBotScope.readPulseTape(h,scope.symbols,start,end,signal,{}):{};signal.throwIfAborted();
     return {raw,seeds,funding,events,start,end,unit,policy:p,strategy:cfg.strategy,defaults:{margin:kind==='avwap'?cfg.margin:100,leverage:kind==='avwap'?cfg.leverage:1,maxOpen:kind==='avwap'?cfg.maxOpen:cfg.positionLimit},...pulse};
   }
-  window.__pcNativeBotCardBridge={storage:{getItem:k=>/^pc-unified-card-v3:(avwap|czf)$/.test(k)?appStorage.getItem(k):null,setItem:(k,v)=>{if(!/^pc-unified-card-v3:(avwap|czf)$/.test(k))throw Error('Geçersiz kart ayarı');appStorage.setItem(k,v);}},host:()=>window.__pcIctHost(),session:nativeCardSession,prepare:nativeCardHistorical,
+  // Same account boundary as PusulaPaperRuntime.dataStorage. Unowned legacy
+  // drafts remain available to the guest; never adopt them into a login.
+  function nativeCardDraftKey(k){
+    if(!/^pc-unified-card-v3:(avwap|czf)$/.test(k))return null;
+    const c=window.__pcPaperContext();
+    if(c.pending&&!c.owner)return null;
+    return c.owner?'pc-paper-device-v2:'+c.owner+':data:'+k:k;
+  }
+  window.__pcNativeBotCardBridge={storage:{
+    getItem:k=>{const key=nativeCardDraftKey(k);return key?appStorage.getItem(key):null;},
+    setItem:(k,v)=>{const key=nativeCardDraftKey(k);if(!key)throw Error('Kart profili doğrulanamadı.');appStorage.setItem(key,v);}
+  },host:()=>window.__pcIctHost(),session:nativeCardSession,prepare:nativeCardHistorical,
     async start(kind,p){if(kind==='czf')return nativeCzfStart(p);const cfg=nativeAvwapCardConfig(p,avwapCloudMode());
       if(avwapCloudState()){
         if(!avwapCloudMode()||avwapLegacyOpen())throw Error('Önce eski Binance AVWAP oturumunu durdurup açık sanal kayıtları yönetiniz. Kraken kaydı ayrıdır.');
@@ -50322,9 +50564,10 @@ function trimSpotTaker() {
   }
 }
 function setSpotTakerEnabled(enabled) {
-  state.ind.spotTaker = enabled;
-  setChartIndicatorHidden('spotTaker',false);
-  saveState(); syncSpotTaker(); sched();
+  if(!commitLibraryChange({ind:{...state.ind,spotTaker:enabled},hiddenIndicators:state.hiddenIndicators.filter(key=>key!=='spotTaker')})){
+    toast(chartSaveMessage());return false;
+  }
+  syncSpotTaker(); sched();return true;
 }
 function spotTakerNumber(n) {
   const value = Math.abs(n)<1e-10 ? 0 : n;
@@ -50670,7 +50913,7 @@ window.addEventListener('storage',event=>{
   if (accountWorkspace.active()) return;
   if (event.key===CHART_STATE_STORAGE && event.newValue) {
     try {
-      const legacy=JSON.parse(event.newValue).chartPresets;
+      const legacy=JSON.parse(appStorage.getItem(CHART_STATE_STORAGE)||'{}').chartPresets;
       if (Array.isArray(legacy) && legacy.length) {
         const remaining=migrateChartPresets([...legacyChartPresets,...legacy]);
         legacyChartPresets=[...new Map(remaining.map(item=>[chartPresetKey(item),item])).values()];
@@ -51165,7 +51408,7 @@ accountWorkspace.canApplyAutomatically(()=>!document.querySelector('dialog[open]
 // The existing graph and panels stay open while safe data changes are applied.
 const remoteChartFields=new Set(['favLists','marketCapUsdMFirst50Seed','favTfs','customTfs','hiddenTfs','wlHiddenLists','wlCols','wlColumnOrder','watchActiveId',
   'watchMarketExtras','watchMarketOrder','watchSections','watchMetricPeriods','watchLayoutVersion','wlSort','binanceSymbols','binanceContracts',
-  'draw','drawWorkspaces','savedDrawDef','drawTemplates','_noFillDefV1','journal','journalSize','avwap3xgRisk','avwap3xgMobileRisk','avwap3xgRun','journalIndicator','alarms','alarmHistory','alarmHistoryClearedAt',
+  'draw','drawWorkspaces','savedDrawDef','drawTemplates','_noFillDefV1','botSettings','lockAll','favBarPos','watchToolbarOrder','journal','journalSize','avwap3xgRisk','avwap3xgMobileRisk','avwap3xgRun','journalIndicator','alarms','alarmHistory','alarmHistoryClearedAt',
   'alarmDefaults','alarmTemplates','sigLogs','czfMtfNotify','calPrefs','newsTr','newsPop','newsSourcesOff','wlEngOff','lib','pine','mobilePanelSizes','mobileWatchFontOffset','mobileWatchRowHeight','mobileWatchDayTrend','mobileWatchFavoriteId']);
 // Opening an unconfigured Radar materializes an empty filter and presets array.
 // That is not a scanner-rule edit and need not reload the other device.
@@ -51188,6 +51431,10 @@ accountWorkspace.setLiveAdapter({
     const changed=[...new Set([...Object.keys(next),...Object.keys(current)])].filter(k=>next[k]!==current[k]);
     for(const key of changed){
       if(key.startsWith(CHART_PRESET_PREFIX) || key===CHART_AUTOSAVE_KEY) continue;
+      if(key===accountWorkspace.layoutsKey && next[key] && current[key] &&
+        JSON.parse(next[key]).activeLayoutId===JSON.parse(current[key]).activeLayoutId) {
+        patch.layouts=true;continue;
+      }
       if(key==='pusulachart_radar_alarms_v3' && window.pcRadarAlarmBridge?.refreshFromWorkspace){
         patch.radar=true;
         continue;
@@ -51209,6 +51456,9 @@ accountWorkspace.setLiveAdapter({
     if (Object.hasOwn(fields,'alarms')) fields.alarms=[...fields.alarms,...state.alarms.filter(rule=>rule.sharedGroup)];
     if (Object.hasOwn(fields,'lib')) fields.lib={...DEF_STATE.lib,...fields.lib};
     Object.assign(state,fields);
+    if('botSettings' in fields)restoreBotProfile();
+    if('watchToolbarOrder' in fields)restoreWatchToolbarOrder();
+    if('lockAll' in fields||'favBarPos' in fields)renderLeftTools();
     if(Object.hasOwn(fields,'mobileWatchFontOffset')||Object.hasOwn(fields,'mobileWatchRowHeight')||Object.hasOwn(fields,'mobileWatchDayTrend'))applyMobileWatchFont();
     // Profile panel dimensions are safe live data; never reload the chart for a resize.
     if (Object.hasOwn(fields,'mobilePanelSizes') && mobileDockMedia.matches) {
@@ -51230,6 +51480,7 @@ accountWorkspace.setLiveAdapter({
     if (!$('#tfPop').classList.contains('hidden')) renderTfAllList();
     if (journalPanelOpen()) renderJournal();
     if (presetDialog.open) renderPresets();
+    if(patch.layouts && _pqmEl?.classList.contains('open'))renderProfileQuickMenu();
     if ('calPrefs' in fields) renderCalendar();
     if ('newsSourcesOff' in fields || 'newsTr' in fields) renderNewsList();
     sched(); scheduleSplitPreview();
@@ -58185,13 +58436,14 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="bot-settings-market.js?v=card3"></script>
 <script src="bot-premium-summary.js?v=20270102-gerar-bot"></script>
 <script src="bot-wheel-pnl.js?v=20270102-gerar-bot"></script>
-<script src="bot-settings-view.js?v=20270102-gerar-liste2"></script>
+<script src="bot-profile-settings.js?v=20270102-profil1"></script>
+<script src="bot-settings-view.js?v=20270102-profil1"></script>
 <script src="bot-settings-events.js?v=20270101-obvx1"></script>
 <script src="alfa-pa-v2/kraken-pairs.js?v=20261231-venue-bots"></script>
-<script src="bot-settings-adapters.js?v=20270101-close-cash"></script>
+<script src="bot-settings-adapters.js?v=20270102-profil1"></script>
 <script>window.__pcUnifiedSettingsEnabled=new URLSearchParams(location.search).get('botCardV3')==='preview'||(!['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).get('botCardV3')!=='legacy');</script>
 <script src="bot-scope.js?v=202612261608"></script>
-<script src="ict-panel.js?v=20270101-close-cash"></script>
+<script src="ict-panel.js?v=20270102-profil1"></script>
 <script src="hybrid-bot/panel.js?v=market-close1"></script>
 <script src="sniper-panel.js?v=market-close1"></script>
 <script src="star-panel.js?v=market-close1"></script>
@@ -58209,11 +58461,11 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="market-pulse/financial-review.js?v=202612261210"></script>
 <script src="bot-setup-view.js?v=202612261359"></script>
 <script src="bot-card-rules.js?v=card4"></script>
-<script src="bot-chart-tools.js?v=20270102-gerar-bot"></script>
+<script src="bot-chart-tools.js?v=20270102-profil1"></script>
 <script src="paper-market-close-data.js?v=20270101-obvx1"></script>
-<script type="module" src="rev-czf-bot-panel.mjs?v=20270101-rbb-al-sat"></script>
-<script type="module" src="obvx-bot-panel.mjs?v=20270101-obvx2"></script>
-<script type="module" src="range-bot-panel.mjs?v=20270102-gerar-liste2"></script>
+<script type="module" src="rev-czf-bot-panel.mjs?v=20270102-profil1"></script>
+<script type="module" src="obvx-bot-panel.mjs?v=20270102-profil1"></script>
+<script type="module" src="range-bot-panel.mjs?v=20270102-profil1"></script>
 <script src="don-czf-retired.js?v=1"></script>
 <script src="alfa-pa-v2/paper-session.js?v=20270101-close-cash" defer></script>
 <script src="alfa-pa-v2/research.js?v=20261225pa2" defer></script>

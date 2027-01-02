@@ -624,7 +624,7 @@ function mount(host,adapter){
    if(key==='scope'&&(el.value==='__pair_search'||el.value==='__binance_test')){openPair();return;}
    if(key==='scope'&&pairOpen)closePair(false);
    if(experiment){if(key==='scope'){experiment=null;experimentDraft=null;experimentResult=null;experimentMessage='';}else{if(key==='from'||key==='to')testDates[key]=el.value;else{experimentDraft={...experimentDraft,[key]:el.value};if(key==='allocation'&&!el.value)experimentDraft.amount=null;}experimentResult=null;experimentMessage='';refresh();return;}}
-   try{lastError='';if(key==='from'||key==='to'){testDates[key]=el.value;adapter.setDate?.(key,el.value);}else await adapter.set?.(key,el.value);refresh();}catch(e){lastError=e.message;refresh();}
+   try{lastError='';if(key==='from'||key==='to'){testDates[key]=el.value;adapter.setDate?.(key,el.value);profile?.dates(testDates);}else await adapter.set?.(key,el.value);refresh();}catch(e){lastError=e.message;refresh();}
   });if(el.type==='number')el.addEventListener('input',()=>{if(refreshing)return;try{const raw=Object.fromEntries([...controls].filter(([k])=>!computed.has(k)&&!['from','to','excel','test'].includes(k)).map(([k,v])=>[k,v.value]));estimate(raw);}catch{}});}
  };
  for(const row of fieldRows){const grid=E('div','pc-unified-grid');row.forEach(k=>field(k,grid));root.append(grid);if(row===fieldRows[0])root.append(pairPanel);}
@@ -772,7 +772,7 @@ function mount(host,adapter){
   }
  }
  async function invoke(fn){if(busy||typeof fn!=='function')return;busy=true;lastError='';refresh();try{await fn();}catch(e){lastError=e.message;}finally{busy=false;refresh();if(adapter.key==='range')requestAnimationFrame(()=>keepRangeNoticeVisible(['ÖNCE GEÇMİŞİ TEST ET','Önce Kaydet’e bas.'].includes(lastError)||!lastError&&state().highlightStatus===true));}}
- buttons.save.onclick=()=>{if(experiment)return;const fields=adapter.captureSaveFields?.()?Object.fromEntries([...controls].filter(([k,v])=>!computed.has(k)&&!['from','to','excel','test'].includes(k)&&!v.disabled).map(([k,v])=>[k,v.value])):undefined;return invoke(()=>adapter.save(fields));};resume.onclick=()=>invoke(()=>adapter.resumeOld());
+ buttons.save.onclick=()=>{if(experiment)return;const fields=adapter.captureSaveFields?.()?Object.fromEntries([...controls].filter(([k,v])=>!computed.has(k)&&!['from','to','excel','test'].includes(k)&&!v.disabled).map(([k,v])=>[k,v.value])):undefined;return invoke(async()=>{await adapter.save(fields);profile?.saved();});};resume.onclick=()=>invoke(()=>adapter.resumeOld());
  buttons.start.onclick=()=>{if(experiment)return;if(pairOpen){lastError='Önce parite seçiniz.';refresh();return;}if(state().needsSave){lastError='ÖNCE AYARLARI DÜZENLEYEREK KAYDETE BASINIZ';refresh();return;}return invoke(()=>{const s=state();if(adapter.key!=='range'&&!s.locked&&(!s.values?.scope||!s.values?.frame||!s.values?.strategy))throw Error('Liste/parite, zaman ve strateji seçiniz.');return adapter.start();});};
  buttons.stop.onclick=()=>invoke(()=>adapter.stop());
  buttons.test.onclick=()=>{if(experiment){if(experimentController){experimentController.abort();return;}return invoke(runExperiment);}if(pairOpen){lastError='Önce parite seçiniz.';refresh();return;}if(adapter.supportsTestCancel&&state().testRunning){adapter.stopTest();return;}return invoke(()=>{if(state().testRunning)return adapter.stopTest();if(!state().values?.scope)throw Error(adapter.key==='range'?'Liste veya parite seç.':'Önce liste veya parite seçiniz.');if(!testDates.from||!testDates.to)throw Error('Başlangıç ve bitiş tarihini seçiniz.');if(testDates.from>testDates.to)throw Error('Başlangıç tarihi bitişten sonra olamaz.');return adapter.backtest({...testDates});});};
@@ -877,7 +877,25 @@ function mount(host,adapter){
   });
  }
  for(const k of ['rules','info','history'])buttons[k].onclick=()=>showSection(k);
- refresh();return {root,refresh,renderHistory,clearError(){lastError='';},progress(text){status.textContent=out.title=text;},close(){root.remove();},controls};
+ const profile=window.PusulaBotProfileSettings?.register(adapter.key,{
+   bound:()=>root.isConnected,
+   retain:adapter.retainProfile,
+   read:previous=>adapter.key==='range'?adapter.readProfile(previous):{values:adapter.readProfile?.(),...testDates},
+   restore(item){
+     if(busy||experiment||pairOpen||root.contains(document.activeElement)&&document.activeElement.matches('input,select'))return;
+     const s=state();
+     if(s.locked||s.canStop||s.testRunning||s.phase==='waiting'||!adapter.restoreProfile)return;
+     if(adapter.key!=='range'){
+       if(item.values.strategy!=='all'&&!s.strategies?.some(([id])=>id===item.values.strategy))return;
+       if(s.strategyAll===false&&item.values.strategy==='all')return;
+     }
+     // Only hydrate an idle editor. The existing Save and Start controls retain
+     // their own validations; never dispatch a click or change at the engine.
+     if(adapter.restoreProfile(item)===false)return;
+     testDates={from:item.from,to:item.to};lastError='';refresh();
+   }
+ });
+ refresh();return {root,refresh,renderHistory,pruneProfile(){profile?.prune();},rebindProfile(){testDates={from:'',to:''};profile?.rebind();},clearError(){lastError='';},progress(text){status.textContent=out.title=text;},close(){root.remove();},controls};
 }
 function openRadar(key){
  const v=document.querySelector('[data-unified-bot="'+key+'"]'),card=v?.closest('.radar-bot');

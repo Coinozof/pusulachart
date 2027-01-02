@@ -245,6 +245,14 @@ function mount(){
         testRunning:!!test,canAlarm:true};
     },
     riskContext:()=>({leverage:1,frameCount:1}),
+    readProfile:()=>current()?read(storage,FORM):null,
+    restoreProfile({values}){
+      if(active()||!current())return false;
+      const candidate={...values,...fixedProfile};
+      if(JSON.stringify(policy.normalize(draft))!==JSON.stringify(policy.normalize(candidate))){
+        draft=candidate;saved=null;status('Profil ayarları yüklendi. Başlatmadan önce kaydedin.');
+      }
+    },
     set(k,v){
       if(active()||!capabilities[k])throw Error('Bu alan etkin oturumda değiştirilemez.');
       draft={...draft,[k]:v};if(k==='allocation'&&!v)draft.amount=null;saved=null;

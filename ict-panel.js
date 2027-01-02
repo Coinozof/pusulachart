@@ -137,7 +137,8 @@ function fireAlarms(cfg){
  }
  if(alarmCard){alarmCard.querySelector('.ict-alarm-log').textContent=alarmLog.join('\n')||'Henüz bildirim yok.';}
 }
-function syncOrb(){
+function syncOrb(){renderOrb(true);}
+function renderOrb(write){
  window.pcRadarSummary?.setPhase(summaryKey,running&&!resumePending&&!snapshotError&&lastGoodEnd>0?'active':running||waiting?'waiting':'idle');
  if(!orb)return;
  const visible=$('ictOverlay').checked;
@@ -145,7 +146,7 @@ function syncOrb(){
  const eye=$('ictEye');eye.setAttribute('aria-pressed',String(visible));eye.title=visible?'Grafikte gizle':'Grafikte göster';eye.setAttribute('aria-label',eye.title);eye.querySelector('.ict-eye-slash').style.display=visible?'none':'';
  $('ictShowChart').classList.toggle('on',attached&&visible);
  $('ictShowChart').textContent=attached&&visible?'Grafikte göster ✓':'Grafikte göster';
- try{storage.setItem(cfgKey+'_chart',JSON.stringify({attached,alarmPrefs}));}catch{}
+ if(write)try{storage.setItem(cfgKey+'_chart',JSON.stringify({attached,alarmPrefs}));}catch{}
 }
 function setupChart(){
  try{const v=JSON.parse(storage.getItem(cfgKey+'_chart')||'{}');attached=!!v.attached;alarmPrefs={...alarmPrefs,...v.alarmPrefs};}catch{}
@@ -183,12 +184,20 @@ function setupChart(){
  card.addEventListener('change',persist);
  alarmBtn.onclick=()=>{closeOther();closeSettings();alarmCard.hidden=false;};
  ball.onclick=()=>{const open=orb.classList.toggle('open');ball.setAttribute('aria-expanded',String(open));};
- eye.onclick=()=>{overlay.checked=!overlay.checked;persist();syncOrb();host()?.sched?.();};
- remove.onclick=()=>{attached=false;orb.classList.remove('open');ball.setAttribute('aria-expanded','false');closeSettings();alarmCard.hidden=true;syncOrb();host()?.sched?.();};
- $('ictShowChart').onclick=()=>{attached=true;overlay.checked=true;persist();syncOrb();host()?.sched?.();};
+ const profile=window.PusulaBotProfileSettings;
+ const saveLayer=()=>{if(runtime.isCurrent())profile?.saveLayer('ict',attached,overlay.checked);};
+ const restoreLayer=()=>{
+   const layer=profile?.layer('ict');
+   if(!layer||!runtime.isCurrent())return;
+   attached=layer.attached;overlay.checked=layer.visible;renderOrb(false);host()?.sched?.();
+ };
+ window.addEventListener('pusula-bot-layer-settings',restoreLayer);
+ eye.onclick=()=>{overlay.checked=!overlay.checked;persist();syncOrb();saveLayer();host()?.sched?.();};
+ remove.onclick=()=>{attached=false;orb.classList.remove('open');ball.setAttribute('aria-expanded','false');closeSettings();alarmCard.hidden=true;syncOrb();saveLayer();host()?.sched?.();};
+ $('ictShowChart').onclick=()=>{attached=true;overlay.checked=true;persist();syncOrb();saveLayer();host()?.sched?.();};
  for(const event of ['pointerdown','dblclick','touchstart'])orb.addEventListener(event,e=>e.stopPropagation(),{passive:true});
- overlay.onchange=()=>{persist();syncOrb();host()?.sched?.();};
- syncOrb();
+ overlay.onchange=()=>{persist();syncOrb();saveLayer();host()?.sched?.();};
+ syncOrb();restoreLayer();
 }
 return {boot,paint:(ctx,e)=>{if(!runtime.isCurrent()||!attached||!$('ictOverlay')?.checked)return;const r=snapshots.get(norm(e.curSym?.s));const src=e.curSym?.src;const isUsdM=src==='bnf'||String(e.curSym?.s).endsWith('.P');const isSpot=src==='bn';if(!r||(!isUsdM&&!isSpot))return;paint(ctx,e,r,isSpot&&!isUsdM,running&&!snapshotError&&!errors.has(norm(e.curSym?.s)),resultMode!=='fixed');}};
 }

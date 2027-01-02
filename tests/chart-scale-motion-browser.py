@@ -8,10 +8,22 @@ URL = os.getenv("PUSULA_TEST_URL", "http://127.0.0.1:18973/")
 assert urlsplit(URL).hostname in ("localhost", "127.0.0.1", "::1")
 FEEDS = Path(__file__).with_name("chart-performance").joinpath("feeds.js").read_text()
 BRIDGE = """
+// One synthetic slow paint delays real presentation, not the feed clock.
+// The normal test remains unchanged in its intermediate-frame assertions.
+let motionTestPaintCost=0;
+const motionTestOriginalPresented=chartMotionFramePresented;
+chartMotionFramePresented=(began,finished)=>{
+  if(motionTestPaintCost){
+    const until=performance.now()+motionTestPaintCost;motionTestPaintCost=0;
+    while(performance.now()<until) { /* Deliberately slow this single real frame. */ }
+  }
+  motionTestOriginalPresented(began,finished??performance.now());
+};
 window.motionQA = {
   ready:()=>!isLoading && bars.length>100 && openingChart!==loadSeq && scale.hiPad>0,
   info:()=>({enabled:state.set.smoothZoomScroll,hi:scale.hiPad,lo:scale.loPad,
-    off:view.off,x:xOf(bars.length-1),bw:paintView.bw,goal:view.bw,manual:view.manual,active:!!chartMotion}),
+    off:view.off,x:xOf(bars.length-1),bw:paintView.bw,goal:view.bw,manual:view.manual,active:!!chartMotion,
+    tweening:chartMotion?.time?.start!=null||chartMotion?.price?.start!=null,paintCost:chartPaintCost,clock:performance.now()}),
   zoom:()=>zoomAt(1.25,L.pw*.7),
   manual:()=>{ensureManual();sched()},
   past:()=>{view.off=-12;sched()},
@@ -23,11 +35,17 @@ window.motionQA = {
     } else bars[bars.length-1]=next;
     sched();
   },
+  slowFeed:()=>{motionTestPaintCost=200;motionQA.feed(true)},
   samples:async fn=>{
     const samples=[motionQA.info()];
-    fn();
-    const end=performance.now()+490;
-    do {await new Promise(requestAnimationFrame); samples.push(motionQA.info())} while (performance.now()<end);
+    const start=performance.now();fn();
+    do {
+      await new Promise(requestAnimationFrame);samples.push(motionQA.info());
+      const elapsed=performance.now()-start;
+      if(elapsed>=490&&!samples.at(-1).tweening&&!pendingDraw)break;
+    } while(performance.now()-start<2500);
+    // Don't mistake a frame with an unfinished tween for its target.
+    if(samples.at(-1).tweening)throw Error('Animation did not settle within observation budget');
     return samples;
   }
 };
@@ -101,6 +119,13 @@ if(!localStorage.getItem('pusula_terminal_v5'))
     assert inter and any(first["x"]+.001<a["x"]<last["x"]+last["bw"]-.001 for a in bars),bars
     ticks=samples("motionQA.feed(false)")
     assert all(abs(row["x"]-last["x"])<.01 for row in ticks)
+    # An isolated slow paint must still display a genuine intermediate
+    # horizontal and price coordinate (not just eventually reach the target).
+    slow=samples("motionQA.slowFeed()")
+    sa,sb=slow[0],slow[-1]
+    assert sb["hi"]>sa["hi"] and sa["off"]==sb["off"] and abs(sa["x"]-sb["x"])<.01,slow
+    assert any(sa["hi"]<x["hi"]<sb["hi"] for x in slow),slow
+    assert any(sa["x"]+.001<x["x"]<sb["x"]+sb["bw"]-.001 for x in slow),slow
     zoom=samples("motionQA.zoom()")
     assert any(zoom[0]["bw"]<x["bw"]<zoom[-1]["bw"] for x in zoom),zoom
     page.evaluate("motionQA.manual()")
@@ -111,7 +136,7 @@ if(!localStorage.getItem('pusula_terminal_v5'))
     hist=samples("motionQA.feed(true)")
     assert hist[-1]["off"]==-13,hist
     assert not errors,errors
-    print(width,"PASS",len(inter),"intermediate price frames; on/off, reload, live, intrabar, zoom, manual, history",flush=True)
+    print(width,"PASS",len(inter),"intermediate price frames; heavy paint, on/off, reload, live, intrabar, zoom, manual, history",flush=True)
     page.close()
 
 with sync_playwright() as pw:

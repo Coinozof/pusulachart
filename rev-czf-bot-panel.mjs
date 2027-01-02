@@ -197,6 +197,14 @@ function mount(){
 'TP1 · '+Math.round(100*tp1Ratio((running?state?.policy:draft)?.strategy))+'%: AL önceki iki mumun en düşük izleme sınırının altında, SAT en yüksek izleme sınırının üstünde kapanır ve maliyet sonrası kâr varsa gerçekleşir. Kalan pozisyon koruyucu yapı veya gerçek çıkışla kapanır. TP sonrasında aynı yönlü yeni takip çizgisi oluşur ve ters sinyal yoksa, yeterli kasa ile son TP’de kapatılan aynı coin adedi eklenir. Yeni takip sınırı ters yönde kapanışla kırılırsa yalnız eklenen adet kapatılır (kâr veya zarar); AL ve SAT simetriktir.',
 'KASA · Ayrı sanal kasa; seçili parite, zaman, kaldıraç, miktar ve işlem limitleri uygulanır. MACD yalnız destekleyici; tek başına giriş değildir. Gerçek emir yok.'],info:()=>cloudMode?['Bulut: Kraken Spot BTC/USDT 15/30 dk, 1/4 saat ve günlük, 1× sanal. Geçmiş testler USD-M verisiyle ayrı yürür. Eski yerel kayıtlar korunur.']:['USD-M gerçek kapanmış mumlar ve ileri işlemde güncel alış/satış fiyatı. Geçmiş test ile canlı sanal işlemler ayrı.'],renderAlarm:parent=>{if(typeof root.__pcRenderResearchAlarm!=='function')throw Error('RBB alarmı hazır değil; tekrar açın.');root.__pcRenderResearchAlarm(KEY,parent);},alarm:()=>{const a=$('revChartAlarm');if(!a)throw Error('RBB alarmı hazır değil.');a.click();}};
  $('revSettings').onclick=()=>{$('revBody').hidden=!$('revBody').hidden;card.classList.toggle('side-bot-open',!$('revBody').hidden);$('revSettings').setAttribute('aria-expanded',String(!$('revBody').hidden));view?.refresh();};$('revStop').onclick=stop;$('revNew').onclick=()=>{if(!runtime.canArchive()||!state||Object.keys(state.positions).length)return;archives.push(...history(state));state=null;symbols=[];anchors={};cache.clear();requireSave();persist();refresh();};
+ adapter.readProfile=()=>runtime.isCurrent()?JSON.parse(storage.getItem(store)||'null'):null;
+ adapter.restoreProfile=({values})=>{
+   if(!runtime.isCurrent()||runtime.wasActive()||running||busy||testRunning||cloudMode&&(cloudActive()||cloudBusy()))return false;
+   if(signature(draft)!==signature(values)){
+     draft=paperDraft(values);saved=false;
+     setMessage('Profil ayarları yüklendi. Başlatmadan önce kaydedin.');
+   }
+ };
  const current=adapter.current;
  adapter.current=()=>K.cloudCard(current(),cloudMode,host(),$('scan-bar-list')?.value||'');
  $('revBody').dataset.pcUnifiedPreview='1';view=V().mount($('revBody'),adapter);
