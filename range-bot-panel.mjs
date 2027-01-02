@@ -105,8 +105,20 @@ function mount(){
      return {...p,id,side:side===1?'LONG':'SHORT',source:mobile?'ai_sim_mobile':'ai_sim',runDevice:mobile?'mobile':'desktop',quote:'USDT',researchPaper:true};
    });
  }
+ function checkpointError(){
+  const reason=runtime.checkpointIssue?.();
+  const detail={
+   quota:'Tarayıcıda yer yetersiz. Testi Excel’e indirin. Yer açılınca tekrar Kaydet’e basın.',
+   changed:'Başka bir sekme kaydı değiştirdi. Testi Excel’e indirin; güncel kayıtla devam edin.',
+   unavailable:'Tarayıcı depolamasına erişilemiyor. Testi Excel’e indirin.',
+   profile:'Profil değişti. Doğru hesabı kontrol edin.',
+   verify:'Kayıt doğrulanamadı. Testi Excel’e indirin ve tekrar deneyin.',
+   invalid:'Sanal kayıt okunamadı. Mevcut veriler silinmedi.'
+  };
+  return Error('Kayıt yapılamadı: '+(detail[reason]||'Önceki sanal durum korunuyor.'));
+ }
  const persist=next=>{
-  if(!own()||!runtime.save(next,false))throw Error('Kayıt yapılamadı, önceki sanal durum korunuyor.');
+  if(!own()||!runtime.save(next,false))throw checkpointError();
   state=next;
  };
  const busy=()=>running||starting||closing||!!job;
@@ -269,7 +281,10 @@ function mount(){
   finally{job=null;jobMembers=null;refresh();}
  }
  function saveProfiles(){
-  if(!own()||starting||closing||job)return;
+  return runtime.saveRangeProfiles(commitProfiles);
+ }
+ function commitProfiles(){
+  if(!own()||starting||closing||job)throw Error('Kayıt yapılamadı: bot durumu değişti.');
   membership();
   if(!canSave())throw Error('ÖNCE GEÇMİŞİ TEST ET');
   const cfg=config(),tested=new Set(draft.incremental?covered():[]),picks=new Set(cfg.symbols),profiles=new Map();
@@ -310,20 +325,19 @@ function mount(){
   draftSaved=true;
   status('Ayarlar kaydedildi. '+(running?'Mevcut bot çalışıyor.':'Botu başlat.')+' · '+passText(ids.length,tested.size)+(skipped.length?' Açık işlemi/bakiyesi nedeniyle eklenmedi: '+skipped.join(', '):''));
  }
- function install(){
-  if(!canSet())return;
+ function prepareInstall(replaced){
   if(!validTest())throw Error('ÖNCE GEÇMİŞİ TEST ET');
-  const sig=receiptSig(),lanes={...state.lanes},arch=[...(state.archives||[])],at=Date.now(),ids=[];let n=0;
+  const sig=receiptSig(),lanes={...state.lanes},arch=[...(state.archives||[])],at=Date.now(),ids=[];
   for(const p of savedProfiles()){
    const id=profileKey(p.scope,p.symbol),l=lanes[id],same=sameSetup(l,p);
    if(l?.position&&(!same||l.blocked))continue;
    if(same){lanes[id]={...l,testSignature:sig,...(l.blocked?{blocked:false,removedAt:null,edge:boundary(l.profile.frame,at)}:{})};ids.push(id);continue;}
-   if(l){arch.push(...display(l));delete quotes[id];cache.delete(id);}
-   lanes[id]={...buildLane(p.best,p.scope,p.symbol,p.cash,at),testSignature:sig};ids.push(id);n++;
+   if(l){arch.push(...display(l));replaced.push(id);}
+   lanes[id]={...buildLane(p.best,p.scope,p.symbol,p.cash,at),testSignature:sig};ids.push(id);
   }
   if(!ids.length)throw Error('Geçerli kayıt bulunamadı. Açık veya geçersiz profiller değiştirilmedi.');
   const plans={...(state.plans||{}),[sig]:{ids,installedAt:at}};
-  persist({...state,lanes,plans,archives:arch,form:{...config(),scopeValue}});status(ids.length+' kayıtlı profil hazırlandı; '+n+' yeni kasa.');
+  return {...state,lanes,plans,archives:arch,form:{...config(),scopeValue}};
  }
 
  function membership(){
@@ -437,29 +451,35 @@ function mount(){
   finally{if(scan===ctrl)scan=null;refresh();}
  }
  function start(){
-  if(!canSet()||!runtime.canStop())return;
+  if(!canSet())return;
+  if(!runtime.canStop())throw checkpointError();
   membership();
   // Never accept a different list, ticker, test range or cash setting's receipt.
   if(!validTest())throw Error('ÖNCE GEÇMİŞİ TEST ET');
   if(validDraft()&&!draftSaved)throw Error('Önce Kaydet’e bas.');
-  membership();let ids=readyIds();
+  membership();const ids=readyIds();
   if(!ids.length){
    const profiles=savedProfiles();
    if(!profiles.length)throw Error('Önce Kaydet’e bas.');
    if(profiles.every(p=>{const l=state.lanes[profileKey(p.scope,p.symbol)];return depleted(l)&&sameSetup(l,p);}))throw Error('Bakiye tükendi. Yeni işlem açılamaz.');
    for(const p of profiles){const l=state.lanes[profileKey(p.scope,p.symbol)];if(l?.position&&(l.blocked||l.profile.frame!==p.best.frame||l.profile.period!==p.best.period||l.profile.multiplier!==p.best.multiplier||l.initial!==p.cash))throw Error('Açık sanal işlem korunuyor. Farklı kurulum için önce kapatın.');}
-   install();ids=readyIds();
   }
-  if(!ids.length&&selectedIds().some(id=>depleted(state.lanes[id])))throw Error('Bakiye tükendi. Yeni işlem açılamaz.');
-  if(!ids.length)throw Error('Geçerli kayıt bulunamadı. Önce geçmişi test et.');
+  const requested=configKey();
   starting=true;refresh();
   runtime.start(()=>{
    starting=false;try{
-    membership();const checked=readyIds();
-    if(!checked.length||checked.join()!==ids.join())throw Error('ÖNCE GEÇMİŞİ TEST ET');
-    const lanes={...state.lanes},at=Date.now();activeIds=new Set(checked);
+    // Stage installation + start under the same lock as Save. One verified
+    // write commits both; no half-installed lanes if quota runs out.
+    membership();
+    if(requested!==configKey()||!validTest()||validDraft()&&!draftSaved)throw Error('ÖNCE GEÇMİŞİ TEST ET');
+    const replaced=[],next=ids.length?state:prepareInstall(replaced);
+    const checked=readyProfileIds(next,receiptSig(),selectedIds());
+    if(!checked.length||ids.length&&checked.join()!==ids.join())throw Error('ÖNCE GEÇMİŞİ TEST ET');
+    const lanes={...next.lanes},at=Date.now();
     for(const id of checked){const l=lanes[id];if(!l.position&&!l.blocked)lanes[id]={...l,edge:boundary(l.profile.frame,at)};}
-    persist({...state,lanes});running=true;status('Sanal bot çalışıyor. İlk yeni mum kapanışı bekleniyor. · '+passText(checked.length,covered().length));void tick();return true;
+    persist({...next,lanes});
+    for(const id of replaced){delete quotes[id];cache.delete(id);}
+    activeIds=new Set(checked);running=true;status('Sanal bot çalışıyor. İlk yeni mum kapanışı bekleniyor. · '+passText(checked.length,covered().length));void tick();return true;
    }catch(e){status(e.message);return false;}
   },e=>{starting=false;status(e);});
  }
