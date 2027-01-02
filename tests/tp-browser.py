@@ -20,7 +20,11 @@ fixture="""window.tpQA={ready:()=>!isLoading&&bars.length>90&&openingChart!==loa
     alarms:o.alertConds.map(a=>({title:a.title,count:a.bars.length})),lines:o.lines.filter(l=>!l.d).length,
     labels:o.labels.filter(l=>!l.d).map(l=>l.text),fills:o.linefills.filter(l=>!l.d&&!l.a?.d&&!l.b?.d).length,
     table:Object.values(o.tables[0]?.cells||{}),styles:o.styles.filter(s=>s.kind==='shape').map(s=>s.title)};
- },visible:()=>{const i=state.lib.act.find(x=>x.id==='p_tp');return !!i&&chartIndicatorVisible('pine:'+i.uid);},
+ },labelY:()=>{const i=state.lib.act.find(x=>x.id==='p_tp'),o=i&&(pineChartResults.get(i.uid)?.out||pineCache.get(i.uid)?.out);return o?.labels.filter(l=>!l.d).map(l=>scale.y(l.y))||[];},
+ manual:()=>{const range={lo:scale.loPad,hi:scale.loPad+(scale.hiPad-scale.loPad)*.91,lg:scale.lg};view.manual=range;sched();return range;},
+ scaleBounds:()=>({lo:scale.loPad,hi:scale.hiPad,lg:scale.lg}),
+ reset:()=>{view.manual=null;sched();},
+ visible:()=>{const i=state.lib.act.find(x=>x.id==='p_tp');return !!i&&chartIndicatorVisible('pine:'+i.uid);},
  field:(name)=>indicatorSession.fields.findIndex(f=>f.title===name),dialog:()=>!!indicatorSession};\n"""
 def tpQA_errors(errors):
  return [e for e in errors if not re.fullmatch(r'/(?:www|fapi)\.binance\.com/(?:fapi/v1|api/v3)/(?:ticker/24hr|klines)(?:\?.*)? due to access control checks\.',e)]
@@ -43,8 +47,18 @@ with sync_playwright() as pw:
      res=r.fetch();body=res.text();key='accountWorkspace.canApplyAutomatically(()=>';assert body.count(key)==1
      return r.fulfill(response=res,body=body.replace(key,fixture+key))
     return r.continue_()
-   if not re.match(r'^/(?:fapi/v1|api/v3)/',u.path):return r.abort()
    def send(x):return r.fulfill(json=x,headers={'Access-Control-Allow-Origin':'*'})
+   # The terminal loads background headlines/quotes independent of TP. Return
+   # realistic empty, same-origin-safe fixtures rather than letting the browser
+   # report CORS exceptions from intentionally blocked unrelated requests.
+   if u.hostname=='news.treeofalpha.com':return send([])
+   if u.hostname=='min-api.cryptocompare.com':return send({'Data':[]})
+   if u.hostname=='api.rss2json.com':return send({'status':'ok','items':[]})
+   if u.hostname=='api.allorigins.win':
+    if 'treeofalpha.com' in q.get('url','') or 'ff_calendar' in q.get('url',''):return send([])
+    return r.fulfill(body='<?xml version="1.0"?><rss version="2.0"><channel></channel></rss>',content_type='application/rss+xml',headers={'Access-Control-Allow-Origin':'*'})
+   if u.hostname=='pusula-veri.coinozof.workers.dev' and u.path=='/quotes':return send({'quotes':[]})
+   if not re.match(r'^/(?:fapi/v1|api/v3)/',u.path):return r.abort()
    if u.path.endswith('/ticker/24hr'):
     rows=[{'symbol':'BTCUSDT','lastPrice':'100','priceChangePercent':'0','volume':'20','quoteVolume':'2000'}]
     return send(next((x for x in rows if x['symbol']==q.get('symbol')),rows))
@@ -101,6 +115,14 @@ with sync_playwright() as pw:
    page.wait_for_function("tpPainted.includes('SPB [JOAT]') && tpPainted.some(t=>/^TP1 /.test(t))",timeout=25000)
    uid=page.evaluate('tpQA.inst().uid')
    page.screenshot(path=os.path.join(os.path.dirname(os.path.dirname(__file__)),'..',f'tp-{engine}-{width}.png'))
+   if width<=320:
+    # The live canvas label positions must preserve their true prices without
+    # sitting under the wrapped OHLC header. Manual zoom is never overridden.
+    assert min(page.evaluate('tpQA.labelY()'))>=98,page.evaluate('tpQA.labelY()')
+    manual=page.evaluate('tpQA.manual()')
+    page.wait_for_function('m=>Math.abs(tpQA.scaleBounds().lo-m.lo)<1e-8&&Math.abs(tpQA.scaleBounds().hi-m.hi)<1e-8&&tpQA.scaleBounds().lg===m.lg',arg=manual,timeout=15000)
+    page.evaluate('tpQA.reset()')
+    page.wait_for_function('Math.min(...tpQA.labelY())>=98',timeout=15000)
    # Real alarm modal offers the two source conditions, not guessed labels;
    # do not create an alarm or make a live request.
    pill=orb(uid);hit(pill.locator('[data-pine-al]'))

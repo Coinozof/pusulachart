@@ -12377,9 +12377,16 @@ function* paintPineSteps(ctx,out,X){
         const yy=y(l.y),txt=String(l.text||''),ink=color(l.textcolor,'#fff'),bg=color(l.color,'rgba(120,123,134,.85)');
         if(!Number.isFinite(yy)||yy<top||yy>bottom)continue;
         ctx.save();ctx.font=size+'px sans-serif';ctx.textBaseline='middle';ctx.textAlign='left';
-        const width=ctx.measureText(txt).width+8,height=size+5,left=Math.max(0,Math.min(x+4,pw-width-1));
+        const width=ctx.measureText(txt).width+8,height=size+5;
+        // Leave the mobile indicator orb rail clear; the label still points
+        // to the original time and exact Y price through a thin level line.
+        const left=Math.max(0,Math.min(Math.max(x+4,pw<300?52:0),pw-width-1));
+        const pointer=x<left-4?left-4:x;
         tpLabelBounds.push({left:Math.min(left,x),right:Math.max(left+width,x),top:yy-height/2,bottom:yy+height/2});
-        if(bg){ctx.fillStyle=bg;ctx.beginPath();ctx.moveTo(left,yy-height/2);ctx.lineTo(left+width,yy-height/2);ctx.lineTo(left+width,yy+height/2);ctx.lineTo(left,yy+height/2);ctx.lineTo(left,yy+3);ctx.lineTo(x,yy);ctx.lineTo(left,yy-3);ctx.closePath();ctx.fill();}
+        if(bg){
+          if(pointer!==x){ctx.strokeStyle=bg;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x,yy);ctx.lineTo(pointer,yy);ctx.stroke();}
+          ctx.fillStyle=bg;ctx.beginPath();ctx.moveTo(left,yy-height/2);ctx.lineTo(left+width,yy-height/2);ctx.lineTo(left+width,yy+height/2);ctx.lineTo(left,yy+height/2);ctx.lineTo(left,yy+3);ctx.lineTo(pointer,yy);ctx.lineTo(left,yy-3);ctx.closePath();ctx.fill();
+        }
         if(ink){ctx.fillStyle=ink;ctx.fillText(txt,left+4,yy);}ctx.restore();continue;
       }
       badge(x,y(l.y),{
@@ -12468,8 +12475,8 @@ function* paintPineSteps(ctx,out,X){
         // strip. Keep the dashboard in the right plot margin but move it out
         // of the title and price-label rectangles at every zoom/scroll.
         const safeTop=top+Math.min(pw<700?82:64,Math.max(6,(bottom-top)*.22));
-        const gap=5, maxY=bottom-6;
-        const maxFit=Math.min(1,(pw-12)/W,(maxY-safeTop)/H);
+        const gap=5, maxY=bottom-6, minLeft=pw<300?52:6;
+        const maxFit=Math.min(1,(pw-minLeft-6)/W,(maxY-safeTop)/H);
         const labels=tpLabelBounds;
         const candidate=(scale,left)=>{
           const w=W*scale,h=H*scale;
@@ -12487,7 +12494,7 @@ function* paintPineSteps(ctx,out,X){
           const scale=maxFit*(1-n*.045);
           if(scale<=0)break;
           const right=pw-W*scale-6;
-          for(const left of [right,...labels.map(r=>r.left-W*scale-gap).filter(l=>l>=6&&l<right).sort((a,b)=>b-a)]){
+          for(const left of [right,...labels.map(r=>r.left-W*scale-gap).filter(l=>l>=minLeft&&l<right).sort((a,b)=>b-a)]){
             placement=candidate(scale,left);if(placement)break;
           }
         }
@@ -15224,6 +15231,19 @@ function* drawChart() {
   if (view.manual && view.manual.lg !== lg) view.manual = null;
   if (view.manual && !(view.manual.hi > view.manual.lo)) view.manual = null;
   if (view.manual) { loPad = view.manual.lo; hiPad = view.manual.hi; }
+  else if(!state.set.priceOnly&&pw<300){
+    // At 320px and narrower the OHLC heading may wrap to three rows.
+    // Reserve its height only if an actual visible TP label would overlap;
+    // keep the price mapping otherwise and never modify the manual scale.
+    const fraction=Math.max(0,Math.min(.23,(Math.min(100,mainH*.23)-14)/Math.max(1,mainH-22)));
+    const extra=fraction/(1-fraction);
+    for(const {out} of pineList)if(out.builtinTP)for(const l of out.labels){
+      if(l.d||l.x<i0||l.x>i1||!Number.isFinite(l.y)||(lg&&l.y<=0))continue;
+      const value=lg?Math.log(l.y):l.y;
+      if(state.set.invert)loPad=Math.min(loPad,value-(hiPad-value)*extra);
+      else hiPad=Math.max(hiPad,value+(value-loPad)*extra);
+    }
+  }
   [loPad,hiPad]=chartPriceMotion(loPad,hiPad,lg);
   const pxT = 14, pxB = mainH - 8, invt = !!state.set.invert;
   const y = (p) => { const v = lg ? Math.log(Math.max(p, 1e-9)) : p; const k = (hiPad - v) / (hiPad - loPad); return pxT + (invt ? 1 - k : k) * (pxB - pxT); };

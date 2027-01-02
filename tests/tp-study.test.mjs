@@ -158,11 +158,11 @@ test('actual TP canvas renderer extends risk/reward, fits the dashboard and avoi
  assert.ok(start>0&&end>start);
  const drawCtx=vm.createContext({pineRevPresentationShapes:s=>s,pineRevBadgeSlots:()=>new Map(),pineCandleIndex:()=>0});
  vm.runInContext(html.slice(start,end),drawCtx);
- const paths=[],texts=[],scales=[],rects=[],stack=[];let path=[],tr=[1,1,0,0];
+ const paths=[],texts=[],scales=[],rects=[],strokes=[],stack=[];let path=[],tr=[1,1,0,0];
  const methods={
   beginPath(){path=[]},moveTo(x,y){path.push([x,y])},lineTo(x,y){path.push([x,y])},
   fill(){paths.push({color:this.fillStyle,points:[...path]})},
-  stroke(){},fillText(text,x,y){texts.push({text,x:x*tr[0]+tr[2],y:y*tr[1]+tr[3]})},measureText(text){return {width:String(text).length*7}},
+  stroke(){strokes.push([...path])},fillText(text,x,y){texts.push({text,x:x*tr[0]+tr[2],y:y*tr[1]+tr[3]})},measureText(text){return {width:String(text).length*7}},
   save(){stack.push([...tr])},restore(){tr=stack.pop()},
   translate(x,y){tr[2]+=x*tr[0];tr[3]+=y*tr[1]},
   fillRect(x,y,w,h){rects.push({left:x*tr[0]+tr[2],right:(x+w)*tr[0]+tr[2],top:y*tr[1]+tr[3],bottom:(y+h)*tr[1]+tr[3]})},
@@ -170,16 +170,19 @@ test('actual TP canvas renderer extends risk/reward, fits the dashboard and avoi
  };
  const canvas=new Proxy(methods,{get(t,k){return k in t?t[k]:()=>{}},set(t,k,v){t[k]=v;return true}});
  const first=Math.max(0,i-50);
- for(const step of drawCtx.paintPineSteps(canvas,out,{bars:visible,xOf:k=>5+(k-first)*3,y:p=>200-(p-100)*2,i0:first,i1:i,bw:3,pw:width,mode:'main',top:0,bottom:390})){}
+ for(const step of drawCtx.paintPineSteps(canvas,out,{bars:visible,xOf:k=>5+(k-first)*.3,y:p=>200-(p-100)*2,i0:first,i1:i,bw:3,pw:width,mode:'main',top:0,bottom:390})){}
  const rr=paths.filter(p=>['rgba(221,50,107,0.120)','rgba(0,188,212,0.120)'].includes(p.color));
  assert.equal(rr.length,2);assert.ok(rr.every(p=>p.points.some(([x])=>x===width)));
  assert.ok(texts.some(x=>x.text.startsWith('BUY ')));assert.ok(texts.some(x=>x.text.startsWith('TP3 ')));
  assert.ok(texts.some(x=>x.text==='SPB [JOAT]'));assert.ok(scales.some(([x,y])=>x===y&&x<1&&x>0));
  const dashboard=rects.reduce((a,r)=>({left:Math.min(a.left,r.left),right:Math.max(a.right,r.right),top:Math.min(a.top,r.top),bottom:Math.max(a.bottom,r.bottom)}),{left:Infinity,right:-Infinity,top:Infinity,bottom:-Infinity});
- assert.ok(dashboard.left>=0&&dashboard.right<=width&&dashboard.top>=82&&dashboard.bottom<=390,dashboard);
+ assert.ok(dashboard.left>=52-1e-6&&dashboard.right<=width&&dashboard.top>=82&&dashboard.bottom<=390,dashboard);
  for(const l of out.labels.filter(l=>!l.d)){
-  const x=5+(l.x-first)*3,y=200-(l.y-100)*2,w=String(l.text).length*7+8;
-  const left=Math.max(0,Math.min(x+4,width-w-1));
+  const x=5+(l.x-first)*.3,y=200-(l.y-100)*2,w=String(l.text).length*7+8;
+  const left=Math.max(0,Math.min(Math.max(x+4,52),width-w-1));
+  const text=texts.find(t=>t.text===l.text);
+  assert.ok(text.x>=56&&Math.abs(text.y-y)<1e-8,{text,y});
+  assert.ok(strokes.some(p=>p.length===2&&p[0][0]===x&&p[1][0]===left-4&&p.every(q=>q[1]===y)),{x,y,left});
   assert.ok(dashboard.right<=Math.min(left,x)||dashboard.left>=Math.max(left+w,x)||dashboard.bottom<=y-10||dashboard.top>=y+10,{dashboard,l});
  }
 });
