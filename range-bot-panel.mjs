@@ -6,6 +6,79 @@ const fmt=x=>Number.isFinite(x)?x.toLocaleString('tr-TR',{maximumFractionDigits:
 const signed=x=>Number.isFinite(x)?(x>0?'+':'')+fmt(x):'—';
 const day=t=>new Date(t).toISOString().slice(0,10);
 const E=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n};
+// A preset is deliberately a different shape from an execution receipt.
+// Keep at most one verified parameter tuple per (list, symbol); a later
+// rejection or removal supersedes an earlier result, even after re-adding.
+function sourceOf(value){
+ if(value==='all_favs')return value;
+ if(value?.startsWith('fl:'))return value.slice(3);
+ if(/^pair:[A-Z0-9]+USDT$/.test(value))return 'all_favs';
+ if(/^one:[^:]+:[A-Z0-9]+USDT$/.test(value)){
+   try{return decodeURIComponent(value.split(':')[1]);}catch{}
+ }
+ return null;
+}
+function settingsOnly(part,parameters){
+ const {scope,frame,period,multiplier,cash,from,to}=part;
+ return {scope,frame,period,multiplier,cash,from,to,parameters:parameters.map(({symbol,frame,period,multiplier})=>({symbol,frame,period,multiplier}))};
+}
+function collectParts(parts,lists){
+ const found=[],seen=new Set();
+ for(const part of parts){
+   const id=sourceOf(part?.scope);if(!id)continue;
+   const pair=/^(one|pair):/.test(part.scope)?part.scope.split(':').at(-1):'all';
+   const permitted=new Set(choose(lists,id,pair));
+   const parameters=part.parameters.filter(p=>{
+     const key=profileKey(id,p.symbol);
+     if(!permitted.has(p.symbol)||seen.has(key))return false;
+     seen.add(key);return true;
+   });
+   if(parameters.length)found.push(settingsOnly(part,parameters));
+ }
+ const [first,...groups]=found;
+ return first?{...first,groups}:null;
+}
+export function retainRangePreferences(previous,lists){
+ return previous?collectParts([previous,...(previous.groups||[])],lists):null;
+}
+export function rangePreferences(state,lists,previous){
+ const f=state.form;
+ if(!f?.scopeValue)return;
+ const picks=choose(lists,f.scope,f.pair),ids=picks.map(s=>profileKey(f.scope,s));
+ const sig=currentReceipt(state,JSON.stringify([f.scope,f.pair,f.symbols,f.cash,f.frame,f.period,f.multiplier,f.from,f.to]))?.signature;
+ const params=rows=>rows.map(({symbol,best})=>({symbol,frame:best.frame,period:best.period,multiplier:best.multiplier}));
+ const active=settingsOnly({...f,scope:f.scopeValue},params(receiptProfiles(state,sig,ids)));
+ const parts=[active],covered=new Set(ids);
+ if(previous){
+   // A named profile keeps its own inactive lists; do not import a different
+   // layout's local receipts just because it uses the same device.
+   for(const part of [previous,...(previous.groups||[])]){
+     const id=sourceOf(part.scope);
+     parts.push(settingsOnly(part,part.parameters.filter(p=>!covered.has(profileKey(id,p.symbol)))));
+   }
+ }else{
+   // One-time migration of older device preferences. Read validation metadata
+   // only here; it must not be serialized into the account or the chart.
+   const receipts=Object.entries(state.receipts||{}).reverse().sort((a,b)=>(b[1]?.completedAt||0)-(a[1]?.completedAt||0));
+   for(const [key,r] of receipts){
+     if(!Array.isArray(r?.ids))continue;
+     let spec;try{spec=JSON.parse(key);}catch{continue;}
+     if(!Array.isArray(spec)||spec.length!==9)continue;
+     const [id,pair,symbols,cash,frame,period,multiplier,from,to]=spec;
+     if(typeof id!=='string'||typeof pair!=='string'||!Array.isArray(symbols))continue;
+     const available=[];
+     for(const symbol of symbols){
+       const k=profileKey(id,symbol);
+       if(!covered.has(k))available.push(k);
+       covered.add(k);
+     }
+     if(!available.length)continue;
+     const scope=pair==='all'?(id==='all_favs'?id:'fl:'+id):(id==='all_favs'?'pair:'+pair:'one:'+encodeURIComponent(id)+':'+pair);
+     parts.push({scope,cash,frame,period,multiplier,from,to,parameters:params(receiptProfiles(state,key,available))});
+   }
+ }
+ return collectParts(parts,lists);
+}
 function mount(){
  if(!root.__pcUnifiedSettingsEnabled||$('rangeBotCard')||!$('scBotRows'))return;
  const card=E('section',null,'radar-bot research-bot-card pc-summary-card');card.id='rangeBotCard';card.dataset.botPalette='royal-violet-luxury';card.style.setProperty('--bot-card-head','#EDE9FE');card.style.setProperty('--bot-card-head-ink','#1e302d');
@@ -15,7 +88,7 @@ function mount(){
  style.textContent='#rangeBody{max-width:100%;min-width:0;box-sizing:border-box}#rangeBody .range-scroll{max-width:100%;overflow:auto;margin:6px 0}#rangeBody table{border-collapse:collapse;font-size:10px;width:100%;white-space:nowrap}#rangeBody th,#rangeBody td{padding:4px;border:1px solid var(--line,#bdc7c4);text-align:right}#rangeBody :is(th,td):first-child{text-align:left}#rangeBody [data-tone=up]{color:#168345;font-weight:800}#rangeBody [data-tone=down]{color:#c52b38;font-weight:800}#rangeBody .range-paper-note{font-size:10px;line-height:1.4}#rangeBody .range-install-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:5px 0}#rangeBody .range-install-tools button{min-width:0;height:auto;white-space:normal}#rangeBody [data-save-warning=true] span{font-size:18px!important;font-weight:900!important;color:#b91c1c!important;line-height:1.25!important}';
 
  document.head.append(style);
- let syncManualUI=()=>{};
+ let syncManualUI=()=>{},profileHint=null;
  const runtime=root.PusulaPaperRuntime.create(KEY),cache=new Map(),read=()=>runtime.load();
  let state=read()??init(),draft=null,job=null,scan=null,running=false,starting=false,closing=false,quotes={},message='Liste veya parite seç. Tarih aralığını ve isteğe bağlı ayarları belirle. Test Et → Kaydet → Botu Başlat.',highlightStatus=false,draftSaved=false,lastMarks=0,lastPending=0,view=null,scopeValue='',selectedFrame='all',manualPeriod='',manualMultiplier='',manualPeriodBad=false,manualRangeBad=false,activeIds=new Set(),lastMembersKey='',jobMembers=null;
  if(!runtime.isCurrent())card.hidden=true;
@@ -112,6 +185,18 @@ function mount(){
     l?fmt(l.cash)+'$':'—',depleted(l)?'Bakiye tükendi · giriş kapalı':l?.blocked?(l.position?'Kapanış bekliyor':'Listeden çıkarıldı'):l?(running&&activeIds.has(l.id)?'Çalışıyor':'Kurulu')+(p.best&&(p.best.frame!==l.profile.frame||p.best.period!==l.profile.period||p.best.multiplier!==l.profile.multiplier)?' · Yeni aday '+p.best.frame+' '+p.best.period+'/'+p.best.multiplier:''):p.best?'Test / saklanan':'Uygun değil: '+(p.reason||'Yetersiz/kârsız')];
    if(p.scope===scope()&&!picked.has(p.symbol)&&!l?.position)vals[9]='Listede değil / eski kayıt';
    else if(p.scope===scope()&&!p.best){vals[1]='—';vals[2]='—';vals[9]=(p.waiting?'Test bekliyor':'Uygun değil: '+(p.reason||'Yetersiz/kârsız'))+(l?.position?' · Açık sanal işlem korunuyor':'');}
+   const hint=p.scope===scope()&&picked.has(p.symbol)&&profileHint?.get(id);
+   // Account preferences are display-only if the operator has no matching
+   // local test. Never invent or edit eligibility, receipts, or the ledger.
+   if(hint&&!validDraft()){
+     const saved=hint.frame+' · '+hint.period+'/'+hint.multiplier;
+     if(!p.best&&!l&&p.waiting){
+       vals[1]=saved;
+       vals[9]='Profil ayarı · Bu cihazda test gerekli · Ayarlı tutar: '+fmt(hint.cash)+'$ · '+hint.from+' / '+hint.to;
+     }else if(b&&(b.frame!==hint.frame||b.period!==hint.period||b.multiplier!==hint.multiplier)){
+       vals[9]+=' · Profil: '+saved+' · Yerel kayıt ayrı';
+     }
+   }
    vals.forEach((v,i)=>{const td=E('td',v);if(i===4||i===5||i===6)td.dataset.tone=s.tone;if(i===7)td.dataset.tone=s.movement.tone;tr.append(td)});frag.append(tr);
   }
   tbody.replaceChildren(frag);
@@ -272,7 +357,7 @@ function mount(){
    const names=targets.map(l=>l.symbol+'.P'+(l.position?' (açık sanal işlem)':'')).join(', ');
    return root.confirm((running?'Bu parite için çalışan bot vardır.':'Bu parite için kurulu bot vardır.')+' '+names+'\nSilmek istediğinizden emin misiniz? Açık sanal pozisyonlar güncel market fiyatından kapatılacak; veri yoksa kapanış bekleyecek. Yeni işlemler açılmayacak.');
  };
- root.__pcRangeFavoriteChanged=()=>{membership();if(!scan&&Object.values(state.lanes).some(pending))void tick();};
+ root.__pcRangeFavoriteChanged=()=>{membership();if(own()&&Array.isArray(host()?.favLists))view?.pruneProfile?.();if(!scan&&Object.values(state.lanes).some(pending))void tick();};
  async function closeLane(l,ctrl,reason){
    const data=await root.PusulaPaperMarketCloseData.fetchData(host(),[l.symbol],l.position.entryAt,ctrl.signal);
    ctrl.signal.throwIfAborted();if(!own())return;
@@ -431,7 +516,37 @@ function mount(){
    if(symbol!=='all'&&!members(lists(),list).includes(symbol))throw Error('Önce Binance USD-M paritesini favorilere ekleyin.');
    $('rangeList').value=list;reconcileSelect();$('rangePair').value=symbol;scopeValue=v;selectionChanged();
  }
+ function rememberPreferences(item){
+   profileHint=new Map();
+   if(item)for(const part of [item,...(item.groups||[])]){
+     const list=sourceOf(part.scope);
+     for(const p of part.parameters)profileHint.set(profileKey(list,p.symbol),{...p,cash:part.cash,from:part.from,to:part.to});
+   }
+   return item;
+ }
  const adapter={
+  readProfile(previous){
+    if(!own()||!state.form?.scopeValue)return;
+    return rememberPreferences(rangePreferences(state,lists(),previous));
+  },
+  retainProfile(previous){
+    if(!own()||!Array.isArray(host()?.favLists))return;
+    return rememberPreferences(retainRangePreferences(previous,lists()));
+  },
+  restoreProfile(item){
+    if(!canSet()||scan||draft&&!draftSaved)return false;
+    rememberPreferences(retainRangePreferences(item,lists()));
+    const {scope:v,period:p,multiplier:m,cash,from,to,frame}=item;
+    if(!/^(all_favs|fl:.+|one:[^:]+:[A-Z0-9]+USDT|pair:[A-Z0-9]+USDT)$/.test(v))return false;
+    const id=v.startsWith('fl:')?v.slice(3):v.startsWith('one:')?decodeURIComponent(v.split(':')[1]):'all_favs';
+    const symbol=/^(one|pair):/.test(v)?v.split(':').at(-1):'all';
+    if(id!=='all_favs'&&!lists().some(x=>String(x.id)===id)||symbol!=='all'&&!members(lists(),id).includes(symbol))return false;
+    scopeValue=v;$('rangeList').value=id;reconcileSelect();$('rangePair').value=symbol;
+    selectedFrame=frame;$('rangeCash').value=cash;$('rangeFrom').value=from;$('rangeTo').value=to;
+    manualPeriod=pField.value=p==null?'':String(p);manualMultiplier=mField.value=m==null?'':String(m);
+    manualPeriodBad=manualRangeBad=false;
+    lastMembersKey=JSON.stringify(selected());message=selectionMessage();highlightStatus=false;refresh();
+  },
   key:KEY,supportsTestCancel:true,dates:()=>({from:$('rangeFrom').value,to:$('rangeTo').value}),
   current(){const c=config();return {values:{scope:scopeValue,frame:selectedFrame,strategy:'gerar',leverage:1,allocation:'percent',amount:100,cash:c.cash,available:c.cash,maxPair:1,target:'reverse'},
    capabilities:{scope:true,frame:true,strategy:true,cash:true},scopes:scopeOptions(),frames:[['all','Otomatik'],...FRAMES.map(f=>[f,parseInt(f,10)+' saat'])],strategies:[['gerar','GERAR-CZF']],strategyAll:false,

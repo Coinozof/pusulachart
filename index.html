@@ -11409,6 +11409,56 @@ function scanAlertMeta(code,out){
   }
   out.alertMeta={hasAlertFn,hasStratOrders,stratOrderIds,acCount:out.alertConds.length};
 }
+// The uploaded TP source stays byte-for-byte in the catalog. Only its
+// exact version opts into these local Pine compatibility translations.
+function tpBuiltinSource(code){
+  if(!/^\/\/@version=6\r?\nindicator\("TP",\s*shorttitle="TP"/.test(code))return false;
+  const canonical=code.replace(/\r\n/g,'\n').trimEnd();
+  if(canonical.length!==24854)return false;
+  let hash=2166136261;
+  for(let i=0;i<canonical.length;i++)hash=Math.imul(hash^canonical.charCodeAt(i),16777619);
+  return (hash>>>0)===3315230038;
+}
+function tpRuntimeSource(source){
+  let code=source.replace(/\bvar linefill\b/g,'var').replace(/\blinefill lf\b/g,'lf');
+  // Zero intermediate gradient lines are valid when Gradient Steps is 1.
+  // Pine v6's descending loops must not access an empty array.
+  code=code.replace(/for k = 1 to i_gradN - 1/g,'for k = 1 to i_gradN > 1 ? i_gradN - 1 : na');
+  code=code.replace(/for (ui|li) = 0 to array.size\((upperInterLines|lowerInterLines)\) - 1/g,
+    'for $1 = 0 to array.size($2) > 0 ? array.size($2) - 1 : na');
+  // The current table.cell runtime accepts positional formatting. Translate
+  // only TP's named formatting, preserving every cell value and alignment.
+  code=code.replace(/^([ \t]*)table\.cell\((.*)\)[ \t]*\r?$/gm,(_,indent,body)=>{
+    const args=[];let start=0,depth=0,quote=null;
+    for(let i=0;i<body.length;i++){
+      const ch=body[i];
+      if(quote){if(ch==='\\')i++;else if(ch===quote)quote=null;continue;}
+      if(ch==='"'||ch==="'"){quote=ch;continue;}
+      if('([{'.includes(ch))depth++;else if(')]}'.includes(ch))depth--;
+      else if(ch===','&&!depth){args.push(body.slice(start,i).trim());start=i+1;}
+    }
+    args.push(body.slice(start).trim());
+    const styles=Object.create(null);
+    for(const arg of args.slice(4)){
+      const at=arg.indexOf('=');if(at<1)throw Error('TP tablo biçimi doğrulanamadı');
+      styles[arg.slice(0,at).trim()]=arg.slice(at+1).trim();
+    }
+    return indent+'table.cell('+[...args.slice(0,4),'na','na',styles.text_color||'na',
+      styles.text_halign||'na','na',styles.text_size||'na',styles.bgcolor||'na'].join(', ')+')';
+  });
+  // Render the dashboard's explicit decimal-count formats in the existing
+  // local formatter. The source text, calculations and alert messages stay intact.
+  return code.replace(/"#\.([1-5])f?"/g,(_,n)=>'"#.'+'0'.repeat(Number(n))+'"');
+}
+function tpLabelPrices(out,tick){
+  const t=Number(tick);
+  if(!Number.isFinite(t)||t<=0)return;
+  const repr=t.toString().split('e'),digits=Math.min(15,Math.max(0,(repr[0].split('.')[1]||'').length-Number(repr[1]||0)));
+  for(const l of out.labels){
+    const prefix=String(l.text||'').match(/^(BUY|SELL|SL|TP[123]) /)?.[0];
+    if(prefix&&Number.isFinite(l.y))l.text=prefix+(Math.round(l.y/t)*t).toFixed(digits);
+  }
+}
 function* runPineBatches(code,bars,opt,batchSize){
   opt=opt||{};
   // Only the versioned built-in MAK-CZF technical-signal source opts into the
@@ -11426,10 +11476,12 @@ function* runPineBatches(code,bars,opt,batchSize){
   opt={...opt,makineTechnical,...(makineTechnical&&bars.at(-1)?.confirmed===false?{lastConfirmed:false}:{})};
   const oldArsi='ARSI 14 / TMA 2 uyumsuzluğu · erken LONG/SHORT',newArsi='ARSI 14 / TMA 3 uyumsuzluğu · erken LONG/SHORT';
   if(code.includes(newArsi)&&opt.inputs&&Object.hasOwn(opt.inputs,oldArsi)&&!Object.hasOwn(opt.inputs,newArsi))opt={...opt,inputs:{...opt.inputs,[newArsi]:opt.inputs[oldArsi]}};
+  const builtinTP=tpBuiltinSource(code);
+  if(builtinTP)opt={...opt,compatV6:true,...(bars.at(-1)?.confirmed===false?{lastConfirmed:false}:{})};
   const R=makeRT(bars,opt);const out=R.rt.out;
   let built;
   try{
-    built=build(code,opt.compatV6);out.ver=built.ver;
+    built=build(builtinTP?tpRuntimeSource(code):code,opt.compatV6);out.ver=built.ver;
     if(built.support===undefined)built.support=checkPineSupport(built.sites,R.$);
     if(built.support){
       out.diagnostic=built.support;
@@ -11444,6 +11496,13 @@ function* runPineBatches(code,bars,opt,batchSize){
       }
       if(bars.length&&R.flushPending)R.flushPending(bars.length-1);
       R.finish();
+      if(builtinTP){
+        out.builtinTP=true;
+        out.lines=out.lines.filter(l=>!l.d);
+        out.labels=out.labels.filter(l=>!l.d);
+        out.linefills=out.linefills.filter(f=>!f.d&&f.a&&!f.a.d&&f.b&&!f.b.d);
+        tpLabelPrices(out,R.$.syminfo.mintick);
+      }
       if(makineTechnical){
         // Direction signals are not order fills. All are produced by the
         // existing confirmed Pine rules, independent of simulated capital.
@@ -11858,9 +11917,11 @@ function makineTechnicalSource(code){
     .replace('title = "İşleme Giren SAT"','title = "Teknik SAT"')
     + '\nalertcondition(triggeredBuy, title="Teknik AL", message="Teknik AL")\nalertcondition(triggeredSell, title="Teknik SAT", message="Teknik SAT")\n';
 }
+const TP_ORIGINAL_SOURCE = "//@version=6\r\nindicator(\"TP\", shorttitle=\"TP\",\r\n     overlay=true, max_lines_count=500, max_labels_count=200)\r\n\r\n// ── GROUPS ─────────────────────────────────────────────────────────────────────\r\nvar string GRP_CH  = \"Channel Settings\"\r\nvar string GRP_VOL = \"Volume Regime Tint\"\r\nvar string GRP_TP  = \"TP/SL\"\r\nvar string GRP_TPD = \"TP/SL Display\"\r\nvar string GRP_VIS = \"Visual\"\r\nvar string GRP_DASH= \"Dashboard\"\r\nvar string GRP_ALT = \"Alerts\"\r\n\r\n// ── CHANNEL INPUTS ─────────────────────────────────────────────────────────────\r\ni_src      = input.source(close, \"Source\",              group=GRP_CH)\r\ni_devMult  = input.float(1.5,  \"Deviation Multiplier\", minval=0.5, step=0.1,  group=GRP_CH)\r\ni_minLen   = input.int(15,     \"Min Channel Length\",   minval=5,   maxval=100, group=GRP_CH,\r\n     tooltip=\"At this length the slope freezes. Channel extrapolates forward until a breakout.\")\r\ni_maxLen   = input.int(300,    \"Max Channel Length\",   minval=50,              group=GRP_CH)\r\ni_gradN    = input.int(4,      \"Gradient Steps\",       minval=1,   maxval=8,   group=GRP_CH,\r\n     tooltip=\"Number of linefill bands between each outer edge and the regression basis.\")\r\ni_bullCol  = input.color(color.new(#00bcd4, 0), \"Bull Channel Color\",          group=GRP_CH)\r\ni_bearCol  = input.color(color.new(#dd326b, 0), \"Bear Channel Color\",          group=GRP_CH)\r\n\r\n// ── VOLUME TINT INPUTS ─────────────────────────────────────────────────────────\r\ni_useVolTint = input.bool(true,  \"Enable Volume Tint\",                          group=GRP_VOL,\r\n     tooltip=\"Thickens the channel border and deepens fill opacity when volume regime is High or Extreme.\")\r\ni_volShort   = input.int(5,   \"Volume Short SMA\", minval=1,                    group=GRP_VOL)\r\ni_volLong    = input.int(100, \"Volume Long SMA\",  minval=10,                   group=GRP_VOL)\r\ni_volHigh    = input.float(1.8,\"High Volume Threshold\", step=0.1,              group=GRP_VOL)\r\n\r\n// ── TP/SL INPUTS ───────────────────────────────────────────────────────────────\r\ni_showTP   = input.bool(true,  \"Show TP/SL on Breakout\",                       group=GRP_TP)\r\ni_useATRSL = input.bool(true,  \"SL = ATR x Multiplier (vs %)\",                group=GRP_TP)\r\ni_atrPer   = input.int(14,     \"ATR Period\",    minval=1,                      group=GRP_TP)\r\ni_slATR    = input.float(1.5,  \"SL ATR Mult\",  step=0.1,                      group=GRP_TP)\r\ni_slPct    = input.float(1.0,  \"SL %\",         step=0.1,                      group=GRP_TP)\r\ni_rrTP1    = input.float(1.0,  \"TP1 RR\",       step=0.1,                      group=GRP_TP)\r\ni_rrTP2    = input.float(2.0,  \"TP2 RR\",       step=0.1,                      group=GRP_TP)\r\ni_rrTP3    = input.float(3.0,  \"TP3 RR\",       step=0.1,                      group=GRP_TP)\r\n\r\ni_showSL   = input.bool(true,  \"SL\",  group=GRP_TPD)\r\ni_showTP1  = input.bool(true,  \"TP1\", group=GRP_TPD)\r\ni_showTP2  = input.bool(true,  \"TP2\", group=GRP_TPD)\r\ni_showTP3  = input.bool(true,  \"TP3\", group=GRP_TPD)\r\n\r\n// ── DASHBOARD INPUT ────────────────────────────────────────────────────────────\r\ni_showDash = input.bool(true, \"Show Dashboard\", group=GRP_DASH)\r\n\r\n// ── ALERT INPUTS ───────────────────────────────────────────────────────────────\r\ni_altBreakUp   = input.bool(true,\"Breakout Up Alert\",   group=GRP_ALT)\r\ni_altBreakDown = input.bool(true,\"Breakout Down Alert\", group=GRP_ALT)\r\n\r\n// ── CORE CALCULATIONS ─────────────────────────────────────────────────────────\r\nfloat atrVal   = ta.atr(i_atrPer)\r\nfloat volShort = ta.sma(volume, i_volShort)\r\nfloat volLong  = ta.sma(volume, i_volLong)\r\nfloat volReg   = volLong > 0 ? volShort / volLong : 1.0\r\nbool  highVol  = volReg >= i_volHigh\r\n\r\n// ── CHANNEL STATE VARIABLES ───────────────────────────────────────────────────\r\nvar int   chanStart   = 0\r\nvar line  upperLine   = na\r\nvar line  lowerLine   = na\r\nvar line  baseLine    = na\r\n\r\nvar bool  isFrozen    = false\r\nvar int   freezeBar   = na\r\nvar float frozenSlope = na\r\nvar float frozenIcpt  = na\r\nvar float frozenDev   = na\r\n\r\n// Gradient line + fill arrays — cleared on each new segment\r\nvar array<line>     upperInterLines = array.new<line>()\r\nvar array<line>     lowerInterLines = array.new<line>()\r\nvar array<float>    upperInterFs    = array.new<float>()\r\nvar array<float>    lowerInterFs    = array.new<float>()\r\nvar array<linefill> upperFills      = array.new<linefill>()\r\nvar array<linefill> lowerFills      = array.new<linefill>()\r\n\r\n// TP/SL state\r\nvar int   tradeDir    = 0\r\nvar int   tradeBar    = na\r\nvar float slLvl       = na\r\nvar float extLvl      = na\r\n\r\n// Win / Loss tracking\r\nvar int   spbTotT = 0\r\nvar int   spbTotW = 0\r\nvar int   spbUpT  = 0\r\nvar int   spbUpW  = 0\r\nvar int   spbDnT  = 0\r\nvar int   spbDnW  = 0\r\nvar line  entLine     = na\r\nvar label entLbl      = na\r\nvar line  slLine      = na\r\nvar label slLbl       = na\r\nvar line  tp1Line     = na\r\nvar label tp1Lbl      = na\r\nvar line  tp2Line     = na\r\nvar label tp2Lbl      = na\r\nvar line  tp3Line     = na\r\nvar label tp3Lbl      = na\r\nvar line  extLine     = na\r\nvar linefill riskFill = na\r\nvar linefill rwdFill  = na\r\n\r\n// ── SEGMENT METRICS ───────────────────────────────────────────────────────────\r\nint  segBars  = bar_index - chanStart + 1\r\nbool canCalc  = segBars >= 2\r\nbool canExt   = segBars < i_maxLen\r\nint  length   = canExt ? segBars : i_maxLen\r\nbool enough   = segBars >= i_minLen\r\n\r\n// ── OLS LINEAR REGRESSION (manual, dynamic window) ────────────────────────────\r\nfloat slope     = na\r\nfloat intercept = na\r\nfloat dev       = na\r\n\r\n// x = 0 at current bar, x = length-1 at oldest bar (i = bar offset)\r\nif canCalc and not isFrozen\r\n    float sumX  = 0.0\r\n    float sumY  = 0.0\r\n    float sumXY = 0.0\r\n    float sumX2 = 0.0\r\n    for i = 0 to length - 1\r\n        float xi = float(i)\r\n        float yi = i_src[i]\r\n        if not na(yi)\r\n            sumX  += xi\r\n            sumY  += yi\r\n            sumXY += xi * yi\r\n            sumX2 += xi * xi\r\n    float denom = float(length) * sumX2 - sumX * sumX\r\n    if denom != 0.0\r\n        slope     := (float(length) * sumXY - sumX * sumY) / denom\r\n        intercept := (sumY - slope * sumX) / float(length)\r\n\r\n    // RMSE (standard deviation of residuals)\r\n    float sumSq = 0.0\r\n    for i = 0 to length - 1\r\n        if not na(i_src[i])\r\n            float regVal = intercept + slope * float(i)\r\n            float diff   = i_src[i] - regVal\r\n            sumSq += diff * diff\r\n    dev := math.sqrt(sumSq / float(length))\r\n\r\n// ── FREEZE SLOPE AT minLength ──────────────────────────────────────────────────\r\nif enough and not isFrozen and segBars == i_minLen and barstate.isconfirmed\r\n    isFrozen    := true\r\n    freezeBar   := bar_index\r\n    frozenSlope := slope\r\n    frozenIcpt  := intercept\r\n    frozenDev   := dev\r\n\r\n// ── COMPUTE CURRENT BAND LEVELS ────────────────────────────────────────────────\r\nfloat basis = na\r\nfloat upper = na\r\nfloat lower = na\r\n\r\nif canCalc\r\n    if isFrozen\r\n        float xCur = -float(bar_index - freezeBar)\r\n        basis := frozenIcpt + frozenSlope * xCur\r\n        upper := basis + frozenDev * i_devMult\r\n        lower := basis - frozenDev * i_devMult\r\n    else\r\n        basis := intercept\r\n        upper := basis + dev * i_devMult\r\n        lower := basis - dev * i_devMult\r\n\r\n// ── BREAKOUT CONDITIONS ────────────────────────────────────────────────────────\r\nbool brkUp   = enough and not na(upper) and close > upper and barstate.isconfirmed and\r\n               (not isFrozen or (bar_index - freezeBar) >= 1)\r\nbool brkDown = enough and not na(lower) and close < lower and barstate.isconfirmed and\r\n               (not isFrozen or (bar_index - freezeBar) >= 1)\r\n\r\n// ── CHANNEL COLOR: slope direction + optional volume tint ─────────────────────\r\n// slope < 0 → price trending up (x decreases toward present) → bullish\r\n// slope > 0 → price trending down → bearish\r\nbool chBull  = isFrozen ? frozenSlope <= 0.0 : (not na(slope) and slope <= 0.0)\r\ncolor chBase = chBull ? i_bullCol : i_bearCol\r\nint   lnWid  = i_useVolTint and highVol ? 2 : 1\r\nfloat fOuter = i_useVolTint and highVol ? 70.0 : 75.0\r\nfloat fInner = i_useVolTint and highVol ? 90.0 : 95.0\r\n\r\n// ── DRAW/UPDATE CHANNEL LINES ─────────────────────────────────────────────────\r\nif canCalc and barstate.isconfirmed\r\n    float sY     = na\r\n    float sUpper = na\r\n    float sLower = na\r\n\r\n    if isFrozen\r\n        float xStart = float(freezeBar - chanStart)\r\n        sY     := frozenIcpt + frozenSlope * xStart\r\n        sUpper := sY + frozenDev * i_devMult\r\n        sLower := sY - frozenDev * i_devMult\r\n    else\r\n        sY     := intercept + slope * float(length - 1)\r\n        sUpper := sY + dev * i_devMult\r\n        sLower := sY - dev * i_devMult\r\n\r\n    if na(baseLine)\r\n        // ── First draw of this segment ─────────────────────────────────────\r\n        baseLine  := line.new(chanStart, sY,     bar_index, basis, color=color.new(#888888,50), width=1)\r\n        upperLine := line.new(chanStart, sUpper, bar_index, upper, color=color.new(chBase,0),   width=lnWid)\r\n        lowerLine := line.new(chanStart, sLower, bar_index, lower, color=color.new(chBase,0),   width=lnWid)\r\n\r\n        array.clear(upperInterLines)\r\n        array.clear(upperInterFs)\r\n        array.clear(lowerInterLines)\r\n        array.clear(lowerInterFs)\r\n\r\n        // Intermediate lines — upper side (from outer to center)\r\n        for k = 1 to i_gradN - 1\r\n            float f  = float(i_gradN - k) / float(i_gradN)\r\n            float y1 = sY + f * (sUpper - sY)\r\n            float y2 = basis + f * (upper - basis)\r\n            line il  = line.new(chanStart, y1, bar_index, y2, color=color.new(chBase, 100), width=1)\r\n            array.push(upperInterLines, il)\r\n            array.push(upperInterFs, f)\r\n\r\n        // Intermediate lines — lower side\r\n        for k = 1 to i_gradN - 1\r\n            float f  = float(i_gradN - k) / float(i_gradN)\r\n            float y1 = sY + f * (sLower - sY)\r\n            float y2 = basis + f * (lower - basis)\r\n            line il  = line.new(chanStart, y1, bar_index, y2, color=color.new(chBase, 100), width=1)\r\n            array.push(lowerInterLines, il)\r\n            array.push(lowerInterFs, f)\r\n\r\n        // ── Create upper gradient fills ───────────────────────────────────\r\n        if array.size(upperFills) > 0\r\n            for fi = 0 to array.size(upperFills) - 1\r\n                linefill.delete(array.get(upperFills, fi))\r\n        array.clear(upperFills)\r\n\r\n        line prevU = upperLine\r\n        for i = 0 to i_gradN - 1\r\n            float trp = fOuter + (fInner - fOuter) * (float(i) / float(i_gradN))\r\n            color col = color.new(chBase, trp)\r\n            line  currL = i < i_gradN - 1 ? array.get(upperInterLines, i) : baseLine\r\n            linefill lf = linefill.new(prevU, currL, col)\r\n            array.push(upperFills, lf)\r\n            prevU := currL\r\n\r\n        // ── Create lower gradient fills ───────────────────────────────────\r\n        if array.size(lowerFills) > 0\r\n            for fi = 0 to array.size(lowerFills) - 1\r\n                linefill.delete(array.get(lowerFills, fi))\r\n        array.clear(lowerFills)\r\n\r\n        line prevL = lowerLine\r\n        for i = 0 to i_gradN - 1\r\n            float trp = fOuter + (fInner - fOuter) * (float(i) / float(i_gradN))\r\n            color col = color.new(chBase, trp)\r\n            line  currL = i < i_gradN - 1 ? array.get(lowerInterLines, i) : baseLine\r\n            linefill lf = linefill.new(prevL, currL, col)\r\n            array.push(lowerFills, lf)\r\n            prevL := currL\r\n\r\n    else if canExt and not (brkUp or brkDown)\r\n        // ── Update existing lines ─────────────────────────────────────────\r\n        line.set_xy1(baseLine,  chanStart, sY)\r\n        line.set_xy2(baseLine,  bar_index, basis)\r\n        line.set_xy1(upperLine, chanStart, sUpper)\r\n        line.set_xy2(upperLine, bar_index, upper)\r\n        line.set_xy1(lowerLine, chanStart, sLower)\r\n        line.set_xy2(lowerLine, bar_index, lower)\r\n\r\n        for ui = 0 to array.size(upperInterLines) - 1\r\n            line   il = array.get(upperInterLines, ui)\r\n            float  f  = array.get(upperInterFs,    ui)\r\n            line.set_xy1(il, chanStart, sY + f * (sUpper - sY))\r\n            line.set_xy2(il, bar_index, basis + f * (upper - basis))\r\n\r\n        for li = 0 to array.size(lowerInterLines) - 1\r\n            line   il = array.get(lowerInterLines, li)\r\n            float  f  = array.get(lowerInterFs,    li)\r\n            line.set_xy1(il, chanStart, sY + f * (sLower - sY))\r\n            line.set_xy2(il, bar_index, basis + f * (lower - basis))\r\n\r\n// ── HANDLE BREAKOUT: RESET SEGMENT + OPEN TP/SL ───────────────────────────────\r\nif brkUp or brkDown\r\n    // Old lines remain as historical record — do not delete\r\n    chanStart   := bar_index\r\n    baseLine    := na\r\n    upperLine   := na\r\n    lowerLine   := na\r\n    isFrozen    := false\r\n    freezeBar   := na\r\n    frozenSlope := na\r\n    frozenIcpt  := na\r\n    frozenDev   := na\r\n    array.clear(upperInterLines)\r\n    array.clear(upperInterFs)\r\n    array.clear(lowerInterLines)\r\n    array.clear(lowerInterFs)\r\n\r\n    if i_showTP\r\n        // Delete previous TP/SL set\r\n        line.delete(entLine)\r\n        label.delete(entLbl)\r\n        line.delete(slLine)\r\n        label.delete(slLbl)\r\n        line.delete(tp1Line)\r\n        label.delete(tp1Lbl)\r\n        line.delete(tp2Line)\r\n        label.delete(tp2Lbl)\r\n        line.delete(tp3Line)\r\n        label.delete(tp3Lbl)\r\n        line.delete(extLine)\r\n        linefill.delete(riskFill)\r\n        linefill.delete(rwdFill)\r\n\r\n        int   dir       = brkUp ? 1 : -1\r\n        tradeDir       := dir\r\n        tradeBar       := bar_index\r\n        float entPrice  = close\r\n        float riskDist  = i_useATRSL ? atrVal * i_slATR : entPrice * (i_slPct / 100.0)\r\n        float slLocal   = dir == 1 ? entPrice - riskDist : entPrice + riskDist\r\n        float tp1p      = dir == 1 ? entPrice + riskDist * i_rrTP1 : entPrice - riskDist * i_rrTP1\r\n        float tp2p      = dir == 1 ? entPrice + riskDist * i_rrTP2 : entPrice - riskDist * i_rrTP2\r\n        float tp3p      = dir == 1 ? entPrice + riskDist * i_rrTP3 : entPrice - riskDist * i_rrTP3\r\n\r\n        // Compute extreme TP for fill\r\n        float extLocal = na\r\n        if i_showTP3\r\n            extLocal := tp3p\r\n        if i_showTP2\r\n            extLocal := na(extLocal) ? tp2p : (dir == 1 ? math.max(extLocal, tp2p) : math.min(extLocal, tp2p))\r\n        if i_showTP1\r\n            extLocal := na(extLocal) ? tp1p : (dir == 1 ? math.max(extLocal, tp1p) : math.min(extLocal, tp1p))\r\n\r\n        slLvl  := slLocal\r\n        extLvl := extLocal\r\n\r\n        color eLine = dir == 1 ? i_bullCol : i_bearCol\r\n        color sLine = color.new(#dd326b, 40)\r\n        color tLine = color.new(#00bcd4, 40)\r\n\r\n        entLine := line.new(bar_index, entPrice, bar_index + 1, entPrice,\r\n             color=eLine, width=2, extend=extend.right)\r\n        entLbl  := label.new(bar_index, entPrice,\r\n             (dir == 1 ? \"BUY \" : \"SELL \") + str.tostring(entPrice, format.mintick),\r\n             style=label.style_label_left, color=eLine, textcolor=color.white, size=size.small)\r\n\r\n        if i_showSL\r\n            slLine := line.new(bar_index, slLocal, bar_index + 1, slLocal,\r\n                 color=sLine, width=1, style=line.style_dashed, extend=extend.right)\r\n            slLbl  := label.new(bar_index, slLocal,\r\n                 \"SL \" + str.tostring(slLocal, format.mintick),\r\n                 style=label.style_label_left, color=sLine, textcolor=color.white, size=size.tiny)\r\n\r\n        if i_showTP1\r\n            tp1Line := line.new(bar_index, tp1p, bar_index + 1, tp1p,\r\n                 color=tLine, width=1, extend=extend.right)\r\n            tp1Lbl  := label.new(bar_index, tp1p,\r\n                 \"TP1 \" + str.tostring(tp1p, format.mintick),\r\n                 style=label.style_label_left, color=tLine, textcolor=color.white, size=size.tiny)\r\n\r\n        if i_showTP2\r\n            tp2Line := line.new(bar_index, tp2p, bar_index + 1, tp2p,\r\n                 color=tLine, width=1, extend=extend.right)\r\n            tp2Lbl  := label.new(bar_index, tp2p,\r\n                 \"TP2 \" + str.tostring(tp2p, format.mintick),\r\n                 style=label.style_label_left, color=tLine, textcolor=color.white, size=size.tiny)\r\n\r\n        if i_showTP3\r\n            tp3Line := line.new(bar_index, tp3p, bar_index + 1, tp3p,\r\n                 color=tLine, width=1, style=line.style_dotted, extend=extend.right)\r\n            tp3Lbl  := label.new(bar_index, tp3p,\r\n                 \"TP3 \" + str.tostring(tp3p, format.mintick),\r\n                 style=label.style_label_left, color=tLine, textcolor=color.white, size=size.tiny)\r\n\r\n        if i_showSL\r\n            riskFill := linefill.new(entLine, slLine, color.new(#dd326b, 88))\r\n\r\n        if not na(extLocal)\r\n            extLine  := line.new(bar_index, extLocal, bar_index + 1, extLocal,\r\n                 color=na, extend=extend.right)\r\n            rwdFill  := linefill.new(entLine, extLine, color.new(#00bcd4, 88))\r\n\r\n// ── MANAGE ACTIVE TP/SL ────────────────────────────────────────────────────────\r\nif tradeDir != 0\r\n    label.set_x(entLbl, bar_index)\r\n    if not na(slLbl)\r\n        label.set_x(slLbl,  bar_index)\r\n    if not na(tp1Lbl)\r\n        label.set_x(tp1Lbl, bar_index)\r\n    if not na(tp2Lbl)\r\n        label.set_x(tp2Lbl, bar_index)\r\n    if not na(tp3Lbl)\r\n        label.set_x(tp3Lbl, bar_index)\r\n\r\n    bool slHit = tradeDir == 1 ? low  <= slLvl : high >= slLvl\r\n    bool tpHit = not na(extLvl) and (tradeDir == 1 ? high >= extLvl : low <= extLvl)\r\n\r\n    if bar_index > tradeBar and (slHit or tpHit)\r\n        line.set_extend(entLine, extend.none)\r\n        line.set_x2(entLine, bar_index)\r\n        if not na(slLine)\r\n            line.set_extend(slLine,  extend.none)\r\n            line.set_x2(slLine,  bar_index)\r\n        if not na(tp1Line)\r\n            line.set_extend(tp1Line, extend.none)\r\n            line.set_x2(tp1Line, bar_index)\r\n        if not na(tp2Line)\r\n            line.set_extend(tp2Line, extend.none)\r\n            line.set_x2(tp2Line, bar_index)\r\n        if not na(tp3Line)\r\n            line.set_extend(tp3Line, extend.none)\r\n            line.set_x2(tp3Line, bar_index)\r\n        if not na(extLine)\r\n            line.set_extend(extLine, extend.none)\r\n            line.set_x2(extLine, bar_index)\r\n        spbTotT += 1\r\n        if tpHit\r\n            spbTotW += 1\r\n            if tradeDir == 1\r\n                spbUpW += 1\r\n            else\r\n                spbDnW += 1\r\n        if tradeDir == 1\r\n            spbUpT += 1\r\n        else\r\n            spbDnT += 1\r\n        tradeDir := 0\r\n\r\n// ── NEAR BAND WARNING MARKERS ─────────────────────────────────────────────────\r\nbool nearUpper = not na(upper) and not na(lower) and (upper - close) / math.max(upper - lower, 0.0001) < 0.12\r\nbool nearLower = not na(upper) and not na(lower) and (close - lower) / math.max(upper - lower, 0.0001) < 0.12\r\nplotshape(nearUpper and not brkUp,   \"Near Upper Band\", shape.circle, location.abovebar, color.new(chBull ? i_bullCol : i_bearCol, 60), size=size.tiny)\r\nplotshape(nearLower and not brkDown, \"Near Lower Band\", shape.circle, location.belowbar, color.new(chBull ? i_bullCol : i_bearCol, 60), size=size.tiny)\r\n\r\n// ── BREAKOUT SHAPE MARKERS ─────────────────────────────────────────────────────\r\nplotshape(brkUp,   \"Break Up\",   shape.triangleup,   location.belowbar, i_bullCol, size=size.small)\r\nplotshape(brkDown, \"Break Down\", shape.triangledown, location.abovebar, i_bearCol, size=size.small)\r\n\r\n// ── DASHBOARD ─────────────────────────────────────────────────────────────────\r\nvar table dash = table.new(position.top_right, 4, 7,\r\n     bgcolor=color.new(#0d0d14, 80), border_width=0, frame_width=0)\r\n\r\nif barstate.islast and i_showDash\r\n    color cHead = chBull ? color.new(#00bcd4, 0) : color.new(#dd326b, 0)\r\n    color cBody = color.new(#d0d0d0, 0)\r\n    color cDim  = color.new(#707070, 0)\r\n    color cBgH  = color.new(#0d0d14, 72)\r\n    color cBgR  = color.new(#111118, 60)\r\n\r\n    string slopeDir = chBull ? \"BULL\" : \"BEAR\"\r\n    string volStr   = highVol ? \"HIGH\" : volReg < 0.7 ? \"LOW\" : \"NORM\"\r\n    color  volCol   = highVol ? cHead : cDim\r\n\r\n    table.cell(dash, 0, 0, \"SPB [JOAT]\",   text_color=cHead, text_size=size.small, text_halign=text.align_left, bgcolor=cBgH)\r\n    table.cell(dash, 1, 0, \"\",             text_size=size.normal, bgcolor=cBgH)\r\n    table.cell(dash, 2, 0, slopeDir,       text_color=cHead, text_size=size.small, text_halign=text.align_center, bgcolor=cBgH)\r\n    table.cell(dash, 3, 0, \"Vol \" + volStr,text_color=volCol,text_size=size.normal,  text_halign=text.align_right, bgcolor=cBgH)\r\n\r\n    table.cell(dash, 0, 1, \"Seg Bars\",     text_color=cDim, text_size=size.normal, text_halign=text.align_left, bgcolor=cBgR)\r\n    table.cell(dash, 1, 1, str.tostring(segBars), text_color=cBody, text_size=size.normal, text_halign=text.align_center, bgcolor=cBgR)\r\n    table.cell(dash, 2, 1, \"Frozen\",       text_color=cDim, text_size=size.normal, text_halign=text.align_left, bgcolor=cBgR)\r\n    table.cell(dash, 3, 1, isFrozen ? \"YES\" : \"NO\", text_color=isFrozen ? cHead : cDim, text_size=size.normal, text_halign=text.align_center, bgcolor=cBgR)\r\n\r\n    table.cell(dash, 0, 2, \"Deviation\",    text_color=cDim, text_size=size.normal, text_halign=text.align_left, bgcolor=cBgH)\r\n    float curDev = isFrozen ? frozenDev : dev\r\n    table.cell(dash, 1, 2, na(curDev) ? \"---\" : str.tostring(curDev, \"#.4f\"), text_color=cBody, text_size=size.normal, text_halign=text.align_center, bgcolor=cBgH)\r\n    table.cell(dash, 2, 2, \"Vol Reg\",      text_color=cDim, text_size=size.normal, text_halign=text.align_left, bgcolor=cBgH)\r\n    table.cell(dash, 3, 2, str.tostring(volReg, \"#.2f\"), text_color=volCol,  text_size=size.normal, text_halign=text.align_center, bgcolor=cBgH)\r\n\r\n    table.cell(dash, 0, 3, \"Min Len\",      text_color=cDim, text_size=size.normal, text_halign=text.align_left, bgcolor=cBgR)\r\n    table.cell(dash, 1, 3, str.tostring(i_minLen), text_color=cBody, text_size=size.normal, text_halign=text.align_center, bgcolor=cBgR)\r\n    table.cell(dash, 2, 3, \"Dev Mult\",     text_color=cDim, text_size=size.normal, text_halign=text.align_left, bgcolor=cBgR)\r\n    table.cell(dash, 3, 3, str.tostring(i_devMult, \"#.1f\") + \"x\", text_color=cBody, text_size=size.normal, text_halign=text.align_center, bgcolor=cBgR)\r\n\r\n    table.cell(dash, 0, 4, \"Trade\",        text_color=cDim, text_size=size.normal, text_halign=text.align_left, bgcolor=cBgH)\r\n    string tStr = tradeDir == 1 ? \"LONG\" : tradeDir == -1 ? \"SHORT\" : \"FLAT\"\r\n    color  tCol = tradeDir == 1 ? color.new(#00bcd4,0) : tradeDir == -1 ? color.new(#dd326b,0) : cDim\r\n    table.cell(dash, 1, 4, tStr, text_color=tCol, text_size=size.normal, text_halign=text.align_center, bgcolor=cBgH)\r\n    table.cell(dash, 2, 4, \"RR\",          text_color=cDim, text_size=size.normal, text_halign=text.align_left, bgcolor=cBgH)\r\n    table.cell(dash, 3, 4, str.tostring(i_rrTP3,\"#.0\") + \":1\", text_color=cBody, text_size=size.normal, text_halign=text.align_center, bgcolor=cBgH)\r\n\r\n    // ── Row 5 — Distance to band ─────────────────────────────────────────────\r\n    float chanWidth = not na(upper) and not na(lower) ? upper - lower : na\r\n    float distUp    = not na(upper) ? upper - close : na\r\n    float distLo    = not na(lower) ? close - lower : na\r\n    float nearDist  = not na(distUp) and not na(distLo) ? math.min(distUp, distLo) : na\r\n    float nearPct   = not na(nearDist) and not na(chanWidth) and chanWidth > 0 ? nearDist / chanWidth * 100.0 : na\r\n    string nearStr  = not na(nearPct) ? str.tostring(nearPct, \"#.1\") + \"%\" : \"---\"\r\n    color  nearCol  = not na(nearPct) and nearPct < 15.0 ? cHead : cBody\r\n    table.cell(dash, 0, 5, \"To Band\",      text_color=cDim,  text_size=size.normal, text_halign=text.align_left,   bgcolor=cBgR)\r\n    table.cell(dash, 1, 5, nearStr,         text_color=nearCol, text_size=size.normal, text_halign=text.align_center, bgcolor=cBgR)\r\n    table.cell(dash, 2, 5, \"Slope\",         text_color=cDim,  text_size=size.normal, text_halign=text.align_left,   bgcolor=cBgR)\r\n    float curSlope  = isFrozen ? frozenSlope : slope\r\n    string slopeStr = not na(curSlope) ? str.tostring(curSlope, \"#.5f\") : \"---\"\r\n    table.cell(dash, 3, 5, slopeStr,        text_color=cHead, text_size=size.normal, text_halign=text.align_center, bgcolor=cBgR)\r\n\r\n    // ── Row 6 — Breakout win rate ─────────────────────────────────────────────\r\n    float spbWR = spbTotT > 0 ? spbTotW * 100.0 / spbTotT : 0.0\r\n    table.cell(dash, 0, 6, \"Brk Trades\", text_color=cDim,  text_size=size.normal, text_halign=text.align_left,   bgcolor=cBgH)\r\n    table.cell(dash, 1, 6, str.tostring(spbTotT),           text_color=cBody, text_size=size.normal, text_halign=text.align_center, bgcolor=cBgH)\r\n    table.cell(dash, 2, 6, \"Win Rate\",   text_color=cDim,  text_size=size.normal, text_halign=text.align_left,   bgcolor=cBgH)\r\n    table.cell(dash, 3, 6, str.tostring(spbWR, \"#.0\") + \"%\", text_color=spbWR >= 50.0 ? color.new(#00bcd4, 0) : color.new(#dd326b, 0), text_size=size.normal, text_halign=text.align_center, bgcolor=cBgH)\r\n\r\n// ── ALERTS ─────────────────────────────────────────────────────────────────────\r\nalertcondition(i_altBreakUp   and brkUp,   \"SPB Break Up\",   \"Segmented Pressure Bands [JOAT]: Upward breakout from channel\")\r\nalertcondition(i_altBreakDown and brkDown, \"SPB Break Down\", \"Segmented Pressure Bands [JOAT]: Downward breakout from channel\")\r\n";
 var PINE_CATALOG=(function(){
 const H='//@version=5\n';
 const L=[];const add=(id,name,group,desc,code,extra)=>L.push(Object.assign({id,name,group,desc,code},extra||{}));
+add('p_tp','TP','trend','Segmentli regresyon kanalı · Kırılım, hedef ve stop seviyeleri · Pine v6 · SPB [JOAT]',TP_ORIGINAL_SOURCE,{compatV6:true,overlayAutoscale:true,isNew:true});
 add(OPEN_INTEREST_ID,'Open Interest','hacim','OI · Binance USDⓈ-M / COIN-M, OI değişimi, Z-Score ve Supertrend',OPEN_INTEREST_SOURCE,{compatV6:true,isNew:true});
 add(SPOT_FUTURES_FLOW_ID,'Spot–Vadeli Akış Ayrışması','birlesik','Deneysel gösterge. Binance USDT spot ve sürekli vadeli işlemlerinde agresif hacim dengesi. 30 dk, 4 saat ve günlük mumlarda kapanış teyidi.',SPOT_FUTURES_FLOW_SOURCE,{compatV6:true});
 add(FLOW_TREND_ID,'OI Trend','birlesik','Fiyat trendi ve seçili borsalardaki açık pozisyon (OI) artışıyla mum kapanışında AL / SAT.',FLOW_TREND_SOURCE,{compatV6:true,isNew:true});
@@ -12105,6 +12166,7 @@ function pineRevStepPath(ctx,run,spacing){
 }
 function* paintPineSteps(ctx,out,X){
   const bars=X.bars,xOf=X.xOf,y=X.y,i0=X.i0,i1=X.i1,bw=X.bw,pw=X.pw,mode=X.mode,top=X.top,bottom=X.bottom;
+  const tpLabelBounds=[];
   const ok=v=>v!=null&&v===v,SZ={tiny:4,small:6,normal:8,large:11,huge:14,auto:6};
   const fontSizes={tiny:8,small:9,normal:10.5,large:12,huge:14,auto:10.5};
   const fontSize=s=>fontSizes[String(s).replace('size.','')]||10.5;
@@ -12280,6 +12342,14 @@ function* paintPineSteps(ctx,out,X){
       }
       ctx.restore();
     }
+    if(out.builtinTP)for(const f of out.linefills||[]){
+      if(f.d||!f.a||!f.b||f.a.d||f.b.d||!f.color||
+         ![f.a.x1,f.a.x2,f.a.y1,f.a.y2,f.b.x1,f.b.x2,f.b.y1,f.b.y2].every(Number.isFinite))continue;
+      const right=l=>String(l.extend).includes('right')&&l.y1===l.y2?pw:xOf(l.x2);
+      ctx.fillStyle=f.color;ctx.beginPath();ctx.moveTo(xOf(f.a.x1),y(f.a.y1));
+      ctx.lineTo(right(f.a),y(f.a.y2));ctx.lineTo(right(f.b),y(f.b.y2));
+      ctx.lineTo(xOf(f.b.x1),y(f.b.y1));ctx.closePath();ctx.fill();
+    }
     for(const [index,l] of out.lines.entries()){
       if(index%24===0) yield;
       const stroke=color(l.color,'#2196F3');
@@ -12303,6 +12373,22 @@ function* paintPineSteps(ctx,out,X){
       if(l.d||!ok(l.x)||!ok(l.y))continue;
       const x=xOf(l.x),style=String(l.style),size=fontSize(l.size);
       if(x<0||x>pw)continue;
+      if(out.builtinTP&&style.endsWith('label_left')){
+        const yy=y(l.y),txt=String(l.text||''),ink=color(l.textcolor,'#fff'),bg=color(l.color,'rgba(120,123,134,.85)');
+        if(!Number.isFinite(yy)||yy<top||yy>bottom)continue;
+        ctx.save();ctx.font=size+'px sans-serif';ctx.textBaseline='middle';ctx.textAlign='left';
+        const width=ctx.measureText(txt).width+8,height=size+5;
+        // Leave the mobile indicator orb rail clear; the label still points
+        // to the original time and exact Y price through a thin level line.
+        const left=Math.max(0,Math.min(Math.max(x+4,pw<300?52:0),pw-width-1));
+        const pointer=x<left-4?left-4:x;
+        tpLabelBounds.push({left:Math.min(left,x),right:Math.max(left+width,x),top:yy-height/2,bottom:yy+height/2});
+        if(bg){
+          if(pointer!==x){ctx.strokeStyle=bg;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x,yy);ctx.lineTo(pointer,yy);ctx.stroke();}
+          ctx.fillStyle=bg;ctx.beginPath();ctx.moveTo(left,yy-height/2);ctx.lineTo(left+width,yy-height/2);ctx.lineTo(left+width,yy+height/2);ctx.lineTo(left,yy+height/2);ctx.lineTo(left,yy+3);ctx.lineTo(pointer,yy);ctx.lineTo(left,yy-3);ctx.closePath();ctx.fill();
+        }
+        if(ink){ctx.fillStyle=ink;ctx.fillText(txt,left+4,yy);}ctx.restore();continue;
+      }
       badge(x,y(l.y),{
         text:l.text,background:color(l.color,'rgba(120,123,134,.85)'),ink:color(l.textcolor,'#fff'),
         size,textAlign:align(l.textalign),direction:style.endsWith('label_up')?1:style.endsWith('label_down')?-1:0,
@@ -12370,7 +12456,7 @@ function* paintPineSteps(ctx,out,X){
     }
     yield;
     (out.arrows||[]).forEach(a=>{if(a.i<i0||a.i>i1||!bars[a.i])return;const b=bars[a.i],x=xOf(a.i),up=a.v>0,h=Math.max(a.minh,Math.min(a.maxh,Math.abs(a.v)*10));ctx.fillStyle=up?a.up:a.dn;ctx.beginPath();if(up){const yy=y(b.l)+4;ctx.moveTo(x,yy);ctx.lineTo(x+4,yy+6);ctx.lineTo(x-4,yy+6);ctx.closePath();ctx.fillRect(x-1,yy+6,2,Math.min(h,30)-6)}else{const yy=y(b.h)-4;ctx.moveTo(x,yy);ctx.lineTo(x+4,yy-6);ctx.lineTo(x-4,yy-6);ctx.closePath();ctx.fillRect(x-1,yy-Math.min(h,30),2,Math.min(h,30)-6)}ctx.fill()});
-    (out.linefills||[]).forEach(f=>{if(f.d||!f.a||!f.b||f.a.d||f.b.d||!f.color)return;const xa=xOf(f.a.x1),xb=xOf(f.a.x2);ctx.fillStyle=f.color;ctx.beginPath();ctx.moveTo(xOf(f.a.x1),y(f.a.y1));ctx.lineTo(xOf(f.a.x2),y(f.a.y2));ctx.lineTo(xOf(f.b.x2),y(f.b.y2));ctx.lineTo(xOf(f.b.x1),y(f.b.y1));ctx.closePath();ctx.fill()});
+    if(!out.builtinTP)(out.linefills||[]).forEach(f=>{if(f.d||!f.a||!f.b||f.a.d||f.b.d||!f.color)return;const xa=xOf(f.a.x1),xb=xOf(f.a.x2);ctx.fillStyle=f.color;ctx.beginPath();ctx.moveTo(xOf(f.a.x1),y(f.a.y1));ctx.lineTo(xOf(f.a.x2),y(f.a.y2));ctx.lineTo(xOf(f.b.x2),y(f.b.y2));ctx.lineTo(xOf(f.b.x1),y(f.b.y1));ctx.closePath();ctx.fill()});
   }
   if(mode==='main'){
     yield;
@@ -12382,7 +12468,40 @@ function* paintPineSteps(ctx,out,X){
         if(!m||m.c2===m.c1)cw[c.c]=Math.max(cw[c.c]||0,w);if(!m||m.r2===m.r1)rh[c.r]=Math.max(rh[c.r]||0,h)});
       cells.forEach(c=>{const m=org[c.c+','+c.r];if(!m||m.c2===m.c1)return;ctx.font=fpx(c)+'px sans-serif';const need=ctx.measureText(c.text||'').width+14;let have=0;for(let k=m.c1;k<=m.c2;k++)have+=cw[k]||24;if(have<need)cw[m.c2]=(cw[m.c2]||24)+(need-have)});
       const NC=Math.max(...cells.map(c=>c.c))+1,NR=Math.max(...cells.map(c=>c.r))+1;for(let k=0;k<NC;k++)cw[k]=cw[k]||24;for(let k=0;k<NR;k++)rh[k]=rh[k]||16;
-      const W=cw.reduce((p,q)=>p+q,0),H=rh.reduce((p,q)=>p+q,0),pos=String(t.position||'top_right'),px=pos.includes('left')?6:pos.includes('center')?(pw-W)/2:pw-W-6,py=pos.includes('bottom')?bottom-H-6:pos.includes('middle')?(top+bottom-H)/2:top+6;
+      const W=cw.reduce((p,q)=>p+q,0),H=rh.reduce((p,q)=>p+q,0),pos=String(t.position||'top_right');
+      let fit=1,px=pos.includes('left')?6:pos.includes('center')?(pw-W)/2:pw-W-6,py=pos.includes('bottom')?bottom-H-6:pos.includes('middle')?(top+bottom-H)/2:top+6;
+      if(out.builtinTP){
+        // Unlike Pine's empty viewport, our chart title/OHLC occupy the upper
+        // strip. Keep the dashboard in the right plot margin but move it out
+        // of the title and price-label rectangles at every zoom/scroll.
+        const safeTop=top+Math.min(pw<700?82:64,Math.max(6,(bottom-top)*.22));
+        const gap=5, maxY=bottom-6, minLeft=pw<300?52:6;
+        const maxFit=Math.min(1,(pw-minLeft-6)/W,(maxY-safeTop)/H);
+        const labels=tpLabelBounds;
+        const candidate=(scale,left)=>{
+          const w=W*scale,h=H*scale;
+          let y0=safeTop;
+          for(const r of labels.filter(r=>left<r.right+gap&&left+w>r.left-gap).sort((a,b)=>a.top-b.top)){
+            if(y0+h>r.top-gap&&y0<r.bottom+gap)y0=r.bottom+gap;
+          }
+          return y0+h<=maxY+1e-6?{scale,x:left,y:y0}:null;
+        };
+        let placement=null;
+        // Prefer the original right anchor at full size. If labels occupy it,
+        // try the nearest right-aligned alternative, then smaller fits only
+        // as needed. Price scale is outside pw and is never used.
+        for(let n=0;n<=20&&!placement;n++){
+          const scale=maxFit*(1-n*.045);
+          if(scale<=0)break;
+          const right=pw-W*scale-6;
+          for(const left of [right,...labels.map(r=>r.left-W*scale-gap).filter(l=>l>=minLeft&&l<right).sort((a,b)=>b-a)]){
+            placement=candidate(scale,left);if(placement)break;
+          }
+        }
+        if(!placement)return;
+        fit=placement.scale;px=placement.x;py=placement.y;
+      }
+      if(fit!==1){ctx.translate(px,py);ctx.scale(fit,fit);px=0;py=0;}
       if(t.bgcolor){ctx.fillStyle=t.bgcolor;ctx.fillRect(px,py,W,H)}
       const xs=[px],ys=[py];for(let k=0;k<NC;k++)xs.push(xs[k]+cw[k]);for(let k=0;k<NR;k++)ys.push(ys[k]+rh[k]);
       cells.forEach(c=>{const k=c.c+','+c.r;if(hid.has(k))return;const m=org[k],c2=m?m.c2:c.c,r2=m?m.r2:c.r,x0=xs[c.c],y0=ys[c.r],ww=xs[c2+1]-x0,hh=ys[r2+1]-y0;
@@ -12422,7 +12541,7 @@ function* paintPineSteps(ctx,out,X){
 <script src="./futures-data-engine.js?v=202612252105"></script>
 <script src="market-venues.js?v=20261231-venues"></script>
 <script src="alfa-pa-v2/chart.js?v=20261231-alfa-paper"></script>
-<script src="bot-journal-display.js?v=20270101-rbb-al-sat-cash"></script><script src="./account-workspace.js?v=20261231-wheel-confirmed-status"></script>
+<script src="bot-journal-display.js?v=20270101-rbb-al-sat-cash"></script><script src="./account-workspace.js?v=20270102-profile-save"></script>
 <script src="./avwap3x-panel.js?v=202612261608"></script>
 <script src="./bot-time-select.js?v=202612252324"></script>
 <script src="./czf-mtf-backtest.js?v=20270101-makine-technical"></script>
@@ -13102,12 +13221,12 @@ function isBinanceTicker(symbol) {
 
 /* ======================== PERSISTENT STATE ======================== */
 const DEF_STATE = {
-  favoriteDrawTools: [], hideFavoriteDrawTools: true, mobileFavBarVisible: false, mobileDrawFavorites: [], indicatorPanesCollapsed: false, paneHeights: {}, arsiPaneHidden: false, hiddenIndicators: [], chartPresets: [],
+  favoriteDrawTools: [], hideFavoriteDrawTools: true, lockAll:false, favBarPos:null, wlEngOff:[], watchToolbarOrder:[], botSettings:null, mobileFavBarVisible: false, mobileDrawFavorites: [], indicatorPanesCollapsed: false, paneHeights: {}, arsiPaneHidden: false, hiddenIndicators: [], chartPresets: [],
   symKey: 'BTCUSDT', tfKey: '1G', type: 'candle', tool: 'cross', paused: false, magnet: false, magnetMode: 'off', keepDraw: false, hideInd: false, emoji: '🚀', savedDrawDef: {}, drawTemplates: {}, _noFillDefV1: false, showDraw: true,
   theme: 'dark-basalt', studio: {}, customThemes: [], splitLayout: '1', splitPanes: [], splitActive: 0,
   splitSync: {symbol:false,timeframe:false,cursor:false,range:false}, splitTimeRange:null, splitViewports: [], indScale: {}, sideTab: 'watch', sideOpen: false, sideWidth: 280,
   ind: { elliott: false, czf: true, arsiMtf: true, ma: false, ema: false, bb: false, vwap: false, rsi: false, spotTaker: false, hyperLiq: false, depthHeatmap: false },
-  indAppearance: {}, indicatorDefaults: {}, modCfg: {},
+  indAppearance: {}, indicatorDefaults: {}, modCfg: {}, nativeIndicatorMigrationV1:false, indicatorListCollapsed:false,
   indCfg: {
     czf: { showVwap: false, showRbb: false, showStruct: false, showTrade: true, ma1: 17, ma2: 50, ma3: 100 },
     arsiMtf: { len: 34, avgLen: 21, ob: 70, mid: 50, os: 30, colChart: '#c084fc', col30: '#22d3ee', col4h: '#f59e0b', col1d: '#2fb88a' },
@@ -13186,7 +13305,17 @@ try {
     state.ind = Object.assign({}, DEF_STATE.ind, p.ind || {});
     state.set = Object.assign({}, DEF_STATE.set, p.set || {}); ['stat','trade','ev'].forEach(k => { state.set[k] = Object.assign({}, DEF_STATE.set[k], (p.set && p.set[k]) || {}); });
     state.set.smoothZoomScroll = p.set?.smoothZoomScroll === true;
-    if (p.indCfg) Object.keys(DEF_STATE.indCfg).forEach(k => { state.indCfg[k] = Object.assign({}, DEF_STATE.indCfg[k], p.indCfg[k] || {}); });
+    const savedIndCfg=p.indCfg && typeof p.indCfg==='object' && !Array.isArray(p.indCfg)?p.indCfg:{};
+    state.indCfg={...savedIndCfg};
+    for(const key of Object.keys(DEF_STATE.indCfg))
+      state.indCfg[key]={...DEF_STATE.indCfg[key],...(savedIndCfg[key]||{})};
+    if(!state.indicatorDefaults||typeof state.indicatorDefaults!=='object'||Array.isArray(state.indicatorDefaults))state.indicatorDefaults={};
+    if(!Array.isArray(state.hiddenIndicators))state.hiddenIndicators=[];
+    if(!Array.isArray(state.pine))state.pine=[];
+    if(!Array.isArray(state.lib.act))state.lib.act=[];
+    if(!Array.isArray(state.lib.user))state.lib.user=[];
+    if(!Array.isArray(state.lib.fav))state.lib.fav=[];
+    if(!Array.isArray(state.lib.deleted))state.lib.deleted=[];
     state.flowVenues = normalizeFlowVenues(p.flowVenues);
     if (!state.indAppearance || typeof state.indAppearance !== 'object' || Array.isArray(state.indAppearance)) state.indAppearance = {};
     if (!state.modCfg || typeof state.modCfg !== 'object' || Array.isArray(state.modCfg)) state.modCfg = {};
@@ -13215,7 +13344,7 @@ try {
 
 const CHART_PRESET_PREFIX = 'pusula.chart-preset.v1.';
 const CHART_AUTOSAVE_KEY = 'pusula.chart-autosave.v1';
-let profileLayoutAutosaveReady=false;
+let profileLayoutAutosaveReady=false, profileLayoutApplying=false, indicatorSession=null, chartWriteError=null;
 
 function validChartPreset(record) {
   return record && (record.kind==='layout' || record.kind==='indicators') &&
@@ -13343,7 +13472,25 @@ function confirmedDrawingRows(symbol,workspace=state.drawWorkspace) {
 }
 
 function committedChartState() {
-  const snapshot=csSnap ? {...state,...csSnap} : state;
+  let snapshot=csSnap ? {...state,...csSnap} : state;
+  // Pine and native edits preview directly on the chart. A symbol change,
+  // timer or a paper event must not commit a preview before Tamam succeeds.
+  const edit=indicatorSession;
+  if(edit && !edit.committed && !edit.saving) {
+    const key=edit.key;
+    if(edit.kind==='pine') {
+      const act=snapshot.lib.act.map(item=>item===edit.inst
+        ? {...item,inputs:edit.origConfig,appearance:edit.origAppearance} : item);
+      snapshot={...snapshot,lib:{...snapshot.lib,act}};
+    } else if(edit.kind==='legacy') {
+      snapshot={...snapshot,pine:snapshot.pine.map(item=>item===edit.legacy?edit.origLegacy:item)};
+    } else {
+      const cfg=edit.fromModule?'modCfg':'indCfg';
+      snapshot={...snapshot,[cfg]:{...snapshot[cfg],[key]:edit.origConfig},
+        indAppearance:{...snapshot.indAppearance,[key]:edit.origAppearance},
+        ...(edit.origFlowVenues?{flowVenues:edit.origFlowVenues}:{})};
+    }
+  }
   const pending=pendingDrawingEdit();
   if (!pending) return snapshot;
   const {workspace,symbol,rows}=pending;
@@ -13410,18 +13557,32 @@ window.__pcSyncResearchJournal=(key,result,start,marks={})=>{
 window.addEventListener('pusula-cloud-test-journal',renderRadarOpenCounts);
 window.addEventListener('pusula-cloud-radar-reset',renderRadarOpenCounts);
 let onAlarmStateSaved = () => {}, onWorkspaceStateSaved = () => {};
+function chartSaveMessage(error=chartWriteError) {
+  if(error?.name==='QuotaExceededError'||error?.workspaceQuota)
+    return 'Depolama alanı yetersiz. Önceki kayıt korundu. Bu pencereyi kapatmadan yeniden deneyin.';
+  if(error?.name==='SecurityError')return 'Tarayıcı bu site için depolamaya izin vermiyor. Site izinlerini kontrol edin.';
+  if(error?.workspaceIdentity)return 'Profil doğrulanıyor veya değişti. Ayarlar kaydedilmedi.';
+  if(error?.workspaceInvalid)return 'Kayıt biçimi doğrulanamadı. Önceki kayıt korundu.';
+  return 'Ayarlar tarayıcıya kaydedilemedi. Yeniden deneyin.';
+}
+function afterChartSave(name,callback) {
+  // Do not report a failed storage write (or roll back a paper transaction)
+  // when a downstream refresh fails. No workspace content in the log.
+  try{callback();}catch{console.warn('Kayıt sonrası yenileme yapılamadı: '+name);}
+}
 function saveState(navigationOnly=false) {
+  chartWriteError=null;
   try {
     appStorage.setItem(CHART_STATE_STORAGE, JSON.stringify({...committedChartState(),chartPresets:legacyChartPresets}));
-    onWorkspaceStateSaved();
-    queueMicrotask(()=>window.__pcRangeFavoriteChanged?.());
-    if(navigationOnly!==true){
-      onAlarmStateSaved();
-      renderRadarOpenCounts();
-      if (typeof scheduleProfileAutoSave === 'function') scheduleProfileAutoSave();
-    }
-    return true;
-  } catch (_) { return false; }
+  } catch (error) { chartWriteError=error; return false; }
+  afterChartSave('çalışma alanı',onWorkspaceStateSaved);
+  queueMicrotask(()=>afterChartSave('favoriler',()=>window.__pcRangeFavoriteChanged?.()));
+  if(navigationOnly!==true){
+    afterChartSave('alarmlar',onAlarmStateSaved);
+    afterChartSave('Radar',renderRadarOpenCounts);
+    afterChartSave('profil',scheduleProfileAutoSave);
+  }
+  return true;
 }
 
 let curSym = resolveSym(state.symKey) || SYMS[0];
@@ -13704,6 +13865,7 @@ function draw() {
     // Interactions and repeatedly invalidated openings complete a frame immediately.
     try {
       for (const _ of drawChart()) { /* Consume the draw steps. */ }
+      chartMotionFramePresented(now);
     } catch (err) {
       console.error('[PusulaChart draw]', err);
       if (mainChartInk.reset) mainChartInk.reset();
@@ -13753,26 +13915,75 @@ function draw() {
   mainChartInk.globalCompositeOperation='copy';
   mainChartInk.drawImage(completed,0,0);
   mainChartInk.restore();
+  chartMotionFramePresented(now);
   finishChartOpening();
 }
 // Only interpolate screen coordinates. The viewport saved by the user remains the
 // target; data, signals, manual bounds and synchronized time ranges never animate.
 const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
-let chartMotion = null, paintView = view;
+let chartMotion = null, paintView = view, chartPaintCost = 0;
+function chartPairValue(pair,t) {
+  const k=1-(1-t)**3;
+  pair.a=pair.fromA+(pair.toA-pair.fromA)*k;
+  pair.b=pair.fromB+(pair.toB-pair.fromB)*k;
+}
+function chartMotionFramePresented(began,finished=performance.now()) {
+  const cost=Math.max(0,finished-began),priorCost=chartPaintCost;
+  chartPaintCost=cost;
+  if(!chartMotion)return;
+  for(const p of [chartMotion.time,chartMotion.price]){
+    if(!p?.firstPaint)continue;
+    p.firstPaint=false;
+    // A previously cheap frame can unexpectedly become expensive (e.g. the
+    // first live bar after opening). The animation clock must not consume the
+    // entire transition on a frame that only just painted its starting point.
+    // Mark just one opportunity to present a near-target step. Never
+    // defer the target for a led tween or a very slow render: keeping the
+    // current price and viewport responsive takes precedence.
+    if(!p.lead && p.duration>=150 && priorCost<Math.max(32,p.duration*.35) &&
+       cost<450 && finished-p.start>=p.duration*.82){
+      p.recoverAt=finished;
+    }
+  }
+}
 function easeChartPair(pair, a, b, now, duration) {
   if (!pair || !duration) return {a,b};
+  // A delayed draw never presented the rest of its old tween. When its
+  // destination changes meanwhile (a new tick or visible-range adjustment),
+  // rebase from the last actual coordinates, not from an unseen old target.
+  // The cost-aware lead below immediately approaches the newest destination.
+  if(pair.start!=null&&(pair.toA!==a||pair.toB!==b)&&
+     (pair.recoverAt!=null||chartPaintCost>Math.max(32,pair.duration*.35))){
+    pair={a:pair.a,b:pair.b};
+  }
   if (pair.start!=null) {
-    const t=Math.min(1,(now-pair.start)/duration);
-    const k=1-(1-t)**3;
-    pair.a=pair.fromA+(pair.toA-pair.fromA)*k;
-    pair.b=pair.fromB+(pair.toB-pair.fromB)*k;
+    if(pair.recoverAt!=null){
+      const gap=now-pair.recoverAt;pair.recoverAt=null;
+      // One delayed presentation can otherwise consume all of a short tween.
+      // Draw one nearly settled frame only if its goal is still current and
+      // the renderer has not stalled again. The very next draw uses the exact
+      // target (or promptly retargets the newest update); no extra time queue.
+      if(pair.toA===a&&pair.toB===b&&gap>=0&&gap<180){
+        chartPairValue(pair,Math.min(.75,.65+gap/(3*pair.duration)));
+        pair.start=now-pair.duration;requestChartFrame();return pair;
+      }
+    }
+    const t=Math.min(1,Math.max(0,(now-pair.start)/pair.duration));
+    chartPairValue(pair,t);
     if (t===1) pair={a:pair.toA,b:pair.toB};
   }
   // Advance the previous tween before retargeting so a continuous wheel or feed
-  // cannot keep restarting at the first frame.
+  // cannot keep restarting at the first frame. Use real render cost as a bounded
+  // lookahead only on already slow charts: the first visible frame then moves
+  // toward the current goal instead of displaying stale coordinates until the
+  // next expensive render. Normal-speed frames retain their original timing.
   if (pair.toA !== a || pair.toB !== b) {
     if (pair.a === a && pair.b === b) return {a,b};
-    pair = {a:pair.a,b:pair.b,fromA:pair.a,fromB:pair.b,toA:a,toB:b,start:now};
+    const lead=chartPaintCost>Math.max(32,duration*.35)?
+      Math.min(.8,Math.max(.25,chartPaintCost/duration*.5)):0;
+    pair={a:pair.a,b:pair.b,fromA:pair.a,fromB:pair.b,toA:a,toB:b,start:now-duration*lead,
+      duration,lead,firstPaint:true};
+    if(lead)chartPairValue(pair,lead);
   }
   requestChartFrame();
   return pair;
@@ -14095,12 +14306,16 @@ function setChartIndicatorHidden(key,hidden) {
   state.hiddenIndicators = [...keys];
 }
 function toggleChartIndicator(key) {
-  if (state.hideInd) {
-    for (const activeKey of indicatorPills.keys()) setChartIndicatorHidden(activeKey,activeKey !== key);
-    state.hideInd = false;
-    renderLeftTools();
-  } else setChartIndicatorHidden(key,!chartIndicatorHidden(key));
-  saveState(); sched();
+  const hidden=new Set(state.hiddenIndicators);
+  const wasAllHidden=state.hideInd;
+  if(wasAllHidden){
+    for(const activeKey of indicatorPills.keys())activeKey===key?hidden.delete(activeKey):hidden.add(activeKey);
+  }else hidden.has(key)?hidden.delete(key):hidden.add(key);
+  if(!commitLibraryChange({hiddenIndicators:[...hidden],hideInd:false})){
+    toast(chartSaveMessage());return false;
+  }
+  if(wasAllHidden)renderLeftTools();
+  sched();return true;
 }
 
 const chartIndicatorListContent = $('#chartIndicatorListContent');
@@ -14125,7 +14340,11 @@ function updateChartIndicatorToggle(count, expanded) {
 }
 
 chartIndicatorToggle.addEventListener('click', () => {
-  updateChartIndicatorToggle(Number(chartIndicatorToggleCount.textContent),chartIndicatorListContent.hidden);
+  const collapsed=!chartIndicatorListContent.hidden;
+  if(!commitLibraryChange({indicatorListCollapsed:collapsed})){
+    toast(chartSaveMessage());return;
+  }
+  updateChartIndicatorToggle(Number(chartIndicatorToggleCount.textContent),!collapsed);
 });
 
 function indOrbCode(name) {
@@ -14258,7 +14477,7 @@ function renderChartIndicators(values,pineList,legacyList,hov) {
     if (control.eye.title!==label) control.eye.title = label;
     setChartAttribute(control.eye,'aria-label',label);
   }
-  updateChartIndicatorToggle(entries.length,!chartIndicatorListContent.hidden);
+  updateChartIndicatorToggle(entries.length,!state.indicatorListCollapsed);
   return entries.length > 0;
 }
 
@@ -14985,6 +15204,17 @@ function* drawChart() {
     }
     for (const {out} of pineList) {
       if (!out.meta.overlay || !out.overlayAutoscale) continue;
+      if(out.builtinTP){
+        const include=v=>{if(Number.isFinite(v)){lo=Math.min(lo,v);hi=Math.max(hi,v);}};
+        for(const l of out.lines){
+          if(l.d||typeof l.color!=='string'||!l.color||![l.x1,l.x2,l.y1,l.y2].every(Number.isFinite))continue;
+          const left=Math.max(i0,Math.min(l.x1,l.x2)),right=Math.min(i1,String(l.extend).includes('right')?i1:Math.max(l.x1,l.x2));
+          if(left>right)continue;
+          if(l.x1===l.x2){include(l.y1);include(l.y2);}
+          else {const slope=(l.y2-l.y1)/(l.x2-l.x1);include(l.y1+slope*(left-l.x1));include(l.y1+slope*(right-l.x1));}
+        }
+        for(const l of out.labels)if(!l.d&&l.x>=i0&&l.x<=i1)include(l.y);
+      }
       for (const plot of out.plots) {
         if (plot.hidden) continue;
         for (let i = i0; i <= i1; i++) {
@@ -15001,6 +15231,19 @@ function* drawChart() {
   if (view.manual && view.manual.lg !== lg) view.manual = null;
   if (view.manual && !(view.manual.hi > view.manual.lo)) view.manual = null;
   if (view.manual) { loPad = view.manual.lo; hiPad = view.manual.hi; }
+  else if(!state.set.priceOnly&&pw<300){
+    // At 320px and narrower the OHLC heading may wrap to three rows.
+    // Reserve its height only if an actual visible TP label would overlap;
+    // keep the price mapping otherwise and never modify the manual scale.
+    const fraction=Math.max(0,Math.min(.23,(Math.min(100,mainH*.23)-14)/Math.max(1,mainH-22)));
+    const extra=fraction/(1-fraction);
+    for(const {out} of pineList)if(out.builtinTP)for(const l of out.labels){
+      if(l.d||l.x<i0||l.x>i1||!Number.isFinite(l.y)||(lg&&l.y<=0))continue;
+      const value=lg?Math.log(l.y):l.y;
+      if(state.set.invert)loPad=Math.min(loPad,value-(hiPad-value)*extra);
+      else hiPad=Math.max(hiPad,value+(value-loPad)*extra);
+    }
+  }
   [loPad,hiPad]=chartPriceMotion(loPad,hiPad,lg);
   const pxT = 14, pxB = mainH - 8, invt = !!state.set.invert;
   const y = (p) => { const v = lg ? Math.log(Math.max(p, 1e-9)) : p; const k = (hiPad - v) / (hiPad - loPad); return pxT + (invt ? 1 - k : k) * (pxB - pxT); };
@@ -20419,9 +20662,11 @@ function rememberProfilePanelSize(key,value){
 function saveProfilePanelSize(){
   try {
     const stored=JSON.parse(appStorage.getItem(CHART_STATE_STORAGE)||'null');
-    if(stored&&typeof stored==='object')appStorage.setItem(CHART_STATE_STORAGE,JSON.stringify({...stored,mobilePanelSizes:{...state.mobilePanelSizes}}));
-    else saveState();
-  } catch (_) { saveState(); }
+    if(stored&&typeof stored==='object'){
+      appStorage.setItem(CHART_STATE_STORAGE,JSON.stringify({...stored,mobilePanelSizes:{...state.mobilePanelSizes}}));
+      afterChartSave('mobil görünüm',scheduleProfileAutoSave);
+    }else if(!saveState()){toast(chartSaveMessage());return;}
+  }catch(error){toast(chartSaveMessage(error));return;}
   if(accountWorkspace.active()&&accountWorkspace.flushSettings)void accountWorkspace.flushSettings();
 }
 function mobilePanelHeight(panel, key, fallback) {
@@ -22094,7 +22339,7 @@ function closeChartSettings(commit) {
     if (!saveState()) {
       csSnap = snapshot;
       studioThemeDraft=draft;
-      toast('Grafik ayarları tarayıcıya kaydedilemedi.');
+      toast(chartSaveMessage());
       return;
     }
     if (typeof autoSyncActiveProfileChart === 'function') autoSyncActiveProfileChart();
@@ -23612,7 +23857,7 @@ function profWriteAccounts(list) {
   catch (_) { return false; }
 }
 function profActiveEmail() {
-  if (accountSession) return '';
+  if (accountSession || accountWorkspace.active()) return '';
   try { return (appStorage.getItem(PROF_SESSION_KEY) || '').trim().toLowerCase(); }
   catch (_) { return ''; }
 }
@@ -23650,88 +23895,113 @@ function profFmtDate(ts) {
     return new Intl.DateTimeFormat('tr-TR', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' }).format(new Date(ts));
   } catch (_) { return new Date(ts).toLocaleString(); }
 }
-function buildProfileChartSnapshot() {
-  const base = typeof committedChartState === 'function' ? committedChartState() : JSON.parse(JSON.stringify(state));
-  return {
-    version: 2,
-    savedAt: Date.now(),
-    device: profDeviceLabel(),
-    worker: CFG.worker,
-    state: {
-      set: base.set,
-      type: base.type,
-      theme: base.theme,
-      customThemes: base.customThemes,
-      studio: base.studio,
-      sideWidth: base.sideWidth,
-      magnet: base.magnet,
-      magnetMode: base.magnetMode,
-      showDraw: base.showDraw,
-      ind: base.ind,
-      indCfg: base.indCfg,
-      indAppearance: base.indAppearance,
-      lib: base.lib,
-      watchlists: base.watchlists,
-      curList: base.curList,
-      favTfs: base.favTfs,
-      customTfs: base.customTfs, hiddenTfs: base.hiddenTfs,
-      favTools: base.favTools,
-      flowVenues: base.flowVenues,
-      calPrefs: base.calPrefs,
-      newsPop: base.newsPop,
-      newsTr: base.newsTr,
-      newsSourcesOff: base.newsSourcesOff,
-      draw: base.draw,
-      drawWorkspace: base.drawWorkspace,
-      drawWorkspaces: base.drawWorkspaces,
-      savedDrawDef: {rect: structuredClone(base.savedDrawDef?.rect ?? null)},
-      pine: base.pine,
-      sym: curSym?.s || base.symKey || base.sym,
-      symKey: curSym?.s || base.symKey || base.sym,
-      tf: curTf?.k || base.tfKey || base.tf,
-      tfKey: curTf?.k || base.tfKey || base.tf
-    }
-  };
+// The active workspace owns the lists, user code, alerts, reports and paper
+// positions. Layouts remember display preferences and selected list IDs, not
+// list membership: switching layouts must not remove a running bot's symbol.
+const profileFields=[
+  'type','theme','customThemes','studio','sideWidth','favTfs','customTfs','hiddenTfs','compareSymbols',
+  'splitLayout','splitPanes','splitActive','splitSync','splitTimeRange','splitViewports',
+  'magnet','magnetMode','keepDraw','showDraw','lockDraw','lockAll','emoji','savedDrawDef','drawTemplates','_noFillDefV1',
+  'favoriteDrawTools','hideFavoriteDrawTools','favBarPos','mobileFavBarVisible','mobileDrawFavorites',
+  'draw','drawWorkspace','ind','indCfg','modCfg','indAppearance','indicatorDefaults',
+  'indScale','hiddenIndicators','hideInd','arsiPaneHidden','indicatorPanesCollapsed','indicatorListCollapsed','paneHeights','pine','flowVenues',
+  'watchActiveId','wlCols','wlColumnOrder','wlSort','wlEngOff','wlHiddenLists','watchLayoutVersion',
+  'watchMarketOrder','watchMetricPeriods','watchToolbarOrder','mobileWatchFavoriteId','mobileWatchFontOffset',
+  'mobileWatchRowHeight','mobileWatchDayTrend','mobilePanelSizes','newsPop','newsTr','newsSourcesOff',
+  'journalIndicator'
+];
+function buildProfileChartSnapshot(captureBots=false) {
+  const base=committedChartState(),lib=base.lib;
+  const snapshot=Object.fromEntries(profileFields.map(key=>[key,base[key]]));
+  // A chart-preset book belongs only to that workspace. Never restore stale
+  // copies of drawings from the other presets when switching layouts.
+  if(base.drawWorkspace && Object.hasOwn(base.drawWorkspaces,base.drawWorkspace)){
+    snapshot.drawWorkspaces={[base.drawWorkspace]:base.drawWorkspaces[base.drawWorkspace]};
+    delete snapshot.draw;
+  }
+  const {alerts,...calendar}=base.calPrefs||{};
+  Object.assign(snapshot,{set:base.set,calPrefs:calendar,lib:{fav:lib.fav,act:lib.act,group:lib.group,lists:lib.lists||[]},
+    symKey:curSym?.s||base.symKey,tfKey:curTf?.k||base.tfKey});
+  const api=window.PusulaBotProfileSettings;
+  const safe=botProfileReady()?api?.sanitize?.(base.botSettings):null;
+  const bots=captureBots&&botProfileReady()?api?.capture(safe)??safe:safe;
+  if(bots!=null)snapshot.botSettings=bots;
+  return {version:3,savedAt:Date.now(),device:profDeviceLabel(),state:snapshot};
 }
 function applyProfileChartSnapshot(snap) {
-  if (!snap || !snap.state) return false;
-  const d = snap.state;
-  const chart = { ...DEF_STATE.set, ...(d.set || {}), smoothZoomScroll:d.set?.smoothZoomScroll===true };
-  for (const k of ['stat', 'trade', 'ev']) chart[k] = { ...DEF_STATE.set[k], ...(d.set?.[k] || {}) };
-  const keys = ['type','theme','customThemes','studio','sideWidth','magnet','magnetMode','showDraw','ind','indCfg','indAppearance','lib','watchlists','curList','favTfs','customTfs','hiddenTfs','favTools','flowVenues','calPrefs','newsPop','newsTr','newsSourcesOff','draw','drawWorkspace','drawWorkspaces','pine'];
-  for (const k of keys) {
-    if (d[k] !== undefined) state[k] = JSON.parse(JSON.stringify(d[k]));
+  if(!snap?.state || typeof snap.state!=='object')return false;
+  const d=snap.state, before={...state},controls=csSnap;
+  const chart={...DEF_STATE.set,...(d.set||{}),smoothZoomScroll:d.set?.smoothZoomScroll===true};
+  for(const k of ['stat','trade','ev'])chart[k]={...DEF_STATE.set[k],...(d.set?.[k]||{})};
+  const update={set:chart};
+  for(const key of profileFields){
+    if(d[key]!==undefined)update[key]=structuredClone(d[key]);
   }
-  // Older profiles have no rectangle default. Never replace other tools'
-  // defaults, and distinguish an explicitly reset profile from a legacy one.
-  if (Object.hasOwn(d.savedDrawDef || {},'rect')) {
-    if (d.savedDrawDef.rect===null) delete state.savedDrawDef?.rect;
-    else if (typeof d.savedDrawDef.rect==='object' && !Array.isArray(d.savedDrawDef.rect))
-      rememberDrawingDefaults({type:'rect',style:d.savedDrawDef.rect});
+  if(d.calPrefs)update.calPrefs={...d.calPrefs,alerts:state.calPrefs?.alerts||{}};
+  // A v2 drawing default only contained the rectangle; keep all other tools.
+  if(snap.version!==3&&update.savedDrawDef) {
+    update.savedDrawDef={...state.savedDrawDef,...update.savedDrawDef};
+    if(update.savedDrawDef.rect===null)delete update.savedDrawDef.rect;
   }
-  state.set = chart;
-  state.lib = { ...DEF_STATE.lib, ...(state.lib || {}) };
-  state.flowVenues = normalizeFlowVenues(state.flowVenues);
-  if (typeof snap.worker === 'string' && (snap.worker === '' || /^https:\/\//.test(snap.worker))) {
-    try { updateWorkerSetting(cleanWorkerUrl(snap.worker)); } catch (_) {}
+  if(update.draw)update.draw=normalizedDrawingBook(update.draw);
+  if(update.drawWorkspace) {
+    const book=normalizedDrawingWorkspaces(d.drawWorkspaces)[update.drawWorkspace];
+    if(book)update.drawWorkspaces={...state.drawWorkspaces,[update.drawWorkspace]:book};
+    else update.drawWorkspace='';
   }
-  applyTheme(state.theme, false);
-  view.manual = null;
-  rebuildFmt(); syncCtypeIcon(); syncCorner(); renderLeftTools(); renderTfs();
-  try { renderWatchlist(); } catch (_) {}
-  try { renderCalendar(); } catch (_) {}
-  try { renderNewsList(); } catch (_) {}
-  try { syncSpotTaker(); } catch (_) {}
-  saveState();
-  sched();
+  if(d.lib) {
+    const lib={...state.lib};
+    for(const key of ['fav','act','group','lists'])if(d.lib[key]!=null)lib[key]=structuredClone(d.lib[key]);
+    // Restore legacy local scripts only when missing. Never roll back an edit
+    // or an explicit deletion made since that old layout was saved.
+    if(snap.version!==3&&Array.isArray(d.lib.user)){
+      const known=new Set([...lib.user.map(item=>item.id),...lib.deleted]);
+      lib.user=[...lib.user,...d.lib.user.filter(item=>item?.id&&!known.has(item.id))];
+      lib.edits={...d.lib.edits,...lib.edits};
+    }
+    update.lib=lib;
+  }
+  if(d.botSettings && botProfileReady()){
+    const safe=window.PusulaBotProfileSettings?.sanitize?.(d.botSettings);
+    if(safe)update.botSettings=safe;
+  }
+  if(d.symKey)update.symKey=d.symKey;
+  if(d.tfKey)update.tfKey=d.tfKey;
+  if(update.watchActiveId && update.watchActiveId!=='all' && !state.favLists.some(list=>list.id===update.watchActiveId))
+    update.watchActiveId=state.watchActiveId;
+  if(update.mobileWatchFavoriteId && !state.favLists.some(list=>list.id===update.mobileWatchFavoriteId))
+    update.mobileWatchFavoriteId=state.mobileWatchFavoriteId;
+  Object.assign(state,update);
+  state.flowVenues=normalizeFlowVenues(state.flowVenues);
+  // A load from the open Profile tab must not be undone by cancelling
+  // that tab, nor be saved from its old preview state.
+  if(controls)csSnap=structuredClone(Object.fromEntries(CS_PREVIEW_KEYS.map(key=>[key,state[key]])));
+  if(!saveState()){
+    Object.assign(state,before);csSnap=controls;
+    toast(chartSaveMessage());return false;
+  }
+  if(update.botSettings)restoreBotProfile();
+  applyTheme(state.theme,false);applyStudioToolbar();
+  view.manual=null;drawHistories.clear();drawingRevision++;selectedDrawId=null;
+  pineCache.clear();wlSignals.clear();
+  state.splitLayout=splitLayoutId(state.splitLayout);
+  normalizeWorkspacePane();state.splitSync=normalizedSplitSync(state.splitSync);
+  state.splitViewports=normalizedSplitViewports(state.splitViewports);
+  state.splitTimeRange=normalizedSplitTimeRange(state.splitTimeRange);
+  expandedSplitPane=null;clearSplitCursor();
+  syncCustomTfsToCatalog();rebuildFmt();syncCtypeIcon();syncCorner();renderLeftTools();renderTfs();
+  renderSplitLayout();renderFavBar();renderObjTree();renderFloatBar();
+  restoreWatchToolbarOrder();applyMobileWatchFont();renderWatchlist();renderCalendar();
+  renderNewsList();syncSpotTaker();sched();
   return true;
 }
+
 function saveChartToActiveProfile(silent = false) {
   const list = profReadAccounts();
   const em = profActiveEmail();
   const idx = list.findIndex(a => (a.email || '').toLowerCase() === em);
   if (idx < 0) return false;
-  list[idx].chartProfile = buildProfileChartSnapshot();
+  list[idx].chartProfile = buildProfileChartSnapshot(true);
   list[idx].updatedAt = Date.now();
   list[idx].lastDevice = profDeviceLabel();
   if (!profWriteAccounts(list)) {
@@ -23747,7 +24017,7 @@ function saveChartToActiveProfile(silent = false) {
 }
 function autoSyncActiveProfileChart() {
   const acc = profGetActiveAccount();
-  if (acc && acc.autoSync !== false) saveChartToActiveProfile(true);
+  if (acc && acc.autoSync !== false) scheduleProfileAutoSave();
 }
 function encodeProfileSyncCode(acc) {
   const payload = {
@@ -23881,9 +24151,13 @@ function readLayoutStore() {
   }
   const storageKey = accountWorkspace.active() ? accountWorkspace.layoutsKey
     : accountProfile ? 'pusula_layouts_v1_'+accountProfile.id : GUEST_LAYOUTS_KEY;
-  let guest = null;
-  try { guest = JSON.parse(appStorage.getItem(storageKey) || 'null'); } catch (_) {}
-  const fresh=!guest || !Array.isArray(guest.layouts) || !guest.layouts.length;
+  let guest=null,readError=null;
+  try {
+    guest=JSON.parse(appStorage.getItem(storageKey)||'null');
+    if(guest!==null && (!Array.isArray(guest.layouts)||!guest.layouts.length))
+      throw Object.assign(Error(),{workspaceInvalid:true});
+  }catch(error){readError=error;guest=null;}
+  const fresh=!guest;
   if (fresh) {
     const id = 'lay_' + Date.now().toString(36);
     guest = {
@@ -23891,76 +24165,101 @@ function readLayoutStore() {
       layouts: [{ id, name: 'Varsayılan Yerleşim', sym: curSym?.s || 'BTCUSDT', tf: curTf?.k || '4S', starred: true, shared: false, updatedAt: Date.now(), snapshot: buildProfileChartSnapshot() }]
     };
   }
-  return { mode: 'guest', holder: guest, storageKey, fresh };
+  return { mode: 'guest', holder: guest, storageKey, fresh, readError };
 }
 
-function writeLayoutStore(store) {
-  if (store.mode === 'account') {
-    store.accounts[store.idx] = store.holder;
-    store.holder.updatedAt = Date.now();
-    store.holder.lastDevice = profDeviceLabel();
-    profWriteAccounts(store.accounts);
-  } else {
-    try { appStorage.setItem(store.storageKey, JSON.stringify(store.holder)); } catch (_) {}
+function writeLayoutStore(store,silent=false) {
+  try {
+    if(store.readError)throw store.readError;
+    if(accountWorkspace.active()&&!accountWorkspace.signedWorkspace())
+      throw Object.assign(Error(),{workspaceIdentity:true});
+    if(store.mode==='account'){
+      store.accounts[store.idx]=store.holder;
+      store.holder.updatedAt=Date.now();
+      store.holder.lastDevice=profDeviceLabel();
+      appStorage.setItem(PROF_ACCOUNTS_KEY,JSON.stringify(store.accounts));
+    }else appStorage.setItem(store.storageKey,JSON.stringify(store.holder));
+    return true;
+  }catch(error){
+    if(!silent)toast(chartSaveMessage(error));
+    return false;
   }
 }
-
 function getActiveLayoutObj(store) {
   const lays = store.holder.layouts || [];
   return lays.find(l => l.id === store.holder.activeLayoutId) || lays[0] || null;
 }
-
-function profSaveActiveLayout(silent = false,store=readLayoutStore(),snap=buildProfileChartSnapshot()) {
-  const cur = getActiveLayoutObj(store);
-  if (cur) {
-    cur.sym = curSym?.s || cur.sym || 'BTCUSDT';
-    cur.tf = curTf?.k || cur.tf || '4S';
-    cur.updatedAt = Date.now();
-    cur.snapshot = snap;
-  }
-  if (store.mode === 'account') store.holder.chartProfile = snap;
-  writeLayoutStore(store);
-  if (!silent) {
-    toast(`"${cur?.name || 'Yerleşim'}" kaydedildi.`);
+function profSaveActiveLayout(silent=false,store=readLayoutStore(),snap=buildProfileChartSnapshot(!silent)) {
+  const cur=getActiveLayoutObj(store);
+  if(!cur)return false;
+  cur.sym=curSym?.s||cur.sym||'BTCUSDT';
+  cur.tf=curTf?.k||cur.tf||'4S';
+  // Timestamps shared by two devices are not independent edits; do not
+  // manufacture a merge conflict on every background preference change.
+  if(silent && accountWorkspace.active() && cur.snapshot){
+    snap.savedAt=cur.snapshot.savedAt;
+    snap.device=cur.snapshot.device;
+  }else cur.updatedAt=Date.now();
+  if(!window.PusulaBotProfileSettings && cur.snapshot?.state?.botSettings)
+    snap.state.botSettings=cur.snapshot.state.botSettings;
+  cur.snapshot=snap;
+  if(store.mode==='account')store.holder.chartProfile=snap;
+  if(!writeLayoutStore(store,silent))return false;
+  if(!silent){
+    toast(`"${cur.name||'Yerleşim'}" kaydedildi.`);
     renderProfileQuickMenu();
     renderProfileStudio();
   }
   return true;
 }
-
+let profileCopyFailed=false;
 function scheduleProfileAutoSave() {
-  // Active cloud chart changes are written immediately through accountWorkspace.storage.
-  // Named saved cloud variants stay independent: do not overwrite one another on two devices.
-  if (!profileLayoutAutosaveReady || accountWorkspace.active()) return;
-  try{
-    const store=readLayoutStore();if(store.holder.autoSync===false)return;
-    const cur=getActiveLayoutObj(store),snap=buildProfileChartSnapshot();
-    // Local active layouts used to wait 900ms, so a close before that lost the snapshot.
-    // Compare chart content (not timestamps) to avoid rewriting on paper price updates.
-    if(!store.fresh&&cur?.snapshot&&cur.snapshot.worker===snap.worker&&JSON.stringify(cur.snapshot.state)===JSON.stringify(snap.state))return;
-    profSaveActiveLayout(true,store,snap);
-  }catch{/* Active chart state was already saved; never roll back a paper record for a layout copy. */}
+  if(!profileLayoutAutosaveReady||profileLayoutApplying)return;
+  if(accountWorkspace.active()&&!accountWorkspace.signedWorkspace())return;
+  let ok=false;
+  try {
+    const store=readLayoutStore();
+    if(store.holder.autoSync===false)return;
+    const cur=getActiveLayoutObj(store);
+    // Never create large duplicate cloud layouts for accounts without a
+    // named layout, or implicitly migrate a previously manual cloud layout.
+    if(accountWorkspace.active() && (store.fresh||cur?.snapshot?.version!==3))return;
+    const snap=buildProfileChartSnapshot();
+    if(snap.state.botSettings==null && cur?.snapshot?.state?.botSettings && botProfileReady()){
+      const safe=window.PusulaBotProfileSettings?.sanitize?.(cur.snapshot.state.botSettings);
+      if(safe)snap.state.botSettings=safe;
+    }
+    if(!store.fresh && JSON.stringify(cur?.snapshot?.state)===JSON.stringify(snap.state))return;
+    ok=profSaveActiveLayout(true,store,snap);
+  }catch{}
+  if(!ok&&!profileCopyFailed)toast('Etkin grafik kaydedildi. Adlı yerleşim güncellenemedi; Yerleşimi kaydet ile yeniden deneyin.');
+  profileCopyFailed=!ok;
 }
 profileLayoutAutosaveReady=true;
 
 function profLoadLayoutById(id) {
-  const store = readLayoutStore();
-  const target = (store.holder.layouts || []).find(l => l.id === id);
-  if (!target) return false;
-  store.holder.activeLayoutId = target.id;
-  target.updatedAt = Date.now();
-  if (store.mode === 'account' && target.snapshot) store.holder.chartProfile = target.snapshot;
-  writeLayoutStore(store);
-  if (target.snapshot) {
-    applyProfileChartSnapshot(target.snapshot);
-    const sKey = target.sym || target.snapshot?.state?.symKey || target.snapshot?.state?.sym;
-    const tKey = target.tf || target.snapshot?.state?.tfKey || target.snapshot?.state?.tf;
-    if (sKey && typeof resolveSym === 'function' && typeof pickSym === 'function') {
-      const symObj = resolveSym(sKey);
-      if (symObj && symObj.s !== curSym?.s) pickSym(symObj);
+  const store=readLayoutStore();
+  const target=store.holder.layouts.find(l=>l.id===id);
+  if(!target?.snapshot)return false;
+  const previous=structuredClone(store.holder);
+  store.holder.activeLayoutId=target.id;
+  if(store.mode==='account')store.holder.chartProfile=target.snapshot;
+  if(!writeLayoutStore(store))return false;
+  profileLayoutApplying=true;
+  try {
+    if(!applyProfileChartSnapshot(target.snapshot)){
+      store.holder=previous;
+      writeLayoutStore(store);
+      return false;
     }
-    if (tKey && tKey !== curTf?.k && typeof setTimeframe === 'function') setTimeframe(tKey);
-  }
+    const sKey=target.sym||target.snapshot.state?.symKey||target.snapshot.state?.sym;
+    const tKey=target.tf||target.snapshot.state?.tfKey||target.snapshot.state?.tf;
+    if(sKey){
+      const symbol=resolveSym(sKey);
+      if(symbol&&symbol.s!==curSym?.s)pickSym(symbol);
+    }
+    if(tKey&&tKey!==curTf?.k)setTimeframe(tKey);
+  } finally {profileLayoutApplying=false;}
   toast(`"${target.name}" yerleşimi yüklendi.`);
   renderProfileQuickMenu();
   renderProfileStudio();
@@ -23982,12 +24281,12 @@ function profCreateNewLayout(fromCopy = false) {
     starred: false,
     shared: false,
     updatedAt: Date.now(),
-    snapshot: buildProfileChartSnapshot()
+    snapshot: buildProfileChartSnapshot(true)
   };
   store.holder.layouts.unshift(item);
   store.holder.activeLayoutId = id;
   if (store.mode === 'account') store.holder.chartProfile = item.snapshot;
-  writeLayoutStore(store);
+  if(!writeLayoutStore(store))return;
   toast(`"${item.name}" oluşturuldu.`);
   renderProfileQuickMenu();
   renderProfileStudio();
@@ -24001,7 +24300,7 @@ function profRenameLayout(id = null) {
   if (!next || !next.trim()) return;
   target.name = next.trim();
   target.updatedAt = Date.now();
-  writeLayoutStore(store);
+  if(!writeLayoutStore(store))return;
   toast(`Yerleşim adı "${target.name}" olarak güncellendi.`);
   renderProfileQuickMenu();
   renderProfileStudio();
@@ -24017,7 +24316,7 @@ function profDeleteLayout(id) {
   if (idx < 0) return;
   const rem = store.holder.layouts.splice(idx, 1)[0];
   if (store.holder.activeLayoutId === id) store.holder.activeLayoutId = store.holder.layouts[0].id;
-  writeLayoutStore(store);
+  if(!writeLayoutStore(store))return;
   toast(`"${rem.name}" silindi.`);
   renderProfileQuickMenu();
   renderProfileStudio();
@@ -24028,7 +24327,7 @@ function profToggleStarLayout(id) {
   const target = store.holder.layouts.find(l => l.id === id);
   if (!target) return;
   target.starred = !target.starred;
-  writeLayoutStore(store);
+  if(!writeLayoutStore(store))return;
   renderProfileQuickMenu();
   renderProfileStudio();
 }
@@ -24040,7 +24339,7 @@ function profCopyLayoutLink() {
   if (!cur.shared) {
     cur.shared = true;
     store.holder.shareLayout = true;
-    writeLayoutStore(store);
+    if(!writeLayoutStore(store))return;
   }
   const payload = { n: cur.name, s: cur.sym, tf: cur.tf, th: state.theme, tp: state.type };
   const code = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
@@ -24172,7 +24471,7 @@ function renderProfileQuickMenu() {
         <span>${cloudLiveSave?'Anlık profil kaydı':'Otomatik kaydet'}</span>
         <span class="pqm-switch"><input type="checkbox" id="pqmAutoSaveChk" ${autoSaveOn?'checked':''} ${cloudLiveSave?'disabled aria-label="Aktif çalışma alanı otomatik kaydedilir"':''}><span class="pqm-slider"></span></span>
       </label>
-      ${cloudLiveSave?'<small data-profile-live-save style="display:block;padding:2px 10px;font-size:11px;color:var(--muted)"></small><small style="display:block;padding:2px 10px;font-size:10px;color:var(--muted)">Adlı yerleşimler ayrı ve elle kaydedilir.</small>':''}
+      ${cloudLiveSave?'<small data-profile-live-save style="display:block;padding:2px 10px;font-size:11px;color:var(--muted)"></small><small style="display:block;padding:2px 10px;font-size:10px;color:var(--muted)">Etkin yerleşim: '+(store.holder.autoSync!==false&&cur?.snapshot?.version===3&&!store.fresh?'otomatik kayıt':'elle kayıt')+'.</small>':''}
       <label class="pqm-row-toggle">
         <span class="pqm-item-left"><span>Yerleşimi paylaş</span><span class="pqm-info-ico" title="Aktif yerleşim için paylaşılabilir bağlantı oluşturur">i</span></span>
         <span class="pqm-switch"><input type="checkbox" id="pqmShareChk" ${shareOn?'checked':''}><span class="pqm-slider"></span></span>
@@ -24226,7 +24525,7 @@ function renderProfileQuickMenu() {
     if(accountWorkspace.active())return;
     const st = readLayoutStore();
     st.holder.autoSync = e.target.checked;
-    writeLayoutStore(st);
+    if(!writeLayoutStore(st)){e.target.checked=!e.target.checked;return;}
     if(e.target.checked)scheduleProfileAutoSave();
     toast(e.target.checked ? 'Otomatik kaydetme açıldı.' : 'Otomatik kaydetme kapatıldı.');
     renderProfileStudio();
@@ -24236,7 +24535,7 @@ function renderProfileQuickMenu() {
     const al = getActiveLayoutObj(st);
     if (al) al.shared = e.target.checked;
     st.holder.shareLayout = e.target.checked;
-    writeLayoutStore(st);
+    if(!writeLayoutStore(st)){e.target.checked=!e.target.checked;return;}
     toast(e.target.checked ? 'Yerleşim paylaşımı açıldı.' : 'Yerleşim paylaşımı kapatıldı.');
     renderProfileStudio();
   });
@@ -24615,6 +24914,35 @@ $('#profImportFile')?.addEventListener('change', (e) => {
 
 window.__pcPaperContext=()=>({owner:accountWorkspace.paperOwner?.()||(accountWorkspace.signedWorkspace()?accountProfile?.id:null),pending:Boolean(accountSession||accountWorkspace.active()),workspace:accountWorkspace.signedWorkspace(),mobile:Boolean(accountWorkspace.mobileSession?.enabled())});
 window.__pcPaperStartup=restoreAccountSession();
+// The bot adapter exposes only whitelisted preferences, never live intent,
+// order state, session credentials, or results. Wait for the verified owner.
+function botProfileReady() {
+  const context=window.__pcPaperContext?.();
+  return context && (!context.pending || (context.owner && context.workspace));
+}
+let restoringBotProfile=false;
+function restoreBotProfile() {
+  if(!botProfileReady()||!state.botSettings||restoringBotProfile)return;
+  restoringBotProfile=true;
+  try{
+    if(window.PusulaBotProfileSettings?.restore(structuredClone(state.botSettings))===false)
+      toast('Bot ayarları bu profile ait olmadığı için uygulanmadı.');
+  }finally{restoringBotProfile=false;}
+}
+window.addEventListener('pusula-bot-settings-saved',()=>{
+  if(!botProfileReady()||restoringBotProfile||profileLayoutApplying)return;
+  const previous=state.botSettings;
+  const next=window.PusulaBotProfileSettings?.capture(structuredClone(previous));
+  if(next===undefined)return;
+  state.botSettings=next;
+  if(!saveState()){
+    state.botSettings=previous;
+    toast(chartSaveMessage());
+  }
+});
+window.addEventListener('pusula-paper-account-ready',()=>queueMicrotask(restoreBotProfile));
+window.addEventListener('DOMContentLoaded',()=>window.__pcPaperStartup?.then(restoreBotProfile),{once:true});
+
 syncReferenceAvatar();
 
 /* ======================== PREMIUM TEMA TASARIM STÜDYOSU ======================== */
@@ -24903,7 +25231,7 @@ const indicatorPlotTypes = [['line','Çizgi'],['linebr','Kesintili seri'],['step
 const indicatorShapes = [['triangleup','Yukarı üçgen'],['triangledown','Aşağı üçgen'],['labelup','Yukarı etiket'],['labeldown','Aşağı etiket'],['circle','Daire'],['square','Kare'],['diamond','Elmas'],['cross','Artı'],['xcross','Çarpı'],['arrowup','Yukarı ok'],['arrowdown','Aşağı ok'],['char','Karakter']];
 const indicatorLinePatterns = [['solid','Düz'],['dashed','Kesik'],['dotted','Noktalı']];
 const indicatorColors = {plot:'Çizim',hline:'Yatay seviye',shape:'İşaret',bar:'Mum rengi',bg:'Arka plan',fill:'Dolgu',candle:'Mum serisi',arrow:'Ok serisi'};
-let indicatorSession = null;
+
 
 function settingEsc(value) { return esc(String(value ?? '')); }
 function settingField(key, title, type, def, extra = {}) { return {path:['config',key],title,type,def,...extra}; }
@@ -25391,6 +25719,11 @@ function restoreIndicatorSession(session) {
   sched();
 }
 function openIndicatorSettings(key, trigger) {
+  // close events are delivered asynchronously. Do not let an older dialog's
+  // queued close clear a newly opened indicator's confirmed/editable state.
+  if(indicatorSession&&!indicatorDialog.open){
+    restoreIndicatorSession(indicatorSession);indicatorSession=null;
+  }
   const session = indicatorDraft(key);
   if (!session) return;
   indicatorSession = {
@@ -25413,6 +25746,7 @@ function closeIndicatorSettings() {
   indicatorDialog.close();
 }
 indicatorDialog.addEventListener('close',() => {
+  if(indicatorDialog.open)return;
   closeIndicatorStylePopover();
   const prev = indicatorSession;
   if (prev && !prev.committed) restoreIndicatorSession(prev);
@@ -25546,17 +25880,21 @@ $('#indForm').onsubmit = event => {
       }
       const other = state.flowVenues.filter(id => !Object.hasOwn(SPOT_TAKER,id));
       set(state,'flowVenues',normalizeFlowVenues([...other,...enabled]));
-      delete config.venues;
     }
-    set(session.fromModule ? state.modCfg : state.indCfg,key,config);
+    const savedConfig=key==='spotTaker'?{...config}:config;
+    if(key==='spotTaker')delete savedConfig.venues;
+    set(session.fromModule ? state.modCfg : state.indCfg,key,savedConfig);
     set(state.indAppearance,key,appearance);
   }
-  if (!saveState()) {
+  session.saving=true;
+  const stored=saveState();
+  session.saving=false;
+  if (!stored) {
     for (const [target,key,previous,present] of updates.reverse()) {
       if (present) target[key] = previous; else delete target[key];
     }
     const error = $('#indSaveError');
-    error.textContent = 'Ayarlar tarayıcıya kaydedilemedi.';
+    error.textContent = chartSaveMessage();
     error.hidden = false;
     return;
   }
@@ -25986,10 +26324,10 @@ function deleteLibraryItem(id) {
 function setIndicatorEnabled(id,enabled,{scan = false} = {}) {
   const item = libraryNativeByKey.get(id);
   if (enabled && item && libraryDeleted(item.id)) return;
-  if (id === 'volume') state.set.vol = enabled;
-  else state.ind[id] = enabled;
-  setChartIndicatorHidden(id,false);
-  saveState(); sched();
+  const change=id==='volume'?{set:{...state.set,vol:enabled}}:{ind:{...state.ind,[id]:enabled}};
+  change.hiddenIndicators=state.hiddenIndicators.filter(key=>key!==id);
+  if(!commitLibraryChange(change)){toast(chartSaveMessage());return false;}
+  sched();
   if (id === 'volume') return;
   renderWlContext();
   if (scan) scanWatchlistSignals(true);
@@ -26002,9 +26340,12 @@ function libToggle(it) {
   if (it.native === 'spotTaker') { setSpotTakerEnabled(!state.ind.spotTaker); return; }
   if (it.native === 'elliott') { setIndicatorEnabled('elliott',!isIndicatorEnabled('elliott')); return; }
   if (it.native) { setIndicatorEnabled(it.native,!isIndicatorEnabled(it.native),{scan:true}); return; }
-  const k = state.lib.act.findIndex(a => a.id === it.id);
-  if (k >= 0) { setChartIndicatorHidden('pine:'+state.lib.act[k].uid,false); state.lib.act.splice(k,1); } else {ensureAct(it.id);if(isObvxStudy(it))window.__pcSelectObvxFrame();}
-  saveState(); sched(); refreshPineEditorActions(); wlSignals.clear(); scanWatchlistSignals(true);
+  const k=state.lib.act.findIndex(a=>a.id===it.id);
+  const act=k>=0?state.lib.act.filter((a,i)=>i!==k):[...state.lib.act,createPineInstance(it.id)];
+  const hiddenIndicators=k>=0?state.hiddenIndicators.filter(key=>key!=='pine:'+state.lib.act[k].uid):state.hiddenIndicators;
+  if(!commitLibraryChange({lib:{...state.lib,act},hiddenIndicators})){toast(chartSaveMessage());return false;}
+  if(k<0&&isObvxStudy(it))window.__pcSelectObvxFrame();
+  sched(); refreshPineEditorActions(); wlSignals.clear(); scanWatchlistSignals(true);
 }
 function tfPine(tf = curTf) { const ms = tf.ms; return ms >= 2592e6 ? 'M' : ms >= 6048e5 ? 'W' : ms >= 864e5 ? String(Math.round(ms / 864e5)) + 'D' : String(Math.max(1, Math.round(ms / 6e4))); }
 const CZF_OI_INTERVALS = [
@@ -28503,9 +28844,27 @@ function pineRunInst(inst,viewport) {
   return out;
 }
 if (state.ind.arsiMtf) { migrateArsiMtf(); saveState(); }
-/* migrasyon: eski sabit MA/EMA/BB/VWAP/RSI → Klasik Pine örnekleri */
-(function () { const m = { ma:'k_sma', ema:'k_ema', bb:'k_bb', vwap:'k_vwap', rsi:'k_rsi' };
-  Object.keys(m).forEach(k => { if (state.ind[k]) { const len = state.indCfg[k] && state.indCfg[k].len; ensureAct(m[k], len ? { 'Uzunluk': len } : {}); state.ind[k] = false; } }); })();
+/* Keep customized legacy MA/EMA/BB/VWAP/RSI records in their working renderer.
+ * The prior migration copied only length, losing style, levels, hidden state,
+ * scale and pane settings. Migrate only untouched defaults, once per profile. */
+(function () {
+  if(state.nativeIndicatorMigrationV1)return;
+  const m={ma:'k_sma',ema:'k_ema',bb:'k_bb',vwap:'k_vwap',rsi:'k_rsi'};
+  Object.keys(m).forEach(k=>{
+    if(!state.ind[k])return;
+    const config=state.indCfg[k]||{},defaults=DEF_STATE.indCfg[k]||{};
+    const custom=Object.entries(config).some(([name,value])=>JSON.stringify(value)!==JSON.stringify(defaults[name]))||
+      Object.keys(state.indAppearance[k]||{}).length||state.hiddenIndicators.includes(k)||
+      state.wlEngOff?.includes(k)||Object.hasOwn(state.indScale||{},k)||
+      Object.hasOwn(state.paneHeights||{},k)||Object.hasOwn(state.set.subAxisSide||{},k);
+    // A matching new Pine may have different user settings: retain both.
+    if(custom||state.lib.act.some(item=>item.id===m[k]))return;
+    const len=config.len;
+    ensureAct(m[k],len?{'Uzunluk':len}:{});
+    state.ind[k]=false;
+  });
+  state.nativeIndicatorMigrationV1=true;
+})();
 
 function librarySection(group) {
   if (group === 'birlesik' || group === 'cblab') return 'data';
@@ -28750,7 +29109,13 @@ libMain.addEventListener('submit',event => {
   closeLibraryRename(item.id,true);
 });
 $('#legend').addEventListener('click', (e) => {
-  const x = e.target.closest('[data-pine-off]'); if (x) { setChartIndicatorHidden('pine:'+x.dataset.pineOff,false); state.lib.act = state.lib.act.filter(a => a.uid !== x.dataset.pineOff); saveState(); sched(); refreshPineEditorActions(); wlSignals.clear(); scanWatchlistSignals(true); }
+  const x=e.target.closest('[data-pine-off]');
+  if(x){
+    const uid=x.dataset.pineOff,act=state.lib.act.filter(a=>a.uid!==uid);
+    const hiddenIndicators=state.hiddenIndicators.filter(key=>key!=='pine:'+uid);
+    if(!commitLibraryChange({lib:{...state.lib,act},hiddenIndicators})){toast(chartSaveMessage());return;}
+    sched();refreshPineEditorActions();wlSignals.clear();scanWatchlistSignals(true);
+  }
 });
 
 /* ======================== UNIFIED TOP-RIGHT ALERT POPUP ======================== */
@@ -29039,7 +29404,8 @@ const watchMarketButtons=watchMarkets.map(market=>{
         if(dx)el.animate([{transform:'translateX('+dx+'px)'},{transform:'none'}],{duration:180,easing:'ease-out'});
       });
       button.focus({preventScroll:true});
-      try{localStorage.setItem('pc.watchOrder',JSON.stringify([...$('#wlMarkets').children].slice(1).map(el=>el.dataset.watchMarket)));}catch{}
+      state.watchToolbarOrder=[...$('#wlMarkets').children].slice(1).map(el=>el.dataset.watchMarket);
+      if(!saveState())toast(chartSaveMessage());
     }
     if(market.key==='kripto') wlOpenDD('crypto',button);
     else browseWatchMarket(market.key);
@@ -29048,13 +29414,21 @@ const watchMarketButtons=watchMarkets.map(market=>{
   $('#wlMarkets').appendChild(button);
   return button;
 });
-try{
-  const keys=JSON.parse(localStorage.getItem('pc.watchOrder'));
-  if(Array.isArray(keys))for(const key of keys.reverse()){
-    const button=watchMarketButtons.find(el=>el.dataset.watchMarket===key);
-    if(button)watchFavorites.after(button);
+function restoreWatchToolbarOrder() {
+  const keys=state.watchToolbarOrder;
+  const byKey=new Map(watchMarketButtons.map(el=>[el.dataset.watchMarket,el]));
+  for(const key of new Set([...(Array.isArray(keys)?keys:[]),...byKey.keys()])) {
+    const button=byKey.get(key);
+    if(button)$('#wlMarkets').appendChild(button);
+  }
+}
+try {
+  if(!state.watchToolbarOrder?.length&&!accountWorkspace.active()){
+    const saved=JSON.parse(localStorage.getItem('pc.watchOrder'));
+    if(Array.isArray(saved))state.watchToolbarOrder=saved;
   }
 }catch{}
+restoreWatchToolbarOrder();
 watchFavorites.onclick=e=>{
   e.stopPropagation();
   if(mobileWatchMounted()){
@@ -46338,7 +46712,18 @@ export default {
     const pulse=p.aiScore!=null?await PusulaBotScope.readPulseTape(h,scope.symbols,start,end,signal,{}):{};signal.throwIfAborted();
     return {raw,seeds,funding,events,start,end,unit,policy:p,strategy:cfg.strategy,defaults:{margin:kind==='avwap'?cfg.margin:100,leverage:kind==='avwap'?cfg.leverage:1,maxOpen:kind==='avwap'?cfg.maxOpen:cfg.positionLimit},...pulse};
   }
-  window.__pcNativeBotCardBridge={storage:{getItem:k=>/^pc-unified-card-v3:(avwap|czf)$/.test(k)?appStorage.getItem(k):null,setItem:(k,v)=>{if(!/^pc-unified-card-v3:(avwap|czf)$/.test(k))throw Error('Geçersiz kart ayarı');appStorage.setItem(k,v);}},host:()=>window.__pcIctHost(),session:nativeCardSession,prepare:nativeCardHistorical,
+  // Same account boundary as PusulaPaperRuntime.dataStorage. Unowned legacy
+  // drafts remain available to the guest; never adopt them into a login.
+  function nativeCardDraftKey(k){
+    if(!/^pc-unified-card-v3:(avwap|czf)$/.test(k))return null;
+    const c=window.__pcPaperContext();
+    if(c.pending&&!c.owner)return null;
+    return c.owner?'pc-paper-device-v2:'+c.owner+':data:'+k:k;
+  }
+  window.__pcNativeBotCardBridge={storage:{
+    getItem:k=>{const key=nativeCardDraftKey(k);return key?appStorage.getItem(key):null;},
+    setItem:(k,v)=>{const key=nativeCardDraftKey(k);if(!key)throw Error('Kart profili doğrulanamadı.');appStorage.setItem(key,v);}
+  },host:()=>window.__pcIctHost(),session:nativeCardSession,prepare:nativeCardHistorical,
     async start(kind,p){if(kind==='czf')return nativeCzfStart(p);const cfg=nativeAvwapCardConfig(p,avwapCloudMode());
       if(avwapCloudState()){
         if(!avwapCloudMode()||avwapLegacyOpen())throw Error('Önce eski Binance AVWAP oturumunu durdurup açık sanal kayıtları yönetiniz. Kraken kaydı ayrıdır.');
@@ -50322,9 +50707,10 @@ function trimSpotTaker() {
   }
 }
 function setSpotTakerEnabled(enabled) {
-  state.ind.spotTaker = enabled;
-  setChartIndicatorHidden('spotTaker',false);
-  saveState(); syncSpotTaker(); sched();
+  if(!commitLibraryChange({ind:{...state.ind,spotTaker:enabled},hiddenIndicators:state.hiddenIndicators.filter(key=>key!=='spotTaker')})){
+    toast(chartSaveMessage());return false;
+  }
+  syncSpotTaker(); sched();return true;
 }
 function spotTakerNumber(n) {
   const value = Math.abs(n)<1e-10 ? 0 : n;
@@ -50670,7 +51056,7 @@ window.addEventListener('storage',event=>{
   if (accountWorkspace.active()) return;
   if (event.key===CHART_STATE_STORAGE && event.newValue) {
     try {
-      const legacy=JSON.parse(event.newValue).chartPresets;
+      const legacy=JSON.parse(appStorage.getItem(CHART_STATE_STORAGE)||'{}').chartPresets;
       if (Array.isArray(legacy) && legacy.length) {
         const remaining=migrateChartPresets([...legacyChartPresets,...legacy]);
         legacyChartPresets=[...new Map(remaining.map(item=>[chartPresetKey(item),item])).values()];
@@ -51165,7 +51551,7 @@ accountWorkspace.canApplyAutomatically(()=>!document.querySelector('dialog[open]
 // The existing graph and panels stay open while safe data changes are applied.
 const remoteChartFields=new Set(['favLists','marketCapUsdMFirst50Seed','favTfs','customTfs','hiddenTfs','wlHiddenLists','wlCols','wlColumnOrder','watchActiveId',
   'watchMarketExtras','watchMarketOrder','watchSections','watchMetricPeriods','watchLayoutVersion','wlSort','binanceSymbols','binanceContracts',
-  'draw','drawWorkspaces','savedDrawDef','drawTemplates','_noFillDefV1','journal','journalSize','avwap3xgRisk','avwap3xgMobileRisk','avwap3xgRun','journalIndicator','alarms','alarmHistory','alarmHistoryClearedAt',
+  'draw','drawWorkspaces','savedDrawDef','drawTemplates','_noFillDefV1','nativeIndicatorMigrationV1','indicatorListCollapsed','botSettings','lockAll','favBarPos','watchToolbarOrder','journal','journalSize','avwap3xgRisk','avwap3xgMobileRisk','avwap3xgRun','journalIndicator','alarms','alarmHistory','alarmHistoryClearedAt',
   'alarmDefaults','alarmTemplates','sigLogs','czfMtfNotify','calPrefs','newsTr','newsPop','newsSourcesOff','wlEngOff','lib','pine','mobilePanelSizes','mobileWatchFontOffset','mobileWatchRowHeight','mobileWatchDayTrend','mobileWatchFavoriteId']);
 // Opening an unconfigured Radar materializes an empty filter and presets array.
 // That is not a scanner-rule edit and need not reload the other device.
@@ -51188,6 +51574,10 @@ accountWorkspace.setLiveAdapter({
     const changed=[...new Set([...Object.keys(next),...Object.keys(current)])].filter(k=>next[k]!==current[k]);
     for(const key of changed){
       if(key.startsWith(CHART_PRESET_PREFIX) || key===CHART_AUTOSAVE_KEY) continue;
+      if(key===accountWorkspace.layoutsKey && next[key] && current[key] &&
+        JSON.parse(next[key]).activeLayoutId===JSON.parse(current[key]).activeLayoutId) {
+        patch.layouts=true;continue;
+      }
       if(key==='pusulachart_radar_alarms_v3' && window.pcRadarAlarmBridge?.refreshFromWorkspace){
         patch.radar=true;
         continue;
@@ -51208,7 +51598,15 @@ accountWorkspace.setLiveAdapter({
     if (Object.hasOwn(fields,'drawWorkspaces')) fields.drawWorkspaces=normalizedDrawingWorkspaces(fields.drawWorkspaces);
     if (Object.hasOwn(fields,'alarms')) fields.alarms=[...fields.alarms,...state.alarms.filter(rule=>rule.sharedGroup)];
     if (Object.hasOwn(fields,'lib')) fields.lib={...DEF_STATE.lib,...fields.lib};
+    // A harmless migration-complete flag (or toolbar collapse preference)
+    // may arrive alongside an actual watchlist edit. Neither needs a page
+    // reload. Do not undo a migration already completed on this device.
+    if(Object.hasOwn(fields,'nativeIndicatorMigrationV1'))
+      fields.nativeIndicatorMigrationV1=state.nativeIndicatorMigrationV1===true||fields.nativeIndicatorMigrationV1===true;
     Object.assign(state,fields);
+    if('botSettings' in fields)restoreBotProfile();
+    if('watchToolbarOrder' in fields)restoreWatchToolbarOrder();
+    if('lockAll' in fields||'favBarPos' in fields)renderLeftTools();
     if(Object.hasOwn(fields,'mobileWatchFontOffset')||Object.hasOwn(fields,'mobileWatchRowHeight')||Object.hasOwn(fields,'mobileWatchDayTrend'))applyMobileWatchFont();
     // Profile panel dimensions are safe live data; never reload the chart for a resize.
     if (Object.hasOwn(fields,'mobilePanelSizes') && mobileDockMedia.matches) {
@@ -51230,6 +51628,7 @@ accountWorkspace.setLiveAdapter({
     if (!$('#tfPop').classList.contains('hidden')) renderTfAllList();
     if (journalPanelOpen()) renderJournal();
     if (presetDialog.open) renderPresets();
+    if(patch.layouts && _pqmEl?.classList.contains('open'))renderProfileQuickMenu();
     if ('calPrefs' in fields) renderCalendar();
     if ('newsSourcesOff' in fields || 'newsTr' in fields) renderNewsList();
     sched(); scheduleSplitPreview();
@@ -58185,13 +58584,14 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="bot-settings-market.js?v=card3"></script>
 <script src="bot-premium-summary.js?v=20270102-gerar-bot"></script>
 <script src="bot-wheel-pnl.js?v=20270102-gerar-bot"></script>
-<script src="bot-settings-view.js?v=20270102-gerar-liste2"></script>
+<script src="bot-profile-settings.js?v=20270102-profil1"></script>
+<script src="bot-settings-view.js?v=20270102-profil1"></script>
 <script src="bot-settings-events.js?v=20270101-obvx1"></script>
 <script src="alfa-pa-v2/kraken-pairs.js?v=20261231-venue-bots"></script>
-<script src="bot-settings-adapters.js?v=20270101-close-cash"></script>
+<script src="bot-settings-adapters.js?v=20270102-profil1"></script>
 <script>window.__pcUnifiedSettingsEnabled=new URLSearchParams(location.search).get('botCardV3')==='preview'||(!['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).get('botCardV3')!=='legacy');</script>
 <script src="bot-scope.js?v=202612261608"></script>
-<script src="ict-panel.js?v=20270101-close-cash"></script>
+<script src="ict-panel.js?v=20270102-profil1"></script>
 <script src="hybrid-bot/panel.js?v=market-close1"></script>
 <script src="sniper-panel.js?v=market-close1"></script>
 <script src="star-panel.js?v=market-close1"></script>
@@ -58209,11 +58609,11 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="market-pulse/financial-review.js?v=202612261210"></script>
 <script src="bot-setup-view.js?v=202612261359"></script>
 <script src="bot-card-rules.js?v=card4"></script>
-<script src="bot-chart-tools.js?v=20270102-gerar-bot"></script>
+<script src="bot-chart-tools.js?v=20270102-profil1"></script>
 <script src="paper-market-close-data.js?v=20270101-obvx1"></script>
-<script type="module" src="rev-czf-bot-panel.mjs?v=20270101-rbb-al-sat"></script>
-<script type="module" src="obvx-bot-panel.mjs?v=20270101-obvx2"></script>
-<script type="module" src="range-bot-panel.mjs?v=20270102-gerar-liste2"></script>
+<script type="module" src="rev-czf-bot-panel.mjs?v=20270102-profil1"></script>
+<script type="module" src="obvx-bot-panel.mjs?v=20270102-profil1"></script>
+<script type="module" src="range-bot-panel.mjs?v=20270102-profil1"></script>
 <script src="don-czf-retired.js?v=1"></script>
 <script src="alfa-pa-v2/paper-session.js?v=20270101-close-cash" defer></script>
 <script src="alfa-pa-v2/research.js?v=20261225pa2" defer></script>

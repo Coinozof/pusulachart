@@ -93,11 +93,18 @@ function mount(key,label,short){
  const close=()=>{card.querySelector('.bot-chart-actions')?.dispatchEvent(new Event('bot-release'));card.querySelectorAll('.bot-chart-fields label').forEach(l=>l.dispatchEvent(new Event('bot-release')));card.hidden=true;card.replaceChildren()};card.addEventListener('ict-close',close);
  const alfaEye=q('#scAlfaOverlayBtn');
  const setAlfaVisible=(v)=>{if(key==='alfa'&&alfaEye&&alfaEye.classList.contains('on')!==v)alfaEye.click()};
- const sync=()=>{orb.hidden=!setup.attached;orb.dataset.visible=String(setup.visible);eye.setAttribute('aria-pressed',String(setup.visible));eye.querySelector('.ict-eye-slash').style.display=setup.visible?'none':'';show.textContent=setup.attached&&setup.visible?'Grafikte göster ✓':'Grafikte göster';show.classList.toggle('on',setup.attached&&setup.visible);const status=key==='alfa'?(q('#alfaPa2Badge')?.textContent==='Açık'?'Açık':q('#scAlfaStatePill')?.textContent):(isResearch?q('#'+key+'Badge'):q('.radar-bot-state',root))?.textContent;orb.dataset.running=String(/çalışıyor|aktif|test et|açık/i.test(status||'')&&!/durdur|kapalı/i.test(status||''));const badge=isResearch?q('#'+key+'Badge'):null;if(badge)badge.dataset.phase=orb.dataset.running==='true'?'active':'idle';save()};
- show.onclick=()=>{if(key==='obvx')window.__pcSelectObvxFrame?.();setup.attached=setup.visible=true;setAlfaVisible(true);sync();row.dispatchEvent(new CustomEvent('pc-bot-show',{detail:orb}));redraw();if(key==='alfa')window.__pcAlfaChartHint?.()};
+ const profile=window.PusulaBotProfileSettings;
+ const saveLayer=()=>profile?.saveLayer(key,setup.attached,setup.visible);
+ const sync=(persist=true)=>{orb.hidden=!setup.attached;orb.dataset.visible=String(setup.visible);eye.setAttribute('aria-pressed',String(setup.visible));eye.querySelector('.ict-eye-slash').style.display=setup.visible?'none':'';show.textContent=setup.attached&&setup.visible?'Grafikte göster ✓':'Grafikte göster';show.classList.toggle('on',setup.attached&&setup.visible);const status=key==='alfa'?(q('#alfaPa2Badge')?.textContent==='Açık'?'Açık':q('#scAlfaStatePill')?.textContent):(isResearch?q('#'+key+'Badge'):q('.radar-bot-state',root))?.textContent;orb.dataset.running=String(/çalışıyor|aktif|test et|açık/i.test(status||'')&&!/durdur|kapalı/i.test(status||''));const badge=isResearch?q('#'+key+'Badge'):null;if(badge)badge.dataset.phase=orb.dataset.running==='true'?'active':'idle';if(persist)save()};
+ const restoreLayer=()=>{
+   const p=profile?.layer(key);
+   if(!p||!orb.isConnected||key==='range'&&rangePrefOwner!==rangeOwner())return;
+   setup.attached=p.attached;setup.visible=p.visible;sync(false);redraw();
+ };
+ show.onclick=()=>{if(key==='obvx')window.__pcSelectObvxFrame?.();setup.attached=setup.visible=true;setAlfaVisible(true);sync();saveLayer();row.dispatchEvent(new CustomEvent('pc-bot-show',{detail:orb}));redraw();if(key==='alfa')window.__pcAlfaChartHint?.()};
  ball.onclick=()=>ball.setAttribute('aria-expanded',String(orb.classList.toggle('open')));
- eye.onclick=()=>{setup.visible=!setup.visible;setAlfaVisible(setup.visible);sync();redraw();if(key==='alfa'&&setup.visible)window.__pcAlfaChartHint?.()};
- remove.onclick=()=>{setup.attached=false;setup.visible=false;setAlfaVisible(false);orb.classList.remove('open');ball.setAttribute('aria-expanded','false');close();sync();redraw()};
+ eye.onclick=()=>{setup.visible=!setup.visible;setAlfaVisible(setup.visible);sync();saveLayer();redraw();if(key==='alfa'&&setup.visible)window.__pcAlfaChartHint?.()};
+ remove.onclick=()=>{setup.attached=false;setup.visible=false;setAlfaVisible(false);orb.classList.remove('open');ball.setAttribute('aria-expanded','false');close();sync();saveLayer();redraw()};
  function open(alarmMode){
   closeCards(card);close();const h=document.createElement('header'),title=document.createElement('strong'),x=btn('Kapat','×');title.textContent=label+(alarmMode?' · Alarm':' · Ayarlar');h.append(title,x);x.onclick=close;card.append(h);
   if(isResearch&&alarmMode&&['rev','obvx','range'].includes(key)){renderResearchAlarm(key,card);card.hidden=false;return;}
@@ -136,8 +143,9 @@ function mount(key,label,short){
  if(key==='alfa')window.__pcShowAlfaPaperLayer=()=>{
    setup.attached=setup.visible=true;sync();row.dispatchEvent(new CustomEvent('pc-bot-show',{detail:orb}));redraw();
  };
- controls.set(key,{setup,sync,...(key==='range'?{dispose:()=>{statusObserver?.disconnect();close();orb.remove();card.remove();show.remove();}}:{})});if(key==='alfa'&&setup.attached)setAlfaVisible(setup.visible);sync();
+ controls.set(key,{setup,sync,restoreLayer,...(key==='range'?{dispose:()=>{statusObserver?.disconnect();close();orb.remove();card.remove();show.remove();}}:{})});if(key==='alfa'&&setup.attached)setAlfaVisible(setup.visible);sync();restoreLayer();
 }
+window.addEventListener('pusula-bot-layer-settings',()=>{for(const c of controls.values())c.restoreLayer?.();});
 function norm(s){return String(s||'').toUpperCase().replace(/^BINANCE:/,'').replace(/\.P$/,'')}
 function stamp(v){return typeof v==='number'?v:Date.parse(v)}
 function tfMs(v){if(v==='1d')return 86400000;if(v==='1w')return 604800000;if(Number.isFinite(v))return v*3600000;const m=String(v||'').trim().match(/^(\d+(?:\.\d+)?)\s*(dk|d|m|sa|s|h|G|H|w)/);if(!m)return null;return +m[1]*({dk:60000,d:60000,m:60000,sa:3600000,s:3600000,h:3600000,G:86400000,H:604800000,w:604800000}[m[2]]||0);}

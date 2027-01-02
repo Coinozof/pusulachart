@@ -78,6 +78,30 @@ window.PusulaAccountWorkspace = (() => {
     }
     return new TextDecoder('utf-8',{fatal:true}).decode(output.subarray(0,size));
   }
+  // Existing JSON stays unchanged until an actual quota error. Compress only
+  // the value being committed. setItem is atomic: the old value survives both
+  // failed writes. Never clear another chart, account, report or paper record.
+  const canPackLocal=key=>key===chartKey || key==='pusulachart_guest_layouts_v1' ||
+    key.startsWith('pusula_layouts_v1_') || key.startsWith('pusula.account.pending-settings.v1.');
+  function readLocal(key) {
+    const raw=native().getItem(key);
+    return canPackLocal(key)?unpackTab(raw):raw;
+  }
+  function writeLocal(key,raw) {
+    const store=native();
+    if(!canPackLocal(key))return store.setItem(key,raw);
+    let value=String(raw);
+    try {store.setItem(key,value);}
+    catch(error) {
+      if(error?.name!=='QuotaExceededError')throw error;
+      const packed=packTab(value);
+      if(packed.length>=value.length||unpackTab(packed)!==value)throw error;
+      store.setItem(key,packed);
+      value=packed;
+    }
+    if(store.getItem(key)!==value)throw Error('Kayıt doğrulanamadı.');
+  }
+
   let boot=null;
   try {
     const saved=JSON.parse(unpackTab(tab().getItem(cacheKey)));
@@ -177,7 +201,7 @@ window.PusulaAccountWorkspace = (() => {
   }
   function readDraft(account) {
     try {
-      const raw=JSON.parse(native().getItem(draftKey(account.id)));
+      const raw=JSON.parse(readLocal(draftKey(account.id)));
       if(raw?.id===account.id && raw.handle===account.handle && Number.isSafeInteger(raw.revision) && raw.revision>0 && object(raw.changes)) return raw;
     }catch{}
     return null;
@@ -186,7 +210,7 @@ window.PusulaAccountWorkspace = (() => {
     if(!active() || switching || !boot?.id) return;
     const owner=identity||boot;
     const changes=draftChanges(reference,next);
-    if(Object.keys(changes).length) native().setItem(draftKey(owner.id),JSON.stringify({id:owner.id,handle:owner.handle,revision:rev,changes}));
+    if(Object.keys(changes).length) writeLocal(draftKey(owner.id),JSON.stringify({id:owner.id,handle:owner.handle,revision:rev,changes}));
     else native().removeItem(draftKey(owner.id));
   }
   // Restore only after the matching account has authenticated. Rebase the
@@ -230,12 +254,14 @@ window.PusulaAccountWorkspace = (() => {
   const separate=key=>boot && (key.startsWith('pusula.push.') || key==='pusula.workspace-sync.v1')
     ? 'pusula.device.'+boot.id+'.'+key : key;
   const storage={
-    getItem(key) { return active() && synced(key) ? (data[key]??null) : native().getItem(separate(key)); },
+    getItem(key) { return active() && synced(key) ? (data[key]??null) : readLocal(separate(key)); },
     setItem(key,value) {
-      if (!active() || !synced(key)) return native().setItem(separate(key),value);
-      if (switching) return;
+      if (!active() || !synced(key)) return writeLocal(separate(key),value);
+      if (switching || (identity && (identity.id!==boot.id || identity.handle!==boot.handle)))
+        throw Object.assign(Error('Profil geçişi sürüyor.'),{workspaceIdentity:true});
       const safe=clean({[key]:String(value)})[key];
-      if (safe===undefined || data[key]===safe) return;
+      if (safe===undefined)throw Object.assign(Error('Geçersiz kayıt.'),{workspaceInvalid:true});
+      if (data[key]===safe) return;
       // A successful settings save must already survive a closed browser.
       const candidate={...data,[key]:safe};
       const important=Object.keys(draftChanges(data,candidate)).length>0;
@@ -243,8 +269,9 @@ window.PusulaAccountWorkspace = (() => {
       data[key]=safe;
       // Durable account draft is already on this device before returning. A best-effort
       // tab snapshot also covers reloads where the network cannot finish its request.
-      if(important){try{saveTab();}catch{}renderLiveSave();}
+      if(important){try{saveTab();}catch{}}
       queue(important?250:2000);
+      if(important)try{renderLiveSave();}catch{console.warn('Profil kayıt durumu gösterilemedi.');}
     },
     removeItem(key) {
       if (!active() || !synced(key)) return native().removeItem(separate(key));
@@ -306,10 +333,10 @@ window.PusulaAccountWorkspace = (() => {
     const values=Object.create(null), local=native();
     for (let i=0;i<local.length;i++) {
       const key=local.key(i);
-      if (key && synced(key)) values[key]=local.getItem(key);
+      if (key && synced(key)) values[key]=readLocal(key);
     }
-    const candidate=legacy || local.getItem('pusula_layouts_v1_'+identity.id) ||
-      local.getItem('pusulachart_guest_layouts_v1');
+    const candidate=legacy || readLocal('pusula_layouts_v1_'+identity.id) ||
+      readLocal('pusulachart_guest_layouts_v1');
     if (candidate) values[layoutsKey]=candidate;
     return clean(values);
   }
@@ -360,7 +387,7 @@ window.PusulaAccountWorkspace = (() => {
       }
     }
     if (importLocal) {
-      const raw=clean({[chartKey]:native().getItem(chartKey)})[chartKey];
+      const raw=clean({[chartKey]:readLocal(chartKey)})[chartKey];
       if (raw) for (const row of journalOf(JSON.parse(raw)).filter(isTestRow)) {
         const index=positions.get(row.id);
         if(index===undefined)add(row);

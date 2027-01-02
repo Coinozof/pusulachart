@@ -39,6 +39,16 @@ function withSavedEditor(adapter,cfg){
  adapter.current=()=>{const s=original.current(),isRunning=running(),locked=isRunning||!!s.testRunning;if(isRunning&&!previouslyRunning&&cfg.get()._saved)requireSave();if(previouslyRunning&&!isRunning)requireSave();previouslyRunning=isRunning;const d=cfg.get();return {...s,values:locked?s.values:d,locked,canSave:!locked,needsSave:!locked&&!d._saved,canStart:!locked&&!!d._saved&&!!s.canStart,canBacktest:!locked&&!!d._saved&&!!s.canBacktest,canStop:s.canStop,canResumeOld:!locked&&!!cfg.existingPolicy?.()&&!same()&&oldOpen(),description:s.description+(!locked?(d._saved?' · Ayarlar kaydedildi.':' · Kaydet ile ayarları onaylayın.'):'')};};
  adapter.set=(k,v)=>{if(busy())throw Error('Botu durdurup ayarları düzenleyin.');const next={...cfg.get(),[k]:v,_saved:false};if(k==='allocation'&&!v)next.amount=null;if(k==='allocation'&&v==='percent'&&Number(next.amount)>100)next.amount=null;cfg.set(next);};
  adapter.save=()=>{const p=checked(),next={...p,_saved:true};cfg.storage.setItem(cfg.key,JSON.stringify(next));cfg.set(next);};
+ adapter.readProfile=()=>{
+   if(cfg.runtime&&!cfg.runtime.isCurrent())return;
+   return JSON.parse(cfg.storage.getItem(cfg.key)||'null');
+ };
+ adapter.restoreProfile=({values})=>{
+   if(busy()||cfg.runtime&&!cfg.runtime.isCurrent())return false;
+   // Changing the form does not alter the running/stopped session, persist a
+   // replacement policy or give it the user's KAYDET approval.
+   if(policySignature(values)!==policySignature(cfg.get()))cfg.set({...values,_saved:false});
+ };
  adapter.start=()=>{saved();prepareNew();return original.start();};
  adapter.stop=()=>{const result=original.stop();requireSave();return result;};
  if(original.closeMarket)adapter.closeMarket=async()=>{requireSave();try{return await original.closeMarket();}finally{requireSave();}};
@@ -305,7 +315,7 @@ function mountNative(kind){
    adapter.current=()=>root.PusulaAlfaKrakenPairs.cloudCard(current(),!!bridge.session(kind).cloud,bridge.host(),$('scan-bar-list')?.value||'');
  }
  view=V().mount(body,adapter);const observer=new MutationObserver(()=>queueMicrotask(view.refresh));for(const el of [kind==='avwap'?$('scAvwap3xgScanStatus'):$('czfMtfRadarRow')?.querySelector('[data-czf-multi-status]'),kind==='avwap'?$('scAvwap3xgStatus'):$('czfMtfRadarRow')?.querySelector('.radar-bot-state')])if(el)observer.observe(el,{subtree:true,childList:true,characterData:true});
- const timer=setInterval(()=>{if(!body.isConnected){clearInterval(timer);stopTest();return;}if(!body.hidden)view.refresh();},1500);if(kind==='avwap')root.addEventListener('pusula-avwap-paper-state',()=>{view.refresh();root.PusulaPremiumBotSummary?.refreshAll();});root.addEventListener('pusula-paper-account-ready',()=>{stopTest();result=null;testMsg='';load();view.refresh();});return view;
+ const timer=setInterval(()=>{if(!body.isConnected){clearInterval(timer);stopTest();return;}if(!body.hidden)view.refresh();},1500);if(kind==='avwap')root.addEventListener('pusula-avwap-paper-state',()=>{view.refresh();root.PusulaPremiumBotSummary?.refreshAll();});root.addEventListener('pusula-paper-account-ready',()=>{stopTest();result=null;testMsg='';load();view.rebindProfile?.();view.refresh();});return view;
 }
 root.PusulaBotSettingsAdapters={mountResearch,mountAlfa,mountSenior,mountHybrid,mountICT,mountNative};
 function bootNative(){if(!root.__pcUnifiedSettingsEnabled)return;let tries=0;const task=()=>{for(const key of ['avwap','czf'])mountNative(key);if(++tries<60&&(!document.querySelector('[data-unified-bot=avwap]')||!document.querySelector('[data-unified-bot=czf]')))setTimeout(task,250);};task();}
