@@ -18,16 +18,51 @@ export function choose(lists,scope,symbol='all'){
  return set.includes(symbol)?[symbol]:[];
 }
 export const init=()=>({version:1,saved:{},lanes:{},archives:[]});
-// Test receipts describe the latest successful members of this exact selection.
-// A previous saved winner is not evidence that the same symbol passed the new test.
+// Receipts keep their original test identity. Removing members does not alter
+// their tested settings or results, but re-adding is not permission to trade.
+function selectionOf(sig){
+ try{
+  const a=JSON.parse(sig);
+  if(!Array.isArray(a)||a.length!==9||typeof a[0]!=='string'||typeof a[1]!=='string'||!Array.isArray(a[2])||!a[2].every(s=>typeof s==='string'))return null;
+  return {scope:a[0],pair:a[1],symbols:a[2],key:JSON.stringify([a[0],a[1],...a.slice(3)])};
+ }catch{return null;}
+}
+export function sameSelection(a,b){const left=selectionOf(a),right=selectionOf(b);return !!(left&&right&&left.key===right.key);}
+export function coversSelection(original,current,allowed){
+ const a=selectionOf(original),b=selectionOf(current);
+ return !!(a&&b&&a.key===b.key&&b.symbols.length&&b.symbols.every(s=>a.symbols.includes(s)&&allowed.includes(s)));
+}
+export function currentReceipt(state,signature){
+ const target=selectionOf(signature);
+ if(!target)return null;
+ // A newer test of this same source/settings supersedes older receipts, even
+ // if the earlier receipt happened to pass a pair rejected by the new test.
+ let newest=null;
+ for(const [sig,r] of Object.entries(state.receipts||{})){
+  const base=selectionOf(sig);
+  if(base?.key!==target.key||!Array.isArray(r?.ids))continue;
+  if(!newest||(r.completedAt||0)>=(newest.receipt.completedAt||0))newest={signature:sig,receipt:r,base};
+ }
+ return newest;
+}
+export function pruneReceiptMembership(state,lists){
+ const receipts={...state.receipts};let changed=false;
+ for(const [sig,r] of Object.entries(receipts)){
+  const base=selectionOf(sig);
+  if(!base||!Array.isArray(r?.ids))continue;
+  const allowed=r.symbols??base.symbols,current=new Set(members(lists,base.scope)),keep=allowed.filter(s=>current.has(s));
+  if(keep.length!==allowed.length){receipts[sig]={...r,symbols:keep};changed=true;}
+ }
+ return changed?{...state,receipts}:state;
+}
 export const eligibleProfile=p=>!!p?.best?.eligible&&(p.best.manual===true||p.best.net>0);
 export function sameSetup(l,p){
  return !!(l&&p?.best&&l.profile?.frame===p.best.frame&&l.profile.period===p.best.period&&l.profile.multiplier===p.best.multiplier&&l.initial===p.cash);
 }
 export function receiptProfiles(state,sig,selectedIds=[]){
  const r=state.receipts?.[sig];if(!Array.isArray(r?.ids))return [];
- const picked=new Set(selectedIds);
- return [...new Set(r.ids)].filter(id=>picked.has(id)).map(id=>state.saved?.[id]).filter(p=>p?.signature===sig&&eligibleProfile(p));
+ const picked=new Set(selectedIds),base=selectionOf(sig),allowed=base?new Set((r.symbols??base.symbols).map(s=>profileKey(base.scope,s))):null;
+ return [...new Set(r.ids)].filter(id=>picked.has(id)&&(!allowed||allowed.has(id))).map(id=>state.saved?.[id]).filter(p=>p?.signature===sig&&eligibleProfile(p));
 }
 export function readyProfileIds(state,sig,selectedIds=[]){
  const plan=state.plans?.[sig],passed=new Map(receiptProfiles(state,sig,selectedIds).map(p=>[profileKey(p.scope,p.symbol),p]));
@@ -37,11 +72,17 @@ export function readyProfileIds(state,sig,selectedIds=[]){
    return !!(lane&&!lane.blocked&&!depleted(lane)&&lane.testSignature===sig&&sameSetup(lane,p));
  });
 }
-export function saveReceipt(state,{signature,ids,saved,form,completedAt}){
- const plans={...(state.plans||{})};delete plans[signature];
- return {...state,saved,form,plans,receipts:{...(state.receipts||{}),[signature]:{ids:[...new Set(ids)],completedAt}}};
+// Keep only the winning parameters and their bounded scoring history in storage.
+// 2,100 trial rows per pair are transient and remain available for test Excel.
+export function compactProfile(profile,signature){
+ const {results,...record}=profile;
+ return {...record,signature};
 }
-
+export function saveReceipt(state,{signature,ids,saved,form,completedAt,rejected={}}){
+ const plans={...(state.plans||{})};delete plans[signature];
+ const base=selectionOf(signature);
+ return {...state,saved,form,plans,receipts:{...(state.receipts||{}),[signature]:{ids:[...new Set(ids)],completedAt,...(base?{symbols:[...base.symbols],rejected}:{})}}};
+}
 export function buildLane(profile,scope,symbol,cash,at){
  if(!good(cash)||!frameMs(profile.frame)||!Number.isFinite(profile.net)||(!profile.manual&&(profile.net<=0||profile.score==null))||!profile.eligible)throw Error('Geçerli, risksiz test profili gerekli.');
  return {id:profileKey(scope,symbol),scope,symbol,market:MARKET,profile:{...profile},reference:profile.score,
