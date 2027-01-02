@@ -51408,7 +51408,7 @@ accountWorkspace.canApplyAutomatically(()=>!document.querySelector('dialog[open]
 // The existing graph and panels stay open while safe data changes are applied.
 const remoteChartFields=new Set(['favLists','marketCapUsdMFirst50Seed','favTfs','customTfs','hiddenTfs','wlHiddenLists','wlCols','wlColumnOrder','watchActiveId',
   'watchMarketExtras','watchMarketOrder','watchSections','watchMetricPeriods','watchLayoutVersion','wlSort','binanceSymbols','binanceContracts',
-  'draw','drawWorkspaces','savedDrawDef','drawTemplates','_noFillDefV1','botSettings','lockAll','favBarPos','watchToolbarOrder','journal','journalSize','avwap3xgRisk','avwap3xgMobileRisk','avwap3xgRun','journalIndicator','alarms','alarmHistory','alarmHistoryClearedAt',
+  'draw','drawWorkspaces','savedDrawDef','drawTemplates','_noFillDefV1','nativeIndicatorMigrationV1','indicatorListCollapsed','botSettings','lockAll','favBarPos','watchToolbarOrder','journal','journalSize','avwap3xgRisk','avwap3xgMobileRisk','avwap3xgRun','journalIndicator','alarms','alarmHistory','alarmHistoryClearedAt',
   'alarmDefaults','alarmTemplates','sigLogs','czfMtfNotify','calPrefs','newsTr','newsPop','newsSourcesOff','wlEngOff','lib','pine','mobilePanelSizes','mobileWatchFontOffset','mobileWatchRowHeight','mobileWatchDayTrend','mobileWatchFavoriteId']);
 // Opening an unconfigured Radar materializes an empty filter and presets array.
 // That is not a scanner-rule edit and need not reload the other device.
@@ -51455,6 +51455,11 @@ accountWorkspace.setLiveAdapter({
     if (Object.hasOwn(fields,'drawWorkspaces')) fields.drawWorkspaces=normalizedDrawingWorkspaces(fields.drawWorkspaces);
     if (Object.hasOwn(fields,'alarms')) fields.alarms=[...fields.alarms,...state.alarms.filter(rule=>rule.sharedGroup)];
     if (Object.hasOwn(fields,'lib')) fields.lib={...DEF_STATE.lib,...fields.lib};
+    // A harmless migration-complete flag (or toolbar collapse preference)
+    // may arrive alongside an actual watchlist edit. Neither needs a page
+    // reload. Do not undo a migration already completed on this device.
+    if(Object.hasOwn(fields,'nativeIndicatorMigrationV1'))
+      fields.nativeIndicatorMigrationV1=state.nativeIndicatorMigrationV1===true||fields.nativeIndicatorMigrationV1===true;
     Object.assign(state,fields);
     if('botSettings' in fields)restoreBotProfile();
     if('watchToolbarOrder' in fields)restoreWatchToolbarOrder();
