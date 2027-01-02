@@ -38,6 +38,10 @@ class Market:
    if not req.url.startswith(URL):self.externalWrites.append(req.url)
    return r.abort()
   if req.url.startswith(URL):return r.continue_()
+  # The account also polls the macro watchlist during the reload. Reply
+  # locally to that specific GET instead of producing a synthetic CORS error.
+  if u.hostname=='pusula-veri.coinozof.workers.dev' and u.path=='/quotes':
+   return r.fulfill(json={'quotes':[]},headers={'Access-Control-Allow-Origin':'*'})
   if not u.path.startswith('/fapi/v1/'):return r.abort()
   now=self.now+int((time.monotonic()-self.wall)*1000)
   def send(data):return r.fulfill(json=data,headers={'Access-Control-Allow-Origin':'*'})
@@ -153,6 +157,11 @@ export async function historical({{symbol,from,until,frames,signal,progress}}){{
  def open_card():
   page.goto(URL+'?mobile-ring=1&botCardV3=preview',wait_until='domcontentloaded')
   page.wait_for_function("window.__rangeQA && document.querySelector('#rangeBotCard') && window.__pcRangeConfirmFavoriteChange",timeout=30000)
+  if ACCOUNT:
+   # The login event restores the workspace and can remount the mobile ring.
+   page.wait_for_function("__pcPaperContext().workspace && __pcPaperContext().owner==='a'.repeat(32)")
+   page.evaluate('Promise.resolve(window.__pcPaperStartup).then(()=>true)')
+   if phone:page.wait_for_timeout(1800)
   card=L('[data-unified-bot=range]')
   if not L('#rangeSettings').is_visible():
    if phone:
