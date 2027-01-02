@@ -15,6 +15,65 @@ function ready(fn){
  window.addEventListener('pusula-paper-account-ready',run);
  if(globalThis.__pcPaperStartup)Promise.resolve(globalThis.__pcPaperStartup).catch(()=>{}).then(run);else run();
 }
+// GERAR writes a stopped, device-only checkpoint, never an automatic start
+// request. Keep its account/version/stamp envelope in plain JSON, including
+// under quota pressure, so a previously opened tab still sees a new revision.
+// Only the payload may be packed, never copied to another owner or store.
+function rangeCheckpoint(store,key,owner){
+ let raw,entry,issue='',invalid=false;
+ const reject=reason=>{issue=reason;return false;};
+ const codec=globalThis.PusulaAccountWorkspace?.checkpointCodec;
+ const recordMap=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
+ const valid=v=>v?.version===1&&recordMap(v.saved)&&recordMap(v.lanes)&&Array.isArray(v.archives);
+ const decode=e=>{
+  if(Object.hasOwn(e,'packedValue')){
+   if(Object.hasOwn(e,'value')||!codec||!e.packedValue?.startsWith('PCW1:'))throw Error();
+   return JSON.parse(codec.unpack(e.packedValue));
+  }
+  return e.value;
+ };
+ try{
+  if(!store)throw Error();
+  raw=store.getItem(key);
+  if(raw!==null){
+   const e=JSON.parse(raw);
+   if(owner?e?.version!==2||e.owner!==owner||e.id!=='range'||!e.stamp:e?.version!==1)throw Error();
+   entry=e;
+   if(!valid(decode(e)))throw Error();
+  }
+ }catch{invalid=true;issue=raw==null?'unavailable':'invalid';}
+ function current(){
+  if(invalid)return false;
+  try{return store.getItem(key)===raw||reject('changed');}
+  catch{return reject('unavailable');}
+ }
+ function save(header,value){
+  if(!current())return false;
+  if(!valid(value))return reject('invalid');
+  let next={...header,value},text;
+  try{text=JSON.stringify(next);}catch{return reject('invalid');}
+  try{
+   try{store.setItem(key,text);}
+   catch(error){
+    if(error?.name!=='QuotaExceededError'||!codec)throw error;
+    const source=JSON.stringify(value);
+    next={...header,packedValue:codec.pack(source)};
+    const packed=JSON.stringify(next);
+    if(packed.length>=text.length||codec.unpack(next.packedValue)!==source)throw error;
+    if(!current())return false;
+    store.setItem(key,packed);
+    text=packed;
+   }
+  }catch(error){return reject(error?.name==='QuotaExceededError'?'quota':'unavailable');}
+  // Commit the in-memory stamp only after an exact read-back. Never roll
+  // back over an unseen concurrent write or promote an unverified receipt.
+  try{if(store.getItem(key)!==text)return reject('verify');}
+  catch{return reject('verify');}
+  raw=text;entry=next;issue='';return true;
+ }
+ return {current,save,entry:()=>entry,issue:()=>issue,
+  load(){return current()&&entry?decode(JSON.parse(raw)):null;}};
+}
 function create(id,opts={}){
  const storage=Object.hasOwn(opts,'storage')?opts.storage:safeStorage('sessionStorage'),locks=Object.hasOwn(opts,'locks')?opts.locks:globalThis.navigator?.locks;
  const scoped=!Object.hasOwn(opts,'storage'),identity=scoped?context():{owner:null,pending:false,mobile:false},owner=identity.owner||null;
@@ -23,15 +82,17 @@ function create(id,opts={}){
  let durable=null;try{durable=owner?globalThis.localStorage:null;}catch{}
  let release=null,pending=false,epoch=0,preserving=false,stamp=null,foreign=false,attached=false,locked=false,manualBusy=false;
  const read=(store,k)=>{try{return JSON.parse(store?.getItem(k)||'null');}catch{return null;}};
- const record=()=>{const r=read(durable,recordKey);return r?.version===2&&r.owner===owner&&r.id===id?r:null;};
+ const checkpoint=id==='range'?rangeCheckpoint(owner?durable:storage,owner?recordKey:key,owner):null;
+ const record=()=>{if(checkpoint)return checkpoint.entry();const r=read(durable,recordKey);return r?.version===2&&r.owner===owner&&r.id===id?r:null;};
  if(owner)stamp=record()?.stamp??null;
  let workspaceRequired=!!record()?.workspaceRequired;
  const isCurrent=()=>{if(!scoped)return true;const c=context();return owner?c.owner===owner&&(!workspaceRequired||c.workspace===true):!c.owner&&!c.pending;};
  const allowed=()=>isCurrent()&&(!scoped||(!globalThis.document?.hidden||!identity.mobile)&&globalThis.navigator?.onLine!==false);
  const localKey=k=>prefix+'data:'+k;
  const dataStorage=owner?{getItem:k=>isCurrent()?durable?.getItem(localKey(k))??null:null,setItem:(k,v)=>{if(!isCurrent()&&!preserving)throw Error('Profil değişti');durable.setItem(localKey(k),v);},removeItem:k=>{if(!isCurrent())throw Error('Profil değişti');durable.removeItem(localKey(k));}}:safeStorage('localStorage');
- const sameRevision=()=>!owner||(record()?.stamp??null)===stamp;
+ const sameRevision=()=>checkpoint?checkpoint.current():!owner||(record()?.stamp??null)===stamp;
  const off=()=>{
+  if(checkpoint)return canStop(); // GERAR never sets run intent.
   if(preserving)return true;
   if(owner){try{const r=record();if(!r)return true;if(foreign||!sameRevision()||(!isCurrent()&&!locked))return false;return storeRecord(r.value,false);}catch{return false;}}
   try{storage.removeItem(intent);return true;}catch{return false;}
@@ -41,15 +102,24 @@ function create(id,opts={}){
   try{const next=globalThis.crypto?.randomUUID?.()||String(Date.now())+':'+Math.random();const required=workspaceRequired||context().workspace===true;durable.setItem(recordKey,JSON.stringify({version:2,owner,id,stamp:next,active:!!active,workspaceRequired:required,value}));workspaceRequired=required;stamp=next;return true;}catch{return false;}
  }
  function save(value,active){
+  if(checkpoint){
+   if(!isCurrent()||active||foreign)return false;
+   const required=workspaceRequired||context().workspace===true;
+   const next=globalThis.crypto?.randomUUID?.()||String(Date.now())+':'+Math.random();
+   const header=owner?{version:2,owner,id,stamp:next,active:false,workspaceRequired:required}:{version:1};
+   if(!checkpoint.save(header,value))return false;
+   if(owner){stamp=next;workspaceRequired=required;}
+   return true;
+  }
   const shouldRun=preserving?true:!!active;
   if(owner)return storeRecord(value,shouldRun);
   try{if(!shouldRun)off();storage.setItem(key,JSON.stringify({version:1,value}));if(shouldRun)storage.setItem(intent,'1');return true;}catch{if(!preserving)off();return false;}
  }
- function load(){if(owner){if(!isCurrent())return null;const x=record();if((x?.stamp??null)!==stamp&&!locked)return null;stamp=x?.stamp??null;return x?.value??null;}const x=read(storage,key);return x?.version===1?x.value:null;}
- function wasActive(){try{return owner?!!record()?.active:storage.getItem(intent)==='1'&&read(storage,key)?.version===1;}catch{return false;}}
+ function load(){if(checkpoint)return isCurrent()?checkpoint.load():null;if(owner){if(!isCurrent())return null;const x=record();if((x?.stamp??null)!==stamp&&!locked)return null;stamp=x?.stamp??null;return x?.value??null;}const x=read(storage,key);return x?.version===1?x.value:null;}
+ function wasActive(){if(checkpoint)return false;try{return owner?!!record()?.active:storage.getItem(intent)==='1'&&read(storage,key)?.version===1;}catch{return false;}}
  function canStop(){return isCurrent()&&!foreign&&sameRevision();}
- function canArchive(){return canStop()&&!wasActive()&&!pending&&!locked&&!manualBusy;}
- function clear(){if(owner){if(!canArchive())return false;try{durable.removeItem(recordKey);stamp=null;return true;}catch{return false;}}off();try{storage.removeItem(key);return true;}catch{return false;}}
+ function canArchive(){return !checkpoint&&canStop()&&!wasActive()&&!pending&&!locked&&!manualBusy;}
+ function clear(){if(checkpoint)return false;if(owner){if(!canArchive())return false;try{durable.removeItem(recordKey);stamp=null;return true;}catch{return false;}}off();try{storage.removeItem(key);return true;}catch{return false;}}
  function unlock(){if(pending)epoch++;pending=false;locked=false;const done=release;release=null;done?.();}
  function markWaiting(message,onBlocked,auto){
   onBlocked(message);
@@ -90,6 +160,20 @@ function create(id,opts={}){
    });
   }finally{manualBusy=false;}
  }
+ // A stopped card must not replace another tab's execution checkpoint.
+ // The same Web Lock is held throughout an active run. This local write
+ // does not require network access to the exchange or account service.
+ async function saveRangeProfiles(fn){
+  if(!checkpoint||!isCurrent())throw Error('Kayıt yapılamadı: profil değişti.');
+  if(!owner||locked)return fn();
+  if(!locks?.request)throw Error('Kayıt yapılamadı: güvenli sekme kilidi yok.');
+  return locks.request('pusula-paper-runtime:'+id,{ifAvailable:true},lock=>{
+   if(!lock)throw Error('Kayıt yapılamadı: GERAR başka bir sekmede çalışıyor.');
+   if(!isCurrent())throw Error('Kayıt yapılamadı: profil değişti.');
+   foreign=false;
+   return fn();
+  });
+ }
  function form(){return owner?read(durable,formKey):read(storage,cfg);}
  function restoreForm(card){const val=form();if(!val)return;for(const el of card.querySelectorAll('input[id],select[id]')){if(!Object.hasOwn(val,el.id))continue;const v=val[el.id];if(el.type==='checkbox')el.checked=!!v;else if(globalThis.PusulaBotTime?.is(el))globalThis.PusulaBotTime.set(el,v);else if(el.tagName!=='SELECT'||[...el.options].some(o=>o.value===String(v)))el.value=String(v);}}
  function persistForm(card){try{if(!isCurrent())return;const raw=JSON.stringify(Object.fromEntries([...card.querySelectorAll('input[id],select[id]')].map(e=>[e.id,e.type==='checkbox'?e.checked:globalThis.PusulaBotTime?.is(e)?globalThis.PusulaBotTime.get(e):e.value])));if(owner)durable.setItem(formKey,raw);else storage.setItem(cfg,raw);}catch{}}
@@ -112,7 +196,8 @@ function create(id,opts={}){
   resume();
   return ()=>{suspend();attached=false;window.removeEventListener('pagehide',suspend);window.removeEventListener('pageshow',resume);window.removeEventListener('offline',suspend);window.removeEventListener('online',resume);window.removeEventListener('pusula-paper-account-ready',onAccount);document.removeEventListener('visibilitychange',onVisibility);};
  }
- return {save,load,wasActive,clear,off,unlock,start,attach,canStop,canArchive,withStoppedLock,isCurrent,form,bindForm,restoreForm,persistForm,dataStorage};
+ return {save,load,wasActive,clear,off,unlock,start,attach,canStop,canArchive,withStoppedLock,isCurrent,form,bindForm,restoreForm,persistForm,dataStorage,
+  ...(checkpoint?{saveRangeProfiles,checkpointIssue:()=>!isCurrent()?'profile':foreign?'changed':checkpoint.issue()}:{})};
 }
 return {create,ready};
 });

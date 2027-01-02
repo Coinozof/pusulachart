@@ -1316,6 +1316,8 @@ window.PusulaAccountWorkspace = (() => {
     return !dirty()&&!switching;
   }
   return {storage,layoutsKey,active,dirty,flushSettings,markup,paperOwner,liveSaveText,renderLiveSave,signedWorkspace:()=>Boolean(active() && identity && !switching),render,control,pilotControl,spotControl,setIdentity,close,deviceSession,mobileSession,canApplyAutomatically(check){ idle=check; },setLiveAdapter(adapter){live=adapter;},
+    // Pure codec: no workspace, account or storage access for paper records.
+    checkpointCodec:Object.freeze({pack:packTab,unpack:unpackTab}),
     readJournalReport:()=>identity?journalReport:null,
     removeJournalRows,
     avwapRuntime:values=>identity && active()?request('workspaceAvwapRuntime',values):Promise.resolve(null),
